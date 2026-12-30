@@ -366,9 +366,14 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
   O="$W/own"; mkdir -p "$O"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$O/"
   [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$O/"
-  ( cd Main && lake build Nano.Main.SemDefs > /dev/null )   # pass_spec.lean imports it
+  ( cd Main && lake build Nano.Main.SemDefs Nano.Ownership.Own > /dev/null )   # pass_spec.lean, free_rule.lean import them
   python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
   python3 Testing/nano/memory/share.py "$O" "$SEED"   # one list read under several names (Testing/notes/OWN_SHARE.md)
+  local F=Testing/nano/memory/free; rm -rf "$O/losses"
+  python3 $F/free_rule.py "$O/free"   # wrong and right `free`s placed by hand (the parser writes none)
+  python3 $F/build.py "$O/free"; python3 $F/eraser.py "$O/free"; python3 $F/limits.py "$O/free"
+  python3 $F/losses.py "$O/free" "$O/losses"; python3 $F/compare.py "$O/free" $F/programs/*.lean "$O"/losses/*.lean   # values, no block left, the check never says no
+  python3 $F/planted.py "$O/free"     # thirteen mistakes in the stage: each noticed, none gives a wrong value
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
@@ -474,6 +479,7 @@ s_probes() {
 
 s_generated() {
   python3 Testing/scripts/generated.py --check
+  python3 Testing/scripts/globs_check.py   # bridge/ and Arm/apc/ list every module they need
   # arm/B2_arm.bin = rv2arm(B2.bin) (~1 s under qemu): generated.py checks only its recorded hash, so a B2 change left it stale
   aarch64-linux-gnu-gcc -O2 -static $V/run/shim/shim_arm.c -o "$W/shim_arm_gen"
   # arm/rv2arm_rv.bin = B2(rv2arm.lean), arm/rv2arm_arm.bin = rv2arm(itself): same reason, both were stale at d4e22db5

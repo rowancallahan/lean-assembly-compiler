@@ -337,7 +337,6 @@ c9f23098f846 hand-probes/asc10 parser
 f49217cb6c6a hand-probes/asc13 parser
 bb424d348336 hand-probes/asc14 parser
 45f1b7c4568b hand-probes/asc20 parser
-1d45e152309d hand-probes/asc21 parser
 a4693f80404d hand-probes/asc23 parser
 dc2b8388553d hand-probes/asc3 number
 6cc215a1ec43 hand-probes/cmp13 cond
@@ -2682,8 +2681,6 @@ e015a8a0b610 probes/feature_string parser
 4b45fd41029b probes/feature_uint32 parser
 166085afee14 probes/feature_uint8 parser
 099438668a88 probes/narrow_p000 number
-789460182b6b probes/narrow_p029 parser
-0f927c88ad7c probes/narrow_p030 parser
 40956433f486 probes/narrow_p031 parser
 8abc4da21a27 probes/narrow_p040 lexer
 13207ba7c1f0 probes/narrow_p065 types
@@ -2724,8 +2721,7 @@ e86f0ac20687 probes/narrow_p266 match
 40cb21dbc023 probes/narrow_p268 match
 2259e8447c64 probes/narrow_p270 match
 88354c80eff9 probes/narrow_p272 parser
-15a943b750f7 probes/narrow_p273 parser
-d818db3a1f98 probes/narrow_p274 parser
+15a943b750f7 probes/narrow_p273 number
 d358a5e10d1f probes/narrow_p275 number
 4b3ac05db450 probes/narrow_p276 number
 1c63ea5d94a0 probes/narrow_p288 number
@@ -3228,7 +3224,6 @@ f68f886eff49 strictgaps/n03 number
 7ea349a7fa3a strictgaps/n04 number
 01d10a986c5f strictgaps/n05 parser
 0a842d901b99 strictgaps/n06 parser
-5d32da174559 strictgaps/n07 number
 ee4a4d7d89f5 strictgaps/n08 number
 028a6110ed8d strictgaps/n09 number
 42804c20e281 strictgaps/n10 number

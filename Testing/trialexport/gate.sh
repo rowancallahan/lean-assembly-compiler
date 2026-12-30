@@ -13,8 +13,9 @@ refuse() { # every program here must get a clear error and no theorem
   export -f one; export W; ls refuse/*.lean | xargs -P "$J" -I{} bash -c 'one {}' || return 1; echo "$(ls refuse/*.lean | wc -l) programs refused with a clear error"; }
 natset() { ls nat/*.lean narrow/LineLet.lean | xargs -P "$J" -I{} bash -c './prove.sh gen {} "$W/n/$(basename {} .lean)" || { echo "FAILED {}"; exit 255; }' || return 1; echo "$(ls nat/*.lean narrow/LineLet.lean | wc -l) programs proved and run"; }
 forms() { python3 pgforms.py "$W/fm" "$J"; }; export W
-step "build" lake build ProofGen NatRules Oracle
+step "build" lake build ProofGen NatRules Oracle Nano.Main.Compile Nano.Main.NativeNano
 export PGLIB=$W/lib; cp -r .lake/build/lib/lean "$PGLIB"        # a copy: an edit during the run cannot change it
+step "the stages of nano, by name (compiled/)" compiled/stages.sh "$W/st"
 step "must be refused" refuse
 step "Nat / Int programs, text check in the kernel" natset
 EVERY=$G step "structures, enums, Option, do" python3 pgcases.py gen "$W/g" "$J"
@@ -33,5 +34,5 @@ if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token chang
   step "Nat / Int helpers damaged" bash ../nattrial/sab.sh; step "Nat / Int operations on edge values" python3 ../nattrial/ops.py "$J"; fi
 unset PGLIB; step "one command, three targets" ./nanoc.sh nat/Gap.lean "$W/c"
 [ -z "${ONLY:-}" ] || { [ $RAN = 1 ] || { echo "no step has the name $ONLY"; exit 2; }; echo "only: $ONLY"; exit 0; }
-[ $RAN = $([ $M = full ] && echo 20 || echo 16) ] || { echo "$RAN steps ran"; exit 1; }
+[ $RAN = $([ $M = full ] && echo 21 || echo 17) ] || { echo "$RAN steps ran"; exit 1; }
 echo "gate $M: all steps ok, $((SECONDS - T0)) s"

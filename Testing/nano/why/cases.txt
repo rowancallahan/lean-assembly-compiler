@@ -27,7 +27,7 @@ def m (x : List UInt8) : List UInt8 := put [] (g x + f (put [] 3) 0)
 === line 2: `x` does not fit here: this must be a list that the program builds. The input can only be read, and stands in front of the other lists
 def f (o : Bytes) (x : List UInt8) : UInt64 := rd x 0 + rd o 0
 def m (x : List UInt8) : List UInt8 := put [] (f (put [] 3) x)
-=== line 1: nano cannot see the type of the number `8`: give it a name with a type first, as in `let k : UInt64 := 8`
+=== line 1: nano cannot see the type of the number `8`: write its type, as in `(8 : UInt64)`
 def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0
 === line 4: `o` was given away in line 3 and cannot be used again
 def m (x : List UInt8) : List UInt8 := 
@@ -65,7 +65,7 @@ def f (a : UInt64) : UInt64 := a
 === line 2: this number is 2^64 or more, or its digits run into a word
 def m (x : List UInt8) : List UInt8 := 
   put [] 18446744073709551616
-=== line 2: nano cannot see the type of the number `1`: give it a name with a type first, as in `let k : UInt64 := 8`
+=== line 2: nano cannot see the type of the number `1`: write its type, as in `(8 : UInt64)`
 def m (x : List UInt8) : List UInt8 := 
   let a := 1;
    let b := 2;

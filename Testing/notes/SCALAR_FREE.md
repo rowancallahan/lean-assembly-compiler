@@ -1,5 +1,9 @@
 # SCALAR_FREE: release the heap allocated inside a scalar expression
 
+**Taken out on `keep_round1_memory`** (below: how it was). Freeing single lists (MEMORY_TIERS.md) replaces it, and the two do not go together: the word
+below the heap top will be the head of the list of free blocks, and a reset of the top would lose it. Until the compiler puts in the frees, programs need
+more memory than before, the compiler too: a chain of 200 defs runs out of 1 GB (`own/pass.py`, "chains"); the prototype of `memory/free` compiles it.
+
 Base: `keep_round1_final-green` @ e24d3637. Branch: `keep_round1_scalarfree`. Spec/ is not touched.
 
 ## Phase 1: soundness and the rule

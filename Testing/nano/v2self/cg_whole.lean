@@ -10,7 +10,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"ast words {x.length}, defs {(x.filter (· == 20)).length} (upper bound)"
   -- run the main loop directly to see where it stops
   let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) C.g_999
-  let (r1, o) := C.g39 16777216 x r (C.g34 bnew) bnew bnew bnew
+  let (r1, o) := C.g39 16777216 x r (C.g34 bnew C.g_999) bnew bnew bnew
   IO.println s!"err {bget r1 4} done {bget r1 5} cursor {bget r1 0} code words {o.length}"
   if bget r1 4 == 1 then
     let i := (bget r1 0).toNat

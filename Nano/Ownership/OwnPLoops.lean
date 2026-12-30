@@ -15,7 +15,7 @@ def dsOf (W : WCx) (r : Fr) : Option (List Nat) :=
 
 /-- what `o9` needs of a frame -/
 def Fr.ok (W : WCx) (r : Fr) : Prop :=
-  r.d ≤ 6 ∧ (r.d = 2 → r.a < 10) ∧ (r.d = 3 → r.a < W.ps.length) ∧ (r.d = 6 → r.a + r.b ≤ W.K.length)
+  r.d ≤ 6 ∧ (r.d = 2 → r.a < 11) ∧ (r.d = 3 → r.a < W.ps.length) ∧ (r.d = 6 → r.a + r.b ≤ W.K.length)
 
 theorem u_b2n_beq0 (b : Bool) : (u (b2n b) == u 0) = !b := by cases b <;> decide
 
@@ -42,18 +42,18 @@ theorem o7_dead {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (
     have : A.F.length ≤ q := by rw [hF.1]; omega
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none this]; decide
 
-theorem o10_eq {p o : Nat} (hp : p < 10) (ho : o < 2 ^ 40) : o10 (u p) (u o) = u (dest (some (dsP p)) o) := by
+theorem o10_eq {p o : Nat} (hp : p < 11) (ho : o < 2 ^ 40) : o10 (u p) (u o) = u (dest (some (dsP p)) o) := by
   unfold o10 dest
-  have e : ∀ k : Nat, k < 10 → (u p == u k) = decide (p = k) := fun k hk => u_beq (by omega) (by omega)
+  have e : ∀ k : Nat, k < 11 → (u p == u k) = decide (p = k) := fun k hk => u_beq (by omega) (by omega)
   have eo : ∀ k : Nat, k < 10 → (u o == u k) = decide (o = k) := fun k hk => u_beq (by omega) (by omega)
   have lo : (u o < u 3) = (o < 3) := propext (u_lt (by omega) (by omega))
   simp only [show (2 : UInt64) = u 2 from rfl, show (4 : UInt64) = u 4 from rfl, show (6 : UInt64) = u 6 from rfl,
-    show (7 : UInt64) = u 7 from rfl, show (8 : UInt64) = u 8 from rfl, show (9 : UInt64) = u 9 from rfl,
+    show (7 : UInt64) = u 7 from rfl, show (8 : UInt64) = u 8 from rfl, show (9 : UInt64) = u 9 from rfl, show (10 : UInt64) = u 10 from rfl,
     show (0 : UInt64) = u 0 from rfl, show (1 : UInt64) = u 1 from rfl, show (3 : UInt64) = u 3 from rfl,
-    e 2 (by omega), e 4 (by omega), e 6 (by omega), e 7 (by omega), e 8 (by omega), e 9 (by omega),
+    e 2 (by omega), e 4 (by omega), e 6 (by omega), e 7 (by omega), e 8 (by omega), e 9 (by omega), e 10 (by omega),
     eo 0 (by omega), eo 1 (by omega), lo]
-  rcases (by omega : p = 0 ∨ p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9) with
-    h | h | h | h | h | h | h | h | h | h <;> subst h <;>
+  rcases (by omega : p = 0 ∨ p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
+    h | h | h | h | h | h | h | h | h | h | h <;> subst h <;>
     rcases o with _ | _ | _ | o <;> simp [dsP] <;> omega
 
 theorem o9_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (hT : RT W) (hB : Bnd W A)
@@ -168,6 +168,32 @@ theorem o12_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (h
     · simp [k2]; by_cases d2 : d = 2 <;> by_cases d3 : d = 3 <;> simp [d2, d3] <;> omega
     · simp [k0, k1, k2]
 
+theorem o53_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (hB : Bnd W A) {Φ0 : List Fr} {r : Fr} (hΦ : A.Φ = Φ0 ++ [r]) {e o : Nat}
+    (he : e < 2 ^ 30) (hd : dest (dsOf W r) o < 2 ^ 30) :
+    o53 s f (u e) (u (dest (dsOf W r) o)) = u (if (ok1 A.F e (dest (dsOf W r) o) && wOk (dsOf W r) e o) = true then 1 else 0) := by
+  have h3 := o1_eq hS hΦ hB.2.2.2.2.2.1 (k := 3) (by omega)
+  have hr := hB.2.2.2.2.2.2.2.2.2.1 r (by rw [hΦ]; simp) 3 (by omega)
+  simp only [Fr.fld] at h3 hr
+  have hn : (dsOf W r).isNone = decide (r.d = 0) := by
+    unfold dsOf; by_cases h0 : r.d = 0
+    · simp [h0]
+    · simp only [h0, ite_false]; repeat' split
+      all_goals rfl
+  unfold o53 wOk; rw [o12_eq hS hF hB he hd]; simp only [lit]; rw [h3, hn]
+  simp (disch := omega) only [u_beq, u_and3]
+  by_cases d1 : dest (dsOf W r) o = 1
+  · by_cases k0 : e % 4 = 0
+    · by_cases r0 : r.d = 0
+      · have : ok1 A.F e 1 = true := by
+          unfold ok1; by_cases e4 : e < 4
+          · have : e = 0 := by omega
+            subst this; rfl
+          · simp [e4, k0]
+        simp [d1, k0, r0, this]
+      · simp [d1, k0, r0]
+    · simp [d1, k0]
+  · simp [d1]
+
 /- [OwnP3] the inner loops of the walk in mode 0, each = an `OwnSpec` function or an error. -/
 theorem es_get {v : Buf} {A : AS} (hV : RV v A) {q : Nat} (hq : q < A.es.length) (hq' : q < 2 ^ 64) :
     bget v (u q) = u (A.es.getD q 0) := by rw [bget_u v hq']; exact hV.2.2 q hq
@@ -238,9 +264,9 @@ theorem o14_ok {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) {Φ0 : List
       simp only [h4, h8, OwnP.u_sub hq1 (by omega), es_get hV hqb (by omega), o9_eq hS hF hT hB hΦ hr (o := q - r.vb) (by omega),
         beq_self_eq_true, ite_true]
       have hd : dest (dsOf W r) (q - r.vb) < 2 ^ 30 := by have := dest_le hT hB hr (q - r.vb); omega
-      rw [o12_eq hS hF hB (es_lt hB) hd, drop_cons hqb]
+      rw [o53_eq hS hF hB hΦ (es_lt hB) hd, drop_cons hqb]
       simp only [okAll]
-      by_cases hok : ok1 A.F (A.es.getD q 0) (dest (dsOf W r) (q - r.vb)) = true
+      by_cases hok : (ok1 A.F (A.es.getD q 0) (dest (dsOf W r) (q - r.vb)) && wOk (dsOf W r) (A.es.getD q 0) (q - r.vb)) = true
       · simp only [hok, ite_true, Bool.true_and, u_add]
         rcases ih (q + 1) (by omega) (by omega) with h | h
         · left; rw [h.1]; refine ⟨rfl, ?_⟩; rw [show q - r.vb + 1 = q + 1 - r.vb by omega]; exact h.2
@@ -564,12 +590,12 @@ theorem o19_ok {W : WCx} : ∀ (n : Nat) (A : AS) (v : Buf) (q : Nat), RV v A �
     simp only [List.length_set, set_drop, set_take hqb, List.append_assoc] at this
     rw [hst]; exact this
 
-theorem o11_eq {p : Nat} (hp : p < 10) : o11 (u p) = u (dsP p).length := by
+theorem o11_eq {p : Nat} (hp : p < 11) : o11 (u p) = u (dsP p).length := by
   unfold o11; simp only [lit]
-  have e : ∀ k : Nat, k < 10 → (u p == u k) = decide (p = k) := fun k hk => u_beq (by omega) (by omega)
-  simp only [e 2 (by omega), e 4 (by omega), e 6 (by omega), e 7 (by omega), e 8 (by omega), e 9 (by omega)]
-  rcases (by omega : p = 0 ∨ p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9) with
-    h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [dsP]
+  have e : ∀ k : Nat, k < 11 → (u p == u k) = decide (p = k) := fun k hk => u_beq (by omega) (by omega)
+  simp only [e 2 (by omega), e 4 (by omega), e 6 (by omega), e 7 (by omega), e 8 (by omega), e 9 (by omega), e 10 (by omega)]
+  rcases (by omega : p = 0 ∨ p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
+    h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [dsP]
 
 /-- an error stays an error through `o18` -/
 theorem o18_err (f v t : Buf) : ∀ (n : Nat) (s : Buf) (q b : UInt64), 6 ≤ s.length → bget s 1 = 1 →

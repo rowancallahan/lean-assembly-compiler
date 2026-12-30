@@ -15,7 +15,7 @@ Output: S.txt (C), X.txt (C + x86 back end in one program), A.txt (C + ARM back 
 import re, sys, os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../..")
 P = {"Base": "Nano/Main/Chain", "Lex2": "Nano/Lexer/Lex2", "Lay": "Nano/Lexer/Lay", "NameTab": "Nano/Lexer/NameTab", "NameC": "Nano/Lexer/NameC",
-     "Dsg": "Nano/Lexer/Dsg", "Par1": "Nano/Parser/Par1", "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own", "Gen": "Nano/Codegen/Gen",
+     "Dsg": "Nano/Lexer/Dsg", "Par1": "Nano/Parser/Par1", "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own", "Erase": "Nano/Ownership/Erase", "Drop": "Nano/Ownership/Drop", "Gen": "Nano/Codegen/Gen",
      "JArm": "Nano/Codegen/JArm", "JArmTop": "Nano/Codegen/JArmTop", "JX86": "Testing/x86/X86K/JX86", "JX86Top": "Testing/x86/X86K/JX86Top"}
 O = sys.argv[1]; F = set(sys.argv[2].split(",")) - {"none"}
 assert F <= {"HP", "HR", "K", "PRO", "L", "T", "X", "CO", "N", "IN", "IB", "IR"}, F
@@ -258,7 +258,7 @@ def write(name, stages, body):
     t = re.sub(r"\n\n+", "\n\n", "".join(map(stage, stages)) + f"\ndef m (x : List UInt8) : List UInt8 := {body}\n").lstrip("\n")
     assert not re.search(r"(?<!&)&&(?!&)|(?<!\|)\|\|(?!\|)|≤|≠", t); open(f"{O}/{name}", "w").write(t)
 os.makedirs(O, exist_ok=True)
-C = ["Base", "Lex2", "Lay", "NameTab", "NameC", "Dsg", "Par1", "Own", "Gen", "Num"]
+C = ["Base", "Lex2", "Lay", "NameTab", "NameC", "Dsg", "Par1", "Own", "Erase", "Drop", "Gen", "Num"]
 AST = "(o41 (u10 (y16 (t10 (s10 x)))))"
 write("S.txt", C, f"if l10 x == 1 then g41 x {AST} else []")
 write("X.txt", C + ["JArm", "JArmTop", "JX86", "JX86Top"], f"if l10 x == 1 then e126 x {AST} else []")

@@ -29,7 +29,7 @@ theorem g42_e70 (c : List UInt8) (x : Buf) (u : UInt64) : C.g42 c x u = C.g40 16
     by_cases hw : (w == 0) = true
     · rw [ite_eq_left hw, ite_eq_left hw, g40_nil]
     rw [ite_eq_right hw, ite_eq_right hw]
-    generalize g39 16777216 x2 _ (g34 bnew) bnew bnew bnew = R
+    generalize g39 16777216 x2 _ (g34 bnew u) bnew bnew bnew = R
     obtain ⟨r1, o1⟩ := R
     dsimp only
     by_cases he : (bget r1 4 == 1) = true
@@ -44,7 +44,7 @@ theorem g42_e70 (c : List UInt8) (x : Buf) (u : UInt64) : C.g42 c x u = C.g40 16
   · rw [ite_eq_right h0, ite_eq_right h0, g40_nil]
 
 /-- (L8b) `e70`'s word buffer is short (list length, not just `bsize`) -/
-theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).length < 2 ^ 18 := by
+theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) (hu : (g34 bnew u).length < 2 ^ 24) : (C.e70 x u).length < 2 ^ 18 := by
   unfold C.e70
   by_cases hbig : 2147483647 < bsize x
   · rw [ite_eq_left hbig]; decide
@@ -62,8 +62,8 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   · rw [ite_eq_left hw]; decide
   rw [ite_eq_right hw]
   let s0 : GS := ⟨x, g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u,
-    g34 bnew, bnew, bnew, bnew⟩
-  have hG : g39 16777216 x s0.r (g34 bnew) bnew bnew bnew = G 16777216 s0 := rfl
+    g34 bnew u, bnew, bnew, bnew⟩
+  have hG : g39 16777216 x s0.r (g34 bnew u) bnew bnew bnew = G 16777216 s0 := rfl
   rw [hG]
   generalize hN : G 16777216 s0 = R
   obtain ⟨r1, o1⟩ := R
@@ -92,7 +92,7 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
     r9 := rfl
     kl := by simp [s0, bnew]
     fl := by simp [s0, bnew]
-    ol := by simp [s0, g34, g83, bpush, bnew]
+    ol := hu
     tl := by simp [s0, bnew] }
   have hrun := prog_run x u hX x.length s0 1 (by omega) hB0 rfl hx1 (by simp [s0, bnew]) 16777216
     (by rw [hN]; simpa using he) (by rw [hN]; exact hz)
@@ -107,7 +107,7 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   obtain ⟨a1, a2, a3, a4⟩ := g56_res _ _ _ hB'.rl hB'.r5 hB'.r4 (bsize_ok _ hB'.ol) hok
   have e1 : o1 = startW (bset s'.o 0 (g13 0 0 (bsize s'.o))) (bget s'.t (bsize s'.t - 1)) := by
     rw [← a4]; have := congrArg Prod.snd hE; simpa using this
-  have hl : o1.length = s'.o.length + 32 := by
+  have hl : o1.length = s'.o.length + 33 := by
     rw [e1]; simp [startW, stT, stH, g83, bpush, BufL.length_bset]
   have := hB'.ol
   rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2

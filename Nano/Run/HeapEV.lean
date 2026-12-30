@@ -1,7 +1,7 @@
 /- The heap side of the fragment contracts, shared definitions.  `Hp` = heap image (top + known cells);
 `HRel hb s H` ties it to the machine: t5 = top, hb ≤ top ≤ t6, 8-aligned, and every known cell [hb, top) equals memory
 (`HRel_stack`, `hread`).  `InvOKH` (the closing shapes are `Fin1S/2S/3S`, EVSFin.lean),
-and the heap prim semantics `bsizeF`, `bgetF`, `bpushF`, `bsetF`, `bnewS` (`bufInfo`).  Runs: EVSFin.lean, EVSLeaf.lean. -/
+and the heap prim semantics `bsizeF`, `bgetF`, `bpushF`, `bsetF` (`bufInfo`; `bnew`: Alloc.lean).  Runs: EVSFin.lean, EVSLeaf.lean. -/
 import Nano.Run.Templates
 import Nano.Run.Heap
 namespace Templates
@@ -10,6 +10,9 @@ open CallProbe
 structure Hp where
   top : Nat
   m : Nat → Option UInt64
+
+/-- **the heap at the start**: no block; its first word, just below the top, is 0: the head of the (empty) list of free blocks -/
+def startH (hb : Nat) : Hp := ⟨hb + 8, fun a => if a = hb then some 0 else none⟩
 
 /-- memory agrees with the heap image on its known cells; t5 is the heap top -/
 def HI (hb : Nat) (H : Hp) (s : St) : Prop :=
@@ -106,12 +109,5 @@ def bsetF (hb : Nat) : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (U
       (if buf.toNat + 16 + 8 * idx.toNat < 2 ^ 62 then
         some (buf, ⟨H.top, fun a => if a = buf.toNat + 16 + 8 * idx.toNat then some v else H.m a⟩) else none)
     else some (buf, H)
-
-/-- BNEW κ: allocate a zeroed header (len 0, cap κ) at the heap top; the new heap image knows only the header -/
-def bnewS (κ : Nat) : (Nat → UInt64) → Nat → Hp → Option (UInt64 × Hp) :=
-  fun _ sp H => if H.top + 8 * (κ + 2) + 8 ≤ sp ∧ sp < 2 ^ 62 ∧ κ < 2 ^ 40 then
-    some (UInt64.ofNat H.top, ⟨H.top + 8 * (κ + 2), fun a =>
-      if a = H.top then some 0 else if a = H.top + 8 then some (UInt64.ofNat κ) else if a < H.top then H.m a else none⟩)
-  else none
 
 end Templates

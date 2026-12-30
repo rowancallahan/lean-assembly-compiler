@@ -65,6 +65,26 @@ side's `self_S_input.txt`. Only the root step builds them.
 * **One room check per def**: 110 / 193 KB at most, but some runs would need more memory: the rules forbid it.
 * x86-64: joining a check with the jump behind it (69 KB) breaks "one block per J instruction" in the x86 proofs.
 
+## 4a. If B2 comes near 900,000 bytes: `bset`, `bpush`, `bget` as shared routines (2026-12-29, measured, NOT built)
+
+The frees brought routines that are called by one `jal ra` (`free` word 11, `bnew` word 16, `Nano/Run/AllocCode.lean`). The same for the list
+operations, native prototypes on 955b9be9, each compiling itself to the same bytes:
+
+| shared | B2, bytes | compile time against stage 3 | 28 kernels: mean / worst |
+|---|--:|--:|--:|
+| none | 737,256 | +8.9 % | 0 |
+| `bset` | 719,836 | +9.5 % | +0.2 % / +2.0 % |
+| `bset`, `bpush` | 716,652 | +9.6 % | +0.8 % / +3.6 % |
+| `bset`, `bpush`, `bget` | 656,960 | +12.5 % | +1.2 % / +6.2 % |
+
+These are RISC-V INSTRUCTIONS, not times. Section 4 withdrew a similar change because kernels became up to 60 % slower: measure the native time of the
+kernels before building this.
+
+Proof pattern: the routines stand behind `bnew` (words 45, 55), with a `jalr x0, ra` behind the words that `fin3_bset` / `fin2_bpush` describe
+already. One lemma per number of operands (`Fin2S`, `Fin3S`, and `Fin2Cap` for a full list) says that a `jal ra` to such words does what the words do;
+`Fin2S` / `Fin3S` must then allow ra to change. A trial of `bset`, `bpush` built up to `CapNode.lean` (the node theorem); the files above it were
+not tried.
+
 ## 5. Fallback: self_X as two programs
 
 * No theorem needs self_X as one program: `nano_theorem_x86` is about the Lean function `compileNanoX86` (`e126` after the front end), and

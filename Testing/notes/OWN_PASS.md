@@ -57,8 +57,8 @@ Tests (compiler `B2` under qemu, Lean as the oracle; "rules" with declared `Buf`
 
 ## 4. Bound and worst case
 
-* Every rerun sets one more parameter to "owned". The stage makes at most 1,000 runs (`o47`, fuel); after that it refuses the program. Proved: an
-  accepting answer means that one run passed the check (`o47_run`, `o41_sound`). That a rerun never finds the same parameter twice is by reading the
+* Every rerun sets one more parameter to "owned". The stage makes at most 1,000 runs (`w31`, fuel); after that it refuses the program. Proved: an
+  accepting answer means that one run passed the check (`w31_run`, `o41_ok`). That a rerun never finds the same parameter twice is by reading the
   code, not proved; if it did, the fuel would end it with a refusal.
 * One run finds one parameter, so the time grows with (parameters found) × (size of the program). Native x86-64:
 

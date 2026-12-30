@@ -29,7 +29,7 @@ theorem At_defsJ {C : List J} {P : PC} {ds : List DefA} : ∀ (n k h : Nat), At 
       rw [show k + (j + 1) = k + 1 + j by omega]; exact r
 
 /-- the start-word table Gen built -/
-def pcOf (κ hb : Nat) (c29 : UInt64) (inp : Nat → UInt64) (T : Buf) : PC :=
-  ⟨κ, hb, c29, inp, fun j => (bget T j.toUInt64).toNat⟩
+def pcOf (κ hb : Nat) (c29 : UInt64) (inp : Nat → UInt64) (T : Buf) (ov : Nat → Option HandRun := fun _ => none) : PC :=
+  ⟨κ, hb, c29, inp, fun j => (bget T j.toUInt64).toNat, ov⟩
 
 end Templates

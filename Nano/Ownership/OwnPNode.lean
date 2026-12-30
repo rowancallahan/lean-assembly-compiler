@@ -148,7 +148,7 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ flat W.id
 
 theorem o31_prim {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) {p : Nat} {as : List Nd}
     {rest : List UInt64} (hp64 : p < 2 ^ 64) (hx : W.x.drop A.i = (Nd.prim p as).ser ++ rest) :
-    o31 W.x s f v W.t = if 0 < p ∧ p < 10 then
+    o31 W.x s f v W.t = if 0 < p ∧ p < 11 then
       (o3 (bset (bset s (u 0) (u (A.i + 2))) (u 11) (u 2)) (u 9) (o11 (u p)) (u 2) (u p) (u 0), (f, v))
       else (o5 s, (f, v)) := by
   have h0 := hdr0 hB hx (k := 0) (by simp [Nd.ser])
@@ -163,18 +163,18 @@ theorem o31_prim {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A)
   simp only [show (u 9 == u 1) = false from rfl, show (u 9 == u 2) = false from rfl, show (u 9 == u 3) = false from rfl,
     show (u 9 == u 4) = false from rfl, show (u 9 == u 5) = false from rfl, show (u 9 == u 6) = false from rfl,
     show (u 9 == u 8) = false from rfl, show (u 9 == u 9) = true from rfl, Bool.false_eq_true, ite_false, ite_true,
-    u_lt' (show 0 < 2 ^ 64 by omega) hp64, u_lt' hp64 (show 10 < 2 ^ 64 by omega)]
-  by_cases h1 : 0 < p <;> by_cases h2 : p < 10 <;> simp [h1, h2]
+    u_lt' (show 0 < 2 ^ 64 by omega) hp64, u_lt' hp64 (show 11 < 2 ^ 64 by omega)]
+  by_cases h1 : 0 < p <;> by_cases h2 : p < 11 <;> simp [h1, h2]
 
 /-- prim nodes have the arity of their prim id -/
-def primAr (p : Nat) (as : List Nd) : Prop := 1 ≤ p → p ≤ 9 → as.length = (dsP p).length
+def primAr (p : Nat) (as : List Nd) : Prop := 1 ≤ p → p ≤ 10 → as.length = (dsP p).length
 
 theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ flat W.ids as, SimOK W c) {A : AS} {s f v : Buf}
     {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) (hp64 : p < 2 ^ 64) (har : primAr p as)
     (hx : W.x.drop A.i = (Nd.prim p as).ser ++ rest) : Reach W (s, f, v) (Done W A (.prim p as)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
   have h31 := o31_prim hS hB (f := f) (v := v) hp64 hx
-  by_cases hc : 0 < p ∧ p < 10
+  by_cases hc : 0 < p ∧ p < 11
   rotate_left
   · apply reach_err1 hS
     rw [stp_eq, o30_ph0 hS hp, h31, ite_eq_right hc]; exact err_o5 (by have := hS.1; omega)
@@ -182,16 +182,16 @@ theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ flat W.ids
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons] at hxl
   have hx1 : W.x.drop (A.i + 2) = serL as ++ rest :=
     drop_hdr (hdr := [9, p.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_mono (sim_list hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega)
+  apply reach_mono (sim_listQ (fun acc => ¬ (p = 10 ∧ strip acc = [0])) hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega)
     ⟨by simp, fun _ => hc.2, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => [rk p])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
-      have := fin_prim h1 h2 h3 h4 h5 (by rw [h7]; exact hc.2) h8 h9 h10; rw [h7] at this; exact this))
-  intro σ ⟨F', acc, F2, hl, hfin, hσ⟩
+      have := fin_prim h1 h2 h3 h4 h5 h6 (by rw [h7]; exact hc.2) h8 h9 h10; rw [h7] at this; exact this))
+  intro σ ⟨F', acc, F2, hl, hfin, hq, hσ⟩
   refine ⟨F2, [rk p], ?_, ?_⟩
   · have hds : dsOf W ⟨9, as.length, 0, 2, 0, 0, p, 0⟩ = some (dsP p) := by simp [dsOf]
     rw [hds] at hl hfin
     have hl' : lstA { ps := W.ps, rs := W.rs, K := W.K, npw := W.npw, selfR := W.sR, ids := W.ids } as (some (dsP p)) A.F [] = some (F', acc) := hl
-    simp only [chk, WCx.oc]; rw [hl']; simp only [Option.bind_some]; rw [hfin]; rfl
+    simp only [chk, WCx.oc]; rw [hl']; simp only [Option.bind_some, finP]; rw [ite_eq_right hq, hfin]; rfl
   · have e : A.i + (Nd.prim p as).ser.length = A.i + 2 + (serL as).length := by simp [Nd.ser]; omega
     rw [e]; exact hσ
 

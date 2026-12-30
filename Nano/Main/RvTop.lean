@@ -55,6 +55,6 @@ theorem C_outcomeO : CompileOutcome riscv (fun _ _ _ _ => True) compileC :=
   C_outcome_g (laws_toG rvLaws) riscv_halts mC (genOK_toG rv_gen) (by decide)
 
 /-- `C_runsO` under the former premise `ShiftInv` (D's `shiftInv` proves it; kept as a REVIEW root) -/
-theorem C_runs (_HS : ShiftInv) : CompileRuns riscv compileC := C_runsO
+theorem C_runs (_HS : ∀ p, GenP p → LinearK p → ShiftInv (fun _ => none) p) : CompileRuns riscv compileC := C_runsO
 
 end NanoMain

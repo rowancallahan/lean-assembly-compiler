@@ -2,7 +2,8 @@
 """dense.py DIR SEED N [NMUT] | dense.py DIR FILE.txt : the number rule (NumSpec) against Lean.  UNPROVEN test glue.
 Programs: feat_fuzz.py's dense mode and its mutator, half of them with = ≠ ≤ ≥ ∧ ∨ ¬ in all conditions, or the probes of a feat_hand list, each also with the spellings = ≠ ≤ ≥ ∧ ∨ ¬.  CHECK=path of the built check.lean.  A program nano's front end
 accepts => Lean must accept it, `Sem` must give Lean's output on 6 inputs, and the rule's code must agree with the rule.  Exit 1 otherwise.
-MODE=order: programs aimed at the order of operands (class Order).  NUMS=1: most variables become plain numbers.  For a list: every verdict is printed.
+MODE=order: programs aimed at the order of operands (class Order).  MODE=nil: `[]` and `bnew` in the branches of a let's value (class Nil).
+TYPED=1: one to four numbers of each program get a type, `(3 : UInt64)` or, one in ten, `(3 : Nat)`.  NUMS=1: most variables become plain numbers.  For a list: every verdict is printed.
 All modes and the self-tests with planted mistakes: run.sh."""
 import os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -45,7 +46,28 @@ class Order:
             if s.r.random() < .2: out += f'  let (p{s.n}, q{s.n}) := ({x}, {s.typ()});\n'; s.v += [f'p{s.n}', f'q{s.n}']
             else: out += f'  let k{s.n} := {x};\n'; s.v += [f'k{s.n}'] * 2
         return f'def h (a : UInt64) : UInt64 := a * 3 + 1\ndef g (a b : UInt64) : UInt64 :=\n{out}  {s.val()}\n' + F.WR('o').replace('(x : List UInt8)', '(x : List UInt8) (o : List UInt8)') + F.RD + 'def m (x : List UInt8) : List UInt8 := w x [] (g (r x 0) (r x 8))\n', 'm'
+class Nil:
+    """`let g := V; …`: V an `if` tree with `[]` and typed lists (or `bnew` and typed buffers) as branches, some of them blocks; g used or not"""
+    L = {'l': ['[]', '[]', 'o', 'j o', 'put o a', '(put [] 1)'], 'b': ['bnew', 'bnew', 'w', 'k w', 'bpush w 1', 'bset w 0 a']}
+    U = {'l': ['put g 1', 'g', 'j g', 'o', 'if a < 3 then g else o'], 'b': ['put o (bsize g)', 'put o (bget (bpush g 1) 0)', 'o', 'put o (bsize (k g))']}
+    def __init__(s, r): s.r = r; s.only = r.random() < .25   # nothing but `[]`: Lean wants a later use
+    def tree(s, t, d):
+        r = s.r; k = r.random(); C = r.choice(['a < b', 'a + 1 < b', '1 == a', 'a >>> 1 < 3', '3 < a + b', 'bsize w < 3', '2 < 3', '(if a < 2 then 1 else b) == a'])
+        if d == 0 or k < .3: return r.choice(s.L[t][:2] if s.only else s.L[t])
+        if k < .37: return f'(let z := a + 1; {s.tree(t, d - 1)})'
+        if k < .44: return f'(match a with | 5 => {s.tree(t, 0)} | _ => {s.tree(t, 0)})'
+        return f'(if {C} then {s.tree(t, d - 1)} else {s.tree(t, d - 1)})'
+    def program(s):
+        r = s.r; t = r.choice('lb'); P = lambda: r.choice(['', 'let z := 5; ', 'let (p, q) := (b, a); ', 'let z := a + 1; '])
+        return ('def j (o : Bytes) : List UInt8 := put o 7\ndef k (w : Buf) : Buf := bpush w 7\n' + 'def g (o : Bytes) (w : Buf) (a b : UInt64) : List UInt8 :=\n  '
+            + f'{P()}let g := {s.tree(t, 3)}; {P()}{r.choice(s.U[t] + ['o', 'o'])}\n' + F.RD + 'def m (x : List UInt8) : List UInt8 := g (put [] 9) (bpush bnew 4) (r x 0) (r x 8)\n', 'm')
 if os.environ.get('MODE') == 'order': F.program = lambda r, feat: Order(r).program()
+if os.environ.get('MODE') == 'nil': F.program = lambda r, feat: Nil(r).program()
+def typed(r, s):
+    """one to four of the numbers with their type: in the bodies, not in a pattern"""
+    M = list(re.finditer(r'(?<![\w.|:])(?<!\| )(?<!: )(?<!=> _ )\d+(?![\w.])(?! *(?:=>|\||, *\w+ *=>))', s))
+    for m in sorted(r.sample(M, min(len(M), r.choice([1, 1, 2, 4]))), key=lambda m: -m.start()): s = f'{s[:m.start()]}({m[0]} : {"Nat" if r.random() < .1 else "UInt64"}){s[m.end():]}'
+    return s
 def check(items, ins, tag):
     """[(name, source)] -> {name: (verdict, values)}"""
     d = f'{D}/{tag}'; os.makedirs(d, exist_ok=True)
@@ -75,7 +97,7 @@ if __name__ == '__main__':
         seed, n = int(A[0]), int(A[1]); nm = int(A[2]) if len(A) > 2 else 0; J = []; B = 100
         for k in range(0, n + nm, B):
             r = random.Random(f'{seed}/{k}'); ins = F.inputs(r); it = []
-            for i in range(k, k + B): s = F.program(r, 'dense')[0]; s = F.respell(s) if r.random() < .5 else s; it.append((f'p{i}', F.mutate(r, s) if i >= n else s))
+            for i in range(k, k + B): s = F.program(r, 'dense')[0]; s = F.respell(s) if r.random() < .5 else s; s = typed(r, s) if os.environ.get('TYPED') else s; it.append((f'p{i}', F.mutate(r, s) if i >= n else s))
             J.append((k // B, it, ins, False))
         with Pool(int(os.environ.get('JOBS', '4'))) as p: out = list(p.imap_unordered(job, J))
         res = [x for o, _ in out for x in o]; bad = [x for _, b in out for x in b]; c = lambda f: sum(1 for x in res if f(x[1]))

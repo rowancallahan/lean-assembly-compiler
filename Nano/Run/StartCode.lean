@@ -3,6 +3,7 @@ out-of-memory and capacity exits) and the start code (g35 / GenTop.startW: heap 
 the copy of main's output buffer to a3, the exit registers) — as J templates, and the byte-store lemmas. -/
 import Nano.Codegen.GenTop
 import Nano.Run.ExprBridge
+import Nano.Run.AllocCode
 namespace CallProbe
 
 theorem byte_get (x : UInt64) (k : Nat) (hk : k < 8) (y : UInt64) :
@@ -55,37 +56,60 @@ open CallProbe C GenRef
 
 /-- the start code at word S (main at word w): set-up, call, copy loop, exit -/
 def startJ (S w : Nat) : List J :=
-  [.addi 30 12 16, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1,
-   .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .jal 1 ((w : Int) - ((S + 11 : Nat) : Int)),
+  [.addi 30 12 24, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1,
+   .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .sd 0 12 16,
+   .jal 1 ((w : Int) - ((S + 12 : Nat) : Int)),
    .ld 5 31 0, .ld 7 5 0, .bne 7 0 4, .addi 10 0 1, .addi 11 0 0, .jal 0 12,
    .addi 11 7 0, .addi 6 5 16, .addi 14 13 0,
    .beq 7 0 7, .ld 15 6 0, .sb 15 14 0, .addi 6 6 8, .addi 14 14 1, .addi 7 7 (-1), .jal 0 (-6),
    .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1]
 
+/-- the words of `bnew` with nano's capacity -/
+theorem takeT_lit : takeT 1 16 2097152 = [.ld 6 30 (-8), .beq 6 0 7, .alu 2 5 30 6, .ld 6 5 0, .sd 6 30 (-8), .sd 0 5 0, .jal 0 18, .jal 0 0, .addi 5 30 (-8),
+    .addi 6 0 4, .slli 6 6 11, .addi 6 6 0, .slli 6 6 11, .addi 6 6 16, .alu 1 6 6 30, .bgeu 31 6 2, .jal 0 (-31), .addi 7 0 1024, .slli 7 7 11, .addi 7 7 0,
+    .sd 0 5 0, .sd 7 5 8, .addi 30 6 0, .sd 0 30 (-8), .addi 31 31 (-8), .bgeu 31 30 2, .jal 0 (-41), .sd 5 31 0, .jalr 0 1] := rfl
+
+/-- the words 1 .. of every program: the two exits, `giveT` at word 11, `takeT` at word 16 -/
+def stubT : List J :=
+  [.addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
+  giveT ++ takeT 1 16 2097152
+
 /-- the stubs (word 0 = the jump to the start code at word S) -/
-def stubJ (S : Nat) : List J :=
-  [.jal 0 (S : Int), .addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1,
-   .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1]
+def stubJ (S : Nat) : List J := .jal 0 (S : Int) :: stubT
 
-theorem startJ_len (S w : Nat) : (startJ S w).length = 32 := rfl
+theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C 2097152 := by
+  have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
+    .ld 8 12 8, .jalr 0 1] ++ giveT) ++ takeT 1 16 2097152) := h
+  exact ⟨by simpa using h'.left.right, by simpa [giveT] using h'.right⟩
 
-theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 11).map encG := by
+/-- the word of the first def -/
+def stubN : Nat := 45
+
+theorem stubJ_len (S : Nat) : (stubJ S).length = stubN := by
+  have : stubT.length = 44 := by decide +kernel
+  rw [stubJ, List.length_cons, this]; rfl
+
+theorem startJ_len (S w : Nat) : (startJ S w).length = 33 := rfl
+
+theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 12).map encG := by
   have i0 : iu 0 = 0 := by decide
   have i16 : iu 16 = 16 := by decide
+  have i24 : iu 24 = 24 := by decide
   have im : iu (-1) = g_901 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
-  simp [stH, startJ, encG, g83, bpush, i0, i16, im, i8]
+  simp [stH, startJ, encG, g83, bpush, i0, i16, i24, im, i8]
 
 /-- every Gen jump word is a J jal (no range condition at the word level) -/
 theorem g13_any (rd a b : UInt64) : g13 rd a b = encG (.jal rd.toNat ((b.toNat : Int) - (a.toNat : Int))) := by
   unfold g13; simp only [encG]
   rw [Fixup.off_eq, iu_ofInt]; simp [Nat.toUInt64]
 
-theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 32 < 2 ^ 32) :
+theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 33 < 2 ^ 32) :
     startW o w = o ++ (startJ o.length w.toNat).map encG := by
   have i0 : iu 0 = 0 := by decide
   have i16 : iu 16 = 16 := by decide
+  have i24 : iu 24 = 24 := by decide
   have im : iu (-1) = g_901 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
@@ -95,23 +119,22 @@ theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 32 < 2 ^ 32) :
   rw [stH_exact]
   simp only [g83, bpush, bsize, g13_any]
   have i28 : iu 28 = 28 := by decide
-  have e27 : (UInt64.ofNat o.length + 27).toNat = o.length + 27 := by
+  have e27 : (UInt64.ofNat o.length + 28).toNat = o.length + 28 := by
     rw [UInt64.toNat_add]; simp; omega
-  have e21 : (UInt64.ofNat o.length + 27 - 6).toNat = o.length + 21 := by
+  have e21 : (UInt64.ofNat o.length + 28 - 6).toNat = o.length + 22 := by
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, e27]; simp), e27]; simp
-  simp [startJ, encG, i0, i16, im, i8, i1, i28, Nat.toUInt64, e21]
+  simp [startJ, encG, i0, i16, i24, im, i8, i1, i28, Nat.toUInt64, e21]
   refine ⟨?_, ?_, ?_⟩ <;> congr 2 <;> omega
 
-theorem g34_len : (g34 bnew).length = 11 := by simp [g34, g83, bpush, bnew]
+theorem g34_words : g34 bnew g_999 = 0 :: stubT.map encG := by decide +kernel
 
-theorem stubs_exact (r : Buf) (hr : r.length + 11 < 2 ^ 32) :
-    bset (g34 bnew ++ r) 0 (g13 0 0 (bsize (g34 bnew ++ r))) = (stubJ (11 + r.length)).map encG ++ r := by
-  have im : iu (-1) = g_901 := by decide
-  have im2 : iu (-2) = g_902 := by decide
-  have i0 : iu 0 = 0 := by decide
-  have i8 : iu 8 = 8 := by decide
-  rw [g13_any]
-  simp [g34, g83, bpush, bnew, bset, bsize, stubJ, encG, im, im2, i0, i8, Nat.toUInt64]
-  congr 2; omega
+theorem g34_len : (g34 bnew g_999).length = stubN := by
+  have := stubJ_len 0; rw [g34_words]; simpa [stubJ] using this
+
+theorem stubs_exact (r : Buf) (hr : r.length + stubN < 2 ^ 32) :
+    bset (g34 bnew g_999 ++ r) 0 (g13 0 0 (bsize (g34 bnew g_999 ++ r))) = (stubJ (stubN + r.length)).map encG ++ r := by
+  have hl : (bsize (g34 bnew g_999 ++ r)).toNat = stubN + r.length := by
+    simp only [bsize, List.length_append, g34_len]; simp; omega
+  rw [g13_any, hl, g34_words]; simp [bset, stubJ]
 
 end Templates

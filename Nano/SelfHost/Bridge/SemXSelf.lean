@@ -86,10 +86,10 @@ theorem svF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
     · funext sp H; simp only [svF, hsig, ifF, pairF, svF_self ho hk a env h.1.1.1 h0, rightF_env (svF_self ho hk b env h.1.1.2 h0),
         svF_self ho hk t env h.1.2 h0, svF_self ho hk e env h.2 h0]
     · funext sp H; simp only [svF, hsig, ifF, svF_self ho hk t env h.1.2 h0, svF_self ho hk e env h.2 h0]
-  | .letE s _ v b, env, h, h0 => by
+  | .letE s w v b, env, h, h0 => by
     simp only [selfOkS, Bool.and_eq_true, decide_eq_true_eq] at h
     funext sp H
-    simp only [svF, letF, svF_self ho hk v env h.1.2 h0]
+    simp only [svF, letF, letVF_env (svF_self ho hk v env h.1.2 h0)]
     congr 1; funext r
     rw [svF_self ho hk b _ h.2 (by rw [setW_zero h.1.1, h0])]
   | .pair cs, env, h, h0 => by simp only [selfOkS] at h; simp only [svF, svLF_self ho hk cs env h h0]
@@ -115,7 +115,7 @@ theorem svF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
   | .prim _ as, env, h, h0 => by
     simp only [selfOkS] at h
     simp only [svF]
-    exact relF_env (primSF_env (svLF_self ho hk as env h h0))
+    exact primSF_env (svLF_self ho hk as env h h0)
   | .loop _ _, _, h, _ => by simp [selfOkS] at h
   | .cont _, _, _, _ => by simp only [svF]
 theorem stF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
@@ -127,10 +127,10 @@ theorem stF_self (ho : ∀ i < k, fA i = fB i) {w : UInt64}
     · funext sp H; simp only [stF, hsig, ifTF, pairF, svF_self ho hk a env h.1.1.1 h0, rightF_env (svF_self ho hk b env h.1.1.2 h0),
         stF_self ho hk t env h.1.2 h0, stF_self ho hk e env h.2 h0]
     · funext sp H; simp only [stF, hsig, ifTF, stF_self ho hk t env h.1.2 h0, stF_self ho hk e env h.2 h0]
-  | .letE s _ v b, env, h, h0 => by
+  | .letE s w v b, env, h, h0 => by
     simp only [selfOkS, Bool.and_eq_true, decide_eq_true_eq] at h
     funext sp H
-    simp only [stF, letTF, svF_self ho hk v env h.1.2 h0]
+    simp only [stF, letTF, letVF_env (svF_self ho hk v env h.1.2 h0)]
     congr 1; funext r
     rw [stF_self ho hk b _ h.2 (by rw [setW_zero h.1.1, h0])]
   | .cont e, env, h, h0 => by

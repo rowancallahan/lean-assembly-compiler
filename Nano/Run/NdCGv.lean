@@ -292,15 +292,51 @@ theorem cgV_ite (hS : SK S K) (cm : Nat) (a : Nd) (b : Nd) (t : Nd) (e : Nd) (IA
   simp only [lA, lB, lT, lE] at m7 ⊢
   simpa [List.append_assoc] using m7
 
+/-- Gen's three words of `free` are the template's -/
+theorem frC_enc (hS : SK S K) {j s : Nat} (nj : j < 2 ^ 32) (ns : s < 2 ^ 32) (hj : SlotOk K j.toUInt64 1) (hs : SlotOk K s.toUInt64 1)
+    {h : Nat} (hh : h < 2 ^ 24) (l : List J) : frC K.p j.toUInt64 s.toUInt64 h = (letC S.p s h (some j) l).map encG := by
+  have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
+  have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
+  have g1 := g24_off K.p.toNat j p251 (u_lt_of j nj 251 hj.2.1)
+  have g2 := g24_off K.p.toNat s p251 (u_lt_of s ns 251 hs.2.1)
+  rw [← ep] at g1 g2
+  have e : ∀ k, slotOff K.p.toNat k = offOf K.p.toNat k := fun k => by unfold slotOff offOf; split <;> omega
+  have jl : _ = encG (.jal 1 ((11 : Int) - ((h + 1 : Nat) : Int))) := g13_enc 1 (h + 1) 11 (by omega) (by decide)
+  simp only [frC, letC, List.map_cons, List.map_nil, hS.p, e]
+  rw [← jl]; simp only [encG, g1, g2]
+  congr 3
+  simp [Nat.toUInt64]
+
 theorem cgV_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S K v) (IB : CGV S K b) :
     CGV S K (.letE s w v b) := by
   intro d i h c i' E nb sa hc hd hh
+  by_cases hp : FPat K.X i
+  · obtain ⟨j, hf⟩ := fpat_free sa nb hp
+    obtain ⟨-, t6, sB⟩ := free_fpat sa hf
+    have t0 := sa.cons.1; have t1 := sa.cons.2.cons.1
+    obtain ⟨cb, so1, so2, hB, rfl⟩ := inv_free hc t0 hp
+    simp only [NB] at nb
+    obtain ⟨ns, -, nv, nb'⟩ := nb
+    have nj : j < 2 ^ 32 := by obtain ⟨-, rfl⟩ := frV_some hf; simp only [NB, NBL] at nv; exact nv.2.2.1.1
+    rw [t1] at so1 hh ⊢; rw [t6] at so2 hh ⊢
+    rw [frC_enc hS nj ns so2 so1 (by omega) (tm S v h ++ popN S.p s w)] at hh ⊢
+    simp only [List.length_append, List.length_map, letC_len, letL] at hh
+    obtain ⟨e2, mB, eB, oB⟩ := IB d (i + 8) (h + 3) cb i' E nb' sB hB hd (by omega)
+    have lv : v.ser.length = 5 := by obtain ⟨-, rfl⟩ := frV_some hf; rfl
+    refine ⟨by simp only [e2, Nd.ser, List.length_cons, List.length_append, lv]; omega, ?_, eB, ⟨fun q => (by rw [hf] at q; cases q), oB⟩⟩
+    simp only [tm, hf, letL]
+    simpa [letC_len, letL] using Mt.app (Mt.plain (letC S.p s h (some j) (tm S v h ++ popN S.p s w)) h (h + ((letC S.p s h (some j) (tm S v h ++ popN S.p s w)).map encG ++ cb).length))
+      (mB.at (by simp [letC_len, letL]) (by simp [letC_len, letL]; omega))
+  have hf : frV w v = none := by
+    cases hf : frV w v with
+    | none => rfl
+    | some j => exact absurd (free_fpat sa hf).1 hp
   simp only [Nd.ser] at sa
   obtain ⟨t0, sa1⟩ := sa.cons
   obtain ⟨t1, sa2⟩ := sa1.cons
   obtain ⟨t2, sa3⟩ := sa2.cons
   obtain ⟨saV, saB⟩ := sa3.app
-  obtain ⟨cv, cb, i1, Ev, Eb, so, hV, hB, rfl, rfl⟩ := inv_lett hc t0
+  obtain ⟨cv, cb, i1, Ev, Eb, so, hV, hB, rfl, rfl⟩ := inv_lett hc t0 hp
   simp only [NB] at nb
   obtain ⟨ns, nw, nv, nb'⟩ := nb
   rw [t1, t2] at so hB hh ⊢
@@ -327,12 +363,12 @@ theorem cgV_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
   obtain ⟨e2, mB, eB, oB⟩ := IB d _ _ cb i' Eb nb' (by simpa [Nat.add_assoc] using saB) hB hd (by omega)
   have q1 := eV (by omega); subst q1
   have lV : cv.length = lnV S v := by rw [mV.len, tm_len]
-  refine ⟨by simp only [e2, Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun h2 => by simp [eB h2], ⟨oV, oB⟩⟩
-  simp only [tm, List.nil_append, hS.p]
+  refine ⟨by simp only [e2, Nd.ser, List.length_cons, List.length_append]; omega, ?_, fun h2 => by simp [eB h2], ⟨fun _ => oV, oB⟩⟩
+  simp only [tm, hf, letC, letL, List.nil_append, hS.p]
   have m1 := Mt.app (mV.retarget (h + (cv ++ (popN K.p.toNat s w).map encG ++ cb).length))
     (Mt.plain (popN K.p.toNat s w) _ (h + (cv ++ (popN K.p.toNat s w).map encG ++ cb).length))
   have m2 := Mt.app m1 (mB.at (by simp [tm_len, popN_len, lV]; omega) (by simp [popN_len]; omega))
-  simpa [lV, popN_len, List.append_assoc] using m2
+  simpa [lV, popN_len, List.append_assoc, Nat.add_assoc] using m2
 
 end cg
 end Templates

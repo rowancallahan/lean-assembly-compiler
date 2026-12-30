@@ -12,7 +12,7 @@ def e70 (x : Buf) (u : UInt64) : Buf :=
     let (x2, w) := g53 x;
     if w == 0 then bnew else
     let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
-    let (r1, o) := g39 16777216 x2 r (g34 bnew) bnew bnew bnew;
+    let (r1, o) := g39 16777216 x2 r (g34 bnew u) bnew bnew bnew;
     if bget r1 4 == 1 then bnew else if 16777215 < bsize o then bnew else if 262143 < bsize o then bnew else o
   else bnew
 

@@ -86,12 +86,14 @@ theorem g33_arity (pn : Nat) (h : pn < 2 ^ 32) : (g33 pn.toUInt64).toNat = arity
   by_cases h2 : pn = 2; · subst h2; rfl
   by_cases h6 : pn = 6; · subst h6; rfl
   by_cases h8 : pn = 8; · subst h8; rfl
+  by_cases h10 : pn = 10; · subst h10; rfl
   have ne : ∀ k : Nat, k < 2 ^ 32 → pn ≠ k → (pn.toUInt64 == k.toUInt64) = false := by
     intro k hk hne; simp [Nat.toUInt64]; intro e; have := congrArg UInt64.toNat e; simp at this; omega
   simp only [show (pn.toUInt64 == 1) = false from ne 1 (by omega) h1, show (pn.toUInt64 == 5) = false from ne 5 (by omega) h5,
     show (pn.toUInt64 == 3) = false from ne 3 (by omega) h3, show (pn.toUInt64 == 2) = false from ne 2 (by omega) h2,
-    show (pn.toUInt64 == 6) = false from ne 6 (by omega) h6, show (pn.toUInt64 == 8) = false from ne 8 (by omega) h8]
-  simp [h1, h5, h3, h2, h6, h8]
+    show (pn.toUInt64 == 6) = false from ne 6 (by omega) h6, show (pn.toUInt64 == 8) = false from ne 8 (by omega) h8,
+    show (pn.toUInt64 == 10) = false from ne 10 (by omega) h10]
+  simp [h1, h5, h3, h2, h6, h8, h10]
 
 theorem NBL_mem {p : Nat} : ∀ {cs : List Nd} {c : Nd}, NBL p cs → c ∈ cs → NB p c
   | [], _, _, hc => by simp at hc

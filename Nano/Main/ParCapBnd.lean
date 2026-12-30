@@ -1,5 +1,5 @@
-/- The parser's WIDTH CAP gives every parsed def `nslots < 2^20` and `nres < 2^20`.  This proves `BndStage` and
-`CapStage` (the premises of codegen's field bounds and of the size-bound stage). -/
+/- The parser's WIDTH CAP gives every parsed def `nslots < 2^20` and `nres < 2^20`.  `parsed_bnd`: the bounds that the ownership stage
+and codegen need. -/
 import Nano.Main.DBStageE
 namespace Templates
 open ParSpec NanoMain
@@ -49,14 +49,3 @@ theorem parsed_bnd {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) 
   have := hc d hd; omega
 
 end Templates
-
-namespace NanoMain
-open Proven.Top Proven.Top.Alloc
-
-theorem capStage : CapStage := fun _ _ hp _ d hd => by
-  have := Templates.parsed_cap hp d hd; omega
-
-theorem bndStage : BndStage := fun _ _ _ hp hts _ => (Templates.parsed_bnd hp hts).1
-
-end NanoMain
-

@@ -115,7 +115,8 @@ theorem cg_sk {K : Cx} : ∀ {d i h c i' E}, CG K d i h c i' E → Sk K.X i i'
   | _, _, _, _, _, _, .bin ht _ a b => .bin ht (cg_sk a) (cr_sk b)
   | _, _, _, _, _, _, .ite ht _ _ a b t e _ _ => .ite ht (cg_sk a) (cr_sk b) (cg_sk t) (cg_sk e)
   | _, _, _, _, _, _, .sIte ht sp _ _ _ _ t e _ _ => .ite ht (sk_sA sp) (sk_sB sp) (cg_sk t) (cg_sk e)
-  | _, _, _, _, _, _, .lett ht _ a b => .lett ht (cg_sk a) (cg_sk b)
+  | _, _, _, _, _, _, .free ht hp _ _ b => .lett ht (.prim hp.2.1 (by rw [hp.2.2.1]; exact .cons (.local hp.2.2.2.1) .nil)) (cg_sk b)
+  | _, _, _, _, _, _, .lett ht _ _ a b => .lett ht (cg_sk a) (cg_sk b)
   | _, _, _, _, _, _, .pair ht _ a => .pair ht (cgo_sk a)
   | _, _, _, _, _, _, .call ht _ _ a _ => .call ht (cgo_sk a)
   | _, _, _, _, _, _, .prim ht _ a => .prim ht (cgo_sk a)
@@ -128,7 +129,8 @@ theorem ct_sk {K : Cx} : ∀ {hd d i h c i' E}, CT K hd d i h c i' E → Sk K.X 
   | _, _, _, _, _, _, _, .cont ht a _ => .cont ht (cg_sk a)
   | _, _, _, _, _, _, _, .ite ht _ _ a b t e _ _ => .ite ht (cg_sk a) (cr_sk b) (ct_sk t) (ct_sk e)
   | _, _, _, _, _, _, _, .sIte ht sp _ _ _ _ t e _ _ => .ite ht (sk_sA sp) (sk_sB sp) (ct_sk t) (ct_sk e)
-  | _, _, _, _, _, _, _, .lett ht _ a b => .lett ht (cg_sk a) (ct_sk b)
+  | _, _, _, _, _, _, _, .free ht hp _ _ b => .lett ht (.prim hp.2.1 (by rw [hp.2.2.1]; exact .cons (.local hp.2.2.2.1) .nil)) (ct_sk b)
+  | _, _, _, _, _, _, _, .lett ht _ _ a b => .lett ht (cg_sk a) (ct_sk b)
 theorem cgs_sk {K : Cx} : ∀ {d i h n c i' E}, CGs K d i h n c i' E → Sks K.X i n i'
   | _, _, _, _, _, _, _, .nil => .nil
   | _, _, _, _, _, _, _, .cons a b => .cons (cg_sk a) (cgs_sk b)
@@ -181,10 +183,10 @@ theorem chains {X u} : ∀ {T i o hs T' i' o'}, DefsC X u T i o hs T' i' o' → 
 /-- **Gen soundness on success, with widths**: a nonempty g41 output is the LE bytes of the stubs, the defs' code (DefsC)
 and the start code; the same defs (headers hs, (npw, nres) table D) satisfy the width relation (WDefs) -/
 theorem gen41_full (c : List UInt8) (x : Buf) (hX : x.length < 2 ^ 31) (h : g41 c x ≠ []) :
-    bget x 0 = 2 ∧ ∃ hs T o D, DefsC x g_999 bnew 1 (g34 bnew) hs T x.length o ∧ WDefs x [] 1 hs D x.length ∧ hs ≠ [] ∧
+    bget x 0 = 2 ∧ ∃ hs T o D, DefsC x g_999 bnew 1 (g34 bnew g_999) hs T x.length o ∧ WDefs x [] 1 hs D x.length ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g41 c x = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 := by
+      o.length < 2 ^ 24 ∧ o.length + 33 < 2 ^ 18 := by
   obtain ⟨h0, hw, hs, T, o, hD, hne, h2, h5, he⟩ := gen41_ok c x hX h
   obtain ⟨hs', D, i', hW, hi'⟩ := g53_ok x hX hw
   obtain ⟨e1, e2⟩ := chains hD hW rfl hi'

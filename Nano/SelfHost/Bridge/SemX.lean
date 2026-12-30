@@ -4,24 +4,9 @@ import Nano.Run.NdProg
 namespace Templates
 open CallProbe ParSpec
 
-inductive Fail | cap | room | stuck
-  deriving DecidableEq
-
 abbrev SemWX := Env → Nat → Hp → Except Fail (List UInt64 × Hp)
 abbrev SemTX := Env → Nat → Hp → Except Fail (TRes × Hp)
 abbrev Sem1X := Env → Nat → Hp → Except Fail (UInt64 × Hp)
-
-def ofO {α : Type} (f : Fail) : Option α → Except Fail α
-  | some a => .ok a
-  | none => .error f
-
-def toO {α : Type} : Except Fail α → Option α
-  | .ok a => some a
-  | .error _ => none
-
-@[simp] theorem toO_ofO {α : Type} (f : Fail) (o : Option α) : toO (ofO f o) = o := by cases o <;> rfl
-@[simp] theorem toO_ok {α : Type} (a : α) : toO (.ok a : Except Fail α) = some a := rfl
-@[simp] theorem toO_err {α : Type} (f : Fail) : toO (.error f : Except Fail α) = none := rfl
 
 theorem toO_bind {α β : Type} (x : Except Fail α) (f : α → Except Fail β) :
     toO (x.bind f) = (toO x).bind fun a => toO (f a) := by cases x <;> rfl
@@ -74,7 +59,6 @@ def loopGoF (p : Nat) (SZ SS : SemTX) (sp : Nat) : Nat → Env → Hp → Except
         | .inl vs => .ok (vs, r.2)
         | .inr st => loopGoF p SZ SS sp n (setW (decE env) 1 (p - 1) st) r.2
 def loopF (p : Nat) (SZ SS : SemTX) : SemWX := fun env sp H => loopGoF p SZ SS sp (env 0).toNat env H
-abbrev SemDX := List UInt64 → Nat → Hp → Except Fail (List UInt64 × Hp)
 def defSF (p nl : Nat) (Sb : SemWX) : SemDX :=
   fun args sp H => if H.top + 16 + 8 * (nl - p) ≤ sp then Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H else .error .room
 def callF (pa : Nat) (SA : SemWX) (Sd : SemDX) : SemWX :=
@@ -135,23 +119,10 @@ theorem toO_loopGo (p : Nat) (SZ SS : SemTX) (sp : Nat) :
       · exact ih _ _
 theorem oW_loop (p : Nat) (SZ SS : SemTX) : oW (loopF p SZ SS) = loopS p (oT SZ) (oT SS) := by
   funext env sp H; simp only [oW, loopF, loopS, toO_loopGo]
-def oD (S : SemDX) : SemD := fun args sp H => toO (S args sp H)
 theorem oD_def (p nl : Nat) (Sb : SemWX) : oD (defSF p nl Sb) = defS p nl (oW Sb) := by
   funext args sp H; simp only [oD, defSF, defS, oW]; split <;> rfl
 theorem oW_call (pa : Nat) (SA : SemWX) (Sd : SemDX) : oW (callF pa SA Sd) = callS pa (oW SA) (oD Sd) := by
   funext env sp H; simp only [oW, callF, callS, oD, toO_bind]
-
-/-- SCALAR_FREE: the releasing wrapper with kinds (its push of t5 fails with `room`) -/
-def freeF (S : SemWX) : SemWX := fun env sp H =>
-  if H.top + 8 ≤ sp then (S env (sp - 8) H).map fun r => (r.1, relH H.top r.2) else .error .room
-/-- `freeF` when `b` -/
-def relF (b : Bool) (S : SemWX) : SemWX := if b then freeF S else S
-@[simp] theorem relF_false (S : SemWX) : relF false S = S := rfl
-@[simp] theorem relF_true (S : SemWX) : relF true S = freeF S := rfl
-theorem oW_free (S : SemWX) : oW (freeF S) = freeS (oW S) := by
-  funext env sp H; simp only [oW, freeF, freeS]; split <;> simp [toO_map]
-theorem oW_rel (b : Bool) (S : SemWX) : oW (relF b S) = relS b (oW S) := by
-  cases b <;> simp [relF, relS, oW_free]
 
 /-! ## the prims: only BPUSH's full buffer is `cap`, BNEW's missing room is `room`; the rest cannot fail on a well-formed heap -/
 
@@ -167,8 +138,23 @@ theorem toO_bpush (hb : Nat) (buf v : UInt64) (sp : Nat) (H : Hp) : toO (bpushFF
     · simp
     · rename_i hl; simp [bpushF, h, hl]
 
-def bnewF (κ : Nat) : (Nat → UInt64) → Nat → Hp → Except Fail (UInt64 × Hp) :=
-  fun env sp H => ofO .room (bnewS κ env sp H)
+/-- `takeS` with its two kinds of failure: no room, or (never on a well-formed heap) a broken list; that one first, for the routine writes to the free
+block before it looks for room on the stack -/
+def takeF (hb κ sp : Nat) (H : Hp) : Except Fail (UInt64 × Hp) :=
+  (ofO .stuck (hread hb H (H.top - 8))).bind fun d =>
+    if d = 0 then ofO .room (takeS hb κ sp H) else (ofO .stuck (hread hb H (H.top - d.toNat))).bind fun _ => ofO .room (takeS hb κ sp H)
+
+theorem takeF_ok (hb κ sp : Nat) (H : Hp) : toO (takeF hb κ sp H) = takeS hb κ sp H := by
+  cases h : hread hb H (H.top - 8) with
+  | none => simp [takeF, takeS, h, ofO, toO, Except.bind]
+  | some d =>
+    simp only [takeF, h, ofO, Except.bind]
+    split
+    · cases takeS hb κ sp H <;> rfl
+    · rename_i h1
+      cases h2 : hread hb H (H.top - d.toNat) with
+      | none => simp [takeS, h, h1, h2, toO]
+      | some n => cases takeS hb κ sp H <;> rfl
 
 /-- the prims of two operands with their kinds -/
 def primF2F (K : SC) (pn : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=
@@ -179,10 +165,10 @@ theorem toO_primF2 (K : SC) (pn : Nat) : (fun a b sp H => toO (primF2F K pn a b 
   · simp
   · exact toO_bpush _ _ _ _ _
 
-/-- a PRIM's kinded semantics on its operands' `SA` (`svF` wraps it in `relF`) -/
+/-- a PRIM's kinded semantics on its operands' `SA` -/
 def primSF (K : SC) (pn : Nat) (SA : SemWX) : SemWX :=
   if pn = 1 ∨ pn = 3 then leafF (fun _ => K.c29)
-  else if pn = 5 then oneF (bnewF K.κ)
+  else if pn = 5 then oneF (fun _ => takeF K.hb K.κ)
   else if pn = 2 ∨ pn = 6 then fin1F SA (fun a sp H => ofO .stuck (primF1 K pn a sp H))
   else if pn = 8 then fin3F SA (fun a b c sp H => ofO .stuck (bsetF K.hb a b c sp H))
   else fin2F SA (primF2F K pn)
@@ -192,17 +178,12 @@ theorem oW_primS (K : SC) (pn : Nat) (SA : SemWX) : oW (primSF K pn SA) = primS 
   split
   · exact oW_leaf _
   split
-  · simp only [oW_one]; congr; funext env sp H; simp [o1, bnewF]
+  · simp only [oW_one]; congr; funext env sp H; simp [o1, takeF_ok]
   split
   · simp only [oW_fin1]; congr; funext a sp H; simp
   split
   · simp only [oW_fin3]; congr; funext a b c sp H; simp
   · simp only [oW_fin2, toO_primF2]
-
-theorem relF_env {b : Bool} {S S' : SemWX} {env : Env} (h : S env = S' env) : relF b S env = relF b S' env := by
-  cases b
-  · exact h
-  · funext sp H; simp only [relF_true, freeF, h]
 
 theorem primSF_env {K : SC} {pn : Nat} {SA SB : SemWX} {env : Env} (h : SA env = SB env) :
     primSF K pn SA env = primSF K pn SB env := by
@@ -231,6 +212,20 @@ theorem rightF_env {b : Nd} {S S' : SemWX} {env : Env} (h : S env = S' env) : ri
   | none => rw [rightF_none hl, rightF_none hl]; exact h
   | some V => rw [rightF_some hl, rightF_some hl]
 
+/-- what a LET's right side means, with kinds (`letV`); `free` is stuck where there is no block -/
+def letVF (hb : Nat) : Option Nat → SemWX → SemWX
+  | some j, _ => fun env sp H => ofO .stuck (freeS hb j env sp H)
+  | none, S => S
+theorem oW_letV (hb : Nat) (o : Option Nat) (S : SemWX) : oW (letVF hb o S) = letV hb o (oW S) := by
+  cases o with
+  | none => rfl
+  | some j => funext env sp H; simp only [oW, letVF, letV, toO_ofO]
+
+theorem letVF_env {hb : Nat} {o : Option Nat} {S S' : SemWX} {env : Env} (h : S env = S' env) : letVF hb o S env = letVF hb o S' env := by
+  cases o with
+  | none => exact h
+  | some j => rfl
+
 mutual
 def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .const v => leafF (fun _ => v)
@@ -239,17 +234,17 @@ def svF (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .ite c a b t e => match sigS c a b with
     | some (s, s') => ifF 3 (pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1))) (svF K fsX t) (svF K fsX e)
     | none => ifF c (pairF 1 (svF K fsX a) (rightF b (svF K fsX b))) (svF K fsX t) (svF K fsX e)
-  | .letE s w v b => letF s w (svF K fsX v) (svF K fsX b)
+  | .letE s w v b => letF s w (letVF K.hb (frV w v) (svF K fsX v)) (svF K fsX b)
   | .pair cs => svLF K fsX cs
   | .call id as => callF (K.npwOf id) (svLF K fsX as) (fsX id)
-  | .prim pn as => relF (relP pn as) (primSF K pn (svLF K fsX as))
+  | .prim pn as => primSF K pn (svLF K fsX as)
   | .loop z s => loopF K.p (stF K fsX z) (stF K fsX s)
   | .cont _ => fun _ _ _ => .error .stuck
 def stF (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
   | .ite c a b t e => match sigS c a b with
     | some (s, s') => ifTF 3 (pairF 1 (localF s 1) (rightF (.loc s' 1) (localF s' 1))) (stF K fsX t) (stF K fsX e)
     | none => ifTF c (pairF 1 (svF K fsX a) (rightF b (svF K fsX b))) (stF K fsX t) (stF K fsX e)
-  | .letE s w v b => letTF s w (svF K fsX v) (stF K fsX b)
+  | .letE s w v b => letTF s w (letVF K.hb (frV w v) (svF K fsX v)) (stF K fsX b)
   | .cont e => contF (svF K fsX e)
   | e => exitF (svF K fsX e)
 def svLF (K : SC) (fsX : Nat → SemDX) : List Nd → SemWX
@@ -269,10 +264,10 @@ theorem oW_sv (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
     split
     next s s' hs => simp only [hs, oW_if, oW_pair, oW_right, oW_local, oW_sv K fsX hf t, oW_sv K fsX hf e]
     next hs => simp only [hs, oW_if, oW_pair, oW_right, oW_sv K fsX hf a, oW_sv K fsX hf b, oW_sv K fsX hf t, oW_sv K fsX hf e]
-  | .letE s w v b => by simp only [svF, sv, oW_let, oW_sv K fsX hf v, oW_sv K fsX hf b]
+  | .letE s w v b => by simp only [svF, sv, oW_let, oW_letV, oW_sv K fsX hf v, oW_sv K fsX hf b]
   | .pair cs => by simp only [svF, sv, oW_svL K fsX hf cs]
   | .call id as => by simp only [svF, sv, oW_call, oW_svL K fsX hf as, hf]
-  | .prim pn as => by simp only [svF, sv, oW_rel, oW_primS, oW_svL K fsX hf as]
+  | .prim pn as => by simp only [svF, sv, oW_primS, oW_svL K fsX hf as]
   | .loop z s => by simp only [svF, sv, oW_loop, oT_st K fsX hf z, oT_st K fsX hf s]
   | .cont _ => by funext env sp H; simp [oW, svF, sv]
 theorem oT_st (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
@@ -282,7 +277,7 @@ theorem oT_st (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) :
     split
     next s s' hs => simp only [hs, oT_if, oW_pair, oW_right, oW_local, oT_st K fsX hf t, oT_st K fsX hf e]
     next hs => simp only [hs, oT_if, oW_pair, oW_right, oW_sv K fsX hf a, oW_sv K fsX hf b, oT_st K fsX hf t, oT_st K fsX hf e]
-  | .letE s w v b => by simp only [stF, st, oT_let, oW_sv K fsX hf v, oT_st K fsX hf b]
+  | .letE s w v b => by simp only [stF, st, oT_let, oW_letV, oW_sv K fsX hf v, oT_st K fsX hf b]
   | .cont e => by simp only [stF, st, oT_cont, oW_sv K fsX hf e]
   | .const v => by simp only [stF, st, oT_exit, oW_sv K fsX hf (.const v)]
   | .loc s w => by simp only [stF, st, oT_exit, oW_sv K fsX hf (.loc s w)]
@@ -301,7 +296,10 @@ def dfltF : SemDX := fun _ _ _ => .error .stuck
 
 mutual
 /-- def k's semantics with kinds: `semAtDF` at the call's own depth (G5) -/
-def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX := fun xs => semAtDF P ds k (depthUD (dA ds k) xs) xs
+def semAtF (P : PC) (ds : List DefA) (k : Nat) : SemDX :=
+  match P.ov k with
+  | some g => g.run P.hb
+  | none => fun xs => semAtDF P ds k (depthUD (dA ds k) xs) xs
 termination_by (k, 1, 0)
 /-- def k's semantics with kinds, self-calls at depth `j` (depth 0: `dfltF`) -/
 def semAtDF (P : PC) (ds : List DefA) (k : Nat) : Nat → SemDX
@@ -313,9 +311,18 @@ def semAtDF (P : PC) (ds : List DefA) (k : Nat) : Nat → SemDX
 termination_by j => (k, 0, j)
 end
 
-theorem semAtF_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
+theorem semAtF_eq (P : PC) (ds : List DefA) {k : Nat} (h : P.ov k = none) (xs : List UInt64) :
     semAtF P ds k xs = semAtDF P ds k (depthUD (dA ds k) xs) xs := by
-  rw [semAtF]
+  rw [semAtF]; simp only [h]
+
+theorem semAtF_ov (P : PC) (ds : List DefA) {k : Nat} {g : HandRun} (h : P.ov k = some g) : semAtF P ds k = g.run P.hb := by
+  rw [semAtF]; simp only [h]
+
+/-- a stack pointer below the heap's top: the def's own room check fails -/
+theorem semAtF_low (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) {sp : Nat} {H : Hp} (h : sp < H.top) : semAtF P ds k xs sp H = .error .room := by
+  cases ho : P.ov k with
+  | some g => rw [semAtF_ov P ds ho]; exact g.low _ _ _ _ h
+  | none => rw [semAtF_eq P ds ho]; cases depthUD (dA ds k) xs <;> rw [semAtDF] <;> simp only [defSF] <;> rw [ite_eq_right (by omega)]
 
 theorem oD_dfltF : oD dfltF = dflt := rfl
 
@@ -344,10 +351,13 @@ theorem oD_semAt_both (P : PC) (ds : List DefA) (k : Nat) :
           · subst e; simp only [h, dite_false, ite_false, ite_true, ihj]
           · simp only [h, e, dite_false, ite_false, oD_dfltF]
     refine ⟨?_, hD⟩
+    cases ho : P.ov k with
+    | some g => rw [semAtF_ov P ds ho, semAt_ov P ds ho]
+    | none =>
     funext xs sp H
-    rw [semAt_eq, ← hD]
+    rw [semAt_eq P ds ho, ← hD]
     show toO (semAtF P ds k xs sp H) = toO (semAtDF P ds k (depthUD (dA ds k) xs) xs sp H)
-    rw [semAtF_eq]
+    rw [semAtF_eq P ds ho]
 
 theorem oD_semAt (P : PC) (ds : List DefA) (k : Nat) : oD (semAtF P ds k) = semAt P ds k := (oD_semAt_both P ds k).1
 theorem oD_semAtD (P : PC) (ds : List DefA) (k j : Nat) : oD (semAtDF P ds k j) = semAtD P ds k j :=

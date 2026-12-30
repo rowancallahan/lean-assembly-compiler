@@ -2,7 +2,8 @@
 """wordtok.py CHECK DIR : where Lean cuts a text into tokens and nano might not.  Four lists.
 WORDS that end in a sign.  In Lean `value_of%` is one word: `value_of%b` is the value of `b`, where nano read the remainder of `value_of` and `b` (a WRONG VALUE, 2026-12-29).
 The words come from Lean's own table (the tokens of `Init` that start like a name and hold another sign), so new ones are found when Lean gets them.  Every word, and some that are none, at every place where a word can stand, with the sign directly after it and
-with a space between.  CHECK = numrule/check.lean: nano accepts => Lean accepts, with the same values.  A word directly before `%` or `!` must be refused (LexSpec.step), with a space it must be accepted where it is a plain variable.  
+with a space between.  CHECK = numrule/check.lean: nano accepts => Lean accepts, with the same values.  Such a word directly before `%` must be refused, and every name of more than 3 bytes without a digit (LexSpec.pctW); any other name (`x%8`, `size1%8`), and
+every word with a space, must be accepted where it is a plain variable.  Tried too: each word with a letter, a digit, `'` or a dot before or after it, and every name of up to 3 letters in Lean's table.  
 SYMBOLS: every token of Lean's that starts with a sign (`<-`, `:=~`), written without spaces in 9 places.  FUN: every word that nano knows in the place of `fun`.  START: words before the first declaration, in programs for which nano writes the
 declaration of `Bool` or `Option` in front.  Exit 1 on any finding.  UNPROVEN test glue."""
 import os, re, subprocess, sys
@@ -23,14 +24,25 @@ PLACE = {"let": (g("let W := a; W@b"), 1), "let typed": (g("let W : UInt64 := a;
          "field": ("structure P where\n  W : UInt64\n  y : UInt64\n" + g("let p : P := ⟨a, b⟩; p.W@b"), 1), "constructor": ("inductive C where\n  | W | z\n" + g("match C.W@b with | .W => 1 | .z => 2"), 0), "pattern": ("inductive C where\n  | W | z\n" + g("match C.z with | .W@b => 1 | .z => 2"), 0),
          "loop": ("def l : Nat → UInt64 → UInt64\n  | 0, W => W@7\n  | n + 1, W => l n (W@100 + 1)\n" + g("l 3 a"), 1), "declared": ("def W@ (x : UInt64) : UInt64 := x\n" + g("a"), 0), "a line": (g("a").replace("def m", "W@\ndef m"), 0), "a type": (g("let x : W@ := a; x"), 0),
          "no variable": (g("W@b"), 0), "after a number": (g("5W@b"), 0), "after )": (g("let W := a; (b)W@b"), 0), "bound": (g("let W@ := a; b"), 0), "alone": (g("let W := a; W@"), 0)}
+# the words of the language in the list N below
+KW = {"if", "then", "end", "open", "fun", "Nat", "true", "none", "exact"}
 def programs():
     p = subprocess.run(["lean", "--run", "/dev/stdin"], input=TOK, capture_output=True, text=True); assert p.returncode == 0, p.stderr
     T = [t for t in p.stdout.split("\n") if re.match(r"[A-Za-z_]", t) and not re.fullmatch(r"[A-Za-z_][\w']*", t)]; W = sorted({t[:-1] for t in T if t.endswith("%")}); O = sorted(t for t in T if not t.endswith("%")); assert len(W) >= 30 and "value_of" in W, W
-    N = ["a_b", "my_value_of", "value_of'", "x1", "if", "then", "end", "open", "fun", "Nat", "true", "none"]; L = []   # no such words of Lean's: names, and words of the language
+    no = lambda w: len(w) > 3 and not re.search(r"\d", w); assert all(no(w) for w in W + ["json"]), "Lean has a word before % that the rule lets pass"   # LexSpec.pctW
+    N = ["a_b", "my_value_of", "value_of'", "x1", "if", "then", "end", "open", "fun", "Nat", "true", "none", "x", "a1", "idx", "size", "count", "Size8", "n'"]; L = []   # no such words of Lean's: names, and words of the language
     for w in W + N:
         for n, (t, plus) in PLACE.items():
             for s in ("%", " %") if plus or w in N else ("%",):
-                L.append((("-" if s == "%" else "+" if plus and "?" not in w and w in W + N[:4] else "?"), f"{w} {n} {s!r}", t.replace("W@", w + s).replace("W", w).replace("@", s)))
+                L.append((("-" if s == "%" and no(w) and "W@" in t else "+" if plus and "?" not in w and w not in KW and (s == " %" or n in ("let", "param", "before a number", "if")) else "?"), f"{w} {n} {s!r}", t.replace("W@", w + s).replace("W", w).replace("@", s)))
+    # the words with something before or after them, as a variable
+    for v in sorted({v for w in W if "?" not in w for v in ("x" + w, "x'" + w, w + "1", w + "s", w + "'", w[:-1], w[1:]) if v not in W}):
+        L.append(("-" if no(v) else "?" if v in KW else "+", f"variant {v}", g(f"let {v} := a; {v}%b")))
+    S = sorted({t for t in p.stdout.split("\n") if re.fullmatch(r"[A-Za-z_][\w']{0,2}", t)} | set("abxyzXYZ")); assert len(S) > 20 and "let" in S, S
+    for w in S:
+        for e in (f"let {w} := a; {w}%b", f"let {w} := a; {w}%7 + b", f"let z := a; z%b + {w}%3"): L.append(("?", f"short {w} {e}", g(e)))
+    for w in W:
+        for e in (f"let p : P := ⟨a, b⟩; p.{w}%b", f"let p : P := ⟨a, b⟩; p.x%b", f"let x := a; x{w}%b", f"let x := a; x.{w}%b", f"let x := a; 5{w}%b", f"let x := a; x {w}%b", f"let x1 := a; x1%{w}"): L.append(("?", f"beside {w} {e}", g(e, "structure P where\n  x : UInt64\n  y : UInt64\n")))
     for t in O:   # `sepBy(`, `s!`, `by?` ..: the same sign directly after the name of a def and of a variable
         w = re.match(r"[\w']+", t).group(); r = t[len(w):]
         for e in (f"{w}{r}b)", f"{w}{r}b", f"{w} {r}b)", f"{w}{r}"): L += [("?", f"{t} def {e}", f"def {w} (x : UInt64) : UInt64 := x * 3\n" + g(e)), ("?", f"{t} let {e}", g(f"let {w} := a; {e}")), ("?", f"{t} declared", f"def {w}{r}x : UInt64) : UInt64 := x\n" + g(f"{w} a"))]

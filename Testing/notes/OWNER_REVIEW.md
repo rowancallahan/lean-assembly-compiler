@@ -23,6 +23,7 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Lexer/KwRes.lean` | 185, new, generated | the 167 words that can't be names | a missing word lets nano accept what Lean rejects |
 | `Nano/Lexer/Lex2Spec.lean` | 253, was 235 | the symbol table | `tags_distinct` proves no two symbols clash |
 | the same, repaired 2026-12-29: `LexSpec.step` | 1 changed | a word directly followed by `%` is refused, as before one followed by `!` | Lean has 35 words that end in `%`: `value_of%b` is the value of `b`. OLD: nano read `value_of`, `%`, `b` and compiled the remainder, a **wrong value**. NEW: refused, whatever the word; `a%b` needs a space (`a %b`); `(a)%b`, `5%b`, `p.1%b` stay. No list of words, so it also holds for words that Lean gets later |
+| the same, less strict 2026-12-29: `LexSpec.pctW` | 5 added | `a%b` is accepted if the name has at most 3 bytes or a digit in it | Lean's words that end in `%` (34, with `import Lean` 36) all have at least 4 letters and no digit; `wordtok.py` reads them from Lean's table |
 | the same, repaired 2026-12-29: `LexSpec.opTable` | 2 entries | `<-` and `:=~` are words of their own, and nano refuses them (84, 85 in `PropSpec.one`) | they are tokens of Lean. OLD: `if a<-b` was read as `a < -b` and `:=~~~a` as `:= ~~~a`: wrong accepts. NEW: refused; a space makes them right |
 | `Nano/Lexer/FunSpec.lean`, repaired 2026-12-29: `isFun` | 1 added, 2 changed | what may stand in the place of `fun` | OLD: every word numbered above 71, so also `=`, `structure`, `where`: `def k : UInt64 → UInt64 := = a => a + 1` was accepted. NEW: `fun` and `λ` only |
 | `Nano/Lexer/DsSpec.lean`, repaired 2026-12-29: `first` | 4 added, 1 changed | a text starts with `def`, `structure`, `inductive`, or a `namespace`, `section` or `end` line | OLD: not checked. nano writes `inductive Bool ..` in front of a text that needs it, and names before the first declaration became constructors of it: `x y def g ..` was accepted. NEW: refused |
@@ -48,6 +49,8 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | the same: `Nano/Lexer/TypSpec.lean` | 25 added, 23 removed | `Nat` has its own type code; every value of a `Nat` field is an argument of `&`, so that the parser refuses a `UInt64` there | `wrap`, `opn`, `shut`, `cflds`, `tyDs`; that no way to build a structure forgets the `&` |
 | **a definition that the headline statements mention**: `Nano/Expr/TypeRec.lean` | see below | a structure's declaration may have a field of type `Nat` | next section |
 | `Nano/Lexer/AscSpec.lean` | 54, new | `let x : UInt64 := e` | becomes a call of an identity function that no user can name |
+| the same, 2026-12-29: `(8 : UInt64)`, `(3 : Nat)` | 19 added, 14 removed | a number with its type is a call of the same identity functions | text below |
+| `Nano/Parser/NumSpec.lean`, 2026-12-29: `br`, `known`, `nilIf` | 14 added | `let g := if c then f x else []` is accepted: Lean takes the type of `[]` from the other branch | text below |
 | **types whose constructors have fields, and `Option`** (`OPTION_DESIGN.md`): `TypSpec` 152 added, 42 removed; `DotSpec` 55, 11; `DsSpec` 27, 2; a few in `CtrSpec`, `PrjSpec`, `LaySpec`, `AscSpec` | 258 lines added | a value is the constructor's number and all fields, unused ones 0; `Option T` is such a type, in front of the program | the table in `STRUCT_REVIEW.md`; first `conA`/`conZ`, `arm`, `clets`: a mistake there is a wrong value |
 | the same, repaired 2026-12-29: `TypSpec.zeroW` | 4 lines added, 8 removed | the value of a field that a constructor leaves out | before, a `Buf`, `Nat` or list field of `none` counted as a `UInt64` in the arm of `some` (a wrong accept, `OPTION_DESIGN.md`); now each 0 has its declared type, and `Buf` and lists are refused |
 | `Nano/Lexer/OpSpec.lean` | 171, new | `-a`, `~~~a`, `UInt64.add a b`, `max`, `min` | operand order; what `-a` turns into |
@@ -67,6 +70,30 @@ def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => d.kind == 2 &&
 def kindOf (name : List Nat) : Nat := if name.headD 0 = 64 ∨ name.headD 0 = 38 then 2 else 0  -- ParSpec
   { id := defs.length, npw, nslots := nx, kind := kindOf name, nres := res.width, body := b }
 ```
+
+**Three rules made less strict, 2026-12-29, old and new text.** Tests against Lean: `numrule/run.sh` (modes `TYPED`, `nil`; planted mistakes `cast`, `nil`), `fuzz/wordtok.py` (planted: `percent`, `four`).
+```lean
+-- LexSpec.step, old
+            else if rest.head? == some 33 || rest.head? == some 37 then none
+-- new
+def pctW (w : List UInt8) : Bool := decide (3 < w.length) && !w.any isD
+            else if rest.head? == some 33 || (rest.head? == some 37 && pctW w) then none
+
+-- AscSpec, old: `ascHead r` for `14 .. 8 k 9` (a name, `: UInt64 :=` or `: Nat :=`), called by `asc` and `noAsc` after the token `let`
+-- new: the first word `x` and the last token `z` are arguments, and there are two places
+def asc1 (a r : List UInt64) := if a = [2] then ascHead 14 9 r else if a = [6] then ascHead 5 7 r else none   -- `let` name `: T :=`, `(` number `: T )`
+      else (asc f r2 st).map fun o => 6 :: i ++ n ++ 7 :: o                                                    -- `(8 : UInt64)` becomes `(@ 8)`
+
+-- NumSpec.nilN, old
+  | .letE s _ v b => !(rl f v).any isNil || (isNil v && (nodes f b).any (bufAt s))
+-- new
+def br : Nat → Nd → List Nd | f + 1, .ite _ _ _ t e => br f t ++ br f e | _, e => [e]
+def known : Nd → Bool | .loc .. | .call .. => true | .prim p _ => p != 5 | _ => false
+def nilIf (f : Nat) (v : Nd) : Bool := (br f v).all (fun l => isNil l || known l) && (br f v).any known
+  | .letE s _ v b => !(rl f v).any isNil || (isNil v && (nodes f b).any (bufAt s)) || nilIf f v
+```
+Still refused although Lean accepts them: `let y := (let z := a; z + 1)` without a type (after the desugaring it looks like a `match`, and there Lean's answer depends on the text around it, `NUM_RULE.md`);
+`let (p, q) := (b, bnew)`; a type on anything but a number, `(a + 1 : UInt64)`; `[]` in every branch.
 
 **`NoCap` after part 3a.** Its name, the pinned headline and its definition are unchanged: no value of type `Nat` can reach 2^64 in step 3 (numbers in the text, lengths, copies of these; no arithmetic).
 Step 4 brings operators on `Nat`. Then the definition grows by "no number reached 2^64", and the definitions report will show that. The owner agreed to it on 2026-12-28; `MUST_FIX_NAT_64BIT.md` stays open.
@@ -129,3 +156,8 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
 6. **The x86 Spec file** (`Testing/x86/Spec/X86/Kraken.lean`) is still a proposal.
 7. **Numbers over 64 bits. MUST BE DONE LATER:** `Testing/notes/MUST_FIX_NAT_64BIT.md`. Allowed for now (2026-12-28): a program may stop
    when any value on the way is over 64 bits, even if the result is small.
+8. **Texts inside the code** (for the time when `Spec/` is reorganized; nothing is built). A constant text could cost about one code byte per character (estimate) if the program read it from its own
+   code. Today: 68 bytes per character on RISC-V and 128 on x86-64 with one `put` each, 9 and 15.5 with eight characters packed into a number. The theorems allow reading code only on RISC-V, where the start
+   condition puts the code bytes into the memory that loads use. *Kraken x86-64:* code and data memory are two maps, and `X86Executable` says only that the code map has a byte there. It would have to say also that
+   the data memory holds the same byte at that address (`state.core.data.dmem[a]? = state.code a`). *DeepMind ARM:* `ArmDMExecutable` says only `canExec`; it would have to say `canRead` too.
+   On both this asks more of the loader (code pages readable, as Linux maps them by default), so each headline would hold for fewer start states. Without the change texts stay numbers in the code.

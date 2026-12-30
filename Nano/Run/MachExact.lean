@@ -1,6 +1,6 @@
 /- Machine bridge (Opus box E), exactness part: the remaining Gen emitters are `template.map encG`.
 `g26_exact` (LET / CONTINUE pop of w words = `popN`), `g32_bpush` (PUT / BPUSH = `bpushT 6`), `g32_bset` (`bsetT`),
-`g32_bnew` (`bnewT 1 q κ` with κ = u).  Together with ExprExact / CallExact every word of a CG code block is an encG word
+`g32_bnew` (a call of the routine at word 16).  Together with ExprExact / CallExact every word of a CG code block is an encG word
 of a J template (exit placeholders and patched jumps aside). -/
 import Nano.Run.ExprExact
 import Nano.Run.CallExact
@@ -81,28 +81,13 @@ theorem jal1 (q : Nat) (hq : q < 2 ^ 32) :
     g13 0 (UInt64.ofNat q + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((q : Int) + 2))) := by
   unfold g13; show g5 0 _ = g5 0 _; rw [jal_off q hq]
 
-/-- BNEW (p = 5) with κ = u is `bnewT 1 q κ` (OOM stub = word 1) -/
-theorem g32_bnew (o : Buf) (κ : Nat) (ho : o.length + 50 < 2 ^ 32) :
-    g32 o 5 (UInt64.ofNat κ) = o ++ (bnewT 1 o.length κ).map encG := by
-  have hh : ∀ l : Buf, bsize l = l.length.toUInt64 := fun _ => rfl
-  have eW : (UInt64.ofNat κ + 2) <<< 3 = UInt64.ofNat ((κ + 2) * 8) := by
+/-- BNEW (p = 5) is the call of the routine at word 16 -/
+theorem g32_bnew (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 5 u = o ++ [encG (.jal 1 (((16 : Nat) : Int) - (o.length : Int)))] := by
+  show g83 o (g13 1 (bsize o) 16) = _
+  have e : ((16 : UInt64) - bsize o) <<< 2 = iu (4 * (((16 : Nat) : Int) - (o.length : Int))) := by
     apply UInt64.toNat.inj
-    simp [UInt64.toNat_shiftLeft, UInt64.toNat_add, Nat.shiftLeft_eq]
-  have e5 : (6 : UInt64) = (6 : Nat).toUInt64 := rfl
-  have e7 : (7 : UInt64) = (7 : Nat).toUInt64 := rfl
-  have l1 := liT_le 6 (UInt64.ofNat ((κ + 2) * 8))
-  have l2 := liT_le 7 (UInt64.ofNat κ)
-  have l3 := liT_le 6 ((UInt64.ofNat κ + 2) * 8)
-  unfold g32
-  simp only [show ((5 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 3) = false from rfl,
-    show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, ite_true, ite_false,
-    Bool.false_eq_true]
-  rw [eW, e5, g23_exact _ 6 _]
-  simp only [hh, g83, bpush, List.length_append, List.length_map, List.length_cons, List.length_nil]
-  rw [show (o.length + (0 + 1) + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length).toUInt64 + 2 =
-      UInt64.ofNat (o.length + 1 + (liT 6 (UInt64.ofNat ((κ + 2) * 8))).length) + 2 from by simp [Nat.toUInt64],
-    jal1 _ (by omega), e7, g23_exact _ 7 _, g21_eq,
-    show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, g22_exact _ 5 (by simp; omega)]
-  simp [bnewT, encG, iu, g10, g12, g1, g4, aluF, List.append_assoc]
-  congr 2; omega
+    rw [iu_toNat]
+    simp [bsize, UInt64.toNat_shiftLeft, UInt64.toNat_sub, Nat.shiftLeft_eq]
+    omega
+  simp only [g83, bpush, g13, encG, e]; rfl
 end prims

@@ -229,6 +229,10 @@ def numV (w : List UInt8) : Nat :=
 /-- 8 little-endian bytes -/
 def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 256).toUInt64
 
+/-- `w%` may be one word in Lean (`value_of%b` is the value of `b`): about 36 words, each of at least 4 letters and none with a digit.  So only a name of at most
+3 bytes or with a digit may stand right before `%`.  Testing/nano/v2self/fuzz/wordtok.py checks this against Lean's own table -/
+def pctW (w : List UInt8) : Bool := decide (3 < w.length) && !w.any isD
+
 /-- one lexing step: emitted words and the rest of the input -/
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
@@ -258,7 +262,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
           | some k => (scopeLine k rest).map fun (n, e) => (scopeTok (k != 2) n, e)
           | none =>
             if dropKw.contains w then (if declNext 0 rest then some ([], rest) else none)
-            else if rest.head? == some 33 || rest.head? == some 37 then none   -- `a!` is one name in Lean (`!` may end a name), and `value_of%` one of about 30 words that end in `%`: a word right before `!` or `%` is rejected
+            else if rest.head? == some 33 || (rest.head? == some 37 && pctW w) then none   -- `a!` is one name in Lean (`!` may end a name)
             else some ((match kwTable.lookup w with
                    | some k => [k]
                    | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]), rest)

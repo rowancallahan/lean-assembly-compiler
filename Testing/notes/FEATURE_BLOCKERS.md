@@ -33,7 +33,7 @@ Programs nano rejects and Lean accepts, each with ALL its blockers: `Testing/blo
 | 1. `Nat` as a value | L | types, numerals, then checked operations that stop above 64 bits (NAT_TRIAL.md on keep_round1_trialexport did this without a compiler change, through Lean's term) | yes |
 | 2. polymorphism | M–L | after types: one copy of the def per type used | yes |
 | 3. fuel-loop forms | S–M | desugar: `match n with`, `Nat.succ` / `.zero`, `(n + 1)`, `(n : Nat) →` (15 programs). Fuel expressions (7) are apart: they need a semantics change (row 14) | no |
-| 4. recursive types with `List` | L | types, codegen, memory (heap cells, no freeing today). `List` alone frees nothing; 102 of the 147 programs also need polymorphism | yes |
+| 4. recursive types with `List` | L | types, codegen, memory (heap cells; only lists of numbers are freed today). `List` alone frees nothing; 102 of the 147 programs also need polymorphism | yes |
 | 5. `Int` | M | types, signed compare and division | yes |
 
 Function values are needed by more programs than `Int`, but free none alone; with polymorphism and `List` they free 39 (the step from 113 to 152).

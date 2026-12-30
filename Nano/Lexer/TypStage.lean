@@ -180,7 +180,7 @@ theorem decl_ok (ht : Txt (0 :: t)) {g : UInt64} (hg : g = t390 16777216 t t366 
     let u1 := if g == 1 then t388 (0 :: t) 0 10 u else u
     let h := if g == 1 then bsize u1 - 13 else 0
     let i := if g == 1 then k1 + 50 else 1
-    let o := t253 16777216 (0 :: t) h i u1 (if g == 1 then t387 (0 :: t) u1 h i bnew else bnew)
+    let o := t253 16777216 (0 :: t) bnew h i u1 (if g == 1 then t387 (0 :: t) u1 h i bnew else bnew)
     let s0 := if DotSpec.OPT.isPrefixOf t then [mkO [] 1] else []
     let r := if DotSpec.OPT.isPrefixOf t then t.drop DotSpec.OPT.length else t
     o = [] ∨ (top (r.length + 1) s0 [] r).map ((if s0 = [] then [] else tdef s0 5 r) ++ ·) = some o ∧ o.length ≤ 34359738368 * (t.length + 1) + 67108864 := by
@@ -298,7 +298,7 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
       let u1 := if g == 1 then t388 z 0 10 u else u
       let h := if g == 1 then bsize u1 - 13 else 0
       let i := if g == 1 then k1 + 50 else 1
-      let o := t253 16777216 z h i u1 (if g == 1 then t387 z u1 h i bnew else bnew)
+      let o := t253 16777216 z bnew h i u1 (if g == 1 then t387 z u1 h i bnew else bnew)
       let r := t6 16777216 o 0 (bsize o) (t277 (t391 t o 64) (t391 t o 38) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew)
       if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew := rfl
   rw [E]
@@ -320,7 +320,7 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
     · exact hb w hw, rfl⟩
   have T := decl_ok ht rfl
   dsimp only at T ⊢
-  generalize ho : t253 16777216 (0 :: t) _ _ _ _ = o at T ⊢
+  generalize ho : t253 16777216 (0 :: t) bnew _ _ _ _ = o at T ⊢
   simp only [big, ite_true]
   have M1 : Mark 4 64 UID := .inl ⟨rfl, rfl, rfl⟩
   have M0 : Mark 4 38 NID := .inr (.inl ⟨rfl, rfl, rfl⟩)

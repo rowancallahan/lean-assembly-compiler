@@ -4,5 +4,5 @@ set -euo pipefail
 E=$(mktemp); trap 'rm -f "$E"' EXIT; r=0; "$1/sx" "$1/why.x86" < "$2" 2> "$E" || r=$?
 if [ $r = 0 ]; then echo; exit 0; fi
 grep -q '^shim_x86: status -1, ' "$E" || { cat "$E" >&2; exit "$r"; }
-echo 'nano ran out of work memory, before it knew whether the program is right. Each `match` and each declared `structure` or `inductive` takes some of it, in the whole program together: use fewer'
+echo 'nano ran out of work memory, before it knew whether the program is right: the program is too large for it'
 exit 1

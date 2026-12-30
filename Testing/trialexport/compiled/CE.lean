@@ -27,7 +27,7 @@ theorem g40_eq (c : List UInt8) (w : Buf) (hw : w.length < 2 ^ 63) : ∀ (n : Na
     · have hc : ¬ i < bsize w := by rw [UInt64.lt_iff_toNat_lt, hs]; exact hi
       rw [C.g40]; simp only [hc, if_false]; rw [List.drop_eq_nil_of_le (by omega)]; simp
 def r0 : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) C.g_999
-theorem g42_eq {c : List UInt8} {x x2 r1 o : Buf} (N : Nat) (hN : N = 16777216) (h6 : C.g53 x = (x2, 1)) (h7 : C.g39 N x2 r0 (C.g34 bnew) bnew bnew bnew = (r1, o))
+theorem g42_eq {c : List UInt8} {x x2 r1 o : Buf} (N : Nat) (hN : N = 16777216) (h6 : C.g53 x = (x2, 1)) (h7 : C.g39 N x2 r0 (C.g34 bnew C.g_999) bnew bnew bnew = (r1, o))
     (p1 : (bget x 0 == 2) = true) (p2 : ¬ 2147483647 < bsize x) (p3 : (bget r1 4 == 1) = false) (p4 : ¬ 16777215 < bsize o) (p5 : ¬ 262143 < bsize o) :
     C.g41 c x = C.g40 N c o 0 [] := by
   have e1 : ((1 : UInt64) == 0) = false := by decide
@@ -36,7 +36,7 @@ theorem g42_eq {c : List UInt8} {x x2 r1 o : Buf} (N : Nat) (hN : N = 16777216) 
 /-- the stages, each checked by evaluation, give the code -/
 theorem compiled {x g : List UInt8} {a b c d e x2 o r1 : Buf} (hl : C.l10 x = 1) (h1 : C.s10 x = a) (h2 : C.t10 a = b)
     (h3 : (PT.toL (PT.ofL b) = b) ∧ (PT.toL (PT.y16 (PT.ofL b)) = c)) (h4 : C.u10 c = d) (h5 : C.o41 d = e) (h6 : C.g53 e = (x2, 1))
-    (h7 : C.g39 16777216 x2 r0 (C.g34 bnew) bnew bnew bnew = (r1, o))
+    (h7 : C.g39 16777216 x2 r0 (C.g34 bnew C.g_999) bnew bnew bnew = (r1, o))
     (h8 : ((bget e 0 == 2) = true) ∧ (¬ 2147483647 < bsize e) ∧ ((bget r1 4 == 1) = false) ∧ (¬ 16777215 < bsize o) ∧ (¬ 262143 < bsize o) ∧ (o.length < 16777216))
     (h9 : o.flatMap le4 = g) (h10 : (g ≠ []) ∧ (x.length ≤ 2 ^ 20)) :
     compileC (SrcC.mk x) = some ⟨g, 1, fun inp => [.alloc (spaceC x inp)]⟩ := by

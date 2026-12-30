@@ -121,18 +121,32 @@ def bufAt (s : Nat) : Nd → Bool
   | .prim p (.loc s' _ :: _) => (p == 6 || p == 7 || p == 8 || p == 9) && s' == s
   | _ => false
 
+/-- the branches of `e`: through `if` only -/
+def br : Nat → Nd → List Nd
+  | f + 1, .ite _ _ _ t e => br f t ++ br f e
+  | _, e => [e]
+
+/-- a variable, a call or a primitive that is not `[]`: Lean knows its type at once -/
+def known : Nd → Bool
+  | .loc .. | .call .. => true
+  | .prim p _ => p != 5
+  | _ => false
+
+/-- each branch of `v` is `[]` or `known` (so none is a block or a tuple), and one is `known`: `if c then f x else []`.  Lean takes the type of `[]` from that one -/
+def nilIf (f : Nat) (v : Nd) : Bool := (br f v).all (fun l => isNil l || known l) && (br f v).any known
+
 /-- a node that is no let whose value has `[]` as a result leaf.  `let b := bnew; …` is allowed when `b` is the buffer
 operand of a buffer prim somewhere in the body: the parser's types (ParSpec `tyMatch`) then say that the value is
-`bnew`, not `[]`, and `bnew` has its type at once -/
+`bnew`, not `[]`, and `bnew` has its type at once.  `let g := if c then f x else []; …` is allowed by `nilIf` -/
 def nilN (f : Nat) : Nd → Bool
-  | .letE s _ v b => !(rl f v).any isNil || (isNil v && (nodes f b).any (bufAt s))
+  | .letE s _ v b => !(rl f v).any isNil || (isNil v && (nodes f b).any (bufAt s)) || nilIf f v
   | _ => true
 
 /-- NIL LETS.  `let t := (if c then [] else []); …`, `let (p, q) := ([], 1); …`, `match (if c then [] else []) with …`:
 Lean gives `[]` the type `List ?α` and finds `?α` only if a later use of the variable fixes it; otherwise it rejects
 the def (`don't know how to synthesize implicit argument α`).  nano rejects every let whose value has `[]` as a result
 leaf (through `if` branches, let bodies, `match` arms, tuple fields), used later or not, except `let b := bnew`
-with `b` used as a buffer (`nilN`).  (`DsSpec.noNilLet` is the
+with `b` used as a buffer (`nilN`) and an `if` with a branch of a known type (`nilIf`).  (`DsSpec.noNilLet` is the
 token form of the plain case `let t := []`.) -/
 def nilOk (f : Nat) (e : Nd) : Bool := (nodes f e).all (nilN f)
 

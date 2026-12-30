@@ -2,7 +2,7 @@
 """usage: gen_layout.py [DEFCAP]  Rewrites the LAYOUT block of Nano/Parser/Par1.lean (capacities in words; bases = prefix sums; y15 = the
 heap initialisation with the total size as a NUMERAL: fuel arguments cannot be constants).  Tokens are appended after the last region.
 To raise the def cap: change DEFCAP below, run this, rebuild (the proofs read the block through Nano/Parser/ParLayout.lean),
-regenerate the self-host files (Testing/notes/DEF_CAP.md).  The ownership checker (Own.lean, o38) takes at most 4096 defs."""
+regenerate the self-host files (Testing/notes/DEF_CAP.md).  The ownership checker (Drop.lean, w29) takes at most 4096 defs."""
 import sys
 DEFCAP = 2048
 F = "Nano/Parser/Par1.lean"

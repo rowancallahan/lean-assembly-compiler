@@ -39,6 +39,8 @@ Three planted mistakes must be found, each time the step runs: `nat` (a `Nat` ac
 | instructions to compile `rv2arm.lean`, millions | 102.8 | 100.4 | 100.4 | 99.8 |
 | the 23 kernels, millions | 237.7 | 235.0 | 235.0 | 234.4 |
 
+(744,628 was an allowance of 140 KB for structures, enums and `Option`; no proof needed it. The owner dropped it on 2026-12-29: `selfhost_gate.sh` warns above 900,000 and fails above 1,048,000.)
+
 `stages.txt` (3,757 refused texts): compared line by line with the common base and the three branches. Every line is what the one branch says that changed it; no two branches changed one line differently.
 
 ## The gate

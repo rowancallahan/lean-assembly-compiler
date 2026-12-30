@@ -749,10 +749,10 @@ def t262 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 × UInt64
   let r2 := bget u2 (d - 1);
   (t26 (t26 (t205 u2 h (i + 2) 1 v) a) b, o2, d, r2)
 
--- the declarations from i on (0: reject)
-def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
-  | 0, t, h, i, u, o => bnew
-  | n + 1, t, h, i, u, o =>
+-- the declarations from i on (0: reject); `y0`: the empty list
+def t253 : Nat → Buf → Buf → UInt64 → UInt64 → Buf → Buf → Buf
+  | 0, t, y0, h, i, u, o => bnew
+  | n + 1, t, y0, h, i, u, o =>
     let q := bget t i;
     let j := t0 t (i + 1);
     let a := bsize u;
@@ -766,9 +766,9 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         let e := if b == a + 2 then (if bget u1 (a + 1) == 37 then 0 else r) else r;
         let k := if bget t j == 106 then if j4 t (i + 2) == 1 then 0
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else e else 0;
-        let u2 := t252 t h (i + 2) a b 0 bnew u1;
+        let u2 := t252 t h (i + 2) a b 0 y0 u1;
         let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
-        t253 n t (bsize u3 - 13) k u3 o3
+        t253 n t y0 (bsize u3 - 13) k u3 o3
       else if q == 107 then
         let (r, y) := t310 16777216 t h (j + 1) (t26 (t26 u (i + 2)) 10) (t26 (t26 bnew 0) 0);
         let (u1, z) := y;
@@ -778,18 +778,18 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if bsize z == 2 then 0 else if 126 < bsize z then 0 else r else 0;
         let u2 := if b == a + 2 then t321 h (i + 2) (if w == 106 then 3 else 4) z u1 else t252 t h (i + 2) a b 1 z u1;
         let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
-        t253 n t (bsize u3 - 13) k u3 o3
+        t253 n t y0 (bsize u3 - 13) k u3 o3
       else if q == 1 then
         let (g, c) := t232 t u h (j + 1);
         if (if bget t j == 8 then bget t g else 0) == 17 then
           let (u1, z) := t261 t h i j u o;
           let (o1, d) := z;
-          t253 n t d (bget u1 (bsize u1 - 1)) u1 o1
+          t253 n t y0 d (bget u1 (bsize u1 - 1)) u1 o1
         else
           let (u1, z) := t262 t h i j u o;
           let (o1, y) := z;
           let (d, r) := y;
-          t253 n t d r u1 o1
+          t253 n t y0 d r u1 o1
       else bnew
     else o
 
@@ -836,7 +836,7 @@ def t255 (t : Buf) : Buf :=
     let u1 := if g == 1 then t388 z 0 10 u else u;
     let h := if g == 1 then bsize u1 - 13 else 0;
     let i := if g == 1 then k1 + 50 else 1;
-    let o := t253 16777216 z h i u1 (if g == 1 then t387 z u1 h i bnew else bnew);
+    let o := t253 16777216 z bnew h i u1 (if g == 1 then t387 z u1 h i bnew else bnew);
     let r := t6 16777216 o 0 (bsize o) (t277 (t391 t o 64) (t391 t o 38) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew);
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 

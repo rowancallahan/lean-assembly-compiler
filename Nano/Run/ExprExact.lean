@@ -5,6 +5,12 @@ the abstract-machine statements of Expr.lean and the generated code. -/
 import Nano.Run.Expr
 import Nano.Codegen.Gen
 import Nano.Base.U64
+namespace C
+/-- push register `d`: `g21` for any register, used by the proofs only -/
+def g22 (o : Buf) (d : UInt64) : Buf :=
+  let h := bsize o;
+  g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 d 31 0)
+end C
 namespace CallProbe
 open C
 
