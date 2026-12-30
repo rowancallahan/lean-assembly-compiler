@@ -462,7 +462,9 @@ structure RepS (t s : Buf) (cx : Cx) : Prop where
   gle : (bget s 0).toNat ≤ s.length
   self : (cx.self = [] ∧ s.drop (bget s 0).toNat = []) ∨ (Tk cx.self ∧ ∃ r, s.drop (bget s 0).toNat = cx.self ++ r)
 
-theorem at_tk {i : UInt64} {A : W} (a : At t i A) : Tk A := ⟨by rintro rfl; have := a.hd; cases this, tok_loc a.sp⟩
+theorem at_tk {i : UInt64} {A : W} (a : At t i A) : Tk A := by
+  refine ⟨?_, tok_loc a.sp⟩
+  intro e; have h := a.hd; rw [e] at h; cases h
 
 theorem in_ds (L : t.length < 16777216) {s : Buf} {cx : Cx} (S : RepS t s cx) {i : UInt64} {A : W} (a1 : i.toNat < (t147 t i).toNat) (a2 : (t147 t i).toNat ≤ t.length) (hA : Tk A)
     (sA : slice t i.toNat (t147 t i).toNat = A) : (t414 16777216 s 3 t i (t147 t i) == 1) = cx.ds.contains A :=
