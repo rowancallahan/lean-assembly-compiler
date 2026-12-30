@@ -89,5 +89,12 @@ theorem kraken_blind (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Bo
   · rcases loop_reads hP aw box b hE n p c u o w a R run H I hc fun k hk => T.next _ _ _ (hp k hk) with g | ⟨m, h1, h2, h3⟩
     · exact ⟨n, .inl rfl, go n (Nat.le_refl _) fun j hj => g j (by omega)⟩
     · exact ⟨m, .inr ⟨h1, h2⟩, go m h1 h3⟩
+/-- and this promise can be broken: a step after which the two are not alike, and no end before it -/
+theorem blind_fails {s : Sys.State} {p q : Nat → Real} {n k : Nat} (h : k ≤ n) (a : ¬ Alike K i (p k) (q k)) (e : ∀ (j : Nat), j ≤ k → ¬ Ended s (p j)) : ¬ ∃ (m : Nat), (m = n ∨ ((m ≤ n) ∧ (Ended s (p m)))) ∧ (∀ (k : Nat), k ≤ m → Alike K i (p k) (q k)) := by
+  rintro ⟨m, h1, h2⟩; rcases Nat.lt_or_ge m k with lt | ge
+  · rcases h1 with h1 | h1
+    · omega
+    · exact e m (by omega) h1.2
+  · exact a (h2 k ge)
 end
 end Sand.Bytes
