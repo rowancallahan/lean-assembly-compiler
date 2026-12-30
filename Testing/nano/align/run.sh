@@ -18,7 +18,7 @@ for p in "$@"; do
     h=${h//_/ }; k=$((k+1)); : > "$T/in"; for b in $h; do printf "\\x$b" >> "$T/in"; done
     : > "$T/out"; st=0; "$QRV" "$T/shim_rv" "$T/$n.bin" < "$T/in" > "$T/out" 2> "$T/rlog" || st=$?
     exp=$(python3 "$D/ref.py" "$n" "$(hex "$T/in")" | tr -d ' ')
-    (cd "$REFPKG" && SRC="$T/$n.src" INP="$T/in" OUT="$T/sem" lake env lean "$ROOT/Testing/nano/v2self/semrun/semrun.lean" >/dev/null)
+    (cd "$REFPKG" && SRC="$T/$n.src" INP="$T/in" OUT="$T/sem" lake env lean "$ROOT/Testing/nano/v2self/fuzz/semrun_batch.lean" >/dev/null)
     r=OK; [ "$(hex "$T/out")" = "$exp" ] || r=FAIL; cmp -s "$T/out" "$T/sem" || r="$r semFAIL($(hex "$T/sem"))"
     [ "$r" = OK ] || fail=1
     echo "$n#$k: out=$(hex "$T/out") ref=$exp exit=$st $r"

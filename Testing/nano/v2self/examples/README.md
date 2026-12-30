@@ -49,7 +49,7 @@ A rejected program is **not** an error message: the compiler writes empty code (
 output)` / `status 1`, `prog.bin` has 0 bytes). There is no diagnostic saying which construct was refused.
 
 Reference semantics for the same source and input (a Lean error names the stage on a rejection):
-`SRC=prog.src INP=input.bin OUT=sem.bin lake env lean Testing/nano/v2self/semrun/semrun.lean`
+`SRC=prog.src INP=input.bin OUT=sem.bin lake env lean Testing/nano/v2self/fuzz/semrun_batch.lean`
 
 ## Where B2.bin comes from
 
