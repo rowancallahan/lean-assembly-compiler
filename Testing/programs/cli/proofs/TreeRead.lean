@@ -32,7 +32,7 @@ theorem At.isOp {names h w ws i l} (W : Words names h w ws) (sh : Short w) (a : 
     cases x with
     | num => rw [p.1, small 1 (by decide)]; rfl
     | str => rw [p.1, small 2 (by decide)]; rfl
-    | ere => exact p.elim
+    | ere => rw [p.1, small 5 (by decide)]; rfl
     | name => rw [p.1, small 3 (by decide)]; rfl
     | fn => rw [p.1, small 4 (by decide)]; rfl
     | op g =>
@@ -48,8 +48,9 @@ inductive WKind (names : List Bytes) (h w : Buf) (ws : List Word) (i : UInt64) :
   | none : bget w i = 0 → bget w (i + 3) = 0 → WKind names h w ws i []
   | num (n l) : bget w i = 1 → IsNum (bget w (i + 1)) n → At ws (i + 3) l → WKind names h w ws i (.num n :: l)
   | str (s l) : bget w i = 2 → Str h (bget w (i + 1)) (bget w (i + 2)) s → At ws (i + 3) l → WKind names h w ws i (.str s :: l)
+  | ere (s p l) : bget w i = 5 → Str h (bget w (i + 1)) (bget w (i + 2)) s → awkPattern s = some p → At ws (i + 3) l → WKind names h w ws i (.ere s :: l)
   | name (x l) : bget w i = 3 → names[(bget w (i + 1)).toNat]? = some x → At ws (i + 3) l → WKind names h w ws i (.name x :: l)
-  | fn (f l) : bget w i = 4 → fnCodes[(bget w (i + 1)).toNat]? = some f → (bget w (i + 1)).toNat < 6 → At ws (i + 3) l → WKind names h w ws i (.fn f :: l)
+  | fn (f l) : bget w i = 4 → fnCodes[(bget w (i + 1)).toNat]? = some f → (bget w (i + 1)).toNat < 9 → At ws (i + 3) l → WKind names h w ws i (.fn f :: l)
   | op (s l) : (s, bget w i) ∈ opCodes → At ws (i + 3) l → WKind names h w ws i (.op s :: l)
 theorem At.kind {names h w ws i l} (W : Words names h w ws) (sh : Short w) (a : At ws i l) : WKind names h w ws i l := by
   cases l with
@@ -59,7 +60,7 @@ theorem At.kind {names h w ws i l} (W : Words names h w ws) (sh : Short w) (a : 
     cases x with
     | num => exact .num _ _ p.1 p.2 q
     | str => exact .str _ _ p.1 p.2 q
-    | ere => exact p.elim
+    | ere => obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 p.2.2; exact .ere _ y _ p.1 p.2.1 hy q
     | name => exact .name _ _ p.1 p.2 q
     | fn => exact .fn _ _ p.1 p.2.1 p.2.2 q
     | op => exact .op _ _ p q
@@ -95,7 +96,7 @@ def assignCode' : Option Op → UInt64
   | none => 0
   | some o => o.code + 1
 mutual
-/-- the node k is the value; patterns and arrays are not there yet -/
+/-- the node k is the value; arrays are not there yet -/
 def IsE (names : List Bytes) (h T : Buf) : Expr → UInt64 → Prop
   | .num n, k => ∃ a b d, Node T k 1 a b d ∧ IsNum a n
   | .str s, k => ∃ a b d, Node T k 2 a b d ∧ Str h a b s
@@ -113,11 +114,11 @@ def IsE (names : List Bytes) (h T : Buf) : Expr → UInt64 → Prop
   | .neg a, k => ∃ i j d, Node T k 14 i j d ∧ IsE names h T a i
   | .pos a, k => ∃ i j d, Node T k 15 i j d ∧ IsE names h T a i
   | .paren a, k => ∃ i j d, Node T k 16 i j d ∧ IsE names h T a i
-  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 6 ∧ arity f l.length ∧ IsL names h T l j
-  | .ere _, _ => False
+  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 9 ∧ arity f l.length ∧ IsL names h T l j
+  | .ere p, k => ∃ a b d s, Node T k 18 a b d ∧ Str h a b s ∧ awkPattern s = some p
   | .index _ _, _ => False
   | .isIn _ _, _ => False
-  | .fits _ _ _, _ => False
+  | .fits no a b, k => ∃ i j, Node T k 19 i j (if no then 1 else 0) ∧ IsE names h T a i ∧ IsE names h T b j
 /-- the list of values from k on -/
 def IsL (names : List Bytes) (h T : Buf) : List Expr → UInt64 → Prop
   | [], k => ∃ a b d, Node T k 21 a b d
@@ -151,10 +152,10 @@ theorem IsE.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32)
   | .pos a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p.grow g hT, IsE.grow g hT a _ q⟩
   | .paren a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p.grow g hT, IsE.grow g hT a _ q⟩
   | .call _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, ar, s⟩ := p; exact ⟨i, j, m, p.grow g hT, q, r, ar, IsL.grow g hT l _ s⟩
-  | .ere _, _, p => by rw [IsE] at p; exact p.elim
+  | .ere _, _, p => by rw [IsE] at p ⊢; obtain ⟨a, b, d, s, p, q⟩ := p; exact ⟨a, b, d, s, p.grow g hT, q⟩
   | .index _ _, _, p => by rw [IsE] at p; exact p.elim
   | .isIn _ _, _, p => by rw [IsE] at p; exact p.elim
-  | .fits _ _ _, _, p => by rw [IsE] at p; exact p.elim
+  | .fits _ a b, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, p, q, r⟩ := p; exact ⟨i, j, p.grow g hT, IsE.grow g hT a _ q, IsE.grow g hT b _ r⟩
 theorem IsL.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32) : ∀ (l : List Expr) (k : UInt64), IsL names h T l k → IsL names h T' l k
   | [], _, p => by rw [IsL] at p ⊢; obtain ⟨a, b, d, p⟩ := p; exact ⟨a, b, d, p.grow g hT⟩
   | e :: l, _, p => by rw [IsL] at p ⊢; obtain ⟨a, b, d, p, q, r, s⟩ := p; exact ⟨a, b, d, p.grow g hT, q, IsE.grow g hT e _ r, IsL.grow g hT l _ s⟩
@@ -165,7 +166,7 @@ theorem isPlace_eq {names h T e k} (p : IsE names h T e k) : (isPlace T k == 1) 
   cases e <;> rw [IsE] at p
   case num => obtain ⟨a, b, d, p, _⟩ := p; exact no 1 ⟨a, b, d, p⟩ (by decide) (by decide)
   case str => obtain ⟨a, b, d, p, _⟩ := p; exact no 2 ⟨a, b, d, p⟩ (by decide) (by decide)
-  case ere => exact p.elim
+  case ere => obtain ⟨a, b, d, s, p, _⟩ := p; exact no 18 ⟨a, b, d, p⟩ (by decide) (by decide)
   case name => obtain ⟨a, b, d, p, _⟩ := p; rw [isPlace, p.2.1]; rfl
   case index => exact p.elim
   case field => obtain ⟨a, b, d, p, _⟩ := p; rw [isPlace, p.2.1]; rfl
@@ -176,7 +177,7 @@ theorem isPlace_eq {names h T e k} (p : IsE names h T e k) : (isPlace T k == 1) 
   case and => obtain ⟨a, b, d, p, _⟩ := p; exact no 9 ⟨a, b, d, p⟩ (by decide) (by decide)
   case not => obtain ⟨a, b, d, p, _⟩ := p; exact no 10 ⟨a, b, d, p⟩ (by decide) (by decide)
   case isIn => exact p.elim
-  case fits => exact p.elim
+  case fits => obtain ⟨a, b, p, _⟩ := p; exact no 19 ⟨a, b, _, p⟩ (by decide) (by decide)
   case cmp => obtain ⟨a, b, p, _⟩ := p; exact no 11 ⟨a, b, _, p⟩ (by decide) (by decide)
   case cat => obtain ⟨a, b, d, p, _⟩ := p; exact no 12 ⟨a, b, d, p⟩ (by decide) (by decide)
   case calc' => obtain ⟨a, b, p, _⟩ := p; exact no 13 ⟨a, b, _, p⟩ (by decide) (by decide)

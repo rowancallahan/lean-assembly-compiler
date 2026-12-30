@@ -266,7 +266,7 @@ theorem setF_eq {c s st a n k b d y} (S : State c s st) (hn : IsNum a n) (V : Is
     · rw [z, if_neg (by decide), e2, rebuild_fields]
       have pp : s.p = (s.at 0).toNat := rfl
       have tp := S.laid.top; have hs := S.laid.hsize
-      have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
+      have vl : 12 ≤ s.v.length := by have := S.laid.vsize; omega
       have b3 : bget (bset (bset (bset s.v 0 t) 2 N) 3 (s.at 0)) 3 = s.at 0 := bset_get _ _ _ (by rw [bset_len, bset_len]; simp only [UInt64.reduceToNat]; omega)
       dsimp only; rw [b3]
       have j0 : (s.at 0 + (a * 3 - 3)).toNat = (s.at 0).toNat + 3 * (n.natAbs - 1) := by

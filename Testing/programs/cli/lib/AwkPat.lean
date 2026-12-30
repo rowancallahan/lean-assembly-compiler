@@ -64,12 +64,12 @@ def setR (i e t m : UInt64) (h : Buf) : Ere :=
   let j := r.i
   let u := r.t
   if r.ok != 1 then r else
+  if !(8 < m - t) then { h := r.h, t := t, i := j, sp := sp, ok := 3 } else
   if g == 0 && u == t && sp &&& 1 == 0 then
     let y := setFew sp t r.h
     let u := y.t
     { h := y.h, t := u, i := j, sp := sp, ok := 1 }
   else
-  if !(8 < m - t) then { h := r.h, t := t, i := j, sp := sp, ok := 3 } else
   let q : UInt64 := t + 1 + g
   let r := setAt 1099511627776 (i + g) e 0 0 (if sp &&& 1 == 0 then q else q + 1) m (bset (bset (bset r.h t 91) (t + 1) 94) q 93)
   let u := r.t

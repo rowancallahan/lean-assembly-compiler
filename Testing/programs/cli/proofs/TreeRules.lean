@@ -60,6 +60,7 @@ theorem short_eq (n : Nat) (g o : Bool) {i l t} (al : At ws i l) (rm : roomT t) 
   | none c => exact low (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by simp)
   | num _ _ c => exact low (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by simp)
   | str _ _ c => exact low (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by simp)
+  | ere _ _ _ c => exact low (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by simp)
   | name _ _ c => exact low (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by simp)
   | fn _ _ c => exact low (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by rw [c]; rfl) (by simp)
   | op s l c nx =>
@@ -182,6 +183,7 @@ theorem statement_eq (n : Nat) (G : GoodS names h w ws n) (B : GoodB names h w w
   | none c => exact small (by simp) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide)
   | num _ _ c => exact small (by simp) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide)
   | str _ _ c => exact small (by simp) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide)
+  | ere _ _ _ c => exact small (by simp) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide)
   | name _ _ c => exact small (by simp) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide)
   | fn _ _ c => exact small (by simp) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide) (by rw [c]; decide)
   | op s l c nx =>

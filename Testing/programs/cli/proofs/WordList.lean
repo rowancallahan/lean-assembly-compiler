@@ -1,4 +1,4 @@
--- uses: WordText
+-- uses: Cache
 /-! ### The list of words
 `names`: awk's own names, then those of the program in the order in which they came. A name is its number in this list. -/
 def opCodes : List (String × UInt64) := ("\n", 16) :: (wordCodes ++ signCodes)
@@ -7,25 +7,25 @@ theorem opCodes_ok : ∀ p ∈ opCodes, 16 ≤ p.2.toNat ∧ ∀ q ∈ opCodes, 
 def IsWord (names : List Bytes) (h : Buf) (c a b : UInt64) : Word → Prop
   | .num k => c = 1 ∧ IsNum a k
   | .str s => c = 2 ∧ Str h a b s
-  | .ere _ => False
+  | .ere s => c = 5 ∧ Str h a b s ∧ (awkPattern s).isSome
   | .name x => c = 3 ∧ names[a.toNat]? = some x
-  | .fn f => c = 4 ∧ fnCodes[a.toNat]? = some f ∧ a.toNat < 6
+  | .fn f => c = 4 ∧ fnCodes[a.toNat]? = some f ∧ a.toNat < 9
   | .op s => (s, c) ∈ opCodes
 /-- the words `ws` stand in w -/
 def Words (names : List Bytes) (h w : Buf) (ws : List Word) : Prop := w.length = 3 * ws.length ∧ ∀ (j : Nat) (hj : j < ws.length), IsWord names h (w.getD (3 * j) 0) (w.getD (3 * j + 1) 0) (w.getD (3 * j + 2) 0) ws[j]
 /-- the names of the program's own stand in nm, two numbers each, all of them below t -/
 def Names (own : List Bytes) (h nm : Buf) (t : Nat) : Prop := nm.length = 2 * own.length ∧ (∀ (j : Nat) (hj : j < own.length), Str h (nm.getD (2 * j) 0) (nm.getD (2 * j + 1) 0) own[j] ∧ (nm.getD (2 * j + 1) 0).toNat ≤ t) ∧ (ownVars ++ own).Nodup
 /-- all texts of the words are below t -/
-def Below (w : Buf) (t : Nat) : Prop := ∀ j, w.getD (3 * j) 0 = 2 → (w.getD (3 * j + 2) 0).toNat ≤ t
+def Below (w : Buf) (t : Nat) : Prop := ∀ j, w.getD (3 * j) 0 = 2 ∨ w.getD (3 * j) 0 = 5 → (w.getD (3 * j + 2) 0).toNat ≤ t
 theorem getD_append (a b : Buf) (i : Nat) : (a ++ b).getD i 0 = if i < a.length then a.getD i 0 else b.getD (i - a.length) 0 := by
   simp only [List.getD_eq_getElem?_getD]; split
   · rw [List.getElem?_append_left ‹_›]
   · rw [List.getElem?_append_right (by omega)]
-theorem IsWord.keep {names more : List Bytes} {h h' : Buf} {c a b x t T} (p : IsWord names h c a b x) (k : Keep h h' t T) (hb : c = 2 → b.toNat ≤ t) : IsWord (names ++ more) h' c a b x := by
+theorem IsWord.keep {names more : List Bytes} {h h' : Buf} {c a b x t T} (p : IsWord names h c a b x) (k : Keep h h' t T) (hb : c = 2 ∨ c = 5 → b.toNat ≤ t) : IsWord (names ++ more) h' c a b x := by
   cases x with
   | num k => exact p
-  | str s => exact ⟨p.1, k.str p.2 (.inl (hb p.1))⟩
-  | ere => exact p
+  | str s => exact ⟨p.1, k.str p.2 (.inl (hb (.inl p.1)))⟩
+  | ere s => exact ⟨p.1, k.str p.2.1 (.inl (hb (.inr p.1))), p.2.2⟩
   | name x => exact ⟨p.1, by rw [List.getElem?_append_left (by have := (List.getElem?_eq_some_iff.1 p.2).1; exact this)]; exact p.2⟩
   | fn f => exact p
   | op s => exact p
@@ -43,7 +43,7 @@ theorem Words.push {names more : List Bytes} {h h' w : Buf} {ws : List Word} {t 
     subst this
     rw [getD_append, getD_append, getD_append, if_neg (by rw [p.1]; omega), if_neg (by rw [p.1]; omega), if_neg (by rw [p.1]; omega), p.1]
     simpa using hx
-theorem Below.push {w : Buf} {t T : Nat} {n : Nat} (p : Below w t) (hw : w.length = 3 * n) (ht : t ≤ T) (c a b : UInt64) (hb : c = 2 → b.toNat ≤ T) : Below (word3 w c a b) T := by
+theorem Below.push {w : Buf} {t T : Nat} {n : Nat} (p : Below w t) (hw : w.length = 3 * n) (ht : t ≤ T) (c a b : UInt64) (hb : c = 2 ∨ c = 5 → b.toNat ≤ T) : Below (word3 w c a b) T := by
   rw [word3_eq]; intro j
   rw [getD_append, getD_append]
   by_cases q : j < n

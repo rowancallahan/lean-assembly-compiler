@@ -45,7 +45,7 @@ theorem State.fields' {c s st} (S : State c s st) {h' : Buf} {t n f : UInt64} {f
     (F : ∀ (i : Nat) x, fs[i]? = some x → IsV s (h'.getD (f.toNat + 3 * i) 0) (h'.getD (f.toNat + 3 * i + 1) 0) (h'.getD (f.toNat + 3 * i + 2) 0) x) :
     State c (Mem.mk (bset (bset (bset s.v 0 t) 2 n) 3 f) h' s.o) { st with fields := fs } ∧ Grow s (Mem.mk (bset (bset (bset s.v 0 t) 2 n) 3 f) h' s.o) := by
   obtain ⟨S1, g1⟩ := S.more k (t := t) (by omega) h2
-  have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
+  have vl : 12 ≤ s.v.length := by have := S.laid.vsize; omega
   generalize hs1 : heapTo s.v h' s.o t = s1' at S1 g1
   generalize hs2 : Mem.mk (bset (bset (bset s.v 0 t) 2 n) 3 f) h' s.o = s2
   have hh : s2.h = s1'.h := by subst hs1; subst hs2; rfl
@@ -63,7 +63,7 @@ theorem State.fields' {c s st} (S : State c s st) {h' : Buf} {t n f : UInt64} {f
   have g2 : Grow s1' s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by rw [p2]; exact Nat.le_refl _⟩
   have L := S1.laid
   have hh2 : s2.h = h' := by subst hs2; rfl
-  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; rw [← L.vsize]; simp [heapTo, bset], by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
+  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; in_front S.laid.cached, by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
     by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, ?_, fun j z hz => ?_, ?_, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S1.vars j z j0 hz).imp id fun V => V.grow L g2
@@ -74,7 +74,7 @@ theorem State.fields' {c s st} (S : State c s st) {h' : Buf} {t n f : UInt64} {f
 /-- the line is a text that is there -/
 theorem State.lineTo {c s st} (S : State c s st) {k p q : UInt64} {w : Bytes} {y : Val} (h0 : LineIs k w y) (s1 : Str s.h p q w) (l1 : Live s p q) :
     State c (Mem.mk (bset (bset (bset s.v 4 p) 5 q) 11 k) s.h s.o) { st with line := y } ∧ Grow s (Mem.mk (bset (bset (bset s.v 4 p) 5 q) 11 k) s.h s.o) := by
-  have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
+  have vl : 12 ≤ s.v.length := by have := S.laid.vsize; omega
   generalize hs2 : Mem.mk (bset (bset (bset s.v 4 p) 5 q) 11 k) s.h s.o = s2
   have hh : s2.h = s.h := by subst hs2; rfl
   have A : ∀ j, s2.at j = if j = 4 then p else if j = 5 then q else if j = 11 then k else s.at j := by
@@ -91,7 +91,7 @@ theorem State.lineTo {c s st} (S : State c s st) {k p q : UInt64} {w : Bytes} {y
   have p2 : s2.p = s.p := by unfold Mem.p; rw [A, if_neg (by decide), if_neg (by decide), if_neg (by decide)]
   have g2 : Grow s s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by rw [p2]; exact Nat.le_refl _⟩
   have L := S.laid
-  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs2; rw [← L.vsize]; simp [bset], by subst hs2; have := L.few; simpa [bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
+  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs2; in_front L.cached, by subst hs2; have := L.few; simpa [bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
     by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S.count, fun j z hz => ?_, ⟨w, by rw [A]; exact h0, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S.status, fun j hj => ?_⟩, g2⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S.vars j z j0 hz).imp id fun V => V.grow L g2

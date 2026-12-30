@@ -44,8 +44,8 @@ def Awk.val (st : Awk) (x : Bytes) : Val := (look st.vars x).getD .none
 /-- the names and constants of the tree that is run -/
 structure Laid (c : Ctx) (s : Mem) : Prop where
   hsize : s.h.length = 2000000
-  vsize : s.v.length = 12 + 3 * c.names.length + c.r
-  few : s.v.length < 2 ^ 32
+  cached : Cached (12 + 3 * c.names.length + c.r) s.v
+  few : s.v.length < 2 ^ 22
   named : (∃ own, c.names = ownVars ++ own) ∧ c.names.Nodup
   low : (s.at 7).toNat = c.c.length ∧ 0 < c.c.length
   mid : c.c.length ≤ (s.at 8).toNat ∧ (s.at 8).toNat ≤ 2000000
@@ -53,6 +53,9 @@ structure Laid (c : Ctx) (s : Mem) : Prop where
   flags : (s.at 10).toNat = 12 + 3 * c.names.length
   consts : ∀ i, i < c.c.length → s.h.getD i 0 = c.c.getD i 0
   zero : s.at 12 = 0 ∨ s.at 12 = 1
+/-- the new cells are in front of the patterns -/
+macro "in_front" h:term : tactic => `(tactic| (repeat' (first | exact $h | refine Cached.set ?_ _ _ ?_ | omega | (simp only [UInt64.reduceToNat]; omega))))
+theorem Laid.vsize {c s} (l : Laid c s) : 12 + 3 * c.names.length + c.r < s.v.length := l.cached.size
 structure State (c : Ctx) (s : Mem) (st : Awk) : Prop where
   laid : Laid c s
   vars : ∀ i x, 0 < i → c.names[i]? = some x → (s.at (12 + 3 * i) = 0 ∧ st.val x = .none) ∨ IsV s (s.at (12 + 3 * i)) (s.at (12 + 3 * i + 1)) (s.at (12 + 3 * i + 2)) (st.val x)
@@ -98,13 +101,13 @@ theorem at_set (v h : Buf) (o : Bytes) (i c : UInt64) (k : Nat) (hi : i.toNat < 
 /-- more of the free room is used: the state is the same -/
 theorem State.more {c s st} (S : State c s st) {h' : Buf} {t : UInt64} (k : Keep s.h h' s.p 2000000) (h1 : s.p ≤ t.toNat) (h2 : t.toNat ≤ (s.at 1).toNat) :
     State c (heapTo s.v h' s.o t) st ∧ Grow s (heapTo s.v h' s.o t) := by
-  have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
+  have vl : 12 ≤ s.v.length := by have := S.laid.vsize; omega
   have a : ∀ k, (heapTo s.v h' s.o t).at k = if 0 = k then t else s.at k := fun k => by rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]; rfl
   have g : Grow s (heapTo s.v h' s.o t) := ⟨k, ⟨by rw [a]; rfl, by rw [a]; rfl, by rw [a]; rfl⟩, by unfold Mem.p at *; rw [a]; exact h1⟩
   have p' : (heapTo s.v h' s.o t).p = t.toNat := by unfold Mem.p; rw [a]; rfl
   have L := S.laid
   have lw := L.low_le; have lh := L.half.1
-  refine ⟨⟨⟨by rw [← L.hsize]; exact k.1, by rw [← L.vsize]; exact bset_len _ _ _, by rw [heapTo, bset_len]; exact L.few, L.named, by rw [a]; exact L.low, by rw [a]; exact L.mid, ?_, by rw [a]; exact L.flags, fun i hi => ?_, by rw [a]; exact L.zero⟩, fun i x h0 hx => ?_, S.arrays, ?_, fun i x hx => ?_, ?_, S.out, by rw [a]; exact S.status, fun j hj => ?_⟩, g⟩
+  refine ⟨⟨⟨by rw [← L.hsize]; exact k.1, L.cached.set _ _ (by simp only [UInt64.reduceToNat]; omega), by rw [heapTo, bset_len]; exact L.few, L.named, by rw [a]; exact L.low, by rw [a]; exact L.mid, ?_, by rw [a]; exact L.flags, fun i hi => ?_, by rw [a]; exact L.zero⟩, fun i x h0 hx => ?_, S.arrays, ?_, fun i x hx => ?_, ?_, S.out, by rw [a]; exact S.status, fun j hj => ?_⟩, g⟩
   · rw [g.lo, p', a, a]; exact ⟨by omega, h2, L.half.2.2⟩
   · rw [← L.consts i hi]; exact k.2 i (.inl (by have := L.low.1; omega))
   · rw [a, a, a, if_neg (by omega), if_neg (by omega), if_neg (by omega)]

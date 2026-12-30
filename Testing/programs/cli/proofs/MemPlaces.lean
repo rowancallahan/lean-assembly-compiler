@@ -151,7 +151,11 @@ theorem State.setv {c s st} (S : State c s st) {i : UInt64} {x k a b y} (hx : c.
   have g : Grow s s' := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨low 1 (by decide), low 7 (by decide), low 8 (by decide)⟩, by rw [p']; exact Nat.le_refl _⟩
   have vl : s'.v.length = s.v.length := by subst hs'; unfold put3 bset; simp
   have i1 : 0 < i.toNat := by have : i.toNat ≠ 0 := fun e => i0 (UInt64.toNat_inj.1 e); omega
-  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by rw [vl]; exact L.vsize, by rw [vl]; exact L.few, L.named, by rw [low 7 (by decide)]; exact L.low, by rw [low 8 (by decide)]; exact L.mid, by rw [g.lo, p', low 1 (by decide), low 8 (by decide)]; exact L.half,
+  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by
+    subst hs'; have few := names_few L
+    have c0 := name_cell il few.1 0 (by decide); have c1 := name_cell il few.1 1 (by decide); have c2 := name_cell il few.1 2 (by decide)
+    rw [show i * 3 + 12 + 0 = i * 3 + 12 by simp] at c0; simp only [UInt64.reduceToNat] at c0 c1 c2
+    unfold put3; in_front L.cached, by rw [vl]; exact L.few, L.named, by rw [low 7 (by decide)]; exact L.low, by rw [low 8 (by decide)]; exact L.mid, by rw [g.lo, p', low 1 (by decide), low 8 (by decide)]; exact L.half,
     by rw [low 10 (by decide)]; exact L.flags, by rw [hh]; exact L.consts, by rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [low 2 (by decide), low 3 (by decide), p', g.lo]; exact S.count, fun j z hz => ?_, ?_, by subst hs'; exact S.out, by rw [low 6 (by decide)]; exact S.status, fun j hj => ?_⟩, g⟩
   · have vv : ({ st with vars := store st.vars x y } : Awk).val z = if x = z then y else st.val z := by unfold Awk.val; rw [look_store]; split <;> rfl
     rw [vv]

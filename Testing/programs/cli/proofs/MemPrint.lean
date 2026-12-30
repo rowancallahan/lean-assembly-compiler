@@ -106,7 +106,7 @@ theorem waitR_eq {c s st k a b x xs j} (S : State c s st) (V : IsV s k a b x) (W
     | cons y ys => have h1 := W.1; have h2 := W.2.1; unfold Mem.p at h2; simp only [List.length_cons]; omega
   refine Sim.ok rfl S1 ⟨g1, len, ?_, ?_, ?_⟩
   · have : (heapTo s.v (bset (put3 s.h (s.at 0) k a b) (s.at 0 + 3) j) s.o (s.at 0 + 4)).p = (s.at 0 + 4).toNat := by
-      unfold Mem.p; rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; rw [L.vsize]; omega)]; rfl
+      unfold Mem.p; rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; have := L.vsize; omega)]; rfl
     rw [this]; omega
   · show IsV _ (bget (bset _ _ _) _) (bget (bset _ _ _) _) (bget (bset _ _ _) _) x
     rw [k3.get _ (.inl (by omega)), k3.get _ (.inl (by omega)), k3.get _ (.inl (by omega))]
@@ -114,18 +114,18 @@ theorem waitR_eq {c s st k a b x xs j} (S : State c s st) (V : IsV s k a b x) (W
   · show Wait _ xs (bget (bset _ _ _) _); rw [c3]; exact W.grow L g1
 /-- only the output changes -/
 theorem State.print {c s st} (S : State c s st) (o : Bytes) : State c { v := s.v, h := s.h, o := s.o ++ o } { st with out := st.out ++ o } :=
-  ⟨⟨S.laid.hsize, S.laid.vsize, S.laid.few, S.laid.named, S.laid.low, S.laid.mid, S.laid.half, S.laid.flags, S.laid.consts, S.laid.zero⟩, S.vars, S.arrays, S.count, S.fields, S.line, by show s.o ++ o = st.out ++ o; rw [S.out], S.status, S.open'⟩
+  ⟨⟨S.laid.hsize, S.laid.cached, S.laid.few, S.laid.named, S.laid.low, S.laid.mid, S.laid.half, S.laid.flags, S.laid.consts, S.laid.zero⟩, S.vars, S.arrays, S.count, S.fields, S.line, by show s.o ++ o = st.out ++ o; rw [S.out], S.status, S.open'⟩
 theorem doneR_eq {c s st o o'} (S : State c s st) (e : o' = s.o ++ o) : Sim c (doneR s.v s.h o') (.ok ((), { st with out := st.out ++ o })) (fun _ k _ _ _ => k = 0) := by subst e; exact tidyUp_eq (S.print o)
 /-- only the exit status changes -/
 theorem State.exit {c s st a n} (S : State c s st) (h : IsNum a n) : State c (setCell s 6 (a % 256)) { st with status := (n % 256).natAbs } := by
   have L := S.laid
-  have vl : 12 ≤ s.v.length := by rw [L.vsize]; omega
+  have vl : 12 ≤ s.v.length := by have := L.vsize; omega
   have A : ∀ j, (setCell s 6 (a % 256)).at j = if 6 = j then a % 256 else s.at j := fun j => by rw [setCell, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]; rfl
   have hh : (setCell s 6 (a % 256)).h = s.h := rfl
   have g : Grow s (setCell s 6 (a % 256)) := ⟨Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by unfold Mem.p; rw [A]; exact Nat.le_refl _⟩
   have p2 : (setCell s 6 (a % 256)).p = s.p := by unfold Mem.p; rw [A]; rfl
   have a6 : (a % 256).toNat = (n % 256).natAbs := by rw [UInt64.toNat_mod]; obtain ⟨h1, h2⟩ := h; simp only [UInt64.reduceToNat]; omega
-  refine ⟨⟨L.hsize, by rw [← L.vsize]; exact bset_len _ _ _, by rw [setCell, bset_len]; exact L.few, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g.lo, p2, A, A]; exact L.half, by rw [A]; exact L.flags, L.consts, by rw [A]; exact L.zero⟩,
+  refine ⟨⟨L.hsize, L.cached.set _ _ (by simp only [UInt64.reduceToNat]; omega), by rw [setCell, bset_len]; exact L.few, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g.lo, p2, A, A]; exact L.half, by rw [A]; exact L.flags, L.consts, by rw [A]; exact L.zero⟩,
     fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, S.out, by rw [A]; exact ⟨a6, by show (n % 256).natAbs < 256; omega⟩, fun j hj => ?_⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact (S.vars j z j0 hz).imp id fun V => V.grow L g
   · rw [hh, A 3, if_neg (by decide)]; exact (S.fields j z hz).grow L g

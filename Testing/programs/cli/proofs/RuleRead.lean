@@ -49,6 +49,7 @@ theorem action_eq (n : Nat) (g : Bool) {i l t} (al : At ws i l) (rm : roomT t) :
       | none c => rw [c]; rfl
       | num _ _ c => rw [c]; rfl
       | str _ _ c => rw [c]; rfl
+      | ere _ _ _ c => rw [c]; rfl
       | name _ _ c => rw [c]; rfl
       | fn _ _ c => rw [c]; rfl
       | op s l c nx => have k16 := (opCodes_ok _ c).1; simp only [reduceCtorEq, decide_false]; rw [beq_eq_false_iff_ne]; intro q; simp only at k16; rw [q] at k16; simp at k16
@@ -106,6 +107,7 @@ theorem rules_eq (n : Nat) : ∀ (i : UInt64) (l : List Word) (t T : Buf) (ds : 
       | none c => rw [c]; rfl
       | num _ _ c => rw [c]; rfl
       | str _ _ c => rw [c]; rfl
+      | ere _ _ _ c => rw [c]; rfl
       | name _ _ c => rw [c]; rfl
       | fn _ _ c => rw [c]; rfl
       | op s l c nx => have k16 := (opCodes_ok _ c).1; simp only [reduceCtorEq, decide_false]; rw [beq_eq_false_iff_ne]; intro q; simp only at k16; rw [q] at k16; simp at k16

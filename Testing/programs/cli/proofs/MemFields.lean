@@ -123,7 +123,7 @@ theorem State.line' {c s st} (S : State c s st) {h' : Buf} {t : UInt64} {w : Byt
     State c (Mem.mk (bset (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) 11 3) h' s.o) { st with line := .str w } ∧ Grow s (Mem.mk (bset (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) 11 3) h' s.o) := by
   have h1 : s.p ≤ t.toNat := by have := s1.1; unfold Mem.p; omega
   obtain ⟨S1, g1⟩ := S.more k h1 h2
-  have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
+  have vl : 12 ≤ s.v.length := by have := S.laid.vsize; omega
   generalize hs1 : heapTo s.v h' s.o t = s1' at S1 g1
   generalize hs2 : Mem.mk (bset (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) 11 3) h' s.o = s2
   have hh : s2.h = s1'.h := by subst hs1; subst hs2; rfl
@@ -143,7 +143,7 @@ theorem State.line' {c s st} (S : State c s st) {h' : Buf} {t : UInt64} {w : Byt
   have g2 : Grow s1' s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by rw [p2]; exact Nat.le_refl _⟩
   have L := S1.laid
   have hh2 : s2.h = h' := by subst hs2; rfl
-  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; rw [← L.vsize]; simp [heapTo, bset], by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
+  refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; in_front S.laid.cached, by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
     by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S1.count, fun j z hz => ?_, ⟨w, ⟨by rw [A]; rfl, rfl⟩, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S1.vars j z j0 hz).imp id fun V => V.grow L g2

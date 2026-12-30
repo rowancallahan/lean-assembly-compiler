@@ -61,6 +61,7 @@ theorem stopAt_eq {i l} (al : At ws i l) : match endStmt l with
   | none c => rw [c]; rfl
   | num _ _ c => rw [c]; rfl
   | str _ _ c => rw [c]; rfl
+  | ere _ _ _ c => rw [c]; rfl
   | name _ _ c => rw [c]; rfl
   | fn _ _ c => rw [c]; rfl
   | op s l c nx =>
@@ -171,7 +172,7 @@ theorem simple_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws 
     refine Parsed.step (value0 W sh n al rm) (fun e => by rw [e]; rfl) fun x l1 e hx hl rm1 => ?_
     rw [e]; exact Parsed.node rm1 hl fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, hx.grow g hT⟩
 theorem none_eq {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws (IsS names h) t (some (.block [], l)) (node t i 33 0 0 0) := Parsed.node rm al fun T k g hT _ nd => by rw [IsS, IsB]; exact ⟨_, _, _, nd⟩
-theorem first_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws (IsS names h) t (firstOf n l) (firstPart n i w t) := by
+theorem first_part_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws (IsS names h) t (firstOf n l) (firstPart n i w t) := by
   have k := word_at W sh al ";" 53 (by decide)
   rw [firstPart, firstOf]
   cases ha : after' ";" l with
@@ -200,7 +201,7 @@ theorem over_eq {i l} (al : At ws i l) : At ws (overStop i w) (overEnd l) := by
 def IsHead (names : List Bytes) (h T : Buf) (x : Stmt × Expr × Stmt) (k : UInt64) : Prop := ∃ a b d, Node T k 0 a b d ∧ IsS names h T x.1 a ∧ IsE names h T x.2.1 b ∧ IsS names h T x.2.2 d
 theorem head_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws (IsHead names h) t ((firstOf n l).bind fun (i, l) => (testOf n (newlines l)).bind fun (c, l) => (stepOf n (newlines l)).map fun (s, l) => ((i, c, s), l)) (head1 n i w t) := by
   rw [head1]; dsimp only
-  have p1 := first_eq W sh n al rm
+  have p1 := first_part_eq W sh n al rm
   refine Parsed.step p1 (fun e => by rw [e]; rfl) fun a l1 e1 ha hl1 rm1 => ?_
   rw [e1]; simp only [Option.bind_some]
   have p2 := test_eq W sh n (skipNl_eq W sh hl1) rm1

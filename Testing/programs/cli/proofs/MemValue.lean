@@ -41,7 +41,7 @@ theorem State.text {c s st} (S : State c s st) {h' : Buf} {t : UInt64} {w : Byte
   obtain ⟨S', g⟩ := S.more (k.wide _ _ (Nat.le_refl _) (Nat.le_trans h2 S.laid.top)) (by unfold Mem.p; omega) h2
   refine Sim.ok rfl S' ⟨g, rfl, s1, .inr ⟨by rw [g.lo]; exact S.laid.half.1, ?_⟩⟩
   show _ ≤ ((heapTo s.v h' s.o t).at 0).toNat
-  rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; rw [S.laid.vsize]; omega)]; exact Nat.le_refl _
+  rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; have := S.laid.vsize; omega)]; exact Nat.le_refl _
 theorem asText_eq {c s st k a b x} (S : State c s st) (V : IsV s k a b x) : Sim c (asText s k a b) (.ok (x.text, st)) (GivesT s) := by
   have L := S.laid
   rw [asText]

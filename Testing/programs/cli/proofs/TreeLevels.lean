@@ -6,8 +6,8 @@ theorem valueAt_more (n : Nat) (gt eq lv a i : UInt64) (w t : Buf) : valueAt (n 
     if rowNode lv c == 0 then { t := t, i := i, k := a, ok := 1 } else
     let r := valueAt n 0 gt (if lv < 5 then 1 else 0) (lv + 1) 0 (if lv == 6 then i else if lv < 3 then skipNl (i + 3) w else i + 3) w t
     if r.ok != 1 then r else
-    let q := node r.t r.i (rowNode lv c) a r.k (if rowNode lv c == 13 then rowCode lv c - 1 else 0)
-    if q.ok != 1 then q else valueAt n 1 gt 0 lv q.k r.i w q.t := by rfl
+    let q := node r.t r.i (rowNode lv c) a r.k (if rowNode lv c == 13 then rowCode lv c - 1 else if c == 65 then 1 else 0)
+    if q.ok != 1 || lv == 4 then q else valueAt n 1 gt 0 lv q.k r.i w q.t := by rfl
 theorem valueAt_list (n : Nat) (gt eq lv a i : UInt64) (w t : Buf) : valueAt (n + 1) 2 gt eq lv a i w t =
     let r := valueAt n 0 gt 1 0 0 i w t
     if r.ok != 1 then r else if bget w r.i != 54 then lastValue r.k r.i r.t else
@@ -50,7 +50,7 @@ theorem valueAt_11 (n : Nat) (gt eq a i : UInt64) (w t : Buf) : valueAt (n + 1) 
 theorem valueAt_12 (n : Nat) (gt eq a i : UInt64) (w t : Buf) : valueAt (n + 1) 0 gt eq 12 a i w t =
     let c := bget w i
     let d := bget w (i + 3)
-    if c == 1 || c == 2 || c == 3 then node t (i + 3) c (bget w (i + 1)) (bget w (i + 2)) 0 else
+    if c == 1 || c == 2 || c == 3 || c == 5 then node t (i + 3) (if c == 5 then 18 else c) (bget w (i + 1)) (bget w (i + 2)) 0 else
     if c != 70 && c != 49 && c != 4 then noTree t else
     if c == 4 && bget w (i + 1) == 0 && (d != 49 || bget w (i + 6) == 50) then
       let r := node t (if d == 49 then i + 9 else i + 3) 21 0 0 0

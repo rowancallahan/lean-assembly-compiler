@@ -11,7 +11,7 @@ instance (g k n) : Decidable (SignOk g k n) := by unfold SignOk; split <;> infer
 def firsts : List UInt8 := [42, 62, 38, 124, 43, 45, 47, 37, 94, 61, 60, 33, 123, 125, 40, 41, 59, 44, 63, 58, 36, 93, 91, 126]
 def seconds : List UInt8 := [42, 62, 38, 124, 43, 61, 45, 126]
 theorem signs_table : ∀ c ∈ firsts, ∀ d ∈ 0 :: seconds, SignOk (specSign [c, d]) (signAt c.toUInt64 d.toUInt64 0).k (signAt c.toUInt64 d.toUInt64 0).to := by decide +kernel
-theorem prefix_cut (s l t : Bytes) (h : s.length ≤ l.length) : s.isPrefixOf (l ++ t) = s.isPrefixOf l := by
+theorem sign_cut (s l t : Bytes) (h : s.length ≤ l.length) : s.isPrefixOf (l ++ t) = s.isPrefixOf l := by
   induction s generalizing l with
   | nil => simp
   | cons c s ih => cases l with
@@ -80,7 +80,7 @@ theorem signAt_eq (c : UInt8) (t : Bytes) (i : UInt64) : SignOk (specSign (c :: 
         have : signs.find? (fun s => (txt s).isPrefixOf (42 :: 42 :: t)) = if (txt "**=").isPrefixOf (42 :: 42 :: t) then some "**=" else some "**" := by
           rw [signs, List.find?_cons]
           cases (txt "**=").isPrefixOf (42 :: 42 :: t)
-          · have : ∀ s : String, ((txt s).length ≤ 2) → (txt s).isPrefixOf (42 :: 42 :: t) = (txt s).isPrefixOf [42, 42] := fun s h => prefix_cut (txt s) [42, 42] t h
+          · have : ∀ s : String, ((txt s).length ≤ 2) → (txt s).isPrefixOf (42 :: 42 :: t) = (txt s).isPrefixOf [42, 42] := fun s h => sign_cut (txt s) [42, 42] t h
             simp only [List.find?_cons]
             repeat (rw [this _ (by decide)])
             rfl
@@ -124,7 +124,7 @@ theorem signAt_eq (c : UInt8) (t : Bytes) (i : UInt64) : SignOk (specSign (c :: 
             simp [this]
           · simp [q]
         · have : (txt s).length ≤ 2 := by rcases signs_shape s hs s3 with ⟨a, _, e⟩ | ⟨a, _, b, _, e⟩ <;> simp [e]
-          exact prefix_cut _ [c, d] t this
+          exact sign_cut _ [c, d] t this
   · rw [signAt_none c _ hc]
     have : specSign (c :: t) = none := by
       rw [specSign, List.find?_eq_none.2]

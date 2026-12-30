@@ -10,6 +10,7 @@ theorem signNode_eq {i l} (a : At ws i l) : signNode (bget w i) = match l with |
   | none c => rw [c]; rfl
   | num _ _ c => rw [c]; rfl
   | str _ _ c => rw [c]; rfl
+  | ere _ _ _ c => rw [c]; rfl
   | name _ _ c => rw [c]; rfl
   | fn _ _ c => rw [c]; rfl
   | op s l c => exact sign_ok _ c
@@ -18,6 +19,7 @@ theorem assign_eq {i l} (a : At ws i l) : assignCode (bget w i) = match l with |
   | none c => rw [c]; rfl
   | num _ _ c => rw [c]; rfl
   | str _ _ c => rw [c]; rfl
+  | ere _ _ _ c => rw [c]; rfl
   | name _ _ c => rw [c]; rfl
   | fn _ _ c => rw [c]; rfl
   | op s l c => exact assign_ok _ c
@@ -26,6 +28,7 @@ theorem compare_eq {i l} (gt : Bool) (a : At ws i l) : compareCode (b1 gt) (bget
   | none c => rw [c]; cases gt <;> rfl
   | num _ _ c => rw [c]; cases gt <;> rfl
   | str _ _ c => rw [c]; cases gt <;> rfl
+  | ere _ _ _ c => rw [c]; cases gt <;> rfl
   | name _ _ c => rw [c]; cases gt <;> rfl
   | fn _ _ c => rw [c]; cases gt <;> rfl
   | op s l c => exact compare_ok gt _ c
@@ -259,8 +262,8 @@ theorem level_11 {n} (E : GoodE names h w ws n) (gt eq : Bool) (i : UInt64) (l :
               rw [e2]; exact Parsed.node rm2 hl2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, nd, hx.grow (g1.trans g) hT, hb.grow g hT⟩
         | _ => rw [ds, dm, if_neg (by simp), show assignCode (bget w r.i) = 0 from A, if_pos (by simp), sp, e]; exact th
 theorem nowords : ∀ p ∈ opCodes, p.1 ≠ "[" ∧ p.1 ≠ "in" := by clear W sh; decide
-theorem length_ok : ∀ k < 6, ∀ g, fnCodes[k]? = some g → (k = 0 ↔ g = "length") := by
-  clear W sh; intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5) with rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
+theorem length_ok : ∀ k < 9, ∀ g, fnCodes[k]? = some g → (k = 0 ↔ g = "length") := by
+  clear W sh; intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
 /-- words that are not there yet do not come -/
 theorem At.absent {i l} (a : At ws i l) : ∀ l', l ≠ .op "[" :: l' ∧ l ≠ .op "in" :: l' := by
   intro l'; constructor
@@ -274,6 +277,9 @@ theorem level_12 {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) (gt e
   | none c => rw [c, if_neg (by decide), if_pos (by decide)]; exact Parsed.fail rm
   | num m l c c1 nx => rw [c, if_pos (by decide)]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
   | str s l c c1 nx => rw [c, if_pos (by decide)]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
+  | ere s p l c c1 c2 nx =>
+    have : exprAt (n + 1) gt eq 12 (.ere s :: l) = some (.ere p, l) := by rw [exprAt]; rw [c2]; rfl
+    rw [c, if_pos (by decide), this]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, s, nd, c1, c2⟩
   | name x l c c1 nx =>
     rw [c, if_pos (by decide)]
     have : exprAt (n + 1) gt eq 12 (.name x :: l) = some (.name x, l) := by
@@ -351,7 +357,7 @@ theorem level_12 {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) (gt e
     have o70 := al.isOp W sh "$" 70 (by decide)
     have o49 := al.isOp W sh "(" 49 (by decide)
     simp only [List.head?_cons, Option.some.injEq, Word.op.injEq] at o70 o49
-    simp only [small 1 (by decide), small 2 (by decide), small 3 (by decide), small 4 (by decide), bne, o70, o49, Bool.or_self, Bool.false_and, Bool.not_false, Bool.and_true, Bool.false_eq_true, if_false]
+    simp only [small 1 (by decide), small 2 (by decide), small 3 (by decide), small 4 (by decide), small 5 (by decide), bne, o70, o49, Bool.or_self, Bool.false_and, Bool.not_false, Bool.and_true, Bool.false_eq_true, if_false]
     by_cases d : s = "$"
     · subst d
       simp only [decide_true, Bool.not_true, Bool.false_and, Bool.false_eq_true, if_false, if_true]
