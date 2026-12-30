@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Image
+import Bites
 /-! # The assumptions can be met
 A theorem whose assumptions contradict each other says nothing. Here is a small firmware, as Lean definitions: one disk with any bytes on it, a screen of 640 times 480 points, any list of keys. It meets the contract. -/
 namespace Bytes
@@ -242,4 +243,35 @@ theorem fits_met {font : List UInt8} {ps : List (List UInt8)} (c : ps.length = M
   refine ⟨c, f, ?_⟩
   have t : (tables font ps).length = BLOCKS - TABLE := tables_len' c
   rw [image_is, List.length_append, List.length_append, List.length_append, List.length_append, pad_len _ _ base_len, t, pad_len (FONTS - BLOCKS) phrases (by decide), pad_len 0x11000 font (by omega)]; gap
+/-! ## The theorems can fail
+As in `proofs/Bites.lean`: with all that is assumed, an outcome of which the conclusion is FALSE. -/
+theorem toy_shows (disk : Nat → UInt8) (keys : List UInt64) (font : List UInt8) : display (toy disk keys) 8 16 font = Bites.seen16 font := by
+  have h : T.w4 (T.info + 4) = 640 ∧ T.high = 480 ∧ T.step = 640 ∧ T.w4 (T.info + 12) = 1 ∧ min (T.w8 (T.mode + 32)).toNat 4294967295 = 1228800 := by decide +kernel
+  show (⟨T.w4 (T.info + 4), T.high, T.step, T.w4 (T.info + 12), min (T.w8 (T.mode + 32)).toNat 4294967295, 8, 16, font⟩ : Display) = _
+  rw [h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2]; rfl
+/-- **`trusted_screen`, the picture**: there is a run to the first wait; a screen that is black then is not what the theorem says -/
+theorem black_bites (disk : Nat → UInt8) (keys : List UInt64) (s0 : X86KState) {font ps src comp} (A : Assumed (toy disk keys) (sectors disk) 8 16 font ps src comp (startOf (toy disk keys) (8 :: 16 :: font) ps s0)) (a : Asm.Screen) :
+    (∃ k r, Steps (toy disk keys) k ⟨startOf (toy disk keys) (8 :: 16 :: font) ps s0, a, []⟩ r ∧ r.seen.length = 1) ∧
+    ¬ Good' (toy disk keys) (progs src comp ps) (display (toy disk keys) 8 16 font) (devices (toy disk keys) (sectors disk)) [fun _ => 0] := by
+  refine ⟨it_comes disk keys s0 A a 1 (by decide), fun h => ?_⟩
+  have n : T.high = 480 ∧ T.step = 640 := by decide +kernel
+  have := h.1 479 1 (show 479 < T.high by rw [n.1]; decide) (show 1 < 4 * T.step by rw [n.2]; decide)
+  rw [toy_shows, show events ((toy disk keys).letters ([] : List Asm.Screen).length) = [] from rfl, Bites.bar16] at this
+  exact absurd (show (0 : UInt8) = 220 from this) (by decide)
+/-- **`trusted_screen`, the machine**: a machine that is where no code of ours is, and not at the gate, is not `Alive` -/
+theorem lost_bites {F : Firm} {r : Real} (h : r.cpu.code (UInt64.ofBitVec r.cpu.core.pc.toBitVec) = none) (g : UInt64.ofBitVec r.cpu.core.pc.toBitVec ≠ F.gate) : ¬ Alive F r := by
+  rintro (⟨s', e⟩ | ⟨e, _⟩)
+  · rw [no_step h] at e; cases e
+  · exact g e
+/-- **`never_written`**: a machine that calls WriteBlocks through the gate is in neither of its two states -/
+theorem write_bites (disk : Nat → UInt8) (keys : List UInt64) (ps : List (List UInt8)) {r : Real} (i : Nat) (h : r.cpu.code (UInt64.ofBitVec r.cpu.core.pc.toBitVec) = none) (w : rg r.cpu.core.data 0 = writes (toy disk keys) i) :
+    ¬ (((∃ s', x86K.step r.cpu = some s') ∧ InCode ps (UInt64.ofBitVec r.cpu.core.pc.toBitVec).toNat) ∨
+      (UInt64.ofBitVec r.cpu.core.pc.toBitVec = (toy disk keys).gate ∧ Asks (toy disk keys) (cpuOf r.cpu) ∧ Nine (toy disk keys) (rg r.cpu.core.data 0) ∧ ∀ i, ¬ Nine (toy disk keys) (writes (toy disk keys) i) → rg r.cpu.core.data 0 ≠ writes (toy disk keys) i)) := by
+  rintro (⟨⟨s', e⟩, _⟩ | ⟨_, _, n, _⟩)
+  · rw [no_step h] at e; cases e
+  · rw [w] at n; exact toy_writes disk keys i n
+/-- **`goes_on`**: of a machine at its STOP the conclusion is false. (`trusted_screen` alone is true of it: all its pictures were right, and it does nothing bad. So the two belong together.) -/
+theorem stop_bites {F sector w h font ps src comp s a k r} (A : Assumed F sector w h font ps src comp s) (S : Steps F k ⟨s, a, []⟩ r) (c : Cpu) (at' : Is r.cpu (behind 215) c) :
+    ¬ Goes F (fun _ => True) (fun r' => r'.seen.length = r.seen.length + 1) r := fun g => by
+  have := stop_ends (begin_of A.fits A.made A.same A.entered).gate g c at' (code_stays S); omega
 end Bytes

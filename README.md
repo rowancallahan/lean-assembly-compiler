@@ -30,6 +30,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/slow.py OUT                     # disks made to cost time, or to stop the machine
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/big.py OUT LEAN ../nano         # the same on screens of 3840 x 2160 and 1920 x 1200
+    test/swap.py OUT LEAN 1 1 ../nano-next   # after EFI=1 nano/next/build.sh: a USB stick is taken out or changed at the prompt
     test/evil.py OUT LEAN                # after start/build.sh: bad disks beside a good one, in QEMU
     test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?
     test/wishes.py OUT ../nano           # the small examples of NANO_WISHES.md: which of them nano takes
