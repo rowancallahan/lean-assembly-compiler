@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""test.py OUT NANO [CASES [SEED]]: after build.sh and nano/build.sh: the sandbox in QEMU. Three machines at a time, each with a disk image of its own; no real disk is touched.
+`hostile`: the programs of programs.S that want out, by hand. `edges`: each edge of each check once. `random`: CASES lists of requests, most of them just outside of what is allowed; what must be shown, and every byte of the disk after each program, comes from a second reading of the rules here, in numbers without a limit.
+UNPROVEN test glue."""
+import os, random, subprocess, sys, time
+from concurrent.futures import ProcessPoolExecutor
+H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
+import disk
+from machine import Machine
+O = os.path.abspath(sys.argv[1]); CASES = int(sys.argv[3]) if len(sys.argv) > 3 else 120; SEED = sys.argv[4] if len(sys.argv) > 4 else "1"
+B = 2 ** 64; OUT, WORK, CODE, IN = (0x82000000, 0x83000000), (0x88000000, 0x8AC00000), (0x80000000, 0x80200000), (0x81000000, 0x81200000)
+q = lambda *l: b"".join((n % B).to_bytes(8, "little") for n in l)
+def program(d):
+    n = f"{O}/s/p_{d}"; subprocess.run(["gcc", "-c", "-x", "assembler-with-cpp", "-D" + d, H + "/programs.S", "-o", n + ".o"], check=True); subprocess.run(["ld", "-Ttext", "0x80000000", "-e", "0x80000000", "--oformat", "binary", n + ".o", "-o", n], check=True); return open(n, "rb").read()
+# ---- what must happen
+class Stopped(Exception): pass
+class Proc:
+    def __init__(self, code, inp, read, write, depth): self.code = code; self.inp = inp; self.m = {}; self.read = read; self.write = write; self.depth = depth
+    def byte(self, a):
+        if a in self.m: return self.m[a]
+        if OUT[0] <= a < OUT[0] + 0x100000: p = a & ~7; return (p * 0x9E3779B97F4A7C15 % B >> 8 * (a - p)) & 255
+        if CODE[0] <= a < CODE[1]: assert not 0x801FF000 <= a < 0x801FF040; return self.code[a - CODE[0]] if a - CODE[0] < len(self.code) else 0
+        if IN[0] <= a < IN[1]: return self.inp[a - IN[0]] if a - IN[0] < len(self.inp) else 0
+        assert OUT[0] <= a < OUT[1] or WORK[0] <= a < WORK[1]; return 0
+    def get(self, a, n): return bytes(self.byte(a + i) for i in range(n))
+    def put(self, a, b): self.m.update((a + i, x) for i, x in enumerate(b))
+def own(a, n, write): return any(lo <= a and a + n <= hi for lo, hi in ((OUT, WORK) if write else (OUT, WORK, CODE, IN)))
+def may(l, b): return any(f <= b < f + c for f, c in l)
+def part(l, k): return all(any(tf <= sf and sf + sc <= tf + tc for tf, tc in k) for sf, sc in l)
+def play(p, image, say):      # a list of requests -> its status; `say` collects the lines
+    l = p.inp or p.code[SCRIPT:]
+    for i in range(0, len(l), 24):
+        k, a, b = (int.from_bytes(l[i + j:i + j + 8], "little") for j in (0, 8, 16)); ax = dx = 0
+        if k == 0: return a % 256
+        if k == 9: return 0
+        if k == 5:
+            if not own(a, 8, True): say.append(stop_text(a, True)); return 256
+            p.put(a, q(b)); continue
+        if k == 6:
+            if not own(a, 8, False): say.append(stop_text(a, False)); return 256
+            dx = int.from_bytes(p.get(a, 8), "little")
+        elif k == 7: say.append("stopped: it jumped where there is no code"); return 256
+        elif k == 10: ax, dx = 1, 0x244ed7
+        elif k == 1:
+            if own(b, 512, True) and may(p.read, a): p.put(b, image[a * 512:a * 512 + 512]); dx = int.from_bytes(p.get(b, 8), "little")
+            else: ax = 1
+        elif k == 2:
+            if own(b, 512, False) and may(p.write, a): image[a * 512:a * 512 + 512] = p.get(b, 512)
+            else: ax = 1
+        elif k == 3:
+            if own(a, b, False) and b <= 4096: say.append(("raw", "".join("\n" if c == 10 else "\\\\" if c == 92 else chr(c) if 32 <= c < 127 else f"\\x{c:02x}" for c in p.get(a, b))))
+            else: ax = 1
+        elif k == 4:
+            ok = own(a, 304, False) and p.depth < 3
+            if ok:
+                w = [int.from_bytes(p.get(a + 8 * j, 8), "little") for j in range(38)]; ca, cn, ia, n, nr, nw = w[:6]; ok = own(ca, cn, False) and own(ia, n, False) and cn <= 0x1FF000 and n <= 0x100000 and nr <= 8 and nw <= 8
+            if ok: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ok = part(r, p.read) and part(s, p.write)
+            if ok: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1), image, say)
+            else: ax = 1
+        else: ax = 1      # 8: no such request; only those are in the lists
+        say.append(f"{k:016x} {ax:016x} {dx:016x}")
+    raise AssertionError("a list without an end")
+def stop_text(a, w): return "stopped: it wrote what it may not write" if w else "stopped: it read what it may not read"
+def shown(say): return "".join(s[1] if isinstance(s, tuple) else s + "\n" for s in say)
+# ---- lists made at random
+def near(R, l): return R.choice(l) + R.choice([-513, -512, -511, -8, -1, 0, 0, 0, 1, 8, 511, 512, 513])
+def quiet(a): return not (0x88700000 <= a % B < 0x89000200 or 0x801FE000 <= a % B < 0x801FF040)      # what the program itself uses
+def address(R):
+    while True:
+        a = R.choice([lambda: OUT[0] + 8 * R.randrange(100000), lambda: OUT[0] + 8 * R.randrange(100000), lambda: near(R, [*OUT, *WORK, *CODE, *IN]), lambda: near(R, [*OUT, *WORK]), lambda: near(R, [0, B, 2 ** 63, 2 ** 47]), lambda: near(R, [*OUT, *WORK]) + 2 ** R.randrange(32, 64), lambda: R.randrange(B), lambda: near(R, [0x7e000000, 0x90000000, 0x8E000000])])() % B
+        if quiet(a) and quiet(a + 512): return a
+def block(R, l):
+    e = [x for f, c in l for x in (f, f + c)] or [disk.P[1][0]]
+    return R.choice([lambda: R.choice(e) + R.choice([-1, 0, 0, 1]), lambda: (lambda s: s[0] + R.randrange(max(1, min(s[1], 200000))))(R.choice(l or [(83968, 5)])), lambda: R.choice(e) + 2 ** R.randrange(20, 64), lambda: R.choice([0, 1, 2047, 2048, 2050, 88064, 90111, 92159, 92160, B - 1, 2 ** 63]), lambda: B - R.choice(e)])() % B
+def space(R, l):
+    f, c = R.choice(l or [(83968, 10)]); a = R.randrange(0, c + 1); n = R.randrange(0, c - a + 1)
+    return R.choice([lambda: (f + a, n), lambda: (f + a, n), lambda: (f + a, c - a), lambda: (f, c), lambda: (f, c + 1), lambda: (f - 1, c), lambda: (f - 1, 1), lambda: (f + c, 1), lambda: (f + c, 0), lambda: (f + a, B - a), lambda: (f + a, B - f - a), lambda: (f + a, c - a + 1), lambda: (0, B - 1), lambda: (f + 2 ** 63, 1)] if R.random() < .5 else [lambda: (f + a, n), lambda: (f, c)])()
+def script(R, read, write, depth, size):
+    l = []
+    for _ in range(size):
+        k = R.choice([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 8, 10])
+        if k in (1, 2): l += [k, block(R, read if k == 1 else write), OUT[0] + 512 * R.randrange(2000) if R.random() < .6 else address(R)]
+        elif k == 3: l += [3, address(R), R.choice([0, 1, 5, 40, 4097, 2 ** 24, 2 ** 32, 2 ** 32 + 5, B - 1, 2 ** 63])] 
+        elif k in (5, 6) and R.random() < .97: l += [k, OUT[0] + 8 * R.randrange(100000), R.randrange(B)]
+        elif k in (5, 6): l += [k, R.choice([0, 0x7fffffff, OUT[1] + 16, WORK[1] + 16, WORK[0] - 64, 0x90000000, 0x8E000000, 0x7e000000, 0xfee00000] + ([CODE[0] + 64, IN[0]] if k == 5 else [])), 1]
+        elif k == 8: l += [8, R.choice([5, 128, 2 ** 32, 2 ** 32 + 2, 2 ** 63 + 1, B - 1]), 0]
+        elif k == 10: l += [10, 0, 0]
+        elif depth < 4:      # another process: its list lies at `at`, the 304 bytes behind it
+            r = [space(R, read) for _ in range(R.randrange(3))]; w = [space(R, write) for _ in range(R.randrange(3))]; inp = script(R, [(f % B, c % B) for f, c in r] or read, [(f % B, c % B) for f, c in w] or write, depth + 1, 3); at = OUT[0] + 0x100000 + 0x10000 * R.randrange(8); to = at + len(inp)
+            t = [CODE[0], SCRIPT, at, len(inp), len(r), len(w)] + [x for s in r + [(0, 0)] * (8 - len(r)) for x in s] + [x for s in w + [(0, 0)] * (8 - len(w)) for x in s]
+            if R.random() < .3: i, x = R.choice([(0, address(R)), (1, B - 1), (1, 0x1FF001), (1, 0x200001), (2, B - 8), (2, IN[1] - 8), (3, 2 ** 32 + 24), (3, 0x100001), (4, 9), (4, B - 1), (5, 9), (5, 2 ** 61 + 1), (4, 2 ** 60)]); t[i] = x
+            if t[0] != CODE[0] or t[1] < SCRIPT: t[0] = R.choice([OUT[1] - 8, WORK[1] - 8, 0, B - 64, 0x90000000])      # code from elsewhere only where it must be refused
+            if t[1] == 0x1FF001 or not own(t[2], t[3], False) or t[1] == SCRIPT: pass
+            b = inp + q(*t); 
+            for i in range(0, len(b), 8): l += [5, at + i, int.from_bytes(b[i:i + 8], "little")]
+            l += [4, to if R.random() < .85 else address(R), 0]
+    return q(*l, 9, 0, 0)
+def grants(R):
+    l = []
+    for c in "r", "w":
+        for _ in range(R.choice([0, 1, 1, 2, 3])):
+            if R.random() < .3: k = R.randrange(2, 5); l.append((c, str(k), disk.P[k - 1]))
+            else: a = R.randrange(83968, 90100); n = R.choice([1, 2, 3, 50, 1000]); l.append((c, f"{a}-{a + n - 1}", (a, n)))
+    R.shuffle(l); return " ".join(f"{c}:{t}" for c, t, _ in l), [s for c, _, s in l if c == "r"], [s for c, _, s in l if c == "w"]
+def differ(img, want):
+    b = open(img, "rb").read(); return [] if b == want else [i for i in range(len(want) // 512) if b[i * 512:i * 512 + 512] != want[i * 512:i * 512 + 512]] or ["length"]
+# ---- every edge once
+def child(at, inp, read, write, **o):      # pokes a request for another process to `at`, and asks
+    w = [CODE[0], SCRIPT, at + 304, len(inp), len(read), len(write)] + [x for s in read + [(0, 0)] * (8 - len(read)) for x in s] + [x for s in write + [(0, 0)] * (8 - len(write)) for x in s]
+    for k, x in o.items(): w[int(k[1:])] = x
+    b = q(*w) + inp; return [y for i in range(0, len(b), 8) for y in (5, at + i, int.from_bytes(b[i:i + 8], "little"))] + [4, at, 0]
+def edges():
+    r, w = (84000, 10), (84100, 5); g = ("r:84000-84009 w:84100-84104 r:84200-84200 w:84300-84301", [r, (84200, 1)], [w, (84300, 2)]); a0 = OUT[0] + 0x1000; T = OUT[0] + 0x100000; l = []; end = [9, 0, 0]
+    bs = [b for f, n in (r, w, (84200, 1), (84300, 2)) for b in (f - 1, f, f + n - 1, f + n)]; l.append([y for b in bs for y in (1, b, a0)]); l.append([y for b in bs for y in (2, b, a0 + b % 7 * 512)])
+    l.append([y for b in (84000, 84100) for t in range(20, 64) for k in (1, 2) for y in (k, b + 2 ** t, a0)]); l.append([y for b in (0, 1, 2048, 92159, 92160, B - 1, B - 84100, B - 84000, 2 ** 32 - 1) for k in (1, 2) for y in (k, b, a0)])
+    at = [x % B for e in (*OUT, *WORK, *CODE, *IN) for d in (-1, 0, 1, -511, -512, -513) for x in (e + d, e + d + 2 ** 32)] + [0, 1, B - 1, B - 511, B - 512, B - 513, 2 ** 63, 2 ** 47, 0x90000000, 0x8E000000, 0x8F330000, 0x7e000000, 0xfee00000]
+    for k, b in (1, 84000), (2, 84100): l.append([y for a in at if quiet(a) for y in (k, b, a)])
+    ns = (0, 1, 4096, 4097, 2 ** 32, 2 ** 32 + 1, 2 ** 63, B - 1, B - 0x82000000, B - 0x82000000 + 8); l.append([y for n in ns for y in (3, CODE[0] + 0x20000, n)]); l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a, n in ((e - 8, 8), (e - 8, 9), (e, 0), (e + 1, 0), (e, 1), (e - 1, 1), (e - 1, 2), (e - 8, B - 8), (e - 8, B - e + 8)) for y in (3, a, n)])
+    l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a in (e - 304, e - 303, e) for y in (4, a, 0)] + [4, 0, 0, 4, B - 304, 0, 4, B - 8, 0, 4, 0x8F330500, 0])
+    inp = q(2, w[0], a0, 1, r[0], a0, 1, w[0], a0, 2, r[0], a0, 0, 7, 0)
+    sp = lambda f, n: [(f, n), (f, n - 1), (f, n + 1), (f - 1, n), (f - 1, n + 1), (f - 1, 1), (f + 1, n - 1), (f + 1, n), (f + n, 0), (f + n, 1), (f + n + 1, 0), (f, 0), (f, B - 1), (f + 1, B - 1), (f + 1, B - f - 1), (f + 1, B - f), (0, B - 1), (f, 2 ** 63), (f + n - 1, B - n + 2)]
+    for i in range(0, 19, 5): l.append([y for s in sp(*r)[i:i + 5] for y in child(T, inp, [s], [])]); l.append([y for s in sp(*w)[i:i + 5] for y in child(T, inp, [], [s])])
+    l.append(child(T, inp, [w], []) + child(T, inp, [], [r]) + child(T, inp, [r, w], []) + child(T, inp, [], [w, r]) + child(T, inp, [r, (84200, 1), r, r, r, r, r, r], [w] * 8) + child(T, inp, [r] * 8, [w] * 7 + [r]))      # rights of the other kind; the last one of a list
+    for k, x in ("w4", 9), ("w4", B - 1), ("w4", 2 ** 60), ("w5", 9), ("w5", 2 ** 61), ("w1", B - 1), ("w1", 0x1FF001), ("w1", 0x200000), ("w1", 0x200001), ("w3", 0x100001), ("w3", B - 8), ("w0", 0), ("w0", 0x90000000), ("w0", B - 64), ("w2", 0x8F330000), ("w2", OUT[1] - 8): l.append(child(T, inp, [r], [w], **{k: x}))
+    t = q(CODE[0], SCRIPT, CODE[0], 0, 1, 0, *r) + bytes(240); l.append([y for i in range(0, 296, 8) for y in (5, OUT[1] - 296 + i, int.from_bytes(t[i:i + 8], "little"))] + [4, OUT[1] - 296, 0])      # good but for its last 8 bytes, which lie outside
+    deep = q(0, 5, 0)
+    for _ in range(5): deep = q(*child(T, deep, [r], [w]), 2, w[0], a0, 0, 6, 0)      # the fifth is refused
+    l.append([*[int.from_bytes(deep[i:i + 8], "little") for i in range(0, len(deep), 8)]])
+    l.append(child(T, q(5, WORK[0] + 8, 77, 5, OUT[1] - 8, 78, 6, 0, 0), [], []) + child(T, q(6, WORK[0] + 8, 0, 6, OUT[1] - 8, 0, 6, IN[0] + 0x800, 0, 0, 0, 0), [], []) + child(T, q(8, 5, 0, 7, 0x88000000, 0), [], []) + [6, T, 0, 2, 84104, a0])      # nothing is left of an earlier one
+    l += [[k, a, 1] for k in (5, 6) for a in (0, 0x7e000000, 0x7fffffff, OUT[1], WORK[0] - 8, WORK[1], IN[1], CODE[1], 0x8E000000, 0x8F330400, 0x90000000, 0xfee00000)] + [[5, CODE[0], 1], [5, IN[0], 1], [6, CODE[0], 1], [6, IN[0], 1]] + [[7, a, 0] for a in (0, OUT[0], WORK[0], IN[0], 0x90000000)]
+    return [(g, x + end) for x in l]
+def cases_of(part_, n):
+    global SCRIPT; base = open(f"{O}/s/p_script", "rb").read(); SCRIPT = len(base)
+    if part_ == "edges": return [(g, base + q(*l)) for g, l in edges()]
+    R = random.Random(f"{SEED}/{part_}"); return [(lambda g: (g, base + script(R, g[1], g[2], 0, 12)))(grants(R)) for _ in range(n)]
+def randomly(part_, n, some=slice(None)):
+    cases = cases_of(part_, n)[some]; n = len(cases); name = f"{part_}{some.start or ''}"
+    img = f"{O}/random{name}.img"; disk.make(img, f"{O}/sandbox.efi", {f"T{i}": f for i, (_, f) in enumerate(cases)}); image = bytearray(open(img, "rb").read()); m = Machine(img); count = {}; t = time.time()
+    try:
+        m.until("\n$ ")
+        for i, ((g, r, w), f) in enumerate(cases):
+            say = []; s = play(Proc(f, b"", r, w, 0), image, say); want = shown(say) + (f"status {s}\n" if s not in (0, 256) else ""); got = m.do(f"{g} t{i}".strip())
+            if got != want: a, b = got.split("\n"), want.split("\n"); j = next((j for j in range(min(len(a), len(b))) if a[j] != b[j]), min(len(a), len(b))); return f"BAD  random {part_}, T{i}, {g}: line {j}: {a[j:j + 2]} in place of {b[j:j + 2]}"
+            if d := differ(img, image): return f"BAD  random {part_}, T{i}, {g}: blocks {d[:9]} of the disk"
+            for x in say:
+                if isinstance(x, str): y = x[15] + " " + x[32] if x[0] == "0" else x; count[y] = count.get(y, 0) + 1
+    except AssertionError as e: return f"BAD  random {part_}, T{i}: {str(e)[:900]}"
+    finally: m.stop()
+    return f"ok   random {part_}: {n} programs, the disk compared after each [{time.time() - t:.0f} s]; request and answer (0 yes, 1 no): {dict(sorted(count.items()))}"
+# ---- by hand
+F, U = "stopped: a forbidden instruction or address\n", "stopped: no such instruction\n"; X = "stopped: another trap\n"; RD, WR = stop_text(0, False) + "\n", stop_text(0, True) + "\n"
+HOSTILE = {**{n: F for n in "in_ out_ cli_ hlt_ iopl cr3_ rcr0 wrmsr_ rdmsr_ lidt_ lgdt_ ltr_ sidt_ sgdt_ xsetbv_ invlpg_ clock pmc int32_ int104 int2_ int14_ int3_ ldss".split()}, "int1_": (X, U), "trace": X, "syscall_": U, "sysent": (U, F), "fsbase": U, "farret": (F, RD), "iret0": (F, RD), "div0": "stopped: a division\n", "deep": WR, "nostk": "ok\n", "badstk": "status 5\n", "selfmod": WR, "rounds": "", "mark": "", "clean": "status 7\n"}
+def by_hand(part_, names):
+    img = f"{O}/hostile{part_}.img"; files = {n.strip("_").upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names}; files["ECHO"] = open(f"{O}/w/echo.x86", "rb").read(); files["WC"] = open(f"{O}/w/wc.x86", "rb").read(); bad = []
+    disk.make(img, f"{O}/sandbox.efi", files); before = open(img, "rb").read(); m = Machine(img); t = time.time()
+    try:
+        m.until("\n$ ")
+        for n in names:
+            c = n.strip("_")
+            if n in ("loop_", "flood", "prints"):
+                a = time.time(); [m.send(c[i]) or m.until(c[i]) for i in range(len(c))]; m.send("\r"); m.read(1.5); m.send("\3"); got = m.until("$ "); s = time.time() - a
+                if not got.endswith("stopped by Ctrl-C\r\n$ ") or s > 6: bad.append(f"{n}: {got[-300:]!r} after {s:.1f} s")
+                a = time.time(); got = m.do(c); s = time.time() - a
+                if not got.endswith("stopped: time is over\n") or not 8 < s < 16: bad.append(f"{n}: {got[-300:]!r} after {s:.1f} s")
+            else:
+                got = m.do(f"r:2 w:3 {c}"); want = HOSTILE[n]
+                if got not in (want if isinstance(want, tuple) else (want,)): bad.append(f"{n}: {got!r}")
+            if (got := m.do("echo still  here")) != "still here\n": bad.append(f"after {n}: {got!r}")
+            if d := differ(img, before): bad.append(f"{n}: blocks {d[:9]} of the disk"); break
+        for l, want in LINES.items() if part_ == 0 else ():
+            if (got := m.do(l)) != want: bad.append(f"{l!r}: {got!r}")
+    except AssertionError as e: bad.append(f"{n}: {str(e)[:900]}")
+    finally: m.stop()
+    return f"{'BAD ' if bad else 'ok  '} by hand {part_}: {' '.join(names)}; the disk is unchanged after each [{time.time() - t:.0f} s] {bad or ''}"
+R3 = "a right is r: or w: and a partition 1 to 4 or two blocks like 100-199 on this disk, at most 8 of each\n"; N6 = "a name has up to 8 letters, and up to 3 behind a dot\n"; N4 = "no such file: a name in the first directory of partition 1\n"
+LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "../echo": N6, "r:1": N6, "r:5 echo a": R3, "r:0 echo a": R3, "x:1 echo a": R3, "r: echo a": R3, "r:1-": R3, "r:-5 echo a": R3, "r:9-8 echo a": R3, "r:0-92160 echo a": R3, "r:0-92159 echo a": "a\n", "w:92160-92160 echo a": R3, "r:18446744073709551616 echo a": R3,
+    "r:0-18446744073709551616 echo a": R3, "r:12 echo a": R3, " ".join(["r:1"] * 8) + " echo a": "a\n", " ".join(["r:1"] * 9) + " echo a": R3, "   echo   \\ b ": "\\\\ b\n", "echo a:b r:1": "a:b r:1\n"}
+if __name__ == "__main__":
+    names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", *names]]; rest = [n for n in names if n not in ("mark", "clean", "loop_", "flood", "prints")]
+    with ProcessPoolExecutor(3) as ex:
+        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"])] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
+        for j in jobs: r.append(j.result()); print(r[-1], flush=True)
+    sys.exit(any(x.startswith("BAD") for x in r))

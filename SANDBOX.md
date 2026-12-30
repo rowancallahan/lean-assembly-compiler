@@ -34,10 +34,12 @@ At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000
 
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.
-* An error of the disk stops the machine. The spec has no such errors.
+* An error of the disk stops the machine, and so does one of the text output (seen in QEMU: a serial port that nobody reads). The spec has no such errors.
 * Rights are checked against the size of the disk only when they are typed.
 
 ## Order
-Running (done: a program runs, prints, ends) - reading and writing blocks, starting - hostile tests - theorem about `sys`: every record that writes a block has a right for it - `serve` - the join with `box_safe`.
+Done: programs run, read and write blocks, start others; hostile tests. Next: theorem about `sys`: every record that writes a block has a right for it - `serve` - the join with `box_safe`.
 
-    sandbox/build.sh OUT ../nano         # OUT/sandbox.efi
+    nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
+    sandbox/test.py OUT ../nano 120      # in QEMU, about 80 s: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
+    sandbox/faults.py OUT ../nano        # planted mistakes must be noticed

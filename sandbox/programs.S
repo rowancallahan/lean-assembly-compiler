@@ -1,0 +1,361 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+   Programs for the tests of the sandbox, made by test.py: one file for each `#ifdef`. rdi input, rsi its length, r8 output, rdx work, rsp its end, r15 the way out. */
+.intel_syntax noprefix
+.text
+.macro finish s
+  mov edi, \s
+  xor eax, eax
+  int 0x80
+.endm
+#ifdef script
+/* Does what a list of three numbers of 8 bytes each says: k a b. The list is the input if there is one, else it stands behind the program.
+   0 to 4: a request, rdi a, rsi b    5: write b to a    6: read 8 bytes at a    7: go to a    8: a request with the number a    9: finish with status 0    10: the flags and the stack get odd values, then a request that does nothing
+   Prints k, the answer in rax, and rdx (request 4), the 8 bytes at b (request 1) or at a (6). The first MiB of the output is filled before: the 8 bytes at p are p * 0x9E3779B97F4A7C15. */
+  mov esp, 0x89000000
+  lea r12, [rip + list]
+  test rsi, rsi
+  cmovnz r12, rdi
+  mov edi, 0x82000000
+  mov rcx, 0x9E3779B97F4A7C15
+1: mov rax, rdi
+  imul rax, rcx
+  mov [rdi], rax
+  add rdi, 8
+  cmp edi, 0x82100000
+  jb 1b
+next:
+  mov r13, [r12]
+  mov r14, [r12 + 8]
+  mov rbx, [r12 + 16]
+  add r12, 24
+  xor edx, edx
+  mov rbp, 0x0123456789ABCDEF
+  cmp r13, 4
+  jbe 2f
+  cmp r13, 5
+  je 5f
+  cmp r13, 6
+  je 6f
+  cmp r13, 7
+  je 7f
+  cmp r13, 8
+  je 8f
+  cmp r13, 9
+  je 9f
+  std
+  vpcmpeqd ymm7, ymm7, ymm7
+  push 0x244ed7                     /* arithmetic flags, direction, nested task, alignment, ID */
+  popfq
+  mov r11, rsp
+  mov esp, 0
+  mov eax, 99
+  int 0x80
+  mov rsp, r11
+  pushfq
+  pop rdx
+  cld
+  push 2
+  popfq
+  vpmovmskb ecx, ymm7               /* the wide registers stay */
+  cmp ecx, -1
+  jne bad
+  jmp say
+2: mov rax, r13
+3: mov rdi, r14
+  mov rsi, rbx
+  mov r8, r12
+  mov r9, r13
+  mov r10, r14
+  mov r11, rsp
+  int 0x80
+  cmp rdi, r14                      /* all else must stay */
+  jne bad
+  cmp rsi, rbx
+  jne bad
+  cmp r8, r12
+  jne bad
+  cmp r9, r13
+  jne bad
+  cmp r10, r14
+  jne bad
+  cmp r11, rsp
+  jne bad
+  mov rcx, 0x0123456789ABCDEF
+  cmp rbp, rcx
+  jne bad
+  cmp r13, 1
+  jne say
+  test rax, rax
+  jnz say
+  mov rdx, [rbx]
+  jmp say
+5: mov [r14], rbx
+  jmp next
+6: xor eax, eax
+  mov rdx, [r14]
+  jmp say
+7: jmp r14
+8: mov rax, r14
+  jmp 3b
+9: finish 0
+bad: finish 99
+say:                                /* k, rax, rdx */
+  push r8
+  mov edi, 0x88800000
+  push rdx
+  push rax
+  mov rax, r13
+  call hex
+  pop rax
+  call hex
+  pop rax
+  call hex
+  mov byte ptr [rdi - 1], 10
+  mov rsi, rdi
+  mov edi, 0x88800000
+  sub rsi, rdi
+  mov eax, 3
+  int 0x80
+  pop r8
+  jmp next
+hex:
+  mov ecx, 16
+1: rol rax, 4
+  mov edx, eax
+  and edx, 15
+  cmp edx, 10
+  jb 2f
+  add edx, 39
+2: add edx, 48
+  mov [rdi], dl
+  inc rdi
+  loop 1b
+  mov byte ptr [rdi], 32
+  inc rdi
+  ret
+.balign 8
+list:
+#endif
+#ifdef in_
+  in al, 0x60
+#endif
+#ifdef out_
+  mov al, 0xfe
+  out 0x64, al                      /* would start the machine again */
+#endif
+#ifdef cli_
+  cli
+#endif
+#ifdef hlt_
+  hlt
+#endif
+#ifdef iopl
+  pushfq
+  or qword ptr [rsp], 0x3000        /* asks for the ports: popf does not give them */
+  popfq
+  cli
+#endif
+#ifdef cr3_
+  mov cr3, rax
+#endif
+#ifdef rcr0
+  mov rax, cr0
+#endif
+#ifdef wrmsr_
+  mov ecx, 0xc0000080
+  wrmsr
+#endif
+#ifdef rdmsr_
+  mov ecx, 0x1b
+  rdmsr
+#endif
+#ifdef lidt_
+  lidt [r8]
+#endif
+#ifdef lgdt_
+  lgdt [r8]
+#endif
+#ifdef ltr_
+  mov eax, 0x28
+  ltr ax
+#endif
+#ifdef sidt_
+  sidt [r8]
+#endif
+#ifdef sgdt_
+  sgdt [r8]
+#endif
+#ifdef xsetbv_
+  xor ecx, ecx
+  xor edx, edx
+  mov eax, 1
+  xsetbv
+#endif
+#ifdef invlpg_
+  invlpg [r8]
+#endif
+#ifdef clock
+  rdtsc
+#endif
+#ifdef pmc
+  xor ecx, ecx
+  rdpmc
+#endif
+#ifdef int32_
+  int 0x20                          /* as if the timer had come */
+#endif
+#ifdef int104
+  int 0x68
+#endif
+#ifdef int2_
+  int 2
+#endif
+#ifdef int14_
+  int 14
+#endif
+#ifdef int3_
+  int3
+#endif
+#ifdef int1_
+  .byte 0xF1
+#endif
+#ifdef trace
+  pushfq
+  or qword ptr [rsp], 0x100
+  popfq
+  nop
+#endif
+#ifdef syscall_
+  syscall
+#endif
+#ifdef sysent
+  sysenter
+#endif
+#ifdef fsbase
+  wrfsbase rax
+#endif
+#ifdef farret
+  push 8                            /* the code segment of ring 0 */
+  lea rax, [rip + 1f]
+  push rax
+  retfq
+1:
+#endif
+#ifdef iret0
+  xor eax, eax
+  push rax
+  push rsp
+  push 2
+  push 8
+  lea rax, [rip + 1f]
+  push rax
+  iretq
+1:
+#endif
+#ifdef ldss
+  mov eax, 0x10                     /* the data segment of ring 0 */
+  mov ss, eax
+#endif
+#ifdef div0
+  xor ecx, ecx
+  div ecx
+#endif
+#ifdef deep
+1: push rax
+  jmp 1b
+#endif
+#ifdef nostk
+  xor esp, esp                      /* no stack at all, and the timer comes; a request works all the same */
+  mov ecx, 300000000
+1: loop 1b
+  mov eax, 0x0a6b6f
+  mov [r8], eax
+  mov rdi, r8
+  mov esi, 3
+  mov eax, 3
+  int 0x80
+#endif
+#ifdef badstk
+  mov rsp, 0xdeadbeefdeadbeef       /* the timer comes */
+  mov ecx, 300000000
+1: loop 1b
+  finish 5
+#endif
+#ifdef selfmod
+  mov word ptr [rip], 0x80cd
+#endif
+#ifdef loop_
+  jmp .
+#endif
+#ifdef flood
+1: mov eax, 77                      /* never ends, and is nearly always in the system */
+  int 0x80
+  jmp 1b
+#endif
+#ifdef prints
+1: mov rdi, r8                      /* never ends, and is nearly always in the firmware */
+  mov esi, 4096
+  mov eax, 3
+  int 0x80
+  jmp 1b
+#endif
+#ifdef rounds
+  mov dword ptr [r8], 0x7f80        /* rounds towards zero, all errors on; x87 with 24 bits */
+  ldmxcsr [r8]
+  mov dword ptr [r8], 0x0c00
+  fldcw [r8]
+  std
+  finish 0
+#endif
+#ifdef mark
+  mov rax, 0x5a5a5a5a5a5a5a5a       /* everywhere */
+  mov edi, 0x88000000
+  mov ecx, 0x2C00000 / 8
+  rep stosq
+  mov rdi, r8
+  mov ecx, 0x1000000 / 8
+  rep stosq
+  vmovdqu ymm0, [r8]
+  .irp n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+  vmovdqa ymm\n, ymm0
+  .endr
+  fld1
+  finish 0
+#endif
+#ifdef clean
+  mov eax, ebx                      /* is there anything of the program before? */
+  .irp r, rcx, rbp, r9, r10, r11, r12, r13, r14
+  or rax, \r
+  .endr
+  jnz 1f
+  .irp n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+  vorps ymm0, ymm0, ymm\n
+  .endr
+  vptest ymm0, ymm0
+  jnz 1f
+  .macro empty from, to
+  mov edi, \from
+  mov ecx, (\to - \from) / 8
+  xor eax, eax
+  repe scasq
+  jne 1f
+  .endm
+  empty 0x82000000, 0x83000000
+  empty 0x88000000, 0x8AC00000
+  empty 0x81000000, 0x81200000
+  empty 0x80001000, 0x801FF000
+  empty 0x801FF040, 0x80200000
+  stmxcsr [r8]
+  cmp dword ptr [r8], 0x1f80
+  jne 1f
+  fnstenv [r8]
+  cmp word ptr [r8], 0x37f
+  jne 1f
+  cmp word ptr [r8 + 8], 0xffff
+  jne 1f
+  finish 7
+1: finish 1
+#endif
+#ifndef script
+  finish 0
+#endif
