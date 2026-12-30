@@ -267,6 +267,10 @@ checked mode fails visibly on such a text until it gets one (unfold `@`, as the 
 8. A def that nobody calls and that would be refused if it were called with lists, such as `f b := bpush (g b b) 1` with `g b c := c`. By design: the
    ownership rules hold for every def of the text, and without a caller nothing says that the arguments are numbers (`Testing/nano/memory/free/README.md`).
 
+**Since programs free their lists (2026-12-30), ownership:** a def that nobody calls, in which nothing but a second, unused name shows that a parameter is a list, and that
+changes it: `def f (x : List UInt8) (j : UInt64) (u : Buf) : Buf := bpush (let z := u; u) j`.  Lean accepts it; nano takes `u` for a number and refuses (OwnSpec `wOk`).  Before,
+nano accepted it as long as nothing called `f`; with a call it was refused before, too.
+
 ## Counts
 
 "before" = the compiler of keep_round1_wave1 c20cb51 (fepipe, fefuel, fematch, compare, lexkw, termcheck, numsplit,
