@@ -56,7 +56,7 @@ theorem div6 {a b : UInt64} {n : Nat} (h : a.toNat = b.toNat + 6 * n) : ((a - b)
   rw [UInt64.toNat_div, sub_nat _ _ (by omega)]; simp only [UInt64.reduceToNat]; omega
 /-- some elements of g go; q says which stay -/
 theorem dropR_run {c s st x a b} {g all : UInt64} (q : Bytes × Val → Bool) (S : State c s st) (hx : c.names[g.toNat]? = some x) (hq : ∀ r e, SixIs s r e → (all == 1 || equalAt s.h r.p r.q a b == 1) = !q (e.key, e.val)) :
-    Sim c (dropR s all g a b) ((getArray x st).bind fun (l, st) => setArray x (l.filter q) st) (fun s' _ _ _ _ => Grow s s' ∧ s'.p = s.p ∧ s'.h = s.h ∧ s'.at 1 = s.at 1) := by
+    Sim c (dropR s all g a b) ((getArray x st).bind fun (l, st) => setArray x (l.filter q) st) (fun s' k _ _ _ => Grow s s' ∧ s'.p = s.p ∧ s'.h = s.h ∧ s'.at 1 = s.at 1 ∧ k = 0) := by
   have L := S.laid; have fd := c.f_eq; have vs := L.vsize; have vf := L.few
   have nn : c.n = 12 + 3 * c.names.length + (c.r + 300001) := rfl
   have gl := L.below hx
@@ -100,10 +100,10 @@ theorem dropR_run {c s st x a b} {g all : UInt64} (q : Bytes × Val → Bool) (S
       · rw [hid e o, Bool.and_true]
       · simp [o])
   have cells := put_cells (n := (r.t - bget s.v 14) / 6) S g0 gl (a2.wide _ _ (Nat.le_refl _) (by omega : _ ≤ c.n))
-  refine Sim.ok (x := ()) ?_ S1 ⟨g1, ?_, rfl, g1.same.1⟩
+  refine Sim.ok (x := ()) ?_ S1 ⟨g1, ?_, rfl, g1.same.1, rfl⟩
   · rw [f2, rel_filter _ g.toNat p q (fun e he => by simp [p, he]), T.rels _ _ g0 hx]
   · exact congrArg UInt64.toNat (cells.1.2 0 (.inl (by omega)))
-theorem deleteAll_eq {c s st x} {g : UInt64} (S : State c s st) (hx : c.names[g.toNat]? = some x) : Sim c (dropR s 1 g 0 0) (setArray x [] st) (fun s' _ _ _ _ => Grow s s' ∧ s'.p = s.p ∧ s'.h = s.h ∧ s'.at 1 = s.at 1) := by
+theorem deleteAll_eq {c s st x} {g : UInt64} (S : State c s st) (hx : c.names[g.toNat]? = some x) : Sim c (dropR s 1 g 0 0) (setArray x [] st) (fun s' k _ _ _ => Grow s s' ∧ s'.p = s.p ∧ s'.h = s.h ∧ s'.at 1 = s.at 1 ∧ k = 0) := by
   have p := dropR_run (a := 0) (b := 0) (all := 1) (fun _ => false) S hx (fun _ _ _ => rfl)
   have : ((getArray x st).bind fun (l, st) => setArray x (l.filter fun _ => false) st) = setArray x [] st := by
     rw [setArray_eq, getArray_eq]
@@ -241,11 +241,11 @@ theorem keysAt_eq {p q e : UInt64} {sep : Bytes} {t0 : Nat} : ∀ (xs : List Val
         show Str _ _ _ (x.text ++ sep ++ joined sep ((y :: ys).map Val.text))
         exact (o1.join o2).join z2
 /-- the key of the values that wait from j on -/
-def keyOfs (xs : List Val) (st : Awk) : Except Reason (Bytes × Awk) := (textOf "SUBSEP" st).bind fun (sep, st) => .ok (joined sep (xs.map Val.text), st)
-theorem keyR_eq {c s st xs j} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs j) : Sim c (keyR s j) (keyOfs xs st) (GivesT s) := by
+theorem keyText_eq (xs : List Val) (st : Awk) : keyText xs st = (textOf "SUBSEP" st).bind fun (sep, st) => .ok (joined sep (xs.map Val.text), st) := rfl
+theorem keyR_eq {c s st xs j} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs j) : Sim c (keyR s j) (keyText xs st) (GivesT s) := by
   have nm : ownVars[6]? = some (txt "SUBSEP") ∧ txt "SUBSEP" ≠ txt "NF" := by decide
   have pf := textV_eq (k := 6) (x := "SUBSEP") S (by rw [S.laid.names12 (by decide)]; exact nm.1) nm.2
-  rw [keyR, keyOfs]; dsimp only
+  rw [keyR, keyText_eq]; dsimp only
   refine Sim.step pf fun f st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
   generalize textV s 6 = r at S1 g1 t1 l1 ⊢
   have L1 := S1.laid
@@ -258,12 +258,12 @@ theorem keyR_eq {c s st xs j} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs
   · rw [z, if_pos (by decide)]; exact Sim.full _
   · rw [z1, if_neg (by decide)]
     exact (S1.text z3 z2 z4).mono fun w ⟨g2, r⟩ => ⟨g1.trans g2, r⟩
-theorem placeR_eq {c s st xs j x} {g : UInt64} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs j) (hx : c.names[g.toNat]? = some x) : Sim c (placeR s g j) ((keyOfs xs st).bind fun (k, st) => .ok (.elem x k, st)) (fun s' k a b l => Grow s s' ∧ IsLeft c s' k a b l) := by
+theorem placeR_eq {c s st xs j x} {g : UInt64} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs j) (hx : c.names[g.toNat]? = some x) : Sim c (placeR s g j) ((keyText xs st).bind fun (k, st) => .ok (.elem x k, st)) (fun s' k a b l => Grow s s' ∧ IsLeft c s' k a b l) := by
   rw [placeR]; dsimp only
   refine Sim.step (keyR_eq S ne W) fun w st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
   exact Sim.ok rfl S1 ⟨g1, g, rfl, hx, t1, l1⟩
 theorem inR_eq {c s st xs j x} {g : UInt64} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs j) (hx : c.names[g.toNat]? = some x) :
-    Sim c (inR s g j) ((keyOfs xs st).bind fun (k, st) => (getArray x st).bind fun (l, st) => .ok (truth (l.any (·.1 = k)), st)) (Gives s) := by
+    Sim c (inR s g j) ((keyText xs st).bind fun (k, st) => (getArray x st).bind fun (l, st) => .ok (truth (l.any (·.1 = k)), st)) (Gives s) := by
   rw [inR]; dsimp only
   refine Sim.step (keyR_eq S ne W) fun key st1 _ _ S1 ⟨g1, _, k, lk⟩ => ?_
   generalize keyR s j = r at S1 g1 k lk ⊢
@@ -300,12 +300,8 @@ theorem inR_eq {c s st xs j x} {g : UInt64} (S : State c s st) (ne : xs ≠ []) 
   · rw [if_pos q, decide_eq_true q]; exact ⟨rfl, by decide, by decide⟩
   · rw [if_neg q, decide_eq_false q]; exact ⟨rfl, by decide, by decide⟩
 theorem deleteOne_eq {c s st xs j x} {g : UInt64} (S : State c s st) (ne : xs ≠ []) (W : Wait s xs j) (hx : c.names[g.toNat]? = some x) :
-    Sim c (deleteR s g j) ((keyOfs xs st).bind fun (k, st) => (getArray x st).bind fun (l, st) => setArray x (l.filter (·.1 ≠ k)) st) (fun s' _ _ _ _ => Grow s s') := by
-  have j0 : j ≠ 0 := by
-    intro e; cases xs with
-    | nil => exact ne rfl
-    | cons y ys => have := W.1; rw [e] at this; exact absurd this (Nat.not_lt_zero _)
-  rw [deleteR, if_neg (by simpa using j0)]; dsimp only
+    Sim c (deleteR s g j) ((keyText xs st).bind fun (k, st) => (getArray x st).bind fun (l, st) => setArray x (l.filter (·.1 ≠ k)) st) (fun s' k _ _ _ => Grow s s' ∧ k = 0) := by
+  rw [deleteR]; dsimp only
   refine Sim.step (keyR_eq S ne W) fun key st1 _ _ S1 ⟨g1, _, k, lk⟩ => ?_
   exact (dropR_run (all := 0) (fun y => decide (y.1 ≠ key)) S1 hx fun r e R => by
-    rw [equalAt_eq R.key.1 k S1.laid.short]; by_cases q : e.key = key <;> simp [q]).mono fun _ g2 => g1.trans g2.1
+    rw [equalAt_eq R.key.1 k S1.laid.short]; by_cases q : e.key = key <;> simp [q]).mono fun _ g2 => ⟨g1.trans g2.1, g2.2.2.2.2⟩

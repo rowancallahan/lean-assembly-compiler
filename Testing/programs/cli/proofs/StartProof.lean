@@ -21,8 +21,8 @@ theorem IsE.other {names names' : List Bytes} {h h' T : Buf} (hs : ∀ a b w, St
   | .paren a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p, IsE.other hs hn a _ q⟩
   | .call _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, ar, s⟩ := p; exact ⟨i, j, m, p, q, r, ar, IsL.other hs hn l _ s⟩
   | .ere _, _, p => by rw [IsE] at p ⊢; obtain ⟨a, b, d, s, p, q, r⟩ := p; exact ⟨a, b, d, s, p, hs _ _ _ q, r⟩
-  | .index _ _, _, p => by rw [IsE] at p; exact p.elim
-  | .isIn _ _, _, p => by rw [IsE] at p; exact p.elim
+  | .index _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, s⟩ := p; exact ⟨i, j, m, p, hn _ _ q, IsL.other hs hn l _ r, s⟩
+  | .isIn l _, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, s⟩ := p; exact ⟨i, j, m, p, hn _ _ q, IsL.other hs hn l _ r, s⟩
   | .fits _ a b, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, p, q, r⟩ := p; exact ⟨i, j, p, IsE.other hs hn a _ q, IsE.other hs hn b _ r⟩
 theorem IsL.other {names names' : List Bytes} {h h' T : Buf} (hs : ∀ a b w, Str h a b w → Str h' a b w) (hn : ∀ (i : Nat) x, names[i]? = some x → names'[i]? = some x) : ∀ (l : List Expr) (k : UInt64), IsL names h T l k → IsL names' h' T l k
   | [], _, p => by rw [IsL] at p ⊢; exact p
@@ -45,8 +45,9 @@ theorem IsS.other : ∀ (s : Stmt) (k : UInt64), IsS names h T s k → IsS names
   | .exit none, _, p => by rw [IsS] at p ⊢; exact p
   | .exit (some e), _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q⟩ := p; exact ⟨a, b, d, p, q.other hs hn⟩
   | .printf es, _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q, r⟩ := p; exact ⟨a, b, d, p, q.other hs hn, r⟩
-  | .forIn _ _ _, _, p => by rw [IsS] at p; exact p.elim
-  | .delete _ _, _, p => by rw [IsS] at p; exact p.elim
+  | .forIn _ _ b, _, p => by rw [IsS] at p ⊢; obtain ⟨i, j, d, p, q, r, s⟩ := p; exact ⟨i, j, d, p, hn _ _ q, hn _ _ r, IsS.other b _ s⟩
+  | .delete _ none, _, p => by rw [IsS] at p ⊢; obtain ⟨i, j, d, p, q, r⟩ := p; exact ⟨i, j, d, p, hn _ _ q, r.other hs hn⟩
+  | .delete _ (some _), _, p => by rw [IsS] at p ⊢; obtain ⟨i, j, d, p, q, r, s⟩ := p; exact ⟨i, j, d, p, hn _ _ q, r.other hs hn, s⟩
 theorem IsB.other : ∀ (l : List Stmt) (k : UInt64), IsB names h T l k → IsB names' h' T l k
   | [], _, p => by rw [IsB] at p ⊢; exact p
   | x :: l, _, p => by rw [IsB] at p ⊢; obtain ⟨a, b, d, p, q, r⟩ := p; exact ⟨a, b, d, p, IsS.other x _ q, IsB.other l _ r⟩
@@ -69,17 +70,26 @@ structure Vals (h v nm : Buf) (t : UInt64) (own : List Bytes) (vs : List (Bytes 
   names : Names own h nm t.toNat
   few : nm.length ≤ 2000002
   cells : v.length = 12 + 3 * (12 + own.length)
-  low : ∀ j, j < 13 → v.getD j 0 = 0
+  low : ∀ j, j < 15 → v.getD j 0 = 0
+  known : ∀ (i : Nat) x, 0 < i → (ownVars ++ own)[i]? = some x → (look vs x).isSome = decide (v.getD (12 + 3 * i) 0 ≠ 0)
+  base : ∀ (i : Nat) x, 0 < i → i < 12 → ownVars[i]? = some x → (look vs x).isSome = true
   vars : ∀ (i : Nat) x, 0 < i → (ownVars ++ own)[i]? = some x → VarR True h (fun _ b => b.toNat ≤ t.toNat) (v.getD (12 + 3 * i) 0) (v.getD (12 + 3 * i + 1) 0) (v.getD (12 + 3 * i + 2) 0) ((look vs x).getD .none)
 /-- a name gets a text -/
 theorem Vals.set {h h' v nm t u own vs} (V : Vals h v nm t own vs) (k : Keep h h' t.toNat u.toNat) (up : t.toNat ≤ u.toNat) (hu : u.toNat ≤ 2000000) {i : UInt64} {n : Nat} {x c e y} (hi : i.toNat = 12 + 3 * n) (n0 : 0 < n) (hx : (ownVars ++ own)[n]? = some x)
-    (hy : VarR True h' (fun _ b => b.toNat ≤ u.toNat) c e u y) : Vals h' (put3 v i c e u) nm u own (store vs x y) := by
+    (hy : VarR True h' (fun _ b => b.toNat ≤ u.toNat) c e u y) (c0 : c ≠ 0) : Vals h' (put3 v i c e u) nm u own (store vs x y) := by
   have nl := (List.getElem?_eq_some_iff.1 hx).1
   rw [List.length_append, own12] at nl
   have cl := V.cells; have f := V.few; have nn := V.names.1
   obtain ⟨p1, p2, p3, p4⟩ := put3_eq v i c e u (by omega) (by omega)
   rw [hi] at p1 p2 p3 p4
-  refine ⟨k.1.trans V.size, hu, V.names.keep k up, f, p1.1.trans cl, fun j hj => (p1.cells (by omega)).trans (V.low j hj), fun j z j0 hz => ?_⟩
+  refine ⟨k.1.trans V.size, hu, V.names.keep k up, f, p1.1.trans cl, fun j hj => (p1.cells (by omega)).trans (V.low j hj), fun j z j0 hz => ?_, fun j z j0 j12 hz => ?_, fun j z j0 hz => ?_⟩
+  · rw [look_store]
+    by_cases q : j = n
+    · subst q; have : x = z := Option.some.inj (hx.symm.trans hz)
+      rw [if_pos this, p2]; simp [c0]
+    · have ne : x ≠ z := fun e => q ((List.getElem?_inj (List.getElem?_eq_some_iff.1 hz).1 V.names.2.2).1 (hz.trans (e ▸ hx.symm)))
+      rw [if_neg ne, p1.cells (by omega)]; exact V.known j z j0 hz
+  · rw [look_store]; split; rfl; exact V.base j z j0 j12 hz
   rw [look_store]
   by_cases q : j = n
   · subst q; have : x = z := Option.some.inj (hx.symm.trans hz)
@@ -94,7 +104,7 @@ theorem Vals.add {h h' v nm t u own vs} (V : Vals h v nm t own vs) (k : Keep h h
   have ev : bpush (bpush (bpush v 4) e) u = v ++ [4, e, u] := by simp [bpush_eq]
   have en : bpush (bpush nm p) q = nm ++ [p, q] := by simp [bpush_eq]
   rw [ev, en]
-  refine ⟨k.1.trans V.size, hu, ⟨by simp [nn]; omega, fun j hj => ?_, ?_⟩, by simp; omega, by simp [cl]; omega, fun j hj => ?_, fun j z j0 hz => ?_⟩
+  refine ⟨k.1.trans V.size, hu, ⟨by simp [nn]; omega, fun j hj => ?_, ?_⟩, by simp; omega, by simp [cl]; omega, fun j hj => ?_, fun j z j0 hz => ?_, fun j z j0 j12 hz => ?_, fun j z j0 hz => ?_⟩
   · simp at hj
     by_cases q' : j < own.length
     · rw [getD_append, getD_append, if_pos (by omega), if_pos (by omega), List.getElem_append_left q']
@@ -105,6 +115,19 @@ theorem Vals.add {h h' v nm t u own vs} (V : Vals h v nm t own vs) (k : Keep h h
       simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self]; exact ⟨hx, hq⟩
   · rw [← List.append_assoc, List.nodup_append]; exact ⟨V.names.2.2, by simp, fun a ha b hb e => by simp at hb; subst hb; subst e; exact new ha⟩
   · rw [getD_append, if_pos (by omega)]; exact V.low j hj
+  · rw [look_store]
+    rw [← List.append_assoc] at hz
+    have jl := (List.getElem?_eq_some_iff.1 hz).1
+    simp only [List.length_append, own12, List.length_cons, List.length_nil] at jl
+    by_cases q' : j < 12 + own.length
+    · rw [List.getElem?_append_left (by simp [own12]; omega)] at hz
+      have ne : x ≠ z := fun e => new (e ▸ List.mem_of_getElem? hz)
+      rw [if_neg ne, getD_append, if_pos (by omega)]; exact V.known j z j0 hz
+    · have ej : j = 12 + own.length := by omega
+      rw [List.getElem?_append_right (by simp [own12]; omega)] at hz
+      have : x = z := by simp [own12, ej] at hz; exact hz
+      rw [if_pos this, getD_append, if_neg (by omega), cl, ej, show 12 + 3 * (12 + own.length) - (12 + 3 * (12 + own.length)) = 0 by omega]; rfl
+  · rw [look_store]; split; rfl; exact V.base j z j0 j12 hz
   · rw [look_store]
     rw [← List.append_assoc] at hz
     have jl := (List.getElem?_eq_some_iff.1 hz).1
@@ -138,9 +161,8 @@ theorem badName_eq (w : Bytes) (c : UInt64) (h : NameOk w c) : (c != 0 && decide
     rw [hf] at h; dsimp only at h
     have : functions.any (txt · = w) = true := List.any_eq_true.2 ⟨f, List.mem_of_find?_eq_some hf, List.find?_some (p := fun x => decide (txt x = w)) hf⟩
     have r : badName w = true := by simp only [badName, this, Bool.or_true, Bool.true_or]
-    rw [r]; rcases h with rfl | ⟨_, h1, h2⟩
-    · rfl
-    · simp only [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, lt64]; exact ⟨fun e => by rw [e] at h1; exact absurd h1 (by decide), by simp only [UInt64.reduceToNat]; omega⟩
+    rw [r]; obtain ⟨_, h1, h2⟩ := h
+    simp only [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, lt64]; exact ⟨fun e => by rw [e] at h1; exact absurd h1 (by decide), by simp only [UInt64.reduceToNat]; omega⟩
   | none =>
     have nf : functions.any (txt · = w) = false := by rw [List.any_eq_false]; exact List.find?_eq_none.1 hf
     rw [hf] at h; dsimp only at h
@@ -149,9 +171,8 @@ theorem badName_eq (w : Bytes) (c : UInt64) (h : NameOk w c) : (c != 0 && decide
       rw [hk] at h; dsimp only at h
       have : keywords.any (txt · = w) = true := List.any_eq_true.2 ⟨k, List.mem_of_find?_eq_some hk, List.find?_some (p := fun x => decide (txt x = w)) hk⟩
       have r : badName w = true := by simp only [badName, this, Bool.or_true, Bool.true_or]
-      rw [r]; rcases h with rfl | ⟨_, h1, h2⟩
-      · rfl
-      · simp only [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, lt64]; exact ⟨fun e => by rw [e] at h1; exact absurd h1 (by decide), by simp only [UInt64.reduceToNat]; omega⟩
+      rw [r]; obtain ⟨_, h1, h2⟩ := h
+      simp only [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, lt64]; exact ⟨fun e => by rw [e] at h1; exact absurd h1 (by decide), by simp only [UInt64.reduceToNat]; omega⟩
     | none =>
       have nk : keywords.any (txt · = w) = false := by rw [List.any_eq_false]; exact List.find?_eq_none.1 hk
       rw [hk] at h; dsimp only at h
@@ -242,7 +263,7 @@ theorem startV_eq {x : List UInt8} (opts : List (UInt8 × Bytes)) : ∀ (n : Nat
         rw [e1]; dsimp only [Option.bind_some]
         have kk := m2.then q.keep (by omega) q.up.1
         have uu := q.up.2
-        exact go (own' := []) (by simpa using V.set (n := 3) (x := txt "FS") (y := .str s) kk (by have := q.up.1; omega) (by omega) rfl (by decide) (by rw [List.getElem?_append_left (by decide)]; decide) (.inr ⟨rfl, e2, Nat.le_refl _⟩)) kk (by have := q.up.1; omega)
+        exact go (own' := []) (by simpa using V.set (n := 3) (x := txt "FS") (y := .str s) kk (by have := q.up.1; omega) (by omega) rfl (by decide) (by rw [List.getElem?_append_left (by decide)]; decide) (.inr ⟨rfl, e2, Nat.le_refl _⟩) (by decide)) kk (by have := q.up.1; omega)
       · rw [r3, if_pos (by decide)]; exact three _ _ _
     · -- -v
       have ne : (f.toUInt64 == 70) = false := by rw [beq_eq_false_iff_ne]; intro z; exact f70 ((u64_eq f 70).1 z)
@@ -330,7 +351,7 @@ theorem startV_eq {x : List UInt8} (opts : List (UInt8 × Bytes)) : ∀ (n : Nat
         · rw [if_pos (by rw [lt64, size_at nm (by omega)]; omega)]
           have at1 : (y / 2 * 3 + 48).toNat = 12 + 3 * (12 + j') := by rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_div, j1]; simp only [UInt64.reduceToNat]; omega
           have at2 : (ownVars ++ own)[12 + j']? = some w := by rw [List.getElem?_append_right (by rw [own12]; omega), own12]; simpa using j3
-          have V2 := V.set (y := .field s) kk (by omega) (by omega) at1 (by omega) at2 cellv
+          have V2 := V.set (y := .field s) kk (by omega) (by omega) at1 (by omega) at2 cellv (by decide)
           exact go (own' := []) (by simpa using V2) kk (by omega)
         · rw [if_neg (by rw [lt64, size_at nm (by omega)]; omega)]
           exact go (own' := [w]) (V.add kk (by omega) (by omega) s1 (by omega) (by simp [own1, j3]) (by omega) cellv) kk (by omega)
@@ -344,5 +365,5 @@ theorem startV_eq {x : List UInt8} (opts : List (UInt8 × Bytes)) : ∀ (n : Nat
           have m : (cd * 3).toNat = cd.toNat * 3 := by rw [UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
           rw [sub_nat _ _ (by rw [m]; simp only [UInt64.reduceToNat]; omega), m]; simp only [UInt64.reduceToNat]; omega
         have at2 : (ownVars ++ own)[cd.toNat - 100]? = some w := by rw [List.getElem?_append_left (by rw [own12]; omega)]; exact o1
-        have V2 := V.set (y := .field s) kk (by omega) (by omega) at1 (by omega) at2 cellv
+        have V2 := V.set (y := .field s) kk (by omega) (by omega) at1 (by omega) at2 cellv (by decide)
         exact go (own' := []) (by simpa using V2) kk (by omega)

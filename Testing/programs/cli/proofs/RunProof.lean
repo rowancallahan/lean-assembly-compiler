@@ -90,6 +90,18 @@ theorem blockLoop_eq (which : When → Bool) (w : UInt64) (hw : ∀ (k : Nat) (j
         rw [this]; generalize maxSteps = N; congr 1; funext p; obtain ⟨f, st⟩ := p; cases f <;> rfl
       rw [if_neg (by decide), e2, steps40]
       exact ((evals c maxSteps).stmt _ _ _ _ S ru.1).flow (fun _ _ _ => rfl) fun f st1 _ _ S1 => go _ _ S1
+omit R in
+/-- only the cells of the ranges change -/
+theorem Tab.flags {s s' st st'} (l : Laid c s) (T : Tab c s st) (g : Grow s s') (h : ∀ k, k < 12 + 3 * c.names.length ∨ 12 + 3 * c.names.length + c.r ≤ k → s'.at k = s.at k) (ha : st'.arrays = st.arrays := by rfl) (hv : st'.vars = st.vars := by rfl) : Tab c s' st' := by
+  have fd := c.f_eq
+  have n12 : 12 ≤ c.names.length := (l.name (i := 0) (x := txt "NF") (by rw [l.names12 (by decide)]; decide)).2.1
+  refine ⟨fun i x i0 hx => ?_, fun i x i0 hx => ?_, fun i x i0 i12 hx => ?_, by rw [ha]; exact T.nf, by rw [h _ (by omega)]; exact T.start, by rw [h _ (by omega)]; exact T.deep, ?_⟩
+  · have := l.below hx; rw [ha, hv, h _ (by omega)]; exact T.kinds i x i0 hx
+  · have := l.below hx; rw [h _ (by omega), h _ (by omega), h _ (by omega)]
+    intro z; obtain ⟨a, b⟩ := T.arr i x i0 hx z; exact ⟨g.keep.str a (.inl (b.below l)), b.grow g⟩
+  · rw [hv]; exact T.own i x i0 i12 hx
+  · obtain ⟨E, t1, t2, t3⟩ := T.elems
+    exact ⟨E, ⟨by rw [h _ (by omega)]; exact t1.count, fun j e hj => (t1.elems j e hj).keep l g fun k h1 _ => h k (by omega), t1.uniq⟩, fun i x i0 hx => by rw [ha]; exact t2 i x i0 hx, t3⟩
 /-- whether a rule with a range has begun -/
 theorem State.flag {s st k} {i : UInt64} (S : State c s st) (hk : k < rs.length) (hi : i.toNat = 12 + 3 * c.names.length + k) (ends : Bool) :
     State c (setCell s i (1 - if ends then 1 else 0)) { st with open' := if ends then st.open'.filter (· ≠ k) else if st.open'.contains k then st.open' else k :: st.open' } := by
@@ -104,7 +116,7 @@ theorem State.flag {s st k} {i : UInt64} (S : State c s st) (hk : k < rs.length)
   have n12 : 12 ≤ c.names.length := (L.name (i := 0) (x := txt "NF") (by rw [L.names12 (by decide)]; decide)).2.1
   refine ⟨⟨by rw [hh]; exact L.hsize, by subst hs2; in_front L.cached, by subst hs2; rw [setCell, bset_len]; exact L.few, L.named, by rw [low 7 (by omega)]; exact L.low, by rw [low 8 (by omega)]; exact L.mid, by rw [g.lo, p2, low 1 (by omega), low 8 (by omega)]; exact L.half,
     by rw [low 10 (by omega)]; exact L.flags, by rw [hh]; exact L.consts, by rw [low 12 (by omega)]; exact L.zero⟩,
-    fun j z j0 hz => ?_, S.arrays, by rw [low 2 (by omega), low 3 (by omega), p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, by subst hs2; exact S.out, by rw [low 6 (by omega)]; exact S.status, fun j hj => ?_⟩
+    fun j z j0 hz => ?_, S.arrays.flags L g (fun k hk => by rw [A, if_neg (by omega)]), by rw [low 2 (by omega), low 3 (by omega), p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, by subst hs2; exact S.out, by rw [low 6 (by omega)]; exact S.status, fun j hj => ?_⟩
   · have := (L.name hz).1
     rw [low _ (by omega), low _ (by omega), low _ (by omega)]; exact (S.vars j z j0 hz).imp id fun V => V.grow L g
   · rw [hh, low 3 (by omega)]; exact (S.fields j z hz).grow L g

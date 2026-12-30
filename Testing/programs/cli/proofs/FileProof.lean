@@ -24,7 +24,7 @@ theorem count_names : ownVars[1]? = some (txt "NR") ∧ ownVars[2]? = some (txt 
 /-- one more in a variable -/
 theorem count1_eq {c s st k x} (S : State c s st) (h : c.names[k.toNat]? = some x) : Sim c (count1 s k) ((((getVar x st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => lift (compute .add m 1) st).bind fun (n, st) => setVar x (.num n) st) (fun _ _ _ _ _ => True) := by
   rw [count1]; dsimp only
-  have p := placeNum_eq (k := 1) (l := .var x) S ⟨rfl, h⟩
+  have p := placeNum_eq (j := 0) (k := 1) (l := .var x) S ⟨rfl, h⟩
   have e : ((((getVar x st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => lift (compute .add m 1) st).bind fun (n, st) => setVar x (.num n) st) =
       (((Left.var x).get st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => (lift (compute .add m 1) st).bind fun (n, st) => setVar x (.num n) st := by
     show _ = ((getVar x st).bind _).bind _
@@ -100,20 +100,20 @@ theorem lineLoop_eq (x : List UInt8) (f : Bytes) : ∀ (n : Nat) (i e : UInt64) 
     exact ih b h3 n _ e _ _ h5 (by omega) S2
 /-- a file begins -/
 theorem fileR_eq {s st x i j w} (S : State c s st) (h : Seg x i j w) : Sim c (fileR x i j s) ((setVar (txt "FILENAME") (.field w) st).bind fun (_, st) => setVar (txt "FNR") (.num 0) st) (fun _ _ _ _ _ => True) := by
-  have sv : ∀ {s st} (S : State c s st) (x : Bytes) y, x ≠ txt "NF" → setVar x y st = .ok ((), { st with vars := store st.vars x y }) := by
-    intro s st S x y nx
+  have sv : ∀ {s st i} (S : State c s st) (x : Bytes) y, c.names[i]? = some x → i < 12 → x ≠ txt "NF" → setVar x y st = .ok ((), { st with vars := store st.vars x y }) := by
+    intro s st i S x y hi i12 nx
     show (if x = txt "NF" then _ else (do if (look (← get).arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x y }) : M Unit) st = _
     rw [if_neg nx]
     show (if (look st.arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x y } : M Unit) st = _
-    rw [show look st.arrays x = none by rw [S.arrays]; rfl]; rfl
+    rw [S.plain hi i12]; rfl
   have e : ((setVar (txt "FILENAME") (.field w) st).bind fun (_, st) => setVar (txt "FNR") (.num 0) st) =
       (Except.ok (w, st) : Except Reason (Bytes × Awk)).bind fun (w, st) => (setVar (txt "FILENAME") (.field w) st).bind fun (_, st) => setVar (txt "FNR") (.num 0) st := rfl
   rw [fileR, e]; dsimp only
   refine Sim.step (loadR_eq S h) fun w st1 _ _ S1 ⟨_, h1, h2⟩ => ?_
-  obtain ⟨S2, _⟩ := S1.setv (i := 7) (x := txt "FILENAME") (y := .field w) (by rw [S1.laid.names12 (by decide)]; exact count_names.2.2) (by decide) ⟨rfl, h1, h2⟩
-  obtain ⟨S3, _⟩ := S2.setv (i := 2) (x := txt "FNR") (y := .num 0) (k := 2) (a := 0) (b := 0) (by rw [S1.laid.names12 (by decide)]; exact count_names.2.1) (by decide) ⟨rfl, by decide, by decide⟩
+  obtain ⟨S2, _⟩ := S1.setv (i := 7) (x := txt "FILENAME") (y := .field w) (by rw [S1.laid.names12 (by decide)]; exact count_names.2.2) (by decide) ⟨rfl, h1, h2⟩ (not5 S1 (x := txt "FILENAME") (by rw [S1.laid.names12 (by decide)]; exact count_names.2.2) (by decide) (by decide))
+  obtain ⟨S3, _⟩ := S2.setv (i := 2) (x := txt "FNR") (y := .num 0) (k := 2) (a := 0) (b := 0) (by rw [S1.laid.names12 (by decide)]; exact count_names.2.1) (by decide) ⟨rfl, by decide, by decide⟩ (not5 S2 (x := txt "FNR") (by rw [S1.laid.names12 (by decide)]; exact count_names.2.1) (by decide) (by decide))
   dsimp only
-  rw [sv S1 _ _ (by decide)]; dsimp only [Except.bind]; rw [sv S2 _ _ (by decide)]
+  rw [sv (i := 7) S1 _ _ (by rw [S1.laid.names12 (by decide)]; exact count_names.2.2) (by decide) (by decide)]; dsimp only [Except.bind]; rw [sv (i := 2) S2 _ _ (by rw [S1.laid.names12 (by decide)]; exact count_names.2.1) (by decide) (by decide)]
   exact Sim.ok rfl S3 trivial
 omit R in
 theorem runFiles_cons (n : Nat) (name f : Bytes) (fs : List (Bytes × Bytes)) (st : Awk) : runFiles n rs ((name, f) :: fs) st =

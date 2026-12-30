@@ -102,9 +102,8 @@ def inR (s : Mem) (g j : UInt64) : Ans :=
   if isArr r.s.v g != 1 then bad r.s 1 else
   let m := tabEnd r.s.v
   ok3 r.s 2 (if findE 1099511627776 (tagOf r.s.h (g + 3) a b) a b (bget r.s.v 14) m r.s.v r.s.h < m then 1 else 0) 0
--- `delete`; j is 0 for the whole array
+-- `delete` for the element with the key from j on
 def deleteR (s : Mem) (g j : UInt64) : Ans :=
-  if j == 0 then dropR s 1 g 0 0 else
   let r := keyR s j
   let a := r.a
   let b := r.b

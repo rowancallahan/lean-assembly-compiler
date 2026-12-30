@@ -27,7 +27,7 @@ def leafR (m c k x y i : UInt64) (t : Buf) (s : Mem) : Ans :=
   if m == 3 then ok3 s 0 0 0 else if m == 6 then ok3 s 3 x y else
   if m == 4 then (if c == 3 then ok3 s 1 x 0 else bad s 1) else
   if m == 5 then
-    (if c == 30 then doneR s.v s.h (outName s.v s.h 5 (outAt 1099511627776 s.h (bget s.v 4) (bget s.v 5) s.o)) else if c == 33 then ok3 s 0 0 0 else ok3 s (c - 36) 0 0)
+    (if c == 30 then doneR s.v s.h (outName s.v s.h 5 (outAt 1099511627776 s.h (bget s.v 4) (bget s.v 5) s.o)) else if c == 33 then ok3 s 0 0 0 else if c == 43 then dropR s 1 x 0 0 else ok3 s (c - 36) 0 0)
   else if c == 1 then ok3 s 2 x 0 else if c == 2 then ok3 s 3 x y else
   if c == 18 then fitsR s 0 (bget s.v 4) (bget s.v 5) x y else if c != 17 then bad s 1 else
   if bget t y == 21 then ok3 s 2 (bget s.v 5 - bget s.v 4) 0 else
@@ -36,7 +36,7 @@ def leafR (m c k x y i : UInt64) (t : Buf) (s : Mem) : Ans :=
 def noName (j : UInt64) (t : Buf) : UInt64 := if bget t (bget t (j + 1)) == 3 then 0 else 1
 def isLeaf (m c x y i : UInt64) (t : Buf) : UInt64 :=
   if m == 1 || m == 2 then 0 else if m == 6 then 1 else if m == 3 then (if c == 21 then 1 else 0) else if m == 4 then (if c == 4 || c == 22 then 0 else 1) else
-  if m == 5 then (if c == 30 && bget t x == 21 || c == 33 || 37 ≤ c && c ≤ 40 then 1 else 0) else
+  if m == 5 then (if c == 30 && bget t x == 21 || c == 33 || 37 ≤ c && c ≤ 40 || c == 43 && bget t y == 21 then 1 else 0) else
   if c == 1 || c == 2 || !(3 ≤ c && c ≤ 16) && c != 17 && c != 19 && c != 22 && c != 23 || c == 17 && (x == 0 && (bget t y == 21 || bget t i == 3) || x == 10 && noName (bget t (y + 2)) t == 1) then 1 else 0
 -- how and at which node the first value is worked out; in the same way the second
 def firstM (m c x : UInt64) (q : UInt64) : UInt64 :=

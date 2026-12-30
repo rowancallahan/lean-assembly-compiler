@@ -200,6 +200,8 @@ def Left.set : Left → Val → M Unit
   | .field n, b => setField n b
   | .elem a k, b => do setArray a (store (← getArray a) k b)
 
+/-- the key of `a[i, j]`: `i SUBSEP j` -/
+def keyText (l : List Val) : M Bytes := return joined (← textOf "SUBSEP") (l.map Val.text)
 def needed (p : Option Pat) : M Pat := match p with
   | some p => return p
   | none => stop .pattern
@@ -233,7 +235,7 @@ def eval : Nat → Expr → M Val
     | .or a b => do if (← eval n a).isTrue then return truth true else return truth (← eval n b).isTrue
     | .and a b => do if (← eval n a).isTrue then return truth (← eval n b).isTrue else return truth false
     | .not a => return truth !(← eval n a).isTrue
-    | .isIn i a => do let k ← keyOf n i; return truth ((← getArray a).any (·.1 = k))
+    | .isIn i a => do let k ← keyText (← evalAll n i); return truth ((← getArray a).any (·.1 = k))
     | .fits no a p => do let w ← textAt n a; let p ← needed (← patAt' n p); return truth ((firstMatch p w 0).isSome != no)
     | .cmp o a b => do let a ← eval n a; let b ← eval n b; return truth (o.holds (← lift (compareVals a b)))
     | .cat a b => do let a ← textAt n a; return .str (a ++ (← textAt n b))
@@ -295,15 +297,11 @@ def evalAll : Nat → List Expr → M (List Val)
   | 0, _ => stop .steps
   | _, [] => return []
   | n + 1, e :: es => do let a ← eval n e; return a :: (← evalAll n es)
-/-- the text of `a[i, j]`'s place: `i SUBSEP j` -/
-def keyOf : Nat → List Expr → M Bytes
-  | 0, _ => stop .steps
-  | n + 1, i => do let l ← evalAll n i; return joined (← textOf "SUBSEP") (l.map Val.text)
 def leftOf : Nat → Expr → M Left
   | 0, _ => stop .steps
   | n + 1, e => match e with
     | .name x => return .var x
-    | .index a i => return .elem a (← keyOf n i)
+    | .index a i => return .elem a (← keyText (← evalAll n i))
     | .field e => return .field (← numOf n e)
     | _ => stop .program
 end
@@ -354,7 +352,7 @@ def exec : Nat → Stmt → M Flow
       | none => pure ()
       return .exit
     | .delete a none => do setArray a []; return .on
-    | .delete a (some i) => do let k ← keyOf n i; setArray a ((← getArray a).filter (·.1 ≠ k)); return .on
+    | .delete a (some i) => do let k ← keyText (← evalAll n i); setArray a ((← getArray a).filter (·.1 ≠ k)); return .on
 /-- `x` becomes one key after the other, and `b` is run for each -/
 def rounds : Nat → Bytes → Stmt → List Bytes → M Flow
   | 0, _, _, _ => stop .steps

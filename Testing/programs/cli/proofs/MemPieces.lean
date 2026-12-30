@@ -113,7 +113,7 @@ theorem splitA_eq {c s st p q w a b f x} {g : UInt64} {pat : Bool} (S : State c 
   have go : ∀ (l : List (Bytes × Val)) st, ((setArray x l st).bind fun (_, st) => (.ok (.num ps.length, st) : Except Reason (Val × Awk))) = (setArray x [] st).bind fun (_, st) => .ok (.num ps.length, { st with arrays := store st.arrays x l }) := by
     intro l st; rw [sd]; cases setArray x [] st <;> rfl
   rw [go]
-  refine Sim.step d fun _ st3 e3 _ S3 ⟨g3, p3, h3, q3⟩ => ?_
+  refine Sim.step d fun _ st3 e3 _ S3 ⟨g3, p3, h3, q3, _⟩ => ?_
   rw [setArray_eq] at e3
   have ar : ¬ ((look st1.vars x).isSome ∨ x = txt "NF") := fun z => by rw [if_pos z] at e3; cases e3
   rw [if_neg ar] at e3
