@@ -3,6 +3,7 @@
    No decision about a request is made here. Called with a jump, r15: where to go on; all registers are lost.
      BOSS + 0  enter: rcx a context in our window, rdx the page tables of the process. Comes back when the processor has left ring 3, for whatever reason; then all of it is in the context.
      BOSS + 16 begin: looks at the processor, once more or for the first time; rax: its clock, or 0 if something is missing.
+     BOSS + 8 note: a function for the gate of entry.S, called once, before all else: the firmware's own page tables are in cr3 then; it writes down where they are.
      BOSS + INTS + 4 * n: a function for the gate of entry.S: `int n; ret`. An interrupt that came in ring 3 is given to the firmware so: its own handler runs, as if it had come there.
    A context, 1024 bytes: 0 the registers of x87, SSE and AVX (xsave); 832 rax rcx rdx rbx rsp rbp rsi rdi r8 .. r15; 960 rip, flags, number, error code, cr2, code segment, clock.
    After Intel's manual, volume 3: 3.4.5, 4.5, 6.12, 6.14, 7.7, 13; the pattern of nano's Testing/programs/drivers/box.c, see CREDITS.md. UNPROVEN. */
@@ -18,6 +19,8 @@
 .set REGS, 832
 boss:
   jmp enter
+.balign 8
+  jmp note
 .balign 16
 begin:
   mov [rip + from], r15
@@ -66,6 +69,11 @@ begin:
 9: mov rax, r8
   mov r15, [rip + from]
   jmp r15
+
+note:
+  mov rax, cr3
+  mov [rip + cr3_theirs], rax
+  ret
 
 enter:
   mov [rip + from], r15
@@ -171,11 +179,11 @@ trap:                               /* on the stack: number, error code, rip, cs
   xrstor [rip + clean]              /* the process may have changed how numbers are rounded */
   mov rax, [rip + cr4_old]
   mov cr4, rax                      /* the firmware's cr4: its handlers may want what we have switched off */
-  mov rax, [rip + cr3_old]
-  mov cr3, rax                      /* our tables again; BOSS and its gates are in both sets */
+  mov rax, [rip + cr3_theirs]
+  mov cr3, rax                      /* the firmware's own tables: its segments and gates may lie where our tables show the window. BOSS and its gates are in all of them */
   mov rax, [rip + cr0_old]
   mov cr0, rax                      /* the firmware's cr0 */
-  lgdt [rip + gdt_old]              /* the firmware's segments, for its handlers */
+  lgdt [rip + gdt_old]              /* the firmware's segments, for its handlers; up to the next instruction an NMI finds new segments and old gates, as above */
   lidt [rip + idt_old]              /* the firmware's gates: from here on an NMI is the firmware's */
   mov eax, [rip + ss_old]
   mov ds, eax                       /* data segment of the firmware */
@@ -190,7 +198,9 @@ trap:                               /* on the stack: number, error code, rip, cs
   lea rax, [rip + 1f]
   push rax
   iretq                             /* the firmware's code segment; it also lets the next NMI through */
-1: lea rsi, [rip + boss + CTX]
+1: mov rax, [rip + cr3_old]
+  mov cr3, rax                      /* our tables again: `home` lies in the window */
+  lea rsi, [rip + boss + CTX]
   mov rdi, [rip + home]
   mov ecx, 128
   rep movsq
@@ -206,6 +216,7 @@ from: .quad 0
 home: .quad 0
 cr0_old: .quad 0
 cr3_old: .quad 0
+cr3_theirs: .quad 0
 cr4_old: .quad 0
 cr4_new: .quad 0
 cs_old: .quad 0

@@ -59,7 +59,7 @@ def start : List Ins := List.flatten [
   -- BOSS: 4 MiB below 2 GiB (kind 1, code), in it a multiple of 2 MiB; zero, since each process has it in its tables; ring.S comes to its beginning
   [.num 0 0x7FFFFFFF, .st 11 144 0], real 9 (V + 144), [.num 1 1, .num 2 1, .num 8 1024, .ld 0 11 (0x1000 + 40)], gate 120, good, [.ld 1 11 144, .num 0 0x1FFFFF, .add 1 0, .shr 1 21, .shl 1 21, .st 11 112 1],
   [.num 2 0x200000, .num 8 0, .ld 0 11 (0x1000 + 360)], gate 126, [.ld 1 11 112],
-  real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121,
+  real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121, [.ld 0 11 112, .lea 0 0 8], gate 127,      -- and `note` of ring.S sees the firmware's page tables
   -- how many ticks of the clock are 50 ms
   clock 122, [.st 11 152 0, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 123, good, clock 124, [.ld 1 11 152, .sub 0 1, .num 3 (W + 0x1300000), .st 3 8 0, .ld 0 11 112, .st 3 16 0, .ld 0 11 16, .st 3 24 0],
   -- what ends a program of nano
