@@ -25,6 +25,22 @@ theorem writes_order {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} 
 /-- **one record, moment by moment**: only blocks that the disks themselves allowed at the start are written -/
 theorem step_allowed {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (H : Head s d c t o r p) : Flows (S := allowed s.disk) (Steps s t r.length d) d (behind Code.loop) c :=
   step (S := allowed s.disk) b box H (fun _ => trivial) fun k => Sys.sent_allowed b ⟨t, H.rounds, writes_order H k⟩ (by unfold Sys.Near; omega)
+/-- only the blocks for which there is an order in the round that begins in `t` -/
+@[reducible] def orders (t : Sys.State) : Scope := ⟨fun _ _ => True, fun e q => Sys.Order t e q⟩
+/-- **one record, moment by moment**: only blocks are written for which this round has an order -/
+theorem step_orders {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (H : Head s d c t o r p) : Flows (S := orders t) (Steps s t r.length d) d (behind Code.loop) c :=
+  step (S := orders t) b box H (fun _ => trivial) fun k => writes_order H k
+/-- the disks `d` in the middle of a record of the round that begins in `t`: a part of its records is done, and beyond that only blocks have changed for which it has an order. (`Sys.Dark`, which is said of a power cut; so what is proved for a power cut holds here, too) -/
+def Amid (s t : Sys.State) (d : Disks) : Prop := (Sys.Rounds s t) ∧ (Sys.Dark s.mem (Sys.Order t) t ⟨t.mem, d, t.next⟩)
+theorem Head.amid {s t : Sys.State} {d d' : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (H : Head s d c t o r p) (h : ∀ (e q : Nat), (d' e q = d e q) ∨ (Sys.Order t e q)) : Amid s t d' :=
+  ⟨H.rounds, ⟨view c.mem, d, t.next⟩, ⟨o, r, H.whole, H.even, H.done⟩, fun e q => (h e q).imp id fun k => ⟨q, k, by unfold Sys.Near; omega⟩⟩
+/-- **the typed rights, at such a moment**: they were given in the round that begins in `t0`, and since then no prompt has come: only blocks have changed that these rights allow, on a disk of ours -/
+theorem Amid.typed {s t t0 : Sys.State} {d : Disks} (h : Amid s t d) (b : Sys.Start s) (r : Sys.Rounds s t0) (f : Sys.phase t0 = 17) (u : Sys.Through t0 t) : Within s.disk (Sys.typed t0.next) t0.disk d := fun e q => by
+  obtain ⟨w, g, k⟩ := h.2
+  rcases Sys.typed_writes b r f u (F := fun _ _ => False) (u := ⟨t.mem, d, t.next⟩) ⟨w, g, fun e q => (k e q).imp id fun ⟨a, x, y⟩ => ⟨a, .inr ⟨t, u, x⟩, y⟩⟩ e q with k | k | ⟨_, k, _⟩
+  · exact .inl k
+  · exact .inr k
+  · exact k.elim
 /-! ## Each record takes a step -/
 theorem nxt_long {x o : List UInt8} {f a n : UInt64} : 64 ≤ (Sys.nxt x f a n o).length := by
   unfold Sys.nxt Sys.run Sys.cp Sys.ce Sys.pk; simp only [Sys.rcd_eq, List.length_append, Sys.enc_length]; omega

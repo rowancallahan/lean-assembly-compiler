@@ -113,17 +113,17 @@ inductive Next : Real → Real → Prop
 inductive Runs' : Nat → Real → Real → Prop
   | none {r : Real} : Runs' 0 r r
   | more {n : Nat} {r r1 r2 : Real} : Next r r1 → Runs' n r1 r2 → Runs' (n + 1) r r2
-/-- **it does nothing that it must not**: Kraken has a next step (it has none for an access to memory that is not there, a fault, or bytes that are no instruction), or it is at one of the three addresses, with a question that the assumptions speak of -/
-def Alive [S : Scope] (r : Real) : Prop := (∃ s', x86K.step r.cpu = some s') ∨ ((pcOf r.cpu = B.gate) ∧ (Asks S.may S.put (cpuOf r.cpu) ∨ Wants (cpuOf r.cpu))) ∨ ((pcOf r.cpu = B.boss) ∧ (∃ (a b : Nat), Question a b (cpuOf r.cpu))) ∨ (pcOf r.cpu = B.boss + 16)
+/-- **it does nothing that it must not**: Kraken has a next step (it has none for an access to memory that is not there, a fault, or bytes that are no instruction), or it is at one of the three addresses, with a question that the assumptions speak of. `W`: the questions of the start may come, too -/
+def Alive [S : Scope] (W : Prop) (r : Real) : Prop := (∃ s', x86K.step r.cpu = some s') ∨ ((pcOf r.cpu = B.gate) ∧ ((Asks S.may S.put (cpuOf r.cpu)) ∨ (W ∧ Wants (cpuOf r.cpu)))) ∨ ((pcOf r.cpu = B.boss) ∧ (∃ (a b : Nat), Question a b (cpuOf r.cpu))) ∨ (pcOf r.cpu = B.boss + 16)
 /-- from here the machine comes to `Q`, whatever the firmware and the processes do -/
-inductive Goes [S : Scope] (Q : Real → Prop) : Real → Prop
-  | here {r : Real} : Q r → Goes Q r
-  | instr {s s' : X86KState} {d : Disks} : x86K.step s = some s' → Goes Q ⟨s', d⟩ → Goes Q ⟨s, d⟩
-  | gate {r : Real} : pcOf r.cpu = B.gate → (Asks S.may S.put (cpuOf r.cpu) ∨ Wants (cpuOf r.cpu)) → (∀ (r' : Real), Gate r r' → Goes Q r') → Goes Q r
-  | enter {s : X86KState} {d : Disks} : pcOf s = B.boss → (∃ (a b : Nat), Question a b (cpuOf s)) → (∀ (s' : X86KState), Enter s s' → Goes Q ⟨s', d⟩) → Goes Q ⟨s, d⟩
-  | begun {s : X86KState} {d : Disks} : pcOf s = B.boss + 16 → (∀ (s' : X86KState), Begun s s' → Goes Q ⟨s', d⟩) → Goes Q ⟨s, d⟩
-variable [S : Scope]
-theorem Goes.runs {Q : Real → Prop} {s s' : x86K.State} {d : Disks} (e : Runs x86K s s') (g : Goes Q ⟨s', d⟩) : Goes Q ⟨s, d⟩ := by
+inductive Goes [S : Scope] (W : Prop) (Q : Real → Prop) : Real → Prop
+  | here {r : Real} : Q r → Goes W Q r
+  | instr {s s' : X86KState} {d : Disks} : x86K.step s = some s' → Goes W Q ⟨s', d⟩ → Goes W Q ⟨s, d⟩
+  | gate {r : Real} : pcOf r.cpu = B.gate → ((Asks S.may S.put (cpuOf r.cpu)) ∨ (W ∧ Wants (cpuOf r.cpu))) → (∀ (r' : Real), Gate r r' → Goes W Q r') → Goes W Q r
+  | enter {s : X86KState} {d : Disks} : pcOf s = B.boss → (∃ (a b : Nat), Question a b (cpuOf s)) → (∀ (s' : X86KState), Enter s s' → Goes W Q ⟨s', d⟩) → Goes W Q ⟨s, d⟩
+  | begun {s : X86KState} {d : Disks} : pcOf s = B.boss + 16 → (∀ (s' : X86KState), Begun s s' → Goes W Q ⟨s', d⟩) → Goes W Q ⟨s, d⟩
+variable [S : Scope] {W : Prop}
+theorem Goes.runs {Q : Real → Prop} {s s' : x86K.State} {d : Disks} (e : Runs x86K s s') (g : Goes W Q ⟨s', d⟩) : Goes W Q ⟨s, d⟩ := by
   induction e with
   | stop => exact g
   | step e _ ih => exact .instr e (ih g)
@@ -137,7 +137,7 @@ structure Like (c d : Cpu) : Prop where
   reg : ∀ (k : Nat), k < 16 → c.reg k = d.reg k
   mem : c.mem = d.mem
 theorem carry_leads {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} (hP : Programs P src comp C) {Q : Real → Prop} {U : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (L : Leads U l c) :
-    ∀ (s : X86KState) (d : Disks), Is s l c → s.code = C → (∀ (s' : X86KState) (l' : List Ins) (c' : Cpu), U l' c' → Is s' l' c' → s'.code = C → Goes Q ⟨s', d⟩) → Goes Q ⟨s, d⟩ := by
+    ∀ (s : X86KState) (d : Disks), Is s l c → s.code = C → (∀ (s' : X86KState) (l' : List Ins) (c' : Cpu), U l' c' → Is s' l' c' → s'.code = C → Goes W Q ⟨s', d⟩) → Goes W Q ⟨s, d⟩ := by
   induction L with
   | now q => exact fun s d h e k => k s _ _ q h e
   | through e _ ih =>
@@ -238,7 +238,7 @@ theorem Like.back {c c2 c' : Cpu} {a b : Nat} {m9 : Sys.Mem} (e : Like c c2) (h 
 section
 variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} {Q : Real → Prop}
 theorem carry_flows (hP : Programs P src comp C) {T : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) :
-    ∀ (s : X86KState), Is s l c → s.code = C → (∀ (s' : X86KState) (d' : Disks) (l' : List Ins) (c' : Cpu), T d' l' c' → Is s' l' c' → s'.code = C → Goes Q ⟨s', d'⟩) → Goes Q ⟨s, d⟩ := by
+    ∀ (s : X86KState), Is s l c → s.code = C → (∀ (s' : X86KState) (d' : Disks) (l' : List Ins) (c' : Cpu), T d' l' c' → Is s' l' c' → s'.code = C → Goes W Q ⟨s', d'⟩) → Goes W Q ⟨s, d⟩ := by
   induction h with
   | now q => exact fun s h e k => k s _ _ _ q h e
   | code L _ ih => exact fun s h e k => carry_leads hP L s _ h e fun s' l' c' u I e' => ih l' c' u s' I e' k
@@ -250,14 +250,14 @@ theorem carry_flows (hP : Programs P src comp C) {T : Disks → List Ins → Cpu
     intro s h e k; obtain ⟨s', e1, e2, L, g⟩ := to_far h e g15 pl
     have q : Question a b (cpuOf s') := ⟨(L.reg 1 (by decide)).symm.trans g1, (L.reg 2 (by decide)).symm.trans g2, ha, hb⟩
     exact .instr e1 (.enter (e2.trans g14) ⟨a, b, q⟩ fun s2 E => by obtain ⟨I, e'⟩ := g s2 E.comes; obtain ⟨m9, w⟩ := E.done a b q; exact ih _ m9 (L.back w) s2 I e' k)
-theorem carry_begins (hP : Programs P src comp C) {T : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins T l c) :
-    ∀ (s : X86KState) (d : Disks), Is s l c → s.code = C → (∀ (s' : X86KState) (l' : List Ins) (c' : Cpu), T l' c' → Is s' l' c' → s'.code = C → Goes Q ⟨s', d⟩) → Goes Q ⟨s, d⟩ := by
+theorem carry_begins (start : W) (hP : Programs P src comp C) {T : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins T l c) :
+    ∀ (s : X86KState) (d : Disks), Is s l c → s.code = C → (∀ (s' : X86KState) (l' : List Ins) (c' : Cpu), T l' c' → Is s' l' c' → s'.code = C → Goes W Q ⟨s', d⟩) → Goes W Q ⟨s, d⟩ := by
   induction h with
   | now q => exact fun s d h e k => k s _ _ q h e
   | code L _ ih => exact fun s d h e k => carry_leads hP L s _ h e fun s' l' c' u I e' => ih l' c' u s' d I e' k
   | call g14 g15 pl a _ ih =>
     intro s d h e k; obtain ⟨s', e1, e2, L, g⟩ := to_far h e g15 pl
-    refine .instr e1 (.gate (e2.trans g14) (.inr (L.wants a)) fun r' G => ?_)
+    refine .instr e1 (.gate (e2.trans g14) (.inr ⟨start, L.wants a⟩) fun r' G => ?_)
     obtain ⟨I, e'⟩ := g r'.cpu G.comes; have w := ih _ (L.gives G.gives) r'.cpu d I e' k
     have st : r'.disks = d := G.still (L.wants a)
     rw [← st] at w; exact w
@@ -283,7 +283,7 @@ theorem Away.three (_ : Away C) : B.boss ≠ B.boss + 16 := fun e => by
 def Touched [S : Scope] (d d' : Disks) : Prop := ∀ (e q : Nat), (d' e q = d e q) ∨ (S.put e q)
 omit S in
 theorem Touched.trans [S : Scope] {d d1 d2 : Disks} (h : Touched d d1) (h' : Touched d1 d2) : Touched d d2 := fun e q => (h' e q).elim (fun x => (h e q).imp x.trans id) .inr
-theorem gate_touched {r r' : Real} (a : Asks S.may S.put (cpuOf r.cpu) ∨ Wants (cpuOf r.cpu)) (G : Gate r r') : Touched r.disks r'.disks := by
+theorem gate_touched {r r' : Real} (a : (Asks S.may S.put (cpuOf r.cpu)) ∨ (W ∧ Wants (cpuOf r.cpu))) (G : Gate r r') : Touched r.disks r'.disks := by
   have same : r'.disks = r.disks → Touched r.disks r'.disks := fun h e q => .inl (by rw [h])
   have R := G.reply; rcases a with a | a
   · cases a with
@@ -301,10 +301,10 @@ theorem gate_touched {r r' : Real} (a : Asks S.may S.put (cpuOf r.cpu) ∨ Wants
     | colour h1 h2 => exact same (R.colour h1 h2).1
     | flush n l h1 h2 h3 => exact same (R.flush n l h1 h2 h3).1
     | forward n h1 h2 => exact same (R.forward n h1 h2).1
-  · exact same (G.still a)
+  · exact same (G.still a.2)
 /-- after any number of steps the machine is still on its way to `Q`, or it has come through a state in `Q`, after at least one step if it was not there from the beginning -/
-theorem Goes.steps (aw : Away C) {r : Real} (g : Goes Q r) : r.cpu.code = C → ∀ {n : Nat} {r' : Real}, Runs' n r r' →
-    ((Alive r') ∧ (Touched r.disks r'.disks)) ∨ (∃ (m : Nat) (r1 : Real), (m ≤ n) ∧ (m = n → r1 = r) ∧ (Q r1) ∧ (Runs' m r1 r') ∧ (r1.cpu.code = C) ∧ (Touched r.disks r1.disks)) := by
+theorem Goes.steps (aw : Away C) {r : Real} (g : Goes W Q r) : r.cpu.code = C → ∀ {n : Nat} {r' : Real}, Runs' n r r' →
+    ((Alive W r') ∧ (Touched r.disks r'.disks)) ∨ (∃ (m : Nat) (r1 : Real), (m ≤ n) ∧ (m = n → r1 = r) ∧ (Q r1) ∧ (Runs' m r1 r') ∧ (r1.cpu.code = C) ∧ (Touched r.disks r1.disks)) := by
   have refl : ∀ (d : Disks), Touched d d := fun d e q => .inl rfl
   have stuck : ∀ {s s' : X86KState} {a : UInt64}, s.code = C → C a = none → pcOf s = a → x86K.step s = some s' → False := fun hc ha hp e => by
     have := no_step (by rw [hp, hc]; exact ha); rw [this] at e; cases e
@@ -374,12 +374,12 @@ theorem Between.mem {s : Sys.State} {d : Disks} {c c' : Cpu} (h : Between s d c)
   exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.done, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a⟩
 /-- the loop, for any number of steps -/
 theorem loop_ok (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 : Sys.State} (b : Sys.Start s0) (n : Nat) : ∀ (r r' : Real) (c : Cpu), Between s0 r.disks c → Is r.cpu (behind Code.loop) c → r.cpu.code = C → Kept s0.disk r.disks → Runs' n r r' →
-    ((Alive (S := allowed s0.disk) r') ∧ (Kept s0.disk r'.disks)) ∨ (Halts s0.disk n r') := by
+    ((Alive (S := allowed s0.disk) True r') ∧ (Kept s0.disk r'.disks)) ∨ (Halts s0.disk n r') := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
     intro r r' c ⟨t, o, w, p, H⟩ I hc k h
     letI S : Scope := allowed s0.disk
-    have g : Goes (S := S) (fun r1 => ∃ (l' : List Ins) (c' : Cpu), (Steps s0 t w.length r.disks r1.disks l' c') ∧ (Is r1.cpu l' c')) r :=
+    have g : Goes (S := S) True (fun r1 => ∃ (l' : List Ins) (c' : Cpu), (Steps s0 t w.length r.disks r1.disks l' c') ∧ (Is r1.cpu l' c')) r :=
       carry_flows (S := S) hP (step_allowed b box H) r.cpu I hc fun s' d' l' c' u I' _ => .here ⟨l', c', u, I'⟩
     rcases g.steps aw hc h with ⟨a, t'⟩ | ⟨m, r1, h1, h2, ⟨l', c', u, I'⟩, h3, h4, t'⟩
     · exact .inl ⟨a, kept_touched k t'⟩
@@ -391,6 +391,33 @@ theorem loop_ok (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.f
           · exact .inl q
           · exact .inr ⟨m', r2, by omega, q⟩
         · have e := h2 (by omega); subst e; exact (moves b H u (I'.mem.symm.trans I.mem)).elim
+/-- since the head `r0` of the loop, where the typed rights `K` were given, only blocks have changed that `K` allows; or this held up to a state `r1`, no later than after `n` steps, in which the prompt is back or the base has stopped; `r'` comes from there -/
+def Typed (s0 : Sys.State) (K : Sandbox.Rights) (d0 : Disks) (n : Nat) (r' : Real) : Prop := (Within s0.disk K d0 r'.disks) ∨
+  (∃ (m : Nat) (r1 : Real), (m ≤ n) ∧ (Runs' m r1 r') ∧ (Within s0.disk K d0 r1.disks) ∧ ((Stopped r1) ∨ (∃ (c : Cpu), (Is r1.cpu (behind Code.loop) c) ∧ (Prompt s0 r1.disks c))))
+theorem loop_typed (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 t0 : Sys.State} (b : Sys.Start s0) (g0 : Sys.Rounds s0 t0) (f : Sys.phase t0 = 17) (n : Nat) :
+    ∀ (r r' : Real) (c : Cpu) (t : Sys.State) (o w : List UInt8) (p : Nat), Sys.Through t0 t → Sys.phase t ≠ 3 → Head s0 r.disks c t o w p → Is r.cpu (behind Code.loop) c → r.cpu.code = C → Runs' n r r' → Typed s0 (Sys.typed t0.next) t0.disk n r' := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    intro r r' c t o w p u f3 H I hc h
+    letI S : Scope := orders t
+    have g : Goes (S := S) True (fun r1 => ∃ (l' : List Ins) (c' : Cpu), (Steps s0 t w.length r.disks r1.disks l' c') ∧ (Is r1.cpu l' c')) r :=
+      carry_flows (S := S) hP (step_orders b box H) r.cpu I hc fun s' d' l' c' u I' _ => .here ⟨l', c', u, I'⟩
+    rcases g.steps aw hc h with ⟨_, t'⟩ | ⟨m, r1, h1, h2, ⟨l', c', x, I'⟩, h3, h4, _⟩
+    · exact .inl ((H.amid t').typed b g0 f u)
+    · rcases x with ⟨x, e⟩ | ⟨rfl, x⟩
+      · exact .inr ⟨m, r1, h1, h3, by rw [e]; exact within_part b g0 f u H, .inl ⟨l', c', x, I'⟩⟩
+      · rcases Nat.lt_or_ge m n with lt | ge
+        · have on : ∀ (t' : Sys.State) (o' w' : List UInt8) (p' : Nat), Head s0 r1.disks c' t' o' w' p' → Sys.Through t0 t' → Sys.phase t' ≠ 3 → Typed s0 (Sys.typed t0.next) t0.disk n r' := fun t' o' w' p' H' u' q => by
+            rcases ih m lt r1 r' c' t' o' w' p' u' q H' I' h4 h3 with k | ⟨k, r2, k1, k2⟩
+            · exact .inl k
+            · exact .inr ⟨k, r2, by omega, k2⟩
+          obtain ⟨t', o', w', p', H', y⟩ := x
+          rcases y with ⟨rfl, _⟩ | ⟨_, R, rfl, rfl, rfl⟩
+          · exact on _ _ _ _ H' u f3
+          · rcases Classical.em (Sys.phase t' = 3) with q | q
+            · exact .inr ⟨m, r1, h1, h3, within_part b g0 f (.more u f3 R) H', .inr ⟨c', I', t', H', q⟩⟩
+            · exact on _ _ _ _ H' (.more u f3 R) q
+        · have e := h2 (by omega); subst e; exact (moves b H x (I'.mem.symm.trans I.mem)).elim
 /-- **what is assumed of the start**: the bytes of the base lie at START, those of nano's programs where the table says, its memory is there; register 12 leads from an address here to the real one, 6, 13, 14 and 7 have the tables of the firmware, the gate and CopyMem; and `Boxed`: a process keeps to its box -/
 structure Loaded (src : Nat → List UInt8) (comp : Nat → CompiledA) (s : X86KState) : Prop where
   room : Room s
@@ -406,7 +433,7 @@ structure Loaded (src : Nat → List UInt8) (comp : Nat → CompiledA) (s : X86K
   table : ∀ (k : Nat), k < 6 → ld8 (memOf s) (Code.TABLE + 8 * k) = P.at' k
   box : Boxed (Boots.firm)
 /-- **The sandbox's base, byte for byte, on Kraken's x86-64.** From its first instruction on, after any number `n` of steps, whatever the firmware answers and whatever the processes do: each block of each disk is as it was at the start, or that disk itself allows to write it (`Sys.Allowed`: its first block says `SANDBOX DISK`, its table of limits allows the block, the block lies behind partition 1); and the machine has done nothing that it must not (`Alive`). Or the base has decided to stop, and until then it was so -/
-theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) {n : Nat} {r : Real} (h : Runs' n ⟨s, d⟩ r) : ((Alive (S := allowed d) r) ∧ (Kept d r.disks)) ∨ (Halts d n r) := by
+theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) {n : Nat} {r : Real} (h : Runs' n ⟨s, d⟩ r) : ((Alive (S := allowed d) True r) ∧ (Kept d r.disks)) ∨ (Halts d n r) := by
   letI S : Scope := allowed d
   have I : Is s prog (cpuOf s) := ⟨A.room, ⟨[], _root_.Code.START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 A.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
   have L : Begins (fun l c' => (l = behind Code.stop) ∨ ((l = behind Code.loop) ∧ (∃ (s0 : Sys.State), (Sys.Start s0) ∧ (s0.disk = d) ∧ (Between s0 d c')))) prog (cpuOf s) := by
@@ -414,8 +441,8 @@ theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) {n : Na
     rcases u with u | ⟨rfl, u⟩
     · exact .now (.inl u)
     · exact .code (first_step (d := d) u) fun l c2 v => .now (v.imp id fun v => ⟨v.1, _, ready_start u d, rfl, v.2⟩)
-  have g : Goes (S := S) (fun r1 => (r1.disks = d) ∧ (∃ (l' : List Ins) (c' : Cpu), ((l' = behind Code.stop) ∨ ((l' = behind Code.loop) ∧ (∃ (s0 : Sys.State), (Sys.Start s0) ∧ (s0.disk = d) ∧ (Between s0 d c')))) ∧ (Is r1.cpu l' c'))) ⟨s, d⟩ :=
-    carry_begins (S := S) A.programs L s d I rfl fun s' l' c' u I' _ => .here ⟨rfl, l', c', u, I'⟩
+  have g : Goes (S := S) True (fun r1 => (r1.disks = d) ∧ (∃ (l' : List Ins) (c' : Cpu), ((l' = behind Code.stop) ∨ ((l' = behind Code.loop) ∧ (∃ (s0 : Sys.State), (Sys.Start s0) ∧ (s0.disk = d) ∧ (Between s0 d c')))) ∧ (Is r1.cpu l' c'))) ⟨s, d⟩ :=
+    carry_begins (S := S) trivial A.programs L s d I rfl fun s' l' c' u I' _ => .here ⟨rfl, l', c', u, I'⟩
   have k0 : Kept d d := fun _ _ => .inl rfl
   rcases g.steps A.away rfl h with ⟨a, t⟩ | ⟨m, r1, h1, _, ⟨e, l', c', u, I'⟩, h3, h4, _⟩
   · exact .inl ⟨a, kept_touched k0 t⟩
@@ -424,6 +451,11 @@ theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) {n : Na
     · subst e0; rcases loop_ok A.programs A.away A.box b m r1 r c' (by rw [e]; exact w) I' h4 (by rw [e]; exact k0) h3 with q | ⟨m', r2, q1, q⟩
       · exact .inl q
       · exact .inr ⟨m', r2, by omega, q⟩
+/-- **The typed rights, on Kraken, at every moment.** The machine is at the head of its loop, and the round begins in which the typed rights are given (`t`, state 17 of `sys`; `Sys.typed t.next` are these rights). After any number of steps from there: only blocks have changed that these rights allow to write, on a disk with our mark; or this held until the prompt was back, or until the base had stopped -/
+theorem kraken_typed (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 t : Sys.State} (b : Sys.Start s0) {r r' : Real} {c : Cpu} (H : Turn s0 t r.disks c) (f : Sys.phase t = 17) (I : Is r.cpu (behind Code.loop) c) (hc : r.cpu.code = C) {n : Nat} (h : Runs' n r r') : Typed s0 (Sys.typed t.next) r.disks n r' := by
+  have e : r.disks = t.disk := quiet b H (by omega)
+  have q := loop_typed hP aw box b H.rounds f n r r' c t [] _ _ .none (by omega) H I hc h
+  rw [← e] at q; exact q
 end
 end
 end Sand.Bytes
