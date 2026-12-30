@@ -221,28 +221,30 @@ def unread():      # a program prints without end, and nobody reads the serial p
     except (AssertionError, OSError) as e: bad.append(str(e)[-300:])
     finally: m.stop(); s.close()
     return f"{'BAD ' if bad else 'ok  '} prints without end to a serial port that nobody reads: stopped by the time, the prompt works {bad or ''}"
-WAYS = {"ahci": ["-device", "ide-hd,drive=l"], "usb": ["-device", "qemu-xhci", "-device", "usb-storage,drive=l"], "nvme": ["-device", "nvme,serial=a,drive=l"], "virtio": ["-device", "virtio-blk-pci,drive=l"], "scsi": ["-device", "virtio-scsi-pci", "-device", "scsi-hd,drive=l"]}
+WAYS = {"ahci": ["-device", "ahci,id=a", "-device", "ide-hd,drive=l,bus=a.0"], "ide": ["-device", "ide-hd,drive=l"], "usb": ["-device", "qemu-xhci", "-device", "usb-storage,drive=l"], "nvme": ["-device", "nvme,serial=a,drive=l"], "virtio": ["-device", "virtio-blk-pci,drive=l"], "scsi": ["-device", "virtio-scsi-pci", "-device", "scsi-hd,drive=l"]}
 def disks(way):      # what a disk of this kind gets, as QEMU writes it down (blklogwrites): each flush at its place; and what a program is told if the disk reports an error
     bad = []
-    for bug, want in {"": "00000d", "flush": "22220d" if way == "scsi" else "02020d", "read": "00002z", "write": "22222z" if way == "usb" else "20000d"}.items():      # usb: after an error the firmware's driver does not get to the disk again. scsi: the firmware asks for a flush with each block
+    for bug, want in {"": "00000d", "flush": "22220d" if way == "scsi" else "02020d", "read": "00002z", "write": "22222z" if way == "usb" else "20000d"}.items() if way != "ide" else [("", "22220d")]:      # usb: after an error the firmware's driver does not get to the disk again. scsi: the firmware asks for a flush with each block. ide, the old mode: nothing is written
         img = f"{O}/{way}{bug}.img"; log = img + ".log"; disk.make(img, f"{O}/sandbox.efi", {"FLUSHES": open(f"{O}/s/p_flushes", "rb").read()}); open(log, "wb").truncate(1 << 28)
         d = ["-blockdev", f"driver=file,node-name=f,filename={img}", "-blockdev", f"driver=file,node-name=g,filename={log}"]
         if bug:
             with open(img + ".conf", "w") as f: f.write(f'[inject-error]\nevent = "none"\niotype = "{bug}"\nerrno = "5"\n' + ("" if bug == "flush" else f'sector = "{84000 if bug == "read" else 84100}"\n'))
             d += ["-blockdev", f"driver=blkdebug,node-name=b,image=f,config={img}.conf"]
-        m = Machine(img, drive=[*d, "-blockdev", f"driver=blklogwrites,node-name=l,file={'b' if bug else 'f'},log=g", *WAYS[way]])
+        m = Machine(img, drive=[*d, "-blockdev", f"driver=blklogwrites,node-name=l,file={'b' if bug else 'f'},log=g", *WAYS[way]], **({"board": "pc"} if way == "ide" else {}))
         try:
             m.until("\n$ "); got = m.do("r:2 w:2 flushes")
-            if got != want + "\n" and not (os.environ.get("BOARD") == "pc" and way == "ahci" and bug == "write" and got == "00000d\n"): bad.append((bug, got))      # pc: the firmware's driver for old IDE looks at the error too early, and says now and then that all is well
+            if got != want + "\n": bad.append((bug, got))
             if bug == "write" and way == "usb": m.may_stop = True; m.send("flushes"); m.until("flushes"); m.send("\r"); m.until("STOP: the disk does not answer")      # the next command: the system itself cannot read its disk any more
             if bug: continue
             with open(log, "rb") as f:      # before QEMU ends: it flushes then, too
-                h = f.read(512); assert h[:8] == bytes.fromhex("7268737766736a00"), h[:8]; size = int.from_bytes(h[24:28], "little"); at = size; seen = []
+                h = f.read(512)
+                if way == "ide" and h == bytes(512): continue      # nothing was written, and no flush: QEMU has not even begun its list
+                assert h[:8] == bytes.fromhex("7268737766736a00"), h[:8]; size = int.from_bytes(h[24:28], "little"); at = size; seen = []
                 for _ in range(int.from_bytes(h[16:24], "little")): f.seek(at); a, n, k = (int.from_bytes(f.read(8), "little") for _ in range(3)); assert k & 12 == 0; at += size + n * size; seen += [a * size // 512] * (n > 0) + ["flush"] * (k & 1)
-            if seen != [84100, "flush", 84101, "flush"]: bad.append(seen)
+            if seen != ([] if way == "ide" else [84100, "flush", 84101, "flush"]): bad.append(seen)
         except AssertionError as e: bad.append((bug, str(e)[-300:]))
         finally: m.stop(); os.remove(log)
-    return f"{'BAD ' if bad else 'ok  '} disk {way}: a flush reaches it, at its place; an error of the disk comes to the program, and the prompt works {bad or ''}"
+    return f"{'BAD ' if bad else 'ok  '} disk {way}: " + ("writing and flush are refused, and nothing reaches it" if way == "ide" else "a flush reaches it, at its place; an error of the disk comes to the program, and the prompt works") + f" {bad or ''}"
 A = disk.BLOCKS; W = disk.P[1][0]
 TABLES = [(([(0, A)], [(W, A - W)]), True), (([], []), True), (([(A, 0)], [(W, 1)] * 8), True), (([(0, A + 1)], []), False), (([(1, A)], []), False), (([(5, B - 1)], []), False), (([(5, B - 5)], []), False), (([], [(W - 1, 1)]), False), (([], [(0, 1)]), False), (([], [(1, 1)]), False), (([], [(W, 5), (W - 1, 5)]), False), (([], [(W, A - W + 1)]), False), (([], [(W + 1, B - 1)]), False), (([], [(2, 0)]), False)]
 def tables(part_):      # good and bad tables of limits; disks without the mark

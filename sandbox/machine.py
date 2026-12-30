@@ -3,11 +3,11 @@
 import os, re, shutil, socket, subprocess, tempfile, time
 F = os.environ.get("OVMF", "/usr/share/OVMF")
 class Machine:
-    def __init__(self, img, extra=(), mem=os.environ.get("MEM", "2G"), may_stop=False, cpu="max", drive=None):      # drive: other arguments for the disk
+    def __init__(self, img, extra=(), mem=os.environ.get("MEM", "2G"), may_stop=False, cpu="max", drive=None, board=os.environ.get("BOARD", "q35")):      # drive: other arguments for the disk
         self.may_stop = may_stop
         self.d = tempfile.mkdtemp(prefix="box"); shutil.copy(f"{F}/OVMF_VARS_4M.fd", self.d + "/vars.fd"); os.mkfifo(self.d + "/in"); self.i = os.open(self.d + "/in", os.O_RDWR)
-        self.p = subprocess.Popen(["qemu-system-x86_64", "-machine", os.environ.get("BOARD", "q35"), "-cpu", cpu, "-m", mem, "-display", "none", "-net", "none", "-no-reboot", "-chardev", f"file,id=s,path={self.d}/out,input-path={self.d}/in", "-serial", "chardev:s", "-monitor", f"unix:{self.d}/monitor,server=on,wait=off",
-            "-drive", f"if=pflash,format=raw,readonly=on,file={F}/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={self.d}/vars.fd", *(drive or ("-drive", f"format=raw,file={img}")), *extra], stdin=subprocess.DEVNULL)
+        self.p = subprocess.Popen(["qemu-system-x86_64", "-machine", board, "-cpu", cpu, "-m", mem, "-display", "none", "-net", "none", "-no-reboot", "-chardev", f"file,id=s,path={self.d}/out,input-path={self.d}/in", "-serial", "chardev:s", "-monitor", f"unix:{self.d}/monitor,server=on,wait=off",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={F}/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={self.d}/vars.fd", *(drive or (("-drive", f"format=raw,file={img}") if board == "q35" else ("-drive", f"format=raw,file={img},if=none,id=l", "-device", "ahci,id=a", "-device", "ide-hd,drive=l,bus=a.0"))), *extra], stdin=subprocess.DEVNULL)
         t = time.time()
         while not os.path.exists(self.d + "/out"): assert time.time() - t < 10 and self.p.poll() is None; time.sleep(.02)
         self.o = open(self.d + "/out", "rb"); self.text = self.rest = ""

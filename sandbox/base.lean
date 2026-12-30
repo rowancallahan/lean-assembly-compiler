@@ -94,14 +94,16 @@ The function `FlushBlocks` of a disk sends nothing in EDK2's drivers for SATA, U
 def X : Nat := 0x3000      -- V + X: 0 what HandleProtocol gives, 8 the name of the disk or of its parent, 16 .. 64 numbers, 64 DiskInfo, 128 the functions, 256 the packet, 384 what comes back, 512 the command, 1024 what the disk says about itself
 /-- the functions of protocol `g` of the thing at X + 8: their place comes to X -/
 def ask (l g : Nat) : List Ins := [.ld 1 11 (X + 8)] ++ real 2 (NAMES + 16 * g) ++ real 8 (V + X) ++ [.ld 0 11 (0x1000 + 152)] ++ gate l
+/-- the name of disk r8, for `ask` -/
+def handle : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 3, .num 3 HANDLES, .add 3 8, .ld 9 3 0, .st 11 (X + 8) 9]
 def kindOf (n l : Nat) : List Ins := [.num 1 n, .cmp 0 1, .jcc equal l]
 /-- `n` bytes at V + X + `a` go to, or come from, end point [X + `e`] of a USB disk, in at most `t` ms -/
 def bulk (l e a n t : Nat) : List Ins := [.ld 0 11 (X + 136), .st 11 (X + 672) 0, .num 0 t, .st 11 (X + 680) 0] ++ real 1 (V + X + 712) ++ [.st 11 (X + 688) 1, .num 0 n, .st 11 (X + 704) 0] ++ real 8 (V + X + a) ++ real 9 (V + X + 704) ++ real 10 (V + X + 672) ++
   [.ld 1 11 X, .ld 2 11 (X + e), .ld 0 11 112, .lea 0 0 0x5400] ++ gate l ++ sure ++ [.ld 0 11 (X + 704), .cmpi 0 n, .jcc unequal sad]
 def flushes : List Ins := List.flatten [
-  [.lab flush, .st 11 184 8, .ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 3, .num 3 HANDLES, .add 3 8, .ld 9 3 0, .num 0 0, .num 3 (V + X), .num 2 (V + X + 1536), .lab 240, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 240, .st 11 (X + 8) 9],
+  [.lab flush, .st 11 184 8, .num 0 0, .num 3 (V + X), .num 2 (V + X + 1536), .lab 240, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 240], handle,
   ask 241 0, [.cmpi 0 0, .jcc equal block], ask 242 1, sure, [.ld 2 11 X, .st 11 (X + 16) 2], peek 243 (V + X + 64) 48, [.ld 0 11 (X + 64)],
-  kindOf 0x4a4d5d3f3ab14680 block, kindOf 0x42b526d35e948fe3 ata, kindOf 0x45af4abc9e498932 ata, kindOf 0x41d9ea3608f74baa scsi, kindOf 0x47b5c11acb871572 usb, [.jmp sad],      -- the names of the kinds: NVMe, IDE, AHCI, SCSI, USB
+  kindOf 0x4a4d5d3f3ab14680 block, kindOf 0x45af4abc9e498932 ata, kindOf 0x41d9ea3608f74baa scsi, kindOf 0x47b5c11acb871572 usb, [.jmp sad],      -- the names of the kinds: NVMe, AHCI, SCSI, USB; not the old IDE, where nothing is written
   [.lab block, .ld 8 11 184, .num 1 0, .num 2 0], device, [.ld 0 3 32], gate 217, sure, [.jmp glad],
   -- ATA: its port, what it says about itself, and the controller above it
   [.lab ata, .ld 1 11 (X + 16)], real 2 (V + X + 24), real 8 (V + X + 32), [.ld 0 11 (X + 64 + 40)], gate 244, sure,
@@ -137,10 +139,10 @@ def base : List Ins := List.flatten [
   [.lab run, .cmpi 8 6, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 0, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .num 0 TOP, .jr 9, .even, .lab back],
   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 0, .jcc equal 204, .cmpi 7 0, .jcc unequal stop, .st 3 8 6, .jmp loop],      -- each program must end well
   [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `sys`: its output are the next records
-  -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and the block is what the firmware has given of it, else zeros
+  -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. 6 writes nothing on a disk in the old IDE mode: the firmware's driver for it (EDK2, IdeMode.c, AtaUdmStatusWait) may miss an error, and says that all is well. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and the block is what the firmware has given of it, else zeros
   [.lab load, .st 11 184 9, .num 0 0, .num 3 BUF, .num 9 (BUF + 512), .lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9, .jcc below 230], device, [.ld 0 3 16], gate 207,
   [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 184, .cmpi 9 4, .jcc equal dead, .lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 184, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
-  [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
+  [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184], handle, ask 235 1, [.cmpi 0 0, .jcc unequal 237, .ld 2 11 X], peek 236 (V + X + 64) 8, [.ld 0 11 (X + 64)], kindOf 0x42b526d35e948fe3 sad, [.lab 237, .ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
   [.lab sad, .num 0 2, .jmp 233, .lab glad, .num 0 0, .lab 233, .num 3 (W + 0x1200018), .st 3 0 0, .jmp loop],
   flushes,
   -- 5: wait for a key; 12: look for one. 0 if there is none
