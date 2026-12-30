@@ -6,7 +6,7 @@ namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal low)
 open Code (vars real gate peek ask handle device sure kindOf bulk X NAMES)
-variable [P : Progs] [F : Firm]
+variable [P : Progs] [F : Firm] [S : Scope]
 def part_flush : List Ins := List.flatten [[.st 11 184 8, .num 0 0, .num 3 (Code.V + X), .num 2 (Code.V + X + 1536), .lab 240]]
 theorem from_flush : behind Code.flush = part_flush ++ behind 240 := by decide +kernel
 def part_240 : List Ins := List.flatten [[.st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 240], handle, [.ld 1 11 (X + 8)], real 2 (NAMES + 16 * 0), real 8 (Code.V + X), [.ld 0 11 (0x1000 + 152)], [.adr 15 241, .ld 14 11 32]]

@@ -5,7 +5,7 @@ Which key it is, and what stands on the screen, is not said: `Obey` does not spe
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
-variable [P : Progs] [F : Firm]
+variable [P : Progs] [F : Firm] [S : Scope]
 def keyCode : List Ins := List.flatten [Code.real 2 (Code.V + 64), Code.real 8 (Code.V + 96), [.num 1 1, .ld 0 11 4192, .adr 15 210, .ld 14 11 32]]
 def pollCode : List Ins := List.flatten [Code.real 2 (Code.V + 104), [.ld 1 11 72, .ld 0 11 56, .adr 15 211, .ld 14 11 32]]
 def code211 : List Ins := List.flatten [Code.vars, [.ld 1 11 104, .shl 1 32, .shr 1 48, .cmpi 0 0, .jcc equal Code.look, .num 1 0, .lab Code.look, .num 3 (Code.W + 0x1200010), .st 3 0 1, .jmp Code.loop]]

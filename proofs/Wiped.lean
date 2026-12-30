@@ -4,7 +4,7 @@ import Rings
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
-variable [P : Progs] [F : Firm]
+variable [P : Progs] [F : Firm] [S : Scope]
 /-! ## 13 -/
 def bossCode : List Ins := List.flatten [Code.inside 8 2, [.cmpi 1 0x20000, .jcc atLeast Code.stop, .num 0 Code.W, .add 8 0, .ld 0 11 16, .add 8 0, .mov 0 8, .mov 8 2, .mov 2 0, .ld 0 11 112, .add 1 0, .ld 0 11 48, .adr 15 216, .ld 14 11 32]]
 def code216 : List Ins := List.flatten [Code.vars, [.jmp Code.loop]]

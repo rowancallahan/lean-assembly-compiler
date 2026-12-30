@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """twin.py OUT NANO: is `Twin` (proofs/Blind.lean), which the proofs assume, true of the running machine? One run is recorded (QEMU's record and replay: the same clock, keys and interrupts at the same instructions), and played twice: with the same disk, and with one that is different in every block of partitions 2 to 4 that the command may not read, but for the first ones of each partition, which are the firmware's to look at.
-Both machines stop before each record: the record, and every byte of the memory of `sys` that has changed since the last one, must be the same in both. At the end the blocks that differed must still differ, but for those that were written. Needs numpy, and 5 GiB in /dev/shm."""
+Both machines stop before each record: the record, the registers, and every byte of our memory (of the base, its buffer and its copies of what the firmware said, of `sys` and of the processes) that has changed since the last one, must be the same in both: that is what `Pair` (proofs/Kin.lean) assumes of the firmware, too. At the end the blocks that differed must still differ, but for those that were written. Needs numpy, and 5 GiB in /dev/shm."""
 import hashlib, os, shutil, struct, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -17,10 +17,10 @@ def play(t, img, name, total):      # yields for each record: itself, and a hash
     try:
         g = Gdb(f"{t}/gdb{name}"); g.ask(b"?"); r = g.ask(b"Z1,%x,1" % (START + loop_())); assert r == b"OK", r
         ram = np.memmap(f"{t}/ram{name}", np.uint8, "r"); r = g.ask(b"c"); assert r[:1] in b"TS", r
-        base = (START + g.read8(START + V + 16)) % 2 ** 64; now = ram[base + W:base + W + SIZE].view(np.uint64); old = np.zeros_like(now); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little")
+        base = (START + g.read8(START + V + 16)) % 2 ** 64; now = ram[base:base + W + SIZE].view(np.uint64); old = np.zeros_like(now); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little")
         while True:
             i, end = own(V) - START, own(V + 216) - START; assert REC <= i < end <= REC + 0x200000
-            ch = np.nonzero(now != old)[0]; new = now[ch]; old[ch] = new; k = struct.unpack("<4I", ram[base + i:base + i + 16].tobytes()); n += k[3] == 5; yield k, hashlib.sha256(ch.tobytes() + new.tobytes()).hexdigest()
+            ch = np.nonzero(now != old)[0]; new = now[ch]; old[ch] = new; k = struct.unpack("<4I", ram[base + i:base + i + 16].tobytes()); n += k[3] == 5; yield k, hashlib.sha256(ch.tobytes() + new.tobytes() + g.ask(b"g")).hexdigest()
             if n == total: return      # it waits for a key that does not come
             while (own(V) - START, own(V + 216) - START) == (i, end):
                 for q in (b"s", b"c"): r = g.ask(q); assert r[:1] in b"TS", r
@@ -44,6 +44,6 @@ def main():
                 if x is None: break
                 kinds[x[0][3]] = kinds.get(x[0][3], 0) + 1
         x, y = (open(f"{t}/{n}", "rb").read() for n in "ab"); same = [b for b in FORBIDDEN if x[b * 512:b * 512 + 512] == y[b * 512:b * 512 + 512]]; assert same and all(b in WRITE for b in same), f"BAD  {same[:9]}"
-        print(f"ok   {sum(kinds.values())} records, the memory of `sys` the same in both machines before each: {dict(sorted(kinds.items()))}; {len(FORBIDDEN)} blocks were different, and are, but for {same}, which were written")
+        print(f"ok   {sum(kinds.values())} records, the registers and all of our memory the same in both machines before each: {dict(sorted(kinds.items()))}; {len(FORBIDDEN)} blocks were different, and are, but for {same}, which were written")
     finally: shutil.rmtree(t)
 if __name__ == "__main__": main()

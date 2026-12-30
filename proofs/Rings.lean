@@ -35,7 +35,7 @@ def code225 : List Ins := [.ld 0 3 0, .and 0 1, .st 3 0 0, .lea 3 3 8, .cmp 3 2,
 theorem at_enter : behind Code.enter = enterCode ++ (.jr 14 :: (.lab 224 :: behind 224)) := by decide +kernel
 theorem at_224 : behind 224 = code224 ++ behind 225 := by decide +kernel
 theorem at_225 : behind 225 = code225 ++ (behind 225).drop code225.length := by decide +kernel
-variable [P : Progs] [F : Firm] {T : List Ins → Cpu → Prop}
+variable [P : Progs] [F : Firm] [S : Scope] {T : List Ins → Cpu → Prop}
 /-- the marks go: 8 bytes at a time -/
 theorem clean_ok {n x : Nat} {c : Cpu} (h1 : c.reg 1 = 0xFFFFFFFFFFFFFF9F) (h3 : (c.reg 3).toNat = x) (h2 : (c.reg 2).toNat = x + 8 * (n + 1)) (lo : Code.REC ≤ x) (hi : x + 8 * (n + 1) ≤ LIMIT)
     (q : ∀ (c' : Cpu), (∀ (a : Nat), (a < x ∨ x + 8 * (n + 1) ≤ a) → c'.mem a = c.mem a) → (∀ (i : Nat), i < 8 * (n + 1) → c'.mem (x + i) = c.mem (x + i) &&& kept i) → Leads T (behind Code.loop) c') : Leads T (behind 225) c := by
