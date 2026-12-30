@@ -39,7 +39,7 @@ All take `[PART [EVERY]]`; EVERY takes each n-th program. What nano accepts goes
 * `fixed.py`, `fixed.json`: single programs that were hard to find, with Lean's answer; first in the gate step `lexgen`. `fixed.py add FILE.json` puts more in.
 ## Lists that grow
 `growforms.py`: `size` and `alive` (values around every block size, many lists at once), `end` (work memory to the byte: below the least only status -1 and no output), `huge` (beyond 2^21), `reuse`, `leak`.
-A lost list costs only 48 bytes there, so `frees.py` no longer notices it: `leak` compares the highest address used with 300 and with 900 rounds. Control: `COMP=` a compiler without frees (`memory/free/build.py` makes `plain`) must fail in `leak` and `reuse`.
+At the end of every run the heap is walked: each block is in exactly one free list, that of its size, and one block is left, the output. (A lost list costs only 48 bytes, so `frees.py` no longer notices it.) Control: `COMP=` a compiler without frees (`memory/free/build.py` makes `plain`) must fail everywhere.
 ## Two compilers
 * `lost.py OLD NEW` where most of the machine code is the same; `lostval.py OLD NEW [EVERY]` where it all differs: it runs both codes and compares values, each pair of codes once. `SETS=forms`: the new forms in place of the complete sets.
 ## Why a broken check goes unnoticed

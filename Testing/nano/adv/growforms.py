@@ -5,8 +5,8 @@ alive   2 to 60 lists alive at once, of random sizes, that grow, are read, chang
 end     the programs of the two parts with 60 amounts of work memory, to the byte, around the least that suffices, and from nothing up: below it always status -1 and nothing put out, from it on always the right value
 huge    lists and outputs beyond 2^21 numbers, up to 2^24, that grow, live beside small ones, are given back and taken again; SMAX=24
 reuse   rounds that fill, drop and fill lists of all sizes in random order: the second hundred rounds must fit into what the first hundred gave back
-leak    the programs of frees.py, listforms.py (rounds) and buildforms.py (rounds), once with 300 and once with 900 rounds: the heap must not grow with the rounds (a lost list costs 48 bytes and no longer fills the memory)
-The work block is full of rubbish at the start.
+leak    the programs of frees.py, listforms.py (rounds) and buildforms.py (rounds), with 300 and with 900 rounds
+The work block is full of rubbish at the start.  At the end of EVERY run that gives a value the heap is walked: each block is in exactly one free list, that of its size, and one block is left, the output (a lost list costs 48 bytes and no longer fills the memory)
 Fails: another value, a status other than 0, 1 and -1 (so -2 never; TWO=1, for compilers with a fixed room of 16 MB per list: -2, and -1 with 1 GB, are allowed), a program that nano refuses.  After prep.sh."""
 import os, random, re, subprocess, sys, hashlib
 from multiprocessing import Pool
@@ -136,19 +136,35 @@ def alive(n, seed):
             if sum(g.L.values()) > 3 * 10 ** 6 or len(g.T) + g.k + len(g.L) > 170: break   # a def has 250 places
         Z = list(g.L); r.shuffle(Z); [g.check(z) for z in Z[:len(Z) if r.random() < .7 else len(Z) // 2]]; P.append((g, sum(g.L.values())))
     return P
+HEAPWALK = r"""
+/* the heap at the end of a run (layout: Nano/Run/AllocCode.lean): the heads of 27 free lists at +16, the blocks from +232 on, each: length or link, room, numbers.
+   Counts the blocks in no free list; a block that is free twice, in the wrong list or no block at all ends the test */
+static uint64_t LEFT, BLOCKS;
+static void walk(uint64_t top) {
+    uint8_t *w = mem + WOFF, *seen = calloc(top - BASE - WOFF + 64, 1); uint64_t end = top - BASE - WOFF - 8, H = 16, a, room, l;
+    #define RD(p) ({ uint64_t z; memcpy(&z, w + (p), 8); z; })
+    assert(RD(end) == end + 8 - H && "the word below the top");
+    for (a = 232; a < end; a += 16 + 8 * room) { room = RD(a + 8); assert(room >= 4 && room <= 1ull << 28 && !(room & (room - 1)) && "a room"); seen[a] = 1; BLOCKS++; LEFT++; }
+    assert(a == end && "the blocks fill the heap");
+    for (int k = 0; k < 27; k++) for (l = RD(H + 8 * k); l; l = RD(H + l)) { assert(H + l < end && seen[H + l] == 1 && "a free block that is none, or is free twice"); assert(RD(H + l + 8) == 4ull << k && "a free block in the wrong list"); seen[H + l] = 2; LEFT--; }
+    free(seen);
+}
+"""
 def build():
     """nanomem: nanorun.c with the work memory in bytes, rubbish in it, and the heap's highest address in its report"""
     t = open(H + "/../v2self/run/nanorun.c").read()
     for a, b in (("(argc == 5 ? strtoull(argv[4], 0, 10) : 512) << 20;", "strtoull(argv[4], 0, 10);"), ('assert(mem && "out of host memory");', 'assert(mem && "out of host memory"); memset(mem + work_off, 0xA5, work_len); WOFF = work_off;'), ("uint64_t x[32] = {0};", "static uint64_t x[32]; SP = &x[2];"),
-                 ("    memcpy(mem + o, &v, n);\n}", "    if (o >= WOFF && a + 65536 < *SP && o + n - WOFF > HEAP) HEAP = o + n - WOFF;\n    memcpy(mem + o, &v, n);\n}"), ("static inline void st(", "static uint64_t *SP, WOFF, HEAP;\nstatic inline void st("), ('fprintf(stderr, "nanorun: a0', 'fprintf(stderr, "heap=%llu changed=%d ", (unsigned long long)HEAP, status < 0 && CHANGED(out_off)); fprintf(stderr, "nanorun: a0'), ("int main(", "static int CHANGED(uint64_t o) { for (uint64_t i = o; i < WOFF; i++) if (mem[i]) return 1; return 0; }\nint main(")):
+                 ("    memcpy(mem + o, &v, n);\n}", "    if (o >= WOFF && a + 65536 < *SP && o + n - WOFF > HEAP) HEAP = o + n - WOFF;\n    memcpy(mem + o, &v, n);\n}"), ("static inline void st(", "static uint64_t *SP, WOFF, HEAP;\nstatic inline void st("), ('fprintf(stderr, "nanorun: a0', 'if (status >= 0) walk(x[30]); fprintf(stderr, "heap=%llu left=%llu blocks=%llu changed=%d ", (unsigned long long)HEAP, (unsigned long long)LEFT, (unsigned long long)BLOCKS, status < 0 && CHANGED(out_off)); fprintf(stderr, "nanorun: a0'), ("int main(", HEAPWALK + "static int CHANGED(uint64_t o) { for (uint64_t i = o; i < WOFF; i++) if (mem[i]) return 1; return 0; }\nint main(")):
         assert t.count(a) == 1 or a == "static inline void st(", a; t = t.replace(a, b, 1)
     open(W + "/nanomem.c", "w").write(t); subprocess.run(["cc", "-O2", "-I" + H + "/../v2self/run", W + "/nanomem.c", "-o", W + "/nanomem"], check=True)
 def once(c, i, B):
     """(values or status, heap)"""
     f = f"{W}/g{os.getpid()}"; open(f + "c", "wb").write(c); open(f + "i", "wb").write(bytes(i)); open(f + "o", "wb").close()
-    e = subprocess.run([W + "/nanomem", f + "c", f + "i", f + "o", str(B)], capture_output=True, text=True, timeout=1200); a = re.search(r"heap=(\d+) changed=(\d) nanorun: a0 = (-?\d+)", e.stderr)
+    e = subprocess.run([W + "/nanomem", f + "c", f + "i", f + "o", str(B)], capture_output=True, text=True, timeout=1200); a = re.search(r"heap=(\d+) left=(\d+) blocks=(\d+) changed=(\d) nanorun: a0 = (-?\d+)", e.stderr)
     if not a: return "crash " + e.stderr[-300:], 0
-    if a[3] != "0": return f"status {a[3]}" + (" with output" if a[2] == "1" or os.path.getsize(f + "o") else ""), int(a[1])
+    global LEFT; LEFT = int(a[2])
+    if a[5] != "0": return f"status {a[5]}" + (" with output" if a[4] == "1" or os.path.getsize(f + "o") else ""), int(a[1])
+    if LEFT != 1: return f"{LEFT} blocks left", int(a[1])   # the output is one
     b = open(f + "o", "rb").read(); return list(b) if len(b) < 100 else [len(b), hashlib.sha256(b).hexdigest()], int(a[1])
 def run(c, B): return [once(c, i, B)[0] for i in IN]
 PROG = []; PART = ""; GIB = int(os.environ.get("BYTES", 2 ** 30))
@@ -198,15 +214,15 @@ def leak1(a):
     if not c1 or not c2: return None
     o = []
     for i in ([], [200, 7, 255, 0, 9]):
-        (v1, h1), (v2, h2) = once(c1, i, 2 ** 28), once(c2, i, 2 ** 28)
+        (v1, h1), (v2, h2) = once(c1, i, 2 ** 24), once(c2, i, 2 ** 24)
         if isinstance(v1, str) or isinstance(v2, str): return [f, "stop", v1, v2, T[0]]
         o.append((h1, h2))
-    return [f, "leak" if any(h2 - h1 > 40 * 600 for h1, h2 in o) else "", o, "", T[0]]
+    return [f, "", o, "", T[0]]
 def leak(n, seed):
-    A = [(f, (t(300), t(900))) for f, t in rounds_programs(n, seed)]; A = [a for a in A if a[1][0] != a[1][1]]
+    A = [(f, (t(300), t(900))) for f, t in rounds_programs(n, seed)]
     with Pool(int(os.environ.get("J", 4))) as p: R = [r for r in p.imap(leak1, A, chunksize=8) if r]
-    B = [r for r in R if r[1]]; print(f"leak: {len(A)} programs, accepted {len(R)}, the heap grows with the rounds in {sum(r[1] == 'leak' for r in B)}, other stops {sum(r[1] == 'stop' for r in B)}, largest heap {max(h for r in R if r[1] != 'stop' for x in r[2] for h in x)} bytes", flush=True)
-    for r in B[:6]: print("  LEAK" if r[1] == "leak" else "  STOP", r[0], r[2], r[3], "\n" + r[4][-900:])
+    B = [r for r in R if r[1]]; O = [r for r in R if not r[1]]; print(f"leak: {len(A)} programs, accepted {len(R)}, blocks left or a stop {len(B)}; more heap with three times the rounds (lists that really get longer) {sum(any(b > 2 * a for a, b in r[2]) for r in O)}", flush=True)
+    for r in B[:6]: print("  LEAK", r[0], r[2], r[3], "\n" + r[4][-900:])
     return len(B)
 def reuse(n, seed):
     """a loop that fills and drops lists of the sizes 4 to 2^k in an order that depends on the round; the same with twice as many rounds may need at most a little more"""
