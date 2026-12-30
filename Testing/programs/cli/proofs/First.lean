@@ -84,12 +84,13 @@ theorem far_eq {s i e w pre post z} (h : Text s i e w) (l : List UInt8) : ∀ (n
       obtain ⟨b1, b2, b3, b4⟩ := ih n (j + 1) (jn + 1) _ k1 t1 _ hd' (by omega) hj1 (by simpa using hn) a1
       exact ⟨b1, b2, fun h => b3 (e3 h), b4⟩
 /-- **`first` in the text `w` at i .. e - 1, from place j on**: what `firstMatch` says; the pattern stays in the buffer -/
-theorem first_eq {P : Pat} {T : St} {s i j e w pre post z b} (hT : ∀ w, T.on w = P.build.on w) (hb : Held T pre post z b) (h : Text s i e w) (a : Nat) (hj : j.toNat = i.toNat + a) (ha : a ≤ w.length) (hl : w.length < 2 ^ 39) :
-    (∃ T', Held T' pre post z (first s z i j e b).b ∧ ∀ w, T'.on w = P.build.on w) ∧
+theorem first_eq {P : Pat} {T : St} {s i j e w pre post z b} (hC : T.clean = P.build.clean) (hb : Held T pre post z b) (h : Text s i e w) (a : Nat) (hj : j.toNat = i.toNat + a) (ha : a ≤ w.length) (hl : w.length < 2 ^ 39) :
+    (∃ T', Held T' pre post z (first s z i j e b).b ∧ T'.clean = P.build.clean) ∧
       match firstMatch P w a with
       | none => (first s z i j e b).k = 0
       | some (x, y) => (first s z i j e b).k ≠ 0 ∧ (e + 1 - (first s z i j e b).k).toNat = i.toNat + x ∧ (first s z i j e b).t.toNat = i.toNat + y ∧ a ≤ x ∧ x ≤ y ∧ y ≤ w.length := by
   have hle := h.le
+  have hT : ∀ w, T.on w = P.build.on w := fun w => by rw [← clean_on, hC, clean_on]
   have up := St.upto w T
   obtain ⟨a1, a2, _, _⟩ := hb.pass none (before w a) w[a]? 0
   obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
@@ -104,7 +105,7 @@ theorem first_eq {P : Pat} {T : St} {s i j e w pre post z b} (hT : ∀ w, T.on w
   obtain ⟨g1, g2⟩ := first_right w T a (by omega) ha
   have b2 : (first s z i j e b).k = (T.first w a).2.1 := b2
   have b4 : (first s z i j e b).t.toNat - i.toNat = (T.first w a).2.2 := b4
-  refine ⟨⟨_, b1, fun w' => (first_on w' w T a).trans (hT w')⟩, ?_⟩
+  refine ⟨⟨_, b1, (first_clean w T a).trans hC⟩, ?_⟩
   cases q : firstMatch P w a with
   | none =>
     simp only

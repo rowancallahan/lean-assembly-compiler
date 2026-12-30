@@ -1,5 +1,5 @@
 -- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: d p q = and s/PATTERN/NEW/ with the flags g, p and a number.
--- lib: Text Args AllOpts Print Say Lit Class Files Pat First Read
+-- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
 -- files: after e nErse:
@@ -64,15 +64,24 @@ def second (x : List UInt8) (k p i : UInt64) (b : Buf) : Place :=
   let a := r.a
   let j := r.i
   { b := r.b, t := t, a := a, i := if t == 0 then 0 else j }
--- what \c stands for in the new text, 256 if it is refused
+-- what \c stands for in the new text, 256 if it is refused. Not for a group, \1 to \9
 def plainOf (c : UInt64) : UInt64 := if letter c != 0 then letter c else if c == 0 || wordByte c == 1 then 256 else c
+def groupSign (c : UInt64) : UInt64 := if 49 ≤ c && c ≤ 57 then 1 else 0
 -- the z that ends the new text, 0 if there is none or if something is wrong
 def newEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, z, i => 0
   | n + 1, x, z, i =>
     let c : UInt64 := rd x i
     if c == 0 || c == 10 then 0 else if c == z then i else
-    if c == 92 then (if plainOf (rd x (i + 1)) == 256 then 0 else newEnd n x z (i + 2)) else newEnd n x z (i + 1)
+    if c == 92 then (if groupSign (rd x (i + 1)) == 0 && plainOf (rd x (i + 1)) == 256 then 0 else newEnd n x z (i + 2)) else newEnd n x z (i + 1)
+-- 1 if the pattern that ends before h has all groups that the new text i .. e - 1 speaks of
+def groupsThere : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → UInt64
+  | 0, x, h, i, e, b => 0
+  | n + 1, x, h, i, e, b =>
+    if i < e then
+      if rd x i == 92 then (if groupSign (rd x (i + 1)) == 1 && markOf 10 b h (rd x (i + 1) - 48) 1099511627776 == 0 then 0 else groupsThere n x h (i + 2) e b)
+      else groupsThere n x h (i + 1) e b
+    else 1
 -- the flags of s: which match is the first to be replaced (0: nothing said), g, p; i is behind them, 0 if one comes twice
 structure Flags where
   k : UInt64
@@ -103,6 +112,7 @@ def subst (x : List UInt8) (k i p a q c g : UInt64) (b t : Buf) : Table :=
   let h := bsize r.b
   let e : UInt64 := if j == 0 then 0 else newEnd (len' x) x z j
   if e == 0 then { b := r.b, t := t, i := 0 } else
+  if 65536 < h || groupsThere (len' x) x h j e r.b == 0 then { b := r.b, t := t, i := 0 } else
   let f := flags (len' x) x 0 0 0 (e + 1)
   { b := r.b, t := row (row t p a q c g 115) h j e f.k f.g f.p, i := f.i }
 -- the command at i; behind it only blanks may stand before a `;`, a newline or the end
@@ -163,21 +173,28 @@ def carry : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
 def shown : Nat → List UInt8 → Buf → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, s, p, e, o => o
   | n + 1, x, s, p, e, o => if p < e then shown n x s (p + 1) e (put o (bget s p)) else o
--- the new text i .. j - 1 for the match p .. q - 1 of s, written to w; it stops when w is 2^38
-def putNew : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Cur
-  | 0, x, i, j, p, q, w, s, r => { b := r, i := w }
-  | n + 1, x, i, j, p, q, w, s, r =>
-    if i < j && w < 274877906944 then
-      let c : UInt64 := rd x i
-      if c == 38 then putNew n x (i + 1) j p q (w + (q - p)) s (carry 1099511627776 s p q w r) else
-      if c == 92 then putNew n x (i + 2) j p q (w + 1) s (write r w (plainOf (rd x (i + 1)))) else putNew n x (i + 1) j p q (w + 1) s (write r w c)
-    else { b := r, i := w }
 -- s on the line 0 .. e - 1 of s, from a on: u is 1 if a match ended at a, k: so many matches are left as they are, y: 1 if one was replaced. The result is 0 .. e - 1 of r; e is 2^38 or more if it is too long
 structure Done where
   b : Buf
   r : Buf
   e : UInt64
   y : UInt64
+-- the new text i .. j - 1 for the match p .. q - 1 of the line 0 .. e - 1 of s, written to w; it stops when w is 2^38. The pattern ends before z, its second copy is h numbers further on
+def putNew : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Done
+  | 0, x, z, h, e, i, j, p, q, w, b, s, r => { b := b, r := r, e := w, y := 1 }
+  | n + 1, x, z, h, e, i, j, p, q, w, b, s, r =>
+    if i < j && w < 274877906944 then
+      let c : UInt64 := rd x i
+      if c == 38 then putNew n x z h e (i + 1) j p q (w + (q - p)) b s (carry 1099511627776 s p q w r) else
+      if c == 92 then
+        if groupSign (rd x (i + 1)) == 1 then
+          let g := group s e h z (rd x (i + 1) - 48) p q b
+          let p1 := g.p
+          let q1 := g.q
+          putNew n x z h e (i + 2) j p q (w + (q1 - p1)) g.b s (carry 1099511627776 s p1 q1 w r)
+        else putNew n x z h e (i + 2) j p q (w + 1) b s (write r w (plainOf (rd x (i + 1))))
+      else putNew n x z h e (i + 1) j p q (w + 1) b s (write r w c)
+    else { b := b, r := r, e := w, y := 1 }
 def change : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Done
   | 0, x, z, i, j, g, e, a, u, k, y, w, b, s, r => { b := b, r := r, e := w, y := y }
   | n + 1, x, z, i, j, g, e, a, u, k, y, w, b, s, r =>
@@ -189,10 +206,11 @@ def change : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → 
     if u == 1 && p == a && q == a then
       (if a < e then change n x z i j g e (a + 1) 0 k y (w + 1) m.b s (write r w (bget s a)) else { b := m.b, r := r, e := w, y := y }) else
     if 1 < k then change n x z i j g e q 1 (k - 1) y (w + (q - a)) m.b s (carry 1099511627776 s a q w r) else
-    let f := putNew (len' x) x i j p q (w + (p - a)) s (carry 1099511627776 s a p w r)
-    let l := f.i
-    if !(l < 274877906944) then { b := m.b, r := f.b, e := l, y := 1 } else
-    if g == 1 then change n x z i j g e q 1 k 1 l m.b s f.b else { b := m.b, r := carry 1099511627776 s q e l f.b, e := l + (e - q), y := 1 }
+    let h : UInt64 := bsize m.b / 2
+    let f := putNew (len' x) x z h e i j p q (w + (p - a)) m.b s (carry 1099511627776 s a p w r)
+    let l := f.e
+    if !(l < 274877906944) then { b := f.b, r := f.r, e := l, y := 1 } else
+    if g == 1 then change n x z i j g e q 1 k 1 l f.b s f.r else { b := f.b, r := carry 1099511627776 s q e l f.r, e := l + (e - q), y := 1 }
 -- does the address (t, a) mean this line, the number h? last: 1 if it is the last one
 def meant (t a h last e : UInt64) (s b : Buf) : Hit :=
   if t == 1 then { b := b, ok := if h == a then 1 else 0 } else
@@ -296,4 +314,4 @@ def m (x : List UInt8) : List UInt8 :=
   let i := r.i
   if i == 0 || 65536 < bsize r.b + 4 then put [] 1 else
   let f : UInt64 := nextFile (len' x) x e
-  go (len' x) x (flag x 110 a) f f f 1 0 r.b r.t bnew bnew []
+  go (len' x) x (flag x 110 a) f f f 1 0 (dup 65536 0 (bsize r.b) r.b) r.t bnew bnew []

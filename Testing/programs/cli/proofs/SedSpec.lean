@@ -1,14 +1,15 @@
--- uses: Read Text AllOpts Print First Files
+-- uses: Read Text AllOpts Print First Groups Files
 /-! ## What a script means
 The bytes: 9 tab, 10 newline, 32 blank, 33 `!`, 36 `$`, 38 `&`, 44 `,`, 47 `/`, 59 `;`, 61 `=`, 92 a backslash, 100 `d`, 103 `g`, 112 `p`, 113 `q`, 115 `s`. The options: 69 `E`, 101 `e`, 110 `n`, 114 `r`, 115 `s` -/
 inductive Addr where
   | num (n : Nat)
   | last
   | fits (p : Pat)
-/-- a piece of the new text of `s`: a byte, or `&`, the whole match -/
+/-- a piece of the new text of `s`: a byte, `&`, the whole match, or `\1` to `\9`, the text of a group -/
 inductive New where
   | byte (c : UInt8)
   | whole
+  | group (k : Nat)
 /-- `s/pat/new/`; `nth`: the first match that is replaced (0 is the same as 1); `all`: the flag g, `show'`: the flag p -/
 structure Subst where
   pat : Pat
@@ -83,6 +84,8 @@ def secondAt (k : Kind) (first : Bool) : List UInt8 → Option (Option Addr × L
 def plainC (c : UInt8) : Option UInt8 := match letterC c with
   | some b => some b
   | none => if c = 0 ∨ wordC c then none else some c
+/-- 1 to 9 -/
+def groupC (c : UInt8) : Bool := 49 ≤ c && c ≤ 57
 /-- the new text and the `z` behind it -/
 def newAt (z : UInt8) : List UInt8 → Option (List New × List UInt8)
   | [] => none
@@ -90,7 +93,7 @@ def newAt (z : UInt8) : List UInt8 → Option (List New × List UInt8)
     if c = 10 then none else if c = z then some ([], l) else
     if c = 92 then (match l with
       | [] => none
-      | d :: l => match plainC d with
+      | d :: l => if groupC d then (newAt z l).map fun r => (.group (d.toNat - 48) :: r.1, r.2) else match plainC d with
         | none => none
         | some b => (newAt z l).map fun r => (.byte b :: r.1, r.2)) else
     (newAt z l).map fun r => ((if c = 38 then .whole else .byte c) :: r.1, r.2)
@@ -102,6 +105,10 @@ def flagsAt : Nat → Nat → Bool → Bool → List UInt8 → Option ((Nat × B
     if c = 103 then (if g then none else flagsAt n k true p l) else
     if c = 112 then (if p then none else flagsAt n k g true l) else
     if digitC c then (if k ≠ 0 ∨ (number 0 (c :: l)).1 = 0 then none else flagsAt n (number 0 (c :: l)).1 g p (number 0 (c :: l)).2) else some ((k, g, p), c :: l)
+/-- the pattern has all groups that the new text speaks of -/
+def New.known (p : Pat) : New → Bool
+  | .group k => p.markOf k ≠ 0
+  | _ => true
 /-- behind the letter `s` -/
 def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
   | [] => none
@@ -109,7 +116,7 @@ def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
     | none => none
     | some (p, l) => match newAt z l with
       | none => none
-      | some (new, l) => (flagsAt (l.length + 1) 0 false false l).map fun r => (⟨p, new, r.1.1, r.1.2.1, r.1.2.2⟩, r.2)
+      | some (new, l) => if !new.all (New.known p) then none else (flagsAt (l.length + 1) 0 false false l).map fun r => (⟨p, new, r.1.1, r.1.2.1, r.1.2.2⟩, r.2)
 /-- behind a command: blanks, then a `;`, a newline or the end -/
 def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
   | [] => some []
@@ -153,10 +160,14 @@ def Act.room : Act → Nat
   | _ => 0
 def Cmd.room (c : Cmd) : Nat := (c.a.map Addr.room).getD 0 + (c.b.map Addr.room).getD 0 + c.act.room
 /-! ### `s` -/
-def New.text (m : List UInt8) : New → List UInt8
+/-- the text from place i to j -/
+def piece (w : List UInt8) (r : Where) : List UInt8 := (w.drop r.1).take (r.2 - r.1)
+/-- `p` matched the text i .. j - 1 of the line `w`; for the groups see `Pat.group` -/
+def New.text (p : Pat) (w : List UInt8) (i j : Nat) : New → List UInt8
   | .byte c => [c]
-  | .whole => m
-def Subst.newText (s : Subst) (m : List UInt8) : List UInt8 := s.new.flatMap (New.text m)
+  | .whole => piece w (i, j)
+  | .group k => piece w (p.group w k i j)
+def Subst.newText (s : Subst) (w : List UInt8) (i j : Nat) : List UInt8 := s.new.flatMap (New.text s.pat w i j)
 /-- The line `w` from place `a` on with its new texts, and if there was a match to replace. `k`: how many matches come before the one that is replaced, plus one. `u`: a match ended at `a`; an empty one there does not count. The number `n` is at least 2 · (length of `w` - `a`) + 2 -/
 def Subst.on (s : Subst) (w : List UInt8) : Nat → Nat → Bool → Nat → List UInt8 × Bool
   | 0, _, _, _ => ([], false)
@@ -165,7 +176,7 @@ def Subst.on (s : Subst) (w : List UInt8) : Nat → Nat → Bool → Nat → Lis
     | some (p, q) =>
       if u ∧ p = a ∧ q = a then (if a < w.length then (((w.drop a).take 1) ++ (s.on w n (a + 1) false k).1, (s.on w n (a + 1) false k).2) else ([], false)) else
       if 1 < k then ((w.drop a).take (q - a) ++ (s.on w n q true (k - 1)).1, (s.on w n q true (k - 1)).2) else
-      ((w.drop a).take (p - a) ++ s.newText ((w.drop p).take (q - p)) ++ (if s.all then (s.on w n q true k).1 else w.drop q), true)
+      ((w.drop a).take (p - a) ++ s.newText w p q ++ (if s.all then (s.on w n q true k).1 else w.drop q), true)
 def Subst.apply (s : Subst) (w : List UInt8) : List UInt8 × Bool := s.on w (2 * w.length + 2) 0 false s.nth
 /-! ### Which lines a command is for -/
 /-- line `w`, the number `n`; `last`: it is the last one -/

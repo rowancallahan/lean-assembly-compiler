@@ -61,4 +61,20 @@ Lean accepts each of these, nano refuses it; tried on 2026-12-30.
       def f (c : UInt64) (b : Buf) : UInt64 := bget b 0 ||| (1 <<< (c &&& 63))
 
   Instead: `c / 64`; `let u : UInt64 := 1` first. Accepted: `bget b (c >>> 6)`, `bsize b - 1 + c / 64`.
+* **A type that contains itself**, for a tree, and **functions that call each other**:
+
+      inductive Expr where
+        | num (n : UInt64)
+        | add (a b : Expr)
+
+      mutual
+        def expr : Nat → List UInt8 → UInt64 → UInt64
+          | 0, x, i => i
+          | n + 1, x, i => let j := atom n x i; if rd x j == 43 then expr n x (j + 1) else j
+        def atom : Nat → List UInt8 → UInt64 → UInt64
+          | 0, x, i => i
+          | n + 1, x, i => if rd x i == 40 then expr n x (i + 1) + 1 else i + 1
+      end
+
+  Instead: the tree as numbers in a buffer (`lib/Pat.lean`; each such tree needs a proof that the numbers stand for the tree, for patterns about 250 lines), and one function with one more argument that says which of the two it is. For the parser of `awk` (expressions, statements, both in each other) this is the main work.
 * **The reason of a refusal in a long program:** `Testing/nano/why` runs out of work memory on `tools/sed.lean` with its libraries (41 KB), which nano itself compiles.

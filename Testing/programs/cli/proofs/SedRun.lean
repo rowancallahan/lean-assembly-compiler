@@ -82,20 +82,78 @@ theorem line_eq {s : Buf} {e : UInt64} {L : List UInt8} (x : List UInt8) (hs : T
   obtain ⟨o, w⟩ := o
   cases nl <;> cases w <;> simp [oneIf, Out.add, Out.close, put]
 theorem owed_eq (o : Out) (L : List UInt8) (nl : Bool) : 1 - oneIf nl = oneIf (o.add L nl).owed := by cases nl <;> rfl
+/-! ### The patterns stand twice in the buffer, the second time H numbers further on: `group` runs a part of a pattern in the second copy -/
+def Dbl (b : Buf) (ps : List (UInt64 × Pat)) : Prop := ∃ H : UInt64, H.toNat ≤ 65536 ∧ b.length = 2 * H.toNat ∧ Pats 0 b (ps ++ ps.map fun a => (a.1 + H, a.2))
+theorem Pats.append (ps qs : List (UInt64 × Pat)) (c : Buf) : ∀ {n b}, Pats n b ps → Pats (n + b.length) c qs → Pats n (b ++ c) (ps ++ qs) := by
+  induction ps with
+  | nil => intro n b h h'; have h : b = [] := h; subst h; exact h'
+  | cons a ps ih =>
+    obtain ⟨y, Q⟩ := a
+    rintro n b ⟨t, l, b', rfl, h2, h3, h4, h5⟩ h'
+    exact ⟨t, l, b' ++ c, by simp, h2, h3, h4, ih h5 (by simpa [Nat.add_assoc] using h')⟩
+theorem Pats.shift (H : UInt64) (hH : H.toNat ≤ 65536) (ps : List (UInt64 × Pat)) : ∀ {n b}, Pats n b ps → n + b.length ≤ 65536 → Pats (n + H.toNat) b (ps.map fun a => (a.1 + H, a.2)) := by
+  induction ps with
+  | nil => intro n b h _; exact h
+  | cons a ps ih =>
+    obtain ⟨y, Q⟩ := a
+    rintro n b ⟨t, l, b', rfl, h2, h3, h4, h5⟩ hl
+    rw [List.length_append] at hl
+    exact ⟨t, l, b', rfl, h2, h3, by show (y + H).toNat = _; rw [add_nat _ _ (by omega)]; omega, by rw [Nat.add_right_comm]; exact ih h5 (by omega)⟩
+theorem Dbl.of {b ps} (h : Pats 0 b ps) (hl : b.length ≤ 65536) : Dbl (b ++ b) ps := by
+  have hb : (bsize b).toNat = b.length := size_at b (by omega)
+  refine ⟨bsize b, by omega, by rw [List.length_append]; omega, h.append _ _ _ ?_⟩
+  have := h.shift (bsize b) (by omega) (by omega)
+  rw [hb] at this; exact this (by omega)
+/-- both copies of a pattern -/
+theorem Dbl.stands {b ps z P} (h : Dbl b ps) (hm : (z, P) ∈ ps) : ∃ G : Buf → Prop, G b ∧ (∀ c, G c → c.length = b.length ∧ Dbl c ps) ∧ Stands G P.build z.toNat ∧ Stands G P.build (z.toNat + (bsize b / 2).toNat) ∧ z.toNat ≤ (bsize b / 2).toNat := by
+  obtain ⟨H, h1, h2, h3⟩ := h
+  have hH : (bsize b / 2).toNat = H.toNat := by rw [UInt64.toNat_div, size_at _ (by omega), h2]; show 2 * H.toNat / 2 = _; omega
+  have m1 : (z, P) ∈ ps ++ ps.map fun a => (a.1 + H, a.2) := List.mem_append_left _ hm
+  have m2 : (z + H, P) ∈ ps ++ ps.map fun a => (a.1 + H, a.2) := List.mem_append_right _ (List.mem_map.2 ⟨_, hm, rfl⟩)
+  have l1 := h3.len m1
+  have l2 := h3.len m2
+  have e : (z + H).toNat = z.toNat + H.toNat := add_nat _ _ (by omega)
+  have s1 := Pats.stands (N := b.length) (by omega) m1 (by omega)
+  have s2 := Pats.stands (N := b.length) (by omega) m2 (by omega)
+  rw [e] at s2 l2
+  exact ⟨_, ⟨rfl, h3⟩, fun c hc => ⟨hc.1, H, h1, by rw [hc.1]; exact h2, hc.2⟩, s1, by rw [hH]; exact s2, by omega⟩
+theorem Dbl.first {z P b ps s i j e w a} (h : Dbl b ps) (hm : (z, P) ∈ ps) (ht : Text s i e w) (hj : j.toNat = i.toNat + a) (ha : a ≤ w.length) (hl : w.length < 2 ^ 39) :
+    Dbl (first s z i j e b).b ps ∧ (first s z i j e b).b.length = b.length ∧
+      match firstMatch P w a with
+      | none => (_root_.first s z i j e b).k = 0
+      | some (x, y) => (_root_.first s z i j e b).k ≠ 0 ∧ (e + 1 - (_root_.first s z i j e b).k).toNat = i.toNat + x ∧ (_root_.first s z i j e b).t.toNat = i.toNat + y ∧ a ≤ x ∧ x ≤ y ∧ y ≤ w.length := by
+  obtain ⟨G, g1, g2, g3, _⟩ := h.stands hm
+  obtain ⟨pre, l, post, t, h1, h2, h3, h4, h5⟩ := g3.opens b g1
+  have sz := g3.size b g1
+  have sm := g3.small
+  have c1 := code_len _ _ h2; have c2 := len_clean t; rw [h3, len_clean] at c2
+  have hb : Held t pre post z b := ⟨⟨l, h2, h1, h4, by omega⟩, by omega⟩
+  obtain ⟨⟨T', k1, k2⟩, k3⟩ := first_eq h3 hb ht a hj ha hl
+  obtain ⟨l', d1, d2, _⟩ := k1.code
+  have := g2 _ (h5 T' l' d1 k2)
+  rw [← d2] at this
+  exact ⟨this.2, this.1, k3⟩
+theorem Dbl.group {z P b ps s e w} {k i j : UInt64} (h : Dbl b ps) (hm : (z, P) ∈ ps) (ht : Text s 0 e w) (hw : w.length < 2 ^ 38) (hk : k.toNat ≤ 9) (hij : i.toNat ≤ j.toNat) (hj : j.toNat ≤ w.length) (hon : P.build.on w i.toNat j.toNat) :
+    Dbl (_root_.group s e (bsize b / 2) z k i j b).b ps ∧ (_root_.group s e (bsize b / 2) z k i j b).b.length = b.length ∧ (_root_.group s e (bsize b / 2) z k i j b).place = P.group w k.toNat i.toNat j.toNat ∧ Inside w (_root_.group s e (bsize b / 2) z k i j b).place := by
+  obtain ⟨G, g1, g2, g3, g4, g5⟩ := h.stands hm
+  obtain ⟨a1, a2, a3⟩ := group_eq ht hw (bsize b / 2) z k i j g1 g3 g4 g5 hk hij hj hon
+  exact ⟨(g2 _ a1).2, (g2 _ a1).1, a2, a3⟩
 /-- the new text; or it stopped because it is too long -/
-theorem putNew_eq {x s e L j p q} (hs : Text s 0 e L) (hL : L.length ≤ 2 ^ 38) (hpq : p.toNat ≤ q.toNat ∧ q.toNat ≤ L.length) (ns : List New) : ∀ (n : Nat) (i w : UInt64) (r : Buf) (out : List UInt8), NewIs x j i ns → j.toNat < 2 ^ 33 → j.toNat - i.toNat < n → Text r 0 w out → out.length < 2 ^ 57 →
-    let full := out ++ ns.flatMap (New.text ((L.drop p.toNat).take (q.toNat - p.toNat)))
-    Text (putNew n x i j p q w s r).b 0 (putNew n x i j p q w s r).i full ∨ 2 ^ 38 ≤ (putNew n x i j p q w s r).i.toNat ∧ 2 ^ 38 ≤ full.length := by
+theorem putNew_eq {x s e L j p q ps z P} {h : UInt64} (hs : Text s 0 e L) (hL : L.length < 2 ^ 38) (hpq : p.toNat ≤ q.toNat ∧ q.toNat ≤ L.length) (hz : (z, P) ∈ ps) (hon : P.build.on L p.toNat q.toNat) (ns : List New) :
+    ∀ (n : Nat) (i w : UInt64) (b r : Buf) (out : List UInt8), NewIs x j i ns → j.toNat < 2 ^ 33 → j.toNat - i.toNat < n → Text r 0 w out → out.length < 2 ^ 57 → Dbl b ps → h = bsize b / 2 →
+    let full := out ++ ns.flatMap (New.text P L p.toNat q.toNat)
+    let d := putNew n x z h e i j p q w b s r
+    Dbl d.b ps ∧ d.b.length = b.length ∧ (Text d.r 0 d.e full ∨ 2 ^ 38 ≤ d.e.toNat ∧ 2 ^ 38 ≤ full.length) := by
   induction ns with
   | nil =>
-    intro n i w r out h _ _ ht _
-    have h : i = j := h
-    have : putNew n x i j p q w s r = { b := r, i := w } := by cases n <;> simp [putNew, h]
-    rw [this]; exact .inl (by simpa using ht)
+    intro n i w b r out h' _ _ ht _ hb _
+    have h' : i = j := h'
+    have : putNew n x z h e i j p q w b s r = { b := b, r := r, e := w, y := 1 } := by cases n <;> simp [putNew, h']
+    rw [this]; exact ⟨hb, rfl, .inl (by simpa using ht)⟩
   | cons c ns ih =>
-    intro n i w r out h hj hn ht ho
+    intro n i w b r out hc hj hn ht ho hb hh
     have hw0 : w.toNat = out.length := by have := ht.le; simpa using this.1.symm
-    have lt : i < j := by cases c <;> exact h.1
+    have lt : i < j := by cases c <;> exact hc.1
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
     rw [lt64] at lt
     rw [putNew]
@@ -105,66 +163,53 @@ theorem putNew_eq {x s e L j p q} (hs : Text s 0 e L) (hL : L.length ≤ 2 ^ 38)
       have w1 : (w + 1).toNat = out.length + 1 := by rw [add_nat _ _ (by simp; omega), hw0]; rfl
       have i1 : (i + 1).toNat = i.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
       have i2 : (i + 2).toNat = i.toNat + 2 := by rw [add_nat _ _ (by simp; omega)]; rfl
+      obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
+      -- a piece of the line
+      have copy : ∀ p q : UInt64, p.toNat ≤ q.toNat → q.toNat ≤ L.length → Text (carry N s p q w r) 0 (w + (q - p)) (out ++ piece L (p.toNat, q.toNat)) ∧ (out ++ piece L (p.toNat, q.toNat)).length < 2 ^ 57 := by
+        intro p q h1 h2
+        have qp : (q - p).toNat = q.toNat - p.toNat := sub_nat _ _ h1
+        exact ⟨carry_eq hs (q.toNat - p.toNat) N p q w r out (by omega) h2 (by omega) ht (by omega) _ (by rw [add_nat _ _ (by omega), hw0, qp]), by simp only [piece, List.length_append, List.length_take, List.length_drop]; omega⟩
       cases c with
       | byte c =>
-        rcases h.2 with ⟨h1, h2, h3, h4⟩ | ⟨h1, h2, h3⟩
+        rcases hc.2 with ⟨h1, h2, h3, h4⟩ | ⟨h1, h0, h2, h3⟩
         · simp only [beq_eq_false_iff_ne.2 h1, beq_eq_false_iff_ne.2 h2, Bool.false_eq_true, if_false]
-          have := ih n (i + 1) (w + 1) _ (out ++ [c]) h4 hj (by omega) (write_eq ht _ c h3 (by omega) _ w1) (by simp; omega)
+          have := ih n (i + 1) (w + 1) b _ (out ++ [c]) h4 hj (by omega) (write_eq ht _ c h3 (by omega) _ w1) (by simp; omega) hb hh
           simpa [New.text] using this
-        · simp only [h1, show ((92 : UInt64) == 38) = false from rfl, show ((92 : UInt64) == 92) = true from rfl, Bool.false_eq_true, if_false, if_true]
-          have := ih n (i + 2) (w + 1) _ (out ++ [c]) h3 hj (by omega) (write_eq ht _ c h2 (by omega) _ w1) (by simp; omega)
+        · simp only [h1, h0, show ((92 : UInt64) == 38) = false from rfl, show ((92 : UInt64) == 92) = true from rfl, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, if_true]
+          have := ih n (i + 2) (w + 1) b _ (out ++ [c]) h3 hj (by omega) (write_eq ht _ c h2 (by omega) _ w1) (by simp; omega) hb hh
           simpa [New.text] using this
       | whole =>
-        simp only [h.2.1, show ((38 : UInt64) == 38) = true from rfl, if_true]
-        have qp : (q - p).toNat = q.toNat - p.toNat := sub_nat _ _ hpq.1
-        have w2 : (w + (q - p)).toNat = out.length + (q.toNat - p.toNat) := by rw [add_nat _ _ (by omega), hw0, qp]
-        obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
-        rw [← hN]
-        have c1 := carry_eq hs (q.toNat - p.toNat) N p q w r out (by omega) hpq.2 (by omega) ht (by omega) _ w2
-        have := ih n (i + 1) (w + (q - p)) _ _ h.2.2 hj (by omega) c1 (by simp; omega)
+        simp only [hc.2.1, show ((38 : UInt64) == 38) = true from rfl, if_true, ← hN]
+        obtain ⟨c1, c2⟩ := copy p q hpq.1 hpq.2
+        have := ih n (i + 1) (w + (q - p)) b _ _ hc.2.2 hj (by omega) c1 c2 hb hh
         simpa [New.text] using this
+      | group k =>
+        obtain ⟨_, h1, h2, h3, h4, h5⟩ := hc
+        obtain ⟨g1, g2, g3, g4⟩ := hb.group (k := rd x (i + 1) - 48) hz hs hL (by omega) hpq.1 hpq.2 hon
+        rw [← hh, h3] at g3
+        rw [← hh] at g1 g2 g4
+        simp only [h1, h2, show ((92 : UInt64) == 38) = false from rfl, show ((92 : UInt64) == 92) = true from rfl, show ((1 : UInt64) == 1) = true from rfl, Bool.false_eq_true, if_false, if_true, ← hN]
+        generalize group s e h z (rd x (i + 1) - 48) p q b = g at *
+        obtain ⟨c1, c2⟩ := copy g.p g.q g4.1 g4.2
+        have := ih n (i + 2) (w + (g.q - g.p)) g.b _ _ h5 hj (by omega) c1 c2 g1 (by rw [hh, bsize, bsize, g2])
+        rw [g2] at this
+        have e1 : New.text P L p.toNat q.toNat (.group k) = piece L (g.p.toNat, g.q.toNat) := by rw [New.text, ← g3]; rfl
+        rw [List.flatMap_cons, e1, ← List.append_assoc]; exact this
     · rw [if_neg (by simp [big])]
       rw [lt64, show (274877906944 : UInt64).toNat = 2 ^ 38 from rfl] at big
-      exact .inr ⟨by simpa using big, by simp; omega⟩
-/-! ### A pattern among all patterns -/
-theorem Pats.open' {z P} (ps : List (UInt64 × Pat)) : ∀ {n b}, Pats n b ps → (z, P) ∈ ps → ∃ t pre l post, b = pre ++ (l ++ post) ∧ Code t l ∧ (∀ w, t.on w = P.build.on w) ∧ z.toNat = n + pre.length + l.length ∧
-    ∀ t' l', Code t' l' → (∀ w, t'.on w = P.build.on w) → l'.length = l.length → Pats n (pre ++ (l' ++ post)) ps := by
-  induction ps with
-  | nil => intro n b _ h; simp at h
-  | cons a ps ih =>
-    obtain ⟨y, Q⟩ := a
-    intro n b ⟨t, l, b', h1, h2, h3, h4, h5⟩ h
-    rcases List.mem_cons.1 h with h | h
-    · cases h
-      exact ⟨t, [], l, b', by simpa using h1, h2, h3, by simpa using h4, fun t' l' a1 a2 a3 => ⟨t', l', b', by simp, a1, a2, by rw [a3]; exact h4, by rw [a3]; exact h5⟩⟩
-    · obtain ⟨t', pre, l', post, a1, a2, a3, a4, a5⟩ := ih h5 h
-      exact ⟨t', l ++ pre, l', post, by rw [h1, a1]; simp, a2, a3, by rw [a4]; simp; omega, fun t2 l2 b1 b2 b3 => ⟨t, l, pre ++ (l2 ++ post), by simp, h2, h3, h4, a5 t2 l2 b1 b2 b3⟩⟩
-theorem Pats.first {z P b ps s i j e w a} (h : Pats 0 b ps) (h6 : b.length ≤ 65536) (hm : (z, P) ∈ ps) (ht : Text s i e w) (hj : j.toNat = i.toNat + a) (ha : a ≤ w.length) (hl : w.length < 2 ^ 39) :
-    Pats 0 (first s z i j e b).b ps ∧ (first s z i j e b).b.length = b.length ∧
-      match firstMatch P w a with
-      | none => (_root_.first s z i j e b).k = 0
-      | some (x, y) => (_root_.first s z i j e b).k ≠ 0 ∧ (e + 1 - (_root_.first s z i j e b).k).toNat = i.toNat + x ∧ (_root_.first s z i j e b).t.toNat = i.toNat + y ∧ a ≤ x ∧ x ≤ y ∧ y ≤ w.length := by
-  obtain ⟨t, pre, l, post, h1, h2, h3, h4, h5⟩ := h.open' ps hm
-  have len := congrArg List.length h1; simp at len
-  have hb : Held t pre post z b := ⟨⟨l, h2, h1, by simpa using h4, by omega⟩, by omega⟩
-  obtain ⟨⟨T', k1, k2⟩, k3⟩ := first_eq h3 hb ht a hj ha hl
-  obtain ⟨l', c1, c2, c3, c4⟩ := k1.code
-  have : l'.length = l.length := by omega
-  refine ⟨?_, ?_, k3⟩
-  · rw [c2]; exact h5 T' l' c1 k2 this
-  · rw [c2, h1]; simp [this]
+      exact ⟨hb, rfl, .inr ⟨by simpa using big, by simp; omega⟩⟩
 /-! ### `s` -/
 theorem firstMatch_in {P w a s t} (hw : w.length < 2 ^ 39) (ha : a ≤ w.length) (h : firstMatch P w a = some (s, t)) : a ≤ s ∧ s ≤ t ∧ t ≤ w.length := by
   have := (firstMatch_some P w a s t (by omega) ha).1 h; exact ⟨this.1, this.2.2.1.1, this.2.1⟩
 /-- `change` from place a on; `out` is what has been written, `res` what the spec says about the rest -/
 def ChangeIs (b : Buf) (ps : List (UInt64 × Pat)) (y : Bool) (out : List UInt8) (d : Done) (res : List UInt8 × Bool) : Prop :=
-  Pats 0 d.b ps ∧ d.b.length = b.length ∧ (Text d.r 0 d.e (out ++ res.1) ∨ 2 ^ 38 ≤ d.e.toNat ∧ 2 ^ 38 ≤ (out ++ res.1).length) ∧ d.y = oneIf (y || res.2)
+  Dbl d.b ps ∧ d.b.length = b.length ∧ (Text d.r 0 d.e (out ++ res.1) ∨ 2 ^ 38 ≤ d.e.toNat ∧ 2 ^ 38 ≤ (out ++ res.1).length) ∧ d.y = oneIf (y || res.2)
 theorem ChangeIs.of {b b' ps y y' out out' d res res'} (h : ChangeIs b' ps y' out' d res') (h1 : b'.length = b.length) (h2 : out' ++ res'.1 = out ++ res.1) (h3 : (y' || res'.2) = (y || res.2)) : ChangeIs b ps y out d res := by
   obtain ⟨a1, a2, a3, a4⟩ := h; exact ⟨a1, by omega, by rw [← h2]; exact a3, by rw [← h3]; exact a4⟩
 theorem take_app (L : List UInt8) (a q : Nat) (h : a ≤ q) : (L.drop a).take (q - a) ++ L.drop q = L.drop a := by
   have := List.take_append_drop (q - a) (L.drop a); rwa [List.drop_drop, Nat.add_sub_cancel' h] at this
 theorem change_eq {x s e L i j z ps} (S : Subst) (hz : (z, S.pat) ∈ ps) (hs : Text s 0 e L) (hL : L.length < 2 ^ 38) (hj : j.toNat < 2 ^ 32) (hi : j.toNat - i.toNat < x.length) (hn : NewIs x j i S.new) (n : Nat) :
-    ∀ (n' : Nat) (a : UInt64) (u : Bool) (k w : UInt64) (y : Bool) (b r : Buf) (out : List UInt8), Pats 0 b ps → b.length ≤ 65536 → a.toNat ≤ L.length → 2 * (L.length - a.toNat) + (if u then 0 else 1) < n → 2 * (L.length - a.toNat) + (if u then 0 else 1) < n' →
+    ∀ (n' : Nat) (a : UInt64) (u : Bool) (k w : UInt64) (y : Bool) (b r : Buf) (out : List UInt8), Dbl b ps → b.length ≤ 131072 → a.toNat ≤ L.length → 2 * (L.length - a.toNat) + (if u then 0 else 1) < n → 2 * (L.length - a.toNat) + (if u then 0 else 1) < n' →
       Text r 0 w out → out.length ≤ 2 ^ 38 + a.toNat →
       ChangeIs b ps y out (change n x z i j (oneIf S.all) e a (oneIf u) k (oneIf y) w b s r) (S.on L n' a.toNat u k.toNat) := by
   have hle := hs.le
@@ -175,7 +220,7 @@ theorem change_eq {x s e L i j z ps} (S : Subst) (hz : (z, S.pat) ∈ ps) (hs : 
     intro n' a u k w y b r out hp h6 ha h1 h2 ht ho
     obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n' ≠ 0 by omega)
     have hw0 : w.toNat = out.length := by have := ht.le; simpa using this.1.symm
-    obtain ⟨f1, f2, f3⟩ := hp.first (a := a.toNat) h6 hz hs (j := a) (by simp) ha (by omega)
+    obtain ⟨f1, f2, f3⟩ := hp.first (a := a.toNat) hz hs (j := a) (by simp) ha (by omega)
     obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
     rw [change, Subst.on]
     simp only [← hN]
@@ -228,40 +273,43 @@ theorem change_eq {x s e L i j z ps} (S : Subst) (hz : (z, S.pat) ∈ ps) (hs : 
       · rw [if_neg (by rw [lt64]; exact q2), if_neg q2]
         have wp : (w + (P - a)).toNat = out.length + (p - a.toNat) := by rw [add_nat _ _ (by rw [sub_nat _ _ (by omega)]; omega), sub_nat _ _ (by omega), hw0, g2]
         have t1 := carry_eq hs (p - a.toNat) N a P w r out (by omega) (by omega) (by omega) ht (by omega) _ wp
-        have t2 := putNew_eq (p := P) (q := Q) hs (by omega) (by omega) S.new (len' x) i _ _ _ hn (by omega) (by unfold len'; omega) t1 (by simp; omega)
+        have on := (firstMatch_some S.pat L a.toNat p q' (by omega) ha).1 q
+        rw [← best_build S.pat L _ a.toNat p q' rfl] at on
+        obtain ⟨t0, t3, t2⟩ := putNew_eq (p := P) (q := Q) (h := bsize m.b / 2) hs hL (by omega) hz (by rw [g2, g3]; exact on.2.2.1) S.new (len' x) i _ m.b _ _ hn (by omega) (by unfold len'; omega) t1 (by simp; omega) f1 rfl
         simp only [g2, g3] at t2
-        generalize putNew (len' x) x i j P Q (w + (P - a)) s (carry N s a P w r) = f at t2 ⊢
-        have nt : S.new.flatMap (New.text ((L.drop p).take (q' - p))) = S.newText ((L.drop p).take (q' - p)) := rfl
+        generalize putNew (len' x) x z (bsize m.b / 2) e i j P Q (w + (P - a)) m.b s (carry N s a P w r) = f at t0 t2 t3 ⊢
+        have f3 : f.b.length = b.length := t3.trans f2
+        have nt : S.new.flatMap (New.text S.pat L p q') = S.newText L p q' := rfl
         rw [nt] at t2
-        by_cases big : f.i < 274877906944
-        · rw [show (!decide (f.i < 274877906944)) = false by simp [big]]
+        by_cases big : f.e < 274877906944
+        · rw [show (!decide (f.e < 274877906944)) = false by simp [big]]
           simp only [Bool.false_eq_true, if_false]
           rw [lt64, show (274877906944 : UInt64).toNat = 2 ^ 38 from rfl] at big
           have t2 := t2.resolve_right (by omega)
-          have fl : f.i.toNat = (out ++ (L.drop a.toNat).take (p - a.toNat) ++ S.newText ((L.drop p).take (q' - p))).length := by have := t2.le; simpa using this.1.symm
+          have fl : f.e.toNat = (out ++ (L.drop a.toNat).take (p - a.toNat) ++ S.newText L p q').length := by have := t2.le; simpa using this.1.symm
           cases all : S.all with
           | true =>
             simp only [show (oneIf true == 1) = true from rfl, if_true]
-            have := ih n' Q true k f.i true m.b f.b _ f1 (by omega) (by omega) (by simp only [if_true, g3]; omega) (by simp only [if_true, g3]; omega) t2 (by omega)
+            have := ih n' Q true k f.e true f.b f.r _ t0 (by omega) (by omega) (by simp only [if_true, g3]; omega) (by simp only [if_true, g3]; omega) t2 (by omega)
             rw [g3, all] at this
-            exact this.of f2 (by simp) (by simp)
+            exact this.of f3 (by simp) (by simp)
           | false =>
             simp only [show (oneIf false == 1) = false from rfl, Bool.false_eq_true, if_false]
-            refine ⟨f1, f2, .inl ?_, by simp [oneIf]⟩
-            have := carry_eq hs (L.length - q') N Q e f.i f.b _ (by omega) (by omega) (by omega) t2 (by omega) (f.i + (e - Q)) (by rw [add_nat _ _ (by rw [sub_nat _ _ (by omega)]; omega), sub_nat _ _ (by omega), fl]; omega)
+            refine ⟨t0, f3, .inl ?_, by simp [oneIf]⟩
+            have := carry_eq hs (L.length - q') N Q e f.e f.r _ (by omega) (by omega) (by omega) t2 (by omega) (f.e + (e - Q)) (by rw [add_nat _ _ (by rw [sub_nat _ _ (by omega)]; omega), sub_nat _ _ (by omega), fl]; omega)
             rw [g3, List.take_of_length_le (l := L.drop q') (i := L.length - q') (by simp)] at this
             simpa using this
-        · rw [show (!decide (f.i < 274877906944)) = true by simp [big]]
+        · rw [show (!decide (f.e < 274877906944)) = true by simp [big]]
           simp only [if_true]
           rw [lt64, show (274877906944 : UInt64).toNat = 2 ^ 38 from rfl] at big
-          refine ⟨f1, f2, .inr ⟨by simp; omega, ?_⟩, by simp [oneIf]⟩
-          have : 2 ^ 38 ≤ (out ++ (L.drop a.toNat).take (p - a.toNat) ++ S.newText ((L.drop p).take (q' - p))).length := by
+          refine ⟨t0, f3, .inr ⟨by simp; omega, ?_⟩, by simp [oneIf]⟩
+          have : 2 ^ 38 ≤ (out ++ (L.drop a.toNat).take (p - a.toNat) ++ S.newText L p q').length := by
             rcases t2 with t2 | t2
             · have := t2.le; simp only [UInt64.toNat_zero, Nat.zero_add] at this; omega
             · exact t2.2
           simp only [List.length_append] at this ⊢; omega
 theorem apply_eq {x s e L i j z ps b r} (S : Subst) (k : UInt64) (hk : k.toNat = S.nth) (hz : (z, S.pat) ∈ ps) (hs : Text s 0 e L) (hL : L.length < 2 ^ 38) (hj : j.toNat < 2 ^ 32) (hi : j.toNat - i.toNat < x.length) (hn : NewIs x j i S.new)
-    (hp : Pats 0 b ps) (h6 : b.length ≤ 65536) (hr : Text r 0 0 []) : ChangeIs b ps false [] (change 1099511627776 x z i j (oneIf S.all) e 0 0 k 0 0 b s r) (S.apply L) := by
+    (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hr : Text r 0 0 []) : ChangeIs b ps false [] (change 1099511627776 x z i j (oneIf S.all) e 0 0 k 0 0 b s r) (S.apply L) := by
   obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
   rw [← hN, Subst.apply, ← hk]
   exact change_eq S hz hs hL hj hi hn N (2 * L.length + 2) 0 false k 0 false b r [] hp h6 (by simp) (by simp; omega) (by simp) hr (by simp)
@@ -272,8 +320,8 @@ theorem contains_first (P : Pat) (w : List UInt8) (h : w.length < 2 ^ 39) : deci
   constructor
   · intro ⟨s, j, h⟩ q; exact q s j (Nat.zero_le _) h
   · intro q; exact Classical.byContradiction fun r => q fun s t _ h => r ⟨s, t, h⟩
-theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps (some o) t a) (hp : Pats 0 b ps) (h6 : b.length ≤ 65536) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) :
-    Pats 0 (meant t a h (oneIf last) e s b).b ps ∧ (meant t a h (oneIf last) e s b).b.length = b.length ∧ (meant t a h (oneIf last) e s b).ok = oneIf (o.means L n last) := by
+theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps (some o) t a) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) :
+    Dbl (meant t a h (oneIf last) e s b).b ps ∧ (meant t a h (oneIf last) e s b).b.length = b.length ∧ (meant t a h (oneIf last) e s b).ok = oneIf (o.means L n last) := by
   match o, ho with
   | .num k, ho =>
     obtain ⟨rfl, ho1⟩ := ho
@@ -282,7 +330,7 @@ theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps 
   | .last, ho => have ho : t = 2 := ho; subst ho; exact ⟨hp, rfl, rfl⟩
   | .fits P, ho =>
     obtain ⟨rfl, ho1⟩ := ho
-    obtain ⟨f1, f2, f3⟩ := hp.first (a := 0) (j := 0) h6 ho1 hs rfl (Nat.zero_le _) hL
+    obtain ⟨f1, f2, f3⟩ := hp.first (a := 0) (j := 0) ho1 hs rfl (Nat.zero_le _) hL
     rw [meant, if_neg (by decide), if_neg (by decide)]
     refine ⟨f1, f2, ?_⟩
     simp only [Addr.means, contains_first P L hL]
@@ -291,10 +339,10 @@ theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps 
     | some xy => rw [q] at f3; simp only [beq_eq_false_iff_ne.2 f3.1]; rfl
 /-- after the command at j has been looked at: its row has a new first number, the rest of the table is as before -/
 def TurnIs (x : List UInt8) (ps : List (UInt64 × Pat)) (b : Buf) (c : Cmd) (t1 m t2 : List UInt64) (y : Turn) (a : Bool × Range) : Prop :=
-  Pats 0 y.b ps ∧ y.b.length = b.length ∧ y.ok = oneIf a.1 ∧ ∃ p', y.t = t1 ++ (p' :: m ++ t2) ∧ Row x ps c a.2 (p' :: m)
+  Dbl y.b ps ∧ y.b.length = b.length ∧ y.ok = oneIf a.1 ∧ ∃ p', y.t = t1 ++ (p' :: m ++ t2) ∧ Row x ps c a.2 (p' :: m)
 theorem num_lt {a h : UInt64} {n k : Nat} (h1 : h.toNat = n) (h2 : a.toNat = k) : (h < a ↔ n < k) ∧ (a < h ↔ k < n) ∧ (h ≤ a ↔ n ≤ k) ∧ (a ≤ h ↔ k ≤ n) ∧ (h ≠ a ↔ n ≠ k) := by
   refine ⟨by rw [lt64]; omega, by rw [lt64]; omega, by rw [UInt64.le_iff_toNat_le]; omega, by rw [UInt64.le_iff_toNat_le]; omega, by rw [ne_eq, ← UInt64.toNat_inj]; omega⟩
-theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x ps c r (p' :: m)) (hj : j.toNat = t1.length) (hlt : t1.length + 12 < 2 ^ 60) (hp : Pats 0 b ps) (h6 : b.length ≤ 65536) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) :
+theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x ps c r (p' :: m)) (hj : j.toNat = t1.length) (hlt : t1.length + 12 < 2 ^ 60) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) :
     TurnIs x ps b c t1 m t2 (chosen j h (oneIf last) e s b (t1 ++ (p' :: m ++ t2))) (c.chosen L n last r) := by
   obtain ⟨p, _, a, q, d, m', h1, h2, h3, h4, h5, h7, h8⟩ := hr
   cases h1
@@ -451,9 +499,9 @@ def End.code : End → UInt64
   | .long => 3
 /-- the state `y` of the program after the commands of a line, and what `runLine` gives; `t1` stands before these commands in the table -/
 def LineIs (x : List UInt8) (ps : List (UInt64 × Pat)) (m : Nat) (t1 t2 : List UInt64) (y : State) (a : List (Cmd × Range) × List UInt8 × Out × End) : Prop :=
-  Pats 0 y.b ps ∧ y.b.length = m ∧ (∃ t', y.t = t1 ++ t' ∧ Rows x ps a.1 t' ∧ t'.length = t2.length) ∧ y.o = a.2.2.1.o ∧ y.w = oneIf a.2.2.1.owed ∧ y.c = a.2.2.2.code ∧
+  Dbl y.b ps ∧ y.b.length = m ∧ (∃ t', y.t = t1 ++ t' ∧ Rows x ps a.1 t' ∧ t'.length = t2.length) ∧ y.o = a.2.2.1.o ∧ y.w = oneIf a.2.2.1.owed ∧ y.c = a.2.2.2.code ∧
     (y.c ≠ 3 → Text y.s 0 y.e a.2.1 ∧ a.2.1.length < 2 ^ 38 ∧ Text y.r 0 0 [])
-theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (cs : List (Cmd × Range)) : ∀ (n : Nat) (j e : UInt64) (t1 t2 : List UInt64) (b s r : Buf) (L : List UInt8) (o : Out), Rows x ps cs t2 → j.toNat = t1.length → (t1 ++ t2).length < 2 ^ 59 → cs.length < n → Pats 0 b ps → b.length ≤ 65536 →
+theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (cs : List (Cmd × Range)) : ∀ (n : Nat) (j e : UInt64) (t1 t2 : List UInt64) (b s r : Buf) (L : List UInt8) (o : Out), Rows x ps cs t2 → j.toNat = t1.length → (t1 ++ t2).length < 2 ^ 59 → cs.length < n → Dbl b ps → b.length ≤ 131072 →
     Text s 0 e L → L.length < 2 ^ 38 → Text r 0 0 [] → LineIs x ps b.length t1 t2 (commands n x j h (oneIf last) (oneIf nl) e (oneIf o.owed) b (t1 ++ t2) s r o.o) (runLine N last nl cs L o) := by
   induction cs with
   | nil =>
@@ -495,7 +543,7 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
     have j1 : ∀ k : UInt64, k.toNat ≤ 12 → (j + k).toNat = t1.length + k.toNat := fun k hk => by rw [add_nat _ _ (by omega), hj]
     have g4 : bget y.t (j + 4) = oneIf c.neg := bget_at (t1 ++ [q', a, q, d]) _ (m' ++ l2) (by rw [c4]; simp) (by rw [j1 4 (by decide)]; simp)
     -- the next commands
-    have next := fun (e : UInt64) (b s r : Buf) (L : List UInt8) (o : Out) (hb : Pats 0 b ps) (h6' : b.length = y.b.length) hs hL ht => ih n (j + 12) e (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) l2 b s r L o h4 (by rw [j1 12 (by decide)]; simp [lm]) (by simp [lm]; omega) (by simpa using hn) hb (by omega) hs hL ht
+    have next := fun (e : UInt64) (b s r : Buf) (L : List UInt8) (o : Out) (hb : Dbl b ps) (h6' : b.length = y.b.length) hs hL ht => ih n (j + 12) e (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) l2 b s r L o h4 (by rw [j1 12 (by decide)]; simp [lm]) (by simp [lm]; omega) (by simpa using hn) hb (by omega) hs hL ht
     have tt : (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) ++ l2 = y.t := by rw [c4]; simp
     rw [tt] at next
     have wrap : ∀ {y' : State} {b' : Buf} {res}, b'.length = y.b.length → LineIs x ps b'.length (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) l2 y' res → LineIs x ps b.length t1 (p' :: a :: q :: d :: oneIf c.neg :: m' ++ l2) y' ((c, r') :: res.1, res.2) := by
@@ -601,7 +649,7 @@ theorem lines_isEmpty (l : List UInt8) : (lines l).isEmpty = l.isEmpty := by
   · have := lines_ne q; cases h : lines l with | nil => exact absurd h this | cons a t => cases l with | nil => exact absurd rfl q | cons => rfl
 /-- The rest `l` of the file under work, up to e; at f the next file that is not empty; `fs`: the files from there on -/
 theorem go_eq {x ps} (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs : List (List UInt8)) (i e f h : UInt64) (N : Nat) (cs : List (Cmd × Range)) (b t s r : Buf) (o : Out), Seg x i e l → Seg x f (len x) (enc fs) → (∀ g gs, fs = g :: gs → g ≠ []) → l.length + (enc fs).length < n →
-    (l ++ fs.flatten ≠ [] → ended' = decide ((l ++ fs.flatten).getLast? = some 10)) → h.toNat = N → N + l.length + (enc fs).length < 2 ^ 40 → Rows x ps cs t → t.length < 2 ^ 50 → Pats 0 b ps → b.length ≤ 65536 → Text s 0 0 [] → Text r 0 0 [] →
+    (l ++ fs.flatten ≠ [] → ended' = decide ((l ++ fs.flatten).getLast? = some 10)) → h.toNat = N → N + l.length + (enc fs).length < 2 ^ 40 → Rows x ps cs t → t.length < 2 ^ 50 → Dbl b ps → b.length ≤ 131072 → Text s 0 0 [] → Text r 0 0 [] →
     go n x (oneIf quiet) i e f h (oneIf o.owed) b t s r o.o = (run quiet ended' cs N (lines l ++ fs.flatMap lines) o).2 ++ [(run quiet ended' cs N (lines l ++ fs.flatMap lines) o).1] := by
   induction n with
   | zero => intro l fs i e f h N cs b t s r o _ _ _ h; omega

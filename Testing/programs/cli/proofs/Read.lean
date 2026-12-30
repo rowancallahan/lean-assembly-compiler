@@ -32,7 +32,7 @@ theorem readPat_room (k : Kind) (ec f : Bool) (n : Nat) : ∀ (d s : Nat) (a p c
         simp only at h
         cases q1 : readPat k ec f n (d + 1) 2 .nothing .empty .empty l1 with
         | none => rw [q1] at h; simp at h
-        | some g1 => rw [q1] at h; have := ih _ _ _ _ _ _ _ _ h; simp only [room] at this; omega
+        | some g1 => rw [q1] at h; have := ih _ _ _ _ _ _ _ _ h; cases ec <;> simp [room] at this <;> omega
 /-- the numbers of the pattern `p` -/
 def Num (p : Pat) (l : Buf) : Prop := Code p.build l ∧ l.length + 4 = room p
 theorem Num.seq {p q lp lq b} {i : UInt64} {pre : Buf} (h : Num p lp) (h' : Num q lq) (hb : b = pre ++ lp ++ lq) (hi : i.toNat = pre.length + lp.length) (hl : b.length < 2 ^ 60) : ∃ l, Num (.seq p q) l ∧ after i b = pre ++ l := by
@@ -43,6 +43,7 @@ theorem Num.alt {p q lp lq b} {i : UInt64} {pre : Buf} (h : Num p lp) (h' : Num 
   subst hb; simp only [List.length_append] at hl
   obtain ⟨l, h1, h2, h3⟩ := Has.orElse ⟨lp, lq, h.1, h'.1, rfl, rfl, rfl⟩ hi (by omega)
   exact ⟨l, ⟨h1, by rw [h2, room]; have := h.2; have := h'.2; omega⟩, h3⟩
+theorem num_mark (n : Nat) (h : 0 < n ∧ n < 2 ^ 32) : Num (.mark n) [0, 0, 0, UInt64.ofNat (n * 256 + 48), 5] := ⟨⟨h, rfl⟩, rfl⟩
 theorem num_empty : Num .empty [6] := ⟨rfl, rfl⟩
 theorem num_nothing : Num .nothing [7] := ⟨rfl, rfl⟩
 /-- the answer of `reads`: it is as the spec says, or the pattern takes too much room -/
@@ -163,22 +164,60 @@ theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (ec f : 
       | opens =>
         obtain ⟨w1, h1, h3⟩ := hg
         rw [h1, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
-        have e1 : (bsize (after q b) + 1).toNat = (after q b).length + 1 := by rw [add_nat _ _ (by simp; omega), hSs, hSl]; rfl
-        have e2 : (bsize (after q b) + 2).toNat = (after q b).length + 1 + 1 := by rw [add_nat _ _ (by simp; omega), hSs, hSl]; rfl
-        have inner := ih m (d + 1) 2 g.to (bsize (after q b) + 1) (bsize (after q b) + 2) (D + 1) _ _ _ l1 (after q b) [7] [6] [6] (bpush (bpush (bpush (after q b) 7) 6) 6) w1 (by omega) (by omega)
-          (by rw [add_nat _ _ (by simp; omega), hd]; rfl) (by omega) num_nothing num_empty num_empty (by simp [bpush]) e1 e2 (by simp [bpush]; omega)
-        rw [show (2 : UInt64).toNat = 2 from rfl] at inner
-        show Got x e r l.length D M pre _ (match readPat k ec f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k ec f m D 0 A (.seq P C) g l)
-        cases q1 : readPat k ec f m (D + 1) 2 .nothing .empty .empty l1 with
-        | none => rw [q1] at inner; have inner : _ = _ := inner; simp only [inner, beq_self_eq_true, if_true]; exact rfl
-        | some g1 =>
-          obtain ⟨g1, l4⟩ := g1
-          rw [q1] at inner; simp only
-          rcases inner with ⟨i1, i2⟩ | ⟨i1, i2, i3, i4, lg, i5, i6⟩
-          · simp only [i1, beq_self_eq_true, if_true]
-            refine Got.big fun g' l' hr => ?_
-            have h5 := room3 _ _ _ _ _ _ _ _ hr
-            have := nA.2; have := nS.2; omega
-          · simp only [beq_eq_false_iff_ne.2 i1, Bool.false_eq_true, if_false]
-            have := ih m d 0 _ p (bsize (after q b)) D A _ g1 l4 pre la l2 lg (reads n x k.code (oneIf ec) (oneIf f) (d + 1) 2 (bsize (after q b) + 1) (bsize (after q b) + 2) g.to e (bpush (bpush (bpush (after q b) 7) 6) 6)).b i2 (by omega) (by omega) hd (by omega) nA nS i5 (by rw [i6, hS]) hp hSs (by omega)
-            exact this.mono (by omega)
+        show Got x e r l.length D M pre _ (match readPat k ec f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k ec f m D 0 A (.seq P C) (if ec then .seq (.mark (l1.length + 1)) g else g) l)
+        cases ec with
+        | false =>
+          rw [if_pos (by decide)]
+          simp only [Bool.false_eq_true, if_false]
+          have e1 : (bsize (after q b) + 1).toNat = (after q b).length + 1 := by rw [add_nat _ _ (by simp; omega), hSs, hSl]; rfl
+          have e2 : (bsize (after q b) + 2).toNat = (after q b).length + 1 + 1 := by rw [add_nat _ _ (by simp; omega), hSs, hSl]; rfl
+          have inner := ih m (d + 1) 2 g.to (bsize (after q b) + 1) (bsize (after q b) + 2) (D + 1) _ _ _ l1 (after q b) [7] [6] [6] (bpush (bpush (bpush (after q b) 7) 6) 6) w1 (by omega) (by omega)
+            (by rw [add_nat _ _ (by simp; omega), hd]; rfl) (by omega) num_nothing num_empty num_empty (by simp [bpush]) e1 e2 (by simp [bpush]; omega)
+          rw [show (2 : UInt64).toNat = 2 from rfl] at inner
+          cases q1 : readPat k false f m (D + 1) 2 .nothing .empty .empty l1 with
+          | none => rw [q1] at inner; have inner : _ = _ := inner; simp only [inner, beq_self_eq_true, if_true]; exact rfl
+          | some g1 =>
+            obtain ⟨g1, l4⟩ := g1
+            rw [q1] at inner; simp only
+            rcases inner with ⟨i1, i2⟩ | ⟨i1, i2, i3, i4, lg, i5, i6⟩
+            · simp only [i1, beq_self_eq_true, if_true]
+              refine Got.big fun g' l' hr => ?_
+              have h5 := room3 _ _ _ _ _ _ _ _ hr
+              have := nA.2; have := nS.2; omega
+            · simp only [beq_eq_false_iff_ne.2 i1, Bool.false_eq_true, if_false]
+              have := ih m d 0 _ p (bsize (after q b)) D A _ g1 l4 pre la l2 lg (reads n x k.code (oneIf false) (oneIf f) (d + 1) 2 (bsize (after q b) + 1) (bsize (after q b) + 2) g.to e (bpush (bpush (bpush (after q b) 7) 6) 6)).b i2 (by omega) (by omega) hd (by omega) nA nS i5 (by rw [i6, hS]) hp hSs (by omega)
+              exact this.mono (by omega)
+        | true =>
+          rw [if_neg (by decide)]
+          simp only [if_true]
+          have w1s := w1.seg.le
+          have h64 : ((l1.length + 1) * 256 + 48) < 2 ^ 64 := by omega
+          have tag : (e - g.to) * 256 + 304 = UInt64.ofNat ((l1.length + 1) * 256 + 48) := by
+            rw [← UInt64.toNat_inj, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h64, add_nat _ _ (by rw [UInt64.toNat_mul, w1.seg.size]; simp; omega), UInt64.toNat_mul, w1.seg.size]; simp; omega
+          have nM := num_mark (l1.length + 1) (by omega)
+          rw [tag, show small (UInt64.ofNat ((l1.length + 1) * 256 + 48)) 5 (after q b) = after q b ++ [0, 0, 0, UInt64.ofNat ((l1.length + 1) * 256 + 48), 5] by simp [small, bpush]]
+          generalize hT : UInt64.ofNat ((l1.length + 1) * 256 + 48) = T at *
+          have aL : (after q b ++ [0, 0, 0, T, 5]).length = (after q b).length + 5 := by simp
+          have e0 : (bsize (after q b) + 5).toNat = (after q b).length + 5 := by rw [add_nat _ _ (by simp; omega), hSs, hSl]; rfl
+          have e1 : (bsize (after q b) + 6).toNat = (after q b ++ [0, 0, 0, T, 5]).length + 1 := by rw [add_nat _ _ (by simp; omega), hSs, aL, hSl]; rfl
+          have e2 : (bsize (after q b) + 7).toNat = (after q b ++ [0, 0, 0, T, 5]).length + 1 + 1 := by rw [add_nat _ _ (by simp; omega), hSs, aL, hSl]; rfl
+          have inner := ih m (d + 1) 2 g.to (bsize (after q b) + 6) (bsize (after q b) + 7) (D + 1) _ _ _ l1 (after q b ++ [0, 0, 0, T, 5]) [7] [6] [6] (bpush (bpush (bpush (after q b ++ [0, 0, 0, T, 5]) 7) 6) 6) w1 (by omega) (by omega)
+            (by rw [add_nat _ _ (by simp; omega), hd]; rfl) (by omega) num_nothing num_empty num_empty (by simp [bpush]) e1 e2 (by simp [bpush]; omega)
+          rw [show (2 : UInt64).toNat = 2 from rfl] at inner
+          cases q1 : readPat k true f m (D + 1) 2 .nothing .empty .empty l1 with
+          | none => rw [q1] at inner; have inner : _ = _ := inner; simp only [inner, beq_self_eq_true, if_true]; exact rfl
+          | some g1 =>
+            obtain ⟨g1, l4⟩ := g1
+            rw [q1] at inner; simp only
+            rcases inner with ⟨i1, i2⟩ | ⟨i1, i2, i3, i4, lg, i5, i6⟩
+            · simp only [i1, beq_self_eq_true, if_true]
+              refine Got.big fun g' l' hr => ?_
+              have h5 := room3 _ _ _ _ _ _ _ _ hr
+              have := nA.2; have := nS.2; simp only [room] at h5 this; omega
+            · simp only [beq_eq_false_iff_ne.2 i1, Bool.false_eq_true, if_false]
+              generalize reads n x k.code (oneIf true) (oneIf f) (d + 1) 2 (bsize (after q b) + 6) (bsize (after q b) + 7) g.to e (bpush (bpush (bpush (after q b ++ [0, 0, 0, T, 5]) 7) 6) 6) = u at *
+              have ul := congrArg List.length i6; rw [List.length_append, aL] at ul
+              obtain ⟨lm, m1, m2⟩ := nM.seq i5 i6 (by rw [e0]; simp) (by omega)
+              have ml : (after (bsize (after q b) + 5) u.b).length = u.b.length + 4 := by simp [after, bpush]
+              have := ih m d 0 _ p (bsize (after q b)) D A _ (.seq (.mark (l1.length + 1)) g1) l4 pre la l2 lm (after (bsize (after q b) + 5) u.b) i2 (by omega) (by omega) hd (by omega) nA nS m1 (by rw [m2, hS]) hp hSs (by omega)
+              exact this.mono (by omega)

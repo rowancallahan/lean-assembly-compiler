@@ -38,7 +38,7 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have finish : ∀ (y : Table) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf (has 110 l)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 y.b y.t bnew bnew []) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf (has 110 l)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew []) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
             | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run (has 110 l) (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false⟩).2 ++
@@ -60,8 +60,14 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
             have nf := nextFile_eq fs (len' x) (argsEnd x) hfiles hfs
             have nl := nf.le
             have a2 := hfiles.le; have a3 : (enc fs).length = (fs.flatMap fun f => size4 f.length ++ f).length := rfl
+            have yb : (bsize y.b).toNat = y.b.length := size_at _ (by omega)
+            obtain ⟨N, hN⟩ : ∃ N, N = 65536 := ⟨_, rfl⟩
+            have two : dup 65536 0 (bsize y.b) y.b = y.b ++ y.b := by
+              have := dup_eq y.b N [] [] 0 (bsize y.b) rfl (by simpa using yb) (by omega) (by simp; omega)
+              rw [← hN]; simpa using this
+            rw [two]
             have e0 : Text bnew 0 0 [] := text_of (r := []) rfl rfl (by simp [bnew])
-            have := go_eq (has 110 l) (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ y.b y.t bnew bnew ⟨[], false⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) y5 (by omega) e0 e0
+            have := go_eq (has 110 l) (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0
             rw [r1] at this
             simpa [lines_nil, oneIf] using this
     cases q : has 101 l

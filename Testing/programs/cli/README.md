@@ -49,7 +49,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | `%s %c %d %i %%`, escapes | full | no widths, no `%b %x %o`; a mistake gives no output at all, the real one prints what comes before it; numbers below 2^40, `010` is refused |
-| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q =` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
+| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q =` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
 | `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n` | full | |
 | `tail` | `-n -c`, also `+N` | full | no `-f` |
@@ -74,7 +74,11 @@ For all: options come before the operands, `--` ends them; if an option is given
 
 ### `sed`
 * **What a script means:** [proofs/SedSpec.lean](proofs/SedSpec.lean), 250 lines of short definitions: the first half reads a script, the second runs it (`Subst.on` is `s`, `Cmd.chosen` says for which lines a command is, `runLine` and `run` do the rest). `firstMatch_some` and `firstMatch_none` in [proofs/Reading.lean](proofs/Reading.lean) say that `s` takes the first match and the longest one that begins there.
-* **Not there, status 1:** groups in the new text (`\1` to `\9`: POSIX has them, this is the largest gap), `{ }`, `a b c D G h H i l n N P r t w x y`, comments, an empty pattern for "the last one", `-i -s -z -f`, GNU's `1~2`, `/a/I`, `addr,+N`.
+* **Groups:** `\1` to `\9` in the new text are what the first to ninth `( )` of the pattern matched. The rule is the one of POSIX, in 50 lines at the start of [proofs/Groups.lean](proofs/Groups.lean): a pattern is a row of parts; the first part is as long as possible, then the second, and so on; of `p|q`, `p` counts if it can match; `p{2,3}` and `p*` are one part of the row and a row of rounds inside; the last round that a group took part in counts. `longest_right` says that a place is the longest possible one. A group that took no part gives nothing; a number without its group is refused.
+  * **Other than GNU:** `echo bb | sed -E 's/((.|..))b?/<\1>/'` gives `<bb>` here (the first part takes all it can), GNU sed 4.9 gives `<b>`. In ordinary scripts there is no difference: the fuzzer compares those with GNU itself. For random patterns with groups in groups it asks a small model of the rule in Python and prints how often GNU differs: in 1 to 5 % of them.
+  * **Time:** a second and third look at the match only, for the parts that contain the group. 1 MB of text: `s/\([a-z]*\) \([a-z]*\)/\2 \1/` 1.9 s, with `g` 8 s. A repetition with a group in it costs the square of the length: `s/\(.\)*/\1/` on one line of 4000 letters 10 s. `\(.*\)` does not. Measured, not proved.
+  * Not as a part of a pattern (`\(a\)\1`), see above.
+* **Not there, status 1:** `{ }`, `a b c D G h H i l n N P r t w x y`, comments, an empty pattern for "the last one", `-i -s -z -f`, GNU's `1~2`, `/a/I`, `addr,+N`.
 * `\n \t \a \f \r \v` stand for one byte in patterns and new text. Another letter or digit behind a backslash in the new text is refused, and so are `\c \d \o \x` in a pattern. A pattern may stand between any two signs that are no letter, digit, blank or backslash; that sign behind a backslash is refused if it means something in patterns (`s|a\|b|x|`: GNU sed 4.9 takes a plain `|` there, for `s.a\.b.x.` any character).
 * **Limits:** all patterns of a script together at most 65536 numbers (`room`), else status 1; a line that gets 2^38 bytes long ends it with status 4. A wrong script gives status 1 and no output. The launcher takes at most 1 MB of input.
 * A file without a newline at its end gets one if another file follows; GNU leaves it away if nothing is printed after it.

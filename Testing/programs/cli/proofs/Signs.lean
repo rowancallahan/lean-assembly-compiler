@@ -100,9 +100,9 @@ theorem wordy_eq (c : Option UInt8) : wordy c = inWord c := by
   have : ∀ c : UInt8, (wordByte c.toUInt64 == 1) = wordC c := allBytes (by decide)
   cases c with | none => rfl | some c => exact this c
 /-- the bits of a place depend only on four answers -/
-theorem place_is (k : UInt64) (H : Bool → Bool → Bool → Bool → Bool)
+theorem place_is (k : UInt64) (H : Bool → Bool → Bool → Bool → Bool) (hk : k < 256)
     (h : ∀ a b p q : Bool, ((if a then 1 else 0) + (if b then 2 else 0) + (if p == q then 32 else if !p then 20 else 24) + (if !p then 64 else 0) + (if !q then 128 else 0) &&& k == (0 : UInt64)) = !H a b p q) :
-    IsPlace (fun a b => H a.isNone b.isNone (inWord a) (inWord b)) [0, 0, 0, k, 5] := ⟨k, rfl, fun a b => by show _ = !H a.isNone b.isNone (inWord a) (inWord b); rw [← wordy_eq a, ← wordy_eq b]; exact h _ _ _ _⟩
+    IsPlace (fun a b => H a.isNone b.isNone (inWord a) (inWord b)) [0, 0, 0, k, 5] := ⟨k, rfl, hk, fun a b => by show _ = !H a.isNone b.isNone (inWord a) (inWord b); rw [← wordy_eq a, ← wordy_eq b]; exact h _ _ _ _⟩
 theorem at_is {x e l r n} (ec f : Bool) (k j : UInt64) (hk : k ≠ 1) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) (H) (hp : IsPlace H [0, 0, 0, k, 5]) : Atom1 x ec f e r n { t := 10, a := k, c := 0, to := j } (.place H) l :=
   ⟨by simp, fun q => hk q.2, hn, rfl, fun b _ => ⟨_, j, _, rfl, hj, h, hp, rfl, by simp [small, bpush]⟩⟩
 theorem bracket_is {x e l r n} (ec f neg : Bool) (j : UInt64) (h : Within x j e l r) (hn : l.length < n) :
@@ -229,8 +229,8 @@ theorem set_none (s : Bytewise) (l : List UInt8) : set' false s l = some (.one (
 theorem fine_place : IsPlace (fun a b => !inWord a && inWord b) [0, 0, 0, 4, 5] ∧ IsPlace (fun a b => inWord a && !inWord b) [0, 0, 0, 8, 5] ∧ IsPlace (fun a b => inWord a != inWord b) [0, 0, 0, 16, 5] ∧
     IsPlace (fun a b => inWord a == inWord b) [0, 0, 0, 32, 5] ∧ IsPlace (fun a _ => a.isNone) [0, 0, 0, 1, 5] ∧ IsPlace (fun _ b => b.isNone) [0, 0, 0, 2, 5] ∧
     IsPlace (fun a _ => !inWord a) [0, 0, 0, 64, 5] ∧ IsPlace (fun _ b => !inWord b) [0, 0, 0, 128, 5] :=
-  ⟨place_is 4 (fun _ _ p q => !p && q) (by decide), place_is 8 (fun _ _ p q => p && !q) (by decide), place_is 16 (fun _ _ p q => p != q) (by decide), place_is 32 (fun _ _ p q => p == q) (by decide),
-   place_is 1 (fun a _ _ _ => a) (by decide), place_is 2 (fun _ b _ _ => b) (by decide), place_is 64 (fun _ _ p _ => !p) (by decide), place_is 128 (fun _ _ _ q => !q) (by decide)⟩
+  ⟨place_is 4 (fun _ _ p q => !p && q) (by decide) (by decide), place_is 8 (fun _ _ p q => p && !q) (by decide) (by decide), place_is 16 (fun _ _ p q => p != q) (by decide) (by decide), place_is 32 (fun _ _ p q => p == q) (by decide) (by decide),
+   place_is 1 (fun a _ _ _ => a) (by decide) (by decide), place_is 2 (fun _ b _ _ => b) (by decide) (by decide), place_is 64 (fun _ _ p _ => !p) (by decide) (by decide), place_is 128 (fun _ _ _ q => !q) (by decide) (by decide)⟩
 /-- behind the backslash at i; the text `c :: l` starts at i + 1 -/
 theorem escape_eq {x i e r n l} (ec f : Bool) (k : Kind) (hk : k ≠ .plain) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e (92 :: l) r) (hn : (92 :: l).length ≤ n) :
     SignIs x ec f e r n (sign x k.code (oneIf ec) d s i e) (escape k ec f D s.toNat l) := by

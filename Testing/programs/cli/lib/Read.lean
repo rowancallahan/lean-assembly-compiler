@@ -171,9 +171,13 @@ def reads : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → U
       reads n x k w f d 2 h (h + 1) g.to e (bpush (bpush b 6) 6) else
     let h : UInt64 := bsize b
     if g.t == 2 then
-      let r := reads n x k w f (d + 1) 2 (h + 1) (h + 2) g.to e (bpush (bpush (bpush b 7) 6) 6)
+      if w == 0 then
+        let r := reads n x k w f (d + 1) 2 (h + 1) (h + 2) g.to e (bpush (bpush (bpush b 7) 6) 6)
+        let j := r.i
+        if j == 0 then { b := r.b, i := 0 } else reads n x k w f d 0 p h j e r.b else
+      let r := reads n x k w f (d + 1) 2 (h + 6) (h + 7) g.to e (bpush (bpush (bpush (small ((e - g.to) * 256 + 304) 5 b) 7) 6) 6)
       let j := r.i
-      if j == 0 then { b := r.b, i := 0 } else reads n x k w f d 0 p h j e r.b else
+      if j == 0 then { b := r.b, i := 0 } else reads n x k w f d 0 p h j e (after (h + 5) r.b) else
     let r := atom x w f g.t g.a g.c g.to e b
     let j := r.i
     if j == 0 then { b := r.b, i := 0 } else reads n x k w f d (if g.t == 10 && g.a == 1 then 1 else 0) p h j e r.b

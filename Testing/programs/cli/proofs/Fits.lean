@@ -1,11 +1,12 @@
 -- uses: Seg
 /-! ## What a pattern is, and what it fits -/
-/-- A pattern. `set`: one byte. `place`: no byte; `h` looks at the byte before and the byte behind it, if there are any. `rep p lo hi`: lo to hi times, `none` is no upper end. -/
+/-- A pattern. `set`: one byte. `place`: no byte; `h` looks at the byte before and the byte behind it, if there are any. `rep p lo hi`: lo to hi times, `none` is no upper end. `mark`: the empty text; it only says that a group follows. -/
 inductive Pat where
   | nothing
   | empty
   | set (s : UInt8 → Bool)
   | place (h : Option UInt8 → Option UInt8 → Bool)
+  | mark (n : Nat)
   | seq (p q : Pat)
   | alt (p q : Pat)
   | rep (p : Pat) (lo : Nat) (hi : Option Nat)
@@ -19,6 +20,7 @@ def Fits : Pat → List UInt8 → List UInt8 → List UInt8 → Prop
   | .empty, _, m, _ => m = []
   | .set s, _, m, _ => ∃ c, m = [c] ∧ s c = true
   | .place h, a, m, b => m = [] ∧ h a.getLast? b.head? = true
+  | .mark _, _, m, _ => m = []
   | .seq p q, a, m, b => ∃ k l, m = k ++ l ∧ Fits p a k (l ++ b) ∧ Fits q (a ++ k) l b
   | .alt p q, a, m, b => Fits p a m b ∨ Fits q a m b
   | .rep p lo hi, a, m, b => ∃ n, lo ≤ n ∧ (∀ h, hi = some h → n ≤ h) ∧ Times (Fits p) n a m b
@@ -83,6 +85,7 @@ inductive St where
   | empty
   | set (s : UInt8 → Bool)
   | place (h : Option UInt8 → Option UInt8 → Bool)
+  | mark (n : Nat)
   | seq (u : Bool) (f : UInt64) (p q : St)
   | alt (p q : St)
   | star (f : UInt64) (p : St)
@@ -93,6 +96,7 @@ def St.on (w : List UInt8) : St → Rel
   | .empty => fun i j => i = j
   | .set s => fun i j => j = i + 1 ∧ ∃ c, w[i]? = some c ∧ s c = true
   | .place h => fun i j => i = j ∧ h (before w i) w[i]? = true
+  | .mark _ => fun i j => i = j
   | .seq _ _ p q => Then (p.on w) (q.on w)
   | .alt p q => fun i j => p.on w i j ∨ q.on w i j
   | .star _ p => Star (p.on w)
@@ -102,6 +106,7 @@ theorem St.upto (w : List UInt8) (t : St) : Upto (t.on w) := by
   | empty => intro i j h; exact Nat.le_of_eq h
   | set s => intro i j h; have := h.1; omega
   | place h => intro i j q; exact Nat.le_of_eq q.1
+  | mark n => intro i j h; exact Nat.le_of_eq h
   | seq u f p q hp hq => rintro i j ⟨t, h1, h2⟩; exact Nat.le_trans (hp _ _ h1) (hq _ _ h2)
   | alt p q hp hq => rintro i j (h | h); exact hp _ _ h; exact hq _ _ h
   | star f p hp => exact Star.upto hp
@@ -116,6 +121,7 @@ def St.pass (c a b : Option UInt8) : UInt64 → St → Res
   | _, .empty => ⟨.empty, true, 0, 0⟩
   | k, .set s => ⟨.set s, false, if c.any s then k else 0, if c.any s then k else 0⟩
   | _, .place h => ⟨.place h, h a b, 0, 0⟩
+  | _, .mark n => ⟨.mark n, true, 0, 0⟩
   | k, .seq u f p q =>
     let r := p.pass c a b k
     let s := q.pass c a b (larger f (if u then k else 0))
@@ -190,6 +196,7 @@ theorem pass_right (w : List UInt8) (c : UInt8) (i : Nat) (hc : w[i]? = some c) 
   induction t with
   | nothing => intro E k _ _; exact ⟨trivial, by simp [St.pass, St.on], none _ (fun _ _ h => h) E⟩
   | empty => intro E k _ _; exact ⟨trivial, by simp [St.pass, St.on], none _ (fun l h1 h2 => by simp only [St.on] at h2; omega) E⟩
+  | mark n => intro E k _ _; exact ⟨trivial, by simp [St.pass, St.on], none _ (fun l h1 h2 => by simp only [St.on] at h2; omega) E⟩
   | place h => intro E k _ _; exact ⟨trivial, by simp [St.pass, St.on], none _ (fun l h1 h2 => by have := h2.1; omega) E⟩
   | set s =>
     intro E k _ hk; refine ⟨trivial, by simp [St.pass, St.on], ?_⟩
@@ -273,6 +280,7 @@ def Pat.build : Pat → St
   | .empty => .empty
   | .set s => .set s
   | .place h => .place h
+  | .mark n => .mark n
   | .seq p q => .seq false 0 p.build q.build
   | .alt p q => .alt p.build q.build
   | .rep p lo hi => p.build.rounds lo hi
@@ -361,6 +369,7 @@ theorem build_on (w : List UInt8) (p : Pat) : ∀ i j, On w (Fits p) i j ↔ j �
   induction p with
   | nothing => exact fun i j => ⟨fun h => h.2.2.elim, fun h => h.2.elim⟩
   | empty => exact on_empty w
+  | mark n => exact on_empty w
   | set s =>
     intro i j; constructor
     · rintro ⟨h1, h2, c, h3, h4⟩

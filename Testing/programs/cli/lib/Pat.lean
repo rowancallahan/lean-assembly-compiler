@@ -1,6 +1,7 @@
 -- a pattern as numbers in a buffer; every node stands behind its parts, and its last number says what it is:
 --   0 0 0 byte 0 | w0 w1 w2 w3 1: a set of bytes, one bit each | nul fin len 2: one after the other, len is the length of the second | 0 0 len 3: one or the other
 --   | 0 fin 4: any number of times | 0 0 0 mask 5: a place, one bit for each kind (`here`) | 6: the empty text | 7: nothing
+-- A place with the mask 256 n + 48 is everywhere (32 or 16 of `here` always holds): the mark n in front of a group, for lib/Groups
 -- `nul` and `fin` change while a line is read. A mark stands for the place where a match began, 0 for none; the largest one counts.
 structure Run where
   b : Buf

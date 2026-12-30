@@ -163,13 +163,13 @@ def readPat (k : Kind) (esc fold : Bool) : Nat → Nat → Nat → Pat → Pat �
     | some (.hat, l) => readPat k esc fold n d 1 a (.seq p c) .atStart l
     | some (.opens, l) => match readPat k esc fold n (d + 1) 2 .nothing .empty .empty l with
       | none => none
-      | some (g, l) => readPat k esc fold n d 0 a (.seq p c) g l
+      | some (g, l') => readPat k esc fold n d 0 a (.seq p c) (if esc then .seq (.mark (l.length + 1)) g else g) l'
 /-- the pattern of a text; `none` if it is wrong -/
 def patternOf (k : Kind) (fold : Bool) (l : List UInt8) (esc : Bool := false) : Option Pat := (readPat k esc fold (l.length + 1) 0 2 .nothing .empty .empty l).map (·.1)
 /-- how much room a pattern takes when its repetitions are written out -/
 def room : Pat → Nat
   | .nothing | .empty => 5
-  | .set _ | .place _ => 9
+  | .set _ | .place _ | .mark _ => 9
   | .seq p q | .alt p q => room p + room q
   | .rep p lo none => lo * room p + room p + 3
   | .rep p _ (some 0) => room p + 10

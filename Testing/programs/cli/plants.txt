@@ -29,6 +29,15 @@ sed | tools/sed.lean | if i1 == e && !(f < len x) then 1 else 0 | if i1 == e the
 sed | tools/sed.lean | if last == 1 && j == e then 0 else 1 | 1
 sed | tools/sed.lean | put (if w == 1 then put o 10 else o) 0 | put o 0
 sed | tools/sed.lean | if k != 0 || q.c == 0 then | if q.c == 0 then
+sed | lib/Groups.lean | let f := larger u.fin y | let f := u.fin
+sed | lib/Groups.lean | let y : UInt64 := if u.fin == 0 then 0 else l + 2 | let y : UInt64 := if u.fin == 0 then 0 else l + 1
+sed | lib/Groups.lean | larger u.fin (if u.nul == 1 then o else 0) | larger u.fin 0
+sed | lib/Groups.lean | if k == 0 then walk n s e h v (z - 4) 0 i j p q r.b else | if k != 0 then walk n s e h v (z - 4) 0 i j p q r.b else
+sed | lib/Groups.lean | if t == 5 && bget b (z - 2) / 256 < v then | if t == 5 && bget b (z - 2) / 256 ≤ v then
+sed | lib/Groups.lean | walk n s e h v z 0 k j p1 q1 f.b | walk n s e h v z 0 k j p q f.b
+sed | lib/Groups.lean | if 4 < t then { b := b, k := i + 1 } else | if 4 < t then { b := b, k := i + 2 } else
+sed | tools/sed.lean | if 65536 < h || groupsThere (len' x) x h j e r.b == 0 then | if 65536 < h then
+sed | tools/sed.lean | (dup 65536 0 (bsize r.b) r.b) | r.b
 diff | tools/diff.lean | if k == d then 0 else bget t (o + k) | bget t (o + k)
 diff | tools/diff.lean | if u == 0 then c else if u + 1 < c then c else u + 1 | if u == 0 then c else u + 1
 diff | tools/diff.lean | if d < 2000 then rows | if d < 20 then rows

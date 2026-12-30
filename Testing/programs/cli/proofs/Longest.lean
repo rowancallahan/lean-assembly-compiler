@@ -9,6 +9,7 @@ theorem pass_live (w : List UInt8) (c : UInt8) (i : Nat) (hc : w[i]? = some c) (
   induction t with
   | nothing => intro E k _ _ l j u _ _ _ h; exact h.elim
   | empty => intro E k _ _ l j u h1 h2 _ h; have h : l = j := h; omega
+  | mark n => intro E k _ _ l j u h1 h2 _ h; have h : l = j := h; omega
   | place h => intro E k _ _ l j u h1 h2 _ h; have := h.1; omega
   | set s =>
     intro E k _ hk l j u h1 h2 h3 h
@@ -54,13 +55,13 @@ def mark (n l : Nat) : UInt64 := UInt64.ofNat (n + 1 - l)
 /-- `l` is still to be read; `j` is the place, `k` and `t` belong to the best match so far (k = 0: none) -/
 def St.far (n : Nat) : List UInt8 → Nat → Res → UInt64 → Nat → St × UInt64 × Nat
   | l, j, r, k, t =>
-    let g := larger r.f (if r.u then mark n j else 0)
+    let g := larger r.f (if r.u then _root_.mark n j else 0)
     let better := g != 0 && decide (k ≤ g)
     let t := if better then j else t
     let k := if better then g else k
     match l with
     | [] => (r.t, k, t)
-    | c :: l => if r.live < k ∧ mark n j < k then (r.t, k, t) else St.far n l (j + 1) (r.t.pass (some c) (some c) l.head? (mark n j)) k t
+    | c :: l => if r.live < k ∧ _root_.mark n j < k then (r.t, k, t) else St.far n l (j + 1) (r.t.pass (some c) (some c) l.head? (_root_.mark n j)) k t
 /-- from place a of the text w on -/
 def St.first (t : St) (w : List UInt8) (a : Nat) : St × UInt64 × Nat := let r := t.pass none (before w a) w[a]? 0; St.far w.length (w.drop a) a ⟨r.t, r.u, 0, 0⟩ 0 0
 /-- what is known before place i is looked at -/
@@ -195,6 +196,33 @@ theorem first_right (w : List UInt8) (T : St) (a : Nat) (hn : w.length < 2 ^ 60)
   have up := St.upto w T
   exact far_right w T a hn (w.drop a) a _ 0 0 rfl ha (Nat.le_refl _) (pass_on _ _ _ _ _ _) a1 a2 (Is.zero.congr fun u => ⟨False.elim, fun ⟨l, h1, h2, _⟩ => by have := h2.1; omega⟩)
     (fun s t' h1 h2 => by omega) ⟨fun _ s' t' h1 h2 h3 => by have := up _ _ h3; omega, fun h => absurd rfl h⟩
+/-- the pattern without the marks of a run -/
+def St.clean : St → St
+  | .seq _ _ p q => .seq false 0 p.clean q.clean
+  | .alt p q => .alt p.clean q.clean
+  | .star _ p => .star 0 p.clean
+  | t => t
+theorem clean_on (w : List UInt8) (t : St) : t.clean.on w = t.on w := by
+  induction t with
+  | seq u f p q hp hq => simp only [St.clean, St.on, hp, hq]
+  | alt p q hp hq => simp only [St.clean, St.on, hp, hq]
+  | star f p hp => simp only [St.clean, St.on, hp]
+  | _ => rfl
+theorem clean_pass (c a b : Option UInt8) (t : St) : ∀ k, (t.pass c a b k).t.clean = t.clean := by
+  induction t with
+  | seq u f p q hp hq => intro k; simp only [St.pass, St.clean, hp, hq]
+  | alt p q hp hq => intro k; simp only [St.pass, St.clean, hp, hq]
+  | star f p hp => intro k; simp only [St.pass, St.clean, hp]
+  | _ => intro k; rfl
+theorem clean_far (n : Nat) (l : List UInt8) : ∀ j r k t, (St.far n l j r k t).1.clean = r.t.clean := by
+  induction l with
+  | nil => intro j r k t; rfl
+  | cons c l ih =>
+    intro j r k t
+    have : ∀ k' t', (if r.live < k' ∧ _root_.mark n j < k' then (r.t, k', t') else St.far n l (j + 1) (r.t.pass (some c) (some c) l.head? (_root_.mark n j)) k' t').1.clean = r.t.clean := by
+      intro k' t'; split; rfl; rw [ih, clean_pass]
+    rw [St.far]; exact this _ _
+theorem first_clean (w : List UInt8) (T : St) (a : Nat) : (T.first w a).1.clean = T.clean := by rw [St.first]; exact (clean_far _ _ _ _ _ _).trans (clean_pass _ _ _ _ _)
 theorem first_on (w v : List UInt8) (T : St) (a : Nat) : (T.first v a).1.on w = T.on w := by rw [St.first, far_on, pass_on]
 /-- The first match of `p` in `w` from place a on, and the longest one that begins there: from which place to which. `firstMatch_some` and `firstMatch_none` say that it is that -/
 def firstMatch (p : Pat) (w : List UInt8) (a : Nat) : Option (Nat × Nat) :=

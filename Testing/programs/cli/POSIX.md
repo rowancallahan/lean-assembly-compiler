@@ -40,7 +40,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `patch` | yes | normal and unified, one file, result to stdout (`-o -`); a piece must fit exactly |
 | `pathchk` |  | -p: checks the characters and lengths only |
 | `printf` | yes | %s %d %i %c %%, escapes; no widths |
-| `sed` | yes | several commands d p q = s, patterns in s and in addresses, files; no groups in the new text, no { }, no hold space |
+| `sed` | yes | several commands d p q = s, patterns in s and in addresses, files; no \1 in a pattern, no { }, no hold space |
 | `sort` | yes | whole lines, -r -u |
 | `strings` | yes | -n |
 | `tail` | yes | -n, -c, also from the start (`+`); no -f |

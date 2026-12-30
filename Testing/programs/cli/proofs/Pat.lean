@@ -7,12 +7,13 @@ def IsSet (s : UInt8 → Bool) (l : List UInt64) : Prop :=
 def wordy (c : Option UInt8) : Bool := match c with | some c => wordByte c.toUInt64 == 1 | none => false
 def bits (a b : Option UInt8) : UInt64 :=
   (if a.isNone then 1 else 0) + (if b.isNone then 2 else 0) + (if wordy a == wordy b then 32 else if !wordy a then 20 else 24) + (if !wordy a then 64 else 0) + (if !wordy b then 128 else 0)
-def IsPlace (h : Option UInt8 → Option UInt8 → Bool) (l : List UInt64) : Prop := ∃ k, l = [0, 0, 0, k, 5] ∧ ∀ a b, (bits a b &&& k == 0) = !h a b
+def IsPlace (h : Option UInt8 → Option UInt8 → Bool) (l : List UInt64) : Prop := ∃ k, l = [0, 0, 0, k, 5] ∧ k < 256 ∧ ∀ a b, (bits a b &&& k == 0) = !h a b
 def Code : St → List UInt64 → Prop
   | .nothing, l => l = [7]
   | .empty, l => l = [6]
   | .set s, l => IsSet s l
   | .place h, l => IsPlace h l
+  | .mark n, l => (0 < n ∧ n < 2 ^ 32) ∧ l = [0, 0, 0, UInt64.ofNat (n * 256 + 48), 5]
   | .seq u f p q, l => ∃ lp lq k, l = lp ++ (lq ++ [if u then 1 else 0, f, k, 2]) ∧ k.toNat = lq.length ∧ Code p lp ∧ Code q lq
   | .alt p q, l => ∃ lp lq k, l = lp ++ (lq ++ [0, 0, k, 3]) ∧ k.toNat = lq.length ∧ Code p lp ∧ Code q lq
   | .star f p, l => ∃ lp, l = lp ++ [0, f, 4] ∧ Code p lp
@@ -61,6 +62,18 @@ theorem fits_byte {s l} (h : IsSet s l) (b pre post : Buf) (e t : UInt64) (c : O
       rw [if_pos (by rw [lt64]; simp; omega), h1, h c]; exact bit _
 theorem kind_at {b : Buf} (pre l : Buf) (k : UInt64) (post : Buf) (e : UInt64) (hb : b = pre ++ (l ++ [k] ++ post)) (he : e.toNat = pre.length + (l ++ [k]).length) : bget b (e - 1) = k := by
   simp at he; exact bget_at (pre ++ l) _ post (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega)
+/-- a mark holds everywhere -/
+theorem bits_mark (a b : Option UInt8) (n : Nat) (hn : n < 2 ^ 32) : (bits a b &&& UInt64.ofNat (n * 256 + 48) == 0) = false := by
+  have h : ∀ x y z u w : Bool, ((if x then 1 else 0) + (if y then 2 else 0) + (if z then 32 else if u then 20 else 24) + (if u then 64 else 0) + (if w then 128 else 0) : UInt64).toNat < 256 ∧
+      ((if x then 1 else 0) + (if y then 2 else 0) + (if z then 32 else if u then 20 else 24) + (if u then 64 else 0) + (if w then 128 else 0) : UInt64).toNat &&& 48 ≠ 0 := by decide
+  obtain ⟨h1, h2⟩ := h a.isNone b.isNone (wordy a == wordy b) (!wordy a) (!wordy b)
+  rw [beq_eq_false_iff_ne, ne_eq, ← UInt64.toNat_inj, UInt64.toNat_and, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+  intro q
+  have q' : (bits a b).toNat &&& (n * 256 + 48) = 0 := q
+  have := congrArg (· % 256) q'
+  simp only [show (256 : Nat) = 2 ^ 8 from rfl, Nat.and_mod_two_pow] at this
+  rw [show (n * 2 ^ 8 + 48) % 2 ^ 8 = 48 by omega, Nat.mod_eq_of_lt (show (bits a b).toNat < 2 ^ 8 from h1)] at this
+  exact h2 this
 theorem pass_eq (c a a' : Option UInt8) (t : St) : ∀ (n : Nat) (l pre post b : Buf) (e k : UInt64), Code t l → b = pre ++ (l ++ post) → e.toNat = pre.length + l.length → b.length < 2 ^ 60 → l.length ≤ n →
     ∃ l', Code (t.pass c a a' k).t l' ∧ l'.length = l.length ∧ (pass n e k (codeOf c) (bits a a') b).b = pre ++ (l' ++ post) ∧
       (pass n e k (codeOf c) (bits a a') b).nul = (if (t.pass c a a' k).u then 1 else 0) ∧ (pass n e k (codeOf c) (bits a a') b).fin = (t.pass c a a' k).f ∧ (pass n e k (codeOf c) (bits a a') b).live = (t.pass c a a' k).live := by
@@ -81,14 +94,23 @@ theorem pass_eq (c a a' : Option UInt8) (t : St) : ∀ (n : Nat) (l pre post b :
     obtain ⟨h1, h2⟩ := fits_byte h b pre post e _ c hb he hl rfl
     refine ⟨l, h, rfl, ?_⟩; simp only [pass, h1, h2, if_true, St.pass]; exact ⟨hb, rfl, trivial, trivial⟩
   | place h =>
-    rintro n l pre post b e k ⟨m, rfl, hm⟩ hb he hl hn
+    rintro n l pre post b e k ⟨m, rfl, hm', hm⟩ hb he hl hn
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
     have h1 := kind_at pre [0, 0, 0, m] 5 post e hb he
     have h2 : bget b (e - 2) = m := bget_at (pre ++ [0, 0, 0]) _ (5 :: post) (by simp [hb]) (by simp at he; rw [sub_nat _ _ (by simp; omega)]; simp; omega)
-    refine ⟨_, ⟨m, rfl, hm⟩, rfl, ?_⟩; simp only [pass, h1, h2, St.pass]
+    refine ⟨_, ⟨m, rfl, hm', hm⟩, rfl, ?_⟩; simp only [pass, h1, h2, St.pass]
     refine ⟨hb, ?_, rfl, rfl⟩
     show (if bits a a' &&& m == 0 then (0 : UInt64) else 1) = _
     exact nul_place _ _ (hm a a')
+  | mark i =>
+    rintro n l pre post b e k ⟨hi, rfl⟩ hb he hl hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
+    have h1 := kind_at pre [0, 0, 0, UInt64.ofNat (i * 256 + 48)] 5 post e hb he
+    have h2 : bget b (e - 2) = UInt64.ofNat (i * 256 + 48) := bget_at (pre ++ [0, 0, 0]) _ (5 :: post) (by simp [hb]) (by simp at he; rw [sub_nat _ _ (by simp; omega)]; simp; omega)
+    refine ⟨_, ⟨hi, rfl⟩, rfl, ?_⟩; simp only [pass, h1, h2, St.pass]
+    refine ⟨hb, ?_, rfl, rfl⟩
+    show (if bits a a' &&& _ == 0 then (0 : UInt64) else 1) = _
+    rw [bits_mark a a' i hi.2]; rfl
   | seq u f p q hp hq =>
     rintro n l pre post b e k ⟨lp, lq, j, rfl, hj, cp, cq⟩ hb he hl hn
     simp only [List.length_append, List.length_cons, List.length_nil] at he hn
