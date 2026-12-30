@@ -44,16 +44,17 @@ structure Fits (n : Nat) (D : Disk) (V : Vol) : Prop where
   end' : ∀ c, ok V c → first V c + V.per ≤ n
   room : V.data ≤ n
   per : 0 < V.per
+  copies : le (D 0) 16 1 ≠ 0
 theorem Fits.of {n D V} (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = true) : Fits n D V := by
   unfold sound at hs; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hs
   obtain ⟨⟨⟨⟨a, b⟩, _⟩, _⟩, _⟩ := hs
   unfold vol at hV; dsimp only at hV; split at hV
   case isFalse => simp at hV
-  rename_i q; obtain ⟨-, -, -, -, p, d, -⟩ := q
+  rename_i q; obtain ⟨-, -, -, -, p, d, c0⟩ := q
   unfold total at a
   have pp : 0 < le (D 0) 13 1 := by simp at p; omega
   injection hV with hV; subst hV; dsimp only at b ⊢
-  refine ⟨hD, by dsimp only; omega, rfl, ?_, fun c h => ?_, by dsimp only; omega, pp⟩
+  refine ⟨hD, by dsimp only; omega, rfl, ?_, fun c h => ?_, by dsimp only; omega, pp, c0⟩
   · exact Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_right _ _)
   · obtain ⟨h1, h2⟩ := h; unfold first; dsimp only at h2 ⊢; replace h2 := Nat.lt_of_lt_of_le h2 (Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _))
     have h3 : c - 2 + 1 ≤ (le (D 0) 32 4 - (le (D 0) 14 2 + le (D 0) 16 1 * le (D 0) 36 4)) / le (D 0) 13 1 := by omega
