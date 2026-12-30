@@ -140,8 +140,10 @@ def lift (x : Except Reason α) : M α := match x with | .ok a => pure a | .erro
 def look (l : List (Bytes × α)) (k : Bytes) : Option α := (l.find? (·.1 = k)).map (·.2)
 /-- a new key goes to the end -/
 def store (l : List (Bytes × α)) (k : Bytes) (a : α) : List (Bytes × α) := if l.any (·.1 = k) then l.map (fun e => if e.1 = k then (k, a) else e) else l ++ [(k, a)]
+/-- a name is a variable or an array, not both -/
 def getVar (x : Bytes) : M Val := do
   let s ← get
+  if (look s.arrays x).isSome then stop .program else
   if x = txt "NF" then return .num s.fields.length else return (look s.vars x).getD .none
 def textOf (x : String) : M Bytes := return (← getVar (txt x)).text
 def joined (sep : Bytes) : List Bytes → Bytes
@@ -162,7 +164,7 @@ def setVar (x : Bytes) (a : Val) : M Unit := do
   if x = txt "NF" then
     let n ← lift (a.toNum false)
     if n < 0 ∨ maxFields < n then stop .field else rebuild (resize (← get).fields n.natAbs)
-  else modify fun s => { s with vars := store s.vars x a }
+  else if (look (← get).arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x a }
 def getField (n : Int) : M Val := do
   let s ← get
   if n < 0 then stop .field else if n = 0 then return s.line else return (s.fields[n.natAbs - 1]?).getD (.field [])
@@ -170,8 +172,10 @@ def setField (n : Int) (a : Val) : M Unit := do
   if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine a.text else
   let fs := (← get).fields
   rebuild ((resize fs (max fs.length n.natAbs)).set (n.natAbs - 1) a)
-def getArray (a : Bytes) : M (List (Bytes × Val)) := return (look (← get).arrays a).getD []
-def setArray (a : Bytes) (l : List (Bytes × Val)) : M Unit := modify fun s => { s with arrays := store s.arrays a l }
+def getArray (a : Bytes) : M (List (Bytes × Val)) := do
+  let s ← get
+  if (look s.vars a).isSome ∨ a = txt "NF" then stop .program else return (look s.arrays a).getD []
+def setArray (a : Bytes) (l : List (Bytes × Val)) : M Unit := do discard (getArray a); modify fun s => { s with arrays := store s.arrays a l }
 def put' (o : Bytes) : M Unit := modify fun s => { s with out := s.out ++ o }
 /-- what stands on the left of an `=` -/
 inductive Left where
@@ -407,26 +411,33 @@ def runAll (n : Nat) (rs : List Rule) (files : List (Bytes × Bytes)) : M Unit :
 def firstVars : List (Bytes × Val) := [(txt "NR", .num 0), (txt "FNR", .num 0), (txt "FS", .str (txt " ")), (txt "OFS", .str (txt " ")), (txt "ORS", .str [10]), (txt "SUBSEP", .str [28]), (txt "FILENAME", .none),
   (txt "RSTART", .num 0), (txt "RLENGTH", .num 0), (txt "CONVFMT", .str (txt "%.6g")), (txt "OFMT", .str (txt "%.6g"))]
 /-- `-v NAME=TEXT`, in the order in which they stand -/
-def given (arrays : List Bytes) : List (UInt8 × Bytes) → List (Bytes × Val) → Option (List (Bytes × Val))
+def given : List (UInt8 × Bytes) → List (Bytes × Val) → Option (List (Bytes × Val))
   | [], vs => some vs
   | (c, a) :: l, vs =>
-    if c = 70 then (quoted false (a.length + 1) a).bind fun r => given arrays l (store vs (txt "FS") (.str r.1)) else
+    if c = 70 then (quoted false (a.length + 1) a).bind fun r => given l (store vs (txt "FS") (.str r.1)) else
     let x := a.takeWhile (· ≠ 61); let r := a.dropWhile (· ≠ 61)
-    if x = [] ∨ r = [] ∨ !x.all nameChar ∨ (x.head?.map isDigit).getD true ∨ missing.any (txt · = x) ∨ keywords.any (txt · = x) ∨ functions.any (txt · = x) ∨ x = txt "NF" ∨ arrays.contains x then none else
-    (quoted false r.length r.tail).bind fun r => given arrays l (store vs x (.field r.1))
+    if x = [] ∨ r = [] ∨ !x.all nameChar ∨ (x.head?.map isDigit).getD true ∨ missing.any (txt · = x) ∨ keywords.any (txt · = x) ∨ functions.any (txt · = x) ∨ x = txt "NF" then none else
+    (quoted false r.length r.tail).bind fun r => given l (store vs x (.field r.1))
 /-- more steps in one another than this stop the run; no real run gets there -/
 def maxSteps : Nat := 2 ^ 40
+/-- what a tool with `-- status: reason` answers; `reason`: `out` says why it stopped and goes to stderr -/
+structure Answer where
+  status : UInt8
+  reason : Bool
+  out : Bytes
+/-- the bytes of the program: the text, 1 for a reason, the status -/
+def Answer.bytes (a : Answer) : Bytes := a.out ++ [if a.reason then 1 else 0, a.status]
 /-- `awk [-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]`; the operands behind the program are the names of the files. Status 2 and only the reason if the run stops -/
-def spec (args files : List Bytes) (inp : Bytes) : UInt8 × Bytes :=
-  let wrong := fun (r : Reason) => ((2 : UInt8), txt "awk: " ++ r.text ++ [10])
+def spec (args files : List Bytes) (inp : Bytes) : Answer :=
+  let wrong := fun (r : Reason) => Answer.mk 2 true (txt "awk: " ++ r.text ++ [10])
   match options [] [70, 118] [] args with
   | some (l, p :: names) => match program p with
     | none => wrong .program
-    | some p => match given p.arrays l firstVars with
+    | some p => match given l firstVars with
       | none => wrong .program
       | some vs =>
-        let start : Awk := ⟨vs, p.arrays.map (·, []), .field [], [], [], [], 0⟩
-        match (runAll maxSteps p.rules (if files = [] then [([], inp)] else names.zip files)).run start with
+        let start : Awk := ⟨vs, [], .field [], [], [], [], 0⟩
+        match (runAll maxSteps p (if files = [] then [([], inp)] else names.zip files)).run start with
         | .error r => wrong r
-        | .ok (_, s) => (s.status.toUInt8, s.out)
+        | .ok (_, s) => ⟨s.status.toUInt8, false, s.out⟩
   | _ => wrong .program

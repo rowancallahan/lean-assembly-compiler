@@ -1,5 +1,18 @@
 # `awk`: the plan, and how far it is
-**2026-12-30: step 1 is done.** The specification stands in [proofs/AwkRead.lean](proofs/AwkRead.lean) (numbers, words, trees) and [proofs/AwkSpec.lean](proofs/AwkSpec.lean) (values, state, running a program). It runs, and it was compared with three real awks. There is no program yet and no theorem.
+**Step 1 is done:** a specification that runs, compared with three real awks. There is no program yet and no theorem.
+
+## Map of the specification
+**Read these 110 lines first; they carry the meaning:** `eval` (60 lines: what each expression gives) and `exec` (45 lines: what each statement does), both in [proofs/AwkSpec.lean](proofs/AwkSpec.lean).
+
+| Where | Lines | What | Read it? |
+|---|---|---|---|
+| [AwkTree.lean](proofs/AwkTree.lean), numbers | 90 | `compute`: the six operations and when they stop; `textNum`: the number at the start of a text; the reasons | `compute` yes, the rest if a number looks wrong |
+| AwkTree.lean, trees | 65 | `Expr`, `Stmt`, `When`: what a program is made of | yes, as the list of words for `eval` and `exec` |
+| [AwkSpec.lean](proofs/AwkSpec.lean), values and texts | 125 | `compareVals` (number or text?), `splitBy` (fields), `replaceFrom` (`sub`, `gsub`), `formatted` (`printf`) | `compareVals`; the others one by one when needed |
+| AwkSpec.lean, state | 70 | variables, arrays, fields; what happens to `$0` when a field changes | `setField`, `setVar` |
+| AwkSpec.lean, expressions and statements | 155 | **`eval`, `exec`** | **yes** |
+| AwkSpec.lean, rules | 80 | which rule runs when, files, `BEGIN`, `END`, the options | `applies`, `runAll`, `spec` |
+| [AwkRead.lean](proofs/AwkRead.lean) | 360 | only how text is read: words, backslashes, which sign binds tighter | no: no meaning in it, and a mistake here shows in the comparison with the real awks. The table of levels above `exprAt` is worth a look |
 
 `awk [-F SEP] [-v NAME=VALUE ..] 'PROGRAM' [FILE ..]`: for each line, split it into fields and run the rules that fit.
 
@@ -22,7 +35,7 @@ Decided for now (the owner may choose otherwise): **whole numbers only, from -2^
 
 `int(7 / 2)`, `int("3.9")` and `printf "%d", "3.9"` are allowed: 3, exactly. So a number never comes out wrong without a word, but averages and prices do not work. A field `3.14` can be printed and compared as a text, not calculated with.
 
-Two other ways stay open: fractions with a fixed number of decimals, or true floating point with a proof of its own. Only the first part of AwkRead.lean (`calc`, `textNum`, `intText`) knows what a number is.
+Two other ways stay open: fractions with a fixed number of decimals, or true floating point with a proof of its own. Only the first part of AwkTree.lean (`compute`, `textNum`, `intText`) knows what a number is.
 
 ## Specification
 1. Text to words, words to a syntax tree (`inductive Expr`, `inductive Stmt`). The hard corners are fixed here: `/` as division or pattern, values side by side, `a = b ~ c`, `print a > b` (refused), newlines as `;`.
@@ -35,6 +48,7 @@ Two other ways stay open: fractions with a fixed number of decimals, or true flo
 mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them say counts.
 * `substr(s, -1, 3)`: a start below 1 counts as 1, as in gawk and original-awk. (Counting the places before the text, as the words of POSIX may be read, would give one letter.)
 * A field that is not there is an empty text, no number: `$5 == 0` is false. A variable that was never set is both.
+* A name that is used as a variable and as an array stops the run when it gets there; the real ones refuse the program at the start.
 * `a + b = 1` is wrong, `a && b = 1` is not. `(x) = 1` is wrong.
 * `print length / 2` divides (mawk begins a pattern there).
 * A backslash before another letter (`"\q"`), `\x41`, `0x10` and `**` are refused: the answers differ.

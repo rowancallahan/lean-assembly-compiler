@@ -4,7 +4,8 @@
    The input block: with count=1 the number of arguments in one byte; every argument and a 0 byte; then, for each of the last `files` arguments (-1: all of them, and `-` if there is
    none), which are file names (`-` is stdin) and are in the first part only with names=1, its length in 4 bytes, high one first, and its bytes; then stdin (stdin=1).
    files=-2: the files are the operands, without the first one if none of the option letters in the first word of `rest` was given; the second word is getopt's list of the options.
-   Exit status: status=1: the first output byte, which is not printed; 2: the last one; else 0, or `empty` if the output is empty.
+   Exit status: status=1: the first output byte, which is not printed; 2: the last one; 3: the last one, and if the byte before it is 1, the output is the reason why the program stopped
+   and goes to stderr (0: to stdout); else 0, or `empty` if the output is empty.
    2: this file cannot start the code (too much input, no such file), 3: the code stopped (memory, capacity).
    cc -O2 -DTABLE_FILE='"x.inc"' cli_x86.c -o tool */
 #define _GNU_SOURCE
@@ -77,7 +78,10 @@ int main(int argc, char **argv) {
         : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
     if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
     const int FIRST = STATUS == 1, code1 = !STATUS ? rsi ? 0 : EMPTY : rsi < 1 ? 0 : out[FIRST ? 0 : rsi - 1];
-    if (STATUS && rsi < 1) return die("no status byte");
-    if (fwrite(out + FIRST, 1, rsi - !!STATUS, stdout) != (size_t)(rsi - !!STATUS) || fclose(stdout)) return die("write failed");
+    const long extra = STATUS == 3 ? 2 : !!STATUS;
+    if (rsi < extra) return die("no status byte");
+    if (STATUS == 3 && out[rsi - 2] > 1) return die("neither a result nor a reason");
+    FILE *to = STATUS == 3 && out[rsi - 2] ? stderr : stdout;
+    if (fwrite(out + FIRST, 1, rsi - extra, to) != (size_t)(rsi - extra) || fclose(to)) return die("write failed");
     return code1;
 }

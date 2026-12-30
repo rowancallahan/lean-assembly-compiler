@@ -12,7 +12,7 @@ one() { set -euo pipefail; t=$1; f=$H/tools/$t.lean; s=$O/w/$t.lean; rm -f "$O/w
   "$O/w/nanorun" "$V/B2.bin" "$s" "$O/w/$t.rv" 1024 2> "$O/w/$t.log" || true
   [ -s "$O/w/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/w/$t.log")"; exit 1; }
   "$O/w/nanorun" "$O/w/jx86.bin" "$O/w/$t.rv" "$O/w/$t.x86" 1024 2> "$O/w/$t.xlog"; [ -s "$O/w/$t.x86" ]
-  F=$(opt files 0); S=; case $F in after*) S=${F#after }; F=-2;; esac; L=$(opt status no); L=${L/first/1}; L=${L/last/2}; yes() { grep -c "^-- $1: $2" "$f" || true; }
+  F=$(opt files 0); S=; case $F in after*) S=${F#after }; F=-2;; esac; L=$(opt status no); L=${L/first/1}; L=${L/last/2}; L=${L/reason/3}; yes() { grep -c "^-- $1: $2" "$f" || true; }
   echo "T($t, \"$O/w/$t.x86\", $(yes stdin yes), $(opt empty 0), ${F/all/-1}, ${L/no/0}, $(yes args count), $(yes names yes), \"$S\")" > "$O/w/$t.inc"
   cc -O2 -DTABLE_FILE="\"$O/w/$t.inc\"" "$H/cli_x86.c" -o "$O/$t"
   echo "$t: $(stat -c %s "$O/w/$t.x86") bytes of code"; }

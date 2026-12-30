@@ -63,7 +63,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `uuencode` | `-m` | full | stdin only, the mode is always 644 |
 | `wc` | `-l -w -c -m` | full | stdin only, `-m` is `-c` |
 
-For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read; no messages, only the exit status (a missing file: status 2 from the launcher).
+For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read; no messages, only the exit status (a missing file: status 2 from the launcher; a tool that must say why it stopped has `-- status: reason`: its last byte is the status and the byte before it says 1 if the output is a reason, which the launcher then writes to stderr, or 0; both bytes are part of the theorem; so far only `awk` will use it).
 
 ### Patterns (`grep`; the pieces `lib/Pat`, `lib/Read` are for `sed` and `awk` too)
 * **What a pattern is and what it fits:** `Pat` and `Fits` in [proofs/Fits.lean](proofs/Fits.lean), 30 lines. **How a text is read as one:** `sign'` and `readPat` in [proofs/Reading.lean](proofs/Reading.lean): basic and extended ones of POSIX, and from GNU `\|`, `\+`, `\?`, `\w \W \s \S`, `\< \> \b \B`, `{,N}`.
