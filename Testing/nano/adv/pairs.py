@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""pairs.py [OUT.tsv [FEATURE]] : every feature of nano with every other one in one program, in 7 ways, and a TABLE: how many of the pair's programs Lean takes and how many nano.  A pair with 0 of nano's is a hole of the kind "a built list and `Bool` in one program are refused", which no other set shows.
-Ways: one def after the other; each calling the other from its middle; each written into the middle of the other; both in one structure's fields and arms; the pair in a namespace or section.
+"""pairs.py [OUT.tsv [FEATURE]] : every feature of nano with every other one in one program, in 8 ways, and a TABLE: how many of the pair's programs Lean takes and how many nano.  A pair with 0 of nano's is a hole of the kind "a built list and `Bool` in one program are refused", which no other set shows.
+Ways: one def after the other; each calling the other from its middle; each written into the middle of the other; both in one structure's fields and arms; the pair in a namespace or section; the later one's declarations right in front of the earlier one's (a structure behind a def).
 Prints the pairs where nano takes none, and the features that nano does not take alone.  FEATURE: only pairs with it.  As lexgen.py: 0 wrong values, 0 wrong accepts.  After prep.sh.  A new form of nano: one line in FEATS, then this."""
 import collections, itertools, os, random, re, sys
 from multiprocessing import Pool
@@ -55,7 +55,8 @@ def make(f, g):
     P.append(a[0] + fA + b[0] + gB + f"def g{HD}fA a b i * 3 + fB b a i\n" + M)
     P.append(b[0] + gB + a[0] + f"def g{HD}" + a[1].replace("{}", "(fB a b i)") + "\n" + M); P.append(a[0] + fA + b[0] + f"def g{HD}" + b[1].replace("{}", "(fA a b i)") + "\n" + M)
     P.append(a[0] + b[0] + f"def g{HD}" + a[1].replace("{}", par(b[1].replace("{}", S))) + "\n" + M); P.append(a[0] + b[0] + f"def g{HD}" + b[1].replace("{}", par(a[1].replace("{}", S))) + "\n" + M)
-    P.append("namespace Nn7\n" + P[0] + "end Nn7\n"); P.append("section\n" + b[0] + a[0] + gB + fA + "end\n" + f"def g{HD}if fA a b i < fB a b i then fB b b i else fA a a i\n" + M); return P
+    P.append("namespace Nn7\n" + P[0] + "end Nn7\n"); P.append("section\n" + b[0] + a[0] + gB + fA + "end\n" + f"def g{HD}if fA a b i < fB a b i then fB b b i else fA a a i\n" + M)
+    P.append(b[0] + a[0] + gB + fA + f"def g{HD}fA a b i ^^^ fB b a i\n" + M); return P
 if __name__ == "__main__":
     os.makedirs(W, exist_ok=True); only = sys.argv[2:3]; L = []
     for f, g in itertools.combinations_with_replacement(FEATS, 2):
@@ -70,7 +71,7 @@ if __name__ == "__main__":
     for i in X[:10]: print("  WRONG", L[i][0], repr(T[i]), "nano", N[i][:3], "Lean", R[i] and R[i][:3])
     al = [f[0] for f in FEATS if not Z.get((f[0], f[0]), [1, 1, 1])[2]]
     print("nano takes none of these alone:", al); H = [k for k, z in Z.items() if z[1] and not z[2] and not set(k) & set(al)]; print(len(Z), "pairs;", len(H), "with no accepted program though both features are taken alone:"); [print("  0", k, Z[k]) for k in H]
-    ways = collections.Counter(); [ways.update([j % 7]) for j, (n, r) in enumerate(zip(N, R)) if n is None and r not in (None, "slow")]; print("refused though right, by way:", dict(sorted(ways.items())))
+    ways = collections.Counter(); [ways.update([j % 8]) for j, (n, r) in enumerate(zip(N, R)) if n is None and r not in (None, "slow")]; print("refused though right, by way:", dict(sorted(ways.items())))
     if sys.argv[1:2]:
         F = [f[0] for f in FEATS]
         with open(sys.argv[1], "w") as o:
