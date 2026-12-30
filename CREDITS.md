@@ -21,3 +21,5 @@ Read, not copied: Smoosh, a formal semantics of the POSIX shell, https://github.
 Idea only: asm_extern, https://github.com/kim-em/asm_extern, Apache-2.0, Lean FRO, joins machine code to Lean and proves it with a tactic that executes blocks symbolically (`asm_exec`). `walk` in `proofs/Pieces.lean` does the same in a small way for our own instructions. We know of it by description; none of its code was read here or copied.
 
 The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its own credits.
+
+The sandbox: `sandbox/ring.S` is new, after the pattern of nano's `Testing/programs/drivers/box.c` at cdec48c6 (Apache-2.0 there, the owner of both repositories): places in the supervisor's page, order of the switches, stubs. No text was copied. `boxtables`, `boxgates` and `fat` are read from nano's worktree when it is built.
