@@ -21,5 +21,7 @@ python3 "$H/plant.py" "$O/plant"
 python3 "$H/building/rules.py" "$B/check" "$O/built" 900 "$SEED" | tail -1
 "$B/bldcode" "$O/built/list" > "$O/built.out"; [ "$(grep -c DIFFERENT "$O/built.out" || true)" = 0 ]; [ "$(grep -c 'rewritten$' "$O/built.out")" -gt 300 ]; echo "building, code = rules, word for word: $(wc -l < "$O/built.out") programs"
 python3 "$H/building/machine.py" "$O/free" "$O/built" 600 "$SEED"
+python3 "$H/building/pairs.py" "$B/check" "$O/free" "$O/pairs"          # each form with each older feature
+if [ "$(uname -m)" = x86_64 ] && command -v qemu-aarch64 aarch64-linux-gnu-gcc > /dev/null; then python3 "$H/building/targets.py" "$O/free" "$O/pairs" 300 "$SEED"; else echo "SKIP targets.py: needs an x86-64 host, qemu-aarch64 and aarch64-linux-gnu-gcc"; fi
 python3 "$H/building/bldplant.py" "$O/bldplant"
 echo "lists: OK"
