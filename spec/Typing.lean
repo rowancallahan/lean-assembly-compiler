@@ -60,6 +60,12 @@ def meaning (l : Layout) (ws : List Word) : Meaning :=
   | none => .badRight
   | some (_, []) => .badName
   | some (k, w :: ws) => if name w then .runs k w ws else .badName
+/-- the words of a line: what stands between spaces; `w`: the letters of the word that has begun -/
+def words : List UInt8 → Word → List Word
+  | [], w => if w = [] then [] else [w]
+  | c :: l, w => if c = 32 then (if w = [] then words l [] else w :: words l []) else words l (w ++ [c])
+/-- **what a line means** -/
+def line (l : Layout) (text : List UInt8) : Meaning := meaning l (words text [])
 /-- where a partition lies, as an old partition table (MBR) in block 0 of the disk says -/
 def table (b : Block) (k : Nat) : Space :=
   let n := fun i => (b.getD i 0).toNat + 256 * (b.getD (i + 1) 0).toNat + 65536 * (b.getD (i + 2) 0).toNat + 16777216 * (b.getD (i + 3) 0).toNat

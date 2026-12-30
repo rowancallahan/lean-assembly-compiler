@@ -14,8 +14,9 @@ class Progs where
   sys : ∀ (x : List UInt8), sem 0 x = Sys.m x
   tables : ∀ (x : List UInt8), sem 4 x = Box.m x
   gates : ∀ (x : List UInt8), sem 5 x = Gat.m x
+  words : ∀ (x : List UInt8), sem 2 x = Words.m x
 /-- there are such programs: nothing here contradicts itself -/
-theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, fun k x => if k = 0 then Sys.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else [], fun _ => if_pos rfl, fun _ => (if_neg (by decide)).trans (if_pos rfl), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))⟩⟩
+theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, fun k x => if k = 0 then Sys.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else if k = 2 then Words.m x else [], fun _ => if_pos rfl, fun _ => (if_neg (by decide)).trans (if_pos rfl), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)))⟩⟩
 def WORK : Nat := 2164260864
 /-- program `k` was started with `c`, on `n` bytes, its output goes to `o`; it is back with `c'`. If it says that all went well (0), then its output lies in its place, and that of the others than `sys` fits into theirs, 16 MiB (that the one of `sys` fits into its 2 MiB is proved: `m_short`), and nothing else has changed but its own place to work, from WORK up to the memory of `sys`. If not, nothing is said: the base stops then -/
 def Ran [P : Progs] (k n o : Nat) (c c' : Cpu) : Prop := c'.reg 7 = 0 → (k ≠ 0 → (P.sem k (slice c.mem Code.W n)).length ≤ 16777216) ∧ (c'.reg 6 = UInt64.ofNat (P.sem k (slice c.mem Code.W n)).length) ∧ (∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = write c.mem o (P.sem k (slice c.mem Code.W n)) i)
