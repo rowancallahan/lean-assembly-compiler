@@ -118,7 +118,7 @@ theorem live_append (P : List Nat) (c : Nat) : ((places V (P ++ [c])).map (row D
 theorem Walk.look (Vw : View x n D V) (per : V.per ≤ 128) {b : Buf} {L P T : List Nat} {c : Nat} {fs G Z Q} (W : Walk D V b L (some ⟨P, c :: T, fs⟩) G Z Q) {p e : UInt64}
     (hr : ∀ i r, ((places V [c]).map (row D))[i]? = some r → r.length = 32 ∧ At x (p.toNat + 32 * i) r) (he : e.toNat = p.toNat + 32 * ((places V [c]).map (row D)).length) (e40 : e.toNat < 2 ^ 40) :
     let b' := if bget b 13 == 1 then b else Change.ents 4096 x (Change.tAB x) p e b
-    Bad b' ∨ ∃ fs' Z', Walk D V b' L (some ⟨P ++ [c], T, fs'⟩) G Z' Q := by
+    Bad b' ∨ ((∃ fs' Z', Walk D V b' L (some ⟨P ++ [c], T, fs'⟩) G Z' Q) ∧ Else b b' [13, 43]) := by
   obtain ⟨ne, fl, e13⟩ := W.front _ rfl; dsimp only at ne fl e13
   have pt : P ++ [c] ++ T = P ++ c :: T := by simp
   have ds : ∀ fs', dirs (some ⟨P ++ [c], T, fs'⟩) G = dirs (some ⟨P, c :: T, fs⟩) G := fun fs' => by simp [dirs]
@@ -147,7 +147,7 @@ theorem Walk.look (Vw : View x n D V) (per : V.per ≤ 128) {b : Buf} {L P T : L
       have cnt : ∀ d, (L ++ used (some ⟨P ++ [c], T, fs ++ f⟩) ++ G.flatten ++ (Z ++ S)).count d = ((L ++ used (some ⟨P, c :: T, fs⟩) ++ G.flatten ++ Z) ++ (f.flatten ++ S)).count d := fun d => by
         rw [us, us0, List.flatten_append]; simp only [List.count_append]; omega
       have k : ∀ i < 64, i ≠ 13 → i ≠ 43 → nb (Change.ents 4096 x (Change.tAB x) p e b) i = nb b i := fun i hi h h' => F.other.2 i hi (by simp [h, h'])
-      refine ⟨fs ++ f, Z ++ S, ⟨F3.long, fun d hd => ?_⟩, by rw [k 9 (by decide) (by decide) (by decide)]; exact W.top, by rw [k 4 (by decide) (by decide) (by decide)]; exact W.per, ?_, fun d m => ?_, ?_, ?_, fun d m => ?_, W.full, fun f' h => ?_, ?_, ?_⟩
+      refine ⟨⟨fs ++ f, Z ++ S, ⟨F3.long, fun d hd => ?_⟩, by rw [k 9 (by decide) (by decide) (by decide)]; exact W.top, by rw [k 4 (by decide) (by decide) (by decide)]; exact W.per, ?_, fun d m => ?_, ?_, ?_, fun d m => ?_, W.full, fun f' h => ?_, ?_, ?_⟩, F.other⟩
       · rw [F3.mark d hd]
         have m1 : d ∈ L ++ used (some ⟨P ++ [c], T, fs ++ f⟩) ++ G.flatten ↔ d ∈ f.flatten ∨ d ∈ L ++ used (some ⟨P, c :: T, fs⟩) ++ G.flatten := by
           rw [us, us0, List.flatten_append]; simp only [List.mem_append]; grind
@@ -177,7 +177,7 @@ theorem Walk.look (Vw : View x n D V) (per : V.per ≤ 128) {b : Buf} {L P T : L
   · rw [if_neg al] at e13; rw [if_pos (by rw [e13]; rfl)]; right
     have en : ends D V (P ++ [c]) = ends D V P := by rw [ends_append, if_neg al, List.append_nil]
     have us : used (some ⟨P ++ [c], T, fs⟩) = used (some ⟨P, c :: T, fs⟩) := by unfold used; dsimp only; rw [pt]
-    refine ⟨fs, Z, by rw [us]; exact W.marks, W.top, W.per, by rw [us]; exact W.once, by rw [us]; exact W.okay, ?_, by rw [bg]; exact W.kin, W.low, W.full, fun f' h => ?_, by rw [ds]; exact W.chain, W.small⟩
+    refine ⟨⟨fs, Z, by rw [us]; exact W.marks, W.top, W.per, by rw [us]; exact W.once, by rw [us]; exact W.okay, ?_, by rw [bg]; exact W.kin, W.low, W.full, fun f' h => ?_, by rw [ds]; exact W.chain, W.small⟩, .refl _ _⟩
     · have := W.owed; unfold found Desk.subs at this ⊢; dsimp only at this ⊢; rw [en]; exact this
     · injection h with h; subst h; dsimp only; refine ⟨by simp, by rw [en]; exact fl, ?_⟩
       rw [e13, live_append]; simp only [Bool.not_eq_true] at al; rw [al]; rfl
@@ -221,18 +221,18 @@ attribute [local irreducible] Change.ents
 /-- **All clusters that were read are looked at** -/
 theorem seen_walk (Vw : View x n D V) (per : V.per ≤ 128) {list : List Nat} (C : Came x D V list) (m : Nat) : ∀ (i : UInt64) (rest : List Nat) (b : Buf) (L : List Nat) (o : Option Desk) (G : List (List Nat)) (Z Q : List Nat),
     rest = list.drop i.toNat → i.toNat + rest.length = list.length → rest.length ≤ m → Walk D V b L o G Z Q → rest = waits o ++ G.flatMap flagged →
-    Bad (Change.seen m x (Change.tAB x) i (512 * Change.g x 4) b) ∨ ∃ L' o' Z' Q', Walk D V (Change.seen m x (Change.tAB x) i (512 * Change.g x 4) b) L' o' [] Z' Q' ∧ waits o' = [] := by
+    Bad (Change.seen m x (Change.tAB x) i (512 * Change.g x 4) b) ∨ ((∃ L' o' Z' Q', Walk D V (Change.seen m x (Change.tAB x) i (512 * Change.g x 4) b) L' o' [] Z' Q' ∧ waits o' = []) ∧ Else b (Change.seen m x (Change.tAB x) i (512 * Change.g x 4) b) [13, 43]) := by
   have tp := Vw.top; have hD := Vw.fits.full; have g4 : (Change.g x 4).toNat = V.per := Vw.per; have g15 : (Change.g x 15).toNat = list.length := C.count
   have few := C.few; have sm := Vw.small
   have done' : ∀ {b : Buf} {L o G Z Q}, Walk D V b L o G Z Q → [] = waits o ++ G.flatMap flagged → ∃ L' o' Z' Q', Walk D V b L' o' [] Z' Q' ∧ waits o' = [] := fun W e => by
     have e := List.append_eq_nil_iff.1 e.symm; have := flat_nil W.full e.2; subst this; exact ⟨_, _, _, _, W, e.1⟩
   induction m with
   | zero => intro i rest b L o G Z Q _ _ h W e; have : rest = [] := List.eq_nil_of_length_eq_zero (by omega)
-            subst this; exact .inr (done' W e)
+            subst this; exact .inr ⟨done' W e, .refl _ _⟩
   | succ m ih =>
     intro i rest b L o G Z Q hr hl hm W e; unfold Change.seen
     cases rest with
-    | nil => rw [if_neg (by rw [Fat.lt', g15]; simp at hl; omega)]; exact .inr (done' W e)
+    | nil => rw [if_neg (by rw [Fat.lt', g15]; simp at hl; omega)]; exact .inr ⟨done' W e, .refl _ _⟩
     | cons v rest =>
       have il : i.toNat < list.length := by simp at hl; omega
       rw [if_pos (by rw [Fat.lt', g15]; exact il)]; dsimp only
@@ -250,16 +250,18 @@ theorem seen_walk (Vw : View x n D V) (per : V.per ≤ 128) {list : List Nat} (C
       -- the cluster `c` is next on the desk, with this buffer
       have go : ∀ {b' : Buf} {L' : List Nat} {P T : List Nat} {c : Nat} {fs G' Z' Q'}, Walk D V b' L' (some ⟨P, c :: T, fs⟩) G' Z' Q' → low31 v = c → rest = T ++ G'.flatMap flagged → (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) = b' →
           Bad (if bget (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) 13 == 1 then Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) else Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (Change.ents 4096 x (Change.tAB x) (Change.ans x + i * (512 * Change.g x 4)) (Change.ans x + i * (512 * Change.g x 4) + 512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b))) ∨
-          ∃ L' o' Z' Q', Walk D V (if bget (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) 13 == 1 then Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) else Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (Change.ents 4096 x (Change.tAB x) (Change.ans x + i * (512 * Change.g x 4)) (Change.ans x + i * (512 * Change.g x 4) + 512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b))) L' o' [] Z' Q' ∧ waits o' = [] := by
-        intro b' L' P T c fs G' Z' Q' W' hc er eb; rw [eb]; rw [hc, ← p1] at R
+          ((∃ L' o' Z' Q', Walk D V (if bget (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) 13 == 1 then Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) else Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (Change.ents 4096 x (Change.tAB x) (Change.ans x + i * (512 * Change.g x 4)) (Change.ans x + i * (512 * Change.g x 4) + 512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b))) L' o' [] Z' Q' ∧ waits o' = []) ∧ Else b (if bget (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) 13 == 1 then Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b) else Change.seen m x (Change.tAB x) (i + 1) (512 * Change.g x 4) (Change.ents 4096 x (Change.tAB x) (Change.ans x + i * (512 * Change.g x 4)) (Change.ans x + i * (512 * Change.g x 4) + 512 * Change.g x 4) (if 0x7FFFFFFF < Change.l4 x (Change.bat x + 4 * i) then bset b 13 0 else b))) [13, 43]) := by
+        intro b' L' P T c fs G' Z' Q' W' hc er eb
+        have E0 : Else b b' [13, 43] := by rw [← eb]; split; exact ⟨set_len _ _ _, fun i _ h => nb_other _ (by rintro rfl; exact h (by decide)) _⟩; exact .refl _ _
+        rw [eb]; rw [hc, ← p1] at R
         have K := W'.look Vw per (p := Change.ans x + i * (512 * Change.g x 4)) (e := Change.ans x + i * (512 * Change.g x 4) + 512 * Change.g x 4) (rows_at hD R) (by rw [p2, List.length_map, places_len]; simp; omega) (by have := R.1; rw [p2]; omega)
         dsimp only at K; split
-        · rename_i h; rw [if_pos h] at K; rcases K with a | ⟨fs', Z'', K⟩
+        · rename_i h; rw [if_pos h] at K; rcases K with a | ⟨⟨fs', Z'', K⟩, E1⟩
           · exact .inl (a.seen _ _ _ _ _)
-          · exact ih (i + 1) rest _ _ _ _ _ _ hr' (by rw [i1]; simp at hl; omega) (by simp at hm; omega) K er
-        · rename_i h; rw [if_neg h] at K; rcases K with a | ⟨fs', Z'', K⟩
+          · exact (ih (i + 1) rest _ _ _ _ _ _ hr' (by rw [i1]; simp at hl; omega) (by simp at hm; omega) K er).imp id fun q => ⟨q.1, (E0.trans E1).trans q.2⟩
+        · rename_i h; rw [if_neg h] at K; rcases K with a | ⟨⟨fs', Z'', K⟩, E1⟩
           · exact .inl (a.seen _ _ _ _ _)
-          · exact ih (i + 1) rest _ _ _ _ _ _ hr' (by rw [i1]; simp at hl; omega) (by simp at hm; omega) K er
+          · exact (ih (i + 1) rest _ _ _ _ _ _ hr' (by rw [i1]; simp at hl; omega) (by simp at hm; omega) K er).imp id fun q => ⟨q.1, (E0.trans E1).trans q.2⟩
       cases hw : waits o with
       | cons c T =>
         obtain ⟨⟨P, T', fs⟩, rfl⟩ : ∃ f, o = some f := by cases o with | none => simp [waits] at hw | some f => exact ⟨f, rfl⟩
