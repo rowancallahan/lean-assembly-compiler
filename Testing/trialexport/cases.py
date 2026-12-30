@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """TRIAL PROTOTYPE: the accept cases of the two earlier prototypes through run.sh (50 inputs each, RISC-V code on nanorun vs Lean's m).
-The cases are read from git (origin/keep_round1_protostruct, origin/keep_round1_protoenum). A refusal is counted and printed; a
+The cases are in cases_struct.py and cases_enum.py beside this file: copies, byte for byte, of Testing/nano/struct/cases.py at b838437d8f495c8ecfd0d81ce121d53b7568a7d2 (keep_round1_protostruct) and of
+Testing/nano/enum/enum_probe.py at 0c69bd35be88187e32cb987134e6fae6b44d73a2 (keep_round1_protoenum).  A refusal is counted and printed; a
 wrong output (or any other failure of a case that was translated) stops with an error. usage: cases.py [WORKDIR]"""
 import os, subprocess, sys, tempfile
 from multiprocessing import Pool
 T = os.path.dirname(os.path.abspath(__file__)); W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
-git = lambda p: subprocess.run(['git', 'show', p], cwd=T, capture_output=True, text=True, check=True).stdout
-a = {}; exec(git('origin/keep_round1_protostruct:Testing/nano/struct/cases.py'), a)
-s = git('origin/keep_round1_protoenum:Testing/nano/enum/enum_probe.py'); b = {}; exec(s[s.index('C3 ='):s.index('\ndef lean(')], b)
+def text(n): p = f'{T}/{n}'; assert os.path.exists(p), f'missing: {p}'; return open(p).read()
+a = {}; exec(text('cases_struct.py'), a)
+s = text('cases_enum.py'); b = {}; exec(s[s.index('C3 ='):s.index('\ndef lean(')], b)
 CASES = [('struct ' + c[0], c[1]) for c in a['ACCEPT']] + [('enum ' + p[1], p[2]) for p in b['P'] if p[0] == 'ok']
 BUF = 'structure P where\n  a : UInt64\n  b : Buf\n'
 CASES += [('buf field through match', BUF + 'def f (p : P) : P := match p with | ⟨a, b⟩ => ⟨a, bpush b a⟩\ndef m (s : List UInt8) : List UInt8 := match f (P.mk (rd s 0) bnew) with | ⟨_, b⟩ => put [] (bget b 0)\n'),

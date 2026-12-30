@@ -93,3 +93,4 @@ hole|def f : List UInt8 → List UInt8@  | [] => []@  | _ :: t => if 1 == _ then
 open 1|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := [10]; y ++ [(c >>> 4).toUInt8]@def m (x : List UInt8) : List UInt8 := f x 77
 open 2|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := [1] ++ [2]; (c >>> 4).toUInt8 :: y@def m (x : List UInt8) : List UInt8 := f x 77
 open 3|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := 10 :: []; let z := y ++ y; z ++ [(c >>> 4).toUInt8]@def m (x : List UInt8) : List UInt8 := f x 77
+structure behind|def v : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: v t@structure S where@  x : UInt64@  y : UInt64@def m (i : List UInt8) : List UInt8 := v i

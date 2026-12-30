@@ -255,7 +255,15 @@ def e30 (t : Buf) : UInt64 × Buf :=
   if j10 q == 0 then (18, bnew) else
   let r := i0 (t255 q);
   if bsize r == 0 then (19, bnew) else (0, r)
--- e31: g42 with 1 for code and 0 for none, written by build.py
+-- the first def from word i of the parser's words on that needs more places than the code generator has (250), d defs before it: 2^32 * places + its number; 0: none
+def e100 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, d => 0
+  | n + 1, x, i, d =>
+    if i < bsize x then
+      let p := bget x (i + 3);
+      let q := if 250 < p then p else bget x (i + 5);
+      if 250 < q then (q <<< 32) ||| d else e100 n x (w3 1099511627776 x (i + 6) 1 + 1) (d + 1)
+    else 0
 def e32 (t : Buf) : UInt64 :=
   let (v, z) := e30 t;
   if 0 < v then v else
@@ -265,7 +273,7 @@ def e32 (t : Buf) : UInt64 :=
   if bsize u == 0 then 21 else
   let o := o41 u;
   if bsize o == 0 then 22 else
-  if e31 o g_999 == 1 then 0 else 23
+  if e100 16777216 o 1 0 == 0 then 0 else 23
 
 /-! ### the search -/
 -- the letters of the name at i, if it has four
@@ -476,6 +484,7 @@ def e60 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
 def e61 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
   | 0, x, a, o => o
   | n + 1, x, a, o => if a < 10 then put o (a + 48) else put (e61 n x (a / 10) o) (a % 10 + 48)
+def e59 (x : List UInt8) (a b c d : UInt64) (o : List UInt8) : List UInt8 := e60 8 x d (e60 8 x c (e60 8 x b (e60 8 x a o)))
 -- the bytes from i, as long as they belong to a word (at least one letter)
 def e62 : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, i, j, o => o
@@ -532,14 +541,14 @@ def e69 (x : List UInt8) (e : UInt64) : List UInt8 :=
   else «this does not stand below the line it belongs to, or starts too far left»(e64 x e)
 
 -- 1: `::` or `++` stands in t[i, b)
-def e100 (t : Buf) (i b : UInt64) : UInt64 := if e52 16777216 t i b 86 == 1 then 1 else e52 16777216 t i b 87
+def e104 (t : Buf) (i b : UInt64) : UInt64 := if e52 16777216 t i b 86 == 1 then 1 else e52 16777216 t i b 87
 -- the stage v refuses the piece t[i, b) of the declaration from d on; h: 1 it is the head; o: the text so far
 def e66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List UInt8 :=
   if v == 2 then «`∧`, `∨`, `¬` and `&&`, `||`, `!` are mixed in one condition»(o)
   else if v == 4 then «a name with a dot, a field or a constructor that nano cannot read here»(o)
   else if v == 5 then «a field that nano cannot read here»(o)
   else if v == 6 then «an operator or a method that nano does not have here»(o)
-  else if (if v == 7 then 1 else if v == 25 then 1 - e100 t i b else 0) == 1 then «a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64` or as an element of a list that is built, and `t` only as such a list or as the list in a call of a definition of this kind»(o)
+  else if (if v == 7 then 1 else if v == 25 then 1 - e104 t i b else 0) == 1 then «a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64` or as an element of a list that is built, and `t` only as such a list or as the list in a call of a definition of this kind»(o)
   else if v == 25 then «a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`»(o)
   else if (if v == 8 then e52 16777216 t i b 72 else 1) == 0 then «the cases of this definition do not fit its type: each case needs one pattern for each argument»(o)
   else if v == 8 then «`fun` stands where nano has none: only a whole definition can be a function»(o)
@@ -556,7 +565,6 @@ def e66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 19 then «this type is not supported, or a field or constructor does not fit it»(o)
   else if v == 21 then «nano cannot see the type of a number here: write its type, as in `(8 : UInt64)`»(o)
   else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
-  else if v == 23 then «the code gets too long, or this definition has too many variables»(o)
   else if h == 1 then «the head of this definition does not fit nano: names, types or the order of the arguments»(o)
   else «this does not fit together: another type, or more or fewer arguments, or a word is missing»(o)
 -- the list that ownership refuses in k; the search by cuts ended at t[i, b)
@@ -595,6 +603,21 @@ def e67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
     else «: write its type, as in `(8 : UInt64)`»(e63 x q («nano cannot see the type of the number »(e64 x q)))
   else e66 x t v d i b h (e64 x (e12 t p i))
 
+-- a def with too many places.  t: the words, p: the byte of each, z: the parser's input, g: what e100 says
+def e101 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, z, i, d => i
+  | n + 1, z, i, d => if (if bget z i == 1 then 1 else if bget z i == 21 then 1 else 0) == 1 then (if d == 0 then i else e101 n z (i12 z i) (d - 1)) else e101 n z (i12 z i) d
+def e102 (x : List UInt8) (t p z : Buf) (g : UInt64) : List UInt8 :=
+  let d := e101 16777216 z 0 (g &&& 0xffffffff);
+  if bget z (d + 3) == 34 then «the constant texts of this program are too long: 250 pieces of 32 bytes are the most, about 7,900 bytes together»(e64 x (e12 t p (e99 16777216 t 0 62)))
+  else
+    let r := t6 16777216 z (d + 1) (i12 z (d + 1)) (t6 16777216 t 0 (bsize t) bnew);
+    let o := e93 x z (d + 1) (e64 x (e12 t p (e49 16777216 r 0 (bsize t))));
+    « places for its variables, and a definition can have at most 250: divide it. A number takes one, a buffer or a list up to three, a structure with n fields more than n»(e61 20 x (g >>> 32) (« needs »(o)))
+def e103 (x : List UInt8) (t p : Buf) : List UInt8 :=
+  let (v, z) := e30 (t6 16777216 t 0 (bsize t) bnew);
+  e102 x t p z (e100 16777216 (o41 (u10 (y16 z))) 1 0)
+
 def m (x : List UInt8) : List UInt8 :=
   let p := e10 x;
   let e := if l10 x == 1 then 1073741824 else e8 (len' x) x 0 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0);
@@ -610,6 +633,7 @@ def m (x : List UInt8) : List UInt8 :=
     else if v == 24 then
       let q := e12 t p (e99 16777216 t 0 0);
       «this is the 63rd constant text: a program can have at most 62»(e64 x q)
+    else if v == 23 then e103 x t p
     else if v == 3 then «`namespace`, `section` and `end` do not fit: they may stand before the first and behind the last declaration»(e64 x (e12 t p 0))
     else
       let z := if v == 18 then e51 16777216 t 0 else bsize t;

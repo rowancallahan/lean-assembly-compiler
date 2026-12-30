@@ -87,6 +87,7 @@ The difference between `R` and `Q` is an old limit: nano refuses a `let` inside 
 * `f t (b :: a)` with a list `a` that the program built: a full copy for every byte. Measured: 2.5 s for 3,000 bytes. `f t (a ++ [b])` is fine (`put a b`), and so is `rev t ++ [b]`.
 * `b + 1` as an element (`UInt8` is no type yet, step 4), lists of anything but bytes.
 * A list that is built in a `let` inside an argument or a condition: `let z := [11]` is open there in Lean, so nano refuses every such list.
+* A `structure` or `inductive` directly behind a def that takes a list apart or builds one (found by NAT-TRIAL): both list stages look for the end of a def at the next `def`, so they read the declaration as part of its body and refuse. Put it in front, or a def between them. To be repaired with the next change of the compiler (3a); `why` gives a wrong reason until then.
 * A `match` behind a `++` without parentheses (Lean refuses it too).
 
 ### Where nano could read something else than Lean

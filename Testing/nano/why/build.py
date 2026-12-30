@@ -60,18 +60,14 @@ s = re.sub(r"\bbnew\b", "(bpush (bpush o p) 0)", s)
 s = swap(s, "s92 (len' x) x (p + 1) (q0 o 88)", "s92 (len' x) x (p + 1) bnew", 1)
 s = re.sub(r"\bs9\b", "e9", s)
 
-# the code generator's driver g42: 1 where it writes code, 0 where it gives nothing
-ms = re.findall(r"^def g42 \(c : List UInt8\) (\(x : Buf\) \(u : UInt64\) :) List UInt8 (:=.*?)(?=^def )", src, re.S | re.M); assert len(ms) == 1, "g42"
-g = swap("def e31 " + ms[0][0] + " UInt64 " + ms[0][1].rstrip() + "\n", "g40 16777216 c o 0 []", "(if bsize o == 0 then 0 else 1)", 1).replace("[]", "0")
-
 w = (here / "why.lean.in").read_text()
-w = swap(w, "-- e31: g42 with 1 for code and 0 for none, written by build.py\n", g, 1)
 def text(m):
-    "«text»( .. ) -> e60 calls around the argument"
+    "«text»( .. ) -> e59 calls around the argument, 32 bytes each"
     b = m.group(1).encode()
     ks = [int.from_bytes(b[i:i + 8], "little") for i in range(0, len(b), 8)]
     assert ks and 0 not in b
-    return "".join(f"e60 8 x {k:#x} (" for k in reversed(ks)), len(ks)
+    ks += [0] * (-len(ks) % 4); ks = [ks[i:i + 4] for i in range(0, len(ks), 4)]
+    return "".join(f"e59 x {' '.join(map(hex, k))} (" for k in reversed(ks)), len(ks)
 def pack(w):
     while (m := re.search(r"«([^»\n]*)»\(", w)):
         d, i = 1, m.end()
@@ -85,4 +81,13 @@ i = w.index("/-! ### the text -/")
 w = w[:i] + pack(w[i:])
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 T = head + "\n\n" + l + "\n" + s + "\n" + w; ds = re.findall(r"^def (\S+)", T, re.M); assert len(ds) == len(set(ds)), ("two defs of one name", sorted({d for d in ds if ds.count(d) > 1}))
+# without the defs that `m` does not need: the code generator, about 60 KB
+assert not re.search(r"^(structure|inductive)", T, re.M)
+D = [(re.match(r"def (\S+)", p)[1], re.sub(r"/-.*?-/|--[^\n]*", "", p, flags=re.S)) for p in re.split(r"^(?=def )", T, flags=re.M)[1:]]
+U = {n: set(re.findall(r"[A-Za-z_][\w']*", p)) for n, p in D}; live = set(); q = ["m"]
+while q:
+    n = q.pop()
+    if n not in live: live.add(n); q += [u for u in U[n] if u in U]
+assert "g41" not in live and "o41" in live
+T = "".join(p for n, p in D if n in live)
 (out / "why.lean").write_text(T)
