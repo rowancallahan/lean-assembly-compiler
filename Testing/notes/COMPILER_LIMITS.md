@@ -1,107 +1,45 @@
-# How much of each construct the compiler takes (2026-12-29)
+# How much of each construct the compiler takes
 
-Made by `Testing/nano/adv/limits.py` (every size 1, 2, 3 .. up to a text of 4 KB; "loops" and "defs, each an if" up to 16 KB) with the compiler of 693,656 bytes, native x86-64. In every row nano's largest program gives Lean's values.
-**No wrong answer in any row.** "Accepts with raised limits": plain `lean` refuses the text because of its own limits (last section).
+Compiler 3ead5591 (B2 752,884 bytes), native x86-64, 896 MB of work memory, 2026-12-30. Made with `Testing/nano/adv/limitlist.py` (texts up to 256 KB, one line per construct of `limits.py`) and `bigtext.py` (up to 1 MB).
 
-## 1. The compiler stops itself: status -1, no code
-The limit counts over the WHOLE program, not per function: 35 small functions with one `match` each are too many, also a program with 31 structures, or 16 enums, or 6 structures and 20 nested matches.
-`if`, loops and calls have no such limit. Cause (found by the coordinator, measured here): work memory is used up. Each match or structure makes the compiler go over the program
-once more, and every pass takes a new block of 16 MB that is never freed, though only its first bytes are touched (an enum, an `Option` match and an enum match cost more than one block). So the limit moves with the memory the
-compiler gets; the tables here are for the native shim with 896 MB. Largest number that compiles, one per function or declaration (`nanorun cur.bin`):
+**Is it always a clean stop?** Yes, in all that was tried: for each of the 73 constructs the first three sizes over the limit and 2, 3 and 4 times the limit are refused (status 1, no code) or stop with status -2 ("a list of the compiler is full"). No crash, no code, no other status; out of work memory (-1) no longer happens.
+Every text of 8 KB to 1 MB that compiles has Lean's values (five from the older run without an answer from Lean).
 
-| work memory in MB | 512 | 640 | 768 | 896 | 1024 | 1400 | 1900 |
-|---|---|---|---|---|---|---|---|
-| functions with one match on a number | 10 | 18 | 26 | 34 | 42 | 66 | 97 |
-| structures | 6 | 14 | 22 | 30 | 38 | 62 | 93 |
+**How the cause was found:** one table of the compiler is made smaller, one at a time (half as many places); the limit that falls with it hangs on that table.
 
-| construct | largest that compiles | one more | Lean on the largest | Lean on one more | bytes of the largest text | |
-|---|---|---|---|---|---|---|
-| nested match in the last arm | 34 | STOP -1 | accepts, same values | accepts | 1089 |  |
-| nested (match) in the last arm | 32 | STOP -1 | accepts, same values | accepts | 1095 |  |
-| nested (match) in the first arm | 32 | STOP -1 | accepts, same values | accepts | 1095 |  |
-| nested match on an Option | 21 | STOP -1 | accepts, same values | accepts | 979 |  |
-| nested match on an enum | 23 | STOP -1 | accepts, same values | accepts | 1133 |  |
-| structures in structures | 29 | STOP -1 | accepts, same values | accepts | 1011 |  |
-| path p.x.x.. | 29 | STOP -1 | accepts, same values | accepts | 1258 |  |
-| structures and enums, half each | 20 | STOP -1 | accepts, same values | accepts | 933 |  |
-| types with fields (sums) | 15 | STOP -1 | accepts, same values | accepts | 738 |  |
-| enums of 5 names | 15 | STOP -1 | accepts, same values | accepts | 1038 |  |
-| structures, then 20 nested matches | 5 | STOP -1 | accepts, same values | accepts | 883 |  |
-| structures, each with a def | 30 | STOP -1 | accepts, same values | accepts | 2083 |  |
-| defs, each a match | 34 | STOP -1 | accepts, same values | accepts | 2296 |  |
-| defs, each a match on an Option | 21 | STOP -1 | accepts, same values | accepts | 1752 |  |
-| one enum, defs that match on it | 23 | STOP -1 | accepts, same values | accepts | 1558 |  |
-| lets, each a match | 32 | STOP -1 | accepts, same values | accepts | 1780 |  |
-| structures | 30 | STOP -1 | accepts, same values | accepts | 1083 |  |
-| enums | 15 | STOP -1 | accepts, same values | accepts | 858 |  |
+| what a user sees, largest that compiles | the limit | where in the compiler | gone when lists grow? |
+|---|---|---|---|
+| brackets 2,045 deep; calls, `~~~`, `a - ( )`, chain of `\|>`, `if` in `then`, `put`: 1,023; `if` in a condition, chain of `∧` or `&&`: 681; `∧ ( )` 408; `\|\| ( )` 340; chain of `∨` or `\|\|` 1,020; a sum of 4,094 terms | 4,096 pieces of open work; a level needs 1 to 12 | parser, `d12`, test in `v1` | no: the tables lie at fixed places in one list |
+| `if` in `else`, arms of one `match`, patterns in one arm: 1,365 | 4,096 finished pieces that wait, 3 per level | parser, `d4`, test in `v5` | no |
+| `let`s one after another or nested, nested matches: 248; tuple 247; match on a pair, `let (c, d)`, `let`s with a match: 124; on an `Option` 48; parameters 250, of a loop 249; fields of a structure 20; constructors with a field 18 | 250 places in the frame of ONE function | code generator, `s < 251`, tests in `g38` and beside it | no: the place must fit into one machine instruction |
+| 2,046 defs, whatever is in them | 2,048 defs, two of them not the user's | parser, `d2` | no |
+| 61 constructors of an enum, 61 arms on them | a constructor's name in the compiler is one letter | types stage, `126 < bsize z` | no |
+| 9 fields in one constructor | a rule: a field's number is one digit | `DotSpec` | no |
+| structures inside one another 112 | status -2, one list of 2,097,152 numbers is full (probably: the names of the fields grow with every level) | types stage | probably |
+| 2,813 structures, 2,065 enums | not found; none of the parser's seven tables | | not known |
+| none up to 256 KB: letters of a name, digits, blank lines, spaces, sections | | | |
 
-## 2. A clean refusal (status 0 or 1, no code)
-Part of these are forms that nano does not have at that size, not a limit of space.
+Raising a table costs memory in the parser and a change of its proof; only the frame's 250 places need other machine code.
 
-| construct | largest that compiles | one more | Lean on the largest | Lean on one more | bytes of the largest text | |
-|---|---|---|---|---|---|---|
-| nested match (match ..) with | 1 | refused | accepts, same values | accepts | 134 |  |
-| nested match on a structure | 1 | refused | accepts, same values | accepts | 207 |  later {31: 'STOP -1', 32: 'STOP -1', 33: 'STOP -1'} |
-| scrutinees | 2 | refused | accepts, same values | accepts | 141 |  |
-| nested let in the value | 1 | refused | accepts, same values | accepts | 121 |  |
-| nested let in the body, ( ) | 248 | refused | accepts, same values | accepts | 3575 |  |
-| let (c, d) := one after another | 124 | refused | accepts, same values | accepts | 3356 |  |
-| parameters | 250 | refused | accepts, same values | accepts | 1782 |  |
-| fields | 20 | refused | accepts, same values | accepts | 494 |  |
-| constructors of an enum | 61 | refused | accepts, same values | accepts | 574 |  |
-| constructors with a field | 18 | refused | accepts, same values | accepts | 888 |  |
-| fields of one constructor | 9 | refused | accepts, same values | accepts | 388 |  |
-| arms (enum) | 61 | refused | accepts, same values | accepts | 1361 |  |
-| tuple type A × B × .. | 247 | refused | accepts, same values | accepts | 3368 |  |
-| nested (a, b).1 | 0 | refused | - | accepts | 0 |  |
-| nested ⟨ ⟩ : Q).x | 0 | refused | - | accepts | 0 |  |
-| nested comments | 3 | refused | accepts, same values | refuses | 116 | not [1, 2] |
+**Forms that nano does not have at any size**, so no limit: three things in one `match`; a `match` in what is matched, or on a structure; a `let` inside a `let`'s value inside a `let`'s value; `(a, b).1`; `(⟨a, b⟩ : Q).x`.
 
-## 3. No limit found in a text of this size
+**Slow, but it ends.** 51 of the 584 big texts give no answer in 60 s. Of 12 tried with more time, 11 end, each with a refusal; the 12th (1 MB of brackets) was stopped after about an hour, two and a half are expected.
+The time grows with the square of the depth: brackets 128 KB 167 s, 256 KB 666 s, 512 KB 2,107 s. All texts of this kind are far over a limit above, but the limit is tested in the parser, and before it, in the rewriting stages, `t341` looks ahead from every opening bracket, and `t32` turns the operand before each `|>` around (seen in stack samples; the lexer and the parser take under 0.1 s).
+A test of the depth in front of these stages would refuse them at once.
 
-| construct | largest that compiles | one more | Lean on the largest | Lean on one more | bytes of the largest text | |
-|---|---|---|---|---|---|---|
-| nested ( ) | 1994 | text | accepts with raised limits, same values | - | 4095 |  |
-| nested a - ( ) | 665 | text | accepts, same values | - | 4093 |  |
-| nested call f (f ( )) | 989 | text | accepts with raised limits, same values | - | 4096 |  |
-| ~~~(~~~( )) | 798 | text | accepts with raised limits, same values | - | 4093 |  |
-| chain a + b + .. | 998 | text | accepts, same values | - | 4095 |  |
-| chain f a \|> f \|> .. | 791 | text | accepts with raised limits, same values | - | 4095 |  |
-| nested if in then | 190 | text | accepts with raised limits, same values | - | 4093 |  |
-| nested if in else | 190 | text | accepts with raised limits, same values | - | 4093 |  |
-| nested if in the condition | 88 | text | accepts with raised limits, same values | - | 4063 |  |
-| nested (if ..) + a | 147 | text | accepts with raised limits, same values | - | 4072 |  |
-| ¬ (¬ ( )) in a condition | 794 | text | accepts with raised limits, same values | - | 4094 |  |
-| nested ∧ ( ) | 331 | text | accepts with raised limits, same values | - | 4096 |  |
-| nested \|\| ( ) | 330 | text | accepts with raised limits, same values | - | 4085 |  |
-| chain ∧ | 397 | text | accepts with raised limits, same values | - | 4094 |  |
-| chain ∨ | 397 | text | accepts with raised limits, same values | - | 4094 |  |
-| chain && | 441 | text | accepts with raised limits, same values | - | 4094 |  |
-| chain \|\| | 441 | text | accepts with raised limits, same values | - | 4094 |  |
-| nested match on a pair | 99 | text | accepts, same values | - | 4063 |  |
-| arms (UInt64) | 322 | text | accepts, same values | - | 4091 |  |
-| patterns in one arm | 679 | text | accepts, same values | - | 4092 |  |
-| locals: let one after another | 191 | text | accepts, same values | - | 4085 |  |
-| locals: all used at the end | 154 | text | accepts, same values | - | 4081 |  |
-| locals: lines without ; | 191 | text | accepts, same values | - | 4089 |  |
-| nested let in an argument | 197 | text | accepts with raised limits, same values | - | 4080 |  |
-| parameters of a loop | 142 | text | accepts, same values | - | 4087 |  |
-| tuple (a, (a, ( ))) | 231 | text | accepts with raised limits, same values | - | 4082 |  |
-| defs | 100 | text | accepts, same values | - | 4087 |  |
-| defs that call the one before | 92 | text | accepts, same values | - | 4078 |  |
-| sections | 329 | text | accepts, same values | - | 4090 |  |
-| letters of a name | 1978 | text | accepts, same values | - | 4096 | not [735, 1281] |
-| letters of a local | 1991 | text | accepts, same values | - | 4095 |  |
-| digits of a number (0..01) | 3989 | text | accepts, same values | - | 4096 |  |
-| blank lines | 3993 | text | accepts, same values | - | 4096 |  |
-| spaces | 3993 | text | accepts, same values | - | 4096 |  |
-| nested put | 270 | text | accepts with raised limits, same values | - | 4092 |  |
-| nested bpush | 398 | text | accepts with raised limits, same values | - | 4094 |  |
-| loops | 196 | text | accepts, same values | - | 15960 |  |
-| loops with match | 175 | text | accepts, same values | - | 15988 |  |
-| defs, each an if | 273 | text | accepts, same values | - | 15993 |  |
+| | |
+|---|---|
+| nested `if` in the condition, 1 MB | 78 s |
+| match on a pair, 512 KB | 104 s |
+| loops with match, 1 MB | 147 s |
+| `a - ( )`, 256 KB | 171 s |
+| nested `put`, 512 KB, 1 MB | 220 s, 581 s |
+| constructors of an enum, 1 MB | 235 s |
+| chain of `\|>`, 256 KB | 312 s |
 
-## 4. Lean's own limits
+**Earlier compilers** (before lists were freed, 693,656 bytes) stopped with status -1 after 34 defs with a match, 30 structures or 15 enums in one program: work memory was used up. The version of this note before 2026-12-30 has their tables.
+
+## Lean's own limits
 nano accepts programs that plain `lean` refuses only because of two default settings of Lean: `maxRecDepth` (512, nesting) and `synthInstance.maxSize` (128, the search for `Decidable`; the message only says "failed to synthesize").
 Smallest case found: 64 nested `∧` in one condition (63 are accepted). With the limits raised Lean accepts all 54 such programs of `lexgen.py deep`, with nano's values. `judge.py` excuses a program only if the first message can be such a
 limit, Lean accepts it with raised limits, and the values agree; it prints how many it excused.
