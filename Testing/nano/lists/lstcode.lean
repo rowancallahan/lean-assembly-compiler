@@ -1,4 +1,4 @@
-/- Testing/nano/lists/code.lean: `code LISTFILE`: per file the list stage's code (`C.t309`) against its rules (`LstSpec.lst`), on the words that reach the stage: `same`, `same, refused`, or
+/- Testing/nano/lists/lstcode.lean: `lstcode LISTFILE`: per file the list stage's code (`C.t309`) against its rules (`LstSpec.lst`), on the words that reach the stage: `same`, `same, refused`, or
 `DIFFERENT`; `no words`: refused before.  UNPROVEN test glue (`LstSound.lean` proves one direction: words of the code are words of the rules). -/
 import Nano.Lexer.Typ
 import Nano.Lexer.DsSpec
