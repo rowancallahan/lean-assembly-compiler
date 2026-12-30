@@ -13,6 +13,7 @@ P={ # name: file, the rule, the mistake
  "argument mix":(PS,"  | .sh s, .s t => s == t\n","  | .sh s, .s t => s == t || (s == .uw && t == .b8)\n"),
  "type outside not hidden":(PS,"def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]","def hide (a : Nd) : Nd := a"),
  "toUInt8 not cut":(PS,"then some (.pair [.bin 4 a (.const 255)], .s .b8)","then some (hide a, .s .b8)"),
+ "plain numbers computed as words":(PS,"  if isU ta ∧ isU tb then some (.bin op a b, .s .uw)","  if ta = .lit ∧ tb = .lit then some (.bin op a b, .lit) else if isU ta ∧ isU tb then some (.bin op a b, .s .uw)"),
  "type of an element not checked":(BL,"then [6] ++ C ++ [6, 6] ++ D ++ [6]","then [6] ++ C ++ [6, 6, 6]"),
 }
 def one(n):

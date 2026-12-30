@@ -45,7 +45,7 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 | `fuzz.py`, `../building/rules.py` | rules against Lean |
 | `machine.py` | machine code against Lean, and code against rules: **the proofs allow the compiler to refuse what its rules take.** It found one such case: the types stage refused `( 131 y )` behind a parenthesis, and with it nearly every program with a byte |
 | `small.py`, `facts.lean` | all small programs; what the operators mean, all pairs of bytes |
-| `plant.py` | 9 planted mistakes, all found by `fuzz.py`. The ninth (an element that is a `UInt64` taken without `.toUInt8`) was not found at first: `fuzz.py` had no such program |
+| `plant.py` | 10 planted mistakes, all found by `fuzz.py`. One of them (an element that is a `UInt64` taken without `.toUInt8`) was not found at first: `fuzz.py` had no such program |
 
 ## Another way, not taken
 A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `A.patch` at 1a17e76d2.
