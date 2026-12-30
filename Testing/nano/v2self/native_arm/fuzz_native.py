@@ -9,6 +9,7 @@ against its Python model); calls = arm/fuzz/gen.py (helper DAGs, fuel recursion,
   1. B2 (RISC-V, qemu-riscv64) and the native-ARM compiler GA_arm (A64, qemu-aarch64) compile the text: both accept or
      both reject; GA_rv (the same compiler as RISC-V code) must give GA_arm's bytes exactly.
   2. accepted: run the RISC-V code and the native A64 code on edge inputs; status and output bytes must be equal.
+     Only the native code may stop for lack of room (`ga_stopped`, runcode.py): counted, at most 5 % of the accepted programs.
 Needs GA_rv.bin / GA_arm.bin / shim_rv / shim_arm in $NA (default /tmp/claude-0/na; see README.md, Testing)."""
 import os, re, sys, random, subprocess, collections, concurrent.futures as cf
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
@@ -42,11 +43,13 @@ def case(i, text, ins, want=None):
     if not rv: return ('rejected', i, None, None)
     d = os.path.join(WORK, f'c{i}'); os.makedirs(d, exist_ok=True)
     open(f'{d}/rv', 'wb').write(rv); open(f'{d}/a64', 'wb').write(a64)
+    ga = 0   # inputs on which only the native code ran out of room
     for x in ins:
         r1 = run(QR + [f'{d}/rv'], x); r2 = run(QA + [f'{d}/a64'], x)
-        if r1 != r2 or not isinstance(r1[0], int): return ('run', i, text, x)
+        stopped = RC.ga_stopped(r1, r2); ga += stopped
+        if (r1 != r2 and not stopped) or not isinstance(r1[0], int): return ('run', i, text, x)
         if want is not None and r1 != (0 if want(x) else 1, want(x)): return ('model', i, text, x)
-    return ('ok', i, len(rv) // 4, len(a64) // 4)
+    return ('ga_stopped' if ga else 'ok', i, len(rv) // 4, len(a64) // 4)
 
 def texts():
     if FAM == 'arith':
@@ -83,10 +86,11 @@ def main():
             cnt[kind] += 1
             if i not in MUTANT: plain[kind != 'rejected'] += 1
             if kind == 'ok': sz[0] += a; sz[1] += b
-            elif kind != 'rejected':
+            elif kind not in ('rejected', 'ga_stopped'):
                 open(os.path.join(WORK, 'mismatch', f'{i}.lean'), 'w').write(a); open(os.path.join(WORK, 'mismatch', f'{i}.in'), 'wb').write(b)
     print(f'{FAM} seed {SEED}: {dict(cnt)}; static words rv {sz[0]} a64 {sz[1]}')
     assert sum(plain) < 10 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
-    sys.exit(1 if set(cnt) - {'ok', 'rejected'} else 0)
+    RC.ga_few(cnt['ga_stopped'], cnt['ok'] + cnt['ga_stopped'])
+    sys.exit(1 if set(cnt) - {'ok', 'rejected', 'ga_stopped'} else 0)
 
 if __name__ == '__main__': main()

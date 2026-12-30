@@ -244,6 +244,7 @@ s_x86() {
   ( cd Main && replay "$L" JointAcceptX86 Joint:Joint.nano_theorem JointCloseX86:JointCloseX86.nano_theorem_x86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
+  PGLIB=$(cd Main && $L env printenv LEAN_PATH) Testing/trialexport/compiled/stages.sh "$W/stages86" x86   # CEx86.lean against the stages of the x86-64 compiler
   wait $ck
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointAcceptX86 (covers JointCloseX86): exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
@@ -304,7 +305,7 @@ s_root() {
 }
 # root modules that `lake env lean` (lean_run.sh, qfuzz.py's semrun_batch.lean) loads: with ../deps present lake env
 # uses the root package's .lake, so build them there first (without deps, lean_run.sh compiles them itself)
-RUNMODS="Nano.Main.Sem Nano.Lexer.DsSpec Nano.Parser.NumSpec Nano.Parser.ParSpec"
+RUNMODS="Nano.Main.Sem Nano.Lexer.DsSpec Nano.Parser.NumSpec Nano.Parser.ParSpec Nano.Main.Compile Nano.Expr.Chk"
 prep_run() { if lake env true > /dev/null 2>&1; then lake build $RUNMODS; fi; }
 # 2 selfhost
 s_selfhost() { prep_run; Testing/scripts/selfhost_gate.sh "$W/gate" | tee "$W/gate.out"; grep -q "SELFHOST GATE PASSED" "$W/gate.out"; }
@@ -380,7 +381,7 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 Testing/nano/memory/grow/test.py "$O/free/grow"; python3 Testing/nano/memory/grow/grow_planted.py "$O/free"     # lists that grow: values of Lean on three targets, every amount of memory; mistakes in the routine
 }
 s_byhand() {  # the compiler with routines written by hand (Testing/notes/MEMORY_INTERFACE.md): the empty table is B2.bin, values, a full list, the refusals
-  ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies > /dev/null )
+  ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies Nano.Run.ArmRA3 > /dev/null )
   mkdir -p "$W/byhand"; cp $V/B2.bin "$W/byhand/"; python3 Testing/nano/memory/byhand/test.py "$W/byhand"
 }
 s_nofallback() {  # every program that some step's compiler has accepted (run/accepted.h): the check of the ownership stage accepts it WITH its frees

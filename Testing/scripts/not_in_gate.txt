@@ -40,7 +40,6 @@ Testing/nano/v2self/arm/try_arm.sh | tool | compiles or runs one program on ARM 
 Testing/nano/v2self/boot/bisect_g41.py | tool | debugging aid for the bootstrap
 Testing/nano/v2self/boot/cmp_prelude.py | tool | debugging aid for the bootstrap
 Testing/nano/v2self/cert/gen_selfin_S.lean | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
-Testing/nano/v2self/cg_map.lean | tool | debugging aid
 Testing/nano/v2self/cg_vertical.lean | tool | debugging aid
 Testing/nano/v2self/cg_whole.lean | tool | debugging aid
 Testing/nano/v2self/codelimit/estimate.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
