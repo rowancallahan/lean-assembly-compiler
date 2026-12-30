@@ -51,13 +51,13 @@ By the assumption at the top `Stop` still fits: of the blocks between two flushe
 
 **One limit for a workspace:** 65534 clusters, 256 MiB if they have 4 KiB (`wide` in `files/Change.lean`); a larger one is refused with a sentence. The reason is nano's input of 1 MiB: the table and the map of used clusters go through it in every round. An idea for later: a window of the table instead, or a nano that takes more. A file has at most 900000 bytes; this is not nano's limit any more, its content does not go through the program.
 
-**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this is `files/process/run.S`, a little assembly in the process itself: it runs with the rights that were typed, so a mistake in it stays in the workspace.
+**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this is `files/process/rounds.lean`, a little machine code in the process itself, started by `run.S`: it runs with the rights that were typed, so a mistake in it stays in the workspace.
 
 **nano = Lean** (`proofs/NanoRight.lean`). `spec/Rounds.lean` says what one does who starts the program in rounds and carries out each record at once (`strikes`).
 - *Proved:* for each operation and every disk with sectors of 512 bytes, the first round that writes anything writes the orders of `change`, all of them and nothing else, and then comes the end. Without writes it never says that all is done. Assumed: at most 255 names of 11 bytes; for `rename` a new name in the same directory; less than 4 GiB of content; fewer than 2^32 blocks (`Sent`).
 - *Only tested:* that it does write whenever the Lean function does, and that a refusal has the same reason. A mistake there would be a refusal without need or with the wrong sentence, and nothing changed.
 - *An example* is computed at each check, eight operations one after the other, by Lean's interpreter and not by its kernel.
-- *Not said here:* that `run.S` is `strikes`.
+- *Not said here:* that `files/process/rounds.lean` is `strikes`.
 
 **The machine code of the nano program** (`code/change.sh`, `code/Change86.lean`), on Kraken's model of x86-64, by nano's theorem for its compiler:
 - *Proved, `code_ends`:* started as nano's theorem wants it, with 33555255 bytes of work memory and 2 MiB for the output, for every input of up to 2^20 bytes: it comes back, and either `Change.m input` stands in the output and the status is 0 or 1; or a list on the way got longer than 2^21, the status is -2, and nothing outside of the work memory has changed.
@@ -65,14 +65,14 @@ By the assumption at the top `Stop` still fits: of the blocks between two flushe
 - *Only tested:* that it does not give up for real disks. For made-up states it could.
 - *Taken as given:* that the file `change.x86`, which nano made while running, holds the bytes that nano's compiler, as a function in Lean, gives for this text.
 
-**What `safe` rests on in `run.S`:**
+**What `safe` rests on in the assembly:**
 1. The first input is the one of `begin'`: the number of blocks, the length of the content, the names, the operation.
 2. Each round starts the program with the state and the blocks that were asked for, in this order and nothing else. The content stays as it was: no nano program writes there.
 3. The records are carried out in their order, each write to block `a` of the workspace, with `a` below its length, and with the bytes that the record means (kinds 2, 3 and 6).
 4. Kind 4 is a flush, and nothing is written before it said "done".
 5. After any answer but 0, and after a record that makes no sense, nothing more is written.
 
-That is the code from `change:` to `over:` with `get`, `out` and `nano`: about 165 instructions, 80 of them for the records, one loop inside another and a copying loop. No tables, no recursion. The base that is proved on Kraken (`start/base.lean`) has 537. So taken alone this part is small enough, but not free: `int 0x80` has to be a step with assumptions, as the calls of the firmware are in `code/Image.lean`; the nano programs come in by nano's theorem, as there; and most of the instructions must be replaced: of the 140 different ones in this part of `save` nano's decoder for Kraken knows 41 (`test/run_decoder.sh`). It has no registers of 32 bits, no short jumps, no `call`, `ret`, `push`, `rep`, `test`, no numbers in `add`, and no `int`. The base's own language (`Ins` in `start/base.lean`) has only forms that it knows. The rest of the file, words, paths, `cat` and messages, is not needed for `safe`, but it chooses which file: for `does` the names must be the typed ones.
+That is `files/process/rounds.lean`: 195 instructions in the base's own language (`Ins` in `start/base.lean`), each one known to nano's decoder for Kraken (`test/run_decoder.sh`). One loop inside another, two loops that copy, no stack. It leaves its own code at three places only: to the nano program, to `int 0x80`, to the end. *Only tested so far* (under Linux, in QEMU, 31 planted mistakes in it and in `run.S`); to be proved: that it is `strikes'`, with `int 0x80` as one step with a contract, as the firmware is one for the base. It stops with "a record that makes no sense" also if a record or the state is cut short. The rest, `run.S`: words, paths, `cat` and messages, is not needed for `safe`, but it chooses which file: for `does` the names must be the typed ones.
 
 **It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`. A path is refused if one of its names stands twice (`once`), as on the trusted screen.
 

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only
-   The commands on files, as processes of the sandbox: this piece asks the system for blocks and carries out the records of files/nano/change.lean. Every decision is made by nano programs: change, path (what a name means), fat, dir, list.
+   The commands on files, as processes of the sandbox: this piece finds out what is wanted; rounds.lean asks the system for blocks and carries out the records of files/nano/change.lean. Every decision is made by nano programs: change, path (what a name means), fat, dir, list.
    It runs in ring 3 with the rights that were typed. A mistake here can damage the workspace, and nothing else.
    One command for each file: WHAT is save, add, touch, rm, mv, mkdir, rmdir, cp, cat or ls. The workspace is the first space of `w:`, for cat and ls the first of `r:`.
    At the start (SANDBOX.md): rdi the words, a 0 behind each, rsi their length. int 0x80 changes rax only; a nano program changes everything. */
@@ -7,7 +7,6 @@
 .set mRights, 0x801FF100      /* how many to read, how many to write, 8 spaces to read, 8 to write */
 .set mOut,    0x82000000      /* what a nano program gives */
 .set mIn,     0x82400000      /* what it gets: at most 1 MiB */
-.set mOne,    0x82600000      /* one block */
 .set mNew,    0x82700000      /* the content */
 .set mNames,  0x82900000      /* how many names in one byte, then the names, 11 bytes each */
 .set mV,      0x82F00000      /* our numbers; our stack ends here */
@@ -23,6 +22,10 @@
 .set vName, 56                /* which name of a path */
 .set vWrote, 64               /* 1 as soon as a block was written */
 .set vNew, 72                 /* touch: 1 if the second try is made */
+.set vAsk, 80                 /* for rounds.lean, which says the same numbers: where `int 0x80` is, the code of `change`, the end, the operation */
+.set vCode, 88
+.set vEnd, 96
+.set vOp, 104
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
@@ -142,183 +145,72 @@ start:
 #error which command?
 #endif
 #if !defined(IS_cat) && !defined(IS_ls)
-/* ---- one operation, its number in eax, in rounds. The first state: 64 numbers of 4 bytes, and the names */
+/* ---- one operation, its number in eax, in rounds: rounds.lean carries out the records. It gets the operation and three addresses, and comes back to `ended` with a number in r8; every other register and the stack are lost */
 change:
-  mov ebx, mV
-  mov r9d, eax
+  mov [rbx + vOp], rax
+  lea rax, [rip + ask_system]
+  mov [rbx + vAsk], rax
+  lea rax, [rip + change_code]
+  mov [rbx + vCode], rax
+  lea rax, [rip + ended]
+  mov [rbx + vEnd], rax
   mov eax, 5                        /* before anything is written: does this disk say when a block is really there? */
   int 0x80
   test rax, rax
   jnz noflush
-begin:
-  mov edi, mIn
-  xor eax, eax
-  mov ecx, 32
-  rep stosq
-  mov edi, mIn
-  mov rax, [rbx + vCount]
-  mov rcx, rax
-  shr rcx, 32
-  jnz toolong
-  mov [rdi + 4], eax
-  mov rax, [rbx + vLong]
-  mov [rdi + 8], eax
-  mov esi, mNames
-  lodsb
-  movzx eax, al
-  mov [rdi + 12], eax
-  mov [rdi + 188], r9d
-  add edi, 256
-  imul ecx, eax, 11
-  cmp r9d, 3
-  jne 1f
-  add ecx, 11
-1: lea esi, [ecx + 256]
-  push rsi
-  mov esi, mNames + 1
-  rep movsb
-  pop rsi
-round:
-  lea rcx, [rip + change_code]
-  call nano
-  mov ebp, mOut
-  lea r14, [rbp + rsi]              /* the end of the records */
-  mov ecx, [rbp]                    /* the length of the state */
-  add rbp, 4
-  cmp rcx, mFull
-  ja broken
-  mov rsi, rbp
-  mov edi, mIn
-  add rbp, rcx                      /* rbp: the next record */
-  rep movsb
-  mov r12, rdi                      /* r12: where the next answer goes */
-record:
-  cmp rbp, r14
-  jb 1f
-  mov esi, r12d                     /* no more: the next round */
-  sub esi, mIn
-  jmp round
-1: mov r8d, [rbp]                   /* a, b, c and the kind */
-  mov r9d, [rbp + 4]
-  mov r10d, [rbp + 8]
-  mov eax, [rbp + 12]
-  add rbp, 16
-  cmp eax, 1
-  je read
-  cmp eax, 2
-  je write
-  cmp eax, 3
-  je fresh
-  cmp eax, 4
-  je flush
-  cmp eax, 5
-  je over
-  cmp eax, 6
-  je both
-  jmp broken
-read:                               /* 1: block a goes behind the state */
-  cmp r12d, mIn + mFull - 512
-  ja broken
-  mov rdi, r8
-  mov rsi, r12
-  call get
-  add r12, 512
-  jmp record
-write:                              /* 2: block a, its bytes follow */
-  mov rdi, r8
-  mov rsi, rbp
-  call out
-  add rbp, 512
-  jmp record
-fresh:                              /* 3: block a from byte b of the content on */
-  mov r11, r9
-  xor r10d, r10d
-  jmp fill
-both:                               /* 6: block a: c bytes of block b, then the content from its beginning */
-  cmp r10d, 512
-  ja broken
-  mov rdi, r9
-  mov esi, mOne
-  call get
-  xor r11d, r11d
-fill:                               /* mOne from byte r10 on gets the content from r11 on, and zeros behind its end */
-  mov edi, mOne
-  add rdi, r10
-  mov ecx, 512
-  sub ecx, r10d
-  mov edx, mNew
-1: jrcxz 3f
-  xor eax, eax
-  cmp r11, [rbx + vLong]
-  jae 2f
-  mov al, [rdx + r11]
-2: stosb
-  inc r11
-  dec ecx
-  jmp 1b
-3: mov rdi, r8
-  mov esi, mOne
-  call out
-  jmp record
-flush:                              /* 4 */
-  mov eax, 5
+  jmp rounds
+ask_system:                         /* for rounds.lean: the request in rax, then on at r15 */
   int 0x80
-  test rax, rax
-  jnz unsure
-  jmp record
-over:                               /* 5: a is 0, or the number of the reason */
-  test r8d, r8d
-  jz good
-  cmp r8d, 6
-  ja broken
+  jmp r15
+ended:
+  mov ebx, mV
+  mov rsp, rbx
 #ifdef IS_touch
-  cmp r8d, 3                        /* no such file: it is a new one */
+  cmp r8, 3                         /* no such file: it is a new one */
   jne 1f
   cmp qword ptr [rbx + vNew], 0
   jne 1f
   mov qword ptr [rbx + vNew], 1
-  xor r9d, r9d
-  jmp begin
+  mov qword ptr [rbx + vOp], 0
+  jmp rounds
 1:
 #endif
-  lea rdx, [rip + reasons]
+  test r8, r8
+  jz good
+  cmp r8, 7                         /* 7 to 9: see rounds.lean */
+  je broken
+  cmp r8, 8
+  je toolong
+  cmp r8, 9
+  je unable
+  lea rdx, [rip + reasons]          /* 1 to 6: the reason of the nano program */
   movsxd rdi, dword ptr [rdx + 4 * r8 - 4]
   add rdi, rdx
   jmp fail
+unable:                             /* the system answered rax to request r2: nothing more was written */
+  cmp qword ptr [rbx + vWrote], 0
+  jne unsure
+  cmp rax, 1
+  je refused
+  cmp rdx, 1
+  je diskbad
+  jmp unsure                        /* nobody knows whether this block is there */
 #endif
 /* ---- the system: block rdi of the workspace to or from rsi */
 /* Every answer but 0 means: not done. 1: no right to it, 2: the disk reports an error. Then nothing more is written, so the disk is as after a power cut at this place */
-.macro block request
+#if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
+get:                                /* only before anything is written */
   cmp rdi, [rbx + vCount]
   jae broken
   add rdi, [rbx + vFirst]
-  mov eax, \request
+  mov eax, 1
   int 0x80
   test rax, rax
-.endm
-get:
-  block 1
   jnz 1f
   ret
-1:
-#if !defined(IS_cat) && !defined(IS_ls)
-  cmp qword ptr [rbx + vWrote], 0
-  jne unsure
-#endif
-  cmp rax, 1
+1: cmp rax, 1
   je refused
   jmp diskbad
-#if !defined(IS_cat) && !defined(IS_ls)
-out:
-  block 2
-  jnz 1f
-  mov qword ptr [rbx + vWrote], 1
-  ret
-1: cmp qword ptr [rbx + vWrote], 0
-  jne unsure
-  cmp rax, 1
-  je refused
-  jmp unsure                        /* nobody knows whether this one is there */
 #endif
 print:                              /* rsi bytes at rdi */
   mov r13, rsi
@@ -569,6 +461,10 @@ t_refused: .ascii "the system refused: the workspace must be in r: and in w:\n"
 t_refused_end:
 .balign 4
 #include "reasons.inc"
+#if !defined(IS_cat) && !defined(IS_ls)
+.org 0x1000                         /* `AT` in rounds.lean */
+rounds: .incbin "rounds.bin"
+#endif
 .macro code name
 .balign 16
 \name\()_code: .incbin "\name\().x86"

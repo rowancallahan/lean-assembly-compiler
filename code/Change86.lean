@@ -47,7 +47,7 @@ theorem code_ends (code : CompiledA) (compiled : compileNanoX86 (SrcC.mk text) =
     obtain ⟨len, O3⟩ := O2 _ hs; obtain ⟨s1, e⟩ := O3 (Nat.le_trans len room)
     exact .inl ⟨s1, c, e⟩
 /-- **nano's code changes files as Lean's library says**: carried out record by record, the first round that writes anything writes exactly the orders of `change`, and then comes the end. If the code gives up in some round, no order was carried out.
-`strikes'` stands for files/process/run.S, which is not proved here -/
+`strikes'` stands for files/process/rounds.lean, which is not proved here -/
 theorem code_strikes {n : Nat} {D : Disk} {op : Op} (hD : Full D) (sent : Sent n op) {k : Nat} {os : List Order} {e : After} (hr : strikes' coded D op.data k (begin' n op) = some (os, e)) :
     e = .over 0 ∧ change n D op = .ok os := part_strikes coded_part hD sent hr
 end Files

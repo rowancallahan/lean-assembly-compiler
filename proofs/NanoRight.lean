@@ -89,7 +89,7 @@ theorem act_of (n : Nat) : ∀ {b l os e}, obey D data n b = some (l, os, e) →
         · cases h
       · obtain ⟨⟨l', os', e'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; rw [ih h1]
       · obtain ⟨⟨l', os', e'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; rw [ih h1]
-/-- the way of files/process/run.S -/
+/-- the way of files/process/rounds.lean -/
 def Strikes (D : Disk) (data : List UInt8) (s : List Order × After) (k : Nat) (x : List UInt8) : Prop := strikes Change.m D data k x = some s
 instance {s : List Order × After} : Runs D data (Strikes D data s) where
   zero x h := by unfold Strikes strikes at h; cases h
@@ -108,7 +108,7 @@ theorem nano_strikes (hD : Full D) (h : Sent n op) {k : Nat} {os : List Order} {
   cases q : orders gs with
   | nil => rw [q] at ne; simp at ne
   | cons a b => rw [q] at g; cases g; exact ⟨rfl, rfl⟩
-/-- so what is proved for the library holds for the program: one operation, from the first input on, with at most `k` rounds. (What run.S does with the orders, and that it is `strikes`, is not proved here) -/
+/-- so what is proved for the library holds for the program: one operation, from the first input on, with at most `k` rounds. (What rounds.lean does with the orders, and that it is `strikes`, is not proved here) -/
 theorem nano_right (hD : Full D) (h : Sent n op) {k : Nat} {os : List Order} {e : After} (hr : strikes Change.m D op.data k (begin' n op) = some (os, e)) :
     -- (1) afterwards the reader sees what the operation says; (2) wherever it stops, the old tree or the new one, (2b) on a disk that is sound
     (op.legal (tree D) ∧ tree (done D os) = op.after (tree D)) ∧ (∀ D', Stop D os D' → (tree D' = tree D ∨ tree D' = op.after (tree D)) ∧ Sound n D') ∧

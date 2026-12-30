@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Files
 /-! # A program that works in rounds: it gets bytes, and answers with bytes: its state, and records for the one who starts it.
-This is what files/process/run.S and test/files_host.c do with the output. It is written here from the comment on top of files/nano/change.lean; that run.S does the same is tested, not proved. -/
+This is what files/process/rounds.lean and test/files_host.c do with the output. It is written here from the comment on top of files/nano/change.lean; that rounds.lean does the same is tested, not proved. -/
 namespace Files
 open Fat
 /-- the first `k` bytes of `b`, then zeros -/
@@ -40,7 +40,7 @@ def rounds (m : List UInt8 → List UInt8) (D : Disk) (data : List UInt8) : Nat 
     | some (s1 :: l, [], none) => rounds m D data n ((o.drop 4).take s ++ (s1 :: l).flatMap D)
     | _ => none
 /-! ## Who starts it does not wait for the end of a round
-files/process/run.S carries out each record at once. If nonsense came behind a write, this one would be on the disk already. So a second reading of the same output, which stops where it does, and says what was done until then. -/
+files/process/rounds.lean carries out each record at once. If nonsense came behind a write, this one would be on the disk already. So a second reading of the same output, which stops where it does, and says what was done until then. -/
 /-- after the records of a round: the next one, the end with its number, or a record that makes no sense -/
 inductive After | more | over (r : Nat) | broken
   deriving DecidableEq
