@@ -19,12 +19,19 @@ def alone (vs : List Volume) : Bool := match vs with | [D] => (refused D).isNone
 /-- up to the first `c`, and what is behind it, if there is one -/
 def cut (c : UInt8) (t : Text) : Text × Option Text := (t.takeWhile (· != c), if c ∈ t then some ((t.dropWhile (· != c)).drop 1) else none)
 def capital (b : UInt8) : UInt8 := if 97 ≤ b ∧ b ≤ 122 then b - 32 else b
-def pad (n : Nat) (t : Text) : Text := t.map capital ++ List.replicate (n - t.length) 32
-/-- A name as it stands on the disk: 1 to 8 visible characters, perhaps a dot and up to 3, no `\`, which `ls` uses for marks; in capitals, filled up with spaces. -/
+def pad (n : Nat) (t : Text) : Text := t ++ List.replicate (n - t.length) 32
+/-- `\x9a`, typed as these four letters: the byte of a name that `ls` shows so. Only as `ls` writes it: `\x41` and `\x9A` are none. -/
+def mark (m : Text) : Option UInt8 := ((List.range 256).map (·.toUInt8)).find? (Dir.byteText · = m)
+/-- Typed letters, and the bytes on the disk that they stand for: a mark for its byte, another one for itself, in capitals, if `ls` shows it so. A `\` that begins no mark: none. So each byte has one spelling, but for small letters. -/
+def letters : Text → Option (List UInt8)
+  | [] => some []
+  | 92 :: x :: a :: b :: t => (mark [92, x, a, b]).bind fun c => (letters t).map (c :: ·)
+  | b :: t => if Dir.byteText (capital b) = [capital b] then (letters t).map (capital b :: ·) else none
+/-- A name as it stands on the disk: 1 to 8 bytes, perhaps a dot and up to 3, filled up with spaces. The path is cut at `:` and `/`, and the name at its dot, before a mark becomes a byte: so a byte that was typed as a mark never separates anything. -/
 def name (t : Text) : Option (List UInt8) :=
   let (a, b) := cut 46 t
-  let ext := b.getD []
-  if a ≠ [] ∧ a.length ≤ 8 ∧ ext.length ≤ 3 ∧ 46 ∉ ext ∧ t.all (fun b => 32 < b ∧ b < 127 ∧ b ≠ 92) then some (pad 8 a ++ pad 3 ext) else none
+  if a = [] ∨ 46 ∈ b.getD [] then none else
+    (letters a).bind fun a => (letters (b.getD [])).bind fun ext => if a.length ≤ 8 ∧ ext.length ≤ 3 then some (pad 8 a ++ pad 3 ext) else none
 /-- The names between the `/`. -/
 def names (t : Text) : Option (List (List UInt8)) := (t.splitOn 47).mapM name
 /-- `12:` in front of a path: the number of the volume, up to three digits, the first not 0. Without it, 0. -/

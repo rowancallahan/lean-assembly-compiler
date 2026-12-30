@@ -6,7 +6,7 @@ namespace Entries
 open Fat Dir
 /-! ## A line -/
 theorem nib : ∀ b : UInt8, (hexd (b.toUInt64 >>> 4)).toUInt8 = hex (b.toNat / 16) ∧ (hexd (b.toUInt64 &&& 15)).toUInt8 = hex (b.toNat % 16) := allBytes (by decide +kernel)
-theorem self : ∀ b : UInt8, (decide (32 < b.toUInt64) && decide (b.toUInt64 < 127) && (b.toUInt64 != 46) && (b.toUInt64 != 47) && (b.toUInt64 != 92) && (decide (b.toUInt64 < 97) || decide (122 < b.toUInt64))) = decide (32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92 ∧ ¬(97 ≤ b ∧ b ≤ 122)) := allBytes (by decide +kernel)
+theorem self : ∀ b : UInt8, (own b.toUInt64 == 1) = decide (32 < b ∧ b < 127 ∧ ¬(97 ≤ b ∧ b ≤ 122) ∧ b ∉ txt "\"'*./:<>?\\|") := allBytes (by decide +kernel)
 theorem chr_eq (x : List UInt8) (b : UInt8) (o : List UInt8) : chr x b.toUInt64 o = o ++ byteText b := by
   unfold chr byteText; rw [self]; simp only [decide_eq_true_eq]
   split
@@ -72,18 +72,30 @@ theorem full_eq (p : UInt64) (e o : List UInt8) (he : e.length = 32) (h : At x p
   have part : ∀ (q : UInt64) (a : List UInt8), At x q.toNat a → At x q.toNat (trim a) := fun q a k => by
     have := k.sub 0 (trim a).length (by have := (trim_pre a).2; omega)
     rw [List.drop_zero, ← (trim_pre a).1] at this; simpa using this
-  have e1 := las_eq x hx _ 8 p (p + 8) p a1 (by rw [l1, p8]) (by omega)
+  have p1 : (p + 1).toNat = p.toNat + 1 := by rw [ad _ _ (by simp; omega)]; rfl
+  have e1 := las_eq x hx _ 8 p (p + 8) (p + 1) a1 (by rw [l1, p8]) (by omega)
   have e2 := las_eq x hx _ 3 (p + 8) (p + 11) (p + 8) a2 (by rw [l2, p8, p11]) (by omega)
   have t1 := (trim_pre (e.take 8)).2; have t2 := (trim_pre ((e.drop 8).take 3)).2
   unfold full nameText; dsimp only
-  rw [nam_eq x hx _ 8 p _ o (part p _ a1) (by rw [e1]; split <;> simp_all) (by omega)]
+  have S : At x p.toNat (if trim (e.take 8) = [] then [32] else trim (e.take 8)) ∧ (las 8 x p (p + 8) (p + 1)).toNat = p.toNat + (if trim (e.take 8) = [] then [32] else trim (e.take 8)).length ∧ (if trim (e.take 8) = [] then [32] else trim (e.take 8)).length ≤ 8 := by
+    rw [e1]; split
+    · rename_i z; refine ⟨?_, by rw [p1]; rfl, by simp⟩
+      -- eight spaces: the first of them
+      cases w : e.take 8 with
+      | nil => rw [w] at l1; simp at l1
+      | cons d a =>
+        rw [w, trim_cons] at z; split at z
+        · rename_i y; rw [w, y.2] at a1; have := a1.sub 0 1 (by simp); simpa using this
+        · cases z
+    · exact ⟨part p _ a1, rfl, by omega⟩
+  rw [nam_eq x hx _ 8 p _ o S.1 S.2.1 S.2.2]
   by_cases k : trim ((e.drop 8).take 3) = []
   · rw [if_neg (by rw [lt', e2, if_pos k]; omega), if_pos k, List.append_nil]
   · have : 0 < (trim ((e.drop 8).take 3)).length := List.length_pos_iff.2 k
     rw [if_pos (by rw [lt', e2, if_neg k]; omega), if_neg k, nam_eq x hx _ 3 _ _ _ (part _ _ a2) (by rw [e2, if_neg k]) (by omega)]; simp [put]
 end
 /-! ## What the text tells -/
-theorem byteText_eq : ∀ b : UInt8, byteText b ≠ [] ∧ ∀ c ∈ byteText b, 32 < c ∧ c < 127 ∧ c ≠ 46 ∧ c ≠ 47 := allBytes (by decide +kernel)
+theorem byteText_eq : ∀ b : UInt8, byteText b ≠ [] ∧ ∀ c ∈ byteText b, 32 < c ∧ c < 127 ∧ c ≠ 46 ∧ c ≠ 47 ∧ c ≠ 58 ∧ c ≠ 39 := allBytes (by decide +kernel)
 theorem name_visible (e : List UInt8) : ∀ c ∈ nameText e, 32 < c ∧ c < 127 := by
   intro c hc; unfold nameText at hc; dsimp only at hc
   have part : ∀ l : Text, c ∈ l.flatMap byteText → 32 < c ∧ c < 127 := fun l h => by obtain ⟨b, _, h⟩ := List.mem_flatMap.1 h; have := (byteText_eq b).2 c h; exact ⟨this.1, this.2.1⟩

@@ -65,6 +65,7 @@ Accepted as suggested; the review of the finished specification is still to come
 4. **`grep` takes several files**, also `wc`, `cat`, `head`, `tail` and the others where bash's tool does; the output is as the real tool gives it, with its file names. This replaces (c) 5.
 5. **The line that says which command gave which output** is always shown.
 6. **`$?` is 2 after a line that is refused.**
+7. **A name with a mark** is typed in `'..'` here, `cat 'M\x9aLLER.TXT'`, because a `\` outside of quotes is refused. What a `*` finds needs no quotes.
 
 ## (e) Compared with Smoosh
 Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.

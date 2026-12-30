@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 /-! ## No list of `list` gets over nano's limit, for any input of up to 2^20 bytes: its output does not (proofs/Lengths.lean), and no list is longer (Keep.lean) -/
 /-! the functions that make no list, with the number of their arguments; and those that make one longer: which argument, counted from 0 -/
-open Keep in def nones : Keep.Bare := [("digitCount", 2), ("l4", 2), ("hexd", 1), ("las", 5), ("sum", 4), ("off", 1), ("un", 3), ("nums", 5), ("zero", 5), ("fil", 5), ("long", 3), ("namS", 5), ("fullS", 2), ("lonS", 6), ("siz", 4)]
+open Keep in def nones : Keep.Bare := [("digitCount", 2), ("l4", 2), ("hexd", 1), ("las", 5), ("sum", 4), ("own", 1), ("off", 1), ("un", 3), ("nums", 5), ("zero", 5), ("fil", 5), ("long", 3), ("namS", 5), ("fullS", 2), ("lonS", 6), ("siz", 4)]
 open Keep in def longs : Keep.Longer := [("dec", 4, some 3), ("fill", 5, some 4), ("decPad", 4, some 3), ("chr", 3, some 2), ("nam", 5, some 4), ("full", 3, some 2), ("lit", 4, some 3), ("uch", 3, some 2), ("lon", 6, some 5), ("ent", 5, some 4), ("go", 8, some 7), ("m", 1, none)]
 open Keep in theorem list_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : ExprSpec.NoCap NanoUser.nano.src x := by
   have out := Nat.le_trans (Entries.Long.m_len x) (show 902000 ≤ 2 ^ 21 by decide); rw [← NanoUser.m.same] at out; keep nones longs x hx out

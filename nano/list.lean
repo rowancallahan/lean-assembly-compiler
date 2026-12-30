@@ -5,9 +5,12 @@
 -- stdin: yes
 def l4 (x : List UInt8) (p : UInt64) : UInt64 := rd x p + rd x (p + 1) * 256 + rd x (p + 2) * 65536 + rd x (p + 3) * 16777216
 def hexd (a : UInt64) : UInt64 := if a < 10 then 48 + a else 87 + a
+-- 1 if `ls` shows this byte of a short name as it is, 0 if as a mark: `\x` and two digits. a .. z and " ' * . / : < > ? \ | are marks
+def own (b : UInt64) : UInt64 :=
+  if b ≤ 32 || 126 < b || (97 ≤ b && b ≤ 122) || b == 34 || b == 39 || b == 42 || b == 46 || b == 47 || b == 58 || b == 60 || b == 62 || b == 63 || b == 92 || b == 124 then 0 else 1
 -- a byte of a name: visible, and not one of . / \ a .. z: itself; else \x and two digits
 def chr (x : List UInt8) (b : UInt64) (o : List UInt8) : List UInt8 :=
-  if 32 < b && b < 127 && b != 46 && b != 47 && b != 92 && (b < 97 || 122 < b) then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
+  if own b == 1 then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
 -- where the spaces at the end of i .. e - 1 begin
 def las : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, t => t
@@ -18,7 +21,7 @@ def nam : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
 -- the name at p: up to 8 bytes, a dot, up to 3
 def full (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   let e := las 3 x (p + 8) (p + 11) (p + 8);
-  let q := nam 8 x p (las 8 x p (p + 8) p) o;
+  let q := nam 8 x p (las 8 x p (p + 8) (p + 1)) o;
   if p + 8 < e then nam 3 x (p + 8) e (put q 46) else q
 -- the sum of the 11 bytes of a short name that its long name carries
 def sum : Nat → List UInt8 → UInt64 → UInt64 → UInt64
@@ -59,10 +62,10 @@ def lon : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 →
 /- ---- how many bytes: the same walks -/
 def namS : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, s => s
-  | n + 1, x, i, e, s => if i < e then namS n x (i + 1) e (s + (if 32 < rd x i && rd x i < 127 && rd x i != 46 && rd x i != 47 && rd x i != 92 && (rd x i < 97 || 122 < rd x i) then 1 else 4)) else s
+  | n + 1, x, i, e, s => if i < e then namS n x (i + 1) e (s + (if own (rd x i) == 1 then 1 else 4)) else s
 def fullS (x : List UInt8) (p : UInt64) : UInt64 :=
   let e := las 3 x (p + 8) (p + 11) (p + 8);
-  let q := namS 8 x p (las 8 x p (p + 8) p) 0;
+  let q := namS 8 x p (las 8 x p (p + 8) (p + 1)) 0;
   if p + 8 < e then namS 3 x (p + 8) e (q + 1) else q
 def lonS : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, p, c, e, s => s
