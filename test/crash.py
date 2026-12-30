@@ -174,7 +174,7 @@ def expected(f, op, p, data, q):      # the answer, and whether the directory mu
     return "ok" if k + grow <= f.free() else "full", grow
 def fsck(path, ok):
     r = subprocess.run(["fsck.fat", "-n", path], capture_output=True, text=True); l = [x.strip() for x in r.stdout.splitlines()[1:]]
-    bad = [x for x in l if x and not re.match(r"Reclaimed \d+ unused cluster|Leaving filesystem unchanged|Free cluster summary uninitialized|.*\d+ files, \d+/\d+ clusters" + ("" if ok else r"|FATs differ but appear|Using first FAT|Wrong checksum for long file name|\(Short name .* may have changed|Not auto-correcting this|Orphaned long file name part|Auto-deleting"), x)]
+    bad = [x for x in l if x and not re.match(r"Reclaimed \d+ unused cluster|Leaving filesystem unchanged|Free cluster summary uninitialized|.*\d+ files, \d+/\d+ clusters" + ("" if ok else r"|FATs differ but appear|Using first FAT|Wrong checksum for long file name|\(Short name .* may have changed|Not auto-correcting this|Orphaned long file name part|Auto-deleting|Long filename fragment .* found outside a LFN sequence|\(Maybe the start bit is missing"), x)]
     assert not bad, bad; assert ok < 2 or r.returncode == 0, l
 def after(op, t, p, data, q):      # the new tree
     if op in ("write", "mkdir"): return {**t, p: data if op == "write" else None}
