@@ -47,7 +47,7 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 **Every reason to stop**, read from `entry.S`, `base.lean` and `drive.lean`. A stop is a word on the screen and nothing more; no input is lost but the session.
 
 *At the start, before anything can be typed.* These depend on the machine, not on what a disk holds:
-- `STOP: start` (`prep` in `base.lean`): no AVX or XSAVE, page tables of five levels, PCID, or not 514 MiB of memory at one place below 2 GiB. Tested each, but five levels: `test/entry.py`.
+- `STOP: start` (`prep` in `base.lean`): no AVX or XSAVE, page tables of five levels, PCID, CET, encrypted memory, or not 514 MiB of memory at one place below 2 GiB. Tested each (`test/entry.py`); five levels, CET and encrypted memory only by changing the number that was read from the processor.
 - `STOP` (`base.lean`): the firmware knows no disk at all, or more than 4000; it has no screen, or says a mistake when asked for them; a line of the screen has more than 65536 bytes, or the screen more than 65536 lines.
 - `STOP` (`drive`): the pixels are of a kind that we do not know; fewer than 45 columns or 16 rows. No screen is too big for the rows: only as many are used as have room in 60000 bytes, and below them it stays black (`Screen.rowsOf`, `spec/Session.lean`). With the small font and 3840 x 2160 points these are 117 of 120. Until 2026-12-30 such a screen ended here.
 

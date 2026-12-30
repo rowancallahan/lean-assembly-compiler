@@ -10,5 +10,5 @@ magic, wh, top, b = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(i
 open(sys.argv[2], "wb").write(bytes([c, h]) + b"".join(b[y * w + i * c:y * w + i * c + c] for i in range(95) for y in range(h)))
 P
   lean --run "$H/base.lean" "$O/w" "$O/$s.font" "$O/gen/$s/prep" > "$O/gen/$s/image"      # the base and the programs, from Lean as they are
-  x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,-e,efi_main -Wa,-I,"$O/gen/$s" "$H/entry.S" -o "$O/$s.efi"
+  x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,--disable-nxcompat -Wl,-e,efi_main -Wa,-I,"$O/gen/$s" "$H/entry.S" -o "$O/$s.efi"
   python3 -c 'import sys; e, i = (open(f, "rb").read() for f in sys.argv[1:]); assert e.count(i) == 1' "$O/$s.efi" "$O/gen/$s/image"; echo "$O/$s.efi: $(stat -c %s "$O/$s.efi") bytes, with the image once in it"; done

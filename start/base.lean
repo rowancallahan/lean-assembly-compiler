@@ -172,18 +172,20 @@ def SAY : Nat := 0x3E0
 /-- pages of 4096 bytes: 512 MiB, up to 2 MiB in front of them, three tables and the gate -/
 def PAGES : Nat := 131072 + 511 + 4
 def ADDRESS : Nat := 0x000FFFFFFFFFF000      -- the bits of an entry that are an address
+/-- bits 46 to 51 of an address. No table lies above 64 TiB; so one of them means encrypted memory (AMD SEV puts its mark at 47 or 51), and our own entries would lack the mark -/
+def HIGH : Nat := 0x000FC00000000000
 /-- 8 bytes at a time from r8 to r9, up to r10 -/
 def eight (l : Nat) : List Ins := [.lab l, .ld 0 8 0, .st 9 0 0, .lea 8 8 8, .lea 9 9 8, .cmp 9 10, .jcc below l]
 /-- the first piece, up to the call of AllocatePages(1: below the number, 1: LoaderCode, pages, number). From entry.S: rcx what cpuid says, rbp cr4, rdi cr3, r13 the system table, rbx the beginning of `prep`, rsp a stack with 88 bytes of room.
-Wanted: XSAVE and AVX; not five levels of tables, no PCID. `back`: where it goes on -/
+Wanted: XSAVE and AVX; not five levels of tables, no PCID, no CET (its shadow stacks know nothing of our jumps); no encrypted memory, see `HIGH`. `back`: where it goes on -/
 def prep1 (back : Nat) : List Ins := [
-  .num 0 0x14000000, .and 1 0, .cmp 1 0, .jcc unequal 9, .num 0 0x21000, .and 0 5, .cmpi 0 0, .jcc unequal 9,
+  .num 0 0x14000000, .and 1 0, .cmp 1 0, .jcc unequal 9, .num 0 0x821000, .and 0 5, .cmpi 0 0, .jcc unequal 9, .num 0 HIGH, .and 0 7, .cmpi 0 0, .jcc unequal 9,
   .num 0 0x7FFFFFFF, .st 4 64 0, .num 1 1, .num 2 1, .num 8 PAGES, .lea 9 4 64, .ld 6 13 96, .ld 0 6 40, .lea 15 3 back, .lea 14 3 (minus STUB), .jr 14]
 /-- the second piece. r12 the window's memory, r14 the tables behind it -/
 def prep2 : List Ins := List.flatten [
   [.cmpi 0 0, .jcc unequal 9, .ld 12 4 64, .lea 12 12 0x1FFFFF, .shr 12 21, .shl 12 21, .num 14 0x20000000, .add 14 12],
   -- the firmware's first table, and its second one for the first 512 GiB
-  [.num 11 ADDRESS, .mov 8 7, .and 8 11, .mov 9 14, .lea 10 14 0x1000], eight 2, [.ld 8 14 0, .mov 0 8, .shl 0 63, .cmpi 0 0, .jcc equal 9, .and 8 11, .lea 10 14 0x2000], eight 3,
+  [.num 11 ADDRESS, .mov 8 7, .and 8 11, .mov 9 14, .lea 10 14 0x1000], eight 2, [.ld 8 14 0, .mov 0 8, .shl 0 63, .cmpi 0 0, .jcc equal 9, .num 0 HIGH, .and 0 8, .cmpi 0 0, .jcc unequal 9, .and 8 11, .lea 10 14 0x2000], eight 3,
   -- in them the gigabyte from 0x80000000 on is ours: a table with 256 pages of 2 MiB, and nothing behind them
   [.lea 0 14 0x1003, .st 14 0 0, .lea 0 14 0x2003, .st 14 0x1010 0, .lea 0 12 0x83, .num 1 0x200000, .lea 10 14 0x2800, .lab 4, .st 9 0 0, .add 0 1, .lea 9 9 8, .cmp 9 10, .jcc below 4],
   [.num 0 0, .lea 10 14 0x3000, .lab 5, .st 9 0 0, .lea 9 9 8, .cmp 9 10, .jcc below 5],
