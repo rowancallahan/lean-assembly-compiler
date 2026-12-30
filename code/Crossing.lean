@@ -26,54 +26,14 @@ theorem cpuOf_congr {m m' : _root_.Sys.Mem} {a : Nat} (h : ∀ (i : Nat), i < 10
   have f : ∀ (i : Nat), flag m' a i = flag m a i := fun i => by unfold flag; rw [w 968 (by omega)]
   exact ⟨by unfold cpuOf; simp only [f, g _ (by decide : 0 < 16), g _ (by decide : 1 < 16), g _ (by decide : 2 < 16), g _ (by decide : 3 < 16), g _ (by decide : 4 < 16), g _ (by decide : 5 < 16), g _ (by decide : 6 < 16), g _ (by decide : 7 < 16), g _ (by decide : 8 < 16), g _ (by decide : 9 < 16), g _ (by decide : 10 < 16), g _ (by decide : 11 < 16), g _ (by decide : 12 < 16), g _ (by decide : 13 < 16), g _ (by decide : 14 < 16), g _ (by decide : 15 < 16),
     z _ (by decide : 0 < 16), z _ (by decide : 1 < 16), z _ (by decide : 2 < 16), z _ (by decide : 3 < 16), z _ (by decide : 4 < 16), z _ (by decide : 5 < 16), z _ (by decide : 6 < 16), z _ (by decide : 7 < 16), z _ (by decide : 8 < 16), z _ (by decide : 9 < 16), z _ (by decide : 10 < 16), z _ (by decide : 11 < 16), z _ (by decide : 12 < 16), z _ (by decide : 13 < 16), z _ (by decide : 14 < 16), z _ (by decide : 15 < 16)], by unfold pcOf; rw [w 960 (by omega)]⟩
-/-! ## Steps that are really made -/
-/-- `n` steps, all of them; `run` stands still where there is none -/
-noncomputable def go (cr3 : Nat) (fetch : Fetch) (c : Nat → Choice) : Nat → Sys → Option Sys
-  | 0, s => some s
-  | n + 1, s => (step cr3 fetch (c n) s).bind (go cr3 fetch c n)
-theorem go_run {cr3 : Nat} {fetch : Fetch} {c : Nat → Choice} {n : Nat} : ∀ {s q : Sys}, go cr3 fetch c n s = some q → run cr3 fetch c n s = q := by
-  induction n with
-  | zero => intro s q h; exact Option.some.inj h
-  | succ n ih => intro s q h; unfold go at h; unfold run; cases e : step cr3 fetch (c n) s with
-    | none => rw [e] at h; cases h
-    | some t => rw [e] at h; exact ih h
-theorem go_same {cr3 : Nat} {fetch : Fetch} {c c' : Nat → Choice} {n : Nat} : (∀ (i : Nat), i < n → c i = c' i) → ∀ (s : Sys), go cr3 fetch c n s = go cr3 fetch c' n s := by
-  induction n with
-  | zero => intro _ _; rfl
-  | succ n ih => intro h s; unfold go; rw [h n (by omega)]; congr 1; funext t; exact ih (fun i hi => h i (by omega)) t
-/-- first `n` steps, then `k` steps: that is `n + k` steps -/
-def both (c c' : Nat → Choice) (k : Nat) : Nat → Choice := fun i => if i < k then c' i else c (i - k)
-theorem go_on {cr3 : Nat} {fetch : Fetch} {c c' : Nat → Choice} {n k : Nat} : ∀ {s q : Sys}, go cr3 fetch c n s = some q → go cr3 fetch (both c c' k) (n + k) s = go cr3 fetch c' k q := by
-  induction n with
-  | zero => intro s q h; cases h; rw [Nat.zero_add]; exact go_same (fun i hi => if_pos hi) s
-  | succ n ih =>
-    intro s q h; unfold go at h; rw [show n + 1 + k = (n + k) + 1 by omega]; unfold go
-    have e : both c c' k (n + k) = c n := by unfold both; rw [if_neg (by omega)]; congr 1; omega
-    rw [e]; cases f : step cr3 fetch (c n) s with
-    | none => rw [f] at h; cases h
-    | some t => rw [f] at h; exact (ih (s := t) h).trans (by cases k <;> rfl)
-theorem go_alike {p : Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {c : Nat → Choice} {n : Nat} : ∀ {s t q : Sys}, Alike p s t → go p.tables fetch c n s = some q → ∃ (q' : Sys), (go p.tables fetch c n t = some q') ∧ (Alike p q q') := by
-  induction n with
-  | zero => intro s t q h e; cases e; exact ⟨t, rfl, h⟩
-  | succ n ih =>
-    intro s t q h e; unfold go at e
-    rcases step_alike (fetch := fetch) (c := c n) hp g h with ⟨a, _⟩ | ⟨s', t', a, b, k⟩
-    · rw [a] at e; cases e
-    · rw [a] at e; obtain ⟨q', e', k'⟩ := ih k e; exact ⟨q', by unfold go; rw [b]; exact e', k'⟩
-theorem go_loaded {p : Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {c : Nat → Choice} {n : Nat} : ∀ {s q : Sys}, Loaded p s.real → go p.tables fetch c n s = some q → Loaded p q.real := by
-  induction n with
-  | zero => intro s q h e; cases e; exact h
-  | succ n ih => intro s q h e; unfold go at e; cases f : step p.tables fetch (c n) s with
-    | none => rw [f] at e; cases e
-    | some t => rw [f] at e; exact ih (step_loaded hp g h f) e
 /-! ## Record 9 -/
-/-- **what is assumed of ring.S and the processor, for one record 9 of process `j`**: a run in ring 3 of `n` whole steps, from the machine `p` to `q`. It begins with the registers of the context; when it is over the context holds those of `q`; between, the memory changes as the run changes it. An `int 0x80` is no step of Kraken: the process stands at it, two bytes long, and the context says: behind it. If the number is 128, these two bytes stand there (`asks`): no device uses that number for an interrupt of its own, and there is no prefix in front (`66 CD 80` is an `int 0x80` of three bytes).
-Not true if an interrupt comes in the middle of an instruction with `rep`, or of another that the processor can leave half done: then the registers are of a state between two steps -/
+/-- **what is assumed of ring.S and the processor, for one record 9 of process `j`**: a run in ring 3 from the machine `p` to `q`, of `n` whole steps, and then of any number of rounds of an instruction with `rep` (`part`): there an interrupt or a fault may leave it half done. It begins with the registers of the context; when it is over the context holds those of `q`; between, the memory changes as the run changes it. An `int 0x80` is no step of Kraken: the process stands at it, two bytes long, and the context says: behind it. If the number is 128, these two bytes stand there (`asks`): no device uses that number for an interrupt of its own, and there is no prefix in front (`66 CD 80` is an `int 0x80` of three bytes).
+It speaks only of the instructions that Kraken knows: `fetch` gives one of them for each step. Not true if a process runs another one -/
 structure Crossed (j : Nat) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p q : Sys) (s t : _root_.Sys.State) : Prop where
   cpu : p.cpu = cpuOf s.mem (Sys.PRC j)
   pc : p.pc = pcOf s.mem (Sys.PRC j)
   before : ∀ (i : Nat), i < 0x12000000 → s.mem i = p.real (_root_.Sys.real s.mem + i)
-  steps : go (_root_.Sys.real s.mem + Sys.TAB j) fetch c n p = some q
+  steps : ∃ (k : Nat), part (_root_.Sys.real s.mem + Sys.TAB j) fetch c n k p = some q
   after : ∀ (i : Nat), i < 0x12000000 → (i < Sys.PRC j ∨ Sys.PRC j + 1024 ≤ i) → t.mem i = q.real (_root_.Sys.real s.mem + i)
   cpu' : cpuOf t.mem (Sys.PRC j) = q.cpu
   pc' : pcOf t.mem (Sys.PRC j) = if why t.mem (Sys.PRC j) = 128 then q.pc + 2 else q.pc
@@ -88,31 +48,31 @@ structure Still (j : Nat) (m m' : _root_.Sys.Mem) : Prop where
   real : _root_.Sys.real m' = _root_.Sys.real m
   boss : _root_.Sys.n8 m' (Sys.CEL + 56) = _root_.Sys.n8 m (Sys.CEL + 56)
 theorem crossed_obeys {j c' : Nat} (hj : j < 4) {fetch : Fetch} {c : Nat → Choice} {n : Nat} {p q : Sys} {s t : _root_.Sys.State} (h : Crossed j fetch c n p q s t) : _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) c' s t :=
-  obeys fetch c n p s t h.before (fun k hk e i hi o => by rw [h.after i hi o, go_run h.steps]) h.beyond h.disk h.next
-/-- **the process has come from the machine `p` to where the memory `m` of `sys` shows it, by whole steps of Kraken**: registers, next instruction and memory. `asks`: it stands behind an `int 0x80`. `R`: where the memory of `sys` really lies -/
-def Held (j : Nat) (fetch : Fetch) (R : Nat) (p : Sys) (asks : Prop) [Decidable asks] (m : _root_.Sys.Mem) : Prop := ∃ (c : Nat → Choice) (n : Nat) (z : Sys), (go (R + Sys.TAB j) fetch c n p = some z) ∧ (cpuOf m (Sys.PRC j) = z.cpu) ∧
+  h.steps.elim fun _ w => obeys fetch p q s t (fun _ _ _ => part_walk w) h.before (fun _ _ _ => h.after) h.beyond h.disk h.next
+/-- **the process has come from the machine `p` to where the memory `m` of `sys` shows it, by steps of Kraken and by rounds of those with `rep`**: registers, next instruction and memory. `asks`: it stands behind an `int 0x80`. `R`: where the memory of `sys` really lies -/
+def Held (j : Nat) (fetch : Fetch) (R : Nat) (p : Sys) (asks : Prop) [Decidable asks] (m : _root_.Sys.Mem) : Prop := ∃ (z : Sys), (Walk (R + Sys.TAB j) fetch p z) ∧ (cpuOf m (Sys.PRC j) = z.cpu) ∧
   (pcOf m (Sys.PRC j) = if asks then z.pc + 2 else z.pc) ∧ (∀ (i : Nat), i < 0x4000000 → m (Sys.MEM j + i) = z.real (R + (Sys.MEM j + i)))
 /-- at the beginning: a machine with the registers of the context, and the memory that is there -/
 theorem held_start {j : Nat} {fetch : Fetch} {R : Nat} {p : Sys} {m : _root_.Sys.Mem} (h1 : p.cpu = cpuOf m (Sys.PRC j)) (h2 : p.pc = pcOf m (Sys.PRC j)) (h3 : ∀ (i : Nat), i < 0x4000000 → m (Sys.MEM j + i) = p.real (R + (Sys.MEM j + i))) : Held j fetch R p False m :=
-  ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, p, rfl, h1.symm, by rw [if_neg (fun h => h)]; exact h2.symm, h3⟩
+  ⟨p, .here, h1.symm, by rw [if_neg (fun h => h)]; exact h2.symm, h3⟩
 /-- `sys` does its rounds and leaves the process alone -/
 theorem held_still {j : Nat} {fetch : Fetch} {R : Nat} {p : Sys} {asks : Prop} [Decidable asks] {m m' : _root_.Sys.Mem} (h : Held j fetch R p asks m) (st : Still j m m') : Held j fetch R p asks m' := by
-  obtain ⟨c, n, z, h1, h2, h3, h4⟩ := h; obtain ⟨e1, e2⟩ := cpuOf_congr st.regs
-  exact ⟨c, n, z, h1, e1.trans h2, e2.trans h3, fun i hi => (st.mem i hi).trans (h4 i hi)⟩
+  obtain ⟨z, h1, h2, h3, h4⟩ := h; obtain ⟨e1, e2⟩ := cpuOf_congr st.regs
+  exact ⟨z, h1, e1.trans h2, e2.trans h3, fun i hi => (st.mem i hi).trans (h4 i hi)⟩
 /-- **record 9, once more**: the process goes on from where it was, on another machine `p'` that is like the first only in what the process can see; what comes out is as if it had run on the first one without a stop. With `held_still`: over any number of interrupts -/
 theorem held_on {j : Nat} (hj : j < 4) {fetch : Fetch} {c' : Nat → Choice} {k : Nat} {p p' q' : Sys} {s t : _root_.Sys.State} (l : Loaded (Sys.pl (_root_.Sys.real s.mem) (_root_.Sys.n8 s.mem (Sys.CEL + 56)) j) p.real)
     (h : Held j fetch (_root_.Sys.real s.mem) p False s.mem) (B : Crossed j fetch c' k p' q' s t) (r : Sys.Right s.mem j) : Held j fetch (_root_.Sys.real s.mem) p (why t.mem (Sys.PRC j) = 128) t.mem := by
-  obtain ⟨c, n, z, h1, h2, h3, h4⟩ := h; rw [if_neg (fun h => h)] at h3
+  obtain ⟨z, h1, h2, h3, h4⟩ := h; rw [if_neg (fun h => h)] at h3
   obtain ⟨r1, r2, r3, _⟩ := r; obtain ⟨hs, hg⟩ := places_good hj r1 (_root_.Sys.n8_lt _ _) r2
   have ld' : Loaded (Sys.pl (_root_.Sys.real s.mem) (_root_.Sys.n8 s.mem (Sys.CEL + 56)) j) p'.real := by
     intro q hq; rw [← Sys.tb_eq, ← r3 q hq, B.before _ (by unfold Sys.TAB; omega), ← Nat.add_assoc]; rfl
   have mine : ∀ (q : Nat), Mine (Sys.pl (_root_.Sys.real s.mem) (_root_.Sys.n8 s.mem (Sys.CEL + 56)) j) q → ∃ (i : Nat), (i < 0x4000000) ∧ (q = _root_.Sys.real s.mem + (Sys.MEM j + i)) := fun q hq => by
     unfold Mine Sys.pl at hq; dsimp only at hq; exact ⟨q - (_root_.Sys.real s.mem + Sys.MEM j), by omega, by omega⟩
   have al : Alike (Sys.pl (_root_.Sys.real s.mem) (_root_.Sys.n8 s.mem (Sys.CEL + 56)) j) p' z := by
-    refine ⟨B.cpu.trans h2, B.pc.trans h3, fun q hq => ?_, ld', go_loaded hs hg l h1⟩
+    refine ⟨B.cpu.trans h2, B.pc.trans h3, fun q hq => ?_, ld', walk_loaded hs hg h1 l⟩
     obtain ⟨i, hi, rfl⟩ := mine q hq; rw [← h4 i hi, B.before _ (by unfold Sys.MEM; omega)]
-  obtain ⟨z', e, a⟩ := go_alike hs hg al B.steps
-  refine ⟨both c c' k, n + k, z', (go_on h1).trans e, B.cpu'.trans a.cpu, ?_, fun i hi => ?_⟩
+  obtain ⟨k', B1⟩ := B.steps; obtain ⟨z', e, a⟩ := walk_alike hs hg (part_walk B1) al
+  refine ⟨z', h1.trans e, B.cpu'.trans a.cpu, ?_, fun i hi => ?_⟩
   · rw [B.pc', a.pc]
   · rw [B.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega)]
     exact a.real _ (by unfold Mine Sys.pl; dsimp only; omega)
