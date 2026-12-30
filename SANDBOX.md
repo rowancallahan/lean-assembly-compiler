@@ -2,6 +2,24 @@
 # The sandbox: any machine code from the disk, with rights that are given to it
 Separate from the trusted screen, where a file never runs: nothing of that one is changed or weakened. Rules: `spec/Sandbox.lean`; code: `sandbox/`.
 
+## On one page
+**What is promised.** You type which blocks of the disk a program may read and which it may write, and start it. The program may be any machine code, also a hostile one. Then:
+1. every block that it may not write is as it was;
+2. it learns nothing about blocks that it may not read;
+3. when the prompt is back, nothing of it is left in the memory. What it was allowed to write on the disk stays.
+
+And nothing that you type goes beyond the limits that stand on the disk itself.
+
+**What is proved, in Lean.** All three points, for the part that decides (`sys.lean`), for any program and any number of commands; the first one also if the power is cut in the middle. And that code in ring 3 cannot get out of its own memory, on Kraken's model of the processor.
+
+**What is assumed.** That the small part which carries out the decisions (`base.lean`, `ring.S`) does what it is told; that nano's compiler translates `sys.lean` rightly; that the firmware, its drivers, the disk and the processor do what their manuals say. If one of these is wrong, the proof says nothing.
+
+**What is only tested, in QEMU.** Those assumptions: before each step the whole memory and the disks are compared with what the proof expects. Programs that try to get out; random requests; disks that report errors; and mistakes planted by us, which the tests must notice.
+
+**What is not promised.** Nothing about time: a program may guess something from how long things take. Nothing about a real computer: it has never run on one. An alarm of the hardware (NMI, machine check) stops or resets the machine.
+
+The rest of this file is for those who want to check it.
+
 ![a program, refusals, a stop by Ctrl-C](sandbox/screen.png)
 
 You type `r:2 w:3 NAME WORDS`: NAME, a file on partition 1, runs in ring 3 with 64 MiB of its own; it may read the blocks of partition 2 and write those of 3 (`r:100-199`: blocks). Without `r:` and `w:` it may only print.
@@ -12,7 +30,7 @@ For every list of bytes as code, every input, rights r typed at the start, any e
 2. nothing that the program learns depends on a block that r does not allow to read;
 3. afterwards the system is in its start state again: so the same holds for the next program, for ever.
 
-This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine the first two points are, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
+This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine all three points are, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
 The backbone is one state, `Safe`: the system waits for a command, no process is there. For the machine three things have to be shown: the start makes it; every step of any code in ring 3 keeps what is outside of its four areas (`box_safe`); every answer of the system keeps the table of rights within the limits (`step`).
 
 ## Limits: rights that nobody can go beyond
@@ -87,11 +105,11 @@ About the Lean source of `sys.lean` (`./check.sh`):
 
 About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was (nano's `box_safe`). `twins`: it keeps to `Twin`, also if the firmware's memory differs (nano's `box_blind`). That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed (`Right`).
 
-**Not proved:** `Obey` and `Twin` for the other records, and for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. What the firmware's drivers keep of a block is not looked at.
+**Not proved:** `Obey` and `Twin` for the other records, and for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. The firmware's drivers may keep a copy of a block in their own memory; that memory is not in the page tables of any process.
 
 **Kraken knows nothing of the bits "accessed" and "dirty"**: a processor writes them into the page tables while a process runs, so there the tables change, and `Obey` would be false for record 9. `base.lean` therefore makes them 0 again after each run. That these bits do not change where an address leads is assumed (Intel SDM 3A, 4.8). Found by reading the RAM of the machine (`left` in `test.py`), not by a proof.
 
-**`Obey` is tested as it is written** (`sandbox/obey.py`): QEMU stops before each record, and all 288 MiB and all blocks of two disks are compared with what the record may change. Lean runs nano's programs once more on the same inputs, and must give the same outputs. A disk in `Obey` is a whole disk: the firmware offers each partition as one more, which `sys` leaves alone.
+**`Obey` is tested as it is written** (`sandbox/obey.py`): QEMU stops before each record, and all 288 MiB and all blocks of two disks are compared with what the record may change. Lean runs nano's programs once more on the same inputs, and must give the same outputs. A disk in `Obey` is a whole disk: the firmware offers each partition as one more, which `sys` leaves alone. **`Twin`** (`sandbox/twin.py`): one run is recorded and played twice, with the same clock, keys and interrupts, once with other bytes in the blocks that the command may not read. Before each record the memory of `sys` and of the processes must be the same in both.
 
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
@@ -107,5 +125,6 @@ Next: `Obey` for `base.lean`, whose machine code can be looked at as that of the
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
     sandbox/obey.py OUT ../nano          # `Obey`, record by record; needs numpy, some minutes
+    sandbox/twin.py OUT ../nano          # `Twin`, the same way
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
     ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano      # the proofs; the second needs Kraken

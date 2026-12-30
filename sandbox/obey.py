@@ -21,16 +21,23 @@ class Gdb:      # as much of GDB's protocol as we need
     def read8(self, a): r = self.ask(b"m%x,8" % a); assert len(r) == 16, r; return int.from_bytes(bytes.fromhex(r.decode()), "little")
 def ranges(d):      # sorted places of words -> pieces, for a message
     return [hex(int(i) * 8) for i in d[:6]]
+def loop_():      # `loop`: the number V, and the place of the next record
+    image = open(f"{O}/s/image", "rb").read(); p = b"\x49\xbb" + (START + V).to_bytes(8, "little") + b"\x49\x8b\x9c\x23" + bytes(4); at = image.find(p); assert at >= 0 and image.count(p) == 1; return at
+def programs():      # name -> rights, code: many reads, writes and flushes, allowed and refused, at odd places; four processes, one starting the next, each with requests before and after; and some of the random ones of test.py
+    base = open(f"{O}/s/p_script", "rb").read(); test.SCRIPT = len(base); q, out, work = test.q, test.OUT, test.WORK; r, w, g = (84000, 10), (84100, 5), "r:84000-84009 w:84100-84104"
+    io = [y for i in range(24) for y in (1, 84000 + i * 7 % 11, (out[0] + 4097 * i + 1, work[1] - 512 - 513 * i)[i % 2], 2, 84100 + i * 5 % 6, out[0] + 4097 * (i // 2 * 2) + 1 + i % 3, *((8, 5, 0) if i % 3 == 0 else ()))]
+    deep = [1, 84003, out[0] + 5, 2, 84104, out[0] + 5, 6, 0, 0]
+    for j in range(3): deep = [1, 84001 + j, out[0] + 9 * j + 1, *test.child(out[0] + 0x100000, q(*deep), [r], [w]), 2, 84101 + j, out[0] + 9 * j + 1, 8, 5, 0, 1, 84101 + j, work[0] + 3, 3, out[0], 5]
+    return {"IO": (g, base + q(*io, 9, 0, 0)), "DEEP": (g, base + q(*deep, 9, 0, 0))} | {f"T{i}": (c[0], c[1]) for i, c in enumerate(test.cases_of("obey", 8))}
 def main():
-    image = open(f"{O}/s/image", "rb").read(); p = b"\x49\xbb" + (START + V).to_bytes(8, "little") + b"\x49\x8b\x9c\x23" + bytes(4); at = image.find(p); assert at >= 0 and image.count(p) == 1      # `loop`: the number V, and the place of the next record
     t = tempfile.mkdtemp(prefix="obey", dir="/dev/shm"); img, img2, runs = f"{t}/disk", f"{t}/second", f"{t}/runs"; os.mkdir(runs)
-    names = ("mark", "script", "flushes", "x87"); [test.program(n) for n in names]
-    disk.make(img, f"{O}/sandbox.efi", {n.upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names} | {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}); open(img2, "wb").write(os.urandom(1 << 20))
+    names = ("mark", "script", "flushes", "x87"); [test.program(n) for n in names]; more = programs()
+    disk.make(img, f"{O}/sandbox.efi", {n.upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names} | {n: f for n, (_, f) in more.items()} | {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}); open(img2, "wb").write(os.urandom(1 << 20))
     m = Machine(img, ("-machine", "memory-backend=ram", "-object", f"memory-backend-file,id=ram,size=2G,mem-path={t}/ram,share=on", "-gdb", f"unix:{t}/gdb,server=on,wait=off", "-drive", f"format=raw,file={img2},if=virtio"), mem="2G", board="q35")
-    lines = LINE or LINES; keys = collections.deque("".join(l + "\r" for l in lines)); count = collections.Counter(); seen = {}; kinds9 = collections.Counter()
+    lines = [f"{more[l][0]} {l.lower()}".strip() if l in more else l for l in LINE or [*LINES, *more]]; keys = collections.deque("".join(l + "\r" for l in lines)); count = collections.Counter(); seen = {}; kinds9 = collections.Counter()
     try:
         z = time.time()
-        g = Gdb(f"{t}/gdb"); g.ask(b"?"); r = g.ask(b"Z1,%x,1" % (START + at)); assert r == b"OK", r
+        g = Gdb(f"{t}/gdb"); g.ask(b"?"); r = g.ask(b"Z1,%x,1" % (START + loop_())); assert r == b"OK", r
         ram = np.memmap(f"{t}/ram", np.uint8, "r"); D = [np.memmap(f, np.uint8, "r") for f in (img, img2)]; r = g.ask(b"c"); assert r[:1] in b"TS", r
         add = g.read8(START + V + 16); base = (START + add) % 2 ** 64; w = ram[base + W:base + W + SIZE]; now = w.view(np.uint64); s = np.array(w); old = s.view(np.uint64); d0 = [np.array(d) for d in D]; u8 = lambda a: int.from_bytes(w[a:a + 8].tobytes(), "little"); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little"); next_ = bytes(512)
         while True:
