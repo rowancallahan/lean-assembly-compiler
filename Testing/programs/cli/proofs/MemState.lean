@@ -192,33 +192,31 @@ def Why (r : Ans) : Reason → Prop
   | .pattern => r.e = 7
   | .steps => r.e = 8
   | .format => r.e = 9
-/-- The answer r is what `m` does from the state st on: the same reason, or the same state and a result with the property R. Or it says 20, not there yet, or 21, no room -/
+/-- The answer r is what `m` does from the state st on: the same reason, or the same state and a result with the property R. Or it says 21, no room -/
 def Sim (c : Ctx) (r : Ans) (m : Except Reason (α × Awk)) (R : Mem → UInt64 → UInt64 → UInt64 → α → Prop) : Prop :=
-  r.e = 20 ∨ r.e = 21 ∨ match m with
+  r.e = 21 ∨ match m with
   | .error q => Why r q
   | .ok (x, st) => r.e = 0 ∧ State c r.s st ∧ R r.s r.k r.a r.b x
 /-- the state is grown and the value is there -/
 def Gives (s : Mem) (s' : Mem) (k a b : UInt64) (x : Val) : Prop := Grow s s' ∧ IsV s' k a b x
 def GivesN (s : Mem) (s' : Mem) (k a b : UInt64) (n : Int) : Prop := Grow s s' ∧ k = 2 ∧ IsNum a n
 def GivesT (s : Mem) (s' : Mem) (k a b : UInt64) (w : Bytes) : Prop := Grow s s' ∧ k = 3 ∧ Str s'.h a b w ∧ Live s' a b
-theorem Sim.wrong {c s e R q} {m : Except Reason (α × Awk)} (h : m = .error q) (w : Why (bad s e) q) : Sim c (bad s e) m R := by subst h; exact .inr (.inr w)
-theorem Sim.full {c s R} (m : Except Reason (α × Awk)) : Sim c (bad s 21) m R := .inr (.inl rfl)
-theorem Sim.ok {c s st k a b R x} {m : Except Reason (α × Awk)} (h : m = .ok (x, st)) (S : State c s st) (p : R s k a b x) : Sim c (ok3 s k a b) m R := by subst h; exact .inr (.inr ⟨rfl, S, p⟩)
+theorem Sim.wrong {c s e R q} {m : Except Reason (α × Awk)} (h : m = .error q) (w : Why (bad s e) q) : Sim c (bad s e) m R := by subst h; exact .inr w
+theorem Sim.full {c s R} (m : Except Reason (α × Awk)) : Sim c (bad s 21) m R := .inl rfl
+theorem Sim.ok {c s st k a b R x} {m : Except Reason (α × Awk)} (h : m = .ok (x, st)) (S : State c s st) (p : R s k a b x) : Sim c (ok3 s k a b) m R := by subst h; exact .inr ⟨rfl, S, p⟩
 /-- first r, then F -/
 theorem Sim.step {c r R R'} {m : Except Reason (α × Awk)} {f : α × Awk → Except Reason (β × Awk)} {F : Ans} (p : Sim c r m R)
     (q : ∀ x st, m = .ok (x, st) → r.e = 0 → State c r.s st → R r.s r.k r.a r.b x → Sim c F (f (x, st)) R') : Sim c (if r.e != 0 then r else F) (m.bind f) R' := by
-  rcases p with h | h | h
+  rcases p with h | h
   · rw [if_pos (by rw [h]; decide)]; exact .inl h
-  · rw [if_pos (by rw [h]; decide)]; exact .inr (.inl h)
   · cases m with
     | error e =>
       have : r.e ≠ 0 := by cases e <;> simp only [Why] at h <;> first | (rw [h]; decide) | (rw [h.1]; decide) | exact h.elim
-      rw [if_pos (by simpa using this)]; exact .inr (.inr h)
+      rw [if_pos (by simpa using this)]; exact .inr h
     | ok y => obtain ⟨x, st⟩ := y; rw [if_neg (by rw [h.1]; decide)]; exact q x st rfl h.1 h.2.1 h.2.2
 theorem Sim.mono {c r R R'} {m : Except Reason (α × Awk)} (p : Sim c r m R) (q : ∀ x, R r.s r.k r.a r.b x → R' r.s r.k r.a r.b x) : Sim c r m R' := by
-  rcases p with h | h | h
+  rcases p with h | h
   · exact .inl h
-  · exact .inr (.inl h)
-  · refine .inr (.inr ?_); cases m with
+  · refine .inr ?_; cases m with
     | error e => exact h
     | ok y => exact ⟨h.1, h.2.1, q _ h.2.2⟩

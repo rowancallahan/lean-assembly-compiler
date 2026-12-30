@@ -16,10 +16,9 @@ theorem loadR_eq {c s st x i j w} (S : State c s st) (h : Seg x i j w) : Sim c (
   unfold Mem.p at rm
   have q1 : (r.s.at 0 + (j - i)).toNat = (r.s.at 0).toNat + w.length := by rw [add_nat _ _ (by omega), sz]
   obtain ⟨r1, r2⟩ := loadAt_eq w n i j (r.s.at 0) r.s.h h (by omega) L.short (by omega) _ q1
-  rcases S1.text r2 r1 (by omega) with t | t | ⟨_, t2, _, _, t3⟩
+  rcases S1.text r2 r1 (by omega) with t | ⟨_, t2, _, _, t3⟩
   · cases t
-  · cases t
-  · exact .inr (.inr ⟨rfl, t2, rfl, t3⟩)
+  · exact .inr ⟨rfl, t2, rfl, t3⟩
 theorem count_names : ownVars[1]? = some (txt "NR") ∧ ownVars[2]? = some (txt "FNR") ∧ ownVars[7]? = some (txt "FILENAME") := by decide
 /-- one more in a variable -/
 theorem count1_eq {c s st k x} (S : State c s st) (h : c.names[k.toNat]? = some x) : Sim c (count1 s k) ((((getVar x st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => lift (compute .add m 1) st).bind fun (n, st) => setVar x (.num n) st) (fun _ _ _ _ _ => True) := by
@@ -216,12 +215,11 @@ theorem wholeR_eq {c : Ctx} {rs : List Rule} {l : Buf} (R : Rules' c rs l) {x : 
   have ends : ∀ {s st}, State c s st → Sim c (blockLoop maxSteps 2 0 c.t l s) ((runBlocks maxSteps isEnd rs st).bind fun (_, st) => .ok ((), st)) (fun _ _ _ _ _ => True) := by
     intro s st S
     have p := blockLoop_eq R isEnd 2 (fun k j r hj hr => (kind_eq R hj hr).2) rs maxSteps 0 0 s st rfl rfl (Nat.zero_le _) (by unfold maxSteps; omega) S
-    rcases p with p | p | p
+    rcases p with p | p
     · exact .inl p
-    · exact .inr (.inl p)
     · cases hx : runBlocks maxSteps isEnd rs st with
-      | error q => rw [hx] at p; exact .inr (.inr p)
-      | ok y => rw [hx] at p; exact .inr (.inr ⟨p.1, p.2.1, trivial⟩)
+      | error q => rw [hx] at p; exact .inr p
+      | ok y => rw [hx] at p; exact .inr ⟨p.1, p.2.1, trivial⟩
   refine Sim.step (blockLoop_eq R isBegin 1 (fun k j r hj hr => (kind_eq R hj hr).1) rs maxSteps 0 0 s st rfl rfl (Nat.zero_le _) (by unfold maxSteps; omega) S) fun f st1 _ e0 S1 kf => ?_
   rw [kf, reads1_eq R rs maxSteps 0 0 rfl rfl (Nat.zero_le _) (by unfold maxSteps; omega)]
   generalize hu : blockLoop maxSteps 1 0 c.t l s = u at S1 e0 kf ⊢
@@ -232,7 +230,7 @@ theorem wholeR_eq {c : Ctx} {rs : List Rule} {l : Buf} (R : Rules' c rs l) {x : 
     have f4 : (f.code == 4) = false := by cases f <;> first | rfl | exact absurd rfl ne
     rw [bne, f4]; simp only [Bool.not_false, Bool.true_and, Bool.false_eq_true, if_false]
     by_cases q : rs.all (isBegin ·.when') = true
-    · rw [if_pos q, if_pos q]; exact .inr (.inr ⟨e0, S1, trivial⟩)
+    · rw [if_pos q, if_pos q]; exact .inr ⟨e0, S1, trivial⟩
     · rw [if_neg q, if_neg q]
       have hl : fs.length < maxSteps := by
         refine Nat.lt_of_le_of_lt (Nat.le_trans (files_len fs) h.fuel) ?_

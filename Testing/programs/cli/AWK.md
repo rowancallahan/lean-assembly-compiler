@@ -1,5 +1,5 @@
 # `awk`: the plan, and how far it is
-**Steps 1 to 3 are done:** a specification that runs, compared with three real awks; and a program for everything but arrays (with `split`), proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that it cannot.
+**All steps are done:** a specification that runs, compared with three real awks; and a program for all of it, proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that there is no room.
 
 ## Map of the specification
 **Read these 110 lines first; they carry the meaning:** `eval` (60 lines: what each expression gives) and `exec` (45 lines: what each statement does), both in [proofs/AwkSpec.lean](proofs/AwkSpec.lean).
@@ -54,6 +54,7 @@ mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them
 * A name that is used as a variable and as an array stops the run when it gets there; the real ones refuse the program at the start.
 * `a + b = 1` is wrong, `a && b = 1` is not. `(x) = 1` is wrong.
 * `print length / 2` divides (mawk begins a pattern there).
+* A backslash before a sign that needs none (`/\-/`, `/\&/`) is refused in a pattern; the others take the sign.
 * A backslash before another letter (`"\q"`), `\x41`, `0x10` and `**` are refused: the answers differ.
 * An empty FS makes every byte a field.
 * `%c` of an empty text is a 0 byte.
@@ -63,7 +64,7 @@ mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them
 * A parser in one function with an explicit stack; it writes the tree as numbers into a buffer.
 * One evaluator that calls itself on the parts of the tree, with one structure for the whole state.
 * Strings lie in one long buffer, a value is where it starts and ends. After each line what is still needed is copied into a second buffer, and the two change places.
-* Arrays: a hash table; the proof needs only "finds what was put in".
+* Arrays: one table for all elements, searched from the start; a hash of the key stands in front.
 
 ## What nano lacks for it (tried on 2026-12-30 with both compilers)
 | | green | with freed memory (3ead5591) | instead |
@@ -92,7 +93,6 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
 
    Compared with the real awks: the program about 15,000 times, more than half of them really (the others stop with "not there yet"), the specification about 7500 times since step 1; 19 mistakes planted in the program, all found.
    Two differences were found after the proof: the kind of `$0` (put right in the specification, then in program and proof) and a text as the new `NF` (left).
-   Open: a theorem that says when the program does *not* stop with "not there yet" or "no room".
 3. **Done.** Patterns: `/x/`, `~`, `!~`, `match`, `sub`, `gsub`, and FS as a pattern. The matcher is the one of `grep` and `sed` (`lib/Pat`, `lib/First`), proved there. New:
 
    | | program | proof |
@@ -103,6 +103,16 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
 
    `split` writes an array, so it goes with step 5. A pattern that takes more than 65,536 numbers is refused (specification too); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
 4. `printf` and `sprintf`: **done** (AwkForm.lean 100 lines, proofs/MemForm.lean 640). A width or a precision over 65,536 is refused (specification too).
-5. Arrays, `split`, `for (k in a)`, `delete`, `in`: the program has them (lib/AwkTable.lean) and the fuzzer finds no difference; **the proof is not adapted yet**, `prove.sh awk` fails until then. The last version with a proof is the commit "awk: printf and sprintf, proved".
+5. Arrays, `split`, `for (k in a)`, `delete`, `in`: **done**.
 
-It will be the largest tool so far: I expect about 1000 lines of program and three to four times as much proof (`sed`: 250 lines of spec).
+   | | program | proof |
+   |---|---|---|
+   | one table for the elements of all arrays, six numbers each | `lib/AwkTable` | `MemTable` |
+   | `delete`, `length`, `in`, the key `i, j` | `lib/AwkTable` | `MemArr` |
+   | `for (k in a)`: the keys are put aside when the loop begins | `lib/AwkTable` | `MemLoop` |
+   | `split` | `lib/AwkTable` | `MemPieces` |
+
+   Every element is looked for from the start of the table (a hash saves the comparison of the texts, not the walk). At most 50,000 elements in all arrays together, the keys that loops still have to come to included; then `there is no room left for texts`. POSIX leaves the order of `for (k in a)` open; here it is the order in which the elements came, in the specification too.
+   Open: a theorem that says when there is room.
+
+It is the largest tool so far.

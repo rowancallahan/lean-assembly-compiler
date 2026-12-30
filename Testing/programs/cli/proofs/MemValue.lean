@@ -78,14 +78,14 @@ theorem asNum_eq {c s st k a b x} (S : State c s st) (cut : Bool) (V : IsV s k a
       | none =>
         rw [hw] at r5; dsimp only at r5
         rw [r5, if_pos (by simp)]
-        exact .inr (.inr ⟨rfl, r4, S.laid.short⟩)
+        exact .inr ⟨rfl, r4, S.laid.short⟩
       | some p =>
         obtain ⟨n, exact'⟩ := p
         rw [hw] at r5; dsimp only at r5 ⊢
         obtain ⟨r5, r6⟩ := r5
         rw [r6]
         cases exact' <;> cases cut
-        · rw [if_pos (by decide)]; exact .inr (.inr ⟨rfl, r4, S.laid.short⟩)
+        · rw [if_pos (by decide)]; exact .inr ⟨rfl, r4, S.laid.short⟩
         · rw [if_neg (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, r5⟩
         · rw [if_neg (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, r5⟩
         · rw [if_neg (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, r5⟩
@@ -205,7 +205,7 @@ theorem calcR_eq {c s st a b x y} (S : State c s st) (o : Op) (ha : IsNum a x) (
         · exact g0
         · exact g1.trans og
         · exact g2
-      exact .inr (.inr (w _ _ _ (by rw [u2.1, hl]; decide) ((u2.str (k1.str r1 (.inl (Nat.le_refl _))) (.inl (by omega))).join mid |>.join u1) _ rfl))
+      exact .inr (w _ _ _ (by rw [u2.1, hl]; decide) ((u2.str (k1.str r1 (.inl (Nat.le_refl _))) (.inl (by omega))).join mid |>.join u1) _ rfl)
     rw [hr] at cq
     rcases compute_error hr with rfl | rfl | rfl
     · rw [show (calc53 o.code a b).why = 3 from cq, if_neg (by decide), if_pos (by decide)]; exact Sim.wrong rfl rfl

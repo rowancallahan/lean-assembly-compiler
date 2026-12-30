@@ -440,17 +440,13 @@ def _():
 
 # awk. The real ones differ in corners, so three are asked: mawk, gawk and original-awk; what two of them say counts. Where all three differ nothing is compared, and that is counted.
 # Left out: what POSIX leaves open or this awk does not have (functions of one's own, getline, > and |, 0x10, inf, nan, two side effects on a variable in one expression, the order of `for (k in a)`, a text as the new NF).
-AWK = {"SORT": False, "CORNER": 0, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "not there yet": 0, "refused only here (damaged programs)": 0}
+AWK = {"SORT": False, "CORNER": 0, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "refused only here (damaged programs)": 0}
 AWK_USES = ["{print FNR, NR, $1}", "FNR == 1", "{print $1}", "{print $NF}", "{print $2, $1}", "NR % 2 == 0", "END {print NR}", "{s += $2} END {print s}", "$2 > 20 {print $1}", "/ERROR/ {n++} END {print n + 0}", "{print NR \": \" $0}", "NF", "!/^#/", "length > 20", "{$1 = \"\"; print}", "{print length($0)}", "NR == 2, NR == 4", "{gsub(/[0-9]+/, \"N\"); print}",
     "{c[$1]++} END {for (k in c) print k, c[k]}", "!seen[$0]++", "{a[NR] = $0} END {for (i = NR; i > 0; i--) print a[i]}", "BEGIN {FS = \":\"} {print $1}", "BEGIN {OFS = \",\"} {$1 = $1; print}", "{for (i = NF; i > 0; i--) printf \"%s%s\", $i, (i > 1 ? OFS : ORS)}", "{n = split($0, w, /[^a-z]+/); for (i = 1; i <= n; i++) if (w[i] != \"\") print w[i]}",
     "$1 ~ /^[0-9]/ {print toupper($3)}", "{sub(/ +$/, \"\"); print}", "/def/,/return/", "{printf \"%-10s|%5d|\\n\", $1, $2}", "{if ($2 > max) {max = $2; who = $1}} END {print who, max}", "NR > 1 {print prev} {prev = $0}", "{print substr($0, 1, 10)}", "match($0, /[0-9]+/) {print substr($0, RSTART, RLENGTH)}", "BEGIN {while (i < 5) print ++i}",
     "{l = length($0); if (l > m) m = l} END {print m + 0}", "{t = $1; $1 = $2; $2 = t} 1", "BEGIN {for (i = 1; i <= 3; i++) for (j = 1; j <= 3; j++) printf \"%d%s\", i * j, j < 3 ? \" \" : \"\\n\"}", "{w += NF; c += length($0) + 1} END {print NR, w + 0, c + 0}", "# the last line\n{ last = $0 }\nEND {\n  print last\n}", "BEGIN {printf \"a\\tb\\n\"}", "tolower($0) ~ /error/", "$NF == \"after\" || $1 == \"def\" {next} {print}",
     "/x/ {exit 1} {print} END {print \"done\"}", "{a[$1] = a[$1] \" \" $2} END {for (k in a) print k \":\" a[k]}", "{delete a; n = split($0, a); print n, a[1], a[n]}", "{$3 = \"\"; print NF, $0}", "BEGIN {x[\"a\", 1]; for (k in x) {split(k, p, SUBSEP); print p[1] p[2]}}", "{s = \"\"; for (i = length($0); i > 0; i--) s = s substr($0, i, 1); print s}"]
 AWK_CORNERS = open(H + "/awk_corners.txt").read().rstrip("\n").split("\n===\n")  # one or more questions each about a corner of the language
-LATER = dict.fromkeys(["split", "array", "?"], 0)  # the runs that end with "not there yet", by what they use; one run may count for more than one
-def awk_later(a):
-    p = re.sub(r'"(\\.|[^"\\])*"', '""', " ".join(a)); f = {"split": r"\bsplit\b", "array": r"\w\[|\bin\b|\bdelete\b"}
-    return [k for k in f if re.search(f[k], p)] or ["?"]
 def awk_program():
     pick = R.choice; many = lambda f, a, b: [f() for _ in range(R.randint(a, b))]
     re_ = lambda: "/" + pick(["a", "b+", "^a", "b$", "[ab]", "[^ab]+", "a|b", "(a|b)*c", ".", "^$", "a.b", "[0-9]+", "a*", "\\.", "^[a-c]", "x?", "ab{2}", "\\/", "[a-z]+[0-9]*", " +", "[\\/.]", "\\t", "[^\\]a]", "[\\-+]", "[a\\^]", "[[:digit:]]+", "[^[:space:]]", "[a-c0-9]+$", "(b|^)a", "a{1,2}", "\\(?a\\)?", "[\\n]", "(ab)+|c"]) + "/"
@@ -560,8 +556,6 @@ def _():
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
         p = awk_program()
-        if False:  # without arrays, while the program does not have them
-            while re.search(r"\b[ab]\[|\b(split|delete|in)\b", p): p = awk_program()
         a = R.choice([[], [], [], ["-F:"], ["-F", "b"], ["-F", "\\t"], ["-v", "s=10"], ["-v", "t=a\\tb", "-vn=3"], ["-v", "n=" + w(), "-F", ":"], ["-v", "s=" + w(), "-v", "t=0.0"], ["-v", R.choice(["=x", "3a=1", "s-=1", "s"])]])
         if R.random() < .15: AWK["BROKEN"] = True; k = R.randrange(1, len(p)); o = p; p = R.choice([p[:k] + p[k + 1:], p[:k] + R.choice("(){};,\"/$+-=!~ \n[]<>&?:in") + p[k:], p[:k], p[:k] + p[k + R.randint(1, 6):]]); p = p if p.count("|") == o.count("|") else o  # a pipe would start a program
     return a + ([] if p[0] != "-" else ["--"]) + [p], [f() for _ in range(R.choice([0, 0, 1, 2, 2]))], f()
@@ -584,10 +578,6 @@ def one_tool(t):
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else sh([f"{D}/{t}"] + a + names, i)
-            if b"does not have arrays yet" in me[0] and t == "awk":
-                AWK["not there yet"] += 1
-                for w in awk_later(a): LATER[w] += 1
-                continue
             try: ref = real(t, a, names, fs, i)
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
@@ -595,7 +585,7 @@ def one_tool(t):
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
-    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}; not there yet, by what they use: {LATER}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
+    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []

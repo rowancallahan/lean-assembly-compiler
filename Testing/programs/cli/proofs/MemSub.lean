@@ -6,8 +6,8 @@ theorem Sim.pat {c s st d e u F R} {f : Pat × Awk → Except Reason (β × Awk)
     (q : ∀ p, awkPattern u = some p → State c (patR s d e).s st → Grow s (patR s d e).s → Slot c.n (patR s d e).s.v (patR s d e).a u p → Sim c F (f (p, st)) R) :
     Sim c (if (patR s d e).e != 0 then patR s d e else F) ((needed (awkPattern u) st).bind f) R := by
   rcases patR_eq S t2 l2 with z | ⟨z1, z2⟩ | ⟨z1, P, z2, S2, g2, sl⟩
-  · rw [z, if_pos (by decide)]; exact .inr (.inl z)
-  · rw [z1, if_pos (by decide), z2]; exact .inr (.inr z1)
+  · rw [z, if_pos (by decide)]; exact .inl z
+  · rw [z1, if_pos (by decide), z2]; exact .inr z1
   · rw [z1, if_neg (by decide), needed_eq, z2]; exact q P z2 S2 g2 sl
 theorem fitsR_eq {c s st a b d e w u} (S : State c s st) (no : Bool) (t1 : Str s.h a b w) (l1 : Live s a b) (t2 : Str s.h d e u) (l2 : Live s d e) :
     Sim c (fitsR s (if no then 1 else 0) a b d e) ((needed (awkPattern u) st).bind fun (p, st) => .ok (truth ((firstMatch p w 0).isSome != no), st)) (Gives s) := by

@@ -117,7 +117,7 @@ awk | lib/AwkPat.lean | else if b == 94 then 2 else if b == 45 then 4 else 0 | e
 awk | lib/AwkPat.lean | if l == e - i && sameAt | if sameAt
 awk | lib/AwkPat.lean | if c != 92 then slashEnd n h (i + 1) e else | if c != 93 then slashEnd n h (i + 1) e else
 awk | lib/AwkRun.lean | splitP n z i y y e (t + 3) | splitP n z i y (y + 1) e (t + 3)
-awk | lib/AwkRun.lean | if 1 < b - a then | if 2 < b - a then
+awk | lib/AwkRun.lean | if w == 1 || 1 < d - c then | if w == 1 || 2 < d - c then
 awk | proofs/AwkSpec.lean | none => (0, -1) | none => (0, 0)
 awk | proofs/AwkSpec.lean | return truth ((firstMatch p w 0).isSome != no) | return truth (firstMatch p w 0).isSome
 awk | lib/AwkForm.lean | if n == 0 && p == 1 then u else y.t | y.t
@@ -128,3 +128,22 @@ awk | lib/AwkForm.lean | formAt n (i + 1) e (bget r.s.h (j + 3)) u r.s | formAt 
 awk | proofs/AwkSpec.lean | if f.zero && !f.left && f.prec.isNone then | if f.zero && !f.left then
 awk | proofs/AwkSpec.lean | some k => x.text.take k | some k => x.text.take (k + 1)
 awk | proofs/AwkSpec.lean | return f.put [x.text.headD 0] | return f.put x.text
+awk | lib/AwkTable.lean | a b 1 0 0) 13 (c + 1) | a b 2 0 0) 13 (c + 1)
+awk | lib/AwkTable.lean | if j < m then ok3 s 0 j 0 else | if j + 6 < m then ok3 s 0 j 0 else
+awk | lib/AwkTable.lean | if i &&& 8589934591 == g && (all == 1 || equalAt h p q a b == 1) then | if all == 1 && i &&& 8589934591 == g || equalAt h p q a b == 1 then
+awk | lib/AwkTable.lean | if i == 0 then { h := r.h, t := u, ok := 1 } else | if 0 == 0 then { h := r.h, t := u, ok := 1 } else
+awk | lib/AwkTable.lean | let a := bget s.v (j - 5) | let a := bget s.v (f + 1)
+awk | lib/AwkTable.lean | let r := cutE 1099511627776 1 (d + 4294967296) 0 0 f | let r := cutE 1099511627776 1 0 0 0 f
+awk | lib/AwkTable.lean | snapE 1099511627776 (g + 3) (d + 4294967296) f m m | snapE 1099511627776 (g + 3) 4294967297 f m m
+awk | lib/AwkTable.lean | (six v t (tagOf r.h g p u) p u 4 a b) | (six v t (tagOf r.h g p u) p u 3 a b)
+awk | lib/AwkTable.lean | let y := piecesE 1099511627776 (g + 3) i u 1 t | let y := piecesE 1099511627776 (g + 3) i u 0 t
+awk | lib/AwkTable.lean | let r := dropR (heapTo r.s.v r.s.h r.s.o u) 1 g 0 0 | let r := dropR (heapTo r.s.v r.s.h r.s.o u) 0 g 0 0
+awk | lib/AwkTable.lean | (if owner v j == g then k + 1 else k) | (k + 1)
+awk | lib/AwkRun.lean | let r := moveV 1099511627776 i (i + bget r.b 13 * 6) c e t r.b r.h | let r := moveV 1099511627776 i (i + bget r.b 13 * 3) c e t r.b r.h
+awk | lib/AwkEval.lean | if f == 1 then unsnapR r.s 0 else | if f == 1 then ok3 r.s 0 0 0 else
+awk | proofs/AwkSpec.lean | rounds n x b ((← getArray a).map (·.1)) | rounds n x b ((← getArray a).map (·.1)).tail
+awk | proofs/AwkSpec.lean | (intText (k + 1), .field (l[k]?.getD [])) | (intText (k + 1), .str (l[k]?.getD []))
+awk | proofs/AwkSpec.lean | .filter (·.1 ≠ k)); return .on | .filter (·.1 = k)); return .on
+awk | proofs/AwkSpec.lean | joined (← textOf "SUBSEP") (l.map Val.text) | joined [32] (l.map Val.text)
+awk | proofs/AwkSpec.lean | return truth ((← getArray a).any (·.1 = k)) | return truth ((← (Left.elem a k).get).isTrue)
+awk | proofs/AwkSpec.lean | some l => return .num l.length | some l => return .num (l.length + 1)

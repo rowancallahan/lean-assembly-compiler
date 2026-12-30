@@ -220,8 +220,7 @@ theorem cutNum {c s st k a b x} (S : State c s st) (V : IsV s k a b x) :
       rw [this]; decide
     · exact ⟨zero20.1, zero20.2⟩
   have q := asNum_eq S true V
-  rcases q with q | q | q
-  · exact absurd q no.1
+  rcases q with q | q
   · exact absurd q no.2
   · cases h : x.toNum true with
     | ok n => rw [h] at q; exact ⟨q.1, q.2.2.2.2⟩
@@ -623,13 +622,13 @@ theorem formR_eq {c s st} (S : State c s st) (x : Val) (xs : List Val) (j : UInt
   have F := formAt_eq x.text.length x.text (x.text.length + 1) n r.s st r.a r.b (bget s.h (j + 3)) (r.s.at 0) xs (Nat.le_refl _) S' s1 (l1.below L) (W3.grow S.laid g) (Nat.le_refl _) hf.2.1 (by omega) (by omega)
   generalize formAt n r.a r.b (bget s.h (j + 3)) (r.s.at 0) r.s = q at *
   rcases F with F | F
-  · rw [if_pos (by rw [F]; decide)]; exact .inr (.inl F)
+  · rw [if_pos (by rw [F]; decide)]; exact .inl F
   · cases ho : formatted (x.text.length + 1) x.text xs with
     | error z =>
       rw [ho] at F; have F : Why q z := F
       have ne : q.e ≠ 0 := by
         intro z0; cases z <;> rw [Why, z0] at F <;> first | exact absurd F (by decide) | exact absurd F.1 (by decide)
-      rw [if_pos (by simpa using ne)]; exact .inr (.inr F)
+      rw [if_pos (by simpa using ne)]; exact .inr F
     | ok w =>
       rw [ho] at F; obtain ⟨f1, f2, f3, f4, f5⟩ := F
       rw [if_neg (by rw [f1]; decide)]

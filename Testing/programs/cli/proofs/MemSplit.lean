@@ -297,8 +297,8 @@ theorem partsR_eq {c s st p q w a b f} {pat : Bool} (S : State c s st) (s2 : Str
   -- a pattern
   rw [if_pos (by simpa using long), if_pos long]; dsimp only
   rcases patR_eq S t1 l2 with z | ⟨z1, z2⟩ | ⟨z1, P, z2, S2, g2, sl⟩
-  · rw [z, if_pos (by decide)]; exact .inr (.inl z)
-  · rw [z1, if_pos (by decide), z2]; exact .inr (.inr z1)
+  · rw [z, if_pos (by decide)]; exact .inl z
+  · rw [z1, if_pos (by decide), z2]; exact .inr z1
   rw [z1, if_neg (by decide), z2]; dsimp only
   generalize patR s a b = u at S2 g2 sl ⊢
   have L2 := S2.laid
@@ -373,7 +373,7 @@ theorem setF_eq {c s st a n k b d y} (S : State c s st) (hn : IsNum a n) (V : Is
       · rw [if_neg q]; rw [lt64] at q; omega
     generalize (if s.at 2 < a then a else s.at 2) = N at mx ⊢
     rcases resizeR_raw S N (by omega) with z | ⟨z, h', t, e2, k1, b1, b2, F⟩
-    · rw [z, if_pos (by decide)]; exact .inr (.inl z)
+    · rw [z, if_pos (by decide)]; exact .inl z
     · rw [z, if_neg (by decide), e2, rebuild_fields]
       have pp : s.p = (s.at 0).toNat := rfl
       have tp := S.laid.top; have hs := S.laid.hsize

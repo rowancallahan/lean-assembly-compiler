@@ -32,8 +32,7 @@ theorem Why.ne {r : Ans} {q} (h : Why r q) : r.e ≠ 0 := by intro e; cases q <;
 theorem Sim.flow {c u F R} {m : Except Reason (Flow × Awk)} {g : Flow → Awk → Except Reason (Flow × Awk)} (p : Sim c u m (fun _ k _ _ f => k = f.code)) (hR : ∀ s a b, R s 4 a b Flow.exit) (q : ∀ f st, f ≠ .exit → u.k = f.code → State c u.s st → Sim c F (g f st) R) :
     Sim c (if u.e != 0 || u.k == 4 then u else F) (m.bind fun (f, st) => match f with | .exit => .ok (.exit, st) | f => g f st) R := by
   by_cases e0 : u.e = 0
-  · rcases p with z | z | z
-    · rw [e0] at z; cases z
+  · rcases p with z | z
     · rw [e0] at z; cases z
     cases m with
     | error q => exact absurd e0 z.ne
@@ -41,14 +40,13 @@ theorem Sim.flow {c u F R} {m : Except Reason (Flow × Awk)} {g : Flow → Awk �
       obtain ⟨f, st1⟩ := y; dsimp only at z
       rw [e0, z.2.2]
       cases f with
-      | exit => rw [if_pos (by decide)]; exact .inr (.inr ⟨e0, z.2.1, by rw [z.2.2]; exact hR _ _ _⟩)
+      | exit => rw [if_pos (by decide)]; exact .inr ⟨e0, z.2.1, by rw [z.2.2]; exact hR _ _ _⟩
       | _ => rw [if_neg (by decide)]; exact q _ _ (by intro h; cases h) z.2.2 z.2.1
   · rw [if_pos (by simp [e0])]
-    rcases p with z | z | z
+    rcases p with z | z
     · exact .inl z
-    · exact .inr (.inl z)
     · cases m with
-      | error q => exact .inr (.inr z)
+      | error q => exact .inr z
       | ok y => exact absurd z.1 e0
 theorem flag_same (L : List Nat) (k : Nat) (ends : Bool) : (if ends then L.filter (· ≠ k) else if L.contains k then L else k :: L).contains k = !ends := by
   cases ends with

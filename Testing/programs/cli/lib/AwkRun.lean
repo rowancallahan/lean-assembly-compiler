@@ -8,7 +8,7 @@ structure Mem where
   v : Buf
   h : Buf
   o : Bytes
--- e: 0 fine, else the reason why it stopped: 1 the program, 2 no whole number, 3 too large, 4 division by zero, 5 no such field, 7 the pattern, 8 too many steps, 20 not there yet, 21 no room; for 2 and 3 the text a .. b - 1 says where
+-- e: 0 fine, else the reason why it stopped: 1 the program, 2 no whole number, 3 too large, 4 division by zero, 5 no such field, 7 the pattern, 8 too many steps, 21 no room; for 2 and 3 the text a .. b - 1 says where
 structure Ans where
   s : Mem
   e : UInt64

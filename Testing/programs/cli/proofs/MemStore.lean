@@ -163,10 +163,9 @@ theorem caseR_eq {c s st a b w} (S : State c s st) (g : UInt64) (f : UInt8 → U
   have q1 : (s.at 0 + (b - a)).toNat = (s.at 0).toNat + w.length := by rw [add_nat _ _ (by omega), a1]
   obtain ⟨r1, r2⟩ := mapCase_eq g f hf w n a b (s.at 0) s.h h1 (by omega) L.short (by omega) b3 _ q1
   have t := S.text r2 r1 (by omega)
-  rcases t with e | e | ⟨e, S1, g1, k3, s3, l3⟩
+  rcases t with e | ⟨e, S1, g1, k3, s3, l3⟩
   · cases e
-  · cases e
-  · exact .inr (.inr ⟨rfl, S1, g1, rfl, s3, l3⟩)
+  · exact .inr ⟨rfl, S1, g1, rfl, s3, l3⟩
 theorem lower_eq (c : UInt8) : (if (0 : UInt64) == 0 && 65 ≤ c.toUInt64 && c.toUInt64 ≤ 90 then c.toUInt64 + 32 else if (0 : UInt64) == 1 && 97 ≤ c.toUInt64 && c.toUInt64 ≤ 122 then c.toUInt64 - 32 else c.toUInt64) = (lower c).toUInt64 := by
   revert c; exact allBytes (by decide +kernel)
 theorem upper_eq (c : UInt8) : (if (1 : UInt64) == 0 && 65 ≤ c.toUInt64 && c.toUInt64 ≤ 90 then c.toUInt64 + 32 else if (1 : UInt64) == 1 && 97 ≤ c.toUInt64 && c.toUInt64 ≤ 122 then c.toUInt64 - 32 else c.toUInt64) = (upper c).toUInt64 := by

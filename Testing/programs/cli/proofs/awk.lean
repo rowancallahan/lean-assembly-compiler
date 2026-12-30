@@ -6,16 +6,16 @@ All proofs before this one are parts of it: words (WordLoop.lean), tree (RuleRea
 theorem reason_eq (x : List UInt8) (o : Bytes) :
     reason x 1 o = o ++ Reason.program.text ∧ reason x 2 o = o ++ txt " is not a whole number; this awk calculates with whole numbers only" ∧ reason x 3 o = o ++ txt " is too large; this awk calculates with whole numbers up to 2^53" ∧
     reason x 4 o = o ++ Reason.zero.text ∧ reason x 5 o = o ++ Reason.field.text ∧ reason x 7 o = o ++ Reason.pattern.text ∧ reason x 8 o = o ++ Reason.steps.text ∧
-    reason x 20 o = o ++ txt "this awk does not have arrays yet" ∧ reason x 21 o = o ++ txt "there is no room left for texts" := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    reason x 21 o = o ++ txt "there is no room left for texts" := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [reason]; repeat rw [if_neg (by decide)]
      try rw [if_pos (by decide)]
      simp only [say_eq, List.append_assoc]; exact congrArg (o ++ ·) (by decide +kernel))
 theorem format_text (x : List UInt8) (o : Bytes) : reason x 9 o = o ++ Reason.format.text := by
   rw [reason]; repeat rw [if_neg (by decide)]
   rw [if_pos (by decide)]; simp only [say_eq, List.append_assoc]; exact congrArg (o ++ ·) (by decide +kernel)
-/-- the two ways in which the program may say less than the specification -/
-def Unready (out : Bytes) : Prop := out = (Answer.mk 2 true (txt "awk: this awk does not have arrays yet\n")).bytes ∨ out = (Answer.mk 2 true (txt "awk: there is no room left for texts\n")).bytes
+/-- the one way in which the program may say less than the specification -/
+def NoRoom (out : Bytes) : Prop := out = (Answer.mk 2 true (txt "awk: there is no room left for texts\n")).bytes
 def wrong (q : Reason) : Answer := .mk 2 true (txt "awk: " ++ q.text ++ [10])
 theorem why_plain (x : List UInt8) (e a b : UInt64) (h : Buf) (t : Bytes) (h2 : e ≠ 2) (h3 : e ≠ 3) (r : ∀ o, reason x e o = o ++ t) : why x e a b h = (Answer.mk 2 true (txt "awk: " ++ t ++ [10])).bytes := by
   rw [why]
@@ -36,8 +36,7 @@ theorem why_eq (x : List UInt8) (r : Ans) (q : Reason) (w : Why r q) : why x r.e
   | format => rw [show r.e = 9 from w]; exact why_plain x 9 _ _ _ _ (by decide) (by decide) fun o => format_text x o
   | pattern => rw [show r.e = 7 from w]; exact why_plain x 7 _ _ _ _ (by decide) (by decide) fun o => (R o).2.2.2.2.2.1
   | steps => rw [show r.e = 8 from w]; exact why_plain x 8 _ _ _ _ (by decide) (by decide) fun o => (R o).2.2.2.2.2.2.1
-theorem why20 (x a b h) : Unready (why x 20 a b h) := .inl (why_plain x 20 a b h _ (by decide) (by decide) fun o => (reason_eq x o).2.2.2.2.2.2.2.1)
-theorem why21 (x a b h) : Unready (why x 21 a b h) := .inr (why_plain x 21 a b h _ (by decide) (by decide) fun o => (reason_eq x o).2.2.2.2.2.2.2.2)
+theorem why21 (x a b h) : NoRoom (why x 21 a b h) := why_plain x 21 a b h _ (by decide) (by decide) fun o => (reason_eq x o).2.2.2.2.2.2.2
 theorem why1 (x a b h) : why x 1 a b h = (wrong .program).bytes := why_plain x 1 a b h _ (by decide) (by decide) fun o => (reason_eq x o).1
 /-! ### The first state -/
 theorem zerosN_eq (n : Nat) : ∀ (k : UInt64) (b : Buf), k.toNat ≤ n → zerosN n k b = b ++ List.replicate k.toNat 0 := by
@@ -216,10 +215,9 @@ theorem ownH_eq : ∃ H : Buf, ownH (zerosN 1099511627776 2000000 bnew) = H ∧ 
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 /-- what goes out at the end -/
 theorem answerR_eq {c : Ctx} {r : Ans} {m : Except Reason (Unit × Awk)} (x : List UInt8) (p : Sim c r m (fun _ _ _ _ _ => True)) :
-    answerR x r = (match m with | .error q => wrong q | .ok (_, s) => (⟨s.status.toUInt8, false, s.out⟩ : Answer)).bytes ∨ Unready (answerR x r) := by
+    answerR x r = (match m with | .error q => wrong q | .ok (_, s) => (⟨s.status.toUInt8, false, s.out⟩ : Answer)).bytes ∨ NoRoom (answerR x r) := by
   rw [answerR]; dsimp only
-  rcases p with e | e | p
-  · rw [e, if_pos (by decide)]; exact .inr (why20 _ _ _ _)
+  rcases p with e | p
   · rw [e, if_pos (by decide)]; exact .inr (why21 _ _ _ _)
   · left; cases m with
     | error q => rw [if_pos (by simpa using p.ne)]; exact why_eq x r q p
@@ -236,7 +234,7 @@ theorem start1_eq {x : List UInt8} {e p : UInt64} {o : Buf} {a : Bytes} {names f
         | none => wrong .program
         | some vs => match (runAll maxSteps rs ((if names = [] then [[]] else names).zip fs)) ⟨vs, [], .field [], [], [], [], 0⟩ with
           | .error q => wrong q
-          | .ok (_, s) => (⟨s.status.toUInt8, false, s.out⟩ : Answer)).bytes ∨ Unready (start1 x e p o) := by
+          | .ok (_, s) => (⟨s.status.toUInt8, false, s.out⟩ : Answer)).bytes ∨ NoRoom (start1 x e p o) := by
   obtain ⟨g1, g2, g3, g4⟩ := arg_step ha (h0 a (by simp))
   have hx := ha.1
   rw [start1]; dsimp only
@@ -321,8 +319,8 @@ theorem start1_eq {x : List UInt8} {e p : UInt64} {o : Buf} {a : Bytes} {names f
       have : (i + 1).toNat ≠ e.toNat := fun z => this (UInt64.toNat_inj.1 z)
       omega
     rw [if_pos ne, if_neg n0]; exact .inl ⟨rfl, g3, fun b hb => h0 b (by simp [hb])⟩
-/-- **`awk` prints exactly what `spec` says, and its last two bytes are: 1 if the text is a reason, and the exit status.** For all arguments (without a 0 byte, at most 255) and all files. Or it says that it does not have something yet (arrays, printf), or that there is no room left: `Unready` -/
-theorem awk_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (block args fs []) = (spec args fs).bytes ∨ Unready (m (block args fs [])) := by
+/-- **`awk` prints exactly what `spec` says, and its last two bytes are: 1 if the text is a reason, and the exit status.** For all arguments (without a 0 byte, at most 255) and all files. Or it says that there is no room left for texts: `NoRoom` -/
+theorem awk_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (block args fs []) = (spec args fs).bytes ∨ NoRoom (m (block args fs [])) := by
   have ha := all_eq (f := 0) (w := 0x40000000000040) (F := []) (W := [70, 118]) h (masked _ _ (by decide)) (masked _ _ (by decide))
   obtain ⟨hw, hfiles, _⟩ := block_at h
   rw [List.append_nil] at hfiles
@@ -357,7 +355,7 @@ theorem awk_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
             cases (runAll maxSteps rs ((if names = [] then [[]] else names).zip fs)) ⟨vs, [], .field [], [], [], [], 0⟩ <;> rfl
       · exact .inr z
 /-! ### What this theorem does not say
-Not when the second case happens: a program that always answers "not yet" would satisfy it too. That ordinary programs get the first case is only tested, by the fuzzer on the compiled program. (Lean cannot run `m` in reasonable time: there every number of the 2,000,000 is a step.) -/
+When the second case happens: a program that always answers "no room" would satisfy it too. That ordinary programs get the first case is only tested, by the fuzzer on the compiled program. (Lean cannot run `m` in reasonable time: there every number of the 2,000,000 is a step.) -/
 def gives (args fs : List String) (o : String) : Bool := spec (args.map (·.toUTF8.toList)) (fs.map (·.toUTF8.toList)) |>.bytes |> (· == o.toUTF8.toList ++ [0, 0])
 #guard gives ["{ print $2 }"] ["a b c\nd e\n"] "b\ne\n"
 #guard gives ["-F:", "-v", "k=3", "$1 > k { s += $1 } END { print s, NR }", "f"] ["5:x\n2:y\n7:z\n"] "12 3\n"

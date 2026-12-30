@@ -303,3 +303,7 @@ BEGIN { printf "%.2s|%.3s|%.1s|%5.2s|\n", 12345, -678, 42, 7890 }
 BEGIN { for (i = 0; i < 30; i++) a[i % 7, i % 3] = i; n = 0; for (k in a) { n++; delete a[k]; a["x" k] = 1; if (n > 50) exit 1 } print n; m = 0; for (k in a) m += length(k); print m, length(a) }
 ===
 BEGIN { a["b"] = 1; for (k in a) { for (j in a) { delete a; a["c"] = k; break } print k, j, a["c"], length(a) } n = split("p q r", a); print n, a[1], ("c" in a); a[1] = split("x y", a); print a[1], a[2] }
+===
+BEGIN { a["x"] = 1; b["x"] = 2; b["y"] = 3; delete a["x"]; print length(a), length(b), b["x"]; for (i in b) for (j in b) { c[i, j]++; if (j == "x") break } n = 0; for (k in c) n++; print n; for (i in b) { for (j in b) if (j == i) delete b[j]; a[i] = 5 } print length(b), length(a), a["x"] + a["y"] }
+===
+BEGIN { s = "0123456789"; for (i = 0; i < 12; i++) s = s s; for (i = 0; i < 60; i++) { t = s i; a["k" i] = "w" i } u = ""; for (i = 0; i < 60; i++) u = u a["k" i]; print u, length(a), length(t); n = split(t, b, /9/); for (k in a) c += length(k) + length(a[k]); print n, b[n], c }

@@ -432,9 +432,9 @@ theorem getE_eq {c s st x a b key} {g : UInt64} (S : State c s st) (hx : c.names
   rcases elemR_eq S hx k lk with ⟨z, e⟩ | z | ⟨z, l, st1, ar, e, h1, S1, g1, A, B, y, E⟩
   · rw [getArray_eq] at e
     by_cases ar : (look st.vars x).isSome ∨ x = txt "NF"
-    · rw [if_pos ar, z, if_pos (by decide)]; exact .inr (.inr z)
+    · rw [if_pos ar, z, if_pos (by decide)]; exact .inr z
     · rw [if_neg ar] at e; cases e
-  · rw [z, if_pos (by decide)]; exact .inr (.inl z)
+  · rw [z, if_pos (by decide)]; exact .inl z
   · rw [getArray_eq, if_neg ar] at e; cases e
     rw [z, if_neg (by decide), if_neg ar, ← h1]
     generalize elemR s g a b = r at S1 g1 E ⊢
@@ -534,9 +534,9 @@ theorem setE_eq {c s st x a b key i d e y} {g : UInt64} (S : State c s st) (hx :
   rcases elemR_eq S hx k lk with ⟨z, e⟩ | z | ⟨z, l, st1, ar, e, h1, S1, g1, A, B, w, E⟩
   · rw [getArray_eq] at e
     by_cases ar : (look st.vars x).isSome ∨ x = txt "NF"
-    · rw [if_pos ar, z, if_pos (by decide)]; exact .inr (.inr z)
+    · rw [if_pos ar, z, if_pos (by decide)]; exact .inr z
     · rw [if_neg ar] at e; cases e
-  · rw [z, if_pos (by decide)]; exact .inr (.inl z)
+  · rw [z, if_pos (by decide)]; exact .inl z
   · rw [getArray_eq, if_neg ar] at e; cases e
     rw [z, if_neg (by decide), if_neg ar]
     have v1 : st1.vars = st.vars := by rw [h1]; split <;> rfl

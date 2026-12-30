@@ -8,5 +8,4 @@ def reason (x : List UInt8) (e : UInt64) (o : List UInt8) : List UInt8 :=
   if e == 7 then say 8 x 444234429047 (say 8 x 2338328219548280180 (say 8 x 8386107265818126452 (o))) else  -- this pattern is wrong
   if e == 8 then say 8 x 126926575661856 (say 8 x 8750038247350955892 (o)) else  -- too many steps
   if e == 9 then say 8 x 29801 (say 8 x 2334402142592332911 (say 8 x 7935469422924537963 (say 8 x 8602192443316139040 (say 8 x 8245844817824608114 (say 8 x 8583987785121423725 (say 8 x 8245921732299942004 (o))))))) else  -- this format is wrong, or this awk does not have it
-  if e == 20 then say 8 x 116 (say 8 x 7311911150342468210 (say 8 x 6998705380048511092 (say 8 x 8029390865643299872 (say 8 x 7743764876289992820 (o))))) else  -- this awk does not have arrays yet
   say 8 x 32497682768732274 (say 8 x 8027139070140705824 (say 8 x 7885644008510156320 (say 8 x 8316213806999365748 (o))))  -- there is no room left for texts

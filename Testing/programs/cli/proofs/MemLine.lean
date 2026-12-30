@@ -173,7 +173,7 @@ theorem setNF_eq {c s st k a b y} (S : State c s st) (V : IsV s k a b y) : Sim c
   have an := hn.nat (by omega)
   have e : (maxFields : Int) = 65536 := rfl
   rcases resizeR_raw S1 r.a (by omega) with z | ⟨z, h', t, e2, k1, b1, b2, F⟩
-  · rw [z, if_pos (by decide)]; exact .inr (.inl z)
+  · rw [z, if_pos (by decide)]; exact .inl z
   · rw [z, if_neg (by decide), e2]
     have pp : r.s.p = (r.s.at 0).toNat := rfl
     obtain ⟨S2, g2⟩ := S1.fields' (n := r.a) (f := r.s.at 0) (fs := resize st1.fields n.natAbs) k1 (Nat.le_refl _) (by rw [resize_len]; omega) b2 (by rw [resize_len]; exact an) (by rw [← an]; exact F)

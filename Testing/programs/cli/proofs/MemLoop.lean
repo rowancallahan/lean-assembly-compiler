@@ -337,16 +337,14 @@ theorem popR_some {c : Ctx} {s st k ks x y} (S : State (c.inner (k :: ks)) s st)
   generalize setV _ x 3 z.1.p z.1.q = u at p ⊢
   by_cases u0 : u.e = 0
   · rw [if_neg (by simpa using u0)]
-    rcases p with p | p | p
-    · rw [u0] at p; cases p
+    rcases p with p | p
     · rw [u0] at p; cases p
     · cases h : setVar y (.str k) st with
       | error q => rw [h] at p; have p : Why u q := p; exact absurd p (by cases q <;> simp [Why, u0])
-      | ok w => rw [h] at p; exact .inr (.inr ⟨rfl, p.2.1, rfl⟩)
+      | ok w => rw [h] at p; exact .inr ⟨rfl, p.2.1, rfl⟩
   · rw [if_pos (by simpa using u0)]
-    rcases p with p | p | p
+    rcases p with p | p
     · exact .inl p
-    · exact .inr (.inl p)
     · cases h : setVar y (.str k) st with
-      | error q => rw [h] at p; exact .inr (.inr p)
+      | error q => rw [h] at p; exact .inr p
       | ok w => rw [h] at p; exact absurd p.1 u0

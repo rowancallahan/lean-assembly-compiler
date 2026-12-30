@@ -221,10 +221,9 @@ theorem val_step (e k s st) (S : State c s st) (h : IsE c.names c.c c.t e k) (hf
     refine Sim.step (E.text _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, _, V, l1⟩ => ?_
     refine Sim.step (E.text _ _ _ _ S1 hy) fun u st2 _ _ S2 ⟨g2, _, U, l2⟩ => ?_
     have p := catR_eq S2 (g2.keep.str V (.inl (l1.below S1.laid))) (l1.grow g2) U l2
-    rcases p with p | p | ⟨p1, p2, g3, p3, p4, p5⟩
+    rcases p with p | ⟨p1, p2, g3, p3, p4, p5⟩
     · exact .inl p
-    · exact .inr (.inl p)
-    · exact .inr (.inr ⟨p1, p2, (g1.trans g2).trans g3, p3, p4, p5⟩)
+    · exact .inr ⟨p1, p2, (g1.trans g2).trans g3, p3, p4, p5⟩
   case calc' o x y =>
     obtain ⟨i, j, nd, hx, hy⟩ := h
     rw [ev_calc _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, nd.2.2.2.2, eval]; dsimp only
@@ -236,10 +235,9 @@ theorem val_step (e k s st) (S : State c s st) (h : IsE c.names c.c c.t e k) (hf
     | error => rw [hc] at p; exact p
     | ok r =>
       rw [hc] at p
-      rcases p with p | p | ⟨p1, p2, g3, p3⟩
+      rcases p with p | ⟨p1, p2, g3, p3⟩
       · exact .inl p
-      · exact .inr (.inl p)
-      · exact .inr (.inr ⟨p1, p2, (g1.trans g2).trans g3, p3⟩)
+      · exact .inr ⟨p1, p2, (g1.trans g2).trans g3, p3⟩
   case neg x =>
     obtain ⟨i, j, m, nd, hx⟩ := h
     rw [ev_neg _ _ _ _ nd.2.1, nd.2.2.1, eval]; dsimp only
@@ -254,10 +252,9 @@ theorem val_step (e k s st) (S : State c s st) (h : IsE c.names c.c c.t e k) (hf
     | error => rw [hc] at p; exact p
     | ok r =>
       rw [hc] at p
-      rcases p with p | p | ⟨p1, p2, g3, p3⟩
+      rcases p with p | ⟨p1, p2, g3, p3⟩
       · exact .inl p
-      · exact .inr (.inl p)
-      · exact .inr (.inr ⟨p1, p2, g3, p3⟩)
+      · exact .inr ⟨p1, p2, g3, p3⟩
 theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.call f l) k) : Sim c (evalR (n + 1) 0 k c.t s) (eval (n + 1) (.call f l) st) (Gives s) := by
   have L := S.laid
   rw [IsE] at h
@@ -451,10 +448,9 @@ theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.cal
         | error => rw [hc] at p; exact p
         | ok r =>
           rw [hc] at p
-          rcases p with p | p | ⟨p1, p2, g3, p3⟩
+          rcases p with p | ⟨p1, p2, g3, p3⟩
           · exact .inl p
-          · exact .inr (.inl p)
-          · exact .inr (.inr ⟨p1, p2, g1.trans g3, p3⟩)
+          · exact .inr ⟨p1, p2, g1.trans g3, p3⟩
   · -- match
     match l, ar, hl with
     | [a, m], _, hl =>
@@ -495,10 +491,9 @@ theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.cal
       | error => rw [hc] at p; exact p
       | ok r =>
         rw [hc] at p
-        rcases p with p | p | ⟨p1, p2, g3, p3⟩
+        rcases p with p | ⟨p1, p2, g3, p3⟩
         · exact .inl p
-        · exact .inr (.inl p)
-        · exact .inr (.inr ⟨p1, p2, g1.trans g3, p3⟩)
+        · exact .inr ⟨p1, p2, g1.trans g3, p3⟩
   · -- split
     have num3 : ∀ {e j}, IsE c.names c.c c.t e j → bget c.t j = 3 → ∃ x, e = .name x := by
       intro e j he nm

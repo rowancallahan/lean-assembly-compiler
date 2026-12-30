@@ -78,7 +78,7 @@ theorem block_step (l k s st) (S : State c s st) (h : IsB c.names c.c c.t l k) :
     rw [kf]
     cases f with
     | on => rw [if_neg (by decide)]; exact E.block _ _ _ _ S1 h2
-    | _ => rw [if_pos (by decide)]; exact .inr (.inr ⟨e0, S1, kf⟩)
+    | _ => rw [if_pos (by decide)]; exact .inr ⟨e0, S1, kf⟩
 /-- the rounds of `for (x in a)`; the keys that are left stand behind the table -/
 theorem round_step (EI : ∀ ks, Evals (c.inner ks) n) (ks x b k s st i j d) (S : State (c.inner ks) s st) (H : ∀ e ∈ c.hid, e.own ≤ 2 ^ 32 + c.dep) (nd : Node c.t k 44 i j d) (hx : c.names[i.toNat]? = some x) (hb : IsS c.names c.c c.t b d) :
     Sim c (evalR (n + 1) 7 k c.t s) (rounds (n + 1) x b ks st) (fun _ k _ _ f => k = f.code) := by
@@ -87,7 +87,7 @@ theorem round_step (EI : ∀ ks, Evals (c.inner ks) n) (ks x b k s st i j d) (S 
   | nil =>
     obtain ⟨h1, h2, h3⟩ := popR_none (x := i) S H
     have : rounds (n + 1) x b [] st = .ok (.on, st) := by rw [rounds]; rfl
-    rw [h1, h2, if_pos (by decide), this]; exact .inr (.inr ⟨h1, h3, h2⟩)
+    rw [h1, h2, if_pos (by decide), this]; exact .inr ⟨h1, h3, h2⟩
   | cons y ks =>
     have : rounds (n + 1) x b (y :: ks) st = (setVar x (.str y) st).bind fun (_, st) => (exec n b st).bind fun (f, st) => (match f with
         | .on | .cont => rounds n x b ks
@@ -100,17 +100,15 @@ theorem round_step (EI : ∀ ks, Evals (c.inner ks) n) (ks x b k s st i j d) (S 
     | error q =>
       rw [h] at p
       by_cases e0 : r.e = 0
-      · rcases p with p | p | p
-        · rw [e0] at p; cases p
+      · rcases p with p | p
         · rw [e0] at p; cases p
         · have p : Why r q := p; exact absurd p (by cases q <;> simp [Why, e0])
-      · rw [if_pos (by simp [e0])]; exact p.imp id (Or.imp id id)
+      · rw [if_pos (by simp [e0])]; exact p.imp id id
     | ok w =>
       obtain ⟨u, st1⟩ := w
       rw [h] at p
-      rcases p with p | p | ⟨p1, S1, p3⟩
+      rcases p with p | ⟨p1, S1, p3⟩
       · rw [if_pos (by rw [p]; rfl)]; exact .inl p
-      · rw [if_pos (by rw [p]; rfl)]; exact .inr (.inl p)
       rw [p1, p3, if_neg (by decide)]
       show Sim c _ ((exec n b st1).bind _) _
       have q := (EI ks).stmt b d r.s st1 S1 hb
@@ -120,25 +118,23 @@ theorem round_step (EI : ∀ ks, Evals (c.inner ks) n) (ks x b k s st i j d) (S 
       | error w =>
         rw [h] at q
         have v0 : v.e ≠ 0 := by
-          intro e0; rcases q with q | q | q
-          · rw [e0] at q; cases q
+          intro e0; rcases q with q | q
           · rw [e0] at q; cases q
           · have q : Why v w := q; exact absurd q (by cases w <;> simp [Why, e0])
         rw [if_pos (by simpa using v0)]; exact q
       | ok w =>
         obtain ⟨f, st2⟩ := w
         rw [h] at q
-        rcases q with q | q | ⟨q1, S2, q3⟩
+        rcases q with q | ⟨q1, S2, q3⟩
         · rw [q, if_pos (by decide)]; exact .inl q
-        · rw [q, if_pos (by decide)]; exact .inr (.inl q)
         rw [q1, if_neg (by decide), q3]
         have on := E.round ks x b k v.s st2 i j d S2 H nd hx hb
         cases f with
         | on => rw [if_neg (by decide), if_neg (by decide)]; exact on
         | cont => rw [if_neg (by decide), if_neg (by decide)]; exact on
-        | brk => rw [if_pos (by decide)]; obtain ⟨u1, u2, u3⟩ := unsnapR_eq 0 S2 H; exact .inr (.inr ⟨u1, u3, u2⟩)
-        | next => rw [if_neg (by decide), if_pos (by decide)]; obtain ⟨u1, u2, u3⟩ := unsnapR_eq (Flow.code .next) S2 H; exact .inr (.inr ⟨u1, u3, u2⟩)
-        | exit => rw [if_neg (by decide), if_pos (by decide)]; obtain ⟨u1, u2, u3⟩ := unsnapR_eq (Flow.code .exit) S2 H; exact .inr (.inr ⟨u1, u3, u2⟩)
+        | brk => rw [if_pos (by decide)]; obtain ⟨u1, u2, u3⟩ := unsnapR_eq 0 S2 H; exact .inr ⟨u1, u3, u2⟩
+        | next => rw [if_neg (by decide), if_pos (by decide)]; obtain ⟨u1, u2, u3⟩ := unsnapR_eq (Flow.code .next) S2 H; exact .inr ⟨u1, u3, u2⟩
+        | exit => rw [if_neg (by decide), if_pos (by decide)]; obtain ⟨u1, u2, u3⟩ := unsnapR_eq (Flow.code .exit) S2 H; exact .inr ⟨u1, u3, u2⟩
 theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : Sim c (evalR (n + 1) 5 k c.t s) (exec (n + 1) x st) (fun _ k _ _ f => k = f.code) := by
   have nm := ofs_name
   have h' := h
@@ -164,17 +160,16 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
     obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
     have := t2.le; have := S2.laid.hsize
     rw [hN, outAt_eq w N _ _ _ _ t2 (by omega)]
-    rcases doneR_eq S2 (o := w) (o' := r.s.o ++ w) rfl with p | p | ⟨p1, p2, p3⟩
+    rcases doneR_eq S2 (o := w) (o' := r.s.o ++ w) rfl with p | ⟨p1, p2, p3⟩
     · exact .inl p
-    · exact .inr (.inl p)
-    · exact .inr (.inr ⟨p1, p2, p3⟩)
+    · exact .inr ⟨p1, p2, p3⟩
   case forIn x a b =>
     obtain ⟨i, j, d, nd, hx, ha, hb⟩ := h
     have : exec (n + 1) (.forIn x a b) st = (getArray a st).bind fun (l, st) => rounds n x b (l.map (·.1)) st := by rw [exec]; rfl
     rw [ev_forIn _ _ _ _ nd.2.1, nd.2.2.2.1, this]; dsimp only
     rcases snapR_eq S ha with z | ⟨z, e⟩ | ⟨z, l, e, S1⟩
-    · rw [z, if_pos (by decide)]; exact .inr (.inl z)
-    · rw [z, if_pos (by decide), e]; exact .inr (.inr z)
+    · rw [z, if_pos (by decide)]; exact .inl z
+    · rw [z, if_pos (by decide), e]; exact .inr z
     · rw [z, if_neg (by decide), e]; exact E.round _ _ _ _ _ _ _ _ _ S1 S.arrays.deep.2.2 nd hx hb
   case delete x o =>
     cases o with
@@ -211,10 +206,9 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
       obtain ⟨w, e, h1, h2⟩ := S.line
       have := h1.le; have := S.laid.hsize
       rw [bget_at' s 4 4 rfl, bget_at' s 5 5 rfl, outAt_eq w N _ _ _ _ h1 (by omega), ors S, e.text]
-      rcases doneR_eq S (o := w ++ (st.val (txt "ORS")).text) (o' := s.o ++ w ++ (st.val (txt "ORS")).text) (by simp) with p | p | ⟨p1, p2, p3⟩
+      rcases doneR_eq S (o := w ++ (st.val (txt "ORS")).text) (o' := s.o ++ w ++ (st.val (txt "ORS")).text) (by simp) with p | ⟨p1, p2, p3⟩
       · exact .inl p
-      · exact .inr (.inl p)
-      · exact .inr (.inr ⟨p1, p2, p3⟩)
+      · exact .inr ⟨p1, p2, p3⟩
     | cons e es =>
       have n21 : bget c.t a ≠ 21 := by rw [IsL] at hl; obtain ⟨_, _, _, nd2, _⟩ := hl; rw [nd2.2.1]; decide
       have : exec (n + 1) (.print (e :: es)) st = (evalAll n (e :: es) st).bind fun (l, st) => (textOf "OFS" st).bind fun (o, st) => (textOf "ORS" st).bind fun (r, st) => .ok (.on, { st with out := st.out ++ (joined o (l.map Val.text) ++ r) }) := by
@@ -229,19 +223,17 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
       have lw : l.length < N := by
         have := W.length; have := S1.laid.p_le; omega
       rw [outList_eq S1 l N r.a r.s.o W lw, ors S1]
-      rcases doneR_eq S1 (o := joined (st1.val (txt "OFS")).text (l.map Val.text) ++ (st1.val (txt "ORS")).text) (o' := r.s.o ++ joined (st1.val (txt "OFS")).text (l.map Val.text) ++ (st1.val (txt "ORS")).text) (by simp) with p | p | ⟨p1, p2, p3⟩
+      rcases doneR_eq S1 (o := joined (st1.val (txt "OFS")).text (l.map Val.text) ++ (st1.val (txt "ORS")).text) (o' := r.s.o ++ joined (st1.val (txt "OFS")).text (l.map Val.text) ++ (st1.val (txt "ORS")).text) (by simp) with p | ⟨p1, p2, p3⟩
       · exact .inl p
-      · exact .inr (.inl p)
-      · exact .inr (.inr ⟨p1, p2, p3⟩)
+      · exact .inr ⟨p1, p2, p3⟩
   case expr e =>
     obtain ⟨a, b, d, nd, he⟩ := h
     have : exec (n + 1) (.expr e) st = (eval n e st).bind fun (_, st) => .ok (.on, st) := by rw [exec, discard_then]; rfl
     rw [ev_expr _ _ _ _ nd.2.1, nd.2.2.1, this]; dsimp only
     refine Sim.step (E.val _ _ _ _ S he) fun v st1 _ _ S1 _ => ?_
-    rcases tidyUp_eq S1 with p | p | ⟨p1, p2, p3⟩
+    rcases tidyUp_eq S1 with p | ⟨p1, p2, p3⟩
     · exact .inl p
-    · exact .inr (.inl p)
-    · exact .inr (.inr ⟨p1, p2, p3⟩)
+    · exact .inr ⟨p1, p2, p3⟩
   case ite e x y =>
     obtain ⟨a, b, d, nd, he, hx, hy⟩ := h
     have : exec (n + 1) (.ite e x y) st = (eval n e st).bind fun (v, st) => (if v.isTrue then exec n x else exec n y) st := by rw [exec]; rfl
@@ -283,8 +275,8 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
       | on => rw [if_neg (by decide), if_neg (by decide)]; exact go
       | cont => rw [if_neg (by decide), if_neg (by decide)]; exact go
       | brk => rw [if_pos (by decide)]; exact Sim.ok rfl S2 rfl
-      | next => rw [if_neg (by decide), if_pos (by decide)]; exact .inr (.inr ⟨e0, S2, kf⟩)
-      | exit => rw [if_neg (by decide), if_pos (by decide)]; exact .inr (.inr ⟨e0, S2, kf⟩)
+      | next => rw [if_neg (by decide), if_pos (by decide)]; exact .inr ⟨e0, S2, kf⟩
+      | exit => rw [if_neg (by decide), if_pos (by decide)]; exact .inr ⟨e0, S2, kf⟩
   case doWhile x e =>
     obtain ⟨a, b, d, nd, hx, he⟩ := h
     have : exec (n + 1) (.doWhile x e) st = (exec n x st).bind fun (f, st) => (match f with
@@ -309,8 +301,8 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
     | on => rw [if_neg (by decide), if_neg (by decide)]; exact go
     | cont => rw [if_neg (by decide), if_neg (by decide)]; exact go
     | brk => rw [if_pos (by decide)]; exact Sim.ok rfl S1 rfl
-    | next => rw [if_neg (by decide), if_pos (by decide)]; exact .inr (.inr ⟨e0, S1, kf⟩)
-    | exit => rw [if_neg (by decide), if_pos (by decide)]; exact .inr (.inr ⟨e0, S1, kf⟩)
+    | next => rw [if_neg (by decide), if_pos (by decide)]; exact .inr ⟨e0, S1, kf⟩
+    | exit => rw [if_neg (by decide), if_pos (by decide)]; exact .inr ⟨e0, S1, kf⟩
   case brk => obtain ⟨a, b, d, nd⟩ := h; have : exec (n + 1) .brk st = .ok (.brk, st) := by rw [exec]; rfl
               rw [ev_jump _ _ _ _ 37 (by decide) nd.2.1, this]; exact Sim.ok rfl S rfl
   case cont => obtain ⟨a, b, d, nd⟩ := h; have : exec (n + 1) .cont st = .ok (.cont, st) := by rw [exec]; rfl
@@ -346,10 +338,9 @@ theorem pat_step {c : Ctx} {n : Nat} (E : Evals c n) (e k s st) (S : State c s s
     | error => rw [hc] at p; exact p
     | ok r =>
       rw [hc] at p
-      rcases p with p | p | ⟨p1, p2, g, _, t, l⟩
+      rcases p with p | ⟨p1, p2, g, _, t, l⟩
       · exact .inl p
-      · exact .inr (.inl p)
-      · exact .inr (.inr ⟨p1, p2, r.1, rfl, g, t, l⟩)
+      · exact .inr ⟨p1, p2, r.1, rfl, g, t, l⟩
 /-- **the interpreter**: as many steps as one likes -/
 theorem evals (c : Ctx) (n : Nat) : Evals c n := by
   induction n generalizing c with
