@@ -2273,7 +2273,7 @@ def t423 : Nat → Buf → UInt64 → UInt64
       if e == 0 then 0
       else
         let x := t417 16777216 t a e;
-        if t418 16777216 (t6 16777216 t a e bnew) (x - a) ((if x == 0 then a else t0 t x) - a) 0 0 == 1 then 1 else t423 n t e
+        if (if bget t i == 1 then t418 16777216 (t6 16777216 t a e bnew) (x - a) ((if x == 0 then a else t0 t x) - a) 0 0 else 0) == 1 then 1 else t423 n t e
     else 0
 -- `BldSpec.go`
 def t424 : Nat → Buf → UInt64 → Buf → Buf → Buf

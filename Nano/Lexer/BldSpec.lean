@@ -247,7 +247,7 @@ where
 def anyBare : Nat → W → Bool
   | 0, _ => false
   | f + 1, ts => if ts = [] then false else match (if ts.head? = some 1 then upto 1 (ts.length + 1) ts.tail 0 else upto 1 (ts.length + 1) ts 0) with
-    | some (d, r) => bare (inp (d.length + 1) d) (d.length + 1) 0 d || anyBare f r
+    | some (d, r) => (ts.head? == some 1 && bare (inp (d.length + 1) d) (d.length + 1) 0 d) || anyBare f r
     | none => false
 /-- one declaration after the other -/
 def go : Nat → Defs → W → Option W
