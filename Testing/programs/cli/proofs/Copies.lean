@@ -121,10 +121,10 @@ theorem way1 (t : St) : way 1 t = .alt t .empty := rfl
 theorem way2 (t : St) : way 2 t = .star 0 t := rfl
 theorem way0 (t : St) : way 0 t = t := rfl
 /-- **a pattern lo to hi times** -/
-theorem repeated_eq {t n pre b a c lo hi} {p : UInt64} (h : Has t n pre b) (hp : p.toNat = pre.length) (q : Bounds a c lo hi) (hs : pre.length + roundsRoom (n + 4) lo hi ≤ 65540) :
+theorem repeated_eq {t n pre b a c lo hi} {p : UInt64} (h : Has t n pre b) (hp : p.toNat = pre.length) (q : Bounds a c lo hi) (hs : roundsRoom (n + 4) lo hi ≤ 65540) (hl : pre.length ≤ 2 ^ 57) :
     Has (t.rounds lo hi) (roundsRoom (n + 4) lo hi - 4) pre (repeated p a c b) := by
   obtain ⟨l, h1, rfl, h3⟩ := h
-  have hn : pre.length + l.length ≤ 65540 := by
+  have hn : l.length ≤ 65540 := by
     cases hi with
     | none => simp only [roundsRoom] at hs; omega
     | some h => cases h with
@@ -136,7 +136,7 @@ theorem repeated_eq {t n pre b a c lo hi} {p : UInt64} (h : Has t n pre b) (hp :
         · have := Nat.mul_le_mul_right (l.length + 4) (show 1 ≤ lo by omega); omega
   have hq : (bsize b).toNat = pre.length + l.length := by rw [h3, size_at _ (by simp; omega)]; simp
   -- the plain copies: lo in all
-  have plain : ∀ lo', lo = lo' + 1 → pre.length + (l.length + 4) * lo ≤ 65540 → Has (chain t t lo') (l.length + lo' * (l.length + 4)) pre (more 65536 p (bsize b) (a - 1) 0 b) ∧ ∃ r, more 65536 p (bsize b) (a - 1) 0 b = pre ++ l ++ r := by
+  have plain : ∀ lo', lo = lo' + 1 → (l.length + 4) * lo ≤ 65540 → Has (chain t t lo') (l.length + lo' * (l.length + 4)) pre (more 65536 p (bsize b) (a - 1) 0 b) ∧ ∃ r, more 65536 p (bsize b) (a - 1) 0 b = pre ++ l ++ r := by
     intro lo' e hb
     have ea : (a - 1).toNat = lo' := by rw [sub_nat _ _ (by rw [q.low, e]; simp), q.low, e]; simp
     have hb' : (l.length + 4) * lo = lo' * (l.length + 4) + (l.length + 4) := by rw [e, Nat.mul_comm, Nat.add_mul, Nat.one_mul]

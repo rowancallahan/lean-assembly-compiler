@@ -213,10 +213,10 @@ theorem pattern_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
       have hlen : (t ++ z :: r).length = t.length + 1 + r.length := by simp; omega
       rw [hlen] at hle hb
       have hs : (bsize b).toNat = b.length := size_at b (by omega)
-      have rd := reads_eq (M := M - 48 * r.length - 8) (by omega) true false k (len' x) (t.length + 1) 0 2 i (bsize b + 1) (bsize b + 2) 0 _ _ _ t b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
-        num_nothing num_empty num_empty (by simp [bpush]) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by simp [bpush]; omega)
-      rw [show (2 : UInt64).toNat = 2 from rfl, show oneIf true = 1 from rfl, show oneIf false = 0 from rfl] at rd
-      generalize reads (len' x) x k.code 1 0 0 2 (bsize b + 1) (bsize b + 2) i e' (bpush (bpush (bpush b 7) 6) 6) = g at rd ⊢
+      have rd := reads_eq (M := M - 48 * r.length - 8) (z := 65536) (by show 65536 + _ ≤ _ ∧ _; omega) true false k (len' x) (t.length + 1) 0 2 i (bsize b + 1) (bsize b + 2) 0 _ _ _ t b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
+        num_nothing num_empty num_empty (by simp [bpush]) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by simp [bpush]; omega) (by show 65536 ≤ _; omega)
+      rw [show (2 : UInt64).toNat = 2 from rfl, show (65536 : UInt64).toNat = 65536 from rfl, show oneIf true = 1 from rfl, show oneIf false = 0 from rfl] at rd
+      generalize reads (len' x) x k.code 1 0 65536 0 2 (bsize b + 1) (bsize b + 2) i e' (bpush (bpush (bpush b 7) 6) 6) = g at rd ⊢
       simp only [patternOf]
       cases q2 : readPat k true false (t.length + 1) 0 2 .nothing .empty .empty t with
       | none => rw [q2] at rd; have rd : g.i = 0 := rd; simp [rd]

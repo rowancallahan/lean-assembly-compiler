@@ -33,7 +33,7 @@ def pattern (x : List UInt8) (k z i : UInt64) (b : Buf) : Cur :=
   let e : UInt64 := patEnd (len' x) x z 0 i
   if e == 0 || e == i then { b := b, i := 0 } else
   let h : UInt64 := bsize b
-  let r := reads (len' x) x k 1 0 0 2 (h + 1) (h + 2) i e (bpush (bpush (bpush b 7) 6) 6)
+  let r := reads (len' x) x k 1 0 65536 0 2 (h + 1) (h + 2) i e (bpush (bpush (bpush b 7) 6) 6)
   let j := r.i
   { b := r.b, i := if j == 0 then 0 else e + 1 }
 -- an address. t: 0 none, 1 the line a, 2 the last line, 3 the lines with the pattern that ends before a; i is behind it, 0 if it is wrong

@@ -58,10 +58,10 @@ theorem join1_eq {x p j a pre b P} (f : Bool) (k : Kind) (M : Nat) (hM : b.lengt
   have he : argEnd (len' x) x p = j := argEnd_eq a h0 (len' x) x p j h hj h.fuel
   have hs : (bsize b).toNat = b.length := size_at b (by omega)
   have w : Within x p j a [] := ⟨h, ⟨j, Seg.none h.1 (by omega), hj⟩, by simpa using h0, hx⟩
-  have key := reads_eq (M := M) (by omega) false f k (len' x) (a.length + 1) 0 2 p (bsize b + 1) (bsize b + 2) 0 _ _ _ a b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
-    num_nothing num_empty num_empty (by simp [bpush]) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by simp [bpush]; omega)
+  have key := reads_eq (M := M) (z := 65536) (by show 65536 + _ ≤ _ ∧ _; omega) false f k (len' x) (a.length + 1) 0 2 p (bsize b + 1) (bsize b + 2) 0 _ _ _ a b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
+    num_nothing num_empty num_empty (by simp [bpush]) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by simp [bpush]; omega) (by show 65536 ≤ _; omega)
   simp only [join1, he, patternOf]
-  rw [show (2 : UInt64).toNat = 2 from rfl, show oneIf false = 0 from rfl] at key
+  rw [show (2 : UInt64).toNat = 2 from rfl, show (65536 : UInt64).toNat = 65536 from rfl, show oneIf false = 0 from rfl] at key
   cases q : readPat k false f (a.length + 1) 0 2 .nothing .empty .empty a with
   | none => rw [q] at key; have key : _ = _ := key; simp only [key, beq_self_eq_true, if_true]; exact rfl
   | some g =>
@@ -73,7 +73,7 @@ theorem join1_eq {x p j a pre b P} (f : Bool) (k : Kind) (M : Nat) (hM : b.lengt
     · simp only [k1, beq_self_eq_true, if_true]; exact .inl ⟨rfl, by simp only [room]; omega⟩
     · simp only [beq_eq_false_iff_ne.2 k1, Bool.false_eq_true, if_false]
       have k5 := congrArg List.length k4; simp at k5
-      obtain ⟨la, a1, a2⟩ := h1.alt k3 (pre := pre) (i := bsize b) (b := (reads (len' x) x k.code 0 (oneIf f) 0 2 (bsize b + 1) (bsize b + 2) p j (bpush (bpush (bpush b 7) 6) 6)).b) (by rw [k4, h2]) (by omega) (by omega)
+      obtain ⟨la, a1, a2⟩ := h1.alt k3 (pre := pre) (i := bsize b) (b := (reads (len' x) x k.code 0 (oneIf f) 65536 0 2 (bsize b + 1) (bsize b + 2) p j (bpush (bpush (bpush b 7) 6) 6)).b) (by rw [k4, h2]) (by omega) (by omega)
       refine .inr ⟨?_, la, a1, a2⟩
       have := a1.2; have := k3.2; rw [a2]; simp only [room, List.length_append] at *; omega
 theorem Num.pos {P l} (h : Num P l) : l ≠ [] := by
