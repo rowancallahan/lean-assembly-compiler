@@ -137,9 +137,10 @@ Wrong values: 0. Wrong accepts: 0. Lists lost: 0.
 | `end`: work memory to the byte. Below the least amount always status -1 and no output, from it on the value | 411 | all | 0 |
 | `huge`: lists of 2^21 - 1 to 2^23 + 5 numbers, outputs up to 8 MiB | 21 | all | 0 |
 | `reuse`: twice the rounds never need more memory | 300 | all | 0 |
-| `leak`: the heap walked at the end, one block left, the output | 4,500 | 1,838 | 0 |
+| `leak`: the heap walked at the end, one block left, the output | 28,300 | 14,165 | 0 |
 | `frees.py`, 200 and 5,000 rounds; `stops.py` | 23,377 | 13,801 | 0 |
 | `stray` | 166,280 | 424 | 0 |
+| all new forms by value against 5d84c48b (`SETS=forms lostval.py`), nothing lost or gained | 2,766,086 | 337,950 by both | 0 |
 | the complete sets by value against 3ead5591 (`lostval.py`) | 5,833,021 | 229,817 by both | 0 |
 
 In the complete sets 31,606 different pairs of codes were run on 6 inputs. 22 programs are new (large ones that filled a list before; right in Lean), 11 are gone (the old hole; Lean refuses them). Frees: 26,399 accepted programs, none without them.
