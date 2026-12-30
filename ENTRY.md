@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # The 26 instructions of `start/entry.S`
-All other machine code of the trusted screen is written by Lean. These 26 are in assembly because the model of the processor (Kraken) has no words for most of them. Nothing about them is proved; tests compare them with QEMU (`test/entry.py`, `test/gate.py`).
+All other machine code of the trusted screen is written by Lean. These 26 are in assembly because the model of the processor (Kraken) has no words for most of them. Nothing about them is proved; tests compare them with QEMU (`test/entry.py`, `test/gate.py`). Of the Lean code that runs between them, `prep`, it is proved on Kraken's model that the tables, the copy of the gate, the image and the registers are as they should be (`code/Start86.lean`).
 
 **Words.** *Register*: one of 16 places in the processor for a number: rax, rbx, .. r15; rsp points to the stack. *cr3, cr4*: control registers; they change how the processor works. *Page tables*: lists in memory which say what lies behind each address; cr3 says where they begin. Two sets are used: the firmware's, and ours, in which 0x80000000 to 0x9FFFFFFF is our own memory, the *window*. *Interrupt*: something outside (a clock, a key) makes the processor leave what it does and run a *handler*; the *IDT* is the list of handlers.
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Guarded
-import Tables
+import BoxTables
 /-! # Round after round: the tables of rights stay as they must be, and no block outside of the limits is written
 `Obey` says what one record does to the memory and to the disks. **It is an assumption**: about base.lean, ring.S, the firmware, the compiled programs, and about the processor (kind 9: a process whose page tables are the right ones changes its own memory and its context, nothing else; code/Ring3.lean has this from nano's `box_safe`). It says as little as possible: what a program or a process gives can be anything, only `boxtables` (program 4) gives what nano's theorem is about.
 What follows from it for the disks: `never` and `limits_hold` (Onward.lean). -/

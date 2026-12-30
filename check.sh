@@ -8,6 +8,7 @@ put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; e
 ./spec/tools.sh "$N" | put Tools.lean; ./spec/fonts.py "$N" | put Fonts.lean
 for p in step pixels path; do n=Program${p^}; { echo "import Tools"; echo "namespace ${p^}"; cat nano/$p.lean; echo "end ${p^}"; } | put $n.lean; done      # the text that nano compiles; the pieces of lib/ in front of it are in Tools
 F=$N/Testing/programs/drivers; { echo "import Tools"; echo "namespace Fat"; cat "$F/nano/fat.lean" "$F/proofs/lib/Num.lean" "$F/proofs/fat.lean"; echo "end Fat"; } | put ProgramFat.lean      # nano's, with its theorem
+{ echo "import Tools"; echo "namespace Box"; sed -n '/^def word /p; /^def bit /p' "$F/proofs/lib/Words.lean"; sed -n '/^structure Page/,/^def translate/p; /^theorem walk_absent/,/^end/{/^end/!p}' "$F/proofs/boxtables.lean" | sed '/^theorem walk_absent/i variable (mem : Nat → UInt8) (va : Nat)'; echo "end Box"; } | put PageWalk.lean      # how nano reads page tables
 { echo "import ProgramFat"; echo "namespace Dir"; echo "open Fat"; cat nano/dir.lean; echo "end Dir"; } | put ProgramDir.lean
 { echo "import Tools"; echo "namespace Entries"; cat nano/list.lean; echo "end Entries"; } | put ProgramList.lean
 { echo "import Tools"; echo "namespace Once"; cat nano/once.lean; echo "end Once"; } | put ProgramOnce.lean
@@ -19,8 +20,8 @@ for p in hex sha256sum cmp du help; do { echo "import Tools"; echo "namespace To
 sed '/^def main/,$d; /^\/-- base.lean CODEDIR/d' start/base.lean | put BaseCode.lean      # the machine code of the base, without what writes it to a file
 { echo "import Tools"; echo "namespace Sys"; cat sandbox/sys.lean; echo "end Sys"; } | put ProgramSys.lean      # the sandbox
 { echo "import Machine"; echo "namespace Sand.Code"; echo "open _root_.Code"; sed '/^-- PREP$/,$d' sandbox/base.lean; echo "end Sand.Code"; cat code/sand.txt; sed -n '/^def exec : /,/| \.even => \.bad$/p' proofs/Machine.lean; echo "end Sand"; } | put SandCode.lean      # the base of the sandbox as machine code, and the short processor of proofs/Machine.lean for it
-{ echo "namespace Box"; cat "$N/Nano/Main/Prelude.lean" "$F/nano/boxtables.lean" "$F/../cli/proofs/Common.lean" "$F"/proofs/lib/{Num,Place,Blocks,Words}.lean "$F/proofs/boxtables.lean"; echo "end Box"; } | put Tables.lean      # nano's page tables for ring 3, with their theorem
-names="SandCode Tables ProgramSys Chains BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
+{ echo "namespace Box"; cat "$N/Nano/Main/Prelude.lean" "$F/nano/boxtables.lean" "$F/../cli/proofs/Common.lean" "$F"/proofs/lib/{Num,Place,Blocks,Words}.lean "$F/proofs/boxtables.lean"; echo "end Box"; } | put BoxTables.lean      # nano's page tables for ring 3, with their theorem
+names="SandCode BoxTables ProgramSys Chains PageWalk BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4
