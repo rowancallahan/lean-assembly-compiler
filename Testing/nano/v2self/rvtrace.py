@@ -7,7 +7,7 @@ words = [int(x, 16) for x in open(sys.argv[1]).read().split()[2:]]
 inp = open(sys.argv[2], "rb").read()
 WK = int(sys.argv[3]) << 20 if len(sys.argv) > 3 else 80 << 20
 CODE, INP, OUT, WORK, RET = 0x80000000, 0x90000000, 0x98000000, 0xA0000000, 0x7FFFF000
-mem = bytearray(WK); inb = bytearray(inp) + bytearray(16); out = bytearray(1 << 21)
+mem = bytearray(WK); inb = bytearray(inp) + bytearray(16); out = bytearray(WK // 8)
 def region(a, n):
     if WORK <= a and a + n <= WORK + WK: return mem, a - WORK
     if INP <= a and a + n <= INP + len(inb): return inb, a - INP

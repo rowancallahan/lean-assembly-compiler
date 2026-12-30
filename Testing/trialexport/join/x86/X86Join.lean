@@ -27,7 +27,7 @@ theorem on_x86_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h : 
     (loaded : LoaderMaps X86Executable X86Writable start call code.code) :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith x86K oomFlag start call finish)) ∨
     ((¬ NoCap src input) ∧ (∃ finish, StopsWith x86K capStatus start call finish)) ∨
-    (((f input).length ≤ 2 ^ 21) ∧
+    (((f input).length ≤ call.workLength / 8) ∧
       (((f input).length ≤ call.outputLength) → (∃ finish, EndsWith x86K start call (f input) finish))) :=
   h x86K (fun s call code _ => LoaderMaps X86Executable X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K code input start call
     ⟨compiled, started, loaded⟩

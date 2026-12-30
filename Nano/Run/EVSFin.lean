@@ -10,6 +10,7 @@ structure StkOK (KL : LayW) (hb E0 n : Nat) (s : St) : Prop where
   hi : E0 ≤ KL.hi
   top : (s.x 31).toNat + 8 * n ≤ E0
   a31 : (s.x 31).toNat % 8 = 0
+  base : s.b = KL.base
 
 def Fin1S (KL : LayW) (C : List J) (q lu : Nat) (Inv : St → Prop) (hb E0 : Nat)
     (F : UInt64 → Nat → Hp → Option (UInt64 × Hp)) : Prop :=
@@ -26,8 +27,8 @@ def Fin2S (KL : LayW) (C : List J) (q lu : Nat) (Inv : St → Prop) (hb E0 : Nat
     F (s2.m ((s2.x 31).toNat + 8)) (s2.m (s2.x 31).toNat) (s2.x 31).toNat H2 = some (v, H3) →
     ∃ s3 : St, SStarX KL C (q, s2) (q + lu, s3) ∧ (s3.x 31).toNat = (s2.x 31).toNat + 8 ∧
       s3.m ((s2.x 31).toNat + 8) = v ∧ s3.x 5 = v ∧ HRel hb s3 H3 ∧ HAl H3 ∧
-      (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → s3.x r = s2.x r) ∧
-      ∀ a, a ≠ (s2.x 31).toNat + 8 → ¬ (hb ≤ a ∧ a < H3.top) → s3.m a = s2.m a
+      (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → r ≠ 1 → r ≠ 10 → r ≠ 11 → r ≠ 30 → s3.x r = s2.x r) ∧
+      ∀ a, a ≠ (s2.x 31).toNat + 8 → ¬ (hb ≤ a ∧ a < (s2.x 31).toNat) → s3.m a = s2.m a
 
 def Fin3S (KL : LayW) (C : List J) (q lu : Nat) (Inv : St → Prop) (hb E0 : Nat)
     (F : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)) : Prop :=
@@ -51,8 +52,8 @@ theorem finTail {KL : LayW} {C : List J} {pc q lu t p nl hb : Nat} {Inv : St →
     (m1 : ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s1.m a = s.m a)
     (r1 : SStarX KL C (pc, s) (q, s1)) (st3 : SStarX KL C (q, s1) (q + lu, s3)) (A3 : HAl H3)
     (p3 : (s3.x 31).toNat = (s.x 31).toNat - 8) (v3 : s3.m ((s.x 31).toNat - 8) = v) (R3 : HRel hb s3 H3)
-    (qx : ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → s3.x r = s1.x r)
-    (qm : ∀ a, a ≠ (s.x 31).toNat - 8 → ¬ (hb ≤ a ∧ a < H3.top) → s3.m a = s1.m a)
+    (qx : ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → r ≠ 1 → r ≠ 10 → r ≠ 11 → r ≠ 30 → s3.x r = s1.x r)
+    (qm : ∀ a, a ≠ (s.x 31).toNat - 8 → ¬ (hb ≤ a ∧ a < (s.x 31).toNat - 8) → s3.m a = s1.m a)
     (sp16 : 16 ≤ (s.x 31).toNat) (hq : q + lu = t) (T3 : s3.x 5 = v) :
     ∃ s' env', SStarX KL C (pc, s) (t, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧
       (s'.x 31).toNat = (s.x 31).toNat - 8 * 1 ∧ [v].length = 1 ∧
@@ -61,17 +62,17 @@ theorem finTail {KL : LayW} {C : List J} {pc q lu t p nl hb : Nat} {Inv : St →
       ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a := by
   obtain ⟨o1, o2, o3⟩ := O0
   have top3 := R3.topSp
-  have q8 : s3.x 8 = s.x 8 := by rw [qx 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), e81]
+  have q8 : s3.x 8 = s.x 8 := by rw [qx 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), e81]
   refine ⟨s3, env1, by rw [← hq]; exact r1.trans st3, ?_, ?_, by rw [p3], rfl, ?_, q8, ?_, ag1, R3, A3, fun _ => by rw [T3, p3, v3], ?_⟩
-  · apply hI s1 s3 I1 (by rw [q8, e81]) (qx 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
-      (qx 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) st3.star.b st3.star.w
+  · apply hI s1 s3 I1 (by rw [q8, e81]) (qx 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      (qx 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) st3.star.b st3.star.w
     intro a ha
     apply qm
     · intro e; apply ha; rw [e, e81]; constructor
       · have := R3.hbTop; omega
       · omega
     · intro ⟨h1, h2⟩; apply ha; rw [e81]; exact ⟨h1, by omega⟩
-  · rw [qx 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), z1]
+  · rw [qx 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), z1]
   · intro i hi; have : i = 0 := by omega
     subst this; simpa using v3
   · intro k hk
@@ -107,9 +108,9 @@ theorem fin2X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
       rw [va, vb, p1, show (s.x 31).toNat - 8 * 2 = (s.x 31).toNat - 16 by omega]; exact hF
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.hb16; have := R1.hbTop; have := R1.topSp; omega)
     obtain ⟨s3, st3, q31, qv, q5, R3, A3, qx, qm⟩ := hU s1 H1 v H3 I1 z1 R1 (by rw [p1]; have := O0.below; have := O0.fit; omega)
-      ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.below; have := R1.hb16; have := R1.hbTop; have := R1.topSp; rw [p1] at *; omega, L1.a31⟩ A1 hF'
+      ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.below; have := R1.hb16; have := R1.hbTop; have := R1.topSp; rw [p1] at *; omega, L1.a31, L1.base⟩ A1 hF'
     rw [p1, show (s.x 31).toNat - 8 * 2 + 8 = (s.x 31).toNat - 8 by omega] at q31 qv qm
-    exact finTail hI s s1 s3 env env1 H3 v I1 z1 O0 e81 F1 ag1 m1 r1 st3 A3 q31 qv R3 qx qm (by omega) (by omega) q5
+    exact finTail hI s s1 s3 env env1 H3 v I1 z1 O0 e81 F1 ag1 m1 r1 st3 A3 q31 qv R3 qx (fun a h1 h2 => qm a h1 (by omega)) (by omega) (by omega) q5
 
 theorem fin1X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St → Prop} {R W : Nat → Prop} {SP : SemW}
     {F : UInt64 → Nat → Hp → Option (UInt64 × Hp)}
@@ -121,7 +122,7 @@ theorem fin1X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
     obtain ⟨⟨ab, H1⟩, hSP, hS⟩ := hS
     obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hP.run s env H ab H1 I0 z0 F0 O0 R0 L0 A0 hSP
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.hb16; have := R1.hbTop; have := R1.topSp; omega)
-    have K1 : StkOK KL hb E0 1 s1 := ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.below; have := R1.hb16; have := R1.hbTop; have := R1.topSp; rw [p1] at *; omega, L1.a31⟩
+    have K1 : StkOK KL hb E0 1 s1 := ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.below; have := R1.hb16; have := R1.hbTop; have := R1.topSp; rw [p1] at *; omega, L1.a31, L1.base⟩
     match ab, l1, hS, v1 with
     | [a], _, hS, v1 =>
     dsimp only at hS
@@ -137,7 +138,7 @@ theorem fin1X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
     have q31' : (s3.x 31).toNat = (s.x 31).toNat - 8 := by rw [q31, p1]
     rw [p1, show (s.x 31).toNat - 8 * 1 = (s.x 31).toNat - 8 by omega] at qv qm
     exact finTail hI s s1 s3 env env1 H3 v I1 z1 O0 e81 F1 ag1 m1 r1 st3 A3 q31' qv R3
-      (fun r a b c d e _ => qx r a b c d e) qm (by omega) (by omega) q5
+      (fun r a b c d e _ _ _ _ _ => qx r a b c d e) (fun a h1 h2 => qm a h1 (by have := R3.topSp; omega)) (by omega) (by omega) q5
 
 theorem fin3X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St → Prop} {R W : Nat → Prop} {SP : SemW}
     {F : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)}
@@ -149,7 +150,7 @@ theorem fin3X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
     obtain ⟨⟨ab, H1⟩, hSP, hS⟩ := hS
     obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hP.run s env H ab H1 I0 z0 F0 O0 R0 L0 A0 hSP
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.hb16; have := R1.hbTop; have := R1.topSp; omega)
-    have K1 : StkOK KL hb E0 3 s1 := ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.below; have := R1.hb16; have := R1.hbTop; have := R1.topSp; rw [p1] at *; omega, L1.a31⟩
+    have K1 : StkOK KL hb E0 3 s1 := ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.below; have := R1.hb16; have := R1.hbTop; have := R1.topSp; rw [p1] at *; omega, L1.a31, L1.base⟩
     match ab, l1, hS, v1 with
     | [a, b, c], _, hS, v1 =>
     dsimp only at hS
@@ -168,7 +169,7 @@ theorem fin3X {KL : LayW} {C : List J} {pc lp lu p nl hb E0 : Nat} {Inv : St →
       rw [va, vb, vc, p1, show (s.x 31).toNat - 8 * 3 = (s.x 31).toNat - 24 by omega]; exact hF
     obtain ⟨s3, st3, q31, qv, q5, R3, A3, qx, qm⟩ := hU s1 H1 v H3 I1 z1 R1 (by rw [p1]; have := O0.below; have := O0.fit; omega) K1 A1 hF'
     rw [p1, show (s.x 31).toNat - 8 * 3 + 16 = (s.x 31).toNat - 8 by omega] at q31 qv qm
-    exact finTail hI s s1 s3 env env1 H3 v I1 z1 O0 e81 F1 ag1 m1 r1 st3 A3 q31 qv R3 qx qm (by omega) (by omega) q5
+    exact finTail hI s s1 s3 env env1 H3 v I1 z1 O0 e81 F1 ag1 m1 r1 st3 A3 q31 qv R3 (fun r a b c d e f _ _ _ _ => qx r a b c d e f) (fun a h1 h2 => qm a h1 (by have := R3.topSp; omega)) (by omega) (by omega) q5
 
 
 /-- **BIN**: both operands in t0, t1 and the cell for the result, then the op -/
@@ -193,7 +194,7 @@ theorem binX {KL : LayW} {C : List J} {pc lp op p nl hb E0 : Nat} {Inv : St → 
     exact finTail hI s s1 s3 env env1 H1 _ I1 z1 O0 e81 F1 ag1 m1 r1 st3 A1 (by rw [x3 31 (by decide) (by decide), p1])
       (by rw [m3, upd_same]) (HRel_stack R1 (x3 30 (by decide) (by decide)) (by rw [x3 31 (by decide) (by decide)]; exact hts)
         (fun a' _ h2 => by rw [m3, upd_other _ _ (by omega)]))
-      (fun r h5 h6 _ _ _ _ => x3 r h5 h6) (fun a' h _ => by rw [m3, upd_other _ _ h]) (by omega) (by omega) y3
+      (fun r h5 h6 _ _ _ _ _ _ _ _ => x3 r h5 h6) (fun a' h _ => by rw [m3, upd_other _ _ h]) (by omega) (by omega) y3
 
 theorem fin1_rd {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 : Nat} {c28 c29 : UInt64}
     {inp : Nat → UInt64} (hC : At C q rdT) (hInv : InpOK Inv c28 c29 inp) (hW : InpW KL Inv) :
@@ -316,65 +317,8 @@ theorem fin2_bget {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 
   refine ⟨s3, hk, x31, hv, by rw [h5v, hv], ?_, A2, ?_, ?_⟩
   · refine HRel_stack hR (hxr 30 (by decide) (by decide) (by decide) (by decide) (by decide)) (by rw [x31]; have := hR.topSp; omega) ?_
     intro a h1 h2; rw [hm]; apply upd_other; have := hR.topSp; omega
-  · intro r h5 h6 h7 h14 h15 h31; exact hxr r h5 h6 h7 h14 h31
+  · intro r h5 h6 h7 h14 h15 h31 _ _ _ _; exact hxr r h5 h6 h7 h14 h31
   · intro a ha _; rw [hm]; exact upd_other _ _ ha
-
-theorem fin2_bpush {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 : Nat} (hC : At C q (bpushT 6 q)) :
-    Fin2S KL C q 12 Inv hb E0 (bpushF hb) := by
-  intro s2 H2 v H3 I2 z2 hR hl K2 A2 hF
-  simp only [bpushF, Option.bind_eq_some_iff] at hF
-  obtain ⟨⟨len, cap⟩, hbi, hF⟩ := hF
-  obtain ⟨hbb, hrl, hrc, hlc, hcap⟩ := bufInfo_spec hbi
-  have ml := hread_mem hR hrl
-  have mc := hread_mem hR hrc
-  dsimp only at hF
-  by_cases hg : len.toNat < cap.toNat ∧ (s2.m ((s2.x 31).toNat + 8)).toNat + 16 + 8 * len.toNat < 2 ^ 62
-  · simp only [hg, and_self, ite_true, Option.some.injEq, Prod.mk.injEq] at hF
-    obtain ⟨hv, hH⟩ := hF
-    subst hH
-    have h31 : hb ≤ (s2.x 31).toNat := by have := hR.hbTop; have := hR.topSp; omega
-    have hal := bufInfo_al hbi
-    obtain ⟨s3, hk, hm, hx, hb', h5v, hxr⟩ := bpush_srun (K := KL) s2 hC hl (by rw [ml, mc]; exact hg.1)
-      (by rw [ml]; exact hg.2) (by simpa using K2.wok h31 (i := 0) (by omega)) (K2.wok h31 (i := 1) (by omega))
-      (hread_wok hR K2 A2 hrl) (hread_wok hR K2 A2 hrc)
-      (by rw [ml]; exact heap_wok hR K2 (by omega) (by omega) (by omega))
-    rw [ml] at hm
-    have hbT := (hread_lt hrl).2
-    have htop := hR.topSp
-    have hsm := s2.m
-    generalize hbuf : s2.m ((s2.x 31).toNat + 8) = buf at *
-    generalize hc : buf.toNat + 16 + 8 * len.toNat = c at *
-    have lt64 := (s2.x 31).toNat_lt
-    have x31 : (s3.x 31).toNat = (s2.x 31).toNat + 8 := hx
-    have hcT : c + 8 ≤ H2.top := by omega
-    have hne : buf.toNat ≠ c := by omega
-    have e30 := hxr 30 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    refine ⟨s3, hk, x31, ?_, by rw [h5v, hv], ?_, ?_, ?_, ?_⟩
-    · rw [hm, upd_other _ _ (by omega), upd_other _ _ (by omega), hbuf, hv]
-    · refine ⟨hR.hb16, hR.hbTop, (by show H2.top ≤ (s3.x 31).toNat; omega), hR.top8, by rw [e30]; exact hR.t5, ?_⟩
-      intro a w h1 h2 hw
-      rw [hm]
-      by_cases ha : a = buf.toNat
-      · subst ha
-        simp only [ite_true, Option.some.injEq] at hw
-        rw [← hw, upd_same]
-      · by_cases hac : a = c
-        · subst hac
-          simp only [ha, ite_false, ite_true, Option.some.injEq] at hw
-          rw [← hw, upd_other _ _ (Ne.symm hne), upd_same]
-        · simp only [ha, hac, ite_false] at hw
-          rw [upd_other _ _ ha, upd_other _ _ hac]; exact hR.cells a w h1 h2 hw
-    · intro a w hw
-      simp only [] at hw
-      by_cases ha : a = buf.toNat
-      · omega
-      · by_cases hac : a = c
-        · omega
-        · simp only [ha, hac, ite_false] at hw; exact A2 a w hw
-    · intro r h5 h6 h7 h14 h15 h31; exact hxr r h5 h6 h7 h14 h15 h31
-    · intro a ha hn; have hn' : ¬(hb ≤ a ∧ a < H2.top) := hn
-      rw [hm]; rw [upd_other _ _ (by omega), upd_other _ _ (by omega)]
-  · simp only [hg, ite_false] at hF; exact absurd hF (by simp)
 
 theorem fin3_bset {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {hb E0 : Nat} (hC : At C q bsetT) :
     Fin3S KL C q 9 Inv hb E0 (bsetF hb) := by

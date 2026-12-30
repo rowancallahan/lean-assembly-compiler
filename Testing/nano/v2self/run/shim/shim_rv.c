@@ -1,8 +1,9 @@
 /* shim_rv: run nano-compiled RISC-V code natively.  Usage: ./shim_rv CODE.bin < input > output
    Build: riscv64-linux-gnu-gcc -O2 -static shim_rv.c -o shim_rv.   UNPROVEN GLUE, no bounds checks. */
 #include <stdio.h>
+#include "../accepted.h"
 #include <sys/mman.h>
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 30 };          /* fixed sizes, bytes */
+enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30 };          /* fixed sizes, bytes */
 static unsigned char in[IN + 1];                                                /* +1: detect too long */
 static long work[WORK / 8];                                                      /* 8-aligned, zero */
 
@@ -32,6 +33,7 @@ int main(int argc, char **argv) {
     long status = a0, len = a1;   /* copy out at once: explicit register variables are only defined as asm operands */
     fprintf(stderr, "shim_rv: status %ld, %ld output bytes\n", status, len);
     if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    accepted(code_len, in, in_len, len);
     if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_rv: write failed\n"), 3;
     return 0;
 }

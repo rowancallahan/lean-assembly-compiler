@@ -8,11 +8,19 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_720 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 720) :
-    Spec720 inp (defMean inp κC ms PC.d720) := by
+theorem ok_725 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 725) :
+    Spec725 inp (defMean inp κC ms PC.d725) := by
+  intro a0 a1
+  refine defMean_den (C.g59 a0 a1) PC.b725 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b725
+  den_unfold
+  den
+
+theorem ok_726 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 726) :
+    Spec726 inp (defMean inp κC ms PC.d726) := by
   intro a0 a1 a2 a3 a4
-  refine defMean_den (C.g36 a0 a1 a2 a3 a4) PC.b720 ([.b a0, .b a1, .b a2, .b a3, .w a4] ++ List.replicate 17 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b720
+  refine defMean_den (C.g60 a0 a1 a2 a3 a4) PC.b726 ([.b a0, .b a1, .b a2, .b a3, .w a4] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b726
   den_unfold
   den
 

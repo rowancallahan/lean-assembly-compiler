@@ -32,7 +32,7 @@ def fsXk (P : PC) (ds : List DefA) (k : Nat) (selfX : SemDX) : Nat → SemDX :=
 semantics whose self-calls go to `self` / `selfX` -/
 theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64) (KL : LayW)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C)
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (k : Nat) (D : DefOKS P ds C k)
     (ih : ∀ n, n < k → DefO KL C (P.T n) (dA ds n).npw (dA ds n).nres IG P.hb E0 (semAt P ds n) (semAtF P ds n))
     (htl : ∀ n, n < k → P.T n < C.length)
@@ -108,7 +108,7 @@ theorem capD_dfltF {fk tg KL C f p IG hb E0} (hk : fk ≠ .stuck) : CapD fk tg K
 inner induction on the self-call depth) -/
 theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64) (KL : LayW)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C)
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (N : Nat) (hd : ∀ k, k < N → P.ov k = none → DefOKS P ds C k) (htl0 : ∀ k, k < N → P.T k < C.length)
     (hov : ∀ k g, k < N → P.ov k = some g → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb)) :
     ∀ k, k < N → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
@@ -150,7 +150,7 @@ outcomes -/
 theorem gen_defs_runV (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64)
     (KL : LayW) (n : Nat)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C)
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (htl : ∀ k, k < n → P.T k < C.length)
     (hC : ∀ k, k < n → P.ov k = none → At C (P.T k) (defT (scAt P ds k) (dA ds k).body (P.T k) (dA ds k).nres))
     (hov : ∀ k g, k < n → P.ov k = some g → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb))
@@ -166,7 +166,7 @@ theorem gen_defs_runV (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) 
 theorem gen_defs_runO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64)
     (KL : LayW) (n h : Nat)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C)
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (hn : ∀ k, P.ov k = none) (hC : At C h (defsJ P ds 0 n))
     (hT : ∀ j, j < n → P.T j = h + (defsJ P ds 0 j).length)
     (hd : ∀ k, k < n → (dA ds k).npw < 2 ^ 20 ∧ (dA ds k).npw ≤ (dA ds k).nslots ∧ OkV (scAt P ds k) (dA ds k).body ∧

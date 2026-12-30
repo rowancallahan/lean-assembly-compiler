@@ -4,13 +4,14 @@
    rdx work base, rsp = work top, r8 output, r15 return address; on return rdi = status, rsi = output length.
    Kept (preserved by the code): rbx, rsp (x86Mapping.kept; the trampoline saves the other SysV callee-saved registers). Every block lies in [2^31, 3*2^30), the RAM window of
    x86K (C_correct_g needs 2^31 <= ramStart and ramEnd <= 2^32): code 0x80000000 (15 MiB), input 0x81000000,
-   output 0x82000000 (15 MiB), work 0x88000000 .. 0xC0000000. The code is entered by `jmp`, not `call`: nothing is pushed. Signals would be delivered on the work
+   output 0x82000000 (108 MiB), work 0x8A000000 .. 0xC0000000. The code is entered by `jmp`, not `call`: nothing is pushed. Signals would be delivered on the work
    stack (rsp); none are installed. */
 #define _GNU_SOURCE
 #include <stdio.h>
+#include "../accepted.h"
 #include <sys/mman.h>
-enum { CODE = 15 << 20, IN = 1 << 20, OUT = 15 << 20 };
-static const unsigned long WORK = 0xC0000000UL - 0x88000000UL;   /* 896 MiB: up to the window's end */
+enum { CODE = 15 << 20, IN = 1 << 20, OUT = 108 << 20 };           /* OUT: an eighth of WORK, the most a program can put out */
+static const unsigned long WORK = 0xC0000000UL - 0x8A000000UL;   /* 864 MiB: up to the window's end */
 
 static void *at(unsigned long addr, unsigned long len, int prot) {
     void *p = mmap((void *)addr, len, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
@@ -23,7 +24,7 @@ int main(int argc, char **argv) {
     unsigned char *code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC);
     unsigned char *in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
     unsigned char *out = at(0x82000000UL, OUT + 65536, PROT_READ | PROT_WRITE);
-    unsigned char *work = at(0x88000000UL, WORK, PROT_READ | PROT_WRITE);
+    unsigned char *work = at(0x8A000000UL, WORK, PROT_READ | PROT_WRITE);
     if (!code || !in || !out || !work) return fprintf(stderr, "shim_x86: cannot map the blocks\n"), 2;
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);
     if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_x86: code > 15 MiB or input > 2^20 bytes\n"), 2;
@@ -50,6 +51,7 @@ int main(int argc, char **argv) {
     long status = rdi, len = rsi;
     fprintf(stderr, "shim_x86: status %ld, %ld output bytes\n", status, len);
     if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    accepted(code_len, in, in_len, len);
     if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_x86: write failed\n"), 3;
     return 0;
 }

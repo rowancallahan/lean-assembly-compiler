@@ -2,7 +2,7 @@
 `C_runs_nano_armDM` (ArmDMNanoTop.lean) with `JT.stepOK`.  Axioms: Blocks/AxiomsDMRelease.lean. -/
 import Blocks.ArmDMNanoTop
 import Nano.Main.NativeRelease
-import Nano.Main.CleanStop
+import Nano.Main.NeverFull
 namespace Proven.Apc.Blocks
 open Proven.Top Proven.Top.Alloc NanoMain
 
@@ -20,5 +20,12 @@ theorem C_outcome_native_release_armDM :
       (fun s call code _ => LoaderMaps (machine := armDMWith o) ArmDMExecutable ArmDMWritable s call code) compileNano)
     (funext obs_spec)
     (C_outcome_g (JT.natLaws a64DMN (JT.natLawsOK a64DMN)) armDM_haltsW genNano (genOKG_nano JT.stepOK) (by decide))
+
+/-- **with enough work memory no list is ever full** (the generic `never_full_g`; moved to the Spec machine as above) -/
+theorem never_full_armDM : NeverFull Proven.Top.armDM (fun s call code _ => LoaderMaps ArmDMExecutable ArmDMWritable s call code) compileNano :=
+  Eq.subst (motive := fun o => NeverFull (armDMWith o)
+      (fun s call code _ => LoaderMaps (machine := armDMWith o) ArmDMExecutable ArmDMWritable s call code) compileNano)
+    (funext obs_spec)
+    (never_full_g (JT.natLaws a64DMN (JT.natLawsOK a64DMN)) genNano (genOKG_nano JT.stepOK) (by decide))
 
 end Proven.Apc.Blocks

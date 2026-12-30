@@ -1,6 +1,6 @@
 /- Nano/SelfHost/Bridge/MainBridge: the Sem ⇐ sv bridge, layer 3: frame invariants under the ownership walk (the heap: HeapRel.lean, AllocOk.lean).
 (one file for the former MainBridge, MainBridge2, MainBridge3; each part keeps its header, marked [name].) -/
-import Nano.SelfHost.Bridge.AllocOk
+import Nano.SelfHost.Bridge.PushOk
 import Nano.Ownership.OwnSpec
 
 namespace NanoMain

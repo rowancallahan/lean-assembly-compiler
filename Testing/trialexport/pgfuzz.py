@@ -210,7 +210,7 @@ def one(a):
     for i, w in zip(ins, want):
         open(f'{d}/in', 'wb').write(bytes(i))
         if os.path.exists(f'{d}/out'): os.remove(f'{d}/out')
-        q = subprocess.run([W + '/nanorun', f'{d}/N.bin', f'{d}/in', f'{d}/out'], capture_output=True, text=True, timeout=60)
+        q = subprocess.run([W + '/nanorun', f'{d}/N.bin', f'{d}/in', f'{d}/out', '16'], capture_output=True, text=True, timeout=60)
         got = list(open(f'{d}/out', 'rb').read()) if os.path.exists(f'{d}/out') else q.stderr[-200:]
         if got != w: return seed, 'BUG WRONG OUTPUT WITH A PROOF', f'{i} code {got} lean {w}', g.feat
     subprocess.run(['rm', '-rf', d]); return seed, 'proved and equal', '', g.feat

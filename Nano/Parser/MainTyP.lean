@@ -679,10 +679,15 @@ theorem pDefs_ok (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok)
       have := ht i d di' (by simpa using h1) (by simpa using h2)
       simpa [List.take_succ_cons] using this
 
-theorem refParse_ty {ts : List UInt64} {p : List DefA} (h : refParse ts = some p) : ∃ sigs, TyProg p sigs := by
+/-- the types of the defs of a program, as the parser finds them -/
+def sigsOf (ts : List UInt64) : List Sig :=
+  (((tokens ts).bind fun toks => pDefs (8 * toks.length + 8) (toks.length + 1) [] toks).map fun (ds, _) => ds.map sigOf).getD []
+theorem refParse_sigs {ts : List UInt64} {p : List DefA} (h : refParse ts = some p) : TyProg p (sigsOf ts) := by
   unfold refParse at h
-  obtain ⟨toks, -, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨toks, htk, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨⟨ds, as⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h
+  have hsg : sigsOf ts = ds.map sigOf := by simp only [sigsOf, htk, Option.bind_some, hd, Option.map_some, Option.getD_some]
+  rw [hsg]
   simp only at h
   split at h
   · rename_i d hl
@@ -690,7 +695,7 @@ theorem refParse_ty {ts : List UInt64} {p : List DefA} (h : refParse ts = some p
     · rename_i hm
       cases h
       obtain ⟨nw, rfl, hlen, ht, hm'⟩ := pDefs_ok _ _ _ _ _ _ hd
-      refine ⟨ds.map sigOf, by simp [hlen], fun i d' sg h1 h2 => ?_, ?_⟩
+      refine ⟨by simp [hlen], fun i d' sg h1 h2 => ?_, ?_⟩
       · rw [List.getElem?_map] at h2
         cases h3 : ds[i]? with
         | none => simp [h3] at h2
@@ -705,6 +710,8 @@ theorem refParse_ty {ts : List UInt64} {p : List DefA} (h : refParse ts = some p
         simp [sigOf, hp, Ps.kinds, this, Sh.kinds]
     · cases h
   · cases h
+
+theorem refParse_ty {ts : List UInt64} {p : List DefA} (h : refParse ts = some p) : ∃ sigs, TyProg p sigs := ⟨_, refParse_sigs h⟩
 
 theorem parsed_not_stuck {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) (κ : Nat) (inp : List UInt8) :
     Sem κ p inp ≠ .error .stuck := by

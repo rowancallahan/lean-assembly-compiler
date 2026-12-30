@@ -21,5 +21,21 @@ theorem lex707 : lexAll (x707.length + 1) x707 = some w707 := by decide +kernel
 theorem tok707 : tokens w707 = some S707 := by decide +kernel
 theorem nl707 : x707.getLast? = some 10 := by decide +kernel
 theorem chk707 : chkDef (pDef F D707 T707) di707 d707 T708 = true := by decide +kernel
+theorem lex708 : lexAll (x708.length + 1) x708 = some w708 := by decide +kernel
+theorem tok708 : tokens w708 = some S708 := by decide +kernel
+theorem nl708 : x708.getLast? = some 10 := by decide +kernel
+theorem chk708 : chkDef (pDef F D708 T708) di708 d708 T709 = true := by decide +kernel
+theorem lex709 : lexAll (x709.length + 1) x709 = some w709 := by decide +kernel
+theorem tok709 : tokens w709 = some S709 := by decide +kernel
+theorem nl709 : x709.getLast? = some 10 := by decide +kernel
+theorem chk709 : chkDef (pDef F D709 T709) di709 d709 T710 = true := by decide +kernel
+theorem lex710 : lexAll (x710.length + 1) x710 = some w710 := by decide +kernel
+theorem tok710 : tokens w710 = some S710 := by decide +kernel
+theorem nl710 : x710.getLast? = some 10 := by decide +kernel
+theorem chk710 : chkDef (pDef F D710 T710) di710 d710 T711 = true := by decide +kernel
+theorem lex711 : lexAll (x711.length + 1) x711 = some w711 := by decide +kernel
+theorem tok711 : tokens w711 = some S711 := by decide +kernel
+theorem nl711 : x711.getLast? = some 10 := by decide +kernel
+theorem chk711 : chkDef (pDef F D711 T711) di711 d711 T712 = true := by decide +kernel
 
 end SrcGen

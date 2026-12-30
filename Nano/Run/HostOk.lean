@@ -37,8 +37,8 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
     (y : List UInt8) (hSem : NanoMain.SemF NanoMain.κC p x = .ok y) (hy : y.length ≤ call.outputLength)
-    (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
-    (hS : ∀ Tb, ∃ vs H', semAt (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
+    (h16 : call.workAddress.toNat + 240 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
+    (hS : ∀ Tb, ∃ vs H', semAt (pcOf 268435456 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
       (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
@@ -51,7 +51,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
   obtain ⟨a1, a2, b1, b2, c1, c2, d1, d2, e1, e2, e3, f1, f2, g1, r32⟩ := blocks_of L sc
   have r0 := L.ram.1
   have ilen := sc.inputLength
-  have xs := sc.inputSmall
+  have xs : x.length ≤ 2 ^ 20 := sc.inputSmall
   let base := (T.M.observe s).programCounter.toNat
   let s0 := jOfG T s base I.ly
   obtain ⟨j1, j2, j10, j11, j12, j13, j0, jb⟩ := jregs L sc base I.ly

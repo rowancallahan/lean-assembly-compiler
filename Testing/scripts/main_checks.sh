@@ -50,6 +50,7 @@
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
+#                byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
 #   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
 #                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
 #                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
@@ -93,6 +94,7 @@ GATE_STEPS=${GATE_STEPS:-}; for s in $GATE_STEPS; do grep -qE "^(step|bg) $s s_"
 # ALLOW_SKIP="arm nk_lean": the steps that may SKIP on this machine; any other SKIP makes the exit non-zero (a missing dependency is no pass).
 ALLOW_SKIP=${ALLOW_SKIP:-}; for s in $ALLOW_SKIP; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  ALLOW_SKIP: no step $s"; exit 1; }; done
 : > "$W/left_out"; : > "$W/skipped"
+export NANO_ACCEPTED="$W/accepted"; mkdir -p "$NANO_ACCEPTED"
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
   [ -z "$GATE_STEPS" ] || [[ " $GATE_STEPS " == *" $1 "* ]] || { echo "SKIP  $1  not in GATE_STEPS"; echo "$1" >> "$W/left_out"; return; }
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
@@ -212,7 +214,7 @@ s_arm() {
   # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ARM_HEAVY:-"$hc Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
+  local H=${ARM_HEAVY:-"$hc Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
     for m in $H; do
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
@@ -232,6 +234,8 @@ s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
   local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json" m
   ( cd Main && $L build X86K )
+  ( cd Main && $L build X86K.XByHandEx 2>&1 | tee "$W/x86.hand" | tail -1 )   # the compiler with routines written by hand: its three x86-64 theorems
+  for m in with_correct_x86K with_runs_x86K none_x86; do grep -q "'X86K.$m' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.hand"; done
   # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
   ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
@@ -244,15 +248,14 @@ s_x86() {
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointAcceptX86 (covers JointCloseX86): exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
-# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): two modules of the root closure need 11 to 12 GB each as
-# one Lean process: Nano.Expr.SrcFacts 12.2 GB (the kernel checks on C's source text, once for SelfSrc and SelfC, which then
-# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.3 GB. Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): the certificate of C.g56 needs 11.3 GB as
+# one Lean process. (Nano.Expr.SrcFacts needed 12.2; since 2026-12-30 it checks C's text def by def in 1.6 GB.) Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
 # and is in the list too. The other modules measured stay under 5 GB per process. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
-# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SrcFacts, then SelfSrc and SelfC, which import it). Lake has no -j:
+# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SelfSrc Nano.Main.SelfC"} m
   for m in $H; do
     LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
     LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
@@ -374,6 +377,15 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 $F/build.py "$O/free"; python3 $F/eraser.py "$O/free"; python3 $F/limits.py "$O/free"
   python3 $F/losses.py "$O/free" "$O/losses"; python3 $F/compare.py "$O/free" $F/programs/*.lean "$O"/losses/*.lean   # values, no block left, the check never says no
   python3 $F/planted.py "$O/free"     # thirteen mistakes in the stage: each noticed, none gives a wrong value
+  python3 Testing/nano/memory/grow/test.py "$O/free/grow"; python3 Testing/nano/memory/grow/grow_planted.py "$O/free"     # lists that grow: values of Lean on three targets, every amount of memory; mistakes in the routine
+}
+s_byhand() {  # the compiler with routines written by hand (Testing/notes/MEMORY_INTERFACE.md): the empty table is B2.bin, values, a full list, the refusals
+  ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies > /dev/null )
+  mkdir -p "$W/byhand"; cp $V/B2.bin "$W/byhand/"; python3 Testing/nano/memory/byhand/test.py "$W/byhand"
+}
+s_nofallback() {  # every program that some step's compiler has accepted (run/accepted.h): the check of the ownership stage accepts it WITH its frees
+  local F=Testing/nano/memory/free; python3 $F/build.py "$W/nofallback"
+  python3 $F/nofallback.py "$W/nofallback" "$NANO_ACCEPTED"
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
@@ -552,6 +564,8 @@ step terms s_terms
 join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
+step byhand s_byhand
+step nofallback s_nofallback   # last: it reads what the steps before it have compiled
 stray_warn
 grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review
 [ -z "$GATE_STEPS" ] || echo "PART OF THE GATE, GATE_STEPS: $GATE_STEPS"

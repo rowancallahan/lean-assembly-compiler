@@ -8,7 +8,6 @@ import Nano.Expr.CExpr
 import Nano.SelfHost.Cert.All
 import Nano.SelfHost.SrcLink.Top
 import Nano.Expr.SrcFacts
-import Nano.Expr.SrcVal
 import Nano.Lexer.MainTokWF
 import Nano.Lexer.DsTop
 namespace ExprSpec

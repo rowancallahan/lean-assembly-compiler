@@ -10,7 +10,7 @@ emits for it, and the side conditions (widths, scoping) the templates need.
 * `wd` (width), `rd` (slots read before written), `wr` (slots written by lets).  `OkV` / `OkT`: NdRun.lean. -/
 import Nano.Run.EVXP
 import Nano.Run.Grp
-import Nano.Run.Alloc
+import Nano.Run.Grow
 import Nano.Parser.ParSpec
 namespace Templates
 open CallProbe ParSpec PushW
@@ -149,7 +149,7 @@ theorem sigLen_none {c : Nat} {a b : Nd} {la lb : Nat} (h : sigS c a b = none) :
 /-- a PRIM's semantics on its operands' `SA` (Gen's g32) -/
 def primS (K : SC) (pn : Nat) (SA : SemW) : SemW :=
   if pn = 1 ∨ pn = 3 then leafS (fun _ => K.c29)
-  else if pn = 5 then one (fun _ => takeS K.hb K.κ)
+  else if pn = 5 then one (fun _ => takeS K.hb iniSize)
   else if pn = 2 ∨ pn = 6 then fin1S SA (primF1 K pn)
   else if pn = 8 then fin3S SA (bsetF K.hb)
   else fin2S SA (primF2 K pn)
@@ -219,8 +219,8 @@ def primLen (K : SC) (pn : Nat) : Nat :=
   else if pn = 7 then 10 else if pn = 8 then 9 else 12
 
 def primT (K : SC) (pn q : Nat) : List J :=
-  if pn = 1 ∨ pn = 3 then lenT 1 q else if pn = 5 then [.jal 1 (((16 : Nat) : Int) - (q : Int))] else if pn = 2 then rdT else if pn = 6 then bsizeT
-  else if pn = 7 then bgetT else if pn = 8 then bsetT else bpushT 6 q
+  if pn = 1 ∨ pn = 3 then lenT 1 q else if pn = 5 then [.jal 1 (((25 : Nat) : Int) - (q : Int))] else if pn = 2 then rdT else if pn = 6 then bsizeT
+  else if pn = 7 then bgetT else if pn = 8 then bsetT else bpushT 53 q
 
 /-- the words that a leaf operand pushes, else [] (Gen's g74) -/
 def leafN : Nd → List PW

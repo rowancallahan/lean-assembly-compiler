@@ -11,8 +11,8 @@ All are for a compiled source and a correctly started machine (`StartCorrect`; o
 |---|---|---|
 | `nano_stop_capacity` | not `NoCap src input`; `memoryNeeded ≤ workLength` | `StopsWith` status -2 |
 | `nano_stop_memory` | `workLength < memoryNeeded` | `StopsWith` status -1 |
-| `nano_outcome` | `emitXs src = .ok o`, `PreludeOk` | status -1, or status -2, or main denotes some `out` of at most 2^21 bytes, and if `out` fits the output block the run ends with it (`EndsWith`) |
-| `nano_outcome_full` | the same, and `2^21 ≤ outputLength` | the run ends with the output main denotes, or `StopsWith` -2, or `StopsWith` -1 |
+| `nano_outcome` | `emitXs src = .ok o`, `PreludeOk` | status -1, or status -2, or main denotes some `out` of at most `workLength / 8` bytes, and if `out` fits the output block the run ends with it (`EndsWith`) |
+| `nano_outcome_full` | the same, and `workLength / 8 ≤ outputLength` | the run ends with the output main denotes, or `StopsWith` -2, or `StopsWith` -1 |
 
 - `StopsWith`: returns to the caller and halts; the status; output length register 0; **every byte outside the work block
   unchanged**, so the output block is untouched; kept registers kept; machine configured. In the frame this is stronger
@@ -33,12 +33,12 @@ The definitions are in Nano/Main/CleanStop.lean, outside `Spec/`, as a **proposa
 | Stub returns, status -1 (`JT.host_room`, `JT.host_tiny`) | proved, without the output length | one lemma for both stops, `JT.host_stop`; output length 0 added |
 | Stub returns, status -2 | missing | `JT.host_stop` |
 | Compiler level | -1 only, and only if the source computes an output that fits (`CompileRuns`) | `NanoMain.C_outcome_g` (`CompileOutcome`), one proof for all targets |
-| Outputs have at most 2^21 bytes | missing | `NanoMain.out_le` |
+| Outputs have at most `workLength / 8` bytes | missing | `NanoMain.out_le` |
 | Reader level | missing | section 1 |
 
 ## 3. Real runs (Testing/programs/cleanstop/run_cleanstop.py, main_checks step `cleanstop`, about 20 s)
 RISC-V and ARM on qemu user mode, x86-64 native. Every byte around the call is compared, and the kept registers too.
-Same results on all three:
+Lists grow since step 4 of GROWING_LISTS.md, so "one more" is status 0 on RISC-V and x86-64; the table is for GenArm, whose lists do not. Before, all three were the same:
 
 | run | status | output length | changed outside the work block |
 |---|---|---|---|
@@ -64,15 +64,20 @@ The code is never told the length of the output block. If the output is longer t
 past the end, and reports status 0 with the full length. Measured: 1000 bytes into a 100-byte block overwrote the 900 bytes
 behind it, on RISC-V, ARM and x86-64. No theorem covers this case (all have the premise `out.length ≤ call.outputLength`).
 
-An output has at most 2^21 bytes (proved: `NanoMain.out_le`, stated in `nano_outcome`). So the caller's rule is:
-**give an output block of 2^21 bytes; then status 0 or 1 means the right answer, and -2 or -1 means no answer**
+An output has at most `workLength / 8` bytes, because a list has 8 bytes for a number (proved: `NanoMain.out_le`, stated in `nano_outcome`). So the caller's rule is:
+**give an output block of an eighth of the work block; then status 0 or 1 means the right answer, and -2 or -1 means no answer**
 (`nano_outcome_full`).
+
+**Callers from before lists could grow (2026-12-30) must be checked.** The bound was 2^21 bytes for every program, so a fixed output block of 2 MiB was always enough. Now it is
+`workLength / 8`: with 1 GiB of work memory 128 MiB. The code still does not look at the length of the output block (`outputLength` is only a premise of the theorems), so with an old block
+of 2 MiB a program with a longer output writes past its end and reports status 0. Either give an eighth of the work block, or give less work memory: 16 MiB of work need only 2 MiB
+of output. If the output block must be smaller, put a page behind it that cannot be written, so that the run ends there; looking at the length afterwards is too late.
 
 **`Finishes` alone does not let a caller tell success from -2.** It says only that the status is not -1
 (`≠ oomFlag`, Nano/Expr/EntrySrc.lean, as `CompileCorrect` in Spec/Alloc.lean). A caller who reads only the headline
 cannot rule out status -2 on a successful run. The status 0 or 1 is proved in `EndsWith`.
 
-### Options (the owner decides; nothing is changed here)
+### Options (written when the bound was 2^21; the owner decides; nothing is changed here)
 | | (a) 2^21 bytes in the calling contract | (b) pass the block length, stop when the output does not fit |
 |---|---|---|
 | What changes | every caller must give 2^21 bytes | small blocks become safe: a third stop, say status -3 |
@@ -83,18 +88,51 @@ cannot rule out status -2 on a successful run. The status 0 or 1 is proved in `E
 | Run cost | 2 MiB of address space per call | a few instructions per call |
 | Size (a guess, not measured) | S | M to L; the self-host regeneration and its certificates are the larger part |
 
-Recommendation: (a) now, as a premise, which is already proved. (b) only if callers with small blocks are wanted.
+Recommendation then: (a), as a premise, which is already proved. (b) only if callers with small blocks are wanted.
 If (b) is chosen, do it together with the next change that regenerates the compiler anyway.
+
+### What a real check would cost, now that lists grow (2026-12-30; read from the code, nothing built or measured)
+
+**(b) The caller passes the length of the output block; a longer output stops with a status of its own (-3), length 0, output block untouched.**
+- Spec, 4 lines in 2 files: `Spec/Machines.lean`: a field `outputRoom : Nat` in `RegisterMapping` and its number in `riscvMapping` (a4) and `armMapping` (x5);
+  `Spec/Top.lean`: in `StartCorrect` the field `outputRoomRegister : register mapping.outputRoom = call.outputLength.toUInt64`. Also one line in `x86Mapping`
+  (Testing/x86/Spec/X86/Kraken.lean; the register must be chosen, nano uses all 16) and new hashes in FROZEN.sha256.
+- Statements: the text of the headline stays, its premise `StartCorrect` asks for one register more. It keeps `out.length ≤ call.outputLength`. `nano_outcome` gets a third case
+  (longer than the block: status -3), `nano_outcome_full` loses its premise on the output block.
+- Code: about 3 instructions more for each run (store the length at the start, load it after `main`, one branch) and none for each byte; about 8 words (32 bytes) more in each program.
+  The start code must keep the length in the work block, since the routines use its register: 8 bytes more of work memory, or 16 if the heap is to stay at a multiple of 16.
+  So every pinned least amount of memory changes.
+- Proofs: the start code (StartCode, StartSafe, StartAllS, CapStart, NoW), the run of the whole program (GenMain, GenMainN, GenRun, GenRunS, TmGood, HandCode, SimXB), the host's side (HostGen, HostOk, HostOom), TopOn, both files
+  CleanStop, `stH`/`stT`/`g35_fun` in GenTop; the start registers of each target; the examples that build a `StartCorrect` (M1Top, AuditWitness). If the heap moves, also
+  the places that say `work + 16`. The proofs about the body of a program and about lists stay. Then new certificates and a complete build.
+- Every caller must pass the register. An old caller that does not breaks a premise: its run may stop with -3 although there is room, or, with rubbish in the register, overrun as today.
+
+**Without a change in Spec:**
+
+| | what | protects against | what it costs |
+|---|---|---|---|
+| (c) | the start code stops if the work block is larger than 8 times a constant K | an output longer than K | the headline needs the premise `workLength ≤ 8 K`. With K = 2 MiB only 16 MiB of work memory: the compiler itself needs 24. **Not useful** |
+| (d) | before copying, stop with -2 if the output is longer than a constant K (2^21 as before, or larger) | an output longer than K: what the old bound gave | about 3 instructions for each run, no register, no new memory. The headline must say it: the output is at most K. As part of `NoCap` its text stays, but then `NoCap` cannot be dropped (step 5 of GROWING_LISTS.md); else a new premise `out.length ≤ K`. K is not the caller's length: a block smaller than K is still overrun |
+| (e) | the output stays in the work block, only its address is returned | everything | **needs Spec**: `CompileCorrect` reads the output at `call.outputAddress`, which must lie outside the work block (`disjoint`). The bytes could be packed in place, without more memory |
+| (f) | the length lies in memory, at the start of the work block, not in a register | everything | no line of Spec, but the headline gets a premise about that word: the same promise by the caller, at another place |
+| (g) | no change in the code: one function for all callers that splits one block of memory, 1/9 output and 8/9 work | mistakes of the caller, if it is used | a few lines of C; what the shims do by hand today |
+
+**Recommendation:** (g) now. (b) if the check is wanted in the code: it is the only one that uses the caller's real length without a new premise in the text of the headline. If so, together with
+step 5 or 6 of GROWING_LISTS.md, which need new certificates or new statements anyway.
 
 ### Callers in this repository
 | caller | output block |
 |---|---|
-| `run/shim/shim_rv.c`, `shim_arm.c`, `shim_min_rv.c`, `shim_min_arm.c` | 2^21 bytes, then an unmapped page |
-| `run/shim/shim_x86.c` | 15 MiB, then an unmapped page |
-| `run/nanorun.c`, `Testing/bench/nano-compile/nanorun_prof.c` | 2^21 bytes |
+| `run/shim/shim_rv.c`, `shim_arm.c`, `shim_min_rv.c`, `shim_min_arm.c` | an eighth of the work block, then an unmapped page |
+| `run/shim/shim_x86.c`, `Testing/programs/cli/cli_x86.c` | an eighth of the work block (108 MiB), then unmapped memory. **Were too small** for growing lists: 15 MiB; a longer output crashed. `Testing/nano/memory/grow/test.py` runs an output of 2^24 + 3 bytes |
+| `Testing/programs/uefi/boot.c`, `drivers/drivers.c` | 15 MiB are accepted, 96 MiB lie free in the program's own window before the work block, which has 896 (or 128) MiB. **Less than an eighth of 896**, but enough: a list of more than 2^26 numbers needs a block of 1 GiB. More than 15 MiB is reported as a stop |
+| `Testing/programs/drivers/box.c` | 16 MiB for 64 MiB of work |
+| `Testing/nano/v2self/codelimit/ktime.c` | **too small, not changed**: 3 MiB, then unmapped memory; it measures small programs |
+| `run/nanorun.c` | an eighth of the work block, at most 32 MiB; more runs into its own work block and is an assertion failure |
+| `Testing/bench/nano-compile/nanorun_prof.c` | 2^21 bytes; more is an assertion failure |
 | `Testing/asm-arm` (hand-written sort, not compiled by nano) | fixed address with free RAM behind it |
-| `selfrun.py` | **was too small**: the size its caller gave (cap_regress.py 512 KB, fixpoint.sh about twice the code). Fixed: at least 2^21 |
-| `rvtrace.py` | **was too small**: 1 MiB (an overrun raised an error). Fixed: 2^21 |
+| `selfrun.py` | **was too small**: the size its caller gave (cap_regress.py 512 KB, fixpoint.sh about twice the code). Fixed: at least an eighth of the work block |
+| `rvtrace.py` | **was too small**: 1 MiB (an overrun raised an error). Fixed: an eighth of the work block |
 | `cg_test.py`, `v2b_test.py` | **too small on purpose, not changed**: exactly the expected output, then guard bytes that are checked. 2 MiB for each of the many cases would not fit the test image |
 | `Testing/nano/driver.c`, `nano_test.py` | **too small, not changed**: 8 bytes. They run the first compiler (one 64-bit result), whose sources are no longer in the tree |
 | `cleanstop/stop_host.c` | a parameter: 4 MiB by default, 100 bytes for the example above |

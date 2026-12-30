@@ -28,6 +28,7 @@ Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin aga
 Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
 Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
 Testing/nano/listparam/proto_spec.py | tool | prototype for LIST_PARAM.md, kept as evidence
+Testing/nano/memory/byhand/show.lean | tool | prints what an entry of a table of routines needs for a program (MEMORY_INTERFACE.md), no verdict
 Testing/nano/memory/occurs.lean | tool | counts how often the forms of OWN_SHARE.md could be used, no verdict
 Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/narrow/probe.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
@@ -101,7 +102,9 @@ Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
-Testing/trialexport/cases.py | tool | cases of the first prototype, read from two other branches; pgcases.py is in the gate
+Testing/trialexport/cases.py | tool | cases of the first prototype (cases_struct.py, cases_enum.py); pgcases.py is in the gate
+Testing/trialexport/cases_enum.py | part | programs that cases.py reads (step proofgen, through pgcases.py): a copy from keep_round1_protoenum
+Testing/trialexport/cases_struct.py | part | programs that cases.py reads (step proofgen, through pgcases.py): a copy from keep_round1_protostruct
 Testing/trialexport/densefuzz.py | tool | long; needs feat_fuzz.py of the branch under test; run by hand after a change of the number rule
 Testing/trialexport/one.sh | tool | by hand: what the tool says about one program
 Testing/trialexport/run.sh | tool | driver of the first prototype

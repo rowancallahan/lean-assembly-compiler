@@ -6688,7 +6688,7 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
   else if p == 2 then
     g83 (g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
       (g2 g_3 4 5 5 0)) (g12 5 31 0)
-  else if p == 5 then g83 o (g13 1 (bsize o) 16)
+  else if p == 5 then g83 o (g13 1 (bsize o) 25)
   else if p == 6 then g83 (g83 o (g11 5 5 0)) (g12 5 31 0)
   else if p == 7 then
     let o1 := g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g11 14 31 8)) (g10 31 31 8)) (g11 7 14 0)) (g10 5 0 0);
@@ -6697,10 +6697,9 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
     let o1 := g83 (g83 (g83 (g83 (g83 o (g11 14 31 0)) (g11 6 31 8)) (g11 5 31 16)) (g10 31 31 16)) (g11 7 5 0);
     g83 (g83 (g83 (g83 o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 6 5 6)) (g12 14 6 16)
   else
-    let o1 := g83 (g83 (g83 (g30 o 8) (g11 7 5 0)) (g11 14 5 8)) (g4 6 7 14 8);
+    let o1 := g83 (g83 (g83 (g83 (g30 o 8) (g11 7 5 0)) (g11 14 5 8)) (g10 7 7 1)) (g4 7 14 7 8);
     let h := bsize o1;
-    g83 (g83 (g83 (g83 (g83 (g83 o1 (g13 0 h 6)) (g2 g_19 1 15 7 3)) (g1 0 0 15 15 5)) (g12 6 15 16))
-      (g10 7 7 1)) (g12 7 5 0)
+    g83 (g83 (g83 (g83 (g83 o1 (g13 1 h 53)) (g2 g_19 1 15 7 3)) (g1 0 0 15 15 5)) (g12 6 15 8)) (g12 7 5 0)
 /-- the number of operands of prim `p` -/
 def g33 (p : UInt64) : UInt64 :=
   if p == 1 then 0 else if p == 5 then 0 else if p == 3 then 0 else if p == 2 then 1 else if p == 6 then 1 else if p == 10 then 1
@@ -6713,27 +6712,55 @@ def g34a (o : Buf) : Buf :=
     (g2 g_103 0 0 1 0);
   g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 
-/-- the code before the defs: `g34a`, then the two routines called with `jal ra` (u = the capacity): give a block back (word 11, block in t0),
-and get one (word 16): the first free block, else new memory; its address is pushed -/
-def g34 (o : Buf) (u : UInt64) : Buf :=
-  let o0 := g34a o;
-  let o1 := g83 (g83 (g83 (g83 (g83 o0 (g11 6 30 g_908)) (g12 6 5 0)) (g1 32 0 6 30 5)) (g12 6 30 g_908)) (g2 g_103 0 0 1 0);
-  let o2 := g83 (g83 o1 (g11 6 30 g_908)) (g4 0 6 0 28);
-  let o3 := g83 (g83 (g83 (g83 o2 (g1 32 0 5 30 6)) (g11 6 5 0)) (g12 6 30 g_908)) (g12 0 5 0);
-  let l1 := bsize (g23 bnew 6 ((u + 2) <<< 3));
-  let l2 := bsize (g23 bnew 7 u);
-  let h := bsize o3;
-  let o4 := g23 (g83 (g83 (g83 o3 (g13 0 h (h + l1 + l2 + 10))) (g13 0 0 0)) (g10 5 30 g_908)) 6 ((u + 2) <<< 3);
-  let h1 := bsize o4;
-  let o5 := g83 (g83 (g83 o4 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
-  g83 (g21 (g83 (g83 (g83 (g83 (g23 o5 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0)) (g12 0 30 g_908))) (g2 g_103 0 0 1 0)
+/-- a4 = the heap's start, a5 = the head of the free blocks of the smallest size, t2 = their room, 4 -/
+def g34h (o : Buf) : Buf := g83 (g83 (g83 (g83 o (g11 14 30 g_908)) (g1 32 0 14 30 14)) (g10 15 14 0)) (g10 7 0 4)
 
-/-- the start code: work under 24 bytes ⇒ a0 = −1 at once; save ra/s0, registers, no free block, call main (def `d` at word `w`), copy the output buffer's low bytes -/
+/-- from size to size until t2 is at least t1: a5 = the head of that size -/
+def g34z (o : Buf) : Buf := g83 (g83 (g83 (g83 o (g4 7 7 6 16)) (g2 g_19 1 7 7 1)) (g10 15 15 8)) (g13 0 3 0)
+
+/-- the routine that gives a block back, called with `jal ra` (word 11, block in t0) -/
+def g34b (o : Buf) : Buf :=
+  let o1 := g34z (g34h (g83 o (g11 6 5 8)));
+  g83 (g83 (g83 (g83 (g83 o1 (g11 6 15 0)) (g12 6 5 0)) (g1 32 0 6 5 14)) (g12 6 15 0)) (g2 g_103 0 0 1 0)
+
+/-- the routine that takes a block (word 25: with room for 4 numbers; word 29: a5 = the head of its size, t2 = its room): the first free one, else new memory; its address is
+pushed and in t0 -/
+def g34c (o : Buf) : Buf :=
+  let o1 := g83 (g83 (g83 (g83 (g34h o) (g11 5 15 0)) (g4 0 5 0 28)) (g1 0 0 5 5 14)) (g11 6 5 0);
+  let o2 := g83 (g83 (g83 (g83 o1 (g12 6 15 0)) (g12 0 5 0)) (g13 0 0 13)) (g13 0 0 0);
+  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g2 g_19 1 6 7 3)) (g10 6 6 16)) (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 41 1);
+  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0);
+  g83 (g21 (g83 (g83 o4 (g1 32 0 6 6 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
+
+/-- one number from the block x14 to the block x15, `d` bytes behind their starts -/
+def g34f (o : Buf) (d : UInt64) : Buf := g83 (g83 o (g11 11 14 d)) (g12 11 15 d)
+
+/-- the routine for a push that finds its list full (word 53).  The list moves to a block of the next size, the old one is given back; then t0 = the new block, also in the list's place on the
+stack, t1 = the number, t2 = the length.  A block with room for 2^28 numbers has the largest size: to the exit for a full list -/
+def g34e (o : Buf) : Buf :=
+  let o1 := g83 (g83 (g83 (g83 o (g10 10 1 0)) (g10 31 31 g_908)) (g11 5 31 8)) (g11 6 5 8);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 7 0 1)) (g2 g_19 1 7 7 28)) (g4 7 6 7 8)) (g13 0 0 2)) (g13 0 61 6);
+  let o3 := g83 (g83 (g83 (g34z (g34h o2)) (g2 g_19 1 7 7 1)) (g10 15 15 8)) (g13 1 72 29);
+  let o4 := g83 (g83 (g83 (g83 o3 (g11 14 31 16)) (g11 7 14 0)) (g12 7 5 0)) (g10 15 5 0);
+  let o5 := g34f (g34f (g34f (g34f o4 16) 24) 32) 40;
+  let o6 := g83 (g83 (g83 (g83 (g83 o5 (g10 14 14 32)) (g10 15 15 32)) (g10 7 7 (0 - 4))) (g4 0 7 0 8)) (g13 0 12 0);
+  let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g11 5 31 16)) (g13 1 91 11)) (g11 5 31 0)) (g10 31 31 16)) (g12 5 31 0)) (g11 6 31 g_908);
+  g83 (g83 (g83 (g83 o7 (g11 7 5 0)) (g10 7 7 1)) (g10 1 10 0)) (g2 g_103 0 0 1 0)
+
+/-- the routine that makes the empty heap (word 100; a2 + 16 = its start): no free block of the 27 sizes, and the word below the top says where the start is -/
+def g34d (o : Buf) : Buf :=
+  let o1 := g83 (g83 (g83 (g83 o (g10 5 12 16)) (g10 6 12 232)) (g4 7 5 6 16)) (g12 0 5 0);
+  g83 (g83 (g83 (g83 (g83 o1 (g10 5 5 8)) (g13 0 3 0)) (g10 5 0 224)) (g12 5 6 0)) (g2 g_103 0 0 1 0)
+
+/-- the code before the defs -/
+def g34 (o : Buf) (u : UInt64) : Buf := g34d (g34e (g34c (g34b (g34a o))))
+
+/-- the start code: work under 240 bytes ⇒ a0 = −1 at once; save ra/s0, registers, the empty heap (`g34d`), call main (def `d` at word `w`), copy the output buffer's low bytes -/
 def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
-  let o1 := g83 (g83 (g83 o (g10 30 12 24)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
   let o2 := g83 (g83 (g83 (g83 o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0)) (g12 0 12 16);
-  let (r1, o3) := g19 r o9 1 w;
+  let o9 := g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  let (r1, o3) := g19 r (g83 o9 (g13 1 (bsize o9) 100)) 1 w;
   let o4 := g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
   let h4 := bsize o4;
   let o5 := g83 (g83 (g83 o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));

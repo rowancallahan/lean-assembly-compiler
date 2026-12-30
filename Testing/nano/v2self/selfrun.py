@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Run P (words from selfcompile.lean) on QEMU with src.txt as input.  usage: selfrun.py DIR WORK_MB OUT_KB
 Convention: a0 input, a1 length, a2 work base (8-aligned), a3 output, sp = work end.
-The output block has at least 2^21 bytes, the most a program can output, whatever OUT_KB says (Testing/notes/CLEAN_STOP.md).  Writes DIR/O.bin (output bytes), prints a0/a1/instructions-free timing.
+The output block has at least an eighth of the work block, the most a program can output, whatever OUT_KB says (Testing/notes/CLEAN_STOP.md).  Writes DIR/O.bin (output bytes), prints a0/a1/instructions-free timing.
 FILL=0xa5: the work memory starts filled with that byte instead of zeros (checks no uninitialised reads)."""
 import os, re, subprocess, sys, time
-D, WK, OUT = sys.argv[1], int(sys.argv[2]) << 20, max(int(sys.argv[3]) << 10, 2 << 20)
+D, WK, OUT = sys.argv[1], int(sys.argv[2]) << 20, max(int(sys.argv[3]) << 10, (int(sys.argv[2]) << 20) // 8)
 x = open(f"{D}/src.txt", "rb").read()
 words = [int(l, 16) for l in open(f"{D}/P.words").read().split()[2:]]
 LD = "ENTRY(_start)\nSECTIONS { . = 0x80000000; .text : { *(.text.start) *(.text) }\n . = 0x80000000 + 0x%x; .tohost : { *(.tohost) }\n . = 0x80000000 + 0x%x; .data : { *(.data) } .bss : { *(.bss) } }\n"

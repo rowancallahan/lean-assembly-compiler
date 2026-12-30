@@ -104,16 +104,45 @@ import Nano.SelfHost.SrcLink.Data101
 import Nano.SelfHost.SrcLink.Data102
 import Nano.SelfHost.SrcLink.Data103
 import Nano.SelfHost.SrcLink.Data104
+import Nano.SelfHost.SrcLink.Data105
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 810864
-def T773 : List Tok := []
-def X772 : List UInt8 := x772
-def W772 : List UInt64 := w772
-def Ls773 : List DefA := []
+def F : Nat := 815448
+def T780 : List Tok := []
+def X779 : List UInt8 := x779
+def W779 : List UInt64 := w779
+def Ls780 : List DefA := []
+def T779 : List Tok := S779 ++ T780
+def Ls779 : List DefA := d779 :: Ls780
+def T778 : List Tok := S778 ++ T779
+def Ls778 : List DefA := d778 :: Ls779
+def X778 : List UInt8 := x778 ++ X779
+def W778 : List UInt64 := w778 ++ W779
+def T777 : List Tok := S777 ++ T778
+def Ls777 : List DefA := d777 :: Ls778
+def X777 : List UInt8 := x777 ++ X778
+def W777 : List UInt64 := w777 ++ W778
+def T776 : List Tok := S776 ++ T777
+def Ls776 : List DefA := d776 :: Ls777
+def X776 : List UInt8 := x776 ++ X777
+def W776 : List UInt64 := w776 ++ W777
+def T775 : List Tok := S775 ++ T776
+def Ls775 : List DefA := d775 :: Ls776
+def X775 : List UInt8 := x775 ++ X776
+def W775 : List UInt64 := w775 ++ W776
+def T774 : List Tok := S774 ++ T775
+def Ls774 : List DefA := d774 :: Ls775
+def X774 : List UInt8 := x774 ++ X775
+def W774 : List UInt64 := w774 ++ W775
+def T773 : List Tok := S773 ++ T774
+def Ls773 : List DefA := d773 :: Ls774
+def X773 : List UInt8 := x773 ++ X774
+def W773 : List UInt64 := w773 ++ W774
 def T772 : List Tok := S772 ++ T773
 def Ls772 : List DefA := d772 :: Ls773
+def X772 : List UInt8 := x772 ++ X773
+def W772 : List UInt64 := w772 ++ W773
 def T771 : List Tok := S771 ++ T772
 def Ls771 : List DefA := d771 :: Ls772
 def X771 : List UInt8 := x771 ++ X772
@@ -3976,5 +4005,12 @@ def D770 : List DefI := D769 ++ [di769]
 def D771 : List DefI := D770 ++ [di770]
 def D772 : List DefI := D771 ++ [di771]
 def D773 : List DefI := D772 ++ [di772]
+def D774 : List DefI := D773 ++ [di773]
+def D775 : List DefI := D774 ++ [di774]
+def D776 : List DefI := D775 ++ [di775]
+def D777 : List DefI := D776 ++ [di776]
+def D778 : List DefI := D777 ++ [di777]
+def D779 : List DefI := D778 ++ [di778]
+def D780 : List DefI := D779 ++ [di779]
 
 end SrcGen

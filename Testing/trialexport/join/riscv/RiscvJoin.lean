@@ -25,7 +25,7 @@ theorem on_riscv_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h 
     (started : StartCorrect riscv start call code.code input) :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith riscv oomFlag start call finish)) ∨
     ((¬ NoCap src input) ∧ (∃ finish, StopsWith riscv capStatus start call finish)) ∨
-    (((f input).length ≤ 2 ^ 21) ∧
+    (((f input).length ≤ call.workLength / 8) ∧
       (((f input).length ≤ call.outputLength) → (∃ finish, EndsWith riscv start call (f input) finish))) :=
   h riscv (fun _ _ _ _ => True) compileC C_outcomeO code input start call ⟨compiled, started, trivial⟩
 end Trial
