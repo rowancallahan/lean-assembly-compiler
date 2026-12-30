@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Volumes
-/-! # Changing files: what a right library does. Proved of files/Change.lean, for all six operations: all of `Right` (`right` in proofs/Reasons.lean).
+/-! # Changing files: what a right library does. Proved of files/Change.lean, for all six operations: all of `Right` (`right` in proofs/Others.lean).
 The library gets a range of `n` sectors, numbered from 0, and an operation. It answers with a list of orders, or with a reason and no orders. What a disk means is what our proved reader says. The plan: FILES.md. -/
 namespace Files
 abbrev Disk := Nat → List UInt8
@@ -107,6 +107,14 @@ def Because (most wide n : Nat) (D : Disk) (op : Op) : Reason → Prop
   | .full => ∃ V, Fat.vol (D 0) = some V ∧ free D V < op.need D V
   | .crowded => ∃ p es, Dir.inside D p = some es ∧ 65535 ≤ es.length
   | .tooLong => (∃ V, Fat.vol (D 0) = some V ∧ wide < V.top) ∨ ∃ p b, (op = .write p b ∨ ∃ old m, op = .append p m ∧ tree D p = some (.file old) ∧ b = old ++ m) ∧ most < b.length
+def Op.path : Op → Path | .write p _ | .append p _ | .delete p | .rename p _ | .mkdir p | .rmdir p => p
+open Fat in
+/-- the rows of a directory with the clusters `cs`, in their order: sector, number in it, the 32 bytes -/
+def rows (D : Disk) (V : Vol) (cs : List Nat) : List (Nat × Nat × List UInt8) := cs.flatMap fun c => (List.range' (first V c) V.per).flatMap fun s => (entries (D s)).zipIdx.map fun (e, i) => (s, i, e)
+/-- this is the entry with the name `a` -/
+def isName (a : Name) (e : List UInt8) : Prop := Dir.listed e ∧ e.take 11 = a
+/-- a piece of the long name of `a` -/
+def isPiece (a : Name) (e : List UInt8) : Prop := Dir.piece e ∧ e.getD 13 0 = Dir.sumOf a
 /-- **What a right library does.** For every disk whose sectors have 512 bytes, also a hostile one. -/
 structure Right (most wide : Nat) (L : Library) : Prop where
   /-- (1) after it the reader gives the new content for this name, and the same as before for every other -/
@@ -115,6 +123,11 @@ structure Right (most wide : Nat) (L : Library) : Prop where
   safe : ∀ n D op os D', (∀ i, (D i).length = 512) → L n D op = .ok os → Stop D os D' → tree D' = tree D ∨ tree D' = op.after (tree D)
   /-- (2b) and one can go on from there, without a repair -/
   goes_on : ∀ n D op os D', (∀ i, (D i).length = 512) → L n D op = .ok os → Stop D os D' → Sound n D'
+  /-- (2c) and every other entry of every directory keeps its 32 bytes at its place: names, dates, marks, sizes, and the pieces of long names. Others are: the one with the name of the operation, the pieces of its long name directly in front of it, and rows that were deleted before. `y`: a row in front of the end of the directory `d` -/
+  kept : ∀ n D op os D' V d c cs, (∀ i, (D i).length = 512) → L n D op = .ok os → Stop D os D' → Fat.vol (D 0) = some V → tree D d = some .dir → Dir.into D V d V.root = some c → run D V 4096 c = some cs →
+    ∀ a s i e z, rows D V cs = a ++ (s, i, e) :: z → (∀ y ∈ a ++ [(s, i, e)], y.2.2.getD 0 0 ≠ 0) →
+      (Fat.entries (D' s))[i]? = some e ∨ e.getD 0 0 = 0xE5 ∨
+      (d = op.path.dropLast ∧ (isName (op.path.getLastD []) e ∨ (isPiece (op.path.getLastD []) e ∧ ∃ ps y z', z = ps ++ y :: z' ∧ (∀ x ∈ ps, isPiece (op.path.getLastD []) x.2.2) ∧ isName (op.path.getLastD []) y.2.2)))
   /-- when it says that it is done, it is on the disk -/
   settled : ∀ n D op os, (∀ i, (D i).length = 512) → L n D op = .ok os → ∃ t, os = t ++ [.flush]
   /-- (3) it writes only whole sectors of its range, and never the first -/

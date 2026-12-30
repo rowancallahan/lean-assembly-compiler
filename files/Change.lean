@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Files
-/-! # The library that changes files: a disk and an operation, and out come the orders, or a reason. Tested by test/crash.py. Proved: all of `Right`, for `most` and `wide` below (`right` in proofs/Reasons.lean). -/
+/-! # The library that changes files: a disk and an operation, and out come the orders, or a reason. Tested by test/crash.py. Proved: all of `Right`, for `most` and `wide` below (`right` in proofs/Others.lean). -/
 namespace Files
 open Fat
 /-! ## The disk may be changed: `Sound`, computed -/
@@ -175,7 +175,6 @@ def writes (D : Disk) (V : Vol) (op : Op) (w : Spot) : Except Reason (List Write
       | .write _ data => swap D V s old data
       | .append _ more => longer D V s old more
       | _ => .ok (remove D V s (pieces w.a (slots D V w.dir) i) old)
-def Op.path : Op → Path | .write p _ | .append p _ | .delete p | .rename p _ | .mkdir p | .rmdir p => p
 /-- what is refused without a look at the disk -/
 def early : Op → Option Reason
   | .write _ data => if most < data.length then some .tooLong else none

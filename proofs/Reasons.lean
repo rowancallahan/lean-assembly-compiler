@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Does
-/-! # (4) A refusal has a true reason. So all of `Right` is proved. -/
+/-! # (4) A refusal has a true reason. -/
 namespace Files
 open Fat
 attribute [local irreducible] Dir.all Fat.find run
@@ -263,6 +263,4 @@ theorem reasons (n : Nat) (D : Disk) (op : Op) (r : Reason) (hD : ∀ i, (D i).l
             · rename_i w hw; split at h
               · rename_i x hx; injection h with h; subst h; exact writes_reason hD hV ht hs ea (by simpa using ty) hw hx
               · cases h
-/-- **The whole promise of spec/Files.lean**, for files at most `most` = 900000 bytes long and disks with cluster numbers below `wide` = 65536 -/
-theorem right : Right most wide change := ⟨does, safe, goes_on, settled, inside, reasons⟩
 end Files
