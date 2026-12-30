@@ -73,17 +73,16 @@ end
 /-! ## The start -/
 /-- the bytes that are code: the base's own, and the programs' -/
 def InCode (ps : List (List UInt8)) (a : Nat) : Prop := (START ≤ a ∧ a < START + (assemble (start ++ base)).length) ∨ ∃ k, ∃ _ : k < ps.length, spot ps k ≤ a ∧ a < spot ps k + ps[k].length
-/-- **what is assumed of start/entry.S**, and nothing else: the image is in its place, its code as code and the rest as data (Kraken keeps the two apart); the memory that belongs to the base is there, and W is zero but for the numbers at V + 16 to V + 48; no code of ours is at the address of the gate, and nothing outside the image counts as code: to go there is an error in the model; the first instruction is the first of the base -/
+/-- **what is assumed of start/entry.S**, and nothing else: the image is in its place, its code as code and the rest as data (Kraken keeps the two apart); the memory that belongs to the base is there, with anything in it; five numbers are in registers; no code of ours is at the address of the gate, and nothing outside the image counts as code: to go there is an error in the model; the first instruction is the first of the base -/
 structure Entered (F : Firm) (font : List UInt8) (ps : List (List UInt8)) (s : X86KState) : Prop where
   code : ∀ a < 2 ^ 64, InCode ps a → s.code (UInt64.ofNat a) = some ((image font ps).getD (a - START) 0)
   data : ∀ a, TABLE ≤ a → a < PROGRAMS → s.core.data.dmem[BitVec.ofNat 64 a]? = some ((image font ps).getD (a - START) 0)
   own : ∀ a < 2 ^ 64, (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome ↔ Own a
-  zero : ∀ i < Base.size, s.core.data.dmem[BitVec.ofNat 64 (Code.W + i)]? = some 0
-  add : ld8 (memOf s) (V + 16) = F.add
-  boot : ld8 (memOf s) (V + 24) = F.boot
-  gate : ld8 (memOf s) (V + 32) = F.gate
-  system : ld8 (memOf s) (V + 40) = F.system
-  copy : ld8 (memOf s) (V + 48) = F.copy
+  add : rg s.core.data 12 = F.add
+  boot : rg s.core.data 6 = F.boot
+  gate : rg s.core.data 14 = F.gate
+  system : rg s.core.data 13 = F.system
+  copy : rg s.core.data 7 = F.copy
   away : s.code F.gate = none
   only : ∀ a, s.code a ≠ none → InCode ps a.toNat
   first : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat START
@@ -123,7 +122,7 @@ theorem begin_of {F src comp font ps s} (h : Fits font ps) (made : ∀ k < 23, c
     exact flat_at _ k i i1 (by rw [List.length_append, spots_len, n]; exact q)
   have lt : ∀ m, m < 2 ^ 63 → ∀ b, Base.slice (memOf s) b 8 = Code.le8 m → ld8 (memOf s) b = UInt64.ofNat m := fun m hm b q => by
     unfold ld8; rw [q]; refine congrArg _ ?_; simp [Base.nat8, Base.nat4, Code.le8, Code.le4]; omega
-  refine ⟨⟨fun x hx i hi => ?_, E.own⟩, ⟨made, fun k q => by funext x; exact if_pos q, fun k q x => if_neg (by omega), fun k q => ?_, fun k q => ?_, fun k q i hi => ?_⟩, E.away, E.first, ⟨E.add, E.boot, E.gate, E.system, E.copy, fun i i1 _ => ?_, fun k q => ?_, ?_, h.small, ?_, ?_, ?_⟩⟩
+  refine ⟨⟨fun x hx i hi => ?_, E.own⟩, ⟨made, fun k q => by funext x; exact if_pos q, fun k q x => if_neg (by omega), fun k q => ?_, fun k q => ?_, fun k q i hi => ?_⟩, E.away, E.first, ⟨E.add, E.boot, E.gate, E.system, E.copy, fun k q => ?_, ?_, h.small, ?_, ?_, ?_⟩⟩
   · obtain ⟨q1, q2, q3⟩ := place_bytes prog START (assemble (start ++ base)) all_bytes x hx
     have l1 : x.1 + i < 2 ^ 64 := Nat.lt_of_lt_of_le (show x.1 + i < TABLE by gap) (by decide)
     rw [add_off, E.code _ l1 (.inl (by omega)), show x.1 + i - START = x.1 - START + i by omega, in_base h (by omega), q3 i hi]
@@ -134,7 +133,6 @@ theorem begin_of {F src comp font ps s} (h : Fits font ps) (made : ∀ k < 23, c
     show s.code (UInt64.ofNat (spot ps k) + _) = _
     rw [add_off, E.code _ l1 (.inr ⟨k, by omega, by omega, by rw [e]; omega⟩), show spot ps k + i - START = spot ps k - START + i by gap, w.2.2.2 i (by rw [e]; exact hi)]
     simp [List.getD_eq_getElem?_getD, e, List.getElem?_eq_getElem hi]
-  · unfold memOf; rw [E.zero i i1]; exact ite_self _
   · have w := in_program h (k := k) (by omega)
     refine lt _ (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) w.2.2.1) (by decide)) _ ((tb k (by omega)).trans ?_)
     rw [get_left (by rw [spots_len]; omega)]; rfl

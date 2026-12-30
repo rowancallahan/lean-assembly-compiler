@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only
    What the firmware (UEFI) starts, and the gate. All else is machine code from Lean: IMAGE, written by base.lean, lies here as it is.
-   The entry: 514 MiB of memory from the firmware; page tables in which the gigabyte from 0x80000000 on is the first 512 MiB of it, and nothing else; the AVX instructions on; zeros and the image into the window; five numbers for the base; then to 0x80000000, for ever.
+   The entry: 514 MiB of memory from the firmware; page tables in which the gigabyte from 0x80000000 on is the first 512 MiB of it, and nothing else; the AVX instructions on; the image into the window; five numbers for the base, in registers; then to 0x80000000, for ever.
    The gate: the base gives a function of the firmware in rax, its arguments in rcx, rdx, r8, r9, r10, and in r15 where to go on. The function runs as the firmware wants it: with its own page tables, its stack, interrupts on. Then back, with the result in rax. No decision is made here.
    UNPROVEN: these two are in the list of assumptions; ../test/gate.py compares what they do in QEMU with what is assumed. Page tables and AVX as in nano's Testing/programs/uefi/boot.c; see CREDITS.md. */
 .intel_syntax noprefix
@@ -72,24 +72,15 @@ efi_main:
   mov [r14 + ours - gate], r13
   mov [r14 + stack - gate], rsp
   mov rdi, r12
-  xor eax, eax
-  mov ecx, 0x4000000 / 8
-  rep stosq
-  mov rdi, r12
   lea rsi, [rip + image]
   lea rcx, [rip + image_end]
   sub rcx, rsi
   rep movsb
-  mov rax, 0x80000000
-  mov rcx, r12
-  sub rcx, rax
+  mov eax, 0x80000000
+  sub r12, rax                      /* five numbers for base.lean: r12, rsi, r14, r13, rdi */
   mov rsi, [rbx + 96]
-  mov [r12 + 0x3300010], rcx        /* base.lean, V */
-  mov [r12 + 0x3300018], rsi
-  mov [r12 + 0x3300020], r14
-  mov [r12 + 0x3300028], rbx
-  mov rcx, [rsi + 352]              /* CopyMem */
-  mov [r12 + 0x3300030], rcx
+  mov r13, rbx
+  mov rdi, [rsi + 352]              /* CopyMem */
   lea rcx, [r14 + begin - gate]
   jmp rcx
 pages:                              /* one level deeper: the number lies at rsp + 48 */

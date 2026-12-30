@@ -44,7 +44,7 @@ static E u64 readkey(void *me, u16 *k) {
 __attribute__((used, visibility("hidden"))) u64 long_ago, from; extern u8 gate[], instead[];
 __asm__("gate: mov %r15, from(%rip)\n mov long_ago(%rip), %rsp\n sub $48, %rsp\n mov %r10, 32(%rsp)\n call *%rax\n mov $77, %rbx\n mov %rbx, %rcx\n mov %rbx, %rdx\n mov %rbx, %rsi\n mov %rbx, %rdi\n mov %rbx, %r8\n mov %rbx, %r9\n mov %rbx, %r10\n mov %rbx, %r11\n mov %rbx, %r12\n mov %rbx, %r13\n mov %rbx, %r14\n mov from(%rip), %r15\n mov %rbx, %rsp\n jmp *%r15\n"
         "instead: mov %r15, from(%rip)\n mov %rbx, %rbp\n mov %rsi, %rdi\n mov long_ago(%rip), %rsp\n call finds\n mov %rax, %rsi\n xor %edi, %edi\n mov %rbp, %rbx\n mov from(%rip), %r15\n jmp *%r15\n"
-        "enter: push %rbx\n push %rbp\n push %r12\n push %r13\n push %r14\n push %r15\n sub $264, %rsp\n mov %rsp, long_ago(%rip)\n jmp *%rdi\n"); void enter(void *);
+        "enter: push %rbx\n push %rbp\n push %r12\n push %r13\n push %r14\n push %r15\n sub $264, %rsp\n mov %rsp, long_ago(%rip)\n mov (%rdi), %r12\n mov 8(%rdi), %rsi\n mov 16(%rdi), %r14\n mov 24(%rdi), %r13\n mov 32(%rdi), %rdi\n mov $0x80000000, %eax\n jmp *%rax\n"); void enter(u64 *);
 long finds(u64 n) {      /* `path` for a directory of files: 0, nothing there, or 2 and the text */
   const u8 *p = W + 1; u8 *o = W + OUT; n--; char name[600]; snprintf(name, sizeof name, "%s/%.*s%s", files, (int)n, p, ((u64 *)(W + CELLS))[15] ? ".find" : n && p[n - 1] == '/' ? ".ls" : "");
   FILE *f = n && (p[0] != '/' || n == 1) && !memmem(p, n, "..", 2) && !memmem(p, n, "//", 2) ? fopen(name, "rb") : 0; o[0] = 0; if (!f) return 1;
@@ -54,7 +54,8 @@ static u64 load(const char *dir, const char *name, u8 *to, u64 most) { char f[60
 int main(int argc, char **argv) {
   MUST(argc == 5); files = argv[2];
   int m = memfd_create("window", 0); MUST(m >= 0 && ftruncate(m, 1 << 30) == 0); for (int i = 0; i < 2; i++) { u8 *at = i ? REAL : WINDOW; MUST(mmap(at, 1 << 30, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_SHARED | MAP_FIXED_NOREPLACE | MAP_NORESERVE, m, 0) == at); }
-  load(argv[1], "image", WINDOW, 16 << 20); u64 *table = (u64 *)(WINDOW + 0x2000);
+  memset(WINDOW, 0xA5, 64 << 20); load(argv[1], "image", WINDOW, 16 << 20);      /* the base may not take it for zeros */
+  u64 *table = (u64 *)(WINDOW + 0x2000);
   u32 c = atoi(argv[3]), r = atoi(argv[4]); size = 2 * r * (c + 2); width = c + 2; height = r; red = r % 2; step = 4 * (width + r % 3); screen = malloc(step * height); memset(screen, 1, step * height);
   struct stat st; if (!stat(files, &st) && S_ISDIR(st.st_mode)) table[11] = (u64)instead;
   else for (char *f = strtok(argv[2], "+"); f; f = strtok(0, "+")) {
@@ -63,5 +64,5 @@ int main(int argc, char **argv) {
   }
   info.w = width; info.h = height; info.format = !red; info.stride = step / 4; mode.info = &info; mode.fb = screen; mode.size = step * height; gop.mode = &mode;
   static void *boot[50], *sys[13]; boot[12] = waitfor; boot[19] = handle; boot[32] = watchdog; boot[39] = locate; boot[40] = protocol; boot[44] = copymem; sys[6] = &input; sys[8] = &output;
-  u64 *v = (u64 *)(WINDOW + 0x3300000); v[2] = REAL - WINDOW; v[3] = (u64)boot; v[4] = (u64)gate; v[5] = (u64)sys; v[6] = (u64)copymem; enter(WINDOW);
+  enter((u64[]){REAL - WINDOW, (u64)boot, (u64)gate, (u64)sys, (u64)copymem});
 }

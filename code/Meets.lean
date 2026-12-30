@@ -138,8 +138,8 @@ end
 /-! ## The start -/
 section
 variable (F : Firm) (font : List UInt8) (ps : List (List UInt8))
-/-- the memory as `Entered` wants it -/
-def fresh0 : Mem := write (write (write (write (write (fun a => if a < Code.W then (image font ps).getD (a - START) 0 else 0) (V + 16) (word F.add)) (V + 24) (word F.boot)) (V + 32) (word F.gate)) (V + 40) (word F.system)) (V + 48) (word F.copy)
+/-- the memory: the image, and behind it anything, here 0xA5 -/
+def fresh0 : Mem := fun a => if a < Code.W then (image font ps).getD (a - START) 0 else 0xA5
 def part (m : Mem) (a n : Nat) : DataMem := ((List.range n).map fun i => m (a + i)).At (BitVec.ofNat 64 a)
 theorem part_get (m : Mem) (a n y : Nat) (h : a + n < 2 ^ 64) (hy : y < 2 ^ 64) : (part m a n)[BitVec.ofNat 64 y]? = if a ≤ y ∧ y < a + n then some (m y) else none := by
   unfold part; rw [get?_At _ _ _ (by simp; omega)]
@@ -150,13 +150,13 @@ theorem part_get (m : Mem) (a n y : Nat) (h : a + n < 2 ^ 64) (hy : y < 2 ^ 64) 
     · rw [if_neg (by omega), List.getElem?_eq_none (by simp; omega)]; rfl
   · rw [if_neg q, if_neg (by omega), List.getElem?_eq_none (by simp; omega)]; rfl
 open Classical in
-/-- the start, with whatever `s0` has in its registers -/
+/-- the start: the five numbers in their registers, and in the others whatever `s0` has -/
 noncomputable def startOf (s0 : X86KState) : X86KState := { s0 with
   code := fun x => if InCode ps x.toNat then some ((image font ps).getD (x.toNat - START) 0) else none
-  core := { s0.core with pc := ⟨⟨(UInt64.ofNat START).toBitVec⟩⟩, data := { s0.core.data with dmem := (part (fresh0 F font ps) TABLE (PROGRAMS - TABLE) ∪ part (fresh0 F font ps) Code.W (LIMIT - Code.W)) ∪ part (fresh0 F font ps) WORK (TOP - WORK) } } }
+  core := { s0.core with pc := ⟨⟨(UInt64.ofNat START).toBitVec⟩⟩, data := { s0.core.data with regs := ((((s0.core.data.regs.set64 .r12 F.add.toBitVec).set64 .rsi F.boot.toBitVec).set64 .r14 F.gate.toBitVec).set64 .r13 F.system.toBitVec).set64 .rdi F.copy.toBitVec, dmem := (part (fresh0 font ps) TABLE (PROGRAMS - TABLE) ∪ part (fresh0 font ps) Code.W (LIMIT - Code.W)) ∪ part (fresh0 font ps) WORK (TOP - WORK) } } }
 open Classical in
 theorem entered_met (s0 : X86KState) (h : Fits font ps) (g : F.gate.toNat < START) : Entered F font ps (startOf F font ps s0) := by
-  have dm : ∀ y < 2 ^ 64, (startOf F font ps s0).core.data.dmem[BitVec.ofNat 64 y]? = if Own y then some (fresh0 F font ps y) else none := fun y hy => by
+  have dm : ∀ y < 2 ^ 64, (startOf F font ps s0).core.data.dmem[BitVec.ofNat 64 y]? = if Own y then some (fresh0 font ps y) else none := fun y hy => by
     show (part _ _ _ ∪ part _ _ _ ∪ part _ _ _)[BitVec.ofNat 64 y]? = _
     rw [Std.ExtHashMap.getElem?_union, Std.ExtHashMap.getElem?_union, part_get _ _ _ _ (by decide) hy, part_get _ _ _ _ (by decide) hy, part_get _ _ _ _ (by decide) hy]
     have ow : Own y ↔ (WORK ≤ y ∧ y < WORK + (TOP - WORK)) ∨ (Code.W ≤ y ∧ y < Code.W + (LIMIT - Code.W)) ∨ (TABLE ≤ y ∧ y < TABLE + (PROGRAMS - TABLE)) := by
@@ -168,26 +168,12 @@ theorem entered_met (s0 : X86KState) (h : Fits font ps) (g : F.gate.toNat < STAR
       · rw [if_neg q2]; by_cases q1 : TABLE ≤ y ∧ y < TABLE + (PROGRAMS - TABLE)
         · rw [if_pos q1, if_pos (ow.2 (.inr (.inr q1)))]; rfl
         · rw [if_neg q1, if_neg fun o => (ow.1 o).elim q3 fun o => o.elim q2 q1]; rfl
-  have low : ∀ y, y < V + 16 → fresh0 F font ps y = if y < Code.W then (image font ps).getD (y - START) 0 else 0 := fun y hy => by
-    unfold fresh0; rw [write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega)]
-  have five : ∀ a x, V ≤ a → a + 8 ≤ V + 64 → ld8 (fresh0 F font ps) a = x → ld8 (memOf (startOf F font ps s0)) a = x := fun a x a1 a2 e => by
-    rw [← e]; refine ld_congr fun i i1 i2 => ?_
-    have o : Own i := .inl (.inr (by simp only [Code.V] at a1 a2; simp only [Code.W, LIMIT]; omega))
-    unfold memOf; rw [if_pos (by simp only [Code.V] at a2; simp only [LIMIT]; omega), dm i (by simp only [Code.V] at a2; omega), if_pos o]; rfl
-  refine ⟨fun a ha hc => ?_, fun a a1 a2 => ?_, fun a ha => ?_, fun i hi => ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, ?_, ?_, rfl⟩
+  refine ⟨fun a ha hc => ?_, fun a a1 a2 => ?_, fun a ha => ?_, rfl, rfl, rfl, rfl, rfl, ?_, ?_, rfl⟩
   · show (if InCode ps (UInt64.ofNat a).toNat then _ else _) = _; rw [un a ha, if_pos hc]
   · have o : Own a := .inl (.inl ⟨a1, by rw [g7] at a2; simp only [FONTS]; omega⟩)
     have : a < Code.W := Nat.lt_trans a2 (by decide)
-    rw [dm a (Nat.lt_trans this (by decide)), if_pos o, low a (Nat.lt_trans this (by decide)), if_pos this]
+    rw [dm a (Nat.lt_trans this (by decide)), if_pos o]; unfold fresh0; rw [if_pos this]
   · rw [dm a ha]; split <;> simp [*]
-  · have hi' : i < 33554432 := hi
-    have o : Own (Code.W + i) := .inl (.inr (by simp only [Code.W, LIMIT]; omega))
-    rw [dm _ (by simp only [Code.W]; omega), if_pos o, low _ (by simp only [Code.W, Code.V]; omega), if_neg (by omega)]
-  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
-  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
-  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
-  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_same]
-  · unfold fresh0; rw [ld_same]
   rotate_left 1
   · intro a h; by_cases q : InCode ps a.toNat; exact q; exact absurd (show (if InCode ps a.toNat then _ else _) = _ from if_neg q) h
   · show (if InCode ps F.gate.toNat then _ else _) = _; rw [if_neg]

@@ -22,7 +22,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     test/host.sh OUT                     # OUT/host: the base and the programs under Linux, with a firmware made of C for the tests
     test/gate.py OUT ../nano             # after qemu.py: the memory at the start, and each call of the firmware against its contract
-    test/dirty.py OUT ../nano            # the same: is the memory zero at the start, also if it was not?
+    test/dirty.py OUT ../nano            # the same: the base makes its memory zero, also if it was not
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
     test/disks.py OUT LEAN 1000          # sessions on up to three bad disks: that second reading says what is there, the specification what is shown

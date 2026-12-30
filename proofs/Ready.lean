@@ -190,10 +190,10 @@ theorem booted {sector w h font} {m : Mem} (hf : font.length = 95 * w.toNat * h.
   · rw [di]; rw [dl] at hi; exact D.first i hi l
   · rw [di]; rw [dl] at hi; exact D.same i hi
 /-- **the start**: it ends at the head of the loop, as the model begins, or at `stop`; there only if the firmware is not `Able` -/
-theorem begins' (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Loaded F P (w :: h :: font) (fun _ => True) c.mem)
+theorem begins' (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Handed F P (w :: h :: font) c)
     (st : ¬F.Able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, []⟩)
     (k : ∀ w0 c, Booted (outside F P) (display F w h font) (devices F sector) w0 → At F P ⟨w0, []⟩ begin1 REC c → Shows F [] s → Leads F P Good Q ⟨behind loop, c, s, []⟩) : Leads F P Good Q ⟨prog, c, s, []⟩ := by
-  refine first_calls A L fun c1 K h8 => ?_
+  refine zeroed L fun c0 L => first_calls A L fun c1 K h8 => ?_
   refine list_devices A K h8 st fun c2 r2 R2 => ?_
   have all : ∀ n i, i + n = F.devs → ∀ c, c.reg 11 = UInt64.ofNat V → Rows F P (w :: h :: font) i c.mem → Leads F P Good Q ⟨behind 107, c, s, []⟩ := by
     intro n; induction n with
@@ -205,7 +205,7 @@ theorem begins' (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.t
       exact ⟨by decide +kernel, ask_screen A (by exact r) (by exact R) st fun c4 R4 y1 y2 => last_ok R4 st y1 y2 fun c5 H p e b => k _ _ (booted hf hs D H) ⟨H.home, fun _ _ => rfl, p, e, Nat.le_refl _, by decide, b⟩ fun Y X b _ _ h => by simp [lit] at h⟩
     | succ n ih => intro i e c r R; exact one_device A r R (by omega) st fun c' r' R' => ih (i + 1) (by omega) c' r' R'
   exact all F.devs 0 (by omega) c2 r2 R2
-theorem begins (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Loaded F P (w :: h :: font) (fun _ => True) c.mem) :
+theorem begins (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Handed F P (w :: h :: font) c) :
     Leads F P Good (fun w' => ((∃ w0, Booted (outside F P) (display F w h font) (devices F sector) w0 ∧ Live F P w0 0 w') ∨ w'.code = behind 215) ∧ w'.seen = []) ⟨prog, c, s, []⟩ :=
   begins' A hf hs D L (fun _ c v => dead A v fun c s => ⟨.inr rfl, rfl⟩) fun w0 c B T Sh => .here ⟨.inl ⟨w0, B, rfl, ⟨w0, []⟩, begin1, REC, T, Sh, fun m out g => ⟨m, [], g, by simp [total], rfl⟩⟩, rfl⟩
 end Asm

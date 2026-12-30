@@ -21,8 +21,8 @@ def press(n):      # QEMU throws away a key that is sent while its debugger has 
     m.key(keys(KEYS[n - 1]))
 try:
     d.ask(b"?"); to(WINDOW); image = open(O + "/gen/small/image", "rb").read(); assert d.read(WINDOW, 0x3000) == image[:0x3000]
-    add, boot, gate, system, copy = (int.from_bytes(d.read(V + k, 8), "little") for k in (16, 24, 32, 40, 48)); mem = WINDOW + add & (1 << 64) - 1; first = real(mem, USED)
-    assert first[:len(image)] == image and not any(first[len(image):V - WINDOW]) and not any(first[V - WINDOW + 56:]), "the image, then zeros, but for five numbers"
+    r = d.regs(); add, boot, gate, system, copy = r[12], r[4], r[14], r[13], r[5]; mem = WINDOW + add & (1 << 64) - 1; first = real(mem, USED)
+    assert first[:len(image)] == image, "the image"
     table = bytes(real(boot, 376)); assert u(table, 352) == copy; ours, on = state(); assert not on
     names = {copy: "CopyMem", u(table, 256): "SetWatchdogTimer", u(table, 312): "LocateHandleBuffer", u(table, 152): "HandleProtocol", u(table, 320): "LocateProtocol", u(table, 96): "WaitForEvent"}
     for k in range(9000):

@@ -304,7 +304,7 @@ structure Begin (F : Firm) (P : Progs) (src : Nat → List UInt8) (comp : Nat �
   programs : Programs P src comp s.code
   gate : s.code F.gate = none
   first : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat START
-  loaded : Loaded F P font (fun _ => True) (memOf s)
+  handed : Handed F P font (cpuOf s)
 /-- **the screen can be trusted, for the bytes on Kraken's x86-64.** From the start, whatever the firmware answers within its contract, after any number `n` of steps below 2 ^ 55:
 * each picture that was on the screen when the machine waited for a key is the right one, for the disks and for the keys before it (`Good'`);
 * the machine has done nothing that it must not (`Alive`): no access to memory that is not its own, no fault, no bytes that are no instruction -/
@@ -312,7 +312,7 @@ theorem right_screen {src comp sector w h font s a n r} (A : F.Apart) (D : Disks
     (hn : n < 2 ^ 55) (S : Steps F n ⟨s, a, []⟩ r) : Good' F P (display F w h font) (devices F sector) r.seen ∧ Alive F r := by
   have O : Ours (outside F P) := ours B.programs M
   have I : Is s prog (cpuOf s) := ⟨B.room, ⟨[], START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 B.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
-  have L := begins (Good := Good' F P (display F w h font) (devices F sector)) (s := a) (c := cpuOf s) A hf hs D B.loaded
+  have L := begins (Good := Good' F P (display F w h font) (devices F sector)) (s := a) (c := cpuOf s) A hf hs D B.handed
   rcases (carry B.programs L s I rfl).steps B.gate rfl trivial S with q | ⟨m, r1, hm, ⟨w', ⟨q1, _⟩, al⟩, S', _, g⟩
   · exact q
   · rcases q1 with ⟨w0, b, l⟩ | d
@@ -323,6 +323,6 @@ theorem keys_come {src comp sector w h font s a n} (A : F.Apart) (D : Disks F se
     (able : F.Able) (U : Suits (display F w h font)) (hn : n ≤ 2 ^ 44) : Goes F (fun _ => True) (fun r => r.seen.length = n) ⟨s, a, []⟩ := by
   have O : Ours (outside F P) := ours B.programs M
   have I : Is s prog (cpuOf s) := ⟨B.room, ⟨[], START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 B.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
-  have L : Leads F P (fun _ => True) (fun w' => w'.seen.length = n) ⟨prog, cpuOf s, a, []⟩ := begins' A hf hs D B.loaded (fun x => absurd able x) fun w0 c b T Sh => waits_come A O b U hn n (by simp) ⟨rfl, ⟨_, T⟩, Sh⟩ ⟨rfl, rfl⟩
+  have L : Leads F P (fun _ => True) (fun w' => w'.seen.length = n) ⟨prog, cpuOf s, a, []⟩ := begins' A hf hs D B.handed (fun x => absurd able x) fun w0 c b T Sh => waits_come A O b U hn n (by simp) ⟨rfl, ⟨_, T⟩, Sh⟩ ⟨rfl, rfl⟩
   exact (carry B.programs L s I rfl).but fun r ⟨w', q, al⟩ => by rw [al.seen]; exact q
 end Bytes

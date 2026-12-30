@@ -60,7 +60,7 @@ def HANDLES : Nat := V + 0x10000
 def DEV : Nat := V + 0x20000       -- for each device 32 bytes: `this`, the number of its disk, its function `read`
 def WORK : Nat := 0x88000000
 def TOP : Nat := 0xA0000000
-/-- V + ..: 0 the next record, 8 the program that runs; from the entry: 16 what to add to a place here for its real address, 24 the boot services, 32 the gate, 40 the system table, 48 the firmware's CopyMem;
+/-- V + ..: 0 the next record, 8 the program that runs; from the registers of the entry: 16 what to add to a place here for its real address, 24 the boot services, 32 the gate, 40 the system table, 48 the firmware's CopyMem;
     56 its function for keys, 64 its event for them, 72 `this` for it, 80 its function for text, 88 `this` for it, 96, 104 what they give, 112 the screen, 120 bytes from line to line, 128 lines, 136 how many devices, 144 .. 176 for the start, 184 .. 208 for drawing, 216 the end of the records -/
 def vars : List Ins := [.num 11 V]
 /-! labels -/
@@ -85,7 +85,9 @@ def peek (l a n : Nat) : List Ins := real 1 a ++ [.num 8 n, .ld 0 11 48] ++ gate
 def good : List Ins := [.cmpi 0 0, .jcc unequal stop]
 /-- the low 4 bytes only -/
 def low (d : Reg) : List Ins := [.shl d 32, .shr d 32]
+/-- entry.S gives five numbers in registers: r12 what to add for a real address, rsi the boot services, r14 the gate, r13 the system table, rdi the firmware's CopyMem. Nothing is known of the memory; W is made zero here -/
 def start : List Ins := List.flatten [
+  vars, [.st 11 16 12, .st 11 24 6, .st 11 32 14, .st 11 40 13, .st 11 48 7, .num 3 W, .num 2 (W + SIZE), .num 0 0, .lab 90, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 90, .lab 91],
   vars, [.ld 2 11 24], peek 100 (V + 0x1000) 384,
   [.num 1 0, .num 2 0, .num 8 0, .num 9 0, .ld 0 11 (0x1000 + 256)], gate 101,      -- no watchdog
   [.ld 2 11 40], peek 102 (V + 0x2000) 104, [.ld 0 11 0x2040, .st 11 88 0, .ld 2 11 0x2030, .st 11 72 2], peek 103 (V + 0x2100) 24, [.ld 0 11 0x2108, .st 11 56 0, .ld 0 11 0x2110, .st 11 64 0],

@@ -21,7 +21,20 @@ theorem peek_ok (A : F.Apart) {l a n c s t rest} {p : UInt64} (h11 : c.reg 11 = 
   refine call l rfl rfl hl no (.look a n rfl rfl rfl (by show F.Fixed (c.reg 2) n; rw [h2]; exact hp) hw) fun c' s' R => ?_
   obtain ⟨m, e⟩ := R.look a n rfl rfl rfl (by show F.Fixed (c.reg 2) n; rw [h2]; exact hp) hw
   subst e; exact k c' (by rw [m]; show write c.mem a (F.rd (c.reg 2) n) = _; rw [h2])
-/-- what entry.S and the image have put into the memory. `font`: with its two sizes in front; `Z`: where W is still zero -/
+/-- **what entry.S hands over**: five numbers in registers, and the image in the memory. Of all other memory nothing is said. `font`: with its two sizes in front -/
+structure Handed (F : Firm) (P : Progs) (font : List UInt8) (c : Cpu) : Prop where
+  add : c.reg 12 = F.add
+  boot : c.reg 6 = F.boot
+  gate : c.reg 14 = F.gate
+  system : c.reg 13 = F.system
+  copy : c.reg 7 = F.copy
+  table : ∀ k < 23, ld8 c.mem (TABLE + 8 * k) = P.at' k
+  size : ld8 c.mem (TABLE + 184) = UInt64.ofNat font.length
+  small : font.length ≤ 65536
+  font : slice c.mem FONTS font.length = font
+  disks : slice c.mem BLOCKS 16 = BLOCK_IO
+  shows : slice c.mem GRAPHICS 16 = GRAPHICS_OUTPUT
+/-- the same in the memory, and W is zero: so it is when the base asks the firmware for the first time. `font`: with its two sizes in front; `Z`: where W is still zero -/
 structure Loaded (F : Firm) (P : Progs) (font : List UInt8) (Z : Nat → Prop) (m : Mem) : Prop where
   add : ld8 m (V + 16) = F.add
   boot : ld8 m (V + 24) = F.boot
@@ -52,11 +65,55 @@ def s100 : List Ins := List.flatten [vars, [.num 1 0, .num 2 0, .num 8 0, .num 9
 def s101 : List Ins := List.flatten [vars, [.ld 2 11 40]]
 def s102 : List Ins := List.flatten [vars, [.ld 0 11 0x2040, .st 11 88 0, .ld 2 11 0x2030, .st 11 72 2]]
 def s103 : List Ins := List.flatten [vars, [.ld 0 11 0x2108, .st 11 56 0, .ld 0 11 0x2110, .st 11 64 0, .ld 2 11 88]]
-theorem at_0 : prog = s0 ++ (peekC 100 (V + 0x1000) 384 ++ ([.lab 100] ++ behind 100)) := by decide +kernel
+theorem at_91 : behind 91 = s0 ++ (peekC 100 (V + 0x1000) 384 ++ ([.lab 100] ++ behind 100)) := by decide +kernel
 theorem at_100 : behind 100 = s100 ++ ([.lab 101] ++ behind 101) := by decide +kernel
 theorem at_101 : behind 101 = s101 ++ (peekC 102 (V + 0x2000) 104 ++ ([.lab 102] ++ behind 102)) := by decide +kernel
 theorem at_102 : behind 102 = s102 ++ (peekC 103 (V + 0x2100) 24 ++ ([.lab 103] ++ behind 103)) := by decide +kernel
 theorem at_103 : behind 103 = s103 ++ (peekC 104 (V + 0x2100) 16 ++ ([.lab 104] ++ behind 104)) := by decide +kernel
+/-! ## The memory is made zero -/
+def zeroFirst : List Ins := List.flatten [vars, [.st 11 16 12, .st 11 24 6, .st 11 32 14, .st 11 40 13, .st 11 48 7, .num 3 Code.W, .num 2 (Code.W + Code.SIZE), .num 0 0, .lab 90]]
+def zeroLoop : List Ins := [.st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 90, .lab 91]
+theorem at_0 : prog = zeroFirst ++ behind 90 := by decide +kernel
+theorem at_90 : behind 90 = zeroLoop ++ behind 91 := by decide +kernel
+theorem zero_word (m : Mem) (a i : Nat) (h : a ≤ i ∧ i < a + 8) : write m a (word 0) i = 0 := by
+  rw [write, if_pos (by rw [word_len]; exact h)]; obtain ⟨k, rfl⟩ : ∃ k, i = a + k := ⟨i - a, by omega⟩
+  rw [Nat.add_sub_cancel_left]; have q : k < 8 := by omega
+  clear h; revert k; decide
+/-- the loop, with `n` times 8 bytes to go -/
+theorem zero_loop {s t} (n : Nat) : ∀ {c : Cpu}, 0 < n → 8 * n ≤ 33554432 → (c.reg 3).toNat = 2197815296 - 8 * n → c.reg 2 = 2197815296 → c.reg 0 = 0 →
+    (∀ c', (∀ i, 2197815296 - 8 * n ≤ i → i < 2197815296 → c'.mem i = 0) → (∀ i, i < 2197815296 - 8 * n ∨ 2197815296 ≤ i → c'.mem i = c.mem i) → Leads F P Good Q ⟨behind 91, c', s, t⟩) → Leads F P Good Q ⟨behind 90, c, s, t⟩ := by
+  induction n with
+  | zero => intro c h; omega
+  | succ n ih =>
+    intro c _ hn h3 h2 h0 k
+    have e : (c.reg 3 + 8).toNat = 2197815296 - 8 * n := by rw [UInt64.toNat_add, h3]; simp only [UInt64.reduceToNat]; omega
+    rw [at_90]; apply does; unfold zeroLoop; walk [h3, h2, h0]
+    refine ⟨fun _ _ => ?_, by omega, by omega⟩
+    simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, e, UInt64.reduceToNat]
+    have w : ∀ i, (i < 2197815296 - 8 * (n + 1) ∨ 2197815296 - 8 * n ≤ i) → write c.mem (2197815296 - 8 * (n + 1)) (word 0) i = c.mem i := fun i h => write_off _ _ _ _ (by rw [word_len]; omega)
+    refine ⟨fun more => ⟨by decide +kernel, ih (by omega) (by omega) (by simpa using e) (by simpa using h2) (by simpa using h0) fun c' z o => k c' (fun i i1 i2 => ?_) fun i h => ?_⟩, fun last => k _ (fun i i1 i2 => ?_) fun i h => ?_⟩
+    · by_cases q : 2197815296 - 8 * n ≤ i
+      · exact z i q i2
+      · rw [o i (by omega)]; exact zero_word _ _ _ (by omega)
+    · rw [o i (by omega)]; exact w i (by omega)
+    · exact zero_word _ _ _ (by omega)
+    · exact w i (by omega)
+theorem zeroed {font c s t} (H : Handed F P font c) (k : ∀ c', Loaded F P font (fun _ => True) c'.mem → Leads F P Good Q ⟨behind 91, c', s, t⟩) : Leads F P Good Q ⟨prog, c, s, t⟩ := by
+  have h1 := H.add; have h2 := H.boot; have h3 := H.gate; have h4 := H.system; have h5 := H.copy; have sm := H.small
+  rw [at_0]; apply does; unfold zeroFirst; walk [h1, h2, h3, h4, h5]
+  refine zero_loop 4194304 (by decide) (by decide) rfl rfl rfl fun c' z o => k c' ?_
+  dsimp only at o
+  have g : ∀ b, b + 8 ≤ 2164260864 ∨ 2200961024 ≤ b → ld8 c'.mem b = ld8 (write (write (write (write (write c.mem 2200961040 (word F.add)) 2200961048 (word F.boot)) 2200961056 (word F.gate)) 2200961064 (word F.system)) 2200961072 (word F.copy)) b := fun b h => ld_congr fun i i1 i2 => o i (by omega)
+  have g1 : ∀ b x, ld8 c.mem b = x → b + 8 ≤ 2164260864 → ld8 c'.mem b = x := fun b x h q => by rw [g b (.inl q), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega)]; exact h
+  have g2 : ∀ b n, b + n ≤ 2164260864 → slice c'.mem b n = slice c.mem b n := fun b n q => slice_congr fun i _ i2 => by
+    rw [o i (by omega), write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega)]
+  refine ⟨?_, ?_, ?_, ?_, ?_, fun i hi _ => z _ (by simp only [Base.size] at hi; nums; omega) (by simp only [Base.size] at hi; nums; omega), fun k hk => g1 _ _ (H.table k hk) (by nums; omega), g1 _ _ H.size (by decide), sm, by rw [g2 _ _ (by nums; omega)]; exact H.font, by rw [g2 _ _ (by decide)]; exact H.disks, by rw [g2 _ _ (by decide)]; exact H.shows⟩ <;> nums <;> rw [g _ (.inr (by decide))]
+  · rw [ld_other' _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide), ld_same]
+  · rw [ld_other' _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide), ld_same]
+  · rw [ld_other' _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide), ld_same]
+  · rw [ld_other' _ _ _ _ (by decide), ld_same]
+  · rw [ld_same]
+/-! ## The first questions -/
 /-- the functions of the firmware that are needed are known -/
 structure Knows (F : Firm) (P : Progs) (font : List UInt8) (Z : Nat → Prop) (m : Mem) : Prop where
   load : Loaded F P font Z m
@@ -65,10 +122,10 @@ structure Knows (F : Firm) (P : Progs) (font : List UInt8) (Z : Nat → Prop) (m
   event : ld8 m (V + 64) = F.w8 (F.input + 16)
   board : ld8 m (V + 72) = F.input
   me : ld8 m (V + 88) = F.output
-theorem first_calls (A : F.Apart) {font c s t} (L : Loaded F P font Z c.mem) (k : ∀ c', Knows F P font Z c'.mem → ld8 c'.mem (V + 8456) = F.w8 (F.output + 8) → Leads F P Good Q ⟨behind 104, c', s, t⟩) : Leads F P Good Q ⟨prog, c, s, t⟩ := by
+theorem first_calls (A : F.Apart) {font c s t} (L : Loaded F P font Z c.mem) (k : ∀ c', Knows F P font Z c'.mem → ld8 c'.mem (V + 8456) = F.w8 (F.output + 8) → Leads F P Good Q ⟨behind 104, c', s, t⟩) : Leads F P Good Q ⟨behind 91, c, s, t⟩ := by
   have fx : ∀ x, x ∈ [(F.boot, 384), (F.system, 104), (F.input, 24), (F.output, 16), (F.list, 8 * F.devs), (F.gop, 32), (F.mode, 40), (F.info, 40)] → F.Fixed x.1 x.2 := fun x h => .inl h
   have b := L.boot; nums at b
-  rw [at_0]; apply does; unfold s0; walk [b]
+  rw [at_91]; apply does; unfold s0; walk [b]
   refine peek_ok A rfl rfl (by decide +kernel) L.add L.copy L.gate (fx (F.boot, 384) (by simp)) (by decide) fun c1 m1 => ?_
   have L1 : Loaded F P font Z c1.mem := L.move (by rw [m1]; exact up _ _ _ (by decide))
   have t1 : slice c1.mem (V + 4096) 384 = F.rd F.boot 384 := by rw [m1]; have := slice_write c.mem (V + 4096) (F.rd F.boot 384); rwa [rd_len] at this
