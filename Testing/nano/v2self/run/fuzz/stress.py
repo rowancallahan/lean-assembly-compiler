@@ -163,7 +163,7 @@ while hi - lo > 1:
 for mb in (hi - 1, hi):
     c = (V / 'run' / 'shim' / 'shim_rv.c').read_text(); assert c.count('WORK = 1 << 30') == 1
     (W / f'shim_rv_{mb}M.c').write_text(c.replace('WORK = 1 << 30', f'WORK = {mb} << 20'))
-    subprocess.run(['riscv64-linux-gnu-gcc', '-O2', '-static', str(W / f'shim_rv_{mb}M.c'), '-o', str(W / f'shim_rv_{mb}M')], check=True)
+    subprocess.run(['riscv64-linux-gnu-gcc', '-O2', '-static', '-I', str(V / 'run' / 'shim'), str(W / f'shim_rv_{mb}M.c'), '-o', str(W / f'shim_rv_{mb}M')], check=True)
     rc, out, st = run_pipe(['qemu-riscv64-static', str(W / f'shim_rv_{mb}M'), str(B2)], src.read_bytes(), seed=mb)
     if mb == hi - 1:
         check(f'work {mb} MiB: self-compile gives -1, exit 1, no output', rc == 1 and st == -1 and out == b'', f'rc={rc} st={st}')
