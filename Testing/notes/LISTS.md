@@ -57,7 +57,7 @@ What stays out: lists of anything but bytes, `fun` as an argument, `reverse`, vi
 A view never outlives its list: every use of `t` names the list itself, so the last use of a view is a use of the list, and the stage frees it after that. A view cannot be stored, returned or put in a field; in step 2 returning `t` copies its bytes into the output.
 A def's first `List UInt8` is the input and a built list is written `Bytes`, as before; a def used for both is written twice.
 
-## Step 2, building (on branch keep_round1_lists; the generated files are not made anew yet, so the branch does not build)
+## Step 2, building (on branch keep_round1_lists)
 Rules: `Nano/Lexer/BldSpec.lean`. Code: `t400` to `t437` in `Dsg.lean`, the stage is `t430`, between the list stage and the definition forms. Token 87 is `++`.
 Proved, on Lean's three standard axioms: where the code gives a result, the rules give the same (`BldSpec.t430_sound`), it stays below 2^24 words, and it is whole tokens without `::` and `++` (`BldSpec.bld_tokWF`); so the whole desugaring meets its rules (`DsSpec.t10_sound`).
 **Not proved:** that the rules mean what Lean means. That rests on the tests below, and on Lean theorems for the output loop alone (`Testing/nano/lists/building/BldThm.lean`).
@@ -124,8 +124,21 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 * The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
 
 ## Step 3: the plan (no code yet)
+`UInt8` as a type is in a work tree: [UINT8.md](UINT8.md).
+
 The proof tool (`Testing/trialexport`) proves lists written with their elements (`[a, b]`). It has no theorem yet for list patterns with a result list
 (`| b :: t => b :: f t`: nano's def has the output as one more parameter) and for `x ++ [33]`; both give a clear error of the tool, no theorem.
+
+**Long lists written out.** `[0, .., 249]` is refused (250 elements): each element becomes a `let` and takes one of the 250 places in the frame. Two ways out, compared before anything is built (sizes measured on programs written by hand):
+
+| | now | plain elements nested: `put (put %q 1) 2` | constants packed, as a constant text |
+|---|---|---|---|
+| for | every element | an element that is a number, a name or a byte that is read | numbers below 256 only |
+| code per element | 84 bytes | 68 bytes | 7 bytes |
+| limit | 249 elements | 1,000 tried, taken | 2,000 tried, taken |
+| work | | one more case in `BldSpec.tr`, its code and its proof; order of evaluation does not matter for such elements | the stage in front of the program (`StrSpec`) also reads `[1, 2, ..]`; new rules, code and proof |
+
+Nesting is the smaller step and lifts the limit for tables too, so it comes first. Packing pays from about 20 elements on and is worth it only if programs with tables turn out to be common.
 
 **60 ordinary programs on a list of bytes** (`building/people.py`, all valid Lean): nano takes 16 and refuses 44. The 60 are my own choice, no statistics. What the 44 need, most frequent first (one program can need several):
 
