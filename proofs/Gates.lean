@@ -11,8 +11,8 @@ def code208 : List Ins := [.num 12 BUF, .num 13 (Code.W + 0x1320000), .ld 14 11 
 theorem at_load : behind load = loadCode ++ (load2 ++ ((behind load).drop loadCode.length).drop load2.length) := by decide +kernel
 theorem at_207 : behind 207 = code207 ++ (behind 207).drop code207.length := by decide +kernel
 theorem at_208 : behind 208 = code208 ++ (behind 208).drop code208.length := by decide +kernel
-theorem load_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
-    (k : nat4 (r.take 16) 8 ≤ 65536 → ∀ c', At F P (match F.read (nat4 (r.take 16) 0) (nat4 (r.take 16) 4) (nat4 (r.take 16) 8) with
+theorem load_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ¬(nat4 (r.take 16) 8 ≤ 65536 ∧ nat4 (r.take 16) 0 < F.devs) → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
+    (k : nat4 (r.take 16) 8 ≤ 65536 ∧ nat4 (r.take 16) 0 < F.devs → ∀ c', At F P (match F.read (nat4 (r.take 16) 0) (nat4 (r.take 16) 4) (nat4 (r.take 16) 8) with
       | none => { s with mem := cell s.mem 2 ((nat8 (slice s.mem (CELLS + 16) 8) + 1) % 2 ^ 64) } | some l => { s with mem := write s.mem SEC l }) (r.drop 16) (p + 16) c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩) :
     Leads F P Good Q ⟨behind load, c, sc, t⟩ := by
   obtain ⟨T, -, a, b, n, -, -, o⟩ := G; have V' := T.home.voice
@@ -24,7 +24,7 @@ theorem load_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c,
   have dn : (UInt64.ofNat F.devs).toNat = F.devs := by simp; omega
   rw [at_load]; apply does; unfold loadCode; walk [o, h136]
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, a, n, UInt64.reduceToNat, dn]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h1 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h2 => ?_⟩⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (by omega) _ V'⟩, fun h1 => ⟨fun q => ⟨by decide +kernel, hs (by omega) _ V'⟩, fun h2 => ?_⟩⟩
   have T1 := T.other (c' := ⟨c.reg, none, write c.mem 2200961200 (word (c.reg 2))⟩) (fun i hi => write_off _ _ _ _ (by
     rw [word_len]; unfold Steady at hi; simp only [Base.size] at hi; have h1 := T.lo; have h2 := T.hi; nums at hi h1 h2; omega))
   obtain ⟨d1, d2, d3⟩ := T1.home.dev A h2; have v1 := T1.home.voice; have h16 := v1.add; have h32 := v1.gate

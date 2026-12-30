@@ -18,21 +18,21 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
      - In the model nothing lies at the address to return to, and there it stops. In the machine a jump back to the loop of the base lies there; that this makes no difference is proved (`code/Part.lean`).
      - The output fits: 15 MiB are free for it.
 
-     If a tool gives up because a list is too small, the screen says that the output is too long. That is so by test only; no theorem speaks of it. nano's `sort` gives up at 111430 lines; so `sort` is not started with more than 100000, and the specification says so (`fits`). If `step`, `drive`, `pixels` or `swap` gave up, the machine would halt with `STOP`; it is proved that they do not (`SAFETY.md`, every reason to stop).
+     If a tool gives up because a list is too small, the screen says that the output is too long. nano's `sort` gives up at 111430 lines; so `sort` is not started with more than 100000, and the specification says so (`fits`). If `step`, `drive`, `pixels` or `swap` gave up, the machine would halt with `STOP`; it is proved that they do not (`SAFETY.md`, every reason to stop).
 3. The font in the `.efi` file is the one of the theorem: compared by `test/font.sh`.
 4. The specification says what we want. It is short so that a person can read it.
 
 ## The machine as Lean definitions: `nano/drive.lean`
 `drive`, a nano program, decides what happens next; the base does what its records say, one after the other.
 **Proved** (`whole`, `proofs/Whole.lean`): whenever this machine waits for a key, every byte of the whole screen is the one of `picture`, for the lines of the session with the keys so far, and black around it; whatever the disks hold, on every screen that `drive` accepts, for any number of keys. Keys that the firmware reports as 0 or above 255 change nothing. This rests on:
-   - `Ours` (`proofs/Ways.lean`): each program gives what its Lean text says, or gives up. That is theorem 6, item 2. One thing more is wanted of the tools: they give up only if their output would be too long, or `sort` got more than 100000 lines. That is proved too (`answers`, `code/x86.sh`). `list` and `tree` never give up (`list'`, `tree'`). If `path`, `dir`, `once` or `fat` did, the path would count as `lost`; `code/*_room.txt` proves that they have no reason to, but `whole` does not use it. If `step`, `pixels` or `swap` did, the machine would stop.
-   - `obey` (`proofs/Base.lean`) is what the base does with a record. For the base in machine code it is proved, see the next section.
+   - `Ours` (`proofs/Ways.lean`): each program gives what its Lean text says, or gives up. That is theorem 6, item 2. One thing more is wanted of the tools: they give up only if their output would be too long, or `sort` got more than 100000 lines. That is proved too (`answers`, `code/x86.sh`). The other programs never give up (`step'`, `pixels'`, `drive`, `swap'`, `fat'`, `dir'`, `path'`, `once'`, `list'`, `tree'`), so `lost` does not have to speak of a program that did.
+   - `obey` (`proofs/Base.lean`) is what the base does with a record, and when it stops instead: exactly when the machine code does (`round`, `proofs/Turns.lean`). For the base in machine code it is proved, see the next section.
    - `Booted` (`proofs/Start.lean`): at the start the memory is zero, but for the numbers of the firmware and the font; there are at most 4000 devices; a read gives as many bytes as were wanted, or fails; if it does not fail, it gives the same bytes each time.
    - Fewer than 2^55 records in all. At 10 million in a second that is a hundred years.
 
 What `whole` does **not** say:
-   - That the machine gets so far. It may stop: when the screen is too small (fewer than 16 rows: measured), or for a reason in the list in `SAFETY.md`, most of which are excluded by a theorem.
-   - What is at a path where nothing is found although something is there. `lost` and `slow` are no longer free: they are functions in Lean (`lookAt`, `finding`), which say from the disks and the programs which sectors are read, what this costs, and when it is too much. But they are long, and nobody has to read them for the promise that matters: what is shown is what is there; what cannot be shown is said to be so.
+   - That the machine gets so far. That is a theorem of its own, **`always_waits`** in the same file: with a screen that `drive` takes (`Suits`: a known order of the colours; at least 47 letters in a line, two of them the margin, and 16 lines; no line over 65536 bytes, and not more than 65536 of them; and all of it in the screen's memory), for any fewer than 2^44 keys each wait for a key comes.
+   - What is at a path where nothing is found although something is there. `lost` and `slow` are no longer free: they are functions in Lean (`lookAt`, `finding`), which say from the disks alone which sectors are read, what this costs, and when it is too much. But they are long, and nobody has to read them for the promise that matters: what is shown is what is there; what cannot be shown is said to be so.
    - With more than 255 volumes only the first 255 are counted; the list then ends with `more volumes, without a number`.
 
 ## The machine code: `base.lean`, `entry.S`
@@ -52,8 +52,8 @@ All that this theorem assumes stands in **one structure, `Assumed` in `code/Imag
 | `letters`, `fits` | the font has 95 letters of its size; everything fits into the image | `base.lean` stops if it does not fit; `test/font.sh` |
 | `made`, `same` | the code of the 23 programs is what nano's compiler, as a function in Lean, gives for their texts | tested, see item 2 |
 | `meant`, its first 23 fields | what a program gives, if it gives anything, is what our Lean function says | **proved for each of the 23** (`gives`, `code/x86.sh`), without a hypothesis. nano's proof tool uses one name for all programs, so that these theorems cannot stand in one file with `trusted_screen`. So `code/x86.sh` takes the words of each field of `Meant` out of `System.lean` and has them proved in the program's own file (`field`), and compares the field's number with the program's place in `base.lean` |
-| the 13 others in it, `cat'` to `sort'` | a tool gives up only if its output is too long, or `sort` has more than 100000 lines | **proved for each of the 13** in the same way (`answers`, `code/x86.sh`); until 2026-12-29 this was one field, `tools`, and only tested |
-| `list'`, `tree'` | `list` never gives up; `tree` does not if it has at most 500000 bytes of room | **proved** in the same way |
+| `cat'` to `sort'` in it, 13 | a tool gives up only if its output is too long, or `sort` has more than 100000 lines | **proved for each of the 13** in the same way (`answers`, `code/x86.sh`); until 2026-12-29 this was one field, `tools`, and only tested |
+| `step'`, `drive'`, `pixels'`, `swap'`, `fat'`, `dir'`, `path'`, `once'`, `list'`, `tree'` | `drive`, `swap`, `fat`, `dir`, `once`, `list` never give up; `path` does not if its input is at most 128 KiB, `tree` if it has at most 500000 bytes of room, `step` and `pixels` if their output is not over nano's limit; `drive` keeps to all of this, which is part of the proof of `whole` | **proved** in the same way |
 
 Kraken knows no interrupts, no page tables and no second processor. The base runs with interrupts off; the gate turns them on for the time of a call. The model keeps code and data apart; in the machine our code lies in memory that could be written, and `Alive` says that it is not. Interrupts that cannot be turned off, and what the firmware does in them, are part of the assumption about the gate.
 That `entry.S` holds exactly the image is compared when it is built: `start/build.sh` finds these bytes once in the `.efi`.
@@ -67,9 +67,19 @@ That `entry.S` holds exactly the image is compared when it is built: `start/buil
 Tested with planted mistakes (`test/faults_base.sh`): a base that calls WriteBlocks once, and one that takes the function's address from a sector.
 
 **The assumptions can be met** (`code/Meets.lean`), so the theorem is not empty for a reason in them: a small firmware in Lean, with one disk of any bytes, a screen of 640 times 480 points and any keys, has an answer within `Gate` to every call (`gate_met`), and meets all of `Assumed` (`assumed_met`) but `made`, `same` and `meant`: those are about nano's compiler and our texts, and the kernel cannot run the compiler on them. With it there are runs of every length below 2^55 (`it_runs`).
-**That such a run reaches a wait for a key is not proved for Kraken's machine.** `right_screen` allows the base to stop at any place, so it would need every lemma about the start and the records a second time, with "it goes on" in place of "it goes on or stops". It is proved one level higher, for `whole` (`speaks`, `proofs/Speaks.lean`): there is a world that meets all its assumptions, and in it the session gets to the first wait, after 64 records; `drive`, `path` and the memory are computed by the kernel. On the machine itself it is tested, in QEMU.
+**It goes on** (`goes_on`, `code/Image.lean`). `trusted_screen` alone would also be true of a machine that stops at once. From the same list, `Assumed`, and two conditions more it is proved that this one does not: from every state that it can come to, however many steps that took, it comes to its next wait for a key and back from it, after finitely many steps, whatever the disks hold, whatever is typed, and whatever the firmware answers within `Gate`. So it is never at the STOP of the base (`never_stops`). `each_key` says the same of a run as a sequence of states. For the first 2^44 keys. The two conditions:
 
-What the theorem does **not** say: that the machine gets on. It may stop with STOP, as before, or a call of the firmware may never come back.
+| assumed, for `goes_on` only | what it says | what speaks for it |
+|---|---|---|
+| `Able` (`proofs/Reads.lean`) | LocateHandleBuffer, HandleProtocol and LocateProtocol, asked as the base asks, report no error (`able`, the last clause of `Reply`); there are 1 to 4000 disks or parts of one; at most 65536 lines on the screen, each of at most 65536 bytes | plain; else the machine says STOP at the start, before anything can be typed |
+| `Suits` (`proofs/Start.lean`) | the screen is one that `drive` takes, see above | the same |
+
+What it does **not** say:
+- **That a call of the firmware comes back.** That is part of what is assumed: `goes_on` speaks of what is after each answer. A firmware that never answers stops the machine, and nothing says so on the screen.
+- How long it takes. Finitely many steps can be many; the time is only tested.
+- Anything about `entry.S`, which may say `STOP: start` before the base begins.
+
+That the two conditions can be met is proved too, with the small firmware from above and letters of 8 times 16 points (`toy_goes`); so there is a run to each wait up to number 2^44 (`it_comes`). For `whole` alone there is also `speaks` (`proofs/Speaks.lean`): a world in which the first wait comes after 64 records, and `drive`, `path` and the memory are computed by the kernel. On the machine itself it is tested, in QEMU.
 
 ## The firmware (UEFI)
 5. A key that it reports was pressed by a person. A device can pretend to be a keyboard.

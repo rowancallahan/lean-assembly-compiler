@@ -12,7 +12,7 @@ theorem at_110 : behind 110 = s110 ++ ([.lab 113] ++ behind 113) := by decide +k
 theorem at_113 : behind 113 = s113 ++ (peekC 114 (V + 0x2200) 32 ++ ([.lab 114] ++ behind 114)) := by decide +kernel
 theorem at_114 : behind 114 = s114 ++ (peekC 115 (V + 0x2300) 40 ++ ([.lab 115] ++ behind 115)) := by decide +kernel
 theorem at_115 : behind 115 = s115 ++ (peekC 116 (V + 0x2400) 40 ++ ([.lab 116] ++ behind 116)) := by decide +kernel
-theorem ask_screen (A : F.Apart) {font c s t} (h11 : c.reg 11 = UInt64.ofNat V) (K : Rows F P font F.devs c.mem) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩)
+theorem ask_screen (A : F.Apart) {font c s t} (h11 : c.reg 11 = UInt64.ofNat V) (K : Rows F P font F.devs c.mem) (hs : ¬F.Able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩)
     (k : ∀ c', Rows F P font F.devs c'.mem → slice c'.mem (V + 8960) 40 = F.rd F.mode 40 → slice c'.mem (V + 9216) 40 = F.rd F.info 40 → Leads F P Good Q ⟨behind 116, c', s, t⟩) : Leads F P Good Q ⟨behind 110, c, s, t⟩ := by
   replace h11 : c.reg 11 = 2200961024 := by rw [h11]; decide
   have fx : ∀ x, x ∈ [(F.boot, 384), (F.system, 104), (F.input, 24), (F.output, 16), (F.list, 8 * F.devs), (F.gop, 32), (F.mode, 40), (F.info, 40)] → F.Fixed x.1 x.2 := fun x h => .inl h
@@ -21,11 +21,12 @@ theorem ask_screen (A : F.Apart) {font c s t} (h11 : c.reg 11 = UInt64.ofNat V) 
   have no : F.fn 320 ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
   refine call 113 rfl rfl (by decide +kernel) no (.shows (V + 168) rfl (by show (2147492112 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.shows rfl (by show (2200961192 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c1 s1 R => ?_
   obtain ⟨m1, e, R1⟩ := R.shows (V + 168) rfl (by show (2147492112 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.shows rfl (by show (2200961192 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
+  have ok : F.able → c1.reg 0 = 0 := fun y => R.able y (.shows (V + 168) rfl (by show (2147492112 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.shows rfl (by show (2200961192 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) (.inr (.inr rfl))
   subst e; unfold But at m1; nums at m1 R1
   have K1 : Rows F P font F.devs c1.mem := K.but (fun x h => m1 x (by nums at h; omega)) (by omega)
   rw [at_113]; apply does; unfold s113
   by_cases r0 : c1.reg 0 = 0
-  case neg => walk [r0]; exact ⟨by decide +kernel, hs _ K1.voice⟩
+  case neg => walk [r0]; exact ⟨by decide +kernel, hs (fun y => r0 (ok y.1)) _ K1.voice⟩
   have b1 := R1 r0; walk [r0, b1]
   refine peek_ok A rfl rfl (by decide +kernel) K1.know.load.add K1.know.load.copy K1.know.load.gate (fx (F.gop, 32) (by simp)) (by decide) fun c2 m2 => ?_
   replace m2 : c2.mem = write c1.mem (V + 8704) (F.rd F.gop 32) := m2
@@ -70,7 +71,7 @@ theorem rd_two (F : Firm) (p : UInt64) : F.rd p 8 = Base.le4 (F.w4 p) ++ Base.le
     refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.1 <;> simp <;> omega
   have e : ∀ q, F.rd q 4 = [F.byte q, F.byte (q + 1), F.byte (q + 2), F.byte (q + 3)] := fun q => by simp [Firm.rd, List.range_succ]
   unfold Firm.w4; rw [e, e, h, h]; simp [Firm.rd, List.range_succ, UInt64.add_assoc]
-theorem last_ok {font c s t} (K : Rows F P font F.devs c.mem) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩) (y1 : slice c.mem (V + 8960) 40 = F.rd F.mode 40) (y2 : slice c.mem (V + 9216) 40 = F.rd F.info 40)
+theorem last_ok {font c s t} (K : Rows F P font F.devs c.mem) (hs : ¬F.Able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩) (y1 : slice c.mem (V + 8960) 40 = F.rd F.mode 40) (y2 : slice c.mem (V + 9216) 40 = F.rd F.info 40)
     (k : ∀ c', Full F P font c'.mem → ld8 c'.mem V = UInt64.ofNat REC → ld8 c'.mem (V + 216) = UInt64.ofNat (REC + 16) → slice c'.mem REC 16 = begin1 → Leads F P Good Q ⟨behind loop, c', s, t⟩) : Leads F P Good Q ⟨behind 116, c, s, t⟩ := by
   have few := K.few; have V' := K.voice
   have x1 := slice_look y2 4 8 (by decide); have x2 := slice_look y2 8 8 (by decide); have x3 := slice_look y2 32 8 (by decide)
@@ -85,7 +86,7 @@ theorem last_ok {font c s t} (K : Rows F P font F.devs c.mem) (hs : ∀ c, Voice
   generalize hg1 : ld8 c.mem 2200970244 >>> 32 = g1 at *; generalize hg2 : ld8 c.mem 2200970248 >>> 32 = g2 at *; generalize hg3 : ld8 c.mem 2200970272 <<< 32 >>> 32 = g3 at *
   rw [at_116]; apply does; unfold s116; walk [hg1, hg3]
   simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, h1, UInt64.reduceToNat]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ (V'.but fun i i1 i2 => by simp only; rw [write_off _ _ _ _ (by rw [word_len]; nums at i1; omega)])⟩, fun few2 => ?_⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (fun y => by have := y.2.2.1; omega) _ (V'.but fun i i1 i2 => by simp only; rw [write_off _ _ _ _ (by rw [word_len]; nums at i1; omega)])⟩, fun few2 => ?_⟩
   generalize hma : write (write c.mem 2184183808 (word (ld8 c.mem 2200970244))) 2200961152 (word g1) = ma
   have oa : ∀ i, (i < 2184183808 ∨ 2184183816 ≤ i) → (i < 2200961152 ∨ 2200961160 ≤ i) → ma i = c.mem i := fun i i1 i2 => by
     rw [← hma, write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega)]
@@ -159,7 +160,7 @@ theorem last_ok {font c s t} (K : Rows F P font F.devs c.mem) (hs : ∀ c, Voice
       have e2 : slice m9 2197815304 8 = word 12884901888 := by rw [← hm9, slice_other _ _ _ _ _ (by rw [word_len]; omega)]; exact a2
       rw [slice_append, e1]; show _ ++ slice m9 2197815304 8 = _; rw [e2]; decide
   simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, h3, UInt64.reduceToNat]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ (V'.but fun i i1 i2 => by simp only; rw [write_off _ _ _ _ (by rw [word_len]; nums at i1; omega), oa i (by nums at i1; omega) (by nums at i2; omega)])⟩, fun few3 => ⟨fun h => ⟨by decide +kernel, go _ (by omega) rfl ?_ rfl rfl⟩, fun h => go _ (by omega) rfl ?_ rfl rfl⟩⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (fun y => by have := y.2.2.2; omega) _ (V'.but fun i i1 i2 => by simp only; rw [write_off _ _ _ _ (by rw [word_len]; nums at i1; omega), oa i (by nums at i1; omega) (by nums at i2; omega)])⟩, fun few3 => ⟨fun h => ⟨by decide +kernel, go _ (by omega) rfl ?_ rfl rfl⟩, fun h => go _ (by omega) rfl ?_ rfl rfl⟩⟩
   · show (F.w8 (F.mode + 32)).toNat = _; omega
   · show UInt64.toNat 4294967295 = _; simp only [UInt64.reduceToNat]; omega
 /-! ## The start as the model wants it -/
@@ -180,7 +181,7 @@ theorem booted {sector w h font} {m : Mem} (hf : font.length = 95 * w.toNat * h.
   have dl : (devices F sector).length = F.devs := by simp [devices]
   have di : ∀ i (h : i < (devices F sector).length), (devices F sector)[i] = device F sector i := fun i h => by simp [devices]
   have bl : ∀ i, F.bytes i < 2 ^ 32 := fun i => by unfold Firm.bytes Firm.w4; split; exact nat4_lt _ _; decide
-  refine ⟨by rw [sl, dl]; exact H.screen, ⟨nat4_lt _ _, nat4_lt _ _, nat4_lt _ _, nat4_lt _ _, by simp only [display]; omega⟩, by rw [dl]; exact few.1, fun i hi => ?_, fun d hd => ?_, ?_, ⟨hf, by simp only [display, List.length_cons] at *; omega⟩, fun i hi i1 i2 => ?_, fun d s n l e => D.long d s n l e, fun i hi l => ?_, fun i hi => ?_⟩
+  refine ⟨by rw [sl, dl]; exact H.screen, ⟨nat4_lt _ _, nat4_lt _ _, nat4_lt _ _, nat4_lt _ _, by simp only [display]; omega⟩, by rw [dl]; exact few.1, fun i hi => ?_, fun d hd => ?_, ?_, ⟨hf, by simp only [display, List.length_cons] at *; omega⟩, fun i hi i1 i2 => ?_, fun d s n l e => D.long d s n l e, fun i hi l => ?_, fun i hi => ?_, dl.symm, rfl, rfl⟩
   · rw [dl] at hi; rw [sl, di, show Code.W + (INFO + 32 + 16 * i) = Code.W + INFO + 32 + 16 * i by omega, H.rows i hi]; unfold row device; simp only [UInt64.ofNat_toNat]
     rcases D.flag i hi with e | e <;> rw [e] <;> rfl
   · obtain ⟨i, _, rfl⟩ := List.mem_map.1 hd; exact ⟨bl i, UInt64.toNat_lt _, D.size i⟩
@@ -188,20 +189,23 @@ theorem booted {sector w h font} {m : Mem} (hf : font.length = 95 * w.toNat * h.
   · exact H.zero i hi (by omega) (by omega)
   · rw [di]; rw [dl] at hi; exact D.first i hi l
   · rw [di]; rw [dl] at hi; exact D.same i hi
-/-- **the start**: it ends at the head of the loop, as the model begins, or at `stop` -/
-theorem begins (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Loaded F P (w :: h :: font) (fun _ => True) c.mem) :
-    Leads F P Good (fun w' => ((∃ w0, Booted (outside F P) (display F w h font) (devices F sector) w0 ∧ Live F P w0 0 w') ∨ w'.code = behind 215) ∧ w'.seen = []) ⟨prog, c, s, []⟩ := by
+/-- **the start**: it ends at the head of the loop, as the model begins, or at `stop`; there only if the firmware is not `Able` -/
+theorem begins' (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Loaded F P (w :: h :: font) (fun _ => True) c.mem)
+    (st : ¬F.Able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, []⟩)
+    (k : ∀ w0 c, Booted (outside F P) (display F w h font) (devices F sector) w0 → At F P ⟨w0, []⟩ begin1 REC c → Shows F [] s → Leads F P Good Q ⟨behind loop, c, s, []⟩) : Leads F P Good Q ⟨prog, c, s, []⟩ := by
   refine first_calls A L fun c1 K h8 => ?_
-  have st : ∀ s c, Voice F c.mem → Leads F P Good (fun w' => ((∃ w0, Booted (outside F P) (display F w h font) (devices F sector) w0 ∧ Live F P w0 0 w') ∨ w'.code = behind 215) ∧ w'.seen = []) ⟨behind stop, c, s, []⟩ := fun s c v => dead A v fun c s => ⟨.inr rfl, rfl⟩
-  refine list_devices A K h8 (st s) fun c2 r2 R2 => ?_
-  have all : ∀ n i, i + n = F.devs → ∀ c, c.reg 11 = UInt64.ofNat V → Rows F P (w :: h :: font) i c.mem → Leads F P Good (fun w' => ((∃ w0, Booted (outside F P) (display F w h font) (devices F sector) w0 ∧ Live F P w0 0 w') ∨ w'.code = behind 215) ∧ w'.seen = []) ⟨behind 107, c, s, []⟩ := by
+  refine list_devices A K h8 st fun c2 r2 R2 => ?_
+  have all : ∀ n i, i + n = F.devs → ∀ c, c.reg 11 = UInt64.ofNat V → Rows F P (w :: h :: font) i c.mem → Leads F P Good Q ⟨behind 107, c, s, []⟩ := by
     intro n; induction n with
     | zero =>
       intro i e c r R; obtain rfl : i = F.devs := by omega
       have r' : c.reg 11 = 2200961024 := by rw [r]; decide
       have n1 := R.next; have n2 := R.count; nums at n1 n2
       rw [at_107]; apply does; unfold s107; walk [r', n1, n2]
-      refine ⟨by decide +kernel, ask_screen A (by exact r) (by exact R) (st s) fun c4 R4 y1 y2 => last_ok R4 (st s) y1 y2 fun c5 H p e b => .here ⟨.inl ⟨_, booted hf hs D H, rfl, ⟨_, []⟩, begin1, REC, ⟨H.home, fun _ _ => rfl, p, e, Nat.le_refl _, by decide, b⟩, fun Y X b _ _ h => by simp [lit] at h, fun m out g => ⟨m, [], g, by simp [total], rfl⟩⟩, rfl⟩⟩
-    | succ n ih => intro i e c r R; exact one_device A r R (by omega) (st s) fun c' r' R' => ih (i + 1) (by omega) c' r' R'
+      exact ⟨by decide +kernel, ask_screen A (by exact r) (by exact R) st fun c4 R4 y1 y2 => last_ok R4 st y1 y2 fun c5 H p e b => k _ _ (booted hf hs D H) ⟨H.home, fun _ _ => rfl, p, e, Nat.le_refl _, by decide, b⟩ fun Y X b _ _ h => by simp [lit] at h⟩
+    | succ n ih => intro i e c r R; exact one_device A r R (by omega) st fun c' r' R' => ih (i + 1) (by omega) c' r' R'
   exact all F.devs 0 (by omega) c2 r2 R2
+theorem begins (A : F.Apart) {sector w h font c s} (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536) (D : Disks F sector) (L : Loaded F P (w :: h :: font) (fun _ => True) c.mem) :
+    Leads F P Good (fun w' => ((∃ w0, Booted (outside F P) (display F w h font) (devices F sector) w0 ∧ Live F P w0 0 w') ∨ w'.code = behind 215) ∧ w'.seen = []) ⟨prog, c, s, []⟩ :=
+  begins' A hf hs D L (fun _ c v => dead A v fun c s => ⟨.inr rfl, rfl⟩) fun w0 c B T Sh => .here ⟨.inl ⟨w0, B, rfl, ⟨w0, []⟩, begin1, REC, T, Sh, fun m out g => ⟨m, [], g, by simp [total], rfl⟩⟩, rfl⟩
 end Asm

@@ -85,8 +85,8 @@ theorem lines_ok (A' : F.Apart) {s r p a z y n t} (hz : z ≤ 4 * F.step) (hy : 
     · nums; rw [ld_same, ← hw4]; apply UInt64.toNat_inj.1; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp; omega
     · rw [e2]; refine drew_next D hz _ (slice_len ..) fun X hX => ?_
       rw [slice_get _ _ _ _ hX, Nat.add_assoc]; exact hM _ (by omega)
-theorem draw_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩) (D : Shows F s.drawn sc)
-    (k : nat4 (r.take 16) 12 % 256 = 6 → nat4 (r.take 16) 0 + nat4 (r.take 16) 8 * (nat4 (r.take 16) 12 / 256) ≤ Base.size → ∀ c' sc',
+theorem draw_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ¬(nat4 (r.take 16) 12 % 256 = 6 ∧ nat4 (r.take 16) 0 + nat4 (r.take 16) 8 * (nat4 (r.take 16) 12 / 256) ≤ Base.size ∧ nat4 (r.take 16) 12 / 256 ≤ 4 * F.step ∧ nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ F.high) → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩) (D : Shows F s.drawn sc)
+    (k : nat4 (r.take 16) 12 % 256 = 6 ∧ nat4 (r.take 16) 0 + nat4 (r.take 16) 8 * (nat4 (r.take 16) 12 / 256) ≤ Base.size ∧ nat4 (r.take 16) 12 / 256 ≤ 4 * F.step ∧ nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ F.high → ∀ c' sc',
       let s' := { s with drawn := (nat4 (r.take 16) 12 / 256, nat4 (r.take 16) 4, slice s.mem (nat4 (r.take 16) 0) (nat4 (r.take 16) 8 * (nat4 (r.take 16) 12 / 256))) :: s.drawn }
       At F P s' (r.drop 16) (p + 16) c' → Shows F s'.drawn sc' → Leads F P Good Q ⟨behind loop, c', sc', t⟩) :
     Leads F P Good Q ⟨drawCode, c, sc, t⟩ := by
@@ -113,9 +113,9 @@ theorem draw_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c,
   generalize UInt64.ofNat F.high = high at *
   rw [at_draw]; apply does; unfold draw1; walk [o, h120, h128, k6']
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, az, mz, bn, kz, hw, hh, UInt64.reduceToNat]
-  refine ⟨fun c6 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun q1 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun q2 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun q3 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun q4 => ?_⟩⟩⟩⟩, fun _ => ⟨by decide +kernel, hs _ V'⟩⟩
+  refine ⟨fun c6 => ⟨fun z => ⟨by decide +kernel, hs (by rw [hq]; simp only [Base.size]; omega) _ V'⟩, fun q1 => ⟨fun z => ⟨by decide +kernel, hs (by rw [hq]; simp only [Base.size]; omega) _ V'⟩, fun q2 => ⟨fun z => ⟨by decide +kernel, hs (by omega) _ V'⟩, fun q3 => ⟨fun z => ⟨by decide +kernel, hs (by omega) _ V'⟩, fun q4 => ?_⟩⟩⟩⟩, fun z => ⟨by decide +kernel, hs (fun y => z y.1) _ V'⟩⟩
   have hc := T.home.screen; have hd := V'.add; nums at hc hd
-  replace k := k c6 (by rw [hq]; simp only [Base.size]; omega)
+  replace k := k ⟨c6, by rw [hq]; simp only [Base.size]; omega, by omega, by omega⟩
   apply does; unfold draw2; walk [o, h120, hc, hd]
   refine lines_ok A' (s := s) (z := K / 256) (y := B) (n := N) (a := Code.W + A) (by omega) q4 (by omega) (by rw [hq]; simp only [Base.size]; omega) (sc0 := sc) (M := fun i => s.mem (A + i)) (fun c' sc' T2 D2 => k c' sc' ⟨T2.home, T2.mem, T2.ptr, T2.stop, T2.lo, T2.hi, T2.recs⟩ (drew_all D2 D)) N
     0 _ _ (by omega) (by omega) (T.other fun i hi => ?_) (fun i hi => ?_) (by exact o) ⟨?_, ?_, ?_, ?_⟩ (fun Y X _ => by rw [if_neg (by omega)])

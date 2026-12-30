@@ -62,7 +62,7 @@ theorem dirs_look {O L M st cmd lim n s c v C out k room p todo done ca} (K : L.
   have tp : slice s.mem TOD p.length = p := by
     have h := W.todo; rw [ne] at h; have h2 := congrArg (List.take p.length) h
     rw [slice_take _ _ _ _ (by simp)] at h2; rw [h2]; simp
-  obtain ⟨H1, m1, hm1, g1⟩ := run_more (d := s.drawn) R.short (.cp 0x1A00000 0x1310000 (UInt64.ofNat p.length)) [] H ⟨⟨.inl (by rw [lP]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lD, lP, a1]; simp only [TOD, PTH, size] at *; omega⟩, trivial⟩ hr
+  obtain ⟨H1, m1, hm1, g1⟩ := run_more (d := s.drawn) R.short (.cp 0x1A00000 0x1310000 (UInt64.ofNat p.length)) [] H ⟨⟨.inl (by rw [lP]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lD, lP, a1]; simp only [TOD, PTH, size] at *; omega⟩, trivial⟩ hr
   have ef : effect O (s.mem, c) [.cp 0x1A00000 0x1310000 (UInt64.ofNat p.length)] = (write s.mem PTH p, c) := by simp only [effect, Act.on, lD, lP, a1, tp]
   rw [ef] at H1 g1; dsimp only at H1 g1
   have g1 : Comes O m1 ⟨write s.mem PTH p, s.drawn⟩ (Drive.look (seen c v) (UInt64.ofNat p.length) 2 500000 0x1800000 []) out := g1
@@ -146,7 +146,7 @@ theorem goOn_ok {O n s c v out} (R : Ours O) (a b done : List UInt8) (H : Holds 
   have E3 : slice w3 (EV + 1) (done ++ b).length = done ++ b := by
     rw [← hw, slice_other _ _ _ _ _ (.inr (by rw [wl]; decide)), List.length_append, slice_append, slice_write, slice_other _ _ _ _ _ (.inl (by omega)), slice_other _ _ _ _ _ (.inl (by simp only [EV, TOD]; omega)), hd]
   have fine : ∀ l, allFine O (w3, set c 28 (UInt64.ofNat (done ++ b).length)) l → allFine O (s.mem, c) (.cp 0x200000 0x1A00000 (UInt64.ofNat a.length) :: .cp (0x200000 + UInt64.ofNat a.length + 1) (0x1500000 + 1 + c 28) (UInt64.ofNat b.length) :: .ce 28 (UInt64.ofNat (done ++ b).length) :: l) := fun l hl =>
-    ⟨⟨.inl (by rw [lD]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, lD, a1]; simp only [OUT, TOD, size] at *; omega⟩, ⟨.inl (by rw [p2]; simp only [CELLS, EV]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [p1, p2, b1]; simp only [OUT, EV, size] at *; omega⟩, ⟨by show UInt64.toNat 28 < 48; decide, trivial⟩, by have := e3 []; simp only [effect] at this; rw [this]; exact hl⟩
+    ⟨⟨.inl (by rw [lD]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lO, lD, a1]; simp only [OUT, TOD, size] at *; omega⟩, ⟨.inl (by rw [p2]; simp only [CELLS, EV]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [p1, p2, b1]; simp only [OUT, EV, size] at *; omega⟩, ⟨by show UInt64.toNat 28 < 48; decide, trivial⟩, by have := e3 []; simp only [effect] at this; rw [this]; exact hl⟩
   by_cases z : a.length = 0
   · rw [if_pos z] at hr; simp only [if_pos z]
     have hr : Comes O n s (bytes [.cp 0x200000 0x1A00000 (UInt64.ofNat a.length), .cp (0x200000 + UInt64.ofNat a.length + 1) (0x1500000 + 1 + c 28) (UInt64.ofNat b.length), .ce 28 (UInt64.ofNat (done ++ b).length)] ++

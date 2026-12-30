@@ -85,6 +85,7 @@ structure Steady (O : Outside) (M : Machine) : Prop where
   few : M.vols.length ≤ 255
   sound : ∀ D ∈ M.vols, Path.Sound D
   long : ∀ d s n l, O.fetch d s n = some l → l.length = n
+  there : ∀ v < min 254 M.vols.length, ∀ D, M.vols[v]? = some D → Volumes.refused D = none → low (M.dev v) < O.devs
   same : ∀ v < min 254 M.vols.length, ∀ D, M.vols[v]? = some D → Volumes.refused D = none → ∀ s n l, O.fetch (low (M.dev v)) s (n * 512) = some l → l = (List.range' s n).flatMap D.sector
 /-- while the disk is read for command `cmd`, on volume `v`; `st`: the state of `step`; `C`: the kept sectors -/
 structure Reads (L : Look) (M : Machine) (d : List (Nat × Nat × List UInt8)) (st : List UInt8) (cmd lim : UInt64) (v : Nat) (C : Cache) (w : Mem) (c : Cells) : Prop where
@@ -135,7 +136,7 @@ structure Asked (r : Option (List UInt8)) (q : List UInt8) (p k t c' : UInt64) (
   tables : c 22 = t
   prog : c 23 = p
   que : slice w QUE q.length = q
-theorem ask_ok {O n s c x out q} (R : Ours O) (p k t ca : UInt64) (hp : low p ≠ 15) (H : Holds s.mem c) (S : Sees x c) (hq : slice s.mem QUE q.length = q) (hl : q.length < 2097152) (hr : Comes O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) out) :
+theorem ask_ok {O n s c x out q} (R : Ours O) (p k t ca : UInt64) (hp : low p ≠ 15) (hp' : low p < 23) (H : Holds s.mem c) (S : Sees x c) (hq : slice s.mem QUE q.length = q) (hl : q.length < 2097152) (hr : Comes O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) out) :
     if c 11 < ca ∨ 1048576 < q.length then Comes O n s (Drive.fail x ca []) out else
       ∃ m < n, ∃ s1 c1, Goes O m out s1 c1 (slice s1.mem OUT 8) ∧ s1.drawn = s.drawn ∧ Asked (O.program (low p) q) q p (k + 1) t (ca + k * k + 90 * t * k) s1.mem c1 ∧ (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → s1.mem i = s.mem i) ∧
         (∀ i, i ∉ [0, 1, 4, 10, 20, 21, 22, 23] → c1 i = c i) := by
@@ -154,7 +155,7 @@ theorem ask_ok {O n s c x out q} (R : Ours O) (p k t ca : UInt64) (hp : low p �
   have lQ : low 0x1600000 = QUE := rfl
   have lq : low (UInt64.ofNat q.length) = q.length := by rw [low_of _ (by omega), nq]
   have fine : allFine O (s.mem, c) [.ce 10 cb, .ce 22 t, .ce 21 (k + 1), .ce 20 (UInt64.ofNat q.length), .ce 23 p, .cp 0x1600000 0 (UInt64.ofNat q.length), .prog p (UInt64.ofNat q.length)] :=
-    ⟨⟨by show UInt64.toNat 10 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 22 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 21 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 20 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 23 < 48; decide, trivial⟩, ⟨.inr (by rw [l0, lq]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lQ, l0, lq]; simp only [QUE, size]; omega⟩, ⟨hp, by show low _ ≤ _; rw [lq]; omega⟩, trivial⟩
+    ⟨⟨by show UInt64.toNat 10 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 22 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 21 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 20 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 23 < 48; decide, trivial⟩, ⟨.inr (by rw [l0, lq]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lQ, l0, lq]; simp only [QUE, size]; omega⟩, ⟨⟨hp, hp'⟩, by show low _ ≤ _; rw [lq]; omega⟩, trivial⟩
   obtain ⟨m, hm, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R _ H fine x 12 0x200000 8 (by decide) (by decide) (.inr (by decide)) (.inr (.inl (by decide))) hr
   generalize hw5 : write (write (write (write (write s.mem (CELLS + 80) (word cb)) (CELLS + 176) (word t)) (CELLS + 168) (word (k + 1))) (CELLS + 160) (word (UInt64.ofNat q.length))) (CELLS + 184) (word p) = w5
   generalize hc5 : set (set (set (set (set c 10 cb) 22 t) 21 (k + 1)) 20 (UInt64.ofNat q.length)) 23 p = c5
@@ -214,7 +215,7 @@ theorem more_ok {O n s c x out q} (R : Ours O) (sn ca : UInt64) (hs : sn.toNat <
   have l3 : low (Drive.cAC x sn + 16) = CACHE + 1024 * (sn.toNat % 4096) + 16 := by rw [low_of _ (by rw [p3]; simp only [CACHE]; omega), p3]
   have l4 : low 512 = 512 := rfl
   have fine : allFine O (s.mem, c) [.pk (0x1600000 + UInt64.ofNat q.length) (Drive.rev x sn), .cp (Drive.cAC x sn + 16) (0x1600000 + UInt64.ofNat q.length + 4) 512] :=
-    ⟨⟨.inl (by rw [l1]; simp only [CELLS, QUE]; omega), by show low _ + 8 ≤ _; rw [l1]; simp only [QUE, size]; omega⟩, ⟨.inl (by rw [l2]; simp only [CELLS, QUE]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [l2, l3, l4]; simp only [QUE, CACHE, size]; omega⟩, trivial⟩
+    ⟨⟨.inl (by rw [l1]; simp only [CELLS, QUE]; omega), by show low _ + 8 ≤ _; rw [l1]; simp only [QUE, size]; omega⟩, ⟨.inl (by rw [l2]; simp only [CELLS, QUE]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [l2, l3, l4]; simp only [QUE, CACHE, size]; omega⟩, trivial⟩
   obtain ⟨h1, m, hm, hr⟩ := run_more (d := s.drawn) R.short _ _ H fine hr
   obtain ⟨tl, t1, t2⟩ := rev_size x sn hs
   have wl : (word (Drive.rev x sn)).length = 8 := word_len _
@@ -335,7 +336,7 @@ theorem sect_ok {O L M st cmd lim v n out s c p k t ca q C} (K : L.Ok) (R : Ours
   have b8 : CELLS + 384 ≤ B + 8 := by simp only [CELLS]; omega
   have b16 : CELLS + 384 ≤ B + 16 := by simp only [CELLS]; omega
   have fine : allFine O (s.mem, c) [.pk cs mk, .pk (cs + 8) sn, .load (M.dev v) sn 512, .cp 0x1320000 (cs + 16) 512] :=
-    ⟨⟨.inl (lb ▸ b0), by show low _ + 8 ≤ _; rw [lb]; simp only [size]; omega⟩, ⟨.inl (lb8 ▸ b8), by show low _ + 8 ≤ _; rw [lb8]; simp only [size]; omega⟩, ⟨fun l hl => T.long _ _ _ l hl, by show low 512 ≤ _; decide⟩, ⟨.inl (lb16 ▸ b16), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lb16, low_512, low_sec]; simp only [SEC, size]; omega⟩, trivial⟩
+    ⟨⟨.inl (lb ▸ b0), by show low _ + 8 ≤ _; rw [lb]; simp only [size]; omega⟩, ⟨.inl (lb8 ▸ b8), by show low _ + 8 ≤ _; rw [lb8]; simp only [size]; omega⟩, ⟨⟨fun l hl => T.long _ _ _ l hl, T.there v hvv D hD hrf⟩, by show low 512 ≤ _; decide⟩, ⟨.inl (lb16 ▸ b16), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lb16, low_512, low_sec]; simp only [SEC, size]; omega⟩, trivial⟩
   obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R _ H fine _ 21 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
   have ls : low sn = sn.toNat := low_of sn hs
   have r4 : s1.drawn = s.drawn := r4
@@ -411,15 +412,16 @@ theorem rounds_ok {O L M st cmd lim v out p} (K : L.Ok) (R : Ours O) (T : Steady
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (hp : p = 8 ∨ p = 10) (f : Nat) : ∀ {n s c x q k t ca C}, Holds s.mem c → Reads L M s.drawn st cmd lim v C s.mem c → Sees x c → c 2 = 0 → slice s.mem QUE q.length = q → q.length < 2097152 → 1048576 < q.length + 516 * f →
       Comes O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) out → Rounded O L M st cmd lim v n out s c (rounds O M lim v p f q k t ca C) := by
   have hp15 : low p ≠ 15 := by rcases hp with rfl | rfl <;> decide
+  have hp23 : low p < 23 := by rcases hp with rfl | rfl <;> decide
   induction f with
   | zero =>
     intro n s c x q k t ca C H Rd S h2 hq hl hf hr
-    have := ask_ok R p k t ca hp15 H S hq hl hr
+    have := ask_ok R p k t ca hp15 hp23 H S hq hl hr
     rw [if_pos (.inr (by omega))] at this
     exact ⟨n, Int.le_refl _, s, c, rfl, H, Rd, Within.refl _ _, x, S, this⟩
   | succ f ih =>
     intro n s c x q k t ca C H Rd S h2 hq hl hf hr
-    have := ask_ok R p k t ca hp15 H S hq hl hr
+    have := ask_ok R p k t ca hp15 hp23 H S hq hl hr
     rw [Rd.most] at this
     unfold rounds
     by_cases w : lim < ca ∨ 1048576 < q.length

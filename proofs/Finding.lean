@@ -29,7 +29,7 @@ def s106 : List Ins := List.flatten [vars, [.num 0 0, .st 11 152 0, .lab 107]]
 theorem at_104 : behind 104 = s104 ++ ([.lab 105] ++ behind 105) := by decide +kernel
 theorem at_105 : behind 105 = s105 ++ ([.lab 106] ++ behind 106) := by decide +kernel
 theorem at_106 : behind 106 = s106 ++ behind 107 := by decide +kernel
-theorem list_devices (A : F.Apart) {font c s t} (K : Knows F P font (fun _ => True) c.mem) (h8 : ld8 c.mem (V + 8456) = F.w8 (F.output + 8)) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩)
+theorem list_devices (A : F.Apart) {font c s t} (K : Knows F P font (fun _ => True) c.mem) (h8 : ld8 c.mem (V + 8456) = F.w8 (F.output + 8)) (hs : ¬F.Able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩)
     (k : ∀ c', c'.reg 11 = UInt64.ofNat V → Rows F P font 0 c'.mem → Leads F P Good Q ⟨behind 107, c', s, t⟩) : Leads F P Good Q ⟨behind 104, c, s, t⟩ := by
   have g := K.load.gate; have a := K.load.add; have d := ld_look K.boot 312 (by decide)
   nums at g a h8; replace d : ld8 c.mem 2200965432 = F.fn 312 := d
@@ -39,6 +39,7 @@ theorem list_devices (A : F.Apart) {font c s t} (K : Knows F P font (fun _ => Tr
   have y1 : ld8 (write c.mem 2200961104 (word (F.w8 (F.output + 8)))) 2200961104 = F.w8 (F.output + 8) := ld_same ..
   refine call 105 rfl rfl (by decide +kernel) no (.devs (V + 136) (V + 144) rfl rfl (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K1.load.disks rfl (by show (2200961160 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by show (2200961168 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) rfl (by decide)) fun c1 s1 R => ?_
   obtain ⟨m1, e, R1⟩ := R.devs (V + 136) (V + 144) rfl rfl (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K1.load.disks rfl (by show (2200961160 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by show (2200961168 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) rfl (by decide)
+  have ok : F.able → c1.reg 0 = 0 := fun y => R.able y (.devs (V + 136) (V + 144) rfl rfl (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K1.load.disks rfl (by show (2200961160 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by show (2200961168 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) rfl (by decide)) (.inl rfl)
   subst e; unfold But at m1; nums at m1 R1
   have K2 : Knows F P font (fun _ => True) c1.mem := K1.but 0 0 (by decide) (fun x _ => ⟨trivial, by omega⟩) fun i h _ => m1 i (by nums at h; omega)
   have y2 : ld8 c1.mem 2200961104 = F.w8 (F.output + 8) := by rw [← y1]; exact ld_congr fun i _ i2 => m1 i (by omega)
@@ -46,12 +47,12 @@ theorem list_devices (A : F.Apart) {font c s t} (K : Knows F P font (fun _ => Tr
   have g := K2.load.gate; have a := K2.load.add; have cp := K2.load.copy; nums at g a cp
   rw [at_105]; apply does; unfold s105
   by_cases z : c1.reg 0 = 0
-  case neg => walk [z]; exact ⟨by decide +kernel, hs _ V2⟩
+  case neg => walk [z]; exact ⟨by decide +kernel, hs (fun y => z (ok y.1)) _ V2⟩
   obtain ⟨r1, lt, r2⟩ := R1 z
   have dn : (UInt64.ofNat F.devs).toNat = F.devs := by simp; omega
   walk [z, g, a, cp, r1, r2]
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, dn, UInt64.reduceToNat]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ V2⟩, fun few => ?_⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (fun y => by have := y.2.1; omega) _ V2⟩, fun few => ?_⟩
   have n8 : UInt64.ofNat F.devs <<< 3 = UInt64.ofNat (8 * F.devs) := by apply UInt64.toNat_inj.1; rw [UInt64.toNat_shiftLeft, dn]; simp [Nat.shiftLeft_eq]; omega
   have no : F.copy ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
   refine call 106 rfl rfl (by decide +kernel) no (.look HANDLES (8 * F.devs) rfl (by show (2201026560 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) n8 (.inl (by show (F.list, _) ∈ _; simp)) (by unfold canWrite; nums; omega)) fun c3 s3 R => ?_

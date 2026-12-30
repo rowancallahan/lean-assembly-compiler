@@ -72,8 +72,11 @@ theorem run_nxt {O n s c out} (hO : Right O) (h : Holds s.mem c) (x : List UInt8
   simp only [Drive.nxt, Drive.run, ce_eq, cp_eq, rcd_eq, List.nil_append, List.append_assoc] at hr
   obtain ⟨k1, l1, s1, h1, e1, d1, _, hr⟩ := run_ce h 4 f (by decide) hr
   have a4 : a.toNat < 4294967296 := by simp only [size] at ha; omega
-  have hr := run_cp (by show CELLS + 384 ≤ size; decide) (by decide) hr
-  have hr := run_cp (by rw [low_of a a4, low_of z (by omega)]; exact ha) (by rw [low_of z (by omega), show low 384 = 384 from rfl]; simp only [size]; omega) hr
+  have hr := run_cp (by show CELLS + 384 ≤ size; decide) (by decide) (.inr (by show 0 + 384 ≤ CELLS; decide)) hr
+  have hr := run_cp (by rw [low_of a a4, low_of z (by omega)]; exact ha) (by rw [low_of z (by omega), show low 384 = 384 from rfl]; simp only [size]; omega) (by
+    rw [low_of a a4, low_of z (by omega), show low 384 = 384 from rfl]; rcases haz with q | q
+    · rw [q]; show a.toNat + 0 ≤ 384 ∨ 384 + 0 ≤ a.toNat; omega
+    · omega) hr
   rw [← List.append_nil (Base.rcd 3 15 (384 + z) 0)] at hr
   have z1 : low (384 + z) = 384 + z.toNat := by unfold low; rw [UInt64.toNat_add]; simp; omega
   rw [show low (Drive.cEL x) = CELLS from rfl, show low 0 = 0 from rfl, show low 384 = 384 from rfl, low_of a a4, low_of z (by omega), holds_bytes h1] at hr
@@ -131,9 +134,9 @@ theorem after_holds {w c} (h : Holds w c) (r : Option (List UInt8)) (hr : ∀ l,
     · exact ((Kept.low _ _ _ (by simp [OUT]; omega)).trans (Kept.cell _ 0 _ (by decide))).trans (Kept.cell _ 1 _ (by decide))
     · intro l' q; cases q
       rw [slice_other _ _ _ _ _ (.inl (by simp [OUT, CELLS]; omega)), slice_other _ _ _ _ _ (.inl (by simp [OUT, CELLS]; omega)), slice_write]
-theorem run_prog {O n s c out r} (hS : Short O) (h : Holds s.mem c) (a b : UInt64) (ha : low a ≠ 15) (hb : low b ≤ 1048576) (hr : Comes O n s (Base.rcd 3 a b 0 ++ r) out) :
+theorem run_prog {O n s c out r} (hS : Short O) (h : Holds s.mem c) (a b : UInt64) (ha : low a ≠ 15) (h23 : low a < 23) (hb : low b ≤ 1048576) (hr : Comes O n s (Base.rcd 3 a b 0 ++ r) out) :
     ∃ k < n, ∃ s', (let o := O.program (low a) (slice s.mem 0 (low b)); Holds s'.mem (ran c o) ∧ ∀ l, o = some l → slice s'.mem OUT l.length = l) ∧ Kept 4194304 s.mem s'.mem ∧ s'.drawn = s.drawn ∧ Comes O k s' r out := by
-  have hr := run_run ha hb hr
+  have hr := run_run ha h23 hb hr
   obtain ⟨a1, a2, a3⟩ := after_holds h (O.program (low a) (slice s.mem 0 (low b))) (fun l q => hS _ _ _ q)
   exact ⟨n - 1, by omega, { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) }, ⟨a1, a3⟩, a2, rfl, hr⟩
 /-! ## `step` is called with its event and its state -/
@@ -181,8 +184,8 @@ theorem run_step {O n s c out} (hO : Right O) (hS : Short O) (h : Holds s.mem c)
   rw [hn] at hr
   have le := low_of e (by omega); have lz := low_of z (by omega); have l4 := low_of (4 + e) (by omega)
   have hr := run_pk (by decide) hr
-  have hr := run_cp (by rw [le, show low (Drive.eVE x) = EV from rfl]; simp only [EV, size]; omega) (by rw [le, show low 4 = 4 from rfl]; simp only [size]; omega) hr
-  have hr := run_cp (by rw [lz, show low (Drive.sTA x) = ST from rfl]; simp only [ST, size]; omega) (by rw [lz, l4, h4]; simp only [size]; omega) hr
+  have hr := run_cp (by rw [le, show low (Drive.eVE x) = EV from rfl]; simp only [EV, size]; omega) (by rw [le, show low 4 = 4 from rfl]; simp only [size]; omega) (.inr (by rw [le, show low 4 = 4 from rfl, show low (Drive.eVE x) = EV from rfl]; simp only [EV]; omega)) hr
+  have hr := run_cp (by rw [lz, show low (Drive.sTA x) = ST from rfl]; simp only [ST, size]; omega) (by rw [lz, l4, h4]; simp only [size]; omega) (.inr (by rw [lz, l4, h4, show low (Drive.sTA x) = ST from rfl]; simp only [ST]; omega)) hr
   rw [show low 0 = 0 from rfl, show low (Drive.eVE x) = EV from rfl, show low 4 = 4 from rfl, show low (Drive.sTA x) = ST from rfl, low_of e (by omega), low_of z (by omega), low_of (4 + e) (by omega), h4] at hr
   dsimp only at hr
   obtain ⟨t, t1, t2⟩ := rev_size x e (by omega)
@@ -204,7 +207,7 @@ theorem run_step {O n s c out} (hO : Right O) (hS : Short O) (h : Holds s.mem c)
     have b1 := slice_other (write (write s.mem 0 (size4 e.toNat ++ t)) 4 (slice s.mem EV e.toNat)) (4 + e.toNat) 0 4 (slice s.mem ST z.toNat) (.inl (by omega))
     have b0 := slice_other (write s.mem 0 (size4 e.toNat ++ t)) 4 0 4 (slice s.mem EV e.toNat) (.inl (by omega))
     rw [a3, b2, a2, b1, b0, a1]; simp [size4]
-  obtain ⟨k4, l4, s4, ⟨p1, p2⟩, p3, p4, hr⟩ := run_prog hS H 0 (4 + e + z) (by decide) (by rw [lb]; exact hb) hr
+  obtain ⟨k4, l4, s4, ⟨p1, p2⟩, p3, p4, hr⟩ := run_prog hS H 0 (4 + e + z) (by decide) (by decide) (by rw [lb]; exact hb) hr
   dsimp only at p1 p2; rw [show low 0 = 0 from rfl, low_of (4 + e + z) (by omega), hs, inp] at p1 p2
   obtain ⟨k5, l5, s5, g1, g2, g3⟩ := run_nxt hO p1 x 4 0x200000 300 (by decide) (by decide) (.inr (by decide)) (.inr (.inl (by decide))) hr
   have o1 : ∀ m, m ≤ 2097152 → slice s5.mem OUT m = slice s4.mem OUT m := fun m hm => g2 _ _ (by decide) (.inl (by simp [OUT, CELLS]; omega))

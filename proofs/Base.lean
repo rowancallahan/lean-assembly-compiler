@@ -7,10 +7,11 @@ abbrev Mem := Nat → UInt8
 def size : Nat := 33554432
 def slice (w : Mem) (a n : Nat) : List UInt8 := (List.range n).map fun i => w (a + i)
 def write (w : Mem) (a : Nat) (l : List UInt8) : Mem := fun i => if a ≤ i ∧ i < a + l.length then l.getD (i - a) 0 else w i
-/-- what lies outside: the programs, which give an output or give up; the devices, which give the bytes from a sector on, or fail -/
+/-- what lies outside: the programs, which give an output or give up; the devices, which give the bytes from a sector on, or fail; how many devices there are; the screen: the bytes of a line, and how many lines -/
 structure Outside where
   program : Nat → List UInt8 → Option (List UInt8)
   fetch : Nat → Nat → Nat → Option (List UInt8)
+  (devs wide high : Nat)
 /-- the memory, and what was drawn: the newest first: bytes in a line, the first line, the bytes -/
 structure State where
   mem : Mem
@@ -26,22 +27,23 @@ def nat8 (l : List UInt8) : Nat := nat4 l 0 + 4294967296 * nat4 l 4
 /-- one record -/
 def obey (O : Outside) (s : State) (r : List UInt8) : Next :=
   let a := nat4 r 0; let b := nat4 r 4; let c := nat4 r 8; let k := nat4 r 12
-  if k = 1 then if a + c ≤ size ∧ b + c ≤ size then .go { s with mem := write s.mem b (slice s.mem a c) } else .stop
+  if r.length < 16 then .stop
+  else if k = 1 then if (a + c ≤ size ∧ b + c ≤ size) ∧ (a + c ≤ b ∨ b + c ≤ a) then .go { s with mem := write s.mem b (slice s.mem a c) } else .stop
   else if k = 2 then if a + 8 ≤ size then .go { s with mem := write s.mem a ((r.drop 4).take 8) } else .stop
   else if k = 3 then
-    if b ≤ 1048576 then
+    if b ≤ 1048576 ∧ a < 23 then
       if a = 15 then match O.program 15 (slice s.mem 0 b) with | some (x :: l) => .again s (x :: l) | _ => .stop
       else match O.program a (slice s.mem 0 b) with
         | none => .go { s with mem := cell (cell s.mem 0 1) 1 0 }
         | some l => .go { s with mem := cell (cell (write s.mem OUT l) 0 0) 1 l.length }
     else .stop
   else if k = 4 then
-    if c ≤ 65536 then match O.fetch a b c with
+    if c ≤ 65536 ∧ a < O.devs then match O.fetch a b c with
       | none => .go { s with mem := cell s.mem 2 ((nat8 (slice s.mem (CELLS + 16) 8) + 1) % 2 ^ 64) }
       | some l => .go { s with mem := write s.mem SEC l }
     else .stop
   else if k = 5 then .key s
-  else if k % 256 = 6 ∧ a + c * (k / 256) ≤ size then .go { s with drawn := (k / 256, b, slice s.mem a (c * (k / 256))) :: s.drawn }
+  else if k % 256 = 6 ∧ (a + c * (k / 256) ≤ size ∧ k / 256 ≤ O.wide ∧ b + c ≤ O.high) then .go { s with drawn := (k / 256, b, slice s.mem a (c * (k / 256))) :: s.drawn }
   else .stop
 /-- record after record. Where it ends: it waits for a key, with these records still to come; or it stops -/
 def obeys (O : Outside) : Nat → State → List UInt8 → Option (State × List UInt8)
@@ -117,11 +119,11 @@ theorem Comes.waits {O n s s' r out} (h : Comes O n s r out) (e : obey O s (r.ta
   cases out with
   | none => have := h 1; simp [obeys, e] at this
   | some o => obtain ⟨k, rfl, h⟩ := h; cases k <;> simp [obeys, e] at h; rw [h]
-theorem run_cp {O n s a b c r out} (h1 : low a + low c ≤ size) (h2 : low b + low c ≤ size) (h : Comes O n s (rcd 1 a b c ++ r) out) :
+theorem run_cp {O n s a b c r out} (h1 : low a + low c ≤ size) (h2 : low b + low c ≤ size) (h3 : low a + low c ≤ low b ∨ low b + low c ≤ low a) (h : Comes O n s (rcd 1 a b c ++ r) out) :
     Comes O (n - 1) { s with mem := write s.mem (low b) (slice s.mem (low a) (low c)) } r out := by
   obtain ⟨n1, n2, n3, n4⟩ := rcd_nat 1 a b c
   refine h.next fun k => ?_
-  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n3, n4, if_pos (by decide), if_pos ⟨h1, h2⟩]
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n3, n4, if_neg (by rw [rcd_len]; decide), if_pos (by decide), if_pos ⟨⟨h1, h2⟩, h3⟩]
 /-- the 8 bytes of a number, the low one first -/
 def word (a : UInt64) : List UInt8 := four a ++ four (a >>> 32)
 theorem word_len (a : UInt64) : (word a).length = 8 := rfl
@@ -129,22 +131,22 @@ theorem run_pk {O n s a v r out} (h1 : low a + 8 ≤ size) (h : Comes O n s (rcd
     Comes O (n - 1) { s with mem := write s.mem (low a) (word v) } r out := by
   obtain ⟨n1, _, _, n4⟩ := rcd_nat 2 a v (v >>> 32)
   refine h.next fun k => ?_
-  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n4, if_neg (by decide), if_pos (by decide), show ((rcd 2 a v (v >>> 32)).drop 4).take 8 = word v from rfl, if_pos h1]
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n4, if_neg (by rw [rcd_len]; decide), if_neg (by decide), if_pos (by decide), show ((rcd 2 a v (v >>> 32)).drop 4).take 8 = word v from rfl, if_pos h1]
 /-- the next answer of `drive` -/
 theorem run_drive {O n s b r l out} (h1 : low b ≤ 1048576) (p : O.program 15 (slice s.mem 0 (low b)) = some l) (hl : l ≠ []) (h : Comes O n s (rcd 3 15 b 0 ++ r) out) : Comes O (n - 1) s l out := by
   obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 15 b 0
   refine h.next fun k => ?_
-  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos h1, if_pos (by decide), p]; cases l with | nil => exact absurd rfl hl | cons x l => rfl
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by rw [rcd_len]; decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos ⟨h1, by decide⟩, if_pos (by decide), p]; cases l with | nil => exact absurd rfl hl | cons x l => rfl
 /-- what a program leaves: the cells 0, it gave up, and 1, how long its output is; and the output -/
 def after (w : Mem) : Option (List UInt8) → Mem | none => cell (cell w 0 1) 1 0 | some l => cell (cell (write w OUT l) 0 0) 1 l.length
-theorem run_run {O n s a b r out} (ha : low a ≠ 15) (h1 : low b ≤ 1048576) (h : Comes O n s (rcd 3 a b 0 ++ r) out) :
+theorem run_run {O n s a b r out} (ha : low a ≠ 15) (h23 : low a < 23) (h1 : low b ≤ 1048576) (h : Comes O n s (rcd 3 a b 0 ++ r) out) :
     Comes O (n - 1) { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) } r out := by
   obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 a b 0
   refine h.next fun k => ?_
-  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos h1, if_neg ha]; cases p : O.program (low a) (slice s.mem 0 (low b)) <;> rfl
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by rw [rcd_len]; decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos ⟨h1, h23⟩, if_neg ha]; cases p : O.program (low a) (slice s.mem 0 (low b)) <;> rfl
 theorem run_key {O n s r out} (h : Comes O n s (rcd 5 0 0 0 ++ r) out) : out = some (s, r) := by
-  have := h.waits (s' := s) (by rw [(take_rcd ..).1]; simp [obey, rcd_nat]); rw [this, (take_rcd ..).2]
-theorem run_halt {O n s r out} (h : Comes O n s (rcd 7 0 0 0 ++ r) out) : out = none := h.stops (by rw [(take_rcd ..).1]; simp [obey, rcd_nat])
+  have := h.waits (s' := s) (by rw [(take_rcd ..).1]; simp [obey, rcd_nat, rcd_len]); rw [this, (take_rcd ..).2]
+theorem run_halt {O n s r out} (h : Comes O n s (rcd 7 0 0 0 ++ r) out) : out = none := h.stops (by rw [(take_rcd ..).1]; simp [obey, rcd_nat, rcd_len])
 theorem word_nat (a : UInt64) : nat8 (word a) = a.toNat := by
   have h0 := four_nat a [] (four (a >>> 32)) 0 rfl; have h4 := four_nat (a >>> 32) (four a) [] 4 rfl
   simp only [List.nil_append, List.append_nil] at h0 h4

@@ -170,6 +170,37 @@ theorem code_stays {F : Firm} {n : Nat} {a b : Real} (S : Steps F n a b) : b.cpu
   induction S with
   | none => rfl
   | more x _ ih => rw [ih]; cases x with | instr e => exact runs_code (runs_one e) | gate _ G => exact G.code
+/-- **It goes on.** With a firmware that is `Able` (the three questions of the start are answered without an error; 1 to 4000 disks; the screen not over the base's bounds) and a screen that `Suits` (the condition of `Drive.screen`): from every state that the machine can come to, however many steps that took, it comes to its next wait for a key and back from it, after finitely many steps, whatever the firmware answers as `Gate` allows. `Goes` is an inductive definition, so there is no endless way around it. That each call comes back is in `Goes`: it speaks of what is after the answer. (For the first 2 ^ 44 keys) -/
+theorem goes_on {F sector w h font ps src comp s a k r} (A : Assumed F sector w h font ps src comp s) (able : F.Able) (U : Suits (display F w h font)) (S : Steps F k ⟨s, a, []⟩ r) (few : r.seen.length < 2 ^ 44) :
+    Goes F (fun _ => True) (fun r' => r'.seen.length = r.seen.length + 1) r :=
+  have B := begin_of A.fits A.made A.same A.entered
+  (keys_come (n := r.seen.length + 1) A.apart A.disks B A.meant A.letters A.fits.small able U few).after B.gate rfl S (Nat.lt_succ_self _)
+/-- **so it never stops by itself**: it is not at the STOP of the base, a jump to itself behind the word STOP (label 215) -/
+theorem never_stops {F sector w h font ps src comp s a k r} (A : Assumed F sector w h font ps src comp s) (able : F.Able) (U : Suits (display F w h font)) (S : Steps F k ⟨s, a, []⟩ r) (few : r.seen.length < 2 ^ 44) (c : Cpu) : ¬ Is r.cpu (behind 215) c := fun h => by
+  have := stop_ends (begin_of A.fits A.made A.same A.entered).gate (goes_on A able U S few) c h (code_stays S); omega
+/-- **the same, said of a run `f`** that goes on, step by step, at least until the machine is back from its `n`-th wait: that comes -/
+theorem each_key {F sector w h font ps src comp s a n} (A : Assumed F sector w h font ps src comp s) (able : F.Able) (U : Suits (display F w h font)) (hn : n ≤ 2 ^ 44)
+    (f : Nat → Real) (f0 : f 0 = ⟨s, a, []⟩) (run : ∀ i, (f i).seen.length < n → Next F (f i) (f (i + 1))) : ∃ i, (f i).seen.length = n := by
+  have B := begin_of A.fits A.made A.same A.entered
+  have g := keys_come (a := a) A.apart A.disks B A.meant A.letters A.fits.small able U hn
+  have go : ∀ {r}, Goes F (fun _ => True) (fun r => r.seen.length = n) r → r.cpu.code = s.code → r.seen.length ≤ n → ∀ i, f i = r → ∃ i, (f i).seen.length = n := by
+    intro r g; induction g with
+    | here q => exact fun _ _ i e => ⟨i, by rw [e]; exact q⟩
+    | @instr s1 s2 a t e _ ih =>
+      intro hc hl i h; by_cases q : t.length = n
+      · exact ⟨i, by rw [h]; exact q⟩
+      have N := run i (by rw [h]; show t.length < n; have : t.length ≤ n := hl; omega); rw [h] at N
+      generalize hr : f (i + 1) = r at N; cases N with
+      | instr e' => cases e.symm.trans e'; exact ih ((runs_code (runs_one e)).trans hc) hl _ hr
+      | gate e' _ => have := no_step (s := s1) (by rw [e']; simp only at hc; rw [hc]; exact B.gate); rw [this] at e; cases e
+    | @gate s1 a t e _ q _ ih =>
+      intro hc hl i h; by_cases q : t.length = n
+      · exact ⟨i, by rw [h]; exact q⟩
+      have N := run i (by rw [h]; show t.length < n; have : t.length ≤ n := hl; omega); rw [h] at N
+      generalize hr : f (i + 1) = r at N; cases N with
+      | instr e' => have := no_step (s := s1) (by rw [e]; simp only at hc; rw [hc]; exact B.gate); rw [this] at e'; cases e'
+      | gate _ G => exact ih _ _ G (G.code.trans hc) (by have : t.length ≤ n := hl; split; (show t.length + 1 ≤ n; omega); exact this) _ hr
+  exact go g rfl (Nat.zero_le _) 0 f0
 /-- the nine functions of the firmware, by where their addresses stand in its tables (UEFI 2.10, 4.4, 12.3, 12.4 and 13.9) -/
 def Nine (F : Firm) (f : UInt64) : Prop :=
   f = F.copy ∨ f = F.fn 256 ∨ f = F.fn 312 ∨ f = F.fn 152 ∨ f = F.fn 320 ∨ f = F.fn 96 ∨ f = F.w8 (F.input + 8) ∨ f = F.w8 (F.output + 8) ∨ ∃ i < F.devs, f = F.reads i

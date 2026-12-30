@@ -4,6 +4,8 @@ import Whole
 /-! # The loop of the base: what it keeps, and how it reads a record -/
 namespace Asm
 open Code Base
+/-- **a firmware with which the start gets through**: it is `able`; 1 to 4000 disks, or parts of one; at most 65536 lines, each of at most 65536 bytes -/
+def Firm.Able (F : Firm) : Prop := F.able ∧ (0 < F.devs ∧ F.devs ≤ 4000) ∧ F.high ≤ 65536 ∧ 4 * F.step ≤ 65536
 /-- places that the loop never writes -/
 def Steady (i : Nat) : Prop := i < Code.W ∨ (V + 16 ≤ i ∧ i < V + 96) ∨ (V + 112 ≤ i ∧ i < V + 144) ∨ V + 4096 ≤ i
 /-- what the start has put there -/
@@ -64,7 +66,7 @@ structure Got (F : Firm) (P : Progs) (s : State) (r : List UInt8) (p : Nat) (c :
   next : c.reg 3 = UInt64.ofNat (p + 16)
   own : c.reg 11 = UInt64.ofNat V
 variable {F : Firm} {P : Progs} {Good : List Screen → Prop} {Q : World → Prop}
-theorem decode {s r p c sc t} (h : At F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
+theorem decode {s r p c sc t} (h : At F P s r p c) (hs : r.length < 16 → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
     (hk : ∀ c, 16 ≤ r.length → Got F P s r p c → (c.reg 9 = 1 → Leads F P Good Q ⟨behind copy, c, sc, t⟩) ∧ (c.reg 9 = 2 → Leads F P Good Q ⟨behind poke, c, sc, t⟩) ∧ (c.reg 9 = 3 → Leads F P Good Q ⟨behind Code.run, c, sc, t⟩) ∧
       (c.reg 9 = 4 → Leads F P Good Q ⟨behind load, c, sc, t⟩) ∧ (c.reg 9 = 5 → Leads F P Good Q ⟨behind key, c, sc, t⟩) ∧ (c.reg 9 ≠ 1 → c.reg 9 ≠ 2 → c.reg 9 ≠ 3 → c.reg 9 ≠ 4 → c.reg 9 ≠ 5 → Leads F P Good Q ⟨drawCode, c, sc, t⟩)) : Leads F P Good Q ⟨turnCode, c.set 11 (UInt64.ofNat V), sc, t⟩ := by
   obtain ⟨H, M, p1, p2, lo, hi, R⟩ := h
@@ -74,7 +76,7 @@ theorem decode {s r p c sc t} (h : At F P s r p c) (hs : ∀ c, Voice F c.mem �
   have a8 := add_nat q1 8 (by simp; omega); have a16 := add_nat q1 16 (by simp; omega); simp only [UInt64.reduceToNat] at a8 a16
   simp only [List.flatten_cons, vars, List.cons_append, List.nil_append, List.tail_cons]
   walk [hx, hy, q1, a8]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ H.voice⟩, fun le => ⟨fun _ => ⟨fun _ => ?_, by omega⟩, by omega⟩⟩
+  refine ⟨fun le => ⟨by decide +kernel, hs (by have := UInt64.lt_iff_toNat_lt.1 le; omega) _ H.voice⟩, fun le => ⟨fun _ => ⟨fun _ => ?_, by omega⟩, by omega⟩⟩
   have ln : 16 ≤ r.length := by have := UInt64.le_iff_toNat_le.1 le; omega
   have r16 : slice c.mem p 16 = r.take 16 := by rw [← slice_take _ _ _ _ ln, R]
   have e1 : slice c.mem p 8 = (r.take 16).take 8 := by rw [← r16, slice_take _ _ _ _ (by omega)]

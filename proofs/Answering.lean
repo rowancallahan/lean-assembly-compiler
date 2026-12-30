@@ -71,7 +71,7 @@ theorem opened {O L M d cmd c o s1 c1 N out n} (K : L.Ok) (R : Ours O) (hv : (he
   have lP : low 0x1310000 = PTH := rfl
   have a1 : low l = path.length := by rw [low_of _ (by omega), hl]
   have wl := word_len
-  obtain ⟨H2, m, hm, g⟩ := run_more (d := s1.drawn) R.short (.ce 11 LIM) [.ce 10 0, .ce 9 (cmd + 1), .ce 32 B, .cp (0x200000 + 9) 0x1310000 l] T.holds ⟨⟨by show UInt64.toNat 11 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 10 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 9 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 32 < 48; decide, trivial⟩, ⟨.inl (by rw [lP]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, lP, a1]; simp only [OUT, PTH, size] at *; omega⟩, trivial⟩ hr
+  obtain ⟨H2, m, hm, g⟩ := run_more (d := s1.drawn) R.short (.ce 11 LIM) [.ce 10 0, .ce 9 (cmd + 1), .ce 32 B, .cp (0x200000 + 9) 0x1310000 l] T.holds ⟨⟨by show UInt64.toNat 11 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 10 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 9 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 32 < 48; decide, trivial⟩, ⟨.inl (by rw [lP]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lO, lP, a1]; simp only [OUT, PTH, size] at *; omega⟩, trivial⟩ hr
   have ef : effect O (s1.mem, c1) [.ce 11 LIM, .ce 10 0, .ce 9 (cmd + 1), .ce 32 B, .cp (0x200000 + 9) 0x1310000 l] =
       (write (write (write (write (write s1.mem (CELLS + 88) (word LIM)) (CELLS + 80) (word 0)) (CELLS + 72) (word (cmd + 1))) (CELLS + 256) (word B)) PTH path, set (set (set (set c1 11 LIM) 10 0) 9 (cmd + 1)) 32 B) := by
     show effect O (write (write (write (write s1.mem (CELLS + 88) (word LIM)) (CELLS + 80) (word 0)) (CELLS + 72) (word (cmd + 1))) (CELLS + 256) (word B), set (set (set (set c1 11 LIM) 10 0) 9 (cmd + 1)) 32 B) [.cp (0x200000 + 9) 0x1310000 l] = _
@@ -114,7 +114,7 @@ theorem begin_ok {O L M st cmd n s c x C out} {p : Text} (K : L.Ok) (R : Ours O)
   have ef : effect O (s.mem, c) [.cp 0x1310000 0x1A00000 (UInt64.ofNat p.length), .pk (0x1A00000 + UInt64.ofNat p.length) 10, .ce 28 0, .ce 27 500000, .ce 26 999, .ce 11 (ca + 500000000), .ce 29 (UInt64.ofNat p.length + 1)] = (w2, c2) := by
     rw [effect, Act.on, lP, lD, a1, hpt, effect, Act.on, a2, ← hw, ← hc]; rfl
   obtain ⟨m, hm, s2, g1, g2, g3⟩ := run_part (d := s.drawn) R [.cp 0x1310000 0x1A00000 (UInt64.ofNat p.length), .pk (0x1A00000 + UInt64.ofNat p.length) 10, .ce 28 0, .ce 27 500000, .ce 26 999, .ce 11 (ca + 500000000), .ce 29 (UInt64.ofNat p.length + 1)] H
-    ⟨⟨.inl (by rw [lD]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lP, lD, a1]; simp only [PTH, TOD, size] at *; omega⟩, ⟨.inl (by rw [a2]; simp only [CELLS, TOD]; omega), by show low _ + 8 ≤ _; rw [a2]; simp only [TOD, size] at *; omega⟩, ⟨by show UInt64.toNat 28 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 27 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 26 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 11 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 29 < 48; decide, trivial⟩, trivial⟩
+    ⟨⟨.inl (by rw [lD]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lP, lD, a1]; simp only [PTH, TOD, size] at *; omega⟩, ⟨.inl (by rw [a2]; simp only [CELLS, TOD]; omega), by show low _ + 8 ≤ _; rw [a2]; simp only [TOD, size] at *; omega⟩, ⟨by show UInt64.toNat 28 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 27 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 26 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 11 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 29 < 48; decide, trivial⟩, trivial⟩
     x 18 0x1A00000 256 (by decide) (by decide) (.inr (by decide)) (.inr (.inr (by decide))) hr
   rw [ef] at g1 g2; dsimp only at g1 g2
   have X : ∀ i, 2097152 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < TOD ∨ TOD + 512 ≤ i → s2.mem i = s.mem i := fun i i0 i1 i2 => by
@@ -169,7 +169,7 @@ theorem list_ok {n s c C t D path} {most : UInt64} (h32 : c 32 = most) (hm : mos
   · rw [if_neg (by rw [lt64, nl]; exact b), came_app, cp_0] at hr
     generalize Volumes.list M.vols = l at *
     have a1 : low (UInt64.ofNat l.length) = l.length := by rw [low_of _ (by omega), nl]
-    obtain ⟨H3, m3, hm3, g3⟩ := run_more (d := s2.drawn) R.short (.cp (0x200000 + 1) (0x1500000 + 1) (UInt64.ofNat l.length)) [] H2 ⟨⟨.inl (by show CELLS + 384 ≤ low (0x1500000 + 1); decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [a1, show low (0x200000 + 1) = OUT + 1 from rfl, show low (0x1500000 + 1) = EV + 1 from rfl]; simp only [OUT, EV, size] at *; omega⟩, trivial⟩ hr
+    obtain ⟨H3, m3, hm3, g3⟩ := run_more (d := s2.drawn) R.short (.cp (0x200000 + 1) (0x1500000 + 1) (UInt64.ofNat l.length)) [] H2 ⟨⟨.inl (by show CELLS + 384 ≤ low (0x1500000 + 1); decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [a1, show low (0x200000 + 1) = OUT + 1 from rfl, show low (0x1500000 + 1) = EV + 1 from rfl]; simp only [OUT, EV, size] at *; omega⟩, trivial⟩ hr
     have ef : effect O (s2.mem, c2) [.cp (0x200000 + 1) (0x1500000 + 1) (UInt64.ofNat l.length)] = (write s2.mem (EV + 1) l, c2) := by
       simp only [effect, Act.on, a1, show low (0x200000 + 1) = OUT + 1 from rfl, show low (0x1500000 + 1) = EV + 1 from rfl, ls]
     rw [ef] at H3 g3; dsimp only at H3 g3

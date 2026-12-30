@@ -24,12 +24,12 @@ def Waits (L : Look) (M : Machine) (cmd : UInt64) (i : Nat) (n : Int) (o : List 
 /-- there is a number for each command: `i` of them come, or `n` records -/
 def Numbers (cmd : UInt64) (i : Nat) (n : Int) (out : Option (State × List UInt8)) : Prop := cmd.toNat + i < 2 ^ 55 ∨ (out.isSome ∧ cmd.toNat + n < 2 ^ 55)
 /-- from an answer of `step` to the next key. That it comes is a part of it -/
-theorem until_key {O L M out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (i : Nat) : ∀ {n s c v o cmd}, (∀ j, Step.Takes (theDisk O M) (arounds (theDisk O M) j o)) → Answered (Rest L M s.drawn cmd) s c v o → Goes O n out s c v → Numbers cmd i n out →
+theorem until_key {O L M out} (E : On O L) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (i : Nat) : ∀ {n s c v o cmd}, (∀ j, Step.Takes (theDisk O M) (arounds (theDisk O M) j o)) → Answered (Rest L M s.drawn cmd) s c v o → Goes O n out s c v → Numbers cmd i n out →
     kind (arounds (theDisk O M) i o) = 0 → Grid L (payload (arounds (theDisk O M) i o)) → Waits L M cmd i n (arounds (theDisk O M) i o) out := by
   have now : ∀ {i n s c v o cmd}, Step.Takes (theDisk O M) o → Answered (Rest L M s.drawn cmd) s c v o → Goes O n out s c v → kind o = 0 → Grid L (payload o) → Waits L M cmd i n o out := by
     intro i n s c v o cmd W A hr hk G
     rw [rest_eq] at A
-    obtain ⟨s', c', x, e, H, S, J⟩ := shown_ok W R K (by rw [← rest_eq]; exact rest_calm K hv) (left_aside hv) A hr hk G
+    obtain ⟨s', c', x, e, H, S, J⟩ := shown_ok E W R K (by rw [← rest_eq]; exact rest_calm K hv) (left_aside hv) A hr hk G
     rw [← rest_eq] at J; subst e; exact ⟨_, rfl, cmd, by omega, by have := hr.2.pos; omega, ⟨c', x, rfl, H, J⟩, S.right⟩
   induction i with
   | zero => intro n s c v o cmd W A hr _ hk G; exact now (W 0) A hr hk G
@@ -60,7 +60,7 @@ def total (n : Nat) (ks : List (UInt64 × Nat)) : Nat := n + (ks.map (·.2)).sum
 /-- the keys that count: the others change nothing -/
 def events (ks : List UInt64) : List Event := (ks.filter fun k => k ≠ 0 ∧ k.toNat ≤ 255).map UInt64.toUInt8
 /-- the key `k` comes at a wait. A key that counts nothing leads back to the same picture -/
-theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (W : Waiting L M cmd o out) (k : UInt64) (i : Nat) (hb : Numbers cmd i n out2) (hr : Comes O n (pressedKey out.1 k) out.2 out2) :
+theorem key_ok {O L M cmd o out out2 n} (E : On O L) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (W : Waiting L M cmd o out) (k : UInt64) (i : Nat) (hb : Numbers cmd i n out2) (hr : Comes O n (pressedKey out.1 k) out.2 out2) :
     if k ≠ 0 ∧ k.toNat ≤ 255 then 4 + 1 + (state o).length ≤ 1048576 → (∀ j, Step.Takes (theDisk O M) (arounds (theDisk O M) j (call [k.toUInt8] (state o)))) → kind (arounds (theDisk O M) i (call [k.toUInt8] (state o))) = 0 → Grid L (payload (arounds (theDisk O M) i (call [k.toUInt8] (state o)))) →
       Waits L M cmd i n (arounds (theDisk O M) i (call [k.toUInt8] (state o))) out2 else Waits L M cmd i n o out2 := by
   obtain ⟨⟨c, x, e, H, J⟩, V⟩ := W
@@ -87,7 +87,7 @@ theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M)
     intro st W hk G
     obtain ⟨m3, hm3, s3, c3, v3, g4, A, d3⟩ := tell_ok R (rest_calm K hv) k H2 J2 ⟨by simpa using st, (W 0).output⟩ (g_seen _ _ 7 (by decide)) g
     rw [← d3] at A
-    obtain ⟨w, e, cmd', l1, l2, X⟩ := until_key K R T hv i W A g4 (hb.imp (fun b => b) fun ⟨b, b'⟩ => ⟨b, by omega⟩) hk G
+    obtain ⟨w, e, cmd', l1, l2, X⟩ := until_key E K R T hv i W A g4 (hb.imp (fun b => b) fun ⟨b, b'⟩ => ⟨b, by omega⟩) hk G
     exact ⟨w, e, cmd', l1, by omega, X⟩
   · rw [if_neg ok]
     rw [if_pos (by simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, c255]; by_cases z : k = 0; exact .inl z; exact .inr (Nat.lt_of_not_le fun h => ok ⟨z, h⟩)), Drive.key, nxt_app, rcd_eq, nil_app] at g
@@ -96,8 +96,8 @@ theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M)
 theorem events_cons (k : UInt64) (ks : List UInt64) : events (k :: ks) = events [k] ++ events ks := by unfold events; rw [← List.map_append, ← List.filter_append]; rfl
 section
 open Step (play pressed gridOf)
-variable {O : Outside} {L : Look} {M : Machine} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1210 ≤ N)
-include K R T hv hc hr h1 h3 hN
+variable {O : Outside} {L : Look} {M : Machine} (E : On O L) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1210 ≤ N)
+include E K R T hv hc hr h1 h3 hN
 /-- **one key**: the next wait comes, with the picture after this key too -/
 theorem key_next {done : List Event} {cmd n a out} (W : Waiting L M cmd (play (theDisk O M) N L.c L.r done) a) (k : UInt64) (hb : Numbers cmd N n out) (h : Comes O n (pressedKey a.1 k) a.2 out) : Waits L M cmd N n (play (theDisk O M) N L.c L.r (done ++ events [k])) out := by
   have hz : s.rows * (2 * s.cols + 4) ≤ 60000 := by have := K.grid; rw [hc, hr]; unfold Look.row Look.cells at this; omega
@@ -105,7 +105,7 @@ theorem key_next {done : List Event} {cmd n a out} (W : Waiting L M cmd (play (t
   have GR : ∀ es, Grid L (payload (play (theDisk O M) N L.c L.r es)) := fun es => by
     rw [(LS es).2]
     exact ⟨by rw [Step.grid_len, hr, hc]; rfl, Step.grid_letters s (by omega) _⟩
-  have := key_ok K R T hv W k N hb h
+  have := key_ok E K R T hv W k N hb h
   by_cases ok : k ≠ 0 ∧ k.toNat ≤ 255
   · rw [if_pos ok] at this
     obtain ⟨t1, t2⟩ := Step.never_too_long (theDisk O M) s L.c L.r hc hr h1 K.cols h3 hz done k.toUInt8 hN
@@ -128,7 +128,7 @@ theorem keys_ok {out2} (ks : List (UInt64 × Nat)) : ∀ {n : Nat} {b : State ×
     simp only [total, List.map_cons, List.sum_cons] at hn ih
     rw [List.map_cons, events_cons, ← List.append_assoc]
     refine ih (cmd := c1) (b := (pressedKey a.1 k, a.2)) (fun out ho => ?_) (by omega) h
-    obtain ⟨w, e, c2, -, l2, X⟩ := key_next K R T hv s hc hr h1 h3 hN W k (n := m) (out := some out) (.inr ⟨rfl, by omega⟩) ⟨m, rfl, ho⟩
+    obtain ⟨w, e, c2, -, l2, X⟩ := key_next E K R T hv s hc hr h1 h3 hN W k (n := m) (out := some out) (.inr ⟨rfl, by omega⟩) ⟨m, rfl, ho⟩
     cases e; exact ⟨c2, by omega, X⟩
 /-- **it goes on**: for all keys, one after the other, the next wait comes -/
 theorem keys_go (ks : List UInt64) : ∀ {b : State × List UInt8} {done : List Event} {cmd : UInt64},
@@ -146,7 +146,7 @@ theorem keys_go (ks : List UInt64) : ∀ {b : State × List UInt8} {done : List 
     obtain ⟨n, a, q, c1, l1, W⟩ := first h
     rw [List.length_cons, Nat.mul_succ] at hn
     obtain ⟨m, ks', out, e, g⟩ := ih (b := (pressedKey a.1 k, a.2)) (cmd := c1) (done := done ++ events [k]) (fun m out ho => by
-      obtain ⟨w, e, c2, l2, -, X⟩ := key_next K R T hv s hc hr h1 h3 hN W k (.inl (by rw [Nat.mul_succ] at hn; omega)) ho
+      obtain ⟨w, e, c2, l2, -, X⟩ := key_next E K R T hv s hc hr h1 h3 hN W k (.inl (by rw [Nat.mul_succ] at hn; omega)) ho
       exact ⟨w, e, c2, l2, X⟩) (by omega)
     exact ⟨n, (k, m) :: ks', out, by rw [List.map_cons, e], by rw [runs, q]; exact g⟩
 end

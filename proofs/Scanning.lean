@@ -108,7 +108,7 @@ theorem note_device {font i c s t} (K : Rows F P font i c.mem) (hi : i < F.devs)
   refine ⟨fun h => ⟨by decide +kernel, go _ rfl rfl ?_ rfl rfl⟩, fun h => go _ rfl rfl ?_ rfl rfl⟩
   · show (ld8 m4 2200969992 >>> 32).toNat = _; rw [i8]; unfold Firm.bytes; rw [if_pos (by omega)]
   · show UInt64.toNat 0 = _; unfold Firm.bytes; rw [if_neg (by omega)]; rfl
-theorem one_device (A : F.Apart) {font i c s t} (h11 : c.reg 11 = UInt64.ofNat V) (K : Rows F P font i c.mem) (hi : i < F.devs) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩)
+theorem one_device (A : F.Apart) {font i c s t} (h11 : c.reg 11 = UInt64.ofNat V) (K : Rows F P font i c.mem) (hi : i < F.devs) (hs : ¬F.Able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, s, t⟩)
     (k : ∀ c', c'.reg 11 = UInt64.ofNat V → Rows F P font (i + 1) c'.mem → Leads F P Good Q ⟨behind 107, c', s, t⟩) : Leads F P Good Q ⟨behind 107, c, s, t⟩ := by
   replace h11 : c.reg 11 = 2200961024 := by rw [h11]; decide
   have few := K.few
@@ -129,11 +129,12 @@ theorem one_device (A : F.Apart) {font i c s t} (h11 : c.reg 11 = UInt64.ofNat V
   have no : F.fn 152 ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
   refine call 108 rfl rfl (by decide +kernel) no (.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c1 s1 R => ?_
   obtain ⟨m1, e, R1⟩ := R.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
+  have ok : F.able → c1.reg 0 = 0 := fun y => R.able y (.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) (.inr (.inl rfl))
   subst e; unfold But at m1; nums at m1 R1
   have K1 : Rows F P font i c1.mem := K.but (fun x h => m1 x (by nums at h; omega)) (by omega)
   rw [at_108]; apply does; unfold s108
   by_cases r0 : c1.reg 0 = 0
-  case neg => walk [r0]; exact ⟨by decide +kernel, hs _ K1.voice⟩
+  case neg => walk [r0]; exact ⟨by decide +kernel, hs (fun y => r0 (ok y.1)) _ K1.voice⟩
   have b1 := R1 r0; walk [r0, b1]
   have fx : F.Fixed (F.block i) 32 := .inr ⟨i, hi, .inl rfl⟩
   refine peek_ok A rfl rfl (by decide +kernel) K1.know.load.add K1.know.load.copy K1.know.load.gate fx (by decide) fun c2 m2 => ?_

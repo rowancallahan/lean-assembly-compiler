@@ -10,7 +10,7 @@ def small : Display := ⟨47, 16, 47, 1, 3008, 1, 1, List.replicate 95 1⟩
 def our (k : Nat) (x : List UInt8) : List UInt8 := if k = 0 then Step.m x else if k = 8 then Fat.m x else if k = 9 then Pixels.m x else if k = 10 then Dir.m x else if k = 11 then Path.m x else if k = 12 then Entries.m x else if k = 13 then Once.m x else if k = 14 then Tree.m x else if k = 15 then Drive.m x else if k = 16 then Swap.m x else if k = 17 then Tool.hex.m x else if k = 18 then Tool.sha256sum.m x else if k = 19 then Tool.strings.m x else if k = 20 then Tool.cmp.m x else if k = 21 then Tool.du.m x else if k = 22 then Tool.help.m x else Step.program k.toUInt8 x
 /-- an output that is too long for nano is none -/
 def says (k : Nat) (x : List UInt8) : Option (List UInt8) := if (our k x).length ≤ 2097152 then some (our k x) else none
-def world : Outside := ⟨says, fun d _ n => if d = 0 then some (List.replicate n 0) else none⟩
+def world : Outside := ⟨says, fun d _ n => if d = 0 then some (List.replicate n 0) else none, 1, 188, 16⟩
 def info0 : List UInt8 := le4 47 ++ le4 16 ++ le4 47 ++ le4 1 ++ le4 3008 ++ le4 1 ++ List.replicate 8 0 ++ le4 1 ++ le4 512 ++ word 511
 def font0 : List UInt8 := 1 :: 1 :: List.replicate 95 1
 def w0 : Mem := write (write (fun _ => 0) INFO info0) FONT font0
@@ -43,7 +43,7 @@ theorem world_ours : Ours world := by
 theorem world_booted : Booted world small [blank] w0 := by
   have z : ∀ i, i < INFO ∨ INFO + 48 ≤ i → i < FONT ∨ FONT + 97 ≤ i → w0 i = 0 := fun i h h' => by
     unfold w0; rw [write_off _ _ _ _ (by rw [show font0.length = 97 from rfl]; omega), write_off _ _ _ _ (by rw [show info0.length = 48 from rfl]; omega)]
-  refine ⟨by decide +kernel, by decide, by decide, fun i h => ?_, fun d h => ?_, by decide +kernel, by decide, fun i _ h1 h2 => z i (h1.imp id fun q => Nat.le_trans (by decide) q) (h2.imp id fun q => Nat.le_trans (by decide) q), fun d s n l h => ?_, fun i h l _ e => ?_, fun i h _ s n l e => ?_⟩
+  refine ⟨by decide +kernel, by decide, by decide, fun i h => ?_, fun d h => ?_, by decide +kernel, by decide, fun i _ h1 h2 => z i (h1.imp id fun q => Nat.le_trans (by decide) q) (h2.imp id fun q => Nat.le_trans (by decide) q), fun d s n l h => ?_, fun i h l _ e => ?_, fun i h _ s n l e => ?_, rfl, rfl, rfl⟩
   · obtain rfl : i = 0 := by simpa using h
     exact (by decide +kernel : slice w0 (INFO + 32 + 16 * 0) 16 = le4 1 ++ le4 512 ++ word (UInt64.ofNat 511))
   · obtain rfl : d = blank := by simpa using h
@@ -169,35 +169,35 @@ def told (l : List UInt8) : Told := ⟨l, l.length, fun i => l.getD i 0⟩
 theorem told_ok (l : List UInt8) : (told l).Ok := ⟨rfl, fun _ => rfl⟩
 /-- one record: what comes next; `none`: it waits for a key; nothing at all: it stops, or `T` does not know what a program gives -/
 def act (T : Nat → List UInt8 → Option Told) (M : Four) (a b c k : Nat) (p : List UInt8) : Option (Option (Four × Option (List UInt8))) :=
-  if k = 1 then if a + c ≤ Base.size ∧ b + c ≤ Base.size then some (some (M.put b c fun i => M.get a c (a + (i - b)), none)) else none
+  if k = 1 then if (a + c ≤ Base.size ∧ b + c ≤ Base.size) ∧ (a + c ≤ b ∨ b + c ≤ a) then some (some (M.put b c fun i => M.get a c (a + (i - b)), none)) else none
   else if k = 2 then if a + 8 ≤ Base.size then some (some (M.put a 8 fun i => p.getD (i - a) 0, none)) else none
-  else if k = 3 then if b ≤ 1048576 then (T a (slice (M.get 0 b) 0 b)).bind fun o =>
+  else if k = 3 then if b ≤ 1048576 ∧ a < 23 then (T a (slice (M.get 0 b) 0 b)).bind fun o =>
       if a = 15 then (match o.l with | [] => none | x :: l => some (some (M, some (x :: l))))
       else some (some (((M.put OUT o.n fun i => o.f (i - OUT)).put (CELLS + 8 * 0) 8 fun i => (eight 0).getD (i - (CELLS + 8 * 0)) 0).put (CELLS + 8 * 1) 8 fun i => (eight o.n).getD (i - (CELLS + 8 * 1)) 0, none)) else none
   else if k = 4 then if c ≤ 65536 ∧ a = 0 then some (some (M.put SEC c fun _ => 0, none)) else none
   else if k = 5 then some none
-  else if k % 256 = 6 ∧ a + c * (k / 256) ≤ Base.size then some (some (M, none)) else none
+  else if k % 256 = 6 ∧ (a + c * (k / 256) ≤ Base.size ∧ k / 256 ≤ 188 ∧ b + c ≤ 16) then some (some (M, none)) else none
 theorem eight_len (n : Nat) : (eight n).length = 8 := by simp [eight]
 /-- `obey`, with its numbers outside -/
 def obeyed (O : Outside) (s : State) (a b c k : Nat) (p : List UInt8) : Next :=
-  if k = 1 then if a + c ≤ Base.size ∧ b + c ≤ Base.size then .go { s with mem := write s.mem b (slice s.mem a c) } else .stop
+  if k = 1 then if (a + c ≤ Base.size ∧ b + c ≤ Base.size) ∧ (a + c ≤ b ∨ b + c ≤ a) then .go { s with mem := write s.mem b (slice s.mem a c) } else .stop
   else if k = 2 then if a + 8 ≤ Base.size then .go { s with mem := write s.mem a p } else .stop
   else if k = 3 then
-    if b ≤ 1048576 then
+    if b ≤ 1048576 ∧ a < 23 then
       if a = 15 then match O.program 15 (slice s.mem 0 b) with | some (x :: l) => .again s (x :: l) | _ => .stop
       else match O.program a (slice s.mem 0 b) with
         | none => .go { s with mem := cell (cell s.mem 0 1) 1 0 }
         | some l => .go { s with mem := cell (cell (write s.mem OUT l) 0 0) 1 l.length }
     else .stop
   else if k = 4 then
-    if c ≤ 65536 then match O.fetch a b c with
+    if c ≤ 65536 ∧ a < O.devs then match O.fetch a b c with
       | none => .go { s with mem := cell s.mem 2 ((nat8 (slice s.mem (CELLS + 16) 8) + 1) % 2 ^ 64) }
       | some l => .go { s with mem := write s.mem SEC l }
     else .stop
   else if k = 5 then .key s
-  else if k % 256 = 6 ∧ a + c * (k / 256) ≤ Base.size then .go { s with drawn := (k / 256, b, slice s.mem a (c * (k / 256))) :: s.drawn }
+  else if k % 256 = 6 ∧ (a + c * (k / 256) ≤ Base.size ∧ k / 256 ≤ O.wide ∧ b + c ≤ O.high) then .go { s with drawn := (k / 256, b, slice s.mem a (c * (k / 256))) :: s.drawn }
   else .stop
-theorem obeyed_ok (O : Outside) (s : State) (q : List UInt8) : obey O s q = obeyed O s (nat4 q 0) (nat4 q 4) (nat4 q 8) (nat4 q 12) ((q.drop 4).take 8) := rfl
+theorem obeyed_ok (O : Outside) (s : State) (q : List UInt8) (h : q.length = 16) : obey O s q = obeyed O s (nat4 q 0) (nat4 q 4) (nat4 q 8) (nat4 q 12) ((q.drop 4).take 8) := by unfold obey; dsimp only; rw [if_neg (by omega)]; rfl
 /-- `x` is what `z` says -/
 def Same (M : Four) (d : List (Nat × Nat × List UInt8)) (x : Next) : Option (Four × Option (List UInt8)) → Prop
   | none => x = .key ⟨M.all, d⟩
@@ -227,13 +227,13 @@ theorem act_ok {T : Nat → List UInt8 → Option Told} (h : ∀ k x o, T k x = 
     · cases e
   rw [if_neg k3] at e ⊢; by_cases k4 : k = 4
   · rw [if_pos k4] at e ⊢; split at e
-    · rename_i y; cases e; rw [if_pos y.1, y.2, show world.fetch 0 b c = some (List.replicate c 0) from rfl]
+    · rename_i y; cases e; rw [if_pos ⟨y.1, by rw [y.2]; decide⟩, y.2, show world.fetch 0 b c = some (List.replicate c 0) from rfl]
       refine ⟨d, ?_⟩; rw [M.put_list (f := fun _ => 0) (l := List.replicate c 0) (by simp) fun i => by rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]; split <;> rfl]
     · cases e
   rw [if_neg k4] at e ⊢; by_cases k5 : k = 5
   · rw [if_pos k5] at e ⊢; cases e; rfl
   · rw [if_neg k5] at e ⊢; split at e
-    · rename_i y; cases e; rw [if_pos y]; exact ⟨_, rfl⟩
+    · rename_i y; cases e; refine ⟨_, if_pos y⟩
     · cases e
 def plays (T : Nat → List UInt8 → Option Told) : Nat → Four → List UInt8 → Bool
   | 0, _, _ => false
@@ -256,7 +256,7 @@ theorem plays_ok {T : Nat → List UInt8 → Option Told} (h : ∀ k x o, T k x 
     | some z =>
       rw [w] at e
       have A := act_ok h (M := M) (d := d) (p := (r.drop 4).take 8) (by rw [List.length_take, List.length_drop]; omega) w
-      rw [← g 0 (by decide), ← g 4 (by decide), ← g 8 (by decide), ← g 12 (by decide), ← p, ← obeyed_ok] at A
+      rw [← g 0 (by decide), ← g 4 (by decide), ← g 8 (by decide), ← g 12 (by decide), ← p, ← obeyed_ok _ _ _ (by rw [List.length_take]; omega)] at A
       rw [obeys]; match z, A, e with
       | none, A, _ => rw [show obey world ⟨M.all, d⟩ (r.take 16) = _ from A]; rfl
       | some (M', none), ⟨d', A⟩, e => rw [A]; exact ih _ _ _ e

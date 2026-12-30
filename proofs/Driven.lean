@@ -80,6 +80,7 @@ theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht 
   rw [nxt_app, eVE_eq, cp_0, run_b] at hr
   have t7 : 1 ≤ t.toNat ∧ t.toNat ≤ 13 := ⟨UInt8.le_iff_toNat_le.1 ht, UInt8.le_iff_toNat_le.1 ht'⟩
   have t15 : Step.place t ≠ 15 := by unfold Step.place; split <;> rename_i c <;> simp only [UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c <;> omega
+  have t23 : Step.place t < 23 := by unfold Step.place; split <;> rename_i c <;> simp only [UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c <;> omega
   have t0 : low (if t.toUInt64 < 8 then t.toUInt64 else t.toUInt64 + 9) = Step.place t := by
     have e : (t.toUInt64 < 8) ↔ t < 8 := by rw [lt64, UInt8.lt_iff_toNat_lt]; simp
     unfold Step.place low; by_cases c : t < 8
@@ -90,7 +91,7 @@ theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht 
   have l0 : low 0 = 0 := rfl
   have lE : low 0x1500000 = EV := rfl
   obtain ⟨k, hk, s1, ⟨g1, g2⟩, g3, g4⟩ := run_part (d := s.drawn) R [.cp 0x1500000 0 m, .prog pt m] h
-    ⟨⟨.inr (by rw [l0, m0]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lE, l0, m0]; simp only [EV, size]; omega⟩, ⟨by show low _ ≠ 15; rw [t0]; exact t15, by show low m ≤ _; rw [m0]; exact hl⟩, trivial⟩ x 6 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
+    ⟨⟨.inr (by rw [l0, m0]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lE, l0, m0]; simp only [EV, size]; omega⟩, ⟨by show low _ ≠ 15 ∧ low _ < 23; rw [t0]; exact ⟨t15, t23⟩, by show low m ≤ _; rw [m0]; exact hl⟩, trivial⟩ x 6 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
   have e : effect O (s.mem, c) [.cp 0x1500000 0 m, .prog pt m] = (after (write s.mem 0 blk) (O.program (Step.place t) blk), ran c (O.program (Step.place t) blk)) := by
     rw [act2, Act.on, Act.on, l0, lE, m0, t0, hb]; dsimp only
     rw [show slice (write s.mem 0 blk) 0 blk.length = blk from slice_write ..]
@@ -135,7 +136,7 @@ theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht 
       have lO : low 0x200000 = OUT := rfl
       have lE1 : low (0x1500000 + 1) = EV + 1 := rfl
       have ln : low (UInt64.ofNat (program t blk).length) = (program t blk).length := by rw [low_of _ (by omega), n1]
-      obtain ⟨w2, k2, hk2, g2⟩ := run_act (O := O) (n := k) (w := s1.mem) (d := s1.drawn) R.short (.cp 0x200000 (0x1500000 + 1) (UInt64.ofNat (program t blk).length)) g1 (.inl (by rw [lE1]; decide)) (by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, lE1, ln]; simp only [OUT, EV, size]; omega) (by rw [bytes, List.flatMap_cons, List.flatMap_nil, List.append_nil] at g2; exact g2)
+      obtain ⟨w2, k2, hk2, g2⟩ := run_act (O := O) (n := k) (w := s1.mem) (d := s1.drawn) R.short (.cp 0x200000 (0x1500000 + 1) (UInt64.ofNat (program t blk).length)) g1 (.inl (by rw [lE1]; decide)) (by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lO, lE1, ln]; simp only [OUT, EV, size]; omega) (by rw [bytes, List.flatMap_cons, List.flatMap_nil, List.append_nil] at g2; exact g2)
       have o2 : slice s1.mem OUT (program t blk).length = program t blk := by rw [g3 _ _ (by decide) (.inl (by simp only [OUT, CELLS]; omega))]; exact a3 _ rfl
       rw [Act.on, lO, lE1, ln, o2] at g2 w2
       have H2 := Holding.stay hP H1 (w' := write s1.mem (EV + 1) (program t blk)) rfl (fun _ _ _ => rfl) (fun i _ _ h3 => write_off _ _ _ _ (by omega))
@@ -278,7 +279,7 @@ theorem taken {O n s c v o out P D} (R : Ours O) (hP : Calm P) (W : Step.Takes D
     rw [state, List.drop_drop, ← n1]; conv => rhs; rw [← A.out, slice_drop _ _ _ _ (by omega)]
     rw [Nat.add_assoc, n3, Nat.sub_sub]
   have so' : S.toNat = (state o).length := by rw [lS, n3]
-  have fine : allFine O (s.mem, c) [.cp (0x200000 + 5 + N) 0x1400000 S, .ce 7 S] := ⟨⟨.inl (by rw [aT]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [aN, aT, aS]; simp only [OUT, ST, size]; omega⟩, ⟨by show UInt64.toNat 7 < 48; decide, trivial⟩, trivial⟩
+  have fine : allFine O (s.mem, c) [.cp (0x200000 + 5 + N) 0x1400000 S, .ce 7 S] := ⟨⟨.inl (by rw [aT]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [aN, aT, aS]; simp only [OUT, ST, size]; omega⟩, ⟨by show UInt64.toNat 7 < 48; decide, trivial⟩, trivial⟩
   have e : effect O (s.mem, c) [.cp (0x200000 + 5 + N) 0x1400000 S, .ce 7 S] = (write (write s.mem ST (state o)) (CELLS + 56) (word S), set c 7 S) := by
     rw [act2, Act.on, Act.on, aN, aT, aS, so]; rfl
   have go : ∀ f : List UInt8 → List UInt8, f q = q ++ f [] → Comes O n s (f q) out → ∃ k < n, Comes O k ⟨write (write s.mem ST (state o)) (CELLS + 56) (word S), s.drawn⟩ (f []) out ∧ Holds (write (write s.mem ST (state o)) (CELLS + 56) (word S)) (set c 7 S) := by
@@ -345,7 +346,7 @@ theorem goes_on {O n s c v o out P} (R : Ours O) (hP : Calm P) (D : Disk) (A : A
     have bl : blk.length + 1 = N.toNat := by rw [← hb, List.length_drop, ← hN]; omega
     have aN : low (N - 1) = blk.length := by rw [low_of _ (by omega), N1]
     have bs : slice s1.mem (OUT + 5 + 1) blk.length = blk := by rw [T.payload 1 _ (by omega), hb, List.take_length]
-    have fine : allFine O (s1.mem, c1) [.cp (0x200000 + 6) 0x1500000 (N - 1), .ce 41 t.toUInt64, .ce 8 (N - 1)] := ⟨⟨.inl (by rw [aE]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [aO, aE, aN]; simp only [OUT, EV, size]; omega⟩, ⟨by show UInt64.toNat 41 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 8 < 48; decide, trivial⟩, trivial⟩
+    have fine : allFine O (s1.mem, c1) [.cp (0x200000 + 6) 0x1500000 (N - 1), .ce 41 t.toUInt64, .ce 8 (N - 1)] := ⟨⟨.inl (by rw [aE]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [aO, aE, aN]; simp only [OUT, EV, size]; omega⟩, ⟨by show UInt64.toNat 41 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 8 < 48; decide, trivial⟩, trivial⟩
     have e : effect O (s1.mem, c1) [.cp (0x200000 + 6) 0x1500000 (N - 1), .ce 41 t.toUInt64, .ce 8 (N - 1)] = (write (write (write s1.mem EV blk) (CELLS + 328) (word t.toUInt64)) (CELLS + 64) (word (N - 1)), set (set c1 41 t.toUInt64) 8 (N - 1)) := by
       rw [effect, act2, Act.on, aE, aO, aN, bs]; rfl
     have go : ∀ r, Comes O k s1 (bytes [.cp (0x200000 + 6) 0x1500000 (N - 1), .ce 41 t.toUInt64, .ce 8 (N - 1)] ++ r) out → ∃ k' < k, Comes O k' ⟨write (write (write s1.mem EV blk) (CELLS + 328) (word t.toUInt64)) (CELLS + 64) (word (N - 1)), s1.drawn⟩ r out ∧

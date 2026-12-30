@@ -40,12 +40,6 @@ theorem Goes.runs {Q s s' a t} (e : Runs x86K s s') (g : Goes F Good Q ⟨s', a,
   induction e with
   | stop => exact g
   | step e _ ih => exact .instr e (ih g)
-/-- what the firmware answers depends on the registers and the memory only -/
-theorem reply_same {c d : Cpu} {a k c' a'} (r : ∀ i < 16, c.reg i = d.reg i) (m : c.mem = d.mem) (h : Reply F c a k c' a') : Reply F d a k c' a' := by
-  have r0 := r 0 (by decide); have r1 := r 1 (by decide); have r2 := r 2 (by decide); have r8 := r 8 (by decide); have r9 := r 9 (by decide); have r10 := r 10 (by decide)
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  rw [r0, r1, r2, r8, m] at h1; simp only [r0, r1, r2, r8, r9, r10, m] at h2 h3 h4 h5 h6 h7 h8 h9
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 theorem asks_same {c d : Cpu} (r : ∀ i < 16, c.reg i = d.reg i) (m : c.mem = d.mem) (h : Asks F c) : Asks F d := by
   have r0 := r 0 (by decide); have r1 := r 1 (by decide); have r2 := r 2 (by decide); have r8 := r 8 (by decide); have r9 := r 9 (by decide); have r10 := r 10 (by decide)
   cases h with
@@ -59,6 +53,13 @@ theorem asks_same {c d : Cpu} (r : ∀ i < 16, c.reg i = d.reg i) (m : c.mem = d
   | wait a b h1 h2 h3 h4 h5 h6 h7 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [m] at h5; rw [r8] at h6; exact .wait a b h1 h2 h3 h4 h5 h6 h7
   | key a h1 h2 h3 h4 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; exact .key a h1 h2 h3 h4
   | say h1 h2 h3 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; exact .say h1 h2 h3
+/-- what the firmware answers depends on the registers and the memory only -/
+theorem reply_same {c d : Cpu} {a k c' a'} (r : ∀ i < 16, c.reg i = d.reg i) (m : c.mem = d.mem) (h : Reply F c a k c' a') : Reply F d a k c' a' := by
+  have r0 := r 0 (by decide); have r1 := r 1 (by decide); have r2 := r 2 (by decide); have r8 := r 8 (by decide); have r9 := r 9 (by decide); have r10 := r 10 (by decide)
+  have q := fun y => asks_same (F := F) (fun i h => (r i h).symm) m.symm y
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  rw [r0, r1, r2, r8, m] at h1; simp only [r0, r1, r2, r8, r9, r10, m] at h2 h3 h4 h5 h6 h7 h8 h9 h10
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, fun y z => h10 y (q z)⟩
 /-- the state `r` of the machine is the world `w` of the abstract one -/
 structure Alike (C : UInt64 → Option UInt8) (r : Real) (w : World) : Prop where
   is : Is r.cpu w.code w.cpu
@@ -126,6 +127,33 @@ theorem Goes.steps {Q r} (nc : C F.gate = none) (g : Goes F Good Q r) : r.cpu.co
       | gate _ G =>
         have g2 : Good (if waits F s then a :: t else t) := by split; exact good ‹_›; exact hg
         rcases ih _ _ G (G.code.trans hc) g2 S with q | ⟨m, r1, h1, q⟩; exact .inl q; exact .inr ⟨m, r1, by omega, q⟩
+theorem Goes.but {Q Q' : Real → Prop} {r} (g : Goes F Good Q r) (h : ∀ r, Q r → Q' r) : Goes F Good Q' r := by
+  induction g with
+  | here q => exact .here (h _ q)
+  | instr e _ ih => exact .instr e ih
+  | gate e good q _ ih => exact .gate e good q ih
+theorem Steps.seen {n a b} (S : Steps F n a b) : a.seen.length ≤ b.seen.length := by
+  induction S with
+  | none => exact Nat.le_refl _
+  | more x _ ih => refine Nat.le_trans ?_ ih; cases x with
+    | instr => exact Nat.le_refl _
+    | gate => dsimp only; split; exact Nat.le_succ _; exact Nat.le_refl _
+/-- what will come from the first state of a run will come from the last one too, if it has not come yet -/
+theorem Goes.after {m r} (nc : C F.gate = none) (g : Goes F Good (fun r => r.seen.length = m) r) : r.cpu.code = C → ∀ {n r'}, Steps F n r r' → r'.seen.length < m → Goes F Good (fun r => r.seen.length = m) r' := by
+  induction g with
+  | here q => intro _ n r' S h; have := S.seen; omega
+  | @instr s s' a t e g ih =>
+    intro hc n r' S h; cases S with
+    | none => exact .instr e g
+    | more N S => cases N with
+      | instr e' => cases e.symm.trans e'; exact ih ((runs_code (runs_one e)).trans hc) S h
+      | gate e' _ => have := no_step (s := s) (by rw [e']; simp only at hc; rw [hc]; exact nc); rw [this] at e; cases e
+  | @gate s a t e good q g ih =>
+    intro hc n r' S h; cases S with
+    | none => exact .gate e good q g
+    | more N S => cases N with
+      | instr e' => have := no_step (s := s) (by rw [e]; simp only at hc; rw [hc]; exact nc); rw [this] at e'; cases e'
+      | gate _ G => exact ih _ _ G (G.code.trans hc) S h
 /-- the first instruction of the loop, alone -/
 theorem first_num {s : X86KState} {l c d n} (h : Is s (.num d n :: l) c) : ∃ s', x86K.step s = some s' ∧ Is s' l (c.set d (UInt64.ofNat n)) := by
   obtain ⟨p, hp, hf, ok, pre, q⟩ := h.fetch; simp only [fine, decide_eq_true_eq] at ok
@@ -145,6 +173,12 @@ theorem from_rest (nc : C F.gate = none) : ∀ (n : Nat) (r r' : Real) (c : Cpu)
     cases st with | more N st => cases N with
       | @instr _ _ x y e' => cases f1.symm.trans e'; exact ih ⟨s1, x, y⟩ _ c f2 ((runs_code (runs_one f1)).trans h2) V st
       | @gate s _ _ _ _ e' _ => have := no_step (s := s) (by rw [e']; simp only at h2; rw [h2]; exact nc); rw [this] at f1; cases f1
+/-- **from STOP nothing comes** -/
+theorem stop_ends {m r} (nc : C F.gate = none) (g : Goes F Good (fun r => r.seen.length = m) r) : ∀ c, Is r.cpu (Asm.behind 215) c → r.cpu.code = C → r.seen.length = m := by
+  induction g with
+  | here q => exact fun _ _ _ => q
+  | instr e _ ih => intro c h hc; obtain ⟨s1, f1, f2⟩ := rests h; cases f1.symm.trans e; exact ih c f2 ((runs_code (runs_one e)).trans hc)
+  | @gate s a t e _ _ _ _ => intro c h hc; obtain ⟨s1, f1, _⟩ := rests h; have := no_step (s := s) (by rw [e]; simp only at hc; rw [hc]; exact nc); rw [this] at f1; cases f1
 /-- each picture that was on the screen when the machine waited for a key is the right one: what `shown` says of the disk and the keys before it (`Asm.Right`) -/
 abbrev Good' (F : Firm) (P : Progs) (S : Display) (devs : List Device) : List Asm.Screen → Prop := Asm.Right F S (theDisk (outside F P) (machine (outside F P) devs))
 theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R : Ours (outside F P)) (B : Booted (outside F P) S devs w0) (e1 : S.high = F.high) (e2 : S.step = F.step) (hP : Programs P src comp C) (nc : C F.gate = none) : ∀ (n N : Nat) (r r' : Real), N + n < 2 ^ 55 →
@@ -284,4 +318,11 @@ theorem right_screen {src comp sector w h font s a n r} (A : F.Apart) (D : Disks
   · rcases q1 with ⟨w0, b, l⟩ | d
     · exact from_loop A O b rfl rfl B.programs B.gate m 0 r1 r (by omega) ⟨w', .inl l, al⟩ g S'
     · have i := al.is; rw [d] at i; exact from_rest B.gate m r1 r _ i al.code g S'
+/-- **the waits for a key come**: with a firmware that is `Able` and a screen that `Suits`, from the start to the `n`-th wait, whatever the firmware answers within its contract -/
+theorem keys_come {src comp sector w h font s a n} (A : F.Apart) (D : Disks F sector) (B : Begin F P src comp (w :: h :: font) s) (M : Meant src comp) (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536)
+    (able : F.Able) (U : Suits (display F w h font)) (hn : n ≤ 2 ^ 44) : Goes F (fun _ => True) (fun r => r.seen.length = n) ⟨s, a, []⟩ := by
+  have O : Ours (outside F P) := ours B.programs M
+  have I : Is s prog (cpuOf s) := ⟨B.room, ⟨[], START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 B.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
+  have L : Leads F P (fun _ => True) (fun w' => w'.seen.length = n) ⟨prog, cpuOf s, a, []⟩ := begins' A hf hs D B.loaded (fun x => absurd able x) fun w0 c b T Sh => waits_come A O b U hn n (by simp) ⟨rfl, ⟨_, T⟩, Sh⟩ ⟨rfl, rfl⟩
+  exact (carry B.programs L s I rfl).but fun r ⟨w', q, al⟩ => by rw [al.seen]; exact q
 end Bytes

@@ -46,6 +46,8 @@ structure Booted (O : Outside) (S : Display) (devs : List Device) (w : Mem) : Pr
   long : ∀ d s n l, O.fetch d s n = some l → l.length = n
   first : ∀ i (h : i < devs.length) l, 512 ≤ devs[i].bytes → O.fetch i 0 devs[i].bytes = some l → l.take 512 = devs[i].sector 0
   same : ∀ i (h : i < devs.length), devs[i].bytes = 512 → ∀ s n l, O.fetch i s (n * 512) = some l → l = (List.range' s n).flatMap devs[i].sector
+  devs : O.devs = devs.length
+  shown : O.wide = 4 * S.step ∧ O.high = S.high
 /-- how `drive` divides the screen -/
 def Display.look (S : Display) : Look := ⟨(Screen.colsOf S.wide S.w.toNat).toUInt8, (Screen.rowsOf S.wide S.high S.w.toNat S.h.toNat).toUInt8, S.w, S.h, S.font, S.order = 0, 4 * S.step, S.high⟩
 theorem m_start (c : Cells) (v : List UInt8) (h : c 4 = 0) : Drive.m (seen c v) = Drive.nxt (seen c v) 1 (Drive.iNF (seen c v)) 26 (Drive.cp (seen c v) (Drive.fNT (seen c v)) (Drive.iNF (seen c v) + 24) 2 []) := by phase h
@@ -81,7 +83,7 @@ theorem first_ok {O S devs w n out} (R : Ours O) (B : Booted O S devs w) (hr : C
   have lF : low 0x1340000 = FONT := rfl
   have lI : low (0x1300000 + 24) = INFO + 24 := rfl
   have l2 : low 2 = 2 := rfl
-  obtain ⟨m, hm, s2, r1, r2, r3⟩ := run_part (d := []) R [.cp 0x1340000 (0x1300000 + 24) 2] H ⟨⟨.inl (by rw [lI]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; decide⟩, trivial⟩ _ 1 0x1300000 26 (by decide) (by decide) (.inr (by decide)) (.inr (.inr (by decide))) g
+  obtain ⟨m, hm, s2, r1, r2, r3⟩ := run_part (d := []) R [.cp 0x1340000 (0x1300000 + 24) 2] H ⟨⟨.inl (by rw [lI]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); decide⟩, trivial⟩ _ 1 0x1300000 26 (by decide) (by decide) (.inr (by decide)) (.inr (.inr (by decide))) g
   have f2 : slice w FONT 2 = [S.w, S.h] := by have := congrArg (List.take 2) B.font; rw [slice_take _ _ _ _ (by omega)] at this; exact this
   have ef : effect O (w, none') [.cp 0x1340000 (0x1300000 + 24) 2] = (write w (INFO + 24) [S.w, S.h], none') := by simp only [effect, Act.on, lF, lI, l2, f2]
   rw [ef] at r1 r2; dsimp only at r1 r2
@@ -97,7 +99,7 @@ theorem wipe_app (f : Nat) (x : List UInt8) (h w : UInt64) : ∀ (y : UInt64) (o
                  · rw [ih, ih (o := Drive.rcd ..), rcd_eq, rcd_eq (o := []), nil_app, List.append_assoc]
                  · simp
 /-- the screen is black -/
-theorem wipe_ok {O : Outside} (hS : Short O) {x : List UInt8} (h wd : UInt64) (hh : h.toNat ≤ 65536) (hw : wd.toNat ≤ 65536) (f : Nat) : ∀ {n s c out r} (y : UInt64), Holds s.mem c → y.toNat ≤ h.toNat → h.toNat ≤ y.toNat + 64 * f → (∀ i, CACHE ≤ i → i < CACHE + 4194304 → s.mem i = 0) →
+theorem wipe_ok {O : Outside} (hS : Short O) {x : List UInt8} (h wd : UInt64) (hO : wd.toNat ≤ O.wide ∧ h.toNat ≤ O.high) (hh : h.toNat ≤ 65536) (hw : wd.toNat ≤ 65536) (f : Nat) : ∀ {n s c out r} (y : UInt64), Holds s.mem c → y.toNat ≤ h.toNat → h.toNat ≤ y.toNat + 64 * f → (∀ i, CACHE ≤ i → i < CACHE + 4194304 → s.mem i = 0) →
     (∀ Y X, Y < y.toNat → X < wd.toNat → lit s.drawn Y X = some 0) → Comes O n s (Drive.wipe f x y h wd [] ++ r) out → ∃ m ≤ n, ∃ d, (∀ Y X, Y < h.toNat → X < wd.toNat → lit d Y X = some 0) ∧ Comes O m ⟨s.mem, d⟩ r out := by
   induction f with
   | zero => intro n s c out r y H h1 h2 hz hl hr; exact ⟨n, Int.le_refl _, s.drawn, fun Y X a b => hl Y X (by omega) b, hr⟩
@@ -115,7 +117,7 @@ theorem wipe_ok {O : Outside} (hS : Short O) {x : List UInt8} (h wd : UInt64) (h
       generalize Drive.least x 64 (h - y) = k at hr ln
       have lC : low 0x1C00000 = CACHE := rfl
       have mul : k.toNat * wd.toNat ≤ 4194304 := Nat.le_trans (Nat.mul_le_mul (show k.toNat ≤ 64 by omega) hw) (by decide)
-      obtain ⟨H1, m, hm, g⟩ := run_more (O := O) (d := s.drawn) hS (.draw wd 0x1C00000 y k) [] H ⟨⟨by show wd.toNat < 16777216; omega, by show low _ + low _ * wd.toNat ≤ _; rw [lC, low_of k (by omega)]; simp only [CACHE, size]; omega⟩, trivial⟩ hr
+      obtain ⟨H1, m, hm, g⟩ := run_more (O := O) (d := s.drawn) hS (.draw wd 0x1C00000 y k) [] H ⟨⟨by show wd.toNat < 16777216 ∧ wd.toNat ≤ _ ∧ low y + low k ≤ _; rw [low_of y (by omega), low_of k (by omega)]; have := hO.1; have := hO.2; omega, by show low _ + low _ * wd.toNat ≤ _; rw [lC, low_of k (by omega)]; simp only [CACHE, size]; omega⟩, trivial⟩ hr
       have zs : slice s.mem CACHE (k.toNat * wd.toNat) = List.replicate (k.toNat * wd.toNat) 0 := zero_slice fun i i1 i2 => hz i i1 (by omega)
       have g : Comes O m ⟨s.mem, (wd.toNat, y.toNat, List.replicate (k.toNat * wd.toNat) 0) :: s.drawn⟩ (Drive.wipe f x (y + 64) h wd [] ++ r) out := by
         have e : drew O (s.mem, c) [.draw wd 0x1C00000 y k] ++ s.drawn = (wd.toNat, y.toNat, List.replicate (k.toNat * wd.toNat) 0) :: s.drawn := by
@@ -266,7 +268,7 @@ theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) 
     exact W i (by omega) (.inr (by simp only [CELLS]; omega)) (by simp only [INFO]; omega) (by simp only [INFO]; omega)
   have Z : ∀ i, INFO + 65536 ≤ i → i < size → i < FONT ∨ FONT + 65536 ≤ i → i < ST ∨ ST + 8 ≤ i → w2 i = 0 := fun i i1 i2 i3 i4 => (X i (Nat.le_trans (Nat.add_le_add_left (by decide) _) i1) i4).trans (B.zero i i2 (.inr i1) i3)
   have hh0 : ph.toNat ≤ UInt64.toNat 0 + 64 * 1024 := by have : UInt64.toNat 0 = 0 := rfl; omega
-  obtain ⟨m2, hm2, d, d1, d2⟩ := wipe_ok (s := ⟨w2, s.drawn⟩) R.short ph (pw * 4) (by omega) (by omega) 1024 0 H1 (Nat.zero_le _) hh0 (fun i i1 i2 => Z i (by simp only [CACHE, INFO] at *; omega) (by simp only [CACHE, size] at *; omega) (.inr (by simp only [CACHE, FONT] at *; omega)) (.inr (by simp only [CACHE, ST] at *; omega))) (fun Y X h => absurd h (Nat.not_lt_zero _)) g
+  obtain ⟨m2, hm2, d, d1, d2⟩ := wipe_ok (s := ⟨w2, s.drawn⟩) R.short ph (pw * 4) (by rw [B.shown.1, B.shown.2]; omega) (by omega) (by omega) 1024 0 H1 (Nat.zero_le _) hh0 (fun i i1 i2 => Z i (by simp only [CACHE, INFO] at *; omega) (by simp only [CACHE, size] at *; omega) (.inr (by simp only [CACHE, FONT] at *; omega)) (.inr (by simp only [CACHE, ST] at *; omega))) (fun Y X h => absurd h (Nat.not_lt_zero _)) g
   have sl : (Step.start S.look.c S.look.r).length = z.toNat := by rw [sz]; simp [Step.start]; rw [Nat.mul_assoc, show (S.look.c.toNat + 2) * 2 = 2 * S.look.c.toNat + 4 by omega]; omega
   have c2e : ∀ j, j ∉ [42, 36, 35, 34, 33, 31, 7, 6, 5, 4] → c2 j = 0 := fun j hj => by
     rw [← hc]; repeat rw [set_other _ _ _ _ fun z => hj (by rw [z]; decide)]

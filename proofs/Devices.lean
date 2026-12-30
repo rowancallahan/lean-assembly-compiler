@@ -172,7 +172,7 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
     have : ∀ (a b : Act), effect O (s.mem, c) (a :: b :: L) = effect O (effect O (s.mem, c) [a, b]) L := fun a b => rfl
     rw [this, A2]
   have F3 : ∀ L, allFine O (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8], set c 39 l) L → allFine O (s.mem, c) (.ce 39 l :: .cp (0x1200000 + 312) 0x1312000 1 :: L) := fun L hL =>
-    ⟨⟨by show UInt64.toNat 39 < 48; decide, trivial⟩, ⟨.inl (by rw [lH]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; decide⟩, by
+    ⟨⟨by show UInt64.toNat 39 < 48; decide, trivial⟩, ⟨.inl (by rw [lH]; decide), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); decide⟩, by
       have := A2; rw [effect, effect, effect] at this; rw [this]; exact hL⟩
   have big : (253 < c 39) = (253 < (c 39).toNat) := by rw [lt64]; rfl
   split at hr

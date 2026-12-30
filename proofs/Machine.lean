@@ -73,6 +73,8 @@ structure Firm where
   key : Nat → Option UInt64
   devs : Nat
   block : Nat → UInt64
+  /-- for `always_waits` only: the three questions of the start, which disks, what one of them can do, which screen, are answered without an error (the last clause of `Reply`) -/
+  able : Prop
 namespace Firm
 variable (F : Firm)
 def rd (p : UInt64) (n : Nat) : List UInt8 := (List.range n).map fun i => F.byte (p + UInt64.ofNat i)
@@ -100,6 +102,18 @@ abbrev Screen := Nat → UInt8
 /-- the names of the two protocols, UEFI 2.10, 13.9 and 12.9: EFI_BLOCK_IO_PROTOCOL_GUID and EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID -/
 def BLOCK_IO : List UInt8 := [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b]
 def GRAPHICS_OUTPUT : List UInt8 := [0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a]
+/-- **what the base may ask the firmware for**: the conditions of `Reply` below, one case for each function, and the word STOP. Of the functions for a disk only ReadBlocks is there -/
+inductive Asks (F : Firm) (c : Cpu) : Prop
+  | look (a n) : c.reg 0 = F.copy → c.reg 1 = F.real a → c.reg 8 = UInt64.ofNat n → F.Fixed (c.reg 2) n → canWrite a n → Asks F c
+  | draw (x a n) : c.reg 0 = F.copy → c.reg 1 = F.screen + UInt64.ofNat x → c.reg 2 = F.real a → c.reg 8 = UInt64.ofNat n → canWrite a n → x + n ≤ F.high * (4 * F.step) → Asks F c
+  | dog : c.reg 0 = F.fn 256 → c.reg 1 = 0 → c.reg 2 = 0 → c.reg 8 = 0 → c.reg 9 = 0 → Asks F c
+  | devs (a b) : c.reg 0 = F.fn 312 → c.reg 1 = 2 → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = 0 → c.reg 9 = F.real a → c.reg 10 = F.real b → canWrite a 8 → b = a + 8 → canWrite b 8 → Asks F c
+  | open' (i a) : c.reg 0 = F.fn 152 → i < F.devs → c.reg 1 = F.w8 (F.list + UInt64.ofNat (8 * i)) → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = F.real a → canWrite a 8 → Asks F c
+  | shows (a) : c.reg 0 = F.fn 320 → c.reg 1 = F.real GRAPHICS → slice c.mem GRAPHICS 16 = GRAPHICS_OUTPUT → c.reg 2 = 0 → c.reg 8 = F.real a → canWrite a 8 → Asks F c
+  | read (i n a) : i < F.devs → c.reg 0 = F.reads i → c.reg 1 = F.block i → (c.reg 2).toNat = F.w4 (F.media i) → c.reg 9 = UInt64.ofNat n → n ≤ 65536 → c.reg 10 = F.real a → canWrite a n → Asks F c
+  | wait (a b) : c.reg 0 = F.fn 96 → c.reg 1 = 1 → c.reg 2 = F.real a → canRead a 8 → ld8 c.mem a = F.w8 (F.input + 16) → c.reg 8 = F.real b → canWrite b 8 → Asks F c
+  | key (a) : c.reg 0 = F.w8 (F.input + 8) → c.reg 1 = F.input → c.reg 2 = F.real a → canWrite a 4 → Asks F c
+  | say : c.reg 0 = F.w8 (F.output + 8) → c.reg 1 = F.output → c.reg 2 = F.real WORD → Asks F c
 /-- **the contract of the gate and the firmware.** The gate was called with registers and memory `c`, the screen `s`, after `k` waits for a key; it comes back with `c'` and `s'`. Nothing is said of the other registers -/
 structure Reply (F : Firm) (c : Cpu) (s : Screen) (k : Nat) (c' : Cpu) (s' : Screen) : Prop where
   /-- CopyMem, from its own memory into ours -/
@@ -123,18 +137,8 @@ structure Reply (F : Firm) (c : Cpu) (s : Screen) (k : Nat) (c' : Cpu) (s' : Scr
   /-- ReadKeyStroke -/
   key : ∀ a, c.reg 0 = F.w8 (F.input + 8) → c.reg 1 = F.input → c.reg 2 = F.real a → canWrite a 4 → But c.mem c'.mem a 4 ∧ s' = s ∧
     match F.key (k - 1) with | none => c'.reg 0 ≠ 0 | some x => c'.reg 0 = 0 ∧ (slice c'.mem a 4) = four x
-/-- **what the base may ask the firmware for**: the conditions of `Reply`, one case for each function, and the word STOP. Of the functions for a disk only ReadBlocks is there -/
-inductive Asks (F : Firm) (c : Cpu) : Prop
-  | look (a n) : c.reg 0 = F.copy → c.reg 1 = F.real a → c.reg 8 = UInt64.ofNat n → F.Fixed (c.reg 2) n → canWrite a n → Asks F c
-  | draw (x a n) : c.reg 0 = F.copy → c.reg 1 = F.screen + UInt64.ofNat x → c.reg 2 = F.real a → c.reg 8 = UInt64.ofNat n → canWrite a n → x + n ≤ F.high * (4 * F.step) → Asks F c
-  | dog : c.reg 0 = F.fn 256 → c.reg 1 = 0 → c.reg 2 = 0 → c.reg 8 = 0 → c.reg 9 = 0 → Asks F c
-  | devs (a b) : c.reg 0 = F.fn 312 → c.reg 1 = 2 → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = 0 → c.reg 9 = F.real a → c.reg 10 = F.real b → canWrite a 8 → b = a + 8 → canWrite b 8 → Asks F c
-  | open' (i a) : c.reg 0 = F.fn 152 → i < F.devs → c.reg 1 = F.w8 (F.list + UInt64.ofNat (8 * i)) → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = F.real a → canWrite a 8 → Asks F c
-  | shows (a) : c.reg 0 = F.fn 320 → c.reg 1 = F.real GRAPHICS → slice c.mem GRAPHICS 16 = GRAPHICS_OUTPUT → c.reg 2 = 0 → c.reg 8 = F.real a → canWrite a 8 → Asks F c
-  | read (i n a) : i < F.devs → c.reg 0 = F.reads i → c.reg 1 = F.block i → (c.reg 2).toNat = F.w4 (F.media i) → c.reg 9 = UInt64.ofNat n → n ≤ 65536 → c.reg 10 = F.real a → canWrite a n → Asks F c
-  | wait (a b) : c.reg 0 = F.fn 96 → c.reg 1 = 1 → c.reg 2 = F.real a → canRead a 8 → ld8 c.mem a = F.w8 (F.input + 16) → c.reg 8 = F.real b → canWrite b 8 → Asks F c
-  | key (a) : c.reg 0 = F.w8 (F.input + 8) → c.reg 1 = F.input → c.reg 2 = F.real a → canWrite a 4 → Asks F c
-  | say : c.reg 0 = F.w8 (F.output + 8) → c.reg 1 = F.output → c.reg 2 = F.real WORD → Asks F c
+  /-- a firmware that is `able`: LocateHandleBuffer, HandleProtocol and LocateProtocol, asked as the base asks, say no error -/
+  able : F.able → Asks F c → c.reg 0 = F.fn 312 ∨ c.reg 0 = F.fn 152 ∨ c.reg 0 = F.fn 320 → c'.reg 0 = 0
 /-- the functions of the firmware are different ones, as far as it matters: none of the others is WaitForEvent -/
 def Firm.Apart (F : Firm) : Prop := F.fn 96 ∉ [F.copy, F.fn 256, F.fn 312, F.fn 152, F.fn 320, F.w8 (F.input + 8), F.w8 (F.output + 8)] ∧ ∀ i < F.devs, F.fn 96 ≠ F.reads i
 

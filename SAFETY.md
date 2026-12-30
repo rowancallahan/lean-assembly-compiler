@@ -58,10 +58,18 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 | `step` gives up, or its next input would be over 1 MiB | **no, for all disks and all keys** (`never_too_long`, `proofs/Shown.lean`; `step_fits`), in the loop of theorem 1 |
 | `step` wants something that `drive` refuses: more than 900000 bytes, a path over 254, a tool without a number, a tool's input over 1 MiB | **no**, by the same theorem |
 | `pixels` gives up | **no**: `drive` asks for at most 1 MiB of pixels at a time (`show_ok`, `proofs/Paint.lean`; `pixels_fits`) |
-| one row of letters needs more than 1 MiB of pixels | not with our three fonts: at most 255 cells of 17 x 37 points, 641580 bytes |
+| one row of letters needs more than 1 MiB of pixels | **no**, by `goes_on`; with our three fonts it is at most 255 cells of 17 x 37 points, 641580 bytes |
 | `list` or `tree` gives up | **no, for all disks** (`Entries.Long.m_len` and `Tree.Long.m_len`, `proofs/Lengths.lean`; `finding_ends`, `proofs/Below.lean`); it would not stop the machine |
-| a tool, `fat`, `dir`, `path` or `once` gives up | does not stop the machine: a message, or the path is not there. Only a tool can, when its output is too long or `sort` gets too many lines |
-| a record of `drive` is out of bounds, or `drive` meets something that it does not expect | not known, and **not proved impossible**: `whole` says what is on the screen if the machine comes so far, not that it does. Tested: no session of any test may stop |
+| `fat`, `dir`, `path` or `once` gives up | **no, for all disks** (`fat'` and so on in `Ours`, proved in `code/x86.sh`); it would not stop the machine |
+| a tool gives up | yes, when its output is too long or `sort` gets too many lines. That does not stop the machine: a message |
+| a record of `drive` is out of bounds, or `drive` meets something that it does not expect | **no, for all disks and all keys** (`goes_on`) |
+
+**It goes on** (`goes_on`, `code/Image.lean`, for the bytes of the base on the model of x86-64; `always_waits`, `proofs/Whole.lean`, for the records). If none of the reasons above that belong to the start is there, then the machine reaches the first wait for a key, and after each key the next one, for the first 2^44 keys, whatever is on the disks and whatever is typed. So it neither stops nor runs in a circle for ever. Conditions:
+- the base starts as described (`Assumed`), so `entry.S` with its own `STOP: start` is before this theorem;
+- the firmware answers the three questions of the start without an error, and knows 1 to 4000 disks; the screen is one that `drive` takes (`Able`, `Suits`);
+- each call of the firmware comes back, with an answer that its contract allows.
+
+Not in it: how long it takes from one key to the next. The number of steps is finite, no more is proved; the bound for the work of one path is `drive`'s own estimate (item 11 of `ASSUMPTIONS.md`), and the time was only measured (`test/slow.py`).
 
 *Because of the firmware:* a call that never comes back, a fault inside it, or an interrupt that cannot be turned off. We cannot exclude these. A mistake that it reports when a sector or a key is read does not stop us: the path is not there, or there was no key.
 

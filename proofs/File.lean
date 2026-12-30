@@ -12,7 +12,7 @@ theorem file_app (f : Nat) : ∀ (x : List UInt8) (p e a z : UInt64) (o : List U
 /-- the sectors at `s`, in `n` bytes; or none -/
 def bringsAll (O : Outside) (d : UInt64) (z : Nat) (cs : List UInt64) : Bool := cs.all fun s => (O.fetch (low d) (low s) z).isSome
 def brought (O : Outside) (d : UInt64) (z : Nat) (cs : List UInt64) : List UInt8 := cs.flatMap fun s => (O.fetch (low d) (low s) z).getD []
-theorem file_run {O : Outside} (hS : Short O) (hL : ∀ d s n l, O.fetch d s n = some l → l.length = n) (x : List UInt8) (d : List (Nat × Nat × List UInt8)) (r : List UInt8) (out) (t z : UInt64) (s : Nat) (e : UInt64) (hz : 0 < z.toNat) (hz' : z.toNat ≤ 65536) (hs : s ≤ 900000)
+theorem file_run {O : Outside} (hS : Short O) (hL : ∀ d s n l, O.fetch d s n = some l → l.length = n) (x : List UInt8) (hd' : low (Drive.g x 25) < O.devs) (d : List (Nat × Nat × List UInt8)) (r : List UInt8) (out) (t z : UInt64) (s : Nat) (e : UInt64) (hz : 0 < z.toNat) (hz' : z.toNat ≤ 65536) (hs : s ≤ 900000)
     (h46 : (Drive.g x 46).toNat = s) (h14 : Drive.g x 14 = t) (ht : NEW + 65536 ≤ t.toNat) (ht' : t.toNat + s ≤ size) (cs : List UInt64) :
     ∀ (f : Nat) (n : Int) (p a : UInt64) (w : Mem) (c : Cells) (done : List UInt8), cs.length ≤ f → e.toNat = p.toNat + 4 * cs.length → e.toNat < 2 ^ 32 → (∀ j (h : j < cs.length), ∀ q : UInt64, q.toNat = p.toNat + 4 * j → Drive.b4 x q = cs[j]) →
       a.toNat = done.length → (cs ≠ [] → a.toNat + z.toNat * (cs.length - 1) < s) → a.toNat ≤ s + z.toNat → Holds w c → slice w t.toNat (min a.toNat s) = done.take s → (c 2).toNat + cs.length < 2 ^ 32 →
@@ -51,7 +51,7 @@ theorem file_run {O : Outside} (hS : Short O) (hL : ∀ d s n l, O.fetch d s n =
       have lz : low z = z.toNat := low_of _ (by omega)
       have lln : low ln = min z.toNat (s - a.toNat) := by rw [low_of _ (by omega), n1]
       have t2 : 20381696 ≤ t.toNat := by simp only [NEW] at ht; omega
-      have fine : allFine O (w, c) [.load (Drive.g x 25) y z, .cp 0x1320000 (t + a) ln] := ⟨⟨fun l hl => hL _ _ _ l hl, by show low z ≤ _; omega⟩, ⟨.inl (by rw [lta]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lta, lln, show low 0x1320000 = SEC from rfl]; simp only [SEC, size] at *; omega⟩, trivial⟩
+      have fine : allFine O (w, c) [.load (Drive.g x 25) y z, .cp 0x1320000 (t + a) ln] := ⟨⟨⟨fun l hl => hL _ _ _ l hl, hd'⟩, by show low z ≤ _; omega⟩, ⟨.inl (by rw [lta]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lta, lln, show low 0x1320000 = SEC from rfl]; simp only [SEC, size] at *; omega⟩, trivial⟩
       obtain ⟨h3, m, hm, hr⟩ := run_more (d := d) hS _ _ H fine hr
       obtain ⟨w1, c1, e1, e2, e3, e4, e5⟩ : ∃ w1 c1, Act.on O (w, c) (.load (Drive.g x 25) y z) = (w1, c1) ∧ (∀ i, i < CELLS ∨ CELLS + 384 ≤ i → i < SEC ∨ SEC + 65536 ≤ i → w1 i = w i) ∧ (∀ j, j ≠ 2 → c1 j = c j) ∧
           (∀ dt, O.fetch (low (Drive.g x 25)) (low y) z.toNat = some dt → c1 2 = c 2 ∧ slice w1 SEC z.toNat = dt) ∧ (O.fetch (low (Drive.g x 25)) (low y) z.toNat = none → (c1 2).toNat = (c 2).toNat + 1) := by

@@ -29,7 +29,7 @@ theorem cells_ok {s r p c sc t} (T : At F P s r p c) (x : UInt64) (n : Nat) (hn 
   have T1 := T.move (c' := ⟨q, z, write c.mem 2183135232 (word x)⟩) (CELLS + 8 * 0) (word x) (by rw [word_len]; decide) rfl
   have T2 := T1.move (c' := ⟨q, z, write (write c.mem 2183135232 (word x)) 2183135240 (word y)⟩) (CELLS + 8 * 1) (word y) (by rw [word_len]; decide) rfl
   subst hg hy; unfold cell; rw [eight_eq _ (by omega), eight_eq _ (by omega)]; exact T2
-theorem back_ok {s r p c c' sc t A o} {x : List UInt8} (T : At F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩) {a : UInt64} (ha : a.toNat = A) (ho : A ≠ 15 ∧ o = 2166358016 ∨ A = 15 ∧ o = 2197815296)
+theorem back_ok {s r p c c' sc t A o} {x : List UInt8} (T : At F P s r p c) (hs : (A = 15 ∧ ∀ y l, P.sem 15 x ≠ some (y :: l)) → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩) {a : UInt64} (ha : a.toNat = A) (ho : A ≠ 15 ∧ o = 2166358016 ∨ A = 15 ∧ o = 2197815296)
     (h8 : ld8 c.mem 2200961032 = a)
     (k1 : A ≠ 15 → ∀ c', At F P (match P.sem A x with | none => { s with mem := cell (cell s.mem 0 1) 1 0 } | some l => { s with mem := cell (cell (write s.mem OUT l) 0 0) 1 l.length }) r p c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩)
     (k2 : A = 15 → ∀ l c', P.sem 15 x = some l → l ≠ [] → At F P s l REC c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩)
@@ -47,9 +47,9 @@ theorem back_ok {s r p c c' sc t A o} {x : List UInt8} (T : At F P s r p c) (hs 
       rw [at_206]; apply does; unfold code206; walk [g3]
       exact ⟨by decide +kernel, cells_ok T' 1 0 (by decide) 1 rfl (by decide) 0 rfl _ _ (k1 ne)⟩
     walk [h8, q15, n0]
-    refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun ne => ⟨fun _ => ⟨by decide +kernel, l6 _ _ rfl ne⟩, fun n1 => ⟨fun _ => ⟨by decide +kernel, l6 _ _ rfl ne⟩, fun n2 => (st.elim n1 n2).elim⟩⟩⟩
+    refine ⟨fun e15 => ⟨by decide +kernel, ?_⟩, fun ne => ⟨fun _ => ⟨by decide +kernel, l6 _ _ rfl ne⟩, fun n1 => ⟨fun _ => ⟨by decide +kernel, l6 _ _ rfl ne⟩, fun n2 => (st.elim n1 n2).elim⟩⟩⟩
     rw [at_204]; apply does; unfold code204; walk [n0]
-    exact ⟨by decide +kernel, hs _ V'⟩
+    exact ⟨by decide +kernel, hs ⟨e15, fun y l h => by rw [← e15, e] at h; cases h⟩ _ V'⟩
   | some l =>
     rw [e] at R k1; obtain ⟨len, m, st, n⟩ := R
     have h8' : ld8 c'.mem 2200961032 = a := by rw [m, ld_other _ _ _ _ (by omega)]; exact h8
@@ -69,7 +69,8 @@ theorem back_ok {s r p c c' sc t A o} {x : List UInt8} (T : At F P s r p c) (hs 
       rw [at_204]; apply does; unfold code204
       have n6' : c'.reg 6 = 0 → l = [] := fun h => by rw [n] at h; have := congrArg UInt64.toNat h; simp at this; exact List.length_eq_zero_iff.1 (by omega)
       walk []
-      refine ⟨fun z => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun z6 => ⟨by decide +kernel, ?_⟩⟩, fun _ => ⟨by decide +kernel, hs _ V'⟩⟩
+      have none' : l = [] → A = 15 ∧ ∀ y l, P.sem 15 x ≠ some (y :: l) := fun z => ⟨e15, fun y l' h => by rw [← e15, e, z] at h; cases h⟩
+      refine ⟨fun z => ⟨fun z6 => ⟨by decide +kernel, hs (none' (n6' z6)) _ V'⟩, fun z6 => ⟨by decide +kernel, ?_⟩⟩, fun z => ⟨by decide +kernel, hs (none' (Classical.byContradiction fun h => z (s0 h))) _ V'⟩⟩
       refine k2 e15 l _ (e15 ▸ e) (fun h => z6 (n6 h)) ⟨H'.move fun i hi => ?_, fun i hi => ?_, ?_, ?_, Nat.le_refl _, by nums; omega, ?_⟩
       all_goals simp only
       · unfold Steady at hi; nums at hi; rw [write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega)]
@@ -80,10 +81,10 @@ theorem back_ok {s r p c c' sc t A o} {x : List UInt8} (T : At F P s r p c) (hs 
     · by_cases le : l = []
       · have z1 := s1 le; have z6 := n6 le; simp [ne, z1, z6]; exact l5 _ _ rfl rfl ne
       · have z0 := s0 le; simp [ne, z0]; exact ⟨by decide +kernel, l5 _ _ rfl rfl ne⟩
-theorem run_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
-    (k1 : nat4 (r.take 16) 0 ≠ 15 → nat4 (r.take 16) 4 ≤ 1048576 → ∀ c', At F P (match P.sem (nat4 (r.take 16) 0) (slice s.mem 0 (nat4 (r.take 16) 4)) with
+theorem run_ok {s r p c sc t} (G : Got F P s r p c) (hs : ¬(nat4 (r.take 16) 4 ≤ 1048576 ∧ nat4 (r.take 16) 0 < 23) ∨ (nat4 (r.take 16) 0 = 15 ∧ ∀ y l, P.sem 15 (slice s.mem 0 (nat4 (r.take 16) 4)) ≠ some (y :: l)) → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
+    (k1 : nat4 (r.take 16) 0 ≠ 15 → nat4 (r.take 16) 4 ≤ 1048576 ∧ nat4 (r.take 16) 0 < 23 → ∀ c', At F P (match P.sem (nat4 (r.take 16) 0) (slice s.mem 0 (nat4 (r.take 16) 4)) with
       | none => { s with mem := cell (cell s.mem 0 1) 1 0 } | some l => { s with mem := cell (cell (write s.mem OUT l) 0 0) 1 l.length }) (r.drop 16) (p + 16) c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩)
-    (k2 : nat4 (r.take 16) 0 = 15 → nat4 (r.take 16) 4 ≤ 1048576 → ∀ l c', P.sem 15 (slice s.mem 0 (nat4 (r.take 16) 4)) = some l → l ≠ [] → At F P s l REC c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩) :
+    (k2 : nat4 (r.take 16) 0 = 15 → nat4 (r.take 16) 4 ≤ 1048576 ∧ nat4 (r.take 16) 0 < 23 → ∀ l c', P.sem 15 (slice s.mem 0 (nat4 (r.take 16) 4)) = some l → l ≠ [] → At F P s l REC c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩) :
     Leads F P Good Q ⟨behind Code.run, c, sc, t⟩ := by
   obtain ⟨T, -, a, b, -, -, -, o⟩ := G; have V' := T.home.voice
   generalize nat4 (r.take 16) 0 = A at *; generalize nat4 (r.take 16) 4 = B at *
@@ -93,7 +94,7 @@ theorem run_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem �
   replace o : c.reg 11 = 2200961024 := by rw [o]; decide
   walk [o]
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, a, b, UInt64.reduceToNat]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h2 => ?_⟩⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (.inl (by omega)) _ V'⟩, fun h => ⟨fun q => ⟨by decide +kernel, hs (.inl (by omega)) _ V'⟩, fun h2 => ?_⟩⟩
   have T1 := T.other (c' := ⟨c.reg, none, write c.mem 2200961032 (word (c.reg 8))⟩) (fun i hi => write_off _ _ _ _ (by
     rw [word_len]; unfold Steady at hi; simp only [Base.size] at hi; have h1 := T.lo; have h2 := T.hi; nums at hi h1 h2; omega))
   have tb := T1.home.table A h; simp only at tb
@@ -107,7 +108,7 @@ theorem run_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem �
     intro c'' R; unfold Ran at R; rw [m] at R
     have in' : slice (write c.mem 2200961032 (word (c.reg 8))) Code.W B = slice s.mem 0 B := slice_W T1 0 B (by simp only [Base.size]; omega)
     rw [in'] at R
-    exact back_ok T1 hs a ho (ld_same ..) (fun i => k1 i (by omega)) (fun i => k2 i (by omega)) R
+    exact back_ok T1 (fun q => hs (.inr q)) a ho (ld_same ..) (fun i => k1 i (by omega)) (fun i => k2 i (by omega)) R
   apply does; unfold startCode; walk [e9, tb]
   have q15 : ∀ c' : Cpu, (c.reg 8 = 15) = (A = 15) := fun _ => propext ⟨fun e => by rw [← a, e]; rfl, fun e => UInt64.toNat_inj.1 (by rw [a, e]; rfl)⟩
   rw [q15 c]

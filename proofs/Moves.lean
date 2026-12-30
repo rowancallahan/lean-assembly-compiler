@@ -75,8 +75,8 @@ theorem at_copy : behind copy = copyCode ++ ([.lab 202] ++ behind 202) := by dec
 theorem at_202 : behind 202 = goCode ++ (behind 202).drop goCode.length := by decide +kernel
 theorem slice_W {F P s r p c} (h : At F P s r p c) (a n : Nat) (q : a + n ≤ Base.size) : slice c.mem (Code.W + a) n = slice s.mem a n := by
   apply List.ext_getElem (by simp [slice]); intro i h1 _; simp only [slice, List.length_map, List.length_range] at h1; simp only [slice, List.getElem_map, List.getElem_range, Nat.add_assoc]; exact h.mem _ (by omega)
-theorem copy_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
-    (k : ∀ c', nat4 (r.take 16) 0 + nat4 (r.take 16) 8 ≤ Base.size → nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ Base.size → At F P { s with mem := write s.mem (nat4 (r.take 16) 4) (slice s.mem (nat4 (r.take 16) 0) (nat4 (r.take 16) 8)) } (r.drop 16) (p + 16) c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩) :
+theorem copy_ok {s r p c sc t} (G : Got F P s r p c) (hs : ¬((nat4 (r.take 16) 0 + nat4 (r.take 16) 8 ≤ Base.size ∧ nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ Base.size) ∧ (nat4 (r.take 16) 0 + nat4 (r.take 16) 8 ≤ nat4 (r.take 16) 4 ∨ nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ nat4 (r.take 16) 0)) → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
+    (k : ∀ c', (nat4 (r.take 16) 0 + nat4 (r.take 16) 8 ≤ Base.size ∧ nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ Base.size) ∧ (nat4 (r.take 16) 0 + nat4 (r.take 16) 8 ≤ nat4 (r.take 16) 4 ∨ nat4 (r.take 16) 4 + nat4 (r.take 16) 8 ≤ nat4 (r.take 16) 0) → At F P { s with mem := write s.mem (nat4 (r.take 16) 4) (slice s.mem (nat4 (r.take 16) 0) (nat4 (r.take 16) 8)) } (r.drop 16) (p + 16) c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩) :
     Leads F P Good Q ⟨behind copy, c, sc, t⟩ := by
   obtain ⟨T, -, a, b, n, -, -, -⟩ := G; have V' := T.home.voice
   have la := nat4_lt (r.take 16) 0; have lb := nat4_lt (r.take 16) 4; have ln := nat4_lt (r.take 16) 8
@@ -86,20 +86,20 @@ theorem copy_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem 
   have go : ∀ c' : Cpu, A + N ≤ Base.size → B + N ≤ Base.size → A + N ≤ B ∨ B + N ≤ A → c'.mem = c.mem → c'.reg 8 = c.reg 8 → c'.reg 1 = c.reg 1 → c'.reg 2 = c.reg 2 → Leads F P Good Q ⟨behind 202, c', sc, t⟩ := by
     intro c' i1 i2 d m r8 r1 r2; simp only [Base.size] at i1 i2
     rw [at_202]; apply does; unfold goCode; walk [r8, r1, r2]
-    refine ⟨by decide +kernel, move_ok (L := loop) N (Code.W + A) (Code.W + B) rfl (by decide +kernel) ?_ ?_ n (.inr (by nums; omega)) (by unfold canWrite; nums; omega) (by omega) fun c'' _ m' => k c'' i1 i2 ?_⟩
+    refine ⟨by decide +kernel, move_ok (L := loop) N (Code.W + A) (Code.W + B) rfl (by decide +kernel) ?_ ?_ n (.inr (by nums; omega)) (by unfold canWrite; nums; omega) (by omega) fun c'' _ m' => k c'' ⟨⟨by simp only [Base.size]; omega, by simp only [Base.size]; omega⟩, d⟩ ?_⟩
     · show (c.reg 8 + 2164260864).toNat = _; rw [add_nat a _ (by simp; omega)]; nums; simp; omega
     · show (c.reg 1 + 2164260864).toNat = _; rw [add_nat b _ (by simp; omega)]; nums; simp; omega
     · refine T.move B _ (by rw [slice_len]; exact i2) ?_
       rw [m']; show write c'.mem _ (slice c'.mem _ _) = _; rw [m, slice_W T _ _ i1]
   rw [at_copy]; apply does; unfold copyCode; walk []
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, an, bn, a, b, UInt64.reduceToNat, does_if, does_goes]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h1 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h2 => ⟨fun h3 => ⟨by decide +kernel, go _ (by simp only [Base.size]; omega) (by simp only [Base.size]; omega) (by omega) rfl rfl rfl rfl⟩, fun h3 => ⟨fun h4 => ⟨by decide +kernel, ?_⟩, fun h4 => ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h5 => ?_⟩⟩⟩⟩⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (by simp only [Base.size]; omega) _ V'⟩, fun h1 => ⟨fun q => ⟨by decide +kernel, hs (by simp only [Base.size]; omega) _ V'⟩, fun h2 => ⟨fun h3 => ⟨by decide +kernel, go _ (by simp only [Base.size]; omega) (by simp only [Base.size]; omega) (by omega) rfl rfl rfl rfl⟩, fun h3 => ⟨fun h4 => ⟨by decide +kernel, ?_⟩, fun h4 => ⟨fun q => ⟨by decide +kernel, hs (by have : A + N ≠ B := fun z => h4 (UInt64.toNat_inj.1 (by rw [an, b]; exact z)); omega) _ V'⟩, fun h5 => ?_⟩⟩⟩⟩⟩
   · exact go _ (by simp only [Base.size]; omega) (by simp only [Base.size]; omega) (.inl (by rw [← an, h4, b]; exact Nat.le_refl _)) rfl rfl rfl rfl
   · rw [does_through]; refine .through (c' := _) (l := [.lab 202]) rfl ?_
     exact go _ (by simp only [Base.size]; omega) (by simp only [Base.size]; omega) (by omega) rfl rfl rfl rfl
 def pokeCode : List Ins := [.cmpi 8 (Code.SIZE - 8 + 1), .jcc atLeast stop, .ld 0 3 (4294967296 - 12), .num 1 Code.W, .add 1 8, .st 1 0 0, .jmp loop]
 theorem at_poke : behind poke = pokeCode ++ (behind poke).drop pokeCode.length := by decide +kernel
-theorem poke_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
+theorem poke_ok {s r p c sc t} (G : Got F P s r p c) (hs : ¬nat4 (r.take 16) 0 + 8 ≤ Base.size → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
     (k : ∀ c', nat4 (r.take 16) 0 + 8 ≤ Base.size → At F P { s with mem := write s.mem (nat4 (r.take 16) 0) (((r.take 16).drop 4).take 8) } (r.drop 16) (p + 16) c' → Leads F P Good Q ⟨behind loop, c', sc, t⟩) :
     Leads F P Good Q ⟨behind poke, c, sc, t⟩ := by
   obtain ⟨T, R, a, -, -, -, e, -⟩ := G; have V' := T.home.voice
@@ -110,7 +110,7 @@ theorem poke_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem 
   have em : (2164260864 + A) % 18446744073709551616 = 2164260864 + A := by omega
   walk [e4, a, em]
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, a, UInt64.reduceToNat]
-  refine ⟨fun _ => ⟨by decide +kernel, hs _ V'⟩, fun h => ⟨fun _ => ⟨fun _ => ⟨by decide +kernel, k _ (by simp only [Base.size]; omega) (T.move A _ ?_ ?_)⟩, by omega⟩, by omega⟩⟩
+  refine ⟨fun q => ⟨by decide +kernel, hs (by simp only [Base.size]; omega) _ V'⟩, fun h => ⟨fun _ => ⟨fun _ => ⟨by decide +kernel, k _ (by simp only [Base.size]; omega) (T.move A _ ?_ ?_)⟩, by omega⟩, by omega⟩⟩
   · simp only [List.length_take, Base.size]; omega
   · rw [← R, slice_drop _ _ _ _ (by omega), slice_take _ _ _ _ (by omega), ← word_ld]; rfl
 end Asm

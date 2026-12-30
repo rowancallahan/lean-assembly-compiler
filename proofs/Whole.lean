@@ -84,7 +84,7 @@ theorem device_ok {O S devs w0 k n s c x out} (R : Ours O) (B : Booted O S devs 
     have a1 : low (UInt64.ofNat k) = k := by rw [low_of _ (by omega), nk]
     have a2 : low z = devs[k].bytes := by rw [low_of _ (by omega), v2]
     have a3 : low 0 = 0 := rfl
-    obtain ⟨m2, hm2, s3, u1, u2, u3⟩ := run_part (d := s1.drawn) R [.ce 44 a, .ce 43 z, .ce 2 0, .load (UInt64.ofNat k) 0 z] H1 ⟨⟨by show UInt64.toNat 44 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 43 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 2 < 48; decide, trivial⟩, ⟨fun l h => B.long _ _ _ _ h, by show low z ≤ _; rw [a2]; exact q2.2⟩, trivial⟩
+    obtain ⟨m2, hm2, s3, u1, u2, u3⟩ := run_part (d := s1.drawn) R [.ce 44 a, .ce 43 z, .ce 2 0, .load (UInt64.ofNat k) 0 z] H1 ⟨⟨by show UInt64.toNat 44 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 43 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 2 < 48; decide, trivial⟩, ⟨⟨fun l h => B.long _ _ _ _ h, by rw [B.devs, a1]; exact hk⟩, by show low z ≤ _; rw [a2]; exact q2.2⟩, trivial⟩
       _ 3 0x1320000 512 (by decide) (by decide) (.inr (by decide)) (.inr (.inr (by decide))) hr
     have e2 : effect O (s1.mem, c1) [.ce 44 a, .ce 43 z, .ce 2 0, .load (UInt64.ofNat k) 0 z] = Act.on O (write (write (write s1.mem (CELLS + 352) (word a)) (CELLS + 344) (word z)) (CELLS + 16) (word 0), set (set (set c1 44 a) 43 z) 2 0) (.load (UInt64.ofNat k) 0 z) := rfl
     rw [e2, Act.on, a1, a2, a3] at u1 u2
@@ -155,14 +155,9 @@ theorem entry_is {O i d e} (h : volumeOf O i d = some e) : e = (unread, 0, 0) �
   · cases h; exact .inl rfl
 /-- the disks are steady, as the proofs of the reading need it -/
 theorem steady {O S devs w0} (B : Booted O S devs w0) : Steady O (machine O devs) := by
-  refine ⟨by unfold machine; dsimp only; rw [List.length_map, upTo_all]; simp; omega, fun D hD => ?_, B.long, fun v hv D hD hrf => ?_⟩
-  · unfold machine at hD; dsimp only at hD
-    obtain ⟨e, h1, rfl⟩ := List.mem_map.1 hD
-    rw [upTo_all] at h1; obtain ⟨i, hi, h2⟩ := from_device (List.mem_of_mem_take h1)
-    rcases entry_is h2 with rfl | ⟨h, rfl⟩
-    · exact ⟨fun _ => List.length_replicate, by decide, by decide⟩
-    · exact ⟨(B.sizes _ (List.getElem_mem hi)).2.2, by show devs[i].bytes < _; omega, count_lt _⟩
-  · unfold machine at hD; dsimp only at hD
+  have key : ∀ v < min 254 (machine O devs).vols.length, ∀ D, (machine O devs).vols[v]? = some D → Volumes.refused D = none → low ((machine O devs).dev v) < O.devs ∧ ∀ s n l, O.fetch (low ((machine O devs).dev v)) s (n * 512) = some l → l = (List.range' s n).flatMap D.sector := by
+    intro v hv D hD hrf
+    unfold machine at hD; dsimp only at hD
     rw [List.getElem?_map] at hD; obtain ⟨e, h1, rfl⟩ := Option.map_eq_some_iff.1 hD
     have dv : (machine O devs).dev v = e.2.1 := by unfold machine; dsimp only; rw [List.getD_eq_getElem?_getD, h1]; rfl
     rw [upTo_all] at h1; obtain ⟨i, hi, h2⟩ := from_device (List.mem_of_mem_take (List.mem_of_getElem? h1))
@@ -174,7 +169,14 @@ theorem steady {O S devs w0} (B : Booted O S devs w0) : Steady O (machine O devs
         · rename_i q; exact Decidable.not_not.1 fun z => q (.inl z)
       have few := B.few
       rw [dv]; dsimp only; rw [show low (UInt64.ofNat i) = i by rw [low_of _ (by simp; omega)]; simp; omega]
-      exact B.same i hi b5
+      exact ⟨by rw [B.devs]; exact hi, B.same i hi b5⟩
+  refine ⟨by unfold machine; dsimp only; rw [List.length_map, upTo_all]; simp; omega, fun D hD => ?_, B.long, fun v hv D hD hrf => (key v hv D hD hrf).1, fun v hv D hD hrf => (key v hv D hD hrf).2⟩
+  · unfold machine at hD; dsimp only at hD
+    obtain ⟨e, h1, rfl⟩ := List.mem_map.1 hD
+    rw [upTo_all] at h1; obtain ⟨i, hi, h2⟩ := from_device (List.mem_of_mem_take h1)
+    rcases entry_is h2 with rfl | ⟨h, rfl⟩
+    · exact ⟨fun _ => List.length_replicate, by decide, by decide⟩
+    · exact ⟨(B.sizes _ (List.getElem_mem hi)).2.2, by show devs[i].bytes < _; omega, count_lt _⟩
 theorem heads_small {O devs S w0} (B : Booted O S devs w0) : (heads (machine O devs).vols).length ≤ 4000 := by rw [heads_len _ (steady B).sound]; omega
 theorem scanned_rest {O S devs w0 w c d} (B : Booted O S devs w0) (Sc : Scanned O S devs w0 devs.length w c) (dark : ∀ Y X, Y < S.look.high → X < S.look.wide → lit d Y X = some 0) : Rest S.look (machine O devs) d 0 w c := by
   have vl : (machine O devs).vols.length = min 255 (upTo O devs devs.length).length := by unfold machine; dsimp only; rw [List.length_map, upTo_all, List.length_take]
@@ -228,6 +230,7 @@ theorem start_ok {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (h : 
   rw [← d3] at dk
   have RS := scanned_rest B S3 dk
   have hz : S.screen.rows * (2 * S.screen.cols + 4) ≤ 60000 := by have := K.grid; unfold Look.row Look.cells at this; show S.look.r.toNat * (2 * S.look.c.toNat + 4) ≤ 60000; omega
+  have E : On O S.look := ⟨by rw [B.shown.1]; exact Nat.le_refl _, by rw [B.shown.2]; exact Nat.le_refl _⟩
   have TK := Step.first_takes (theDisk O (machine O devs)) S.screen S.look.c S.look.r rfl rfl k1 K.cols k2 hz
   have LS := Step.loop_shows (theDisk O (machine O devs)) S.screen S.look.c S.look.r rfl rfl k1 K.cols k2 hz [] N hN
   have lz : (Step.start S.look.c S.look.r).length ≤ 100000 := by
@@ -238,7 +241,7 @@ theorem start_ok {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (h : 
   have d4 : s4.drawn = s3.drawn := d4
   have A : Answered (Rest S.look (machine O devs) s4.drawn 0) s4 c4 v4 (Step.call [] (Step.start S.look.c S.look.r)) := by rw [d4, ← eq]; exact A
   have z : UInt64.toNat 0 = 0 := rfl
-  obtain ⟨w, e, cmd', l1, l2, X⟩ := until_key K R T hv N TK A g4 (.inl (by omega)) LS.1 (by
+  obtain ⟨w, e, cmd', l1, l2, X⟩ := until_key E K R T hv N TK A g4 (.inl (by omega)) LS.1 (by
     show Grid S.look (Step.payload (Step.play _ N _ _ [])); rw [LS.2]; exact ⟨by rw [Step.grid_len]; rfl, Step.grid_letters S.screen (by show 0 < S.look.c.toNat; omega) _⟩)
   exact ⟨w, e, cmd', l1, by omega, X⟩
 /-- **The whole machine.** `Ours`: the programs in the memory do what their Lean text says, or give up. `Booted`: the firmware and the disks do what is assumed of them. Then: whenever the machine waits for a key, after the keys `ks`, every byte of the screen is the one of the specification: the picture of the session with the keys `events ks`, on the disk `theDisk`, which is the one of Volumes.lean for the volumes `machine O devs`.
@@ -253,7 +256,7 @@ theorem whole {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (ks : Li
   obtain ⟨K, k1, k2, -⟩ := st out1 h1
   have hz : S.screen.rows * (2 * S.screen.cols + 4) ≤ 60000 := by have := K.grid; unfold Look.row Look.cells at this; show S.look.r.toNat * (2 * S.look.c.toNat + 4) ≤ 60000; omega
   obtain ⟨N, hN, hN'⟩ : ∃ N, 1210 ≤ N ∧ N < 2 ^ 11 := ⟨1210, Nat.le_refl _, by decide⟩
-  obtain ⟨cmd, W⟩ := keys_ok K R (steady B) (heads_small B) S.screen rfl rfl k1 k2 hN ks (b := (⟨w0, []⟩, begin1)) (done := []) (cmd := 0) (fun o h => by
+  obtain ⟨cmd, W⟩ := keys_ok ⟨by rw [B.shown.1]; exact Nat.le_refl _, by rw [B.shown.2]; exact Nat.le_refl _⟩ K R (steady B) (heads_small B) S.screen rfl rfl k1 k2 hN ks (b := (⟨w0, []⟩, begin1)) (done := []) (cmd := 0) (fun o h => by
     obtain ⟨-, -, -, X⟩ := st o h
     obtain ⟨w, e, cmd', -, l, X⟩ := X N hN (by omega)
     cases e; exact ⟨cmd', by have : UInt64.toNat 0 = 0 := rfl; omega, X⟩) (by show 0 + _ < _; omega) hr
@@ -269,7 +272,7 @@ theorem always_waits {O S devs w0} (R : Ours O) (B : Booted O S devs w0) (U : Su
     · have := st 0 none fun n => Option.eq_none_iff_forall_ne_some.2 fun a z => q ⟨n, a, z⟩; exact ⟨this.1, this.2.1, this.2.2.1⟩
   obtain ⟨K, k1, k2⟩ := K
   obtain ⟨N, hN, hN'⟩ : ∃ N, 1210 ≤ N ∧ N < 2 ^ 11 := ⟨1210, Nat.le_refl _, by decide⟩
-  refine keys_go K R (steady B) (heads_small B) S.screen rfl rfl k1 k2 hN ks (b := (⟨w0, []⟩, begin1)) (done := []) (cmd := 0) (fun n out h => ?_) (by
+  refine keys_go ⟨by rw [B.shown.1]; exact Nat.le_refl _, by rw [B.shown.2]; exact Nat.le_refl _⟩ K R (steady B) (heads_small B) S.screen rfl rfl k1 k2 hN ks (b := (⟨w0, []⟩, begin1)) (done := []) (cmd := 0) (fun n out h => ?_) (by
     have : UInt64.toNat 0 = 0 := rfl; have := Nat.mul_le_mul (show N ≤ 2 ^ 11 by omega) (show ks.length + 1 ≤ 2 ^ 44 by omega)
     have h : N * (ks.length + 1) < 2 ^ 55 := Nat.lt_of_le_of_ne this fun z => by have := Nat.mul_lt_mul_of_lt_of_le hN' (show ks.length + 1 ≤ 2 ^ 44 by omega) (by decide); omega
     omega)

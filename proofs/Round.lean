@@ -33,7 +33,7 @@ theorem act_keeps {O W} (hS : Short O) (a : Act) (hf : a.fine O W) (hw : a.was) 
     simp only [Act.touch] at h; simp only [Act.on]; have hw : low n ≤ 65536 := hw
     split
     · exact write_off _ _ _ _ (by rw [word_len]; omega)
-    · rename_i l q; have := hf l q; exact write_off _ _ _ _ (by omega)
+    · rename_i l q; have := hf.1 l q; exact write_off _ _ _ _ (by omega)
   | draw => rfl
 theorem effect_keeps {O} (hS : Short O) (l : List Act) : ∀ {W}, allFine O W l → ∀ i, (∀ a ∈ l, ¬a.touch i) → (effect O W l).1 i = W.1 i := by
   induction l with
