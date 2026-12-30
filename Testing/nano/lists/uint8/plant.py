@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""plant.py SRC W: mistakes planted in the UInt8 rules of the source tree SRC; fuzz.py must notice each one.  UNPROVEN test glue."""
+"""plant.py SRC W: mistakes planted in the UInt8 rules of the source tree SRC; fuzz.py must notice each one.  A mistake that only refuses more is not one for this file (people.py counts what is taken).  UNPROVEN test glue."""
 import os,re,shutil,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 SRC,W=os.path.abspath(sys.argv[1]),os.path.abspath(sys.argv[2]); H=os.path.dirname(os.path.abspath(__file__))
@@ -13,8 +13,7 @@ P={ # name: file, the rule, the mistake
  "argument mix":(PS,"  | .sh s, .s t => s == t\n","  | .sh s, .s t => s == t || (s == .uw && t == .b8)\n"),
  "type outside not hidden":(PS,"def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]","def hide (a : Nd) : Nd := a"),
  "toUInt8 not cut":(PS,"then some (.pair [.bin 4 a (.const 255)], .s .b8)","then some (hide a, .s .b8)"),
- "element not marked":(BL,"      let g := s && genE l ts\n","      let g := false\n"),
- "toUInt64 taken for toUInt8":(BL,"then [6, 131] ++","then [6, 130] ++"),
+ "type of an element not checked":(BL,"then [6] ++ C ++ [6, 6] ++ D ++ [6]","then [6] ++ C ++ [6, 6, 6]"),
 }
 def one(n):
     F,a,b=P[n]; d=f"{W}/{re.sub('[^a-z0-9]','_',n.lower())}"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+"/src")
