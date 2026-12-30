@@ -114,6 +114,29 @@ That is `files/process/rounds.lean`: 299 instructions in the base's own language
 
 *A mistake that was here until commit 4892b68a1:* `joined`, `machine_files` and `enter_machine` had the words "or `rounds.lean` had come to its end before" in a form that is always true (there is some state at the end, not: this process is there). So they promised nothing about a power cut. Found by an independent reader in a theorem of the base, then looked for here. Now the end is a place that the process itself comes to.
 
+### The chain from the key to the disk, a line per theorem
+
+What happens when `r:3 w:3 save a.txt words` is typed. Each line is proved, and says what the next one needs. "Joined": it is used inside `enter_machine`; the others stand for themselves.
+
+| | step | theorem | joined |
+|---|---|---|---|
+| 1 | the machine code of the base starts, and does the records of `sys` one by one; at each head of its loop it is in a round of `sys` (`Head`) | `first_step`, `each_between`, `proofs/March.lean` | the form `Head` |
+| 2 | the keys give the line: letters, Backspace, no more than 200 | `keys_line`, `proofs/Keyed.lean` | no: `enter_machine` begins at Enter, with the line in memory |
+| 3 | Enter: the line means what `spec/Typing.lean` says: rights, name, words | `typed_line`, `proofs/Enter.lean` | yes |
+| 4 | the name is looked for on partition 1; the file is the one that `spec/Program.lean` names, or the prompt is back | `typed_program`, `proofs/Starts.lean` | yes |
+| 5 | meanwhile no block is written, and only blocks of partition 1 are read | `found_reads`, `proofs/OnlyReads.lean` | no |
+| 6 | the process has the bytes of the file, the words, its rights, else zeros, and the right registers | `typed_starts`, `proofs/Starts.lean`; `started`, `code/Placed86.lean` | yes |
+| 7 | rounds 3 to 6 are done by the machine code of the base | `whole_round`, `seek_code`, `code/Placed86.lean` | yes |
+| 8 | behind its page tables the process does what it does with one flat memory, and an interrupt changes nothing | `run_held`, `code/Flat86.lean`; `came`, `code/Joined86.lean` | yes |
+| 9 | its bytes, `rounds.lean` and what nano's compiler makes of `change`, ask for a flush and then for the orders of `change`, in their order, for the operation that the words mean | `typed86`, `code/Carry86.lean` | yes |
+| 10 | `sys` answers each request as `serve` does, and gives the disk this order and no other | `answers`, `begun`, `proofs/Asking.lean`; `same_request`, `code/Joined86.lean` | yes |
+| 11 | each record of it is done by the machine code of the base | `went`, `cuts`, `code/Machine86.lean` | yes |
+| 12 | the orders of `change`, cut at any place: the old tree, or the new one, and nothing outside of the partition | `safe`, `proofs/Safe.lean` | yes |
+| 13 | **all of it: from Enter on, at each moment at which the power may go** | `enter_machine`, `code/Placed86.lean` | |
+| 14 | the command ends with a flush by the system, so at the next prompt nothing is open | `nothing_open`, `proofs/Settled.lean` | no |
+
+It stops at the end of `rounds.lean`: that the process then only writes its message is tested, not proved. That a command comes to its end is not proved either.
+
 ### What stays assumed
 
 All of it, in one place, for `enter_machine`. Nothing here is proved; where it is tested, the test is named.
