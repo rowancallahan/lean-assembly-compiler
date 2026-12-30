@@ -88,8 +88,37 @@ cannot rule out status -2 on a successful run. The status 0 or 1 is proved in `E
 | Run cost | 2 MiB of address space per call | a few instructions per call |
 | Size (a guess, not measured) | S | M to L; the self-host regeneration and its certificates are the larger part |
 
-Recommendation: (a) now, as a premise, which is already proved. (b) only if callers with small blocks are wanted.
+Recommendation then: (a), as a premise, which is already proved. (b) only if callers with small blocks are wanted.
 If (b) is chosen, do it together with the next change that regenerates the compiler anyway.
+
+### What a real check would cost, now that lists grow (2026-12-30; read from the code, nothing built or measured)
+
+**(b) The caller passes the length of the output block; a longer output stops with a status of its own (-3), length 0, output block untouched.**
+- Spec, 4 lines in 2 files: `Spec/Machines.lean`: a field `outputRoom : Nat` in `RegisterMapping` and its number in `riscvMapping` (a4) and `armMapping` (x5);
+  `Spec/Top.lean`: in `StartCorrect` the field `outputRoomRegister : register mapping.outputRoom = call.outputLength.toUInt64`. Also one line in `x86Mapping`
+  (Testing/x86/Spec/X86/Kraken.lean; the register must be chosen, nano uses all 16) and new hashes in FROZEN.sha256.
+- Statements: the text of the headline stays, its premise `StartCorrect` asks for one register more. It keeps `out.length ≤ call.outputLength`. `nano_outcome` gets a third case
+  (longer than the block: status -3), `nano_outcome_full` loses its premise on the output block.
+- Code: about 3 instructions more for each run (store the length at the start, load it after `main`, one branch) and none for each byte; about 8 words (32 bytes) more in each program.
+  The start code must keep the length in the work block, since the routines use its register: 8 bytes more of work memory, or 16 if the heap is to stay at a multiple of 16.
+  So every pinned least amount of memory changes.
+- Proofs: the start code (StartCode, StartSafe, StartAllS, CapStart, NoW), the run of the whole program (GenMain, GenMainN, GenRun, GenRunS, TmGood, HandCode, SimXB), the host's side (HostGen, HostOk, HostOom), TopOn, both files
+  CleanStop, `stH`/`stT`/`g35_fun` in GenTop; the start registers of each target; the examples that build a `StartCorrect` (M1Top, AuditWitness). If the heap moves, also
+  the places that say `work + 16`. The proofs about the body of a program and about lists stay. Then new certificates and a complete build.
+- Every caller must pass the register. An old caller that does not breaks a premise: its run may stop with -3 although there is room, or, with rubbish in the register, overrun as today.
+
+**Without a change in Spec:**
+
+| | what | protects against | what it costs |
+|---|---|---|---|
+| (c) | the start code stops if the work block is larger than 8 times a constant K | an output longer than K | the headline needs the premise `workLength ≤ 8 K`. With K = 2 MiB only 16 MiB of work memory: the compiler itself needs 24. **Not useful** |
+| (d) | before copying, stop with -2 if the output is longer than a constant K (2^21 as before, or larger) | an output longer than K: what the old bound gave | about 3 instructions for each run, no register, no new memory. The headline must say it: the output is at most K. As part of `NoCap` its text stays, but then `NoCap` cannot be dropped (step 5 of GROWING_LISTS.md); else a new premise `out.length ≤ K`. K is not the caller's length: a block smaller than K is still overrun |
+| (e) | the output stays in the work block, only its address is returned | everything | **needs Spec**: `CompileCorrect` reads the output at `call.outputAddress`, which must lie outside the work block (`disjoint`). The bytes could be packed in place, without more memory |
+| (f) | the length lies in memory, at the start of the work block, not in a register | everything | no line of Spec, but the headline gets a premise about that word: the same promise by the caller, at another place |
+| (g) | no change in the code: one function for all callers that splits one block of memory, 1/9 output and 8/9 work | mistakes of the caller, if it is used | a few lines of C; what the shims do by hand today |
+
+**Recommendation:** (g) now. (b) if the check is wanted in the code: it is the only one that uses the caller's real length without a new premise in the text of the headline. If so, together with
+step 5 or 6 of GROWING_LISTS.md, which need new certificates or new statements anyway.
 
 ### Callers in this repository
 | caller | output block |
