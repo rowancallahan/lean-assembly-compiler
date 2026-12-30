@@ -32,6 +32,8 @@ begin:
   mov r9, cr4
   bt r9, 17                         /* PCID */
   jc 9f
+  bt r9, 7                          /* global pages: `mov cr3` would leave old ones in place of our window */
+  jc 9f
   and r9d, 64                       /* machine checks as the firmware has them */
   or r9d, 0x40624                   /* TSD: no clock in ring 3; PAE, SSE, XSAVE. All else is off, also global pages */
   mov eax, 7
@@ -49,13 +51,13 @@ begin:
 1: mov [rip + cr4_new], r9
   mov ecx, 0xC0000080
   rdmsr
-  and eax, -2                       /* no syscall */
-  bts eax, 11
-  wrmsr
+  and eax, -2                       /* EFER.SCE off: `syscall` in ring 3 is no instruction; else it would enter ring 0 at an address of the firmware, on the stack of ring 3 */
+  bts eax, 11                       /* EFER.NXE on: bit 63 of a page table means: not executable; else it would be a forbidden bit */
+  wrmsr                             /* EFER; else the two lines above have no effect */
   mov ecx, 0x174                    /* no sysenter */
   xor eax, eax
   xor edx, edx
-  wrmsr
+  wrmsr                             /* SYSENTER_CS = 0: `sysenter` in ring 3 is a fault */
   lfence
   rdtsc
   mov r8d, eax
@@ -68,12 +70,12 @@ begin:
 enter:
   mov [rip + from], r15
   mov [rip + home], rcx
-  cld
+  cld                               /* forward: `rep movsq` goes up */
   mov rsi, rcx
   lea rdi, [rip + boss + CTX]
   mov ecx, 128
   rep movsq
-  lea rsp, [rip + boss + STACK]
+  lea rsp, [rip + boss + STACK]     /* empty again: all that the processor pushed is in the context now */
   mov rax, cr3
   mov [rip + cr3_old], rax
   mov rax, cr4
@@ -86,26 +88,26 @@ enter:
   mov [rip + ss_old], ss
   and eax, -13                      /* cr0: no trap at the first SSE instruction; pages that are not writable are so for ring 0, too */
   or eax, 0x10022
-  mov cr0, rax
-  mov cr3, rdx
-  mov rax, [rip + cr4_new]
-  mov cr4, rax
+  mov cr0, rax                      /* before ring 3: MP, NE, WP on, EM, TS off, as above */
   lea rax, [rip + boss + SEGS]
   mov [rip + gdt_new + 2], rax
   lea rax, [rip + boss + GATES]
   mov [rip + idt_new + 2], rax
-  lgdt [rip + gdt_new]
-  lidt [rip + idt_new]
+  lgdt [rip + gdt_new]              /* segments and gates first, as long as the firmware's tables show both sets: an NMI after `mov cr3` must find gates that are there */
+  lidt [rip + idt_new]              /* one instruction in which an NMI finds new segments and old gates: assumed not to happen */
+  mov cr3, rdx                      /* the tables of the process; no global pages, so nothing of the old ones stays in the TLB */
+  mov rax, [rip + cr4_new]
+  mov cr4, rax                      /* cr4_new, see `begin`: no clock for ring 3; ring 0 neither runs nor touches its pages by mistake */
   and byte ptr [rip + boss + SEGS + 45], 0xFD       /* the processor marks a task as busy */
   mov eax, 0x28
-  ltr ax
+  ltr ax                            /* the task state: the stack for a trap out of ring 3, and no ports. Loaded each time: the firmware may have changed the register */
   xor eax, eax
-  lldt ax
+  lldt ax                           /* no local segments: ring 3 cannot name one */
   mov eax, 0x1B
-  mov ds, eax
-  mov es, eax
-  mov fs, eax
-  mov gs, eax
+  mov ds, eax                       /* data segment of ring 3 */
+  mov es, eax                       /* data segment of ring 3 */
+  mov fs, eax                       /* data segment of ring 3 */
+  mov gs, eax                       /* the bases of fs and gs become 0, too */
   lea rbx, [rip + boss + CTX + REGS]
   push 0x1B
   push [rbx + 8 * 4]
@@ -117,6 +119,7 @@ enter:
   push [rbx + 8 * 16]
   mov eax, 0x400                    /* no debug registers */
   mov dr7, rax
+  fninit                            /* AMD: xrstor may leave the place of the firmware's last x87 instruction */
   mov eax, 7
   xor edx, edx
   xrstor [rip + boss + CTX]
@@ -130,8 +133,8 @@ enter:
   mov rcx, [rbx + 8 * 1]
   mov rax, [rbx]
   mov rbx, [rbx + 8 * 3]
-  verw [rip + data]                 /* clears the buffers of some processors; the flags come with iretq */
-  iretq
+  verw [rip + data]                 /* clears the buffers of some processors; it changes a flag, but the flags come with iretq */
+  iretq                             /* ring 3: code segment, stack segment and flags are ours, address and stack pointer those of the context */
 trap:                               /* on the stack: number, error code, rip, cs, flags, rsp, ss */
   push rbx
   lea rbx, [rip + boss + CTX + REGS]
@@ -151,9 +154,9 @@ trap:                               /* on the stack: number, error code, rip, cs
   pop [rbx + 8 * 21]
   pop [rbx + 8 * 17]
   pop [rbx + 8 * 4]
-  lea rsp, [rip + boss + STACK]
+  lea rsp, [rip + boss + STACK]     /* our stack: the firmware's is not in the tables of a process */
   push 2
-  popfq
+  popfq                             /* flags of ring 3 (direction, alignment, nested task) must not reach our code */
   mov rax, cr2
   mov [rbx + 8 * 20], rax
   lfence
@@ -167,18 +170,18 @@ trap:                               /* on the stack: number, error code, rip, cs
   fninit                            /* AMD: xrstor alone would leave the place of the last x87 instruction */
   xrstor [rip + clean]              /* the process may have changed how numbers are rounded */
   mov rax, [rip + cr4_old]
-  mov cr4, rax
+  mov cr4, rax                      /* the firmware's cr4: its handlers may want what we have switched off */
   mov rax, [rip + cr3_old]
-  mov cr3, rax
+  mov cr3, rax                      /* our tables again; BOSS and its gates are in both sets */
   mov rax, [rip + cr0_old]
-  mov cr0, rax
-  lgdt [rip + gdt_old]
-  lidt [rip + idt_old]
+  mov cr0, rax                      /* the firmware's cr0 */
+  lgdt [rip + gdt_old]              /* the firmware's segments, for its handlers */
+  lidt [rip + idt_old]              /* the firmware's gates: from here on an NMI is the firmware's */
   mov eax, [rip + ss_old]
-  mov ds, eax
-  mov es, eax
-  mov fs, eax
-  mov gs, eax
+  mov ds, eax                       /* data segment of the firmware */
+  mov es, eax                       /* data segment of the firmware */
+  mov fs, eax                       /* data segment of the firmware */
+  mov gs, eax                       /* the bases of fs and gs become 0, too */
   mov rcx, rsp
   push rax
   push rcx

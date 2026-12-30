@@ -40,13 +40,20 @@ Files are a matter of the program: the system knows only blocks. The list of all
 
 ## Beside the firmware, whose drivers stay in use
 * **Interrupts, timer.** In ring 3 our own gates are loaded. An interrupt of a device (32 and more, not 128) ends up in `sys`; it goes to the firmware as `int n` with the firmware's own tables, stack and gates: its handler runs as if the interrupt had come there, and tells the controller itself. We need no driver for a timer.
-* **Who raised it?** Gate 128 is the only one that ring 3 may call. `int n` with another n gives fault 13 with an error code, never gate n; so what arrives at gate 32 or above came from the hardware. All 256 were tried. A program can wait for an interrupt, but it cannot choose which, nor make one. Numbers below 32 are faults, the NMI and the machine check: they stop the program, and the firmware does not see them. If a firmware used 128 for a device, that interrupt would be taken for a request.
+* **Who raised it?** Gate 128 is the only one that ring 3 may call. `int n` with another n gives fault 13 with an error code, never gate n; so what arrives at gate 32 or above came from the hardware. All 256 were tried. A program can wait for an interrupt, but it cannot choose which, nor make one. Numbers below 32 are faults of the program: it is stopped. The NMI (2), an error of the hardware (18) and a double fault (8) stop the machine: none of them is the program's. 15 without a cause is what some firmware lets its APIC report: the program goes on. If a firmware used 128 for a device, that interrupt would be taken for a request.
 * **What the firmware does meanwhile:** its timer handler runs its own events (keyboard, console), in ring 0 with its own tables. Its memory is not in the tables of a process, also not read only: `info mem` of QEMU lists what ring 3 reaches, the four areas and nothing else, and for ring 0 one page of 2 MiB, BOSS.
 * **Page tables.** Three sets: the firmware's; ours (entry.S: the firmware's, and our window in place of the third gigabyte); one for each process: its four areas and BOSS, which has the gates and `ring.S`, at the same address in all three. All of our memory comes from AllocatePages, so the firmware leaves it alone.
 * **Time.** The processor's clock at each trap: 10 seconds for a command. Ctrl-C is looked for every 50 ms. Both need the firmware's timer interrupt to go on.
-* **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable. Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates; debug registers are off. If the firmware uses a task state, PCID or five levels of tables, the machine stops at the start.
+* **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable. Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates. Not put back: the task state and local table (ours stay loaded, the firmware had none), debug registers (off), the bases of fs and gs (0). If the firmware uses a task state, PCID, global pages or five levels of tables, the machine stops at the start.
 * **What a program leaves behind:** flags, x87, SSE, AVX, MXCSR and segments are set anew before the system goes on; the next program gets zeros and the state after a reset (`mark`, `x87`, then `clean` in the tests), and zeros in all of its memory.
 * **Which disk.** Only one whose first block begins with `SANDBOX DISK` (an old partition table, MBR, in the same block); two of them, or none: STOP. So no other disk is ever written.
+
+## The state at the doors of `ring.S`
+It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f884; the repairs after that are not.
+* **`begin`, `enter`, in:** ring 0, interrupts off, our tables (window, BOSS, the firmware's memory), the firmware's cr0, cr4, segments and gates; r15 where to go on. `enter`: rcx a context in the window, rdx real address of tables that show BOSS for ring 0 at the same address.
+* **Into ring 3:** interrupts on, IOPL 0, cs 0x23, ss 0x1B, all registers from the context, tables of the process, our gates, task state, cr0 and cr4.
+* **Out of ring 3, by any gate:** interrupts off, the processor's frame at the end of our stack in BOSS, tables of the process.
+* **out, to r15:** as at `enter`, the context is complete in the window, x87 and SSE as after a reset, direction flag 0; all registers and rsp are lost.
 
 ## Known mistakes of processors and systems
 | | |
@@ -54,9 +61,9 @@ Files are a matter of the program: the system knows only blocks. The list of all
 | `mov ss` holds back a debug exception (CVE-2018-8897) | debug registers off in ring 3; `mvss` tried |
 | fault at `iretq` itself (CVE-2014-9322), espfix | code and stack segment are our constants, the address is one that the hardware saved in ring 3; no 16-bit segment, no local table. Forged frames, far jumps, calls and returns are tried: all stopped, or harmless |
 | FPU state (CVE-2018-3665); AMD leaves the place of the last x87 instruction | saved and loaded at once at each switch; `fninit` before |
-| Meltdown, L1TF, MDS | BOSS holds only the registers of the process that runs, no block of the disk; `verw` before ring 3. The rest is assumed |
+| Meltdown, L1TF, MDS | BOSS is made zero at the start and holds only the registers of the process that runs, no block of the disk; `verw` before ring 3. The rest is assumed |
 | Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
-| NMI, machine check | in ring 3: the program is stopped (NMI tried). In the few instructions of the switch: a reset of the machine is possible; nothing is written by it |
+| NMI, machine check | both stop the machine (tried in ring 3). In the switch one instruction is left, between `lgdt` and `lidt`, where they reset it; nothing is written by it |
 
 ## Time (a plan; nothing of it is a theorem, only the clock is built)
 "Not read" is about what the processor gives to the program, not about how long things take or what is in its caches. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
@@ -70,16 +77,17 @@ About the Lean source of `sys.lean` (`./check.sh`):
 * **Its assumption is one definition, `Obey` (`proofs/Rounds.lean`)**: what one record does to the memory and the disks. It is about `base.lean`, `ring.S`, the firmware, nano's compiler, and the processor: a process changes its own 64 MiB and its context.
 * `only_with_a_right`, `reads`, `writes`, `starts`, `grants` (`proofs/Guarded.lean`): an order to write has a right for it; a request is answered as `serve` does, if the addresses are good; what is typed must lie within the limits.
 
-**Written, not checked by Lean yet:** about ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `ring3_keeps`: whatever code runs as process j, all of the window outside of its own 64 MiB stays as it was; `obeys`: so record 9 keeps to `Obey`. This is nano's `box_safe`, for our four places.
+About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `ring3_keeps`: whatever code runs as process j, all of the window outside of its own 64 MiB stays as it was; `obeys`: so record 9 keeps to `Obey`. This is nano's `box_safe`, for our four places.
 
 **Not proved:** the second point (nothing is learned about a block without a right) for the machine; that the page tables stay as `boxtables` made them (`obeys` asks for it); that the limits in the memory are those of block 1 and pass the check against partition 1 (the check is in `limits`, tested only); `Obey` for the other records.
 
 ## Trusted, not proved
-`ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
+`ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
 
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.
-* An error of the disk stops the machine, and so does one of the text output (seen in QEMU: a serial port that nobody reads). The spec has no such errors.
+* An error of the disk stops the machine; one of the text output is ignored, so the text may have gaps. The spec has no such errors.
+* `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
 Next: the page tables in the state that is kept - the second point for the machine, with `box_blind` - `Obey` for `base.lean` - the section Time.

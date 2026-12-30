@@ -186,7 +186,7 @@ def interrupts(part_):      # `int n` for every n, by a program each; the prompt
     except AssertionError as e: bad.append((n, str(e)[-300:]))
     finally: m.stop()
     return f"{'BAD ' if bad else 'ok  '} int {part_}, {part_ + 3}, .., {ns[-1]}: only 128 is let in {bad or ''}"
-def around():      # while a program runs: all addresses that ring 3 can reach, from the page tables; an NMI
+def around():      # while a program runs: all addresses that ring 3 can reach, from the page tables
     img = f"{O}/around.img"; disk.make(img, f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read(), "ECHO": open(f"{O}/w/echo.x86", "rb").read()}); m = Machine(img); bad = []
     try:
         m.until("\n$ "); m.send("loop"); m.until("loop"); m.send("\r"); m.read(1); found = False
@@ -196,12 +196,30 @@ def around():      # while a program runs: all addresses that ring 3 can reach, 
         assert found; user = [tuple(l.split()) for l in t.split("\n") if l.split() and l.split()[-1][0] == "u"]; other = [l for l in t.split("\n") if l.split() and l.split()[-1][0] != "u"]; want = [(f"{a:016x}-{b:016x}", f"{b - a:016x}", w) for a, b, w in ((*CODE, "ur-"), (*IN, "ur-"), (*OUT, "urw"), (*WORK, "urw"))]
         if user != want: bad.append(user)
         if len(other) != 1 or int(other[0].split()[1], 16) != 0x200000 or int(other[0][:16], 16) >= 2 ** 31: bad.append(other)
-        m.monitor("nmi"); got = m.until("$ ");
-        if got != "\r\n" + X.replace("\n", "\r\n") + "$ ": bad.append(("nmi", got))
-        if (got := m.do("echo a")) != "a\n": bad.append(got)
     except AssertionError as e: bad.append(str(e)[-300:])
     finally: m.stop()
-    return f"{'BAD ' if bad else 'ok  '} around: ring 3 reaches its four areas and nothing else, ring 0 there one page of 2 MiB; an NMI stops the program, the prompt works {bad or ''}"
+    return f"{'BAD ' if bad else 'ok  '} around: ring 3 reaches its four areas and nothing else, ring 0 there one page of 2 MiB {bad or ''}"
+def hardware(what):      # an NMI, or an error of the hardware, while a program runs: the machine must stop, not go on
+    img = f"{O}/hard{what[:3]}.img"; disk.make(img, f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read()}); m = Machine(img, may_stop=True, cpu="max,family=6,model=94"); bad = []
+    try:
+        m.until("\n$ "); m.send("loop"); m.until("loop"); m.send("\r"); m.read(1.5); m.monitor(what); m.read(12)
+        if m.text.strip() != "STOP": bad.append(m.text[-200:])
+    except AssertionError as e: bad.append(str(e)[-300:])
+    finally: m.stop()
+    return f"{'BAD ' if bad else 'ok  '} {what[:3]} while a program runs: the machine stops {bad or ''}"
+def unread():      # a program prints without end, and nobody reads the serial port: the firmware reports errors; the prompt must come back
+    import socket
+    img = f"{O}/unread.img"; disk.make(img, f"{O}/sandbox.efi", {"PRINTS": open(f"{O}/s/p_prints", "rb").read(), "ECHO": open(f"{O}/w/echo.x86", "rb").read()}); d = f"{O}/unread.serial"; os.path.exists(d) and os.remove(d); bad = []
+    m = Machine(img, ("-chardev", f"socket,id=t,path={d},server=on,wait=off", "-device", "isa-serial,chardev=t"), may_stop=True); s = socket.socket(socket.AF_UNIX); s.connect(d)      # a second port, never read
+    try:
+        m.until("\n$ "); got = m.do("prints", 90)
+        if not got.endswith("stopped: time is over\n"): bad.append(got[-200:])
+        if (got := m.do("echo a")) != "a\n": bad.append(got)
+        s.setblocking(False); n = len(s.recv(1 << 20)); 
+        if n < 100: bad.append(f"the second port was not used: {n}")
+    except (AssertionError, OSError) as e: bad.append(str(e)[-300:])
+    finally: m.stop(); s.close()
+    return f"{'BAD ' if bad else 'ok  '} prints without end to a serial port that nobody reads: stopped by the time, the prompt works {bad or ''}"
 A = disk.BLOCKS; W = disk.P[1][0]
 TABLES = [(([(0, A)], [(W, A - W)]), True), (([], []), True), (([(A, 0)], [(W, 1)] * 8), True), (([(0, A + 1)], []), False), (([(1, A)], []), False), (([(5, B - 1)], []), False), (([(5, B - 5)], []), False), (([], [(W - 1, 1)]), False), (([], [(0, 1)]), False), (([], [(1, 1)]), False), (([], [(W, 5), (W - 1, 5)]), False), (([], [(W, A - W + 1)]), False), (([], [(W + 1, B - 1)]), False), (([], [(2, 0)]), False)]
 def tables(part_):      # good and bad tables of limits; disks without the mark
@@ -234,6 +252,6 @@ LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "
 if __name__ == "__main__":
     names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", *names]]; rest = [n for n in names if n not in ("mark", "x87", "clean", "loop_", "flood", "prints")]
     with ProcessPoolExecutor(3) as ex:
-        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
+        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around), ex.submit(hardware, "nmi"), ex.submit(hardware, "mce 0 1 0xbe00000000000000 0x4 0 0"), ex.submit(unread)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
         for j in jobs: r.append(j.result()); print(r[-1], flush=True)
     sys.exit(any(x.startswith("BAD") for x in r))

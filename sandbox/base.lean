@@ -56,8 +56,9 @@ def start : List Ins := List.flatten [
   [.num 1 0, .num 2 0, .num 8 0, .num 9 0, .ld 0 11 (0x1000 + 256)], gate 101,      -- no watchdog
   [.ld 2 11 40], peek 102 (V + 0x2000) 104, [.ld 0 11 0x2040, .st 11 88 0, .ld 2 11 0x2030, .st 11 72 2], peek 103 (V + 0x2100) 24, [.ld 0 11 0x2108, .st 11 56 0, .ld 0 11 0x2110, .st 11 64 0],
   [.ld 2 11 88], peek 104 (V + 0x2100) 56, [.ld 0 11 0x2108, .st 11 80 0, .ld 0 11 0x2128, .st 11 120 0, .ld 1 11 88, .ld 0 11 0x2130], gate 119,      -- an empty screen
-  -- BOSS: 4 MiB below 2 GiB, in it a multiple of 2 MiB
-  [.num 0 0x7FFFFFFF, .st 11 144 0], real 9 (V + 144), [.num 1 1, .num 2 2, .num 8 1024, .ld 0 11 (0x1000 + 40)], gate 120, good, [.ld 1 11 144, .num 0 0x1FFFFF, .add 1 0, .shr 1 21, .shl 1 21, .st 11 112 1],
+  -- BOSS: 4 MiB below 2 GiB (kind 1, code), in it a multiple of 2 MiB; zero, since each process has it in its tables; ring.S comes to its beginning
+  [.num 0 0x7FFFFFFF, .st 11 144 0], real 9 (V + 144), [.num 1 1, .num 2 1, .num 8 1024, .ld 0 11 (0x1000 + 40)], gate 120, good, [.ld 1 11 144, .num 0 0x1FFFFF, .add 1 0, .shr 1 21, .shl 1 21, .st 11 112 1],
+  [.num 2 0x200000, .num 8 0, .ld 0 11 (0x1000 + 360)], gate 126, [.ld 1 11 112],
   real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121,
   -- how many ticks of the clock are 50 ms
   clock 122, [.st 11 152 0, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 123, good, clock 124, [.ld 1 11 152, .sub 0 1, .num 3 (W + 0x1300000), .st 3 8 0, .ld 0 11 112, .st 3 16 0, .ld 0 11 16, .st 3 24 0],
@@ -99,8 +100,8 @@ def base : List Ins := List.flatten [
   -- 5: wait for a key; 12: look for one. 0 if there is none
   [.lab key], real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 210, [.lab poll], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 211,
   [.ld 1 11 104, .shl 1 32, .shr 1 48, .cmpi 0 0, .jcc equal look, .num 1 0, .lab look, .num 3 (W + 0x1200010), .st 3 0 1, .jmp loop],
-  -- 8: print the text at a, letters of 2 bytes with a 0 at the end, in colour b
-  [.lab print, .cmpi 8 OWN, .jcc atLeast stop, .st 11 184 8, .mov 2 1, .ld 1 11 88, .ld 0 11 120], gate 212, good, [.ld 2 11 184, .num 0 W, .add 2 0, .ld 0 11 16, .add 2 0, .ld 1 11 88, .ld 0 11 80], gate 213, good, [.jmp loop],
+  -- 8: print the text at a, letters of 2 bytes with a 0 at the end, in colour b. An error of the output is ignored: no program may stop the machine by printing
+  [.lab print, .cmpi 8 OWN, .jcc atLeast stop, .st 11 184 8, .mov 2 1, .ld 1 11 88, .ld 0 11 120], gate 212, [.ld 2 11 184, .num 0 W, .add 2 0, .ld 0 11 16, .add 2 0, .ld 1 11 88, .ld 0 11 80], gate 213, [.jmp loop],
   -- 9: into ring 3: context at a, page tables at b
   [.lab enter, .num 0 OWN, .cmp 8 0, .jcc atLeast stop, .cmp 1 0, .jcc atLeast stop, .num 0 W, .add 8 0, .mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8, .ld 14 11 112, .adr 15 loop, .jr 14],
   -- 10: an interrupt for the firmware, number a

@@ -210,7 +210,8 @@ def left (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let v := rg x 18;
   let t := rg x 22;
   let s := g x 15;
-  if rg x 21 % 4 != 3 then halt x o else
+  if rg x 21 % 4 != 3 || v == 18 || v == 8 || v == 2 then halt x o else      -- 18: the processor reports an error of the hardware; 8 cannot come from ring 3; 2 is for the firmware, which did not see it
+  if v == 15 then go x (g x 14) o else      -- an interrupt that was none: some firmware lets the APIC report it here
   if v < 32 then over x 256 (say x (why x) 0 12 o) else
   let q := if s == 0 then ce x 15 t (ce x 16 t o) else o;
   if s != 0 && 200 * g x 6 < t - s then bad x 8 (if v == 128 then q else rcd x 10 v 0 0 q) else

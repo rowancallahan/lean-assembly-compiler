@@ -181,6 +181,8 @@ theorem left_m (h : Made x o) : Made x (left x o) := by
   unfold left; dsimp only; split
   · exact halt_m h
   split
+  · exact go_m _ h
+  split
   · exact over_m _ (say_m _ _ _ h)
   split
   · apply bad_m; split

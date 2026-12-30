@@ -8,19 +8,19 @@ namespace Box.X64
 /-- process j: `R` is the real address of the window's part that `sys` knows, `B` the one of BOSS -/
 def places (R B j : Nat) : Places := ⟨R + Sys.TAB j, B, R + Sys.MEM j, R + Sys.MEM j + 0x200000, R + Sys.MEM j + 0x400000, R + Sys.MEM j + 0x1400000, 22⟩
 /-- what the start must give: whole pages, not too high, BOSS below 2 GiB and outside of the window -/
-structure Room (R B : Nat) : Prop where
+structure Ground (R B : Nat) : Prop where
   window : (R % 0x200000 = 0) ∧ (R + 0x12000000 < 2 ^ 51)
   boss : (B % 0x200000 = 0) ∧ (B < 2 ^ 31) ∧ ((B + 0x200000 ≤ R) ∨ (R + 0x12000000 ≤ B))
-theorem places_good {R B j : Nat} (h : Room R B) (hj : j < 4) : ((places R B j).Small) ∧ ((places R B j).Good) := by
-  obtain ⟨⟨a, b⟩, c, d, e⟩ := h; unfold Sys.MEM Sys.TAB at *
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [places, Places.Small, Apart, Sys.MEM, Sys.TAB, MiB] <;> omega
+theorem places_good {R B j : Nat} (h : Ground R B) (hj : j < 4) : ((places R B j).Small) ∧ ((places R B j).Good) := by
+  obtain ⟨⟨a, b⟩, c, d, e⟩ := h
+  refine ⟨?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;> simp only [places, Places.Small, Apart, Sys.MEM, Sys.TAB] <;> omega
 /-- **Whatever code runs in ring 3 as process j, for as long as it likes: all of the window outside of its own 64 MiB stays as it was**, so also the rights, the limits, the other processes, and the memory of `sys` -/
-theorem ring3_keeps {R B j : Nat} (h : Room R B) (hj : j < 4) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (s : Box.X64.Sys) (hl : Loaded (places R B j) s.real) :
+theorem ring3_keeps {R B j : Nat} (h : Ground R B) (hj : j < 4) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (s : Box.X64.Sys) (hl : Loaded (places R B j) s.real) :
     ∀ (i : Nat), (i < Sys.MEM j ∨ Sys.MEM j + 0x4000000 ≤ i) → (run (places R B j).tables fetch c n s).real (R + i) = s.real (R + i) := by
   intro i hi; obtain ⟨a, g⟩ := places_good h hj; refine box_safe a g fetch c n s hl _ ?_
-  unfold Writable places; dsimp only; simp only [MiB]; omega
+  unfold Writable places; dsimp only; omega
 /-- **record 9 keeps to `Obey`**: the memory of `sys` lies at `R`; the run changes it by what ring 3 does, and by the context at `a` -/
-theorem obeys {R B j a c' : Nat} (h : Room R B) (hj : j < 4) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p : Box.X64.Sys) (hl : Loaded (places R B j) p.real) (s t : Sys.State)
+theorem obeys {R B j a c' : Nat} (h : Ground R B) (hj : j < 4) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p : Box.X64.Sys) (hl : Loaded (places R B j) p.real) (s t : Sys.State)
     (before : ∀ (i : Nat), i < 0x12000000 → s.mem i = p.real (R + i))
     (after : ∀ (i : Nat), i < 0x12000000 → (i < a ∨ a + 1024 ≤ i) → t.mem i = (run (places R B j).tables fetch c n p).real (R + i))
     (beyond : ∀ (i : Nat), 0x12000000 ≤ i → t.mem i = s.mem i) (disks : t.disk = s.disk) (next : t.next = s.next) : Sys.Obey 9 a (Sys.TAB j) c' s t := by

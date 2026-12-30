@@ -198,6 +198,8 @@ theorem left_a (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
   unfold left; dsimp only; split
   · exact halt_a h
   split
+  · exact go_a h14 h
+  split
   · unfold say; exact over_a h14 (r8_a (run_ (pk_ (pk_ h))))
   split
   · apply bad_a (P := who (g x 14)); split
