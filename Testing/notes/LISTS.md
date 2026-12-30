@@ -1,6 +1,6 @@
 # Lists as Lean writes them
 
-Branch `keep_round1_lists`, base 3ead5591. **Step 1 (reading) is built; steps 2 to 5 are a plan.** **M** = measured, **E** = estimate.
+Branch `keep_round1_lists`, base 3ead5591. **Step 1 (reading) is built; the other steps are a plan.** **M** = measured, **E** = estimate.
 
 ## The idea
 The rest `t` of a list is no value. While compiling it is three words: **how many are left (a `Nat`), the list, the index.** Nothing new exists when the program runs.
@@ -43,7 +43,7 @@ Two planted mistakes have no effect, because a later check refuses the same prog
 **Found on the way, not repaired:** the clause form refuses `| 0, a => (0 : UInt64)` in the first arm of a loop (`FunSpec.hdK` reads `: UInt64 )` as the head of an equation). Only a refusal.
 
 ## Steps to come
-2. **Building.** `e :: r`, `r ++ q`, `[]` as a result. The def gets one more parameter, the output so far: `e :: r` is `put o e` and then `r`; `f t ++ [b]` is `put (f .. o) b`. Every list is written once, in linear time.
+2. **Building.** `e :: r`, `r ++ q`, `[a, b]`: see the plan below.
 3. **Pieces:** `take`, or a view with an end. 26 of 46 tool files have loops up to an end before the end of the list (M, by text search); a view that always ends at the end does not replace those.
 4. **`UInt8` as a type** (`b == 10`, `\| 10 :: t`, `def up (b : UInt8) : UInt8`). Idea: a row of the types stage, as an enum, so that `b + 1` cannot be taken for a `UInt64`. Not examined in detail.
 5. `x.map f`, `x.filter p`, `x.foldl f a` with a named def: one loop written per use. Needs 4.
@@ -54,3 +54,39 @@ What stays out: lists of anything but bytes, `fun` as an argument, `reverse`, vi
 ## Ownership and freeing
 A view never outlives its list: every use of `t` names the list itself, so the last use of a view is a use of the list, and the stage frees it after that. A view cannot be stored, returned or put in a field; in step 2 returning `t` copies its bytes into the output.
 A def's first `List UInt8` is the input and a built list is written `Bytes`, as before; a def used for both is written twice.
+
+## Step 2, building: the plan (nothing of it is in the compiler yet)
+A def whose result has `::`, `++`, `[e]` or a bare `t` gets one more parameter, the output so far, `%o`. It is written once, from left to right, and has one owner.
+
+| the user writes, at a place that gives the result | the parser gets |
+|---|---|
+| `e :: R` | `let %o := put %o e; R` |
+| `A ++ R` | `let %o := A'; R`, where `A'` is `A` written behind `%o` |
+| `[]` | `%o` |
+| `g a t` | `g a %n %x (%i + 1) %o` |
+| `t`; a name `y` | one copy, byte by byte, behind `%o` |
+
+A call from outside gets a new empty list.
+
+### Grammar
+    R  ::=  Q  |  E :: R  |  A ++ R  |  if c then R else R  |  let y := e; R  |  let y := A ++ R; R  |  match u with | p => R ..  |  ( R )
+    A  ::=  [E, .., E]  |  Q
+    Q  ::=  []  |  [E]  |  g args  |  y  |  t  |  ( Q )  |  if c then Q else Q
+    E  ::=  b  |  a number  |  w.toUInt8  |  ( u ).toUInt8
+
+`R`: the result of a def, its arms and branches, the body of a `let`. `Q`: every other place, so an argument, the left side of `++`, a branch of an `if` in parentheses. `( u ).toUInt8` only in an `R`. `g`: a def that builds a list; `y`: a list; `w`: a `UInt64` variable; `u`: a `UInt64` expression.
+The difference between `R` and `Q` is an old limit: nano refuses a `let` inside the value of a `let` or inside an argument.
+
+### Refused, valid in Lean
+* `let r := f t; ..` inside `f`: every level would keep its own output. Measured: out of memory at 70 bytes with 1 GiB. The case `let r := f t; e :: r`, `r` used once and last, is to become `e :: f t`.
+* `f t (b :: a)` with a list `a` that the program built: a full copy for every byte. Measured: 2.5 s for 3,000 bytes. `f t (a ++ [b])` is fine (`put a b`), and so is `rev t ++ [b]`.
+* `b + 1` as an element (`UInt8` is no type yet, step 4), two or more elements in a `Q`, lists of anything but bytes.
+
+### Where nano could read something else than Lean
+* `(5 - 7).toUInt8` is 0 in Lean (a `Nat`); `put o (5 - 7)` writes 254 (**M**). So the element is bound first, `let %v := 5 - 7; put %o %v`, and nano refuses that.
+* `300 :: t` is the byte 44 in both.
+* `b.toUInt64 + 1 :: t` and `f t[b]` are refused by Lean; `b :: x ++ y` is `(b :: x) ++ y`.
+* Line breaks (asked Lean's parser: 7 expressions, 8 contexts, every token at the columns 0 to 13): `::`, `++`, `[`, `,`, `]` and the word behind them may stand at any column. Only the arguments of a call have the column rule that nano checks already.
+
+### Measured on the target, written by hand (1 MiB of input)
+`e :: f t`, `f t ++ [e]`, a copy of `t`: about 0.5 s each, in 128 MB of work memory. More than 2^21 bytes of output stop the program with -2, as before.
