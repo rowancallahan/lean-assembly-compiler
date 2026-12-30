@@ -292,7 +292,7 @@ theorem level_12 {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) (gt e
       have p : Parsed ws (IsL names h) t (some ([], l')) (node t j 21 0 0 0) := Parsed.node rm aj fun T k g hT _ nd => by rw [IsL]; exact ⟨_, _, _, nd⟩
       refine Parsed.step p (fun e => by cases e) fun x l1 e hx hl rm1 => ?_
       cases e
-      exact Parsed.node rm1 hl fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, rfl, by decide, hx.grow g hT⟩
+      exact Parsed.node rm1 hl fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, rfl, by decide, rfl, hx.grow g hT⟩
     by_cases op : l.head? = some (.op "(")
     · obtain ⟨l, rfl⟩ := headOp op
       obtain ⟨_, nx2⟩ := nx.word W sh
@@ -325,7 +325,7 @@ theorem level_12 {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) (gt e
           cases ar : arity f es.length with
           | true =>
             rw [if_pos rfl, if_neg (by simp)]
-            exact Parsed.node rm1 (hl.word W sh).2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1, c2, hs.1.grow g hT⟩
+            exact Parsed.node rm1 (hl.word W sh).2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1, c2, ar, hs.1.grow g hT⟩
           | false => rw [if_neg (by decide), if_pos (by simp)]; exact Parsed.fail rm1
         · rw [if_pos (by simp [q])]
           have : exprAt (n + 1) gt eq 12 (.fn f :: .op "(" :: l) = none := by rw [sp, e]; split <;> simp_all

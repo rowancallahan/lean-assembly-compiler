@@ -113,7 +113,7 @@ def IsE (names : List Bytes) (h T : Buf) : Expr → UInt64 → Prop
   | .neg a, k => ∃ i j d, Node T k 14 i j d ∧ IsE names h T a i
   | .pos a, k => ∃ i j d, Node T k 15 i j d ∧ IsE names h T a i
   | .paren a, k => ∃ i j d, Node T k 16 i j d ∧ IsE names h T a i
-  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 6 ∧ IsL names h T l j
+  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 6 ∧ arity f l.length ∧ IsL names h T l j
   | .ere _, _ => False
   | .index _ _, _ => False
   | .isIn _ _, _ => False
@@ -150,7 +150,7 @@ theorem IsE.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32)
   | .neg a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p.grow g hT, IsE.grow g hT a _ q⟩
   | .pos a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p.grow g hT, IsE.grow g hT a _ q⟩
   | .paren a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p.grow g hT, IsE.grow g hT a _ q⟩
-  | .call _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, s⟩ := p; exact ⟨i, j, m, p.grow g hT, q, r, IsL.grow g hT l _ s⟩
+  | .call _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, ar, s⟩ := p; exact ⟨i, j, m, p.grow g hT, q, r, ar, IsL.grow g hT l _ s⟩
   | .ere _, _, p => by rw [IsE] at p; exact p.elim
   | .index _ _, _, p => by rw [IsE] at p; exact p.elim
   | .isIn _ _, _, p => by rw [IsE] at p; exact p.elim

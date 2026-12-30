@@ -1,0 +1,381 @@
+-- uses: EvalSteps
+/-! ### `evalR` is `eval` and `exec` -/
+def Flow.code : Flow → UInt64
+  | .on => 0
+  | .brk => 1
+  | .cont => 2
+  | .next => 3
+  | .exit => 4
+/-- with n steps the program and the specification do the same -/
+structure Evals (c : Ctx) (n : Nat) : Prop where
+  val : ∀ e k s st, State c s st → IsE c.names c.c c.t e k → Sim c (evalR n 0 k c.t s) (eval n e st) (Gives s)
+  num : ∀ e k s st, State c s st → IsE c.names c.c c.t e k → Sim c (evalR n 1 k c.t s) (numOf n e st) (GivesN s)
+  text : ∀ e k s st, State c s st → IsE c.names c.c c.t e k → Sim c (evalR n 2 k c.t s) (textAt n e st) (GivesT s)
+  list : ∀ l k s st, State c s st → IsL c.names c.c c.t l k → Sim c (evalR n 3 k c.t s) (evalAll n l st) (fun s' _ a _ l => Grow s s' ∧ Wait s' l a)
+  left : ∀ e k s st, State c s st → IsE c.names c.c c.t e k → Sim c (evalR n 4 k c.t s) (leftOf n e st) (fun s' k a _ l => Grow s s' ∧ IsLeft c k a l)
+  stmt : ∀ x k s st, State c s st → IsS c.names c.c c.t x k → Sim c (evalR n 5 k c.t s) (exec n x st) (fun _ k _ _ f => k = f.code)
+  block : ∀ l k s st, State c s st → IsB c.names c.c c.t l k → Sim c (evalR n 5 k c.t s) (exec n (.block l) st) (fun _ k _ _ f => k = f.code)
+theorem getV_fine (s k) : (getV s k).e = 0 := by rw [getV]; split; rfl; dsimp only; split <;> rfl
+theorem textV_any {c s st k x} (S : State c s st) (h : c.names[k.toNat]? = some x) : Sim c (textV s k) ((getVar x st).bind fun (y, st) => .ok (y.text, st)) (GivesT s) := by
+  have p := getV_eq S h
+  rw [getVar_eq S] at p ⊢
+  rw [textV]
+  rcases p with e | e | ⟨e1, S1, g, V⟩
+  · rw [getV_fine] at e; cases e
+  · rw [getV_fine] at e; cases e
+  · exact (asText_eq S1 V).mono fun x ⟨g2, r⟩ => ⟨g.trans g2, r⟩
+/-- the length of a text is a number -/
+theorem len_num {h a b w} (s : Str h a b w) (hh : h.length < 2 ^ 32) : IsNum (b - a) (w.length : Int) := by have := s.len; have := s.le; exact ⟨by omega, by omega⟩
+theorem truth_eq {s k a b x} {c : Ctx} (L : Laid c s) (V : IsV s k a b x) : IsV s 2 (isTrue1 s.h k a b) 0 (truth x.isTrue) := by rw [isTrue1_eq L V]; exact ⟨rfl, truth_num _⟩
+theorem not_eq {s k a b x} {c : Ctx} (L : Laid c s) (V : IsV s k a b x) : IsV s 2 (1 - isTrue1 s.h k a b) 0 (truth !x.isTrue) := by
+  rw [isTrue1_eq L V]; cases x.isTrue <;> exact ⟨rfl, by decide, by decide⟩
+theorem quot_eq {a x b y} (h : IsNum a x) (h' : IsNum b y) : IsNum (signed (if isNeg a == isNeg b then 0 else 1) (size53 a / size53 b)) (x.tdiv y) := by
+  have p := size_eq h; have q := size_eq h'
+  have hq : (size53 a / size53 b).toNat = x.natAbs / y.natAbs := by rw [UInt64.toNat_div, p, q]
+  have le : x.natAbs / y.natAbs ≤ 2 ^ 53 := Nat.le_trans (Nat.div_le_self _ _) h.1
+  have sgn : ∀ m : Int, m.natAbs = x.natAbs / y.natAbs → m ≤ 0 ∨ ¬ (decide (x < 0) != decide (y < 0)) → 0 ≤ m ∨ (decide (x < 0) != decide (y < 0)) → IsNum (signed (if (decide (x < 0) != decide (y < 0)) then 1 else 0) (size53 a / size53 b)) m := by
+    intro m hm s1 s2
+    cases z : (decide (x < 0) != decide (y < 0)) <;> rw [z] at s1 s2 <;> simp at s1 s2
+    · rw [signed, if_neg (by decide)]; exact ⟨by omega, by omega⟩
+    · rw [signed, if_pos (by decide)]; exact ⟨by omega, by rw [neg_nat, hq]; omega⟩
+  rw [signs_eq h h']
+  have ta : (x.tdiv y).natAbs = x.natAbs / y.natAbs := Int.natAbs_tdiv x y
+  refine sgn _ ta ?_ ?_
+  · by_cases x0 : x < 0 <;> by_cases y0 : y < 0 <;> simp [x0, y0]
+    · have := Int.tdiv_nonneg (a := -x) (b := y) (by omega) (by omega); rw [Int.neg_tdiv] at this; omega
+    · exact Int.tdiv_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
+  · by_cases x0 : x < 0 <;> by_cases y0 : y < 0 <;> simp [x0, y0]
+    · exact Int.tdiv_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
+    · exact Int.tdiv_nonneg (by omega) (by omega)
+theorem not_quot {names h T e k} (he : IsE names h T e k) (q : ∀ a b, e ≠ .calc' .div a b) : (bget T k == 13 && bget T (k + 3) == 3) = false := by
+  rw [Bool.eq_false_iff]; intro z; simp only [Bool.and_eq_true, beq_iff_eq] at z
+  have no : ∀ c : UInt64, c ≠ 13 → bget T k ≠ c := fun c h e => h (e.symm.trans z.1)
+  cases e with
+  | calc' o a b =>
+    rw [IsE] at he; obtain ⟨_, _, nd2, _⟩ := he; have := nd2.2.2.2.2.symm.trans z.2
+    cases o with
+    | div => exact q _ _ rfl
+    | _ => exact absurd this (by decide)
+  | ere => rw [IsE] at he; exact he.elim
+  | index => rw [IsE] at he; exact he.elim
+  | isIn => rw [IsE] at he; exact he.elim
+  | fits => rw [IsE] at he; exact he.elim
+  | cmp => rw [IsE] at he; obtain ⟨_, _, nd, _⟩ := he; exact no 11 (by decide) nd.2.1
+  | assign => rw [IsE] at he; obtain ⟨_, _, nd, _⟩ := he; exact no 5 (by decide) nd.2.1
+  | incr => rw [IsE] at he; obtain ⟨_, _, nd, _⟩ := he; exact no 6 (by decide) nd.2.1
+  | num => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 1 (by decide) nd.2.1
+  | str => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 2 (by decide) nd.2.1
+  | name => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 3 (by decide) nd.2.1
+  | field => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 4 (by decide) nd.2.1
+  | cond => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 7 (by decide) nd.2.1
+  | or => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 8 (by decide) nd.2.1
+  | and => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 9 (by decide) nd.2.1
+  | not => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 10 (by decide) nd.2.1
+  | cat => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 12 (by decide) nd.2.1
+  | neg => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 14 (by decide) nd.2.1
+  | pos => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 15 (by decide) nd.2.1
+  | paren => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 16 (by decide) nd.2.1
+  | call => rw [IsE] at he; obtain ⟨_, _, _, nd, _⟩ := he; exact no 17 (by decide) nd.2.1
+section
+variable {c : Ctx} {n : Nat} (E : Evals c n)
+include E
+theorem val_step (e k s st) (S : State c s st) (h : IsE c.names c.c c.t e k) (hf : ∀ f l, e ≠ .call f l) : Sim c (evalR (n + 1) 0 k c.t s) (eval (n + 1) e st) (Gives s) := by
+  have L := S.laid
+  cases e <;> rw [IsE] at h
+  case num m =>
+    obtain ⟨a, b, d, nd, hm⟩ := h
+    rw [ev_num _ _ _ _ nd.2.1, nd.2.2.1, eval]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, hm⟩
+  case str w =>
+    obtain ⟨a, b, d, nd, hw⟩ := h
+    rw [ev_str _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, eval]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, L.str hw⟩
+  case ere => exact h.elim
+  case index => exact h.elim
+  case isIn => exact h.elim
+  case fits => exact h.elim
+  case call f l => exact absurd rfl (hf f l)
+  case name x =>
+    have h' : IsE c.names c.c c.t (.name x) k := by rw [IsE]; exact h
+    obtain ⟨a, b, d, nd, _⟩ := h
+    rw [ev_name _ _ _ _ nd.2.1, eval]; dsimp only
+    refine Sim.step (E.left _ _ _ _ S h') fun l st1 _ _ S1 ⟨g1, hl⟩ => ?_
+    exact (getL_eq S1 hl).mono fun x ⟨g2, V⟩ => ⟨g1.trans g2, V⟩
+  case field x =>
+    have h' : IsE c.names c.c c.t (.field x) k := by rw [IsE]; exact h
+    obtain ⟨a, b, d, nd, _⟩ := h
+    rw [ev_field _ _ _ _ nd.2.1, eval]; dsimp only
+    refine Sim.step (E.left _ _ _ _ S h') fun l st1 _ _ S1 ⟨g1, hl⟩ => ?_
+    exact (getL_eq S1 hl).mono fun x ⟨g2, V⟩ => ⟨g1.trans g2, V⟩
+  case paren x =>
+    obtain ⟨a, b, d, nd, hx⟩ := h
+    rw [ev_paren _ _ _ _ nd.2.1, nd.2.2.1, eval]; exact E.val _ _ _ _ S hx
+  case assign o x e =>
+    obtain ⟨a, b, nd, hx, he⟩ := h
+    cases o with
+    | none =>
+      rw [ev_set _ _ _ _ nd.2.1 nd.2.2.2.2, nd.2.2.1, nd.2.2.2.1, eval]; dsimp only
+      refine Sim.step (E.left _ _ _ _ S hx) fun l st1 _ _ S1 ⟨g1, hl⟩ => ?_
+      refine Sim.step (E.val _ _ _ _ S1 he) fun y st2 _ _ S2 ⟨g2, V⟩ => ?_
+      exact (storeR_eq S2 hl V).mono fun x ⟨g3, V⟩ => ⟨(g1.trans g2).trans g3, V⟩
+    | some o =>
+      have z : bget c.t (k + 3) = o.code + 1 := nd.2.2.2.2
+      rw [ev_assign _ _ _ _ nd.2.1 (by rw [z]; cases o <;> decide), nd.2.2.1, nd.2.2.2.1, z, show o.code + 1 - 1 = o.code by simp, eval]; dsimp only
+      refine Sim.step (E.left _ _ _ _ S hx) fun l st1 _ _ S1 ⟨g1, hl⟩ => ?_
+      refine Sim.step (E.num _ _ _ _ S1 he) fun y st2 _ _ S2 ⟨g2, _, V⟩ => ?_
+      have p := (assignR_eq (o := o) S2 hl V).mono (R' := Gives s) fun x ⟨g3, V⟩ => ⟨(g1.trans g2).trans g3, V⟩
+      refine Eq.mp ?_ p; congr 1
+      show ((l.get st2).bind _).bind _ = (l.get st2).bind _
+      cases l.get st2 <;> rfl
+  case incr pre d x =>
+    obtain ⟨a, z, nd, hx, hz⟩ := h
+    rw [ev_incr _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, nd.2.2.2.2, eval]; dsimp only
+    refine Sim.step (E.left _ _ _ _ S hx) fun l st1 _ _ S1 ⟨g1, hl⟩ => ?_
+    have p := (incrR_eq S1 hl pre hz).mono (R' := Gives s) fun x ⟨g3, V⟩ => ⟨g1.trans g3, V⟩
+    refine Eq.mp ?_ p; congr 1
+    show ((l.get st1).bind _).bind _ = (l.get st1).bind _
+    cases l.get st1 <;> rfl
+  case cond x y z =>
+    obtain ⟨i, j, m, nd, hx, hy, hz⟩ := h
+    rw [ev_cond _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, nd.2.2.2.2, eval]; dsimp only
+    refine Sim.step (E.val _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, V⟩ => ?_
+    rw [isTrue1_eq S1.laid V]
+    cases hv : v.isTrue with
+    | true => rw [if_pos (by decide)]; dsimp only; rw [hv]; exact (E.val _ _ _ _ S1 hy).mono fun x ⟨g2, V⟩ => ⟨g1.trans g2, V⟩
+    | false => rw [if_neg (by decide)]; dsimp only; rw [hv]; exact (E.val _ _ _ _ S1 hz).mono fun x ⟨g2, V⟩ => ⟨g1.trans g2, V⟩
+  case or x y =>
+    obtain ⟨i, j, m, nd, hx, hy⟩ := h
+    rw [ev_or _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, eval]; dsimp only
+    refine Sim.step (E.val _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, V⟩ => ?_
+    have T := truth_eq S1.laid V
+    rw [isTrue1_eq S1.laid V] at T ⊢
+    cases hv : v.isTrue with
+    | true => rw [if_pos (by decide)]; dsimp only; rw [hv] at T ⊢; exact Sim.ok rfl S1 ⟨g1, T⟩
+    | false =>
+      rw [if_neg (by decide)]; dsimp only; rw [hv]
+      refine Sim.step (E.val _ _ _ _ S1 hy) fun v st2 _ _ S2 ⟨g2, V⟩ => ?_
+      exact Sim.ok rfl S2 ⟨g1.trans g2, truth_eq S2.laid V⟩
+  case and x y =>
+    obtain ⟨i, j, m, nd, hx, hy⟩ := h
+    rw [ev_and _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, eval]; dsimp only
+    refine Sim.step (E.val _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, V⟩ => ?_
+    have T := truth_eq S1.laid V
+    rw [isTrue1_eq S1.laid V] at T ⊢
+    cases hv : v.isTrue with
+    | false => rw [if_neg (by decide)]; dsimp only; rw [hv] at T ⊢; exact Sim.ok rfl S1 ⟨g1, T⟩
+    | true =>
+      rw [if_pos (by decide)]; dsimp only; rw [hv]
+      refine Sim.step (E.val _ _ _ _ S1 hy) fun v st2 _ _ S2 ⟨g2, V⟩ => ?_
+      exact Sim.ok rfl S2 ⟨g1.trans g2, truth_eq S2.laid V⟩
+  case not x =>
+    obtain ⟨i, j, m, nd, hx⟩ := h
+    rw [ev_not _ _ _ _ nd.2.1, nd.2.2.1, eval]; dsimp only
+    refine Sim.step (E.val _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, V⟩ => ?_
+    exact Sim.ok rfl S1 ⟨g1, not_eq S1.laid V⟩
+  case cmp o x y =>
+    obtain ⟨i, j, nd, hx, hy⟩ := h
+    rw [ev_cmp _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, nd.2.2.2.2, eval]; dsimp only
+    refine Sim.step (E.val _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, V⟩ => ?_
+    refine Sim.step (E.val _ _ _ _ S1 hy) fun u st2 _ _ S2 ⟨g2, U⟩ => ?_
+    exact (compareR_eq S2 o (V.grow S1.laid g2) U).mono fun x ⟨g3, V⟩ => ⟨(g1.trans g2).trans g3, V⟩
+  case cat x y =>
+    obtain ⟨i, j, m, nd, hx, hy⟩ := h
+    rw [ev_cat _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, eval]; dsimp only
+    refine Sim.step (E.text _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, _, V, l1⟩ => ?_
+    refine Sim.step (E.text _ _ _ _ S1 hy) fun u st2 _ _ S2 ⟨g2, _, U, l2⟩ => ?_
+    have p := catR_eq S2 (g2.keep.str V (.inl (l1.below S1.laid))) (l1.grow g2) U l2
+    rcases p with p | p | ⟨p1, p2, g3, p3, p4, p5⟩
+    · exact .inl p
+    · exact .inr (.inl p)
+    · exact .inr (.inr ⟨p1, p2, (g1.trans g2).trans g3, p3, p4, p5⟩)
+  case calc' o x y =>
+    obtain ⟨i, j, nd, hx, hy⟩ := h
+    rw [ev_calc _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1, nd.2.2.2.2, eval]; dsimp only
+    refine Sim.step (E.num _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, _, V⟩ => ?_
+    refine Sim.step (E.num _ _ _ _ S1 hy) fun u st2 _ _ S2 ⟨g2, _, U⟩ => ?_
+    have p := calcR_eq S2 o V U
+    show Sim c _ ((lift (compute o v u) st2).bind _) _
+    cases hc : lift (compute o v u) st2 with
+    | error => rw [hc] at p; exact p
+    | ok r =>
+      rw [hc] at p
+      rcases p with p | p | ⟨p1, p2, g3, p3⟩
+      · exact .inl p
+      · exact .inr (.inl p)
+      · exact .inr (.inr ⟨p1, p2, (g1.trans g2).trans g3, p3⟩)
+  case neg x =>
+    obtain ⟨i, j, m, nd, hx⟩ := h
+    rw [ev_neg _ _ _ _ nd.2.1, nd.2.2.1, eval]; dsimp only
+    refine Sim.step (E.num _ _ _ _ S hx) fun v st1 _ _ S1 ⟨g1, _, V⟩ => ?_
+    exact Sim.ok rfl S1 ⟨g1, rfl, neg_num V⟩
+  case pos x =>
+    obtain ⟨i, j, m, nd, hx⟩ := h
+    rw [ev_pos _ _ _ _ nd.2.1, nd.2.2.1, eval]
+    have p := E.num _ _ _ _ S hx
+    show Sim c _ ((numOf n x st).bind _) _
+    cases hc : numOf n x st with
+    | error => rw [hc] at p; exact p
+    | ok r =>
+      rw [hc] at p
+      rcases p with p | p | ⟨p1, p2, g3, p3⟩
+      · exact .inl p
+      · exact .inr (.inl p)
+      · exact .inr (.inr ⟨p1, p2, g3, p3⟩)
+theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.call f l) k) : Sim c (evalR (n + 1) 0 k c.t s) (eval (n + 1) (.call f l) st) (Gives s) := by
+  have L := S.laid
+  rw [IsE] at h
+  obtain ⟨i, y, d, nd, hf, hi, ar, hl⟩ := h
+  have hy : bget c.t (k + 2) = y := nd.2.2.2.1
+  have fs : (f = "length" ∧ i = 0) ∨ (f = "substr" ∧ i = 1) ∨ (f = "index" ∧ i = 2) ∨ (f = "tolower" ∧ i = 3) ∨ (f = "toupper" ∧ i = 4) ∨ (f = "int" ∧ i = 5) := by
+    have e : ∀ j : UInt64, i.toNat = j.toNat → i = j := fun j h => UInt64.toNat_inj.1 h
+    rcases (by omega : i.toNat = 0 ∨ i.toNat = 1 ∨ i.toNat = 2 ∨ i.toNat = 3 ∨ i.toNat = 4 ∨ i.toNat = 5) with h | h | h | h | h | h <;> rw [h] at hf <;> cases hf
+    · exact .inl ⟨rfl, e 0 h⟩
+    · exact .inr (.inl ⟨rfl, e 1 h⟩)
+    · exact .inr (.inr (.inl ⟨rfl, e 2 h⟩))
+    · exact .inr (.inr (.inr (.inl ⟨rfl, e 3 h⟩)))
+    · exact .inr (.inr (.inr (.inr (.inl ⟨rfl, e 4 h⟩))))
+    · exact .inr (.inr (.inr (.inr (.inr ⟨rfl, e 5 h⟩))))
+  -- the arguments
+  have cons : ∀ {e l j}, IsL c.names c.c c.t (e :: l) j → bget c.t j = 20 ∧ IsE c.names c.c c.t e (bget c.t (j + 1)) ∧ IsL c.names c.c c.t l (bget c.t (j + 2)) := by
+    intro e l j h; rw [IsL] at h; obtain ⟨a, b, d, nd, _, h1, h2⟩ := h; exact ⟨nd.2.1, by rw [nd.2.2.1]; exact h1, by rw [nd.2.2.2.1]; exact h2⟩
+  have nil : ∀ {j}, IsL c.names c.c c.t [] j → bget c.t j = 21 := by intro j h; rw [IsL] at h; obtain ⟨a, b, d, nd⟩ := h; exact nd.2.1
+  have n17 := nd.2.1; have nx := nd.2.2.1
+  rcases fs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · -- length
+    match l, ar, hl with
+    | [], _, hl =>
+      rw [ev_len0 _ _ _ _ n17 nx (by rw [hy]; exact nil hl), bget_at' s 5 5 rfl, bget_at' s 4 4 rfl]
+      obtain ⟨w, e, h1, h2⟩ := S.line
+      have : eval (n + 1) (.call "length" []) st = .ok (.num st.line.text.length, st) := by rw [eval] <;> rfl
+      rw [this, e]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, len_num h1 L.short⟩
+    | [e], _, hl =>
+      obtain ⟨h20, he, _⟩ := cons hl
+      by_cases nm : bget c.t (bget c.t (y + 1)) = 3
+      · have : ∃ x, e = .name x := by cases e <;> rw [IsE] at he <;> first | exact ⟨_, rfl⟩ | exact he.elim | (exfalso; obtain ⟨_, _, _, nd, _⟩ := he; exact absurd (nd.2.1.symm.trans nm) (by decide)) | (exfalso; obtain ⟨_, _, nd, _⟩ := he; exact absurd (nd.2.1.symm.trans nm) (by decide))
+        obtain ⟨x, rfl⟩ := this
+        rw [IsE] at he; obtain ⟨a, _, _, nd2, hx⟩ := he
+        rw [ev_lenV _ _ _ _ n17 nx (by rw [hy]; exact h20) (by rw [hy]; exact nm), hy, nd2.2.2.1]; dsimp only
+        have : eval (n + 1) (.call "length" [.name x]) st = ((getVar x st).bind fun (y, st) => .ok (y.text, st)).bind fun (w, st) => .ok (.num w.length, st) := by
+          rw [eval]; show (match look st.arrays x with | some l => _ | none => _ : M Val) st = _
+          rw [show look st.arrays x = none by rw [S.arrays]; rfl]; dsimp only
+          show (getVar x st).bind _ = _
+          cases getVar x st <;> rfl
+        rw [this]
+        refine Sim.step (textV_any S hx) fun w st1 _ _ S1 ⟨g1, _, t1, _⟩ => ?_
+        exact Sim.ok rfl S1 ⟨g1, rfl, len_num t1 S1.laid.short⟩
+      · rw [ev_len _ _ _ _ n17 nx (by rw [hy]; exact h20) (by rw [hy]; exact nm), hy]; dsimp only
+        have : eval (n + 1) (.call "length" [e]) st = (textAt n e st).bind fun (w, st) => .ok (.num w.length, st) := by
+          rw [eval]
+          · rfl
+          · rintro x rfl; rw [IsE] at he; obtain ⟨_, _, _, nd2, _⟩ := he; exact nm nd2.2.1
+        rw [this]
+        refine Sim.step (E.text _ _ _ _ S he) fun w st1 _ _ S1 ⟨g1, _, t1, _⟩ => ?_
+        exact Sim.ok rfl S1 ⟨g1, rfl, len_num t1 S1.laid.short⟩
+  · -- substr
+    match l, ar, hl with
+    | [a, m], _, hl =>
+      obtain ⟨_, ha, hl⟩ := cons hl; obtain ⟨_, hm, hl⟩ := cons hl
+      rw [ev_sub2 _ _ _ _ n17 nx (by rw [hy]; exact nil hl), hy]; dsimp only
+      have : eval (n + 1) (.call "substr" [a, m]) st = (textAt n a st).bind fun (w, st) => (numOf n m st).bind fun (i, st) => .ok (.str (w.drop (i.toNat - 1)), st) := by rw [eval] <;> rfl
+      rw [this]
+      refine Sim.step (E.text _ _ _ _ S ha) fun w st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
+      refine Sim.step (E.num _ _ _ _ S1 hm) fun i st2 _ _ S2 ⟨g2, _, hi⟩ => ?_
+      obtain ⟨r1, r2⟩ := drop_eq (g2.keep.str t1 (.inl (l1.below S1.laid))) hi
+      exact Sim.ok rfl S2 ⟨g1.trans g2, rfl, r1, by have := l1.grow g2; have := r1.le; unfold Live at *; omega⟩
+    | [a, m, z], _, hl =>
+      obtain ⟨_, ha, hl⟩ := cons hl; obtain ⟨_, hm, hl⟩ := cons hl; obtain ⟨z20, hz, _⟩ := cons hl
+      rw [ev_sub3 _ _ _ _ n17 nx (by rw [hy, z20]; decide), hy]; dsimp only
+      have : eval (n + 1) (.call "substr" [a, m, z]) st = (textAt n a st).bind fun (w, st) => (numOf n m st).bind fun (i, st) => (numOf n z st).bind fun (j, st) => .ok (.str ((w.drop (i.toNat - 1)).take j.toNat), st) := by rw [eval] <;> rfl
+      rw [this]
+      refine Sim.step (E.text _ _ _ _ S ha) fun w st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
+      refine Sim.step (E.num _ _ _ _ S1 hm) fun i st2 _ _ S2 ⟨g2, _, hi⟩ => ?_
+      refine Sim.step (E.num _ _ _ _ S2 hz) fun j st3 _ _ S3 ⟨g3, _, hj⟩ => ?_
+      have g23 := g2.trans g3
+      obtain ⟨r1, r2⟩ := drop_eq (g23.keep.str t1 (.inl (l1.below S1.laid))) hi
+      obtain ⟨r3, r4⟩ := take_eq r1 hj
+      exact Sim.ok rfl S3 ⟨g1.trans g23, rfl, r3, by have := l1.grow g23; have := r1.le; have := r3.le; unfold Live at *; omega⟩
+    | [], ar, _ => cases ar
+    | [_], ar, _ => cases ar
+    | _ :: _ :: _ :: _ :: l, ar, _ => simp [arity] at ar
+  · -- index
+    match l, ar, hl with
+    | [a, m], _, hl =>
+      obtain ⟨_, ha, hl⟩ := cons hl; obtain ⟨_, hm, hl⟩ := cons hl
+      rw [ev_index _ _ _ _ n17 nx, hy]; dsimp only
+      have : eval (n + 1) (.call "index" [a, m]) st = (textAt n a st).bind fun (w, st) => (textAt n m st).bind fun (u, st) => .ok (.num (findText u 0 w), st) := by rw [eval] <;> rfl
+      rw [this]
+      refine Sim.step (E.text _ _ _ _ S ha) fun w st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
+      refine Sim.step (E.text _ _ _ _ S1 hm) fun u st2 _ _ S2 ⟨g2, _, t2, l2⟩ => ?_
+      have t1' := g2.keep.str t1 (.inl (l1.below S1.laid))
+      obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
+      have le1 := t1'.le; have hs := S2.laid.hsize
+      have r := findAt_eq t2 S2.laid.short w N _ _ 1 0 t1' rfl (by omega) (by omega)
+      have b := findText_le u w 0
+      rw [hN]; exact Sim.ok rfl S2 ⟨g1.trans g2, rfl, by omega, by omega⟩
+    | [], ar, _ => cases ar
+    | [_], ar, _ => cases ar
+    | _ :: _ :: _ :: l, ar, _ => simp [arity] at ar
+  · -- tolower
+    match l, ar, hl with
+    | [a], _, hl =>
+      obtain ⟨_, ha, hl⟩ := cons hl
+      rw [ev_low _ _ _ _ n17 nx, hy]; dsimp only
+      have : eval (n + 1) (.call "tolower" [a]) st = (textAt n a st).bind fun (w, st) => .ok (.str (w.map lower), st) := by rw [eval] <;> rfl
+      rw [this]
+      refine Sim.step (E.text _ _ _ _ S ha) fun w st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
+      exact (caseR_eq S1 0 lower lower_eq t1 l1).mono fun x ⟨g2, V⟩ => ⟨g1.trans g2, V⟩
+    | [], ar, _ => cases ar
+    | _ :: _ :: l, ar, _ => simp [arity] at ar
+  · -- toupper
+    match l, ar, hl with
+    | [a], _, hl =>
+      obtain ⟨_, ha, hl⟩ := cons hl
+      rw [ev_up _ _ _ _ n17 nx, hy]; dsimp only
+      have : eval (n + 1) (.call "toupper" [a]) st = (textAt n a st).bind fun (w, st) => .ok (.str (w.map upper), st) := by rw [eval] <;> rfl
+      rw [this]
+      refine Sim.step (E.text _ _ _ _ S ha) fun w st1 _ _ S1 ⟨g1, _, t1, l1⟩ => ?_
+      exact (caseR_eq S1 1 upper upper_eq t1 l1).mono fun x ⟨g2, V⟩ => ⟨g1.trans g2, V⟩
+    | [], ar, _ => cases ar
+    | _ :: _ :: l, ar, _ => simp [arity] at ar
+  · -- int
+    match l, ar, hl with
+    | [], ar, _ => cases ar
+    | _ :: _ :: l, ar, _ => simp [arity] at ar
+    | [e], _, hl =>
+      obtain ⟨_, he, hl⟩ := cons hl
+      by_cases q : ∃ a b, e = .calc' .div a b
+      · obtain ⟨a, b, rfl⟩ := q
+        rw [IsE] at he; obtain ⟨i, j, nd2, ha, hb⟩ := he
+        rw [ev_quot _ _ _ _ n17 nx (by rw [hy]; exact nd2.2.1) (by rw [hy]; exact nd2.2.2.2.2), hy, nd2.2.2.1, nd2.2.2.2.1]; dsimp only
+        have : eval (n + 1) (.call "int" [.calc' .div a b]) st = (numOf n a st).bind fun (x, st) => (numOf n b st).bind fun (y, st) => if y = 0 then .error .zero else .ok (.num (x.tdiv y), st) := by
+          rw [eval]; show (numOf n a st).bind _ = _; congr 1; funext p; obtain ⟨x, st⟩ := p
+          show (numOf n b st).bind _ = _; congr 1; funext p; obtain ⟨y, st⟩ := p
+          show (if y = 0 then stop .zero else pure (Val.num (x.tdiv y)) : M Val) st = if y = 0 then _ else _
+          split <;> rfl
+        rw [this]
+        refine Sim.step (E.num _ _ _ _ S ha) fun x st1 _ _ S1 ⟨g1, _, h1⟩ => ?_
+        refine Sim.step (E.num _ _ _ _ S1 hb) fun y st2 _ _ S2 ⟨g2, _, h2⟩ => ?_
+        generalize (evalR n 1 j c.t (evalR n 1 i c.t s).s).a = v at h2 ⊢
+        have v0 : (v == 0) = decide (y = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; obtain ⟨h3, h4⟩ := h2; show _ = 0 ↔ _; omega
+        rw [v0]
+        by_cases y0 : y = 0
+        · rw [if_pos (by simpa using y0)]; exact Sim.wrong (if_pos y0) rfl
+        · rw [if_neg (by simpa using y0)]; exact Sim.ok (if_neg y0) S2 ⟨g1.trans g2, rfl, quot_eq h1 h2⟩
+      · have nq : (bget c.t (bget c.t (y + 1)) == 13 && bget c.t (bget c.t (y + 1) + 3) == 3) = false := by
+          exact not_quot he fun a b z => q ⟨a, b, z⟩
+        rw [ev_int _ _ _ _ n17 nx (by rw [hy]; exact nq), hy]; dsimp only
+        have : eval (n + 1) (.call "int" [e]) st = (eval n e st).bind fun (x, st) => (lift (x.toNum true) st).bind fun (y, st) => .ok (.num y, st) := by
+          rw [eval]
+          · rfl
+          · rintro a b rfl; exact q ⟨a, b, rfl⟩
+        rw [this]
+        refine Sim.step (E.val _ _ _ _ S he) fun v st1 _ _ S1 ⟨g1, V⟩ => ?_
+        have p : Sim c (asNum _ 1 _ _ _) _ _ := asNum_eq S1 true V
+        dsimp only
+        cases hc : lift (v.toNum true) st1 with
+        | error => rw [hc] at p; exact p
+        | ok r =>
+          rw [hc] at p
+          rcases p with p | p | ⟨p1, p2, g3, p3⟩
+          · exact .inl p
+          · exact .inr (.inl p)
+          · exact .inr (.inr ⟨p1, p2, g1.trans g3, p3⟩)
+end

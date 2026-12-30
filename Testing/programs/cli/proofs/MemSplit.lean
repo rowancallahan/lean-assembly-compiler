@@ -1,0 +1,277 @@
+-- uses: MemLine
+/-! ### Splitting -/
+theorem Keep.symm {h h' : Buf} {a b : Nat} (k : Keep h h' a b) : Keep h' h a b := ⟨k.1.symm, fun i hi => (k.2 i hi).symm⟩
+/-- The pieces `ps` stand from the cell t on; their texts are those of h0, between p and q -/
+def Pieces (h0 h : Buf) (t : Nat) (p q : UInt64) (ps : List Bytes) : Prop :=
+  ∀ (i : Nat) w, ps[i]? = some w → h.getD (t + 3 * i) 0 = 4 ∧ Str h0 (h.getD (t + 3 * i + 1) 0) (h.getD (t + 3 * i + 2) 0) w ∧ p.toNat ≤ (h.getD (t + 3 * i + 1) 0).toNat ∧ (h.getD (t + 3 * i + 2) 0).toNat ≤ q.toNat
+def Split' (h0 h : Buf) (t m p q : UInt64) (ps : List Bytes) (j : Join) : Prop :=
+  j.ok = 0 ∨ j.ok = 1 ∧ j.t.toNat = t.toNat + 3 * ps.length ∧ Keep h j.h t.toNat j.t.toNat ∧ j.t.toNat ≤ m.toNat ∧ Pieces h0 j.h t.toNat p q ps
+theorem Split'.none {h0 h t m p q} (h1 : t.toNat ≤ m.toNat) : Split' h0 h t m p q [] ⟨h, t, 1⟩ := .inr ⟨rfl, rfl, Keep.refl _ _ _, h1, fun i w hw => by simp at hw⟩
+theorem Split'.cons {h0 h t m p q a b w ps j} (hh : h.length < 2 ^ 32) (hm : m.toNat ≤ h.length) (rm : t.toNat + 3 < m.toNat) (s : Str h0 a b w) (ha : p.toNat ≤ a.toNat) (hb : b.toNat ≤ q.toNat) (r : Split' h0 (put3 h t 4 a b) (t + 3) m p q ps j) :
+    Split' h0 h t m p q (w :: ps) j := by
+  rcases r with r | ⟨r1, r2, r3, r4, r5⟩
+  · exact .inl r
+  · obtain ⟨_, _, t3⟩ := add3 (t := t) (by omega)
+    obtain ⟨k0, c0, c1, c2⟩ := put3_eq h t 4 a b (by omega) (by omega)
+    rw [t3] at r2 r3 r5
+    refine .inr ⟨r1, by simp only [List.length_cons]; omega, k0.then r3 (by omega) (by omega), r4, fun i u hu => ?_⟩
+    cases i with
+    | zero =>
+      cases hu
+      simp only [Nat.mul_zero, Nat.add_zero]
+      rw [r3.cells (.inl (by omega)), r3.cells (.inl (by omega)), r3.cells (.inl (by omega)), c0, c1, c2]; exact ⟨rfl, s, ha, hb⟩
+    | succ i => have := r5 i u (by simpa using hu); rwa [show t.toNat + 3 + 3 * i = t.toNat + 3 * (i + 1) by omega] at this
+/-- the test for room -/
+theorem room3 {m t : UInt64} (h : t.toNat ≤ m.toNat) : (!decide (3 < m - t)) = !decide (t.toNat + 3 < m.toNat) := by
+  congr 1; rw [Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq, lt64, sub_nat _ _ h]; simp only [UInt64.reduceToNat]; omega
+theorem splitChar_eq (c : UInt8) (l : Bytes) : ∀ a, splitChar c a l = (a ++ l.takeWhile (fun d => decide (d ≠ c))) :: match l.dropWhile (fun d => decide (d ≠ c)) with | [] => [] | _ :: r => splitChar c [] r := by
+  induction l with
+  | nil => intro a; simp [splitChar]
+  | cons d l ih =>
+    intro a; rw [splitChar]
+    by_cases e : d = c
+    · subst e; simp
+    · rw [if_neg e, ih]; simp [e]
+theorem blanks_skip (l : Bytes) : splitBlanks l = splitBlanks (l.dropWhile isBlank') := by
+  induction l with
+  | nil => rfl
+  | cons d l ih =>
+    rw [List.dropWhile_cons]
+    cases e : isBlank' d with
+    | true => rw [if_pos rfl, ← ih]; show splitBlanks.go [] (d :: l) = splitBlanks.go [] l; rw [splitBlanks.go, if_pos e, if_pos rfl]
+    | false => rw [if_neg (by decide)]
+theorem blanks_word (l : Bytes) : ∀ a, a ≠ [] → splitBlanks.go a l = (a ++ l.takeWhile (fun d => !isBlank' d)) :: splitBlanks (l.dropWhile (fun d => !isBlank' d)) := by
+  induction l with
+  | nil => intro a h; rw [splitBlanks.go, if_neg h]; simp [splitBlanks, splitBlanks.go]
+  | cons d l ih =>
+    intro a h; rw [splitBlanks.go, List.takeWhile_cons, List.dropWhile_cons]
+    cases e : isBlank' d with
+    | true => rw [if_pos rfl, if_neg h]; simp only [Bool.not_true, Bool.false_eq_true, if_false, List.append_nil]; rw [show splitBlanks (d :: l) = splitBlanks l by rw [blanks_skip, blanks_skip l, List.dropWhile_cons, e]; rfl]; rfl
+    | false => rw [if_neg (by decide), ih _ (by simp)]; simp
+section
+variable {h0 : Buf} {t0 : Nat} {m p q : UInt64} (hh : h0.length < 2 ^ 32) (hm : m.toNat ≤ h0.length)
+include hh hm
+theorem splitE_eq (w : Bytes) : ∀ (n : Nat) (i t : UInt64) (h : Buf), Keep h0 h t0 2000000 → Str h0 i q w → q.toNat ≤ t0 → p.toNat ≤ i.toNat → t0 ≤ t.toNat → t.toNat ≤ m.toNat → m.toNat ≤ 2000000 → w.length < n → Split' h0 h t m p q (w.map ([·])) (splitE n i q t m h) := by
+  induction w with
+  | nil =>
+    intro n i t h k s _ _ _ tm _ hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    rw [splitE, if_pos (by simpa using s.nil.2)]; exact Split'.none tm
+  | cons c w ih =>
+    intro n i t h k s hq hp ht tm m2 hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨h1, h2, h3, h4⟩ := s.cons
+    have l3 := h3.le
+    rw [splitE, if_neg (by simpa using h1), room3 tm]
+    by_cases rm : t.toNat + 3 < m.toNat
+    rotate_left
+    · rw [if_pos (by simpa using rm)]; exact .inl rfl
+    rw [if_neg (by simpa using rm)]
+    obtain ⟨_, _, t3⟩ := add3 (t := t) (by omega)
+    have k0 := (put3_eq h t 4 i (i + 1) (by rw [k.1]; omega) (by rw [k.1]; omega)).1
+    exact Split'.cons (by rw [k.1]; exact hh) (by rw [k.1]; exact hm) rm (Str.one c (by omega) hh h2) hp (by omega) (ih n (i + 1) (t + 3) _ ((k.trans k0).wide _ _ (by omega) (by omega)) h3 hq (by omega) (by omega) (by omega) m2 (by simpa using hn))
+theorem splitC_eq (c : UInt8) (len : Nat) : ∀ (w : Bytes), w.length ≤ len → ∀ (n : Nat) (i t : UInt64) (h : Buf), Keep h0 h t0 2000000 → Str h0 i q w → q.toNat ≤ t0 → p.toNat ≤ i.toNat → t0 ≤ t.toNat → t.toNat ≤ m.toNat → m.toNat ≤ 2000000 → w.length < n →
+    Split' h0 h t m p q (splitChar c [] w) (splitC n c.toUInt64 i q t m h) := by
+  induction len with
+  | zero => ?_
+  | succ len ih => ?_
+  all_goals
+    intro w hw n i t h k s hq hp ht tm m2 hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    rw [splitC, room3 tm]
+    by_cases rm : t.toNat + 3 < m.toNat
+    rotate_left
+    · rw [if_pos (by simpa using rm)]; exact .inl rfl
+    rw [if_neg (by simpa using rm)]; dsimp only
+    obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
+    rw [hN]
+    have ls := s.le
+    obtain ⟨r1, r2⟩ := passing (h := h) (e := q) (fun d => decide (d ≠ c)) (fun n i => charNext n h c.toUInt64 i q) (fun _ => by simp only [charNext]) (fun n i z => by simp only [charNext]; rw [if_neg (by simp [z])])
+      (fun n i d z g => by simp only [charNext]; rw [g]; by_cases e : d = c <;> simp [e, z, bne, u64_eq]) w N i (k.str s (.inl hq)) (by omega)
+    generalize charNext N h c.toUInt64 i q = j at r1 r2 ⊢
+    have l1 := r1.le; have l2 := r2.le
+    have r1' := k.symm.str r1 (.inl (by omega))
+    rw [splitChar_eq, List.nil_append]
+    obtain ⟨_, _, t3⟩ := add3 (t := t) (by omega)
+    have k0 := (put3_eq h t 4 i j (by rw [k.1]; omega) (by rw [k.1]; omega)).1
+    have hl := congrArg List.length (List.takeWhile_append_dropWhile (p := fun d => decide (d ≠ c)) (l := w))
+    rw [List.length_append] at hl
+    cases hd : w.dropWhile (fun d => decide (d ≠ c)) with
+    | nil =>
+      rw [hd] at r2
+      rw [if_neg r2.nil.2]
+      exact Split'.cons (by rw [k.1]; exact hh) (by rw [k.1]; exact hm) rm r1' hp (by omega) (Split'.none (by omega))
+    | cons d r =>
+      rw [hd] at r2 hl
+      obtain ⟨g1, g2, g3, g4⟩ := r2.cons
+      simp only [List.length_cons] at hl
+      rw [if_pos g1]
+      first
+      | omega
+      | exact Split'.cons (by rw [k.1]; exact hh) (by rw [k.1]; exact hm) rm r1' hp (by omega) (ih r (by omega) n (j + 1) (t + 3) _ ((k.trans k0).wide _ _ (by omega) (by omega)) (k.symm.str g3 (.inl hq)) hq (by omega) (by omega) (by omega) m2 (by omega))
+theorem splitB_eq (len : Nat) : ∀ (w : Bytes), w.length ≤ len → ∀ (n : Nat) (i t : UInt64) (h : Buf), Keep h0 h t0 2000000 → Str h0 i q w → q.toNat ≤ t0 → p.toNat ≤ i.toNat → t0 ≤ t.toNat → t.toNat ≤ m.toNat → m.toNat ≤ 2000000 → w.length < n →
+    Split' h0 h t m p q (splitBlanks w) (splitB n i q t m h) := by
+  induction len with
+  | zero => ?_
+  | succ len ih => ?_
+  all_goals
+    intro w hw n i t h k s hq hp ht tm m2 hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
+    rw [splitB, hN]; dsimp only
+    have ls := s.le
+    obtain ⟨b1, b2⟩ := blkEnd_eq N (k.str s (.inl hq)) (by omega)
+    generalize blkEnd N h i q = i1 at b1 b2 ⊢
+    have l1 := b1.le; have l2 := b2.le
+    have hl := congrArg List.length (List.takeWhile_append_dropWhile (p := isBlank') (l := w))
+    rw [List.length_append] at hl
+    rw [blanks_skip]
+    have first' : ∀ d r, w.dropWhile isBlank' = d :: r → isBlank' d = false := by
+      intro d r e; have := List.head?_dropWhile_not isBlank' w; rw [e] at this; simpa using this
+    generalize w.dropWhile isBlank' = u at b2 l2 hl first' ⊢
+    cases u with
+    | nil => rw [if_pos (by simpa using b2.nil.2)]; exact Split'.none tm
+    | cons d r =>
+      have nb := first' d r rfl
+      obtain ⟨g1, g2, g3, g4⟩ := b2.cons
+      simp only [List.length_cons] at hl l2
+      rw [if_neg (by simpa using g1), room3 tm]
+      by_cases rm : t.toNat + 3 < m.toNat
+      rotate_left
+      · rw [if_pos (by simpa using rm)]; exact .inl rfl
+      rw [if_neg (by simpa using rm)]
+      have word : splitBlanks (d :: r) = (d :: r).takeWhile (fun d => !isBlank' d) :: splitBlanks ((d :: r).dropWhile (fun d => !isBlank' d)) := by
+        show splitBlanks.go [] (d :: r) = _
+        rw [splitBlanks.go, if_neg (by simp [nb]), List.nil_append, blanks_word r [d] (by simp), List.takeWhile_cons, List.dropWhile_cons, nb]; rfl
+      rw [word]
+      obtain ⟨r1, r2⟩ := passing (h := h) (e := q) (fun d => !isBlank' d) (fun n i => blkNext n h i q) (fun _ => by simp only [blkNext]) (fun n i z => by simp only [blkNext]; rw [if_neg (by simp [z])])
+        (fun n i d z g => by
+          simp only [blkNext]; rw [g]
+          have e : (isBlk d.toUInt64 == 0) = !isBlank' d := by rw [← isBlk_eq]; unfold isBlk; split <;> rfl
+          rw [e]; cases isBlank' d <;> simp [z]) (d :: r) N i1 b2 (by simp only [List.length_cons]; omega)
+      generalize blkNext N h i1 q = j at r1 r2 ⊢
+      have l1 := r1.le; have l3 := r2.le
+      have r1' := k.symm.str r1 (.inl (by omega))
+      obtain ⟨_, _, t3⟩ := add3 (t := t) (by omega)
+      have k0 := (put3_eq h t 4 i1 j (by rw [k.1]; omega) (by rw [k.1]; omega)).1
+      have less : ((d :: r).dropWhile (fun d => !isBlank' d)).length ≤ r.length := by
+        rw [List.dropWhile_cons, nb]; simp only [Bool.not_false, if_true]; exact (List.dropWhile_sublist _).length_le
+      first
+      | omega
+      | exact Split'.cons (by rw [k.1]; exact hh) (by rw [k.1]; exact hm) rm r1' (by omega) (by omega) (ih _ (by omega) n j (t + 3) _ ((k.trans k0).wide _ _ (by omega) (by omega)) (k.symm.str r2 (.inl hq)) hq (by omega) (by omega) (by omega) m2 (by omega))
+end
+/-- $0 is a new text -/
+theorem lineR_eq {c s st p q w} (S : State c s st) (s1 : Str s.h p q w) (l1 : Live s p q) : Sim c (lineR s p q) (setLine w st) (fun s' _ _ _ _ => Grow s s') := by
+  have nm := ofs_name
+  have L := S.laid
+  have pf := textV_eq (k := 3) (x := "FS") S (by rw [L.names12 (by decide)]; exact nm.2.2.1) nm.2.2.2.1
+  have sp : setLine w st = (textOf "FS" st).bind fun (f, st) => (lift (splitBy f w) st).bind fun (l, st) => .ok ((), { st with line := .field w, fields := l.map .field }) := rfl
+  rw [lineR, sp]; dsimp only
+  refine Sim.step pf fun f st1 e1 _ S1 ⟨g1, _, t1, l2⟩ => ?_
+  rw [textOf_eq S nm.2.2.2.1] at e1; cases e1
+  generalize textV s 3 = r at S1 g1 t1 l2 ⊢
+  have L1 := S1.laid
+  have fl := t1.len; have fl' := t1.le
+  by_cases long : 1 < r.b - r.a
+  · rw [if_pos long]; exact .inl rfl
+  rw [if_neg long]
+  rw [lt64, fl] at long; simp only [UInt64.reduceToNat] at long
+  have s2 := g1.keep.str s1 (.inl (l1.below L))
+  have l3 := l1.grow g1
+  have hq := l3.below L1
+  have ls := s2.le; have hs := L1.hsize; have tp := L1.top; have hf := L1.half.2.1; have pl := L1.p_le
+  obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
+  rw [bget_at' r.s 0 0 rfl, bget_at' r.s 1 1 rfl]
+  have key : ∃ ps, splitBy (st.val (txt "FS")).text w = .ok ps ∧ Split' r.s.h r.s.h (r.s.at 0) (r.s.at 1) p q ps (splitR (if r.a == r.b then 1 else 0) (bget r.s.h r.a) p q (r.s.at 0) (r.s.at 1) r.s.h) := by
+    rw [splitR, hN]
+    generalize (st.val (txt "FS")).text = f at t1 fl fl' long
+    match f, t1, fl, fl', long with
+    | [], t1, _, _, _ =>
+      rw [if_pos (by simpa using t1.nil.1)]
+      exact ⟨_, rfl, splitE_eq L1.short (by rw [hs]; exact tp) w N p (r.s.at 0) r.s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)⟩
+    | [c], t1, _, _, _ =>
+      obtain ⟨g1, g2, _, _⟩ := t1.cons
+      have ne : (r.a == r.b) = false := by rw [beq_eq_false_iff_ne]; intro e; rw [e, lt64] at g1; omega
+      rw [ne, if_neg (by decide), g2]
+      have pq : (p == q) = decide (w = []) := by
+        rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
+        constructor
+        · intro e; rw [e] at ls; exact List.length_eq_zero_iff.1 (by omega)
+        · intro e; subst e; exact s2.nil.1
+      rw [pq]
+      by_cases e : w = []
+      · subst e; rw [if_pos (by simp)]; exact ⟨[], rfl, Split'.none hf⟩
+      rw [if_neg (by simpa using e)]
+      have sb : splitBy [c] w = .ok (if c = 32 then splitBlanks w else splitChar c [] w) := by show Except.ok (if w = [] then [] else _) = _; rw [if_neg e]
+      refine ⟨_, sb, ?_⟩
+      by_cases b : c = 32
+      · subst b; rw [if_pos rfl, if_pos (by decide)]
+        exact splitB_eq L1.short (by rw [hs]; exact tp) w.length w (Nat.le_refl _) N p (r.s.at 0) r.s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)
+      · rw [if_neg b, if_neg (by simp only [beq_iff_eq]; exact fun z => b ((u64_eq c 32).1 z))]
+        exact splitC_eq L1.short (by rw [hs]; exact tp) c w.length w (Nat.le_refl _) N p (r.s.at 0) r.s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)
+    | _ :: _ :: _, _, _, _, h => simp at h
+  obtain ⟨ps, e, sq⟩ := key
+  rw [lift_ok e]; dsimp only [Except.bind]
+  generalize splitR (if r.a == r.b then 1 else 0) (bget r.s.h r.a) p q (r.s.at 0) (r.s.at 1) r.s.h = y at sq ⊢
+  rcases sq with z | ⟨z1, z2, z3, z4, z5⟩
+  · rw [z, if_pos (by decide)]; exact Sim.full _
+  · rw [z1, if_neg (by decide)]
+    have cnt : ((y.t - r.s.at 0) / 3).toNat = ps.length := by rw [UInt64.toNat_div, sub_nat _ _ (by omega), z2]; simp only [UInt64.reduceToNat]; omega
+    have pp : r.s.p = (r.s.at 0).toNat := rfl
+    obtain ⟨S2, g2⟩ := S1.fields' (t := y.t) (n := (y.t - r.s.at 0) / 3) (f := r.s.at 0) (fs := ps.map .field) (h' := y.h) (z3.wide _ _ (Nat.le_refl _) (by omega)) (Nat.le_refl _) (by simp; omega) z4 (by simpa using cnt) (fun i x hx => by
+      rw [List.getElem?_map] at hx
+      cases hp : ps[i]? with
+      | none => rw [hp] at hx; cases hx
+      | some u =>
+        rw [hp] at hx; cases hx
+        obtain ⟨c1, c2, c3, c4⟩ := z5 i u hp
+        refine ⟨c1, c2, ?_⟩
+        have := l3; unfold Live at this ⊢; omega)
+    obtain ⟨S3, g3⟩ := S2.lineTo (p := p) (q := q) (w := w) (z3.str s2 (.inl hq)) (l3.grow g2)
+    exact Sim.ok rfl S3 ((g1.trans g2).trans g3)
+theorem setF_eq {c s st a n k b d y} (S : State c s st) (hn : IsNum a n) (V : IsV s k b d y) : Sim c (setF s a k b d) (setField n y st) (fun s' _ _ _ _ => Grow s s') := by
+  have sp : setField n y st = if n < 0 ∨ maxFields < n then .error .field else if n = 0 then setLine y.text st else rebuild ((resize st.fields (max st.fields.length n.natAbs)).set (n.natAbs - 1) y) st := by
+    show (if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine y.text else _ : M Unit) st = _
+    split; rfl; split <;> rfl
+  rw [sp, setF, field_test hn]
+  by_cases q : n < 0 ∨ (maxFields : Int) < n
+  · rw [if_pos q, if_pos (by simpa using q)]; exact Sim.wrong rfl rfl
+  rw [if_neg q, if_neg (by simpa using q)]
+  have an := hn.nat (by omega)
+  have e : (maxFields : Int) = 65536 := rfl
+  by_cases n0 : n = 0
+  · subst n0
+    rw [if_pos rfl, if_pos (by simpa using UInt64.toNat_inj.1 an)]; dsimp only
+    have : setLine y.text st = (Except.ok (y.text, st) : Except Reason (Bytes × Awk)).bind fun (w, st) => setLine w st := rfl
+    rw [this]
+    refine Sim.step (asText_eq S V) fun w st1 e1 _ S1 ⟨g1, _, t1, l1⟩ => ?_
+    exact (lineR_eq S1 t1 l1).mono fun _ g => g1.trans g
+  · rw [if_neg n0, if_neg (by simp only [beq_iff_eq]; intro z; rw [z] at an; simp at an; omega), bget_at' s 2 2 rfl]; dsimp only
+    have ct := S.count; have few := fields_few S
+    have mx : (if s.at 2 < a then a else s.at 2).toNat = max st.fields.length n.natAbs := by
+      by_cases q : s.at 2 < a
+      · rw [if_pos q]; rw [lt64] at q; omega
+      · rw [if_neg q]; rw [lt64] at q; omega
+    generalize (if s.at 2 < a then a else s.at 2) = N at mx ⊢
+    rcases resizeR_raw S N (by omega) with z | ⟨z, h', t, e2, k1, b1, b2, F⟩
+    · rw [z, if_pos (by decide)]; exact .inr (.inl z)
+    · rw [z, if_neg (by decide), e2, rebuild_fields]
+      have pp : s.p = (s.at 0).toNat := rfl
+      have tp := S.laid.top; have hs := S.laid.hsize
+      have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
+      have b3 : bget (bset (bset (bset s.v 0 t) 2 N) 3 (s.at 0)) 3 = s.at 0 := bset_get _ _ _ (by rw [bset_len, bset_len]; simp only [UInt64.reduceToNat]; omega)
+      dsimp only; rw [b3]
+      have j0 : (s.at 0 + (a * 3 - 3)).toNat = (s.at 0).toNat + 3 * (n.natAbs - 1) := by
+        have m : (a * 3).toNat = a.toNat * 3 := by rw [UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+        have m' : (a * 3 - 3).toNat = a.toNat * 3 - 3 := by rw [sub_nat _ _ (by rw [m]; simp only [UInt64.reduceToNat]; omega), m]; rfl
+        rw [add_nat _ _ (by omega), m']; omega
+      obtain ⟨k0, c0, c1, c2⟩ := put3_eq h' (s.at 0 + (a * 3 - 3)) k b d (by rw [j0, k1.1]; omega) (by rw [k1.1, hs]; decide)
+      rw [j0] at k0 c0 c1 c2
+      obtain ⟨S2, g2⟩ := S.fields' (n := N) (f := s.at 0) (fs := (resize st.fields (max st.fields.length n.natAbs)).set (n.natAbs - 1) y) ((k1.trans k0).wide _ _ (by omega) (by omega)) (Nat.le_refl _) (by rw [List.length_set, resize_len]; omega) b2 (by rw [List.length_set, resize_len]; exact mx) (fun i x hx => by
+        rw [List.getElem?_set] at hx
+        by_cases q : n.natAbs - 1 = i
+        · subst q; rw [if_pos rfl, if_pos (by rw [resize_len]; omega)] at hx; cases hx
+          rw [c0, c1, c2]; exact V
+        · rw [if_neg q] at hx
+          rw [k0.cells (by omega), k0.cells (by omega), k0.cells (by omega)]; exact F i x (by rw [mx]; exact hx))
+      exact (rebuildR_eq S2).mono fun _ g3 => g2.trans g3
