@@ -68,7 +68,7 @@ For all: options come before the operands, `--` ends them; if an option is given
 * **No blow-up:** one pass over the line; each byte costs one visit to each part of the pattern, with `{m,n}` written out. A pattern that takes more than 65536 numbers then (`room`; a character takes 9) is refused, status 2. 1 MB of text: `error` 0.5 s, `[a-z]+ [0-9]{1,3} fox` 2 s, `((((a*)*)*)*)*b` on one line 1.4 s, `(a?){200}a{200}b` more than a minute. The time is measured, not proved.
 * **Refused, status 2:** `\1` to `\9` (POSIX wants them in basic patterns; no pass of this kind can do them).
 * **Other than GNU, where POSIX leaves it open:** `[:a:]` is a plain set, for GNU an error; with `-i`, `[_-a]` is allowed; `{1}a` in an extended pattern is `a`; `` \` `` and `\'` are plain characters.
-* GNU grep is wrong in one place that the fuzzer met: `printf 'a\nb\n' | grep -c '[[.x.]]\|\(^b*\)\+'` says 1, both lines fit. And it needs more than 4 seconds for some short patterns such as `(\})\}*\+?`; the fuzzer counts and skips those.
+* GNU grep is wrong in one place that the fuzzer met: `printf 'a\nb\n' | grep -c '[[.x.]]\|\(^b*\)\+'` says 1, both lines fit. And it needs more than 4 seconds for some short patterns such as `^\+**\??\){5}*?+++{2,5}` with -E; the fuzzer counts and skips those.
 
 The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back), `tr1 A B`, `bytesrev`, `glob PATTERN` (exactly the lines with a piece that fits; `*` and `?`).
 
