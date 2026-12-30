@@ -258,6 +258,7 @@ def f (o : Bytes) : List UInt8 := puts o "a b c"
 def g (o : Bytes) : List UInt8 := puts (puts o "d") "e"
 def h (a : UInt64) : UInt64 := a + y
 def m (x : List UInt8) : List UInt8 := puts (g []) "f"
+=== accepted
 def s : List UInt8 → UInt64
   | [] => 0
   | b :: t => b.toUInt64 + s t
