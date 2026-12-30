@@ -34,8 +34,8 @@ def Kind.code : Kind → UInt64
   | .extended => 1
   | .plain => 2
 /-- nano's answer `g` at the text `l` (behind it `r`), for each of the signs; a pattern is only appended by `atom` -/
-def Fine1 (x : List UInt8) (f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g : Sign) : Option (Sign' × List UInt8) → Prop
-  | none => g.t = 0 ∨ g.t = 8 ∧ ∀ b : Buf, b.length < 2 ^ 59 → (atom x (oneIf f) g.t g.a g.c g.to e b).i = 0
+def Fine1 (x : List UInt8) (ec f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g : Sign) : Option (Sign' × List UInt8) → Prop
+  | none => g.t = 0 ∨ g.t = 8 ∧ ∀ b : Buf, b.length < 2 ^ 59 → (atom x (oneIf ec) (oneIf f) g.t g.a g.c g.to e b).i = 0
   | some (q, l') => Within x g.to e l' r ∧ match q with
     | .stop => g.t = 1 ∧ g.to ≠ 0 ∧ l'.length ≤ n
     | .closes => g.t = 3 ∧ g.to ≠ 0 ∧ l'.length < n
@@ -45,18 +45,18 @@ def Fine1 (x : List UInt8) (f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g
     | .hat => g.t = 10 ∧ g.a = 1 ∧ g.to ≠ 0 ∧ l'.length < n
     | .one _ => False
 /-- the same for a character, a set or a place -/
-def Atom1 (x : List UInt8) (f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g : Sign) (p : Pat) (l' : List UInt8) : Prop :=
-  6 < g.t.toNat ∧ ¬ (g.t = 10 ∧ g.a = 1) ∧ l'.length < n ∧ room p = 9 ∧ ∀ b : Buf, b.length < 2 ^ 59 → ∃ c i lp, atom x (oneIf f) g.t g.a g.c g.to e b = { b := c, i := i } ∧ i ≠ 0 ∧ Within x i e l' r ∧ Code p.build lp ∧ lp.length + 4 = room p ∧ c = b ++ lp
-def SignIs (x : List UInt8) (f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g : Sign) : Option (Sign' × List UInt8) → Prop
-  | some (.one p, l') => Atom1 x f e r n g p l'
-  | o => Fine1 x f e r n g o
+def Atom1 (x : List UInt8) (ec f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g : Sign) (p : Pat) (l' : List UInt8) : Prop :=
+  6 < g.t.toNat ∧ ¬ (g.t = 10 ∧ g.a = 1) ∧ l'.length < n ∧ room p = 9 ∧ ∀ b : Buf, b.length < 2 ^ 59 → ∃ c i lp, atom x (oneIf ec) (oneIf f) g.t g.a g.c g.to e b = { b := c, i := i } ∧ i ≠ 0 ∧ Within x i e l' r ∧ Code p.build lp ∧ lp.length + 4 = room p ∧ c = b ++ lp
+def SignIs (x : List UInt8) (ec f : Bool) (e : UInt64) (r : List UInt8) (n : Nat) (g : Sign) : Option (Sign' × List UInt8) → Prop
+  | some (.one p, l') => Atom1 x ec f e r n g p l'
+  | o => Fine1 x ec f e r n g o
 theorem oneIf_eq (f : Bool) : oneIf f = if f then 1 else 0 := rfl
 theorem cased_plain (f : Bool) (c : UInt8) (h : otherC c = c ∨ f = false) : cased f (· == c) = (· == c) := by
   funext d; rcases h with h | h
   · simp only [cased, otherC_iff, h]; cases f <;> cases (d == c) <;> rfl
   · subst h; simp [cased]
 /-- a plain character -/
-theorem char_is {x e l r n} (f : Bool) (c : UInt8) (j c' : UInt64) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) : Atom1 x f e r n { t := 7, a := c.toUInt64, c := c', to := j } (.set (cased f (· == c))) l := by
+theorem char_is {x e l r n} (ec f : Bool) (c : UInt8) (j c' : UInt64) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) : Atom1 x ec f e r n { t := 7, a := c.toUInt64, c := c', to := j } (.set (cased f (· == c))) l := by
   refine ⟨by simp, by simp, hn, rfl, fun b hb => ?_⟩
   simp only [atom]; rw [if_pos (by decide), oneIf_eq, flag1, otherCase_eq, bne, show ((otherC c).toUInt64 == c.toUInt64) = (otherC c == c) by rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, u8c]]
   by_cases q : (f && !(otherC c == c)) = true
@@ -81,8 +81,8 @@ theorem word_set : ∀ d : UInt8, (cased f (fun c => decide (0 ≤ c.toNat) && (
 theorem space_set : ∀ d : UInt8, cased f (fun c => decide (0 ≤ c.toNat) && spaceC c) d = spaceC d := by
   have : ∀ d : UInt8, spaceC (otherC d) = spaceC d := allBytes (by decide)
   intro d; simp only [cased, Nat.zero_le, decide_true, Bool.true_and, this]; cases f <;> cases spaceC d <;> rfl
-theorem class_is {x e l r n} (f neg : Bool) (j : UInt64) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) :
-    Atom1 x f e r n { t := 11, a := 13, c := oneIf neg, to := j } (.set fun d => wordC d != neg) l ∧ Atom1 x f e r n { t := 11, a := 6, c := oneIf neg, to := j } (.set fun d => spaceC d != neg) l := by
+theorem class_is {x e l r n} (ec f neg : Bool) (j : UInt64) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) :
+    Atom1 x ec f e r n { t := 11, a := 13, c := oneIf neg, to := j } (.set fun d => wordC d != neg) l ∧ Atom1 x ec f e r n { t := 11, a := 6, c := oneIf neg, to := j } (.set fun d => spaceC d != neg) l := by
   constructor
   · refine ⟨by simp, by simp, hn, rfl, fun b hb => ?_⟩
     have o := (Open.cls f 3 _ (fun c => (class_eq c).2.2.1) 256 0 0 _ _ (Open.new hb) rfl rfl).byte 95
@@ -92,7 +92,7 @@ theorem class_is {x e l r n} (f neg : Bool) (j : UInt64) (hj : j ≠ 0) (h : Wit
     have o := Open.cls f 6 _ (fun c => (class_eq c).2.2.2.2.2.1) 256 0 0 _ _ (Open.new hb) rfl rfl
     obtain ⟨lp, h1, h2, h3⟩ := set_is (s := spaceC) neg o fun d => by simpa using space_set d
     exact ⟨_, j, lp, rfl, hj, h, h1, h2, h3⟩
-theorem any_is {x e l r n} (f : Bool) (j : UInt64) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) : Atom1 x f e r n { t := 9, a := 0, c := 0, to := j } (.set fun _ => true) l := by
+theorem any_is {x e l r n} (ec f : Bool) (j : UInt64) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) : Atom1 x ec f e r n { t := 9, a := 0, c := 0, to := j } (.set fun _ => true) l := by
   refine ⟨by simp, by simp, hn, rfl, fun b hb => ?_⟩
   obtain ⟨lp, h1, h2, h3⟩ := set_is (s := fun _ => false) true (Open.new hb) fun _ => rfl
   exact ⟨_, j, lp, rfl, hj, h, h1, h2, h3⟩
@@ -103,16 +103,16 @@ theorem wordy_eq (c : Option UInt8) : wordy c = inWord c := by
 theorem place_is (k : UInt64) (H : Bool → Bool → Bool → Bool → Bool)
     (h : ∀ a b p q : Bool, ((if a then 1 else 0) + (if b then 2 else 0) + (if p == q then 32 else if !p then 20 else 24) + (if !p then 64 else 0) + (if !q then 128 else 0) &&& k == (0 : UInt64)) = !H a b p q) :
     IsPlace (fun a b => H a.isNone b.isNone (inWord a) (inWord b)) [0, 0, 0, k, 5] := ⟨k, rfl, fun a b => by show _ = !H a.isNone b.isNone (inWord a) (inWord b); rw [← wordy_eq a, ← wordy_eq b]; exact h _ _ _ _⟩
-theorem at_is {x e l r n} (f : Bool) (k j : UInt64) (hk : k ≠ 1) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) (H) (hp : IsPlace H [0, 0, 0, k, 5]) : Atom1 x f e r n { t := 10, a := k, c := 0, to := j } (.place H) l :=
+theorem at_is {x e l r n} (ec f : Bool) (k j : UInt64) (hk : k ≠ 1) (hj : j ≠ 0) (h : Within x j e l r) (hn : l.length < n) (H) (hp : IsPlace H [0, 0, 0, k, 5]) : Atom1 x ec f e r n { t := 10, a := k, c := 0, to := j } (.place H) l :=
   ⟨by simp, fun q => hk q.2, hn, rfl, fun b _ => ⟨_, j, _, rfl, hj, h, hp, rfl, by simp [small, bpush]⟩⟩
-theorem bracket_is {x e l r n} (f neg : Bool) (j : UInt64) (h : Within x j e l r) (hn : l.length < n) :
-    match inBrackets f (l.length + 1) true l with
-    | none => ∀ b : Buf, b.length < 2 ^ 59 → (atom x (oneIf f) 8 (oneIf neg) 0 j e b).i = 0
-    | some (s, l') => Atom1 x f e r n { t := 8, a := oneIf neg, c := 0, to := j } (.set fun d => s d != neg) l' := by
-  have key := fun (b : Buf) (hb : b.length < 2 ^ 59) => items_eq (pre := b) f j (len' x) (l.length + 1) j l _ _ true h (Open.new hb) (by
+theorem bracket_is {x e l r n} (ec f neg : Bool) (j : UInt64) (h : Within x j e l r) (hn : l.length < n) :
+    match inBrackets ec f (l.length + 1) true l with
+    | none => ∀ b : Buf, b.length < 2 ^ 59 → (atom x (oneIf ec) (oneIf f) 8 (oneIf neg) 0 j e b).i = 0
+    | some (s, l') => Atom1 x ec f e r n { t := 8, a := oneIf neg, c := 0, to := j } (.set fun d => s d != neg) l' := by
+  have key := fun (b : Buf) (hb : b.length < 2 ^ 59) => items_eq (pre := b) ec f j (len' x) (l.length + 1) j l _ _ true h (Open.new hb) (by
     have h3 := h.seg.le; have := h.pos
     unfold len'; omega) (by omega) (by simp) (Nat.le_refl _)
-  cases q : inBrackets f (l.length + 1) true l with
+  cases q : inBrackets ec f (l.length + 1) true l with
   | none => intro b hb; have := key b hb; rw [q] at this; exact this
   | some p =>
     obtain ⟨s, l'⟩ := p
@@ -139,9 +139,9 @@ theorem ordered_eq {a c : UInt64} {lo : Nat} {hi : Option Nat} (h1 : a.toNat = l
   · cases hi with
     | none => exact h3
     | some h => exact ⟨h3.1, h3.2, by simpa [ordered] using q⟩
-theorem timesEnd_eq {x i e r l l' n} (f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0 : i ≠ 0) (a c h z : UInt64) (lo : Nat) (hi : Option Nat) (nothing : Bool) (w : Within x i e l r) (hn : l.length < n) (h1 : a.toNat = lo) (h2 : lo ≤ 2 ^ 40)
+theorem timesEnd_eq {x i e r l l' n} (ec f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0 : i ≠ 0) (a c h z : UInt64) (lo : Nat) (hi : Option Nat) (nothing : Bool) (w : Within x i e l r) (hn : l.length < n) (h1 : a.toNat = lo) (h2 : lo ≤ 2 ^ 40)
     (h3 : match hi with | none => c = 2199023255552 | some h => c.toNat = h ∧ h ≤ 2 ^ 40) (h4 : Within x h e l' r) (h5 : l'.length ≤ l.length) (h6 : z = oneIf nothing) :
-    SignIs x f e r n (timesEnd x k.code i e a c h z) (match behindBrace k l' with
+    SignIs x ec f e r n (timesEnd x k.code i e a c h z) (match behindBrace k l' with
       | some r => if nothing || !ordered lo hi then none else some (.times lo hi, r)
       | none => if k = .extended then one' f 123 l else none) := by
   obtain ⟨o1, o2, o3⟩ := ordered_eq h1 h2 h3
@@ -163,7 +163,7 @@ theorem timesEnd_eq {x i e r l l' n} (f : Bool) (k : Kind) (hk : k ≠ .plain) (
         cases l' with
         | nil => simp [h4.seg.nil]
         | cons d l' => rw [h4.seg.cons.2.1, is8 125 125 rfl]; have : d ≠ 125 := fun s => q ⟨l', by rw [s]⟩; simp [this]
-      rw [c0, hb]; simp only [Bool.false_eq_true, if_false, if_true]; exact char_is f 123 i 0 hi0 w hn
+      rw [c0, hb]; simp only [Bool.false_eq_true, if_false, if_true]; exact char_is ec f 123 i 0 hi0 w hn
   | basic =>
     simp only [timesEnd, Kind.code, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, z0, o2]
     have t1 := h4.lt 1 (by decide)
@@ -188,7 +188,7 @@ theorem timesEnd_eq {x i e r l l' n} (f : Bool) (k : Kind) (hk : k ≠ .plain) (
           exact q ⟨l2, by rw [s.1.2, s.2]⟩
       have hb : behindBrace .basic l' = none := by unfold behindBrace; split <;> simp_all
       rw [c0, hb]; simp only [Bool.false_and, Bool.false_eq_true, if_false, reduceCtorEq]; exact .inl rfl
-theorem times_eq {x i e r l n} (f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0 : i ≠ 0) (w : Within x i e l r) (hn : l.length < n) : SignIs x f e r n (times x k.code i e) (times' k f l) := by
+theorem times_eq {x i e r l n} (ec f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0 : i ≠ 0) (w : Within x i e l r) (hn : l.length < n) : SignIs x ec f e r n (times x k.code i e) (times' k f l) := by
   obtain ⟨p1, p2, p3, p4⟩ := number_eq l (len' x) i 0 w w.seg.fuel (by decide)
   simp only [UInt64.toNat_zero] at p1 p2 p3 p4
   simp only [times]
@@ -201,9 +201,9 @@ theorem times_eq {x i e r l n} (f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0 : 
     rw [if_pos (by simp [g1, g2])]
     have hb : bounds l = ((number 0 l).1, if (number 0 l1).2.length = l1.length then none else some (number 0 l1).1, (number 0 l1).2, false) := by simp only [bounds, hl]
     have hs := q3.same p3.next
-    refine (?_ : SignIs _ _ _ _ _ _ _)
+    refine (?_ : SignIs _ _ _ _ _ _ _ _)
     rw [times', hb]
-    refine timesEnd_eq f k hk hi0 _ _ _ _ _ _ false w hn p1 p2 ?_ q3 (by simp at p4; omega) rfl
+    refine timesEnd_eq ec f k hk hi0 _ _ _ _ _ _ false w hn p1 p2 ?_ q3 (by simp at p4; omega) rfl
     by_cases h : (number 0 l1).2.length = l1.length
     · rw [if_pos h, if_pos (by rw [beq_iff_eq]; exact hs.2 h)]
     · rw [if_neg h, if_neg (by rw [beq_iff_eq]; exact fun r => h (hs.1 r))]; exact ⟨q1, q2⟩
@@ -220,7 +220,7 @@ theorem times_eq {x i e r l n} (f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0 : 
       · next h => exact absurd ⟨_, h⟩ q
       · rfl
     rw [times', hb]
-    refine timesEnd_eq f k hk hi0 _ _ _ _ _ _ _ w hn p1 p2 ⟨p1, p2⟩ p3 p4 ?_
+    refine timesEnd_eq ec f k hk hi0 _ _ _ _ _ _ _ w hn p1 p2 ⟨p1, p2⟩ p3 p4 ?_
     have := p3.same w
     by_cases h : (number 0 l).2.length = l.length
     · rw [if_pos (by rw [beq_iff_eq]; exact this.2 h), decide_eq_true h]; rfl
@@ -232,8 +232,8 @@ theorem fine_place : IsPlace (fun a b => !inWord a && inWord b) [0, 0, 0, 4, 5] 
   ⟨place_is 4 (fun _ _ p q => !p && q) (by decide), place_is 8 (fun _ _ p q => p && !q) (by decide), place_is 16 (fun _ _ p q => p != q) (by decide), place_is 32 (fun _ _ p q => p == q) (by decide),
    place_is 1 (fun a _ _ _ => a) (by decide), place_is 2 (fun _ b _ _ => b) (by decide), place_is 64 (fun _ _ p _ => !p) (by decide), place_is 128 (fun _ _ _ q => !q) (by decide)⟩
 /-- behind the backslash at i; the text `c :: l` starts at i + 1 -/
-theorem escape_eq {x i e r n l} (f : Bool) (k : Kind) (hk : k ≠ .plain) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e (92 :: l) r) (hn : (92 :: l).length ≤ n) :
-    SignIs x f e r n (sign x k.code d s i e) (escape k f D s.toNat l) := by
+theorem escape_eq {x i e r n l} (ec f : Bool) (k : Kind) (hk : k ≠ .plain) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e (92 :: l) r) (hn : (92 :: l).length ≤ n) :
+    SignIs x ec f e r n (sign x k.code (oneIf ec) d s i e) (escape k ec f D s.toNat l) := by
   obtain ⟨g1, g2, g3, g4⟩ := w.seg.cons
   have hp := w.pos
   have e2 : i + 1 + 1 = i + 2 := step2 i
@@ -249,35 +249,44 @@ theorem escape_eq {x i e r n l} (f : Bool) (k : Kind) (hk : k ≠ .plain) (d s :
     simp only [k1, k2, decide_true, Bool.not_true, Bool.false_eq_true, if_false, escape, code1, is8 10 10 rfl, is8 119 119 rfl, is8 87 87 rfl, is8 115 115 rfl, is8 83 83 rfl, is8 60 60 rfl, is8 62 62 rfl, is8 98 98 rfl, is8 66 66 rfl,
       is8 40 40 rfl, is8 41 41 rfl, is8 124 124 rfl, is8 123 123 rfl, is8 43 43 rfl, is8 63 63 rfl, decide_eq_true_eq]
     have hd : (decide (c = 10) || decide (49 ≤ c.toUInt64) && decide (c.toUInt64 ≤ 57)) = decide (c = 10 ∨ 49 ≤ c ∧ c ≤ 57) := by exact allBytes (P := fun c => (decide (c = 10) || decide (49 ≤ c.toUInt64) && decide (c.toUInt64 ≤ 57)) = decide (c = 10 ∨ 49 ≤ c ∧ c ≤ 57)) (by decide) c
+    have ho : (oneIf ec == 1 && (letter c.toUInt64 != 0 || c.toUInt64 == 99 || c.toUInt64 == 100 || c.toUInt64 == 111 || c.toUInt64 == 120 || c.toUInt64 == 39 || c.toUInt64 == 96)) = (ec && ((letterC c).isSome || [99, 100, 111, 120, 39, 96].contains c)) := by
+      rw [oneIf1]; congr 1; exact allBytes (P := fun c => (letter c.toUInt64 != 0 || c.toUInt64 == 99 || c.toUInt64 == 100 || c.toUInt64 == 111 || c.toUInt64 == 120 || c.toUInt64 == 39 || c.toUInt64 == 96) = ((letterC c).isSome || [99, 100, 111, 120, 39, 96].contains c)) (by decide) c
     rw [hd]; simp only [decide_eq_true_eq]
     by_cases q : c = 10 ∨ 49 ≤ c ∧ c ≤ 57
     · rw [if_pos q, if_pos q]; exact .inl rfl
     rw [if_neg q, if_neg q]; clear q hd
+    by_cases q : (ec && ((letterC c).isSome || [99, 100, 111, 120, 39, 96].contains c)) = true
+    · rw [if_pos (by rw [ho]; exact q)]
+      obtain ⟨rfl, q⟩ := Bool.and_eq_true_iff.1 q
+      by_cases z : (letterC c).isSome = true
+      · rw [if_pos (by rw [letter_none]; exact z), if_pos (show true = true ∧ (letterC c).isSome = true from ⟨rfl, z⟩), letter_eq]; exact char_is true f _ _ 0 hj w2 hl
+      · rw [if_neg (by rw [letter_none]; exact z), if_neg (show ¬ (true = true ∧ (letterC c).isSome = true) from fun h => z h.2), if_pos (show true = true ∧ c ∈ [99, 100, 111, 120, 39, 96] from ⟨rfl, by simpa [z] using q⟩)]; exact .inl rfl
+    rw [if_neg (by rw [ho]; exact q), if_neg (show ¬ (ec = true ∧ (letterC c).isSome = true) from fun h => q (by rw [h.1, h.2]; rfl)), if_neg (show ¬ (ec = true ∧ c ∈ [99, 100, 111, 120, 39, 96]) from fun h => q (by rw [h.1, List.contains_iff_mem.2 h.2]; simp))]; clear q ho
     by_cases q : c = 119
-    · subst q; simp only [decide_true, Bool.true_or, if_true, show ¬ (119 : UInt8) = 87 by decide, decide_false, if_false]; exact (class_is f false _ hj w2 hl).1
+    · subst q; simp only [decide_true, Bool.true_or, if_true, show ¬ (119 : UInt8) = 87 by decide, decide_false, if_false]; exact (class_is ec f false _ hj w2 hl).1
     by_cases q' : c = 87
-    · subst q'; simp only [q, decide_true, Bool.or_true, if_true, if_false]; exact (class_is f true _ hj w2 hl).1
+    · subst q'; simp only [q, decide_true, Bool.or_true, if_true, if_false]; exact (class_is ec f true _ hj w2 hl).1
     simp only [q, q', decide_false, Bool.or_false, Bool.false_eq_true, if_false]; clear q q'
     by_cases q : c = 115
-    · subst q; simp only [decide_true, Bool.true_or, if_true, show ¬ (115 : UInt8) = 83 by decide, decide_false, if_false]; exact (class_is f false _ hj w2 hl).2
+    · subst q; simp only [decide_true, Bool.true_or, if_true, show ¬ (115 : UInt8) = 83 by decide, decide_false, if_false]; exact (class_is ec f false _ hj w2 hl).2
     by_cases q' : c = 83
-    · subst q'; simp only [q, decide_true, Bool.or_true, if_true, if_false]; exact (class_is f true _ hj w2 hl).2
+    · subst q'; simp only [q, decide_true, Bool.or_true, if_true, if_false]; exact (class_is ec f true _ hj w2 hl).2
     simp only [q, q', decide_false, Bool.or_false, Bool.false_eq_true, if_false]; clear q q'
     obtain ⟨p1, p2, p3, p4, _⟩ := fine_place
     by_cases q : c = 60
-    · rw [if_pos q, if_pos q]; exact at_is f 4 _ (by decide) hj w2 hl _ p1
+    · rw [if_pos q, if_pos q]; exact at_is ec f 4 _ (by decide) hj w2 hl _ p1
     rw [if_neg q, if_neg q]; clear q
     by_cases q : c = 62
-    · rw [if_pos q, if_pos q]; exact at_is f 8 _ (by decide) hj w2 hl _ p2
+    · rw [if_pos q, if_pos q]; exact at_is ec f 8 _ (by decide) hj w2 hl _ p2
     rw [if_neg q, if_neg q]; clear q
     by_cases q : c = 98
-    · rw [if_pos q, if_pos q]; exact at_is f 16 _ (by decide) hj w2 hl _ p3
+    · rw [if_pos q, if_pos q]; exact at_is ec f 16 _ (by decide) hj w2 hl _ p3
     rw [if_neg q, if_neg q]; clear q
     by_cases q : c = 66
-    · rw [if_pos q, if_pos q]; exact at_is f 32 _ (by decide) hj w2 hl _ p4
+    · rw [if_pos q, if_pos q]; exact at_is ec f 32 _ (by decide) hj w2 hl _ p4
     rw [if_neg q, if_neg q]; clear q
     by_cases q : k = .extended
-    · rw [if_pos q, if_pos q]; exact char_is f c _ 0 hj w2 hl
+    · rw [if_pos q, if_pos q]; exact char_is ec f c _ 0 hj w2 hl
     rw [if_neg q, if_neg q]
     by_cases q : c = 40
     · rw [if_pos q, if_pos q]; exact ⟨w2, rfl, hl⟩
@@ -294,14 +303,14 @@ theorem escape_eq {x i e r n l} (f : Bool) (k : Kind) (hk : k ≠ .plain) (d s :
     have hs : (s == 0) = decide (s.toNat = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
     simp only [hs, Bool.and_eq_true, decide_eq_true_eq]
     by_cases q : s.toNat = 0 ∧ c = 123
-    · rw [if_pos q, if_pos q]; exact times_eq f k hk hj w2 hl
+    · rw [if_pos q, if_pos q]; exact times_eq ec f k hk hj w2 hl
     rw [if_neg q, if_neg q]; clear q
     by_cases q : s.toNat = 0 ∧ c = 43
     · rw [if_pos q, if_pos q]; exact ⟨w2, .inr ⟨rfl, rfl, by decide, rfl⟩, hl⟩
     rw [if_neg q, if_neg q]; clear q
     by_cases q : s.toNat = 0 ∧ c = 63
     · rw [if_pos q, if_pos q]; exact ⟨w2, .inr ⟨rfl, rfl, by decide, rfl, by decide, by decide⟩, hl⟩
-    rw [if_neg q, if_neg q]; exact char_is f c _ 0 hj w2 hl
+    rw [if_neg q, if_neg q]; exact char_is ec f c _ 0 hj w2 hl
 theorem lastSign_eq {x j e l r} (w : Within x j e l r) : (!decide (j < e) || rd x j == 10 || rd x j == 92 && decide (j + 1 < e) && (rd x (j + 1) == 41 || rd x (j + 1) == 124)) = lastSign l := by
   match l with
   | [] => simp [w.seg.nil, lastSign]
@@ -321,12 +330,12 @@ theorem lastSign_eq {x j e l r} (w : Within x j e l r) : (!decide (j < e) || rd 
       · obtain ⟨rfl, rfl | rfl⟩ := q1 <;> simp [lastSign]
       · rw [show lastSign (c :: c' :: l) = false by unfold lastSign; split <;> simp_all]
         rw [Bool.eq_false_iff]; intro h; simp [q] at h; exact q1 h
-theorem not_turned (f : Bool) (l : List UInt8) (z : ¬ ∃ l', l = 94 :: l') : behindOpen f l = bracket f false l := by
+theorem not_turned (ec f : Bool) (l : List UInt8) (z : ¬ ∃ l', l = 94 :: l') : behindOpen ec f l = bracket ec f false l := by
   unfold behindOpen; split
   · next l' => exact absurd ⟨_, rfl⟩ z
   · rfl
 /-- **the next sign** -/
-theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e l r) (hn : l.length ≤ n) : SignIs x f e r n (sign x k.code d s i e) (sign' k f D s.toNat l) := by
+theorem sign_eq {x i e l r n} (ec f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e l r) (hn : l.length ≤ n) : SignIs x ec f e r n (sign x k.code (oneIf ec) d s i e) (sign' k ec f D s.toNat l) := by
   have hi : i ≠ 0 := fun q => by have := w.pos; rw [q] at this; simp at this
   have d0 : (d == 0) = decide (D = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]; exact hD
   cases l with
@@ -338,9 +347,9 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
   | cons c l =>
     by_cases h92 : c = 92 ∧ k ≠ .plain
     · obtain ⟨rfl, hk⟩ := h92
-      have : sign' k f D s.toNat (92 :: l) = escape k f D s.toNat l := by
+      have : sign' k ec f D s.toNat (92 :: l) = escape k ec f D s.toNat l := by
         simp only [sign']; rw [if_neg (by decide), if_neg hk, if_neg (by decide), if_neg (by decide), if_pos trivial]
-      rw [this]; exact escape_eq f k hk d s D hD w hn
+      rw [this]; exact escape_eq ec f k hk d s D hD w hn
     · obtain ⟨g1, g2, g3, g4⟩ := w.seg.cons
       have w1 := w.next
       have hj : i + 1 ≠ 0 := fun q => by rw [q] at g4; simp at g4
@@ -357,10 +366,10 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
         · rw [if_neg z, if_neg z]; exact .inl rfl
       rw [if_neg q, if_neg q]; clear q
       by_cases hk : k = .plain
-      · rw [if_pos hk, if_pos hk]; exact char_is f c _ 0 hj w1 hl
+      · rw [if_pos hk, if_pos hk]; exact char_is ec f c _ 0 hj w1 hl
       rw [if_neg hk, if_neg hk]
       by_cases q : c = 46
-      · rw [if_pos q, if_pos q]; exact any_is f _ hj w1 hl
+      · rw [if_pos q, if_pos q]; exact any_is ec f _ hj w1 hl
       rw [if_neg q, if_neg q]; clear q
       by_cases q : c = 91
       · rw [if_pos q, if_pos q]
@@ -369,10 +378,10 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
           obtain ⟨k1, k2, k3, k4⟩ := g3.cons
           simp only [k1, k2, decide_true]
           rw [if_pos (by decide)]
-          show SignIs x f e r n _ (bracket f true l')
+          show SignIs x ec f e r n _ (bracket ec f true l')
           rw [bracket]
-          have := bracket_is (n := n) f true _ w1.next (by simp at hl; omega)
-          cases y : inBrackets f (l'.length + 1) true l' with
+          have := bracket_is (n := n) ec f true _ w1.next (by simp at hl; omega)
+          cases y : inBrackets ec f (l'.length + 1) true l' with
           | none => rw [y] at this; exact .inr ⟨rfl, this⟩
           | some p => rw [y] at this; exact this
         · have c0 : ¬ (i + 1 < e ∧ (rd x (i + 1) == 94) = true) := by
@@ -380,9 +389,9 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
             | nil => exact fun h => g3.nil h.1
             | cons a l => rw [g3.cons.2.1, is8 94 94 rfl]; exact fun h => z ⟨l, by rw [of_decide_eq_true h.2]⟩
           rw [if_neg c0]
-          have := bracket_is (n := n) f false _ w1 hl
-          rw [not_turned f l z, bracket]
-          cases y : inBrackets f (l.length + 1) true l with
+          have := bracket_is (n := n) ec f false _ w1 hl
+          rw [not_turned ec f l z, bracket]
+          cases y : inBrackets ec f (l.length + 1) true l with
           | none => rw [y] at this; exact .inr ⟨rfl, this⟩
           | some p => rw [y] at this; exact this
       rw [if_neg q, if_neg q]; clear q
@@ -398,8 +407,8 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
         · rw [if_pos q, if_pos q]; exact ⟨w1, rfl, rfl, hj, hl⟩
         rw [if_neg q, if_neg q]; clear q
         by_cases q : c = 36 ∧ lastSign l = true
-        · rw [if_pos q, if_pos q]; exact at_is f 2 _ (by decide) hj w1 hl _ p6
-        rw [if_neg q, if_neg q]; exact char_is f c _ 0 hj w1 hl
+        · rw [if_pos q, if_pos q]; exact at_is ec f 2 _ (by decide) hj w1 hl _ p6
+        rw [if_neg q, if_neg q]; exact char_is ec f c _ 0 hj w1 hl
       rw [if_neg hb, if_neg hb]
       by_cases q : c = 42
       · rw [if_pos q, if_pos q]; exact ⟨w1, .inl ⟨rfl, rfl, rfl⟩, hl⟩
@@ -408,7 +417,7 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
       · rw [if_pos q, if_pos q]; exact ⟨w1, rfl, rfl, hj, hl⟩
       rw [if_neg q, if_neg q]; clear q
       by_cases q : c = 36
-      · rw [if_pos q, if_pos q]; exact at_is f 2 _ (by decide) hj w1 hl _ p6
+      · rw [if_pos q, if_pos q]; exact at_is ec f 2 _ (by decide) hj w1 hl _ p6
       rw [if_neg q, if_neg q]; clear q
       by_cases q : c = 40
       · rw [if_pos q, if_pos q]; exact ⟨w1, rfl, hl⟩
@@ -420,11 +429,11 @@ theorem sign_eq {x i e l r n} (f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD
       · rw [if_pos q, if_pos q]; exact ⟨w1, rfl, hl⟩
       rw [if_neg q, if_neg q]; clear q
       by_cases q : c = 123
-      · rw [if_pos q, if_pos q]; exact times_eq f k hk hj w1 hl
+      · rw [if_pos q, if_pos q]; exact times_eq ec f k hk hj w1 hl
       rw [if_neg q, if_neg q]; clear q
       by_cases q : c = 43
       · rw [if_pos q, if_pos q]; exact ⟨w1, .inr ⟨rfl, rfl, by decide, rfl⟩, hl⟩
       rw [if_neg q, if_neg q]; clear q
       by_cases q : c = 63
       · rw [if_pos q, if_pos q]; exact ⟨w1, .inr ⟨rfl, rfl, by decide, rfl, by decide, by decide⟩, hl⟩
-      rw [if_neg q, if_neg q]; exact char_is f c _ 0 hj w1 hl
+      rw [if_neg q, if_neg q]; exact char_is ec f c _ 0 hj w1 hl

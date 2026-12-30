@@ -51,9 +51,10 @@ int main(int argc, char **argv) {
     long n = 0;
     char *only[] = {argv[0], "-"};
     if (FILES == -1 && argc == 1) argc = 2, argv = only;
-    int files = FILES == -2 ? after(argc, argv, tools[k].rest) : FILES < 0 ? argc - 1 : FILES, words = argc - 1 - (NAMES ? 0 : files);
+    int files = FILES == -2 ? after(argc, argv, tools[k].rest) : FILES < 0 ? argc - 1 : FILES;
+    const int none = FILES == -2 && files < 0, words = argc - 1 - (NAMES || none ? 0 : files);  // none: not even the first operand, or a wrong option
     if (FILES == -2 && files == 0) files = 1, argv[argc++] = "-";  // no file: stdin; it is not among the words
-    if (files < 0) files = 0;  // no first operand either: the program sees that
+    if (none) files = 0;  // the program sees that
     if (argc - 1 < files) return die("missing file name");
     if (words > 255) return die("more than 255 arguments");
     if (COUNT) in[n++] = words;

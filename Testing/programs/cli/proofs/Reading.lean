@@ -20,11 +20,20 @@ def Pat.atEnd : Pat := .place fun _ b => b.isNone
 def closedBy (d : UInt8) : List UInt8 → Option (UInt8 × List UInt8)
   | c :: d' :: z :: l => if c ≠ 10 ∧ d' = d ∧ z = 93 then some (c, l) else none
   | _ => none
+/-- In sed and awk (`esc` is true) these letters behind a backslash stand for another byte -/
+def letterC (c : UInt8) : Option UInt8 := if c = 110 then some 10 else if c = 116 then some 9 else if c = 114 then some 13 else if c = 97 then some 7 else if c = 102 then some 12 else if c = 118 then some 11 else none
+/-- Behind a backslash in `[ ]`, in sed and awk: `\\`, `\/` or a letter as above. Anything else is refused: the tools don't agree on it -/
+def slashed : List UInt8 → Option (UInt8 × List UInt8)
+  | c :: l => match letterC c with
+    | some b => some (b, l)
+    | none => if c = 92 ∨ c = 47 then some (c, l) else none
+  | [] => none
 /-- one character: itself, or `[.c.]` or `[=c=]`; no newline -/
-def oneIn : List UInt8 → Option (UInt8 × List UInt8)
+def oneIn (esc : Bool) : List UInt8 → Option (UInt8 × List UInt8)
   | [] => none
   | c :: l =>
     if c = 10 then none else
+    if esc ∧ c = 92 then slashed l else
     if c ≠ 91 then some (c, l) else match l with
     | [] => some (91, [])
     | d :: r => if d = 58 then none else if d = 46 ∨ d = 61 then closedBy d r else some (91, d :: r)
@@ -34,22 +43,22 @@ def rangeEnd : List UInt8 → Option (List UInt8)
   | 45 :: c :: l => if c = 93 then none else some (c :: l)
   | _ => none
 /-- what stands in `[ ]`, up to the `]`, which ends it unless it is the first. A `-` that is not part of a range must be the first or the last one. `n` is at least the length of the text -/
-def inBrackets (fold : Bool) : Nat → Bool → List UInt8 → Option (Bytewise × List UInt8)
+def inBrackets (esc fold : Bool) : Nat → Bool → List UInt8 → Option (Bytewise × List UInt8)
   | 0, _, _ => none
   | _, _, [] => none
   | n + 1, first, c :: l =>
     if c = 93 ∧ !first then some (fun _ => false, l) else
     match classes.find? fun k => k.1.isPrefixOf (c :: l) with
-    | some k => orSet (cased fold k.2) (inBrackets fold n false ((c :: l).drop k.1.length))
+    | some k => orSet (cased fold k.2) (inBrackets esc fold n false ((c :: l).drop k.1.length))
     | none =>
       if c = 45 ∧ !first ∧ l.head? ≠ some 93 then none else
-      match oneIn (c :: l) with
+      match oneIn esc (c :: l) with
       | none => none
       | some (a, l) => match rangeEnd l with
-        | none => orSet (cased fold (· == a)) (inBrackets fold n false l)
-        | some l => match oneIn l with
+        | none => orSet (cased fold (· == a)) (inBrackets esc fold n false l)
+        | some l => match oneIn esc l with
           | none => none
-          | some (z, l) => if z < a then none else orSet (cased fold fun c => a ≤ c && c ≤ z) (inBrackets fold n false l)
+          | some (z, l) => if z < a then none else orSet (cased fold fun c => a ≤ c && c ≤ z) (inBrackets esc fold n false l)
 /-! ### The signs -/
 inductive Sign' where
   | stop
@@ -84,17 +93,19 @@ def times' (k : Kind) (fold : Bool) (l : List UInt8) : Option (Sign' × List UIn
   | none => if k = .extended then one' fold 123 l else none
 def set' (neg : Bool) (s : Bytewise) (l : List UInt8) : Option (Sign' × List UInt8) := some (.one (.set fun c => s c != neg), l)
 /-- behind `[` or `[^` -/
-def bracket (fold neg : Bool) (l : List UInt8) : Option (Sign' × List UInt8) := match inBrackets fold (l.length + 1) true l with
+def bracket (esc fold neg : Bool) (l : List UInt8) : Option (Sign' × List UInt8) := match inBrackets esc fold (l.length + 1) true l with
   | some (s, l) => set' neg s l
   | none => none
-def behindOpen (fold : Bool) : List UInt8 → Option (Sign' × List UInt8)
-  | 94 :: l => bracket fold true l
-  | l => bracket fold false l
-/-- behind a backslash. `\1` to `\9` are refused -/
-def escape (k : Kind) (fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
+def behindOpen (esc fold : Bool) : List UInt8 → Option (Sign' × List UInt8)
+  | 94 :: l => bracket esc fold true l
+  | l => bracket esc fold false l
+/-- behind a backslash. `\1` to `\9` are refused, in sed and awk also `\c \d \o \x`, and `\'` and the other quote: GNU has a meaning of its own for them -/
+def escape (k : Kind) (esc fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
   | [] => none
   | c :: l =>
     if c = 10 ∨ 49 ≤ c ∧ c ≤ 57 then none else
+    if esc ∧ (letterC c).isSome then one' fold ((letterC c).getD 0) l else
+    if esc ∧ c ∈ [99, 100, 111, 120, 39, 96] then none else
     if c = 119 then set' false wordC l else if c = 87 then set' true wordC l else
     if c = 115 then set' false spaceC l else if c = 83 then set' true spaceC l else
     if c = 60 then some (.one (.place fun a b => !inWord a && inWord b), l) else
@@ -117,14 +128,14 @@ def lastSign : List UInt8 → Bool
   | _ => false
 /-- The next sign of a pattern and the text behind it. `d`: so many `(` are open. `s`: 2 at the start of a pattern, behind `(` and behind `|`; 1 behind a `^` there; in a basic pattern `^` means the start only for 2, and `*` is a plain star unless `s` is 0.
 A newline outside of `( )` is `|`: one pattern on each line. -/
-def sign' (k : Kind) (fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
+def sign' (k : Kind) (esc fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
   | [] => if d = 0 then some (.stop, []) else none
   | c :: l =>
     if c = 10 then (if d = 0 then some (.bar, l) else none) else
     if k = .plain then one' fold c l else
     if c = 46 then some (.one (.set fun _ => true), l) else
-    if c = 91 then behindOpen fold l else
-    if c = 92 then escape k fold d s l else
+    if c = 91 then behindOpen esc fold l else
+    if c = 92 then escape k esc fold d s l else
     if k = .basic then
       if c = 42 ∧ s = 0 then some (.times 0 none, l) else
       if c = 94 ∧ s = 2 then some (.hat, l) else
@@ -139,22 +150,22 @@ def sign' (k : Kind) (fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' ×
     if c = 43 then some (.times 1 none, l) else
     if c = 63 then some (.times 0 (some 1), l) else one' fold c l
 /-- The pattern up to the end, or up to the `)` that closes it, and the text behind it. `a`: what stands before the last `|`; `p`: what stands behind that, without the last character or group `c`. `n` is larger than the length of the text -/
-def readPat (k : Kind) (fold : Bool) : Nat → Nat → Nat → Pat → Pat → Pat → List UInt8 → Option (Pat × List UInt8)
+def readPat (k : Kind) (esc fold : Bool) : Nat → Nat → Nat → Pat → Pat → Pat → List UInt8 → Option (Pat × List UInt8)
   | 0, _, _, _, _, _, _ => none
   | n + 1, d, s, a, p, c, l =>
-    match sign' k fold d s l with
+    match sign' k esc fold d s l with
     | none => none
     | some (.stop, l) => some (.alt a (.seq p c), l)
     | some (.closes, l) => some (.alt a (.seq p c), l)
-    | some (.bar, l) => readPat k fold n d 2 (.alt a (.seq p c)) .empty .empty l
-    | some (.times lo hi, l) => readPat k fold n d 0 a p (.rep c lo hi) l
-    | some (.one q, l) => readPat k fold n d 0 a (.seq p c) q l
-    | some (.hat, l) => readPat k fold n d 1 a (.seq p c) .atStart l
-    | some (.opens, l) => match readPat k fold n (d + 1) 2 .nothing .empty .empty l with
+    | some (.bar, l) => readPat k esc fold n d 2 (.alt a (.seq p c)) .empty .empty l
+    | some (.times lo hi, l) => readPat k esc fold n d 0 a p (.rep c lo hi) l
+    | some (.one q, l) => readPat k esc fold n d 0 a (.seq p c) q l
+    | some (.hat, l) => readPat k esc fold n d 1 a (.seq p c) .atStart l
+    | some (.opens, l) => match readPat k esc fold n (d + 1) 2 .nothing .empty .empty l with
       | none => none
-      | some (g, l) => readPat k fold n d 0 a (.seq p c) g l
+      | some (g, l) => readPat k esc fold n d 0 a (.seq p c) g l
 /-- the pattern of a text; `none` if it is wrong -/
-def patternOf (k : Kind) (fold : Bool) (l : List UInt8) : Option Pat := (readPat k fold (l.length + 1) 0 2 .nothing .empty .empty l).map (·.1)
+def patternOf (k : Kind) (fold : Bool) (l : List UInt8) (esc : Bool := false) : Option Pat := (readPat k esc fold (l.length + 1) 0 2 .nothing .empty .empty l).map (·.1)
 /-- how much room a pattern takes when its repetitions are written out -/
 def room : Pat → Nat
   | .nothing | .empty => 5

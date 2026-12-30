@@ -10,13 +10,13 @@ theorem rounds_room (n lo : Nat) (hi : Option Nat) : n ≤ roundsRoom n lo hi :=
     · subst q; rw [Nat.zero_mul, Nat.sub_zero, Nat.add_mul, Nat.one_mul]; omega
     · have := Nat.mul_le_mul_right n (show 1 ≤ lo by omega); omega
 /-- what is read stays: the pattern has room for its parts -/
-theorem readPat_room (k : Kind) (f : Bool) (n : Nat) : ∀ (d s : Nat) (a p c : Pat) (l : List UInt8) (g : Pat) (l' : List UInt8), readPat k f n d s a p c l = some (g, l') → room a + room p + room c ≤ room g := by
+theorem readPat_room (k : Kind) (ec f : Bool) (n : Nat) : ∀ (d s : Nat) (a p c : Pat) (l : List UInt8) (g : Pat) (l' : List UInt8), readPat k ec f n d s a p c l = some (g, l') → room a + room p + room c ≤ room g := by
   induction n with
   | zero => intro d s a p c l g l' h; simp [readPat] at h
   | succ n ih =>
     intro d s a p c l g l' h
     rw [readPat] at h
-    cases q : sign' k f d s l with
+    cases q : sign' k ec f d s l with
     | none => rw [q] at h; simp at h
     | some o =>
       obtain ⟨o, l1⟩ := o
@@ -30,7 +30,7 @@ theorem readPat_room (k : Kind) (f : Bool) (n : Nat) : ∀ (d s : Nat) (a p c : 
       | hat => have := ih _ _ _ _ _ _ _ _ h; simp only [room] at this; omega
       | opens =>
         simp only at h
-        cases q1 : readPat k f n (d + 1) 2 .nothing .empty .empty l1 with
+        cases q1 : readPat k ec f n (d + 1) 2 .nothing .empty .empty l1 with
         | none => rw [q1] at h; simp at h
         | some g1 => rw [q1] at h; have := ih _ _ _ _ _ _ _ _ h; simp only [room] at this; omega
 /-- the numbers of the pattern `p` -/
@@ -59,20 +59,20 @@ theorem Got.big {x e r n D M pre o} {b : Buf} (h : ∀ g l', o = some (g, l') �
   rcases o with _ | ⟨g, l'⟩
   · exact rfl
   · exact .inl ⟨rfl, h g l' rfl⟩
-theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i p q : UInt64) (D : Nat) (A P C : Pat) (l : List UInt8) (pre la lp lc b : Buf), Within x i e l r → l.length < n → l.length < m → d.toNat = D → D + l.length ≤ 2 ^ 32 →
+theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (ec f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i p q : UInt64) (D : Nat) (A P C : Pat) (l : List UInt8) (pre la lp lc b : Buf), Within x i e l r → l.length < n → l.length < m → d.toNat = D → D + l.length ≤ 2 ^ 32 →
     Num A la → Num P lp → Num C lc → b = pre ++ la ++ lp ++ lc → p.toNat = pre.length + la.length → q.toNat = pre.length + la.length + lp.length → b.length + 32 * l.length + 16 * D ≤ M →
-    Got x e r l.length D M pre (reads n x k.code (oneIf f) d s p q i e b) (readPat k f m D s.toNat A P C l) := by
+    Got x e r l.length D M pre (reads n x k.code (oneIf ec) (oneIf f) d s p q i e b) (readPat k ec f m D s.toNat A P C l) := by
   induction n with
   | zero => intro m d s i p q D A P C l pre la lp lc b _ h; omega
   | succ n ih =>
     intro m d s i p q D A P C l pre la lp lc b w hn hm hd hD nA nP nC hb hp hq hs
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show m ≠ 0 by omega)
-    have hg := sign_eq f k d s D (by rw [← hd, ← UInt64.toNat_inj]; rfl) w (Nat.le_refl _)
+    have hg := sign_eq ec f k d s D (by rw [← hd, ← UInt64.toNat_inj]; rfl) w (Nat.le_refl _)
     have hbl : b.length = pre.length + la.length + lp.length + lc.length := by rw [hb]; simp; omega
-    have room3 := fun d s a p c l => readPat_room k f m d s a p c l
+    have room3 := fun d s a p c l => readPat_room k ec f m d s a p c l
     rw [readPat]
     simp only [reads]
-    generalize sign x k.code d s i e = g at hg ⊢
+    generalize sign x k.code (oneIf ec) d s i e = g at hg ⊢
     have hx := w.seg.le
     -- the last character joins what stands before it
     obtain ⟨l2, nS, hS⟩ := nP.seq nC (pre := pre ++ la) (by rw [hb]) (by simp; omega) (show b.length < 2 ^ 60 by omega)
@@ -81,7 +81,7 @@ theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Boo
     have hSs : (bsize (after q b)).toNat = pre.length + la.length + l2.length := by rw [size_at _ (by omega), hSl]
     obtain ⟨l3, nO, hO⟩ := nA.alt nS (pre := pre) (by rw [hS]) hp (show (after q b).length < 2 ^ 60 by omega)
     have l3l : l3.length = la.length + l2.length + 4 := by have h1 := nO.2; have h2 := nA.2; have h3 := nS.2; rw [room] at h1; omega
-    cases ho : sign' k f D s.toNat l with
+    cases ho : sign' k ec f D s.toNat l with
     | none =>
       rw [ho] at hg; simp only
       rcases hg with hg | ⟨h1, h2⟩
@@ -120,7 +120,7 @@ theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Boo
           exact this.mono (by omega)
         · rw [h1, if_neg (by decide), if_neg (by decide), if_pos (by decide)]
           have hz : (bsize b - q).toNat = lc.length := by rw [sub_nat _ _ (by rw [size_at _ (by omega)]; omega), size_at _ (by omega)]; omega
-          have bigger : 65536 < q.toNat + roundsRoom (lc.length + 4) lo hi → ∀ g' l', readPat k f m D 0 A P (.rep C lo hi) l1 = some (g', l') → 65536 < pre.length + room g' := by
+          have bigger : 65536 < q.toNat + roundsRoom (lc.length + 4) lo hi → ∀ g' l', readPat k ec f m D 0 A P (.rep C lo hi) l1 = some (g', l') → 65536 < pre.length + room g' := by
             intro h g' l' hr
             have h5 := room3 _ _ _ _ _ _ _ _ hr; rw [room_rep, ← c4] at h5
             have := nA.2; have := nP.2; omega
@@ -155,7 +155,7 @@ theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Boo
         obtain ⟨w1, h1, h2, h3, h4⟩ := hg
         rw [h1, h2]
         rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide)]
-        have ha : atom x (oneIf f) 10 1 g.c g.to e (after q b) = { b := after q b ++ [0, 0, 0, 1, 5], i := g.to } := by simp [atom, small, bpush]
+        have ha : atom x (oneIf ec) (oneIf f) 10 1 g.c g.to e (after q b) = { b := after q b ++ [0, 0, 0, 1, 5], i := g.to } := by simp [atom, small, bpush]
         simp only [ha, beq_eq_false_iff_ne.2 h3, Bool.false_eq_true, if_false]
         rw [if_pos (by decide)]
         have := ih m d 1 g.to p (bsize (after q b)) D A _ .atStart l1 pre la l2 [0, 0, 0, 1, 5] (after q b ++ [0, 0, 0, 1, 5]) w1 (by omega) (by omega) hd (by omega) nA nS ⟨fine_place.2.2.2.2.1, rfl⟩ (by rw [hS]) hp hSs (by rw [List.length_append, hSl]; simp; omega)
@@ -168,8 +168,8 @@ theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Boo
         have inner := ih m (d + 1) 2 g.to (bsize (after q b) + 1) (bsize (after q b) + 2) (D + 1) _ _ _ l1 (after q b) [7] [6] [6] (bpush (bpush (bpush (after q b) 7) 6) 6) w1 (by omega) (by omega)
           (by rw [add_nat _ _ (by simp; omega), hd]; rfl) (by omega) num_nothing num_empty num_empty (by simp [bpush]) e1 e2 (by simp [bpush]; omega)
         rw [show (2 : UInt64).toNat = 2 from rfl] at inner
-        show Got x e r l.length D M pre _ (match readPat k f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k f m D 0 A (.seq P C) g l)
-        cases q1 : readPat k f m (D + 1) 2 .nothing .empty .empty l1 with
+        show Got x e r l.length D M pre _ (match readPat k ec f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k ec f m D 0 A (.seq P C) g l)
+        cases q1 : readPat k ec f m (D + 1) 2 .nothing .empty .empty l1 with
         | none => rw [q1] at inner; have inner : _ = _ := inner; simp only [inner, beq_self_eq_true, if_true]; exact rfl
         | some g1 =>
           obtain ⟨g1, l4⟩ := g1
@@ -180,5 +180,5 @@ theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Boo
             have h5 := room3 _ _ _ _ _ _ _ _ hr
             have := nA.2; have := nS.2; omega
           · simp only [beq_eq_false_iff_ne.2 i1, Bool.false_eq_true, if_false]
-            have := ih m d 0 _ p (bsize (after q b)) D A _ g1 l4 pre la l2 lg (reads n x k.code (oneIf f) (d + 1) 2 (bsize (after q b) + 1) (bsize (after q b) + 2) g.to e (bpush (bpush (bpush (after q b) 7) 6) 6)).b i2 (by omega) (by omega) hd (by omega) nA nS i5 (by rw [i6, hS]) hp hSs (by omega)
+            have := ih m d 0 _ p (bsize (after q b)) D A _ g1 l4 pre la l2 lg (reads n x k.code (oneIf ec) (oneIf f) (d + 1) 2 (bsize (after q b) + 1) (bsize (after q b) + 2) g.to e (bpush (bpush (bpush (after q b) 7) 6) 6)).b i2 (by omega) (by omega) hd (by omega) nA nS i5 (by rw [i6, hS]) hp hSs (by omega)
             exact this.mono (by omega)

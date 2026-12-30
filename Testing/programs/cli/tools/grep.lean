@@ -9,7 +9,7 @@ def flag (x : List UInt8) (c : UInt64) (b : Buf) : UInt64 := flagIn (len' x) c 0
 -- the pattern in the argument at p, or those behind the patterns that are there; the buffer is empty if it is wrong
 def join1 (x : List UInt8) (k f p : UInt64) (b : Buf) : Buf :=
   let h : UInt64 := bsize b
-  let r := reads (len' x) x k f 0 2 (h + 1) (h + 2) p (argEnd (len' x) x p) (bpush (bpush (bpush b 7) 6) 6)
+  let r := reads (len' x) x k 0 f 0 2 (h + 1) (h + 2) p (argEnd (len' x) x p) (bpush (bpush (bpush b 7) 6) 6)
   let j := r.i
   if j == 0 then bnew else orElse h r.b
 -- all patterns that stand behind -e; a: the options, from the k-th number on

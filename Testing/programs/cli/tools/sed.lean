@@ -1,86 +1,300 @@
--- sed [-n] '[N|$|N,M|N,$]COMMAND' < FILE: one command: d (leave the line out), p (print it, once more without -n), s/OLD/NEW/ and s/OLD/NEW/g. OLD and NEW are plain words, not patterns: a script with one of \ . [ * ^ $ & in them is refused.
--- lib: Text Args Opts
--- stdin: yes
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: d p q = and s/PATTERN/NEW/ with the flags g, p and a number.
+-- lib: Text Args AllOpts Print Say Lit Class Files Pat First Read
+-- stdin: no
 -- args: count
--- status: first
-def digit (b : UInt64) : UInt64 := if 48 ≤ b && b ≤ 57 then 1 else 0
--- behind the digits at i
-def pastNum : Nat → List UInt8 → UInt64 → UInt64
+-- files: after e nErse:
+-- status: last
+def flag (x : List UInt8) (c : UInt64) (b : Buf) : UInt64 := flagIn (len' x) c 0 b
+-- the script, read into a table and the patterns
+def blanks : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
-  | n + 1, x, i => if digit (rd x i) == 1 then pastNum n x (i + 1) else i
--- the number i .. e - 1; from 2^40 on 2^40
-def value : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, a => a
-  | n + 1, x, i, e, a =>
-    if !(i < e) then a else
-    let b : UInt64 := a * 10 + (rd x i - 48)
-    value n x (i + 1) e (if b < 1099511627776 then b else 1099511627776)
--- the next `/` or the end
-def slash : Nat → List UInt8 → UInt64 → UInt64
-  | 0, x, i => i
-  | n + 1, x, i => if rd x i == 0 || rd x i == 47 then i else slash n x (i + 1)
--- 1 if a byte of i .. e - 1 means something in a pattern
-def special : Nat → List UInt8 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e => 0
-  | n + 1, x, i, e => if !(i < e) then 0 else if inSet 8 0x5c2e5b2a5e24260a (rd x i) == 1 then 1 else special n x (i + 1) e
--- 1 if the word p .. q - 1 stands at i, before e
-def wordAt : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, p, q, i, e => if p < q then 0 else 1
-  | n + 1, x, p, q, i, e => if p < q then (if i < e && rd x p == rd x i then wordAt n x (p + 1) q (i + 1) e else 0) else 1
--- the line i .. e - 1 with the word p .. q - 1 replaced by r .. s - 1: the first one, or all if g is 1
-def replaced : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, p, q, r, s, g, i, e, o => o
-  | n + 1, x, p, q, r, s, g, i, e, o =>
-    if !(i < e) then o else
-    if wordAt (len' x) x p q i e == 1 then
-      (if g == 1 then replaced n x p q r s g (i + (q - p)) e (copy (len' x) x r s o) else copy (len' x) x (i + (q - p)) e (copy (len' x) x r s o))
-    else replaced n x p q r s g (i + 1) e (put o (rd x i))
--- what the script says: the first and the last line it is for (first = 2^41: only the last line), the command (0: wrong), and its words OLD p .. q - 1 and NEW q + 1 .. r - 1; all is 1 for g
-structure Script where
-  first : UInt64
-  last : UInt64
-  cmd : UInt64
-  word : UInt64
-  mid : UInt64
-  tail : UInt64
-  every : UInt64
-def command (x : List UInt8) (a b i : UInt64) : Script :=
+  | n + 1, x, i => if rd x i == 32 || rd x i == 9 then blanks n x (i + 1) else i
+-- 1 if c can stand around a pattern: no letter, digit, `_`, blank, newline or backslash
+def fence (c : UInt64) : UInt64 := if wordByte c == 1 || c < 33 || c == 92 then 0 else 1
+-- 1 if a backslash before c changes what c means in a pattern: ( ) { } | + ? < > . * [ ] ^ $ ' and the other quote
+def magic (c : UInt64) : UInt64 := if 40 ≤ c && c ≤ 43 || 123 ≤ c && c ≤ 125 || c == 63 || c == 60 || c == 62 || c == 46 || c == 91 || c == 93 || c == 94 || c == 36 || c == 39 || c == 96 then 1 else 0
+-- where the next z is that ends a pattern, 0 if there is none. s: 0 outside of [ ], 1 at its start, 2 in it, else in [. .], [= =] or [: :] with this sign
+def patEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, z, s, i => 0
+  | n + 1, x, z, s, i =>
+    let c : UInt64 := rd x i
+    if c == 0 || c == 10 then 0 else
+    let d : UInt64 := rd x (i + 1)
+    if s == 0 then
+      if c == z then i else
+      if c == 92 then (if d == 0 || d == z && magic z == 1 then 0 else patEnd n x z 0 (i + 2)) else
+      if c == 91 then (if d == 94 then patEnd n x z 1 (i + 2) else patEnd n x z 1 (i + 1)) else patEnd n x z 0 (i + 1)
+    else if 2 < s then (if c == s && d == 93 then patEnd n x z 2 (i + 2) else patEnd n x z s (i + 1))
+    else if c == 93 && s == 2 then patEnd n x z 0 (i + 1)
+    else if c == 92 then (if d == 0 || d == 47 && z != 47 then 0 else patEnd n x z 2 (i + 2))
+    else if c == 91 && (d == 46 || d == 58 || d == 61) then patEnd n x z d (i + 2)
+    else patEnd n x z 2 (i + 1)
+-- the pattern from i up to the next z. In the result i is behind the z, 0 if something is wrong; the pattern ends where the buffer does
+def pattern (x : List UInt8) (k z i : UInt64) (b : Buf) : Cur :=
+  let e : UInt64 := patEnd (len' x) x z 0 i
+  if e == 0 || e == i then { b := b, i := 0 } else
+  let h : UInt64 := bsize b
+  let r := reads (len' x) x k 1 0 0 2 (h + 1) (h + 2) i e (bpush (bpush (bpush b 7) 6) 6)
+  let j := r.i
+  { b := r.b, i := if j == 0 then 0 else e + 1 }
+-- an address. t: 0 none, 1 the line a, 2 the last line, 3 the lines with the pattern that ends before a; i is behind it, 0 if it is wrong
+structure Place where
+  b : Buf
+  t : UInt64
+  a : UInt64
+  i : UInt64
+def place (x : List UInt8) (k i : UInt64) (b : Buf) : Place :=
   let c : UInt64 := rd x i
-  let q : UInt64 := slash (len' x) x (i + 2)
-  let r : UInt64 := slash (len' x) x (q + 1)
-  let g : UInt64 := if rd x (r + 1) == 103 then 1 else 0
-  let ok : UInt64 := if (c == 100 || c == 112) && rd x (i + 1) == 0 then 1 else if c != 115 || rd x (i + 1) != 47 then 0 else if rd x q == 0 || q == i + 2 then 0 else
-    if rd x r == 0 || rd x (r + 1 + g) != 0 || special (len' x) x (i + 2) r == 1 then 0 else 1
-  { first := a, last := b, cmd := if a == 0 || ok == 0 then 0 else c, word := i + 2, mid := q, tail := r, every := g }
-def script (x : List UInt8) (i : UInt64) : Script :=
-  if rd x i == 36 then command x 2199023255552 0 (i + 1) else
-  if digit (rd x i) == 0 then command x 1 2199023255552 i else
-  let j : UInt64 := pastNum (len' x) x i
-  let a : UInt64 := value (len' x) x i j 0
-  if rd x j != 44 then command x a a j else
-  if rd x (j + 1) == 36 then command x a 2199023255552 (j + 2) else
-  let k : UInt64 := pastNum (len' x) x (j + 1)
-  if k == j + 1 then command x 0 0 k else command x a (value (len' x) x (j + 1) k 0) k
--- 1 if the command is for line k, which ends at j
-def chosen (t : Script) (k j e : UInt64) : UInt64 :=
-  if t.first == 2199023255552 then (if j == e || j + 1 == e then 1 else 0) else if k == t.first || t.first < k && k ≤ t.last then 1 else 0
--- the end of a line: without a newline if there was none
-def close (x : List UInt8) (j e : UInt64) (o : List UInt8) : List UInt8 := if j < e then put o 10 else o
-def go : Nat → List UInt8 → Script → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, t, h, k, i, e, o => o
-  | n + 1, x, t, h, k, i, e, o =>
-    if !(i < e) then o else
-    let j : UInt64 := lineEnd (len' x) x i e
-    let c : UInt64 := if chosen t k j e == 1 then t.cmd else 0
-    let y : UInt64 := if h == 0 && c != 100 then 1 else 0
-    if c == 115 then go n x t h (k + 1) (nextLine j e) e (if h == 0 then close x j e (replaced (len' x) x t.word t.mid (t.mid + 1) t.tail t.every i j o) else o) else
-    let o1 := if c == 112 then copy (len' x) x i j o else o
-    let o2 := if c == 112 && (h == 0 || j < e) then put o1 10 else o1
-    go n x t h (k + 1) (nextLine j e) e (if y == 1 then close x j e (copy (len' x) x i j o2) else o2)
+  if c == 36 then { b := b, t := 2, a := 0, i := i + 1 } else
+  if 48 ≤ c && c ≤ 57 then
+    let p := digits1 (len' x) x i (len x) 0
+    { b := b, t := 1, a := p.c, i := if p.c == 0 then 0 else p.to } else
+  let z : UInt64 := if c == 92 then rd x (i + 1) else c
+  if c == 47 || c == 92 then
+    if fence z == 0 then { b := b, t := 0, a := 0, i := 0 } else
+    let r := pattern x k z (if c == 92 then i + 2 else i + 1) b
+    let j := r.i
+    let h := bsize r.b
+    { b := r.b, t := 3, a := h, i := j }
+  else { b := b, t := 0, a := 0, i := i }
+-- the address behind the comma at i, or none if there is no comma
+def second (x : List UInt8) (k p i : UInt64) (b : Buf) : Place :=
+  if p == 0 || rd x i != 44 then { b := b, t := 0, a := 0, i := i } else
+  let r := place x k (blanks (len' x) x (i + 1)) b
+  let t := r.t
+  let a := r.a
+  let j := r.i
+  { b := r.b, t := t, a := a, i := if t == 0 then 0 else j }
+-- what \c stands for in the new text, 256 if it is refused
+def plainOf (c : UInt64) : UInt64 := if letter c != 0 then letter c else if c == 0 || wordByte c == 1 then 256 else c
+-- the z that ends the new text, 0 if there is none or if something is wrong
+def newEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, z, i => 0
+  | n + 1, x, z, i =>
+    let c : UInt64 := rd x i
+    if c == 0 || c == 10 then 0 else if c == z then i else
+    if c == 92 then (if plainOf (rd x (i + 1)) == 256 then 0 else newEnd n x z (i + 2)) else newEnd n x z (i + 1)
+-- the flags of s: which match is the first to be replaced (0: nothing said), g, p; i is behind them, 0 if one comes twice
+structure Flags where
+  k : UInt64
+  g : UInt64
+  p : UInt64
+  i : UInt64
+def flags : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Flags
+  | 0, x, k, g, p, i => { k := k, g := g, p := p, i := 0 }
+  | n + 1, x, k, g, p, i =>
+    let c : UInt64 := rd x i
+    if c == 103 then (if g == 1 then { k := k, g := g, p := p, i := 0 } else flags n x k 1 p (i + 1)) else
+    if c == 112 then (if p == 1 then { k := k, g := g, p := p, i := 0 } else flags n x k g 1 (i + 1)) else
+    if 48 ≤ c && c ≤ 57 then
+      let q := digits1 (len' x) x i (len x) 0
+      if k != 0 || q.c == 0 then { k := k, g := g, p := p, i := 0 } else flags n x q.c g p q.to
+    else { k := k, g := g, p := p, i := i }
+-- one command is 12 numbers in the table t: two addresses (t, a), 1 for `!`, its letter, and for s: its pattern ends before the 6th, the new text is 7th .. 8th - 1, the flags k g p. The first number also says how a range stands: 4 more in it, 8 more behind it
+structure Table where
+  b : Buf
+  t : Buf
+  i : UInt64
+def row (t : Buf) (p a q c g l : UInt64) : Buf := bpush (bpush (bpush (bpush (bpush (bpush t p) a) q) c) g) l
+def subst (x : List UInt8) (k i p a q c g : UInt64) (b t : Buf) : Table :=
+  let z : UInt64 := rd x i
+  if fence z == 0 then { b := b, t := t, i := 0 } else
+  let r := pattern x k z (i + 1) b
+  let j := r.i
+  let h := bsize r.b
+  let e : UInt64 := if j == 0 then 0 else newEnd (len' x) x z j
+  if e == 0 then { b := r.b, t := t, i := 0 } else
+  let f := flags (len' x) x 0 0 0 (e + 1)
+  { b := r.b, t := row (row t p a q c g 115) h j e f.k f.g f.p, i := f.i }
+-- the command at i; behind it only blanks may stand before a `;`, a newline or the end
+def ended (x : List UInt8) (i : UInt64) : UInt64 :=
+  if i == 0 then 0 else
+  let j : UInt64 := blanks (len' x) x i
+  if rd x j == 0 || rd x j == 10 || rd x j == 59 then j else 0
+def command (x : List UInt8) (k i : UInt64) (b t : Buf) : Table :=
+  let r := place x k i b
+  let p := r.t
+  let a := r.a
+  let i1 := r.i
+  if i1 == 0 then { b := r.b, t := t, i := 0 } else
+  let r := second x k p (blanks (len' x) x i1) r.b
+  let q := r.t
+  let c := r.a
+  let i2 := r.i
+  if i2 == 0 then { b := r.b, t := t, i := 0 } else
+  let j : UInt64 := blanks (len' x) x i2
+  let g : UInt64 := if rd x j == 33 then 1 else 0
+  let j : UInt64 := if g == 1 then blanks (len' x) x (j + 1) else j
+  let l : UInt64 := rd x j
+  if l == 115 then
+    let y := subst x k (j + 1) p a q c g r.b t
+    let i3 := y.i
+    { b := y.b, t := y.t, i := ended x i3 }
+  else if l == 100 || l == 112 || l == 61 || l == 113 && q == 0 then { b := r.b, t := row (row t p a q c g l) 0 0 0 0 0 0, i := ended x (j + 1) }
+  else { b := r.b, t := t, i := 0 }
+-- all commands from i up to the end of the argument; i is 0 if one is wrong
+def script : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf → Table
+  | 0, x, k, i, b, t => { b := b, t := t, i := 0 }
+  | n + 1, x, k, i, b, t =>
+    let c : UInt64 := rd x i
+    if c == 0 then { b := b, t := t, i := i } else
+    if c == 32 || c == 9 || c == 10 || c == 59 then script n x k (i + 1) b t else
+    let r := command x k i b t
+    let j := r.i
+    if j == 0 then { b := r.b, t := r.t, i := 0 } else script n x k j r.b r.t
+-- the scripts behind the options -e
+def scripts : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf → Buf → Table
+  | 0, x, k, j, a, b, t => { b := b, t := t, i := 0 }
+  | n + 1, x, k, j, a, b, t =>
+    if j < bsize a then
+      if bget a j == 101 then
+        let r := script (len' x) x k (bget a (j + 1)) b t
+        let i := r.i
+        if i == 0 then { b := r.b, t := r.t, i := 0 } else scripts n x k (j + 2) a r.b r.t
+      else scripts n x k (j + 2) a b t
+    else { b := b, t := t, i := 1 }
+-- the line under work is the first e numbers of a buffer. Write c at the place w, which is in the buffer or just behind it
+def write (r : Buf) (w c : UInt64) : Buf := if w < bsize r then bset r w c else bpush r c
+def load : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, x, i, j, w, s => s
+  | n + 1, x, i, j, w, s => if i < j then load n x (i + 1) j (w + 1) (write s w (rd x i)) else s
+def carry : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, s, p, q, w, r => r
+  | n + 1, s, p, q, w, r => if p < q then carry n s (p + 1) q (w + 1) (write r w (bget s p)) else r
+def shown : Nat → List UInt8 → Buf → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, s, p, e, o => o
+  | n + 1, x, s, p, e, o => if p < e then shown n x s (p + 1) e (put o (bget s p)) else o
+-- the new text i .. j - 1 for the match p .. q - 1 of s, written to w; it stops when w is 2^38
+def putNew : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Cur
+  | 0, x, i, j, p, q, w, s, r => { b := r, i := w }
+  | n + 1, x, i, j, p, q, w, s, r =>
+    if i < j && w < 274877906944 then
+      let c : UInt64 := rd x i
+      if c == 38 then putNew n x (i + 1) j p q (w + (q - p)) s (carry 1099511627776 s p q w r) else
+      if c == 92 then putNew n x (i + 2) j p q (w + 1) s (write r w (plainOf (rd x (i + 1)))) else putNew n x (i + 1) j p q (w + 1) s (write r w c)
+    else { b := r, i := w }
+-- s on the line 0 .. e - 1 of s, from a on: u is 1 if a match ended at a, k: so many matches are left as they are, y: 1 if one was replaced. The result is 0 .. e - 1 of r; e is 2^38 or more if it is too long
+structure Done where
+  b : Buf
+  r : Buf
+  e : UInt64
+  y : UInt64
+def change : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Done
+  | 0, x, z, i, j, g, e, a, u, k, y, w, b, s, r => { b := b, r := r, e := w, y := y }
+  | n + 1, x, z, i, j, g, e, a, u, k, y, w, b, s, r =>
+    let m := first s z 0 a e b
+    let mk := m.k
+    let q := m.t
+    let p : UInt64 := e + 1 - mk
+    if mk == 0 then { b := m.b, r := carry 1099511627776 s a e w r, e := w + (e - a), y := y } else
+    if u == 1 && p == a && q == a then
+      (if a < e then change n x z i j g e (a + 1) 0 k y (w + 1) m.b s (write r w (bget s a)) else { b := m.b, r := r, e := w, y := y }) else
+    if 1 < k then change n x z i j g e q 1 (k - 1) y (w + (q - a)) m.b s (carry 1099511627776 s a q w r) else
+    let f := putNew (len' x) x i j p q (w + (p - a)) s (carry 1099511627776 s a p w r)
+    let l := f.i
+    if !(l < 274877906944) then { b := m.b, r := f.b, e := l, y := 1 } else
+    if g == 1 then change n x z i j g e q 1 k 1 l m.b s f.b else { b := m.b, r := carry 1099511627776 s q e l f.b, e := l + (e - q), y := 1 }
+-- does the address (t, a) mean this line, the number h? last: 1 if it is the last one
+def meant (t a h last e : UInt64) (s b : Buf) : Hit :=
+  if t == 1 then { b := b, ok := if h == a then 1 else 0 } else
+  if t == 2 then { b := b, ok := last } else
+  let r := first s a 0 0 e b
+  let k := r.k
+  { b := r.b, ok := if k == 0 then 0 else 1 }
+-- is the command at j of the table for this line?
+structure Turn where
+  b : Buf
+  t : Buf
+  ok : UInt64
+def chosen (j h last e : UInt64) (s b t : Buf) : Turn :=
+  let p : UInt64 := bget t j
+  let a : UInt64 := bget t (j + 1)
+  let q : UInt64 := bget t (j + 2)
+  let c : UInt64 := bget t (j + 3)
+  if p == 0 then { b := b, t := t, ok := 1 } else
+  if q == 0 then (let r := meant p a h last e s b; let k := r.ok; { b := r.b, t := t, ok := k }) else
+  if 7 < p then { b := b, t := t, ok := 0 } else
+  if 3 < p then
+    let over : UInt64 := if p == 5 then 9 else p - 4
+    if q == 1 then { b := b, t := if h < c then t else bset t j over, ok := if h ≤ c then 1 else 0 } else
+    let r := meant q c h last e s b
+    let k := r.ok
+    { b := r.b, t := if k == 1 then bset t j over else t, ok := 1 } else
+  if p == 1 then
+    if h < a || q == 1 && h != a && c < h then { b := b, t := t, ok := 0 } else { b := b, t := bset t j (if q == 1 && c ≤ h then 9 else 5), ok := 1 } else
+  let r := meant p a h last e s b
+  let k := r.ok
+  { b := r.b, t := if k == 1 && !(q == 1 && c ≤ h) then bset t j (p + 4) else t, ok := k }
+-- print the line; w is 1 if a newline is owed: the last line has none at its end (l is 0), and one is needed only if something follows
+def line (x : List UInt8) (s : Buf) (e l w : UInt64) (o : List UInt8) : List UInt8 :=
+  let o := shown 1099511627776 x s 0 e (if w == 1 then put o 10 else o)
+  if l == 1 then put o 10 else o
+-- all commands from j on for one line. c: 0 the end was reached, 1 d, 2 q, 3 the line got too long
+structure State where
+  b : Buf
+  t : Buf
+  s : Buf
+  r : Buf
+  e : UInt64
+  w : UInt64
+  c : UInt64
+  o : List UInt8
+def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf → List UInt8 → State
+  | 0, x, j, h, last, l, e, w, b, t, s, r, o => { b := b, t := t, s := s, r := r, e := e, w := w, c := 0, o := o }
+  | n + 1, x, j, h, last, l, e, w, b, t, s, r, o =>
+    if j < bsize t then
+      let y := chosen j h last e s b t
+      let k := y.ok
+      let t := y.t
+      let c : UInt64 := bget t (j + 5)
+      if k == bget t (j + 4) then commands n x (j + 12) h last l e w y.b t s r o else
+      if c == 100 then { b := y.b, t := t, s := s, r := r, e := e, w := w, c := 1, o := o } else
+      if c == 113 then { b := y.b, t := t, s := s, r := r, e := e, w := w, c := 2, o := o } else
+      if c == 112 then commands n x (j + 12) h last l e (1 - l) y.b t s r (line x s e l w o) else
+      if c == 61 then commands n x (j + 12) h last l e 0 y.b t s r (put (dec 20 x h (if w == 1 then put o 10 else o)) 10) else
+      let d := change 1099511627776 x (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 8)) (bget t (j + 10)) e 0 0 (bget t (j + 9)) 0 0 y.b s r
+      let f := d.e
+      let u := d.y
+      let r := d.r
+      if !(f < 274877906944) then { b := d.b, t := t, s := s, r := r, e := e, w := w, c := 3, o := o } else
+      if u == 1 && bget t (j + 11) == 1 then commands n x (j + 12) h last l f (1 - l) d.b t r s (line x r f l w o) else commands n x (j + 12) h last l f w d.b t r s o
+    else { b := b, t := t, s := s, r := r, e := e, w := w, c := 0, o := o }
+-- where the next file is that has something in it, from i on
+def nextFile : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i => if i < len x && size x i == 0 then nextFile n x (i + 4) else i
+-- the lines from i on in the file that ends at e; f: the file after it; h: the number of the line; q: 1 for -n; w: a newline is owed
+def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf → List UInt8 → List UInt8
+  | 0, x, q, i, e, f, h, w, b, t, s, r, o => put o 0
+  | n + 1, x, q, i, e, f, h, w, b, t, s, r, o =>
+    if i < e then
+      let j : UInt64 := lineEnd (len' x) x i e
+      let i1 : UInt64 := nextLine j e
+      let last : UInt64 := if i1 == e && !(f < len x) then 1 else 0
+      let l : UInt64 := if last == 1 && j == e then 0 else 1
+      let y := commands (len' x) x 0 h last l (j - i) w b t (load (len' x) x i j 0 s) r o
+      let c := y.c
+      let w1 := y.w
+      let e1 := y.e
+      let s1 := y.s
+      let p : UInt64 := if q == 0 && (c == 0 || c == 2) then 1 else 0
+      let o := if p == 1 then line x s1 e1 l w1 y.o else y.o
+      let w := if p == 1 then 1 - l else w1
+      if c == 2 then put (if w == 1 then put o 10 else o) 0 else if c == 3 then put o 4 else go n x q i1 e f (h + 1) w y.b y.t s1 y.r o
+    else if f < len x then
+      let e1 : UInt64 := f + 4 + size x f
+      go n x q (f + 4) e1 (nextFile (len' x) x e1) h w b t s r o
+    else put o 0
 def m (x : List UInt8) : List UInt8 :=
   let e : UInt64 := argsEnd x
-  let p : UInt64 := (optOf x 0x6e 0 0).ops
-  if p == 0 || p == e then put [] 1 else
-  if argEnd (len' x) x p + 1 != e then put [] 2 else
-  let t := script x p
-  if t.cmd == 0 then put [] 1 else go (len' x) x t (if (optOf x 0x6e 0 110).val == 0 then 0 else 1) 1 e (len x) (put [] 0)
+  let g := getAll (len' x) x 1 e 0xc400000000020 0x2000000000 0 bnew
+  let p := g.ops
+  let a := g.b
+  let many := flag x 101 a
+  if p == 0 || many == 0 && p == e then put [] 1 else
+  let k : UInt64 := if flag x 69 a == 1 || flag x 114 a == 1 then 1 else 0
+  let r := if many == 1 then scripts (len' x) x k 0 a bnew bnew else script (len' x) x k p bnew bnew
+  let i := r.i
+  if i == 0 || 65536 < bsize r.b + 4 then put [] 1 else
+  let f : UInt64 := nextFile (len' x) x e
+  go (len' x) x (flag x 110 a) f f f 1 0 r.b r.t bnew bnew []

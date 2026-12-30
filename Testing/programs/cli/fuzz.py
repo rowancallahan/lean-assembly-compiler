@@ -7,7 +7,7 @@ import multiprocessing, os, random, re, shutil, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4); return p.stdout, p.returncode
-PIPED = ("grep",)  # these get stdin as a file, if there is no other
+PIPED = ("grep", "sed")  # these get stdin as a file, if there is no other
 SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
     k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
@@ -79,8 +79,10 @@ TRAPS = [(0, "[]a]", "] a b []a]"), (0, "[^]a]", "] a b"), (0, "x[]-a]y", "x]y x
          (0, "[[.-.]]", "- ."), (0, "[[=a=]b]", "a b ="), (0, "[[.a]", "a"), (0, "\\.", ". a"), (0, "\\", "\\"), (0, "[\\]", "\\ a"), (0, "[\\n]", "\\ n a"), (1, "\\(a", "(a a"), (0, "\\(a", "(a a"), (0, "a\\)", "a a)"), (0, "\\<a", "a ba -a"), (0, "a\\>", "a ab a-"), (0, "\\Ba", "a ba"), (0, "\\ba", "a ba"), (1, "(^a|b)+c", "ac bc xac abc"), (1, "(a*)+b", "aab b c"), (1, "((a|b)*c)*d", "abcacd d abc"), (1, "(a|ab)(c|bcd)$", "abcd ac abc")]
 LOG = ["2026-12-30 07:41:35 ERROR db: timeout after 30s (host=10.0.0.7)", "2026-12-30 07:41:36 info http: GET /index.html 200", "def main(argv):", "    return x[0] + y_1", "#include <stdio.h>", "", "user@example.com, other.name@mail.example.org", "The quick brown fox", "the the end", "int a = 5; /* note */", "PATH=/usr/bin:/bin", "a.b.c", "3.14", "-v is an option", "\ttabbed line  "]
 def gnu_only(o, P):  # [:a:] and, with -i, a range such as [_-a] are errors for GNU: it folds the ends of the range first
-    e = lambda i: subprocess.run(["grep", *o, *(["-i"] if i else []), *sum((["-e", p] for p in P), [])], input=b"", capture_output=True, env=E).stderr
-    a = e(False); return b"class syntax" in a or b"range end" not in a and b"range end" in e(True)
+    e = lambda i: subprocess.run(["grep", *o, *(["-i"] if i else []), *sum((["-e", p] for p in P), [])], input=b"", capture_output=True, env=E, timeout=2).stderr
+    try: a = e(False)
+    except subprocess.TimeoutExpired: return True  # GNU grep needs very long for a few patterns
+    return b"class syntax" in a or b"range end" not in a and b"range end" in e(True)
 USES = [("", "ERROR"), ("i", "error"), ("E", "^(def|int) "), ("", "^#include"), ("E", "[0-9]+\\.[0-9]+"), ("", "[0-9]\\{4\\}-[0-9][0-9]"), ("E", "[[:alnum:]._]+@[[:alnum:].]+"), ("w", "the"), ("iw", "the"), ("", "^$"), ("v", "^$"), ("vE", "^[[:space:]]*(#|$)"), ("F", "a.b"), ("F", "x[0]"), ("x", "a.b.c"), ("E", "(GET|POST) /[^ ]* (200|404)"),
         ("", "\\<[A-Z][a-z]*\\>"), ("E", "^.{12,}$"), ("", "\\.html"), ("c", "e"), ("n", "o.*e"), ("E", "\\(.*\\)$"), ("", "/\\*.*\\*/"), ("E", "\\b[a-z]{3}\\b"), ("e", "-v"), ("", "[ \t]$"), ("E", "colou?r|qu?i"), ("h", "main"), ("H", "main"), ("l", "main"), ("q", "main"), ("F", "a.b\nquick"), ("", "fox\nend")]
 @tool("grep", lambda a, f: ["grep", "-a"] + a + f)
@@ -248,11 +250,57 @@ def part(a, f, i): o, st = sh(["dd"] + a, i); return (b"" if st else o), st
 def _():
     a = some("bs=" + R.choice(["1", "3", "7", "100", "0", "x"]), "skip=" + R.choice(["0", "1", "2", "9"]), "count=" + R.choice(["0", "1", "2", "5", "100"]), "conv=" + R.choice(["lcase", "ucase"])); R.shuffle(a)
     return bad(a, ["foo=1", "x", "conv=y"]), [], data()
-def sword(): return "".join(R.choices("ab ", k=R.choice([1, 1, 2, 3])))
-@tool("sed", lambda a, f: ["sed"] + a)
+# sed. Left out: what only GNU has (first~step, addr,+N, \d065, s///I, ..), and what this one refuses though POSIX has it: \1, { }, y, a, i, c, N, G, H, b, t, w, r, n, l, x
+SED_USES = ["s/ERROR/error/", "s/[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/DATE/", "/^$/d", "/^#/d", "/^[ \t]*$/d;s/^[ \t]*//", "s/[ \t]*$//", "1d", "$d", "2,3d", "1!d", "$!d", "2q", "/fox/q", "/def/,/return/!d", "s/  */ /g", "s/.*/\"&\"/", "s/^/    /", "s|/usr/bin|/opt|g", "s,/,\\,,g", "s/\\//|/g", "s/@.*//;s/^.*, //", "/ERROR/s/after/in/", "s/the/THE/2", "s/o/0/2g",
+    "/info/!s/^/- /", "$=", "/the/=", "s/[a-z][a-z]*/<&>/g", "s/[^,]*,//", "s/a/b/;s/b/c/;s/c/d/", "s/$/\\n/", "1,/^$/d", "/^$/,$d", "s/e/E/gp", "s/\\t/    /g", "s/:.*//", "s/\\./\\n/g", "s/[^\\/]*$//", "s/\\<./[&]/g", "s/x*$/!/", "s/[[:space:]][[:space:]]*/_/g", "s/[()]//g", "\\,/,s/a/A/", "s/\\([a-z]*\\.\\)\\{1,\\}/&&/", "s/^.*=//\ns/[:;]/ /g", "s/[/]/x/", "s/[a/b/", "/[/p", "s/[[:digit:]/x/", "s/a/\\/", "s/a", "s/a/b/x", "/a", "2,"]
+SED_E = ["s/[0-9]+/N/g", "s/(ERROR|info)/[&]/", "/^(def|int) /d", "s/^[^ ]+ +//", "/colou?r|qu?i/!d", "s/[a-z]+@[a-z.]+/MAIL/g", "s/(the ?)+/a /"]
+STACKED = [r"(^\^?|\\[(|]\^?)\\\{|(\*|\\[+?<>bB]|\})(\*|\\[+?{])", r"([*+?}^$]|\\[<>bB])[*+?{]"]  # a**, a\{2\}*, \{2\} at the start: POSIX leaves them open, glibc refuses some; grep's fuzzer has them
+CLOSED = r"\[\^?\]?(\[:\w*:\]|[^]])*\]"  # [ ] with its end
+def open_b(p): return "[" in re.sub(CLOSED, "x", re.sub(r"\\.", "x", p))  # a [ without its ]: the pattern then goes on far into the script; SED_USES has some
+def open_e(p):  # in -E a ) without its ( and a { without bounds are left open by POSIX; grep takes them as they are, sed (glibc) refuses them
+    q = re.sub(CLOSED, "x", re.sub(r"\\.", "x", p)); q = re.sub(r"\{(\d+(,\d*)?|,\d+)\}", "", q); d = 0
+    for c in q:
+        d += (c == "(") - (c == ")")
+        if d < 0 or c == "{": return True
+    return False
+@tool("sed", lambda a, f: ["sed", "--sandbox"] + a + f)
 def _():
-    n = lambda: str(R.choice([1, 2, 3, 5, 10])); ad = R.choice(["", "", "", n(), "$", n() + "," + n(), n() + ",$", "0"] + ["0,5", "2,", "1,x"] * (R.random() < .1)); c = R.choice(["d", "p"] + ["s/%s/%s/%s" % (sword(), R.choice(["", "x", "ab", "b a"]), R.choice(["", "g"]))] * 3 + ["", "j", "s/a/b", "s/a/b/x", "dd", "s"] * (R.random() < .1))
-    return ["-Q"] * (R.random() < .02) + some("-n") + [ad + c or "d"] if R.random() < .97 else R.choice([[], ["-n"]]), [], data([b"ab \n", b"aab\n", b"a\n", bytes(range(256))])
+    ends = lambda L: [f + b"\n" * (f[-1:] not in (b"", b"\n")) for f in L[:-1]] + L[-1:] if not L or L[-1] else [f + b"\n" * (f[-1:] not in (b"", b"\n")) for f in L]  # only the last file may end without a newline
+    if R.random() < .33:  # ordinary use
+        e = R.random() < .2; f = lambda: "\n".join(R.choices(LOG, k=R.randint(0, 12))).encode() + b"\n"; w = [R.choice(SED_E if e else SED_USES) for _ in range(R.choice([1, 1, 1, 2]))]
+        return some("-n") + [R.choice(["-E", "-r"])] * e + (sum((["-e", l] for l in w), []) if len(w) > 1 else w), [f() for _ in range(R.choice([0, 1, 1, 2]))], f()
+    k = R.choice([0, 0, 1]); P = []; A = R.choice(["ab", "ab", "aB_ -", "ab01.", "a^$*", "ab/,", "ab(){}|+?", "ab&"])
+    def pattern():
+        if R.random() < .15:
+            t = R.choice([p for p in TRAPS if p[0] == k and not open_b(p[1]) and not (k and open_e(p[1])) and not re.search(STACKED[k], p[1]) and "\\]" not in p[1] and "\\n" not in p[1] and p[1] != "\\"])[1]; return t
+        while True:
+            p = pat(k, A, R.choice([1, 1, 2, 4])) if R.random() < .9 else soup(k)
+            if p and not ("[" in p and gnu_only(["-E"] * k, [p])) and not re.search(r"\[[^]]*\\|\\$|\[[.=]", re.sub(r"\[:\w*:\]", "", p)) and not re.search(STACKED[k], p) and not open_b(p) and not (k and open_e(p)): return p
+    def fenced():
+        p = pattern(); P.append(p); z = R.choice("////,:#@%!;= |"[:13]); z = "/" if z in p or z == " " else z
+        return z, re.sub(r"(\\.)|/", lambda m: m[1] or "\\/", p) if z == "/" and "[" not in p else p
+    n = lambda: str(R.choice([1, 1, 2, 3, 5, 10]))
+    def addr():
+        r = R.random()
+        if r < .45: return n()
+        if r < .6: return "$"
+        z, p = fenced(); return ("" if z == "/" else "\\") + z + p + z
+    sp = lambda: R.choice(["", "", "", " ", "  "])
+    def command():
+        a = "" if R.random() < .5 else addr() if R.random() < .5 else addr() + sp() + "," + sp() + addr()
+        a += sp() + ("!" + sp() if R.random() < .2 else ""); r = R.random()
+        if r < .4: return a + ("q" if r < .04 and a.count(",") == 0 else R.choice("dpp="))
+        z, p = fenced(); new = "".join(R.choice(["", "x", "&", "&&", "\\&", "\\n", "\\t", "\\\\", "\\" + z, "b", "a", " ", "\\\n", "."]) for _ in range(R.randint(0, 4)))
+        new = "".join(c for c in re.findall(r"\\.|.", new, re.S) if c != z); F = some("g", "p", R.choice("12345")) if R.random() < .6 else []; R.shuffle(F)
+        return a + "s" + z + p + z + new + z + "".join(F)
+    S = lambda: sp() + "".join(command() + sp() + R.choice([";", " ; ", "\n", ";\n", ";;"]) for _ in range(R.choice([0, 0, 0, 1, 2, 4]))) + command()
+    w = [S() for _ in range(R.choice([2, 3]) if R.random() < .15 else 1)]
+    if any("\\n" in l or "\\\n" in l for l in w) and any(re.search(r"(?s).[\^$].", re.sub(r"\[\^", "[", p)) or re.search(r"[(|]\^|\$[\\|)]", p) for p in P): return T["sed"][0]()  # glibc finds ^ and $ at a newline that s has put into the line, but not when the pattern begins with ^
+    if R.random() < .04: w[0] = w[0][:R.randint(0, len(w[0]))]
+    if R.random() < .03: w[0] += R.choice(["p", "!", " d", ",", "/", ")"])
+    a = bad(some("-n") + ["-E"] * k, ["-Q"]); a += sum((val("-e", l) for l in w), []) if len(w) > 1 or w[0][:1] == "-" else w
+    t = lambda: gtext(A) if R.random() < .93 else data()
+    return a, ends([t() for _ in range(R.choice([0, 0, 0, 1, 2, 3]))]), t()
 
 def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}

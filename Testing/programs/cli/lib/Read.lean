@@ -20,34 +20,38 @@ def turn : Nat → UInt64 → Buf → Buf
 -- the set is done; g is 1 for all other bytes
 def endSet (g : UInt64) (b : Buf) : Buf := let k : UInt64 := bsize b - 4; if g == 1 then bpush (turn 4 k b) 1 else bpush b 1
 def newSet (b : Buf) : Buf := bpush (bpush (bpush (bpush b 0) 0) 0) 0
--- one character in [ ]: itself, or [.c.] or [=c=]; to is 0 if it is wrong
+-- what a letter behind a backslash stands for in sed and awk, 0 if nothing: \a \f \n \r \t \v
+def letter (c : UInt64) : UInt64 := if c == 110 then 10 else if c == 116 then 9 else if c == 114 then 13 else if c == 97 then 7 else if c == 102 then 12 else if c == 118 then 11 else 0
+-- one character in [ ]: itself, or [.c.] or [=c=]; to is 0 if it is wrong. g is 1 if a backslash means something there: only \\, \/ and the letters above are taken
 structure Elem where
   c : UInt64
   to : UInt64
-def elem (x : List UInt8) (i e : UInt64) : Elem :=
+def elem (x : List UInt8) (g i e : UInt64) : Elem :=
   let d : UInt64 := if i + 1 < e then rd x (i + 1) else 0
   if i < e && rd x i != 10 then
     if rd x i == 91 && d == 58 then { c := 0, to := 0 } else
     if rd x i == 91 && (d == 46 || d == 61) then
       (if i + 4 < e && rd x (i + 2) != 10 && rd x (i + 3) == d && rd x (i + 4) == 93 then { c := rd x (i + 2), to := i + 5 } else { c := 0, to := 0 })
+    else if g == 1 && rd x i == 92 then
+      (if letter d != 0 then { c := letter d, to := i + 2 } else if d == 92 || d == 47 then { c := d, to := i + 2 } else { c := 0, to := 0 })
     else { c := rd x i, to := i + 1 }
   else { c := 0, to := 0 }
 -- what stands in [ ], from i on; s is where it starts. i is 0 if it is wrong
-def items : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cur
-  | 0, x, f, s, i, e, b => { b := b, i := 0 }
-  | n + 1, x, f, s, i, e, b =>
+def items : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cur
+  | 0, x, g, f, s, i, e, b => { b := b, i := 0 }
+  | n + 1, x, g, f, s, i, e, b =>
     if i < e then
       if rd x i == 93 && i != s then { b := b, i := i + 1 } else
       let k : UInt64 := classAt x i
       let j : UInt64 := if k == 12 then i + 10 else i + 9
-      if k != 0 && j ≤ e then items n x f s j e (addClass 256 f k 0 b) else
+      if k != 0 && j ≤ e then items n x g f s j e (addClass 256 f k 0 b) else
       if rd x i == 45 && i != s && rd x (i + 1) != 93 then { b := b, i := 0 } else
-      let p := elem x i e
+      let p := elem x g i e
       if p.to == 0 then { b := b, i := 0 } else
       if p.to + 1 < e && rd x p.to == 45 && rd x (p.to + 1) != 93 then
-        let q := elem x (p.to + 1) e
-        if q.to == 0 || q.c < p.c then { b := b, i := 0 } else items n x f s q.to e (addRange 256 f p.c q.c b)
-      else items n x f s p.to e (addOne f p.c b)
+        let q := elem x g (p.to + 1) e
+        if q.to == 0 || q.c < p.c then { b := b, i := 0 } else items n x g f s q.to e (addRange 256 f p.c q.c b)
+      else items n x g f s p.to e (addOne f p.c b)
     else { b := b, i := 0 }
 -- the number in the digits from i on, at most 2^40, and where they end
 def digits1 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Elem
@@ -74,8 +78,8 @@ def times (x : List UInt8) (k i e : UInt64) : Sign :=
     let q := digits1 (len' x) x (p.to + 1) e 0
     timesEnd x k i e p.c (if q.to == p.to + 1 then 2199023255552 else q.c) q.to 0
   else timesEnd x k i e p.c p.c p.to (if p.to == i then 1 else 0)
--- k: 0 basic, 1 extended, 2 plain text; d: how many ( are open; s: 2 at the start, 1 behind a ^ there
-def sign (x : List UInt8) (k d s i e : UInt64) : Sign :=
+-- k: 0 basic, 1 extended, 2 plain text; w: 1 for the backslashes of sed and awk (`letter`); d: how many ( are open; s: 2 at the start, 1 behind a ^ there
+def sign (x : List UInt8) (k w d s i e : UInt64) : Sign :=
   if !(i < e) then { t := if d == 0 then 1 else 0, a := 0, c := 0, to := i } else
   let c : UInt64 := rd x i
   let j : UInt64 := i + 1
@@ -88,6 +92,7 @@ def sign (x : List UInt8) (k d s i e : UInt64) : Sign :=
     let g : UInt64 := rd x j
     let h : UInt64 := j + 1
     if g == 10 || 49 ≤ g && g ≤ 57 then { t := 0, a := 0, c := 0, to := 0 } else
+    if w == 1 && (letter g != 0 || g == 99 || g == 100 || g == 111 || g == 120 || g == 39 || g == 96) then (if letter g != 0 then { t := 7, a := letter g, c := 0, to := h } else { t := 0, a := 0, c := 0, to := 0 }) else
     if g == 119 || g == 87 then { t := 11, a := 13, c := if g == 87 then 1 else 0, to := h } else
     if g == 115 || g == 83 then { t := 11, a := 6, c := if g == 83 then 1 else 0, to := h } else
     if g == 60 then { t := 10, a := 4, c := 0, to := h } else
@@ -119,10 +124,10 @@ def sign (x : List UInt8) (k d s i e : UInt64) : Sign :=
   { t := 7, a := c, c := 0, to := j }
 -- append what the sign t at a, c, to stands for: one character, a set, a place
 def small (a t : UInt64) (b : Buf) : Buf := bpush (bpush (bpush (bpush (bpush b 0) 0) 0) a) t
-def atom (x : List UInt8) (f t a c to e : UInt64) (b : Buf) : Cur :=
+def atom (x : List UInt8) (w f t a c to e : UInt64) (b : Buf) : Cur :=
   if t == 7 then (if f == 1 && otherCase a != a then { b := endSet 0 (addOne 1 a (newSet b)), i := to } else { b := small a 0 b, i := to }) else
   if t == 8 then
-    let r := items (len' x) x f to to e (newSet b)
+    let r := items (len' x) x w f to to e (newSet b)
     let j := r.i
     { b := endSet a r.b, i := j } else
   if t == 9 then { b := endSet 1 (newSet b), i := to } else
@@ -149,26 +154,26 @@ def repeated (p a c : UInt64) (b : Buf) : Buf :=
   if c == 2199023255552 then (if a == 0 then loose 2 b else more 1 p q 1 2 (more 65536 p q (a - 1) 0 b)) else
   if a == 0 then (if c == 0 then loose 1 (after q (bpush b 7)) else more 65536 p q (c - 1) 1 (loose 1 b)) else more 65536 p q (c - a) 1 (more 65536 p q (a - 1) 0 b)
 -- one pattern from i on, up to the end or its ). In the buffer: what stands before the last |, then, from p on, what stands before the last character, then, from q on, the last character
-def reads : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cur
-  | 0, x, k, f, d, s, p, q, i, e, b => { b := b, i := 0 }
-  | n + 1, x, k, f, d, s, p, q, i, e, b =>
-    let g := sign x k d s i e
+def reads : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cur
+  | 0, x, k, w, f, d, s, p, q, i, e, b => { b := b, i := 0 }
+  | n + 1, x, k, w, f, d, s, p, q, i, e, b =>
+    let g := sign x k w d s i e
     if g.t == 0 then { b := b, i := 0 } else
-    if g.t == 5 then reads n x k f d 0 p q g.to e (loose 2 b) else
+    if g.t == 5 then reads n x k w f d 0 p q g.to e (loose 2 b) else
     if g.t == 6 then
       let h : UInt64 := bsize b - q
-      if 65536 < h || 65536 < q + timesLen (h + 4) g.a g.c then { b := b, i := 0 } else reads n x k f d 0 p q g.to e (repeated q g.a g.c b) else
+      if 65536 < h || 65536 < q + timesLen (h + 4) g.a g.c then { b := b, i := 0 } else reads n x k w f d 0 p q g.to e (repeated q g.a g.c b) else
     let b := after q b
     if g.t == 1 || g.t == 3 then { b := orElse p b, i := g.to } else
     if g.t == 4 then
       let b := orElse p b
       let h : UInt64 := bsize b
-      reads n x k f d 2 h (h + 1) g.to e (bpush (bpush b 6) 6) else
+      reads n x k w f d 2 h (h + 1) g.to e (bpush (bpush b 6) 6) else
     let h : UInt64 := bsize b
     if g.t == 2 then
-      let r := reads n x k f (d + 1) 2 (h + 1) (h + 2) g.to e (bpush (bpush (bpush b 7) 6) 6)
+      let r := reads n x k w f (d + 1) 2 (h + 1) (h + 2) g.to e (bpush (bpush (bpush b 7) 6) 6)
       let j := r.i
-      if j == 0 then { b := r.b, i := 0 } else reads n x k f d 0 p h j e r.b else
-    let r := atom x f g.t g.a g.c g.to e b
+      if j == 0 then { b := r.b, i := 0 } else reads n x k w f d 0 p h j e r.b else
+    let r := atom x w f g.t g.a g.c g.to e b
     let j := r.i
-    if j == 0 then { b := r.b, i := 0 } else reads n x k f d (if g.t == 10 && g.a == 1 then 1 else 0) p h j e r.b
+    if j == 0 then { b := r.b, i := 0 } else reads n x k w f d (if g.t == 10 && g.a == 1 then 1 else 0) p h j e r.b

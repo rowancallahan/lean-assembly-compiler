@@ -82,31 +82,58 @@ theorem Within.cls {x i e l r} (h : Within x i e l r) :
     rw [le, ← hc.2.2]; simp [k4, hc.1]
 theorem num8 {c : UInt8} {k : UInt64} (hk : k.toNat < 256) : (c.toUInt64 == k) = (c == k.toUInt8) := by rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, eqn c k hk]
 /-- one character -/
-theorem elem_eq {x i e l r} (h : Within x i e l r) :
-    match oneIn l with
-    | none => (elem x i e).to = 0
-    | some (c, l') => (elem x i e).to ≠ 0 ∧ (elem x i e).c = c.toUInt64 ∧ Within x (elem x i e).to e l' r ∧ l'.length < l.length := by
+theorem letter_eq (c : UInt8) : letter c.toUInt64 = ((letterC c).getD 0).toUInt64 := by revert c; exact allBytes (by decide)
+theorem letter_none (c : UInt8) : (letter c.toUInt64 != 0) = (letterC c).isSome := by revert c; exact allBytes (by decide)
+theorem oneIf1 (f : Bool) : (oneIf f == 1) = f := by cases f <;> rfl
+theorem elem_eq {x i e l r} (ec : Bool) (h : Within x i e l r) :
+    match oneIn ec l with
+    | none => (elem x (oneIf ec) i e).to = 0
+    | some (c, l') => (elem x (oneIf ec) i e).to ≠ 0 ∧ (elem x (oneIf ec) i e).c = c.toUInt64 ∧ Within x (elem x (oneIf ec) i e).to e l' r ∧ l'.length < l.length := by
   cases l with
   | nil => simp [oneIn, elem, h.seg.nil]
   | cons c l =>
     obtain ⟨g1, g2, g3, g4⟩ := h.seg.cons
     have hl := h.seg.le
     have hz : ∀ (k : UInt64), 0 < k.toNat → (i + k).toNat = i.toNat + k.toNat → i + k ≠ 0 := fun k h1 h2 q => by rw [q] at h2; simp at h2; omega
-    have plain : c ≠ 10 → ((c == 91) && (if i + 1 < e then rd x (i + 1) else 0) == 58) = false → ((c == 91) && ((if i + 1 < e then rd x (i + 1) else 0) == 46 || (if i + 1 < e then rd x (i + 1) else 0) == 61)) = false →
-        elem x i e = { c := c.toUInt64, to := i + 1 } := by
-      intro h10 a1 a2
+    have plain : c ≠ 10 → (ec && c == 92) = false → ((c == 91) && (if i + 1 < e then rd x (i + 1) else 0) == 58) = false → ((c == 91) && ((if i + 1 < e then rd x (i + 1) else 0) == 46 || (if i + 1 < e then rd x (i + 1) else 0) == 61)) = false →
+        elem x (oneIf ec) i e = { c := c.toUInt64, to := i + 1 } := by
+      intro h10 a0 a1 a2
       simp only [elem]
-      rw [if_pos (by rw [g2, bne, num8 (by decide)]; simp [g1, h10]), g2, num8 (by decide), if_neg (by rw [show (91 : UInt64).toUInt8 = 91 from rfl, a1]; decide), if_neg (by rw [show (91 : UInt64).toUInt8 = 91 from rfl, a2]; decide)]
-    have good : elem x i e = { c := c.toUInt64, to := i + 1 } → (elem x i e).to ≠ 0 ∧ (elem x i e).c = c.toUInt64 ∧ Within x (elem x i e).to e l r ∧ l.length < (c :: l).length := by
+      rw [if_pos (by rw [g2, bne, num8 (by decide)]; simp [g1, h10]), g2, num8 (by decide), if_neg (by rw [show (91 : UInt64).toUInt8 = 91 from rfl, a1]; decide), if_neg (by rw [show (91 : UInt64).toUInt8 = 91 from rfl, a2]; decide), num8 (by decide), oneIf1, if_neg (by rw [show (92 : UInt64).toUInt8 = 92 from rfl, a0]; decide)]
+    have good : elem x (oneIf ec) i e = { c := c.toUInt64, to := i + 1 } → (elem x (oneIf ec) i e).to ≠ 0 ∧ (elem x (oneIf ec) i e).c = c.toUInt64 ∧ Within x (elem x (oneIf ec) i e).to e l r ∧ l.length < (c :: l).length := by
       intro q; rw [q]; exact ⟨hz 1 (by decide) g4, rfl, h.next, by simp⟩
     rw [oneIn.eq_def]; simp only
     by_cases h10 : c = 10
     · subst h10; rw [if_pos rfl]; simp only [elem]; rw [if_neg (by rw [g2]; simp)]
     · rw [if_neg h10]
+      by_cases h92 : ec = true ∧ c = 92
+      · obtain ⟨rfl, rfl⟩ := h92
+        rw [if_pos (by simp)]
+        have q0 : elem x (oneIf true) i e = if letter (if i + 1 < e then rd x (i + 1) else 0) != 0 then { c := letter (if i + 1 < e then rd x (i + 1) else 0), to := i + 2 } else
+            if (if i + 1 < e then rd x (i + 1) else 0) == 92 || (if i + 1 < e then rd x (i + 1) else 0) == 47 then { c := if i + 1 < e then rd x (i + 1) else 0, to := i + 2 } else { c := 0, to := 0 } := by
+          simp only [elem]
+          rw [if_pos (by rw [g2]; simp [g1]), g2, if_neg (by rw [show ((92 : UInt8).toUInt64 == 91) = false from rfl, Bool.false_and]; decide), if_neg (by rw [show ((92 : UInt8).toUInt64 == 91) = false from rfl, Bool.false_and]; decide), if_pos (by decide)]
+        rw [q0]
+        cases l with
+        | nil => rw [if_neg g3.nil]; exact rfl
+        | cons d l =>
+          obtain ⟨k1, k2, k3, k4⟩ := g3.cons
+          rw [if_pos k1, k2, letter_none, letter_eq]
+          have two : i + 2 ≠ 0 ∧ Within x (i + 2) e l r ∧ l.length < (92 :: d :: l).length := ⟨hz 2 (by decide) (add_nat _ _ (by simp at hl ⊢; omega)), h.skip 2 (by simp), by simp; omega⟩
+          simp only [slashed]
+          cases h1 : letterC d with
+          | some b => simp only [Option.isSome_some, if_true, Option.getD_some]; exact ⟨two.1, trivial, two.2⟩
+          | none =>
+            simp only [Option.isSome_none, Bool.false_eq_true, if_false]
+            by_cases h2 : d = 92 ∨ d = 47
+            · rw [if_pos h2, if_pos (by rw [num8 (by decide), num8 (by decide)]; simpa using h2)]; exact ⟨two.1, rfl, two.2⟩
+            · rw [if_neg h2, if_neg (by rw [num8 (by decide), num8 (by decide)]; simpa using h2)]
+      have h92' : (ec && c == 92) = false := by rw [Bool.eq_false_iff]; intro q; simp at q; exact h92 q
+      rw [if_neg h92]; clear h92
       by_cases h91 : c = 91
       · subst h91; rw [if_neg (by decide)]
         cases l with
-        | nil => exact good (plain h10 (by rw [if_neg g3.nil]; rfl) (by rw [if_neg g3.nil]; rfl))
+        | nil => exact good (plain h10 h92' (by rw [if_neg g3.nil]; rfl) (by rw [if_neg g3.nil]; rfl))
         | cons d l =>
           obtain ⟨k1, k2, k3, k4⟩ := g3.cons
           have hd : (if i + 1 < e then rd x (i + 1) else 0) = d.toUInt64 := by rw [if_pos k1, k2]
@@ -138,12 +165,12 @@ theorem elem_eq {x i e l r} (h : Within x i e l r) :
                   · rw [if_neg q, if_neg (by intro r; simp at r; exact q ⟨r.1.1, r.1.2, r.2⟩)]
               · rw [short hs, if_neg (by rw [show decide (i + 4 < e) = false by rw [decide_eq_false_iff_not, t4]; simpa using hs]; simp)]
             · rw [if_neg h46]
-              refine good (plain h10 ?_ ?_)
+              refine good (plain h10 h92' ?_ ?_)
               · rw [hd, num8 (by decide)]; simpa using h58
               · rw [hd, num8 (by decide), num8 (by decide)]; simpa using h46
       · rw [if_pos h91]
         have : (c == 91) = false := by simpa using h91
-        exact good (plain h10 (by rw [this]; rfl) (by rw [this]; rfl))
+        exact good (plain h10 h92' (by rw [this]; rfl) (by rw [this]; rfl))
 /-- an answer of `inBrackets` and what nano has made of it: the set so far is `s` -/
 def Read1 (x : List UInt8) (e : UInt64) (r : List UInt8) (n : Nat) (pre : Buf) (s : Bytewise) (q : Cur) : Option (Bytewise × List UInt8) → Prop
   | none => q.i = 0
@@ -154,8 +181,8 @@ theorem Read1.or {x e r n m pre s s1 q o} (h : Read1 x e r m pre (fun c => s c |
   · obtain ⟨h1, h2, h3, h4⟩ := h
     exact ⟨h1, h2, Nat.lt_of_lt_of_le h3 hm, h4.congr fun c => by simp [Bool.or_assoc]⟩
 theorem flag1 (f : Bool) : ((if f then (1 : UInt64) else 0) == 1) = f := by cases f <;> rfl
-theorem items_eq {x e r pre} (f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) (i : UInt64) (l : List UInt8) (s : Bytewise) (b : Buf) (first : Bool), Within x i e l r → Open s pre b → l.length < n → l.length < m → (i == a0) = first → a0.toNat ≤ i.toNat →
-    Read1 x e r l.length pre s (items n x (if f then 1 else 0) a0 i e b) (inBrackets f m first l) := by
+theorem items_eq {x e r pre} (ec f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) (i : UInt64) (l : List UInt8) (s : Bytewise) (b : Buf) (first : Bool), Within x i e l r → Open s pre b → l.length < n → l.length < m → (i == a0) = first → a0.toNat ≤ i.toNat →
+    Read1 x e r l.length pre s (items n x (oneIf ec) (if f then 1 else 0) a0 i e b) (inBrackets ec f m first l) := by
   induction n with
   | zero => intro m i l s b first _ _ h; omega
   | succ n ih =>
@@ -168,7 +195,7 @@ theorem items_eq {x e r pre} (f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) 
       have hle := h.seg.le
       -- going on behind the first item
       have on : ∀ (i' : UInt64) (l' : List UInt8) (s1 : Bytewise) (b' : Buf), Within x i' e l' r → l'.length < (c :: l).length → Open (fun d => s d || s1 d) pre b' →
-          Read1 x e r (c :: l).length pre s (items n x (if f then 1 else 0) a0 i' e b') (orSet s1 (inBrackets f m false l')) := by
+          Read1 x e r (c :: l).length pre s (items n x (oneIf ec) (if f then 1 else 0) a0 i' e b') (orSet s1 (inBrackets ec f m false l')) := by
         intro i' l' s1 b' h1 h2 h3
         have := h1.seg.le
         refine (ih m i' l' _ b' false h1 h3 (by omega) (by omega) ?_ (by omega)).or (Nat.le_of_lt h2)
@@ -209,12 +236,12 @@ theorem items_eq {x e r pre} (f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) 
               have hl : l = [] := (next.1 r3).resolve_left q4
               subst hl; subst r1
               rw [if_neg (by simp only [Bool.and_eq_true]; exact fun q => q4 q.2)]
-              have he := elem_eq h
-              rw [show oneIn [45] = some (45, []) from rfl] at he
+              have he := elem_eq ec h
+              rw [show oneIn ec [45] = some (45, []) by cases ec <;> rfl] at he
               obtain ⟨p1, p2, p3, p4⟩ := he
-              have pe : (elem x i e).to = e := p3.seg.nil_eq
+              have pe : (elem x (oneIf ec) i e).to = e := p3.seg.nil_eq
               simp only [beq_eq_false_iff_ne.2 p1, Bool.false_eq_true, if_false]
-              have big : ¬ ((elem x i e).to + 1 < e) := by
+              have big : ¬ ((elem x (oneIf ec) i e).to + 1 < e) := by
                 rw [pe, lt64, add_nat _ _ (by simp; omega)]; simp
               rw [if_neg (by simp [big])]
               have : n ≠ 0 := by simp at hn; omega
@@ -226,8 +253,8 @@ theorem items_eq {x e r pre} (f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) 
               rw [g2, num8 (by decide), bne, hf] at r1
               exact q3 ⟨by simpa using r1.1.1, r1.1.2, next.2 (.inl r1.2)⟩
             rw [if_neg this]
-            have he := elem_eq h
-            cases q5 : oneIn (c :: l) with
+            have he := elem_eq ec h
+            cases q5 : oneIn ec (c :: l) with
             | none => rw [q5] at he; simp only at he ⊢; simp only [he, beq_self_eq_true, if_true]; exact rfl
             | some p =>
               obtain ⟨a, l'⟩ := p
@@ -235,12 +262,12 @@ theorem items_eq {x e r pre} (f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) 
               obtain ⟨p1, p2, p3, p4⟩ := he
               have hle' := p3.seg.le
               simp only [beq_eq_false_iff_ne.2 p1, Bool.false_eq_true, if_false]
-              have single : rangeEnd l' = none → ((decide ((elem x i e).to + 1 < e) && rd x (elem x i e).to == 45 && rd x ((elem x i e).to + 1) != 93) = false) := by
+              have single : rangeEnd l' = none → ((decide ((elem x (oneIf ec) i e).to + 1 < e) && rd x (elem x (oneIf ec) i e).to == 45 && rd x ((elem x (oneIf ec) i e).to + 1) != 93) = false) := by
                 intro r1
                 have t1 := p3.lt 1 (by decide)
                 match l' with
-                | [] => rw [show decide ((elem x i e).to + 1 < e) = false by rw [decide_eq_false_iff_not, t1]; simp]; rfl
-                | [_] => rw [show decide ((elem x i e).to + 1 < e) = false by rw [decide_eq_false_iff_not, t1]; simp]; rfl
+                | [] => rw [show decide ((elem x (oneIf ec) i e).to + 1 < e) = false by rw [decide_eq_false_iff_not, t1]; simp]; rfl
+                | [_] => rw [show decide ((elem x (oneIf ec) i e).to + 1 < e) = false by rw [decide_eq_false_iff_not, t1]; simp]; rfl
                 | d :: d' :: l' =>
                   obtain ⟨_, u2, u3, _⟩ := p3.seg.cons
                   rw [u2, u3.cons.2.1, num8 (by decide), bne, num8 (by decide)]
@@ -268,12 +295,12 @@ theorem items_eq {x e r pre} (f : Bool) (a0 : UInt64) (n : Nat) : ∀ (m : Nat) 
                                · next h2 => exact ⟨rfl, h2, (Option.some.inj q6).symm⟩
                   · simp at q6
                 obtain ⟨rfl, r2, rfl⟩ := this
-                have cond : (decide ((elem x i e).to + 1 < e) && rd x (elem x i e).to == 45 && rd x ((elem x i e).to + 1) != 93) = true := by
-                  rw [u2, u3.cons.2.1, bne, num8 (show (93 : UInt64).toNat < 256 by decide), show decide ((elem x i e).to + 1 < e) = true by rw [decide_eq_true_eq, t1]; simp]
+                have cond : (decide ((elem x (oneIf ec) i e).to + 1 < e) && rd x (elem x (oneIf ec) i e).to == 45 && rd x ((elem x (oneIf ec) i e).to + 1) != 93) = true := by
+                  rw [u2, u3.cons.2.1, bne, num8 (show (93 : UInt64).toNat < 256 by decide), show decide ((elem x (oneIf ec) i e).to + 1 < e) = true by rw [decide_eq_true_eq, t1]; simp]
                   simp [r2]
                 rw [cond]; simp only [if_true]
-                have he := elem_eq p3.next
-                cases q7 : oneIn (d' :: l') with
+                have he := elem_eq ec p3.next
+                cases q7 : oneIn ec (d' :: l') with
                 | none => rw [q7] at he; simp only at he ⊢; simp only [he, beq_self_eq_true, Bool.true_or, if_true]; exact rfl
                 | some p =>
                   obtain ⟨z, l3⟩ := p
