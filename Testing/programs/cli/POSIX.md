@@ -1,13 +1,13 @@
 # The utilities of POSIX.1-2024 and nano
 
-**155 utilities:** 41 done, 0 can be done now, 16 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
+**155 utilities:** 42 done, 0 can be done now, 15 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
 
 Where the list comes from: the names of POSIX.1-2017 from Ubuntu's package `manpages-posix` 2017a; the site of the 2024 edition could not be reached (2026-12-28).
 The differences to 2024 are **from memory**: removed `fort77` and the eleven batch tools `qalter` .. `qsub`; `c99` became `c17`; added `gettext`, `msgfmt`, `ngettext`, `xgettext`, `readlink`, `realpath`, `timeout`.
 Not counted: the 15 special commands inside the shell (`break`, `:`, `.`, `eval`, `exec`, `exit`, `export`, ..). The BB column: BusyBox 1.36.1 as Ubuntu builds it has it (names only, no code was read).
 Done means: compiled by nano, fuzzed against the real tool, with a theorem; which options and what is proved is in README.md.
 
-## Done (41)
+## Done (42)
 
 | utility | BB | note |
 |---|---|---|
@@ -20,6 +20,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `comm` |  | two sorted files, -1 -2 -3 |
 | `cut` | yes | -b -c -f -d -s |
 | `dd` | yes | bs= skip= count= conv=lcase,ucase, from stdin |
+| `diff` | yes | -u -U, normal form; two files, no directories |
 | `dirname` | yes | one name |
 | `echo` | yes | no options |
 | `expand` | yes | -t |
@@ -53,14 +54,13 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `uuencode` | yes | stdin, name and mode as arguments |
 | `wc` | yes | -l -w -c -m |
 
-## A useful part can be done, not started (16)
+## A useful part can be done, not started (15)
 
 | utility | BB | note |
 |---|---|---|
 | `ar` | yes | listing an archive (-t, -p); writing one needs files |
 | `compress` |  | the coder alone (LZW), stdin to stdout; no file replaced |
 | `csplit` |  | cutting works, but it writes many files |
-| `diff` | yes | the comparison of two files; memory for long inputs |
 | `file` |  | kind from the first bytes; needs a file and its metadata too |
 | `gencat` |  | reads text, writes a binary catalogue file |
 | `getopts` |  | the parsing is bytes in, bytes out; as a tool it sets shell variables |

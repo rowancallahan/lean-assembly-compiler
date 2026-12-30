@@ -1,0 +1,99 @@
+-- uses: Text Opts NumOpt Print Say Files Same
+/-! ## What a difference is
+A line goes up to its newline, which is a part of it; only the last one can be without it. So a text is its lines one after the other (`cuts_flat`), and a last line without a newline is not equal to one with it. -/
+abbrev Line := List UInt8
+def cuts : List UInt8 → List Line
+  | [] => []
+  | c :: l => if c = 10 then [10] :: cuts l else match cuts l with
+    | [] => [[c]]
+    | a :: t => (c :: a) :: t
+/-- a step of a way from one text to another: a line stays, or some lines are taken away and others are put in their place -/
+inductive Step where
+  | keep (l : Line)
+  | swap (gone come : List Line)
+def old : List Step → List Line
+  | [] => []
+  | .keep l :: s => l :: old s
+  | .swap d _ :: s => d ++ old s
+def new : List Step → List Line
+  | [] => []
+  | .keep l :: s => l :: new s
+  | .swap _ a :: s => a ++ new s
+/-- how many lines are taken away or put in -/
+def changes : List Step → Nat
+  | [] => 0
+  | .keep _ :: s => changes s
+  | .swap d a :: s => d.length + a.length + changes s
+def Step.stays : Step → Bool
+  | .keep _ => true
+  | .swap _ _ => false
+/-- there is a line that stays between two changes, and no change is empty -/
+def tidy : List Step → Prop
+  | [] => True
+  | .keep _ :: s => tidy s
+  | .swap d a :: s => (d ≠ [] ∨ a ≠ []) ∧ (s = [] ∨ ∃ l t, s = .keep l :: t) ∧ tidy s
+/-- `s` leads from the text `f` to the text `g`, and no way is shorter, if there is one with at most 2000 changes -/
+structure Way (f g : List UInt8) (s : List Step) : Prop where
+  from' : old s = cuts f
+  to' : new s = cuts g
+  clean : tidy s
+  short : ∀ s', old s' = cuts f → new s' = cuts g → changes s ≤ changes s' ∨ 2000 < changes s'
+/-! ### How it is written -/
+def noNewline : List UInt8 := text "\n\\ No newline at end of file\n"
+def shown (front : List UInt8) (l : Line) : List UInt8 := front ++ l ++ if l.getLast? = some 10 then [] else noNewline
+/-- the `n` lines behind the first `i` ones; the numbers start with 1 -/
+def lineRange (i n : Nat) : List UInt8 := if n ≤ 1 then digits (i + n) else digits (i + 1) ++ [44] ++ digits (i + n)
+/-- The normal form. 97 is `a`, 99 `c`, 100 `d`; `i` and `j` lines have been passed -/
+def normalForm : Nat → Nat → List Step → List UInt8
+  | _, _, [] => []
+  | i, j, .keep _ :: s => normalForm (i + 1) (j + 1) s
+  | i, j, .swap d a :: s => lineRange i d.length ++ [if d = [] then 97 else if a = [] then 100 else 99] ++ lineRange j a.length ++ [10] ++ d.flatMap (shown (text "< ")) ++
+      (if d = [] ∨ a = [] then [] else text "---\n") ++ a.flatMap (shown (text "> ")) ++ normalForm (i + d.length) (j + a.length) s
+theorem dropWhile_le {A : Type} (p : A → Bool) (l : List A) : (l.dropWhile p).length ≤ l.length := by
+  induction l with | nil => exact Nat.le_refl _ | cons a l ih => rw [List.dropWhile_cons]; split; simp; omega; exact Nat.le_refl _
+/-- A unified piece begins with a change; here it is cut off from the rest. It goes on over lines that stay, if there are at most 2 · `c` of them before the next change, and ends with up to `c` of them -/
+def pieceOf (c : Nat) : List Step → List Step × List Step
+  | .swap d a :: s =>
+    let run := s.takeWhile Step.stays
+    let later := s.dropWhile Step.stays
+    if later.isEmpty ∨ 2 * c < run.length then (.swap d a :: s.take (min c run.length), s.drop (min c run.length)) else
+    let p := pieceOf c later
+    (.swap d a :: run ++ p.1, p.2)
+  | s => ([], s)
+termination_by s => s.length
+decreasing_by have := dropWhile_le Step.stays s; simp; omega
+def unifiedRange (i n : Nat) : List UInt8 := if n = 1 then digits (i + 1) else digits (if n = 0 then i else i + 1) ++ [44] ++ digits n
+def Step.written : Step → List UInt8
+  | .keep l => shown [32] l
+  | .swap d a => d.flatMap (shown [45]) ++ a.flatMap (shown [43])
+/-- The unified form with `c` lines around the changes; `n` is at least the number of steps -/
+def unifiedForm (c : Nat) : Nat → Nat → Nat → List Step → List UInt8
+  | 0, _, _, _ => []
+  | n + 1, i, j, s =>
+    let run := s.takeWhile Step.stays
+    let later := s.dropWhile Step.stays
+    if later.isEmpty then [] else
+    let skip := run.length - c
+    let p := run.drop skip ++ (pieceOf c later).1
+    text "@@ -" ++ unifiedRange (i + skip) (old p).length ++ text " +" ++ unifiedRange (j + skip) (new p).length ++ text " @@\n" ++ p.flatMap Step.written ++
+      unifiedForm c n (i + skip + (old p).length) (j + skip + (new p).length) (pieceOf c later).2
+/-! ### The program. The options: 85 `U`, 97 `a`, 100 `d`, 113 `q`, 117 `u` -/
+inductive Form where
+  | quiet
+  | normal
+  | unified (c : Nat)
+/-- the form and the two names; `-a` and `-d` change nothing -/
+def asked (args : List (List UInt8)) : Option (Form × List UInt8 × List UInt8) := match options [97, 100, 113, 117] [85] [] args with
+  | some (l, [p, q]) => match numberOr 3 (valueOf 85 l) with
+    | some c => some (if has 113 l then .quiet else if has 85 l || has 117 l then .unified c else .normal, p, q)
+    | none => none
+  | _ => none
+/-- what is printed for a way `s` -/
+def Form.shows (p q : List UInt8) (s : List Step) : Form → List UInt8
+  | .quiet => text "Files " ++ p ++ text " and " ++ q ++ text " differ\n"
+  | .normal => normalForm 0 0 s
+  | .unified c => text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ unifiedForm c (s.length + 1) 0 0 s
+/-- **What `diff` has to do**: status 2 for wrong arguments, 0 and no output for equal files, else 1, and the output is a shortest way from the first file to the second -/
+def Does (args : List (List UInt8)) (f g : List UInt8) (out : List UInt8) (status : UInt8) : Prop := match asked args with
+  | none => out = [] ∧ status = 2
+  | some (form, p, q) => if f = g then out = [] ∧ status = 0 else status = 1 ∧ ∃ s, Way f g s ∧ out = form.shows p q s

@@ -14,7 +14,7 @@ def one(p):
             t = open(f"{d}/{file}").read(); assert t.count(old) == 1, (p, t.count(old)); open(f"{d}/{file}", "w").write(t.replace(old, new))
         b = subprocess.run([f"{d}/build.sh", f"{d}/out", tool], capture_output=True, text=True); assert b.returncode == 0, (p, b.stdout, b.stderr)
         r = subprocess.run([f"{d}/fuzz.py", f"{d}/out", N, "1", tool], capture_output=True, text=True); assert r.returncode in (0, 1), r.stderr
-        found = "DIFFERENT" in r.stdout; assert found or r.returncode == 0, (r.stdout, r.stderr); return found
+        found = "DIFFERENT" in r.stdout or f"/out/{tool}', " in r.stderr and "TimeoutExpired" in r.stderr; assert found or r.returncode == 0, (r.stdout, r.stderr); return found
 if __name__ == "__main__":
     P += [[t, "", "", ""] for t in sorted({p[0] for p in P})]; bad = 0
     with multiprocessing.Pool(os.cpu_count()) as pool:

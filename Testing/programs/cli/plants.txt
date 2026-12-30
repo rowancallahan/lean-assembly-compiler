@@ -29,3 +29,18 @@ sed | tools/sed.lean | if i1 == e && !(f < len x) then 1 else 0 | if i1 == e the
 sed | tools/sed.lean | if last == 1 && j == e then 0 else 1 | 1
 sed | tools/sed.lean | put (if w == 1 then put o 10 else o) 0 | put o 0
 sed | tools/sed.lean | if k != 0 || q.c == 0 then | if q.c == 0 then
+diff | tools/diff.lean | if k == d then 0 else bget t (o + k) | bget t (o + k)
+diff | tools/diff.lean | if u == 0 then c else if u + 1 < c then c else u + 1 | if u == 0 then c else u + 1
+diff | tools/diff.lean | if d < 2000 then rows | if d < 20 then rows
+diff | tools/diff.lean | && i ≤ bget t (o + k - 1) then | && i < bget t (o + k - 1) then
+diff | tools/diff.lean | k < d && i < bget t (o + k) then | k < d && i ≤ bget t (o + k) then
+diff | tools/diff.lean | if rd x (e - 1) == 10 then o else | if rd x (e - 1) != 0 then o else
+diff | tools/diff.lean | if e ≤ i + 1 then dec 20 x e o else dec 20 x e (put (dec 20 x (i + 1) o) 44) | dec 20 x e (put (dec 20 x (i + 1) o) 44)
+diff | tools/diff.lean | else if j1 == j2 then 100 else 99 | else 99
+diff | tools/diff.lean | || 2 * c < k then | || 2 * c ≤ k then
+diff | tools/diff.lean | j := j2 + least c k | j := j2 + c
+diff | tools/diff.lean | if e == i then i else i + 1 | i + 1
+diff | tools/diff.lean | let k : UInt64 := least c (i1 - i) | let k : UInt64 := i1 - i
+diff | tools/diff.lean | if y.val == 0 then 3 else | if y.val == 0 then 2 else
+diff | tools/diff.lean | if g == a && g == b then put [] 0 | if g == a then put [] 0
+diff | tools/diff.lean | || 1099511627776 < c then put [] 2 | then put [] 2

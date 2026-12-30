@@ -1,7 +1,7 @@
 # Command line tools written for nano
 
-41 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
-[POSIX.md](POSIX.md) goes through the full list of 155: 41 done, 16 in part, 83 need something nano lacks, 15 too big.
+42 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
+[POSIX.md](POSIX.md) goes through the full list of 155: 42 done, 15 in part, 83 need something nano lacks, 15 too big.
 
     ./build.sh OUT              # nano compiles all tools: OUT/cat, OUT/grep, .., and OUT/nanobox (no Lean needed)
     ./fuzz.py OUT 1000          # each against the real program: output bytes and exit status, random inputs
@@ -17,7 +17,7 @@ A tool is made of its own file and the pieces of `lib/` that its header names; i
 ## The tools
 
 **full**: for all arguments, files and stdin (below 4 GiB, up to 255 arguments) the output and the exit status are what `spec` in `proofs/TOOL.lean` says, wrong options too. "Full" is about the options in this table, not about all of the real tool. **partial**: something smaller is proved.
-Each of them equals the real program in the fuzzing (`tsort`: is as right as the real one), except as the last column says. Everything is with `LC_ALL=C`.
+Each of them equals the real program in the fuzzing (`tsort` and `diff`: as right as the real one, often another right answer), except as the last column says. Everything is with `LC_ALL=C`.
 
 | tool | options | theorem | other than the real one |
 |---|---|---|---|
@@ -30,6 +30,7 @@ Each of them equals the real program in the fuzzing (`tsort`: is as right as the
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
 | `dd` | `bs= skip= count=`, `conv=lcase`, `conv=ucase` | full | stdin only, plain numbers up to 1048576, no report on stderr |
+| `diff` | `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
 | `expand` | `-t N` | full | one N up to 4096, no list |
@@ -79,11 +80,18 @@ For all: options come before the operands, `--` ends them; if an option is given
 * 1 MB of text: `s/a/b/` 0.3 s, `s/[a-z]*\/b/<&>/g` 0.9 s, `s/fox/cat/g;s/error/x/;/x/p` 1.3 s. Measured, not proved.
 * **Left out of the fuzzer, because glibc is wrong or alone there:** `echo abba | sed 's;.\(a\|^/\?\|\)\{,2\};X;'` finds nothing (GNU grep does); `^` and `$` match at a newline that `s` has put into the line, but `^` does not when the pattern begins with it; stacked repetitions (`a**`), `\{2\}` at the start, an open `)` or `{` with `-E`.
 
+### `diff`
+* **What is proved** (`diff_correct`; the words in [proofs/DiffSpec.lean](proofs/DiffSpec.lean)): the output is the normal or the unified form of a list of steps, "this line stays" or "these lines go, those come". Its old side is the first file and its new side the second one, byte for byte, also without a newline at the end. No other list has fewer changed lines. The status is 0 exactly for equal files.
+* **More than 2000 changed lines:** the output is still right, but not always shortest (6000 lines with every second one changed: 9910 against 5982). The table has a row for each changed line, 2 million numbers at the end, and that is what a buffer holds.
+* **Other than GNU:** the headers of `-u` have no time of the file; binary files are treated as text (as with `-a`); two files only, no directories, no `-` for stdin; no `-b -i -w -B -c -e -r -y`.
+* **How it is fuzzed:** GNU `patch` makes the second file of our output, there are not more changed lines than with `diff -d`, and where GNU changes the same lines the bytes are equal.
+* 9000 lines with 60 changes 0.02 s, 6000 lines with half of them changed 0.23 s. Measured, not proved.
+
 The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back), `tr1 A B`, `bytesrev`, `glob PATTERN` (exactly the lines with a piece that fits; `*` and `?`).
 
 ## What is proved and what is not
 * The theorems are about the tool's source, read as Lean. No `sorry`, only the three axioms of Lean; `prove.sh` checks both. That nano's compiled code computes the same is the compiler's theorem, which has conditions: enough memory, input up to 1 MiB, output below the buffer's capacity.
-* A spec can be wrong too. So `fuzz.py --spec` runs the spec itself against the real program. `uudecode`, `echo` and `tsort` have no spec that can be run.
+* A spec can be wrong too. So `fuzz.py --spec` runs the spec itself against the real program. `uudecode`, `echo`, `tsort` and `diff` have no spec that can be run.
 * `Testing/trialexport/prove.sh check` ties nano's reading of a text to Lean's `m`. Run by hand on the first nine files on 2026-12-28, not on the tools that came later.
 * `grep`'s theorem has one more condition: as many files as `filesFor` says, a name each, or stdin alone. The launcher finds them with C's getopt; that both agree is only fuzzed.
 * **Not proved:** `cli_x86.c` (it builds the input block from arguments, files and stdin, and gives back output and status) and the run of the compiler itself.
@@ -125,7 +133,7 @@ What tools need from outside, seen in the 155:
 | messages on stderr | none, but all 35 are silent where the real one explains |
 
 ## One program with all tools
-`nanobox` holds the machine code of the 46 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)). As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
+`nanobox` holds the machine code of the 47 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)). As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
 For a theorem two things are missing: a tool gets the block without the program's name, and "the input without its first word" can't be made and passed on (`x.drop k`); and the proofs would have to follow the renaming, for want of namespaces.
 
 ## Ranking: what to add first

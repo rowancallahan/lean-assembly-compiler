@@ -1,0 +1,159 @@
+-- diff [-adqu] [-U N] FILE1 FILE2: how to change FILE1 into FILE2, line by line, with as few changed lines as possible: in the normal form, with -u or -U N in the unified one with 3 or N lines around each change, with -q only that they differ.
+-- lib: Text Args Opts Num Print Say Files Same
+-- stdin: no
+-- args: count
+-- files: 2
+-- names: yes
+-- status: last
+-- the places where the lines i .. e - 1 begin, then e. A line goes up to its newline
+def starts : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
+  | 0, x, i, e, b => b
+  | n + 1, x, i, e, b => if i < e then starts n x (nextLine (lineEnd (len' x) x i e) e) e (bpush b i) else bpush b e
+-- p: the starts of the lines 0 .. a - 1 of the first file, its end, the starts of the lines 0 .. b - 1 of the second one, its end
+def equal (x : List UInt8) (p : Buf) (a i j : UInt64) : UInt64 := same (len' x) x (bget p i) (bget p (i + 1)) (bget p (a + 1 + j)) (bget p (a + 2 + j))
+-- from the lines i and j on: the first i whose line is not equal to its partner
+def slide : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, p, a, b, i, j => i
+  | n + 1, x, p, a, b, i, j => if i < a && j < b then (if equal x p a i j == 1 then slide n x p a b (i + 1) (j + 1) else i) else i
+def least (p q : UInt64) : UInt64 := if p < q then p else q
+-- The table t: row d has the numbers k = 0 .. d. Number k: the first i lines of FILE1 and the first j lines of FILE2, with i + d = j + 2 k, can be made equal by at most d changed lines for all i below this number, and for no others. Row d begins at d (d + 1) / 2.
+-- The number k of row d; o: where row d - 1 begins
+def cell (x : List UInt8) (p t : Buf) (a b o d k : UInt64) : UInt64 :=
+  let u : UInt64 := if k == 0 then 0 else bget t (o + k - 1)
+  let c : UInt64 := if k == d then 0 else bget t (o + k)
+  let g : UInt64 := if u == 0 then c else if u + 1 < c then c else u + 1
+  if g == 0 || a + d < 2 * k || b + 2 * k < d then 0 else
+  let i : UInt64 := least (g - 1) (least a (b + 2 * k - d))
+  slide 1099511627776 x p a b i (i + d - 2 * k) + 1
+-- all rows, up to the one where both files are done; at the latest row 2000. ok is 1 if they are done there
+structure Rows where
+  t : Buf
+  d : UInt64
+  ok : UInt64
+def rows : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Rows
+  | 0, x, p, a, b, o, d, k, t => { t := t, d := d, ok := 0 }
+  | n + 1, x, p, a, b, o, d, k, t =>
+    if k ≤ d then
+      let g : UInt64 := cell x p t a b o d k
+      if a + d == b + 2 * k && g == a + 1 then { t := bpush t g, d := d, ok := 1 } else rows n x p a b o d (k + 1) (bpush t g)
+    else if d < 2000 then rows n x p a b (o + d) (d + 1) 0 t else { t := t, d := d, ok := 0 }
+-- marks: a 1 for each line of FILE1 and then of FILE2; the lines that stay get a 0. From the end i, j back to the start; o: where row d - 1 begins
+def back : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, a, o, d, i, j, f => f
+  | n + 1, t, a, o, d, i, j, f =>
+    if i == 0 && j == 0 then f else
+    let k : UInt64 := (i + d - j) / 2
+    if 0 < d && 0 < j && k < d && i < bget t (o + k) then back n t a (o + 1 - d) (d - 1) i (j - 1) f else
+    if 0 < d && 0 < i && 0 < k && i ≤ bget t (o + k - 1) then back n t a (o + 1 - d) (d - 1) (i - 1) j f else
+    back n t a o d (i - 1) (j - 1) (bset (bset f (i - 1) 0) (a + j - 1) 0)
+def ones : Nat → UInt64 → Buf → Buf
+  | 0, k, f => f
+  | n + 1, k, f => if k == 0 then f else ones n (k - 1) (bpush f 1)
+-- the furthest place in the last row: k and i + 1
+structure Far where
+  k : UInt64
+  g : UInt64
+def furthest : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Far
+  | 0, t, o, d, k, q, g => { k := q, g := g }
+  | n + 1, t, o, d, k, q, g =>
+    if k ≤ d then
+      let u : UInt64 := bget t (o + k)
+      if u != 0 && (g == 0 || g + k < u + q) then furthest n t o d (k + 1) k u else furthest n t o d (k + 1) q g
+    else { k := q, g := g }
+-- behind the lines that stay, from i, j on
+def kept : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, f, a, b, i, j => i
+  | n + 1, f, a, b, i, j => if i < a && j < b && bget f i == 0 && bget f (a + j) == 0 then kept n f a b (i + 1) (j + 1) else i
+-- behind the marked lines, from i on
+def past : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, f, i, e => i
+  | n + 1, f, i, e => if i < e && bget f i == 1 then past n f (i + 1) e else i
+-- the line that begins at bget p i, with the sign c in front and a blank if s is 1
+def oneLine (x : List UInt8) (p : Buf) (c s i : UInt64) (o : List UInt8) : List UInt8 :=
+  let e : UInt64 := bget p (i + 1)
+  let o := put o c
+  let o := copy (len' x) x (bget p i) e (if s == 1 then put o 32 else o)
+  if rd x (e - 1) == 10 then o else say 8 x 0x0a656c69662066 (say 8 x 0x6f20646e65207461 (say 8 x 0x20656e696c77656e (say 8 x 0x206f4e205c0a o)))
+def someLines : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, c, s, i, e, o => o
+  | n + 1, x, p, c, s, i, e, o => if i < e then someLines n x p c s (i + 1) e (oneLine x p c s i o) else o
+-- the lines i .. e - 1 as numbers from 1 on
+def range (x : List UInt8) (i e : UInt64) (o : List UInt8) : List UInt8 := if e ≤ i + 1 then dec 20 x e o else dec 20 x e (put (dec 20 x (i + 1) o) 44)
+def normal : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, f, a, b, i, j, o => o
+  | n + 1, x, p, f, a, b, i, j, o =>
+    let i1 : UInt64 := kept 1099511627776 f a b i j
+    let j1 : UInt64 := j + (i1 - i)
+    let i2 : UInt64 := past 1099511627776 f i1 a
+    let j2 : UInt64 := past 1099511627776 f (a + j1) (a + b) - a
+    if i1 == i2 && j1 == j2 then o else
+    let o := range x i1 i2 o
+    let o := put o (if i1 == i2 then 97 else if j1 == j2 then 100 else 99)
+    let o := put (range x j1 j2 o) 10
+    let o := someLines 1099511627776 x p 60 1 i1 i2 o
+    let o := if i1 == i2 || j1 == j2 then o else say 8 x 0x0a2d2d2d o
+    normal n x p f a b i2 j2 (someLines 1099511627776 x p 62 1 (a + 1 + j1) (a + 1 + j2) o)
+-- where the unified piece ends that has a change at i, j: behind c lines that stay, if the next change is more than 2 c lines away
+structure Spot where
+  i : UInt64
+  j : UInt64
+def pieceEnd : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Spot
+  | 0, f, a, b, c, i, j => { i := i, j := j }
+  | n + 1, f, a, b, c, i, j =>
+    let i2 : UInt64 := past 1099511627776 f i a
+    let j2 : UInt64 := past 1099511627776 f (a + j) (a + b) - a
+    let i3 : UInt64 := kept 1099511627776 f a b i2 j2
+    let k : UInt64 := i3 - i2
+    if i3 == a && j2 + k == b || 2 * c < k then { i := i2 + least c k, j := j2 + least c k } else pieceEnd n f a b c i3 (j2 + k)
+def piece : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, f, a, i, j, e, g, o => o
+  | n + 1, x, p, f, a, i, j, e, g, o =>
+    if i < e && bget f i == 1 then piece n x p f a (i + 1) j e g (oneLine x p 45 0 i o) else
+    if j < g && bget f (a + j) == 1 then piece n x p f a i (j + 1) e g (oneLine x p 43 0 (a + 1 + j) o) else
+    if i < e then piece n x p f a (i + 1) (j + 1) e g (oneLine x p 32 0 i o) else o
+def range2 (x : List UInt8) (i e : UInt64) (o : List UInt8) : List UInt8 :=
+  if e == i + 1 then dec 20 x e o else dec 20 x (e - i) (put (dec 20 x (if e == i then i else i + 1) o) 44)
+def unified : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, f, a, b, c, i, j, o => o
+  | n + 1, x, p, f, a, b, c, i, j, o =>
+    let i1 : UInt64 := kept 1099511627776 f a b i j
+    let j1 : UInt64 := j + (i1 - i)
+    if i1 == a && j1 == b then o else
+    let k : UInt64 := least c (i1 - i)
+    let q := pieceEnd 1099511627776 f a b c i1 j1
+    let e := q.i
+    let g := q.j
+    let o := range2 x (i1 - k) e (say 8 x 0x2d204040 o)
+    let o := range2 x (j1 - k) g (say 8 x 0x2b20 o)
+    unified n x p f a b c e g (piece 1099511627776 x p f a (i1 - k) (j1 - k) e g (say 8 x 0x0a404020 o))
+def m (x : List UInt8) : List UInt8 :=
+  let s : UInt64 := argsEnd x
+  let y := optOf x 0x75716461 0x55 85
+  let r : UInt64 := y.ops
+  if r == 0 || r == s then put [] 2 else
+  let c : UInt64 := if y.val == 0 then 3 else num x y.val
+  let r1 : UInt64 := argEnd (len' x) x r
+  if r1 + 1 == s || 1099511627776 < c then put [] 2 else
+  let r2 : UInt64 := argEnd (len' x) x (r1 + 1)
+  if r2 + 1 != s then put [] 2 else
+  let e : UInt64 := s + 4 + size x s
+  let p := starts (len' x) x (s + 4) e bnew
+  let a : UInt64 := bsize p - 1
+  let p := starts (len' x) x (e + 4) (e + 4 + size x e) p
+  let b : UInt64 := bsize p - a - 2
+  let g := slide 1099511627776 x p a b 0 0
+  if g == a && g == b then put [] 0 else
+  if (optOf x 0x75716461 0x55 113).val != 0 then
+    put (put (say 8 x 0x726566666964 (put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x20646e6120 (copy (len' x) x r r1 (say 8 x 0x2073656c6946 [])))) 32)) 10) 1 else
+  let q := rows 1099511627776 x p a b 0 1 0 (bpush bnew (g + 1))
+  let d := q.d
+  let ok := q.ok
+  let o : UInt64 := d * (d + 1) / 2
+  let h := furthest 65536 q.t o d 0 0 0
+  let i : UInt64 := if ok == 1 then a else h.g - 1
+  let j : UInt64 := if ok == 1 then b else i + d - 2 * h.k
+  let f := back 1099511627776 q.t a (o - d) d i j (ones 1099511627776 (a + b) bnew)
+  if y.val == 0 && (optOf x 0x75716461 0x55 117).val == 0 then put (normal 1099511627776 x p f a b 0 0 []) 1 else
+  let o := put (copy (len' x) x r r1 (say 8 x 0x202d2d2d [])) 10
+  let o := put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x202b2b2b o)) 10
+  put (unified 1099511627776 x p f a b c 0 0 o) 1

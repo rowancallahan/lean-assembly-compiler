@@ -308,6 +308,31 @@ def _():
     t = lambda: gtext(A) if R.random() < .93 else data()
     return a, ends([t() for _ in range(R.choice([0, 0, 0, 1, 2, 3]))]), t()
 
+# diff. Which of several shortest scripts comes out is not fixed. So: GNU patch must make the second file of our output, no line more may be changed than GNU's diff -d changes, the statuses are equal; and where GNU changes the same lines, the bytes are equal
+def near(k):  # two texts, the second made from the first one
+    A = R.choice(["ab", "abc", "abcdefgh"]); a = ["".join(R.choices(A, k=R.choice([0, 1, 1, 1, 2]))) for _ in range(k)] if R.random() < .8 else R.choices(LOG, k=k); b = list(a)
+    for _ in range(R.choice([0, 1, 1, 2, 3, 5, k // 2])):
+        i = R.randint(0, len(b)); j = R.randint(i, min(len(b), i + 4)); r = R.random()
+        b[i:j] = [] if r < .3 else R.choices(a or ["x"], k=R.randint(1, 3)) if r < .6 else ["%d" % R.randint(0, 9)] * R.randint(1, 3) if r < .9 else b[i:j] * 2
+    return [("\n".join(l) + "\n" * (len(l) > 0 and R.random() < .8)).encode() for l in (a, b)]
+def changed(t):  # the changed lines of a unified output, with their places
+    i = j = 0; c = []
+    for l in t.split(b"\n")[2:]:
+        if m := re.match(rb"@@ -(\d+)(,0)?\S* \+(\d+)(,0)?", l): i, j = int(m[1]) + bool(m[2]), int(m[3]) + bool(m[4]); continue
+        if l[:1] in (b"-", b"+"): c.append((l, i, j))
+        i += l[:1] in (b"-", b" "); j += l[:1] in (b"+", b" ")
+    return c
+def diff_ok(a, fs, me, ref):
+    if me[1] != ref[1] or me[1] == 2 or "-q" in a: return me[1] == ref[1] and (me[1] == 2 or me[0] == ref[0])
+    if me[1] == 0: return me[0] == b"" == ref[0]
+    with tempfile.TemporaryDirectory() as d:
+        o, _ = files(d, [fs[0], b""]); u = b"@@ -" in me[0]; p = subprocess.run(["patch", "-s", "--binary", "-F0", "-u" if u else "-n", o], input=me[0], capture_output=True, env=E)
+        if p.returncode or open(o, "rb").read() != fs[1]: return False
+    if u and changed(me[0]) == changed(ref[0]): return me[0] == ref[0]
+    n = lambda t: sum(l[:1] in (b"-", b"+") if u else l[:2] in (b"< ", b"> ") for l in t.split(b"\n")[2 * u:]); return n(me[0]) == n(ref[0]) or n(me[0]) >= n(ref[0]) > 2000  # from 2000 changed lines on ours is right, but need not be shortest
+@tool("diff", lambda a, f: ["diff", "-ad"] + sum((["--label", n] for n in f if not {"-q"} & set(a) and any(l[:2] in ("-u", "-U") for l in a)), []) + a + f)
+def _(): return bad(R.choice([[], [], ["-u"], ["-u"], val("-U", R.choice(["0", "1", "2", "5", "x"])), ["-q"], ["-ad"]])), near(R.choice([0, 1, 3, 6, 12, 40, 200])) if R.random() < .8 else two(), b""
+
 def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
     if me[1]: return me == (b"", 1) and ref[1] == 1
@@ -343,7 +368,7 @@ def one_tool(t):
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
-            assert CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            assert diff_ok(a, fs, me, ref) if t == "diff" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
