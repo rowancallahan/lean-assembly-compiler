@@ -36,7 +36,7 @@ theorem by_bytes {k : Nat} {f : Nat → UInt8} {b : List UInt8} (l : b.length = 
   apply List.ext_getElem (by simp [l]); intro j h1 h2; simp at h1; simp [h j h1, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
 theorem at_byte {x l : List UInt8} {p : UInt64} (h : At x p.toNat l) (hx : x.length < 2 ^ 42) (i : UInt64) (hi : i.toNat < l.length) : (rd x (p + i)).toUInt8 = l.getD i.toNat 0 := by
   rw [Fat.At.byte h hx i hi]; simp
-theorem copy_eq {x l : List UInt8} (hx : x.length < 2 ^ 42) (n : Nat) : ∀ (p e : UInt64) (l o : List UInt8), At x p.toNat l → e.toNat = p.toNat + l.length → l.length ≤ n → Change.copy n x p e o = o ++ l := by
+theorem copy_eq {x : List UInt8} (hx : x.length < 2 ^ 42) (n : Nat) : ∀ (p e : UInt64) (l o : List UInt8), At x p.toNat l → e.toNat = p.toNat + l.length → l.length ≤ n → Change.copy n x p e o = o ++ l := by
   induction n with
   | zero =>
     intro p e l o a b c; have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
