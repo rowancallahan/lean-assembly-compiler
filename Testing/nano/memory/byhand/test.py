@@ -2,7 +2,7 @@
 """test.py DIR: the compiler with routines written by hand (Nano/Main/ByHand.lean, Testing/notes/MEMORY_INTERFACE.md).  DIR has B2.bin.
 1. with the empty table the bytes are B2.bin's;  2. with routines the values are those without them, and those of this file, on x86-64 (native), ARM (qemu) and RISC-V (nanorun);
    the x86-64 code: nano's translator `C.e125` on the RISC-V bytes, as `codeWith C.e125` does it (Testing/x86/X86K/XByHand.lean); for the empty table it is the code of nano's x86-64 compiler;
-3. a list that gets full stops both alike;  4. 100,000 rounds of a routine that takes and gives back a block;  5. every refusal, with its reason;
+3. a list grows alike in both, to 4 million numbers, and both stop with -1 when the memory is full;  4. 100,000 rounds of a routine that takes and gives back a block;  5. every refusal, with its reason;
 6. the parser's run that Nano/Tests/ByHand/Applies assumes."""
 import os, platform, random, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -68,11 +68,11 @@ for x in ins:
         if target == 'rv': n0 += a[2]; n1 += b[2]
 print(f'byhand: swap01, dot2 and app give the values of the program without them on {len(ins)} inputs, x86-64, ARM and RISC-V; {n0} -> {n1} instructions')
 # 3
-for k, stop in ((0, 0), (3, 0), (21, 0), (22, -2), (30, -2)):
-    for target in ('rv', 'arm', 'x86'):
+for k, stop, on in ((0, 0, ('rv', 'arm', 'x86')), (3, 0, ('rv', 'arm', 'x86')), (18, 0, ('rv', 'arm', 'x86')), (22, 0, ('rv', 'x86')), (30, -1, ('x86',))):
+    for target in on:
         a = run(f'full.none.{target}', bytes([k, 9]), target); b = run(f'full.hand.{target}', bytes([k, 9]), target)
         assert a[:2] == b[:2] and a[0] == stop, (target, k, a, b)
-print('byhand: a list that gets full stops the routine as it stops the def')
+print('byhand: the list of the routine grows as that of the def does, and the end of the memory stops both')
 # 4
 def rounds(i, r):
     for _ in range(100000): r = (r + i * 3 + r * i) % 2**64; i = (i + 1) % 2**64

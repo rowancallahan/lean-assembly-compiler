@@ -10,7 +10,7 @@
 #   cross 3-host matrix: RISC-V / rv2arm / native builds of both compilers agree on 14 sources (native_arm/cross_native.sh)
 #   subset  Testing/scripts/subset_check.sh, when present (else SKIP)
 #   size  B2.bin: WARNING above 900,000 bytes, FAIL above 1,048,000 (owner, 2026-12-29)
-#   ast   code-size budget (no FAIL): compiled code is one output buffer of κ = 2^21 bytes; WARNING above 90% (C, self_A)
+#   ast   code-size budget (no FAIL): compiled code against 2^21 bytes, the size x86-64 code was once limited to; WARNING above 90% (C, self_A)
 # Needs: Lean (elan, toolchain of this checkout), leanc, python3, riscv64-linux-gnu-gcc, aarch64-linux-gnu-gcc,
 # qemu-riscv64, qemu-aarch64. Generators run through Testing/scripts/lean_run.sh (lake env, or the import closure).
 set -uo pipefail
@@ -56,10 +56,10 @@ s_size() {
   [ "$c" -le 1048000 ] || { echo "B2.bin has $c bytes, more than 1,048,000: at 1,048,576 the jumps no longer reach and the translators no longer read it all"; exit 1; }
   if [ "$c" -gt 900000 ]; then echo "WARNING: B2.bin has $c bytes, more than 900,000; the wall is 1,048,576 (reach of the jumps, the translators' input)"; else echo "B2.bin $c bytes, warning above 900,000, no more than 1,048,000"; fi
 }
-s_ast() {  # code-size budget: a compiler's output (List UInt8) is one buffer, one word per byte, capacity κ = 2^21
+s_ast() {  # code-size budget: 2^21 bytes, once the longest list, is kept as a warning only: lists grow now
   local k=2097152 c a; c=$(stat -c%s $V/B2.bin); a=$("$W/fp/B1" < $N/self_A_input.txt | wc -c)
-  [ $((10 * a)) -le $((9 * k)) ] && [ $((10 * c)) -le $((9 * k)) ] || echo "WARNING: compiled code above 90% of κ = $k bytes"
-  echo "code bytes: C (B2.bin) $c, self_A $a, limit κ = $k"
+  [ $((10 * a)) -le $((9 * k)) ] && [ $((10 * c)) -le $((9 * k)) ] || echo "WARNING: compiled code above 90% of $k bytes"
+  echo "code bytes: C (B2.bin) $c, self_A $a, budget $k"
 }
 s_cross() { $N/cross_native.sh "$W/na"; }
 s_subset() {

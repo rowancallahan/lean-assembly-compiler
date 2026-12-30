@@ -29,6 +29,8 @@ A value of a new name that is itself a pair of one, `len o` of a built list, get
 | instructions | 2,433 M | 2,467 M |
 | size of the result | 726,840 | 675,472 |
 
+Lists grow: `Testing/nano/memory/grow/` (`test.py WORKDIR`, `planted.py WORKDIR`), `Testing/notes/GROWING_LISTS.md`.
+
 The allocator's proof: `Nano/Run/Alloc.lean`, `Nano/SelfHost/Bridge/AllocOk.lean`; its machine code: `Nano/Run/AllocRun.lean`, `Nano/Run/AllocEV.lean`.
 
 ## Cost, and one saving that was measured and dropped

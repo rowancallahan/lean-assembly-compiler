@@ -92,34 +92,6 @@ theorem bufInfo_top {H : Hp} {a l c : UInt64} (h : bufInfo hb H a = some (l, c))
     hb ≤ a.toNat ∧ l.toNat ≤ c.toNat ∧ a.toNat + 16 + 8 * c.toNat ≤ H.top := by
   obtain ⟨h1, -, -, h4, h5⟩ := bufInfo_spec h; exact ⟨h1, h4, h5⟩
 
-theorem bpush_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim2 δ hb .b .w .b (bpushFF hb) (bpushFF (hb + δ)) := by
-  intro a a' v v' sp sp' H H' ha hv hH hB hS
-  simp only [WR] at ha hv; subst hv
-  unfold bpushFF
-  rw [bufInfo_sh hδ8 hH ha]
-  cases hbi : bufInfo hb H a with
-  | none => exact rfl
-  | some lc =>
-    obtain ⟨l, c⟩ := lc
-    obtain ⟨b1, b2, b3⟩ := bufInfo_top hbi
-    simp only
-    split
-    · rename_i hlt
-      refine ofO_out _ ?_
-      simp only [bpushF, hbi, Option.bind_some]
-      rw [bufInfo_sh hδ8 hH ha, hbi]; simp only [Option.bind_some]
-      have hB0 := hB; unfold Bnd at hB0
-      rw [ite_eq_left ⟨hlt, by omega⟩, ite_eq_left ⟨hlt, by rw [ha]; omega⟩]
-      refine .inr ⟨_, _, _, _, rfl, rfl, ha, ⟨hH.1, fun x hx => ?_⟩, hB, Nat.le_refl _⟩
-      simp only [ha]
-      by_cases e1 : x = a.toNat
-      · rw [ite_eq_left (by omega), ite_eq_left e1]
-      · rw [ite_eq_right (by omega), ite_eq_right e1]
-        by_cases e2 : x = a.toNat + 16 + 8 * l.toNat
-        · rw [ite_eq_left (by omega), ite_eq_left e2]
-        · rw [ite_eq_right (by omega), ite_eq_right e2, hH.2 x hx]
-    · exact rfl
-
 theorem bset_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim3 δ hb .b .w .w .b (fun a b c sp H => ofO .stuck (bsetF hb a b c sp H))
     (fun a b c sp H => ofO .stuck (bsetF (hb + δ) a b c sp H)) := by
   intro a a' i i' v v' sp sp' H H' ha hi hv hH hB hS
@@ -243,6 +215,83 @@ theorem giveS_sh {H H' : Hp} {b b' : UInt64} (hH : HR δ hb H H') (hB : Bnd hb H
           simp only [ha, show (x + δ = hb + 8 * i + δ) = (x = hb + 8 * i) from propext (by omega), show (x + δ = b.toNat + δ) = (x = b.toNat) from propext (by omega),
             show b.toNat + δ - (hb + δ) = b.toNat - hb by omega, hH.2 x hx]
   · rw [ite_eq_right hD, ite_eq_right (fun h => hD ((down_sh hH hB).1 h))]; exact .inl ⟨rfl, rfl⟩
+
+/-- the list moves in the same way across the shift -/
+theorem moveS_sh (hδ8 : δ % 8 = 0) {H H' : Hp} {a a' b b' : UInt64} (r c : Nat) (hH : HR δ hb H H') (hB : Bnd hb H) (ha : a'.toNat = a.toNat + δ) (hb' : b'.toNat = b.toNat + δ) :
+    OptR (WR δ .b) δ hb H (moveS hb b r c a H) (moveS (hb + δ) b' r c a' H') := by
+  have hf : FitOk (hb + δ) a'.toNat b'.toNat r c H'.top ↔ FitOk hb a.toNat b.toNat r c H.top := by unfold FitOk; rw [ha, hb', hH.1]; omega
+  have hr : hread (hb + δ) H' b'.toNat = hread hb H b.toNat := by rw [hb', hread_sh hH]
+  unfold moveS; rw [hr]
+  by_cases h : FitOk hb a.toNat b.toNat r c H.top ∧ hread hb H b.toNat = some (UInt64.ofNat r)
+  · rw [ite_eq_left h, ite_eq_left ⟨hf.2 h.1, h.2⟩]
+    have hbb := (hread_lt h.2).1
+    have hC : HR δ hb (copyH a.toNat b.toNat r H) (copyH a'.toNat b'.toNat r H') := ⟨hH.1, fun x hx => by
+      simp only [copyH, ha, hb']
+      by_cases e : x = a.toNat
+      · rw [ite_eq_left (by omega), ite_eq_left e]
+      · rw [ite_eq_right (by omega), ite_eq_right e]
+        by_cases e2 : a.toNat + 16 ≤ x ∧ x < a.toNat + 16 + 8 * r ∧ (x - a.toNat) % 8 = 0
+        · rw [ite_eq_left e2, ite_eq_left (by omega), show x + δ - (a.toNat + δ) + (b.toNat + δ) = x - a.toNat + b.toNat + δ by omega]; exact hH.2 _ (by omega)
+        · rw [ite_eq_right e2, ite_eq_right (by omega)]; exact hH.2 x hx⟩
+    rcases giveS_sh hC (show Bnd hb (copyH a.toNat b.toNat r H) from hB) hb' with ⟨e, e'⟩ | ⟨H1, H1', e, e', h1, h2⟩
+    · rw [e, e']; exact .inl ⟨rfl, rfl⟩
+    · rw [e, e']; exact .inr ⟨a, a', _, _, rfl, rfl, ha, h1, by unfold Bnd at hB ⊢; rw [h2]; exact hB, by rw [h2]; exact Nat.le_refl _⟩
+  · rw [ite_eq_right h, ite_eq_right (fun q => h ⟨hf.1 q.1, q.2⟩)]; exact .inl ⟨rfl, rfl⟩
+
+theorem growF_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) (r : Nat) {b b' : UInt64} {sp sp' : Nat} {H H' : Hp} (hb' : b'.toNat = b.toNat + δ) (hH : HR δ hb H H') (hB : Bnd hb H)
+    (hS : SpR δ H sp sp') : OutR (WR δ .b) δ hb H (growF hb b r sp H) (growF (hb + δ) b' r sp' H') := by
+  unfold growF
+  cases sizeFrom nSizes 0 r with
+  | none => exact rfl
+  | some i =>
+    simp only [ofO, Except.bind]
+    split
+    · have T := take_sh (hb := hb) (RE := fun _ _ => True) (i + 1) hδ (fun _ => 0) (fun _ => 0) sp sp' H H' trivial hH hB hS
+      simp only at T
+      cases h1 : takeF hb (i + 1) sp H with
+      | error f => cases h2 : takeF (hb + δ) (i + 1) sp' H' with
+        | error f' => rw [h1, h2] at T; exact T
+        | ok x => rw [h1, h2] at T; exact T.elim
+      | ok x => cases h2 : takeF (hb + δ) (i + 1) sp' H' with
+        | error f' => rw [h1, h2] at T; exact T.elim
+        | ok x' =>
+          rw [h1, h2] at T; obtain ⟨t1, t2, t3, t4⟩ := T
+          have M := ofO_out .stuck (moveS_sh (b := b) (b' := b') hδ8 r (capOf (i + 1)) t2 t3 t1 hb')
+          simp only
+          cases e1 : moveS hb b r (capOf (i + 1)) x.1 x.2 <;> cases e2 : moveS (hb + δ) b' r (capOf (i + 1)) x'.1 x'.2 <;> rw [e1, e2] at M <;>
+            first | exact M.elim | exact rfl | exact ⟨M.1, M.2.1, M.2.2.1, Nat.le_trans t4 M.2.2.2⟩
+    · exact rfl
+
+/-- a number is written across the shift -/
+theorem putS_sh {H H' : Hp} {a a' : UInt64} (n v : UInt64) (ha : a'.toNat = a.toNat + δ) (hH : HR δ hb H H') : HR δ hb (putS a n v H).2 (putS a' n v H').2 := by
+  refine ⟨hH.1, fun x hx => ?_⟩
+  simp only [putS, ha]
+  by_cases e1 : x = a.toNat
+  · rw [ite_eq_left (by omega), ite_eq_left e1]
+  · rw [ite_eq_right (by omega), ite_eq_right e1]
+    by_cases e2 : x = a.toNat + 16 + 8 * n.toNat
+    · rw [ite_eq_left (by omega), ite_eq_left e2]
+    · rw [ite_eq_right (by omega), ite_eq_right e2, hH.2 x hx]
+
+theorem bpush_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim2 δ hb .b .w .b (bpushFF hb) (bpushFF (hb + δ)) := by
+  intro a a' v v' sp sp' H H' ha hv hH hB hS
+  simp only [WR] at ha hv; subst hv
+  unfold bpushFF
+  rw [bufInfo_sh hδ8 hH ha]
+  cases hbi : bufInfo hb H a with
+  | none => exact rfl
+  | some lc =>
+    simp only [ofO, Except.bind]
+    split
+    · exact ⟨ha, putS_sh _ _ ha hH, hB, Nat.le_refl _⟩
+    split
+    · exact rfl
+    · have G := growF_sh hδ8 hδ lc.2.toNat ha hH hB hS
+      cases e1 : growF hb a lc.2.toNat sp H <;> cases e2 : growF (hb + δ) a' lc.2.toNat sp' H' <;> rw [e1, e2] at G
+      · exact G
+      · exact G.elim
+      · exact G.elim
+      · exact ⟨G.1, putS_sh _ _ G.1 G.2.1, G.2.2.1, G.2.2.2⟩
 
 /-- **`free` across the shift**: links are distances from the heap's start, so both runs write the same words -/
 theorem free_sh (hδ8 : δ % 8 = 0) {RE : Env → Env → Prop} {j : Nat} (hR : ∀ env env', RE env env' → WR δ .b (env j) (env' j)) :

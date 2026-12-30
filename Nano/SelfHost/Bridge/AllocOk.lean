@@ -101,7 +101,7 @@ theorem upd_some {a b : Nat} {x : List UInt64} (h : (upd σ a x b).isSome) : b =
 
 /-- **give**: block `b` was in use; it is free now, every other block in use is as before -/
 theorem give_ok (h : FreeL hb κ H σ L) {b : UInt64} (hσ : (σ b.toNat).isSome) :
-    ∃ H' i, giveS hb b H = some H' ∧ H'.top = H.top ∧ FreeL hb κ H' (rel σ b.toNat) (updL L i (b.toNat :: L i)) := by
+    ∃ H' i, giveS hb b H = some H' ∧ H'.top = H.top ∧ (∀ a, (σ a).isSome → room H' a = room H a) ∧ FreeL hb κ H' (rel σ b.toNat) (updL L i (b.toNat :: L i)) := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 hσ
   have hB := (h.heap.1 _ x hx).2
   simp only [UInt64.ofNat_toNat] at hB
@@ -147,7 +147,7 @@ theorem give_ok (h : FreeL hb κ H σ L) {b : UInt64} (hσ : (σ b.toNat).isSome
       · exact .inl ⟨rfl, q⟩
       · exact .inr q
     · exact .inr ha
-  refine ⟨aheap_frame hsub (Nat.le_refl _) fun a y ha h1 h2 => ?_, hlow, hhi, h.al, ?_, fun a ha => by rw [rU a (hne a ha).2]; exact h.used a (hne a ha).2,
+  refine ⟨rU, aheap_frame hsub (Nat.le_refl _) fun a y ha h1 h2 => ?_, hlow, hhi, h.al, ?_, fun a ha => by rw [rU a (hne a ha).2]; exact h.used a (hne a ha).2,
     fun j hj => ?_, fun a j c ha hj hc => ?_, fun j hj => ?_, fun j k a c hj hk hjk ha hc => ?_⟩
   · obtain ⟨n1, n2⟩ := hne a ha
     have := h.used a n2
@@ -180,7 +180,7 @@ theorem give_ok (h : FreeL hb κ H σ L) {b : UInt64} (hσ : (σ b.toNat).isSome
 
 /-- **a new block at the top**: it was in nobody's use, is empty now, and every block in use is as before -/
 theorem new_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk κ (capOf i)) {a : UInt64} (ht : newS hb i sp H = some (a, H')) :
-    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ FreeL hb κ H' (upd σ a.toNat []) L := by
+    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ (room H' a.toNat = capOf i ∧ ∀ b, (σ b).isSome → room H' b = room H b) ∧ FreeL hb κ H' (upd σ a.toNat []) L := by
   have hlow := h.low; have hhi := h.hi; have hal := h.al
   have hci := capOf_lt hi
   unfold newS at ht; split at ht
@@ -200,7 +200,7 @@ theorem new_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Roo
     have rN := room_of hi m1
     have rU : ∀ a, (σ a).isSome → room H' a = room H a := fun a ha => room_eq (hs _ (by have := h.used a ha; omega))
     have rL : ∀ j a, j < nSizes → a ∈ L j → room H' a = room H a := fun j a hj ha => room_eq (hs _ (by have := h.free hj ha; omega))
-    refine ⟨?_, by omega, by omega, aheap_add (aheap_frame h.heap (by omega) fun a y ha h1 h2 => hs _ (by have := h.used a ha; omega)) (by omega) ⟨_, hr, ?_⟩ fun b hb' => .inl ?_,
+    refine ⟨?_, by omega, by omega, ⟨rN, rU⟩, aheap_add (aheap_frame h.heap (by omega) fun a y ha h1 h2 => hs _ (by have := h.used a ha; omega)) (by omega) ⟨_, hr, ?_⟩ fun b hb' => .inl ?_,
       ⟨hlow.1, hlow.2.1, by omega⟩, by omega, by omega, ?_, fun b hb' => ?_, fun j hj => ?_, fun b j d hb' hj hd => ?_, fun j hj => (h.pw j hj).imp_of_mem fun ha hb q =>
         q.frame (rL j _ hj ha) (rL j _ hj hb), fun j k b d hj hk hjk hb' hd => (h.two j k b d hj hk hjk hb' hd).frame (rL j b hj hb') (rL k d hk hd)⟩
     · cases e : σ (H.top - 8) with
@@ -222,7 +222,7 @@ theorem new_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Roo
 
 /-- **take**: the block was in nobody's use, is empty now, and every block in use is as before -/
 theorem take_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk κ (capOf i)) {a : UInt64} (ht : takeS hb i sp H = some (a, H')) :
-    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ FreeL hb κ H' (upd σ a.toNat []) (updL L i (L i).tail) := by
+    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ (room H' a.toNat = capOf i ∧ ∀ b, (σ b).isSome → room H' b = room H b) ∧ FreeL hb κ H' (upd σ a.toNat []) (updL L i (L i).tail) := by
   have hlow := h.low; have hhi := h.hi; have hal := h.al
   have hci := capOf_lt hi
   have d1 := h.downOk
@@ -272,7 +272,7 @@ theorem take_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Ro
         obtain ⟨q1, q2⟩ := ot j c hj (hl c hc)
         have m1 := h.free hj q1; simp only [ApartB] at q2
         exact ⟨hm _ (by omega) (by omega), hm _ (by omega) (by omega)⟩
-      refine ⟨?_, by omega, by omega, aheap_add (aheap_frame h.heap (by omega) fun x y hx h1 h2 => ?_) (by omega) ⟨_, hr, ?_⟩ fun x hx => (hap x hx).frame (rU x hx) rB,
+      refine ⟨?_, by omega, by omega, ⟨rB.trans kb, rU⟩, aheap_add (aheap_frame h.heap (by omega) fun x y hx h1 h2 => ?_) (by omega) ⟨_, hr, ?_⟩ fun x hx => (hap x hx).frame (rU x hx) rB,
         ⟨hlow.1, hlow.2.1, by omega⟩, by omega, by omega, ?_, fun x hx => ?_, fun j hj => ?_, fun x j c hx hj hc => ?_, fun j hj => ?_, fun j k x c hj hk hjk hx hc => ?_⟩
       · cases e : σ b with
         | none => rfl
@@ -366,9 +366,10 @@ def AHeap (hb κ : Nat) (H : Hp) (σ : AH) : Prop := ∃ L, FreeL hb κ H σ L
 
 /-- a new list's block is one of nano's blocks -/
 def IniOk (κ : Nat) : Prop := RoomOk κ (capOf iniSize)
+theorem IniOk.eq {κ : Nat} (h : IniOk κ) : κ = maxRoom := h.1
 theorem ini_lt : iniSize < nSizes := by decide
 /-- nano's largest list -/
-theorem ini_C : IniOk 2097152 := ⟨rfl, 19, by decide, rfl⟩
+theorem ini_C : IniOk 268435456 := ⟨rfl, 0, by decide, rfl⟩
 
 namespace AHeap
 variable {hb κ : Nat} {H H' : Hp} {σ : AH}
@@ -384,10 +385,10 @@ theorem write (h : AHeap hb κ H σ) {a : UInt64} {x x' : List UInt64} (ha : σ 
 
 theorem take (h : AHeap hb κ H σ) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk κ (capOf i)) {a : UInt64} (ht : takeS hb i sp H = some (a, H')) :
     σ a.toNat = none ∧ AHeap hb κ H' (upd σ a.toNat []) := by
-  obtain ⟨_, h⟩ := h; obtain ⟨h1, -, -, h2⟩ := take_ok h hi hr ht; exact ⟨h1, _, h2⟩
+  obtain ⟨_, h⟩ := h; obtain ⟨h1, -, -, -, h2⟩ := take_ok h hi hr ht; exact ⟨h1, _, h2⟩
 
 theorem give (h : AHeap hb κ H σ) {b : UInt64} (hσ : (σ b.toNat).isSome) : ∃ H', giveS hb b H = some H' ∧ AHeap hb κ H' (rel σ b.toNat) := by
-  obtain ⟨_, h⟩ := h; obtain ⟨H', _, h1, -, h2⟩ := give_ok h hσ; exact ⟨H', h1, _, h2⟩
+  obtain ⟨_, h⟩ := h; obtain ⟨H', _, h1, -, -, h2⟩ := give_ok h hσ; exact ⟨H', h1, _, h2⟩
 
 theorem room (h : AHeap hb κ H σ) {i sp : Nat} (hi : i < nSizes) (h1 : H.top + 8 * (capOf i + 2) + 8 ≤ sp) (h2 : sp < 2 ^ 62) : ∃ r, takeS hb i sp H = some r := by
   obtain ⟨_, h⟩ := h; exact take_room h hi h1 h2
@@ -426,9 +427,9 @@ theorem ex_eval : ((takeS 16 0 4096 (startH 16)).bind fun r => (giveS 16 r.1 (ex
 
 /-- every theorem of the interface used once, on concrete heaps: the block that was given back is the one taken next, it is empty, and the top stays -/
 theorem ex_run : ∃ H1 H3 H4, takeS 16 0 4096 (startH 16) = some (232, H1) ∧ giveS 16 232 (exW 232 H1) = some H3 ∧ takeS 16 0 4096 H3 = some (232, H4) ∧ H4.top = H1.top ∧
-    AHeap 16 4 (exW 232 H1) (upd (upd (fun _ => none) 232 []) 232 [7]) ∧ AHeap 16 4 H4 (upd (rel (upd (upd (fun _ => none) 232 []) 232 [7]) 232) 232 []) := by
-  have hr : RoomOk 4 (capOf 0) := ⟨rfl, 0, by decide, rfl⟩
-  have s0 : AHeap 16 4 (startH 16) (fun _ => none) := AHeap.start (by decide) (by decide) (by decide)
+    AHeap 16 maxRoom (exW 232 H1) (upd (upd (fun _ => none) 232 []) 232 [7]) ∧ AHeap 16 maxRoom H4 (upd (rel (upd (upd (fun _ => none) 232 []) 232 [7]) 232) 232 []) := by
+  have hr : RoomOk maxRoom (capOf 0) := ⟨rfl, 0, by decide, rfl⟩
+  have s0 : AHeap 16 maxRoom (startH 16) (fun _ => none) := AHeap.start (by decide) (by decide) (by decide)
   have E := ex_eval
   obtain ⟨⟨a, H1⟩, t1, E⟩ := Option.bind_eq_some_iff.1 E
   obtain ⟨H3, g, E⟩ := Option.bind_eq_some_iff.1 E
@@ -437,7 +438,7 @@ theorem ex_run : ∃ H1 H3 H4, takeS 16 0 4096 (startH 16) = some (232, H1) ∧ 
   obtain ⟨rfl, tp, m1, rfl, tp4⟩ := E
   obtain ⟨-, f1⟩ := s0.take (by decide) hr t1
   have hrm : NanoMain.room H1 (232 : UInt64).toNat = 4 := by show NanoMain.room H1 232 = 4; simp [NanoMain.room, m1]
-  have f2 : AHeap 16 4 (exW 232 H1) (upd (upd (fun _ => none) 232 []) 232 [7]) := by
+  have f2 : AHeap 16 maxRoom (exW 232 H1) (upd (upd (fun _ => none) 232 []) 232 [7]) := by
     refine f1.write (a := 232) (x := []) (by simp [upd]) ⟨4, hr, by decide, by decide, ?_, by decide, by decide, by decide, rfl, ?_, ?_⟩ rfl ?_
     · show 232 + 16 + 8 * 4 ≤ H1.top; omega
     · exact m1

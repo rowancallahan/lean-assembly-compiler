@@ -1,6 +1,6 @@
 # Lists that grow: the plan
 
-For the owner. Nothing here is built. **M** = measured, **E** = my estimate, **P** = read off a proof or a definition that exists.
+For the owner. Written before anything was built; **what is built, and what it measured, stands at the end.** **M** = measured, **E** = my estimate, **P** = read off a proof or a definition that exists.
 
 A list starts with room for 4 numbers. When it is full, nano takes a block with twice the room, copies the numbers, and gives the old block back. The limit of 2,097,152 numbers per list goes away. What is left is the memory the program was given; if that is not enough, it stops with status −1, as today.
 
@@ -99,3 +99,35 @@ Steps 1 and 6 do not depend on the others. The riskiest is 4: the statement "wit
 2. The new text of `nano_outcome` and `nano_outcome_full` with `call.workLength / 8` in place of `2 ^ 21`.
 3. Is it all right that neighbours are not joined at first, so that a program may stop although enough memory is free in pieces?
 4. Should the headline lose the assumption `NoCap` once step 5 is proved?
+
+## State
+
+**Step 4 is built: lists grow.** Where: `Nano/Run/AllocCode.lean` (`growT`, 47 words in each program), `Grow.lean` (what it does to memory), `GrowRun.lean`, `PushEV.lean` (the code does that), `Nano/SelfHost/Bridge/PushOk.lean`
+(that is the def's push), `TopOk.lean` (for step 5: a list is full only if the heap has 2 GiB). A routine by hand grows its list with `SStarX.grow` (`Nano/Run/HandRules.lean`; example `Nano/Tests/ByHand/App.lean`).
+
+| the compiler compiles the source of dcad9760 (M) | step 2 | step 3 | step 4 |
+|---|--:|--:|--:|
+| instructions, million | 2,788 | 2,789 | 2,800 (+0.4 %) |
+| size of the compiler, bytes | 752,884 | 754,576 | 756,224 |
+| least work memory, MB | 252 | 252 | 24 |
+
+A push that fits costs what it did (12 words, the same instructions). A list that grows pays for the moves, so programs with many short lists are slower; instructions against step 2:
+
+| program | step 3 | step 4 |
+|---|--:|--:|
+| a million pushes to one list | 0 % | +2.7 % |
+| lists given and lent (`given.lean`) | +0.1 % | +8.1 % |
+| frees in every place (`last_use_rd_len.lean`) | +76 % | +9.2 % |
+| two lists, copies, a structure (`places.lean`) | +8 % | +15.6 % |
+| 20,000 lists of 3, 9 or 20 numbers (`rounds.lean`) | +13 % | +25.2 % |
+| the compiler on a program of 1 KB (its tables grow) | +0.1 % | +8.3 % |
+
+A start with 8 or 16 numbers (prototype) brings `rounds` down by 7 or 15 points and `last_use_rd_len` up by 4 or 7, and a list takes 80 or 144 bytes at least, not 48.
+
+Least memory of a program that makes one small list: 360 bytes, before 16,777,544.
+
+**Tests:** `Testing/nano/memory/grow/test.py` (values of Lean on RISC-V, ARM, also with the compiler of `nano_theorem_dm`, and x86-64, every amount of memory, status -2 is an error) and `planted.py` (18 mistakes, each noticed).
+
+**Not everywhere:** the native ARM generator GenArm still has blocks of one size and stops at 2^21 numbers. The `Nat` trial stops by filling a list; it now pushes 2^28 + 1 numbers, so it stops with -1 when the memory is full, and that takes longer.
+
+**The push tests `room >= length + 1`, not `length < room`:** the ARM encoder (`Nano/Run/NatEnc.lean`) has no "branch if less" over a call, so with the second form the compiler of `nano_theorem_dm` refused every program with a push.

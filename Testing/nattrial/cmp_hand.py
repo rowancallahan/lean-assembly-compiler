@@ -1,4 +1,4 @@
-"""NatProg: nanorun against Lean's m on 166 inputs; the product fits below 2^64 or the run must stop with -2"""
+"""NatProg: nanorun against Lean's m on 166 inputs; the product fits below 2^64 or the run must stop with -1 (the list that stops it fills the memory)"""
 import subprocess,random,sys,os
 os.environ['LEAN_PATH']=os.path.dirname(os.path.abspath(__file__))+'/../trialexport/.lake/build/lib/lean'
 sys.path.insert(0,'.'); from run import run
@@ -11,5 +11,5 @@ for i,x in zip(ins,w):
     for b in i: p*=b or 1
     s,n,o=run('NatProg.bin',i)
     if p<2**64: assert s==0 and o==x,(i,s,o,x); ok+=1
-    else: assert s==-2 and o is None,(i,s,o); st+=1
+    else: assert s==-1 and o is None,(i,s,o); st+=1
 print(ok,'equal',st,'stopped')

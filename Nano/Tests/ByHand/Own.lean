@@ -140,7 +140,7 @@ theorem placed : Placed 4 1 code (withBlock run) := by
   -- the return
   have z31 : (s6.x 31).toNat = (s2.x 31).toNat := by rw [rg6 31 (by decide) (by decide) (by decide) (by decide) (by decide), y31]
   have keepR : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 11 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s6.x r = if r = 10 then s.x 1 else s.x r := fun r q1 q5 q6 q7 q11 q14 q15 q30 q31 =>
-    (rg6 r q1 q6 q7 q14 q15).trans ((yr r q5 q6 q7 q11).trans (rg2 r q1 q5 q6 q7 q30 q31))
+    (rg6 r q1 q6 q7 q14 q15).trans ((yr r q5 q6 q7 q11).trans (rg2 r q1 q5 q6 q7 q14 q15 q30 q31))
   have e31 : (UInt64.ofNat ((s.x 31).toNat + 24)).toNat = (s.x 31).toNat + 24 := toNat_ofNat_lt (by omega)
   have x11 : s6.x 11 = x + y := by rw [rg6 11 (by decide) (by decide) (by decide) (by decide) (by decide), y11]
   have x10 : s6.x 10 = s.x 1 := by rw [keepR 10 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; rfl
@@ -185,14 +185,14 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
     simp only [VR] at h0 h1 h2 h3; subst h0 h1 h2 h3
     have ha : NanoMain.upd σ t.toNat [] t.toNat = some [] := by simp [NanoMain.upd]
     have hB := hA.buf ha
-    obtain ⟨H1, e1, B1, t1, v1, m1⟩ := write_free hB (i := 0) (by decide) (a' * c')
-    obtain ⟨H2, e2, B2, t2, v2, m2⟩ := write_free B1 (i := 1) (by decide) (b' * e')
+    have r4 := room_4 hB
+    obtain ⟨H1, e1, B1, t1, v1, m1⟩ := write_free hB (i := 0) ⟨Nat.zero_le _, by omega⟩ (a' * c')
+    obtain ⟨H2, e2, B2, t2, v2, m2⟩ := write_free B1 (i := 1) ⟨Nat.zero_le _, by have := room_4 B1; omega⟩ (b' * e')
     simp only [Nat.mul_zero, Nat.add_zero, Nat.mul_one, Nat.add_assoc] at e1 e2 v1 v2 m1 m2
-    have κ : κC = 2097152 := rfl
-    have q := hB.flat.2.1; have q2 := hB.flat.2.2.2.1
+    obtain ⟨q, -, q2, -⟩ := hB.at.2
     have r1 : hread hb H2 (t.toNat + 16) = some (a' * c') := hread_of (by omega) (by omega) ((m2 _ (by omega)).trans v1)
     have r2 : hread hb H2 (t.toNat + 24) = some (b' * e') := hread_of (by omega) (by omega) v2
-    have hA2 := hA.write ha B2 (by omega) fun y hy => (m2 y fun e => hy (by rw [hB.flat.1]; unfold WrBuf InBuf; omega)).trans (m1 y fun e => hy (by rw [hB.flat.1]; unfold WrBuf InBuf; omega))
+    have hA2 := hA.write ha B2 (by omega) fun y hy => (m2 y fun e => hy (by unfold WrBuf InBuf; omega)).trans (m1 y fun e => hy (by unfold WrBuf InBuf; omega))
     obtain ⟨H3, g, hA3⟩ := hA2.give (b := t) (by simp [NanoMain.upd])
     have tp := hA3.top
     refine ⟨_, _, H3, _, mean inp ms a' b' c' e', by simp only [run, e1, e2, r1, r2, g, Option.bind_some]; rfl, ⟨hA3, tp.1, tp.2, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩

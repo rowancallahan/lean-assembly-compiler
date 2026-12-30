@@ -50,7 +50,7 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 | file in `Nano/Tests/ByHand/` | shows |
 |---|---|
 | `Own.lean`, `dot2` | direct memory management: takes a block, writes two products, reads them, gives it back |
-| `App.lean`, `app` | a loop over two lent lists, which may be the same (`app n bnew a a 0`); a list that gets full stops it as it stops the def |
+| `App.lean`, `app` | a loop over two lent lists, which may be the same (`app n bnew a a 0`); a list that gets full moves to a block twice as large, by the routine every push uses (`growT`, `SStarX.grow`) |
 | `Applies.lean`, `AppliesRv.lean` | one program with `swap01` that frees: it meets every assumption of `with_correct`; the theorem's result for it on the RISC-V model. **Assumed: the parser's run on this text, checked by running** (Lean's kernel cannot do that run) |
 | `Wrong.lean` | three routines with a mistake, each with the theorem that `does` is **false** for it: a write past the end, a use after the block was given back, two names for one block |
 
@@ -58,7 +58,8 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 
     Nano/Run/Alloc            what taking and giving back a block does (takeS, giveS)
     Nano/Run/AllocCode, AllocRun, AllocEV      the machine code does that
-    Nano/SelfHost/Bridge/AllocOk               INTERFACE 1, the allocator
+    Nano/SelfHost/Bridge/AllocOk               INTERFACE 1, the allocator; PushOk: a push
+    Nano/Run/Grow, GrowRun, PushEV             a full list moves; the machine code does that
     Nano/Run/HandCode         the program with routines, `Placed`; Nano/Run/HandRules  the rules for `placed`
     Nano/Main/ByHand          INTERFACE 2, the table
     Nano/Main/ByHandRules     the rules for `does` and `place`
@@ -67,7 +68,8 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 
 * `AHeap.take`: the block was nobody's, now it is an empty list, all others are as before.
 * `AHeap.give`: a list is given back; nobody has it any more, all others are as before.
-* `AHeap.room`: with 8 (κ + 3) bytes between heap and stack there is a block. `AHeap.take_fail`: a refusal means no room, never a broken heap.
+* `AHeap.push` (`PushOk.lean`): a push; a full list moves, its new block was nobody's, the old one is free.
+* `AHeap.room`: with 8 (r + 3) bytes between heap and stack there is a block for r numbers. `AHeap.take_fail`: a refusal means no room, never a broken heap.
 
 **Interface 2, the table** (`ByHand.lean`). The compiler proof uses one theorem, `hand_facts`: if `codeWith` gives code, every routine in it fits its def. From this come `with_correct` and `with_runs`.
 They are Spec's `CompileCorrect` and `CompileRuns`, for every target with a proved translator:

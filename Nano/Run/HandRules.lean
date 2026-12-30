@@ -2,7 +2,7 @@
 `placed_of`, which says what a routine finds when it is called (`Called`) and what it must leave (`Returned`). -/
 import Nano.Run.HandCode
 import Nano.Run.StarRules
-import Nano.Run.AllocEV
+import Nano.Run.PushEV
 namespace Templates
 open CallProbe SimW
 
@@ -158,27 +158,27 @@ theorem takeS_at {κ sp : Nat} {a : UInt64} {H' : Hp} (h : takeS hb κ sp H = so
       cases h3; simp only [UInt64.toNat_ofNat']; omega
     · cases h
 
-/-- **take a block**: `jal ra` to word 25.  Its address `a` is pushed and is in x5; x1, x6, x7 are lost -/
+/-- **take a block for a new list**: `jal ra` to word 25.  Its address `a` is pushed and is in x5; x1, x6, x7, x14, x15 are lost -/
 theorem SStarX.take (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = some (.jal 1 ((25 : Nat) - (pc : Int)))) {a : UInt64} {H' : Hp}
     (ht : takeS hb iniSize (s.x 31).toNat H = some (a, H')) :
     ∃ s', SStarX KL C (pc, s) (pc + 1, s') ∧ Mid KL C hb E0 s' H' ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 ∧ s'.m ((s.x 31).toNat - 8) = a ∧ s'.x 5 = a ∧
-      (∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r) ∧ (∀ y, y < hb ∨ H'.top ≤ y → y ≠ (s.x 31).toNat - 8 → s'.m y = s.m y) ∧
+      (∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r) ∧ (∀ y, y < hb ∨ H'.top ≤ y → y ≠ (s.x 31).toNat - 8 → s'.m y = s.m y) ∧
       s'.b = s.b ∧ s'.ly = s.ly := by
   have e62 := h.s62; have hsp := h.sp; have r4 := h.heap.top8
   have lx : ∀ r, r ≠ 1 → (link s pc).x r = s.x r := fun r hr => link_x s pc hr
   have lm : (link s pc).m = s.m := link_m s pc
   obtain ⟨t1, t2, t3, t4, h8⟩ := takeS_top ht r4 h.cells
-  obtain ⟨s', r, T⟩ := take_HI (KL := KL) (s := link s pc) hR.take (by decide) (by rw [lx 0 (by decide)]; exact h.x0)
+  obtain ⟨s', r, T⟩ := new_HI (KL := KL) (s := link s pc) hR.new (by rw [lx 0 (by decide)]; exact h.x0)
     ⟨by rw [lx 30 (by decide)]; exact h.heap.t5, fun a v h1 h2 h3 => by rw [lm]; exact h.heap.cells a v h1 h2 h3⟩ (by have := h.heap.hb16; omega)
     (by rw [lx 31 (by decide)]; omega) (by rw [lx 31 (by decide)]; exact ht) (by rw [lx 31 (by decide)]; exact fun y h1 h2 h3 => h.cell h1 h2 h3) h.len r4
     (by rw [lx 31 (by decide)]; exact h.sp8) h.cells
-  have sr := call_run (L := 25) hj (h.link _ _ hj) h.base.symm hR.lt h.len r
+  have sr := call_run (L := 25) hj (h.link _ _ hj) h.base.symm (by have := hR.lt; omega) h.len r
   obtain ⟨Hi, sp, top, t0, regs, mem⟩ := T
   rw [lx 31 (by decide)] at sp top mem
   rw [lm] at mem
-  have rg : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r := fun r q1 q5 q6 q7 q30 q31 => (regs r q5 q6 q7 q30 q31).trans (lx r q1)
+  have rg : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r := fun r q1 q5 q6 q7 q14 q15 q30 q31 => (regs r q5 q6 q7 q14 q15 q30 q31).trans (lx r q1)
   have hl := sr.star
-  refine ⟨s', sr, ⟨(rg 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.x0,
+  refine ⟨s', sr, ⟨(rg 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.x0,
     ⟨h.heap.hb16, by have := h.heap.hbTop; omega, by omega, t3, Hi⟩, t4, by have := h.sp8; omega, by omega, h.lo, h.hi, hl.b.trans h.base, fun n off q => by
       rw [show s'.b = s.b from hl.b, St.w_eq (show s'.ly = s.ly from hl.w)]; exact h.link n off q, h.len, by omega⟩, sp, top, t0, rg, mem, hl.b, hl.w⟩
 
@@ -186,7 +186,7 @@ theorem SStarX.take (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = so
 theorem SStarX.take_room {p : Nat} (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = some (.jal 1 ((25 : Nat) - (pc : Int))))
     (ht : takeF hb iniSize (s.x 31).toNat H = .error .room) : ∃ s', SStarX KL C (pc, s) (stubW .room, s') ∧ Stopped hb p s s' := by
   have e62 := h.s62; have hsp := h.sp
-  obtain ⟨s', r, z, -, e28, e29, hm⟩ := room_run (KL := KL) (L := 25) hj hR.take hR.lt (by decide) h.len h.heap h.x0 (fun y h1 h2 h3 => h.cell h1 h2 h3) h.sp8 (by omega) h.cells ht
+  obtain ⟨s', r, z, -, e28, e29, hm⟩ := room_run (KL := KL) (L := 25) hj hR.new h.len h.heap h.x0 (fun y h1 h2 h3 => h.cell h1 h2 h3) (by omega) h.cells ht
   exact ⟨s', r, z, e28, e29, fun a ha => hm a (.inr (by omega)), fun a ha => hm a (.inl ha)⟩
 
 /-- **give a block back**: `jal ra` to word 11, with its address in x5; x1, x6, x7, x14, x15 are lost -/
@@ -208,5 +208,80 @@ theorem SStarX.give (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = so
   refine ⟨s', sr, ⟨(rg 0 (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.x0, ⟨h.heap.hb16, by rw [htp.1]; exact h.heap.hbTop, by rw [htp.1, rg 31 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hsp,
     by rw [htp.1]; exact r4, Hi⟩, htp.2, by rw [rg 31 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h.sp8, by rw [rg 31 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h.sp, h.lo, h.hi, hl.b.trans h.base,
     fun n off q => by rw [show s'.b = s.b from hl.b, St.w_eq (show s'.ly = s.ly from hl.w)]; exact h.link n off q, h.len, by rw [rg 31 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h.s62⟩, rg, mem, hl.b, hl.w⟩
+
+/-- what `growT` finds when a routine calls it at `pc` -/
+theorem growIn {b n r : UInt64} (h : Mid KL C hb E0 s H) (h8 : H.top + 8 ≤ (s.x 31).toNat) (hw : (s.x 31).toNat + 8 ≤ E0) (hB : s.m (s.x 31).toNat = b) (hi : bufInfo hb H b = some (n, r))
+    (hf : ¬ n.toNat < r.toNat) : GrowIn KL C hb (link s pc) H b n r := by
+  have lx : ∀ r, r ≠ 1 → (link s pc).x r = s.x r := fun r hr => link_x s pc hr
+  have := h.s62; have := h.heap.hb16; have := h.sp8
+  exact ⟨by rw [lx 0 (by decide)]; exact h.x0, ⟨by rw [lx 30 (by decide)]; exact h.heap.t5, h.heap.cells⟩, by omega, h.heap.top8, by rw [lx 31 (by decide)]; omega, h.cells,
+    by rw [lx 31 (by decide)]; exact fun y h1 h2 h3 => ⟨by have := h.lo; omega, by have := h.hi; omega, h3⟩, h.len, by rw [lx 31 (by decide)]; exact hB, hi, hf⟩
+
+/-- **move a full list**: `jal ra` to word 53, the list's address on top of the stack.  Then the block `a` is there and in x5, x6 = the word below the stack pointer, x7 = the length;
+x1, x10, x11, x14, x15 are lost, and the word 16 bytes below the stack pointer -/
+theorem SStarX.grow {b n r a : UInt64} {H' : Hp} (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = some (.jal 1 ((53 : Nat) - (pc : Int)))) (h8 : H.top + 8 ≤ (s.x 31).toNat)
+    (hw : (s.x 31).toNat + 8 ≤ E0) (hB : s.m (s.x 31).toNat = b) (hi : bufInfo hb H b = some (n, r)) (hf : ¬ n.toNat < r.toNat) (hr : r.toNat < maxRoom)
+    (hg : growS hb b r.toNat ((s.x 31).toNat - 8) H = some (a, H')) :
+    ∃ s', SStarX KL C (pc, s) (pc + 1, s') ∧ Mid KL C hb E0 s' H' ∧ s'.x 5 = a ∧ s'.x 6 = s.m ((s.x 31).toNat - 8) ∧ s'.x 7 = n + 1 ∧ s'.m (s.x 31).toNat = a ∧
+      (∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 10 → r ≠ 11 → r ≠ 14 → r ≠ 15 → r ≠ 30 → s'.x r = s.x r) ∧
+      (∀ y, y < hb ∨ H'.top ≤ y → y ≠ (s.x 31).toNat → y ≠ (s.x 31).toNat - 16 → s'.m y = s.m y) ∧ s'.b = s.b ∧ s'.ly = s.ly := by
+  have lx : ∀ r, r ≠ 1 → (link s pc).x r = s.x r := fun r hr => link_x s pc hr
+  have e31 : ((link s pc).x 31).toNat = (s.x 31).toNat := by rw [lx 31 (by decide)]
+  obtain ⟨g1, g2, g3⟩ := growS_top hg h.heap.top8 h.cells (bufInfo_al hi)
+  obtain ⟨g4, g5, g6⟩ := growS_fit hg
+  obtain ⟨s', r', G, x7⟩ := grow_HI (KL := KL) (H' := H') (a := a) hR (growIn (pc := pc) h h8 hw hB hi hf) hr (by rw [e31]; exact hg) h.base.symm h.link
+  have sr := call_run (L := 53) hj (h.link _ _ hj) h.base.symm (by have := hR.lt; omega) h.len r'
+  have x6 := G.x6; have gt := G.top; have gm := G.mem
+  rw [e31] at x6 gt gm
+  have rg : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 10 → r ≠ 11 → r ≠ 14 → r ≠ 15 → r ≠ 30 → s'.x r = s.x r := fun r q1 q5 q6 q7 q10 q11 q14 q15 q30 =>
+    (G.regs r q5 q6 q7 q10 q11 q14 q15 q30).trans (lx r q1)
+  have x31 := rg 31 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hl := sr.star
+  have := h.s62
+  exact ⟨s', sr, ⟨(rg 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.x0,
+    ⟨h.heap.hb16, by omega, by rw [x31]; omega, g2, G.hi⟩, g3, by rw [x31]; exact h.sp8, by rw [x31]; exact h.sp, h.lo, h.hi, hl.b.trans h.base, fun n off q => by
+      rw [show s'.b = s.b from hl.b, St.w_eq (show s'.ly = s.ly from hl.w)]; exact h.link n off q, h.len, by rw [x31]; exact h.s62⟩, G.t0, x6, x7, gt, rg, gm, hl.b, hl.w⟩
+
+/-- a list of the largest size: the run ends at the stub for a full list, word 6 -/
+theorem SStarX.grow_full {p : Nat} {b n r : UInt64} (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = some (.jal 1 ((53 : Nat) - (pc : Int)))) (h8 : H.top + 8 ≤ (s.x 31).toNat)
+    (hw : (s.x 31).toNat + 8 ≤ E0) (hB : s.m (s.x 31).toNat = b) (hi : bufInfo hb H b = some (n, r)) (hf : ¬ n.toNat < r.toNat) (hr : maxRoom ≤ r.toNat) :
+    ∃ s', SStarX KL C (pc, s) (stubW .cap, s') ∧ Stopped hb p s s' := by
+  have lx : ∀ r, r ≠ 1 → (link s pc).x r = s.x r := fun r hr => link_x s pc hr
+  obtain ⟨s', r', m', x'⟩ := grow_cap (KL := KL) hR (growIn (pc := pc) h h8 hw hB hi hf) hr
+  have l := hR.lt; have := h.len; have lp := (List.getElem?_eq_some_iff.1 hj).1
+  have j1 : SStarX KL C (pc, s) (53, link s pc) := .head (by simp only [SafeX, hj]; refine ⟨by decide, ?_, ?_, ?_, ?_⟩ <;> omega)
+    (by rw [s_jal hj, wr_put (by decide)]; simp only [link]; congr 2; omega) (.refl _)
+  have rg : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 10 → r ≠ 31 → s'.x r = s.x r := fun r q1 q5 q6 q7 q10 q31 => (x' r q5 q6 q7 q10 q31).trans (lx r q1)
+  exact ⟨s', j1.trans r', (rg 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.x0, rg 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    rg 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), fun a _ => by rw [m']; rfl, fun a _ => by rw [m']; rfl⟩
+
+/-- the state behind `putT` -/
+theorem SStarX.append {a n v : UInt64} (h : Mid KL C hb E0 s H) (hC : At C pc putT) (h5 : s.x 5 = a) (h6 : s.x 6 = v) (h7 : s.x 7 = n + 1)
+    (hF : hb ≤ a.toNat ∧ a.toNat % 8 = 0 ∧ a.toNat + 24 + 8 * n.toNat ≤ H.top) :
+    ∃ s', SStarX KL C (pc, s) (pc + 4, s') ∧ Mid KL C hb E0 s' (putS a n v H).2 ∧ (∀ i, i ≠ 7 → i ≠ 15 → s'.x i = s.x i) ∧ (∀ y, y < hb ∨ H.top ≤ y → s'.m y = s.m y) ∧
+      s'.b = s.b ∧ s'.ly = s.ly := by
+  have t1 := h.heap.top8; have t2 := h.heap.topSp; have := h.s62
+  obtain ⟨s', r, I, rg, hm⟩ := put_run (KL := KL) hC ⟨h.heap.t5, h.heap.cells⟩ h5 h6 h7 (fun y q1 q2 q3 => h.cell q1 (by omega) q3) hF (by omega)
+  have hl := r.star
+  have x31 := rg 31 (by decide) (by decide)
+  exact ⟨s', r, ⟨(rg 0 (by decide) (by decide)).trans h.x0, ⟨h.heap.hb16, h.heap.hbTop, by rw [x31]; exact t2, t1, I⟩, putS_al h.cells hF.2.1, by rw [x31]; exact h.sp8, by rw [x31]; exact h.sp, h.lo, h.hi,
+    hl.b.trans h.base, fun n off q => by rw [show s'.b = s.b from hl.b, St.w_eq (show s'.ly = s.ly from hl.w)]; exact h.link n off q, h.len, by rw [x31]; exact h.s62⟩, rg, hm, hl.b, hl.w⟩
+
+/-- .. and when there is no room for a larger block -/
+theorem SStarX.grow_room {p : Nat} {b n r : UInt64} (h : Mid KL C hb E0 s H) (hR : Routines C) (hj : C[pc]? = some (.jal 1 ((53 : Nat) - (pc : Int)))) (h8 : H.top + 8 ≤ (s.x 31).toNat)
+    (hw : (s.x 31).toNat + 8 ≤ E0) (hB : s.m (s.x 31).toNat = b) (hi : bufInfo hb H b = some (n, r)) (hf : ¬ n.toNat < r.toNat) (hr : r.toNat < maxRoom)
+    (hF : growF hb b r.toNat ((s.x 31).toNat - 8) H = .error .room) : ∃ s', SStarX KL C (pc, s) (stubW .room, s') ∧ Stopped hb p s s' := by
+  have lx : ∀ r, r ≠ 1 → (link s pc).x r = s.x r := fun r hr => link_x s pc hr
+  have e31 : ((link s pc).x 31).toNat = (s.x 31).toNat := by rw [lx 31 (by decide)]
+  obtain ⟨s', r', x', m'⟩ := Templates.grow_room (KL := KL) hR (growIn (pc := pc) h h8 hw hB hi hf) hr (by rw [e31]; exact hF)
+  have l := hR.lt; have := h.len; have lp := (List.getElem?_eq_some_iff.1 hj).1
+  have j1 : SStarX KL C (pc, s) (53, link s pc) := .head (by simp only [SafeX, hj]; refine ⟨by decide, ?_, ?_, ?_, ?_⟩ <;> omega)
+    (by rw [s_jal hj, wr_put (by decide)]; simp only [link]; congr 2; omega) (.refl _)
+  have rg : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 10 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r := fun r q1 q5 q6 q7 q10 q14 q15 q30 q31 =>
+    (x' r q1 q5 q6 q7 q10 q14 q15 q30 q31).trans (lx r q1)
+  rw [e31] at m'
+  exact ⟨s', j1.trans r', (rg 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.x0,
+    rg 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    rg 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), fun a ha => m' a (.inr (by omega)), fun a ha => m' a (.inl ha)⟩
 end
 end Templates

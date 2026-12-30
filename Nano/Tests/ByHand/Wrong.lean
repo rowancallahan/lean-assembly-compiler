@@ -5,9 +5,9 @@ namespace NanoMain.ByHandWrong
 open ParSpec Templates
 
 /-- there is a memory with one list, [5], and no free block -/
-theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ a.toNat = some [5] ∧ (DownOk 16 H ∧ hread 16 H 168 = some 0) ∧ H.top < 2 ^ 25 ∧ a.toNat = 232 := by
-  have κ : κC = 2097152 := rfl
-  have c19 : capOf iniSize = 2097152 := by decide
+theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ a.toNat = some [5] ∧ (DownOk 16 H ∧ hread 16 H 16 = some 0) ∧ H.top < 2 ^ 25 ∧ a.toNat = 232 ∧ room H a.toNat = 4 := by
+  have κ : κC = 268435456 := rfl
+  have c0 : capOf iniSize = 4 := by decide
   have h0 := AHeap.start (hb := 16) (κ := κC) (by decide) (by decide) (by decide)
   have d0 : DownOk 16 (startH 16) := by decide +kernel
   have e0 : hread 16 (startH 16) (16 + 8 * iniSize) = some 0 := by decide +kernel
@@ -16,19 +16,24 @@ theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ
   have hT : takeS 16 iniSize (2 ^ 40) (startH 16) = some (r.1, r.2) := by unfold takeS; rw [ite_eq_left d0, e0, Option.bind_some, ite_eq_left rfl, ht]
   obtain ⟨-, h1⟩ := h0.take ini_lt ini_C hT
   have r1 : r.1.toNat = 232 := by unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; rw [t0]; decide
-  have r2 : r.2.top = 240 + 8 * (κC + 2) := by unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only; omega
-  have m168 : r.2.m 168 = some 0 := by
-    unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only [t0, c19]
+  have r2 : r.2.top = 288 := by unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only; omega
+  have m16 : r.2.m 16 = some 0 := by
+    unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only [t0, c0]
     rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]; decide +kernel
-  have mt : r.2.m (240 + 8 * (κC + 1)) = some (UInt64.ofNat (r.2.top - 16)) := by
-    unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only [t0, c19]
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
+  have mt : r.2.m 280 = some (UInt64.ofNat (r.2.top - 16)) := by
+    unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp [t0, c0]
   have s1 : NanoMain.upd (fun _ => none) r.1.toNat [] r.1.toNat = some [] := by simp [NanoMain.upd]
-  obtain ⟨H2, -, B, t, m⟩ := bpush_at (h1.buf s1) (by decide) 5 0
-  have far : ∀ c, (c < 232 ∨ 240 + 8 * (κC + 1) ≤ c) → H2.m c = r.2.m c := fun c hc => m c (by rw [(h1.buf s1).at.1.all]; unfold WrBuf InBuf; rw [r1]; omega)
-  refine ⟨_, H2, r.1, h1.write s1 B t m, by simp [NanoMain.upd], ⟨?_, ?_⟩, by rw [t]; omega, r1⟩
-  · unfold DownOk; rw [t]; unfold hread; rw [ite_eq_left (by omega), far _ (by omega), show r.2.top - 8 = 240 + 8 * (κC + 1) by omega, mt]
-  · unfold hread; rw [ite_eq_left (by omega), far _ (by omega), m168]
+  have hr : room r.2 r.1.toNat = 4 := by
+    have m8 : r.2.m 240 = some 4 := by
+      unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only [t0, c0]; decide
+    unfold room; rw [r1, m8]; rfl
+  obtain ⟨B, m⟩ := (h1.buf s1).at.2.push (by rw [hr]; decide) 5
+  generalize hH : (putS r.1 (UInt64.ofNat ([] : List UInt64).length) 5 r.2).2 = H2 at B m
+  have t : H2.top = r.2.top := by rw [← hH]; rfl
+  have far : ∀ c, (c < 232 ∨ 280 ≤ c) → H2.m c = r.2.m c := fun c hc => m c (by rw [hr]; unfold WrBuf InBuf; rw [r1]; omega)
+  refine ⟨_, H2, r.1, h1.write s1 ⟨_, (h1.buf s1).at.1, B⟩ t m, by simp [NanoMain.upd], ⟨?_, ?_⟩, by rw [t]; omega, r1, (room_write m).trans hr⟩
+  · unfold DownOk; rw [t]; unfold hread; rw [ite_eq_left (by omega), far _ (by omega), show r.2.top - 8 = 280 by omega, mt]
+  · unfold hread; rw [ite_eq_left (by omega), far _ (by omega), m16]
 
 /-! ## 1. a write past the end
 
@@ -43,7 +48,7 @@ def run1 (hb : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp
 /-- what remains to be proved is `a + 16 + 8 i < H.top` for every i -/
 theorem past_the_end (inp : List UInt8) : ¬ ∀ hb, Does hb [.b, .w] [1, 0] [1] (defMeanX inp κC [] d1) ((noStack run1).run hb) := by
   intro h
-  obtain ⟨σ, H, a, hA, ha, -, ht, ea⟩ := one_list
+  obtain ⟨σ, H, a, hA, ha, -, ht, ea, -⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5], .w 1099511627776] [a, 1099511627776] H hA hA.top.1 hA.top.2 rfl
     ⟨rfl, rfl, fun j x u h1 h2 => by
       match j with
@@ -91,20 +96,20 @@ theorem args1 {σ : AH} {a : UInt64} {l : List UInt64} (ha : σ a.toNat = some l
 /-- what remains to be proved is that the block still holds the list [1]; but its first word, the length, is now the link to the next free block -/
 theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (defMeanX inp κC [] d2) ((noStack run2).run hb) := by
   intro h
-  obtain ⟨σ, H, a, hA, ha, h0, ht, ea⟩ := one_list
+  obtain ⟨σ, H, a, hA, ha, h0, ht, ea, hr⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
-  have κ : κC = 2097152 := rfl
-  have hB := (hA.buf ha).flat.2.2.2.1
-  obtain ⟨-, -, -, -, -, -, -, hR, -⟩ := (hA.buf ha).flat.2
+  have hB := (hA.buf ha).at.2.2.2.1
+  obtain ⟨-, -, -, -, -, -, -, hR, -⟩ := (hA.buf ha).at.2
+  rw [hr] at hB hR
   have hT := hread_lt h0.1
   have e : ∃ H', (noStack run2).run 16 [a] H.top H = .ok ([a], H') ∧ H'.m a.toNat = some 0 := by
     let H1 : Hp := ⟨H.top, fun c => if c = a.toNat + 16 then some 1 else H.m c⟩
     have rd : ∀ c, c ≠ a.toNat + 16 → hread 16 H1 c = hread 16 H c := fun c hc => by simp only [hread, H1, hc, ite_false]
     obtain ⟨H', g1, g2⟩ : ∃ H', giveS 16 a H1 = some H' ∧ H'.m a.toNat = some 0 := by
       have q1 : DownOk 16 H1 := (rd _ (by show H.top - 8 ≠ _; omega)).trans h0.1
-      have q2 : hread 16 H1 (a.toNat + 8) = some (UInt64.ofNat κC) := (rd _ (by omega)).trans (by unfold hread; rw [ite_eq_left (by omega), hR])
-      have q3 : sizeFrom nSizes 0 (UInt64.ofNat κC).toNat = some 19 := by decide +kernel
-      have q4 : hread 16 H1 (16 + 8 * 19) = some 0 := (rd _ (by omega)).trans h0.2
+      have q2 : hread 16 H1 (a.toNat + 8) = some (UInt64.ofNat 4) := (rd _ (by omega)).trans (by unfold hread; rw [ite_eq_left (by omega), hR])
+      have q3 : sizeFrom nSizes 0 (UInt64.ofNat 4).toNat = some 0 := by decide +kernel
+      have q4 : hread 16 H1 (16 + 8 * 0) = some 0 := (rd _ (by omega)).trans h0.2
       refine ⟨_, by unfold giveS; rw [ite_eq_left q1, q2, Option.bind_some, q3, Option.bind_some, q4]; rfl, ?_⟩
       exact (ite_eq_right (by omega)).trans (ite_eq_left rfl)
     refine ⟨H', ?_, g2⟩
@@ -116,7 +121,7 @@ theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (def
   rcases hN H.top with ⟨q, -⟩ | ⟨res, rs, H1, σ', q1, q, L⟩ | ⟨-, q⟩ <;> rw [e] at q <;> cases q
   rw [mean] at q1; cases q1
   have hr := (L.results 0 1 _ _ rfl rfl rfl).1
-  have := (L.heap.buf hr).flat.2.2.2.2.2.2.2.1
+  have := (L.heap.buf hr).at.2.2.2.2.2.2.2.1
   rw [hm] at this; exact absurd this (by decide)
 
 /-! ## 3. two names for one block
@@ -132,7 +137,7 @@ def run3 (_ : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp)
 /-- what remains to be proved is `a ≠ a`: a caller that writes to one of the results must not change the other -/
 theorem two_names (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1, 1] (defMeanX inp κC [] d3) ((noStack run3).run hb) := by
   intro h
-  obtain ⟨σ, H, a, hA, ha, -, -, -⟩ := one_list
+  obtain ⟨σ, H, a, hA, ha, -, -, -, -⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
   have e : (noStack run3).run 16 [a] H.top H = .ok ([a, a], H) := ite_eq_right (Nat.lt_irrefl _)
   have mean : defMeanX inp κC [] d3 [.b [5]] = .ok [.b [5], .b [5]] := by

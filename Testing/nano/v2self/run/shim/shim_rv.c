@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "../accepted.h"
 #include <sys/mman.h>
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 30 };          /* fixed sizes, bytes */
+enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30 };          /* fixed sizes, bytes */
 static unsigned char in[IN + 1];                                                /* +1: detect too long */
 static long work[WORK / 8];                                                      /* 8-aligned, zero */
 

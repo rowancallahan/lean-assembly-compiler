@@ -10,7 +10,7 @@ open CallProbe C GenRef ParSpec
 
 /-- def k of `ds` as the templates read it, `T` = the words where the defs begin -/
 def cxOf (ds : List DefA) (T : Nat → Nat) (k : Nat) : SC :=
-  ⟨(dA ds k).npw, (dA ds k).nslots, 2097152, 0, 0, fun _ => 0, fun _ => dflt, fun n => (dA ds n).npw, fun n => (dA ds n).nres, T, k + 1, (dA ds k).nres⟩
+  ⟨(dA ds k).npw, (dA ds k).nslots, 268435456, 0, 0, fun _ => 0, fun _ => dflt, fun n => (dA ds n).npw, fun n => (dA ds n).nres, T, k + 1, (dA ds k).nres⟩
 def codeOf (ds : List DefA) (T : Nat → Nat) (k : Nat) : List J := defT (cxOf ds T k) (dA ds k).body (T k) (dA ds k).nres
 /-- the words of the defs k .. k + n - 1, the first one at a (the length of a def's code does not depend on `T`) -/
 def wordsFrom (ds : List DefA) : Nat → Nat → Nat → List Nat
@@ -45,11 +45,11 @@ def handJ (ds : List DefA) (E : List (Nat × RCode)) : List J :=
   stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 33) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1)) ++ tailAt (S + 33) E
 
 /-! ## where everything lies -/
-theorem scAt_cx (P : PC) (hκ : P.κ = 2097152) (ds : List DefA) (k : Nat) :
+theorem scAt_cx (P : PC) (hκ : P.κ = 268435456) (ds : List DefA) (k : Nat) :
     scAt P ds k = { ({ cxOf ds P.T k with hb := P.hb, c29 := P.c29, inp := P.inp } : SC) with fs := (scAt P ds k).fs } := by
   simp only [scAt, scW, cxOf, hκ]
 
-theorem code_eq (P : PC) (hκ : P.κ = 2097152) (ds : List DefA) (k : Nat) :
+theorem code_eq (P : PC) (hκ : P.κ = 268435456) (ds : List DefA) (k : Nat) :
     defT (scAt P ds k) (dA ds k).body (P.T k) (dA ds k).nres = codeOf ds P.T k := by
   rw [scAt_cx P hκ, defT_fs]
   simp only [codeOf, defT, tm_hb]
@@ -65,7 +65,7 @@ theorem place_len (ds : List DefA) (T : Nat → Nat) (a : Nat → Option Nat) (k
   have : 0 < (codeOf ds T k).length := List.length_pos_iff.2 (defT_ne _ _ _ _)
   cases a k <;> simp; omega
 
-theorem words_get (ds : List DefA) (P : PC) (hκ : P.κ = 2097152) : ∀ n a k j, j < n → (wordsFrom ds a k n)[j]? = some (a + (defsJ P ds k j).length)
+theorem words_get (ds : List DefA) (P : PC) (hκ : P.κ = 268435456) : ∀ n a k j, j < n → (wordsFrom ds a k n)[j]? = some (a + (defsJ P ds k j).length)
   | 0, _, _, j, h => absurd h (by omega)
   | n + 1, a, k, 0, _ => by simp [wordsFrom, defsJ]
   | n + 1, a, k, j + 1, h => by
@@ -74,13 +74,13 @@ theorem words_get (ds : List DefA) (P : PC) (hκ : P.κ = 2097152) : ∀ n a k j
     simp only [defsJ, List.length_append]
     rw [code_eq P hκ, code_len ds (fun _ => 0) P.T k]; congr 1; omega
 
-theorem places_len (ds : List DefA) (P : PC) (hκ : P.κ = 2097152) (T : Nat → Nat) (a : Nat → Option Nat) : ∀ n k, (placesOf ds T a k n).length = (defsJ P ds k n).length
+theorem places_len (ds : List DefA) (P : PC) (hκ : P.κ = 268435456) (T : Nat → Nat) (a : Nat → Option Nat) : ∀ n k, (placesOf ds T a k n).length = (defsJ P ds k n).length
   | 0, _ => rfl
   | n + 1, k => by
     simp only [placesOf, defsJ, List.length_append, place_len]
     rw [places_len ds P hκ T a n (k + 1), code_eq P hκ, code_len ds T P.T k]
 
-theorem places_at {C : List J} (ds : List DefA) (P : PC) (hκ : P.κ = 2097152) (T : Nat → Nat) (a : Nat → Option Nat) : ∀ n k h, At C h (placesOf ds T a k n) →
+theorem places_at {C : List J} (ds : List DefA) (P : PC) (hκ : P.κ = 268435456) (T : Nat → Nat) (a : Nat → Option Nat) : ∀ n k h, At C h (placesOf ds T a k n) →
     ∀ j, j < n → At C (h + (defsJ P ds k j).length) (placeOf ds T a (k + j))
   | 0, _, _, _, j, hj => absurd hj (by omega)
   | n + 1, k, h, hC, 0, _ => by simpa [defsJ] using hC.left
@@ -156,7 +156,7 @@ section
 open NanoMain
 variable {ds : List DefA} {E : List (Nat × RCode)}
 
-theorem wordAt_get (P : PC) (hκ : P.κ = 2097152) (h18 : stubN + (defsJ P ds 0 ds.length).length < 2 ^ 18) {k : Nat} (hk : k ≤ ds.length) :
+theorem wordAt_get (P : PC) (hκ : P.κ = 268435456) (h18 : stubN + (defsJ P ds 0 ds.length).length < 2 ^ 18) {k : Nat} (hk : k ≤ ds.length) :
     wordAt ds k = stubN + (defsJ P ds 0 k).length := by
   have hle : ∀ m j, (defsJ P ds j m).length ≥ m := fun m j => defsJ_ge P ds j m
   have hmono : ∀ m j i, i ≤ m → (defsJ P ds j i).length ≤ (defsJ P ds j m).length := fun m => by
@@ -184,10 +184,10 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
   obtain ⟨hs, T0, o, hD, hne, -, np, nr, hcl, hopv, hbd, -, hpk⟩ := gen_C c ds hXl h hdb ((s0.x 12).toNat + 16) (s0.x 11) (inpW x)
   rw [hs_len c ds hXl h hdb hD] at *
   have hn : 0 < ds.length := by rw [← hs_len c ds hXl h hdb hD]; exact List.length_pos_iff.2 hne
-  generalize hPd : pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (tabOf ds) ov = P
-  have hκ : P.κ = 2097152 := by rw [← hPd]; rfl
+  generalize hPd : pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (tabOf ds) ov = P
+  have hκ : P.κ = 268435456 := by rw [← hPd]; rfl
   have hT : P.T = wordAt ds := by rw [← hPd]; rfl
-  have hl0 : (defsJ (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0) ds 0 ds.length).length = (defsJ P ds 0 ds.length).length := by
+  have hl0 : (defsJ (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0) ds 0 ds.length).length = (defsJ P ds 0 ds.length).length := by
     rw [← places_len ds _ rfl (fun _ => 0) (fun _ => none), places_len ds P hκ]
   rw [hl0] at hcl
   have hw : ∀ k, k ≤ ds.length → wordAt ds k = stubN + (defsJ P ds 0 k).length := fun k hk => wordAt_get P hκ (by omega) hk
@@ -218,8 +218,8 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
     have := hpk k hk (par_sc hP _ k hk).1
     rw [scAt_cx _ rfl, OkV_fs, wd_fs] at this
     rw [scAt_cx _ hκ, OkV_fs, wd_fs]
-    have e1 := OkV_cx (cxOf ds P.T k) (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
-    have e2 := wd_cx (cxOf ds P.T k) (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
+    have e1 := OkV_cx (cxOf ds P.T k) (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
+    have e2 := wd_cx (cxOf ds P.T k) (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
     have e3 := OkV_cx (cxOf ds P.T k) P.T P.hb P.c29 P.inp (dA ds k).body
     have e4 := wd_cx (cxOf ds P.T k) P.T P.hb P.c29 P.inp (dA ds k).body
     exact ⟨e3 ▸ e1 ▸ this.1, (e4.trans e2.symm).trans this.2⟩

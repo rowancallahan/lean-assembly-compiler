@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""run_cleanstop.py [WORKDIR]: compiled programs that hit the 2^21-word buffer capacity or run out of work memory, run on
+"""run_cleanstop.py [WORKDIR]: compiled programs that run out of work memory, or (code of the native ARM generator GenArm only) hit its 2^21-word buffer capacity, run on
 RISC-V (qemu), AArch64 (qemu) and x86-64 (native; the code is B2's RISC-V code through the J -> x86-64 translator), with
 every byte around the call watched (stop_host.c). UNPROVEN GLUE; the proved statements are Main/CleanStop.lean.
-Checks, on every target: at the capacity the right output; one past it status -2, length 0, nothing outside the work
-block changed (the output block included), kept registers kept; too little work memory: the same with status -1; the
+On RISC-V and x86-64 lists grow: 2^21 + 1 words are no limit, and status -2 is an error everywhere.
+Checks, on ARM: at the capacity the right output; one past it status -2, length 0, nothing outside the work
+block changed (the output block included), kept registers kept; on every target, with too little work memory: the same with status -1; the
 change from -1 to the final status happens once as the work block grows. grp.lean's deepest point is a
 group of leaf operands (Gen's g78: one room check for all of them): its least work memory is GRP bytes, as with a check per word. Then it REPORTS (no check) what happens when
 the output does not fit the output block. Exit 1 (assert) on any difference."""
@@ -13,8 +14,7 @@ V = os.path.join(HERE, '..', '..', 'nano', 'v2self')
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 CAP, BIG = 1 << 21, 256 << 20
-GRP = {'rv': 16777664, 'x86': 16777664, 'arm': 16777448}   # 16777440 when every word was checked and no list was freed (b05e1272); 8 for the head of the free blocks; 216 more for a head
-# for each block size, which the ARM generator (GenArm) does not have
+GRP = {'rv': 480, 'x86': 480, 'arm': 16777448}   # GenArm: one block for a list, 2^21 words
 
 
 def tool(*names):
@@ -65,9 +65,10 @@ def target(t):
         log.append('%-4s %-44s status %3d len %8d outside %d out %d kept %d' % ((t, what) + got))
         assert got[:3] == (status, length, 0) and got[4] == 0 and (out is None or got[3] == out), log[-1]
     want('buf: 2^21 words', call(t, 'buf', le3(CAP)), 0, 3)
-    want('buf: 2^21 + 1 words (capacity)', call(t, 'buf', le3(CAP + 1)), -2, 0, 0)
+    full = t == 'arm'   # GenArm's lists do not grow
+    want('buf: 2^21 + 1 words', call(t, 'buf', le3(CAP + 1)), *((-2, 0, 0) if full else (0, 3)))
     want('out: 2^21 bytes', call(t, 'out', le3(CAP)), 0, CAP)
-    want('out: 2^21 + 1 bytes (capacity)', call(t, 'out', le3(CAP + 1)), -2, 0, 0)
+    want('out: 2^21 + 1 bytes', call(t, 'out', le3(CAP + 1)), *((-2, 0, 0) if full else (0, CAP + 1)))
 
     def least(p, inp, last):                 # least work length (multiple of 8) at which the status is not -1
         lo, hi = 0, BIG
@@ -81,7 +82,7 @@ def target(t):
     assert hi == GRP[t], ('least work memory of a group of leaf operands', t, hi, GRP[t])
     want('grp: work %d' % hi, call(t, 'grp', b'ab', hi), 0, 1)
     want('grp: work %d (no room for the group)' % (hi - 8), call(t, 'grp', b'ab', hi - 8), -1, 0, 0)
-    for p, n, last in (('buf', 5, (0, 3)), ('out', 5, (0, 5)), ('buf', CAP + 1, (-2, 0)), ('out', CAP + 1, (-2, 0))):
+    for p, n, last in (('buf', 5, (0, 3)), ('out', 5, (0, 5)), ('buf', CAP + 1, (-2, 0) if full else (0, 3)), ('out', CAP + 1, (-2, 0) if full else (0, CAP + 1))):
         hi = least(p, le3(n), last)
         want('%s, n = %d: work %d' % (p, n, hi), call(t, p, le3(n), hi), *last)
         for w in (hi - 8, hi - 1, hi // 2, 15, 0):

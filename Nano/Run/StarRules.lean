@@ -19,6 +19,8 @@ variable (s : St) (d a : Nat) (v : UInt64)
 @[simp] theorem poke_ly : (poke s a v).ly = s.ly := rfl
 end
 
+theorem put_put (s : St) (d : Nat) (a b : UInt64) : put (put s d a) d b = put s d b := by
+  simp only [put, St.mk.injEq, and_true]; funext r; simp only [CallProbe.upd]; split <;> rfl
 theorem wr_put {s : St} {d : Nat} {v : UInt64} (h : 0 < d) : CallProbe.wr s d v = put s d v := by unfold CallProbe.wr; rw [ite_eq_right (by omega)]; rfl
 
 /-! ## one rule per instruction: from the rest of the run to the run with this instruction in front -/
@@ -74,6 +76,16 @@ theorem SStarX.bgeu {a b : Nat} {off : Nat} (hC : C[pc]? = some (.bgeu a b off))
     (h1 : (s.x b).toNat ≤ (s.x a).toNat → SStarX KL C (pc + off, s) z) (h2 : (s.x a).toNat < (s.x b).toNat → SStarX KL C (pc + 1, s) z) : SStarX KL C (pc, s) z := by
   have hs : SafeX KL C (pc, s) := by simp only [SafeX, hC]; omega
   by_cases h : (s.x b).toNat ≤ (s.x a).toNat
+  · refine .head hs ?_ (h1 h)
+    simp only [step, hC, h, ite_true]; congr 2
+  · refine .head hs ?_ (h2 (by omega))
+    simp only [step, hC, h, ite_false]
+
+/-- `bltu a b 2`: if a < b, 2 instructions on, else the next one -/
+theorem SStarX.bltu {a b : Nat} (hC : C[pc]? = some (.bltu a b 2)) (hk : a < 32 ∧ b < 32)
+    (h1 : (s.x a).toNat < (s.x b).toNat → SStarX KL C (pc + 2, s) z) (h2 : (s.x b).toNat ≤ (s.x a).toNat → SStarX KL C (pc + 1, s) z) : SStarX KL C (pc, s) z := by
+  have hs : SafeX KL C (pc, s) := by simp only [SafeX, hC]; exact ⟨hk.1, hk.2, trivial⟩
+  by_cases h : (s.x a).toNat < (s.x b).toNat
   · refine .head hs ?_ (h1 h)
     simp only [step, hC, h, ite_true]; congr 2
   · refine .head hs ?_ (h2 (by omega))

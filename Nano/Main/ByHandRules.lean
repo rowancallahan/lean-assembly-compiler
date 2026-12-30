@@ -56,9 +56,6 @@ theorem hput_some {hb : Nat} {H H' : Hp} {a : Nat} {v : UInt64} (h : hput hb H a
   unfold hput at h; split at h
   · rename_i c; cases h; exact ⟨c, rfl⟩
   · cases h
-/-- while every block has the largest room (`RoomOk`): the list and that room -/
-theorem BufAt.flat {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) : room H a.toNat = κ ∧ BufR hb κ H a l :=
-  ⟨h.at.1.all, by have := h.at.2; rwa [h.at.1.all] at this⟩
 /-- the length of a list -/
 theorem read_len {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) : hread hb H a.toNat = some (UInt64.ofNat l.length) ∧ (UInt64.ofNat l.length).toNat = l.length := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := h.at.2
@@ -67,13 +64,17 @@ theorem read_len {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt h
 theorem read_at {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : i < l.length) : hread hb H (a.toNat + 16 + 8 * i) = some l[i] := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.at.2
   exact hread_of (by omega) (by omega) (h9 i hi)
+/-- a write to a list's cells leaves its block's room as it is -/
+theorem room_write {H H' : Hp} {a : UInt64} {r : Nat} (m : ∀ c, ¬ WrBuf r a c → H'.m c = H.m c) : room H' a.toNat = room H a.toNat := by
+  unfold room; rw [m _ fun h => h.2 rfl]
+/-- the smallest block has room for 4 numbers -/
+theorem room_4 {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) : 4 ≤ room H a.toNat := by
+  obtain ⟨-, i, -, e⟩ := h.at.1; rw [e]; exact Nat.mul_le_mul_left 4 (Nat.pow_pos (by decide))
 /-- a new i-th number -/
 theorem write_at {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : i < l.length) (v : UInt64) :
-    ∃ H', hput hb H (a.toNat + 16 + 8 * i) v = some H' ∧ BufAt hb κC H' a (l.set i v) ∧ H'.top = H.top ∧ ∀ c, ¬ WrBuf κC a c → H'.m c = H.m c := by
-  have h0 := h.flat.1
+    ∃ H', hput hb H (a.toNat + 16 + 8 * i) v = some H' ∧ BufAt hb κC H' a (l.set i v) ∧ H'.top = H.top ∧ ∀ c, ¬ WrBuf (room H a.toNat) a c → H'.m c = H.m c := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.at.2
-  rw [h0] at *
-  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨κC, ini_C, h1, h2, h3, h4, by simpa using h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, fun c hc => ?_⟩
+  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨_, h.at.1, h1, h2, h3, h4, by simpa using h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, fun c hc => ?_⟩
   · simp only; rw [ite_eq_right (by omega), List.length_set]; exact h7
   · simp only; rw [ite_eq_right (by omega)]; exact h8
   · simp only [List.length_set] at hj; simp only [List.getElem_set]
@@ -155,13 +156,11 @@ theorem withBlock_place {f : Nat → List UInt64 → UInt64 → Hp → Except Fa
     · exact ⟨F.1, F.2.1, F.2.2.1, Nat.le_trans t4 F.2.2.2⟩
 
 /-- a write into the unused part of a block changes no list -/
-theorem write_free {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : l.length ≤ i ∧ i < κC) (v : UInt64) :
+theorem write_free {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : l.length ≤ i ∧ i < room H a.toNat) (v : UInt64) :
     ∃ H', hput hb H (a.toNat + 16 + 8 * i) v = some H' ∧ BufAt hb κC H' a l ∧ H'.top = H.top ∧ H'.m (a.toNat + 16 + 8 * i) = some v ∧
       ∀ c, c ≠ a.toNat + 16 + 8 * i → H'.m c = H.m c := by
-  have h0 := h.flat.1
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.at.2
-  rw [h0] at *
-  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨κC, ini_C, h1, h2, h3, h4, h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, ite_eq_left rfl, fun c hc => ite_eq_right hc⟩
+  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨_, h.at.1, h1, h2, h3, h4, h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, ite_eq_left rfl, fun c hc => ite_eq_right hc⟩
   · simp only; rw [ite_eq_right (by omega)]; exact h7
   · simp only; rw [ite_eq_right (by omega)]; exact h8
   · simp only; rw [ite_eq_right (by omega)]; exact h9 j hj

@@ -33,5 +33,9 @@ theorem lex661 : lexAll (x661.length + 1) x661 = some w661 := by decide +kernel
 theorem tok661 : tokens w661 = some S661 := by decide +kernel
 theorem nl661 : x661.getLast? = some 10 := by decide +kernel
 theorem chk661 : chkDef (pDef F D661 T661) di661 d661 T662 = true := by decide +kernel
+theorem lex662 : lexAll (x662.length + 1) x662 = some w662 := by decide +kernel
+theorem tok662 : tokens w662 = some S662 := by decide +kernel
+theorem nl662 : x662.getLast? = some 10 := by decide +kernel
+theorem chk662 : chkDef (pDef F D662 T662) di662 d662 T663 = true := by decide +kernel
 
 end SrcGen

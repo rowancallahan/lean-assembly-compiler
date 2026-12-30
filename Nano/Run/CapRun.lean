@@ -1,5 +1,4 @@
-/- Opus box E: the capacity exit as SAFE runs.  `bpush_cap`: BPUSH on a full buffer reaches the cap stub (word 6)
-on safe steps, memory untouched. -/
+/- Opus box E: the exits for a full list and for missing memory as safe runs: the contracts and their rules (the push itself: PushEV). -/
 import Nano.SelfHost.Bridge.SemX
 import Nano.Run.EVSFin
 import Nano.Run.EVSComp
@@ -8,40 +7,6 @@ import Nano.Run.EVSLoop
 import Nano.Run.EVSCall
 namespace Templates
 open CallProbe SimW SafeRun
-
-theorem bpush_cap {K : LayW} {C : List J} {pc : Nat} (s : St) (hC : At C pc (bpushT 6 pc)) (hx0 : s.x 0 = 0)
-    (hsp : (s.x 31).toNat + 16 < 2 ^ 62)
-    (hlen : (s.m ((s.m ((s.x 31).toNat + 8)).toNat + 8)).toNat ≤ (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat)
-    (hb : (s.m ((s.x 31).toNat + 8)).toNat + 16 < 2 ^ 62)
-    (w0 : wok K (s.x 31).toNat) (w1 : wok K ((s.x 31).toNat + 8)) (w2 : wok K (s.m ((s.x 31).toNat + 8)).toNat)
-    (w3 : wok K ((s.m ((s.x 31).toNat + 8)).toNat + 8)) (h6 : 6 < C.length) (hC18 : C.length < 2 ^ 18) :
-    ∃ s', SStarX K C (pc, s) (6, s') ∧ s'.m = s.m ∧ s'.b = s.b ∧ s'.x 0 = 0 ∧
-      ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r := by
-  have hs : ∀ i, i < 12 → C[pc + i]? = (bpushT 6 pc)[i]? := fun i hi => hC i (by simp [bpushT]; omega)
-  have h0 := hs 0 (by omega); have h1 := hs 1 (by omega); have h2 := hs 2 (by omega); have h3 := hs 3 (by omega)
-  have h4 := hs 4 (by omega); have h5 := hs 5 (by omega); have h6' := hs 6 (by omega)
-  simp [bpushT] at h0 h1 h2 h3 h4 h5 h6'
-  have lt := (s.x 31).toNat_lt
-  have hpl : pc + 6 < C.length := (List.getElem?_eq_some_iff.1 h6').1
-  have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
-  have e8 : ea (s.x 31) 8 = (s.x 31).toNat + 8 := by simp [ea]; omega
-  have eb0 : ∀ b : UInt64, ea b 0 = b.toNat := fun b => by simp [ea]
-  have blt := (s.m ((s.x 31).toNat + 8)).toNat_lt
-  have ebuf8 : ea (s.m ((s.x 31).toNat + 8)) 8 = (s.m ((s.x 31).toNat + 8)).toNat + 8 := by simp [ea]; omega
-  have hc : ¬ (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat < (s.m ((s.m ((s.x 31).toNat + 8)).toNat + 8)).toNat := by omega
-  have ej : ((pc : Int) + 1 + 1 + 1 + 1 + 1 + 1 + (6 - (pc + 6 : Nat))).toNat = 6 := by omega
-  have hr : ∃ s', run C 7 (pc, s) = some (6, s') ∧ s'.m = s.m ∧ s'.b = s.b ∧ s'.x 0 = 0 ∧
-      ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r := by
-    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, h6', CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same]
-    refine ⟨_, ⟨by omega, rfl⟩, rfl, rfl, by simp [upd_ne, hx0], fun r r5 r6 r7 r14 r31 => ?_⟩
-    simp [upd, r5, r6, r7, r14, r31]
-  obtain ⟨s', hr, rest⟩ := hr
-  refine ⟨s', (SafeRun.sstar_of_run hr ?_), rest⟩
-  intro j hj c hc'
-  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [CallProbe.run, CallProbe.step, h0, h1, h2, h3, h4, h5, CallProbe.wr, e0, e8, eb0, ebuf8, hc, upd_ne, upd_same] at hc' <;> subst hc' <;>
-    simp [SafeX, h0, h1, h2, h3, h4, h5, h6', e0, e8, eb0, ebuf8, upd_ne, upd_same] <;>
-    first | omega | assumption | exact ⟨by omega, by assumption⟩
 
 /-- the stub word of a failure kind: cap → 6, room (out of memory) → 1 -/
 def stubW : Fail → Nat
@@ -105,10 +70,10 @@ theorem noCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : N
   ⟨fun _ _ _ _ _ _ _ _ _ _ h => absurd h (hn _ _ _), hs⟩
 
 /-- the two-operand closing at the capacity exit -/
-def Fin2Cap (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (q : Nat) (Inv G : St → Prop) (hb E0 : Nat)
+def Fin2Cap (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (q p : Nat) (Inv G : St → Prop) (hb E0 : Nat)
     (F : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)) : Prop :=
   ∀ (s2 : St) (H2 : Hp), Inv s2 → s2.x 0 = 0 → HRel hb s2 H2 → (s2.x 31).toNat + 16 < 2 ^ 63 →
-    StkOK KL hb E0 2 s2 → HAl H2 →
+    StkOK KL hb E0 2 s2 → HAl H2 → (s2.x 31).toNat ≤ (s2.x 8).toNat + 8 * p + 16 →
     F (s2.m ((s2.x 31).toNat + 8)) (s2.m (s2.x 31).toNat) (s2.x 31).toNat H2 = .error fk →
     ∃ s3 : St, SStarX KL C (q, s2) (tg, s3) ∧ G s3 ∧ s3.x 0 = 0
 
@@ -118,45 +83,16 @@ theorem map_ne_cap {α β : Type} {fk : Fail} {x : Except Fail α} (f : α → �
   fun e => h (map_cap e)
 
 
-theorem fin2Cap_ofO {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {q : Nat} {Inv : St → Prop} {G : St → Prop} {hb E0 : Nat}
+theorem fin2Cap_ofO {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {q p : Nat} {Inv : St → Prop} {G : St → Prop} {hb E0 : Nat}
     (hk : fk ≠ .stuck) (F : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)) :
-    Fin2Cap fk tg KL C q Inv G hb E0 (fun a b sp H => ofO .stuck (F a b sp H)) := by
-  intro s2 H2 _ _ _ _ _ _ h
+    Fin2Cap fk tg KL C q p Inv G hb E0 (fun a b sp H => ofO .stuck (F a b sp H)) := by
+  intro s2 H2 _ _ _ _ _ _ _ h
   exact absurd h (ofO_ne_cap hk _)
-
-theorem fin2Cap_bpush {KL : LayW} {C : List J} {q : Nat} {Inv : St → Prop} {G : St → Prop} {hb E0 pI : Nat} (hI : InvOKH hb pI Inv)
-    (hG : ∀ s, Inv s → G s) (hC : At C q (bpushT 6 q)) (h6 : 6 < C.length) (hC18 : C.length < 2 ^ 18)
-    (he : E0 < 2 ^ 62) :
-    Fin2Cap .cap 6 KL C q Inv G hb E0 (bpushFF hb) := by
-  intro s2 H2 I2 z2 hR hl K2 A2 hF
-  simp only [bpushFF] at hF
-  split at hF
-  · simp at hF
-  · rename_i lc hbi
-    split at hF
-    · rename_i hlt
-      cases e : bpushF hb (s2.m ((s2.x 31).toNat + 8)) (s2.m (s2.x 31).toNat) (s2.x 31).toNat H2 <;> simp [e, ofO] at hF
-    · rename_i hlt
-      obtain ⟨len, cp⟩ := lc
-      obtain ⟨hbb, hrl, hrc, hlc, hcap⟩ := bufInfo_spec hbi
-      have ml := hread_mem hR hrl
-      have mc := hread_mem hR hrc
-      have h31 : hb ≤ (s2.x 31).toNat := by have := hR.2.1; have := hR.2.2.1; omega
-      have hbT := (hread_lt hrl).2
-      have htop := hR.2.2.1
-      have kt := K2.top
-      obtain ⟨s3, st3, m3, b3, z3, x3⟩ := bpush_cap (K := KL) s2 hC z2 (by have := K2.top; have := K2.hi; omega)
-        (by rw [ml, mc]; simp at hlt; omega) (by omega)
-        (by simpa using K2.wok h31 (i := 0) (by omega)) (K2.wok h31 (i := 1) (by omega))
-        (hread_wok hR K2 A2 hrl) (hread_wok hR K2 A2 hrc) h6 hC18
-      refine ⟨s3, st3, hG _ <| hI s2 s3 I2 (x3 8 (by decide) (by decide) (by decide) (by decide) (by decide))
-        (x3 28 (by decide) (by decide) (by decide) (by decide) (by decide))
-        (x3 29 (by decide) (by decide) (by decide) (by decide) (by decide)) b3 st3.star.w (fun a _ => by rw [m3]), z3⟩
 
 theorem fin2Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R W : Nat → Prop} {SP : SemWX}
     {F : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)}
     (hP : EVHwS KL C pc lp p nl Inv hb E0 R W 2 (oW SP)) (cP : CapW fk tg KL C pc p nl Inv G hb E0 R SP)
-    (hU : Fin2Cap fk tg KL C (pc + lp) Inv G hb E0 F) :
+    (hU : Fin2Cap fk tg KL C (pc + lp) p Inv G hb E0 F) :
     CapW fk tg KL C pc p nl Inv G hb E0 R (fin2F SP F) where
   stable := fun env env' sp H h => by unfold fin2F; rw [cP.stable env env' sp H h]
   cap := fun s env H I0 z0 F0 O0 R0 L0 A0 hS => by
@@ -179,7 +115,7 @@ theorem fin2Cap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp p nl hb E
       rw [va, vb, p1, show (s.x 31).toNat - 8 * 2 = (s.x 31).toNat - 16 by omega]; exact hF
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
     obtain ⟨s3, st3, I3, z3⟩ := hU s1 H1 I1 z1 R1 (by rw [p1]; have := O0.1; have := O0.2.2; omega)
-      ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.1; have := R1.1; have := R1.2.1; have := R1.2.2.1; rw [p1] at *; omega, L1.a31⟩ A1 hF'
+      ⟨L0.lo, L0.hi, by rw [p1]; have := L0.top; have := O0.1; have := R1.1; have := R1.2.1; have := R1.2.2.1; rw [p1] at *; omega, L1.a31, L1.base⟩ A1 (by rw [p1, e81]; have := O0.1; omega) hF'
     exact ⟨s3, r1.trans st3, I3, z3⟩
 
 /-- a closing that never fails with `cap`: the cap comes from the operands -/

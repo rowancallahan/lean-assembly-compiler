@@ -98,7 +98,6 @@ theorem letF_mo {k w : Nat} {SV SB : SemWX} (hv : ∀ env, MoX (SV env)) (hb : �
 
 /-- prim closings ignore `sp` -/
 def IndX1 (F : UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)) : Prop := ∀ a sp sp' H, F a sp H = F a sp' H
-def IndX2 (F : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)) : Prop := ∀ a b sp sp' H, F a b sp H = F a b sp' H
 def IndX3 (F : UInt64 → UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)) : Prop :=
   ∀ a b c sp sp' H, F a b c sp H = F a b c sp' H
 
@@ -109,11 +108,14 @@ theorem fin1F_mo {SP : SemWX} {F : UInt64 → Nat → Hp → Except Fail (UInt64
   refine bindX (hp env _ _ _ h1 h2) (fun r hr => ?_) h
   split <;> simp only [hF _ (sp' - 8) (sp - 8)]
 theorem fin2F_mo {SP : SemWX} {F : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)} (hp : ∀ env, MoX (SP env))
-    (hF : IndX2 F) (env : Env) : MoX (fin2F SP F env) := by
+    (hF : ∀ a b, MoX (F a b)) (env : Env) : MoX (fin2F SP F env) := by
   intro sp sp' H h1 h2 h
   simp only [fin2F] at h ⊢
   refine bindX (hp env _ _ _ h1 h2) (fun r hr => ?_) h
-  split <;> simp only [hF _ _ (sp' - 16) (sp - 16)]
+  obtain ⟨l, H1⟩ := r
+  match l, hr with
+  | [a, b], hr => exact mapX _ (hF a b _ _ _ (by omega) (by omega)) hr
+  | [], _ | [_], _ | _ :: _ :: _ :: _, _ => rfl
 theorem fin3F_mo {SP : SemWX} {F : UInt64 → UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp)}
     (hp : ∀ env, MoX (SP env)) (hF : IndX3 F) (env : Env) : MoX (fin3F SP F env) := by
   intro sp sp' H h1 h2 h
@@ -169,17 +171,26 @@ theorem loopGoF_mo {p : Nat} {SZ SS : SemTX} (hz : ∀ env, MoX (SZ env)) (hs : 
 theorem loopF_mo {p : Nat} {SZ SS : SemTX} (hz : ∀ env, MoX (SZ env)) (hs : ∀ env, MoX (SS env)) (env : Env) :
     MoX (loopF p SZ SS env) := fun sp sp' H h1 h2 h => loopGoF_mo hz hs _ env sp sp' H h1 h2 h
 
-theorem bpushFF_ind (hb : Nat) : IndX2 (bpushFF hb) := by
-  intro a b sp sp' H; unfold bpushFF; split
+theorem bpushFF_mo (hb : Nat) (a v : UInt64) : MoX (bpushFF hb a v) := by
+  intro sp sp' H h1 h2 h
+  unfold bpushFF at h ⊢
+  refine bindX (fun _ => rfl) (fun lc h => ?_) h
+  split
   · rfl
-  · split
-    · rw [bpushF_ind hb a b sp sp' H]
+  · rename_i c; rw [ite_eq_right c] at h; split
     · rfl
+    · rename_i c2; rw [ite_eq_right c2] at h
+      refine mapX _ (fun h => ?_) h
+      unfold growF at h ⊢
+      refine bindX (fun _ => rfl) (fun i h => ?_) h
+      split
+      · rename_i c3; rw [ite_eq_left c3] at h; exact bindX (takeF_mo hb _ _ _ _ h1 h2) (fun _ _ => rfl) h
+      · rfl
 
-theorem primF2F_ind (K : SC) (pn : Nat) : IndX2 (primF2F K pn) := by
+theorem primF2F_mo (K : SC) (pn : Nat) (a b : UInt64) : MoX (primF2F K pn a b) := by
   unfold primF2F; split
-  · intro a b sp sp' H; simp only [bgetF_ind K.hb a b sp sp' H]
-  · exact bpushFF_ind _
+  · intro sp sp' H _ _ _; simp only [bgetF_ind K.hb a b sp sp' H]
+  · exact bpushFF_mo _ a b
 
 mutual
 /-- **room stability** of the kinded node semantics, given room-stable callees -/
@@ -190,7 +201,7 @@ theorem svF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args
   | .bin op a b, env => by
     simp only [svF]
     exact fin2F_mo (pairF_mo (svF_mo K fsX hfs a) (rightF_mo b (svF_mo K fsX hfs b)))
-      (fun x y sp sp' H => by simp only [aluF2_ind op x y sp sp' H]) env
+      (fun x y sp sp' H _ _ _ => by simp only [aluF2_ind op x y sp sp' H]) env
   | .ite c a b t e, env => by
     simp only [svF]; cases hsig : sigS c a b with
     | some q =>
@@ -215,7 +226,7 @@ theorem svF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args
           · simp only [bsizeF_ind K.hb x sp sp' H]
         · split
           · exact fin3F_mo (svLF_mo K fsX hfs as) (fun x y z sp sp' H => by simp only [bsetF_ind K.hb x y z sp sp' H]) env
-          · exact fin2F_mo (svLF_mo K fsX hfs as) (primF2F_ind K pn) env
+          · exact fin2F_mo (svLF_mo K fsX hfs as) (primF2F_mo K pn) env
   | .loop z s, env => by simp only [svF]; exact loopF_mo (stF_mo K fsX hfs z) (stF_mo K fsX hfs s) env
   | .cont _, env => fun _ _ _ _ _ _ => by simp only [svF]
 theorem stF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args)) :
@@ -753,21 +764,6 @@ theorem prim_args_exc {K : SC} {fsX : Nat → SemDX} {pn : Nat} {as : List ParSp
     · exact exc_bind_of h (fun sp => rfl)
     · exact exc_bind_of h (fun sp => rfl)
 
-/-- a push on a full buffer reports `cap` -/
-theorem bpushFF_cap {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) (hl : κ ≤ l.length)
-    (v : UInt64) (sp : Nat) : bpushFF hb a v sp H = .error .cap := by
-  have h1 := h.at.1.le; have h2 := h.len
-  simp only [bpushFF, bufInfo_at h, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega), toNat_ofNat_lt (show room H a.toNat < 2 ^ 64 by omega)]
-  rw [ite_eq_right (by omega)]
-
-/-- a push below the capacity never fails -/
-theorem bpushFF_ok {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) (hl : l.length < κ)
-    (v : UInt64) (sp : Nat) {f : Fail} : bpushFF hb a v sp H ≠ .error f := by
-  obtain ⟨H2, hp, -⟩ := bpush_at h hl v sp
-  have h1 := h.at.1.full hl; have h2 := h.at.2.2.2.2.2.2.1
-  simp only [bpushFF, bufInfo_at h, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega), toNat_ofNat_lt (show room H a.toNat < 2 ^ 64 by omega)]
-  rw [ite_eq_left h1, hp]; intro e; cases e
-
 /-- a PRIM's cap half on `primSF` -/
 theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsX cx K oc D) (hX : CtxR cx K) (hFM : ∀ i args, Mo (K.fs i args)) (p : Nat) (as : List ParSpec.Nd)
@@ -837,7 +833,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           · rw [hX.κ]; exact h
         exact ⟨0, fun sp' _ _ => by
           simp (config := { decide := true }) only [hu, primF2F, ite_false]
-          rw [bpushFF_cap (bufAt_of hA1 hσ) hge]; rfl⟩
+          rw [hA1.push_cap hσ hge]; rfl⟩
       · rw [el] at hev; exfalso
         have e : va = [] := by have := hk va el; simpa [kOf] using this
         subst e
@@ -881,7 +877,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           · rw [hX.κ]; exact h
         exact ⟨0, fun sp' _ _ => by
           simp (config := { decide := true }) only [hu, primF2F, ite_false]
-          rw [bpushFF_cap (bufAt_of hA1 hσ) hge]; rfl⟩
+          rw [hA1.push_cap hσ hge]; rfl⟩
 
 theorem exc_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsX cx K oc D) (hX : CtxR cx K) (hFM : ∀ i args, Mo (K.fs i args)) (p : Nat) (as : List ParSpec.Nd)

@@ -10,7 +10,7 @@ emits for it, and the side conditions (widths, scoping) the templates need.
 * `wd` (width), `rd` (slots read before written), `wr` (slots written by lets).  `OkV` / `OkT`: NdRun.lean. -/
 import Nano.Run.EVXP
 import Nano.Run.Grp
-import Nano.Run.Alloc
+import Nano.Run.Grow
 import Nano.Parser.ParSpec
 namespace Templates
 open CallProbe ParSpec PushW
@@ -220,7 +220,7 @@ def primLen (K : SC) (pn : Nat) : Nat :=
 
 def primT (K : SC) (pn q : Nat) : List J :=
   if pn = 1 ∨ pn = 3 then lenT 1 q else if pn = 5 then [.jal 1 (((25 : Nat) : Int) - (q : Int))] else if pn = 2 then rdT else if pn = 6 then bsizeT
-  else if pn = 7 then bgetT else if pn = 8 then bsetT else bpushT 6 q
+  else if pn = 7 then bgetT else if pn = 8 then bsetT else bpushT 53 q
 
 /-- the words that a leaf operand pushes, else [] (Gen's g74) -/
 def leafN : Nd → List PW

@@ -65,7 +65,7 @@ def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p 
     ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
     KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
     (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
-    (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
+    (∀ vs H', semAt (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
     ∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧
       ((s0.x 13).toNat + y.length < 2 ^ 64 →
        ((s0.x 13).toNat + y.length ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
@@ -73,7 +73,7 @@ def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p 
        ∃ s3, SimW.SStarX KL C (0, s0) (pr, s3) ∧ C[pr]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
          s3.x 8 = s0.x 8 ∧ s3.x 10 = (if y = [] then 1 else 0) ∧ s3.x 11 = UInt64.ofNat y.length ∧
          (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64))) ∧
-    (∀ fk, fk ≠ .stuck → semAtF (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
+    (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
      ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
        s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)
 
@@ -87,7 +87,7 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
          ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
          KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
          (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
-         (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
+         (∀ vs H', semAt (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
          ∀ (N : UInt64) (bs : Nat → UInt64), H'.m (vs.getD 0 0).toNat = some N →
          (s0.x 12).toNat + 16 ≤ (vs.getD 0 0).toNat → (vs.getD 0 0).toNat + 16 + 8 * N.toNat ≤ H'.top →
          (∀ i, i < N.toNat → H'.m ((vs.getD 0 0).toNat + 16 + 8 * i) = some (bs i)) →
@@ -97,7 +97,7 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
          ∃ s3, SimW.SStarX KL C (0, s0) (S + 32, s3) ∧ C[S + 32]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
            s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
-         (∀ fk, fk ≠ .stuck → semAtF (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
+         (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
          ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
            s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)) :
     MainRuns ov C (S + 32) T p s0 x := by
@@ -144,7 +144,7 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
   obtain ⟨hs, T, o, hD, hne, hg, hc18, hst, hss, h32, hwd, hrun⟩ := gen_runS c p hXl h hdb s0 (NanoMain.inpW x)
     (fun i hi => by rw [hx11'] at hi; exact hxm i hi)
   have hsl := hs_len c p hXl h hdb hD
-  refine ⟨_, stubN + (defsJ (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p 0 hs.length).length + 32, _, T, hg, hc18, hst, ⟨_, hss⟩, h32,
+  refine ⟨_, stubN + (defsJ (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p 0 hs.length).length + 32, _, T, hg, hc18, hst, ⟨_, hss⟩, h32,
     hwd (fun k hk => (par_sc hP _ k (by omega)).1), ?_⟩
   rw [hsl] at hrun ⊢
   obtain ⟨sigs, _, hTy⟩ := hP.ty

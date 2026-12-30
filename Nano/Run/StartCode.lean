@@ -57,35 +57,35 @@ open CallProbe C GenRef
 /-- the start code at word S (main at word w): set-up, call, copy loop, exit -/
 def startJ (S w : Nat) : List J :=
   [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1,
-   .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .jal 1 (((59 : Nat) : Int) - ((S + 11 : Nat) : Int)),
+   .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .jal 1 (((100 : Nat) : Int) - ((S + 11 : Nat) : Int)),
    .jal 1 ((w : Int) - ((S + 12 : Nat) : Int)),
    .ld 5 31 0, .ld 7 5 0, .bne 7 0 4, .addi 10 0 1, .addi 11 0 0, .jal 0 12,
    .addi 11 7 0, .addi 6 5 16, .addi 14 13 0,
    .beq 7 0 7, .ld 15 6 0, .sb 15 14 0, .addi 6 6 8, .addi 14 14 1, .addi 7 7 (-1), .jal 0 (-6),
    .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1]
 
-/-- the words 1 .. of every program: the two exits, `giveT` at word 11, `takeT` at word 25, `initT` at word 59 -/
+/-- the words 1 .. of every program: the two exits, `giveT` at word 11, `headT` and `takeT` at word 25, `growT` at word 53, `initT` at word 100 -/
 def stubT : List J :=
   [.addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
-  giveT ++ takeT 1 25 iniSize ++ initT
+  giveT ++ headT ++ takeT 1 29 ++ growT 53 ++ initT
 
 /-- the stubs (word 0 = the jump to the start code at word S) -/
 def stubJ (S : Nat) : List J := .jal 0 (S : Int) :: stubT
 
-theorem takeT_len : (takeT 1 25 iniSize).length = 34 := by decide +kernel
+theorem takeT_len : (takeT 1 29).length = 24 := by decide +kernel
+theorem growT_len : (growT 53).length = 47 := by decide +kernel
 
-theorem stub_parts {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C ∧ At C 59 initT := by
+theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C := by
   have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
-    .ld 8 12 8, .jalr 0 1] ++ giveT) ++ takeT 1 25 iniSize ++ initT) := h
-  exact ⟨⟨by simpa using h'.left.left.right, by simpa [giveT] using h'.left.right⟩, by simpa [giveT, takeT_len] using h'.right⟩
-
-theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C := (stub_parts h).1
+    .ld 8 12 8, .jalr 0 1] ++ giveT) ++ headT ++ takeT 1 29 ++ growT 53 ++ initT) := h
+  exact ⟨by simpa using h'.left.left.left.left.right, by simpa [giveT, sizeT, headT] using h'.left.left.left.right, by simpa [giveT, headT, sizeT] using h'.left.left.right,
+    by simpa [giveT, headT, sizeT, takeT_len] using h'.left.right, by simpa [giveT, headT, sizeT, takeT_len, growT_len] using h'.right⟩
 
 /-- the word of the first def -/
-def stubN : Nat := 68
+def stubN : Nat := 109
 
 theorem stubJ_len (S : Nat) : (stubJ S).length = stubN := by
-  have : stubT.length = 67 := by decide +kernel
+  have : stubT.length = 108 := by decide +kernel
   rw [stubJ, List.length_cons, this]; rfl
 
 theorem startJ_len (S w : Nat) : (startJ S w).length = 33 := rfl

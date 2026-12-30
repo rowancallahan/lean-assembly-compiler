@@ -98,7 +98,7 @@ theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv 
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩
     rw [SimW.semAt_pcT _ _ _ _ T [] ov, ← oD_semAt]
     show toO (semAtF _ p _ [] _ _) = _
-    rw [show (2097152 : Nat) = κC from rfl, e']; rfl
+    rw [show (268435456 : Nat) = κC from rfl, e']; rfl
   · refine Or.inr (Or.inr ⟨fun T => by rw [SimW.semAtF_pcT _ _ _ _ T [] ov]; exact hc, ?_⟩)
     have hr : RSV ov p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hc
     have := room_lt (by omega) (by omega) (by omega) hr

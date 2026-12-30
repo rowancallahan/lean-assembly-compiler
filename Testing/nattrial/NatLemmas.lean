@@ -195,7 +195,7 @@ theorem trap {as : List X} {a : V} {r : V} (hl : P.lookup "nano_push" = some Lib
     (hs : PEvL P env as [a]) : PEv P env (apps (.c "nano_trap" []) as) r := by
   refine .call hs ht rfl (.prim' (n := "bsize") (as := [_]) (by decide) fun hP vs z hs' _ _ => ?_)
   cases hs' with | cons h _ =>
-  have h (r : V) : _ = r := push_no hl 2097153 [] [a] _ r (.cons .litN (.cons (.prim .nil rfl) .nil)) (by decide) (by decide) hP _ h
+  have h (r : V) : _ = r := push_no hl 268435457 [] [a] _ r (.cons .litN (.cons (.prim .nil rfl) .nil)) (by decide) (by decide) hP _ h
   cases (h (.n 0)).symm.trans (h (.n 1))
 
 /-- the program has the checked operations -/

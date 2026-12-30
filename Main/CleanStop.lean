@@ -5,7 +5,7 @@ enough work memory. The theorems here speak of the others:
 * `nano_stop_capacity`: at the capacity, a clean stop with status −2;
 * `nano_stop_memory`: with too little work memory, a clean stop with status −1;
 * `nano_outcome`: every correctly started run stops cleanly or ends with the output that main denotes;
-* `nano_outcome_full`: the same with an output block of at least 2^21 bytes, where no case is left open.
+* `nano_outcome_full`: the same with an output block of at least an eighth of the work block, where no case is left open.
 `StopsWith`, `EndsWith` and `CompileOutcome` are defined in Nano/Main/CleanStop.lean (a proposal: outside Spec/). `ld` is
 the machine's loader contract. Per target: Main/JointCloseRV.lean, JointCloseDM.lean, JointCloseX86.lean. -/
 import Joint
@@ -75,7 +75,7 @@ theorem nano_stop_memory (machine : Machine) (ld : machine.State → Call → Li
 program such that every correctly started run does one of three things:
 * it has too little work memory, and stops cleanly with status −1;
 * it hits the buffer capacity, and stops cleanly with status −2;
-* there is an output `out` of at most 2^21 bytes that main denotes at the input, and, if `out` fits the output block,
+* there is an output `out` of at most `workLength / 8` bytes (a list has 8 bytes for a number) that main denotes at the input, and, if `out` fits the output block,
   the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`).
 Open case: an `out` longer than the output block. The code is not told the block's length and writes past its end.
 The model, its trust boundary and its uniqueness of outputs are those of `nano_theorem`. -/
@@ -91,7 +91,7 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
         ((call.workLength < memoryNeeded compiled input) ∧
           (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
         ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
-        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ 2 ^ 21) ∧
+        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, EndsWith machine startState call out finishState))) := by
   obtain ⟨hemit, hpre⟩ := h
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
@@ -110,7 +110,7 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
   · have hev : Ev (progOf o) [.l input] mainX (.l out) := eval_emit he hnd hin hdm hmn hmp hmr hs
     exact .inr (.inr ⟨out, denotesMainV_of (hden input out hev) (henc out), hok out hs⟩)
 
-/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** As `nano_outcome`, for an output block of at least 2^21 bytes: every
+/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** As `nano_outcome`, for an output block of at least an eighth of the work block: every
 correctly started run returns to the caller, and either ends with the output that main denotes and status 0 or 1, or
 stops cleanly with status −2 or −1 and no output. No case is left open. -/
 theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
@@ -122,7 +122,7 @@ theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
           (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input) ∧
-          (2 ^ 21 ≤ call.outputLength)) →
+          (call.workLength / 8 ≤ call.outputLength)) →
         ∃ finishState,
           (∃ out : List UInt8, (S.MainDenotes input out) ∧ (EndsWith machine startState call out finishState)) ∨
           (StopsWith machine capStatus startState call finishState) ∨

@@ -51,17 +51,13 @@ def InBuf (r : Nat) (a : UInt64) (x : Nat) : Prop := a.toNat ≤ x ∧ x < a.toN
 /-- the cells of a list that a write may change: all but the word that holds the room -/
 def WrBuf (r : Nat) (a : UInt64) (x : Nat) : Prop := InBuf r a x ∧ x ≠ a.toNat + 8
 
-/-- BPUSH / PUT below capacity: the same address now holds `l ++ [v]`; only the buffer's own cells change -/
+/-- a number is written behind the list: the same block now holds `l ++ [v]`; only the block's own cells change -/
 theorem BufR.push {hb r : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufR hb r H a l) (hl : l.length < r)
-    (v : UInt64) (sp : Nat) : ∃ H', bpushF hb a v sp H = some (a, H') ∧ BufR hb r H' a (l ++ [v]) ∧ H'.top = H.top ∧
-      ∀ x, ¬ WrBuf r a x → H'.m x = H.m x := by
-  have hi := h.info
+    (v : UInt64) : BufR hb r (putS a (UInt64.ofNat l.length) v H).2 a (l ++ [v]) ∧ ∀ x, ¬ WrBuf r a x → (putS a (UInt64.ofNat l.length) v H).2.m x = H.m x := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  have k1 : (UInt64.ofNat r).toNat = r := toNat_ofNat_lt (by omega)
   have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
-  simp only [bpushF, hi, Option.bind_some, k1, k2]
-  rw [ite_eq_left ⟨hl, by omega⟩]
-  refine ⟨_, rfl, ⟨h1, h2, h3, h4, by simp; omega, h6, ?_, ?_, ?_⟩, rfl, ?_⟩
+  simp only [putS, k2]
+  refine ⟨⟨h1, h2, h3, h4, by simp; omega, h6, ?_, ?_, ?_⟩, ?_⟩
   · simp only [ite_true, List.length_append, List.length_singleton]
     congr 1; apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, k2, toNat_ofNat_lt (by omega)]
     simp; omega
@@ -73,7 +69,7 @@ theorem BufR.push {hb r : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufR
     · have hi' : i < l.length := by simp at hi; omega
       rw [ite_eq_right (by omega), h9 i hi', List.getElem_append_left hi']
   · intro x hx; simp only [WrBuf, InBuf] at hx
-    dsimp only; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+    rw [ite_eq_right (by omega), ite_eq_right (by omega)]
 
 /-- BSET: in range ⇒ `l.set i v` at the same address, else unchanged (like `List.set`) -/
 theorem BufR.set {hb r : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufR hb r H a l) (i v : UInt64) (sp : Nat) :
@@ -102,12 +98,13 @@ theorem BufR.set {hb r : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufR 
 /-- the room of the block at `a`: its second word -/
 def room (H : Hp) (a : Nat) : Nat := ((H.m (a + 8)).getD 0).toNat
 
-/-- the rooms that a block may have: that of one of the sizes.  For now all blocks have the largest room `κ`; **only `RoomOk.full` and `RoomOk.all` use this** -/
-def RoomOk (κ r : Nat) : Prop := r = κ ∧ ∃ i, i < nSizes ∧ r = capOf i
-theorem RoomOk.le {κ r : Nat} (h : RoomOk κ r) : r ≤ κ := Nat.le_of_eq h.1
-/-- a block that is full has the largest room -/
-theorem RoomOk.full {κ r n : Nat} (h : RoomOk κ r) (hn : n < κ) : n < r := h.1 ▸ hn
-theorem RoomOk.all {κ r : Nat} (h : RoomOk κ r) : r = κ := h.1
+/-- the rooms that a block may have: that of one of the sizes; the longest list, `κ`, is what the largest size holds -/
+def RoomOk (κ r : Nat) : Prop := κ = maxRoom ∧ ∃ i, i < nSizes ∧ r = capOf i
+theorem RoomOk.le {κ r : Nat} (h : RoomOk κ r) : r ≤ κ := by
+  obtain ⟨rfl, i, hi, rfl⟩ := h
+  rcases Nat.lt_or_ge i (nSizes - 1) with q | q
+  · exact Nat.le_of_lt (capOf_mono q)
+  · rw [show i = nSizes - 1 by omega]; exact Nat.le_refl _
 
 /-- **the list `l` lies at `a`**, in a block with some room -/
 def BufAt (hb κ : Nat) (H : Hp) (a : UInt64) (l : List UInt64) : Prop := ∃ r, RoomOk κ r ∧ BufR hb r H a l
@@ -125,18 +122,6 @@ theorem BufAt.len (h : BufAt hb κ H a l) : l.length ≤ κ ∧ l.length < 2 ^ 4
 theorem bufInfo_at (h : BufAt hb κ H a l) : bufInfo hb H a = some (UInt64.ofNat l.length, UInt64.ofNat (room H a.toNat)) := h.at.2.info
 theorem bsize_at (h : BufAt hb κ H a l) (sp : Nat) : bsizeF hb a sp H = some (UInt64.ofNat l.length, H) := h.at.2.size sp
 theorem bget_at (h : BufAt hb κ H a l) (i : UInt64) (sp : Nat) : bgetF hb a i sp H = some (l.getD i.toNat 0, H) := h.at.2.get i sp
-theorem bpush_at (h : BufAt hb κ H a l) (hl : l.length < κ) (v : UInt64) (sp : Nat) :
-    ∃ H', bpushF hb a v sp H = some (a, H') ∧ BufAt hb κ H' a (l ++ [v]) ∧ H'.top = H.top ∧ ∀ x, ¬ WrBuf (room H a.toNat) a x → H'.m x = H.m x := by
-  obtain ⟨H', h1, h2, h3⟩ := h.at.2.push (h.at.1.full hl) v sp; exact ⟨H', h1, ⟨_, h.at.1, h2⟩, h3⟩
-/-- a push that works: the list was not full -/
-theorem bpush_lt (h : BufAt hb κ H a l) {v : UInt64} {sp : Nat} {x : UInt64 × Hp} (e : bpushF hb a v sp H = some x) : l.length < κ := by
-  have h1 := h.len; have h2 := h.at.1.le
-  unfold bpushF at e
-  rw [bufInfo_at h, Option.bind_some] at e
-  split at e
-  · rename_i c; simp only [toNat_ofNat_lt (show l.length < 2 ^ 64 by omega)] at c
-    have := h.at.2.2.2.2.2.2.1; rw [toNat_ofNat_lt (show room H a.toNat < 2 ^ 64 by omega)] at c; omega
-  · cases e
 theorem bset_at (h : BufAt hb κ H a l) (i v : UInt64) (sp : Nat) :
     ∃ H', bsetF hb a i v sp H = some (a, H') ∧ BufAt hb κ H' a (l.set i.toNat v) ∧ H'.top = H.top ∧ ∀ x, ¬ WrBuf (room H a.toNat) a x → H'.m x = H.m x := by
   obtain ⟨H', h1, h2, h3⟩ := h.at.2.set i v sp; exact ⟨H', h1, ⟨_, h.at.1, h2⟩, h3⟩

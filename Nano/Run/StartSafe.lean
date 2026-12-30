@@ -14,8 +14,8 @@ theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S))
   have n27 : nSizes = 27 := rfl
   have c := fun j (hj : j < 33) => At.at hS j (by rw [startJ_len]; exact hj)
   have j0 : C[0]? = some (.jal 0 (S : Int)) := by simpa [stubJ] using At.at h0 0 (by simp [stubJ])
-  have hI := (stub_parts h0).2
-  have l59 : 59 < C.length := (List.getElem?_eq_some_iff.1 (hI 0 (by simp [initT]))).1
+  have hI := (stub_routines h0).init
+  have l100 : 100 < C.length := (List.getElem?_eq_some_iff.1 (hI 0 (by simp [initT]))).1
   simp only [startJ] at c
   have c0 := c 0 (by omega); have c1 := c 1 (by omega); have c2 := c 2 (by omega); have c3 := c 3 (by omega)
   have c7 := c 7 (by omega); have c8 := c 8 (by omega); have c9 := c 9 (by omega); have c10 := c 10 (by omega)
@@ -46,7 +46,7 @@ theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S))
     · funext a; simp [CallProbe.upd]
   obtain ⟨s2, R, hm, hx⟩ := init_HI (KL := K) (hb := (s0.x 12).toNat + 16) (s := link s1 (S + 11)) hI hC18 (by omega) (fun i hi => by
     rw [show (s0.x 12).toNat + 16 + 8 * i = (s0.x 12).toNat + 8 * (i + 2) by omega]; exact hw _ (by omega)) (by simp [link, s1, CallProbe.upd, z0]) (by simp [link, s1, CallProbe.upd])
-  have r2 := call_run (pc := S + 11) (s := s1) c11 hcb hbase.symm l59 hC18 R
+  have r2 := call_run (pc := S + 11) (s := s1) c11 hcb hbase.symm l100 hC18 R
   have e2b : s2.b = s0.b := r2.star.b
   have e2l : s2.ly = s0.ly := r2.star.w
   have x2 : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → s2.x r = s1.x r := fun r h1 h5 h6 => by rw [hx r h5 h6]; simp [link, h1]

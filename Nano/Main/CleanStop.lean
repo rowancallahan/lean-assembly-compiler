@@ -3,6 +3,7 @@
 Nano/Main/TopOn.lean.  The frozen `CompileCorrect` (Spec/Alloc.lean) speaks only of runs that have an output, so the
 stop cases are stated here, outside Spec/, as a proposal for the owner.  Reader-level theorems: Main/CleanStop.lean. -/
 import Nano.Main.TopOn
+import Nano.SelfHost.Bridge.TopOk
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
 
@@ -40,7 +41,7 @@ def EndsWith (machine : Machine) (startState : machine.State) (call : Call) (out
 loader contract, `True` where there is none). For a correctly started run:
 * too little work memory: a clean stop with status −1, whatever `Sem` says;
 * enough work memory and `Sem` stops at the capacity: a clean stop with status −2;
-* enough work memory and `Sem` gives `out`: `out` has at most 2^21 bytes, and if it fits the output block the run ends
+* enough work memory and `Sem` gives `out`: `out` has at most as many bytes as the work memory has words, and if it fits the output block the run ends
   normally with `out`. -/
 def CompileOutcome (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) : Prop :=
@@ -51,7 +52,7 @@ def CompileOutcome (machine : Machine) (ld : machine.State → Call → List UIn
       ∃ finishState, StopsWith machine oomFlag startState call finishState) ∧
     ((memoryNeeded compiled input ≤ call.workLength) → ∀ p, (pOf src = some p) →
       ((Sem κC p input = .error .cap) → ∃ finishState, StopsWith machine capStatus startState call finishState) ∧
-      (∀ out, (Sem κC p input = .ok out) → (out.length ≤ 2 ^ 21) ∧
+      (∀ out, (Sem κC p input = .ok out) → (out.length ≤ call.workLength / 8) ∧
         ((out.length ≤ call.outputLength) → ∃ finishState, EndsWith machine startState call out finishState)))
 
 variable {T : GTarget}
@@ -83,18 +84,22 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
     exact ⟨s', r, pc, st.trans (by decide), rest⟩
   · omega
 
-/-- an output is a buffer, so it has at most 2^21 bytes (for a run with enough work memory) -/
+/-- an output is a list in the work memory, one word for each byte -/
 theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
     (hx : x.length ≤ 2 ^ 20) (hSem : SemF κC p x = .ok y) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
-    (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ 2 ^ 21 := by
+    (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ wl / 8 := by
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8)
+  obtain ⟨a, l, H', hs, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8)
     (startH (wb + 16)) (.start (by omega) (by unfold nSizes; omega) (by omega))
   · rw [hSem] at hS; cases hS
-    have hl : l.length ≤ κC := hB.len.1
-    rw [List.length_map]; exact hl
+    have T := semAtF_lo (pcOf κC (wb + 16) (UInt64.ofNat x.length) (inpW x) [] (fun _ => none)) p ((wb + wl) / 8 * 8) (fun _ _ q => by cases q) (p.length - 1) []
+      ((wb + wl) / 8 * 8) (startH (wb + 16)) (Nat.le_refl _) (by have h24 : 240 ≤ Msp p x := Msp_ge (ov := fun _ => none) p x; show wb + 16 + 8 * nSizes + 8 ≤ _; unfold nSizes; omega)
+    rw [hs] at T
+    have T : H'.top ≤ (wb + wl) / 8 * 8 := T
+    obtain ⟨b1, -, b3, -, b5, -⟩ := hB.at.2
+    rw [List.length_map]; omega
   · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hr
     have := room_lt (by omega) (by omega) (by omega) hr'
     have hle : Msp p x ≤ wl := Nat.le_trans hlM hmem

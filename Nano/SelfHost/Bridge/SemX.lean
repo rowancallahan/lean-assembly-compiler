@@ -126,18 +126,6 @@ theorem oW_call (pa : Nat) (SA : SemWX) (Sd : SemDX) : oW (callF pa SA Sd) = cal
 
 /-! ## the prims: only BPUSH's full buffer is `cap`, BNEW's missing room is `room`; the rest cannot fail on a well-formed heap -/
 
-def bpushFF (hb : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=
-  fun buf v sp H => match bufInfo hb H buf with
-    | none => .error .stuck
-    | some lc => if lc.1.toNat < lc.2.toNat then ofO .stuck (bpushF hb buf v sp H) else .error .cap
-
-theorem toO_bpush (hb : Nat) (buf v : UInt64) (sp : Nat) (H : Hp) : toO (bpushFF hb buf v sp H) = bpushF hb buf v sp H := by
-  unfold bpushFF; split
-  · rename_i h; simp [bpushF, h]
-  · rename_i lc h; split
-    · simp
-    · rename_i hl; simp [bpushF, h, hl]
-
 /-- `takeS` with its two kinds of failure: no room, or (never on a well-formed heap) a broken list; that one first, for the routine writes to the free
 block before it looks for room on the stack -/
 def takeF (hb i sp : Nat) (H : Hp) : Except Fail (UInt64 × Hp) :=
@@ -172,6 +160,30 @@ theorem takeF_cap (hb i sp : Nat) (H : Hp) : takeF hb i sp H ≠ .error .cap := 
         | none => intro e; cases e
         | some n => exact l _
   · intro e; cases e
+
+/-- `growS` with its kinds of failure -/
+def growF (hb : Nat) (b : UInt64) (r sp : Nat) (H : Hp) : Except Fail (UInt64 × Hp) :=
+  (ofO .stuck (sizeFrom nSizes 0 r)).bind fun i =>
+    if i + 1 < nSizes then (takeF hb (i + 1) sp H).bind fun t => ofO .stuck (moveS hb b r (capOf (i + 1)) t.1 t.2) else .error .stuck
+
+theorem growF_ok (hb : Nat) (b : UInt64) (r sp : Nat) (H : Hp) : toO (growF hb b r sp H) = growS hb b r sp H := by
+  unfold growF growS; simp only [toO_bind, toO_ofO]; congr 1; funext i; split
+  · simp only [toO_bind, takeF_ok, toO_ofO]
+  · rfl
+
+/-- `bpushF` with its kinds of failure: `cap` for a list of the largest size, `room` where a larger block finds no room -/
+def bpushFF (hb : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=
+  fun buf v sp H => (ofO .stuck (bufInfo hb H buf)).bind fun lc =>
+    if lc.1.toNat < lc.2.toNat then .ok (putS buf lc.1 v H)
+    else if maxRoom ≤ lc.2.toNat then .error .cap
+    else (growF hb buf lc.2.toNat sp H).map fun r => putS r.1 lc.1 v r.2
+
+theorem toO_bpush (hb : Nat) (buf v : UInt64) (sp : Nat) (H : Hp) : toO (bpushFF hb buf v sp H) = bpushF hb buf v sp H := by
+  unfold bpushFF bpushF; simp only [toO_bind, toO_ofO]; congr 1; funext lc; split
+  · rfl
+  split
+  · rfl
+  · rw [toO_map, growF_ok]
 
 /-- the prims of two operands with their kinds -/
 def primF2F (K : SC) (pn : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=

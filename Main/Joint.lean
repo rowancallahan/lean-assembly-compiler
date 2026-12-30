@@ -89,7 +89,7 @@ Conclusion: a con-leche model `M` of the prelude's env extended by the program's
 Quantitative assumptions carried by the back-end premises (trust statement: Testing/TRUST.md):
 * `StartCorrect` includes `input.length ≤ 2^20` (inputs ≤ 1 MiB; the premise `inp.length < 2^64` is then redundant);
 * `compile` returns `none` for source text over 2^20 bytes; the ARM machines' RAM window is `0x80000000..0xC0000000`;
-* `NoCap src inp`: no buffer reaches `κC = 2^21` words in the reference semantics `Sem` (checked by running
+* `NoCap src inp`: no buffer reaches `κC = 2^28` words in the reference semantics `Sem` (checked by running
   `Sem`; not derived from sizes);
 * `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, the least sufficient work size (noncomputable). -/
 theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}

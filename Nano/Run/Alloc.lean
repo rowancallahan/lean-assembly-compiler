@@ -9,8 +9,8 @@ open CallProbe
 /-- the room of a block of size `i` -/
 def capOf (i : Nat) : Nat := 4 * 2 ^ i
 
-/-- the size of a new list's block.  For now the largest one that nano used so far (2^21 numbers) -/
-def iniSize : Nat := 19
+/-- the size of a new list's block: room for 4 numbers -/
+def iniSize : Nat := 0
 
 /-- the word below the top is the distance down to the heap's start.  Always so (AllocOk); the operations say `none` where it is not, because the code relies on it -/
 def DownOk (hb : Nat) (H : Hp) : Prop := hread hb H (H.top - 8) = some (UInt64.ofNat (H.top - hb))

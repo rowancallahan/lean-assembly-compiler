@@ -402,8 +402,10 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         rw [hu] at h2
         simp (config := { decide := true }) only [primF2F, ite_false] at h2
         rcases Nat.lt_or_ge l.length K.κ with hlt | hge
-        · exact absurd (map_err h2) (bpushFF_ok (bufAt_of hA1 hσ) hlt xw _)
-        · rw [bpushFF_cap (bufAt_of hA1 hσ) hge] at h2
+        · rcases hA1.push_fail hσ (map_err h2) with rfl | ⟨-, q⟩
+          · exact .inl rfl
+          · omega
+        · rw [hA1.push_cap hσ hge] at h2
           cases h2
           refine .inr ⟨rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
@@ -503,8 +505,10 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         rw [hu] at h2
         simp (config := { decide := true }) only [primF2F, ite_false] at h2
         rcases Nat.lt_or_ge l.length K.κ with hlt | hge
-        · exact absurd (map_err h2) (bpushFF_ok (bufAt_of hA1 hσ) hlt xw _)
-        · rw [bpushFF_cap (bufAt_of hA1 hσ) hge] at h2
+        · rcases hA1.push_fail hσ (map_err h2) with rfl | ⟨-, q⟩
+          · exact .inl rfl
+          · omega
+        · rw [hA1.push_cap hσ hge] at h2
           cases h2
           refine .inr ⟨rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega

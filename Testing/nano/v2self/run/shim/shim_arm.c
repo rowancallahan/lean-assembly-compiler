@@ -16,7 +16,7 @@ static void sys_icache_invalidate(void *p, long n) { __builtin___clear_cache((ch
 #else
 #define X18 "x18",
 #endif
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 30 };
+enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30 };
 static unsigned char in[IN + 1];                                                /* +1: detect too long */
 static long work[WORK / 8] __attribute__((aligned(16)));                        /* AArch64: sp must be 16-aligned */
 

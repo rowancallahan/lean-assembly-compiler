@@ -9,7 +9,7 @@ Not imported by the final theorems. `Nano/Main/REVIEW.lean` imports `AuditSpace`
 | `FreeWitness.lean` | one program that frees, through every stage: `gOf5`, `sem5'`, `cert5`; its run on the RISC-V model: `AuditWitness.lean`, `free_applies` |
 | `MainWitness.lean` | three small sources pass lexer, parser spec, `o41`, `g41` in the kernel (`stages`, `x1..`): `stage_ok`'s premises hold and Gen emits non-empty code |
 | `MainCert.lean` | per-program meaning certificates: `srcRun ⟨x⟩ inp = some (f inp)` via `progEq`, `sem`, `cert` |
-| `AuditSpace.lean` | audit A2: `spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777544` (kernel run + `shiftInv`) |
+| `AuditSpace.lean` | audit A2: `spaceC_ex1_eq : spaceC Witness.x2 [5] = 360` (kernel run + `shiftInv`) |
 | `AuditWitness.lean` | `C_correctLO` instantiated for `ex1` (`ex1_computes`, `ex1_compiles`, `ex1_applies`) |
 | `OpenLets.lean` | the rule for open lets (`NumSpec.openP`) refuses everything that its version before 2026-12-28 refused (`openP_old`) |
 | `SelfInCapFree.lean` | step A: push-free defs never report `cap` (`ev_nocap`, `Quiet`) |

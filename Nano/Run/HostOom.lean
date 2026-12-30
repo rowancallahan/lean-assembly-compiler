@@ -61,7 +61,7 @@ theorem host_stop (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
     (hld : T.loader s call I.code x)
     (h16 : call.workAddress.toNat + 240 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     {fk : Fail} (hk : fk ≠ .stuck)
-    (hS : ∀ Tb, semAtF (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
+    (hS : ∀ Tb, semAtF (pcOf 268435456 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
       (startH (call.workAddress.toNat + 16)) = .error fk) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧

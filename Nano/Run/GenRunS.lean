@@ -26,7 +26,7 @@ structure Host (KL : SimW.LayW) (C : List J) (IG : St → Prop) (hb E0 : Nat) : 
 /-- **a program whose defs do what `semAt` says, from its start**: `C` has the stubs at 0, the start code at S and every def at its word, or, for a def in `ov`, a
 routine that does what `ov` says -/
 theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat → Option HandRun} {s0 : St} {inp : Nat → UInt64} {P : PC}
-    (hPd : pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) inp T ov = P)
+    (hPd : pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) inp T ov = P)
     (hinp : ∀ i, i < (s0.x 11).toNat → lbm s0.m ((s0.x 10).toNat + i) = inp i) (hn : 0 < n)
     (hc18 : C.length < 2 ^ 18) (A0 : At C 0 (stubJ S)) (AS : At C S (startJ S (P.T (n - 1)))) (lC : S + 33 ≤ C.length) (h45 : stubN ≤ S) (hok : C.all dstOk = true)
     (np : (dA ds (n - 1)).npw = 0) (nr : (dA ds (n - 1)).nres = 1) (htl : ∀ k, k < n → P.T k < C.length)
@@ -59,7 +59,7 @@ theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat 
   have hPc : P.c29 = s0.x 11 := by rw [← hPd]; rfl
   have hPi : P.inp = inp := by rw [← hPd]; rfl
   have hPo : P.ov = ov := by rw [← hPd]; rfl
-  have hPk : P.κ = 2097152 := by rw [← hPd]; rfl
+  have hPk : P.κ = 268435456 := by rw [← hPd]; rfl
   have hwl : P.T (n - 1) < C.length := htl _ (by omega)
   have hIGe : ∀ s1, Entry s0 s1 S → IGs s0 inp s1 := fun s1 en => ⟨en.x28, en.x29, fun i hi => by
         rw [en.m]
@@ -106,7 +106,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
     (s0 : St) (inp : Nat → UInt64) (hinp : ∀ i, i < (s0.x 11).toNat → lbm s0.m ((s0.x 10).toNat + i) = inp i) :
     ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew g_999) hs T (serialize ds).length o ∧ hs ≠ [] ∧
       (
-        let P := pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) inp T
+        let P := pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) inp T
         let D := defsJ P ds 0 hs.length
         let C := stubJ (stubN + D.length) ++ D ++ startJ (stubN + D.length) (P.T (hs.length - 1))
         g41 c (serialize ds) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ (stubN + D.length)) ∧
@@ -141,7 +141,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
       obtain ⟨c1, c2, c3, c4⟩ := hbd k hk
       exact ⟨c2, c4, c3, hsc k hk, hopv k hk⟩)), ?_⟩
   intro KL hpar E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
-  generalize hPd : pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) inp T = P at *
+  generalize hPd : pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) inp T = P at *
   generalize hDd : defsJ P ds 0 hs.length = D at *
   generalize hCd : stubJ (stubN + D.length) ++ D ++ startJ (stubN + D.length) (P.T (hs.length - 1)) = C at *
   have AC : At C 0 C := fun i _ => by simp

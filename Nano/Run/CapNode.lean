@@ -4,7 +4,7 @@ semantics `svF` / `stF` (cap: stub word 6, room: stub word 1), reaches that kind
 packaged as `EVO` / `EVOt` / `DefO` (fields `ok`, `fail`); the fragment rules stay separate (EVS* for success, CapRun /
 RoomRun for failure) and are combined here, in ONE induction on the node.  Global facts: `RunCxS` (EVSRun) and `OCx`. -/
 import Nano.Run.RoomRun
-import Nano.Run.AllocEV
+import Nano.Run.PushEV
 import Nano.Run.EVSRun
 import Nano.Run.GrpRun
 namespace Templates
@@ -35,22 +35,6 @@ theorem localF_stable : ∀ (w k : Nat) (env env' : Env) (sp : Nat) (H : Hp), (�
     · simp only [Except.bind]
       rw [localF_stable w (k + 1) env env' _ _ (fun j hj => h j ⟨by omega, by omega⟩)]
     · rfl
-
-/-- BPUSH for any kind: `cap` is its full-buffer exit (word 6), it never fails with `room` -/
-theorem fin2_bpushK {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {q : Nat} {Inv G : St → Prop} {hb E0 pI : Nat}
-    (hk : fk ≠ .stuck) (t6 : fk = .cap → tg = 6) (hI : InvOKH hb pI Inv) (hG : ∀ s, Inv s → G s)
-    (hC : At C q (bpushT 6 q)) (h6 : 6 < C.length) (hC18 : C.length < 2 ^ 18) (he : E0 < 2 ^ 62) :
-    Fin2Cap fk tg KL C q Inv G hb E0 (bpushFF hb) := by
-  cases fk with
-  | cap => rw [t6 rfl]; exact fin2Cap_bpush hI hG hC h6 hC18 he
-  | stuck => exact absurd rfl hk
-  | room =>
-    intro s2 H2 _ _ _ _ _ _ h
-    exfalso; revert h; unfold bpushFF; split
-    · simp
-    · split
-      · exact ofO_ne_cap (by decide) _
-      · simp
 
 /-- the capacity side of the global facts: callees' kinded semantics and their cap contracts -/
 structure CapCx (fk : Fail) (tg : Nat) (K : SC) (C : List J) (IG : St → Prop) (E0 : Nat) (fsX : Nat → SemDX) (KL : LayW) : Prop where
@@ -182,7 +166,7 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         simp only [p5, ite_true] at hU ⊢
         simp only [lnL_nil, rdL, wrL]
         have hj : C[h]? = some (.jal 1 (((25 : Nat) : Int) - (h : Int))) := by simpa [lnL_nil] using hU 0 (by simp)
-        refine ((takeX (R := fun _ => False) (W := fun _ => False) (nl := K.nl) (E0 := E0) (KL := KL) X.hI hj X.al.take X.al.lt (by decide) X.c18
+        refine ((takeX (R := fun _ => False) (W := fun _ => False) (nl := K.nl) (E0 := E0) (KL := KL) X.hI hj X.al.new (by have := X.al.lt; omega) X.c18
           fun s hs => X.cb s hs.1 _ _ hj).mono (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
         simp
       simp only [p5, ite_false] at hU ⊢
@@ -210,7 +194,7 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       · simp only [p7, ite_true] at hU ⊢
         exact fin2X X.hI (hP.wid wa) (fin2_bget hU)
       · simp only [p7, ite_false] at hU ⊢
-        exact fin2X X.hI (hP.wid wa) (fin2_bpush hU)
+        exact fin2X X.hI (hP.wid wa) (fin2_bpush X.al (fun s q => X.cb s q.1) X.c18 X.e62 hU)
     · have Y := Y0.cx fk hk
       have cP := rP.fail fk hk
       rw [← olS Y as] at hP
@@ -237,7 +221,7 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact takeRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU 0 (by simp)) X.al.take X.al.lt (by decide) X.c18
+          exact takeRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU 0 (by simp)) X.al.new X.c18
       simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
       simp only [n135, ite_false] at wa
@@ -257,7 +241,7 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       · simp only [p7, ite_true] at hU ⊢
         exact fin2Cap (hP.wid wa) cP (fin2Cap_ofO Y.hk _)
       · simp only [p7, ite_false] at hU ⊢
-        exact fin2Cap (hP.wid wa) cP (fin2_bpushK Y.hk Y.t6 X.hI (fun _ q => q.1) hU Y.h6 X.c18 X.e62)
+        exact fin2Cap (hP.wid wa) cP (fin2_bpushK X.al X.c18 X.e62 Y.hk Y.t1 Y.t6 X.hI (fun _ q => q.1) hU)
 
 /-- **both operands of a BIN (z = 8) or a compare (z = 16), all outcomes** (Gen's item 13): the left operand's code, then the
 right one: a leaf's load (it cannot fail), or its own code and the two pops -/
