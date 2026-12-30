@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Ring3
+import Rings
 /-! # Into ring 3 and back: record 9 says what the process has done
 `Obey` says of record 9 only what does not change. Here: the context of the process holds the registers that its code has made, and an interrupt does not disturb it. **`Crossed` is the assumption, and it is about ring.S**: Kraken has no words for what ring.S needs (iretq, xsave, xrstor, the control registers, lgdt, lidt, ltr, lldt, segment registers, popfq, fninit, verw, rdtsc, and the trap itself), so nothing of ring.S is proved on it. All else here is proved. -/
 namespace Box.X64
@@ -114,4 +115,29 @@ theorem held_on {j : Nat} (hj : j < 4) {fetch : Fetch} {c' : Nat → Choice} {k 
   · rw [B.pc', a.pc]
   · rw [B.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega)]
     exact a.real _ (by unfold Mine Sys.pl; dsimp only; omega)
+/-! ## The machine code of the base around it -/
+/-- what `ring` of the firmware's model (proofs/Disks.lean) means: `Crossed`, for some choices of the processor and some number of steps -/
+def Means (F : Sand.Firm) (fetch : Fetch) : Prop := ∀ (j : Nat), j < 4 → ∀ (m m9 : _root_.Sys.Mem), F.ring (Sys.PRC j) (Sys.TAB j) m m9 →
+  ∃ (c : Nat → Choice) (n : Nat) (p q : Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩
+/-- **record 9, from the head of the base's loop on**: the machine stops, or it is at the head of the loop again, no disk has changed, and between the memory of `sys` before and after lies a run of process `j` in ring 3, as `Crossed` says; so `Obey` holds, too -/
+theorem does_ring9 [Sand.Progs] [F : Sand.Firm] {fetch : Fetch} (means : Means F fetch) {j : Nat} (hj : j < 4) {r : List UInt8} {p : Nat} {d : Sand.Disks} {c : Asm.Cpu} (h : Sand.At r p c) (H : Sand.Home c.mem)
+    (k : Base.nat4 r 12 = 9) (ha : Base.nat4 r 0 = Sys.PRC j) (hb : Base.nat4 r 4 = Sys.TAB j) (R : Sys.Right (Sand.view c.mem) j) :
+    Sand.Flows (fun d' l c' => (l = Sand.behind Sand.Code.stop) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.At (r.drop 16) (p + 16) c') ∧ (Sand.Home c'.mem) ∧ (d' = d) ∧
+      (∃ (f : Nat → Choice) (n : Nat) (p q : Sys), ∀ (x : List UInt8), Crossed j fetch f n p q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d, x⟩) ∧
+      (∀ (x : List UInt8), _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', x⟩))) d (Sand.behind Sand.Code.loop) c := by
+  have ow : Sand.Code.OWN = 33554432 := rfl
+  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_).mono ?_
+  · intro m9 q i hi; rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
+    have w := w d []
+    obtain ⟨r1, r2, r3, _⟩ := id R; obtain ⟨hs, hg⟩ := places_good hj r1 (_root_.Sys.n8_lt _ _) r2
+    have same : m9 (Sys.TAB j + i) = Sand.view c.mem (Sys.TAB j + i) := by
+      have o := crossed_obeys (c' := 0) hj w
+      rcases o with ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, _, _, o⟩ | ⟨e, _⟩
+      all_goals first | (exfalso; revert e; decide) | skip
+      exact o j hj rfl R _ (by unfold Sys.TAB Sys.PRC; omega) (by unfold Sys.TAB Sys.MEM; omega)
+    rw [hb, same, r3 i hi, Sys.tb_eq]; exact Sand.tables_clean _ hs hg i hi
+  · rintro d' l c' (e | ⟨e, a, b, rfl, q⟩)
+    · exact .inl e
+    · rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
+      exact .inr ⟨e, a, b, rfl, ⟨f, n, p, q, fun x => w d' x⟩, fun x => crossed_obeys hj (w d' x)⟩
 end Box.X64

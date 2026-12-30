@@ -15,6 +15,8 @@ class Firm where
   (keys stroke wait text say colour : UInt64)
   /-- where ring.S lies for the firmware -/
   boss : UInt64
+  /-- what ring.S and ring 3 make of the memory of `sys`, with the context at `a` and the page tables at `b`; here nothing is said of it. In code/Crossing.lean it is `Crossed` -/
+  ring : Nat → Nat → Sys.Mem → Sys.Mem → Prop
   disks : Nat
   (this id read write : Nat → UInt64)
 /-- these numbers stand where the base has written them -/
@@ -76,11 +78,21 @@ inductive Asks [F : Firm] (c : Cpu) : Prop
   | colour : c.reg 0 = F.colour → c.reg 1 = F.text → Asks c
   | flush (n : Nat) (l : List (Nat × Nat)) : (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → Asks c
   | forward (n : Nat) : n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → Asks c
+/-- which bits of byte `i` of the page tables the processor leaves alone: not 5 and 6 of an entry, `used` and `written` (Intel SDM 3A, 4.8) -/
+def kept (i : Nat) : UInt8 := if i % 8 = 0 then 0x9F else 0xFF
+/-- **ring.S comes back**: the memory of `sys` is `m9`, as `ring` says, but for the processor's marks in the page tables; of the base's own memory nothing has changed -/
+structure Back [F : Firm] (a b : Nat) (c c' : Cpu) (m9 : Sys.Mem) : Prop where
+  ring : F.ring a b (view c.mem) m9
+  below : ∀ (x : Nat), x < Code.W → c'.mem x = c.mem x
+  rest : ∀ (i : Nat), (i < b ∨ b + 16384 ≤ i) → view c'.mem i = m9 i
+  marks : ∀ (i : Nat), i < 16384 → view c'.mem (b + i) &&& kept i = m9 (b + i) &&& kept i
 /-- code, and calls of the firmware; only calls of which `Reply` says something -/
 inductive Flows [P : Progs] [F : Firm] (T : Disks → List Ins → Cpu → Prop) : Disks → List Ins → Cpu → Prop
   | now {d l c} : T d l c → Flows T d l c
   | code {U : List Ins → Cpu → Prop} {d l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Flows T d l c) → Flows T d l c
   | call {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks c → (∀ (d' : Disks) (c' : Cpu), Reply d c d' c' → Flows T d' (behind n) c') → Flows T d (.jr 14 :: l) c
+  /-- `enter` of ring.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
+  | ring {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flows T d (behind n) c') → Flows T d (.jr 14 :: l) c
 variable [P : Progs] [F : Firm]
 theorem num_DEV : Code.DEV = 2159149056 := rfl
 def loadCode : List Ins := [.st 11 184 9, .num 0 0, .num 3 Code.BUF, .num 9 (Code.BUF + 512), .lab 230]
