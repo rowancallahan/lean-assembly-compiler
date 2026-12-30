@@ -133,16 +133,16 @@ structure Gives (c c' : Cpu) : Prop where
   look : ∀ (a n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat a + B.add → c.reg 8 = UInt64.ofNat n → B.Fixed (c.reg 2) n → Shelf a n → c'.mem = Base.write c.mem a (B.rd (c.reg 2) n)
   /-- the same; what comes is not said -/
   peek : ∀ (x n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat x + B.add → c.reg 8 = UInt64.ofNat n → Room x n → ∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a
-  /-- SetWatchdogTimer; ClearScreen; Stall; SetMem and CopyMem to BOSS; `note` of ring.S -/
+  /-- SetWatchdogTimer; ClearScreen; Stall; SetMem and CopyMem to BOSS, of which a piece can be seen here (`Mem` in proofs/Disks.lean): it becomes 0, and the copy of ring.S lies before it; `note` of ring.S -/
   dog : c.reg 0 = B.fn 256 → c.reg 1 = 0 → c.reg 2 = 0 → c.reg 8 = 0 → c.reg 9 = 0 → c'.mem = c.mem
   clear : c.reg 0 = B.w8 (B.text + 48) → c.reg 1 = B.text → c'.mem = c.mem
-  zero : c.reg 0 = B.fn 360 → c.reg 1 = B.boss → c.reg 2 = 0x200000 → c.reg 8 = 0 → c'.mem = c.mem
+  zero : c.reg 0 = B.fn 360 → c.reg 1 = B.boss → c.reg 2 = 0x200000 → c.reg 8 = 0 → ∀ (a : Nat), (a < Code.W + Sys.BOS ∨ Code.W + Sys.BOS + 0x200000 ≤ a) → c'.mem a = c.mem a
   put : c.reg 0 = B.copy → c.reg 1 = B.boss → c.reg 2 = UInt64.ofNat Code.RING + B.add → c.reg 8 = UInt64.ofNat Code.RINGLEN → c'.mem = c.mem
   note : c.reg 0 = B.boss + 8 → c'.mem = c.mem
   stall : c.reg 0 = B.fn 248 → c.reg 1 = 50000 → c'.mem = c.mem
-  /-- AllocatePages: below the address that stands there; the place, if it says 0 -/
+  /-- AllocatePages: below the address that stands there; the place, if it says 0; what lies in it then is not said -/
   room : c.reg 0 = B.fn 40 → c.reg 1 = 1 → c.reg 2 = 1 → c.reg 8 = 1024 → c.reg 9 = UInt64.ofNat (Code.V + 144) + B.add → ld8 c.mem (Code.V + 144) = 0x7FFFFFFF →
-    (∀ (a : Nat), (a < Code.V + 144 ∨ Code.V + 152 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ld8 c'.mem (Code.V + 144) = B.room)
+    (∀ (a : Nat), (a < Code.V + 144 ∨ Code.V + 152 ≤ a) → (a < Code.W + Sys.BOS ∨ Code.W + Sys.BOS + 0x200000 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ld8 c'.mem (Code.V + 144) = B.room)
   /-- LocateHandleBuffer: how many disks, and where their names stand -/
   devs : c.reg 0 = B.fn 312 → c.reg 1 = 2 → c.reg 2 = UInt64.ofNat Code.BLOCKS + B.add → slice c.mem Code.BLOCKS 16 = BLOCK_GUID → c.reg 8 = 0 → c.reg 9 = UInt64.ofNat (Code.V + 136) + B.add → c.reg 10 = UInt64.ofNat (Code.V + 144) + B.add →
     (∀ (a : Nat), (a < Code.V + 136 ∨ Code.V + 152 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → (B.devs < 18446744073709551616) ∧ (ld8 c'.mem (Code.V + 136) = UInt64.ofNat B.devs) ∧ (ld8 c'.mem (Code.V + 144) = B.list))
@@ -168,6 +168,10 @@ def Free (x n : Nat) : Prop := (Code.REC ≤ x ∧ x + n ≤ Code.W) ∨ (Code.W
 theorem Old.off {m0 m m' : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → m' a = m a) (f : Free x n) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + n ≤ q.1) : Old m0 m' l := by
   unfold Free at f; nums at f
   exact ⟨fun a ha => (e a (by nums at ha; omega)).trans (h.low a ha), fun i hi s => (e _ (by unfold Said at s; nums; omega)).trans (h.zero i hi s), fun q hq => (ld_congr fun a h1 h2 => e a (by have := w q hq; omega)).trans (h.num q hq)⟩
+/-- the same, but for the window on BOSS, too -/
+theorem Old.but {m0 m m' : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → (a < Code.W + Sys.BOS ∨ Code.W + Sys.BOS + 0x200000 ≤ a) → m' a = m a) (f : Free x n) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + n ≤ q.1) (z : ∀ q ∈ l, q.1 + 8 ≤ 2919235584) : Old m0 m' l := by
+  unfold Free at f; have bo : Sys.BOS = 536870912 := rfl; rw [bo] at e; nums at f e
+  exact ⟨fun a ha => (e a (by nums at ha; omega) (by nums at ha; omega)).trans (h.low a ha), fun i hi s => (e _ (by unfold Said at s; nums; omega) (by nums; omega)).trans (h.zero i hi s), fun q hq => (ld_congr fun a h1 h2 => e a (by have := w q hq; omega) (by have := z q hq; omega)).trans (h.num q hq)⟩
 theorem Old.put {m0 m : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) (x : Nat) (v : UInt64) (f : Free x 8) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + 8 ≤ q.1) : Old m0 (write m x (word v)) ((x, v) :: l) := by
   obtain ⟨a, b, c⟩ := h.off (m' := write m x (word v)) (x := x) (n := 8) (fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)) f w
   exact ⟨a, b, fun q hq => (List.mem_cons.1 hq).elim (fun e => by rw [e]; exact ld_same _ _ _) (c q)⟩
@@ -286,7 +290,7 @@ theorem b120 {c : Cpu} (h : Old m0 c.mem L4) (next : ∀ (c' : Cpu), Old m0 c'.m
   · rw [open_119]; apply does; unfold first_119 Code.real; walk [gt, ad, fn]
     exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, ld_same _ _ _⟩, h.off (x := 2159018128) (n := 8) (fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)) (by free) (by away)⟩
   · obtain ⟨m3, e⟩ := R.room q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2.1 q.2.2.2.2.2
-    exact next c3 (o.off (x := 2159018128) (n := 8) (fun a ha => m3 a (by nums; omega)) (by free) (by away)) e
+    exact next c3 (o.but (x := 2159018128) (n := 8) (fun a ha hb => m3 a (by nums; omega) hb) (by free) (by away) (by away)) e
 theorem b126 {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (h : Old m0 c.mem L4) (rm : c.reg 0 = 0 → ld8 c.mem 2159018128 = B.room) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 126) c') : Begins T (behind 120) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h
   have fn : ld8 c.mem 2159022440 = B.fn 360 := by known h
@@ -295,7 +299,7 @@ theorem b126 {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (h : Old m
     · have rm := rm z; rw [open_120]; apply does; unfold first_120; walk [z, gt, fn, rm]
       exact .now (.inr ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, h.put _ _ (by free) (by away)⟩)
     · rw [open_120]; apply does; unfold first_120; walk [z]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
-  · exact next c3 (by rw [R.zero q.1 q.2.1 q.2.2.1 q.2.2.2]; exact o)
+  · exact next c3 (o.but (x := 2155872256) (n := 0) (fun a _ hb => R.zero q.1 q.2.1 q.2.2.1 q.2.2.2 a hb) (by free) (by away) (by away))
 theorem b121 {c : Cpu} (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 121) c') : Begins T (behind 126) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h
   have ad : ld8 c.mem 2159018000 = B.add := by known h

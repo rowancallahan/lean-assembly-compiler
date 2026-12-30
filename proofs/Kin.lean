@@ -98,7 +98,7 @@ theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m 
     rintro d' e' l c' ⟨h, k⟩; have a' : Agree K o' d' e' := fun q m => k _ q (a q m)
     rcases h with ⟨h, _⟩ | ⟨rfl, u, o2, r2, p2, H', v⟩
     · exact .inl ⟨h, a'⟩
-    · refine .inr ⟨rfl, ?_⟩; rcases v with rfl | ⟨x, rfl, rfl, rfl⟩
+    · refine .inr ⟨rfl, ?_⟩; rcases v with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
       · exact .inr (ih _ _ _ _ _ _ _ R f H' a')
       · have R' := Sys.runs_on hE R f u x
         rcases R'.2 with g | g

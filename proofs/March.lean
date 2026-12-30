@@ -25,11 +25,11 @@ structure Head (s : Sys.State) (d : Disks) (c : Cpu) (t : Sys.State) (o o' : Lis
   home : Home c.mem
 /-- the same, whatever the rest is -/
 def Between (s : Sys.State) (d : Disks) (c : Cpu) : Prop := ∃ (t : Sys.State) (o o' : List UInt8) (p : Nat), Head s d c t o o' p
-/-- the same, and in the same round as before, `t`, or at the beginning of the one after it -/
-def Ahead (s t : Sys.State) (d : Disks) (c : Cpu) : Prop := ∃ (t' : Sys.State) (o o' : List UInt8) (p : Nat), (Head s d c t' o o' p) ∧ ((t' = t) ∨ ((Sys.Round t t') ∧ (o = []) ∧ (o' = Sys.m t'.next) ∧ (p = Code.REC)))
-theorem Ahead.between {s t : Sys.State} (h : Ahead s t d c) : Between s d c := by obtain ⟨t', o, o', p, h, _⟩ := h; exact ⟨t', o, o', p, h⟩
+/-- the same, one record later: `n` bytes were still to come. In the same round as before, `t`, or at the beginning of the one after it -/
+def Ahead (s t : Sys.State) (n : Nat) (d : Disks) (c : Cpu) : Prop := ∃ (t' : Sys.State) (o o' : List UInt8) (p : Nat), (Head s d c t' o o' p) ∧ (((t' = t) ∧ (o'.length + 16 = n)) ∨ ((n = 16) ∧ (Sys.Round t t') ∧ (o = []) ∧ (o' = Sys.m t'.next) ∧ (p = Code.REC)))
+theorem Ahead.between {s t : Sys.State} {n : Nat} (h : Ahead s t n d c) : Between s d c := by obtain ⟨t', o, o', p, h, _⟩ := h; exact ⟨t', o, o', p, h⟩
 /-- after one record more: the machine has stopped, and no disk has changed, or it is at the head of the loop -/
-def Steps (s t : Sys.State) (d d' : Disks) (l : List Ins) (c' : Cpu) : Prop := ((Over l) ∧ (d' = d)) ∨ ((l = behind Code.loop) ∧ (Ahead s t d' c'))
+def Steps (s t : Sys.State) (n : Nat) (d d' : Disks) (l : List Ins) (c' : Cpu) : Prop := ((Over l) ∧ (d' = d)) ∨ ((l = behind Code.loop) ∧ (Ahead s t n d' c'))
 /-- what `ring` of the firmware's model must keep to; code/Crossing.lean has it from nano's `box_safe` -/
 def Boxed (F : Firm) : Prop := ∀ (j n : Nat), j < 4 → ∀ (m m9 : Sys.Mem), F.ring (Sys.PRC j) (Sys.TAB j) m m9 → ∀ (d : Disks) (x : List UInt8), Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) n ⟨m, d, x⟩ ⟨m9, d, x⟩
 /-! ## A kind that is not there -/
@@ -60,10 +60,10 @@ theorem Home.own {m m' : Mem} (h : Home m) (o : Own m m') : Home m' := h.keep fu
   rw [num_DEV] at ha; unfold Own at o; nums at ha o; exact o a (by omega)
 /-- the record is done, and `sys` does not run: the next one -/
 theorem Head.next {s t : Sys.State} {o r : List UInt8} {p : Nat} {d' : Disks} {c' : Cpu} (h : Head s d c t o r p) (l : 16 ≤ r.length) (A : At (r.drop 16) (p + 16) c') (H : Home c'.mem)
-    (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', t.next⟩) : Ahead s t d' c' :=
+    (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', t.next⟩) : Ahead s t r.length d' c' :=
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   ⟨t, o ++ r.take 16, r.drop 16, p + 16, ⟨h.rounds, by rw [h.whole, List.append_assoc, List.take_append_drop], by rw [List.length_append, lc]; have := h.even; omega,
-    .snoc h.done lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g), A, H⟩, .inl rfl⟩
+    .snoc h.done lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g), A, H⟩, .inl ⟨rfl, by rw [List.length_drop]; omega⟩⟩
 /-- page tables that are right have no marks -/
 theorem right_clean {m : Sys.Mem} {j : Nat} (hj : j < 4) (R : Sys.Right m j) (i : Nat) (hi : i < 16384) : m (Sys.TAB j + i) &&& kept i = m (Sys.TAB j + i) := by
   obtain ⟨r1, r2, r3, _⟩ := R; have n := Sys.n8_lt m (Sys.CEL + 56)
@@ -75,7 +75,7 @@ theorem ring_tables {m m9 : Sys.Mem} {j n : Nat} {d : Disks} {x : List UInt8} (h
   all_goals first | (exfalso; revert e; decide) | skip
   exact g j hj rfl R _ (by unfold Sys.TAB Sys.PRC; omega) (by unfold Sys.TAB Sys.MEM; omega)
 theorem ring_step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p j : Nat} (box : Boxed F) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (k : nat4 r 12 = 9) (hj : j < 4) (ea : nat4 r 0 = Sys.PRC j) (eb : nat4 r 4 = Sys.TAB j) (R : Sys.Right (view c.mem) j) :
-    Flows (Steps s t d) d (behind Code.loop) c := by
+    Flows (Steps s t r.length d) d (behind Code.loop) c := by
   have ow : Code.OWN = 33554432 := rfl
   refine (does_ring (d := d) h.at' h.home k (by rw [ea, ow]; unfold Sys.PRC; omega) (by rw [eb, ow]; unfold Sys.TAB; omega) ?_).mono ?_
   · intro m9 q i hi; rw [ea, eb] at q; have g := box j 0 hj _ _ q d []; rw [eb, ring_tables hj R g i hi]; exact right_clean hj R i hi
@@ -94,17 +94,17 @@ theorem Head.even' {s t : Sys.State} {o r : List UInt8} {p : Nat} (h : Head s d 
   obtain ⟨l, e, _⟩ := Sys.m_made t.next; have := congrArg List.length (e.symm.trans h.whole); rw [Sys.records_length, List.length_append] at this; have := h.even; omega
 /-- `sys` runs: the round is over -/
 theorem Head.turn {s t : Sys.State} {o r : List UInt8} {p : Nat} {c' : Cpu} {y : List UInt8} (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (e : r.drop 16 = []) (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d, y⟩)
-    (A : At (Sys.m y) Code.REC c') (H : Home c'.mem) : Ahead s t d c' := by
+    (A : At (Sys.m y) Code.REC c') (H : Home c'.mem) : Ahead s t r.length d c' := by
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   have er : r.take 16 = r := List.take_of_length_le (List.drop_eq_nil_iff.1 e)
   have x : Sys.Exec (o ++ r.take 16) t ⟨view c'.mem, d, y⟩ :=
     .snoc h.done lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g)
   rw [er, ← h.whole] at x
-  exact ⟨⟨view c'.mem, d, y⟩, [], Sys.m y, Code.REC, ⟨.more h.rounds x, (List.nil_append _).symm, rfl, .nil _, A, H⟩, .inr ⟨x, rfl, rfl, rfl⟩⟩
+  exact ⟨⟨view c'.mem, d, y⟩, [], Sys.m y, Code.REC, ⟨.more h.rounds x, (List.nil_append _).symm, rfl, .nil _, A, H⟩, .inr ⟨by have := congrArg List.length er; rw [lc] at this; exact this.symm, x, rfl, rfl, rfl⟩⟩
 theorem no_kind (k : Nat) (h : ¬ ((k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 8 ∨ k = 9) ∨ (k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 ∨ k = 14 ∨ k = 15 ∨ k = 16))) : ∀ q ∈ Code.kinds, q.1 ≠ k := by
   intro q hq e; subst e; exact h (by revert q; decide)
 /-- **one record**: from the head of the loop to the head of the loop, or the machine stops; and what is done is some records more of the rounds of `sys` -/
-theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (h : Head s d c t o r p) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Steps s t d) d (behind Code.loop) c := by
+theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (h : Head s d c t o r p) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Steps s t r.length d) d (behind Code.loop) c := by
   have A := h.at'; have H := h.home
   -- nothing left: the machine stops
   have len := h.even'
@@ -113,7 +113,7 @@ theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys
   have l16 : 16 ≤ r.length := by have := List.length_pos_iff.2 ne; omega
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   obtain ⟨o11, o13, o3, o9⟩ := h.orders b l16
-  have asked : ∀ (d' : Disks) (l : List Ins) (c' : Cpu), Asked r p c.mem d d' l c' → Steps s t d d' l c' := fun d' l c' u => by
+  have asked : ∀ (d' : Disks) (l : List Ins) (c' : Cpu), Asked r p c.mem d d' l c' → Steps s t r.length d d' l c' := fun d' l c' u => by
     rcases u with u | u | ⟨u, A', H', g, _⟩
     · exact .inl ⟨.inl u.1, u.2⟩
     · exact .inl ⟨.inr u.1, u.2⟩
@@ -188,7 +188,7 @@ theorem till_part {s t : Sys.State} (b : Sys.Start s) (box : Boxed F) (r : Sys.R
     intro d c u o r' p h f3 H; refine ⟨within_part b r f h H, (step b box H (fun _ => trivial) fun _ => trivial).mono ?_⟩
     rintro d' l c' (⟨o, rfl⟩ | ⟨rfl, u', o2, r2, p2, H', e⟩)
     · exact .inl ⟨o, within_part b r f h H⟩
-    · refine .inr ⟨rfl, ?_⟩; rcases e with rfl | ⟨x, rfl, rfl, rfl⟩
+    · refine .inr ⟨rfl, ?_⟩; rcases e with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
       · exact .inr (ih _ _ _ _ _ _ h f3 H')
       · have h' : Sys.Through t u' := .more h f3 x
         rcases Classical.em (Sys.phase u' = 3) with g | g

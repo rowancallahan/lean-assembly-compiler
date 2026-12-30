@@ -47,15 +47,17 @@ def Sites : List (Nat × List (Nat × Nat)) :=
    (255, [(0, 8)]), (256, [(128, 104)]), (257, [(896, 16)]), (259, [(928, 16)]), (263, [(704, 16)]), (264, [(384, 128), (704, 16)])]
 /-- the command that the three calls which pass one to the disk give it: FLUSH CACHE or FLUSH CACHE EXT; SYNCHRONIZE CACHE; the same, in what goes over USB -/
 def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7 ∨ m (Code.V + 12802) = 0xEA) ∧ (n = 254 → m (Code.V + 12800) = 0x35) ∧ (n = 263 → m (Code.V + 12815) = 0x35)
+/-- `n` bytes at `x`, a place among the copies of what the firmware has (from number 12288 / 8 of the base on) -/
+def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- **what the firmware does then**: it reads: no disk changes, and nothing of our memory but the buffer; if it says 0, there lies the block; if not, anything -/
 structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop where
   read : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.read i → (d' = d) ∧ (∀ (a : Nat), (a < Code.BUF ∨ Code.BUF + 512 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ∀ (j : Nat), j < 512 → c'.mem (Code.BUF + j) = (d i q.toNat).getD j 0)
   /-- it writes: no other block changes, on no disk, and nothing of our memory, whatever it says; if it says 0, the block is what lies in the buffer; and a block keeps its 512 bytes: what a disk has after an error may be other bytes, not more or fewer -/
   write : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.write i → (c'.mem = c.mem) ∧ (∀ (e b : Nat), (e ≠ i ∨ b ≠ q.toNat) → d' e b = d e b) ∧ (c'.reg 0 = 0 → d' i q.toNat = slice c.mem Code.BUF 512) ∧ (∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512)
   /-- HandleProtocol gives the place of a protocol, 8 bytes; which, is not said -/
-  handle : ∀ (x : Nat), c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a)
+  handle : ∀ (x : Nat), c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → Room x 8 → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a)
   /-- CopyMem, to our memory; what comes is not said -/
-  copy : ∀ (x n : Nat), c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a)
+  copy : ∀ (x n : Nat), c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → Room x n → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a)
   /-- CopyMem, from the memory of `sys` to BOSS -/
   give : ∀ (a b n : Nat), c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 →
     (d' = d) ∧ (c'.mem = Base.write c.mem (Code.W + Sys.BOS + b) (slice c.mem (Code.W + a) n))
@@ -69,8 +71,6 @@ structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop 
   flush : ∀ (n : Nat) (l : List (Nat × Nat)), (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → (d' = d) ∧ (∀ (a : Nat), (∀ q ∈ l, a < Code.V + 12288 + q.1 ∨ Code.V + 12288 + q.1 + q.2 ≤ a) → c'.mem a = c.mem a)
   /-- `int n; ret` of ring.S, called as a function: the firmware's handler for interrupt `n` leaves our memory and the disks alone -/
   forward : ∀ (n : Nat), n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → (d' = d) ∧ (c'.mem = c.mem)
-/-- `n` bytes at `x`, a place among the copies of what the firmware has (from number 12288 / 8 of the base on) -/
-def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second -/
 class Scope where
   may : Nat → Nat → Prop
@@ -432,7 +432,7 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) (put : S
   · intro l c2 u; rcases u with u | ⟨u, g14, g15, g0, g8, h2⟩
     · exact .now (.inl ⟨u, rfl⟩)
     subst u; refine .call g14 g15 (by decide +kernel) (.handle _ g0 g8 (by unfold Room; omega)) fun d' c3 R => ?_
-    obtain ⟨rfl, m3⟩ := R.handle _ g0 g8
+    obtain ⟨rfl, m3⟩ := R.handle _ g0 g8 (by unfold Room; omega)
     have h3 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c3.mem := h2.more fun a ha => m3 a (by omega)
     have H3 := h3.home H; have ad := H3.add; have gt := H3.gate; have cp := H3.copy; nums at ad gt cp
     -- no such thing: go on; else its name is fetched
@@ -443,7 +443,7 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) (put : S
     · intro l c4 u; rcases u with ⟨rfl, g11, m4⟩ | ⟨u, g14, g15, g0, g1, g8, m4⟩
       · exact order_ok A H M k a b n g11 (by rw [m4]; exact h3) put
       subst u; refine .call g14 g15 (by decide +kernel) (.copy _ _ g0 g1 g8 (by unfold Room; omega)) fun d'' c5 R => ?_
-      obtain ⟨rfl, m5⟩ := R.copy _ _ g0 g1 g8
+      obtain ⟨rfl, m5⟩ := R.copy _ _ g0 g1 g8 (by unfold Room; omega)
       have h5 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c5.mem := h3.more fun a ha => (m5 a (by omega)).trans (by rw [m4])
       exact kind_ok A H M k a b n h5 put
 end
