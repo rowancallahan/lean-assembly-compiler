@@ -39,7 +39,8 @@ def items : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → B
     if i < e then
       if rd x i == 93 && i != s then { b := b, i := i + 1 } else
       let k : UInt64 := classAt x i
-      if k != 0 then items n x f s (if k == 12 then i + 10 else i + 9) e (addClass 256 f k 0 b) else
+      let j : UInt64 := if k == 12 then i + 10 else i + 9
+      if k != 0 && j ≤ e then items n x f s j e (addClass 256 f k 0 b) else
       if rd x i == 45 && i != s && rd x (i + 1) != 93 then { b := b, i := 0 } else
       let p := elem x i e
       if p.to == 0 then { b := b, i := 0 } else
@@ -117,32 +118,31 @@ def sign (x : List UInt8) (k d s i e : UInt64) : Sign :=
   if c == 63 then { t := 6, a := 0, c := 1, to := j } else
   { t := 7, a := c, c := 0, to := j }
 -- append what the sign t at a, c, to stands for: one character, a set, a place
+def small (a t : UInt64) (b : Buf) : Buf := bpush (bpush (bpush (bpush (bpush b 0) 0) 0) a) t
 def atom (x : List UInt8) (f t a c to e : UInt64) (b : Buf) : Cur :=
-  if t == 7 then (if f == 1 && otherCase a != a then { b := endSet 0 (addOne 1 a (newSet b)), i := to } else { b := bpush (bpush b a) 0, i := to }) else
+  if t == 7 then (if f == 1 && otherCase a != a then { b := endSet 0 (addOne 1 a (newSet b)), i := to } else { b := small a 0 b, i := to }) else
   if t == 8 then
     let r := items (len' x) x f to to e (newSet b)
     let j := r.i
     { b := endSet a r.b, i := j } else
   if t == 9 then { b := endSet 1 (newSet b), i := to } else
-  if t == 10 then { b := bpush (bpush b a) 5, i := to } else
+  if t == 10 then { b := small a 5 b, i := to } else
   if a == 13 then { b := endSet c (addByte 95 (addClass 256 f 3 0 (newSet b))), i := to } else { b := endSet c (addClass 256 f a 0 (newSet b)), i := to }
 -- the last two patterns, the second from p on, become one after the other; or one or the other
 def after (p : UInt64) (b : Buf) : Buf := let k : UInt64 := bsize b - p; bpush (bpush (bpush (bpush b 0) 0) k) 2
-def orElse (p : UInt64) (b : Buf) : Buf := let k : UInt64 := bsize b - p; bpush (bpush b k) 3
+def orElse (p : UInt64) (b : Buf) : Buf := let k : UInt64 := bsize b - p; bpush (bpush (bpush (bpush b 0) 0) k) 3
 -- append the numbers p .. q - 1 of the buffer
 def dup : Nat → UInt64 → UInt64 → Buf → Buf
   | 0, p, q, b => b
   | n + 1, p, q, b => if p < q then dup n (p + 1) q (bpush b (bget b p)) else b
 -- g is 1: or the empty text; 2: any number of times
-def loose (g : UInt64) (b : Buf) : Buf := if g == 1 then bpush (bpush (bpush b 6) 1) 3 else if g == 2 then bpush (bpush b 0) 4 else b
+def loose (g : UInt64) (b : Buf) : Buf := if g == 0 then b else if g == 1 then (let k : UInt64 := bsize b; orElse k (bpush b 6)) else bpush (bpush (bpush b 0) 0) 4
 -- k times more the pattern p .. q - 1 behind the last one
 def more : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, p, q, k, g, b => b
   | n + 1, p, q, k, g, b => if k == 0 then b else let h : UInt64 := bsize b; more n p q (k - 1) g (after h (loose g (dup 65536 p q b)))
--- how long the pattern of length s is when it stands a to c times
-def timesLen (s a c : UInt64) : UInt64 :=
-  if c == 2199023255552 then (if a == 0 then s + 2 else s + (a - 1) * (s + 4) + s + 6) else
-  if a == 0 then (if c == 0 then s + 8 else s + 3 + (c - 1) * (s + 7)) else s + (a - 1) * (s + 4) + (c - a) * (s + 7)
+-- the length of a pattern a to c times, if it is s once, each with 4 more
+def timesLen (s a c : UInt64) : UInt64 := if c == 2199023255552 then a * s + s + 3 else if c == 0 then s + 8 else a * s + (c - a) * (s + 3)
 -- the last pattern, from p on, a to c times
 def repeated (p a c : UInt64) (b : Buf) : Buf :=
   let q : UInt64 := bsize b
@@ -154,10 +154,10 @@ def reads : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → U
   | n + 1, x, k, f, d, s, p, q, i, e, b =>
     let g := sign x k d s i e
     if g.t == 0 then { b := b, i := 0 } else
-    if g.t == 5 then reads n x k f d 0 p q g.to e (bpush (bpush b 0) 4) else
+    if g.t == 5 then reads n x k f d 0 p q g.to e (loose 2 b) else
     if g.t == 6 then
       let h : UInt64 := bsize b - q
-      if 65536 < h || 65536 < q + timesLen h g.a g.c then { b := b, i := 0 } else reads n x k f d 0 p q g.to e (repeated q g.a g.c b) else
+      if 65536 < h || 65536 < q + timesLen (h + 4) g.a g.c then { b := b, i := 0 } else reads n x k f d 0 p q g.to e (repeated q g.a g.c b) else
     let b := after q b
     if g.t == 1 || g.t == 3 then { b := orElse p b, i := g.to } else
     if g.t == 4 then

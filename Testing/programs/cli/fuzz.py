@@ -7,6 +7,7 @@ import multiprocessing, os, random, re, shutil, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4); return p.stdout, p.returncode
+PIPED = ("grep",)  # these get stdin as a file, if there is no other
 SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
     k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
@@ -301,7 +302,7 @@ def one_spec(t):
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):
-                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); C.append((a, fs, i, out, st))
+                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
         open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))

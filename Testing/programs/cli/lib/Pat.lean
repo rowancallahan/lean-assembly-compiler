@@ -1,6 +1,6 @@
 -- a pattern as numbers in a buffer; every node stands behind its parts, and its last number says what it is:
---   byte 0 | w0 w1 w2 w3 1: a set of bytes, one bit each | nul fin len 2: one after the other, len is the length of the second | len 3: one or the other
---   | fin 4: any number of times | mask 5: a place, one bit for each kind (`here`) | 6: the empty text | 7: nothing
+--   0 0 0 byte 0 | w0 w1 w2 w3 1: a set of bytes, one bit each | nul fin len 2: one after the other, len is the length of the second | 0 0 len 3: one or the other
+--   | 0 fin 4: any number of times | 0 0 0 mask 5: a place, one bit for each kind (`here`) | 6: the empty text | 7: nothing
 -- `nul` and `fin` change while a line is read. A mark stands for the place where a match began, 0 for none; the largest one counts.
 structure Run where
   b : Buf
@@ -30,7 +30,7 @@ def pass : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Run
       let sf := s.fin
       { b := bset (bset s.b (e - 4) rn) (e - 3) rf, nul := if sn == 1 then rn else 0, fin := larger sf (if sn == 1 then rf else 0) } else
     if t == 3 then
-      let q : UInt64 := e - 2
+      let q : UInt64 := e - 4
       let p : UInt64 := q - bget b (e - 2)
       let r := pass n p k c w b
       let rn := r.nul
@@ -39,7 +39,7 @@ def pass : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Run
       { b := s.b, nul := if rn == 1 then 1 else s.nul, fin := larger rf s.fin } else
     if t == 4 then
       let g : UInt64 := larger (bget b (e - 2)) k
-      let r := pass n (e - 2) g c w b
+      let r := pass n (e - 3) g c w b
       let rf := r.fin
       { b := bset r.b (e - 2) rf, nul := 1, fin := rf } else
     if t == 5 then { b := b, nul := if w &&& bget b (e - 2) == 0 then 0 else 1, fin := 0 } else

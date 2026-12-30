@@ -23,11 +23,11 @@ def joined : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → Buf
       else joined n x k f (j + 2) a b
     else b
 -- what a match must have on both sides: s and t are bits of a place, 0: nothing
-def start (s : UInt64) (b : Buf) : Buf := if s == 0 then bpush b 7 else bpush (bpush (bpush b s) 5) 7
+def start (s : UInt64) (b : Buf) : Buf := if s == 0 then bpush b 7 else bpush (small s 5 b) 7
 def close1 (s t : UInt64) (b : Buf) : Buf :=
   if s == 0 then b else
   let h : UInt64 := bsize b
-  after 2 (after h (bpush (bpush b t) 5))
+  after 5 (after h (small t 5 b))
 def showName (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   if p == argsEnd x || isArg 8 x p 0x2d == 1 then say 8 x 0x297475706e692064 (say 8 x 0x7261646e61747328 o) else copy (len' x) x p (argEnd (len' x) x p) o
 structure Out where
@@ -83,7 +83,7 @@ def m (x : List UInt8) : List UInt8 :=
   if bsize b == 0 then put [] 2 else
   let b := close1 s t b
   let z := bsize b
-  if 65536 < z then put [] 2 else
+  if 65536 < z + 4 then put [] 2 else
   let p : UInt64 := if many == 1 then p else argEnd (len' x) x p + 1
   let h : UInt64 := if flag x 104 a == 1 then 0 else if flag x 72 a == 1 then 1 else if p == e || argEnd (len' x) x p + 1 == e then 0 else 1
   let m : UInt64 := if flag x 113 a == 1 then 3 else if flag x 108 a == 1 then 2 else flag x 99 a
