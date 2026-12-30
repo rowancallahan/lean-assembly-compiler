@@ -7,12 +7,16 @@ variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol}
 def isA (D : Disk) (a : Name) (p : Nat × Nat) : Bool := decide (Dir.listed (row D p) ∧ (row D p).take 11 = a)
 /-- how many pieces of the long name are at the end of `X` -/
 def run' (D : Disk) (a : Name) (X : List (Nat × Nat)) : Nat := (X.reverse.takeWhile fun p => pieceB a (slotOf D p)).length
+/-- how often the new name of a `rename` stands in `X` -/
+def newOf (D : Disk) : Option Name → List (Nat × Nat) → Nat | none, _ => 0 | some c, X => (X.filter (isA D c)).length
+/-- the last entry with the name `a` -/
+def Last (D : Disk) (a : Name) (X : List (Nat × Nat)) (b : Buf) : Prop := ∀ X1 p X2, X = X1 ++ p :: X2 → isA D a p = true → X2.filter (isA D a) = [] → nb b 19 = p.1 ∧ nb b 20 = p.2 ∧ nb b 21 = cluster (row D p) ∧ nb b 22 = le (row D p) 28 4 ∧ nb b 23 = ((row D p).getD 11 0).toNat ∧
+    nb b 49 = run' D a X1 ∧ ∀ h ≤ X1.length, Spots X1 p h (nb b 53) (nb b 54)
 /-- what was seen of the name `a`, and of the new name `c` -/
 structure Hits (D : Disk) (a : Name) (c : Option Name) (X : List (Nat × Nat)) (b : Buf) : Prop where
   often : nb b 18 = (X.filter (isA D a)).length
-  other : nb b 55 = match c with | none => 0 | some c => (X.filter (isA D c)).length
-  last : ∀ X1 p X2, X = X1 ++ p :: X2 → isA D a p = true → X2.filter (isA D a) = [] → nb b 19 = p.1 ∧ nb b 20 = p.2 ∧ nb b 21 = cluster (row D p) ∧ nb b 22 = le (row D p) 28 4 ∧ nb b 23 = ((row D p).getD 11 0).toNat ∧
-    nb b 49 = run' D a X1 ∧ ∀ h ≤ X1.length, Spots X1 p h (nb b 53) (nb b 54)
+  other : nb b 55 = newOf D c X
+  last : Last D a X b
 /-- the first of the free places `C`, in four numbers from `i` on -/
 def First (C : List (Slot × Option Slot)) (b : Buf) (i : Nat) : Prop := (C = [] → nb b i = 0) ∧ ∀ c t, C = c :: t → nb b i = 1 ∧ nb b (i + 1) = c.1.sector ∧ nb b (i + 2) = c.1.at' ∧ nb b (i + 3) = if e0 c.1 = 0 then 1 else 0
 structure Rooms (a : Name) (C : List (Slot × Option Slot)) (b : Buf) : Prop where
@@ -96,7 +100,7 @@ theorem Spots.next {X s i h u1 u2} (S : Spots X (s, i) (h - 1) u1 u2) (hh : 1 �
 /-- the hits stay if these numbers stay and the new places have not the names -/
 theorem Hits.keep {a c X b b'} (H : Hits D a c X b) (e : ∀ j ∈ [18, 19, 20, 21, 22, 23, 49, 53, 54, 55], nb b' j = nb b j) : Hits D a c X b' := by
   refine ⟨by rw [e 18 (by decide)]; exact H.often, by rw [e 55 (by decide)]; exact H.other, ?_⟩
-  rw [e 19 (by decide), e 20 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 49 (by decide), e 53 (by decide), e 54 (by decide)]; exact H.last
+  unfold Last; rw [e 19 (by decide), e 20 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 49 (by decide), e 53 (by decide), e 54 (by decide)]; exact H.last
 theorem Rooms.keep {a C b b'} (R : Rooms a C b) (e : ∀ j ∈ [24, 25, 26, 27, 28, 29, 30, 31], nb b' j = nb b j) : Rooms a C b' :=
   ⟨R.good.keep fun j h => e _ (by simp only [List.mem_cons, List.not_mem_nil, or_false]; omega), R.any.keep fun j h => e _ (by simp only [List.mem_cons, List.not_mem_nil, or_false]; omega)⟩
 end Files
