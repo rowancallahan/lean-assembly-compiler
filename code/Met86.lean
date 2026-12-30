@@ -187,7 +187,7 @@ structure Named (B : Boots) (i : Nat) : Prop where
   read : ∀ (j : Nat), B.w8 (B.block i + 32) ≠ B.w8 (B.block j + 24)
   others : ∀ f ∈ [B.copy, B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], B.w8 (B.block i + 32) ≠ f
   forward : ∀ (n : Nat), n < 256 → B.w8 (B.block i + 32) ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000
-  this : ∀ (j : Nat), B.block i = B.block j → i = j
+  this : ∀ (j : Nat), j < B.devs → B.block i = B.block j → i = j
 /-- **a write that succeeds has an answer that `Gate` allows, although it changes what a partition shows**: `a` is the handle of a partition of disk `i` that begins at block `o`; after the write the firmware's own contents `h'` still agree in both handles, and the model sees just the one block -/
 theorem gate_writes {s : X86KState} (R : Room s) {i a o : Nat} {q : UInt64} {h : Disks} (N : Named B i) (cl : Calls i q (cpuOf s)) (g0 : (cpuOf s).reg 0 = (Boots.firm (B := B)).write i) (g15 : (cpuOf s).reg 15 = place 209)
     (ne : a ≠ i) (part : ¬ (Boots.firm (B := B)).whole a) (alias' : ∀ (b : Nat), h a b = h i (b + o)) :
@@ -207,7 +207,7 @@ theorem gate_writes {s : X86KState} (R : Room s) {i a o : Nat} {q : UInt64} {h :
     · rfl
   have f : ∀ g ∈ [B.copy, B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], ¬ (cpuOf s).reg 0 = g := fun g hg e => N.others g hg (g0.symm.trans e)
   have one : ∀ {j : Nat} {q' : UInt64}, Calls j q' (cpuOf s) → (j = i) ∧ (q' = q) := fun c' => by
-    obtain ⟨_, _, _, a1, _, a2, _⟩ := cl; obtain ⟨_, _, _, b1, _, b2, _⟩ := c'; exact ⟨(N.this _ (a1.symm.trans b1)).symm, b2.symm.trans a2⟩
+    obtain ⟨_, _, _, a1, _, a2, _⟩ := cl; obtain ⟨_, _, lt, b1, _, b2, _⟩ := c'; exact ⟨(N.this _ lt (a1.symm.trans b1)).symm, b2.symm.trans a2⟩
   refine ⟨⟨s', seen h'⟩, h', ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, rfl, k2, ?_, ?_⟩
   · exact fun j _ _ e => absurd (g0.symm.trans e) (N.read j)
   · intro j q' c' _; obtain ⟨rfl, rfl⟩ := one c'
