@@ -114,7 +114,7 @@ About the Lean source of `sys.lean` (`./check.sh`):
 
 About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was (nano's `box_safe`). `twins`: it keeps to `Twin`, also if the firmware's memory differs (nano's `box_blind`). That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed (`Right`).
 
-About the machine code of `base.lean`, on the short processor of `proofs/Machine.lean`: `does_record` (`proofs/Does.lean`): the records 1, 2 and 11 (copy, write a number, zeros), and how a record is read and its code found, do what `Obey` says, or the base stops; they write nowhere else, and no code is written. For zeros the length must be a multiple of 8: the base writes 8 at a time. `sys` gives no other lengths (`Fit`, proved). That Kraken's processor does the same with the bytes as the short one is not yet shown for this base.
+About the machine code of `base.lean`, on the short processor of `proofs/Machine.lean`: `does_these` (`proofs/Called.lean`): the records 1, 2, 3 and 11 (copy, write a number, run a program of nano, zeros), and how a record is read and its code found, do what `Obey` says, or the base stops; they write nowhere else, and no code is written. For record 3 it is assumed (`Ran`) that a program which ends well gives what its Lean text says, that its output fits into its place, and that it writes nowhere else but in its own place to work: the claim of nano's compiler. For zeros the length must be a multiple of 8: the base writes 8 at a time. `sys` gives no other lengths (`Fit`, proved). That Kraken's processor does the same with the bytes as the short one is not yet shown for this base.
 
 **Not proved:** `Obey` for the other records, `Twin` for all but ring 3, and both for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. The firmware's drivers may keep a copy of a block in their own memory; that memory is not in the page tables of any process.
 
@@ -131,7 +131,7 @@ About the machine code of `base.lean`, on the short processor of `proofs/Machine
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: `Obey` for `base.lean`, whose machine code can be looked at as that of the trusted screen was - then the section Time.
+Next: `Obey` for the records of `base.lean` that call the firmware or `ring.S` (4 to 10 and 12 to 16), then `Twin` for it, then the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
