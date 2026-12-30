@@ -76,6 +76,8 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
 At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
 Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.
 
+**Programs made by gcc, clang or rustc:** `guest/README.md`: a start piece, a header for these requests, and one script from a `.c` or `.rs` file to a file that runs here.
+
 ## Pieces
 | there already | new |
 |---|---|
