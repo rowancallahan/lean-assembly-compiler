@@ -44,6 +44,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     files/process/build.sh OUT; gcc -O2 test/process_host.c -o OUT/p/host      # after nano/build.sh: the commands for the sandbox, and a host that runs them under Linux
     PROC="OUT/p/host OUT/p" test/crash.py LEAN/files_run 1500      # the same, and these processes ask for the same writes as Lean
     test/faults_process.py LEAN OUT      # planted mistakes in files/process/run.S and rounds.lean must be noticed
+    test/files_obey.py OUT LEAN ../nano      # `Obey`, record by record, while commands on files run; 25 minutes
     test/files_box.py OUT LEAN 72      # after sandbox/build.sh, in QEMU, in the sandbox: a session, what the disk gets, errors of the disk, and kill -9 at random moments
     test/files_groups.py LEAN/files_run DIR      # which writes share 4096 bytes with something in use
     files/workspace.py IMAGE [FIRST]    # once, for a new workspace: clusters of 4096 bytes in line with the disk, and the count of free clusters "unknown"
@@ -53,7 +54,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     code/x86.sh OUT ../nano        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
     code/base.sh OUT LEAN ../nano  # after check.sh and x86.sh: the machine code of the base: `trusted_screen`, `never_written`, `goes_on`
     code/change.sh OUT LEAN ../nano     # after check.sh and files/nano/build.sh: the machine code of files/nano/change.lean: `code_ends`, `code_strikes`
-    code/carry.sh OUT LEAN ../nano      # after change.sh: the bytes of files/process/rounds.lean and of the nano program together: `typed86`, and with the sandbox and a power cut: `saved`, `joined`, and with the base: `machine_files`
+    code/carry.sh OUT LEAN ../nano      # after change.sh: the bytes of files/process/rounds.lean and of the nano program together: `typed86`, and with the sandbox and a power cut: `saved`, `joined`, and with the base: `machine_files`; from the typed line on: `typed_machine`
     test/run_decoder.sh LEAN ../nano    # nano's decoder knows each instruction of files/process/rounds.lean
     test/entry.py OUT LEAN ../nano       # the start on other machines: PGE, PCID, no AVX, little memory, an NMI
     test/memory.py OUT LEAN 3 1 ../nano  # the screen with 2G, 2700M, 6G, on two boards

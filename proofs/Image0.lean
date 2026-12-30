@@ -65,13 +65,13 @@ theorem file_st (hD : ∀ (q : Nat), (D q).length = 512) (c9 : (g x 9).toNat = d
         rw [← getD_app _ _ i (by rw [hD]; omega), hy', getD_app _ _ i (by rw [List.length_drop]; omega), getD_drop']
       have h2 := load_st (x := x) (b := g x 17 + q) (Q := Fills r y0 f k) (R := fun m => (Fills r y0 f k m) ∧ (∀ (i : Nat), i < 512 → m (BLK + i) = (D q.toNat).getD i 0)) h fun m m' ⟨u, w, v⟩ e g' => by
         rw [c9, sn, disk _ (by omega)] at g'; have eb : BLK = 20054016 := rfl
-        exact ⟨⟨u.keep fun i hi => e i (by unfold Rest at hi; omega), fun i hi => (e _ (by omega)).trans (w i hi), fun i hi => (e _ (by omega)).trans (v i hi)⟩, g'⟩
+        exact ⟨⟨u.keep fun i hi => e i (by unfold Stay at hi; omega), fun i hi => (e _ (by omega)).trans (w i hi), fun i hi => (e _ (by omega)).trans (v i hi)⟩, g'⟩
       have h3 := cp_st (x := x) (a := bLK x) (b := 0x2000000 + UInt64.ofNat k) (n := if 0x2000000 + UInt64.ofNat f.length - (0x2000000 + UInt64.ofNat k) < 512 then 0x2000000 + UInt64.ofNat f.length - (0x2000000 + UInt64.ofNat k) else 512) (Q := fun m => (Fills r y0 f k m) ∧ (∀ (i : Nat), i < 512 → m (BLK + i) = (D q.toNat).getD i 0)) (R := Fills r y0 f (k + z)) h2 fun m m' ⟨⟨u, w, v⟩, b⟩ e g' => by
         rw [ln, num _ (by omega), Nat.mod_eq_of_lt (show 33554432 + k < 4294967296 by omega), Nat.mod_eq_of_lt (show z < 4294967296 by omega)] at e g'
         have eb : BLK = 20054016 := rfl
         have ea : (bLK x).toNat % 4294967296 = 20054016 := by simp only [bLK]; decide
         rw [ea] at g'
-        refine ⟨u.keep fun i hi => e i (by unfold Rest at hi; omega), fun i hi => ?_, fun i hi => (e _ (by omega)).trans (v i hi)⟩
+        refine ⟨u.keep fun i hi => e i (by unfold Stay at hi; omega), fun i hi => ?_, fun i hi => (e _ (by omega)).trans (v i hi)⟩
         by_cases c1 : i < k
         · rw [e _ (by omega), w i hi, if_pos c1, if_pos (by omega)]
         · by_cases c2 : i < k + z
@@ -119,10 +119,18 @@ theorem reg_st {f w : List UInt8} {e k : Nat → UInt8} {h : Nat → Nat} {o : L
 /-- the cells and the context, before the registers are set -/
 theorem begin_st {f w : List UInt8} {o : List UInt8} {e k : Nat → UInt8} {n : UInt64} (hf : f.length ≤ 0x100000) (hw : w.length ≤ 256) (hn : n.toNat = w.length)
     (h : After o s (fun t => (∀ (i : Nat), i < 0x4000000 → t.mem (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x200000 ≤ i) ∧ (i < 0x200000 + w.length) then w.getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 64 → t.mem (0x1370000 + i) = e i) ∧ (∀ (i : Nat), i < 272 → t.mem (0x1330400 + i) = k i))) :
-    ∃ (o' : List UInt8), (begin' x 0 n o = nxt x 8 (pRC x 0 + 832) 464 (rcd x 9 (pRC x 0) (tAB x 0) 0 o')) ∧ (After o' s (fun t => Made' f w e k (first w.length) t.mem ∧ (n8 t.mem 0x1200070 = 0))) ∧ (After o s (fun t => t.disk = s.disk) → After o' s (fun t => t.disk = s.disk)) := by
-  refine ⟨_, rfl, ?_, fun h => ?_⟩
+    ∃ (o' : List UInt8), (begin' x 0 n o = nxt x 8 (pRC x 0 + 832) 464 (rcd x 9 (pRC x 0) (tAB x 0) 0 o')) ∧ (After o' s (fun t => Made' f w e k (first w.length) t.mem ∧ (n8 t.mem 0x1200070 = 0))) ∧ (After o s (fun t => t.disk = s.disk) → After o' s (fun t => t.disk = s.disk)) ∧
+      (∀ {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat}, After o s (I E L D d (under K 0)) → After o' s (I E L D d (under K 0))) := by
+  refine ⟨_, rfl, ?_, fun h => ?_, fun {E L K D d} h => ?_⟩
   case refine_2 => unfold reg ce pk cp zer; iterate 13 refine disk_st ?_ (by decide)
                    exact h
+  case refine_3 =>
+    have rg : ∀ {r v : UInt64} {o}, r.toNat ≤ 23 → After o s (I E L D d (under K 0)) → After (reg x 0 r v o) s (I E L D d (under K 0)) := fun hr h => po_ h
+    refine weak (who_o (K := K) (i := 0) (by decide) ?_) fun m p => p.2
+    refine rg (by decide) (rg (by decide) (rg (by decide) (rg (by decide) (rg (by decide) (rg (by decide) (rg (by decide) (rg (by decide) ?_)))))))
+    have h1 : After (cp x (pRC x 0 + 1024) (mEM x 0 + 0x1FF100) 272 (cp x (eND x) (mEM x 0 + 0x1FF000) 64 o)) s (I E L D d (under K 0)) := yo_ (yo_ h)
+    have h2 : After (zer x (pRC x 0) 1024 (cp x (pRC x 0 + 1024) (mEM x 0 + 0x1FF100) 272 (cp x (eND x) (mEM x 0 + 0x1FF000) 64 o))) s (I E L D d (under K 0)) := zo_ h1
+    exact po_ h2
   let P : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x200000 ≤ i) ∧ (i < 0x200000 + w.length) then w.getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 64 → m (0x1370000 + i) = e i) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i)
   let P1 : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x1FF000 ≤ i) ∧ (i < 0x1FF040) then e (i - 0x1FF000) else if (0x200000 ≤ i) ∧ (i < 0x200000 + w.length) then w.getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i)
   let P2 : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = image f w e k i) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i)
@@ -174,13 +182,13 @@ theorem list_at {q : List UInt8} {per size : Nat} {l : List Nat} (e : Fat.m q = 
 /-- **state 9: the program begins.** `f` is the file with the name `a` on partition 1. The records of this round are: `o`, then record 9 for process 0, then what brings the next round; after `o` the memory of process 0 is `image`, and its registers are `first` -/
 theorem program_round {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → Nat → List UInt8} {a : List UInt8} {read : List Nat} {ws : List (List UInt8)} {A : Nat} {name' : List UInt8} (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 512)
     (disk : ∀ (q : Nat), q < 4294967296 → s.disk (d % 4294967296) (n8 r (CEL + 136) + q) = D q) (part : n8 r (CEL + 136) < 4294967296) (ha : a.length = 11) (hr : ∀ q ∈ read, q < 4294967296) (few : read.length ≤ 1939)
-    (R : Ready' A name' ws r) (H : Known r (Fat.ask D [a] read) s) (hf : Fat.file D [a] = some f) (small : f.length ≤ 1048576) :
+    (R : Ready' A name' ws r) (H : Known r (Fat.ask D [a] read) s) (hf : Fat.file D [a] = some f) (small : f.length ≤ 1048576) {K : Rights} (Ld : Loads K s) :
     ∃ (o : List UInt8), (m s.next = nxt s.next 8 (pRC s.next 0 + 832) 464 (rcd s.next 9 (pRC s.next 0) (tAB s.next 0) 0 o)) ∧
-      (After o s (fun t => (Made' f (Sandbox.input ws) (fun i => r (0x1370000 + i)) (fun i => s.mem (0x1330400 + i)) (first (Sandbox.input ws).length) t.mem) ∧ (n8 t.mem 0x1200070 = 0) ∧ (t.disk = s.disk))) := by
+      (After o s (fun t => (Made' f (Sandbox.input ws) (fun i => r (0x1370000 + i)) (fun i => s.mem (0x1330400 + i)) (first (Sandbox.input ws).length) t.mem) ∧ (n8 t.mem 0x1200070 = 0) ∧ (t.disk = s.disk) ∧ (E t.mem))) := by
   have c : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i hi => cell G i hi
   have ql := ask_len hD ha read
   have cut : ∀ (j : UInt64) (k : Nat), j.toNat < 64 → CEL + 8 * j.toNat = CEL + k → 136 ≤ k → k + 8 ≤ 160 → (g s.next j).toNat = n8 r (CEL + k) := fun j k hj e h1 h2 => by
-    rw [c j hj, e]; exact n8_congr fun i hi => H.rest _ (by unfold Rest CEL; omega)
+    rw [c j hj, e]; exact n8_congr fun i hi => H.rest _ (by unfold Stay CEL; omega)
   have c17 := cut 17 136 (by decide) rfl (by decide) (by decide); have c18 := cut 18 144 (by decide) rfl (by decide) (by decide); have c19 := (cut 19 152 (by decide) rfl (by decide) (by decide)).trans R.much
   have room := R.room
   rcases Fat.answer D hD [a] (by simp) (by simpa using ha) (by simp) read hr (by rw [ql]; omega) with ⟨w, e, _⟩ | ⟨e, _⟩ | ⟨per, size, l, e, p0, p1, sz, cl, len, fl⟩
@@ -207,17 +215,17 @@ theorem program_round {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → N
     subst q
     have ea : (0x2000000 + UInt64.ofNat 0).toNat % 4294967296 = 0x2000000 := by decide
     rw [ea] at g g'; simp only [UInt64.reduceToNat, Nat.reduceMod] at g g'
-    exact ⟨H.rest.keep fun i hi => g i (by unfold Rest at hi; omega), fun i hi => (g' i hi).trans (if_neg (by omega)).symm, fun i hi => g _ (by omega)⟩
+    exact ⟨H.rest.keep fun i hi => g i (by unfold Stay at hi; omega), fun i hi => (g' i hi).trans (if_neg (by omega)).symm, fun i hi => g _ (by omega)⟩
   have h2 := file_st hD ((c 9 (by decide)).trans G.inv.ours) c17 part disk p0 pe (Nat.le_of_lt tot) small 8192 518 0 0 0 l _ (Nat.zero_le _) la cl (.inl rfl) ⟨(l.flatMap fun s => (List.range' s per).flatMap D).drop size, by rw [List.drop_zero, ← ef, List.take_append_drop]; rfl⟩ (by rw [if_pos (show (0 : UInt64).toNat = 0 from rfl)]; omega) h1
   let T : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x200000 ≤ i) ∧ (i < 0x200000 + (Sandbox.input ws).length) then (Sandbox.input ws).getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 64 → m (0x1370000 + i) = r (0x1370000 + i)) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = s.mem (0x1330400 + i))
   have h3 := cp_st (x := s.next) (a := wRD s.next + g s.next 18) (b := 0x2000000 + UInt64.ofNat 0 + 0x200000) (n := g s.next 19) (Q := Fills r (fun i => s.mem (0x1330400 + i)) f f.length) (R := T) (after_mono h2 fun t q => q.1) fun m m' ⟨u, w, v⟩ g' g'' => by
     have ea : (wRD s.next + g s.next 18).toNat % 4294967296 = 0x131FF00 + n8 r (CEL + 144) := by rw [UInt64.toNat_add, c18]; simp only [wRD, UInt64.reduceToNat]; omega
     have eb : (0x2000000 + UInt64.ofNat 0 + 0x200000).toNat % 4294967296 = 0x2200000 := by decide
     rw [ea, eb, c19, Nat.mod_eq_of_lt (by omega)] at g''; rw [eb, c19, Nat.mod_eq_of_lt (by omega)] at g'
-    refine ⟨fun i hi => ?_, fun i hi => (g' _ (by omega)).trans (u _ (by unfold Rest; omega)), fun i hi => (g' _ (by omega)).trans (v i hi)⟩
+    refine ⟨fun i hi => ?_, fun i hi => (g' _ (by omega)).trans (u _ (by unfold Stay; omega)), fun i hi => (g' _ (by omega)).trans (v i hi)⟩
     by_cases q : (0x200000 ≤ i) ∧ (i < 0x200000 + (Sandbox.input ws).length)
     · have := g'' (i - 0x200000) (by omega); rw [show 0x2200000 + (i - 0x200000) = 0x2000000 + i by omega] at this
-      rw [this, if_neg (by omega), if_pos q, u _ (by unfold Rest; omega)]; exact R.input _ (by omega)
+      rw [this, if_neg (by omega), if_pos q, u _ (by unfold Stay; omega)]; exact R.input _ (by omega)
     · rw [g' _ (by omega), w i hi, if_neg q]
   have h4 := pk_st (x := s.next) (a := cEL s.next + 8 * 15) (v := 0) (Q := T) (R := T) h3 fun m m' ⟨u, w, v⟩ g' _ => by
     have ea : (cEL s.next + 8 * 15).toNat % 4294967296 = 0x1200078 := by simp only [cEL]; decide
@@ -225,8 +233,11 @@ theorem program_round {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → N
   have h5 := pk_st (x := s.next) (a := cEL s.next + 8 * 16) (v := 0) (Q := T) (R := T) h4 fun m m' ⟨u, w, v⟩ g' _ => by
     have ea : (cEL s.next + 8 * 16).toNat % 4294967296 = 0x1200080 := by simp only [cEL]; decide
     rw [ea] at g'; exact ⟨fun i hi => (g' _ (by omega)).trans (u i hi), fun i hi => (g' _ (by omega)).trans (w i hi), fun i hi => (g' _ (by omega)).trans (v i hi)⟩
-  obtain ⟨o, e1, e2, e3⟩ := begin_st (n := g s.next 19) small (by omega) c19 h5
-  refine ⟨o, e1, fun t ht => ⟨(e2 t ht).1, (e2 t ht).2, e3 ?_ t ht⟩⟩
+  obtain ⟨o, e1, e2, e3, e4⟩ := begin_st (n := g s.next 19) small (by omega) c19 h5
+  refine ⟨o, e1, fun t ht => ⟨(e2 t ht).1, (e2 t ht).2, e3 ?_ t ht, (e4 (E := E) (L := L) (K := K) (D := D0) (d := d) ?_ t ht).1.more⟩⟩
+  case refine_2 =>
+    have p9 := H.phase; have h0 : After [] s (I E L D0 d (under K 0)) := after_nil ⟨G.inv, (Ld.resolve_left (by unfold phase at p9; omega)).2⟩
+    rw [show UInt64.ofNat 0 = 0 from rfl]; exact co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by decide) (by rw [UInt64.toNat_add, UInt64.toNat_ofNat']; simp only [UInt64.reduceToNat]; omega) (zo_ h0))))
   exact disk_st (disk_st (disk_st (after_mono h2 fun t q => q.2) (by decide)) (by decide)) (by decide)
 end
 end Sys

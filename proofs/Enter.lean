@@ -199,7 +199,7 @@ theorem rights_same {l l' : Layout} (h : ∀ (k : Nat), 1 ≤ k → k ≤ 4 → 
   | nil => intro k; rfl
   | cons w ws ih => intro k; simp only [Sandbox.rights, blocks_same h e, ih]
 /-- the table in the input is the one of block 0 -/
-theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 → look x (768 + i) = b.getD i 0) (k : Nat) (h1 : 1 ≤ k) (h4 : k ≤ 4) : (lay x).part k = Sandbox.table b k := by
+theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 → look x (768 + i) = b.getD i 0) (k : Nat) (h1 : 1 ≤ k) (h4 : k ≤ 4) : (layIn x).part k = Sandbox.table b k := by
   have r : ∀ (q : UInt64) (i : Nat), q.toNat = 768 + i → i < 512 → (rd x q).toNat = (b.getD i 0).toNat := fun q i e hi => by rw [← h i hi, ← e]; unfold rd look; rw [UInt8.toNat_toUInt64]
   have l : ∀ (q : UInt64) (i : Nat), q.toNat = 768 + i → i + 3 < 512 → (l4 x q).toNat = (b.getD i 0).toNat + 256 * (b.getD (i + 1) 0).toNat + 65536 * (b.getD (i + 2) 0).toNat + 16777216 * (b.getD (i + 3) 0).toNat := fun q i e hi => by
     have a : ∀ (j : Nat), j < 4 → (q + UInt64.ofNat j).toNat = 768 + (i + j) := fun j hj => by rw [UInt64.toNat_add, UInt64.toNat_ofNat']; omega
@@ -211,7 +211,7 @@ theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 
     rcases c with rfl | rfl | rfl | rfl <;> simp only [pt] <;> decide
   have kd : (rd x (pt x (UInt64.ofNat k) + 4) = 0) ↔ (b.getD (446 + 16 * (k - 1) + 4) 0 = 0) := by
     rw [← UInt64.toNat_inj, r _ (446 + 16 * (k - 1) + 4) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega), ← UInt8.toNat_inj]; rfl
-  unfold lay Sandbox.table; dsimp only; rw [ite_congr (propext kd) (fun _ => rfl) (fun _ => rfl)]
+  unfold layIn Sandbox.table; dsimp only; rw [ite_congr (propext kd) (fun _ => rfl) (fun _ => rfl)]
   rw [l (pt x (UInt64.ofNat k) + 8) (446 + 16 * (k - 1) + 8) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega), l (pt x (UInt64.ofNat k) + 12) (446 + 16 * (k - 1) + 12) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega)]
 theorem bad_phase {x o : List UInt8} {s : State} (k : UInt64) : After (bad x k o) s (fun t => phase t = 3) := by
   unfold bad prompt; exact after_mono (nxt_st (Q := fun _ => True) (by decide) (.inl rfl) (yes _ s)) fun t ⟨_, _, v, _⟩ => v
@@ -231,7 +231,7 @@ def layoutOf (s : State) : Layout := ⟨Sandbox.table (s.disk (n8 s.mem (CEL + 7
 /-- **two rounds after Enter** the words of the line and block 0 of the disk are there to be read -/
 theorem line_there {b s t u : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (r1 : Round s t) (r2 : Round t u) :
     ∃ (d : Nat) (L : Rights) (q : List UInt8), (Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d) False L b.disk d s) ∧ (Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d) False L b.disk d u) ∧
-      ((g u.next 4).toNat = 6) ∧ ((g u.next 10).toNat = n8 s.mem (CEL + 80)) ∧ (Here u.next 512 (joined (Sandbox.words (lineOf s) []) ++ 0 :: q)) ∧ (∀ w ∈ Sandbox.words (lineOf s) [], Plain w) ∧ (Sandbox.meaning (lay u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s)) ∧
+      ((g u.next 4).toNat = 6) ∧ ((g u.next 10).toNat = n8 s.mem (CEL + 80)) ∧ (Here u.next 512 (joined (Sandbox.words (lineOf s) []) ++ 0 :: q)) ∧ (∀ w ∈ Sandbox.words (lineOf s) [], Plain w) ∧ (Sandbox.meaning (layIn u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s)) ∧
       ((joined (Sandbox.words (lineOf s) [])).length ≤ 201) ∧ (∀ (i : Nat), i < 256 → look u.next (512 + i) = u.mem (0x131FF00 + i)) ∧ (n8 u.mem (CEL + 104) = (joined (Sandbox.words (lineOf s) [])).length) ∧ (∀ (i : Nat), i < 512 → look u.next (768 + i) = (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0).getD i 0) ∧ (∀ (e q : Nat), u.disk e q = s.disk e q) := by
   have f' : n8 s.mem (CEL + 32) = 3 := f
   obtain ⟨d, L, G⟩ := started B r (by rw [f']; unfold starting; decide)
@@ -254,8 +254,8 @@ theorem line_there {b s t u : State} (B : Start b) (r : Rounds b s) (f : phase s
       rw [List.getElem_take, List.getElem_drop]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem i2] at q; exact q
     exact ((List.take_append_drop _ _).symm).trans (by rw [tk])
   have g10 : (g u.next 10).toNat = n8 s.mem (CEL + 80) := (cell Gu 10 (by decide)).trans c10
-  have same : Sandbox.meaning (lay u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s) := by
-    unfold Sandbox.line Sandbox.meaning; rw [rights_same (l := lay u.next) (l' := layoutOf s) (fun k k1 k4 => ?_) g10]
+  have same : Sandbox.meaning (layIn u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s) := by
+    unfold Sandbox.line Sandbox.meaning; rw [rights_same (l := layIn u.next) (l' := layoutOf s) (fun k k1 k4 => ?_) g10]
     unfold layoutOf; rw [G.inv.ours]; exact lay_table (fun i hi => by rw [h2 i hi, dt]) k k1 k4
   exact ⟨d, L, _, G, Gu, (cell Gu 4 (by decide)).trans p6, g10, here, pl, same, by omega, fun i hi => by rw [h1 i hi, h3 i hi], by rw [h13, w1]; rfl, fun i hi => by rw [h2 i hi, dt, G.inv.ours], fun e q => (du e q).trans (dt e q)⟩
 /-- **What is typed is what is given.** `s`: `sys` waits for a key (state 3), and the key is Enter (13); `lineOf s`: the letters up to now, 1 to 200, none of them 0. Three rounds later: if the line means (spec/Typing.lean) that a program runs with the rights `k`, then `sys` is in state 17, where `machine_typed` begins, and the typed rights are `k`. In all other cases the prompt is back. -/

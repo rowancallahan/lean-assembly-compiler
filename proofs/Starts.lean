@@ -78,11 +78,11 @@ def part1 (s : State) (q : Nat) : List UInt8 := s.disk (n8 s.mem (CEL + 72) % 42
 theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (full : ∀ (e : Nat), (s.disk (n8 s.mem (CEL + 72) % 4294967296) e).length = 512)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) {k : Rights} {w : List UInt8} {ws : List (List UInt8)} (e : Sandbox.line (layoutOf s) (lineOf s) = .runs k w ws) {n : Nat} (h : Seeks n v w') :
-    (typed v.next = k) ∧ (∀ (e q : Nat), w'.disk e q = s.disk e q) ∧ (Loads k w') ∧ (Sought (given v.mem) (part1 s) (Sandbox.entry w) n w') ∧
+    (∃ (L : Rights), Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72))) False L b.disk (n8 s.mem (CEL + 72)) w') ∧ (typed v.next = k) ∧ (table v.mem NEW = k) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ ((Sandbox.input ws).length ≤ 256) ∧ (∀ (e q : Nat), w'.disk e q = s.disk e q) ∧ (Loads k w') ∧ (Sought (given v.mem) (part1 s) (Sandbox.entry w) n w') ∧
     (∀ (p : List UInt8), phase w' = 9 → Fat.file (part1 s) [Sandbox.entry w] = some p →
       (p.length ≤ 1048576) ∧ (∃ (o : List UInt8), (m w'.next = nxt w'.next 8 (pRC w'.next 0 + 832) 464 (rcd w'.next 9 (pRC w'.next 0) (tAB w'.next 0) 0 o)) ∧
-        (After o w' (fun q => (Made' p (Sandbox.input ws) (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (NEW + i)) (first (Sandbox.input ws).length) q.mem) ∧ (n8 q.mem 0x1200070 = 0) ∧ (q.disk = w'.disk))))) := by
-  obtain ⟨p17, tk, nm, R⟩ := typed_named B r f key n0 n2 z big r1 r2 r3 e
+        (After o w' (fun q => (Made' p (Sandbox.input ws) (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (NEW + i)) (first (Sandbox.input ws).length) q.mem) ∧ (n8 q.mem 0x1200070 = 0) ∧ (q.disk = w'.disk) ∧ (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72)) q.mem))))) := by
+  obtain ⟨p17, tk, tm, nm, ez, R⟩ := typed_named B r f key n0 n2 z big r1 r2 r3 e
   obtain ⟨d, L, _, G, Gu, f6, _, _, _, _, _, _, _, _, du⟩ := line_there B r f key n0 n2 z r1 r2
   have hE : ∀ (m : Mem), EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d m → ∀ (j : Nat), j < 4 → Right m j := fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1
   have p6 : phase u = 6 := (cell Gu 4 (by decide)).symm.trans f6
@@ -92,7 +92,8 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
   have ed : d % 4294967296 = n8 s.mem (CEL + 72) % 4294967296 := by rw [G.inv.ours]
   have D1 : (fun q => v.disk (d % 4294967296) (n8 v.mem (CEL + 136) + q)) = part1 s := by funext q; unfold part1; rw [dv, en, ed]
   obtain ⟨Gt, dt, T, S⟩ := found hE Gv p17 (entry_len w) R.ask (by rw [en]; exact begin_lt _) (fun b => by rw [dv, ed]; exact full b) h
-  rw [D1] at S; refine ⟨tk, fun e q => (dt e q).trans (dv e q), by rw [← tk]; exact T, S, fun p p9 hp => ?_⟩
+  rw [D1] at S; have dd : d = n8 s.mem (CEL + 72) := G.inv.ours.symm
+  refine ⟨⟨L, dd ▸ Gt⟩, tk, tm, ez, by have := R.room; omega, fun e q => (dt e q).trans (dv e q), by rw [← tk]; exact T, S, fun p p9 hp => ?_⟩
   cases S with
   | rights q => omega
   | none _ q => omega
@@ -105,9 +106,9 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
     have e17 := off (CEL + 136) (by unfold CEL; omega); have e18 := off (CEL + 144) (by unfold CEL; omega); have e19 := off (CEL + 152) (by unfold CEL; omega)
     have R' : Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws (given v.mem) := ⟨e17.trans en, fun i hi => (given_off _ _ (by unfold ASK; omega)).trans (R.ask i hi), e19.trans R.much, by rw [e18]; exact R.room, fun i hi => by
       have := R.room; rw [e18, given_off _ _ (by unfold WRD; omega)]; exact R.input i hi⟩
-    obtain ⟨o, o1, o2⟩ := program_round Gt (fun q => full _) (fun q _ => by rw [e17, dt]; exact congrFun D1 q) (by rw [e17, en]; exact begin_lt _) (entry_len w) (fun q m => by have := hr q m; omega) (by omega) R' H h1 h2
+    obtain ⟨o, o1, o2⟩ := program_round Gt (fun q => full _) (fun q _ => by rw [e17, dt]; exact congrFun D1 q) (by rw [e17, en]; exact begin_lt _) (entry_len w) (fun q m => by have := hr q m; omega) (by omega) R' H h1 h2 T
     have kk : ∀ (i : Nat), i < 272 → w'.mem (0x1330400 + i) = v.mem (NEW + i) := fun i hi => by
       have eN : NEW = 0x1338000 := rfl
-      rw [H.rest _ (by unfold Rest; omega)]; unfold given; rw [if_pos (by omega), Nat.add_sub_cancel_left, eN]
-    exact ⟨h2, o, o1, after_mono o2 fun q ⟨M, r⟩ => ⟨⟨fun i hi => (M.mem i hi).trans (image_congr (fun j hj => given_off _ _ (by omega)) kk i), M.regs, M.mx, M.low, fun i hi => (M.rights i hi).trans (kk i hi)⟩, r⟩⟩
+      rw [H.rest _ (by unfold Stay; omega)]; unfold given; rw [if_pos (by omega), Nat.add_sub_cancel_left, eN]
+    rw [dd] at o2; exact ⟨h2, o, o1, after_mono o2 fun q ⟨M, r⟩ => ⟨⟨fun i hi => (M.mem i hi).trans (image_congr (fun j hj => given_off _ _ (by omega)) kk i), M.regs, M.mx, M.low, fun i hi => (M.rights i hi).trans (kk i hi)⟩, r⟩⟩
 end Sys

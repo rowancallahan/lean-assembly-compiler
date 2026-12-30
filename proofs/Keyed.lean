@@ -238,7 +238,7 @@ theorem typed_keys {b p s t u v : State} {ks : List Nat} (B : Start b) (F : Fres
     match Sandbox.line (layoutOf p) (pressed ks) with
     | .runs k _ _ => (phase v = 17) ∧ (typed v.next = k)
     | _ => phase v = 3 := by
-  obtain ⟨r, f, l, n, n2, z, lay⟩ := keys_line B F K; rw [← lay] at big
+  obtain ⟨r, f, l, n, n2, z, layIn⟩ := keys_line B F K; rw [← layIn] at big
   have h := typed_line B r f enter (by rw [n]; exact List.length_pos_iff.2 some') (by rw [n]; exact n2) (by rw [l]; exact z) big r1 r2 r3
-  rw [l, lay] at h; exact h
+  rw [l, layIn] at h; exact h
 end Sys.Keyed
