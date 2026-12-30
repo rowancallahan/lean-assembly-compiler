@@ -33,6 +33,55 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_']*$"); BASE = json.load(open(H + "/lex
 LEAN = [x for x in subprocess.run(["lean", H + "/tokens.lean"], capture_output=True, text=True, check=True).stdout.split("\n") if x]; assert len(LEAN) > 480 and "fun" in LEAN and ":=~" in LEAN
 NANO = "def let have if then else fun match with structure where inductive deriving namespace section end open private _".split()   # words of nano's own that are tokens of Lean
 OWN = "def let have UInt64 if then else Nat Buf List UInt8 Bool Option len' rd len put bnew bsize bget bset bpush fun λ ↦ match with structure where inductive true false deriving DecidableEq BEq Repr Inhabited none some namespace section end open private a b g 0 3 _ x P C red ( ) : + - * ; , | < [ ] / % > ! . = { } ⟨ ⟩ → := => == × <| |> >= <= != && || &&& ||| <<< >>> ^^^ ~~~ ≤ ≥ ≠ ∧ ∨ ¬ =~ $".split() + [" .", " .red", "@[inline]", ".x"]
+RICH = [   # what `small` lacks: a list of patterns with `|`, pipes in every place, a constructor as an argument, layout without `;`, comments in front of a def.  own, cut and spaces change these as well
+ "inductive C where\n  | red | green | blue\ndef k (x : UInt64) (y : C) : UInt64 := match y with | .red | .green => x | .blue => x + 2\n" + G + "k 5 .red + k a C.blue\n" + M,
+ "inductive C where\n  | red | green | blue\nderiving DecidableEq\ndef n (c : C) : C := match c with | C.red | .blue => .green | _ => .red\n" + G + "if n (if a < b then .red else .green) == .green then a else b\n" + M,
+ "def f (x : UInt64) : UInt64 := x * 3 + 1\n" + G + "let c := a |> f\n  let d := f <| c + b\n  (if a == b then c else d |> f) + d\n" + M,
+ "def f (x : UInt64) : UInt64 := x * 3 + 1\n" + G + "let c := (a |> f) == b; if (c || a < (b |> f)) then f <| f <| a else match b with | 3 => a |> f | _ => a + b |> f |> f\n" + M,
+ "def q (a b : UInt64) : Bool := (a < b || a == 3) && !(b == 7)\n" + G + "if q a b ∧ ¬ a = 5 then a else if a ≠ b then 1 else 2\n" + M,
+ G + "match a with\n  | 1 | 2 | 3 => b\n  | 0 =>\n    let c := b + 1\n    c * 2\n  | c => c - b\n" + M,
+ G + "let c :=\n    (if b == 3 then a\n    else b)\n  let d :=\n    c + 1\n  d - a\n" + M,
+ "def k : UInt64 → UInt64 → UInt64 := fun x y => x - y\ndef h : UInt64 → UInt64\n  | 3 => 1\n  | x => x + 1\ndef l : Nat → UInt64 → UInt64\n  | 0, x => x\n  | n + 1, x => l n (x * 3)\n" + G + "k (h a) b + l 2 a\n" + M,
+ "/-- a -/\n@[inline] def f (x : UInt64) : UInt64 := x\n/-- -- b -/\n -/ def h (x : UInt64) : UInt64 :=\n  f x\n" + G + "h a + b\n" + M,
+ "structure S where\n  x : UInt64\n  o : Option UInt64\n  y : UInt64\n" + G + "let p : S := ⟨a, some b, 3⟩; let q : S := { p with x := p.x + 1 }; match p.o with | some y => y - q.x | none => q.y\n" + M,
+ "inductive K where\n  | no | one (x : UInt64) | two (x y : UInt64)\ndef k (c : K) : UInt64 := match c with | .no => 0 | .one x => x | .two x _ => x + 1\n" + G + "k (.one a) + k (K.two a b) + k .no\n" + M,
+ "section\nprivate def h (p : UInt64) : UInt64 := p * 3\nend\n" + G + "let (x, y) := (h a, b); x - y\n" + M]
+CMP = ("def let have if then else fun match with structure where inductive deriving namespace section end open private true false some none Option UInt64 Nat Buf Bool List UInt8 DecidableEq BEq Repr Inhabited len' rd len put bnew bsize bget bset bpush inline noinline specialize always_inline reducible macro_inline inst rec recOn casesOn noConfusion below brecOn ndrec "
+       "x y fst snd mk toNat toUInt64 toUInt8 ofNat size push get set beq decide not and or max min Int Float Int8 Float32 UInt16 id List.nil Unit Char String Type Prop Sort Main main at do for in by have show from instance class theorem mutual").replace("List.nil ", "").split()   # words that nano's source compares, or that sit next to them
+LET = "abcdefghijklmnopqrstuvwxyz"; PLACE = [   # {w}: a name in every place where one may stand; each program is right if {w} may be a name at all
+ G + "let {w} := a + 1; {w} * 3 + b\n", G + "let {w} := a\n  let c := {w} + 1\n  c - b\n", G + "match b with\n  | 3 => a\n  | {w} => {w} + 1\n", G + "match b with\n  | 3 => let {w} := a\n    {w}\n  | _ => b + 1\n", G + "let {w} := a; match {w} with\n  | 3 => {w}\n  | _ => b\n",
+ "def g ({w} c : UInt64) : UInt64 := {w} - c\n", "def {w} (x : UInt64) : UInt64 := x * 3\n" + G + "let c := {w} a\n  c + b\n", "def {w} (x : UInt64) : UInt64 := x * 3\n" + G + "(a |> {w}) + b\n", "private def {w} (x : UInt64) : UInt64 := x * 3\n" + G + "{w} a % {w} b\n", "def {w} : UInt64 → UInt64 := fun {w} => {w} + 1\n" + G + "{w} a + b\n", "def {w} : Nat → UInt64 → UInt64\n  | 0, x => x\n  | n + 1, x => {w} n (x + 1)\n" + G + "{w} 3 a + b\n", "def l : Nat → UInt64 → UInt64\n  | 0, x => x\n  | {w} + 1, x => l {w} (x + 1)\n" + G + "l 3 a + b\n",
+ "structure {w} where\n  x : UInt64\n  y : UInt64\n" + G + "let p : {w} := ⟨a, b⟩; p.x - p.y\n", "structure Q where\n  {w} : UInt64\n  z : UInt64\n" + G + "let p : Q := { {w} := a, z := b }; p.{w} - p.z\n", "structure Q where\n  z : UInt64\n  {w} : UInt64\n" + G + "let p : Q := ⟨a, b⟩; let q : Q := { p with {w} := 3 }; q.z - q.{w}\n",
+ "inductive {w} where\n  | red | blue\nderiving DecidableEq\n" + G + "let c : {w} := if a < b then .red else {w}.blue; if c == {w}.red then a else b\n", "inductive K where\n  | {w} | blue\nderiving DecidableEq\n" + G + "let c := K.{w}; if c == .{w} then a else b\n", "inductive K where\n  | red | {w} (x : UInt64)\n" + G + "let c := K.{w} a; match c with | .{w} x => x | .red => b\n", "inductive K where\n  | red | one ({w} : UInt64)\n" + G + "let c := K.one a; match c with | .one {w} => {w} | .red => b\n",
+ "namespace {W}\ndef f (x : UInt64) : UInt64 := x + 1\n" + G + "f a + b\n" + M + "end {W}\n", "namespace A1\ndef {w} (x : UInt64) : UInt64 := x + 1\n" + G + "{w} a + b\n" + M + "end A1\n",
+ G + "let ({w}, c) := (a, b); {w} - c\n", "def h (o : Option UInt64) : UInt64 := match o with | some {w} => {w} | none => 7\n" + G + "h (some a) + b\n", G + "let {w} : UInt64 := a; if {w} < b then {w} else b\n", "@[inline] def {w} (x y : UInt64) : Bool := x == y\n" + G + "if {w} a b then 1 else 2\n"]
+def changed(w, r):
+    """w with one letter changed, one left out, one put in, at every place; the letter in turn a small one, one next to it, the other case, a digit"""
+    V = set()
+    for i in range(len(w) + 1):
+        for c in (r.choice(LET), r.choice(LET.upper() + "0123456789_'")): V |= {w[:i] + c + w[i + 1:], w[:i] + c + w[i:]}
+        V |= {w[:i] + w[i + 1:], w[:i] + w[i:i + 1].swapcase() + w[i + 1:]}
+        if i < len(w) and w[i].isalpha(): V |= {w[:i] + chr(ord(w[i]) + 1) + w[i + 1:], w[:i] + chr(ord(w[i]) - 1) + w[i + 1:]}
+    return sorted(v for v in V if IDENT.match(v) and v != w and v != "_")
+def names():
+    """a word that nano compares, one letter changed, out or in, at every place of the word and in every place where a name stands (first the names, then the places, so that a stride meets every name); the reserved roots and nano's own words in every place"""
+    def at(k, v): p = PLACE[k % len(PLACE)].replace("{w}", v).replace("{W}", v[:1].upper() + v[1:] + ("" if v[-1:].isdigit() else "7")); return p if "\ndef m" in p else p + M
+    r = random.Random(5); V = {}; W = list(CMP)
+    for w in W: [V.setdefault(v, w) for v in changed(w, r)]
+    P = {}; V = list(V.items())
+    for k in range(len(PLACE)):
+        for j, (v, w) in enumerate(V): P.setdefault(at(j + k, v), f"{w}, {v}")
+        for j, w in enumerate(W): P.setdefault(at(j + k, w), f"{w} itself")
+    return P
+def pipes():
+    """comparisons, words and brackets on both sides of `|>` and `<|`, in every place of a value; an operand missing"""
+    P = {}; F = "def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\n"; O = "+ - % &&& <<< < ≤ == != = ≠ && || ∧ ∨ |> <| , : ; := => | then else".split()
+    E = [x for o in O for x in (f"a {o} b |> f", f"a |> f {o} b", f"f <| a {o} b", f"a {o} f <| b", f"(a {o} b) |> f", f"a {o} (b |> f)", f"(f <| a) {o} b", f"a {o} b |> h", f"h <| a {o} b", f"a {o} b |> e 3", f"e 3 <| a {o} b", f"a {o} |> f", f"a |> {o} f", f"f <| {o} b", f"a |> f {o}")]
+    E += ["a |>", "|> f", "f <|", "<| a", "a |> (f)", "a |> f b", "a |> e b", "¬ a |> h", "!a |> h", "!(a |> h)", "~~~a |> f", "a |> f.x", "a |> (fun x => x)", "if a |> h then 1 else 2", "if a == b then a else b |> f", "(if a == b then a else b) |> f", "match a with | 3 => b | _ => b |> f", "(match a with | 3 => b | _ => b) |> f", "f <| if a < b then a else b", "f <| match a with | 3 => b | _ => a", "f <| let c := a; c", "let c := a; c |> f", "(a : UInt64) |> f", "(a, b) |> f", "[a] |> f", "a |> f |> h", "h <| f <| a", "f <| a |> f", "a |> f <| b"]
+    for x in dict.fromkeys(E):
+        for c in ("{}", "({})", "let c := {}; c", "let c := {}\n  c", "if {} then 1 else 2", "if ({}) then 1 else 2", "let c := {}; if c then 1 else 2", "match a with | 3 => {} | _ => b", "match a with | 3 => b | _ => {}", "match {} with | 3 => 1 | _ => 2", "f ({})", "e a ({})", "({}) + b", "if a < b then {} else a", "if a < b then a else {}", "(let c := {}; c, a).1"): P[F + G + c.replace("{}", x) + "\n" + M] = (c, x)
+        P[F + f"def q (a b : UInt64) : Bool := {x}\n" + G + "if q a b then 1 else 2\n" + M] = ("Bool", x)
+    return P
 def toks(b): return list(TOK.finditer(b))
 def body(b): return [x for x in toks(b) if x.start() < (b.rfind("def m") if b.rfind("def m") > 0 else len(b))]   # not the driver
 def words():
@@ -73,7 +122,7 @@ def notword():
     return {G + f"let {v} := a + 1; {v} * 3 + b\n" + M: f"{w}, {v}" for v, w in P.items() if IDENT.match(v) and v not in WORDS and v not in NANO and v not in LEAN and v != "_" and v not in ("a", "b")}
 def own():
     P = {}
-    for b in BASE["small"] + BASE["wide"]:
+    for b in RICH + BASE["small"] + BASE["wide"]:
         m = body(b)
         for i, x in enumerate(m):
             a, z = x.span(); P.setdefault(b[:a] + b[z:], (x[0], "left out"))
@@ -297,7 +346,7 @@ def clash():
     return P
 def cut():
     P = {}
-    for b in BASE["small"] + BASE["wide"]:
+    for b in RICH + BASE["small"] + BASE["wide"]:
         m = toks(b); d = b.rfind("def m")
         for x in m:
             P.setdefault(b[:x.end()], x[0]); P.setdefault(b[:x.start()], x[0])
