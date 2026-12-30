@@ -29,7 +29,7 @@ theorem last_of (W : View x n D V) (k : Nat) : ∀ (l : List Nat) (c : UInt64), 
         rw [if_pos (by rw [Fat.lt', ← re]; have := o'.2; simp only [UInt64.reduceToNat]; omega), List.getLast?_cons_cons]; exact ih _ _ (by simp) (by simpa using h) r
 theorem piece_drop (full : List UInt8) (k i : Nat) : piece (full.drop (512 * k)) i = piece full (k + i) := by unfold piece; rw [List.drop_drop, Nat.mul_add]
 /-- the sectors behind the old end; `j` the last cluster of the old file, number `q - 1` of them -/
-theorem tail_says (W : View x n D V) (per : V.per ≤ 128) {old : List Nat} (sz : nr x 22 ≤ old.length * V.per * 512) {j c : Nat} (hj : old[j]? = some c) (hc : ok V c) (lo : j * V.per ≤ nr x 22 / 512) (hi : (nr x 22 + nr x 2 + 511) / 512 ≤ (j + 1) * V.per) (jl : j < 65536) (k : Nat) :
+theorem tail_says (hV : Fat.vol (D 0) = some V) (W : View x n D V) (per : V.per ≤ 128) {old : List Nat} (sz : nr x 22 ≤ old.length * V.per * 512) {j c : Nat} (hj : old[j]? = some c) (hc : ok V c) (lo : j * V.per ≤ nr x 22 / 512) (hi : (nr x 22 + nr x 2 + 511) / 512 ≤ (j + 1) * V.per) (jl : j < 65536) (use : Fat.after D V c ≠ 0) (k : Nat) :
     ∀ (i : Nat) (s t : UInt64) (o : List UInt8), nr x 22 / 512 ≤ i → i ≤ (nr x 22 + nr x 2 + 511) / 512 → (nr x 22 + nr x 2 + 511) / 512 ≤ i + k → s.toNat = first V c + (i - j * V.per) → t.toNat = 512 * i →
       Says D data o (Change.tail k x s t o) (wr ((List.range' i ((nr x 22 + nr x 2 + 511) / 512 - i)).map fun i => (first V c + (i - j * V.per), piece (joined x D V old data) i))) := by
   have g22 : (Change.g x 22).toNat = nr x 22 := rfl; have g2 : (Change.g x 2).toNat = nr x 2 := rfl
@@ -57,7 +57,7 @@ theorem tail_says (W : View x n D V) (per : V.per ≤ 128) {old : List Nat} (sz 
           · rw [joined_new hD sz data (by omega), if_neg (by omega)]; congr 1; omega
         refine Says.trans (os := [.write (first V c + (i - j * V.per)) (piece (joined x D V old data) i)]) ?_ (next _)
         rw [eq, w4_num, w4_num, w4_num, w4_num, cn, hs, List.append_assoc, List.append_assoc, List.append_assoc, ← List.append_assoc (num 4 _), ← List.append_assoc (num 4 _ ++ num 4 _)]
-        exact ⟨_, rfl, tells_both (by omega) (by omega) (by omega), by simp [num_len]⟩
+        exact ⟨_, rfl, tells_both (by omega) (by omega) (by omega) ⟨V, c, hV, hc, use, by omega, by omega⟩ (.inl rfl), by simp [num_len]⟩
       · rw [if_neg (by rw [Fat.lt', ht]; exact r)]
         have s1 : (t - Change.g x 22).toNat = 512 * i - nr x 22 := by rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, g22]; omega), g22, ht]
         have eq : piece (joined x D V old data) i = cutTo 512 (data.drop (512 * i - nr x 22)) := by
@@ -68,9 +68,9 @@ theorem tail_says (W : View x n D V) (per : V.per ≤ 128) {old : List Nat} (sz 
     · rw [if_neg (by rw [Fat.lt', total, ht]; exact q), show (nr x 22 + nr x 2 + 511) / 512 - i = 0 by omega]; exact .refl _
 attribute [local irreducible] Change.cut Change.zeros Change.old Change.table Change.count Change.known Change.nums Change.rcd Change.tAB Change.ans Change.w4 Change.take Change.text Change.sect Change.empty Change.ebytes Change.end' Change.tail Change.need
 /-- **append, and the new bytes fit into the last cluster** -/
-theorem fits_says (W : View x n D V) (F : Four x D V) (per : V.per ≤ 128) (a0 : Change.ans x ≠ 0) (h16 : nr x 20 < 16) (z2 : nr x 2 = data.length)
+theorem fits_says (hV : Fat.vol (D 0) = some V) (W : View x n D V) (F : Four x D V) (per : V.per ≤ 128) (a0 : Change.ans x ≠ 0) (h16 : nr x 20 < 16) (z2 : nr x 2 = data.length)
     {s : Slot} (hs : (s.sector, s.at') = (nr x 19, nr x 20)) (he : s.e = row D (nr x 19, nr x 20)) (h21 : nr x 21 = cluster s.e) (h22 : nr x 22 = le s.e 28 4)
-    {old : List Nat} (ch : old ≠ [] → Chained D V (nr x 21) old) (once : old.Nodup) (len : old.length = clusters V (nr x 22)) (same : clusters V (nr x 22 + nr x 2) = old.length) (small : nr x 22 + nr x 2 < 2 ^ 32) :
+    {old : List Nat} (ch : old ≠ [] → Chained D V (nr x 21) old) (once : old.Nodup) (busy : ∀ c ∈ old, Fat.after D V c ≠ 0) (len : old.length = clusters V (nr x 22)) (same : clusters V (nr x 22 + nr x 2) = old.length) (small : nr x 22 + nr x 2 < 2 ^ 32) :
     Tell D data (Change.fits x (Change.tAB x) (Change.zeros 65536 (Change.g x 9) (Change.nums 64 x 0 bnew)))
       (.ok [if data = [] then [] else (List.range' (first V (old.getLastD 0) + (nr x 22 / 512 - (old.length - 1) * V.per)) (((joined x D V old data).length + 511) / 512 - nr x 22 / 512)).zip (sectors ((joined x D V old data).drop (512 * (nr x 22 / 512))) (((joined x D V old data).length + 511) / 512 - nr x 22 / 512)),
         [(s.sector, patch (D s.sector) (32 * s.at') (points s.e (cluster s.e) (joined x D V old data).length))]]) := by
@@ -125,7 +125,7 @@ theorem fits_says (W : View x n D V) (F : Four x D V) (per : V.per ≤ 128) (a0 
     have m2 : ((Change.need (Change.g x 22) (Change.g x 4) - 1) * (Change.g x 4 * 512)).toNat = (old.length - 1) * V.per * 512 := by rw [UInt64.toNat_mul, n1, m, ← Nat.mul_assoc]; omega
     have m3 : (Change.g x 22 / 512 * 512 - (Change.need (Change.g x 22) (Change.g x 4) - 1) * (Change.g x 4 * 512)).toNat = 512 * (nr x 22 / 512) - (old.length - 1) * V.per * 512 := by rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, m2, tt]; omega), tt, m2]
     unfold first at en ⊢; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_div, m3, c2, g4, g8]; simp only [UInt64.reduceToNat]; omega
-  have TS := tail_says (data := data) W per sz hj oc lo hi (by omega) 128 (nr x 22 / 512) _ (Change.g x 22 / 512 * 512) (Change.w4 [] 0) (Nat.le_refl _) (by omega) (by
+  have TS := tail_says (data := data) hV W per sz hj oc lo hi (by omega) (busy _ (List.mem_of_getElem? hj)) 128 (nr x 22 / 512) _ (Change.g x 22 / 512 * 512) (Change.w4 [] 0) (Nat.le_refl _) (by omega) (by
     rw [show old.length - 1 + 1 = old.length by omega] at hi
     have : (old.length - 1) * V.per + V.per = old.length * V.per := by rw [← Nat.succ_mul]; congr 1; omega
     omega) st tt

@@ -56,14 +56,14 @@ theorem joined_get (hD : Full D) {old : List Nat} (sz : nr x 22 ≤ old.length *
 theorem joined_new (hD : Full D) {old : List Nat} (sz : nr x 22 ≤ old.length * V.per * 512) (data : List UInt8) {k : Nat} (h : nr x 22 ≤ k) : (joined x D V old data).getD k 0 = data.getD (k - nr x 22) 0 := by
   have l : (old.flatMap (Fat.bytes D V)).length = old.length * V.per * 512 := by rw [flat_two, flat_len hD, flat_range]
   unfold joined; rw [get_app, List.length_take, l, if_neg (by omega), Nat.min_eq_left sz]
-theorem append_right (W : View x n D V) (per : V.per ≤ 128) (op : nr x 47 = 1) {old : List Nat} (ok' : ∀ c ∈ old, ok V c) (sz : nr x 22 ≤ old.length * V.per * 512) {c j : Nat} (hj : j < 65536) (hc : ok V c) {h : UInt64} (I : OldAt x V old j h) : Right1 x D V data (joined x D V old data) c j h := by
+theorem append_right (hV : Fat.vol (D 0) = some V) (W : View x n D V) (per : V.per ≤ 128) (op : nr x 47 = 1) {old : List Nat} (ok' : ∀ c ∈ old, ok V c ∧ Fat.after D V c ≠ 0) (sz : nr x 22 ≤ old.length * V.per * 512) {c j : Nat} (hj : j < 65536) (hc : ok V c) (free : Fat.after D V c = 0) {h : UInt64} (I : OldAt x V old j h) : Right1 x D V data (joined x D V old data) c j h := by
   intro i hi s k t o h1 h2 h3
   have e1 := W.fits.end' c hc; have n32 := W.n32; have hD := W.fits.full; have ts := t_small per hj hi
   have g22 : (Change.g x 22).toNat = nr x 22 := rfl; have l22 := nr_lt x 22
   unfold oneOf; rw [op_ne (k := 4) (by rw [op]; decide), op_is (k := 1) (by rw [op]; decide)]; simp only [Bool.true_and, Bool.false_eq_true, if_false, if_true, decide_eq_true_eq]
   by_cases q : t.toNat < nr x 22
   · rw [if_pos (by rw [Fat.lt']; exact q)]
-    have ho := I (by omega); have oh := ok' _ (List.mem_of_getElem? ho); have e2 := W.fits.end' _ oh
+    have ho := I (by omega); have ⟨oh, use⟩ := ok' _ (List.mem_of_getElem? ho); have e2 := W.fits.end' _ oh
     have cp : (h.toNat - 2) * V.per ≤ 65536 * 128 := Nat.mul_le_mul (by have := oh.2; have := W.top; omega) per
     have fs : (Change.g x 8 + (h - 2) * Change.g x 4 + (Change.g x 4 - k)).toNat = first V h.toNat + i := by
       have g4 : (Change.g x 4).toNat = V.per := W.per
@@ -83,7 +83,7 @@ theorem append_right (W : View x n D V) (per : V.per ≤ 128) (op : nr x 47 = 1)
       · rw [joined_get hD sz data ho hi hr z, if_pos (by omega), get_take, if_pos (by omega)]
       · rw [joined_new hD sz data (by omega), if_neg (by omega)]; congr 1; omega
     rw [eq, w4_num, w4_num, w4_num, w4_num, fs, cn, h1, List.append_assoc, List.append_assoc, List.append_assoc, ← List.append_assoc (num 4 _), ← List.append_assoc (num 4 _ ++ num 4 _)]
-    exact ⟨_, rfl, tells_both (by omega) (by omega) (by omega), by simp [num_len]⟩
+    exact ⟨_, rfl, tells_both (by omega) (by omega) (by omega) ⟨V, h.toNat, hV, oh, use, by omega, by omega⟩ (.inr ⟨V, c, hV, hc, free, by omega, by omega⟩), by simp [num_len]⟩
   · rw [if_neg (by rw [Fat.lt']; exact q)]
     have s1 : (t - Change.g x 22).toNat = t.toNat - nr x 22 := UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, g22]; omega)
     have eq : piece (joined x D V old data) (j * V.per + i) = cutTo 512 (data.drop (t.toNat - nr x 22)) := by

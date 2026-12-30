@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import NanoEqual
+import NanoCalm
 /-! # nano = Lean, 32: all rounds together -/
 namespace Files
 open Fat (Vol)
@@ -73,13 +74,14 @@ theorem nano_orders (hD : Full D) (h : Sent n op) {k : Nat} {os : List Order} (h
   obtain ⟨x, k, gs, g, T, c⟩ := run_ends (Run := Gives D op.data os) hD h (by unfold Gives; exact hr)
   unfold Gives at g
   rw [T.answer (k := k)] at g; have g := Option.some.inj g; rw [c]; exact g
-theorem act_of (n : Nat) : ∀ {b l os e}, obey D data n b = some (l, os, e) → act D data n b = (l, os, match e with | none => .more | some r => .over r) := by
+/-- a round without orders: it does not matter on which disk it is read -/
+theorem act_of (n : Nat) : ∀ {b l e}, obey D data n b = some (l, [], e) → act D data n b = (l, [], match e with | none => .more | some r => .over r) := by
   induction n with
-  | zero => intro b l os e h; cases b with
+  | zero => intro b l e h; cases b with
     | nil => cases h; rfl
     | cons a b => cases h
   | succ n ih =>
-    intro b l os e h; cases b with
+    intro b l e h; cases b with
     | nil => cases h; rfl
     | cons a b =>
       unfold obey at h; unfold act; split at h
@@ -88,7 +90,7 @@ theorem act_of (n : Nat) : ∀ {b l os e}, obey D data n b = some (l, os, e) →
         · cases h; rfl
         · cases h
       · obtain ⟨⟨l', os', e'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; rw [ih h1]
-      · obtain ⟨⟨l', os', e'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; rw [ih h1]
+      · obtain ⟨⟨l', os', e'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2
 /-- the way of files/process/rounds.lean -/
 def Strikes (D : Disk) (data : List UInt8) (s : List Order × After) (k : Nat) (x : List UInt8) : Prop := strikes Change.m D data k x = some s
 instance {s : List Order × After} : Runs D data (Strikes D data s) where
@@ -104,7 +106,8 @@ theorem nano_strikes (hD : Full D) (h : Sent n op) {k : Nat} {os : List Order} {
   obtain ⟨x, k, gs, g, ⟨o, fin, ⟨r, r1, r2, r3⟩⟩, c⟩ := run_ends (Run := Strikes D op.data (os, e)) hD h (by unfold Strikes; exact hr)
   obtain ⟨l0, ob⟩ := fin_obeys (D := D) (data := op.data) (m := Change.m) (x := x) (r := r) (by rw [fin]; unfold Change.fin; rw [rcd_num, r1, w4_num]; simp [four]) r2 r3
   obtain ⟨t, ne⟩ := right.settled n D op _ hD c
-  unfold Strikes strikes at g; dsimp only at g; rw [l0, Nat.add_zero, act_of _ ob] at g; rw [c]
+  have ob := fin_acts (D := D) (data := op.data) (m := Change.m) (x := x) (r := r) (by rw [fin]; unfold Change.fin; rw [rcd_num, r1, w4_num]; simp [four]) r2 r3 (change_calm hD c)
+  unfold Strikes strikes at g; dsimp only at g; rw [l0, Nat.add_zero, ob] at g; rw [c]
   cases q : orders gs with
   | nil => rw [q] at ne; simp at ne
   | cons a b => rw [q] at g; cases g; exact ⟨rfl, rfl⟩

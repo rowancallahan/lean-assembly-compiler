@@ -44,6 +44,7 @@ files/process/rounds.lean carries out each record at once. If nonsense came behi
 /-- after the records of a round: the next one, the end with its number, or a record that makes no sense -/
 inductive After | more | over (r : Nat) | broken
   deriving DecidableEq
+/-- the records one by one; each is read on the disk as it is then -/
 def act (D : Disk) (data : List UInt8) : Nat → List UInt8 → List Nat × List Order × After
   | _, [] => ([], [], .more)
   | 0, _ => ([], [], .broken)
@@ -51,7 +52,7 @@ def act (D : Disk) (data : List UInt8) : Nat → List UInt8 → List Nat × List
     | none => ([], [], .broken)
     | some (.stop r, _) => ([], [], .over r)
     | some (.read s, t) => let (l, os, e) := act D data n t; (s :: l, os, e)
-    | some (.order o, t) => let (l, os, e) := act D data n t; (l, o :: os, e)
+    | some (.order o, t) => let (l, os, e) := act (done D [o]) data n t; (l, o :: os, e)
 /-- the first round that writes anything, or that says that all is done: its orders, and what comes after them -/
 def strikes (m : List UInt8 → List UInt8) (D : Disk) (data : List UInt8) : Nat → List UInt8 → Option (List Order × After)
   | 0, _ => none

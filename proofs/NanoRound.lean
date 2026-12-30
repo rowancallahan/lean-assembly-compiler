@@ -241,7 +241,7 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
       rw [← hO]; unfold longer; dsimp only; rw [if_neg (show ¬ most < le s.e 28 4 + m.length by rw [← h22]; have : most = 900000 := rfl; omega), ds, jl, eq, ← h22]
       by_cases ft : clusters V (nr x 22 + m.length) = old.length
       · rw [if_pos (by simpa using ft), if_neg (fun h => h ft), ← jl]
-        exact fits_says W F per a0 h16 E.size r1 se h21 h22 ch once (by rw [o1, h22]) (by rw [show nr x 2 = m.length from E.size]; exact ft) (by rw [show nr x 2 = m.length from E.size]; omega)
+        exact fits_says hV W F per a0 h16 E.size r1 se h21 h22 ch once (own_busy ho) (by rw [o1, h22]) (by rw [show nr x 2 = m.length from E.size]; exact ft) (by rw [show nr x 2 = m.length from E.size]; omega)
       · rw [if_neg (by simpa using ft), if_pos ft]
         have k1 : (Change.wants x + Change.g x 17).toNat = clusters V (joined x D V old m).length := by rw [UInt64.toNat_add, g17', ws, jl, Nat.add_zero, Nat.mod_eq_of_lt (by rw [← ws]; exact (Change.wants x).toNat_lt)]
         have k2 : clusters V (joined x D V old m).length < 2 ^ 32 := by
@@ -253,7 +253,7 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
             cases old with
             | nil => exact absurd rfl ne
             | cons a t => rw [show (Change.g x 21).toNat = a from (ch ne).1.symm]; rfl)
-            fun j c h _ hj hc I => ⟨append_right W per E.code (fun c m => own_ok ho c m) sz hj hc I, fun t ht => append_next W per E.code ch sz hj I ht⟩)
+            fun j c h hm hj hc I => ⟨append_right hV W per E.code (fun c m => ⟨own_ok ho c m, own_busy ho c m⟩) sz hj hc (spare_free (List.mem_of_getElem? hm)) I, fun t ht => append_next W per E.code ch sz hj I ht⟩)
           (by rw [isk]; simp only [UInt64.reduceToNat, decide_true, if_true]; rw [UInt64.add_comm, sum, jl]) r1 se (by rw [h22]; exact o2) ch once fun c m => ⟨own_ok ho c m, own_busy ho c m⟩
 /-- a refusal, as the one outside reads it -/
 theorem stop_obeys {m : List UInt8 → List UInt8} {x : List UInt8} {data : List UInt8} {q : Nat} {r : UInt64} (h : m x = Change.stop r) (hr : r.toNat = q + 1) (hq : q < 6) : le (m x) 0 4 = 0 ∧ obey D data (m x).length ((m x).drop 4) = some ([], [], some (q + 1)) := by
