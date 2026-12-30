@@ -39,18 +39,27 @@ theorem output_parts (k : UInt8) (p : List UInt8) (t : St) (h : p.length < 2 ^ 3
   refine ⟨rfl, ?_, ?_⟩
   · rw [payload, e, size4_big _ h, e5, List.take_left]
   · rw [state, e, size4_big _ h, e5, List.drop_left]
-/-- after at most `b` rounds -/
-def Reach (D : Disk) (b : Nat) (o o' : List UInt8) : Prop := ∃ n ≤ b, arounds D n o = o'
+/-- **nothing in this round is too long**: not the output of `step` for nano's limit, not the event that answers it together with the state for the 1 MiB that a program may get, and not what a tool gets; a tool has a number that `drive` knows; and a file is never wanted with more than 900000 bytes, or with a path of more than 254 -/
+structure Takes (D : Disk) (o : List UInt8) : Prop where
+  output : o.length ≤ 2097152
+  next : 4 + (reply D o).length + (state o).length ≤ 1048576
+  tool : kind o = 2 → (payload o).length ≤ 1048577 ∧ 1 ≤ (payload o).getD 0 0 ∧ (payload o).getD 0 0 ≤ 13
+  file : kind o = 1 → big4 (payload o) ≤ 900000 ∧ (payload o).length ≤ 258
+/-- after at most `b` rounds, and nothing on the way is too long -/
+def Reach (D : Disk) (b : Nat) (o o' : List UInt8) : Prop := ∃ n ≤ b, arounds D n o = o' ∧ ∀ i < n, Takes D (arounds D i o)
 theorem arounds_add (D : Disk) (n k : Nat) : ∀ o, arounds D (n + k) o = arounds D k (arounds D n o) := by
   induction n with
   | zero => intro o; simp [arounds]
   | succ n ih => intro o; rw [show n + 1 + k = (n + k) + 1 by omega, arounds, ih]; rfl
-theorem Reach.refl (D : Disk) {b : Nat} (o : List UInt8) : Reach D b o o := ⟨0, Nat.zero_le _, rfl⟩
+theorem Reach.refl (D : Disk) {b : Nat} (o : List UInt8) : Reach D b o o := ⟨0, Nat.zero_le _, rfl, fun _ h => by omega⟩
 theorem Reach.more {D b b' o o'} (h : Reach D b o o') (hb : b ≤ b') : Reach D b' o o' := by obtain ⟨n, h1, h2⟩ := h; exact ⟨n, by omega, h2⟩
 theorem Reach.trans {D b b' o o' o''} (h : Reach D b o o') (h' : Reach D b' o' o'') : Reach D (b' + b) o o'' := by
-  obtain ⟨n, hn, h⟩ := h; obtain ⟨k, hk, h'⟩ := h'; exact ⟨n + k, by omega, by rw [arounds_add, h, h']⟩
-theorem Reach.next {D : Disk} {b k p t o'} (hk : k ≠ 0) (hp : p.length < 2 ^ 32) (h : Reach D b (m (input (reply D (output k p t)) t)) o') : Reach D (b + 1) (output k p t) o' := by
-  refine Reach.trans (b := 1) ⟨1, Nat.le_refl _, ?_⟩ h
+  obtain ⟨n, hn, h, f⟩ := h; obtain ⟨k, hk, h', f'⟩ := h'; refine ⟨n + k, by omega, by rw [arounds_add, h, h'], fun i hi => ?_⟩
+  by_cases q : i < n
+  · exact f i q
+  · rw [show i = n + (i - n) by omega, arounds_add, h]; exact f' _ (by omega)
+theorem Reach.next {D : Disk} {b k p t o'} (hk : k ≠ 0) (hp : p.length < 2 ^ 32) (hf : Takes D (output k p t)) (h : Reach D b (m (input (reply D (output k p t)) t)) o') : Reach D (b + 1) (output k p t) o' := by
+  refine Reach.trans (b := 1) ⟨1, Nat.le_refl _, ?_, fun i hi => by rw [show i = 0 by omega]; exact hf⟩ h
   obtain ⟨h1, _, h3⟩ := output_parts k p t hp
   rw [arounds, arounds, around, h1, if_neg hk, h3]; rfl
 theorem reply_go (D : Disk) (t : St) : reply D (output 4 [] t) = [] := by obtain ⟨h1, _, _⟩ := output_parts 4 [] t (by decide); rw [reply, h1]; rfl
@@ -62,14 +71,29 @@ theorem reply_tool (D : Disk) (k : UInt8) (b : List UInt8) (t : St) (hb : b.leng
   simp only [reply, h1, h2]; rfl
 
 /-! ## The phases, with the state in range -/
-/-- everything that a run needs to know about the size of a state -/
+/-- everything that a run needs to know about the size of a state. The text: 900000 bytes, and 4 for each file of `cat`; the rows: 60000 bytes that are on the screen, and new ones -/
 structure Small (t : St) : Prop where
   fit : Fit t
   line : t.line.length < 2 ^ 12
   said : t.said.length < 2 ^ 12
-  text : t.text.length < 2 ^ 21
-  grid : t.grid.length < 2 ^ 28
+  text : t.text.length ≤ 902000
+  grid : t.grid.length ≤ 138000
 theorem input_len (ev : List UInt8) (t : St) : (input ev t).length = 14 + ev.length + t.line.length + t.said.length + t.text.length + t.grid.length := by simp [input, St.bytes, size4]; omega
+theorem St.bytes_len (t : St) : t.bytes.length = 10 + t.line.length + t.said.length + t.text.length + t.grid.length := by simp [St.bytes, size4]; omega
+/-- a round is so, if its state is `Small`, and the event and the text are not too long together -/
+theorem takes {D : Disk} {k : UInt8} {p : List UInt8} {t : St} (S : Small t) (hp : p.length ≤ 1000001) (hr : (reply D (output k p t)).length + t.text.length ≤ 902100) (h1 : k = 1 → big4 p ≤ 900000 ∧ p.length ≤ 258) (h2 : k = 2 → 1 ≤ p.getD 0 0 ∧ p.getD 0 0 ≤ 13) : Takes D (output k p t) := by
+  obtain ⟨a, b, c⟩ := output_parts k p t (by omega)
+  have := S.line; have := S.said; have := S.text; have := S.grid; have := t.bytes_len
+  exact ⟨by simp only [output, List.length_append, List.length_cons, size4, List.length_nil]; omega, by rw [c]; omega, fun q => by rw [b]; exact ⟨by omega, h2 (a.symm.trans q)⟩, fun q => by rw [b]; exact h1 (a.symm.trans q)⟩
+theorem takes_go {D : Disk} {t : St} (S : Small t) : Takes D (output 4 [] t) := takes S (by simp) (by rw [reply_go]; have := S.text; simp; omega) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
+theorem takes_file {D : Disk} {r : Nat} {w : Text} {t : St} (S : Small t) (hr : r ≤ 900000) (hw : w.length ≤ 254) (h : 1 + r + t.text.length ≤ 902100) : Takes D (output 1 (size4 r ++ w) t) := by
+  refine takes S (by simp [size4]; omega) ?_ (fun _ => ⟨by rw [size4_big _ (by omega)]; exact hr, by simp [size4]; omega⟩) (fun h => absurd h (by decide))
+  rw [reply_file D r w t (by omega) (by omega)]
+  have : (fileEvent ((D w).map fun f => if f.length ≤ r then some f else none)).length ≤ 1 + r := by
+    cases D w with
+    | none => simp [fileEvent]
+    | some f => simp only [Option.map_some]; split <;> simp [fileEvent] <;> omega
+  omega
 theorem small_here {t : St} (S : Small t) (hl : 0 ∉ t.line) (hs : 0 ∉ t.said) (ev : List UInt8) (he : ev.length < 2 ^ 21) : ∃ s a d b g, Here (input ev t) ev t s a d b g ∧ m (input ev t) =
       (if t.phase = 0 then key (input ev t) s a d b g else if t.phase = 5 then show1 (input ev t) s a g else if t.phase = 1 then cmd (input ev t) s a d b 0 0 g 0 else
        if t.phase = 2 then cmd (input ev t) s a d b (b + 4) g g 1 else if t.phase = 6 then ran (input ev t) s a d b g else came (input ev t) s a d b g) := by
@@ -186,18 +210,22 @@ structure Now (t : St) (c : ICmd) (is : List ICmd) : Prop where
   ok : ∀ e ∈ c :: is, Ok e
   said : 0 ∉ t.said
 theorem Now.zero {t c is} (N : Now t c is) : 0 ∉ t.line := by rw [N.tape]; exact tape_letters fun e he => ⟨(N.ok e he).tool, (N.ok e he).items⟩
-theorem Now.with {t c is} (N : Now t c is) (f : UInt8) (tx : Text) (h : tx.length < 2 ^ 21) : Now { t with phase := f, text := tx } c is :=
+/-- no word of it is longer -/
+def Upto (n : Nat) (c : ICmd) : Prop := ∀ i ∈ c.items, i.2.length ≤ n
+theorem Now.with {t c is} (N : Now t c is) (f : UInt8) (tx : Text) (h : tx.length ≤ 902000) : Now { t with phase := f, text := tx } c is :=
   ⟨⟨⟨N.small.fit.c0, N.small.fit.c1⟩, N.small.line, N.small.said, h, N.small.grid⟩, N.tape, N.ok, N.said⟩
+theorem words_le (its : List (Bool × Text)) : (words (argsOf its)).length ≤ (encItems its).length := by
+  induction its with
+  | nil => simp [argsOf, words]
+  | cons i its ih => obtain ⟨f, w⟩ := i; cases f <;> simp [argsOf, words, encItems] at ih ⊢ <;> omega
+theorem Now.args {t c is} (N : Now t c is) : (words c.cmd.args).length < 2 ^ 12 := by
+  have h := N.small.line; have := words_le c.items; rw [N.tape] at h; rw [(cmd_args c).1]
+  simp only [tapeOf, List.flatMap_cons, ICmd.enc, List.length_append, List.length_cons] at h; omega
 theorem Ok.args {c : ICmd} (ok : Ok c) : (∀ w ∈ c.cmd.args, 0 ∉ w) ∧ c.cmd.args.length < 256 ∧ (words c.cmd.args).length < 2 ^ 20 := by
   rw [(cmd_args c).1]
   refine ⟨fun w hw q => ?_, word_count c ok.few, ?_⟩
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hw; exact absurd (ok.items i (List.mem_filter.1 hi).1 0 q) (by decide)
-  · refine Nat.lt_of_le_of_lt ?_ ok.part.2.1
-    have : ∀ its : List (Bool × Text), (words (argsOf its)).length ≤ (encItems its).length := by
-      intro its; induction its with
-      | nil => simp [argsOf, words]
-      | cons i its ih => obtain ⟨f, w⟩ := i; cases f <;> simp [argsOf, words, encItems] at ih ⊢ <;> omega
-    exact this c.items
+  · exact Nat.lt_of_le_of_lt (words_le _) ok.part.2.1
 /-- where the state goes after a tool -/
 def St.after (t : St) (c : ICmd) (is : List ICmd) (st : UInt8) (out : Text) : St := { t with phase := 2, line := tapeOf is, said := t.said ++ word1 c.tool st, text := out }
 /-- the next output block, after an error `e` or after a status and an output -/
@@ -206,7 +234,7 @@ def outcome (t : St) (c : ICmd) (is : List ICmd) : Except Text (UInt8 × Text) �
   | .ok (st, out) => output 4 [] (t.after c is st out)
 /-- a tool is asked for -/
 theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 0) (args files : List Text) (inp : Text) (blk : List UInt8)
-    (hb : blk = if number c.tool = 2 then words args else block args files inp) (h1 : OfFiles c.tool → args = [] ∧ inp = []) (h2 : ¬ OfFiles c.tool → files = []) (h : Fine args files inp) (hl : (block args files inp).length < 2 ^ 31) (he : number c.tool = 2 → files = [] ∧ inp = []) (ht : ∀ w ∈ args, 10 ∉ w) :
+    (hb : blk = if number c.tool = 2 then words args else block args files inp) (h1 : OfFiles c.tool → args = [] ∧ inp = []) (h2 : ¬ OfFiles c.tool → files = []) (h : Fine args files inp) (hl : (block args files inp).length ≤ 1000000) (he : number c.tool = 2 → files = [] ∧ inp = []) (ht : ∀ w ∈ args, 10 ∉ w) :
     Reach D 1 (output 2 ((number c.tool).toUInt8 :: blk) { t with phase := 6, text := [] })
       (outcome t c is (if (toolOf (number c.tool) args files inp).2.length ≤ limit ∧ ¬(number c.tool = 5 ∧ 100000 < inp.count 10) then .ok (toolOf (number c.tool) args files inp) else .error (c.tool ++ sayBig))) := by
   have ok := N.ok c (by simp)
@@ -219,6 +247,9 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
       exact program_eq _ hmem args files inp h1 h2 h (fun z => q ((number_echo _).2 z))
   have h0 : number c.tool = 2 → (toolOf (number c.tool) args files inp).1 = 0 := fun q => by rw [q]; rfl
   have hk : ((number c.tool).toUInt8 = 2) = (number c.tool = 2) := by
+    simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with q | q | q | q | q | q | q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
+  have hk13 : 1 ≤ (number c.tool).toUInt8 ∧ (number c.tool).toUInt8 ≤ 13 := by
     simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with q | q | q | q | q | q | q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
   have hk5 : ((number c.tool).toUInt8 = 5) = (number c.tool = 5) := by
@@ -234,10 +265,14 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
     · simp [q]
   generalize hT : toolOf (number c.tool) args files inp = R at *
   obtain ⟨st, out⟩ := R
-  have hbl : blk.length < 2 ^ 31 := by rw [hb]; split <;> omega
+  have hbl : blk.length ≤ 1000000 := by rw [hb]; split <;> omega
   have N6 := N.with 6 [] (by simp)
-  refine Reach.next (by decide) (by simp; omega) ?_
-  rw [reply_tool _ _ _ _ hbl, hp]; simp only [hk, hk5, hc]
+  refine Reach.next (by decide) (by simp; omega) (takes N6.small (by simp; omega) ?_ (fun h => absurd h (by decide)) (fun _ => hk13)) ?_
+  · rw [reply_tool _ _ _ _ (by omega)]; generalize program _ blk = P
+    by_cases q : P.length - (if (number c.tool).toUInt8 = 2 then 0 else 1) ≤ 900000 ∧ ¬((number c.tool).toUInt8 = 5 ∧ 100000 < (blk.drop 1).count 10)
+    · rw [if_pos q]; have := q.1; simp only [List.length_cons, List.length_nil]; split at this <;> omega
+    · rw [if_neg q]; simp
+  rw [reply_tool _ _ _ _ (by omega), hp]; simp only [hk, hk5, hc]
   have hlen : (if number c.tool = 2 then out else st :: out).length - (if number c.tool = 2 then 0 else 1) = out.length := by split <;> simp
   rw [hlen]
   by_cases q : out.length ≤ limit ∧ ¬(number c.tool = 5 ∧ 100000 < inp.count 10)

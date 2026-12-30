@@ -157,6 +157,7 @@ theorem prior_eq {s : Screen} {n : UInt64} {out : Text} (c : UInt64) (hs : s.col
 /-- what the state keeps for the pages: nothing, or where the page shown last begins, and the output -/
 structure Held (s : Screen) (p : Paper) (t : St) : Prop where
   few : p.output.length ≤ 900000
+  low : p.rows ≤ s.rows
   text : t.text = [] ∧ p.output = [] ∨ (∃ a b, t.text = size4 a.length ++ p.output ∧ (p.output ≠ [] → Top s p.rows p.output p.page a b)) ∧ t.used.toNat = p.rows
 /-- the lines of a page, from where it begins -/
 theorem sheet_eq {s : Screen} {p : Paper} {j : Nat} {a b : Text} (T : Top s p.rows p.output j a b) :
@@ -236,7 +237,7 @@ theorem turn_eq (f : Fit t) (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [
         t' = { t with phase := 5, text := t'.text, grid := t.grid ++ rowsBytes t.cols.toNat (p.sheet sc j) } ∧ Held sc { p with page := j } t' := fun {q j A' B'} T' hj hq => by
     have l2 := congrArg List.length T'.cut; rw [List.length_append] at l2
     have b2 := List.length_pos_iff.2 T'.some
-    refine ⟨?_, _, page_eq f h hs sc hc few hn O T' hq, rfl, few, .inr ⟨⟨A', B', rfl, fun _ => T'⟩, T3⟩⟩
+    refine ⟨?_, _, page_eq f h hs sc hc few hn O T' hq, rfl, few, H.low, .inr ⟨⟨A', B', rfl, fun _ => T'⟩, T3⟩⟩
     rw [Bool.or_eq_false_iff]; refine ⟨?_, by rw [decide_eq_false_iff_not, UInt64.le_iff_toNat_le]; omega⟩
     rw [beq_eq_false_iff_ne]; intro z; rw [z] at hq
     have T'' := T'; rw [← hn] at T''

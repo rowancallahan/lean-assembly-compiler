@@ -90,7 +90,7 @@ open Step (play pressed gridOf) in
 theorem keys_ok {O L M out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1210 ≤ N) (ks : List (UInt64 × Nat)) : ∀ {n} {b : State × List UInt8} {done : List Event} {cmd : UInt64},
     (∀ out, obeys O n b.1 b.2 = some out → ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (play (theDisk O M) N L.c L.r done) out) → cmd.toNat + total n ks < 2 ^ 55 → runs O n b ks = some out2 →
     ∃ cmd', Waiting L M cmd' (play (theDisk O M) N L.c L.r (done ++ events (ks.map (·.1)))) out2 := by
-  have LS := fun es => Step.loop_shows (theDisk O M) s L.c L.r hc hr h1 K.cols h3 es N hN
+  have LS := fun es => Step.loop_shows (theDisk O M) s L.c L.r hc hr h1 K.cols h3 (by have := K.grid; rw [hc, hr]; unfold Look.row Look.cells at this; omega) es N hN
   have GR : ∀ es, Grid L (payload (play (theDisk O M) N L.c L.r es)) := fun es => by
     rw [(LS es).2]
     exact ⟨by rw [Step.grid_len, hr, hc]; rfl, Step.grid_letters s (by omega) _⟩

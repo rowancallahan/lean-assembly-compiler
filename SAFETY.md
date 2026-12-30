@@ -38,10 +38,31 @@ What can still mislead, all of it known and none of it hidden by the screen:
 
 **Tested with hostile input.** `test/fuzz.py`: two of three sessions are hostile (false sessions, false rows made with lines of exactly the screen's width, escape sequences, carriage returns and backspaces, bidirectional and invisible characters, broken UTF-8, all 256 bytes, lines of 60000 bytes, text hidden far to the right or behind what is shown, keys of all values, lines that are too long, 50 commands in a line). Besides the comparison with the specification, `test/reader.py`, written without it, gets only the cells of a picture and says what was typed and what the file contains; it must be right each time. `test/listing.py`: every disk is damaged, two of three by somebody who knows FAT32 (loops in the table, directories that contain themselves, sizes that lie, files that share clusters, names made to be taken for others).
 
-This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed a name in small letters, and `cat` with this name opened another file; a mark such as `\x2e` could be typed as a name, and opened a file with this name; an empty directory stopped the machine; and a directory whose clusters form a loop filled a list of the program, which stopped the machine too. The last one was no contradiction to the theorem: the theorem has the condition that no list overflows, and nobody had asked whether a disk can break it. `dir` now walks to the end once before it writes, and for `fat`, `path`, `dir`, `once` and `cat` it is proved that no disk can do this. For the other programs this question is still open (`ASSUMPTIONS.md`, 2).
+This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed a name in small letters, and `cat` with this name opened another file; a mark such as `\x2e` could be typed as a name, and opened a file with this name; an empty directory stopped the machine; and a directory whose clusters form a loop filled a list of the program, which stopped the machine too. The last one was no contradiction to the theorem: the theorem has the condition that no list overflows, and nobody had asked whether a disk can break it. `dir` now walks to the end once before it writes, and for `fat`, `path`, `dir`, `once` and `cat` it is proved that no disk can do this. Since 2026-12-30 it is answered for the others too, see the list below.
 
 **What could halt the machine, until 2026-12-29.** Looked for after the owner's rule that a hostile disk may make itself unreadable, never the machine: a disk that claims more sectors than it has; a sector that cannot be read; a directory of more than 2000 sectors; more than nine volumes; a file with more than 111430 lines, given to `sort`, which needs no attacker at all; `grep -n` with a very long answer. The third was known to our own test, which counted it as allowed. Now each has its message, `test/listing.py` allows no halt, and `test/evil.py` tries bad disks in QEMU. Also found: `cat` of a file of 300 MB ran for more than two minutes.
-What is left: the base halts with `STOP` if a program gives up that must not, or if a record is out of bounds. We know of no disk that can do this now; that there is none is not proved.
+
+**Every reason to stop**, read from `entry.S`, `base.lean` and `drive.lean`. A stop is a word on the screen and nothing more; no input is lost but the session.
+
+*At the start, before anything can be typed.* These depend on the machine, not on what a disk holds:
+- `STOP: start` (`entry.S`): no AVX, page tables of five levels, or not 514 MiB of memory at one place.
+- `STOP` (`base.lean`): the firmware knows no disk at all, or more than 4000; it has no screen, or says a mistake when asked for them; a line of the screen has more than 65536 bytes, or the screen more than 65536 lines.
+- `STOP` (`drive`): the pixels are of a kind that we do not know; fewer than 45 columns or 16 rows; **or a screen that is too big: its rows need more than 60000 bytes** (253 columns with more than 117 rows). Then a larger font helps; it could show fewer rows instead, which is not done.
+
+*Afterwards, by our own programs:*
+
+| reason | can it happen? |
+|---|---|
+| `drive` gives up | **no, for any input** (`drive_fits`): it writes at most 67312 bytes |
+| `swap` gives up | **no, for any input** (`swap_fits`) |
+| `step` gives up, or its next input would be over 1 MiB | **no, for all disks and all keys** (`never_too_long`, `proofs/Shown.lean`; `step_fits`), in the loop of theorem 1 |
+| `step` wants something that `drive` refuses: more than 900000 bytes, a path over 254, a tool without a number, a tool's input over 1 MiB | **no**, by the same theorem |
+| `pixels` gives up | **no**: `drive` asks for at most 1 MiB of pixels at a time (`show_ok`, `proofs/Paint.lean`; `pixels_fits`) |
+| one row of letters needs more than 1 MiB of pixels | only with a very wide screen and a very large font, and then at the first picture, before a key |
+| a tool, `fat`, `dir`, `path`, `once`, `list` or `tree` gives up | does not stop the machine: a message, or the path is not there |
+| a record of `drive` is out of bounds, or `drive` meets something that it does not expect | not known, and **not proved impossible**: `whole` says what is on the screen if the machine comes so far, not that it does. Tested: no session of any test may stop |
+
+*Because of the firmware:* a call that never comes back, a fault inside it, or an interrupt that cannot be turned off. We cannot exclude these. A mistake that it reports when a sector or a key is read does not stop us: the path is not there, or there was no key.
 
 ## The weak place: the firmware
 Firmware reads partition tables and FAT itself, with unproved C, and its mistakes there are attacks from a hostile disk. Therefore:

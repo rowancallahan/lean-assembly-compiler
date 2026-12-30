@@ -66,6 +66,9 @@ def limits():      # at the limit of 900000 bytes, and one more: a file, the fil
         (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"), (ok, 0, "sort < a | wc"), (ok - 1, 0, "sort < a | wc"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
     for lines, b in (100000, b"\n"), (100001, b"\n"), (100000, b"b\na\n"), (100001, b"b\na\n"), (450000, b"a\n"):      # `sort` takes 100000 lines, also with ten words, whose number is a 10 like the newline; and answers that get far too long
         for c in "sort a", "sort -r a", "sort " + "-r " * 10 + "< a", "cat a | sort -u | wc", "sort -n a | head", "grep -n a a": yield 60, 20, {"a": (b * lines)[:2 * lines if len(b) > 1 else lines]}, c.encode() + b"\r"
+def large():      # the largest screens that `drive` takes, 60000 bytes of rows, with the longest outputs, messages and lines: there the state of `step` is nearest to the 1 MiB that a program may get
+    for cols, rows in (253, 117), (115, 255), (45, 255):
+        for b in b"a line of some letters\n", b"\x01" * 700 + b"\n": yield cols, rows, {"a": (b * 900000)[:900000], "b.txt": b""}, b"cat a\r\6\6\2cat a" + b" b.txt" * 30 + b"\rcat a | grep zz" + b" | cat" * 20 + b"\r\6" + b"y" * 200 + b"\r"
 def bytes_():      # `hex` and `sha256sum` for every length around a line and a block, each byte, and what is too long; `cmp` and `du` at the limit
     R = random.Random(f"bytes {SEED}")
     for n in [*range(20), *range(50, 70), *range(115, 132), 191, 192, 193, 255, 256, 257, 4095, 4096, 65535, 65536, 65537]: yield 80, 40, {"a": R.randbytes(n)}, b"sha256sum a\rhex a | tail -n 9\r"
@@ -147,7 +150,7 @@ def build():
     subprocess.run([lean + "/leanc", "-o", O + "/spec", *(f"{O}/{m}.o" for m in src)], check=True)
 if __name__ == "__main__":
     build()
-    C = [case(i) for i in range(N)] + list(limits()) + list(tall()) + list(beside()) + list(bytes_()); N = len(C); J = os.cpu_count()
+    C = [case(i) for i in range(N)] + list(limits()) + list(large()) + list(tall()) + list(beside()) + list(bytes_()); N = len(C); J = os.cpu_count()
     with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
     for j in range(J): b[j::J] = parts[j]
     for c, x, y in zip(C, a, b):

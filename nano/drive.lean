@@ -107,7 +107,7 @@ def sect (x : List UInt8) (o : List UInt8) : List UInt8 :=
   nxt x 21 0 0 (cp x (sEC x) (cAC x s + 16) 512 (rcd x 4 (g x 25) s 512 (pk x (cAC x s + 8) s (pk x (cAC x s) k o))))
 -- was it read? If not, its place gets no mark, before anything else happens
 def sent (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 != 0 then fail x (g x 10 + 100000000) (pk x (cAC x (g x 47)) 0 o) else more x (g x 47) (g x 10 + 100000) o
--- the clusters of a file: the numbers of their sectors are at p .. e - 1; a: bytes so far, z: of a cluster
+-- the clusters of a file: the numbers of their sectors are at p .. e - 1; a: bytes so far, z: of a cluster. 2100 are enough for 900000 bytes; so no input makes the answer of `drive` too long
 def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, e, a, z, o => o
   | n + 1, x, p, e, a, z, o => if p < e then file n x (p + 4) e (a + z) z (cp x (sEC x) (g x 14 + a) (least x z (g x 46 - a)) (rcd x 4 (g x 25) (b4 x p) z o)) else o
@@ -250,7 +250,7 @@ def m (x : List UInt8) : List UInt8 :=
   if f == 11 then name x 0 (ce x 25 (g x 48) (ce x 24 (g x 49) [])) else
   if f == 14 then (if g x 0 == 0 && rd x 384 == 1 then name x (g x 18 + 1) [] else fail x (g x 10) []) else
   if f == 15 then (if g x 0 != 0 then fail x (g x 10) [] else if g x 13 < n then big x [] else found x n (cp x (oUT x) (g x 14) n [])) else
-  if f == 16 then nxt x 17 0 0 (file (len' x) x 390 (len x) 0 (rd x 385 * 512) (ce x 2 0 [])) else
+  if f == 16 then nxt x 17 0 0 (file 2100 x 390 (len x) 0 (rd x 385 * 512) (ce x 2 0 [])) else
   if f == 17 then (if g x 2 != 0 then fail x (g x 10 + 100000000) [] else if g x 13 < g x 46 then big x [] else found x (g x 46) []) else
   if f == 18 then (let k := upto (len' x) x 10 384 640 - 384; look x k 2 500000 (tXT x) (cp x (tOD x) (pTH x) k [])) else
   if f == 19 then part x [] else halt x []

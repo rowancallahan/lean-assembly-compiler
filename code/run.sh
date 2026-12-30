@@ -16,7 +16,7 @@ one() { set -euo pipefail; p=$1; s=$(date +%s); mkdir -p "$D/$p.d"
   if [ $p = step ] || [ $p = drive ]; then export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; else S= T=P; fi
   SECS=1500 "$G/prove.sh" check "$O/w/$p.lean" "$D/$p.d" > "$D/$p.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$p.log" | head -5; echo "BAD  $p"; exit 1; }
   if [ $T = Text ]; then printf 'import P_%s\nimport Reads\ntext_is_read NanoUser.nano "%s"\n' $p "$O/w/$p.lean" > "$D/$p.d/Text_$p.lean"; (cd "$D/$p.d"; LEAN_PATH=$LEAN_PATH:. lean --tstack=400000 -DmaxRecDepth=100000 -DmaxHeartbeats=0 -DElab.async=false -o Text_$p.olean Text_$p.lean) || { echo "BAD  $p: its text"; exit 1; }; fi
-  W= w=; ! grep -q "^open Keep" "$H/${p}_room.txt" 2> /dev/null || { W="(out : ($N.m input).length ≤ 2 ^ 21) " w=" out"; }; [ $p != sort ] || { W="$W(few : (input.drop 1).count 10 ≤ 100000) " w="$w few"; }
+  W= w=; ! grep -q "_fits .*(out : " "$H/${p}_room.txt" 2> /dev/null || { W="(out : ($N.m input).length ≤ 2 ^ 21) " w=" out"; }; [ $p != sort ] || { W="$W(few : (input.drop 1).count 10 ≤ 100000) " w="$w few"; }
   echo $N > "$D/$p.d/name"; cat > "$D/$p.lean" <<X
 import $I
 import ${T}_$p

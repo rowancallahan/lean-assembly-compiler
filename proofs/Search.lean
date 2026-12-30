@@ -72,7 +72,7 @@ theorem got_two {O n s c out l} (hr : Goes O n out s c (slice s.mem OUT 8)) (h4 
   unfold answers; simp only [beq_iff_eq] at hr ⊢; exact hr
 theorem m_listed (c : Cells) (v : List UInt8) (h : c 4 = 15) : Drive.m (seen c v) = (if Drive.g (seen c v) 0 != 0 then Drive.fail (seen c v) (Drive.g (seen c v) 10) [] else if Drive.g (seen c v) 13 < Drive.g (seen c v) 1 then Drive.big (seen c v) [] else
     Drive.found (seen c v) (Drive.g (seen c v) 1) (Drive.cp (seen c v) (Drive.oUT (seen c v)) (Drive.g (seen c v) 14) (Drive.g (seen c v) 1) [])) := by phase h
-theorem m_file (c : Cells) (v : List UInt8) (h : c 4 = 16) : Drive.m (seen c v) = Drive.nxt (seen c v) 17 0 0 (Drive.file (len' (seen c v)) (seen c v) 390 (len (seen c v)) 0 (rd (seen c v) 385 * 512) (Drive.ce (seen c v) 2 0 [])) := by phase h
+theorem m_file (c : Cells) (v : List UInt8) (h : c 4 = 16) : Drive.m (seen c v) = Drive.nxt (seen c v) 17 0 0 (Drive.file 2100 (seen c v) 390 (len (seen c v)) 0 (rd (seen c v) 385 * 512) (Drive.ce (seen c v) 2 0 [])) := by phase h
 theorem m_filed (c : Cells) (v : List UInt8) (h : c 4 = 17) : Drive.m (seen c v) = (if Drive.g (seen c v) 2 != 0 then Drive.fail (seen c v) (Drive.g (seen c v) 10 + 100000000) [] else if Drive.g (seen c v) 13 < Drive.g (seen c v) 46 then Drive.big (seen c v) [] else Drive.found (seen c v) (Drive.g (seen c v) 46) []) := by phase h
 /-- where the answer goes: behind the places that must stay -/
 structure Place (t : Nat) : Prop where
@@ -208,7 +208,7 @@ theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours 
   rw [ef2] at h5 g2; dsimp only at h5 g2
   have n9 : UInt64.toNat 390 = 390 := rfl
   have FR := file_run (O := O) R.short T.long (seen c1 l) s1.drawn _ out (c 14) z sz.toNat (len (seen c1 l)) (Nat.pos_of_ne_zero z0) (by omega) hs (by rw [g_seen _ _ 46 (by decide)]; exact congrArg _ c46) ((g_seen _ _ 14 (by decide)).trans (cc 14 (by decide) (by decide)))
-    (by rw [h14]; simp only [NEW]; omega) (by rw [h14]; simp only [size]; omega) cs (len' (seen c1 l)) m2 390 0 (write s1.mem (CELLS + 16) (word 0)) (set c1 2 0) [] (by rw [cl]; show _ ≤ (seen c1 l).length; rw [seen_len]; omega) (by rw [ll, cl, n9]; omega) (by omega)
+    (by rw [h14]; simp only [NEW]; omega) (by rw [h14]; simp only [size]; omega) cs 2100 m2 390 0 (write s1.mem (CELLS + 16) (word 0)) (set c1 2 0) [] (by rw [cl]; exact N3) (by rw [ll, cl, n9]; omega) (by omega)
     (fun j hj q hq => by
       have e := cg j (by omega) cs[j] (List.getElem?_eq_getElem hj)
       have d : ∀ k, (l.drop 6).getD k 0 = l.getD (6 + k) 0 := fun k => by simp [List.getD_eq_getElem?_getD]
