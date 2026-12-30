@@ -44,7 +44,7 @@ def batch1(k, T):
     f = f"{W}/b{k}.lean"; P = "import Pre\nset_option linter.all false\n"; b = P; at = []; ln = P.count("\n"); sec = 10 + 0.15 * len(T)
     for i, t in enumerate(T): s = f"namespace N{i}\n{t}\nexample : _root_.List _root_.UInt8 → _root_.List _root_.UInt8 := {main(t)}\nend N{i}\n"; b += s; at += [i] * s.count("\n")
     bad = {at[min(int(x) - 1 - ln, len(at) - 1)] for x in re.findall(r"\.lean:(\d+):\d+: error", lean(f, b, sec))}; g = [i for i in range(len(T)) if i not in bad]
-    out = lean(f, P + "".join(f"namespace N{i}\n{T[i]}\nend N{i}\n" for i in g) + "".join(f'#eval IO.println s!"V {i} {{[{", ".join(INS)}].map N{i}.{main(T[i])}}}"\n' for i in g), sec); V = {int(i): json.loads(v) for i, v in re.findall(r"^V (\d+) (.*)$", out, re.M)}
+    out = lean(f, P + "".join(f"namespace N{i}\n{T[i]}\nend N{i}\n" for i in g) + "".join(f'#eval IO.println s!"V {i} {{[{", ".join(INS)}].map N{i}.{main(T[i])}}}"\n' for i in g), sec); V = {int(i): json.loads(v) for i, v in re.findall(r"^V (\d+) (.*\]\])$", out, re.M)}
     return [V.get(i, "?") if i not in bad else None for i in range(len(T))]
 LIMIT = re.compile(r"maximum recursion depth|failed to synthesize|maximum number of heartbeats"); RAISED = "-M3000 --tstack=400000 -DmaxRecDepth=100000 -DsynthInstance.maxSize=100000 -DsynthInstance.maxHeartbeats=0 -DmaxHeartbeats=0".split()
 def alone(t):
