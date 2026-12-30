@@ -416,6 +416,7 @@ theorem act_much (x : Text) (n l t e : UInt64) (s : S) : act x (0 : UInt8).toUIn
 theorem pipe_leads {D W N} (IH : Below D W N) {x : Text} {t e l : UInt64} {s : S} {o : List Out} {n : Nat} {k : List K} {σ : State} (μ : Text × Text) {ran : List Ran} {T : Text}
     (hx : x.length < 2 ^ 28) (seg : Seg x t e T) (hT : T.length < 7 * (1000 + l.toNat)) (st : Stands x t e l s (.pipe o n k σ)) (hN : left σ < N + 1) (hran : σ.ran = ran) :
     ∃ a : Ask, on x t e l s = a.bytes ∧ Leads D W a μ ran (mean W (.pipe o n k σ)) := by
+  subst hran
   have lx := seg.le
   obtain ⟨⟨k0, σ0, m0, sm0, ok0⟩, -, -, f4⟩ := facts st (by simp) (by simp)
   have sl := stack_len k0 ok0; have hl : l.toNat ≤ 60000 := by rw [sm0.l]; exact sm0.lm
@@ -432,13 +433,13 @@ theorem pipe_leads {D W N} (IH : Below D W N) {x : Text} {t e l : UInt64} {s : S
     have h5 : (len sb - (e - t)).toNat = sb.length - T.length := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by omega))]; omega
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by omega))]; omega
   refine ⟨.pipe sb (len sb - (e - t) - len s.r) (codeOs o) (most - s.wk), by unfold on; dsimp only; rw [ex, if_pos (by rfl), K1, sr]; rfl, .next ⟨by omega, _, _, by rw [← sr]; exact cutS, at_⟩ ?_ fun x' μ' r h => ?_⟩
-  · by_cases q : (Shell.pipe W none (back o)).work ≤ (most - s.wk).toNat
+  · by_cases q : (Shell.result W σ.ran.length (back o)).work ≤ (most - s.wk).toNat
     · exact ⟨_, _, _, .pipe o μ rfl oo q⟩
     · exact ⟨_, _, _, .stopped o 0 0 μ rfl oo (by omega) (by decide)⟩
   cases h with
   | pipe o' m' hr oo' hw =>
     obtain rfl := codeOs_inj _ _ oo oo' hr
-    generalize hg : Shell.pipe W none (back o) = g at *
+    generalize hg : Shell.result W σ.ran.length (back o) = g at *
     rw [lf] at hw ⊢
     obtain ⟨t', e', s', g1, g2, g3, g4, g5, g6, g7, g8⟩ := K2 1 g.status (67108864 - σ.work - g.work) [] (by omega) (by simp [eventB, le4]; omega)
     rw [List.append_nil] at g1 g2 g3 g4 g8
@@ -453,7 +454,7 @@ theorem pipe_leads {D W N} (IH : Below D W N) {x : Text} {t e l : UInt64} {s : S
     have E : mean W (.pipe o n k σ) = mean W (.run k { σ with work := σ.work + g.work, status := g.status, ran := σ.ran ++ [⟨back o, g.status, g.output, g.said⟩], tools := σ.tools + n }) := by
       unfold mean runs; dsimp only; rw [hg, Shell.pay, if_neg (show ¬ Shell.mostWork < σ.work + g.work from (by omega : ¬ 67108864 < σ.work + g.work))]; rfl
     rw [E]
-    refine goes_leads IH _ x'l g2 hT hl (P := .run k _) ⟨g5, ⟨rfl, ?_, sm'.tm, w1, by show σ.work + g.work ≤ _; omega, sm'.hd, sm'.he, sm'.hm, sm'.v, sm'.ok, sm'.vm, sm'.s, sm'.l, sm'.lm, sm'.te⟩, okk', sp', tp'⟩ ?_ (by show σ.ran ++ _ = _; rw [hran])
+    refine goes_leads IH _ x'l g2 hT hl (P := .run k _) ⟨g5, ⟨rfl, ?_, sm'.tm, w1, by show σ.work + g.work ≤ _; omega, sm'.hd, sm'.he, sm'.hm, sm'.v, sm'.ok, sm'.vm, sm'.s, sm'.l, sm'.lm, sm'.te⟩, okk', sp', tp'⟩ ?_ (by show σ.ran ++ _ = _; rfl)
     · exact sm'.tl
     · have := sm'.tm; unfold left at hN; show (67108864 - (σ.work + g.work)) * 1001 + (1000 - (σ.tools + n)) < N
       have := Nat.mul_le_mul_right 1001 (show 67108864 - (σ.work + g.work) ≤ 67108864 - σ.work by omega); omega
@@ -463,8 +464,8 @@ theorem pipe_leads {D W N} (IH : Below D W N) {x : Text} {t e l : UInt64} {s : S
     obtain ⟨t', e', s', g1, g2, g3, g4, g5, g6, g7, g8⟩ := K2 0 b n' [] hn (by simp [eventB, le4]; omega)
     rw [List.append_nil] at g1 g2 g3 g4 g8 ⊢
     obtain ⟨-, sm', -⟩ := g8
-    have E : mean W (.pipe o n k σ) = .error (reason 9, σ) := by unfold mean runs; dsimp only; rw [Shell.pay, if_pos (show Shell.mostWork < _ from (by omega : 67108864 < σ.work + (Shell.pipe W none (back o)).work))]; rfl
-    rw [g1, act_much, E]; exact stop_leads (by simp [eventB, le4]; omega) (by simp) sm'.v sm'.ok sm'.vm _ (by simpa using hran)
+    have E : mean W (.pipe o n k σ) = .error (reason 9, σ) := by unfold mean runs; dsimp only; rw [Shell.pay, if_pos (show Shell.mostWork < _ from (by omega : 67108864 < σ.work + (Shell.result W σ.ran.length (back o)).work))]; rfl
+    rw [g1, act_much, E]; exact stop_leads (by simp [eventB, le4]; omega) (by simp) sm'.v sm'.ok sm'.vm _ (by simp)
 theorem below {D W} (fair : Fair D W) (N : Nat) : Below D W N := by
   induction N with
   | zero => intro x t e l s P μ ran T _ _ _ _ _ h; omega

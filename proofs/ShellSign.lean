@@ -12,7 +12,7 @@ def codeA : Aim → List K → Text
   | .each _ _ a, k => 31 :: (a.code ++ 20 :: codeKs k)
 /-- the pipeline runs -/
 def runs (W : World) (o : List Out) (n : Nat) (k : List K) (σ : State) : End := do
-  let g := Shell.pipe W none (back o)
+  let g := Shell.result W σ.ran.length (back o)
   let σ ← Shell.pay σ g.work
   runK W k { σ with status := g.status, ran := σ.ran ++ [⟨back o, g.status, g.output, g.said⟩], tools := σ.tools + n }
 /-- the words are ready -/

@@ -171,7 +171,7 @@ theorem never_bites : (∀ a ∈ ourTools, Parse.ToolOk a) ∧ Parse.Typed (line
 /-- one run of `shell`: it asks `a`, is started again with an answer, and so on, until it says that it is over: with the state `st`, the reason `why`, and the pipelines `R`, all that ran -/
 inductive Talk (D : Disk) (W : World) : Ask → Text × Text → List Ran → Text → Text → List Ran → Prop
   | over {st why μ ran} : Talk D W (.over st why) μ ran st why ran
-  | step {a a' μ μ' ran r x st why R} : Hears D W a μ x μ' r → Script.m x = a'.bytes → Talk D W a' μ' (ran ++ r) st why R → Talk D W a μ ran st why R
+  | step {a a' μ μ' ran r x st why R} : Hears D W ran.length a μ x μ' r → Script.m x = a'.bytes → Talk D W a' μ' (ran ++ r) st why R → Talk D W a μ ran st why R
 theorem talks {D W a μ ran E} (h : Leads D W a μ ran E) : ∃ st why R, Talk D W a μ ran st why R ∧ Ended st why R E := by
   induction h with
   | over _ h => exact ⟨_, _, _, .over, h⟩
@@ -183,7 +183,7 @@ theorem idle0 : Idle [] 0 [] st0 := ⟨_, rfl, rfl, rfl, rfl, rfl, ⟨by decide,
 def Does (new : Text) (f : Text → Text) : Prop :=
   let x := eventB 5 0 0 ++ (st0 ++ new); let l := [] ++ new ++ [10]
   (∃ st' σ, f x = (Ask.over st' (σ.stopped.getD [])).bytes ∧ step W1 ourTools s1 l = some σ ∧ σ.ran = [] ∧ Idle σ.vars σ.status [] st') ∨
-  ∃ st', f x = (Ask.parse st' (question [] l)).bytes ∧ ∀ μ x2 μ' r, Hears D1 W1 (.parse st' (question [] l)) μ x2 μ' r → r = [] ∧
+  ∃ st', f x = (Ask.parse st' (question [] l)).bytes ∧ ∀ μ x2 μ' r, Hears D1 W1 0 (.parse st' (question [] l)) μ x2 μ' r → r = [] ∧
     match step W1 ourTools s1 l with
     | none => ∃ st2, f x2 = (Ask.more st2).bytes ∧ Idle [] 0 l st2
     | some σ => ∃ a E, f x2 = Ask.bytes a ∧ Leads D1 W1 a μ' [] E ∧ fin E = σ
@@ -204,7 +204,7 @@ theorem ran_fin {E : Shell.End} {st why R} (h : Ended st why R E) : R = (fin E).
   | error e => exact ⟨h.2.1, rfl⟩
 /-- **so there is a run**, for this disk and this line: `shell` asks for the tape, gets it, and goes on until it says that it is over; and then the three pipelines ran that the specification names, with their outputs -/
 theorem shell_runs : ∃ st' x2 a st why R μ, Script.m (eventB 5 0 0 ++ (st0 ++ line1)) = (Ask.parse st' (question [] ([] ++ line1 ++ [10]))).bytes ∧
-    Hears D1 W1 (.parse st' (question [] ([] ++ line1 ++ [10]))) ([], []) x2 μ [] ∧ Script.m x2 = a.bytes ∧ Talk D1 W1 a μ [] st why R ∧ R.map (fun r => (r.tools.map (·.1), r.status, r.output)) = good1.1 := by
+    Hears D1 W1 0 (.parse st' (question [] ([] ++ line1 ++ [10]))) ([], []) x2 μ [] ∧ Script.m x2 = a.bytes ∧ Talk D1 W1 a μ [] st why R ∧ R.map (fun r => (r.tools.map (·.1), r.status, r.output)) = good1.1 := by
   obtain ⟨σ, e, g⟩ := step1'
   rcases shell_does with ⟨_, σ', _, e', n, _⟩ | ⟨st', h1, h2⟩
   · rw [e] at e'; cases e'; have := congrArg Prod.fst g; rw [seen1, n] at this; cases this

@@ -170,7 +170,7 @@ theorem shell_eq {D : Disk} {W : World} (fair : Fair D W) {vars : Vars} {status 
     (ty : Typed (old ++ new ++ [10])) (hl : (old ++ new).length < 2 ^ 20) :
     let x := eventB 5 b n ++ (st ++ new); let l := old ++ new ++ [10]; let s0 : State := { vars := vars, status := status, ran := [] }
     (∃ st' σ, m x = (Ask.over st' (σ.stopped.getD [])).bytes ∧ Shell.step W ourTools s0 l = some σ ∧ σ.ran = [] ∧ Idle σ.vars σ.status [] st') ∨
-    ∃ st', m x = (Ask.parse st' (question vars l)).bytes ∧ ∀ μ x2 μ' r, Hears D W (.parse st' (question vars l)) μ x2 μ' r → r = [] ∧
+    ∃ st', m x = (Ask.parse st' (question vars l)).bytes ∧ ∀ μ x2 μ' r, Hears D W 0 (.parse st' (question vars l)) μ x2 μ' r → r = [] ∧
       match Shell.step W ourTools s0 l with
       | none => ∃ st2, m x2 = (Ask.more st2).bytes ∧ Idle vars status l st2
       | some σ => ∃ a E, m x2 = Ask.bytes a ∧ Leads D W a μ' [] E ∧ fin E = σ := by

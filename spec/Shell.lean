@@ -214,6 +214,8 @@ structure World where
   file : Text → Except Text Text
   names : Text → Option (List Text × Nat)
   same : UInt8 → UInt8
+  /-- was a disk taken out, or changed, while pipeline number `k` ran, counted from the start, and one of its files or directories had to be read from it? Then the name of that one, and the work so far -/
+  gone : Nat → Option (Text × Nat) := fun _ => none
 /-- a pipeline that ran: for each tool its words, as they were in the end, and the file after `<`; the status and the output of the last one; the messages of all -/
 structure Ran where
   tools : List (List Text × Option Text)
@@ -316,6 +318,11 @@ def pipe (W : World) : Option Text → List (List Text × Option Text) → Gave
         | .error why => (⟨1, [], f ++ why ++ [10], 0⟩, look)
     let k := look + i + g.work + g.output.length
     if l.isEmpty then { g with work := k } else let r := pipe W (some g.output) l; ⟨r.status, r.output, g.said ++ r.said, k + r.work⟩
+def takenOut : Text := txt ": this disk was taken out or changed; restart to read it"
+/-- **What pipeline number `k` gives.** If a disk went away under it, then nothing but this message, so that no output is made of two disks, or of a part of one -/
+def result (W : World) (k : Nat) (l : List (List Text × Option Text)) : Gave := match W.gone k with
+  | some (n, work) => ⟨2, [], n ++ takenOut ++ [10], work⟩
+  | none => pipe W none l
 /-- `more`: what it counts besides the variables -/
 def set (s : State) (x w : Text) (more : Nat) : End :=
   let vars := (x, w) :: s.vars.filter (·.1 ≠ x)
@@ -325,7 +332,7 @@ def run (W : World) : Cmd → State → End
   | .pipe l, s => if mostTools < s.tools + l.length then .error (txt "more than 1000 tools for one script", s) else do
     let (l, s) ← allWords W s 0 l
     let s ← pay s (sizeAll l)
-    let g := pipe W none l
+    let g := result W s.ran.length l
     let s ← pay s g.work
     .ok { s with status := g.status, ran := s.ran ++ [⟨l, g.status, g.output, g.said⟩], tools := s.tools + l.length }
   | .set x w, s => do let s ← set s x (flat s w) 0; .ok { s with status := 0 }

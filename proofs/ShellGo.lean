@@ -136,7 +136,7 @@ theorem pipe_mean (W : World) (li : List Simple) (hf : ∀ c ∈ li, ∀ f, c.fi
     simp only [bind, Except.bind, List.nil_append, after, runs]; rw [size_all, back_eq, al]
     cases Shell.pay σ' (Shell.sizeAll a) with
     | error e => rfl
-    | ok σ' => simp only [bind, Except.bind]; cases Shell.pay σ' (Shell.pipe W none a).work <;> rfl
+    | ok σ' => simp only [bind, Except.bind]; cases Shell.pay σ' (Shell.result W σ'.ran.length a).work <;> rfl
 theorem pay_held {σ σ' : State} {n : Nat} (h : Shell.pay σ n = .ok σ') : σ'.held = σ.held := by unfold Shell.pay at h; split at h; cases h; cases h; rfl
 theorem expand_held {W : World} {σ σ' : State} {n : Nat} {w : Word} {a : List Text} (h : Shell.expand W σ n w = .ok (a, σ')) : σ'.held = σ.held := by
   unfold Shell.expand at h; dsimp only at h

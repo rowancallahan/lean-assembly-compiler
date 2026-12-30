@@ -28,18 +28,18 @@ def Ask.bytes : Ask → Text
 def Ask.Good : Ask → Prop
   | .pipe st a row _ => st.length ≤ 2 ^ 20 ∧ ∃ p q, st = p ++ (row ++ q) ∧ a.toNat = p.length
   | .parse st _ | .dir st _ | .glob st _ _ | .sort st _ | .more st | .over st _ => st.length ≤ 2 ^ 20
-/-- `D`: the disk, `W`: the world of the specification that is made of it. `col`, `raw`: the directory and the answer that were kept. The number of a tool's row that ran is in the list -/
-inductive Hears (D : Disk) (W : World) : Ask → Text × Text → Text → Text × Text → List Ran → Prop
-  | parse {st q μ} (b) : Hears D W (.parse st q) μ (eventB 1 b (Parse.m q).length ++ (st ++ (Parse.m q).take 360003)) (μ.1, Parse.m q) []
-  | nodir {st p μ} (b n) : D p = none → n < 2 ^ 32 → Hears D W (.dir st p) μ (eventB 2 b n ++ st) μ []
-  | bigdir {st p μ t} (b n) : D p = some t → 900000 < t.length → n < 2 ^ 32 → Hears D W (.dir st p) μ (eventB 3 b n ++ st) μ []
-  | dir {st p μ t} (b raw) : D p = some t → t.length ≤ 900000 → Hears D W (.dir st p) μ (eventB 1 b t.length ++ st) (t, raw) []
-  | glob {st q n μ} (b) : n.toNat = μ.1.length → (Glob.m (q ++ μ.1)).length ≤ 900001 → Hears D W (.glob st q n) μ (eventB 1 b (Glob.m (q ++ μ.1)).length ++ (st ++ (Glob.m (q ++ μ.1)).take 1)) (μ.1, Glob.m (q ++ μ.1)) []
-  | bigglob {st q n μ} (b k) : n.toNat = μ.1.length → 900001 < (Glob.m (q ++ μ.1)).length → k < 2 ^ 32 → Hears D W (.glob st q n) μ (eventB 0 b k ++ st) μ []
-  | sort {st n μ} (b) : n.toNat = μ.2.length → Hears D W (.sort st n) μ (eventB 1 b (Tool.sort.m (0 :: μ.2.drop 1)).length ++ (st ++ (Tool.sort.m (0 :: μ.2.drop 1)).take 60001)) (μ.1, Tool.sort.m (0 :: μ.2.drop 1)) []
-  | pipe {st a row left μ} (o : List Out) (m') : row = codeOs o → (∀ i ∈ o, OkO true i) → (Shell.pipe W none (back o)).work ≤ left.toNat →
-      Hears D W (.pipe st a row left) μ (eventB 1 (Shell.pipe W none (back o)).status (left.toNat - (Shell.pipe W none (back o)).work) ++ st) m' [⟨back o, (Shell.pipe W none (back o)).status, (Shell.pipe W none (back o)).output, (Shell.pipe W none (back o)).said⟩]
-  | stopped {st a row left μ} (o : List Out) (b n m') : row = codeOs o → (∀ i ∈ o, OkO true i) → left.toNat < (Shell.pipe W none (back o)).work → n < 2 ^ 32 → Hears D W (.pipe st a row left) μ (eventB 0 b n ++ st) m' []
+/-- `D`: the disk, `W`: the world of the specification that is made of it. `col`, `raw`: the directory and the answer that were kept. The pipeline that ran is in the list; `i`: how many ran before. A disk that was taken out: `Shell.result` -/
+inductive Hears (D : Disk) (W : World) (i : Nat) : Ask → Text × Text → Text → Text × Text → List Ran → Prop
+  | parse {st q μ} (b) : Hears D W i (.parse st q) μ (eventB 1 b (Parse.m q).length ++ (st ++ (Parse.m q).take 360003)) (μ.1, Parse.m q) []
+  | nodir {st p μ} (b n) : D p = none → n < 2 ^ 32 → Hears D W i (.dir st p) μ (eventB 2 b n ++ st) μ []
+  | bigdir {st p μ t} (b n) : D p = some t → 900000 < t.length → n < 2 ^ 32 → Hears D W i (.dir st p) μ (eventB 3 b n ++ st) μ []
+  | dir {st p μ t} (b raw) : D p = some t → t.length ≤ 900000 → Hears D W i (.dir st p) μ (eventB 1 b t.length ++ st) (t, raw) []
+  | glob {st q n μ} (b) : n.toNat = μ.1.length → (Glob.m (q ++ μ.1)).length ≤ 900001 → Hears D W i (.glob st q n) μ (eventB 1 b (Glob.m (q ++ μ.1)).length ++ (st ++ (Glob.m (q ++ μ.1)).take 1)) (μ.1, Glob.m (q ++ μ.1)) []
+  | bigglob {st q n μ} (b k) : n.toNat = μ.1.length → 900001 < (Glob.m (q ++ μ.1)).length → k < 2 ^ 32 → Hears D W i (.glob st q n) μ (eventB 0 b k ++ st) μ []
+  | sort {st n μ} (b) : n.toNat = μ.2.length → Hears D W i (.sort st n) μ (eventB 1 b (Tool.sort.m (0 :: μ.2.drop 1)).length ++ (st ++ (Tool.sort.m (0 :: μ.2.drop 1)).take 60001)) (μ.1, Tool.sort.m (0 :: μ.2.drop 1)) []
+  | pipe {st a row left μ} (o : List Out) (m') : row = codeOs o → (∀ i ∈ o, OkO true i) → (Shell.result W i (back o)).work ≤ left.toNat →
+      Hears D W i (.pipe st a row left) μ (eventB 1 (Shell.result W i (back o)).status (left.toNat - (Shell.result W i (back o)).work) ++ st) m' [⟨back o, (Shell.result W i (back o)).status, (Shell.result W i (back o)).output, (Shell.result W i (back o)).said⟩]
+  | stopped {st a row left μ} (o : List Out) (b n m') : row = codeOs o → (∀ i ∈ o, OkO true i) → left.toNat < (Shell.result W i (back o)).work → n < 2 ^ 32 → Hears D W i (.pipe st a row left) μ (eventB 0 b n ++ st) m' []
 /-- its state between two scripts: the variables, the status, the lines that wait for more -/
 def Idle (vars : Vars) (status : UInt8) (lines st : Text) : Prop := ∃ s : S, s.v = codeV vars ∧ s.st = status.toUInt64 ∧ s.hd = 0 ∧ s.s = [] ∧ s.r = [] ∧ Small 0 0 0 s lines ∧ st = stateB 0 0 0 s lines
 /-- what `Shell.run` says of the end, and what the program leaves: the status is 2 if the script stopped -/
@@ -49,8 +49,8 @@ def Ended (st why : Text) (ran : List Ran) : Shell.End → Prop
 /-- `ran`: the pipelines that ran before. It ends, and there is always an answer that may come -/
 inductive Leads (D : Disk) (W : World) : Ask → Text × Text → List Ran → Shell.End → Prop
   | over {st why μ ran E} : st.length ≤ 2 ^ 20 → Ended st why ran E → Leads D W (.over st why) μ ran E
-  | step {a μ ran E} (f : Text → Text × Text → List Ran → Ask) : a.Good → (∃ x μ' r, Hears D W a μ x μ' r) → (∀ x μ' r, Hears D W a μ x μ' r → m x = (f x μ' r).bytes) → (∀ x μ' r, Hears D W a μ x μ' r → Leads D W (f x μ' r) μ' (ran ++ r) E) → Leads D W a μ ran E
-theorem Leads.next {D W a μ ran E} (g : a.Good) (h : ∃ x μ' r, Hears D W a μ x μ' r) (h' : ∀ x μ' r, Hears D W a μ x μ' r → ∃ a' : Ask, m x = a'.bytes ∧ Leads D W a' μ' (ran ++ r) E) : Leads D W a μ ran E := by
+  | step {a μ ran E} (f : Text → Text × Text → List Ran → Ask) : a.Good → (∃ x μ' r, Hears D W ran.length a μ x μ' r) → (∀ x μ' r, Hears D W ran.length a μ x μ' r → m x = (f x μ' r).bytes) → (∀ x μ' r, Hears D W ran.length a μ x μ' r → Leads D W (f x μ' r) μ' (ran ++ r) E) → Leads D W a μ ran E
+theorem Leads.next {D W a μ ran E} (g : a.Good) (h : ∃ x μ' r, Hears D W ran.length a μ x μ' r) (h' : ∀ x μ' r, Hears D W ran.length a μ x μ' r → ∃ a' : Ask, m x = a'.bytes ∧ Leads D W a' μ' (ran ++ r) E) : Leads D W a μ ran E := by
   classical
   refine .step (fun x μ' r => if q : ∃ a' : Ask, m x = a'.bytes ∧ Leads D W a' μ' (ran ++ r) E then q.choose else .more []) g h (fun x μ' r z => ?_) (fun x μ' r z => ?_)
   all_goals rw [dif_pos (h' x μ' r z)]

@@ -51,7 +51,7 @@ def tool (D : Disk) (help : Text) (ws : List Text) (inp : Option Text) : Gave :=
   if g.output.length ≤ Operands.limit then g else Operands.big n g.work
 /-- FAT does not tell small letters from capitals, and a path is found with both; so `*.txt` finds `A.TXT` -/
 def capital (b : UInt8) : UInt8 := if Shell.lower b then b - 32 else b
-def world (D : Disk) (help : Text) : World := ⟨tool D help, file D, names D, capital⟩
+def world (D : Disk) (help : Text) : World := { tool := tool D help, file := file D, names := names D, same := capital }
 def toolNames (help : Text) : List Text := txt "ls" :: txt "find" :: (all help).map (·.1)
 
 /-! ## The lines on the screen -/
