@@ -70,6 +70,7 @@ inductive Cmd where
   | cond (c a b : Cmd)                -- if c; then a; else b; fi
   | each (x : Text) (l : List Word) (a : Cmd)      -- for x in l; do a; done
   | nothing                           -- the `else` that is not there
+  | blank                             -- a line without a command
 /-- a word that is typed as it is, without quotes: only so are `if`, `for` .. what they are -/
 def bare (w : Word) : Option Text := w.mapM fun | .lit b false => some b | _ => none
 /-- no `*` or `?` outside of quotes -/
@@ -165,6 +166,7 @@ def Cmd.tools : Cmd → List Word
   | _ => []
 def reads (w : Word) : List Text := w.filterMap fun | .var x => some x | _ => none
 def Cmd.reads : Cmd → List Text
+  | .blank => []
   | .pipe l => l.flatMap fun c => (c.words ++ c.file.toList).flatMap Shell.reads
   | .set _ w => Shell.reads w
   | .then' a b | .and a b | .or a b => a.reads ++ b.reads
@@ -188,7 +190,7 @@ where ok (w : Word) : Bool := (w.dropWhile fun p => noStar [p]).all fun | .lit b
 /-- **What the lines typed so far mean**, each ended by a newline. `tools`: the names that there are; `old`: the variables that are set already -/
 def read (tools old : List Text) (l : Text) : Res Cmd := do
   let t ← lex (l.length + 1) .plain none l
-  if lines t = [] then return .nothing
+  if lines t = [] then return .blank
   let (c, r) ← list (4 * t.length + 4) t
   if r ≠ [] then said "then, else, fi, do or done without its beginning"
   let named (w : Word) : Bool := tools.any fun n => w.filterMap (fun | .quote => none | .lit b _ => some (some b) | _ => some none) = n.map some
@@ -255,4 +257,5 @@ def run (W : World) : Cmd → State → State
   | .each x l a, s => let ws := l.flatMap (expand W s)
     if ws = [] then { s with status := 0 } else ws.foldl (fun s w => run W a { s with vars := (x, w) :: s.vars }) s
   | .nothing, s => { s with status := 0 }
+  | .blank, s => s      -- also the status stays
 end Shell

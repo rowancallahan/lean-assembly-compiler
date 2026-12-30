@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # A language for the prompt: draft
-**Nothing uses it yet.** `Shell.lean` (260 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner decides before anything of it goes into `Session.lean`.
+**Nothing uses it yet.** `Shell.lean` (262 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner decides before anything of it goes into `Session.lean`.
 
 **The rule:** what is accepted does the same as in bash, as far as the shell goes: words, quotes, order, status, which tools run with which words and which input. Everything else is refused with a reason, before anything runs. What the *tools* do is not bash's; see (c).
 
@@ -9,44 +9,44 @@
     for f in *.TXT; do if grep -q rent "$f"; then echo "$f"; wc < "$f"; fi; done
     x=NOTES; cat "$x/A.TXT" | head -n 3 && echo ok || echo "status $?"
 
-**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 94 texts that must be refused, 19 that want a line more, 18 that must go. `test/faults_shell.sh` plants 21 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing.
+**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 94 texts that must be refused, 19 that want a line more, 23 that must go. `test/faults_shell.sh` plants 22 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing. Smoosh showed a fourth, see (e).
 bash is run with `LC_ALL=C` and without its interactive parts (history, comments).
 
 ## (a) What is in, what is not
-**Smoosh: open.** This table should name Smoosh's construct for each line. The session that wrote this had no permission to read its repository. So nothing here is taken from it: the draft is written from the standard (POSIX, "Shell Command Language") as the writer knows it, not copied from it and not compared with its text line by line.
+**Smoosh** is a formal description of the POSIX shell by Michael Greenberg, in Lem, which can also be run. The last column names its construct (`src/*.lem` at commit cc67dbe6a4953e51431997eac025b5e3f46c3d2d). It was read, not run. Nothing of its text is in our files; the draft was there before, written from the standard (POSIX, "Shell Command Language") as the writer knows it. How the two differ is in (e).
 
-| in bash | here |
-|---|---|
-| words, blanks; `'..'`; `"$x"`, `"${x}"`, `"$?"` inside of `".."` | the same |
-| `$x` without quotes, `$(..)`, `` `..` ``, `$((..))`, `$1`, `${x:-a}`, `$'..'` | refused: without quotes the value would be cut into words and looked at for `*` |
-| `\` | refused outside of `'..'` |
-| `*`, `?` | the same, in words and in `for`; refused if a `/` or a variable stands behind it in the word, and after `<` |
-| `[ab]`, `{a,b}`, `~`, `#`, `!`, `(`, `)` | refused outside of `'..'`, at any place in a word, so also `x=~` and `x=a:~`, where bash puts the home directory (in `".."` all but `!` are letters) |
-| `a \| b`, `a; b`, new line, `a && b`, `a \|\| b` | the same; `&&` and `\|\|` bind alike, from the left |
-| `a < FILE` | the same, once for each tool |
-| `>`, `>>`, `<<`, `<<<`, `2>`, `\|&`, `&` | refused: nothing is written, nothing runs beside |
-| `x=word` | the same, alone; `x=1 tool` is refused, also `x=1 \| tool`. Names in small letters: bash itself uses `PATH`, `IFS`, `HOME` .. |
-| `if .. then .. elif .. else .. fi`, `for x in .. do .. done` | the same, but not inside a pipeline and not with `<` |
-| `for x; do`, `while`, `until`, `case`, `select`, `function`, `( )`, `{ }`, `time`, `[[ ]]` | refused. Without `while` every script ends |
-| a tool that there is not | refused before anything runs; bash runs the rest and says 127 |
-| a variable that nothing sets | refused before anything runs, if no line sets it; otherwise empty, as in bash |
+| in bash | here | in Smoosh |
+|---|---|---|
+| words, blanks; `'..'`; `"$x"`, `"${x}"`, `"$?"` inside of `".."` | the same | `S`, `F`, `K (Quote ..)`; `Param x Normal` |
+| `$x` without quotes, `$(..)`, `` `..` ``, `$((..))`, `$1`, `${x:-a}`, `$'..'` | refused: without quotes the value would be cut into words and looked at for `*` | `Param` unquoted, `Backtick`, `Arith`, `Default` ..; then `field_splitting` |
+| `\` | refused outside of `'..'` | `Escape` |
+| `*`, `?` | the same, in words and in `for`; refused if a `/` or a variable stands behind it in the word, and after `<` | `pathname_expansion`, `match_path` |
+| `[ab]`, `{a,b}`, `~`, `#`, `!`, `(`, `)` | refused outside of `'..'`, at any place in a word, so also `x=~` and `x=a:~`, where bash puts the home directory (in `".."` all but `!` are letters) | `Bracket`, `Tilde`, `Not`, `Subshell`; `{a,b}` are letters |
+| `a \| b`, `a; b`, new line, `a && b`, `a \|\| b` | the same; `&&` and `\|\|` bind alike, from the left | `Pipe`, `Semi`, `And`, `Or` |
+| `a < FILE` | the same, once for each tool | `RFile From` |
+| `>`, `>>`, `<<`, `<<<`, `2>`, `\|&`, `&` | refused: nothing is written, nothing runs beside | `RFile To` .., `RHeredoc`, `RDup`, `Background`; `<<<` and `\|&` are not in the standard |
+| `x=word` | the same, alone; `x=1 tool` is refused, also `x=1 \| tool`. Names in small letters: bash itself uses `PATH`, `IFS`, `HOME` .. | `Command` with `assigns` and no words |
+| `if .. then .. elif .. else .. fi`, `for x in .. do .. done` | the same, but not inside a pipeline and not with `<` | `If`, `For` |
+| `for x; do`, `while`, `until`, `case`, `select`, `function`, `( )`, `{ }`, `time`, `[[ ]]` | refused. Without `while` every script ends | `While`, `Case`, `Defun`, `Subshell` |
+| a tool that there is not | refused before anything runs; bash runs the rest and says 127 | status 127, the rest goes on |
+| a variable that nothing sets | refused before anything runs, if no line sets it; otherwise empty, as in bash | empty, unless `set -u` |
 
 ## (b) Where the standard and bash differ inside our part
-**Smoosh's column is open**, as above. bash's was tried; the standard's is from memory.
+bash's column was tried; Smoosh's was read in its text; the standard's is from memory.
 
-| | POSIX | bash | here |
-|---|---|---|---|
-| a pattern that fits nothing | stays as it is | the same, unless an option is set | the same |
-| the order of the names | that of the language that is set | the same | the order of the bytes |
-| does `.*` find `.` and `..` | allowed | not since 5.2 | no |
-| `?` and a letter of more than one byte | one letter | one letter, in UTF-8 | one byte. Such names cannot be typed here |
-| a pattern after `<` | not in scripts | yes, if one name fits | refused |
-| the file after `<` is not there | a status that is not 0 | 1; the tool does not run, the rest goes on | the same |
-| a directory after `<` | not said | is opened, and the tool fails | as a file that is not there |
-| `x=1` in a pipeline: is it kept | left open | no | refused |
-| `!` in `".."` | a letter | the history, when typed at its prompt | refused |
-| `{a,b}` | letters | several words | refused |
-| the parts of a pipeline | at the same time | the same | one after the other. The tools are functions of their input, so nobody can tell |
+| | POSIX | bash | here | Smoosh |
+|---|---|---|---|---|
+| a pattern that fits nothing | stays as it is | the same, unless an option is set | the same | stays as it is |
+| the order of the names | that of the language that is set | the same | the order of the bytes | the order of the bytes |
+| does `.*` find `.` and `..` | allowed | not since 5.2 | no | yes, both |
+| `?` and a letter of more than one byte | one letter | one letter, in UTF-8 | one byte. Such names cannot be typed here | one byte |
+| a pattern after `<` | not in scripts | yes, if one name fits | refused | as bash, at a prompt; not in scripts |
+| the file after `<` is not there | a status that is not 0 | 1; the tool does not run, the rest goes on | the same | 1, the same |
+| a directory after `<` | not said | is opened, and the tool fails | as a file that is not there | is opened, as in bash |
+| `x=1` in a pipeline: is it kept | left open | no | refused | no: each part is a process of its own |
+| `!` in `".."` | a letter | the history, when typed at its prompt | refused | a letter |
+| `{a,b}` | letters | several words | refused | letters |
+| the parts of a pipeline | at the same time | the same | one after the other. The tools are functions of their input, so nobody can tell | at the same time; it waits for the last one |
 
 ## (c) What would change in `Session.lean`
 1. `parse` becomes `Shell.read`, `run` becomes `Shell.run`. The state of a session gets the variables, the last status, and the lines typed so far while something is open. An open line is marked: the next line is typed under another mark than a new one.
@@ -65,3 +65,27 @@ bash is run with `LC_ALL=C` and without its interactive parts (history, comments
 - Refusing a tool or a variable that is not known before anything runs: safer than bash, and different from it.
 - Point (c) 5, `grep rent *.TXT`.
 - Whether the line for each pipeline is always shown, or only where it says something new.
+
+## (e) Compared with Smoosh
+Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.
+
+**A mistake of ours, repaired:** a line without a command set `$?` to 0. In Smoosh (`ParseNull`) nothing happens then, so `false`, an empty line, `echo "$?"` gives 1; bash and dash do the same. Our test could not see it, because each script was one line and began with status 0. Now each begins with status 3, and there is a planted mistake for it.
+
+**The same**, for all that the draft accepts:
+- *Order:* first all words of a tool, from the left; then the file after `<`; then the tool runs. So a file that is not there does not keep a `*` from being looked up. Smoosh: `CommandExpArgs`, `CommandExpRedirs`, `CommandReady`.
+- *Fields:* only what comes out of an expansion without quotes is cut, and the draft accepts none. So one typed word stays one word, `""` is one empty word, and only `*` and `?` make several.
+- *Quotes:* what stood in quotes, and what came out of `"$x"`, is never a pattern (`escape_patterns`). A name that is found is not read again.
+- *`x=word`:* neither cut nor looked at for `*`; the status is 0 afterwards.
+- *Status:* a pipeline has that of its last tool; `$?` in each part is the one from before the pipeline; `&&` and `||` that skip keep the status; `if` without a true condition and without `else` gives 0; `for` over nothing gives 0, else the last one of its body. The words of `for` are expanded once, before the first round.
+
+**Different, and wanted:**
+- All that is refused, in (a). Smoosh follows the standard as a whole; we take a part and refuse the rest before anything runs.
+- A tool that there is not, and a variable that nothing sets.
+- `.*` does not find `.` and `..`: our paths do not know them.
+- A pattern after `<` is refused.
+- A directory after `<` counts as a file that is not there. In Smoosh and bash it is opened, and reading fails in the tool; the status is that of the tool then.
+- The first tool of a pipeline without `<` has no input. In Smoosh it reads what is typed.
+- There are no signals, no jobs and no processes. The parts of a pipeline are functions, so their order cannot be seen.
+- A new line between `for x` and `in`, which the standard allows, is refused.
+
+**Open, for the owner:** what is `$?` after a line that is refused? The draft does not say. In Smoosh and bash it is 2 after a line that cannot be read. Proposal: 2 as well, so that `$?` never speaks of a line before the refused one.

@@ -34,6 +34,6 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
   match read [txt "p0", txt "p1", txt "p2", txt "p7"] [] (unhex l.trimAscii.toString) with
   | .more => IO.println "more"
   | .no w => IO.println s!"no {out w}"
-  | .ok c => let s := run (world fs) c ⟨[], 0, []⟩; IO.println s!"ok {s.status} {out (s.ran.flatMap (·.output))}."
+  | .ok c => let s := run (world fs) c ⟨[], 3, []⟩; IO.println s!"ok {s.status} {out (s.ran.flatMap (·.output))}."
   loop h
 def main : IO Unit := do loop (← IO.getStdin)
