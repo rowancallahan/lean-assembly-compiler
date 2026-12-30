@@ -36,5 +36,5 @@ if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token chang
   step "Nat / Int helpers damaged" bash ../nattrial/sab.sh; step "Nat / Int operations on edge values" python3 ../nattrial/ops.py "$J"; fi
 unset PGLIB; step "one command, three targets" ./nanoc.sh nat/Gap.lean "$W/c"
 [ -z "${ONLY:-}" ] || { [ $RAN = 1 ] || { echo "no step has the name $ONLY"; exit 2; }; echo "only: $ONLY"; exit 0; }
-[ $RAN = $([ $M = full ] && echo 22 || echo 18) ] || { echo "$RAN steps ran"; exit 1; }
+[ $RAN = $([ $M = full ] && echo 23 || echo 19) ] || { echo "$RAN steps ran"; exit 1; }
 echo "gate $M: all steps ok, $((SECONDS - T0)) s"

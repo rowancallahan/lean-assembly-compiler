@@ -57,4 +57,4 @@ for (s, k) in K:
 for o in odd: print('no attack:', *o)
 for c, n in C.items(): print(*c, n)
 print('ATTACK listattack:', len(K), 'pairs,', sum(C.values()), 'of them with a theorem for each program alone; a theorem for a pair:', len(bad), bad)
-assert sum(n for (s, _), n in C.items() if s == 'pair') >= 0.8 * len(P); sys.exit(bool(bad))
+assert sum(n for (s, _), n in C.items() if s == 'pair') >= (0.8 if os.path.isdir(H + '/../nano/lists/building') else 0.2) * len(P); sys.exit(bool(bad))

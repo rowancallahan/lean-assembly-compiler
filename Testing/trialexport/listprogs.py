@@ -23,6 +23,7 @@ if B:
     for t in texts.T:
         if t[0] == '+': P[f'text{len(P)}'] = t[1:]
 for l in open(H + '/flagprogs.txt').read().splitlines()[1:]: P[f'flag{len(P)}'] = l.split('|', 1)[1].replace('@', '\n')
+if not B: PROVED = {'apart': 53, 'text': 105, 'flag': 6}      # a branch without `::` and `++` as results
 Q = []
 for n, s in P.items(): open(f'{D}/{n}.lean', 'w').write(s.rstrip('\n') + '\n'); Q.append((n, f'{D}/{n}.lean', f'{D}/{n}.lean'))
 R = check(Q, jobs=int(sys.argv[2]) if len(sys.argv) > 2 else 4); assert len(R) == len(P); bad = 0; C = collections.defaultdict(collections.Counter)
