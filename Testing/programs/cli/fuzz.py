@@ -585,7 +585,7 @@ def one_tool(t):
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else sh([f"{D}/{t}"] + a + names, i)
-            if t == "awk" and b"there is no room left for texts" in me[0]: AWK["no room"] += 1; assert AWK["no room"] <= 2 + N // 1000, (a, me); continue  # a text that grows fourfold with every line; for ordinary programs see room.py
+            if t == "awk" and b"there is no room left for texts" in me[0] and a[-1] not in AWK_CORNERS + AWK_USES: AWK["no room"] += 1; assert AWK["no room"] <= 2 + N // 1000, (a, me); continue  # a text that grows fourfold with every line; for ordinary programs see room.py
             try: ref = real(t, a, names, fs, i)
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
