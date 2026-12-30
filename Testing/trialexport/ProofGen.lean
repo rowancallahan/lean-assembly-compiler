@@ -8,6 +8,7 @@ A program that computes with `Nat` / `Int`, or recurses in another way than nano
 is one word, an operation whose result does not fit runs into nano's capacity stop, and a recursive def counts down from 2^64 - 1. The proofs are then
 about `PEv` ("every value of a run below the capacity is v") instead of `Ev`; the rules have the same names, so `cap` renames them at the end.
 The normaliser idea (matchers unfolded, loops read from `eq_def`) and `toExpr` / `proveEq` are Testing/nano/expr/{lean_expr,terms_main}.lean's. -/
+import ListRules
 import ProofLemmas
 import TextCheck
 import Terms
@@ -2371,6 +2372,127 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
   return { R with calls }
 end Enums
 
+/-! ## checked mode, a program that takes a list of bytes apart or builds one (plan and rules: Testing/notes/PROOF_LISTS.md, ListRules.lean)
+nano's def has a count, a list and an index for a list that is taken apart, and one more list, the output so far, if it builds. `low.f` is nano's own function (as with enums), and
+  `low.f n x i a o = o ++ f (bytes n x i) a`      for all arguments, by induction for a loop; `cut x` for a list that stays whole.
+At the end `low.m x = m (cut x)`; `cut x = x` for the inputs of a run (`Trial.small`). -/
+namespace Lists
+def L8 : Expr := mkApp (mkConst ``List [0]) (mkConst ``UInt8)
+/-- a list is taken apart, or built with `::` or `++` -/
+def used (e : Expr) : Bool := (e.find? fun e => e.isAppOf ``List.casesOn || e.isAppOf ``List.cons || (e.isAppOf ``HAppend.hAppend && e.getAppArgs[0]! == L8)).isSome
+/-- nano's own copy loops, as functions of the user -/
+def ownDefs : List (String × Name) := [("%k", ``Trial.copy), ("%l", ``Trial.copy), ("%a", ``Trial.same), ("%j", ``Trial.same)]
+def listRules : List String := ["Trial.bytes_zero", "Trial.bytes_succ", "Trial.cut_def", "Trial.rd8", "Trial.len_cut", "Trial.len'_cut", "Trial.rd_cut", "Trial.cut_cut", "Trial.copy_id", "Trial.same_id",
+  "Trial.lit8", "Trial.app_ite", "Trial.ite_app", "put", "List.append_assoc", "List.cons_append", "List.nil_append", "List.append_nil",
+  "Trial.cut_small", "List.length_cons", "List.length_nil", "Nat.reduceAdd", "Nat.reducePow", "Nat.reduceLT"]      -- `cut [a, b] = [a, b]`
+/-- which of `k` lists that stay whole are read through `cut`: all; none (nano hands them on as they are); all but one, only one -/
+def cuts (k : Nat) : List (List Bool) :=
+  let one (b : Bool) := (List.range k).map fun i => (List.range k).map fun j => if i == j then b else !b
+  (List.replicate k true :: (if k == 0 then [] else [List.replicate k false]) ++ (if k < 2 then [] else one false ++ one true)).eraseDups
+
+/-- the arms of a `casesOn` whose value is known, projections, and applied functions -/
+partial def step (e : Expr) : Expr := Id.run do
+  let as := e.getAppArgs
+  if e.isAppOf ``Nat.casesOn && as.size ≥ 4 then
+    let k := as[1]!; let more := as.extract 4 as.size
+    if k.isConstOf ``Nat.zero then return step (mkAppN as[2]! more).headBeta
+    if k.isAppOfArity ``Nat.succ 1 then return step (mkAppN (as[3]!.beta #[k.appArg!]) more).headBeta
+  if e.isAppOf ``List.casesOn && as.size ≥ 5 then
+    let l := as[2]!; let more := as.extract 5 as.size
+    if l.isAppOfArity ``List.nil 1 then return step (mkAppN as[3]! more).headBeta
+    if l.isAppOfArity ``List.cons 3 then return step (mkAppN (as[4]!.beta #[l.appFn!.appArg!, l.appArg!]) more).headBeta
+  return e.headBeta
+
+/-- `∀ ps, low.f ps = o ++ f ..` (without `o` if the def does not build), as the theorem `low.is_f`; its name.  `cs`: which lists are read through `cut` -/
+def equalAt (cs : List Bool) (r : Rd) (calls : List String) (f n en : Name) (s : String) : M String := do
+  let some (t, x) := r.given.lookup s | throwError "nano_prove: {s}"
+  let nano := toE r x; let ci ← getConstInfo f
+  if (Compiler.getImplementedBy? (← getEnv) f).isSome || isExtern (← getEnv) f then err m!"`{s}` has `implemented_by` or `extern`: Lean runs other code than its definition"
+  let unf (e : Expr) : M Expr := Core.transform (m := M) e (post := fun e => do
+    if let some _ ← litStep e true then return .done e
+    let h := e.getAppFn
+    if let some c := h.constName? then if e.isApp && (← isMatcher c) then return .visit ((← instantiateValueLevelParams (← getConstInfo c) h.constLevels!).beta e.getAppArgs).hbeta
+    return .done (step e))
+  let (fb, q) ← match ← getUnfoldEqnFor? f (nonRec := false) with
+    | none => pure (ci.value!, none)
+    | some q => do
+      let v ← forallTelescope (← getConstInfo q).type fun xs t => do
+        let some (_, _, rhs) := t.eq? | err m!"eq_def of {f}"
+        mkLambdaFVars xs rhs
+      pure (v, some q)
+  let strip (e : Expr) : M Expr := do Core.transform (← instantiateMVars e) (post := fun e => return .done e.consumeMData)
+  let pn := r.ns ++ `nano.low ++ Name.mkSimple s!"is_{ascii s}"
+  let (st, pf) ← forallTelescope (toE r t) fun ps R => do
+    -- the user's arguments, from nano's; and the output so far
+    let ty (i : Nat) : M Expr := do if h : i < ps.size then whnfR (← inferType ps[i]) else return .bvar 0
+    let (as, i) ← forallTelescope ci.type fun xs _ => do
+      let mut as := #[]; let mut i := 0; let mut cs := cs
+      for x in xs do
+        let T ← whnfR (← inferType x)
+        if T == L8 && (← ty i).isConstOf ``Nat && (← ty (i + 1)) == L8 && (← ty (i + 2)) == U then
+          as := as.push (mkApp3 (mkConst ``Trial.bytes) ps[i]! ps[i + 1]! ps[i + 2]!); i := i + 3
+        else
+          unless T == (← ty i) do err m!"`{s}`: a parameter of type {T}: not supported together with lists"
+          as := as.push (if T == L8 && cs.headD true then mkApp (mkConst ``Trial.cut) ps[i]! else ps[i]!); i := i + 1
+          if T == L8 then cs := cs.tail
+      return (as, i)
+    let R ← whnfR R
+    let out := i + 1 == ps.size && R == L8
+    unless out || i == ps.size do err m!"`{s}`: nano's parameters are not the user's"
+    let app (a b : Expr) := mkApp6 (mkConst ``HAppend.hAppend [0, 0, 0]) L8 L8 L8 (mkApp2 (mkConst ``instHAppendOfAppend [0]) L8 (mkApp (mkConst ``List.instAppend [0]) (mkConst ``UInt8))) a b
+    let behind (qs : Array Expr) (e : Expr) := if out then app qs.back! e else e
+    let stmt (qs : Array Expr) : MetaM Expr := mkEq (mkAppN (mkConst n) qs) (behind qs (mkAppN (mkConst f) (as.map (·.replaceFVars ps qs))))
+    -- `low.f qs = nano's body = o ++ the user's body = o ++ f as`
+    let side (qs : Array Expr) (hyps : List String) : M Expr := do
+      let bs ← as.mapM fun a => do
+        let a := a.replaceFVars ps qs
+        if a.isAppOfArity ``Trial.bytes 3 then
+          let k := a.getAppArgs[0]!; let xi := #[a.getAppArgs[1]!, a.getAppArgs[2]!]
+          let l := if k.isConstOf ``Nat.zero then some (mkAppN (mkConst ``Trial.bytes_zero) xi) else if k.isAppOfArity ``Nat.succ 1 then some (mkAppN (mkConst ``Trial.bytes_succ) (#[k.appArg!] ++ xi)) else none
+          if let some h := l then return ((← instantiateMVars (← inferType h)).eq?.get!).2.2
+        return a
+      let b ← zetaReduce (← strip (← unf (← Core.betaReduce (fb.beta bs))))
+      let nb ← zetaReduce (← strip (← unf (← Core.betaReduce (nano.beta qs))))
+      let goal ← mkEq nb (behind qs b)
+      let lits := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none)
+      let j := ", ".intercalate
+      let pre := s!"(try simp only [{j (lits ++ ["↓Trial.lit_if"] ++ hyps ++ calls ++ listRules)}])"
+      let mut found := none
+      for tac in ["with_reducible rfl", "term_rules", "term_split"] do
+        if let .ok p := ← (byTac' goal s!"({pre} <;> {tac})" : MetaM _) then found := some p; break
+      let some pf := found | do
+        let w := match ← (byTac' goal s!"({pre} <;> (try term_rules))" : MetaM _) with | .error e => e | .ok _ => m!"nothing"
+        err m!"`{s}`: nano's front end reads a term that is not shown equal to Lean's (no theorem); what is left to show:\n{w}"
+      let fa := mkAppN (mkConst f) bs
+      let hf := match q with | some q => mkAppN (mkConst q) bs | none => mkApp2 (mkConst ``Eq.refl [1]) R fa
+      let hole ← withLocalDeclD `r R fun z => mkLambdaFVars #[z] (behind qs z)
+      let hf := mkApp6 (mkConst ``congrArg [1, 1]) R R fa b hole hf
+      let lo := mkAppN (mkConst n) qs
+      let e1 := mkApp6 (mkConst ``Eq.trans [1]) R lo nb (behind qs b) (mkAppN (mkConst en) qs) pf
+      return mkApp6 (mkConst ``Eq.trans [1]) R lo (behind qs b) (behind qs fa) e1 (mkApp4 (mkConst ``Eq.symm [1]) R (behind qs fa) (behind qs b) hf)
+    -- a loop, or a `match` on the count: by cases
+    let some ix := ← Enums.counter nano ps.size | do
+      if nano.getUsedConstants.contains n then err m!"`{s}`: no counter"
+      return (← mkForallFVars ps (← stmt ps), ← mkLambdaFVars ps (← side ps []))
+    let ys := ps.eraseIdxIfInBounds ix; let nat := mkConst ``Nat; let at' (k : Expr) := ps.set! ix k
+    let mo ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← mkForallFVars ys (← stmt (at' k)))
+    let hz ← mkLambdaFVars ys (← side (at' (mkConst ``Nat.zero)) [])
+    let hs ← withLocalDeclD `k nat fun k => withLocalDeclD `ih (mo.beta #[k]) fun ih => do mkLambdaFVars (#[k, ih] ++ ys) (← side (at' (mkApp (mkConst ``Nat.succ) k)) ["ih"])
+    return (← mkForallFVars ps (← stmt ps), ← mkLambdaFVars ps (mkAppN (mkConst ``Nat.rec [0]) (#[mo, hz, hs, ps[ix]!] ++ ys)))
+  Enums.thm pn st pf
+  return s!"_root_.{pn}"
+where byTac' := Enums.byTac
+def equal (r : Rd) (calls : List String) (f n en : Name) (s : String) : M String := do
+  let k ← forallTelescope (toE r (r.given.lookup s).get!.1) fun ps _ => return ps.size
+  let k ← forallTelescope (← getConstInfo f).type fun xs _ => do return min k (← xs.filterM fun x => do return (← whnfR (← inferType x)) == L8).size
+  let mut first := none
+  for cs in if s == "m" then [[true]] else cuts k do
+    let s0 ← get; let e0 ← getEnv
+    try return ← equalAt cs r calls f n en s
+    catch e => set s0; setEnv e0; first := first.orElse fun _ => some e
+  throw first.get!
+end Lists
+
 def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
   let t0 ← IO.monoMsNow
   withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do   -- prove.sh has the time limit
@@ -2403,14 +2525,15 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
       for e in ← os.get do if (← Enums.isSum ns e).isSome then enums := e :: enums
     let low (s : String) := ns ++ `nano.low ++ Name.mkSimple s
     let mut own := []; let mut meets := []
-    unless enums.isEmpty do
+    let lists := !gen && !nat && enums.isEmpty && (given.any (fun (s, _, _) => s.startsWith "%" && (Lists.ownDefs.lookup s).isSome) || mine.any fun (n, _) => (((env.find? n).get!).value?.map Lists.used).getD false)
+    unless enums.isEmpty && !lists do
       for (s, _, _) in given do
         names := (low s, s) :: names; own := (low s, ← Enums.lowDef { ns, gen, given, names } s (low s)) :: own
         match mine.filter fun (_, u) => u.getString! == s with
         | [(n, _)] => meets := (s, some n) :: meets
         | [] => meets := (s, none) :: meets
         | l => throwError "nano_prove: {l.length} Lean defs for nano's `{s}`"
-    if enums.isEmpty then for (s, _, _) in given do
+    if enums.isEmpty && !lists then for (s, _, _) in given do
       match mine.filter fun (_, u) => u.getString! == s with
       | [(n, _)] => names := (← lowDef ns n s, s) :: names
       -- a def that only nano's table has (a helper of its front end): it is its own meaning
@@ -2431,6 +2554,12 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
         match f with
         | none => R := { R with helps := s!"_root_.{(low s).appendAfter "_eq"}" :: R.helps }
         | some f => let (R', s') ← ((Enums.equal rd R f (low s) ((low s).appendAfter "_eq") s).run rd).run { s0 with auxN := s0.auxN }; R := R'; s0 := s'
+    if lists then
+      let mut calls := []; let mut s0 : St := {}
+      for (s, f) in meets.reverse do
+        match f.orElse fun _ => Lists.ownDefs.lookup s with
+        | none => calls := s!"_root_.{(low s).appendAfter "_eq"}" :: calls
+        | some f => let (c, s') ← ((Lists.equal rd calls f (low s) ((low s).appendAfter "_eq") s).run rd).run { s0 with auxN := s0.auxN }; calls := c :: calls; s0 := s'
     let once (rd : Rd) (n0 : Nat) := (((if gen then need m else for (s, _, _) in given do
       for (n, s') in names do if s' == s then need n) : M Unit).run rd).run { auxN := n0 }
     let table (st : St) := libRows st.libs ++ st.outs.toList.map fun d => (d.name, d.ty.x, d.val.x)
@@ -2493,6 +2622,8 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
           #["nmul", "iabs", "ipos", "imin", "iadd", "isub", "imul", "idiv", "imod", "itonat"].map fun n => hl ("nano_" ++ n)))
     for d in st.outs do for (n, t, p) in d.decls do addThm n t p
     let mE := mkConst m
+    -- with lists the program is shown to compute `m` of the input as nano reads it, `cut`
+    let mcE := if lists then .lam `x L8 (mkApp mE (mkApp (mkConst ``Trial.cut) (.bvar 0))) .default else mE
     let evM ← withLocalDeclD `input L8 fun s => do
       let v := mkApp (mkConst ``ExprSpec.V.l) s
       let env := listE vT [v]
@@ -2500,8 +2631,11 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
       let P := P rd
       let pf := mkAppN (mkConst (nn ++ `ev_m)) #[env, listE xT [b0], s,
         mkAppN (mkConst ``ExprSpec.EvL.cons) #[P, env, b0, listE xT [], v, listE vT [], bvP rd env 0 v, mkApp2 (mkConst ``ExprSpec.EvL.nil) P env]]
-      let st := mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) (mkApp mE s))
-      let pf ← if enums.isEmpty then pure pf else do
+      let st := mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) (mcE.beta #[s]))
+      let pf ← if lists then do
+          let f ← withLocalDeclD `o L8 fun o => do mkLambdaFVars #[o] (mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) o))
+          mkEqMP (← mkCongrArg f (mkApp (mkConst (ns ++ `nano.low.is_m)) s)) pf
+        else if enums.isEmpty then pure pf else do
         let f ← withLocalDeclD `o L8 fun o => do mkLambdaFVars #[o] (mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) o))
         mkEqMP (← mkCongrArg f (← mkEqSymm (mkApp (mkConst (ns ++ `nano.low.is_m)) s))) pf
       return (← mkForallFVars #[s] st, ← mkLambdaFVars #[s] pf)
@@ -2515,12 +2649,13 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
     let errT := mkConst ``String
     let readT ← mkEq (mkApp (mkConst ``ExprSpec.emitXs) srcE)
       (mkApp3 (mkConst ``Except.ok [0, 0]) errT (mkApp (mkConst ``List [0]) row) tabE)
-    let fin (h : Expr) := mkAppN (mkConst (if nat then ``NatTrial.both else ``Trial.codeComputes)) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
+    let small' (c : Name) (h : Expr) := if lists then mkApp3 (mkConst c) srcE mE h else h
+    let fin (h : Expr) := mkAppN (mkConst (if nat then ``NatTrial.both else ``Trial.codeComputes)) #[srcE, tabE, mcE, mkConst (nn ++ `computes), h] |> small' ``Trial.small
     -- NANO_TEXT=skip (the fuzzer): the check of the text is left as a hypothesis, which stays in the statement
     let reads ← if (← IO.getEnv "NANO_TEXT") == some "skip" then pure none else some <$> TextCheck.check nn bytes tabE addThm
     let small := reads.isSome
     let conclL := mkApp2 (mkConst ``Trial.CodeComputesLoaded) srcE mE
-    let finL (h : Expr) := mkAppN (mkConst (if nat then ``NatTrial.codeComputesLoaded else ``Trial.codeComputesLoaded)) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
+    let finL (h : Expr) := mkAppN (mkConst (if nat then ``NatTrial.codeComputesLoaded else ``Trial.codeComputesLoaded)) #[srcE, tabE, mcE, mkConst (nn ++ `computes), h] |> small' ``Trial.smallLoaded
     if let some h := reads then
       addThm (nn ++ `reads) readT h
       addThm (nn ++ `correct) concl (fin (mkConst (nn ++ `reads)))

@@ -102,7 +102,6 @@ Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
-Testing/trialexport/lists_proto.lean | tool | hand proofs behind the plan PROOF_LISTS.md; goes when the tool makes them
 Testing/trialexport/cases.py | tool | cases of the first prototype (cases_struct.py, cases_enum.py); pgcases.py is in the gate
 Testing/trialexport/cases_enum.py | part | programs that cases.py reads (step proofgen, through pgcases.py): a copy from keep_round1_protoenum
 Testing/trialexport/cases_struct.py | part | programs that cases.py reads (step proofgen, through pgcases.py): a copy from keep_round1_protostruct
