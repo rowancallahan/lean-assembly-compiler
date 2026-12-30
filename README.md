@@ -55,7 +55,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     code/x86.sh OUT ../nano        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
     code/base.sh OUT LEAN ../nano  # after check.sh and x86.sh: the machine code of the base: `trusted_screen`, `never_written`, `goes_on`
     code/change.sh OUT LEAN ../nano     # after check.sh and files/nano/build.sh: the machine code of files/nano/change.lean: `code_ends`, `code_strikes`
-    code/carry.sh OUT LEAN ../nano      # after change.sh: the bytes of files/process/rounds.lean and of the nano program together: `typed86`, and with the sandbox and a power cut: `saved`, `joined`, and with the base: `machine_files`; from the typed line on: `typed_machine`
+    code/carry.sh OUT LEAN ../nano      # after change.sh: the bytes of files/process/rounds.lean and of the nano program together: `typed86`, and with the sandbox and a power cut: `saved`, `joined`, and with the base: `machine_files`; from Enter on: `enter_machine`
     test/run_decoder.sh LEAN ../nano    # nano's decoder knows each instruction of files/process/rounds.lean
     test/entry.py OUT LEAN ../nano       # the start on other machines: PGE, PCID, no AVX, little memory, an NMI
     test/memory.py OUT LEAN 3 1 ../nano  # the screen with 2G, 2700M, 6G, on two boards
