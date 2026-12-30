@@ -1,7 +1,7 @@
 /- Nano/Lexer/DsTop: **the desugar stage as a whole** (`C.t10`, `DsSpec.ds`): it meets its specification (`t10_sound`), its
 output is a token buffer of the parser (`ds_tokWF`), and a text without any of the rewritten forms is unchanged (`ds_id`). -/
 import Nano.Lexer.TypTok
-import Nano.Lexer.LstTok
+import Nano.Lexer.BldTok
 import Nano.Lexer.BytSound
 import Nano.Lexer.HoleSound
 namespace DsSpec
@@ -21,12 +21,13 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   obtain ⟨p, hp, h2⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨p1, hp1, h2'⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨b', hb', h2''⟩ := Option.bind_eq_some_iff.1 h2'
+  obtain ⟨p2, hp2, h2''⟩ := Option.bind_eq_some_iff.1 h2''
   obtain ⟨b3, hb3, h2''⟩ := Option.bind_eq_some_iff.1 h2''
   unfold dsQ at h2''
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
   obtain ⟨c', hc', h3⟩ := Option.bind_eq_some_iff.1 h3
   obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
-  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (LstSpec.lst_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hp1) hb') hb3) hc) hc') hv) h4
+  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (BldSpec.bld_tokWF (LstSpec.lst_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hp1) hb') hp2) hb3) hc) hc') hv) h4
   obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
   exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 
@@ -140,10 +141,10 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLX t) (h : t10 t
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
-    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false)
+    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false) (hb : BldSpec.has 0 (ts.length + 1) ts = false ∧ BldSpec.anyBare (ts.length + 1) ts = false)
     (ha : AscSpec.noAsc AscSpec.IDN (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDK (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
     (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : first ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) : ds ts = some ts := by
-  unfold ds PropSpec.props; rw [ite_eq_left h1, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp, Option.bind_some]
+  unfold ds PropSpec.props; rw [ite_eq_left h1, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp hb, Option.bind_some]
   unfold AscSpec.dsA; simp only [ha.1, ha.2, Bool.and_self, ite_true]; rw [Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   unfold TypSpec.tyDs; rw [ite_eq_left hy, Option.bind_some]

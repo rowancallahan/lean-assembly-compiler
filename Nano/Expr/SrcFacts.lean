@@ -100,4 +100,8 @@ set_option maxRecDepth 200000 in
 /-- C's own text does not use `Option` -/
 theorem noOpt : DotSpec.hasOpt (SrcGen.W0.length + 1) SrcGen.W0 = false := by decide +kernel
 
+set_option maxRecDepth 200000 in
+/-- C's own text builds no list (`BldSpec`) -/
+theorem noBld : BldSpec.has 0 (SrcGen.W0.length + 1) SrcGen.W0 = false ∧ BldSpec.anyBare (SrcGen.W0.length + 1) SrcGen.W0 = false := by decide +kernel
+
 end SrcFacts
