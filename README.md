@@ -35,7 +35,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/wishes.py OUT ../nano           # the small examples of NANO_WISHES.md: which of them nano takes
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
-    code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree
+    code/run.sh OUT LEAN ../nano   # (leaves out what has not changed; FULL=1 for all) theorem 6, as far as it is; builds the proof tool of nano in that worktree
     code/x86.sh OUT ../nano        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
     code/base.sh OUT LEAN ../nano  # after check.sh and x86.sh: the machine code of the base: `trusted_screen`, `never_written`, `goes_on`
     test/entry.py OUT LEAN ../nano       # the start on other machines: PGE, PCID, no AVX, little memory, an NMI

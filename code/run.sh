@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # run.sh OUT LEANDIR GREEN: for each program NAME in OUT/w (made by nano/build.sh) the theorem OUT/code/NAME.lean, `code_computes`: any correct compiler gives code for this text that computes our Lean function.
 # LEANDIR: made by check.sh. GREEN: a worktree of nano at cdec48c6ded4c0fd603a08db4990624773d4cbe3, whose Testing/trialexport (nano's proof tool) is built here if it is not (13 minutes). ONLY="step cat": these programs only.
+# A program is left out if nothing that its proof is made of has changed since it was last proved here: key.py. FULL=1: all of them, for a release.
 # For step.lean, drive.lean and parse.lean the tool's check that nano reads the text as this program would need more than 15 GB; Reads.lean does it in smaller steps (6 GB and 8 minutes each).
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport
@@ -13,6 +14,7 @@ own() { lean --tstack=400000 -DmaxRecDepth=100000 -o $1.olean $1.lean > $1.log 2
 cp "$H"/{Same,Space,Grow,Keep,Reads}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum,Cmp,Du,Help,Parse}.lean "$L"/{Chains,Lengths}.lean "$D/"; cd "$D"; for f in Same Space Grow Keep Reads Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse Chains Lengths; do own $f; done; cd "$H"
 one() { set -euo pipefail; p=$1; s=$(date +%s); mkdir -p "$D/$p.d"
   case $p in list) N=Entries I=Lengths;; tree) N=Tree I=Lengths;; step|pixels|path|dir|fat|once|drive|swap|parse) N=${p^} I=Program${p^};; hex|sha256sum|cmp|du|help) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
+  k=$("$H/key.py" "$D" "$O/w/$p.lean" $I "$(git -C "$G" rev-parse HEAD)" "$H/run.sh" "$H/opt.txt" $(ls "$H/${p}_room.txt" 2> /dev/null)); if [ -z "${FULL:-}" ] && [ -s "$D/$p.d/End_$p.olean" ] && [ "$(cat "$D/$p.key" 2> /dev/null)" = "$k" ]; then echo "ok   $p: proved before, nothing has changed"; exit 0; fi; rm -f "$D/$p.key"
   if [ $p = step ] || [ $p = drive ] || [ $p = parse ]; then export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; else S= T=P; fi
   SECS=1500 "$G/prove.sh" check "$O/w/$p.lean" "$D/$p.d" > "$D/$p.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$p.log" | head -5; echo "BAD  $p"; exit 1; }
   if [ $T = Text ]; then printf 'import P_%s\nimport Reads\ntext_is_read NanoUser.nano "%s"\n' $p "$O/w/$p.lean" > "$D/$p.d/Text_$p.lean"; (cd "$D/$p.d"; LEAN_PATH=$LEAN_PATH:. lean --tstack=400000 -DmaxRecDepth=100000 -DmaxHeartbeats=0 -DElab.async=false -o Text_$p.olean Text_$p.lean) || { echo "BAD  $p: its text"; exit 1; }; fi
@@ -47,6 +49,7 @@ X
   cd "$D"; LEAN_PATH=$LEAN_PATH:$D/$p.d lean --tstack=400000 -DmaxRecDepth=100000 -o "$D/$p.d/End_$p.olean" $p.lean > "$D/$p.out" 2>&1 || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   [ ! -f "$H/${p}_room.txt" ] || grep -qx "'runs' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   grep -qx "'code_computes' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
+  echo "$k" > "$D/$p.key"
   echo "ok   $p: code computes $N.m$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$H/${p}_room.txt" ] || echo ", no list gets over the limit${E:+ if $E}") [$(($(date +%s) - s)) s]"; }
 export -f one
 echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean") parse} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
