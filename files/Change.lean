@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Files
-/-! # The library that changes files: a disk and an operation, and out come the orders, or a reason. Tested by test/crash.py. Proved: `inside` (proofs/Inside.lean). -/
+/-! # The library that changes files: a disk and an operation, and out come the orders, or a reason. Tested by test/crash.py. Proved: `safe`, `goes_on`, `settled` (proofs/Safe.lean) and `inside` (proofs/Inside.lean). -/
 namespace Files
 open Fat
 /-! ## The disk may be changed: `Sound`, computed -/

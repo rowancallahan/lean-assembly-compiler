@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Volumes
-/-! # Changing files: what a right library does. Proved of files/Change.lean so far: `inside`.
+/-! # Changing files: what a right library does. Proved of files/Change.lean so far, for all six operations: `safe`, `goes_on`, `settled`, `inside`, and of `does` the tree afterwards (proofs/Safe.lean, proofs/Inside.lean). Not yet: that an accepted operation was legal, and `reasons`.
 The library gets a range of `n` sectors, numbered from 0, and an operation. It answers with a list of orders, or with a reason and no orders. What a disk means is what our proved reader says. The plan: FILES.md. -/
 namespace Files
 abbrev Disk := Nat → List UInt8
@@ -116,7 +116,7 @@ structure Right (most wide : Nat) (L : Library) : Prop where
   /-- (2b) and one can go on from there, without a repair -/
   goes_on : ∀ n D op os D', (∀ i, (D i).length = 512) → L n D op = .ok os → Stop D os D' → Sound n D'
   /-- when it says that it is done, it is on the disk -/
-  settled : ∀ n D op os, L n D op = .ok os → ∃ t, os = t ++ [.flush]
+  settled : ∀ n D op os, (∀ i, (D i).length = 512) → L n D op = .ok os → ∃ t, os = t ++ [.flush]
   /-- (3) it writes only whole sectors of its range, and never the first -/
   inside : ∀ n D op os s b, (∀ i, (D i).length = 512) → L n D op = .ok os → .write s b ∈ os → 0 < s ∧ s < n ∧ b.length = 512
   /-- (4) it refuses only for a true reason; then there are no orders, so nothing is changed -/

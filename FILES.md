@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Changing files: the plan
-**So far: all six operations, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/change.lean`). Tested against each other. Proved of the Lean function so far: (3), every write is a whole sector of the range and never the first one (`proofs/Inside.lean`, `inside`); of the nano program nothing.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
+**So far: all six operations, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/change.lean`). Tested against each other. Proved of the Lean function, for all six operations and every disk whose sectors have 512 bytes: wherever the orders stop, with any of the writes since the last flush on the disk and others not, the reader gives the old tree or the new one (`safe`), the disk is sound and the next operation can begin (`goes_on`); after all orders it is the new tree (`done_after`); the last order is a flush (`settled`), all in `proofs/Safe.lean`; and every write is a whole sector of the range and never the first one (`inside`). Not proved yet: that an operation which was carried out was legal (the rest of `does`), and that a refusal has a true reason (`reasons`). Of the nano program and of the assembly around it nothing is proved.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
 
 **One switch.** Every operation prepares what nobody can see yet, then writes **one sector** that switches from the old tree to the new one, then cleans up. The disk stays FAT32, and its meaning is what our proved reader says.
 
@@ -53,6 +53,6 @@
 **The steps**
 1. In Lean a function that gives the orders (`Library`), and beside it the nano program, a machine that asks for sectors like `drive`. `write` first, on disk images.
 2. Tests: after every prefix, and after random subsets between two flushes, `fsck.fat`, mtools and our reader; two of three disks hostile; planted mistakes: a flush left out, the switch too early, only one table, the old chain freed first.
-3. `delete`, `rename`, `mkdir`, `rmdir`, `append`. 4. The proofs: `inside`, `safe`, then the others; then that the nano program gives the same orders. 5. `cp mv rm mkdir touch`.
+3. `delete`, `rename`, `mkdir`, `rmdir`, `append`. 4. The proofs: `inside`, `safe`, `goes_on` (done), then the others; then that the nano program gives the same orders. 5. `cp mv rm mkdir touch`.
 
 **Decided:** no clock, so a new file is dated 1980-01-01 and a changed one keeps its date. The mark "read only" is ignored for now. Long names are not made; that of a changed file stays. The tree of the specification has short names and contents. A new name could take over a long name that a hostile disk left in front of a free place; another place is taken, if there is one.
