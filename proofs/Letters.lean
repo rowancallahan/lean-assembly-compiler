@@ -544,17 +544,45 @@ theorem gives {s : State} {k : Rights} {o : List UInt8} (kr : k.read.length ≤ 
   have n1 : (l8 t.next 512).toNat ≤ 8 := by rw [l8_look t.next 512 (by decide)]; exact t2.1
   have n2 : (l8 t.next 520).toNat ≤ 8 := by rw [l8_look t.next 520 (by decide)]; exact t2.2
   exact (table_look t.next 512 520 528 656 rfl rfl rfl (by decide) n1 n2).1.trans (t1.symm.trans tb)
-theorem m_6 (h : (g x 4).toNat = 6) : m x = rights 17 x 512 0 0 [] := by
-  have e : g x 4 = 6 := UInt64.toNat_inj.1 h
-  unfold m; dsimp only; rw [e]; rfl
+theorem ite_h {c : Prop} [Decidable c] {a b z : List UInt8} {R : List UInt8 → Prop} (h : c → R a → a = z) (k : ¬ c → R b → b = z) : R (if c then a else b) → (if c then a else b) = z := by
+  split
+  · rename_i e; exact h e
+  · rename_i e; exact k e
+theorem m_6 {s t : State} (h : (g s.next 4).toNat = 6) (r : Round s t) : m s.next = rights 17 s.next 512 0 0 [] := by
+  have e : g s.next 4 = 6 := UInt64.toNat_inj.1 h
+  have w : m s.next = again s.next [] := by unfold m; dsimp only; rw [e, if_neg (show ¬ ((6 : UInt64) == 8) = true by decide), if_neg (show ¬ ((6 : UInt64) == 11) = true by decide), if_neg (show ¬ ((6 : UInt64) == 12) = true by decide), if_neg (show ¬ ((6 : UInt64) == 10) = true by decide), if_neg (show ¬ ((6 : UInt64) == 3) = true by decide), if_neg (show ¬ ((6 : UInt64) == 4) = true by decide), if_pos (show ((6 : UInt64) == 6) = true by decide)]
+  unfold Round at r; rw [w] at r ⊢; revert r; delta again
+  refine ite_h (R := fun l => Exec l s t) (fun _ _ => rfl) fun _ r => (halt_a (R := fun _ => False) (after_nil (s := s) (Q := fun _ => True) trivial) t r).elim
+theorem alike_ok (x : List UInt8) (n : Nat) : ∀ (a b : UInt64), alike n x a b = 1 → ∀ (i : Nat), i < n → l8 x (a + 8 * UInt64.ofNat i) = l8 x (b + 8 * UInt64.ofNat i) := by
+  induction n with
+  | zero => intro a b _ i hi; omega
+  | succ n ih =>
+    intro a b h i hi; unfold alike at h; split at h
+    · rename_i e; cases i with
+      | zero => simpa using e
+      | succ i =>
+        have w := ih _ _ h i (by omega)
+        have r : ∀ (c : UInt64), c + 8 + 8 * UInt64.ofNat i = c + 8 * UInt64.ofNat (i + 1) := fun c => by rw [UInt64.ofNat_add, UInt64.mul_add, UInt64.add_assoc, UInt64.add_comm 8]; rfl
+        rwa [r, r] at w
+    · exact absurd h (by decide)
+/-- **the second look**: no command begins (state 6 goes on) unless the block 0 that has just been read (at 768) has our mark, partition 1 ends where it ended at the start, and in block 1 (at 1280) stand the same limits, 272 bytes, as at the start (at 1792) -/
+theorem looked_again {s t : State} (h : (g s.next 4).toNat = 6) (r : Round s t) : (l8 s.next 768 = 0x20584F42444E4153) ∧ (l4 s.next 776 = 0x4B534944) ∧ (l4 s.next 1222 + l4 s.next 1226 = g s.next 23) ∧ (l8 s.next 1280 = 0x20584F42444E4153) ∧ (l8 s.next 1288 = 0x5354494D494C) ∧
+    (∀ (i : Nat), i < 34 → l8 s.next (1296 + 8 * UInt64.ofNat i) = l8 s.next (1792 + 8 * UInt64.ofNat i)) := by
+  unfold Round at r
+  have e : g s.next 4 = 6 := UInt64.toNat_inj.1 h
+  have w' : m s.next = again s.next [] := by unfold m; dsimp only; rw [e, if_neg (show ¬ ((6 : UInt64) == 8) = true by decide), if_neg (show ¬ ((6 : UInt64) == 11) = true by decide), if_neg (show ¬ ((6 : UInt64) == 12) = true by decide), if_neg (show ¬ ((6 : UInt64) == 10) = true by decide), if_neg (show ¬ ((6 : UInt64) == 3) = true by decide), if_neg (show ¬ ((6 : UInt64) == 4) = true by decide), if_pos (show ((6 : UInt64) == 6) = true by decide)]
+  rw [w'] at r; unfold again at r; split at r
+  · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c; obtain ⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩ := c
+    exact ⟨c1, c2, c3, c4, c5, alike_ok _ _ _ _ c6⟩
+  · exact (halt_a (R := fun _ => False) (after_nil (s := s) (Q := fun _ => True) trivial) t r).elim
 /-- **The letters.** In the round in which `sys` reads the typed line (state 6), the words `ws` lie in its input from 512 on, and the partition table of the disk from 768 on (`layIn`). What comes out is what spec/Typing.lean says that these words mean: the sentence about `r:` and `w:`; or the sentence about names; or the next round is the one in which the rights are given (state 17, where `machine_typed` begins), and they are exactly `k`: no block more, and none less. `big`: the disk has fewer than 2^64 blocks -/
-theorem line_means {s : State} {ws : List (List UInt8)} {r : List UInt8} (big : (g x 10).toNat + 1 < 18446744073709551616) (f : (g x 4).toNat = 6) (h : Here x 512 (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) :
+theorem line_means {s : State} {ws : List (List UInt8)} {r : List UInt8} (big : (g x 10).toNat + 1 < 18446744073709551616) (f : m x = rights 17 x 512 0 0 []) (h : Here x 512 (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) :
     match Sandbox.meaning (layIn x) ws with
     | .badRight => ∃ (o : List UInt8), m x = bad x 3 o
     | .badName => ∃ (o : List UInt8), m x = bad x 6 o
     | .runs k _ _ => After (m x) s (fun t => (phase t = 17) ∧ (typed t.next = k)) := by
   have R := rights_ok big (s := s) 17 ws ⟨[], []⟩ 512 [] h hw (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
-  rw [show rights 17 x 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m x from (m_6 f).symm] at R
+  rw [show rights 17 x 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m x from f.symm] at R
   unfold Sandbox.meaning; cases e : Sandbox.rights (layIn x) ws ⟨[], []⟩ with
   | none => rw [e] at R; exact R
   | some q =>

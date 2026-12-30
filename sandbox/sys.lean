@@ -119,7 +119,14 @@ def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 
       let q := pk x (a + 8) z (pk x a (begins x (p + 2) e) o);
       if rd x p == 114 then rights n x (e + 1) (r + 1) w q else rights n x (e + 1) r (w + 1) q
     else name x p (pk x (nEW x + 8) w (pk x (nEW x) r o))
-def line (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 1 == 0 || 256 < g x 1 then halt x o else nxt x 6 (wRD x) 768 (load x 0 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o)))))
+def line (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 1 == 0 || 256 < g x 1 then halt x o else nxt x 6 (wRD x) 1552 (load x 0 (cp x (lIM x) (bLK x + 1024) 272 (cp x (bLK x) (bLK x + 512) 512 (load x 1 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o))))))))
+-- n times 8 bytes are the same at a and at b
+def alike : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, a, b => 1
+  | n + 1, x, a, b => if l8 x a == l8 x b then alike n x (a + 8) (b + 8) else 0
+-- a command begins: is it still our disk? Somebody may have put in another USB stick. At 768 its block 0, at 1280 its block 1, both read just now, at 1792 the limits as they were at the start: the mark, the end of partition 1 and the limits must be the same, or the machine stops
+def again (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  if l8 x 768 == 0x20584F42444E4153 && l4 x 776 == 0x4B534944 && l4 x 1222 + l4 x 1226 == g x 23 && l8 x 1280 == 0x20584F42444E4153 && l8 x 1288 == 0x5354494D494C && alike 34 x 1296 1792 == 1 then rights 17 x 512 0 0 o else halt x o
 /- ---- a process -/
 -- process i goes on; afterwards we see its registers (from 512 on) and its rights (from 704 on)
 def go (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := nxt x 8 (pRC x i + 832) 464 (rcd x 9 (pRC x i) (tAB x i) 0 o)
@@ -272,6 +279,6 @@ def mark (x : List UInt8) (o : List UInt8) : List UInt8 :=
 def m (x : List UInt8) : List UInt8 :=
   let f := g x 4;
   if f == 8 then left x [] else if f == 11 then resume x [] else if f == 12 then (if g x 2 == 3 then quit x 9 [] else asks x []) else if f == 10 then child x [] else
-  if f == 3 then key x [] else if f == 4 then line x [] else if f == 6 then rights 17 x 512 0 0 [] else if f == 5 then fat x [] else if f == 7 then more x [] else if f == 9 then program x [] else
+  if f == 3 then key x [] else if f == 4 then line x [] else if f == 6 then again x [] else if f == 5 then fat x [] else if f == 7 then more x [] else if f == 9 then program x [] else
   if f == 0 then nxt x 15 0 0 (cp x (iNF x) (cEL x + 40) 32 []) else if f == 15 then tables x 0 [] else if f == 1 then made x [] else if f == 2 then gates x [] else
   if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else if f == 18 then limits x [] else if f == 17 then grant x [] else if f == 19 then settled x [] else halt x []

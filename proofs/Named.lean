@@ -155,7 +155,7 @@ theorem typed_named {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phas
   refine ⟨T.1, T.2, ?_⟩
   have g13 : (g u.next 13).toNat = _ := (cell Gu 13 (by decide)).trans h13
   have R := rights_ok (x := u.next) (by rw [g10]; exact big) (s := u) 17 _ ⟨[], []⟩ 512 [] here pl (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
-  rw [show rights 17 u.next 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m u.next from (m_6 f6).symm] at R
+  rw [show rights 17 u.next 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m u.next from (m_6 f6 r3).symm] at R
   rw [← same] at e; unfold Sandbox.meaning at e
   cases er : Sandbox.rights (layIn u.next) (Sandbox.words (lineOf s) []) ⟨[], []⟩ with
   | none => rw [er] at e; exact absurd e (by simp)

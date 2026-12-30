@@ -70,6 +70,7 @@ theorem rights_n (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), More W o →
                  · repeat' split
                    all_goals first | with_reducible exact bad_n h | with_reducible exact ih _ _ _ _ (pk_n (pk_n h))
                  · exact name_n (pk_n (pk_n h))
+theorem again_n (h : More W o) : Shut W (again x o) := by unfold again; split; exact rights_n _ _ _ _ _ h; exact halt_n h
 theorem fat_n (h : More W o) : Shut W (fat x o) := by unfold fat; dsimp only; shut <;> neat
 theorem more_n (h : More W o) : Shut W (more x o) := by unfold more; dsimp only; shut <;> neat
 theorem grant_n (h : More W o) : Shut W (grant x o) := by unfold grant; shut <;> neat
@@ -141,7 +142,7 @@ theorem m_shut (x : List UInt8) : Shut (goes (g x 4).toNat) (m x) := by
   have w : ∀ (f : UInt64), goes f.toNat → (g x 4 == f) = true → goes (g x 4).toNat := fun f q e => by rw [beq_iff_eq.1 e]; exact q
   unfold m; dsimp only
   refine ite_n (fun e => left_n (w 8 (by unfold goes; decide) e) h) (ite_n (fun e => resume_n (w 11 (by unfold goes; decide) e) h) (ite_n (fun e => ite_n (fun _ => quit_n h) (asks_n (w 12 (by unfold goes; decide) e) h)) (ite_n (fun e => child_n (w 10 (by unfold goes; decide) e) h) ?_)))
-  refine ite_n (fun _ => key_n h) (ite_n (fun _ => line_n h) (ite_n (fun _ => rights_n _ _ _ _ _ h) (ite_n (fun _ => fat_n h) (ite_n (fun _ => more_n h) (ite_n (fun e => program_n (w 9 (by unfold goes; decide) e) h) ?_)))))
+  refine ite_n (fun _ => key_n h) (ite_n (fun _ => line_n h) (ite_n (fun _ => again_n h) (ite_n (fun _ => fat_n h) (ite_n (fun _ => more_n h) (ite_n (fun e => program_n (w 9 (by unfold goes; decide) e) h) ?_)))))
   exact ite_n (fun _ => nxt_n (cp_n h)) (ite_n (fun _ => tables_n h) (ite_n (fun _ => made_n h) (ite_n (fun _ => gates_n h) (ite_n (fun _ => dev_n h) (ite_n (fun _ => mark_n h) (ite_n (fun _ => disk_n h) (ite_n (fun _ => limits_n h) (ite_n (fun _ => grant_n h) (ite_n (fun _ => settled_n h) (halt_n h))))))))))
 /-! ## Record 9 finds the page tables -/
 section
