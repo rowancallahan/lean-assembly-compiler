@@ -60,7 +60,7 @@ def base(per, kb, copies=2):
     return bytearray(BASES[per, kb, copies])
 def name(R): return "".join(R.choice("ABCDEFGH123_-") for _ in range(R.randrange(1, 9))) + R.choice(["", ".T", ".TXT", ".BIN"])
 def raw(s): a, _, b = s.partition("."); return a.encode().ljust(8) + b.encode().ljust(3)
-ODD = lambda a: not re.fullmatch(rb"[!-~]{1,8} *", a[:8]) or not re.fullmatch(rb"[!-~]* *", a[8:]) or re.search(rb"[a-z.\\]", a)      # it cannot be typed
+ODD = lambda a: not re.fullmatch(rb"[!-~]{1,8} *", a[:8]) or not re.fullmatch(rb"[!-~]* *", a[8:]) or re.search(rb"[a-z\"*+,./:;<=>?\[\\\]|]", a)      # not a name for the library
 def typed(p): return "/".join("=" + a.hex() for a in p) if any(ODD(a) or b"/" in a for a in p) else "/".join((a[:8].rstrip() + (b"." + a[8:].rstrip() if a[8:].rstrip() else b"")).decode() for a in p)
 class Make:      # an ordinary disk with a random tree, clusters in any order
     def __init__(m, R, wild=False):
@@ -198,7 +198,7 @@ def session(server, other, proc, seed, T, say):
         p = R.choice(files) if files and R.random() < .5 else R.choice(dirs) + (raw(R.choice(["NEW.TXT", name(R)])),); p = R.choice(twins) + (() if R.random() < .5 else (raw("NEW.TXT"),)) if twins and R.random() < .8 else p; p = hint + (raw("NEW.TXT"),) if hint in dirs else p; p = p if R.random() < .95 else p + (raw("X"),); op = R.choice(OPS); kind = {"rmdir": None, "delete": b"", "append": b""}
         if op in kind and R.random() < .8: p = R.choice([a for a in files if type(f.tree[a]) is type(kind[op]) and (op != "rmdir" or not f.inside[a] or R.random() < .1)] or [p])
         if op == "rename" and files and R.random() < .8: p = R.choice(files)
-        if R.random() < .03: k = R.randrange(11); p = p[:-1] + (p[-1][:k] + R.choice([b".", b"\\", b"a", b"z", b" ", b"{", b"`", b"~", b"!", b"\x7f", b"\x80", b"\0"]) + p[-1][k + 1:],)
+        if R.random() < .08: k = R.randrange(11); p = p[:-1] + (p[-1][:k] + bytes([R.choice(b"\"*+,./:;<=>?[\\]|" + b"az {`~!\x7f\x80\0)-9@Z^#")]) + p[-1][k + 1:],)
         q = p[:-1] + (R.choice([raw("NEW.TXT"), raw(name(R)), R.choice(files or [p])[-1], R.choice(twins or [p])[-1], p[-1]]),); q = q if R.random() < .97 else q + q; q = q if R.random() < .9 else R.choice([a for a in dirs if len(a) == len(q) - 1] or [q[:-1]]) + q[-1:]; q = q if R.random() < .97 else q[:-1] + (b"A.B     TXT",)
         data = R.randbytes(R.choice([0, 1, 512, 513, 4096, R.randrange(3000), R.randrange(20000)]))
         if proc and data: data = data.replace(b"\0", b"0")[:-1] + b"\n"      # it is typed: one long word

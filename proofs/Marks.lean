@@ -46,7 +46,7 @@ theorem piece_unlisted {e : List UInt8} (h : Dir.piece e = true) : Dir.listed e 
     have : x &&& 8 = (x &&& 63) &&& 8 := by rw [UInt8.and_assoc]; rfl
     rw [this, h] at z; exact absurd z (by decide)
   unfold Dir.piece at h; unfold Dir.listed; simp only [decide_eq_true_eq] at h; simp only [decide_eq_false_iff_not]; exact fun g => key _ h g.2
-/-! ## A name that can be typed -/
+/-! ## A fine name -/
 theorem fine_first {a : Name} (h : fineB a = true) : a.getD 0 0 ≠ 0 ∧ a.getD 0 0 ≠ 0xE5 := by
   match a, h with
   | [], h => revert h; decide
@@ -58,7 +58,7 @@ theorem fine_first {a : Name} (h : fineB a = true) : a.getD 0 0 ≠ 0 ∧ a.getD
       · exact ⟨[], by simp [h1]⟩
       · exact ⟨_, by rw [List.reverse_append]; rfl⟩
     obtain ⟨r, hr⟩ := this; rw [hr] at h2; simp at h2; rw [List.getD_cons_zero]
-    constructor <;> rintro rfl <;> simp at h2
+    constructor <;> rintro rfl <;> exact absurd h2.1 (by decide)
 /-- the entry gets a new name -/
 theorem named_kind {e : List UInt8} (h : e.length = 32) {b : Name} (f : fineB b = true) : live (patch e 0 b) = true ∧ (Dir.listed e = true → Dir.listed (patch e 0 b) = true) ∧ (isDir (patch e 0 b) ↔ isDir e) ∧ (patch e 0 b).take 11 = b ∧
     cluster (patch e 0 b) = cluster e ∧ le (patch e 0 b) 28 4 = le e 28 4 := by

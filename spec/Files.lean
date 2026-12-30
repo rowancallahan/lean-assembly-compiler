@@ -33,9 +33,10 @@ def Op.after (t : Tree) : Op → Tree
   | delete p | rmdir p => put t p none
   | mkdir p => put t p (some .dir)
   | rename p q => fun r => if q <+: r then t (p ++ r.drop q.length) else if p <+: r then none else t r
-/-- a letter for a new name: visible, no small one, no `.` and no `\` -/
-def letter (b : UInt8) : Prop := 32 < b ∧ b < 127 ∧ b ≠ 92 ∧ b ≠ 46 ∧ ¬(97 ≤ b ∧ b ≤ 122)
-/-- A name that the library works with: such letters, spaces only at the end of its 8 or its 3 bytes. Each can be typed (`fine_typed` in proofs/Typable.lean), but not each that can be typed is one: with a mark, `\xe5`, one can type bytes that mean something else at the beginning of an entry, 0xE5 a deleted one, 0 the end of the directory. -/
+/-- a letter that FAT allows in a short name: visible, no small one, and none of these 16 -/
+def letter (b : UInt8) : Prop := 32 < b ∧ b < 127 ∧ ¬(97 ≤ b ∧ b ≤ 122) ∧ b ∉ txt "\"*+,./:;<=>?[\\]|"
+instance (b : UInt8) : Decidable (letter b) := inferInstanceAs (Decidable (_ ∧ _))
+/-- A name that the library works with: such letters, spaces only at the end of its 8 or its 3 bytes. Each can be typed (`fine_typed` in proofs/Typable.lean), but not each that can be typed is one: with a mark, `\xe5`, one can type bytes that mean something else at the beginning of an entry, 0xE5 a deleted one, 0 the end of the directory; or `\x2f`, a `/` inside of a name, which other systems call damaged. -/
 def fine (a : Name) : Prop := a.length = 11 ∧ (a.take 8).head? ≠ some 32 ∧ (∀ b ∈ Dir.trim (a.take 8), letter b) ∧ ∀ b ∈ Dir.trim (a.drop 8), letter b
 /-- a fine last name, in a directory that is there -/
 def place (t : Tree) (p : Path) : Prop := p ≠ [] ∧ t p.dropLast = some .dir ∧ ∀ a ∈ p, fine a

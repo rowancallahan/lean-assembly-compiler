@@ -197,13 +197,16 @@ def left : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
 def lefts : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
   | 0, x, i, z, b => b
   | n + 1, x, i, z, b => if i < g x 15 && bget b 13 == 0 && bget b 56 == 0 then lefts n x (i + 1) z (left 4096 x (ans x + i * z) (ans x + i * z + z) b) else b
--- the letters of a name: visible, no small ones, no . and \ ; spaces only at the end. w: one was there
+-- 1 if FAT allows this byte in a short name: visible, no small letter, none of " * + , . / : ; < = > ? [ \ ] |
+def ltr (a : UInt64) : UInt64 :=
+  if a ≤ 32 || 126 < a || a == 34 || (42 ≤ a && a ≤ 44) || a == 46 || a == 47 || (58 ≤ a && a ≤ 63) || (91 ≤ a && a ≤ 93) || (97 ≤ a && a ≤ 122) || a == 124 then 0 else 1
+-- the letters of a name; spaces only at the end. w: one was there
 def good : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, p, w => 1
   | n + 1, x, p, w =>
     let a := rd x p;
     if a == 32 then good n x (p + 1) 1 else
-    if w == 1 then 0 else if 32 < a && a < 127 && a != 92 && a != 46 && (a < 97 || 122 < a) then good n x (p + 1) 0 else 0
+    if w == 1 then 0 else if ltr a == 1 then good n x (p + 1) 0 else 0
 def fine : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, p, e => 1
   | n + 1, x, p, e => if p < e then (if rd x p == 32 then 0 else if good 8 x p 0 == 1 && good 3 x (p + 8) 0 == 1 then fine n x (p + 11) e else 0) else 1

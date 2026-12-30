@@ -86,14 +86,15 @@ def ide(T):      # a disk in the old IDE mode: the sandbox answers 2 to each wri
         assert m.do("r:3 cat A.TXT") == "first\n" * 200
     finally: m.stop()
     assert open(img, "rb").read() == b; return "ok   the old IDE mode: nothing is written, and the user reads why"
-def odd(T):      # a name with a byte that is typed as a mark: it is read, and never changed
+def odd(T):      # names that the library does not work with: such a file is read, and never changed
     img = T + "/odd"; w = T + "/oddw"; open(w, "wb").write(crash.base(1, COUNT // 2)); sh("mcopy", "-i", w, "-", "::MQLLER.TXT", input=b"beer\n"); b = open(w, "rb").read(); assert b.count(b"MQLLER  TXT") == 1; b = b.replace(b"MQLLER  TXT", b"M\x9aLLER  TXT")
+    sh("mcopy", "-i", w, "-", "::PQQ.TXT", input=b"plus\n"); b = open(w, "rb").read().replace(b"MQLLER  TXT", b"M\x9aLLER  TXT"); assert b.count(b"PQQ     TXT") == 1; b = b.replace(b"PQQ     TXT", b"P+Q     TXT")
     shutil.copy(T + "/disk", img); put(img, b); m = Machine(img); no = "nothing changed: no such file or directory, or not possible with it\nstatus 1\n"
     try:
-        m.until("$ "); assert m.do("r:3 ls") == "5 M\\\\x9aLLER.TXT\n" and m.do("r:3 cat M\\x9aLLER.TXT") == "beer\n"      # the screen of the sandbox shows each \\ twice
-        for c in "save M\\x9aLLER.TXT x", "add M\\x9aLLER.TXT x", "rm M\\x9aLLER.TXT", "mv M\\x9aLLER.TXT A.TXT", "save \\xe5 x", "mkdir \\x00": got = m.do(HERE + c); assert got == no, (c, got)
+        m.until("$ "); assert m.do("r:3 ls") == "5 M\\\\x9aLLER.TXT\n5 P+Q.TXT\n" and m.do("r:3 cat P+Q.TXT") == "plus\n" and m.do("r:3 cat M\\x9aLLER.TXT") == "beer\n"      # the screen of the sandbox shows each \\ twice
+        for c in "save M\\x9aLLER.TXT x", "add M\\x9aLLER.TXT x", "rm M\\x9aLLER.TXT", "mv M\\x9aLLER.TXT A.TXT", "save \\xe5 x", "mkdir \\x00", "save a\\x2fb text", "save a\\x3ab text", "save a+b text", "mkdir a[b", "rm P+Q.TXT", "save SUB+X/a text": got = m.do(HERE + c); assert got == no, (c, got)
     finally: m.stop()
-    assert get(img) == b; return "ok   a name with a mark: it is read, and each change is refused; nothing is written"
+    assert get(img) == b; return "ok   names with a mark or a letter that FAT forbids: such a file is read, and each change is refused; nothing is written"
 def entries(log):      # the log of blklogwrites, as Linux's dm-log-writes has it
     b = open(log, "rb").read(); magic, version, n, z = struct.unpack_from("<QQQI", b); assert magic == 0x6A736677736872 and version == 1 and z == 512; at = z; l = []
     for _ in range(n):

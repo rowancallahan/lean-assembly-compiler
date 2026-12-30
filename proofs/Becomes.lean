@@ -20,7 +20,7 @@ theorem trim_all {t : Text} : t = Dir.trim t ++ List.replicate (t.length - (Dir.
   rw [List.length_reverse]; exact h
 /-! ## `fineB` computes `fine` -/
 theorem fineB_iff {a : Name} : fineB a = true ↔ a.length = 11 ∧ (a.take 8).head? ≠ some 32 ∧ (∀ b ∈ Dir.trim (a.take 8), letter b) ∧ ∀ b ∈ Dir.trim (a.drop 8), letter b := by
-  unfold fineB letter; simp only [Bool.decide_and, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+  unfold fineB; simp only [Bool.decide_and, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
 theorem fine_iff {a : Name} : fine a ↔ fineB a = true := fineB_iff.symm
 /-! ## What was accepted was legal -/
 section

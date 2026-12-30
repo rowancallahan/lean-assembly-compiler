@@ -4,8 +4,11 @@ import NanoTree
 namespace Files
 open Fat (At le Vol ok first vol isDir cluster)
 variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List UInt8}
-/-! ## A name that can be typed -/
-def okc (b : UInt8) : Bool := decide (32 < b ∧ b < 127 ∧ b ≠ 92 ∧ b ≠ 46 ∧ ¬(97 ≤ b ∧ b ≤ 122))
+/-! ## The letters of a name -/
+def okc (b : UInt8) : Bool := decide (letter b)
+theorem ltr_eq (b : UInt8) : (Change.ltr b.toUInt64 == 1) = okc b := by
+  have key : (List.range 256).all (fun n => (Change.ltr (UInt8.ofNat n).toUInt64 == 1) == okc (UInt8.ofNat n)) = true := by decide +kernel
+  have := List.all_eq_true.1 key b.toNat (List.mem_range.2 b.toNat_lt); rw [UInt8.ofNat_toNat] at this; exact eq_of_beq this
 def goodL : List UInt8 → Bool → Bool
   | [], _ => true
   | a :: l, w => if a = 32 then goodL l true else !w && okc a && goodL l false
@@ -51,9 +54,7 @@ theorem good_eq (hx : x.length < 2 ^ 42) (m : Nat) : ∀ (p w : UInt64) (l : Lis
     · simp only [e, decide_false, Bool.false_eq_true, if_false]
       rcases hw with rfl | rfl
       · have i := ih (p + 1) 0 l (by omega) s (.inl rfl)
-        have o : (((32 : UInt8).toUInt64 < c.toUInt64 && c.toUInt64 < 127 && c.toUInt64 != 92 && c.toUInt64 != 46 && (c.toUInt64 < 97 || 122 < c.toUInt64)) : Bool) = okc c := by
-          unfold okc; rw [Bool.eq_iff_iff]
-          simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq, u64_nat, UInt64.lt_iff_toNat_lt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le, ← UInt8.toNat_inj, UInt8.toNat_toUInt64, UInt8.reduceToNat, UInt64.reduceToNat]; omega
+        have o := ltr_eq c
         rw [if_neg (by decide), show ((0 : UInt64) == 1) = false from rfl, Bool.not_false, Bool.true_and, o]
         cases okc c
         · simp

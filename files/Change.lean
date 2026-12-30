@@ -44,7 +44,7 @@ def carry (D : Disk) (g : Writes) : Disk := done D (g.map fun (s, b) => .write s
 /-! ## Directories -/
 def fineB (a : Name) : Bool :=
   let x := a.take 8; let y := a.drop 8
-  let ok (t : List UInt8) := (Dir.trim t).all fun b => 32 < b ∧ b < 127 ∧ b ≠ 92 ∧ b ≠ 46 ∧ ¬(97 ≤ b ∧ b ≤ 122)
+  let ok (t : List UInt8) := (Dir.trim t).all fun b => letter b
   a.length = 11 ∧ x.head? ≠ some 32 ∧ ok x ∧ ok y
 /-- the directory at a path: its cluster -/
 def go (D : Disk) (V : Vol) : Path → Nat → Except Reason Nat
@@ -180,7 +180,7 @@ def early : Op → Option Reason
   | .write _ data => if most < data.length then some .tooLong else none
   | .rename p q => if p.dropLast ≠ q.dropLast ∨ p = [] ∨ q = [] then some .illegal else none
   | _ => none
-/-- the new name of `rename` can be typed -/
+/-- the new name of `rename` is a fine one -/
 def Op.typed : Op → Bool | .rename _ q => q.all fineB | _ => true
 /-- **The library.** The whole tree is looked at before each operation: somebody may have changed the disk since the last one. -/
 def change (n : Nat) (D : Disk) (op : Op) : Except Reason (List Order) :=
