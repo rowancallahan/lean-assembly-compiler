@@ -3,6 +3,7 @@
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); R = os.environ.get("SRC", os.path.abspath(H + "/../../..")); W = os.path.abspath(sys.argv[1])
+# not in the list, because a later check refuses the same programs: both clauses of one kind (the parser), the first instead of the last group `( x : List UInt8 )` (x behind it)
 P = {  # name: (old, new)
  "index": ("[6] ++ I ++ [10] ++ ONE ++ [7]", "[6] ++ I ++ [10] ++ ZERO ++ [7]"),
  "start": ("[7] ++ a ++ ZERO", "[7] ++ a ++ ONE"),
@@ -11,12 +12,10 @@ P = {  # name: (old, new)
  "t hidden": ("else if hid x ts = true ∨ hid b ts = true ∨ hid t ts = true then none", "else if hid x ts = true ∨ hid b ts = true then none"),
  "x hidden": ("else if hid x ts = true ∨ hid b ts = true ∨ hid t ts = true then none", "else if hid b ts = true ∨ hid t ts = true then none"),
  "dots": ("((ts.drop (x.length - 1)).head? == some 0 || (ts.drop x.length).head? == some 46)", "(ts.drop (x.length - 1)).head? == some 0"),
- "two arms": ("if z1 = z2 then none else", "if z1 = true ∧ z2 = true then none else"),
  "same name": ("(b ≠ t ∨ b = WILD)", "(b ≠ [] ∨ b = WILD)"),
  "ctors": ("!ctors.contains a && ", ""),
  "free call": ("| some j => (skip j r).bind fun e =>", "| some j => if (splitTok ((skip j r).getD [])).any (·.1.head? != some 14) then (body ds x b t k f q r).map (a ++ ·) else (skip j r).bind fun e =>"),
  "t anywhere": ("else if hid x ts = true ∨ hid b ts = true ∨ hid t ts = true then none", "else if a = t ∧ t ≠ [] then (body ds x b t k f q r).map (N ++ X ++ [6] ++ I ++ [10] ++ ONE ++ [7] ++ ·)\n      else if hid x ts = true ∨ hid b ts = true ∨ hid t ts = true then none"),
- "last group": ("(lty 7 (r.drop (x.length + 1))).isSome = true then ts else g)", "(lty 7 (r.drop (x.length + 1))).isSome = true ∧ g = [] then ts else g)"),
  "pattern names": ("(body ds x b t p.2.length (ts.length + 1) [] ts)", "(body ds x [] [] p.2.length (ts.length + 1) [] ts)"),
 }
 def one(n):

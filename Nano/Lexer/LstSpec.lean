@@ -158,8 +158,9 @@ def scr (e : W) : Option (W × W) :=
 
 /-- a def, `ts` the words after its name `nm`, `k` words behind it.  `some none`: it is no def over a list -/
 def form (ds : Defs) (nm ts : W) (k : Nat) : Option (Option (W × Nat)) :=
-  (upto 9 (ts.length + 1) ts 0).bind fun (_, e) => (upto 8 (ts.length + 1) ts 0).bind fun (_, c) => (upto 18 (ts.length + 1) c.tail 0).bind fun (_, b) =>
-  if c.head? = some 8 ∧ b.head? = some 18 ∧ e.length ≤ b.length then
+  (upto 9 (ts.length + 1) ts 0).bind fun (_, e) => (upto 8 (ts.length + 1) ts 0).bind fun (_, c) => 
+  (if c.head? = some 8 then (upto 18 (ts.length + 1) c.tail 0).map (·.2) else some []).bind fun b =>
+  if b.head? = some 18 ∧ e.length ≤ b.length then
     let p := pre (ts.length + 1) b.tail
     if isLP p.2 = true then (eqn ds nm ts c b p.1 k).map some else some none
   else match scr e with
