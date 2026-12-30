@@ -187,11 +187,13 @@ def Cmd.starOk : Cmd → Bool
   | .each _ l a => l.all ok && a.starOk
   | _ => true
 where ok (w : Word) : Bool := (w.dropWhile fun p => noStar [p]).all fun | .lit b _ => b ≠ 47 | .quote => true | _ => false
+/-- So deep may commands stand in each other, or behind each other; then the text is too long. -/
+def deep : Nat := 4000
 /-- **What the lines typed so far mean**, each ended by a newline. `tools`: the names that there are; `old`: the variables that are set already -/
 def read (tools old : List Text) (l : Text) : Res Cmd := do
   let t ← lex (l.length + 1) .plain none l
   if lines t = [] then return .blank
-  let (c, r) ← list (4 * t.length + 4) t
+  let (c, r) ← list deep t
   if r ≠ [] then said "then, else, fi, do or done without its beginning"
   let named (w : Word) : Bool := tools.any fun n => w.filterMap (fun | .quote => none | .lit b _ => some (some b) | _ => some none) = n.map some
   if ¬ c.tools.all named then said "no such tool; help lists them"

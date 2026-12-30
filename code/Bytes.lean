@@ -115,9 +115,9 @@ def num8 (b : List UInt8) : Nat := (b.getD 0 0).toNat + 2 ^ 8 * (b.getD 1 0).toN
 theorem dec_num (d n : Nat) (hd : d < 16) (pc : Int64) (rest : List UInt8) : x86Decode pc (([rex 1 0 d, (0xB8 + d % 8).toUInt8] ++ le8 n) ++ rest) = some (dW (.mov (.reg (x86R64 d)) (.imm (.int64 (Int64.ofNat (num8 (le8 n)))))) 10) := by
   have g : ∀ (c : Prop) [Decidable c] (a b r : Option X86Dec), a = r → b = r → (if c then a else b) = r := fun c _ a b r h h' => by split <;> assumption
   cases16 hd <;> exact (if_neg (by decide)).trans (g _ _ _ _ rfl rfl)
-theorem num8_le (n : Nat) (h : n < 2 ^ 63) : num8 (le8 n) = n := by
+theorem num8_le (n : Nat) (h : n < 2 ^ 64) : num8 (le8 n) = n := by
   simp [num8, Code.le8, Code.le4]; omega
-theorem i_num (s : X86KState) (d n : Nat) (hd : d < 16) (hn : n < 2 ^ 63) (hf : FetchIs s ([rex 1 0 d, (0xB8 + d % 8).toUInt8] ++ le8 n)) :
+theorem i_num (s : X86KState) (d n : Nat) (hd : d < 16) (hn : n < 2 ^ 64) (hf : FetchIs s ([rex 1 0 d, (0xB8 + d % 8).toUInt8] ++ le8 n)) :
     ∃ s', x86K.step s = some s' ∧ Same s s' 10 ∧ ∀ k < 16, rg s'.core.data k = if k = d then UInt64.ofNat n else rg s.core.data k := by
   obtain ⟨rest, hf⟩ := hf
   refine ⟨?s', ?h1, ?h2⟩
@@ -173,10 +173,10 @@ theorem one {s i l c} (h : Is s (i :: l) c) (nj : ∀ r, i ≠ .jr r) : One s i 
     simp only [fine, decide_eq_true_eq] at ok; obtain ⟨s', e, sm, r⟩ := i_shI s 5 d n (.inr rfl) ok.1 ok.2 hf
     exact .set (fun _ => rfl) ⟨s', e, h.sets hp sm q (by rw [← h.regs _ ok.1]; exact r)⟩
   | num d n =>
-    simp only [fine, decide_eq_true_eq] at ok; obtain ⟨s', e, sm, r⟩ := i_num s d n ok.1 ok.2 hf
+    simp only [fine, decide_eq_true_eq] at ok; obtain ⟨s', e, sm, r⟩ := i_num s d n ok.1 (by omega) hf
     exact .set (fun _ => rfl) ⟨s', e, h.sets hp sm q r⟩
   | adr d n =>
-    simp only [fine, decide_eq_true_eq] at ok; obtain ⟨s', e, sm, r⟩ := i_num s d (lab n) ok.1 ok.2 hf
+    simp only [fine, decide_eq_true_eq] at ok; obtain ⟨s', e, sm, r⟩ := i_num s d (lab n) ok.1 (by omega) hf
     exact .set (x := place n) (fun _ => rfl) ⟨s', e, h.sets hp sm q (by unfold place; exact r)⟩
   | lea d b n =>
     simp only [fine, decide_eq_true_eq] at ok; obtain ⟨s', e, sm, _, r⟩ := i_lea s d b n.toUInt64 ok.1 ok.2.1 hf

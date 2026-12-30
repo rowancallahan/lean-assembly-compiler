@@ -31,8 +31,8 @@ def fine (p : Nat) : Ins → Bool
   | .jcc c l => (c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5) ∧ Int64.ofNat p + 6 + imm32B (4294967296 + lab l - (p + 6)).toUInt64 = Int64.ofNat (lab l)
   | .jmp l => Int64.ofNat p + 5 + imm32B (4294967296 + lab l - (p + 5)).toUInt64 = Int64.ofNat (lab l)
   | .jr r => r < 16
-  | .num d n => d < 16 ∧ n < 2 ^ 63
-  | .adr d l => d < 16 ∧ lab l < 2 ^ 63
+  | .num d n => d < 16 ∧ n < 2 ^ 64
+  | .adr d l => d < 16 ∧ lab l < 2 ^ 64
   | _ => true
 theorem checked : ∀ x ∈ all, x.2.bytes lab x.1 = nano x.1 x.2 ∧ fine x.1 x.2 := by unfold all lab prog; decide +kernel
 /-! ## The memory -/

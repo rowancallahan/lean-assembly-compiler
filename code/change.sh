@@ -19,6 +19,7 @@ make -s -C "$O/rounds" -j4
 export LEAN_PATH=$O/rounds:$O/code:$O/code/change.d:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$MORE; cd "$O/code"
 cp "$H/Sem86.lean" .; lean -o Sem86.olean Sem86.lean
 { cat "$H/Change86.lean"; T=$(sed -n 's/^theorem \([A-Za-z0-9_]*\).*/\1/p' "$H/Change86.lean"); for t in $T; do echo "#print axioms Files.$t"; done; } > Change86.lean
-lean --tstack=400000 -DmaxRecDepth=100000 Change86.lean > Change86.out 2>&1 || { head -c 3000 Change86.out; echo "BAD  change"; exit 1; }
+lean --tstack=400000 -DmaxRecDepth=100000 -o Change86.olean Change86.lean > Change86.out 2>&1 || { head -c 3000 Change86.out; echo "BAD  change"; exit 1; }
 [ "$(grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]$" Change86.out)" = "$(grep -c '^#print' Change86.lean)" ] || { head -c 3000 Change86.out; echo "BAD  change: axioms"; exit 1; }
+lean --run "$H/../there.lean" Change86
 echo "ok   change: code_ends, code_strikes"

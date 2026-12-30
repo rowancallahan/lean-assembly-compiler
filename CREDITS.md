@@ -6,9 +6,10 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 |---|---|---|---|---|
 | `nano/pixels.lean` | nano, `Testing/programs/drivers/nano/screen.lean`, 5850fd92 | the owner of both repositories | Apache-2.0 there | made new after it: cells instead of a text, bars, two colours that are fixed |
 | `nano/dir.lean`, `nano/list.lean`, `spec/Listing.lean`, `proofs/Dir.lean`, `proofs/Entries.lean` | nano, `Testing/programs/drivers/nano/fat.lean` and `proofs/fat.lean`, 5850fd92 | the owner of both repositories | Apache-2.0 there | new, after the pattern of `fat`; they stand on its functions and theorems, which are read from nano |
+| `check.sh`: PageWalk.lean, made at each check, not kept here | nano, `Testing/programs/drivers/proofs/boxtables.lean` and `proofs/lib/Words.lean`, cdec48c6 | the owner of both repositories | Apache-2.0 there | nothing: how page tables are read, `walk`, with three theorems |
 | `test/listing.py` | nano, `Testing/programs/drivers/fat_model.py`, 5850fd92 | the owner of both repositories | Apache-2.0 there | written anew for directories |
 | `spec/Sha256.lean` | FIPS 180-4, "Secure Hash Standard", August 2015 | NIST, a work of the government of the United States | no copyright there | the definitions written in Lean; the constants computed from the primes, and compared with Python's hashlib through the hashes |
-| `start/entry.S` | nano, `Testing/programs/uefi/boot.c`, 5850fd92, by way of our `boot.c` and `efi.c`, which are gone | the owner of both repositories | Apache-2.0 there | the memory window, its tables, AVX and the change to them, now in assembly; the gate is new |
+| `start/entry.S` | nano, `Testing/programs/uefi/boot.c`, 5850fd92, by way of our `boot.c` and `efi.c`, which are gone | the owner of both repositories | Apache-2.0 there | the memory window, its tables, AVX and the change to them; the tables are made by `prep` in `start/base.lean` now; the gate is new |
 
 `nano/once.lean`, `nano/tree.lean`, `nano/drive.lean`, `nano/swap.lean`, `start/base.lean`, `spec/Find.lean`, `code/{Grow,Keep}.lean`, `code/{Part,Sem86,Bytes,Calls86,System,Image,Meets}.lean` and `code/*_room.txt` are new. `nano/path.lean` is new; what it does was C in our old `start/boot.c`, after `drivers/drivers.c` of nano, and so was a part of `drive`.
 
@@ -21,3 +22,5 @@ Read, not copied: Smoosh, a formal semantics of the POSIX shell, https://github.
 Idea only: asm_extern, https://github.com/kim-em/asm_extern, Apache-2.0, Lean FRO, joins machine code to Lean and proves it with a tactic that executes blocks symbolically (`asm_exec`). `walk` in `proofs/Pieces.lean` does the same in a small way for our own instructions. We know of it by description; none of its code was read here or copied.
 
 The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its own credits.
+
+The sandbox: `sandbox/ring.S` is new, after the pattern of nano's `Testing/programs/drivers/box.c` at cdec48c6 (Apache-2.0 there, the owner of both repositories): places in the supervisor's page, order of the switches, stubs. No text was copied. `boxtables`, `boxgates` and `fat` are read from nano's worktree when it is built.

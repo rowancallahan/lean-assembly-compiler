@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Whole
+import Shelf
 /-! # `whole` speaks of something
 Its assumptions can be met, and a session gets as far as the first wait for a key: shown by one small world, computed by the kernel. The screen has 47 times 16 points and letters of one point, the smallest that `drive` takes; there is one disk, with nothing but zeros on it. -/
 namespace Speaks
-open Base
+open Base Shelf
 def blank : Device := ⟨true, 512, 511, fun _ => List.replicate 512 0⟩
 def small : Display := ⟨47, 16, 47, 1, 3008, 1, 1, List.replicate 95 1⟩
-/-- the functions of our programs, by their numbers -/
-def our (k : Nat) (x : List UInt8) : List UInt8 := if k = 0 then Step.m x else if k = 8 then Fat.m x else if k = 9 then Pixels.m x else if k = 10 then Dir.m x else if k = 11 then Path.m x else if k = 12 then Entries.m x else if k = 13 then Once.m x else if k = 14 then Tree.m x else if k = 15 then Drive.m x else if k = 16 then Swap.m x else if k = 17 then Tool.hex.m x else if k = 18 then Tool.sha256sum.m x else if k = 19 then Tool.strings.m x else if k = 20 then Tool.cmp.m x else if k = 21 then Tool.du.m x else if k = 22 then Tool.help.m x else Step.program k.toUInt8 x
 /-- an output that is too long for nano is none -/
 def says (k : Nat) (x : List UInt8) : Option (List UInt8) := if (our k x).length ≤ 2097152 then some (our k x) else none
 def world : Outside := ⟨says, fun d _ n => if d = 0 then some (List.replicate n 0) else none, 1, 188, 16⟩
@@ -23,16 +22,10 @@ theorem world_ours : Ours world := by
   have g : ∀ {k : Nat} {x l : List UInt8} {f : List UInt8 → List UInt8}, says k x = some l → our k x = f x → l = f x := fun h e => (says_ok h).1.trans e
   have y : ∀ (k : Nat) (x : List UInt8) (f : List UInt8 → List UInt8), our k x = f x → (f x).length ≤ 2097152 → says k x = some (f x) := fun k x f e h => by unfold says; rw [e, if_pos h]
   have z : ∀ (k : Nat) (x : List UInt8) (f : List UInt8 → List UInt8), our k x = f x → (f x).length ≤ 2097152 → world.program k x ≠ none := fun k x f e h => by rw [world_says, y k x f e h]; exact Option.some_ne_none _
-  refine ⟨fun x _ => y 15 x Drive.m (by simp [our]) (Drive.Long.m_len x), fun p x l h => (says_ok h).2, fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]),
-    fun x _ h => z 0 x Step.m (by simp [our]) h, fun x _ h => z 9 x Pixels.m (by simp [our]) h, fun x h => z 16 x Swap.m (by simp [our]) (Swap.Long.m_len x h), fun x _ => z 8 x Fat.m (by simp [our]) (Fat.Long.m_len x), fun x h => z 10 x Dir.m (by simp [our]) (Dir.Long.m_len x h),
-    fun x h => z 11 x Path.m (by simp [our]) (Path.Long.m_len x h), fun x _ => z 13 x Once.m (by simp [our]) (Once.Long.m_len x), fun x _ => z 12 x Entries.m (by simp [our]) (Nat.le_trans (Entries.Long.m_len x) (by decide)), fun x h h2 => z 14 x Tree.m (by simp [our]) (Tree.Long.m_len x h h2), fun k x k1 k7 _ => ?_⟩
-  have n1 := UInt8.le_iff_toNat_le.1 k1; have n7 := UInt8.le_iff_toNat_le.1 k7; simp only [UInt8.reduceToNat] at n1 n7
-  have e : our (Step.place k) x = Step.program k x := by
-    unfold Step.place; by_cases c : k < 8
-    · have := UInt8.lt_iff_toNat_lt.1 c; simp only [UInt8.reduceToNat] at this
-      rw [if_pos c]; unfold our; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]; simp
-    · have : k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by simp only [← UInt8.toNat_inj, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c ⊢; omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [our, Step.program]
+  refine ⟨fun x _ => y 15 x Drive.m (by simp only [our_inner]) (Drive.Long.m_len x), fun p x l h => (says_ok h).2, fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]), fun x l h => g h (by simp only [our_inner]),
+    fun x _ h => z 0 x Step.m (by simp only [our_inner]) h, fun x _ h => z 9 x Pixels.m (by simp only [our_inner]) h, fun x h => z 16 x Swap.m (by simp only [our_inner]) (Swap.Long.m_len x h), fun x _ => z 8 x Fat.m (by simp only [our_inner]) (Fat.Long.m_len x), fun x h => z 10 x Dir.m (by simp only [our_inner]) (Dir.Long.m_len x h),
+    fun x h => z 11 x Path.m (by simp only [our_inner]) (Path.Long.m_len x h), fun x _ => z 13 x Once.m (by simp only [our_inner]) (Once.Long.m_len x), fun x _ => z 12 x Entries.m (by simp only [our_inner]) (Nat.le_trans (Entries.Long.m_len x) (by decide)), fun x h h2 => z 14 x Tree.m (by simp only [our_inner]) (Tree.Long.m_len x h h2), fun k x k1 k7 _ => ?_⟩
+  have e := our_tool k k1 k7 x
   show match says (Step.place k) x with | some l => _ | none => _
   cases h : says (Step.place k) x with
   | some l => exact (says_ok h).1.trans e
@@ -294,19 +287,19 @@ def table (k : Nat) (x : List UInt8) : Option Told :=
   if k = 15 then (if (Drive.m x).length ≤ 2097152 then some (told (Drive.m x)) else none) else if k = 11 then (if (Path.m x).length ≤ 2097152 then some (told (Path.m x)) else none) else
   if k = 0 ∧ x = ask0 then some ⟨back0, 3023, back0f⟩ else if k = 9 ∧ x = ask9 then some ⟨Pixels.m ask9, 3008, fun i => (Pixels.m ask9).getD i 0⟩ else none
 theorem played : plays table 65 start0 begin1 = true := by decide +kernel
-theorem our_step (x : List UInt8) : our 0 x = Step.m x := by simp [our]
-theorem our_pixels (x : List UInt8) : our 9 x = Pixels.m x := by simp [our]
+theorem our_step (x : List UInt8) : our 0 x = Step.m x := by simp only [our_inner]
+theorem our_pixels (x : List UInt8) : our 9 x = Pixels.m x := by simp only [our_inner]
 theorem says_it {k n : Nat} {x l : List UInt8} (e : our k x = l) (h : l.length = n) (b : n ≤ 2097152) : says k x = some l := by subst e; unfold says; rw [if_pos (by omega)]
 theorem told_n {l : List UInt8} {n : Nat} (h : l.length = n) : (⟨l, n, fun i => l.getD i 0⟩ : Told).Ok := ⟨h, fun _ => rfl⟩
 theorem table_ok (k : Nat) (x : List UInt8) (o : Told) (h : table k x = some o) : says k x = some o.l ∧ o.Ok := by
   have s : ∀ l, our k x = l → l.length ≤ 2097152 → says k x = some l := fun l e h => by subst e; unfold says; rw [if_pos h]
   unfold table at h; split at h
   · rename_i q; subst q; split at h
-    · rename_i z; cases h; exact ⟨s _ (by simp [our, told]) z, told_ok _⟩
+    · rename_i z; cases h; exact ⟨s _ (by simp only [our_inner, told]) z, told_ok _⟩
     · cases h
   · split at h
     · rename_i q; subst q; split at h
-      · rename_i z; cases h; exact ⟨s _ (by simp [our, told]) z, told_ok _⟩
+      · rename_i z; cases h; exact ⟨s _ (by simp only [our_inner, told]) z, told_ok _⟩
       · cases h
     · split at h
       · rename_i q; obtain ⟨rfl, rfl⟩ := q; cases h

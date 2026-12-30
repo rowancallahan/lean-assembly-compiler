@@ -4,7 +4,7 @@ import Moves
 import NanoParts
 /-! # The machine on which files/process/rounds.lean runs, in short
 From proofs/Machine.lean at 933a89a72, only what is needed: `exec` and `Leads`, for another program, another memory, and with other steps to the outside. Registers, `write`, `ld8` and the flags are those of there.
-Two things are one step here: a run of the nano program, and a request to the system, `int 0x80`. What the system may answer is `Reply`, in the words of `serve` in spec/Sandbox.lean (branch keep_round1_sandbox): `ok` or the data; and any other answer means that it is not done. -/
+Two things are one step here: a run of the nano program, and a request to the system, `int 0x80`. What the system may answer is `Reply`, in the words of `serve` in spec/Sandbox.lean: `ok` or the data; and any other answer means that it is not done. -/
 namespace Carry
 open Code Base Asm Files
 @[irreducible] def prog : List Ins := Rounds.code

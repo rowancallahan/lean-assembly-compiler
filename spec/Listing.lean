@@ -4,14 +4,15 @@ import Session
 /-! # A directory of a FAT32 disk as text: what the disk has at a path that ends in `/`. A disk `D` is a function from the number of a sector to its 512 bytes; `vol`, `find`, `entries` .. are nano's FAT32 specification. -/
 namespace Dir
 open Fat
-/-- A byte of a name: itself if it is visible, and none of `.`, `/`, `\`, `a` to `z`; else `\x` and two digits. Small letters do not belong in a short name, and a typed path is read in capitals: `a.txt` must not stand for an entry that `cat a.txt` does not open. -/
-def byteText (b : UInt8) : Text := if 32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92 ∧ ¬(97 ≤ b ∧ b ≤ 122) then [b] else txt "\\x" ++ [hex (b.toNat / 16), hex (b.toNat % 16)]
+/-- A byte of a name: itself if it is visible, and none of `a` to `z` and `" ' * . / : < > ? \ |`; else a mark, `\x` and two digits. Except for `'` all these do not belong in a short name, and typed they would mean something else: a small letter its capital, `1:X` a disk, `'` a quote. -/
+def byteText (b : UInt8) : Text := if 32 < b ∧ b < 127 ∧ ¬(97 ≤ b ∧ b ≤ 122) ∧ b ∉ txt "\"'*./:<>?\\|" then [b] else txt "\\x" ++ [hex (b.toNat / 16), hex (b.toNat % 16)]
 /-- without the spaces at the end -/
 def trim (t : Text) : Text := (t.reverse.dropWhile (· == 32)).reverse
-/-- The short name in an entry: 8 bytes, 3 bytes. Only it opens the file. -/
+/-- The short name in an entry: 8 bytes, 3 bytes. Only it opens the file. If the 8 are all spaces, the first is shown, `\x20`, so that there is something to type. -/
 def nameText (e : List UInt8) : Text :=
+  let name := trim (e.take 8)
   let ext := trim ((e.drop 8).take 3)
-  (trim (e.take 8)).flatMap byteText ++ if ext = [] then [] else 46 :: ext.flatMap byteText
+  (if name = [] then [32] else name).flatMap byteText ++ if ext = [] then [] else 46 :: ext.flatMap byteText
 /-! ## The long name, as Windows shows it
 It is in entries of its own, called pieces, directly in front of the short one. It is a claim of the disk and opens nothing. -/
 /-- the 13 characters of 16 bits in a piece -/

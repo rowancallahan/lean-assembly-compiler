@@ -111,11 +111,30 @@ theorem finding_len {O M} (R : Ours O) (T : Steady O M) (lim : UInt64) (n : Nat)
         subst this; simpa using o3
       · have := o4 z; omega
 /-- a path that means something can be seen -/
+theorem letters_seen (n : Nat) : ∀ (t : Text) {L}, t.length ≤ n → Volumes.letters t = some L → ∀ c ∈ t, 32 ≤ c ∧ c < 127 := by
+  induction n with
+  | zero => intro t L h _; rw [List.eq_nil_of_length_eq_zero (l := t) (by omega)]; intro c hc; cases hc
+  | succ n ih =>
+    intro t L hn h c hc
+    rcases Path.letters_cases h with ⟨rfl, _⟩ | ⟨b, u, M, rfl, q, h2, _⟩ | ⟨v, x, a, b, u, M, rfl, q, h2, _⟩
+    · cases hc
+    · rcases List.mem_cons.1 hc with rfl | hc
+      · have q := (Path.fair c).2 q; exact ⟨UInt8.le_of_lt q.1, q.2.1⟩
+      · exact ih u (by simp at hn; omega) h2 c hc
+    · have hc : c ∈ [92, x, a, b] ++ u := hc
+      rcases List.mem_append.1 hc with hc | hc
+      · rw [← Path.mark_some q] at hc; have := (Entries.byteText_eq v).2 c hc; exact ⟨UInt8.le_of_lt this.1, this.2.1⟩
+      · exact ih u (by simp at hn; omega) h2 c hc
 theorem name_seen {t : Text} {b} (h : Volumes.name t = some b) : ∀ c ∈ t, 32 ≤ c ∧ c < 127 := by
-  unfold Volumes.name at h; dsimp only at h; split at h
-  · rename_i q; intro c hc; have := (List.all_eq_true.1 q.2.2.2.2) c hc
-    simp only [decide_eq_true_eq] at this; exact ⟨UInt8.le_of_lt this.1, this.2.1⟩
-  · cases h
+  obtain ⟨_, _, _, _, h1, h2, _⟩ := Path.name_parts h
+  have e := List.takeWhile_append_dropWhile (p := (· != 46)) (l := t); rw [Path.drop_cut] at e
+  intro c hc; rw [← e] at hc; rcases List.mem_append.1 hc with hc | hc
+  · exact letters_seen _ _ (Nat.le_refl _) h1 c hc
+  · split at hc
+    · rcases List.mem_cons.1 hc with rfl | hc
+      · decide
+      · exact letters_seen _ _ (Nat.le_refl _) h2 c hc
+    · cases hc
 theorem names_seen (n : Nat) : ∀ (t : Text) (l : List (List UInt8)), t.length ≤ n → Volumes.names t = some l → Tree.Visible t := by
   induction n with
   | zero => intro t l h _; rw [List.eq_nil_of_length_eq_zero (l := t) (by omega)]; intro c hc; cases hc

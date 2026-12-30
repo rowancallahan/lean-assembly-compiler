@@ -1,0 +1,16 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+namespace Sand
+open Asm Base
+open _root_.Code (START Ins labels places)
+@[irreducible] def prog : List Ins := Code.start ++ Code.base
+@[irreducible] def behind (n : Nat) : List Ins := Asm.after n prog
+@[irreducible] def place (n : Nat) : UInt64 := UInt64.ofNat (((labels (places START prog)).lookup n).getD 0)
+@[irreducible] def isPlace (n : Nat) : Prop := ((labels (places START prog)).lookup n).isSome
+instance (n) : Decidable (isPlace n) := by unfold isPlace; infer_instance
+def LIMIT : Nat := START + 0x20000000
+/-- it reads the numbers and names in front of its code's end, and what it may write -/
+def canRead (a n : Nat) : Prop := (Code.TABLE ≤ a ∧ a + n ≤ Code.PROGRAMS) ∨ (Code.REC ≤ a ∧ a + n ≤ LIMIT)
+/-- it writes nowhere else in the window: neither its code nor the programs -/
+def canWrite (a n : Nat) : Prop := Code.REC ≤ a ∧ a + n ≤ LIMIT
+instance (a n) : Decidable (canRead a n) := inferInstanceAs (Decidable (_ ∨ _))
+instance (a n) : Decidable (canWrite a n) := inferInstanceAs (Decidable (_ ∧ _))

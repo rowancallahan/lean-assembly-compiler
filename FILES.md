@@ -51,6 +51,8 @@ By the assumption at the top `Stop` still fits: of the blocks between two flushe
 
 **One limit for a workspace:** 65534 clusters, 256 MiB if they have 4 KiB (`wide` in `files/Change.lean`); a larger one is refused with a sentence. The reason is nano's input of 1 MiB: the table and the map of used clusters go through it in every round. An idea for later: a window of the table instead, or a nano that takes more. A file has at most 900000 bytes; this is not nano's limit any more, its content does not go through the program.
 
+**Names:** visible letters without small ones, `.` and `\` (`fine` in `spec/Files.lean`). A path may also have marks as `ls` shows them, `M\x9aLLER.TXT` (the sandbox's screen doubles each `\`): `cat` reads such a file, but the library refuses to change it, and nothing is written. The reason: a mark can also be a byte that means something else at the beginning of an entry, `\xe5` a deleted one.
+
 **The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this is `files/process/rounds.lean`, a little machine code in the process itself, started by `run.S`: it runs with the rights that were typed, so a mistake in it stays in the workspace.
 
 **nano = Lean** (`proofs/NanoRight.lean`). `spec/Strikes.lean` says what one does who starts the program in rounds and carries out each record at once (`strikes`).
@@ -77,14 +79,14 @@ That is `files/process/rounds.lean`: 195 instructions in the base's own language
 **What is proved of it** (`carried`, `proofs/CarryBegin.lean`), on a small machine for these instructions (`proofs/Carry.lean`). A run of the nano program is one step there, and so is `int 0x80`; what it may answer is `Reply`.
 - *Proved:* each write and flush it asks for is the next one of the orders of `change`, with the right bytes, and in the workspace. After an answer other than 0 it asks for nothing more. If it ends with 0, all orders are done; if with 1 to 6, none was given.
 - *Assumed:* what `run.S` hands over (`Given`; for each operation there is such a memory), at most 2 MiB of content, `Sent`, sectors of 512 bytes; that the nano program gives what the Lean function gives or gives up, and changes no memory of the process but its output.
-- *Not proved:* that it ends; that it ends with 0 whenever it could; that a refusal has the right reason; that the system answers as in `Reply` (the words are those of `serve` on the sandbox's branch, the two are not joined yet); `run.S`.
+- *Not proved:* that it ends; that it ends with 0 whenever it could; that a refusal has the right reason; that the system answers as in `Reply` (the words are those of `serve` in `spec/Sandbox.lean`, the two are not joined yet); `run.S`.
 - *Tested:* under Linux, in QEMU, and with 31 planted mistakes in it and in `run.S`.
 
 **The same for the bytes** (`carried86`, `code/Carry86.lean`, by `code/carry.sh`), on Kraken's model of x86-64: the bytes of `rounds.lean` and those that nano's compiler gives for `change.lean`, together in one memory. Every instruction is Kraken's, also `jmp r15` behind the system call. Only `int 0x80` is not, Kraken does not know it: what it does is `After`, which is `Reply`, and that it leaves the code and the pages of the process.
 - *Assumed besides:* where the pieces lie (`Room`, `Loaded`; `files/process/build.sh` looks at each program that it is so), and that there is no data where the code is: Kraken keeps the two apart. That such a state exists for each operation, and an answer to each request, is proved (`state_some`, `after_some`).
 - *Not proved:* the same as above, and that `change.x86` holds the bytes that nano's compiler, as a function in Lean, gives.
 
-**It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`. A path is refused if one of its names stands twice (`once`), as on the trusted screen.
+**It runs in the sandbox** (`SANDBOX.md`): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`. A path is refused if one of its names stands twice (`once`), as on the trusted screen.
 
 ![save, add, cp, mv and ls in the sandbox](files/screen.png) It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
 

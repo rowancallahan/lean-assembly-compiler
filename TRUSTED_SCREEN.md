@@ -53,7 +53,7 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 * The keys: that a scan code means that a person pressed that key (a USB device can pretend), and, with the firmware's drivers, that the firmware passes keys and disk bytes on as they are and shows the pixels that it is given.
 * The graphics hardware and the monitor show the memory they are given; the processor does what Kraken says.
 * "The disk" is what the disk answers. That a file is genuine is another question; a list of SHA-256 sums could answer it later.
-* `entry.S`, the 120 lines of assembly between the firmware and the proved machine code.
+* `entry.S`, the 26 instructions of assembly between the firmware and the machine code from Lean (`ENTRY.md`).
 
 ## Order
 1. `session`, `edit`, `parse`, `run` as Lean definitions; theorems 2 and 3 about them.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""files_box.py OUT CHECKED SANDBOX [CUTS [SEED]]: the commands on files in the sandbox, in QEMU. OUT: with sandbox.efi (sandbox/build.sh of the branch keep_round1_sandbox, whose worktree is SANDBOX) and the programs of files/process/build.sh; CHECKED: with files_run. Only disk images, never a disk.
+"""files_box.py OUT CHECKED [CUTS [SEED]]: the commands on files in the sandbox, in QEMU. OUT: with sandbox.efi (sandbox/build.sh) and the programs of files/process/build.sh; CHECKED: with files_run. Only disk images, never a disk.
 1. `shown`: a session typed by hand, what must be shown stands here; a screenshot OUT/files.png.
 2. `logged`: QEMU writes down each block and each flush that the disk gets: on NVMe, SATA and USB they must be the orders of files/Change.lean, one by one, and nothing else is written; then the power goes: any of the writes since the last flush are there, others not: old tree or new?
 3. `broken`: the disk reports an error (blkdebug): at a read: nothing is written, and the user reads why; at a write or a flush in the middle: nothing more is written, the user reads that it was not finished, and it is the old tree or the new one. QEMU does not pass on a flush if nothing was written since the last one, so on a disk that refuses every flush the first command learns it behind its first group; the next one learns it at its first question, and writes nothing.
@@ -8,8 +8,8 @@
 The machines of 3 and 4, and of 2 with SATA, begin with the state of one that waits for its first command. UNPROVEN test glue."""
 import collections, os, random, shutil, signal, struct, subprocess, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
-H = os.path.dirname(os.path.abspath(__file__)); O, C, B = map(os.path.abspath, sys.argv[1:4]); CUTS = int(sys.argv[4]) if len(sys.argv) > 4 else 60; SEED = int(sys.argv[5]) if len(sys.argv) > 5 else 1
-sys.path[:0] = [H, B + "/sandbox", os.path.join(H, "../../nano/Testing/programs/drivers")]
+H = os.path.dirname(os.path.abspath(__file__)); O, C = map(os.path.abspath, sys.argv[1:3]); CUTS = int(sys.argv[3]) if len(sys.argv) > 3 else 60; SEED = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+sys.path[:0] = [H, H + "/../sandbox", os.path.join(H, "../../nano/Testing/programs/drivers")]
 import crash, disk
 import machine
 from machine import Machine
@@ -86,6 +86,14 @@ def ide(T):      # a disk in the old IDE mode: the sandbox answers 2 to each wri
         assert m.do("r:3 cat A.TXT") == "first\n" * 200
     finally: m.stop()
     assert open(img, "rb").read() == b; return "ok   the old IDE mode: nothing is written, and the user reads why"
+def odd(T):      # a name with a byte that is typed as a mark: it is read, and never changed
+    img = T + "/odd"; w = T + "/oddw"; open(w, "wb").write(crash.base(1, COUNT // 2)); sh("mcopy", "-i", w, "-", "::MQLLER.TXT", input=b"beer\n"); b = open(w, "rb").read(); assert b.count(b"MQLLER  TXT") == 1; b = b.replace(b"MQLLER  TXT", b"M\x9aLLER  TXT")
+    shutil.copy(T + "/disk", img); put(img, b); m = Machine(img); no = "nothing changed: no such file or directory, or not possible with it\nstatus 1\n"
+    try:
+        m.until("$ "); assert m.do("r:3 ls") == "5 M\\\\x9aLLER.TXT\n" and m.do("r:3 cat M\\x9aLLER.TXT") == "beer\n"      # the screen of the sandbox shows each \\ twice
+        for c in "save M\\x9aLLER.TXT x", "add M\\x9aLLER.TXT x", "rm M\\x9aLLER.TXT", "mv M\\x9aLLER.TXT A.TXT", "save \\xe5 x", "mkdir \\x00": got = m.do(HERE + c); assert got == no, (c, got)
+    finally: m.stop()
+    assert get(img) == b; return "ok   a name with a mark: it is read, and each change is refused; nothing is written"
 def entries(log):      # the log of blklogwrites, as Linux's dm-log-writes has it
     b = open(log, "rb").read(); magic, version, n, z = struct.unpack_from("<QQQI", b); assert magic == 0x6A736677736872 and version == 1 and z == 512; at = z; l = []
     for _ in range(n):
@@ -116,11 +124,12 @@ def broken(T, w, i, seed, kind):      # an error of the disk at each flush, at a
         (f"write {n + 1} of {len(writes)}", "[inject-error]\n" + rule(event="none", iotype="write", errno=5, sector=FIRST + writes[n][0]), unsure, n)] + [
         ("the second flush", "[set-state]\n" + rule(event="flush_to_disk", state=1, new_state=2) + "[inject-error]\n" + rule(event="flush_to_disk", iotype="flush", state=2, errno=5), unsure, upto(ends[-1] if len(ends) < 2 else ends[1]))] * (len(ends) > 1):
         shutil.copy(T + "/disk", img); open(f, "w").write(rules); m = box(img, kind, T + "/state", bug=f)
+        still = "the disk did not say that all is written: a power cut may still damage it\n" if "flush" in name else ""      # the system's own flush at the end of each command is refused, too
         try:
-            got = m.do(HERE + op[0]); assert got == said, (op[0], kind, name, got); x = get(img); assert x == after(w, writes[:k]), (op[0], name, "other blocks were written"); t = tree(x); assert t in (tree(w), tree(after(w, want))), (op[0], name, "neither")
-            if name == "each flush": assert m.do(HERE + "save Q x") == never and get(img) == x, "written without flush"
+            got = m.do(HERE + op[0]); assert got == said + still, (op[0], kind, name, got); x = get(img); assert x == after(w, writes[:k]), (op[0], name, "other blocks were written"); t = tree(x); assert t in (tree(w), tree(after(w, want))), (op[0], name, "neither")
+            if name == "each flush": assert m.do(HERE + "save Q x") == never + still and get(img) == x, "written without flush"
             if name == "a read": assert m.do("r:3 cat A.TXT") == "the disk reports an error\n" + no
-            else: assert m.do("r:3 cat A.TXT") == t[(crash.raw("A.TXT"),)].decode(), "the machine does not go on"
+            else: assert m.do("r:3 cat A.TXT") == t[(crash.raw("A.TXT"),)].decode() + still, "the machine does not go on"
         finally: m.stop()
         done.append(name)
     return f"ok   {op[0]}, {kind}, the disk reports an error at " + ", ".join(done) + ": the right sentence, no block more, old or new"
@@ -153,7 +162,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as T:
         w = prepare(T); say = collections.Counter(); bad = 0; n = 0
         with ProcessPoolExecutor(3) as x:
-            jobs = [x.submit(shown, T), x.submit(ide, T)] + [x.submit(logged, T, w, i, SEED, "nvme") for i in range(len(OPS))] + [x.submit(logged, T, w, i, SEED, k) for k, l in (("sata", range(len(OPS))), ("usb", (1, 4))) for i in l] + [x.submit(broken, T, w, i, SEED + i, k) for i, k in ((1, "sata"), (2, "virtio"), (4, "sata"), (8, "virtio"), (10, "sata"))]; cuts = [x.submit(cut, T, w, range(SEED + i, SEED + CUTS, 6)) for i in range(6)]
+            jobs = [x.submit(shown, T), x.submit(ide, T), x.submit(odd, T)] + [x.submit(logged, T, w, i, SEED, "nvme") for i in range(len(OPS))] + [x.submit(logged, T, w, i, SEED, k) for k, l in (("sata", range(len(OPS))), ("usb", (1, 4))) for i in l] + [x.submit(broken, T, w, i, SEED + i, k) for i, k in ((1, "sata"), (2, "virtio"), (4, "sata"), (8, "virtio"), (10, "sata"))]; cuts = [x.submit(cut, T, w, range(SEED + i, SEED + CUTS, 6)) for i in range(6)]
             for j in jobs:
                 try: r = j.result(); print(r, flush=True)
                 except AssertionError as e: bad += 1; print("BAD ", str(e)[:600], flush=True)

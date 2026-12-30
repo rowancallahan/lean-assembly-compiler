@@ -153,11 +153,59 @@ def phrases : List UInt8 := [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8
 /-- all that lies in the window at the start, from its beginning on: the base, its table, the words, the font, the programs -/
 def image (font : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
   pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8 ++ le8 font.length) ++ (pad (FONTS - BLOCKS) phrases ++ (pad 0x11000 font ++ ps.flatMap fun p => pad (up16 p.length) p)))
+
+/-! ## Before the base: `prep`
+It runs where the firmware has loaded it, at any address, with the firmware's tables: so no `adr` in it, only places counted from its own beginning, rbx. entry.S lies in front of it (`STUB`, `GATE`), the image behind it. -/
+namespace Prep
+/-- how much shorter than 2^32: a displacement below 0 -/
+def minus (n : Nat) : Nat := 4294967296 - n
+def STUB : Nat := 144      -- so far in front of `prep`: call rax, then jump to r15
+def GATE : Nat := 128      -- and the gate, which is copied
+/-- in the gate: the tables of the firmware, ours, the firmware's stack; and where it begins for the first time -/
+def THEIRS : Nat := 80
+def OURS : Nat := 88
+def STACK : Nat := 96
+def FIRST : Nat := 64
+def PREP : Nat := 0x400      -- the room for `prep`, with the length of the image, a multiple of 8, and a word at the end
+def LEN : Nat := 0x3D8
+def SAY : Nat := 0x3E0
+/-- pages of 4096 bytes: 512 MiB, up to 2 MiB in front of them, three tables and the gate -/
+def PAGES : Nat := 131072 + 511 + 4
+def ADDRESS : Nat := 0x000FFFFFFFFFF000      -- the bits of an entry that are an address
+/-- bits 46 to 51 of an address. No table lies above 64 TiB; so one of them means encrypted memory (AMD SEV puts its mark at 47 or 51), and our own entries would lack the mark -/
+def HIGH : Nat := 0x000FC00000000000
+/-- 8 bytes at a time from r8 to r9, up to r10 -/
+def eight (l : Nat) : List Ins := [.lab l, .ld 0 8 0, .st 9 0 0, .lea 8 8 8, .lea 9 9 8, .cmp 9 10, .jcc below l]
+/-- the first piece, up to the call of AllocatePages(1: below the number, 1: LoaderCode, pages, number). From entry.S: rcx what cpuid says, rbp cr4, rdi cr3, r13 the system table, rbx the beginning of `prep`, rsp a stack with 88 bytes of room.
+Wanted: XSAVE and AVX; not five levels of tables, no PCID, no CET (its shadow stacks know nothing of our jumps); no encrypted memory, see `HIGH`. `back`: where it goes on -/
+def prep1 (back : Nat) : List Ins := [
+  .num 0 0x14000000, .and 1 0, .cmp 1 0, .jcc unequal 9, .num 0 0x821000, .and 0 5, .cmpi 0 0, .jcc unequal 9, .num 0 HIGH, .and 0 7, .cmpi 0 0, .jcc unequal 9,
+  .num 0 0x7FFFFFFF, .st 4 64 0, .num 1 1, .num 2 1, .num 8 PAGES, .lea 9 4 64, .ld 6 13 96, .ld 0 6 40, .lea 15 3 back, .lea 14 3 (minus STUB), .jr 14]
+/-- the second piece. r12 the window's memory, r14 the tables behind it -/
+def prep2 : List Ins := List.flatten [
+  [.cmpi 0 0, .jcc unequal 9, .ld 12 4 64, .lea 12 12 0x1FFFFF, .shr 12 21, .shl 12 21, .num 14 0x20000000, .add 14 12],
+  -- the firmware's first table, and its second one for the first 512 GiB
+  [.num 11 ADDRESS, .mov 8 7, .and 8 11, .mov 9 14, .lea 10 14 0x1000], eight 2, [.ld 8 14 0, .mov 0 8, .shl 0 63, .cmpi 0 0, .jcc equal 9, .num 0 HIGH, .and 0 8, .cmpi 0 0, .jcc unequal 9, .and 8 11, .lea 10 14 0x2000], eight 3,
+  -- in them the gigabyte from 0x80000000 on is ours: a table with 256 pages of 2 MiB, and nothing behind them
+  [.lea 0 14 0x1003, .st 14 0 0, .lea 0 14 0x2003, .st 14 0x1010 0, .lea 0 12 0x83, .num 1 0x200000, .lea 10 14 0x2800, .lab 4, .st 9 0 0, .add 0 1, .lea 9 9 8, .cmp 9 10, .jcc below 4],
+  [.num 0 0, .lea 10 14 0x3000, .lab 5, .st 9 0 0, .lea 9 9 8, .cmp 9 10, .jcc below 5],
+  -- the gate and its numbers; the image
+  [.lea 8 3 (minus GATE), .lea 10 14 (0x3000 + GATE)], eight 6, [.st 14 (0x3000 + THEIRS) 7, .st 14 (0x3000 + OURS) 14, .st 14 (0x3000 + STACK) 4, .lea 8 3 PREP, .mov 9 12, .ld 10 3 LEN, .add 10 12], eight 7,
+  -- cr4 with OSXSAVE and without PGE: then no page of the firmware outlives a change of tables. For xsetbv 7, 0, 0; for the base five numbers and its first place
+  [.num 0 0xFFFFFFFFFFFFFF7F, .and 5 0, .num 0 0x40000, .or 5 0, .lea 14 14 0x3000, .num 15 START, .sub 12 15, .ld 7 6 352, .num 0 7, .num 1 0, .num 2 0, .lea 8 14 FIRST, .jr 8]]
+/-- `STOP: start` on the screen, and no more -/
+def prep3 (halt : Nat) : List Ins := [.lab 9, .ld 1 13 64, .lea 2 3 SAY, .ld 0 1 8, .lea 15 3 halt, .lea 14 3 (minus STUB), .jr 14]
+def size (l : List Ins) : Nat := (assemble l).length
+def prep : List Ins := let a := size (prep1 0); let b := a + size prep2; prep1 a ++ prep2 ++ prep3 (b + size (prep3 0)) ++ [.lab 10, .jmp 10]
+def prepBytes (n : Nat) : List UInt8 := pad LEN (assemble prep) ++ le8 n ++ pad (PREP - SAY) ("STOP: start".toList.flatMap fun c => [c.toNat.toUInt8, 0])
+end Prep
 end Code
-/-- base.lean CODEDIR FONT > IMAGE -/
+/-- base.lean CODEDIR FONT [PREP] > IMAGE; PREP: a file for what runs before the base -/
 def main (a : List String) : IO Unit := do
-  let [dir, font] := a | throw (.userError "base.lean CODEDIR FONT")
+  let dir :: font :: more := a | throw (.userError "base.lean CODEDIR FONT [PREP]")
   let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
   let font ← bytes font; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image font ps
   assert! ps.length == 23 && font.length ≤ 65536 && font.length == 2 + 95 * (font.getD 0 0).toNat * (font.getD 1 0).toNat && a.length ≤ Code.W - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
+  let a := Code.pad ((a.length + 7) / 8 * 8) a; let p := Code.Prep.prepBytes a.length; assert! p.length == Code.Prep.PREP
+  for f in more do IO.FS.writeBinFile f ⟨p.toArray⟩
   (← IO.getStdout).write ⟨a.toArray⟩
