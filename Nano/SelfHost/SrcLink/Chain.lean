@@ -102,13 +102,25 @@ import Nano.SelfHost.SrcLink.Data99
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 763832
-def T724 : List Tok := []
-def X723 : List UInt8 := x723
-def W723 : List UInt64 := w723
-def Ls724 : List DefA := []
+def F : Nat := 766024
+def T727 : List Tok := []
+def X726 : List UInt8 := x726
+def W726 : List UInt64 := w726
+def Ls727 : List DefA := []
+def T726 : List Tok := S726 ++ T727
+def Ls726 : List DefA := d726 :: Ls727
+def T725 : List Tok := S725 ++ T726
+def Ls725 : List DefA := d725 :: Ls726
+def X725 : List UInt8 := x725 ++ X726
+def W725 : List UInt64 := w725 ++ W726
+def T724 : List Tok := S724 ++ T725
+def Ls724 : List DefA := d724 :: Ls725
+def X724 : List UInt8 := x724 ++ X725
+def W724 : List UInt64 := w724 ++ W725
 def T723 : List Tok := S723 ++ T724
 def Ls723 : List DefA := d723 :: Ls724
+def X723 : List UInt8 := x723 ++ X724
+def W723 : List UInt64 := w723 ++ W724
 def T722 : List Tok := S722 ++ T723
 def Ls722 : List DefA := d722 :: Ls723
 def X722 : List UInt8 := x722 ++ X723
@@ -3726,5 +3738,8 @@ def D721 : List DefI := D720 ++ [di720]
 def D722 : List DefI := D721 ++ [di721]
 def D723 : List DefI := D722 ++ [di722]
 def D724 : List DefI := D723 ++ [di723]
+def D725 : List DefI := D724 ++ [di724]
+def D726 : List DefI := D725 ++ [di725]
+def D727 : List DefI := D726 ++ [di726]
 
 end SrcGen

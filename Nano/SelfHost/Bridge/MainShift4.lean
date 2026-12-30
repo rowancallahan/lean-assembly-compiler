@@ -206,8 +206,8 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
 theorem rs_out {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hv : OvShT ov p) (x : List UInt8) (T : Buf)
     (hb δ u : Nat) (h8 : hb % 8 = 0) (hδ8 : δ % 8 = 0) (h31 : 2 ^ 31 ≤ hb) (hu : hb + δ + u ≤ 2 ^ 32) :
     OutR (LR δ [.b]) δ hb (startH hb) (RSV ov p x T hb u) (RSV ov p x T (hb + δ) u) := by
-  rcases Nat.lt_or_ge u 8 with h | h7
-  · unfold RSV; rw [semAtF_low _ _ _ _ (by show hb + u < hb + 8; omega), semAtF_low _ _ _ _ (by show hb + δ + u < hb + δ + 8; omega)]; rfl
+  rcases Nat.lt_or_ge u 224 with h | h7
+  · unfold RSV; rw [semAtF_low _ _ _ _ (by show hb + u < hb + 8 * nSizes + 8; unfold nSizes; omega), semAtF_low _ _ _ _ (by show hb + δ + u < hb + δ + 8 * nSizes + 8; unfold nSizes; omega)]; rfl
   obtain ⟨sigs, G, hTy, hv⟩ := hv
   have hlast := hTy.2.2.1
   have hsl := hTy.1
@@ -216,10 +216,10 @@ theorem rs_out {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hv : OvShT
   have hP : (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T ov).hb = hb := rfl
   have := semAtF_sh (δ := δ) (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T ov) p sigs hTy hδ8 (by omega) hv
     (p.length - 1) _ hTy.2.2.2 hk [] [] (hb + u) (hb + δ + u) (startH hb) (startH (hb + δ)) trivial
-    ⟨by show hb + δ + 8 = hb + 8 + δ; omega, fun a _ => by simp only [startH]; by_cases e : a = hb
-                                                           · rw [ite_eq_left e, ite_eq_left (by omega)]
-                                                           · rw [ite_eq_right e, ite_eq_right (by omega)]⟩
-    ⟨by rw [hP]; omega, Nat.le_add_right _ _, by show hb + 8 ≤ 2 ^ 32; omega⟩ (.inl ⟨by omega, by omega⟩)
+    ⟨by show hb + δ + 8 * nSizes + 8 = hb + 8 * nSizes + 8 + δ; omega, fun a _ => by
+      simp only [startH, show (a + δ = hb + δ + 8 * nSizes) = (a = hb + 8 * nSizes) from propext (by omega),
+        show (hb + δ ≤ a + δ ∧ a + δ < hb + δ + 8 * nSizes ∧ (a + δ - (hb + δ)) % 8 = 0) = (hb ≤ a ∧ a < hb + 8 * nSizes ∧ (a - hb) % 8 = 0) from propext (by omega)]⟩
+    ⟨by rw [hP]; omega, by show hb ≤ hb + 8 * nSizes + 8; omega, by show hb + 8 * nSizes + 8 ≤ 2 ^ 32; unfold nSizes; omega⟩ (.inl ⟨by omega, by omega⟩)
   exact this
 
 /-- **E's shift invariance**: running out of room does not depend on where the 8-aligned work block lies -/

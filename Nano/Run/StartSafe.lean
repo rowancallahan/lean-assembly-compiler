@@ -6,44 +6,60 @@ namespace Templates
 open CallProbe SimW
 
 theorem start_setupX {K : LayW} {C : List J} {S w : Nat} (h0 : At C 0 (stubJ S)) (hS : At C S (startJ S w))
-    (s0 : St) (z0 : s0.x 0 = 0) (ha2 : (s0.x 12).toNat + 24 < 2 ^ 64)
-    (hroom : (s0.x 12).toNat + 24 ≤ ((s0.x 2 >>> 3) <<< 3).toNat)
-    (hw0 : wok K (s0.x 12).toNat) (hw8 : wok K ((s0.x 12).toNat + 8)) (hw16 : wok K ((s0.x 12).toNat + 16))
+    (s0 : St) (z0 : s0.x 0 = 0) (h62 : ((s0.x 2 >>> 3) <<< 3).toNat < 2 ^ 62)
+    (hroom : (s0.x 12).toNat + 240 ≤ ((s0.x 2 >>> 3) <<< 3).toNat)
+    (hw : ∀ i, i < 30 → wok K ((s0.x 12).toNat + 8 * i)) (hbase : s0.b = K.base) (hcb : s0.b + s0.lo (S + 12) < 2 ^ 64)
     (hCl : S + 33 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hwl : w < C.length) :
     ∃ s1, SStarX K C (0, s0) (w, s1) ∧ Entry s0 s1 S := by
+  have n27 : nSizes = 27 := rfl
   have c := fun j (hj : j < 33) => At.at hS j (by rw [startJ_len]; exact hj)
   have j0 : C[0]? = some (.jal 0 (S : Int)) := by simpa [stubJ] using At.at h0 0 (by simp [stubJ])
+  have hI := (stub_parts h0).2
+  have l59 : 59 < C.length := (List.getElem?_eq_some_iff.1 (hI 0 (by simp [initT]))).1
   simp only [startJ] at c
   have c0 := c 0 (by omega); have c1 := c 1 (by omega); have c2 := c 2 (by omega); have c3 := c 3 (by omega)
   have c7 := c 7 (by omega); have c8 := c 8 (by omega); have c9 := c 9 (by omega); have c10 := c 10 (by omega)
   have c11 := c 11 (by omega); have c12 := c 12 (by omega)
   simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c7 c8 c9 c10 c11 c12
   have lt12 := (s0.x 12).toNat_lt
-  have e16 : ea (s0.x 12) 16 = (s0.x 12).toNat + 16 := by simp [ea]; omega
-  have e24 : ea (s0.x 12) 24 = (s0.x 12).toNat + 24 := by simp [ea]; omega
-  have e0 : ∀ v : UInt64, ea v 0 = v.toNat := by intro v; simp [ea]
-  have e8 : ea (s0.x 12) 8 = (s0.x 12).toNat + 8 := by simp [ea]; omega
-  have hd : ∀ {a b c}, SafeX K C a → step C a = some b → SStarX K C b c → SStarX K C a c :=
-    fun h0 h1 h2 => .head h0 h1 h2
-  have sj : step C (0, s0) = some (S, s0) := by simp [step, j0, CallProbe.wr]
-  have jw : ∀ {s : St}, step C (S + 12, s) = some (w, CallProbe.wr s 1 (UInt64.ofNat (s.b + s.lo (S + 12 + 1)))) := by
-    intro s; rw [s_jal (by simpa using c12)]; congr; omega
-  have bg : ∀ {s : St}, (s.x 30).toNat ≤ (s.x 31).toNat → step C (S + 3, s) = some (S + 7, s) := by
-    intro s h; rw [s_bgeu_t (by simpa using c3) h]; congr 2
-  refine ⟨_, hd ?_ sj (hd ?_ (s_addi (by simpa using c0)) (hd ?_ (by simp [step, c1]; rfl) (hd ?_ (s_slli (by simpa using c2))
-    (hd ?_ (bg ?_) (hd ?_ (s_sd (by simpa using c7)) (hd ?_ (s_sd (by simpa using c8))
-    (hd ?_ (s_addi (by simpa using c9)) (hd ?_ (s_addi (by simpa using c10)) (hd ?_ (s_sd (by simpa using c11)) (hd ?_ jw (.refl _))))))))))), ?_⟩
-  -- goals: SafeX ×5, the bgeu condition, SafeX ×6, Entry
-  case refine_6 => simp [CallProbe.wr, CallProbe.upd, e24, UInt64.toNat_ofNat] at hroom ⊢; omega
-  case refine_13 =>
-    constructor <;> simp [CallProbe.wr, CallProbe.upd, e0, e8, e16, z0]
-    · rfl
-    · rw [e24]; apply UInt64.toNat_inj.mp; simp [UInt64.toNat_add]
-  all_goals simp only [SafeX]
-  all_goals simp [j0, c0, c1, c2, c3, c7, c8, c9, c10, c11, c12, CallProbe.wr, CallProbe.upd, e0, e8, e16, e24]
-  all_goals have := (s0.x 10).toNat_lt
-  all_goals have := (s0.x 11).toNat_lt
-  all_goals first | exact hw0 | exact ⟨by omega, hw8⟩ | exact ⟨by omega, hw16⟩ | omega
+  have w0 := hw 0 (by decide); have w8 := hw 1 (by decide)
+  -- the state in front of the call of `initT`
+  let s1 : St := ⟨upd (upd (upd (upd s0.x 30 (UInt64.ofNat ((s0.x 12).toNat + 240))) 31 ((s0.x 2 >>> 3) <<< 3)) 28 (s0.x 10)) 29 (s0.x 11),
+    upd (upd s0.m (s0.x 12).toNat (s0.x 1)) ((s0.x 12).toNat + 8) (s0.x 8), s0.b, s0.ly⟩
+  have r1 : SStarX K C (0, s0) (S + 11, s1) := by
+    refine SStarX.jmp j0 S (by omega) (by omega) ?_
+    refine SStarX.addi c0 ((s0.x 12).toNat + 240) (by omega) (by omega) (by decide) ?_
+    refine .head (by simp [SafeX, c1]) (by simp [step, c1]; rfl) ?_
+    refine SStarX.slli c2 (by decide) ?_
+    have fin : ∀ s : St, s = s1 → SStarX K C (S + 11, s) (S + 11, s1) := fun s h => h ▸ .refl _
+    refine SStarX.bgeu (off := 4) c3 (by decide) (fun _ => ?_) (fun q => absurd q (by
+      simp [CallProbe.wr, CallProbe.upd, UInt64.toNat_ofNat'] at hroom ⊢; omega))
+    refine SStarX.sd c7 (s0.x 12).toNat (by simp [CallProbe.wr, CallProbe.upd]) w0 (by decide) ?_
+    refine SStarX.sd c8 ((s0.x 12).toNat + 8) (by simp [CallProbe.wr, CallProbe.upd]) w8 (by decide) ?_
+    refine SStarX.addi c9 (s0.x 10).toNat (by simp [CallProbe.wr, CallProbe.upd]) (s0.x 10).toNat_lt (by decide) ?_
+    refine SStarX.addi c10 (s0.x 11).toNat (by simp [CallProbe.wr, CallProbe.upd]) (s0.x 11).toNat_lt (by decide) ?_
+    refine fin _ ?_
+    simp only [s1, put, poke, CallProbe.wr, St.mk.injEq, and_true]
+    refine ⟨?_, ?_, rfl, rfl⟩
+    · funext r
+      by_cases e28 : r = 28 <;> by_cases e29 : r = 29 <;> by_cases e30 : r = 30 <;> by_cases e31 : r = 31 <;> simp [CallProbe.upd, e28, e29, e30, e31] <;> omega
+    · funext a; simp [CallProbe.upd]
+  obtain ⟨s2, R, hm, hx⟩ := init_HI (KL := K) (hb := (s0.x 12).toNat + 16) (s := link s1 (S + 11)) hI hC18 (by omega) (fun i hi => by
+    rw [show (s0.x 12).toNat + 16 + 8 * i = (s0.x 12).toNat + 8 * (i + 2) by omega]; exact hw _ (by omega)) (by simp [link, s1, CallProbe.upd, z0]) (by simp [link, s1, CallProbe.upd])
+  have r2 := call_run (pc := S + 11) (s := s1) c11 hcb hbase.symm l59 hC18 R
+  have e2b : s2.b = s0.b := r2.star.b
+  have e2l : s2.ly = s0.ly := r2.star.w
+  have x2 : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → s2.x r = s1.x r := fun r h1 h5 h6 => by rw [hx r h5 h6]; simp [link, h1]
+  refine ⟨link s2 (S + 12), (r1.trans r2).trans (.head (by simp only [SafeX, c12]; refine ⟨by decide, ?_, ?_, ?_, ?_⟩ <;> omega) (by
+    rw [s_jal c12, wr_put (by decide)]; simp only [link]; congr 2; omega) (.refl _)), ?_⟩
+  constructor
+  · simp [link, x2, s1, CallProbe.upd, z0]
+  · simp [link, e2b, St.w_eq e2l]
+  all_goals first
+    | (simp [link, x2, s1, CallProbe.upd]; done)
+    | (show s2.m = _; rw [hm]; rfl)
+    | exact e2b
+    | exact e2l
 
 theorem copy_loopX {KL : LayW} {C : List J} {L : Nat} (hL : At C L loopJ) (hLC : L + 7 ≤ C.length) (K : Nat → Prop) :
     ∀ (r : Nat) (s : St), s.x 0 = 0 → s.x 7 = UInt64.ofNat r → r < 2 ^ 64 →

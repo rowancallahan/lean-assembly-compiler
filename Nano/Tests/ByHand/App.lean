@@ -545,7 +545,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
       have hw : hput hb H' c.toNat (UInt64.ofNat l'.length) = some ⟨H'.top, fun y => if y = c.toNat then some (UInt64.ofNat l'.length) else H'.m y⟩ := ite_eq_left ⟨b1, by omega⟩
       refine .inl ⟨[.b l'], [c], _, _, by rw [e1]; rfl, by rw [e2]; simp only [Except.bind, hw]; rfl,
         ⟨hS.write (H' := ⟨H'.top, fun y => if y = c.toNat then some (UInt64.ofNat l'.length) else H'.m y⟩) (x' := l') h1
-          ⟨κC, rfl, b1, b2, b3, b4, hr.2, b6, ite_eq_left rfl, (ite_eq_right (by omega)).trans b8, fun j hj => (ite_eq_right (by omega)).trans (M.cell j hj)⟩ M.top
+          ⟨κC, ini_C, b1, b2, b3, b4, hr.2, b6, ite_eq_left rfl, (ite_eq_right (by omega)).trans b8, fun j hj => (ite_eq_right (by omega)).trans (M.cell j hj)⟩ M.top
           (by rw [hC.flat.1]; exact fun y hy => (ite_eq_right (fun e => hy (by unfold WrBuf InBuf; omega))).trans (M.rest y hy)), by have := M.top; simp only; omega, by have := M.top; simp only; omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
       · intro j e x u hj hx hu
         match j with

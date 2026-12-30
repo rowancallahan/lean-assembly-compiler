@@ -1,6 +1,6 @@
 /- Machine bridge (Opus box E), exactness part: the remaining Gen emitters are `template.map encG`.
 `g26_exact` (LET / CONTINUE pop of w words = `popN`), `g32_bpush` (PUT / BPUSH = `bpushT 6`), `g32_bset` (`bsetT`),
-`g32_bnew` (a call of the routine at word 16).  Together with ExprExact / CallExact every word of a CG code block is an encG word
+`g32_bnew` (a call of the routine at word 25).  Together with ExprExact / CallExact every word of a CG code block is an encG word
 of a J template (exit placeholders and patched jumps aside). -/
 import Nano.Run.ExprExact
 import Nano.Run.CallExact
@@ -81,10 +81,10 @@ theorem jal1 (q : Nat) (hq : q < 2 ^ 32) :
     g13 0 (UInt64.ofNat q + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((q : Int) + 2))) := by
   unfold g13; show g5 0 _ = g5 0 _; rw [jal_off q hq]
 
-/-- BNEW (p = 5) is the call of the routine at word 16 -/
-theorem g32_bnew (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 5 u = o ++ [encG (.jal 1 (((16 : Nat) : Int) - (o.length : Int)))] := by
-  show g83 o (g13 1 (bsize o) 16) = _
-  have e : ((16 : UInt64) - bsize o) <<< 2 = iu (4 * (((16 : Nat) : Int) - (o.length : Int))) := by
+/-- BNEW (p = 5) is the call of the routine at word 25 -/
+theorem g32_bnew (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 5 u = o ++ [encG (.jal 1 (((25 : Nat) : Int) - (o.length : Int)))] := by
+  show g83 o (g13 1 (bsize o) 25) = _
+  have e : ((25 : UInt64) - bsize o) <<< 2 = iu (4 * (((25 : Nat) : Int) - (o.length : Int))) := by
     apply UInt64.toNat.inj
     rw [iu_toNat]
     simp [bsize, UInt64.toNat_shiftLeft, UInt64.toNat_sub, Nat.shiftLeft_eq]

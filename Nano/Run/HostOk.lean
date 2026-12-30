@@ -37,7 +37,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
     (y : List UInt8) (hSem : NanoMain.SemF NanoMain.κC p x = .ok y) (hy : y.length ≤ call.outputLength)
-    (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
+    (h16 : call.workAddress.toNat + 240 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     (hS : ∀ Tb, ∃ vs H', semAt (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
       (startH (call.workAddress.toNat + 16)) = some (vs, H')) :

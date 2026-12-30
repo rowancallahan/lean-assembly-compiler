@@ -181,8 +181,8 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       · have := h0 (Or.inr (Or.inr p5)); subst this
         simp only [p5, ite_true] at hU ⊢
         simp only [lnL_nil, rdL, wrL]
-        have hj : C[h]? = some (.jal 1 (((16 : Nat) : Int) - (h : Int))) := by simpa [lnL_nil] using hU 0 (by simp)
-        refine ((takeX (R := fun _ => False) (W := fun _ => False) (nl := K.nl) (E0 := E0) (KL := KL) X.hI hj X.al.take X.al.lt X.c18
+        have hj : C[h]? = some (.jal 1 (((25 : Nat) : Int) - (h : Int))) := by simpa [lnL_nil] using hU 0 (by simp)
+        refine ((takeX (R := fun _ => False) (W := fun _ => False) (nl := K.nl) (E0 := E0) (KL := KL) X.hI hj X.al.take X.al.lt (by decide) X.c18
           fun s hs => X.cb s hs.1 _ _ hj).mono (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
         simp
       simp only [p5, ite_false] at hU ⊢
@@ -233,17 +233,11 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         cases fk with
         | cap =>
           refine noCap (fun env sp H => ?_) (fun _ _ _ _ _ => rfl)
-          simp only [oneF, takeF]; intro h; have := map_cap h
-          cases e : hread K.hb H (H.top - 8) with
-          | none => rw [e] at this; cases this
-          | some d =>
-            simp only [e, ofO, Except.bind] at this; split at this
-            · cases e' : takeS K.hb K.κ sp H <;> simp [e'] at this
-            · cases e2 : hread K.hb H (H.top - d.toNat) <;> cases e' : takeS K.hb K.κ sp H <;> simp [e2, e'] at this
+          simp only [oneF]; intro h; exact takeF_cap _ _ _ _ (map_cap h)
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact takeRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU 0 (by simp)) X.al.take X.al.lt Y.kap X.c18
+          exact takeRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU 0 (by simp)) X.al.take X.al.lt (by decide) X.c18
       simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
       simp only [n135, ite_false] at wa

@@ -91,7 +91,7 @@ theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
   have hlM := Nat.le_max_right 16 (Msp p x)
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
   obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8)
-    (startH (wb + 16)) (.start (by omega) (by omega) (by decide) (by omega))
+    (startH (wb + 16)) (.start (by omega) (by unfold nSizes; omega) (by omega))
   · rw [hSem] at hS; cases hS
     have hl : l.length ≤ κC := hB.len.1
     rw [List.length_map]; exact hl

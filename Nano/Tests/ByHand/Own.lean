@@ -10,10 +10,10 @@ open ParSpec Templates CallProbe SimW
 def d : DefA := ⟨0, 4, 5, 0, 1, .letE 4 1 (.prim 9 [.prim 9 [.prim 5 [], .bin 3 (.loc 0 1) (.loc 2 1)], .bin 3 (.loc 1 1) (.loc 3 1)])
   (.bin 1 (.prim 7 [.loc 4 1, .const 0]) (.prim 7 [.loc 4 1, .const 1]))⟩
 
-/-! ## 2. the machine code: a, b, c, d lie at x31 + 24, .. , x31; `jal 1` to word 16 takes a block, to word 11 gives it back; both lose x1 and x6 -/
+/-! ## 2. the machine code: a, b, c, d lie at x31 + 24, .. , x31; `jal 1` to word 25 takes a block, to word 11 gives it back; both lose x1, x5 to x7, x14, x15 (at most) -/
 def code (L : Nat) : List J :=
   [.addi 10 1 0,                                -- the return address
-   .jal 1 ((16 : Nat) - ((L + 1 : Nat) : Int)), -- x5 := a new block, pushed too: the stack is one word longer from here on
+   .jal 1 ((25 : Nat) - ((L + 1 : Nat) : Int)), -- x5 := a new block, pushed too: the stack is one word longer from here on
    .ld 6 31 32, .ld 7 31 16, .alu 3 6 6 7, .sd 6 5 16,  -- word 0 of the block := a * c
    .ld 6 31 24, .ld 7 31 8, .alu 3 6 6 7, .sd 6 5 24,   -- word 1 := b * d
    .ld 6 5 16, .ld 7 5 24, .alu 1 11 6 7,       -- x11 := the sum
@@ -46,24 +46,24 @@ theorem placed : Placed 4 1 code (withBlock run) := by
   | [a, b, c, u], _ =>
   have g0 := h.arg 0 (by omega); have g1 := h.arg 1 (by omega); have g2 := h.arg 2 (by omega); have g3 := h.arg 3 (by omega)
   simp only [List.getD_cons_zero, List.getD_cons_succ, Nat.reduceMul, Nat.reduceSub, Nat.add_zero] at g0 g1 g2 g3
-  have e : (withBlock run).run hb [a, b, c, u] (s.x 31).toNat H = (takeF hb κC (s.x 31).toNat H).bind fun r => run hb [a, b, c, u] r.1 r.2 := ite_eq_right hns
+  have e : (withBlock run).run hb [a, b, c, u] (s.x 31).toNat H = (takeF hb iniSize (s.x 31).toNat H).bind fun r => run hb [a, b, c, u] r.1 r.2 := ite_eq_right hns
   rw [e]
   have M0 : Mid KL C hb E0 (put s 10 (s.x 1)) H := (h.mid hH (by decide)).keep (by simp [h.x0]) (by simp) rfl rfl (by simpa using h.sp8)
     (by simp; omega) (by simp; omega) (by simpa using h62) fun _ _ _ => rfl
   have s1 : ∀ z, SStarX KL C (L + 1, put s 10 (s.x 1)) z → SStarX KL C (L, s) z := fun z q =>
     SStarX.addi c0 (s.x 1).toNat (by simp) (UInt64.toNat_lt _) (by decide) (by simpa using q)
-  cases ht : takeF hb κC (s.x 31).toNat H with
+  cases ht : takeF hb iniSize (s.x 31).toNat H with
   | error fl =>
     refine ⟨fun _ _ q => (by cases q), fun fk hk q => ?_⟩
     have : fk = .room := by cases q; exact (takeF_err ht).resolve_left hk
     subst this; cases q
-    obtain ⟨s', r, S⟩ := SStarX.take_room (p := 4) M0 hH.alloc c1 (by simpa [κC] using ht)
+    obtain ⟨s', r, S⟩ := SStarX.take_room (p := 4) M0 hH.alloc c1 ht
     exact ⟨s', s1 _ r, S.x0, by simpa using S.x28, by simpa using S.x29, fun a q => by simpa using S.above a (by simpa using q), fun a q => by simpa using S.below a q⟩
   | ok r =>
   obtain ⟨t, H1⟩ := r
-  have hr : takeS hb κC (s.x 31).toNat H = some (t, H1) := by rw [← takeF_ok, ht]; rfl
+  have hr : takeS hb iniSize (s.x 31).toNat H = some (t, H1) := by rw [← takeF_ok, ht]; rfl
   obtain ⟨w1, w2, w3⟩ := takeS_at hr h.cells h8 hsp
-  obtain ⟨t1, t2, t3, t4⟩ := takeS_top hr h8 h.cells (by have := h.heap.hbTop; have := h.heap.hb16; omega)
+  obtain ⟨t1, t2, t3, t4, -⟩ := takeS_top hr h8 h.cells
   simp only [Except.bind, run]
   cases e1 : hput hb H1 (t.toNat + 16) (a * c) with
   | none => exact ⟨fun _ _ q => (by cases q), fun fk hk q => absurd (by cases q; rfl) hk⟩
@@ -89,7 +89,7 @@ theorem placed : Placed 4 1 code (withBlock run) := by
   cases q
   simp only at p2
   -- the block is taken
-  obtain ⟨s2, r2, M2, x31, -, x5, rg2, m2, b2, l2⟩ := SStarX.take M0 hH.alloc c1 (by simpa [κC] using hr)
+  obtain ⟨s2, r2, M2, x31, -, x5, rg2, m2, b2, l2⟩ := SStarX.take M0 hH.alloc c1 hr
   simp only [put_x, put_m, put_b, put_ly, show (31 : Nat) = 10 ↔ False by decide, ite_false] at x31 rg2 m2 b2 l2
   have s8 := h.slot (i := 0) (by decide); have s9 := h.slot (i := 1) (by decide); have s10 := h.slot (i := 2) (by decide); have s11 := h.slot (i := 3) (by decide)
   simp only [Nat.mul_zero, Nat.add_zero, Nat.mul_one, Nat.reduceMul] at s8 s9 s10 s11
@@ -138,12 +138,12 @@ theorem placed : Placed 4 1 code (withBlock run) := by
   obtain ⟨s6, r6, M6, rg6, m8, b6, l6⟩ := SStarX.give M5 hH.alloc c13 (H' := H4) (by rw [y5]; exact ⟨w1, w2, by show t.toNat + 16 ≤ H1.top; omega⟩) (by rw [y5]; exact e5)
   have top6 := M6.heap.topSp
   -- the return
-  have z31 : (s6.x 31).toNat = (s2.x 31).toNat := by rw [rg6 31 (by decide) (by decide), y31]
-  have keepR : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 11 → r ≠ 30 → r ≠ 31 → s6.x r = if r = 10 then s.x 1 else s.x r := fun r q1 q5 q6 q7 q11 q30 q31 =>
-    (rg6 r q1 q6).trans ((yr r q5 q6 q7 q11).trans (rg2 r q1 q5 q6 q7 q30 q31))
+  have z31 : (s6.x 31).toNat = (s2.x 31).toNat := by rw [rg6 31 (by decide) (by decide) (by decide) (by decide) (by decide), y31]
+  have keepR : ∀ r, r ≠ 1 → r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 11 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s6.x r = if r = 10 then s.x 1 else s.x r := fun r q1 q5 q6 q7 q11 q14 q15 q30 q31 =>
+    (rg6 r q1 q6 q7 q14 q15).trans ((yr r q5 q6 q7 q11).trans (rg2 r q1 q5 q6 q7 q30 q31))
   have e31 : (UInt64.ofNat ((s.x 31).toNat + 24)).toNat = (s.x 31).toNat + 24 := toNat_ofNat_lt (by omega)
-  have x11 : s6.x 11 = x + y := by rw [rg6 11 (by decide) (by decide), y11]
-  have x10 : s6.x 10 = s.x 1 := by rw [keepR 10 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; rfl
+  have x11 : s6.x 11 = x + y := by rw [rg6 11 (by decide) (by decide) (by decide) (by decide) (by decide), y11]
+  have x10 : s6.x 10 = s.x 1 := by rw [keepR 10 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; rfl
   refine ⟨put (put (poke (put s6 31 (UInt64.ofNat ((s.x 31).toNat + 24))) ((s.x 31).toNat + 24) (x + y)) 5 (x + y)) 1 (s.x 1), s1 _ (r2.trans (r5.trans (r6.trans ?_))), ?_⟩
   · refine SStarX.addi c14 ((s.x 31).toNat + 24) (by omega) (by omega) (by decide) ?_
     refine SStarX.sd c15 ((s.x 31).toNat + 24) (by simp only [put_x, ite_true]; omega) s11 (by decide) ?_
@@ -161,9 +161,9 @@ theorem placed : Placed 4 1 code (withBlock run) := by
       (by simp [M6.x0]) (by simp) rfl rfl (by show (UInt64.ofNat _).toNat % 8 = 0; rw [e31]; omega) (by show (UInt64.ofNat _).toNat ≤ E0; rw [e31]; omega)
       (by show H4.top ≤ (UInt64.ofNat _).toNat; rw [e31]; omega) (by show (UInt64.ofNat _).toNat + 8 < _; rw [e31]; have := hH.e62; omega) (fun y q1 q2 => by simp only [put_m, poke_m]; rw [ite_eq_right (by omega)])
     refine ⟨M7.x0, ?_, ?_, ?_, ?_, rfl, ?_, M7.heap, M7.cells, ?_, ?_, ?_⟩
-    · simpa using keepR 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · simpa using keepR 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    · simpa using keepR 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    · simpa using keepR 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    · simpa using keepR 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    · simpa using keepR 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     · show (UInt64.ofNat _).toNat = _; rw [e31]; omega
     · intro i hi; rw [show i = 0 by omega]; exact ite_eq_left (by omega)
     · intro _; show x + y = if (UInt64.ofNat _).toNat = _ then x + y else _; rw [e31, ite_eq_left rfl]
@@ -231,7 +231,7 @@ theorem place (hb δ : Nat) (hδ : δ ≤ 2 ^ 32) : SimD δ hb [.w, .w, .w, .w] 
   | some y =>
   simp only [Option.bind_some]
   have hB2 : Bnd hb H2 := ⟨hB.1, by rw [t2, t1]; exact hB.2.1, by rw [t2, t1]; exact hB.2.2⟩
-  rcases give_sh h2 hB2 ht with ⟨e1, e2⟩ | ⟨H3, H3', e1, e2, h3, t3⟩ <;> rw [e1, e2]
+  rcases giveS_sh h2 hB2 ht with ⟨e1, e2⟩ | ⟨H3, H3', e1, e2, h3, t3⟩ <;> rw [e1, e2]
   · rfl
   exact ⟨⟨rfl, trivial⟩, h3, ⟨hB.1, by rw [t3]; exact hB2.2.1, by rw [t3]; exact hB2.2.2⟩, by rw [t3, t2, t1]; exact Nat.le_refl _⟩
 

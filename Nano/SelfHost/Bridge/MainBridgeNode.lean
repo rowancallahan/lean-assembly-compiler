@@ -1729,6 +1729,7 @@ structure CtxR (cx : Ctx) (K : SC) : Prop where
   c29 : K.c29 = UInt64.ofNat cx.inp.length
   inp : K.inp = inpW cx.inp
   inl : cx.inp.length < 2 ^ 64
+  ini : IniOk K.κ
 
 theorem kOf_w {v : List W} (h : kOf v = [.w]) : ∃ x, v = [.w x] := by
   match v, h with | [.w x], _ => exact ⟨x, rfl⟩
@@ -1870,7 +1871,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
       simp (config := { decide := true }) only [primS, ite_true, ite_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
       obtain ⟨⟨a, H2⟩, hb, rfl, rfl⟩ := hs
-      obtain ⟨hfresh, hA'⟩ := hA.take hb
+      obtain ⟨hfresh, hA'⟩ := hA.take ini_lt hX.ini hb
       have hn : ∀ s ls, Kn Γ s → oc.K.getD s 0 ≠ 0 → OwnSpec.dead F s = false → env[s]? = some (.b ls) → ew s ≠ a := by
         intro s ls ks k0 d hs q
         obtain ⟨y, hy, vr, -⟩ := hE.val s ks (.inr d)

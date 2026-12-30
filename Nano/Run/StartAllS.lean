@@ -10,8 +10,8 @@ theorem start_runX {KL : LayW} {C : List J} {S w hb E0 : Nat} {IG : St → Prop}
     {Sd : List UInt64 → Nat → Hp → Option (List UInt64 × Hp)}
     (hC : C.all dstOk = true) (h0 : At C 0 (stubJ S)) (hS : At C S (startJ S w)) (hM : DefXS KL C w 0 1 IG hb E0 Sd)
     (s0 : St) (z0 : s0.x 0 = 0) (hhb : hb = (s0.x 12).toNat + 16) (ha8 : (s0.x 12).toNat % 8 = 0)
-    (hE0 : ((s0.x 2 >>> 3) <<< 3).toNat = E0) (hroom : hb + 8 ≤ E0) (hE62 : E0 < 2 ^ 62)
-    (hret : s0.b + s0.lo (S + 13) < 2 ^ 64)
+    (hE0 : ((s0.x 2 >>> 3) <<< 3).toNat = E0) (hroom : hb + 224 ≤ E0) (hE62 : E0 < 2 ^ 62)
+    (hret0 : s0.b + s0.lo (S + 12) < 2 ^ 64) (hret : s0.b + s0.lo (S + 13) < 2 ^ 64)
     (hIG : ∀ s1, Entry s0 s1 S → IG s1)
     (hIGm : ∀ s, IG s → s.m (s0.x 12).toNat = s0.x 1 ∧ s.m ((s0.x 12).toNat + 8) = s0.x 8)
     {vs : List UInt64} {H' : Hp} (hSd : Sd [] E0 (startH hb) = some (vs, H'))
@@ -29,8 +29,7 @@ theorem start_runX {KL : LayW} {C : List J} {S w hb E0 : Nat} {IG : St → Prop}
       ∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255 := by
   subst hhb hE0
   have l12 := (s0.x 12).toNat_lt
-  obtain ⟨s1, h1, en⟩ := start_setupX (K := KL) h0 hS s0 z0 (by omega) hroom ⟨hlo, by omega, ha8⟩
-    ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩ hCl hC18 hwl
+  obtain ⟨s1, h1, en⟩ := start_setupX (K := KL) h0 hS s0 z0 hE62 hroom (fun i hi => ⟨by omega, by omega, by omega⟩) hbase hret0 hCl hC18 hwl
   have b1 : s1.b = s0.b := by rw [h1.star.b]
   have w1 : s1.lo = s0.lo := St.w_eq h1.star.w
   have R1 : HRel ((s0.x 12).toNat + 16) s1 (startH ((s0.x 12).toNat + 16)) := en.rel ha8 hroom hE62

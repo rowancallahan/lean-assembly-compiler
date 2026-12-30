@@ -26,9 +26,17 @@ theorem ok_656 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 
 theorem ok_657 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 657) :
     Spec657 inp (defMean inp κC ms PC.d657) := by
-  intro a0 a1
-  refine defMean_den (C.g34 a0 a1) PC.b657 ([.b a0, .w a1] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0
+  refine defMean_den (C.g34b a0) PC.b657 ([.b a0] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b657
+  den_unfold
+  den
+
+theorem ok_658 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 658) :
+    Spec658 inp (defMean inp κC ms PC.d658) := by
+  intro a0 a1 a2
+  refine defMean_den (C.g34c a0 a1 a2) PC.b658 ([.b a0, .w a1, .w a2] ++ List.replicate 9 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b658
   den_unfold
   den
 

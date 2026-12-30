@@ -13,7 +13,8 @@ V = os.path.join(HERE, '..', '..', 'nano', 'v2self')
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 CAP, BIG = 1 << 21, 256 << 20
-GRP = 16777440   # measured with the compiler of b05e1272, which checked every word
+GRP = {'rv': 16777664, 'x86': 16777664, 'arm': 16777448}   # 16777440 when every word was checked and no list was freed (b05e1272); 8 for the head of the free blocks; 216 more for a head
+# for each block size, which the ARM generator (GenArm) does not have
 
 
 def tool(*names):
@@ -77,7 +78,7 @@ def target(t):
             lo, hi = (mid, hi) if g[0] == -1 else (lo, mid)
         return hi
     hi = least('grp', b'ab', (0, 1))
-    assert hi == GRP, ('least work memory of a group of leaf operands', t, hi, GRP)
+    assert hi == GRP[t], ('least work memory of a group of leaf operands', t, hi, GRP[t])
     want('grp: work %d' % hi, call(t, 'grp', b'ab', hi), 0, 1)
     want('grp: work %d (no room for the group)' % (hi - 8), call(t, 'grp', b'ab', hi - 8), -1, 0, 0)
     for p, n, last in (('buf', 5, (0, 3)), ('out', 5, (0, 5)), ('buf', CAP + 1, (-2, 0)), ('out', CAP + 1, (-2, 0))):

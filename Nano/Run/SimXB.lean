@@ -55,8 +55,12 @@ theorem startJ_good (S w : Nat) : ∀ i ∈ startJ S w, GoodX i := by
   rcases hi with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h |
     h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
 
+theorem takeT_lit : takeT 1 25 iniSize = [.ld 6 30 (-8), .alu 2 6 30 6, .ld 7 6 152, .beq 7 0 7, .alu 1 5 6 7, .ld 7 5 0, .sd 7 6 152, .sd 0 5 0, .jal 0 21, .jal 0 0, .addi 5 30 (-8), .addi 6 0 4,
+    .slli 6 6 11, .addi 6 6 0, .slli 6 6 11, .addi 6 6 16, .alu 1 6 6 30, .bgeu 31 6 2, .jal 0 (-42), .addi 7 0 1024, .slli 7 7 11, .addi 7 7 0, .sd 7 5 8,
+    .ld 7 5 0, .alu 1 7 7 6, .alu 2 7 7 30, .sd 0 5 0, .addi 30 6 0, .sd 7 30 (-8), .addi 31 31 (-8), .bgeu 31 30 2, .jal 0 (-55), .sd 5 31 0, .jalr 0 1] := by with_unfolding_all rfl
+
 theorem stubT_good : ∀ i ∈ stubT, GoodX i := by
-  simp [stubT, giveT, takeT_lit, GoodX, GoodW]
+  simp [stubT, giveT, takeT_lit, initT, GoodX, GoodW]
 
 theorem stubJ_good (S : Nat) : ∀ i ∈ stubJ S, GoodX i := by
   intro i hi; rcases List.mem_cons.1 hi with h | h

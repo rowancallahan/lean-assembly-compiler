@@ -409,7 +409,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
           simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF] at h
-      exact .inl (hA.take_fail (map_err h))
+      exact .inl (hA.take_fail ini_lt (map_err h))
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
@@ -1003,7 +1003,7 @@ set_option maxHeartbeats 1000000 in
 /-- **every def meets its contract** (by induction over the program, O's walk accumulating parameter / result kinds) -/
 theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
+    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : IniOk P.κ)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (hv : OvR P.ov P.κ inp sigs Ks ds) (hvf : OvFail P.ov P.κ inp sigs Ks ds) :
     ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧ modesTo Ks ds n = some (ps, rs) ∧
@@ -1115,7 +1115,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           have hfs : (scW P ds i low g).fs i = g := by simp [scW]
           rw [hfs]; exact hfg
       have hX : ∀ f g, CtxR (cxf f) (scW P ds n low g) :=
-        fun f g => ⟨rfl, by simp [scW, cxf, hc29], by simp [scW, cxf, hinp], hil⟩
+        fun f g => ⟨rfl, by simp [scW, cxf, hc29], by simp [scW, cxf, hinp], hil, by simpa [scW] using hκ⟩
       have hp' : ∀ g, (scW P ds n low g).p = ds[n].npw := fun g => by simp only [scW, hda]
       -- DefR, at every self-call depth
       have stepR : G n → ∀ (f : List W → Except Stop (List W)) (g : SemD), Resp f sigs[n] →
@@ -1287,7 +1287,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
 with `SemF` stopping with `cap` -/
 theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
+    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : IniOk P.κ)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (hv : OvR P.ov P.κ inp sigs Ks ds) (hvf : OvFail P.ov P.κ inp sigs Ks ds) (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (fl : Fail)
     (h : semAtF P ds (ds.length - 1) [] sp H = .error fl) : FailOK fl (SemF P.κ ds inp) := by
@@ -1297,7 +1297,7 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   have hk : ds.length - 1 < ds.length := by omega
   have hsk : sigs[ds.length - 1]? = some ([], [.b]) := by
     rw [List.getLast?_eq_getElem?] at hlast; rw [← hsl]; exact hlast
-  obtain ⟨ps, rs, -, -, -, -, hall⟩ := prog_fail P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO hv hvf ds.length (Nat.le_refl _)
+  obtain ⟨ps, rs, -, -, -, -, hall⟩ := prog_fail P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hSO hv hvf ds.length (Nat.le_refl _)
   obtain ⟨R, -, -, -, -, f, hf, hgg⟩ := hall (ds.length - 1) hk; obtain ⟨-, hDF⟩ := hgg hgm
   have hsg : sigs.getD (ds.length - 1) ([], []) = ([], [.b]) := by simp [List.getD_eq_getElem?_getD, hsk]
   rw [hsg] at hDF
@@ -1320,7 +1320,7 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
 result, or fails by `room`, or reports `cap` exactly when `SemF` does -/
 theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
+    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : IniOk P.κ)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (hv : OvR P.ov P.κ inp sigs Ks ds) (hvf : OvFail P.ov P.κ inp sigs Ks ds) (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) :
     (∃ a l H', semAtF P ds (ds.length - 1) [] sp H = .ok ([a], H') ∧ BufAt P.hb P.κ H' a l ∧
@@ -1332,10 +1332,10 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     left
     have hs : semAt P ds (ds.length - 1) [] sp H = some r := by
       rw [← oD_semAt]; simp only [oD, hr]; rfl
-    obtain ⟨a, l, e, hb, hS⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hv sp H r.1 r.2 hA0 hs
+    obtain ⟨a, l, e, hb, hS⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hv sp H r.1 r.2 hA0 hs
     exact ⟨a, l, r.2, by rw [← e], hb, hS⟩
   | error fl =>
-    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO hv hvf sp H hA0 fl hr with rfl | ⟨rfl, hS⟩
+    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hSO hv hvf sp H hA0 fl hr with rfl | ⟨rfl, hS⟩
     · exact .inr (.inl rfl)
     · exact .inr (.inr ⟨rfl, hS⟩)
 
@@ -1375,7 +1375,7 @@ theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun
   obtain ⟨G, hTy⟩ := hv.ty
   have hO := hv.lin; have hK2 := hv.k2
   have hil : x.length < 2 ^ 64 := by omega
-  have hκ : κC < 2 ^ 40 := by decide
+  have hκ : IniOk κC := ini_C
   cases hS : SemF κC p x with
   | ok y =>
     obtain ⟨R, hR⟩ := main_room p sigs Ks x hTy hO hK2 hil κC hκ y hS _ (hv.val _) (hv.ex _)
@@ -1401,6 +1401,6 @@ theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandR
   obtain ⟨sigs, Ks, hv⟩ := hv
   obtain ⟨G, hTy⟩ := hv.ty
   have hO := hv.lin; have hK2 := hv.k2
-  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) hp.self (hv.val _) (hv.fail _) sp H hA0
+  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) ini_C hp.self (hv.val _) (hv.fail _) sp H hA0
 
 end NanoMain

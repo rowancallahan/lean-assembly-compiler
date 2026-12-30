@@ -60,7 +60,7 @@ J steps to its return `pr` with `y` at a3; if `semAtF main` fails with `fk`, `C`
 def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
   ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
     2048 ≤ (s0.x 12).toNat →
-    (s0.x 12).toNat + 24 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
+    (s0.x 12).toNat + 240 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
     (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
     ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
     KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
@@ -82,7 +82,7 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
     (hTy : NanoMain.TyGProg p sigs G) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2) (hv : NanoMain.OvR ov NanoMain.κC x sigs Ks p)
     (hx11 : s0.x 11 = UInt64.ofNat x.length) (hxl : x.length < 2 ^ 64)
     (hrun : ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 → 2048 ≤ (s0.x 12).toNat →
-         (s0.x 12).toNat + 24 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
+         (s0.x 12).toNat + 240 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
          (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
          ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
          KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
@@ -105,8 +105,8 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
   intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   have hR := hrun KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   refine ⟨fun vs H' hSd => ?_, hR.2⟩
-  obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl hv E0 _ _ _
-    (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
+  obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl NanoMain.ini_C hv E0 _ _ _
+    (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by unfold nSizes; omega) (by omega)) hSd
   refine ⟨_, hS, fun hQ hout hwO => ?_⟩
   obtain ⟨_, -, b1, b2, b3, -, hll, h40, hm0, -, hcell⟩ := hB
   simp only [List.length_map] at hQ hout hwO ⊢

@@ -194,9 +194,9 @@ theorem code_room (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Op
   have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
   have r32 := L.ram.2
   have wa := sc.workAligned
-  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24
+  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 240
   · exact host_tiny L I hC sc hld hsm
-  · have hl24 : 24 ≤ MspV ov p x := Msp_ge p _
+  · have hl24 : 240 ≤ MspV ov p x := Msp_ge p _
     have hxl := sc.inputSmall
     obtain ⟨s', r, pc, st, rest⟩ := host_stop L I hC sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
         have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =

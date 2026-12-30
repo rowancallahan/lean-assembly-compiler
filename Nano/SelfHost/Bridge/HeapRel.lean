@@ -102,13 +102,12 @@ theorem BufR.set {hb r : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufR 
 /-- the room of the block at `a`: its second word -/
 def room (H : Hp) (a : Nat) : Nat := ((H.m (a + 8)).getD 0).toNat
 
-/-- the rooms that a block may have.  For now all blocks have the largest one; **only `RoomOk.full` and `RoomOk.all` use this** -/
-def RoomOk (κ r : Nat) : Prop := r = κ
-theorem RoomOk.le {κ r : Nat} (h : RoomOk κ r) : r ≤ κ := Nat.le_of_eq h
+/-- the rooms that a block may have: that of one of the sizes.  For now all blocks have the largest room `κ`; **only `RoomOk.full` and `RoomOk.all` use this** -/
+def RoomOk (κ r : Nat) : Prop := r = κ ∧ ∃ i, i < nSizes ∧ r = capOf i
+theorem RoomOk.le {κ r : Nat} (h : RoomOk κ r) : r ≤ κ := Nat.le_of_eq h.1
 /-- a block that is full has the largest room -/
-theorem RoomOk.full {κ r n : Nat} (h : RoomOk κ r) (hn : n < κ) : n < r := h ▸ hn
-
-theorem RoomOk.all {κ r : Nat} (h : RoomOk κ r) : r = κ := h
+theorem RoomOk.full {κ r n : Nat} (h : RoomOk κ r) (hn : n < κ) : n < r := h.1 ▸ hn
+theorem RoomOk.all {κ r : Nat} (h : RoomOk κ r) : r = κ := h.1
 
 /-- **the list `l` lies at `a`**, in a block with some room -/
 def BufAt (hb κ : Nat) (H : Hp) (a : UInt64) (l : List UInt64) : Prop := ∃ r, RoomOk κ r ∧ BufR hb r H a l

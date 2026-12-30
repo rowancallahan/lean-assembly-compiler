@@ -11,8 +11,11 @@ structure Hp where
   top : Nat
   m : Nat → Option UInt64
 
-/-- **the heap at the start**: no block; its first word, just below the top, is 0: the head of the (empty) list of free blocks -/
-def startH (hb : Nat) : Hp := ⟨hb + 8, fun a => if a = hb then some 0 else none⟩
+/-- the number of block sizes: the largest block has room for 2^28 numbers, more than 2 GB -/
+def nSizes : Nat := 27
+/-- **the heap at the start**: no block; one word for each size, 0: the head of its (empty) list of free blocks; then, just below the top, the distance down to the start -/
+def startH (hb : Nat) : Hp := ⟨hb + 8 * nSizes + 8, fun a => if a = hb + 8 * nSizes then some (UInt64.ofNat (8 * nSizes + 8)) else
+  if hb ≤ a ∧ a < hb + 8 * nSizes ∧ (a - hb) % 8 = 0 then some 0 else none⟩
 
 /-- memory agrees with the heap image on its known cells; t5 is the heap top -/
 def HI (hb : Nat) (H : Hp) (s : St) : Prop :=
