@@ -440,7 +440,7 @@ def _():
 
 # awk. The real ones differ in corners, so three are asked: mawk, gawk and original-awk; what two of them say counts. Where all three differ nothing is compared, and that is counted.
 # Left out: what POSIX leaves open or this awk does not have (functions of one's own, getline, > and |, 0x10, inf, nan, two side effects on a variable in one expression, the order of `for (k in a)`, a text as the new NF).
-AWK = {"SORT": False, "CORNER": 0, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "refused only here (damaged programs)": 0}
+AWK = {"SORT": False, "CORNER": 0, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "no room": 0, "refused only here (damaged programs)": 0}
 AWK_USES = ["{print FNR, NR, $1}", "FNR == 1", "{print $1}", "{print $NF}", "{print $2, $1}", "NR % 2 == 0", "END {print NR}", "{s += $2} END {print s}", "$2 > 20 {print $1}", "/ERROR/ {n++} END {print n + 0}", "{print NR \": \" $0}", "NF", "!/^#/", "length > 20", "{$1 = \"\"; print}", "{print length($0)}", "NR == 2, NR == 4", "{gsub(/[0-9]+/, \"N\"); print}",
     "{c[$1]++} END {for (k in c) print k, c[k]}", "!seen[$0]++", "{a[NR] = $0} END {for (i = NR; i > 0; i--) print a[i]}", "BEGIN {FS = \":\"} {print $1}", "BEGIN {OFS = \",\"} {$1 = $1; print}", "{for (i = NF; i > 0; i--) printf \"%s%s\", $i, (i > 1 ? OFS : ORS)}", "{n = split($0, w, /[^a-z]+/); for (i = 1; i <= n; i++) if (w[i] != \"\") print w[i]}",
     "$1 ~ /^[0-9]/ {print toupper($3)}", "{sub(/ +$/, \"\"); print}", "/def/,/return/", "{printf \"%-10s|%5d|\\n\", $1, $2}", "{if ($2 > max) {max = $2; who = $1}} END {print who, max}", "NR > 1 {print prev} {prev = $0}", "{print substr($0, 1, 10)}", "match($0, /[0-9]+/) {print substr($0, RSTART, RLENGTH)}", "BEGIN {while (i < 5) print ++i}",
@@ -449,7 +449,8 @@ AWK_USES = ["{print FNR, NR, $1}", "FNR == 1", "{print $1}", "{print $NF}", "{pr
 AWK_CORNERS = open(H + "/awk_corners.txt").read().rstrip("\n").split("\n===\n")  # one or more questions each about a corner of the language
 def awk_program():
     pick = R.choice; many = lambda f, a, b: [f() for _ in range(R.randint(a, b))]
-    re_ = lambda: "/" + pick(["a", "b+", "^a", "b$", "[ab]", "[^ab]+", "a|b", "(a|b)*c", ".", "^$", "a.b", "[0-9]+", "a*", "\\.", "^[a-c]", "x?", "ab{2}", "\\/", "[a-z]+[0-9]*", " +", "[\\/.]", "\\t", "[^\\]a]", "[\\-+]", "[a\\^]", "[[:digit:]]+", "[^[:space:]]", "[a-c0-9]+$", "(b|^)a", "a{1,2}", "\\(?a\\)?", "[\\n]", "(ab)+|c"]) + "/"
+    set_ = lambda: "/[" + pick(["", "", "^"]) + pick(["", "", "", "-", "]"]) + "".join(pick(["a", "b", "^", "+-\\-", "\\[-a", ":", ".", "=", "[a", "a-c", "0-9", "\\-", "\\]", "\\[", "\\^", "\\.", "\\:", "\\,", "\\ ", "\\\\", "\\/", "[:alpha:]"]) for _ in range(R.randint(1, 4))) + pick(["", "", "-"]) + "]" + pick(["", "+", "a"]) + "/"
+    re_ = lambda: set_() if R.random() < 0.15 else "/" + pick(["a", "b+", "^a", "b$", "[ab]", "[^ab]+", "a|b", "(a|b)*c", ".", "^$", "a.b", "[0-9]+", "a*", "\\.", "^[a-c]", "x?", "ab{2}", "\\/", "[a-z]+[0-9]*", " +", "[\\/.]", "\\t", "[^\\]a]", "[\\-+]", "[a\\^]", "[[:digit:]]+", "[^[:space:]]", "[a-c0-9]+$", "(b|^)a", "a{1,2}", "\\(?a\\)?", "[\\n]", "(ab)+|c"]) + "/"
     lit = lambda: '"' + pick(["", "a", "ab", "b c", "10", "2", "x", " ", "abc", "3x", "\\t", "\\n", "\\\\", "a.b", "-1", "+", "\\/", "\\\"", "\\101", "1e1", " 5 ", "B"]) + '"'
     def left(): return pick(["s", "t", "i", "j", "n", "s", "$" + str(R.randint(0, 5)), "$(i + 0)", "$NF", "a[" + sub() + "]", "b[" + sub() + "]", "NF" if R.random() < .3 else "n"])
     def sub(): q = R.random(); return num(0) if q < .5 else val(0) if q < .85 else val(0) + ", " + num(0)
@@ -578,6 +579,7 @@ def one_tool(t):
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else sh([f"{D}/{t}"] + a + names, i)
+            if t == "awk" and b"there is no room left for texts" in me[0]: AWK["no room"] += 1; assert AWK["no room"] <= 2 + N // 1000, (a, me); continue  # a text that grows fourfold with every line; for ordinary programs see room.py
             try: ref = real(t, a, names, fs, i)
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]

@@ -44,47 +44,30 @@ def quoted (quote : Bool) : Nat → Bytes → Option (Bytes × Bytes)
 awk's own rules for a backslash; the result is a text for the reader of `sed -E` -/
 /-- a byte as itself -/
 def plain (c : UInt8) : Bytes := if (txt ".[]()*+?{}|^$\\").contains c then [92, c] else [c]
-/-- how the reader of `sed` wants a newline and a backslash in `[ ]` -/
-def inSed (c : UInt8) : Bytes := if c = 10 then txt "\\n" else if c = 92 then txt "\\\\" else [c]
-/-- The inside of `[ ]`: a backslash quotes there too. `sp`: which of `] ^ -` came with a backslash; they are put where they stand for themselves. `at'`: 0 nothing has been read, 1 the last sign was a plain `-`, 2 else. Refused: such a sign as an end of a range -/
-def inSet : Nat → Nat → List UInt8 → Bytes → Option (List UInt8 × Bytes × Bytes)
-  | 0, _, _, _ => none
-  | _, _, _, [] => none
-  | n + 1, at', sp, c :: l =>
-    let add := fun (b : Bytes) (k : Nat) (l : Bytes) => (inSet n k sp l).map fun (sp, s, r) => (sp, b ++ s, r)
-    let one := fun (b : UInt8) (l : Bytes) =>
-      if b = 93 ∨ b = 94 ∨ b = 45 then (if at' = 1 ∨ l.head? = some 45 then none else inSet n 2 (b :: sp) l) else
-      if b = 91 ∧ (l.head? = some 58 ∨ l.head? = some 46 ∨ l.head? = some 61) then none else add (inSed b) 2 l
-    if c = 92 then (match octal l with
-      | some (b, l) => one b l
-      | none => match l with
-        | [] => none
-        | d :: l => if (txt ".[]()*+?{}|^$-").contains d then one d l else (slash d).bind fun b => one b l) else
+/-- The sign that a backslash and the text l behind it stand for, and what follows. Some signs need no backslash, and the real ones take it all the same. A letter that is not in `slash` and `\<`, `\>`, `\'`, `` \` `` are refused: gawk gives them a meaning. -/
+def back (l : Bytes) : Option (UInt8 × Bytes) := match octal l with
+  | some r => some r
+  | none => match l with
+    | [] => none
+    | d :: l => if (txt ".[]()*+?{}|^$\\ !#%&,-:;=@_~").contains d then some (d, l) else (slash d).map fun b => (b, l)
+/-- a byte as itself in `[ ]` -/
+def inSed (c : UInt8) : Bytes := if c = 10 then txt "\\n" else [91, 46, c, 46, 93]
+/-- `where'`: 0 outside of `[ ]`, 1 behind the `[` or `[^`, 2 farther in. In `[ ]` a backslash quotes too; there all other signs stay as they are. -/
+def ereText : Nat → Nat → Bytes → Option Bytes
+  | 0, _, _ => none
+  | _, where', [] => if where' = 0 then some [] else none
+  | n + 1, where', c :: l =>
+    if c = 92 then (back l).bind fun (b, l) => (ereText n (if where' = 0 then 0 else 2) l).map ((if where' = 0 then plain b else inSed b) ++ ·) else
+    if where' = 0 then
+      if c ≠ 91 then (ereText n 0 l).map (c :: ·) else
+      if l.head? = some 94 then (ereText n 1 l.tail).map ([91, 94] ++ ·) else (ereText n 1 l).map ([91] ++ ·)
+    else
     if c = 91 ∧ (l.head? = some 58 ∨ l.head? = some 46 ∨ l.head? = some 61) then (match l with
-      | d :: l => let a := l.takeWhile (· ≠ 93); add ([91, d] ++ a ++ [93]) 2 (l.drop (a.length + 1))  -- up to the `]` of `:]`
+      | d :: l => let a := l.takeWhile (· ≠ 93); if a.length = l.length then none else (ereText n 2 (l.drop (a.length + 1))).map ([91, d] ++ a ++ [93] ++ ·)  -- up to the `]` of `:]`
       | [] => none) else
-    if c = 93 ∧ at' ≠ 0 then some (sp, [], l) else add [c] (if c = 45 ∧ at' ≠ 0 then 1 else 2) l
-/-- a set with the quoted signs in it: `]` first, then the rest, `^` and `-` last -/
-def setText (no : Bool) (sp : List UInt8) (s : Bytes) : Bytes :=
-  let has := fun (b : UInt8) => if sp.contains b then [b] else []
-  let s := has 93 ++ s
-  if !no ∧ s = [] then (if sp.contains 45 then (if sp.contains 94 then txt "[-^]" else txt "-") else txt "\\^") else
-  txt (if no then "[^" else "[") ++ s ++ has 94 ++ has 45 ++ [93]
-def ereText : Nat → Bytes → Option Bytes
-  | 0, _ => none
-  | _, [] => some []
-  | n + 1, c :: l =>
-    if c = 92 then (match octal l with
-      | some (b, l) => (ereText n l).map (plain b ++ ·)
-      | none => match l with
-        | [] => none
-        | d :: l => if (txt ".[]()*+?{}|^$\\").contains d then (ereText n l).map ([92, d] ++ ·) else (slash d).bind fun b => (ereText n l).map (plain b ++ ·)) else
-    if c = 91 then
-      let no : Bool := l.head? = some 94
-      (inSet (l.length + 1) 0 [] (if no then l.tail else l)).bind fun (sp, s, r) => (ereText n r).map (setText no sp s ++ ·)
-    else (ereText n l).map (c :: ·)
+    (ereText n (if c = 93 ∧ where' ≠ 1 then 0 else 2) l).map (c :: ·)
 /-- A 0 byte is refused, and what takes more room than `grep` and `sed` allow -/
-def awkPattern (l : Bytes) : Option Pat := if 0 ∈ l then none else ((ereText (l.length + 1) l).bind fun l => patternOf .extended false l true).filter fun p => room p ≤ 65536
+def awkPattern (l : Bytes) : Option Pat := if 0 ∈ l then none else ((ereText (l.length + 1) 0 l).bind fun l => patternOf .extended false l true).filter fun p => room p ≤ 65536
 
 /-- the text of a pattern up to the next `/` that is not behind a backslash -/
 def slashed' : Bytes → Option (Bytes × Bytes)

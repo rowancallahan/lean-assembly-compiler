@@ -2,7 +2,7 @@
 /-! ## The patterns that have been read
 They stand behind the cells: a 0, then for each pattern its numbers, its text and the two lengths. -/
 /-! ### No 0 byte comes in -/
-theorem back_zero {g l b r} (h : back g l = some (b, r)) (z : 0 ∉ l) : b ≠ 0 ∧ 0 ∉ r := by
+theorem back_zero {l b r} (h : back l = some (b, r)) (z : 0 ∉ l) : b ≠ 0 ∧ 0 ∉ r := by
   refine ⟨?_, by obtain ⟨p, hp⟩ := back_part h; intro q; exact z (by rw [hp]; simp [q])⟩
   rw [back.eq_def] at h
   cases o : octal l with
@@ -19,96 +19,53 @@ theorem back_zero {g l b r} (h : back g l = some (b, r)) (z : 0 ∉ l) : b ≠ 0
 theorem plain_zero {b : UInt8} (h : b ≠ 0) : 0 ∉ plain b ∧ 0 ∉ inSed b := by
   refine ⟨?_, ?_⟩
   · rw [plain]; split <;> simp [Ne.symm h]
-  · rw [inSed]; split; decide; split; decide; simp [Ne.symm h]
-theorem inSet_zero (n : Nat) : ∀ a sp l sps w r, inSet n a sp l = some (sps, w, r) → 0 ∉ l → 0 ∉ w := by
+  · rw [inSed]; split; decide; simp [Ne.symm h]
+theorem ereText_zero (n : Nat) : ∀ a l T, ereText n a l = some T → 0 ∉ l → 0 ∉ T := by
   induction n with
-  | zero => intro a sp l sps w r h; cases l <;> cases h
+  | zero => intro a l T h; cases h
   | succ n ih =>
-    intro a sp l sps w r h z
+    intro a l T h z
     cases l with
-    | nil => rw [inSet_nil] at h; cases h
+    | nil => rw [ereText.eq_def] at h; dsimp only at h; split at h <;> cases h; simp
     | cons c l =>
       have zl : 0 ∉ l := fun q => z (by simp [q])
       have zc : c ≠ 0 := fun q => z (by simp [q])
-      have pre : ∀ (v : Bytes) (a sp l'), 0 ∉ v → 0 ∉ l' → before' v (inSet n a sp l') = some (sps, w, r) → 0 ∉ w := by
-        intro v a sp l' z1 z2 h
-        cases o : inSet n a sp l' with
+      have pre : ∀ (a : Nat) (v l' : Bytes), 0 ∉ v → 0 ∉ l' → (ereText n a l').map (v ++ ·) = some T → 0 ∉ T := by
+        intro a v l' z1 z2 h
+        cases o : ereText n a l' with
         | none => rw [o] at h; cases h
-        | some x =>
-          obtain ⟨x1, x2, x3⟩ := x; rw [o] at h; cases h
-          have := ih _ _ _ _ _ _ o z2; simp [z1, this]
-      rw [inSet_cons] at h
+        | some x => rw [o] at h; cases h; simp [z1, ih _ _ _ o z2]
+      have one : ∀ a, (ereText n a l).map (c :: ·) = some T → 0 ∉ T := fun a => pre a [c] l (by simp [Ne.symm zc]) zl
+      rw [ereText.eq_def] at h; dsimp only at h
       split at h
-      · cases hb : back true l with
+      · cases hb : back l with
         | none => rw [hb] at h; cases h
         | some p =>
-          obtain ⟨b, r'⟩ := p; rw [hb, Option.bind_some] at h; dsimp only at h; rw [quotedIn] at h
-          obtain ⟨b0, r0⟩ := back_zero hb zl
-          split at h
-          · split at h
-            · cases h
-            · exact pre [] _ _ _ (by simp) r0 (by rw [before_nil]; exact h)
-          · split at h
-            · cases h
-            · exact pre _ _ _ _ (plain_zero b0).2 r0 h
-      · split at h
-        · cases l with
-          | nil => cases h
-          | cons d l =>
-            have z2 : 0 ∉ l := fun q => zl (by simp [q])
-            have zd : d ≠ 0 := fun q => zl (by simp [q])
-            refine pre _ _ _ _ ?_ (fun q => z2 (List.mem_of_mem_drop q)) h
-            simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
-            rintro ((q | q) | q)
-            · rcases q with q | q; exact absurd q (by decide); exact zd q.symm
-            · exact z2 ((List.takeWhile_sublist _).subset q)
-            · exact absurd q (by decide)
-        · split at h
-          · cases h; simp
-          · exact pre _ _ _ _ (by simp [Ne.symm zc]) zl h
-theorem ite_zero {c : Prop} [Decidable c] {a b : Bytes} (x : 0 ∉ a) (y : 0 ∉ b) : 0 ∉ if c then a else b := by split <;> assumption
-theorem setText_zero (no sp) {w : Bytes} (z : 0 ∉ w) : 0 ∉ setText no sp w := by
-  rw [setText]; dsimp only
-  refine ite_zero (ite_zero (ite_zero (by decide +kernel) (by decide +kernel)) (by decide +kernel)) ?_
-  intro q
-  rcases List.mem_append.1 q with q | q
-  · rcases List.mem_append.1 q with q | q
-    · rcases List.mem_append.1 q with q | q
-      · rcases List.mem_append.1 q with q | q
-        · cases no <;> revert q <;> decide +kernel
-        · exact ite_zero (c := sp.contains 93 = true) (a := [93]) (b := []) (by decide) (by decide) ((List.mem_append.1 q).resolve_right z)
-      · exact ite_zero (by decide) (by decide) q
-    · exact ite_zero (by decide) (by decide) q
-  · revert q; decide
-theorem ereText_zero (n : Nat) : ∀ l T, ereText n l = some T → 0 ∉ l → 0 ∉ T := by
-  induction n with
-  | zero => intro l T h; cases l <;> cases h
-  | succ n ih =>
-    intro l T h z
-    cases l with
-    | nil => cases h; simp
-    | cons c l =>
-      have zl : 0 ∉ l := fun q => z (by simp [q])
-      have zc : c ≠ 0 := fun q => z (by simp [q])
-      have pre : ∀ (v l' : Bytes), 0 ∉ v → 0 ∉ l' → (ereText n l').map (v ++ ·) = some T → 0 ∉ T := by
-        intro v l' z1 z2 h
-        cases o : ereText n l' with
-        | none => rw [o] at h; cases h
-        | some x => rw [o] at h; cases h; simp [z1, ih _ _ o z2]
-      rw [ereText_cons] at h
+          obtain ⟨b, r⟩ := p; rw [hb, Option.bind_some] at h; obtain ⟨b0, r0⟩ := back_zero hb zl
+          refine pre _ _ _ ?_ r0 h
+          split; exact (plain_zero b0).1; exact (plain_zero b0).2
       split at h
-      · cases hb : back false l with
-        | none => rw [hb] at h; cases h
-        | some p => obtain ⟨b, r⟩ := p; rw [hb, Option.bind_some] at h; obtain ⟨b0, r0⟩ := back_zero hb zl; exact pre _ _ (plain_zero b0).1 r0 h
       · split at h
-        · cases o : inSet (l.length + 1) 0 [] (if l.head? = some 94 then l.tail else l) with
-          | none => rw [o] at h; cases h
-          | some x =>
-            obtain ⟨sp, w, r⟩ := x; rw [o] at h
-            have z3 : 0 ∉ (if l.head? = some 94 then l.tail else l) := by split; exact fun q => zl (List.mem_of_mem_tail q); exact zl
-            obtain ⟨p, h1, _⟩ := inSet_le _ _ _ _ _ _ _ o
-            exact pre _ _ (setText_zero _ _ (inSet_zero _ _ _ _ _ _ _ o z3)) (fun q => z3 (by rw [h1]; simp [q])) h
-        · exact pre [c] l (by simp [Ne.symm zc]) zl h
+        · exact one 0 h
+        split at h
+        · exact pre 1 _ _ (by decide) (fun q => zl (List.mem_of_mem_tail q)) h
+        · exact pre 1 _ _ (by decide) zl h
+      split at h
+      · cases l with
+        | nil => cases h
+        | cons d l =>
+          have z2 : 0 ∉ l := fun q => zl (by simp [q])
+          have zd : d ≠ 0 := fun q => zl (by simp [q])
+          dsimp only at h
+          split at h
+          · cases h
+          refine pre 2 _ _ ?_ (fun q => z2 (List.mem_of_mem_drop q)) h
+          simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+          rintro ((q | q) | q)
+          · rcases q with q | q; exact absurd q (by decide); exact zd q.symm
+          · exact z2 ((List.takeWhile_sublist _).subset q)
+          · exact absurd q (by decide)
+      · exact one _ h
 /-! ### What stands in v -/
 def bytes' (l : Bytes) : Buf := l.map UInt8.toUInt64
 /-- the numbers lg are the pattern of the text s; the marks of an earlier search may still be in them -/
@@ -264,25 +221,19 @@ theorem compile_eq {i e t m : UInt64} {h v : Buf} {n : Nat} {s : Bytes} (st : St
     rw [hc] at h1; simp at h1
     exact z0 ((List.dropWhile_sublist _).subset (by rw [hc, h1]; simp))
   rw [if_neg this]
-  obtain ⟨w, wr⟩ := ereAt_eq (s.length + 1) N i e t m h s st z0 (by omega) (by omega) he tm mh (by omega)
-  generalize ereAt N i e t m h = r at w wr ⊢
+  have w := ereAt_eq (s.length + 1) N 0 i e t m h s st z0 (by omega) (by omega) he tm mh (by omega)
+  rw [show (0 : UInt64).toNat = 0 from rfl] at w
+  generalize ereAt N 0 i e t m h = r at w ⊢
   by_cases ok : r.ok = 1
   rotate_left
   · rw [if_pos (by simpa using ok)]
     refine ⟨w.small, w.keep, fun _ => vl, fun q => ?_, fun _ => ⟨cv, List.prefix_refl _⟩, fun q => absurd q ok⟩
     have := w.refused q
     rw [awkPattern, if_neg z0]
-    cases o : ereText (s.length + 1) s with
-    | none => rfl
-    | some T => rw [o] at this; cases this
+    rw [this]; rfl
   rw [if_neg (by simpa using ok)]
-  obtain ⟨sps, T, l0, o1, o2, _, _⟩ := w.fine ok
-  have wr := wr ok
-  have o1 : ereText (s.length + 1) s = some T := by
-    cases o : ereText (s.length + 1) s with
-    | none => rw [o] at o1; cases o1
-    | some T' => rw [o] at o1; cases o1; rfl
-  have T0 := ereText_zero _ _ _ o1 z0
+  obtain ⟨T, o1, o2, wr⟩ := w.fine ok
+  have T0 := ereText_zero _ _ _ _ o1 z0
   have ul := w.up; have kl := w.keep.1
   by_cases big : 1500000 < bsize v
   · rw [if_pos big]

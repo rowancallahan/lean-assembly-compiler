@@ -55,7 +55,8 @@ mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them
 * `a + b = 1` is wrong, `a && b = 1` is not. `(x) = 1` is wrong.
 * `print length / 2` divides (mawk begins a pattern there).
 * `a[i++] = i++`: the real awks disagree about which side comes first; here the key does.
-* A backslash before a sign that needs none (`/\-/`, `/\&/`) is refused in a pattern; the others take the sign.
+* A backslash in a pattern before one of `` !#%&,-:;=@_~`` or a blank changes nothing, as in the three real ones. `\<`, `\>`, `\'`, `` \` `` and other letters are refused: gawk gives them a meaning.
+* A range that goes backwards (`[z-a]`) is refused; gawk does too, mawk and original-awk take it.
 * A backslash before another letter (`"\q"`), `\x41`, `0x10` and `**` are refused: the answers differ.
 * An empty FS makes every byte a field.
 * `%c` of an empty text is a 0 byte.
