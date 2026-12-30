@@ -155,7 +155,7 @@ PROG = []; PART = ""; GIB = int(os.environ.get("BYTES", 2 ** 30))
 def one(j):
     g, _ = PROG[j]; t = g.text(); c = comp(t); w = g.want()
     if not c: return j, "refused", None
-    if PART != "end": return j, None if (o := run(c, GIB)) == w else ("memory" if "status -1" in o else o), None
+    if PART != "end": return j, None if (o := run(c, GIB if PART == "huge" else GIB // 4)) == w else ("memory" if "status -1" in o else o), None
     i = IN[2]; w = w[2]; v, heap = once(c, i, 2 ** 26)
     if v != w: return j, v, None
     lo, hi = 0, 2 ** 26   # the least that suffices
