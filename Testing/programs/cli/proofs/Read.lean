@@ -46,22 +46,22 @@ theorem Num.alt {p q lp lq b} {i : UInt64} {pre : Buf} (h : Num p lp) (h' : Num 
 theorem num_empty : Num .empty [6] := ⟨rfl, rfl⟩
 theorem num_nothing : Num .nothing [7] := ⟨rfl, rfl⟩
 /-- the answer of `reads`: it is as the spec says, or the pattern takes too much room -/
-def Got (x : List UInt8) (e : UInt64) (r : List UInt8) (n D : Nat) (pre : Buf) (q : Cur) : Option (Pat × List UInt8) → Prop
+def Got (x : List UInt8) (e : UInt64) (r : List UInt8) (n D M : Nat) (pre : Buf) (q : Cur) : Option (Pat × List UInt8) → Prop
   | none => q.i = 0
   | some (g, l') => q.i = 0 ∧ 65536 < pre.length + room g ∨
-      q.i ≠ 0 ∧ Within x q.i e l' r ∧ l'.length ≤ n ∧ q.b.length + 32 * l'.length + 16 * D ≤ 2 ^ 40 + 8 ∧ ∃ lg, Num g lg ∧ q.b = pre ++ lg
-theorem Got.mono {x e r n m D pre q o} (h : Got x e r n D pre q o) (hn : n ≤ m) : Got x e r m D pre q o := by
+      q.i ≠ 0 ∧ Within x q.i e l' r ∧ l'.length ≤ n ∧ q.b.length + 32 * l'.length + 16 * D ≤ M + 8 ∧ ∃ lg, Num g lg ∧ q.b = pre ++ lg
+theorem Got.mono {x e r n m D M pre q o} (h : Got x e r n D M pre q o) (hn : n ≤ m) : Got x e r m D M pre q o := by
   rcases o with _ | ⟨g, l'⟩
   · exact h
   · exact h.imp id fun ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, Nat.le_trans h3 hn, h4⟩
 /-- nano gave up because of the room, so the spec must say that it is too much -/
-theorem Got.big {x e r n D pre o} {b : Buf} (h : ∀ g l', o = some (g, l') → 65536 < pre.length + room g) : Got x e r n D pre { b := b, i := 0 } o := by
+theorem Got.big {x e r n D M pre o} {b : Buf} (h : ∀ g l', o = some (g, l') → 65536 < pre.length + room g) : Got x e r n D M pre { b := b, i := 0 } o := by
   rcases o with _ | ⟨g, l'⟩
   · exact rfl
   · exact .inl ⟨rfl, h g l' rfl⟩
-theorem reads_eq {x e r} (f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i p q : UInt64) (D : Nat) (A P C : Pat) (l : List UInt8) (pre la lp lc b : Buf), Within x i e l r → l.length < n → l.length < m → d.toNat = D → D + l.length ≤ 2 ^ 32 →
-    Num A la → Num P lp → Num C lc → b = pre ++ la ++ lp ++ lc → p.toNat = pre.length + la.length → q.toNat = pre.length + la.length + lp.length → b.length + 32 * l.length + 16 * D ≤ 2 ^ 40 →
-    Got x e r l.length D pre (reads n x k.code (oneIf f) d s p q i e b) (readPat k f m D s.toNat A P C l) := by
+theorem reads_eq {x e r} {M : Nat} (hM : 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 58) (f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i p q : UInt64) (D : Nat) (A P C : Pat) (l : List UInt8) (pre la lp lc b : Buf), Within x i e l r → l.length < n → l.length < m → d.toNat = D → D + l.length ≤ 2 ^ 32 →
+    Num A la → Num P lp → Num C lc → b = pre ++ la ++ lp ++ lc → p.toNat = pre.length + la.length → q.toNat = pre.length + la.length + lp.length → b.length + 32 * l.length + 16 * D ≤ M →
+    Got x e r l.length D M pre (reads n x k.code (oneIf f) d s p q i e b) (readPat k f m D s.toNat A P C l) := by
   induction n with
   | zero => intro m d s i p q D A P C l pre la lp lc b _ h; omega
   | succ n ih =>
@@ -168,7 +168,7 @@ theorem reads_eq {x e r} (f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i 
         have inner := ih m (d + 1) 2 g.to (bsize (after q b) + 1) (bsize (after q b) + 2) (D + 1) _ _ _ l1 (after q b) [7] [6] [6] (bpush (bpush (bpush (after q b) 7) 6) 6) w1 (by omega) (by omega)
           (by rw [add_nat _ _ (by simp; omega), hd]; rfl) (by omega) num_nothing num_empty num_empty (by simp [bpush]) e1 e2 (by simp [bpush]; omega)
         rw [show (2 : UInt64).toNat = 2 from rfl] at inner
-        show Got x e r l.length D pre _ (match readPat k f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k f m D 0 A (.seq P C) g l)
+        show Got x e r l.length D M pre _ (match readPat k f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k f m D 0 A (.seq P C) g l)
         cases q1 : readPat k f m (D + 1) 2 .nothing .empty .empty l1 with
         | none => rw [q1] at inner; have inner : _ = _ := inner; simp only [inner, beq_self_eq_true, if_true]; exact rfl
         | some g1 =>

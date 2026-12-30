@@ -27,7 +27,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `false` | yes | always status 1 |
 | `fold` | yes | -w, -s, -b |
 | `gettext` |  | as without a catalogue |
-| `grep` | yes | plain words (-F), -v -c -i -x -n -q; patterns are a larger piece |
+| `grep` | yes | basic and extended patterns, files; no back-references, no -f |
 | `head` | yes | -n, -c |
 | `iconv` |  | LATIN1 to UTF-8 only |
 | `join` |  | on the first field, -t, -a 1, -v |

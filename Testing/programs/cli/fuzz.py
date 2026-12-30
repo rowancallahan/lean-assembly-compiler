@@ -72,6 +72,11 @@ def soup(k):  # anything, but nothing where GNU is alone; what is refused must b
     if k == 1 and re.search(r"(^|[(|^$]|\\[<>bB])[*+?{]", re.sub(r"\\[^<>bB]", "x", w)): return soup(k)
     return w
 def gtext(A): return "\n".join("".join(R.choices(A, k=R.choice([0, 1, 2, 3, 5, 8, 20]))) for _ in range(R.choice([0, 1, 2, 5, 12]))).encode() + b"\n" * (R.random() < .8)
+# the corners: (kind, pattern, pieces of lines that tell a right reading from a wrong one)
+TRAPS = [(0, "[]a]", "] a b []a]"), (0, "[^]a]", "] a b"), (0, "x[]-a]y", "x]y x^y xay x-y xby"), (1, "[]]+", "]] a"), (0, "[b-a]", "a b -"), (0, "[a-]", "a - b"), (0, "[%--]", "% - & a"), (0, "[a", "a ["), (0, "*a", "*a a"), (0, "\\(*a\\)", "*a a"), (0, "b\\|*a", "*a a b"), (0, "^*a", "*a a x*a"), (0, "a*", "a b"), (0, "a^b", "a^b ab a"), (0, "\\(^a\\)", "a ba"),
+         (0, "b\\|^a", "a xa b"), (0, "^^a", "^a a"), (0, "a$b", "a$b ab"), (0, "\\(a$\\)", "a ab"), (0, "a$\\|b", "a ax b"), (0, "$a", "$a a"), (1, "a^b", "a^b ab"), (1, "a$b", "a$b ab"), (1, "a)", "a) a"), (1, "(a)b)", "ab) ab"), (1, "()a", "a"), (1, "(a|)b", "ab b"), (1, "a||b", "a c"), (1, "a{", "a{ a"), (1, "a{1", "a{1 a1"), (1, "a{x}", "a{x} ax"), (1, "{a", "{a a"),
+         (0, "a{2}", "a{2} aa"), (0, "a\\{2\\}", "aa a a{2}"), (0, "a\\{2", "aa"), (0, "\\{2\\}", "{2} 2"), (1, "a{2,1}", "aa"), (1, "a{0}b", "b ab"), (1, "^(ab){2,3}$", "ab abab ababab abababab"), (1, "^a{2,}$", "a aa aaa"), (1, "^a{,2}$", "a aa aaa"), (0, "[[:xdigit:]]", "a f g A F G 0 9 @ `"), (0, "[[:punct:]]", "! / 0 : @ A [ ` { ~"), (0, "[[:alpha:]-]", "a - 1"), (0, "[[:foo:]]", "a"), (0, "[[:alpha:", "a"),
+         (0, "[[.-.]]", "- ."), (0, "[[=a=]b]", "a b ="), (0, "[[.a]", "a"), (0, "\\.", ". a"), (0, "\\", "\\"), (0, "[\\]", "\\ a"), (0, "[\\n]", "\\ n a"), (1, "\\(a", "(a a"), (0, "\\(a", "(a a"), (0, "a\\)", "a a)"), (0, "\\<a", "a ba -a"), (0, "a\\>", "a ab a-"), (0, "\\Ba", "a ba"), (0, "\\ba", "a ba"), (1, "(^a|b)+c", "ac bc xac abc"), (1, "(a*)+b", "aab b c"), (1, "((a|b)*c)*d", "abcacd d abc"), (1, "(a|ab)(c|bcd)$", "abcd ac abc")]
 LOG = ["2026-12-30 07:41:35 ERROR db: timeout after 30s (host=10.0.0.7)", "2026-12-30 07:41:36 info http: GET /index.html 200", "def main(argv):", "    return x[0] + y_1", "#include <stdio.h>", "", "user@example.com, other.name@mail.example.org", "The quick brown fox", "the the end", "int a = 5; /* note */", "PATH=/usr/bin:/bin", "a.b.c", "3.14", "-v is an option", "\ttabbed line  "]
 def gnu_only(o, P):  # [:a:] and, with -i, a range such as [_-a] are errors for GNU: it folds the ends of the range first
     e = lambda i: subprocess.run(["grep", *o, *(["-i"] if i else []), *sum((["-e", p] for p in P), [])], input=b"", capture_output=True, env=E).stderr
@@ -85,6 +90,11 @@ def _():
         a = some("-n", "-c", "-v")[:1] if not set(o) & set("cnlqv") else []
         a += ["-" + o] if o else []; i = f()
         return a + [w], [f() for _ in range(R.choice([0, 1, 1, 2, 3]))], i
+    if R.random() < .3:
+        k, w, L = R.choice(TRAPS); L = L.split(); f = lambda: "\n".join(R.choices(L, k=R.randint(0, 6))).encode() + b"\n" * (R.random() < .8)
+        o = some("-v", "-n", "-c", "-x", "-i") if R.random() < .4 else []
+        if gnu_only(["-E"] * k, [w]): o = [l for l in o if l != "-i"]
+        return ["-E"] * k + o + [w], [f() for _ in range(R.choice([0, 0, 1, 2]))], f()
     k = R.choice([0, 1]); A = R.choice(["ab", "ab", "abAB", "aB_ -", "ab01.", "a^$*", "ab(){}|+?", "[]-a\\"])
     fixed = R.random() < .08; many = R.random() < .15
     one = lambda: "".join(R.choices(A, k=R.randint(0, 3))) if fixed else pat(k, A, R.choice([1, 2, 4, 8])) if R.random() < .75 else soup(k)

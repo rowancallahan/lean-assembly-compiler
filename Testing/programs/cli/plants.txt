@@ -1,0 +1,15 @@
+# TOOL | FILE | the text | the wrong text
+grep | lib/Pat.lean | let g : UInt64 := larger (bget b (e - 2)) k | let g : UInt64 := k
+grep | lib/Pat.lean | nul := if sn == 1 then rn else 0 | nul := sn
+grep | lib/Pat.lean | if p == 0 then 20 else 24 | if p == 0 then 24 else 20
+grep | lib/Read.lean | if rd x i == 93 && i != s then | if rd x i == 93 then
+grep | lib/Read.lean | if q.to == 0 || q.c < p.c then | if q.to == 0 then
+grep | lib/Read.lean | more 65536 p q (c - a) 1 | more 65536 p q c 1
+grep | lib/Read.lean | if c == 42 && s == 0 then | if c == 42 then
+grep | lib/Read.lean | if c == 94 && s == 2 then | if c == 94 then
+grep | lib/Read.lean | if c == 41 && d != 0 then | if c == 41 then
+grep | lib/Read.lean | if f == 1 then addByte (otherCase c) (addByte c b) else | if f == 9 then b else
+grep | lib/Class.lean | 65 ≤ c && c ≤ 70 | 65 ≤ c && c ≤ 71
+grep | tools/grep.lean | if y != w then | if y == w then
+grep | tools/grep.lean | (k + 1) (a + 1) r.b (put | k (a + 1) r.b (put
+grep | tools/grep.lean | else if p == e || argEnd | else if argEnd

@@ -7,6 +7,7 @@
     ./fuzz.py OUT 1000          # each against the real program: output bytes and exit status, random inputs
     ./fuzz.py --spec 200        # the same inputs against the *definition* that the theorem is about, evaluated in Lean
     ./prove.sh                  # each tool's theorem, in Lean (about a minute)
+    ./plant.py                  # mistakes planted in a copy of a tool: the fuzzer must find each (plants.txt)
     ./qemu.py OUT 50            # the tools' RISC-V and ARM code under QEMU against the x86-64 program
     OUT/nanobox wc -l < FILE    # one program with all tools, as BusyBox; OUT/box/wc is a link to it
 
@@ -36,7 +37,7 @@ Each of them equals the real program in the fuzzing (`tsort`: is as right as the
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |
 | `gettext`, `ngettext` | with or without a domain | full | always as if there were no catalogue: the text itself, or one of the two by the number |
-| `grep` | `-F -v -c -i -x -n -q` | full: exactly the lines that contain WORD | always a plain word as with `-F`, no patterns; `-vc ''` prints 0 |
+| `grep` | `PATTERN [FILE ..]`, `-e PATTERN ..`, `-E -F -G -c -l -q -i -n -s -v -x -w -h -H` | full: exactly the lines with a piece that the pattern fits | patterns: see below. No `-f`, `-o`, `-r`; `-h` wins over `-H`, `-q` over `-l` over `-c`; a missing file: status 2 and no output at all; at most 255 arguments |
 | `head` | `-n -c` | full | both at once: status 1 |
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
 | `join` | `-t`, `-a 1`, `-v 1`, `-v 2` | full: all pairs of lines with the same key | first field only, no `-o`, no `-a 2`. The time is lines times lines; the input need not be sorted |
@@ -62,19 +63,27 @@ Each of them equals the real program in the fuzzing (`tsort`: is as right as the
 
 For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read; no messages, only the exit status (a missing file: status 2 from the launcher).
 
+### Patterns (`grep`; the pieces `lib/Pat`, `lib/Read` are for `sed` and `awk` too)
+* **What a pattern is and what it fits:** `Pat` and `Fits` in [proofs/Fits.lean](proofs/Fits.lean), 30 lines. **How a text is read as one:** `sign'` and `readPat` in [proofs/Reading.lean](proofs/Reading.lean): basic and extended ones of POSIX, and from GNU `\|`, `\+`, `\?`, `\w \W \s \S`, `\< \> \b \B`, `{,N}`.
+* **No blow-up:** one pass over the line; each byte costs one visit to each part of the pattern, with `{m,n}` written out. A pattern that takes more than 65536 numbers then (`room`; a character takes 9) is refused, status 2. 1 MB of text: `error` 0.5 s, `[a-z]+ [0-9]{1,3} fox` 2 s, `((((a*)*)*)*)*b` on one line 1.4 s, `(a?){200}a{200}b` more than a minute. The time is measured, not proved.
+* **Refused, status 2:** `\1` to `\9` (POSIX wants them in basic patterns; no pass of this kind can do them).
+* **Other than GNU, where POSIX leaves it open:** `[:a:]` is a plain set, for GNU an error; with `-i`, `[_-a]` is allowed; `{1}a` in an extended pattern is `a`; `` \` `` and `\'` are plain characters.
+* GNU grep is wrong in one place that the fuzzer met: `printf 'a\nb\n' | grep -c '[[.x.]]\|\(^b*\)\+'` says 1, both lines fit. And it needs more than 4 seconds for some short patterns such as `(\})\}*\+?`; the fuzzer counts and skips those.
+
 The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back), `tr1 A B`, `bytesrev`, `glob PATTERN` (exactly the lines with a piece that fits; `*` and `?`).
 
 ## What is proved and what is not
 * The theorems are about the tool's source, read as Lean. No `sorry`, only the three axioms of Lean; `prove.sh` checks both. That nano's compiled code computes the same is the compiler's theorem, which has conditions: enough memory, input up to 1 MiB, output below the buffer's capacity.
 * A spec can be wrong too. So `fuzz.py --spec` runs the spec itself against the real program. `uudecode`, `echo` and `tsort` have no spec that can be run.
 * `Testing/trialexport/prove.sh check` ties nano's reading of a text to Lean's `m`. Run by hand on the first nine files on 2026-12-28, not on the tools that came later.
+* `grep`'s theorem has one more condition: as many files as `filesFor` says, a name each, or stdin alone. The launcher finds them with C's getopt; that both agree is only fuzzed.
 * **Not proved:** `cli_x86.c` (it builds the input block from arguments, files and stdin, and gives back output and status) and the run of the compiler itself.
 * The proof work found one mistake that the fuzzer had not: `join -v 0` was taken as a plain `join`. **nano never gave a wrong result here, only refusals.**
 
 ## Limits
 Arguments, files and stdin together up to 1 MiB, all read before anything is written (`yes | head` does not work). The output buffer is full above about 1.4 MB: status 3, nothing written.
 
-What a header may say: `-- lib: A B` (pieces of `lib/`), `-- stdin: yes`, `-- files: 2` (the last two arguments are files) or `all`, `-- names: yes` (the program sees the file names too), `-- args: count` (the first byte is their number), `-- status: first` (the first output byte is the exit status), `-- empty: 1` (status 1 if nothing comes out).
+What a header may say: `-- lib: A B` (pieces of `lib/`), `-- stdin: yes`, `-- files: 2` (the last two arguments are files), `all`, or `after e nvE..e:` (the operands are files, without the first one if the option `e` was not given; the last word is the list of options for C's getopt), `-- names: yes` (the program sees the file names too), `-- args: count` (the first byte is their number), `-- status: first` (the first output byte is the exit status) or `last`, `-- empty: 1` (status 1 if nothing comes out).
 
 ## What was missing while writing them
 nano refuses each of these; Lean accepts all (each one tried on 2026-12-28 with the self-compiled compiler). "Helps": how many of the first 35 tools (without dd, gettext, more, ngettext, sed, tsort) would lose code or a workaround, counted in the sources with a small script, or by reading where it says less than 20.
