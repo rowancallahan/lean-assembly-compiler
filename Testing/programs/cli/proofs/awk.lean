@@ -6,13 +6,16 @@ All proofs before this one are parts of it: words (WordLoop.lean), tree (RuleRea
 theorem reason_eq (x : List UInt8) (o : Bytes) :
     reason x 1 o = o ++ Reason.program.text ∧ reason x 2 o = o ++ txt " is not a whole number; this awk calculates with whole numbers only" ∧ reason x 3 o = o ++ txt " is too large; this awk calculates with whole numbers up to 2^53" ∧
     reason x 4 o = o ++ Reason.zero.text ∧ reason x 5 o = o ++ Reason.field.text ∧ reason x 7 o = o ++ Reason.pattern.text ∧ reason x 8 o = o ++ Reason.steps.text ∧
-    reason x 20 o = o ++ txt "this awk does not have arrays and printf yet" ∧ reason x 21 o = o ++ txt "there is no room left for texts" := by
+    reason x 20 o = o ++ txt "this awk does not have arrays yet" ∧ reason x 21 o = o ++ txt "there is no room left for texts" := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [reason]; repeat rw [if_neg (by decide)]
      try rw [if_pos (by decide)]
      simp only [say_eq, List.append_assoc]; exact congrArg (o ++ ·) (by decide +kernel))
+theorem format_text (x : List UInt8) (o : Bytes) : reason x 9 o = o ++ Reason.format.text := by
+  rw [reason]; repeat rw [if_neg (by decide)]
+  rw [if_pos (by decide)]; simp only [say_eq, List.append_assoc]; exact congrArg (o ++ ·) (by decide +kernel)
 /-- the two ways in which the program may say less than the specification -/
-def Unready (out : Bytes) : Prop := out = (Answer.mk 2 true (txt "awk: this awk does not have arrays and printf yet\n")).bytes ∨ out = (Answer.mk 2 true (txt "awk: there is no room left for texts\n")).bytes
+def Unready (out : Bytes) : Prop := out = (Answer.mk 2 true (txt "awk: this awk does not have arrays yet\n")).bytes ∨ out = (Answer.mk 2 true (txt "awk: there is no room left for texts\n")).bytes
 def wrong (q : Reason) : Answer := .mk 2 true (txt "awk: " ++ q.text ++ [10])
 theorem why_plain (x : List UInt8) (e a b : UInt64) (h : Buf) (t : Bytes) (h2 : e ≠ 2) (h3 : e ≠ 3) (r : ∀ o, reason x e o = o ++ t) : why x e a b h = (Answer.mk 2 true (txt "awk: " ++ t ++ [10])).bytes := by
   rw [why]
@@ -30,7 +33,7 @@ theorem why_eq (x : List UInt8) (r : Ans) (q : Reason) (w : Why r q) : why x r.e
   | large v => rw [w.1]; exact num 3 rfl w.2 fun o => (R o).2.2.1
   | zero => rw [show r.e = 4 from w]; exact why_plain x 4 _ _ _ _ (by decide) (by decide) fun o => (R o).2.2.2.1
   | field => rw [show r.e = 5 from w]; exact why_plain x 5 _ _ _ _ (by decide) (by decide) fun o => (R o).2.2.2.2.1
-  | format => exact w.elim
+  | format => rw [show r.e = 9 from w]; exact why_plain x 9 _ _ _ _ (by decide) (by decide) fun o => format_text x o
   | pattern => rw [show r.e = 7 from w]; exact why_plain x 7 _ _ _ _ (by decide) (by decide) fun o => (R o).2.2.2.2.2.1
   | steps => rw [show r.e = 8 from w]; exact why_plain x 8 _ _ _ _ (by decide) (by decide) fun o => (R o).2.2.2.2.2.2.1
 theorem why20 (x a b h) : Unready (why x 20 a b h) := .inl (why_plain x 20 a b h _ (by decide) (by decide) fun o => (reason_eq x o).2.2.2.2.2.2.2.1)

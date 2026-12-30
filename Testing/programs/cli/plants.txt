@@ -120,3 +120,11 @@ awk | lib/AwkRun.lean | splitP n z i y y e (t + 3) | splitP n z i y (y + 1) e (t
 awk | lib/AwkRun.lean | if 1 < b - a then | if 2 < b - a then
 awk | proofs/AwkSpec.lean | none => (0, -1) | none => (0, 0)
 awk | proofs/AwkSpec.lean | return truth ((firstMatch p w 0).isSome != no) | return truth (firstMatch p w 0).isSome
+awk | lib/AwkForm.lean | if n == 0 && p == 1 then u else y.t | y.t
+awk | lib/AwkForm.lean | if z == 1 && l == 0 && p == 0 then | if z == 1 && p == 0 then
+awk | lib/AwkForm.lean | p != 0 && p - 1 < e - u then u + (p - 1) else e | p != 0 && p < e - u then u + p else e
+awk | lib/AwkForm.lean | if a == b then 0 else bget s.h a | bget s.h a
+awk | lib/AwkForm.lean | formAt n (i + 1) e (bget r.s.h (j + 3)) u r.s | formAt n (i + 1) e j u r.s
+awk | proofs/AwkSpec.lean | if f.zero && !f.left && f.prec.isNone then | if f.zero && !f.left then
+awk | proofs/AwkSpec.lean | some k => x.text.take k | none => x.text | some k => x.text.take k | none => x.text ++ [32]
+awk | proofs/AwkSpec.lean | return f.put [x.text.headD 0] | return f.put x.text

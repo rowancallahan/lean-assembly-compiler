@@ -132,7 +132,7 @@ def Why (r : Ans) : Reason → Prop
   | .field => r.e = 5
   | .pattern => r.e = 7
   | .steps => r.e = 8
-  | .format => False
+  | .format => r.e = 9
 /-- The answer r is what `m` does from the state st on: the same reason, or the same state and a result with the property R. Or it says 20, not there yet, or 21, no room -/
 def Sim (c : Ctx) (r : Ans) (m : Except Reason (α × Awk)) (R : Mem → UInt64 → UInt64 → UInt64 → α → Prop) : Prop :=
   r.e = 20 ∨ r.e = 21 ∨ match m with

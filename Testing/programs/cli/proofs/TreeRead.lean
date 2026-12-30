@@ -50,7 +50,7 @@ inductive WKind (names : List Bytes) (h w : Buf) (ws : List Word) (i : UInt64) :
   | str (s l) : bget w i = 2 → Str h (bget w (i + 1)) (bget w (i + 2)) s → At ws (i + 3) l → WKind names h w ws i (.str s :: l)
   | ere (s p l) : bget w i = 5 → Str h (bget w (i + 1)) (bget w (i + 2)) s → awkPattern s = some p → At ws (i + 3) l → WKind names h w ws i (.ere s :: l)
   | name (x l) : bget w i = 3 → names[(bget w (i + 1)).toNat]? = some x → At ws (i + 3) l → WKind names h w ws i (.name x :: l)
-  | fn (f l) : bget w i = 4 → fnCodes[(bget w (i + 1)).toNat]? = some f → (bget w (i + 1)).toNat < 9 → At ws (i + 3) l → WKind names h w ws i (.fn f :: l)
+  | fn (f l) : bget w i = 4 → fnCodes[(bget w (i + 1)).toNat]? = some f → (bget w (i + 1)).toNat < 10 → At ws (i + 3) l → WKind names h w ws i (.fn f :: l)
   | op (s l) : (s, bget w i) ∈ opCodes → At ws (i + 3) l → WKind names h w ws i (.op s :: l)
 theorem At.kind {names h w ws i l} (W : Words names h w ws) (sh : Short w) (a : At ws i l) : WKind names h w ws i l := by
   cases l with
@@ -114,7 +114,7 @@ def IsE (names : List Bytes) (h T : Buf) : Expr → UInt64 → Prop
   | .neg a, k => ∃ i j d, Node T k 14 i j d ∧ IsE names h T a i
   | .pos a, k => ∃ i j d, Node T k 15 i j d ∧ IsE names h T a i
   | .paren a, k => ∃ i j d, Node T k 16 i j d ∧ IsE names h T a i
-  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 9 ∧ arity f l.length ∧ IsL names h T l j
+  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 10 ∧ arity f l.length ∧ IsL names h T l j
   | .ere p, k => ∃ a b d s, Node T k 18 a b d ∧ Str h a b s ∧ awkPattern s = some p
   | .index _ _, _ => False
   | .isIn _ _, _ => False

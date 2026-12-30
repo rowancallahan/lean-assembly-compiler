@@ -42,19 +42,24 @@ def isLeaf (m c x y i : UInt64) (t : Buf) : UInt64 :=
 -- how and at which node the first value is worked out; in the same way the second
 def firstM (m c x : UInt64) (q : UInt64) : UInt64 :=
   if m == 1 || m == 2 || m == 3 then 0 else if m == 4 then 1 else
-  if m == 5 then (if c == 30 then 3 else if c == 32 || c == 36 then 5 else if c == 41 then 1 else 0) else
-  if 3 ≤ c && c ≤ 6 then 4 else if c == 12 || c == 19 then 2 else if c == 13 || c == 14 then 1 else if c == 17 then (if x == 5 then (if q == 1 then 1 else 0) else if x == 7 || x == 8 then 6 else 2) else 0
+  if m == 5 then (if c == 30 || c == 42 then 3 else if c == 32 || c == 36 then 5 else if c == 41 then 1 else 0) else
+  if 3 ≤ c && c ≤ 6 then 4 else if c == 12 || c == 19 then 2 else if c == 13 || c == 14 then 1 else if c == 17 then (if x == 5 then (if q == 1 then 1 else 0) else if x == 7 || x == 8 then 6 else if x == 9 then 3 else 2) else 0
 def secondM (m c x z : UInt64) : UInt64 :=
   if m == 3 then 3 else if m == 5 then (if c == 35 then 5 else 0) else
   if c == 5 then (if z == 0 then 0 else 1) else if c == 12 then 2 else if c == 13 then 1 else if c == 19 then 6 else if c == 17 then (if x == 2 || x == 7 || x == 8 then 2 else if x == 6 then 6 else 1) else 0
+def printfR (s : Mem) (j : UInt64) : Ans :=
+  let r := formR s j
+  let p := r.a
+  let q := r.b
+  if r.e != 0 then r else doneR r.s.v r.s.h (outAt 1099511627776 r.s.h p q r.s.o)
 -- the answer after one value, k a b
 def oneR (m c x y z k a b : UInt64) (s : Mem) : Ans :=
   if m == 1 then asNum s 0 k a b else if m == 2 then asText s k a b else if m == 4 then ok3 s 3 a 0 else
   if m == 5 then
-    (if c == 30 then doneR s.v s.h (outName s.v s.h 5 (outList 1099511627776 s.v s.h a s.o)) else if c == 31 then doneR s.v s.h s.o else if c == 41 then ok3 (setCell s 6 (a % 256)) 4 0 0 else ok3 s 0 0 0)
+    (if c == 30 then doneR s.v s.h (outName s.v s.h 5 (outList 1099511627776 s.v s.h a s.o)) else if c == 31 then doneR s.v s.h s.o else if c == 42 then printfR s a else if c == 41 then ok3 (setCell s 6 (a % 256)) 4 0 0 else ok3 s 0 0 0)
   else if c == 3 || c == 4 then getL s k a else if c == 6 then incrR s k a y z else
   if c == 8 || c == 9 then ok3 s 2 (isTrue1 s.h k a b) 0 else if c == 10 then ok3 s 2 (1 - isTrue1 s.h k a b) 0 else
-  if c == 14 then ok3 s 2 (0 - a) 0 else if x == 0 then ok3 s 2 (b - a) 0 else if x == 5 then asNum s 1 k a b else caseR s (x - 3) a b
+  if c == 14 then ok3 s 2 (0 - a) 0 else if x == 0 then ok3 s 2 (b - a) 0 else if x == 5 then asNum s 1 k a b else if x == 9 then formR s a else caseR s (x - 3) a b
 -- after two, k a b and l d e; g is 1 if no third one follows
 def twoR (m c x z k a b l d e : UInt64) (s : Mem) : Ans :=
   if m == 3 then waitR s k a b d else
@@ -66,8 +71,8 @@ def twoR (m c x z k a b l d e : UInt64) (s : Mem) : Ans :=
 -- 1 if one value is enough; h is 1 if it is true
 def enough (m c x h q : UInt64) : UInt64 :=
   if m == 1 || m == 2 || m == 4 then 1 else if m == 3 then 0 else
-  if m == 5 then (if c == 30 || c == 31 || c == 41 || c == 35 && h != 1 then 1 else 0) else
-  if c == 5 || c == 11 || c == 12 || c == 13 || c == 19 || c == 8 && h != 1 || c == 9 && h == 1 || c == 17 && (x == 1 || x == 2 || 5 < x || x == 5 && q == 1) then 0 else 1
+  if m == 5 then (if c == 30 || c == 31 || c == 42 || c == 41 || c == 35 && h != 1 then 1 else 0) else
+  if c == 5 || c == 11 || c == 12 || c == 13 || c == 19 || c == 8 && h != 1 || c == 9 && h == 1 || c == 17 && (x == 1 || x == 2 || 5 < x && x != 9 || x == 5 && q == 1) then 0 else 1
 -- m: 0 the value of the node k; 1 as a number; 2 as a text; 3 the list of values from k on; 4 what stands on the left of an =: 1 and the name a, or 3 and the number a of the field; 6 as the text of a pattern
 -- 5 the statement k; the answer is 0 go on, 1 break, 2 continue, 3 next, 4 exit
 def evalR : Nat → UInt64 → UInt64 → Buf → Mem → Ans
@@ -83,7 +88,7 @@ def evalR : Nat → UInt64 → UInt64 → Buf → Mem → Ans
     if m == 0 && c == 15 then evalR n 1 x t s else
     if m == 6 && c != 18 then evalR n 2 k t s else
     if isLeaf m c x y i t == 1 then leafR m c k x y i t s else
-    let r := evalR n (firstM m c x q) (if m == 1 || m == 2 || m == 0 && (c == 3 || c == 4) then k else if m == 0 && c == 17 then (if x == 5 && q == 1 then bget t (i + 1) else i) else x) t s
+    let r := evalR n (firstM m c x q) (if m == 1 || m == 2 || m == 0 && (c == 3 || c == 4) then k else if m == 0 && c == 17 then (if x == 5 && q == 1 then bget t (i + 1) else if x == 9 then y else i) else x) t s
     let k1 := r.k
     let a := r.a
     let b := r.b

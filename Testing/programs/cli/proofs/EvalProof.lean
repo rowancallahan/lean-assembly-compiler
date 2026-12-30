@@ -234,14 +234,29 @@ theorem val_step (e k s st) (S : State c s st) (h : IsE c.names c.c c.t e k) (hf
       · exact .inl p
       · exact .inr (.inl p)
       · exact .inr (.inr ⟨p1, p2, g3, p3⟩)
+omit E in
+theorem evalAll_one {n e l st xs st'} (h : evalAll n (e :: l) st = .ok (xs, st')) : ∃ y ys, xs = y :: ys := by
+  cases n with
+  | zero => rw [evalAll] at h; cases h
+  | succ n =>
+    have : evalAll (n + 1) (e :: l) st = (eval n e st).bind fun (x, st) => (evalAll n l st).bind fun (xs, st) => .ok (x :: xs, st) := by rw [evalAll]; rfl
+    rw [this] at h
+    cases h1 : eval n e st with
+    | error => rw [h1] at h; cases h
+    | ok p =>
+      rw [h1] at h; obtain ⟨x, st1⟩ := p
+      have h : (evalAll n l st1).bind (fun (xs, st) => .ok (x :: xs, st)) = .ok (xs, st') := h
+      cases h2 : evalAll n l st1 with
+      | error => rw [h2] at h; cases h
+      | ok p => rw [h2] at h; cases h; exact ⟨_, _, rfl⟩
 theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.call f l) k) : Sim c (evalR (n + 1) 0 k c.t s) (eval (n + 1) (.call f l) st) (Gives s) := by
   have L := S.laid
   rw [IsE] at h
   obtain ⟨i, y, d, nd, hf, hi, ar, hl⟩ := h
   have hy : bget c.t (k + 2) = y := nd.2.2.2.1
-  have fs : (f = "length" ∧ i = 0) ∨ (f = "substr" ∧ i = 1) ∨ (f = "index" ∧ i = 2) ∨ (f = "tolower" ∧ i = 3) ∨ (f = "toupper" ∧ i = 4) ∨ (f = "int" ∧ i = 5) ∨ (f = "match" ∧ i = 6) ∨ (f = "sub" ∧ i = 7) ∨ (f = "gsub" ∧ i = 8) := by
+  have fs : (f = "length" ∧ i = 0) ∨ (f = "substr" ∧ i = 1) ∨ (f = "index" ∧ i = 2) ∨ (f = "tolower" ∧ i = 3) ∨ (f = "toupper" ∧ i = 4) ∨ (f = "int" ∧ i = 5) ∨ (f = "match" ∧ i = 6) ∨ (f = "sub" ∧ i = 7) ∨ (f = "gsub" ∧ i = 8) ∨ (f = "sprintf" ∧ i = 9) := by
     have e : ∀ j : UInt64, i.toNat = j.toNat → i = j := fun j h => UInt64.toNat_inj.1 h
-    rcases (by omega : i.toNat = 0 ∨ i.toNat = 1 ∨ i.toNat = 2 ∨ i.toNat = 3 ∨ i.toNat = 4 ∨ i.toNat = 5 ∨ i.toNat = 6 ∨ i.toNat = 7 ∨ i.toNat = 8) with h | h | h | h | h | h | h | h | h <;> rw [h] at hf <;> cases hf
+    rcases (by omega : i.toNat = 0 ∨ i.toNat = 1 ∨ i.toNat = 2 ∨ i.toNat = 3 ∨ i.toNat = 4 ∨ i.toNat = 5 ∨ i.toNat = 6 ∨ i.toNat = 7 ∨ i.toNat = 8 ∨ i.toNat = 9) with h | h | h | h | h | h | h | h | h | h <;> rw [h] at hf <;> cases hf
     · exact .inl ⟨rfl, e 0 h⟩
     · exact .inr (.inl ⟨rfl, e 1 h⟩)
     · exact .inr (.inr (.inl ⟨rfl, e 2 h⟩))
@@ -250,7 +265,8 @@ theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.cal
     · exact .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, e 5 h⟩)))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, e 6 h⟩))))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, e 7 h⟩)))))))
-    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, e 8 h⟩)))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, e 8 h⟩))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, e 9 h⟩))))))))
   -- the arguments
   have cons : ∀ {e l j}, IsL c.names c.c c.t (e :: l) j → bget c.t j = 20 ∧ IsE c.names c.c c.t e (bget c.t (j + 1)) ∧ IsL c.names c.c c.t l (bget c.t (j + 2)) := by
     intro e l j h; rw [IsL] at h; obtain ⟨a, b, d, nd, _, h1, h2⟩ := h; exact ⟨nd.2.1, by rw [nd.2.2.1]; exact h1, by rw [nd.2.2.2.1]; exact h2⟩
@@ -293,7 +309,7 @@ theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.cal
     | [], a, _ => simp at a
     | [_], a, _ => simp at a
     | _ :: _ :: _ :: _ :: l, a, _ => simp at a
-  rcases fs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases fs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · -- length
     match l, ar, hl with
     | [], _, hl =>
@@ -451,4 +467,30 @@ theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.cal
     | _ :: _ :: _ :: l, ar, _ => simp [arity] at ar
   · exact put false "sub" 7 (.inl rfl) rfl nx rfl (fun p r => by rw [eval] <;> rfl) (fun p r x => by rw [eval] <;> rfl) ar
   · exact put true "gsub" 8 (.inr rfl) rfl nx rfl (fun p r => by rw [eval] <;> rfl) (fun p r x => by rw [eval] <;> rfl) ar
+  · -- sprintf
+    match l, ar, hl with
+    | [], ar, _ => cases ar
+    | e :: es, _, hl =>
+      rw [ev_form _ _ _ _ n17 nx, hy]; dsimp only
+      have : eval (n + 1) (.call "sprintf" (e :: es)) st = (evalAll n (e :: es) st).bind fun (l, st) => (match l with
+          | f :: l => (lift (formatted (f.text.length + 1) f.text l) st).bind fun (w, st) => .ok (.str w, st)
+          | [] => .error .program) := by
+        rw [eval]
+        · show (evalAll n (e :: es) st).bind _ = _; congr 1; funext p; obtain ⟨l, st⟩ := p
+          cases l with
+          | nil => rfl
+          | cons f l => rfl
+      rw [this]
+      refine Sim.step (E.list _ _ _ _ S hl) fun l st1 hx _ S1 ⟨g1, W⟩ => ?_
+      obtain ⟨y, ys, rfl⟩ := evalAll_one hx
+      dsimp only
+      have p := formR_eq S1 y ys _ W
+      cases hc : lift (formatted (y.text.length + 1) y.text ys) st1 with
+      | error => rw [hc] at p; exact p
+      | ok r =>
+        rw [hc] at p
+        rcases p with p | p | ⟨p1, p2, g3, p3⟩
+        · exact .inl p
+        · exact .inr (.inl p)
+        · exact .inr (.inr ⟨p1, p2, g1.trans g3, p3⟩)
 end

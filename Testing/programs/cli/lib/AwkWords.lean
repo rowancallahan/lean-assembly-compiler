@@ -47,7 +47,7 @@ def shortWord (a : UInt64) : UInt64 :=
   if a == 1702390132 then 28 else  -- exit
   if a == 110386773062757 then 2 else  -- delete
   if a == 482955849332 then 30 else  -- print
-  if a == 123636697429094 then 2 else  -- printf
+  if a == 123636697429094 then 31 else  -- printf
   if a == 119182899770472 then 64 else  -- length
   if a == 126948000101490 then 65 else  -- substr
   if a == 452823639416 then 66 else  -- index
@@ -57,7 +57,7 @@ def shortWord (a : UInt64) : UInt64 :=
   if a == 469786452840 then 70 else  -- match
   if a == 32773608815682930 then 67 else  -- tolower
   if a == 32773647486707058 then 68 else  -- toupper
-  if a == 32493259019154534 then 2 else  -- sprintf
+  if a == 32493259019154534 then 73 else  -- sprintf
   if a == 6909556 then 69 else  -- int
   if a == 7382928537577680750 then 1 else  -- function
   if a == 1718972003 then 1 else  -- func

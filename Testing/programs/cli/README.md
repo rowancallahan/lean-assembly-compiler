@@ -22,7 +22,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | tool | options | theorem | other than the real one |
 |---|---|---|---|
 | `asa` | | full | no real one here: fuzzed against a few lines of Python from the text of the standard |
-| `awk` | `[-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]` | the output is what `spec` says, **or** a plain "not there yet" or "no room" with status 2 | no arrays, `split`, `printf` yet; whole numbers up to 2^53 only; see below |
+| `awk` | `[-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]` | the output is what `spec` says, **or** a plain "not there yet" or "no room" with status 2 | no arrays and `split` yet; whole numbers up to 2^53 only; see below |
 | `basename` | `NAME [SUFFIX]` | full | |
 | `cal` | `MONTH YEAR` | full: the days are counted from the year 1 on | needs both; no whole year, no month names |
 | `cat` | `FILE ..`, `-` | full, for files | no options; the launcher reads the files |
@@ -87,8 +87,8 @@ For all: options come before the operands, `--` ends them; if an option is given
 * **Left out of the fuzzer, because glibc is wrong or alone there:** `echo abba | sed 's;.\(a\|^/\?\|\)\{,2\};X;'` finds nothing (GNU grep does); `^` and `$` match at a newline that `s` has put into the line, but `^` does not when the pattern begins with it; stacked repetitions (`a**`), `\{2\}` at the start, an open `)` or `{` with `-E`.
 
 ### `awk`
-The language, the plan and what is missing: [AWK.md](AWK.md). The specification has all of it, the program so far everything but arrays, `split` and `printf`.
-* **What is proved** (`awk_correct`): output, status and reason are what `spec` says, for all programs, options and files, wrong ones too; or the program stops with status 2 and says `this awk does not have arrays and printf yet` or `there is no room left for texts`.
+The language, the plan and what is missing: [AWK.md](AWK.md). The specification has all of it, the program so far everything but arrays and `split`.
+* **What is proved** (`awk_correct`): output, status and reason are what `spec` says, for all programs, options and files, wrong ones too; or the program stops with status 2 and says `this awk does not have arrays yet` or `there is no room left for texts`.
 * **What is not proved:** *when* it stops like that. A program that always does would satisfy the theorem too. The fuzzer shows that ordinary programs run; it counts the stops.
 * **Limits:** about 1,000,000 cells for all texts and fields alive at once, a cell for each byte and three for each field (there are two such halves; between lines what is still used moves into the other one); fields can be set up to `$65536`; 2^40 steps; about 1.4 MB of output, as for all tools here.
 * 0.9 MB of text: `{ print $2 }` 0.34 s, `{ s += $3 }` 0.27 s, `{ $2 = NR } 1` 0.37 s, `/error/` 0.7 s, `{ gsub(/o/, "0") } 1` 1 s, `-F` with a pattern 1.2 s; 3,000,000 rounds of an empty loop 12 s. Measured, not proved.

@@ -1,5 +1,5 @@
 # `awk`: the plan, and how far it is
-**Steps 1 to 3 are done:** a specification that runs, compared with three real awks; and a program for everything but arrays (with `split`) and `printf`, proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that it cannot.
+**Steps 1 to 3 are done:** a specification that runs, compared with three real awks; and a program for everything but arrays (with `split`), proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that it cannot.
 
 ## Map of the specification
 **Read these 110 lines first; they carry the meaning:** `eval` (60 lines: what each expression gives) and `exec` (45 lines: what each statement does), both in [proofs/AwkSpec.lean](proofs/AwkSpec.lean).
@@ -101,7 +101,8 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
    | FS as a pattern | `lib/AwkRun` | `MemPat`, `MemSplit` |
    | `~`, `match`, `sub`, `gsub` | `lib/AwkFind` | `MemSub` |
 
-   `split` writes an array, so it goes with step 4. A pattern that takes more than 65,536 numbers is refused (specification too); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
-4. Arrays, `split`, `for (k in a)`, `delete`, `in`, `printf`, `sprintf`.
+   `split` writes an array, so it goes with step 5. A pattern that takes more than 65,536 numbers is refused (specification too); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
+4. `printf` and `sprintf`: **done** (AwkForm.lean 100 lines, proofs/MemForm.lean 640). A width or a precision over 65,536 is refused (specification too).
+5. Arrays, `split`, `for (k in a)`, `delete`, `in`.
 
 It will be the largest tool so far: I expect about 1000 lines of program and three to four times as much proof (`sed`: 250 lines of spec).

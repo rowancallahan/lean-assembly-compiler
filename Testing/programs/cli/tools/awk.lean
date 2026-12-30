@@ -1,5 +1,5 @@
 -- awk [-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]
--- lib: Text Args AllOpts Say Files Lit Class Pat Read ReadIn First Whole Heap AwkText AwkPat AwkWords AwkParse AwkRun AwkFind AwkEval AwkReason
+-- lib: Text Args AllOpts Say Files Lit Class Pat Read ReadIn First Whole Heap AwkText AwkPat AwkWords AwkParse AwkRun AwkFind AwkForm AwkEval AwkReason
 -- stdin: no
 -- args: count
 -- files: after - F:v:

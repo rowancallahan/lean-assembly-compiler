@@ -272,7 +272,9 @@ def eval : Nat → Expr → M Val
         setVar (txt "RSTART") (.num i); setVar (txt "RLENGTH") (.num l); return .num i
       | "tolower", [s] => return .str ((← textAt n s).map lower)
       | "toupper", [s] => return .str ((← textAt n s).map upper)
-      | "sprintf", f :: es => do let f ← textAt n f; return .str (← lift (formatted (f.length + 1) f (← evalAll n es)))
+      | "sprintf", es => do match ← evalAll n es with
+        | f :: l => return .str (← lift (formatted (f.text.length + 1) f.text l))
+        | [] => stop .program
       -- the one place where a quotient may be no whole number
       | "int", [.calc' .div a b] => do let a ← numOf n a; let b ← numOf n b; if b = 0 then stop .zero else return .num (a.tdiv b)
       | "int", [e] => return .num (← lift ((← eval n e).toNum true))

@@ -9,7 +9,7 @@ def IsWord (names : List Bytes) (h : Buf) (c a b : UInt64) : Word → Prop
   | .str s => c = 2 ∧ Str h a b s
   | .ere s => c = 5 ∧ Str h a b s ∧ (awkPattern s).isSome
   | .name x => c = 3 ∧ names[a.toNat]? = some x
-  | .fn f => c = 4 ∧ fnCodes[a.toNat]? = some f ∧ a.toNat < 9
+  | .fn f => c = 4 ∧ fnCodes[a.toNat]? = some f ∧ a.toNat < 10
   | .op s => (s, c) ∈ opCodes
 /-- the words `ws` stand in w -/
 def Words (names : List Bytes) (h w : Buf) (ws : List Word) : Prop := w.length = 3 * ws.length ∧ ∀ (j : Nat) (hj : j < ws.length), IsWord names h (w.getD (3 * j) 0) (w.getD (3 * j + 1) 0) (w.getD (3 * j + 2) 0) ws[j]

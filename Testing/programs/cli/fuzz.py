@@ -447,9 +447,9 @@ AWK_USES = ["{print FNR, NR, $1}", "FNR == 1", "{print $1}", "{print $NF}", "{pr
     "{l = length($0); if (l > m) m = l} END {print m + 0}", "{t = $1; $1 = $2; $2 = t} 1", "BEGIN {for (i = 1; i <= 3; i++) for (j = 1; j <= 3; j++) printf \"%d%s\", i * j, j < 3 ? \" \" : \"\\n\"}", "{w += NF; c += length($0) + 1} END {print NR, w + 0, c + 0}", "# the last line\n{ last = $0 }\nEND {\n  print last\n}", "BEGIN {printf \"a\\tb\\n\"}", "tolower($0) ~ /error/", "$NF == \"after\" || $1 == \"def\" {next} {print}",
     "/x/ {exit 1} {print} END {print \"done\"}", "{a[$1] = a[$1] \" \" $2} END {for (k in a) print k \":\" a[k]}", "{delete a; n = split($0, a); print n, a[1], a[n]}", "{$3 = \"\"; print NF, $0}", "BEGIN {x[\"a\", 1]; for (k in x) {split(k, p, SUBSEP); print p[1] p[2]}}", "{s = \"\"; for (i = length($0); i > 0; i--) s = s substr($0, i, 1); print s}"]
 AWK_CORNERS = open(H + "/awk_corners.txt").read().rstrip("\n").split("\n===\n")  # one or more questions each about a corner of the language
-LATER = dict.fromkeys(["split", "array", "printf", "?"], 0)  # the runs that end with "not there yet", by what they use; one run may count for more than one
+LATER = dict.fromkeys(["split", "array", "?"], 0)  # the runs that end with "not there yet", by what they use; one run may count for more than one
 def awk_later(a):
-    p = re.sub(r'"(\\.|[^"\\])*"', '""', " ".join(a)); f = {"split": r"\bsplit\b", "array": r"\w\[|\bin\b|\bdelete\b", "printf": r"\bs?printf\b"}
+    p = re.sub(r'"(\\.|[^"\\])*"', '""', " ".join(a)); f = {"split": r"\bsplit\b", "array": r"\w\[|\bin\b|\bdelete\b"}
     return [k for k in f if re.search(f[k], p)] or ["?"]
 def awk_program():
     pick = R.choice; many = lambda f, a, b: [f() for _ in range(R.randint(a, b))]
@@ -554,13 +554,13 @@ def _():
     AWK["SORT"] = AWK["BROKEN"] = False; w = lambda: R.choice(["a", "b", "ab", "abc", "10", "2", "-3", "007", "1e1", "x", "c1", "3.0", "a.b", "B", "+4", "a:b", "b|c", "," , "3x", "12", "0", "0.0", "-0"])
     line = lambda: R.choice(["", "", "", " "]) + "".join(w() + R.choice([" ", " ", "  ", "\t", ":"]) for _ in range(R.choice([0, 1, 2, 3, 5]))) + R.choice(["", w()])
     f = lambda: ("\n".join(R.choices(LOG, k=R.randint(0, 12)) if R.random() < .3 else [line() for _ in range(R.randint(0, 6))]) + "\n" * (R.random() < .8)).encode()
-    if R.random() < .2: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 1000 runs have all of them
+    if R.random() < .27: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 800 runs have all of them
     elif R.random() < .03: p = "BEGIN { print (n < 9), (n < s), (s == 0), n + 1; if (n) print s }"; a = ["-v", "n=" + w(), "-v", "s=" + w()]
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
         p = awk_program()
-        if R.random() < .6:  # without arrays and printf, while the program does not have them
-            while re.search(r"\b[ab]\[|\b(printf|sprintf|split|delete|in)\b", p): p = awk_program()
+        if R.random() < .6:  # without arrays, while the program does not have them
+            while re.search(r"\b[ab]\[|\b(split|delete|in)\b", p): p = awk_program()
         a = R.choice([[], [], [], ["-F:"], ["-F", "b"], ["-F", "\\t"], ["-v", "s=10"], ["-v", "t=a\\tb", "-vn=3"], ["-v", "n=" + w(), "-F", ":"], ["-v", "s=" + w(), "-v", "t=0.0"], ["-v", R.choice(["=x", "3a=1", "s-=1", "s"])]])
         if R.random() < .15: AWK["BROKEN"] = True; k = R.randrange(1, len(p)); o = p; p = R.choice([p[:k] + p[k + 1:], p[:k] + R.choice("(){};,\"/$+-=!~ \n[]<>&?:in") + p[k:], p[:k], p[:k] + p[k + R.randint(1, 6):]]); p = p if p.count("|") == o.count("|") else o  # a pipe would start a program
     return a + ([] if p[0] != "-" else ["--"]) + [p], [f() for _ in range(R.choice([0, 0, 1, 2, 2]))], f()
@@ -583,7 +583,7 @@ def one_tool(t):
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else sh([f"{D}/{t}"] + a + names, i)
-            if b"printf yet" in me[0] and t == "awk":
+            if b"does not have arrays yet" in me[0] and t == "awk":
                 AWK["not there yet"] += 1
                 for w in awk_later(a): LATER[w] += 1
                 continue

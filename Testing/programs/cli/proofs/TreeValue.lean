@@ -262,8 +262,8 @@ theorem level_11 {n} (E : GoodE names h w ws n) (gt eq : Bool) (i : UInt64) (l :
               rw [e2]; exact Parsed.node rm2 hl2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, nd, hx.grow (g1.trans g) hT, hb.grow g hT⟩
         | _ => rw [ds, dm, if_neg (by simp), show assignCode (bget w r.i) = 0 from A, if_pos (by simp), sp, e]; exact th
 theorem nowords : ∀ p ∈ opCodes, p.1 ≠ "[" ∧ p.1 ≠ "in" := by clear W sh; decide
-theorem length_ok : ∀ k < 9, ∀ g, fnCodes[k]? = some g → (k = 0 ↔ g = "length") := by
-  clear W sh; intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
+theorem length_ok : ∀ k < 10, ∀ g, fnCodes[k]? = some g → (k = 0 ↔ g = "length") := by
+  clear W sh; intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
 /-- words that are not there yet do not come -/
 theorem At.absent {i l} (a : At ws i l) : ∀ l', l ≠ .op "[" :: l' ∧ l ≠ .op "in" :: l' := by
   intro l'; constructor

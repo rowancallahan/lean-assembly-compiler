@@ -21,8 +21,8 @@ theorem valueEnds_eq {names h c a b x} (p : IsWord names h c a b x) : (valueEnds
   | name x => rw [p.1]; rfl
   | fn f =>
     obtain ⟨rfl, h1, h2⟩ := p
-    have : ∀ i < 9, ∀ f, fnCodes[i]? = some f → (i = 0 ↔ f = "length") := by
-      intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
+    have : ∀ i < 10, ∀ f, fnCodes[i]? = some f → (i = 0 ↔ f = "length") := by
+      intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
     have := this a.toNat h2 f h1
     have a0 : a = 0 ↔ f = "length" := by rw [← this, ← UInt64.toNat_inj]; rfl
     by_cases q : a = 0

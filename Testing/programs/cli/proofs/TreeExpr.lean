@@ -24,17 +24,17 @@ theorem assign_ok : ∀ p ∈ opCodes, assignCode p.2 = ((assignOp p.1).map fun 
 theorem compare_ok : ∀ gt : Bool, ∀ p ∈ opCodes, compareCode (b1 gt) p.2 = ((cmpOp gt p.1).map fun o => o.code + 1).getD 0 := by decide
 theorem begins_ok : ∀ p ∈ opCodes, (beginsValue p.2 == 1) = begins [.op p.1] := by decide
 theorem sign_ok : ∀ p ∈ opCodes, signNode p.2 = if p.1 = "-" then 14 else if p.1 = "+" then 15 else if p.1 = "!" then 10 else 0 := by decide
-theorem arity_ok (i : UInt64) (hi : i.toNat < 9) (f : String) (hf : fnCodes[i.toNat]? = some f) (d : UInt64) (hd : 1 ≤ d.toNat) : (takes i d == 1) = arity f d.toNat := by
+theorem arity_ok (i : UInt64) (hi : i.toNat < 10) (f : String) (hf : fnCodes[i.toNat]? = some f) (d : UInt64) (hd : 1 ≤ d.toNat) : (takes i d == 1) = arity f d.toNat := by
   have e : ∀ m : UInt64, (d == m) = decide (d.toNat = m.toNat) := by intro m; rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]
-  have hh : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 := by simp only [← UInt64.toNat_inj, UInt64.reduceToNat]; omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hf <;> simp only [takes, arity, e, UInt64.reduceToNat]
+  have hh : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 := by simp only [← UInt64.toNat_inj, UInt64.reduceToNat]; omega
+  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hf <;> simp only [takes, arity, e, UInt64.reduceToNat]
   · by_cases q : d.toNat = 1
     · simp [q]
     · have : ¬ d.toNat ≤ 1 := by omega
       simp [q, this]
   · by_cases q : d.toNat = 2 <;> by_cases q' : d.toNat = 3 <;> simp [q, q']
   · by_cases q : d.toNat = 2 <;> simp [q]
-  all_goals (by_cases q : d.toNat = 1 <;> by_cases q2 : d.toNat = 2 <;> by_cases q' : d.toNat = 3 <;> simp [q, q2, q'])
+  all_goals (by_cases q : d.toNat = 1 <;> by_cases q2 : d.toNat = 2 <;> by_cases q' : d.toNat = 3 <;> simp [q, q2, q', hd])
 theorem row_or : ∀ p ∈ opCodes, rowNode 1 p.2 = if p.1 = "||" then 8 else 0 := by decide
 theorem row_and : ∀ p ∈ opCodes, rowNode 2 p.2 = if p.1 = "&&" then 9 else 0 := by decide
 theorem row_34 : ∀ p ∈ opCodes, rowNode 3 p.2 = 0 ∧ rowNode 4 p.2 = (if p.1 = "~" ∨ p.1 = "!~" then 19 else 0) ∧ p.1 ≠ "in" ∧ (p.2 == 65) = decide (p.1 = "!~") := by decide

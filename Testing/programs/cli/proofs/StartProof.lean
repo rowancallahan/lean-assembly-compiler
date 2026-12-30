@@ -44,7 +44,7 @@ theorem IsS.other : ∀ (s : Stmt) (k : UInt64), IsS names h T s k → IsS names
   | .next, _, p => by rw [IsS] at p ⊢; exact p
   | .exit none, _, p => by rw [IsS] at p ⊢; exact p
   | .exit (some e), _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q⟩ := p; exact ⟨a, b, d, p, q.other hs hn⟩
-  | .printf _, _, p => by rw [IsS] at p; exact p.elim
+  | .printf es, _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q, r⟩ := p; exact ⟨a, b, d, p, q.other hs hn, r⟩
   | .forIn _ _ _, _, p => by rw [IsS] at p; exact p.elim
   | .delete _ _, _, p => by rw [IsS] at p; exact p.elim
 theorem IsB.other : ∀ (l : List Stmt) (k : UInt64), IsB names h T l k → IsB names' h' T l k

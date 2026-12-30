@@ -1,4 +1,4 @@
--- uses: MemSub
+-- uses: MemForm
 /-! ### `evalR`, one kind of node after the other -/
 section
 variable (n : Nat) (k : UInt64) (t : Buf) (s : Mem)
@@ -64,6 +64,7 @@ theorem ev_line (h : bget t k = 30) (h' : bget t X = 21) : evalR (n + 1) 5 k t s
 theorem ev_print (h : bget t k = 30) (h' : bget t X ≠ 21) : evalR (n + 1) 5 k t s = let r := evalR n 3 X t s; if r.e != 0 then r else doneR r.s.v r.s.h (outName r.s.v r.s.h 5 (outList 1099511627776 r.s.v r.s.h r.a r.s.o)) := by
   rw [evalR]; dsimp only; rw [h, show isLeaf 5 30 X Y (bget t (Y + 1)) t = 0 by show (if (_ && (bget t X == 21) || _ || _) = true then (1 : UInt64) else 0) = 0; rw [show (bget t X == 21) = false by simpa using h']; rfl]; rfl
 theorem ev_expr (h : bget t k = 31) : evalR (n + 1) 5 k t s = let r := evalR n 0 X t s; if r.e != 0 then r else doneR r.s.v r.s.h r.s.o := by node h
+theorem ev_printf (h : bget t k = 42) : evalR (n + 1) 5 k t s = let r := evalR n 3 X t s; if r.e != 0 then r else printfR r.s r.a := by node h
 theorem ev_first (h : bget t k = 32) : evalR (n + 1) 5 k t s = let r := evalR n 5 X t s; if r.e != 0 then r else if r.k != 0 then r else evalR n 5 Y t r.s := by node h
 theorem ev_none (h : bget t k = 33) : evalR (n + 1) 5 k t s = ok3 s 0 0 0 := by node h
 theorem ev_if (h : bget t k = 34) : evalR (n + 1) 5 k t s = let r := evalR n 0 X t s; if r.e != 0 then r else if isTrue1 r.s.h r.k r.a r.b == 1 then evalR n 5 Y t r.s else evalR n 5 Z t r.s := by node h
@@ -104,6 +105,7 @@ theorem ev_sub3 (h : bget t k = 17) (x : X = 1) (j : bget t (bget t (bget t (Y +
 theorem ev_index (h : bget t k = 17) (x : X = 2) : evalR (n + 1) 0 k t s =
     let r := evalR n 2 I t s; if r.e != 0 then r else let u := evalR n 2 (bget t (bget t (Y + 2) + 1)) t r.s; if u.e != 0 then u else ok3 u.s 2 (findAt 1099511627776 u.s.h r.a r.b u.a u.b 1) 0 := by
   rw [evalR]; dsimp only; rw [h, x]; rfl
+theorem ev_form (h : bget t k = 17) (x : X = 9) : evalR (n + 1) 0 k t s = let r := evalR n 3 Y t s; if r.e != 0 then r else formR r.s r.a := by rw [evalR]; dsimp only; rw [h, x]; rfl
 theorem ev_low (h : bget t k = 17) (x : X = 3) : evalR (n + 1) 0 k t s = let r := evalR n 2 I t s; if r.e != 0 then r else caseR r.s 0 r.a r.b := by rw [evalR]; dsimp only; rw [h, x]; rfl
 theorem ev_up (h : bget t k = 17) (x : X = 4) : evalR (n + 1) 0 k t s = let r := evalR n 2 I t s; if r.e != 0 then r else caseR r.s 1 r.a r.b := by rw [evalR]; dsimp only; rw [h, x]; rfl
 theorem ev_quot (h : bget t k = 17) (x : X = 5) (i : bget t I = 13) (i3 : bget t (I + 3) = 3) : evalR (n + 1) 0 k t s =

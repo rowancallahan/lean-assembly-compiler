@@ -71,7 +71,31 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
   have nm := ofs_name
   have h' := h
   cases x <;> try rw [IsS] at h
-  case printf => exact h.elim
+  case printf es =>
+    obtain ⟨a, b, d, nd, hl, ne⟩ := h
+    obtain ⟨e, es, rfl⟩ : ∃ e l, es = e :: l := by cases es with | nil => exact absurd rfl ne | cons e l => exact ⟨e, l, rfl⟩
+    have : exec (n + 1) (.printf (e :: es)) st = (evalAll n (e :: es) st).bind fun (l, st) => (match l with
+        | f :: l => (lift (formatted (f.text.length + 1) f.text l) st).bind fun (w, st) => .ok (.on, { st with out := st.out ++ w })
+        | [] => .error .program) := by
+      rw [exec]; show (evalAll n (e :: es) st).bind _ = _; congr 1; funext p; obtain ⟨l, st⟩ := p
+      cases l with
+      | nil => rfl
+      | cons f l =>
+        show _ = (lift (formatted (f.text.length + 1) f.text l) st).bind _
+        cases h : formatted (f.text.length + 1) f.text l <;> simp only [h] <;> rfl
+    rw [ev_printf _ _ _ _ nd.2.1, nd.2.2.1, this]; dsimp only
+    refine Sim.step (E.list _ _ _ _ S hl) fun l st1 hx _ S1 ⟨g1, W⟩ => ?_
+    obtain ⟨y, ys, rfl⟩ := evalAll_one hx
+    dsimp only; rw [printfR]
+    refine Sim.step (formR_eq S1 y ys _ W) fun w st2 _ _ S2 ⟨g2, _, t2, l2⟩ => ?_
+    generalize formR _ _ = r at *
+    obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
+    have := t2.le; have := S2.laid.hsize
+    rw [hN, outAt_eq w N _ _ _ _ t2 (by omega)]
+    rcases doneR_eq S2 (o := w) (o' := r.s.o ++ w) rfl with p | p | ⟨p1, p2, p3⟩
+    · exact .inl p
+    · exact .inr (.inl p)
+    · exact .inr (.inr ⟨p1, p2, p3⟩)
   case forIn => exact h.elim
   case delete => exact h.elim
   case block l => exact block_step E l k s st S h
