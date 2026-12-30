@@ -458,6 +458,7 @@ structure RepS (t s : Buf) (cx : Cx) : Prop where
   three : 3 ≤ s.length
   ds : s.drop 3 = cx.ds.flatten
   tk : ∀ d ∈ cx.ds, Tk d
+  hd : ∀ d ∈ cx.ds, d.head? = some 14
   inp : Rng t (bget s 1) (bget s 2) cx.inp
   gle : (bget s 0).toNat ≤ s.length
   self : (cx.self = [] ∧ s.drop (bget s 0).toNat = []) ∨ (Tk cx.self ∧ ∃ r, s.drop (bget s 0).toNat = cx.self ++ r)
