@@ -129,8 +129,8 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
     have ha : σ a.toNat = some l := hv 0 _ _ rfl rfl
     have hB := hA.buf ha
     obtain ⟨n1, n2⟩ := read_len hB
-    have hl := hB.2.2.2.2.1
-    have key : ∃ H', run hb [a] H = .ok ([a], H') ∧ BufAt hb κC H' a (swap l) ∧ H'.top = H.top ∧ ∀ c, ¬ InBuf κC a c → H'.m c = H.m c := by
+    have hl := hB.len.1
+    have key : ∃ H', run hb [a] H = .ok ([a], H') ∧ BufAt hb κC H' a (swap l) ∧ H'.top = H.top ∧ ∀ c, ¬ WrBuf κC a c → H'.m c = H.m c := by
       simp only [run, n1, Option.bind_some, n2, swap]
       by_cases h2 : 2 ≤ l.length
       · rw [ite_eq_right (by omega), dite_eq_left h2]
@@ -143,7 +143,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
       · rw [ite_eq_left (by omega), dite_eq_right h2]
         exact ⟨H, rfl, hB, rfl, fun _ _ => rfl⟩
     obtain ⟨H', e, hB1, ht, hm⟩ := key
-    refine ⟨[.b (swap l)], [a], H', _, mean inp ms l (by have : κC = 2097152 := rfl; omega), e, ⟨hA.write ha hB1 ht hm, by omega, by omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
+    refine ⟨[.b (swap l)], [a], H', _, mean inp ms l (by have : κC = 2097152 := rfl; omega), e, ⟨hA.write ha hB1 ht (by rw [hB.flat.1]; exact hm), by omega, by omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
     · intro j e x u hj hx hu
       match j with
       | 0 =>

@@ -56,26 +56,31 @@ theorem hput_some {hb : Nat} {H H' : Hp} {a : Nat} {v : UInt64} (h : hput hb H a
   unfold hput at h; split at h
   · rename_i c; cases h; exact ⟨c, rfl⟩
   · cases h
+/-- while every block has the largest room (`RoomOk`): the list and that room -/
+theorem BufAt.flat {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) : room H a.toNat = κ ∧ BufR hb κ H a l :=
+  ⟨h.at.1.all, by have := h.at.2; rwa [h.at.1.all] at this⟩
 /-- the length of a list -/
 theorem read_len {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) : hread hb H a.toNat = some (UInt64.ofNat l.length) ∧ (UInt64.ofNat l.length).toNat = l.length := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := h.at.2
   exact ⟨hread_of h1 (by omega) h7, toNat_ofNat_lt (by omega)⟩
 /-- the i-th number of a list -/
 theorem read_at {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : i < l.length) : hread hb H (a.toNat + 16 + 8 * i) = some l[i] := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.at.2
   exact hread_of (by omega) (by omega) (h9 i hi)
 /-- a new i-th number -/
 theorem write_at {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : i < l.length) (v : UInt64) :
-    ∃ H', hput hb H (a.toNat + 16 + 8 * i) v = some H' ∧ BufAt hb κC H' a (l.set i v) ∧ H'.top = H.top ∧ ∀ c, ¬ InBuf κC a c → H'.m c = H.m c := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨h1, h2, h3, h4, by simpa using h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, fun c hc => ?_⟩
+    ∃ H', hput hb H (a.toNat + 16 + 8 * i) v = some H' ∧ BufAt hb κC H' a (l.set i v) ∧ H'.top = H.top ∧ ∀ c, ¬ WrBuf κC a c → H'.m c = H.m c := by
+  have h0 := h.flat.1
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.at.2
+  rw [h0] at *
+  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨κC, rfl, h1, h2, h3, h4, by simpa using h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, fun c hc => ?_⟩
   · simp only; rw [ite_eq_right (by omega), List.length_set]; exact h7
   · simp only; rw [ite_eq_right (by omega)]; exact h8
   · simp only [List.length_set] at hj; simp only [List.getElem_set]
     by_cases e : i = j
     · subst e; simp
     · rw [ite_eq_right (by omega), ite_eq_right e]; exact h9 j hj
-  · simp only [InBuf] at hc; simp only; rw [ite_eq_right (by omega)]
+  · simp only [WrBuf, InBuf] at hc; simp only; rw [ite_eq_right (by omega)]
 
 /-- arguments that are words are the same in both runs -/
 theorem LR.words {δ : Nat} : ∀ {n : Nat} {l l' : List UInt64}, LR δ (List.replicate n .w) l l' → l' = l ∧ l.length = n
@@ -158,8 +163,10 @@ theorem withBlock_place {f : Nat → List UInt64 → UInt64 → Hp → Except Fa
 theorem write_free {hb : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κC H a l) {i : Nat} (hi : l.length ≤ i ∧ i < κC) (v : UInt64) :
     ∃ H', hput hb H (a.toNat + 16 + 8 * i) v = some H' ∧ BufAt hb κC H' a l ∧ H'.top = H.top ∧ H'.m (a.toNat + 16 + 8 * i) = some v ∧
       ∀ c, c ≠ a.toNat + 16 + 8 * i → H'.m c = H.m c := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨h1, h2, h3, h4, h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, ite_eq_left rfl, fun c hc => ite_eq_right hc⟩
+  have h0 := h.flat.1
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.at.2
+  rw [h0] at *
+  refine ⟨_, ite_eq_left ⟨by omega, by omega⟩, ⟨κC, rfl, h1, h2, h3, h4, h5, h6, ?_, ?_, fun j hj => ?_⟩, rfl, ite_eq_left rfl, fun c hc => ite_eq_right hc⟩
   · simp only; rw [ite_eq_right (by omega)]; exact h7
   · simp only; rw [ite_eq_right (by omega)]; exact h8
   · simp only; rw [ite_eq_right (by omega)]; exact h9 j hj

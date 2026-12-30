@@ -754,12 +754,17 @@ theorem prim_args_exc {K : SC} {fsX : Nat → SemDX} {pn : Nat} {as : List ParSp
 /-- a push on a full buffer reports `cap` -/
 theorem bpushFF_cap {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) (hl : κ ≤ l.length)
     (v : UInt64) (sp : Nat) : bpushFF hb a v sp H = .error .cap := by
-  have hi := bufInfo_at h
-  obtain ⟨-, -, -, -, h5, h6, -⟩ := h
-  have k1 : (UInt64.ofNat κ).toNat = κ := toNat_ofNat_lt (by omega)
-  have k2 : (UInt64.ofNat l.length).toNat = l.length := toNat_ofNat_lt (by omega)
-  simp only [bpushFF, hi, k1, k2]
+  have h1 := h.at.1.le; have h2 := h.len
+  simp only [bpushFF, bufInfo_at h, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega), toNat_ofNat_lt (show room H a.toNat < 2 ^ 64 by omega)]
   rw [ite_eq_right (by omega)]
+
+/-- a push below the capacity never fails -/
+theorem bpushFF_ok {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l) (hl : l.length < κ)
+    (v : UInt64) (sp : Nat) {f : Fail} : bpushFF hb a v sp H ≠ .error f := by
+  obtain ⟨H2, hp, -⟩ := bpush_at h hl v sp
+  have h1 := h.at.1.full hl; have h2 := h.at.2.2.2.2.2.2.1
+  simp only [bpushFF, bufInfo_at h, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega), toNat_ofNat_lt (show room H a.toNat < 2 ^ 64 by omega)]
+  rw [ite_eq_left h1, hp]; intro e; cases e
 
 /-- a PRIM's cap half on `primSF` -/
 theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)

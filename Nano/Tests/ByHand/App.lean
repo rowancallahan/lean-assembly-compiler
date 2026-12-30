@@ -456,7 +456,7 @@ theorem at8_eq {p i : UInt64} (hi : i.toNat < κC) (hp : p.toNat + 8 * κC < 2 ^
 structure Mids (hb : Nat) (c : UInt64) (l0 : List UInt64) (H0 H : Hp) (l : List UInt64) : Prop where
   buf : BufAt hb κC H c l0
   top : H.top = H0.top
-  rest : ∀ y, ¬ InBuf κC c y → H.m y = H0.m y
+  rest : ∀ y, ¬ WrBuf κC c y → H.m y = H0.m y
   room : l0.length ≤ l.length ∧ l.length ≤ κC
   cell : ∀ j (h : j < l.length), H.m (c.toNat + 16 + 8 * j) = some l[j]
 
@@ -465,10 +465,10 @@ variable {hb : Nat} {c a b : UInt64} {l0 A B : List UInt64} {H0 : Hp}
 /-- a number of a lent list: it is not in the list that is written -/
 theorem read_lent {H : Hp} {l X : List UInt64} {p i : UInt64} (h : Mids hb c l0 H0 H l) (hX : BufAt hb κC H0 p X)
     (hd : p.toNat + 16 + 8 * κC ≤ c.toNat ∨ c.toNat + 16 + 8 * κC ≤ p.toNat) (hi : i.toNat < X.length) : hread hb H (at8 p i) = some (X.getD i.toNat 0) := by
-  have := hX.2.2.1; have := hX.2.2.2.1; have := hX.2.2.2.2.1; have := hX.1; have := h.top
+  have hX := hX.flat.2; have := hX.2.2.1; have := hX.2.2.2.1; have := hX.2.2.2.2.1; have := hX.1; have := h.top
   rw [at8_eq (by omega) (by omega)]
   refine hread_of (by omega) (by omega) ?_
-  rw [h.rest _ (by unfold InBuf; omega), hX.2.2.2.2.2.2.2.2 _ hi]; simp [hi]
+  rw [h.rest _ (by unfold WrBuf InBuf; omega), hX.2.2.2.2.2.2.2.2 _ hi]; simp [hi]
 
 theorem next_ok {H : Hp} {l : List UInt64} (i : UInt64) (h : Mids hb c l0 H0 H l) (hA : BufAt hb κC H0 a A) (hB : BufAt hb κC H0 b B)
     (da : a.toNat + 16 + 8 * κC ≤ c.toNat ∨ c.toNat + 16 + 8 * κC ≤ a.toNat) (db : b.toNat + 16 + 8 * κC ≤ c.toNat ∨ c.toNat + 16 + 8 * κC ≤ b.toNat) :
@@ -500,11 +500,11 @@ theorem go_ok (hA : BufAt hb κC H0 a A) (hB : BufAt hb κC H0 b B)
       simp only [hl]
       by_cases hf : l.length < κC
       · rw [ite_eq_left hf, ite_eq_right (by omega)]
-        have b1 := h.buf.1; have b2 := h.buf.2.2.1; have b3 := h.buf.2.2.2.1
+        have b1 := h.buf.flat.2.1; have b2 := h.buf.flat.2.2.2.1; have b3 := h.buf.flat.2.2.2.2.1
         have e8 : at8 c (UInt64.ofNat l.length) = c.toNat + 16 + 8 * l.length := by rw [at8_eq (by omega) (by omega), hl]
         obtain ⟨H1, e1, B1, t1, v1, m1⟩ := write_free h.buf (i := l.length) ⟨hr.1, hf⟩ x
         rw [e8, e1]
-        have := go_ok hA hB da db n H1 (l ++ [x]) (i + 1) ⟨B1, t1.trans h.top, fun y hy => (m1 y (fun e => hy (by unfold InBuf; omega))).trans (h.rest y hy),
+        have := go_ok hA hB da db n H1 (l ++ [x]) (i + 1) ⟨B1, t1.trans h.top, fun y hy => (m1 y (fun e => hy (by unfold WrBuf InBuf; omega))).trans (h.rest y hy),
           by simp only [List.length_append, List.length_cons, List.length_nil]; omega, fun j hj => by
             simp only [List.length_append, List.length_cons, List.length_nil] at hj
             by_cases e : j < l.length
@@ -527,24 +527,26 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
     have nb : c ≠ b := hx 1 3 _ _ _ _ (by decide) rfl rfl rfl rfl rfl
     have dj : ∀ {p X}, σ p.toNat = some X → c ≠ p → p.toNat + 16 + 8 * κC ≤ c.toNat ∨ c.toNat + 16 + 8 * κC ≤ p.toNat := fun {p X} hp hne => by
       obtain ⟨_, F⟩ := hS
-      exact F.heap.2 _ _ (fun e => hne (UInt64.toNat_inj.1 e).symm) (by rw [hp]; rfl) (by rw [h1]; rfl)
+      have q := F.heap.2 _ _ (fun e => hne (UInt64.toNat_inj.1 e).symm) (by rw [hp]; rfl) (by rw [h1]; rfl)
+      have hS : AHeap hb κC H σ := ⟨_, F⟩
+      unfold ApartB at q; have r1 := (hS.buf hp).flat.1; have r2 := (hS.buf h1).flat.1; rwa [r1, r2] at q
     have hC := hS.buf h1; have hA := hS.buf h2; have hB := hS.buf h3
-    have lA := hA.2.2.2.2.1; have lB := hB.2.2.2.2.1; have lC := hC.2.2.2.2.1
+    have lA := hA.len.1; have lB := hB.len.1; have lC := hC.len.1
     have κ : κC = 2097152 := rfl
     have R := go_ok (c := c) (l0 := C) hA hB (dj h2 na) (dj h3 nb) n.toNat H C i
-      ⟨hC, rfl, fun _ _ => rfl, ⟨Nat.le_refl _, lC⟩, fun j hj => hC.2.2.2.2.2.2.2.2 j hj⟩
+      ⟨hC, rfl, fun _ _ => rfl, ⟨Nat.le_refl _, lC⟩, fun j hj => hC.flat.2.2.2.2.2.2.2.2.2 j hj⟩
     have er : run hb [n, c, a, b, i] H = (go hb c a (UInt64.ofNat A.length) b (UInt64.ofNat B.length) n.toNat H (UInt64.ofNat C.length) i).bind fun r =>
         ofO .stuck ((hput hb r.2 c.toNat r.1).map fun H' => ([c], H')) := by
       simp only [run, (read_len hA).1, (read_len hB).1, (read_len hC).1, ofO, Except.bind]
     rw [mean inp ms n i C A B (by omega) (by omega), er]
     rcases R with ⟨l', H', e1, e2, M⟩ | ⟨e1, e2⟩
-    · obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9⟩ := M.buf
+    · obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9⟩ := M.buf.flat.2
       have hr := M.room
       have hw : hput hb H' c.toNat (UInt64.ofNat l'.length) = some ⟨H'.top, fun y => if y = c.toNat then some (UInt64.ofNat l'.length) else H'.m y⟩ := ite_eq_left ⟨b1, by omega⟩
       refine .inl ⟨[.b l'], [c], _, _, by rw [e1]; rfl, by rw [e2]; simp only [Except.bind, hw]; rfl,
         ⟨hS.write (H' := ⟨H'.top, fun y => if y = c.toNat then some (UInt64.ofNat l'.length) else H'.m y⟩) (x' := l') h1
-          ⟨b1, b2, b3, b4, hr.2, b6, ite_eq_left rfl, (ite_eq_right (by omega)).trans b8, fun j hj => (ite_eq_right (by omega)).trans (M.cell j hj)⟩ M.top
-          fun y hy => (ite_eq_right (fun e => hy (by unfold InBuf; omega))).trans (M.rest y hy), by have := M.top; simp only; omega, by have := M.top; simp only; omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
+          ⟨κC, rfl, b1, b2, b3, b4, hr.2, b6, ite_eq_left rfl, (ite_eq_right (by omega)).trans b8, fun j hj => (ite_eq_right (by omega)).trans (M.cell j hj)⟩ M.top
+          (by rw [hC.flat.1]; exact fun y hy => (ite_eq_right (fun e => hy (by unfold WrBuf InBuf; omega))).trans (M.rest y hy)), by have := M.top; simp only; omega, by have := M.top; simp only; omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
       · intro j e x u hj hx hu
         match j with
         | 0 =>

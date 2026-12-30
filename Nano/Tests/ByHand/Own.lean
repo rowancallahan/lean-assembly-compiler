@@ -189,10 +189,10 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
     obtain ⟨H2, e2, B2, t2, v2, m2⟩ := write_free B1 (i := 1) (by decide) (b' * e')
     simp only [Nat.mul_zero, Nat.add_zero, Nat.mul_one, Nat.add_assoc] at e1 e2 v1 v2 m1 m2
     have κ : κC = 2097152 := rfl
-    have q := hB.1; have q2 := hB.2.2.1
+    have q := hB.flat.2.1; have q2 := hB.flat.2.2.2.1
     have r1 : hread hb H2 (t.toNat + 16) = some (a' * c') := hread_of (by omega) (by omega) ((m2 _ (by omega)).trans v1)
     have r2 : hread hb H2 (t.toNat + 24) = some (b' * e') := hread_of (by omega) (by omega) v2
-    have hA2 := hA.write ha B2 (by omega) fun y hy => (m2 y fun e => hy (by unfold InBuf; omega)).trans (m1 y fun e => hy (by unfold InBuf; omega))
+    have hA2 := hA.write ha B2 (by omega) fun y hy => (m2 y fun e => hy (by rw [hB.flat.1]; unfold WrBuf InBuf; omega)).trans (m1 y fun e => hy (by rw [hB.flat.1]; unfold WrBuf InBuf; omega))
     obtain ⟨H3, g, hA3⟩ := hA2.give (b := t) (by simp [NanoMain.upd])
     have tp := hA3.top
     refine ⟨_, _, H3, _, mean inp ms a' b' c' e', by simp only [run, e1, e2, r1, r2, g, Option.bind_some]; rfl, ⟨hA3, tp.1, tp.2, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩

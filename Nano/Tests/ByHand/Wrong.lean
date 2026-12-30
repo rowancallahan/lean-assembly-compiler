@@ -16,7 +16,7 @@ theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ
   have s1 : NanoMain.upd (fun _ => none) (UInt64.ofNat 16).toNat [] (UInt64.ofNat 16).toNat = some [] := by simp [NanoMain.upd]
   obtain ⟨H2, -, B, t, m⟩ := bpush_at (h1.buf s1) (by decide) 5 0
   refine ⟨_, H2, UInt64.ofNat 16, h1.write s1 B t m, by simp [NanoMain.upd], ?_, by rw [t]; simp only; omega, by decide⟩
-  rw [t, m _ (by unfold InBuf; rw [show (UInt64.ofNat 16).toNat = 16 by decide]; simp only; omega)]
+  rw [t, m _ (by rw [(h1.buf s1).at.1.all]; unfold WrBuf InBuf; rw [show (UInt64.ofNat 16).toNat = 16 by decide]; simp only; omega)]
   simp only; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
 
 /-! ## 1. a write past the end
@@ -83,7 +83,7 @@ theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (def
   obtain ⟨σ, H, a, hA, ha, h0, ht, ea⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
   have κ : κC = 2097152 := rfl
-  have hB := (hA.buf ha).2.2.1
+  have hB := (hA.buf ha).flat.2.2.2.1
   have e : ∃ H', (noStack run2).run 16 [a] H.top H = .ok ([a], H') ∧ H'.m a.toNat = some 0 := by
     have g : ∀ H1 : Hp, hread 16 H1 (H1.top - 8) = some 0 → a.toNat ≠ H1.top - 8 → ∃ H', giveS 16 a H1 = some H' ∧ H'.m a.toNat = some 0 := fun H1 q1 q2 =>
       ⟨_, by rw [giveS, q1]; rfl, (ite_eq_right q2).trans (ite_eq_left rfl)⟩
@@ -98,7 +98,7 @@ theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (def
   rcases hN H.top with ⟨q, -⟩ | ⟨res, rs, H1, σ', q1, q, L⟩ | ⟨-, q⟩ <;> rw [e] at q <;> cases q
   rw [mean] at q1; cases q1
   have hr := (L.results 0 1 _ _ rfl rfl rfl).1
-  have := (L.heap.buf hr).2.2.2.2.2.2.1
+  have := (L.heap.buf hr).flat.2.2.2.2.2.2.2.1
   rw [hm] at this; exact absurd this (by decide)
 
 /-! ## 3. two names for one block

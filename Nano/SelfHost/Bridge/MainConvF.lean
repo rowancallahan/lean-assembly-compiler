@@ -402,15 +402,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         rw [hu] at h2
         simp (config := { decide := true }) only [primF2F, ite_false] at h2
         rcases Nat.lt_or_ge l.length K.κ with hlt | hge
-        · obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
-          have e := map_err h2
-          unfold bpushFF at e
-          rw [bufInfo_at (bufAt_of hA1 hσ)] at e
-          simp only at e
-          rw [ite_eq_left (by rw [toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega),
-            toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega)]; exact hlt)] at e
-          rw [show (bpushF K.hb a xw (sp - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp] at e
-          cases e
+        · exact absurd (map_err h2) (bpushFF_ok (bufAt_of hA1 hσ) hlt xw _)
         · rw [bpushFF_cap (bufAt_of hA1 hσ) hge] at h2
           cases h2
           refine .inr ⟨rfl, ?_⟩
@@ -511,15 +503,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         rw [hu] at h2
         simp (config := { decide := true }) only [primF2F, ite_false] at h2
         rcases Nat.lt_or_ge l.length K.κ with hlt | hge
-        · obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
-          have e := map_err h2
-          unfold bpushFF at e
-          rw [bufInfo_at (bufAt_of hA1 hσ)] at e
-          simp only at e
-          rw [ite_eq_left (by rw [toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega),
-            toNat_ofNat_lt (by have := (bufAt_of hA1 hσ).2.2.2.2.2.1; omega)]; exact hlt)] at e
-          rw [show (bpushF K.hb a xw (sp - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp] at e
-          cases e
+        · exact absurd (map_err h2) (bpushFF_ok (bufAt_of hA1 hσ) hlt xw _)
         · rw [bpushFF_cap (bufAt_of hA1 hσ) hge] at h2
           cases h2
           refine .inr ⟨rfl, ?_⟩

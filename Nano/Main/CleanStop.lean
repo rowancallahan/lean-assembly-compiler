@@ -93,7 +93,7 @@ theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
   obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8)
     (startH (wb + 16)) (.start (by omega) (by omega) (by decide) (by omega))
   · rw [hSem] at hS; cases hS
-    have hl : l.length ≤ κC := hB.2.2.2.2.1
+    have hl : l.length ≤ κC := hB.len.1
     rw [List.length_map]; exact hl
   · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hr
     have := room_lt (by omega) (by omega) (by omega) hr'

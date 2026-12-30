@@ -108,7 +108,7 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
   obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl hv E0 _ _ _
     (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
   refine ⟨_, hS, fun hQ hout hwO => ?_⟩
-  obtain ⟨b1, b2, b3, -, hll, -, hm0, -, hcell⟩ := hB
+  obtain ⟨_, -, b1, b2, b3, -, hll, h40, hm0, -, hcell⟩ := hB
   simp only [List.length_map] at hQ hout hwO ⊢
   have hll' : l.length < 2 ^ 64 := by omega
   have hN := NanoMain.toNat_ofNat_lt hll'

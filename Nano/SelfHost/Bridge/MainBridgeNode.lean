@@ -1836,18 +1836,11 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       obtain ⟨hσ, hn, hsrc⟩ := own0 hR1 hE1 hS1 hM1 hfc hd (e0 := e0) (l := l) (a := a) rfl rfl rfl hG
       have hB := bufAt_of hA1 hσ
       have hlt : l.length < K.κ := by
-        obtain ⟨-, -, -, -, b5, b6, -⟩ := id hB
         have h7 : (7 : Nat) ≠ 4 := by decide
         simp only [primF2, ite_eq_right h7.symm] at hrest
         cases h' : bpushF K.hb a xw (sp - 16) H1 with
         | none => rw [h'] at hrest; cases hrest
-        | some r =>
-          unfold bpushF at h'
-          rw [bufInfo_at hB, Option.bind_some, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega),
-            toNat_ofNat_lt (show K.κ < 2 ^ 64 by omega)] at h'
-          split at h'
-          · omega
-          · cases h'
+        | some r => exact bpush_lt hB h'
       obtain ⟨H2, hp, hB2, ht2, hfr2⟩ := bpush_at hB hlt xw (sp - 16)
       simp (config := { decide := true }) only [primF2, ite_false, hp, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hrest
@@ -2012,18 +2005,11 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       obtain ⟨hσ, hn, hsrc⟩ := own0 hR1 hE1 hS1 hM1 hfc hd (e0 := e0) (l := l) (a := a) rfl rfl rfl hG
       have hB := bufAt_of hA1 hσ
       have hlt : l.length < K.κ := by
-        obtain ⟨-, -, -, -, b5, b6, -⟩ := id hB
         have h7 : (7 : Nat) ≠ 9 := by decide
         simp only [primF2, ite_eq_right h7.symm] at hrest
         cases h' : bpushF K.hb a xw (sp - 16) H1 with
         | none => rw [h'] at hrest; cases hrest
-        | some r =>
-          unfold bpushF at h'
-          rw [bufInfo_at hB, Option.bind_some, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega),
-            toNat_ofNat_lt (show K.κ < 2 ^ 64 by omega)] at h'
-          split at h'
-          · omega
-          · cases h'
+        | some r => exact bpush_lt hB h'
       obtain ⟨H2, hp, hB2, ht2, hfr2⟩ := bpush_at hB hlt xw (sp - 16)
       simp (config := { decide := true }) only [primF2, ite_false, hp, Option.map_some, Option.some.injEq,
         Prod.mk.injEq] at hrest
