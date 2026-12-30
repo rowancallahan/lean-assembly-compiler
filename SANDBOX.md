@@ -12,7 +12,7 @@ For every list of bytes as code, every input, rights r typed at the start, any e
 2. nothing that the program learns depends on a block that r does not allow to read;
 3. afterwards the system is in its start state again: so the same holds for the next program, for ever.
 
-This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine only the first point is, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
+This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine the first two points are, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
 The backbone is one state, `Safe`: the system waits for a command, no process is there. For the machine three things have to be shown: the start makes it; every step of any code in ring 3 keeps what is outside of its four areas (`box_safe`); every answer of the system keeps the table of rights within the limits (`step`).
 
 ## Limits: rights that nobody can go beyond
@@ -29,7 +29,7 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
 | 5 | flush: 0: the disk was told to put all blocks written before on its medium, and said that it did. Refused without any `w:` |
 
 2: the disk reports an error, or the block did not get there; for 5 also: nobody can tell this disk to flush. After a read that failed the 512 bytes are what the firmware gave of that block, else zeros. The machine goes on. An error while the system itself reads (the start, a program's file) stops it.
-**Flush does not rely on the firmware's function for it.** In EDK2 the drivers for SATA, USB and SCSI answer "done" there and send nothing (found by the session for files). So `base.lean` sends the order itself, through the driver below: FLUSH CACHE EXT for ATA, SYNCHRONIZE CACHE for SCSI and USB; for NVMe and virtio the firmware's function sends it. Seen in QEMU for all five, from what the emulated disk got; on a disk of another kind: 2. Whether a real disk tells the truth is not known to us.
+**Flush does not rely on the firmware's function for it.** In EDK2 the drivers for SATA, USB and SCSI answer "done" there and send nothing (found by the session for files). So `base.lean` sends the order itself, through the driver below: FLUSH CACHE EXT for ATA, SYNCHRONIZE CACHE for SCSI and USB; for NVMe and virtio the firmware's function sends it. Seen in QEMU for all five, from what the emulated disk got; on a disk of another kind: 2. Whether a real disk tells the truth is not known to us. The firmware's driver for the old IDE mode looks at the error too early: there a write that failed was answered 0 now and then (seen on QEMU's `pc`; not with AHCI, NVMe, virtio, SCSI, USB).
 
 At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
 Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.
@@ -81,9 +81,11 @@ About the Lean source of `sys.lean` (`./check.sh`):
 * **The assumption is one definition, `Obey` (`proofs/Rounds.lean`)**: what one record does to the memory and the disks. It is about `base.lean`, `ring.S`, the firmware, nano's compiler, and the processor. And `Start`: the cells and tables are zero at the start. A round counts as a whole: a power cut in the middle of one is not in the theorem (a round writes at most one block).
 * `only_with_a_right`, `reads`, `writes`, `starts`, `grants` (`proofs/Guarded.lean`): an order to write has a right for it; a request is answered as `serve` does, if the addresses are good; what is typed must lie within the limits.
 
-About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was. This is nano's `box_safe`, for our four places. That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed: `never` keeps it in every round (`Right`).
+* `blind` (`proofs/Blind.lean`), the second point: two machines with the same memory, whose disks differ only in blocks that the command may not read, have the same memory after every round, up to the prompt: so every byte that a program gets, and every letter on the screen, is the same. `typed_rights`, `loading`, `run_begins`: the rights in it are the ones that were typed. **Its assumption is `Twin`**: a record does the same in both machines, if it finds the same memory and the same block; keys, clock, interrupts and the choices of the processor are the same in both. Nothing is said about time.
 
-**Not proved:** the second point (nothing is learned about a block without a right) for the machine; `Obey` for the other records, and for the way of `ring.S` into ring 3 and back.
+About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was (nano's `box_safe`). `twins`: it keeps to `Twin`, also if the firmware's memory differs (nano's `box_blind`). That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed (`Right`).
+
+**Not proved:** `Obey` and `Twin` for the other records, and for the way of `ring.S` into ring 3 and back; the third point, that the system is in its start state again after a command: only the tables, the limits and the disk are known then; that a power cut in the middle of a round changes nothing in this.
 
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
@@ -94,7 +96,7 @@ About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: 
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: the second point for the machine, with `box_blind` - `Obey` for `base.lean` - the section Time.
+Next: `Obey` for `base.lean`, whose machine code can be looked at as that of the trusted screen was - then the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
