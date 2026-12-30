@@ -40,6 +40,15 @@ theorem filled {n : Nat} {D : Disk} {V : Vol} (F : Fits n D V) (ht : V.top ≤ 6
     · have := table_place F hn h; have := F.behind c; dsimp only at *; omega
     · have := un _ h; have := F.behind c; dsimp only at *; omega
     · exact absurd (F.apart e1 (k c m) e3 e4 i1 i2) (fun q => e2 (q ▸ m))
+/-- the sectors of `cs` hold what `content` says -/
+theorem filled_sector {n : Nat} {D : Disk} {V : Vol} (F : Fits n D V) {cs : List Nat} (k : ∀ c ∈ cs, ok V c) {data : List UInt8} {g : Writes} {G : Disk} {new : List (Nat × Nat)}
+    (hn : ∀ x ∈ new, x.1 < V.top) (g1 : content V cs data ⊆ g) (g3 : ∀ w ∈ g, w ∈ content V cs data ∨ w ∈ table D V new ∨ w ∈ unknown D V ∨ ∃ c, ok V c ∧ c ∉ cs ∧ first V c ≤ w.1 ∧ w.1 < first V c + V.per)
+    {c i : Nat} (m : c ∈ cs) (i1 : first V c ≤ i) (i2 : i < first V c + V.per) (hit : ∃ b, (i, b) ∈ content V cs data) : (i, carry G g i) ∈ content V cs data := by
+  rcases g3 _ (carry_hit g G i (hit.imp fun b h => g1 h)) with h | h | h | ⟨e, e1, e2, e3, e4⟩
+  · exact h
+  · have := table_place F hn h; have := F.behind c; dsimp only at *; omega
+  · exact absurd ⟨i1, i2⟩ ((unknown_idle (l := cs) F k _ h).data c m)
+  · exact absurd (F.apart e1 (k c m) e3 e4 i1 i2) (fun q => e2 (q ▸ m))
 section
 variable {n : Nat} {D D' : Disk} {V : Vol} {d : Path} {t : Nat} {mine l : List Nat} {a : Name} {X Y : List (Nat × Nat)} {p : Nat × Nat}
 /-- **A file gets new content** -/
