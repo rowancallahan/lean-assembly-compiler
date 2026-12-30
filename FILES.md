@@ -55,7 +55,13 @@
 - *Proved:* for each operation and every disk with sectors of 512 bytes, the first round that writes anything writes the orders of `change`, all of them and nothing else, and then comes the end. Without writes it never says that all is done. Assumed: at most 255 names of 11 bytes; for `rename` a new name in the same directory; less than 4 GiB of content; fewer than 2^32 blocks (`Sent`).
 - *Only tested:* that it does write whenever the Lean function does, and that a refusal has the same reason. A mistake there would be a refusal without need or with the wrong sentence, and nothing changed.
 - *An example* is computed at each check, eight operations one after the other, by Lean's interpreter and not by its kernel.
-- *Not said here:* that the machine code does what the nano program says (nano's own theorem, with its limits of memory), and that `run.S` is `strikes`.
+- *Not said here:* that `run.S` is `strikes`.
+
+**The machine code of the nano program** (`code/change.sh`, `code/Change86.lean`), on Kraken's model of x86-64, by nano's theorem for its compiler:
+- *Proved, `code_ends`:* started as nano's theorem wants it, with 33555255 bytes of work memory and 2 MiB for the output, for every input of up to 2^20 bytes: it comes back, and either `Change.m input` stands in the output and the status is 0 or 1; or a list on the way got longer than 2^21, the status is -2, and nothing outside of the work memory has changed.
+- *Proved, `code_strikes`:* in rounds, carried out record by record, the first round that writes anything writes exactly the orders of `change`, and then comes the end. A round in which the code gives up orders nothing, and all rounds before the last only read. So nothing is assumed about how long the lists get.
+- *Only tested:* that it does not give up for real disks. For made-up states it could.
+- *Taken as given:* that the file `change.x86`, which nano made while running, holds the bytes that nano's compiler, as a function in Lean, gives for this text.
 
 **What `safe` rests on in `run.S`:**
 1. The first input is the one of `begin'`: the number of blocks, the length of the content, the names, the operation.
@@ -64,7 +70,7 @@
 4. Kind 4 is a flush, and nothing is written before it said "done".
 5. After any answer but 0, and after a record that makes no sense, nothing more is written.
 
-That is the code from `change:` to `over:` with `get`, `out` and `nano`: about 165 instructions, 80 of them for the records, one loop inside another and a copying loop. No tables, no recursion. The base that is proved on Kraken (`start/base.lean`) has 537. So taken alone this part is small enough, but not free: `int 0x80` has to be a step with assumptions, as the calls of the firmware are in `code/Image.lean`; the nano programs come in by nano's theorem, as there; and which of its instructions the decoder knows was not looked at. The rest of the file, words, paths, `cat` and messages, is not needed for `safe`, but it chooses which file: for `does` the names must be the typed ones.
+That is the code from `change:` to `over:` with `get`, `out` and `nano`: about 165 instructions, 80 of them for the records, one loop inside another and a copying loop. No tables, no recursion. The base that is proved on Kraken (`start/base.lean`) has 537. So taken alone this part is small enough, but not free: `int 0x80` has to be a step with assumptions, as the calls of the firmware are in `code/Image.lean`; the nano programs come in by nano's theorem, as there; and most of the instructions must be replaced: of the 140 different ones in this part of `save` nano's decoder for Kraken knows 41 (`test/run_decoder.sh`). It has no registers of 32 bits, no short jumps, no `call`, `ret`, `push`, `rep`, `test`, no numbers in `add`, and no `int`. The base's own language (`Ins` in `start/base.lean`) has only forms that it knows. The rest of the file, words, paths, `cat` and messages, is not needed for `safe`, but it chooses which file: for `does` the names must be the typed ones.
 
 **It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`. A path is refused if one of its names stands twice (`once`), as on the trusted screen.
 
