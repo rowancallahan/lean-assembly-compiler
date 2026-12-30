@@ -44,7 +44,7 @@ def Again (N : Nat → State → State → Prop) (d j : Nat) (s v u t : State) (
 /-- **The statement.** A command runs with the rights `K` (`Runs`, Blind.lean), and its first process, 0, has left ring 3; it has started no other. Whatever this round does (`Log`), one of five holds:
 - it had asked for a block or a flush, and goes on with the answer that `serve` gives;
 - it goes on, and nothing has changed for it: an interrupt;
-- it waits, nothing has changed for it: `sys` first looks for a key; the next round is one of these five again. In phase 12 it waits for an answer, and only then;
+- it waits, nothing has changed for it: `sys` first looks for a key; the next round is one of these five again. In phase 12 it waits for an answer, in phase 11 it had asked for nothing;
 - it does not go on: the command ends (a key, the time, a fault, or it asked for the end), and the disk is told to flush, nothing else;
 - it had asked for something else. -/
 def Answers : Prop := ∀ (N : Nat → State → State → Prop) (E : Mem → Prop) (L K : Sandbox.Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s t : State) (l : List Files.Order) (w : Sandbox.World),
@@ -52,7 +52,7 @@ def Answers : Prop := ∀ (N : Nat → State → State → Prop) (E : Mem → Pr
   (w.disk = s.disk d) → (w.procs[0]? = some (table s.mem (ROW 0))) → Log N d (m s.next) s t l →
   (∃ (q : Sandbox.Ask) (v u : State), (request s.mem 0 = some q) ∧ (phase s = 12 ∨ kept s.mem 0 18 = 128) ∧ (Again N d 0 s v u t l) ∧ (Answered d 0 w q s v l)) ∨
   (∃ (v u : State), ((phase s = 11 ∨ kept s.mem 0 18 ≠ 128)) ∧ (Again N d 0 s v u t []) ∧ (Quiet s v) ∧ (l = [])) ∨
-  ((phase t = 11 ∨ phase t = 12) ∧ (phase t = 12 → kept s.mem 0 18 = 128) ∧ (Quiet s t) ∧ (l = [])) ∨
+  ((phase t = 11 ∨ phase t = 12) ∧ (phase t = 12 → kept s.mem 0 18 = 128) ∧ (phase t = 11 → kept s.mem 0 18 ≠ 128) ∧ (Quiet s t) ∧ (l = [])) ∨
   ((phase t = 19) ∧ (l = [.flush]) ∧ (t.disk = s.disk)) ∨
   ((phase s = 12 ∨ kept s.mem 0 18 = 128) ∧ (request s.mem 0 = none))
 /-! ## The records, one by one -/
@@ -361,14 +361,16 @@ theorem answers : Answers := by
       · exact q
       · exact qi
     rename_i c4; rw [if_neg c4] at e'; split at h
-    · have p := nxt_f (by decide) t (log_exec h); obtain ⟨u, h1, F1⟩ := nxt_far (by decide) h; obtain ⟨u', h2, F2⟩ := key_far h1; obtain ⟨F, rfl⟩ := qi _ _ h2
-      exact .inr (.inr (.inl ⟨.inl p, (fun z => by rw [p] at z; cases z), ((F.trans F2).trans F1).quiet, rfl⟩))
+    · rename_i nv; have p := nxt_f (by decide) t (log_exec h); obtain ⟨u, h1, F1⟩ := nxt_far (by decide) h; obtain ⟨u', h2, F2⟩ := key_far h1; obtain ⟨F, rfl⟩ := qi _ _ h2
+      exact .inr (.inr (.inl ⟨.inl p, (fun z => by rw [p] at z; cases z), (fun _ z => by
+        rw [← k18] at z; have : rg s.next 18 = 128 := UInt64.toNat_inj.1 z
+        exact absurd nv (by rw [this]; decide)), ((F.trans F2).trans F1).quiet, rfl⟩))
     rename_i c5; rw [if_neg c5] at e'
     have v128 : kept s.mem 0 18 = 128 := by rw [← k18]; have : rg s.next 18 = 128 := by simpa using c5
                                             rw [this]; rfl
     split at h
     · have p := nxt_f (by decide) t (log_exec h); obtain ⟨u, h1, F1⟩ := nxt_far (by decide) h; obtain ⟨u', h2, F2⟩ := key_far h1; obtain ⟨u2, h3, F3⟩ := cell_far (by decide) h2; obtain ⟨F, rfl⟩ := q _ _ h3
-      exact .inr (.inr (.inl ⟨.inr p, fun _ => v128, (((F.trans F3).trans F2).trans F1).quiet, rfl⟩))
+      exact .inr (.inr (.inl ⟨.inr p, fun _ => v128, (fun z => by rw [p] at z; cases z), (((F.trans F3).trans F2).trans F1).quiet, rfl⟩))
     · rename_i c6; rw [if_neg c6] at e'
       exact (asks (.inl f) (.inr v128) q h e').imp id fun a => .inr (.inr (.inr a))
   · -- it goes on after a look for a key

@@ -26,6 +26,10 @@ inductive Pair (A : BitVec 64 → Prop) (V : DataMem) : Effects → Effects → 
   | stuck {e e'} : (∀ o t, x86Resolve o e t = none) → Pair A V e e'
 /-- from `t` on, the oracle begins with `h`, `m` values -/
 def With (o : Nat → UInt64) (t m : Nat) (h : Nat → UInt64) : Prop := ∀ j < m, o (t + j) = h j
+theorem With.split {o : Nat → UInt64} {t m m' : Nat} {h h' : Nat → UInt64} (q : With o t (m + m') (fun j => if j < m then h j else h' (j - m))) : With o t m h ∧ With o (t + m) m' h' := by
+  refine ⟨fun j hj => ?_, fun j hj => ?_⟩
+  · have := q j (by omega); dsimp only at this; rwa [if_pos hj] at this
+  · have := q (m + j) (by omega); dsimp only at this; rw [if_neg (by omega), Nat.add_sub_cancel_left] at this; rw [← this]; congr 1; omega
 /-- **what the paged machine chooses, the flat one finds in its oracle; and then the paged one is not stopped**, if ring 3 may read and write where the flat one has bytes -/
 theorem Pair.ends {e e' : Effects} (T : Pair A V e e') {ok : Way → Nat → Prop} {c : Choice} (mr : ∀ x < 2 ^ 64, A (BitVec.ofNat 64 x) → ok .read x) (mw : ∀ x < 2 ^ 64, A (BitVec.ofNat 64 x) → ok .write x) : ∀ (k : Nat),
     ∃ (m : Nat) (h : Nat → UInt64), (∀ (o : Nat → UInt64) (t : Nat), With o t m h → x86Resolve o e t = none) ∨
@@ -186,6 +190,9 @@ theorem Held.again {p : Places} {K : X86KState} {P P' : Box.X64.Sys} (h : Held p
   refine ⟨h.cpu.trans cpu.symm, h.pc.trans pc.symm, tables, fun x b e => ?_, fun a b e => ?_⟩
   · obtain ⟨g, h1, h2, h3, h4⟩ := h.data x b e; exact ⟨g, h1, h2, h3, by rw [m h1 h2, h4]⟩
   · obtain ⟨g, h1, h2, h3, h4⟩ := h.code a b e; exact ⟨g, h1, h2, h3, by rw [m h1 h2, h4]⟩
+/-- the same code, and no address has gained or lost its data -/
+def Keeps (K K' : X86KState) : Prop := (K'.code = K.code) ∧ (∀ (x : BitVec 64), (K'.core.data.dmem[x]?).isSome = (K.core.data.dmem[x]?).isSome)
+theorem Keeps.trans {K K' K2 : X86KState} (h : Keeps K K') (h' : Keeps K' K2) : Keeps K K2 := ⟨h'.1.trans h.1, fun x => (h'.2 x).trans (h.2 x)⟩
 /-- the same state with another oracle -/
 def tuned (K : X86KState) (o : Nat → UInt64) (t : Nat) : X86KState := { K with oracle := o, tick := t }
 variable {p : Places} (hp : Room p) (g : p.Good)
@@ -193,7 +200,7 @@ include hp g
 /-- **one step**: if the flat machine has one, the machine behind the tables is not stopped, and they are together again -/
 theorem step_held {K : X86KState} {P : Box.X64.Sys} {fetch : Fetch} (H : Held p K P) (R : Reads fetch K.code) (c : Choice) :
     ∃ (m : Nat) (h : Nat → UInt64), (∀ (o : Nat → UInt64) (t : Nat), With o t m h → x86KStep (tuned K o t) = none) ∨
-      ∃ K' P', Box.X64.step p.tables fetch c P = some P' ∧ Held p K' P' ∧ K'.code = K.code ∧ ∀ (o : Nat → UInt64) (t : Nat), With o t m h → x86KStep (tuned K o t) = some (tuned K' o (t + m)) := by
+      ∃ K' P', Box.X64.step p.tables fetch c P = some P' ∧ Held p K' P' ∧ Keeps K K' ∧ ∀ (o : Nat → UInt64) (t : Nat), With o t m h → x86KStep (tuned K o t) = some (tuned K' o (t + m)) := by
   have T := fun a h => box_tables p hp g P.real H.tables a h
   have seen : ∀ (a : BitVec 64) y, allowed p a.toNat = some y → y.user = true → (view P.real p.tables)[a]? = some (P.real y.place) := fun a y e u => by rw [view_get, T _ a.isLt, e]; simp only [u, if_true]
   cases dc : x86Decode K.core.pc (x86Fetch K.code (UInt64.ofBitVec K.core.pc.toBitVec)) with
@@ -235,7 +242,11 @@ theorem step_held {K : X86KState} {P : Box.X64.Sys} {fetch : Fetch} (H : Held p 
         unfold Box.X64.step; rw [ft]; dsimp only
         rw [← H.cpu, ← H.pc]; rw [show ({ ({ K.core.data with dmem := ∅ } : MachineData) with dmem := view P.real p.tables } : MachineData) = ⟨K.core.data.regs, K.core.data.zmms, K.core.data.status, K.core.data.df, view P.real p.tables⟩ from rfl, q2]
         unfold resolve; rw [if_pos ex, r2]; rfl
-      refine ⟨{ K with core := a }, _, s2, ?_, rfl, fun o t q => by rw [s1, r1 o t q]; rfl⟩
+      refine ⟨{ K with core := a }, _, s2, ?_, ⟨rfl, fun x => ?_⟩, fun o t q => by rw [s1, r1 o t q]; rfl⟩
+      rotate_left
+      · by_cases h : (K.core.data.dmem[x]?).isSome
+        · rw [h]; exact (al.1.own x h).2
+        · rw [show (_ : Option UInt8) = none from (al.1.out x h).1, Bool.eq_false_iff.2 h]; rfl
       have ld := step_loaded hp g H.tables s2
       refine ⟨al.2, pc, ld, fun y b' k => ?_, fun y b' k => ?_⟩
       · have isA : (K.core.data.dmem[y]?).isSome := Classical.byContradiction fun z => by rw [(al.1.out y z).1] at k; cases k
@@ -253,22 +264,20 @@ theorem step_held {K : X86KState} {P : Box.X64.Sys} {fetch : Fetch} (H : Held p 
 def steps : Nat → X86KState → Option X86KState
   | 0, K => some K
   | n + 1, K => (x86KStep K).bind (steps n)
-/-- **`n` steps behind the page tables are `n` steps of the flat machine, or fewer: then it is stuck there, as at `int 0x80`**, and up to that point they were together. For whatever the processor chooses (`c`) there is an oracle, of which the flat machine reads `m` values -/
+/-- **`n` steps behind the page tables are `n` steps of the flat machine, or fewer: then it is stuck there, as at `int 0x80`**, and up to that point they were together. For whatever the processor chooses (`c`) there is an oracle, of which the flat machine reads `u` values -/
 theorem run_held {fetch : Fetch} (n : Nat) (c : Nat → Choice) : ∀ {K : X86KState} {P : Box.X64.Sys}, Held p K P → Reads fetch K.code →
-    ∃ (m : Nat) (h : Nat → UInt64) (i : Nat) (K' : X86KState), i ≤ n ∧ Held p K' (Box.X64.run p.tables fetch (fun k => c (k + (n - i))) i P) ∧ K'.code = K.code ∧
-      ∀ (o : Nat → UInt64) (t : Nat), With o t m h → ∃ u ≤ m, steps i (tuned K o t) = some (tuned K' o (t + u)) ∧ (i = n ∨ x86KStep (tuned K' o (t + u)) = none) := by
+    ∃ (u : Nat) (h : Nat → UInt64) (i : Nat) (K' : X86KState), i ≤ n ∧ Held p K' (Box.X64.run p.tables fetch (fun k => c (k + (n - i))) i P) ∧ Keeps K K' ∧ (∀ (o : Nat → UInt64) (t : Nat), With o t u h → steps i (tuned K o t) = some (tuned K' o (t + u))) ∧
+      (i = n ∨ ∃ (m : Nat) (h' : Nat → UInt64), ∀ (o : Nat → UInt64) (t : Nat), With o t m h' → x86KStep (tuned K' o t) = none) := by
   induction n with
-  | zero => intro K P H _; exact ⟨0, fun _ => 0, 0, K, Nat.le_refl _, H, rfl, fun o t _ => ⟨0, Nat.le_refl _, rfl, .inl rfl⟩⟩
+  | zero => intro K P H _; exact ⟨0, fun _ => 0, 0, K, Nat.le_refl _, H, ⟨rfl, fun _ => rfl⟩, fun o t _ => rfl, .inl rfl⟩
   | succ n ih =>
     intro K P H R; obtain ⟨m, h, E | ⟨K1, P1, s2, H1, cd, E⟩⟩ := step_held hp g H R (c n)
-    · exact ⟨m, h, 0, K, Nat.zero_le _, H, rfl, fun o t q => ⟨0, Nat.zero_le _, rfl, .inr (E o t q)⟩⟩
-    · obtain ⟨m', h', i, K', le, H', cd', E'⟩ := ih H1 (by rw [cd]; exact R)
-      refine ⟨m + m', fun j => if j < m then h j else h' (j - m), i + 1, K', by omega, ?_, cd'.trans cd, fun o t q => ?_⟩
+    · exact ⟨0, fun _ => 0, 0, K, Nat.zero_le _, H, ⟨rfl, fun _ => rfl⟩, fun o t _ => rfl, .inr ⟨m, h, E⟩⟩
+    · obtain ⟨m', h', i, K', le, H', cd', E', st⟩ := ih H1 (by rw [cd.1]; exact R)
+      refine ⟨m + m', fun j => if j < m then h j else h' (j - m), i + 1, K', by omega, ?_, cd.trans cd', fun o t q => ?_, st.imp (by omega) id⟩
       · unfold Box.X64.run; rw [show i + (n + 1 - (i + 1)) = n by omega, s2]; rw [show n + 1 - (i + 1) = n - i by omega]; exact H'
-      · have q1 : With o t m h := fun j hj => by have := q j (by omega); dsimp only at this; rwa [if_pos hj] at this
-        have q2 : With o (t + m) m' h' := fun j hj => by have := q (m + j) (by omega); dsimp only at this; rw [if_neg (by omega), Nat.add_sub_cancel_left] at this; rw [← this]; congr 1; omega
-        obtain ⟨u, lu, e1, e2⟩ := E' o (t + m) q2
-        exact ⟨m + u, by omega, by rw [steps, E o t q1, Option.bind_some, e1, Nat.add_assoc], by rw [← Nat.add_assoc]; exact e2.imp (by omega) id⟩
+      · obtain ⟨q1, q2⟩ := With.split q
+        rw [steps, E o t q1, Option.bind_some, E' o (t + m) q2, Nat.add_assoc]
 /-! ## The assumptions can be met -/
 omit hp g in
 theorem reads_some (code : UInt64 → Option UInt8) : ∃ fetch : Fetch, Reads fetch code :=

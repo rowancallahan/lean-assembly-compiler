@@ -220,7 +220,7 @@ structure Handed (E : Env) (comp : CompiledA) (d : Nat → List UInt8) (p : Sand
 `d`: the disk before. The process has the rights to read and to write the partition `p` and no others, and from the state `s` on, that run.S hands over, the machine code runs, for any number of steps. `os`: what it has asked the disk for until then, also what is not answered yet. `d'`: what the disk may have after the cut.
 What it does NOT say:
 - `Stop` is assumed of the disk: a sector is written wholly or not at all, and other blocks stay as they are. If a cut can damage the blocks beside the one that is written, in the same physical sector (`Dark` in proofs/Cut.lean), the first half is FALSE: the damaged neighbour may hold a file or the table. The second half holds then, too, if the partition begins and ends with a physical sector: `typed_only` in proofs/Settled.lean.
-- That `sys` does what `serve` says for these requests (`Served`), is not joined to it here.
+- That `sys` does what `serve` says for these requests (`Served`): this is in `joined`, Joined86.lean.
 - That run.S makes the state `Handed`: it copies the words, with the number of the command in front, and three addresses; and, for `cp`, that `old` is what is in the first file. `touch` is one run with `touch`, and if there is no such file, a second one with `save`; this speaks of one run.
 - That the code comes to an end is not proved; nor is it said here that it writes at all. With `w:3` alone it cannot read, and changes nothing.
 That there is such a beginning, and an answer to each request: `handed_some`, `served_some`. -/
@@ -244,9 +244,9 @@ theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sand
 /-! ## The assumptions can be met -/
 /-- for each disk, partition and typed line of less than 1 MiB there is a state as run.S is to hand it over, if nano's compiler takes the text and what it gives is not longer than 16 MiB -/
 theorem handed_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : p.count < 2 ^ 32) (room : old.length ≤ 2097152) (small : (lineIn cmd.byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (short : comp.code.length ≤ 0x1000000) :
-    ∃ (E : Env) (s : X86KState), Handed E comp d p old cmd words s := by
-  obtain ⟨E, s, ⟨a, b⟩, r, l, pc, g⟩ := state_some some_state p.first (view d p) range room small ends made short
-  exact ⟨E, s, r, l, pc, g, a, b⟩
+    ∃ (E : Env) (s : X86KState), Handed E comp d p old cmd words s ∧ Tight s comp.code.length := by
+  obtain ⟨E, s, ⟨a, b⟩, r, l, pc, g, t⟩ := state_some some_state p.first (view d p) range room small ends made short
+  exact ⟨E, s, ⟨r, l, pc, g, a, b⟩, t⟩
 /-- and each request that the code makes can be answered: with 0, and with anything else -/
 theorem served_some {E : Env} {w : Sandbox.World} {p : Sandbox.Space} {s : X86KState} {a : Ask} (room : Room s) (rights : w.procs = [⟨[p], [p]⟩]) (full : ∀ b, (w.disk b).length = 512) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)
     (disk : E.disk = view w.disk p) (asks : Asks E (cpuOf s) a) (x : UInt64) : ∃ q s', request s = some q ∧ Served w s q s' ∧ (cpuOf s').reg 0 = x := by

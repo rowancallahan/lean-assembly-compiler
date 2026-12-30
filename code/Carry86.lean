@@ -532,21 +532,23 @@ theorem mem_some (f : BitVec 64 → Option UInt8) : ∃ m : DataMem, ∀ x : Bit
 theorem all_bytes : all.flatMap (fun x => x.2.bytes lab x.1) = Rounds.bytes Rounds.code := by unfold all lab prog; rfl
 theorem all_length : (Rounds.bytes Rounds.code).length = 1598 := by decide +kernel
 theorem image : ∀ x ∈ all, 0x80001000 ≤ x.1 ∧ x.1 + (x.2.bytes lab x.1).length ≤ 0x8000163E ∧ ((Rounds.bytes Rounds.code).drop (x.1 - 0x80001000)).take (x.2.bytes lab x.1).length = x.2.bytes lab x.1 := by unfold all lab prog; decide +kernel
+/-- it has no data but the 16 MiB and the work memory, and no code behind `n` bytes of nano's program -/
+def Tight (s : X86KState) (n : Nat) : Prop := (∀ (x : BitVec 64), (s.core.data.dmem[x]?).isSome → can x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP)) ∧ (∀ (a : UInt64), (s.code a).isSome → 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80001700 + n)
 /-- **for each typed line of less than 1 MiB there is a state of Kraken as `typed86` wants it**, if nano's compiler takes the text and what it gives fits in front of the output -/
 theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : n < 2 ^ 32) (room : old.length ≤ 2097152) (small : (lineIn cmd.byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (fits : comp.code.length ≤ 0x1000000) :
-    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ Typed E n old cmd words (cpuOf s) := by
+    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ Typed E n old cmd words (cpuOf s) ∧ Tight s comp.code.length := by
   let E : Env := ⟨coded, 0x80000100, 0x80001700, 0x80000200, first, n, D⟩
   obtain ⟨c, G⟩ := typed_some E old cmd words (by show n < _; omega) room small ends
   generalize hm : c.mem = m at *
   obtain ⟨d, hd⟩ := mem_some fun x => if can x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP) then some (m x.toNat) else none
-  let code : UInt64 → Option UInt8 := fun x => if 0x80001700 ≤ x.toNat then comp.code[x.toNat - 0x80001700]? else if 0x80001000 ≤ x.toNat then (Rounds.bytes Rounds.code)[x.toNat - 0x80001000]? else ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[x.toNat - 0x80000100]?
+  let code : UInt64 → Option UInt8 := fun x => if 0x80001700 ≤ x.toNat then comp.code[x.toNat - 0x80001700]? else if 0x80001000 ≤ x.toNat then (Rounds.bytes Rounds.code)[x.toNat - 0x80001000]? else if 0x80000100 ≤ x.toNat then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[x.toNat - 0x80000100]? else none
   let s : X86KState := { some_state with code := code, core := { some_state.core with pc := Int64.ofNat Rounds.AT, data := { some_state.core.data with dmem := d, regs := some_state.core.data.regs.set64 (x86Reg 6) (UInt64.ofNat (lineIn cmd.byte words).length).toBitVec } } }
   have ds : ∀ a < 2 ^ 64, s.core.data.dmem[BitVec.ofNat 64 a]? = if can a 1 ∨ (Rounds.WORK ≤ a ∧ a < Rounds.TOP) then some (m a) else none := fun a ha => by
     show d[BitVec.ofNat 64 a]? = _; rw [hd]; simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
   have mm : ∀ a, 0x82000000 ≤ a → a < 0x83000000 → memOf s a = m a := fun a h1 h2 => by
     have o : can a 1 := ⟨h1, h2⟩
     unfold memOf; rw [if_pos o, ds a (by omega), if_pos (.inl o)]; rfl
-  refine ⟨E, s, ⟨rfl, rfl⟩, ⟨fun x hx i hi => ?_, fun a o => ?_, fun a o1 o2 => ?_, fun a o1 o2 => ?_⟩, ⟨made, rfl, (by decide : 0x8000163E ≤ (0x80001700 : UInt64).toNat ∧ (0x80001700 : UInt64).toNat % 4 = 0), by show (0x80001700 : UInt64).toNat + _ ≤ _; simp; omega, fun i h => ?_, fun i h => ?_⟩, rfl, ?_⟩
+  refine ⟨E, s, ⟨rfl, rfl⟩, ⟨fun x hx i hi => ?_, fun a o => ?_, fun a o1 o2 => ?_, fun a o1 o2 => ?_⟩, ⟨made, rfl, (by decide : 0x8000163E ≤ (0x80001700 : UInt64).toNat ∧ (0x80001700 : UInt64).toNat % 4 = 0), by show (0x80001700 : UInt64).toNat + _ ≤ _; simp; omega, fun i h => ?_, fun i h => ?_⟩, rfl, ?_, fun x hx => ?_, fun a ha => ?_⟩
   · obtain ⟨g1, g2, g3⟩ := image x hx
     have e : (UInt64.ofNat x.1 + i.toUInt64).toNat = x.1 + i := by rw [add_off]; exact un _ (by omega)
     show (if _ then _ else _) = _; rw [e, if_neg (by omega), if_pos (by omega)]
@@ -558,13 +560,22 @@ theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : 
   · have e : ((0x80001700 : UInt64) + i.toUInt64).toNat = 0x80001700 + i := by rw [show (0x80001700 : UInt64) = UInt64.ofNat 0x80001700 from rfl, add_off]; exact un _ (by omega)
     show (if _ then _ else _) = _; rw [show E.nano = 0x80001700 from rfl, e, if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
   · have e : ((0x80000100 : UInt64) + i.toUInt64).toNat = 0x80000100 + i := by rw [show (0x80000100 : UInt64) = UInt64.ofNat 0x80000100 from rfl, add_off]; exact un _ (by omega)
-    show (if _ then _ else _) = _; rw [show E.gate = 0x80000100 from rfl, e, if_neg (by omega), if_neg (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
+    show (if _ then _ else _) = _; rw [show E.gate = 0x80000100 from rfl, e, if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
   · obtain ⟨o0, H⟩ := G.home; have ln := H.room; have li := G.line; rw [hm] at H li
     have r6 : (cpuOf s).reg 6 = UInt64.ofNat (lineIn cmd.byte words).length := by
       rw [← cpuOf_reg _ 6 (by decide)]; exact (rgs some_state.core.data.regs 6 6 (by decide) (by decide) _).trans (if_pos rfl)
     have num8 : ∀ b x, 0x82000000 ≤ b → b + 8 ≤ 0x83000000 → ld8 m b = x → ld8 (memOf s) b = x := fun b x b1 b2 h => by rw [← h]; exact ld_congr fun i i1 i2 => mm i (by omega) (by omega)
     exact ⟨⟨o0, num8 _ _ (by decide) (by decide) H.first, num8 _ _ (by decide) (by decide) H.count, num8 _ _ (by decide) (by decide) H.long, num8 _ _ (by decide) (by decide) H.gate, num8 _ _ (by decide) (by decide) H.nano, num8 _ _ (by decide) (by decide) H.stop, num8 _ _ (by decide) (by decide) H.op,
       fun i hi => (mm _ (by omega) (by omega)).trans (H.new i hi), H.room, H.all⟩, G.count, (Base.slice_congr fun i i1 i2 => mm i (by omega) (by omega)).trans li, r6, small, ends⟩
+  · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 hx; have e : d[x]? = some b := e; rw [hd] at e; exact Classical.byContradiction fun z => by rw [if_neg z] at e; cases e
+  · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 ha; have e : (if 0x80001700 ≤ a.toNat then comp.code[a.toNat - 0x80001700]? else if 0x80001000 ≤ a.toNat then (Rounds.bytes Rounds.code)[a.toNat - 0x80001000]? else if 0x80000100 ≤ a.toNat then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[a.toNat - 0x80000100]? else none) = some b := e
+    split at e
+    · have := (List.getElem?_eq_some_iff.1 e).1; omega
+    split at e
+    · omega
+    split at e
+    · omega
+    · cases e
 /-- **each request can be answered, with 0 and with anything else** -/
 theorem after_some {E : Env} {o : List Order} {s : X86KState} {a : Ask} (room : Room s) (x : UInt64) (asks : Asks E (cpuOf s) a) (h : ∀ b, a = .read b → (done E.disk o b).length = 512) : ∃ s', After E o s a s' ∧ (cpuOf s').reg 0 = x := by
   obtain ⟨c', R, r0⟩ := reply_some (E := E) (o := o) (c := cpuOf s) (a := a) x h
