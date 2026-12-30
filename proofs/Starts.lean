@@ -12,7 +12,7 @@ inductive Seeks : Nat → State → State → Prop
 /-- where `sys` stands after `n` rounds; `read`: the sectors that were read, all of them within the FAT volume -/
 inductive Sought (r : Mem) (D : Nat → List UInt8) (a : List UInt8) (n : Nat) (t : State) : Prop
   | rights : phase t = 3 → n = 1 → Sought r D a n t      -- the prompt: the rights are not within the limits
-  | none (read : List Nat) : phase t = 3 → Why' D a read → Sought r D a n t      -- the prompt: no such file, or too large
+  | none (read : List Nat) : phase t = 3 → n = 2 * read.length + 2 → Why' D a read → Sought r D a n t      -- the prompt: no such file, or too large, or too much was read; `n` says how much that was
   | asked (read : List Nat) : n = 2 * read.length + 1 → read.length ≤ 1938 → (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → Asked' r (Fat.ask D [a] read) t → Sought r D a n t
   | wanted (read : List Nat) (w : Nat) : n = 2 * read.length + 2 → 12 + 516 * read.length ≤ 1000000 → (∀ q ∈ w :: read, q = 0 ∨ q < Fat.total D) → Wanted r D (Fat.ask D [a] read) w t → Sought r D a n t
   | known (read : List Nat) (f : List UInt8) : read.length ≤ 1938 → (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → Fat.file D [a] = some f → f.length ≤ 1048576 → Known r (Fat.ask D [a] read) t → Sought r D a n t
@@ -40,10 +40,10 @@ theorem found (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (
     have small : ∀ (read : List Nat), (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → ∀ q ∈ read, q < 4294967296 := fun read h q m => by have := h q m; omega
     cases S with
     | rights p => exact absurd p p3
-    | none _ p => exact absurd p p3
+    | none _ p _ => exact absurd p p3
     | asked read hn few hr H =>
       rcases fat_round Gt hD dk (by rw [e17]; exact part) ha (small _ hr) (by omega) H _ h' with ⟨q, w⟩ | ⟨w, _, w2, w3, H'⟩ | ⟨⟨f, h1, h2⟩, H'⟩
-      · exact .none read q w
+      · exact .none read q (by omega) w
       · refine .wanted read w (by omega) w3 (fun q m => ?_) H'
         rcases List.mem_cons.1 m with rfl | m
         · exact w2
@@ -59,7 +59,7 @@ theorem found (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (
 theorem found_ends {r : Mem} {D : Nat → List UInt8} {n : Nat} (h : Sought r D a n t) (p : phase t = 5 ∨ phase t = 7) : n ≤ 3877 := by
   cases h with
   | rights q => omega
-  | none _ q => omega
+  | none _ q _ => omega
   | asked read hn few => omega
   | wanted read w hn few => omega
   | known _ _ _ _ _ _ H => have := H.phase; omega
@@ -96,7 +96,7 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
   refine ⟨⟨L, dd ▸ Gt⟩, tk, tm, ez, by have := R.room; omega, fun e q => (dt e q).trans (dv e q), by rw [← tk]; exact T, S, fun p p9 hp => ?_⟩
   cases S with
   | rights q => omega
-  | none _ q => omega
+  | none _ q _ => omega
   | asked _ _ _ _ H => have := H.phase; omega
   | wanted _ _ _ _ _ H => have := H.phase; omega
   | known read f few hr h1 h2 H =>

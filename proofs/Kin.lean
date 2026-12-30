@@ -16,7 +16,7 @@ inductive Pair (T : Disks → Disks → List Ins → Cpu → Prop) : Disks → D
   | now {d e l c} : T d e l c → Pair T d e l c
   | code {U : List Ins → Cpu → Prop} {d e l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Pair T d e l c) → Pair T d e l c
   /-- the same question; a block that is asked for is the same in both; so the answer `c'` is the same -/
-  | call {d e l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks (fun i q => d i q = e i q) c →
+  | call {d e l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks (fun i q => d i q = e i q) (fun _ _ => True) c →
       (∀ (d' e' : Disks) (c' : Cpu), Reply d c d' c' → Reply e c e' c' → (∀ (i q : Nat), d i q = e i q → d' i q = e' i q) → Pair T d' e' (behind n) c') → Pair T d e (.jr 14 :: l) c
   | far {d e l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Pair T d e l { c with cmp := none } → Pair T d e (.st b n s :: l) c
   | ring {d e l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Pair T d e (behind n) c') → Pair T d e (.jr 14 :: l) c
@@ -37,7 +37,7 @@ theorem Flows.pair [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : Di
     intro e s; refine .call g14 g15 p ?_ fun d' e' c' R _ k => ?_
     · cases a with
       | read i q h1 h2 h3 => exact .read i q h1 h2 (s _ _ h3)
-      | write i q h1 h2 => exact .write i q h1 h2
+      | write i q h1 h2 _ => exact .write i q h1 h2 trivial
       | handle x h1 h2 h3 => exact .handle x h1 h2 h3
       | copy x n h1 h2 h3 h4 => exact .copy x n h1 h2 h3 h4
       | give a b n h1 h2 h3 h4 h5 h6 h7 => exact .give a b n h1 h2 h3 h4 h5 h6 h7
@@ -88,17 +88,17 @@ theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m 
   | zero => intro d e c t o r p _ _ _ a; exact a
   | succ n ih =>
     intro d e c t o r p R f H a; refine ⟨a, ?_⟩
-    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q)⟩
-    have F1 := step (S := S) b box H fun k => reads_typed R f H (by
+    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True⟩
+    have F1 := step (S := S) b box H (fun k => reads_typed R f H (by
       rcases Nat.lt_or_ge r.length 16 with lt | ge
       · have := H.even'; have : r = [] := List.eq_nil_of_length_eq_zero (by omega)
         subst this; rcases k with k | k <;> exact absurd k (by decide)
-      · exact ge) k
+      · exact ge) k) fun _ => trivial
     refine (F1.pair e fun i q m => by rw [m.1]; exact a q m.2).mono ?_
     rintro d' e' l c' ⟨h, k⟩; have a' : Agree K o' d' e' := fun q m => k _ q (a q m)
     rcases h with ⟨h, _⟩ | ⟨rfl, u, o2, r2, p2, H', v⟩
     · exact .inl ⟨h, a'⟩
-    · refine .inr ⟨rfl, ?_⟩; rcases v with rfl | ⟨x, rfl, rfl, rfl⟩
+    · refine .inr ⟨rfl, ?_⟩; rcases v with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
       · exact .inr (ih _ _ _ _ _ _ _ R f H' a')
       · have R' := Sys.runs_on hE R f u x
         rcases R'.2 with g | g

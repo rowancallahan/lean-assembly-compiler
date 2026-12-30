@@ -47,15 +47,17 @@ def Sites : List (Nat × List (Nat × Nat)) :=
    (255, [(0, 8)]), (256, [(128, 104)]), (257, [(896, 16)]), (259, [(928, 16)]), (263, [(704, 16)]), (264, [(384, 128), (704, 16)])]
 /-- the command that the three calls which pass one to the disk give it: FLUSH CACHE or FLUSH CACHE EXT; SYNCHRONIZE CACHE; the same, in what goes over USB -/
 def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7 ∨ m (Code.V + 12802) = 0xEA) ∧ (n = 254 → m (Code.V + 12800) = 0x35) ∧ (n = 263 → m (Code.V + 12815) = 0x35)
+/-- `n` bytes at `x`, a place among the copies of what the firmware has (from number 12288 / 8 of the base on) -/
+def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- **what the firmware does then**: it reads: no disk changes, and nothing of our memory but the buffer; if it says 0, there lies the block; if not, anything -/
 structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop where
   read : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.read i → (d' = d) ∧ (∀ (a : Nat), (a < Code.BUF ∨ Code.BUF + 512 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ∀ (j : Nat), j < 512 → c'.mem (Code.BUF + j) = (d i q.toNat).getD j 0)
   /-- it writes: no other block changes, on no disk, and nothing of our memory, whatever it says; if it says 0, the block is what lies in the buffer; and a block keeps its 512 bytes: what a disk has after an error may be other bytes, not more or fewer -/
   write : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.write i → (c'.mem = c.mem) ∧ (∀ (e b : Nat), (e ≠ i ∨ b ≠ q.toNat) → d' e b = d e b) ∧ (c'.reg 0 = 0 → d' i q.toNat = slice c.mem Code.BUF 512) ∧ (∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512)
   /-- HandleProtocol gives the place of a protocol, 8 bytes; which, is not said -/
-  handle : ∀ (x : Nat), c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a)
+  handle : ∀ (x : Nat), c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → Room x 8 → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a)
   /-- CopyMem, to our memory; what comes is not said -/
-  copy : ∀ (x n : Nat), c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a)
+  copy : ∀ (x n : Nat), c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → Room x n → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a)
   /-- CopyMem, from the memory of `sys` to BOSS -/
   give : ∀ (a b n : Nat), c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 →
     (d' = d) ∧ (c'.mem = Base.write c.mem (Code.W + Sys.BOS + b) (slice c.mem (Code.W + a) n))
@@ -69,25 +71,24 @@ structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop 
   flush : ∀ (n : Nat) (l : List (Nat × Nat)), (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → (d' = d) ∧ (∀ (a : Nat), (∀ q ∈ l, a < Code.V + 12288 + q.1 ∨ Code.V + 12288 + q.1 + q.2 ≤ a) → c'.mem a = c.mem a)
   /-- `int n; ret` of ring.S, called as a function: the firmware's handler for interrupt `n` leaves our memory and the disks alone -/
   forward : ∀ (n : Nat), n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → (d' = d) ∧ (c'.mem = c.mem)
-/-- `n` bytes at `x`, a place among the copies of what the firmware has (from number 12288 / 8 of the base on) -/
-def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
-/-- which blocks the firmware may be asked for, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says it for a command with its rights -/
+/-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second -/
 class Scope where
   may : Nat → Nat → Prop
-instance (priority := low) everything : Scope := ⟨fun _ _ => True⟩
-/-- the calls of which `Reply` says something; `R`: the blocks that may be read -/
-inductive Asks [F : Firm] (R : Nat → Nat → Prop) (c : Cpu) : Prop
-  | read (i : Nat) (q : UInt64) : Calls i q c → c.reg 0 = F.read i → R i q.toNat → Asks R c
-  | write (i : Nat) (q : UInt64) : Calls i q c → c.reg 0 = F.write i → Asks R c
-  | handle (x : Nat) : c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → Room x 8 → Asks R c
-  | copy (x n : Nat) : c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → Room x n → Asks R c
-  | give (a b n : Nat) : c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 → Asks R c
-  | wait : c.reg 0 = F.wait → c.reg 1 = 1 → c.reg 2 = UInt64.ofNat (Code.V + 64) + F.add → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → Asks R c
-  | stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → Asks R c
-  | say : c.reg 0 = F.say → c.reg 1 = F.text → Asks R c
-  | colour : c.reg 0 = F.colour → c.reg 1 = F.text → Asks R c
-  | flush (n : Nat) (l : List (Nat × Nat)) : (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → Asks R c
-  | forward (n : Nat) : n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → Asks R c
+  put : Nat → Nat → Prop
+instance (priority := low) everything : Scope := ⟨fun _ _ => True, fun _ _ => True⟩
+/-- the calls of which `Reply` says something; `R`: the blocks that may be read, `W`: written -/
+inductive Asks [F : Firm] (R W : Nat → Nat → Prop) (c : Cpu) : Prop
+  | read (i : Nat) (q : UInt64) : Calls i q c → c.reg 0 = F.read i → R i q.toNat → Asks R W c
+  | write (i : Nat) (q : UInt64) : Calls i q c → c.reg 0 = F.write i → W i q.toNat → Asks R W c
+  | handle (x : Nat) : c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → Room x 8 → Asks R W c
+  | copy (x n : Nat) : c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → Room x n → Asks R W c
+  | give (a b n : Nat) : c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 → Asks R W c
+  | wait : c.reg 0 = F.wait → c.reg 1 = 1 → c.reg 2 = UInt64.ofNat (Code.V + 64) + F.add → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → Asks R W c
+  | stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → Asks R W c
+  | say : c.reg 0 = F.say → c.reg 1 = F.text → Asks R W c
+  | colour : c.reg 0 = F.colour → c.reg 1 = F.text → Asks R W c
+  | flush (n : Nat) (l : List (Nat × Nat)) : (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → Asks R W c
+  | forward (n : Nat) : n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → Asks R W c
 /-- which bits of byte `i` of the page tables the processor leaves alone: not 5 and 6 of an entry, `used` and `written` (Intel SDM 3A, 4.8) -/
 def kept (i : Nat) : UInt8 := if i % 8 = 0 then 0x9F else 0xFF
 /-- **ring.S comes back**: the memory of `sys` is `m9`, as `ring` says, but for the processor's marks in the page tables; of the base's own memory nothing has changed -/
@@ -100,7 +101,7 @@ structure Back [F : Firm] (a b : Nat) (c c' : Cpu) (m9 : Sys.Mem) : Prop where
 inductive Flows [P : Progs] [F : Firm] [S : Scope] (T : Disks → List Ins → Cpu → Prop) : Disks → List Ins → Cpu → Prop
   | now {d l c} : T d l c → Flows T d l c
   | code {U : List Ins → Cpu → Prop} {d l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Flows T d l c) → Flows T d l c
-  | call {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks S.may c → (∀ (d' : Disks) (c' : Cpu), Reply d c d' c' → Flows T d' (behind n) c') → Flows T d (.jr 14 :: l) c
+  | call {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks S.may S.put c → (∀ (d' : Disks) (c' : Cpu), Reply d c d' c' → Flows T d' (behind n) c') → Flows T d (.jr 14 :: l) c
   /-- 8 bytes go to BOSS, to the context there or the stack of ring.S: nothing of our memory changes -/
   | far {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flows T d l { c with cmp := none } → Flows T d (.st b n s :: l) c
   /-- `enter` of ring.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
@@ -356,7 +357,7 @@ theorem glad_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M :
   rw [at_glad]; apply does; walk []; exact end_ok A H M k (by exact h) w (fun _ => y) v
 /-- the last part: the firmware is told to write, and answers -/
 theorem order_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M : view c.mem = view m) (k : nat4 r 12 = 6) (a : (c.reg 8).toNat = nat4 r 0) (b : (c.reg 1).toNat = nat4 r 4) (n : (c.reg 2).toNat = nat4 r 8)
-    (g11 : c1.reg 11 = 2159017984) (h : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c1.mem) : Flows (Asked r p m d) d (behind 237) c1 := by
+    (g11 : c1.reg 11 = 2159017984) (h : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c1.mem) (put : S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Asked r p m d) d (behind 237) c1 := by
   have la := nat4_lt r 0; have lb := nat4_lt r 4; have ln := nat4_lt r 8
   let q : UInt64 := c.reg 2 <<< 32 ||| c.reg 1
   have H1 := h.home H; have many := H1.many; have ad := H1.add; have gt := H1.gate; have few := H1.few; nums at many ad gt
@@ -376,7 +377,7 @@ theorem order_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M 
     exact ⟨fun _ => ⟨fun _ => ⟨fun _ => .now (.inr ⟨rfl, rfl, rfl, ⟨by omega, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩), by omega⟩, by omega⟩, by omega⟩
   · intro l c2 u; rcases u with u | ⟨u, g14, g15, cl, g0, m2⟩
     · exact .now (.inl ⟨u, rfl⟩)
-    subst u; refine .call g14 g15 (by decide +kernel) (.write _ _ cl g0) fun d' c3 R => ?_
+    subst u; refine .call g14 g15 (by decide +kernel) (.write _ _ cl g0 (by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]; exact put)) fun d' c3 R => ?_
     obtain ⟨m3, w, y, v⟩ := R.write _ _ cl g0
     have qn : q.toNat = nat4 r 4 + 4294967296 * nat4 r 8 := by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]
     rw [qn] at w y; rw [m2, da] at y; have h3 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c3.mem := by rw [m3, m2]; exact ⟨‹_›, hi, hb, hn, da⟩
@@ -386,7 +387,7 @@ theorem order_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M 
     · walk [z]; exact ⟨by decide +kernel, sad_ok A H M k (by exact h3) w v⟩
 /-- the disk's kind is here: the old IDE mode, and nothing is written; or on to the order -/
 theorem kind_ok {c5 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M : view c.mem = view m) (k : nat4 r 12 = 6) (a : (c.reg 8).toNat = nat4 r 0) (b : (c.reg 1).toNat = nat4 r 4) (n : (c.reg 2).toNat = nat4 r 8)
-    (h5 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c5.mem) : Flows (Asked r p m d) d (behind 236) c5 := by
+    (h5 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c5.mem) (put : S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Asked r p m d) d (behind 236) c5 := by
   refine .code (U := fun l c6 => (Asked r p m d d l c6) ∨ ((l = behind 237) ∧ (c6.reg 11 = 2159017984) ∧ (c6.mem = c5.mem))) ?_ ?_
   · rcases Classical.em (ld8 c5.mem 2159030336 = UInt64.ofNat Code.OLD) with z | z
     · rw [at_236]; apply does; unfold code236 Code.X; generalize Code.OLD = o at z ⊢
@@ -397,9 +398,9 @@ theorem kind_ok {c5 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M :
       walk [z]; exact .now (.inr ⟨rfl, rfl, rfl⟩)
   · intro l c6 u; rcases u with u | ⟨rfl, g11, m6⟩
     · exact .now u
-    · exact order_ok A H M k a b n g11 (by rw [m6]; exact h5)
+    · exact order_ok A H M k a b n g11 (by rw [m6]; exact h5) put
 /-- **record 6** -/
-theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) : Flows (Asked r p m d) d (behind Code.store) c := by
+theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) (put : S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Asked r p m d) d (behind Code.store) c := by
   obtain ⟨A, M, O, a, b, n, _, nx, ba, _⟩ := h
   replace ba : c.reg 11 = 2159017984 := ba
   -- the first question: the disk's kind
@@ -431,7 +432,7 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) : Flows 
   · intro l c2 u; rcases u with u | ⟨u, g14, g15, g0, g8, h2⟩
     · exact .now (.inl ⟨u, rfl⟩)
     subst u; refine .call g14 g15 (by decide +kernel) (.handle _ g0 g8 (by unfold Room; omega)) fun d' c3 R => ?_
-    obtain ⟨rfl, m3⟩ := R.handle _ g0 g8
+    obtain ⟨rfl, m3⟩ := R.handle _ g0 g8 (by unfold Room; omega)
     have h3 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c3.mem := h2.more fun a ha => m3 a (by omega)
     have H3 := h3.home H; have ad := H3.add; have gt := H3.gate; have cp := H3.copy; nums at ad gt cp
     -- no such thing: go on; else its name is fetched
@@ -440,14 +441,14 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) : Flows 
       · walk [z, ad, gt, cp]; exact .now (.inr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
       · walk [z]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, rfl, rfl⟩)⟩
     · intro l c4 u; rcases u with ⟨rfl, g11, m4⟩ | ⟨u, g14, g15, g0, g1, g8, m4⟩
-      · exact order_ok A H M k a b n g11 (by rw [m4]; exact h3)
+      · exact order_ok A H M k a b n g11 (by rw [m4]; exact h3) put
       subst u; refine .call g14 g15 (by decide +kernel) (.copy _ _ g0 g1 g8 (by unfold Room; omega)) fun d'' c5 R => ?_
-      obtain ⟨rfl, m5⟩ := R.copy _ _ g0 g1 g8
+      obtain ⟨rfl, m5⟩ := R.copy _ _ g0 g1 g8 (by unfold Room; omega)
       have h5 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c5.mem := h3.more fun a ha => (m5 a (by omega)).trans (by rw [m4])
-      exact kind_ok A H M k a b n h5
+      exact kind_ok A H M k a b n h5 put
 end
 /-- **from the head of the loop on**: a record of kind 4, 15 or 6 does what `Obey` says, or the machine stops -/
-theorem does_disk {r p d c} (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 4 ∨ nat4 r 12 = 15 ∨ nat4 r 12 = 6) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
+theorem does_disk {r p d c} (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 4 ∨ nat4 r 12 = 15 ∨ nat4 r 12 = 6) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
   refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((nat4 r 12 = 4 ∨ nat4 r 12 = 15) ∧ (l = behind Code.load) ∧ (Got r p c.mem c1)) ∨ ((nat4 r 12 = 6) ∧ (l = behind Code.store) ∧ (Got r p c.mem c1))) ?_ ?_
   · refine reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => ?_
     have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
@@ -460,5 +461,5 @@ theorem does_disk {r p d c} (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 4 �
     intro l c1 u; rcases u with u | ⟨k, rfl, g⟩ | ⟨k, rfl, g⟩
     · exact .now (.inl ⟨u, rfl⟩)
     · exact load_ok g (hm g) k (may k)
-    · exact store_ok g (hm g) k
+    · exact store_ok g (hm g) k (put k)
 end Sand

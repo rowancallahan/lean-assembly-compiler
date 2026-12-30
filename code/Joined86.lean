@@ -66,9 +66,9 @@ theorem At.still {K : X86KState} {m m' : Sys.Mem} {asks : Prop} [Decidable asks]
 /-! ## What `typed86` says, along a run -/
 section
 variable {E : Carry.Env} {Good : List Order → Prop} {Q : X86KState → List Order → Prop}
-theorem goes_step {s t : X86KState} {o : List Order} {f : Bool} {k : Nat} (g : Carry.Goes E Good Q s o f k) (hk : 0 < k) (h : x86KStep s = some t) : (∃ s, Q s o) ∨ ∃ k', k ≤ k' + 1 ∧ Carry.Goes E Good Q t o f k' := by
+theorem goes_step {s t : X86KState} {o : List Order} {f : Bool} {k : Nat} (g : Carry.Goes E Good Q s o f k) (hk : 0 < k) (h : x86KStep s = some t) : (Q s o) ∨ ∃ k', k ≤ k' + 1 ∧ Carry.Goes E Good Q t o f k' := by
   induction g with
-  | here q => exact .inl ⟨_, q⟩
+  | here q => exact .inl q
   | runs r g ih =>
     cases r with
     | stop => exact ih hk h
@@ -76,23 +76,23 @@ theorem goes_step {s t : X86KState} {o : List Order} {f : Bool} {k : Nat} (g : C
   | ask a b _ _ _ _ => have := Carry.no_step a b; cases h.symm.trans this
   | last _ => cases hk
   | nano _ a b g _ => cases h.symm.trans a; exact .inr ⟨_, Nat.le_refl _, .runs b g⟩
-theorem goes_steps {i : Nat} : ∀ {s t : X86KState} {o : List Order} {f : Bool} {k : Nat}, Carry.Goes E Good Q s o f (k + i) → steps i s = some t → (∃ s, Q s o) ∨ ∃ k', k ≤ k' ∧ Carry.Goes E Good Q t o f k' := by
+theorem goes_steps {i : Nat} : ∀ {s t : X86KState} {o : List Order} {f : Bool} {k : Nat}, Carry.Goes E Good Q s o f (k + i) → steps i s = some t → (∃ (j : Nat) (s' : X86KState), (j ≤ i) ∧ (steps j s = some s') ∧ (Q s' o)) ∨ ∃ k', k ≤ k' ∧ Carry.Goes E Good Q t o f k' := by
   induction i with
   | zero => intro s t o f k g h; cases h; exact .inr ⟨k, Nat.le_refl _, g⟩
   | succ i ih =>
     intro s t o f k g h; unfold steps at h; obtain ⟨u, h1, h2⟩ := Option.bind_eq_some_iff.1 h
     rcases goes_step g (by omega) h1 with q | ⟨k', l, g'⟩
-    · exact .inl q
+    · exact .inl ⟨0, s, Nat.zero_le _, rfl, q⟩
     · obtain ⟨j, rfl⟩ : ∃ j, k' = k + j + i := ⟨k' - k - i, by omega⟩
-      rcases ih g' h2 with q | ⟨k'', l', g''⟩
-      · exact .inl q
+      rcases ih g' h2 with ⟨a, s', l1, e, q⟩ | ⟨k'', l', g''⟩
+      · exact .inl ⟨a + 1, s', by omega, by unfold steps; rw [h1]; exact e, q⟩
       · exact .inr ⟨k'', by omega, g''⟩
 /-- where Kraken is stuck, the process is at the end, or it asks for something: it is never stuck for another reason -/
-theorem goes_stuck {s : X86KState} {o : List Order} {f : Bool} {k : Nat} (g : Carry.Goes E Good Q s o f k) (hk : 0 < k) (h : x86KStep s = none) : (∃ s, Q s o) ∨
+theorem goes_stuck {s : X86KState} {o : List Order} {f : Bool} {k : Nat} (g : Carry.Goes E Good Q s o f k) (hk : 0 < k) (h : x86KStep s = none) : (Q s o) ∨
     (f = false ∧ UInt64.ofBitVec s.core.pc.toBitVec = E.gate ∧ CodeAt s E.gate [0xCD, 0x80] ∧ ∃ a, Carry.Asks E (Carry.cpuOf s) a ∧ Good (o ++ a.orders) ∧
       ∀ s', Carry.After E o s a s' → Carry.Goes E Good Q s' (if (Carry.cpuOf s').reg 0 = 0 then o ++ a.orders else o) ((Carry.cpuOf s').reg 0 ≠ 0) k) := by
   induction g with
-  | here q => exact .inl ⟨_, q⟩
+  | here q => exact .inl q
   | runs r g ih =>
     cases r with
     | stop => exact ih hk h
@@ -122,32 +122,50 @@ variable {E : Carry.Env} {Good : List Order → Prop} {Q : X86KState → List Or
 /-- **what is known when the process is at `K`**, after `u` values of its oracle: `typed86` goes on from there, for as long as one likes, and `P` holds of the orders until now -/
 def Here (E : Carry.Env) (Good : List Order → Prop) (Q : X86KState → List Order → Prop) (P : List Order → Bool → Prop) (K : X86KState) (u : Nat) (h : Nat → UInt64) : Prop :=
   ∀ (k : Nat) (o : Nat → UInt64), With o 0 u h → ∃ k' ≥ k, ∃ o1 f, Carry.Goes E Good Q (tuned K o u) o1 f k' ∧ P o1 f
-/-- the process has been at its end, with these orders -/
-def Ended (Q : X86KState → List Order → Prop) (P : List Order → Bool → Prop) : Prop := ∃ s o f, Q s o ∧ P o f
-theorem came {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {K : X86KState} {z q : Box.X64.Sys} {u n : Nat} {h : Nat → UInt64} {c : Nat → Choice} (H : Here E Good Q P K u h) (hz : Flat.Held p K z) (R : Reads fetch K.code) (I : Ints fetch) (r : go p.tables fetch c n z = some q) :
-    Ended Q P ∨ ∃ K' u' h', Flat.Held p K' q ∧ Keeps K K' ∧ Here E Good Q P K' u' h' := by
-  by_cases e : Ended Q P
-  · exact .inl e
-  right; obtain ⟨u2, h2, i, K', le, H', cd, E', st⟩ := run_held hp g n c hz R
+/-- where the machine stands -/
+def at_ (z : Box.X64.Sys) : UInt64 := UInt64.ofBitVec z.pc.toBitVec
+/-- **in the next `n` steps in ring 3 the process comes to `stop`**, or it stands there already. `c`: what the processor chooses, as in `go` -/
+def Comes (cr3 : Nat) (fetch : Fetch) (c : Nat → Choice) (stop : UInt64) : Nat → Box.X64.Sys → Prop
+  | 0, z => at_ z = stop
+  | n + 1, z => (at_ z = stop) ∨ (∃ (t : Box.X64.Sys), (Box.X64.step cr3 fetch (c n) z = some t) ∧ (Comes cr3 fetch c stop n t))
+theorem Comes.here {cr3 : Nat} {fetch : Fetch} {c : Nat → Choice} {stop : UInt64} {n : Nat} {z : Box.X64.Sys} (h : at_ z = stop) : Comes cr3 fetch c stop n z := by cases n with | zero => exact h | succ n => exact .inl h
+theorem Comes.last {cr3 : Nat} {fetch : Fetch} {c : Nat → Choice} {stop : UInt64} {n : Nat} : ∀ {z q : Box.X64.Sys}, go cr3 fetch c n z = some q → at_ q = stop → Comes cr3 fetch c stop n z := by
+  induction n with
+  | zero => intro z q h a; cases h; exact a
+  | succ n ih => intro z q h a; unfold go at h; obtain ⟨t, h1, h2⟩ := Option.bind_eq_some_iff.1 h; exact .inr ⟨t, h1, ih h2 a⟩
+/-- one step -/
+theorem came_one {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {K : X86KState} {z q : Box.X64.Sys} {u : Nat} {h : Nat → UInt64} {c : Nat → Choice} {stop : UInt64} (hQ : ∀ (s : X86KState) (o : List Order), Q s o → UInt64.ofBitVec s.core.pc.toBitVec = stop) (z0 : at_ z ≠ stop) (q0 : at_ q ≠ stop)
+    (H : Here E Good Q P K u h) (hz : Flat.Held p K z) (R : Reads fetch K.code) (I : Ints fetch) (r : go p.tables fetch c 1 z = some q) : ∃ K' u' h', Flat.Held p K' q ∧ Keeps K K' ∧ Here E Good Q P K' u' h' := by
+  have k0 : UInt64.ofBitVec K.core.pc.toBitVec ≠ stop := by have := z0; unfold at_ at this; rwa [← hz.pc] at this
+  obtain ⟨u2, h2, i, K', le, H', cd, E', st⟩ := run_held hp g 1 c hz R
+  have k1 : i = 1 → UInt64.ofBitVec K'.core.pc.toBitVec ≠ stop := fun e => by
+    subst e; have := go_run r; have e : (fun k => c (k + (1 - 1))) = c := rfl; rw [e, this] at H'; have w := q0; unfold at_ at w; rwa [← H'.pc] at w
   have go' : Here E Good Q P K' (u + u2) (fun j => if j < u then h j else h2 (j - u)) := by
     intro k o w; obtain ⟨w1, w2⟩ := With.split w; obtain ⟨k', lk, o1, f, G, hP⟩ := H (k + i) o w1
     obtain ⟨j, rfl⟩ : ∃ j, k' = k + j + i := ⟨k' - k - i, by omega⟩
-    rcases goes_steps G (E' o u (by rwa [Nat.zero_add] at w2)) with ⟨s, qs⟩ | ⟨k'', l, G'⟩
-    · exact absurd ⟨s, o1, f, qs, hP⟩ e
+    have st1 := E' o u (by rwa [Nat.zero_add] at w2)
+    rcases goes_steps G st1 with ⟨a, s, la, sa, qs⟩ | ⟨k'', l, G'⟩
+    · exfalso
+      rcases Nat.eq_zero_or_pos a with rfl | pa
+      · cases sa; exact k0 (hQ (tuned K o u) _ qs)
+      · have a1 : a = 1 := by omega
+        have i1 : i = 1 := by omega
+        subst a1; subst i1; cases sa.symm.trans st1; exact k1 rfl (hQ (tuned K' o _) _ qs)
     · exact ⟨k'', by omega, o1, f, G', hP⟩
   rcases st with rfl | ⟨l, z⟩ | ⟨m, h', st⟩
   · refine ⟨K', _, _, ?_, cd, go'⟩; rw [← go_run r]; simpa using H'
   · obtain ⟨t, w⟩ := go_steps r l; rw [z] at w; cases w
-  · by_cases hi : i = n
+  · by_cases hi : i = 1
     · subst hi; refine ⟨K', _, _, ?_, cd, go'⟩; rw [← go_run r]; simpa using H'
     · -- the flat machine is stuck at an `int`, and there the other one has made a step
       exfalso
+      obtain rfl : i = 0 := by omega
       let o : Nat → UInt64 := fun j => if j < u + u2 then (if j < u then h j else h2 (j - u)) else h' (j - (u + u2))
       obtain ⟨k', lk, o1, f, G, hP⟩ := go' 1 o (fun j hj => by show o _ = _; simp only [o, Nat.zero_add, if_pos hj])
       have s0 := st o (u + u2) (fun j hj => by simp only [o]; rw [if_neg (by omega)]; congr 1; omega)
-      rcases goes_stuck G (by omega) s0 with ⟨s, qs⟩ | ⟨_, pc, int, _⟩
-      · exact e ⟨s, o1, f, qs, hP⟩
-      · obtain ⟨t, w⟩ := go_steps r (show i < n by omega)
+      rcases goes_stuck G (by omega) s0 with qs | ⟨_, pc, int, _⟩
+      · have := hQ _ _ qs; have e := H'.pc; have z1 := z0; unfold at_ at z1; exact z1 (by rw [← this]; exact congrArg (fun a : Int64 => UInt64.ofBitVec a.toBitVec) e.symm)
+      · obtain ⟨t, w⟩ := go_steps r (show 0 < 1 by omega)
         have c0 := int 0 (by decide); obtain ⟨y, y1, y2, _, y4⟩ := H'.code _ _ c0
         have pc' : (UInt64.ofBitVec K'.core.pc.toBitVec) = E.gate := pc
         have a0 : E.gate + (0 : Nat).toUInt64 = UInt64.ofBitVec K'.core.pc.toBitVec := by rw [pc']; exact UInt64.add_zero _
@@ -155,6 +173,19 @@ theorem came {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {K : X8
         · cases w
         · rw [view_get, ← H'.pc]; rw [a0] at y1
           rw [Box.box_tables p hp g _ H'.tables _ (BitVec.isLt _), show K'.core.pc.toBitVec.toNat = (UInt64.ofBitVec K'.core.pc.toBitVec).toNat from rfl, y1]; simp only [y2, if_true, y4]; rfl
+/-- **`n` steps, and the process does not come to its end in them** (`Comes`): all is as before -/
+theorem came {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {q : Box.X64.Sys} {c : Nat → Choice} {stop : UInt64} (hQ : ∀ (s : X86KState) (o : List Order), Q s o → UInt64.ofBitVec s.core.pc.toBitVec = stop) (I : Ints fetch) (n : Nat) :
+    ∀ {K : X86KState} {z : Box.X64.Sys} {u : Nat} {h : Nat → UInt64}, ¬ Comes p.tables fetch c stop n z → Here E Good Q P K u h → Flat.Held p K z → Reads fetch K.code → go p.tables fetch c n z = some q →
+      ∃ K' u' h', Flat.Held p K' q ∧ Keeps K K' ∧ Here E Good Q P K' u' h' := by
+  induction n with
+  | zero => intro K z u h _ H hz _ r; cases r; exact ⟨K, u, h, hz, ⟨rfl, fun _ => rfl⟩, H⟩
+  | succ n ih =>
+    intro K z u h nc H hz R r
+    unfold go at r; obtain ⟨t, h1, h2⟩ := Option.bind_eq_some_iff.1 r
+    have nt : ¬ Comes p.tables fetch c stop n t := fun x => nc (.inr ⟨t, h1, x⟩)
+    obtain ⟨K1, u1, o1, H1, k1, G1⟩ := came_one (c := fun _ => c n) hp g hQ (fun x => nc (.inl x)) (fun x => nt (.here x)) H hz R I (show go p.tables fetch (fun _ => c n) 1 z = some t by unfold go; rw [h1]; rfl)
+    obtain ⟨K2, u2, o2, H2, k2, G2⟩ := ih nt G1 H1 (by rw [k1.1]; exact R) h2
+    exact ⟨K2, u2, o2, H2, k1.trans k2, G2⟩
 end
 /-! ## An answer of `sys` is an answer of `serve` -/
 theorem reg_at {K : X86KState} {m : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) {k : Nat} (hk : k < 16) : ((Carry.cpuOf K).reg k).toNat = Sys.kept m 0 k := by
@@ -264,6 +295,9 @@ def Asking (s : Sys.State) : Prop := why s.mem (Sys.PRC 0) = 128
 instance (s : Sys.State) : Decidable (Asking s) := inferInstanceAs (Decidable (_ = _))
 /-- **assumed of record 9 for process 0**: `Crossed`. From `Means`, the one assumption about ring.S and the processor, `does_ring9` (Crossing.lean) proves it for the machine code of the base -/
 def Nine (fetch : Fetch) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q, Box.X64.Crossed 0 fetch c n z q s t
+/-- **the same, and in this run the process does not come to `stop`** -/
+def Nine' (fetch : Fetch) (stop : UInt64) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q, (Box.X64.Crossed 0 fetch c n z q s t) ∧ (¬ Comes (Sys.real s.mem + Sys.TAB 0) fetch c stop n z)
+theorem Nine'.plain {fetch : Fetch} {stop : UInt64} {a : Nat} {s t : Sys.State} (h : Nine' fetch stop a s t) : Nine fetch a s t := fun e => by obtain ⟨c, n, z, q, x, _⟩ := h e; exact ⟨c, n, z, q, x⟩
 /-- the page tables of process 0 lie where they must -/
 def Paged (m : Sys.Mem) : Prop := (Sys.real m + 0x12000000 < 18446744073709551616) ∧ ((Sys.tb (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) 0).length = 16384) ∧ (∀ (k : Nat), k < 16384 → m (Sys.TAB 0 + k) = (Sys.tb (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) 0).getD k 0)
 theorem Paged.still {m m' : Sys.Mem} (h : Paged m) (e : ∀ (i : Nat), (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x1340000 ≤ i ∧ i < 0x1350000) → m' i = m i) : Paged m' := by
@@ -287,12 +321,11 @@ theorem int_here {p : Box.Places} (hp : Room p) (g : p.Good) {K : X86KState} {q 
       exact int_stuck _ _
   rw [this]
 /-- **record 9**: from the context before it to the context behind it -/
-theorem nine {fetch : Fetch} {K : X86KState} {v u : Sys.State} {w : Nat} {h : Nat → UInt64} (H : Here E Good Q P K w h) (hK : At K v.mem False) (R : Reads fetch K.code) (I : Ints fetch) (T : Paged v.mem) (N : Nine fetch (Sys.PRC 0) v u) :
-    Ended Q P ∨ ∃ K' w' h', At K' u.mem (Asking u) ∧ Keeps K K' ∧ Here E Good Q P K' w' h' ∧ (Asking u → Stuck K') := by
-  obtain ⟨c, n, z, q, X⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
-  rcases came hs hg H (at_held hK X.cpu X.pc X.before T.2.2) R I X.steps with e | ⟨K', w', h', H1, H2, H3⟩
-  · exact .inl e
-  · exact .inr ⟨K', w', h', held_at H1 X.cpu' X.pc' fun i hi => X.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega), H2, H3, fun a => int_here hs hg H1 (X.asks a).1⟩
+theorem nine {fetch : Fetch} {K : X86KState} {v u : Sys.State} {w : Nat} {h : Nat → UInt64} {stop : UInt64} (hQ : ∀ (s : X86KState) (o : List Order), Q s o → UInt64.ofBitVec s.core.pc.toBitVec = stop) (H : Here E Good Q P K w h) (hK : At K v.mem False) (R : Reads fetch K.code) (I : Ints fetch) (T : Paged v.mem) (N : Nine' fetch stop (Sys.PRC 0) v u) :
+    ∃ K' w' h', At K' u.mem (Asking u) ∧ Keeps K K' ∧ Here E Good Q P K' w' h' ∧ (Asking u → Stuck K') ∧ (UInt64.ofBitVec K'.core.pc.toBitVec ≠ stop) := by
+  obtain ⟨c, n, z, q, X, nc⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
+  obtain ⟨K', w', h', H1, H2, H3⟩ := came hs hg hQ I n nc H (at_held hK X.cpu X.pc X.before T.2.2) R X.steps
+  exact ⟨K', w', h', held_at H1 X.cpu' X.pc' fun i hi => X.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega), H2, H3, fun a => int_here hs hg H1 (X.asks a).1, fun e => nc (.last X.steps (by unfold at_; rw [← H1.pc]; exact e))⟩
 /-- record 9 changes the context and the memory of its process, nothing else -/
 theorem nine_keeps {fetch : Fetch} {v u : Sys.State} (T : Paged v.mem) (N : Nine fetch (Sys.PRC 0) v u) : (∀ (i : Nat), i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → u.mem i = v.mem i) ∧ u.disk = v.disk := by
   obtain ⟨c, n, z, q, X⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
@@ -323,6 +356,7 @@ structure With' (E : Carry.Env) (Good : List Order → Prop) (Q : X86KState → 
   reads : Reads fetch K.code
   here : ∃ u h, Here E Good Q (Fit E Good p (s.disk d) l) K u h
   stuck : Asking s → Stuck K
+  off : UInt64.ofBitVec K.core.pc.toBitVec ≠ E.stop
 theorem now_next {N : Nat → Sys.State → Sys.State → Prop} {s t : Sys.State} {l : List Order} (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (W : Now X L Kr D d p s) (g : Sys.Log N d (Sys.m s.next) s t l)
     (e : ∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → t.mem i = s.mem i) (f : Sys.phase t = 8 ∨ Sys.phase t = 11 ∨ Sys.phase t = 12) (h11 : Sys.phase t = 11 → ¬ Asking t) (h12 : Sys.phase t = 12 → Asking t) : Now X L Kr D d p t := by
   have run : Sys.running (Sys.n8 s.mem (Sys.CEL + 32)) := by have := W.phase; unfold Sys.phase at this; unfold Sys.running; omega
@@ -343,53 +377,47 @@ theorem served_goes {w : Sandbox.World} (al : Carry.Alone w p) (first : E.first 
   · rcases e5 with ⟨b', rfl, _⟩ | ⟨_, no⟩
     · exact absurd rfl (hb b')
     · exact V.other no
-/-- it waits at `int 0x80`, or it has been at its end: what it asks for is a request that `sys` knows -/
-theorem waits {s : Sys.State} {l : List Order} {K : X86KState} (W : With' E Good Q comp fetch d p s l K) (ask : Asking s) : Ended Q (Fit E Good p (s.disk d) l) ∨
+/-- it waits at `int 0x80`: what it asks for is a request that `sys` knows -/
+theorem waits {s : Sys.State} {l : List Order} {K : X86KState} (hQ : ∀ (s : X86KState) (o : List Order), Q s o → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (W : With' E Good Q comp fetch d p s l K) (ask : Asking s) :
     ∀ u h, Here E Good Q (Fit E Good p (s.disk d) l) K u h → ∀ (k : Nat) (o : Nat → UInt64), With o 0 u h → ∃ k' ≥ k, ∃ o1 a, Fit E Good p (s.disk d) l o1 false ∧ Carry.Asks E (Carry.cpuOf K) a ∧ Good (o1 ++ a.orders) ∧
       ∀ s', Carry.After E o1 (tuned K o u) a s' → Carry.Goes E Good Q s' (if (Carry.cpuOf s').reg 0 = 0 then o1 ++ a.orders else o1) ((Carry.cpuOf s').reg 0 ≠ 0) k' := by
-  by_cases e : Ended Q (Fit E Good p (s.disk d) l)
-  · exact .inl e
-  refine .inr fun u h H k o w => ?_
+  intro u h H k o w
   obtain ⟨k', lk, o1, f, G, F⟩ := H (k + 1) o w
-  rcases goes_stuck G (by omega) (W.stuck ask o u) with ⟨s, qs⟩ | ⟨rfl, _, _, a, A, gd, G'⟩
-  · exact absurd ⟨s, o1, f, qs, F⟩ e
+  rcases goes_stuck G (by omega) (W.stuck ask o u) with qs | ⟨rfl, _, _, a, A, gd, G'⟩
+  · exact absurd (hQ _ _ qs) W.off
   · exact ⟨k', by omega, o1, a, F, A, gd, G'⟩
 theorem At.iff {K : X86KState} {m : Sys.Mem} {A B : Prop} [Decidable A] [Decidable B] (h : At K m A) (e : A ↔ B) : At K m B := ⟨h.cpu, by rw [h.pc]; by_cases a : A <;> simp [a, ← e], h.data, h.code⟩
 theorem kept_18 (m : Sys.Mem) : Sys.kept m 0 18 = why m (Sys.PRC 0) := rfl
 theorem fixed_why {m m' : Sys.Mem} (e : ∀ (i : Nat), Sys.Fixed i → m' i = m i) : why m' (Sys.PRC 0) = why m (Sys.PRC 0) := Sys.n8_congr fun i hi => e _ (by unfold Sys.Fixed Sys.PRC; omega)
-theorem With'.keeps {s t : Sys.State} {l l' : List Order} {K K' : X86KState} (W : With' E Good Q comp fetch d p s l K) (k : Keeps K K') (a : At K' t.mem (Asking t)) (h : ∃ u h, Here E Good Q (Fit E Good p (t.disk d) l') K' u h) (st : Asking t → Stuck K') : With' E Good Q comp fetch d p t l' K' :=
-  ⟨a, W.room.kept k.1 k.2, by rw [k.1]; exact W.loaded, by rw [k.1]; exact W.reads, h, st⟩
-/-- somewhere in these orders the process has been at its end -/
-def EndedIn (E : Carry.Env) (Good : List Order → Prop) (Q : X86KState → List Order → Prop) (p : Sandbox.Space) (l : List Order) : Prop := ∃ l0 l2 disk, l = l0 ++ l2 ∧ Ended Q (Fit E Good p disk l0)
-/-- **One round of `sys` while the command runs.** One of three: the process has been at its end (that is, the piece rounds.lean of it); the command is over, and the disk has been told one flush more; or the next round finds all as before -/
-theorem round (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64) (hd : d < 4294967296) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (I : Ints fetch) {s t : Sys.State} {l l' : List Order} {K : X86KState}
-    (W : Now X L Kr D d p s) (V : With' E Good Q comp fetch d p s l K) (g : Sys.Log (Nine fetch) d (Sys.m s.next) s t l') :
-    EndedIn E Good Q p (l ++ l') ∨ (Sys.phase t = 19 ∧ l' = [.flush] ∧ t.disk = s.disk) ∨ (Now X L Kr D d p t ∧ ∃ K', With' E Good Q comp fetch d p t (l ++ l') K') := by
+theorem With'.keeps {s t : Sys.State} {l l' : List Order} {K K' : X86KState} (W : With' E Good Q comp fetch d p s l K) (k : Keeps K K') (a : At K' t.mem (Asking t)) (h : ∃ u h, Here E Good Q (Fit E Good p (t.disk d) l') K' u h) (st : Asking t → Stuck K') (off : UInt64.ofBitVec K'.core.pc.toBitVec ≠ E.stop) : With' E Good Q comp fetch d p t l' K' :=
+  ⟨a, W.room.kept k.1 k.2, by rw [k.1]; exact W.loaded, by rw [k.1]; exact W.reads, h, st, off⟩
+/-- **One round of `sys` while the command runs.** The process does not come to its end in it (that is, to the end of the piece rounds.lean: `Nine'`). One of two: the command is over, and the disk has been told one flush more; or the next round finds all as before -/
+theorem round (hQ : ∀ (s : X86KState) (o : List Order), Q s o → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64) (hd : d < 4294967296) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (I : Ints fetch) {s t : Sys.State} {l l' : List Order} {K : X86KState}
+    (W : Now X L Kr D d p s) (V : With' E Good Q comp fetch d p s l K) (g : Sys.Log (Nine' fetch E.stop) d (Sys.m s.next) s t l') :
+    (Sys.phase t = 19 ∧ l' = [.flush] ∧ t.disk = s.disk) ∨ (Now X L Kr D d p t ∧ ∃ K', With' E Good Q comp fetch d p t (l ++ l') K') := by
   let w : Sandbox.World := ⟨⟨[p], [p]⟩, s.disk d, [⟨[p], [p]⟩]⟩
   have al : Carry.Alone w p := rfl
   have pg : Paged s.mem := by have := hX _ W.runs.1.inv.more 0 (by decide); exact ⟨this.1, this.2.1, this.2.2.1⟩
   have pgs : ∀ {v : Sys.State}, (∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → v.mem i = s.mem i) → Paged v.mem := fun e => pg.still fun i hi => e i (by unfold Sys.Fixed Sys.CEL; omega) (by omega) (by unfold Sys.PRC; omega)
   -- the process goes on: record 9, and the rest of the round
-  have on : ∀ {v u : Sys.State} {K1 : X86KState} {w' : Nat} {h' : Nat → UInt64} {d0 : List Order}, (∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → v.mem i = s.mem i) → At K1 v.mem False → Keeps K K1 → Here E Good Q (Fit E Good p (v.disk d) d0) K1 w' h' → Sys.Rest (Nine fetch) 0 v u t →
-      EndedIn E Good Q p d0 ∨ (Now X L Kr D d p t ∧ ∃ K', With' E Good Q comp fetch d p t d0 K') := by
+  have on : ∀ {v u : Sys.State} {K1 : X86KState} {w' : Nat} {h' : Nat → UInt64} {d0 : List Order}, (∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → v.mem i = s.mem i) → At K1 v.mem False → Keeps K K1 → Here E Good Q (Fit E Good p (v.disk d) d0) K1 w' h' → Sys.Rest (Nine' fetch E.stop) 0 v u t →
+      Now X L Kr D d p t ∧ ∃ K', With' E Good Q comp fetch d p t d0 K' := by
     intro v u K1 w' h' d0 e a k H ⟨n9, qu, p8⟩
     have N := n9.2.2.1 rfl
-    obtain ⟨n1, n2⟩ := nine_keeps (pgs e) N
+    obtain ⟨n1, n2⟩ := nine_keeps (pgs e) (N.plain)
     have dk : t.disk = v.disk := qu.disk.trans n2
-    rcases nine H a (by rw [k.1]; exact V.reads) I (pgs e) N with r | ⟨K', w2, h2, a', k', H', st⟩
-    · exact .inl ⟨d0, [], _, (List.append_nil _).symm, r⟩
+    obtain ⟨K', w2, h2, a', k', H', st, off⟩ := nine hQ H a (by rw [k.1]; exact V.reads) I (pgs e) N
     · have iff : Asking u ↔ Asking t := by unfold Asking; rw [fixed_why qu.mem]
-      refine .inr ⟨now_next hX W g (fun i f hi o => by rw [qu.mem i f, n1 i hi o, e i f hi o]) (.inl p8) (fun z => by rw [p8] at z; cases z) (fun z => by rw [p8] at z; cases z), K', V.keeps (k.trans k') ((a'.still qu.mem).iff iff) ⟨w2, h2, by rw [dk]; exact H'⟩ fun z => st (iff.2 z)⟩
+      refine ⟨now_next hX W g (fun i f hi o => by rw [qu.mem i f, n1 i hi o, e i f hi o]) (.inl p8) (fun z => by rw [p8] at z; cases z) (fun z => by rw [p8] at z; cases z), K', V.keeps (k.trans k') ((a'.still qu.mem).iff iff) ⟨w2, h2, by rw [dk]; exact H'⟩ (fun z => st (iff.2 z)) off⟩
   have ask : ∀ (_ : Sys.phase s = 12 ∨ Sys.kept s.mem 0 18 = 128), Asking s := fun h => h.elim W.p12 id
-  rcases Sys.answers (Nine fetch) X L Kr D d s t l' w W.runs hd W.first W.phase W.full rfl (by rw [W.rights]; rfl) g with ⟨q, v, u, hq, h, ⟨o, r, _, _, R9⟩, A⟩ | ⟨v, u, h, ⟨o, r, _, _, R9⟩, qu, rfl⟩ | ⟨h, h12, h11, qu, rfl⟩ | ⟨h, rfl, dk⟩ | ⟨h, no⟩
+  rcases Sys.answers (Nine' fetch E.stop) X L Kr D d s t l' w W.runs hd W.first W.phase W.full rfl (by rw [W.rights]; rfl) g with ⟨q, v, u, hq, h, ⟨o, r, _, _, R9⟩, A⟩ | ⟨v, u, h, ⟨o, r, _, _, R9⟩, qu, rfl⟩ | ⟨h, h12, h11, qu, rfl⟩ | ⟨h, rfl, dk⟩ | ⟨h, no⟩
   · -- an answer
-    rcases waits V (ask h) with ⟨s0, o1, f, qs, F⟩ | M
-    · exact .inl ⟨l, _, _, rfl, s0, o1, f, qs, F⟩
+    have M := waits hQ V (ask h)
     · obtain ⟨w', h', H⟩ := V.here
       obtain ⟨_, _, _, a, _, As, _, _⟩ := M w' h' H 0 h' (fun j _ => by rw [Nat.zero_add])
       obtain ⟨K1, a1, sv, r0, k1, e1⟩ := answered_at (V.at'.iff (iff_true_intro (ask h))) V.room As hq A
       have rq : Carry.request K = some q := ((same_request V.at' V.room As).1).symm.trans hq
-      refine (on (d0 := l ++ l') (w' := w') (h' := h') e1 a1 k1 (fun k o hw => ?_) R9).imp id .inr
+      refine .inr (on (d0 := l ++ l') (w' := w') (h' := h') e1 a1 k1 (fun k o hw => ?_) R9)
       obtain ⟨k', lk, o1, a', F, As', gd, G'⟩ := M w' h' H k o hw
       obtain ⟨c1, c2⟩ := F.clean rfl
       obtain ⟨g1, g2, g3⟩ := served_goes (K := tuned K o w') (K1 := tuned K1 o w') (w := w) al first count fits As' G' rq ⟨sv.code, sv.pc, sv.regs, sv.there, sv.read, sv.other, sv.yes⟩ c2
@@ -406,14 +434,13 @@ theorem round (first : E.first = p.first) (count : E.count = p.count) (fits : p.
   · -- an interrupt is over
     have na : ¬ Asking s := h.elim W.p11 id
     obtain ⟨w', h', H⟩ := V.here
-    exact (on (fun i f _ _ => qu.mem i f) ((V.at'.iff (iff_false_intro na)).still qu.mem) ⟨rfl, fun _ => rfl⟩ (by rw [qu.disk, List.append_nil]; exact H) R9).imp id .inr
+    exact .inr (on (fun i f _ _ => qu.mem i f) ((V.at'.iff (iff_false_intro na)).still qu.mem) ⟨rfl, fun _ => rfl⟩ (by rw [qu.disk, List.append_nil]; exact H) R9)
   · -- it waits
     have iff : Asking s ↔ Asking t := by unfold Asking; rw [fixed_why qu.mem]
-    exact .inr (.inr ⟨now_next hX W g (fun i f _ _ => qu.mem i f) (.inr h) (fun z y => h11 z (iff.2 y)) (fun z => iff.1 (h12 z)), K, V.keeps ⟨rfl, fun _ => rfl⟩ ((V.at'.still qu.mem).iff iff) (by rw [qu.disk, List.append_nil]; exact V.here) fun z => V.stuck (iff.2 z)⟩)
-  · exact .inr (.inl ⟨h, rfl, dk⟩)
+    exact .inr ⟨now_next hX W g (fun i f _ _ => qu.mem i f) (.inr h) (fun z y => h11 z (iff.2 y)) (fun z => iff.1 (h12 z)), K, V.keeps ⟨rfl, fun _ => rfl⟩ ((V.at'.still qu.mem).iff iff) (by rw [qu.disk, List.append_nil]; exact V.here) (fun z => V.stuck (iff.2 z)) V.off⟩
+  · exact .inl ⟨h, rfl, dk⟩
   · -- it never asks for anything else
-    rcases waits V (ask h) with ⟨s0, o1, f, qs, F⟩ | M
-    · exact .inl ⟨l, _, _, rfl, s0, o1, f, qs, F⟩
+    have M := waits hQ V (ask h)
     · obtain ⟨w', h', H⟩ := V.here
       obtain ⟨_, _, _, a, _, As, _, _⟩ := M w' h' H 0 h' (fun j _ => by rw [Nat.zero_add])
       exact absurd no (same_request V.at' V.room As).2
@@ -422,31 +449,32 @@ inductive Line (N : Nat → Sys.State → Sys.State → Prop) (d : Nat) (b : Sys
   | start : Line N d b b []
   | round {s t l l'} : Line N d b s l → (Sys.phase s = 8 ∨ Sys.phase s = 11 ∨ Sys.phase s = 12) → Sys.Log N d (Sys.m s.next) s t l' → Line N d b t (l ++ l')
 /-- **where it begins**: the process was at `K` at some moment of a run in ring 3, any number of steps ago, and `b` is the machine right behind this run -/
-def Begins (fetch : Fetch) (K : X86KState) (b : Sys.State) : Prop := ∃ (c : Nat → Choice) (n : Nat) (z q : Box.X64.Sys), Flat.Held (Sys.pl (Sys.real b.mem) (Sys.n8 b.mem (Sys.CEL + 56)) 0) K z ∧ (go (Sys.real b.mem + Sys.TAB 0) fetch c n z = some q) ∧
+def FirstRun (fetch : Fetch) (K : X86KState) (b : Sys.State) (R : (Nat → Choice) → Nat → Box.X64.Sys → Prop) : Prop := ∃ (c : Nat → Choice) (n : Nat) (z q : Box.X64.Sys), (R c n z) ∧ Flat.Held (Sys.pl (Sys.real b.mem) (Sys.n8 b.mem (Sys.CEL + 56)) 0) K z ∧ (go (Sys.real b.mem + Sys.TAB 0) fetch c n z = some q) ∧
   (cpuOf b.mem (Sys.PRC 0) = q.cpu) ∧ (pcOf b.mem (Sys.PRC 0) = if Asking b then q.pc + 2 else q.pc) ∧ (∀ (i : Nat), i < 0x4000000 → b.mem (Sys.MEM 0 + i) = q.real (Sys.real b.mem + (Sys.MEM 0 + i))) ∧ (Asking b → (view q.real (Sys.real b.mem + Sys.TAB 0))[q.pc.toBitVec]? = some 0xCD)
+/-- the same, and in this run the process has not come to its end `stop` -/
+def Begins (fetch : Fetch) (stop : UInt64) (K : X86KState) (b : Sys.State) : Prop := FirstRun fetch K b fun c n z => ¬ Comes (Sys.real b.mem + Sys.TAB 0) fetch c stop n z
+/-- the same, and in this run the process has come to its end `stop` already: so it has asked for nothing before -/
+def EndsAtOnce (fetch : Fetch) (stop : UInt64) (K : X86KState) (b : Sys.State) : Prop := FirstRun fetch K b fun c n z => Comes (Sys.real b.mem + Sys.TAB 0) fetch c stop n z
 /-- what holds after any number of rounds -/
-theorem line (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64) (hd : d < 4294967296) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (I : Ints fetch) {b s : Sys.State} {l : List Order} {K : X86KState}
-    (W : Now X L Kr D d p b) (B : Begins fetch K b) (room : Carry.Room K) (loaded : Carry.Loaded E comp K.code) (R : Reads fetch K.code) (g0 : Good []) (disk0 : E.disk = Carry.view (b.disk d) p)
-    (free : ∀ (o : Nat → UInt64) (u : Nat) (k : Nat), Carry.Goes E Good Q (tuned K o u) [] false k) (r : Line (Nine fetch) d b s l) :
-    EndedIn E Good Q p l ∨ (Sys.phase s = 19 ∧ ∃ l0 l1, l = l0 ++ [.flush] ∧ l0 = l1.map (Carry.out p) ∧ Good l1) ∨ (Now X L Kr D d p s ∧ ∃ K', With' E Good Q comp fetch d p s l K') := by
+theorem line (hQ : ∀ (s : X86KState) (o : List Order), Q s o → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64) (hd : d < 4294967296) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (I : Ints fetch) {b s : Sys.State} {l : List Order} {K : X86KState}
+    (W : Now X L Kr D d p b) (B : Begins fetch E.stop K b) (room : Carry.Room K) (loaded : Carry.Loaded E comp K.code) (R : Reads fetch K.code) (g0 : Good []) (disk0 : E.disk = Carry.view (b.disk d) p)
+    (free : ∀ (o : Nat → UInt64) (u : Nat) (k : Nat), Carry.Goes E Good Q (tuned K o u) [] false k) (r : Line (Nine' fetch E.stop) d b s l) :
+    (Sys.phase s = 19 ∧ ∃ l0 l1, l = l0 ++ [.flush] ∧ l0 = l1.map (Carry.out p) ∧ Good l1) ∨ (Now X L Kr D d p s ∧ ∃ K', With' E Good Q comp fetch d p s l K') := by
   induction r with
   | start =>
-    obtain ⟨c, n, z, q, H, st, c1, c2, c3, int⟩ := B
+    obtain ⟨c, n, z, q, nc, H, st, c1, c2, c3, int⟩ := B
     have pg := hX _ W.runs.1.inv.more 0 (by decide)
     obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) pg.1 (Sys.n8_lt _ _) pg.2.1
     have h0 : Here E Good Q (Fit E Good p (b.disk d) []) K 0 (fun _ => 0) := fun k o _ => ⟨k, Nat.le_refl _, [], false, free o 0 k, g0, fun _ => ⟨rfl, disk0.symm⟩, [], rfl, g0⟩
-    rcases came hs hg h0 H R I st with e | ⟨K', u', h', H1, H2, H3⟩
-    · exact .inl ⟨[], [], _, rfl, e⟩
-    · exact .inr (.inr ⟨W, K', held_at H1 c1 c2 c3, room.kept H2.1 H2.2, by rw [H2.1]; exact loaded, by rw [H2.1]; exact R, ⟨u', h', H3⟩, fun a => int_here hs hg H1 (int a)⟩)
+    obtain ⟨K', u', h', H1, H2, H3⟩ := came hs hg hQ I n nc h0 H R st
+    · exact .inr ⟨W, K', held_at H1 c1 c2 c3, room.kept H2.1 H2.2, by rw [H2.1]; exact loaded, by rw [H2.1]; exact R, ⟨u', h', H3⟩, fun a => int_here hs hg H1 (int a), fun e => nc (.last st (by unfold at_; rw [← H1.pc]; exact e))⟩
   | @round s t l l' _ f g ih =>
-    rcases ih with ⟨l0, l2, dk, rfl, e⟩ | ⟨p19, _⟩ | ⟨W', K', V⟩
-    · exact .inl ⟨l0, l2 ++ l', dk, List.append_assoc .., e⟩
+    rcases ih with ⟨p19, _⟩ | ⟨W', K', V⟩
     · rw [p19] at f; omega
-    · rcases round first count fits hd hX I W' V g with e | ⟨p19, rfl, _⟩ | x
-      · exact .inl e
+    · rcases round hQ first count fits hd hX I W' V g with ⟨p19, rfl, _⟩ | x
       · obtain ⟨u, h, H⟩ := V.here; obtain ⟨_, _, o1, f, _, F⟩ := H 0 h (fun j _ => by rw [Nat.zero_add]); obtain ⟨l1, e, g1⟩ := F.all
-        exact .inr (.inl ⟨p19, l, l1, rfl, e, g1⟩)
-      · exact .inr (.inr x)
+        exact .inl ⟨p19, l, l1, rfl, e, g1⟩
+      · exact .inr x
 end
 /-! ## The power goes -/
 theorem done_told {ws : List Order} (nf : .flush ∉ ws) : ∀ (D : Files.Disk) (i : Nat), done D ws i = D i ∨ .write i (done D ws i) ∈ ws := by
@@ -481,9 +509,6 @@ theorem stop_last {d0 d' : Files.Disk} {l : List Order} (h : Stop d0 (l ++ [.flu
 /-- **What a power cut leaves**: the tree of the partition is the old one, or the one after the operation that was typed; and no block outside of it has changed -/
 def Kept (d0 d' : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) : Prop :=
   ((tree (Carry.view d' p) = tree (Carry.view d0 p)) ∨ (∃ (old : List UInt8) (op : Op), Files.Copied (tree (Carry.view d0 p)) cmd words old ∧ wanted old cmd words = .ok op ∧ tree (Carry.view d' p) = op.after (tree (Carry.view d0 p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d0 b)
-/-- **rounds.lean has come to its end, and had asked for the orders `l` until then**: they are good ones, too; and register 8 says what has happened. 0: the words mean an operation, and all its orders are done; 1 to 6: refused, nothing is written; `cp` may not have come to the flush, if it was the first file -/
-def Over (E : Carry.Env) (n : Nat) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (l : List Order) : Prop := ∃ (s : X86KState) (o l1 : List Order),
-  UInt64.ofBitVec s.core.pc.toBitVec = E.stop ∧ l = l1.map (Carry.out p) ∧ Carry.Early (Carry.Meant E n cmd words) l1 ∧ (rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Carry.Meant E n cmd words os) ∧ (rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush] ∨ (cmd = .cp ∧ o = []))
 theorem good_kept {E : Carry.Env} {d0 d' : Nat → List UInt8} {p : Sandbox.Space} {cmd : Cmd} {words : List _root_.Text} (full : ∀ (b : Nat), (d0 b).length = 512) (disk : E.disk = Carry.view d0 p) {l : List Order} (good : Carry.Early (Carry.Meant E p.count cmd words) l) (cut : Stop d0 (l.map (Carry.out p)) d') : Kept d0 d' p cmd words := by
   have still : d' = d0 → Kept d0 d' p cmd words := fun e => by subst e; exact ⟨.inl rfl, fun _ _ => rfl⟩
   rcases good with rfl | ⟨l, rfl, good⟩
@@ -494,22 +519,19 @@ theorem good_kept {E : Carry.Env} {d0 d' : Nat → List UInt8} {p : Sandbox.Spac
   · rw [disk] at h cd
     obtain ⟨c1, c2⟩ := Carry.stop_view cut rfl fun b x m => (Files.inside _ _ _ _ _ _ (fun i => full _) h (List.mem_append_left _ m)).2.1
     exact ⟨(Files.safe _ _ _ _ _ (fun i => full _) h (Carry.stop_more c1 r)).imp id fun e => ⟨old, op, cd, hw, e⟩, c2⟩
-/-- **A command on files on the machine, and the power is cut at any moment.** `save`, `add`, `rm`, `mv`, `mkdir`, `rmdir`, `touch` or `cp` runs as process 0 of the sandbox, behind its page tables, interrupted as often as one likes, and `sys` answers it: after the cut the partition has the old tree, or the one after the operation that the typed words mean, and all else on the disk is as it was. Or the piece rounds.lean had come to its end before (`Over`).
+/-- **A command on files on the machine, and the power is cut at any moment.** `save`, `add`, `rm`, `mv`, `mkdir`, `rmdir`, `touch` or `cp` runs as process 0 of the sandbox, behind its page tables, interrupted as often as one likes, and `sys` answers it: after the cut the partition has the old tree, or the one after the operation that the typed words mean, and all else on the disk is as it was. This is said for as long as the process has not come to the end of the piece rounds.lean (`Nine'`, `Begins`): what `run.S` does behind it, a message, is not in the theorem.
 `b`: the machine right behind the run in ring 3 in which the process has begun (`Begins`), with its program file loaded and started by `sys` (`Handed`); `s`: the rounds later (`Line`), and `l` what the disk has been told in them; `l'`: what it has been told in the round that is cut, the order under way included (`Cut`); if the command is over, there is none. -/
 theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b s : Sys.State} {l l' : List Order} {d' : Nat → List UInt8}
     (hd : d < 4294967296) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (now : Now X L Kr D d p b)
-    (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk d) p cmd words K) (begins : Begins fetch K b)
-    (r : Line (Nine fetch) d b s l) (last : (Sys.phase s ≠ 19 ∧ Sys.Cut (Nine fetch) d (Sys.m s.next) s l') ∨ l' = []) (cut : Stop (b.disk d) (l ++ l') d') :
-    Kept (b.disk d) d' p cmd words ∨ (∃ l0 l1, l ++ l' = l0 ++ l1 ∧ Over E p.count p cmd words l0) := by
+    (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk d) p cmd words K) (begins : Begins fetch E.stop K b)
+    (r : Line (Nine' fetch E.stop) d b s l) (last : (Sys.phase s ≠ 19 ∧ Sys.Cut (Nine' fetch E.stop) d (Sys.m s.next) s l') ∨ l' = []) (cut : Stop (b.disk d) (l ++ l') d') :
+    Kept (b.disk d) d' p cmd words := by
   have fullE : Files.Full E.disk := by rw [handed.disk]; exact fun i => now.full _
   have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.pc handed.begins handed.given k
-  have ov : ∀ {l}, EndedIn E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) p l → ∃ l0 l1, l = l0 ++ l1 ∧ Over E p.count p cmd words l0 := fun ⟨l0, l2, _, e, s, o, f, ⟨q1, q2, q3, _⟩, F⟩ => by
-    obtain ⟨l1, e1, g1⟩ := F.all; exact ⟨l0, l2, e, s, o, l1, q1, e1, g1, q2, q3⟩
-  rcases line handed.first handed.given.many fits hd hX ints now begins handed.room handed.loaded reads (.inl rfl) handed.disk G r with e | ⟨p19, l0, l1, rfl, rfl, g1⟩ | ⟨W, K', V⟩
-  · obtain ⟨l0, l1, e, o⟩ := ov e; exact .inr ⟨l0, l1 ++ l', by rw [e, List.append_assoc], o⟩
+  rcases line (fun s o F => F.ended) handed.first handed.given.many fits hd hX ints now begins handed.room handed.loaded reads (.inl rfl) handed.disk G r with ⟨p19, l0, l1, rfl, rfl, g1⟩ | ⟨W, K', V⟩
   · rcases last with ⟨n, _⟩ | rfl
     · exact absurd p19 n
-    · rw [List.append_nil] at cut; exact .inl (good_kept now.full handed.disk g1 (stop_last cut))
+    · rw [List.append_nil] at cut; exact (good_kept now.full handed.disk g1 (stop_last cut))
   · obtain ⟨u, h, H⟩ := V.here
     have told : ∃ l1, l = l1.map (Carry.out p) ∧ Carry.Early (Carry.Meant E p.count cmd words) l1 := by
       obtain ⟨_, _, _, _, _, F⟩ := H 0 h (fun j _ => by rw [Nat.zero_add]); exact F.all
@@ -527,10 +549,9 @@ theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat �
         · exact .inr ⟨ask h1, .inr h2⟩
       · exact .inl (.inl rfl)
     rcases c with (rfl | rfl) | ⟨a, c⟩
-    · obtain ⟨l1, rfl, g1⟩ := told; rw [List.append_nil] at cut; exact .inl (good_kept now.full handed.disk g1 cut)
-    · obtain ⟨l1, rfl, g1⟩ := told; exact .inl (good_kept now.full handed.disk g1 (stop_last cut))
-    · rcases waits V a with e | M
-      · obtain ⟨l0, l1, e, o⟩ := ov ⟨l, [], _, (List.append_nil _).symm, e⟩; exact .inr ⟨l0, l1 ++ l', by rw [e, List.append_assoc], o⟩
+    · obtain ⟨l1, rfl, g1⟩ := told; rw [List.append_nil] at cut; exact (good_kept now.full handed.disk g1 cut)
+    · obtain ⟨l1, rfl, g1⟩ := told; exact (good_kept now.full handed.disk g1 (stop_last cut))
+    · have M := waits (fun s o F => F.ended) V a
       · obtain ⟨_, _, o1, a', F, As, gd, _⟩ := M u h H 0 h (fun j _ => by rw [Nat.zero_add])
         obtain ⟨sr, no⟩ := same_request V.at' V.room As
         rcases c with ⟨q, hq, rfl⟩ | c
@@ -538,7 +559,7 @@ theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat �
           have : q = q' := Option.some.inj ((hq.symm.trans sr).trans e1); subst this
           have oq : Sys.ordered q = a'.orders.map (Carry.out p) := by rw [← e2]; cases q <;> rfl
           rw [(F.clean rfl).1, oq, ← List.map_append] at cut
-          exact .inl (good_kept now.full handed.disk gd cut)
+          exact (good_kept now.full handed.disk gd cut)
         · exact absurd c no
 /-! ## The assumptions can be met
 For the processor and for the process here. A machine `b` that meets all of them together: `machine_some`, Example86.lean. That `sys` comes to such states, and that the records do what `Obeys` and `Nine` say, is seen in QEMU (sandbox/obey.py, sandbox/test.py `keep`, test/files_box.py) -/

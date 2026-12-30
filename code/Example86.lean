@@ -177,12 +177,12 @@ theorem next_short (f : p.first < 18446744073709551616) (c : p.count < 184467440
   rw [if_neg (by decide +kernel), if_neg (by decide +kernel), if_neg (by decide +kernel), if_neg (by rw [show ((0 : UInt64) != 0) = false from rfl, Bool.false_and]; decide), if_pos (by decide +kernel), if_pos (by decide +kernel)]
   simp [Sys.nxt, Sys.run, Sys.cp, Sys.ce, Sys.pk, Sys.rcd, Sys.w4, put]
 /-- **There is a machine that meets all that `joined` assumes, all of it together**: for each disk with blocks of 512 bytes, each partition and each typed line, if nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB. It is the moment at which the process is to make its first instruction; no round has been made yet, and the power goes at once.
-That there are rounds from here on, with records that keep to `Obeys` and `Nine`, is not said; `sys` does them in QEMU. -/
+That there are rounds from here on, with records that keep to `Obeys` and `Nine'`, is not said; `sys` does them in QEMU. -/
 theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (fits : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
     {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
-      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch K b ∧ Line (Nine fetch) 0 b b [] ∧ Sys.Cut (Nine fetch) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) ∧ (Sys.m b.next).length ≤ 2097152 := by
-  obtain ⟨E, K, H, t⟩ := Carry.handed_some some_state (D 0) p range small ends made short
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ Line (Nine' fetch E.stop) 0 b b [] ∧ Sys.Cut (Nine' fetch E.stop) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) ∧ (Sys.m b.next).length ≤ 2097152 := by
+  obtain ⟨E, K, H, t⟩ := Carry.handed_some (cmd := cmd) some_state (D 0) p range small ends made short
   obtain ⟨fetch, h1, h2⟩ := fetch_some K.code
   have a : At (plain K) (mem p (plain K)) False := at_plain t short
   have r := right (p := p) (K := plain K) 0 (by decide)
@@ -190,8 +190,13 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
   have na : ¬ Asking (state p (plain K) D) := fun h => by
     have : Sys.n8 (mem p (plain K)) (Sys.PRC 0 + 832 + 8 * 18) = 32 := ctx 18 (by decide)
     exact absurd (this.symm.trans h) (by decide)
-  have bg : Begins fetch (plain K) (state p (plain K) D) :=
-    ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), hz, rfl, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
+  have st : E.stop = UInt64.ofNat Rounds.STOP := H.given.stop
+  have p0 : UInt64.ofBitVec K.core.pc.toBitVec = 0x80000000 := H.pc
+  have off : at_ (boxed (mem p (plain K))) ≠ UInt64.ofNat Rounds.STOP := fun e => by
+    have k : UInt64.ofBitVec K.core.pc.toBitVec = UInt64.ofNat Rounds.STOP := (congrArg (fun a : Int64 => UInt64.ofBitVec a.toBitVec) hz.pc).trans e
+    rw [p0] at k; exact absurd k (by decide +kernel)
+  have bg : Begins fetch E.stop (plain K) (state p (plain K) D) :=
+    ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), (fun (e : at_ _ = E.stop) => off (e.trans st)), hz, rfl, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
   have hd : Carry.Handed E comp (D 0) p cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.begins, H.given, H.first, H.disk⟩
   have ns := next_short (K := plain K) (D := D) first (by omega) full
   exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], Sys.m _, _, List.nil_append _, .nil _⟩, .now _ _, ns⟩
@@ -280,7 +285,7 @@ theorem means_some (fetch : Box.X64.Fetch) : ∃ (F : Sand.Firm), Box.X64.Means 
 theorem whole_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (small' : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
     {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
-      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch K b ∧ (∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600) ∧ (∀ [P : Sand.Progs] [F : Sand.Firm], F.disks ≤ 600 → ∃ (c : Asm.Cpu), Fits b b.disk c) := by
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ (∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600) ∧ (∀ [P : Sand.Progs] [F : Sand.Firm], F.disks ≤ 600 → ∃ (c : Asm.Cpu), Fits b b.disk c) := by
   obtain ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7⟩ := machine_some some_state D full p small' first range small ends made short
   exact ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, means_some fetch, fun few => fits_some few b (h7.2.2.2)⟩
 end Example
