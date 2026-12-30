@@ -37,7 +37,7 @@ theorem e124_eq (c : Buf) : C.e124 c = e124 c := by
   unfold C.e124 e124; simp only [p1_eq, p2_eq, h0, h1]
 theorem compiled_x86 {x g : List UInt8} {a b c d e x2 o r1 w : Buf} (hl : C.l10 x = 1) (h1 : C.s10 x = a) (h2 : C.t10 a = b)
     (h3 : (PT.toL (PT.ofL b) = b) ∧ (PT.toL (PT.y16 (PT.ofL b)) = c)) (h4 : C.u10 c = d) (h5 : C.o41 d = e) (h6 : C.g53 e = (x2, 1))
-    (h7 : C.g39 16777216 x2 r0 (C.g34 bnew) bnew bnew bnew = (r1, o))
+    (h7 : C.g39 16777216 x2 r0 (C.g34 bnew C.g_999) bnew bnew bnew = (r1, o))
     (h8 : ((bget e 0 == 2) = true) ∧ (¬ 2147483647 < bsize e) ∧ ((bget r1 4 == 1) = false) ∧ (¬ 16777215 < bsize o) ∧ (¬ 262143 < bsize o) ∧ (o.length < 16777216))
     (h11 : (C.e72 16777216 o 0 == 0) = false) (h12 : e124 o = w) (h13 : w.length < 1073741824)
     (h9 : w.map UInt64.toUInt8 = g) (h10 : (g ≠ []) ∧ (x.length ≤ 2 ^ 20)) :
