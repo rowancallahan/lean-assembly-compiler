@@ -2318,7 +2318,7 @@ def t433 (o p : Buf) : Buf :=
 def t430 (t : Buf) : Buf :=
   if (if t402 16777216 t 0 (bsize t) == 1 then 1 else t423 16777216 t 0) == 1 then
     let o := t424 16777216 t 0 (t26 (t26 (t26 bnew 0) 0) 0) bnew;
-    if (if bsize o < 16777216 then bsize o else 0) == 0 then bnew
+    if (if bsize o < 16776000 then bsize o else 0) == 0 then bnew
     else if t402 16777216 o 0 (bsize o) == 1 then bnew
     else t6 16777216 o 0 (bsize o) (t433 o bnew)
   else t

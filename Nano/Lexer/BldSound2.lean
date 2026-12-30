@@ -1,6 +1,6 @@
 /- Nano/Lexer/BldSound2: the building stage against `BldSpec`, second part: elements, the words that are handed down, arguments, and the names of the building defs. -/
 import Nano.Lexer.BldSound1
-import Nano.Lexer.LstLen
+import Nano.Lexer.BldLen
 namespace BldSpec
 open C DsSpec FunSpec CtrSpec LstSpec
 open PrjSpec (t164_ok)
@@ -146,21 +146,6 @@ theorem t411_eq (L : t.length < 16777216) {q p : UInt64} {w : W} (h : Lp t q p w
   · rw [ite_eq_right (by decide), ite_eq_left (by decide)]; exact t409_eq L h o
   · have n : ∀ k : UInt64, k.toNat ≤ 1 → ¬ (p == k) = true := fun k hk c => by rw [beq_iff_eq] at c; rw [c] at h1; omega
     rw [ite_eq_right (n 0 (by decide)), ite_eq_right (n 1 (by decide))]; exact t409_eq L h o
-
-theorem close_lt : ∀ (f : Nat) (ts r : W) (d : Nat), PrjSpec.close f ts d = some r → r.length < ts.length
-  | 0, _, _, _, h => by simp [PrjSpec.close] at h
-  | f + 1, ts, r, d, h => by
-    simp only [PrjSpec.close] at h
-    obtain ⟨⟨a, r1⟩, e, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨e1, e2⟩ := sp e
-    dsimp only at h
-    split at h
-    · have := close_lt _ _ _ _ h; omega
-    split at h
-    · split at h
-      · cases h; omega
-      · have := close_lt _ _ _ _ h; omega
-    · have := close_lt _ _ _ _ h; omega
 
 /-- a parenthesis that starts with a name `%c` ends behind it -/
 theorem close_nm (L : t.length < 16777216) {i c k : UInt64} (hi : i.toNat ≤ t.length) (h : (nm k).isPrefixOf (t.drop i.toNat) = true)

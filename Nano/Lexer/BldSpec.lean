@@ -256,9 +256,9 @@ def go : Nat → Defs → W → Option W
     if ts.head? = some 1 then (splitTok ts.tail).bind fun (n, r) => if n.head? ≠ some 14 then none else (upto 1 (ts.length + 1) r 0).bind fun (d, r') =>
       (form ds n d).bind fun (w, b) => (go f (if b then ds ++ [n] else ds) r').map ([1] ++ n ++ w ++ ·)
     else (upto 1 (ts.length + 1) ts 0).bind fun (d, r') => (go f ds r').map (d ++ ·)
-/-- **the stage**: a text that builds nothing is unchanged -/
+/-- **the stage**: a text that builds nothing is unchanged; the helper defs in front are shorter than 1,216 words, so the result stays below `2 ^ 24` -/
 def bld (ts : W) : Option W :=
   if has 0 (ts.length + 1) ts = false ∧ anyBare (ts.length + 1) ts = false then some ts
-  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 2 ^ 24 ∧ has 0 (o.length + 1) o = false then some (pre o ++ o) else none
+  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 16776000 ∧ has 0 (o.length + 1) o = false then some (pre o ++ o) else none
 
 end BldSpec
