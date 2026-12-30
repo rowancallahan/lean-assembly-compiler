@@ -18,3 +18,10 @@ kernels (23) | 232430981
 types.lean | 39152144
 sums.lean | 40936783
 self_S, per 1000 bytes | 9743405
+
+## growing lists and texts merged (c472249e; accepted slowdown, measured one by one against cabf90bc, one compiler with only the texts and one with only the growing lists). Growing lists: every compile moves the own tables of the compiler while they grow (room 4, 8, 16, ..), 0.92 to 0.94 million instructions for a kernel and 1.17 to 1.19 million for the three larger inputs, nearly the same for every text: +9.4 % of the kernels, where a compile is short, +3.1 % types.lean, +3.0 % sums.lean, +1.2 % rv2arm.lean. Texts: a longer front end, +1.1 % kernels, +1.4 % types.lean, +1.3 % sums.lean, +2.1 % rv2arm.lean. self_S per 1000 bytes: its text is also 6.8 % longer, so the whole compile takes +14.4 %; the split of its +7.2 % is not measured. No kernel is over +12.8 % (fletcher16.lean)
+rv2arm.lean | 103034514
+kernels (23) | 256907195
+types.lean | 40901340
+sums.lean | 42674916
+self_S, per 1000 bytes | 10441122
