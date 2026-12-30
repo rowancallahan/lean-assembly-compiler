@@ -72,7 +72,7 @@ theorem tokLB_byte {p : Bool} {ts : List UInt64} (h : TokLB p ts) : ∀ w ∈ ts
         · decide
     · exact ih w hw
   | pp t hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) ih
-  | op t hk _ ih => exact one (by rcases hk with rfl | rfl | rfl <;> decide) ih
+  | op t hk _ ih => exact one (by rcases hk with rfl | rfl | rfl | rfl <;> decide) ih
   | cm t _ hk _ ih => exact one (hk.elim (fun h => UInt64.le_trans h (by decide)) (fun h => UInt64.le_trans h.2 (by decide))) ih
   | fn t _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
   | pr t _ _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
