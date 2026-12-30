@@ -11,7 +11,7 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
   if l.isEmpty then return
   let [a, f, i] := (l.trimAscii.toString.splitOn ";").map fun p => ((p.splitOn " ").filter (· ≠ "")).map unhex | throw (.userError "a case has three parts")
   let n :: args := a | throw (.userError "a tool is wanted")
-  let some t := tools.lookup n | throw (.userError "no such tool")
+  let some t := (Operands.more ++ tools).lookup n | throw (.userError "no such tool")
   let some k := Operands.takes.lookup n | throw (.userError "not in the table")
   let t : Tool := if n = txt "cat" then fun _ _ i => (0, i) else t
   let g := Operands.gave t k (fun p => (pairs f).lookup p) args i.head?

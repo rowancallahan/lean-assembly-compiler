@@ -31,6 +31,10 @@ def hostile(R, cols, names):      # what somebody would write who knows this pro
 MORE = {"asa": "||x", "cksum": "||x", "cut": "-b 1-3|-b 2,4-|-c -5|-f 2 -d a|-f 1,3 -d ' ' -s|-f 0|-b 3-1|-f|", "dd": "bs=3|bs=7 skip=2 count=3|conv=ucase|skip=9999|bs=0|count=x|", "expand": "|-t 3|-t 0|-t x", "fold": "|-w 7|-s -w 20|-bs -w 9|-w 0|-b",
     "iconv": "-f LATIN1 -t UTF-8|-f UTF-8 -t LATIN1|", "nl": "|-b a|-b t -w 3|-s : -v 7 -i 5|-b x|-w 0", "od": "|-t x1|-A n -t u1|-c|-b|-v -t o2|-t x3|-A x -t x2", "unexpand": "|-a|-t 3|-a -t 0", "uniq": "|-c|-d|-u|-cd|-x", "uuencode": "a|-m b|a b|",
     "basename": "a/b.txt .txt|/|a//|a b c|", "cal": "12 2026|9 1752|2 1900|13 1|1 0|12|x y|", "dirname": "a/b|/|a|/a|a b|", "expr": "3 + 4|7 / 0|a = a|2 - 5|3 '*' 4|1 '<' 2|( 5 )|5|+|", "false": "|a", "test": "a|''|a = b|3 -lt 4|! a|-n ''|-z ''|x -eq 1|( a )|a b|", "true": "|x"}
+def each():      # each of these tools with each of its options, once
+    R = random.Random(f"each {SEED}"); alone = ("basename", "cal", "dirname", "expr", "false", "test", "true")
+    for t, l in MORE.items():
+        l = l.split("|"); yield 90, 40, {"a": b"a b\tc\n\n1x\n1x\n\t  aab a \n" + text(R)[:300], "b.txt": b"", "c": b"c"}, b"\r".join(f"{t} {o}{'' if t in alone else ' < a'}".encode() for o in l)
 def command(R, names):
     f = lambda: R.choice(names + ["nix"]) if R.random() < .97 else "a b"
     q = lambda s: f"'{s}'" if " " in s or R.random() < .1 else s
@@ -38,7 +42,7 @@ def command(R, names):
     def tool(first):
         t = R.choice(["cat", "echo", "grep", "head", "sort", "tail", "wc", "ls", "find", "hex", "sha256sum", "strings", "cmp", "cmp", "du", "du", "help"] + sorted(MORE)); o = {t: lambda: R.choice(MORE[t].split("|")), "strings": lambda: R.choice(["", "", "-a", "-n 2", "-n 1", "-n 0", "-n x", "x"]), "cmp": lambda: " ".join(q(f()) for _ in range(R.choice([0, 1] + [2] * 8 + [3]))), "du": lambda: R.choice(["", "", "/", "d/", "d", "a", "/ d/", "nix"]), "help": lambda: R.choice(["", "", "x"]), "hex": lambda: R.choice([""] * 9 + ["x"]), "sha256sum": lambda: R.choice([""] * 9 + ["-c", "a b"]), "tail": lambda: R.choice(["", "-n 3", "-n +4", "-c 20", "-c +9", "-n 0", "-n x"]), "ls": lambda: " ".join(q(R.choice(["", "/", "d", "d/", "d/e", "a", "a/", "x//", "nix"]) or "''") for _ in range(R.choice([0, 0, 1, 1, 2, 3]))), "cat": lambda: " ".join(q(f()) for _ in range(R.choice([0, 1, 2, 3]))) if first or R.random() < .2 else "", "echo": lambda: " ".join(word() for _ in range(R.randrange(5))),
             "grep": lambda: " ".join(R.sample(["-v", "-c", "-i", "-n", "-x", "-q", "-F", "-Z", "--"], R.choice([0, 0, 1, 2]))) + " " + word(), "head": lambda: R.choice(["", "-n 3", "-c 20", "-n 0", "-n1", "-c x", "-n 100"]), "sort": lambda: R.choice(["", "-r", "-u", "-ru", "x"]), "wc": lambda: R.choice(["", "-l", "-w", "-c", "-lw", "-q"])}["ls" if t == "find" else t]()
-        t = R.choice([t] * 20 + ["foo", "Cat", "catx", "ca", "echo2", "l", "lsx", "findx", "fin", "cat d/", "he", "hexx", "sha256su", "sha256sums", "sha256", "ha256sum", "tha256sum", "string", "stringss", "cm", "cmpp", "d", "dut", "helq", "helpp", "hel", *[n + "x" for n in MORE], *[n[:-1] for n in MORE]]); return (f"{t} {o}" + (R.choice([" < ", " ", " "]) + q(f()) if first and t not in ("cat", "echo") or R.random() < .04 else "") + " " * R.choice([0, 0, 1])) if R.random() < .97 else R.choice(["", "<", "a <", "< a cat", "'"])
+        t = R.choice([t] * 99 + ["foo", "Cat", "catx", "ca", "echo2", "l", "lsx", "findx", "fin", "cat d/", "he", "hexx", "sha256su", "sha256sums", "sha256", "ha256sum", "tha256sum", "string", "stringss", "cm", "cmpp", "d", "dut", "helq", "helpp", "hel", *[n + "x" for n in MORE], *[n[:-1] for n in MORE]]); return (f"{t} {o}" + (R.choice([" < ", " ", " "]) + q(f()) if first and t not in ("cat", "echo") or R.random() < .04 else "") + " " * R.choice([0, 0, 1])) if R.random() < .97 else R.choice(["", "<", "a <", "< a cat", "'"])
     n = R.choice([1, 1, 1, 2, 2, 3, 4]); return R.choice(["|", " | "]).join(tool(i == 0) for i in range(n))
 def listing(R):      # what `du` reads: lines of `find`, and lines that are nearly so
     end = lambda: R.choice([" not looked into", "/\\x2e/ not looked into", "/\\x2e\\x2e/ not looked into", "\\x2e/ not looked into", "/\\x2f/ not looked into", "/", " into", "into", ""]); num = lambda: str(R.choice([0, 7, 4294967295, 4294967296, 9999999999, 10000000000, 99999999999, R.randrange(10 ** R.randrange(1, 11))]))
@@ -153,7 +157,7 @@ def build():
     subprocess.run([lean + "/leanc", "-o", O + "/spec", *(f"{O}/{m}.o" for m in src)], check=True)
 if __name__ == "__main__":
     build()
-    C = [case(i) for i in range(N)] + list(limits()) + list(large()) + list(tall()) + list(beside()) + list(bytes_()); N = len(C); J = os.cpu_count()
+    C = [case(i) for i in range(N)] + list(limits()) + list(large()) + list(tall()) + list(beside()) + list(each()) + list(bytes_()); N = len(C); J = os.cpu_count()
     with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
     for j in range(J): b[j::J] = parts[j]
     for c, x, y in zip(C, a, b):
