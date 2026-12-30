@@ -55,6 +55,7 @@ R = {x['id']: x for x in check(Q, jobs=J)}; bad = []; assert check([('plain', fi
 SC = collections.Counter(R[f'stray|{i}{w}|ab']['verdict'] for i, w in ST); print('stray words', dict(SC))
 same = {(0, ' : C'), (2, ' where')}      # valid Lean, and the same program: `| u : C`, and a `where` with nothing behind it
 bad += [('stray', k, R[f'stray|{k[0]}{k[1]}|ab']['verdict']) for k in ST if (R[f'stray|{k[0]}{k[1]}|ab']['verdict'] == 'proved') != (k in same) or R[f'stray|{k[0]}{k[1]}|ab']['verdict'] in ('tool_bug', 'lean_crashes')]
+C = collections.Counter(); odd = []
 for (s, k) in K:
     r = {w: R[f'{s}|{k}|{w}']['verdict'] for w in ('a', 'b', 'ab', 'ba')}
     for w in ('ab', 'ba'):
