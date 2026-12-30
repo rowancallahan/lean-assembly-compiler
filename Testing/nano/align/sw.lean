@@ -1,6 +1,6 @@
 -- sw: Smith-Waterman local alignment score, match +2, mismatch -1, gap -2, cells clamped at 0; ONE Buf holds two DP
--- rows (row i at offset (i &&& 1) * (e + 1)), updated in place with bset. i0 runs twice: its fuel len' x is < 2 (e + 1). (sw_rows.lean allocates a Buf per row and
--- runs out of work memory near 64 rows: each bnew reserves a fixed block that is never freed.)
+-- rows (row i at offset (i &&& 1) * (e + 1)), updated in place with bset. i0 runs twice: its fuel len' x is < 2 (e + 1). (sw_rows.lean makes a Buf
+-- for each row; the old ones are freed.)
 -- Signed max: x2 compares a + 2^63, b + 2^63 (flips the top bit); Gen (A2') emits one `blt` for this idiom.
 -- Input as in ed.lean. Output: the best score, 8 bytes little-endian.
 -- example: "TGTTACGG" vs "GGTTGACTA" -> 8 (checked with ref.py)

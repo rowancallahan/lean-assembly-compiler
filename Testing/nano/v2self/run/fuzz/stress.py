@@ -172,18 +172,22 @@ for mb in (hi - 1, hi):
 rc, out, st = run_pipe(RV + [str(B2)], src.read_bytes(), seed=1024)
 check('work 1 GiB (shipped): self-compile gives B2.bin', rc == 0 and st == 0 and out == want, f'rc={rc} st={st} n={len(out)}')
 
-# H. fresh-list work-memory programs (workmem_fresh.lean, ~4 MiB per input byte): 50 bytes needs 205 MiB,
-# 300 bytes needs more than 1.1 GiB. At the shipped 1 GiB: 50 bytes gives 1 output byte, 300 bytes gives -1.
-wm = compile_nano((V / 'run' / 'fuzz' / 'workmem_fresh.lean').read_bytes(), 'wm')
-for n, want_st in ((50, 0), (300, -1)):
+# H. work memory at the shipped 1 GiB.  fresh: workmem_fresh.lean makes one new list for each input byte and drops it (4 MiB each while nothing was freed): freed, it ends.
+# alive: 80 lists of 2^20 + 1 numbers (8 MiB at least), all of them read at the end, so none can be freed: -1.
+LIVE = 80
+alive = ('def f : Nat → List UInt8 → UInt64 → Buf → Buf\n  | 0, x, i, o => o\n  | n + 1, x, i, o => f n x (i + 1) (bpush o i)\ndef m (x : List UInt8) : List UInt8 :=\n'
+         + ''.join(f'  let b{k} := f 1048577 x {k} (bpush bnew {k});\n' for k in range(LIVE)) + '  put [] (' + ' + '.join(f'bget b{k} 1' for k in range(LIVE)) + ')\n')
+fresh = (V / 'run' / 'fuzz' / 'workmem_fresh.lean').read_bytes()
+for what, prog, n, want_st in (('fresh', fresh, 50, 0), ('fresh', fresh, 300, 0), ('alive', alive.encode(), 50, -1)):
+    wm = compile_nano(prog, 'wm')
     data = random.Random(n).randbytes(n)
     (T / 'wm.in').write_bytes(data)
     nr = nano(T / 'wm.rv', T / 'wm.in', 1024)
     rc_p, out_p, st_p = run_pipe(RV + [str(T / 'wm.rv')], data, seed=n)
     arm = translate(T / 'wm.rv', 'wm')
     rc_a, out_a, st_a = run_pipe(ARM + [str(arm)], data, seed=n + 1)
-    ok = nr[1] == st_p == st_a == want_st and out_p == out_a and (nr[2] or b'') == out_p
-    check(f'fresh-list {n} bytes at 1 GiB: nanorun == shim_rv == shim_arm (status {want_st})', ok,
+    ok = nr[1] == st_p == st_a == want_st and out_p == out_a == (nr[2] or b'') and len(out_p) == (want_st == 0)
+    check(f'{what} lists, {n} bytes at 1 GiB: nanorun == shim_rv == shim_arm (status {want_st})', ok,
           f'nanorun st={nr[1]} rv st={st_p} arm st={st_a} len={len(out_p)}')
 
 print(f'done: {fails} DIFF', flush=True)
