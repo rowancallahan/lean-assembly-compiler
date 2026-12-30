@@ -58,7 +58,7 @@ theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧
     (dsTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55 ∨ e.2 = 86 ∨ e.2 = 87) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨
       (77 ≤ e.2 ∧ e.2 ≤ 85)) := by
   decide
-theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (dsTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by decide
+theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (dsTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨ (e.2 = 89 ∨ e.2 = 122)) := by decide
 
 theorem le8_spec (n : Nat) : (LexSpec.le8 n).length = 8 ∧ ∀ b ∈ LexSpec.le8 n, b.toNat < 256 := by
   refine ⟨by simp [LexSpec.le8], fun b hb => ?_⟩
@@ -106,9 +106,28 @@ theorem if_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} 
   · rw [ite_eq_left hp] at h; exact .inl ⟨hp, h⟩
   · rw [ite_eq_right hp] at h; exact .inr ⟨hp, h⟩
 
+/-- **the words of one lexer step**: nothing, a token of `TokLB true`, a text `88 (1 b)* 0`, `String` 89, `puts` 122, or the five tokens of a character constant -/
+inductive Pc : List UInt64 → Prop
+  | nil : Pc []
+  | kw (t : UInt64) : t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → Pc [t]
+  | num (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → Pc (5 :: bs)
+  | id (nm : List UInt64) : nm ≠ [] → NmB nm → Pc (14 :: nm.flatMap (fun c => [1, c]) ++ [0])
+  | sc (o : Bool) (n : List UInt8) : Pc (LexSpec.scopeTok o n)
+  | pp (t : UInt64) : (t = 52 ∨ t = 53) → Pc [t]
+  | op (t : UInt64) : (t = 54 ∨ t = 55 ∨ t = 86 ∨ t = 87) → Pc [t]
+  | cm (t : UInt64) : 60 ≤ t → CmU t → Pc [t]
+  | fn (t : UInt64) : 71 ≤ t → t ≤ 73 → Pc [t]
+  | pr (t : UInt64) : 77 ≤ t → t ≤ 85 → Pc [t]
+  | tx (w : List UInt64) : (∀ c ∈ w, c.toNat < 256) → Pc (88 :: w.flatMap (fun c => [1, c]) ++ [0])
+  | wd (t : UInt64) : (t = 89 ∨ t = 122) → Pc [t]
+  | ch (bs : List UInt64) (k : UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → (k = 3 ∨ k = 35) → Pc (6 :: 5 :: bs ++ [8, k, 7])
+/-- **what the lexer gives**: the words of its steps (and of the `;` it supplies) -/
+inductive TokLS : List UInt64 → Prop
+  | nil : TokLS []
+  | cons {e t : List UInt64} : Pc e → TokLS t → TokLS (e ++ t)
+
 /-- a numeral token of any form (decimal, hex, …): `5` and the 8 bytes of its value -/
-theorem num_tok (n : Nat) {t : List UInt64} (ht : TokLX t) : TokLX (5 :: LexSpec.le8 n ++ t) :=
-  .num _ (le8_spec n).1 (le8_spec n).2 ht
+theorem num_tok (n : Nat) : Pc (5 :: LexSpec.le8 n) := .num _ (le8_spec n).1 (le8_spec n).2
 
 /-- a trivia step that checks what follows (doc comment, module doc, attribute): it emits nothing -/
 theorem guard_nil {α : Type} {p q : Prop} [Decidable p] [Decidable q] {u : α} {e : List UInt64} {r : α}
@@ -119,50 +138,88 @@ theorem guard_nil {α : Type} {p q : Prop} [Decidable p] [Decidable q] {u : α} 
   · cases h
   · cases h; rfl
 
+/-- the words of a text -/
+theorem text_words : ∀ (f : Nat) {l : List UInt8} {w : List UInt64} {r : List UInt8}, LexSpec.text f l = some (w, r) →
+    ∃ w' : List UInt64, (w = w'.flatMap (fun c => [1, c]) ++ [0]) ∧ (∀ c ∈ w', c.toNat < 256)
+  | 0, _, _, _, h => by simp [LexSpec.text] at h
+  | f + 1, l, w, r, h => by
+    unfold LexSpec.text at h
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · cases h; exact ⟨[], rfl, by simp⟩
+    obtain ⟨⟨b, r1⟩, -, h⟩ := Option.bind_eq_some_iff.1 h
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · cases h
+    obtain ⟨⟨w1, r2⟩, h1, he⟩ := Option.map_eq_some_iff.1 h
+    cases he; obtain ⟨w', rfl, hb⟩ := text_words f h1
+    refine ⟨b.toUInt64 :: w', by simp, fun c hc => ?_⟩
+    rcases List.mem_cons.1 hc with rfl | hc
+    · have := b.toNat_lt; simp; omega
+    · exact hb c hc
+
+theorem ite_35 (p : Prop) [Decidable p] : (if p then (35 : UInt64) else 3) = 3 ∨ (if p then (35 : UInt64) else 3) = 35 := by
+  by_cases h : p <;> simp [h]
+
+/-- the words of a character constant -/
+theorem charNum_words {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec.charNum l = some (e, r)) : Pc e := by
+  unfold LexSpec.charNum at h
+  obtain ⟨⟨b, r1⟩, -, h⟩ := Option.bind_eq_some_iff.1 h
+  rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+  · have hb : ∀ c ∈ ([b.toUInt64, 0, 0, 0, 0, 0, 0, 0] : List UInt64), c.toNat < 256 := by
+      have := b.toNat_lt; simp; omega
+    injection h with h; injection h with h _; subst h
+    exact .ch [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] _ rfl hb (ite_35 _)
+  · cases h
+
 /-- one step of the lexer spec emits whole tokens.  One bullet per branch of `LexSpec.step`, in its order: blank,
 line comment, ASCII arrow, block/doc comment, attribute, operator, numeral (one line per numeral form: `num_tok`), word -/
-theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec.step l = some (e, r))
-    {t : List UInt64} (ht : TokLX t) : TokLX (e ++ t) := by
+theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec.step l = some (e, r)) : Pc e := by
   match l, h with
   | c :: rr, h =>
     simp only [LexSpec.step] at h
     -- blank
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
-    · cases h; exact ht
+    · cases h; exact .nil
     -- line comment
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
-    · cases h; exact ht
+    · cases h; exact .nil
     -- ASCII arrow `->`: the arrow token
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
-    · cases h; exact .kw 17 (by decide) (by decide) (by decide) ht
+    · cases h; exact .kw 17 (by decide) (by decide) (by decide)
     -- block comment, doc comment, module doc
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · obtain ⟨_, -, he⟩ := Option.bind_eq_some_iff.1 h
-      rw [guard_nil he]; exact ht
+      rw [guard_nil he]; exact .nil
     -- attribute
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · obtain ⟨_, -, he⟩ := Option.bind_eq_some_iff.1 h
       rcases if_some he with ⟨-, he⟩ | ⟨-, he⟩
-      · cases he; exact ht
+      · cases he; exact .nil
       · cases he
+    -- a text
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · obtain ⟨⟨w, t⟩, hw, he⟩ := Option.map_eq_some_iff.1 h
+      cases he; obtain ⟨w', rfl, hb⟩ := text_words _ hw; exact .tx w' hb
+    -- a character constant
+    rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · exact charNum_words h
     split at h
     · -- operator
       rename_i s k hf
       cases h
       obtain ⟨a, b, c'⟩ := op_tags _ (List.mem_of_find?_eq_some hf)
       rcases c' with c' | c' | c' | ⟨l, u⟩ | ⟨l, u⟩ | ⟨l, u⟩
-      · exact .kw k a b c' ht
-      · exact .pp k c' ht
-      · exact .op k c' ht
-      · exact .cm k l (.inl u) ht
-      · exact .fn k l u ht
-      · exact .pr k rfl l u ht
+      · exact .kw k a b c'
+      · exact .pp k c'
+      · exact .op k c'
+      · exact .cm k l (.inl u)
+      · exact .fn k l u
+      · exact .pr k l u
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
     · -- numeral: one case per form
       rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
-      · cases h; exact num_tok _ ht
+      · cases h; exact num_tok _
       rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
-      · cases h; exact num_tok _ ht
+      · cases h; exact num_tok _
       · cases h
     rcases if_some h with ⟨hw, h⟩ | ⟨-, h⟩
     · -- word: `open`, scope line, dropped word, keyword, identifier
@@ -170,10 +227,10 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       · cases h
       split at h
       · obtain ⟨⟨n, e'⟩, -, he⟩ := Option.map_eq_some_iff.1 h
-        cases he; exact .sc _ n ht
+        cases he; exact .sc _ n
       rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
       · rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
-        · cases h; exact ht
+        · cases h; exact .nil
         · cases h
       rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
       · cases h
@@ -182,26 +239,27 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       · rename_i k hk
         obtain ⟨a', hm⟩ := lookup_mem _ _ _ hk
         obtain ⟨a, b, c'⟩ := kw_tags _ hm
-        rcases c' with c' | ⟨l, u⟩
-        · exact .kw k a b c' ht
-        · exact .fn k l u ht
+        rcases c' with c' | ⟨l, u⟩ | c'
+        · exact .kw k a b c'
+        · exact .fn k l u
+        · exact .wd k c'
       · rename_i hk
         have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
-        have := TokLB.id (p := true) (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ⟨fun b hb => by
+        have := Pc.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ⟨fun b hb => by
           obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb; have := a.toNat_lt; simp; omega, fun hq => by
           obtain ⟨p, h1, h2⟩ := List.mem_map.1 hq
           have h3 : p = (c :: rr).takeWhile LexSpec.isW := by
             refine List.map_inj_right (f := UInt8.toUInt64) (fun a b h => ?_) |>.1 h2
             apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat h; simpa using this
           rw [← h3] at hk
-          exact (by decide : ∀ p ∈ ParSpec.preW, LexSpec.kwTable.lookup p ≠ none) p h1 hk⟩ ht
+          exact (by decide : ∀ p ∈ ParSpec.preW, LexSpec.kwTable.lookup p ≠ none) p h1 hk⟩
         simpa [List.flatMap_map, List.append_assoc] using this
     · cases h
 
-theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts) : TokLX ts := by
+theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts) : TokLS ts := by
   induction h with
   | nil => exact .nil
-  | cons hs _ ih => exact step_tok hs ih
+  | cons hs _ ih => exact .cons (step_tok hs) ih
 
 /-- the condition tokens but `>` (60), the `fun` tokens and the propositional tokens are not parser tokens -/
 theorem cm_ok (t : UInt64) (l : 61 ≤ t) : okTag t.toNat = false := by
@@ -215,13 +273,13 @@ theorem cmM_ok (t : UInt64) (l : 61 ≤ t) : okTagM t.toNat = false := by
   simp [okTagM, h, h21]
 
 theorem lexesS_tokWF {n : Nat} {s : List Nat} {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesS n s x ts) :
-    TokLX ts := by
+    TokLS ts := by
   induction h with
   | nil => exact .nil
-  | site _ _ ih => exact .kw 13 (by decide) (by decide) (by decide) ih
-  | cons _ hs _ ih => exact step_tok hs ih
+  | site _ _ ih => exact .cons (e := [13]) (.kw 13 (by decide) (by decide) (by decide)) ih
+  | cons _ hs _ ih => exact .cons (step_tok hs) ih
 
-theorem lexesN_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesN x ts) : TokLX ts := by
+theorem lexesN_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesN x ts) : TokLS ts := by
   obtain ⟨t0, h0, h1⟩ := h
   split at h1
   · exact h1 ▸ lexes_tokWF h0
@@ -316,5 +374,84 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
 theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLX ts) (h : tokens ts = some toks) : TokL ts toks := by
   obtain ⟨toks', h'⟩ := tokLX_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)
   have := tokens_of h'.toM; rw [h] at this; cases this; exact h'
+
+/-- words of the lexer that decode hold no text: whole tokens -/
+theorem tokLS_LX {ts : List UInt64} (ht : TokLS ts) :
+    ∀ f acc res, ts.length ≤ f → detokA f (ts.map UInt64.toNat) acc = some res → TokLX ts := by
+  induction ht with
+  | nil => intro _ _ _ _ _; exact .nil
+  | @cons e r hp _ ih =>
+    -- a token of one word
+    have one : ∀ (t : UInt64), t ≠ 5 → t ≠ 14 → ∀ f acc res, (t :: r).length ≤ f → detokA f ((t :: r).map UInt64.toNat) acc = some res → okTagM t.toNat = true ∧ TokLX r := by
+      intro t h5 h14 f acc res hf h
+      obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+      have a5 : t.toNat ≠ 5 := toNat_ne (by decide) h5
+      have a14 : t.toNat ≠ 14 := toNat_ne (by decide) h14
+      simp only [List.map_cons, detokA, a5, a14, ite_false] at h
+      cases hk : okTagM t.toNat
+      · rw [hk] at h; simp at h
+      · rw [hk, ite_eq_left rfl] at h; exact ⟨rfl, ih f _ _ (by simp at hf; omega) h⟩
+    intro f acc res hf h
+    cases hp with
+    | nil => exact ih f acc res hf h
+    | kw t h5 h14 hk => exact .kw t h5 h14 hk (one t h5 h14 f acc res hf h).2
+    | num bs h8 hb =>
+      simp only [List.length_cons, List.length_append, h8] at hf
+      obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
+      have e1 : (bs.map UInt64.toNat ++ r.map UInt64.toNat).drop 8 = r.map UInt64.toNat := List.drop_left' (by simp [h8])
+      simp only [List.map_cons, List.map_append, List.cons_append, detokA, show ((5 : UInt64).toNat = 5) from rfl, ite_true,
+        List.length_append, List.length_map, h8, show 8 ≤ 8 + r.length by omega, e1] at h
+      exact .num bs h8 hb (ih f _ _ (by omega) h)
+    | id nm hne hb =>
+      simp only [List.length_cons, List.length_append, flat2_len', List.length_nil] at hf
+      obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
+      simp only [List.map_cons, List.map_append, List.cons_append, List.append_assoc, List.nil_append, List.map_nil, detokA, show ((14 : UInt64).toNat = 14) from rfl,
+        show ((0 : UInt64).toNat = 0) from rfl, ite_true, show ¬ (14 = 5) by decide, ite_false, idn_flat, Option.bind_some] at h
+      have := TokLB.id (p := true) nm hne hb (ih f _ _ (by omega) h)
+      simpa [List.append_assoc] using this
+    | sc o n =>
+      obtain ⟨k, r', he, h5, h14, hok⟩ := sc_head o n r
+      rw [he] at h hf
+      obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+      have a5 : k.toNat ≠ 5 := toNat_ne (by decide) h5
+      have a14 : k.toNat ≠ 14 := toNat_ne (by decide) h14
+      simp [detokA, a5, a14, hok] at h
+    | pp t hk => exact .pp t hk (one t (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) f acc res hf h).2
+    | op t hk => exact .op t hk (one t (by rcases hk with rfl | rfl | rfl | rfl <;> decide) (by rcases hk with rfl | rfl | rfl | rfl <;> decide) f acc res hf h).2
+    | cm t l u => exact .cm t l u (one t (by rintro rfl; revert l; decide) (by rintro rfl; revert l; decide) f acc res hf h).2
+    | fn t l u => exact .fn t l u (one t (by rintro rfl; revert l; decide) (by rintro rfl; revert l; decide) f acc res hf h).2
+    | pr t l u => exact .pr t rfl l u (one t (by rintro rfl; revert l; decide) (by rintro rfl; revert l; decide) f acc res hf h).2
+    | tx w hb =>
+      obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+      simp only [List.cons_append, List.map_cons, detokA, show (88 : UInt64).toNat = 88 from rfl, show ¬ (88 = 5) by decide, show ¬ (88 = 14) by decide,
+        show okTagM 88 = false by decide, ite_false, Bool.false_eq_true] at h
+      cases h
+    | wd t hk =>
+      have := (one t (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) f acc res hf h).1
+      rcases hk with rfl | rfl <;> exact absurd this (by decide)
+    | ch bs k h8 hb hk =>
+      simp only [List.length_cons, List.length_append, h8, List.length_nil] at hf
+      obtain ⟨f, rfl⟩ : ∃ f', f = f' + 5 := ⟨f - 5, by omega⟩
+      have e1 : ∀ l : List Nat, (bs.map UInt64.toNat ++ l).drop 8 = l := fun l => List.drop_left' (by simp [h8])
+      have hk' : k.toNat = 3 ∨ k.toNat = 35 := by rcases hk with rfl | rfl <;> decide
+      have t6 : okTagM 6 = true := by decide
+      have t8 : okTagM 8 = true := by decide
+      have t7 : okTagM 7 = true := by decide
+      have tk : okTagM k.toNat = true := by rcases hk' with e | e <;> rw [e] <;> decide
+      have k5 : k.toNat ≠ 5 := by omega
+      have k14 : k.toNat ≠ 14 := by omega
+      simp only [List.map_cons, List.map_append, List.cons_append, List.append_assoc, List.nil_append, List.map_nil, detokA, show ((5 : UInt64).toNat = 5) from rfl,
+        show ((6 : UInt64).toNat = 6) from rfl, show ((7 : UInt64).toNat = 7) from rfl, show ((8 : UInt64).toNat = 8) from rfl, show ¬ (6 = 5) by decide, show ¬ (6 = 14) by decide,
+        show ¬ (8 = 5) by decide, show ¬ (8 = 14) by decide, show ¬ (7 = 5) by decide, show ¬ (7 = 14) by decide, t6, t7, t8, tk, k5, k14, ite_true, ite_false,
+        List.length_append, List.length_cons, List.length_map, h8, show 8 ≤ 8 + (r.length + 1 + 1 + 1) by omega, e1] at h
+      have hr := ih f _ _ (by omega) h
+      have kd : dsTag k.toNat = true := by rcases hk' with e | e <;> rw [e] <;> decide
+      have a := TokLB.kw 6 (by decide) (by decide) (by decide) (.num bs h8 hb (.kw 8 (by decide) (by decide) (by decide) (.kw k (by rintro rfl; exact k5 rfl) (by rintro rfl; exact k14 rfl) kd
+        (.kw 7 (by decide) (by decide) (by decide) hr))))
+      simpa [List.append_assoc] using a
+
+/-- words of the lexer that decode are those tokens -/
+theorem tokL_of_tokensS {ts : List UInt64} {toks : List Tok} (ht : TokLS ts) (h : tokens ts = some toks) : TokL ts toks :=
+  tokL_of_tokens (tokLS_LX ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)) h
 
 end NanoMain

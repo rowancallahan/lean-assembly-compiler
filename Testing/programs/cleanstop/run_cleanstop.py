@@ -13,7 +13,7 @@ V = os.path.join(HERE, '..', '..', 'nano', 'v2self')
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 CAP, BIG = 1 << 21, 256 << 20
-GRP = 16777440   # measured with the compiler of b05e1272, which checked every word
+GRP = 16777448   # 16777440 measured with the compiler of b05e1272, which checked every word; + 8 since compiled programs free memory: the start code (Nano/Codegen/Gen.lean) saves 3 words, not 2, the third is the head of the free blocks
 
 
 def tool(*names):

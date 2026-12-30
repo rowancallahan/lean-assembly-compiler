@@ -240,6 +240,14 @@ def l26 (x : List UInt8) (i c : UInt64) : UInt64 :=
     (if rd x (i + 1) == 159 then (if rd x (i + 2) == 168 then 3 else if rd x (i + 2) == 169 then 7 else 0) else 0)
   else 0
 
+-- the end of a text or a character constant, from after its opening quote q
+def l33 : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, i, q => i
+  | n + 1, x, i, q => if i < len x then (if rd x i == 92 then l33 n x (i + 2) q else if rd x i == q then i + 1 else l33 n x (i + 1) q) else i
+
+-- 1: a quote
+def l34 (c : UInt64) : UInt64 := if c == 34 then 1 else if c == 39 then 1 else 0
+
 -- the scan from byte i; o: the offsets of the NL body starts so far; the result: o, then the verdict
 def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
   | 0, x, o, i, h => bpush o (if i < len x then 0 else bget h 7)
@@ -289,6 +297,10 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
           let j := s12 (len' x) x (i + 2) 93;
           l9 n x o (j + 1) (l14 h (k + (j + 1 - i)))
         else l9 n x o (i + 1) (l16 h 0 (k + 1))
+      else if l34 c == 1 then
+        let j := l33 (len' x) x (i + 1) c;
+        let r := l21 h 0 (l8 (len' x) h 2 (bget h 6) (bget h 8));
+        l9 n x (l24 o r i) j (l13 (l23 h r) 1 1 (k + (j - i)))
       else if 0 < l26 x i c then
         let w := l26 x i c;
         let d := bget h 6;
@@ -340,6 +352,7 @@ def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
       if m == 1 then (if k == 0 then l27 n t (i + 1) 0 a b else l27 n t (i + 2) 1 a b)
       else if k == 5 then l27 n t (i + 9) 0 a b
       else if k == 14 then l27 n t (i + 1) 1 a b
+      else if k == 88 then l27 n t (i + 1) 1 a b
       else if k == 2 then l27 n t (i + 1) 0 (a + 1) b
       else if k == 13 then l27 n t (i + 1) 0 a (b + 1)
       else l27 n t (i + 1) 0 a b

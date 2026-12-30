@@ -22,6 +22,7 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
+* Q: a text `".."` and a character constant `'a'` are one token that can be an argument and that an argument can follow; it stands on one line.
 * D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.  A `.` that does not touch the token
   before it starts a constructor `.red`: it touches a word after it and is an argument (R1); it does not touch a word before it
   (`else.red` is one name in Lean).  After a token that an argument can follow
@@ -59,6 +60,12 @@ def wordEnd : Nat → List UInt8 → Nat → Nat
 def findB : Nat → List UInt8 → Nat → Nat → Nat
   | 0, _, i, _ => i
   | f + 1, x, i, b => if i < x.length then (if byte x i == b then i else findB f x (i + 1) b) else i
+
+/-- the end of a text or a character constant, from after its opening quote `q`: after the closing one.  A `\` takes the next byte with it (`LexSpec.chr`; the lexer
+checks what stands between) -/
+def quo : Nat → List UInt8 → Nat → Nat → Nat
+  | 0, _, i, _ => i
+  | f + 1, x, i, q => if i < x.length then (if byte x i == 92 then quo f x (i + 2) q else if byte x i == q then i + 1 else quo f x (i + 1) q) else i
 
 /-- a block comment's body at nesting `d` (from after its opener): the position after its closer, the column there,
 and whether a newline was crossed (`nl`, kept if already set) -/
@@ -347,6 +354,10 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           let j := findB x.length x (i + 2) 93
           go f x (j + 1) (hdrTok s (s.col + (j + 1 - i)))
         else go f x (i + 1) (opTok s 0 (s.col + 1))
+      else if c == 34 || c == 39 then
+        -- a text or a character constant: a token that can be an argument
+        let j := quo x.length x (i + 1) c
+        con (nlR s false).isSome i (go f x j (tok (nl s false) true true (s.col + (j - i))))
       else if openW x i != 0 then
         con (nlR s false).isSome i
           (go f x (i + openW x i) { tok (nl s false) true false (s.col + 1) with

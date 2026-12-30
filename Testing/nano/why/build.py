@@ -49,12 +49,15 @@ l = re.sub(r"\bl9\b", "e8", l)
 s = loop("s9")
 def word(a):
     if a == "o": return a
+    if a == "o1": return "(bpush o p)"   # a constant text is one word
+    if a.startswith("(q0 (q0 (q0 (s8 "): return "(bpush " * 5 + "o" + " p)" * 5   # a character: the five words `( 97 : UInt64 )`
     two = "(q0 (q0 o m) 14)" in a
     assert a.count("q0") == (2 if two else 1), a
     return "(bpush (bpush o p) p)" if two else "(bpush o p)"
 s = calls(s, "s9", 3, word)
 s = swap(s, "if j + 1 == bsize w then o else bnew", "if j + 1 == bsize w then bpush (bpush o p) 1 else bnew", 1)
 s = re.sub(r"\bbnew\b", "(bpush (bpush o p) 0)", s)
+s = swap(s, "s92 (len' x) x (p + 1) (q0 o 88)", "s92 (len' x) x (p + 1) bnew", 1)
 s = re.sub(r"\bs9\b", "e9", s)
 
 # the code generator's driver g42: 1 where it writes code, 0 where it gives nothing

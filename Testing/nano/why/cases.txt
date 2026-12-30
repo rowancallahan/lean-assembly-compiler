@@ -52,7 +52,7 @@ def g (a : UInt64) : UInt64 := a
 def m (x : List UInt8) : List UInt8 := put [] (g 1 2)
 === accepted
 def m (x : List UInt8) : List UInt8 := put [] (rd x 0%3)
-=== line 2: text in quotes is not supported
+=== accepted
 def m (x : List UInt8) : List UInt8 := 
   let s := "abc";
   put [] 1
@@ -173,6 +173,91 @@ def g (o : Bytes) : Bytes :=
   f o
 def m (x : List UInt8) : List UInt8 := g []
 === accepted
+def m (x : List UInt8) : List UInt8 := puts [] "a"
+=== accepted
+def f (s : String) (a : UInt64) : String := if a == 1 then s else "no"
+def m (x : List UInt8) : List UInt8 := puts (put [] 'a'.val.toUInt64) (f "yes" (rd x 0))
+=== line 2: this text has no end on its line, or a character that nano does not take: it takes ASCII, and with a backslash only \, ", ', n, t, r and x01 to x7f
+def f (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := puts [] "a
+=== line 1: this text has no end on its line, or a character that nano does not take: it takes ASCII, and with a backslash only \, ", ', n, t, r and x01 to x7f
+def m (x : List UInt8) : List UInt8 := puts [] "é"
+=== line 1: this text has no end on its line, or a character that nano does not take: it takes ASCII, and with a backslash only \, ", ', n, t, r and x01 to x7f
+def m (x : List UInt8) : List UInt8 := puts [] "a\0"
+=== line 2: a character can only be written as `'a'.val.toUInt64` or `'a'.toNat`, with an ASCII character
+def f (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := put [] 'a'
+=== line 64: this is the 63rd constant text: a program can have at most 62
+-- one text in each line
+def f0 (o : Bytes) : List UInt8 := puts o "0"
+def f1 (o : Bytes) : List UInt8 := puts o "1"
+def f2 (o : Bytes) : List UInt8 := puts o "2"
+def f3 (o : Bytes) : List UInt8 := puts o "3"
+def f4 (o : Bytes) : List UInt8 := puts o "4"
+def f5 (o : Bytes) : List UInt8 := puts o "5"
+def f6 (o : Bytes) : List UInt8 := puts o "6"
+def f7 (o : Bytes) : List UInt8 := puts o "7"
+def f8 (o : Bytes) : List UInt8 := puts o "8"
+def f9 (o : Bytes) : List UInt8 := puts o "9"
+def f10 (o : Bytes) : List UInt8 := puts o "10"
+def f11 (o : Bytes) : List UInt8 := puts o "11"
+def f12 (o : Bytes) : List UInt8 := puts o "12"
+def f13 (o : Bytes) : List UInt8 := puts o "13"
+def f14 (o : Bytes) : List UInt8 := puts o "14"
+def f15 (o : Bytes) : List UInt8 := puts o "15"
+def f16 (o : Bytes) : List UInt8 := puts o "16"
+def f17 (o : Bytes) : List UInt8 := puts o "17"
+def f18 (o : Bytes) : List UInt8 := puts o "18"
+def f19 (o : Bytes) : List UInt8 := puts o "19"
+def f20 (o : Bytes) : List UInt8 := puts o "20"
+def f21 (o : Bytes) : List UInt8 := puts o "21"
+def f22 (o : Bytes) : List UInt8 := puts o "22"
+def f23 (o : Bytes) : List UInt8 := puts o "23"
+def f24 (o : Bytes) : List UInt8 := puts o "24"
+def f25 (o : Bytes) : List UInt8 := puts o "25"
+def f26 (o : Bytes) : List UInt8 := puts o "26"
+def f27 (o : Bytes) : List UInt8 := puts o "27"
+def f28 (o : Bytes) : List UInt8 := puts o "28"
+def f29 (o : Bytes) : List UInt8 := puts o "29"
+def f30 (o : Bytes) : List UInt8 := puts o "30"
+def f31 (o : Bytes) : List UInt8 := puts o "31"
+def f32 (o : Bytes) : List UInt8 := puts o "32"
+def f33 (o : Bytes) : List UInt8 := puts o "33"
+def f34 (o : Bytes) : List UInt8 := puts o "34"
+def f35 (o : Bytes) : List UInt8 := puts o "35"
+def f36 (o : Bytes) : List UInt8 := puts o "36"
+def f37 (o : Bytes) : List UInt8 := puts o "37"
+def f38 (o : Bytes) : List UInt8 := puts o "38"
+def f39 (o : Bytes) : List UInt8 := puts o "39"
+def f40 (o : Bytes) : List UInt8 := puts o "40"
+def f41 (o : Bytes) : List UInt8 := puts o "41"
+def f42 (o : Bytes) : List UInt8 := puts o "42"
+def f43 (o : Bytes) : List UInt8 := puts o "43"
+def f44 (o : Bytes) : List UInt8 := puts o "44"
+def f45 (o : Bytes) : List UInt8 := puts o "45"
+def f46 (o : Bytes) : List UInt8 := puts o "46"
+def f47 (o : Bytes) : List UInt8 := puts o "47"
+def f48 (o : Bytes) : List UInt8 := puts o "48"
+def f49 (o : Bytes) : List UInt8 := puts o "49"
+def f50 (o : Bytes) : List UInt8 := puts o "50"
+def f51 (o : Bytes) : List UInt8 := puts o "51"
+def f52 (o : Bytes) : List UInt8 := puts o "52"
+def f53 (o : Bytes) : List UInt8 := puts o "53"
+def f54 (o : Bytes) : List UInt8 := puts o "54"
+def f55 (o : Bytes) : List UInt8 := puts o "55"
+def f56 (o : Bytes) : List UInt8 := puts o "56"
+def f57 (o : Bytes) : List UInt8 := puts o "57"
+def f58 (o : Bytes) : List UInt8 := puts o "58"
+def f59 (o : Bytes) : List UInt8 := puts o "59"
+def f60 (o : Bytes) : List UInt8 := puts o "60"
+def f61 (o : Bytes) : List UInt8 := puts o "61"
+def f62 (o : Bytes) : List UInt8 := puts o "62"
+def m (x : List UInt8) : List UInt8 := f0 []
+=== line 3: `y` is not known here
+def f (o : Bytes) : List UInt8 := puts o "a b c"
+def g (o : Bytes) : List UInt8 := puts (puts o "d") "e"
+def h (a : UInt64) : UInt64 := a + y
+def m (x : List UInt8) : List UInt8 := puts (g []) "f"
 def s : List UInt8 → UInt64
   | [] => 0
   | b :: t => b.toUInt64 + s t

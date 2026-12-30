@@ -3551,6 +3551,20 @@ theorem t20_sound (t : Buf) (ht : t.length < 16777216) (h : t20 t ≠ []) : ds0 
   · rw [ite_eq_right hm, hdup]; simp only [Bool.not_true, Bool.false_eq_true, ite_false, ite_false]; rw [g1]; simp [hO', hko]
 
 
+/-- `t392` is `first` -/
+theorem t392_ok (t : Buf) (i : UInt64) (h : t392 (bget t i) ≠ 0) (hi : i.toNat ≤ t.length) : first (t.drop i.toNat) = true := by
+  have e : ∀ k : UInt64, t392 k ≠ 0 → k ≠ 0 ∧ (k == 1 || k == 105 || k == 107 || (decide (48 ≤ k) && decide (k ≤ 51))) = true := by
+    intro k hk; refine ⟨by rintro rfl; exact hk (by decide), ?_⟩; revert hk
+    unfold t392; simp only [beq_iff_eq, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+    split
+    · rename_i h; intro _; right; rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; have := UInt64.lt_iff_toNat_lt.1 h; rw [UInt64.toNat_sub] at this; have := k.toNat_lt; simp at *; omega
+    · (repeat' split) <;> simp_all
+  obtain ⟨h0, h1⟩ := e _ h
+  rw [BufL.bget_eq_getD] at h0 h1
+  by_cases l : i.toNat < t.length
+  · rw [drop_cons' l]; exact h1
+  · exact absurd (getD_none (by omega)) h0
+
 /-! ### the scope frame: t19 (any marker?), t17 (names equal), t18 (stack entry), t16 (copy between the markers) -/
 
 theorem t19_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →

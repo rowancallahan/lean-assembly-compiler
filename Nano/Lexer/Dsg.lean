@@ -1419,6 +1419,8 @@ def t346 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
       if bget t (i + 1) == 15 then t346 n t (i + 2) y else (i + 1, y)
     else (0, z)
 
+-- 1: a word that starts a declaration or a scope line (`DsSpec.first`)
+def t392 (k : UInt64) : UInt64 := if k - 48 < 4 then 1 else if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
 -- the enum whose name is at e: the position after it (0: reject), its text after o; d: `deriving` on constructors with fields
 def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
   let a := t0 t e;
@@ -1428,7 +1430,7 @@ def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
     let (y, r0) := t326 16777216 t b bnew;
     let (j, z) := if bget t y == 116 then t346 16777216 t (y + 1) 106 else (y, k0 + 106);
     let d := if bget t y == 116 then if bsize r0 < 16777216 then t333 16777216 r0 0 5 7 else 1 else 0;
-    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else bget t j) == 14 then (0, o)
+    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else if j < bsize t then (if t392 (bget t j) == 1 then 0 else 14) else k0) == 14 then (0, o)
     else
       let (y1, r) := t326 16777216 t b (t26 (t6 16777216 t e a (t26 o 107)) z);
       (j, r)

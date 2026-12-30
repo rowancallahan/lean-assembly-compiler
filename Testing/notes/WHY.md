@@ -26,7 +26,7 @@ Memory: `bget (bpush bnew a) 0` frees all that `a` used, so any number of runs f
 | refused by | the text says | met by |
 |---|---|---|
 | lexer | `size%8` / `a!=b` needs spaces: a word may not stand directly before `!`, one of 4 or more letters without a digit not before `%` | accept_lost, wordtok |
-| | nano does not know this sign; text and characters (`"..."`, `'a'`) are not supported | cli |
+| | nano does not know this sign; a text or a character in a form that nano does not take (`TEXTS.md`); the 63rd constant text | cli |
 | | this word is one of Lean's own and cannot be a name | gpl-os (`none`) |
 | | a number of 2^64 or more; a comment without end | |
 | layout | the line starts too far left / the parts of this `match`, `if` or `let` are not below each other | |

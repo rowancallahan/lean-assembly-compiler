@@ -21,7 +21,7 @@ RULES = {  # name: (file, old, new).  `anytype` and `onerow` write the type code
  "deadbuf": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 36 then ctrW 0 else"),
  "percent": ("Lex2Spec", " || (rest.head? == some 37 && pctW w) then none", " then none"), "four": ("Lex2Spec", "decide (3 < w.length) && !w.any isD", "decide (4 < w.length) && !w.any isD"),   # `value_of%b` is `value_of`, `%`, `b`: ../v2self/fuzz/wordtok.py must find it
  "funany": ("FunSpec", "def isFun (k : UInt64) : Bool := k == 72 || k == 73", "def isFun (k : UInt64) : Bool := decide (71 < k)"),   # any word above 71 stands for `fun`
- "start": ("DsSpec", "if first ts then PropSpec.props ts else none", "PropSpec.props ts"),   # `x y def g ..`: x and y become constructors of `Bool`
+ "start": ("DsSpec", "if StrSpec.start ts then StrSpec.strs ts else none", "StrSpec.strs ts"),   # `x y def g ..`: x and y become constructors of `Bool`
  "ltneg": ("Lex2Spec", "else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with", "else match opTable.find? (fun e => e.1 != [60, 45] && e.1.isPrefixOf (c :: r)) with"),   # `a<-b` is `a < -b`
  "colneq": ("Lex2Spec", "([58, 61, 126], 85), ", ""),   # `:=~~~a` is `:= ~~~a`
  "zeros": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 ∨ w = 36 ∨ w = 37 then ctrW 0 else")}   # the rule before 2026-12-29: a `UInt64` 0 for every field; ../deadarm/deadarm.py must find it
@@ -32,12 +32,7 @@ CODE = {"dead": ("Typ", "if w == 35 then t26 (t26 (t314 0 (t219 47 1 o)) 7) 7", 
 # NO TEST HERE SHOWS THAT THE RULE IS NEEDED FOR THEM.  It is kept because the design decides it for all types alike.  The programs, by their scrutinee:
 SCRUT = ("TypSpec", "¬ (m = 2 ∧ isM ss s.c = true)", "¬ (m = 2 ∧ isE ss s.c = true)")
 MORE = ["match (if a < b then S.circle (b + 1) else S.dot) with", "match (if a < b then S.circle 3 else S.rect 1 (b + 1)) with"]
-def build(n, exe, src, f, a, b):
-    """a copy of nano with one change, and `exe` built from it"""
-    D = f"{O}/plant_{n}"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D + "/pkg"); subprocess.run(["cp", "-r", R + "/Nano", R + "/Spec", D], check=True); subprocess.run(["cp", "-r", f"{O}/{exe}/.lake", R + "/lean-toolchain", D + "/pkg"], check=True)
-    p = f"{D}/Nano/Lexer/{f}.lean"; t = open(p).read(); assert t.count(a) == 1, (n, t.count(a), "the planted mistake no longer fits"); open(p, "w").write(t.replace(a, b))
-    t = open(f"{O}/{exe}/lakefile.toml").read(); assert f'srcDir = "{R}"' in t; open(D + "/pkg/lakefile.toml", "w").write(t.replace(f'srcDir = "{R}"', f'srcDir = "{D}"'))
-    r = subprocess.run(["lake", "build", exe], cwd=D + "/pkg", capture_output=True, text=True); assert r.returncode == 0, (n, r.stdout[-1500:]); return D, f"{D}/pkg/.lake/build/bin/{exe}"
+def build(n, exe, src, f, a, b): return both.plant(O, src, n, exe, f, a, b)
 def rules(n):
     D, ck = build(n, "check", R, *RULES[n])
     if n == "zeros":   # only Lean's verdict on arms that never run can show it

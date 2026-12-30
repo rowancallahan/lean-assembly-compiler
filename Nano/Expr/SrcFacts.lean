@@ -62,6 +62,8 @@ theorem len : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
 set_option maxRecDepth 200000 in
 /-- C's own text does not use `Bytes` -/
 theorem noByt : BytSpec.has (SrcGen.W0.length + 1) SrcGen.W0 = false := by decide +kernel
+theorem start : StrSpec.start SrcGen.W0 = true := by decide +kernel
+theorem noTxt : StrSpec.has (SrcGen.W0.length + 1) SrcGen.W0 = false := by decide +kernel
 set_option maxRecDepth 200000 in
 /-- C's own text has only plain conditions (`<`, `==`) and no condition token -/
 theorem noRw : DsSpec.noRw (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel

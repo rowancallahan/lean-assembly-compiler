@@ -10,24 +10,56 @@ open NanoMain ParSpec
 
 theorem ok_48 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 48) :
     Spec48 inp (defMean inp κC ms PC.d48) := by
-  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a2 : UInt64) (a3 : Buf) (a4 : Buf) (a5 : UInt64),
-      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z48 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s48 e) n ([.w w0, .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0))) (enc (C.s9 n inp a2 a3 a4 a5)) := by
+  intro a1 a2
+  refine defMean_den (C.s91 inp a1 a2) PC.b48 ([.w a1, .w a2] ++ List.replicate 5 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b48
+  den_unfold
+  den
+
+theorem ok_49 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 49) :
+    Spec49 inp (defMean inp κC ms PC.d49) := by
+  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a2 : UInt64) (a3 : Buf),
+      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z49 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s49 e) n ([.w w0, .w a2, .b a3] ++ List.replicate 1 (.w 0))) (enc (C.s92 n inp a2 a3)) := by
     intro n
     induction n with
-    | zero => intro _ w0 a2 a3 a4 a5; rw [C.s9.eq_def]; den_match 0; unfold PC.z48; exact loop_zero (by den)
+    | zero => intro _ w0 a2 a3; rw [C.s92.eq_def]; den_match 0; unfold PC.z49; exact loop_zero (by den)
     | succ n ih =>
-      intro hn w0 a2 a3 a4 a5
-      rw [C.s9.eq_def]
+      intro hn w0 a2 a3
+      rw [C.s92.eq_def]
       den_match 1
-      refine loop_succ (env1 := [.w (UInt64.ofNat n), .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0)) rfl ?_
-      have hc : ∀ (a2' : UInt64) (a3' : Buf) (a4' : Buf) (a5' : UInt64) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a2', a3', a4', a5') →
-          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z48 e) PC.s48 n ([.w (UInt64.ofNat n), .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0))) (.cont e) env (C.s9 n inp a2' a3' a4' a5') :=
-        fun a2' a3' a4' a5' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a2' a3' a4' a5'⟩
-      unfold PC.s48
+      refine loop_succ (env1 := [.w (UInt64.ofNat n), .w a2, .b a3] ++ List.replicate 1 (.w 0)) rfl ?_
+      have hc : ∀ (a2' : UInt64) (a3' : Buf) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a2', a3') →
+          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z49 e) PC.s49 n ([.w (UInt64.ofNat n), .w a2, .b a3] ++ List.replicate 1 (.w 0))) (.cont e) env (C.s92 n inp a2' a3') :=
+        fun a2' a3' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a2' a3'⟩
+      unfold PC.s49
       den [hc]
-  intro a0 a2 a3 a4 a5 hn
-  refine defMean_loop (C.s9 a0 inp a2 a3 a4 a5) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
-  have h := L a0 hn (UInt64.ofNat a0) a2 a3 a4 a5
+  intro a0 a2 a3 hn
+  refine defMean_loop (C.s92 a0 inp a2 a3) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
+  have h := L a0 hn (UInt64.ofNat a0) a2 a3
   rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
+
+theorem ok_50 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 50) :
+    Spec50 inp (defMean inp κC ms PC.d50) := by
+  intro a1
+  refine defMean_den (C.s93 inp a1) PC.b50 ([.w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b50
+  den_unfold
+  den
+
+theorem ok_51 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 51) :
+    Spec51 inp (defMean inp κC ms PC.d51) := by
+  intro a1
+  refine defMean_den (C.s94 inp a1) PC.b51 ([.w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b51
+  den_unfold
+  den
+
+theorem ok_52 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 52) :
+    Spec52 inp (defMean inp κC ms PC.d52) := by
+  intro a1
+  refine defMean_den (C.s95 inp a1) PC.b52 ([.w a1] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b52
+  den_unfold
+  den
 
 end Cert

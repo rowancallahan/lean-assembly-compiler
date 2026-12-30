@@ -150,7 +150,7 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
       else if a = [107] then (splitTok r).bind fun (n, r1) =>
         (bars (r.length + 1) (if r1.head? = some 106 then r1.tail else r1)).bind fun (w', r2) =>
         (derive r2).bind fun (z, r3) =>
-        if n.head? = some 14 ∧ r3.head? ≠ some 14 ∧ ¬ drops r2 w' then (go f r3 false false).map ([107] ++ n ++ [z] ++ w' ++ ·) else none
+        if n.head? = some 14 ∧ (r3 = [] ∨ DsSpec.first r3 = true) ∧ ¬ drops r2 w' then (go f r3 false false).map ([107] ++ n ++ [z] ++ w' ++ ·) else none
       else if a = [55] ∨ a = [108] then (go f r true false).map ([14, 1, 46] ++ ·)
       else if (a = [3] ∨ a = [7]) ∧ r.head? = some 55 then (go f r.tail false false).map (a ++ [55] ++ ·)
       else if r.head? = some 55 ∧ (a.head? = some 5 ∨ a = [31] ∨ a = [101] ∨ a = [103] ∨ 111 ≤ a.headD 0) then none
