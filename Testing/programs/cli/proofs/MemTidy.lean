@@ -26,6 +26,30 @@ theorem VarR.cases {z h P k a b x} (V : VarR z h P k a b x) : (k < 3 ∧ ∀ h' 
     | num => obtain ⟨rfl, V⟩ := V; exact .inl ⟨by decide, fun _ _ _ _ e => .inr ⟨rfl, e ▸ V⟩⟩
     | str w => obtain ⟨rfl, V, l⟩ := V; exact .inr ⟨by decide, w, V, l, fun _ _ _ _ s q => .inr ⟨rfl, s, q⟩⟩
     | field w => obtain ⟨rfl, V, l⟩ := V; exact .inr ⟨by decide, w, V, l, fun _ _ _ _ s q => .inr ⟨rfl, s, q⟩⟩
+/-- what can be moved: numbers below 3 say that there is no text; else a and b are the ends of one -/
+def Moves (W : Buf → (UInt64 → UInt64 → Prop) → UInt64 → UInt64 → UInt64 → α → Prop) : Prop :=
+  ∀ h P k a b x, W h P k a b x → (k < 3 ∧ ∀ h' Q a' b', a' = a → W h' Q k a' b' x) ∨ (¬ k < 3 ∧ ∃ w, Str h a b w ∧ P a b ∧ ∀ h' (Q : UInt64 → UInt64 → Prop) a' b', Str h' a' b' w → Q a' b' → W h' Q k a' b' x)
+theorem Moves.mono {W : Buf → (UInt64 → UInt64 → Prop) → UInt64 → UInt64 → UInt64 → α → Prop} (M : Moves W) {h h' : Buf} {P Q : UInt64 → UInt64 → Prop} {k a b x} (V : W h P k a b x) (q : ∀ w, Str h a b w → P a b → Str h' a b w ∧ Q a b) : W h' Q k a b x := by
+  rcases M _ _ _ _ _ _ V with ⟨_, g⟩ | ⟨_, w, g1, g2, g3⟩
+  · exact g _ _ _ _ rfl
+  · obtain ⟨a1, a2⟩ := q w g1 g2; exact g3 _ _ _ _ a1 a2
+/-- three numbers in v: a variable, the value of an element, or a tag with the text behind it -/
+inductive Item where
+  | var (k : UInt64) (x : Val)
+  | val (x : Val)
+  | tag (t : UInt64) (w : Bytes)
+def ItemR (h : Buf) (P : UInt64 → UInt64 → Prop) (k a b : UInt64) : Item → Prop
+  | .var k' x => k = k' ∧ VarR True h P k a b x
+  | .val x => VarR False h P k a b x
+  | .tag t w => k = t ∧ ¬ t < 3 ∧ Str h a b w ∧ P a b
+theorem item_moves : Moves ItemR := by
+  intro h P k a b x V
+  cases x with
+  | var k' x =>
+    obtain ⟨rfl, V⟩ := V
+    exact V.cases.imp (fun ⟨h1, h2⟩ => ⟨h1, fun _ _ _ _ e => ⟨rfl, h2 _ _ _ _ e⟩⟩) fun ⟨h1, w, h2, h3, h4⟩ => ⟨h1, w, h2, h3, fun _ _ _ _ a b => ⟨rfl, h4 _ _ _ _ a b⟩⟩
+  | val x => exact VarR.cases V
+  | tag t w => obtain ⟨rfl, h1, h2, h3⟩ := V; exact .inr ⟨h1, w, h2, h3, fun _ _ _ _ a b => ⟨rfl, h1, a, b⟩⟩
 /-- constants end at u; the old half is lo .. p, the new one P .. e -/
 def OldP (u lo p : Nat) (a b : UInt64) : Prop := b.toNat ≤ u ∨ lo ≤ a.toNat ∧ b.toNat ≤ p
 /-- what was moved is below t -/
@@ -42,10 +66,10 @@ theorem getD_set' (b : Buf) (i c : UInt64) (k : Nat) (hi : i.toNat < b.length) :
 section
 variable {Z : Prop} {u lo p P : Nat} {cc e : UInt64} (hc : cc.toNat = u) (A : Apart u lo p P e.toNat)
 include hc A
-theorem moveV_eq (xs : List Val) : ∀ (n : Nat) (i m t : UInt64) (b h : Buf), m.toNat = i.toNat + 3 * xs.length → m.toNat ≤ b.length → b.length < 2 ^ 40 → h.length < 2 ^ 32 → e.toNat ≤ h.length → P ≤ t.toNat → t.toNat ≤ e.toNat → xs.length < n →
-    (∀ (j : Nat) x, xs[j]? = some x → VarR Z h (OldP u lo p) (b.getD (i.toNat + 3 * j) 0) (b.getD (i.toNat + 3 * j + 1) 0) (b.getD (i.toNat + 3 * j + 2) 0) x) →
+theorem moveV_eq {W : Buf → (UInt64 → UInt64 → Prop) → UInt64 → UInt64 → UInt64 → α → Prop} (M : Moves W) (xs : List α) : ∀ (n : Nat) (i m t : UInt64) (b h : Buf), m.toNat = i.toNat + 3 * xs.length → m.toNat ≤ b.length → b.length < 2 ^ 40 → h.length < 2 ^ 32 → e.toNat ≤ h.length → P ≤ t.toNat → t.toNat ≤ e.toNat → xs.length < n →
+    (∀ (j : Nat) x, xs[j]? = some x → W h (OldP u lo p) (b.getD (i.toNat + 3 * j) 0) (b.getD (i.toNat + 3 * j + 1) 0) (b.getD (i.toNat + 3 * j + 2) 0) x) →
     (moveV n i m cc e t b h).ok = 0 ∨ (moveV n i m cc e t b h).ok = 1 ∧ Keep h (moveV n i m cc e t b h).h t.toNat (moveV n i m cc e t b h).t.toNat ∧ t.toNat ≤ (moveV n i m cc e t b h).t.toNat ∧ (moveV n i m cc e t b h).t.toNat ≤ e.toNat ∧ Keep b (moveV n i m cc e t b h).b i.toNat m.toNat ∧
-      ∀ (j : Nat) x, xs[j]? = some x → VarR Z (moveV n i m cc e t b h).h (NewP u P (moveV n i m cc e t b h).t.toNat) ((moveV n i m cc e t b h).b.getD (i.toNat + 3 * j) 0) ((moveV n i m cc e t b h).b.getD (i.toNat + 3 * j + 1) 0) ((moveV n i m cc e t b h).b.getD (i.toNat + 3 * j + 2) 0) x := by
+      ∀ (j : Nat) x, xs[j]? = some x → W (moveV n i m cc e t b h).h (NewP u P (moveV n i m cc e t b h).t.toNat) ((moveV n i m cc e t b h).b.getD (i.toNat + 3 * j) 0) ((moveV n i m cc e t b h).b.getD (i.toNat + 3 * j + 1) 0) ((moveV n i m cc e t b h).b.getD (i.toNat + 3 * j + 2) 0) x := by
   induction xs with
   | nil =>
     intro n i m t b h hm _ _ _ _ _ te hn _
@@ -61,7 +85,7 @@ theorem moveV_eq (xs : List Val) : ∀ (n : Nat) (i m t : UInt64) (b h : Buf), m
     simp only [Nat.mul_zero, Nat.add_zero] at V0
     rw [moveV, if_neg (by rw [Bool.not_eq_true', decide_eq_false_iff_not, Classical.not_not, lt64]; omega)]; dsimp only
     unfold bget; rw [i1, i2]
-    have next : ∀ (j : Nat) y, xs[j]? = some y → VarR Z h (OldP u lo p) (b.getD ((i + 3).toNat + 3 * j) 0) (b.getD ((i + 3).toNat + 3 * j + 1) 0) (b.getD ((i + 3).toNat + 3 * j + 2) 0) y := by
+    have next : ∀ (j : Nat) y, xs[j]? = some y → W h (OldP u lo p) (b.getD ((i + 3).toNat + 3 * j) 0) (b.getD ((i + 3).toNat + 3 * j + 1) 0) (b.getD ((i + 3).toNat + 3 * j + 2) 0) y := by
       intro j y hy; have := V (j + 1) y (by simpa using hy); rw [i3]; rwa [show i.toNat + 3 * (j + 1) = i.toNat + 3 + 3 * j by omega] at this
     by_cases stay : (decide (b.getD i.toNat 0 < 3) || decide (b.getD (i.toNat + 2) 0 ≤ cc)) = true
     · rw [if_pos stay]
@@ -74,7 +98,7 @@ theorem moveV_eq (xs : List Val) : ∀ (n : Nat) (i m t : UInt64) (b h : Buf), m
           cases hy
           simp only [Nat.mul_zero, Nat.add_zero]
           rw [z5.cells (.inl (by omega)), z5.cells (.inl (by omega)), z5.cells (.inl (by omega))]
-          rcases V0.cases with ⟨_, g⟩ | ⟨g0, w, g1, g2, g3⟩
+          rcases M _ _ _ _ _ _ V0 with ⟨_, g⟩ | ⟨g0, w, g1, g2, g3⟩
           · exact g _ _ _ _ rfl
           · have low : (b.getD (i.toNat + 2) 0).toNat ≤ u := by
               simp only [Bool.or_eq_true, decide_eq_true_eq] at stay
@@ -86,7 +110,7 @@ theorem moveV_eq (xs : List Val) : ∀ (n : Nat) (i m t : UInt64) (b h : Buf), m
     · rw [if_neg stay]
       simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at stay
       obtain ⟨g0, g4⟩ := stay
-      rcases V0.cases with ⟨g, _⟩ | ⟨_, w, g1, g2, g3⟩
+      rcases M _ _ _ _ _ _ V0 with ⟨g, _⟩ | ⟨_, w, g1, g2, g3⟩
       · exact absurd g g0
       generalize b.getD (i.toNat + 1) 0 = a at g1 g2 ⊢
       generalize b.getD (i.toNat + 2) 0 = d at g1 g2 g4 ⊢
@@ -113,7 +137,7 @@ theorem moveV_eq (xs : List Val) : ∀ (n : Nat) (i m t : UInt64) (b h : Buf), m
       generalize bset (bset b (i + 1) t) (i + 2) (t + (d - a)) = b' at B bl ⊢
       rcases ih n (i + 3) m (t + (d - a)) b' _ (by omega) (by rw [bl]; exact hb) (by rw [bl]; exact hb2) (by rw [r2.1]; exact hh) (by rw [r2.1]; exact he) (by omega) (by omega) (by omega) (fun j y hy => by
           rw [B, B, B, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
-          exact (next j y hy).mono fun w s o => ⟨OldP.keep A (r2.wide _ _ (Nat.le_refl _) (by omega)) hP o s, o⟩) with z | ⟨z1, z2, z3, z4, z5, z6⟩
+          exact M.mono (next j y hy) fun w s o => ⟨OldP.keep A (r2.wide _ _ (Nat.le_refl _) (by omega)) hP o s, o⟩) with z | ⟨z1, z2, z3, z4, z5, z6⟩
       · exact .inl z
       · rw [i3] at z5 z6
         refine .inr ⟨z1, r2.then z2 (by omega) z3, by omega, z4, ⟨z5.1.trans bl, fun k hk => by rw [z5.2 k (by omega), B, if_neg (by omega), if_neg (by omega)]⟩, fun j y hy => ?_⟩
@@ -254,21 +278,101 @@ theorem tidyUp_eq {c s st} (S : State c s st) : Sim c (tidyUp s) (.ok ((), st)) 
   have few := names_few L
   have n12 : 12 ≤ c.names.length := (L.name (i := 0) (x := txt "NF") (by rw [L.names12 (by decide)]; decide)).2.1
   -- the names
-  rcases moveV_eq (Z := True) (u := (s.at 7).toNat) (lo := s.lo) (p := s.p) (P := P.toNat) (cc := s.at 7) (e := e) rfl A ((List.range c.names.length).map fun i => if i = 0 then .none else st.val (c.names[i]?.getD [])) N 12 (s.at 10) P s.v s.h
-      (by rw [fl]; simp) (by omega) (by omega) L.short (by omega) (Nat.le_refl _) Pe (by simp; omega) (fun j x hx => by
-        have jl : j < c.names.length := by simpa using (List.getElem?_eq_some_iff.1 hx).1
+  have fd := c.f_eq
+  obtain ⟨Z, T⟩ := S.tabs
+  obtain ⟨N, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show N ≠ 0 by omega)
+  have first : moveV (N + 1) 12 (s.at 10) (s.at 7) e P s.v s.h = moveV N 15 (s.at 10) (s.at 7) e P s.v s.h := by
+    rw [moveV, if_neg (by rw [Bool.not_eq_true', decide_eq_false_iff_not, Classical.not_not, lt64, fl]; simp only [UInt64.reduceToNat]; omega)]; dsimp only
+    rw [if_pos]; rfl
+    rw [bget_at' s 12 12 rfl]; rcases L.zero with z | z <;> rw [z] <;> rfl
+  show Sim c (let r := moveV (N + 1) 12 (s.at 10) (s.at 7) e P s.v s.h; _) _ _
+  rw [first]; dsimp only
+  have named : ∀ j, j < c.names.length - 1 → ∃ x, c.names[j + 1]? = some x := fun j hj => ⟨_, List.getElem?_eq_getElem (by omega)⟩
+  rcases moveV_eq (u := (s.at 7).toNat) (lo := s.lo) (p := s.p) (P := P.toNat) (cc := s.at 7) (e := e) rfl A item_moves ((List.range (c.names.length - 1)).map fun i => if s.at (12 + 3 * (i + 1)) = 5 then .tag 5 [] else .var (s.at (12 + 3 * (i + 1))) (st.val (c.names[i + 1]?.getD []))) N 15 (s.at 10) P s.v s.h
+      (by rw [fl]; simp only [List.length_map, List.length_range, UInt64.reduceToNat]; omega) (by omega) (by omega) L.short (by omega) (Nat.le_refl _) Pe (by simp; omega) (fun j x hx => by
+        have jl : j < c.names.length - 1 := by simpa using (List.getElem?_eq_some_iff.1 hx).1
         rw [List.getElem?_map, List.getElem?_range jl] at hx
         simp only [Option.map_some, Option.some.injEq] at hx
-        show VarR _ s.h _ (s.at (12 + 3 * j)) (s.at (12 + 3 * j + 1)) (s.at (12 + 3 * j + 2)) x
-        by_cases j0 : j = 0
-        · subst j0; rw [if_pos rfl] at hx; subst hx; exact L.zero.imp (fun z => ⟨trivial, z, rfl⟩) id
-        · rw [if_neg j0, List.getElem?_eq_getElem jl] at hx; subst hx
-          exact (S.vars j _ (by omega) (List.getElem?_eq_getElem jl)).imp (fun z => ⟨trivial, z⟩) fun V => (isV_R _ _ _ _ _).1 V) with z | ⟨z1, z2, z3, z4, z5, z6⟩
+        obtain ⟨y, hy⟩ := named j jl
+        show ItemR s.h _ (s.at (15 + 3 * j)) (s.at (15 + 3 * j + 1)) (s.at (15 + 3 * j + 2)) x
+        rw [show 15 + 3 * j = 12 + 3 * (j + 1) by omega]
+        by_cases k5 : s.at (12 + 3 * (j + 1)) = 5
+        · rw [if_pos k5] at hx; subst hx
+          obtain ⟨a1, a2⟩ := S.arrays.arr _ y (by omega) hy k5
+          exact ⟨k5, by decide, a1, a2⟩
+        · rw [if_neg k5, hy] at hx; subst hx
+          exact ⟨rfl, (S.vars _ y (by omega) hy).imp (fun z => ⟨trivial, z.1.resolve_right k5, z.2⟩) fun V => (isV_R _ _ _ _ _).1 V⟩) with z | ⟨z1, z2, z3, z4, z5, z6⟩
   · rw [z, if_pos (by decide)]; exact Sim.full _
   rw [z1, if_neg (by decide)]
-  generalize moveV N 12 (s.at 10) (s.at 7) e P s.v s.h = r at z2 z3 z4 z5 z6 ⊢
-  -- the other cells of v
-  have v0 : ∀ k, k < 12 ∨ 12 + 3 * c.names.length ≤ k → r.b.getD k 0 = s.at k := fun k hk => z5.cells (by rw [fl]; simp only [UInt64.reduceToNat]; omega)
+  generalize moveV N 15 (s.at 10) (s.at 7) e P s.v s.h = r at z2 z3 z4 z5 z6 ⊢
+  -- the elements
+  have v0 : ∀ k, k < 15 ∨ 12 + 3 * c.names.length ≤ k → r.b.getD k 0 = s.at k := fun k hk => z5.cells (by rw [fl]; simp only [UInt64.reduceToNat]; omega)
+  obtain ⟨t1, t2, t3⟩ := S.tabEnd T
+  have ln := T.count.2
+  have c13 : bget r.b 13 = bget s.v 13 := v0 13 (by omega)
+  have c14 : bget r.b 14 = bget s.v 14 := v0 14 (by omega)
+  have te : (bget s.v 14 + bget s.v 13 * 6).toNat = c.f + 6 * Z.length := t2
+  rw [c13, c14]
+  generalize bget s.v 14 + bget s.v 13 * 6 = m at te ⊢
+  have two : ∀ (Z : List (Six × Elt)) (j : Nat), (Z.flatMap fun z => [Item.tag z.1.t z.2.key, Item.val z.2.val])[2 * j]? = Z[j]?.map (fun z => Item.tag z.1.t z.2.key) ∧ (Z.flatMap fun z => [Item.tag z.1.t z.2.key, Item.val z.2.val])[2 * j + 1]? = Z[j]?.map fun z => Item.val z.2.val := by
+    intro Z; induction Z with
+    | nil => intro j; simp
+    | cons z Z ih =>
+      intro j; cases j with
+      | zero => exact ⟨rfl, rfl⟩
+      | succ j => exact ih j
+  have twol : ∀ Z : List (Six × Elt), (Z.flatMap fun z => [Item.tag z.1.t z.2.key, Item.val z.2.val]).length = 2 * Z.length := by
+    intro Z; induction Z with
+    | nil => rfl
+    | cons z Z ih => rw [List.flatMap_cons, List.length_append, ih]; simp; omega
+  have elt : ∀ (j : Nat) z, Z[j]? = some z → ElemIs s (c.f + 6 * j) z.2 ∧ s.at (c.f + 6 * j) = z.1.t := by
+    intro j z hz
+    have e := pairs_elems Z c.f T.pairs j z.2 (by rw [List.getElem?_map, hz]; rfl)
+    exact ⟨e, by rw [e.tag, (T.pairs.2 z (List.mem_of_getElem? hz)).tag]⟩
+  rcases moveV_eq (u := (s.at 7).toNat) (lo := s.lo) (p := s.p) (P := P.toNat) (cc := s.at 7) (e := e) rfl A item_moves (Z.flatMap fun z => [Item.tag z.1.t z.2.key, Item.val z.2.val]) (N + 1) (bget s.v 14) m r.t r.b r.h
+      (by rw [te, t1, twol]; omega) (by rw [z5.1]; omega) (by rw [z5.1]; omega) (by rw [z2.1]; exact L.short) (by rw [z2.1]; omega) z3 z4 (by rw [twol]; omega) (fun j x hx => by
+        have jl : j < 2 * Z.length := by rw [← twol]; exact (List.getElem?_eq_some_iff.1 hx).1
+        rw [t1, v0 _ (.inr (by omega)), v0 _ (.inr (by omega)), v0 _ (.inr (by omega))]
+        refine item_moves.mono (h := s.h) (P := OldP (s.at 7).toNat s.lo s.p) ?_ fun w sw o => ⟨OldP.keep A (z2.wide _ _ (Nat.le_refl _) z4) (Nat.le_refl _) o sw, o⟩
+        rcases Nat.mod_two_eq_zero_or_one j with q | q
+        · obtain ⟨i, rfl⟩ : ∃ i, j = 2 * i := ⟨j / 2, by omega⟩
+          rw [(two Z i).1, List.getElem?_eq_getElem (show i < Z.length by omega)] at hx; cases hx
+          obtain ⟨E, e1⟩ := elt i _ (List.getElem?_eq_getElem (show i < Z.length by omega))
+          rw [show c.f + 3 * (2 * i) = c.f + 6 * i by omega]
+          refine ⟨e1, ?_, E.key⟩
+          rw [← e1, E.tag, lt64, tag_nat _ E.own.2]; have := E.own.1; simp only [UInt64.reduceToNat]; omega
+        · obtain ⟨i, rfl⟩ : ∃ i, j = 2 * i + 1 := ⟨j / 2, by omega⟩
+          rw [(two Z i).2, List.getElem?_eq_getElem (show i < Z.length by omega)] at hx; cases hx
+          obtain ⟨E, e1⟩ := elt i _ (List.getElem?_eq_getElem (show i < Z.length by omega))
+          rw [show c.f + 3 * (2 * i + 1) = c.f + 6 * i + 3 by omega]
+          exact .inr ((isV_R _ _ _ _ _).1 E.val)) with z | ⟨x1, x2, x3, x4, x5, x6⟩
+  · rw [z, if_pos (by decide)]; exact Sim.full _
+  rw [x1, if_neg (by decide)]
+  replace z6 := fun j x hx => item_moves.mono (Q := NewP (s.at 7).toNat P.toNat (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).t.toNat) (z6 j x hx) fun w sw o => ⟨x2.str sw (.inl (by unfold NewP at o; omega)), by unfold NewP at o ⊢; omega⟩
+  have z7 : ∀ k, k < c.f → (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).b.getD k 0 = r.b.getD k 0 := fun k hk => x5.cells (.inl (by omega))
+  replace v0 : ∀ k, k < 15 ∨ 12 + 3 * c.names.length ≤ k ∧ k < c.f → (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).b.getD k 0 = s.at k := fun k hk => (z7 k (by omega)).trans (v0 k (by omega))
+  replace z5 : Keep s.v (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).b 15 (c.f + 300000) := (z5.trans x5).wide _ _ (by simp only [UInt64.reduceToNat]; omega) (by omega)
+  replace z2 := (z2.then x2 z3 x3)
+  replace z3 := Nat.le_trans z3 x3
+  replace z6 : ∀ i y, 0 < i → c.names[i]? = some y → ItemR (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).h (NewP (s.at 7).toNat P.toNat (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).t.toNat) ((moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).b.getD (12 + 3 * i) 0)
+      ((moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).b.getD (12 + 3 * i + 1) 0) ((moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).b.getD (12 + 3 * i + 2) 0) (if s.at (12 + 3 * i) = 5 then .tag 5 [] else .var (s.at (12 + 3 * i)) (st.val y)) := by
+    intro i y i0 hy
+    have il := L.below hy
+    obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
+    have := z6 j _ (by rw [List.getElem?_map, List.getElem?_range (show j < c.names.length - 1 by omega)]; rfl)
+    dsimp only at this
+    rw [show (15 : UInt64).toNat + 3 * j = 12 + 3 * (j + 1) by simp only [UInt64.reduceToNat]; omega, hy, Option.getD_some] at this
+    rw [z7 _ (by omega), z7 _ (by omega), z7 _ (by omega)]; exact this
+  rw [t1] at x6
+  clear x1 x2 x3 x5 z1 c13 c14
+  change (moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h).t.toNat ≤ e.toNat at x4
+  replace z4 := x4
+  clear x4 z7
+  have nr := show N.succ = N + 1 from rfl
+  rw [nr]; clear nr
+  generalize moveV (N + 1) (bget s.v 14) m (s.at 7) e r.t r.b r.h = r at v0 x6 z2 z3 z4 z5 z6 ⊢
+  replace n40 : 2 ^ 32 ≤ N + 1 := n40
+  generalize N + 1 = N at n40 ⊢
   have b2 : bget r.b 2 = s.at 2 := v0 2 (by omega)
   have b3 : bget r.b 3 = s.at 3 := v0 3 (by omega)
   have b4 : bget r.b 4 = s.at 4 := v0 4 (by omega)
@@ -353,16 +457,48 @@ theorem tidyUp_eq {c s st} (S : State c s st) : Sim c (tidyUp s) (.ok ((), st)) 
     · rw [if_neg w3, w1]
   have live2 : ∀ {a b : UInt64} {T : Nat}, NewP (s.at 7).toNat P.toNat T a b → T ≤ y.t.toNat → Live s2 a b := by intro a b T o ht; unfold NewP at o; unfold Live; rw [a7, lo2, p2]; omega
   have low2 : ∀ k, k < r.t.toNat → y.h.getD k 0 = r.h.getD k 0 := fun k hk => by rw [y3 k (.inl hk), m2.cells (.inl (by omega)), k1.cells (.inl hk)]
+  have up2 : ∀ {a b : UInt64} (w), Str r.h a b w → NewP (s.at 7).toNat P.toNat r.t.toNat a b → Str y.h a b w ∧ Live s2 a b := fun w sw o =>
+    ⟨⟨sw.1, by rw [y2, K3.1, hs]; have := sw.2.1; omega, fun k hk => by rw [low2 _ (by have := sw.1; unfold NewP at o; omega)]; exact sw.2.2 k hk⟩, live2 o (by omega)⟩
+  have kind' : ∀ j x, 0 < j → c.names[j]? = some x → r.b.getD (12 + 3 * j) 0 = s.at (12 + 3 * j) := by
+    intro j x j0 hx
+    have V := z6 j x j0 hx
+    by_cases k5 : s.at (12 + 3 * j) = 5
+    · rw [if_pos k5] at V; rw [k5]; exact V.1
+    · rw [if_neg k5] at V; exact V.1
   refine Sim.ok rfl ⟨⟨by rw [hh, y2, K3.1, hs], by subst hs2; in_front (L.cached.keep z5 (by omega)), by rw [vv]; exact vf, L.named, by rw [a7]; exact low, by rw [a8]; exact mid, by rw [lo2, p2, a1, a8]; exact ⟨by omega, y5, by rcases w with w | w; exact .inl w.2; exact .inr w.2.1⟩, by rw [a10]; exact fl, fun i hi => ?_, ?_⟩,
-    fun j x j0 hx => ?_, S.arrays, by rw [a2, a3, p2, lo2]; exact ⟨ct.1, by omega, .inr z3⟩, fun j x hx => ?_, ⟨wl, by rw [a11]; exact l1, ?_, ?_⟩, by rw [oo]; exact S.out, by rw [a6]; exact S.status, fun k hk => ?_⟩ rfl
+    fun j x j0 hx => ?_, ⟨fun j x j0 hx => ?_, fun j x j0 hx k5 => ?_, S.arrays.own, S.arrays.nf, by rw [big _ (by omega), v0 14 (by omega)]; exact S.arrays.start, by rw [big _ (by omega), v0 _ (.inr (by omega))]; exact S.arrays.deep, ⟨Z.map (·.2), ⟨by rw [big _ (by omega), v0 13 (by omega), List.length_map]; exact T.count, fun j x hx => ?_, T.uniq⟩, T.rels, T.hid⟩⟩, by rw [a2, a3, p2, lo2]; exact ⟨ct.1, by omega, .inr z3⟩, fun j x hx => ?_, ⟨wl, by rw [a11]; exact l1, ?_, ?_⟩, by rw [oo]; exact S.out, by rw [a6]; exact S.status, fun k hk => ?_⟩ rfl
   · rw [hh, low2 _ (by omega), z2.cells (.inl (by omega))]; exact L.consts i hi
-  · have := z6 0 .none (by rw [List.getElem?_map, List.getElem?_range (by omega)]; rfl)
-    rw [big 12 (by omega)]; exact this.imp (fun z => z.2.1) id
-  · have jl := (L.name hx).1
-    have V := z6 j (st.val x) (by rw [List.getElem?_map, List.getElem?_range jl, Option.map_some, hx, if_neg (by omega)]; rfl)
+  · rw [big 12 (by omega), v0 12 (by omega)]; exact L.zero
+  · have V := (z6 j x j0 hx)
     rw [big _ (by omega), big _ (by omega), big _ (by omega)]
-    have V2 := V.mono (h' := y.h) (Q := Live s2) fun w sw o => ⟨⟨sw.1, by rw [y2, K3.1, hs]; have := sw.2.1; omega, fun k hk => by rw [low2 _ (by have := sw.1; unfold NewP at o; omega)]; exact sw.2.2 k hk⟩, live2 o (by omega)⟩
-    exact V2.imp (fun z => z.2) fun z => (isV_R _ _ _ _ _).2 (by rw [hh]; exact z)
+    by_cases k5 : s.at (12 + 3 * j) = 5
+    · rw [if_pos k5] at V
+      exact .inl ⟨.inr V.1, ((S.vars j x j0 hx).resolve_right fun V => absurd k5 V.kind.2).2⟩
+    · rw [if_neg k5] at V
+      have V2 := V.2.mono (h' := y.h) (Q := Live s2) up2
+      exact V2.imp (fun z => ⟨.inl z.2.1, z.2.2⟩) fun z => (isV_R _ _ _ _ _).2 (by rw [hh]; exact z)
+  · rw [big _ (by omega), kind' j x j0 hx]; exact S.arrays.kinds j x j0 hx
+  · have V := (z6 j x j0 hx)
+    rw [big _ (by omega), kind' j x j0 hx] at k5
+    rw [if_pos k5] at V
+    obtain ⟨_, _, b1, b2⟩ := V
+    rw [big _ (by omega), big _ (by omega), hh]; exact up2 _ b1 b2
+  · rw [List.getElem?_map] at hx
+    cases hz : Z[j]? with
+    | none => rw [hz] at hx; cases hx
+    | some z =>
+      rw [hz] at hx; cases hx
+      obtain ⟨E, e1⟩ := elt j z hz
+      have h1 := x6 (2 * j) _ (by rw [(two Z j).1, hz]; rfl)
+      have h2 := x6 (2 * j + 1) _ (by rw [(two Z j).2, hz]; rfl)
+      rw [show c.f + 3 * (2 * j) = c.f + 6 * j by omega] at h1
+      rw [show c.f + 3 * (2 * j + 1) = c.f + 6 * j + 3 by omega] at h2
+      obtain ⟨k1, _, k3, k4⟩ := h1
+      refine ⟨E.own, by rw [big _ (by omega), k1, ← e1]; exact E.tag, by rw [big _ (by omega), big _ (by omega), hh]; exact up2 _ k3 k4, ?_⟩
+      rw [big _ (by omega), big _ (by omega), big _ (by omega)]
+      rcases VarR.mono (h' := y.h) (Q := Live s2) h2 up2 with z | z
+      · exact z.1.elim
+      · exact (isV_R _ _ _ _ _).2 (by rw [hh]; exact z)
   · rw [a3, hh]
     rcases (y6 j x hx).mono (h' := y.h) (Q := Live s2) fun w sw o => ⟨sw, live2 o (Nat.le_refl _)⟩ with z | z
     · exact z.1.elim

@@ -64,7 +64,7 @@ theorem State.fields' {c s st} (S : State c s st) {h' : Buf} {t n f : UInt64} {f
   have L := S1.laid
   have hh2 : s2.h = h' := by subst hs2; rfl
   refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; in_front S.laid.cached, by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
-    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, ?_, fun j z hz => ?_, ?_, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
+    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S1.arrays.keep L g2 (fun k hk _ => by rw [A, if_neg (by omega), if_neg (by omega)]), ?_, fun j z hz => ?_, ?_, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S1.vars j z j0 hz).imp id fun V => V.grow L g2
   · rw [A, A, if_pos rfl, if_neg (by decide), if_pos rfl, p2, a0, (g1.trans g2).lo]; exact ⟨hn, ht, .inr (Nat.le_trans S.laid.half.1 hf)⟩
@@ -92,7 +92,7 @@ theorem State.lineTo {c s st} (S : State c s st) {k p q : UInt64} {w : Bytes} {y
   have g2 : Grow s s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by rw [p2]; exact Nat.le_refl _⟩
   have L := S.laid
   refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs2; in_front L.cached, by subst hs2; have := L.few; simpa [bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
-    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S.count, fun j z hz => ?_, ⟨w, by rw [A]; exact h0, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S.status, fun j hj => ?_⟩, g2⟩
+    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays.keep L g2 (fun k hk _ => by rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]), by rw [A, A, p2, g2.lo]; exact S.count, fun j z hz => ?_, ⟨w, by rw [A]; exact h0, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S.status, fun j hj => ?_⟩, g2⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S.vars j z j0 hz).imp id fun V => V.grow L g2
   · rw [hh, A 3, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact (S.fields j z hz).grow L g2
@@ -184,10 +184,17 @@ theorem setV_eq {c s st i x k a b y} (S : State c s st) (h : c.names[i.toNat]? =
   · have : x = txt "NF" := (S.laid.nf h).2 (by rw [q]; rfl)
     subst this; rw [if_neg (by simpa using q)]; exact setNF_eq S V
   · have nx : ¬ x = txt "NF" := fun e => q (UInt64.toNat_inj.1 ((S.laid.nf h).1 e))
-    have sp : setVar x y st = .ok ((), { st with vars := store st.vars x y }) := by
+    have sp : setVar x y st = if (look st.arrays x).isSome then .error .program else .ok ((), { st with vars := store st.vars x y }) := by
       show (if x = txt "NF" then _ else (do if (look (← get).arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x y }) : M Unit) st = _
       rw [if_neg nx]
       show (if (look st.arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x y } : M Unit) st = _
-      rw [show look st.arrays x = none by rw [S.arrays]; rfl]; rfl
-    obtain ⟨S1, g1⟩ := S.setv h q V
-    rw [if_pos (by simpa using q), sp]; exact Sim.ok rfl S1 g1
+      split <;> rfl
+    have i1 : 0 < i.toNat := by have : i.toNat ≠ 0 := fun e => q (UInt64.toNat_inj.1 e); omega
+    have few := names_few S.laid
+    have c0 := name_cell (S.laid.below h) few.1 0 (by decide)
+    rw [show i * 3 + 12 + 0 = i * 3 + 12 by simp] at c0; simp only [UInt64.reduceToNat, Nat.add_zero] at c0
+    rw [if_pos (by simpa using q), sp, bget_at' s _ _ c0, (S.arrays.kinds _ _ i1 h).1]
+    by_cases k5 : s.at (12 + 3 * i.toNat) = 5
+    · rw [k5, if_pos (by decide), if_pos (by decide)]; exact Sim.wrong rfl rfl
+    obtain ⟨S1, g1⟩ := S.setv h q V k5
+    rw [if_neg (by simpa using k5), if_neg (by simpa using k5)]; exact Sim.ok rfl S1 g1

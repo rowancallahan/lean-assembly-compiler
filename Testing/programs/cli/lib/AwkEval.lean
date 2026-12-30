@@ -98,14 +98,14 @@ def evalR : Nat → UInt64 → UInt64 → Buf → Mem → Ans
     let i := bget t (y + 1)
     let q := lone x y i t
     if m == 7 then
-      let r := popR s k x
+      let r := popR s x
       if r.e != 0 || r.k == 0 then r else
       let r := evalR n 5 z t r.s
       let f := r.k
-      if r.e != 0 then r else if f == 1 then unsnapR r.s k 0 else if 2 < f then unsnapR r.s k f else evalR n 7 k t r.s
+      if r.e != 0 then r else if f == 1 then unsnapR r.s 0 else if 2 < f then unsnapR r.s f else evalR n 7 k t r.s
     else
     if m == 5 && c == 44 then
-      let r := snapR s y k
+      let r := snapR s y
       if r.e != 0 then r else evalR n 7 k t r.s
     else
     if m == 0 && c == 16 then evalR n 0 x t s else

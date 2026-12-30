@@ -1,6 +1,6 @@
 -- awk: arrays. The elements of all arrays stand in one table in v, in the order in which they came, from the number in 14 on, six numbers each:
---   the owner: the array, 3 + its name, or 2^32 + the node of a `for (k in a)` for a key that is still to come; in front of its 33 bits a hash of the key; the key a .. b - 1; the value k c d
--- 13 is how many there are. A name that is an array has the value 5 0 0
+--   the owner: the array, 3 + its name, or 2^32 + d for a key that the d-th `for (k in a)` around this place still has to come to; in front of its 33 bits a hash of the key; the key a .. b - 1; the value k c d
+-- 13 is how many there are. A name that is an array has the value 5 0 0. In front of the table: how many such loops there are around this place
 def six (v : Buf) (j g a b k c d : UInt64) : Buf := put3 (put3 v j g a b) (j + 3) k c d
 def tabEnd (v : Buf) : UInt64 := bget v 14 + bget v 13 * 6
 -- 1 if the name g is no variable
@@ -109,7 +109,7 @@ def deleteR (s : Mem) (g j : UInt64) : Ans :=
   let a := r.a
   let b := r.b
   if r.e != 0 then r else dropR r.s 0 g a b
--- `for (k in a)`, the node l: the keys of g are put behind the table, as elements of 2^32 + l, the first one last; so the next one is always near the end
+-- `for (k in a)`: the keys of g are put behind the table, as elements of the owner l, the first one last; so the next one is always near the end
 structure Snap where
   v : Buf
   t : UInt64
@@ -125,35 +125,39 @@ def snapE : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt6
     let a := bget v (j + 1)
     let b := bget v (j + 2)
     snapE n g l f j (t + 6) e (six v t (i - g + l) a b 1 0 0)
-def snapR (s : Mem) (g l : UInt64) : Ans :=
+def snapR (s : Mem) (g : UInt64) : Ans :=
   if isArr s.v g != 1 then bad s 1 else
   let f := bget s.v 14
+  let d := bget s.v (f - 1) + 1
+  if !(d < 50000) then bad s 21 else
   let m := tabEnd s.v
-  let r := snapE 1099511627776 (g + 3) (l + 4294967296) f m m (f + 300000) s.v
+  let r := snapE 1099511627776 (g + 3) (d + 4294967296) f m m (f + 300000) s.v
   let t := r.t
-  if r.ok != 1 then bad { v := r.v, h := s.h, o := s.o } 21 else ok3 { v := bset r.v 13 ((t - f) / 6), h := s.h, o := s.o } 0 0 0
+  if r.ok != 1 then bad { v := r.v, h := s.h, o := s.o } 21 else ok3 { v := bset (bset r.v 13 ((t - f) / 6)) (f - 1) d, h := s.h, o := s.o } 0 0 0
 -- behind the last element of g in f .. j - 1; f if there is none
 def lastG : Nat → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, g, f, j, v => f
   | n + 1, g, f, j, v => if j == f then f else if owner v (j - 6) == g then j else lastG n g f (j - 6) v
--- the next key becomes the value of the name x; the answer is 1 if there was one, else 0
-def popR (s : Mem) (l x : UInt64) : Ans :=
+-- the next key of the innermost loop becomes the value of the name x; the answer is 1 if there was one, else 0, and the loop is over
+def popR (s : Mem) (x : UInt64) : Ans :=
   let f := bget s.v 14
+  let d := bget s.v (f - 1)
   let m := tabEnd s.v
-  let j := lastG 1099511627776 (l + 4294967296) f m s.v
-  if j == f then ok3 s 0 0 0 else
+  let j := lastG 1099511627776 (d + 4294967296) f m s.v
+  if j == f then ok3 (setCell s (f - 1) (d - 1)) 0 0 0 else
   let a := bget s.v (j - 5)
   let b := bget s.v (j - 4)
   let r := cutE 1099511627776 1 0 0 0 j m (j - 6) s.v s.h
   let t := r.t
   let r := setV { v := bset r.v 13 ((t - f) / 6), h := s.h, o := s.o } x 3 a b
   if r.e != 0 then r else ok3 r.s 1 0 0
--- the loop ends early: its keys go
-def unsnapR (s : Mem) (l k : UInt64) : Ans :=
+-- the innermost loop ends early: its keys go
+def unsnapR (s : Mem) (k : UInt64) : Ans :=
   let f := bget s.v 14
-  let r := cutE 1099511627776 1 (l + 4294967296) 0 0 f (tabEnd s.v) f s.v s.h
+  let d := bget s.v (f - 1)
+  let r := cutE 1099511627776 1 (d + 4294967296) 0 0 f (tabEnd s.v) f s.v s.h
   let t := r.t
-  ok3 { v := bset r.v 13 ((t - f) / 6), h := s.h, o := s.o } k 0 0
+  ok3 { v := bset (bset r.v 13 ((t - f) / 6)) (f - 1) (d - 1), h := s.h, o := s.o } k 0 0
 -- the pieces i .. m - 1 become the elements c, c + 1 .. of g; the keys are written to p and on
 def piecesE : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Moved
   | 0, g, i, m, c, t, e, p, q, v, h => { b := v, h := h, t := p, ok := 0 }

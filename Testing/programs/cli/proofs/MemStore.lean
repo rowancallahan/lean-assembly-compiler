@@ -1,38 +1,51 @@
--- uses: MemSplit
+-- uses: MemTable
 /-! ### What stands on the left of an = -/
-def IsLeft (c : Ctx) (k a : UInt64) : Left → Prop
+def IsLeft (c : Ctx) (s : Mem) (k a b : UInt64) : Left → Prop
   | .var x => k = 1 ∧ c.names[a.toNat]? = some x
   | .field n => k = 3 ∧ IsNum a n
-  | .elem _ _ => False
-theorem getL_eq {c s st k a l} (S : State c s st) (h : IsLeft c k a l) : Sim c (getL s k a) (l.get st) (Gives s) := by
+  | .elem x key => ∃ g : UInt64, k = g + 4 ∧ c.names[g.toNat]? = some x ∧ Str s.h a b key ∧ Live s a b
+theorem IsLeft.grow {c s s' st k a b l} (S : State c s st) (g : Grow s s') (h : IsLeft c s k a b l) : IsLeft c s' k a b l := by
+  cases l with
+  | var => exact h
+  | field => exact h
+  | elem => obtain ⟨i, h1, h2, h3, h4⟩ := h; exact ⟨i, h1, h2, g.keep.str h3 (.inl (h4.below S.laid)), h4.grow g⟩
+theorem elt_place {c s st x} {g : UInt64} (S : State c s st) (h : c.names[g.toNat]? = some x) : (g + 4 == 1) = false ∧ (g + 4 == 3) = false ∧ g + 4 - 4 = g := by
+  have := S.laid.below h; have few := names_few S.laid
+  have e : (g + 4).toNat = g.toNat + 4 := by rw [add_nat _ _ (by simp only [UInt64.reduceToNat]; omega)]; rfl
+  refine ⟨?_, ?_, by simp⟩ <;> (rw [beq_eq_false_iff_ne]; intro z; rw [z] at e; simp only [UInt64.reduceToNat] at e; omega)
+theorem getL_eq {c s st k a b l} (S : State c s st) (h : IsLeft c s k a b l) : Sim c (getL s k a b) (l.get st) (Gives s) := by
   cases l with
   | var x => obtain ⟨rfl, h⟩ := h; rw [getL, if_pos (by decide)]; exact getV_eq S h
-  | field n => obtain ⟨rfl, h⟩ := h; rw [getL, if_neg (by decide)]; exact getF_eq S h
-  | elem => exact h.elim
-theorem setL_eq {c s st k a l i d e y} (S : State c s st) (h : IsLeft c k a l) (V : IsV s i d e y) : Sim c (setL s k a i d e) (l.set y st) (fun s' _ _ _ _ => Grow s s') := by
+  | field n => obtain ⟨rfl, h⟩ := h; rw [getL, if_neg (by decide), if_pos (by decide)]; exact getF_eq S h
+  | elem x key =>
+    obtain ⟨g, rfl, h, h3, h4⟩ := h; obtain ⟨e1, e2, e3⟩ := elt_place S h
+    rw [getL, e1, if_neg (by decide), e2, if_neg (by decide), e3]; exact getE_eq S h h3 h4
+theorem setL_eq {c s st k a b l i d e y} (S : State c s st) (h : IsLeft c s k a b l) (V : IsV s i d e y) : Sim c (setL s k a b i d e) (l.set y st) (fun s' _ _ _ _ => Grow s s') := by
   cases l with
   | var x => obtain ⟨rfl, h⟩ := h; rw [setL, if_pos (by decide)]; exact setV_eq S h V
-  | field n => obtain ⟨rfl, h⟩ := h; rw [setL, if_neg (by decide)]; exact setF_eq S h V
-  | elem => exact h.elim
-theorem storeR_eq {c s st k a l i d e y} (S : State c s st) (h : IsLeft c k a l) (V : IsV s i d e y) : Sim c (storeR s k a i d e) ((l.set y st).bind fun (_, st) => .ok (y, st)) (Gives s) := by
+  | field n => obtain ⟨rfl, h⟩ := h; rw [setL, if_neg (by decide), if_pos (by decide)]; exact setF_eq S h V
+  | elem x key =>
+    obtain ⟨g, rfl, h, h3, h4⟩ := h; obtain ⟨e1, e2, e3⟩ := elt_place S h
+    rw [setL, e1, if_neg (by decide), e2, if_neg (by decide), e3]; exact setE_eq S h h3 h4 V
+theorem storeR_eq {c s st k a j l i d e y} (S : State c s st) (h : IsLeft c s k a j l) (V : IsV s i d e y) : Sim c (storeR s k a j i d e) ((l.set y st).bind fun (_, st) => .ok (y, st)) (Gives s) := by
   rw [storeR]; dsimp only
   exact Sim.step (setL_eq S h V) fun _ st1 _ _ S1 g => Sim.ok rfl S1 ⟨g, V.grow S.laid g⟩
-theorem placeNum_eq {c s st k a l} (S : State c s st) (h : IsLeft c k a l) : Sim c (placeNum s k a) ((l.get st).bind fun (y, st) => lift (y.toNum false) st) (GivesN s) := by
+theorem placeNum_eq {c s st k a j l} (S : State c s st) (h : IsLeft c s k a j l) : Sim c (placeNum s k a j) ((l.get st).bind fun (y, st) => lift (y.toNum false) st) (GivesN s) := by
   rw [placeNum]; dsimp only
   refine Sim.step (getL_eq S h) fun y st1 _ _ S1 ⟨g, V⟩ => ?_
   exact (asNum_eq S1 false V : Sim c (asNum _ 0 _ _ _) _ _).mono fun n ⟨g2, r⟩ => ⟨g.trans g2, r⟩
-theorem assignR_eq {c s st k a l o b n} (S : State c s st) (h : IsLeft c k a l) (hb : IsNum b n) :
-    Sim c (assignR s k a (Op.code o) b) (((l.get st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => (lift (compute o m n) st).bind fun (r, st) => (l.set (.num r) st).bind fun (_, st) => .ok (.num r, st)) (Gives s) := by
+theorem assignR_eq {c s st k a j l o b n} (S : State c s st) (h : IsLeft c s k a j l) (hb : IsNum b n) :
+    Sim c (assignR s k a j (Op.code o) b) (((l.get st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => (lift (compute o m n) st).bind fun (r, st) => (l.set (.num r) st).bind fun (_, st) => .ok (.num r, st)) (Gives s) := by
   rw [assignR]; dsimp only
   refine Sim.step (placeNum_eq S h) fun m st1 _ _ S1 ⟨g1, _, hm⟩ => ?_
   refine Sim.step (calcR_eq S1 o hm hb) fun r st2 _ _ S2 ⟨g2, _, hr⟩ => ?_
-  exact (storeR_eq S2 h (y := .num r) ⟨rfl, hr⟩).mono fun x ⟨g3, V⟩ => ⟨(g1.trans g2).trans g3, V⟩
-theorem incrR_eq {c s st k a l z d} (S : State c s st) (h : IsLeft c k a l) (pre : Bool) (hz : IsNum z d) :
-    Sim c (incrR s k a (if pre then 1 else 0) z) (((l.get st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => (lift (compute .add m d) st).bind fun (r, st) => (l.set (.num r) st).bind fun (_, st) => .ok (.num (if pre then r else m), st)) (Gives s) := by
+  exact (storeR_eq S2 (h.grow S (g1.trans g2)) (y := .num r) ⟨rfl, hr⟩).mono fun x ⟨g3, V⟩ => ⟨(g1.trans g2).trans g3, V⟩
+theorem incrR_eq {c s st k a j l z d} (S : State c s st) (h : IsLeft c s k a j l) (pre : Bool) (hz : IsNum z d) :
+    Sim c (incrR s k a j (if pre then 1 else 0) z) (((l.get st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => (lift (compute .add m d) st).bind fun (r, st) => (l.set (.num r) st).bind fun (_, st) => .ok (.num (if pre then r else m), st)) (Gives s) := by
   rw [incrR]; dsimp only
   refine Sim.step (placeNum_eq S h) fun m st1 _ _ S1 ⟨g1, _, hm⟩ => ?_
   refine Sim.step (calcR_eq S1 .add hm hz : Sim c (calcR _ 0 _ _) _ _) fun r st2 _ _ S2 ⟨g2, _, hr⟩ => ?_
-  refine Sim.step (setL_eq S2 h (y := .num r) ⟨rfl, hr⟩) fun _ st3 _ _ S3 g3 => ?_
+  refine Sim.step (setL_eq S2 (h.grow S (g1.trans g2)) (y := .num r) ⟨rfl, hr⟩) fun _ st3 _ _ S3 g3 => ?_
   refine Sim.ok rfl S3 ⟨(g1.trans g2).trans g3, rfl, ?_⟩
   cases pre
   · exact hm

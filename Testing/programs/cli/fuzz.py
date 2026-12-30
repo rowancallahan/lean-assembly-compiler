@@ -547,6 +547,7 @@ def awk_ok(me, ref):
     if b"is wrong, or" in me[0]:
         if ref == (b"", 2): return True
         AWK["refused only here (damaged programs)"] += 1; return AWK["BROKEN"]
+    if b"this pattern is wrong" in me[0] and AWK["BROKEN"]: AWK["refused only here (damaged programs)"] += 1; return True  # `\\&` in a pattern
     if b"whole number" in me[0] or b"division by zero" in me[0]: AWK["stopped (numbers)"] += 1; return True
     return ref[1] == 2
 @tool("awk", real_awk)

@@ -1,6 +1,6 @@
 -- uses: MemLine
 /-! ### Patterns while the program runs -/
-def Ctx.n (c : Ctx) : Nat := 12 + 3 * c.names.length + c.r
+def Ctx.n (c : Ctx) : Nat := 12 + 3 * c.names.length + (c.r + 300001)
 theorem Str.text {h : Buf} {i e : UInt64} {l : Bytes} (s : Str h i e l) (hh : h.length < 2 ^ 32) : Text h i e l := by
   have sl := s.le
   refine ⟨by omega, h.take i.toNat, h.drop e.toNat, ?_, by simp; omega, by simp; omega⟩
@@ -61,7 +61,7 @@ theorem Slot.find {n v z s p} (S : Slot n v z s p) (vl : v.length < 2 ^ 22) {h :
 theorem State.cache {c s st} (S : State c s st) {v' h' : Buf} (k : Keep s.h h' s.p 2000000) (V : Same' c.n s.v v') : State c (Mem.mk v' h' s.o) st ∧ Grow s (Mem.mk v' h' s.o) := by
   have L := S.laid
   have nm := names_few L
-  have nn : c.n = 12 + 3 * c.names.length + c.r := rfl
+  have nn : c.n = 12 + 3 * c.names.length + (c.r + 300001) := rfl
   generalize hs' : Mem.mk v' h' s.o = s'
   have a : ∀ k, k < c.n → s'.at k = s.at k := fun k h => by subst hs'; exact V.cells k h
   have g : Grow s s' := ⟨by subst hs'; exact k, ⟨a _ (by omega), a _ (by omega), a _ (by omega)⟩, by unfold Mem.p; rw [a _ (by omega)]; exact Nat.le_refl _⟩
@@ -69,7 +69,7 @@ theorem State.cache {c s st} (S : State c s st) {v' h' : Buf} (k : Keep s.h h' s
   have lw := L.low_le; have lh := L.half.1
   have hh : s'.h = h' := by subst hs'; rfl
   have n0 : 0 < c.names.length := by obtain ⟨own, h⟩ := L.named.1; rw [h]; simp [ownVars]
-  refine ⟨⟨⟨by rw [hh, ← L.hsize]; exact k.1, by subst hs'; exact V.cached, by subst hs'; exact V.small, L.named, by rw [a _ (by omega)]; exact L.low, by rw [a _ (by omega)]; exact L.mid, ?_, by rw [a _ (by omega)]; exact L.flags, fun i hi => ?_, by rw [a _ (by omega)]; exact L.zero⟩, fun i x h0 hx => ?_, S.arrays, ?_, fun i x hx => ?_, ?_, by subst hs'; exact S.out, by rw [a _ (by omega)]; exact S.status, fun j hj => ?_⟩, g⟩
+  refine ⟨⟨⟨by rw [hh, ← L.hsize]; exact k.1, by subst hs'; exact V.cached, by subst hs'; exact V.small, L.named, by rw [a _ (by omega)]; exact L.low, by rw [a _ (by omega)]; exact L.mid, ?_, by rw [a _ (by omega)]; exact L.flags, fun i hi => ?_, by rw [a _ (by omega)]; exact L.zero⟩, fun i x h0 hx => ?_, S.arrays.keep L g (fun k _ h => a k h), ?_, fun i x hx => ?_, ?_, by subst hs'; exact S.out, by rw [a _ (by omega)]; exact S.status, fun j hj => ?_⟩, g⟩
   · rw [g.lo, p', a _ (by omega), a _ (by omega)]; exact L.half
   · rw [← L.consts i hi, hh]; exact k.2 i (.inl (by have := L.low.1; omega))
   · have hi := (List.getElem?_eq_some_iff.1 hx).1

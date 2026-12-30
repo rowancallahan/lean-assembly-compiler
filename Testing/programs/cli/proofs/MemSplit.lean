@@ -227,82 +227,80 @@ theorem toLine_eq {c s st k p q w ps h' u} {a : Val} (S : State c s st) (h0 : Li
       have := l3; unfold Live at this ⊢; omega)
   obtain ⟨S3, g3⟩ := S2.lineTo (p := p) (q := q) (w := w) h0 (z3.str s2 (.inl hq)) (l3.grow g2)
   exact Sim.ok rfl S3 (g2.trans g3)
-/-- $0 is a new text -/
-theorem lineR_eq {c s st k p q w} {a : Val} (S : State c s st) (h0 : LineIs k w a.asLine) (s1 : Str s.h p q w) (l1 : Live s p q) : Sim c (lineR s k p q) (setLine a st) (fun s' _ _ _ _ => Grow s s') := by
-  have nm := ofs_name
-  have L := S.laid
-  have pf := textV_eq (k := 3) (x := "FS") S (by rw [L.names12 (by decide)]; exact nm.2.2.1) nm.2.2.2.1
-  have aw : a.text = w := by rw [← h0.text]; cases a <;> rfl
-  have sp : setLine a st = (textOf "FS" st).bind fun (f, st) => (lift (splitBy f w) st).bind fun (l, st) => .ok ((), { st with line := a.asLine, fields := l.map .field }) := by subst aw; rfl
-  rw [lineR, sp]; dsimp only
-  refine Sim.step pf fun f st1 e1 _ S1 ⟨g1, _, t1, l2⟩ => ?_
-  rw [textOf_eq S nm.2.2.2.1] at e1; cases e1
-  generalize textV s 3 = r at S1 g1 t1 l2 ⊢
-  have L1 := S1.laid
+theorem Split'.here {h : Buf} {t m p q ps} {y : Join} (sq : Split' h h t m p q ps y) (ok : y.ok ≠ 0) (hq : q.toNat ≤ t.toNat) : Split' y.h y.h t m p q ps ⟨y.h, y.t, 1⟩ := by
+  rcases sq with z | ⟨_, z2, z3, z4, z5⟩
+  · exact absurd z ok
+  · refine .inr ⟨rfl, z2, Keep.refl _ _ _, z4, fun i w hw => ?_⟩
+    obtain ⟨c1, c2, c3, c4⟩ := z5 i w hw; exact ⟨c1, z3.str c2 (.inl (Nat.le_trans c4 hq)), c3, c4⟩
+/-- how the specification splits; `pat`: the text f is a pattern in any case -/
+def splitSep (pat : Bool) (f w : Bytes) : Except Reason (List Bytes) :=
+  if pat = true ∨ 1 < f.length then match awkPattern f with | none => .error .pattern | some p => .ok (if w = [] then [] else splitPat p w (w.length + 2) 0 0) else splitBy f w
+theorem splitSep_false (f w : Bytes) : splitSep false f w = splitBy f w := by
+  rw [splitSep]; match f with
+    | [] => rfl
+    | [_] => rfl
+    | _ :: _ :: _ => rw [if_pos (.inr (by simp))]; rfl
+/-- the parts of a text; they stand in the free room -/
+def PartsAt (s : Mem) (p q i u : UInt64) (ps : List Bytes) : Prop := i = s.at 0 ∧ Split' s.h s.h (s.at 0) (s.at 1) p q ps ⟨s.h, u, 1⟩
+theorem partsR_eq {c s st p q w a b f} {pat : Bool} (S : State c s st) (s2 : Str s.h p q w) (l3 : Live s p q) (t1 : Str s.h a b f) (l2 : Live s a b) :
+    Sim c (partsR s p q (if pat then 1 else 0) a b) (lift (splitSep pat f w) st) (fun s' _ i u ps => Grow s s' ∧ PartsAt s' p q i u ps) := by
+  have L1 := S.laid
   have fl := t1.len; have fl' := t1.le
-  by_cases long : 1 < r.b - r.a
-  rotate_left
-  rw [if_neg long]
-  rw [lt64, fl] at long; simp only [UInt64.reduceToNat] at long
-  have s2 := g1.keep.str s1 (.inl (l1.below L))
-  have l3 := l1.grow g1
   have hq := l3.below L1
   have ls := s2.le; have hs := L1.hsize; have tp := L1.top; have hf := L1.half.2.1; have pl := L1.p_le
   obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
-  rw [bget_at' r.s 0 0 rfl, bget_at' r.s 1 1 rfl]
-  have key : ∃ ps, splitBy (st.val (txt "FS")).text w = .ok ps ∧ Split' r.s.h r.s.h (r.s.at 0) (r.s.at 1) p q ps (splitR (if r.a == r.b then 1 else 0) (bget r.s.h r.a) p q (r.s.at 0) (r.s.at 1) r.s.h) := by
-    rw [splitR, hN]
-    generalize (st.val (txt "FS")).text = f at t1 fl fl' long
-    match f, t1, fl, fl', long with
-    | [], t1, _, _, _ =>
-      rw [if_pos (by simpa using t1.nil.1)]
-      exact ⟨_, rfl, splitE_eq L1.short (by rw [hs]; exact tp) w N p (r.s.at 0) r.s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)⟩
-    | [c], t1, _, _, _ =>
-      obtain ⟨g1, g2, _, _⟩ := t1.cons
-      have ne : (r.a == r.b) = false := by rw [beq_eq_false_iff_ne]; intro e; rw [e, lt64] at g1; omega
-      rw [ne, if_neg (by decide), g2]
-      have pq : (p == q) = decide (w = []) := by
-        rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
-        constructor
-        · intro e; rw [e] at ls; exact List.length_eq_zero_iff.1 (by omega)
-        · intro e; subst e; exact s2.nil.1
-      rw [pq]
-      by_cases e : w = []
-      · subst e; rw [if_pos (by simp)]; exact ⟨[], rfl, Split'.none hf⟩
-      rw [if_neg (by simpa using e)]
-      have sb : splitBy [c] w = .ok (if c = 32 then splitBlanks w else splitChar c [] w) := by show Except.ok (if w = [] then [] else _) = _; rw [if_neg e]
-      refine ⟨_, sb, ?_⟩
-      by_cases b : c = 32
-      · subst b; rw [if_pos rfl, if_pos (by decide)]
-        exact splitB_eq L1.short (by rw [hs]; exact tp) w.length w (Nat.le_refl _) N p (r.s.at 0) r.s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)
-      · rw [if_neg b, if_neg (by simp only [beq_iff_eq]; exact fun z => b ((u64_eq c 32).1 z))]
-        exact splitC_eq L1.short (by rw [hs]; exact tp) c w.length w (Nat.le_refl _) N p (r.s.at 0) r.s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)
-    | _ :: _ :: _, _, _, _, h => simp at h
-  obtain ⟨ps, e, sq⟩ := key
-  rw [lift_ok e]; dsimp only [Except.bind]
-  generalize splitR (if r.a == r.b then 1 else 0) (bget r.s.h r.a) p q (r.s.at 0) (r.s.at 1) r.s.h = y at sq ⊢
-  rcases sq with z | ⟨z1, z2, z3, z4, z5⟩
-  · rw [z, if_pos (by decide)]; exact Sim.full _
-  · rw [z1, if_neg (by decide)]
-    have yy : Split' r.s.h r.s.h (r.s.at 0) (r.s.at 1) p q ps ⟨y.h, y.t, 1⟩ := .inr ⟨rfl, z2, z3, z4, z5⟩
-    exact (toLine_eq S1 h0 s2 l3 yy).mono fun _ g => g1.trans g
-  -- FS is a pattern
-  rw [if_pos long]
-  rw [lt64, fl] at long; simp only [UInt64.reduceToNat] at long
-  have s2 := g1.keep.str s1 (.inl (l1.below L))
-  have l3 := l1.grow g1
-  generalize (st.val (txt "FS")).text = f at t1 fl fl' long
-  have sb : splitBy f w = match awkPattern f with | none => .error .pattern | some p => .ok (if w = [] then [] else splitPat p w (w.length + 2) 0 0) := by
-    match f, long with
-    | [], h => simp at h
-    | [_], h => simp at h
-    | _ :: _ :: _, _ => rfl
-  rw [sb]
-  rcases patR_eq S1 t1 l2 with z | ⟨z1, z2⟩ | ⟨z1, P, z2, S2, g2, sl⟩
+  have cond : ((if pat then (1 : UInt64) else 0) == 1 || decide (1 < b - a)) = decide (pat = true ∨ 1 < f.length) := by
+    have : decide (1 < b - a) = decide (1 < f.length) := by rw [Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq, lt64, fl]; rfl
+    rw [this]; cases pat <;> simp
+  rw [partsR, cond, splitSep]
+  by_cases long : pat = true ∨ 1 < f.length
+  rotate_left
+  · rw [if_neg (by simpa using long), if_neg long, bget_at' s 0 0 rfl, bget_at' s 1 1 rfl]
+    have long : ¬ 1 < f.length := fun z => long (.inr z)
+    have key : ∃ ps, splitBy f w = .ok ps ∧ Split' s.h s.h (s.at 0) (s.at 1) p q ps (splitR (if a == b then 1 else 0) (bget s.h a) p q (s.at 0) (s.at 1) s.h) := by
+      rw [splitR, hN]
+      match f, t1, fl, fl', long with
+      | [], t1, _, _, _ =>
+        rw [if_pos (by simpa using t1.nil.1)]
+        exact ⟨_, rfl, splitE_eq L1.short (by rw [hs]; exact tp) w N p (s.at 0) s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)⟩
+      | [c], t1, _, _, _ =>
+        obtain ⟨g1, g2, _, _⟩ := t1.cons
+        have ne : (a == b) = false := by rw [beq_eq_false_iff_ne]; intro e; rw [e, lt64] at g1; omega
+        rw [ne, if_neg (by decide), g2]
+        have pq : (p == q) = decide (w = []) := by
+          rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
+          constructor
+          · intro e; rw [e] at ls; exact List.length_eq_zero_iff.1 (by omega)
+          · intro e; subst e; exact s2.nil.1
+        rw [pq]
+        by_cases e : w = []
+        · subst e; rw [if_pos (by simp)]; exact ⟨[], rfl, Split'.none hf⟩
+        rw [if_neg (by simpa using e)]
+        have sb : splitBy [c] w = .ok (if c = 32 then splitBlanks w else splitChar c [] w) := by show Except.ok (if w = [] then [] else _) = _; rw [if_neg e]
+        refine ⟨_, sb, ?_⟩
+        by_cases b : c = 32
+        · subst b; rw [if_pos rfl, if_pos (by decide)]
+          exact splitB_eq L1.short (by rw [hs]; exact tp) w.length w (Nat.le_refl _) N p (s.at 0) s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)
+        · rw [if_neg b, if_neg (by simp only [beq_iff_eq]; exact fun z => b ((u64_eq c 32).1 z))]
+          exact splitC_eq L1.short (by rw [hs]; exact tp) c w.length w (Nat.le_refl _) N p (s.at 0) s.h (Keep.refl _ _ _) s2 hq (Nat.le_refl _) (Nat.le_refl _) hf tp (by omega)
+      | _ :: _ :: _, _, _, _, h => simp at h
+    obtain ⟨ps, e, sq⟩ := key
+    rw [lift_ok e]; dsimp only
+    generalize splitR (if a == b then 1 else 0) (bget s.h a) p q (s.at 0) (s.at 1) s.h = y at sq ⊢
+    by_cases z : y.ok = 0
+    · rw [z, if_pos (by decide)]; exact Sim.full _
+    · rw [if_neg (by simpa using z)]
+      rcases id sq with z' | ⟨_, z2, z3, z4, _⟩
+      · exact absurd z' z
+      obtain ⟨S2, g2⟩ := S.cache (v' := s.v) (h' := y.h) (z3.wide _ _ (Nat.le_refl _) (Nat.le_trans z4 tp)) S.same
+      exact Sim.ok rfl S2 ⟨g2, rfl, sq.here z hq⟩
+  -- a pattern
+  rw [if_pos (by simpa using long), if_pos long]; dsimp only
+  rcases patR_eq S t1 l2 with z | ⟨z1, z2⟩ | ⟨z1, P, z2, S2, g2, sl⟩
   · rw [z, if_pos (by decide)]; exact .inr (.inl z)
   · rw [z1, if_pos (by decide), z2]; exact .inr (.inr z1)
   rw [z1, if_neg (by decide), z2]; dsimp only
-  generalize patR r.s r.a r.b = u at S2 g2 sl ⊢
+  generalize patR s a b = u at S2 g2 sl ⊢
   have L2 := S2.laid
   have s3 := g2.keep.str s2 (.inl (l3.below L1))
   have l4 := l3.grow g2
@@ -310,26 +308,39 @@ theorem lineR_eq {c s st k p q w} {a : Val} (S : State c s st) (h0 : LineIs k w 
   have pp : u.s.p = (u.s.at 0).toNat := rfl
   have pq : (p == q) = decide (w = []) := by
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, ← List.length_eq_zero_iff]; omega
-  rw [lineP, pq, bget_at' u.s 0 0 rfl, bget_at' u.s 1 1 rfl]; dsimp only
+  rw [pq, bget_at' u.s 0 0 rfl, bget_at' u.s 1 1 rfl]
   by_cases w0 : w = []
   · rw [if_pos (by simpa using w0), if_pos w0]
-    exact (toLine_eq (ps := []) S2 h0 s3 l4 (Split'.none hf)).mono fun _ g => (g1.trans g2).trans g
-  rw [if_neg (by simpa using w0), if_neg w0]
-  obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
-  rw [hN]
+    exact Sim.ok rfl S2 ⟨g2, rfl, Split'.none hf⟩
+  rw [if_neg (by simpa using w0), if_neg w0, hN]
   obtain ⟨r1, r2⟩ := splitP_eq (h0 := u.s.h) (t0 := u.s.p) (m := u.s.at 1) L2.short (by omega) s3 be tp (w.length + 2) N p p (u.s.at 0) 0 0 u.s.v u.s.h (by omega) (by omega) rfl rfl (Nat.le_refl _) (by omega) (by omega) (Keep.refl _ _ _) (Nat.le_refl _) hf sl L2.few
   generalize splitP N u.a p p p q (u.s.at 0) (u.s.at 1) u.s.v u.s.h = y at r1 r2 ⊢
   by_cases ok : y.ok = 1
   rotate_left
   · rw [if_pos (by simpa using ok)]; exact Sim.full _
   rw [if_neg (by simpa using ok)]
-  rw [ok] at r1
-  obtain ⟨S3, g3⟩ := S2.cache (Keep.refl _ _ _) (r2 ok)
-  have a0 : (Mem.mk y.b u.s.h u.s.o).at 0 = u.s.at 0 := (r2 ok).cells 0 (by unfold Ctx.n; omega)
-  have a1 : (Mem.mk y.b u.s.h u.s.o).at 1 = u.s.at 1 := (r2 ok).cells 1 (by unfold Ctx.n; omega)
-  have := toLine_eq (s := Mem.mk y.b u.s.h u.s.o) S3 h0 s3 (l4.grow g3) (by rw [a0, a1]; exact r1)
-  rw [a0] at this
-  exact this.mono fun _ g => ((g1.trans g2).trans g3).trans g
+  rcases id r1 with z' | ⟨_, z2, z3, z4, _⟩
+  · exact absurd (ok.symm.trans z') (by decide)
+  obtain ⟨S3, g3⟩ := S2.cache (h' := y.h) (z3.wide _ _ (Nat.le_refl _) (Nat.le_trans z4 tp)) (r2 ok)
+  have a0 : (Mem.mk y.b y.h u.s.o).at 0 = u.s.at 0 := (r2 ok).cells 0 (by unfold Ctx.n; omega)
+  have a1 : (Mem.mk y.b y.h u.s.o).at 1 = u.s.at 1 := (r2 ok).cells 1 (by unfold Ctx.n; omega)
+  refine Sim.ok rfl S3 ⟨g2.trans g3, a0.symm, ?_⟩
+  rw [a0, a1]
+  exact Split'.here (y := ⟨y.h, y.t, y.ok⟩) r1 (fun z => absurd (ok.symm.trans z) (by decide)) be
+/-- $0 is a new text -/
+theorem lineR_eq {c s st k p q w} {a : Val} (S : State c s st) (h0 : LineIs k w a.asLine) (s1 : Str s.h p q w) (l1 : Live s p q) : Sim c (lineR s k p q) (setLine a st) (fun s' _ _ _ _ => Grow s s') := by
+  have nm := ofs_name
+  have L := S.laid
+  have pf := textV_eq (k := 3) (x := "FS") S (by rw [L.names12 (by decide)]; exact nm.2.2.1) nm.2.2.2.1
+  have aw : a.text = w := by rw [← h0.text]; cases a <;> rfl
+  have sp : setLine a st = (textOf "FS" st).bind fun (f, st) => (lift (splitSep false f w) st).bind fun (l, st) => .ok ((), { st with line := a.asLine, fields := l.map .field }) := by subst aw; simp only [splitSep_false]; rfl
+  rw [lineR, sp]; dsimp only
+  refine Sim.step pf fun f st1 _ _ S1 ⟨g1, _, t1, l2⟩ => ?_
+  have s2 := g1.keep.str s1 (.inl (l1.below L))
+  have l3 := l1.grow g1
+  refine Sim.step (partsR_eq (pat := false) S1 s2 l3 t1 l2) fun ps st2 _ _ S2 ⟨g2, e, sq⟩ => ?_
+  rw [e]
+  exact (toLine_eq S2 h0 (g2.keep.str s2 (.inl (l3.below S1.laid))) (l3.grow g2) sq).mono fun _ g => (g1.trans g2).trans g
 theorem setF_eq {c s st a n k b d y} (S : State c s st) (hn : IsNum a n) (V : IsV s k b d y) : Sim c (setF s a k b d) (setField n y st) (fun s' _ _ _ _ => Grow s s') := by
   have sp : setField n y st = if n < 0 ∨ maxFields < n then .error .field else if n = 0 then setLine y st else rebuild ((resize st.fields (max st.fields.length n.natAbs)).set (n.natAbs - 1) y) st := by
     show (if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine y else _ : M Unit) st = _

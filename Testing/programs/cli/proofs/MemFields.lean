@@ -144,7 +144,7 @@ theorem State.line' {c s st} (S : State c s st) {h' : Buf} {t : UInt64} {w : Byt
   have L := S1.laid
   have hh2 : s2.h = h' := by subst hs2; rfl
   refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; in_front S.laid.cached, by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
-    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S1.count, fun j z hz => ?_, ⟨w, ⟨by rw [A]; rfl, rfl⟩, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
+    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S1.arrays.keep L g2 (fun k hk _ => by rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]), by rw [A, A, p2, g2.lo]; exact S1.count, fun j z hz => ?_, ⟨w, ⟨by rw [A]; rfl, rfl⟩, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S1.vars j z j0 hz).imp id fun V => V.grow L g2
   · rw [hh, A 3, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact (S1.fields j z hz).grow L g2
@@ -160,7 +160,7 @@ theorem rebuildR_eq {c s st} (S : State c s st) : Sim c (rebuildR s) (rebuild st
   have sp : rebuild st.fields st = (textOf "OFS" st).bind fun (sep, s) => .ok ((), { s with fields := st.fields, line := .str (joined sep (st.fields.map Val.text)) }) := rfl
   rw [rebuildR, sp]; dsimp only
   refine Sim.step p fun sep st1 e1 _ S1 ⟨g1, _, t1, l1⟩ => ?_
-  rw [textOf_eq S ofs.2.1] at e1; cases e1
+  rw [textOf_eq (i := 4) S ofs.2.1 (by rw [L.names12 (by decide)]; exact ofs.1) (by decide)] at e1; cases e1
   generalize textV s 4 = r at S1 g1 t1 l1 ⊢
   obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
   rw [hN, bget_at' r.s 3 3 rfl, bget_at' r.s 2 2 rfl, bget_at' r.s 0 0 rfl, bget_at' r.s 1 1 rfl]

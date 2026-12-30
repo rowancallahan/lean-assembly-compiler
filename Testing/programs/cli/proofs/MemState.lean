@@ -1,12 +1,21 @@
 -- uses: RuleRead
 /-! ## The interpreter: which memory is which state
 The heap h: the constants, then two halves; one of them is in use, its texts end where the free room begins. -/
+/-- an element of the table: the array, 3 + the number of its name, or 2^32 + d for the d-th loop around this place; key and value -/
+structure Elt where
+  own : Nat
+  key : Bytes
+  val : Val
 /-- what the program was read into: the heap with the constants (only them), the names, the tree and how many rules there are -/
 structure Ctx where
   c : Buf
   names : List Bytes
   t : Buf
   r : Nat
+  /-- the keys that the loops `for (k in a)` around this place still have to come to -/
+  hid : List Elt := []
+  /-- how many such loops there are around this place -/
+  dep : Nat := 0
 /-- the cell k of v -/
 def Mem.at (s : Mem) (k : Nat) : UInt64 := s.v.getD k 0
 /-- where the free room begins -/
@@ -44,7 +53,7 @@ def Awk.val (st : Awk) (x : Bytes) : Val := (look st.vars x).getD .none
 /-- the names and constants of the tree that is run -/
 structure Laid (c : Ctx) (s : Mem) : Prop where
   hsize : s.h.length = 2000000
-  cached : Cached (12 + 3 * c.names.length + c.r) s.v
+  cached : Cached (12 + 3 * c.names.length + (c.r + 300001)) s.v
   few : s.v.length < 2 ^ 22
   named : (∃ own, c.names = ownVars ++ own) ∧ c.names.Nodup
   low : (s.at 7).toNat = c.c.length ∧ 0 < c.c.length
@@ -55,11 +64,40 @@ structure Laid (c : Ctx) (s : Mem) : Prop where
   zero : s.at 12 = 0 ∨ s.at 12 = 1
 /-- the new cells are in front of the patterns -/
 macro "in_front" h:term : tactic => `(tactic| (repeat' (first | exact $h | refine Cached.set ?_ _ _ ?_ | omega | (simp only [UInt64.reduceToNat]; omega))))
-theorem Laid.vsize {c s} (l : Laid c s) : 12 + 3 * c.names.length + c.r < s.v.length := l.cached.size
+theorem Laid.vsize {c s} (l : Laid c s) : 12 + 3 * c.names.length + (c.r + 300001) < s.v.length := l.cached.size
+/-! The table of the elements (lib/AwkTable.lean) -/
+def hashOf (l : Bytes) : UInt64 := l.foldl (fun a c => (a * 31 + c.toUInt64) &&& 1073741823) 0
+def tagIs (own : Nat) (key : Bytes) : UInt64 := own.toUInt64 + hashOf key * 8589934592
+/-- the six cells from b on are the element -/
+structure ElemIs (s : Mem) (b : Nat) (e : Elt) : Prop where
+  own : 3 ≤ e.own ∧ e.own < 2 ^ 33
+  tag : s.at b = tagIs e.own e.key
+  key : Str s.h (s.at (b + 1)) (s.at (b + 2)) e.key ∧ Live s (s.at (b + 1)) (s.at (b + 2))
+  val : IsV s (s.at (b + 3)) (s.at (b + 4)) (s.at (b + 5)) e.val
+/-- the elements of the name i, as the specification has them -/
+def rel (T : List Elt) (i : Nat) : List (Bytes × Val) := (T.filter (·.own = i + 3)).map fun e => (e.key, e.val)
+/-- the table is T; f is its first cell -/
+structure Table (s : Mem) (f : Nat) (T : List Elt) : Prop where
+  count : (s.at 13).toNat = T.length ∧ T.length ≤ 50000
+  elems : ∀ j e, T[j]? = some e → ElemIs s (f + 6 * j) e
+  /-- a key comes only once in an array -/
+  uniq : ((T.filter (·.own < 2 ^ 32)).map fun e => (e.own, e.key)).Nodup
+/-- where the table begins -/
+@[irreducible] def Ctx.f (c : Ctx) : Nat := 12 + 3 * c.names.length + (c.r + 1)
+theorem Ctx.f_eq (c : Ctx) : c.f = 12 + 3 * c.names.length + (c.r + 1) := by unfold Ctx.f; rfl
+/-- the arrays: which names are arrays, and their elements -/
+structure Tab (c : Ctx) (s : Mem) (st : Awk) : Prop where
+  kinds : ∀ i x, 0 < i → c.names[i]? = some x → (look st.arrays x).isSome = decide (s.at (12 + 3 * i) = 5) ∧ (look st.vars x).isSome = decide (s.at (12 + 3 * i) ≠ 0 ∧ s.at (12 + 3 * i) ≠ 5)
+  arr : ∀ i x, 0 < i → c.names[i]? = some x → s.at (12 + 3 * i) = 5 → Str s.h (s.at (12 + 3 * i + 1)) (s.at (12 + 3 * i + 2)) [] ∧ Live s (s.at (12 + 3 * i + 1)) (s.at (12 + 3 * i + 2))
+  own : ∀ i x, 0 < i → i < 12 → c.names[i]? = some x → (look st.vars x).isSome = true
+  nf : look st.arrays (txt "NF") = none
+  start : (s.at 14).toNat = c.f
+  deep : (s.at (c.f - 1)).toNat = c.dep ∧ c.dep < 50000 ∧ ∀ e ∈ c.hid, e.own ≤ 2 ^ 32 + c.dep
+  elems : ∃ T, Table s c.f T ∧ (∀ i x, 0 < i → c.names[i]? = some x → (look st.arrays x).getD [] = rel T i) ∧ T.filter (2 ^ 32 ≤ ·.own) = c.hid
 structure State (c : Ctx) (s : Mem) (st : Awk) : Prop where
   laid : Laid c s
-  vars : ∀ i x, 0 < i → c.names[i]? = some x → (s.at (12 + 3 * i) = 0 ∧ st.val x = .none) ∨ IsV s (s.at (12 + 3 * i)) (s.at (12 + 3 * i + 1)) (s.at (12 + 3 * i + 2)) (st.val x)
-  arrays : st.arrays = []
+  vars : ∀ i x, 0 < i → c.names[i]? = some x → ((s.at (12 + 3 * i) = 0 ∨ s.at (12 + 3 * i) = 5) ∧ st.val x = .none) ∨ IsV s (s.at (12 + 3 * i)) (s.at (12 + 3 * i + 1)) (s.at (12 + 3 * i + 2)) (st.val x)
+  arrays : Tab c s st
   count : (s.at 2).toNat = st.fields.length ∧ (s.at 3).toNat + 3 * st.fields.length ≤ s.p ∧ (st.fields = [] ∨ s.lo ≤ (s.at 3).toNat)
   fields : ∀ (i : Nat) x, st.fields[i]? = some x → IsV s (s.h.getD ((s.at 3).toNat + 3 * i) 0) (s.h.getD ((s.at 3).toNat + 3 * i + 1) 0) (s.h.getD ((s.at 3).toNat + 3 * i + 2) 0) x
   line : ∃ w, LineIs (s.at 11) w st.line ∧ Str s.h (s.at 4) (s.at 5) w ∧ Live s (s.at 4) (s.at 5)
@@ -98,6 +136,27 @@ theorem at_set (v h : Buf) (o : Bytes) (i c : UInt64) (k : Nat) (hi : i.toNat < 
   by_cases q : i.toNat = k
   · subst q; simp [hi]
   · simp [q]
+theorem Laid.below {c s} (l : Laid c s) {i x} (h : c.names[i]? = some x) : i < c.names.length := (List.getElem?_eq_some_iff.1 h).1
+theorem ElemIs.keep {c s s' b e} (l : Laid c s) (g : Grow s s') (h : ∀ k, b ≤ k → k < b + 6 → s'.at k = s.at k) (E : ElemIs s b e) : ElemIs s' b e := by
+  refine ⟨E.own, by rw [h _ (by omega) (by omega)]; exact E.tag, ?_, ?_⟩
+  · rw [h _ (by omega) (by omega), h _ (by omega) (by omega)]; exact ⟨g.keep.str E.key.1 (.inl (E.key.2.below l)), E.key.2.grow g⟩
+  · rw [h _ (by omega) (by omega), h _ (by omega) (by omega), h _ (by omega) (by omega)]; exact E.val.grow l g
+theorem Table.keep {c s s' f T} (l : Laid c s) (g : Grow s s') (h : ∀ k, 12 ≤ k → k < f + 300000 → s'.at k = s.at k) (hf : 13 ≤ f) (t : Table s f T) : Table s' f T := by
+  refine ⟨by rw [h _ (by omega) (by omega)]; exact t.count, fun j e hj => (t.elems j e hj).keep l g fun k h1 h2 => h k (by omega) ?_, t.uniq⟩
+  have := (List.getElem?_eq_some_iff.1 hj).1; have := t.count.2; omega
+/-- only the cells below 12 and the heap change -/
+theorem Tab.keep {c s s' st st'} (l : Laid c s) (T : Tab c s st) (g : Grow s s') (h : ∀ k, 12 ≤ k → k < 12 + 3 * c.names.length + (c.r + 300001) → s'.at k = s.at k) (ha : st'.arrays = st.arrays := by rfl) (hv : st'.vars = st.vars := by rfl) : Tab c s' st' := by
+  have fd := c.f_eq
+  have n1 : 12 ≤ c.names.length := by obtain ⟨own, e⟩ := l.named.1; rw [e, List.length_append]; have : ownVars.length = 12 := by decide
+                                      omega
+  refine ⟨fun i x i0 hx => ?_, fun i x i0 hx => ?_, fun i x i0 i12 hx => ?_, by rw [ha]; exact T.nf, by rw [h _ (by omega) (by omega)]; exact T.start, by rw [h _ (by omega) (by omega)]; exact T.deep, ?_⟩
+  · have := l.below hx; rw [ha, hv, h _ (by omega) (by omega)]; exact T.kinds i x i0 hx
+  · have := l.below hx; rw [h _ (by omega) (by omega), h _ (by omega) (by omega), h _ (by omega) (by omega)]
+    intro z; obtain ⟨a, b⟩ := T.arr i x i0 hx z; exact ⟨g.keep.str a (.inl (b.below l)), b.grow g⟩
+  · rw [hv]; exact T.own i x i0 i12 hx
+  · obtain ⟨E, t1, t2, t3⟩ := T.elems
+    have h' : ∀ k, 12 ≤ k → k < c.f + 300000 → s'.at k = s.at k := by intro k h1 h2; rw [fd, Nat.add_assoc, Nat.add_assoc c.r 1 300000] at h2; exact h k h1 h2
+    exact ⟨E, t1.keep l g h' (by omega), fun i x i0 hx => by rw [ha]; exact t2 i x i0 hx, t3⟩
 /-- more of the free room is used: the state is the same -/
 theorem State.more {c s st} (S : State c s st) {h' : Buf} {t : UInt64} (k : Keep s.h h' s.p 2000000) (h1 : s.p ≤ t.toNat) (h2 : t.toNat ≤ (s.at 1).toNat) :
     State c (heapTo s.v h' s.o t) st ∧ Grow s (heapTo s.v h' s.o t) := by
@@ -107,7 +166,7 @@ theorem State.more {c s st} (S : State c s st) {h' : Buf} {t : UInt64} (k : Keep
   have p' : (heapTo s.v h' s.o t).p = t.toNat := by unfold Mem.p; rw [a]; rfl
   have L := S.laid
   have lw := L.low_le; have lh := L.half.1
-  refine ⟨⟨⟨by rw [← L.hsize]; exact k.1, L.cached.set _ _ (by simp only [UInt64.reduceToNat]; omega), by rw [heapTo, bset_len]; exact L.few, L.named, by rw [a]; exact L.low, by rw [a]; exact L.mid, ?_, by rw [a]; exact L.flags, fun i hi => ?_, by rw [a]; exact L.zero⟩, fun i x h0 hx => ?_, S.arrays, ?_, fun i x hx => ?_, ?_, S.out, by rw [a]; exact S.status, fun j hj => ?_⟩, g⟩
+  refine ⟨⟨⟨by rw [← L.hsize]; exact k.1, L.cached.set _ _ (by simp only [UInt64.reduceToNat]; omega), by rw [heapTo, bset_len]; exact L.few, L.named, by rw [a]; exact L.low, by rw [a]; exact L.mid, ?_, by rw [a]; exact L.flags, fun i hi => ?_, by rw [a]; exact L.zero⟩, fun i x h0 hx => ?_, S.arrays.keep L g fun k hk _ => by rw [a, if_neg (by omega)], ?_, fun i x hx => ?_, ?_, S.out, by rw [a]; exact S.status, fun j hj => ?_⟩, g⟩
   · rw [g.lo, p', a, a]; exact ⟨by omega, h2, L.half.2.2⟩
   · rw [← L.consts i hi]; exact k.2 i (.inl (by have := L.low.1; omega))
   · rw [a, a, a, if_neg (by omega), if_neg (by omega), if_neg (by omega)]

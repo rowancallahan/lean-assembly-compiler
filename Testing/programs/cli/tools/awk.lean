@@ -164,7 +164,7 @@ def ownH (h : Buf) : Buf := bset (bset (bset (bset (bset (bset (bset h 0 32) 1 1
 def stateV (v : Buf) (r u z : UInt64) : Buf :=
   let g := bsize v
   let c : UInt64 := u + (z - u) / 2
-  bpush (zerosN 1099511627776 (r + 300000) (bset (bset (bset (bset (bset (bset (bset (bset v 0 u) 1 c) 7 u) 8 c) 9 (u + (c - u) / 2)) 10 g) 11 4) 14 (g + r))) 0
+  bpush (zerosN 1099511627776 (r + 300001) (bset (bset (bset (bset (bset (bset (bset (bset v 0 u) 1 c) 7 u) 8 c) 9 (u + (c - u) / 2)) 10 g) 11 4) 14 (g + r + 1))) 0
 -- the arguments are in front of e, the options with their values in a, the program at p
 def start1 (x : List UInt8) (e p : UInt64) (a : Buf) : List UInt8 :=
   let i := argEnd (len' x) x p
