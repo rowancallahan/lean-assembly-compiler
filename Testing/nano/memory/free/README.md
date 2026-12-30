@@ -9,6 +9,8 @@ written: a def with frees must be the def of the input when its new names and fr
 gets a name in front of the call and is freed behind it, and so does an argument that reads a list which a later one uses up. A list that only one arm of an
 `if` uses up, where the `if` is itself a value (`let c := if a < 3 then bpush b 1 else mk 2`), is freed in the other arm (`w51`).
 
+A value of a new name that is itself a pair of one, `len o` of a built list, gets a pair of one around it (`w52`): the eraser takes one away there, and only there.
+
 **Refused since then:** a def that nobody calls and that would be refused if it were called with lists, such as `bpush (f b b) 1` with `f b c := c`.
 
 ## Tests (gate step `own`)
@@ -17,7 +19,7 @@ gets a name in front of the call and is freed behind it, and so does an argument
     python3 $F/build.py $W                          # the compiler as native programs; the check accepts the compiler's own source
     python3 $F/losses.py $W $W/losses               # 975 programs that must stay accepted
     python3 $F/compare.py $W $F/programs/*.lean     # values as without frees, the check never says no, no block left
-    python3 $F/planted.py $W                        # twelve mistakes in the stage, each must be noticed
+    python3 $F/planted.py $W                        # thirteen mistakes in the stage, each must be noticed
     python3 $F/eraser.py $W                         # the eraser and the scopes on right and wrong trees, and without each of their conditions
     python3 $F/limits.py $W                         # how much the compiler takes in 256 MB
     python3 $F/free_rule.py $W                      # 22 kinds of a wrong `free` are refused, their right twins accepted; four mistakes in the rules
