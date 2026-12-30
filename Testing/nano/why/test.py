@@ -3,7 +3,7 @@
 1. On every program of accept_pool, of Testing/programs and of the DIRs: `accepted` exactly when B2.bin gives code; else `line N: ..` with a line of the program.
 2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
 3. cases.txt: `=== TEXT`, then a program for which `why` must write exactly TEXT.
-4. why.sh: the texts for a program that is accepted, one that is refused, 60 of each kind of declaration, and when the work memory runs out (a small program with 60 lists alive stands in for `why`: since lists are freed no short program is known that takes `why` there).
+4. why.sh: the texts for a program that is accepted, one that is refused, 60 of each kind of declaration, and when the work memory runs out (a small program with a list that grows until the memory is full stands in for `why`: since lists are freed no short program is known that takes `why` there).
 PLANT=line|owner: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -80,8 +80,8 @@ if __name__ == "__main__":
                     ("structures and Option", "accepted", "".join(f"structure S{i} where\n  a : UInt64\n  b : UInt64\n" for i in range(60)) + "def g (a : UInt64) : UInt64 := let q : Option UInt64 := some a; match q with | none => 1 | some b => b\n" + m)]:
         (O / "sh.lean").write_text(p); g = subprocess.run([H / "why.sh", O, O / "sh.lean"], capture_output=True, text=True).stdout
         if not g.startswith(w): wrong.append((w, g)); print(f"  why.sh, {k}: {g!r}")
-    f = O / "full"; f.mkdir(exist_ok=True); (f / "sx").write_bytes((O / "sx").read_bytes()); (f / "sx").chmod(0o755); n = 60
-    s, c = native("B2.x86", ("def m (x : List UInt8) : List UInt8 :=\n" + "".join(f"  let a{i} := bpush bnew (len x);\n" for i in range(n)) + "  put [] (" + " + ".join(f"bget a{i} 0" for i in range(n)) + ")\n").encode()); assert c, "60 lists"
+    f = O / "full"; f.mkdir(exist_ok=True); (f / "sx").write_bytes((O / "sx").read_bytes()); (f / "sx").chmod(0o755)
+    s, c = native("B2.x86", ("def g : Nat → UInt64 → Buf → Buf\n  | 0, a, o => o\n  | n + 1, a, o => g n a (bpush o a)\ndef m (x : List UInt8) : List UInt8 := put [] (bsize (g 4294967296 1 bnew))\n").encode()); assert c, "the list that fills the memory"
     (f / "why.x86").write_bytes(native("jx.x86", c)[1]); g = subprocess.run([H / "why.sh", f, O / "sh.lean"], capture_output=True, text=True); w = "nano ran out of work memory, "
     if not (g.returncode == 1 and g.stdout.startswith(w)): wrong.append((w, g.stdout)); print(f"  why.sh, out of memory: {g}")
     P = [str(H / "../../programs")] + D
