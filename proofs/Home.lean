@@ -123,7 +123,7 @@ theorem b109 {c : Cpu} {i : Nat} (stop : ∀ (c : Cpu), T (behind Code.stop) c) 
   · rintro l c2 (rfl | ⟨rfl, g, g', q, m2, z⟩)
     · exact .now (stop c2)
     refine .call g g' (by decide +kernel) (q.wants f s) fun c3 R => ?_
-    have e := q.gives f s R; rw [m2] at e
+    have e := q.gives f s ⟨R, not_flushing g' (by decide +kernel)⟩; rw [m2] at e
     exact next c3 (h.copied e (by free) (by away') (by omega) (by omega) (by omega)) ⟨(ld_congr fun a h1 h2 => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)).trans (th z), ld_of e 8 (by decide), ld_of e 24 (by decide), ld_of e 32 (by decide)⟩
 theorem b111 {c : Cpu} {i : Nat} (hi : i < B.devs) (h : Loop m0 c.mem i i) (r : Heard c.mem i) (next : ∀ (c' : Cpu), Loop m0 c'.mem i i → Heard c'.mem i → ld8 c'.mem 2159026944 = B.w8 (B.media i) → Begins T (behind 111) c') : Begins T (behind 109) c := by
   have o := h.old; have few := h.few; have md := r.media
@@ -136,7 +136,7 @@ theorem b111 {c : Cpu} {i : Nat} (hi : i < B.devs) (h : Loop m0 c.mem i i) (r : 
   · rw [open_109]; apply does; unfold first_109 Code.real; walk [gt, ad, cp, md]; exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
   · rintro l c2 ⟨rfl, g, g', q, m2⟩
     refine .call g g' (by decide +kernel) (q.wants f s) fun c3 R => ?_
-    have e := q.gives f s R; rw [m2] at e
+    have e := q.gives f s ⟨R, not_flushing g' (by decide +kernel)⟩; rw [m2] at e
     have k : ∀ (x : Nat), x + 8 ≤ 2159026944 → ld8 c3.mem x = ld8 c.mem x := fun x hx => ld_congr fun a h1 h2 => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)
     have e0 := ld_of e 0 (by decide); simp only [Nat.add_zero, show UInt64.ofNat 0 = 0 from rfl, UInt64.add_zero] at e0
     exact next c3 (h.copied e (by free) (by away') (by omega) (by omega) (by omega)) ⟨(k _ (by decide)).trans r.this, (k _ (by decide)).trans r.media, (k _ (by decide)).trans r.read, (k _ (by decide)).trans r.write⟩ e0

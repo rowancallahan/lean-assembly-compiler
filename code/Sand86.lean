@@ -161,7 +161,7 @@ theorem carry_leads {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : U
 theorem Like.reply {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c2 d' c') : Reply d c d' c' := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  unfold Calls at h1 h2; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+  unfold Flushing at h5; unfold Calls at h1 h2; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h : Asks R W c) : Asks R W c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
@@ -178,9 +178,9 @@ theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h :
   | flush n l h1 h2 h3 => rw [r15] at h2; rw [m] at h3; exact .flush n l h1 h2 h3
   | forward n h1 h2 => rw [r0] at h2; exact .forward n h1 h2
 theorem Like.gives {c c2 c' : Cpu} (e : Like c c2) (h : Gives c2 c') : Gives c c' := by
-  have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have m := e.mem
+  have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
-  simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+  unfold Flushing at h1; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
 theorem Like.wants {c c2 : Cpu} (e : Like c c2) (h : Wants c) : Wants c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have m := e.mem

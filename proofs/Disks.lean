@@ -49,6 +49,9 @@ def Sites : List (Nat × List (Nat × Nat)) :=
    (244, [(24, 16)]), (245, [(1024, 512), (40, 8)]), (246, [(0, 8)]), (247, [(48, 8), (8, 8)]), (248, [(0, 8)]), (249, [(128, 16)]), (251, [(256, 256)]),
    (252, [(0, 8)]), (253, [(128, 40)]), (254, [(256, 256)]),
    (255, [(0, 8)]), (256, [(128, 104)]), (257, [(896, 16)]), (259, [(928, 16)]), (263, [(704, 16)]), (264, [(384, 128), (704, 16)])]
+/-- it is a call of record 14 -/
+def Flushing (c : Cpu) : Prop := ∃ q ∈ Sites, c.reg 15 = place q.1
+theorem not_flushing {c : Cpu} {n : Nat} (h : c.reg 15 = place n) (no : ∀ q ∈ Sites, place n ≠ place q.1) : ¬ Flushing c := fun ⟨q, hq, e⟩ => no q hq (h.symm.trans e)
 /-- the command that the three calls which pass one to the disk give it: FLUSH CACHE or FLUSH CACHE EXT; SYNCHRONIZE CACHE; the same, in what goes over USB -/
 def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7 ∨ m (Code.V + 12802) = 0xEA) ∧ (n = 254 → m (Code.V + 12800) = 0x35) ∧ (n = 263 → m (Code.V + 12815) = 0x35)
 /-- `n` bytes at `x`, a place among the copies of what the firmware has (from number 12288 / 8 of the base on) -/
@@ -62,9 +65,9 @@ structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop 
   handle : ∀ (x : Nat), c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → Room x 8 → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a)
   /-- CopyMem, to our memory; what comes is not said -/
   copy : ∀ (x n : Nat), c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → Room x n → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a)
-  /-- CopyMem, from the memory of `sys` to BOSS -/
+  /-- CopyMem, from the memory of `sys` to BOSS. What it brings is said for the other records only: in record 14 the firmware names functions, and nothing says that none of them is CopyMem -/
   give : ∀ (a b n : Nat), c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 →
-    (d' = d) ∧ (c'.mem = Base.write c.mem (Code.W + Sys.BOS + b) (slice c.mem (Code.W + a) n))
+    (d' = d) ∧ (¬ Flushing c → c'.mem = Base.write c.mem (Code.W + Sys.BOS + b) (slice c.mem (Code.W + a) n))
   /-- WaitForEvent: the number of the event, 8 bytes; ReadKeyStroke: a key, 4 bytes; which, is not said -/
   wait : c.reg 0 = F.wait → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → (d' = d) ∧ (∀ (a : Nat), (a < Code.V + 96 ∨ Code.V + 104 ≤ a) → c'.mem a = c.mem a)
   stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → (d' = d) ∧ (∀ (a : Nat), (a < Code.V + 104 ∨ Code.V + 108 ≤ a) → c'.mem a = c.mem a)

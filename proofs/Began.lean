@@ -131,7 +131,7 @@ inductive Wants (c : Cpu) : Prop
 /-- **what comes of it**: assumed of the firmware. No call here writes to a disk -/
 structure Gives (c c' : Cpu) : Prop where
   /-- CopyMem, from its own memory into ours -/
-  look : ∀ (a n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat a + B.add → c.reg 8 = UInt64.ofNat n → B.Fixed (c.reg 2) n → Shelf a n → c'.mem = Base.write c.mem a (B.rd (c.reg 2) n)
+  look : ¬ Flushing c → ∀ (a n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat a + B.add → c.reg 8 = UInt64.ofNat n → B.Fixed (c.reg 2) n → Shelf a n → c'.mem = Base.write c.mem a (B.rd (c.reg 2) n)
   /-- the same; what comes is not said -/
   peek : ∀ (x n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat x + B.add → c.reg 8 = UInt64.ofNat n → Room x n → ∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a
   /-- SetWatchdogTimer; ClearScreen; Stall; SetMem and CopyMem to BOSS, of which a piece can be seen here (`Mem` in proofs/Disks.lean): it becomes 0, and the copy of ring.S lies before it; `note` of ring.S -/
@@ -199,14 +199,17 @@ macro "known" h:term : tactic => `(tactic| exact Old.at' $h (by lists; simp only
 /-- other numbers than those that change -/
 macro "away" : tactic => `(tactic| (lists; simp))
 variable {T : List Ins → Cpu → Prop} {m0 : Mem}
+/-- the firmware's answer to a call that is none of record 14 -/
+structure Gave (c c' : Cpu) : Prop extends Gives c c' where
+  outside : ¬ Flushing c
 /-- a call that leaves the memory alone, or a copy, with the numbers before and after -/
 theorem to_call {l : List Ins} {c : Cpu} (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (W : Cpu → Prop) (w : ∀ (c : Cpu), W c → Wants c) (L : Leads (fun l c2 => (l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place n) ∧ (W c2) ∧ (Old m0 c2.mem K)) l c)
-    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gives c2 c3 → Begins T (behind n) c3) : Begins T l c := by
-  refine .code L ?_; rintro l c2 ⟨rfl, g, g', q, o⟩; exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o R
+    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gave c2 c3 → Begins T (behind n) c3) (no : ∀ q ∈ Sites, place n ≠ place q.1 := by decide +kernel) : Begins T l c := by
+  refine .code L ?_; rintro l c2 ⟨rfl, g, g', q, o⟩; exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o ⟨R, not_flushing g' no⟩
 /-- what a copy asks for -/
 def Looks (a n : Nat) (p : UInt64) (c : Cpu) : Prop := (c.reg 0 = B.copy) ∧ (c.reg 1 = UInt64.ofNat a + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (c.reg 2 = p)
 theorem Looks.wants {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) (c : Cpu) (h : Looks a n p c) : Wants c := .look a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s
-theorem Looks.gives {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) {c c' : Cpu} (h : Looks a n p c) (R : Gives c c') : c'.mem = write c.mem a (B.rd p n) := by have e := R.look a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s; rw [h.2.2.2] at e; exact e
+theorem Looks.gives {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) {c c' : Cpu} (h : Looks a n p c) (R : Gave c c') : c'.mem = write c.mem a (B.rd p n) := by have e := R.look R.outside a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s; rw [h.2.2.2] at e; exact e
 /-- after a copy: the old numbers, and one from the piece -/
 theorem Old.copied {m m' : Mem} {K : List (Nat × UInt64)} {a n : Nat} {p : UInt64} (h : Old m0 m K) (e : m' = write m a (B.rd p n)) (f : Free a n) (w : ∀ q ∈ K, q.1 + 8 ≤ a ∨ a + n ≤ q.1) : Old m0 m' K :=
   h.off (fun x hx => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)) f w
@@ -243,10 +246,10 @@ theorem b102 {c : Cpu} (h : Old m0 c.mem L1) (next : ∀ (c' : Cpu), Old m0 c'.m
     exact next c3 ((o3.also (ld_of e 48 (by decide))).also (ld_of e 64 (by decide)))
 /-- the same, for a piece that may also stop the machine -/
 theorem to_call' {l : List Ins} {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (W : Cpu → Prop) (w : ∀ (c : Cpu), W c → Wants c) (L : Leads (fun l c2 => (l = behind Code.stop) ∨ ((l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place n) ∧ (W c2) ∧ (Old m0 c2.mem K))) l c)
-    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gives c2 c3 → Begins T (behind n) c3) : Begins T l c := by
+    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gave c2 c3 → Begins T (behind n) c3) (no : ∀ q ∈ Sites, place n ≠ place q.1 := by decide +kernel) : Begins T l c := by
   refine .code L ?_; rintro l c2 (rfl | ⟨rfl, g, g', q, o⟩)
   · exact .now (stop c2)
-  · exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o R
+  · exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o ⟨R, not_flushing g' no⟩
 macro "free" : tactic => `(tactic| (unfold Free; decide))
 theorem b103 {c : Cpu} (h : Old m0 c.mem ([(2159026240, B.text), (2159026224, B.keys)] ++ L1)) (next : ∀ (c' : Cpu), Old m0 c'.mem ((2159026440, B.w8 (B.keys + 8)) :: L2) → Begins T (behind 103) c') : Begins T (behind 102) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h

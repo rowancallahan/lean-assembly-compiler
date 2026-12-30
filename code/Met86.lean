@@ -63,16 +63,14 @@ theorem real_one {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (e : UInt64.ofN
   num_one ha hb (by have := congrArg (· - B.add) e; simpa using this)
 theorem boss_one {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (e : B.boss + UInt64.ofNat a = B.boss + UInt64.ofNat b) : a = b :=
   num_one ha hb (by have := congrArg (· - B.boss) e; simpa [UInt64.add_comm] using this)
-/-- a question of record 14: the label behind the call says so -/
-def Site (c : Cpu) : Prop := ∃ (n : Nat) (l : List (Nat × Nat)), ((n, l) ∈ Sites) ∧ (c.reg 15 = place n)
 /-- a copy that must bring something that we look at: out of the firmware's memory, or to BOSS -/
 def Brings (c : Cpu) : Prop := (∃ (a n : Nat), (c.reg 1 = UInt64.ofNat a + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (B.Fixed (c.reg 2) n) ∧ (Shelf a n)) ∨
   (∃ (a b n : Nat), (c.reg 1 = B.boss + UInt64.ofNat b) ∧ (c.reg 2 = UInt64.ofNat (Code.W + a) + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (a + n ≤ 0x12000000) ∧ (0x8000 ≤ b) ∧ (b + n ≤ 0xA000))
-/-- **each question has an answer**. In record 14 no copy is asked for that `Brings` -/
-theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) (q : Site (cpuOf r.cpu) → ¬ Brings (cpuOf r.cpu)) : ∃ (r' : Real), Gate r r' := by
-  obtain ⟨s, d⟩ := r; dsimp only at R q
+/-- **each question has an answer** -/
+theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gate r r' := by
+  obtain ⟨s, d⟩ := r; dsimp only at R
   -- all functions but CopyMem say 1; and so does CopyMem, if it brings nothing
-  have calm : (((cpuOf s).reg 0 = B.copy) → ¬ Brings (cpuOf s)) → ∃ (r' : Real), Gate ⟨s, d⟩ r' := fun nb => by
+  have calm : (¬ Flushing (cpuOf s) → ((cpuOf s).reg 0 = B.copy) → ¬ Brings (cpuOf s)) → ∃ (r' : Real), Gate ⟨s, d⟩ r' := fun nb => by
     obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] 1 (Nat.le_refl _) (by decide)
     have m : (cpuOf s').mem = (cpuOf s).mem := by show memOf s' = memOf s; rw [h3]; exact write_nil _ _
     have z : ¬ (cpuOf s').reg 0 = 0 := by show ¬ rg s'.core.data 0 = 0; rw [h2]; decide
@@ -81,14 +79,14 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) (q : Site (cpuOf r.cpu
     · exact fun _ _ _ _ => ⟨m, fun _ _ _ => rfl, fun h => absurd h z, fun _ _ h => h⟩
     · exact fun _ _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
     · exact fun _ _ _ _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
-    · exact fun a b n h0 h1 h2 h3 h4 h5 h6 => absurd (.inr ⟨a, b, n, h1, h2, h3, h4, h5, h6⟩) (nb h0)
+    · exact fun a b n h0 h1 h2 h3 h4 h5 h6 => ⟨rfl, fun o => absurd (.inr ⟨a, b, n, h1, h2, h3, h4, h5, h6⟩) (nb o h0)⟩
     · exact fun _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
     · exact fun _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
     · exact fun _ _ => ⟨rfl, m⟩
     · exact fun _ _ => ⟨rfl, m⟩
     · exact fun _ _ _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
     · exact fun _ _ _ => ⟨rfl, m⟩
-    · exact fun a n h0 h1 h2 h3 h4 => absurd (.inl ⟨a, n, h1, h2, h3, h4⟩) (nb h0)
+    · exact fun o a n h0 h1 h2 h3 h4 => absurd (.inl ⟨a, n, h1, h2, h3, h4⟩) (nb o h0)
     · exact fun _ _ _ _ _ _ _ _ => by rw [m]
     · exact fun _ _ _ _ _ => m
     · exact fun _ _ => m
@@ -100,9 +98,8 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) (q : Site (cpuOf r.cpu
     · exact fun _ _ _ _ _ _ _ => ⟨fun _ _ => by rw [m], fun h => absurd h z⟩
     · exact fun _ _ _ _ _ _ _ => ⟨fun _ _ => by rw [m], fun h => absurd h z⟩
     · exact fun _ _ _ _ _ _ => by rw [m]
-  rcases Classical.em (((cpuOf s).reg 0 = B.copy) ∧ (Brings (cpuOf s))) with ⟨h0, br⟩ | no
-  · have ns : ¬ Site (cpuOf s) := fun h => q h br
-    have f : ∀ g ∈ [B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], ¬ (cpuOf s).reg 0 = g := fun g hg e => H.others g hg (h0.symm.trans e)
+  rcases Classical.em ((¬ Flushing (cpuOf s)) ∧ ((cpuOf s).reg 0 = B.copy) ∧ (Brings (cpuOf s))) with ⟨ns, h0, br⟩ | no
+  · have f : ∀ g ∈ [B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], ¬ (cpuOf s).reg 0 = g := fun g hg e => H.others g hg (h0.symm.trans e)
     have w1 : ∀ {A : Prop} {i : Nat}, (cpuOf s).reg 0 = (Boots.firm (B := B)).read i → A := fun e => absurd (h0.symm.trans e) (H.read _)
     have w2 : ∀ {A : Prop} {i : Nat}, (cpuOf s).reg 0 = (Boots.firm (B := B)).write i → A := fun e => absurd (h0.symm.trans e) (H.write _)
     rcases br with ⟨a, n, h1, h8, h2, sh⟩ | ⟨a, b, n, h1, h2, h8, ha, hb, hc⟩
@@ -125,9 +122,9 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) (q : Site (cpuOf r.cpu
       · exact fun e => absurd e (f (B.w8 (B.keys + 8)) (by simp))
       · exact fun e => absurd e (f (B.w8 (B.text + 8)) (by simp))
       · exact fun e => absurd e (f (B.w8 (B.text + 40)) (by simp))
-      · exact fun n l e1 e2 => absurd ⟨n, l, e1, e2⟩ ns
+      · exact fun n l e1 e2 => absurd ⟨(n, l), e1, e2⟩ ns
       · exact fun n hn e => absurd (h0.symm.trans e) (H.forward n hn)
-      · intro x k _ e1 e8 _ sx; unfold Shelf at sx; rw [num_DEV] at sx; nums at sx; obtain ⟨rfl, rfl⟩ := one x k e1 e8 (by omega); exact m
+      · intro _ x k _ e1 e8 _ sx; unfold Shelf at sx; rw [num_DEV] at sx; nums at sx; obtain ⟨rfl, rfl⟩ := one x k e1 e8 (by omega); exact m
       · exact fun x k _ e1 e8 rm => off x k e1 e8 rm
       · exact fun e => absurd e (f _ (by simp))
       · exact fun e => absurd e (f _ (by simp))
@@ -152,14 +149,14 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) (q : Site (cpuOf r.cpu
       · intro a' b' n' _ e1 e2 e8 ha' hb' hc'
         obtain rfl := boss_one (by omega) (by omega) (e1.symm.trans h1); obtain rfl := num_one (by omega) (by omega) (e8.symm.trans h8)
         have ea := real_one (by nums; omega) (by nums; omega) (e2.symm.trans h2); obtain rfl : a' = a := by omega
-        exact ⟨rfl, m⟩
+        exact ⟨rfl, fun _ => m⟩
       · exact fun e => absurd e (f (B.fn 96) (by simp))
       · exact fun e => absurd e (f (B.w8 (B.keys + 8)) (by simp))
       · exact fun e => absurd e (f (B.w8 (B.text + 8)) (by simp))
       · exact fun e => absurd e (f (B.w8 (B.text + 40)) (by simp))
-      · exact fun n l e1 e2 => absurd ⟨n, l, e1, e2⟩ ns
+      · exact fun n l e1 e2 => absurd ⟨(n, l), e1, e2⟩ ns
       · exact fun n hn e => absurd (h0.symm.trans e) (H.forward n hn)
-      · exact fun _ _ _ e _ _ sx => nw (by unfold Shelf at sx; rw [num_DEV] at sx; nums at sx ⊢; omega) e
+      · exact fun _ _ _ _ e _ _ sx => nw (by unfold Shelf at sx; rw [num_DEV] at sx; nums at sx ⊢; omega) e
       · exact fun _ _ _ e _ rm => nr rm e
       · exact fun e => absurd e (f _ (by simp))
       · exact fun e => absurd e (f _ (by simp))
@@ -171,7 +168,7 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) (q : Site (cpuOf r.cpu
       · exact fun e => absurd e (f _ (by simp))
       · exact fun _ _ e => absurd e (f _ (by simp))
       · exact fun _ e => absurd e (f _ (by simp))
-  · exact calm fun h b => no ⟨h, b⟩
+  · exact calm fun o h b => no ⟨o, h, b⟩
 /-- ring.S, too: `begin` changes nothing, and `enter` if the process has done nothing -/
 theorem ring_met {s : X86KState} (R : Room s) (idle : ∀ (a b : Nat) (m : Sys.Mem), B.ring a b m m) : ∃ (s' : X86KState), (Begun s s') ∧ (Enter s s') := by
   obtain ⟨s', h1, _, h3⟩ := window_met R Code.REC [] 0 (Nat.le_refl _) (by decide)
@@ -225,7 +222,7 @@ theorem gate_writes {s : X86KState} (R : Room s) {i a o : Nat} {q : UInt64} {h :
   · intro n l e1 e2; exfalso; have e := g15.symm.trans e2; revert e; revert e1; unfold Sites; simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false]
     rintro (⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩) <;> decide +kernel
   · exact fun n hn e => absurd (g0.symm.trans e) (N.forward n hn)
-  · exact fun _ _ e => absurd e (f _ (by simp))
+  · exact fun _ _ _ e => absurd e (f _ (by simp))
   · exact fun _ _ e => absurd e (f _ (by simp))
   · exact fun e => absurd e (f _ (by simp))
   · exact fun e => absurd e (f _ (by simp))

@@ -29,7 +29,7 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
   · intro l c2 u; rcases u with u | ⟨rfl, g14, g15, g0, g1, g2, g8, le, m2⟩
     · exact .now (.inl ⟨u, rfl⟩)
     refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) fun d' c3 R => ?_
-    obtain ⟨rfl, m3⟩ := R.give _ _ _ g0 g1 g2 g8 le lo hi; rw [m2] at m3
+    obtain ⟨rfl, m3⟩ := R.give _ _ _ g0 g1 g2 g8 le lo hi; have m3 := m3 (not_flushing g15 (by decide +kernel)); rw [m2] at m3
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
     rw [at_216]; apply does; unfold code216; walk []
     have fr : ∀ (a : Nat), (a < Code.W + Sys.BOS + nat4 r 4 ∨ Code.W + Sys.BOS + nat4 r 4 + nat4 r 8 ≤ a) → c3.mem a = c.mem a := fun a ha => by rw [m3]; exact write_off _ _ _ _ (by rw [slice_len]; omega)
