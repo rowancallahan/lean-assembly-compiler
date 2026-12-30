@@ -35,6 +35,10 @@
 | `ValTok.lean` | `vals_id`: a text whose comparisons all stand in the conditions of `if` (`ValSpec.noVal`, one linear scan) is unchanged by `vals`; used for the compiler's own source (Nano/Expr/SrcVal.lean) |
 | `DotSpec.lean`, `DotSound.lean` | `DotSpec.dots`: `x . y . z` becomes one name with dots, `{ … }` and `⟨ … ⟩` get parentheses around them, `{ p with` its own token (trusted, part of `ds`, right after the frame); `t162_sound` |
 | `PrjSpec.lean`, `PrjSound.lean` | `PrjSpec.prj`: `( f a ) . x` becomes a call of a projection def `@T@x` (trusted, part of `ds`, right after the names with dots); `t273_sound` |
+| `LstSpec.lean` | `LstSpec.lst`: a def that takes a list apart (`\| [] =>`, `\| b :: t =>`) becomes a loop with a count, the list and an index (trusted, part of `ds`; Testing/notes/LISTS.md) |
+| `LstSound1.lean`, `LstSound.lean`, `LstLen.lean`, `LstTop.lean` | `t309_sound`: `t.length < 2^24`, `t309 t ≠ []` ⇒ `lst t = some (t309 t)` and it has fewer than 2^24 words (`LstLen`: how long the text can get) |
+| `LstTok.lean` | `lst_tokWF`: whole tokens, and no `::` is left |
+| `LstThm.lean` | `loop_eq`: for every body, such a loop from `(len' y) y 0` is the recursion on the list `y` (shorter than 2^64); examples. That Lean and nano read the text so is tested |
 | `TypSpec.lean` | `TypSpec.tyDs`: structures split into their fields (trusted, the last step of `ds`; Testing/notes/STRUCT_NATIVE.md) |
 | `TypName.lean` … `TypAll.lean`, `TypStage.lean`, `TypTok.lean` | `t255_ok`: the types stage meets `tyDs`; `tyDs_tokWF`: what it writes is `TokWF` (list of the files: STRUCT_NATIVE.md) |
 | `DsTop.lean` | the whole desugaring: `t10_sound`: `TokLM t`, `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)`; `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`; `ds_tokDefs`: also, every def of `ts'` has a proper name (used by Nano/Expr/AcceptP.lean); `ds_id` |
@@ -65,7 +69,8 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | counter match (`t152`; `CtrSpec`) | t140–t156 | – |
 | counter at any place (`t157` `hasNat`, `t158` `plusP`; `t159` `TypSpec.pre`, Typ.lean) | t157–t159 | – |
 | free | t105–t111 | 56–59, 67–70, 74–76 |
-| next free | t279–t309, t354– | 85–89 (90–99: lexer-internal kinds) |
+| lists taken apart (`t309`, `LstSpec.lst`, between the operator forms and the definition forms) | t279–t309 (t292, t308 free) | 86 (`::`) |
+| next free | above the highest number in use (`grep -o 'def t[0-9]*' Dsg.lean Typ.lean`; numbers between t354 and t399 are partly used) | 87–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 

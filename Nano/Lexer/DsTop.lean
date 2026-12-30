@@ -1,6 +1,7 @@
 /- Nano/Lexer/DsTop: **the desugar stage as a whole** (`C.t10`, `DsSpec.ds`): it meets its specification (`t10_sound`), its
 output is a token buffer of the parser (`ds_tokWF`), and a text without any of the rewritten forms is unchanged (`ds_id`). -/
 import Nano.Lexer.TypTok
+import Nano.Lexer.LstTok
 import Nano.Lexer.BytSound
 import Nano.Lexer.StrSound
 import Nano.Lexer.HoleSound
@@ -18,14 +19,15 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
   obtain ⟨d, hd, h2⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨q, hq, h2⟩ := Option.bind_eq_some_iff.1 h2
-  obtain ⟨p, hp, h2'⟩ := Option.bind_eq_some_iff.1 h2
+  obtain ⟨p, hp, h2⟩ := Option.bind_eq_some_iff.1 h2
+  obtain ⟨p1, hp1, h2'⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨b', hb', h2''⟩ := Option.bind_eq_some_iff.1 h2'
   obtain ⟨b3, hb3, h2''⟩ := Option.bind_eq_some_iff.1 h2''
   unfold dsQ at h2''
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
   obtain ⟨c', hc', h3⟩ := Option.bind_eq_some_iff.1 h3
   obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
-  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hb') hb3) hc) hc') hv) h4
+  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (LstSpec.lst_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hp1) hb') hb3) hc) hc') hv) h4
   obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
   exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 
@@ -70,7 +72,7 @@ theorem tokLB_byte {p : Bool} {ts : List UInt64} (h : TokLB p ts) : ∀ w ∈ ts
         · decide
     · exact ih w hw
   | pp t hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) ih
-  | op t hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) ih
+  | op t hk _ ih => exact one (by rcases hk with rfl | rfl | rfl <;> decide) ih
   | cm t _ hk _ ih => exact one (hk.elim (fun h => UInt64.le_trans h (by decide)) (fun h => UInt64.le_trans h.2 (by decide))) ih
   | fn t _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
   | pr t _ _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih

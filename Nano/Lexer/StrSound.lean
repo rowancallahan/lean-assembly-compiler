@@ -580,7 +580,7 @@ theorem chk_Fr : ∀ (f : Nat) (a : W), chk f a = true → Fr a
     intro u hu
     have := chk_Fr f _ h.2 u hu
     rcases h.1 with h1 | h1
-    · exact .op k (.inr h1) this
+    · exact .op k (.inr (.inl h1)) this
     · exact .kw k h5 h14 h1 this
 
 set_option maxRecDepth 20000 in
@@ -704,7 +704,7 @@ theorem pc_cases {e : W} (h : Pc e) : (Sp e ∧ Fr e) ∨ (∃ w : W, (∀ c ∈
       · exact (Sp.one (k := 49) (by decide)).app i
       · exact (Sp.one (k := 48) (by decide)).app i
   | pp t h => exact .inl ⟨.one (by rcases h with rfl | rfl <;> decide), fun u hu => .pp t h hu⟩
-  | op t h => exact .inl ⟨.one (by rcases h with rfl | rfl <;> decide), fun u hu => .op t h hu⟩
+  | op t h => exact .inl ⟨.one (by rcases h with rfl | rfl | rfl <;> decide), fun u hu => .op t h hu⟩
   | cm t h1 h2 =>
     have h1' := UInt64.le_iff_toNat_le.1 h1
     have h2' : t.toNat ≤ 83 := by rcases h2 with h | h
@@ -801,7 +801,7 @@ theorem scopes_tok {ts : W} (h : TokLS ts) : ∀ (f : Nat) (s r : W), scopes f t
     | num bs => exact go 5 _ rfl (by decide) (by decide)
     | id nm => exact go 14 _ rfl (by decide) (by decide)
     | pp t q => exact go t [] rfl (by rcases q with rfl | rfl <;> decide) (by rcases q with rfl | rfl <;> decide)
-    | op t q => exact go t [] rfl (by rcases q with rfl | rfl <;> decide) (by rcases q with rfl | rfl <;> decide)
+    | op t q => exact go t [] rfl (by rcases q with rfl | rfl | rfl <;> decide) (by rcases q with rfl | rfl | rfl <;> decide)
     | cm t h1 => have h1' := UInt64.le_iff_toNat_le.1 h1; simp at h1'; exact go t [] rfl (big (by omega)).1 (big (by omega)).2
     | fn t h1 => have h1' := UInt64.le_iff_toNat_le.1 h1; simp at h1'; exact go t [] rfl (big (by omega)).1 (big (by omega)).2
     | pr t h1 => have h1' := UInt64.le_iff_toNat_le.1 h1; simp at h1'; exact go t [] rfl (big (by omega)).1 (big (by omega)).2

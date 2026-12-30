@@ -28,7 +28,6 @@ Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin aga
 Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
 Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
 Testing/nano/listparam/proto_spec.py | tool | prototype for LIST_PARAM.md, kept as evidence
-Testing/nano/memory/free/build.py | tool | prototype of freeing, not part of the compiler yet (README.md there); becomes a gate step with the stage
 Testing/nano/memory/occurs.lean | tool | counts how often the forms of OWN_SHARE.md could be used, no verdict
 Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/narrow/probe.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs

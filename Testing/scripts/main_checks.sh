@@ -438,6 +438,10 @@ s_readbuilt() {  # programs that read a list they built vs Lean; attacks, random
   Testing/nano/readbuilt/run.sh "$W/readbuilt" 600 "$SEED" | tee "$W/readbuilt.out"
   grep -q '^readbuilt: OK$' "$W/readbuilt.out"
 }
+s_lists() {  # definitions that take a list apart (`[]`, `b :: t`) vs Lean, the rules and the machine code; planted mistakes, about 8 min (Testing/notes/LISTS.md)
+  Testing/nano/lists/run.sh "$W/lists" "$SEED" | tee "$W/lists.out"
+  grep -q '^lists: OK$' "$W/lists.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -530,6 +534,7 @@ step crossnative s_crossnative
 step deadarm s_deadarm
 step why s_why
 step readbuilt s_readbuilt
+step lists s_lists
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

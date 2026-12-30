@@ -17,6 +17,7 @@ def desugar (a : List UInt64) : Except String (List UInt64) := do
   let some b := DotSpec.dots b | throw "dots"
   let some b := PrjSpec.prj b | throw "result-field"
   let some b := OpSpec.ops b | throw "operator"
+  let some b := LstSpec.lst b | throw "list"
   let some b := FunSpec.fnDs b | throw "fun"
   let some b := ctrDs b | throw "counter"
   let some b := PipeSpec.pipe b | throw "pipe"

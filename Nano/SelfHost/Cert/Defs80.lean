@@ -11,16 +11,8 @@ open NanoMain ParSpec
 theorem ok_490 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 490) :
     Spec490 inp (defMean inp κC ms PC.d490) := by
   intro a0 a1 a2
-  refine defMean_den (C.v125 a0 a1 a2) PC.b490 ([.b a0, .w a1, .w a2] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v104b a0 a1 a2) PC.b490 ([.b a0, .w a1, .w a2] ++ List.replicate 47 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b490
-  den_unfold
-  den
-
-theorem ok_491 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 491) :
-    Spec491 inp (defMean inp κC ms PC.d491) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v126 a0 a1 a2) PC.b491 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b491
   den_unfold
   den
 

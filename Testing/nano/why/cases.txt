@@ -70,7 +70,7 @@ def m (x : List UInt8) : List UInt8 :=
   let a := 1;
    let b := 2;
   put [] a
-=== line 2: `match` on a list is not supported: use `rd` and an index
+=== line 4: a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind
 def m (x : List UInt8) : List UInt8 := 
   match x with
   | [] => []
@@ -258,3 +258,18 @@ def f (o : Bytes) : List UInt8 := puts o "a b c"
 def g (o : Bytes) : List UInt8 := puts (puts o "d") "e"
 def h (a : UInt64) : UInt64 := a + y
 def m (x : List UInt8) : List UInt8 := puts (g []) "f"
+def s : List UInt8 → UInt64
+  | [] => 0
+  | b :: t => b.toUInt64 + s t
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== line 2: a `match` on a list has the two cases `[]` and `b :: t` and is the whole body of a definition
+def s (x : List UInt8) : UInt64 :=
+  match x with
+  | [] => 0
+  | _ => 1
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== line 3: a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind
+def s : List UInt8 → UInt64
+  | [] => 0
+  | b :: t => b.toUInt64 + len t
+def m (x : List UInt8) : List UInt8 := put [] (s x)
