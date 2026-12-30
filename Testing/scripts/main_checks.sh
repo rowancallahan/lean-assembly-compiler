@@ -214,7 +214,7 @@ s_arm() {
   # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ARM_HEAVY:-"$hc Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
+  local H=${ARM_HEAVY:-"$hc Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
     for m in $H; do
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
@@ -248,15 +248,14 @@ s_x86() {
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointAcceptX86 (covers JointCloseX86): exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
-# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): two modules of the root closure need 11 to 12 GB each as
-# one Lean process: Nano.Expr.SrcFacts 12.2 GB (the kernel checks on C's source text, once for SelfSrc and SelfC, which then
-# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.3 GB. Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): the certificate of C.g56 needs 11.3 GB as
+# one Lean process. (Nano.Expr.SrcFacts needed 12.2; since 2026-12-30 it checks C's text def by def in 1.6 GB.) Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
 # and is in the list too. The other modules measured stay under 5 GB per process. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
-# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SrcFacts, then SelfSrc and SelfC, which import it). Lake has no -j:
+# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SelfSrc Nano.Main.SelfC"} m
   for m in $H; do
     LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
     LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }

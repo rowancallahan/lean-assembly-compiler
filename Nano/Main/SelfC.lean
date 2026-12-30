@@ -10,7 +10,6 @@ and enough output and work space. -/
 import Nano.Main.SelfLink
 import Nano.SelfHost.SrcLink.Top
 import Nano.Expr.SrcFacts
-import Nano.Expr.SrcVal
 open LeanRV64D
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec
