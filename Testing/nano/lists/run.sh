@@ -24,4 +24,5 @@ python3 "$H/building/machine.py" "$O/free" "$O/built" 600 "$SEED"
 python3 "$H/building/pairs.py" "$B/check" "$O/free" "$O/pairs"          # each form with each older feature
 if [ "$(uname -m)" = x86_64 ] && command -v qemu-aarch64 aarch64-linux-gnu-gcc > /dev/null; then python3 "$H/building/targets.py" "$O/free" "$O/pairs" 300 "$SEED"; else echo "SKIP targets.py: needs an x86-64 host, qemu-aarch64 and aarch64-linux-gnu-gcc"; fi
 python3 "$H/building/bldplant.py" "$O/bldplant"
+python3 "$H/building/people.py" "$B/check" "$O/free" "$O/people" | tail -1
 echo "lists: OK"

@@ -1,5 +1,5 @@
-# `UInt8` as a type (step 3a of the lists): plan and prototype
-**State:** two versions of the rules run as prototypes against Lean. Nothing of it is in the compiler, nothing is proved. `Testing/nano/lists/uint8/` has both as patches (`A.patch`, `B.patch`) and the tests.
+# `UInt8` as a type (step 3a of the lists)
+**State:** in a work tree, saved as `Testing/nano/lists/uint8/B.patch`; not part of the build. Proved there: lexer, parser, expression layer, bridge. The compiler compiles itself (865,080 bytes). Not finished: certificates, Joint, ARM, x86-64, the gate.
 
 ## What `UInt8` means in Lean (checked for all 65,536 pairs, `facts.lean`)
 | | as `UInt64` |
@@ -11,52 +11,41 @@
 | a number | mod 256: `(300 : UInt8)` is 44 |
 | `.toUInt64`; `(w).toUInt8` | the value; `w &&& 255` |
 
-## Two versions
-**A: one more stage, right in front of the parser.** It knows the type of every name, refuses a mix of `UInt8` and `UInt64`, and writes `UInt64`. It cuts late: one `&&& 255` at the end of an expression.
-**B: the parser learns the type.** It already gives every expression a type and refuses mixes. A byte is one more kind of word, and `+ - * <<<` on two bytes write the cut at once.
+## How it works
+* **The parser learns the type.** A byte is one more kind of word: `Sh.b8`. `Sh.big` is a plain number from 256 on. `+ - * <<<` on two bytes write `&&& 255` at once (`ParSpec.byteOp`); a mix of `UInt8` and `UInt64` is refused.
+  The layout of values and `Spec/` do not change.
+* **Conversions** are three words that no text can write: 129 (`w`, known to be a byte), 130 (`w.toUInt8`), 131 (`b.toUInt64`). The parser makes a tuple of one from them (`ParSpec.mark`), three deep: it costs no machine code and hides the type outside, as Lean does.
+* **List elements:** a pass in front of the list rules (`BldSpec.elms`) writes a general element `E` as `(E.toUInt64).toUInt8`, a form that the list rules already read. So their proofs stay as they were.
+* `BldSpec.dot8`, right before the types stage, turns `y.toUInt8` and `y.toUInt64` into the words. nano's own words (`rd.toUInt8`) stay whole and are refused.
+* **In the Lean term a byte is the `UInt64` that holds it** (`ExprSpec.wSh`, `DefI.words`, the node `Na.con`). The bridge gives the shape of a byte the type and the stored equations of a word.
 
-In both a byte is a number below 256 in one place. Its kind stands only in the parser's own table (B: the shape 16384; also 16385, a number from 256 on, and 16386, an operator on numbers alone). What the parser gives to the next stage, the layout of values and `Spec/` do not change.
-Both need the same small changes in earlier stages: any byte expression as an element, `.toUInt8`, `.toUInt64`, `let y : UInt8`, `(5 : UInt8)`.
+## What the main theorem says about a program with `UInt8`
+`nano_theorem` says: the machine code computes what the program means **as nano's rules read it**. In that reading a `UInt8` is a `UInt64` below 256, and each operation cuts its result back to 8 bits.
+So the theorem does not say that this is the `UInt8` that the user wrote. For that we have:
+* the rules, short enough to read: `ParSpec.byteOp`, `binTy`, `mark`; `BldSpec.elms`, `dot8`;
+* tests against Lean itself (table below), and `facts.lean`: each operation on all pairs of bytes;
+* the proof tool (`Testing/trialexport`), once it has its rule for `UInt8`: then one theorem in Lean for each program, about the user's own text. **It does not have it yet, so this step is not finished.**
 
-| | A | B |
-|---|---|---|
-| compiler code, the type itself | about 45 KB (estimated: 9 bytes for each token of the rules) | **3,700 bytes, measured**: written, and the compiler compiles itself (855,552 bytes) |
-| compiler code, earlier stages | about 9 KB (estimated the same way) | the same |
-| the compiler then has | about 906,000 bytes | about 865,000 bytes |
-| code against rules | no code | 3,255 programs, word for word the same |
-| machine code against Lean | no code | 975 accepted programs, 0 wrong |
-| the 60 ordinary programs | 22 | 22 |
-| 3,141 older programs | 1,101 accepted before keep their values, 2 more | the same |
-| set `one` (3,848 programs) | 1,346 accepted, 0 wrong | 768 accepted, 0 wrong |
-| set `two` (11,520) | 2,109 accepted, 0 wrong | 736 accepted, 0 wrong |
-| set `conv` (4,950) | 1,336 accepted, 0 wrong | 1,218 accepted, 0 wrong |
-| 67 programs by hand, next to every older feature | 0 wrong | 0 wrong |
-| 3,000 random programs, two thirds spoiled | 777 accepted, 0 wrong | 715 accepted, 0 wrong |
-| planted mistakes | 8, each found | 9, each found |
-| proof | new files for the stage; the stages in front get new cases | the parser's rules and code change: see below |
+It is the same gap as for `::` and `++`: there, too, the rules and not the theorem say what the user's text means.
 
-**Refused, valid in Lean**
-| | A | B |
-|---|---|---|
-| `a * b / c`, `a <<< b >>> c` | refused (write parentheses) | taken |
-| a number from 256 on as a byte: `b + 300`, `def k : UInt8 := 300` | taken (mod 256) | refused; this is most of B's extra refusals in the sets |
-| `let y := 3; y + b` | refused | refused: a `let` with a number alone is a `Nat` for good in the number rule, for `UInt64` too |
-| `3 <<< b`; `(3).toUInt8`; a shift behind a number in a `++` | refused | refused |
-| a byte as a field of a structure, an enum or an `Option` | refused | refused: the owner's decision |
-| `b.toNat`, `min`, `max`, `~~~` | left out | left out |
-
-## The proof for B
-At most 224 files (without the generated ones) name something that B changes: 65 in `Nano/Parser`, 80 in `bridge/`, 32 in `Nano/Lexer`. That is a text search and an upper bound; many name only a type that stays. Building the parser's proofs with B stops first in `ParInduct`, `ParInvRep` and `EmitInduct`. The kinds of change:
-* one more case where a proof goes through all types or all heads of a call (three conversions, one type);
-* an operator's result is computed (`binTy`) and no longer always a `UInt64`;
-* a number's type depends on its value (below 256 or not);
-* the code writes up to three nodes for one operator, so the invariant of the node table takes three steps there.
-`ParSpec` is part of what the headlines rest on, so the reviewer has to read B's 50 changed lines of rules; for A it would be a new file of 250 lines.
+## Refused, valid in Lean
+* a number from 256 on as a byte (`b + 300`, `def k : UInt8 := 300`); `3 <<< b`; `(3).toUInt8`; a shift behind a number in a `++`;
+* `let y := 3; y + b`: a `let` with a number alone is a `Nat` for good, for `UInt64` too;
+* a byte as a field of a structure, an enum or an `Option`: the owner's decision;
+* `b.toNat`, `min`, `max`, `~~~`: left out.
 
 ## Types that Lean finds late
 This is where wrong accepts came from before. `(3 + (c >>> 1)).toUInt8` is refused by Lean, since nothing says from outside what the 3 is. The number rule (`NumSpec`) never passes a type from outside into an operand,
 so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at E as Lean does. A list element is written as `(E).toUInt64` too, because Lean reads the parts of a `++` without a type.
 `(5 - 7).toUInt8` is 0 in Lean (a `Nat`): both versions refuse a conversion of numbers alone.
 
-## Recommendation
-B: a twelfth of the code for the type, the check stands where the types are, and `a * b / c` works. The price is the parser's proof.
+## Tests
+| | |
+|---|---|
+| `fuzz.py`, `../building/rules.py` | rules against Lean |
+| `machine.py` | machine code against Lean, and code against rules: **the proofs allow the compiler to refuse what its rules take.** It found one such case: the types stage refused `( 131 y )` behind a parenthesis, and with it nearly every program with a byte |
+| `small.py`, `facts.lean` | all small programs; what the operators mean, all pairs of bytes |
+| `plant.py` | 10 planted mistakes, all found by `fuzz.py`. One of them (an element that is a `UInt64` taken without `.toUInt8`) was not found at first: `fuzz.py` had no such program |
+
+## Another way, not taken
+A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `A.patch` at 1a17e76d2.

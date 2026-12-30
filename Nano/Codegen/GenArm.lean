@@ -1,4 +1,5 @@
 /- Nano/Codegen: NATIVE AArch64 CODE GENERATOR (PROTOTYPE, UNPROVEN, not part of the proven compiler).
+NOT FOR PROGRAMS WITH LONG LISTS: here every list still has one block of a fixed size (room for 2^21 numbers), as before lists could grow; a longer one stops with -2.
 Same structure as `Gen` (one fuel loop over an explicit work stack, the same work items, label fixups by `bset`, the
 same width pre-pass `g53`, the same frame layout, stubs at words 1–5 / 6–10 and start word 0), but every template
 is emitted as AArch64 words directly (no RISC-V words, no rv2arm blocks).  Register map = rv2arm's (`armMapping`):

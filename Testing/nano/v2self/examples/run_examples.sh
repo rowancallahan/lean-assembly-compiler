@@ -36,7 +36,7 @@ for p in "$@"; do
   got=$(hex "$T/$n.out"); r="exp:OK"
   [ "$got" = "$(field expect "$p")" ] || { r="exp:FAIL"; fail=1; }
   if [ -z "${NOSEM:-}" ]; then
-    (cd "$ROOT" && SRC="$T/$n.src" INP="$T/$n.in" OUT="$T/$n.sem" lake env lean Testing/nano/v2self/semrun/semrun.lean)
+    (cd "$ROOT" && SRC="$T/$n.src" INP="$T/$n.in" OUT="$T/$n.sem" lake env lean Testing/nano/v2self/fuzz/semrun_batch.lean)
     if cmp -s "$T/$n.out" "$T/$n.sem"; then r="$r sem:OK"; else r="$r sem:FAIL($(hex "$T/$n.sem"))"; fail=1; fi
   fi
   echo "$n: in=$(hex "$T/$n.in") out=$got exit=$st [$(sed 's/^\(nanorun\|shim_rv\): //' "$T/$n.rlog")] $r"
