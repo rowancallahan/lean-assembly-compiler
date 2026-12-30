@@ -15,6 +15,8 @@ programs that nano accepts, and how many of them have a theorem that nano's prog
 0 wrong. Of the 57 not proved, 53 copy a list that the program itself built (stage 3).
 **The release 9782088e does not have this:** there, programs that take lists apart, or use constant texts or characters, are compiled by the proved compiler and tested, but get no theorem per program.
 
+The commits after 9782088e that have no `::` and `++` as results yet: lists taken apart 53 of 53, texts and characters 110 of 114, flags 3 of 3.
+
 **What nano does to a def.** `f : List UInt8 → A → R` becomes `f n x i a`: a count, a list and an index (`LstSpec`). If R is a list and the def builds, there is one more parameter `o`,
 the output so far, and `f` writes behind it (`BldSpec`). `%k %l %a %j %e` are nano's own copy loops.
 
