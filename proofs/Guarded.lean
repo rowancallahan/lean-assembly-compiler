@@ -124,7 +124,11 @@ theorem go_m (i) (h : Made W x o) : Made W x (go x i o) := by unfold go; made
 theorem reg_m (i r s) (h : Made W x o) : Made W x (reg x i r s o) := pk_m _ _ h
 macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
 theorem grant_m (h : Made W x o) : Made W x (grant x o) := by unfold grant; made
-theorem limits_m (h : Made W x o) : Made W x (limits x o) := by unfold limits; made
+theorem note_m (h : Made W x o) : Made W x (note x o) := by unfold note; made
+theorem limits_m (h : Made W x o) : Made W x (limits x o) := by
+  unfold limits; split
+  · exact prompt_m (note_m (say_m _ _ _ (cp_m _ _ _ h)))
+  · exact halt_m (say_m _ _ _ h)
 theorem begin_m (i n) (h : Made W x o) : Made W x (begin' x i n o) := by unfold begin'; made
 theorem key_m (h : Made W x o) : Made W x (key x o) := by unfold key; dsimp only; made
 theorem name_m (p) (h : Made W x o) : Made W x (name x p o) := by unfold name; dsimp only; split <;> made

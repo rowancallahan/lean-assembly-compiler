@@ -4,7 +4,7 @@
 --   1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read block b + 2^32 * c of disk a to bLK   5 wait for a key   6 write block b + 2^32 * c of disk a, from bLK   7 halt
 --   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b   14 all that was written to disk a is to be on it   15 as 4. 6, 14 and 15 put 0 into cell 3, or 2 if the disk reports an error or cannot be asked; at 4 the machine stops then. The last one is always 3 with program 0, this one, or 7
 -- Cells: 1 length of the last output, 2 the key, 3 what the disk said; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 the real address of all this memory, 9 our disk, 10 its last block
---   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1
+--   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1, 24 whether a disk that is looked at is in the old IDE mode (1), 25 whether ours is
 -- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (ring.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each
 -- lIM: the limits of the disk, in the same form: read once from block 1 at the start. nEW: the rights that were typed; they become those of process 0 only in `grant`. A change of rights while a process runs would go there, too; there is none
 -- stdin: yes
@@ -226,7 +226,7 @@ def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 3 then 
 def tables (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   let r := g x 8;
   nxt x 1 0 0 (ce x 11 i (run x 4 50 (pk x 48 5632 (pk x 40 (rev8 x (r + mEM x i + 0x1400000)) (pk x 32 (rev8 x (r + mEM x i + 0x400000)) (pk x 24 (rev8 x (r + mEM x i + 0x200000)) (pk x 16 (rev8 x (r + mEM x i)) (pk x 8 (rev8 x (g x 7)) (pk x 0 (rev8 x (r + tAB x i)) o)))))))))
-def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g x 5 then nxt x 13 (iNF x + 32 + 32 * i) 24 (ce x 11 i o) else if g x 9 == 0xFFFFFFFF then halt x o else
+def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g x 5 then nxt x 13 (iNF x + 32 + 32 * i) 32 (ce x 11 i o) else if g x 9 == 0xFFFFFFFF then halt x o else
   nxt x 18 (bLK x) 544 (load x 1 (pk x (bLK x + 536) (g x 10 + 1 - g x 23) (pk x (bLK x + 528) (g x 23) (pk x (bLK x + 520) (g x 10 + 1) (pk x (bLK x + 512) 0 o)))))
 def made (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 11;
@@ -236,18 +236,20 @@ def made (x : List UInt8) (o : List UInt8) : List UInt8 :=
   nxt x 2 0 0 (run x 5 24 (pk x 16 (rev8 x (g x 7 + 0x4000)) (pk x 8 (rev8 x (g x 7 + 0x21000)) (pk x 0 (rev8 x (g x 7 + 0x8100)) q))))
 def gates (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if g x 1 != 4256 then halt x o else nxt x 16 0 0 (ce x 11 0 (ce x 9 0xFFFFFFFF (rcd x 13 (oUT x + 160) 0x9000 4096 (rcd x 13 (oUT x + 56) 0x8100 104 (rcd x 13 (oUT x) 0x8000 56 o)))))
+-- the firmware's driver for the old IDE mode may miss an error (base.lean)
+def note (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 25 == 1 then say x 20 0 14 o else o
 -- block 1, at 512: `SANDBOX LIMITS` and two 0, then the limits. Whatever they say: nothing outside of the disk (the space at 1024), and nothing to write up to the end of partition 1 (the space at 1040), where the system itself, this table and the partitions stand
 def limits (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if l8 x 512 == 0x20584F42444E4153 && l8 x 520 == 0x5354494D494C && l8 x 528 ≤ 8 && l8 x 536 ≤ 8 && part 9 x 1024 1 544 (l8 x 528) == 1 && part 9 x 1040 1 672 (l8 x 536) == 1 then
-    prompt x (say x 2 0 7 (cp x (bLK x + 16) (lIM x) 272 o))
+    prompt x (note x (say x 2 0 7 (cp x (bLK x + 16) (lIM x) 272 o)))
   else halt x (say x 19 0 12 o)
 -- only a whole disk with blocks of 512 bytes, which is there and may be written
 def dev (x : List UInt8) (o : List UInt8) : List UInt8 :=
-  if rd x 517 != 0 && rd x 518 == 0 && rd x 519 == 0 && l4 x 524 == 512 then nxt x 14 (bLK x) 512 (rcd x 4 (g x 11) 0 0 (ce x 22 (l8 x 528) o)) else disk x (g x 11 + 1) o
+  if rd x 517 != 0 && rd x 518 == 0 && rd x 519 == 0 && l4 x 524 == 512 then nxt x 14 (bLK x) 512 (rcd x 4 (g x 11) 0 0 (ce x 24 (l8 x 536) (ce x 22 (l8 x 528) o))) else disk x (g x 11 + 1) o
 def mark (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 11;
   if l8 x 512 == 0x20584F42444E4153 && l4 x 520 == 0x4B534944 then
-    (if g x 9 != 0xFFFFFFFF || rd x 1022 != 0x55 || rd x 1023 != 0xAA || l4 x 966 < 2 || g x 22 < l4 x 966 + l4 x 970 then halt x o else nxt x 16 0 0 (ce x 23 (l4 x 966 + l4 x 970) (ce x 11 (i + 1) (ce x 9 i (ce x 10 (g x 22) o)))))
+    (if g x 9 != 0xFFFFFFFF || rd x 1022 != 0x55 || rd x 1023 != 0xAA || l4 x 966 < 2 || g x 22 < l4 x 966 + l4 x 970 then halt x o else nxt x 16 0 0 (ce x 23 (l4 x 966 + l4 x 970) (ce x 11 (i + 1) (ce x 9 i (ce x 10 (g x 22) (ce x 25 (g x 24) o))))))
   else disk x (i + 1) o
 def m (x : List UInt8) : List UInt8 :=
   let f := g x 4;

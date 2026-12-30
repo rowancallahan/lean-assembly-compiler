@@ -105,11 +105,15 @@ theorem dev_stage (G : Good (ED D B T R d) True NO D d s) : After (dev s.next []
   have a : After [] s (I (ED D B T R d) NO D d (fun m => n8 m (CEL + 88) = (g s.next 11).toNat)) := after_nil ⟨G.inv, c.symm⟩
   have st : ∀ a n, (a + n ≤ CEL + 88 ∨ CEL + 96 ≤ a) → Still (fun m => n8 m (CEL + 88) = (g s.next 11).toNat) a n := fun a n c m m' h p => by dsimp only at p ⊢; rw [n8_same (m := m) fun j h1 h2 => h j (by omega)]; exact p
   unfold dev; split
-  · have k := load_new (x := s.next) (a := g s.next 11) (b := 0) (c := 0) ((g s.next 11).toNat % 4294967296) 0 rfl rfl (ce_a (x := s.next) (i := 22) (v := l8 s.next 528) a (by num_) (st _ _ (Or.inr (show CEL + 96 ≤ CEL + 176 by omega)))) (st _ _ (Or.inr (by decide)))
+  · have k := load_new (x := s.next) (a := g s.next 11) (b := 0) (c := 0) ((g s.next 11).toNat % 4294967296) 0 rfl rfl (ce_a (x := s.next) (i := 24) (v := l8 s.next 536) (ce_a (x := s.next) (i := 22) (v := l8 s.next 528) a (by num_) (st _ _ (Or.inr (show CEL + 96 ≤ CEL + 176 by omega)))) (by num_) (st _ _ (Or.inr (show CEL + 96 ≤ CEL + 192 by omega)))) (st _ _ (Or.inr (by decide)))
     refine after_mono (nxt_s (Z := True) k (fun m m' h ⟨p1, p2⟩ => ⟨?_, fun j hj => ?_⟩) (by decide) (by decide) (fun _ _ _ _ _ => Or.inr ⟨rfl, show 0x1200028 ≤ BLK by decide, show BLK < 4294967296 by decide⟩) (fun _ => trivial)) fun t h => .mark d h.1 h.2.1 (by rw [h.2.2.1]; exact h.2.2.2)
     · rw [n8_same (m := m) fun j h1 h2 => h j (by simp only [UInt64.reduceToNat]; unfold CEL at h1; omega) (by unfold CEL at h1; omega)]; exact p1
     · rw [h _ (by simp only [UInt64.reduceToNat]; unfold BLK; omega) (by unfold BLK; omega)]; exact p2 j hj
   · exact disk_stage G
+theorem note_a (h : After o s (I E L D d Any)) : After (note x o) s (I E L D d Any) := by
+  unfold note; split
+  · exact say_a h
+  · exact h
 theorem l4_look (x : List UInt8) (p : UInt64) (h : p.toNat + 4 < 18446744073709551616) : (l4 x p).toNat = p32 x p.toNat := by
   have q : ∀ (k : UInt64), k.toNat < 4 → (p + k).toNat = p.toNat + k.toNat := by intro k hk; rw [UInt64.toNat_add]; omega
   have b : ∀ i, (x.getD i 0).toNat < 256 := fun i => UInt8.toNat_lt _
@@ -141,8 +145,8 @@ theorem mark_stage (G : Good (ED D B T R d) True NO D d s) (hf : n8 s.mem (CEL +
       have sum : (l4 s.next 966 + l4 s.next 970).toNat = behind b := by
         have l1 := p32_lt b 454; have l2 := p32_lt b 458; rw [UInt64.toNat_add, p 966 454 (by omega) rfl, p 970 458 (by omega) rfl]; unfold behind; omega
       generalize l4 s.next 966 + l4 s.next 970 = v at sum ⊢
-      have k : After (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) []))) s (I (EQ B T R 4) NO D (g s.next 11).toNat Any) := ce_ (cell9 (ce_ (weak_more a (fun _ h => h.1) (eq_last (by omega)))))
-      have k2 : After (ce s.next 23 v (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) [])))) s (I (ED D B T R (g s.next 11).toNat) NO D (g s.next 11).toNat Any) := by
+      have k : After (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) (ce s.next 25 (g s.next 24) [])))) s (I (EQ B T R 4) NO D (g s.next 11).toNat Any) := ce_ (cell9 (ce_ (ce_ (weak_more a (fun _ h => h.1) (eq_last (by omega))))))
+      have k2 : After (ce s.next 23 v (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) (ce s.next 25 (g s.next 24) []))))) s (I (ED D B T R (g s.next 11).toNat) NO D (g s.next 11).toNat Any) := by
         refine after_rcd k fun t u ⟨i, _⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
         refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, Or.inr ?_⟩ ed_last, trivial⟩
         · obtain ⟨a, b, c⟩ := i.more; refine ⟨?_, ?_, fun j k hj hk => ?_⟩
@@ -172,7 +176,7 @@ theorem limits_stage (G : Good (ED D B T R d) True NO D d s) (hf : n8 s.mem (CEL
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.who
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.long
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.ours
-    refine after_mono (prompt_a (Z := False) (P := Any) (say_a k)) fun t h => .runs d _ h (G.inv.more.2.resolve_left hd).2 t3 fun b hb => ?_
+    refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => .runs d _ h (G.inv.more.2.resolve_left hd).2 t3 fun b hb => ?_
     replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672)).write b := by rw [t1]; exact hb
     have w := (part_iff 9 s.next 1040 1 672 (l8 s.next 536) (by decide) (by omega)).1 e3
     obtain ⟨z, hz, z1, z2⟩ := Sandbox.may_part _ _ _ w hb

@@ -58,6 +58,12 @@ def good : List Ins := [.cmpi 0 0, .jcc unequal stop]
 def low (d : Reg) : List Ins := [.shl d 32, .shr d 32]
 /-- BOSS + 16, `begin` of ring.S; rax: the clock, not 0 -/
 def clock (l : Nat) : List Ins := [.ld 14 11 112, .lea 14 14 16, .adr 15 l, .jr 14, .lab l] ++ vars ++ [.cmpi 0 0, .jcc equal stop]
+def X : Nat := 0x3000      -- V + X: 0 what HandleProtocol gives, 8 the name of the disk or of its parent, 16 .. 64 numbers, 64 DiskInfo, 128 the functions, 256 the packet, 384 what comes back, 512 the command, 1024 what the disk says about itself
+/-- the functions of protocol `g` of the thing at X + 8: their place comes to X -/
+def ask (l g : Nat) : List Ins := [.ld 1 11 (X + 8)] ++ real 2 (NAMES + 16 * g) ++ real 8 (V + X) ++ [.ld 0 11 (0x1000 + 152)] ++ gate l
+/-- the name of disk r8, for `ask` -/
+def handle : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 3, .num 3 HANDLES, .add 3 8, .ld 9 3 0, .st 11 (X + 8) 9]
+def OLD : Nat := 0x42b526d35e948fe3      -- the first 8 bytes of the name that DiskInfo gives to the old IDE mode
 /-- the start: registers as in start/base.lean -/
 def start : List Ins := List.flatten [
   vars, [.st 11 16 12, .st 11 24 6, .st 11 32 14, .st 11 40 13, .st 11 48 7, .num 3 W, .num 2 (W + OWN), .num 0 0, .lab 90, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 90],
@@ -80,6 +86,7 @@ def start : List Ins := List.flatten [
   [.ld 2 11 160], peek 109 (V + 0x2200) 48, [.ld 2 11 0x2208], peek 111 (V + 0x2300) 32,
   [.ld 1 11 152, .shl 1 6, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0],
   [.ld 1 11 152, .shl 1 5, .num 3 (W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0],      -- a disk for sys: 24 bytes of what the firmware says about it
+  [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .shl 1 5, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- and 8 more: 1 if it is in the old IDE mode
   [.ld 1 11 152, .lea 1 1 1, .st 11 152 1, .jmp 107, .lab 110],
   -- the first record: `sys`, on 512 bytes
   [.num 3 REC, .st 11 0 3, .num 0 (512 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
@@ -91,11 +98,6 @@ def device : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 6, .
 def sure : List Ins := [.cmpi 0 0, .jcc unequal sad]
 /-! ### 14: all that was written to disk a is to be on it
 The function `FlushBlocks` of a disk sends nothing in EDK2's drivers for SATA, USB and SCSI, and says that all is well (AtaBus.c, UsbMassImpl.c, ScsiDisk.c, tag edk2-stable202402); those for NVMe and virtio send it. So the order goes past these drivers, to the one below: FLUSH CACHE or FLUSH CACHE EXT for ATA (ACS-3, 7.10, 7.11), SYNCHRONIZE CACHE(10) for SCSI and USB (SBC-3, 5.18; USB Mass Storage Bulk-Only 1.0). A disk of another kind, and one that reports an error: 2. -/
-def X : Nat := 0x3000      -- V + X: 0 what HandleProtocol gives, 8 the name of the disk or of its parent, 16 .. 64 numbers, 64 DiskInfo, 128 the functions, 256 the packet, 384 what comes back, 512 the command, 1024 what the disk says about itself
-/-- the functions of protocol `g` of the thing at X + 8: their place comes to X -/
-def ask (l g : Nat) : List Ins := [.ld 1 11 (X + 8)] ++ real 2 (NAMES + 16 * g) ++ real 8 (V + X) ++ [.ld 0 11 (0x1000 + 152)] ++ gate l
-/-- the name of disk r8, for `ask` -/
-def handle : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 3, .num 3 HANDLES, .add 3 8, .ld 9 3 0, .st 11 (X + 8) 9]
 def kindOf (n l : Nat) : List Ins := [.num 1 n, .cmp 0 1, .jcc equal l]
 /-- `n` bytes at V + X + `a` go to, or come from, end point [X + `e`] of a USB disk, in at most `t` ms -/
 def bulk (l e a n t : Nat) : List Ins := [.ld 0 11 (X + 136), .st 11 (X + 672) 0, .num 0 t, .st 11 (X + 680) 0] ++ real 1 (V + X + 712) ++ [.st 11 (X + 688) 1, .num 0 n, .st 11 (X + 704) 0] ++ real 8 (V + X + a) ++ real 9 (V + X + 704) ++ real 10 (V + X + 672) ++
@@ -142,7 +144,7 @@ def base : List Ins := List.flatten [
   -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. 6 writes nothing on a disk in the old IDE mode: the firmware's driver for it (EDK2, IdeMode.c, AtaUdmStatusWait) may miss an error, and says that all is well. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and the block is what the firmware has given of it, else zeros
   [.lab load, .st 11 184 9, .num 0 0, .num 3 BUF, .num 9 (BUF + 512), .lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9, .jcc below 230], device, [.ld 0 3 16], gate 207,
   [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 184, .cmpi 9 4, .jcc equal dead, .lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 184, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
-  [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184], handle, ask 235 1, [.cmpi 0 0, .jcc unequal 237, .ld 2 11 X], peek 236 (V + X + 64) 8, [.ld 0 11 (X + 64)], kindOf 0x42b526d35e948fe3 sad, [.lab 237, .ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
+  [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184], handle, ask 235 1, [.cmpi 0 0, .jcc unequal 237, .ld 2 11 X], peek 236 (V + X + 64) 8, [.ld 0 11 (X + 64)], kindOf OLD sad, [.lab 237, .ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
   [.lab sad, .num 0 2, .jmp 233, .lab glad, .num 0 0, .lab 233, .num 3 (W + 0x1200018), .st 3 0 0, .jmp loop],
   flushes,
   -- 5: wait for a key; 12: look for one. 0 if there is none

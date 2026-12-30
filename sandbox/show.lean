@@ -45,6 +45,8 @@ def t15 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6e6f69 (lit
 def t16 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa7061727420 (lit 8 x 0x726568746f6e6120 (lit 8 x 0x3a646570706f7473 o))
 -- 'status '
 def t17 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0x20737574617473 o
+-- 'old IDE: read only, and a read error may show as zeros\n'
+def t20 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa736f72657a20 (lit 8 x 0x736120776f687320 (lit 8 x 0x79616d20726f7272 (lit 8 x 0x6520646165722061 (lit 8 x 0x20646e61202c796c (lit 8 x 0x6e6f206461657220 (lit 8 x 0x3a45444920646c6f o))))))
 def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 1 then t1 x o else
   if k == 2 then t2 x o else
@@ -63,7 +65,8 @@ def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 14 then t14 x o else
   if k == 15 then t15 x o else
   if k == 16 then t16 x o else
-  if k == 17 then t17 x o else o
+  if k == 17 then t17 x o else
+  if k == 20 then t20 x o else o
 -- end of texts
 def hex (x : List UInt8) (a : UInt64) : UInt64 := if a < 10 then 48 + a else 87 + a
 def one (x : List UInt8) (c : UInt64) (o : List UInt8) : List UInt8 :=

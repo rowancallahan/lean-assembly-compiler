@@ -232,7 +232,8 @@ def disks(way):      # what a disk of this kind gets, as QEMU writes it down (bl
             d += ["-blockdev", f"driver=blkdebug,node-name=b,image=f,config={img}.conf"]
         m = Machine(img, drive=[*d, "-blockdev", f"driver=blklogwrites,node-name=l,file={'b' if bug else 'f'},log=g", *WAYS[way]], **({"board": "pc"} if way == "ide" else {}))
         try:
-            m.until("\n$ "); got = m.do("r:2 w:2 flushes")
+            hello = m.until("\n$ "); got = m.do("r:2 w:2 flushes")
+            if ("old IDE: read only, and a read error may show as zeros" in hello) != (way == "ide"): bad.append(hello[-300:])
             if got != want + "\n": bad.append((bug, got))
             if bug == "write" and way == "usb": m.may_stop = True; m.send("flushes"); m.until("flushes"); m.send("\r"); m.until("STOP: the disk does not answer")      # the next command: the system itself cannot read its disk any more
             if bug: continue
@@ -257,9 +258,9 @@ def tables(part_):      # good and bad tables of limits; disks without the mark
         finally: m.stop()
     disk.make(img + ".good", f"{O}/sandbox.efi", echo); second = img + ".2"; ignore = lambda b: None
     def put(at, x): return lambda b: b.__setitem__(slice(at, at + len(x)), x)
-    jobs = [(f"{l}", put(512, disk.table(*l)), (), up) for l, up in TABLES] + [("no table", put(512, bytes(512)), (), False), ("other name", put(520, b"LIMITZ"), (), False), ("9 to read", put(528, q(9)), (), False), ("9 to write", put(536, q(9)), (), False), ("2^61 to read", put(528, q(2 ** 61)), (), False), ("no mark", put(0, b"X"), (), False),
+    jobs = [(f"{l}", put(512, disk.table(*l)), (), up) for l, up in TABLES] + [("no table", put(512, bytes(512)), (), False), ("other name", put(520, b"LIMITZ"), (), False), ("9 to read", put(528, q(9)), (), False), ("9 to write", put(536, q(9)), (), False), ("2^61 to read", put(528, q(2 ** 61)), (), False), ("no mark", put(0, b"X"), (), False), ("no mark, and a disk of zeros", put(0, b"X"), ("-drive", f"format=raw,file={img}.zero,if=virtio"), False),
         ("a second disk, without the mark", ignore, ("-drive", f"format=raw,file={second},if=virtio"), True), ("a second disk with the mark", ignore, ("-drive", f"format=raw,file={img}.good,if=virtio,snapshot=on"), False)]
-    open(second, "wb").write(os.urandom(1 << 20)); s = open(second, "rb").read()
+    open(second, "wb").write(os.urandom(1 << 20)); open(img + ".zero", "wb").write(bytes(1 << 20)); s = open(second, "rb").read()
     for name, change, extra, want in jobs[part_::3]:
         n += 1; up, text = start(change, extra)
         if up != want: bad.append((name, text))

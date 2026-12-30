@@ -7,7 +7,7 @@ T = {1: "$ ", 2: "sandbox: type `r:1 w:2 NAME WORDS`. r: and w: a partition or b
  6: "a name has up to 8 letters, and up to 3 behind a dot\n",
  7: "refused: more than the limits of this disk allow\n", 19: "block 1 has no good table of limits\n",
  8: "stopped: time is over\n", 9: "stopped by Ctrl-C\n", 10: "stopped: it read what it may not read\n", 11: "stopped: it wrote what it may not write\n", 12: "stopped: it jumped where there is no code\n",
- 13: "stopped: a forbidden instruction or address\n", 14: "stopped: no such instruction\n", 15: "stopped: a division\n", 16: "stopped: another trap\n", 17: "status "}
+ 13: "stopped: a forbidden instruction or address\n", 14: "stopped: no such instruction\n", 15: "stopped: a division\n", 16: "stopped: another trap\n", 17: "status ", 20: "old IDE: read only, and a read error may show as zeros\n"}
 def lits(s):
     b = s.encode(); e = "o"
     for i in range(0, len(b), 8): e = f"lit 8 x 0x{int.from_bytes(b[i:i + 8], 'little'):x} " + (e if e == "o" else f"({e})")
