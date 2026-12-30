@@ -47,6 +47,7 @@ theorem r12_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P (CEL +
 theorem r8_a {a b c : UInt64} (h : After o s Q) : After (rcd x 8 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r10_a {a b c : UInt64} (h : After o s Q) : After (rcd x 10 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r13_a {a b c : UInt64} (h : After o s Q) : After (rcd x 13 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
+theorem r16_a {a b c : UInt64} (h : After o s Q) : After (rcd x 16 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r14_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P (CEL + 24) 8) : After (rcd x 14 a b c o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold CEL; omega), q _ _ g3 p⟩
 /-- a block for a process; the disk may say that it did not work -/
@@ -148,8 +149,8 @@ theorem zer_z {S : Nat → Prop} {a n : UInt64} {A N : Nat} (ha : a.toNat % 4294
 /-- what is 0 after `clean` -/
 def Swept (i : Nat) : Prop := (i < 0x1200000) ∨ (0x1200018 ≤ i ∧ i < 0x1200020) ∨ (0x1200058 ≤ i ∧ i < 0x12000B8) ∨ (0x12000D0 ≤ i ∧ i < 0x1200200) ∨ (0x1308000 ≤ i ∧ i < 0x1338110) ∨ (0x1400000 ≤ i ∧ i < 0x12000000)
 theorem clean_a (h : After o s (I E L D d P)) : After (clean x o) s (I E L D d (Zero Swept)) := by
+  unfold clean; refine r16_a ?_
   have h0 : After o s (I E L D d (Zero fun _ => False)) := weak h fun _ _ _ f => f.elim
-  unfold clean
   refine weak (zer_z (A := 0x1400000) (N := 0x10C00000) rfl rfl (zer_z (A := 0x1308000) (N := 0x30110) rfl rfl (zer_z (A := 0x12000D0) (N := 304) rfl rfl (zer_z (A := 0x1200058) (N := 96) rfl rfl (zer_z (A := 0x1200018) (N := 8) rfl rfl (zer_z (A := 0) (N := 0x1200000) rfl rfl h0 ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) fun m z i hi => z i (by unfold Swept at hi; omega)
   all_goals first | omega | (intro i hi; unfold Extra at hi; omega)
 end

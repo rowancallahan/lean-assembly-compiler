@@ -39,7 +39,7 @@ theorem fetch_t {s : UInt64} (m : Sandbox.may K.read s.toNat) (h : Tame K x o) :
 theorem nxt_t (f a) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (nxt x f a n o) := run_t _ _ (cp_t _ (by fr_) (cp_t _ (by fr_) (ce_t _ (by fr_) h)))
 theorem say_t (k a c) (h : Tame K x o) : Tame K x (say x k a c o) := else_t (by decide) (run_t _ _ (pk_t _ (by fr_) (pk_t _ (by fr_) h)))
 theorem raw_t (a c) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (raw x a n c o) := else_t (by decide) (run_t _ _ (cp_t _ (by fr_) (pk_t _ (by fr_) h)))
-theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := zer_t (show Free 0x1400000 0x10C00000 from by unfold Free; omega) (zer_t (show Free 0x1308000 0x30110 from by unfold Free; omega) (zer_t (show Free 0x12000D0 304 from by unfold Free; omega) (zer_t (show Free 0x1200058 96 from by unfold Free; omega) (zer_t (show Free 0x1200018 8 from by unfold Free; omega) (zer_t (show Free 0 0x1200000 from by unfold Free; omega) h)))))
+theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := else_t (by decide) (zer_t (show Free 0x1400000 0x10C00000 from by unfold Free; omega) (zer_t (show Free 0x1308000 0x30110 from by unfold Free; omega) (zer_t (show Free 0x12000D0 304 from by unfold Free; omega) (zer_t (show Free 0x1200058 96 from by unfold Free; omega) (zer_t (show Free 0x1200018 8 from by unfold Free; omega) (zer_t (show Free 0 0x1200000 from by unfold Free; omega) h))))))
 theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (say_t _ _ _ (clean_t h))))
 theorem bad_t (k) (h : Tame K x o) : Tame K x (bad x k o) := prompt_t (say_t _ _ _ h)
 theorem go_t {i : UInt64} (hi : i.toNat ≤ 3) (h : Tame K x o) : Tame K x (go x i o) :=

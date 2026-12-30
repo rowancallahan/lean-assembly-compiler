@@ -87,7 +87,7 @@ About the Lean source of `sys.lean` (`./check.sh`):
 
 About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was (nano's `box_safe`). `twins`: it keeps to `Twin`, also if the firmware's memory differs (nano's `box_blind`). That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed (`Right`).
 
-**Not proved:** `Obey` and `Twin` for the other records, and for the way of `ring.S` into ring 3 and back. What `base.lean` keeps for itself is not in the third point: the last records, the last block, the memory of nano's programs. No process can reach it, but it holds the last typed line, for example.
+**Not proved:** `Obey` and `Twin` for the other records, and for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. What the firmware's drivers keep of a block is not looked at.
 
 **Kraken knows nothing of the bits "accessed" and "dirty"**: a processor writes them into the page tables while a process runs, so there the tables change, and `Obey` would be false for record 9. `base.lean` therefore makes them 0 again after each run. That these bits do not change where an address leads is assumed (Intel SDM 3A, 4.8). Found by reading the RAM of the machine (`left` in `test.py`), not by a proof.
 

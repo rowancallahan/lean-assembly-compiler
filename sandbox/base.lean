@@ -38,6 +38,7 @@ def forward := 12
 def zero := 13
 def poll := 14
 def boss := 15
+def wipe := 25
 def flush := 17
 def glad := 18      -- cell 3 of sys: 0, the disk did it; 2, it did not
 def sad := 19
@@ -127,7 +128,10 @@ def flushes : List Ins := List.flatten [
   [.lab 260, .ld 1 11 (X + 728), .cmpi 1 0, .jcc unequal 258, .st 11 (X + 728) 0, .jmp 258, .lab 262, .ld 0 11 (X + 720), .cmpi 0 0, .jcc equal sad, .ld 0 11 (X + 728), .cmpi 0 0, .jcc equal sad],
   [.num 0 0x53594E4343425355, .st 11 (X + 512) 0, .num 0 0x350A, .stb 11 (X + 526) 0, .shr 0 8, .stb 11 (X + 527) 0], bulk 263 728 512 31 3000, bulk 264 720 384 13 30000,      -- the command, `USBC` and a number; then its status, `USBS` and the number
   [.ld 0 11 (X + 384), .num 1 0x53594E4353425355, .cmp 0 1, .jcc unequal sad, .ldb 0 11 (X + 396)], sure, [.jmp glad]]
-def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush), (15, load)]
+/-- zeros, 32 bytes at a time, from rbx up to rdx, and up to 24 bytes behind it; rax is 0 -/
+def fill (l : Nat) : List Ins := [.lab l, .st 3 0 0, .st 3 8 0, .st 3 16 0, .st 3 24 0, .lea 3 3 32, .cmp 3 2, .jcc below l]
+def zeros (l a b : Nat) : List Ins := [.num 3 a, .num 2 b] ++ fill l
+def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush), (15, load), (16, wipe)]
 def base : List Ins := List.flatten [
   -- the next record: r8 a, rcx b, rdx c, r9 k, rbx behind it
   [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],
@@ -161,6 +165,9 @@ def base : List Ins := List.flatten [
   [.lab zero], inside 8 2, [.num 0 W, .add 8 0, .mov 3 8, .add 3 2, .num 0 0, .lab 215, .cmp 8 3, .jcc atLeast loop, .st 8 0 0, .lea 8 8 8, .jmp 215],
   -- 13: c bytes from a to BOSS + b
   [.lab boss], inside 8 2, [.cmpi 1 0x20000, .jcc atLeast stop, .num 0 W, .add 8 0, .ld 0 11 16, .add 8 0, .mov 0 8, .mov 8 2, .mov 2 0, .ld 0 11 112, .add 1 0, .ld 0 11 48], gate 216, [.jmp loop],
+  -- 16: what is left here of the command becomes 0: the records behind the last one, the block, the key, the arguments of the last record, what was asked for a flush, the memory of nano's programs. What stays: the records of the prompt itself, and our own places
+  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
+  [.ld 3 11 112, .lea 3 3 0xA000, .lea 2 3 0x17000], fill 265, [.jmp loop],      -- in BOSS: the registers of the last process, and the stack of ring.S
   -- r14 bytes from r12 to r13, then to r10: eight at a time, the rest one by one
   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
   [.lab 220, .cmpi 14 0, .jcc equal 221, .ldb 0 12 0, .stb 13 0 0, .lea 12 12 1, .lea 13 13 1, .num 0 1, .sub 14 0, .jmp 220, .lab 221, .jr 10],

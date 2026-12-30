@@ -40,7 +40,7 @@ def Obey (k a b c : Nat) (s t : State) : Prop :=
   (k = 4 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t BLK 512 ∧ (∀ (i : Nat), i < 512 → t.mem (BLK + i) = (s.disk a (b + 4294967296 * c)).getD i 0)) ∨
   ((k = 5 ∨ k = 12) ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (CEL + 16) 8) ∨
   (k = 6 ∧ Only s t (CEL + 24) 8 ∧ t.next = s.next ∧ (∀ (d e : Nat), (d ≠ a ∨ e ≠ b + 4294967296 * c) → t.disk d e = s.disk d e)) ∨
-  ((k = 8 ∨ k = 10 ∨ k = 13) ∧ t = s) ∨
+  ((k = 8 ∨ k = 10 ∨ k = 13 ∨ k = 16) ∧ t = s) ∨
   (k = 14 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (CEL + 24) 8) ∨
   (k = 15 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (i : Nat), (i < BLK ∨ BLK + 512 ≤ i) → (i < CEL + 24 ∨ CEL + 32 ≤ i) → t.mem i = s.mem i)) ∨
   (k = 9 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (j : Nat), j < 4 → b = TAB j → Right s.mem j → ∀ (i : Nat), (i < a ∨ a + 1024 ≤ i) → (i < MEM j ∨ MEM j + 0x4000000 ≤ i) → t.mem i = s.mem i)) ∨
