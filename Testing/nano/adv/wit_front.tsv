@@ -22,3 +22,137 @@
 442	185	s36	if s33 (rd x p) < 10 then	true	none	0 differ, all right in Lean
 462	205	s11	if i < len x then	true	none	0 differ, all right in Lean
 474	213	s12	if i < len x then	true	none	0 differ, all right in Lean
+478	217	s13	if i < len x then	true	none	0 differ, all right in Lean
+482	221	s21	if i < len x then	true	none	0 differ, all right in Lean
+483	221	s21	if i < len x then	false	right	'namespace Nat8 \ndef f (a : UInt64) : UInt64 := a + 1\ndef g (a b : UInt64) : UInt64 := f a\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Nat8\n'
+485	221	s21	if 96 < rd x i then	false	right	'namespace Nat8 \ndef f (a : UInt64) : UInt64 := a + 1\ndef g (a b : UInt64) : UInt64 := f a\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Nat8\n'
+487	221	s21	if rd x i < 123 then	false	right	'namespace Nat8 \ndef f (a : UInt64) : UInt64 := a + 1\ndef g (a b : UInt64) : UInt64 := f a\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Nat8\n'
+488	225	s20	if 64 < rd x a then	true	none	0 differ, all right in Lean
+492	225	s20	if j < b then	true	none	0 differ, all right in Lean
+494	225	s20	if s2 (len' x) x j b == 1 then	true	none	240 differ, all right in Lean
+496	226	s20	if rd x a == 73 then	true	right	'namespace Unt8\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Unt8\n'
+497	226	s20	if rd x a == 73 then	false	none	2 differ, all right in Lean
+498	226	s20	if rd x (a + 1) == 110 then	true	right	'namespace Ivt7\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Ivt7\n'
+499	226	s20	if rd x (a + 1) == 110 then	false	none	2 differ, all right in Lean
+500	226	s20	if rd x (a + 2) == 116 then	true	right	'namespace Inh7\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Inh7\n'
+501	226	s20	if rd x (a + 2) == 116 then	false	none	2 differ, all right in Lean
+502	227	s20	if rd x a == 70 then	true	right	'namespace Eloat7\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Eloat7\n'
+503	227	s20	if rd x a == 70 then	false	none	2 differ, all right in Lean
+504	227	s20	if rd x (a + 1) == 108 then	true	right	'namespace Fhoat7\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Fhoat7\n'
+505	227	s20	if rd x (a + 1) == 108 then	false	none	2 differ, all right in Lean
+506	227	s20	if rd x (a + 2) == 111 then	true	right	'namespace Flaat32 \r\ndef f (a : UInt64) : UInt64 := a + 1\ndef g (a b : UInt64) : UInt64 := f a\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Flaat32\n'
+507	227	s20	if rd x (a + 2) == 111 then	false	none	2 differ, all right in Lean
+508	227	s20	if rd x (a + 3) == 97 then	true	right	'namespace Flomt32\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Flomt32\n'
+509	227	s20	if rd x (a + 3) == 97 then	false	none	2 differ, all right in Lean
+510	227	s20	if rd x (a + 4) == 116 then	true	right	'namespace Floau7\ndef f (x : UInt64) : UInt64 := x + 1\ndef g (a b : UInt64) : UInt64 := f a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\nend Floau7\n'
+511	227	s20	if rd x (a + 4) == 116 then	false	none	2 differ, all right in Lean
+516	232	s22	if rd x e == 13 then	true	none	0 differ, all right in Lean
+518	232	s22	if rd x (e + 1) == 10 then	true	none	0 differ, all right in Lean
+538	242	s16	if d == 10 then	true	none	0 differ, all right in Lean
+540	242	s16	if a == 7596553776734236787 then	true	none	0 differ, all right in Lean
+544	247	s14	if i < len x then	true	none	0 differ, all right in Lean
+568	260	s15	if i < len x then	true	none	0 differ, all right in Lean
+576	263	s15	if rd x (i + 1) == 10 then	true	none	0 differ, all right in Lean
+579	264	s15	if rd x i == 9 then	false	none	0 differ, all right in Lean
+586	266	s15	if rd x (i + 1) == 45 then	true	none	0 differ, all right in Lean
+593	267	s15	if s11 (len' x) x (i + 3) 0 == 0 then	false	none	0 differ, all right in Lean
+601	279	s17	if j == 0 then	false	none	0 differ, all right in Lean
+606	280	s17	if rd x (j + 1) == 91 then	true	none	0 differ, all right in Lean
+623	292	s24	if j == 0 then	false	none	0 differ, all right in Lean
+624	293	s24	if j < len x then	true	none	0 differ, all right in Lean
+628	294	s24	if rd x (j + 1) == 45 then	true	none	0 differ, all right in Lean
+632	295	s24	if rd x (j + 1) == 91 then	true	none	0 differ, all right in Lean
+764	365	s85	if d == 7 then	true	none	0 differ, all right in Lean
+944	432	s86	if d == 13 then	true	none	0 differ, all right in Lean
+1126	478	s87	if d == 19 then	true	none	0 differ, all right in Lean
+1254	507	s88	if d == 29 then	true	none	0 differ, all right in Lean
+1275	527	s9	if b == 0 then	false	none	0 differ, all right in Lean
+1284	531	s9	if s28 (len' x) x p (s5 x p k) 0 == 1 then	true	none	2 differ, all right in Lean
+1315	547	s9	if rd x (p + 2) == 33 then	false	none	0 differ, all right in Lean
+1317	548	s9	if b == 0 then	false	none	0 differ, all right in Lean
+1319	548	s9	if s11 (len' x) x b 0 == 0 then	false	none	0 differ, all right in Lean
+1327	552	s9	if s14 (len' x) x (p + 2) 0 0 == 0 then	false	none	0 differ, all right in Lean
+1332	560	l2	if 127 < c then	true	none	4 differ, all right in Lean
+1333	560	l2	if 127 < c then	false	none	0 differ, all right in Lean
+1334	560	l2	if c < 192 then	true	none	0 differ, all right in Lean
+1335	560	l2	if c < 192 then	false	none	0 differ, all right in Lean
+1336	565	l3	if i < len x then	true	none	0 differ, all right in Lean
+1350	578	l4	if i < len x then	true	none	0 differ, all right in Lean
+1351	578	l4	if i < len x then	false	right	'/-- a -/\n@[inline] def f (x : UInt64) : UInt64 := x\n/-- -- b -/\n -/ def h (x:UInt64) : UInt64 :=\n  f x\ndef g (a b : UInt64) : UInt64 := h a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1353	579	l4	if rd x i == 32 then	false	right	'/-- a -/\n@[inline] def f (x : UInt64) : UInt64 := x\n/-- -- b -/\n -/ def h (x:UInt64) : UInt64 :=\n  f x\ndef g (a b : UInt64) : UInt64 := h a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1355	580	l4	if rd x i == 13 then	false	none	0 differ, all right in Lean
+1357	581	l4	if rd x i == 10 then	false	none	0 differ, all right in Lean
+1359	582	l4	if rd x i == 45 then	false	right	'/-- a -/\n@[inline] def f (x : UInt64) : UInt64 := x\n/-- -- b -/\n -/ def h (x:UInt64) : UInt64 :=\n  f x\ndef g (a b : UInt64) : UInt64 := h a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1361	582	l4	if rd x (i + 1) == 45 then	false	right	'/-- a -/\n@[inline] def f (x : UInt64) : UInt64 := x\n/-- -- b -/\n -/ def h (x:UInt64) : UInt64 :=\n  f x\ndef g (a b : UInt64) : UInt64 := h a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1363	583	l4	if rd x i == 47 then	false	none	0 differ, all right in Lean
+1364	584	l4	if rd x (i + 1) == 45 then	true	none	0 differ, all right in Lean
+1365	584	l4	if rd x (i + 1) == 45 then	false	none	0 differ, all right in Lean
+1366	585	l4	if rd x (i + 2) == 45 then	true	none	0 differ, all right in Lean
+1367	585	l4	if rd x (i + 2) == 45 then	false	none	0 differ, all right in Lean
+1368	586	l4	if rd x (i + 2) == 33 then	true	none	0 differ, all right in Lean
+1369	586	l4	if rd x (i + 2) == 33 then	false	none	0 differ, all right in Lean
+1371	597	l5	if s == 0 then	false	none	0 differ, all right in Lean
+1372	597	l5	if bget h (5 + 4 * s) == d then	true	none	0 differ, all right in Lean
+1375	602	l6	if k == 0 then	false	none	0 differ, all right in Lean
+1376	603	l6	if b < o then	true	none	0 differ, all right in Lean
+1385	617	l8	if s == 0 then	false	none	0 differ, all right in Lean
+1386	618	l8	if bget h (5 + 4 * s) == d then	true	none	0 differ, all right in Lean
+1391	623	l11	if (if p == 4 then bget h 1 else 0) == 1 then	false	none	0 differ, all right in Lean
+1405	632	l12	if s == 0 then	false	none	0 differ, all right in Lean
+1406	633	l12	if bget h (6 + 4 * s) == 1 then	true	none	0 differ, all right in Lean
+1408	634	l12	if bget h (5 + 4 * s) == bget h 6 then	true	none	0 differ, all right in Lean
+1431	654	l37	if a < 48 then	false	none	0 differ, all right in Lean
+1435	654	l37	if a == 48 then	false	none	0 differ, all right in Lean
+1436	654	l37	if s0 b == 0 then	true	none	0 differ, all right in Lean
+1444	659	l25	if r == 0 then	true	none	0 differ, all right in Lean
+1447	659	l25	if bget h 2 == 1 then	false	none	0 differ, all right in Lean
+1448	660	l25	if a == 1 then	true	none	0 differ, all right in Lean
+1453	671	l17	if s == 0 then	false	none	0 differ, all right in Lean
+1454	672	l17	if e == d then	true	none	0 differ, all right in Lean
+1457	673	l17	if k == 0 then	false	none	0 differ, all right in Lean
+1458	674	l17	if k == 1 then	true	none	0 differ, all right in Lean
+1462	680	l18	if rd x i == 109 then	true	right	'def g (a b : UInt64) : UInt64 := let aatch := a\n  let c := aatch + 1\n  c - b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1464	680	l18	if rd x (i + 1) == 97 then	true	right	'def mctch (x : UInt64) : UInt64 := x * 3\ndef g (a b : UInt64) : UInt64 := let c := mctch a\n  c + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1466	680	l18	if rd x (i + 2) == 116 then	true	right	'def malch (x : UInt64) : UInt64 := x * 3\ndef g (a b : UInt64) : UInt64 := let c := malch a\n  c + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1468	680	l18	if rd x (i + 3) == 99 then	true	right	'def matdh (x : UInt64) : UInt64 := x * 3\ndef g (a b : UInt64) : UInt64 := let c := matdh a\n  c + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1470	680	l18	if rd x (i + 4) == 104 then	true	right	'def g (a b : UInt64) : UInt64 := let matcg := a\n  let c := matcg + 1\n  c - b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1472	682	l18	if rd x i == 119 then	true	right	'inductive xith where\n  | red | blue\nderiving DecidableEq\ndef g (a b : UInt64) : UInt64 := let c : xith := if a < b then .red else xith.blue; if c == xith.red then a else b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1474	682	l18	if rd x (i + 1) == 105 then	true	right	'def g (a b : UInt64) : UInt64 := match b with\n  | 3 => let whth := a\n    whth\n  | _ => b + 1\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1476	682	l18	if rd x (i + 2) == 116 then	true	right	'inductive wiBh where\n  | red | blue\nderiving DecidableEq\ndef g (a b : UInt64) : UInt64 := let c : wiBh := if a < b then .red else wiBh.blue; if c == wiBh.red then a else b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1478	682	l18	if rd x (i + 3) == 104 then	true	right	'inductive witH where\n  | red | blue\nderiving DecidableEq\ndef g (a b : UInt64) : UInt64 := let c : witH := if a < b then .red else witH.blue; if c == witH.red then a else b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+1481	687	l29	if s == 0 then	false	none	0 differ, all right in Lean
+1502	702	l31	if d == 0 then	true	none	0 differ, all right in Lean
+1518	712	l20	if l29 h == 1 then	true	none	0 differ, all right in Lean
+1534	720	l19	if k == 14 then	true	none	0 differ, all right in Lean
+1536	721	l19	if bget h 1 == 1 then	true	none	0 differ, all right in Lean
+1541	721	l19	if k == 92 then	false	none	0 differ, all right in Lean
+1549	728	l21	if q == 0 then	false	none	0 differ, all right in Lean
+1553	730	l21	if bget h (6 + 4 * s) == 0 then	false	none	0 differ, all right in Lean
+1557	738	l22	if k == 1 then	false	none	0 differ, all right in Lean
+1559	738	l22	if k == 93 then	false	none	0 differ, all right in Lean
+1561	738	l22	if k == 97 then	false	none	0 differ, all right in Lean
+1563	738	l22	if k == 92 then	false	none	0 differ, all right in Lean
+1565	738	l22	if k == 98 then	false	none	0 differ, all right in Lean
+1567	739	l22	if w == 1 then	false	none	0 differ, all right in Lean
+1573	740	l22	if k == 33 then	false	none	0 differ, all right in Lean
+1575	740	l22	if k == 34 then	false	none	0 differ, all right in Lean
+1577	740	l22	if w == 2 then	false	none	0 differ, all right in Lean
+1592	752	l26	if c == 226 then	true	none	0 differ, all right in Lean
+1598	753	l26	if rd x (i + 2) == 169 then	true	none	0 differ, all right in Lean
+1600	757	l9	if i < len x then	true	none	0 differ, all right in Lean
+1602	759	l9	if i < len x then	true	none	0 differ, all right in Lean
+1621	776	l9	if rd x (i + 2) == 33 then	false	none	0 differ, all right in Lean
+1622	781	l9	if w2 == 1 then	true	none	0 differ, all right in Lean
+1623	781	l9	if w2 == 1 then	false	none	0 differ, all right in Lean
+1624	786	l9	if w2 == 1 then	true	none	0 differ, all right in Lean
+1625	786	l9	if w2 == 1 then	false	none	0 differ, all right in Lean
+1629	790	l9	if rd x (i + 1) == 124 then	false	none	0 differ, all right in Lean
+1630	791	l9	if rd x (i + 2) == 124 then	true	none	0 differ, all right in Lean
+1631	791	l9	if rd x (i + 2) == 124 then	false	none	0 differ, all right in Lean
+1637	795	l9	if rd x (i + 1) == 60 then	false	none	0 differ, all right in Lean
+1638	796	l9	if rd x (i + 2) == 60 then	true	none	0 differ, all right in Lean
+1639	796	l9	if rd x (i + 2) == 60 then	false	none	0 differ, all right in Lean
+1644	800	l9	if rd x (i + 1) == 91 then	true	none	0 differ, all right in Lean
+1653	811	l9	if d == 0 then	false	none	0 differ, all right in Lean
+1671	827	l9	if i == 0 then	false	none	0 differ, all right in Lean
+1672	827	l9	if rd x (i - 1) == 32 then	true	none	0 differ, all right in Lean
