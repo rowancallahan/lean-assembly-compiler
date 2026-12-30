@@ -105,7 +105,7 @@ start:
   mov rcx, rsi
   mov esi, mOut + 1
   mov edi, mIn
-  rep movsb
+  call copy
   pop rsi
   lea rcx, [rip + list_code]
   call nano
@@ -123,12 +123,13 @@ typed:
   lea rcx, [rip + change_code]
   mov [rbx + vCode], rcx
   mov edi, mIn
-  stosb
+  mov [rdi], al
+  inc rdi
   mov rsi, [rbx + vWord]
   mov rcx, [rbx + vLast]
   cmp rcx, mFull - 1
   jae toolong
-  rep movsb
+  call copy
   mov esi, edi
   sub esi, mIn
   jmp rounds
@@ -183,6 +184,26 @@ print:                              /* rsi bytes at rdi */
   sub r13, rsi
   jmp 1b
 2: ret
+/* ---- rcx bytes from rsi to rdi, which must not overlap; rsi and rdi are behind them at the end, rcx is 0, r9 is lost. No `rep movsb`: an interrupt can come in its middle, and the theorems (code/Crossing.lean) speak only of interrupts between two instructions; build.sh looks that there is none */
+copy:
+  cmp rcx, 8
+  jb 2f
+1: mov r9, [rsi]
+  mov [rdi], r9
+  add rsi, 8
+  add rdi, 8
+  sub rcx, 8
+  cmp rcx, 8
+  jae 1b
+2: test rcx, rcx
+  jz 3f
+  mov r9b, [rsi]
+  mov [rdi], r9b
+  inc rsi
+  inc rdi
+  dec rcx
+  jmp 2b
+3: ret
 /* ---- a nano program: its code at rcx, rsi bytes at mIn. It gives rsi bytes at mOut */
 nano:
   mov ebx, mV
@@ -206,13 +227,13 @@ once:
   mov esi, mNames
   mov edi, mNames + 4096
   mov ecx, 2816
-  rep movsb
+  call copy
   mov dword ptr [rbx + vName], 0
 1: mov eax, [rbx + vName]
   mov esi, mNames + 4096
   mov edi, mNames
   mov ecx, 2816
-  rep movsb
+  call copy
   mov edx, mNames
   cmp al, [rdx]
   je 2f
@@ -227,11 +248,11 @@ once:
   add esi, mNames + 4096 + 1
   mov edi, mIn
   mov ecx, 11
-  rep movsb
+  call copy
   pop rcx
   lea r8, [rcx + 11]
   mov esi, mOut + 1
-  rep movsb
+  call copy
   mov rsi, r8
   lea rcx, [rip + once_code]
   call nano
@@ -249,7 +270,7 @@ ask:
   movzx ecx, byte ptr [rsi]
   imul ecx, ecx, 11
   inc ecx
-  rep movsb
+  call copy
 1: mov rsi, rdi
   sub esi, mIn
   mov rcx, [rsp]
@@ -317,7 +338,8 @@ fail:                               /* the text at rdi, and status 1 */
   mov ebx, mV
   mov rsp, rbx
   mov rsi, rdi
-1: lodsb
+1: mov al, [rsi]
+  inc rsi
   test al, al
   jnz 1b
   sub rsi, rdi

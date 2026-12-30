@@ -83,12 +83,37 @@ theorem print_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 8) : Flows 
       · exact h.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega)
       · exact H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega)
       · congr 1; rw [← h.mem]; funext i; exact fr _ (by nums; omega)
-/-- **from the head of the loop on**: a record of kind 5, 12 or 8 does what `Obey` says, or the machine stops -/
-theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12 ∨ nat4 r 12 = 8) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
+/-! ## 10: an interrupt that came in ring 3 is given to the firmware -/
+def forwardCode : List Ins := [.cmpi 8 256, .jcc atLeast Code.stop, .shl 8 2, .ld 0 11 112, .add 0 8, .lea 0 0 0x5000, .adr 15 214, .ld 14 11 32]
+def code214 : List Ins := List.flatten [Code.vars, [.jmp Code.loop]]
+theorem at_forward : behind Code.forward = forwardCode ++ (.jr 14 :: (.lab 214 :: behind 214)) := by decide +kernel
+theorem at_214 : behind 214 = code214 ++ (behind 214).drop code214.length := by decide +kernel
+/-- **record 10**: it is a number below 256, or the machine stops; nothing changes -/
+theorem forward_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 10) : Flows (Asked r p m d) d (behind Code.forward) c := by
+  have ba : c.reg 11 = 2159017984 := h.base
+  have gt := H.gate; have bo := H.boss; nums at gt bo; have a := h.a
+  refine .code (U := fun l c2 => (l = behind Code.stop) ∨ ((l = .jr 14 :: (.lab 214 :: behind 214)) ∧ (nat4 r 0 < 256) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 214) ∧ (c2.reg 0 = F.boss + UInt64.ofNat (4 * nat4 r 0) + 0x5000) ∧ (c2.mem = c.mem))) ?_ ?_
+  · rw [at_forward]; apply does; unfold forwardCode
+    rcases Classical.em (256 ≤ c.reg 8) with lt | lt
+    · walk [ba, lt]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
+    · have l2 : nat4 r 0 < 256 := by have := mt UInt64.le_iff_toNat_le.2 lt; rw [a] at this; simp at this; omega
+      have e : c.reg 8 <<< 2 = UInt64.ofNat (4 * nat4 r 0) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_shiftLeft, a]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow, UInt64.toNat_ofNat']; omega)
+      walk [ba, lt, gt, bo, e]; exact .now (.inr ⟨rfl, l2, rfl, rfl, by simp, rfl⟩)
+  · intro l c2 u; rcases u with u | ⟨rfl, l2, g14, g15, g0, m2⟩
+    · exact .now (.inl u)
+    refine .call g14 g15 (by decide +kernel) (.forward _ l2 g0) fun d' c3 R => ?_
+    obtain ⟨rfl, m3⟩ := R.forward _ l2 g0
+    refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
+    rw [at_214]; apply does; unfold code214; walk []
+    have e : c3.mem = c.mem := m3.trans m2
+    refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, h.at'.spared fun a _ => congrFun e a, H.keep fun a _ => congrFun e a, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr (.inl k), ?_⟩))))))), fun e => by omega⟩))⟩
+    rw [e, h.mem]
+/-- **from the head of the loop on**: a record of kind 5, 12, 8 or 10 does what `Obey` says, or the machine stops -/
+theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12 ∨ nat4 r 12 = 8 ∨ nat4 r 12 = 10) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   have hm : ∀ {c1 : Cpu}, Got r p c.mem c1 → Home c1.mem := fun g => H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)
   have same : ∀ {c1 : Cpu} (z : Option (UInt64 × UInt64)), Got r p c.mem c1 → Got r p c.mem { c1 with cmp := z } := fun z g => ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩
-  rcases k with k | k | k
+  rcases k with k | k | k | k
   · refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.key) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 5 Code.key (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with u | ⟨rfl, g⟩
     · exact .now (.inl u)
@@ -101,4 +126,8 @@ theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 
     intro l c1 u; rcases u with u | ⟨rfl, g⟩
     · exact .now (.inl u)
     · exact print_ok g (hm g) k
+  · refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.forward) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 10 Code.forward (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
+    intro l c1 u; rcases u with u | ⟨rfl, g⟩
+    · exact .now (.inl u)
+    · exact forward_ok g (hm g) k
 end Sand

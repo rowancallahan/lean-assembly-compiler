@@ -33,7 +33,7 @@ faults = {      # R: in rounds.lean, else in run.S
   "the names one byte too short": R(".num 7 NAMES, ", ".num 7 NAMES, .lea 1 1 minus1, ", "rename"),
   "the content one byte too short": R(".sub 1 6, .st 3 16 1", ".sub 1 6, .lea 1 1 minus1, .st 3 16 1"),
   "cp: the content is the name's rest": R(".cmpi 10 6, .jcc unequal 43", ".cmpi 10 99, .jcc unequal 43"),
-  "the last word is not copied": ("  rep movsb\n  mov esi, edi\n  sub esi, mIn\n  jmp rounds", "  rep movsb\n  mov esi, edi\n  sub esi, mIn + 2\n  jmp rounds"),
+  "the last word is not copied": ("  call copy\n  mov esi, edi\n  sub esi, mIn\n  jmp rounds", "  call copy\n  mov esi, edi\n  sub esi, mIn + 2\n  jmp rounds"),
   "cp: a cluster too few": ("  jae 3f\n  mov edi, [rbp]\n", "  jae 3f\n  add rbp, 4\n  mov edi, [rbp]\n"),
   "cat: equal names": ("  mov edx, mOut\n  cmp byte ptr [rdx], 1\n  jne nothing\n  inc", "  mov edx, mOut\n  inc"),
   "an error of a write is not looked at": R(".cmpi 0 0, .jcc unequal no, .jr 13", ".cmpi 2 2, .jcc equal 33, .cmpi 0 0, .jcc unequal no, .lab 33, .jr 13"),
