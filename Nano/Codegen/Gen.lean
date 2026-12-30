@@ -31,6 +31,7 @@ def g_1023 : UInt64 := 1023
 def g_4095 : UInt64 := 4095
 def g_901 : UInt64 := g_0 - 1
 def g_902 : UInt64 := g_0 - 2
+def g_903 : UInt64 := g_0 - 3
 def g_908 : UInt64 := g_0 - 8
 def g_999 : UInt64 := 2097152
 /-- 2^63: the bias of the signed compare idiom `b + 2^63 < a + 2^63` (A2') -/
@@ -218,13 +219,16 @@ def g34d (o : Buf) : Buf :=
 /-- the code before the defs -/
 def g34 (o : Buf) (u : UInt64) : Buf := g34d (g34e (g34c (g34b (g34a o))))
 
-/-- the start code: work under 240 bytes ⇒ a0 = −1 at once; save ra/s0, registers, the empty heap (`g34d`), call main (def `d` at word `w`), copy the output buffer's low bytes -/
+/-- the start code: the word below the top of the work block holds the length of the output block (a4); work under 248 bytes ⇒ a0 = −1 at once; save ra/s0, registers, the empty heap (`g34d`), call main (def `d` at word `w`);
+an output longer than the output block ⇒ a0 = −3 and nothing is copied; else copy the output buffer's low bytes -/
 def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
   let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := g83 (g83 (g83 (g83 o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  let o9 := g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 14 31 0)) (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
   let (r1, o3) := g19 r (g83 o9 (g13 1 (bsize o9) 100)) 1 w;
-  let o4 := g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
+  let o10 := g83 (g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g11 30 31 8)) (g4 7 30 7 8);
+  let h3 := bsize o10;
+  let o4 := g83 (g83 o10 (g13 0 h3 (h3 + 19))) (g4 1 7 0 16);
   let h4 := bsize o4;
   let o5 := g83 (g83 (g83 o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
   let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
@@ -232,7 +236,8 @@ def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
   let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
-  (r1, g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0))
+  let o11 := g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0);
+  (r1, g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_903)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0))
 
 /-- 1 iff a slot range (slot `s`, width `w`) is empty or leaves the frame (`nslots` = r[7]) -/
 def g43 (r : Buf) (s w : UInt64) : UInt64 :=
