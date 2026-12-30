@@ -1,5 +1,5 @@
 -- uses: AwkSpec Whole ReadNum WordLoop StartProof
--- lib: Print Lit Class Pat First Read
+-- lib: Print
 /-! ## awk: the program does what `spec` says
 All proofs before this one are parts of it: words (WordLoop.lean), tree (RuleRead.lean), values and fields (Mem*.lean), the interpreter (ExecProof.lean), rules, lines and files (FileProof.lean), options (StartProof.lean). -/
 /-! ### The reason goes out -/

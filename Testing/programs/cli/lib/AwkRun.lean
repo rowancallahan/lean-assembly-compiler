@@ -133,9 +133,6 @@ def splitB : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Join
     if !(3 < m - t) then { h := h, t := t, ok := 0 } else
     let j := blkNext 1099511627776 h i e
     splitB n j e (t + 3) m (put3 h t 4 i j)
-def charNext : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, h, c, i, e => i
-  | n + 1, h, c, i, e => if i < e && bget h i != c then charNext n h c (i + 1) e else i
 def splitC : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Join
   | 0, c, i, e, t, m, h => { h := h, t := t, ok := 0 }
   | n + 1, c, i, e, t, m, h =>
@@ -150,20 +147,55 @@ def splitE : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Join
 -- z is 1 if every byte is a field, else c separates them
 def splitR (z c p q t m : UInt64) (h : Buf) : Join :=
   if z == 1 then splitE 1099511627776 p q t m h else if p == q then { h := h, t := t, ok := 1 } else if c == 32 then splitB 1099511627776 p q t m h else splitC 1099511627776 c p q t m h
+-- the pattern with the text d .. e - 1; it ends before a in v
+def patR (s : Mem) (d e : UInt64) : Ans :=
+  let r := compile d e (bget s.v 0) (bget s.v 1) s.h s.v
+  let z := r.z
+  let k := r.ok
+  { s := { v := r.v, h := r.h, o := s.o }, e := if k == 1 then 0 else if k == 0 then 7 else 21, k := 0, a := z, b := 0 }
+structure Split where
+  h : Buf
+  b : Buf
+  t : UInt64
+  ok : UInt64
+-- the pieces between the matches of the pattern that ends before z in b; the text is i .. e - 1, the piece begins at a, the search goes on at j. An empty match separates nothing
+def splitP : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Split
+  | 0, z, i, a, j, e, t, m, b, h => { h := h, b := b, t := t, ok := 0 }
+  | n + 1, z, i, a, j, e, t, m, b, h =>
+    if !(3 < m - t) then { h := h, b := b, t := t, ok := 0 } else
+    if e < j then { h := put3 h t 4 a e, b := b, t := t + 3, ok := 1 } else
+    let r := first h z i j e b
+    let k := r.k
+    let y := r.t
+    let x : UInt64 := e + 1 - k
+    if k == 0 then { h := put3 h t 4 a e, b := r.b, t := t + 3, ok := 1 } else
+    if x == y then splitP n z i a (y + 1) e t m r.b h else splitP n z i y y e (t + 3) m r.b (put3 h t 4 a x)
+-- the line is the value k p q now, its fields stand at t .. u - 1
+def toLine (v h : Buf) (o : Bytes) (t u k p q : UInt64) : Ans :=
+  ok3 { v := bset (bset (bset (bset (bset (bset v 0 u) 2 ((u - t) / 3)) 3 t) 4 p) 5 q) 11 k, h := h, o := o } 1 0 0
+def lineP (s : Mem) (k p q z : UInt64) : Ans :=
+  let t := bget s.v 0
+  if p == q then toLine s.v s.h s.o t t k p q else
+  let y := splitP 1099511627776 z p p p q t (bget s.v 1) s.v s.h
+  let u := y.t
+  if y.ok != 1 then bad { v := y.b, h := y.h, o := s.o } 21 else toLine y.b y.h s.o t u k p q
 -- the line is the value k p q
 def lineR (s : Mem) (k p q : UInt64) : Ans :=
   let r := textV s 3
   let a := r.a
   let b := r.b
   if r.e != 0 then r else
-  if 1 < b - a then bad r.s 20 else
+  if 1 < b - a then
+    let r := patR r.s a b
+    let z := r.a
+    if r.e != 0 then r else lineP r.s k p q z
+  else
   let c := bget r.s.h a
   let t := bget r.s.v 0
   let m := bget r.s.v 1
   let y := splitR (if a == b then 1 else 0) c p q t m r.s.h
   let u := y.t
-  if y.ok == 0 then bad { v := r.s.v, h := y.h, o := r.s.o } 21 else
-  ok3 { v := bset (bset (bset (bset (bset (bset r.s.v 0 u) 2 ((u - t) / 3)) 3 t) 4 p) 5 q) 11 k, h := y.h, o := r.s.o } 1 0 0
+  if y.ok == 0 then bad { v := r.s.v, h := y.h, o := r.s.o } 21 else toLine r.s.v y.h r.s.o t u k p q
 def setF (s : Mem) (n k a b : UInt64) : Ans :=
   if isNeg n == 1 || 65536 < n then bad s 5 else
   if n == 0 then

@@ -1,5 +1,5 @@
 -- awk [-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]
--- lib: Text Args AllOpts Say Files Whole Heap AwkWords AwkParse AwkRun AwkEval AwkReason
+-- lib: Text Args AllOpts Say Files Lit Class Pat Read ReadIn First Whole Heap AwkText AwkPat AwkWords AwkParse AwkRun AwkFind AwkEval AwkReason
 -- stdin: no
 -- args: count
 -- files: after - F:v:
@@ -160,17 +160,17 @@ def ownV (v : Buf) : Buf :=
   let v := push3 (push3 (push3 (push3 (push3 (push3 v 0 0 0) 2 0 0) 2 0 0) 3 0 1) 3 0 1) 3 1 2
   push3 (push3 (push3 (push3 (push3 (push3 v 3 2 3) 1 0 0) 2 0 0) 2 0 0) 3 3 7) 3 3 7
 def ownH (h : Buf) : Buf := bset (bset (bset (bset (bset (bset (bset h 0 32) 1 10) 2 28) 3 37) 4 46) 5 54) 6 103
--- the state at the start: the names and the constants are there, r rules, constants up to u
+-- the state at the start: the names and the constants are there, r rules, constants up to u, and no patterns yet (`compile`)
 def stateV (v : Buf) (r u z : UInt64) : Buf :=
   let g := bsize v
   let c : UInt64 := u + (z - u) / 2
-  zerosN 1099511627776 r (bset (bset (bset (bset (bset (bset (bset v 0 u) 1 c) 7 u) 8 c) 9 (u + (c - u) / 2)) 10 g) 11 4)
+  bpush (zerosN 1099511627776 r (bset (bset (bset (bset (bset (bset (bset v 0 u) 1 c) 7 u) 8 c) 9 (u + (c - u) / 2)) 10 g) 11 4)) 0
 -- the arguments are in front of e, the options with their values in a, the program at p
 def start1 (x : List UInt8) (e p : UInt64) (a : Buf) : List UInt8 :=
   let i := argEnd (len' x) x p
   let j : UInt64 := 7 + (i - p)
   if 2000000 ≤ j then why x 21 0 0 bnew else
-  let r := words3 1099511627776 7 j j (loadAt 1099511627776 x p i 7 (ownH (zerosN 1099511627776 2000000 bnew))) bnew bnew
+  let r := words3 1099511627776 7 j j (loadAt 1099511627776 x p i 7 (ownH (zerosN 1099511627776 2000000 bnew))) bnew bnew (bpush bnew 0)
   let k := r.ok
   let u := r.t
   if k != 1 then why x (failed k) 0 0 bnew else

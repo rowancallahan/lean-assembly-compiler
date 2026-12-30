@@ -1,6 +1,6 @@
 -- awk: words into a tree. A node is four numbers: what it is, and three more, often the places of other nodes
 --   1 number a; 2 text a .. b - 1; 3 name a; 4 field a; 5 a = b, c: 0 or 1 + the operation; 6 a++ and the like, b: 1 if before it, c: 1 or -1; 7 a ? b : c; 8 a || b; 9 a && b; 10 !a
---   11 compare a and b, c: < <= == != >= >; 12 a b; 13 calculate a and b, c: + - * / % ^; 14 -a; 15 +a; 16 (a), for a name or a field; 17 the function a with the values b; 20 a value a and more b; 21 no more
+--   11 compare a and b, c: < <= == != >= >; 12 a b; 13 calculate a and b, c: + - * / % ^; 14 -a; 15 +a; 16 (a), for a name or a field; 17 the function a with the values b; 18 the pattern a .. b - 1; 19 a fits the pattern b, c: 1 if it must not; 20 a value a and more b; 21 no more
 --   30 print a; 31 a value; 32 a statement a and more b; 33 no more; 34 if a, b, else c; 35 while a, b, and c behind each round; 36 do a while b; 37 break; 38 continue; 39 next; 40 exit; 41 exit a
 -- ok: 0 the program is wrong, 1 fine, 3 too large; k is the node, i the word behind it
 structure Tree where
@@ -23,13 +23,13 @@ def assignCode (c : UInt64) : UInt64 := if c == 71 then 1 else if 37 ≤ c && c 
 def compareCode (gt c : UInt64) : UInt64 := if c == 62 then 1 else if c == 44 then 2 else if c == 43 then 3 else if c == 46 then 4 else if c == 45 then 5 else if c == 63 && gt == 1 then 6 else 0
 def beginsValue (c : UInt64) : UInt64 := if 1 ≤ c && c ≤ 4 || c == 70 || c == 49 || c == 35 || c == 36 then 1 else 0
 -- is d a number of values that the function f takes?
-def takes (f d : UInt64) : UInt64 := if f == 1 then (if d == 2 || d == 3 then 1 else 0) else if f == 2 then (if d == 2 then 1 else 0) else if d == 1 then 1 else 0
+def takes (f d : UInt64) : UInt64 := if f == 1 then (if d == 2 || d == 3 then 1 else 0) else if f == 2 || f == 6 then (if d == 2 then 1 else 0) else if f == 7 || f == 8 then (if d == 2 || d == 3 then 1 else 0) else if d == 1 then 1 else 0
 -- 1 + the operation at level lv, 0 for none
 def rowCode (lv c : UInt64) : UInt64 := if lv == 7 then (if c == 55 then 1 else if c == 56 then 2 else 0) else if lv == 8 then (if c == 57 then 3 else if c == 58 then 4 else if c == 59 then 5 else 0) else 0
 -- the last node of a list of values, and one more value before a list
 def lastValue (a i : UInt64) (t : Buf) : Tree := let r := node t i 21 0 0 0; let e := r.k; if r.ok != 1 then r else node r.t i 20 a e 1
 -- what comes behind a on level lv: 0 nothing, else the node for it
-def rowNode (lv c : UInt64) : UInt64 := if lv == 1 then (if c == 34 then 8 else 0) else if lv == 2 then (if c == 33 then 9 else 0) else if lv == 6 then (if beginsValue c == 1 then 12 else 0) else if rowCode lv c != 0 then 13 else 0
+def rowNode (lv c : UInt64) : UInt64 := if lv == 1 then (if c == 34 then 8 else 0) else if lv == 2 then (if c == 33 then 9 else 0) else if lv == 4 then (if c == 69 || c == 65 then 19 else 0) else if lv == 6 then (if beginsValue c == 1 then 12 else 0) else if rowCode lv c != 0 then 13 else 0
 def signNode (c : UInt64) : UInt64 := if c == 56 then 14 else if c == 55 then 15 else if c == 61 then 10 else 0
 def stepBy (c : UInt64) : UInt64 := if c == 35 then 1 else 18446744073709551615
 -- m: 0 a value of level lv; 1 what comes behind the value a on level lv; 2 one or more values with commas; the first node of such a list has their number
@@ -45,14 +45,14 @@ def valueAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
       let b := r.k
       let i := r.i
       if r.ok != 1 then r else
-      let r := node r.t i g a b (if g == 13 then rowCode lv c - 1 else 0)
+      let r := node r.t i g a b (if g == 13 then rowCode lv c - 1 else if c == 65 then 1 else 0)
       let a := r.k
-      if r.ok != 1 then r else valueAt n 1 gt 0 lv a i w r.t
+      if r.ok != 1 || lv == 4 then r else valueAt n 1 gt 0 lv a i w r.t
     else
     let l : UInt64 := if m == 2 then 13 else lv
     let d := bget w (i + 3)
     if l == 9 && signNode c == 0 then valueAt n 0 gt eq 10 0 i w t else
-    if l == 12 && (c == 1 || c == 2 || c == 3) then node t (i + 3) c (bget w (i + 1)) (bget w (i + 2)) 0 else
+    if l == 12 && (c == 1 || c == 2 || c == 3 || c == 5) then node t (i + 3) (if c == 5 then 18 else c) (bget w (i + 1)) (bget w (i + 2)) 0 else
     if l == 12 && c != 70 && c != 49 && c != 4 then noTree t else
     if l == 12 && c == 4 && bget w (i + 1) == 0 && (d != 49 || bget w (i + 6) == 50) then
       let r := node t (if d == 49 then i + 9 else i + 3) 21 0 0 0

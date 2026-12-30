@@ -200,6 +200,10 @@ def Left.set : Left → Val → M Unit
   | .field n, b => setField n b
   | .elem a k, b => do setArray a (store (← getArray a) k b)
 
+def needed (p : Option Pat) : M Pat := match p with
+  | some p => return p
+  | none => stop .pattern
+
 /-! ### Expressions
 `n` is larger than the depth of the tree -/
 mutual
@@ -224,7 +228,7 @@ def eval : Nat → Expr → M Val
     | .and a b => do if (← eval n a).isTrue then return truth (← eval n b).isTrue else return truth false
     | .not a => return truth !(← eval n a).isTrue
     | .isIn i a => do let k ← keyOf n i; return truth ((← getArray a).any (·.1 = k))
-    | .fits no a p => do let w ← textAt n a; let p ← patAt' n p; return truth ((firstMatch p w 0).isSome != no)
+    | .fits no a p => do let w ← textAt n a; let p ← needed (← patAt' n p); return truth ((firstMatch p w 0).isSome != no)
     | .cmp o a b => do let a ← eval n a; let b ← eval n b; return truth (o.holds (← lift (compareVals a b)))
     | .cat a b => do let a ← textAt n a; return .str (a ++ (← textAt n b))
     | .calc' o a b => do let a ← numOf n a; let b ← numOf n b; return .num (← lift (compute o a b))
@@ -255,7 +259,7 @@ def eval : Nat → Expr → M Val
       | "sub", p :: r :: x => replaceAt n false p r x
       | "gsub", p :: r :: x => replaceAt n true p r x
       | "match", [s, p] => do
-        let w ← textAt n s; let p ← patAt' n p
+        let w ← textAt n s; let p ← needed (← patAt' n p)
         let (i, l) : Int × Int := match firstMatch p w 0 with | some (i, j) => (i + 1, j - i) | none => (0, -1)
         setVar (txt "RSTART") (.num i); setVar (txt "RLENGTH") (.num l); return .num i
       | "tolower", [s] => return .str ((← textAt n s).map lower)
@@ -271,14 +275,12 @@ def numOf : Nat → Expr → M Int
 def textAt : Nat → Expr → M Bytes
   | 0, _ => stop .steps
   | n + 1, e => return (← eval n e).text
-/-- `/x/` is a pattern itself, the text of anything else is read as one -/
-def patAt' : Nat → Expr → M Pat
+/-- `/x/` is a pattern itself, the text of anything else is read as one; `none`: it is wrong -/
+def patAt' : Nat → Expr → M (Option Pat)
   | 0, _ => stop .steps
   | n + 1, e => match e with
-    | .ere p => return p
-    | e => do match awkPattern (← textAt n e) with
-      | some p => return p
-      | none => stop .pattern
+    | .ere p => return some p
+    | e => return awkPattern (← textAt n e)
 def evalAll : Nat → List Expr → M (List Val)
   | 0, _ => stop .steps
   | _, [] => return []
@@ -299,7 +301,7 @@ def replaceAt : Nat → Bool → Expr → Expr → List Expr → M Val
   | n + 1, all, p, r, x => do
     let p ← patAt' n p; let r ← textAt n r
     let x ← match x with | e :: _ => leftOf n e | [] => pure (.field 0)
-    let w := (← x.get).text
+    let w := (← x.get).text; let p ← needed p
     let (w', k) := replaceFrom p r w all (2 * w.length + 2) 0 false
     if k ≠ 0 then x.set (.str w')
     return .num k

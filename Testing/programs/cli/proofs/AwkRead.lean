@@ -40,51 +40,6 @@ def quoted (quote : Bool) : Nat → Bytes → Option (Bytes × Bytes)
           | none => none
           | some b => (quoted quote n l).map fun r => (b :: r.1, r.2)) else
     (quoted quote n l).map fun r => (c :: r.1, r.2)
-/-- the text of a pattern up to the next `/` that is not behind a backslash -/
-def slashed' : Bytes → Option (Bytes × Bytes)
-  | 92 :: d :: l => if d = 10 then none else (slashed' l).map fun r => (92 :: d :: r.1, r.2)
-  | c :: l => if c = 47 then some ([], l) else if c = 10 then none else (slashed' l).map fun r => (c :: r.1, r.2)
-  | [] => none
-def functions : List String := ["length", "substr", "index", "split", "sub", "gsub", "match", "tolower", "toupper", "sprintf", "int"]
-def keywords : List String := ["BEGIN", "END", "if", "else", "while", "do", "for", "in", "break", "continue", "next", "exit", "delete", "print", "printf"]
-/-- names that mean something in awk, or in one of the real ones, and that this one does not have -/
-def missing : List String := ["function", "func", "getline", "nextfile", "system", "close", "fflush", "rand", "srand", "sin", "cos", "atan2", "exp", "log", "sqrt", "return", "ENVIRON", "ARGC", "ARGV", "RS", "RT", "FPAT", "FIELDWIDTHS", "IGNORECASE", "BINMODE", "LINT", "TEXTDOMAIN", "PROCINFO", "SYMTAB", "FUNCTAB", "ERRNO", "ARGIND", "switch", "case", "default",
-  "and", "or", "xor", "compl", "lshift", "rshift", "gensub", "asort", "asorti", "strftime", "systime", "mktime", "strtonum", "patsplit", "typeof", "isarray", "dcgettext", "dcngettext", "bindtextdomain", "include", "load", "namespace"]
-/-- longer ones first -/
-def signs : List String := ["**=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "^=", "==", "<=", ">=", "!=", "!~", ">>", "**", "{", "}", "(", ")", "[", "]", ";", ",", "+", "-", "*", "/", "%", "^", "!", "<", ">", "|", "?", ":", "~", "$", "="]
-/-- behind these a `/` divides; elsewhere it begins a pattern -/
-def endsValue : Word → Bool
-  | .num _ | .str _ | .name _ => true
-  | .fn s => s == "length"
-  | .op s => s == ")" || s == "]" || s == "$" || s == "++" || s == "--"
-  | .ere _ => false
-def wordsOf : Nat → Option Word → Bytes → Option (List Word)
-  | 0, _, _ => none
-  | _, _, [] => some []
-  | n + 1, before, c :: l =>
-    let go := fun (w : Word) (r : Bytes) => (wordsOf n (some w) r).map (w :: ·)
-    if c = 32 ∨ c = 9 then wordsOf n before l else
-    if c = 10 then go (.op "\n") l else
-    if c = 35 then wordsOf n before (l.dropWhile (· ≠ 10)) else
-    if c = 92 then (match l with | 10 :: l => wordsOf n before l | _ => none) else
-    if c = 34 then (match quoted true maxSteps l with | none => none | some (s, r) => go (.str s) r) else
-    if isLetter c then
-      let w := (c :: l).takeWhile nameChar; let r := (c :: l).dropWhile nameChar
-      match functions.find? (txt · = w) with
-      | some f => go (.fn f) r
-      | none => match keywords.find? (txt · = w) with
-        | some k => go (.op k) r
-        | none => if missing.any (txt · = w) ∨ r.head? = some 40 then none else go (.name w) r
-    else match unsigned (c :: l) with
-      | some (m, e, r) => if c = 48 ∧ (l.head? = some 120 ∨ l.head? = some 88) then none else match (Decimal.mk false m e).whole with
-        | some (k, true) => go (.num k) r
-        | _ => none
-      | none =>
-        if c = 47 ∧ (before.map endsValue).getD false = false then (match slashed' l with | none => none | some (s, r) => go (.ere s) r) else
-        match signs.find? (fun s => (txt s).isPrefixOf (c :: l)) with
-        | some s => if s = "**" ∨ s = "**=" ∨ s = ">>" then none else go (.op s) (l.drop ((txt s).length - 1))
-        | none => none
-
 /-! ### Patterns
 awk's own rules for a backslash; the result is a text for the reader of `sed -E` -/
 /-- a byte as itself -/
@@ -128,7 +83,53 @@ def ereText : Nat → Bytes → Option Bytes
       let no : Bool := l.head? = some 94
       (inSet (l.length + 1) 0 [] (if no then l.tail else l)).bind fun (sp, s, r) => (ereText n r).map (setText no sp s ++ ·)
     else (ereText n l).map (c :: ·)
-def awkPattern (l : Bytes) : Option Pat := (ereText (l.length + 1) l).bind fun l => patternOf .extended false l true
+/-- A 0 byte is refused, and what takes more room than `grep` and `sed` allow -/
+def awkPattern (l : Bytes) : Option Pat := if 0 ∈ l then none else ((ereText (l.length + 1) l).bind fun l => patternOf .extended false l true).filter fun p => room p ≤ 65536
+
+/-- the text of a pattern up to the next `/` that is not behind a backslash -/
+def slashed' : Bytes → Option (Bytes × Bytes)
+  | 92 :: d :: l => if d = 10 then none else (slashed' l).map fun r => (92 :: d :: r.1, r.2)
+  | c :: l => if c = 47 then some ([], l) else if c = 10 then none else (slashed' l).map fun r => (c :: r.1, r.2)
+  | [] => none
+def functions : List String := ["length", "substr", "index", "split", "sub", "gsub", "match", "tolower", "toupper", "sprintf", "int"]
+def keywords : List String := ["BEGIN", "END", "if", "else", "while", "do", "for", "in", "break", "continue", "next", "exit", "delete", "print", "printf"]
+/-- names that mean something in awk, or in one of the real ones, and that this one does not have -/
+def missing : List String := ["function", "func", "getline", "nextfile", "system", "close", "fflush", "rand", "srand", "sin", "cos", "atan2", "exp", "log", "sqrt", "return", "ENVIRON", "ARGC", "ARGV", "RS", "RT", "FPAT", "FIELDWIDTHS", "IGNORECASE", "BINMODE", "LINT", "TEXTDOMAIN", "PROCINFO", "SYMTAB", "FUNCTAB", "ERRNO", "ARGIND", "switch", "case", "default",
+  "and", "or", "xor", "compl", "lshift", "rshift", "gensub", "asort", "asorti", "strftime", "systime", "mktime", "strtonum", "patsplit", "typeof", "isarray", "dcgettext", "dcngettext", "bindtextdomain", "include", "load", "namespace"]
+/-- longer ones first -/
+def signs : List String := ["**=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "^=", "==", "<=", ">=", "!=", "!~", ">>", "**", "{", "}", "(", ")", "[", "]", ";", ",", "+", "-", "*", "/", "%", "^", "!", "<", ">", "|", "?", ":", "~", "$", "="]
+/-- behind these a `/` divides; elsewhere it begins a pattern -/
+def endsValue : Word → Bool
+  | .num _ | .str _ | .name _ => true
+  | .fn s => s == "length"
+  | .op s => s == ")" || s == "]" || s == "$" || s == "++" || s == "--"
+  | .ere _ => false
+def wordsOf : Nat → Option Word → Bytes → Option (List Word)
+  | 0, _, _ => none
+  | _, _, [] => some []
+  | n + 1, before, c :: l =>
+    let go := fun (w : Word) (r : Bytes) => (wordsOf n (some w) r).map (w :: ·)
+    if c = 32 ∨ c = 9 then wordsOf n before l else
+    if c = 10 then go (.op "\n") l else
+    if c = 35 then wordsOf n before (l.dropWhile (· ≠ 10)) else
+    if c = 92 then (match l with | 10 :: l => wordsOf n before l | _ => none) else
+    if c = 34 then (match quoted true maxSteps l with | none => none | some (s, r) => go (.str s) r) else
+    if isLetter c then
+      let w := (c :: l).takeWhile nameChar; let r := (c :: l).dropWhile nameChar
+      match functions.find? (txt · = w) with
+      | some f => go (.fn f) r
+      | none => match keywords.find? (txt · = w) with
+        | some k => go (.op k) r
+        | none => if missing.any (txt · = w) ∨ r.head? = some 40 then none else go (.name w) r
+    else match unsigned (c :: l) with
+      | some (m, e, r) => if c = 48 ∧ (l.head? = some 120 ∨ l.head? = some 88) then none else match (Decimal.mk false m e).whole with
+        | some (k, true) => go (.num k) r
+        | _ => none
+      | none =>
+        if c = 47 ∧ (before.map endsValue).getD false = false then (match slashed' l with | none => none | some (s, r) => if (awkPattern s).isNone then none else go (.ere s) r) else
+        match signs.find? (fun s => (txt s).isPrefixOf (c :: l)) with
+        | some s => if s = "**" ∨ s = "**=" ∨ s = ">>" then none else go (.op s) (l.drop ((txt s).length - 1))
+        | none => none
 
 /-! ### Reading expressions
 Levels, the loosest first: 0 `?:`, 1 `||`, 2 `&&`, 3 `in`, 4 `~ !~`, 5 comparisons, 6 two values side by side, 7 `+ -`, 8 `* / %`, 9 `- + !` in front, 10 `^`, 11 `++ --` and `=`, 12 the rest.

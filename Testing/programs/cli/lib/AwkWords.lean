@@ -1,5 +1,5 @@
 -- awk: the text of a program into words. A word is three numbers: what it is, and two more
---   1 a number a, 2 a text a .. b - 1, 3 the name number a, 4 the function a, from 16 on a sign or a word of the language; 0 is the end
+--   1 a number a, 2 a text a .. b - 1, 3 the name number a, 4 the function a, 5 a pattern a .. b - 1, from 16 on a sign or a word of the language; 0 is the end
 -- 0 the program is wrong, 1 fine, 2 something this awk does not have yet, 3 too much text
 structure Cut3 where
   h : Buf
@@ -11,20 +11,6 @@ def isName (c : UInt64) : UInt64 := if isLet c == 1 || isDig c == 1 then 1 else 
 def nameEnd : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, h, i, e => i
   | n + 1, h, i, e => if i < e && isName (bget h i) == 1 then nameEnd n h (i + 1) e else i
-def isOct (c : UInt64) : UInt64 := if 48 ≤ c && c ≤ 55 then 1 else 0
--- the number in up to three digits 0 .. 7
-structure Oct where
-  k : UInt64
-  to : UInt64
-def octAt (h : Buf) (i e : UInt64) : Oct :=
-  if !(i < e && isOct (bget h i) == 1) then { k := 0, to := i } else
-  let a : UInt64 := bget h i - 48
-  if !(i + 1 < e && isOct (bget h (i + 1)) == 1) then { k := a, to := i + 1 } else
-  let b : UInt64 := a * 8 + (bget h (i + 1) - 48)
-  if !(i + 2 < e && isOct (bget h (i + 2)) == 1) then { k := b, to := i + 2 } else { k := b * 8 + (bget h (i + 2) - 48), to := i + 3 }
--- the byte that \c stands for, 0 if none
-def slashByte (c : UInt64) : UInt64 :=
-  if c == 110 then 10 else if c == 116 then 9 else if c == 114 then 13 else if c == 97 then 7 else if c == 98 then 8 else if c == 102 then 12 else if c == 118 then 11 else if c == 92 || c == 34 || c == 47 then c else 0
 -- the text from i on, up to the next quote (q is 1) or to e, goes to t; i is then behind it
 def unquote : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cut3
   | 0, q, i, e, t, h => { h := h, t := t, i := i, ok := 0 }
@@ -66,9 +52,9 @@ def shortWord (a : UInt64) : UInt64 :=
   if a == 126948000101490 then 65 else  -- substr
   if a == 452823639416 then 66 else  -- index
   if a == 495807392116 then 2 else  -- split
-  if a == 7566690 then 2 else  -- sub
-  if a == 1735619938 then 2 else  -- gsub
-  if a == 469786452840 then 2 else  -- match
+  if a == 7566690 then 71 else  -- sub
+  if a == 1735619938 then 72 else  -- gsub
+  if a == 469786452840 then 70 else  -- match
   if a == 32773608815682930 then 67 else  -- tolower
   if a == 32773647486707058 then 68 else  -- toupper
   if a == 32493259019154534 then 2 else  -- sprintf
@@ -169,7 +155,7 @@ def signAt (c d i : UInt64) : Sig :=
   if c == 61 then (if d == 61 then { k := 43, to := i + 2 } else { k := 71, to := i + 1 }) else
   if c == 60 then (if d == 61 then { k := 44, to := i + 2 } else { k := 62, to := i + 1 }) else
   if c == 62 then (if d == 61 then { k := 45, to := i + 2 } else { k := 63, to := i + 1 }) else
-  if c == 33 then (if d == 61 then { k := 46, to := i + 2 } else if d == 126 then { k := 2, to := i } else { k := 61, to := i + 1 }) else
+  if c == 33 then (if d == 61 then { k := 46, to := i + 2 } else if d == 126 then { k := 65, to := i + 2 } else { k := 61, to := i + 1 }) else
   if c == 123 then { k := 47, to := i + 1 } else
   if c == 125 then { k := 48, to := i + 1 } else
   if c == 40 then { k := 49, to := i + 1 } else
@@ -180,7 +166,8 @@ def signAt (c d i : UInt64) : Sig :=
   if c == 58 then { k := 68, to := i + 1 } else
   if c == 36 then { k := 70, to := i + 1 } else
   if c == 93 then { k := 52, to := i + 1 } else
-  if c == 91 || c == 126 then { k := 2, to := i } else { k := 0, to := i }
+  if c == 126 then { k := 69, to := i + 1 } else
+  if c == 91 then { k := 2, to := i } else { k := 0, to := i }
 -- behind these a / divides
 def valueEnds (p a : UInt64) : UInt64 := if p == 1 || p == 2 || p == 3 || p == 4 && a == 0 || p == 50 || p == 52 || p == 70 || p == 35 || p == 36 then 1 else 0
 def lineStop : Nat → Buf → UInt64 → UInt64 → UInt64
@@ -193,40 +180,47 @@ structure Wds where
   nm : Buf
   ok : UInt64
 def word3 (w : Buf) (c a b : UInt64) : Buf := bpush (bpush (bpush w c) a) b
-def words3 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Wds
-  | 0, i, e, t, h, w, nm => { h := h, t := t, w := w, nm := nm, ok := 0 }
-  | n + 1, i, e, t, h, w, nm =>
+-- v: the patterns that have been read, see `compile`
+def words3 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf → Wds
+  | 0, i, e, t, h, w, nm, v => { h := h, t := t, w := w, nm := nm, ok := 0 }
+  | n + 1, i, e, t, h, w, nm, v =>
     if !(i < e) then { h := h, t := t, w := w, nm := nm, ok := 1 } else
     if 2000000 < bsize w || 2000000 < bsize nm then { h := h, t := t, w := w, nm := nm, ok := 3 } else
     let c := bget h i
     let d : UInt64 := if i + 1 < e then bget h (i + 1) else 0
-    if c == 32 || c == 9 then words3 n (i + 1) e t h w nm else
-    if c == 10 then words3 n (i + 1) e t h (word3 w 16 0 0) nm else
-    if c == 35 then words3 n (lineStop 1099511627776 h (i + 1) e) e t h w nm else
-    if c == 92 then (if d == 10 then words3 n (i + 2) e t h w nm else { h := h, t := t, w := w, nm := nm, ok := 0 }) else
+    if c == 32 || c == 9 then words3 n (i + 1) e t h w nm v else
+    if c == 10 then words3 n (i + 1) e t h (word3 w 16 0 0) nm v else
+    if c == 35 then words3 n (lineStop 1099511627776 h (i + 1) e) e t h w nm v else
+    if c == 92 then (if d == 10 then words3 n (i + 2) e t h w nm v else { h := h, t := t, w := w, nm := nm, ok := 0 }) else
     if c == 34 then
       let r := unquote 1099511627776 1 (i + 1) e t h
       let k := r.ok
       let u := r.t
       let j := r.i
-      if k != 1 then { h := r.h, t := u, w := w, nm := nm, ok := k } else words3 n j e u r.h (word3 w 2 t u) nm
+      if k != 1 then { h := r.h, t := u, w := w, nm := nm, ok := k } else words3 n j e u r.h (word3 w 2 t u) nm v
     else if isLet c == 1 then
       let j := nameEnd 1099511627776 h i e
       let k := nameCode h i j
       if k == 1 then { h := h, t := t, w := w, nm := nm, ok := 0 } else
       if k == 2 then { h := h, t := t, w := w, nm := nm, ok := 2 } else
-      if k != 0 && k < 64 then words3 n j e t h (word3 w k 0 0) nm else
-      if 64 ≤ k && k < 100 then words3 n j e t h (word3 w 4 (k - 64) 0) nm else
+      if k != 0 && k < 64 then words3 n j e t h (word3 w k 0 0) nm v else
+      if 64 ≤ k && k < 100 then words3 n j e t h (word3 w 4 (k - 64) 0) nm v else
       if j < e && bget h j == 40 then { h := h, t := t, w := w, nm := nm, ok := 0 } else
-      if 100 ≤ k then words3 n j e t h (word3 w 3 (k - 100) 0) nm else
+      if 100 ≤ k then words3 n j e t h (word3 w 3 (k - 100) 0) nm v else
       let p := nameAt 1099511627776 h i j 0 nm
       let nm := if p < bsize nm then nm else bpush (bpush nm i) j
-      words3 n j e t h (word3 w 3 (p / 2 + 12) 0) nm
+      words3 n j e t h (word3 w 3 (p / 2 + 12) 0) nm v
     else
       let r := plainNum h i e
       if r.got == 1 then
-        if c == 48 && (d == 120 || d == 88) || r.why != 0 then { h := h, t := t, w := w, nm := nm, ok := 0 } else words3 n r.to e t h (word3 w 1 r.k 0) nm
+        if c == 48 && (d == 120 || d == 88) || r.why != 0 then { h := h, t := t, w := w, nm := nm, ok := 0 } else words3 n r.to e t h (word3 w 1 r.k 0) nm v
       else
-      if c == 47 && (if 0 < bsize w then valueEnds (bget w (bsize w - 3)) (bget w (bsize w - 2)) else 0) == 0 then { h := h, t := t, w := w, nm := nm, ok := 2 } else
+      if c == 47 && (if 0 < bsize w then valueEnds (bget w (bsize w - 3)) (bget w (bsize w - 2)) else 0) == 0 then
+        let j := slashEnd 1099511627776 h (i + 1) e
+        if j == 0 then { h := h, t := t, w := w, nm := nm, ok := 0 } else
+        let r := compile (i + 1) j t (bsize h) h v
+        let k := r.ok
+        if k != 1 then { h := r.h, t := t, w := w, nm := nm, ok := k } else words3 n (j + 1) e t r.h (word3 w 5 (i + 1) j) nm r.v
+      else
       let s := signAt c d i
-      if s.k == 0 || s.k == 2 then { h := h, t := t, w := w, nm := nm, ok := s.k } else words3 n s.to e t h (word3 w s.k 0 0) nm
+      if s.k == 0 || s.k == 2 then { h := h, t := t, w := w, nm := nm, ok := s.k } else words3 n s.to e t h (word3 w s.k 0 0) nm v
