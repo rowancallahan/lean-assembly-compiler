@@ -12,8 +12,8 @@ For every list of bytes as code, every input, rights r typed at the start, any e
 2. nothing that the program learns depends on a block that r does not allow to read;
 3. afterwards the system is in its start state again: so the same holds for the next program, for ever.
 
-This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`), not yet for the machine.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
-The backbone is one state, `Safe`: the system waits for a command, no process is there. For the machine three things have to be shown: the start makes it; every step of any code in ring 3 keeps what is outside of its four areas (`box_safe`); every answer of the system keeps the table of rights within the limits.
+This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine only the first point is, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
+The backbone is one state, `Safe`: the system waits for a command, no process is there. For the machine three things have to be shown: the start makes it; every step of any code in ring 3 keeps what is outside of its four areas (`box_safe`); every answer of the system keeps the table of rights within the limits (`step`).
 
 ## Limits: rights that nobody can go beyond
 Block 1 of the disk has a table: what may be read and written at most, by anything that ever runs. It is written on another computer: `sandbox/disk.py IMAGE r:0-92159 w:83968-92159`. It is read once at the start. What is typed must lie within it. No request changes it. Whatever it says, nothing up to the end of partition 1 can be written: the system itself, this table and the partitions stand there. A table that says otherwise, or goes beyond the disk: the machine does not start.
@@ -64,10 +64,15 @@ Files are a matter of the program: the system knows only blocks. The list of all
 * Clocks that are left: a loop that counts, the time of its own requests, the interrupts.
 * To come: between two programs clear caches, branch predictor and buffers as far as the processor offers it; a slot of fixed length for a program that runs over something secret. See Ge, Yarom, Chothia, Heiser, "Time Protection" (EuroSys 2019). Only one core runs.
 
-## Proved about the Lean source of `sys.lean` (`./check.sh`, `proofs/Guarded.lean`)
-* `only_with_a_right`: whatever the input of `sys` is, an order to write a block stands in its output only if the running process asked for this block and has the right to write it, by the table in the input.
-* `reads`, `writes`, `starts`: if the addresses are good, a request is answered as `serve` does. `grants`: what was typed becomes the rights of process 0 only if it is within the limits.
-* **Not yet:** that the tables in the input are the ones that `sys` wrote before (the base keeps them); the table of limits as it is read at the start; that a process sees only the blocks that it read. So the chain from `serve` to the disk is not closed.
+## Proved
+About the Lean source of `sys.lean` (`./check.sh`):
+* `never` (`proofs/Never.lean`), the owner's first point for the system: from the start on, after any number of rounds, whatever the programs, keys, disks and processes give: a block that the limits do not allow to write, and each block of every other disk, is as it was. `L` there is the table that stands in the memory of `sys`: nothing at all until block 1 was read. `stay`: from then on no round changes the limits or the disk.
+* **Its assumption is one definition, `Obey` (`proofs/Rounds.lean`)**: what one record does to the memory and the disks. It is about `base.lean`, `ring.S`, the firmware, nano's compiler, and the processor: a process changes its own 64 MiB and its context.
+* `only_with_a_right`, `reads`, `writes`, `starts`, `grants` (`proofs/Guarded.lean`): an order to write has a right for it; a request is answered as `serve` does, if the addresses are good; what is typed must lie within the limits.
+
+**Written, not checked by Lean yet:** about ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `ring3_keeps`: whatever code runs as process j, all of the window outside of its own 64 MiB stays as it was; `obeys`: so record 9 keeps to `Obey`. This is nano's `box_safe`, for our four places.
+
+**Not proved:** the second point (nothing is learned about a block without a right) for the machine; that the page tables stay as `boxtables` made them (`obeys` asks for it); that the limits in the memory are those of block 1 and pass the check against partition 1 (the check is in `limits`, tested only); `Obey` for the other records.
 
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
@@ -77,8 +82,9 @@ Files are a matter of the program: the system knows only blocks. The list of all
 * An error of the disk stops the machine, and so does one of the text output (seen in QEMU: a serial port that nobody reads). The spec has no such errors.
 
 ## Order
-Next: the state between two runs of `sys` - the join with `box_safe` - the section Time.
+Next: the page tables in the state that is kept - the second point for the machine, with `box_blind` - `Obey` for `base.lean` - the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
-    sandbox/faults.py OUT ../nano        # planted mistakes must be noticed
+    sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
+    ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano      # the proofs; the second needs Kraken

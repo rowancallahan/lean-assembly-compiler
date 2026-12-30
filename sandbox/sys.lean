@@ -50,7 +50,7 @@ def bad (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := prompt x 
 def key (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := g x 2;
   let n := g x 12;
-  if k == 13 then (if n == 0 then prompt x (raw x (cEL x + 240) 1 7 (ce x 30 10 o)) else nxt x 4 0 0 (run x 2 n (cp x (lIN x) 0 n (raw x (cEL x + 240) 1 7 (ce x 30 10 o))))) else
+  if k == 13 then (if n == 0 then prompt x (raw x (cEL x + 240) 1 7 (ce x 30 10 o)) else if 200 < n then halt x o else nxt x 4 0 0 (run x 2 n (cp x (lIN x) 0 n (raw x (cEL x + 240) 1 7 (ce x 30 10 o))))) else
   if k == 8 && 0 < n then nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 (n - 1) (say x 18 0 10 o))) else
   if 32 ≤ k && k ≤ 126 && n < 200 then nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 (n + 1) (raw x (lIN x + n) 1 10 (pk x (lIN x + n) k o)))) else
   nxt x 3 0 0 (rcd x 5 0 0 0 o)
@@ -111,7 +111,7 @@ def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 
       let q := pk x (a + 8) z (pk x a (begins x (p + 2) e) o);
       if rd x p == 114 then rights n x (e + 1) (r + 1) w q else rights n x (e + 1) r (w + 1) q
     else name x p (pk x (nEW x + 8) w (pk x (nEW x) r o))
-def line (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 6 (wRD x) 768 (load x 0 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o)))))
+def line (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 1 == 0 || 256 < g x 1 then halt x o else nxt x 6 (wRD x) 768 (load x 0 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o)))))
 /- ---- a process -/
 -- process i goes on; afterwards we see its registers (from 512 on) and its rights (from 704 on)
 def go (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := nxt x 8 (pRC x i + 832) 464 (rcd x 9 (pRC x i) (tAB x i) 0 o)
@@ -127,7 +127,7 @@ def fat (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if 1048576 < b4 x 514 then bad x 5 o else nxt x 9 (oUT x) (g x 1) o
 def more (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let n := g x 20;
-  ask x (n + 516) (cp x (bLK x) (aSK x + n + 4) 512 (pk x (aSK x + n) (rev4 x (g x 21)) o))
+  if 1000000 < n then halt x o else ask x (n + 516) (cp x (bLK x) (aSK x + n + 4) 512 (pk x (aSK x + n) (rev4 x (g x 21)) o))
 -- the blocks s .. of the file to a, as long as a < e; j: how many are left in this cluster, p: where the next one stands
 def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, s, j, a, e, o => o
@@ -137,7 +137,7 @@ def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
        else file n x p (s + 1) (j - 1) (a + 512) e (cp x (bLK x) a (if e - a < 512 then e - a else 512) (load x (g x 17 + s) o)))
     else o
 def program (x : List UInt8) (o : List UInt8) : List UInt8 :=
-  begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 o)))))
+  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 o)))))
 /- ---- the checks -/
 -- is block b in one of the k spaces from p on?
 def may : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
@@ -198,7 +198,7 @@ def child (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let n := l8 x 1000;
   let p := spot x i (l8 x 976) c 0;
   let q := spot x i (l8 x 992) n 0;
-  if p != 0 && q != 0 && c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 && part 9 x 720 (l8 x 704) 1024 (l8 x 1008) == 1 && part 9 x 848 (l8 x 712) 1152 (l8 x 1016) == 1 then
+  if i < 3 && p != 0 && q != 0 && c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 && part 9 x 720 (l8 x 704) 1024 (l8 x 1008) == 1 && part 9 x 848 (l8 x 712) 1152 (l8 x 1016) == 1 then
     begin' x (i + 1) n (cp x (pRC x i + 1328) (pRC x (i + 1) + 1024) 272 (cp x q (mEM x (i + 1) + 0x200000) n (cp x p (mEM x (i + 1)) c (zer x (mEM x (i + 1)) 0x4000000 o))))
   else answer x 1 o
 def why (x : List UInt8) : UInt64 :=
@@ -225,7 +225,7 @@ def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g
   nxt x 18 (bLK x) 544 (load x 1 (pk x (bLK x + 536) (g x 10 + 1 - g x 23) (pk x (bLK x + 528) (g x 23) (pk x (bLK x + 520) (g x 10 + 1) (pk x (bLK x + 512) 0 o)))))
 def made (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 11;
-  if g x 1 != 16384 then halt x o else
+  if g x 1 != 16384 || 3 < i then halt x o else
   let q := cp x (oUT x) (tAB x i) 16384 o;
   if i < 3 then tables x (i + 1) q else
   nxt x 2 0 0 (run x 5 24 (pk x 16 (rev8 x (g x 7 + 0x4000)) (pk x 8 (rev8 x (g x 7 + 0x21000)) (pk x 0 (rev8 x (g x 7 + 0x8100)) q))))
