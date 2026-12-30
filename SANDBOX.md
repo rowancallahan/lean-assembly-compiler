@@ -19,14 +19,17 @@ The backbone is one state, `Safe`: the system waits for a command, no process is
 Block 1 of the disk has a table: what may be read and written at most, by anything that ever runs. It is written on another computer: `sandbox/disk.py IMAGE r:0-92159 w:83968-92159`. It is read once at the start. What is typed must lie within it. No request changes it. Whatever it says, nothing up to the end of partition 1 can be written: the system itself, this table and the partitions stand there. A table that says otherwise, or goes beyond the disk: the machine does not start.
 Rights are given at the start only; `grant` in `sys.lean` is the place where a change would go.
 
-## Requests: `int 0x80`, number in rax; answer in rax: 0 yes, 1 refused; all other registers stay
+## Requests: `int 0x80`, number in rax; answer in rax: 0 yes, 1 refused, 2 the disk (only for 1, 2 and 5); all other registers stay
 | rax | |
 |---|---|
 | 0 | finish, status rdi (its low byte) |
 | 1, 2 | read, write block rdi (512 bytes, counted from the start of the disk) to, from address rsi |
 | 3 | print rsi bytes, at most 4096, at rdi |
 | 4 | start another process: rdi points to 304 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count; numbers of 8 bytes. The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
-| 5 | flush: when it returns, all blocks written before are on the disk. Refused without any `w:` |
+| 5 | flush: 0: the disk was told to put all blocks written before on its medium, and said that it did. Refused without any `w:` |
+
+2: the disk reports an error, or the block did not get there; for 5 also: nobody can tell this disk to flush. After a read that failed the 512 bytes are what the firmware gave of that block, else zeros. The machine goes on. An error while the system itself reads (the start, a program's file) stops it.
+**Flush does not rely on the firmware's function for it.** In EDK2 the drivers for SATA, USB and SCSI answer "done" there and send nothing (found by the session for files). So `base.lean` sends the order itself, through the driver below: FLUSH CACHE EXT for ATA, SYNCHRONIZE CACHE for SCSI and USB; for NVMe and virtio the firmware's function sends it. Seen in QEMU for all five, from what the emulated disk got; on a disk of another kind: 2. Whether a real disk tells the truth is not known to us.
 
 At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
 Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.
@@ -42,7 +45,7 @@ Files are a matter of the program: the system knows only blocks. The list of all
 * **Interrupts, timer.** In ring 3 our own gates are loaded. An interrupt of a device (32 and more, not 128) ends up in `sys`; it goes to the firmware as `int n` with the firmware's own tables, stack and gates: its handler runs as if the interrupt had come there, and tells the controller itself. We need no driver for a timer.
 * **Who raised it?** Gate 128 is the only one that ring 3 may call. `int n` with another n gives fault 13 with an error code, never gate n; so what arrives at gate 32 or above came from the hardware. All 256 were tried. A program can wait for an interrupt, but it cannot choose which, nor make one. Numbers below 32 are faults of the program: it is stopped. The NMI (2), an error of the hardware (18) and a double fault (8) stop the machine: none of them is the program's. 15 without a cause is what some firmware lets its APIC report: the program goes on. If a firmware used 128 for a device, that interrupt would be taken for a request.
 * **What the firmware does meanwhile:** its timer handler runs its own events (keyboard, console), in ring 0 with its own tables. Its memory is not in the tables of a process, also not read only: `info mem` of QEMU lists what ring 3 reaches, the four areas and nothing else, and for ring 0 one page of 2 MiB, BOSS.
-* **Page tables.** Three sets: the firmware's; ours (entry.S: the firmware's, and our window in place of the third gigabyte); one for each process: its four areas and BOSS, which has the gates and `ring.S`, at the same address in all three. All of our memory comes from AllocatePages, so the firmware leaves it alone.
+* **Page tables.** Three sets: the firmware's; ours (entry.S: the firmware's, and our window in place of the third gigabyte); one for each process: its four areas and BOSS, which has the gates and `ring.S`, at the same address in all three. On the way out of ring 3 the firmware's tables come first, then its segments and gates: these may lie above 2 GiB, where ours show the window (seen in QEMU with 2700 MB). All of our memory comes from AllocatePages, so the firmware leaves it alone.
 * **Time.** The processor's clock at each trap: 10 seconds for a command. Ctrl-C is looked for at each interrupt in ring 3, and at a request if the last look is 50 ms ago: a program that prints without a pause is nearly always in the firmware, and no interrupt comes in ring 3 then. Both need the firmware's timer interrupt to go on.
 * **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable. Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates. Not put back: the task state and local table (ours stay loaded, the firmware had none), debug registers (off), the bases of fs and gs (0). If the firmware uses a task state, PCID, global pages or five levels of tables, the machine stops at the start.
 * **What a program leaves behind:** flags, x87, SSE, AVX, MXCSR and segments are set anew before the system goes on; the next program gets zeros and the state after a reset (`mark`, `x87`, then `clean` in the tests), and zeros in all of its memory.
@@ -63,7 +66,7 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 | FPU state (CVE-2018-3665); AMD leaves the place of the last x87 instruction | saved and loaded at once at each switch; `fninit` before |
 | Meltdown, L1TF, MDS | BOSS is made zero at the start and holds only the registers of the process that runs, no block of the disk; `verw` before ring 3. The rest is assumed |
 | Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
-| NMI, machine check | both stop the machine (tried in ring 3). In the switch one instruction is left, between `lgdt` and `lidt`, where they reset it; nothing is written by it |
+| NMI, machine check | both stop the machine (tried in ring 3). Two instructions are left where they reset it, between `lgdt` and `lidt`, on the way in and on the way out; nothing is written by it. And one more gap, for the whole time that the base runs: our tables show the window where some firmware has its gates (above 2 GiB); an NMI then resets the machine, too. It needs another place for the window, in `entry.S` |
 
 ## Time (a plan; nothing of it is a theorem, only the clock is built)
 "Not read" is about what the processor gives to the program, not about how long things take or what is in its caches. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
@@ -87,7 +90,7 @@ About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: 
 
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.
-* An error of the disk stops the machine; one of the text output is ignored, so the text may have gaps. The spec has no such errors.
+* The disk can report an error, answer 2; one of the text output is ignored, so the text may have gaps. The spec has no such errors.
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order

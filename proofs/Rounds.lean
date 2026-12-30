@@ -39,8 +39,10 @@ def Obey (k a b c : Nat) (s t : State) : Prop :=
   (k = 3 ∧ a ≠ 0 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∃ (out : List UInt8), (out.length ≤ 16777216) ∧ (a = 4 → out = Box.m (slice s.mem 0 b)) ∧ (∀ (i : Nat), i < out.length → t.mem (0x200000 + i) = out.getD i 0) ∧ (∀ (i : Nat), i < 8 → t.mem (CEL + 8 + i) = (out.length / 256 ^ i).toUInt8)) ∧ (∀ (i : Nat), (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → t.mem i = s.mem i)) ∨
   (k = 4 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t BLK 512 ∧ (∀ (i : Nat), i < 512 → t.mem (BLK + i) = (s.disk a (b + 4294967296 * c)).getD i 0)) ∨
   ((k = 5 ∨ k = 12) ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (CEL + 16) 8) ∨
-  (k = 6 ∧ t.mem = s.mem ∧ t.next = s.next ∧ (∀ (d e : Nat), (d ≠ a ∨ e ≠ b + 4294967296 * c) → t.disk d e = s.disk d e)) ∨
-  ((k = 8 ∨ k = 10 ∨ k = 13 ∨ k = 14) ∧ t = s) ∨
+  (k = 6 ∧ Only s t (CEL + 24) 8 ∧ t.next = s.next ∧ (∀ (d e : Nat), (d ≠ a ∨ e ≠ b + 4294967296 * c) → t.disk d e = s.disk d e)) ∨
+  ((k = 8 ∨ k = 10 ∨ k = 13) ∧ t = s) ∨
+  (k = 14 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (CEL + 24) 8) ∨
+  (k = 15 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (i : Nat), (i < BLK ∨ BLK + 512 ≤ i) → (i < CEL + 24 ∨ CEL + 32 ≤ i) → t.mem i = s.mem i)) ∨
   (k = 9 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (j : Nat), j < 4 → b = TAB j → Right s.mem j → ∀ (i : Nat), (i < a ∨ a + 1024 ≤ i) → (i < MEM j ∨ MEM j + 0x4000000 ≤ i) → t.mem i = s.mem i)) ∨
   (k = 11 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t a c)
 /-- the records of an output, one after the other -/

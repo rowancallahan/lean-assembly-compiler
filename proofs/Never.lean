@@ -126,6 +126,7 @@ theorem program_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
     exact begin_a hE (by decide) (ce_ (ce_ (cp_ (file_a _ _ _ _ _ _ _ (by num_) (by num_) (zer_ (any h))))))
 theorem answer_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (answer x r o) s (Good E Z L D d) := by unfold answer; exact go_a hE h14 (reg_a h14 (by decide) h)
+theorem told_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (told x o) s (Good E Z L D d) := by unfold told; exact go_a hE h14 (cp_ h)
 theorem over_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (over x r o) s (Good E Z L D d) := by
   unfold over; dsimp only; split
   · split
@@ -153,27 +154,29 @@ theorem spot_in {i a n w : UInt64} (hi : i.toNat ≤ 3) (h : spot x i a n w ≠ 
   split
   · rename_i c; have := l _ _ c; num_
   · rename_i c1 c2 c3 c4 c5; rw [if_neg c1, if_neg c2, if_neg c3, if_neg c4, if_neg c5] at h; exact absurd rfl h
-theorem store_a {b : UInt64} (hd : (g x 9).toNat = d) (hb : Sandbox.may L.write b.toNat) (h : After o s (I E L D d P)) : After (store x b o) s (I E L D d P) := by
+theorem store_a {b : UInt64} (hd : (g x 9).toNat = d) (hb : Sandbox.may L.write b.toNat) (h : After o s (I E L D d P)) (q : Still P (CEL + 24) 8) : After (store x b o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
-  refine ⟨⟨by rw [g1]; exact i.limit, by rw [g1]; exact i.rows, by rw [g1]; exact i.who, by rw [g1]; exact i.long, by rw [g1]; exact i.ours, by rw [g1]; exact i.more, i.last, fun e c he => ?_⟩, by rw [g1]; exact p⟩
+  have k := inv_of (u := { u with disk := t.disk }) i rfl fun j hj => g1 j (by unfold Kept Extra at hj; unfold CEL; omega)
+  refine ⟨⟨k.limit, k.rows, k.who, k.long, k.ours, k.more, k.last, fun e c he => ?_⟩, q _ _ g1 p⟩
   rw [g3 e c ?_]; exact i.disk e c he
   rcases he with q | q
   · left; rw [hd]; exact q
   · right; intro e; apply q; rw [e]; have : b.toNat % 4294967296 + 4294967296 * ((b >>> 32).toNat % 4294967296) = b.toNat := by
       rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := b.toNat_lt; omega
     simp only [UInt64.toNat_shiftRight] at this ⊢; first | (rw [this]; exact hb) | (simp only [UInt64.reduceToNat, Nat.reduceMod] at this ⊢; rw [this]; exact hb)
+theorem fetch_a {b : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) (q' : Still P (CEL + 24) 8) : After (fetch x b o) s (I E L D d P) := r15_a h q q'
 theorem asks_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : After (asks x o) s (Good E Z L D d) := by
   unfold asks; dsimp only; split
   · exact over_a hE h14 h
   split
   · split
     · rename_i c; simp only [Bool.and_eq_true, bne_iff_ne] at c; have p := spot_in h14 c.1; simp only [UInt64.reduceToNat] at p
-      exact answer_a hE h14 (cp_a (r4_a h (by st_)) (by unfold Clear; simp only [UInt64.reduceToNat, Nat.reduceMod]; omega) (still_who' (by omega)))
+      exact told_a hE h14 (cp_a (fetch_a h (by st_) (by st_)) (by unfold Clear; simp only [UInt64.reduceToNat, Nat.reduceMod]; omega) (still_who' (by omega)))
     · exact answer_a hE h14 h
   split
   · split
     · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c
-      exact answer_a hE h14 (store_a hd (Sandbox.may_part _ _ _ hr.2 (may_of 9 _ _ _ _ c.2)) (cp_ h))
+      exact told_a hE h14 (store_a hd (Sandbox.may_part _ _ _ hr.2 (may_of 9 _ _ _ _ c.2)) (cp_ h) (by st_))
     · exact answer_a hE h14 h
   split
   · split
@@ -188,7 +191,7 @@ theorem asks_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
   split
   · split
     · exact answer_a hE h14 h
-    · exact answer_a hE h14 (r14_a h)
+    · exact told_a hE h14 (r14_a h (by st_))
   · exact answer_a hE h14 h
 theorem left_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : After (left x o) s (Good E Z L D d) := by
   have q : After (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) s (I E L D d (who (g x 14))) := by

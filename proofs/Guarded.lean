@@ -97,6 +97,7 @@ theorem run_m (a n) (h : Made x o) : Made x (run x a n o) := by unfold run; k_
 theorem zer_m (a n) (h : Made x o) : Made x (zer x a n o) := by unfold zer; k_
 theorem halt_m (h : Made x o) : Made x (halt x o) := by unfold halt; k_
 theorem load_m (s) (h : Made x o) : Made x (load x s o) := by unfold load; k_
+theorem fetch_m (s) (h : Made x o) : Made x (fetch x s o) := by unfold fetch; k_
 theorem r5_m (a b c) (h : Made x o) : Made x (rcd x 5 a b c o) := by k_
 theorem r4_m (a b c) (h : Made x o) : Made x (rcd x 4 a b c o) := by k_
 theorem r8_m (a b c) (h : Made x o) : Made x (rcd x 8 a b c o) := by k_
@@ -146,6 +147,7 @@ theorem file_m (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), Made x o �
                  · exact h
 theorem program_m (h : Made x o) : Made x (program x o) := by unfold program; split; exact halt_m h; exact begin_m _ _ (ce_m _ _ (ce_m _ _ (cp_m _ _ _ (file_m _ _ _ _ _ _ _ (zer_m _ _ h)))))
 theorem answer_m (r) (h : Made x o) : Made x (answer x r o) := by unfold answer; made
+theorem told_m (h : Made x o) : Made x (told x o) := by unfold told; made
 theorem over_m (s) (h : Made x o) : Made x (over x s o) := by unfold over; dsimp only; made
 theorem store_m (h : Made x o) (k : rg x 0 = 2) (m : may 9 x 848 (l8 x 712) (rg x 7) = 1) : Made x (store x (rg x 7) o) := rcd_m (by decide) (fun _ => ⟨rfl, rfl, rfl, k, may_of 9 _ _ _ _ m⟩) h
 theorem asks_m (h : Made x o) : Made x (asks x o) := by
@@ -153,11 +155,11 @@ theorem asks_m (h : Made x o) : Made x (asks x o) := by
   · exact over_m _ h
   split
   · split
-    · exact answer_m _ (cp_m _ _ _ (load_m _ h))
+    · exact told_m (cp_m _ _ _ (fetch_m _ h))
     · exact answer_m _ h
   split
   · rename_i k; split
-    · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c; exact answer_m _ (store_m (cp_m _ _ _ h) (by simpa using k) c.2)
+    · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c; exact told_m (store_m (cp_m _ _ _ h) (by simpa using k) c.2)
     · exact answer_m _ h
   split
   · split
@@ -170,7 +172,7 @@ theorem asks_m (h : Made x o) : Made x (asks x o) := by
   split
   · split
     · exact answer_m _ h
-    · exact answer_m _ (r14_m _ _ _ h)
+    · exact told_m (r14_m _ _ _ h)
   · exact answer_m _ h
 theorem child_m (h : Made x o) : Made x (child x o) := by
   unfold child; dsimp only; split
@@ -257,19 +259,19 @@ theorem pick {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d] (h :
   by_cases q : c
   · rw [if_pos q, if_pos (h.2 q)]; exact ha.symm
   · rw [if_neg q, if_neg (mt h.1 q)]; rfl
-theorem asks_1 (x o : List UInt8) (k : rg x 0 = 1) : asks x o = if (spot x (g x 14) (rg x 6) 512 1 != 0 && may 9 x 720 (l8 x 704) (rg x 7) == 1) = true then answer x 0 (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (load x (rg x 7) o)) else answer x 1 o := by
+theorem asks_1 (x o : List UInt8) (k : rg x 0 = 1) : asks x o = if (spot x (g x 14) (rg x 6) 512 1 != 0 && may 9 x 720 (l8 x 704) (rg x 7) == 1) = true then told x (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (fetch x (rg x 7) o)) else answer x 1 o := by
   delta asks; extract_lets i r a b; rw [show (r == 0) = false from by rw [show r = 1 from k]; decide, if_neg Bool.false_ne_true, if_pos (by rw [show r = 1 from k]; decide)]
-theorem asks_2 (x o : List UInt8) (k : rg x 0 = 2) : asks x o = if (spot x (g x 14) (rg x 6) 512 0 != 0 && may 9 x 848 (l8 x 712) (rg x 7) == 1) = true then answer x 0 (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o)) else answer x 1 o := by
+theorem asks_2 (x o : List UInt8) (k : rg x 0 = 2) : asks x o = if (spot x (g x 14) (rg x 6) 512 0 != 0 && may 9 x 848 (l8 x 712) (rg x 7) == 1) = true then told x (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o)) else answer x 1 o := by
   delta asks; extract_lets i r a b; rw [show (r == 0) = false from by rw [show r = 2 from k]; decide, if_neg Bool.false_ne_true, if_neg (by rw [show r = 2 from k]; decide), if_pos (by rw [show r = 2 from k]; decide)]
 /-- request 1, and the address is in its own memory: the block goes there exactly if `serve` gives the data -/
 theorem reads (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w who) (k : rg x 0 = 1) (p : spot x (g x 14) (rg x 6) 512 1 ≠ 0) :
-    asks x o = answered (Sandbox.serve w who (.read (rg x 7).toNat)).2 (answer x 0 (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (load x (rg x 7) o))) (answer x 1 o) := by
+    asks x o = answered (Sandbox.serve w who (.read (rg x 7).toNat)).2 (told x (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (fetch x (rg x 7) o))) (answer x 1 o) := by
   have e := may_iff x 720 (l8 x 704) (rg x 7) (by have := h.2.1; omega)
   rw [asks_1 x o k, show Sandbox.serve w who (.read (rg x 7).toNat) = if Sandbox.may (rights' x).read (rg x 7).toNat then (w, .data (w.disk (rg x 7).toNat)) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
 /-- request 2: the block is written exactly if `serve` says yes -/
 theorem writes (x o : List UInt8) (w : Sandbox.World) (who : Nat) (d : Sandbox.Block) (h : At x w who) (k : rg x 0 = 2) (p : spot x (g x 14) (rg x 6) 512 0 ≠ 0) :
-    asks x o = answered (Sandbox.serve w who (.write (rg x 7).toNat d)).2 (answer x 0 (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o))) (answer x 1 o) := by
+    asks x o = answered (Sandbox.serve w who (.write (rg x 7).toNat d)).2 (told x (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o))) (answer x 1 o) := by
   have e := may_iff x 848 (l8 x 712) (rg x 7) (by have := h.2.2; omega)
   rw [asks_2 x o k, show Sandbox.serve w who (.write (rg x 7).toNat d) = if Sandbox.may (rights' x).write (rg x 7).toNat then ({ w with disk := fun c => if c = (rg x 7).toNat then d else w.disk c }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl

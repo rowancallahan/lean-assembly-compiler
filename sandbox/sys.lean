@@ -2,8 +2,8 @@
 -- sys: the system. Started again and again by the base (base.lean), which does what the records say, one after the other. Every decision is made here.
 -- Input: 64 cells of 8 bytes, low one first; then the bytes that were asked for (from 512 on). Output: records a b c k of 4 bytes each:
 --   1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read block b + 2^32 * c of disk a to bLK   5 wait for a key   6 write block b + 2^32 * c of disk a, from bLK   7 halt
---   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b   14 all that was written to disk a is to be on it. The last one is always 3 with program 0, this one, or 7
--- Cells: 1 length of the last output, 2 the key; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 what to add for a real address, 9 our disk, 10 its last block
+--   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b   14 all that was written to disk a is to be on it   15 as 4. 6, 14 and 15 put 0 into cell 3, or 2 if the disk reports an error or cannot be asked; at 4 the machine stops then. The last one is always 3 with program 0, this one, or 7
+-- Cells: 1 length of the last output, 2 the key, 3 what the disk said; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 what to add for a real address, 9 our disk, 10 its last block
 --   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1
 -- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (ring.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each
 -- lIM: the limits of the disk, in the same form: read once from block 1 at the start. nEW: the rights that were typed; they become those of process 0 only in `grant`. A change of rights while a process runs would go there, too; there is none
@@ -38,6 +38,8 @@ def zer (x : List UInt8) (a n : UInt64) (o : List UInt8) : List UInt8 := rcd x 1
 def halt (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 7 0 0 0 o
 -- block s of our disk
 def load (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 := rcd x 4 (g x 9) s (s >>> 32) o
+-- the same for a process: the disk may report an error
+def fetch (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 := rcd x 15 (g x 9) s (s >>> 32) o
 def store (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 := rcd x 6 (g x 9) s (s >>> 32) o
 -- go on with phase f, and see n bytes from a on
 def nxt (x : List UInt8) (f a n : UInt64) (o : List UInt8) : List UInt8 := run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o)))
@@ -167,6 +169,8 @@ def spot (x : List UInt8) (i a n w : UInt64) : UInt64 :=
   if lies x a n 0x81000000 0x200000 == 1 then mEM x i + 0x200000 + (a - 0x81000000) else 0
 -- the answer: 0 yes, 1 refused
 def answer (x : List UInt8) (r : UInt64) (o : List UInt8) : List UInt8 := go x (g x 14) (reg x (g x 14) 0 r o)
+-- the answer is what the disk said: 0 yes, 2 it reported an error, or nobody can tell whether it did it
+def told (x : List UInt8) (o : List UInt8) : List UInt8 := go x (g x 14) (cp x (cEL x + 24) (pRC x (g x 14) + 832) 8 o)
 -- the process that runs has ended with status s: 0 to 255, or 256 if it was stopped
 def over (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
@@ -179,17 +183,17 @@ def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if k == 0 then over x (a % 256) o else
   if k == 1 then
     (let p := spot x i b 512 1;
-     if p != 0 && may 9 x 720 (l8 x 704) a == 1 then answer x 0 (cp x (bLK x) p 512 (load x a o)) else answer x 1 o) else
+     if p != 0 && may 9 x 720 (l8 x 704) a == 1 then told x (cp x (bLK x) p 512 (fetch x a o)) else answer x 1 o) else
   if k == 2 then
     (let p := spot x i b 512 0;
-     if p != 0 && may 9 x 848 (l8 x 712) a == 1 then answer x 0 (store x a (cp x p (bLK x) 512 o)) else answer x 1 o) else
+     if p != 0 && may 9 x 848 (l8 x 712) a == 1 then told x (store x a (cp x p (bLK x) 512 o)) else answer x 1 o) else
   if k == 3 then
     (let p := spot x i a b 0;
      if p != 0 && b ≤ 4096 then answer x 0 (raw x p b 7 o) else answer x 1 o) else
   if k == 4 then
     (let p := spot x i a 304 0;
      if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 768 (cp x p (pRC x i + 1296) 304 o) else answer x 1 o) else
-  if k == 5 then (if l8 x 712 == 0 then answer x 1 o else answer x 0 (rcd x 14 (g x 9) 0 0 o))
+  if k == 5 then (if l8 x 712 == 0 then answer x 1 o else told x (rcd x 14 (g x 9) 0 0 o))
   else answer x 1 o
 -- another process. At 976: where its code is and how long, where its input is and how long, its rights as in our own table
 def child (x : List UInt8) (o : List UInt8) : List UInt8 :=

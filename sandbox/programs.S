@@ -462,6 +462,36 @@ list:
   finish 7
 1: finish 1
 #endif
+#ifdef flushes
+/* writes block 84100, flushes, writes 84101, flushes, reads 84000: prints the five answers, then `z` if what was read begins with 8 bytes 0, else `d` */
+.macro ask k a b
+  mov eax, \k
+  mov edi, \a
+  lea rsi, [r12 + \b]
+  int 0x80
+  add al, '0'
+  mov [rbx], al
+  inc rbx
+.endm
+  mov r12, r8
+  lea rbx, [r8 + 2048]
+  mov dword ptr [r12], 0x31313131
+  ask 2 84100 0
+  ask 5 0 0
+  ask 2 84101 0
+  ask 5 0 0
+  ask 1 84000 512
+  cmp qword ptr [r12 + 512], 1
+  sbb eax, eax
+  and eax, 'z' - 'd'
+  add eax, 'd'
+  mov word ptr [rbx], ax
+  mov byte ptr [rbx + 1], 10
+  mov eax, 3
+  lea rdi, [r12 + 2048]
+  mov esi, 7
+  int 0x80
+#endif
 #ifndef script
   finish 0
 #endif

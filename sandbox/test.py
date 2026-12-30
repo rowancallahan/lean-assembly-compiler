@@ -221,6 +221,27 @@ def unread():      # a program prints without end, and nobody reads the serial p
     except (AssertionError, OSError) as e: bad.append(str(e)[-300:])
     finally: m.stop(); s.close()
     return f"{'BAD ' if bad else 'ok  '} prints without end to a serial port that nobody reads: stopped by the time, the prompt works {bad or ''}"
+WAYS = {"ahci": ["-device", "ide-hd,drive=l"], "usb": ["-device", "qemu-xhci", "-device", "usb-storage,drive=l"], "nvme": ["-device", "nvme,serial=a,drive=l"], "virtio": ["-device", "virtio-blk-pci,drive=l"], "scsi": ["-device", "virtio-scsi-pci", "-device", "scsi-hd,drive=l"]}
+def disks(way):      # what a disk of this kind gets, as QEMU writes it down (blklogwrites): each flush at its place; and what a program is told if the disk reports an error
+    bad = []
+    for bug, want in {"": "00000d", "flush": "22220d" if way == "scsi" else "02020d", "read": "00002z", "write": "22222z" if way == "usb" else "20000d"}.items():      # usb: after an error the firmware's driver does not get to the disk again. scsi: the firmware asks for a flush with each block
+        img = f"{O}/{way}{bug}.img"; log = img + ".log"; disk.make(img, f"{O}/sandbox.efi", {"FLUSHES": open(f"{O}/s/p_flushes", "rb").read()}); open(log, "wb").truncate(1 << 28)
+        d = ["-blockdev", f"driver=file,node-name=f,filename={img}", "-blockdev", f"driver=file,node-name=g,filename={log}"]
+        if bug:
+            with open(img + ".conf", "w") as f: f.write(f'[inject-error]\nevent = "none"\niotype = "{bug}"\nerrno = "5"\n' + ("" if bug == "flush" else f'sector = "{84000 if bug == "read" else 84100}"\n'))
+            d += ["-blockdev", f"driver=blkdebug,node-name=b,image=f,config={img}.conf"]
+        m = Machine(img, drive=[*d, "-blockdev", f"driver=blklogwrites,node-name=l,file={'b' if bug else 'f'},log=g", *WAYS[way]])
+        try:
+            m.until("\n$ "); got = m.do("r:2 w:2 flushes")
+            if got != want + "\n": bad.append((bug, got))
+            if bug: continue
+            with open(log, "rb") as f:      # before QEMU ends: it flushes then, too
+                h = f.read(512); assert h[:8] == bytes.fromhex("7268737766736a00"), h[:8]; size = int.from_bytes(h[24:28], "little"); at = size; seen = []
+                for _ in range(int.from_bytes(h[16:24], "little")): f.seek(at); a, n, k = (int.from_bytes(f.read(8), "little") for _ in range(3)); assert k & 12 == 0; at += size + n * size; seen += [a * size // 512] * (n > 0) + ["flush"] * (k & 1)
+            if seen != [84100, "flush", 84101, "flush"]: bad.append(seen)
+        except AssertionError as e: bad.append((bug, str(e)[-300:]))
+        finally: m.stop(); os.remove(log)
+    return f"{'BAD ' if bad else 'ok  '} disk {way}: a flush reaches it, at its place; an error of the disk comes to the program, and the prompt works {bad or ''}"
 A = disk.BLOCKS; W = disk.P[1][0]
 TABLES = [(([(0, A)], [(W, A - W)]), True), (([], []), True), (([(A, 0)], [(W, 1)] * 8), True), (([(0, A + 1)], []), False), (([(1, A)], []), False), (([(5, B - 1)], []), False), (([(5, B - 5)], []), False), (([], [(W - 1, 1)]), False), (([], [(0, 1)]), False), (([], [(1, 1)]), False), (([], [(W, 5), (W - 1, 5)]), False), (([], [(W, A - W + 1)]), False), (([], [(W + 1, B - 1)]), False), (([], [(2, 0)]), False)]
 def tables(part_):      # good and bad tables of limits; disks without the mark
@@ -251,8 +272,8 @@ R3 = "a right is r: or w: and a partition 1 to 4 or two blocks like 100-199 on t
 LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "../echo": N6, "r:1": N6, "r:5 echo a": R3, "r:0 echo a": R3, "x:1 echo a": R3, "r: echo a": R3, "r:1-": R3, "r:-5 echo a": R3, "r:9-8 echo a": R3, "r:0-92160 echo a": R3, "r:0-92159 echo a": "a\n", "w:92160-92160 echo a": R3, "r:18446744073709551616 echo a": R3,
     "r:0-18446744073709551616 echo a": R3, "r:12 echo a": R3, " ".join(["r:1"] * 8) + " echo a": "a\n", " ".join(["r:1"] * 9) + " echo a": R3, "   echo   \\ b ": "\\\\ b\n", "echo a:b r:1": "a:b r:1\n"}
 if __name__ == "__main__":
-    names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", *names]]; rest = [n for n in names if n not in ("mark", "x87", "clean", "loop_", "flood", "prints")]
+    names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", "flushes", *names]]; rest = [n for n in names if n not in ("mark", "x87", "clean", "loop_", "flood", "prints")]
     with ProcessPoolExecutor(3) as ex:
-        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around), ex.submit(hardware, "nmi"), ex.submit(hardware, "mce 0 1 0xbe00000000000000 0x4 0 0"), ex.submit(unread)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
+        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around), ex.submit(hardware, "nmi"), ex.submit(hardware, "mce 0 1 0xbe00000000000000 0x4 0 0"), ex.submit(unread)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(disks, w) for w in WAYS] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
         for j in jobs: r.append(j.result()); print(r[-1], flush=True)
     sys.exit(any(x.startswith("BAD") for x in r))

@@ -47,7 +47,15 @@ theorem r12_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P (CEL +
 theorem r8_a {a b c : UInt64} (h : After o s Q) : After (rcd x 8 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r10_a {a b c : UInt64} (h : After o s Q) : After (rcd x 10 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r13_a {a b c : UInt64} (h : After o s Q) : After (rcd x 13 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
-theorem r14_a {a b c : UInt64} (h : After o s Q) : After (rcd x 14 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
+theorem r14_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P (CEL + 24) 8) : After (rcd x 14 a b c o) s (I E L D d P) := by
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold CEL; omega), q _ _ g3 p⟩
+/-- a block for a process; the disk may say that it did not work -/
+theorem r15_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) (q' : Still P (CEL + 24) 8) : After (rcd x 15 a b c o) s (I E L D d P) := by
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
+  refine ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold BLK; omega) (by unfold Kept Extra at k; unfold CEL; omega), q' (fun j => if j < BLK ∨ BLK + 512 ≤ j then t.mem j else u.mem j) _ (fun j hj => ?_) (q t.mem _ (fun j hj => by rw [if_pos hj]) p)⟩
+  split
+  · rename_i r; exact g3 j r (by omega)
+  · rfl
 /-- a program runs: its output, and cell 1 -/
 theorem run_a {k n : UInt64} (hk : k.toNat % 4294967296 ≠ 0) (h : After o s (I E L D d P)) (q : Still P 0x200000 0x1000010) : After (run x k n o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, g3⟩, g4⟩ := g
