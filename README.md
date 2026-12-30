@@ -41,6 +41,10 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     files/nano/build.sh OUT ../nano      # OUT/f/change.x86, the nano program, and OUT/f/host, which runs it on disk images
     NANO="OUT/f/host OUT/f/change.x86" test/crash.py LEAN/files_run 1500      # the same, and nano gives the same orders as Lean
     test/faults_nano.py LEAN OUT ../nano # planted mistakes in the nano program must be noticed
+    files/process/build.sh OUT; gcc -O2 test/process_host.c -o OUT/p/host      # after nano/build.sh: the commands for the sandbox, and a host that runs them under Linux
+    PROC="OUT/p/host OUT/p" test/crash.py LEAN/files_run 1500      # the same, and these processes ask for the same writes as Lean
+    test/faults_process.py LEAN OUT      # planted mistakes in files/process/run.S must be noticed
+    test/files_box.py OUT LEAN ../sandbox 72      # in QEMU, in the sandbox: a session, what the disk gets, and kill -9 at random moments; ../sandbox: a worktree of keep_round1_sandbox at 10c20bcf, after its sandbox/build.sh
     test/files_cost.py LEAN/files_run    # what the look at the whole tree costs: 1 GiB, 10,000 files
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree

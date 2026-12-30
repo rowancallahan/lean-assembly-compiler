@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """crash.py SERVER N [SEED]: the operations of files/Change.lean (OPS="write delete": only these) on N small disk images, two of three hostile, each with up to three operations. SERVER: the program of files_host.sh.
-After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters, or pieces of the long name of an entry that is gone, and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
+After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters, or pieces of the long name of an entry that is gone, and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; PROC="HOST DIR": the same for the processes of files/process, run by process_host, and `cat` and `cp` there; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
 import collections, os, random, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 END = 0x0FFFFFF8; OPS = os.environ.get("OPS", "write append delete rename mkdir rmdir").split(); DOTS = (b".          ", b"..         ")
@@ -152,6 +152,7 @@ def harm(R, d):      # what a hostile program writes; often the disk is still so
     else: d[e:e + 11] = R.choice([DOTS[0], DOTS[1], b"\xe5" * 11, b" " * 11, b"a       txt", b"\0" * 11])
     return "one thing"
 def expected(f, op, p, data, q):      # the answer, and whether the directory must grow
+    if op == "write" and len(data) > 900000: return "tooLong", 0
     if op == "rename" and p[:-1] != q[:-1]: return "illegal", 0
     if f.why: return "damaged", 0
     if any(map(ODD, p)) or op == "rename" and ODD(q[-1]): return "illegal", 0
@@ -184,7 +185,7 @@ def front(f, p):      # the pieces of the long name in front of an entry
     q = f.dirs[p[:-1]][1]; i = q.index(f.where[p]); l = []
     while i > 0 and len(l) < 20 and f.d[q[i - 1]] != 0xE5 and f.d[q[i - 1] + 11] & 63 == 15 and f.d[q[i - 1] + 13] == checksum(p[-1]): i -= 1; l.append(q[i])
     return l
-def session(server, other, seed, T, say):
+def session(server, other, proc, seed, T, say):
     R = random.Random(seed); hostile = seed % 3 != 0; img, dat, out = T + "/i", T + "/d", T + "/o"; d = Make(R, hostile).d; f = Fat(d); assert not f.why, f.why; clean = whole = True; open(img, "wb").write(d); hostile or fsck(img, 1)
     if hostile and R.random() < .03: d = base(1, 256, 3); clean = False; say["three tables"] += 1
     def ask(*a): server.stdin.write(" ".join(a) + "\n"); server.stdin.flush(); r = server.stdout.readline().strip(); assert r, "the server stopped"; return r
@@ -198,12 +199,21 @@ def session(server, other, seed, T, say):
         if op in kind and R.random() < .8: p = R.choice([a for a in files if type(f.tree[a]) is type(kind[op]) and (op != "rmdir" or not f.inside[a] or R.random() < .1)] or [p])
         if op == "rename" and files and R.random() < .8: p = R.choice(files)
         if R.random() < .03: k = R.randrange(11); p = p[:-1] + (p[-1][:k] + R.choice([b".", b"\\", b"a", b"z", b" ", b"{", b"`", b"~", b"!", b"\x7f", b"\x80", b"\0"]) + p[-1][k + 1:],)
-        q = p[:-1] + (R.choice([raw("NEW.TXT"), raw(name(R)), R.choice(files or [p])[-1], R.choice(twins or [p])[-1], p[-1]]),); q = q if R.random() < .97 else q + q; q = q if R.random() < .97 else q[:-1] + (b"A.B     TXT",)
-        data = R.randbytes(R.choice([0, 1, 512, 513, 4096, R.randrange(3000), R.randrange(20000)])); open(img, "wb").write(d); open(dat, "wb").write(data); before = bytes(d)
+        q = p[:-1] + (R.choice([raw("NEW.TXT"), raw(name(R)), R.choice(files or [p])[-1], R.choice(twins or [p])[-1], p[-1]]),); q = q if R.random() < .97 else q + q; q = q if R.random() < .9 else R.choice([a for a in dirs if len(a) == len(q) - 1] or [q[:-1]]) + q[-1:]; q = q if R.random() < .97 else q[:-1] + (b"A.B     TXT",)
+        data = R.randbytes(R.choice([0, 1, 512, 513, 4096, R.randrange(3000), R.randrange(20000)]))
+        if proc and data: data = data.replace(b"\0", b"0")[:-1] + b"\n"      # it is typed: one long word
+        source = R.choice([a for a in files if f.tree[a] is not None and not any(map(ODD, a)) and b"/" not in b"".join(a)] or [None]) if proc and op == "write" and R.random() < .5 else None
+        if source: data = f.tree[source]
+        open(img, "wb").write(d); open(dat, "wb").write(data); before = bytes(d)
         words = [op, img, typed(p), dat if op in ("write", "append") else typed(q) if op == "rename" else "-"]; got = ask(*words, out)
         if other:
             other.stdin.write(" ".join(words) + f" {out}2\n"); other.stdin.flush(); r = other.stdout.readline().strip(); assert r == got, ("nano says", r, "Lean says", got, typed(p)); say["same in nano"] += 1
             assert got != "ok" or open(out, "rb").read() == open(out + "2", "rb").read(), "nano gives other orders"
+        if proc and not any("=" in w for w in words[2:]):
+            def run(*l): proc.stdin.write(" ".join(l) + "\n"); proc.stdin.flush(); return proc.stdout.readline().strip()
+            r = run(*(["cp", img, typed(source), typed(p)] if source else words), out + "3"); assert r == got, ("the process says", r, "Lean says", got, words, source); say["same in the process"] += 1; say["cp"] += source is not None
+            assert got != "ok" or open(out, "rb").read() == open(out + "3", "rb").read(), "the process gives other orders"
+            if source: r = run("cat", img, typed(source), "-", out + "3"); assert r == "tooLong" if len(data) > 900000 else r == "ok" and open(out + "3", "rb").read() == data, ("cat", r)
         want, grow = expected(f, op, p, data, q); assert open(img, "rb").read() == before; assert got == want, (op, got, want, f.why, typed(p)); say[op + " " + got] += 1
         if got != "ok": continue
         if op == "write" and p not in f.tree: say["new"] += 1
@@ -214,7 +224,7 @@ def session(server, other, seed, T, say):
             else: groups.append([]); i += 1
         assert groups.pop() == [] and len(o) == i; info = f.u(48, 2); info = info if info < f.table and before[512 * info:][:4] == b"RRaA" and before[512 * info + 484:][:4] == b"rrAa" and before[512 * info + 508:][:4] == b"\0\0\x55\xAA" else 0
         for s, b in sum(groups, []): assert (f.table <= s < f.total or s == info > 0) and len(b) == 512
-        if other and os.environ.get("ONLY"):
+        if (other or proc) and os.environ.get("ONLY"):
             for s, b in sum(groups, []): d[512 * s:512 * s + 512] = b
             continue
         new = after(op, f.tree, p, data, q); gone = front(f, p) if op in ("delete", "rename", "rmdir") else []; say["pieces deleted"] += len(gone); z = q if op == "rename" else p; states = 0; hold = R.randrange(1 << 30); at = R.random(); keep = None
@@ -263,13 +273,14 @@ def session(server, other, seed, T, say):
         d = x
         if keep and at < .4: d = keep; whole = False; say["went on from a stop"] += 1
 def work(a):
-    path, seeds = a; server = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); say = collections.Counter(); bad = []; two = os.environ.get("NANO"); other = subprocess.Popen(two.split(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) if two else None
+    path, seeds = a; server = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); say = collections.Counter(); bad = []; two = os.environ.get("NANO"); other, proc = (subprocess.Popen(c.split(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) if c else None for c in (two, os.environ.get("PROC")))
     with tempfile.TemporaryDirectory(dir="/dev/shm" if os.path.isdir("/dev/shm") else None) as T:
         for s in seeds:
-            try: session(server, other, s, T, say)
+            try: session(server, other, proc, s, T, say)
             except AssertionError as e: bad.append((s, str(e)[:400])); break
     server.stdin.close(); server.wait()
-    if other: other.stdin.close(); assert other.wait() == 0 or bad
+    for c in other, proc:
+        if c: c.stdin.close(); assert c.wait() == 0 or bad
     return say, bad
 def edges(path):      # the largest file, the longest directory: 65536 places, and the most clusters
     with tempfile.TemporaryDirectory() as T:

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# build.sh OUT [TEXT [TO]]: TEXT in place of run.S, OUT/TO in place of OUT/p, for planted mistakes. After nano/build.sh and files/nano/build.sh: OUT/p/save add rm mv mkdir rmdir cp cat ls, programs for the sandbox (branch keep_round1_sandbox), each run.S with the nano programs that it needs. gcc and ld only assemble and link. UNPROVEN GLUE.
+set -euo pipefail
+H=$(cd "$(dirname "$0")" && pwd); R=$(realpath "${2:-$(dirname "$0")/run.S}"); O=$(mkdir -p "$1/${3:-p}" && cd "$1/${3:-p}" && pwd)
+cp "$O"/../w/{path,fat,dir,list}.x86 "$O/../f/change.x86" "$O"
+python3 - "$H/../Change.lean" > "$O/reasons.inc" <<'P'
+import re, sys      # the sentences of Reason.text, in the order of the numbers of change.lean
+t = open(sys.argv[1]).read(); d = dict(re.findall(r'^  \| \.(\w+) => "([^"\\]*)"$', t[t.index("def Reason.text"):], re.M)); l = ["damaged", "twice", "illegal", "full", "crowded", "tooLong"]; assert sorted(d) == sorted(l), d
+print("reasons: .long " + ", ".join(f"r_{n} - reasons" for n in l)); [print(f'r_{n}: .asciz "{d[n]}\\n"') for n in l]
+P
+cd "$O"; for c in save add rm mv mkdir rmdir cp cat ls; do gcc -c -DIS_$c -I"$O" "$R" -o $c.o; ld -Ttext 0x80000000 -e 0x80000000 --oformat binary $c.o -o $c; [ "$(stat -c %s $c)" -le 1048576 ]; rm $c.o; done; ls -l save cat ls | awk '{print $9 ": " $5 " bytes"}'

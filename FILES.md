@@ -28,11 +28,17 @@
 
 **Assumed of the disk:** a sector is written wholly or not at all; behind a flush all earlier writes are there; without one, any of them in any order (`Stop`). A half-written sector matters only in the switch; there FAT32 has no answer. A disk that lies about flush breaks the promise.
 
+**Flush does not arrive everywhere.** The common firmware EDK2 drops it for SATA and USB disks and answers "done" (`AtaBlockIoFlushBlocks`: "return directly"; seen in QEMU, `test/files_box.py`); for NVMe and virtio it arrives. Without it our promise holds only if the disk keeps the order of the writes by itself: otherwise 15 of 40 subsets of the writes of `save` over an old file left neither the old nor the new tree. Open; it has to be solved in the sandbox.
+
 **The price:** a changed file needs room for the old and the new one together.
 
 **One limit for a workspace:** 65534 clusters, 256 MiB if they have 4 KiB (`wide` in `files/Change.lean`); a larger one is refused with a sentence. The reason is nano's input of 1 MiB: the table and the map of used clusters go through it in every round. An idea for later: a window of the table instead, or a nano that takes more. A file has at most 900000 bytes; this is not nano's limit any more, its content does not go through the program.
 
-**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this will be a little assembly in the process itself, with `int 0x80` for each record (agreed, not written yet). It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
+**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this is `files/process/run.S`, a little assembly in the process itself: it runs with the rights that were typed, so a mistake in it stays in the workspace.
+
+**It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`; unlike the trusted screen, `cat` does not look whether a name stands twice.
+
+![save, add, cp, mv and ls in the sandbox](files/screen.png) It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
 
 **How others state it.** FSCQ (Chen and others, SOSP 2015): a condition for every crash state, and a disk that may keep unsynced writes. Its successor DFSCQ (SOSP 2017): crash states as trees. Yggdrasil (Sigurbjarnarson and others, OSDI 2016): every state after a crash must be one that the specification allows. `safe` is of this last kind. They keep a log; we have none, because other computers would not replay it: the price is point 3. The order "never point to what is not yet written" is known as soft updates (Ganger and Patt). From the papers' summaries, not read in full; nothing copied.
 
@@ -41,6 +47,8 @@
 **On a damaged disk nothing is changed, and the user reads:** "nothing changed: this disk is damaged, or its files share space. Its files can still be read; copy them to another disk". All sentences: `Reason.text`.
 
 **What stays as it is:** every byte of the directories but the entry itself and the end mark behind it; so dates, marks and long names of others. Tested, no theorem yet.
+
+**The power cut, tried in QEMU** (`test/files_box.py`): killed at a random moment, the image is always the old one with the first orders of the Lean function, old tree or new. Started again, `ls` and `cat` show this tree, and it can be written. What a cut does to a real disk was not tried.
 
 **The steps**
 1. In Lean a function that gives the orders (`Library`), and beside it the nano program, a machine that asks for sectors like `drive`. `write` first, on disk images.
