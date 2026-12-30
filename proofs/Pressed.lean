@@ -44,6 +44,24 @@ theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = vie
     · rw [at_211]; apply does; unfold code211; walk [z]
       refine ⟨by decide +kernel, ?_⟩; rw [at_look]; apply does; unfold lookCode; walk []; exact ⟨by decide +kernel, fin _ _ rfl⟩
     · rw [at_211]; apply does; unfold code211; walk [z]; exact ⟨by decide +kernel, fin _ _ rfl⟩
+/-- **which key it is**: the firmware's call for a key has come back with 0, and has left the key, as UEFI says, in 4 bytes: first the code for keys without a letter, then the letter. The letter goes into cell 2 of `sys`; if the call did not come back with 0, a 0 -/
+theorem key_there (c : Cpu) : Leads (fun l c' => (l = behind Code.loop) ∧ (Sys.n8 (view c'.mem) (Sys.CEL + 16) = if c.reg 0 = 0 then (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat else 0)) (behind 211) c := by
+  have lets : ((ld8 c.mem 2159018088 <<< 32) >>> 48).toNat = (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat := by
+    have b : ∀ (a : Nat), (c.mem a).toNat < 256 := fun a => (c.mem a).toNat_lt
+    have b0 := b 2159018088; have b1 := b 2159018089; have b2 := b 2159018090; have b3 := b 2159018091; have b4 := b 2159018092; have b5 := b 2159018093; have b6 := b 2159018094; have b7 := b 2159018095
+    have e : (ld8 c.mem 2159018088).toNat = (c.mem 2159018088).toNat + 256 * (c.mem 2159018089).toNat + 65536 * (c.mem 2159018090).toNat + 16777216 * (c.mem 2159018091).toNat + 4294967296 * ((c.mem 2159018092).toNat + 256 * (c.mem 2159018093).toNat + 65536 * (c.mem 2159018094).toNat + 16777216 * (c.mem 2159018095).toNat) := by
+      unfold ld8; rw [UInt64.toNat_ofNat']; simp [nat8, nat4, slice, List.range_succ]; omega
+    rw [UInt64.toNat_shiftRight, UInt64.toNat_shiftLeft, e]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.reduceMod, Nat.reducePow]; nums; omega
+  have get : ∀ (x : UInt64), Sys.n8 (view (write c.mem 2401239056 (word x))) (Sys.CEL + 16) = x.toNat := fun x => by
+    have h := congrArg UInt64.toNat (ld_same c.mem 2401239056 x); rw [← h]; generalize write c.mem 2401239056 (word x) = m
+    have b : ∀ (a : Nat), (m a).toNat < 256 := fun a => (m a).toNat_lt
+    have b0 := b 2401239056; have b1 := b 2401239057; have b2 := b 2401239058; have b3 := b 2401239059; have b4 := b 2401239060; have b5 := b 2401239061; have b6 := b 2401239062; have b7 := b 2401239063
+    have w : Code.W + (Sys.CEL + 16) = 2401239056 := by decide
+    unfold ld8 Sys.n8 view; simp only [← Nat.add_assoc] at w ⊢; rw [w]; rw [UInt64.toNat_ofNat']; simp [nat8, nat4, slice, List.range_succ]; omega
+  rcases Classical.em (c.reg 0 = 0) with z | z
+  · rw [if_pos z, at_211]; apply does; unfold code211; walk [z]
+    refine ⟨by decide +kernel, ?_⟩; rw [at_look]; apply does; unfold lookCode; walk []; exact ⟨by decide +kernel, .now ⟨rfl, (get _).trans lets⟩⟩
+  · rw [if_neg z, at_211]; apply does; unfold code211; walk [z]; exact ⟨by decide +kernel, .now ⟨rfl, get _⟩⟩
 theorem key_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 5) : Flows (Asked r p m d) d (behind Code.key) c := by
   have ba : c.reg 11 = 2159017984 := h.base
   have ad := H.add; have gt := H.gate; have wt := H.wait; nums at ad gt wt

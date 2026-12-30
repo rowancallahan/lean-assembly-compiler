@@ -100,7 +100,7 @@ theorem take_digits {u : List UInt8} (h : ∀ c ∈ u, digit c) (v : List UInt8)
 theorem drop_digits {u : List UInt8} (h : ∀ c ∈ u, digit c) (v : List UInt8) : (u ++ v).dropWhile (· ≠ 45) = v.dropWhile (· ≠ 45) := List.dropWhile_append_of_pos (fun c hc => by simpa using (digit_not (h c hc)).1)
 /-! ## The blocks of a word -/
 /-- what the input says about our disk -/
-def lay (x : List UInt8) : Layout := ⟨fun k => ⟨(l4 x (pt x (UInt64.ofNat k) + 8)).toNat, (l4 x (pt x (UInt64.ofNat k) + 12)).toNat⟩, (g x 10).toNat⟩
+def lay (x : List UInt8) : Layout := ⟨fun k => if rd x (pt x (UInt64.ofNat k) + 4) = 0 then ⟨0, 0⟩ else ⟨(l4 x (pt x (UInt64.ofNat k) + 8)).toNat, (l4 x (pt x (UInt64.ofNat k) + 12)).toNat⟩, (g x 10).toNat⟩
 theorem l4_lt (x : List UInt8) (p : UInt64) : (l4 x p).toNat < 4294967296 := by
   have r : ∀ (q : UInt64), (rd x q).toNat < 256 := fun q => by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
   unfold l4; have := r p; have := r (p + 1); have := r (p + 2); have := r (p + 3); simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]; omega
@@ -129,7 +129,7 @@ theorem blocks_part (big : (g x 10).toNat + 1 < 18446744073709551616) {r u : Lis
   have dc := hu c0 (by simp); have dc' := dc; unfold digit at dc'; rw [UInt8.le_iff_toNat_le, UInt8.le_iff_toNat_le] at dc'; simp only [UInt8.reduceToNat] at dc'
   have dw : ((c0 :: u) ++ []).dropWhile (· ≠ 45) = [] := by rw [drop_digits hu]; rfl
   rw [if_pos ⟨by simp, rfl⟩] at nu
-  have m1 : many x p (p + UInt64.ofNat ((c0 :: u) ++ []).length) = if (c0 :: u).length = 1 ∧ 49 ≤ c0.toNat ∧ c0.toNat ≤ 52 ∧ ((lay x).part (c0.toNat - 48)).first + ((lay x).part (c0.toNat - 48)).count ≤ (lay x).last + 1 then l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12) else 0 := by
+  have m1 : many x p (p + UInt64.ofNat ((c0 :: u) ++ []).length) = if (c0 :: u).length = 1 ∧ 49 ≤ c0.toNat ∧ c0.toNat ≤ 52 ∧ rd x (pt x (UInt64.ofNat (c0.toNat - 48)) + 4) ≠ 0 ∧ (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 8)).toNat + (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12)).toNat ≤ (lay x).last + 1 then l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12) else 0 := by
     have sub : rd x p - 48 = UInt64.ofNat (c0.toNat - 48) := by
       apply UInt64.toNat_inj.1; rw [first, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp; omega
     have lp := l4_lt x (pt x (UInt64.ofNat (c0.toNat - 48)) + 8); have lq := l4_lt x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12)
@@ -137,26 +137,32 @@ theorem blocks_part (big : (g x 10).toNat + 1 < 18446744073709551616) {r u : Lis
     unfold many begins; dsimp only; rw [hd, if_neg ndp]; simp only [List.append_nil]
     rw [if_pos (beq_self_eq_true _), if_pos (beq_self_eq_true _), sub, first]
     refine same_if ?_
-    simp only [Bool.and_eq_true, decide_eq_true_eq, eq, UInt64.le_iff_toNat_le, UInt64.toNat_add (l4 x _), UInt64.toNat_add (g x 10), du, h1', UInt8.toNat_toUInt64, UInt64.reduceToNat, lay]
+    generalize rd x (pt x (UInt64.ofNat (c0.toNat - 48)) + 4) = kd
+    simp only [Bool.and_eq_true, decide_eq_true_eq, eq, bne_iff_ne, UInt64.le_iff_toNat_le, UInt64.toNat_add (l4 x _), UInt64.toNat_add (g x 10), du, h1', UInt8.toNat_toUInt64, UInt64.reduceToNat, lay]
+    by_cases k0 : kd = 0
+    · simp [k0]
+    simp only [ne_eq, k0, not_false_eq_true, and_true, true_and]
     generalize (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 8)).toNat = q1 at *; generalize (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12)).toNat = q2 at *; omega
   have b1 : blocks (lay x) ((c0 :: u) ++ []) = if ((c0 :: u).length = 1) ∧ (1 ≤ Sandbox.value (c0 :: u)) ∧ (Sandbox.value (c0 :: u) ≤ 4) ∧ (0 < ((lay x).part (Sandbox.value (c0 :: u))).count) ∧ (((lay x).part (Sandbox.value (c0 :: u))).first + ((lay x).part (Sandbox.value (c0 :: u))).count ≤ (lay x).last + 1) then some ((lay x).part (Sandbox.value (c0 :: u))) else none := by
     unfold blocks; rw [dw]; dsimp only; rw [nu, List.append_nil]; rfl
-  have bg : 49 ≤ c0.toNat → (begins x p (p + UInt64.ofNat ((c0 :: u) ++ []).length)).toNat = ((lay x).part (c0.toNat - 48)).first := fun h49 => by
+  have ly : (lay x).part (c0.toNat - 48) = if rd x (pt x (UInt64.ofNat (c0.toNat - 48)) + 4) = 0 then ⟨0, 0⟩ else ⟨(l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 8)).toNat, (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12)).toNat⟩ := rfl
+  have bg : 49 ≤ c0.toNat → (begins x p (p + UInt64.ofNat ((c0 :: u) ++ []).length)).toNat = (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 8)).toNat := fun h49 => by
     have sub : rd x p - 48 = UInt64.ofNat (c0.toNat - 48) := by
       apply UInt64.toNat_inj.1; rw [first, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp; omega
-    unfold begins; dsimp only; rw [hd]; simp only [List.append_nil]; rw [if_pos (beq_self_eq_true _), sub]; rfl
-  have cnt : ((lay x).part (c0.toNat - 48)).count = (l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12)).toNat := rfl
+    unfold begins; rw [hd]; simp only [List.append_nil]; rw [if_pos (beq_self_eq_true _), sub]
   have v1 : u = [] → Sandbox.value (c0 :: u) = c0.toNat - 48 := by rintro rfl; unfold Sandbox.value; simp
   have u1 : (c0 :: u).length = 1 → u = [] := fun h => List.eq_nil_of_length_eq_zero (by simpa using h)
-  rw [b1]; generalize hq : l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12) = q at m1 cnt; generalize p + UInt64.ofNat ((c0 :: u) ++ []).length = e at m1 bg ⊢
+  rw [b1]; generalize l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 12) = q at m1 ly; generalize l4 x (pt x (UInt64.ofNat (c0.toNat - 48)) + 8) = f at m1 ly bg; generalize rd x (pt x (UInt64.ofNat (c0.toNat - 48)) + 4) = kd at m1 ly; generalize p + UInt64.ofNat ((c0 :: u) ++ []).length = e at m1 bg ⊢
   generalize (lay x).part = P at *; generalize (lay x).last = z at *; generalize (c0 :: u).length = n at m1 u1 ⊢; generalize Sandbox.value (c0 :: u) = y at v1 ⊢
   by_cases c : (n = 1) ∧ (1 ≤ y) ∧ (y ≤ 4) ∧ (0 < (P y).count) ∧ ((P y).first + (P y).count ≤ z + 1)
   · obtain ⟨n1, y1, y4, cp, le⟩ := c; have ye := v1 (u1 n1); subst ye
-    rw [if_pos ⟨n1, y1, y4, cp, le⟩]; rw [if_pos ⟨n1, by omega, by omega, le⟩] at m1
-    exact same_some (by rw [m1]; intro h; rw [h] at cnt; rw [cnt] at cp; simp at cp) (bg (by omega)) (by rw [m1, cnt])
+    rw [if_pos ⟨n1, y1, y4, cp, le⟩]
+    have k0 : kd ≠ 0 := fun k => by rw [ly, if_pos k] at cp; exact absurd cp (by decide)
+    rw [if_neg k0] at ly; rw [ly] at cp le ⊢; rw [if_pos ⟨n1, by omega, by omega, k0, le⟩] at m1
+    exact same_some (by rw [m1]; intro h; rw [h] at cp; exact absurd cp (Nat.lt_irrefl _)) (bg (by omega)) (by rw [m1])
   · rw [if_neg c]; apply same_none; rw [m1]; split
-    · rename_i k; obtain ⟨n1, k1, k2, le⟩ := k; have ye := v1 (u1 n1); subst ye
-      apply UInt64.toNat_inj.1; rw [← cnt, UInt64.toNat_zero]
+    · rename_i k; obtain ⟨n1, k1, k2, k0, le⟩ := k; have ye := v1 (u1 n1); subst ye
+      rw [if_neg k0] at ly; rw [ly] at c; apply UInt64.toNat_inj.1; rw [UInt64.toNat_zero]
       exact Nat.eq_zero_of_not_pos fun h => c ⟨n1, by omega, by omega, h, le⟩
     · rfl
 /-- digits, and something behind them: a range, or refused -/

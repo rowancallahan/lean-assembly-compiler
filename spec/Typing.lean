@@ -14,7 +14,7 @@ instance (c : UInt8) : Decidable (digit c) := inferInstanceAs (Decidable (_ ∧ 
 def value (w : Word) : Nat := w.foldl (fun a c => a * 10 + (c.toNat - 48)) 0
 /-- 1 to 12 digits, and nothing else -/
 def number (w : Word) : Option Nat := if (w ≠ []) ∧ (w.length ≤ 12) ∧ (∀ c ∈ w, digit c) then some (value w) else none
-/-- the blocks that `8-20` or `3` names; `none`: refused. The first block must not lie behind the last one, nor the last one behind the end of the disk; a partition must have a block, and end on the disk. The kind that the table gives for a partition is not looked at -/
+/-- the blocks that `8-20` or `3` names; `none`: refused. The first block must not lie behind the last one, nor the last one behind the end of the disk; a partition must have a block, and end on the disk -/
 def blocks (l : Layout) (w : Word) : Option Space :=
   match w.dropWhile (· ≠ 45) with      -- 45: `-`; what stands before the first one, and behind it
   | [] => do
@@ -64,10 +64,14 @@ def meaning (l : Layout) (ws : List Word) : Meaning :=
 def words : List UInt8 → Word → List Word
   | [], w => if w = [] then [] else [w]
   | c :: l, w => if c = 32 then (if w = [] then words l [] else w :: words l []) else words l (w ++ [c])
+/-- what a key does to the line: 8, Backspace, takes its last letter away; a letter, 32 to 126, is put behind it, up to 200 of them; all other keys do nothing. 13, Enter, is not meant here: it ends the line -/
+def press (l : List UInt8) (k : Nat) : List UInt8 := if k = 8 then l.dropLast else if (32 ≤ k) ∧ (k ≤ 126) ∧ (l.length < 200) then l ++ [k.toUInt8] else l
+/-- the line after these keys -/
+def pressed (ks : List Nat) : List UInt8 := ks.foldl press []
 /-- **what a line means** -/
 def line (l : Layout) (text : List UInt8) : Meaning := meaning l (words text [])
-/-- where a partition lies, as an old partition table (MBR) in block 0 of the disk says -/
+/-- where a partition lies, as an old partition table (MBR) in block 0 of the disk says. An entry of kind 0 is empty, whatever its numbers are: a partition without blocks. Other kinds are all the same here -/
 def table (b : Block) (k : Nat) : Space :=
   let n := fun i => (b.getD i 0).toNat + 256 * (b.getD (i + 1) 0).toNat + 65536 * (b.getD (i + 2) 0).toNat + 16777216 * (b.getD (i + 3) 0).toNat
-  ⟨n (446 + 16 * (k - 1) + 8), n (446 + 16 * (k - 1) + 12)⟩
+  if b.getD (446 + 16 * (k - 1) + 4) 0 = 0 then ⟨0, 0⟩ else ⟨n (446 + 16 * (k - 1) + 8), n (446 + 16 * (k - 1) + 12)⟩
 end Sandbox

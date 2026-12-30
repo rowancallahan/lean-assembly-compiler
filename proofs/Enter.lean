@@ -208,7 +208,9 @@ theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 
   have p : (pt x (UInt64.ofNat k)).toNat = 768 + (446 + 16 * (k - 1)) := by
     have c : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
     rcases c with rfl | rfl | rfl | rfl <;> simp only [pt] <;> decide
-  unfold lay Sandbox.table; dsimp only
+  have kd : (rd x (pt x (UInt64.ofNat k) + 4) = 0) ↔ (b.getD (446 + 16 * (k - 1) + 4) 0 = 0) := by
+    rw [← UInt64.toNat_inj, r _ (446 + 16 * (k - 1) + 4) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega), ← UInt8.toNat_inj]; rfl
+  unfold lay Sandbox.table; dsimp only; rw [ite_congr (propext kd) (fun _ => rfl) (fun _ => rfl)]
   rw [l (pt x (UInt64.ofNat k) + 8) (446 + 16 * (k - 1) + 8) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega), l (pt x (UInt64.ofNat k) + 12) (446 + 16 * (k - 1) + 12) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega)]
 theorem bad_phase {x o : List UInt8} {s : State} (k : UInt64) : After (bad x k o) s (fun t => phase t = 3) := by
   unfold bad prompt; exact after_mono (nxt_st (Q := fun _ => True) (by decide) (.inl rfl) (yes _ s)) fun t ⟨_, _, v, _⟩ => v
