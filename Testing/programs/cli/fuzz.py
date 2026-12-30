@@ -70,7 +70,7 @@ def pat(k, A, n):  # a pattern of about n characters over the letters A
     return alt(n)
 def soup(k):  # anything, but nothing where GNU is alone; what is refused must be refused by both
     w = "".join(R.choice(["a", "b", "ab", "A", "1", " ", "_", ".", "*", "[", "]", "[a", "[^", "-", "^", "$", "\\(", "\\)", "(", ")", "|", "\\|", "{", "}", "\\{", "\\}", "{1}", "{1,2}", "\\{1,2\\}", "1,", "+", "?", "\\+", "\\?", "[:alpha:]", "[[:digit:]", "[[:foo:]]", ":]", "[.", ".]", "\\", "\\.", "\\*", "\\w", "\\<"]) for _ in range(R.randint(1, 7)))
-    if re.search(r"\\[1-9]", w): return soup(k)
+    if re.search(r"\\[1-9]|[ab]-[\\\]\[^_]", w): return soup(k)  # [a-\]: backwards, but with -i GNU takes it as A-\
     if k == 1 and re.search(r"(^|[(|^$]|\\[<>bB])[*+?{]", re.sub(r"\\[^<>bB]", "x", w)): return soup(k)
     return w
 def gtext(A): return "\n".join("".join(R.choices(A, k=R.choice([0, 1, 2, 3, 5, 8, 20]))) for _ in range(R.choice([0, 1, 2, 5, 12]))).encode() + b"\n" * (R.random() < .8)
