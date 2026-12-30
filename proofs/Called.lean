@@ -123,6 +123,6 @@ theorem run_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 3) : Leads (Did r p 
 theorem does_these {r p c} (h : At r p c) (k : nat4 r 12 = 1 ∨ nat4 r 12 = 2 ∨ nat4 r 12 = 3 ∨ (nat4 r 12 = 11 ∧ nat4 r 8 % 8 = 0)) : Leads (Did r p c.mem) (behind Code.loop) c := by
   by_cases k3 : nat4 r 12 = 3
   · refine reads h (fun _ _ => halts) fun c' lr g => ?_
-    exact picks 3 Code.run (g.k.trans k3) (by decide +kernel) _ (by decide) rfl fun z => run_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ k3
+    exact picks 3 Code.run (g.k.trans k3) (by decide +kernel) _ (by decide) rfl fun z => run_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k3
   · exact (does_record h (by omega)).mono fun _ _ d => .inl d
 end Sand

@@ -114,6 +114,7 @@ structure Got [P : Progs] (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop 
   next : c.reg 3 = UInt64.ofNat (p + 16)
   base : c.reg 11 = UInt64.ofNat Code.V
   here : slice c.mem p 16 = r.take 16
+  keep : ∀ (i : Nat), (i < Code.V ∨ Code.V + 8 ≤ i) → c.mem i = m i
 def readCode : List Ins := List.flatten [[.lab Code.loop], Code.vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below Code.stop, .ld 8 3 0, .mov 1 8], _root_.Code.low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], _root_.Code.low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3]]
 def pick : List (Nat × Nat) → List Ins | [] => [] | (k, l) :: t => .cmpi 9 k :: .jcc equal l :: pick t
 theorem at_loop : behind Code.loop = readCode.tail ++ (pick Code.kinds ++ (behind Code.loop).drop (readCode.tail.length + (pick Code.kinds).length)) := by decide +kernel
@@ -139,7 +140,7 @@ theorem reads {r p c} (h : At r p c) (hs : r.length < 16 → ∀ c, Leads T (beh
   rw [n4 _ _ (by omega), n4 _ _ (by omega), nat4_take _ _ (by omega), nat4_take _ _ (by omega)] at h1; rw [n8, n8, nat4_take _ _ (by omega), nat4_take _ _ (by omega)] at h2
   have wl := word_len (x + 16)
   have keep : ∀ i, 2159017992 ≤ i ∨ i < 2159017984 → write c.mem 2159017984 (word (x + 16)) i = c.mem i := fun i h => write_off _ _ _ _ (by omega)
-  refine hk _ ln ⟨⟨?_, ?_, by nums; omega, by rw [List.length_drop]; nums; omega, ?_, fun k hk => ?_⟩, ?_, ?_, h1.1, h1.2, h2.1, h2.2, ofNat_nat _ _ a16, rfl, ?_⟩
+  refine hk _ ln ⟨⟨?_, ?_, by nums; omega, by rw [List.length_drop]; nums; omega, ?_, fun k hk => ?_⟩, ?_, ?_, h1.1, h1.2, h2.1, h2.2, ofNat_nat _ _ a16, rfl, ?_, fun i hi => keep i (by nums at hi; omega)⟩
   · exact (ld_same _ _ _).trans (ofNat_nat _ _ a16)
   · nums; rw [ld_other' _ _ _ _ (by omega), hy, p2, List.length_drop]; congr 1; omega
   · dsimp only; rw [slice_other _ _ _ _ _ (by rw [List.length_drop]; omega), List.length_drop, ← slice_drop _ _ _ _ ln, R]
@@ -316,7 +317,7 @@ theorem does_record {r p c} (h : At r p c) (k : nat4 r 12 = 1 ∨ nat4 r 12 = 2 
   refine reads h (fun _ _ => stops) fun c' lr g => ?_
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   rcases k with k | k | ⟨k, d⟩
-  · refine picks 1 Code.copy (g.k.trans k) (by decide +kernel) _ small rfl fun z => copy_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ k
-  · refine picks 2 Code.poke (g.k.trans k) (by decide +kernel) _ small rfl fun z => poke_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ lr g.here h.lo k
-  · refine picks 11 Code.zero (g.k.trans k) (by decide +kernel) _ small rfl fun z => zero_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ k d
+  · refine picks 1 Code.copy (g.k.trans k) (by decide +kernel) _ small rfl fun z => copy_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k
+  · refine picks 2 Code.poke (g.k.trans k) (by decide +kernel) _ small rfl fun z => poke_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ lr g.here h.lo k
+  · refine picks 11 Code.zero (g.k.trans k) (by decide +kernel) _ small rfl fun z => zero_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k d
 end Sand
