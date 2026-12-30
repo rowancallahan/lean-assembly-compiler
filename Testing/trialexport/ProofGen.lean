@@ -219,6 +219,9 @@ where
 /-! ## the head form of a term -/
 def binOps : List (Name × String) := [(``HAdd.hAdd, "add"), (``HSub.hSub, "sub"), (``HMul.hMul, "mul"), (``HDiv.hDiv, "div"), (``HMod.hMod, "mod"),
   (``HAnd.hAnd, "and"), (``HOr.hOr, "or"), (``HXor.hXor, "xor"), (``HShiftLeft.hShiftLeft, "shl"), (``HShiftRight.hShiftRight, "shr")]
+/-- a list with elements occurs: then `putRules` make nano's `put`s and Lean's list the same -/
+def consIn (e : Expr) : Bool := (e.find? (·.isAppOf ``List.cons)).isSome
+def putRules : List String := ["Trial.put_nil", "Trial.put_cons", "Trial.lit8"]
 def prims : List Name := [`rd, `len, `len', `put, `bnew, `bsize, `bget, `bset, `bpush]
 
 /-- conversions between words and `Nat` -/
@@ -1820,9 +1823,10 @@ where
         if n == 0 || as.size ≤ n then return .continue
         if (← instantiateMVars (← inferType as[n]!)) == mkApp (mkConst ``Decidable) as[n - 1]! then return .continue
         return .done (mkAppN e.getAppFn (as.set! n (← synthInstance (mkApp (mkConst ``Decidable) as[n - 1]!))))))
-    for tac in ["with_reducible rfl", "term_rules", "term_split"] do
+    let lists := if consIn a then s!"(try simp only [{", ".intercalate putRules}]) <;> " else ""
+    for tac in (if lists == "" then [] else [lists ++ "with_reducible rfl"]) ++ ["with_reducible rfl", lists ++ "term_rules", lists ++ "term_split"] do
       if let some _ := ← go g' tac true then return ← done
-    let shown := match ← go g' "try term_rules" false with | some (g :: _) => g | _ => g'
+    let shown := match ← go g' (lists ++ "try term_rules") false with | some (g :: _) => g | _ => g'
     err m!"`{s}`: nano's front end reads a term that is not shown equal to Lean's (no theorem); what is left to show:\n{shown}"
 end
 
@@ -2306,7 +2310,7 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
     let goal ← mkEq (← mkAppM ``Trial.E #[hole, b]) rhs
     let goal ← cov.foldrM (init := goal) fun h g => do mkArrow (← inferType h) g
     let hyps := hyps ++ (List.range bt.size).map (s!"bt{·}") ++ (if R.covers.any (·.1.isConstOf ``Bool) then boolRules else [])
-    let lits := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none)
+    let lits := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none) ++ (if consIn b then putRules else [])
     let j := ", ".intercalate
     let tac := s!"((try simp only [{j (lits ++ ["↓Trial.lit_if", "↓Trial.E_lit", "Trial.E_ite", "Trial.E_dite", "Trial.E_nat", "Trial.E_natR", "Trial.E_prod"] ++ R.enums)}]) <;> " ++
       s!"(try dsimp only [{j (r.etas ++ ["Trial.E", "Trial.prod_casesOn"])}]) <;> " ++
