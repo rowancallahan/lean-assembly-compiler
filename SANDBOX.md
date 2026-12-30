@@ -18,6 +18,24 @@ And nothing that you type goes beyond the limits that stand on the disk itself.
 
 **What is not promised.** Nothing about time: a program may guess something from how long things take. Nothing about a real computer: it has never run on one. An alarm of the hardware (NMI, machine check) stops or resets the machine; while the firmware works, its own handler decides.
 
+## What has to be believed
+The whole list, for the three promises above. "Tested" means: in QEMU, an imitation of a computer, never on a real one; and a test shows that something goes well, not that it always does.
+
+| | what is believed | if it is wrong | what tests it |
+|---|---|---|---|
+| 1 | **The processor** does what Intel's and AMD's manuals say: a program in ring 3 reaches only the memory that its page tables show, and can get out only through our gates. | A program can read and write everything. | Programs that try to get out, one for each way that we know; all 256 interrupts by hand. Not tested: mistakes of real processors (see below). |
+| 2 | **`ring.S`**, the piece of assembly that goes into ring 3 and back, about 200 instructions, loads and saves the registers of a program rightly and touches nothing else. No model of a processor that we have knows its instructions, so it cannot be proved now. | A program gets wrong values, or gets out. | The program `keep`: a value of its own in nearly every register, many interrupts, then all is compared. Five mistakes planted in `ring.S` are noticed. |
+| 3 | **`entry.S`**, the first instructions and the way to the firmware and back, 26 instructions. It belongs to the trusted screen. | Anything. | `test/gate.py` there; and each test here goes through it. |
+| 4 | **The firmware** reads and writes the block that it is told, and no other; it writes only into the memory that it is given; its handlers of interrupts leave our memory alone. | A wrong block is written; or the table of rights changes. | `obey.py`: before each step the memory of `sys` and of the programs and all blocks of two disks are compared with what must be there; not the base's own memory, nor the firmware's. Only for the firmware that comes with QEMU. |
+| 5 | **The disk** tells the truth: if it says "written", the bytes are there; if it says "flushed", they stay without power; and if the power is cut it damages only the sectors that it was writing. | After a power cut a block may be damaged that was not to be touched, or something is lost. | Seven power cuts, by killing QEMU; what an imitated disk gets for a flush, for five kinds of disk. Nothing about a real disk. |
+| 6 | **The start of the base** finds the disks, the keyboard and the screen, and writes down where they are. Its proof is the next work. | The wrong disk could be used. | Each test starts so; disks without our mark, two with it, broken tables. |
+| 7 | **nano's compiler** makes of our Lean programs machine code that does the same, and that writes only where it may. nano has a proof of this; it is not joined to this system yet. | A decision about a right could be wrong. | `obey.py`: 889 runs of the programs compared with Lean's own answer, all the same. |
+| 8 | **Our own short description of the processor**, 20 kinds of instruction, on which the base's machine code is proved, fits the real one. To be shown with Kraken's, which others have written and tested. | The proofs about the base would be about another machine. | All tests of the base. |
+| 9 | **For "it learns nothing":** the base does the same, whatever lies in a block that the program may not read. Proved for ring 3, not yet for the base. | A program could find something out. | `twin.py`: the same run twice, with other bytes in the forbidden blocks: 2700 steps, the same memory. |
+| 10 | **Lean** itself checks proofs rightly, with its three usual axioms. | A proof could be none. | Nothing of ours. |
+
+**Not looked at:** devices that write into memory by themselves, a hidden interrupt of the mainboard (SMI), bits that tip over because a program hammers on the memory next to them, and everything that can be learned from time.
+
 The rest of this file is for those who want to check it.
 
 ![a program, refusals, a stop by Ctrl-C](sandbox/screen.png)
@@ -137,16 +155,18 @@ About the machine code of `base.lean`, on the short processor of `proofs/Machine
 
 `does_flush` (`proofs/Flushes.lean`): record 14 does what `Obey` says, or the machine stops: whatever the firmware answers in its twenty calls, the code comes to an end, no block changes, only cell 3 of `sys` changes. The command byte that goes past the driver to the disk is 0xE7 or 0xEA (ATA) or 0x35 (SCSI, USB), so always one to flush. Assumed: each call writes only the pieces that `Sites` (`proofs/Disks.lean`) names, and none changes a block. Not proved: that the other arguments and the rest of the command are right (only tested), that no error goes unseen, and that the bytes are on the medium when the disk says 0.
 
-Not proved yet of the base's machine code: the records 13 (to BOSS) and 16 (wipe).
+`does_boss`, `does_wipe` (`proofs/Wiped.lean`): record 13 (segments and gates go to BOSS) and record 16 do what `Obey` says, or the machine stops. Record 13 is proved for bytes 0x8000 to 0x9FFF of BOSS; `sys` names no others (`r13_a`, `proofs/Kept.lean`), the base itself would allow more. Of record 16, the wipe at each prompt, more is proved than `Obey` says: what a command has left in the base's own memory is 0 (`Gone16`): the arguments of the last record, the key, the place for the firmware's answers, the block, the memory of nano's programs, and all behind the last record. Assumed: CopyMem to BOSS; and that BOSS lies below 2 GiB, so what is written there changes nothing in the window (`far`). That the old registers and the stack in BOSS become 0 is not said by a theorem: BOSS is not in the model but for the gates; the test `left` reads it.
 
-**Not proved:** `Obey` for the other records, `Twin` for all but ring 3, and both for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. The firmware's drivers may keep a copy of a block in their own memory; that memory is not in the page tables of any process.
+So each of the 15 kinds of record is proved for the base's machine code, from the head of its loop to the head of its loop, with the assumptions named here.
+
+**Not proved:** that the base's first part ends where the loop begins, with all numbers in place (`Home`); `Twin` for all but ring 3; that Kraken's processor does the same with the base's bytes. Of the third point, for what `ring.S` keeps for itself: only tested. The firmware's drivers may keep a copy of a block in their own memory; that memory is not in the page tables of any process.
 
 **Kraken knows nothing of the bits "accessed" and "dirty"**: a processor writes them into the page tables while a process runs, so there the tables change, and `Obey` would be false for record 9. `base.lean` therefore makes them 0 again after each run. That these bits do not change where an address leads is assumed (Intel SDM 3A, 4.8). Found by reading the RAM of the machine (`left` in `test.py`), not by a proof.
 
 **`Obey` is tested as it is written** (`sandbox/obey.py`): QEMU stops before each record, and all 288 MiB and all blocks of two disks are compared with what the record may change. The gates, segments and task state in BOSS are compared, too, but for three marks that a processor writes there (`busy`, `accessed`). Every third read for a program is made to fail. Lean runs nano's programs once more on the same inputs, and must give the same outputs. A disk in `Obey` is a whole disk: the firmware offers each partition as one more, which `sys` leaves alone. **`Twin`** (`sandbox/twin.py`): one run is recorded and played twice, with the same clock, keys and interrupts, once with other bytes in the blocks that the command may not read. Before each record the memory of `sys` and of the processes must be the same in both.
 
 ## Trusted, not proved
-`ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Assumed of the firmware: it leaves our page tables, BOSS and the switches of the processor alone, but for cr4 and XCR0, which are looked at. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
+`ring.S`, `entry.S`, the firmware and its drivers, the first part of `base.lean`, that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Assumed of the firmware: it leaves our page tables, BOSS and the switches of the processor alone, but for cr4 and XCR0, which are looked at. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
 
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.
@@ -154,7 +174,7 @@ Not proved yet of the base's machine code: the records 13 (to BOSS) and 16 (wipe
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: `Obey` for the records of `base.lean` that call the firmware or `ring.S` (4 to 10 and 12 to 16), then `Twin` for it, then the section Time.
+Next: the first part of `base.lean` (`Home`), then `Twin` for the base, then the link to Kraken, then the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program

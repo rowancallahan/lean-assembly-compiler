@@ -7,7 +7,7 @@ open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
 /-- block by block, what lies on each disk -/
 abbrev Disks := Nat → Nat → List UInt8
-/-! `Mem` is our memory, from 0x80000000 to 0xA0000000 (`canRead`, `canWrite`); what a `Mem` holds at other addresses means nothing. The firmware's own memory is not in the model. -/
+/-! `Mem` is our memory, from 0x80000000 to 0xA0000000 (`canRead`, `canWrite`); what a `Mem` holds at other addresses means nothing, but for one place: from Code.W + `Sys.BOS` + 0x8000 on lie the segments, the task state and the gates in BOSS, 0x2000 bytes, as in proofs/Rounds.lean. The firmware's own memory is not in the model. -/
 /-- **the firmware, as the base has found it at the start**: the gate; `add` leads from an address here to the real one; how many disks there are, and for each: its protocol, its number (MediaId) and its two functions; `copy`: CopyMem, `handle`: HandleProtocol -/
 class Firm where
   (gate add copy handle : UInt64)
@@ -15,6 +15,8 @@ class Firm where
   (keys stroke wait text say colour : UInt64)
   /-- where ring.S lies for the firmware -/
   boss : UInt64
+  /-- 2 MiB below 2 GiB, so outside of the window -/
+  low : boss.toNat + 0x200000 ≤ 0x80000000
   /-- what ring.S and ring 3 make of the memory of `sys`, with the context at `a` and the page tables at `b`; here nothing is said of it. In code/Crossing.lean it is `Crossed` -/
   ring : Nat → Nat → Sys.Mem → Sys.Mem → Prop
   disks : Nat
@@ -54,6 +56,9 @@ structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop 
   handle : ∀ (x : Nat), c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a)
   /-- CopyMem, to our memory; what comes is not said -/
   copy : ∀ (x n : Nat), c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → (d' = d) ∧ (∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a)
+  /-- CopyMem, from the memory of `sys` to BOSS -/
+  give : ∀ (a b n : Nat), c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 →
+    (d' = d) ∧ (c'.mem = Base.write c.mem (Code.W + Sys.BOS + b) (slice c.mem (Code.W + a) n))
   /-- WaitForEvent: the number of the event, 8 bytes; ReadKeyStroke: a key, 4 bytes; which, is not said -/
   wait : c.reg 0 = F.wait → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → (d' = d) ∧ (∀ (a : Nat), (a < Code.V + 96 ∨ Code.V + 104 ≤ a) → c'.mem a = c.mem a)
   stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → (d' = d) ∧ (∀ (a : Nat), (a < Code.V + 104 ∨ Code.V + 108 ≤ a) → c'.mem a = c.mem a)
@@ -72,6 +77,7 @@ inductive Asks [F : Firm] (c : Cpu) : Prop
   | write (i : Nat) (q : UInt64) : Calls i q c → c.reg 0 = F.write i → Asks c
   | handle (x : Nat) : c.reg 0 = F.handle → c.reg 8 = UInt64.ofNat x + F.add → Room x 8 → Asks c
   | copy (x n : Nat) : c.reg 0 = F.copy → c.reg 1 = UInt64.ofNat x + F.add → c.reg 8 = UInt64.ofNat n → Room x n → Asks c
+  | give (a b n : Nat) : c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 → Asks c
   | wait : c.reg 0 = F.wait → c.reg 1 = 1 → c.reg 2 = UInt64.ofNat (Code.V + 64) + F.add → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → Asks c
   | stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → Asks c
   | say : c.reg 0 = F.say → c.reg 1 = F.text → Asks c
@@ -91,6 +97,8 @@ inductive Flows [P : Progs] [F : Firm] (T : Disks → List Ins → Cpu → Prop)
   | now {d l c} : T d l c → Flows T d l c
   | code {U : List Ins → Cpu → Prop} {d l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Flows T d l c) → Flows T d l c
   | call {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks c → (∀ (d' : Disks) (c' : Cpu), Reply d c d' c' → Flows T d' (behind n) c') → Flows T d (.jr 14 :: l) c
+  /-- 8 bytes go to BOSS, to the context there or the stack of ring.S: nothing of our memory changes -/
+  | far {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flows T d l { c with cmp := none } → Flows T d (.st b n s :: l) c
   /-- `enter` of ring.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
   | ring {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flows T d (behind n) c') → Flows T d (.jr 14 :: l) c
 variable [P : Progs] [F : Firm]

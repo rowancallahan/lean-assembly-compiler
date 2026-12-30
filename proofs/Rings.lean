@@ -120,5 +120,6 @@ theorem Flows.mono {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l :
   | now h => exact .now (w _ _ _ h)
   | code L _ ih => exact .code L ih
   | call g g' p a _ ih => exact .call g g' p a ih
+  | far a b _ ih => exact .far a b ih
   | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
 end Sand
