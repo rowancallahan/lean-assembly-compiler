@@ -92,8 +92,8 @@ attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Ch
 /-- **A round asks for clusters**: what the next one finds. `d` is the buffer in front of the list -/
 theorem lists_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
     {d : Buf} {todo : List Nat} (T : Tail V d todo) (t0 : todo ≠ []) (few : todo.length * V.per ≤ 512) (oks : ∀ c ∈ todo, ok V c) {p : Nat} (d0 : nb d 0 = p) (hp : p = 4 ∨ p = 6) (cd : Const n D V op (nb d)) {l : UInt64} (ll : l.toNat = todo.length)
-    (h : Change.m x = Change.out x l (bset d 15 l)) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x' N' marks', St x' N' op.names todo marks' (tabOf D V) ((todo.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D) ∧ N' 0 = p ∧ Const n D V op N' ∧ x'.length < 2 ^ 21 ∧ (Change.load x').length = 64 + V.top ∧ (∀ j < 64, nb (Change.load x') j = N' j) ∧ (∀ j < 64, j ≠ 15 → N' j = nb d j % 2 ^ 32) ∧ rounds Change.m D data k x' = some r := by
+    (h : Change.m x = Change.out x l (bset d 15 l)) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x' N' marks', St x' N' op.names todo marks' (tabOf D V) ((todo.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D) ∧ N' 0 = p ∧ Const n D V op N' ∧ x'.length < 2 ^ 21 ∧ (Change.load x').length = 64 + V.top ∧ (∀ j < 64, nb (Change.load x') j = N' j) ∧ (∀ j < 64, j ≠ 15 → N' j = nb d j % 2 ^ 32) ∧ Run k x' := by
   have tp := B.checked.top; have per := B.per; have pos := B.fits.per; have dl := T.long
   have td : todo.length ≤ 512 := Nat.le_trans (Nat.le_mul_of_pos_right _ pos) few
   have n3 : ∀ i ∈ fixed, i ≠ 15 ∧ i < 64 := by decide
@@ -111,7 +111,7 @@ theorem lists_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks
       have m : todo.getD j 0 ∈ todo := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; exact List.getElem_mem hj
       have g := oks _ m; have en := B.fits.end' _ g; have rn := B.sent.range; have q := g.2
       rw [lw _ g]; exact ⟨by omega, g.1, by omega, by omega⟩
-  obtain ⟨S', _, R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
+  obtain ⟨S', R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
   have lo : listOf V (bset d 15 l) l.toNat = todo := by
     unfold listOf; rw [ll]; apply List.ext_getElem (by simp); intro j a1 a2
     simp only [List.getElem_map, List.getElem_range', Nat.one_mul]; rw [item j a2, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem a2]
@@ -148,8 +148,8 @@ theorem Prev.same {S b b'} (P : Prev S b) (h : nb b' 50 = nb b 50) (h' : nb b' 5
 theorem paths_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N) {i t : Nat} {done R : List Nat} {l : List Nat}
     (hi : i < op.path.length) (hg : Files.go D V (op.path.take i) V.root = .ok t) (H : Here n D V (op.path.take i) t (done ++ R) l) (R0 : R ≠ []) {b : Buf} (bl : b.length = 64 + V.top) (cb : Const n D V op (nb b)) (b0 : nb b 0 = 4) (b16 : nb b 16 = i)
     (P : Prev (secs V done) b) (Sc : Scan D (op.path.getD i []) op.newName (places V done) b) (M : More D V b R) (b42 : nb b 42 = (Dir.sumOf (op.path.getD i [])).toNat) (b57 : nb b 57 = if t = V.root then 0 else t) (lw : ∀ j ∈ [50, 51] ++ moved, nb b j < 2 ^ 32)
-    (h : ∀ d, d = Change.plan1 512 x (Change.tAB x) (512 / bget b 4) b → Change.m x = Change.out x (bsize d - 64 - bget d 9) (bset d 15 (bsize d - 64 - bget d 9))) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x' list' R', Paths x' n D V op i t done list' R' ∧ rounds Change.m D data k x' = some r := by
+    (h : ∀ d, d = Change.plan1 512 x (Change.tAB x) (512 / bget b 4) b → Change.m x = Change.out x (bsize d - 64 - bget d 9) (bset d 15 (bsize d - 64 - bget d 9))) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x' list' R', Paths x' n D V op i t done list' R' ∧ Run k x' := by
   have Vw := B.view S hx cN; have tp := B.checked.top; have per := B.per; have pos := B.fits.per
   obtain ⟨dp0, dp1⟩ := div_per B
   have g4 : (bget b 4).toNat = V.per := cb.val.2.2.2.1

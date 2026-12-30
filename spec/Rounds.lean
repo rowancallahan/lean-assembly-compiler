@@ -39,6 +39,29 @@ def rounds (m : List UInt8 → List UInt8) (D : Disk) (data : List UInt8) : Nat 
     | some ([], [], some (r + 1)) => (reasons'[r]?).map .error
     | some (s1 :: l, [], none) => rounds m D data n ((o.drop 4).take s ++ (s1 :: l).flatMap D)
     | _ => none
+/-! ## Who starts it does not wait for the end of a round
+files/process/run.S carries out each record at once. If nonsense came behind a write, this one would be on the disk already. So a second reading of the same output, which stops where it does, and says what was done until then. -/
+/-- after the records of a round: the next one, the end with its number, or a record that makes no sense -/
+inductive After | more | over (r : Nat) | broken
+  deriving DecidableEq
+def act (D : Disk) (data : List UInt8) : Nat → List UInt8 → List Nat × List Order × After
+  | _, [] => ([], [], .more)
+  | 0, _ => ([], [], .broken)
+  | n + 1, b => match record D data b with
+    | none => ([], [], .broken)
+    | some (.stop r, _) => ([], [], .over r)
+    | some (.read s, t) => let (l, os, e) := act D data n t; (s :: l, os, e)
+    | some (.order o, t) => let (l, os, e) := act D data n t; (l, o :: os, e)
+/-- the first round that writes anything, or that says that all is done: its orders, and what comes after them -/
+def strikes (m : List UInt8 → List UInt8) (D : Disk) (data : List UInt8) : Nat → List UInt8 → Option (List Order × After)
+  | 0, _ => none
+  | n + 1, x =>
+    let o := m x; let s := le o 0 4
+    match act D data o.length (o.drop (4 + s)) with
+    | (l, [], .more) => strikes m D data n ((o.drop 4).take s ++ l.flatMap D)
+    | (_, [], .over 0) => some ([], .over 0)
+    | (_, [], _) => none
+    | (_, os, e) => some (os, e)
 /-- the first state: for a workspace of `n` sectors -/
 def begin' (n : Nat) (op : Op) : List UInt8 :=
   let (k, z) := match op with | .write _ b => (0, b.length) | .append _ b => (1, b.length) | .delete _ => (2, 0) | .rename _ _ => (3, 0) | .mkdir _ => (4, 0) | .rmdir _ => (5, 0)

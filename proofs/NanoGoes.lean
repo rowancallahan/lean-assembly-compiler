@@ -27,8 +27,8 @@ theorem Ready.set {b : Buf} (R : Ready n D V op b) {i v : UInt64} (hi : i.toNat 
 /-- `ask` for an entry that is there -/
 theorem ask_one (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
     {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {b : Buf} (R : Ready n D V op b) (one : OneB D V (op.path.getD i []) i t s X (nb b))
-    (sp : op.code = 2 ∨ op.code = 3 ∨ op.code = 5 → Spots X (s.sector, s.at') (min 20 (nb b 49)) (nb b 34) (nb b 54)) (h : Change.m x = Change.ask x b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ rounds Change.m D data k x' = some r := by
+    (sp : op.code = 2 ∨ op.code = 3 ∨ op.code = 5 → Spots X (s.sector, s.at') (min 20 (nb b 49)) (nb b 34) (nb b 54)) (h : Change.m x = Change.ask x b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ Run k x' := by
   obtain ⟨x', N', marks', S', n0, e, cN', hx2, r'⟩ := ask_out B S hx cN R.long R.nums.but R.lows h h'
   obtain ⟨Y, pl⟩ := H.at'
   refine ⟨x', one_ends B S' n0 cN' hx2 H.last (by rw [e 16 (by decide) (by decide) (by decide)]; exact one.b16) (fun _ => by rw [e 17 (by decide) (by decide) (by decide)]; exact R.nums.val.2.2.2.2.2.2.2.2.2.2.2.1) (by rw [e 18 (by decide) (by decide) (by decide)]; exact one.b18) (by rw [e 57 (by decide) (by decide) (by decide)]; exact one.up) (fun s' j q => ?_) (fun q => by cases q), r'⟩
@@ -38,8 +38,8 @@ theorem ask_one (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks r
   · rw [e 49 (by decide) (by decide) (by decide), e 34 (by decide) (by decide) (by decide), e 54 (by decide) (by decide) (by decide)]; exact sp
 /-- `ask2`: also the sectors with the pieces of the long name -/
 theorem ask2_one (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
-    {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {b : Buf} (R : Ready n D V op b) (K : Knows' D V op i t s X b) (h : Change.m x = Change.ask2 x b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ rounds Change.m D data k x' = some r := by
+    {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {b : Buf} (R : Ready n D V op b) (K : Knows' D V op i t s X b) (h : Change.m x = Change.ask2 x b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ Run k x' := by
   unfold Change.ask2 at h; dsimp only at h
   have hh : (if 20 < bget b 49 then 20 else bget b 49 : UInt64).toNat = min 20 (nb b 49) := by
     by_cases q : 20 < nb b 49
@@ -83,8 +83,8 @@ structure Goes (x : List UInt8) (n : Nat) (D : Disk) (V : Vol) (op : Op) (i t : 
 theorem goes_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N) {i t : Nat} {s : Slot} {X : List (Nat × Nat)} {done R : List Nat}
     (H : run D V 4096 (cluster s.e) = some (done ++ R)) (R0 : R ≠ []) {b : Buf} (Rb : Ready n D V op b) (b0 : nb b 0 = 6) (b13 : nb b 13 = 0) (K : Knows' D V op i t s X b) (M : More D V b R)
     (a1 : ((places V done).map (row D)).all live = true) (a2 : ∀ r ∈ (places V done).map (row D), ¬ Keeps r)
-    (h : Change.m x = Change.more x (Change.tAB x) b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x' list' R', Goes x' n D V op i t s X done list' R' ∧ rounds Change.m D data k x' = some r := by
+    (h : Change.m x = Change.more x (Change.tAB x) b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x' list' R', Goes x' n D V op i t s X done list' R' ∧ Run k x' := by
   have Vw := B.view S hx cN; have tp := B.checked.top; have per := B.per; have pos := B.fits.per; have bl := Rb.long; have cb := Rb.nums
   obtain ⟨dp0, dp1⟩ := div_per B
   have g4 : (bget b 4).toNat = V.per := cb.val.2.2.2.1
@@ -117,9 +117,9 @@ theorem goes_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks 
 /-- nothing keeps the directory -/
 def Bare (D : Disk) (V : Vol) (s : Slot) : Prop := ∃ old, run D V 4096 (cluster s.e) = some old ∧ ∀ r ∈ ends D V old, ¬ Keeps r
 attribute [local irreducible] Change.lefts Change.ask2 Change.more
-theorem goes_next (B : Base n D V op) {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {done list R : List Nat} (G : Goes x n D V op i t s X done list R) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
-    (∃ x' done' list' R', Goes x' n D V op i t s X done' list' R' ∧ rounds Change.m D data k x' = some (.ok r)) ∨
-    (Bare D V s ∧ ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ rounds Change.m D data k x' = some (.ok r)) := by
+theorem goes_next (B : Base n D V op) {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {done list R : List Nat} (G : Goes x n D V op i t s X done list R) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    (∃ x' done' list' R', Goes x' n D V op i t s X done' list' R' ∧ Run k x') ∨
+    (Bare D V s ∧ ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ Run k x') := by
   obtain ⟨N, marks, S, N0, cN, Nb⟩ := G.ex
   have hx := G.small; have hx' : x.length < 2 ^ 42 := by omega
   have Vw := B.view S hx cN; have per := B.per; have pos := B.fits.per

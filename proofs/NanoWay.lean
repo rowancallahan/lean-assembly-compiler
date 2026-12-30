@@ -59,8 +59,8 @@ theorem here_of (B : Base n D V op) (hs : sound n D V = true) {d : Path} {t : Na
 /-- **The next directory begins** -/
 theorem look_next (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N) {i t : Nat} {mine l : List Nat}
     (hi : i < op.path.length) (hg : go D V (op.path.take i) V.root = .ok t) (H : Here n D V (op.path.take i) t mine l) {b : Buf} (bl : b.length = 64 + V.top) (cb : Const n D V op (nb b)) {i' t' : UInt64} (ei : i'.toNat = i) (et : t'.toNat = t)
-    (h : Change.m x = Change.look x (Change.tAB x) i' t' b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x' list' R', Paths x' n D V op i t [] list' R' ∧ rounds Change.m D data k x' = some r := by
+    (h : Change.m x = Change.look x (Change.tAB x) i' t' b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x' list' R', Paths x' n D V op i t [] list' R' ∧ Run k x' := by
   have hx' : x.length < 2 ^ 42 := by omega
   have few := B.sent.few
   have g10 : (Change.g x 10).toNat = V.root := (S.nr hx' (i := 10) (by decide)).trans cN.val.2.2.2.2.2.2.2.2.2.1
@@ -129,8 +129,8 @@ structure Got (x : List UInt8) (n : Nat) (D : Disk) (V : Vol) (op : Op) (i : Nat
   up : nb b 57 = if t = V.root then 0 else t
   next : Change.m x = Change.chosen x (Change.tAB x) b
 /-- a name in the middle of the path: the next directory -/
-theorem chosen_next (B : Base n D V op) (fine : op.path.all fineB = true) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (en : i + 1 ≠ op.path.length) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
-    ∃ x' t' list' R', Paths x' n D V op (i + 1) t' [] list' R' ∧ rounds Change.m D data k x' = some (.ok r) := by
+theorem chosen_next (B : Base n D V op) (fine : op.path.all fineB = true) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (en : i + 1 ≠ op.path.length) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x' t' list' R', Paths x' n D V op (i + 1) t' [] list' R' ∧ Run k x' := by
   obtain ⟨N, list0, marks, rest, S, cN⟩ := G.ex
   have hx := G.small; have hx' : x.length < 2 ^ 42 := by omega
   obtain ⟨l, H⟩ := G.here; have hi := G.name; have A' := G.scan; have b16 := G.which; have m4 := G.next; have few := B.sent.few; have cb := G.nums; have bl := G.long
@@ -171,8 +171,8 @@ theorem chosen_next (B : Base n D V op) (fine : op.path.all fineB = true) {i t :
   obtain ⟨mine', l', H'⟩ := here_of B H.sound cl hg
   obtain ⟨x', a, b, c, d⟩ := look_next B S hx cN (by omega) hg H' bl cb i1 o6 m5 h'
   exact ⟨x', _, _, _, c, d⟩
-theorem path_next (B : Base n D V op) {i t : Nat} {done list R : List Nat} (P : Paths x n D V op i t done list R) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
-    (∃ x' i' t' done' list' R', Paths x' n D V op i' t' done' list' R' ∧ rounds Change.m D data k x' = some (.ok r)) ∨ ∃ b mine, Got x n D V op i b t mine := by
+theorem path_next (B : Base n D V op) {i t : Nat} {done list R : List Nat} (P : Paths x n D V op i t done list R) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    (∃ x' i' t' done' list' R', Paths x' n D V op i' t' done' list' R' ∧ Run k x') ∨ ∃ b mine, Got x n D V op i b t mine := by
   obtain ⟨N, marks, S, N0, N16, cN, Nb⟩ := P.ex
   have hx := P.small; have hx' : x.length < 2 ^ 42 := by omega
   obtain ⟨l, H⟩ := P.here; have hi := P.name

@@ -256,7 +256,7 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
             fun j c h _ hj hc I => ⟨append_right W per E.code (fun c m => own_ok ho c m) sz hj hc I, fun t ht => append_next W per E.code ch sz hj I ht⟩)
           (by rw [isk]; simp only [UInt64.reduceToNat, decide_true, if_true]; rw [UInt64.add_comm, sum, jl]) r1 se (by rw [h22]; exact o2) ch once fun c m => ⟨own_ok ho c m, own_busy ho c m⟩
 /-- a refusal, as the one outside reads it -/
-theorem tells_stop {m : List UInt8 → List UInt8} {x : List UInt8} {data : List UInt8} {k q : Nat} {r : UInt64} (h : m x = Change.stop r) (hr : r.toNat = q + 1) (hq : q < 6) : rounds m D data (k + 1) x = (reasons'[q]?).map .error := by
+theorem stop_obeys {m : List UInt8 → List UInt8} {x : List UInt8} {data : List UInt8} {q : Nat} {r : UInt64} (h : m x = Change.stop r) (hr : r.toNat = q + 1) (hq : q < 6) : le (m x) 0 4 = 0 ∧ obey D data (m x).length ((m x).drop 4) = some ([], [], some (q + 1)) := by
   have e : m x = num 4 0 ++ four (q + 1) 0 0 5 := by rw [h]; unfold Change.stop; rw [rcd_num, w4_num, hr]; simp [four]
   have l0 : le (m x) 0 4 = 0 := by rw [e]; have := num_le (n := 4) 0 (by decide) [] (four (q + 1) 0 0 5) rfl; simpa using this
   have dr : (m x).drop 4 = four (q + 1) 0 0 5 := by rw [e]; exact List.drop_left' rfl
@@ -269,7 +269,9 @@ theorem tells_stop {m : List UInt8 → List UInt8} {x : List UInt8} {data : List
     | nil => have := congrArg List.length c; simp [four_len] at this
     | cons y ys => rw [obey, ← c, rc]; · rfl
                    · simp
-  unfold rounds; dsimp only; rw [l0, Nat.add_zero, dr, ln, ob]
+  rw [dr, ln]; exact ⟨l0, ob⟩
+theorem tells_stop {m : List UInt8 → List UInt8} {x : List UInt8} {data : List UInt8} {k q : Nat} {r : UInt64} (h : m x = Change.stop r) (hr : r.toNat = q + 1) (hq : q < 6) : rounds m D data (k + 1) x = (reasons'[q]?).map .error := by
+  obtain ⟨l0, e⟩ := stop_obeys (D := D) (data := data) h hr hq; unfold rounds; dsimp only; rw [l0, Nat.add_zero, e]
 theorem Tell.answer {m : List UInt8 → List UInt8} {x data : List UInt8} {k : Nat} {r : Except Reason (List Writes)} (h : Tell D data (m x) r) : rounds m D data (k + 1) x = some (r.map orders) := by
   match r, h with
   | .ok gs, ⟨o, e, s⟩ => exact Says.fin e s

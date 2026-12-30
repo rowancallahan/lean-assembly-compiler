@@ -159,8 +159,8 @@ theorem St.came (hD : Full D) {N : Nat → Nat} {names : List UInt8} {list : Lis
           have := ih i (by simpa using h) _ this; rw [Nat.succ_mul, Nat.add_comm (i * _), ← Nat.add_assoc]; exact this
     exact g list i hi _ A
 /-- phase 3: the clusters that were read are looked at -/
-theorem trees_next (B : Base n D V op) (T : Trees x n D V op) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
-    (∃ x', Trees x' n D V op ∧ rounds Change.m D data k x' = some (.ok r)) ∨ ∃ d, Walked x n D V op d := by
+theorem trees_next (B : Base n D V op) (T : Trees x n D V op) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    (∃ x', Trees x' n D V op ∧ Run k x') ∨ ∃ d, Walked x n D V op d := by
   obtain ⟨N, list, marks, L, o, G, Z, Q, S, N0, cN, ne, few, W, e⟩ := T.ex
   have per := B.per; have pos := B.fits.per; have tp := B.checked.top
   have ll : list.length ≤ 512 := Nat.le_trans (Nat.le_mul_of_pos_right _ pos) few
@@ -185,8 +185,8 @@ theorem trees_next (B : Base n D V op) (T : Trees x n D V op) {k : Nat} {r} (h' 
     · exact .inl a
     · exact .inr ⟨d, B.after S hx cN ⟨a, b, c, d1, d2, d3⟩⟩
 /-- phase 2: the root is the first directory to look at -/
-theorem first_tree (B : Base n D V op) (S : St x (second n D V op) op.names [] [] (tabOf D V) []) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
-    (∃ x', Trees x' n D V op ∧ rounds Change.m D data k x' = some (.ok r)) ∨ ∃ d, Walked x n D V op d := by
+theorem first_tree (B : Base n D V op) (S : St x (second n D V op) op.names [] [] (tabOf D V) []) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    (∃ x', Trees x' n D V op ∧ Run k x') ∨ ∃ d, Walked x n D V op d := by
   have tp := B.checked.top
   have hx := S.short B (by simp) (by simp) (by simp)
   have hx' : x.length < 2 ^ 42 := by omega
@@ -222,17 +222,17 @@ theorem first_tree (B : Base n D V op) (S : St x (second n D V op) op.names [] [
   · exact .inl a
   · exact .inr ⟨d, B.after S hx cN ⟨a, b, c, d1, d2, d3⟩⟩
 /-- **Part 2: if the program gives orders, the disk is sound**, the names can be typed, and one of the rounds begins the path -/
-theorem to_path (B : Base n D V op) (S : St x (second n D V op) op.names [] [] (tabOf D V) []) {k : Nat} {r} (h' : rounds Change.m D data k x = some (.ok r)) :
-    ∃ x' d k', Walked x' n D V op d ∧ rounds Change.m D data (k' + 1) x' = some (.ok r) := by
-  have go : ∀ (k : Nat) (x : List UInt8), Trees x n D V op → rounds Change.m D data k x = some (.ok r) → ∃ x' d k', Walked x' n D V op d ∧ rounds Change.m D data (k' + 1) x' = some (.ok r) := by
+theorem to_path (B : Base n D V op) (S : St x (second n D V op) op.names [] [] (tabOf D V) []) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run k x) :
+    ∃ x' d k', Walked x' n D V op d ∧ Run (k' + 1) x' := by
+  have go : ∀ (k : Nat) (x : List UInt8), Trees x n D V op → Run k x → ∃ x' d k', Walked x' n D V op d ∧ Run (k' + 1) x' := by
     intro k; induction k with
-    | zero => intro x _ h; simp [rounds] at h
+    | zero => intro x _ h; exact run_zero h
     | succ k ih =>
       intro x T h; rcases trees_next B T h with ⟨x', a, b⟩ | ⟨d, a⟩
       · exact ih x' a b
       · exact ⟨x, d, k, a, h⟩
   cases k with
-  | zero => simp [rounds] at h'
+  | zero => exact run_zero h'
   | succ k => rcases first_tree B S h' with ⟨x', a, b⟩ | ⟨d, a⟩
               · exact go k x' a b
               · exact ⟨x, d, k, a, h'⟩

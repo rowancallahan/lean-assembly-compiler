@@ -46,10 +46,10 @@ theorem Scan.free {a c P b b'} (H : Scan D a c P b) (h : nb b 18 = 0) (dk : ∀ 
   · exact .inl ⟨L.lives, by rw [dk 32 (by decide) (by decide), dk 33 (by decide) (by decide)]; exact L.on, by rw [dk 37 (by decide) (by decide)]; exact L.count, by rw [dk 38 (by decide) (by decide)]; exact L.piece, by rw [dk 48 (by decide) (by decide)]; exact L.runs, hits L.hits, rooms L.rooms⟩
   · exact .inr ⟨X, z, Y, e, O.lives, O.zero, by rw [dk 32 (by decide) (by decide)]; exact O.on, hits O.hits, rooms O.rooms, by rw [dk 33 (by decide) (by decide), dk 34 (by decide) (by decide), dk 35 (by decide) (by decide), dk 36 (by decide) (by decide)]; exact O.next⟩
 /-- the rounds of `rmdir`, to their end -/
-theorem goes_end (B : Base n D V op) {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {r} (k : Nat) : ∀ (x : List UInt8) (done list R : List Nat), Goes x n D V op i t s X done list R → rounds Change.m D data k x = some (.ok r) →
-    Bare D V s ∧ ∃ x' k', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ rounds Change.m D data k' x' = some (.ok r) := by
+theorem goes_end (B : Base n D V op) {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {Run : Nat → List UInt8 → Prop} [Runs D data Run] (k : Nat) : ∀ (x : List UInt8) (done list R : List Nat), Goes x n D V op i t s X done list R → Run k x →
+    Bare D V s ∧ ∃ x' k', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ Run k' x' := by
   induction k with
-  | zero => intro x _ _ _ _ h; simp [rounds] at h
+  | zero => intro x _ _ _ _ h; exact run_zero h
   | succ k ih =>
     intro x done list R G h; rcases goes_next B H G h with ⟨x', _, _, _, a, b⟩ | ⟨a, x', b, c⟩
     · exact ih x' _ _ _ a b
@@ -76,7 +76,7 @@ structure Closing (x : List UInt8) (n : Nat) (D : Disk) (V : Vol) (op : Op) (i t
   once : nb b 18 ≤ 1
   next : Change.m x = lastName x (Change.tAB x) b
 theorem closing (B : Base n D V op) (fine : op.path.all fineB = true) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (en : i + 1 = op.path.length)
-    {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) : Closing x n D V op i t b mine := by
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : Closing x n D V op i t b mine := by
   obtain ⟨N, list, marks, rest, S, cN⟩ := G.ex
   have hx := G.small; have hx' : x.length < 2 ^ 42 := by omega
   obtain ⟨l, H⟩ := G.here; have hi := G.name; have few := B.sent.few; have bl := G.long
@@ -100,7 +100,7 @@ theorem closing (B : Base n D V op) (fine : op.path.all fineB = true) {i t : Nat
   rw [if_pos (by rw [beq_iff_eq, u64_nat, i1, g3]; exact en)] at m
   exact ⟨hx, Rb, da, fun f e => sk e, G.nums.val.2.1, isk, by omega, m⟩
 theorem chosen_free (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (C : Closing x n D V op i t b mine) (en : i + 1 = op.path.length) (k0 : nb b 18 = 0)
-    {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) : ∃ x' k' w, Agrees x' n D V op w ∧ rounds Change.m D data k' x' = some (.ok r) := by
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
   obtain ⟨N, list, marks, rest, S, cN⟩ := G.ex
   obtain ⟨hx, Rb, da, sk, g2, isk, b1, m⟩ := C
   obtain ⟨l, H⟩ := G.here; have bl := G.long
@@ -139,7 +139,7 @@ theorem chosen_free (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat} 
     | _ => simp [Op.code] at cd
 
 theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (C : Closing x n D V op i t b mine) (en : i + 1 = op.path.length) (ofine : ∀ p q, op = .rename p q → fineB (q.getLastD []) = true) (nr : op.code ≠ 5) (k18 : nb b 18 = 1)
-    {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) : ∃ x' k' w, Agrees x' n D V op w ∧ rounds Change.m D data k' x' = some (.ok r) := by
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
   obtain ⟨N, list, marks, rest, S, cN⟩ := G.ex
   obtain ⟨hx, Rb, da, sk, g2, isk, b1, m⟩ := C
   obtain ⟨l, H⟩ := G.here; have bl := G.long
@@ -216,7 +216,7 @@ theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat}
     · contradiction
     · exact swap_err q
 theorem chosen_rmdir {p : Path} (B : Base n D V (.rmdir p)) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V (.rmdir p) i b t mine) (C : Closing x n D V (.rmdir p) i t b mine) (en : i + 1 = (Op.rmdir p).path.length) (k18 : nb b 18 = 1)
-    {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) : ∃ x' k' w, Agrees x' n D V (.rmdir p) w ∧ rounds Change.m D data k' x' = some (.ok r) := by
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V (.rmdir p) w ∧ Run k' x' := by
   obtain ⟨N, list, marks, rest, S, cN⟩ := G.ex
   obtain ⟨hx, Rb, da, sk, g2, isk, b1, m⟩ := C
   obtain ⟨l, H⟩ := G.here; have bl := G.long
@@ -262,7 +262,7 @@ theorem chosen_rmdir {p : Path} (B : Base n D V (.rmdir p)) {i t : Nat} {b : Buf
   · cases q
   · rw [List.any_eq_true]; rintro ⟨r, r1, r2⟩; exact o2 r r1 (by simpa [Keeps] using r2)
 theorem chosen_last (B : Base n D V op) (fine : op.path.all fineB = true) (ofine : ∀ p q, op = .rename p q → fineB (q.getLastD []) = true) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (en : i + 1 = op.path.length)
-    {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) : ∃ x' k' w, Agrees x' n D V op w ∧ rounds Change.m D data k' x' = some (.ok r) := by
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
   have C := closing B fine G en h'
   have b1 := C.once
   by_cases k0 : nb b 18 = 0

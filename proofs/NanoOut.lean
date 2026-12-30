@@ -32,9 +32,9 @@ structure Outs (V : Vol) (b : Buf) (N : Nat → Nat) (l : Nat) : Prop where
 attribute [local irreducible] Change.copy Change.cells Change.words Change.byts Change.tAB Change.bat Change.g
 /-- **The next round begins with the numbers of this buffer**, the same names and table, and the sectors that were asked for -/
 theorem out_next (tp : V.top ≤ 65536) (per : V.per ≤ 128) {N : Nat → Nat} {names : List UInt8} {list : List Nat} {marks tab rest : List UInt8} (S : St x N names list marks tab rest) (hx : x.length < 2 ^ 21) (nl : names.length ≤ 4096)
-    {b : Buf} {l : UInt64} (O : Outs V b N l.toNat) (h : Change.m x = Change.out x l b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    St (bytesOf (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ++ (readsOf V b l.toNat).flatMap D) (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ((readsOf V b l.toNat).flatMap D) ∧ readsOf V b l.toNat ≠ [] ∧
-    rounds Change.m D data k (bytesOf (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ++ (readsOf V b l.toNat).flatMap D) = some r := by
+    {b : Buf} {l : UInt64} (O : Outs V b N l.toNat) (h : Change.m x = Change.out x l b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    St (bytesOf (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ++ (readsOf V b l.toNat).flatMap D) (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ((readsOf V b l.toNat).flatMap D) ∧
+    Run k (bytesOf (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ++ (readsOf V b l.toNat).flatMap D) := by
   have hx' : x.length < 2 ^ 42 := by omega
   obtain ⟨_, pb, _, pt, _⟩ := S.places hx'; have len := S.length; have tl := S.tabled; have few := O.few
   have g9 : (bget b 9).toNat = V.top := O.top
@@ -73,6 +73,6 @@ theorem out_next (tp : V.top ≤ 65536) (per : V.per ≤ 128) {N : Nat → Nat} 
       rw [e64, e64l, Nat.add_sub_cancel_left] at this; unfold listOf; rw [List.flatMap_map]
       rw [flatMap_same (fun a => List.range' (first V (low31 (nb b a % 2 ^ 32))) V.per) (fun a => List.range' (first V (low31 (nb b a))) V.per) _ fun a _ => by unfold low31; rw [show nb b a % 2 ^ 32 % 2 ^ 31 = nb b a % 2 ^ 31 by omega]]
       exact this
-  have G := goes_on_with (by omega) h key h'
-  exact ⟨T, G.1, G.2⟩
+  have G := Runs.more (Run := Run) (by omega) h key h'
+  exact ⟨T, G⟩
 end Files

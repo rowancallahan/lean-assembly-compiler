@@ -40,16 +40,11 @@ def oneth (n : Nat) (op : Op) (i : Nat) : Nat := if i = 0 then 1 else zeroth n o
 theorem names_low {op : Op} (h : Sent n op) : op.names.length ≤ 2816 := by have := h.length; have := h.few; split at * <;> omega
 theorem range_first (f : Nat → Nat) : (List.range 64).flatMap (fun i => num 4 (f i)) = num 4 (f 0) ++ (List.range' 1 63).flatMap fun i => num 4 (f i) := by
   rw [List.range_eq_range', List.range'_succ, List.flatMap_cons]
-/-- a refusal is no orders -/
-theorem stop_not {m : List UInt8 → List UInt8} {x data : List UInt8} {k : Nat} {r : UInt64} {os : List Order} (h : m x = Change.stop r) (hr : 1 ≤ r.toNat ∧ r.toNat ≤ 6) : rounds m D data (k + 1) x ≠ some (.ok os) := by
-  rw [tells_stop (q := r.toNat - 1) h (by omega) (by omega)]; intro e
-  have : r.toNat - 1 = 0 ∨ r.toNat - 1 = 1 ∨ r.toNat - 1 = 2 ∨ r.toNat - 1 = 3 ∨ r.toNat - 1 = 4 ∨ r.toNat - 1 = 5 := by omega
-  rcases this with q | q | q | q | q | q <;> rw [q] at e <;> cases e
 theorem bytesOf_first (N : Nat → Nat) (names : List UInt8) : bytesOf N names [] [] [] = num 4 (N 0) ++ ((List.range' 1 63).flatMap (fun i => num 4 (N i)) ++ names) := by
   unfold bytesOf; rw [range_first]; simp
 /-- round 0: the first sector is asked for -/
-theorem round_zero {op : Op} (h : Sent n op) {data : List UInt8} {k : Nat} {r} (h' : rounds Change.m D data (k + 1) (begin' n op) = some (.ok r)) :
-    (op.code = 0 → op.data.length ≤ most) ∧ St (bytesOf (oneth n op) op.names [] [] [] ++ D 0) (oneth n op) op.names [] [] [] (D 0) ∧ rounds Change.m D data k (bytesOf (oneth n op) op.names [] [] [] ++ D 0) = some (.ok r) := by
+theorem round_zero {op : Op} (h : Sent n op) {data : List UInt8} {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) (begin' n op)) :
+    (op.code = 0 → op.data.length ≤ most) ∧ St (bytesOf (oneth n op) op.names [] [] [] ++ D 0) (oneth n op) op.names [] [] [] (D 0) ∧ Run k (bytesOf (oneth n op) op.names [] [] [] ++ D 0) := by
   have S := begin_st (n := n) h; have nl := names_low h; have hx := S.length; simp only [List.length_nil] at hx
   have hx' : (begin' n op).length < 2 ^ 42 := by omega
   have g0 : (Change.g (begin' n op) 0).toNat = 0 := S.nr hx' (i := 0) (by decide)
@@ -74,10 +69,10 @@ theorem round_zero {op : Op} (h : Sent n op) {data : List UInt8} {k : Nat} {r} (
   have rest : (List.range' 1 63).flatMap (fun i => num 4 (zeroth n op i)) = (List.range' 1 63).flatMap fun i => num 4 (oneth n op i) := flatMap_same _ _ _ fun i m => by
     rw [List.mem_range'_1] at m; unfold oneth; rw [if_neg (by omega)]
   rw [rest] at M
-  have G := goes_on_with (st := bytesOf (oneth n op) op.names [] [] []) (l := [0]) (D := D) (data := data) (by rw [lo]; omega) M (by
+  have G := Runs.more (Run := Run) (st := bytesOf (oneth n op) op.names [] [] []) (l := [0]) (D := D) (data := data) (by rw [lo]; omega) M (by
     have := Wants'.one (D := D) (data := data) (o := num 4 (bytesOf (oneth n op) op.names [] [] []).length ++ bytesOf (oneth n op) op.names [] [] []) (s := 0) (by decide)
     rw [lo, bytesOf_first] at this ⊢; rw [List.nil_append, List.append_assoc]; exact this) h'
-  have := G.2; rw [List.flatMap_singleton] at this; exact this
+  have := G; rw [List.flatMap_singleton] at this; exact this
 /-! ## Buffers -/
 theorem nb_set (b : Buf) (i v : UInt64) (j : Nat) (h : i.toNat < b.length) : nb (bset b i v) j = if j = i.toNat then v.toNat else nb b j := by
   unfold bset nb; rw [List.getD_eq_getElem?_getD]; by_cases q : j = i.toNat
@@ -105,9 +100,9 @@ structure Checked (n : Nat) (D : Disk) (V : Vol) : Prop where
   mirror : le (D 0) 40 4 = 0
 theorem le1 (b : List UInt8) (i : Nat) : le b i 1 = (b.getD i 0).toNat := by simp [le]
 attribute [local irreducible] Change.copy Change.cells Change.rds Change.nums bset
-theorem round_one (hD : Full D) {op : Op} (h : Sent n op) {data : List UInt8} {k : Nat} {r} (h' : rounds Change.m D data (k + 1) (bytesOf (oneth n op) op.names [] [] [] ++ D 0) = some (.ok r)) :
+theorem round_one (hD : Full D) {op : Op} (h : Sent n op) {data : List UInt8} {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) (bytesOf (oneth n op) op.names [] [] [] ++ D 0)) :
     ∃ V, Checked n D V ∧ St (bytesOf (second n D V op) op.names [] [] ((List.range' V.table ((V.top + 127) / 128)).flatMap D) ++ []) (second n D V op) op.names [] [] ((List.range' V.table ((V.top + 127) / 128)).flatMap D) [] ∧
-      rounds Change.m D data k (bytesOf (second n D V op) op.names [] [] ((List.range' V.table ((V.top + 127) / 128)).flatMap D) ++ []) = some (.ok r) := by
+      Run k (bytesOf (second n D V op) op.names [] [] ((List.range' V.table ((V.top + 127) / 128)).flatMap D) ++ []) := by
   have S0 := begin_st (n := n) h
   have S : St (bytesOf (oneth n op) op.names [] [] [] ++ D 0) (oneth n op) op.names [] [] [] (D 0) := ⟨rfl, fun i hi => by unfold oneth; split; decide; exact S0.low i hi, S0.named, rfl, by simp, rfl, rfl⟩
   generalize hxe : bytesOf (oneth n op) op.names [] [] [] ++ D 0 = x at S h'
@@ -199,8 +194,8 @@ theorem round_one (hD : Full D) {op : Op} (h : Sent n op) {data : List UInt8} {k
     ⟨rfl, low2, S.named, rfl, by simp, rfl, by rw [bl'.1]; rfl⟩
   refine ⟨V, ck, S2, ?_⟩
   have lo : (bytesOf (second n D V op) op.names [] [] []).length = 256 + op.names.length := by unfold bytesOf; simp only [List.length_append, nums_length, List.flatMap_nil, List.length_nil]; omega
-  have G := goes_on_with (st := bytesOf (second n D V op) op.names [] [] []) (l := List.range' V.table ((V.top + 127) / 128)) (D := D) (data := data) (by rw [lo]; omega) M2 (by
+  have G := Runs.more (Run := Run) (st := bytesOf (second n D V op) op.names [] [] []) (l := List.range' V.table ((V.top + 127) / 128)) (D := D) (data := data) (by rw [lo]; omega) M2 (by
     have := rds_says (D := D) (data := data) 512 t ((e + 127) / 128) (num 4 (bytesOf (second n D V op) op.names [] [] []).length ++ bytesOf (second n D V op) op.names [] [] []) (by rw [zn]; omega) (by rw [zn, q14]; omega)
     rw [zn, q14, ← vt, lo] at this; rw [lo]; simpa [bytesOf, List.append_assoc] using this) h'
-  have := G.2; unfold bytesOf at this ⊢; simpa [List.append_assoc] using this
+  have := G; unfold bytesOf at this ⊢; simpa [List.append_assoc] using this
 end Files

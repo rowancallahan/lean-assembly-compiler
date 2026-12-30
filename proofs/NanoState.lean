@@ -127,7 +127,8 @@ theorem rds_says (n : Nat) : ∀ (s k : UInt64) (o : List UInt8), k.toNat ≤ n 
       · have s1 : (s + 1).toNat = s.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
         have := ih (s + 1) (k - 1) (Change.rcd o 1 s 0) (by omega) (by omega); rw [s1, k1] at this; exact this
 /-- **One round that goes on**: what comes in at the next one -/
-theorem goes_on_with {m : List UInt8 → List UInt8} {st : List UInt8} {l : List Nat} (hs : st.length < 2 ^ 32) {o : List UInt8} (h : m x = o) (w : Wants' D data (num 4 st.length ++ st) o l) {k : Nat} {r} (h' : rounds m D data (k + 1) x = some r) : l ≠ [] ∧ rounds m D data k (st ++ l.flatMap D) = some r := by
+theorem more_obeys {m : List UInt8 → List UInt8} {st : List UInt8} {l : List Nat} (hs : st.length < 2 ^ 32) {o : List UInt8} (h : m x = o) (w : Wants' D data (num 4 st.length ++ st) o l) :
+    le (m x) 0 4 = st.length ∧ ((m x).drop 4).take st.length = st ∧ obey D data (m x).length ((m x).drop (4 + st.length)) = some (l, [], none) := by
   obtain ⟨q, rfl, a, b⟩ := w
   have l0 : le (m x) 0 4 = st.length := by rw [h, List.append_assoc]; have := num_le (n := 4) st.length hs [] (st ++ q) rfl; simpa using this
   have dr : (m x).drop (4 + st.length) = q := by rw [h]; exact List.drop_left' (by rw [List.length_append, num_len])
@@ -136,10 +137,14 @@ theorem goes_on_with {m : List UInt8 → List UInt8} {st : List UInt8} {l : List
     have := a (m x).length [] (by rw [h]; simp only [List.length_append]; omega); rw [List.append_nil] at this; rw [this]
     have e : ∀ n, obey D data n [] = some ([], [], none) := fun n => by cases n <;> rfl
     rw [e]; simp
-  unfold rounds at h'; dsimp only at h'; rw [l0, dr, ob, tk] at h'
-  cases l with
-  | nil => cases h'
-  | cons s l => exact ⟨by simp, h'⟩
+  rw [dr]; exact ⟨l0, tk, ob⟩
+/-- **What is asked of a way to run the program**: `Run k x`, with at most `k` rounds from the input `x` on, has to do with rounds, refusals and questions as whoever runs it. All that follows is for each such way; proofs/NanoRight.lean has two -/
+class Runs (D : outParam Disk) (data : outParam (List UInt8)) (Run : Nat → List UInt8 → Prop) : Prop where
+  zero : ∀ x, ¬ Run 0 x
+  refused : ∀ {x r k}, Change.m x = Change.stop r → 1 ≤ r.toNat ∧ r.toNat ≤ 6 → ¬ Run (k + 1) x
+  more : ∀ {x st l o k}, st.length < 2 ^ 32 → Change.m x = o → Wants' D data (num 4 st.length ++ st) o l → Run (k + 1) x → Run k (st ++ l.flatMap D)
+theorem stop_not {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} {r : UInt64} (h : Change.m x = Change.stop r) (hr : 1 ≤ r.toNat ∧ r.toNat ≤ 6) : ¬ Run (k + 1) x := Runs.refused h hr
+theorem run_zero {Run : Nat → List UInt8 → Prop} [Runs D data Run] {P : Prop} (h : Run 0 x) : P := absurd h (Runs.zero x)
 /-! ## `out` -/
 theorem cells_eq (b : Buf) (n : Nat) (i : UInt64) (o : List UInt8) : Change.cells n i b o = o ++ (List.range n).flatMap fun j => num 4 (bget b (i + .ofNat j)).toNat :=
   loop (f := fun n i o => Change.cells n i b o) (h := fun i => num 4 (bget b i).toNat) (fun _ _ => rfl) (fun n i o => by simp only [Change.cells]; rw [w4_num]) n i o

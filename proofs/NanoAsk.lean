@@ -7,8 +7,8 @@ variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List 
 attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.fine Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
 /-- `ask`: the next round is the last one, and it has the four sectors -/
 theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
-    {b : Buf} (bl : b.length = 64 + V.top) (cb : Const' n D V op (nb b)) (Sb : Small b) (h : Change.m x = Change.ask x b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x' N' marks', St x' N' op.names [] marks' (tabOf D V) ([N' 19, N' 34, N' 41, N' 54].flatMap D) ∧ N' 0 = 5 ∧ (∀ j < 64, j ≠ 0 → j ≠ 15 → N' j = nb b j) ∧ Const' n D V op N' ∧ x'.length < 2 ^ 21 ∧ rounds Change.m D data k x' = some r := by
+    {b : Buf} (bl : b.length = 64 + V.top) (cb : Const' n D V op (nb b)) (Sb : Small b) (h : Change.m x = Change.ask x b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    ∃ x' N' marks', St x' N' op.names [] marks' (tabOf D V) ([N' 19, N' 34, N' 41, N' 54].flatMap D) ∧ N' 0 = 5 ∧ (∀ j < 64, j ≠ 0 → j ≠ 15 → N' j = nb b j) ∧ Const' n D V op N' ∧ x'.length < 2 ^ 21 ∧ Run k x' := by
   have tp := B.checked.top; have per := B.per
   unfold Change.ask at h
   generalize hf : bset (bset b 0 5) 15 0 = f at h
@@ -25,7 +25,7 @@ theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks r
     · rw [s47, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
     · rw [fk 19 (by decide) (by decide), fk 34 (by decide) (by decide), fk 41 (by decide) (by decide), fk 54 (by decide) (by decide)]
       exact ⟨Sb.all _ (by decide), Sb.all _ (by decide), Sb.all _ (by decide), Sb.all _ (by decide)⟩
-  obtain ⟨S', _, R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
+  obtain ⟨S', R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
   have o : ∀ j < 64, j ≠ 0 → j ≠ 15 → ofBuf f j = nb b j := fun j h h1 h2 => by unfold ofBuf; rw [fk j h1 h2]; exact Nat.mod_eq_of_lt (Sb.all j h)
   have ro : readsOf V f (UInt64.toNat 0) = [ofBuf f 19, ofBuf f 34, ofBuf f 41, ofBuf f 54] := by
     unfold readsOf; rw [if_pos f0, o 19 (by decide) (by decide) (by decide), o 34 (by decide) (by decide) (by decide), o 41 (by decide) (by decide) (by decide), o 54 (by decide) (by decide) (by decide), fk 19 (by decide) (by decide), fk 34 (by decide) (by decide), fk 41 (by decide) (by decide), fk 54 (by decide) (by decide)]

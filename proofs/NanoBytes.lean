@@ -107,7 +107,7 @@ theorem Says.trans {o o' o'' os os'} (a : Says D data o o' os) (b : Says D data 
 theorem Says.write {o : List UInt8} {s : Nat} {b : List UInt8} (hs : s < 2 ^ 32) (h : b.length = 512) : Says D data o (o ++ (four s 0 0 2 ++ b)) [.write s b] := ⟨_, rfl, tells_write hs h, by simp only [List.length_append, four_len]; simp; omega⟩
 theorem Says.flush (o : List UInt8) : Says D data o (Change.rcd o 4 0 0) [.flush] := ⟨_, by rw [rcd_num]; rfl, tells_flush, by decide⟩
 /-- An answer of the last round: no state, records, and the end. -/
-theorem tells_fin {m : List UInt8 → List UInt8} {x r : List UInt8} {os : List Order} {k : Nat} (h : m x = num 4 0 ++ r ++ four 0 0 0 5) (t : Tells D data r os) (z : os.length ≤ r.length) : rounds m D data (k + 1) x = some (.ok os) := by
+theorem fin_obeys {m : List UInt8 → List UInt8} {x r : List UInt8} {os : List Order} (h : m x = num 4 0 ++ r ++ four 0 0 0 5) (t : Tells D data r os) (z : os.length ≤ r.length) : le (m x) 0 4 = 0 ∧ obey D data (m x).length ((m x).drop 4) = some ([], os, some 0) := by
   have l0 : le (m x) 0 4 = 0 := by rw [h]; have := num_le (n := 4) 0 (by decide) [] (r ++ four 0 0 0 5) rfl; simpa using this
   have dr : (m x).drop 4 = r ++ four 0 0 0 5 := by rw [h, List.append_assoc]; exact List.drop_left' rfl
   have ln : (m x).length = 4 + r.length + 16 := by rw [h]; simp only [List.length_append, four_len, num_len]
@@ -123,7 +123,9 @@ theorem tells_fin {m : List UInt8 → List UInt8} {x r : List UInt8} {os : List 
       | cons y ys => rw [obey, ← e, rc]; · rfl
                      · simp
     rw [this]; simp
-  unfold rounds; dsimp only; rw [l0, Nat.add_zero, dr, e]
+  rw [dr]; exact ⟨l0, e⟩
+theorem tells_fin {m : List UInt8 → List UInt8} {x r : List UInt8} {os : List Order} {k : Nat} (h : m x = num 4 0 ++ r ++ four 0 0 0 5) (t : Tells D data r os) (z : os.length ≤ r.length) : rounds m D data (k + 1) x = some (.ok os) := by
+  obtain ⟨l0, e⟩ := fin_obeys h t z; unfold rounds; dsimp only; rw [l0, Nat.add_zero, e]
 theorem Says.fin {m : List UInt8 → List UInt8} {x o : List UInt8} {os : List Order} {k : Nat} (h : m x = Change.fin o) (t : Says D data (Change.w4 [] 0) o os) : rounds m D data (k + 1) x = some (.ok os) := by
   obtain ⟨r, rfl, a, b⟩ := t; exact tells_fin (by rw [h]; unfold Change.fin; rw [rcd_num, w4_num]; simp [four]) a b
 end Files

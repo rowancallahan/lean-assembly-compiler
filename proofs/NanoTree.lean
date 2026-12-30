@@ -80,8 +80,8 @@ theorem div_per (B : Base n D V op) : 512 / V.per ≠ 0 ∧ 512 / V.per * V.per 
 attribute [local irreducible] Change.look Change.plan Change.load Change.out Change.fine Change.tAB Change.seen
 /-- **What `tree` does**: it asks for more clusters, or the disk is sound and the path begins -/
 theorem tree_next (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
-    {b : Buf} {L o Z Q} (W : Walk D V b L o [] Z Q) (w : waits o = []) (bl : b.length = 64 + V.top) (cb : Const n D V op (nb b)) (h : Change.m x = Change.tree x (Change.tAB x) b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
-    (∃ x', Trees x' n D V op ∧ rounds Change.m D data k x' = some (.ok r)) ∨
+    {b : Buf} {L o Z Q} (W : Walk D V b L o [] Z Q) (w : waits o = []) (bl : b.length = 64 + V.top) (cb : Const n D V op (nb b)) (h : Change.m x = Change.tree x (Change.tAB x) b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
+    (∃ x', Trees x' n D V op ∧ Run k x') ∨
     (sound n D V = true ∧ op.path ≠ [] ∧ Change.fine 256 x 256 (Change.bat x) ≠ 0 ∧ ∃ d : Buf, d.length = 64 + V.top ∧ Const n D V op (nb d) ∧ Change.m x = Change.look x (Change.tAB x) 0 (Change.g x 10) d) := by
   have hx' : x.length < 2 ^ 42 := by omega
   have Vw := B.view S hx cN; have tp := B.checked.top; have per := B.per
@@ -154,7 +154,7 @@ theorem tree_next (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks
         obtain ⟨g1, g2⟩ := good _ m; have en := B.fits.end' _ g2; have rn := B.sent.range; have q := g2.2
         exact ⟨g1, g2.1, by omega, by omega⟩
       · rw [k15 0 (by decide), d0] at h5; cases h5
-    obtain ⟨S', _, R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
+    obtain ⟨S', R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
     have lo : listOf V (bset d 15 l) l.toNat = todo := by
       unfold listOf; rw [ll]; apply List.ext_getElem (by simp); intro j a1 a2
       simp only [List.getElem_map, List.getElem_range', Nat.one_mul]; rw [item j a2, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem a2]
