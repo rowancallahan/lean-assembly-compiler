@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Calls86
+import Shelf
 import Ready
 /-! # The whole: Kraken's x86-64 with the bytes of the base and of the programs, and the firmware behind the gate -/
 namespace Bytes
 set_option autoImplicit false
-open Proven.Top X86K Code Asm Base
+open Proven.Top X86K Code Asm Base Shelf
 /-- the processor with its memory; the screen; the screen as it was at each wait for a key, the newest first -/
 structure Real where
   cpu : X86KState
@@ -204,100 +205,28 @@ theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R
       · exact ih k (by omega) (N + 1) r1 r' (by omega) ⟨w', q1, al⟩ g st'
     · rw [D] at h1; exact from_rest nc n _ r' _ h1 h2 V st
 /-- **the texts `src k` mean our functions**: what a program gives, if it gives anything, is what our Lean function says. For each program this is the theorem `gives` that code/x86.sh makes from nano's proof of its text. With a `'` is the theorem `answers`: when it does not give up -/
-structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop where
-  step : ∀ x l, semOf (src 0) (comp 0) x = some l → l = Step.m x
-  cat : ∀ x l, semOf (src 1) (comp 1) x = some l → l = Tool.cat.m x
-  echo : ∀ x l, semOf (src 2) (comp 2) x = some l → l = Tool.echo.m x
-  grep : ∀ x l, semOf (src 3) (comp 3) x = some l → l = Tool.grep.m x
-  head : ∀ x l, semOf (src 4) (comp 4) x = some l → l = Tool.head.m x
-  sort : ∀ x l, semOf (src 5) (comp 5) x = some l → l = Tool.sort.m x
-  wc : ∀ x l, semOf (src 6) (comp 6) x = some l → l = Tool.wc.m x
-  tail : ∀ x l, semOf (src 7) (comp 7) x = some l → l = Tool.tail.m x
-  fat : ∀ x l, semOf (src 8) (comp 8) x = some l → l = Fat.m x
-  pixels : ∀ x l, semOf (src 9) (comp 9) x = some l → l = Pixels.m x
-  dir : ∀ x l, semOf (src 10) (comp 10) x = some l → l = Dir.m x
-  path : ∀ x l, semOf (src 11) (comp 11) x = some l → l = Path.m x
-  list : ∀ x l, semOf (src 12) (comp 12) x = some l → l = Entries.m x
-  once : ∀ x l, semOf (src 13) (comp 13) x = some l → l = Once.m x
-  tree : ∀ x l, semOf (src 14) (comp 14) x = some l → l = Tree.m x
-  drive : ∀ x l, semOf (src 15) (comp 15) x = some l → l = Drive.m x
-  swap : ∀ x l, semOf (src 16) (comp 16) x = some l → l = Swap.m x
-  hex : ∀ x l, semOf (src 17) (comp 17) x = some l → l = Tool.hex.m x
-  sha256sum : ∀ x l, semOf (src 18) (comp 18) x = some l → l = Tool.sha256sum.m x
-  strings : ∀ x l, semOf (src 19) (comp 19) x = some l → l = Tool.strings.m x
-  cmp : ∀ x l, semOf (src 20) (comp 20) x = some l → l = Tool.cmp.m x
-  du : ∀ x l, semOf (src 21) (comp 21) x = some l → l = Tool.du.m x
-  help : ∀ x l, semOf (src 22) (comp 22) x = some l → l = Tool.help.m x
-  cat' : Answers (src 1) (comp 1) Tool.cat.m
-  echo' : Answers (src 2) (comp 2) Tool.echo.m
-  grep' : Answers (src 3) (comp 3) Tool.grep.m
-  head' : Answers (src 4) (comp 4) Tool.head.m
-  wc' : Answers (src 6) (comp 6) Tool.wc.m
-  tail' : Answers (src 7) (comp 7) Tool.tail.m
-  hex' : Answers (src 17) (comp 17) Tool.hex.m
-  sha256sum' : Answers (src 18) (comp 18) Tool.sha256sum.m
-  strings' : Answers (src 19) (comp 19) Tool.strings.m
-  cmp' : Answers (src 20) (comp 20) Tool.cmp.m
-  du' : Answers (src 21) (comp 21) Tool.du.m
-  help' : Answers (src 22) (comp 22) Tool.help.m
-  sort' : AnswersFew (src 5) (comp 5) Tool.sort.m
-  step' : Answers (src 0) (comp 0) Step.m
-  pixels' : Answers (src 9) (comp 9) Pixels.m
-  fat' : AnswersIf (src 8) (comp 8) fun _ => True
-  dir' : AnswersIf (src 10) (comp 10) fun _ => True
-  path' : AnswersIf (src 11) (comp 11) fun x => x.length ≤ 2 ^ 17
-  once' : AnswersIf (src 13) (comp 13) fun _ => True
-  drive' : AnswersIf (src 15) (comp 15) fun _ => True
-  swap' : AnswersIf (src 16) (comp 16) fun _ => True
-  list' : AnswersIf (src 12) (comp 12) fun _ => True
-  tree' : AnswersIf (src 14) (comp 14) fun x => (rd x 3 * 65536 + rd x 4 * 256 + rd x 5).toNat ≤ 500000
+def Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop :=
+  ∀ k, (h : k < shelf.length) → (∀ x l, semOf (src k) (comp k) x = some l → l = shelf[k].m x) ∧ AnswersIf (src k) (comp k) shelf[k].ok
 theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
   have e : ∀ k < 23, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
+  have g : ∀ k, (h : k < shelf.length) → ∀ x l, (outside F P).program k x = some l → l = shelf[k].m x := fun k h x l q => (M k h).1 x l (by rw [← e k h]; exact q)
+  have a : ∀ k, (h : k < shelf.length) → ∀ x : List UInt8, x.length ≤ 1048576 → shelf[k].ok x → (outside F P).program k x ≠ none := fun k h x hx o => by rw [e k h]; exact (M k h).2 (hP.made k h) x hx o
+  have w : ∀ {k}, k < 23 → k < shelf.length := fun h => h
   refine ⟨fun x hx => by
-      rw [e 15 (by decide)]; cases h : semOf (src 15) (comp 15) x with
-      | none => exact absurd h (M.drive' (hP.made 15 (by decide)) x hx trivial)
-      | some l => rw [M.drive x l h], fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
-    fun x l h => M.path x l (by rw [← e 11 (by decide)]; exact h), fun x l h => M.list x l (by rw [← e 12 (by decide)]; exact h), fun x l h => M.once x l (by rw [← e 13 (by decide)]; exact h), fun x l h => M.tree x l (by rw [← e 14 (by decide)]; exact h), fun x l h => M.swap x l (by rw [← e 16 (by decide)]; exact h),
-    fun x hx ho => by rw [e 0 (by decide)]; exact M.step' (hP.made 0 (by decide)) x hx ho, fun x hx ho => by rw [e 9 (by decide)]; exact M.pixels' (hP.made 9 (by decide)) x hx ho, fun x hx => by rw [e 16 (by decide)]; exact M.swap' (hP.made 16 (by decide)) x hx trivial,
-    fun x hx => by rw [e 8 (by decide)]; exact M.fat' (hP.made 8 (by decide)) x hx trivial, fun x hx => by rw [e 10 (by decide)]; exact M.dir' (hP.made 10 (by decide)) x hx trivial, fun x hx => by rw [e 11 (by decide)]; exact M.path' (hP.made 11 (by decide)) x (Nat.le_trans hx (by decide)) hx, fun x hx => by rw [e 13 (by decide)]; exact M.once' (hP.made 13 (by decide)) x hx trivial,
-    fun x hx => by rw [e 12 (by decide)]; exact M.list' (hP.made 12 (by decide)) x hx trivial, fun x hx hr => by rw [e 14 (by decide)]; exact M.tree' (hP.made 14 (by decide)) x hx hr, fun k x k1 k7 hx => ?_⟩
+      cases h : (outside F P).program 15 x with
+      | none => exact absurd h (a 15 (w (by decide)) x hx trivial)
+      | some l => rw [g 15 (w (by decide)) x l h]; rfl, fun k x l h => ?_, g 0 (w (by decide)), g 8 (w (by decide)), g 9 (w (by decide)), g 10 (w (by decide)), g 11 (w (by decide)), g 12 (w (by decide)), g 13 (w (by decide)), g 14 (w (by decide)), g 16 (w (by decide)),
+    a 0 (w (by decide)), a 9 (w (by decide)), fun x hx => a 16 (w (by decide)) x hx trivial, fun x hx => a 8 (w (by decide)) x hx trivial, fun x hx => a 10 (w (by decide)) x hx trivial, fun x hx => a 11 (w (by decide)) x (Nat.le_trans hx (by decide)) hx,
+    fun x hx => a 13 (w (by decide)) x hx trivial, fun x hx => a 12 (w (by decide)) x hx trivial, a 14 (w (by decide)), fun k x k1 k13 hx => ?_⟩
   · by_cases hk : k < 23
     · exact semOf_short (hP.made k hk) (by rw [← e k hk]; exact h)
     · rw [show (outside F P).program k x = none from hP.none k (by omega) x] at h; cases h
-  · have n1 := UInt8.le_iff_toNat_le.1 k1; have n7 := UInt8.le_iff_toNat_le.1 k7; simp only [UInt8.reduceToNat] at n1 n7
-    have h9 : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by simp only [← UInt8.toNat_inj, UInt8.reduceToNat]; omega
-    have hp : Step.place k < 23 := by rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-    rw [e _ hp]; cases h : semOf (src (Step.place k)) (comp (Step.place k)) x with
+  · obtain ⟨hp, t1, t2⟩ := tools k k1 k13
+    cases h : (outside F P).program (Step.place k) x with
     | none =>
-      rintro ⟨h1, h2⟩; rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · have h1 : (Tool.cat.m x).length - 1 ≤ 900000 := h1; exact M.cat' (hP.made 1 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.echo.m x).length - 0 ≤ 900000 := h1; exact M.echo' (hP.made 2 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.grep.m x).length - 1 ≤ 900000 := h1; exact M.grep' (hP.made 3 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.head.m x).length - 1 ≤ 900000 := h1; exact M.head' (hP.made 4 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.sort.m x).length - 1 ≤ 900000 := h1; exact M.sort' (hP.made 5 (by decide)) x hx (by omega) (by simpa using h2) h
-      · have h1 : (Tool.wc.m x).length - 1 ≤ 900000 := h1; exact M.wc' (hP.made 6 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.tail.m x).length - 1 ≤ 900000 := h1; exact M.tail' (hP.made 7 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.hex.m x).length - 1 ≤ 900000 := h1; exact M.hex' (hP.made 17 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.sha256sum.m x).length - 1 ≤ 900000 := h1; exact M.sha256sum' (hP.made 18 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.strings.m x).length - 1 ≤ 900000 := h1; exact M.strings' (hP.made 19 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.cmp.m x).length - 1 ≤ 900000 := h1; exact M.cmp' (hP.made 20 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.du.m x).length - 1 ≤ 900000 := h1; exact M.du' (hP.made 21 (by decide)) x hx (by omega) h
-      · have h1 : (Tool.help.m x).length - 1 ≤ 900000 := h1; exact M.help' (hP.made 22 (by decide)) x hx (by omega) h
-    | some l =>
-      rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact M.cat x l h
-      · exact M.echo x l h
-      · exact M.grep x l h
-      · exact M.head x l h
-      · exact M.sort x l h
-      · exact M.wc x l h
-      · exact M.tail x l h
-      · exact M.hex x l h
-      · exact M.sha256sum x l h
-      · exact M.strings x l h
-      · exact M.cmp x l h
-      · exact M.du x l h
-      · exact M.help x l h
+      rintro ⟨h1, h2⟩; refine a _ hp x hx (t2 x (by split at h1 <;> omega) fun hk => ?_) h
+      exact Nat.le_of_not_lt fun q => h2 ⟨hk, q⟩
+    | some l => rw [← t1]; exact g _ hp x l h
 /-- **how the machine is when the base begins**: assumed of start/entry.S, but for what lies in the image (code/Image.lean). `F` is the firmware, `font` with its two sizes in front -/
 structure Begin (F : Firm) (P : Progs) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (font : List UInt8) (s : X86KState) : Prop where
   room : Room s

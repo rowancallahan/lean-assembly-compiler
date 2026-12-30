@@ -21,9 +21,9 @@ theorem parse_eq (tools old : List (List UInt8)) (l : List UInt8) (ht : ∀ a �
   have okO : ∀ a ∈ old, NameOk a := fun a ha => ⟨by rintro rfl; exact absurd (ho _ ha) (by decide), fun b hb => (name_all (ho a ha) b hb).1⟩
   have okT : ∀ a ∈ tools, NameOk a := fun a ha => (ht a ha).name
   have R1 := ends_eq tools (len' x) x 0 _ okT R0 lt
-  rw [Parse.m, Shell.read]; unfold Shell.deep
+  rw [Parse.m, Shell.read]
+  unfold Shell.deep Parse.tape Parse.all
   generalize (4000 : Nat) = fuel
-  unfold Parse.tape
   generalize hv : ends (len' x) x 0 = v at R1 ⊢
   have R2 := ends_eq old (len' x) x v _ okO R1 lo
   generalize ends (len' x) x v = s at R2 ⊢

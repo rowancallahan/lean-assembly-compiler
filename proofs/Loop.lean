@@ -13,9 +13,36 @@ def big4 (l : List UInt8) : Nat := (l.getD 0 0).toNat * 16777216 + (l.getD 1 0).
 def kind (o : List UInt8) : UInt8 := o.getD 0 0
 def payload (o : List UInt8) : List UInt8 := (o.drop 5).take (big4 (o.drop 1))
 def state (o : List UInt8) : List UInt8 := (o.drop 5).drop (big4 (o.drop 1))
+/-- how a tool is given its things: files, its words with a file or what comes through `|`, or its words alone as `echo` has them -/
+inductive Way where | files | input | plain deriving DecidableEq
+/-- **one tool: its program, what the specification says of it, and the theorem that the first gives the second** -/
+structure Item where
+  way : Way
+  m : List UInt8 → List UInt8
+  spec : Tool
+  right : match way with
+    | .files => ∀ files, Fine [] files [] → m (block [] files []) = (spec [] files []).1 :: (spec [] files []).2
+    | .input => ∀ args inp, Fine args [] inp → m (block args [] inp) = (spec args [] inp).1 :: (spec args [] inp).2
+    | .plain => ∀ args : List Text, (∀ w ∈ args, 0 ∉ w) → (words args).length < 2 ^ 32 → (0, m (words args)) = spec args [] []
+/-- **the tools, one line for each, in the order of `names`** -/
+def table : List Item := [
+  ⟨.files, Tool.cat.m, Tool.cat.spec, Tool.cat.cat_correct⟩,
+  ⟨.plain, Tool.echo.m, fun args _ _ => (0, Tool.echo.join args ++ [10]), fun args h l => congrArg (Prod.mk 0) (Tool.echo.echo_join args h (by unfold words at l; omega))⟩,
+  ⟨.input, Tool.grep.m, Tool.grep.spec, fun a i h => Tool.grep.grep_correct a [] i rfl h⟩,
+  ⟨.input, Tool.head.m, Tool.head.spec, fun a i h => Tool.head.head_correct a [] i rfl h⟩,
+  ⟨.input, Tool.sort.m, Tool.sort.spec, fun a i h => Tool.sort.sort_correct a [] i rfl h⟩,
+  ⟨.input, Tool.wc.m, Tool.wc.spec, fun a i h => Tool.wc.wc_correct a [] i rfl h⟩,
+  ⟨.input, Tool.tail.m, Tool.tail.spec, fun a i h => Tool.tail.tail_correct a [] i rfl h⟩,
+  ⟨.input, Tool.hex.m, Hex.spec, fun a i h => Tool.hex.hex_correct a [] i rfl h⟩,
+  ⟨.input, Tool.sha256sum.m, Fips.spec, fun a i h => Tool.sha256sum.sha256sum_correct a [] i rfl h⟩,
+  ⟨.input, Tool.strings.m, Tool.strings.spec, fun a i h => Tool.strings.strings_correct a [] i rfl h⟩,
+  ⟨.files, Tool.cmp.m, Cmp.spec, Tool.cmp.cmp_correct⟩,
+  ⟨.input, Tool.du.m, Du.spec, fun a i h => Tool.du.du_correct a [] i rfl h⟩,
+  ⟨.input, Tool.help.m, fun args _ _ => if args = [] then (0, helpText) else (1, []), fun a i h => Tool.help.help_correct a [] i rfl h⟩]
+theorem table_long : table.length = names.length := rfl
+def nobody : Item := ⟨.plain, fun _ => [], fun _ _ _ => (0, []), fun _ _ _ => rfl⟩
 /-- the tools by their numbers: the programs themselves, as Lean functions -/
-def program (k : UInt8) : List UInt8 → List UInt8 :=
-  if k = 1 then Tool.cat.m else if k = 2 then Tool.echo.m else if k = 3 then Tool.grep.m else if k = 4 then Tool.head.m else if k = 5 then Tool.sort.m else if k = 6 then Tool.wc.m else if k = 7 then Tool.tail.m else if k = 8 then Tool.hex.m else if k = 9 then Tool.sha256sum.m else if k = 10 then Tool.strings.m else if k = 11 then Tool.cmp.m else if k = 12 then Tool.du.m else Tool.help.m
+def program (k : UInt8) : List UInt8 → List UInt8 := (table.getD (k.toNat - 1) nobody).m
 /-- where the program of a tool stands in the list of the base -/
 def place (k : UInt8) : Nat := if k < 8 then k.toNat else k.toNat + 9
 /-- the event that answers an output block: a file of the disk, a tool's output, or nothing -/
@@ -151,61 +178,28 @@ theorem tape_letters {cs : List ICmd} (h : ∀ c ∈ cs, Letters c.tool ∧ Its 
 
 /-! ## The tools -/
 /-- what the specification calls a tool, by its number -/
-def toolOf (k : UInt64) : Tool := if k = 1 then Tool.cat.spec else if k = 2 then (fun args _ _ => (0, Tool.echo.join args ++ [10])) else if k = 3 then Tool.grep.spec else if k = 4 then Tool.head.spec else if k = 5 then Tool.sort.spec else if k = 6 then Tool.wc.spec else if k = 7 then Tool.tail.spec else if k = 8 then Hex.spec else if k = 9 then Fips.spec else if k = 10 then Tool.strings.spec else if k = 11 then Cmp.spec else if k = 12 then Du.spec else (fun args _ _ => if args = [] then (0, helpText) else (1, []))
-theorem tools_eq : tools = [(txt "cat", Tool.cat.spec), (txt "cmp", Cmp.spec), (txt "du", Du.spec), (txt "echo", (fun args _ _ => (0, Tool.echo.join args ++ [10]))), (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "help", (fun args _ _ => if args = [] then (0, helpText) else (1, []))), (txt "hex", Hex.spec), (txt "sha256sum", Fips.spec), (txt "sort", Tool.sort.spec), (txt "strings", Tool.strings.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec)] := rfl
+def toolOf (k : UInt64) : Tool := (table.getD (k.toNat - 1) nobody).spec
+/-- each name of the specification is in `names`, with the same tool; how it is given its things fits too -/
 theorem lookup_eq (n : Text) : (number n = 0 → tools.lookup n = none) ∧ (number n ≠ 0 → n ∈ names ∧ tools.lookup n = some (toolOf (number n))) := by
-  have d : ∀ a b : Text, (a == b) = decide (a = b) := fun a b => by rw [Bool.eq_iff_iff]; simp
-  rw [tools_eq]; simp only [List.lookup, d]
-  by_cases c1 : n = txt "cat"
-  · subst c1; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "cat") = 1 by decide]; rfl⟩⟩
-  by_cases c2 : n = txt "echo"
-  · subst c2; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "echo") = 2 by decide]; rfl⟩⟩
-  by_cases c3 : n = txt "grep"
-  · subst c3; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "grep") = 3 by decide]; rfl⟩⟩
-  by_cases c4 : n = txt "head"
-  · subst c4; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "head") = 4 by decide]; rfl⟩⟩
-  by_cases c5 : n = txt "sort"
-  · subst c5; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "sort") = 5 by decide]; rfl⟩⟩
-  by_cases c6 : n = txt "wc"
-  · subst c6; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "wc") = 6 by decide]; rfl⟩⟩
-  by_cases c7 : n = txt "tail"
-  · subst c7; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "tail") = 7 by decide]; rfl⟩⟩
-  by_cases c8 : n = txt "hex"
-  · subst c8; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "hex") = 8 by decide]; rfl⟩⟩
-  by_cases c9 : n = txt "sha256sum"
-  · subst c9; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "sha256sum") = 9 by decide]; rfl⟩⟩
-  by_cases c10 : n = txt "strings"
-  · subst c10; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "strings") = 10 by decide]; rfl⟩⟩
-  by_cases c11 : n = txt "cmp"
-  · subst c11; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "cmp") = 11 by decide]; rfl⟩⟩
-  by_cases c12 : n = txt "du"
-  · subst c12; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "du") = 12 by decide]; rfl⟩⟩
-  by_cases c13 : n = txt "help"
-  · subst c13; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "help") = 13 by decide]; rfl⟩⟩
-  have : number n = 0 := by simp [number, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13]
-  exact ⟨fun _ => by simp [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13], fun h => absurd this h⟩
+  rcases number_cases n with z | h
+  · refine ⟨fun _ => ?_, fun h => absurd z h⟩
+    have a : n ∉ names := fun h => absurd z ((by decide +kernel : ∀ t ∈ names, number t ≠ 0) n h)
+    refine List.lookup_eq_none_iff.2 fun p hp => ?_
+    have := (by decide +kernel : ∀ t ∈ tools.map (·.1), t ∈ names) p.1 (List.mem_map_of_mem hp)
+    simp only [ne_eq, bne_iff_ne, beq_eq_false_iff_ne] at *; rintro rfl; exact a this
+  · refine ⟨fun z => absurd z ((by decide +kernel : ∀ t ∈ names, number t ≠ 0) n h), fun _ => ⟨h, ?_⟩⟩
+    simp only [names, List.mem_cons, List.not_mem_nil, or_false] at h
+    repeat (first | (rcases h with rfl | h; · rfl) | (subst h; rfl))
+theorem ways : ∀ t ∈ names, (table.getD ((number t).toNat - 1) nobody).way = if OfFiles t then .files else if t = txt "echo" then .plain else .input := by decide +kernel
+theorem number_small : ∀ t ∈ names, (number t).toUInt8.toNat = (number t).toNat := by decide +kernel
 /-- **The programs of the tools give what the specification says**: nano's theorems and ours, one for each -/
 theorem program_eq (n : Text) (hn : n ∈ names) (args files : List Text) (inp : Text) (h1 : OfFiles n → args = [] ∧ inp = []) (h2 : ¬ OfFiles n → files = []) (h : Fine args files inp) (h3 : n ≠ txt "echo") :
     program (number n).toUInt8 (block args files inp) = (toolOf (number n) args files inp).1 :: (toolOf (number n) args files inp).2 := by
-  simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hn
-  rcases hn with q | q | q | q | q | q | q | q | q | q | q | q | q
-  rotate_left 1
-  · exact absurd q h3
-  rotate_left 8
-  · obtain ⟨r1, r2⟩ := h1 (.inr q); subst r1; subst r2; subst q; rw [show number (txt "cmp") = 11 by decide]; exact Tool.cmp.cmp_correct files h
-  rotate_left 2
-  · obtain ⟨r1, r2⟩ := h1 (.inl q); subst r1; subst r2; subst q; rw [show number (txt "cat") = 1 by decide]; exact Tool.cat.cat_correct files h
-  all_goals (have r := h2 (by rw [q]; decide); subst r; subst q)
-  · rw [show number (txt "grep") = 3 by decide]; exact Tool.grep.grep_correct args [] inp rfl h
-  · rw [show number (txt "head") = 4 by decide]; exact Tool.head.head_correct args [] inp rfl h
-  · rw [show number (txt "sort") = 5 by decide]; exact Tool.sort.sort_correct args [] inp rfl h
-  · rw [show number (txt "wc") = 6 by decide]; exact Tool.wc.wc_correct args [] inp rfl h
-  · rw [show number (txt "tail") = 7 by decide]; exact Tool.tail.tail_correct args [] inp rfl h
-  · rw [show number (txt "hex") = 8 by decide]; exact Tool.hex.hex_correct args [] inp rfl h
-  · rw [show number (txt "sha256sum") = 9 by decide]; exact Tool.sha256sum.sha256sum_correct args [] inp rfl h
-  · rw [show number (txt "strings") = 10 by decide]; exact Tool.strings.strings_correct args [] inp rfl h
-  · rw [show number (txt "du") = 12 by decide]; exact Tool.du.du_correct args [] inp rfl h
-  · rw [show number (txt "help") = 13 by decide]; exact Tool.help.help_correct args [] inp rfl h
+  have w := ways n hn; unfold program toolOf; rw [number_small n hn]
+  generalize table.getD ((number n).toNat - 1) nobody = p at *; obtain ⟨way, m, spec, right⟩ := p
+  dsimp only at w ⊢; subst w; by_cases c : OfFiles n
+  · obtain ⟨rfl, rfl⟩ := h1 c; simp only [c, if_true] at right; exact right files h
+  · obtain rfl := h2 c; simp only [c, h3, if_false] at right; exact right args inp h
 theorem echo_eq (args : List Text) (h : ∀ w ∈ args, 0 ∉ w) (hl : (words args).length < 2 ^ 32) : program 2 (words args) = Tool.echo.join args ++ [10] :=
   Tool.echo.echo_join args h (by unfold words at hl; omega)
 

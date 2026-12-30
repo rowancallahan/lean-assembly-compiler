@@ -71,16 +71,128 @@ def one (ds : List DefA) (k : Nat) (t : List Entry) (self : Option Cost) : Optio
 def deeper (ds : List DefA) (k : Nat) (t : List Entry) : Nat → Option Cost
   | 0 => one ds k t (some (0, 0))
   | j + 1 => one ds k t (deeper ds k t j)
+/-- the same for great depths, in one step: each level needs at most what the first one needs beside its call. Only if a call leaves nothing -/
+def deepest (ds : List DefA) (k : Nat) (t : List Entry) (j : Nat) : Option Cost := (one ds k t (some (0, 0))).bind fun c => if c.2 = 0 then some ((j + 1) * c.1, 0) else none
 def isLoop : Nd → Bool | .loop _ _ => true | _ => false
 def entry (ds : List DefA) (k : Nat) (t : List Entry) : Entry := fun d => match one ds k t none with
   | some c => some c
-  | none => if isLoop (dA ds k).body then d.bind (deeper ds k t) else none
+  | none => if isLoop (dA ds k).body then d.bind (fun j => if j ≤ 64 then deeper ds k t j else deepest ds k t j) else none
 /-- the first `k` functions, each may call the ones before it -/
 def costs (ds : List DefA) : Nat → List Entry
   | 0 => []
   | k + 1 => let t := costs ds k; t ++ [entry ds k t]
 def bound (ds : List DefA) : Option Nat := (get (costs ds ds.length) (ds.length - 1) none).map (·.1 + 23)
 
+/-! ## The depth in one step -/
+/-- `c'` leaves the same and needs at most `d` more -/
+def More (d : Nat) (c c' : Cost) : Prop := c'.2 = c.2 ∧ c'.1 ≤ c.1 + d
+structure Dearer (d : Nat) (z z' : Sizes) : Prop where
+  nres : z'.nres = z.nres
+  npw : z'.npw = z.npw
+  q : z'.q = z.q
+  callee : ∀ n k c, z.callee n k = some c → ∃ c', z'.callee n k = some c' ∧ More d c c'
+theorem More.seq {d a a' b b' g} (h : More d a a') (h' : More d b b') : More d (seq a g b) (seq a' g b') := by
+  obtain ⟨h1, h2⟩ := h; obtain ⟨h3, h4⟩ := h'; unfold More Space.seq; dsimp only; rw [h1, h3]; exact ⟨rfl, by omega⟩
+theorem More.alt {d a a' b b'} (h : More d a a') (h' : More d b b') : More d (alt a b) (alt a' b') := by
+  obtain ⟨h1, h2⟩ := h; obtain ⟨h3, h4⟩ := h'; unfold More Space.alt; dsimp only; rw [h1, h3]; exact ⟨rfl, by omega⟩
+theorem More.refl (d : Nat) (c : Cost) : More d c c := ⟨rfl, by omega⟩
+mutual
+theorem wid_same {d z z'} (R : Dearer d z z') : ∀ e, wid z' e = wid z e
+  | .const _ => rfl | .loc _ _ => rfl | .bin _ _ _ => rfl | .prim _ _ => rfl | .cont _ => rfl
+  | .ite _ _ _ t _ => by simp only [wid]; exact wid_same R t
+  | .letE _ _ _ b => by simp only [wid]; exact wid_same R b
+  | .pair cs => by simp only [wid]; exact widL_same R cs
+  | .call id _ => by simp only [wid]; rw [R.nres]
+  | .loop _ _ => by simp only [wid]; exact R.q
+termination_by structural e => e
+theorem widL_same {d z z'} (R : Dearer d z z') : ∀ es, widL z' es = widL z es
+  | [] => rfl
+  | e :: es => by simp only [widL]; rw [wid_same R e, widL_same R es]
+termination_by structural es => es
+end
+mutual
+theorem cost_more {d z z'} (R : Dearer d z z') : ∀ e c, cost z e = some c → ∃ c', cost z' e = some c' ∧ More d c c'
+  | .const _, c, h => ⟨c, h, .refl d c⟩
+  | .loc _ _, c, h => ⟨c, h, .refl d c⟩
+  | .bin _ a b, c, h => by
+    simp only [cost, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h ⊢; obtain ⟨x, hx, y, hy, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R a x hx; obtain ⟨y', e2, m2⟩ := cost_more R b y hy; exact ⟨_, ⟨x', e1, y', e2, rfl⟩, m1.seq m2⟩
+  | .ite _ a b t e, c, h => by
+    simp only [cost, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h ⊢; obtain ⟨x, hx, y, hy, u, hu, w, hw, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R a x hx; obtain ⟨y', e2, m2⟩ := cost_more R b y hy; obtain ⟨u', e3, m3⟩ := cost_more R t u hu; obtain ⟨w', e4, m4⟩ := cost_more R e w hw
+    exact ⟨_, ⟨x', e1, y', e2, u', e3, w', e4, rfl⟩, ((More.refl d _).alt (m1.seq m2)).seq (m3.alt m4)⟩
+  | .letE _ _ v b, c, h => by
+    simp only [cost, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h ⊢; obtain ⟨x, hx, y, hy, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R v x hx; obtain ⟨y', e2, m2⟩ := cost_more R b y hy; exact ⟨_, ⟨x', e1, y', e2, rfl⟩, m1.seq m2⟩
+  | .pair cs, c, h => by simp only [cost] at h ⊢; exact costL_more R cs c h
+  | .call id as, c, h => by
+    simp only [cost, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h ⊢; obtain ⟨x, hx, y, hy, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := costL_more R as x hx; obtain ⟨y', e2, m2⟩ := R.callee _ _ y hy; exact ⟨_, ⟨x', e1, y', e2, rfl⟩, by rw [R.npw]; exact m1.seq m2⟩
+  | .prim pn as, c, h => by
+    simp only [cost, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h ⊢; obtain ⟨x, hx, rfl⟩ := h
+    obtain ⟨x', e1, m1, m2⟩ := costL_more R as x hx; refine ⟨_, ⟨x', e1, rfl⟩, ?_⟩; split
+    · exact .refl d _
+    · exact ⟨m1, by dsimp only; omega⟩
+  | .loop a s, c, h => by
+    simp only [cost, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢; obtain ⟨⟨x, g⟩, hx, ⟨y, k⟩, hy, h⟩ := h
+    obtain ⟨x', g', e1, m1, _⟩ := costT_more R a x g hx; obtain ⟨y', k', e2, m2, n2⟩ := costT_more R s y k hy; subst n2
+    dsimp only at h; split at h
+    · rename_i q; cases h; exact ⟨_, ⟨_, e1, _, e2, by dsimp only; rw [if_pos q]⟩, m1.alt m2⟩
+    · cases h
+  | .cont _, c, h => ⟨c, h, .refl d c⟩
+termination_by structural e => e
+theorem costT_more {d z z'} (R : Dearer d z z') : ∀ e c g, costT z e = some (c, g) → ∃ c' g', costT z' e = some (c', g') ∧ More d c c' ∧ g' = g
+  | .ite _ a b t e, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, y, hy, ⟨u, u2⟩, hu, ⟨w, w2⟩, hw, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R a x hx; obtain ⟨y', e2, m2⟩ := cost_more R b y hy; obtain ⟨u', _, e3, m3, rfl⟩ := costT_more R t u u2 hu; obtain ⟨w', _, e4, m4, rfl⟩ := costT_more R e w w2 hw
+    have m := (More.refl d (16, 0)).alt (m1.seq (g := 8) m2)
+    exact ⟨_, _, ⟨x', e1, y', e2, _, e3, _, e4, rfl, rfl⟩, m.seq (m3.alt m4), by rw [m.1]⟩
+  | .letE _ _ v b, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, ⟨y, y2⟩, hy, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R v x hx; obtain ⟨y', _, e2, m2, rfl⟩ := costT_more R b y y2 hy; exact ⟨_, _, ⟨x', e1, _, e2, rfl, rfl⟩, m1.seq m2, by rw [m1.1]⟩
+  | .cont e, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R e x hx; exact ⟨_, _, ⟨x', e1, rfl, rfl⟩, ⟨rfl, m1.2⟩, m1.1⟩
+  | .const _, c, g, h => ⟨c, g, h, .refl d c, rfl⟩
+  | .loc _ _, c, g, h => ⟨c, g, h, .refl d c, rfl⟩
+  | .bin _ a b, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, y, hy, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R a x hx; obtain ⟨y', e2, m2⟩ := cost_more R b y hy; exact ⟨_, _, ⟨x', e1, y', e2, rfl, rfl⟩, m1.seq m2, rfl⟩
+  | .pair cs, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := costL_more R cs x hx; exact ⟨_, _, ⟨x', e1, rfl, rfl⟩, m1, rfl⟩
+  | .call id as, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, y, hy, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := costL_more R as x hx; obtain ⟨y', e2, m2⟩ := R.callee _ _ y hy; exact ⟨_, _, ⟨x', e1, y', e2, rfl, rfl⟩, by rw [R.npw]; exact m1.seq m2, rfl⟩
+  | .prim pn as, c, g, h => by
+    simp only [costT, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at h ⊢; obtain ⟨x, hx, rfl, rfl⟩ := h
+    obtain ⟨x', e1, m1, m2⟩ := costL_more R as x hx; refine ⟨_, _, ⟨x', e1, rfl, rfl⟩, ?_, rfl⟩; split
+    · exact .refl d _
+    · exact ⟨m1, by dsimp only; omega⟩
+  | .loop _ _, c, g, h => by simp [costT] at h
+termination_by structural e => e
+theorem costL_more {d z z'} (R : Dearer d z z') : ∀ es c, costL z es = some c → ∃ c', costL z' es = some c' ∧ More d c c'
+  | [], c, h => ⟨c, h, .refl d c⟩
+  | e :: es, c, h => by
+    simp only [costL, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h ⊢; obtain ⟨x, hx, y, hy, rfl⟩ := h
+    obtain ⟨x', e1, m1⟩ := cost_more R e x hx; obtain ⟨y', e2, m2⟩ := costL_more R es y hy; exact ⟨_, ⟨x', e1, y', e2, rfl⟩, by rw [wid_same R]; exact m1.seq m2⟩
+termination_by structural es => es
+end
+theorem deepest_le {ds k t} : ∀ j c, deepest ds k t j = some c → ∃ c0, deeper ds k t j = some c0 ∧ c0.1 ≤ c.1 ∧ c0.2 = 0 ∧ c.2 = 0 := by
+  intro j c h; unfold deepest at h; obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.1 h
+  by_cases b2 : b.2 = 0
+  case neg => rw [if_neg b2] at h; cases h
+  rw [if_pos b2] at h; cases h; clear h; induction j with
+  | zero => exact ⟨b, hb, by simp, b2, rfl⟩
+  | succ j ih =>
+    obtain ⟨c0, e0, l0, z0, _⟩ := ih; rw [deeper, e0]; unfold one at hb ⊢; obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 hb
+    have R : Dearer c0.1 (sizes ds k t (some (0, 0))) (sizes ds k t (some c0)) := ⟨rfl, rfl, rfl, fun n d c hc => by
+      unfold sizes at hc ⊢; dsimp only at hc ⊢; split at hc
+      · rename_i q; rw [if_pos q]; cases hc; exact ⟨c0, rfl, z0, by dsimp only; omega⟩
+      · rename_i q; rw [if_neg q]; exact ⟨c, hc, .refl _ c⟩⟩
+    obtain ⟨x', e', m1, m2⟩ := cost_more R _ x hx
+    refine ⟨_, by rw [e']; rfl, ?_, by dsimp only at *; omega, rfl⟩
+    dsimp only at *; rw [Nat.succ_mul (j + 1)]; omega
 /-! ## It is enough -/
 def Fit (S : SemWX) (c : Cost) : Prop := ∀ env sp H, H.top + c.1 ≤ sp → sp < 2 ^ 62 → S env sp H ≠ .error .room ∧ ∀ r, S env sp H = .ok r → r.2.top ≤ H.top + c.2
 def FitT (S : SemTX) (c : Cost) (g : Nat) : Prop := ∀ env sp H, H.top + c.1 ≤ sp → sp < 2 ^ 62 → S env sp H ≠ .error .room ∧ ∀ r, S env sp H = .ok r → r.2.top ≤ H.top + (match r.1 with | .inl _ => c.2 | .inr _ => g)
@@ -375,7 +487,11 @@ theorem costs_fit (P : PC) (hκ : P.κ = κC) (ds : List DefA) (k : Nat) : ∀ n
           intro j; induction j with
           | zero => intro c d e; exact at0 _ c d (fun b hb => by cases hb; rfl) e
           | succ j ihj => intro c d e; exact up j _ c d (fun b hb d => ihj b d hb) e
-        rw [dj]; exact all j c none hj args sp H (fun _ hk => by cases hk) q1 q2
+        rw [dj]; split at hj
+        · exact all j c none hj args sp H (fun _ hk => by cases hk) q1 q2
+        · obtain ⟨c0, e0, l1, z0, z1⟩ := deepest_le j c hj
+          have F := all j c0 none e0 args sp H (fun _ hk => by cases hk) (by omega) q2
+          rw [z0] at F; rw [z1]; exact F
       · cases h
 /-- **Enough work memory for every input:** if the checker gives `B` for the program that a text denotes, nano's work bound is at most `B`, whatever the input is. -/
 theorem work_memory {src : List UInt8} {p : List DefA} {B : Nat} (hp : pOf src = some p) (hB : bound p = some B) (small : B ≤ 2 ^ 32) (x : List UInt8) : spaceC src x ≤ B := by
