@@ -571,19 +571,24 @@ theorem arounds_zero (D : Disk) (n : Nat) (o : List UInt8) (h : kind o = 0) : ar
   | succ n ih => rw [arounds, around, if_pos h, ih]
 theorem Reach.all {D b o o'} (h : Reach D b o o') (h0 : kind o' = 0) : ∀ n ≥ b, arounds D n o = o' := by
   obtain ⟨N, hN, h, _⟩ := h; exact fun n hn => by rw [show n = N + (n - N) by omega, arounds_add, h, arounds_zero D _ _ h0]
+/-- the very first answer of `step`: it shows the prompt and wants a key at once -/
+theorem first_waits (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (hz : s.rows * (2 * s.cols + 4) ≤ 60000) :
+    ∃ t, call [] (start c r) = output 0 (gridOf s (shown s D [])) t ∧ Waits s (session s D []) t := by
+  have e : call [] (start c r) = m (input [] ⟨c, r, 0, 5, [], [], [], gridOf s []⟩) := by
+    have : gridOf s [] = List.replicate (r.toNat * (2 * c.toNat + 4)) 0 := by simp [gridOf, blank, rowsBytes, last, hc, hr]
+    have b : start c r = St.bytes ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ := by rw [this]; simp [start, St.bytes, size4]
+    rw [call, input, b]
+  obtain ⟨t', j1, j2⟩ := show_step s D ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ [] [] hc hr ⟨h1, h2⟩ h3 rfl ⟨by unfold Typed; simp, by simp⟩ rfl (Held.none' s _ rfl) hz (by simp [rowsBytes]) (by simp [rowsBytes])
+  exact ⟨t', by rw [e, j1]; simp only [shown, session, List.foldl_nil, List.nil_append], j2⟩
 /-- after all keys the loop waits, in a state that belongs to the session -/
 theorem play_waits (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (hz : s.rows * (2 * s.cols + 4) ≤ 60000) (ks : List Event) :
     ∃ t, (∀ n ≥ 1210, play D n c r ks = output 0 (gridOf s (shown s D ks)) t) ∧ Waits s (session s D ks) t := by
   induction ks using from_back with
   | nil =>
-    have e : call [] (start c r) = m (input [] ⟨c, r, 0, 5, [], [], [], gridOf s []⟩) := by
-      have : gridOf s [] = List.replicate (r.toNat * (2 * c.toNat + 4)) 0 := by simp [gridOf, blank, rowsBytes, last, hc, hr]
-      have b : start c r = St.bytes ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ := by rw [this]; simp [start, St.bytes, size4]
-      rw [call, input, b]
-    obtain ⟨t', j1, j2⟩ := show_step s D ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ [] [] hc hr ⟨h1, h2⟩ h3 rfl ⟨by unfold Typed; simp, by simp⟩ rfl (Held.none' s _ rfl) hz (by simp [rowsBytes]) (by simp [rowsBytes])
+    obtain ⟨t', e, j2⟩ := first_waits D s c r hc hr h1 h2 h3 hz
     refine ⟨t', fun n _ => ?_, j2⟩
     show arounds D n (call [] (start c r)) = _
-    rw [e, j1, arounds_zero D _ _ (kind_output _ _ _)]; simp only [shown, session, List.foldl_nil, List.nil_append]
+    rw [e, arounds_zero D _ _ (kind_output _ _ _)]
   | more ks k ih =>
     obtain ⟨t, h, W⟩ := ih
     obtain ⟨t', j1, j2⟩ := key_step s D hz _ t W k
@@ -603,22 +608,26 @@ theorem loop_shows (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat)
   intro n hn
   have small : (gridOf s (shown s D ks)).length < 2 ^ 32 := by rw [gridOf_len, W.rows, W.cols]; have := grid_bound t W.fit; omega
   rw [h n hn]; obtain ⟨p1, p2, _⟩ := output_parts 0 (gridOf s (shown s D ks)) t small; exact ⟨p1, p2⟩
+/-- the last output of all, when the next key is wanted, is not too long -/
+theorem Waits.takes {s : Screen} {t a g} (W : Waits s a t) (D : Disk) (hz : s.rows * (2 * s.cols + 4) ≤ 60000) (hg : g.length = s.rows * (2 * s.cols + 4)) : t.bytes.length ≤ 962214 ∧ Takes D (output 0 g t) := by
+  have := t.bytes_len; have := W.held.small; have := W.typed.2; have l := W.line; have := congrArg List.length W.grid; rw [gridOf_len] at this
+  have b : t.bytes.length ≤ 962214 := by rw [t.bytes_len, W.said, l]; simp; omega
+  obtain ⟨p1, p2, p3⟩ := output_parts 0 g t (by omega)
+  refine ⟨b, by simp only [output, List.length_append, List.length_cons, size4, List.length_nil]; omega, ?_, fun q => absurd (p1.symm.trans q) (by decide), fun q => absurd (p1.symm.trans q) (by decide), output_whole 0 g t (by omega), .inl p1⟩
+  rw [p3, reply, p1, if_neg (by decide), if_neg (by decide)]; simp; omega
+/-- the same for the first answer -/
+theorem first_takes (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (hz : s.rows * (2 * s.cols + 4) ≤ 60000) (i : Nat) : Takes D (arounds D i (call [] (start c r))) := by
+  obtain ⟨t, e, W⟩ := first_waits D s c r hc hr h1 h2 h3 hz
+  rw [e, arounds_zero D _ _ (kind_output _ _ _)]; exact (W.takes D hz (gridOf_len s _)).2
 /-- **Nothing is ever too long.** For every disk, every screen that `drive` takes, all keys `ks` and one more, `k`: after any number `i` of rounds, the output of `step` is below nano's limit, and the event that answers it, together with the state, is below the 1 MiB that a program may get. So for `step` the machine does not stop for one of these reasons. -/
 theorem never_too_long (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (hz : s.rows * (2 * s.cols + 4) ≤ 60000) (ks : List Event) (k : Event) {n : Nat} (hn : 1210 ≤ n) :
     4 + 1 + (state (play D n c r ks)).length ≤ 1048576 ∧ ∀ i, Takes D (arounds D i (call [k] (state (play D n c r ks)))) := by
-  -- the last output of all, when the next key is wanted
-  have done : ∀ {t a g}, Waits s a t → g.length = s.rows * (2 * s.cols + 4) → t.bytes.length ≤ 962214 ∧ Takes D (output 0 g t) := fun {t a g} W hg => by
-    have := t.bytes_len; have := W.held.small; have := W.typed.2; have l := W.line; have := congrArg List.length W.grid; rw [gridOf_len] at this
-    have b : t.bytes.length ≤ 962214 := by rw [t.bytes_len, W.said, l]; simp; omega
-    obtain ⟨p1, p2, p3⟩ := output_parts 0 g t (by omega)
-    refine ⟨b, by simp only [output, List.length_append, List.length_cons, size4, List.length_nil]; omega, ?_, fun q => absurd (p1.symm.trans q) (by decide), fun q => absurd (p1.symm.trans q) (by decide)⟩
-    rw [p3, reply, p1, if_neg (by decide), if_neg (by decide)]; simp; omega
   obtain ⟨t, h, W⟩ := play_waits D s c r hc hr h1 h2 h3 hz ks
   have st : state (play D n c r ks) = t.bytes := by rw [h n hn]; exact (output_parts 0 _ t (by rw [gridOf_len]; omega)).2.2
-  rw [st]; refine ⟨by have := (done W (gridOf_len s [])).1; omega, fun i => ?_⟩
+  rw [st]; refine ⟨by have := (W.takes D hz (gridOf_len s [])).1; omega, fun i => ?_⟩
   obtain ⟨t', ⟨N, _, e, f⟩, W'⟩ := key_step s D hz _ t W k
   by_cases q : i < N
   · exact f i q
   · show Takes D (arounds D i (m (input [k] t))); rw [show i = N + (i - N) by omega, arounds_add, e, arounds_zero D _ _ (kind_output _ _ _)]
-    exact (done W' (gridOf_len s _)).2
+    exact (W'.takes D hz (gridOf_len s _)).2
 end Step

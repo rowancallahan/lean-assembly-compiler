@@ -33,7 +33,7 @@ theorem behind (x : UInt64) (a b : Nat) (h : x.toNat = a + 1 + b) (h2 : a + 1 + 
 /-- the 0 behind the list of paths is looked for, piece by piece -/
 theorem part_ok {O out} (R : Ours O) (a b : List UInt8) (h0 : 0 ∉ a) (hl : a.length + 1 + b.length ≤ 2097152) (f : Nat) : ∀ {n s c v} (j : Nat), a.length ≤ j + f → Goes O n out s c v → c 4 = 19 → c 0 = 0 → (c 1).toNat = a.length + 1 + b.length →
     slice s.mem OUT (a.length + 1 + b.length) = a ++ 0 :: b → (c 30).toNat = j → j ≤ a.length → v = slice s.mem (OUT + j) 60000 →
-    ∃ m ≤ n, ∃ s2 c2 v2, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Near s.mem c s2.mem c2 ∧ slice s2.mem OUT (a.length + 1 + b.length) = a ++ 0 :: b ∧ obeys O m s2 (goOn (seen c2 v2) c2 a.length b.length) = some out := by
+    ∃ m ≤ n, ∃ s2 c2 v2, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Near s.mem c s2.mem c2 ∧ slice s2.mem OUT (a.length + 1 + b.length) = a ++ 0 :: b ∧ Comes O m s2 (goOn (seen c2 v2) c2 a.length b.length) out := by
   induction f using Nat.strongRecOn with
   | _ f ih =>
     intro n s c v j hf ⟨H, hr⟩ h4 hc0 h1 ho h30 hj hv
@@ -75,7 +75,7 @@ theorem part_ok {O out} (R : Ours O) (a b : List UInt8) (h0 : 0 ∉ a) (hl : a.l
       have k1 := behind (c 1) a.length b.length h1 (by omega)
       rw [nn, k1, if_neg (by simp only [bne_self_eq_false, Bool.false_or, decide_eq_true_eq, UInt64.le_iff_toNat_le]; rw [h1, na]; omega),
         if_neg (by rw [beq_iff_eq]; intro q; rw [q, show UInt64.toNat 60384 = 60384 by decide] at i1; omega)] at hr
-      refine ⟨n, Nat.le_refl _, s, c, v, rfl, H, ⟨fun _ _ _ => rfl, fun _ _ => rfl⟩, ho, ?_⟩
+      refine ⟨n, Int.le_refl _, s, c, v, rfl, H, ⟨fun _ _ _ => rfl, fun _ _ => rfl⟩, ho, ?_⟩
       unfold goOn; dsimp only
       rw [show (UInt64.ofNat a.length == 0) = decide (a.length = 0) by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, na]; rfl] at hr
       simp only [decide_eq_true_eq, oUT_eq, eVE_eq, tOD_eq] at hr; exact hr
@@ -89,11 +89,10 @@ theorem part_ok {O out} (R : Ours O) (a b : List UInt8) (h0 : 0 ∉ a) (hl : a.l
       rw [if_neg (by simp only [bne_self_eq_false, Bool.false_or, decide_eq_true_eq, UInt64.le_iff_toNat_le]; rw [h1, i4]; omega), if_pos (by rw [ie]; rfl), nxt_app, oUT_eq, ce_0] at hr
       have ad : (0x200000 + (c 30 + (i - 384))).toNat = OUT + (j + 60000) := by rw [UInt64.toNat_add, i4, show UInt64.toNat 0x200000 = 2097152 by decide]; simp only [OUT]; omega
       have z6 : UInt64.toNat 60000 = 60000 := by simp only [UInt64.reduceToNat]
-      have p4 : UInt64.toNat 60000 ≤ 2097152 - 384 := by omega
-      have p1 : (0x200000 + (c 30 + (i - 384))).toNat < 4294967296 := by rw [ad]; simp only [OUT]; omega
+      have p0 : (0x200000 + (c 30 + (i - 384))).toNat + UInt64.toNat 60000 ≤ size := by rw [ad, z6]; simp only [OUT, size]; omega
       have p2 : 2097152 ≤ (0x200000 + (c 30 + (i - 384))).toNat := by rw [ad]; simp only [OUT]; omega
       have p3 : (0x200000 + (c 30 + (i - 384))).toNat + UInt64.toNat 60000 ≤ CELLS := by simp only [OUT, CELLS] at ad ⊢; omega
-      obtain ⟨m, hm, s2, r1, r2, r3⟩ := run_part (d := s.drawn) R [.ce 30 (c 30 + (i - 384))] H ⟨by show UInt64.toNat 30 < 48; decide, fun _ => trivial⟩ _ 19 (0x200000 + (c 30 + (i - 384))) 60000 p1 p4 (.inr p2) (.inr (.inl p3)) hr
+      obtain ⟨m, hm, s2, r1, r2, r3⟩ := run_part (d := s.drawn) R [.ce 30 (c 30 + (i - 384))] H ⟨⟨by show UInt64.toNat 30 < 48; decide, trivial⟩, trivial⟩ _ 19 (0x200000 + (c 30 + (i - 384))) 60000 p0 (by rw [z6]; decide) (.inr p2) (.inr (.inl p3)) hr
       have ef : effect O (s.mem, c) [.ce 30 (c 30 + (i - 384))] = (write s.mem (CELLS + 240) (word (c 30 + (i - 384))), set c 30 (c 30 + (i - 384))) := rfl
       rw [ef] at r1 r2; dsimp only at r1 r2
       have W : ∀ q, 2097152 ≤ q → q < CELLS ∨ CELLS + 384 ≤ q → s2.mem q = s.mem q := fun q q1 q2 => by rw [r2.at q q1 q2, write_off _ _ _ _ (by rw [word_len]; omega)]
@@ -126,10 +125,10 @@ theorem tree_head (y : Bool) (c26 c27 : UInt64) (k room : Nat) (h26 : c26.toNat 
   rw [md, md, md, q3]; rfl
 theorem tree_ok {O n s c x out} (R : Ours O) {k room : Nat} {p : Text} {todo : List Text} {t : Option Text} {a b : List UInt8} (H : Holds s.mem c) (hl : slice s.mem TOD (enc (p :: todo)).length = enc (p :: todo)) (ht : slice s.mem TXT (t.getD []).length = t.getD [])
     (h26 : (c 26).toNat = k) (h27 : (c 27).toNat = room) (h29 : (c 29).toNat = (enc (p :: todo)).length) (g26 : Drive.g x 26 = c 26) (g27 : Drive.g x 27 = c 27) (g29 : Drive.g x 29 = c 29) (hk : k < 1000) (hroom : room ≤ 500000)
-    (hq : (question k room p todo t).length ≤ 2 ^ 20) (hm' : Tree.m (question k room p todo t) = a ++ [0] ++ b) (h0 : 0 ∉ a) (hr : obeys O n s (Drive.tree x (if t.isSome then 1 else 0) (UInt64.ofNat (t.getD []).length) []) = some out) :
+    (hq : (question k room p todo t).length ≤ 2 ^ 20) (hm' : Tree.m (question k room p todo t) = a ++ [0] ++ b) (h0 : 0 ∉ a) (hr : Comes O n s (Drive.tree x (if t.isSome then 1 else 0) (UInt64.ofNat (t.getD []).length) []) out) :
     ∃ m < n, ∃ s2 c2 v2, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Near s.mem c s2.mem c2 ∧
-      if O.program 14 (question k room p todo t) = none then obeys O m s2 (Drive.tell (seen c2 v2) 0 []) = some out else
-        slice s2.mem OUT (a.length + 1 + b.length) = a ++ 0 :: b ∧ obeys O m s2 (goOn (seen c2 v2) c2 a.length b.length) = some out := by
+      if O.program 14 (question k room p todo t) = none then Comes O m s2 (Drive.tell (seen c2 v2) 0 []) out else
+        slice s2.mem OUT (a.length + 1 + b.length) = a ++ 0 :: b ∧ Comes O m s2 (goOn (seen c2 v2) c2 a.length b.length) out := by
   have ql : (question k room p todo t).length = 7 + (enc (p :: todo)).length + (t.getD []).length := by simp only [question, List.length_cons, List.length_append]; omega
   have qe : ∀ hd : List UInt8, hd = [if t.isSome then 1 else 0, (k / 256).toUInt8, k.toUInt8, (room / 65536).toUInt8, (room / 256).toUInt8, room.toUInt8] → hd ++ (enc (p :: todo) ++ 0 :: t.getD []) = question k room p todo t := fun hd h => by rw [h]; rfl
   unfold Drive.tree at hr; dsimp only at hr
@@ -164,7 +163,7 @@ theorem tree_ok {O n s c x out} (R : Ours O) {k room : Nat} {p : Text} {todo : L
     simp only [effect, Act.on, l0, l6, lD, lX, l14, a1, a2, a3, a4, a5]
     rw [slice_other _ _ _ _ _ (.inr (by rw [wl]; decide)), hl, slice_other _ _ _ _ _ (.inr (by rw [wl]; simp only [TXT]; omega)), slice_other _ _ _ _ _ (.inr (by simp only [TXT]; omega)), slice_other _ _ _ _ _ (.inr (by rw [wl]; decide)), ht, hw4, pk]; rfl
   have fine : allFine O (s.mem, c) [.pk 0 W, .cp 0x1A00000 6 (c 29), .pk (6 + c 29) 0, .cp 0x1800000 (7 + c 29) (UInt64.ofNat T.length), .prog 14 (7 + c 29 + UInt64.ofNat T.length), .ce 30 0] :=
-    ⟨.inr (by rw [l0]; decide), fun _ => ⟨.inr (by rw [l6, a1]; simp only [CELLS]; omega), fun _ => ⟨.inr (by rw [a2]; simp only [CELLS]; omega), fun _ => ⟨.inr (by rw [a3, a4]; simp only [CELLS]; omega), fun _ => ⟨by show low 14 ≠ 15; rw [l14]; decide, fun _ => ⟨by show UInt64.toNat 30 < 48; decide, fun _ => trivial⟩⟩⟩⟩⟩⟩
+    ⟨⟨.inr (by rw [l0]; decide), by show low 0 + 8 ≤ _; decide⟩, ⟨.inr (by rw [l6, a1]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lD, l6, a1]; simp only [TOD, size] at *; omega⟩, ⟨.inr (by rw [a2]; simp only [CELLS]; omega), by show low _ + 8 ≤ _; rw [a2]; simp only [size]; omega⟩, ⟨.inr (by rw [a3, a4]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lX, a3, a4]; simp only [TXT, size] at *; omega⟩, ⟨by show low 14 ≠ 15; rw [l14]; decide, by show low _ ≤ _; rw [a5]; omega⟩, ⟨by show UInt64.toNat 30 < 48; decide, trivial⟩, trivial⟩
   have z6 : UInt64.toNat 60000 = 60000 := by simp only [UInt64.reduceToNat]
   obtain ⟨m, hm, s3, r1, r2, r3⟩ := run_part (d := s.drawn) R _ H fine x 19 0x200000 60000 (by decide) (by omega) (.inr (by decide)) (.inr (.inl (by rw [z6]; decide))) hr
   have r3 : s3.drawn = s.drawn := r3

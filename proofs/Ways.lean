@@ -25,7 +25,7 @@ theorem b4_view (c : Cells) (v : List UInt8) (p : UInt64) (i : Nat) (h : p.toNat
   rw [rd_view c v p i h, rd_view c v (p + 1) (i + 1) (a 1 (by decide)), rd_view c v (p + 2) (i + 2) (a 2 (by decide)), rd_view c v (p + 3) (i + 3) (a 3 (by decide)), b, b, b, b, d, d, d, d]
   have h0 := (v.getD (i + 0) 0).toNat_lt; have h1 := (v.getD (i + 1) 0).toNat_lt; have h2 := (v.getD (i + 2) 0).toNat_lt; have h3 := (v.getD (i + 3) 0).toNat_lt
   simp only [UInt64.reduceToNat, Nat.add_zero] at *; omega
-/-- the programs outside are ours. A tool may give up only where the answer would be refused anyway -/
+/-- the programs outside are ours. The ones without `'`: what they give; with `'`: that they do not give up. A tool may give up only where the answer would be refused anyway -/
 structure Ours (O : Outside) : Prop where
   drive : Right O
   short : Short O
@@ -38,6 +38,13 @@ structure Ours (O : Outside) : Prop where
   once : ∀ x l, O.program 13 x = some l → l = Once.m x
   tree : ∀ x l, O.program 14 x = some l → l = Tree.m x
   swap : ∀ x l, O.program 16 x = some l → l = Swap.m x
+  step' : ∀ x, x.length ≤ 1048576 → (Step.m x).length ≤ 2097152 → O.program 0 x ≠ none
+  pixels' : ∀ x, x.length ≤ 1048576 → (Pixels.m x).length ≤ 2097152 → O.program 9 x ≠ none
+  swap' : ∀ x, x.length ≤ 1048576 → O.program 16 x ≠ none
+  fat' : ∀ x, x.length ≤ 1048576 → O.program 8 x ≠ none
+  dir' : ∀ x, x.length ≤ 1048576 → O.program 10 x ≠ none
+  path' : ∀ x, x.length ≤ 131072 → O.program 11 x ≠ none
+  once' : ∀ x, x.length ≤ 1048576 → O.program 13 x ≠ none
   list' : ∀ x, x.length ≤ 1048576 → O.program 12 x ≠ none
   tree' : ∀ x, x.length ≤ 1048576 → (rd x 3 * 65536 + rd x 4 * 256 + rd x 5).toNat ≤ 500000 → O.program 14 x ≠ none
   tool : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 13 → x.length ≤ 1048576 → match O.program (Step.place k) x with
@@ -86,13 +93,13 @@ theorem qUE_eq (x : List UInt8) : Drive.qUE x = 0x1600000 := rfl
 theorem tXT_eq (x : List UInt8) : Drive.tXT x = 0x1800000 := rfl
 theorem tOD_eq (x : List UInt8) : Drive.tOD x = 0x1A00000 := rfl
 /-- records, and then on with a phase -/
-theorem run_part {O n w c d out} (R : Ours O) (l : List Act) (h : Holds w c) (hf : allFine O (w, c) l) (x : List UInt8) (f a z : UInt64) (ha : a.toNat < 4294967296) (hz : z.toNat ≤ 2097152 - 384) (haz : z = 0 ∨ 2097152 ≤ a.toNat)
-    (hc : z = 0 ∨ a.toNat + z.toNat ≤ CELLS ∨ CELLS + 384 ≤ a.toNat) (hr : obeys O n ⟨w, d⟩ (bytes l ++ Drive.nxt x f a z []) = some out) :
+theorem run_part {O n w c d out} (R : Ours O) (l : List Act) (h : Holds w c) (hf : allFine O (w, c) l) (x : List UInt8) (f a z : UInt64) (ha : a.toNat + z.toNat ≤ size) (hz : z.toNat ≤ 1048576 - 384) (haz : z = 0 ∨ 2097152 ≤ a.toNat)
+    (hc : z = 0 ∨ a.toNat + z.toNat ≤ CELLS ∨ CELLS + 384 ≤ a.toNat) (hr : Comes O n ⟨w, d⟩ (bytes l ++ Drive.nxt x f a z []) out) :
     ∃ k < n, ∃ s', Goes O k out s' (set (effect O (w, c) l).2 4 f) (slice (effect O (w, c) l).1 a.toNat z.toNat) ∧ Keep (effect O (w, c) l).1 s'.mem ∧ s'.drawn = drew O (w, c) l ++ d := by
   obtain ⟨h1, k, hk, hr⟩ := run_acts R.short l h hf hr
   obtain ⟨k2, l2, s2, g1, g2, g3⟩ := run_nxt R.drive h1 x f a z ha hz haz hc hr
   exact ⟨k2, by omega, s2, g1, g2, g3⟩
-theorem halts {O n s out} (x : List UInt8) (h : obeys O n s (Drive.halt x []) = some out) : False := by
+theorem halts {O n s out} (x : List UInt8) (h : Comes O n s (Drive.halt x []) out) : out = none := by
   simp only [Drive.halt, rcd_eq, List.nil_append] at h; rw [← List.append_nil (rcd 7 0 0 0)] at h; exact run_halt h
 /-- which part of `drive` runs: the one of the phase in cell 4 -/
 syntax "phase" ident : tactic
@@ -103,19 +110,15 @@ theorem set_other (c : Cells) (i j : Nat) (v : UInt64) (h : j ≠ i) : set c i v
 theorem Calm.step {P} (hP : Calm P) {w w' c c'} (h : P w c) (h1 : ∀ i < 48, i ∉ scratch → c' i = c i)
     (h2 : ∀ b m, 4194304 ≤ b → b + m ≤ CELLS ∨ CELLS + 384 ≤ b → b + m ≤ ST ∨ EV + 1048576 ≤ b → slice w' b m = slice w b m) : P w' c' := hP w w' c c' h h1 h2
 /-- records, and then `step` with what they left as its event and state -/
-theorem run_call {O n w c d out P} (R : Ours O) (hP : Calm P) (l : List Act) (h : Holds w c) (hf : allFine O (w, c) l) (x : List UInt8) (e z : UInt64) (he : e.toNat ≤ 1048576) (hz : z.toNat ≤ 1048576)
-    (hp : P (effect O (w, c) l).1 (effect O (w, c) l).2) (hr : obeys O n ⟨w, d⟩ (bytes l ++ Drive.step x e z []) = some out) :
+theorem run_call {O n w c d out P} (R : Ours O) (hP : Calm P) (l : List Act) (h : Holds w c) (hf : allFine O (w, c) l) (x : List UInt8) (e z : UInt64) (he : 4 + e.toNat + z.toNat ≤ 1048576)
+    (ho : (Step.m (size4 e.toNat ++ slice (effect O (w, c) l).1 EV e.toNat ++ slice (effect O (w, c) l).1 ST z.toNat)).length ≤ 2097152) (hp : P (effect O (w, c) l).1 (effect O (w, c) l).2) (hr : Comes O n ⟨w, d⟩ (bytes l ++ Drive.step x e z []) out) :
     ∃ k < n, ∃ s' c' v', Goes O k out s' c' v' ∧ Answered P s' c' v' (Step.m (size4 e.toNat ++ slice (effect O (w, c) l).1 EV e.toNat ++ slice (effect O (w, c) l).1 ST z.toNat)) ∧ s'.drawn = drew O (w, c) l ++ d := by
   obtain ⟨h1, k, hk, hr⟩ := run_acts R.short l h hf hr
   generalize effect O (w, c) l = W at *; obtain ⟨w1, c1⟩ := W
-  obtain ⟨k2, l2, s2, g1, g2, g3, g4⟩ := run_step R.drive R.short h1 x e z hr he hz
+  obtain ⟨k2, l2, s2, g1, g2, g3, g4⟩ := run_step R.drive R.short h1 x e z hr he
   dsimp only at g1 g2 g3 g4 ⊢
   cases q : O.program 0 (size4 e.toNat ++ slice w1 EV e.toNat ++ slice w1 ST z.toNat) with
-  | none =>
-    rw [q] at g1; obtain ⟨_, g1⟩ := g1
-    rw [m_wants _ _ (set_same ..), Drive.wants] at g1
-    simp only [g_seen _ _ 0 (by decide), show UInt64.toNat 0 = 0 from rfl, set_other _ 4 0 _ (by decide), ran, set_other _ 1 0 _ (by decide), set_same] at g1
-    exact (halts _ g1).elim
+  | none => exact absurd q (R.step' _ (by simp only [List.length_append, slice_len, size4, List.length_cons, List.length_nil]; omega) ho)
   | some o =>
     rw [q] at g1; have hl := R.short _ _ _ q
     refine ⟨k2, by omega, s2, _, _, g1, ?_, g4⟩
@@ -134,13 +137,13 @@ theorem run_eq (x : List UInt8) (k n : UInt64) (o : List UInt8) : Drive.run x k 
 theorem two_acts (x : List UInt8) (a b n i w : UInt64) : bytes [.cp a b n, .ce i w] = ce x i w (cp x a b n []) := by
   rw [ce_eq, cp_eq, bytes, List.flatMap_cons, List.flatMap_cons, List.flatMap_nil, List.append_nil]; rfl
 /-- `drive` has seen the answer: its parts are where they should be, and it goes on by what is wanted -/
-theorem wants_go {O n s c v o out P} (A : Answered P s c v o) (hr : Goes O n out s c v) :
+theorem wants_go {O n s c v o out P} (A : Answered P s c v o) (W : 5 + big4 (o.drop 1) ≤ o.length ∧ (state o).length ≤ 1048576) (hr : Goes O n out s c v) :
     ∃ N S : UInt64, N.toNat = big4 (o.drop 1) ∧ 5 + N.toNat ≤ o.length ∧ S.toNat = o.length - 5 - N.toNat ∧ S.toNat ≤ 1048576 ∧ N.toNat < 4294967296 ∧
-      ∃ q, q = bytes [.cp (0x200000 + 5 + N) 0x1400000 S, .ce 7 S] ∧ obeys O n s (
+      ∃ q, q = bytes [.cp (0x200000 + 5 + N) 0x1400000 S, .ce 7 S] ∧ Comes O n s (
         if ((o.getD 0 0).toUInt64 == 0 && N == c 6 * (c 5 + 2) * 2) = true then Drive.draw (seen c v) 0 N (cp (seen c v) (0x200000 + 5) 0x1360000 N q) else
         if ((o.getD 0 0).toUInt64 == 1 && decide (3 < N)) = true then Drive.open' (seen c v) (N - 4) q else
         if ((o.getD 0 0).toUInt64 == 2 && decide (0 < N)) = true then Drive.start (seen c v) (N - 1) q else
-        if ((o.getD 0 0).toUInt64 == 4) = true then Drive.step (seen c v) 0 S q else Drive.halt (seen c v) q) = some out := by
+        if ((o.getD 0 0).toUInt64 == 4) = true then Drive.step (seen c v) 0 S q else Drive.halt (seen c v) q) out := by
   obtain ⟨_, hr⟩ := hr
   rw [m_wants _ _ A.phase, Drive.wants] at hr
   simp only [g_seen c v 0 (by decide), g_seen c v 1 (by decide), g_seen c v 5 (by decide), g_seen c v 6 (by decide), show UInt64.toNat 0 = 0 from rfl, show UInt64.toNat 1 = 1 from rfl, show UInt64.toNat 5 = 5 from rfl, show UInt64.toNat 6 = 6 from rfl, A.good] at hr
@@ -152,18 +155,15 @@ theorem wants_go {O n s c v o out P} (A : Answered P s c v o) (hr : Goes O n out
   generalize Drive.b4 (seen c v) 385 = N at *
   have l1 := A.long; have l2 := A.room
   have n5 : (5 + N).toNat = 5 + N.toNat := by rw [UInt64.toNat_add]; simp; omega
-  split at hr
-  · exact (halts _ hr).elim
-  rename_i hb
-  simp only [Bool.or_eq_true, not_or, decide_eq_true_eq, lt64, n5, l1] at hb
-  have b1 : 5 + N.toNat ≤ o.length := by omega
-  have hS : (c 1 - 5 - N).toNat = o.length - 5 - N.toNat := by
-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [l1]; simp; omega)), l1]; simp; omega)), UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [l1]; simp; omega)), l1]; rfl
-  have b2 : (c 1 - 5 - N).toNat ≤ 1048576 := by have := hb.2; simp at this; omega
   have e0 : v.getD 0 0 = o.getD 0 0 := A.byte 0 (by decide) (by omega)
   have e1 : big4 (v.drop 1) = big4 (o.drop 1) := by
     have d : ∀ (l : List UInt8) j, (l.drop 1).getD j 0 = l.getD (1 + j) 0 := fun l j => by simp [List.getD_eq_getElem?_getD, Nat.add_comm]
     unfold big4; rw [d, d, d, d, d, d, d, d, A.byte (1 + 0) (by decide) (by omega), A.byte (1 + 1) (by decide) (by omega), A.byte (1 + 2) (by decide) (by omega), A.byte (1 + 3) (by decide) (by omega)]
+  have b1 : 5 + N.toNat ≤ o.length := by rw [hN, e1]; exact W.1
+  have hS : (c 1 - 5 - N).toNat = o.length - 5 - N.toNat := by
+    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [l1]; simp; omega)), l1]; simp; omega)), UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [l1]; simp; omega)), l1]; rfl
+  have b2 : (c 1 - 5 - N).toNat ≤ 1048576 := by have := W.2; rw [state, List.length_drop, List.length_drop, ← e1, ← hN] at this; omega
+  rw [if_neg (by simp only [Bool.or_eq_true, not_or, decide_eq_true_eq, lt64, n5, l1]; exact ⟨⟨by decide, by omega⟩, by simp only [UInt64.reduceToNat]; omega⟩)] at hr
   rw [e0] at hr
   refine ⟨N, c 1 - 5 - N, by rw [hN, e1], b1, hS, b2, by rw [hN]; exact hlt, _, rfl, ?_⟩
   simp only [oUT_eq, sTA_eq, nEW_eq] at hr

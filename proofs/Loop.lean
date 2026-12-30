@@ -39,12 +39,17 @@ theorem output_parts (k : UInt8) (p : List UInt8) (t : St) (h : p.length < 2 ^ 3
   refine ⟨rfl, ?_, ?_⟩
   · rw [payload, e, size4_big _ h, e5, List.take_left]
   · rw [state, e, size4_big _ h, e5, List.drop_left]
+theorem output_whole (k : UInt8) (p : List UInt8) (t : St) (h : p.length < 2 ^ 32) : 5 + big4 ((output k p t).drop 1) ≤ (output k p t).length := by
+  have e : (output k p t).drop 1 = size4 p.length ++ (p ++ t.bytes) := by simp [output]
+  rw [e, size4_big _ h]; simp [output, size4]; omega
 /-- **nothing in this round is too long**: not the output of `step` for nano's limit, not the event that answers it together with the state for the 1 MiB that a program may get, and not what a tool gets; a tool has a number that `drive` knows; and a file is never wanted with more than 900000 bytes, or with a path of more than 254 -/
 structure Takes (D : Disk) (o : List UInt8) : Prop where
   output : o.length ≤ 2097152
   next : 4 + (reply D o).length + (state o).length ≤ 1048576
   tool : kind o = 2 → (payload o).length ≤ 1048577 ∧ 1 ≤ (payload o).getD 0 0 ∧ (payload o).getD 0 0 ≤ 13
   file : kind o = 1 → big4 (payload o) ≤ 900000 ∧ (payload o).length ≤ 258
+  whole : 5 + big4 (o.drop 1) ≤ o.length
+  kinds : kind o = 0 ∨ (kind o = 1 ∧ 4 ≤ (payload o).length) ∨ (kind o = 2 ∧ 1 ≤ (payload o).length) ∨ kind o = 4
 /-- after at most `b` rounds, and nothing on the way is too long -/
 def Reach (D : Disk) (b : Nat) (o o' : List UInt8) : Prop := ∃ n ≤ b, arounds D n o = o' ∧ ∀ i < n, Takes D (arounds D i o)
 theorem arounds_add (D : Disk) (n k : Nat) : ∀ o, arounds D (n + k) o = arounds D k (arounds D n o) := by
@@ -81,13 +86,15 @@ structure Small (t : St) : Prop where
 theorem input_len (ev : List UInt8) (t : St) : (input ev t).length = 14 + ev.length + t.line.length + t.said.length + t.text.length + t.grid.length := by simp [input, St.bytes, size4]; omega
 theorem St.bytes_len (t : St) : t.bytes.length = 10 + t.line.length + t.said.length + t.text.length + t.grid.length := by simp [St.bytes, size4]; omega
 /-- a round is so, if its state is `Small`, and the event and the text are not too long together -/
-theorem takes {D : Disk} {k : UInt8} {p : List UInt8} {t : St} (S : Small t) (hp : p.length ≤ 1000001) (hr : (reply D (output k p t)).length + t.text.length ≤ 902100) (h1 : k = 1 → big4 p ≤ 900000 ∧ p.length ≤ 258) (h2 : k = 2 → 1 ≤ p.getD 0 0 ∧ p.getD 0 0 ≤ 13) : Takes D (output k p t) := by
+theorem takes {D : Disk} {k : UInt8} {p : List UInt8} {t : St} (S : Small t) (hk : k = 0 ∨ (k = 1 ∧ 4 ≤ p.length) ∨ k = 2 ∨ k = 4) (hp : p.length ≤ 1000001) (hr : (reply D (output k p t)).length + t.text.length ≤ 902100) (h1 : k = 1 → big4 p ≤ 900000 ∧ p.length ≤ 258) (h2 : k = 2 → 1 ≤ p.getD 0 0 ∧ p.getD 0 0 ≤ 13) : Takes D (output k p t) := by
   obtain ⟨a, b, c⟩ := output_parts k p t (by omega)
   have := S.line; have := S.said; have := S.text; have := S.grid; have := t.bytes_len
-  exact ⟨by simp only [output, List.length_append, List.length_cons, size4, List.length_nil]; omega, by rw [c]; omega, fun q => by rw [b]; exact ⟨by omega, h2 (a.symm.trans q)⟩, fun q => by rw [b]; exact h1 (a.symm.trans q)⟩
-theorem takes_go {D : Disk} {t : St} (S : Small t) : Takes D (output 4 [] t) := takes S (by simp) (by rw [reply_go]; have := S.text; simp; omega) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
+  exact ⟨by simp only [output, List.length_append, List.length_cons, size4, List.length_nil]; omega, by rw [c]; omega, fun q => by rw [b]; exact ⟨by omega, h2 (a.symm.trans q)⟩, fun q => by rw [b]; exact h1 (a.symm.trans q),
+    output_whole k p t (by omega),
+    by rw [a, b]; rcases hk with q | q | q | q; exact .inl q; exact .inr (.inl q); exact .inr (.inr (.inl ⟨q, by have := (h2 q).1; cases p with | nil => exact absurd this (by decide) | cons x l => simp⟩)); exact .inr (.inr (.inr q))⟩
+theorem takes_go {D : Disk} {t : St} (S : Small t) : Takes D (output 4 [] t) := takes S (.inr (.inr (.inr rfl))) (by simp) (by rw [reply_go]; have := S.text; simp; omega) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
 theorem takes_file {D : Disk} {r : Nat} {w : Text} {t : St} (S : Small t) (hr : r ≤ 900000) (hw : w.length ≤ 254) (h : 1 + r + t.text.length ≤ 902100) : Takes D (output 1 (size4 r ++ w) t) := by
-  refine takes S (by simp [size4]; omega) ?_ (fun _ => ⟨by rw [size4_big _ (by omega)]; exact hr, by simp [size4]; omega⟩) (fun h => absurd h (by decide))
+  refine takes S (.inr (.inl ⟨rfl, by simp [size4]⟩)) (by simp [size4]; omega) ?_ (fun _ => ⟨by rw [size4_big _ (by omega)]; exact hr, by simp [size4]; omega⟩) (fun h => absurd h (by decide))
   rw [reply_file D r w t (by omega) (by omega)]
   have : (fileEvent ((D w).map fun f => if f.length ≤ r then some f else none)).length ≤ 1 + r := by
     cases D w with
@@ -267,7 +274,7 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
   obtain ⟨st, out⟩ := R
   have hbl : blk.length ≤ 1000000 := by rw [hb]; split <;> omega
   have N6 := N.with 6 [] (by simp)
-  refine Reach.next (by decide) (by simp; omega) (takes N6.small (by simp; omega) ?_ (fun h => absurd h (by decide)) (fun _ => hk13)) ?_
+  refine Reach.next (by decide) (by simp; omega) (takes N6.small (.inr (.inr (.inl rfl))) (by simp; omega) ?_ (fun h => absurd h (by decide)) (fun _ => hk13)) ?_
   · rw [reply_tool _ _ _ _ (by omega)]; generalize program _ blk = P
     by_cases q : P.length - (if (number c.tool).toUInt8 = 2 then 0 else 1) ≤ 900000 ∧ ¬((number c.tool).toUInt8 = 5 ∧ 100000 < (blk.drop 1).count 10)
     · rw [if_pos q]; have := q.1; simp only [List.length_cons, List.length_nil]; split at this <;> omega

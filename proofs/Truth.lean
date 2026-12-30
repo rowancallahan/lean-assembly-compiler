@@ -37,7 +37,7 @@ theorem ask_more (D : Nat → List UInt8) (p : List (List UInt8)) (read : List N
 theorem num_nr (a b c d : UInt8) : (num [1, a, b, c, d]).toNat = Fat.nr a b c d := by
   have h1 := a.toNat_lt; have h2 := b.toNat_lt; have h3 := c.toNat_lt; have h4 := d.toNat_lt
   unfold num Fat.nr; simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.toNat_add, UInt64.toNat_mul, UInt8.toNat_toUInt64, UInt64.reduceToNat]; omega
-theorem rounds_true {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {D : Volume} (hD : M.vols[v]? = some D) (p : UInt64) (P : List UInt8 → List UInt8) (hP : ∀ x l, O.program (low p) x = some l → l = P x) (names : List (List UInt8)) (f : Nat) :
+theorem rounds_true {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {D : Volume} (hD : M.vols[v]? = some D) (p : UInt64) (P : List UInt8 → List UInt8) (hP : ∀ x, says p x = P x) (names : List (List UInt8)) (f : Nat) :
     ∀ (read : List Nat) (k t c : UInt64) (C : Cache) (l c' C'), rounds O M lim v p f (Fat.ask D.sector names read) k t c C = (some l, c', C') → ∃ n, Asks P D.sector names n read l := by
   have hs : ∀ s, sector M v s = D.sector s.toNat := fun s => by unfold sector; rw [List.getD_eq_getElem?_getD, hD]; rfl
   induction f with
@@ -46,11 +46,11 @@ theorem rounds_true {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {D : Vo
     intro read k t c C l c' C' h
     rw [rounds] at h; split at h
     · simp at h
+    dsimp only at h; generalize hl0 : says p (Fat.ask D.sector names read) = l0 at h
     split at h
     · simp at h
-    · rename_i l0 e
-      obtain ⟨e1, e2⟩ := Option.filter_eq_some_iff.1 e
-      have e3 := hP _ _ e1; have e4 := (proper_iff l0).1 e2
+    · rename_i e
+      have e3 := hl0.symm.trans (hP _); have e4 := (proper_iff l0).1 (by simpa using e)
       split at h
       · rename_i two; simp only [Prod.mk.injEq, Option.some.injEq] at h
         exact ⟨1, .now _ _ (by rw [← h.1]; exact e3.symm) (by rw [← h.1]; exact two) (by rw [← h.1]; exact e4.1)⟩
@@ -59,7 +59,6 @@ theorem rounds_true {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {D : Vo
         obtain ⟨a, b, c1, d, hl⟩ : ∃ a b c d, l0 = [1, a, b, c, d] := by
           match l0, o2 with
           | [z, a, b, c, d], _ => have : z = 1 := o1; exact ⟨a, b, c, d, by rw [this]⟩
-        dsimp only at h
         have nn : (num l0).toNat = Fat.nr a b c1 d := by rw [hl]; exact num_nr ..
         rw [hs, nn, ← ask_more] at h
         have done : ∀ {k t c C}, rounds O M lim v p f (Fat.ask D.sector names (read ++ [Fat.nr a b c1 d])) k t c C = (some l, c', C') → ∃ n, Asks P D.sector names n read l := fun h => by
@@ -69,20 +68,20 @@ theorem rounds_true {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {D : Vo
         split at h
         · exact done h
         · simp at h
-theorem rounds_len {O : Outside} (S : Short O) (M : Machine) (lim : UInt64) (v : Nat) (p : UInt64) (f : Nat) : ∀ (q : List UInt8) (k t c : UInt64) (C : Cache) (l c' C'), rounds O M lim v p f q k t c C = (some l, c', C') → l.length ≤ 2097152 := by
+theorem rounds_len {O : Outside} (M : Machine) (lim : UInt64) (v : Nat) (p : UInt64) (f : Nat) : ∀ (q : List UInt8) (k t c : UInt64) (C : Cache) (l c' C'), rounds O M lim v p f q k t c C = (some l, c', C') → l.length ≤ 2097152 := by
   induction f with
   | zero => intro q k t c C l c' C' h; simp [rounds] at h
   | succ f ih =>
     intro q k t c C l c' C' h
     rw [rounds] at h; split at h
     · simp at h
-    split at h
+    rename_i w; dsimp only at h; split at h
     · simp at h
-    · rename_i l0 e
-      split at h
-      · simp only [Prod.mk.injEq, Option.some.injEq] at h; rw [← h.1]; exact S _ _ _ (Option.filter_eq_some_iff.1 e).1
-      · dsimp only at h
-        split at h
+    · split at h
+      · simp only [Prod.mk.injEq, Option.some.injEq] at h; rw [← h.1]; unfold says; split
+        · exact Fat.Long.m_len _
+        · exact Dir.Long.m_len _ (Nat.le_of_not_lt fun z => w (.inr z))
+      · split at h
         · exact ih _ _ _ _ _ _ _ _ h
         split at h
         · exact ih _ _ _ _ _ _ _ _ h
@@ -110,7 +109,7 @@ variable {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {D : Volume}
 theorem dir_true (R : Ours O) (T : Steady O M) (hD : M.vols[v]? = some D) (l : List (List UInt8)) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) {f k t c C a c' C'} (h : rounds O M lim v 10 f (asking l) k t c C = (some a, c', C')) :
     ∃ es, Dir.inside D.sector l = some es ∧ es.flatten = a.drop 1 := by
   rw [asking_ask D.sector] at h
-  obtain ⟨n, hn⟩ := rounds_true hD 10 Dir.m (fun x l h => R.dir x l h) l f [] k t c C a c' C' h
+  obtain ⟨n, hn⟩ := rounds_true hD 10 Dir.m (fun x => rfl) l f [] k t c C a c' C' h
   have e := around_same (asks_dir hn) (Dir.dir_shows D.sector (T.sound D (List.mem_of_getElem? hD)).1 l k4 k3)
   cases q : Dir.inside D.sector l with
   | none => rw [q] at e; simp at e
@@ -131,12 +130,12 @@ theorem checks_true (R : Ours O) (T : Steady O M) (hD : M.vols[v]? = some D) (l 
       by_cases b : 1048576 < a.length + 10
       · rw [if_pos b] at h; simp at h
       rw [if_neg b] at h
-      by_cases q : O.program 13 (l.getD i [] ++ a.drop 1) = some [1]
+      by_cases q : Once.m (l.getD i [] ++ a.drop 1) = [1]
       · rw [if_pos q] at h
         by_cases z : m = i
         · subst z
           obtain ⟨es, e1, e2⟩ := dir_true R T hD (l.take m) (by simp; omega) (fun a h => k4 a (List.mem_of_mem_take h)) hr
-          exact ⟨es, e1, by rw [e2]; exact (R.once _ _ q).symm⟩
+          exact ⟨es, e1, by rw [e2]; exact q⟩
         · exact ih (i + 1) r2 r3 c' C' (by omega) h m (by omega) h2
       · rw [if_neg q] at h; simp at h
 theorem once_true (T : Steady O M) (hD : M.vols[v]? = some D) (l : List (List UInt8)) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) (h : ∀ m, m < l.length → ∃ es, Dir.inside D.sector (l.take m) = some es ∧ Once.m (l.getD m [] ++ es.flatten) = [1]) : Volumes.once D.sector l = true := by
@@ -230,13 +229,13 @@ theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 254 M.vols.le
         rw [if_pos rfl, ← Option.some.inj ls, ← e2]; rfl
       | false =>
         rw [asking_ask D.sector] at hr
-        obtain ⟨n, hn⟩ := rounds_true hD 8 Fat.m (fun x l h => R.fat x l h) l FUEL [] 0 0 c1 C1 a c2 C2 hr
+        obtain ⟨n, hn⟩ := rounds_true hD 8 Fat.m (fun x => rfl) l FUEL [] 0 0 c1 C1 a c2 C2 hr
         unfold ended; rw [if_neg (by decide)]; dsimp only
         by_cases b : a.length < 6 ∨ (a.getD 1 0).toUInt64 * 512 = 0 ∨ UInt64.ofNat a.length ≠ 6 + (num (a.drop 1) + (a.getD 1 0).toUInt64 * 512 - 1) / ((a.getD 1 0).toUInt64 * 512) * 4
         · rw [if_pos b]; trivial
         rw [if_neg b]; rw [not_or, not_or, Decidable.not_not] at b
         obtain ⟨b1, b2, b3⟩ := b
-        have hl := rounds_len R.short _ _ _ _ _ _ _ _ _ _ _ _ _ hr
+        have hl := rounds_len _ _ _ _ _ _ _ _ _ _ _ _ _ hr
         have an : (UInt64.ofNat a.length).toNat = a.length := by simp; omega
         have ns : (num (a.drop 1)).toNat < 2 ^ 32 := by
           have h1 := ((a.drop 1).getD 1 0).toNat_lt; have h2 := ((a.drop 1).getD 2 0).toNat_lt; have h3 := ((a.drop 1).getD 3 0).toNat_lt; have h4 := ((a.drop 1).getD 4 0).toNat_lt
@@ -268,8 +267,6 @@ theorem meant {vs : List Volume} {path : Text} {v dir l} (hp : path.length < 255
 theorem look_true {O : Outside} {M : Machine} (R : Ours O) (T : Steady O M) (lim : UInt64) (path : Text) (hp : path.length < 255) (hL : ¬(path = txt "/" ∧ Volumes.alone M.vols = false)) (c : UInt64) (C : Cache) :
     Says M.vols path (lookAt O M lim path c C).1 := by
   unfold lookAt
-  split
-  · trivial
   split
   · trivial
   rename_i v dir l wh

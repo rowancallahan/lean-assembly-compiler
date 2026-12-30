@@ -28,7 +28,7 @@ def checks (l : List (List UInt8)) : Nat → Nat → UInt64 → Cache → Bool �
   | 0, _, c, C => (true, c, C)
   | j + 1, i, c, C => match rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C with
     | (none, c, C) => (false, c, C)
-    | (some es, c, C) => if 1048576 < es.length + 10 then (false, c, C) else if O.program 13 (l.getD i [] ++ es.drop 1) = some [1] then checks l j (i + 1) c C else (false, c, C)
+    | (some es, c, C) => if 1048576 < es.length + 10 then (false, c, C) else if Once.m (l.getD i [] ++ es.drop 1) = [1] then checks l j (i + 1) c C else (false, c, C)
 def search (dir : Bool) (l : List (List UInt8)) (c : UInt64) (C : Cache) : Found × UInt64 × Cache :=
   match checks O M lim v l l.length 0 c C with
   | (false, c, C) => (.no, c, C)
@@ -36,6 +36,22 @@ def search (dir : Bool) (l : List (List UInt8)) (c : UInt64) (C : Cache) : Found
     | (none, c, C) => (.no, c, C)
     | (some a, c, C) => ((ended O M v dir c a).1, (ended O M v dir c a).2, C)
 end
+/-- an answer after some rounds is one of the program, and it starts with 2 -/
+theorem rounds_got {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {p : UInt64} (f : Nat) : ∀ {q k t c C a c' C'}, rounds O M lim v p f q k t c C = (some a, c', C') → ∃ q, says p q = a ∧ a.getD 0 0 = 2 := by
+  induction f with
+  | zero => intro q k t c C a c' C' h; unfold rounds at h; exact absurd (congrArg Prod.fst h) (by simp)
+  | succ f ih =>
+    intro q k t c C a c' C' h; unfold rounds at h; split at h
+    · exact absurd (congrArg Prod.fst h) (by simp)
+    dsimp only at h; split at h
+    · exact absurd (congrArg Prod.fst h) (by simp)
+    split at h
+    · rename_i z; have := congrArg Prod.fst h; simp only [Option.some.injEq] at this; subst this; exact ⟨q, rfl, z⟩
+    split at h
+    · exact ih h
+    split at h
+    · exact ih h
+    · exact absurd (congrArg Prod.fst h) (by simp)
 /-- the cells that stay as they are while a path is looked at -/
 def still : List Nat := [5, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 19, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 41]
 /-- the same for the memory: `t` is the place for the answer -/
@@ -47,11 +63,11 @@ theorem Within.past {w c w' c'} (h : Within w c w' c') (t : Nat) : Past t w c w'
 def SeesStill (x : List UInt8) (c : Cells) : Prop := ∀ i : UInt64, i.toNat ∈ eyes → Drive.g x i = c i.toNat
 theorem Sees.still {x c} (h : Sees x c) : SeesStill x c := h
 /-- the look at a path has ended -/
-def Ended (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (v n : Nat) (out : State × List UInt8) (t : Nat) (s : State) (c : Cells) (r : Found × UInt64 × Cache) : Prop :=
+def Ended (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (v : Nat) (n : Int) (out : Option (State × List UInt8)) (t : Nat) (s : State) (c : Cells) (r : Found × UInt64 × Cache) : Prop :=
   ∃ m ≤ n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Reads L M s.drawn st cmd lim v r.2.2 s2.mem c2 ∧ Past t s.mem c s2.mem c2 ∧ SeesStill x c2 ∧ match r.1 with
-    | .no => obeys O m s2 (Drive.fail x r.2.1 []) = some out
-    | .big => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ obeys O m s2 (Drive.big x []) = some out
-    | .yes a => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ if (c 13).toNat < a.length then obeys O m s2 (Drive.big x []) = some out else slice s2.mem t a.length = a ∧ obeys O m s2 (Drive.found x (UInt64.ofNat a.length) []) = some out
+    | .no => Comes O m s2 (Drive.fail x r.2.1 []) out
+    | .big => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ Comes O m s2 (Drive.big x []) out
+    | .yes a => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ if (c 13).toNat < a.length then Comes O m s2 (Drive.big x []) out else slice s2.mem t a.length = a ∧ Comes O m s2 (Drive.found x (UInt64.ofNat a.length) []) out
 theorem Ended.via {O L M st cmd lim v n out t s c r n' s' c'} (h : Ended O L M st cmd lim v n' out t s' c' r) (hn : n' ≤ n) (hd : s'.drawn = s.drawn) (W : Past t s.mem c s'.mem c') : Ended O L M st cmd lim v n out t s c r := by
   obtain ⟨m, hm, s2, c2, x, h1, h2, h3, h4, h5, h6⟩ := h; rw [hd] at h1 h3; refine ⟨m, by omega, s2, c2, x, h1, h2, h3, W.trans h4, h5, ?_⟩
   rw [W.2 13 (by decide)] at h6; exact h6
@@ -61,7 +77,7 @@ def answers (c : Cells) (x : List UInt8) : List UInt8 :=
   if c 17 = 1 then (if 1048577 < c 1 then Drive.fail x (c 10) [] else Drive.nxt x 15 0 0 (Drive.run x 12 (c 1 - 1) (Drive.cp x (0x200000 + 1) 0 (c 1 - 1) []))) else
   if (decide (c 1 < 6) || rd x 385 * 512 == 0 || c 1 != 6 + (Drive.b4 x 386 + rd x 385 * 512 - 1) / (rd x 385 * 512) * 4) = true then Drive.fail x (c 10) [] else if 900000 < Drive.b4 x 386 then Drive.big x [] else Drive.nxt x 16 0x200000 (c 1) (Drive.ce x 46 (Drive.b4 x 386) [])
 theorem got_two {O n s c out l} (hr : Goes O n out s c (slice s.mem OUT 8)) (h4 : c 4 = 12) (h0 : c 0 = 0) (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (h2 : l.getD 0 0 = 2) :
-    obeys O n s (answers c (seen c (slice s.mem OUT 8))) = some out := by
+    Comes O n s (answers c (seen c (slice s.mem OUT 8))) out := by
   obtain ⟨H, hr⟩ := hr
   rw [m_got _ _ h4] at hr; unfold Drive.got at hr; dsimp only at hr
   have b0 : (slice s.mem OUT 8).getD 0 0 = 2 := by rw [slice_get _ _ _ _ (by decide), ← slice_get s.mem OUT l.length 0 (by omega), ho, h2]
@@ -91,7 +107,7 @@ theorem seesStill (c c' : Cells) (v : List UInt8) (h : ∀ i ∈ still, c' i = c
 theorem g3' {w w' : Mem} (h : Keep w w') (n : Nat) (hn : n ≤ 2097152) : slice w' OUT n = slice w OUT n := h _ _ (by decide) (.inl (by simp only [OUT, CELLS]; omega))
 /-- **a directory**: `list` makes a text of the entries -/
 theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
-    (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (hl2 : ¬1048577 < l.length) (hr : obeys O n s (Drive.nxt x 15 0 0 (Drive.run x 12 (c 1 - 1) (Drive.cp x (0x200000 + 1) 0 (c 1 - 1) []))) = some out) :
+    (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (hl2 : ¬1048577 < l.length) (hr : Comes O n s (Drive.nxt x 15 0 0 (Drive.run x 12 (c 1 - 1) (Drive.cp x (0x200000 + 1) 0 (c 1 - 1) []))) out) :
     Ended O L M st cmd lim v n out t s c ((match O.program 12 (l.drop 1) with | none => (.no, ca) | some t => (.yes t, ca) : Found × UInt64).1, (match O.program 12 (l.drop 1) with | none => (.no, ca) | some t => (.yes t, ca) : Found × UInt64).2, C) := by
   have tn := ht.nums
   rw [nxt_app, cp_0, run_b] at hr
@@ -105,7 +121,7 @@ theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours
   have so : slice s.mem (OUT + 1) (l.drop 1).length = l.drop 1 := by rw [dl, ← slice_drop _ _ _ _ (by omega), ho]
   have ef : effect O (s.mem, c) [.cp (0x200000 + 1) 0 (c 1 - 1), .prog 12 (c 1 - 1)] = (after (write s.mem 0 (l.drop 1)) (O.program 12 (l.drop 1)), ran c (O.program 12 (l.drop 1))) := by
     rw [act2, Act.on, Act.on, lO, l0, l12, ln, so]; dsimp only; rw [show slice (write s.mem 0 (l.drop 1)) 0 (l.drop 1).length = l.drop 1 from slice_write ..]
-  obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R [.cp (0x200000 + 1) 0 (c 1 - 1), .prog 12 (c 1 - 1)] H ⟨.inr (by rw [l0, ln]; simp only [CELLS]; omega), fun _ => ⟨by show low 12 ≠ 15; rw [l12]; decide, fun _ => trivial⟩⟩ x 15 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
+  obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R [.cp (0x200000 + 1) 0 (c 1 - 1), .prog 12 (c 1 - 1)] H ⟨⟨.inr (by rw [l0, ln]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, l0, ln]; simp only [OUT, size] at *; omega⟩, ⟨by show low 12 ≠ 15; rw [l12]; decide, by show low _ ≤ _; rw [ln]; omega⟩, trivial⟩ x 15 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
   have r4 : s1.drawn = s.drawn := r4
   rw [ef] at r1 r3; dsimp only at r1 r3
   have sh := R.short 12 (l.drop 1)
@@ -126,7 +142,7 @@ theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours
   | none =>
     simp only [ran, set_same, set_other _ 1 0 _ (show 0 ≠ 1 by decide)] at g1
     rw [if_pos (by decide)] at g1
-    exact ⟨m, Nat.le_of_lt hm, s1, _, _, r4, H1, Rd1, W, Sx, g1⟩
+    exact ⟨m, Int.le_of_lt hm, s1, _, _, r4, H1, Rd1, W, Sx, g1⟩
   | some a =>
     have al := sh a rfl
     have an : (UInt64.ofNat a.length).toNat = a.length := by simp; omega
@@ -134,14 +150,14 @@ theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours
     rw [if_neg (by decide)] at g1
     by_cases big : (c 13).toNat < a.length
     · rw [if_pos (by rw [lt64, an]; exact big)] at g1
-      refine ⟨m, Nat.le_of_lt hm, s1, _, _, r4, H1, Rd1, W, Sx, ⟨(rc 10 (by decide) (by decide) (by decide)).trans h10, (g_seen _ _ 10 (by decide)).trans ((rc 10 (by decide) (by decide) (by decide)).trans h10)⟩, ?_⟩
+      refine ⟨m, Int.le_of_lt hm, s1, _, _, r4, H1, Rd1, W, Sx, ⟨(rc 10 (by decide) (by decide) (by decide)).trans h10, (g_seen _ _ 10 (by decide)).trans ((rc 10 (by decide) (by decide) (by decide)).trans h10)⟩, ?_⟩
       rw [if_pos big]; exact g1
     rw [if_neg (by rw [lt64, an]; exact big), found_app, cp_0] at g1
     have lO' : low 0x200000 = OUT := rfl
     have la : low (UInt64.ofNat a.length) = a.length := by rw [low_of _ (by omega), an]
     have lt : low (c 14) = t := by rw [low_of _ (by omega), h14]
     have oa : slice s1.mem OUT a.length = a := by rw [g3' r3 a.length al]; exact a3 a rfl
-    obtain ⟨h5, m2, hm2, g2⟩ := run_more (d := s1.drawn) R.short (.cp 0x200000 (c 14) (UInt64.ofNat a.length)) [] H1 ⟨.inl (by rw [lt]; simp only [CELLS]; omega), fun _ => trivial⟩ g1
+    obtain ⟨h5, m2, hm2, g2⟩ := run_more (d := s1.drawn) R.short (.cp 0x200000 (c 14) (UInt64.ofNat a.length)) [] H1 ⟨⟨.inl (by rw [lt]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO', lt, la]; simp only [OUT, size] at *; omega⟩, trivial⟩ g1
     have ef2 : effect O (s1.mem, set (ran c (some a)) 4 15) [.cp 0x200000 (c 14) (UInt64.ofNat a.length)] = (write s1.mem t a, set (ran c (some a)) 4 15) := by rw [effect, effect, Act.on, lO', lt, la, oa]
     have h5 : Holds (write s1.mem t a) (set (ran c (some a)) 4 15) := by have := h5; rw [ef2] at this; exact this
     rw [ef2] at g2; dsimp only at g2
@@ -164,8 +180,8 @@ theorem numbers_len : ∀ (n : Nat) (l : List UInt8), l.length = 4 * n → (numb
         rw [this, show 4 * (j + 1) = 4 * j + 4 by omega]; rfl
 /-- **a file**: its clusters are read, one after the other -/
 theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h2 : c 2 = 0) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
-    (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : 6 ≤ l.length) (hl2 : l.length ≤ 2097152) (sz z : UInt64) (hz : z = (l.getD 1 0).toUInt64 * 512) (hz0 : z ≠ 0) (hs : sz.toNat ≤ 900000) (hn : UInt64.ofNat l.length = 6 + (sz + z - 1) / z * 4)
-    (hr : obeys O n s (Drive.nxt x 16 0x200000 (c 1) (Drive.ce x 46 sz [])) = some out) :
+    (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : 6 ≤ l.length) (hl2 : l.length ≤ 2097152) (sz z : UInt64) (hz : z = (l.getD 1 0).toUInt64 * 512) (hz0 : z ≠ 0) (hu : (l.getD 1 0).toNat ≤ 128) (hs : sz.toNat ≤ 900000) (hn : UInt64.ofNat l.length = 6 + (sz + z - 1) / z * 4)
+    (hr : Comes O n s (Drive.nxt x 16 0x200000 (c 1) (Drive.ce x 46 sz [])) out) :
     Ended O L M st cmd lim v n out t s c ((if bringsAll O (M.dev v) z.toNat (numbers (l.drop 6)) then (.yes ((brought O (M.dev v) z.toNat (numbers (l.drop 6))).take sz.toNat), ca) else (.no, ca + 100000000) : Found × UInt64).1, (if bringsAll O (M.dev v) z.toNat (numbers (l.drop 6)) then (.yes ((brought O (M.dev v) z.toNat (numbers (l.drop 6))).take sz.toNat), ca) else (.no, ca + 100000000) : Found × UInt64).2, C) := by
   have tn := ht.nums
   have pb := (l.getD 1 0).toNat_lt
@@ -185,7 +201,7 @@ theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours 
   generalize hcs : numbers (l.drop 6) = cs at *
   rw [nxt_app, ce_0] at hr
   have cn : (c 1).toNat ≤ 8406 := by omega
-  obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R [.ce 46 sz] H ⟨by show UInt64.toNat 46 < 48; decide, fun _ => trivial⟩ x 16 0x200000 (c 1) (by decide) (by omega) (.inr (by decide)) (.inr (.inl (by rw [show UInt64.toNat 0x200000 = 2097152 by decide]; simp only [CELLS]; omega))) hr
+  obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R [.ce 46 sz] H ⟨⟨by show UInt64.toNat 46 < 48; decide, trivial⟩, trivial⟩ x 16 0x200000 (c 1) (by show 2097152 + _ ≤ _; simp only [size]; omega) (by omega) (.inr (by decide)) (.inr (.inl (by rw [show UInt64.toNat 0x200000 = 2097152 by decide]; simp only [CELLS]; omega))) hr
   have r4 : s1.drawn = s.drawn := r4
   have ef : effect O (s.mem, c) [.ce 46 sz] = (write s.mem (CELLS + 368) (word sz), set c 46 sz) := rfl
   rw [ef] at r1 r3; dsimp only at r1 r3
@@ -203,7 +219,7 @@ theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours 
   rw [rz] at g1
   have ll : (len (seen c1 l)).toNat = 384 + l.length := by unfold len; rw [show (seen c1 l).length.toUInt64 = UInt64.ofNat (seen c1 l).length from rfl, seen_len]; simp; omega
   rw [List.append_assoc] at g1
-  obtain ⟨h5, m2, hm2, g2⟩ := run_more (d := s1.drawn) R.short (.ce 2 0) [] H1 ⟨by show UInt64.toNat 2 < 48; decide, fun _ => trivial⟩ g1
+  obtain ⟨h5, m2, hm2, g2⟩ := run_more (d := s1.drawn) R.short (.ce 2 0) [] H1 ⟨⟨by show UInt64.toNat 2 < 48; decide, trivial⟩, trivial⟩ g1
   have ef2 : effect O (s1.mem, c1) [.ce 2 0] = (write s1.mem (CELLS + 16) (word 0), set c1 2 0) := rfl
   rw [ef2] at h5 g2; dsimp only at h5 g2
   have n9 : UInt64.toNat 390 = 390 := rfl
@@ -254,24 +270,24 @@ theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours 
     exact ⟨m4, by omega, s4, _, _, d4, H4, Rd4, W, Sx (slice w3 (UInt64.toNat 0) (UInt64.toNat 0)), g4⟩
 /-- **the answer for the whole path**, a directory or a file -/
 theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (h10 : c 10 = ca) (h2 : c 2 = 0) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
-    (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (hl2 : l.length ≤ 2097152) (h18 : ¬c 18 < c 19) (h17 : c 17 = if dir then 1 else 0) (hr : obeys O n s (answers c (seen c (slice s.mem OUT 8))) = some out) :
+    (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (hl2 : l.length ≤ 2097152) (h18 : ¬c 18 < c 19) (h17 : c 17 = if dir then 1 else 0) (hu : dir = false → (l.getD 1 0).toNat ≤ 128) (hr : Comes O n s (answers c (seen c (slice s.mem OUT 8))) out) :
     Ended O L M st cmd lim v n out t s c ((ended O M v dir ca l).1, (ended O M v dir ca l).2, C) := by
   have S := seesStill c c (slice s.mem OUT 8) (fun _ _ => rfl)
   have byte : ∀ i < 8, i < l.length → (slice s.mem OUT 8).getD i 0 = l.getD i 0 := fun i h3 h4 => by rw [slice_get _ _ _ _ h3, ← slice_get s.mem OUT l.length i h4, ho]
   unfold answers at hr; rw [if_neg h18, h17] at hr
-  have stop : ∀ {m'}, m' ≤ n → obeys O m' s (Drive.fail (seen c (slice s.mem OUT 8)) (c 10) []) = some out → Ended O L M st cmd lim v n out t s c (.no, ca, C) := fun hm' h =>
+  have stop : ∀ {m'}, m' ≤ n → Comes O m' s (Drive.fail (seen c (slice s.mem OUT 8)) (c 10) []) out → Ended O L M st cmd lim v n out t s c (.no, ca, C) := fun hm' h =>
     ⟨_, hm', s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, by rw [h10] at h; exact h⟩
   cases dir with
   | true =>
     rw [if_pos (show (if true = true then (1 : UInt64) else 0) = 1 from rfl)] at hr; unfold ended; rw [if_pos rfl]
     by_cases b : 1048577 < l.length
-    · rw [if_pos (by rw [lt64, h1]; exact b)] at hr; rw [if_pos b]; exact stop (Nat.le_refl _) hr
+    · rw [if_pos (by rw [lt64, h1]; exact b)] at hr; rw [if_pos b]; exact stop (Int.le_refl _) hr
     · rw [if_neg (by rw [lt64, h1]; exact b)] at hr; rw [if_neg b]
       have h := listed_ok K R hv ht H Rd S h10 h14 h13 h1 ho hl b hr; rw [R.lists _ (by rw [List.length_drop]; omega)] at h; exact h
   | false =>
     rw [if_neg (show ¬(if false = true then (1 : UInt64) else 0) = 1 by decide)] at hr; unfold ended; rw [if_neg (by decide)]; dsimp only
     by_cases b : l.length < 6
-    · rw [if_pos (by rw [show decide (c 1 < 6) = true from decide_eq_true (by rw [lt64, h1]; exact b)]; rfl)] at hr; rw [if_pos (.inl b)]; exact stop (Nat.le_refl _) hr
+    · rw [if_pos (by rw [show decide (c 1 < 6) = true from decide_eq_true (by rw [lt64, h1]; exact b)]; rfl)] at hr; rw [if_pos (.inl b)]; exact stop (Int.le_refl _) hr
     rw [show decide (c 1 < 6) = false from decide_eq_false (by rw [lt64, h1]; exact b), Bool.false_or] at hr
     have d : ∀ k, (l.drop 1).getD k 0 = l.getD (1 + k) 0 := fun k => by simp [List.getD_eq_getElem?_getD, Nat.add_comm]
     have e1 : Drive.b4 (seen c (slice s.mem OUT 8)) 386 = num (l.drop 1) := by
@@ -281,14 +297,14 @@ theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok)
     have c1 : c 1 = UInt64.ofNat l.length := UInt64.toNat_inj.1 (by rw [h1]; simp; omega)
     generalize hz : (l.getD 1 0).toUInt64 * 512 = z at *
     by_cases q : z = 0 ∨ UInt64.ofNat l.length ≠ 6 + (num (l.drop 1) + z - 1) / z * 4
-    · rw [if_pos (by rw [c1]; simpa using q)] at hr; rw [if_pos (.inr q)]; exact stop (Nat.le_refl _) hr
+    · rw [if_pos (by rw [c1]; simpa using q)] at hr; rw [if_pos (.inr q)]; exact stop (Int.le_refl _) hr
     · rw [if_neg (by rw [c1]; simpa using q)] at hr; rw [if_neg (by rw [not_or]; exact ⟨b, q⟩)]
       by_cases g : 900000 < (num (l.drop 1)).toNat
       · rw [if_pos (by rw [lt64]; exact g)] at hr; rw [if_pos g]
-        exact ⟨n, Nat.le_refl _, s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, ⟨h10, (g_seen _ _ 10 (by decide)).trans h10⟩, hr⟩
+        exact ⟨n, Int.le_refl _, s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, ⟨h10, (g_seen _ _ 10 (by decide)).trans h10⟩, hr⟩
       rw [if_neg (by rw [lt64]; exact g)] at hr; rw [if_neg g]
       rw [not_or] at q
-      exact filed_ok K R T hv ht H Rd S h10 h2 h14 h13 h1 ho (by omega) hl2 _ z hz.symm q.1 (by omega) (Decidable.not_not.1 q.2) hr
+      exact filed_ok K R T hv ht H Rd S h10 h2 h14 h13 h1 ho (by omega) hl2 _ z hz.symm q.1 (hu rfl) (by omega) (Decidable.not_not.1 q.2) hr
 /-! ## Name after name -/
 theorem m_once (c : Cells) (v : List UInt8) (h : c 4 = 14) : Drive.m (seen c v) = (if Drive.g (seen c v) 0 == 0 && rd (seen c v) 384 == 1 then Drive.name (seen c v) (Drive.g (seen c v) 18 + 1) [] else Drive.fail (seen c v) (Drive.g (seen c v) 10) []) := by phase h
 def NAM : Nat := 0x1311000
@@ -321,7 +337,7 @@ theorem flat_nth (l : List (List UInt8)) (h : ∀ a ∈ l, a.length = 11) : ∀ 
       rw [List.flatten_cons, show 11 * (i + 1) = 11 + 11 * i by omega, ← List.drop_drop, List.drop_left' (h a (by simp)), ih (fun b hb => h b (by simp [hb])) i (by simpa using hi)]; rfl
 /-- the question about name `i`, or about the whole path, is written and asked -/
 theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
-    (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : Sees x c) (h2 : c 2 = 0) (h10 : Drive.g x 10 = ca) (N : Named l s.mem c) (i : Nat) (hi : i ≤ l.length) (hr : obeys O n s (Drive.name x (UInt64.ofNat i) []) = some out) :
+    (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : Sees x c) (h2 : c 2 = 0) (h10 : Drive.g x 10 = ca) (N : Named l s.mem c) (i : Nat) (hi : i ≤ l.length) (hr : Comes O n s (Drive.name x (UInt64.ofNat i) []) out) :
     Rounded O L M st cmd lim v n out s (set c 18 (UInt64.ofNat i)) (rounds O M lim v (if i < l.length ∨ c 17 = 1 then 10 else 8) FUEL (asking (l.take i)) 0 0 ca C) := by
   have few := N.few
   have ni : (UInt64.ofNat i).toNat = i := by simp; omega
@@ -335,8 +351,8 @@ theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O)
     have nn : slice s.mem NAM 1 ++ slice s.mem (NAM + 1) (11 * l.length) = [l.length.toUInt8] ++ l.flatten := nn
     have h := (List.append_inj nn (by rw [slice_len]; rfl)).2
     rw [← slice_take s.mem (NAM + 1) (11 * l.length) _ (by omega), h]
-  have fin : ∀ (n' : Nat) (w' : Mem) (p : UInt64), n' ≤ n → low p ≠ 15 → Holds w' (set c 18 (UInt64.ofNat i)) → slice w' QUE (asking (l.take i)).length = asking (l.take i) → (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < QUE ∨ QUE + 2097152 ≤ i → w' i = s.mem i) →
-      obeys O n' ⟨w', s.drawn⟩ (Drive.ask x p (UInt64.ofNat (asking (l.take i)).length) 0 0 ca []) = some out → Rounded O L M st cmd lim v n out s (set c 18 (UInt64.ofNat i)) (rounds O M lim v p FUEL (asking (l.take i)) 0 0 ca C) := by
+  have fin : ∀ (n' : Int) (w' : Mem) (p : UInt64), n' ≤ n → p = 8 ∨ p = 10 → Holds w' (set c 18 (UInt64.ofNat i)) → slice w' QUE (asking (l.take i)).length = asking (l.take i) → (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < QUE ∨ QUE + 2097152 ≤ i → w' i = s.mem i) →
+      Comes O n' ⟨w', s.drawn⟩ (Drive.ask x p (UInt64.ofNat (asking (l.take i)).length) 0 0 ca []) out → Rounded O L M st cmd lim v n out s (set c 18 (UInt64.ofNat i)) (rounds O M lim v p FUEL (asking (l.take i)) 0 0 ca C) := by
     intro n' w' p hn' hp H' Q' E' hr'
     have W : Within s.mem (set c 18 (UInt64.ofNat i)) w' (set c 18 (UInt64.ofNat i)) := ⟨fun i i1 i2 _ i4 _ => E' i i1 i2 i4, fun _ _ => rfl⟩
     have R0 : Reads L M s.drawn st cmd lim v C s.mem (set c 18 (UInt64.ofNat i)) := by
@@ -362,7 +378,7 @@ theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O)
     have l2 : low (0x1600000 + 1) = QUE + 1 := rfl
     have l3 : low (0x1311000 + 1) = NAM + 1 := rfl
     have l4 : low (11 * UInt64.ofNat i) = 11 * i := by rw [low_of _ (by omega), m0]
-    obtain ⟨h1, m, hm, hr⟩ := run_more (d := s.drawn) R.short (.ce 18 (UInt64.ofNat i)) [.pk 0x1600000 (UInt64.ofNat i), .cp (0x1311000 + 1) (0x1600000 + 1) (11 * UInt64.ofNat i)] H ⟨by show UInt64.toNat 18 < 48; decide, fun _ => ⟨.inl (by rw [l1]; decide), fun _ => ⟨.inl (by rw [l2]; decide), fun _ => trivial⟩⟩⟩ hr
+    obtain ⟨h1, m, hm, hr⟩ := run_more (d := s.drawn) R.short (.ce 18 (UInt64.ofNat i)) [.pk 0x1600000 (UInt64.ofNat i), .cp (0x1311000 + 1) (0x1600000 + 1) (11 * UInt64.ofNat i)] H ⟨⟨by show UInt64.toNat 18 < 48; decide, trivial⟩, ⟨⟨.inl (by rw [l1]; decide), by show low _ + 8 ≤ _; rw [l1]; simp only [QUE, size] at *; omega⟩, ⟨.inl (by rw [l2]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [l3, l2, l4]; simp only [QUE, NAM, size] at *; omega⟩, trivial⟩⟩ hr
     have wl := word_len
     have ef : effect O (s.mem, c) [.ce 18 (UInt64.ofNat i), .pk 0x1600000 (UInt64.ofNat i), .cp (0x1311000 + 1) (0x1600000 + 1) (11 * UInt64.ofNat i)] = (write (write (write s.mem (CELLS + 144) (word (UInt64.ofNat i))) QUE (word (UInt64.ofNat i))) (QUE + 1) (l.flatten.take (11 * i)), set c 18 (UInt64.ofNat i)) := by
       simp only [effect, Act.on, l1, l2, l3, l4, show UInt64.toNat 18 = 18 from rfl, show CELLS + 8 * 18 = CELLS + 144 from rfl]
@@ -386,7 +402,7 @@ theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O)
     have l4 : low (1 + 11 * UInt64.ofNat i) = 1 + 11 * i := by rw [low_of _ (by omega), m1]
     have wl := word_len
     have li : l.take i = l := List.take_of_length_le (by omega)
-    obtain ⟨h1, m, hm, hr⟩ := run_more (d := s.drawn) R.short (.ce 18 (UInt64.ofNat i)) [.cp 0x1311000 0x1600000 (1 + 11 * UInt64.ofNat i)] H ⟨by show UInt64.toNat 18 < 48; decide, fun _ => ⟨.inl (by rw [l1]; decide), fun _ => trivial⟩⟩ hr
+    obtain ⟨h1, m, hm, hr⟩ := run_more (d := s.drawn) R.short (.ce 18 (UInt64.ofNat i)) [.cp 0x1311000 0x1600000 (1 + 11 * UInt64.ofNat i)] H ⟨⟨by show UInt64.toNat 18 < 48; decide, trivial⟩, ⟨⟨.inl (by rw [l1]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [l3, l1, l4]; simp only [QUE, NAM, size] at *; omega⟩, trivial⟩⟩ hr
     have ef : effect O (s.mem, c) [.ce 18 (UInt64.ofNat i), .cp 0x1311000 0x1600000 (1 + 11 * UInt64.ofNat i)] = (write (write s.mem (CELLS + 144) (word (UInt64.ofNat i))) QUE (asking l), set c 18 (UInt64.ofNat i)) := by
       simp only [effect, Act.on, l1, l3, l4, show UInt64.toNat 18 = 18 from rfl, show CELLS + 8 * 18 = CELLS + 144 from rfl]
       rw [slice_other _ _ _ _ _ (.inr (by rw [wl]; decide)), hi, N.names]
@@ -398,9 +414,9 @@ theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O)
 theorem once_two (x : List UInt8) : Once.m x = [1] ∨ Once.m x = [0] := by unfold Once.m; split <;> simp [put]
 /-- is the name there exactly once? -/
 theorem once_ok {O n s c x out es l i} (R : Ours O) (H : Holds s.mem c) (N : Named l s.mem c) (hi : i < l.length) (h18 : c 18 = UInt64.ofNat i) (h1 : (c 1).toNat = es.length) (ho : slice s.mem OUT es.length = es) (he : es.length ≠ 0) (hb : es.length + 10 ≤ 1048576)
-    (hr : obeys O n s (Drive.nxt x 14 0x200000 8 (Drive.run x 13 (c 1 + 10) (Drive.cp x (0x200000 + 1) 11 (c 1 - 1) (Drive.cp x (0x1311000 + 1 + 11 * c 18) 0 11 [])))) = some out) :
+    (hr : Comes O n s (Drive.nxt x 14 0x200000 8 (Drive.run x 13 (c 1 + 10) (Drive.cp x (0x200000 + 1) 11 (c 1 - 1) (Drive.cp x (0x1311000 + 1 + 11 * c 18) 0 11 [])))) out) :
     ∃ m < n, ∃ s1 c1, ∃ y, s1.drawn = s.drawn ∧ Holds s1.mem c1 ∧ (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → s1.mem i = s.mem i) ∧ (∀ j, j ≠ 0 → j ≠ 1 → j ≠ 4 → c1 j = c j) ∧ (∀ j ∈ calm, c1 j = c j) ∧ Sees y c1 ∧ (∀ i : UInt64, i.toNat < 48 → Drive.g y i = c1 i.toNat) ∧
-      if O.program 13 (l.getD i [] ++ es.drop 1) = some [1] then obeys O m s1 (Drive.name y (UInt64.ofNat (i + 1)) []) = some out else obeys O m s1 (Drive.fail y (c 10) []) = some out := by
+      if Once.m (l.getD i [] ++ es.drop 1) = [1] then Comes O m s1 (Drive.name y (UInt64.ofNat (i + 1)) []) out else Comes O m s1 (Drive.fail y (c 10) []) out := by
   have few := N.few
   have ni : (UInt64.ofNat i).toNat = i := by simp; omega
   have len : (l.getD i []).length = 11 := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; exact N.long _ (List.getElem_mem _)
@@ -433,11 +449,12 @@ theorem once_ok {O n s c x out es l i} (R : Ours O) (H : Holds s.mem c) (N : Nam
   have ef : effect O (s.mem, c) [.cp (0x1311000 + 1 + 11 * UInt64.ofNat i) 0 11, .cp (0x200000 + 1) 11 (c 1 - 1), .prog 13 (c 1 + 10)] =
       (after (write (write s.mem 0 (l.getD i [])) 11 (es.drop 1)) (O.program 13 (l.getD i [] ++ es.drop 1)), ran c (O.program 13 (l.getD i [] ++ es.drop 1))) := by
     simp only [effect, Act.on, l0, l11, l13, lO, lN, l1, l2, e1, e2, e3]
-  obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R [.cp (0x1311000 + 1 + 11 * UInt64.ofNat i) 0 11, .cp (0x200000 + 1) 11 (c 1 - 1), .prog 13 (c 1 + 10)] H ⟨.inr (by rw [l0, l11]; decide), fun _ => ⟨.inr (by rw [l11, l1]; simp only [CELLS]; omega), fun _ => ⟨by show low 13 ≠ 15; rw [l13]; decide, fun _ => trivial⟩⟩⟩ x 14 0x200000 8 (by decide) (by decide) (.inr (by decide)) (.inr (.inl (by decide))) hr
+  obtain ⟨m, hm, s1, r1, r3, r4⟩ := run_part (d := s.drawn) R [.cp (0x1311000 + 1 + 11 * UInt64.ofNat i) 0 11, .cp (0x200000 + 1) 11 (c 1 - 1), .prog 13 (c 1 + 10)] H ⟨⟨.inr (by rw [l0, l11]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lN, l0, l11]; simp only [NAM, size] at *; omega⟩, ⟨.inr (by rw [l11, l1]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, l11, l1]; simp only [OUT, size] at *; omega⟩, ⟨by show low 13 ≠ 15; rw [l13]; decide, by show low _ ≤ _; rw [l2]; omega⟩, trivial⟩ x 14 0x200000 8 (by decide) (by decide) (.inr (by decide)) (.inr (.inl (by decide))) hr
   have r4 : s1.drawn = s.drawn := r4
   rw [ef] at r1 r3; dsimp only at r1 r3
   have sh := R.short 13 (l.getD i [] ++ es.drop 1)
   have pr := R.once (l.getD i [] ++ es.drop 1)
+  have never := R.once' (l.getD i [] ++ es.drop 1) (by rw [List.length_append, len, List.length_drop]; omega)
   have tw := once_two (l.getD i [] ++ es.drop 1)
   obtain ⟨-, a2, a3⟩ := after_holds ((H.other 0 (l.getD i []) (.inr (by rw [len]; decide))).other 11 (es.drop 1) (.inr (by rw [dl]; simp only [CELLS]; omega))) (O.program 13 (l.getD i [] ++ es.drop 1)) sh
   generalize O.program 13 (l.getD i [] ++ es.drop 1) = res at *
@@ -449,8 +466,7 @@ theorem once_ok {O n s c x out es l i} (R : Ours O) (H : Holds s.mem c) (N : Nam
   rw [g_seen _ _ 0 (by decide), g_seen _ _ 18 (by decide), g_seen _ _ 10 (by decide), show UInt64.toNat 18 = 18 from rfl, show UInt64.toNat 10 = 10 from rfl, show UInt64.toNat 0 = 0 from rfl, rc 18 (by decide) (by decide) (by decide), rc 10 (by decide) (by decide) (by decide), h18, show UInt64.ofNat i + 1 = UInt64.ofNat (i + 1) by simp, rd_view _ vw 384 0 rfl, set_other _ _ _ _ (by decide)] at g1
   refine ⟨m, hm, s1, _, _, r4, H1, fun i i1 i2 => by rw [r3.at i (by omega) i2, a2.at i i1 i2, write_off _ _ _ _ (by rw [dl]; omega), write_off _ _ _ _ (by rw [len]; omega)], rc, fun j hj => rc j (fun z => by subst z; exact absurd hj (by decide)) (fun z => by subst z; exact absurd hj (by decide)) (fun z => by subst z; exact absurd hj (by decide)), sees _ _ vw fun _ _ => rfl, fun j hj => g_seen _ _ j hj, ?_⟩
   cases res with
-  | none =>
-    rw [if_neg (by simp)]; rw [ran, set_other _ _ _ _ (by decide), set_same, if_neg (by simp)] at g1; exact g1
+  | none => exact absurd rfl never
   | some a =>
     have b0 : 0 < a.length → vw.getD 0 0 = a.getD 0 0 := fun h => by
       have := sh a rfl
@@ -458,8 +474,8 @@ theorem once_ok {O n s c x out es l i} (R : Ours O) (H : Holds s.mem c) (N : Nam
     rw [ran, set_other _ _ _ _ (by decide), set_same] at g1
     have := pr a rfl
     rcases tw with q | q <;> rw [q] at this <;> subst this
-    · rw [if_pos rfl]; rw [b0 (by decide), if_pos (by decide)] at g1; exact g1
-    · rw [if_neg (by decide)]; rw [b0 (by decide), if_neg (by decide)] at g1; exact g1
+    · rw [if_pos q]; rw [b0 (by decide), if_pos (by decide)] at g1; exact g1
+    · rw [if_neg (by rw [q]; decide)]; rw [b0 (by decide), if_neg (by decide)] at g1; exact g1
 /-- the rest of the search, from name `i` on -/
 def searching (O : Outside) (M : Machine) (lim : UInt64) (v : Nat) (dir : Bool) (l : List (List UInt8)) (j i : Nat) (c : UInt64) (C : Cache) : Found × UInt64 × Cache :=
   match checks O M lim v l j i c C with
@@ -469,12 +485,12 @@ def searching (O : Outside) (M : Machine) (lim : UInt64) (v : Nat) (dir : Bool) 
     | (some a, c, C) => ((ended O M v dir c a).1, (ended O M v dir c a).2, C)
 theorem searching_none {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {dir : Bool} {l : List (List UInt8)} {j i : Nat} {c c' : UInt64} {C C' : Cache} (h : rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C = (none, c', C')) : searching O M lim v dir l (j + 1) i c C = (.no, c', C') := by unfold searching; unfold checks; rw [h]
 theorem searching_big {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {dir : Bool} {l : List (List UInt8)} {j i : Nat} {c c' : UInt64} {C C' : Cache} {es} (h : rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C = (some es, c', C')) (b : 1048576 < es.length + 10) : searching O M lim v dir l (j + 1) i c C = (.no, c', C') := by unfold searching; unfold checks; rw [h]; dsimp only; rw [if_pos b]
-theorem searching_next {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {dir : Bool} {l : List (List UInt8)} {j i : Nat} {c c' : UInt64} {C C' : Cache} {es} (h : rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C = (some es, c', C')) (b : ¬1048576 < es.length + 10) (q : O.program 13 (l.getD i [] ++ es.drop 1) = some [1]) : searching O M lim v dir l (j + 1) i c C = searching O M lim v dir l j (i + 1) c' C' := by
+theorem searching_next {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {dir : Bool} {l : List (List UInt8)} {j i : Nat} {c c' : UInt64} {C C' : Cache} {es} (h : rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C = (some es, c', C')) (b : ¬1048576 < es.length + 10) (q : Once.m (l.getD i [] ++ es.drop 1) = [1]) : searching O M lim v dir l (j + 1) i c C = searching O M lim v dir l j (i + 1) c' C' := by
   have e : checks O M lim v l (j + 1) i c C = checks O M lim v l j (i + 1) c' C' := by
     conv => lhs; unfold checks
     rw [h]; dsimp only; rw [if_neg b, if_pos q]
   unfold searching; rw [e]
-theorem searching_bad {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {dir : Bool} {l : List (List UInt8)} {j i : Nat} {c c' : UInt64} {C C' : Cache} {es} (h : rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C = (some es, c', C')) (b : ¬1048576 < es.length + 10) (q : ¬O.program 13 (l.getD i [] ++ es.drop 1) = some [1]) : searching O M lim v dir l (j + 1) i c C = (.no, c', C') := by unfold searching; unfold checks; rw [h]; dsimp only; rw [if_neg b, if_neg q]
+theorem searching_bad {O : Outside} {M : Machine} {lim : UInt64} {v : Nat} {dir : Bool} {l : List (List UInt8)} {j i : Nat} {c c' : UInt64} {C C' : Cache} {es} (h : rounds O M lim v 10 FUEL (asking (l.take i)) 0 0 c C = (some es, c', C')) (b : ¬1048576 < es.length + 10) (q : ¬Once.m (l.getD i [] ++ es.drop 1) = [1]) : searching O M lim v dir l (j + 1) i c C = (.no, c', C') := by unfold searching; unfold checks; rw [h]; dsimp only; rw [if_neg b, if_neg q]
 theorem Named.stay {l w c w' c'} (N : Named l w c) (h : ∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < SEC ∨ SEC + 65536 ≤ i → i < QUE ∨ QUE + 2097152 ≤ i → i < CACHE → w' i = w i) (h19 : c' 19 = c 19) : Named l w' c' := by
   have f := N.few
   refine ⟨by rw [h19]; exact N.many, f, N.long, ?_⟩
@@ -482,7 +498,7 @@ theorem Named.stay {l w c w' c'} (N : Named l w c) (h : ∀ i, 4194304 ≤ i →
 /-- **all names, and then what is at the path** -/
 theorem names_ok {O L M st cmd lim v out t l} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (j : Nat) : ∀ {n s c x ca C} (i : Nat), i + j = l.length → Holds s.mem c → Reads L M s.drawn st cmd lim v C s.mem c → Sees x c → c 2 = 0 → Drive.g x 10 = ca → Named l s.mem c → (c 14).toNat = t → (c 13).toNat ≤ 1048576 → (c 17 = if dir then 1 else 0) →
-      obeys O n s (Drive.name x (UInt64.ofNat i) []) = some out → Ended O L M st cmd lim v n out t s c (searching O M lim v dir l j i ca C) := by
+      Comes O n s (Drive.name x (UInt64.ofNat i) []) out → Ended O L M st cmd lim v n out t s c (searching O M lim v dir l j i ca C) := by
   induction j with
   | zero =>
     intro n s c x ca C i hi H Rd S h2 h10 N h14 h13 h17 hr
@@ -492,7 +508,7 @@ theorem names_ok {O L M st cmd lim v out t l} (dir : Bool) (K : L.Ok) (R : Ours 
       rw [h17]; cases dir <;> simp [this]
     rw [pe, List.take_of_length_le (by omega)] at N0
     unfold searching checks; dsimp only
-    generalize rounds O M lim v (if dir then 10 else 8) FUEL (asking l) 0 0 ca C = r at *
+    generalize he : rounds O M lim v (if dir then 10 else 8) FUEL (asking l) 0 0 ca C = r at *
     obtain ⟨r1, r2, r3⟩ := r
     obtain ⟨m, hm, s2, c2, d2, H2, Rd2, W2, h5⟩ := N0
     have W0 : Past t s.mem c s.mem (set c 18 (UInt64.ofNat i)) := ⟨fun _ _ _ _ _ _ _ => rfl, fun j hj => set_other _ _ _ _ fun z => by subst z; exact absurd hj (by decide)⟩
@@ -507,7 +523,8 @@ theorem names_ok {O L M st cmd lim v out t l} (dir : Bool) (K : L.Ok) (R : Ours 
       have c18 : c2 18 = UInt64.ofNat i := (W2.2 18 (by decide)).trans (set_same ..)
       have ni : (UInt64.ofNat i).toNat = i := by simp; omega
       have an := got_two g1 g2 g4 g6 g8 g10 g9
-      exact (ended_ok dir K R T hv ht H2 (by rw [d2]; exact Rd2) g3 g5 (by rw [W.2 14 (by decide)]; exact h14) (by rw [W.2 13 (by decide)]; exact h13) g6 g8 g10 g7 (by rw [lt64, c18, W.2 19 (by decide), ni, N.many]; omega) (by rw [W.2 17 (by decide)]; exact h17) an).via hm d2 W
+      exact (ended_ok dir K R T hv ht H2 (by rw [d2]; exact Rd2) g3 g5 (by rw [W.2 14 (by decide)]; exact h14) (by rw [W.2 13 (by decide)]; exact h13) g6 g8 g10 g7 (by rw [lt64, c18, W.2 19 (by decide), ni, N.many]; omega) (by rw [W.2 17 (by decide)]; exact h17) (fun q => by
+        subst q; obtain ⟨q, g, two⟩ := rounds_got _ he; subst g; exact Fat.Long.m_unit _ two) an).via hm d2 W
   | succ j ih =>
     intro n s c x ca C i hi H Rd S h2 h10 N h14 h13 h17 hr
     have N0 := name_ask K R T hv hvv D hD hrf hcmd H Rd S h2 h10 N i (by omega) hr

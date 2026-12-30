@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Base
 import Drawn
+import Lengths
 /-! # `drive` and the base together: reading and writing cells, going on with a phase, starting a program -/
 namespace Base
 open Drive (cp pk ce rcd)
@@ -49,32 +50,33 @@ theorem Kept.refl {e} (w : Mem) : Kept e w w := fun _ _ _ _ => rfl
 theorem Kept.trans {e} {a b c : Mem} (h : Kept e a b) (h' : Kept e b c) : Kept e a c := fun x m h1 h2 => by rw [h' x m h1 h2, h x m h1 h2]
 theorem Kept.low {e} (w : Mem) (a : Nat) (l : List UInt8) (h : a + l.length ≤ e) : Kept e w (write w a l) := fun b m h1 _ => slice_other _ _ _ _ _ (by omega)
 theorem Kept.cell {e} (w : Mem) (i : Nat) (v : UInt64) (h : i < 48) : Kept e w (write w (CELLS + 8 * i) (word v)) := fun b m _ h2 => slice_other _ _ _ _ _ (by rw [word_len]; omega)
-/-- `drive` is started, sees the cells `c` and the bytes `v`, and the run goes on to its end -/
-def Goes (O : Outside) (n : Nat) (out : State × List UInt8) (s : State) (c : Cells) (v : List UInt8) : Prop := Holds s.mem c ∧ obeys O n s (Drive.m (seen c v)) = some out
-def Right (O : Outside) : Prop := ∀ x l, O.program 15 x = some l → l = Drive.m x
+/-- `drive` is started, sees the cells `c` and the bytes `v`, and the run leads to `out` -/
+def Goes (O : Outside) (n : Int) (out : Option (State × List UInt8)) (s : State) (c : Cells) (v : List UInt8) : Prop := Holds s.mem c ∧ Comes O n s (Drive.m (seen c v)) out
+/-- `drive` always answers -/
+def Right (O : Outside) : Prop := ∀ x, x.length ≤ 1048576 → O.program 15 x = some (Drive.m x)
 theorem low_of (a : UInt64) (h : a.toNat < 4294967296) : low a = a.toNat := Nat.mod_eq_of_lt h
 theorem cells_at (i : UInt64) (hi : i.toNat < 48) : low (0x1200000 + 8 * i) = CELLS + 8 * i.toNat := by
   unfold low; rw [UInt64.toNat_add, UInt64.toNat_mul]; simp [CELLS]; omega
 /-- the record that writes a cell -/
 def cel (i v : UInt64) : List UInt8 := Base.rcd 2 (0x1200000 + 8 * i) v (v >>> 32)
 theorem ce_eq (x : List UInt8) (i v : UInt64) (o : List UInt8) : ce x i v o = o ++ cel i v := pk_eq ..
-theorem run_ce {O n s c out r} (h : Holds s.mem c) (i v : UInt64) (hi : i.toNat < 48) (hr : obeys O n s (cel i v ++ r) = some out) :
-    ∃ k < n, ∃ s', Holds s'.mem (set c i.toNat v) ∧ Keep s.mem s'.mem ∧ s'.drawn = s.drawn ∧ (∀ b m, b + m ≤ CELLS → slice s'.mem b m = slice s.mem b m) ∧ obeys O k s' r = some out := by
+theorem run_ce {O n s c out r} (h : Holds s.mem c) (i v : UInt64) (hi : i.toNat < 48) (hr : Comes O n s (cel i v ++ r) out) :
+    ∃ k < n, ∃ s', Holds s'.mem (set c i.toNat v) ∧ Keep s.mem s'.mem ∧ s'.drawn = s.drawn ∧ (∀ b m, b + m ≤ CELLS → slice s'.mem b m = slice s.mem b m) ∧ Comes O k s' r out := by
   unfold cel at hr
-  obtain ⟨k, rfl, _, hr⟩ := run_pk hr
+  have hr := run_pk (by rw [cells_at i hi]; simp only [CELLS, size]; omega) hr
   rw [cells_at i hi] at hr
-  exact ⟨k, by omega, { s with mem := write s.mem (CELLS + 8 * i.toNat) (word v) }, h.set i.toNat v, .cell _ _ _ hi, rfl, fun b m hb => slice_other _ _ _ _ _ (by omega), hr⟩
-theorem run_nxt {O n s c out} (hO : Right O) (h : Holds s.mem c) (x : List UInt8) (f a z : UInt64) (ha : a.toNat < 4294967296) (hz : z.toNat ≤ 2097152 - 384) (haz : z = 0 ∨ 2097152 ≤ a.toNat)
-    (hc : z = 0 ∨ a.toNat + z.toNat ≤ CELLS ∨ CELLS + 384 ≤ a.toNat) (hr : obeys O n s (Drive.nxt x f a z []) = some out) :
+  exact ⟨n - 1, by omega, { s with mem := write s.mem (CELLS + 8 * i.toNat) (word v) }, h.set i.toNat v, .cell _ _ _ hi, rfl, fun b m hb => slice_other _ _ _ _ _ (by omega), hr⟩
+theorem run_nxt {O n s c out} (hO : Right O) (h : Holds s.mem c) (x : List UInt8) (f a z : UInt64) (ha : a.toNat + z.toNat ≤ size) (hz : z.toNat ≤ 1048576 - 384) (haz : z = 0 ∨ 2097152 ≤ a.toNat)
+    (hc : z = 0 ∨ a.toNat + z.toNat ≤ CELLS ∨ CELLS + 384 ≤ a.toNat) (hr : Comes O n s (Drive.nxt x f a z []) out) :
     ∃ k < n, ∃ s', Goes O k out s' (set c 4 f) (slice s.mem a.toNat z.toNat) ∧ Keep s.mem s'.mem ∧ s'.drawn = s.drawn := by
   simp only [Drive.nxt, Drive.run, ce_eq, cp_eq, rcd_eq, List.nil_append, List.append_assoc] at hr
   obtain ⟨k1, l1, s1, h1, e1, d1, _, hr⟩ := run_ce h 4 f (by decide) hr
-  obtain ⟨k2, rfl, _, _, hr⟩ := run_cp hr
-  obtain ⟨k3, rfl, _, _, hr⟩ := run_cp hr
+  have a4 : a.toNat < 4294967296 := by simp only [size] at ha; omega
+  have hr := run_cp (by show CELLS + 384 ≤ size; decide) (by decide) hr
+  have hr := run_cp (by rw [low_of a a4, low_of z (by omega)]; exact ha) (by rw [low_of z (by omega), show low 384 = 384 from rfl]; simp only [size]; omega) hr
   rw [← List.append_nil (Base.rcd 3 15 (384 + z) 0)] at hr
-  obtain ⟨k4, l, rfl, _, hp, hr⟩ := run_drive hr
   have z1 : low (384 + z) = 384 + z.toNat := by unfold low; rw [UInt64.toNat_add]; simp; omega
-  rw [show low (Drive.cEL x) = CELLS from rfl, show low 0 = 0 from rfl, show low 384 = 384 from rfl, low_of a ha, low_of z (by omega), holds_bytes h1] at hp hr
+  rw [show low (Drive.cEL x) = CELLS from rfl, show low 0 = 0 from rfl, show low 384 = 384 from rfl, low_of a a4, low_of z (by omega), holds_bytes h1] at hr
   have len0 := bytes_len (set c 4 f)
   have ev : slice (write s1.mem 0 (set c 4 f).bytes) a.toNat z.toNat = slice s.mem a.toNat z.toNat := by
     rcases haz with q | q
@@ -93,10 +95,10 @@ theorem run_nxt {O n s c out} (hO : Right O) (h : Holds s.mem c) (x : List UInt8
     by_cases q : i < 384
     · rw [List.getElem_append_left (by rw [len0]; exact q), write, if_neg (by omega), write, if_pos (by rw [len0]; omega), List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [len0]; omega)]; simp
     · rw [List.getElem_append_right (by rw [len0]; omega), write, if_pos (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega)]; simp [len0]
-  rw [show UInt64.toNat 4 = 4 from rfl] at hp h1 hr
-  dsimp only at hp hr
-  rw [inp] at hp; have := hO _ _ hp; subst this
-  refine ⟨k4, by omega, _, ⟨?_, hr⟩, e1.trans K, d1⟩
+  rw [show UInt64.toNat 4 = 4 from rfl] at h1 hr
+  dsimp only at hr
+  have hr := run_drive (l := Drive.m (seen (set c 4 f) (slice s.mem a.toNat z.toNat))) (by rw [z1]; omega) (by rw [inp]; exact hO _ (by rw [← inp, slice_len, z1]; omega)) (Drive.Long.m_some _) hr
+  refine ⟨_, by omega, _, ⟨?_, hr⟩, e1.trans K, d1⟩
   exact (h1.other _ _ (.inr (by rw [len0]; simp [CELLS]))).other _ _ (.inr (by rw [slice_len]; simp [CELLS]; omega))
 theorem Kept.more {e e' w w'} (h : Kept e w w') (l : e ≤ e') : Kept e' w w' := fun b m h1 h2 => h b m (by omega) h2
 /-! ## Starting a program -/
@@ -129,11 +131,11 @@ theorem after_holds {w c} (h : Holds w c) (r : Option (List UInt8)) (hr : ∀ l,
     · exact ((Kept.low _ _ _ (by simp [OUT]; omega)).trans (Kept.cell _ 0 _ (by decide))).trans (Kept.cell _ 1 _ (by decide))
     · intro l' q; cases q
       rw [slice_other _ _ _ _ _ (.inl (by simp [OUT, CELLS]; omega)), slice_other _ _ _ _ _ (.inl (by simp [OUT, CELLS]; omega)), slice_write]
-theorem run_prog {O n s c out r} (hS : Short O) (h : Holds s.mem c) (a b : UInt64) (ha : low a ≠ 15) (hr : obeys O n s (Base.rcd 3 a b 0 ++ r) = some out) :
-    ∃ k < n, ∃ s', low b ≤ 1048576 ∧ (let o := O.program (low a) (slice s.mem 0 (low b)); Holds s'.mem (ran c o) ∧ ∀ l, o = some l → slice s'.mem OUT l.length = l) ∧ Kept 4194304 s.mem s'.mem ∧ s'.drawn = s.drawn ∧ obeys O k s' r = some out := by
-  obtain ⟨k, rfl, hb, hr⟩ := run_run ha hr
+theorem run_prog {O n s c out r} (hS : Short O) (h : Holds s.mem c) (a b : UInt64) (ha : low a ≠ 15) (hb : low b ≤ 1048576) (hr : Comes O n s (Base.rcd 3 a b 0 ++ r) out) :
+    ∃ k < n, ∃ s', (let o := O.program (low a) (slice s.mem 0 (low b)); Holds s'.mem (ran c o) ∧ ∀ l, o = some l → slice s'.mem OUT l.length = l) ∧ Kept 4194304 s.mem s'.mem ∧ s'.drawn = s.drawn ∧ Comes O k s' r out := by
+  have hr := run_run ha hb hr
   obtain ⟨a1, a2, a3⟩ := after_holds h (O.program (low a) (slice s.mem 0 (low b))) (fun l q => hS _ _ _ q)
-  exact ⟨k, by omega, { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) }, hb, ⟨a1, a3⟩, a2, rfl, hr⟩
+  exact ⟨n - 1, by omega, { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) }, ⟨a1, a3⟩, a2, rfl, hr⟩
 /-! ## `step` is called with its event and its state -/
 /-- 4 bytes, the high one first, as `step` wants them -/
 theorem rev_size (x : List UInt8) (n : UInt64) (h : n.toNat < 4294967296) : ∃ t, word (Drive.rev x n) = size4 n.toNat ++ t ∧ t.length = 4 := by
@@ -166,22 +168,21 @@ theorem step_app (x : List UInt8) (n s : UInt64) (o : List UInt8) : Drive.step x
 def EV : Nat := 0x1500000
 def ST : Nat := 0x1400000
 /-- **`step` gets the event and the state that lie in the memory**, and `drive` then sees its answer -/
-theorem run_step {O n s c out} (hO : Right O) (hS : Short O) (h : Holds s.mem c) (x : List UInt8) (e z : UInt64) (hr : obeys O n s (Drive.step x e z []) = some out) (he : e.toNat ≤ 1048576) (hz : z.toNat ≤ 1048576) :
+theorem run_step {O n s c out} (hO : Right O) (hS : Short O) (h : Holds s.mem c) (x : List UInt8) (e z : UInt64) (hr : Comes O n s (Drive.step x e z []) out) (hb : 4 + e.toNat + z.toNat ≤ 1048576) :
     ∃ k < n, ∃ s', let o := O.program 0 (size4 e.toNat ++ slice s.mem EV e.toNat ++ slice s.mem ST z.toNat)
       Goes O k out s' (set (ran c o) 4 4) (slice s'.mem OUT 300) ∧ (∀ l, o = some l → slice s'.mem OUT l.length = l) ∧ Kept 4194304 s.mem s'.mem ∧ s'.drawn = s.drawn := by
-  unfold Drive.step at hr; split at hr
-  · simp only [Drive.halt, rcd_eq, List.nil_append] at hr; rw [← List.append_nil (Base.rcd 7 0 0 0)] at hr; exact (run_halt hr).elim
-  rename_i hb
   have hs : (4 + e + z).toNat = 4 + e.toNat + z.toNat := by simp only [UInt64.toNat_add, UInt64.reduceToNat]; omega
-  have hb : 4 + e.toNat + z.toNat ≤ 1048576 := by rw [lt64, hs] at hb; simpa using hb
+  unfold Drive.step at hr; rw [if_neg (by rw [lt64, hs]; simp only [UInt64.reduceToNat]; omega)] at hr
+  have lb : low (4 + e + z) = 4 + e.toNat + z.toNat := by rw [low_of _ (by omega), hs]
   have h4 : (4 + e).toNat = 4 + e.toNat := by simp only [UInt64.toNat_add, UInt64.reduceToNat]; omega
   have hn : Drive.nxt x 4 (Drive.oUT x) 300 (Drive.run x 0 (4 + e + z) (cp x (Drive.sTA x) (4 + e) z (cp x (Drive.eVE x) 4 e (pk x 0 (Drive.rev x e) [])))) =
       Base.rcd 2 0 (Drive.rev x e) (Drive.rev x e >>> 32) ++ (Base.rcd 1 (Drive.eVE x) 4 e ++ (Base.rcd 1 (Drive.sTA x) (4 + e) z ++ (Base.rcd 3 0 (4 + e + z) 0 ++ Drive.nxt x 4 (Drive.oUT x) 300 []))) := by
     simp only [Drive.nxt, Drive.run, ce_eq, cp_eq, pk_eq, rcd_eq, List.nil_append, List.append_assoc]
   rw [hn] at hr
-  obtain ⟨k1, rfl, _, hr⟩ := run_pk hr
-  obtain ⟨k2, rfl, _, _, hr⟩ := run_cp hr
-  obtain ⟨k3, rfl, _, _, hr⟩ := run_cp hr
+  have le := low_of e (by omega); have lz := low_of z (by omega); have l4 := low_of (4 + e) (by omega)
+  have hr := run_pk (by decide) hr
+  have hr := run_cp (by rw [le, show low (Drive.eVE x) = EV from rfl]; simp only [EV, size]; omega) (by rw [le, show low 4 = 4 from rfl]; simp only [size]; omega) hr
+  have hr := run_cp (by rw [lz, show low (Drive.sTA x) = ST from rfl]; simp only [ST, size]; omega) (by rw [lz, l4, h4]; simp only [size]; omega) hr
   rw [show low 0 = 0 from rfl, show low (Drive.eVE x) = EV from rfl, show low 4 = 4 from rfl, show low (Drive.sTA x) = ST from rfl, low_of e (by omega), low_of z (by omega), low_of (4 + e) (by omega), h4] at hr
   dsimp only at hr
   obtain ⟨t, t1, t2⟩ := rev_size x e (by omega)
@@ -203,7 +204,7 @@ theorem run_step {O n s c out} (hO : Right O) (hS : Short O) (h : Holds s.mem c)
     have b1 := slice_other (write (write s.mem 0 (size4 e.toNat ++ t)) 4 (slice s.mem EV e.toNat)) (4 + e.toNat) 0 4 (slice s.mem ST z.toNat) (.inl (by omega))
     have b0 := slice_other (write s.mem 0 (size4 e.toNat ++ t)) 4 0 4 (slice s.mem EV e.toNat) (.inl (by omega))
     rw [a3, b2, a2, b1, b0, a1]; simp [size4]
-  obtain ⟨k4, l4, s4, _, ⟨p1, p2⟩, p3, p4, hr⟩ := run_prog hS H 0 (4 + e + z) (by decide) hr
+  obtain ⟨k4, l4, s4, ⟨p1, p2⟩, p3, p4, hr⟩ := run_prog hS H 0 (4 + e + z) (by decide) (by rw [lb]; exact hb) hr
   dsimp only at p1 p2; rw [show low 0 = 0 from rfl, low_of (4 + e + z) (by omega), hs, inp] at p1 p2
   obtain ⟨k5, l5, s5, g1, g2, g3⟩ := run_nxt hO p1 x 4 0x200000 300 (by decide) (by decide) (.inr (by decide)) (.inr (.inl (by decide))) hr
   have o1 : ∀ m, m ≤ 2097152 → slice s5.mem OUT m = slice s4.mem OUT m := fun m hm => g2 _ _ (by decide) (.inl (by simp [OUT, CELLS]; omega))

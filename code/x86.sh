@@ -16,7 +16,7 @@ one() { set -euo pipefail; p=$1; N=$(cat "$D/$p.d/name"); s=$(date +%s)
     if [ -n "$E" ]; then C="$C (out : $E)" cap="$cap out"; w=" out"; else w=; fi; [ $p != sort ] || { C="$C (few : (input.drop 1).count 10 ≤ 100000)" cap="$cap few" w="$w few"; }; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi
   # its field of `Meant`, word for word from System.lean, and its number, which must be its place in base.lean's list
   F=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p : //p"); [ -n "$F" ]; k=$(sed 's/.*(src \([0-9]*\)).*/\1/' <<< "$F"); [ "$(sed -n 's/^def names .*:= \[\(.*\)\]$/\1/p' "$H/../start/base.lean" | tr -d '" ' | cut -d, -f$((k + 1)))" = $p ] || { echo "BAD  $p: its place"; exit 1; }
-  F2=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p' : //p"); T="on_x86 gives field${F2:+ answers}"      # and the second one, if it is a tool
+  F2=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p' : //p"); T="on_x86 gives field${F2:+ answers}"      # and the second one
   cat > "$D/x86_$p.lean" <<X
 import End_$p
 import Sem86
@@ -35,9 +35,9 @@ theorem field (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src 
   rw [this]; exact fun x l h => gives _ x l h
 $([ -z "$F2" ] || cat <<Y
 open Bytes in
-/-- **$p gives up only if its output is over nano's limit**: the other field of \`Meant\` -/
+/-- **$p gives up only if its output is over nano's limit, or never**: the other field of \`Meant\` -/
 theorem answers (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F2 := by
-  rw [this]; intro made x hx out$([ $p != sort ] || echo ' few'); rw [gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${p}_fits x hx$w) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide))]; exact Option.some_ne_none _
+  rw [this]; intro made x hx out$([ $p != sort ] || echo ' few'); rw [gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${p}_fits x $([ $p = path ] && echo out || echo hx)$w) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide))]; exact Option.some_ne_none _
 Y
 )
 $(for t in $T; do echo "#print axioms $t"; done)

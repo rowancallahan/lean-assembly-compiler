@@ -67,22 +67,21 @@ theorem zero_slice {w : Mem} {a n : Nat} (h : ∀ i, a ≤ i → i < a + n → w
 /-- the first record of all: `drive`, on 384 bytes -/
 def begin1 : List UInt8 := rcd 3 15 384 0
 /-- `drive` sees nothing at first, and wants to know of the screen -/
-theorem first_ok {O S devs w n out} (R : Ours O) (B : Booted O S devs w) (hr : obeys O n ⟨w, []⟩ begin1 = some out) :
+theorem first_ok {O S devs w n out} (R : Ours O) (B : Booted O S devs w) (hr : Comes O n ⟨w, []⟩ begin1 out) :
     ∃ m < n, ∃ s c, s.drawn = [] ∧ Goes O m out s c (slice w INFO 24 ++ [S.w, S.h]) ∧ (∀ i, i ≠ 4 → c i = 0) ∧ c 4 = 1 ∧ (∀ i, 2097152 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i ≠ INFO + 24 → i ≠ INFO + 25 → s.mem i = w i) := by
   have z0 : ∀ a k, a + k ≤ INFO → slice w a k = List.replicate k 0 := fun a k h => zero_slice fun i i1 i2 => B.zero i (by simp only [INFO, size] at *; omega) (.inl (by omega)) (.inl (by simp only [INFO, FONT] at *; omega))
   have H : Holds w none' := fun i hi => by rw [z0 _ _ (by simp only [CELLS, INFO]; omega)]; show _ = word 0; decide
   unfold begin1 at hr
   rw [← List.append_nil (rcd 3 15 384 0)] at hr
-  obtain ⟨k, l, rfl, _, hp, g⟩ := run_drive hr
   have e : slice w 0 (low 384) = seen none' [] := by
     rw [show low 384 = 384 from rfl, z0 _ _ (by decide), seen, List.append_nil, Cells.bytes]
     decide
-  dsimp only at hp; rw [e] at hp; have := R.drive _ _ hp; subst this
+  have g := run_drive (by decide) (by show O.program 15 (slice w 0 (low 384)) = _; rw [e]; exact R.drive _ (by decide)) (Drive.Long.m_some _) hr
   rw [m_start _ _ rfl, nxt_app, show Drive.iNF (seen none' []) = 0x1300000 from rfl, show Drive.fNT (seen none' []) = 0x1340000 from rfl, cp_0] at g
   have lF : low 0x1340000 = FONT := rfl
   have lI : low (0x1300000 + 24) = INFO + 24 := rfl
   have l2 : low 2 = 2 := rfl
-  obtain ⟨m, hm, s2, r1, r2, r3⟩ := run_part (d := []) R [.cp 0x1340000 (0x1300000 + 24) 2] H ⟨.inl (by rw [lI]; decide), fun _ => trivial⟩ _ 1 0x1300000 26 (by decide) (by decide) (.inr (by decide)) (.inr (.inr (by decide))) g
+  obtain ⟨m, hm, s2, r1, r2, r3⟩ := run_part (d := []) R [.cp 0x1340000 (0x1300000 + 24) 2] H ⟨⟨.inl (by rw [lI]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; decide⟩, trivial⟩ _ 1 0x1300000 26 (by decide) (by decide) (.inr (by decide)) (.inr (.inr (by decide))) g
   have f2 : slice w FONT 2 = [S.w, S.h] := by have := congrArg (List.take 2) B.font; rw [slice_take _ _ _ _ (by omega)] at this; exact this
   have ef : effect O (w, none') [.cp 0x1340000 (0x1300000 + 24) 2] = (write w (INFO + 24) [S.w, S.h], none') := by simp only [effect, Act.on, lF, lI, l2, f2]
   rw [ef] at r1 r2; dsimp only at r1 r2
@@ -99,9 +98,9 @@ theorem wipe_app (f : Nat) (x : List UInt8) (h w : UInt64) : ∀ (y : UInt64) (o
                  · simp
 /-- the screen is black -/
 theorem wipe_ok {O : Outside} (hS : Short O) {x : List UInt8} (h wd : UInt64) (hh : h.toNat ≤ 65536) (hw : wd.toNat ≤ 65536) (f : Nat) : ∀ {n s c out r} (y : UInt64), Holds s.mem c → y.toNat ≤ h.toNat → h.toNat ≤ y.toNat + 64 * f → (∀ i, CACHE ≤ i → i < CACHE + 4194304 → s.mem i = 0) →
-    (∀ Y X, Y < y.toNat → X < wd.toNat → lit s.drawn Y X = some 0) → obeys O n s (Drive.wipe f x y h wd [] ++ r) = some out → ∃ m ≤ n, ∃ d, (∀ Y X, Y < h.toNat → X < wd.toNat → lit d Y X = some 0) ∧ obeys O m ⟨s.mem, d⟩ r = some out := by
+    (∀ Y X, Y < y.toNat → X < wd.toNat → lit s.drawn Y X = some 0) → Comes O n s (Drive.wipe f x y h wd [] ++ r) out → ∃ m ≤ n, ∃ d, (∀ Y X, Y < h.toNat → X < wd.toNat → lit d Y X = some 0) ∧ Comes O m ⟨s.mem, d⟩ r out := by
   induction f with
-  | zero => intro n s c out r y H h1 h2 hz hl hr; exact ⟨n, Nat.le_refl _, s.drawn, fun Y X a b => hl Y X (by omega) b, hr⟩
+  | zero => intro n s c out r y H h1 h2 hz hl hr; exact ⟨n, Int.le_refl _, s.drawn, fun Y X a b => hl Y X (by omega) b, hr⟩
   | succ f ih =>
     intro n s c out r y H h1 h2 hz hl hr
     rw [Drive.wipe] at hr
@@ -114,11 +113,11 @@ theorem wipe_ok {O : Outside} (hS : Short O) {x : List UInt8} (h wd : UInt64) (h
         · rename_i z; rw [lt64, hd] at z; rw [show UInt64.toNat 64 = 64 from rfl] at *; omega
         · rename_i z; rw [lt64, hd] at z; rw [show UInt64.toNat 64 = 64 from rfl] at z; rw [hd]; omega
       generalize Drive.least x 64 (h - y) = k at hr ln
-      obtain ⟨H1, m, hm, g⟩ := run_more (O := O) (d := s.drawn) hS (.draw wd 0x1C00000 y k) [] H ⟨by show wd.toNat < 16777216; omega, fun _ => trivial⟩ hr
       have lC : low 0x1C00000 = CACHE := rfl
       have mul : k.toNat * wd.toNat ≤ 4194304 := Nat.le_trans (Nat.mul_le_mul (show k.toNat ≤ 64 by omega) hw) (by decide)
+      obtain ⟨H1, m, hm, g⟩ := run_more (O := O) (d := s.drawn) hS (.draw wd 0x1C00000 y k) [] H ⟨⟨by show wd.toNat < 16777216; omega, by show low _ + low _ * wd.toNat ≤ _; rw [lC, low_of k (by omega)]; simp only [CACHE, size]; omega⟩, trivial⟩ hr
       have zs : slice s.mem CACHE (k.toNat * wd.toNat) = List.replicate (k.toNat * wd.toNat) 0 := zero_slice fun i i1 i2 => hz i i1 (by omega)
-      have g : obeys O m ⟨s.mem, (wd.toNat, y.toNat, List.replicate (k.toNat * wd.toNat) 0) :: s.drawn⟩ (Drive.wipe f x (y + 64) h wd [] ++ r) = some out := by
+      have g : Comes O m ⟨s.mem, (wd.toNat, y.toNat, List.replicate (k.toNat * wd.toNat) 0) :: s.drawn⟩ (Drive.wipe f x (y + 64) h wd [] ++ r) out := by
         have e : drew O (s.mem, c) [.draw wd 0x1C00000 y k] ++ s.drawn = (wd.toNat, y.toNat, List.replicate (k.toNat * wd.toNat) 0) :: s.drawn := by
           simp only [drew, Act.drawn, lC]; rw [low_of y (by omega), low_of k (by omega), zs]; rfl
         rw [e] at g; exact g
@@ -140,7 +139,7 @@ theorem wipe_ok {O : Outside} (hS : Short O) {x : List UInt8} (h wd : UInt64) (h
         rw [stop, nil_app] at g
         exact ⟨m, by omega, _, fun Y X a b => dark Y X (by omega) b, g⟩
     · rw [if_neg q, nil_app] at hr; rw [lt64] at q
-      exact ⟨n + 1 - 1, by omega, s.drawn, fun Y X a b => hl Y X (by omega) b, hr⟩
+      exact ⟨n, Int.le_refl _, s.drawn, fun Y X a b => hl Y X (by omega) b, hr⟩
 /-- the entries that the first `k` devices give -/
 def upTo (O : Outside) (devs : List Device) (k : Nat) : List (Volume × UInt64 × UInt64) := (devs.zipIdx.take k).filterMap fun (d, i) => volumeOf O i d
 /-- after `k` devices -/
@@ -162,10 +161,18 @@ structure Scanned (O : Outside) (S : Display) (devs : List Device) (w0 : Mem) (k
   map : ∀ j < min 254 (upTo O devs k).length, slice w (MAP + 16 * j) 16 = word ((upTo O devs k).getD j (unread, 0, 0)).2.1 ++ word ((upTo O devs k).getD j (unread, 0, 0)).2.2
   free : ∀ i, MAP + 16 * min 254 (upTo O devs k).length ≤ i → i < MAP + 4064 → w i = 0
 theorem least_nat (x : List UInt8) (a b : UInt64) : (Drive.least x a b).toNat = min a.toNat b.toNat := by unfold Drive.least; split <;> (rename_i h; rw [lt64] at h; omega)
+/-- **a screen that `drive` takes**: letters of at least one point; red first or blue first; lines of at most 65536 bytes, and at most so many; its memory holds them; 47 letters fit into a line, and 16 lines of letters below each other -/
+structure Suits (S : Display) : Prop where
+  letter : 0 < S.w.toNat ∧ 0 < S.h.toNat
+  order : S.order ≤ 1
+  lines : 4 * S.step ≤ 65536 ∧ S.high ≤ 65536
+  room : S.high * (4 * S.step) ≤ S.room ∧ S.wide ≤ S.step
+  cols : 47 ≤ S.wide / S.w.toNat
+  rows : 16 ≤ S.high / S.h.toNat
 /-- **the screen**: either it does not suit, and the machine stops, or it is black now, and the devices are next -/
 theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) (hr : Goes O n out s c (slice w0 INFO 24 ++ [S.w, S.h])) (c0 : ∀ i, i ≠ 4 → c i = 0) (c4 : c 4 = 1)
     (W : ∀ i, 2097152 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i ≠ INFO + 24 → i ≠ INFO + 25 → s.mem i = w0 i) (hd : s.drawn = []) :
-    S.look.Ok ∧ 45 ≤ S.look.c.toNat ∧ 6 ≤ S.look.r.toNat ∧ ∃ m ≤ n, ∃ s2 c2 x sz, (∀ Y X, Y < S.look.high → X < S.look.wide → lit s2.drawn Y X = some 0) ∧ Holds s2.mem c2 ∧ Scanned O S devs w0 0 s2.mem c2 ∧ sz = c2 7 ∧ obeys O m s2 (Drive.dev x 0 (c2 42) sz []) = some out := by
+    (out = none ∧ ¬Suits S) ∨ S.look.Ok ∧ 45 ≤ S.look.c.toNat ∧ 6 ≤ S.look.r.toNat ∧ ∃ m ≤ n, ∃ s2 c2 x sz, (∀ Y X, Y < S.look.high → X < S.look.wide → lit s2.drawn Y X = some 0) ∧ Holds s2.mem c2 ∧ Scanned O S devs w0 0 s2.mem c2 ∧ sz = c2 7 ∧ Comes O m s2 (Drive.dev x 0 (c2 42) sz []) out := by
   obtain ⟨H, hr⟩ := hr
   rw [m_screen _ _ c4] at hr
   generalize hv : slice w0 INFO 24 ++ [S.w, S.h] = v at hr
@@ -186,15 +193,25 @@ theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) 
   rw [a7, a8] at hr
   generalize Drive.l4 (seen c v) 384 = px at *; generalize Drive.l4 (seen c v) 388 = ph at *; generalize Drive.l4 (seen c v) 392 = pw at *
   generalize Drive.l4 (seen c v) 396 = pf at *; generalize Drive.l4 (seen c v) 400 = pb at *; generalize Drive.l4 (seen c v) 404 = pn at *
-  split at hr
-  · exact (halts _ hr).elim
-  rename_i q
   have wt := S.w.toNat_lt; have ht := S.h.toNat_lt
   have w4 : (pw * 4).toNat = 4 * S.step := by rw [UInt64.toNat_mul, a3, show UInt64.toNat 4 = 4 from rfl]; omega
   have p4 : (px * 4).toNat = 4 * S.wide := by rw [UInt64.toNat_mul, a1, show UInt64.toNat 4 = 4 from rfl]; omega
   have z8 : ∀ b : UInt8, (b.toUInt64 == 0) = decide (b.toNat = 0) := fun b => by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, UInt8.toNat_toUInt64]; rfl
-  simp only [Bool.or_eq_true, not_or, z8, decide_eq_true_eq, lt64, w4, p4, UInt64.toNat_div, a1, a2, a3, a4, a5, UInt8.toNat_toUInt64, UInt64.reduceToNat] at q
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, b5⟩, b6⟩, b7⟩, b8⟩, b9⟩ := q
+  by_cases su : ¬Suits S
+  · left; split at hr
+    · exact ⟨halts _ hr, su⟩
+    rename_i q
+    simp only [Bool.or_eq_true, not_or, z8, decide_eq_true_eq, lt64, w4, p4, UInt64.toNat_div, a1, a2, a3, a4, a5, UInt8.toNat_toUInt64, UInt64.reduceToNat] at q
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, b5⟩, b6⟩, b7⟩, b8⟩, b9⟩ := q
+    refine absurd ⟨by omega, by omega, by omega, ⟨Nat.le_of_not_lt fun z => b6 ?_, by omega⟩, by omega, by omega⟩ su
+    rw [UInt64.toNat_mul, w4, a2, Nat.mul_comm, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mul_le_mul (Nat.le_of_not_lt b5) (Nat.le_of_not_lt b4)) (by decide))]; exact z
+  have su : Suits S := Classical.not_not.1 su
+  right
+  have b1 := su.letter.1; have b2 := su.letter.2; have b3 := su.order; obtain ⟨b4, b5⟩ := su.lines; obtain ⟨b6, b7⟩ := su.room; have b8 := su.cols; have b9 := su.rows
+  rw [if_neg (by
+    simp only [Bool.or_eq_true, not_or, z8, decide_eq_true_eq, lt64, w4, p4, UInt64.toNat_div, a1, a2, a3, a4, a5, UInt8.toNat_toUInt64, UInt64.reduceToNat]
+    refine ⟨⟨⟨⟨⟨⟨⟨⟨by omega, by omega⟩, by omega⟩, by omega⟩, by omega⟩, ?_⟩, by omega⟩, by omega⟩, by omega⟩
+    rw [UInt64.toNat_mul, w4, a2, Nat.mul_comm, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mul_le_mul b5 b4) (by decide))]; exact Nat.not_lt.2 b6)] at hr
   have dw : S.wide / S.w.toNat * S.w.toNat ≤ S.wide := Nat.div_mul_le_self _ _
   have dh : S.high / S.h.toNat * S.h.toNat ≤ S.high := Nat.div_mul_le_self _ _
   have dw2 : S.wide / S.w.toNat ≤ S.wide := Nat.div_le_self _ _
@@ -236,13 +253,12 @@ theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) 
       rw [← hW]; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt8.toNat_toUInt64, UInt64.reduceToNat]; omega)]
     simp [Nat.toUInt8]
   obtain ⟨H1, m, hm, g⟩ := run_more (d := s.drawn) R.short (.ce 42 pn) [.ce 36 (1 - pf), .ce 35 (pw * 4), .ce 34 S.h.toUInt64, .ce 33 S.w.toUInt64, .ce 31 1, .ce 7 z, .ce 6 S.look.r.toUInt64, .ce 5 S.look.c.toUInt64, .pk 0x1400000 V] H
-    ⟨by show UInt64.toNat 42 < 48; decide, fun _ => ⟨by show UInt64.toNat 36 < 48; decide, fun _ => ⟨by show UInt64.toNat 35 < 48; decide, fun _ => ⟨by show UInt64.toNat 34 < 48; decide, fun _ => ⟨by show UInt64.toNat 33 < 48; decide, fun _ => ⟨by show UInt64.toNat 31 < 48; decide, fun _ => ⟨by show UInt64.toNat 7 < 48; decide, fun _ =>
-      ⟨by show UInt64.toNat 6 < 48; decide, fun _ => ⟨by show UInt64.toNat 5 < 48; decide, fun _ => ⟨.inl (by rw [lS]; decide), fun _ => trivial⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ hr
+    ⟨⟨by show UInt64.toNat 42 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 36 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 35 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 34 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 33 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 31 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 7 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 6 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 5 < 48; decide, trivial⟩, ⟨.inl (by rw [lS]; decide), by show low 0x1400000 + 8 ≤ _; decide⟩, trivial⟩ hr
   generalize hw : write (write (write (write (write (write (write (write (write (write s.mem (CELLS + 336) (word pn)) (CELLS + 288) (word (1 - pf))) (CELLS + 280) (word (pw * 4))) (CELLS + 272) (word S.h.toUInt64)) (CELLS + 264) (word S.w.toUInt64)) (CELLS + 248) (word 1)) (CELLS + 56) (word z)) (CELLS + 48) (word S.look.r.toUInt64)) (CELLS + 40) (word S.look.c.toUInt64)) ST (word V) = w2
   generalize hc : set (set (set (set (set (set (set (set (set c 42 pn) 36 (1 - pf)) 35 (pw * 4)) 34 S.h.toUInt64) 33 S.w.toUInt64) 31 1) 7 z) 6 S.look.r.toUInt64) 5 S.look.c.toUInt64 = c2
   have ef : effect O (s.mem, c) [.ce 42 pn, .ce 36 (1 - pf), .ce 35 (pw * 4), .ce 34 S.h.toUInt64, .ce 33 S.w.toUInt64, .ce 31 1, .ce 7 z, .ce 6 S.look.r.toUInt64, .ce 5 S.look.c.toUInt64, .pk 0x1400000 V] = (w2, c2) := by rw [← hw, ← hc]; rfl
   rw [ef] at H1 g; dsimp only at H1 g
-  have g : obeys O m ⟨w2, s.drawn⟩ (Drive.wipe 1024 (seen c v) 0 ph (pw * 4) [] ++ Drive.dev (seen c v) 0 pn z []) = some out := g
+  have g : Comes O m ⟨w2, s.drawn⟩ (Drive.wipe 1024 (seen c v) 0 ph (pw * 4) [] ++ Drive.dev (seen c v) 0 pn z []) out := g
   have X : ∀ i, INFO + 26 ≤ i → i < ST ∨ ST + 8 ≤ i → w2 i = w0 i := fun i i1 i2 => by
     simp only [INFO] at i1
     rw [← hw, write_off _ _ _ _ (by rw [wl]; omega)]

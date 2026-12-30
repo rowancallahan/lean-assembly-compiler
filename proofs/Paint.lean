@@ -246,9 +246,9 @@ theorem Painting.stay {L g old d a w c w' c'} (K : L.Ok) (hg : g.length ≤ 6000
   · rw [slice_congr (w := w) fun i h1 h2 => F.mem i (by simp only [NEW] at h1; omega) (by simp only [NEW, CELLS] at *; omega) (.inr h1)]; exact P.news
   · rw [slice_congr (w := w) fun i h1 h2 => ho i h1 (by simp only [OLD, NEW] at *; omega)]; exact P.olds
 /-- **the picture, first half**: either all rows are done and a key is wanted, or the next lines are made -/
-theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L g) (hr : Goes O n out s c v) (h4 : c 4 = 7) (P : Painting L g old d a s.mem c) (hd : s.drawn = d) (h38 : (c 38).toNat = a) (ha : a ≤ L.r.toNat) (hv : v = slice s.mem OLD (65536 + g.length)) :
-    (∃ s' c' x, out = (s', Drive.nxt x 8 0 0 []) ∧ s'.drawn = d ∧ Holds s'.mem c' ∧ Shows L g d s'.mem c' ∧ Frame s.mem c s'.mem c') ∨
-    (∃ k < n, ∃ s1 c1 v1 a1 e, Goes O k out s1 c1 v1 ∧ c1 4 = (if L.red then 9 else 20) ∧ s1.drawn = d ∧ Painting L g old d a1 s1.mem c1 ∧ Frame s.mem c s1.mem c1 ∧ a1 < e ∧ e ≤ L.r.toNat ∧
+theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L g) (hr : Goes O n out s c v) (h4 : c 4 = 7) (h00 : c 0 = 0) (P : Painting L g old d a s.mem c) (hd : s.drawn = d) (h38 : (c 38).toNat = a) (ha : a ≤ L.r.toNat) (hv : v = slice s.mem OLD (65536 + g.length)) :
+    (∃ s' c' x, out = some (s', Drive.nxt x 8 0 0 []) ∧ s'.drawn = d ∧ Holds s'.mem c' ∧ Shows L g d s'.mem c' ∧ Frame s.mem c s'.mem c') ∨
+    (∃ k < n, ∃ s1 c1 v1 a1 e, Goes O k out s1 c1 v1 ∧ c1 4 = (if L.red then 9 else 20) ∧ s1.drawn = d ∧ Painting L g old d a1 s1.mem c1 ∧ Frame s.mem c s1.mem c1 ∧ a ≤ a1 ∧ a1 < e ∧ e ≤ L.r.toNat ∧
       Ready s1.mem c1 (L.raw g (a1 * L.h.toNat) ((e - a1) * L.h.toNat)) (a1 * L.h.toNat) ((e - a1) * L.h.toNat) e ∧ (e - a1) * (L.line * L.h.toNat) ≤ 1048576) := by
   obtain ⟨H, hr⟩ := hr
   have g6 : g.length ≤ 60000 := by rw [G.long]; exact K.grid
@@ -270,10 +270,12 @@ theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L 
   have lb : L.line ≤ 65536 := Nat.le_trans K.wide K.wide'
   have nwh : ((L.c.toUInt64 + 2) * L.w.toUInt64 * 4 * L.h.toUInt64).toNat = L.line * L.h.toNat := by
     have := Nat.mul_le_mul lb (show L.h.toNat ≤ 255 by omega); rw [UInt64.toNat_mul, nw, u]; omega
-  split at hr
-  · exact (halts _ hr).elim
-  rename_i nh; simp only [Bool.or_eq_true, not_or, decide_eq_true_eq, lt64, nwh, show UInt64.toNat 1048576 = 1048576 from rfl] at nh
-  have wh1 : L.line * L.h.toNat ≤ 1048576 := Nat.le_of_not_lt nh.2
+  have wh1 : L.line * L.h.toNat ≤ 1048576 := by
+    have f1 := K.font; have f2 := K.small
+    have e1 : L.line * L.h.toNat = L.cells * (4 * (L.w.toNat * L.h.toNat)) := by unfold Look.line; rw [Nat.mul_assoc, Nat.mul_assoc, Nat.mul_left_comm L.w.toNat 4]
+    rw [Nat.mul_assoc] at f1; rw [e1]
+    exact Nat.le_trans (Nat.mul_le_mul Cb (show 4 * (L.w.toNat * L.h.toNat) ≤ 2756 by omega)) (by decide)
+  rw [if_neg (by rw [h00]; simp only [Bool.or_eq_true, not_or, decide_eq_true_eq, lt64, nwh, show UInt64.toNat 1048576 = 1048576 from rfl]; exact ⟨by decide, by omega⟩)] at hr
   have wh0 : 0 < L.line * L.h.toNat := Nat.mul_pos lp h0
   obtain ⟨b, hb1, b2, b3, b4⟩ := row_eq (seen c v) 256 (c 38) L.r.toUInt64 (2 * (L.c.toUInt64 + 2)) 0 (by rw [u]; omega) (by rw [u]; omega) (by rw [u]; omega)
   rw [hb1] at hr; rw [u] at b3
@@ -293,7 +295,8 @@ theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L 
     have aN : low 0x1360000 = NEW := rfl
     have aO : low 0x1350000 = OLD := rfl
     have az : low (L.r.toUInt64 * (L.c.toUInt64 + 2) * 2) = g.length := by rw [low_of _ (by omega), nz]
-    obtain ⟨h1, k, hk, hr⟩ := run_more (d := s.drawn) R.short (.cp 0x1360000 0x1350000 (L.r.toUInt64 * (L.c.toUInt64 + 2) * 2)) [.ce 37 1] H ⟨.inl (by rw [aO]; decide), fun _ => ⟨by show UInt64.toNat 37 < 48; decide, fun _ => trivial⟩⟩ hr
+    obtain ⟨h1, k, hk, hr⟩ := run_more (d := s.drawn) R.short (.cp 0x1360000 0x1350000 (L.r.toUInt64 * (L.c.toUInt64 + 2) * 2)) [.ce 37 1] H
+      ⟨⟨.inl (by rw [aO]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [aN, aO, az]; simp only [NEW, OLD, size]; omega⟩, ⟨by show UInt64.toNat 37 < 48; decide, trivial⟩, trivial⟩ hr
     have e : effect O (s.mem, c) [.cp 0x1360000 0x1350000 (L.r.toUInt64 * (L.c.toUInt64 + 2) * 2), .ce 37 1] = (write (write s.mem OLD g) (CELLS + 296) (word 1), set c 37 1) := by
       rw [act2, Act.on, Act.on, aN, aO, az, P.news]; rfl
     rw [e] at h1 hr; dsimp only at h1 hr
@@ -364,10 +367,14 @@ theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L 
          set (set (set (ran c (O.program 9 (Pixels.ask (L.c + 2) L.w L.h y.toNat m.toNat L.font g))) 38 e) 30 y) 40 m) := by
       simp only [effect, Act.on, l0, l7, l9, lF, lN, lf, lz, l7f, l7z, sf, sg, hw3, q3]; rfl
     have fine : allFine O (s.mem, c) [.pk 0 hd8, .cp (0x1340000 + 2) 7 f, .cp 0x1360000 (7 + f) z, .prog 9 (7 + f + z), .ce 38 e, .ce 30 y, .ce 40 m] :=
-      ⟨.inr (by rw [l0]; decide), fun _ => ⟨.inr (by rw [l7, lf]; simp only [CELLS]; omega), fun _ => ⟨.inr (by rw [l7f, lz]; simp only [CELLS]; omega), fun _ => ⟨by show low 9 ≠ 15; rw [l9]; decide, fun _ => ⟨by show UInt64.toNat 38 < 48; decide, fun _ => ⟨by show UInt64.toNat 30 < 48; decide, fun _ => ⟨by show UInt64.toNat 40 < 48; decide, fun _ => trivial⟩⟩⟩⟩⟩⟩⟩
+      ⟨⟨.inr (by rw [l0]; decide), by show low 0 + 8 ≤ _; decide⟩, ⟨.inr (by rw [l7, lf]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lF, l7, lf]; simp only [FONT, size]; omega⟩,
+        ⟨.inr (by rw [l7f, lz]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lN, l7f, lz]; simp only [NEW, size]; omega⟩, ⟨by show low 9 ≠ 15; rw [l9]; decide, by show low _ ≤ _; rw [l7z]; omega⟩,
+        ⟨by show UInt64.toNat 38 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 30 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 40 < 48; decide, trivial⟩, trivial⟩
     obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R _ H fine (seen c v) _ 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
     rw [ef] at g1 g3; dsimp only at g1 g3
     have hr3 : Holds w3 c := fun j hj => by rw [slice_congr (w := s.mem) fun i i1 _ => k3 i (by simp only [CELLS] at i1; omega)]; exact H j hj
+    have never := R.pixels' (Pixels.ask (L.c + 2) L.w L.h y.toNat m.toNat L.font g) (by rw [← q3, slice_len]; omega) (by
+      rw [raw_eq L K G _ _ hy2, raw_len, nn, Nat.mul_assoc, Nat.mul_comm L.h.toNat]; omega)
     have pr := R.pixels (Pixels.ask (L.c + 2) L.w L.h y.toNat m.toNat L.font g)
     have sh := R.short 9 (Pixels.ask (L.c + 2) L.w L.h y.toNat m.toNat L.font g)
     obtain ⟨-, a2, a3⟩ := after_holds hr3 (O.program 9 (Pixels.ask (L.c + 2) L.w L.h y.toNat m.toNat L.font g)) sh
@@ -379,13 +386,7 @@ theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L 
       rw [set_other _ _ _ _ hj.2.2.1, set_other _ _ _ _ hj.2.2.2.2.2.2, set_other _ _ _ _ hj.2.2.2.1, set_other _ _ _ _ hj.2.2.2.2.2.1]
       cases res <;> (rw [ran, set_other _ _ _ _ hj.2.1, set_other _ _ _ _ hj.1])
     cases res with
-    | none =>
-      exfalso; obtain ⟨_, g1⟩ := g1
-      cases hred : L.red
-      · rw [hred] at g1; rw [m_paint _ _ (by rw [set_same]; rfl), Drive.paint] at g1
-        rw [g_seen _ _ 0 (by decide), if_pos (by simp [set, ran])] at g1; exact halts _ g1
-      · rw [hred] at g1; rw [m_around _ _ (by rw [set_same]; rfl), Drive.around] at g1
-        rw [g_seen _ _ 0 (by decide), if_pos (by simp [set, ran])] at g1; exact halts _ g1
+    | none => exact absurd rfl never
     | some l =>
       have hl := pr l rfl; have hl2 := sh l rfl; have hl3 := a3 l rfl
       rw [raw_eq L K G _ _ hy2] at hl
@@ -396,7 +397,7 @@ theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L 
       have F : Frame s.mem c s1.mem (set (set (set (set (ran c (some l)) 38 e) 30 y) 40 m) 4 (if L.red = false then 20 else 9)) := ⟨fun i i1 i2 _ => M i i1 i2, h0'⟩
       have P1 : Painting L g old d b.toNat s.mem c := { P with
         above := up, below := fun p Y X y1 y2 y3 => P.below p Y X (by omega) y2 y3 }
-      refine ⟨k, hk, s1, _, _, b.toNat, e.toNat, g1, by rw [set_same]; cases L.red <;> rfl, by rw [g4]; exact hd, P1.stay K g6 F (fun i i1 i2 => M i (by simp only [OLD] at i1; omega) (.inr (by simp only [OLD, CELLS] at *; omega))) ?_, F, by omega, by omega, ?_, m1⟩
+      refine ⟨k, hk, s1, _, _, b.toNat, e.toNat, g1, by rw [set_same]; cases L.red <;> rfl, by rw [g4]; exact hd, P1.stay K g6 F (fun i i1 i2 => M i (by simp only [OLD] at i1; omega) (.inr (by simp only [OLD, CELLS] at *; omega))) ?_, F, by omega, by omega, by omega, ?_, m1⟩
       · rw [set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), ran, set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide)]
       · rw [← ny, ← nn, ← hl]
         refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -420,16 +421,16 @@ theorem around_ok {O n s c v out l y m e} (R : Ours O) (hr : Goes O n out s c v)
   have l1 : low (c 1) = l.length := by rw [low_of _ (by rw [A.long]; omega), A.long]
   have ef : effect O (s.mem, c) [.cp 0x200000 0 (c 1), .prog 16 (c 1)] = (after (write s.mem 0 l) (O.program 16 l), ran c (O.program 16 l)) := by
     rw [act2, Act.on, Act.on, l0, lO, l1, l16, A.out]; dsimp only; rw [show slice (write s.mem 0 l) 0 l.length = l from slice_write ..]
-  obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R [.cp 0x200000 0 (c 1), .prog 16 (c 1)] H ⟨.inr (by rw [l0, l1]; simp only [CELLS]; omega), fun _ => ⟨by show low 16 ≠ 15; rw [l16]; decide, fun _ => trivial⟩⟩ (seen c v) _ 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
+  obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R [.cp 0x200000 0 (c 1), .prog 16 (c 1)] H
+    ⟨⟨.inr (by rw [l0, l1]; simp only [CELLS]; omega), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, l0, l1]; simp only [OUT, size]; omega⟩, ⟨by show low 16 ≠ 15; rw [l16]; decide, by show low _ ≤ _; rw [l1]; exact hl⟩, trivial⟩ (seen c v) _ 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
   rw [ef] at g1 g3; dsimp only at g1 g3
   have sh := R.short 16 l
+  have never := R.swap' l hl
   have pr := R.swap l
   obtain ⟨-, a2, a3⟩ := after_holds (H.other 0 l (.inr (by simp only [CELLS]; omega))) (O.program 16 l) sh
   generalize O.program 16 l = res at *
   cases res with
-  | none =>
-    exfalso; obtain ⟨_, g1⟩ := g1
-    rw [m_paint _ _ (set_same ..), Drive.paint, g_seen _ _ 0 (by decide), if_pos (by simp [set, ran])] at g1; exact halts _ g1
+  | none => exact absurd rfl never
   | some l' =>
     have hl1 := pr l' rfl; have hl2 := sh l' rfl; have hl3 := a3 l' rfl
     rw [Swap.swap_eq l (by omega) h] at hl1
@@ -452,9 +453,9 @@ theorem around_ok {O n s c v out l y m e} (R : Ours O) (hr : Goes O n out s c v)
       · exact A.next
 theorem draw_0 (x : List UInt8) (z a y n : UInt64) : Drive.rcd x (6 + 256 * z) a y n [] = bytes [.draw z a y n] := draw_b x z a y n []
 /-- **the picture, second half**: the lines go to the screen -/
-theorem paint_ok {O L g n s c v out old a e} (R : Ours O) (K : L.Ok) (G : Grid L g) (hr : Goes O n out s c v) (h4 : c 4 = 20) (P : Painting L g old s.drawn a s.mem c) (hae : a < e) (he : e ≤ L.r.toNat)
+theorem paint_ok {O L g n s c v out old a e} (R : Ours O) (K : L.Ok) (G : Grid L g) (hr : Goes O n out s c v) (h4 : c 4 = 20) (P : Painting L g old s.drawn a s.mem c) (hae : a < e) (he : e ≤ L.r.toNat) (big : (e - a) * (L.line * L.h.toNat) ≤ 1048576)
     (A : Ready s.mem c (L.piece g (a * L.h.toNat) ((e - a) * L.h.toNat)) (a * L.h.toNat) ((e - a) * L.h.toNat) e) :
-    ∃ k < n, ∃ s1 c1 v1, Goes O k out s1 c1 v1 ∧ c1 4 = 7 ∧ s1.drawn = (L.line, a * L.h.toNat, L.piece g (a * L.h.toNat) ((e - a) * L.h.toNat)) :: s.drawn ∧ Painting L g old s1.drawn e s1.mem c1 ∧ Frame s.mem c s1.mem c1 ∧ (c1 38).toNat = e ∧ v1 = slice s1.mem OLD (65536 + g.length) := by
+    ∃ k < n, ∃ s1 c1 v1, Goes O k out s1 c1 v1 ∧ c1 4 = 7 ∧ s1.drawn = (L.line, a * L.h.toNat, L.piece g (a * L.h.toNat) ((e - a) * L.h.toNat)) :: s.drawn ∧ Painting L g old s1.drawn e s1.mem c1 ∧ Frame s.mem c s1.mem c1 ∧ (c1 38).toNat = e ∧ v1 = slice s1.mem OLD (65536 + g.length) ∧ c1 0 = 0 := by
   obtain ⟨H, hr⟩ := hr
   have u : ∀ b : UInt8, b.toUInt64.toNat = b.toNat := fun b => UInt8.toNat_toUInt64 b
   have cb := K.cols; have rb := L.r.toNat_lt; have wb := L.w.toNat_lt; have hb := L.h.toNat_lt; have h0 := K.h
@@ -479,7 +480,8 @@ theorem paint_ok {O L g n s c v out old a e} (R : Ours O) (K : L.Ok) (G : Grid L
   rw [if_neg (by decide), nxt_app, oUT_eq, oLD_eq, draw_0] at hr
   generalize hW : (L.c.toUInt64 + 2) * L.w.toUInt64 * 4 = W at *; generalize 65536 + L.r.toUInt64 * (L.c.toUInt64 + 2) * 2 = V at *
   have oN : UInt64.toNat 0x1350000 = OLD := rfl
-  obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R [.draw W 0x200000 (c 30) (c 40)] H ⟨by show W.toNat < _; omega, fun _ => trivial⟩ (seen c v) 7 0x1350000 V (by decide) (by omega) (.inr (by decide)) (.inr (.inr (by decide))) hr
+  obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R [.draw W 0x200000 (c 30) (c 40)] H ⟨⟨by show W.toNat < _; omega, by
+    show low _ + low _ * W.toNat ≤ _; rw [show low 0x200000 = OUT from rfl, low_of (c 40) (by rw [A.many]; omega), A.many, nw, Nat.mul_assoc, Nat.mul_comm L.h.toNat]; simp only [OUT, size]; omega⟩, trivial⟩ (seen c v) 7 0x1350000 V (by rw [show UInt64.toNat 0x1350000 = OLD from rfl, vl]; simp only [OLD, size]; omega) (by omega) (.inr (by decide)) (.inr (.inr (by decide))) hr
   have lO : low 0x200000 = OUT := rfl
   have l30 : low (c 30) = a * L.h.toNat := by rw [low_of _ (by rw [A.first]; omega), A.first]
   have l40 : low (c 40) = (e - a) * L.h.toNat := by rw [low_of _ (by rw [A.many]; omega), A.many]
@@ -491,7 +493,7 @@ theorem paint_ok {O L g n s c v out old a e} (R : Ours O) (K : L.Ok) (G : Grid L
     have q1 := congrArg (fun l => l.getD 0 0) (g3 i 1 (by omega) (by omega)); simpa [slice] using q1
   have F : Frame s.mem c s1.mem (set c 4 7) := ⟨fun i i1 i2 _ => M i (by omega) i2, fun j hj => set_other _ _ _ _ fun z => hj (by rw [z]; decide)⟩
   have P1 := P.stay K g6 F (fun i i1 i2 => M i (by simp only [OLD] at i1; omega) (.inr (by simp only [OLD, CELLS] at *; omega))) (set_other _ _ _ _ (by decide))
-  refine ⟨k, hk, s1, _, _, g1, set_same .., dr, { P1 with above := ?_, below := ?_, around := ?_ }, F, by rw [set_other _ _ _ _ (by decide)]; exact A.next, ?_⟩
+  refine ⟨k, hk, s1, _, _, g1, set_same .., dr, { P1 with above := ?_, below := ?_, around := ?_ }, F, by rw [set_other _ _ _ _ (by decide)]; exact A.next, ?_, by rw [set_other _ _ _ _ (by decide)]; exact A.good⟩
   · intro Y X y1 y2 y3; rw [dr, lit_piece L lp]; split
     · rfl
     · rename_i q; have : Y < e * L.h.toNat := (Nat.div_lt_iff_lt_mul h0).1 y1
@@ -503,31 +505,31 @@ theorem paint_ok {O L g n s c v out old a e} (R : Ours O) (K : L.Ok) (G : Grid L
     · exact P.around Y X y1 x1 q
     · intro z; exact q ⟨by omega, z.2.2⟩
   · rw [oN, vl]; exact (g3 _ _ (by decide) (.inr (by decide))).symm
-theorem painted {O L g} (R : Ours O) (K : L.Ok) (G : Grid L g) (n : Nat) : ∀ {s c v out old a}, Goes O n out s c v → c 4 = 7 → Painting L g old s.drawn a s.mem c → (c 38).toNat = a → a ≤ L.r.toNat → v = slice s.mem OLD (65536 + g.length) →
-    ∃ s' c' x, out = (s', Drive.nxt x 8 0 0 []) ∧ Holds s'.mem c' ∧ Shows L g s'.drawn s'.mem c' ∧ Frame s.mem c s'.mem c' := by
-  induction n using Nat.strongRecOn with
-  | _ n ih =>
-    intro s c v out old a hr h4 P h38 ha hv
+theorem painted {O L g} (R : Ours O) (K : L.Ok) (G : Grid L g) (m : Nat) : ∀ {n s c v out old a}, L.r.toNat - a = m → Goes O n out s c v → c 4 = 7 → c 0 = 0 → Painting L g old s.drawn a s.mem c → (c 38).toNat = a → a ≤ L.r.toNat → v = slice s.mem OLD (65536 + g.length) →
+    ∃ s' c' x, out = some (s', Drive.nxt x 8 0 0 []) ∧ Holds s'.mem c' ∧ Shows L g s'.drawn s'.mem c' ∧ Frame s.mem c s'.mem c' := by
+  induction m using Nat.strongRecOn with
+  | _ m ih =>
+    intro n s c v out old a hm hr h4 h00 P h38 ha hv
     have lp : 0 < L.line := by unfold Look.line Look.cells; exact Nat.mul_pos (Nat.mul_pos (by omega) K.w) (by omega)
-    rcases show_ok R K G hr h4 P rfl h38 ha hv with ⟨s', c', x, h1, h2, h3, h4, h5⟩ | ⟨k, hk, s1, c1, v1, a1, e, r1, p4, d1, P1, F1, ae, eR, A1, big⟩
+    rcases show_ok R K G hr h4 h00 P rfl h38 ha hv with ⟨s', c', x, h1, h2, h3, h4, h5⟩ | ⟨k, hk, s1, c1, v1, a1, e, r1, p4, d1, P1, F1, aa, ae, eR, A1, big⟩
     · exact ⟨s', c', x, h1, h3, by rw [h2]; exact h4, h5⟩
     have last : ∀ {k' s2 c2 v2}, k' ≤ k → Goes O k' out s2 c2 v2 → c2 4 = 20 → Painting L g old s2.drawn a1 s2.mem c2 → Frame s.mem c s2.mem c2 → Ready s2.mem c2 (L.piece g (a1 * L.h.toNat) ((e - a1) * L.h.toNat)) (a1 * L.h.toNat) ((e - a1) * L.h.toNat) e →
-        ∃ s' c' x, out = (s', Drive.nxt x 8 0 0 []) ∧ Holds s'.mem c' ∧ Shows L g s'.drawn s'.mem c' ∧ Frame s.mem c s'.mem c' := by
+        ∃ s' c' x, out = some (s', Drive.nxt x 8 0 0 []) ∧ Holds s'.mem c' ∧ Shows L g s'.drawn s'.mem c' ∧ Frame s.mem c s'.mem c' := by
       intro k' s2 c2 v2 hk' r2 p2 P2 F2 A2
-      obtain ⟨k3, hk3, s3, c3, v3, r3, p3, -, P3, F3, h3, hv3⟩ := paint_ok R K G r2 p2 P2 ae eR A2
-      obtain ⟨s', c', x, q1, q2, q3, q4⟩ := ih k3 (by omega) r3 p3 P3 h3 eR hv3
+      obtain ⟨k3, hk3, s3, c3, v3, r3, p3, -, P3, F3, h3, hv3, z3⟩ := paint_ok R K G r2 p2 P2 ae eR big A2
+      obtain ⟨s', c', x, q1, q2, q3, q4⟩ := ih (L.r.toNat - e) (by omega) rfl r3 p3 z3 P3 h3 eR hv3
       exact ⟨s', c', x, q1, q2, q3, (F2.trans F3).trans q4⟩
     have pe := raw_piece L g (a1 * L.h.toNat) ((e - a1) * L.h.toNat)
     cases hred : L.red
     · rw [hred] at pe p4; simp only [Bool.false_eq_true, if_false] at pe p4
-      rw [← d1] at P1; rw [← pe] at A1; exact last (Nat.le_refl _) r1 p4 P1 F1 A1
+      rw [← d1] at P1; rw [← pe] at A1; exact last (Int.le_refl _) r1 p4 P1 F1 A1
     · rw [hred] at pe p4; simp only [if_true] at pe p4
       have rl := raw_len L g (a1 * L.h.toNat) ((e - a1) * L.h.toNat)
       have r4 : (L.raw g (a1 * L.h.toNat) ((e - a1) * L.h.toNat)).length % 4 = 0 := by rw [rl]; unfold Look.line; rw [← Nat.mul_assoc]; exact Nat.mul_mod_left _ _
       have rb : (L.raw g (a1 * L.h.toNat) ((e - a1) * L.h.toNat)).length ≤ 1048576 := by rw [rl, Nat.mul_assoc, Nat.mul_comm L.h.toNat]; exact big
       obtain ⟨k2, hk2, s2, c2, v2, r2, p2, d2, F2, M2, h37, A2⟩ := around_ok R r1 p4 A1 r4 rb
       rw [← pe] at A2
-      exact last (Nat.le_of_lt hk2) r2 p2 (by rw [d2, d1]; exact P1.stay K (by rw [G.long]; exact K.grid) F2 (fun i i1 i2 => M2 i (by simp only [OLD] at i1; omega) (.inr (by simp only [OLD, CELLS] at *; omega))) h37) (F1.trans F2) A2
+      exact last (Int.le_of_lt hk2) r2 p2 (by rw [d2, d1]; exact P1.stay K (by rw [G.long]; exact K.grid) F2 (fun i i1 i2 => M2 i (by simp only [OLD] at i1; omega) (.inr (by simp only [OLD, CELLS] at *; omega))) h37) (F1.trans F2) A2
 /-- what `drive` remembers of the screen while it does other things: the old rows, if there are some, are on it, and around them it is black -/
 structure Kept' (L : Look) (d : List (Nat × Nat × List UInt8)) (w : Mem) (c : Cells) : Prop where
   looks : Looks L w c
@@ -539,10 +541,14 @@ theorem Shows.kept {L g d w c} (K : L.Ok) (G : Grid L g) (S : Shows L g d w c) :
 def Aside (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop := (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < OLD ∨ ST ≤ i → w' i = w i) ∧ ∀ i, i ∉ [0, 1, 4, 30, 37, 38, 40] → c' i = c i
 open Step (kind payload state) in
 /-- **the picture**: when `step` wants to show the cells `g`, then after fewer rounds `drive` wants a key, and every byte of the screen is as it should be -/
-theorem shown_ok {O L} {Q : Mem → Cells → Prop} {n s c v o out} (R : Ours O) (K : L.Ok) (hP : Calm fun w c => Kept' L s.drawn w c ∧ Q w c) (hQ : ∀ w c w' c', Aside w c w' c' → Q w c → Q w' c')
+theorem shown_ok {O L D} {Q : Mem → Cells → Prop} {n s c v o out} (W : Step.Takes D o) (R : Ours O) (K : L.Ok) (hP : Calm fun w c => Kept' L s.drawn w c ∧ Q w c) (hQ : ∀ w c w' c', Aside w c w' c' → Q w c → Q w' c')
     (A : Answered (fun w c => Kept' L s.drawn w c ∧ Q w c) s c v o) (hr : Goes O n out s c v) (hk : kind o = 0) (G : Grid L (payload o)) :
-    ∃ s' c' x, out = (s', Drive.nxt x 8 0 0 []) ∧ Holds s'.mem c' ∧ Shows L (payload o) s'.drawn s'.mem c' ∧ Holding (fun w c => Kept' L s'.drawn w c ∧ Q w c) (state o) s'.mem c' := by
-  obtain ⟨k, hn, s1, c1, N, S, T, h7, d1, K1, hx⟩ := taken R hP A hr
+    ∃ s' c' x, out = some (s', Drive.nxt x 8 0 0 []) ∧ Holds s'.mem c' ∧ Shows L (payload o) s'.drawn s'.mem c' ∧ Holding (fun w c => Kept' L s'.drawn w c ∧ Q w c) (state o) s'.mem c' := by
+  obtain ⟨k, hn, s1, c1, N, S, T, h7, d1, K1, hx⟩ := taken R hP W (fun _ => by
+    have lk := A.rest.1.looks; have cb := K.cols; have rb := L.r.toNat_lt
+    rw [G.long, lk.cols, lk.rows, UInt64.toNat_mul, UInt64.toNat_mul, UInt64.toNat_add, UInt8.toNat_toUInt64, UInt8.toNat_toUInt64, show UInt64.toNat 2 = 2 from rfl, Nat.mod_eq_of_lt (a := L.c.toNat + 2) (by omega)]
+    have := Nat.mul_le_mul (show L.r.toNat ≤ 255 by omega) (show L.c.toNat + 2 ≤ 255 by omega)
+    unfold Look.row Look.cells; rw [Nat.mod_eq_of_lt (a := L.r.toNat * (L.c.toNat + 2)) (by omega), Nat.mod_eq_of_lt (by omega), Nat.mul_assoc, Nat.mul_comm 2]) A hr
   rcases hx with ⟨-, -, hr⟩ | ⟨z, _⟩ | ⟨z, _⟩ | ⟨z, _⟩
   rotate_left
   · rw [hk] at z; exact absurd z (by decide)
@@ -562,7 +568,8 @@ theorem shown_ok {O L} {Q : Mem → Cells → Prop} {n s c v o out} (R : Ours O)
     rw [act2, Act.on, Act.on, lO, lN, lz, sp]; rfl
   have vl : (65536 + N).toNat = 65536 + (payload o).length := by rw [UInt64.toNat_add, show UInt64.toNat 65536 = 65536 from rfl]; omega
   have oN : UInt64.toNat 0x1350000 = OLD := rfl
-  obtain ⟨k2, hk2, s2, g1, g3, g4⟩ := run_part (d := s1.drawn) R [.cp (0x200000 + 5) 0x1360000 N, .ce 38 0] T.holds ⟨.inl (by rw [lN]; decide), fun _ => ⟨by show UInt64.toNat 38 < 48; decide, fun _ => trivial⟩⟩ (seen c v) 7 0x1350000 (65536 + N) (by decide) (by omega) (.inr (by decide)) (.inr (.inr (by decide))) hr
+  obtain ⟨k2, hk2, s2, g1, g3, g4⟩ := run_part (d := s1.drawn) R [.cp (0x200000 + 5) 0x1360000 N, .ce 38 0] T.holds
+    ⟨⟨.inl (by rw [lN]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; rw [lO, lN, lz]; simp only [OUT, NEW, size]; omega⟩, ⟨by show UInt64.toNat 38 < 48; decide, trivial⟩, trivial⟩ (seen c v) 7 0x1350000 (65536 + N) (by rw [oN, vl]; simp only [OLD, size]; omega) (by omega) (.inr (by decide)) (.inr (.inr (by decide))) hr
   rw [ef] at g1 g3; dsimp only at g1 g3
   have M : ∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < NEW ∨ ST ≤ i → s2.mem i = s1.mem i := fun i i1 i2 i3 => by
     have q1 := congrArg (fun l => l.getD 0 0) (g3 i 1 (by omega) (by omega)); simp only [slice, List.range_one, List.map_cons, List.map_nil, List.getD_cons_zero, Nat.add_zero] at q1
@@ -575,7 +582,7 @@ theorem shown_ok {O L} {Q : Mem → Cells → Prop} {n s c v o out} (R : Ours O)
     refine ⟨LK, ?_, by rw [slice_len], by rw [slice_len], fun Y X y1 => absurd y1 (Nat.not_lt_zero _), fun p Y X _ y2 y3 => ?_, fun Y X y1 x1 h => by rw [hd2]; exact old.around Y X y1 x1 h⟩
     · rw [g3 _ _ (by decide) (.inr (by decide)), slice_other _ _ _ _ _ (.inr (by rw [word_len]; decide)), slice_write]
     · rw [hd2, so, G.long]; exact old.below (by rw [← c4 37 (by decide) (by decide)]; exact p) Y X y2 y3
-  obtain ⟨s', c', x, r1, r2, r3, F⟩ := painted R K G k2 g1 (set_same ..) P0 (by rw [set_other _ _ _ _ (by decide), set_same]; rfl) (Nat.zero_le _) (by rw [oN, vl]; exact (g3 _ _ (by decide) (.inr (by decide))).symm)
+  obtain ⟨s', c', x, r1, r2, r3, F⟩ := painted R K G _ rfl g1 (set_same ..) (by rw [set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), T.same 0 (by decide)]; exact A.good) P0 (by rw [set_other _ _ _ _ (by decide), set_same]; rfl) (Nat.zero_le _) (by rw [oN, vl]; exact (g3 _ _ (by decide) (.inr (by decide))).symm)
   refine ⟨s', c', x, r1, r2, r3, ?_, T.holding.room, ?_, r3.kept K G, ?_⟩
   · rw [F.cell 7 (by decide), c4 7 (by decide) (by decide)]; exact T.holding.long
   · have := T.holding.room

@@ -35,22 +35,12 @@ theorem act_keeps {O W} (hS : Short O) (a : Act) (hf : a.fine O W) (hw : a.was) 
     · exact write_off _ _ _ _ (by rw [word_len]; omega)
     · rename_i l q; have := hf l q; exact write_off _ _ _ _ (by omega)
   | draw => rfl
-theorem effect_keeps {O} (hS : Short O) (l : List Act) : ∀ {W}, allFine O W l → (∀ a ∈ l, a.was) → ∀ i, (∀ a ∈ l, ¬a.touch i) → (effect O W l).1 i = W.1 i := by
+theorem effect_keeps {O} (hS : Short O) (l : List Act) : ∀ {W}, allFine O W l → ∀ i, (∀ a ∈ l, ¬a.touch i) → (effect O W l).1 i = W.1 i := by
   induction l with
   | nil => intros; rfl
   | cons a l ih =>
-    intro W hf hw i h; have w := hw a (by simp)
-    rw [effect, ih (hf.2 w) (fun b hb => hw b (by simp [hb])) i (fun b hb => h b (by simp [hb])), act_keeps hS a hf.1 w i (h a (by simp))]
+    intro W hf i h
+    rw [effect, ih hf.2 i (fun b hb => h b (by simp [hb])), act_keeps hS a hf.1.1 hf.1.2 i (h a (by simp))]
 theorem slice_congr {w w' : Mem} {a n : Nat} (h : ∀ i, a ≤ i → i < a + n → w' i = w i) : slice w' a n = slice w a n := by
   unfold slice; exact List.map_congr_left fun i hi => h _ (by omega) (by have := List.mem_range.1 hi; omega)
-/-- all the records of a list were done -/
-theorem run_was {O out r} (hS : Short O) (l : List Act) : ∀ {n w c d}, Holds w c → allFine O (w, c) l → obeys O n ⟨w, d⟩ (bytes l ++ r) = some out → ∀ a ∈ l, a.was := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    intro n w c d h hf hr b hb
-    obtain ⟨w1, h1, k, hk, hr⟩ := run_act hS a h hf.1 (by rw [bytes, List.flatMap_cons, List.append_assoc] at hr; exact hr)
-    rcases List.mem_cons.1 hb with q | q
-    · rw [q]; exact w1
-    · exact ih h1 (hf.2 w1) hr b q
 end Base

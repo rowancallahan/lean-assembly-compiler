@@ -92,72 +92,59 @@ theorem rcd_nat (k a b c : UInt64) : nat4 (rcd k a b c) 0 = a.toNat % 4294967296
   · have := four_nat b (four a) (four c ++ four k) 4 rfl; simpa [rcd] using this
   · have := four_nat c (four a ++ four b) (four k) 8 rfl; simpa [rcd] using this
   · have := four_nat k (four a ++ four b ++ four c) [] 12 rfl; simpa [rcd] using this
-/-! ## Running records. If the run comes to its end, each of them was allowed -/
+/-! ## Running records -/
 theorem rcd_len (k a b c : UInt64) : (rcd k a b c).length = 16 := rfl
 theorem take_rcd (k a b c : UInt64) (r : List UInt8) : (rcd k a b c ++ r).take 16 = rcd k a b c ∧ (rcd k a b c ++ r).drop 16 = r := ⟨List.take_left' (rcd_len ..), List.drop_left' (rcd_len ..)⟩
 /-- the number that a record holds: its last 4 bytes -/
 abbrev low (a : UInt64) : Nat := a.toNat % 4294967296
-theorem run_cp {O n s a b c r out} (h : obeys O n s (rcd 1 a b c ++ r) = some out) :
-    ∃ k, n = k + 1 ∧ low a + low c ≤ size ∧ low b + low c ≤ size ∧ obeys O k { s with mem := write s.mem (low b) (slice s.mem (low a) (low c)) } r = some out := by
-  cases n with
-  | zero => simp [obeys] at h
-  | succ k =>
-    obtain ⟨n1, n2, n3, n4⟩ := rcd_nat 1 a b c
-    rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n3, n4, if_pos (by decide)] at h
-    by_cases q : a.toNat % 4294967296 + c.toNat % 4294967296 ≤ size ∧ b.toNat % 4294967296 + c.toNat % 4294967296 ≤ size
-    · rw [if_pos q] at h; exact ⟨k, rfl, q.1, q.2, h⟩
-    · rw [if_neg q] at h; simp at h
+/-- **where a run from here leads**: to the first wait for a key, `some`, after `n` records; or `none`: it never waits, because it stops or goes on for ever. What is proved with it holds for both. So the same proofs say what is on the screen at a wait, and that the wait comes -/
+def Comes (O : Outside) (n : Int) (s : State) (r : List UInt8) : Option (State × List UInt8) → Prop
+  | some o => ∃ k : Nat, n = k ∧ obeys O k s r = some o
+  | none => ∀ k, obeys O k s r = none
+theorem Comes.next {O n s r s' r' out} (h : Comes O n s r out) (e : ∀ k, obeys O (k + 1) s r = obeys O k s' r') : Comes O (n - 1) s' r' out := by
+  cases out with
+  | none => exact fun k => by rw [← e]; exact h _
+  | some o =>
+    obtain ⟨k, rfl, h⟩ := h; cases k with
+    | zero => simp [obeys] at h
+    | succ k => exact ⟨k, by omega, by rw [← e]; exact h⟩
+theorem Comes.pos {O n s r o} (h : Comes O n s r (some o)) : 0 < n := by obtain ⟨k, rfl, h⟩ := h; cases k with | zero => simp [obeys] at h | succ k => omega
+theorem Comes.stops {O n s r out} (h : Comes O n s r out) (e : obey O s (r.take 16) = .stop) : out = none := by
+  cases out with
+  | none => rfl
+  | some o => obtain ⟨k, rfl, h⟩ := h; cases k <;> simp [obeys, e] at h
+theorem Comes.waits {O n s s' r out} (h : Comes O n s r out) (e : obey O s (r.take 16) = .key s') : out = some (s', r.drop 16) := by
+  cases out with
+  | none => have := h 1; simp [obeys, e] at this
+  | some o => obtain ⟨k, rfl, h⟩ := h; cases k <;> simp [obeys, e] at h; rw [h]
+theorem run_cp {O n s a b c r out} (h1 : low a + low c ≤ size) (h2 : low b + low c ≤ size) (h : Comes O n s (rcd 1 a b c ++ r) out) :
+    Comes O (n - 1) { s with mem := write s.mem (low b) (slice s.mem (low a) (low c)) } r out := by
+  obtain ⟨n1, n2, n3, n4⟩ := rcd_nat 1 a b c
+  refine h.next fun k => ?_
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n3, n4, if_pos (by decide), if_pos ⟨h1, h2⟩]
 /-- the 8 bytes of a number, the low one first -/
 def word (a : UInt64) : List UInt8 := four a ++ four (a >>> 32)
 theorem word_len (a : UInt64) : (word a).length = 8 := rfl
-theorem run_pk {O n s a v r out} (h : obeys O n s (rcd 2 a v (v >>> 32) ++ r) = some out) :
-    ∃ k, n = k + 1 ∧ low a + 8 ≤ size ∧ obeys O k { s with mem := write s.mem (low a) (word v) } r = some out := by
-  cases n with
-  | zero => simp [obeys] at h
-  | succ k =>
-    obtain ⟨n1, _, _, n4⟩ := rcd_nat 2 a v (v >>> 32)
-    rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n4, if_neg (by decide), if_pos (by decide), show ((rcd 2 a v (v >>> 32)).drop 4).take 8 = word v from rfl] at h
-    by_cases q : a.toNat % 4294967296 + 8 ≤ size
-    · rw [if_pos q] at h; exact ⟨k, rfl, q, h⟩
-    · rw [if_neg q] at h; simp at h
+theorem run_pk {O n s a v r out} (h1 : low a + 8 ≤ size) (h : Comes O n s (rcd 2 a v (v >>> 32) ++ r) out) :
+    Comes O (n - 1) { s with mem := write s.mem (low a) (word v) } r out := by
+  obtain ⟨n1, _, _, n4⟩ := rcd_nat 2 a v (v >>> 32)
+  refine h.next fun k => ?_
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n4, if_neg (by decide), if_pos (by decide), show ((rcd 2 a v (v >>> 32)).drop 4).take 8 = word v from rfl, if_pos h1]
 /-- the next answer of `drive` -/
-theorem run_drive {O n s b r out} (h : obeys O n s (rcd 3 15 b 0 ++ r) = some out) :
-    ∃ k l, n = k + 1 ∧ low b ≤ 1048576 ∧ O.program 15 (slice s.mem 0 (low b)) = some l ∧ obeys O k s l = some out := by
-  cases n with
-  | zero => simp [obeys] at h
-  | succ k =>
-    obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 15 b 0
-    rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by decide), if_neg (by decide), if_pos (by decide)] at h
-    by_cases q : b.toNat % 4294967296 ≤ 1048576
-    · rw [if_pos q, if_pos (by decide)] at h
-      cases p : O.program 15 (slice s.mem 0 (b.toNat % 4294967296)) with
-      | none => rw [p] at h; simp at h
-      | some l => cases l with
-        | nil => rw [p] at h; simp at h
-        | cons x l => rw [p] at h; exact ⟨k, _, rfl, q, rfl, h⟩
-    · rw [if_neg q] at h; simp at h
+theorem run_drive {O n s b r l out} (h1 : low b ≤ 1048576) (p : O.program 15 (slice s.mem 0 (low b)) = some l) (hl : l ≠ []) (h : Comes O n s (rcd 3 15 b 0 ++ r) out) : Comes O (n - 1) s l out := by
+  obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 15 b 0
+  refine h.next fun k => ?_
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos h1, if_pos (by decide), p]; cases l with | nil => exact absurd rfl hl | cons x l => rfl
 /-- what a program leaves: the cells 0, it gave up, and 1, how long its output is; and the output -/
 def after (w : Mem) : Option (List UInt8) → Mem | none => cell (cell w 0 1) 1 0 | some l => cell (cell (write w OUT l) 0 0) 1 l.length
-theorem run_run {O n s a b r out} (ha : low a ≠ 15) (h : obeys O n s (rcd 3 a b 0 ++ r) = some out) :
-    ∃ k, n = k + 1 ∧ low b ≤ 1048576 ∧ obeys O k { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) } r = some out := by
-  cases n with
-  | zero => simp [obeys] at h
-  | succ k =>
-    obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 a b 0
-    rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by decide), if_neg (by decide), if_pos (by decide)] at h
-    by_cases q : b.toNat % 4294967296 ≤ 1048576
-    · rw [if_pos q, if_neg ha] at h
-      refine ⟨k, rfl, q, ?_⟩
-      cases p : O.program (low a) (slice s.mem 0 (low b)) <;> rw [p] at h <;> exact h
-    · rw [if_neg q] at h; simp at h
-theorem run_key {O n s r out} (h : obeys O n s (rcd 5 0 0 0 ++ r) = some out) : out = (s, r) := by
-  cases n with
-  | zero => simp [obeys] at h
-  | succ k => rw [obeys, (take_rcd ..).1, (take_rcd ..).2] at h; simpa [obey, rcd_nat] using h.symm
-theorem run_halt {O n s r out} (h : obeys O n s (rcd 7 0 0 0 ++ r) = some out) : False := by
-  cases n with
-  | zero => simp [obeys] at h
-  | succ k => rw [obeys, (take_rcd ..).1, (take_rcd ..).2] at h; simp [obey, rcd_nat] at h
+theorem run_run {O n s a b r out} (ha : low a ≠ 15) (h1 : low b ≤ 1048576) (h : Comes O n s (rcd 3 a b 0 ++ r) out) :
+    Comes O (n - 1) { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) } r out := by
+  obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 a b 0
+  refine h.next fun k => ?_
+  rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos h1, if_neg ha]; cases p : O.program (low a) (slice s.mem 0 (low b)) <;> rfl
+theorem run_key {O n s r out} (h : Comes O n s (rcd 5 0 0 0 ++ r) out) : out = some (s, r) := by
+  have := h.waits (s' := s) (by rw [(take_rcd ..).1]; simp [obey, rcd_nat]); rw [this, (take_rcd ..).2]
+theorem run_halt {O n s r out} (h : Comes O n s (rcd 7 0 0 0 ++ r) out) : out = none := h.stops (by rw [(take_rcd ..).1]; simp [obey, rcd_nat])
 theorem word_nat (a : UInt64) : nat8 (word a) = a.toNat := by
   have h0 := four_nat a [] (four (a >>> 32)) 0 rfl; have h4 := four_nat (a >>> 32) (four a) [] 4 rfl
   simp only [List.nil_append, List.append_nil] at h0 h4

@@ -207,12 +207,25 @@ structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Pr
   du' : Answers (src 21) (comp 21) Tool.du.m
   help' : Answers (src 22) (comp 22) Tool.help.m
   sort' : AnswersFew (src 5) (comp 5) Tool.sort.m
+  step' : Answers (src 0) (comp 0) Step.m
+  pixels' : Answers (src 9) (comp 9) Pixels.m
+  fat' : AnswersIf (src 8) (comp 8) fun _ => True
+  dir' : AnswersIf (src 10) (comp 10) fun _ => True
+  path' : AnswersIf (src 11) (comp 11) fun x => x.length ≤ 2 ^ 17
+  once' : AnswersIf (src 13) (comp 13) fun _ => True
+  drive' : AnswersIf (src 15) (comp 15) fun _ => True
+  swap' : AnswersIf (src 16) (comp 16) fun _ => True
   list' : AnswersIf (src 12) (comp 12) fun _ => True
   tree' : AnswersIf (src 14) (comp 14) fun x => (rd x 3 * 65536 + rd x 4 * 256 + rd x 5).toNat ≤ 500000
 theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
   have e : ∀ k < 23, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
-  refine ⟨fun x l h => M.drive x l (by rw [← e 15 (by decide)]; exact h), fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
+  refine ⟨fun x hx => by
+      rw [e 15 (by decide)]; cases h : semOf (src 15) (comp 15) x with
+      | none => exact absurd h (M.drive' (hP.made 15 (by decide)) x hx trivial)
+      | some l => rw [M.drive x l h], fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
     fun x l h => M.path x l (by rw [← e 11 (by decide)]; exact h), fun x l h => M.list x l (by rw [← e 12 (by decide)]; exact h), fun x l h => M.once x l (by rw [← e 13 (by decide)]; exact h), fun x l h => M.tree x l (by rw [← e 14 (by decide)]; exact h), fun x l h => M.swap x l (by rw [← e 16 (by decide)]; exact h),
+    fun x hx ho => by rw [e 0 (by decide)]; exact M.step' (hP.made 0 (by decide)) x hx ho, fun x hx ho => by rw [e 9 (by decide)]; exact M.pixels' (hP.made 9 (by decide)) x hx ho, fun x hx => by rw [e 16 (by decide)]; exact M.swap' (hP.made 16 (by decide)) x hx trivial,
+    fun x hx => by rw [e 8 (by decide)]; exact M.fat' (hP.made 8 (by decide)) x hx trivial, fun x hx => by rw [e 10 (by decide)]; exact M.dir' (hP.made 10 (by decide)) x hx trivial, fun x hx => by rw [e 11 (by decide)]; exact M.path' (hP.made 11 (by decide)) x (Nat.le_trans hx (by decide)) hx, fun x hx => by rw [e 13 (by decide)]; exact M.once' (hP.made 13 (by decide)) x hx trivial,
     fun x hx => by rw [e 12 (by decide)]; exact M.list' (hP.made 12 (by decide)) x hx trivial, fun x hx hr => by rw [e 14 (by decide)]; exact M.tree' (hP.made 14 (by decide)) x hx hr, fun k x k1 k7 hx => ?_⟩
   · by_cases hk : k < 23
     · exact semOf_short (hP.made k hk) (by rw [← e k hk]; exact h)

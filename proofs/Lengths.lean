@@ -557,6 +557,46 @@ theorem m_len (x : List UInt8) : (m x).length ≤ 2 ^ 21 := by
   have f := fun (c k a : UInt64) => fi_len 65536 x (sec x 0) c k (p4 x (put (put [] 2) (spc x (sec x 0))) a)
   simp only [p4_len, put, List.length_append, List.length_nil, List.length_singleton] at f
   (repeat' split) <;> first | exact Nat.le_trans (f _ _ _) (by decide) | (simp [p4, put]; done)
+/-- an answer that starts with 2 says `s` clusters' size next -/
+def Unit' (s : UInt8) (l : List UInt8) : Prop := l.getD 0 0 = 2 → l.getD 1 0 = s
+theorem fi_unit (s : UInt8) (n : Nat) : ∀ (x : List UInt8) (b c k : UInt64) (t : List UInt8), Unit' s (fi n x b c k (2 :: s :: t)) := by
+  have z : Unit' s (put [] 0) := fun h => absurd h (by decide)
+  have f : ∀ c x t, Unit' s (fin c x (2 :: s :: t)) := fun c x t => by unfold fin; split; exact z; exact fun _ => rfl
+  induction n with
+  | zero => intro x b c k t; rw [fi]; split; exact f _ _ _; exact z
+  | succ n ih =>
+    intro x b c k t; rw [fi]; (try dsimp only); (repeat' split)
+    · exact f _ _ _
+    · exact z
+    · exact ih _ _ _ _ _
+    · exact fun h => absurd h (by simp [p4, put])
+    · exact z
+theorem two_power (a : UInt8) (h : a.toUInt64 ≠ 0) (g : a.toUInt64 &&& (a.toUInt64 - 1) = 0) : a.toNat ≤ 128 := by
+  revert h g; revert a
+  have : ∀ i : Fin 256, (UInt8.ofFin i).toUInt64 ≠ 0 → (UInt8.ofFin i).toUInt64 &&& ((UInt8.ofFin i).toUInt64 - 1) = 0 → (UInt8.ofFin i).toNat ≤ 128 := by decide
+  exact fun a => this a.toFin
+/-- **a cluster has at most 128 sectors**, whatever the disk says: else `fat` finds nothing -/
+theorem m_unit (x : List UInt8) (h : (m x).getD 0 0 = 2) : ((m x).getD 1 0).toNat ≤ 128 := by
+  have z : ∀ s, Unit' s (put [] 0) := fun s h => absurd h (by decide)
+  have o : ∀ s a, Unit' s (p4 x (put [] 1) a) := fun s a h => absurd h (by simp [p4, put])
+  have k : Unit' (spc x (sec x 0)).toUInt8 (m x) ∧ (good x (sec x 0) = 0 → Unit' 0 (m x)) := by
+    unfold m; dsimp only
+    constructor
+    · (repeat' split) <;> first | exact z _ | exact o _ _ | exact fun _ => rfl | exact fi_unit _ _ _ _ _ _ _
+    · intro g; rw [g]; split; exact o _ _; exact z _
+  by_cases g : good x (sec x 0) = 0
+  · rw [k.2 g h]; decide
+  rw [k.1 h]
+  unfold good at g; split at g
+  · split at g
+    · exact absurd rfl g
+    rename_i a; split at g
+    · rename_i b
+      obtain ⟨y, hy⟩ : ∃ y : UInt8, spc x (sec x 0) = y.toUInt64 := ⟨_, rfl⟩
+      rw [hy] at a b ⊢; rw [UInt8.toUInt8_toUInt64]
+      exact two_power y (by simpa using a) (by simpa using b)
+    · exact absurd rfl g
+  · exact absurd rfl g
 end Fat.Long
 namespace Path.Long
 theorem caps_len (k : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (caps k x i e o).length = o.length + k := by

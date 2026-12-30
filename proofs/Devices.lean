@@ -132,7 +132,7 @@ theorem like_eq (c : Cells) (v : List UInt8) : (Drive.like (seen c v) == 0) = !l
 /-- the entry of a volume is written, and the next device is looked at -/
 theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length) (hk4 : devs.length ≤ 4000) (Sc : Scanned O S devs w0 k s.mem c) (hr : Goes O n out s c v) (h4 : c 4 = 3) (h25 : c 25 = UInt64.ofNat k) (h43 : (c 43).toNat = devs[k].bytes) (h44 : (c 44).toNat = count devs[k].last)
     (hl : (devs[k].sector 0).length = 512) (there : devs[k].there = true) (h2 : if 512 ≤ devs[k].bytes ∧ devs[k].bytes ≤ 65536 ∧ (O.fetch k 0 devs[k].bytes).isSome then c 2 = 0 ∧ v = devs[k].sector 0 else c 2 ≠ 0) :
-    ∃ m ≤ n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Scanned O S devs w0 (k + 1) s2.mem c2 ∧ obeys O m s2 (Drive.dev x (UInt64.ofNat (k + 1)) (c2 42) (c2 7) []) = some out := by
+    ∃ m ≤ n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Scanned O S devs w0 (k + 1) s2.mem c2 ∧ Comes O m s2 (Drive.dev x (UInt64.ofNat (k + 1)) (c2 42) (c2 7) []) out := by
   obtain ⟨H, hr⟩ := hr
   rw [m_volume _ _ h4] at hr; unfold Drive.volume at hr; dsimp only at hr
   rw [like_eq, g_seen _ _ 25 (by decide), g_seen _ _ 39 (by decide), g_seen _ _ 44 (by decide), g_seen _ _ 31 (by decide), g_seen _ _ 2 (by decide), g_seen _ _ 42 (by decide), g_seen _ _ 7 (by decide), g_seen _ _ 43 (by decide)] at hr
@@ -148,7 +148,7 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
     split at h2
     · rename_i z; rw [if_pos z, ← h2.2, q.2] at ve
       have e : upTo O devs (k + 1) = upTo O devs k := by rw [upTo_succ _ _ _ hk, ve]; exact List.append_nil _
-      exact ⟨n, Nat.le_refl _, s, c, _, rfl, H, Sc.move e (fun _ _ _ => rfl) fun _ _ => rfl, hr⟩
+      exact ⟨n, Int.le_refl _, s, c, _, rfl, H, Sc.move e (fun _ _ _ => rfl) fun _ _ => rfl, hr⟩
     · exact absurd q.1 h2
   rename_i q
   have EN := entry_ok Sc hk
@@ -172,8 +172,8 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
     have : ∀ (a b : Act), effect O (s.mem, c) (a :: b :: L) = effect O (effect O (s.mem, c) [a, b]) L := fun a b => rfl
     rw [this, A2]
   have F3 : ∀ L, allFine O (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8], set c 39 l) L → allFine O (s.mem, c) (.ce 39 l :: .cp (0x1200000 + 312) 0x1312000 1 :: L) := fun L hL =>
-    ⟨by show UInt64.toNat 39 < 48; decide, fun _ => ⟨.inl (by rw [lH]; decide), fun _ => by
-      have := A2; rw [effect, effect, effect] at this; rw [this]; exact hL⟩⟩
+    ⟨⟨by show UInt64.toNat 39 < 48; decide, trivial⟩, ⟨.inl (by rw [lH]; decide), by show low _ + low _ ≤ _ ∧ low _ + low _ ≤ _; decide⟩, by
+      have := A2; rw [effect, effect, effect] at this; rw [this]; exact hL⟩
   have big : (253 < c 39) = (253 < (c 39).toNat) := by rw [lt64]; rfl
   split at hr
   · rename_i b
@@ -226,7 +226,7 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
     have lm : low (0x1314000 + 16 * c 39) = MAP + 16 * E.length := by rw [low_of _ (by rw [hm]; simp only [MAP]; omega), hm]
     have lm8 : low (0x1314000 + 16 * c 39 + 8) = MAP + 16 * E.length + 8 := by rw [low_of _ (by rw [hm8]; simp only [MAP]; omega), hm8]
     have FF : allFine O (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8], set c 39 l) [.pk (0x1312000 + c 31) W1, .pk (0x1312000 + c 31 + 8) W2, .pk (0x1314000 + 16 * c 39) (UInt64.ofNat k), .pk (0x1314000 + 16 * c 39 + 8) te, .ce 31 (c 31 + 15)] :=
-      ⟨.inl (by rw [lh]; simp only [CELLS, HED]; omega), fun _ => ⟨.inl (by rw [lh8]; simp only [CELLS, HED]; omega), fun _ => ⟨.inl (by rw [lm]; simp only [CELLS, MAP]; omega), fun _ => ⟨.inl (by rw [lm8]; simp only [CELLS, MAP]; omega), fun _ => ⟨by show UInt64.toNat 31 < 48; decide, fun _ => trivial⟩⟩⟩⟩⟩
+      ⟨⟨.inl (by rw [lh]; simp only [CELLS, HED]; omega), by show low _ + 8 ≤ _; rw [lh]; simp only [HED, size] at *; omega⟩, ⟨.inl (by rw [lh8]; simp only [CELLS, HED]; omega), by show low _ + 8 ≤ _; rw [lh8]; simp only [HED, size] at *; omega⟩, ⟨.inl (by rw [lm]; simp only [CELLS, MAP]; omega), by show low _ + 8 ≤ _; rw [lm]; simp only [MAP, size] at *; omega⟩, ⟨.inl (by rw [lm8]; simp only [CELLS, MAP]; omega), by show low _ + 8 ≤ _; rw [lm8]; simp only [MAP, size] at *; omega⟩, ⟨by show UInt64.toNat 31 < 48; decide, trivial⟩, trivial⟩
     obtain ⟨H1, m, hm', g⟩ := run_more (d := s.drawn) R.short _ _ H (F3 _ FF) hr
     generalize hw1 : write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8] = w1 at *
     have hd : slice w1 HED 1 = [(min 255 (E.length + 1)).toUInt8] := by rw [← hw1]; exact slice_write ..
@@ -252,7 +252,7 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
     rw [if_neg (show ¬(c 2 == 0) = true by simpa using h2), pk_b, pk_b, ce_b] at hr
     simp only [List.cons_append, nil_app'] at hr
     have FF : allFine O (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8], set c 39 l) [.pk (0x1312000 + c 31 + 8) 0, .pk (0x1312000 + c 31) 0, .ce 31 (c 31 + 15)] :=
-      ⟨.inl (by rw [lh8]; simp only [CELLS, HED]; omega), fun _ => ⟨.inl (by rw [lh]; simp only [CELLS, HED]; omega), fun _ => ⟨by show UInt64.toNat 31 < 48; decide, fun _ => trivial⟩⟩⟩
+      ⟨⟨.inl (by rw [lh8]; simp only [CELLS, HED]; omega), by show low _ + 8 ≤ _; rw [lh8]; simp only [HED, size] at *; omega⟩, ⟨.inl (by rw [lh]; simp only [CELLS, HED]; omega), by show low _ + 8 ≤ _; rw [lh]; simp only [HED, size] at *; omega⟩, ⟨by show UInt64.toNat 31 < 48; decide, trivial⟩, trivial⟩
     obtain ⟨H1, m, hm, g⟩ := run_more (d := s.drawn) R.short _ _ H (F3 _ FF) hr
     have ef : effect O (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8], set c 39 l) [.pk (0x1312000 + c 31 + 8) 0, .pk (0x1312000 + c 31) 0, .ce 31 (c 31 + 15)] =
         (write (write (write (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8]) (HED + (1 + 15 * E.length) + 8) (word 0)) (HED + (1 + 15 * E.length)) (word 0)) (CELLS + 248) (word (c 31 + 15)), set (set c 39 l) 31 (c 31 + 15)) := by simp only [effect, Act.on, lh, lh8]; rfl
