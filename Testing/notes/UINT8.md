@@ -60,3 +60,11 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 
 ## Recommendation
 B: a twelfth of the code for the type, the check stands where the types are, and `a * b / c` works. The price is the parser's proof.
+
+## B, simplified before the proofs (2026-12-30; rules and code, nothing proved)
+The coordinator chose B. Two changes, the same programs accepted (768 / 368 of a half of set two / 1,218 / 28 by hand), 0 wrong:
+* A number from 256 on is a pseudo-shape `Sh.big` instead of a new kind of type: `Ty` stays as it is. The kind for arithmetic on numbers alone (`.ar`) is gone.
+* A conversion is a tuple of one, three deep (`ParSpec.hide`), and `&&& 255` around it only for `.toUInt8`. It costs no machine code, hides the type outside (the number rule asks the field of a tuple of one for a type of its own),
+  and no finished node changes its shape. One deep would be the same node as `len` of a built list (`bltNd`).
+Without either, `(3 - 300).toUInt8 + b` got a wrong value; the small sets found it.
+Older programs: 1,767, of them 2 more accepted, 0 wrong.
