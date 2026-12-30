@@ -21,6 +21,7 @@ def world (fs : List (Text × Text)) : World where
     | some d => let d := if d = [] then [47] else d
       fs.filterMap fun (n, _) => let n := if n.getLast? = some 47 then n.dropLast else n
         if d.isPrefixOf n ∧ n.length > d.length ∧ ¬ (n.drop d.length).contains 47 then some (n.drop d.length) else none
+  same := id
 def out (t : Text) : String := String.join (t.map fun b => let h (n : Nat) := (Nat.toDigits 16 n).asString; if b < 16 then "0" ++ h b.toNat else h b.toNat)
 partial def loop (h : IO.FS.Stream) : IO Unit := do
   let l ← h.getLine

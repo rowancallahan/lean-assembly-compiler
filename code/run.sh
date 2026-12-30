@@ -11,9 +11,9 @@ P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean
 export LEAN_PATH=$D:$G/.lake/build/lib/lean:$P/lib/lean
 R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"; { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } > "$D/Tools.lean"      # the same definitions, but nano's own copy of its prelude
 own() { lean --tstack=400000 -DmaxRecDepth=100000 -o $1.olean $1.lean > $1.log 2>&1 || { tail -20 $1.log; echo "BAD  $1"; exit 1; }; }
-cp "$H"/{Same,Space,Grow,Keep,Reads}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum,Cmp,Du,Help,Parse}.lean "$L"/{Chains,Lengths}.lean "$D/"; cd "$D"; for f in Same Space Grow Keep Reads Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse Chains Lengths; do own $f; done; cd "$H"
+cp "$H"/{Same,Space,Grow,Keep,Reads}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum,Cmp,Du,Help,Parse,Glob}.lean "$L"/{Chains,Lengths}.lean "$D/"; cd "$D"; for f in Same Space Grow Keep Reads Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse ProgramGlob Chains Lengths; do own $f; done; cd "$H"
 one() { set -euo pipefail; p=$1; s=$(date +%s); mkdir -p "$D/$p.d"
-  case $p in list) N=Entries I=Lengths;; tree) N=Tree I=Lengths;; step|pixels|path|dir|fat|once|drive|swap|parse) N=${p^} I=Program${p^};; hex|sha256sum|cmp|du|help) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
+  case $p in list) N=Entries I=Lengths;; tree) N=Tree I=Lengths;; step|pixels|path|dir|fat|once|drive|swap|parse|glob) N=${p^} I=Program${p^};; hex|sha256sum|cmp|du|help) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
   k=$("$H/key.py" "$D" "$O/w/$p.lean" $I "$(git -C "$G" rev-parse HEAD)" "$H/run.sh" "$H/opt.txt" $(ls "$D/room/${p}_room.txt" 2> /dev/null)); if [ -z "${FULL:-}" ] && [ -s "$D/$p.d/End_$p.olean" ] && [ "$(cat "$D/$p.key" 2> /dev/null)" = "$k" ]; then echo "ok   $p: proved before, nothing has changed"; exit 0; fi; rm -f "$D/$p.key"
   if [[ " step drive parse cut od help " = *" $p "* ]]; then export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; else S= T=P; fi
   SECS=1500 "$G/prove.sh" check "$O/w/$p.lean" "$D/$p.d" > "$D/$p.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$p.log" | head -5; echo "BAD  $p"; exit 1; }
@@ -53,5 +53,5 @@ X
   echo "ok   $p: code computes $N.m$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$D/room/${p}_room.txt" ] || echo ", no list gets over the limit${E:+ if $E}") [$(($(date +%s) - s)) s]"; }
 export -f one
 # the sizes of a program's lists: its own file here, or else room.py's, if it is in Shelf.lean
-rm -rf "$D/room"; mkdir "$D/room"; cp "$H"/*_room.txt "$D/room/"; sed -n 's/^  ⟨"\(.*\)", \([^ ]*\), .*/\1 \2/p' "$H/../proofs/Shelf.lean" | while read -r p m; do [ -f "$D/room/${p}_room.txt" ] || "$H/room.py" $p "$O/w/$p.lean" $m > "$D/room/${p}_room.txt"; done
-echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean") parse} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+rm -rf "$D/room"; mkdir "$D/room"; cp "$H"/*_room.txt "$D/room/"; { sed -n 's/^  ⟨"\(.*\)", \([^ ]*\), .*/\1 \2/p' "$H/../proofs/Shelf.lean"; echo glob Glob.m; } | while read -r p m; do [ -f "$D/room/${p}_room.txt" ] || "$H/room.py" $p "$O/w/$p.lean" $m > "$D/room/${p}_room.txt"; done
+echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean") parse glob} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

@@ -13,13 +13,17 @@ def sayBig : Text := txt ": more than 900000 bytes"
 def file (D : Disk) (p : Text) : Except Text Text := match D p with
   | none => .error sayFile
   | some t => if t.length ≤ limit then .ok t else .error sayBig
-/-- The names in a directory, for `*`: the short names, as `ls` shows them, without those of `.` and `..`. Of a line `1234 NAME.TXT long '..'` or `dir NAME/ long '..'` it is the second word; a line that says something else has no name. -/
-def names (D : Disk) (dir : Text) : List Text := ((D (if dir = [] then [47] else dir)).getD []).splitOn 10 |>.filterMap fun l =>
-  match l.splitOn 32 with
-  | a :: n :: r =>
-    let n := if a = txt "dir" then n.dropLast else n
-    if (a = txt "dir" ∨ (a ≠ [] ∧ a.all Shell.digit)) ∧ (r = [] ∨ r.head? = some (txt "long")) ∧ n ≠ [] ∧ n ≠ txt "\\x2e" ∧ n ≠ txt "\\x2e\\x2e" then some n else none
-  | _ => none
+/-- The name in a line of `ls`, `1234 NAME.TXT` or `dir NAME/`, perhaps with ` long '..'` behind it: the second word. None in a line that says something else, nor for `.` and `..`. -/
+def nameOf (l : Text) : Option Text :=
+  let a := l.takeWhile (· ≠ 32)
+  let r := (l.drop a.length).tail
+  let n := r.takeWhile (· ≠ 32)
+  let rest := r.drop n.length
+  let n := if a = txt "dir" then n.dropLast else n
+  if (a = txt "dir" ∨ (a ≠ [] ∧ a.all Shell.digit)) ∧ (rest = [] ∨ txt " long " <+: rest) ∧ n ≠ [] ∧ n ≠ txt "\\x2e" ∧ n ≠ txt "\\x2e\\x2e" then some n else none
+/-- the names in a directory, for `*`: the short ones, as `ls` shows them -/
+def namesIn (t : Text) : List Text := (t.splitOn 10).filterMap nameOf
+def names (D : Disk) (dir : Text) : List Text := namesIn ((D (if dir = [] then [47] else dir)).getD [])
 /-- `ls` and `find`: the text that the disk has at the directory with `/`, or with `//`; without a word, at the first one -/
 def lists (D : Disk) (more : Text) (args : List Text) : Gave :=
   let got := (if args = [] then [[]] else args).map fun a => (a, file D ((if a.getLast? = some 47 then a else a ++ [47]) ++ more))
@@ -47,7 +51,9 @@ def tool (D : Disk) (help : Text) (ws : List Text) (inp : Option Text) : Gave :=
       | some k => Operands.gave t k (file D) args inp
       | none => if n ∈ onlyInput then (match inp with | some i => Operands.ofPair (t args [] i) 0 | none => Operands.no "an input is wanted: < FILE, or |") else Operands.ofPair (t args [] []) 0
     if g.output.length ≤ limit then g else ⟨2, [], n ++ sayBig ++ [10], g.work⟩
-def world (D : Disk) (help : Text) : World := ⟨tool D help, file D, names D⟩
+/-- FAT does not tell small letters from capitals, and a path is found with both; so `*.txt` finds `A.TXT` -/
+def capital (b : UInt8) : UInt8 := if Shell.lower b then b - 32 else b
+def world (D : Disk) (help : Text) : World := ⟨tool D help, file D, names D, capital⟩
 def toolNames (help : Text) : List Text := txt "ls" :: txt "find" :: (all help).map (·.1)
 
 /-! ## The lines on the screen -/

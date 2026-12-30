@@ -12,7 +12,7 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
   if l.isEmpty then return
   let [t, f] := (l.trimAscii.toString.splitOn ";").map fun p => ((p.splitOn " ").filter (· ≠ "")).map unhex | throw (.userError "a case has two parts")
   let f := pairs f
-  let D : Disk := fun p => if p = [47] then some (f.flatMap fun (n, b) => digits b.length ++ [32] ++ n ++ [10]) else f.lookup p
+  let D : Disk := fun p => if p = [47] then some (f.flatMap fun (n, b) => digits b.length ++ [32] ++ n ++ [10]) else f.lookup (p.map Prompt.capital)
   let (a, why) := (t.headD []).foldl (init := (({} : Prompt.Session), ([] : Text))) fun (a, why) k => let a := Prompt.press small D [] a k; (a, if why = [] then a.shell.stopped.getD [] else why)      -- the first refusal
   IO.println s!"{a.shell.status} {hexed (a.shell.ran.flatMap (·.output))}; {hexed why}; {a.begun.length}; {hexed (a.shell.ran.flatMap (·.said))}; {hexed ((a.above.flatMap (·.rows small)).flatMap fun r => r.cells.map (·.letter) ++ [10])}"
   loop h

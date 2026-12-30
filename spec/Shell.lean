@@ -208,11 +208,12 @@ structure Gave where
   output : Text
   said : Text := []
   work : Nat := 0
-/-- what is outside: what a tool gives for its words, the first one its name, and its input; the files, or what is said behind the name of one that cannot be had; the names in a directory, which is `[]` or ends in `/` -/
+/-- what is outside: what a tool gives for its words, the first one its name, and its input; the files, or what is said behind the name of one that cannot be had; the names in a directory, which is `[]` or ends in `/`; and which letters are one and the same in a name -/
 structure World where
   tool : List Text → Option Text → Gave
   file : Text → Except Text Text
   names : Text → List Text
+  same : UInt8 → UInt8
 /-- a pipeline that ran: for each tool its words, as they were in the end, and the file after `<`; the status and the output of the last one; the messages of all -/
 structure Ran where
   words : List (List Text)
@@ -261,7 +262,7 @@ def cut (s : State) (w : Word) : Text × List (UInt8 × Bool) :=
 def found (W : World) (s : State) (w : Word) : List Text :=
   if noStar w then [] else
   let (dir, p) := cut s w
-  let found := (W.names dir).filter fun n => fits p n ∧ (n.head? = some 46 → (p.head?.map (·.1)) = some 46)
+  let found := (W.names dir).filter fun n => fits (p.map fun (b, q) => (W.same b, q)) (n.map W.same) ∧ (n.head? = some 46 → (p.head?.map (·.1)) = some 46)
   (found.mergeSort before).map (dir ++ ·)
 /-- One word becomes the names that it finds; if there are none, it stays as it is. -/
 def expand (W : World) (s : State) (w : Word) : List Text := if found W s w = [] then [flat s w] else found W s w

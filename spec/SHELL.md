@@ -5,6 +5,7 @@
 **Proved** so far:
 - `Shell.file_never_runs` (`proofs/Never.lean`): whatever is on the disks, in the names there and in what the tools give, each tool that runs is one of ours, and its name stands in the typed text, letter next to letter, quotes left out. About the draft, not yet about a program.
 - `Parse.parse_eq` (`proofs/ParseMeets.lean`): the first program, `nano/parse.lean`, answers what `Shell.read` says: the command as a row of bytes (`ShellTape.lean`), or the reason why it is refused, or that a line more is wanted. For texts of printable letters and new lines, up to 2^28 bytes with the names of tools and variables. That the row can be read back in one way only is not proved yet; it has to be when `step` follows it.
+- `Glob.glob_eq` (`proofs/GlobMeets.lean`): the second program, `nano/glob.lean`, gives for every pattern and every text of a directory the names that `Glob.spec` says, or says that there is none, or that one begins with `-`. Not proved yet: that these, put in order by `sort`, are those of `Shell.found`; `step` will need it. A long pattern with many `*` takes no longer than its length times that of the names, not a power of it.
 - Every script ends: Lean accepts no other definition.
 
 **New in the draft:** commands may stand 4,000 deep in or behind each other, then the text is `too long`. A number was needed because `parse` calls itself and its stack must have an end. What building it takes: `SHELL_ESTIMATE.md`.
@@ -113,7 +114,8 @@ Chosen for it, the owner can change each:
 - Every pipeline has its line, also one without output, and also the `grep -q` of an `if`. In a long loop that is much; but an output without its command could be taken for another one's.
 - Each output is cut to one page; Ctrl-F and Ctrl-B turn the last one only.
 - A typed line still has at most 200 letters, a script 60,000 bytes.
-- `*` finds the names as `ls` shows them, in capitals. `*.txt` finds nothing on such a disk, and stays as it is, as in bash; `cat a.txt` does find `A.TXT`.
+- **Small letters and capitals:** `*.txt` finds `A.TXT`, and shows it as it stands on the disk. This is a **difference to bash**, which tells them apart also where the disk does not. FAT does not, and `cat a.txt` finds `A.TXT` too; if `*.txt` found nothing, one would believe that there is no such file.
+- A pattern that finds nothing stays as it is, as in bash, and the tool gets it as a name: `cat *.nix` says in red `*.nix: not there, ..`. So the pattern is named.
 - `ls`, `find`, `du` and `help` are ours, not bash's.
 
 ## (e) Compared with Smoosh
