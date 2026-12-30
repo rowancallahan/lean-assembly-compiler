@@ -47,7 +47,9 @@ def nxt (x : List UInt8) (f a n : UInt64) (o : List UInt8) : List UInt8 := run x
 def say (x : List UInt8) (k a c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 16 (pk x 8 a (pk x 0 k o)))
 def raw (x : List UInt8) (a n c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 (16 + n) (cp x a 16 n (pk x 0 0 o)))
 /- ---- the command line -/
-def prompt (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 0 (say x 1 0 10 o)))
+-- before each prompt all that a command can have left becomes 0: the question and the output of the last program; what the disk said; the counters and the process that ran; the line, the words, the block, the contexts and tables of rights; the question to `fat` and the memory of all four processes. What stays: what the start has found out about the machine and the disk, the limits, the page tables
+def clean (x : List UInt8) (o : List UInt8) : List UInt8 := zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110 (zer x (cEL x + 208) 304 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o)))))
+def prompt (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 0 (say x 1 0 10 (clean x o))))
 def bad (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := prompt x (say x k 0 12 o)
 def key (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := g x 2;

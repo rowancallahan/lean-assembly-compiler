@@ -104,7 +104,7 @@ theorem asked_all (R B : Nat) (i : UInt64) (h7 : (g x 7).toNat = B) (h8 : (g x 8
     (piece (x := x) (a := 8) 8 (by omega) rfl (by8 8 _ fun j hj => by rw [h7]; refine (write_get _ _ (by omega)).trans ?_; rw [if_neg (by omega), if_pos (by omega), show 15 - (8 + j) = 7 - j by omega]; rfl)
     (piece (x := x) (a := 0) 0 (by omega) rfl (by8 0 _ fun j hj => by rw [a0]; refine (write_get _ _ (by omega)).trans ?_; rw [if_pos (by omega), show 7 - (0 + j) = 7 - j by omega]; rfl) h0))))))
   have k1 := fun t ht => And.intro (run_a (x := x) (k := 4) (n := 50) (by decide) (any k) (still_any _ _) t ht) (after_rcd k (fun t u (⟨_, p⟩ : I E L D d (Asked w 56) t) g => show (n8 u.mem (CEL + 8) = 16384 → ∀ k, k < 16384 → Byte R B i.toNat k (u.mem (0x200000 + k))) from by
-      simp [Obey] at g; obtain ⟨_, _, ⟨out, hl, h4, h5, h6⟩, _⟩ := g; intro e
+      simp [Obey] at g; obtain ⟨_, _, ⟨out, hl, h4, h5, h6, _⟩, _⟩ := g; intro e
       have e' : out.length = 16384 := by rw [← n8_poke h6 (by omega)]; exact e
       have sl : slice t.mem 0 50 = w := by
         apply List.ext_getElem?; intro n; unfold slice; by_cases q : n < 50

@@ -26,7 +26,7 @@ macro "run_" h:term : term => `(run_a (by decide) $h (by st_))
 theorem say_a {k a c : UInt64} (h : After o s (I E L D d Any)) : After (say x k a c o) s (I E L D d Any) := r8_a (run_ (pk_ (pk_ h)))
 theorem raw_a {a n c w : UInt64} (hn : n.toNat ≤ 4096) (h : After o s (I E L D d (who w))) : After (raw x a n c o) s (I E L D d (who w)) := r8_a (run_ (cp_ (pk_ h)))
 theorem any {Q : Mem → Prop} (h : After o s (I E L D d Q)) : After o s (I E L D d Any) := weak h fun _ _ => trivial
-theorem prompt_a (h : After o s (I E L D d P)) : After (prompt x o) s (Good E Z L D d) := by unfold prompt; plain_ (r5_a (ce_ (say_a (any h))) (by st_))
+theorem prompt_a (h : After o s (I E L D d P)) : After (prompt x o) s (Good E Z L D d) := by unfold prompt; plain_ (r5_a (ce_ (say_a (any (clean_a h)))) (by st_))
 theorem bad_a {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (Good E Z L D d) := by unfold bad; exact prompt_a (say_a (any h))
 theorem key_a {w : UInt64} (h : After o s (I E L D d (who w))) : After (key x o) s (Good E Z L D d) := by
   unfold key; dsimp only; split

@@ -187,6 +187,24 @@ def interrupts(part_):      # `int n` for every n, by a program each; the prompt
     except AssertionError as e: bad.append((n, str(e)[-300:]))
     finally: m.stop()
     return f"{'BAD ' if bad else 'ok  '} int {part_}, {part_ + 3}, .., {ns[-1]}: only 128 is let in {bad or ''}"
+def left():      # what a command leaves behind: the memory of the system at the prompt, before and after, read from the machine's RAM
+    names = ("mark", "x87", "script"); img = f"{O}/left.img"; disk.make(img, f"{O}/sandbox.efi", {n.upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names} | {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}); m = Machine(img); bad = []; ram = f"{O}/left.ram"
+    size = {"M": 1, "G": 1024}[(mem := os.environ.get("MEM", "2G"))[-1]] * int(mem[:-1]); low = (min(size, 3072) if size >= 3584 else size) if os.environ.get("BOARD") == "pc" else 2048 if size >= 2816 else size      # MiB of RAM below 4 GiB, as QEMU lays it out
+    def save(at, n):
+        r = m.monitor(f'pmemsave {at} {n} "{ram}"'); assert not r.strip(), r; return open(ram, "rb").read()
+    def look(): m.read(.3); return save(W_, 0x12000000)
+    try:
+        m.until("\n$ "); top = (low - 1024) << 20; z = save(top, 1 << 30)
+        at = [w for w in range(0, len(z) - 0x12000000, 4096) if int.from_bytes(z[w + 0x1200040:w + 0x1200048], "little") == top + w]; assert len(at) == 1, at; W_ = top + at[0]; del z; a = look()      # cell 8 is the real address of the memory of `sys`
+        for line in ("echo a secret", "r:84000-84010 mark a secret", "x87", "nothere"):
+            m.do(line); b = look()
+            for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000D0, 0x1200200), (0x1308000, 0x1338110), (0x1400000, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
+                if b.count(0, lo, hi) != hi - lo: bad.append((line, "not zero", hex(lo)))
+            d = [i for p in range(0x200000, 0x12000000, 4096) if a[p:p + 4096] != b[p:p + 4096] for i in range(p, p + 4096) if a[i] != b[i] and not (0x1200010 <= i < 0x1200018 or 0x1200020 <= i < 0x1200028)]      # the last key, and the state before
+            if d: bad.append((line, len(d), [hex(i) for i in d[:4]]))
+    except AssertionError as e: bad.append(str(e)[-300:])
+    finally: m.stop(); os.path.exists(ram) and os.remove(ram)
+    return f"{'BAD ' if bad else 'ok  '} left: after a command the memory of the system is as before it, the page tables too {bad or ''}"
 def around():      # while a program runs: all addresses that ring 3 can reach, from the page tables
     img = f"{O}/around.img"; disk.make(img, f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read(), "ECHO": open(f"{O}/w/echo.x86", "rb").read()}); m = Machine(img); bad = []
     try:
@@ -278,6 +296,6 @@ LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "
 if __name__ == "__main__":
     names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", "flushes", *names]]; rest = [n for n in names if n not in ("mark", "x87", "clean", "loop_", "flood", "prints")]
     with ProcessPoolExecutor(3) as ex:
-        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around), ex.submit(hardware, "nmi"), ex.submit(hardware, "mce 0 1 0xbe00000000000000 0x4 0 0"), ex.submit(unread)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(disks, w) for w in WAYS] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
+        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around), ex.submit(left), ex.submit(hardware, "nmi"), ex.submit(hardware, "mce 0 1 0xbe00000000000000 0x4 0 0"), ex.submit(unread)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(disks, w) for w in WAYS] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
         for j in jobs: r.append(j.result()); print(r[-1], flush=True)
     sys.exit(any(x.startswith("BAD") for x in r))

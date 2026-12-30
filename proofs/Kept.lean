@@ -36,7 +36,7 @@ theorem cp_a {a b n : UInt64} (h : After o s (I E L D d P)) (c : Clear (b.toNat 
 theorem pk_a {a v : UInt64} (h : After o s (I E L D d P)) (c : Clear (a.toNat % 4294967296) 8) (q : Still P (a.toNat % 4294967296) 8) : After (pk x a v o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
 theorem zer_a {a n : UInt64} (h : After o s (I E L D d P)) (c : Clear (a.toNat % 4294967296) (n.toNat % 4294967296)) (q : Still P (a.toNat % 4294967296) (n.toNat % 4294967296)) : After (zer x a n o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, _⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
 theorem halt_a {R : State → Prop} (h : After o s Q) : After (halt x o) s R := after_rcd h fun t u _ g => by simp [Obey] at g
 theorem r4_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) : After (rcd x 4 a b c o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, _⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold BLK; omega), q _ _ g3 p⟩
@@ -58,7 +58,7 @@ theorem r15_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 51
   · rfl
 /-- a program runs: its output, and cell 1 -/
 theorem run_a {k n : UInt64} (hk : k.toNat % 4294967296 ≠ 0) (h : After o s (I E L D d P)) (q : Still P 0x200000 0x1000010) : After (run x k n o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, g3⟩, g4⟩ := g
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, g3, _⟩, g4⟩ := g
   have z : ∀ i, (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → u.mem i = t.mem i := g4
   refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => z j (by unfold Extra at k; omega) (by unfold Extra at k; unfold CEL; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, q _ _ (fun j hj => z j (by omega) (by unfold CEL; omega)) p⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => z i (by unfold LIM at h1; omega) (by unfold LIM at h1; unfold CEL; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
@@ -115,5 +115,42 @@ theorem nxt_s {f a n : UInt64} (h : After o s (I E L D d P)) (q : ∀ m m' : Mem
 theorem nxt_a {f a n : UInt64} (h : After o s (I E L D d P)) (q : ∀ m m' : Mem, (∀ i, (0x1200028 ≤ i) → m' i = m i) → P m → P m') (hf : f.toNat < 4294967296) (hn : n.toNat ≤ 16777216)
     (hs : ∀ i, i ≤ 3 → (∀ m, P m → n8 m (CEL + 112) = i → ((shows f.toNat i).2 = 0) ∨ ((shows f.toNat i = (a.toNat, n.toNat)) ∧ (0x1200028 ≤ a.toNat) ∧ (a.toNat < 4294967296)))) (he : starting f.toNat → Z) : After (nxt x f a n o) s (Good E Z L D d) :=
   fun t ht => (nxt_s h (fun m m' e => q m m' fun i hi => e i (by omega) (by omega)) hf hn hs he t ht).1
+/-! ## Before the prompt: all that a command has left becomes 0 -/
+def Zero (S : Nat → Prop) (m : Mem) : Prop := ∀ (i : Nat), S i → m i = 0
+theorem few_zero {m : Mem} {a : Nat} (h : ∀ i, a ≤ i → i < a + 272 → m i = 0) : (table m a = ⟨[], []⟩) ∧ (Few m a) := by
+  have k : ∀ a, (∀ i, a ≤ i → i < a + 8 → m i = 0) → n8 m a = 0 := by
+    intro a h; unfold n8; rw [h a (by omega) (by omega), h (a + 1) (by omega) (by omega), h (a + 2) (by omega) (by omega), h (a + 3) (by omega) (by omega), h (a + 4) (by omega) (by omega), h (a + 5) (by omega) (by omega), h (a + 6) (by omega) (by omega), h (a + 7) (by omega) (by omega)]; rfl
+  have e0 := k a fun i h1 h2 => h i h1 (by omega); have e8 := k (a + 8) fun i h1 h2 => h i (by omega) (by omega); unfold table Few; rw [e0, e8]; exact ⟨rfl, by omega, by omega⟩
+/-- zeros may also go over cell 14 and over whole tables of rights: a process 0, and no rights at all -/
+theorem zer_z {S : Nat → Prop} {a n : UInt64} {A N : Nat} (ha : a.toNat % 4294967296 = A) (hn : n.toNat % 4294967296 = N) (h : After o s (I E L D d (Zero S)))
+    (c : ∀ i, (0x1338110 ≤ i ∧ i < 0x1338220) ∨ (0x1200008 ≤ i ∧ i < 0x1200010) ∨ (0x1200048 ≤ i ∧ i < 0x1200050) ∨ Extra i → (i < A ∨ A + N ≤ i))
+    (w : (A + N ≤ 0x1200070 ∨ 0x1200078 ≤ A) ∨ (A ≤ 0x1200070 ∧ 0x1200078 ≤ A + N)) (r : (A + N ≤ 0x1330400 ∨ 0x1331D10 ≤ A) ∨ (A ≤ 0x1330400 ∧ 0x1331D10 ≤ A + N)) :
+    After (zer x a n o) s (I E L D d (Zero fun i => S i ∨ (A ≤ i ∧ i < A + N))) := by
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; rw [ha, hn] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
+  have z : ∀ i, A ≤ i → i < A + N → u.mem i = 0 := fun i h1 h2 => by have := g4 (i - A) (by omega); rwa [show A + (i - A) = i by omega] at this
+  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (c j (Or.inr (Or.inr (Or.inr k))))) i.more, i.last, by rw [g1]; exact i.disk⟩, fun j hj => ?_⟩
+  · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (c i (by unfold LIM at h1 h2; omega))) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
+  · rcases r with r | r
+    · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold ROW PRC at h1 h2; omega)) f; exact ⟨g, by rw [e]; exact w⟩
+    · obtain ⟨e, f⟩ := few_zero (m := u.mem) (a := ROW j) fun i h1 h2 => z i (by unfold ROW PRC at h1; omega) (by unfold ROW PRC at h2; omega)
+      refine ⟨f, ?_⟩; rw [e]; exact ⟨fun _ h => absurd h (by simp), fun _ h => absurd h (by simp)⟩
+  · rcases w with w | w
+    · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact i.who
+    · have : n8 u.mem (CEL + 112) = 0 := by
+        have q : ∀ k, k < 8 → u.mem (CEL + 112 + k) = 0 := fun k hk => z _ (by unfold CEL; omega) (by unfold CEL; omega)
+        unfold n8; have q0 := q 0 (by omega); rw [Nat.add_zero] at q0; rw [q0, q 1 (by omega), q 2 (by omega), q 3 (by omega), q 4 (by omega), q 5 (by omega), q 6 (by omega), q 7 (by omega)]; rfl
+      omega
+  · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (c i (by unfold CEL at h1 h2; omega))]; exact i.long
+  · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (c i (by unfold CEL at h1 h2; omega))]; exact i.ours
+  · by_cases q : A ≤ j ∧ j < A + N
+    · exact z j q.1 q.2
+    · rw [g3 j (by omega)]; exact p j (hj.resolve_right q)
+/-- what is 0 after `clean` -/
+def Swept (i : Nat) : Prop := (i < 0x1200000) ∨ (0x1200018 ≤ i ∧ i < 0x1200020) ∨ (0x1200058 ≤ i ∧ i < 0x12000B8) ∨ (0x12000D0 ≤ i ∧ i < 0x1200200) ∨ (0x1308000 ≤ i ∧ i < 0x1338110) ∨ (0x1400000 ≤ i ∧ i < 0x12000000)
+theorem clean_a (h : After o s (I E L D d P)) : After (clean x o) s (I E L D d (Zero Swept)) := by
+  have h0 : After o s (I E L D d (Zero fun _ => False)) := weak h fun _ _ _ f => f.elim
+  unfold clean
+  refine weak (zer_z (A := 0x1400000) (N := 0x10C00000) rfl rfl (zer_z (A := 0x1308000) (N := 0x30110) rfl rfl (zer_z (A := 0x12000D0) (N := 304) rfl rfl (zer_z (A := 0x1200058) (N := 96) rfl rfl (zer_z (A := 0x1200018) (N := 8) rfl rfl (zer_z (A := 0) (N := 0x1200000) rfl rfl h0 ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) fun m z i hi => z i (by unfold Swept at hi; omega)
+  all_goals first | omega | (intro i hi; unfold Extra at hi; omega)
 end
 end Sys

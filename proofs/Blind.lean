@@ -39,7 +39,8 @@ theorem fetch_t {s : UInt64} (m : Sandbox.may K.read s.toNat) (h : Tame K x o) :
 theorem nxt_t (f a) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (nxt x f a n o) := run_t _ _ (cp_t _ (by fr_) (cp_t _ (by fr_) (ce_t _ (by fr_) h)))
 theorem say_t (k a c) (h : Tame K x o) : Tame K x (say x k a c o) := else_t (by decide) (run_t _ _ (pk_t _ (by fr_) (pk_t _ (by fr_) h)))
 theorem raw_t (a c) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (raw x a n c o) := else_t (by decide) (run_t _ _ (cp_t _ (by fr_) (pk_t _ (by fr_) h)))
-theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (say_t _ _ _ h)))
+theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := zer_t (show Free 0x1400000 0x10C00000 from by unfold Free; omega) (zer_t (show Free 0x1308000 0x30110 from by unfold Free; omega) (zer_t (show Free 0x12000D0 304 from by unfold Free; omega) (zer_t (show Free 0x1200058 96 from by unfold Free; omega) (zer_t (show Free 0x1200018 8 from by unfold Free; omega) (zer_t (show Free 0 0x1200000 from by unfold Free; omega) h)))))
+theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (say_t _ _ _ (clean_t h))))
 theorem bad_t (k) (h : Tame K x o) : Tame K x (bad x k o) := prompt_t (say_t _ _ _ h)
 theorem go_t {i : UInt64} (hi : i.toNat ≤ 3) (h : Tame K x o) : Tame K x (go x i o) :=
   nxt_t _ _ (by decide) (rcd_t (by decide) ⟨no_, no_, no_, no_, fun _ => ⟨i.toNat, by omega, by num_, by unfold TAB; num_⟩⟩ h)
@@ -141,7 +142,7 @@ section
 variable {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State}
 /-- what `sys` sees at 704: the table of the process that runs -/
 theorem seen (R : Runs E L K D d s) (f : running (n8 s.mem (CEL + 32))) : ((g s.next 14).toNat ≤ 3) ∧ (own K (g s.next 14) s.mem) ∧ (n8 s.mem (CEL + 32) ≠ 11 → (((l8 s.next 704).toNat ≤ 8) ∧ ((l8 s.next 712).toNat ≤ 8)) ∧ ((rights' s.next).within L) ∧ ((rights' s.next).within K)) := by
-  obtain ⟨G, e⟩ := R; obtain ⟨i, hi, p, u⟩ := e.resolve_left (fun h => h f)
+  obtain ⟨G, e⟩ := R; obtain ⟨_, i, hi, p, u⟩ := e.resolve_left (fun h => by unfold running at f; omega)
   have c14 : (g s.next 14).toNat = n8 s.mem (CEL + 112) := cell G 14 (by decide)
   have ei : g s.next 14 = i := UInt64.toNat_inj.1 (c14.trans p)
   refine ⟨by rw [ei]; exact hi, by rw [ei]; exact ⟨p, u⟩, fun n => ?_⟩
@@ -194,7 +195,7 @@ theorem extra_kept {K : Rights} {x : List UInt8} {r : Rec} {t u : State} (hk : r
   intro i hi; obtain ⟨_, f1, f2, f3, f4⟩ := f; obtain ⟨k, a, b, c⟩ := r; dsimp only at *
   have up : ∀ (q : UInt64), k.toNat = q.toNat → k = q := fun q e => UInt64.toNat_inj.1 e
   unfold Free at f1 f2 f3; unfold Extra at hi
-  rcases g with ⟨e, _, _, h, _⟩ | ⟨e, _, _, h, _⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, h⟩ | ⟨_, h, _⟩ | ⟨_, h⟩ | ⟨_, _, _, h⟩ | ⟨_, _, _, h⟩ | ⟨e, _, _, h⟩ | ⟨e, _, _, h⟩
+  rcases g with ⟨e, _, _, h, _⟩ | ⟨e, _, _, h, _⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, h⟩ | ⟨_, h, _⟩ | ⟨_, h⟩ | ⟨_, _, _, h⟩ | ⟨_, _, _, h⟩ | ⟨e, _, _, h⟩ | ⟨e, _, _, h, _⟩
   · have := f1 (up 1 e); exact h i (by omega)
   · have := f2 (up 2 e); exact h i (by omega)
   · rw [h]
@@ -255,7 +256,7 @@ def Loads (K : Rights) (t : State) : Prop := (n8 t.mem (CEL + 32) = 3) ∨ (unde
 section
 variable {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8} {P : Mem → Prop}
 theorem prompt_l (h : After o s (I E L D d P)) : After (prompt x o) s (Loads K) := by
-  unfold prompt; exact after_mono (nxt_p (Z := True) (r5_a (ce_ (say_a (any h))) (by st_)) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => Or.inl h.2
+  unfold prompt; exact after_mono (nxt_p (Z := True) (r5_a (ce_ (say_a (any (clean_a h)))) (by st_)) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => Or.inl h.2
 theorem bad_l {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (Loads K) := by unfold bad; exact prompt_l (say_a (any h))
 theorem nxt_l {f a n : UInt64} (hn : n.toNat ≤ 16777216) (h : After o s (I E L D d (under K 0))) : After (nxt x f a n o) s (Loads K) := by
   have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (under K 0)) := yo_ (yo_ (co_ h))

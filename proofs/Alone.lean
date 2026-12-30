@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Onward
+import Swept
 /-! # While a command runs, no table of rights says more than the one that was typed
 `K`: the rights of process 0. The tables of the processes that wait, and of the one that runs, stay within `K`, until the prompt comes back (`End`). The limits of the disk are wider than this; for what a program can learn we need the narrower ones. -/
 namespace Sys
@@ -9,7 +9,8 @@ def running (f : Nat) : Prop := f = 8 ∨ f = 10 ∨ f = 11 ∨ f = 12
 /-- the tables of the processes 0 to `i` -/
 def under (K : Rights) (i : Nat) (m : Mem) : Prop := ∀ (j : Nat), j ≤ i → j < 4 → (Few m (ROW j)) ∧ ((table m (ROW j)).within K)
 def own (K : Rights) (i : UInt64) (m : Mem) : Prop := (n8 m (CEL + 112) = i.toNat) ∧ (under K i.toNat m)
-def End (K : Rights) (t : State) : Prop := (¬ running (n8 t.mem (CEL + 32))) ∨ (∃ (i : UInt64), (i.toNat ≤ 3) ∧ (own K i t.mem))
+/-- after a round while a command runs: the prompt is back and nothing is left; or the command goes on -/
+def End (K : Rights) (t : State) : Prop := ((n8 t.mem (CEL + 32) = 3) ∧ (Blank t.mem)) ∨ ((running (n8 t.mem (CEL + 32))) ∧ ∃ (i : UInt64), (i.toNat ≤ 3) ∧ (own K i t.mem))
 /-- the `n` bytes from `a` on have nothing of the four tables -/
 def Off (a n : Nat) : Prop := (a + n ≤ 0x1330400 ∨ 0x1330510 ≤ a) ∧ (a + n ≤ 0x1330C00 ∨ 0x1330D10 ≤ a) ∧ (a + n ≤ 0x1331400 ∨ 0x1331510 ≤ a) ∧ (a + n ≤ 0x1331C00 ∨ 0x1331D10 ≤ a)
 section
@@ -26,16 +27,17 @@ macro "yo_" h:term : term => `(cp_a $h (by num_) (by so_))
 macro "zo_" h:term : term => `(zer_a $h (by num_) (by so_))
 macro "ro_" h:term : term => `(run_a (by decide) $h (by so_))
 /-- a round ends, a process is still there -/
-theorem nxt_o {f a n i : UInt64} (hi : i.toNat ≤ 3) (hn : n.toNat ≤ 4096) (h : After o s (I E L D d (own K i))) : After (nxt x f a n o) s (End K) := by
-  have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (own K i)) := yo_ (yo_ (co_ h))
-  unfold nxt run; refine after_rcd k fun t u ⟨_, p⟩ g => Or.inr ⟨i, hi, ?_⟩; simp [Obey] at g; rw [g.2.1]; exact p
-theorem prompt_o (h : After o s (I E L D d P)) : After (prompt x o) s (End K) := by
-  unfold prompt; exact after_mono (nxt_p (Z := True) (r5_a (ce_ (say_a (any h))) (by st_)) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => Or.inl (by rw [h.2]; unfold running; decide)
+theorem nxt_o {f a n i : UInt64} (hf : running f.toNat) (hi : i.toNat ≤ 3) (hn : n.toNat ≤ 4096) (h : After o s (I E L D d (own K i))) : After (nxt x f a n o) s (End K) := by
+  have k1 : After (ce x 4 f o) s (I E L D d (fun m => (own K i m) ∧ (n8 m (CEL + 32) = f.toNat))) := fun t ht => ⟨(co_ h : After (ce x 4 f o) s (I E L D d (own K i))) t ht |>.1, ((co_ h : After (ce x 4 f o) s (I E L D d (own K i))) t ht).2, (pk_new (x := x) (a := cEL x + 8 * 4) (v := f) h (by num_) t ht).2⟩
+  have st : ∀ b n : Nat, b + n ≤ 0x1200000 → Still (fun m => (own K i m) ∧ (n8 m (CEL + 32) = f.toNat)) b n := fun b n c m m' e ⟨p, q⟩ => ⟨still_own (by unfold Off; omega) (by omega) m m' e p, by rw [n8_same (m := m) fun j h1 h2 => e j (by unfold CEL at h1; omega)]; exact q⟩
+  have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (fun m => (own K i m) ∧ (n8 m (CEL + 32) = f.toNat))) := cp_a (cp_a k1 (by num_) (st _ _ (by num_))) (by num_) (st _ _ (by num_))
+  unfold nxt run; refine after_rcd k fun t u ⟨_, p, q⟩ g => Or.inr ?_; simp [Obey] at g; rw [g.2.1]; exact ⟨by rw [q]; exact hf, i, hi, p⟩
+theorem prompt_o (h : After o s (I E L D d P)) : After (prompt x o) s (End K) := after_mono (prompt_blank h) fun _ h => Or.inl h
 theorem bad_o {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (End K) := by unfold bad; exact prompt_o (say_a (any h))
 variable (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
 include hE
 theorem go_o {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (go x i o) s (End K) := by
-  unfold go; refine nxt_o (E := E) (L := L) (D := D) (d := d) hi (by decide) (after_rcd h fun t u ⟨v, p⟩ g => ?_); simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
+  unfold go; refine nxt_o (E := E) (L := L) (D := D) (d := d) (by unfold running; decide) hi (by decide) (after_rcd h fun t u ⟨v, p⟩ g => ?_); simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
   have e1 : (pRC x i).toNat % 4294967296 = PRC i.toNat := by num_
   have e2 : (tAB x i).toNat % 4294967296 = TAB i.toNat := by unfold TAB; num_
   rw [e1, e2] at g3; have z := g3 i.toNat (by omega) rfl (hE _ v.more _ (by omega))
@@ -84,7 +86,7 @@ theorem asks_o (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
     · exact answer_o hE h14 h
   split
   · split
-    · exact nxt_o h14 (by decide) (yo_ h)
+    · exact nxt_o (by unfold running; decide) h14 (by decide) (yo_ h)
     · exact answer_o hE h14 h
   split
   · split
@@ -107,9 +109,9 @@ theorem left_o (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
     · exact q
     · exact r10_a q
   split
-  · exact nxt_o h14 (by decide) (r12_a (r10_a q) (by so_))
+  · exact nxt_o (by unfold running; decide) h14 (by decide) (r12_a (r10_a q) (by so_))
   split
-  · exact nxt_o h14 (by decide) (r12_a (co_ q) (by so_))
+  · exact nxt_o (by unfold running; decide) h14 (by decide) (r12_a (co_ q) (by so_))
   · exact asks_o hE h14 hd hr q
 theorem resume_o (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (g x 14)))) : After (resume x o) s (End K) := by
   unfold resume; split
