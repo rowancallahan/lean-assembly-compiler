@@ -599,7 +599,9 @@ def e67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
       let y := e47 16777216 t d a a 0;
       let o := e63 x q (e64 x q);
       if y == 0 then « is a list that cannot be used here»(o)
-      else « and cannot be used again»(e61 20 x (e14 x (e12 t p y)) (« was given away in line »(o)))
+      else 
+        let w := e61 20 x (e14 x (e12 t p y)) (« was given away in line »(o));
+        if bget t (i12 t y) == 87 then «: a `++` takes the list on its left. Begin with `[] ++` in a `let`, then it is copied»(w) else « and cannot be used again»(w)
     else «: write its type, as in `(8 : UInt64)`»(e63 x q («nano cannot see the type of the number »(e64 x q)))
   else e66 x t v d i b h (e64 x (e12 t p i))
 

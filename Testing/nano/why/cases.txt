@@ -295,3 +295,20 @@ def f : List UInt8 → List UInt8
   | [] => []
   | b :: t => if b.toUInt64 == 10 then 13 :: b :: f t else [b] ++ f t
 def m (x : List UInt8) : List UInt8 := f x ++ [0]
+=== line 3: `y` was given away in line 3: a `++` takes the list on its left. Begin with `[] ++` in a `let`, then it is copied
+def id2 (z : Bytes) : List UInt8 := z
+def g (y : Bytes) : List UInt8 :=
+  id2 (y ++ y)
+def m (x : List UInt8) : List UInt8 := g [1]
+=== line 4: `y` was given away in line 3: a `++` takes the list on its left. Begin with `[] ++` in a `let`, then it is copied
+def id2 (z : Bytes) : List UInt8 := z
+def g (y : Bytes) : List UInt8 :=
+  let r := y ++ [11];
+  r ++ y
+def m (x : List UInt8) : List UInt8 := g [1]
+=== accepted
+def id2 (z : Bytes) : List UInt8 := z
+def g (y : Bytes) : List UInt8 :=
+  let r := [] ++ y ++ [11];
+  r ++ y
+def m (x : List UInt8) : List UInt8 := g [1]

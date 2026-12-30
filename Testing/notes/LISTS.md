@@ -52,6 +52,8 @@ Two planted mistakes have no effect, because a later check refuses the same prog
 What stays out: lists of anything but bytes, `fun` as an argument, `reverse`, views in structures, recursion that Lean proves by a measure.
 
 ## Ownership and freeing
+**A list name at the left end of `++` in a `let` or an argument must not be used again**: `let r := y ++ [11]; r ++ y` and `id2 (y ++ y)` are refused, since the `++` takes `y` and grows it. In a `let` write `[] ++ y ++ [11]`, then `y` is copied. As the result of a def, `y ++ y` is copied by itself.
+
 A view never outlives its list: every use of `t` names the list itself, so the last use of a view is a use of the list, and the stage frees it after that. A view cannot be stored, returned or put in a field; in step 2 returning `t` copies its bytes into the output.
 A def's first `List UInt8` is the input and a built list is written `Bytes`, as before; a def used for both is written twice.
 
@@ -116,7 +118,9 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 * The rule test (`check`) stops before ownership: `[(f (y ++ [2]) (y ++ [3])).toUInt8] ++ y` passes there, and the compiler refuses it, since the first `y ++ ..` gives `y` away.
 * Each form with each older feature (enums, structures, `Bool`, `Option`, pairs, texts, characters, sections, loops, `Buf`, ..; `building/pairs.py`): 364 programs, all accepted, 0 wrong; 1,820 variants in a namespace, in a section or with comments give the same code.
 * ARM and x86-64 as targets (`building/targets.py`): 522 programs, 4 inputs each, the same output and the same end as on RISC-V.
-* Not run yet for step 2: the gate, any headline.
+* Rules and code agree on all 125,758 programs once ownership is counted: 1,634 programs that the rules accept are refused by ownership, none the other way round.
+* By-hand memory (`building/handpairs.py`): 54 programs, right on all three targets, with and without the routines.
+* Built by Lean: the certificates, the source link, `SrcFacts`, Joint, JointLean, CleanStop, JointAccept; the 16 headline statements are as pinned, with Lean's three axioms. Not run yet for step 2: the gate, the RISC-V, ARM and x86 closes (`JointClose*`).
 * The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
 
 ## Step 3: the plan (no code yet)
