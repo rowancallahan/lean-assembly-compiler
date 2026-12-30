@@ -8021,6 +8021,165 @@ index 8b8bf0b84..d2415d325 100644
  def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
  def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}, {d.cj}⟩"
  def daS (d : DefA) : String :=
+diff --git a/Testing/nano/why/cases.txt b/Testing/nano/why/cases.txt
+index 8752577e2..76ff66ceb 100644
+--- a/Testing/nano/why/cases.txt
++++ b/Testing/nano/why/cases.txt
+@@ -75,7 +75,7 @@ def m (x : List UInt8) : List UInt8 :=
+   match x with
+   | [] => []
+   | a :: b => b
+-=== line 4: this type is not supported, or a field or constructor does not fit it
++=== line 4: a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here
+ structure P where
+   a : UInt64
+   b : UInt64
+@@ -150,7 +150,7 @@ structure P where
+   l : Buf
+ def f (p : Option P) : UInt64 := 1
+ def m (x : List UInt8) : List UInt8 := put [] (f none)
+-=== line 4: this does not fit together: another type, or more or fewer arguments, or a word is missing
++=== line 4: `x` does not fit here: this must be a `UInt64`. For a `UInt8` write `.toUInt64` behind it
+ def f (a : UInt64) : Bool := a == 1
+ def m (x : List UInt8) : List UInt8 := 
+   if f (rd x 0) then put [] 1
+@@ -286,7 +286,7 @@ def f : List UInt8 → List UInt8 → List UInt8
+   | [], a => a
+   | b :: t, a => f t (b :: a)
+ def m (x : List UInt8) : List UInt8 := f x []
+-=== line 3: a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`
++=== line 3: a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here
+ def m (x : List UInt8) : List UInt8 :=
+   let y := 3 :: x;
+   put.toUInt8 :: y
+@@ -312,3 +312,20 @@ def g (y : Bytes) : List UInt8 :=
+   let r := [] ++ y ++ [11];
+   r ++ y
+ def m (x : List UInt8) : List UInt8 := g [1]
++=== line 1: `300` stands for a `UInt8`: nano takes only numbers up to 255 there
++def f (b : UInt8) : UInt8 := b + 300
++def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
++=== line 3: `c` does not fit here: this must be a `UInt8`. For a `UInt64` write `.toUInt8` behind it
++def f (b : UInt8) : UInt8 :=
++  let c : UInt64 := 5
++  b + c
++def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
++=== line 1: `b` does not fit here: this must be a `UInt64`. For a `UInt8` write `.toUInt64` behind it
++def f (b : UInt8) : UInt8 := b.toUInt8
++def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
++=== line 1: a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here
++def f (b : UInt8) : UInt8 := rd.toUInt8
++def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
++=== accepted
++def f (b : UInt8) : UInt8 := (b + 3) * b
++def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
+diff --git a/Testing/nano/why/why.lean.in b/Testing/nano/why/why.lean.in
+index 7461967aa..c0170cc1c 100644
+--- a/Testing/nano/why/why.lean.in
++++ b/Testing/nano/why/why.lean.in
+@@ -93,7 +93,7 @@ def e24 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UI
+        else if c == 0 then e24 n t (if k == 37 then e + 1 else e) 0 f 0 o
+        else
+          (let o1 := if f == 1 then bpush o 15 else o;
+-          if (if k == 3 then 1 else if k == 35 then 1 else 0) == 1 then e24 n t i (c - 1) 1 1 (e22 o1)
++          if (if k == 3 then 1 else if k == 35 then 1 else if k == 38 then 1 else 0) == 1 then e24 n t i (c - 1) 1 1 (e22 o1)
+           else if k == 36 then e24 n t i (c - 1) 1 1 (bpush o1 43)
+           else if k == 113 then e24 n t i (c - 1) 1 1 (bpush o1 112)
+           else if k == 37 then e24 n t i (c - 1) 1 1 (bpush (bpush o1 30) 31)
+@@ -121,6 +121,7 @@ def e26 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
+       if e == 0 then (0, o)
+       else if k == 3 then e26 n t e b r (e22 o)
+       else if k == 35 then e26 n t e b r (e22 o)
++      else if k == 38 then e26 n t e b r (e22 o)
+       else if k == 36 then e26 n t e b r (bpush o 43)
+       else if k == 37 then e26 n t (e + 1) b r (bpush (bpush o 30) 31)
+       else if k == 89 then e26 n t e b r (bpush (bpush o 88) 0)
+@@ -230,7 +231,7 @@ def e30 (t : Buf) : UInt64 × Buf :=
+   if bsize e == 0 then (6, bnew) else
+   let e1 := t309 e;
+   if bsize e1 == 0 then (7, bnew) else
+-  let e2 := t430 e1;
++  let e2 := t430 (t446 e1);
+   if bsize e2 == 0 then (25, bnew) else
+   let f := t127 e2;
+   if bsize f == 0 then (8, bnew) else
+@@ -253,7 +254,7 @@ def e30 (t : Buf) : UInt64 × Buf :=
+   let q := t137 p;
+   if bsize q == 0 then (17, bnew) else
+   if j10 q == 0 then (18, bnew) else
+-  let r := i0 (t255 q);
++  let r := i0 (t255 (t448 16777216 q 0 bnew));
+   if bsize r == 0 then (19, bnew) else (0, r)
+ -- the first def from word i of the parser's words on that needs more places than the code generator has (250), d defs before it: 2^32 * places + its number; 0: none
+ def e100 : Nat → Buf → UInt64 → UInt64 → UInt64
+@@ -400,14 +401,14 @@ def e43 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
+       let c := (lo + hi) / 2;
+       if e39 t s k c - 1 < v then e43 n t s k v lo c else e43 n t s k v c hi
+     else hi
+--- the program up to k with j places, the word at i written another way: 1 `[]`, 2 `bnew`, 3 `(bsize bnew)`, a number that is a `UInt64`; 4: `rd o` or `len o` at i as `bget bnew` or `bsize bnew`
++-- the program up to k with j places, the word at i written another way: 1 `[]`, 2 `bnew`, 3 `(bsize bnew)`, a number that is a `UInt64`; 4: `rd o` or `len o` at i as `bget bnew` or `bsize bnew`; 5: `0`; 6: `(bsize bnew).toUInt8`
+ def e75 (t s : Buf) (k j i q : UInt64) : UInt64 :=
+   let e := if q == 4 then i12 t (i + 1) else i12 t i;
+   let o := t6 16777216 t 0 i bnew;
+-  let o1 := if q == 1 then bpush (bpush o 30) 31 else if q == 2 then bpush o 43 else if q == 3 then e21 o 6 44 43 7 else bpush (bpush o (if bget t i == 40 then 45 else 44)) 43;
+-  e39 (t6 16777216 t e (bsize t) o1) s k j
++  let o1 := if q == 1 then bpush (bpush o 30) 31 else if q == 2 then bpush o 43 else if q == 3 then e21 o 6 44 43 7 else if q == 5 then e22 o else if q == 6 then e21 (e21 (e21 (e21 (e21 o 6 6 44 43) 7 55 14 1) 116 1 111 1) 85 1 73 1) 110 1 116 1 else bpush (bpush o (if bget t i == 40 then 45 else 44)) 43;
++  e39 (t6 16777216 t e (bsize t) (if q == 6 then bpush (bpush (bpush o1 56) 0) 7 else o1)) s k j
+ def e44 (t s : Buf) (k j i q : UInt64) : UInt64 := bget (bpush bnew (e75 t s k j i q)) 0
+--- the first word in t[i, b) that is accepted if written another way (u = 1: names, 3: numbers, 6: numbers behind `:=`, 4: `rd o`, `len o`, 7: names, only as `[]`), or b.  l: the word in front
++-- the first word in t[i, b) that is accepted if written another way (u = 1: names, 3: numbers, 6: numbers behind `:=`, 4: `rd o`, `len o`, 7: names, only as `[]`, 8: numbers, as `0`, 9: names, as a `UInt8`, 10: names, as a `UInt64`), or b.  l: the word in front
+ def e46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+   | 0, t, s, k, j, i, b, u, l => b
+   | n + 1, t, s, k, j, i, b, u, l =>
+@@ -415,6 +416,9 @@ def e46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
+       let c := bget t i;
+       let y := if u == 3 then (if c == 5 then e44 t s k j i 3 else 1)
+         else if u == 7 then (if c == 14 then e44 t s k j i 1 else 1)
++        else if u == 8 then (if c == 5 then e44 t s k j i 5 else 1)
++        else if u == 9 then (if c == 14 then e44 t s k j i 6 else 1)
++        else if u == 10 then (if c == 14 then e44 t s k j i 3 else 1)
+         else if u == 6 then (if c == 5 then (if l == 9 then e44 t s k j i 3 else 1) else 1)
+         else if u == 4 then (if (if c == 40 then 1 else if c == 41 then 1 else 0) == 1 then (if bget t (i + 1) == 14 then e44 t s k j i 4 else 1) else 1)
+         else if c == 14 then (if e44 t s k j i 1 == 0 then 0 else e44 t s k j i 2) else 1;
+@@ -562,6 +566,7 @@ def e66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List
+   else if v == 16 then «`_` cannot stand here»(o)
+   else if v == 17 then «this type after `let` is not supported»(o)
+   else if v == 18 then «two names collide here»(o)
++  else if (if v == 19 then (if h == 1 then 0 else bget t d) else 0) == 1 then «a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here»(o)
+   else if v == 19 then «this type is not supported, or a field or constructor does not fit it»(o)
+   else if v == 21 then «nano cannot see the type of a number here: write its type, as in `(8 : UInt64)`»(o)
+   else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
+@@ -572,6 +577,22 @@ def e78 (t s : Buf) (k j i b : UInt64) : UInt64 :=
+   let c := e33 16777216 t (bget s k + 1);
+   let a := e53 16777216 t s k i c c;
+   if a < c then a else e46 16777216 t s k j i b 1 0
++-- the parser refuses t[i, b): a number or a name of the wrong type?  a: the number that is accepted as `0`, or b
++def e105 (x : List UInt8) (t p s : Buf) (k j i b h a : UInt64) : List UInt8 :=
++  if a < b then
++    let q := e12 t p a;
++    « stands for a `UInt8`: nano takes only numbers up to 255 there»(e63 x q (e64 x q))
++  else
++    let c := bget (bpush bnew (e46 16777216 t s k j i b 9 0)) 0;
++    if c < b then
++      let q := e12 t p c;
++      « does not fit here: this must be a `UInt8`. For a `UInt64` write `.toUInt8` behind it»(e63 x q (e64 x q))
++    else
++      let d := bget (bpush bnew (e46 16777216 t s k j i b 10 0)) 0;
++      if d < b then
++        let q := e12 t p d;
++        « does not fit here: this must be a `UInt64`. For a `UInt8` write `.toUInt64` behind it»(e63 x q (e64 x q))
++      else e66 x t 20 (bget s k) i b h (e64 x (e12 t p i))
+ -- the stage v refuses t[i, b), the last of j places of k; p: the byte of each word
+ def e67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
+   let d := bget s k;
+@@ -603,6 +624,7 @@ def e67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
+         let w := e61 20 x (e14 x (e12 t p y)) (« was given away in line »(o));
+         if bget t (i12 t y) == 87 then «: a `++` takes the list on its left. Begin with `[] ++` in a `let`, then it is copied»(w) else « and cannot be used again»(w)
+     else «: write its type, as in `(8 : UInt64)`»(e63 x q («nano cannot see the type of the number »(e64 x q)))
++  else if v == 20 then e105 x t p s k j i b h (bget (bpush bnew (e46 16777216 t s k j i b 8 0)) 0)
+   else e66 x t v d i b h (e64 x (e12 t p i))
+ 
+ -- a def with too many places.  t: the words, p: the byte of each, z: the parser's input, g: what e100 says
 diff --git a/bridge/Bridge/Close/Avoid.lean b/bridge/Bridge/Close/Avoid.lean
 index cf2eb8119..155370545 100644
 --- a/bridge/Bridge/Close/Avoid.lean
