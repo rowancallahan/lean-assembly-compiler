@@ -7,7 +7,7 @@ Not all of it in `step`: that is the largest text already, and the kernel's chec
 
 | part | what it does | nano | proof |
 |---|---|---|---|
-| `parse`, new | the typed lines become a tape with jumps, or a refusal, or `more`. No stack is needed: where an `if` or `for` ends is found by counting depth | 200 | 1800: tape and tree mean the same |
+| `parse`, **done** | the typed lines become a tape, or a refusal, or `more`. nano's functions may call themselves twice, so it needs neither a stack of its own nor jumps | 200; became 270 | 1800: became 2400, up to "the tape is that of the tree" |
 | `glob`, new | the text of a directory and a pattern become words; `sort` puts them in order; a name with `-` stops | 60 | 300 |
 | `label`, new | a file's name in front of the lines of `grep`, `==> A <==` for `head` and `tail`, the names and the last line of `wc` | 80 | 500 |
 | `step` | follows the tape: variables, status, `&&`, `\|\|`, jumps, the 1,000; one line above each output | +150 | 1700, much of it in `Phases`, `Runs`, `Shown` as they are now |

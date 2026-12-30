@@ -18,6 +18,16 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 
 `nano/drive.lean`, 257 lines and 68 functions, is the first program here that has no text and no list to work on: it keeps 48 numbers and gives orders. nano refused it twice, for the two reasons in the table. What it would have liked: names for numbers (`def OUT := 0x200000` is a function of the input here), a record of numbers instead of cells `g x 17` that only a comment explains, and **an error with a line number**: finding each refusal took a script that cuts the text.
 
+## From the shell (`nano/parse.lean`, 270 lines, with cdec48c6)
+**What went well:** a function may call itself several times, also in the middle, and give a pair; so the grammar of the shell is one function, `go`, with a number for the rule (nano has no functions that call each other). 4,000 deep and 60,000 bytes: no trouble, 0.01 s. `why` named the line of each refusal; before, finding it took a script.
+
+| wanted | smallest example | what we did |
+|---|---|---|
+| a calculated number of steps for a loop | `f (len' x + 4) x 0`, `f (4 * len' x) x 0`: refused. `why`: "this does not fit together: another type, or more or fewer arguments, or a word is missing"; in `parse`, where the result is a pair, "`o` is not known here". `f (len' x) x 0` and `f 4000 x 0` are accepted | a fixed 4000, also in the specification |
+| functions that call each other | `pipeline`, `command`, `branch`, `chain`, `list` in `spec/Shell.lean` | one function with a number `k`, 95 lines in one piece |
+| sums over a word: which of five things came out | `(o, 2 * 2^32)`: a result that is a place in the text, or a message | places are below 2^32, messages above; `if 4294967296 ≤ a then (o, a) else` 14 times |
+| nano's proof tool (`trialexport`) on `let (t, r) := lex ..; .. go 4000 t ..` | no small one found: four tries of 15 lines pass. With `parse` as it is, `tape` written out in `m`: more than 12 GB, stopped, also with 100 in place of 4000. With `go (len' x) t`, or with the second half as a function of its own: 16 s | the function `tape` |
+
 ## What it cost in the proofs
 `nano/step.lean` had 218 lines before `ls`, `nano/pixels.lean` 44. Theorem 1 took about 3300 lines of proof (`Cells`, `Output`, `Tape`, `Scan`, `Walk`, `State`, `Phases`, `Answers`, `Loop`, `Runs`, `Shown`, `Pixels`, `Drawn`); theorems 2 to 5, about the specification alone, 640.
 

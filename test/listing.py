@@ -241,6 +241,7 @@ def one(i):
             at = R.choice(["", "", "many/", "sub/"]); some = [l.split(b" ")[:2] for l in (listing(Disk(b), at or "/") or b"").split(b"\n") if l.count(b" ") and b"pieces" not in l]; odd = [l for l in some if b"\\" in l[1]]
             if some:
                 what, name = R.choice(odd if odd and R.random() < .8 else some); path = at + name.decode()
+                if R.random() < .15: q = R.randrange(len(at), len(path)); path = path[:q] + ("\\x%02x" % ord(path[q]) if path[q] not in "\\/." else path[q]) + path[q + 1:]      # another spelling of a letter: refused
                 if what == b"dir": ls = True
                 elif ls: ls = find = False
                 if "\\" in path and R.random() < .2: q = path.index("\\"); path = R.choice([path[:q] + "\\x" + path[q + 2:].upper(), path[:q + 3], path[:q + 1] + path[q:], path[:q] + path[q + 1:], path[:q + 1] + "X" + path[q + 2:]])

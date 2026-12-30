@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # A language for the prompt: draft
-**Nothing uses it yet.** `Shell.lean` (266 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner accepted it on 2026-12-30, with the points under (d); they are not in the draft yet. What building it takes: `SHELL_ESTIMATE.md`.
+**The screen does not use it yet.** `Shell.lean` (268 lines) says which lines are accepted and what they do. The owner accepted it on 2026-12-30, with the points under (d); they are not in the draft yet.
+
+**Proved** so far:
+- `Shell.file_never_runs` (`proofs/Never.lean`): whatever is on the disks, in the names there and in what the tools give, each tool that runs is one of ours, and its name stands in the typed text, letter next to letter, quotes left out. About the draft, not yet about a program.
+- `Parse.parse_eq` (`proofs/ParseMeets.lean`): the first program, `nano/parse.lean`, answers what `Shell.read` says: the command as a row of bytes (`ShellTape.lean`), or the reason why it is refused, or that a line more is wanted. For texts of printable letters and new lines, up to 2^28 bytes with the names of tools and variables. That the row can be read back in one way only is not proved yet; it has to be when `step` follows it.
+- Every script ends: Lean accepts no other definition.
+
+**New in the draft:** commands may stand 4,000 deep in or behind each other, then the text is `too long`. A number was needed because `parse` calls itself and its stack must have an end. What building it takes: `SHELL_ESTIMATE.md`.
 
 **The rule:** what is accepted does the same as in bash, as far as the shell goes: words, quotes, order, status, which tools run with which words and which input. Everything else is refused with a reason, before anything runs. What the *tools* do is not bash's; see (c).
 
@@ -66,6 +73,8 @@ Accepted as suggested; the review of the finished specification is still to come
 5. **The line that says which command gave which output** is always shown.
 6. **`$?` is 2 after a line that is refused.**
 7. **A name with a mark** is typed in `'..'` here, `cat 'M\x9aLLER.TXT'`, because a `\` outside of quotes is refused. What a `*` finds needs no quotes.
+
+8. **A limit for the work of a whole script**, about 30 seconds on a slow disk, counted in something that does not depend on the machine; and **60,000 bytes** for the text, the variables and the names that a `*` finds. Both are defaults, one constant each. `parse` can make up to twice as many bytes as were typed (30,000 words of one letter: 90,007).
 
 ## (e) Compared with Smoosh
 Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.

@@ -39,7 +39,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     code/x86.sh OUT ../nano        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
     code/base.sh OUT LEAN ../nano  # after check.sh and x86.sh: the machine code of the base: `trusted_screen`, `never_written`, `goes_on`
     test/faults_base.sh OUT LEAN ../nano       # planted mistakes in base.lean and entry.S must be noticed
-    test/shell.py OUT LEAN 3000          # the draft of a shell (spec/SHELL.md, used by nothing yet) against the real bash; then test/faults_shell.sh OUT LEAN
+    test/shell.py OUT LEAN 3000          # the draft of a shell (spec/SHELL.md, not on the screen yet) against the real bash, and nano/parse.lean against the draft; then test/faults_shell.sh OUT LEAN
 
 | | |
 |---|---|
