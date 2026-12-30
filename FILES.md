@@ -77,8 +77,12 @@ That is `files/process/rounds.lean`: 195 instructions in the base's own language
 **What is proved of it** (`carried`, `proofs/CarryBegin.lean`), on a small machine for these instructions (`proofs/Carry.lean`). A run of the nano program is one step there, and so is `int 0x80`; what it may answer is `Reply`.
 - *Proved:* each write and flush it asks for is the next one of the orders of `change`, with the right bytes, and in the workspace. After an answer other than 0 it asks for nothing more. If it ends with 0, all orders are done; if with 1 to 6, none was given.
 - *Assumed:* what `run.S` hands over (`Given`; for each operation there is such a memory), at most 2 MiB of content, `Sent`, sectors of 512 bytes; that the nano program gives what the Lean function gives or gives up, and changes no memory of the process but its output.
-- *Not proved:* that it ends; that it ends with 0 whenever it could; that a refusal has the right reason; that the system answers as in `Reply` (the words are those of `serve` on the sandbox's branch, the two are not joined yet); that the bytes of the instructions do on Kraken's x86-64 what the small machine says; `run.S`.
+- *Not proved:* that it ends; that it ends with 0 whenever it could; that a refusal has the right reason; that the system answers as in `Reply` (the words are those of `serve` on the sandbox's branch, the two are not joined yet); `run.S`.
 - *Tested:* under Linux, in QEMU, and with 31 planted mistakes in it and in `run.S`.
+
+**The same for the bytes** (`carried86`, `code/Carry86.lean`, by `code/carry.sh`), on Kraken's model of x86-64: the bytes of `rounds.lean` and those that nano's compiler gives for `change.lean`, together in one memory. Every instruction is Kraken's, also `jmp r15` behind the system call. Only `int 0x80` is not, Kraken does not know it: what it does is `After`, which is `Reply`, and that it leaves the code and the pages of the process.
+- *Assumed besides:* where the pieces lie (`Room`, `Loaded`; `files/process/build.sh` looks at each program that it is so), and that there is no data where the code is: Kraken keeps the two apart. That such a state exists for each operation, and an answer to each request, is proved (`state_some`, `after_some`).
+- *Not proved:* the same as above, and that `change.x86` holds the bytes that nano's compiler, as a function in Lean, gives.
 
 **It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`. A path is refused if one of its names stands twice (`once`), as on the trusted screen.
 

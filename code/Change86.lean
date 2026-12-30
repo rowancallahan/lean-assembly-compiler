@@ -30,10 +30,10 @@ theorem parsed {src : List UInt8} {comp : CompiledA} (h : compileNanoX86 (SrcC.m
     obtain ⟨p, _, _, hp⟩ := src_prog (genOKG_x86 (M := x86K) (X := X86Executable) (W := X86Writable) src hc.1).1 hc.2
     exact ⟨p, hp⟩
   · cases h
-/-- **every run of the code**, started as nano's theorem wants it, with 33555255 bytes of work memory and 2^21 bytes for the output: it comes back, and either `Change.m input` stands in the output and the status is 0 or 1, or the status is -2, and outside of the work memory nothing has changed -/
+/-- **every run of the code**, started as nano's theorem wants it, with 33555255 bytes of work memory and 2^21 bytes for the output: it comes back, and either `Change.m input` stands in the output, has at most 2^21 bytes, and the status is 0 or 1, or the status is -2, and outside of the work memory nothing has changed -/
 theorem code_ends (code : CompiledA) (compiled : compileNanoX86 (SrcC.mk text) = some code) (input : List UInt8) (start : x86K.State) (call : Call) (started : StartCorrect x86K start call code.code input)
     (mapped : LoaderMaps X86Executable X86Writable start call code.code) (memory : 33555255 ≤ call.workLength) (room : 2 ^ 21 ≤ call.outputLength) :
-    (∃ finish, coded input = some (Change.m input) ∧ EndsWith x86K start call (Change.m input) finish) ∨ (∃ finish, coded input = none ∧ StopsWith x86K capStatus start call finish) := by
+    (∃ finish, coded input = some (Change.m input) ∧ (Change.m input).length ≤ 2 ^ 21 ∧ EndsWith x86K start call (Change.m input) finish) ∨ (∃ finish, coded input = none ∧ StopsWith x86K capStatus start call finish) := by
   have small : ¬ 2 ^ 20 < input.length := Nat.not_lt.2 started.inputSmall
   have O := C_outcome_release_x86K text code input start call ⟨compiled, started, mapped⟩
   obtain ⟨p, hp⟩ := parsed compiled
@@ -45,7 +45,7 @@ theorem code_ends (code : CompiledA) (compiled : compileNanoX86 (SrcC.mk text) =
   · have c : coded input = some l := by unfold coded; rw [if_neg small, hp]; simp only [hs]
     have e := coded_part input l c; subst e
     obtain ⟨len, O3⟩ := O2 _ hs; obtain ⟨s1, e⟩ := O3 (Nat.le_trans len room)
-    exact .inl ⟨s1, c, e⟩
+    exact .inl ⟨s1, c, len, e⟩
 /-- **nano's code changes files as Lean's library says**: carried out record by record, the first round that writes anything writes exactly the orders of `change`, and then comes the end. If the code gives up in some round, no order was carried out.
 `strikes'` stands for files/process/rounds.lean, which is not proved here -/
 theorem code_strikes {n : Nat} {D : Disk} {op : Op} (hD : Full D) (sent : Sent n op) {k : Nat} {os : List Order} {e : After} (hr : strikes' coded D op.data k (begin' n op) = some (os, e)) :
