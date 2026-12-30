@@ -237,8 +237,8 @@ theorem Home.keep {m m' : Mem} (h : Home m) (e : ∀ (a : Nat), ((Code.V + 16 �
 theorem At.spared {r p c c'} (h : At r p c) (e : ∀ (a : Nat), Spared a → c'.mem a = c.mem a) : At r p c' := by
   obtain ⟨p1, p2, lo, hi, R, tb⟩ := h; unfold Spared at e; nums at p1 p2 lo hi e
   exact ⟨by rw [← p1]; exact ld_congr fun i h1 h2 => e i (by nums at h1 h2 ⊢; omega), by rw [← p2]; exact ld_congr fun i h1 h2 => e i (by nums at h1 h2 ⊢; omega), lo, hi, by rw [← R]; simp only [R]; refine (slice_congr fun i h1 h2 => e i (by omega)).trans R, fun k hk => by rw [← tb k hk]; exact ld_congr fun i h1 h2 => e i (by nums at h1 h2 ⊢; omega)⟩
-/-- what is to show for one record that asks the disk: the machine stops, or it is at the head of the loop again, with the rest of the records, and `Obey` holds, for the disks, too; and of record 6 more than `Obey` says: if its cell says 0, the block on the disk is the 512 bytes that `sys` gave; and a block of 512 bytes stays one, whatever the cell says -/
-def Asked (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (d' : Disks) (l : List Ins) (c : Cpu) : Prop := (l = behind Code.stop) ∨ (l = behind Code.dead) ∨
+/-- what is to show for one record that asks the disk: the machine stops, and no disk has changed, or it is at the head of the loop again, with the rest of the records, and `Obey` holds, for the disks, too; and of record 6 more than `Obey` says: if its cell says 0, the block on the disk is the 512 bytes that `sys` gave; and a block of 512 bytes stays one, whatever the cell says -/
+def Asked (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d)) ∨ ((l = behind Code.dead) ∧ (d' = d)) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Home c.mem) ∧ (∀ (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d', x⟩) ∧
     (nat4 r 12 = 6 → (ld8 c.mem (Code.W + 0x1200018) = 0 → d' (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) = slice m (Code.W + 0x1320000) 512) ∧ (∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512)))
 theorem lba {b n : UInt64} (hb : b.toNat < 4294967296) (hn : n.toNat < 4294967296) : (n <<< 32 ||| b).toNat = b.toNat + 4294967296 * n.toNat := by
@@ -278,13 +278,13 @@ theorem load_ok {r p m d c} (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 
     walk [g11, g8, g2, g1, many, cm, lt, hz, e8, m8, m16, d1, d2, d3, ad, gt]
     exact ⟨fun _ => ⟨fun _ => ⟨fun _ => .now (.inr ⟨rfl, rfl, rfl, ⟨by omega, rfl, rfl, rfl, rfl, rfl⟩, rfl, m1', k1⟩), by omega⟩, by omega⟩, by omega⟩
   · intro l c1 u; rcases u with u | ⟨u, g14, g15, cl, g0, m1, k1⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     subst u; refine .call g14 g15 (by decide +kernel) (.read _ _ cl g0) fun d' c2 R => ?_
     obtain ⟨rfl, m2, ok⟩ := R.read _ _ cl g0
     have k2 : ld8 c2.mem (Code.V + 184) = c.reg 9 := by rw [← k1]; exact ld_congr fun a h1 h2 => m2 a (by nums at h1 h2 ⊢; omega)
     have k4 : (c.reg 9 = 4) = (nat4 r 12 = 4) := propext ⟨fun e => by rw [← k9, e]; rfl, fun e => UInt64.toNat_inj.1 (by rw [k9, e]; rfl)⟩
     have k15 : nat4 r 12 = 15 → c.reg 9 = 15 := fun e => UInt64.toNat_inj.1 (by rw [k9, e]; rfl)
-    refine .code (U := Asked r p m d' d') (after_read (fun _ => .now (.inr (.inl rfl))) ?_ fun c3 a3 m3 b3 w3 => ?_) fun _ _ h => .now h
+    refine .code (U := Asked r p m d' d') (after_read (fun _ => .now (.inr (.inl ⟨rfl, rfl⟩))) ?_ fun c3 a3 m3 b3 w3 => ?_) fun _ _ h => .now h
     · rw [k2]; exact k.imp (fun e => k4.mpr e) k15
     have fr : ∀ (a : Nat), (a < Code.BUF ∨ (Code.V ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 200 ≤ a ∧ a < Code.W + 0x1200018) ∨ (Code.W + 0x1200020 ≤ a ∧ a < Code.W + 0x1320000) ∨ Code.W + 0x1320200 ≤ a) → c3.mem a = c.mem a := fun a ha => by
       nums at ha; rw [m3 a (by nums; omega), m2 a (by nums; omega), m1 a (by nums; omega)]
@@ -371,7 +371,7 @@ theorem order_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M 
     walk [g11, hi, hb, hn, many, cm, lt, hz, e8, m8, m24, d1, d2, d4, ad, gt]
     exact ⟨fun _ => ⟨fun _ => ⟨fun _ => .now (.inr ⟨rfl, rfl, rfl, ⟨by omega, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩), by omega⟩, by omega⟩, by omega⟩
   · intro l c2 u; rcases u with u | ⟨u, g14, g15, cl, g0, m2⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     subst u; refine .call g14 g15 (by decide +kernel) (.write _ _ cl g0) fun d' c3 R => ?_
     obtain ⟨m3, w, y, v⟩ := R.write _ _ cl g0
     have qn : q.toNat = nat4 r 4 + 4294967296 * nat4 r 8 := by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]
@@ -425,7 +425,7 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) : Flows 
     walk [nh, hi, many, cm, lt, hz, e8, ad, gt, hd]
     refine ⟨fun _ => .now (.inr ⟨rfl, rfl, rfl, rfl, rfl, h1.more fun a ha => write_off _ _ _ _ (by rw [word_len]; nums at ha; omega)⟩), by omega⟩
   · intro l c2 u; rcases u with u | ⟨u, g14, g15, g0, g8, h2⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     subst u; refine .call g14 g15 (by decide +kernel) (.handle _ g0 g8 (by unfold Room; omega)) fun d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.handle _ g0 g8
     have h3 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c3.mem := h2.more fun a ha => m3 a (by omega)
@@ -454,7 +454,7 @@ theorem does_disk {r p d c} (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 4 �
     · exact picks 6 Code.store (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr (.inr ⟨k, rfl, same z⟩))
   · have hm : ∀ {c1 : Cpu}, Got r p c.mem c1 → Home c1.mem := fun g => H.keep fun a ha => g.keep a (by nums at ha ⊢; rw [num_DEV] at ha; omega)
     intro l c1 u; rcases u with u | ⟨k, rfl, g⟩ | ⟨k, rfl, g⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     · exact load_ok g (hm g) k
     · exact store_ok g (hm g) k
 end Sand

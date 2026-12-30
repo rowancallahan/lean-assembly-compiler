@@ -66,7 +66,7 @@ theorem print_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 8) : Flows 
     · walk [ba, lt]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
     · walk [ba, lt, ad, gt, tx, co]; exact .now (.inr ⟨rfl, rfl, rfl, rfl, rfl, fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)⟩)
   · intro l c2 u; rcases u with u | ⟨rfl, g14, g15, g0, g1, m2⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     refine .call g14 g15 (by decide +kernel) (.colour g0 g1) fun d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.colour g0 g1
     have H3 : Home c3.mem := H.keep fun a ha => by rw [m3]; exact m2 a (by rw [num_DEV] at ha; nums at ha ⊢; omega)
@@ -100,7 +100,7 @@ theorem forward_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 10) : Flo
       have e : c.reg 8 <<< 2 = UInt64.ofNat (4 * nat4 r 0) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_shiftLeft, a]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow, UInt64.toNat_ofNat']; omega)
       walk [ba, lt, gt, bo, e]; exact .now (.inr ⟨rfl, l2, rfl, rfl, by simp, rfl⟩)
   · intro l c2 u; rcases u with u | ⟨rfl, l2, g14, g15, g0, m2⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     refine .call g14 g15 (by decide +kernel) (.forward _ l2 g0) fun d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.forward _ l2 g0
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
@@ -116,18 +116,18 @@ theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 
   rcases k with k | k | k | k
   · refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.key) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 5 Code.key (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with u | ⟨rfl, g⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     · exact key_ok g (hm g) k
   · refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.poll) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 12 Code.poll (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with u | ⟨rfl, g⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     · exact poll_ok g.at' g.mem (hm g) (.inr k) (fun _ _ => rfl) g.base
   · refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.print) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 8 Code.print (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with u | ⟨rfl, g⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     · exact print_ok g (hm g) k
   · refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.forward) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 10 Code.forward (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with u | ⟨rfl, g⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     · exact forward_ok g (hm g) k
 end Sand

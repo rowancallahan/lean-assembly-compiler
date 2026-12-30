@@ -27,7 +27,7 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
       have o : ∀ (x : UInt64) (k : Nat), x.toNat = k → x = UInt64.ofNat k := fun x k e => by rw [← e]; exact (UInt64.ofNat_toNat).symm
       exact .now (.inr ⟨rfl, rfl, rfl, rfl, by dsimp only; rw [o _ _ b]; exact UInt64.add_comm _ _, by dsimp only; rw [o _ _ a, UInt64.add_comm (UInt64.ofNat (nat4 r 0)) 2382364672]; rfl, o _ _ n, le, rfl⟩)
   · intro l c2 u; rcases u with u | ⟨rfl, g14, g15, g0, g1, g2, g8, le, m2⟩
-    · exact .now (.inl u)
+    · exact .now (.inl ⟨u, rfl⟩)
     refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) fun d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.give _ _ _ g0 g1 g2 g8 le lo hi; rw [m2] at m3
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
@@ -166,13 +166,13 @@ theorem does_boss (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x8
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.boss) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 13 Code.boss (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
   intro l c1 u; rcases u with u | ⟨rfl, g⟩
-  · exact .now (.inl u)
+  · exact .now (.inl ⟨u, rfl⟩)
   · exact boss_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k lo hi
 theorem does_wipe (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows (fun d' l c' => (Asked r p c.mem d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   have apart : behind Code.stop ≠ behind Code.loop := by decide +kernel
   refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.wipe) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 16 Code.wipe (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
   intro l c1 u; rcases u with rfl | ⟨rfl, g⟩
-  · exact .now ⟨.inl rfl, fun e => absurd e apart⟩
+  · exact .now ⟨.inl ⟨rfl, rfl⟩, fun e => absurd e apart⟩
   · exact wiped_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k
 end Sand
