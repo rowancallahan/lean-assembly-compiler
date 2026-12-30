@@ -2,7 +2,8 @@
 /-! ## awk: numbers and trees, what the other two files speak of
 ### Numbers
 This awk calculates with whole numbers from -2^53 to 2^53. There real awks, which use floating point, are exact too. Everything else stops the run with a reason. Only this part knows what a number is; the rest calls it. -/
-def txt (s : String) : Bytes := s.toUTF8.toList
+/-- a text in this file as bytes; all of them are ASCII -/
+def txt (s : String) : Bytes := s.toList.map (·.toNat.toUInt8)
 /-- why a run stops -/
 inductive Reason where
   | program
