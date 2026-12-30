@@ -83,9 +83,11 @@ Accepted as suggested. How the draft now says them, and what had to be chosen fo
 - **60,000 bytes** (`room`), each for itself: the text of a script; the words of one tool or one `for`, each with one byte more; all variables with their names.
 - **The work** (`mostWork`, 2^28): a tool counts 65,536, its input, its output and the files that it read; a word with `*` 65,536 and the names in the directory; `x=word` and `for` 1,000 each, because a loop can also go round without any tool. **Chosen**, not measured yet: that this is about 30 seconds. It is to be measured with the programs, and the number changed then.
 - **Messages:** each pipeline keeps the messages of all its tools. A file after `<` that is not there gives one, and status 1.
-- **Several files** are a matter of what a tool does with its words, so nothing in `Shell.lean` speaks of them. Not written yet: the table that says which words of which tool are files, and what the screen shows if one of them is not there. bash's tools go on with the others and write the message to another place; ours cannot. **To be chosen.**
+- **Several files** are a matter of what a tool does with its words, so nothing in `Shell.lean` speaks of them. Not written yet: the table that says which words of which tool are files.
+- **One of several files is not there**, `cat a nix b`: as in bash, the others are shown, and the status is that of the real tool (`cat` 1, `grep` 2). A message says which file: `nix: there is no such file`. bash writes it to the same screen as the text, so there a file can contain such a line and nobody can tell. **Here it cannot be imitated:** a message is a line of its own with a red bar at the edge. The bar is drawn by the screen's program from what `step` says the line is, and no byte of a file or of a name can ask for a colour. The name in the message is the typed word, or one that a `*` found; its bytes are shown with the same marks as any text.
+- **`printf`** writes its format again for each argument, so 60,000 bytes of words could give 900 million bytes. Its words may have 1,000 bytes together, else a message and status 2. (nano's `printf` also cannot say how long its lists get without such a bound.)
 
-**What the limit of 60,000 bytes does not solve:** `printf` may write its format again for each argument, so 60,000 bytes of words can give up to 900 million bytes. It has to count its output before it writes, or get a smaller limit.
+Both were decided by the coordinator on 2026-12-30, the owner can change them.
 
 ## (e) Compared with Smoosh
 Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.

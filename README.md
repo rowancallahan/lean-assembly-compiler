@@ -63,6 +63,11 @@ Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a
 
 ![files made to deceive](screen.png)
 
+What there is to type, and three of the tools, in QEMU, not edited:
+
+![help](pictures/help.png)
+![cal, cut, nl, od, expr](pictures/tools.png)
+
 ## First scope
 Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Raw sectors, keyboard and screen through the UEFI firmware first; files are found by our own proved FAT32 reader. Nothing here writes to a disk.
 
