@@ -1,7 +1,7 @@
-"""bfuzz.py N SEED: random programs that build lists, rules against Lean; two thirds are spoiled."""
-import sys,random,re,collections; sys.path.insert(0,"/home/user/lean-assembly-compiler/Testing/nano/lists"); import both
-both.INP=[[],[7],[200,100,1],[0,255,10,3]]
-S="/tmp/claude-0/s/312860961646/scratchpad/"; N=int(sys.argv[1]); R=random.Random(int(sys.argv[2]))
+"""gen.py: programs that BUILD lists.  programs(N, SEED): random ones, two thirds spoiled; cases(): bcases.txt (NAME|TEXT, `@` a new line) and those with declarations.  UNPROVEN test glue."""
+import os,random,re,sys
+H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.dirname(H)); import both
+R=random.Random(0)
 SELF=set()
 def u(e,k):   # UInt64
     v=[n for n,t in e if t=="U"]
@@ -70,21 +70,29 @@ def hurt(t):
         b=min(len(w)-1,a+R.choice([2,4,6])); w[a]="("+w[a]; w[b]+=")"
     else: w[a]="\n"+" "*R.choice([0,1,2,4,8])+w[a]
     return "".join(w)
-T=[]
-for i in range(N):
-    p=prog()
-    if i%3: p=hurt(p)
-    if i%6==5: p=hurt(p)
-    T.append(p)
-A=both.nano(S+"bpk/.lake/build/bin/check",S+"lay/fw",T); B=both.lean(S+"lay/fw",T); C=collections.Counter(); W=collections.Counter()
-for i,((a,w),(b,e)) in enumerate(zip(A,B)):
-    s="WRONG" if a is not None and a!=b else "same" if a is not None else "gap" if b is not None else "both refuse"; C[("right " if i%3==0 else "spoiled ")+s]+=1
-    if s=="gap" and i%3==0: W[w]+=1
-    if s=="WRONG" and C["shown"]<6: C["shown"]+=1; print("WRONG",repr(a)[:80],repr(b or e)[:80]); print(T[i])
-print(dict(C),"gaps of right programs by stage:",dict(W))
-if len(sys.argv)>3:
-    G=collections.defaultdict(list)
-    for i,((a,w),(b,e)) in enumerate(zip(A,B)):
-        if a is None and b is not None and i%3==0: G[w].append(T[i])
-    for w,l in G.items():
-        for t in sorted(l,key=len)[:int(sys.argv[3])]: print("---",w); print(t,end="")
+def programs(N,seed):
+    R.seed(seed); T=[]
+    for i in range(N):
+        p=prog()
+        if i%3: p=hurt(p)
+        if i%6==5: p=hurt(p)
+        T.append(p)
+    return T
+M="def m (x : List UInt8) : List UInt8 := f x\n"
+g="def g (o : Option UInt64) : UInt64 :=\n  match o with\n  | none => 65\n  | some a => a\n"
+h="def g (o : UInt64) : UInt64 := o\n"
+F="def f (x : List UInt8) : List UInt8 :="
+P=[("letn",h+F+"\n  let c := g 1\n  c.toUInt8 :: x\n"),("letx",h+F+"\n  let c := g 1\n  c.toUInt8 :: [10]\n"),("consx",F+" 65 :: x\n"),("appx",F+" [65] ++ x\n"),("elx",h+F+" (g 1).toUInt8 :: x\n"),
+("oplain",g+F+"\n  let c := g none\n  c.toUInt8 :: [10]\n"),("odot",g+F+" (g Option.none).toUInt8 :: [10]\n"),("onone",g+F+" (g none).toUInt8 :: [10]\n"),
+("omatch","def f (x : List UInt8) (o : Option UInt64) : List UInt8 :=\n  match o with\n  | none => x\n  | some a => a.toUInt8 :: x\n"+"def m (x : List UInt8) : List UInt8 := f x (some 66)\n"),
+("olet",F+"\n  let o : Option UInt64 := some 66\n  match o with\n  | none => [1]\n  | some a => a.toUInt8 :: [10]\n"),
+("tlet",F+"\n  let o : UInt64 := 66\n  o.toUInt8 :: [10]\n"),
+("bmatch","def f (x : List UInt8) (o : Bool) : List UInt8 :=\n  match o with\n  | true => x\n  | false => 66 :: x\ndef m (x : List UInt8) : List UInt8 := f x false\n"),
+("enum","inductive C where\n  | red\n  | green\ndef k (c : C) : List UInt8 :=\n  match c with\n  | .red => [1]\n  | .green => [2, 3]\ndef m (x : List UInt8) : List UInt8 := k .green ++ x\n"),
+("enumdot","inductive C where\n  | red\n  | green\ndef k (c : C) : List UInt8 :=\n  match c with\n  | C.red => [1]\n  | C.green => [2, 3]\ndef m (x : List UInt8) : List UInt8 := k C.green ++ x\n"),
+("struct","structure Q where\n  a : UInt64\n  b : UInt64\ndef k (q : Q) : List UInt8 := q.a.toUInt8 :: q.b.toUInt8 :: []\ndef m (x : List UInt8) : List UInt8 := k { a := 65, b := 66 } ++ x\n"),
+("struct2","structure Q where\n  a : UInt64\n  b : UInt64\ndef k (q : Q) : List UInt8 := [q.a.toUInt8, q.b.toUInt8]\ndef m (x : List UInt8) : List UInt8 := k ⟨65, 66⟩ ++ x\n"),
+]
+def cases():
+    L=[l.rstrip("\n").split("|",1) for l in open(H+"/bcases.txt")]+[(n,p) for n,p in P]
+    return [n for n,_ in L],[t if "def m " in t else t+M for t in (both.text(p) for _,p in L)]

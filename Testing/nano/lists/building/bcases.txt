@@ -88,3 +88,8 @@ par2|def m (x : List UInt8) : List UInt8 := let z := ([1] ++ x) ++ ([2] ++ x); z
 letarg|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let z := [11]; if rd x 0 < 3 then match rd x 1 with | 3 => [12] | _ => [13] else z)
 letarg2|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let w := rd x 0; [w.toUInt8, 2])
 wild|def f : List UInt8 → List UInt8@  | [] => []@  | _ :: t => _ :: f t
+own words|def f (x : List UInt8) : List UInt8 := put.toUInt8 :: x
+hole|def f : List UInt8 → List UInt8@  | [] => []@  | _ :: t => if 1 == _ then t else f t
+open 1|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := [10]; y ++ [(c >>> 4).toUInt8]@def m (x : List UInt8) : List UInt8 := f x 77
+open 2|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := [1] ++ [2]; (c >>> 4).toUInt8 :: y@def m (x : List UInt8) : List UInt8 := f x 77
+open 3|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := 10 :: []; let z := y ++ y; z ++ [(c >>> 4).toUInt8]@def m (x : List UInt8) : List UInt8 := f x 77

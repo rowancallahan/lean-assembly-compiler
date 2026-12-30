@@ -106,9 +106,12 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 `w.toUInt8` with one of nano's own words as `w` (`put.toUInt8`) is no element (`BldSpec.RES`).
 
 ### Tested (not proved)
-* The rules against Lean: every program with up to three operations of the forms (125,758 different programs, 36,002 accepted): 0 wrong. Run before the last repairs: `_` as an expression in an arm, the names, nano's own words, the size check, the text in front of the first def.
+* The rules against Lean: every program with up to three operations of the forms (125,758 different programs, 36,002 accepted), on the final rules: 0 wrong.
 * Code against rules, word for word: 2,490 programs, 0 different.
 * The finished machine code against Lean: 90 cases, 900 random programs (two thirds spoiled) and 16 with structures, enums, `Bool` and `Option`: 230 accepted, 0 wrong values, 0 out of memory, 0 compiled without frees.
-* The compiler compiles itself to a fixed point: 848,512 bytes on RISC-V, together with the constant texts.
-* Not run yet for step 2: ARM, x86, the gate, any headline.
+* The compiler compiles itself to a fixed point: 851,852 bytes on RISC-V, together with the constant texts and the growing lists.
+* The compiler run on ARM gives the same bytes for its own source as on RISC-V.
+* 9 planted mistakes in the rules, each found by the 111 cases and 600 random programs. All this is a gate step now: `Testing/nano/lists/run.sh`, part 5.
+* The rule test (`check`) stops before ownership: `[(f (y ++ [2]) (y ++ [3])).toUInt8] ++ y` passes there, and the compiler refuses it, since the first `y ++ ..` gives `y` away.
+* Not run yet for step 2: the gate, any headline, ARM and x86 as the target of the forms.
 * The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
