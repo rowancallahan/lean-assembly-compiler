@@ -242,4 +242,63 @@ theorem step_scan {q s i p : UInt64} {a : Name} {c : Option Name} (N : Names x q
       obtain ⟨o1, o2⟩ := O.next.2 y Y rfl
       rw [if_pos (by rw [beq_iff_eq, u64_nat]; exact o1)]
       exact ⟨.inr ⟨X, w, y :: (Y ++ [z]), by simp, O.lives, O.zero, O.on, O.hits, O.rooms, by simp, fun q t e => by injection e with e _; subst e; exact ⟨o1, o2⟩⟩, .refl _⟩
+/-- all numbers fit into the state -/
+structure Small (b : Buf) : Prop where all : ∀ j < 64, nb b j < 2 ^ 32
+theorem Small.set {b : Buf} (S : Small b) (i : UInt64) {v : UInt64} (h : v.toNat < 2 ^ 32) : Small (bset b i v) := ⟨fun j hj => by
+  by_cases q : i.toNat < b.length
+  · rw [nb_set _ _ _ _ q]; split
+    · exact h
+    · exact S.all j hj
+  · unfold bset; rw [List.set_eq_of_length_le (by omega)]; exact S.all j hj⟩
+theorem rd_small (x : List UInt8) (p : UInt64) : (rd x p).toNat < 256 := by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
+theorem l2_small (x : List UInt8) (p : UInt64) : (Change.l2 x p).toNat < 65536 := by
+  unfold Change.l2; have := rd_small x p; have := rd_small x (p + 1); rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+theorem l4_small (x : List UInt8) (p : UInt64) : (Change.l4 x p).toNat < 2 ^ 32 := by
+  unfold Change.l4; have := l2_small x p; have := l2_small x (p + 2); rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+theorem clu_small (x : List UInt8) (p : UInt64) : (Change.clu x p).toNat < 2 ^ 32 := by
+  unfold Change.clu; have := l2_small x (p + 26); have := l2_small x (p + 20); rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+theorem Small.room {b : Buf} (S : Small b) {s i w h : UInt64} (hs : s.toNat < 2 ^ 32) (hi : i.toNat < 2 ^ 32) (hw : w.toNat < 2 ^ 32) : Small (Change.room s i w h b) := by
+  unfold Change.room; dsimp only
+  have c : Small (if bget b 28 == 0 then bset (bset (bset (bset b 28 1) 29 s) 30 i) 31 w else b) := by
+    split; exact (((S.set _ (v := 1) (by decide)).set _ hs).set _ hi).set _ hw; exact S
+  generalize (if bget b 28 == 0 then bset (bset (bset (bset b 28 1) 29 s) 30 i) 31 w else b) = d at c ⊢
+  split; exact (((c.set _ (v := 1) (by decide)).set _ hs).set _ hi).set _ hw; exact c
+theorem Small.step {b : Buf} (S : Small b) (l : 64 ≤ b.length) {x : List UInt8} {q s i p : UInt64} (hs : s.toNat < 2 ^ 32) (hi : i.toNat < 2 ^ 32) (c : nb b 33 ≠ 1 → nb b 32 ≠ 1 → nb b 37 < 2 ^ 31 ∧ nb b 48 < 2 ^ 31 ∧ nb b 18 < 2 ^ 31 ∧ nb b 55 < 2 ^ 31) : Small (step1 x q s i p b) := by
+  unfold step1; split
+  · exact S
+  rename_i h33; rw [beq_iff_eq, u64_nat] at h33; split
+  · exact (((S.set _ (v := 1) (by decide)).set _ hs).set _ hi).set _ (by have := rd_small x p; omega)
+  rename_i h32; rw [beq_iff_eq, u64_nat] at h32; dsimp only
+  obtain ⟨c1, c2, c3, c4⟩ := c h33 h32
+  have ad : ∀ {b : Buf} {j : UInt64}, (bget b j).toNat < 2 ^ 31 → (bget b j + 1).toNat < 2 ^ 32 := fun h => by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+  have S1 := S.set 37 (ad (j := 37) c1)
+  have n18 : nb (bset b 37 (bget b 37 + 1)) 18 = nb b 18 := nb_other _ (by decide) _
+  have n48 : nb (bset b 37 (bget b 37 + 1)) 48 = nb b 48 := nb_other _ (by decide) _
+  have n55 : nb (bset b 37 (bget b 37 + 1)) 55 = nb b 55 := nb_other _ (by decide) _
+  have l1 : 64 ≤ (bset b 37 (bget b 37 + 1)).length := by rw [set_len]; exact l
+  generalize bset b 37 (bget b 37 + 1) = d at S1 n18 n48 n55 l1 ⊢
+  split
+  · exact (S1.room hs hi (w := 1) (by decide)).set _ (v := 1) (by decide)
+  split
+  · exact ((S1.room hs hi (w := 0) (by decide)).set _ (v := 0) (by decide)).set _ (v := 0) (by decide)
+  generalize hv : (if (rd x (p + 11) &&& 63 == 15 && rd x (p + 13) == bget d 42) = true then (1 : UInt64) else 0) = v1
+  have S2 : Small (bset d 38 v1) := S1.set _ (by rw [← hv]; split <;> decide)
+  have m18 : nb (bset d 38 v1) 18 = nb d 18 := nb_other _ (by decide) _
+  have m48 : nb (bset d 38 v1) 48 = nb d 48 := nb_other _ (by decide) _
+  have m55 : nb (bset d 38 v1) 55 = nb d 55 := nb_other _ (by decide) _
+  have l2 : 64 ≤ (bset d 38 v1).length := by rw [set_len]; exact l1
+  generalize bset d 38 v1 = f at S2 m18 m48 m55 l2 ⊢
+  generalize hy : (if (rd x (p + 11) &&& 8 == 0 && Change.same 11 x p q == 1) = true then Change.here x s i p f else f) = y
+  have S3 : Small y := by
+    rw [← hy]; split
+    · unfold Change.here; dsimp only
+      exact ((((((((S2.set _ (ad (j := 18) (by show nb f 18 < _; omega))).set _ hs).set _ hi).set _ (clu_small _ _)).set _ (l4_small _ _)).set _ (by have := rd_small x (p + 11); omega)).set _ (S2.all 48 (by decide))).set _ (S2.all 51 (by decide))).set _ (S2.all 52 (by decide))
+    · exact S2
+  have y48 : nb y 48 = nb f 48 := by rw [← hy]; split; unfold Change.here; simp [nbs, set_len, l2]; rfl
+  have y55 : nb y 55 = nb f 55 := by rw [← hy]; split; unfold Change.here; simp [nbs, set_len, l2]; rfl
+  refine (S3.set _ ?_).set _ ?_
+  · split
+    · exact ad (j := 48) (by show nb y 48 < _; omega)
+    · decide
+  · rw [UInt64.toNat_add, show (bget y 55).toNat = nb y 55 from rfl]; split <;> simp only [UInt64.reduceToNat] <;> omega
 end Files
