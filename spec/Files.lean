@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Volumes
-/-! # Changing files: what a right library does. PROPOSAL, nothing here is proved of a program yet.
+/-! # Changing files: what a right library does. Nothing here is proved of a program yet.
 The library gets a range of `n` sectors, numbered from 0, and an operation. It answers with a list of orders, or with a reason and no orders. What a disk means is what our proved reader says. The plan: FILES.md. -/
 namespace Files
 abbrev Disk := Nat → List UInt8
@@ -65,7 +65,7 @@ def uses (D : Disk) (V : Vol) : Nat → List Nat → Option (List Nat)
     let es := (← Dir.all D V 4096 c).filter fun e => Dir.listed e ∧ e.take 11 ∉ dots
     let files ← es.mapM (own D V)
     return mine ++ files.flatten ++ (← uses D V n (rest ++ (es.filter fun e => isDir e).map cluster))
-/-- **Sound:** a FAT32 disk that fits into its range of `n` sectors, with one or two copies of its table, kept alike; and no cluster is used twice. -/
+/-- **Sound:** a FAT32 disk that fits into its range of `n` sectors, with one or two copies of its table; and no cluster is used twice. -/
 def Sound (n : Nat) (D : Disk) : Prop := ∃ V l, Fat.vol (D 0) = some V ∧ Fat.total D ≤ n ∧ V.table ≠ 0 ∧ Fat.le (D 0) 16 1 ≤ 2 ∧ Fat.le (D 0) 40 4 = 0 ∧
   uses D V V.top [V.root] = some l ∧ l.Nodup
 /-! ## Orders to the disk, and what is on it when the power goes -/
