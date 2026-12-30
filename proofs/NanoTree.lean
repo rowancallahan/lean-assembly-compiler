@@ -5,7 +5,7 @@ namespace Files
 open Fat (At le Vol ok first vol isDir cluster)
 variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List UInt8}
 /-- the numbers that never change before the last round -/
-def fixed : List Nat := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 17, 41, 44, 45, 46, 47]
+def fixed : List Nat := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 17, 41, 44, 45, 46, 47, 56]
 def Const (n : Nat) (D : Disk) (V : Vol) (op : Op) (f : Nat → Nat) : Prop := ∀ i ∈ fixed, f i = second n D V op i
 /-- the sectors of the table -/
 def tabOf (D : Disk) (V : Vol) : List UInt8 := (List.range' V.table ((V.top + 127) / 128)).flatMap D
