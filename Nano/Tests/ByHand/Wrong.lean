@@ -1,0 +1,125 @@
+/- Nano/Tests/ByHand/Wrong: three routines with a memory mistake each: a write past the end, a use after the block was given back, two names for one block.  None can become an entry
+of a table: the field `does` asks for a proof of `Does ..`, and here is the proof that there is none.  Each theorem says which part of `Does` is false. -/
+import Nano.Main.ByHandRules
+namespace NanoMain.ByHandWrong
+open ParSpec Templates
+
+/-- there is a memory with one list, [5], and no free block -/
+theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ a.toNat = some [5] ∧ H.m (H.top - 8) = some 0 ∧ H.top < 2 ^ 25 ∧ a.toNat = 16 := by
+  have κ : κC = 2097152 := rfl
+  have h0 := AHeap.start (hb := 16) (κ := κC) (by decide) (by decide) (by decide) (by decide)
+  have e0 : hread 16 (startH 16) ((startH 16).top - 8) = some 0 := by simp [startH, hread]
+  have ht : takeS 16 κC (2 ^ 40) (startH 16) = some (UInt64.ofNat 16, ⟨24 + 8 * (κC + 2), fun a => if a = 16 then some 0 else if a = 24 then some (UInt64.ofNat κC) else
+      if a = 24 + 8 * (κC + 1) then some 0 else if a < 24 then (startH 16).m a else none⟩) := by
+    unfold takeS; rw [e0, Option.bind_some, ite_eq_left rfl, ite_eq_left ⟨by simp only [startH]; omega, by decide, by decide⟩]; rfl
+  obtain ⟨-, h1⟩ := h0.take ht
+  have s1 : NanoMain.upd (fun _ => none) (UInt64.ofNat 16).toNat [] (UInt64.ofNat 16).toNat = some [] := by simp [NanoMain.upd]
+  obtain ⟨H2, -, B, t, m⟩ := bpush_at (h1.buf s1) (by decide) 5 0
+  refine ⟨_, H2, UInt64.ofNat 16, h1.write s1 B t m, by simp [NanoMain.upd], ?_, by rw [t]; simp only; omega, by decide⟩
+  rw [t, m _ (by unfold InBuf; rw [show (UInt64.ofNat 16).toNat = 16 by decide]; simp only; omega)]
+  simp only; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
+
+/-! ## 1. a write past the end
+
+    def set7 (b : Buf) (i : UInt64) : Buf := bset b i 7        -- does nothing if b has no number i
+
+The routine writes to b + 16 + 8 i and does not compare i with the length. -/
+def d1 : DefA := ⟨0, 2, 2, 0, 1, .prim 8 [.loc 0 1, .loc 1 1, .const 7]⟩
+def run1 (hb : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp) :=
+  match ws with
+  | [a, i] => ofO .stuck ((hput hb H (a.toNat + 16 + 8 * i.toNat) 7).map fun H' => ([a], H'))
+  | _ => .error .stuck
+/-- what remains to be proved is `a + 16 + 8 i < H.top` for every i -/
+theorem past_the_end (inp : List UInt8) : ¬ ∀ hb, Does hb [.b, .w] [1, 0] [1] (defMeanX inp κC [] d1) ((noStack run1).run hb) := by
+  intro h
+  obtain ⟨σ, H, a, hA, ha, -, ht, ea⟩ := one_list
+  obtain ⟨N, hN⟩ := h 16 σ [.b [5], .w 1099511627776] [a, 1099511627776] H hA hA.top.1 hA.top.2 rfl
+    ⟨rfl, rfl, fun j x u h1 h2 => by
+      match j with
+      | 0 => cases h1; cases h2; exact ha
+      | 1 => cases h1; cases h2; rfl
+      | j + 2 => simp at h1, fun j x h1 h2 => by
+      match j with
+      | 0 => simp at h1
+      | 1 => cases h2; exact ⟨_, rfl⟩
+      | j + 2 => simp at h1, fun j j' l l' u u' ne h1 h2 h3 _ _ => by
+      match j, j' with
+      | 0, 0 => exact absurd rfl ne
+      | 0, 1 => simp at h3
+      | 0, j' + 2 => simp at h3
+      | 1, _ => simp at h1
+      | j + 2, _ => simp at h1⟩
+  have e : (noStack run1).run 16 [a, 1099511627776] H.top H = .error .stuck := by
+    simp only [noStack, run1]; rw [ite_eq_right (Nat.lt_irrefl _)]
+    have : hput 16 H (a.toNat + 16 + 8 * (1099511627776 : UInt64).toNat) 7 = none := ite_eq_right (by rw [show (1099511627776 : UInt64).toNat = 1099511627776 by decide]; omega)
+    rw [this]; rfl
+  rcases hN H.top with ⟨q, -⟩ | ⟨_, _, _, _, -, q, -⟩ | ⟨-, q⟩ <;> rw [e] at q <;> cases q
+
+/-! ## 2. a use after the block was given back
+
+    def set1 (b : Buf) : Buf := bset b 0 1
+
+The routine writes the number, gives the block back and returns it. -/
+def d2 : DefA := ⟨0, 1, 1, 0, 1, .prim 8 [.loc 0 1, .const 0, .const 1]⟩
+def run2 (hb : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp) :=
+  match ws with
+  | [a] => ofO .stuck ((hput hb H (a.toNat + 16) 1).bind fun H1 => (giveS hb a H1).map fun H' => ([a], H'))
+  | _ => .error .stuck
+theorem args1 {σ : AH} {a : UInt64} {l : List UInt64} (ha : σ a.toNat = some l) : ArgsR σ [1] [.b l] [a] :=
+  ⟨rfl, rfl, fun j x u h1 h2 => by
+    match j with
+    | 0 => cases h1; cases h2; exact ha
+    | j + 1 => simp at h1, fun j x h1 _ => by
+    match j with
+    | 0 => simp at h1
+    | j + 1 => simp at h1, fun j j' l l' u u' ne _ h2 h3 _ _ => by
+    match j, j' with
+    | 0, 0 => exact absurd rfl ne
+    | 0, j' + 1 => simp at h3
+    | j + 1, _ => simp at h2⟩
+/-- what remains to be proved is that the block still holds the list [1]; but its first word, the length, is now the link to the next free block -/
+theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (defMeanX inp κC [] d2) ((noStack run2).run hb) := by
+  intro h
+  obtain ⟨σ, H, a, hA, ha, h0, ht, ea⟩ := one_list
+  obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
+  have κ : κC = 2097152 := rfl
+  have hB := (hA.buf ha).2.2.1
+  have e : ∃ H', (noStack run2).run 16 [a] H.top H = .ok ([a], H') ∧ H'.m a.toNat = some 0 := by
+    have g : ∀ H1 : Hp, hread 16 H1 (H1.top - 8) = some 0 → a.toNat ≠ H1.top - 8 → ∃ H', giveS 16 a H1 = some H' ∧ H'.m a.toNat = some 0 := fun H1 q1 q2 =>
+      ⟨_, by rw [giveS, q1]; rfl, (ite_eq_right q2).trans (ite_eq_left rfl)⟩
+    obtain ⟨H', g1, g2⟩ := g ⟨H.top, fun c => if c = a.toNat + 16 then some 1 else H.m c⟩
+      ((ite_eq_left (by simp only; omega)).trans ((ite_eq_right (by simp only; omega)).trans h0)) (by simp only; omega)
+    refine ⟨H', ?_, g2⟩
+    simp only [noStack, run2]; rw [ite_eq_right (Nat.lt_irrefl _)]
+    rw [show hput 16 H (a.toNat + 16) 1 = some ⟨H.top, fun c => if c = a.toNat + 16 then some 1 else H.m c⟩ from ite_eq_left (by omega), Option.bind_some, g1]; rfl
+  obtain ⟨H', e, hm⟩ := e
+  have mean : defMeanX inp κC [] d2 [.b [5]] = .ok [.b [1]] := by
+    simp [defMeanX, depthD, d2, defMeanR, defMean, ev, evL, prim, val, bind, Except.bind, pure, Except.pure]
+  rcases hN H.top with ⟨q, -⟩ | ⟨res, rs, H1, σ', q1, q, L⟩ | ⟨-, q⟩ <;> rw [e] at q <;> cases q
+  rw [mean] at q1; cases q1
+  have hr := (L.results 0 1 _ _ rfl rfl rfl).1
+  have := (L.heap.buf hr).2.2.2.2.2.2.1
+  rw [hm] at this; exact absurd this (by decide)
+
+/-! ## 3. two names for one block
+
+    def two (b : Buf) : Buf × Buf := (b, bpush bnew (bget b 0))
+
+For a list of one number both results are the same list, so the routine returns b twice. -/
+def d3 : DefA := ⟨0, 1, 1, 0, 2, .pair [.loc 0 1, .prim 9 [.prim 5 [], .prim 7 [.loc 0 1, .const 0]]]⟩
+def run3 (_ : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp) :=
+  match ws with
+  | [a] => .ok ([a, a], H)
+  | _ => .error .stuck
+/-- what remains to be proved is `a ≠ a`: a caller that writes to one of the results must not change the other -/
+theorem two_names (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1, 1] (defMeanX inp κC [] d3) ((noStack run3).run hb) := by
+  intro h
+  obtain ⟨σ, H, a, hA, ha, -, -, -⟩ := one_list
+  obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
+  have e : (noStack run3).run 16 [a] H.top H = .ok ([a, a], H) := ite_eq_right (Nat.lt_irrefl _)
+  have mean : defMeanX inp κC [] d3 [.b [5]] = .ok [.b [5], .b [5]] := by
+    simp [defMeanX, depthD, d3, defMeanR, defMean, ev, evL, prim, push, val, bind, Except.bind, pure, Except.pure, κC]
+  rcases hN H.top with ⟨q, -⟩ | ⟨res, rs, H1, σ', q1, q, L⟩ | ⟨-, q⟩ <;> rw [e] at q <;> cases q
+  rw [mean] at q1; cases q1
+  exact L.own 0 1 _ _ a a (by decide) rfl rfl rfl rfl rfl rfl rfl
+end NanoMain.ByHandWrong

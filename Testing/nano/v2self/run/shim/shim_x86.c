@@ -8,6 +8,7 @@
    stack (rsp); none are installed. */
 #define _GNU_SOURCE
 #include <stdio.h>
+#include "../accepted.h"
 #include <sys/mman.h>
 enum { CODE = 15 << 20, IN = 1 << 20, OUT = 15 << 20 };
 static const unsigned long WORK = 0xC0000000UL - 0x88000000UL;   /* 896 MiB: up to the window's end */
@@ -50,6 +51,7 @@ int main(int argc, char **argv) {
     long status = rdi, len = rsi;
     fprintf(stderr, "shim_x86: status %ld, %ld output bytes\n", status, len);
     if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    accepted(code_len, in, in_len, len);
     if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_x86: write failed\n"), 3;
     return 0;
 }

@@ -1,0 +1,7 @@
+def app : Nat → Buf → Buf → Buf → UInt64 → Buf
+  | 0, c, a, b, i => c
+  | n + 1, c, a, b, i => if i < bsize a then app n (bpush c (bget a i)) a b (i + 1) else if i - bsize a < bsize b then app n (bpush c (bget b (i - bsize a))) a b (i + 1) else c
+def dbl : Nat → Buf → UInt64 → Buf
+  | 0, b, i => b
+  | n + 1, b, i => if i == 0 then b else dbl n (app 4000000 bnew b b 0) (i - 1)
+def m (x : List UInt8) : List UInt8 := let b := dbl 30 (bpush bnew (rd x 1)) (rd x 0); put (put (put [] (bsize b)) (bsize b >>> 21)) (bget b 77)

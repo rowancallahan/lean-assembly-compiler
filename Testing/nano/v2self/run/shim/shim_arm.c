@@ -1,6 +1,7 @@
 /* shim_arm: the same for AArch64 (macOS, Linux), for code from Testing/nano/v2self/arm/rv2arm (tested under qemu-aarch64).
    Usage: ./shim_arm CODE.bin < input > output.   Build: cc -O2 shim_arm.c -o shim_arm.   UNPROVEN GLUE. */
 #include <stdio.h>
+#include "../accepted.h"
 #include <sys/mman.h>
 #ifdef __APPLE__                             /* macOS: executable memory must be MAP_JIT, written with protection off */
 #include <libkern/OSCacheControl.h>
@@ -48,6 +49,7 @@ int main(int argc, char **argv) {
     long status = x0, len = x1;   /* copy out at once: explicit register variables are only defined as asm operands */
     fprintf(stderr, "shim_arm: status %ld, %ld output bytes\n", status, len);
     if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    accepted(code_len, in, in_len, len);
     if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_arm: write failed\n"), 3;
     return 0;
 }

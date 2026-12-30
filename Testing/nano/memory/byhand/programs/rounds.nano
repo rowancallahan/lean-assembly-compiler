@@ -1,0 +1,5 @@
+def dot2 (a b c d : UInt64) : UInt64 := let t := bpush (bpush bnew (a * c)) (b * d); bget t 0 + bget t 1
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, i, r => r
+  | n + 1, i, r => lp n (i + 1) (r + dot2 i r 3 i)
+def m (x : List UInt8) : List UInt8 := let r := lp 100000 (rd x 0) (rd x 1); put (put (put [] r) (r >>> 8)) (r >>> 16)

@@ -50,6 +50,7 @@
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
+#                byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
 #   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
 #                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
 #                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
@@ -93,6 +94,7 @@ GATE_STEPS=${GATE_STEPS:-}; for s in $GATE_STEPS; do grep -qE "^(step|bg) $s s_"
 # ALLOW_SKIP="arm nk_lean": the steps that may SKIP on this machine; any other SKIP makes the exit non-zero (a missing dependency is no pass).
 ALLOW_SKIP=${ALLOW_SKIP:-}; for s in $ALLOW_SKIP; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  ALLOW_SKIP: no step $s"; exit 1; }; done
 : > "$W/left_out"; : > "$W/skipped"
+export NANO_ACCEPTED="$W/accepted"; mkdir -p "$NANO_ACCEPTED"
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
   [ -z "$GATE_STEPS" ] || [[ " $GATE_STEPS " == *" $1 "* ]] || { echo "SKIP  $1  not in GATE_STEPS"; echo "$1" >> "$W/left_out"; return; }
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
@@ -375,6 +377,14 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 $F/losses.py "$O/free" "$O/losses"; python3 $F/compare.py "$O/free" $F/programs/*.lean "$O"/losses/*.lean   # values, no block left, the check never says no
   python3 $F/planted.py "$O/free"     # thirteen mistakes in the stage: each noticed, none gives a wrong value
 }
+s_byhand() {  # the compiler with routines written by hand (Testing/notes/MEMORY_INTERFACE.md): the empty table is B2.bin, values, a full list, the refusals
+  ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies > /dev/null )
+  mkdir -p "$W/byhand"; cp $V/B2.bin "$W/byhand/"; python3 Testing/nano/memory/byhand/test.py "$W/byhand"
+}
+s_nofallback() {  # every program that some step's compiler has accepted (run/accepted.h): the check of the ownership stage accepts it WITH its frees
+  local F=Testing/nano/memory/free; python3 $F/build.py "$W/nofallback"
+  python3 $F/nofallback.py "$W/nofallback" "$NANO_ACCEPTED"
+}
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
   local t=rv,arm; [ "$(uname -m)" != x86_64 ] || t=rv,arm,x86   # x86 code runs natively
@@ -541,6 +551,8 @@ step terms s_terms
 join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
+step byhand s_byhand
+step nofallback s_nofallback   # last: it reads what the steps before it have compiled
 stray_warn
 grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review
 [ -z "$GATE_STEPS" ] || echo "PART OF THE GATE, GATE_STEPS: $GATE_STEPS"

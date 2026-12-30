@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#include "accepted.h"
 
 #define BASE 0x80000000ull          /* guest address of mem[0] (RAM start of the proved machine) */
 #define CODE_OFF 0x1000ull          /* code starts here; mem[0..4) is the sentinel return address */
@@ -211,6 +212,7 @@ int main(int argc, char **argv) {
             (unsigned long long)out_len, (unsigned long long)steps);
     if (status == 0 || status == 1) {
         assert(out_len <= OUT_CAP && "output longer than the output block");
+        accepted((long)code_len, mem + in_off, (long)in_len, (long)out_len);
         write_output(argv[3], mem + out_off, out_len);
         return 0;
     }

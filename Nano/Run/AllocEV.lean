@@ -110,18 +110,13 @@ theorem take_full {s : St} {H : Hp} {tgt : Nat} (hC : At C L (takeT tgt L κ)) (
     exact .head (by simp [SafeX, j0]) t1 (.head (by simp [SafeX, j1]) t2 (.head (by simp only [SafeX, j2]; refine ⟨by decide, ?_, ?_, ?_, ?_⟩ <;> omega) t3 (.refl _)))
   · simp only [s3, upd_ne _ _ r6]; rw [x2]; simp only [upd_ne _ _ r6, s1, upd_ne _ _ r5]
 
-/-- **`jal ra, bnew` without room**: to the out-of-memory stub, word 1 -/
-theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]? = some (.jal 1 ((L : Int) - (pc : Int)))) (hC : At C L (takeT 1 L κ))
-    (hL : L < C.length) (hκ : κ < 2 ^ 40) (hC18 : C.length < 2 ^ 18) :
-    CapW .room 1 KL C pc p nl Inv G hb E0 R (oneF fun _ => takeF hb κ) where
-  stable := fun _ _ _ _ _ => rfl
-  cap := fun s env H I0 z0 F0 O0 R0 L0 A0 hS => by
-    replace hS := map_cap hS
-    obtain ⟨r1, r2, r3, r4, r5, r6⟩ := R0
-    have R0 : HRel hb s H := ⟨r1, r2, r3, r4, r5, r6⟩
-    have cl := cells_of L0 O0 R0
-    obtain ⟨o1, o2, o3⟩ := O0
-    have a31 := L0.a31
+/-- **`jal ra, bnew` without room**: to the out-of-memory stub, word 1; x0, x8, x28, x29 and all memory outside of the heap and the free stack stay -/
+theorem room_run {s : St} {H : Hp} (hj : C[pc]? = some (.jal 1 ((L : Int) - (pc : Int)))) (hC : At C L (takeT 1 L κ)) (hL : L < C.length) (hκ : κ < 2 ^ 40)
+    (hC18 : C.length < 2 ^ 18) (R0 : HRel hb s H) (z0 : s.x 0 = 0) (cl : Cells KL hb (s.x 31).toNat) (a31 : (s.x 31).toNat % 8 = 0) (h62 : (s.x 31).toNat + 8 < 2 ^ 62)
+    (A0 : HAl H) (hS : takeF hb κ (s.x 31).toNat H = .error .room) :
+    ∃ s', SStarX KL C (pc, s) (1, s') ∧ s'.x 0 = 0 ∧ s'.x 8 = s.x 8 ∧ s'.x 28 = s.x 28 ∧ s'.x 29 = s.x 29 ∧
+      ∀ y, y < hb ∨ (s.x 31).toNat ≤ y → s'.m y = s.m y := by
+    obtain ⟨r1, r2, r3, r4, r5, r6⟩ := id R0
     have lx : ∀ r, r ≠ 1 → (link s pc).x r = s.x r := fun r hr => link_x s pc hr
     have lm : (link s pc).m = s.m := link_m s pc
     have pcl := (List.getElem?_eq_some_iff.1 hj).1
@@ -138,12 +133,13 @@ theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]?
     | some d =>
     have hdl := hread_lt h
     rw [h] at hS; simp only [ofO, Except.bind] at hS
-    -- the end that both cases share: the invariant holds in a state that differs from `s` only between the heap's start and the frame
+    -- the end that both cases share
     have fin : ∀ s', SStarX KL C (L, link s pc) (1, s') → s'.x 0 = 0 → s'.x 8 = s.x 8 → s'.x 28 = s.x 28 → s'.x 29 = s.x 29 →
-        (∀ y, ¬ (hb ≤ y ∧ y < (s.x 8).toNat + 8 * p + 16) → s'.m y = s.m y) → ∃ s', SStarX KL C (pc, s) (1, s') ∧ G s' ∧ s'.x 0 = 0 := fun s' r z e8 e28 e29 hm =>
-      ⟨s', j1.trans r, hG _ (hI s s' I0 e8 e28 e29 (j1.trans r).star.b (j1.trans r).star.w hm), z⟩
+        (∀ y, y < hb ∨ (s.x 31).toNat ≤ y → s'.m y = s.m y) → ∃ s', SStarX KL C (pc, s) (1, s') ∧ s'.x 0 = 0 ∧ s'.x 8 = s.x 8 ∧ s'.x 28 = s.x 28 ∧ s'.x 29 = s.x 29 ∧
+          ∀ y, y < hb ∨ (s.x 31).toNat ≤ y → s'.m y = s.m y := fun s' r z e8 e28 e29 hm => ⟨s', j1.trans r, z, e8, e28, e29, hm⟩
     -- the block is taken, its address finds no room
-    have push : ∀ a H1, takeS hb κ ((s.x 31).toNat + 8) H = some (a, H1) → (s.x 31).toNat < H1.top + 8 → ∃ s', SStarX KL C (pc, s) (1, s') ∧ G s' ∧ s'.x 0 = 0 := by
+    have push : ∀ a H1, takeS hb κ ((s.x 31).toNat + 8) H = some (a, H1) → (s.x 31).toNat < H1.top + 8 → ∃ s', SStarX KL C (pc, s) (1, s') ∧ s'.x 0 = 0 ∧ s'.x 8 = s.x 8 ∧ s'.x 28 = s.x 28 ∧ s'.x 29 = s.x 29 ∧
+        ∀ y, y < hb ∨ (s.x 31).toNat ≤ y → s'.m y = s.m y := by
       intro a H1 ht hf
       obtain ⟨k, s1, e1, g1, hp, hi1, -, h31, regs, mem⟩ := take_pre (KL := KL) (s := link s pc) hC lz hHI ⟨by omega, by omega⟩ (by rw [l31]; omega) (by rw [l31]; exact ht)
         (by rw [l31]; exact cl) hC18 r4 (by rw [l31]; exact a31) A0
@@ -161,9 +157,9 @@ theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]?
       · simp only [upd_ne _ _ (show (29 : Nat) ≠ 31 by decide)]; exact rg 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       · show s1.m y = s.m y
         rw [mem y ?_, lm]
-        rcases Nat.lt_or_ge y hb with h | h
+        rcases hy with h | h
         · exact .inl h
-        · exact .inr (by have : ¬ y < (s.x 8).toNat + 8 * p + 16 := fun h' => hy ⟨h, h'⟩; omega)
+        · exact .inr (by omega)
     split at hS
     · rename_i hd0; subst hd0
       cases e : takeS hb κ (s.x 31).toNat H with
@@ -188,6 +184,20 @@ theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]?
           simp only [takeS, h, Option.bind_some, hd0, hc, hn, ite_false, ite_true, Option.map_some] at hS; cases hS
         obtain ⟨H1, ht, hT⟩ := takeS_reuse (hb := hb) (κ := κ) (sp := (s.x 31).toNat + 8) h hd0 (by omega) hn
         exact push _ H1 ht (by omega)
+
+/-- the same as a contract -/
+theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]? = some (.jal 1 ((L : Int) - (pc : Int)))) (hC : At C L (takeT 1 L κ))
+    (hL : L < C.length) (hκ : κ < 2 ^ 40) (hC18 : C.length < 2 ^ 18) :
+    CapW .room 1 KL C pc p nl Inv G hb E0 R (oneF fun _ => takeF hb κ) where
+  stable := fun _ _ _ _ _ => rfl
+  cap := fun s env H I0 z0 F0 O0 R0 L0 A0 hS => by
+    have cl := cells_of L0 O0 R0
+    obtain ⟨o1, o2, o3⟩ := O0
+    obtain ⟨s', r, z, e8, e28, e29, hm⟩ := room_run (KL := KL) hj hC hL hκ hC18 R0 z0 cl L0.a31 (by omega) A0 (map_cap hS)
+    exact ⟨s', r, hG _ (hI s s' I0 e8 e28 e29 r.star.b r.star.w fun y hy => hm y (by
+      rcases Nat.lt_or_ge y hb with h | h
+      · exact .inl h
+      · exact .inr (by have : ¬ y < (s.x 8).toNat + 8 * p + 16 := fun h' => hy ⟨h, h'⟩; omega))), z⟩
 
 /-! ## `let s := free j`: three words, `ld t0, slot j; jal ra, free; sd x0, slot s` -/
 

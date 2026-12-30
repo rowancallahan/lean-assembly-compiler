@@ -1021,8 +1021,8 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
-    (hv : OvR P.ov P.κ inp ds) (hvf : OvFail P.ov P.κ inp ds) :
-    ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧
+    (hv : OvR P.ov P.κ inp sigs Ks ds) (hvf : OvFail P.ov P.κ inp sigs Ks ds) :
+    ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧ modesTo Ks ds n = some (ps, rs) ∧
       OwnSpec.progI ((ds.take n).map OwnSpec.isId) ps rs (Ks.drop n) (ds.drop n) = true ∧
       ∀ i, i < n → ∃ R, rs[i]? = some R ∧ (∀ x ∈ R, x ≤ 1) ∧ R.length = (dA ds i).nres ∧
         ps[i]? = some ((Ks.getD i []).take (dA ds i).npw) ∧
@@ -1034,10 +1034,10 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   simp only [List.nil_append] at hC
   intro n
   induction n with
-  | zero => intro _; exact ⟨[], [], rfl, rfl, hO, fun i hi => absurd hi (by omega)⟩
+  | zero => intro _; exact ⟨[], [], rfl, rfl, rfl, hO, fun i hi => absurd hi (by omega)⟩
   | succ n ih =>
     intro hn
-    obtain ⟨ps, rs, hl1, hl2, hpo, hall⟩ := ih (by omega)
+    obtain ⟨ps, rs, hl1, hl2, hst, hpo, hall⟩ := ih (by omega)
     have hdn : ds.drop n = ds[n] :: ds.drop (n + 1) := List.drop_eq_getElem_cons (by omega)
     rw [hdn] at hpo
     obtain ⟨K, Ks', hK⟩ : ∃ K Ks', Ks.drop n = K :: Ks' := by
@@ -1263,7 +1263,8 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
                 σ args ws sp H fl a1 a2 a3 a4 a5 hx
       clear stepR stepF callee hCR hRs hW hW0 hK2' hX hp'
       clear_value oc low cxf
-      refine ⟨ps ++ [K.take ds[n].npw], rs ++ [R], by simp [hl1], by simp [hl2], ?_, fun i hi => ?_⟩
+      refine ⟨ps ++ [K.take ds[n].npw], rs ++ [R], by simp [hl1], by simp [hl2], ?_, ?_, fun i hi => ?_⟩
+      · simp only [modesTo, hst, Option.bind_some]; rw [hKn, hda, hd]; rfl
       · have e1 : Ks.drop (n + 1) = Ks' := by
           have := congrArg List.tail hK; simpa [List.tail_drop] using this
         rw [e1, List.take_succ_eq_append_getElem (show n < ds.length by omega), List.map_append]; exact hpo
@@ -1283,8 +1284,9 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           cases ho : P.ov i with
           | some g =>
             rw [semAt_ov P ds ho, semAtF_ov P ds ho]
-            exact ⟨(hv i g ho).2 P.hb _ G _ _ R _ (by rw [hda]; exact ⟨TyGDef.tru ⟨t1, t2, t3, t4⟩ hgi, ⟨_, ps, rs, K, hpl, hd, hK2 K hKmem, rfl⟩, _, rfl⟩),
-              (hvf i g ho).2 P.hb _ G _ _ R _ (by rw [hda]; exact ⟨TyGDef.tru ⟨t1, t2, t3, t4⟩ hgi, ⟨_, ps, rs, K, hpl, hd, hK2 K hKmem, rfl⟩, _, rfl⟩)⟩
+            have hres : resultsOf Ks ds i = some R := by simp only [resultsOf, hst, Option.bind_some]; rw [hKn, hda]; exact hd
+            have := And.intro ((hv i g ho).2 P.hb R _ hres hmg) ((hvf i g ho).2 P.hb R _ hres hmg)
+            rwa [show sigs.getD i ([], []) = sigs[i] by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hsn], hKn, hda] at this
           | none =>
           refine ⟨fun σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs => ?_, fun σ args ws sp H fl a1 a2 a3 a4 a5 hx => ?_⟩
           · rw [semAt_eq P ds ho, hda] at hs
@@ -1303,7 +1305,7 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
-    (hv : OvR P.ov P.κ inp ds) (hvf : OvFail P.ov P.κ inp ds) (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (fl : Fail)
+    (hv : OvR P.ov P.κ inp sigs Ks ds) (hvf : OvFail P.ov P.κ inp sigs Ks ds) (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (fl : Fail)
     (h : semAtF P ds (ds.length - 1) [] sp H = .error fl) : FailOK fl (SemF P.κ ds inp) := by
   obtain ⟨hsl, hts, hlast, hgm⟩ := id hTy
   have hne : sigs ≠ [] := by intro e; simp [e] at hlast
@@ -1311,7 +1313,7 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   have hk : ds.length - 1 < ds.length := by omega
   have hsk : sigs[ds.length - 1]? = some ([], [.b]) := by
     rw [List.getLast?_eq_getElem?] at hlast; rw [← hsl]; exact hlast
-  obtain ⟨ps, rs, -, -, -, hall⟩ := prog_fail P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO hv hvf ds.length (Nat.le_refl _)
+  obtain ⟨ps, rs, -, -, -, -, hall⟩ := prog_fail P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO hv hvf ds.length (Nat.le_refl _)
   obtain ⟨R, -, -, -, -, f, hf, hgg⟩ := hall (ds.length - 1) hk; obtain ⟨-, hDF⟩ := hgg hgm
   have hsg : sigs.getD (ds.length - 1) ([], []) = ([], [.b]) := by simp [List.getD_eq_getElem?_getD, hsk]
   rw [hsg] at hDF
@@ -1336,7 +1338,7 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
-    (hv : OvR P.ov P.κ inp ds) (hvf : OvFail P.ov P.κ inp ds) (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) :
+    (hv : OvR P.ov P.κ inp sigs Ks ds) (hvf : OvFail P.ov P.κ inp sigs Ks ds) (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) :
     (∃ a l H', semAtF P ds (ds.length - 1) [] sp H = .ok ([a], H') ∧ BufAt P.hb P.κ H' a l ∧
       SemF P.κ ds inp = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P ds (ds.length - 1) [] sp H = .error .room ∨
@@ -1359,17 +1361,25 @@ returns `SemF`'s outcome; and at every work size, the kinded outcome is ok (agre
 when `SemF` caps. -/
 /-- **the routines of `ov` do what the defs of `p` do**: the facts about memory that the theorems below use (`ByHand.sem`: they follow from the proofs that
 a routine carries) -/
-structure OvOK (ov : Nat → Option HandRun) (p : List ParSpec.DefA) : Prop where
-  val : ∀ inp, OvR ov κC inp p
-  ex : ∀ inp, OvEx ov κC inp p
-  exC : ∀ inp, OvExC ov κC inp p
-  fail : ∀ inp, OvFail ov κC inp p
-  sh : OvSh ov p
+structure OvOKs (ov : Nat → Option HandRun) (sigs : List Sig) (Ks : List (List Nat)) (p : List ParSpec.DefA) : Prop where
+  ty : ∃ G, TyGProg p sigs G
+  lin : OwnSpec.progOk [] [] Ks p = true
+  k2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
+  val : ∀ inp, OvR ov κC inp sigs Ks p
+  ex : ∀ inp, OvEx ov κC inp sigs Ks p
+  exC : ∀ inp, OvExC ov κC inp sigs Ks p
+  fail : ∀ inp, OvFail ov κC inp sigs Ks p
+  sh : OvSh ov sigs
+/-- the same for some types and some kinds of the slots: the program keeps the ownership rules, and its routines fit to these -/
+def OvOK (ov : Nat → Option HandRun) (p : List ParSpec.DefA) : Prop := ∃ sigs Ks, OvOKs ov sigs Ks p
 
-theorem OvOK.none {p} : OvOK (fun _ => none) p := ⟨fun _ => OvP.none, fun _ => OvP.none, fun _ => OvP.none, fun _ => OvP.none, OvSh.none⟩
+theorem OvOK.none {p} (hp : GenP p) : LinearK p → OvOK (fun _ => none) p := fun ⟨Ks, h1, h2⟩ => by
+  obtain ⟨sigs, hTy⟩ := hp.ty
+  exact ⟨sigs, Ks, hTy, h1, h2, fun _ => OvP.none, fun _ => OvP.none, fun _ => OvP.none, fun _ => OvP.none, OvSh.none⟩
+theorem OvOK.shift {ov p} : OvOK ov p → OvShT ov p := fun ⟨sigs, _, h⟩ => by obtain ⟨G, hT⟩ := h.ty; exact ⟨sigs, G, hT, h.sh⟩
 
 /-- **the work bound** -/
-theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) (hL : LinearK p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
+theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) :
     ∃ R, ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       (∀ y, SemF κC p x = .ok y → ∃ a l H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
@@ -1377,8 +1387,9 @@ theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) (hL : LinearK p) {ov : Nat �
         BufAt (base + 16) κC H' a l ∧ y = l.map UInt64.toUInt8) ∧
       (SemF κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap) := by
-  obtain ⟨sigs, G, hTy⟩ := hp.ty
-  obtain ⟨Ks, hO, hK2⟩ := hL
+  obtain ⟨sigs, Ks, hv⟩ := hv
+  obtain ⟨G, hTy⟩ := hv.ty
+  have hO := hv.lin; have hK2 := hv.k2
   have hil : x.length < 2 ^ 64 := by omega
   have hκ : κC < 2 ^ 40 := by decide
   cases hS : SemF κC p x with
@@ -1396,15 +1407,16 @@ theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) (hL : LinearK p) {ov : Nat �
         fun _ => hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) base len rfl rfl rfl rfl rfl h8 h2 h3⟩⟩
 
 /-- **every work size** -/
-theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) (hL : LinearK p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
+theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (T : Buf) (hb sp : Nat) (H : Hp) (hA0 : AHeap hb κC H (fun _ => none)) :
     let P := pcOf κC hb (UInt64.ofNat x.length) (inpW x) T ov
     (∃ a l H', semAtF P p (p.length - 1) [] sp H = .ok ([a], H') ∧ BufAt hb κC H' a l ∧
       SemF κC p x = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P p (p.length - 1) [] sp H = .error .room ∨
     (semAtF P p (p.length - 1) [] sp H = .error .cap ∧ SemF κC p x = .error .cap) := by
-  obtain ⟨sigs, G, hTy⟩ := hp.ty
-  obtain ⟨Ks, hO, hK2⟩ := hL
+  obtain ⟨sigs, Ks, hv⟩ := hv
+  obtain ⟨G, hTy⟩ := hv.ty
+  have hO := hv.lin; have hK2 := hv.k2
   exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) hp.self (hv.val _) (hv.fail _) sp H hA0
 
 end NanoMain

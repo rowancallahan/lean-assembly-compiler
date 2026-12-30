@@ -77,6 +77,57 @@ def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p 
      ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
        s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)
 
+/-- from the run of a program whose defs do what `semAt` says (`prog_runS`) to main's meaning -/
+theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {S : Nat} {T : Buf} {s0 : St} {x : List UInt8} {sigs : List NanoMain.Sig} {G : Nat → Prop} {Ks : List (List Nat)}
+    (hTy : NanoMain.TyGProg p sigs G) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2) (hv : NanoMain.OvR ov NanoMain.κC x sigs Ks p)
+    (hx11 : s0.x 11 = UInt64.ofNat x.length) (hxl : x.length < 2 ^ 64)
+    (hrun : ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 → 2048 ≤ (s0.x 12).toNat →
+         (s0.x 12).toNat + 24 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
+         (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
+         ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
+         KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
+         (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
+         (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
+         ∀ (N : UInt64) (bs : Nat → UInt64), H'.m (vs.getD 0 0).toNat = some N →
+         (s0.x 12).toNat + 16 ≤ (vs.getD 0 0).toNat → (vs.getD 0 0).toNat + 16 + 8 * N.toNat ≤ H'.top →
+         (∀ i, i < N.toNat → H'.m ((vs.getD 0 0).toNat + 16 + 8 * i) = some (bs i)) →
+         (s0.x 13).toNat + N.toNat < 2 ^ 64 →
+         ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
+         (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
+         ∃ s3, SimW.SStarX KL C (0, s0) (S + 32, s3) ∧ C[S + 32]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
+           s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+           (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
+         (∀ fk, fk ≠ .stuck → semAtF (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
+         ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
+           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)) :
+    MainRuns ov C (S + 32) T p s0 x := by
+  unfold MainRuns
+  intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
+  have hR := hrun KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
+  refine ⟨fun vs H' hSd => ?_, hR.2⟩
+  obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl hv E0 _ _ _
+    (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
+  refine ⟨_, hS, fun hQ hout hwO => ?_⟩
+  obtain ⟨b1, b2, b3, -, hll, -, hm0, -, hcell⟩ := hB
+  simp only [List.length_map] at hQ hout hwO ⊢
+  have hll' : l.length < 2 ^ 64 := by omega
+  have hN := NanoMain.toNat_ofNat_lt hll'
+  obtain ⟨s3, h3, c31, kp, r1, r2, r3, r4, r5, r6⟩ := hR.1 [a] H' hSd (UInt64.ofNat l.length) (fun i => l.getD i 0) hm0 b1 (by simp only [List.getD_cons_zero]; omega)
+    (fun i hi => by rw [hN] at hi; simp only [List.getD_cons_zero]; rw [hcell i (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < l.length by omega)])
+    (by rw [hN]; exact hQ) (by rw [hN]; exact hout) (fun i hi => by rw [hN] at hi; exact hwO i hi)
+  refine ⟨s3, h3, c31, kp, r1, r2, r3, ?_, r5, fun i hi => ?_⟩
+  · rw [r4]
+    rcases l with _ | ⟨b, l⟩
+    · rfl
+    · have : UInt64.ofNat (b :: l).length ≠ 0 := fun e => by
+        have := congrArg UInt64.toNat e; rw [hN] at this; simp at this
+      rw [ite_eq_right this, ite_eq_right (by simp)]
+  · rw [r6 i (by rw [hN]; exact hi)]
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
+      Option.getD_some]
+    rw [← UInt64.toNat_inj]
+    simp [UInt64.toNat_and, Nat.and_two_pow_sub_one_eq_mod _ 8]
+
 /-- **Gen's code runs main as `SemF`**: on g41 success for a program `p` with `GenP` with an ownership witness (kinds ≤ 2), and
 input bytes `x` at a0 (a1 = |x|): if `semAt main` succeeds in the work area, then `SemF κC p x = .ok y` and C's code
 (safe J steps, which every target simulates) returns to ra with a1 = |y| and `y` at a3. -/
@@ -95,32 +146,8 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
   have hsl := hs_len c p hXl h hdb hD
   refine ⟨_, stubN + (defsJ (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p 0 hs.length).length + 32, _, T, hg, hc18, hst, ⟨_, hss⟩, h32,
     hwd (fun k hk => (par_sc hP _ k (by omega)).1), ?_⟩
-  unfold MainRuns
-  intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
-  have hR := hrun KL (fun k hk => par_sc hP _ k (by omega)) E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
-  refine ⟨fun vs H' hSd => ?_, fun fk hk hSd => hR.2 fk hk (by rw [hsl]; exact hSd)⟩
+  rw [hsl] at hrun ⊢
   obtain ⟨sigs, _, hTy⟩ := hP.ty
-  obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl NanoMain.OvP.none E0 _ _ _
-    (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
-  refine ⟨_, hS, fun hQ hout hwO => ?_⟩
-  obtain ⟨b1, b2, b3, -, hll, -, hm0, -, hcell⟩ := hB
-  simp only [List.length_map] at hQ hout hwO ⊢
-  have hll' : l.length < 2 ^ 64 := by omega
-  have hN := NanoMain.toNat_ofNat_lt hll'
-  obtain ⟨s3, h3, c31, kp, r1, r2, r3, r4, r5, r6⟩ := hR.1 [a] H' (by rw [hsl]; exact hSd) (UInt64.ofNat l.length) (fun i => l.getD i 0) hm0 b1 (by simp only [List.getD_cons_zero]; omega)
-    (fun i hi => by rw [hN] at hi; simp only [List.getD_cons_zero]; rw [hcell i (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < l.length by omega)])
-    (by rw [hN]; exact hQ) (by rw [hN]; exact hout) (fun i hi => by rw [hN] at hi; exact hwO i hi)
-  refine ⟨s3, h3, c31, kp, r1, r2, r3, ?_, r5, fun i hi => ?_⟩
-  · rw [r4]
-    rcases l with _ | ⟨b, l⟩
-    · rfl
-    · have : UInt64.ofNat (b :: l).length ≠ 0 := fun e => by
-        have := congrArg UInt64.toNat e; rw [hN] at this; simp at this
-      rw [ite_eq_right this, ite_eq_right (by simp)]
-  · rw [r6 i (by rw [hN]; exact hi)]
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
-      Option.getD_some]
-    rw [← UInt64.toNat_inj]
-    simp [UInt64.toNat_and, Nat.and_two_pow_sub_one_eq_mod _ 8]
+  exact mainRuns_of hTy hO hK2 NanoMain.OvP.none hx11 hxl fun KL => hrun KL fun k hk => par_sc hP _ k hk
 
 end Templates

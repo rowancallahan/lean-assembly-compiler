@@ -88,11 +88,11 @@ theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 
   unfold MspV; omega
 
 /-- the semantic case split of `gen_implements` with the exact bound `Msp` -/
-theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hL : LinearK p) (hv : OvOK ov p) (x : List UInt8)
+theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv : OvOK ov p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
     (h16 : wb + 16 ≤ (wb + wl) / 8 * 8) : SimW.SemCases ov p (MspV ov p) x wb wl := by
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hL hv x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
+  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
     (.start (by omega) (by omega) (by decide) (by omega))
   · obtain ⟨a, l, H', e', -, hS⟩ := hc
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩

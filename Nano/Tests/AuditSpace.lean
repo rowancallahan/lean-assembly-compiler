@@ -140,7 +140,7 @@ theorem good2 : GoodU (fun _ => none) p2 [5] 16777312 := by
   intro T hb h8 h31 h32 hr
   have hr' : RSV (fun _ => none) p2 [5] [] hb 16777312 = .error .room := by
     unfold RSV at hr ⊢; rw [SimW.semAtF_pcT κC hb _ _ [] T _ p2]; exact hr
-  have := (shiftInv (genp hp2) OvSh.none [5] (by decide) [] hb (2 ^ 31) 16777312 h8 (by decide) h31
+  have := (shiftInv (OvShT.none (genp hp2)) [5] (by decide) [] hb (2 ^ 31) 16777312 h8 (by decide) h31
     (Nat.le_refl _) h32 (by decide)).1 hr'
   have r := run2; rw [this] at r; cases r
 

@@ -57,3 +57,6 @@ A refusal that fits no line gets the stage's general text. A reason is a guess f
 * "does not fit together" is the text for a wrong type or a wrong number of arguments; it names the line, not the word.
 * With a mistake in the head of a definition by cases the line may be the one with `def`.
 * The number rule refuses `(8 : UInt64) ≤ a >>> 2` too, although Lean takes it; so the advice is `let k : UInt64 := 8`.
+* **Open:** a program whose frees the ownership check refuses is compiled without them. Its value is right, but it gives no memory back, and `why` says only `accepted`. It should say one line more:
+  `accepted, but compiled without giving memory back`. How to ask: `(C.w31 1000 a bnew 1).2 = 1` for the program `a` that goes into `o41`. `why`'s own names w10 to w99 are also names of the ownership stage
+  (Erase, Drop) and must be changed first. No such program is known: the gate step `nofallback` asks for every program that a step has accepted.
