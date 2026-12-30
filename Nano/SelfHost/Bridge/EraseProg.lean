@@ -301,6 +301,10 @@ theorem ser_inj {x : Buf} : ∀ (n : Nat) (l l' : List Nd) (i : Nat), (serL l).l
     obtain ⟨e1, e2⟩ := List.append_inj this k1
     rw [k2 e1, e2]
 
+theorem wa_un1 {v o : Nd} (h : WA o) : WA (un1 v o) := by
+  unfold un1; split
+  · exact h.kid _ (by simp [kids])
+  · exact h
 mutual
 theorem wa_era {b : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd}, WA e → Ok b e γ c y → (∀ x ∈ γ, WA (ρ x.1)) → WA (era b e ρ)
   | .const _, _, _, _, _, h, _, _ => by simpa [era] using h
@@ -329,17 +333,13 @@ theorem wa_era {b : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat
       · rw [ite_eq_right hF] at ho ⊢
         refine wa_era bd hbd ho.2.2.2.2 fun x hx => ?_
         rcases List.mem_cons.1 hx with rfl | hx
-        · simp only [ite_true]; exact wa_era v hv ho.2.2.2.1 hs
+        · simp only [ite_true]; exact wa_un1 (wa_era v hv ho.2.2.2.1 hs)
         · split
-          · exact wa_era v hv ho.2.2.2.1 hs
+          · exact wa_un1 (wa_era v hv ho.2.2.2.1 hs)
           · exact hs x hx
   | .pair cs, _, _, _, _, h, ho, hs => by
-    simp only [Ok] at ho
-    have a := waL_era cs (fun c hc => h.kid c hc) ho.2 hs
-    by_cases h1 : cs.length = 1
-    · match cs, h1 with
-      | [x], _ => rw [era_one]; exact a _ (by simp [eraL])
-    · rw [era_pair h1]; exact .mk (by have := h.hd; simp only [Hd, eraL_length] at this ⊢; exact this) a
+    simp only [era]
+    exact .mk (by have := h.hd; simp only [Hd, eraL_length] at this ⊢; exact this) (waL_era cs (fun c hc => h.kid c hc) ho hs)
   | .call i as, _, _, _, _, h, ho, hs => by
     simp only [era]
     exact .mk (by have := h.hd; simp only [Hd, eraL_length] at this ⊢; exact this) (waL_era as (fun c hc => h.kid c hc) ho hs)

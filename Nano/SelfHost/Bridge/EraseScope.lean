@@ -1,5 +1,5 @@
-/- Nano/SelfHost/Bridge/EraseScope: **the check of the scopes (`C.w33`)**: every `free` is of a slot in scope, a new slot is not written again in its own scope, a pair of
-one is the value of a let, and a self-call hands on the fuel (`SkE`).  The walk goes through the words once and knows a scope only by numbers: of each slot it notes the
+/- Nano/SelfHost/Bridge/EraseScope: **the check of the scopes (`C.w33`)**: every `free` is of a slot in scope, a new slot is not written again in its own scope,
+and a self-call hands on the fuel (`SkE`).  The walk goes through the words once and knows a scope only by numbers: of each slot it notes the
 place a and the number k of nodes left (4 q, 4 q + 2) at its last let, and for each k the last place where k nodes were left (2 k + 1).  A let's body begins when its k
 comes again and is over when k - 1 comes. -/
 import Nano.SelfHost.Bridge.EraseWord
@@ -15,21 +15,8 @@ def SkE (b m : Nat) (S : Nat → Prop) : Nd → Prop
   | .loc _ _ => True
   | .bin _ x y => SkE b m S x ∧ SkE b m S y
   | .ite _ x y t e => SkE b m S x ∧ SkE b m S y ∧ SkE b m S t ∧ SkE b m S e
-  | .letE s w v bd => (b ≤ s → ∀ k, s ≤ k → k < s + w → ¬ S k) ∧ (∀ j, j < 2 ^ 60 → v = .prim 10 [.loc j 1] → S j) ∧ SkEV b m S w v ∧ SkE b m (fun k => S k ∨ (s ≤ k ∧ k < s + w)) bd
-  | .pair cs => cs.length ≠ 1 ∧ SkEL b m S cs
-  | .call i as => (i = m → as = [] ∨ ∃ r, as = .loc 0 1 :: r) ∧ SkEL b m S as
-  | .prim _ as => SkEL b m S as
-  | .loop z s => SkE b m S z ∧ SkE b m S s
-  | .cont e => SkE b m S e
-/-- the value of a let of w words: a pair of one is allowed -/
-def SkEV (b m : Nat) (S : Nat → Prop) (w : Nat) : Nd → Prop
-  | .pair [x] => 0 < w ∧ SkE b m S x
+  | .letE s w v bd => (b ≤ s → ∀ k, s ≤ k → k < s + w → ¬ S k) ∧ (∀ j, j < 2 ^ 60 → v = .prim 10 [.loc j 1] → S j) ∧ SkE b m S v ∧ SkE b m (fun k => S k ∨ (s ≤ k ∧ k < s + w)) bd
   | .pair cs => SkEL b m S cs
-  | .const _ => True
-  | .loc _ _ => True
-  | .bin _ x y => SkE b m S x ∧ SkE b m S y
-  | .ite _ x y t e => SkE b m S x ∧ SkE b m S y ∧ SkE b m S t ∧ SkE b m S e
-  | .letE s w v bd => (b ≤ s → ∀ k, s ≤ k → k < s + w → ¬ S k) ∧ (∀ j, j < 2 ^ 60 → v = .prim 10 [.loc j 1] → S j) ∧ SkEV b m S w v ∧ SkE b m (fun k => S k ∨ (s ≤ k ∧ k < s + w)) bd
   | .call i as => (i = m → as = [] ∨ ∃ r, as = .loc 0 1 :: r) ∧ SkEL b m S as
   | .prim _ as => SkEL b m S as
   | .loop z s => SkE b m S z ∧ SkE b m S s
@@ -38,14 +25,6 @@ def SkEL (b m : Nat) (S : Nat → Prop) : List Nd → Prop
   | [] => True
   | c :: cs => SkE b m S c ∧ SkEL b m S cs
 end
-theorem skV_np {b m : Nat} {S : Nat → Prop} {w : Nat} {v : Nd} (h : ∀ x, v ≠ .pair [x]) : SkEV b m S w v ↔ SkE b m S v := by
-  cases v with
-  | pair cs => cases cs with
-    | nil => simp [SkEV, SkE]
-    | cons a l => cases l with
-      | nil => exact absurd rfl (h a)
-      | cons c l => simp [SkEV, SkE]
-  | _ => simp only [SkEV, SkE]
 
 /-! ## the table -/
 def tA (e : Buf) (q : Nat) : Nat := (e.getD (4 * q) 0).toNat
@@ -177,7 +156,7 @@ theorem hdr2 {z : Buf} {y : Nat} {e : Nd} (h1 : SerAt z y (hdr e)) (hb : y + 3 <
 /-- a node that is no let -/
 theorem go_node {z : Buf} {b p d : Nat} {e : Nd} {t : Buf} {Z P} {y n : Nat} (hn : ∀ s w v bd, e ≠ .letE s w v bd) (h1 : SerAt z y (hdr e)) (h2 : SerAt z (y + (hdr e).length) (serL (kids e)))
     (hw : WA e) (hd : d < 2 ^ 64) (hb : y + 10 < 2 ^ 40) (hn0 : 0 < n) (hP : ∀ q a k, P q a k → k < n) (h : Go z b p d t Z P y n) :
-    (∃ t1, Go z b p d t1 Z P (y + (hdr e).length) ((kids e).length + (n - 1))) ∧ (∀ cs, e = .pair cs → cs.length ≠ 1) ∧
+    (∃ t1, Go z b p d t1 Z P (y + (hdr e).length) ((kids e).length + (n - 1))) ∧
       ∀ i as, e = .call i as → i = d → as = [] ∨ ∃ r, as = .loc 0 1 :: r := by
   obtain ⟨hI, hn40, m, h⟩ := h
   cases m with
@@ -195,9 +174,6 @@ theorem go_node {z : Buf} {b p d : Nat} {e : Nd} {t : Buf} {Z P} {y n : Nat} (hn
   have hlt : n < 4194304 := by rw [lit 4194304, u_lt (by omega) (by omega)] at hlt; exact hlt
   have c5 : ¬ bget z (u y) = 5 := by rw [g0]; cases e <;> first | exact absurd rfl (hn _ _ _ _) | exact (by simp only [hdr, List.getD_cons_zero]; decide)
   rw [ite_eq_right c5] at h
-  by_cases hp1 : (if bget z (u y) = 6 then bget z (u y + 1) else 0) = 1
-  · rw [ite_eq_left hp1] at h; exact absurd h (by decide)
-  rw [ite_eq_right hp1] at h
   by_cases hc1 : (if bget z (u y) = 8 then (if bget z (u y + 1) = u d then ((bget z (u y + 3) ^^^ 2) ||| bget z (u y + 4)) ||| (bget z (u y + 5) ^^^ 1) else 0) else 0) = 0
   rotate_left
   · rw [ite_eq_right hc1] at h; exact absurd h (by decide)
@@ -207,17 +183,13 @@ theorem go_node {z : Buf} {b p d : Nat} {e : Nd} {t : Buf} {Z P} {y n : Nat} (hn
   rw [hx.1, hx.2, e2, e3, u_add, u_add, Nat.add_comm (n - 1)] at h
   obtain ⟨v1, v2, v3, v4, v5, v6⟩ := hI.visit hlt (by omega) hP
   have hp := hdr_pos e
-  refine ⟨⟨_, ⟨v1, fun k => by have := v2 k; omega, fun q hq => ?_, fun q a c hz => by rw [v4]; exact hI.mz q a c hz, fun q a k hz => by rw [v4]; exact hI.mp q a k hz⟩, by omega, m, h⟩, ?_, ?_⟩
+  refine ⟨⟨_, ⟨v1, fun k => by have := v2 k; omega, fun q hq => ?_, fun q a c hz => by rw [v4]; exact hI.mz q a c hz, fun q a k hz => by rw [v4]; exact hI.mp q a k hz⟩, by omega, m, h⟩, ?_⟩
   · obtain ⟨a1, a2, a3, a4⟩ := v6 q hq
     refine ⟨by omega, a2, a3, ?_⟩
     rcases a4 with a4 | a4 | a4
     · exact .inl a4
     · exact .inr (.inl a4)
     · exact .inr (.inr (.inr a4))
-  · rintro cs rfl hl
-    apply hp1
-    rw [ite_eq_left (show bget z (u y) = 6 from g0), g1 (by simp [hdr])]
-    show u cs.length = 1; rw [hl]; rfl
   · rintro i as rfl hi
     subst hi
     cases as with
@@ -243,27 +215,6 @@ theorem go_node {z : Buf} {b p d : Nat} {e : Nd} {t : Buf} {Z P} {y n : Nat} (hn
         rw [(u_inj ha.1 (by omega)).1 h2', (u_inj ha.2 (by omega)).1 h3]
       | _ => simp only [hdr, List.getD_cons_zero] at h1'; exact absurd h1' (by decide)
 
-/-- the header of a pair of one -/
-theorem ser_one (v : Nd) (hv : Hd v) : ∃ a c r, v.ser = a :: c :: r ∧ ((a ^^^ 6 ||| c ^^^ 1) = 0 ↔ ∃ x, v = .pair [x]) := by
-  have no : ∀ (a c : UInt64), (a ^^^ 6) ≠ 0 → ¬ (a ^^^ 6 ||| c ^^^ 1) = 0 := fun a c h e => h (UInt64.or_eq_zero_iff.1 e).1
-  obtain ⟨a, c, r, h, -⟩ := ser_two v hv
-  refine ⟨a, c, r, h, ?_⟩
-  cases v with
-  | pair cs =>
-    simp only [Nd.ser, List.cons.injEq] at h
-    obtain ⟨rfl, rfl, -⟩ := h
-    constructor
-    · intro e
-      have e : cs.length.toUInt64 = 1 := UInt64.xor_eq_zero_iff.1 (UInt64.or_eq_zero_iff.1 e).2
-      have := (u_inj (Nat.lt_trans hv (by decide)) (by omega)).1 (show u cs.length = u 1 from e)
-      match cs, this with
-      | [x], _ => exact ⟨x, rfl⟩
-    · rintro ⟨x, e⟩; cases e; show ((6 : UInt64) ^^^ 6 ||| (1 : UInt64) ^^^ 1) = 0; decide
-  | _ =>
-    simp only [Nd.ser, List.cons.injEq, List.cons_append] at h
-    obtain ⟨rfl, -⟩ := h
-    exact ⟨fun e => absurd e (no _ _ (by decide)), fun ⟨x, e⟩ => by cases e⟩
-
 /-- the slots [s, s + w) of a let that is not over yet -/
 def Pl (P : Nat → Nat → Nat → Prop) (s w y n : Nat) (q a k : Nat) : Prop := P q a k ∨ (s ≤ q ∧ q < s + w ∧ a = y ∧ k = n)
 /-- its slots are in scope -/
@@ -278,8 +229,7 @@ theorem inS_zl {p : Nat} {Z : Nat → Option (Nat × Nat)} {s w y n : Nat} : InS
 theorem go_let {z : Buf} {b p d : Nat} {s w : Nat} {v bd : Nd} {t : Buf} {Z P} {y n : Nat} (h1 : SerAt z y (Nd.letE s w v bd).ser)
     (hw : WA (.letE s w v bd)) (hp : p ≤ b) (hb0 : b < 2 ^ 64) (hy : 0 < y) (hb : y + 10 < 2 ^ 40) (hn0 : 0 < n) (hP : ∀ q a k, P q a k → k < n) (h : Go z b p d t Z P y n) :
     (b ≤ s → ∀ k, s ≤ k → k < s + w → ¬ InS p Z k) ∧ (∀ j, j < 2 ^ 60 → v = .prim 10 [.loc j 1] → InS p Z j) ∧ (∀ q a c, Z q = some (a, c) → a < y) ∧
-      ∃ t1, (∀ x, v = .pair [x] → 0 < w ∧ Go z b p d t1 Z (Pl P s w y n) (y + 5) (n + 1)) ∧
-        ((∀ x, v ≠ .pair [x]) → Go z b p d t1 Z (Pl P s w y n) (y + 3) (n + 1)) := by
+      ∃ t1, Go z b p d t1 Z (Pl P s w y n) (y + 3) (n + 1) := by
   obtain ⟨hI, hn40, m, h⟩ := h
   cases m with
   | zero => simp [w33] at h
@@ -303,8 +253,6 @@ theorem go_let {z : Buf} {b p d : Nat} {s w : Nat} {v bd : Nd} {t : Buf} {Z P} {
   have hlt : n < 4194304 := by rw [lit 4194304, u_lt (by omega) (by omega)] at hlt; exact hlt
   have e2 : 2 * u n + 1 = u (2 * n + 1) := by rw [lit 2, u_mul, lit 1, u_add]
   have a3 : u y + 3 = u (y + 3) := by rw [lit 3, u_add]
-  have a4 : u y + 4 = u (y + 3 + 1) := by rw [lit 4, u_add]
-  have a5 : u y + 5 = u (y + 5) := by rw [lit 5, u_add]
   have a6 : u y + 6 = u (y + 3 + 3) := by rw [lit 6, u_add]
   have an : u n + 1 = u (n + 1) := by rw [lit 1, u_add]
   rw [e2, g1, g2] at h
@@ -360,26 +308,13 @@ theorem go_let {z : Buf} {b p d : Nat} {s w : Nat} {v bd : Nd} {t : Buf} {Z P} {
       rw [a6]; exact sa_get (l := Nd.ser (.prim 10 [.loc j 1])) h3 (by simp [Nd.ser, serL]) (by omega)
     rw [e6] at hf
     exact w34_in (P := P) (by omega) (by omega) v1 v6 hf
-  · obtain ⟨a, c, l, hl, hiff⟩ := ser_one v hv.hd
-    have h30 : bget z (u y + 3) = a := by rw [a3]; have := sa_get (l := v.ser) (j := 0) h3 (by rw [hl]; simp) (by omega); rw [hl] at this; exact this
-    have h31 : bget z (u y + 4) = c := by rw [a4]; have := sa_get (l := v.ser) (j := 1) h3 (by rw [hl]; simp) (by omega); rw [hl] at this; exact this
-    rw [h30, h31, a3, a5, an] at h
-    constructor
-    · intro x hx
-      rw [ite_eq_left (hiff.2 ⟨x, hx⟩)] at h
-      by_cases h0 : u w = 0
-      · rw [ite_eq_left h0] at h; exact absurd h (by decide)
-      rw [ite_eq_right h0] at h
-      exact ⟨Nat.pos_of_ne_zero fun e => h0 (by rw [e]; rfl), hI1 _ (by omega), by omega, m, h⟩
-    · intro hx
-      rw [ite_eq_right (fun e => by obtain ⟨x, e⟩ := hiff.1 e; exact hx x e)] at h
-      exact ⟨hI1 _ (by omega), by omega, m, h⟩
+  · rw [a3, an] at h
+    exact ⟨hI1 _ (by omega), by omega, m, h⟩
 
-theorem sk_kids {b d : Nat} {S : Nat → Prop} {e : Nd} (hn : ∀ s w v bd, e ≠ .letE s w v bd) (hp : ∀ cs, e = .pair cs → cs.length ≠ 1)
+theorem sk_kids {b d : Nat} {S : Nat → Prop} {e : Nd} (hn : ∀ s w v bd, e ≠ .letE s w v bd) 
     (hc : ∀ i as, e = .call i as → i = d → as = [] ∨ ∃ r, as = .loc 0 1 :: r) (h : SkEL b d S (kids e)) : SkE b d S e := by
   cases e with
   | letE => exact absurd rfl (hn _ _ _ _)
-  | pair cs => exact ⟨hp cs rfl, h⟩
   | call i as => exact ⟨hc i as rfl, h⟩
   | _ => simp only [kids, SkEL, and_true] at h; simp only [SkE]; try exact h
 
@@ -410,27 +345,16 @@ theorem sk_run {z : Buf} {b p d : Nat} (hp : p ≤ b) (hb0 : b < 2 ^ 64) (hd : d
         have : SerAt z (y + 3) (v.ser ++ bd.ser) := by simpa [kids, hdr, serL] using hk.2
         exact this.app
       have pv := ser_len_kids v; have pb := ser_len_kids bd
-      obtain ⟨c1, c2, c3, t1, g1, g2⟩ := go_let hs.1 hwe hp hb0 hy (by omega) hn0 hP' hg
+      obtain ⟨c1, c2, c3, t1, g1⟩ := go_let hs.1 hwe hp hb0 hy (by omega) hn0 hP' hg
       have hPl : ∀ q a k, Pl P s w y ((Nd.letE s w v bd :: l).length + r) q a k → k ≤ (Nd.letE s w v bd :: l).length + r := fun q a k h => by
         rcases h with h | h
         · exact Nat.le_of_lt (hP' q a k h)
         · omega
       generalize hnn : (Nd.letE s w v bd :: l).length + r = n at *
-      have val : SkEV b d (InS p Z) w v ∧ ∃ t2, Go z b p d t2 Z (Pl P s w y n) (y + 3 + v.ser.length) n := by
-        by_cases h1 : ∃ x, v = .pair [x]
-        · obtain ⟨x, rfl⟩ := h1
-          have lx : (Nd.pair [x]).ser.length = 2 + x.ser.length := by simp [Nd.ser, serL]; omega
-          have sx : SerAt z (y + 5) (serL [x]) := by
-            have : SerAt z (y + 3) ([6, 1] ++ (serL [x])) := by simpa [Nd.ser, serL] using hv3.1
-            exact this.app.2
-          have a := sk_run hp hb0 hd N [x] (r := n) (by simp [serL]; omega) sx (fun c hc => hv.kid c (by simpa [kids] using hc)) (by omega) (by simp [serL]; omega) hPl
-            (by rw [show [x].length + n = n + 1 by simp; omega]; exact (g1 x rfl).2)
-          refine ⟨⟨(g1 x rfl).1, a.1.1⟩, ?_⟩
-          have := a.2; rw [show y + 5 + (serL [x]).length = y + 3 + (Nd.pair [x]).ser.length by simp [serL]; omega] at this; exact this
-        · have h1 : ∀ x, v ≠ .pair [x] := fun x e => h1 ⟨x, e⟩
-          have a := sk_run hp hb0 hd N [v] (r := n) (by simp [serL]; omega) (by simpa [serL] using hv3.1) (by simpa using hv) (by omega) (by simp [serL]; omega) hPl
-            (by rw [show [v].length + n = n + 1 by simp; omega]; exact g2 h1)
-          exact ⟨(skV_np h1).2 a.1.1, by have := a.2; simpa [serL] using this⟩
+      have val : SkE b d (InS p Z) v ∧ ∃ t2, Go z b p d t2 Z (Pl P s w y n) (y + 3 + v.ser.length) n := by
+        have a := sk_run hp hb0 hd N [v] (r := n) (by simp [serL]; omega) (by simpa [serL] using hv3.1) (by simpa using hv) (by omega) (by simp [serL]; omega) hPl
+          (by rw [show [v].length + n = n + 1 by simp; omega]; exact g1)
+        exact ⟨a.1.1, by have := a.2; simpa [serL] using this⟩
       obtain ⟨hskv, t2, hI, hn40, m, hm⟩ := val
       have big : ∀ q, s ≤ q → q < s + w → y ≤ tA t2 q := fun q h1 h2 => hI.mp q y n (.inr ⟨h1, h2, rfl, rfl⟩)
       have g3 : Go z b p d t2 (Zl Z s w y n) P (y + 3 + v.ser.length) n := by
@@ -478,13 +402,13 @@ theorem sk_run {z : Buf} {b p d : Nat} (hp : p ≤ b) (hb0 : b < 2 ^ 64) (hd : d
       refine ⟨⟨⟨c1, c2, hskv, ?_⟩, r1⟩, r2⟩
       have := hskb.1; rw [inS_zl] at this; exact this
     · have hn : ∀ s w v bd, e ≠ .letE s w v bd := fun s w v bd h => hlet ⟨s, w, v, bd, h⟩
-      obtain ⟨⟨t1, g⟩, k1, k2⟩ := go_node hn hk.1 hk.2 hwe hd (by omega) hn0 hP' hg
+      obtain ⟨⟨t1, g⟩, k2⟩ := go_node hn hk.1 hk.2 hwe hd (by omega) hn0 hP' hg
       rw [hn1] at g
       obtain ⟨a1, t2, g2⟩ := sk_run hp hb0 hd N (kids e) (r := l.length + r) (by omega) hk.2 (fun c hc => hwe.kid c hc) (by omega) (by omega)
         (fun q a k h => by have := hP q a k h; omega) g
       rw [Nat.add_assoc, ← te] at g2
       obtain ⟨r1, r2⟩ := rest g2
-      exact ⟨⟨sk_kids hn k1 k2 a1, r1⟩, r2⟩
+      exact ⟨⟨sk_kids hn k2 a1, r1⟩, r2⟩
 
 /-- **the check of the scopes** -/
 theorem w33_ok {z : Buf} {b p d y : Nat} {e : Nd} (hp : p ≤ b) (hb0 : b < 2 ^ 64) (hd : d < 2 ^ 64) (h1 : SerAt z y e.ser) (hw : WA e) (hy : 0 < y) (hb : y + e.ser.length + 10 < 2 ^ 40)

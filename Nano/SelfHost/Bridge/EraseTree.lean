@@ -10,16 +10,29 @@ def isF : Nd → Bool
   | .prim p _ => p == 10
   | _ => false
 
+/-- the ownership stage names a CONTINUE's next state, and a value that is itself a pair of one, as a pair of one: `v`, the value, with the erased form `o`, stands for the field -/
+def un1 : Nd → Nd → Nd
+  | .pair [_], .pair [o] => o
+  | _, o => o
+theorem un1_np {v o : Nd} (h : ∀ x, v ≠ .pair [x]) : un1 v o = o := by
+  unfold un1; split
+  · rename_i x _; exact absurd rfl (h x)
+  · rfl
+theorem one_or (v : Nd) : (∃ x, v = .pair [x]) ∨ ∀ x, v ≠ .pair [x] := by
+  by_cases h : ∃ x, v = .pair [x]
+  · exact .inl h
+  · exact .inr fun x e => h ⟨x, e⟩
+
 mutual
-/-- the node without its names (slots from `b` on; `ρ` = what they stand for), its frees and its pairs of one -/
+/-- the node without its names (slots from `b` on; `ρ` = what they stand for) and its frees -/
 def era (b : Nat) : Nd → (Nat → Nd) → Nd
   | .const v, _ => .const v
   | .loc s w, ρ => if s < b then .loc s w else ρ s
   | .bin op x y, ρ => .bin op (era b x ρ) (era b y ρ)
   | .ite c x y t e, ρ => .ite c (era b x ρ) (era b y ρ) (era b t ρ) (era b e ρ)
   | .letE s w v bd, ρ =>
-    if s < b then .letE s w (era b v ρ) (era b bd ρ) else if isF v then era b bd ρ else era b bd fun k => if k = s then era b v ρ else ρ k
-  | .pair cs, ρ => match eraL b cs ρ with | [o] => o | l => .pair l
+    if s < b then .letE s w (era b v ρ) (era b bd ρ) else if isF v then era b bd ρ else era b bd fun k => if k = s then un1 v (era b v ρ) else ρ k
+  | .pair cs, ρ => .pair (eraL b cs ρ)
   | .call i as, ρ => .call i (eraL b as ρ)
   | .prim p as, ρ => .prim p (eraL b as ρ)
   | .loop z s, ρ => .loop (era b z ρ) (era b s ρ)
@@ -66,7 +79,7 @@ def Ok (b : Nat) : Nd → Sc → Bool → Nat → Prop
     else Dj γ s w ∧ if isF v then w = 1 ∧ (∃ q, v = .prim 10 [.loc q 1]) ∧ Ok b bd γ c (y + 3 + v.ser.length)
     else 0 < w ∧ fst s b bd (y + 3 + v.ser.length) ≠ 0 ∧ Ok b v γ false (y + 3) ∧
       Ok b bd ((s, w, fst s b bd (y + 3 + v.ser.length)) :: γ) c (y + 3 + v.ser.length)
-  | .pair cs, γ, c, y => (cs.length = 1 → c = false) ∧ OkEL b cs γ c (y + 2)
+  | .pair cs, γ, c, y => OkEL b cs γ c (y + 2)
   | .call _ as, γ, c, y => OkEL b as γ c (y + 3)
   | .prim _ as, γ, c, y => OkEL b as γ c (y + 2)
   | .loop z s, γ, c, y => Ok b z γ c (y + 1) ∧ Ok b s γ c (y + 1 + z.ser.length)
@@ -119,12 +132,22 @@ def RgB (D : List Sig) (I : List Bool) (b n : Nat) : Nd → Prop
 theorem rgB_of {D : List Sig} {I : List Bool} {b n : Nat} {e : Nd} (h : Rg D I b n e) : RgB D I b n e := by
   cases e <;> first | exact h | exact h.elim
 
+mutual
 /-- no CONTINUE at an end of the node -/
 def NC : Nd → Prop
   | .ite _ _ _ t e => NC t ∧ NC e
   | .letE _ _ _ bd => NC bd
+  | .pair cs => NCL cs
   | .cont _ => False
   | _ => True
+def NCL : List Nd → Prop
+  | [] => True
+  | c :: cs => NC c ∧ NCL cs
+end
+theorem nc_un1 {v o : Nd} (h : NC o) : NC (un1 v o) := by
+  unfold un1; split
+  · simp only [NC, NCL] at h; exact h.1
+  · exact h
 
 theorem nc_ty {D : List Sig} : ∀ {Γ S o ks}, TyN D Γ S o ks → NC o → TyN D Γ none o ks
   | _, _, _, _, .const, _ => .const
@@ -159,15 +182,14 @@ theorem arL_ty {D : List Sig} {I : List Bool} (hI : IdOK D I) : ∀ {Γ l ks}, T
   | _, _, _, .cons h1 h2 _ => by simp only [arL, List.length_append, ar_ty hI h1, arL_ty hI h2]
 end
 
+theorem ar_un1 {D : List Sig} {I : List Bool} (v : Nd) {o : Nd} : ar D I (un1 v o) = ar D I o := by
+  unfold un1; split
+  · simp only [ar, arL, Nat.add_zero]
+  · rfl
 theorem eraL_length {b : Nat} {ρ : Nat → Nd} : ∀ l : List Nd, (eraL b l ρ).length = l.length
   | [] => rfl
   | _ :: l => by simp only [eraL, List.length_cons, eraL_length l]
-theorem era_pair {b : Nat} {ρ : Nat → Nd} {cs : List Nd} (h : cs.length ≠ 1) : era b (.pair cs) ρ = .pair (eraL b cs ρ) := by
-  simp only [era]
-  split
-  · rename_i e; have := eraL_length (b := b) (ρ := ρ) cs; rw [e] at this; simp at this; omega
-  · rfl
-theorem era_one {b : Nat} {ρ : Nat → Nd} {x : Nd} : era b (.pair [x]) ρ = era b x ρ := by simp only [era, eraL]
+theorem era_un1 {b : Nat} {ρ : Nat → Nd} {x : Nd} : un1 (.pair [x]) (era b (.pair [x]) ρ) = era b x ρ := by simp only [era, eraL, un1]
 
 /-- the names in scope stand for values without CONTINUE, of the arity that the name says -/
 def Sco (D : List Sig) (I : List Bool) (b : Nat) (γ : Sc) (ρ : Nat → Nd) : Prop := ∀ x ∈ γ, b ≤ x.1 ∧ 0 < x.2.1 ∧ NC (ρ x.1) ∧ ar D I (ρ x.1) = x.2.1
@@ -205,16 +227,10 @@ theorem nc_era {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (e : Nd) {γ : S
       · rename_i hf; rw [ite_eq_right hf] at h
         have r1 := (r.1 (by omega)).2; rw [ite_eq_right hf] at r1
         have a := nc_era v h.2.2.1 r.2.1 hs
-        exact nc_era bd h.2.2.2 r.2.2 (hs.up (by omega) h.1 hd a.1 (a.2.trans r1))
+        exact nc_era bd h.2.2.2 r.2.2 (hs.up (by omega) h.1 hd (nc_un1 a.1) ((ar_un1 v).trans (a.2.trans r1)))
   | .pair cs, _, _, _, h, r, hs => by
     simp only [Ok] at h; simp only [Rg] at r
-    have a := ncL_era cs h.2 r hs
-    by_cases hl : cs.length = 1
-    · match cs, hl with
-      | [x], _ =>
-        rw [era_one]; have := a.2 x (by simp)
-        simp only [eraL, arL, Nat.add_zero] at a; simp only [ar, arL, Nat.add_zero]; exact ⟨this, a.1⟩
-    · rw [era_pair hl]; exact ⟨trivial, a.1⟩
+    have a := ncL_era cs h r hs; exact ⟨a.2, by simp only [era, ar]; exact a.1⟩
   | .call i as, _, _, _, h, r, hs => by
     simp only [Ok] at h; simp only [Rg] at r
     exact ⟨trivial, by simp only [era, ar, eraL_length, (ncL_era as h r hs).1]⟩
@@ -222,15 +238,12 @@ theorem nc_era {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (e : Nd) {γ : S
   | .loop .., _, _, _, _, r, _ => r.elim
   | .cont _, _, _, _, h, _, _ => by simp only [Ok] at h; exact absurd h.1 (by decide)
 theorem ncL_era {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (l : List Nd) {γ : Sc} {y : Nat} {ρ : Nat → Nd}, OkEL b l γ false y → RgL D I b n l → Sco D I b γ ρ →
-    arL D I (eraL b l ρ) = arL D I l ∧ ∀ x ∈ l, NC (era b x ρ)
-  | [], _, _, _, _, _, _ => ⟨rfl, fun _ h => by cases h⟩
+    arL D I (eraL b l ρ) = arL D I l ∧ NCL (eraL b l ρ)
+  | [], _, _, _, _, _, _ => ⟨rfl, trivial⟩
   | x :: l, _, _, _, h, r, hs => by
     simp only [OkEL] at h; simp only [RgL] at r
     have a := nc_era x h.1 r.1 hs; have c := ncL_era l h.2 r.2 hs
-    refine ⟨by simp only [eraL, arL, a.2, c.1], fun z hz => ?_⟩
-    rcases List.mem_cons.1 hz with rfl | hz
-    · exact a.1
-    · exact c.2 z hz
+    exact ⟨by simp only [eraL, arL, a.2, c.1], a.1, c.2⟩
 end
 
 /-! ## the place that `fst` finds makes the value one that is computed in any case -/
@@ -282,7 +295,7 @@ theorem fst_dem {D : List Sig} {b : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
       · have a := fst_dem z h.2 t2 hm hw hb hf; exact ⟨.binR a.1, a.2⟩
       · have a := fst_dem x h.1 t1 hm hw hb hf; exact ⟨.binL a.1, a.2⟩
   | .ite .., _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hf => (hf rfl).elim
-  | .letE s w0 v bd, γ, c, y, y', r, w, u, ρ, _, _, _, h, ht, hm, hw, hb, hf => by
+  | .letE s w0 v bd, γ, c, y, y', r, w, u, ρ, Γ, _, _, h, ht, hm, hw, hb, hf => by
     simp only [Ok] at h; simp only [era] at ht ⊢; simp only [fst] at hf
     by_cases hs : s < b
     · rw [ite_eq_left hs] at hf; exact (hf rfl).elim
@@ -298,21 +311,29 @@ theorem fst_dem {D : List Sig} {b : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
         · have a := fst_dem bd h.2.2.2 ht (List.mem_cons_self ..) h.1 (by omega) h.2.1
           simp only [ite_true] at a
           obtain ⟨a1, S', ks', a2⟩ := a
-          have c := fst_dem v h.2.2.1 a2 hm hw hb hf
+          have c : Dem (ρ r) (un1 v (era b v ρ)) ∧ ∃ S' ks', TyN D Γ S' (ρ r) ks' := by
+            match v, h.2.2.1, a2, hf with
+            | .pair [x], h, a2, hf =>
+              rw [era_un1] at a2 ⊢; simp only [Ok, OkEL] at h; simp only [fst, fstL] at hf
+              split at hf
+              · exact absurd rfl hf
+              · exact fst_dem x h.1 a2 hm hw hb hf
+            | .pair [], h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .pair (_ :: _ :: _), h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .const _, h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .loc _ _, h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .bin .., h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .ite .., h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .letE .., h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .call .., h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .prim .., h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .loop .., h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
+            | .cont _, h, a2, hf => exact fst_dem _ h a2 hm hw hb hf
           exact ⟨dem_trans c.1 a1, c.2⟩
   | .pair cs, _, _, _, _, _, _, _, ρ, _, _, _, h, ht, hm, hw, hb, hf => by
-    simp only [Ok] at h; simp only [fst] at hf
-    by_cases hl : cs.length = 1
-    · match cs, hl with
-      | [x], _ =>
-        rw [era_one] at ht ⊢; simp only [OkEL] at h; simp only [fstL] at hf
-        split at hf
-        · exact (hf rfl).elim
-        · exact fst_dem x h.2.1 ht hm hw hb hf
-    · rw [era_pair hl] at ht ⊢
-      cases ht with
-      | pair t =>
-        obtain ⟨o, h1, h2, h3⟩ := fstL_dem cs h.2 t hm hw hb hf; exact ⟨.pair h1 h2, h3⟩
+    simp only [Ok] at h; simp only [fst] at hf; simp only [era] at ht ⊢
+    cases ht with
+    | pair t => obtain ⟨o, h1, h2, h3⟩ := fstL_dem cs h t hm hw hb hf; exact ⟨.pair h1 h2, h3⟩
   | .call _ as, _, _, _, _, _, _, _, _, _, _, _, h, ht, hm, hw, hb, hf => by
     simp only [Ok] at h; simp only [fst] at hf; simp only [era] at ht ⊢
     cases ht with
@@ -403,27 +424,35 @@ theorem ok_er {D : List Sig} {I : List Bool} {b n : Nat} (hI : IdOK D I) : ∀ (
         simp only [ite_true] at a
         obtain ⟨a1, S', ks', a2⟩ := a
         have nc := nc_era v h3 r.2.1 hs
-        have a3 := nc_ty a2 nc.1
-        have hw := nc.2.trans r1.2
-        have b1 := ok_er hI bd h4 r.2.2 ht hl (hs.up (by omega) h1 hd nc.1 hw) fun x hx k hr => by
+        have a3 := nc_ty a2 (nc_un1 nc.1)
+        have hw := (ar_un1 v).trans (nc.2.trans r1.2)
+        have b1 := ok_er hI bd h4 r.2.2 ht hl (hs.up (by omega) h1 hd (nc_un1 nc.1) hw) fun x hx k hr => by
           rcases List.mem_cons.1 hx with rfl | hx
           · simp only [ite_true] at hr; exact rd_known a2.g.1 k hr
           · have := hd x hx; have hp := (hs x hx).2.1
             rw [ite_eq_right (by omega)] at hr; exact hk x hx k hr
         rw [nms_up h1 hd fun x hx => (hs x hx).2.1] at b1
-        exact .name (by omega) r1.1 hd' (ok_er hI v h3 r.2.1 a3 hl hs hk) ⟨Γ, ks', a3, by rw [← ar_ty hI a3]; exact hw⟩ a1 b1
+        have ev : Er (GTy D) b n (nms γ ρ) v (un1 v (era b v ρ)) := by
+          match v, h3, r.2.1, a3 with
+          | .pair [x], h, r, a3 =>
+            rw [era_un1] at a3 ⊢; simp only [Ok, OkEL] at h; simp only [Rg, RgL] at r
+            exact .one (ok_er hI x h.1 r.1 a3 hl hs hk) ⟨_, _, a3, rfl⟩
+          | .pair [], h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .pair (_ :: _ :: _), h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .const _, h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .loc _ _, h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .bin .., h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .ite .., h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .letE .., h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .call .., h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .prim .., h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .loop .., h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+          | .cont _, h, r, a3 => exact ok_er hI _ h r a3 hl hs hk
+        exact .name (by omega) r1.1 hd' ev ⟨Γ, ks', a3, by rw [← ar_ty hI a3]; exact hw⟩ a1 b1
   | .pair cs, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
-    simp only [Ok] at h; simp only [Rg] at r
-    by_cases h1 : cs.length = 1
-    · match cs, h1 with
-      | [x], _ =>
-        have hc := h.1 rfl; subst hc
-        rw [era_one] at ht ⊢; simp only [OkEL] at h; simp only [RgL] at r
-        have nc := nc_era x h.2.1 r.1 hs
-        exact .one (ok_er hI x h.2.1 r.1 ht hl hs hk) ⟨_, _, nc_ty ht nc.1, rfl⟩
-    · rw [era_pair h1] at ht ⊢
-      cases ht with
-      | pair t => exact .pair (okL_er hI cs h.2 r t hl hs hk)
+    simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
+    cases ht with
+    | pair t => exact .pair (okL_er hI cs h r t hl hs hk)
   | .call _ as, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
@@ -457,7 +486,7 @@ theorem era_nl {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (e : Nd) {γ : S
     · exact hs _ (h (by omega)) z s' hq
   | .bin .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
   | .ite .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
-  | .letE s w v bd, _, _, _, _, h, r, hs, z, s', hq => by
+  | .letE s w v bd, _, _, _, ρ, h, r, hs, z, s', hq => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at hq
     by_cases hb : s < b
     · rw [ite_eq_left hb] at hq; cases hq
@@ -465,17 +494,28 @@ theorem era_nl {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (e : Nd) {γ : S
       by_cases hF : isF v = true
       · rw [ite_eq_left hF] at hq h; exact era_nl bd h.2.2.2 r.2.2 hs z s' hq
       · rw [ite_eq_right hF] at hq h
+        have ev : ∀ z s, un1 v (era b v ρ) ≠ .loop z s := by
+          match v, h.2.2.2.1, r.2.1 with
+          | .pair [x], h, r =>
+            rw [era_un1]; simp only [Ok, OkEL] at h; simp only [Rg, RgL] at r; exact era_nl x h.1 r.1 hs
+          | .pair [], h, r => exact era_nl _ h r hs
+          | .pair (_ :: _ :: _), h, r => exact era_nl _ h r hs
+          | .const _, h, r => exact era_nl _ h r hs
+          | .loc _ _, h, r => exact era_nl _ h r hs
+          | .bin .., h, r => exact era_nl _ h r hs
+          | .ite .., h, r => exact era_nl _ h r hs
+          | .letE .., h, r => exact era_nl _ h r hs
+          | .call .., h, r => exact era_nl _ h r hs
+          | .prim .., h, r => exact era_nl _ h r hs
+          | .loop .., h, r => exact era_nl _ h r hs
+          | .cont _, h, r => exact era_nl _ h r hs
         refine era_nl bd h.2.2.2.2 r.2.2 (fun x hx => ?_) z s' hq
         rcases List.mem_cons.1 hx with rfl | hx
-        · simp only [ite_true]; exact era_nl v h.2.2.2.1 r.2.1 hs
+        · simp only [ite_true]; exact ev
         · split
-          · exact era_nl v h.2.2.2.1 r.2.1 hs
+          · exact ev
           · exact hs x hx
-  | .pair cs, _, _, _, _, h, r, hs, z, s', hq => by
-    by_cases h1 : cs.length = 1
-    · match cs, h1 with
-      | [x], _ => rw [era_one] at hq; simp only [Ok, OkEL] at h; simp only [Rg, RgL] at r; exact era_nl x h.2.1 r.1 hs z s' hq
-    · rw [era_pair h1] at hq; cases hq
+  | .pair .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
   | .call .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
   | .prim .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
   | .loop .., _, _, _, _, _, r, _, _, _, _ => r.elim

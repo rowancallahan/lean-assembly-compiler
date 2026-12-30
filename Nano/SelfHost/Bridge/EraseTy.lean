@@ -202,18 +202,18 @@ theorem wk_ty {D : List Sig} {I : List Bool} {b n m : Nat} (hI : IdOK D I) (hbn 
     simp only [Ok] at h; simp only [Rg] at r; simp only [SkE] at k; simp only [era] at ht ⊢
     obtain ⟨k1, k2, k3, k4⟩ := k
     have hln := hr.ln; have hl := hr.l
-    have val : ∀ {c y vs}, Ok b v γ c y → TyN D Γ none (era b v ρ) vs → vs.length = w → WkG D Γn none v vs ∧ SO b m (era b v ρ) v := fun h t hw => by
+    have val : ∀ {c y vs}, Ok b v γ c y → TyN D Γ none (un1 v (era b v ρ)) vs → vs.length = w → 0 < w → WkG D Γn none v vs ∧ SO b m (un1 v (era b v ρ)) v := fun h t hw h0 => by
       match v, h, r.2.1, k3, t with
       | .pair [x], h, r2, k3, t =>
-        rw [era_one] at t ⊢; simp only [Ok, OkEL] at h; simp only [Rg, RgL] at r2; simp only [SkEV] at k3
-        have a := wk_ty hI hbn hn x h.2.1 r2.1 k3.2 t hr hs
+        rw [era_un1] at t ⊢; simp only [Ok, OkEL] at h; simp only [Rg, RgL] at r2; simp only [SkE, SkEL] at k3
+        have a := wk_ty hI hbn hn x h.1 r2.1 k3.1 t hr hs
         refine ⟨.pair ?_, ?_, ?_⟩
         · have := TyGL.cons a.1 .nil (fun e => by rw [e] at hw; simp at hw; omega); rwa [List.append_nil] at this
         · simp only [selfOkS, selfOkSL, Bool.and_true]; exact a.2.1
         · simp only [callsLt, callsLtL, Bool.and_true]; exact a.2.2
-      | .pair [], h, r2, k3, t => exact wk_ty hI hbn hn (.pair []) h r2 ⟨by simp, trivial⟩ t hr hs
-      | .pair (a :: c :: l), h, r2, k3, t => exact wk_ty hI hbn hn (.pair (a :: c :: l)) h r2 ⟨by simp, k3⟩ t hr hs
-      | .const x, h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
+      | .pair [], h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
+      | .pair (_ :: _ :: _), h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
+      | .const _, h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
       | .loc _ _, h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
       | .bin .., h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
       | .ite .., h, r2, k3, t => exact wk_ty hI hbn hn _ h r2 k3 t hr hs
@@ -226,7 +226,7 @@ theorem wk_ty {D : List Sig} {I : List Bool} {b n m : Nat} (hI : IdOK D I) (hbn 
     · rw [ite_eq_left hb] at h ht ⊢
       cases ht with
       | letE t1 t2 t3 t4 t5 =>
-        have a := val h.1 t1 t2
+        have a := wk_ty hI hbn hn v h.1 r.2.1 k3 t1 hr hs
         have c := wk_ty hI hbn hn bd h.2 r.2.2 k4 t5 (hr.oldLet hbn t2 t3 t4) hs
         refine ⟨.letE (.val a.1) t2 (by omega) (fun k h1 h2 => by rw [hr.old k (by omega)]; exact t4 k h1 h2) c.1, ?_, ?_⟩ <;> simp only [selfOkS, callsLt, Bool.and_eq_true]
         · exact fun h0 h => ⟨⟨h.1.1, a.2.1 h0 h.1.2⟩, c.2.1 h0 h.2⟩
@@ -252,20 +252,19 @@ theorem wk_ty {D : List Sig} {I : List Bool} {b n m : Nat} (hI : IdOK D I) (hbn 
         simp only [ite_true] at a
         obtain ⟨a1, S', ks', a2⟩ := a
         have nc := nc_era v h3 r.2.1 hs
-        have a3 := nc_ty a2 nc.1
-        have hw := nc.2.trans r1.2
+        have a3 := nc_ty a2 (nc_un1 nc.1)
+        have hw := (ar_un1 v).trans (nc.2.trans r1.2)
         have hw' : ks'.length = w := by rw [← ar_ty hI a3]; exact hw
-        have a := val h3 a3 hw'
-        have c := wk_ty hI hbn hn bd h4 r.2.2 k4 ht (hr.name hw' h1 (by omega) r1.1 hd (fun x hx => (hs x hx).2.1) a3) (hs.up (by omega) h1 hd nc.1 hw)
+        have a := val h3 a3 hw' h1
+        have c := wk_ty hI hbn hn bd h4 r.2.2 k4 ht (hr.name hw' h1 (by omega) r1.1 hd (fun x hx => (hs x hx).2.1) a3) (hs.up (by omega) h1 hd (nc_un1 nc.1) hw)
         have d := dem_self (k := m) a1
         refine ⟨.letE (.val a.1) hw' (by omega) new c.1, ?_, ?_⟩ <;> simp only [selfOkS, callsLt, Bool.and_eq_true, decide_eq_true_eq]
         · exact fun h0 h => ⟨⟨by omega, a.2.1 h0 (d.1 h)⟩, c.2.1 h0 h⟩
         · exact fun h => ⟨a.2.2 (d.2 h), c.2.2 h⟩
   | .pair cs, _, _, _, _, _, _, _, _, _, h, r, k, ht, hr, hs => by
-    simp only [Ok] at h; simp only [Rg] at r; simp only [SkE] at k
-    rw [era_pair k.1] at ht ⊢
+    simp only [Ok] at h; simp only [Rg] at r; simp only [SkE] at k; simp only [era] at ht ⊢
     cases ht with
-    | pair t => have a := wkL_ty hI hbn hn cs h.2 r k.2 t hr hs; exact ⟨.pair a.1, a.2⟩
+    | pair t => have a := wkL_ty hI hbn hn cs h r k t hr hs; exact ⟨.pair a.1, a.2⟩
   | .call i as, _, _, _, _, _, _, _, _, _, h, r, k, ht, hr, hs => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [SkE] at k; simp only [era] at ht ⊢
     cases ht with
