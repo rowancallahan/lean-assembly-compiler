@@ -303,11 +303,17 @@ theorem X392 : F [] 241 PC.d241 [.w 0] = .ok [.w 0] := by
   have e : C.t392 0 = 0 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28n (ms : List Fn) (G392 : Fn) (h392 : ms[241]? = some G392) (e392 : G392 [.w 0] = .ok [.w 0]) :
+/-! where the first word stands: `i14` (push-free) finds no scope line and says 1, the place behind it -/
+theorem X28i : F [] 325 PC.d325 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_325 [] _ (by decide) (good 325 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 325 (by decide) (by decide) _)
+  have e : C.i14 16777216 [] 0 = 1 := by decide
+  simpa [enc, Enc.enc, e, F] using h
+
+theorem g28n (ms : List Fn) (G392 G14 : Fn) (h392 : ms[241]? = some G392) (e392 : G392 [.w 0] = .ok [.w 0]) (h14 : ms[325]? = some G14) (e14 : G14 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
     defMean [] κC ms PC.d430 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d430]
-  simp [PC.b430, ev, evL, NanoMain.val, prim, h392, e392, bind, Except.bind, pure, Except.pure]
-theorem X28N : F [] 430 PC.d430 [.b []] = .ok [.b []] := g28n _ _ (cal 241 430 PC.d241 rfl) X392
+  simp [PC.b430, ev, evL, NanoMain.val, prim, binop, h392, e392, h14, e14, bind, Except.bind, pure, Except.pure]
+theorem X28N : F [] 430 PC.d430 [.b []] = .ok [.b []] := g28n _ _ _ (cal 241 430 PC.d241 rfl) X392 (cal 325 430 PC.d325 rfl) X28i
 
 /-- a loop that pushes one 0 per step: `n` pushes, below the capacity -/
 theorem push_loop {fz fs : List W → Out} (hz : ∀ w l, fz [.w w, .b l] = .ok (.inl [.b l]))
