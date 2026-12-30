@@ -4,12 +4,12 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 
 | wanted | smallest example | what we did |
 |---|---|---|
-| read a list that was built | `def m (x : List UInt8) : List UInt8 := let o := put [] 1; put o (rd o 0)` | the program is called again and gets its own output as input ("phase" in the state). This costs a copy of everything for each pass, and phases that have nothing to do with the task |
-| a list's length in front of it, before it is built | block of a tool: 4 bytes of length, then the words | every length is computed by a second function that walks the same way as the one that writes (`size1` and `word`, `wide` and `drw`), and the proof must show that they agree |
-| two results of a function | where a page ends, and which lines it writes: `out` writes them, `stop` walks the same way once more for the place | a second function, and a theorem that both agree (`stop_eq`). The same as with lengths |
+| read a list that was built. **There since cdec48c6** | `def m (x : List UInt8) : List UInt8 := let o := put [] 1; put o (rd o 0)` | the program is called again and gets its own output as input ("phase" in the state). This costs a copy of everything for each pass, and phases that have nothing to do with the task |
+| a list's length in front of it, before it is built. **There since cdec48c6:** build it, then `len`, then copy it | block of a tool: 4 bytes of length, then the words | every length is computed by a second function that walks the same way as the one that writes (`size1` and `word`, `wide` and `drw`), and the proof must show that they agree |
+| two results of a function. **A mistake of ours: a pair, `List UInt8 × UInt64`, was always taken** (`test/wishes.py`) | where a page ends, and which lines it writes: `out` writes them, `stop` walks the same way once more for the place | a second function, and a theorem that both agree (`stop_eq`). The same as with lengths |
 | text constants | `": no such file, or damaged"` | numbers with 8 letters each, `lit 8 x c 5 (p + 8) 0x656c69..`; made by a script, unreadable |
-| a function that returns a list and has no use for the input | `cel`, `pad`, `p4` | `x` is handed along unused |
-| records and enumerations as state | the state of the command line: phase, line, text, rows | offsets into one flat list, six `UInt64` arguments in every function (`s a d b g`) |
+| a function that returns a list and has no use for the input. **There since cdec48c6** (`Bytes`) | `cel`, `ask`, `p4` | `x` is handed along unused |
+| records and enumerations as state. **A structure with a list in it was taken too, we had not tried** | the state of the command line: phase, line, text, rows | offsets into one flat list, six `UInt64` arguments in every function (`s a d b g`) |
 | a number on the left of a shift, in a comparison | `def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0`; also with `<`, `==` and with brackets around the shift. `rd x 0 >>> 2 > 8` and `8 ≤ rd x 0 + 2` are accepted | written the other way round. The message is only "refused": finding it took a script that cuts the program after each definition, and ten small variants |
 | a program that can say it has not enough room | `sort` of 111431 lines ends with status -2, whatever the lines are, and the output is lost; noticed late, when the machine halted | `drive` counts the lines before it starts `sort`. nano's list of tools does say it ("up to about 110,000 lines", `Testing/programs/cli/README.md`); we had not read it there. A theorem for the largest input of each tool would be better than a number in a table |
 | a list may be used in one branch only, after `let` | `def m (x : List UInt8) : List UInt8 := let o := put [] 1; let q := put o 2; if rd x 0 == 0 then o else q`: `o` stands in one branch, `q` in the other, never both on one way | `q` in both. It came back while the program was changed for its proof (`if n == 0 then (if g x 32 < a then tell x 1 o else came x a q)`). Found in `drive.lean` by leaving out half of the text again and again: nano says only "empty output", without a place |
@@ -26,7 +26,7 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 | no overflow side conditions for positions | `(a + b).toNat = a.toNat + b.toNat` | a bound by hand at each sum and product; one line of a letter in `pixels.lean` needs six of them (`cell_eq`) |
 | a counter that is not a second argument | `def go : Nat -> ... \| 0, .. \| n + 1, .. if y < e then` | every loop is proved with the counter and the position, and the case "the counter ran out" shown to be impossible |
 | status 1 for an empty output | `m x = []` ends with 1 in the status register, not 0 | our C took only 0 for success and stopped at an empty directory; a test found it. One line about it next to the calling convention would have been enough |
-| the length of a list that the program made | `let t := lines ..; if len t ≤ room then ..` | `len` takes only the input. `nano/tree.lean` has to know how long its lines will be before it writes them: `size` computes what `line` then writes, and a theorem (`size_eq`) says that they agree. The same again in `nano/list.lean`, to stop before the limit: `siz`, `namS`, `fullS`, `lonS`, 13 lines, and `ent_count`. With `len o < 900000` for a list that is being built none of them would be needed |
+| the length of a list that the program made. **There since cdec48c6** | `let t := lines ..; if len t ≤ room then ..` | `len` takes only the input. `nano/tree.lean` has to know how long its lines will be before it writes them: `size` computes what `line` then writes, and a theorem (`size_eq`) says that they agree. The same again in `nano/list.lean`, to stop before the limit: `siz`, `namS`, `fullS`, `lonS`, 13 lines, and `ent_count`. With `len o < 900000` for a list that is being built none of them would be needed |
 | a program that goes on from another one | `nano/dir.lean` uses 11 functions of `fat.lean` | the build puts `fat.lean` without its `m` in front. The proof uses `fat`'s lemmas as they are: this part went well |
 | the same prelude for all programs, as a library | `rd`, `put`, `size4` stand in front of each program | `spec/tools.sh` cuts them out of nano's files, so that a proof can speak about two programs |
 
@@ -54,12 +54,12 @@ All three were accepted, once the texts in them were numbers.
 | compare a place with a constant text | `du`: does the line end with `/\x2e/ not looked into`? | three numbers, three `here`, and lemmas that the pieces are the text (`piece`, `back_eq`) |
 | four counters in a loop, of which one goes up | `go n x j e b (f + 1) d r` in one branch, `go n x j e b f (d + 1) r` in the other: four calls | one call with four `if` inside its arguments |
 
-## The proof tool (`Testing/trialexport`, cda6fcdf, later 22e13773)
+## The proof tool (`Testing/trialexport`, cda6fcdf, later 22e13773 and cdec48c6)
 In `check` mode it took all 23 programs as they are; no refusal. `sha256sum` (5.5 KB of text, 64 constants) took 100 to 160 s. What got in the way:
 
 | wanted | smallest example | what happened |
 |---|---|---|
-| the kernel's check of a long text | `nano/step.lean`, 24 KB; 8 KB (`dir`) pass in 90 s | out of memory above 15 GB. The cause is the stage `desugars`, one theorem for 17 passes. Each pass on its own, with its result written out, takes the kernel at most 26 s and 5.5 GB for `drive.lean`; so `code/Reads.lean` (36 lines) replaces this one step by 17 theorems and one that puts them together (`ds_of`), and the kernel now checks both long texts, in 6 and 8 minutes, below 6 GB. nano's `TextCheck.lean` could do the same for every program |
+| the kernel's check of a long text | `nano/step.lean`, 24 KB; 8 KB (`dir`) pass in 90 s | out of memory above 15 GB. The cause is the stage `desugars`, one theorem for 18 passes (17 before cdec48c6). Each pass on its own, with its result written out, takes the kernel at most 26 s and 5.5 GB for `drive.lean`; so `code/Reads.lean` (36 lines) replaces this one step by 18 theorems and one that puts them together (`ds_of`), and the kernel now checks both long texts, in 6 and 8 minutes, below 6 GB. nano's `TextCheck.lean` could do the same for every program |
 | `gen` mode for programs that `check` takes | a loop with `b n x (i + 1) (if i == 3 && i < 9 then put o 1 else o)`; without the `&&` it passes. Found in `bar` of `nano/pixels.lean` and `caps` of `nano/path.lean` | "nano's front end rejects the generated text: num" |
 | a theorem about functions that are already in a module | `nano_prove` after `import ProgramStep` | "no Lean def for nano's `dash`": it looks only at functions of the same file. `code/Same.lean` proves that its copy is ours |
 | a number for the work memory | `spaceC`, the exact threshold, is defined by the run of a model; there is no way to get a number for all inputs | `code/Space.lean`: a checker on the parsed program and the theorem that it is right (`work_memory`), 340 lines. It takes our 12 programs with `reads` as they are. It knows nothing about ours, and would fit into nano |
@@ -80,3 +80,40 @@ The base of the newest start is machine code that calls nano's programs, proved 
 | what a compiled program means, as a function | `Sem κC p x`, with `pOf`, `memoryNeeded` | `semOf` in `code/Sem86.lean`, and `gives_of`: with the tool's `computes` and `reads` it is our function |
 
 An assembler in Lean (`start/base.lean`, 60 lines) with proofs over its instructions instead of its bytes (`proofs/Machine.lean`, `code/Bytes.lean`) could serve nano as well: for its own start code and for calls between programs. That would be new text for the Apache repository, not a copy from here.
+
+## The rebuild with nano cdec48c6, 2026-12-30
+Before: 22e13773. New in nano: `rd` and `len` of a list that the program built, `Bytes` for a function without the input, structures and pairs with `Nat`. It does not free memory yet. No program was rewritten.
+
+**The code of all 23 programs is the same, byte for byte**, also the image for the firmware; so are size, instructions and memory. `test/wishes.py` tries the smallest examples of this file: 8 of 14 are accepted now; the old nano took two of these 8 already. Still refused: a number on the left of a shift in a comparison; one list in one branch and another in the other; `8 * a >>> k`; a buffer read inside a chain of writes; text constants; a function called `none`.
+
+Memory is the proved bound for every input (`work_memory`); 16777216 of it is one list of 2^21 words. Workarounds: what the program would not need now, read from the texts and not tried.
+
+| program | bytes of code | memory | no longer needed |
+|---|---|---|---|
+| `step` | 95868 | 16779503 | the largest gain. `phase`: a line with several commands is one start of `step` for each; with `rd` of a built list the steps that need nothing from outside (`begin`, `named2`, `ls`, `fresh` and then `show1`) can follow each other in one start. `size1` in front of `word`: `len` of the block. `x` only handed on in `ask`, `byt`, `cel`, `dash`, `lit`, `num`, `p4`, `twice` |
+| `drive` | 79151 | 16777999 | `x` only handed on in 15 functions (`ce`, `cp`, `nxt`, `run`, ..). Nothing else: it builds no list that it would read |
+| `list` | 31068 | 16778727 | `siz`, `namS`, `fullS`, `lonS` and the argument `z`: `len o`. `x` only handed on in `chr`, `lit`, `uch` |
+| `dir` | 28114 | 33554719 | `dry`, the walk before the writing: `len o` could stop a loop. The answer is another list then, and the long one is thrown away: also better with freed memory |
+| `path` | 26564 | 16778727 | `x` in `lit` |
+| `tree` | 18424 | 16777631 | `size` and `sum`: build the line, then `len`; if it does not fit, the shorter list has to be there still, so this pays only with memory that is freed. `x` in `lit`, `stop` |
+| `help` | 17478 | 16777519 | `x` in all 17 functions with the text |
+| `du` | 17638 | 16778719 | `x` in the 5 functions with texts |
+| `cmp` | 14445 | 16778639 | `x` in the 10 functions with texts |
+| `pixels` | 9767 | 16777703 | `x` in `dot` |
+| `hex` | 5664 | 16777599 | `x` in `place`, `two` |
+| `sha256sum` | 25260 | 33555255 | `x` in `hexa`, `rounds`, `zeros` |
+| `once` | 2611 | 16777303 | none |
+| `swap` | 1755 | 16777423 | none |
+| `fat` | 20012 | 33554711 | nano's own text |
+| `cat` | 3672 | 16777431 | nano's own text |
+| `echo` | 1559 | 16777399 | nano's own text |
+| `grep` | 23910 | 16778839 | nano's own text |
+| `head` | 14057 | 16777463 | nano's own text |
+| `sort` | 22702 | 33554807 | nano's own text |
+| `strings` | 14338 | 16777535 | nano's own text |
+| `tail` | 16611 | 16777575 | nano's own text |
+| `wc` | 19239 | 16778775 | nano's own text |
+
+Of the proofs two files needed a change: `code/Reads.lean`, because nano's reader has one stage more and wants a text to begin with a declaration; `code/Sem86.lean`, because `ev_sem` has a new condition (`κC < 2 ^ 64`).
+
+What stays: text constants (`help`, `cmp`, `du`, the messages of `step`), the counter as an argument, input up to 1 MiB, bounds at each sum.

@@ -3,7 +3,7 @@
 # tools.sh NANO: prints one Lean file: nano's prelude, the shared pieces and, each in its own namespace, the tools with their specifications and theorems, all as they are at nano's fixed commit.
 set -euo pipefail
 P=$1/Nano/Main/Prelude.lean C=$1/Testing/programs/cli
-[ "$(git -C "$1" rev-parse HEAD)" = 22e1377342b7f28a8f014dea3f5462d2529f002a ] && git -C "$1" diff --quiet HEAD || { echo "nano is not at its fixed commit" >&2; exit 1; }
+[ "$(git -C "$1" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$1" diff --quiet HEAD || { echo "nano is not at its fixed commit" >&2; exit 1; }
 TOOLS="cat echo grep head sort strings tail wc"
 uses() { local u; for u in $(sed -n 's/^-- uses: //p' "$1"); do uses "$C/proofs/$u.lean"; echo "$u"; done; }
 cat "$P" "$C/proofs/Common.lean"

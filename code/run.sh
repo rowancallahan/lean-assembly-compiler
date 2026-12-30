@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
 # run.sh OUT LEANDIR GREEN: for each program NAME in OUT/w (made by nano/build.sh) the theorem OUT/code/NAME.lean, `code_computes`: any correct compiler gives code for this text that computes our Lean function.
-# LEANDIR: made by check.sh. GREEN: a worktree of nano at 22e1377342b7f28a8f014dea3f5462d2529f002a, whose Testing/trialexport (nano's proof tool) is built here if it is not (13 minutes). ONLY="step cat": these programs only.
+# LEANDIR: made by check.sh. GREEN: a worktree of nano at cdec48c6ded4c0fd603a08db4990624773d4cbe3, whose Testing/trialexport (nano's proof tool) is built here if it is not (13 minutes). ONLY="step cat": these programs only.
 # For step.lean and drive.lean the tool's check that nano reads the text as this program would need more than 15 GB; Reads.lean does it in smaller steps (6 GB and 8 minutes each).
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport
-[ "$(git -C "$G" rev-parse HEAD)" = 22e1377342b7f28a8f014dea3f5462d2529f002a ] && git -C "$G" diff --quiet HEAD
+[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD
 P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain") D=$O/code; mkdir -p "$D"; [ -f "$G/.lake/build/lib/lean/ProofGen.olean" ] || (cd "$G" && lake build ProofGen NoStop Nano.Main.TopOn > "$D/build.log" 2>&1)
 export LEAN_PATH=$D:$G/.lake/build/lib/lean:$P/lib/lean
 R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"; { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } > "$D/Tools.lean"      # the same definitions, but nano's own copy of its prelude

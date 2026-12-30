@@ -38,13 +38,13 @@ theorem gives_of {src o comp x l} {f : List UInt8 → List UInt8} (hev : ∀ inp
   obtain ⟨p', ds, st, dm, hp', hemit, hnd, hn, hm, hmn, hmp, hmr⟩ := emitXs_slice he
   cases hp.symm.trans hp'
   have hin : x.length < 2 ^ 64 := Nat.lt_of_le_of_lt hx (by decide)
-  rcases ev_sem (κ := κC) hp hemit hnd hn hm hmn hmp hmr hin (hev x) with q | q <;> rw [hS] at q <;> cases q
+  rcases ev_sem (κ := κC) hp hemit hnd hn hm hmn hmp hmr hin (by decide) (hev x) with q | q <;> rw [hS] at q <;> cases q
   rfl
 /-- **and it gives something**, if no list on the way gets over nano's limit and the memory is enough -/
 theorem gives_all {src o comp x} {f : List UInt8 → List UInt8} (hev : ∀ input, Ev (progOf o) [.l input] mainX (.l (f input))) (he : emitXs src = .ok o) (hx : x.length ≤ 2 ^ 20) (cap : NoCap src x) (room : memoryNeeded comp x ≤ workRoom) : semOf src comp x = some (f x) := by
   obtain ⟨p, ds, st, dm, hp, hemit, hnd, hn, hm, hmn, hmp, hmr⟩ := emitXs_slice he
   have hin : x.length < 2 ^ 64 := Nat.lt_of_le_of_lt hx (by decide)
-  rcases ev_sem (κ := κC) hp hemit hnd hn hm hmn hmp hmr hin (hev x) with q | q
+  rcases ev_sem (κ := κC) hp hemit hnd hn hm hmn hmp hmr hin (by decide) (hev x) with q | q
   · unfold semOf; rw [if_neg (by omega), hp]; dsimp only; rw [q]
   · exact absurd q (cap p hp)
 /-- a program with the function `f` gives up only if its output is over nano's limit -/

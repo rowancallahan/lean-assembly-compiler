@@ -16,7 +16,7 @@ It is kept apart so that code may be ported from Linux and seL4, which are GPL-2
 **The first goal is in `TRUSTED_SCREEN.md`:** the screen shows what was typed and what the tools gave, and nothing else, with theorems. **What for: looking at files that may be hostile, `SAFETY.md`.**
 
 ## How to run it
-nano is needed as a worktree at its fixed commit: `git worktree add --detach ../nano 22e1377342b7f28a8f014dea3f5462d2529f002a`; then Lean 4.35.0-rc3, and for the machine `qemu-system-x86 ovmf mtools gcc-mingw-w64-x86-64`.
+nano is needed as a worktree at its fixed commit: `git worktree add --detach ../nano cdec48c6ded4c0fd603a08db4990624773d4cbe3`; then Lean 4.35.0-rc3, and for the machine `qemu-system-x86 ovmf mtools gcc-mingw-w64-x86-64`.
 
     ./check.sh LEAN ../nano              # the theorems (proofs/), about a minute the first time
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
@@ -32,6 +32,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/big.py OUT LEAN ../nano         # the same on screens of 3840 x 2160 and 1920 x 1200
     test/evil.py OUT LEAN                # after start/build.sh: bad disks beside a good one, in QEMU
     test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?
+    test/wishes.py OUT ../nano           # the small examples of NANO_WISHES.md: which of them nano takes
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree
