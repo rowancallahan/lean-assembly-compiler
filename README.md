@@ -38,6 +38,9 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/files_host.sh LEAN              # after check.sh: LEAN/files_run, the library of files/ as a program of this machine
     test/crash.py LEAN/files_run 1500    # `write`, stopped after every write, and with any of the writes since the last flush: old tree or new?
     test/faults_files.py LEAN            # planted mistakes in files/Change.lean must be noticed
+    files/nano/build.sh OUT ../nano      # OUT/f/write.x86, the nano program, and OUT/f/host, which runs it on disk images
+    NANO="OUT/f/host OUT/f/write.x86" test/crash.py LEAN/files_run 1500      # the same, and nano gives the same orders as Lean
+    test/faults_nano.py LEAN OUT ../nano # planted mistakes in the nano program must be noticed
     test/files_cost.py LEAN/files_run    # what the look at the whole tree costs: 1 GiB, 10,000 files
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree
@@ -50,7 +53,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Find.lean`, `spec/Volumes.lean` | what `ls` and `find` show, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
-| `FILES.md`, `spec/Files.lean` | changing files: the plan, and what is to be proved. `files/Change.lean`: `write`, tested, not proved |
+| `FILES.md`, `spec/Files.lean` | changing files: the plan, and what is to be proved. `files/Change.lean`, `files/nano/write.lean`: `write`, tested, not proved |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat cmp du echo find grep head help hex ls sha256sum sort strings tail wc`; `HexView.lean` and `Hashing.lean`: `hex` and `sha256sum` do what `spec/Hex.lean` and `spec/Sha256.lean` say, for every input, `CmpView.lean`, `DuView.lean` and `HelpView.lean` the same for `cmp`, `du` and `help`; `Path.lean` and `Dir.lean` are about the disks; the compiler is in `ASSUMPTIONS.md`. `Base.lean` to `Whole.lean`: `drive`, and the whole machine with it (`whole`): whenever it waits for a key, every byte of the screen is right. `Speaks.lean`: a small world in which it does wait for a key |
 | `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture), `hex`, `sha256sum`, `cmp`, `du`, `help`; the other tools are nano's; `drive`: what the machine does next; `swap` for screens that want red first |
 | `code/` | `Image.lean`: the theorems about the bytes of the base on Kraken's x86-64: `trusted_screen`, `never_written` (no disk is written) and `goes_on` (it does not stop by itself), and what they assume, in one structure. `Meets.lean`: that these assumptions can be met. `Part.lean`: a run on part of the memory is a run on all of it (may also go into nano's Apache-2.0 repository). Theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |

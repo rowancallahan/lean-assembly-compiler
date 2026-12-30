@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Changing files: the plan
-**So far: `write`, as a Lean function that gives the orders (`files/Change.lean`), tested, not proved, and not yet a nano program.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
+**So far: `write`, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/write.lean`). Tested against each other, nothing proved.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
 
 **One switch.** Every operation prepares what nobody can see yet, then writes **one sector** that switches from the old tree to the new one, then cleans up. The disk stays FAT32, and its meaning is what our proved reader says.
 
@@ -28,11 +28,15 @@
 
 **Assumed of the disk:** a sector is written wholly or not at all; behind a flush all earlier writes are there; without one, any of them in any order (`Stop`). A half-written sector matters only in the switch; there FAT32 has no answer. A disk that lies about flush breaks the promise.
 
-**The price:** a changed file needs room for the old and the new one together. nano takes 1 MiB of input, so a file is limited to about 900000 bytes, and the size of a range too, by the map of used clusters.
+**The price:** a changed file needs room for the old and the new one together.
+
+**One limit for a workspace:** 65534 clusters, 256 MiB if they have 4 KiB (`wide` in `files/Change.lean`); a larger one is refused with a sentence. The reason is nano's input of 1 MiB: the table and the map of used clusters go through it in every round. An idea for later: a window of the table instead, or a nano that takes more. A file has at most 900000 bytes; this is not nano's limit any more, its content does not go through the program.
+
+**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, flush, the end and its reason. The head of `files/nano/write.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this will be a little assembly in the process itself, with `int 0x80` for each record (agreed, not written yet). It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
 
 **How others state it.** FSCQ (Chen and others, SOSP 2015): a condition for every crash state, and a disk that may keep unsynced writes. Its successor DFSCQ (SOSP 2017): crash states as trees. Yggdrasil (Sigurbjarnarson and others, OSDI 2016): every state after a crash must be one that the specification allows. `safe` is of this last kind. They keep a log; we have none, because other computers would not replay it: the price is point 3. The order "never point to what is not yet written" is known as soft updates (Ganger and Patt). From the papers' summaries, not read in full; nothing copied.
 
-**What the look at the whole tree costs, before each operation.** It protects against a hostile program that changes the disk between two of them. A workspace of 1 GiB, 10,000 files, 200,000 clusters: 1.2 to 1.4 MiB to read, and 0.4 to 0.5 s in the Lean program on the test machine; without the disk, and nano will need another time (`test/files_cost.py`).
+**What the look at the whole tree costs, before each operation.** It protects against a hostile program that changes the disk between two of them. A workspace of 1 GiB, 10,000 files, 200,000 clusters: 1.2 to 1.4 MiB to read, and 0.4 to 0.5 s in the Lean program on the test machine; without the disk. The nano program, with 10,000 files on 256 MiB: 0.6 MiB to read, 8 or 9 rounds, 20 to 24 ms with a write of 900000 bytes (`test/files_cost.py`).
 
 **On a damaged disk nothing is changed, and the user reads:** "nothing changed: this disk is damaged, or its files share space. Its files can still be read; copy them to another disk". All sentences: `Reason.text`.
 

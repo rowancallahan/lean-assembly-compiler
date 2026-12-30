@@ -99,14 +99,14 @@ def Op.need (D : Disk) (V : Fat.Vol) : Op → Nat
   | append p more => (match tree D p with | some (.file old) => clusters V (old.length + more.length) | _ => 0) + 1
   | mkdir _ => 2
   | _ => 0
-/-- A reason is true. Without this a library that always refuses would be right. `most`: the bytes of a file, `wide`: the sectors of a range that it can work with. -/
+/-- A reason is true. Without this a library that always refuses would be right. `most`: the bytes of a file, `wide`: the clusters of a disk that it can work with. -/
 def Because (most wide n : Nat) (D : Disk) (op : Op) : Reason → Prop
   | .damaged => ¬ Sound n D
   | .twice => ∃ p es a, Dir.inside D p = some es ∧ 2 ≤ (es.filter fun e => Dir.listed e ∧ e.take 11 = a).length
   | .illegal => ¬ op.legal (tree D)
   | .full => ∃ V, Fat.vol (D 0) = some V ∧ free D V < op.need D V
   | .crowded => ∃ p es, Dir.inside D p = some es ∧ 65535 ≤ es.length
-  | .tooLong => wide < n ∨ ∃ p b, (op = .write p b ∨ ∃ old m, op = .append p m ∧ tree D p = some (.file old) ∧ b = old ++ m) ∧ most < b.length
+  | .tooLong => (∃ V, Fat.vol (D 0) = some V ∧ wide < V.top) ∨ ∃ p b, (op = .write p b ∨ ∃ old m, op = .append p m ∧ tree D p = some (.file old) ∧ b = old ++ m) ∧ most < b.length
 /-- **What we want to prove.** For every disk whose sectors have 512 bytes, also a hostile one. -/
 structure Right (most wide : Nat) (L : Library) : Prop where
   /-- (1) after it the reader gives the new content for this name, and the same as before for every other -/

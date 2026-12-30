@@ -24,7 +24,7 @@ abbrev Writes := List (Nat × List UInt8)
 /-- in the table: cluster, new number. Both copies; the four highest bits of an entry stay -/
 def table (D : Disk) (V : Vol) (new : List (Nat × Nat)) : Writes :=
   let long := le (D 0) 36 4
-  let touched := (new.map (·.1 / 128)).eraseDups
+  let touched := (List.range (V.top / 128 + 1)).filter fun t => new.any (·.1 / 128 == t)
   let now := touched.map fun t => (t, (new.filter (·.1 / 128 == t)).foldl (fun b (c, a) => patch b (c % 128 * 4) (num 4 (le b (c % 128 * 4) 4 / 2 ^ 28 * 2 ^ 28 + a))) (D (V.table + t)))
   (List.range (le (D 0) 16 1)).flatMap fun k => now.map fun (t, b) => (V.table + k * long + t, b)
 /-- a chain: each cluster points to the next one, the last is the end -/
@@ -74,7 +74,8 @@ def points (e : List UInt8) (c size : Nat) : List UInt8 := patch (patch (patch e
 def fresh (a : Name) (mark : UInt8) (c size : Nat) : List UInt8 := points (a ++ [mark, 0, 0, 0, 0, 0x21, 0, 0x21, 0, 0, 0, 0, 0, 0x21, 0, 0, 0, 0, 0, 0, 0]) c size
 /-! ## write -/
 def most : Nat := 900000
-def wide : Nat := 2 ^ 22      -- 2 GiB
+/-- **The one limit of a workspace:** its clusters have numbers below this. 256 MiB with clusters of 4 KiB. nano takes 1 MiB of input, and the table must fit in -/
+def wide : Nat := 65536
 /-- the clusters that the table calls free, the first `k` of them -/
 def spare (D : Disk) (V : Vol) (k : Nat) : List Nat := Id.run do
   let mut l := #[]
@@ -128,11 +129,12 @@ def writes (D : Disk) (V : Vol) (p : Path) (data : List UInt8) : Except Reason (
   | _ => throw .twice
 /-- **The library.** The whole tree is looked at before each operation: somebody may have changed the disk since the last one. -/
 def change (n : Nat) (D : Disk) (op : Op) : Except Reason (List Order) := do
-  if wide < n then throw .tooLong
+  if let .write _ data := op then if most < data.length then throw .tooLong
   let some V := vol (D 0) | throw .damaged
+  if wide < V.top then throw .tooLong
   if ¬ sound n D V then throw .damaged
   match op with
-  | .write p data => if most < data.length then throw .tooLong else return orders (← writes D V p data)
+  | .write p data => return orders (← writes D V p data)
   | _ => throw .illegal      -- not there yet
 /-- what the user reads -/
 def Reason.text : Reason → String
@@ -141,5 +143,5 @@ def Reason.text : Reason → String
   | .illegal => "nothing changed: no such file or directory, or not possible with it"
   | .full => "nothing changed: not enough free space. A changed file needs room for the old and the new one"
   | .crowded => "nothing changed: this directory cannot hold more names"
-  | .tooLong => "nothing changed: the file has more than 900000 bytes, or the disk more than 2 GiB"
+  | .tooLong => "nothing changed: the file has more than 900000 bytes, or the disk more than 65534 clusters (256 MiB, if they have 4 KiB)"
 end Files

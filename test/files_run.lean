@@ -9,7 +9,12 @@ def disk (f : String) : IO (Nat × Files.Disk) := do
   let V := (Fat.vol (cut 0)).getD ⟨1, 0, 0, 0, 0⟩
   let head : Array (Thunk (List UInt8)) := (Array.range (min n V.data)).map fun s => .mk fun _ => cut s      -- the tables are read often
   return (n, fun s => if h : s < head.size then head[s].get else cut s)
-def path (p : String) : Option Path := (p.splitOn "/").mapM fun s => Volumes.name s.toUTF8.toList
+def digit (b : UInt8) : UInt8 := if b < 58 then b - 48 else b - 87
+def bytes : List UInt8 → List UInt8
+  | a :: b :: t => (digit a * 16 + digit b) :: bytes t
+  | _ => []
+/-- names as they are typed, or `=` and the 11 bytes in hex -/
+def path (p : String) : Option Path := (p.splitOn "/").mapM fun s => if s.startsWith "=" then some (bytes (s.toUTF8.toList.drop 1)) else Volumes.name s.toUTF8.toList
 def show' (r : Reason) : String := match r with | .damaged => "damaged" | .twice => "twice" | .illegal => "illegal" | .full => "full" | .crowded => "crowded" | .tooLong => "tooLong"
 partial def serve (i o : IO.FS.Stream) : IO Unit := do
   let l ← i.getLine; if l.isEmpty then return

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """crash.py SERVER N [SEED]: `write` of files/Change.lean on N small disk images, two of three hostile, each with up to three operations. SERVER: the program of files_host.sh.
-After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. UNPROVEN test glue."""
+After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
 import collections, os, random, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 END = 0x0FFFFFF8; DOTS = (b".          ", b"..         ")
@@ -59,7 +59,8 @@ def base(per, kb, copies=2):
     return bytearray(BASES[per, kb, copies])
 def name(R): return "".join(R.choice("ABCDEFGH123_-") for _ in range(R.randrange(1, 9))) + R.choice(["", ".T", ".TXT", ".BIN"])
 def raw(s): a, _, b = s.partition("."); return a.encode().ljust(8) + b.encode().ljust(3)
-def typed(p): return "/".join((a[:8].rstrip() + (b"." + a[8:].rstrip() if a[8:].rstrip() else b"")).decode() for a in p)
+ODD = lambda a: not re.fullmatch(rb"[!-~]{1,8} *", a[:8]) or not re.fullmatch(rb"[!-~]* *", a[8:]) or re.search(rb"[a-z.\\]", a)      # it cannot be typed
+def typed(p): return "/".join("=" + a.hex() for a in p) if any(ODD(a) or b"/" in a for a in p) else "/".join((a[:8].rstrip() + (b"." + a[8:].rstrip() if a[8:].rstrip() else b"")).decode() for a in p)
 class Make:      # an ordinary disk with a random tree, clusters in any order
     def __init__(m, R):
         m.R = R; m.per = R.choice([1, 1, 1, 2, 8]); m.d = base(m.per, R.choice([256, 1024]), R.choice([2, 2, 2, 1])); m.f = Fat(m.d); m.pool = list(range(3, m.f.top)); R.shuffle(m.pool); m.pool = m.pool if R.random() < .7 else sorted(m.pool, reverse=True); m.rest = R.choice([0, 1, 2, 3, 5]) if R.random() < .3 else 40
@@ -99,16 +100,16 @@ class Make:      # an ordinary disk with a random tree, clusters in any order
             for x in cs: m.d[m.f.at(x):m.f.at(x) + m.per * 512] = R.randbytes(m.per * 512)
             es.append(m.entry(a, R.choice([32, 0, 1, 6]), m.link(cs) if cs else 0, size))
         if R.random() < .4: es += [m.entry(b"%08d   " % i, 32, 0, 0) if R.random() < .999 else b"\xe5" + bytes(31) for i in range(-len(es) % slots)]      # full up to the last place
-        need = max(1, -(-len(es) // slots)); cs = [c] + (m.take(need - 1) if need > 1 else []); m.link(cs); b = b"".join(es)
+        need = max(1, -(-len(es) // slots)) + R.choice([0, 0, 0, 1, 2]) * (len(m.pool) > 60); cs = [c] + (m.take(need - 1) if need > 1 else []); m.link(cs); b = b"".join(es)
         for i, x in enumerate(cs): m.d[m.f.at(x):m.f.at(x) + m.per * 512] = b[i * m.per * 512:][:m.per * 512].ljust(m.per * 512, b"\0")
 def harm(R, d):      # what a hostile program writes; often the disk is still sound afterwards
     f = Fat(d); w = lambda c, x: struct.pack_into("<I", d, f.table * 512 + 4 * c, x)
     if f.why: return "nothing"
-    fs = list(f.where.items()); cs = list(f.used); e = R.choice(fs)[1] if fs else f.dirs[()][1][0]; k = R.randrange(20); ds = R.choice(list(f.dirs.values()))[1]
+    fs = list(f.where.items()); cs = list(f.used); e = R.choice(fs)[1] if fs else f.dirs[()][1][0]; k = int(os.environ.get("HARM", R.randrange(20))); folders = [a for _, a in fs if d[a + 11] & 16]; e = R.choice(folders) if k == 15 and folders and R.random() < .5 else e; ds = R.choice(list(f.dirs.values()))[1]
     if k == 0: w(R.choice(cs), R.choice([0, 1, R.choice(cs), 0x0FFFFFF7, f.top, 0x0FFFFFFF]))
     elif k == 1: struct.pack_into("<H", d, e + 26, R.choice(cs))
     elif k == 2: struct.pack_into("<I", d, e + 28, R.choice([0, 1, 0xFFFFFFFF, 5000]))
-    elif k == 3 and len(fs) > 1: a = R.choice(fs)[1]; d[a:a + 11] = d[e:e + 11]; d[a + 11] = R.choice([d[a + 11], d[a + 11], d[a + 11] & ~8]); return "a name twice"
+    elif k == 3 and len(fs) > 1: a = R.choice(fs)[1]; e = R.choice(folders) if folders and R.random() < .5 else e; d[a:a + 11] = d[e:e + 11]; d[a + 11] = R.choice([d[a + 11], d[a + 11], d[a + 11] & ~8]); return "a name twice"
     elif k == 4:      # rubbish behind the end of a directory: it must not come to life
         long = [q for _, q in f.dirs.values() if len(q) > 16 and any(not d[a] for a in q[:-16])]
         if long and R.random() < .7:      # the end at the last place of a sector
@@ -137,7 +138,7 @@ def harm(R, d):      # what a hostile program writes; often the disk is still so
     elif k == 12: d[e + R.randrange(32)] ^= 1 << R.randrange(8)
     elif k == 13: a = R.choice(ds); d[a:a + 32] = R.randbytes(32)
     elif k == 14: w(R.choice(list(f.dirs.values()))[0][-1], 0); return "a directory marked as free"
-    elif k == 15 and len(fs) > 1: a = R.choice(fs)[1]; d[a + 20:a + 22], d[a + 26:a + 32] = d[e + 20:e + 22], d[e + 26:e + 32]; return "two entries, one file"
+    elif k == 15 and len(fs) > 1: a = R.choice(fs)[1]; d[a + 20:a + 22], d[a + 26:a + 32] = d[e + 20:e + 22], d[e + 26:e + 32]; d[a + 11] = d[e + 11]; return "two entries, one file"
     elif k == 16:
         for a, b in zip(ds, ds[1:]):
             if d[a] and d[b] and d[b + 11] != 15 and d[b:b + 11] not in DOTS and d[a:a + 11] not in DOTS:
@@ -151,6 +152,7 @@ def harm(R, d):      # what a hostile program writes; often the disk is still so
     return "one thing"
 def expected(f, p, data):      # the answer, and whether the directory must grow
     if f.why: return "damaged", 0
+    if any(map(ODD, p)): return "illegal", 0
     for i in range(1, len(p)):
         if p[:i] in f.twice: return "twice", 0
         if p[:i] not in f.dirs or f.tree.get(p[:i], 0) is not None: return "illegal", 0
@@ -163,7 +165,7 @@ def fsck(path, ok):
     r = subprocess.run(["fsck.fat", "-n", path], capture_output=True, text=True); l = [x.strip() for x in r.stdout.splitlines()[1:]]
     bad = [x for x in l if x and not re.match(r"Reclaimed \d+ unused cluster|Leaving filesystem unchanged|Free cluster summary uninitialized|.*\d+ files, \d+/\d+ clusters" + ("" if ok else r"|FATs differ but appear|Using first FAT"), x)]
     assert not bad, bad; assert ok < 2 or r.returncode == 0, l
-def session(server, seed, T, say):
+def session(server, other, seed, T, say):
     R = random.Random(seed); hostile = seed % 3 != 0; img, dat, out = T + "/i", T + "/d", T + "/o"; d = Make(R).d; f = Fat(d); assert not f.why, f.why; clean = whole = True; open(img, "wb").write(d); fsck(img, 1)
     if hostile and R.random() < .03: d = base(1, 256, 3); clean = False; say["three tables"] += 1
     def ask(*a): server.stdin.write(" ".join(a) + "\n"); server.stdin.flush(); r = server.stdout.readline().strip(); assert r, "the server stopped"; return r
@@ -174,9 +176,13 @@ def session(server, seed, T, say):
             clean = False
         f = Fat(d); files = [p for p in f.tree if p] if not f.why else []; twins = sorted(f.twice) if not f.why else []; dirs = list(f.dirs) if not f.why else [()]
         p = R.choice(files) if files and R.random() < .5 else R.choice(dirs) + (raw(R.choice(["NEW.TXT", name(R)])),); p = R.choice(twins) + (() if R.random() < .5 else (raw("NEW.TXT"),)) if twins and R.random() < .8 else p; p = hint + (raw("NEW.TXT"),) if hint in dirs else p; p = p if R.random() < .95 else p + (raw("X"),)
-        if any(re.search(rb"[^!-~]|[a-z\\.]", a[:8].rstrip() + b"" + a[8:].rstrip()) or not a.strip() or a[:1] == b" " for a in p) or b"/" in b"".join(p): continue
+        if R.random() < .03: k = R.randrange(11); p = p[:-1] + (p[-1][:k] + R.choice([b".", b"\\", b"a", b"z", b" ", b"{", b"`", b"~", b"!", b"\x7f", b"\x80", b"\0"]) + p[-1][k + 1:],)
         data = R.randbytes(R.choice([0, 1, 512, 513, 4096, R.randrange(3000), R.randrange(20000)])); open(img, "wb").write(d); open(dat, "wb").write(data); before = bytes(d)
-        got = ask("write", img, typed(p), dat, out); want, grow = expected(f, p, data); assert open(img, "rb").read() == before; assert got == want, (got, want, f.why, typed(p)); say[got] += 1
+        got = ask("write", img, typed(p), dat, out)
+        if other:
+            other.stdin.write(f"write {img} {typed(p)} {dat} {out}2\n"); other.stdin.flush(); r = other.stdout.readline().strip(); assert r == got, ("nano says", r, "Lean says", got, typed(p)); say["same in nano"] += 1
+            assert got != "ok" or open(out, "rb").read() == open(out + "2", "rb").read(), "nano gives other orders"
+        want, grow = expected(f, p, data); assert open(img, "rb").read() == before; assert got == want, (got, want, f.why, typed(p)); say[got] += 1
         if got != "ok": continue
         if p not in f.tree: say["new"] += 1
         if grow: say["grown"] += 1
@@ -186,6 +192,9 @@ def session(server, seed, T, say):
             else: groups.append([]); i += 1
         assert groups.pop() == [] and len(o) == i; info = f.u(48, 2); info = info if info < f.table and before[512 * info:][:4] == b"RRaA" and before[512 * info + 484:][:4] == b"rrAa" and before[512 * info + 508:][:4] == b"\0\0\x55\xAA" else 0
         for s, b in sum(groups, []): assert (f.table <= s < f.total or s == info > 0) and len(b) == 512
+        if other and os.environ.get("ONLY"):
+            for s, b in sum(groups, []): d[512 * s:512 * s + 512] = b
+            continue
         new = {**f.tree, p: data}; states = 0; hold = R.randrange(1 << 30); at = R.random(); keep = None
         own = f.where.get(p); cells = {a: before[a:a + 32] for _, places in f.dirs.values() for a in places}
         def judge(x, last):      # one state of the disk after a stop
@@ -197,7 +206,7 @@ def session(server, seed, T, say):
                 i, places = next((q.index(a), q) for _, q in f.dirs.values() if a in q); end = next(j for j, b in enumerate(places) if not cells[b][0]); assert i == end + 1 and x[a] == 0 and x[a + 1:a + 32] == cells[a][1:], "another entry was changed"
             if clean and (last or R.random() < .15): open(img, "wb").write(x); fsck(img, 2 if last and whole else 0); say["fsck"] += 1
             if last or R.random() < .1:
-                open(img, "wb").write(x); show = [p] + R.sample([q for q in g.tree if q], min(3, len(g.tree) - 1)); show = [q for q in show if not any(re.search(rb"[^!-~]|[a-z\\/]", a.rstrip()) or b" " in a[:8].rstrip() or b" " in a[8:].rstrip() or b"." in a or a[:1] == b" " for a in q)]
+                open(img, "wb").write(x); show = [p] + R.sample([q for q in g.tree if q], min(3, len(g.tree) - 1)); 
                 def mark(q):
                     if q not in g.tree: return "-"
                     b = g.tree[q]
@@ -227,27 +236,33 @@ def session(server, seed, T, say):
         d = x
         if keep and at < .4: d = keep; whole = False; say["went on from a stop"] += 1
 def work(a):
-    path, seeds = a; server = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); say = collections.Counter(); bad = []
+    path, seeds = a; server = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); say = collections.Counter(); bad = []; two = os.environ.get("NANO"); other = subprocess.Popen(two.split(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) if two else None
     with tempfile.TemporaryDirectory(dir="/dev/shm" if os.path.isdir("/dev/shm") else None) as T:
         for s in seeds:
-            try: session(server, s, T, say)
+            try: session(server, other, s, T, say)
             except AssertionError as e: bad.append((s, str(e)[:400])); break
-    server.stdin.close(); server.wait(); return say, bad
-def edges(path):      # the largest file, and the longest directory: 65536 places
+    server.stdin.close(); server.wait()
+    if other: other.stdin.close(); assert other.wait() == 0 or bad
+    return say, bad
+def edges(path):      # the largest file, the longest directory: 65536 places, and the most clusters
     with tempfile.TemporaryDirectory() as T:
+        R = random.Random(1)
         def run(d, k):
-            open(T + "/i", "wb").write(d); open(T + "/d", "wb").write(b"x" * k); r = subprocess.run([path], input=f"write {T}/i NEW.TXT {T}/d {T}/o\n", capture_output=True, text=True); return r.stdout.strip()
+            open(T + "/i", "wb").write(d); open(T + "/d", "wb").write(R.randbytes(k)); a = set()
+            for p in [[path]] + ([os.environ["NANO"].split()] if "NANO" in os.environ else []): r = subprocess.run(p, input=f"write {T}/i NEW.TXT {T}/d {T}/o\n", capture_output=True, text=True); assert r.returncode == 0, r.stderr; a.add((r.stdout.strip(), open(T + "/o", "rb").read() if r.stdout == "ok\n" else b""))
+            assert len(a) == 1, "nano gives other orders"; return a.pop()[0]
+        def wide(top): d = base(1, 34000); u = Fat(d); d[32:36] = struct.pack("<I", u.data + top - 2); assert Fat(d).top == top; return d
         def full(n, last):      # a root of n clusters without an end
             d = base(8, 4096); f = Fat(d); cs = [2, *range(4, n + 3)]
             for c, x in zip(cs, cs[1:] + [0x0FFFFFFF]):
                 for k in range(2): struct.pack_into("<I", d, (f.table + k * f.long) * 512 + 4 * c, x)
             for i in range(n * 128): a = f.at(cs[i // 128]) + i % 128 * 32; d[a:a + 32] = b"%08d   \x20" % i + bytes(20)
             d[a:a + 1] = last; assert not Fat(d).why; return d
-        d = base(8, 4096); got = [run(d, 900000), run(d, 900001), run(full(512, b"9"), 1), run(full(512, b"\xe5"), 1), run(full(511, b"9"), 1)]; assert got == ["ok", "tooLong", "crowded", "ok", "ok"], got
+        d = base(8, 4096); got = [run(d, 900000), run(d, 900001), run(full(512, b"9"), 1), run(full(512, b"\xe5"), 1), run(full(511, b"9"), 1), run(wide(65536), 900000), run(wide(65537), 1)]; assert got == ["ok", "tooLong", "crowded", "ok", "ok", "ok", "tooLong"], got
 if __name__ == "__main__":
     edges(os.path.abspath(sys.argv[1])); n = int(sys.argv[2]); seed = int(sys.argv[3]) if len(sys.argv) > 3 else 1; path = os.path.abspath(sys.argv[1]); say = collections.Counter(); bad = []
     with ProcessPoolExecutor(int(os.environ.get("JOBS", 4))) as x:
-        for s, b in x.map(work, [(path, range(seed + i, seed + n, 16)) for i in range(16)]):
+        for s, b in x.map(work, [(path, range(seed + i, seed + n, int(os.environ.get("PARTS", 16)))) for i in range(int(os.environ.get("PARTS", 16)))]):
             say += s; bad += b
             if bad: x.shutdown(wait=False, cancel_futures=True); break      # one failure is enough
     print(", ".join(f"{k} {v}" for k, v in sorted(say.items())))
