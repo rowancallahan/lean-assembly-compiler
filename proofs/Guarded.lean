@@ -1,0 +1,282 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import ProgramSys
+import Confined
+/-! # sandbox/sys.lean keeps the rules of spec/Sandbox.lean
+`only_with_a_right`: whatever its input is, `sys` never gives the order to write a block unless the process that asks for it has the right to write this block. `reads`, `writes`, `starts`: the answer to a request is the one of `serve`. All about the Lean source of `sys`; the base, the ring switch and the compiler are other matters (SANDBOX.md). -/
+namespace Sys
+open Sandbox (Space Rights)
+/-! ## Records -/
+abbrev Rec := UInt64 × UInt64 × UInt64 × UInt64
+def enc (r : Rec) : List UInt8 := rcd [] r.1 r.2.1 r.2.2.1 r.2.2.2 []
+theorem w4_eq (x : List UInt8) (a : UInt64) (o : List UInt8) : w4 x a o = o ++ w4 [] a [] := by simp [w4, put]
+theorem rcd_eq (x : List UInt8) (k a b c : UInt64) (o : List UInt8) : rcd x k a b c o = o ++ enc (k, a, b, c) := by simp [rcd, enc, w4, put]
+/-- `k` spaces of 16 bytes from `p` on -/
+def spaces : Nat → List UInt8 → UInt64 → List Space
+  | 0, _, _ => []
+  | k + 1, x, p => ⟨(l8 x p).toNat, (l8 x (p + 8)).toNat⟩ :: spaces k x (p + 16)
+/-- the rights of the process that asks, as they stand in the input of `sys` -/
+def rights' (x : List UInt8) : Rights := ⟨spaces (l8 x 704).toNat x 720, spaces (l8 x 712).toNat x 848⟩
+/-- an order to write is for our disk, for the block that the process asked for (request 2, block in rdi), and it has the right -/
+def Fair (x : List UInt8) (r : Rec) : Prop := r.1 = 6 → (r.2.1 = g x 9) ∧ (r.2.2.1 = rg x 7) ∧ (r.2.2.2 = rg x 7 >>> 32) ∧ (rg x 0 = 2) ∧ (Sandbox.may (rights' x).write (rg x 7).toNat)
+def Made (x o : List UInt8) : Prop := ∃ l : List Rec, (o = l.flatMap enc) ∧ (∀ r ∈ l, (r.1.toNat < 256) ∧ (Fair x r))
+theorem nil_m (x : List UInt8) : Made x [] := ⟨[], rfl, by simp⟩
+theorem rcd_m {x o : List UInt8} {k a b c : UInt64} (hk : k.toNat < 256) (hf : Fair x (k, a, b, c)) (h : Made x o) : Made x (rcd x k a b c o) := by
+  obtain ⟨l, rfl, hl⟩ := h
+  refine ⟨l ++ [(k, a, b, c)], by simp [rcd_eq], fun r hr => ?_⟩
+  rcases List.mem_append.mp hr with q | q
+  · exact hl r q
+  · rw [List.mem_singleton.mp q]; exact ⟨hk, hf⟩
+/-! ## The checks -/
+theorem may_of (n : Nat) : ∀ (x : List UInt8) (p k b : UInt64), may n x p k b = 1 → Sandbox.may (spaces k.toNat x p) b.toNat := by
+  induction n with
+  | zero => intro x p k b h; simp [may] at h
+  | succ n ih =>
+    intro x p k b h; rw [may] at h; split at h
+    · simp at h
+    · rename_i hk; have hk' : k ≠ 0 := by simpa using hk
+      obtain ⟨e, h0⟩ := pred_nat k hk'; rw [show k.toNat = (k - 1).toNat + 1 by omega, spaces]; split at h
+      · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq, UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt] at c; obtain ⟨c1, c2⟩ := c
+        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 c1)] at c2; exact ⟨_, List.mem_cons_self, c1, by dsimp only; omega⟩
+      · obtain ⟨s, m, i⟩ := ih _ _ _ _ h; exact ⟨s, List.mem_cons_of_mem _ m, i⟩
+theorem may_to (n : Nat) : ∀ (x : List UInt8) (p k b : UInt64), k.toNat ≤ n → Sandbox.may (spaces k.toNat x p) b.toNat → may n x p k b = 1 := by
+  induction n with
+  | zero => intro x p k b h ⟨s, m, _⟩; rw [show k.toNat = 0 by omega] at m; simp [spaces] at m
+  | succ n ih =>
+    intro x p k b h m; rw [may]; split
+    · rename_i hk; have : k = 0 := by simpa using hk
+      subst this; obtain ⟨s, m, _⟩ := m; simp [spaces] at m
+    · rename_i hk; have hk' : k ≠ 0 := by simpa using hk
+      obtain ⟨e, h0⟩ := pred_nat k hk'; rw [show k.toNat = (k - 1).toNat + 1 by omega, spaces] at m; split
+      · rfl
+      · rename_i c; obtain ⟨s, m, i1, i2⟩ := m; rcases List.mem_cons.mp m with q | q
+        · subst q; exfalso; apply c; simp only [Bool.and_eq_true, decide_eq_true_eq, UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt]; dsimp only at i1 i2
+          exact ⟨i1, by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 i1)]; omega⟩
+        · exact ih _ _ _ _ (by omega) ⟨s, q, i1, i2⟩
+theorem may_iff (x : List UInt8) (p k b : UInt64) (h : k.toNat ≤ 9) : may 9 x p k b = 1 ↔ Sandbox.may (spaces k.toNat x p) b.toNat := ⟨may_of 9 x p k b, may_to 9 x p k b h⟩
+/-- one space in one of the others -/
+theorem inside_iff (n : Nat) : ∀ (x : List UInt8) (p k s : UInt64), k.toNat ≤ n → (inside n x p k s = 1 ↔ ∃ t ∈ spaces k.toNat x p, Space.inside ⟨(l8 x s).toNat, (l8 x (s + 8)).toNat⟩ t) := by
+  induction n with
+  | zero => intro x p k s h; rw [show k.toNat = 0 by omega]; simp [inside, spaces]
+  | succ n ih =>
+    intro x p k s h; rw [inside]; split
+    · rename_i hk; have : k = 0 := by simpa using hk
+      subst this; simp [spaces]
+    · rename_i hk; have hk' : k ≠ 0 := by simpa using hk
+      obtain ⟨e, h0⟩ := pred_nat k hk'; rw [show k.toNat = (k - 1).toNat + 1 by omega, spaces]; simp only [List.mem_cons, or_and_right, exists_or, exists_eq_left]
+      have key : ((l8 x p ≤ l8 x s && l8 x s - l8 x p ≤ l8 x (p + 8) && l8 x (s + 8) ≤ l8 x (p + 8) - (l8 x s - l8 x p)) = true) ↔ Space.inside ⟨(l8 x s).toNat, (l8 x (s + 8)).toNat⟩ ⟨(l8 x p).toNat, (l8 x (p + 8)).toNat⟩ := by
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Space.inside]; constructor
+        · rintro ⟨⟨a, b⟩, c⟩; have a' := UInt64.le_iff_toNat_le.1 a; have b' := UInt64.le_iff_toNat_le.1 b; have c' := UInt64.le_iff_toNat_le.1 c
+          rw [UInt64.toNat_sub_of_le _ _ b] at c'; rw [UInt64.toNat_sub_of_le _ _ a] at b' c'; omega
+        · rintro ⟨a, b⟩; have a' := UInt64.le_iff_toNat_le.2 a; have d := UInt64.toNat_sub_of_le _ _ a'
+          have b' : l8 x s - l8 x p ≤ l8 x (p + 8) := UInt64.le_iff_toNat_le.2 (by omega)
+          exact ⟨⟨a', b'⟩, UInt64.le_iff_toNat_le.2 (by rw [UInt64.toNat_sub_of_le _ _ b']; omega)⟩
+      split
+      · rename_i c; exact ⟨fun _ => Or.inl (key.1 c), fun _ => rfl⟩
+      · rename_i c; rw [ih _ _ _ _ (by omega)]; exact ⟨Or.inr, fun q => q.resolve_left fun d => c (key.2 d)⟩
+theorem part_iff (n : Nat) : ∀ (x : List UInt8) (p k s j : UInt64), k.toNat ≤ 9 → j.toNat < n → (part n x p k s j = 1 ↔ Sandbox.part (spaces j.toNat x s) (spaces k.toNat x p)) := by
+  induction n with
+  | zero => intro x p k s j _ h; omega
+  | succ n ih =>
+    intro x p k s j hk h; rw [part]; split
+    · rename_i hj; have : j = 0 := by simpa using hj
+      subst this; simp [spaces, Sandbox.part]
+    · rename_i hj; have hj' : j ≠ 0 := by simpa using hj
+      obtain ⟨e, h0⟩ := pred_nat j hj'; rw [show j.toNat = (j - 1).toNat + 1 by omega, spaces]; have i := inside_iff 9 x p k s hk
+      simp only [Sandbox.part, List.forall_mem_cons]; split
+      · rename_i c; rw [ih _ _ _ _ _ hk (by omega)]; exact ⟨fun q => ⟨i.1 (by simpa using c), q⟩, fun q => q.2⟩
+      · rename_i c; exact ⟨fun q => by simp at q, fun q => absurd (i.2 q.1) (by simpa using c)⟩
+/-! ## No order to write without a right: function by function -/
+theorem rcd_n {x o : List UInt8} {k a b c : UInt64} (h : Made x o) (hk : (k.toNat < 256) ∧ (k ≠ 6)) : Made x (rcd x k a b c o) := rcd_m hk.1 (fun e => absurd e hk.2) h
+macro "k_" : tactic => `(tactic| exact rcd_n (by assumption) (by decide))
+section
+variable {x o : List UInt8}
+theorem cp_m (a b n) (h : Made x o) : Made x (cp x a b n o) := by unfold cp; k_
+theorem pk_m (a s) (h : Made x o) : Made x (pk x a s o) := by unfold pk; k_
+theorem ce_m (i s) (h : Made x o) : Made x (ce x i s o) := pk_m _ _ h
+theorem run_m (a n) (h : Made x o) : Made x (run x a n o) := by unfold run; k_
+theorem zer_m (a n) (h : Made x o) : Made x (zer x a n o) := by unfold zer; k_
+theorem halt_m (h : Made x o) : Made x (halt x o) := by unfold halt; k_
+theorem load_m (s) (h : Made x o) : Made x (load x s o) := by unfold load; k_
+theorem r5_m (a b c) (h : Made x o) : Made x (rcd x 5 a b c o) := by k_
+theorem r4_m (a b c) (h : Made x o) : Made x (rcd x 4 a b c o) := by k_
+theorem r8_m (a b c) (h : Made x o) : Made x (rcd x 8 a b c o) := by k_
+theorem r9_m (a b c) (h : Made x o) : Made x (rcd x 9 a b c o) := by k_
+theorem r10_m (a b c) (h : Made x o) : Made x (rcd x 10 a b c o) := by k_
+theorem r12_m (a b c) (h : Made x o) : Made x (rcd x 12 a b c o) := by k_
+theorem r13_m (a b c) (h : Made x o) : Made x (rcd x 13 a b c o) := by k_
+end
+/-- one step: a function whose lemma is there, or a case -/
+syntax "made" : tactic
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | split))
+section
+variable {x o : List UInt8}
+theorem nxt_m (f a n) (h : Made x o) : Made x (nxt x f a n o) := by unfold nxt; made
+theorem say_m (k a c) (h : Made x o) : Made x (say x k a c o) := by unfold say; made
+theorem raw_m (a n c) (h : Made x o) : Made x (raw x a n c o) := by unfold raw; made
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | split))
+theorem prompt_m (h : Made x o) : Made x (prompt x o) := by unfold prompt; made
+theorem bad_m (k) (h : Made x o) : Made x (bad x k o) := by unfold bad; exact prompt_m (say_m _ _ _ h)
+theorem ask_m (n) (h : Made x o) : Made x (ask x n o) := by unfold ask; made
+theorem go_m (i) (h : Made x o) : Made x (go x i o) := by unfold go; made
+theorem reg_m (i r s) (h : Made x o) : Made x (reg x i r s o) := pk_m _ _ h
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | split))
+theorem begin_m (i n) (h : Made x o) : Made x (begin' x i n o) := by unfold begin'; made
+theorem key_m (h : Made x o) : Made x (key x o) := by unfold key; dsimp only; made
+theorem name_m (p) (h : Made x o) : Made x (name x p o) := by unfold name; dsimp only; split <;> made
+theorem rights_m (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Made x o → Made x (rights n x p r w o) := by
+  induction n with
+  | zero => intro p r w o h; unfold rights; made
+  | succ n ih => intro p r w o h; unfold rights; dsimp only; split
+                 · repeat' split
+                   all_goals first | with_reducible exact bad_m _ h | with_reducible exact ih _ _ _ _ (pk_m _ _ (pk_m _ _ h))
+                 · exact name_m _ (pk_m _ _ (pk_m _ _ h))
+theorem line_m (h : Made x o) : Made x (line x o) := by unfold line; made
+theorem fat_m (h : Made x o) : Made x (fat x o) := by unfold fat; dsimp only; made
+theorem more_m (h : Made x o) : Made x (more x o) := by unfold more; dsimp only; made
+theorem file_m (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), Made x o → Made x (file n x p s j a e o) := by
+  induction n with
+  | zero => intro p s j a e o h; unfold file; exact h
+  | succ n ih => intro p s j a e o h; unfold file; split
+                 · split
+                   · exact ih _ _ _ _ _ _ h
+                   · exact ih _ _ _ _ _ _ (cp_m _ _ _ (load_m _ h))
+                 · exact h
+theorem program_m (h : Made x o) : Made x (program x o) := by unfold program; exact begin_m _ _ (ce_m _ _ (ce_m _ _ (cp_m _ _ _ (file_m _ _ _ _ _ _ _ (zer_m _ _ h)))))
+theorem answer_m (r) (h : Made x o) : Made x (answer x r o) := by unfold answer; made
+theorem over_m (s) (h : Made x o) : Made x (over x s o) := by unfold over; dsimp only; made
+theorem store_m (h : Made x o) (k : rg x 0 = 2) (m : may 9 x 848 (l8 x 712) (rg x 7) = 1) : Made x (store x (rg x 7) o) := rcd_m (by decide) (fun _ => ⟨rfl, rfl, rfl, k, may_of 9 _ _ _ _ m⟩) h
+theorem asks_m (h : Made x o) : Made x (asks x o) := by
+  unfold asks; dsimp only; split
+  · exact over_m _ h
+  split
+  · split
+    · exact answer_m _ (cp_m _ _ _ (load_m _ h))
+    · exact answer_m _ h
+  split
+  · rename_i k; split
+    · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c; exact answer_m _ (store_m (cp_m _ _ _ h) (by simpa using k) c.2)
+    · exact answer_m _ h
+  split
+  · split
+    · exact answer_m _ (raw_m _ _ _ h)
+    · exact answer_m _ h
+  split
+  · split
+    · made
+    · exact answer_m _ h
+  · exact answer_m _ h
+theorem child_m (h : Made x o) : Made x (child x o) := by
+  unfold child; dsimp only; split
+  · exact begin_m _ _ (cp_m _ _ _ (cp_m _ _ _ (cp_m _ _ _ (zer_m _ _ h))))
+  · exact answer_m _ h
+theorem left_m (h : Made x o) : Made x (left x o) := by
+  have q : Made x (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by made
+  unfold left; dsimp only; split
+  · exact halt_m h
+  split
+  · exact over_m _ (say_m _ _ _ h)
+  split
+  · apply bad_m; split
+    · exact q
+    · exact r10_m _ _ _ q
+  split
+  · exact nxt_m _ _ _ (r12_m _ _ _ (r10_m _ _ _ q))
+  split
+  · exact nxt_m _ _ _ (r12_m _ _ _ (ce_m _ _ q))
+  · exact asks_m q
+theorem resume_m (h : Made x o) : Made x (resume x o) := by unfold resume; made
+theorem tables_m (i) (h : Made x o) : Made x (tables x i o) := by unfold tables; dsimp only; made
+theorem disk_m (i) (h : Made x o) : Made x (disk x i o) := by unfold disk; made
+theorem made_m (h : Made x o) : Made x (made x o) := by
+  unfold made; dsimp only; split
+  · exact halt_m h
+  split
+  · exact tables_m _ (cp_m _ _ _ h)
+  · made
+theorem gates_m (h : Made x o) : Made x (gates x o) := by unfold gates; made
+theorem dev_m (h : Made x o) : Made x (dev x o) := by
+  unfold dev; split
+  · made
+  · exact disk_m _ h
+theorem mark_m (h : Made x o) : Made x (mark x o) := by
+  unfold mark; dsimp only; split
+  · made
+  · exact disk_m _ h
+end
+theorem ite_m {x a b : List UInt8} {c : Prop} [Decidable c] (h : Made x a) (k : Made x b) : Made x (if c then a else b) := by split <;> assumption
+theorem m_made (x : List UInt8) : Made x (m x) := by
+  have h := nil_m x; unfold m; dsimp only
+  repeat' (first | with_reducible exact left_m h | with_reducible exact resume_m h | with_reducible exact asks_m h | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact rights_m _ _ _ _ _ h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact halt_m h | with_reducible apply ite_m)
+/-! ## What the base reads in the output -/
+/-- number `j` (0 to 3) of record `n`, as the base reads it -/
+def field (o : List UInt8) (n j : Nat) : Nat := let b := fun i => (o.getD (16 * n + 4 * j + i) 0).toNat; b 0 + 256 * b 1 + 65536 * b 2 + 16777216 * b 3
+theorem enc_length (r : Rec) : (enc r).length = 16 := by simp [enc, rcd, w4, put]
+theorem word (a : UInt64) : a.toUInt8.toNat + 256 * (a >>> 8).toUInt8.toNat + 65536 * (a >>> 16).toUInt8.toNat + 16777216 * (a >>> 24).toUInt8.toNat = a.toNat % 4294967296 := by
+  simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.reduceToNat, Nat.shiftRight_eq_div_pow, Nat.reduceMod, Nat.reducePow]; omega
+theorem field_at (l : List Rec) : ∀ (n : Nat) (h : n < l.length), (field (l.flatMap enc) n 0 = l[n].2.1.toNat % 4294967296) ∧ (field (l.flatMap enc) n 1 = l[n].2.2.1.toNat % 4294967296) ∧ (field (l.flatMap enc) n 2 = l[n].2.2.2.toNat % 4294967296) ∧ (field (l.flatMap enc) n 3 = l[n].1.toNat % 4294967296) := by
+  induction l with
+  | nil => intro n h; simp at h
+  | cons r l ih =>
+    intro n h; cases n with
+    | zero => simp only [field, List.flatMap_cons, enc, rcd, w4, put, List.nil_append, List.cons_append, List.getElem_cons_zero]; refine ⟨?_, ?_, ?_, ?_⟩ <;> exact word _
+    | succ n =>
+      have q : ∀ j, j < 4 → field ((r :: l).flatMap enc) (n + 1) j = field (l.flatMap enc) n j := by
+        intro j hj; simp only [field, List.flatMap_cons]
+        have e : ∀ i, (enc r ++ l.flatMap enc).getD (16 * (n + 1) + 4 * j + i) 0 = (l.flatMap enc).getD (16 * n + 4 * j + i) 0 := by
+          intro i; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [enc_length]; omega), enc_length, show 16 * (n + 1) + 4 * j + i - 16 = 16 * n + 4 * j + i by omega]
+        simp only [e]
+      rw [q 0 (by omega), q 1 (by omega), q 2 (by omega), q 3 (by omega)]; exact ih n (by simpa using h)
+/-- **Whatever the input is: if record `n` of the output is an order to write (6), then the process that runs has asked for this (rax = 2), the block is the one in its rdi, it has the right to write it, and the disk is ours.** -/
+theorem only_with_a_right (x : List UInt8) (n : Nat) (h : 16 * n < (m x).length) (k : field (m x) n 3 = 6) :
+    (rg x 0 = 2) ∧ (field (m x) n 1 + 4294967296 * field (m x) n 2 = (rg x 7).toNat) ∧ (Sandbox.may (rights' x).write (rg x 7).toNat) ∧ (field (m x) n 0 = (g x 9).toNat % 4294967296) := by
+  obtain ⟨l, e, hl⟩ := m_made x; rw [e] at h k ⊢
+  have len : ∀ l : List Rec, (l.flatMap enc).length = 16 * l.length := by intro l; induction l with | nil => rfl | cons r l ih => rw [List.flatMap_cons, List.length_append, enc_length, ih, List.length_cons]; omega
+  rw [len] at h; have hn : n < l.length := by omega
+  obtain ⟨f0, f1, f2, f3⟩ := field_at l n hn; obtain ⟨s, f⟩ := hl _ (List.getElem_mem hn)
+  have k6 : l[n].1 = 6 := UInt64.toNat_inj.1 (by rw [f3] at k; simp only [UInt64.reduceToNat]; omega)
+  obtain ⟨a, b, c, d, r⟩ := f k6; refine ⟨d, ?_, r, by rw [f0, a]⟩
+  rw [f1, f2, b, c, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := (rg x 7).toNat_lt; omega
+/-! ## The answers are those of `serve` -/
+/-- the process in the input is number `who` of the world -/
+def At (x : List UInt8) (w : Sandbox.World) (who : Nat) : Prop := (w.procs[who]? = some (rights' x)) ∧ ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)
+theorem both {p r : UInt64} (h : p ≠ 0) (k : r = 1) : (p != 0 && r == 1) = true := by simp [h, k]
+theorem and_r {p r : UInt64} (h : (p != 0 && r == 1) = true) : r = 1 := by simp at h; exact h.2
+/-- `no` for the answer `refused`, else `yes` -/
+def answered (a : Sandbox.Answer) (yes no : List UInt8) : List UInt8 := match a with | .refused => no | _ => yes
+theorem pick {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d] (h : d ↔ c) {w u : Sandbox.World} {a : Sandbox.Answer} (ha : answered a yes no = yes) :
+    (if d then yes else no) = answered (if c then (w, a) else (u, Sandbox.Answer.refused)).2 yes no := by
+  by_cases q : c
+  · rw [if_pos q, if_pos (h.2 q)]; exact ha.symm
+  · rw [if_neg q, if_neg (mt h.1 q)]; rfl
+theorem asks_1 (x o : List UInt8) (k : rg x 0 = 1) : asks x o = if (spot x (g x 14) (rg x 6) 512 1 != 0 && may 9 x 720 (l8 x 704) (rg x 7) == 1) = true then answer x 0 (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (load x (rg x 7) o)) else answer x 1 o := by
+  delta asks; extract_lets i r a b; rw [show (r == 0) = false from by rw [show r = 1 from k]; decide, if_neg Bool.false_ne_true, if_pos (by rw [show r = 1 from k]; decide)]
+theorem asks_2 (x o : List UInt8) (k : rg x 0 = 2) : asks x o = if (spot x (g x 14) (rg x 6) 512 0 != 0 && may 9 x 848 (l8 x 712) (rg x 7) == 1) = true then answer x 0 (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o)) else answer x 1 o := by
+  delta asks; extract_lets i r a b; rw [show (r == 0) = false from by rw [show r = 2 from k]; decide, if_neg Bool.false_ne_true, if_neg (by rw [show r = 2 from k]; decide), if_pos (by rw [show r = 2 from k]; decide)]
+/-- request 1, and the address is in its own memory: the block goes there exactly if `serve` gives the data -/
+theorem reads (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w who) (k : rg x 0 = 1) (p : spot x (g x 14) (rg x 6) 512 1 ≠ 0) :
+    asks x o = answered (Sandbox.serve w who (.read (rg x 7).toNat)).2 (answer x 0 (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (load x (rg x 7) o))) (answer x 1 o) := by
+  have e := may_iff x 720 (l8 x 704) (rg x 7) (by have := h.2.1; omega)
+  rw [asks_1 x o k, show Sandbox.serve w who (.read (rg x 7).toNat) = if Sandbox.may (rights' x).read (rg x 7).toNat then (w, .data (w.disk (rg x 7).toNat)) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
+/-- request 2: the block is written exactly if `serve` says yes -/
+theorem writes (x o : List UInt8) (w : Sandbox.World) (who : Nat) (d : Sandbox.Block) (h : At x w who) (k : rg x 0 = 2) (p : spot x (g x 14) (rg x 6) 512 0 ≠ 0) :
+    asks x o = answered (Sandbox.serve w who (.write (rg x 7).toNat d)).2 (answer x 0 (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o))) (answer x 1 o) := by
+  have e := may_iff x 848 (l8 x 712) (rg x 7) (by have := h.2.2; omega)
+  rw [asks_2 x o k, show Sandbox.serve w who (.write (rg x 7).toNat d) = if Sandbox.may (rights' x).write (rg x 7).toNat then ({ w with disk := fun c => if c = (rg x 7).toNat then d else w.disk c }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
+/-- the rights that the starter wants to give -/
+def wanted (x : List UInt8) : Rights := ⟨spaces (l8 x 1008).toNat x 1024, spaces (l8 x 1016).toNat x 1152⟩
+/-- the rest of what `child` looks at: addresses, lengths, at most 8 rights of each kind -/
+def Sound (x : List UInt8) : Prop := (spot x (g x 14) (l8 x 976) (l8 x 984) 0 ≠ 0) ∧ (spot x (g x 14) (l8 x 992) (l8 x 1000) 0 ≠ 0) ∧ (l8 x 984 ≤ 0x1FF000) ∧ (l8 x 1000 ≤ 0x100000) ∧ (l8 x 1008 ≤ 8) ∧ (l8 x 1016 ≤ 8)
+/-- request 4: another process begins exactly if `serve` says yes -/
+theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w who) (s : Sound x) :
+    child x o = answered (Sandbox.serve w who (.start (wanted x))).2 (begin' x (g x 14 + 1) (l8 x 1000) (cp x (pRC x (g x 14) + 1328) (pRC x (g x 14 + 1) + 1024) 272 (cp x (spot x (g x 14) (l8 x 992) (l8 x 1000) 0) (mEM x (g x 14 + 1) + 0x200000) (l8 x 1000)
+          (cp x (spot x (g x 14) (l8 x 976) (l8 x 984) 0) (mEM x (g x 14 + 1)) (l8 x 984) (zer x (mEM x (g x 14 + 1)) 0x4000000 o))))) (answer x 1 o) := by
+  obtain ⟨s1, s2, s3, s4, s5, s6⟩ := s; have n5 := UInt64.le_iff_toNat_le.1 s5; have n6 := UInt64.le_iff_toNat_le.1 s6; simp only [UInt64.reduceToNat] at n5 n6
+  have e := part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by have := h.2.1; omega) (by omega); have f := part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by have := h.2.2; omega) (by omega)
+  rw [show Sandbox.serve w who (.start (wanted x)) = if (Sandbox.part (wanted x).read (rights' x).read) ∧ (Sandbox.part (wanted x).write (rights' x).write) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  delta child; extract_lets i c n p q
+  refine pick ⟨fun q => ?_, fun q => ?_⟩ rfl
+  · simp only [Bool.and_eq_true, beq_iff_eq] at q; exact ⟨e.1 q.1.2, f.1 q.2⟩
+  · simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq]; exact ⟨⟨⟨⟨⟨⟨⟨s1, s2⟩, s3⟩, s4⟩, s5⟩, s6⟩, e.2 q.1⟩, f.2 q.2⟩
+end Sys

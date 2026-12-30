@@ -29,6 +29,11 @@ At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000
 * **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable. Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates. If the firmware uses a task state, PCID or five levels of tables, the machine stops at the start.
 * **Which disk.** Only one whose first block begins with `SANDBOX DISK` (an old partition table, MBR, in the same block); two of them, or none: STOP. So no other disk is ever written.
 
+## Proved (`./check.sh`), about the Lean source of `sys.lean`
+* `Confined.lean`, about the rules alone: `never_written`, `nothing_leaks`.
+* `Guarded.lean`: `only_with_a_right`: whatever the input of `sys` is, an order to write a block stands in its output only if the running process asked for this block and has the right to write it, by the table in the input. `reads`, `writes`, `starts`: if the addresses are good, a request is answered as `serve` does.
+* Not yet: that the table in the input is the one that `sys` wrote before (the base keeps it), and that a process is given only the block that was read. So the chain from `serve` to the disk is not closed.
+
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: leaks through time and caches, errors of the processor, devices that write to memory by themselves.
 
@@ -38,7 +43,7 @@ At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000
 * Rights are checked against the size of the disk only when they are typed.
 
 ## Order
-Done: programs run, read and write blocks, start others; hostile tests. Next: theorem about `sys`: every record that writes a block has a right for it - `serve` - the join with `box_safe`.
+Done: programs run, read and write blocks, start others; hostile tests. The theorems about `sys` above. Next: the state between two runs of `sys` - the join with `box_safe`.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 80 s: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
