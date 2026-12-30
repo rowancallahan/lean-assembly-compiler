@@ -2,7 +2,7 @@
 """cmall.py OUT.tsv [EVERY [FROM]] : every comparison `if A op B then` of the compiler's own source, forced to true and to false, one at a time (cm.py takes them at random): who notices?  After prep.sh, pool.py, gatepool.py, `cc -O2 many.c -o many`.
 Per trial one line: line, def, test, forced value, answer: `no compiler` (it does not compile itself), `ordinary` (a right program comes out different), `attack` (a program of pool.json that Lean refuses, or that has other values in Lean),
 `gate:NAME` (only a text of another gate step; gate:right, a right program of one), `more` (only programs that are right in Lean), `UNNOTICED`; then the text's number.  Goes on where OUT.tsv ends.
-NEW=OLD.tsv : only the trials that OLD.tsv has as UNNOTICED, more or gate:NAME, now with the texts of newpool.py (and, for gate:NAME, again with the others) (SKIP=why.tsv: a check of that list has the forced value anyhow in every program, so it is UNNOTICED without a run) (answer gate:lexgen:PART; gate:lexgen:right = a right program of new_right.pack comes out different); at the end OUT.tsv.all = OLD.tsv with the new answers put in."""
+NEW=OLD.tsv : only the trials that OLD.tsv has as UNNOTICED, more or gate:NAME, now with the texts of newpool.py (and, for gate:NAME, again with the others) (SKIP=why.tsv: a check of that list has the forced value anyhow in every program, so it is UNNOTICED without a run) (ONLY=FILE.tsv: only the trials of that list, no OUT.tsv.all) (answer gate:lexgen:PART; gate:lexgen:right = a right program of new_right.pack comes out different); at the end OUT.tsv.all = OLD.tsv with the new answers put in."""
 import collections, json, os, random, re, struct, subprocess, sys
 from multiprocessing import Pool
 from judge import H, W, batch, comp, nano
@@ -51,11 +51,12 @@ if __name__ == "__main__":
     if NEW: RIGHT3 = many(H + "/cur.x86", "new_right.pack"); assert min(RIGHT3) > 1
     J = [(k, w, 0) for k in range(len(C)) for w in ("true", "false")]; e, f = [int(x) for x in sys.argv[2:4]] + [1, 0][len(sys.argv) - 2:]; J = J[f::e]
     if NEW: O = [l.split("\t")[4] for l in open(os.environ["NEW"])]; O = [x.rstrip("\n") for x in O]; assert len(O) == len(J); assert (e, f) == (1, 0); ALL = [o in ("UNNOTICED", "more") or o[:5] == "gate:" and o != "gate:right" for o in O]; J = [(k, w, o in ("UNNOTICED", "more")) for (k, w, _), o in zip(J, O) if o in ("UNNOTICED", "more") or o[:5] == "gate:" and o != "gate:right"]
+    if os.environ.get("ONLY"): L = {tuple(l.rstrip("\n").split("\t")[:4]) for l in open(os.environ["ONLY"])}; J = [j for j in J if (str(SRC.count("\n", 0, C[j[0]].start()) + 1), re.findall(r"(?m)^def ([A-Za-z0-9_']+)", SRC[:C[j[0]].start()])[-1], C[j[0]][0], j[1]) in L]; assert len(J) >= len(L), (len(J), len(L))
     out = sys.argv[1]; done = sum(1 for _ in open(out)) if os.path.exists(out) else 0; print(len(J), "trials,", done, "done", flush=True)
     with Pool(int(os.environ.get("J", 4))) as p, open(out, "a") as g:
         for r in p.imap(trial, J[done:]): g.write("\t".join(map(str, r)) + "\n"); g.flush()
     n = collections.Counter(l.rstrip("\n").split("\t")[4] for l in open(out)); print(dict(n))
-    if NEW:
+    if NEW and not os.environ.get("ONLY"):
         N = iter([l.rstrip("\n").split("\t") for l in open(out)]); B = [next(N) if a else l.rstrip("\n").split("\t") for a, l in zip(ALL, open(os.environ["NEW"]))]; assert next(N, None) is None
         for (k, w, _), b in zip([(k, w, 0) for k in range(len(C)) for w in ("true", "false")], B): assert (C[k][0], w) == (b[2], b[3]), b
         open(out + ".all", "w").write("".join("\t".join(b) + "\n" for b in B)); print("all:", dict(collections.Counter(b[4] for b in B)))

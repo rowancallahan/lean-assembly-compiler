@@ -24,3 +24,9 @@ Order: `prep.sh`, `pool.py`, `gatepool.py`, `cc -O2 many.c -o many`, then
 * `reach.py`: does any program meet the case at all? `cover.py`: do the complete sets? `why.py`: `why.tsv`, a class of reasons per check that nothing meets.
 * `lost.py OLD.x86 NEW.x86`: a new compiler against an old one that has been judged in full.
 `limits.py`: the largest program per construct (`Testing/notes/COMPILER_LIMITS.md`).
+## A compiler that frees lists
+* `frees.py SEED COUNT [ROUNDS]`: random programs with `Buf` and `Bytes` lists; a block freed too early or twice shows as another value, a list lost per round as a stop for lack of memory. Both are failures.
+* `freecontrol.py OUT SEED COUNT`: the control: with planted mistakes, and the compiler's own check of its frees switched off, `frees.py` must report wrong values.
+* `stops.py`: 85 programs that once ran out of memory, and 2,992 forms of a list whose last use is one read.
+* `bigtext.py`: every construct in texts of 8 KB to 1 MB, against the outcomes in `bigtext.txt`.
+* `codecheck.py`: the checks behind the front end, with ordinary programs (`code.tsv`).
