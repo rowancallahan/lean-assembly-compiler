@@ -1,14 +1,5 @@
 -- uses: DiffWrite
 /-! ## All together -/
-theorem cuts_le (l : List UInt8) : (cuts l).length ≤ l.length := by
-  induction l with
-  | nil => exact Nat.le_refl _
-  | cons c l ih =>
-    rw [cuts]; split
-    · simp; omega
-    · split
-      · simp
-      · next h => rw [h] at ih; simp at ih ⊢; omega
 theorem tidy_len {s} (h : tidy s) : s.length ≤ (old s).length + (new s).length := by
   induction s with
   | nil => exact Nat.zero_le _
@@ -214,7 +205,7 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
         have : (argsEnd x + 4 + size x (argsEnd x) + 4).toNat = (argsEnd x + 4 + size x (argsEnd x)).toNat + 4 := add_nat _ _ (by rw [show (4 : UInt64).toNat = 4 from rfl]; omega)
         unfold len'; omega)
       change p0 = _ at s1; change pp = _ at z1
-      have l1 := cuts_le f; have l2 := cuts_le g
+      have l1 := cuts_count f; have l2 := cuts_count g
       have s0 : p0 = t1 := by rw [s1]; rfl
       rw [s0] at z1
       have ha : a.toNat = (cuts f).length := by

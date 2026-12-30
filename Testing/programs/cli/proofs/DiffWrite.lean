@@ -1,4 +1,4 @@
--- uses: DiffTable
+-- uses: DiffTable Steps
 /-! ## Writing it
 `Here f i j s`: `i` and `j` lines have been passed, the way `s` is still to go, and its marks are in `f` -/
 structure Here (A B : List Line) (f : Buf) (i j : Nat) (s : List Step) : Prop where
@@ -25,8 +25,6 @@ theorem Here.app {A B f} (p : List Step) : ∀ {i j r}, Here A B f i j (p ++ r) 
       have a1 := drop_app (u := d) h4 h6; have a2 := drop_app (u := a) h5 h7
       have := ih (i := i + d.length) (j := j + a.length) (r := r) ⟨⟨pa ++ List.replicate d.length 1, pb ++ List.replicate a.length 1, by rw [h1]; simp [marksA, marksB], by simp [h2], by simp [h3]⟩, a1.1, a2.1, a1.2.1, a2.2.1⟩
       rw [show i + (old (.swap d a :: p)).length = i + d.length + (old p).length by simp [old]; omega, show j + (new (.swap d a :: p)).length = j + a.length + (new p).length by simp [new]; omega]; exact this
-theorem old_app (p r : List Step) : old (p ++ r) = old p ++ old r := by induction p with | nil => rfl | cons c p ih => cases c <;> simp [old, ih]
-theorem new_app (p r : List Step) : new (p ++ r) = new p ++ new r := by induction p with | nil => rfl | cons c p ih => cases c <;> simp [new, ih]
 /-- the marks that are read at this place -/
 theorem Here.getA {A B f i j s} (h : Here A B f i j s) (t : Nat) (ht : t < (old s).length) : f.getD (i + t) 0 = (marksA s).getD t 0 := by
   obtain ⟨pa, pb, h1, h2, h3⟩ := h.marks
@@ -287,21 +285,6 @@ theorem unifiedForm_eq (c n i j : Nat) (s) : unifiedForm c (n + 1) i j s = if (l
     text "@@ -" ++ unifiedRange (i + ((run s).length - c)) (old ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length ++ text " +" ++ unifiedRange (j + ((run s).length - c)) (new ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length ++ text " @@\n" ++
       ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1).flatMap Step.written ++
       unifiedForm c n (i + ((run s).length - c) + (old ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length) (j + ((run s).length - c) + (new ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length) (pieceOf c (later s)).2 := rfl
-theorem pieceOf_app (c : Nat) (s : List Step) : (pieceOf c s).1 ++ (pieceOf c s).2 = s := by
-  fun_induction pieceOf c s with
-  | case1 d a s run' later' h => simp
-  | case2 d a s run' later' h p ih =>
-    have := run_later s
-    simp only [List.cons_append, List.append_assoc]; rw [ih]; exact congrArg _ this
-  | case3 s h => rfl
-theorem stays_len (t : List Step) (h : ∀ c ∈ t, c.stays = true) : (old t).length = t.length ∧ (new t).length = t.length := by
-  induction t with
-  | nil => exact ⟨rfl, rfl⟩
-  | cons c t ih =>
-    have := ih fun c hc => h c (List.mem_cons_of_mem _ hc)
-    cases c with
-    | keep l => simp [old, new, this]
-    | swap d a => have := h _ List.mem_cons_self; cases this
 theorem run_stays (s : List Step) : ∀ c ∈ run s, c.stays = true := by
   induction s with
   | nil => intro c h; cases h

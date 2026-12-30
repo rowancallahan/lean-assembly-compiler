@@ -6,7 +6,8 @@ export H=$(cd "$(dirname "$0")" && pwd) ELAN_TOOLCHAIN=$(cat "$(dirname "$0")/..
 # the shared proof files that FILE uses, each after those it uses itself
 uses() { local u; for u in $(sed -n 's/^-- uses: //p' "$1"); do uses "$H/proofs/$u.lean"; echo "$u"; done; }
 text() { cat "$H/../../../Nano/Main/Prelude.lean"; for l in $(sed -n 's/^-- lib: //p' "$H/tools/$1.lean"); do cat "$H/lib/$l.lean"; done
-  cat "$H/tools/$1.lean" "$H/proofs/Common.lean"; for u in $(uses "$H/proofs/$1.lean" | awk '!s[$0]++'); do cat "$H/proofs/$u.lean"; done; cat "$H/proofs/$1.lean"; }
+  cat "$H/tools/$1.lean"; for l in $(sed -n 's/^-- lib: //p' "$H/proofs/$1.lean"); do cat "$H/lib/$l.lean"; done  # pieces that only the proof speaks of
+  cat "$H/proofs/Common.lean"; for u in $(uses "$H/proofs/$1.lean" | awk '!s[$0]++'); do cat "$H/proofs/$u.lean"; done; cat "$H/proofs/$1.lean"; }
 if [ "${1:-}" = --text ]; then text "$2"; exit; fi
 export W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 [ $# -gt 0 ] || set -- $(cd "$H/tools" && ls *.lean | sed 's/\.lean$//')

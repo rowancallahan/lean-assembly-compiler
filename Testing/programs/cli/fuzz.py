@@ -312,7 +312,7 @@ def _():
 def near(k):  # two texts, the second made from the first one
     A = R.choice(["ab", "abc", "abcdefgh"]); a = ["".join(R.choices(A, k=R.choice([0, 1, 1, 1, 2]))) for _ in range(k)] if R.random() < .8 else R.choices(LOG, k=k); b = list(a)
     for _ in range(R.choice([0, 1, 1, 2, 3, 5, k // 2])):
-        i = R.randint(0, len(b)); j = R.randint(i, min(len(b), i + 4)); r = R.random()
+        i = R.randint(0, len(b)) if R.random() < .85 else len(b); j = R.randint(i, min(len(b), i + 4)); r = R.random()
         b[i:j] = [] if r < .3 else R.choices(a or ["x"], k=R.randint(1, 3)) if r < .6 else ["%d" % R.randint(0, 9)] * R.randint(1, 3) if r < .9 else b[i:j] * 2
     return [("\n".join(l) + "\n" * (len(l) > 0 and R.random() < .8)).encode() for l in (a, b)]
 def changed(t):  # the changed lines of a unified output, with their places
@@ -333,6 +333,35 @@ def diff_ok(a, fs, me, ref):
 @tool("diff", lambda a, f: ["diff", "-ad"] + sum((["--label", n] for n in f if not {"-q"} & set(a) and any(l[:2] in ("-u", "-U") for l in a)), []) + a + f)
 def _(): return bad(R.choice([[], [], ["-u"], ["-u"], val("-U", R.choice(["0", "1", "2", "5", "x"])), ["-q"], ["-ad"]])), near(R.choice([0, 1, 3, 6, 12, 40, 200])) if R.random() < .8 else two(), b""
 
+# patch. GNU's leaves files behind, so it runs in the temporary directory. Ours takes a piece only at its place, prints nothing if one does not fit, and refuses a broken patch; GNU's looks for another place, prints what it has and passes over the rest. So: with status 0 the bytes are GNU's; with 1 GNU's fails too, or it says that a piece was moved or had no exact place; 2 is only right for a patch that was damaged, or wrong options
+def hurt(p):  # a patch with a mistake
+    l = p.split(b"\n"); i = R.randrange(len(l)); r = R.random(); h = [k for k, t in enumerate(l) if t[:2] == b"@@" or t[:1].isdigit()]
+    if r < .04 and h: l.insert(R.choice(h) + 1, b"\\ No newline at end of file")
+    elif r < .1: return p[:-1]
+    elif r < .2 and len(h) > 1: k = R.randrange(len(h) - 1); a, b, c = h[k], h[k + 1], (h + [len(l) - 1])[k + 2]; l = l[:a] + l[b:c] + l[a:b] + l[c:]  # two pieces in the wrong order
+    elif r < .45 and h: i = R.choice(h); d = [m.start() for m in re.finditer(rb"[0-9]", l[i])]; k = R.choice(d); l[i] = l[i][:k] + R.choice([b"0", b"1", b"2", b"3", b"7", b"", b"12", b",1", b"99999999999999999999"]) + l[i][k + 1:]
+    elif r < .55: del l[i]
+    elif r < .65: l.insert(i, R.choice(l + [b"---", b"\\ No newline at end of file", b"> x", b"< x", b"@@ -1 +1 @@", b"1d0", b" ", b"-", b"+"]))
+    elif r < .75 and len(l) > 1: i = R.randrange(len(l) - 1); l[i], l[i + 1] = l[i + 1], l[i]
+    elif r < .85: k = R.randrange(len(l[i]) + 1); l[i] = l[i][:k] + R.choice([b" ", b"a", b"-", b"+", b"\\", b"\r", b""]) + l[i][k + 1:]
+    elif r < .92: l = l[:i + 1]
+    else: l = [R.choice([b"diff a b", b"Index: x", b"", b"--- 1d0", b"\\ x", b"*** a"])] + l
+    return b"\n".join(l)
+def patch_ok(a, names, fs, i, me):
+    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x in ("-o", "-", "-s", "-n", "-u")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
+    p = subprocess.run(["patch", "-F0", "--binary", "-f", "--verbose"] + [x for x in a if x != "-s"] + names, input=i, capture_output=True, env=E, timeout=4, cwd=os.path.dirname(names[0])); said = p.stdout[len(me[0]):] + p.stderr
+    if me[1] == 1: return me[0] == b"" and (p.returncode > 0 or b"offset" in said or HURT[0] or b"\n\\" in i or fs[0][-1:] != b"\n")
+    if b"offset" in said and b"@@" not in i: return False  # without context there is only one place
+    return b"too large" in said or (HURT[0] or HURT[1] is None) and (b"FAILED" in said or b"offset" in said) and b"@@" in i or p.returncode == 0 and p.stdout == me[0] and (HURT[0] or HURT[1] in (None, me[0]))
+HURT = [False, b""]
+@tool("patch", lambda a, f: ["env", "-C", os.path.dirname(f[0]), "patch", "-F0", "--binary", "-f"] + a + f)
+def _():
+    a, b = near(R.choice([0, 1, 3, 6, 12, 40])); k = R.choice([["--normal"], ["--normal"], ["-u"], ["-U0"], ["-U1"]])
+    with tempfile.TemporaryDirectory() as d: p = subprocess.run(["diff", "-a"] + k + files(d, [a, b]), capture_output=True, env=E).stdout
+    HURT[:] = [R.random() < .4, b]
+    if HURT[0]: p = hurt(p)
+    if R.random() < .3: HURT[1] = None; a = a[:-1] if R.random() < .3 else near(12)[0] if R.random() < .1 else b"".join(R.choice([l, l, l, l, l, l, b"", b"q\n"]) for l in a.splitlines(True))
+    o = R.choice([[], [], [], ["-s"], ["-n" if k[0] == "--normal" else "-u"], ["-u"], ["-n"]]); return bad([*o, "-o", "-"] if R.random() < .5 else ["-o", "-", *o], ("-Q", "-ox")), [a], p
 def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
     if me[1]: return me == (b"", 1) and ref[1] == 1
@@ -368,7 +397,7 @@ def one_tool(t):
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
-            assert diff_ok(a, fs, me, ref) if t == "diff" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            assert diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
@@ -391,12 +420,14 @@ def one_spec(t):
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):
-                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st))
+                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i)
+                if t == "patch" and (HURT[0] or st or HURT[1] != out): continue  # there GNU's answer is another one on purpose
+                a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
         open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
         m = re.search(r"case (\d+): .*", p.stdout, re.S); assert not m, f"{t} {C[int(m[1])]} {m[0]}"
-        assert p.returncode == 0 and f"{N} runs equal" in p.stdout, (t, p.stdout[-2000:]); return f"{t}: spec, {N} runs equal"
+        assert p.returncode == 0 and len(C) > N // 4 and f"{len(C)} runs equal" in p.stdout, (t, p.stdout[-2000:]); return f"{t}: spec, {len(C)} runs equal"
 if __name__ == "__main__":
     A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"
     with multiprocessing.Pool(os.cpu_count()) as p:

@@ -1,27 +1,5 @@
 -- uses: DiffPath Cell
 /-! ## The lines in the buffer `p` -/
-theorem cuts_flat (l : List UInt8) : (cuts l).flatten = l := by
-  induction l with
-  | nil => rfl
-  | cons c l ih =>
-    rw [cuts]; split
-    · next h => subst h; simp [ih]
-    · split
-      · next h => rw [h] at ih; simp at ih; simp [ih]
-      · next h => rw [h] at ih; simp at ih ⊢; exact ih
-theorem cuts_ne {l : List UInt8} (h : l ≠ []) : cuts l ≠ [] := fun q => h (by have := cuts_flat l; rw [q] at this; exact this.symm)
-theorem cuts_line (a b : List UInt8) (h : 10 ∉ a) : cuts (a ++ 10 :: b) = (a ++ [10]) :: cuts b := by
-  induction a with
-  | nil => rw [List.nil_append, cuts, if_pos rfl]; rfl
-  | cons c a ih => simp at h; rw [List.cons_append, cuts, if_neg (Ne.symm h.1), ih h.2]; rfl
-theorem cuts_last (a : List UInt8) (h : 10 ∉ a) (h0 : a ≠ []) : cuts a = [a] := by
-  induction a with
-  | nil => exact absurd rfl h0
-  | cons c a ih =>
-    simp at h; rw [cuts, if_neg (Ne.symm h.1)]
-    by_cases q : a = []
-    · subst q; rfl
-    · rw [ih h.2 q]
 /-- from place `n` on the buffer has the starts of the lines `L`, and then the end of the last one -/
 def Starts (x : List UInt8) (p : Buf) (n : Nat) (L : List Line) : Prop := ∀ k (h : k < L.length), Seg x (p.getD (n + k) 0) (p.getD (n + k + 1) 0) L[k] ∧ L[k] ≠ []
 theorem starts_eq {x e} (l : List UInt8) : ∀ (n : Nat) (i : UInt64) (b : Buf), Seg x i e l → l.length < n → ∃ q, starts n x i e b = b ++ q ∧ q.length = (cuts l).length + 1 ∧ q.getD 0 0 = i ∧ Starts x q 0 (cuts l) := by
@@ -31,21 +9,14 @@ theorem starts_eq {x e} (l : List UInt8) : ∀ (n : Nat) (i : UInt64) (b : Buf),
     exact ⟨[e], by rw [starts, if_neg h.nil]; rfl, rfl, h.nil_eq.symm, fun k h => by simp [cuts] at h⟩
   | more l hl ih =>
     intro n i b h hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
-    obtain ⟨a, d, h1, h2, h3, h4, h5, h6⟩ := line_step h hl
-    obtain ⟨q, q1, q2, q3, q4⟩ := ih d h3 n _ (bpush b i) h5 (by omega)
-    obtain ⟨c, c1, c2⟩ : ∃ c, cuts l = c :: cuts d ∧ l = c ++ d := by
-      rcases h6 with ⟨rfl, rfl⟩ | rfl
-      · exact ⟨l, cuts_last l h2 hl, by simp⟩
-      · exact ⟨a ++ [10], cuts_line a d h2, by simp⟩
-    have c3 : c ≠ [] := by rintro rfl; have := congrArg List.length c2; simp at this; omega
+    obtain ⟨c, d, h1, h5, c1, c2, c3⟩ := line_cut h hl
+    have h4 : d.length < l.length := by have := congrArg List.length c2; have := List.length_pos_iff.2 c3; simp at *; omega
+    obtain ⟨q, q1, q2, q3, q4⟩ := ih d h4 n _ (bpush b i) h5 (by omega)
     refine ⟨i :: q, by rw [starts, if_pos (h.pos hl), q1]; simp [bpush], by rw [c1]; simp [q2], rfl, fun k hk => ?_⟩
     cases k with
     | zero =>
-      obtain ⟨u, u1, u2⟩ := (h.of_eq c2).append
-      have : u = nextLine (lineEnd (len' x) x i e) e := UInt64.toNat_inj.1 (by have := u2.le; have := h5.le; omega)
-      subst this
       rw [show (i :: q).getD (0 + 0) 0 = i from rfl, show (i :: q).getD (0 + 0 + 1) 0 = q.getD 0 0 from rfl, q3]
-      simp only [c1, List.getElem_cons_zero]; exact ⟨u1, c3⟩
+      simp only [c1, List.getElem_cons_zero]; exact ⟨h1, c3⟩
     | succ k =>
       have := q4 k (by rw [c1] at hk; simpa using hk)
       simp only [c1, List.getElem_cons_succ]

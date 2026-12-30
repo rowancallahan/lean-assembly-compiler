@@ -1,13 +1,13 @@
 # The utilities of POSIX.1-2024 and nano
 
-**155 utilities:** 42 done, 0 can be done now, 15 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
+**155 utilities:** 43 done, 0 can be done now, 14 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
 
 Where the list comes from: the names of POSIX.1-2017 from Ubuntu's package `manpages-posix` 2017a; the site of the 2024 edition could not be reached (2026-12-28).
 The differences to 2024 are **from memory**: removed `fort77` and the eleven batch tools `qalter` .. `qsub`; `c99` became `c17`; added `gettext`, `msgfmt`, `ngettext`, `xgettext`, `readlink`, `realpath`, `timeout`.
 Not counted: the 15 special commands inside the shell (`break`, `:`, `.`, `eval`, `exec`, `exit`, `export`, ..). The BB column: BusyBox 1.36.1 as Ubuntu builds it has it (names only, no code was read).
 Done means: compiled by nano, fuzzed against the real tool, with a theorem; which options and what is proved is in README.md.
 
-## Done (42)
+## Done (43)
 
 | utility | BB | note |
 |---|---|---|
@@ -37,6 +37,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `nl` | yes | one section; no patterns |
 | `od` | yes | -A -t -b -c -v, one format at a time |
 | `paste` | yes | -d -s, two files |
+| `patch` | yes | normal and unified, one file, result to stdout (`-o -`); a piece must fit exactly |
 | `pathchk` |  | -p: checks the characters and lengths only |
 | `printf` | yes | %s %d %i %c %%, escapes; no widths |
 | `sed` | yes | several commands d p q = s, patterns in s and in addresses, files; no groups in the new text, no { }, no hold space |
@@ -54,7 +55,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `uuencode` | yes | stdin, name and mode as arguments |
 | `wc` | yes | -l -w -c -m |
 
-## A useful part can be done, not started (15)
+## A useful part can be done, not started (14)
 
 | utility | BB | note |
 |---|---|---|
@@ -66,7 +67,6 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `getopts` |  | the parsing is bytes in, bytes out; as a tool it sets shell variables |
 | `msgfmt` |  | text in, binary out |
 | `nm` |  | the same: reads an object file |
-| `patch` | yes | on stdin plus one file, result to stdout |
 | `pr` |  | without the date in the header |
 | `split` |  | cutting works, but it writes many files |
 | `strip` |  | bytes in, bytes out on an object file; the format is work |

@@ -1,12 +1,5 @@
--- uses: Text Opts NumOpt Print Say Files Same
-/-! ## What a difference is
-A line goes up to its newline, which is a part of it; only the last one can be without it. So a text is its lines one after the other (`cuts_flat`), and a last line without a newline is not equal to one with it. -/
-abbrev Line := List UInt8
-def cuts : List UInt8 → List Line
-  | [] => []
-  | c :: l => if c = 10 then [10] :: cuts l else match cuts l with
-    | [] => [[c]]
-    | a :: t => (c :: a) :: t
+-- uses: Cuts Opts NumOpt Print Say Files Same
+/-! ## What a difference is -/
 /-- a step of a way from one text to another: a line stays, or some lines are taken away and others are put in their place -/
 inductive Step where
   | keep (l : Line)

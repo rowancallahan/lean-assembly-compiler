@@ -1,7 +1,7 @@
 # Command line tools written for nano
 
-42 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
-[POSIX.md](POSIX.md) goes through the full list of 155: 42 done, 15 in part, 83 need something nano lacks, 15 too big.
+43 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
+[POSIX.md](POSIX.md) goes through the full list of 155: 43 done, 14 in part, 83 need something nano lacks, 15 too big.
 
     ./build.sh OUT              # nano compiles all tools: OUT/cat, OUT/grep, .., and OUT/nanobox (no Lean needed)
     ./fuzz.py OUT 1000          # each against the real program: output bytes and exit status, random inputs
@@ -46,6 +46,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `nl` | `-b a/t/n -w -s -v -i` | full | no pages (`\:`), no patterns, `-w` up to 4096 |
 | `od` | `-A -t -b -c -v` | full | one format of 1 or 2 bytes at a time, no `-j -N` |
 | `paste` | `-d -s` | full | exactly two files |
+| `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | `%s %c %d %i %%`, escapes | full | no widths, no `%b %x %o`; a mistake gives no output at all, the real one prints what comes before it; numbers below 2^40, `010` is refused |
 | `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q =` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
@@ -86,6 +87,13 @@ For all: options come before the operands, `--` ends them; if an option is given
 * **Other than GNU:** the headers of `-u` have no time of the file; binary files are treated as text (as with `-a`); two files only, no directories, no `-` for stdin; no `-b -i -w -B -c -e -r -y`.
 * **How it is fuzzed:** GNU `patch` makes the second file of our output, there are not more changed lines than with `diff -d`, and where GNU changes the same lines the bytes are equal.
 * 9000 lines with 60 changes 0.02 s, 6000 lines with half of them changed 0.23 s. Measured, not proved.
+
+### `patch`
+* **What is proved:** `patch_correct`, the output and the status are what `spec` in [proofs/PatchSpec.lean](proofs/PatchSpec.lean) says, for every file and every patch, broken ones too. And `patch_undoes_diff`: if `diff` (normal, `-u` or `-U N`) gave `out` for the files `a` and `b`, then `patch` gives `b` and status 0 for `a` and `out`. The one condition besides the usual sizes: no newline in the two file names, for they stand in the headers.
+* **It does not guess.** A piece must fit exactly at the line it names: status 1 if not. A broken patch: status 2. In both cases there is no output. GNU's looks for another place, prints what it has, writes `.rej` files, and passes over what it can't read behind the last piece.
+* Lines before the first piece are passed over (mail, `diff --git`), but none with `@`, `<` or `>` in front: that is what a piece with a damaged first line looks like. The last line of a patch must end with a newline.
+* **Other than GNU:** where the lines will be in the result (`+3,5`) is not checked; less context behind a change than in front does not mean the end of the file; one file only, the result goes to stdout, so `-o -` must be given; no `-R -p -i -d -b -F`, no context diffs or `ed` scripts.
+* **How it is fuzzed:** patches of GNU `diff`, 4 of 10 of them damaged, 3 of 10 for a file that has changed. Status 0: the bytes are GNU's. Status 1: GNU's fails too, or says that it moved a piece, or the patch was damaged, or a line without a newline is involved. Status 2: only for damaged patches and wrong options. So for damaged patches the choice between 1 and 2 rests on the spec alone.
 
 The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back), `tr1 A B`, `bytesrev`, `glob PATTERN` (exactly the lines with a piece that fits; `*` and `?`).
 
@@ -133,7 +141,7 @@ What tools need from outside, seen in the 155:
 | messages on stderr | none, but all 35 are silent where the real one explains |
 
 ## One program with all tools
-`nanobox` holds the machine code of the 47 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)). As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
+`nanobox` holds the machine code of the 48 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)). As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
 For a theorem two things are missing: a tool gets the block without the program's name, and "the input without its first word" can't be made and passed on (`x.drop k`); and the proofs would have to follow the renaming, for want of namespaces.
 
 ## Ranking: what to add first

@@ -44,3 +44,17 @@ diff | tools/diff.lean | let k : UInt64 := least c (i1 - i) | let k : UInt64 := 
 diff | tools/diff.lean | if y.val == 0 then 3 else | if y.val == 0 then 2 else
 diff | tools/diff.lean | if g == a && g == b then put [] 0 | if g == a then put [] 0
 diff | tools/diff.lean | || 1099511627776 < c then put [] 2 | then put [] 2
+patch | tools/patch.lean | rd x (e - 1) != 10 then noHead 0 | false then noHead 0
+patch | tools/patch.lean | let g : UInt64 := if p.n == 1 then 1 else p.b | let g : UInt64 := if p.n == 1 then 0 else p.b
+patch | tools/patch.lean | { ok := 1, a := p.a - 1, g := g, c := c, s := 0 } | { ok := 1, a := p.a, g := g, c := c, s := 0 }
+patch | tools/patch.lean | { ok := 1, a := a, g := 0, c := d - c + 1, s := 0 } | { ok := 1, a := a - 1, g := 0, c := d - c + 1, s := 0 }
+patch | tools/patch.lean | g := b - a + 1, c := d - c + 1, s := 1 } | g := b - a + 1, c := d - c + 1, s := 0 }
+patch | tools/patch.lean | { z := q - 1, j := nextLine (lineEnd (len' x) x q e) e } | { z := q, j := nextLine (lineEnd (len' x) x q e) e }
+patch | tools/patch.lean | if a < i then 0 else pass | if a < i then f else pass
+patch | tools/patch.lean | else if i < e then pass n x (nextLine (lineEnd (len' x) x i e) e) e (k - 1) else 0 | else if i < e then pass n x (nextLine (lineEnd (len' x) x i e) e) e (k - 1) else e
+patch | tools/patch.lean | same (len' x) x f u r z == 0 then put [] 1 | false then put [] 1
+patch | tools/patch.lean | else if q == 1 then put [] 1 else run n x d e k f j i g (c - 1) | else run n x d e k f j i g (c - 1)
+patch | tools/patch.lean | (if g != 0 || c != 0 then put [] 2 else if | (if
+patch | tools/patch.lean | if p < r.z && (rd x p == 64 || rd x p == 60 || rd x p == 62) then { k := 0, p := p } else start | start
+patch | tools/patch.lean | if rd x (e - 1) != 10 then put [] 2 else | 
+patch | tools/patch.lean | if t == 32 then run n x d e k u j (i + 1) (g - 1) (c - 1) s (copy (len' x) x f u o) | if t == 32 then run n x d e k u j (i + 1) (g - 1) c s (copy (len' x) x f u o)
