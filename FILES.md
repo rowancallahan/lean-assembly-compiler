@@ -28,6 +28,20 @@
 
 **Assumed of the disk:** a sector is written wholly or not at all; behind a flush all earlier writes are there, that is: **a disk that reports the flush as done has done it**; without one, any of them in any order (`Stop`). A half-written sector matters only in the switch; there FAT32 has no answer. A disk that lies about flush breaks the promise.
 
+**Disks with physical sectors of 4096 bytes that show blocks of 512 (512e).** To change one block they read 8, change one, and write all 8.
+**Assumed, in one sentence: when the power fails, the disk has written each physical sector, also one of 4096 bytes, wholly or not at all, so a block that we did not write keeps its bytes.** Then `Stop` still fits: of the blocks between two flushes some are new and the others old.
+- *What is promised:* NVMe has a number for it, AWUPF: a write up to this size is after a power cut all old or all new. One block is the least it can say. That neighbours in the same physical sector stay, I found nowhere. For ATA I found definitions of the two sizes and no promise. Dell's guide for 512e disks says that a power cut during such a write can damage neighbouring blocks without a message, and that most client disks of its time had no protection against it. The texts of the standards could not be read here (their hosts are blocked); this is from search results and must be looked up.
+- *If the assumption is wrong,* and a cut can make the 8 blocks unreadable, `safe` is lost, and not only at the switch (`test/files_groups.py`):
+
+| write | what else is in its 8 blocks |
+|---|---|
+| content into new clusters | nothing in use, if clusters have at least 4096 bytes and begin at a multiple of 8 blocks of the disk; else perhaps other files |
+| the count of free clusters (step 1) | the first sector of the volume: without it nothing can be read |
+| the tables (steps 1 and 3) | the chains of other files. The second copy is no help: our reader uses only the first, and no flush is between the two |
+| the entry (step 2, the switch) | other entries of the directory; with small clusters also other files |
+
+- *Writing all 8 blocks at once* repairs nothing if the sector can become unreadable. The count could be left alone, and the tables written with a flush between them and a reader that takes the second; but the directory has no second copy, and the root cannot move without a write to the first sector. So on FAT32 there is no full repair without a log that other computers would not replay.
+
 **Flush.** The common firmware EDK2 drops it for SATA and USB disks and answers "done" (`AtaBlockIoFlushBlocks`: "return directly"; found by `test/files_box.py`). So the sandbox sends it itself, past that function. Seen in QEMU: on SATA, USB and NVMe the disk gets the writes and flushes of the Lean function, one by one. Without them our promise would hold only for a disk that keeps the order of the writes: 15 of 40 subsets of the writes of `save` over an old file left neither the old nor the new tree.
 **Errors of the disk.** Every answer of the system but 0 means: not done. Each command asks for one flush before its first write; if that is refused, or a read fails before anything was written, nothing is written, and the user reads why. After an error of a write or of a later flush nothing more is written, and the user reads that it was not finished: the disk is then as after a power cut at this place, so the old tree or the new one is there (`safe`; assumed: a block whose write failed holds the old or the new bytes). No writing with a weaker promise. A disk may say only at its second flush that it cannot (QEMU does not even pass on the first, as there is nothing to flush): then the first command stops behind its first group, with the old tree, and the next ones write nothing. On USB after an error of a write the firmware does not reach the disk any more, and the sandbox stops; start again.
 
