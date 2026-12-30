@@ -7,107 +7,32 @@ namespace Sand.Bytes
 open Proven.Top Proven.Top.Alloc X86K Asm JT NanoMain ExprSpec
 open _root_.Code (Ins)
 variable [P : Progs] [B : Boots]
-section
-variable [S : Scope] {W : Prop} {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} {Q : Real → Prop}
-theorem next_code {r r' : Real} (h : Next r r') : r'.cpu.code = r.cpu.code := by
-  cases h with
-  | instr e => exact runs_code (runs_one e)
-  | gate _ G => exact G.comes.code
-  | enter _ E => exact E.comes.code
-  | begun _ E => exact E.comes.code
-theorem Goes.next (aw : Away C) {r : Real} (g : Goes W Q r) (hc : r.cpu.code = C) : (Q r) ∨ ((Alive W r) ∧ (∀ (r' : Real), Next r r' → Goes W Q r')) := by
-  have stuck : ∀ {s s' : X86KState} {a : UInt64}, s.code = C → C a = none → pcOf s = a → x86K.step s = some s' → False := fun hc ha hp e => by
-    have := no_step (by rw [hp, hc]; exact ha); rw [this] at e; cases e
-  cases g with
-  | here q => exact .inl q
-  | instr e g =>
-    refine .inr ⟨.inl ⟨_, e⟩, fun r' N => ?_⟩; cases N with
-    | instr e' => cases e.symm.trans e'; exact g
-    | gate p _ => exact (stuck hc aw.gate p e).elim
-    | enter p _ => exact (stuck hc aw.boss p e).elim
-    | begun p _ => exact (stuck hc aw.sixteen p e).elim
-  | gate p a g =>
-    refine .inr ⟨.inr (.inl ⟨p, a⟩), fun r' N => ?_⟩; cases N with
-    | instr e => exact (stuck hc aw.gate p e).elim
-    | gate _ G => exact g _ G
-    | enter p' _ => exact absurd (p.symm.trans p') aw.one
-    | begun p' _ => exact absurd (p.symm.trans p') aw.two
-  | enter p a g =>
-    refine .inr ⟨.inr (.inr (.inl ⟨p, a⟩)), fun r' N => ?_⟩; cases N with
-    | instr e => exact (stuck hc aw.boss p e).elim
-    | gate p' _ => exact absurd (p'.symm.trans p) aw.one
-    | enter _ E => exact g _ E
-    | begun p' _ => exact absurd (p.symm.trans p') aw.three
-  | begun p g =>
-    refine .inr ⟨.inr (.inr (.inr p)), fun r' N => ?_⟩; cases N with
-    | instr e => exact (stuck hc aw.sixteen p e).elim
-    | gate p' _ => exact absurd (p'.symm.trans p) aw.two
-    | enter p' _ => exact absurd (p'.symm.trans p) aw.three
-    | begun _ E => exact g _ E
-/-- `Goes`, along one path `p` of `n` steps -/
-theorem Goes.path (aw : Away C) (n : Nat) : ∀ (p : Nat → Real), Goes W Q (p 0) → (p 0).cpu.code = C → (∀ (k : Nat), k < n → Next (p k) (p (k + 1))) →
-    (∀ (k : Nat), k ≤ n → Alive W (p k)) ∨ (∃ (k : Nat), (k ≤ n) ∧ (Q (p k)) ∧ ((p k).cpu.code = C) ∧ (∀ (j : Nat), j < k → Alive W (p j))) := by
-  induction n with
-  | zero =>
-    intro p g hc _; rcases g.next aw hc with q | ⟨a, _⟩
-    · exact .inr ⟨0, Nat.le_refl _, q, hc, fun j h => by omega⟩
-    · exact .inl fun k h => by rw [show k = 0 by omega]; exact a
-  | succ n ih =>
-    intro p g hc h; rcases g.next aw hc with q | ⟨a, g'⟩
-    · exact .inr ⟨0, Nat.zero_le _, q, hc, fun j h => by omega⟩
-    · have N := h 0 (by omega)
-      rcases ih (fun k => p (k + 1)) (g' _ N) ((next_code N).trans hc) fun k hk => h (k + 1) (by omega) with q | ⟨k, h1, h2, h3, h4⟩
-      · refine .inl fun k hk => ?_; cases k with
-        | zero => exact a
-        | succ k => exact q k (by omega)
-      · refine .inr ⟨k + 1, by omega, h2, h3, fun j hj => ?_⟩; cases j with
-        | zero => exact a
-        | succ j => exact h4 j (by omega)
-end
 /-- a program that runs with the rights `K` may read these blocks, on disk `i` -/
 @[reducible] def reads (K : Sandbox.Rights) (i : Nat) : Scope := ⟨fun e q => (e = i % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True⟩
-/-- the command is over: the base has stopped, or it is at the head of its loop and the prompt is back -/
-def Ended (s : Sys.State) (r : Real) : Prop := (Stopped r) ∨ (∃ (c : Cpu), (Is r.cpu (behind Code.loop) c) ∧ (Prompt s r.disks c))
 section
 variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} {E : Sys.Mem → Prop} {L K : Sandbox.Rights} {D : Nat → Nat → List UInt8} {i : Nat} {s : Sys.State}
 /-- at each step while a program runs, the firmware is asked only for blocks that `K` allows to read -/
-theorem loop_reads (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) (b : Sys.Start s) (hE : ∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) (n : Nat) :
-    ∀ (p : Nat → Real) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat), Sys.Runs E L K D i t → Sys.running (Sys.phase t) → Head s (p 0).disks c t o w a → Is (p 0).cpu (behind Code.loop) c → (p 0).cpu.code = C → (∀ (k : Nat), k < n → Next (p k) (p (k + 1))) →
-    (∀ (k : Nat), k ≤ n → Alive (S := reads K i) False (p k)) ∨ (∃ (k : Nat), (k ≤ n) ∧ (Ended s (p k)) ∧ (∀ (j : Nat), j < k → Alive (S := reads K i) False (p j))) := by
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-    intro p c t o w a R f H I hc h
-    letI S : Scope := reads K i
-    have F1 := step (S := S) b box H (fun k => reads_typed R f H (by
-      rcases Nat.lt_or_ge w.length 16 with lt | ge
-      · have := H.even'; have : w = [] := List.eq_nil_of_length_eq_zero (by omega)
-        subst this; rcases k with k | k <;> exact absurd k (by decide)
-      · exact ge) k) fun _ => trivial
-    have g : Goes (S := S) False (fun r1 => ∃ (l' : List Ins) (c' : Cpu), (Steps s t w.length (p 0).disks r1.disks l' c') ∧ (Is r1.cpu l' c')) (p 0) :=
-      carry_flows (S := S) hP F1 (p 0).cpu I hc fun s' d' l' c' u I' _ => .here ⟨l', c', u, I'⟩
-    rcases g.path aw n p hc h with q | ⟨k, h1, ⟨l', c', x, I'⟩, h3, h4⟩
-    · exact .inl q
-    · rcases x with ⟨x, _⟩ | ⟨rfl, x⟩
-      · exact .inr ⟨k, h1, .inl ⟨l', c', x, I'⟩, h4⟩
-      · rcases Nat.eq_zero_or_pos k with k0 | k0
-        · subst k0; exact (moves b H x (I'.mem.symm.trans I.mem)).elim
-        · have on : ∀ (t' : Sys.State) (o' w' : List UInt8) (a' : Nat), Head s (p k).disks c' t' o' w' a' → Sys.Runs E L K D i t' → Sys.running (Sys.phase t') → _ := fun t' o' w' a' H' R' f' =>
-            ih (n - k) (by omega) (fun j => p (k + j)) c' t' o' w' a' R' f' H' I' h3 fun j hj => h (k + j) (by omega)
-          have join : _ → (∀ (k : Nat), k ≤ n → Alive (S := reads K i) False (p k)) ∨ (∃ (k : Nat), (k ≤ n) ∧ (Ended s (p k)) ∧ (∀ (j : Nat), j < k → Alive (S := reads K i) False (p j))) := fun (z : (∀ (j : Nat), j ≤ n - k → Alive (S := reads K i) False (p (k + j))) ∨ (∃ (j : Nat), (j ≤ n - k) ∧ (Ended s (p (k + j))) ∧ (∀ (j' : Nat), j' < j → Alive (S := reads K i) False (p (k + j'))))) => by
-            rcases z with z | ⟨j, z1, z2, z3⟩
-            · refine .inl fun j hj => ?_; rcases Nat.lt_or_ge j k with lt | ge
-              · exact h4 j lt
-              · have := z (j - k) (by omega); rwa [show k + (j - k) = j by omega] at this
-            · refine .inr ⟨k + j, by omega, z2, fun j' hj => ?_⟩; rcases Nat.lt_or_ge j' k with lt | ge
-              · exact h4 j' lt
-              · have := z3 (j' - k) (by omega); rwa [show k + (j' - k) = j' by omega] at this
-          obtain ⟨t', o', w', a', H', y⟩ := x
-          rcases y with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
-          · exact join (on _ _ _ _ H' R f)
-          · have R' := Sys.runs_on hE R f _ x
-            rcases R'.2 with g | g
-            · exact .inr ⟨k, h1, .inr ⟨c', I', _, H', g.1⟩, h4⟩
-            · exact join (on _ _ _ _ H' R' g.1)
+theorem loop_reads (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) (b : Sys.Start s) (hE : ∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) (n : Nat) (p : Nat → Real) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat) (R : Sys.Runs E L K D i t) (f : Sys.running (Sys.phase t))
+    (H : Head s (p 0).disks c t o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) : Until n p (Alive (S := reads K i) False) (Ended s) := by
+  refine laps (W := False) aw (J := fun r c => ∃ (t : Sys.State) (o w : List UInt8) (a : Nat), (Sys.Runs E L K D i t) ∧ (Sys.running (Sys.phase t)) ∧ (Head s r.disks c t o w a)) (fun r c ⟨t, o, w, a, R, f, H⟩ I hc => ?_) n p c ⟨t, o, w, a, R, f, H⟩ I hc hp
+  have F1 := step (S := reads K i) b box H (fun k => reads_typed R f H (by
+    rcases Nat.lt_or_ge w.length 16 with lt | ge
+    · have := H.even'; have : w = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst this; rcases k with k | k <;> exact absurd k (by decide)
+    · exact ge) k) fun _ => trivial
+  have g : Goes (S := reads K i) False (fun r1 => ∃ (l' : List Ins) (c' : Cpu), (Steps s t w.length r.disks r1.disks l' c') ∧ (Is r1.cpu l' c')) r := by
+    refine carry_flows (S := reads K i) hP F1 r.cpu I hc ?_; intro s' d' l' c' u I' _; exact Goes.here (S := _) ⟨l', c', u, I'⟩
+  refine ⟨reads K i, _, g, fun r' a _ => a, ?_⟩
+  rintro r' ⟨l', c', x | ⟨rfl, x⟩, I'⟩ _
+  · exact .inl (.inl ⟨l', c', x.1, I'⟩)
+  · have ne : r' ≠ r := fun e => by subst e; exact moves b H x (I'.mem.symm.trans I.mem)
+    obtain ⟨t', o', w', a', H', y⟩ := x
+    rcases y with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
+    · exact .inr ⟨ne, c', ⟨_, _, _, _, R, f, H'⟩, I'⟩
+    · have R' := Sys.runs_on hE R f _ x
+      rcases R'.2 with g | g
+      · exact .inl (.inr ⟨c', I', _, H', g.1⟩)
+      · exact .inr ⟨ne, c', ⟨_, _, _, _, R', g.1, H'⟩, I'⟩
 end
 /-- **what is assumed of two machines side by side**: `N k` is what step `k` may do, in both, with what comes from outside in it, for example which key is pressed. It keeps to `Next`. If both are in the same state, and it is not the case that the firmware is asked for a block that is different on their disks, then they are in the same state after it, too, and each block that was the same on both disks still is -/
 structure Twins (N : Nat → Real → Real → Prop) : Prop where
