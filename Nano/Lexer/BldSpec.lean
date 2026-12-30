@@ -1,5 +1,5 @@
 /- Nano/Lexer/BldSpec: the BUILDING stage of the desugaring (after `LstSpec.lst`; Testing/notes/LISTS.md, step 2), on token words.  A def whose result is written with `::`, `++`, `[e]` or a rest `t`
-gets one more parameter, the output so far `%o`, and writes behind it.  PROTOTYPE: no code and no proof yet. -/
+gets one more parameter, the output so far `%q`, and writes behind it.  PROTOTYPE: no code and no proof yet. -/
 import Nano.Lexer.PrjSpec
 import Nano.Lexer.CtrSpec
 namespace BldSpec
@@ -8,11 +8,11 @@ abbrev W := List UInt64
 
 /-- the name `%c` -/
 def nm (c : UInt64) : W := [14, 1, 37, 1, c, 0]
-def O : W := nm 111                                                                -- `%o`: the output so far
+def O : W := nm 113                                                                -- `%q`: the output so far
 def P : W := nm 112                                                                -- `%p`: a list that is the value of a `let`
 def V : W := nm 118                                                                -- `%v`: an element
 def B : W := nm 98                                                                 -- `%b ( rd x i )`: the first byte itself (from `LstSpec`)
-def T : W := nm 116                                                                -- `%t n x ( i + 1 )`: the rest itself (from `LstSpec`)
+def T : W := nm 114                                                                -- `%r n x ( i + 1 )`: the rest itself (from `LstSpec`)
 def C : W := nm 99                                                                 -- `%c ( e )`: `( e ).toUInt8` (from `PrjSpec`)
 def APP : W := nm 97                                                               -- `%a r o`: `o ++ r`, `r` a built list
 def API : W := nm 106                                                              -- `%j x o`: `o ++ x`, `x` the input
@@ -25,8 +25,11 @@ def TOU8 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0] 
 def LET : UInt64 := 2
 def PUT : UInt64 := 42
 
+/-- no name, and nano's own words (`rd`, `len`, `len'`, `put`, `bnew`, `bsize`, `bget`, `bset`, `bpush`, `Buf`): `put.toUInt8` is no element (no variable can have such a name) -/
+def RES : List W := [[14, 0], [14, 1, 114, 1, 100, 0], [14, 1, 108, 1, 101, 1, 110, 0], [14, 1, 108, 1, 101, 1, 110, 1, 39, 0], [14, 1, 112, 1, 117, 1, 116, 0], [14, 1, 98, 1, 110, 1, 101, 1, 119, 0], [14, 1, 98, 1, 115, 1, 105, 1, 122, 1, 101, 0], [14, 1, 98, 1, 103, 1, 101, 1, 116, 0], [14, 1, 98, 1, 115, 1, 101, 1, 116, 0], [14, 1, 98, 1, 112, 1, 117, 1, 115, 1, 104, 0], [14, 1, 66, 1, 117, 1, 102, 0]]
 /-- `w.toUInt8`: the name `w` -/
-def toU8 (a : W) : Option W := if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 17 < a.length then some (a.take (a.length - 17) ++ [0]) else none
+def toU8 (a : W) : Option W := let w := a.take (a.length - 17) ++ [0]
+  if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 17 < a.length ∧ RES.contains w = false then some w else none
 
 /-- a name of the def `ds` that builds -/
 abbrev Defs := List W
@@ -106,7 +109,7 @@ def puts : Nat → W → Nat → W
     | some (a, r) => if a = [31] then [] else (if a = [15] ∧ d = 0 then [6, PUT] else []) ++ puts f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d)
 
 /-- THE REWRITE of a part of a text, and the rest.  `m`, the mode:
-0 `R`: a result place, behind `%o`; `let`s may be written.  4: the arms `| p => R ..` of a `match` there
+0 `R`: a result place, behind `%q`; `let`s may be written.  4: the arms `| p => R ..` of a `match` there
 6 a sequence `A ++ E :: B ..` in `let`s behind the name `q`; the last part stands behind the words `p` (`let z :=`)
 5 the elements `e, .., e ]` there, each a `let`; 8 one element
 1 `Q`: any other place, one step behind the list `q`; 7: the same, but a name stands alone (the list argument of a `put`)
@@ -185,10 +188,10 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
 
 /-- `( x : T )` -/
 def bnd (x T : W) : W := [6] ++ x ++ [8] ++ T ++ [7]
-/-- `def k ( %n : Nat ) ( %x : T ) ( %i : UInt64 ) ( %o : Bytes ) : Bytes := match %n with | 0 => %o | %n + 1 => k %n %x ( %i + 1 ) ( put %o ( rd %x %i ) )` -/
+/-- `def k ( %n : Nat ) ( %x : T ) ( %i : UInt64 ) ( %q : Bytes ) : Bytes := match %n with | 0 => %q | %n + 1 => k %n %x ( %i + 1 ) ( put %q ( rd %x %i ) )` -/
 def cat (k T : W) : W := let N := nm 110; let X := nm 120; let I := nm 105
   [1] ++ k ++ bnd N [35] ++ bnd X T ++ bnd I [3] ++ bnd O [4] ++ [8, 37, 38, 9] ++ MATCH ++ N ++ WITH ++ [18] ++ ZERO ++ [19] ++ O ++ [18] ++ N ++ [10] ++ ONE ++ [19] ++ k ++ N ++ X ++ [6] ++ I ++ [10] ++ ONE ++ [7, 6, PUT] ++ O ++ [6, 40] ++ X ++ I ++ [7, 7]
-/-- `def a ( %x : T ) ( %o : Bytes ) : List UInt8 := k ( len' %x ) %x 0 %o` -/
+/-- `def a ( %x : T ) ( %q : Bytes ) : List UInt8 := k ( len' %x ) %x 0 %q` -/
 def app (a k T : W) : W := let X := nm 120
   [1] ++ a ++ bnd X T ++ bnd O [4] ++ [8, 37, 38, 9] ++ k ++ [6, 39] ++ X ++ [7] ++ X ++ ZERO ++ O
 /-- the name `a` occurs -/
@@ -238,7 +241,7 @@ def form (ds : Defs) (n ts : W) : Option (W × Bool) :=
     if isL l = false then all else
     (arms { cx with ds := ds ++ [n], self := n } F b).map fun w => (g ++ t.take (t.length - l.length) ++ [4, 17] ++ l ++ w, true)
 where
-  /-- the clauses `| p, .. => R` of an equation: each gets the pattern `%o` -/
+  /-- the clauses `| p, .. => R` of an equation: each gets the pattern `%q` -/
   arms (cx : Cx) : Nat → W → Option W
     | 0, _ => none
     | f + 1, b => if b.head? ≠ some 18 then none else (upto 19 (b.length + 1) b 0).bind fun (p, r) => if r.head? ≠ some 19 ∨ has r.length (b.length + 1) b then none else
@@ -256,9 +259,9 @@ def go : Nat → Defs → W → Option W
     if ts.head? = some 1 then (splitTok ts.tail).bind fun (n, r) => if n.head? ≠ some 14 then none else (upto 1 (ts.length + 1) r 0).bind fun (d, r') =>
       (form ds n d).bind fun (w, b) => (go f (if b then ds ++ [n] else ds) r').map ([1] ++ n ++ w ++ ·)
     else (upto 1 (ts.length + 1) ts 0).bind fun (d, r') => (go f ds r').map (d ++ ·)
-/-- **the stage**: a text that builds nothing is unchanged; the helper defs in front are shorter than 1,216 words, so the result stays below `2 ^ 24` -/
+/-- **the stage**: a text that builds nothing is unchanged; the helper defs, before the first def, are shorter than 1,216 words, so the result stays below `2 ^ 24` -/
 def bld (ts : W) : Option W :=
   if has 0 (ts.length + 1) ts = false ∧ anyBare (ts.length + 1) ts = false then some ts
-  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 16776000 ∧ has 0 (o.length + 1) o = false then some (pre o ++ o) else none
+  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 16776000 ∧ has 0 (o.length + 1) o = false then (upto 1 (o.length + 1) o 0).map fun (h, r) => h ++ pre o ++ r else none
 
 end BldSpec

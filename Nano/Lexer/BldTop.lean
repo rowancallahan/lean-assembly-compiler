@@ -50,11 +50,36 @@ theorem t430_sound (t : Buf) (L : t.length < 16777216) (h : t430 t ≠ []) : bld
   · rw [ite_eq_left (bT k)] at h; exact absurd rfl h
   rw [ite_eq_right (bN k)] at h ⊢
   rw [ite_eq_left ⟨b', by rw [← HO]; exact bF k⟩]
-  have P : t6 16777216 o 0 (bsize o) (t433 o bnew) = pre o ++ o := by
-    rw [t6_eq _ o _ _ _ Lo (by rw [sz]; omega) (by simp) (by rw [sz]; simp; omega), t433_eq Lo, sz]; simp [slice, bnew]
-  rw [P]
+  have U := t140_sound 1 (by decide) (by decide) 16777216 (o.length + 1) o 0 0 Lo (by simp) (by simp) (by simp)
+  rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero] at U
+  -- where the first def stands
+  have PP : ∀ p, (if (bget o 0 == 1) = true then 0 else t140 16777216 o 0 1 0) = p → (if (p == 0) = true then bget o 0 else 1) = 1 → p.toNat ≤ o.length ∧ upto 1 (o.length + 1) o 0 = some (slice o 0 p.toNat, o.drop p.toNat) := by
+    intro p hp hc
+    by_cases k1 : bget o 0 = 1
+    · rw [ite_eq_left (bT k1)] at hp; subst hp
+      refine ⟨by simp, ?_⟩
+      cases o with
+      | nil => exact absurd rfl o0
+      | cons x l =>
+        have x1 : x = 1 := k1
+        subst x1; simp [upto, splitTok, slice]
+    · rw [ite_eq_right (bN k1)] at hp; subst hp
+      by_cases p0 : t140 16777216 o 0 1 0 = 0
+      · rw [ite_eq_left (bT p0)] at hc; exact absurd hc k1
+      · obtain ⟨-, u2, u3⟩ := U p0; exact ⟨u2, u3⟩
+  generalize (if (bget o 0 == 1) = true then 0 else t140 16777216 o 0 1 0) = p at *
+  by_cases q : (if (p == 0) = true then bget o 0 else 1) = 1
+  case neg => rw [ite_eq_right (bN q)] at h; exact absurd rfl h
+  rw [ite_eq_left (bT q)] at h ⊢
+  obtain ⟨p1, p2⟩ := PP p rfl q
+  have P : t6 16777216 o p (bsize o) (t433 o (t6 16777216 o 0 p bnew)) = slice o 0 p.toNat ++ pre o ++ o.drop p.toNat := by
+    rw [t6_eq _ o _ _ _ Lo (by rw [sz]; omega) (by rw [sz]; exact p1) (by rw [sz]; omega), t433_eq Lo, t6_eq _ o _ _ _ Lo p1 (by simp) (by simp; omega), sz]
+    simp only [show (0 : UInt64).toNat = 0 from rfl, bnew, List.nil_append]
+    congr 1; unfold slice; rw [List.take_of_length_le (by rw [List.length_drop]; omega)]
+  rw [P, p2]
   have := pre_len o
-  exact ⟨rfl, by rw [List.length_append]; omega⟩
+  have l1 : (slice o 0 p.toNat).length = p.toNat := by rw [slice_len (by omega) p1]; omega
+  exact ⟨rfl, by rw [List.length_append, List.length_append, l1, List.length_drop]; omega⟩
 
 end BldSpec
-#print axioms BldSpec.t430_sound
+

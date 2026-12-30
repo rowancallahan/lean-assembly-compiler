@@ -34,7 +34,7 @@ theorem t421_eq (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : C
     rw [ite_eq_right (Classical.not_not.2 ((head_drop t i 18 (by decide)).2 k18)), T3, Option.bind_some]
     dsimp only
     rw [show (t.drop c.toNat).length = t.length - c.toNat from List.length_drop, ← H, ite_eq_right (by rintro (x | x); exact x c1; exact absurd x (by decide)), c4]
-    have O : t26 (t280 111 (t26 (t6 16777216 t i c o) 15)) 19 = o ++ (slice t i.toNat c.toNat ++ [15] ++ BldSpec.O ++ [19]) := by
+    have O : t26 (t280 113 (t26 (t6 16777216 t i c o) 15)) 19 = o ++ (slice t i.toNat c.toNat ++ [15] ++ BldSpec.O ++ [19]) := by
       rw [t6_eq _ t _ _ _ L T2 T1 (by omega), t280_nm]; simp [bpush, BldSpec.O]
     rw [O] at h ⊢
     have I := t415_good L h0 S 16777216 (8 * (t.length - c.toNat) + 16) 0 0 2 0 (c + 1) (o ++ (slice t i.toNat c.toNat ++ [15] ++ BldSpec.O ++ [19])) BldSpec.O [] (.inl ⟨rfl, rfl, rfl, rfl, rfl⟩) (by decide) (by decide) (by omega) (by simp [rk]; omega)
@@ -201,7 +201,7 @@ theorem t422_eq (L : t.length < 16777216) (h0 : bget t 0 = 14) {r : UInt64} {n :
     rw [ite_eq_right (bN el)] at h ⊢; rw [ite_eq_right (fun q => el (eL.1 q))]
     have ll : e.toNat < t.length := Nat.lt_of_le_of_ne E2 (fun q => el (UInt64.toNat_inj.1 (by rw [lb]; exact q)))
     have e1 := add1 (p := e) (by omega)
-    have O : t26 (t280 101 (t26 (t280 111 (t26 (t26 (t6 16777216 t r e o) 9) 2)) 9)) 13 = o ++ (slice t r.toNat e.toNat ++ [9, LET] ++ BldSpec.O ++ [9] ++ NIL ++ [13]) := by
+    have O : t26 (t280 101 (t26 (t280 113 (t26 (t26 (t6 16777216 t r e o) 9) 2)) 9)) 13 = o ++ (slice t r.toNat e.toNat ++ [9, LET] ++ BldSpec.O ++ [9] ++ NIL ++ [13]) := by
       rw [t6_eq _ t _ _ _ L E2 E1 (by omega), t280_nm, t280_nm]; simp [bpush, BldSpec.O, NIL, LET]
     rw [O] at h ⊢
     have I := t415_good L h0 S 16777216 (8 * (t.length - r.toNat) + 16) 0 0 2 0 (e + 1) (o ++ (slice t r.toNat e.toNat ++ [9, LET] ++ BldSpec.O ++ [9] ++ NIL ++ [13])) BldSpec.O [] (.inl ⟨rfl, rfl, rfl, rfl, rfl⟩) (by decide) (by decide) (by omega) (by simp [rk]; omega)
@@ -268,7 +268,7 @@ theorem t422_eq (L : t.length < 16777216) (h0 : bget t 0 = 14) {r : UInt64} {n :
       apply Classical.byContradiction; intro q
       unfold slice at IL; rw [show e.toNat - (c.toNat + 1) = 0 by omega, List.take_zero] at IL; exact absurd IL (by decide)
     rw [ite_eq_right (show ¬ isL (slice t (c.toNat + 1) e.toNat) = false by rw [← IL]; decide)]
-    have O : t26 (t6 16777216 t c e (t26 (t26 (t26 (t280 111 (t26 (t6 16777216 t r c o) 6)) 8) 4) 7)) 9 = o ++ (slice t r.toNat c.toNat ++ bnd BldSpec.O [4] ++ slice t c.toNat e.toNat ++ [9]) := by
+    have O : t26 (t6 16777216 t c e (t26 (t26 (t26 (t280 113 (t26 (t6 16777216 t r c o) 6)) 8) 4) 7)) 9 = o ++ (slice t r.toNat c.toNat ++ bnd BldSpec.O [4] ++ slice t c.toNat e.toNat ++ [9]) := by
       rw [t6_eq _ t _ _ _ L E2 (by omega) (by omega), t6_eq _ t _ _ _ L C2 C1 (by omega), t280_nm]; simp [bpush, bnd, BldSpec.O]
     rw [O, s1] at h ⊢
     have I := t415_good L h0 (S' (by omega)) 16777216 (8 * (t.length - r.toNat) + 16) 0 0 2 0 (e + 1) (o ++ (slice t r.toNat c.toNat ++ bnd BldSpec.O [4] ++ slice t c.toNat e.toNat ++ [9])) BldSpec.O [] (.inl ⟨rfl, rfl, rfl, rfl, rfl⟩) (by decide) (by decide) (by omega) (by simp [rk]; omega)

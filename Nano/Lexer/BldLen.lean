@@ -32,7 +32,7 @@ theorem simple_len {ts w r : W} (h : simple ts = some (w, r)) : w.length + r.len
   split at h
   · rename_i u hu
     cases h
-    unfold toU8 at hu; split at hu
+    unfold toU8 at hu; dsimp only at hu; split at hu
     · cases hu; simp; omega
     · cases hu
   split at h

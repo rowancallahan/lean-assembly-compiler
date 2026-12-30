@@ -355,11 +355,11 @@ theorem modeR (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx}
       exact ⟨_, rfl, by dsimp only; rw [t411_eq L hp, t408_eq L hq, I2]; simp, I3, by dsimp only; omega, fun _ _ => by dsimp only; omega, fun c => absurd c m2⟩
   rw [ite_eq_right (fun c => C1 (CL.1 c))] at h ⊢; rw [ite_eq_right C1]
   -- a parenthesis with a list in it
-  have TE : (t400 t (t147 t i) == 116) = T.isPrefixOf (t.drop (t147 t i).toNat) := t400_eq L (by decide)
-  have CB : ((if (bget t i == 6) = true then (if (t400 t (t147 t i) == 116) = true then 0 else 1) else 0 : Nat) == 1) = true ↔ (bget t i = 6 ∧ T.isPrefixOf (t.drop (t147 t i).toNat) = false) := by
+  have TE : (t400 t (t147 t i) == 114) = T.isPrefixOf (t.drop (t147 t i).toNat) := t400_eq L (by decide)
+  have CB : ((if (bget t i == 6) = true then (if (t400 t (t147 t i) == 114) = true then 0 else 1) else 0 : Nat) == 1) = true ↔ (bget t i = 6 ∧ T.isPrefixOf (t.drop (t147 t i).toNat) = false) := by
     rw [← TE]
-    by_cases x : bget t i = 6 <;> by_cases y : t400 t (t147 t i) = 116 <;> simp [x, y]
-  generalize (if (bget t i == 6) = true then (if (t400 t (t147 t i) == 116) = true then 0 else 1) else 0 : Nat) = b at CB h ⊢
+    by_cases x : bget t i = 6 <;> by_cases y : t400 t (t147 t i) = 114 <;> simp [x, y]
+  generalize (if (bget t i == 6) = true then (if (t400 t (t147 t i) == 114) = true then 0 else 1) else 0 : Nat) = b at CB h ⊢
   have PL := t416_eq L z5 z14 16777216 ((t.drop i.toNat).length + 1) i 0 (by omega) (by simp) hi (by simp)
   rw [show (0 : UInt64).toNat = 0 from rfl] at PL
   by_cases p1 : t416 16777216 t i z 0 = 1

@@ -32,15 +32,60 @@ theorem sfx (P : W) {i j : Nat} (hij : i ≤ j) (hj : j ≤ t.length) : P <:+ sl
     · omega
     · congr 1; omega
 
+/-- `t436`: the n characters packed in a -/
+theorem t436_eq (L : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.length) : ∀ (n : Nat) (i a : UInt64), i.toNat ≤ e.toNat → (t436 n t i e a == 1) = (slice t i.toNat e.toNat ++ [0] == chars n a)
+  | 0, i, a, h => by
+    simp only [t436, chars]
+    have l := slice_len (t := t) h he
+    by_cases c : i = e
+    · rw [ite_eq_left (bT c), c]; unfold slice; simp
+    · have n : i.toNat ≠ e.toNat := fun x => c (UInt64.toNat_inj.1 x)
+      rw [ite_eq_right (bN c)]; symm; rw [show ((0 : UInt64) == 1) = false from rfl, beq_eq_false_iff_ne]
+      intro x; have := congrArg List.length x; rw [List.length_append, l] at this; simp at this; omega
+  | n + 1, i, a, h => by
+    simp only [t436, chars]
+    have l := slice_len (t := t) h he
+    have e1 : (i + 1).toNat = i.toNat + 1 := addU (k := 1) (by omega) (by decide)
+    have e2 : (i + 2).toNat = i.toNat + 2 := addU (k := 2) (by omega) (by decide)
+    by_cases c : i + 1 < e
+    case neg =>
+      have c' := (not_congr UInt64.lt_iff_toNat_lt).1 c
+      rw [ite_eq_right c]; symm; rw [show ((0 : UInt64) == 1) = false from rfl, beq_eq_false_iff_ne]
+      intro x; have := congrArg List.length x; rw [List.length_append, l] at this
+      have q : 1 ≤ (chars n (a >>> 8)).length := by cases n <;> simp [chars]
+      simp only [List.length_cons, List.length_nil] at this; omega
+    have c' := UInt64.lt_iff_toNat_lt.1 c
+    rw [ite_eq_left c, slice_cons (by omega) he, slice_cons (i := i.toNat + 1) (by omega) he, ← BufL.bget_eq_getD, ← e1, ← BufL.bget_eq_getD, e1, ← e2]
+    simp only [List.cons_append]
+    rw [List.cons_beq_cons, List.cons_beq_cons, ← t436_eq L he n (i + 2) (a >>> 8) (by omega)]
+    by_cases x : bget t i = 1
+    · by_cases y : bget t (i + 1) = a &&& 255 <;> simp [x, y]
+    · simp [x]
+
+theorem res_eq : RES = [[14, 0], 14 :: chars 2 25714, 14 :: chars 3 7234924, 14 :: chars 4 661546348, 14 :: chars 3 7632240, 14 :: chars 4 2003136098, 14 :: chars 5 435845428066, 14 :: chars 4 1952802658, 14 :: chars 4 1952805730, 14 :: chars 5 448613675106, 14 :: chars 3 6714690] := by decide
+theorem t437_eq (L : t.length < 16777216) {i e : UInt64} (h : i.toNat ≤ e.toNat) (he : e.toNat ≤ t.length) : (t437 t i e == 1) = RES.contains (14 :: slice t i.toNat e.toNat ++ [0]) := by
+  have E := fun n a => t436_eq L he n i a h
+  have z : (slice t i.toNat e.toNat ++ [0] == ([0] : W)) = (i == e) := by
+    have l := slice_len (t := t) h he
+    by_cases c : i = e
+    · rw [c]; unfold slice; simp
+    · rw [bF c, beq_eq_false_iff_ne]; intro x; have := congrArg List.length x; rw [List.length_append, l] at this; simp at this
+      exact c (UInt64.toNat_inj.1 (by omega))
+  rw [res_eq]
+  simp only [List.contains_cons, List.contains_nil, Bool.or_false, List.cons_append, List.cons_beq_cons, beq_self_eq_true, Bool.true_and, z, ← E]
+  have O : ∀ (b : Bool) (x : UInt64), ((if b = true then 1 else x) == 1) = (b || x == 1) := fun b x => by cases b <;> simp
+  unfold t437
+  rw [show k1 = 1 from rfl]
+  simp only [O, show ((0 : UInt64) == 1) = false from rfl, Bool.or_false]
+
 /-- **`t404`: the token is `w.toUInt8`** -/
 theorem t404_eq (L : t.length < 16777216) {i j : UInt64} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) :
     (t404 t i j == 1) = (toU8 (slice t i.toNat j.toNat)).isSome ∧
     (t404 t i j = 1 → toU8 (slice t i.toNat j.toNat) = some (slice t i.toNat (j - 17).toNat ++ [0]) ∧ (j - 17).toNat = j.toNat - 17 ∧ i.toNat + 17 < j.toNat ∧ bget t i = 14) := by
   have hdA : (slice t i.toNat j.toNat).head? = some (bget t i) := by rw [slice_head t _ _ hij hj, BufL.bget_eq_getD]
-  have key : (t404 t i j == 1) = true ↔ ((slice t i.toNat j.toNat).head? = some 14 ∧ TOU8.isSuffixOf (slice t i.toNat j.toNat) = true ∧ 17 < (slice t i.toNat j.toNat).length) := by
+  have key0 : ((if ((if (bget t i == 14) = true then (if i + 17 < j then (if (bget t (j - 17) == 1) = true then bget t (j - 16) else 0) else 0) else 0) == 46) = true then t284 7 t (j - 15) 15890615721357172 else 0) == 1) = true ↔ ((slice t i.toNat j.toNat).head? = some 14 ∧ TOU8.isSuffixOf (slice t i.toNat j.toNat) = true ∧ 17 < (slice t i.toNat j.toNat).length) := by
     rw [hdA, slice_len (by omega) hj, List.isSuffixOf_iff_suffix, sfx TOU8 (by omega) hj]
     have e17 : (i + 17).toNat = i.toNat + 17 := addU (k := 17) (by omega) (by decide)
-    unfold t404
     by_cases k14 : bget t i = 14
     case neg => simp [k14]
     by_cases kl : i + 17 < j
@@ -70,14 +115,36 @@ theorem t404_eq (L : t.length < 16777216) {i j : UInt64} (hij : i.toNat < j.toNa
         exact ⟨fun h => ⟨trivial, ⟨by omega, h⟩, by omega⟩, fun h => h.2.1.2⟩
       · simp [k14, kl, b1, b2, Ne.symm b2]
     · simp [k14, kl, b1, Ne.symm b1]
+  -- without nano's own words
+  have key : (t404 t i j == 1) = true ↔ ((slice t i.toNat j.toNat).head? = some 14 ∧ TOU8.isSuffixOf (slice t i.toNat j.toNat) = true ∧ 17 < (slice t i.toNat j.toNat).length ∧
+      RES.contains ((slice t i.toNat j.toNat).take ((slice t i.toNat j.toNat).length - 17) ++ [0]) = false) := by
+    have K : (t404 t i j == 1) = true ↔ (((if ((if (bget t i == 14) = true then (if i + 17 < j then (if (bget t (j - 17) == 1) = true then bget t (j - 16) else 0) else 0) else 0) == 46) = true then t284 7 t (j - 15) 15890615721357172 else 0) == 1) = true ∧ ¬ t437 t (i + 1) (j - 17) = 1) := by
+      unfold t404
+      split
+      · by_cases q : t437 t (i + 1) (j - 17) = 1 <;> simp [q]
+      · simp
+    have R : (slice t i.toNat j.toNat).head? = some 14 ∧ 17 < (slice t i.toNat j.toNat).length → ((t437 t (i + 1) (j - 17) == 1) = RES.contains ((slice t i.toNat j.toNat).take ((slice t i.toNat j.toNat).length - 17) ++ [0])) := by
+      rintro ⟨q1, q2⟩
+      rw [slice_len (by omega) hj] at q2 ⊢
+      rw [hdA] at q1; injection q1 with q1
+      have s17 : (j - 17).toNat = j.toNat - 17 := subU (by simp; omega)
+      have e1 : (i + 1).toNat = i.toNat + 1 := addU (k := 1) (by omega) (by decide)
+      rw [t437_eq L (by omega) (by omega), s17, e1]
+      have : (slice t i.toNat j.toNat).take (j.toNat - i.toNat - 17) = 14 :: slice t (i.toNat + 1) (j.toNat - 17) := by
+        rw [← q1, BufL.bget_eq_getD, ← slice_cons (by omega) (by omega)]; unfold slice; rw [List.take_take]; congr 1; omega
+      rw [this]
+    rw [K, key0]
+    constructor
+    · rintro ⟨⟨x1, x2, x3⟩, x4⟩; exact ⟨x1, x2, x3, by rw [← R ⟨x1, x3⟩]; exact bF x4⟩
+    · rintro ⟨x1, x2, x3, x4⟩; exact ⟨⟨x1, x2, x3⟩, fun q => by rw [← R ⟨x1, x3⟩, q] at x4; exact absurd x4 (by decide)⟩
   constructor
-  · rw [Bool.eq_iff_iff, key]; unfold toU8; split <;> simp_all
+  · rw [Bool.eq_iff_iff, key]; unfold toU8; dsimp only; split <;> simp_all
   · intro h
     have K := key.1 (bT h)
-    have hl := K.2.2; rw [slice_len (by omega) hj] at hl
+    have hl := K.2.2.1; rw [slice_len (by omega) hj] at hl
     have s17 : (j - 17).toNat = j.toNat - 17 := subU (by simp; omega)
     refine ⟨?_, s17, by omega, by have := K.1; rw [hdA] at this; simpa using this⟩
-    unfold toU8; rw [ite_eq_left K, slice_len (by omega) hj, s17]
+    unfold toU8; dsimp only; rw [ite_eq_left K, slice_len (by omega) hj, s17]
     simp only [slice, List.take_take]; congr 3; omega
 
 theorem isP (c : UInt64) : ∀ i : UInt64, (nm c).isPrefixOf (t.drop i.toNat) = true → bget t i = 14 := by
@@ -127,7 +194,7 @@ theorem lq_pack {u v : UInt64} (L : t.length < 16777216) (hu : 0 < u.toNat) (huv
 theorem t408_eq (L : t.length < 16777216) {q : UInt64} {w : W} (h : Lq t q w) (o : Buf) : t408 t q o = o ++ w := by
   unfold t408
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨h1, h2, h3, rfl⟩
-  · exact t280_nm 111 o
+  · exact t280_nm 113 o
   · exact t280_nm 112 o
   · simp [bpush]
   · have n : ∀ k : UInt64, k.toNat ≤ 4 → ¬ (q == k) = true := fun k hk c => by rw [beq_iff_eq] at c; rw [c] at h1; omega

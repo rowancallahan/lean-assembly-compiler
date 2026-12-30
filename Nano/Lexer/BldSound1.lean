@@ -86,9 +86,9 @@ theorem nm_tokB (L : t.length < 16777216) {i c : UInt64} {A : W} (hc : c ≠ 0) 
 
 /-- one of the three marks -/
 theorem t401_eq (L : t.length < 16777216) (i : UInt64) : (t401 (t400 t i) == 1) = (T.isPrefixOf (t.drop i.toNat) || B.isPrefixOf (t.drop i.toNat) || C.isPrefixOf (t.drop i.toNat)) := by
-  rw [show T = nm 116 from rfl, show B = nm 98 from rfl, show C = nm 99 from rfl, ← t400_eq L (by decide), ← t400_eq L (by decide), ← t400_eq L (by decide)]
+  rw [show T = nm 114 from rfl, show B = nm 98 from rfl, show C = nm 99 from rfl, ← t400_eq L (by decide), ← t400_eq L (by decide), ← t400_eq L (by decide)]
   unfold t401
-  by_cases h1 : t400 t i = 116
+  by_cases h1 : t400 t i = 114
   · simp [h1]
   by_cases h2 : t400 t i = 98
   · simp [h2]
@@ -123,11 +123,11 @@ theorem t402_eq (L : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.lengt
     have a1 := a.lt; have a2 := a.le
     rw [a.sp]
     have IH := t402_eq L he n f (t0 t i) (by omega) (by omega) a2
-    have nT := nm_tokB L (c := 116) (by decide) a; have nB := nm_tokB L (c := 98) (by decide) a; have nC := nm_tokB L (c := 99) (by decide) a
+    have nT := nm_tokB L (c := 114) (by decide) a; have nB := nm_tokB L (c := 98) (by decide) a; have nC := nm_tokB L (c := 99) (by decide) a
     have o86 := a.one 86 (by decide) (by decide); have o87 := a.one 87 (by decide) (by decide); have o30 := a.one 30 (by decide) (by decide)
     have h14 := a.hd14
     dsimp only
-    rw [show T = nm 116 from rfl, show B = nm 98 from rfl, show C = nm 99 from rfl, nT, nB, nC, hd31, ← IH]
+    rw [show T = nm 114 from rfl, show B = nm 98 from rfl, show C = nm 99 from rfl, nT, nB, nC, hd31, ← IH]
     generalize slice t i.toNat (t0 t i).toNat = A at *
     by_cases k1 : bget t i = 86
     · rw [ite_eq_left (bT k1), o86.2 k1]; rfl
@@ -142,7 +142,7 @@ theorem t402_eq (L : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.lengt
     · have n30 : (A == [30]) = false := by simpa using fun c => (by rw [o30.1 c] at k3; exact absurd k3 (by decide) : False)
       rw [n30, k3]
       simp only [beq_self_eq_true, ite_true, t401]
-      by_cases x1 : t400 t i = 116
+      by_cases x1 : t400 t i = 114
       · simp [x1]
       by_cases x2 : t400 t i = 98
       · simp [x2]

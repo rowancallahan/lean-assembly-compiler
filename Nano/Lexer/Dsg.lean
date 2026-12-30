@@ -1743,7 +1743,7 @@ def t289 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf → UInt64 
         if t285 t (bget w 2) (bget w 3) i == 1 then t289 n t s w e j q d (t26 (t280 105 (t280 120 (t26 (t26 o 6) 40))) 7)
         else if (if t282 t (bget w 2) (bget w 3) == 1 then t150 t i j (bget w 2) (bget w 3) else 0) == 1 then t289 n t s w e j q d (t26 (t26 (t280 105 (t280 120 (t26 (t26 (t280 98 (t26 o 6)) 6) 40))) 7) 7)
         else if (if t282 t (bget w 4) (bget w 5) == 1 then t150 t i j (bget w 4) (bget w 5) else 0) == 1 then
-          t289 n t s w e j q d (t26 (t26 (t281 1 (t26 (t280 105 (t26 (t280 120 (t280 110 (t280 116 (t26 o 6)))) 6)) 10)) 7) 7)
+          t289 n t s w e j q d (t26 (t26 (t281 1 (t26 (t280 105 (t26 (t280 120 (t280 110 (t280 114 (t26 o 6)))) 6)) 10)) 7) 7)
         else if t288 t w i == 1 then bnew
         else
           let l := t287 16777216 t s 0 i j;
@@ -1932,17 +1932,17 @@ def t309 (t : Buf) : Buf :=
     if bsize o < 16777216 then o else bnew
   else bnew
 
-/-! The BUILDING stage (`t430`; specification `BldSpec.bld`, Nano/Lexer/BldSpec.lean): a def whose result is written with `::`, `++`, `[e]` gets the output so far, `%o`, and writes behind it.
+/-! The BUILDING stage (`t430`; specification `BldSpec.bld`, Nano/Lexer/BldSpec.lean): a def whose result is written with `::`, `++`, `[e]` gets the output so far, `%q`, and writes behind it.
 Every def is copied into a buffer of its own, `t`, its name first, so nothing that is looked for stands at 0, and 0 is no position.  `s`: three numbers g, x, y, then the names of the defs that build,
 one behind the other; the def itself stands at g in it (or nowhere: the end of `s`), the input's name is [x, y) in `t`.
-A list or a pattern that is handed down is one word: 0, 1 none, 2 `%o`, 3 `%p`, 4 `[]`, else u * 2^32 + v for the words [u, v) (`t406`, `t408`). -/
+A list or a pattern that is handed down is one word: 0, 1 none, 2 `%q`, 3 `%p`, 4 `[]`, else u * 2^32 + v for the words [u, v) (`t406`, `t408`). -/
 
 -- k, if the name `%k` is at i
 def t400 (t : Buf) (i : UInt64) : UInt64 :=
   if (if bget t i == 14 then (if bget t (i + 1) == 1 then (if bget t (i + 2) == 37 then bget t (i + 3) else 0) else 0) else 0) == 1 then
     (if i + 5 < bsize t then (if bget t (i + 5) == 0 then bget t (i + 4) else 0) else 0)
   else 0
-def t401 (k : UInt64) : UInt64 := if k == 116 then 1 else if k == 98 then 1 else if k == 99 then 1 else 0
+def t401 (k : UInt64) : UInt64 := if k == 114 then 1 else if k == 98 then 1 else if k == 99 then 1 else 0
 -- `BldSpec.has` of [i, e)
 def t402 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, t, i, e => 0
@@ -1965,9 +1965,16 @@ def t403 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if (if k == 5 then k1 else if k == 30 then 1 else if k == 31 then 1 else if k == 15 then 1 else if k == 86 then 1 else if k == 87 then 1 else 0) == 1 then t403 n t j e
       else 0
     else 0
+-- 1: [i, e) are the n characters packed in a
+def t436 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, e, a => if i == e then 1 else 0
+  | n + 1, t, i, e, a => if i + 1 < e then (if bget t i == 1 then (if bget t (i + 1) == a &&& 255 then t436 n t (i + 2) e (a >>> 8) else 0) else 0) else 0
+-- 1: [i, e) are the characters of no name, or of one of nano's own words (`BldSpec.RES`)
+def t437 (t : Buf) (i e : UInt64) : UInt64 :=
+  if i == e then k1 else if t436 2 t i e 25714 == 1 then 1 else if t436 3 t i e 7234924 == 1 then 1 else if t436 4 t i e 661546348 == 1 then 1 else if t436 3 t i e 7632240 == 1 then 1 else if t436 4 t i e 2003136098 == 1 then 1 else if t436 5 t i e 435845428066 == 1 then 1 else if t436 4 t i e 1952802658 == 1 then 1 else if t436 4 t i e 1952805730 == 1 then 1 else if t436 5 t i e 448613675106 == 1 then 1 else if t436 3 t i e 6714690 == 1 then 1 else 0
 -- 1: the token [i, j) is `w.toUInt8`
 def t404 (t : Buf) (i j : UInt64) : UInt64 :=
-  if (if bget t i == 14 then (if i + 17 < j then (if bget t (j - 17) == 1 then bget t (j - 16) else 0) else 0) else 0) == 46 then t284 7 t (j - 15) 15890615721357172 else 0
+  if (if bget t i == 14 then (if i + 17 < j then (if bget t (j - 17) == 1 then bget t (j - 16) else 0) else 0) else 0) == 46 then (if t437 t (i + 1) (j - 17) == 1 then 0 else t284 7 t (j - 15) 15890615721357172) else 0
 -- `BldSpec.nsh` from i on
 def t405 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, i, z, a, b, p, c, d => 1
@@ -2001,7 +2008,7 @@ def t407 (t : Buf) (i : UInt64) (o : Buf) : UInt64 × Buf :=
   else (0, o)
 -- the list q
 def t408 (t : Buf) (q : UInt64) (o : Buf) : Buf :=
-  if q == 2 then t280 111 o else if q == 3 then t280 112 o else if q == 4 then t26 (t26 o 30) 31 else t6 16777216 t (q >>> 32) (q &&& 4294967295) o
+  if q == 2 then t280 113 o else if q == 3 then t280 112 o else if q == 4 then t26 (t26 o 30) 31 else t6 16777216 t (q >>> 32) (q &&& 4294967295) o
 -- `let q :=`; the words p that a sequence behind q ends with: none (0), `let q :=` (1), or `let p :=`
 def t409 (t : Buf) (q : UInt64) (o : Buf) : Buf := t26 (t408 t q (t26 o 2)) 9
 def t411 (t : Buf) (q p : UInt64) (o : Buf) : Buf := if p == 0 then o else t409 t (if p == 1 then q else p) o
@@ -2086,7 +2093,7 @@ def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
         if bget t j == 31 then (j + 1, t408 t q o)
         else t429 16777216 t j (t408 t q (t431 16777216 t j 0 (t26 (t26 o 6) 42)))
       else if k == 6 then
-        if t400 t j == 116 then
+        if t400 t j == 114 then
           let c := t164 16777216 t j 0;
           (c, if c == 0 then o else t26 (t408 t q (t6 16777216 t (j + 6) (c - 1) (t280 108 (t26 o 6)))) 7)
         else
@@ -2150,7 +2157,7 @@ def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
           let (r, o1) := t415 n t s 5 z q 0 j o;
           if r == 0 then (0, o1) else if bget t r == 87 then t415 n t s m z q p (r + 1) o1 else (r, t408 t q (t411 t q p o1))
         else
-          let b := if k == 6 then (if t400 t j == 116 then 0 else 1) else 0;
+          let b := if k == 6 then (if t400 t j == 114 then 0 else 1) else 0;
           if t416 16777216 t i z 0 == 1 then
             let (r, o1) := if b == 1 then t415 n t s 6 7 q 1 j o else t415 n t s 1 z q 0 i (t409 t q o);
             let e := if b == 1 then (if bget t r == 7 then r + 1 else 0) else r;
@@ -2228,7 +2235,7 @@ def t421 : Nat → Buf → Buf → UInt64 → Buf → Buf
   | n + 1, t, s, i, o =>
     let c := if bget t i == 18 then t140 16777216 t i 19 0 else 0;
     if (if t402 16777216 t i c == 1 then 0 else bget t c) == 19 then
-      let (r, o1) := t415 16777216 t s 0 0 2 0 (c + 1) (t26 (t280 111 (t26 (t6 16777216 t i c o) 15)) 19);
+      let (r, o1) := t415 16777216 t s 0 0 2 0 (c + 1) (t26 (t280 113 (t26 (t6 16777216 t i c o) 15)) 19);
       if r == 0 then bnew else if r == bsize t then o1 else t421 n t s r o1
     else bnew
 -- `BldSpec.form`: t: the name [0, r) and the def's words; s: without this name; o: with `def` and the name.  0 rejected, else the new s (with the name, if the def gets the output) and o
@@ -2252,11 +2259,11 @@ def t422 (t : Buf) (r : UInt64) (s0 o : Buf) : UInt64 × (Buf × Buf) :=
     else if m == 2 then
       if e == l then (0, (s, o))
       else
-        let (h, o1) := t415 16777216 t s 0 0 2 0 (e + 1) (t26 (t280 101 (t26 (t280 111 (t26 (t26 (t6 16777216 t r e o) 9) 2)) 9)) 13);
+        let (h, o1) := t415 16777216 t s 0 0 2 0 (e + 1) (t26 (t280 101 (t26 (t280 113 (t26 (t26 (t6 16777216 t r e o) 9) 2)) 9)) 13);
         (if h == l then 1 else 0, (s, o1))
     else if m == 3 then
       let s1 := t6 16777216 t 0 r s;
-      let (h, o1) := t415 16777216 t s1 0 0 2 0 (e + 1) (t26 (t6 16777216 t c e (t26 (t26 (t26 (t280 111 (t26 (t6 16777216 t r c o) 6)) 8) 4) 7)) 9);
+      let (h, o1) := t415 16777216 t s1 0 0 2 0 (e + 1) (t26 (t6 16777216 t c e (t26 (t26 (t26 (t280 113 (t26 (t6 16777216 t r c o) 6)) 8) 4) 7)) 9);
       (if h == l then 1 else 0, (s1, o1))
     else
       let a := t419 16777216 t c b b;
@@ -2295,13 +2302,13 @@ def t425 (k a : UInt64) (o : Buf) : Buf :=
   t26 (if a == 37 then t26 p 38 else p) 7
 -- `BldSpec.cat`
 def t426 (k a : UInt64) (o : Buf) : Buf :=
-  let p := t26 (t26 (t26 (t425 111 4 (t425 105 3 (t425 120 a (t425 110 35 (t280 k (t26 o 1)))))) 8) 37) 38;
-  let q := t26 (t280 111 (t26 (t281 0 (t297 p)) 19)) 18;
+  let p := t26 (t26 (t26 (t425 113 4 (t425 105 3 (t425 120 a (t425 110 35 (t280 k (t26 o 1)))))) 8) 37) 38;
+  let q := t26 (t280 113 (t26 (t281 0 (t297 p)) 19)) 18;
   let r := t26 (t281 1 (t26 (t280 105 (t26 (t280 120 (t280 110 (t280 k (t26 (t281 1 (t26 (t280 110 q) 10)) 19)))) 6)) 10)) 7;
-  t26 (t26 (t280 105 (t280 120 (t26 (t26 (t280 111 (t26 (t26 r 6) 42)) 6) 40))) 7) 7
+  t26 (t26 (t280 105 (t280 120 (t26 (t26 (t280 113 (t26 (t26 r 6) 42)) 6) 40))) 7) 7
 -- `BldSpec.app`
 def t427 (a k b : UInt64) (o : Buf) : Buf :=
-  t280 111 (t281 0 (t280 120 (t26 (t280 120 (t26 (t26 (t280 k (t26 (t26 (t26 (t26 (t425 111 4 (t425 120 b (t280 a (t26 o 1)))) 8) 37) 38) 9)) 6) 39)) 7)))
+  t280 113 (t281 0 (t280 120 (t26 (t280 120 (t26 (t26 (t280 k (t26 (t26 (t26 (t26 (t425 113 4 (t425 120 b (t280 a (t26 o 1)))) 8) 37) 38) 9)) 6) 39)) 7)))
 -- 1: the name `%k` occurs from i on
 def t428 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, t, i, k => 0
@@ -2320,7 +2327,9 @@ def t430 (t : Buf) : Buf :=
     let o := t424 16777216 t 0 (t26 (t26 (t26 bnew 0) 0) 0) bnew;
     if (if bsize o < 16776000 then bsize o else 0) == 0 then bnew
     else if t402 16777216 o 0 (bsize o) == 1 then bnew
-    else t6 16777216 o 0 (bsize o) (t433 o bnew)
+    else
+      let p := if bget o 0 == 1 then 0 else t140 16777216 o 0 1 0;
+      if (if p == 0 then bget o 0 else 1) == 1 then t6 16777216 o p (bsize o) (t433 o (t6 16777216 o 0 p bnew)) else bnew
   else t
 
 -- the scope frame, the operator forms `t97`, the list stages `t309` and `t430`, then `t128` (`DsSpec.dsM`)

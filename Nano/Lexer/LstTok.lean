@@ -105,7 +105,7 @@ theorem body_tok (ds : Defs) (x b t : W) (k : Nat) : ∀ (f : Nat) (q : List Nat
         · split at h
           · exact K (fun l hl => fg_app (fg_app (fg_app (fg_app (fg_app (fg_app k6 (fg_nm 98 (by decide))) (fg_kws [6, 40] (by decide))) fg_X) fg_I) (fg_kws [7, 7] (by decide))) hl) h
           split at h
-          · exact K (fun l hl => fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app k6 (fg_nm 116 (by decide))) fg_N) fg_X) k6) fg_I) (fg_kws [10] (by decide))) fg_ONE) (fg_kws [7, 7] (by decide))) hl) h
+          · exact K (fun l hl => fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app k6 (fg_nm 114 (by decide))) fg_N) fg_X) k6) fg_I) (fg_kws [10] (by decide))) fg_ONE) (fg_kws [7, 7] (by decide))) hl) h
           split at h
           · cases h
           · split at h

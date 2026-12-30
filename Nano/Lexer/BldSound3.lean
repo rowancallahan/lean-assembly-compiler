@@ -230,8 +230,8 @@ theorem modeQ (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx}
   rw [ite_eq_right (bN k30)] at h ⊢; rw [ite_eq_right k30]
   by_cases k6 : bget t i = 6
   · rw [ite_eq_left (bT k6)] at h ⊢; rw [ite_eq_left k6]
-    have TE : (t400 t (t147 t i) == 116) = T.isPrefixOf (t.drop (t147 t i).toNat) := t400_eq L (by decide)
-    by_cases kT : t400 t (t147 t i) = 116
+    have TE : (t400 t (t147 t i) == 114) = T.isPrefixOf (t.drop (t147 t i).toNat) := t400_eq L (by decide)
+    by_cases kT : t400 t (t147 t i) = 114
     · rw [ite_eq_left (bT kT)] at h ⊢
       have BP : T.isPrefixOf (t.drop (t147 t i).toNat) = true := by rw [← TE, kT]; rfl
       rw [ite_eq_left BP]
