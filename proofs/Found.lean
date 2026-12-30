@@ -9,8 +9,8 @@ namespace Sys
 open Sandbox (Rights)
 def ASK : Nat := 0x1400000
 def WRD : Nat := 0x131FF00
-/-- what stays while the file is looked for: the cells 17 to 19, the words of the line, the 64 bytes with which a program ends, and the rights of process 0 -/
-def Stay (i : Nat) : Prop := (0x1200088 ≤ i ∧ i < 0x12000A0) ∨ (0x131FF00 ≤ i ∧ i < 0x1320000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1330400 ≤ i ∧ i < 0x1330510)
+/-- what stays while the file is looked for: the cells 17 to 19 and 22, the words of the line, the 64 bytes with which a program ends, and the rights of process 0 -/
+def Stay (i : Nat) : Prop := (0x1200088 ≤ i ∧ i < 0x12000A0) ∨ (0x12000B0 ≤ i ∧ i < 0x12000B8) ∨ (0x131FF00 ≤ i ∧ i < 0x1320000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1330400 ≤ i ∧ i < 0x1330510)
 /-- the memory `m`, but process 0 has got the rights that were typed -/
 def given (m : Mem) : Mem := fun i => if (0x1330400 ≤ i) ∧ (i < 0x1330510) then m (0x1338000 + (i - 0x1330400)) else m i
 theorem given_off (m : Mem) (i : Nat) (h : ¬ ((0x1330400 ≤ i) ∧ (i < 0x1330510))) : given m i = m i := if_neg h
@@ -71,6 +71,7 @@ structure Wanted (r : Mem) (D : Nat → List UInt8) (q : List UInt8) (w : Nat) (
   ques : Ques r q t.mem
   num : n8 t.mem (CEL + 168) = w
   block : ∀ (i : Nat), i < 512 → t.mem (BLK + i) = (D w).getD i 0
+  size : ∀ (i : Nat), i < 4 → look t.next (512 + i) = (D w).getD (32 + i) 0
 /-- the file is known: what `fat` said is what the next round sees -/
 structure Known (r : Mem) (q : List UInt8) (t : State) : Prop where
   phase : phase t = 9
@@ -78,8 +79,8 @@ structure Known (r : Mem) (q : List UInt8) (t : State) : Prop where
   long : t.next.length = 512 + (Fat.m q).length
   two : (Fat.m q).getD 0 0 = 2
   seen : ∀ (i : Nat), i < (Fat.m q).length → look t.next (512 + i) = (Fat.m q).getD i 0
-/-- why the prompt may come back: there is no such file, or the disk is damaged on the way to it; the file has more than 1 MiB; or too many sectors were read -/
-def Why' (D : Nat → List UInt8) (a : List UInt8) (read : List Nat) : Prop := (Fat.file D [a] = none) ∨ (∃ (f : List UInt8), (Fat.file D [a] = some f) ∧ (1048576 < f.length)) ∨ (1000000 < 12 + 516 * read.length)
+/-- why the prompt may come back: there is no such file, or the disk is damaged on the way to it; the file has no byte, or more than 1 MiB; the volume is larger than its partition, which has `N` blocks; or too many sectors were read -/
+def Why' (N : Nat) (D : Nat → List UInt8) (a : List UInt8) (read : List Nat) : Prop := (Fat.file D [a] = none) ∨ (∃ (f : List UInt8), (Fat.file D [a] = some f) ∧ ((f.length = 0) ∨ (1048576 < f.length))) ∨ (N < Fat.total D) ∨ (1000000 < 12 + 516 * read.length)
 theorem ask_len {D : Nat → List UInt8} (hD : ∀ (s : Nat), (D s).length = 512) {a : List UInt8} (ha : a.length = 11) (read : List Nat) : (Fat.ask D [a] read).length = 12 + 516 * read.length := by
   have f : ∀ (l : List Nat), (l.flatMap fun s => Fat.be4 s ++ D s).length = 516 * l.length := fun l => by
     induction l with
@@ -102,12 +103,14 @@ variable {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → Nat → List U
 /-- **state 5**: the next sector is read, or the file is known, or the prompt is back -/
 theorem fat_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 512) (disk : ∀ (q : Nat), q < 4294967296 → s.disk (d % 4294967296) (n8 r (CEL + 136) + q) = D q) (part : n8 r (CEL + 136) < 4294967296)
     (ha : a.length = 11) (hr : ∀ q ∈ read, q < 4294967296) (few : read.length ≤ 1939) (H : Asked' r (Fat.ask D [a] read) s) :
-    After (m s.next) s (fun t => ((phase t = 3) ∧ (Why' D a read)) ∨ (∃ (w : Nat), (w ∉ read) ∧ (w = 0 ∨ w < Fat.total D) ∧ (12 + 516 * read.length ≤ 1000000) ∧ (Wanted r D (Fat.ask D [a] read) w t)) ∨
-      ((∃ (f : List UInt8), (Fat.file D [a] = some f) ∧ (f.length ≤ 1048576)) ∧ (Known r (Fat.ask D [a] read) t))) := by
+    After (m s.next) s (fun t => ((phase t = 3) ∧ (Why' (n8 r (CEL + 176)) D a read)) ∨ (∃ (w : Nat), (w ∉ read) ∧ (w = 0 ∨ w < Fat.total D) ∧ (w < n8 r (CEL + 176)) ∧ (read = [] → w = 0) ∧ (12 + 516 * read.length ≤ 1000000) ∧ (Wanted r D (Fat.ask D [a] read) w t)) ∨
+      ((∃ (f : List UInt8), (Fat.file D [a] = some f) ∧ (0 < f.length) ∧ (f.length ≤ 1048576)) ∧ (read ≠ []) ∧ (Known r (Fat.ask D [a] read) t))) := by
   have c : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i hi => cell G i hi
   have ql := ask_len hD ha read
   have c20 : (g s.next 20).toNat = 12 + 516 * read.length := (c 20 (by decide)).trans (H.ques.long.trans ql)
   have c17 : (g s.next 17).toNat = n8 r (CEL + 136) := (c 17 (by decide)).trans (show n8 s.mem (CEL + 136) = _ from n8_congr fun j hj => H.ques.rest _ (by unfold Stay CEL; omega))
+  have c22 : (g s.next 22).toNat = n8 r (CEL + 176) := (c 22 (by decide)).trans (show n8 s.mem (CEL + 176) = _ from n8_congr fun j hj => H.ques.rest _ (by unfold Stay CEL; omega))
+  have fst0 : read = [] → Fat.m (Fat.ask D [a] read) = 1 :: Fat.be4 0 := fun e => by rw [e]; exact Fat.m_first D ha
   have c1 : (g s.next 1).toNat = (Fat.m (Fat.ask D [a] read)).length := (c 1 (by decide)).trans H.much
   have tot : Fat.total D < 2 ^ 32 := Fat.le_lt _ 4 _
   rw [m_5 ((c 4 (by decide)).trans H.phase)]; unfold fat; dsimp only
@@ -119,10 +122,20 @@ theorem fat_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 51
   rcases ans with ⟨w, e, w1, w2⟩ | ⟨e, none'⟩ | ⟨per, size, l, e, p0, p1, sz, cl, len, fl⟩
   · have b : (b4 x 513).toNat = w := b4_be (n := 1) (l := []) rfl (by omega) (by omega) fun i hi => by
       have h := H.seen (1 + i) (by omega) (by rw [e]; simp [Fat.be4]; omega); rw [e, hx, ← Nat.add_assoc] at h; rw [h, Nat.add_comm 1 i, List.getD_cons_succ, List.append_nil]
+    have b0 : read = [] → w = 0 := fun r0 => by
+      have e2 := e.symm.trans (fst0 r0)
+      have b2 : (b4 x 513).toNat = 0 := b4_be (n := 1) (l := []) rfl (by omega) (by omega) fun i hi => by
+        have h := H.seen (1 + i) (by omega) (by rw [e]; simp [Fat.be4]; omega); rw [fst0 r0, hx, ← Nat.add_assoc] at h; rw [h, Nat.add_comm 1 i, List.getD_cons_succ, List.append_nil]
+      omega
     rw [k0 _ _ e, if_neg (by decide), if_pos (by decide)]; split
-    · rename_i big; rw [UInt64.lt_iff_toNat_lt, c20] at big; simp only [UInt64.reduceToNat] at big
-      exact after_mono (bad_phase 4) fun t h => .inl ⟨h, .inr (.inr big)⟩
-    · rename_i big; rw [UInt64.lt_iff_toNat_lt, c20] at big; simp only [UInt64.reduceToNat] at big
+    · rename_i big; rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, c20, c22, b] at big; simp only [UInt64.reduceToNat] at big
+      refine after_mono (bad_phase 4) fun t h => .inl ⟨h, ?_⟩
+      rcases big with big | big
+      · exact .inr (.inr (.inr big))
+      · by_cases t0 : Fat.total D = 0
+        · exact .inl (Fat.file_none t0)
+        · exact .inr (.inr (.inl (by omega)))
+    · rename_i big; rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, c20, c22, b, not_or] at big; simp only [UInt64.reduceToNat] at big
       have small : q.length ≤ 1001000 := by omega
       have h0 : After [] s (fun t => Ques r q t.mem) := after_nil H.ques
       have h1 := pk_st (x := x) (a := cEL x + 8 * 21) (v := b4 x 513) (Q := Ques r q) (R := fun m => (Ques r q m) ∧ (n8 m (CEL + 168) = w)) h0 fun m m' k e v => by
@@ -134,9 +147,12 @@ theorem fat_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 51
       have h2 := load_st (x := x) (b := g x 17 + b4 x 513) (Q := fun m => (Ques r q m) ∧ (n8 m (CEL + 168) = w)) (R := fun m => (Ques r q m) ∧ (n8 m (CEL + 168) = w) ∧ (∀ (i : Nat), i < 512 → m (BLK + i) = (D w).getD i 0)) (fun t ht => ⟨h1 t ht, hd t ht⟩) fun m m' ⟨k, n⟩ e g => by
         rw [c9, num, disk w (by omega)] at g; have eb : BLK = 20054016 := rfl
         exact ⟨k.keep small fun i hi => e i (by unfold Stay at hi; omega), (n8_congr fun j hj => e _ (by unfold CEL; omega)).trans n, g⟩
-      refine after_mono (nxt_st (f := 7) (a := 0) (n := 0) (Q := fun m => (Ques r q m) ∧ (n8 m (CEL + 168) = w) ∧ (∀ (i : Nat), i < 512 → m (BLK + i) = (D w).getD i 0)) (by decide) (.inl rfl) h2) fun t h => ?_
-      obtain ⟨m, ⟨k, n, bl⟩, v, e, _⟩ := h; simp only [UInt64.reduceToNat, Nat.reduceAdd] at v e
-      refine .inr (.inl ⟨w, w1, w2, by omega, v, k.keep small fun i hi => e i (by unfold Stay at hi; omega) (by unfold Stay at hi; unfold CEL; omega), (n8_congr fun j hj => e _ (by unfold CEL; omega) (by omega)).trans n, fun i hi => (e _ (by unfold BLK; omega) (by unfold BLK CEL; omega)).trans (bl i hi)⟩)
+      refine after_mono (nxt_st (f := 7) (a := bLK x + 32) (n := 4) (Q := fun m => (Ques r q m) ∧ (n8 m (CEL + 168) = w) ∧ (∀ (i : Nat), i < 512 → m (BLK + i) = (D w).getD i 0)) (by decide) (.inr (by simp only [bLK]; decide)) h2) fun t h => ?_
+      obtain ⟨m, ⟨k, n, bl⟩, v, e, nx, g⟩ := h
+      have ea : (bLK x + 32).toNat = 20054048 := by simp only [bLK]; decide
+      rw [ea] at g; simp only [UInt64.reduceToNat, Nat.reduceAdd] at v e nx g
+      refine .inr (.inl ⟨w, w1, w2, by omega, b0, by omega, v, k.keep small fun i hi => e i (by unfold Stay at hi; omega) (by unfold Stay at hi; unfold CEL; omega), (n8_congr fun j hj => e _ (by unfold CEL; omega) (by omega)).trans n, fun i hi => (e _ (by unfold BLK; omega) (by unfold BLK CEL; omega)).trans (bl i hi), fun i hi => ?_⟩)
+      rw [nx, slice_look _ _ _ (by omega), g i hi, show 20054048 + i = BLK + (32 + i) by unfold BLK; omega]; exact bl (32 + i) (by omega)
   · rw [k0 _ _ e, if_pos (by decide)]; exact after_mono (bad_phase 4) fun t h => .inl ⟨h, .inl none'⟩
   · have e' := e
     have ol : (Fat.m q).length = 6 + 4 * l.length := by rw [e]; simp only [List.length_cons, List.length_append, Fat.flat_be4]; simp [Fat.be4]; omega
@@ -144,25 +160,49 @@ theorem fat_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 51
       have h := H.seen (2 + i) (by omega) (by omega); rw [e, hx, ← Nat.add_assoc] at h; rw [h, show 2 + i = i + 1 + 1 by omega, List.getD_cons_succ, List.getD_cons_succ]
     have fz : ((l.flatMap fun s => (List.range' s per).flatMap D).take size).length = size := by
       rw [List.length_take, whole_len hD, len]; exact Nat.min_eq_left (much_holds p0 size)
+    have ne : read ≠ [] := fun r0 => by have := e.symm.trans (fst0 r0); injection this with h _; exact absurd h (by decide)
     rw [k0 _ _ e, if_neg (by decide), if_neg (by decide)]; split
+    · rename_i z0; have z1 : size = 0 := b.symm.trans (congrArg UInt64.toNat (beq_iff_eq.1 z0))
+      exact after_mono (bad_phase 23) fun t h => .inl ⟨h, .inr (.inl ⟨_, fl, .inl (by omega)⟩)⟩
+    rename_i z0; have z1 : size ≠ 0 := fun z => z0 (beq_iff_eq.2 (UInt64.toNat_inj.1 (b.trans z)))
+    split
     · rename_i big; rw [UInt64.lt_iff_toNat_lt, b] at big; simp only [UInt64.reduceToNat] at big
-      exact after_mono (bad_phase 5) fun t h => .inl ⟨h, .inr (.inl ⟨_, fl, by omega⟩)⟩
+      exact after_mono (bad_phase 5) fun t h => .inl ⟨h, .inr (.inl ⟨_, fl, .inr (by omega)⟩)⟩
     · rename_i big; rw [UInt64.lt_iff_toNat_lt, b] at big; simp only [UInt64.reduceToNat] at big
       have h0 : After [] s (fun t => t.mem = s.mem) := after_nil rfl
       refine after_mono (nxt_st (f := 9) (a := oUT x) (n := g x 1) (Q := fun m => m = s.mem) (by omega) (.inr (by simp only [oUT, UInt64.reduceToNat]; unfold CEL; omega)) h0) fun t h => ?_
       obtain ⟨_, rfl, v, e, nx, g⟩ := h; simp only [oUT, UInt64.reduceToNat] at v e nx g; rw [c1] at e nx g
-      refine .inr (.inr ⟨⟨_, fl, by omega⟩, v, H.ques.rest.keep fun i hi => e i (by unfold Stay at hi; omega) (by unfold Stay at hi; unfold CEL; omega), by rw [nx]; simp [slice], by rw [e']; rfl, fun i hi => ?_⟩)
+      refine .inr (.inr ⟨⟨_, fl, by omega, by omega⟩, ne, v, H.ques.rest.keep fun i hi => e i (by unfold Stay at hi; omega) (by unfold Stay at hi; unfold CEL; omega), by rw [nx]; simp [slice], by rw [e']; rfl, fun i hi => ?_⟩)
       rw [nx, slice_look _ _ _ (by omega), g i hi]; exact H.out i hi
 theorem digits' {t u y z h A B C F : Nat} (h0 : t < 256) (h1 : u < 256) (h2 : y < 256) (h3 : z < 256) (a0 : A < 256) (a1 : B < 256) (a2 : C < 256) (a3 : F < 256) (e : t + 256 * u + 65536 * y + 16777216 * z + 4294967296 * h = A + B * 256 + C * 65536 + F * 16777216) : (t = A) ∧ (u = B) ∧ (y = C) ∧ (z = F) := by omega
-/-- **state 7**: the sector stands behind the question, and `fat` is asked again -/
+theorem rd8 (l : List UInt8) (i : Nat) : Fat.le l i 4 = (l.getD i 0).toNat + 256 * (l.getD (i + 1) 0).toNat + 65536 * (l.getD (i + 2) 0).toNat + 16777216 * (l.getD (i + 3) 0).toNat := by
+  simp only [Fat.le, Nat.add_assoc, Nat.reduceAdd]; omega
+/-- **state 7**: the sector stands behind the question, and `fat` is asked again; or it was the first sector, and the volume is larger than its partition: then the prompt is back -/
 theorem more_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 512) (ha : a.length = 11) {w : Nat} (hw : w < 4294967296) (few : 12 + 516 * read.length ≤ 1000000) (H : Wanted r D (Fat.ask D [a] read) w s) :
-    After (m s.next) s (Asked' r (Fat.ask D [a] (read ++ [w]))) := by
+    After (m s.next) s (fun t => ((phase t = 3) ∧ (n8 r (CEL + 176) < Fat.total D)) ∨ ((w = 0 → Fat.total D ≤ n8 r (CEL + 176)) ∧ (Asked' r (Fat.ask D [a] (read ++ [w])) t))) := by
   have c : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i hi => cell G i hi
   have ql := ask_len hD ha read; have ql' := ask_len hD ha (read ++ [w])
   have c20 : (g s.next 20).toNat = (Fat.ask D [a] read).length := (c 20 (by decide)).trans H.ques.long
   have c21 : (g s.next 21).toNat = w := (c 21 (by decide)).trans H.num
   have eq : Fat.ask D [a] (read ++ [w]) = Fat.ask D [a] read ++ (Fat.be4 w ++ D w) := by unfold Fat.ask; simp
-  rw [m_7 ((c 4 (by decide)).trans H.phase)]; unfold more; dsimp only
+  have c22 : (g s.next 22).toNat = n8 r (CEL + 176) := (c 22 (by decide)).trans (show n8 s.mem (CEL + 176) = _ from n8_congr fun j hj => H.ques.rest _ (by unfold Stay CEL; omega))
+  have ts : w = 0 → (l4 s.next 512).toNat = Fat.total D := fun w0 => by
+    have r : ∀ (k : UInt64), k.toNat < 4 → (rd s.next (512 + k)).toNat = ((D 0).getD (32 + k.toNat) 0).toNat := fun k hk => by
+      rw [← w0, ← H.size _ hk]; unfold rd look; rw [UInt8.toNat_toUInt64, UInt64.toNat_add]; congr 2; simp only [UInt64.reduceToNat]; omega
+    have r0 : (rd s.next 512).toNat = _ := r 0 (by decide); have r1 : (rd s.next (512 + 1)).toNat = _ := r 1 (by decide); have r2 : (rd s.next (512 + 2)).toNat = _ := r 2 (by decide); have r3 : (rd s.next (512 + 3)).toNat = _ := r 3 (by decide)
+    have q0 := (rd8 (D 0) 32); have t0 := ((D 0).getD 32 0).toNat_lt; have t1 := ((D 0).getD 33 0).toNat_lt; have t2 := ((D 0).getD 34 0).toNat_lt; have t3 := ((D 0).getD 35 0).toNat_lt
+    simp only [UInt64.reduceToNat, Nat.reduceAdd] at r0 r1 r2 r3
+    show _ = Fat.le (D 0) 32 4
+    rw [q0]; simp only [Nat.reduceAdd]; unfold l4; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat, r0, r1, r2, r3]; omega
+  rw [m_7 ((c 4 (by decide)).trans H.phase)]; unfold more; dsimp only; split
+  · rename_i big; rw [Bool.and_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, c22] at big
+    have w0 : w = 0 := c21.symm.trans (congrArg UInt64.toNat (beq_iff_eq.1 big.1))
+    rw [ts w0] at big; exact after_mono (bad_phase 4) fun t h => .inl ⟨h, big.2⟩
+  rename_i big; rw [Bool.and_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, c22] at big
+  have fits : w = 0 → Fat.total D ≤ n8 r (CEL + 176) := fun w0 => by
+    rw [ts w0] at big; exact Nat.le_of_not_lt fun h => big ⟨beq_iff_eq.2 (UInt64.toNat_inj.1 (c21.trans w0)), h⟩
+  refine after_mono (Q := Asked' r (Fat.ask D [a] (read ++ [w]))) ?_ fun t h => .inr ⟨fits, h⟩
+  clear big fits ts c22
   rw [if_neg (by rw [UInt64.lt_iff_toNat_lt, c20]; simp only [UInt64.reduceToNat]; omega)]
   simp only [List.length_append, List.length_cons, List.length_nil] at ql'
   generalize Fat.ask D [a] (read ++ [w]) = q' at *; generalize Fat.ask D [a] read = q at *; subst eq

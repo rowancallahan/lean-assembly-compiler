@@ -56,6 +56,11 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 1 11 192, 
   ("load: the program does not see all of its rights", (S, "(mEM x i + 0x1FF100) 272", "(mEM x i + 0x1FF100) 264")),
   ("load: a file over 1 MiB", (S, "if 1048576 < b4 x 514 then bad x 5 o else ", "")),
   ("load: a file that is not there", (S, "if k == 0 then bad x 4 o else", "if k == 0 then nxt x 9 (oUT x) (g x 1) o else")),
+  ("load: an empty file is started", (S, "if b4 x 514 == 0 then bad x 23 o else\n  ", "")),
+  ("load: `fat` may want a sector behind partition 1", (S, " || g x 22 ≤ b4 x 513 then", " then")),
+  ("load: a volume may be larger than its partition", (S, "if g x 21 == 0 && g x 22 < l4 x 512 then bad x 4 o else\n  ", "")),
+  ("load: by one sector", (S, "g x 22 < l4 x 512", "g x 22 + 1 < l4 x 512")),
+  ("load: the size of partition 1 is that of partition 2", (S, "l4 x (pt x 1 + 12)", "l4 x (pt x 2 + 12)")),
   ("load: `fat` gets another block than the one it asked for", (S, "(load x (g x 17 + b4 x 513) (ce x 21", "(load x (g x 17 + b4 x 513 + 1) (ce x 21")),
   ("keys: the base takes the code for keys without a letter", (B, ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"), ("Pressed", ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"))]
 def place(s, name, f, old, new):

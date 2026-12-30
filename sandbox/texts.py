@@ -4,6 +4,7 @@
 import os
 T = {1: "$ ", 2: "sandbox: type `r:1 w:2 NAME WORDS`. r: and w: a partition or blocks (100-199) that NAME may read, may write. Ctrl-C stops it\n",
  3: "a right is r: or w: and a partition 1 to 4 or two blocks like 100-199 on this disk, at most 8 of each\n", 4: "no such file: a name in the first directory of partition 1\n", 5: "this file is too long for a program\n",
+ 23: "this file is empty\n",
  6: "a name has up to 8 letters, and up to 3 behind a dot\n",
  7: "refused: more than the limits of this disk allow\n", 19: "block 1 has no good table of limits\n",
  8: "stopped: time is over\n", 9: "stopped by Ctrl-C\n", 10: "stopped: it read what it may not read\n", 11: "stopped: it wrote what it may not write\n", 12: "stopped: it jumped where there is no code\n",

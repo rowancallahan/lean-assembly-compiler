@@ -19,6 +19,8 @@ def t3 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6863616520 (
 def t4 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa3120 (lit 8 x 0x6e6f697469747261 (lit 8 x 0x7020666f2079726f (lit 8 x 0x7463657269642074 (lit 8 x 0x7372696620656874 (lit 8 x 0x206e6920656d616e (lit 8 x 0x2061203a656c6966 (lit 8 x 0x2068637573206f6e o)))))))
 -- 'this file is too long for a program\n'
 def t5 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6d6172 (lit 8 x 0x676f727020612072 (lit 8 x 0x6f6620676e6f6c20 (lit 8 x 0x6f6f742073692065 (lit 8 x 0x6c69662073696874 o))))
+-- 'this file is empty\n'
+def t23 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa7974 (lit 8 x 0x706d652073692065 (lit 8 x 0x6c69662073696874 o))
 -- 'a name has up to 8 letters, and up to 3 behind a dot\n'
 def t6 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa746f6420 (lit 8 x 0x6120646e69686562 (lit 8 x 0x2033206f74207075 (lit 8 x 0x20646e61202c7372 (lit 8 x 0x657474656c203820 (lit 8 x 0x6f74207075207361 (lit 8 x 0x6820656d616e2061 o))))))
 -- 'refused: more than the limits of this disk allow\n'
@@ -57,6 +59,7 @@ def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 3 then t3 x o else
   if k == 4 then t4 x o else
   if k == 5 then t5 x o else
+  if k == 23 then t23 x o else
   if k == 6 then t6 x o else
   if k == 7 then t7 x o else
   if k == 19 then t19 x o else

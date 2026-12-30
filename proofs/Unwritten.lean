@@ -52,7 +52,7 @@ theorem ask_a {n : UInt64} (hn : n.toNat ≤ 1000516) (h : After o s (I E L D d 
 theorem ite_a {a b : List UInt8} {c : Prop} [Decidable c] {Q : State → Prop} (h : After a s Q) (k : After b s Q) : After (if c then a else b) s Q := by split <;> assumption
 theorem name_a {p : UInt64} (h : After o s (I E L D d P)) : After (name x p o) s (Good E Z L D d) := by
   delta name; extract_lets e f t; refine ite_a (bad_a h) ?_
-  refine nxt_a (P := Any) (ce_ (ce_ (ce_ (pk_ (pk_ (any h)))))) high_any (by decide) (by decide) (fun i _ m _ _ => Or.inr ⟨?_, by num_, by num_⟩) (fun e => absurd e (by unfold starting; decide)); rfl
+  refine nxt_a (P := Any) (ce_ (ce_ (ce_ (ce_ (pk_ (pk_ (any h))))))) high_any (by decide) (by decide) (fun i _ m _ _ => Or.inr ⟨?_, by num_, by num_⟩) (fun e => absurd e (by unfold starting; decide)); rfl
 theorem rights_a (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r.toNat ≤ 8 → w.toNat ≤ 8 → After o s (I E L D d Any) → After (rights n x p r w o) s (Good E Z L D d) := by
   induction n with
   | zero => intro p r w o _ _ h; unfold rights; exact bad_a h
@@ -85,9 +85,13 @@ theorem fat_a (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d P)) : 
     · plain_ (r4_a (ce_ (any h)) (by st_))
   split
   · exact bad_a h
+  split
+  · exact bad_a h
   · exact plain (any h) high_any (by decide) h1 (by intro i; rfl) (fun e => absurd e (by unfold starting; decide))
 theorem more_a (h : After o s (I E L D d P)) : After (more x o) s (Good E Z L D d) := by
   unfold more; dsimp only; split
+  · exact bad_a h
+  split
   · exact halt_a h
   · rename_i q; have q' : (g x 20).toNat ≤ 1000000 := by rw [UInt64.lt_iff_toNat_lt] at q; simp only [UInt64.reduceToNat] at q; omega
     exact ask_a (by num_) (cp_ (pk_ (any h)))

@@ -201,9 +201,9 @@ theorem known_list {a : List UInt8} {read : List Nat} (hD : ∀ (q : Nat), (D q)
   have la := list_at (x := s.next) e (fun c hc => by have := cl c hc; omega) (by omega) H.seen
   exact ⟨per, l, p0, pe, b.trans fz.symm, cl, by rw [fz, len]; exact much_holds p0 size, la, _, by rw [← ef]; exact (List.take_append_drop size _).symm⟩
 /-- **state 9: the program begins.** `f` is the file with the name `a` on partition 1. The records of this round are: `o`, then record 9 for process 0, then what brings the next round; after `o` the memory of process 0 is `image`, and its registers are `first` -/
-theorem program_round {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → Nat → List UInt8} {a : List UInt8} {read : List Nat} {ws : List (List UInt8)} {A : Nat} {name' : List UInt8} (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 512)
+theorem program_round {N : Nat} {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → Nat → List UInt8} {a : List UInt8} {read : List Nat} {ws : List (List UInt8)} {A : Nat} {name' : List UInt8} (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 512)
     (disk : ∀ (q : Nat), q < 4294967296 → s.disk (d % 4294967296) (n8 r (CEL + 136) + q) = D q) (part : n8 r (CEL + 136) < 4294967296) (ha : a.length = 11) (hr : ∀ q ∈ read, q < 4294967296) (few : read.length ≤ 1939)
-    (R : Ready' A name' ws r) (H : Known r (Fat.ask D [a] read) s) (hf : Fat.file D [a] = some f) (small : f.length ≤ 1048576) {K : Rights} (Ld : Loads K s) :
+    (R : Ready' A N name' ws r) (H : Known r (Fat.ask D [a] read) s) (hf : Fat.file D [a] = some f) (small : f.length ≤ 1048576) {K : Rights} (Ld : Loads K s) :
     ∃ (o : List UInt8), (m s.next = nxt s.next 8 (pRC s.next 0 + 832) 464 (rcd s.next 9 (pRC s.next 0) (tAB s.next 0) 0 o)) ∧
       (After o s (fun t => (Made' f (Sandbox.input ws) (fun i => r (0x1370000 + i)) (fun i => s.mem (0x1330400 + i)) (first (Sandbox.input ws).length) t.mem) ∧ (n8 t.mem 0x1200070 = 0) ∧ (t.disk = s.disk) ∧ (E t.mem))) := by
   have c : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i hi => cell G i hi

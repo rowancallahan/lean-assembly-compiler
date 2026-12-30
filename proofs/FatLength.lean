@@ -100,4 +100,21 @@ theorem answer (D : Nat → List UInt8) (hD : ∀ (s : Nat), (D s).length = 512)
       have ep : per = per'.toNat := by have e : (UInt8.ofNat per).toNat = per'.toUInt8.toNat := congrArg _ ep; rw [UInt8.toNat_ofNat', UInt64.toNat_toUInt8] at e; omega
       obtain ⟨e1, e2⟩ := be4_inj h2 g4 g; have q := congrArg List.length e2; rw [flat_be4, g1, ← ep, ← e1] at q
       exact ⟨by omega, h1, h2, h3, by omega, h4⟩
+/-- nothing was read yet: the first sector is wanted -/
+theorem m_first (D : Nat → List UInt8) {a : List UInt8} (ha : a.length = 11) : m (ask D [a] []) = 1 :: be4 0 := by
+  have e : ask D [a] [] = 1 :: a := by simp [ask]
+  have h : hd (1 :: a) = 12 := by unfold hd rd; simp
+  have z : sec (1 :: a) 0 = 0 := by
+    have l : ¬ ((12 : UInt64) < len (1 :: a)) := by
+      rw [UInt64.lt_iff_toNat_lt]; unfold len; simp [ha]
+    unfold sec; rw [h]; generalize len' (1 :: a) = n
+    cases n with
+    | zero => rfl
+    | succ n => unfold at'; exact if_neg l
+  rw [e]; unfold m; dsimp only; rw [z]; rfl
+/-- a volume without a sector has no file -/
+theorem file_none {D : Nat → List UInt8} {path : List (List UInt8)} (h : total D = 0) : file D path = none := by
+  unfold total at h
+  have v : vol (D 0) = none := by unfold vol; dsimp only; rw [if_neg (by rw [h]; omega)]
+  unfold file; rw [v]; rfl
 end Fat
