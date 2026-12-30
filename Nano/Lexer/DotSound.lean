@@ -741,7 +741,7 @@ def enF (F : Nat) (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
     let (y, r0) := t326 F t b bnew;
     let (j, z) := if bget t y == 116 then t346 F t (y + 1) 106 else (y, k0 + 106);
     let d := if bget t y == 116 then if bsize r0 < 16777216 then t333 F r0 0 5 7 else 1 else 0;
-    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else bget t j) == 14 then (0, o)
+    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else if j < bsize t then (if t392 (bget t j) == 1 then 0 else 14) else k0) == 14 then (0, o)
     else
       let (_, r) := t326 F t b (t26 (t6 F t e a (t26 o 107)) z);
       (j, r)
@@ -749,7 +749,7 @@ theorem t347_F (t : Buf) (e : UInt64) (o : Buf) : t347 t e o = enF 16777216 t e 
 /-- `t347`: an enum -/
 theorem enF_eq {F : Nat} (hF : F = 16777216) {t : Buf} (L : t.length < 16777216) (hB : By t) {e : UInt64} (he : e.toNat ≤ t.length) (o : Buf) :
     (enF F t e o).1 = 0 ∨ ∃ (j : UInt64) (r nm r2 w' r3 : List UInt64) (z : UInt64), enF F t e o = (j, r) ∧ j ≠ 0 ∧ e.toNat < j.toNat ∧ j.toNat ≤ t.length ∧ splitTok (t.drop e.toNat) = some (nm, r2) ∧
-      bars ((t.drop e.toNat).length + 1) (if r2.head? = some 106 then r2.tail else r2) = some (w', r3) ∧ derive r3 = some (z, t.drop j.toNat) ∧ nm.head? = some 14 ∧ (t.drop j.toNat).head? ≠ some 14 ∧ ¬ drops r3 w' ∧
+      bars ((t.drop e.toNat).length + 1) (if r2.head? = some 106 then r2.tail else r2) = some (w', r3) ∧ derive r3 = some (z, t.drop j.toNat) ∧ nm.head? = some 14 ∧ (t.drop j.toNat = [] ∨ DsSpec.first (t.drop j.toNat) = true) ∧ ¬ drops r3 w' ∧
       r = o ++ ([107] ++ nm ++ [z] ++ w') := by
   unfold enF; dsimp only
   by_cases n14 : bget t e = 14
@@ -802,13 +802,20 @@ theorem enF_eq {F : Nat} (hF : F = 16777216) {t : Buf} (L : t.length < 16777216)
       have sm' : r0.length < 16777216 := by rw [UInt64.lt_iff_toNat_lt, sr] at sm; simpa using sm
       rw [t333_eq (l := 6) (u := 6) (btw rfl rfl) sm' F (r0.length + 1) 0 (by simp) (by simp; omega) (by simp)]; simpa using q2
     · rw [ite_eq_right sm]; rfl
-  by_cases j14 : bget t j = 14
+  by_cases j14 : (if j < bsize t then (if (t392 (bget t j) == 1) = true then (0 : UInt64) else 14) else k0) = 14
   · rw [ite_eq_left (bt j14)]; exact .inl rfl
   rw [ite_eq_right (bn j14)]
+  have jf : t.drop j.toNat = [] ∨ DsSpec.first (t.drop j.toNat) = true := by
+    by_cases jl : j < bsize t
+    · rw [ite_eq_left jl] at j14
+      by_cases k : (t392 (bget t j) == 1) = true
+      · exact .inr (DsSpec.t392_ok t j (by rw [eq_of_beq k]; decide) D2.2)
+      · rw [ite_eq_right k] at j14; exact absurd rfl j14
+    · exact .inl (List.drop_eq_nil_of_le (by have := mt (lt_bsize L).2 jl; omega))
   obtain ⟨w2, d1, -, -, d4⟩ := t326_eq L hB F ((t.drop e.toNat).length + 1) B
     (bpush (bpush o 107 ++ slice t e.toNat A.toNat) z) hB2 (by simp; omega) (by rw [t326_fst F t B _ bnew, hR]; exact y0)
   have dy : t.drop (t326 F t B (bpush (bpush o 107 ++ slice t e.toNat A.toNat) z)).1.toNat = t.drop y.toNat := by rw [c4] at d4; exact (Prod.mk.inj (Option.some.inj d4)).2.symm
-  refine .inr ⟨j, _, _, _, w2, _, z, rfl, D1, by omega, D2.2, b3, by rw [hB4]; exact d4, by rw [dy]; exact D3, by rw [b4, n14], fun q => j14 ((headDrop w14).1 q), by
+  refine .inr ⟨j, _, _, _, w2, _, z, rfl, D1, by omega, D2.2, b3, by rw [hB4]; exact d4, by rw [dy]; exact D3, by rw [b4, n14], jf, by
     rw [dy, show w2 = r0 by rw [c4] at d4; exact (Prod.mk.inj (Option.some.inj d4)).1.symm]; exact nd, by rw [d1]; simp [bpush]⟩
 
 theorem t161_sound {t : Buf} (L : t.length < 16777216) (hB : By t) : ∀ (n f : Nat) (i : UInt64) (c w : Bool) (o : Buf), i.toNat ≤ t.length →
@@ -1176,7 +1183,7 @@ theorem go_len : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64)
       obtain ⟨⟨z, r3⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
       have d3 := derive_len h3
       dsimp only at h
-      by_cases hv : n.head? = some 14 ∧ r3.head? ≠ some 14 ∧ ¬ drops v2 v1
+      by_cases hv : n.head? = some 14 ∧ (r3 = [] ∨ DsSpec.first r3 = true) ∧ ¬ drops v2 v1
       · rw [ite_eq_left hv] at h
         obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
         have := go_len f _ _ _ _ h1

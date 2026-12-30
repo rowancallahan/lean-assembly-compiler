@@ -411,9 +411,9 @@ theorem ite_row {c P : Prop} [Decidable c] {x y z : UInt64} (h1 : c → x = z �
 def s3' (d a b : UInt64) : UInt64 :=
   if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else if a == 7423298 then 118 else 14)
-  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else if a == 1937012080 then 122 else 14)
   else if d == 5 then (if a == 242471553365 then 38 else if a == 495623371074 then 4 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
-  else if d == 6 then (if a == 57408486263125 then 3 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else if a == 113723913172051 then 89 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
   else if d == 8 then (if a == 7453010390640911716 then 116 else 14)
   else if d == 9 then (if a == 8247626263119950963 then (if b == 101 then 105 else 14) else if a == 8532478939550215785 then (if b == 101 then 107 else 14) else if a == 7161128523421016430 then (if b == 101 then 92 else 14) else if a == 7310583966391103049 then (if b == 100 then 120 else 14) else 14)
@@ -516,7 +516,7 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
     else if c == 126 then if d == 126 then if f == 126 then 54 else 0 else 0
     else if c == 64 then if d == 91 then 96 else 0
-    else if c < 48 then (if c == 39 then B else 0)
+    else if c < 48 then (if c == 39 then 200 else if c == 34 then 88 else 0)
     else if c < 58 then (if A == 1 then 5 else 0)
     else if s0 c == 1 then B
     else 0
@@ -528,8 +528,8 @@ theorem isD_iff (c : UInt8) : (48 ≤ c.toUInt64 ∧ c.toUInt64 ≤ 57) ↔ isD 
   rw [← isD_eq]; simp
 
 
-theorem tailc (c : UInt8) (A B : UInt64) :
-    (if c.toUInt64 < 48 then if c = 39 then B else 0
+theorem tailc (c : UInt8) (A B : UInt64) (h39 : ¬ c = 39) :
+    (if c.toUInt64 < 48 then 0
       else if c.toUInt64 < 58 then if A = 1 then 5 else 0
       else if s0 c.toUInt64 = 1 then B else 0) =
     (if isD c = true then (if A = 1 then 5 else 0) else if isW c = true then B else 0) := by
@@ -552,10 +552,8 @@ theorem tailc (c : UInt8) (A B : UInt64) :
       rw [hc] at *; rw [h3.1 a1']; constructor
       · intro h; apply UInt8.toNat.inj; simpa using h
       · intro h; have := congrArg UInt8.toNat h; simpa using this
-    by_cases a3 : c = 39
-    · simp [a3] at this ⊢; simp [this]
-    · have : ¬ isW c = true := fun h => a3 (this.1 h)
-      simp [a3, this]
+    have : ¬ isW c = true := fun h => h39 (this.1 h)
+    simp [this]
   · have a1' : ¬ c.toBitVec.toNat < 48 := fun h => a1 (h1.2 h)
     rw [ite_eq_right a1]
     by_cases a2 : c.toUInt64 < 58
@@ -573,9 +571,15 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
       else if c = 45 ∧ d = 62 then 99
       else if c = 47 ∧ d = 45 then 95
       else if c = 64 ∧ d = 91 then 96
+      else if c = 34 then 88
+      else if c = 39 then 200
       else match opTable.find? (fun e => e.1.isPrefixOf [c, d, f]) with
       | some (_, t) => t
       | none => if isD c then (if A == 1 then 5 else 0) else if isW c then B else 0 := by
+  by_cases h34 : c = 34
+  · subst h34; simp [s4']
+  by_cases h39 : c = 39
+  · subst h39; simp [s4']
   by_cases h32 : c = 32
   · subst h32
     by_cases d46 : d = 46
@@ -711,7 +715,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b126 : (c == 126) = false := by simpa using h126
   have b37 : (c == 37) = false := by simpa using h37
   simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b32, b40, b41, b43, b45, b42, b123, b125, h123, h125, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b194, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h194, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
-  exact tailc c A B
+  simp only [h34, h39, ite_false]; exact tailc c A B h39
 
 /-! ### s4 = spec kind -/
 
@@ -724,6 +728,8 @@ def kind (l : List UInt8) : UInt64 :=
     else if c = 45 ∧ r.getD 0 0 = 62 then 99
     else if c = 47 ∧ r.getD 0 0 = 45 then 95
     else if c = 64 ∧ r.getD 0 0 = 91 then 96
+    else if c = 34 then 88
+    else if c = 39 then 200
     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
     | some (_, t) => t
     | none =>
@@ -800,8 +806,8 @@ theorem s5_op : ∀ e ∈ opTable, ∀ (x : List UInt8) (p : UInt64), s5 x p e.2
     | (rcases he with rfl | he; · simp [s5])
     | (subst he; simp [s5])
 
-theorem op_props2 : ∀ e ∈ opTable, e.2 ≠ 92 ∧ e.2 ≠ 93 ∧ e.2 ≠ 94 ∧ e.2 ≠ 95 ∧ e.2 ≠ 96 ∧ e.2 ≠ 97 ∧ e.2 ≠ 98 ∧ e.2 ≠ 99 := by decide
-theorem kw_props2 : ∀ e ∈ kwTable, e.2 ≠ 92 ∧ e.2 ≠ 93 ∧ e.2 ≠ 94 ∧ e.2 ≠ 95 ∧ e.2 ≠ 96 ∧ e.2 ≠ 97 ∧ e.2 ≠ 98 ∧ e.2 ≠ 99 := by decide
+theorem op_props2 : ∀ e ∈ opTable, e.2 ≠ 92 ∧ e.2 ≠ 93 ∧ e.2 ≠ 94 ∧ e.2 ≠ 95 ∧ e.2 ≠ 96 ∧ e.2 ≠ 97 ∧ e.2 ≠ 98 ∧ e.2 ≠ 99 ∧ e.2 ≠ 88 ∧ e.2 ≠ 200 := by decide
+theorem kw_props2 : ∀ e ∈ kwTable, e.2 ≠ 92 ∧ e.2 ≠ 93 ∧ e.2 ≠ 94 ∧ e.2 ≠ 95 ∧ e.2 ≠ 96 ∧ e.2 ≠ 97 ∧ e.2 ≠ 98 ∧ e.2 ≠ 99 ∧ e.2 ≠ 88 ∧ e.2 ≠ 200 := by decide
 theorem s5_93 (x : List UInt8) (p : UInt64) : s5 x p 93 = s1 (len' x) x p := by simp [s5]
 
 theorem op_len : ∀ e ∈ opTable, e.1.length ≤ 3 := by decide
@@ -906,6 +912,8 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
     (kind (c :: r) = 96 ∧ c = 64 ∧ r.head? = some 91 ∧
       step (c :: r) = (attrEnd r.tail [] false).bind fun t =>
         if declNext 1 t then some ([], t) else none) ∨
+    (kind (c :: r) = 88 ∧ step (c :: r) = (text r.length r).map fun (w, t) => (88 :: w, t)) ∨
+    (kind (c :: r) = 200 ∧ step (c :: r) = charNum r) ∨
     (∃ e ∈ opTable, kind (c :: r) = e.2 ∧ step (c :: r) = some ([e.2], (c :: r).drop e.1.length) ∧
         e.1.isPrefixOf (c :: r) = true) ∨
     (kind (c :: r) = 5 ∧ ((c :: r).takeWhile isW).all isD = true ∧ step (c :: r) =
@@ -976,6 +984,12 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
   have b3 : ¬ (c == 64 && r.head? == some 91) = true := by simpa using a3
   rw [ite_eq_right k3, ite_eq_right b3]
   right; right; right; right; right
+  by_cases h34 : c = 34
+  · subst h34; exact .inl ⟨by simp, by simp⟩
+  by_cases h39 : c = 39
+  · subst h39; exact .inr (.inl ⟨by simp, by simp⟩)
+  right; right
+  simp only [h34, h39, beq_iff_eq, ite_false]
   rcases hf : opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with _ | ⟨s, t⟩
   · simp only [hf]
     by_cases hd : isD c = true
@@ -2107,7 +2121,9 @@ theorem op_notD (c : UInt8) (r : List UInt8) (hd : isD c = true) :
 theorem kind0_notD (c : UInt8) (r : List UInt8) (hd : isD c = true) (h : kind (c :: r) = 0) :
     ((c :: r).takeWhile isW).all isD = false := by
   obtain ⟨n32, n10, n13, n45, n47, n64, -⟩ := isD_ne c hd
-  simp only [kind, n32, n10, n13, n45, n47, n64, false_and, false_or, ite_false, op_notD c r hd, hd, ite_true] at h
+  have n34 : c ≠ 34 := by rintro rfl; exact absurd hd (by decide)
+  have n39 : c ≠ 39 := by rintro rfl; exact absurd hd (by decide)
+  simp only [kind, n32, n10, n13, n45, n47, n64, n34, n39, false_and, false_or, ite_false, op_notD c r hd, hd, ite_true] at h
   cases e : ((c :: r).takeWhile isW).all isD
   · rfl
   · rw [e] at h; simp at h
@@ -2117,9 +2133,11 @@ theorem num_step (c : UInt8) (r : List UInt8) (hd : isD c = true) (hnd : ((c :: 
     (h : numLit ((c :: r).takeWhile isW) = true) :
     step (c :: r) = some (5 :: le8 (numV ((c :: r).takeWhile isW)), (c :: r).dropWhile isW) := by
   obtain ⟨n32, n10, n13, n45, n47, n64, -⟩ := isD_ne c hd
+  have n34 : c ≠ 34 := by rintro rfl; exact absurd hd (by decide)
+  have n39 : c ≠ 39 := by rintro rfl; exact absurd hd (by decide)
   unfold step
   simp only [op_notD c r hd]
-  simp [hnd, h, hd, n32, n10, n13, n45, n47, n64]
+  simp [hnd, h, hd, n32, n10, n13, n45, n47, n64, n34, n39]
 
 /-- C's base `s36` of the word from `p` to its end `ee` (when not 0): the word is digit-led, its `radix` is that base,
 and its digits are the bytes from `q` -/
@@ -2311,6 +2329,379 @@ theorem s89_ok (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.
       show (if e - p < 4 then 0 else s90 (len' x) x p e) = 1
       rw [ite_eq_right hd]; exact s90_ok x e hx he _ p hp h.2
 
+/-! ### a text and a character constant (`s91` to `s95`) -/
+
+theorem getD_ne {x : List UInt8} {n : Nat} (h : x.getD n 0 ≠ 0) : n < x.length ∧ x.drop n = x.getD n 0 :: x.drop (n + 1) := by
+  have hn : n < x.length := by
+    by_cases hn : n < x.length
+    · exact hn
+    · exact absurd (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.le_of_not_lt hn)]) h
+  exact ⟨hn, drop_cons hn⟩
+
+/-- a place and a byte in one word (`s91`) -/
+theorem enc8 (m : UInt64) (b : UInt8) (h : m.toNat < 2 ^ 40) : ((m * 256 + b.toUInt64) >>> 8 = m) ∧ ((m * 256 + b.toUInt64) &&& 255 = b.toUInt64) ∧ (0 < m.toNat → m * 256 + b.toUInt64 ≠ 0) := by
+  have hb := b.toNat_lt
+  have e : (m * 256 + b.toUInt64).toNat = m.toNat * 256 + b.toNat := by
+    rw [UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
+  refine ⟨?_, ?_, fun hm h0 => ?_⟩
+  · apply UInt64.toNat_inj.1; rw [UInt64.toNat_shiftRight, e]; simp [Nat.shiftRight_eq_div_pow]; omega
+  · apply UInt64.toNat_inj.1
+    rw [UInt64.toNat_and, e, show (255 : UInt64).toNat = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; simp
+  · have := congrArg UInt64.toNat h0; rw [e] at this; simp at this; omega
+
+theorem hexv (a b : UInt8) (ha : isHex a = true) (hb : isHex b = true) (h8 : hexDig a < 8) :
+    s33 a.toUInt64 * 16 + s33 b.toUInt64 = (UInt8.ofNat (16 * hexDig a + hexDig b)).toUInt64 := by
+  have := hexDig_lt b hb
+  rw [s33_eq, s33_eq, ite_eq_left ha, ite_eq_left hb]
+  apply UInt64.toNat_inj.1
+  rw [UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
+
+theorem s33_lt8 (a : UInt8) (h : s33 a.toUInt64 < 8) : isHex a = true ∧ hexDig a < 8 := by
+  rw [s33_eq] at h
+  by_cases ha : isHex a = true
+  · rw [ite_eq_left ha, UInt64.lt_iff_toNat_lt] at h; have := hexDig_lt a ha; simp at h; exact ⟨ha, by omega⟩
+  · rw [ite_eq_right ha] at h; exact absurd h (by decide)
+theorem s33_lt16 (a : UInt8) (h : s33 a.toUInt64 < 16) : isHex a = true := by
+  rw [s33_eq] at h
+  by_cases ha : isHex a = true
+  · exact ha
+  · rw [ite_eq_right ha] at h; exact absurd h (by decide)
+
+theorem isHex_ne (a : UInt8) (h : isHex a = true) : a ≠ 0 := by rintro rfl; exact absurd h (by decide)
+
+/-- the escape letters -/
+def escV (e : UInt8) : UInt8 := if e = 92 ∨ e = 34 ∨ e = 39 then e else if e = 110 then 10 else if e = 116 then 9 else if e = 114 then 13 else 0
+theorem escV_eq (e : UInt8) : (if e.toUInt64 == 92 then 92 else if e.toUInt64 == 34 then 34 else if e.toUInt64 == 39 then 39 else if e.toUInt64 == 110 then 10 else
+    if e.toUInt64 == 116 then 9 else if e.toUInt64 == 114 then 13 else k0) = (escV e).toUInt64 := by
+  have : ∀ v : BitVec 8, (if (UInt8.ofBitVec v).toUInt64 == 92 then 92 else if (UInt8.ofBitVec v).toUInt64 == 34 then 34 else if (UInt8.ofBitVec v).toUInt64 == 39 then 39 else
+    if (UInt8.ofBitVec v).toUInt64 == 110 then 10 else if (UInt8.ofBitVec v).toUInt64 == 116 then 9 else if (UInt8.ofBitVec v).toUInt64 == 114 then 13 else k0) = (escV (UInt8.ofBitVec v)).toUInt64 := by decide
+  exact this e.toBitVec
+
+theorem chr_esc (q e : UInt8) (l : List UInt8) (h : e ≠ 120) (hv : escV e ≠ 0) : chr q (92 :: e :: l) = some (escV e, l) := by
+  unfold escV at hv ⊢; unfold chr
+  split
+  · simp_all
+  · rename_i h1; injection h1 with _ h1; injection h1 with h1 h2; subst h1 h2
+    split
+    · rfl
+    split
+    · rfl
+    split
+    · rfl
+    split
+    · rfl
+    · simp_all
+  · rename_i h1 h2; injection h2 with h3 h4; subst h3 h4; exact absurd rfl (h1 _ _ rfl)
+  · simp_all
+theorem chr_plain (q c : UInt8) (l : List UInt8) (h1 : 32 ≤ c) (h2 : c ≤ 126) (h3 : c ≠ 92) (h4 : c ≠ q) : chr q (c :: l) = some (c, l) := by
+  unfold chr; split <;> simp_all
+
+/-- `s91` is `chr` -/
+theorem s91_sound (x : List UInt8) (p : UInt64) (q : UInt8) (hx : x.length < 2 ^ 32) (hp : p.toNat ≤ x.length + 4) (r : UInt64) (h : s91 x p q.toUInt64 = r) (h0 : r ≠ 0) :
+    ∃ b, chr q (x.drop p.toNat) = some (b, x.drop (r >>> 8).toNat) ∧ p.toNat < (r >>> 8).toNat ∧ (r >>> 8).toNat ≤ x.length ∧ r &&& 255 = b.toUInt64 := by
+  have ad : ∀ k : Nat, k < 8 → (p + k.toUInt64).toNat = p.toNat + k := fun k hk => by rw [UInt64.toNat_add]; simp; omega
+  have r1 : rd x (p + 1) = (x.getD (p.toNat + 1) 0).toUInt64 := by rw [rd_eq]; rw [show p + 1 = p + (1 : Nat).toUInt64 from rfl, ad 1 (by omega)]
+  have r2 : rd x (p + 2) = (x.getD (p.toNat + 2) 0).toUInt64 := by rw [rd_eq]; rw [show p + 2 = p + (2 : Nat).toUInt64 from rfl, ad 2 (by omega)]
+  have r3 : rd x (p + 3) = (x.getD (p.toNat + 3) 0).toUInt64 := by rw [rd_eq]; rw [show p + 3 = p + (3 : Nat).toUInt64 from rfl, ad 3 (by omega)]
+  have a1 : (p + 1).toNat = p.toNat + 1 := ad 1 (by omega)
+  have a2 : (p + 2).toNat = p.toNat + 2 := ad 2 (by omega)
+  have a4 : (p + 4).toNat = p.toNat + 4 := ad 4 (by omega)
+  unfold s91 at h
+  obtain ⟨c, hc⟩ : ∃ c, x.getD p.toNat 0 = c := ⟨_, rfl⟩
+  obtain ⟨e, he⟩ : ∃ c, x.getD (p.toNat + 1) 0 = c := ⟨_, rfl⟩
+  obtain ⟨a, ha⟩ : ∃ c, x.getD (p.toNat + 2) 0 = c := ⟨_, rfl⟩
+  obtain ⟨b, hb⟩ : ∃ c, x.getD (p.toNat + 3) 0 = c := ⟨_, rfl⟩
+  simp only [r1, r2, r3, rd_eq x p, hc, he, ha, hb] at h
+  -- the answer for a place n and a byte v
+  have fin : ∀ (n : Nat) (m : UInt64) (v : UInt8), m.toNat = p.toNat + n → 0 < n → n ≤ 4 → p.toNat + n ≤ x.length → m * 256 + v.toUInt64 = r → chr q (x.drop p.toNat) = some (v, x.drop (p.toNat + n)) →
+      ∃ b, chr q (x.drop p.toNat) = some (b, x.drop (r >>> 8).toNat) ∧ p.toNat < (r >>> 8).toNat ∧ (r >>> 8).toNat ≤ x.length ∧ r &&& 255 = b.toUInt64 := by
+    intro n m v hm hn h4 hl hr hs
+    obtain ⟨g1, g2, -⟩ := enc8 m v (by omega)
+    rw [hr] at g1 g2
+    exact ⟨v, by rw [hs, g1, hm], by rw [g1]; omega, by rw [g1]; omega, g2⟩
+  by_cases c92 : c = 92
+  · subst c92
+    obtain ⟨l0, d0⟩ := getD_ne (x := x) (n := p.toNat) (by rw [hc]; decide)
+    rw [hc] at d0
+    simp only [show ((92 : UInt8).toUInt64 == 92) = true by decide, ite_true] at h
+    by_cases e120 : e = 120
+    · subst e120
+      obtain ⟨l1, d1⟩ := getD_ne (x := x) (n := p.toNat + 1) (by rw [he]; decide)
+      rw [he] at d1
+      simp only [show ((120 : UInt8).toUInt64 == 120) = true by decide, ite_true] at h
+      by_cases h8 : s33 a.toUInt64 < 8
+      · by_cases h16 : s33 b.toUInt64 < 16
+        · obtain ⟨ha1, ha2⟩ := s33_lt8 a h8
+          have hb1 := s33_lt16 b h16
+          obtain ⟨l2, d2⟩ := getD_ne (x := x) (n := p.toNat + 2) (by rw [ha]; exact isHex_ne a ha1)
+          obtain ⟨l3, d3⟩ := getD_ne (x := x) (n := p.toNat + 3) (by rw [hb]; exact isHex_ne b hb1)
+          rw [ha] at d2; rw [hb] at d3
+          simp only [h8, h16, ite_true, hexv a b ha1 hb1 ha2] at h
+          refine fin 4 (p + 4) _ a4 (by omega) (by omega) (by omega) h ?_
+          rw [d0, d1, d2, d3]; simp [chr, ha1, hb1, ha2]
+        · simp [h8, h16] at h; exact absurd h.symm h0
+      · simp [h8] at h; exact absurd h.symm h0
+    · have n120 : (e.toUInt64 == 120) = false := by simpa using fun k => e120 ((tu e 120 (by decide)).1 k)
+      simp only [n120, Bool.false_eq_true, ite_false, escV_eq] at h
+      by_cases hv : escV e = 0
+      · rw [hv] at h; simp at h; exact absurd h.symm h0
+      · have hv' : ((escV e).toUInt64 == 0) = false := by
+          have := (tu (escV e) 0 (by decide)); simpa using fun k => hv (this.1 k)
+        simp only [hv', Bool.false_eq_true, ite_false] at h
+        have hne : e ≠ 0 := by rintro rfl; exact hv (by decide)
+        obtain ⟨l1, d1⟩ := getD_ne (x := x) (n := p.toNat + 1) (by rw [he]; exact hne)
+        rw [he] at d1
+        refine fin 2 (p + 2) _ a2 (by omega) (by omega) (by omega) h ?_
+        rw [d0, d1]; exact chr_esc q e _ e120 hv
+  · have n92 : (c.toUInt64 == 92) = false := by simpa using fun k => c92 ((tu c 92 (by decide)).1 k)
+    simp only [n92, Bool.false_eq_true, ite_false] at h
+    by_cases b1 : c.toUInt64 < 32
+    · simp [b1] at h; exact absurd h.symm h0
+    by_cases b2 : 126 < c.toUInt64
+    · simp [b1, b2] at h; exact absurd h.symm h0
+    by_cases b3 : c = q
+    · simp [b1, b2, b3] at h; exact absurd h.symm h0
+    have b3' : (c.toUInt64 == q.toUInt64) = false := by simpa using fun k => b3 (UInt8.toUInt64_inj.1 k)
+    simp only [b1, b2, b3', Bool.false_eq_true, ite_false] at h
+    have hc1 : 32 ≤ c ∧ c ≤ 126 := by
+      rw [UInt64.lt_iff_toNat_lt] at b1 b2; rw [UInt8.le_iff_toNat_le, UInt8.le_iff_toNat_le]; simp at b1 b2 ⊢; omega
+    obtain ⟨l0, d0⟩ := getD_ne (x := x) (n := p.toNat) (by rw [hc]; rintro rfl; exact absurd hc1.1 (by decide))
+    rw [hc] at d0
+    refine fin 1 (p + 1) c a1 (by omega) (by omega) (by omega) h ?_
+    rw [d0]; exact chr_plain q c _ hc1.1 hc1.2 c92 b3
+theorem chr_len {q : UInt8} {l r : List UInt8} {b : UInt8} (h : chr q l = some (b, r)) : r.length < l.length := by
+  unfold chr at h
+  split at h
+  · split at h
+    · injection h with h; injection h with _ h; subst h; simp; omega
+    · cases h
+  · repeat' (split at h)
+    all_goals first | (cases h; done) | (injection h with h; injection h with _ h; subst h; simp; omega)
+  · split at h
+    · injection h with h; injection h with _ h; subst h; simp
+    · cases h
+  · cases h
+
+/-- the fuel of `text` does not matter once it is enough -/
+theorem text_fuel : ∀ (n m : Nat) (l : List UInt8) (v : List UInt64 × List UInt8), text n l = some v → l.length ≤ m → text m l = some v
+  | 0, _, _, _, h, _ => by simp [text] at h
+  | n + 1, m, l, v, h, hm => by
+    unfold text at h
+    by_cases h34 : l.head? = some 34
+    · rw [ite_eq_left h34] at h
+      cases l with
+      | nil => simp at h34
+      | cons a l' => obtain ⟨m', rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by simp at hm; omega⟩
+                     unfold text; rw [ite_eq_left h34]; exact h
+    · rw [ite_eq_right h34] at h
+      obtain ⟨⟨b, r⟩, hc, h⟩ := Option.bind_eq_some_iff.1 h
+      have hl := chr_len hc
+      obtain ⟨m', rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
+      unfold text; rw [ite_eq_right h34, hc]; simp only [Option.bind_some] at h ⊢
+      by_cases hb : b = 0
+      · rw [ite_eq_left hb] at h; cases h
+      rw [ite_eq_right hb] at h ⊢
+      obtain ⟨w, hw, he⟩ := Option.map_eq_some_iff.1 h
+      rw [text_fuel n m' r w hw (by omega)]; simp [he]
+
+/-- `s92` is `text` -/
+theorem s92_sound (x : List UInt8) (hx : x.length < 2 ^ 32) : ∀ (n : Nat) (p : UInt64) (o : Buf) (e : UInt64) (o1 : Buf), p.toNat ≤ x.length → s92 n x p o = (e, o1) → e ≠ 0 →
+    ∃ w, text n (x.drop p.toNat) = some (w, x.drop e.toNat) ∧ o1 = o ++ w ∧ e.toNat ≤ x.length
+  | 0, p, o, e, o1, _, h, h0 => by simp [s92] at h; exact absurd h.1.symm h0
+  | n + 1, p, o, e, o1, hp, h, h0 => by
+    unfold s92 at h
+    have h34 : (rd x p == 34) = true ↔ (x.drop p.toNat).head? = some 34 := by
+      rw [rd_eq, beq_iff_eq, tu2 _ 34 (by decide)]
+      constructor
+      · intro g; obtain ⟨-, d⟩ := getD_ne (x := x) (n := p.toNat) (by rw [g]; decide); rw [d, g]; rfl
+      · intro g; cases hd : x.drop p.toNat with
+        | nil => rw [hd] at g; simp at g
+        | cons a l => rw [hd] at g; simp at g; subst g
+                      have := congrArg (·.getD 0 0) hd; simpa [List.getD_eq_getElem?_getD] using this
+    by_cases g : (rd x p == 34) = true
+    · rw [ite_eq_left g] at h
+      injection h with h1 h2
+      have g' := h34.1 g
+      have hl : p.toNat < x.length := by
+        by_cases hl : p.toNat < x.length
+        · exact hl
+        · rw [List.drop_eq_nil_of_le (by omega)] at g'; simp at g'
+      have e1 : e.toNat = p.toNat + 1 := by rw [← h1]; exact inc_toNat hl hx
+      refine ⟨[0], ?_, by rw [← h2, q0_eq]; rfl, by omega⟩
+      unfold text; rw [ite_eq_left g', e1]; simp
+    · rw [ite_eq_right g] at h
+      have g' : ¬ (x.drop p.toNat).head? = some 34 := fun k => g (h34.2 k)
+      simp only at h
+      by_cases r0 : (s91 x p 34 &&& 255 == 0) = true
+      · rw [ite_eq_left r0] at h; injection h with h1 _; exact absurd h1.symm h0
+      rw [ite_eq_right r0] at h
+      have rn : s91 x p 34 ≠ 0 := by intro k; rw [k] at r0; exact r0 (by decide)
+      obtain ⟨b, c1, c2, c3, c4⟩ := s91_sound x p 34 hx (by omega) _ rfl rn
+      rw [show ((34 : UInt8).toUInt64) = 34 from rfl] at c1 c2 c3 c4
+      obtain ⟨w, t1, t2, t3⟩ := s92_sound x hx n _ _ _ _ c3 h h0
+      have hb : b ≠ 0 := by rintro rfl; rw [c4] at r0; exact r0 (by decide)
+      refine ⟨1 :: b.toUInt64 :: w, ?_, ?_, t3⟩
+      · unfold text; rw [ite_eq_right g', c1]; simp only [Option.bind_some, hb, ite_false, t1, Option.map_some]
+      · rw [t2, q0_eq, q0_eq, c4, show (1 : UInt64) &&& 255 = 1 from rfl]; simp
+
+/-- the bytes of a packed word -/
+theorem s82_bytes (x : List UInt8) (p e K : UInt64) (h : s82 x p e = K) :
+    s81 x p e = K.toUInt8.toUInt64 ∧ s81 x (p + 1) e = (K >>> 8).toUInt8.toUInt64 ∧ s81 x (p + 2) e = (K >>> 16).toUInt8.toUInt64 ∧ s81 x (p + 3) e = (K >>> 24).toUInt8.toUInt64 ∧
+      s81 x (p + 4) e = (K >>> 32).toUInt8.toUInt64 ∧ s81 x (p + 5) e = (K >>> 40).toUInt8.toUInt64 ∧ s81 x (p + 6) e = (K >>> 48).toUInt8.toUInt64 ∧ s81 x (p + 7) e = (K >>> 56).toUInt8.toUInt64 := by
+  have b : ∀ q, ∃ v : UInt8, s81 x q e = v.toUInt64 := fun q => by
+    unfold s81; split
+    · exact ⟨_, rd_eq x q⟩
+    · exact ⟨0, rfl⟩
+  obtain ⟨b0, h0⟩ := b p
+  obtain ⟨b1, h1⟩ := b (p + 1)
+  obtain ⟨b2, h2⟩ := b (p + 2)
+  obtain ⟨b3, h3⟩ := b (p + 3)
+  obtain ⟨b4, h4⟩ := b (p + 4)
+  obtain ⟨b5, h5⟩ := b (p + 5)
+  obtain ⟨b6, h6⟩ := b (p + 6)
+  obtain ⟨b7, h7⟩ := b (p + 7)
+  have k := ext8 b0 b1 b2 b3 b4 b5 b6 b7
+  simp only at k
+  unfold s82 at h
+  rw [h0, h1, h2, h3, h4, h5, h6, h7] at h
+  rw [h] at k
+  obtain ⟨k0, k1, k2, k3, k4, k5, k6, k7⟩ := k
+  exact ⟨by rw [h0, k0], by rw [h1, k1], by rw [h2, k2], by rw [h3, k3], by rw [h4, k4], by rw [h5, k5], by rw [h6, k6], by rw [h7, k7]⟩
+
+/-- a byte that `s81` reads and that is not 0 -/
+theorem s81_ne (x : List UInt8) (p : UInt64) (n k : Nat) (e : UInt64) (v : UInt8) (hp : p.toNat < 2 ^ 40) (hk : k < 16) (h : s81 x (p + n.toUInt64) e = v.toUInt64) (hv : v ≠ 0) (hn : n = k) :
+    (x.drop p.toNat).getD k 0 = v := by
+  subst hn
+  unfold s81 at h
+  split at h
+  · rw [rd_eq, UInt8.toUInt64_inj] at h
+    rw [getD_drop, ← h]; congr 1; rw [UInt64.toNat_add]; simp; omega
+  · exact absurd (UInt8.toUInt64_inj.1 (h.symm : v.toUInt64 = (0 : UInt8).toUInt64)) hv
+
+theorem tonat_pre (x : List UInt8) (p : UInt64) (hp : p.toNat < 2 ^ 40) (h : s82 x p (p + 6) = 127961276576814) : TONAT.isPrefixOf (x.drop p.toNat) = true := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, -, -⟩ := s82_bytes _ _ _ _ h
+  rw [show p = p + (0 : Nat).toUInt64 by simp] at h0
+  refine pre_of _ _ (by decide) fun k hk => ?_
+  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by simp [TONAT] at hk; omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl
+  · exact s81_ne x p 0 0 _ _ hp (by omega) (h0.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 1 1 _ _ hp (by omega) (h1.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 2 2 _ _ hp (by omega) (h2.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 3 3 _ _ hp (by omega) (h3.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 4 4 _ _ hp (by omega) (h4.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 5 5 _ _ hp (by omega) (h5.trans (by decide)) (by decide) rfl
+
+theorem tou64_pre (x : List UInt8) (p : UInt64) (hp : p.toNat < 2 ^ 40) (h : s82 x p (p + 8) = 6156266958374401582) (g : s82 x (p + 8) (p + 13) = 224251899465) :
+    TOU64.isPrefixOf (x.drop p.toNat) = true := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ := s82_bytes _ _ _ _ h
+  obtain ⟨g0, g1, g2, g3, g4, -, -, -⟩ := s82_bytes _ _ _ _ g
+  rw [show p = p + (0 : Nat).toUInt64 by simp] at h0
+  rw [UInt64.add_assoc, show (8 : UInt64) + 1 = (9 : Nat).toUInt64 from rfl] at g1
+  rw [UInt64.add_assoc, show (8 : UInt64) + 2 = (10 : Nat).toUInt64 from rfl] at g2
+  rw [UInt64.add_assoc, show (8 : UInt64) + 3 = (11 : Nat).toUInt64 from rfl] at g3
+  rw [UInt64.add_assoc, show (8 : UInt64) + 4 = (12 : Nat).toUInt64 from rfl] at g4
+  refine pre_of _ _ (by decide) fun k hk => ?_
+  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 := by simp [TOU64] at hk; omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact s81_ne x p 0 0 _ _ hp (by omega) (h0.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 1 1 _ _ hp (by omega) (h1.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 2 2 _ _ hp (by omega) (h2.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 3 3 _ _ hp (by omega) (h3.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 4 4 _ _ hp (by omega) (h4.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 5 5 _ _ hp (by omega) (h5.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 6 6 _ _ hp (by omega) (h6.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 7 7 _ _ hp (by omega) (h7.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 8 8 _ _ hp (by omega) (g0.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 9 9 _ _ hp (by omega) (g1.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 10 10 _ _ hp (by omega) (g2.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 11 11 _ _ hp (by omega) (g3.trans (by decide)) (by decide) rfl
+  · exact s81_ne x p 12 12 _ _ hp (by omega) (g4.trans (by decide)) (by decide) rfl
+
+theorem pre2 (l : List UInt8) (h : TOU64.isPrefixOf l = true) : TONAT.isPrefixOf l = false := by
+  match l, h with
+  | [], h => simp [TOU64, List.isPrefixOf] at h
+  | [_], h => simp [TOU64, List.isPrefixOf] at h
+  | _ :: b :: _, h => simp only [TOU64, TONAT, List.isPrefixOf, Bool.and_eq_true, beq_iff_eq] at h ⊢; rw [← h.2.1]; simp
+
+theorem charNum_of {l t s : List UInt8} {b : UInt8} (hc : chr 39 l = some (b, 39 :: t)) (ht : (if TONAT.isPrefixOf t = true then TONAT else TOU64) = s)
+    (h : s.isPrefixOf t = true ∧ (((t.drop s.length).head?.map isW).getD false) = false ∧ (t.drop s.length).head? ≠ some 33 ∧ (t.drop s.length).head? ≠ some 37) :
+    charNum l = some (([6, 5] : List UInt64) ++ [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] ++ [8, if s = TONAT then 35 else 3, 7], t.drop s.length) := by
+  subst ht; unfold charNum; rw [hc]; exact ite_eq_left ⟨rfl, h⟩
+
+/-- `s94`, `s95` are `charNum` -/
+theorem s95_sound (x : List UInt8) (hx : x.length < 2 ^ 32) (p : UInt64) (hp : p.toNat ≤ x.length) (r e : UInt64) (hr : s91 x p 39 = r) (h : s95 x r = e) (h0 : e ≠ 0) :
+    ∃ b : UInt8, charNum (x.drop p.toNat) = some (([6, 5] : List UInt64) ++ [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] ++ [8, s94 x ((r >>> 8) + 1), 7], x.drop e.toNat) ∧ (r &&& 255 = b.toUInt64) ∧
+      e.toNat ≤ x.length ∧ (s94 x ((r >>> 8) + 1) = 3 ∨ s94 x ((r >>> 8) + 1) = 35) := by
+  unfold s95 at h
+  simp only at h
+  by_cases r0 : r = 0
+  · simp [r0] at h; exact absurd h.symm h0
+  obtain ⟨b, c1, c2, c3, c4⟩ := s91_sound x p 39 hx (by omega) r hr r0
+  generalize hj : r >>> 8 = j at *
+  have r0' : (r == 0) = false := by simpa using r0
+  simp only [r0', Bool.false_eq_true, ite_false] at h
+  have q39 : (rd x j == 39) = true := by
+    by_cases q39 : (rd x j == 39) = true
+    · exact q39
+    · rw [ite_eq_right q39] at h; exact absurd h.symm h0
+  rw [ite_eq_left q39] at h
+  have g39 : x.getD j.toNat 0 = 39 := by rw [rd_eq, beq_iff_eq, tu2 _ 39 (by decide)] at q39; exact q39
+  obtain ⟨jl, jd⟩ := getD_ne (x := x) (n := j.toNat) (by rw [g39]; decide)
+  rw [g39] at jd
+  have j1 : (j + 1).toNat = j.toNat + 1 := inc_toNat jl hx
+  -- the rest after the suffix s of n bytes
+  have fin : ∀ (s : List UInt8) (n : Nat) (k : UInt64), s.length = n → n ≤ 13 → s.isPrefixOf (x.drop (j.toNat + 1)) = true → (if TONAT.isPrefixOf (x.drop (j.toNat + 1)) = true then TONAT else TOU64) = s →
+      (if s = TONAT then (35 : UInt64) else 3) = k → e = j + 1 + n.toUInt64 → (if s0 (rd x e) == 1 then 0 else if rd x e == 33 then 0 else if rd x e == 37 then 0 else e) = e →
+      charNum (x.drop p.toNat) = some (([6, 5] : List UInt64) ++ [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] ++ [8, k, 7], x.drop e.toNat) ∧ e.toNat ≤ x.length := by
+    intro s n k hn h13 hs ht hk he hc
+    have pl := (List.isPrefixOf_iff_prefix.1 hs).length_le
+    simp only [List.length_drop] at pl
+    have en : e.toNat = j.toNat + 1 + n := by rw [he, UInt64.toNat_add, j1]; simp; omega
+    refine ⟨?_, by omega⟩
+    have n1 : ¬ (s0 (rd x e) == 1) = true := by intro k; rw [ite_eq_left k] at hc; exact h0 hc.symm
+    rw [ite_eq_right n1] at hc
+    have n2 : ¬ (rd x e == 33) = true := by intro k; rw [ite_eq_left k] at hc; exact h0 hc.symm
+    rw [ite_eq_right n2] at hc
+    have n3 : ¬ (rd x e == 37) = true := by intro k; rw [ite_eq_left k] at hc; exact h0 hc.symm
+    rw [rd_eq, s0_eq] at n1
+    rw [rd_eq, beq_iff_eq, tu2 _ 33 (by decide)] at n2
+    rw [rd_eq, beq_iff_eq, tu2 _ 37 (by decide)] at n3
+    have hd : (x.drop (j.toNat + 1)).drop s.length = x.drop e.toNat := by rw [List.drop_drop, hn, en]
+    have w1 : ((x.drop e.toNat).head?.map isW).getD false = false := by rw [headW]; simpa using n1
+    have hh : ∀ c : UInt8, c ≠ 0 → x.getD e.toNat 0 ≠ c → (x.drop e.toNat).head? ≠ some c := fun c c0 hc h => by
+      apply hc; rw [List.head?_drop] at h; simp [List.getD_eq_getElem?_getD, h]
+    rw [charNum_of (c1.trans (by rw [jd])) ht (by rw [hd]; exact ⟨hs, w1, hh 33 (by decide) n2, hh 37 (by decide) n3⟩), hd, hk]
+  refine ⟨b, ?_⟩
+  generalize hk : s94 x (j + 1) = k at *
+  unfold s94 at hk
+  by_cases k1 : (s82 x (j + 1) (j + 1 + 6) == 127961276576814) = true
+  · rw [ite_eq_left k1] at hk; subst hk
+    simp only [show ((35 : UInt64) == 35) = true from rfl, show ((35 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ite_true, ite_false] at h
+    have P := tonat_pre x (j + 1) (by omega) (by simpa using k1)
+    rw [j1] at P
+    have he : e = j + 7 := by
+      repeat' (split at h)
+      all_goals first | exact absurd h.symm h0 | exact h.symm
+    subst he
+    obtain ⟨f1, f2⟩ := fin TONAT 6 35 rfl (by omega) P (by rw [ite_eq_left P]) (by simp) (by rw [UInt64.add_assoc]; rfl) h
+    exact ⟨f1, c4, f2, .inr rfl⟩
+  · rw [ite_eq_right k1] at hk
+    by_cases k2 : (s93 x (j + 1) == 6156266958374401582) = true
+    · rw [ite_eq_left k2] at hk
+      by_cases k3 : (s82 x (j + 1 + 8) (j + 1 + 13) == 224251899465) = true
+      · rw [ite_eq_left k3] at hk; subst hk
+        simp only [show ((3 : UInt64) == 35) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ite_false] at h
+        have P := tou64_pre x (j + 1) (by omega) (by simpa [s93] using k2) (by simpa using k3)
+        rw [j1] at P
+        have he : e = j + 14 := by
+          repeat' (split at h)
+          all_goals first | exact absurd h.symm h0 | exact h.symm
+        subst he
+        obtain ⟨f1, f2⟩ := fin TOU64 13 3 rfl (by omega) P (by rw [ite_eq_right (by rw [pre2 _ P]; simp)]) (by decide) (by rw [UInt64.add_assoc]; rfl) h
+        exact ⟨f1, c4, f2, .inl rfl⟩
+      · rw [ite_eq_right k3] at hk; subst hk; simp at h; exact absurd h.symm h0
+    · rw [ite_eq_right k2] at hk; subst hk; simp at h; exact absurd h.symm h0
+
 /-- an operator starts with a byte that cannot start a word -/
 theorem op_first : ∀ e ∈ opTable, e.1 ≠ [] ∧ isW (e.1.headD 0) = false := by decide
 
@@ -2431,7 +2822,7 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
             refine ⟨by rw [UInt64.toNat_add]; simp; omega, by omega, ?_⟩
             rw [hr 2]; simp
         rcases kind_spec c r with ⟨hk90, hst⟩ | ⟨hk94, -, hr0, hst⟩ | ⟨hk99, -, hr0, hst⟩ | ⟨hk95, -, hr0, hst⟩ | ⟨hk96, -, hr0, hst⟩ |
-            ⟨e, he, hke, hst, hpre⟩ | ⟨hk5, hall, hst⟩ | hk0 | ⟨e, he, hke, hst⟩ | ⟨hk14, hst⟩ | ⟨hk92, hst⟩ | ⟨hk98, hst⟩ | ⟨hk97, hst⟩ | ⟨hk93, hst⟩
+            ⟨hk88, hst⟩ | ⟨hk200, hst⟩ | ⟨e, he, hke, hst, hpre⟩ | ⟨hk5, hall, hst⟩ | hk0 | ⟨e, he, hke, hst⟩ | ⟨hk14, hst⟩ | ⟨hk92, hst⟩ | ⟨hk98, hst⟩ | ⟨hk97, hst⟩ | ⟨hk93, hst⟩
         · simp [hk90] at h
           have hp1 := inc_toNat (p := p) (n := x.length) hl hx
           obtain ⟨t', hL, ht'⟩ := s9_sound n x (p + 1) o t sq j sl sv hw hx (by omega) h ht
@@ -2562,9 +2953,39 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
             obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx hq1 h ht
             exact ⟨[] ++ t', LexesS.cons NS (by rw [hst, hq2]; simp only [Option.bind_some, hdn, ↓reduceIte]) hL, by simpa using ht'⟩
           · exact absurd (by simpa [bnew] using h.symm) ht
+        · -- a text
+          simp [s23, hk88] at h
+          have p1 := inc_toNat (p := p) (n := x.length) hl hx
+          generalize hz : s92 (len' x) x (p + 1) (q0 o 88) = z at h
+          obtain ⟨e, o1⟩ := z
+          simp only at h
+          by_cases he : e = 0
+          · rw [ite_eq_left he] at h; exact absurd (by simpa [bnew] using h.symm) ht
+          rw [ite_eq_right he] at h
+          obtain ⟨w, t1, t2, t3⟩ := s92_sound x hx _ (p + 1) _ e o1 (by omega) hz he
+          rw [p1, hr 1] at t1
+          have t1 := text_fuel _ r.length r _ (by simpa using t1) (Nat.le_refl _)
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx t3 h ht
+          refine ⟨(88 :: w) ++ t', LexesS.cons NS (by rw [hst, t1]; rfl) hL, ?_⟩
+          rw [ht', t2, q0_eq, show (88 : UInt64) &&& 255 = 88 from rfl]; simp
+        · -- a character constant
+          simp [s23, hk200] at h
+          have p1 := inc_toNat (p := p) (n := x.length) hl hx
+          by_cases he : s95 x (s91 x (p + 1) 39) = 0
+          · rw [ite_eq_left he] at h; exact absurd (by simpa [bnew] using h.symm) ht
+          rw [ite_eq_right he] at h
+          obtain ⟨b, t1, t2, t3, t4⟩ := s95_sound x hx (p + 1) (by omega) _ _ rfl rfl he
+          rw [p1, hr 1] at t1
+          obtain ⟨t', hL, ht'⟩ := s9_sound n x _ _ t sq j sl sv hw hx t3 h ht
+          refine ⟨_ ++ t', LexesS.cons NS (by rw [hst]; simpa using t1) hL, ?_⟩
+          have k0 : ∀ k : UInt64, (k = 3 ∨ k = 35) → k &&& 255 = k := by rintro k (rfl | rfl) <;> rfl
+          have l8 : le8 (b.toUInt64).toNat = [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] := by
+            have : ∀ v : BitVec 8, le8 ((UInt8.ofBitVec v).toUInt64).toNat = [(UInt8.ofBitVec v).toUInt64, 0, 0, 0, 0, 0, 0, 0] := by decide
+            exact this b.toBitVec
+          rw [ht', q0_eq, q0_eq, q0_eq, s8_eq, q0_eq, q0_eq, t2, l8, k0 _ t4]; simp; decide
         · obtain ⟨h0, h5, h14, h90, h91, h256⟩ := op_props e he
-          obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := op_props2 e he
-          simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7, g8] at h
+          obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10⟩ := op_props2 e he
+          simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10] at h
           rw [s5_op e he x p] at h
           have hfc : isW c = false := by
             obtain ⟨hne, hw0⟩ := op_first e he
@@ -2619,8 +3040,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
             rw [ht', s8_eq, q0_eq, hval, h5']; simp
           · rw [ite_eq_right h34] at h; exact absurd (by simpa [bnew] using h.symm) ht
         · obtain ⟨h0, h5, h14, h90, h91, h256⟩ := kw_props e he
-          obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := kw_props2 e he
-          simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7, g8] at h
+          obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10⟩ := kw_props2 e he
+          simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10] at h
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
           rw [s5_word x p e.2 (Or.inr (Or.inr ⟨e, he, rfl⟩))] at h
           obtain ⟨hwc, hst⟩ := hst

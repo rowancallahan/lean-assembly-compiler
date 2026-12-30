@@ -161,3 +161,5 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
    condition puts the code bytes into the memory that loads use. *Kraken x86-64:* code and data memory are two maps, and `X86Executable` says only that the code map has a byte there. It would have to say also that
    the data memory holds the same byte at that address (`state.core.data.dmem[a]? = state.code a`). *DeepMind ARM:* `ArmDMExecutable` says only `canExec`; it would have to say `canRead` too.
    On both this asks more of the loader (code pages readable, as Linux maps them by default), so each headline would hold for fewer start states. Without the change texts stay numbers in the code.
+   *Possible shape: an option of the compiler, off by default.* Off: the bytes and all theorems are today's, `LoaderMaps` is unchanged and texts are packed numbers. On: the texts lie behind the code, and only that
+   second compile function gets a second theorem, with one more premise (the code can be read, and reading gives its bytes). Who does not use it assumes nothing more. The inside of `puts` is one hidden def, so it can be exchanged.

@@ -2,6 +2,7 @@
 output is a token buffer of the parser (`ds_tokWF`), and a text without any of the rewritten forms is unchanged (`ds_id`). -/
 import Nano.Lexer.TypTok
 import Nano.Lexer.BytSound
+import Nano.Lexer.StrSound
 import Nano.Lexer.HoleSound
 namespace DsSpec
 open C ParSpec NanoMain
@@ -79,10 +80,12 @@ theorem keep_eq {a b : List UInt64} (h : NameSpec.keep a = some b) : b = a := by
   unfold NameSpec.keep at h; split at h <;> cases h; rfl
 
 /-- **the desugared words are well formed**, and every def has a proper name (`TypSound.DefNm`: bytes, no dot, no prelude word, no root name of Lean) -/
-theorem ds_tokDefs {ts ts' : List UInt64} (ht : TokLX ts) (h : ds ts = some ts') : (∃ t, TokM ts' t ∧ BytSound.DefsOkM t) ∧ ts'.length < 2 ^ 24 := by
+theorem ds_tokDefs {ts ts' : List UInt64} (ht : TokLS ts) (h : ds ts = some ts') : (∃ t, TokM ts' t ∧ BytSound.DefsOkM t) ∧ ts'.length < 2 ^ 24 := by
+  obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
+  split at hy
+  case isFalse => cases hy
+  have ht := StrSpec.strs_tokWF ht hy
   obtain ⟨z, hz, h⟩ := Option.bind_eq_some_iff.1 h
-  split at hz
-  case isFalse => cases hz
   have ht := props_tokWF ht hz
   obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨a', hA, h⟩ := Option.bind_eq_some_iff.1 h
@@ -96,31 +99,28 @@ theorem ds_tokDefs {ts ts' : List UInt64} (ht : TokLX ts) (h : ds ts = some ts')
   obtain ⟨c, hc, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨⟨t', g', d⟩, l'⟩ := TypSound.tyDs_tokWF ⟨t, g, TypSound.roots_of g _ hk⟩ l hc
   exact (BytSound.i0_ok l' g' d).2 _ h
-theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLX ts) (h : ds ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLS ts) (h : ds ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨⟨t, g, -⟩, l⟩ := ds_tokDefs ht h; exact ⟨⟨t, g⟩, l⟩
 
 /-- **the desugar stage meets its specification**: if `C.t10` accepts the lexer's words, its output is their desugaring `ds` -/
-theorem t392_ok (t : Buf) (h : t392 (bget t 0) = 1) : first t = true := by
-  have e : ∀ k : UInt64, t392 k = 1 → (k == 1 || k == 105 || k == 107 || (decide (48 ≤ k) && decide (k ≤ 51))) = true := by
-    intro k; unfold t392; simp only [beq_iff_eq, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
-    split
-    · rename_i h; intro _; right; rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; have := UInt64.lt_iff_toNat_lt.1 h; rw [UInt64.toNat_sub] at this; have := k.toNat_lt; simp at *; omega
-    · (repeat' split) <;> simp_all
-  cases t with
-  | nil => exact absurd h (by decide)
-  | cons k r => exact e k h
-theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLX t) (h : t10 t ≠ []) : ds t = some (t10 t) := by
+theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLS t) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢; simp only at h ⊢
-  by_cases h1 : t392 (bget t 0) = 1
+  by_cases h1 : t392 (bget t (i14 16777216 t 0 - 1)) = 1
   case neg => rw [ite_eq_right (by simp [h1])] at h; exact absurd rfl h
   rw [ite_eq_left (by simp [h1])] at h ⊢
+  have hf := StrSpec.start_ok t ht h1
+  have h0 : C.i22 t ≠ [] := fun e => h (by rw [e]; decide)
+  have hS := StrSpec.i22_sound t ht h0
+  replace ht := StrSpec.strs_len ht hS
+  replace hT := StrSpec.strs_tokWF hT hS
+  generalize C.i22 t = w at *
   have z0 : i0 [] = [] := by decide
   have z : i0 (t255 []) = [] := by decide
-  by_cases hj : j10 (t137 (t92 (t138 16777216 t 0 0 0))) = 1
+  by_cases hj : j10 (t137 (t92 (t138 16777216 w 0 0 0))) = 1
   · rw [ite_eq_left (by simp [hj])] at h ⊢
-    have hA : t137 (t92 (t138 16777216 t 0 0 0)) ≠ [] := fun e => h (by rw [e]; exact z)
-    have h92 : t92 (t138 16777216 t 0 0 0) ≠ [] := fun e => hA (by rw [e]; decide)
-    obtain ⟨hp, hl0⟩ := PropSpec.t138_props t ht (fun e => h92 (by rw [e]; decide))
+    have hA : t137 (t92 (t138 16777216 w 0 0 0)) ≠ [] := fun e => h (by rw [e]; exact z)
+    have h92 : t92 (t138 16777216 w 0 0 0) ≠ [] := fun e => hA (by rw [e]; decide)
+    obtain ⟨hp, hl0⟩ := PropSpec.t138_props w ht (fun e => h92 (by rw [e]; decide))
     obtain ⟨hm, hl92⟩ := t92_sound _ hl0 (tokLB_byte (props_tokWF hT hp)) h92
     obtain ⟨ha, hl⟩ := t137_sound _ hl92 hA
     have hd := dsA_tokWF (dsN_tokT (props_tokWF hT hp) hm) ha
@@ -128,7 +128,7 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLX t) (h : t10 t
     have hk := NameSpec.j10_sound _ (by omega) hj
     have h2 := (TypSound.t255_ok hl hb).resolve_left (fun e => h (by rw [e]; exact z0))
     obtain ⟨⟨t', g', d⟩, l'⟩ := TypSound.tyDs_tokWF ⟨_, hd.1.choose_spec, TypSound.roots_of hd.1.choose_spec _ hk⟩ hl h2
-    unfold ds; rw [ite_eq_left (t392_ok t h1), hp, Option.bind_some, hm, Option.bind_some, ha, Option.bind_some]
+    unfold ds; rw [ite_eq_left hf, hS, Option.bind_some, hp, Option.bind_some, hm, Option.bind_some, ha, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some, h2, Option.bind_some]
     exact (BytSound.i0_ok l' g' d).1.resolve_left h
   · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h
@@ -140,8 +140,8 @@ theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noM
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false)
     (ha : AscSpec.noAsc AscSpec.IDN (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDK (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
-    (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : first ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) : ds ts = some ts := by
-  unfold ds PropSpec.props; rw [ite_eq_left h1, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp, Option.bind_some]
+    (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : StrSpec.start ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) (hT : StrSpec.has (ts.length + 1) ts = false) : ds ts = some ts := by
+  unfold ds PropSpec.props; rw [ite_eq_left h1, StrSpec.strs_id hT, Option.bind_some, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp, Option.bind_some]
   unfold AscSpec.dsA; simp only [ha.1, ha.2, Bool.and_self, ite_true]; rw [Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   unfold TypSpec.tyDs; rw [ite_eq_left hy, Option.bind_some]

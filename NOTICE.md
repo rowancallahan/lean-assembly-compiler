@@ -5,6 +5,17 @@ Copyright 2026 the lean-assembly-compiler authors.
 Licensed under the Apache License, Version 2.0 (see LICENSE). Distributed on an "AS IS" BASIS, WITHOUT WARRANTIES
 OR CONDITIONS OF ANY KIND. Third-party code included or compiled verbatim keeps its own licence (below).
 
+## The small functions that stand in front of a program: Apache-2.0 or GPL-2.0
+
+A program compiled by nano starts with small functions of ours (`rd`, `len`, `put`, `puts`, `bget`, `bset`, ..), so they become part of it. These texts, and only these, are offered under
+`Apache-2.0 OR GPL-2.0-only`, at your choice, so that a program under either licence can contain them:
+
+* `Nano/Main/Prelude.lean` (the whole file);
+* `Nano/Lib/Math.lean` (the whole file; a program includes it if it wants to);
+* the defs that the compiler writes in front of a program with constant texts: the word lists `PRE`, `MID` and `LW` in `Nano/Lexer/StrSpec.lean`, and the same words in `Nano/Lexer/Str.lean`.
+
+Everything else, the compiler included, is under Apache-2.0 only. The files have no SPDX line for this, because several are pinned by hashes.
+
 ## Inspiration (no code copied unless stated in the file itself)
 
 - **CompCert** (INRIA and AbsInt Angewandte Informatik GmbH; INRIA Non-Commercial License Agreement, some files

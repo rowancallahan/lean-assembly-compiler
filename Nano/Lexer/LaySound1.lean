@@ -83,6 +83,41 @@ theorem findB_le : ∀ (n : Nat) (x : List UInt8) (i b : Nat), i ≤ x.length �
         · exact findB_le n x (i + 1) b (by omega)
       · exact h
 
+/-- `l33` is `quo` -/
+theorem l33_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (q : Nat), x.length < 2 ^ 32 → i.toNat ≤ x.length + 1 → q < 256 → (l33 n x i q.toUInt64).toNat = quo n x i.toNat q
+  | 0, x, i, q, _, _, _ => by simp [l33, quo]
+  | n + 1, x, i, q, hx, hi, hq => by
+      simp only [l33, quo]
+      by_cases h : i.toNat < x.length
+      · rw [ite_eq_left ((lt_len' hx).2 h), ite_eq_left h, rdb x i 92, ub (rd x i) q.toUInt64, rd_toNat, u64_of q (by omega)]
+        by_cases b : (byte x i.toNat == 92) = true
+        · rw [ite_eq_left b, ite_eq_left (by simpa using b), l33_eq n x (i + 2) q hx (by rw [inc2 (by omega)]; omega) hq, inc2 (by omega)]
+        rw [ite_eq_right b, ite_eq_right (by simpa using b)]
+        by_cases e : (byte x i.toNat == q) = true
+        · rw [ite_eq_left e, ite_eq_left e, inc1 (by omega)]
+        · rw [ite_eq_right e, ite_eq_right e, l33_eq n x (i + 1) q hx (by rw [inc1 (by omega)]; omega) hq, inc1 (by omega)]
+      · rw [ite_eq_right (fun e => h ((lt_len' hx).1 e)), ite_eq_right h]
+
+theorem quo_ge : ∀ (n : Nat) (x : List UInt8) (i q : Nat), i ≤ quo n x i q
+  | 0, _, _, _ => by simp [quo]
+  | n + 1, x, i, q => by
+      have h1 := quo_ge n x (i + 1) q
+      have h2 := quo_ge n x (i + 2) q
+      simp only [quo]; repeat' split
+      all_goals omega
+
+theorem quo_le : ∀ (n : Nat) (x : List UInt8) (i q : Nat), i ≤ x.length + 1 → quo n x i q ≤ x.length + 1
+  | 0, _, _, _, h => by simp [quo]; exact h
+  | n + 1, x, i, q, h => by
+      have h1 := quo_le n x (i + 1) q
+      have h2 := quo_le n x (i + 2) q
+      simp only [quo]; repeat' split
+      all_goals omega
+
+theorem l34_eq (x : List UInt8) (i : UInt64) : (l34 (rd x i) == 1) = (byte x i.toNat == 34 || byte x i.toNat == 39) := by
+  unfold l34; rw [rdb, rdb]
+  cases h : byte x i.toNat == 34 <;> cases g : byte x i.toNat == 39 <;> simp_all
+
 /-- `s1` (the lexer's word end) is `wordEnd` -/
 theorem s1_eq' : ∀ (n : Nat) (x : List UInt8) (i : UInt64), x.length < 2 ^ 32 → i.toNat ≤ x.length + 3 →
     (s1 n x i).toNat = wordEnd n x i.toNat

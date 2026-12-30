@@ -426,6 +426,10 @@ s_enumnative() {  # enums and Bool in nano's own front end vs Lean, the rules an
   Testing/nano/enumnative/run.sh "$W/enumnative" "$SEED" | tee "$W/enumnative.out"
   grep -q '^enumnative: OK$' "$W/enumnative.out"
 }
+s_texts() {  # constant texts and characters vs Lean, kernel proofs per program, planted mistakes (Testing/notes/TEXTS.md)
+  Testing/nano/texts/run.sh "$W/texts" | tee "$W/texts.out"
+  grep -q '^texts: OK$' "$W/texts.out"
+}
 s_optionnative() {  # `Option` and types with fields in nano's own front end vs Lean, the rules and B2.bin, planted mistakes (Testing/notes/OPTION_DESIGN.md)
   Testing/nano/optionnative/run.sh "$W/optionnative" | tee "$W/optionnative.out"
   grep -q '^optionnative: OK$' "$W/optionnative.out"
@@ -521,6 +525,7 @@ step numrule s_numrule
 step structnative s_structnative
 step enumnative s_enumnative
 step optionnative s_optionnative
+step texts s_texts
 step crossnative s_crossnative
 step deadarm s_deadarm
 step why s_why

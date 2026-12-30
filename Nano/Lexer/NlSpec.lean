@@ -9,7 +9,7 @@ on a new line: Lean's `optSemicolon`).  `LexesN x t`: the text `x` lexes to the 
 import Nano.Lexer.LaySpec
 namespace LexSpec
 
-/-- as many `;` (13) as `let` (2) tokens among the token words (fuel `f`; `m`: inside an identifier `14 (1 b)* 0`;
+/-- as many `;` (13) as `let` (2) tokens among the token words (fuel `f`; `m`: inside an identifier `14 (1 b)* 0` or a text `88 (1 b)* 0`;
 a numeral is `5` and 8 value words) -/
 def cnt : Nat → List UInt64 → Bool → Nat → Nat → Bool
   | 0, _, _, _, _ => false
@@ -17,7 +17,7 @@ def cnt : Nat → List UInt64 → Bool → Nat → Nat → Bool
   | f + 1, k :: r, true, a, b => if k = 0 then cnt f r false a b else cnt f r.tail true a b
   | f + 1, k :: r, false, a, b =>
     if k = 5 then cnt f (r.drop 8) false a b
-    else if k = 14 then cnt f r true a b
+    else if k = 14 ∨ k = 88 then cnt f r true a b
     else if k = 2 then cnt f r false (a + 1) b
     else if k = 13 then cnt f r false a (b + 1)
     else cnt f r false a b

@@ -2660,7 +2660,7 @@ b05e1ec40055 probes/book_isZero match
 e8b2dcda77f7 probes/book_plus match
 47c8d67874d6 probes/book_pred match
 d921b0f642a3 probes/book_quadruple parser
-7c7ea6cb89e7 probes/book_string_len types
+7c7ea6cb89e7 probes/book_string_len text
 df6ca222f63a probes/book_structPoint dots
 d7dc1960dc4c probes/book_swap types
 6a1438aef8b8 probes/book_times match
@@ -2676,7 +2676,7 @@ b23f22add862 probes/feature_namespace lexer
 55f08ad87aae probes/feature_nat_param parser
 f999b710195b probes/feature_option types
 d4955af31cf9 probes/feature_poly lexer
-e015a8a0b610 probes/feature_string parser
+e015a8a0b610 probes/feature_string text
 3c2ef5436670 probes/feature_tuple parser
 4b45fd41029b probes/feature_uint32 parser
 166085afee14 probes/feature_uint8 parser
@@ -3590,7 +3590,7 @@ f1ad678d8cc3 syntax_regress/p40 number
 0c6609ebfc0a syntax_regress/p55 number
 c6dc5b038c86 syntax_regress/p56 number
 1e300e1c34cb syntax_regress/p59 number
-a9d9b266cb20 syntax_regress/p6 operator
+a9d9b266cb20 syntax_regress/p6 start
 0b6e4ae95340 syntax_regress/p60 number
 ca32fa4c03e4 syntax_regress/p61 number
 0041e7c2eddb syntax_regress/p62 number
