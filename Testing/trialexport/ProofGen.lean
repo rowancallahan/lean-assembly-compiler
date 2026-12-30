@@ -2376,7 +2376,7 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
         mkLambdaFVars hs (← side (at' (mkApp (mkConst ``Nat.succ) k)) Rt ((List.range hs.size).map fun i => s!"ih{i}"))
       mkLambdaFVars (#[k, ih] ++ ys) (mkAppN body hyP)
     return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [0]) (#[mo, hz, hs, xs[ix]!] ++ ys)))
-  let pn := ns ++ `nano.low ++ Name.mkSimple s!"is_{s}"
+  let pn := ns ++ `nano.low ++ Name.mkSimple s!"\"is_{s}"
   thm pn st pf
   let ps ← forallTelescope ci.type fun xs Rt => do
     (← parts xs Rt (mkAppN (mkConst pn) xs)).mapM fun (t, p) => return (← mkForallFVars xs t, ← mkLambdaFVars xs p)
@@ -2403,7 +2403,7 @@ def addTexts (ns : Name) (src : List UInt8) : MetaM (List String) := do
   let ss ← ts.mapM fun w => do
     let some s := String.fromUTF8? (ByteArray.mk (w.map UInt64.toUInt8).toArray) | throwError "nano_prove: a text that is no UTF-8"
     return s
-  let S := mkConst ``String; let tx := ns ++ `nano.low.tx; let n := ss.length
+  let S := mkConst ``String; let tx := ns ++ `nano.low ++ `«"tx»; let n := ss.length
   let v ← withLocalDeclD `k U fun k => do
     mkLambdaFVars #[k] (← (List.range (n - 1)).foldrM (init := mkStrLit ss[n - 1]!) fun i e => do mkAppOptM ``ite #[S, ← mkEq (Enums.kE i) k, none, mkStrLit ss[i]!, e])
   addDecl (.defnDecl { name := tx, levelParams := [], type := ← mkArrow U S, value := v, hints := .regular 1, safety := .safe })
@@ -2421,7 +2421,7 @@ def addTexts (ns : Name) (src : List UInt8) : MetaM (List String) := do
   return out
 /-- `low."p o k = puts o (low.tx k)` -/
 def textP (ns : Name) (calls : List String) : MetaM (List String) := do
-  let tx := ns ++ `nano.low.tx
+  let tx := ns ++ `nano.low ++ `«"tx»
   let pn := ns ++ `nano.low ++ Name.mkSimple "\"p"; let c := tx.appendAfter "_p"
   let st ← withLocalDeclD `o L8 fun o => withLocalDeclD `k U fun k => do mkForallFVars #[o, k] (← mkEq (mkApp2 (mkConst pn) o k) (mkApp2 (mkConst ``puts) o (mkApp (mkConst tx) k)))
   match ← Enums.byTac st (s!"(intro o k; rw [_root_.{pn.appendAfter "_eq"}]; simp only [{", ".intercalate calls}, Trial.tw, List.append_assoc, _root_.{tx.appendAfter "_eq"}]; (repeat' split) <;> " ++
@@ -2470,7 +2470,7 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
         mkLambdaFVars xs rhs
       pure (v, some q)
   let strip (e : Expr) : M Expr := do Core.transform (← instantiateMVars e) (post := fun e => return .done e.consumeMData)
-  let pn := ns ++ `nano.low ++ Name.mkSimple s!"is_{ascii s}"
+  let pn := ns ++ `nano.low ++ Name.mkSimple s!"\"is_{ascii s}"
   let rich := !R.enums.isEmpty || !r.etas.isEmpty
   forallTelescope (toE r t) fun ps _ => forallTelescope ci.type fun xs Rt => do
     -- `as`: the user's arguments, `qs`: nano's, both over the variables `vs` (nano's parameters, but the user's own for an enum)
@@ -2484,7 +2484,7 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
         let some p := ps[i]? | err m!"`{s}`: nano's parameters are not the user's"
         if T == L8 && (← ty i) == L8 then
           as := as.push (if cs.headD true then mkApp (mkConst ``Trial.cut) p else p); cs := cs.tail
-        else if T.isConstOf ``String && (← ty i) == U then as := as.push (mkApp (mkConst (ns ++ `nano.low.tx)) p)
+        else if T.isConstOf ``String && (← ty i) == U then as := as.push (mkApp (mkConst (ns ++ `nano.low ++ `«"tx»)) p)
         else if T == (← ty i) then as := as.push p
         else if (← lowT ns T) == (← ty i) then as := as.push (← decL ns T p)
         else
@@ -2496,7 +2496,7 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
     let out := i + 1 == ps.size && Rt == L8
     unless out || i == ps.size do err m!"`{s}`: nano's parameters are not the user's"
     let app (a b : Expr) := mkApp6 (mkConst ``HAppend.hAppend [0, 0, 0]) L8 L8 L8 (mkApp2 (mkConst ``instHAppendOfAppend [0]) L8 (mkApp (mkConst ``List.instAppend [0]) (mkConst ``UInt8))) a b
-    let text := Rt.isConstOf ``String; let post (e : Expr) := if text then mkApp (mkConst (ns ++ `nano.low.tx)) e else e
+    let text := Rt.isConstOf ``String; let post (e : Expr) := if text then mkApp (mkConst (ns ++ `nano.low ++ `«"tx»)) e else e
     let hole ← withLocalDeclD `r Rt fun z => do mkLambdaFVars (vs.push z) (← (if out then pure (app vs.back! z) else if text then pure z else Enums.encU ns Rt z))
     let at' (e : Expr) (ws : Array Expr) := e.replaceFVars vs ws
     let stmt (ws : Array Expr) : MetaM Expr := do mkEq (post (mkAppN (mkConst n) (qs.map (at' · ws)))) (hole.beta (ws.push (mkAppN (mkConst f) (as.map (at' · ws)))))
@@ -2526,6 +2526,8 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
         s!"(try simp only [{j (hyps ++ R.calls ++ R.enums ++ r.fields ++ ["↓Trial.fst_lit", "↓Trial.snd_lit", "Trial.fst_ite", "Trial.snd_ite", "Trial.fst_dite", "Trial.snd_dite", "Trial.prod_casesOn", "Prod.eta"] ++ listRules)}]))"
       let pf ← withLocalDeclsD ((← bt.mapM fun h => inferType h).zipIdx.map fun (t, i) => (Name.mkSimple s!"bt{i}", fun _ => pure t)) fun hs => do
         let mut found := none
+        -- the tests first, by `dsimp` with their `Decidable` too: `simp` would leave that with the old test, and no rule for `if` would match
+        let pre := "(try dsimp (config := { instances := true }) only [put, List.nil_append, List.cons_append]) <;> " ++ pre
         for tac in if rich then ["enum_close"] else ["with_reducible rfl", "term_rules", "term_split"] do
           if let .ok p := ← (Enums.byTac goal s!"({pre} <;> {tac})" : MetaM _) then found := some p; break
         let some pf := found | do
@@ -2537,7 +2539,7 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
       let hf := match q with | some q => mkAppN (mkConst q) bs | none => mkApp2 (mkConst ``Eq.refl [1]) Rt fa
       let hf := mkApp6 (mkConst ``congrArg [1, 1]) Rt R0 fa b ho hf
       let lo := post (mkAppN (mkConst n) ms); let hb := ho.beta #[b]; let hfa := ho.beta #[fa]
-      let e1 := mkApp6 (mkConst ``Eq.trans [1]) R0 lo (post nb) hb (← if text then mkCongrArg (mkConst (ns ++ `nano.low.tx)) (mkAppN (mkConst en) ms) else pure (mkAppN (mkConst en) ms)) pf
+      let e1 := mkApp6 (mkConst ``Eq.trans [1]) R0 lo (post nb) hb (← if text then mkCongrArg (mkConst (ns ++ `nano.low ++ `«"tx»)) (mkAppN (mkConst en) ms) else pure (mkAppN (mkConst en) ms)) pf
       return mkApp6 (mkConst ``Eq.trans [1]) R0 lo hb hfa e1 (mkApp4 (mkConst ``Eq.symm [1]) R0 hfa hb hf)
     -- the rules from `h ws : stmt ws`: for all variables, and with a constructor in the place of an enum's variable, where nano has its number; `at0`: the count is fixed
     let forms (at0 : Option (Nat × Expr)) (h : Array Expr → Expr) : MetaM (Array (Expr × Expr)) := do
@@ -2742,10 +2744,10 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
       let st := mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) (mcE.beta #[s]))
       let pf ← if lists then do
           let f ← withLocalDeclD `o L8 fun o => do mkLambdaFVars #[o] (mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) o))
-          mkEqMP (← mkCongrArg f (mkApp (mkConst (ns ++ `nano.low.is_m)) s)) pf
+          mkEqMP (← mkCongrArg f (mkApp (mkConst (ns ++ `nano.low ++ `«"is_m»)) s)) pf
         else if enums.isEmpty then pure pf else do
         let f ← withLocalDeclD `o L8 fun o => do mkLambdaFVars #[o] (mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) o))
-        mkEqMP (← mkCongrArg f (← mkEqSymm (mkApp (mkConst (ns ++ `nano.low.is_m)) s))) pf
+        mkEqMP (← mkCongrArg f (← mkEqSymm (mkApp (mkConst (ns ++ `nano.low ++ `«"is_m»)) s))) pf
       return (← mkForallFVars #[s] st, ← mkLambdaFVars #[s] pf)
     addThm (nn ++ `computes) evM.1 evM.2
     let t2 ← IO.monoMsNow

@@ -6,7 +6,7 @@ Exit 1 for a different value or a wrong accept, and if fewer of a kind are prove
 import collections, os, re, sys
 H = os.path.dirname(os.path.abspath(__file__)); L = H + '/../nano/lists'; D = os.path.abspath(sys.argv[1]); os.makedirs(D, exist_ok=True); sys.path.insert(0, H)
 from oracle import check
-PROVED = {'apart': 53, 'build': 42, 'people': 16, 'pair': 254, 'text': 109}
+PROVED = {'apart': 53, 'build': 42, 'people': 16, 'pair': 320, 'text': 109}
 M = '\ndef m (x : List UInt8) : List UInt8 := '; one = re.compile(r"def f( \(\w+ : List UInt8\) :| : List UInt8 (→|->)) UInt64\s")   # as lists/both.py
 P = {}
 B = os.path.isdir(L + '/building')      # step 2 of the lists: `::` and `++` as a result
