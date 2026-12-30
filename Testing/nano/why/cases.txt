@@ -70,7 +70,7 @@ def m (x : List UInt8) : List UInt8 :=
   let a := 1;
    let b := 2;
   put [] a
-=== line 4: a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind
+=== line 4: a `match` on a list has the two cases `[]` and `b :: t` and is the whole body of a definition other than `m`
 def m (x : List UInt8) : List UInt8 := 
   match x with
   | [] => []
@@ -164,7 +164,7 @@ def m (x : List UInt8) : List UInt8 :=
 def m (x : List UInt8) : List UInt8 := 
   let t := x.map (fun b => b + 1);
   t
-=== line 1: this does not fit together: another type, or more or fewer arguments, or a word is missing
+=== accepted
 def m (x : List UInt8) : List UInt8 := put [] 1 ++ put [] 2
 === line 4: `o` was given away in line 3 and cannot be used again
 def f (o : Bytes) : Bytes := put o 1
@@ -258,18 +258,40 @@ def f (o : Bytes) : List UInt8 := puts o "a b c"
 def g (o : Bytes) : List UInt8 := puts (puts o "d") "e"
 def h (a : UInt64) : UInt64 := a + y
 def m (x : List UInt8) : List UInt8 := puts (g []) "f"
+=== accepted
 def s : List UInt8 → UInt64
   | [] => 0
   | b :: t => b.toUInt64 + s t
 def m (x : List UInt8) : List UInt8 := put [] (s x)
-=== line 2: a `match` on a list has the two cases `[]` and `b :: t` and is the whole body of a definition
+=== line 2: a `match` on a list has the two cases `[]` and `b :: t` and is the whole body of a definition other than `m`
 def s (x : List UInt8) : UInt64 :=
   match x with
   | [] => 0
   | _ => 1
 def m (x : List UInt8) : List UInt8 := put [] (s x)
-=== line 3: a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind
+=== line 3: a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64` or as an element of a list that is built, and `t` only as such a list or as the list in a call of a definition of this kind
 def s : List UInt8 → UInt64
   | [] => 0
   | b :: t => b.toUInt64 + len t
 def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== line 5: a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`
+def f : List UInt8 → List UInt8
+  | [] => []
+  | b :: t =>
+    let r := f t;
+    b :: r
+def m (x : List UInt8) : List UInt8 := f x
+=== line 3: a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`
+def f : List UInt8 → List UInt8 → List UInt8
+  | [], a => a
+  | b :: t, a => f t (b :: a)
+def m (x : List UInt8) : List UInt8 := f x []
+=== line 3: a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`
+def m (x : List UInt8) : List UInt8 :=
+  let y := 3 :: x;
+  put.toUInt8 :: y
+=== accepted
+def f : List UInt8 → List UInt8
+  | [] => []
+  | b :: t => if b.toUInt64 == 10 then 13 :: b :: f t else [b] ++ f t
+def m (x : List UInt8) : List UInt8 := f x ++ [0]
