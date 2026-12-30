@@ -64,8 +64,7 @@ theorem typed_writes {b s t u : State} (B : Start b) (h : Rounds b s) (f : n8 s.
   | mark d G f' => omega
   | limits d G f' => omega
   | runs d L G ow l w =>
-    have hE : ∀ (m : Mem), ED b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d m → ∀ (j : Nat), j < 4 → Right m j := fun m ⟨⟨a, b', c⟩, _⟩ j hj => by
-      unfold Right real; rw [a, b']; exact ⟨B.2.2, (c j 0 hj (by omega)).1, fun k hk => (c j k hj hk).2⟩
+    have hE := right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1
     obtain ⟨st, k⟩ := stands hE G f c
     by_cases q2 : e = d % 4294967296 ∧ Sandbox.may (typed s.next).write q
     · obtain ⟨rfl, q2⟩ := q2; exact Or.inr ⟨ow, q2⟩

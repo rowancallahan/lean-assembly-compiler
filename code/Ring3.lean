@@ -14,7 +14,7 @@ theorem obeys {a b c' : Nat} (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p :
     (before : ∀ (i : Nat), i < 0x12000000 → s.mem i = p.real (_root_.Sys.real s.mem + i))
     (after : ∀ (j : Nat), j < 4 → b = Sys.TAB j → ∀ (i : Nat), i < 0x12000000 → (i < a ∨ a + 1024 ≤ i) → t.mem i = (run (_root_.Sys.real s.mem + b) fetch c n p).real (_root_.Sys.real s.mem + i))
     (beyond : ∀ (i : Nat), 0x12000000 ≤ i → t.mem i = s.mem i) (disks : t.disk = s.disk) (next : t.next = s.next) : Sys.Obey 9 a b c' s t := by
-  refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, disks, next, fun j hj e ⟨r1, r2, r3⟩ i h1 h2 => ?_⟩))))))))))
+  refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, disks, next, fun j hj e ⟨r1, r2, r3, _⟩ i h1 h2 => ?_⟩)))))))))))
   by_cases q : i < 0x12000000
   · obtain ⟨hs, hg⟩ := places_good hj r1 (Sys.n8_lt _ _) r2
     rw [after j hj e i q h1, before i q, e]
@@ -29,7 +29,7 @@ theorem twins {a b c' : Nat} (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p p
     (after : ∀ (i : Nat), i < 0x12000000 → (i < a ∨ a + 1024 ≤ i) → t.mem i = (run (_root_.Sys.real s.mem + b) fetch c n p).real (_root_.Sys.real s.mem + i)) (after' : ∀ (i : Nat), i < 0x12000000 → (i < a ∨ a + 1024 ≤ i) → t'.mem i = (run (_root_.Sys.real s'.mem + b) fetch c n p').real (_root_.Sys.real s'.mem + i))
     (out : (run (_root_.Sys.real s.mem + b) fetch c n p).cpu = (run (_root_.Sys.real s'.mem + b) fetch c n p').cpu → (run (_root_.Sys.real s.mem + b) fetch c n p).pc = (run (_root_.Sys.real s'.mem + b) fetch c n p').pc → ∀ (i : Nat), (a ≤ i ∧ i < a + 1024) → t.mem i = t'.mem i)
     (beyond : ∀ (i : Nat), 0x12000000 ≤ i → t.mem i = s.mem i) (beyond' : ∀ (i : Nat), 0x12000000 ≤ i → t'.mem i = s'.mem i) (disks : t.disk = s.disk) (disks' : t'.disk = s'.disk) (next : t.next = s.next) (next' : t'.next = s'.next) : Sys.Twin 9 a b c' s s' t t' := by
-  intro m k _ w; obtain ⟨j, hj, e, r1, r2, r3⟩ := w rfl
+  intro m k _ w; obtain ⟨j, hj, e, r1, r2, r3, _⟩ := w rfl
   refine ⟨?_, by rw [next, next', k], fun d q h => by rw [disks, disks']; exact h⟩
   obtain ⟨hs, hg⟩ := places_good hj r1 (Sys.n8_lt _ _) r2; obtain ⟨e1, e2⟩ := into m; rw [← m] at before' after' out beyond'
   have load : ∀ (z : Box.X64.Sys), (∀ (i : Nat), i < 0x12000000 → s.mem i = z.real (_root_.Sys.real s.mem + i)) → Loaded (Sys.pl (_root_.Sys.real s.mem) (Sys.n8 s.mem (Sys.CEL + 56)) j) z.real := by

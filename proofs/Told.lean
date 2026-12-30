@@ -14,14 +14,18 @@ def behind (b : List UInt8) : Nat := p32 b 454 + p32 b 458
 /-- a disk of ours: block 0 begins with `SANDBOX DISK`, and partition 1 does not begin at block 0 or 1 -/
 def Ours (b : List UInt8) : Prop := (n8 (look b) 0 = 0x20584F42444E4153) ∧ (p32 b 8 = 0x4B534944) ∧ (2 ≤ p32 b 454)
 /-- the disk that is block after block `D (d % 2^32)`; no disk yet: 4294967295 -/
-def ED (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (EQ B T R 4 m) ∧ ((d = 4294967295) ∨ ((n8 m (CEL + 184) = behind (D (d % 4294967296) 0)) ∧ (Ours (D (d % 4294967296) 0))))
+def ED (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (EQ B T R 4 m) ∧ (EG B m) ∧ ((d = 4294967295) ∨ ((n8 m (CEL + 184) = behind (D (d % 4294967296) 0)) ∧ (Ours (D (d % 4294967296) 0))))
+/-- what `boxgates` wrote stays where it is -/
+theorem eg_same {B : Nat} {m m' : Mem} (h : ∀ (i : Nat), (0x20008000 ≤ i ∧ i < 0x2000A000) → m' i = m i) : EG B m → EG B m' := by
+  intro ⟨a, b, c⟩; refine ⟨fun k hk => (h _ ?_).trans (a k hk), fun k hk => (h _ ?_).trans (b k hk), fun k hk => (h _ ?_).trans (c k hk)⟩ <;> unfold ways BOS <;> dsimp only <;> omega
+theorem eg_last {B : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EG B m → EG B m' := fun _ _ h => eg_same fun i hi => h i (by unfold Extra; omega)
 theorem eq_last {B T R n : Nat} (hn : n ≤ 4) : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EQ B T R n m → EQ B T R n m' := by
   intro m m' h ⟨a, b, c⟩; refine ⟨?_, ?_, fun j k hj hk => ?_⟩
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact a
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact b
   · rw [h _ (by unfold Extra TAB; omega)]; exact c j k hj hk
 theorem ed_last {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → ED D B T R d m → ED D B T R d m' := by
-  intro m m' h ⟨a, b⟩; refine ⟨eq_last (by omega) m m' h a, b.imp id fun e => ⟨?_, e.2⟩⟩; rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact e.1
+  intro m m' h ⟨a, k, b⟩; refine ⟨eq_last (by omega) m m' h a, eg_last m m' h k, b.imp id fun e => ⟨?_, e.2⟩⟩; rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact e.1
 abbrev NO : Rights := ⟨[], []⟩
 theorem no_may (b : Nat) : ¬ Sandbox.may NO.write b := by rintro ⟨_, m, _⟩; simp at m
 /-! ## One question to `boxtables` -/
@@ -119,5 +123,34 @@ theorem asked_all (R B : Nat) (i : UInt64) (h7 : (g x 7).toNat = B) (h8 : (g x 8
   · refine after_rcd k1 fun t u ⟨⟨v, _⟩, p⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
     refine ⟨inv_of v g1 fun j k => g3 j (by unfold Kept Extra at k; omega), n8_poke (fun j hj => (g4 j hj).trans (value i j hj)) i.toNat_lt, fun e k hk => ?_⟩
     rw [g3 _ (by omega)]; exact p (by rw [← n8_same (m' := u.mem) (m := t.mem) fun j h1 h2 => g3 j (by unfold CEL at h1 h2; omega)]; exact e) k hk
+/-! ## The question to `boxgates` -/
+def GTold (B : Nat) (m : Mem) : Prop := n8 m (CEL + 8) = 4256 → ∀ (k : Nat), k < 4256 → m (0x200000 + k) = (Gat.m (ways B).write).getD k 0
+theorem ways_get (B : Nat) (i t : Nat) (hi : i < 3) (h : t < 8) : (ways B).write.getD (8 * i + t) 0 = UInt8.ofNat ((if i = 0 then B + 0x8100 else if i = 1 then B + 0x21000 else B + 0x4000) / 256 ^ (7 - t)) := by
+  have c : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7 := by omega
+  have e : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+  rcases e with e | e | e <;> subst e <;> rcases c with q | q | q | q | q | q | q | q <;> subst q <;> first | rfl | (show UInt8.ofNat _ = UInt8.ofNat (_ / 1); rw [Nat.div_one]; rfl)
+theorem asked_gates (B : Nat) (h7 : (g x 7).toNat = B) (hB : B + 0x200000 < 18446744073709551616) (h : After o s (I E L D d Any)) :
+    After (nxt x 2 0 0 (run x 5 24 (pk x 16 (rev8 x (g x 7 + 0x4000)) (pk x 8 (rev8 x (g x 7 + 0x21000)) (pk x 0 (rev8 x (g x 7 + 0x8100)) o))))) s (fun t => (Good E True L D d t) ∧ (n8 t.mem (CEL + 32) = 2) ∧ (GTold B t.mem)) := by
+  let w := (ways B).write
+  have r : ∀ (a : UInt64), a.toNat ≤ 0x21000 → (g x 7 + a).toNat = B + a.toNat := by intro a h1; rw [UInt64.toNat_add]; omega
+  have by8 : ∀ (i : Nat) (a : UInt64), i < 3 → a.toNat = (if i = 0 then B + 0x8100 else if i = 1 then B + 0x21000 else B + 0x4000) → ∀ j, j < 8 → ((rev8 x a).toNat / 256 ^ j).toUInt8 = w.getD (8 * i + j) 0 := fun i a hi h j hj => by
+    rw [rev8_byte x a j hj, h]; exact (ways_get B i j hi hj).symm
+  have h0 : After o s (I E L D d (Asked w 0)) := weak h fun _ _ t ht => absurd ht (by omega)
+  have k := piece (x := x) (a := 16) 16 (by omega) rfl (by8 2 _ (by omega) (r 0x4000 (by decide)))
+    (piece (x := x) (a := 8) 8 (by omega) rfl (by8 1 _ (by omega) (r 0x21000 (by decide)))
+    (piece (x := x) (a := 0) 0 (by omega) rfl (by8 0 _ (by omega) (r 0x8100 (by decide))) h0))
+  have wl : w.length = 24 := rfl
+  have k1 := fun t ht => And.intro (run_a (x := x) (k := 5) (n := 24) (by decide) (any k) (still_any _ _) t ht).1 (after_rcd k (fun t u (⟨_, p⟩ : I E L D d (Asked w 24) t) g => show GTold B u.mem from by
+      simp [Obey] at g; obtain ⟨_, _, ⟨out, hl, h4, h5, h6, _⟩, _⟩ := g; intro e
+      have e' : out.length = 4256 := by rw [← n8_poke h6 (by omega)]; exact e
+      have sl : slice t.mem 0 24 = w := by
+        apply List.ext_getElem?; intro n; unfold slice; by_cases q : n < 24
+        · have e2 : w[n]? = some (w.getD n 0) := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show n < w.length by rw [wl]; exact q)]; rfl
+          rw [e2, ← p n (by omega)]; simp [q]
+        · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by rw [wl]; omega)]
+      rw [sl] at h4; intro k hk; rw [h5 k (by omega), h4]; exact List.getD_eq_getElem?_getD.symm) t ht)
+  refine nxt_s (P := GTold B) k1 (fun m m' e p q k hk => by
+    rw [e _ (by simp only [UInt64.reduceToNat]; omega) (by omega)]; exact p (by rw [← n8_same (m' := m') (m := m) fun j h1 h2 => e j (by simp only [UInt64.reduceToNat]; unfold CEL at h1; omega) (by unfold CEL at h1 h2; omega)]; exact q) k hk)
+    (by decide) (by decide) (fun _ _ _ _ _ => Or.inl rfl) (fun _ => trivial)
 end
 end Sys

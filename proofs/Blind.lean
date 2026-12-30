@@ -6,11 +6,11 @@ Two machines side by side, with the same memory of `sys` and of the processes, w
 namespace Sys
 open Sandbox (Space Rights)
 /-- the `n` bytes from `a` on have nothing of the page tables, nor of the cells 7, 8 and 23 -/
-def Free (a n : Nat) : Prop := (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a)
+def Free (a n : Nat) : Prop := (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
 /-- what we want of a record: an order to read a block is for our disk, and `K` allows it; it leaves the page tables alone; a process runs with its own ones -/
 def Fit (K : Rights) (x : List UInt8) (r : Rec) : Prop := ((r.1 = 4 ∨ r.1 = 15) → (r.2.1 = g x 9) ∧ (r.2.2.2 = r.2.2.1 >>> 32) ∧ (Sandbox.may K.read r.2.2.1.toNat)) ∧
-  (r.1 = 1 → Free (r.2.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ ((r.1 = 2 → Free (r.2.1.toNat % 4294967296) 8)) ∧ (r.1 = 11 → Free (r.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧
-  (r.1 = 9 → ∃ (j : Nat), (j < 4) ∧ (r.2.1.toNat % 4294967296 = PRC j) ∧ (r.2.2.1.toNat % 4294967296 = TAB j))
+  (r.1 = 1 → Free (r.2.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ ((r.1 = 2 → Free (r.2.1.toNat % 4294967296) 8)) ∧ (r.1 = 11 → (Free (r.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ (r.2.2.2.toNat % 4294967296 % 8 = 0)) ∧
+  (r.1 = 9 → ∃ (j : Nat), (j < 4) ∧ (r.2.1.toNat % 4294967296 = PRC j) ∧ (r.2.2.1.toNat % 4294967296 = TAB j)) ∧ (r.1 ≠ 13)
 def Tame (K : Rights) (x o : List UInt8) : Prop := ∃ (l : List Rec), (o = l.flatMap enc) ∧ (∀ r ∈ l, (r.1.toNat < 256) ∧ (Fit K x r))
 macro "no_" : term => `(fun e => by simp at e)
 macro "fr_" : tactic => `(tactic| first | decide | (unfold Free; first | decide | num_))
@@ -22,20 +22,20 @@ theorem rcd_t {k a b c : UInt64} (hk : k.toNat < 256) (hf : Fit K x (k, a, b, c)
   rcases List.mem_append.mp hr with q | q
   · exact hl r q
   · rw [List.mem_singleton.mp q]; exact ⟨hk, hf⟩
-theorem else_t {k a b c : UInt64} (hk : (k.toNat < 256) ∧ (k ≠ 4) ∧ (k ≠ 15) ∧ (k ≠ 1) ∧ (k ≠ 2) ∧ (k ≠ 11) ∧ (k ≠ 9)) (h : Tame K x o) : Tame K x (rcd x k a b c o) :=
-  rcd_t hk.1 ⟨fun e => (Or.elim e hk.2.1 hk.2.2.1).elim, fun e => (hk.2.2.2.1 e).elim, fun e => (hk.2.2.2.2.1 e).elim, fun e => (hk.2.2.2.2.2.1 e).elim, fun e => (hk.2.2.2.2.2.2 e).elim⟩ h
+theorem else_t {k a b c : UInt64} (hk : (k.toNat < 256) ∧ (k ≠ 4) ∧ (k ≠ 15) ∧ (k ≠ 1) ∧ (k ≠ 2) ∧ (k ≠ 11) ∧ (k ≠ 9) ∧ (k ≠ 13)) (h : Tame K x o) : Tame K x (rcd x k a b c o) :=
+  rcd_t hk.1 ⟨fun e => (Or.elim e hk.2.1 hk.2.2.1).elim, fun e => (hk.2.2.2.1 e).elim, fun e => (hk.2.2.2.2.1 e).elim, fun e => (hk.2.2.2.2.2.1 e).elim, fun e => (hk.2.2.2.2.2.2.1 e).elim, hk.2.2.2.2.2.2.2⟩ h
 theorem cp_t (a : UInt64) {b n : UInt64} (f : Free (b.toNat % 4294967296) (n.toNat % 4294967296)) (h : Tame K x o) : Tame K x (cp x a b n o) :=
-  rcd_t (by decide) ⟨no_, fun _ => f, no_, no_, no_⟩ h
+  rcd_t (by decide) ⟨no_, fun _ => f, no_, no_, no_, by simp⟩ h
 theorem pk_t {a : UInt64} (s : UInt64) (f : Free (a.toNat % 4294967296) 8) (h : Tame K x o) : Tame K x (pk x a s o) :=
-  rcd_t (by decide) ⟨no_, no_, fun _ => f, no_, no_⟩ h
-theorem zer_t {a n : UInt64} (f : Free (a.toNat % 4294967296) (n.toNat % 4294967296)) (h : Tame K x o) : Tame K x (zer x a n o) :=
-  rcd_t (by decide) ⟨no_, no_, no_, fun _ => f, no_⟩ h
+  rcd_t (by decide) ⟨no_, no_, fun _ => f, no_, no_, by simp⟩ h
+theorem zer_t {a n : UInt64} (f : Free (a.toNat % 4294967296) (n.toNat % 4294967296)) (h : Tame K x o) (e8 : n.toNat % 4294967296 % 8 = 0 := by decide) : Tame K x (zer x a n o) :=
+  rcd_t (by decide) ⟨no_, no_, no_, fun _ => ⟨f, e8⟩, no_, by simp⟩ h
 theorem ce_t {i : UInt64} (s : UInt64) (f : Free ((cEL x + 8 * i).toNat % 4294967296) 8) (h : Tame K x o) : Tame K x (ce x i s o) := pk_t _ f h
 theorem run_t (a n) (h : Tame K x o) : Tame K x (run x a n o) := else_t (by decide) h
 theorem halt_t (h : Tame K x o) : Tame K x (halt x o) := else_t (by decide) h
 theorem store_t (s) (h : Tame K x o) : Tame K x (store x s o) := else_t (by decide) h
 theorem fetch_t {s : UInt64} (m : Sandbox.may K.read s.toNat) (h : Tame K x o) : Tame K x (fetch x s o) :=
-  rcd_t (by decide) ⟨fun _ => ⟨rfl, rfl, m⟩, no_, no_, no_, no_⟩ h
+  rcd_t (by decide) ⟨fun _ => ⟨rfl, rfl, m⟩, no_, no_, no_, no_, by simp⟩ h
 theorem nxt_t (f a) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (nxt x f a n o) := run_t _ _ (cp_t _ (by fr_) (cp_t _ (by fr_) (ce_t _ (by fr_) h)))
 theorem say_t (k a c) (h : Tame K x o) : Tame K x (say x k a c o) := else_t (by decide) (run_t _ _ (pk_t _ (by fr_) (pk_t _ (by fr_) h)))
 theorem raw_t (a c) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (raw x a n c o) := else_t (by decide) (run_t _ _ (cp_t _ (by fr_) (pk_t _ (by fr_) h)))
@@ -43,7 +43,7 @@ theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := else_t (by decide) (z
 theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (say_t _ _ _ (clean_t h))))
 theorem bad_t (k) (h : Tame K x o) : Tame K x (bad x k o) := prompt_t (say_t _ _ _ h)
 theorem go_t {i : UInt64} (hi : i.toNat ≤ 3) (h : Tame K x o) : Tame K x (go x i o) :=
-  nxt_t _ _ (by decide) (rcd_t (by decide) ⟨no_, no_, no_, no_, fun _ => ⟨i.toNat, by omega, by num_, by unfold TAB; num_⟩⟩ h)
+  nxt_t _ _ (by decide) (rcd_t (by decide) ⟨no_, no_, no_, no_, fun _ => ⟨i.toNat, by omega, by num_, by unfold TAB; num_⟩, by simp⟩ h)
 theorem reg_t {i r : UInt64} (s) (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : Tame K x o) : Tame K x (reg x i r s o) := pk_t _ (by fr_) h
 theorem answer_t (r) (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (answer x r o) := go_t h14 (reg_t _ h14 (by decide) h)
 theorem told_t (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (told x o) := go_t h14 (cp_t _ (by fr_) h)
@@ -192,10 +192,10 @@ theorem both_snoc {o : List UInt8} {r : Rec} {s s' u u' : State} (h : Both (o ++
   | snoc h1 h2 h4 _ h3 => obtain ⟨e1, e2⟩ := List.append_inj' e (by rw [enc_length, h2]); subst e1; subst e2; exact ⟨_, _, h1, h4, h3⟩
 /-- a fit record leaves the page tables alone -/
 theorem extra_kept {K : Rights} {x : List UInt8} {r : Rec} {t u : State} (hk : r.1.toNat < 256) (f : Fit K x r) (w : ∀ (j : Nat), j < 4 → Right t.mem j) (g : Obey r.1.toNat (r.2.1.toNat % 4294967296) (r.2.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296) t u) : ∀ (i : Nat), Extra i → u.mem i = t.mem i := by
-  intro i hi; obtain ⟨_, f1, f2, f3, f4⟩ := f; obtain ⟨k, a, b, c⟩ := r; dsimp only at *
+  intro i hi; obtain ⟨_, f1, f2, f3, f4, f13⟩ := f; obtain ⟨k, a, b, c⟩ := r; dsimp only at *
   have up : ∀ (q : UInt64), k.toNat = q.toNat → k = q := fun q e => UInt64.toNat_inj.1 e
   unfold Free at f1 f2 f3; unfold Extra at hi
-  rcases g with ⟨e, _, _, h, _⟩ | ⟨e, _, _, h, _⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, h⟩ | ⟨_, h, _⟩ | ⟨_, h⟩ | ⟨_, _, _, h⟩ | ⟨_, _, _, h⟩ | ⟨e, _, _, h⟩ | ⟨e, _, _, h, _⟩
+  rcases g with ⟨e, _, _, h, _⟩ | ⟨e, _, _, h, _⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, h, _⟩ | ⟨_, _, _, h⟩ | ⟨_, h, _⟩ | ⟨_, h⟩ | ⟨e, _⟩ | ⟨_, _, _, h⟩ | ⟨_, _, _, h, _⟩ | ⟨e, _, _, h⟩ | ⟨e, _, _, h⟩
   · have := f1 (up 1 e); exact h i (by omega)
   · have := f2 (up 2 e); exact h i (by omega)
   · rw [h]
@@ -204,14 +204,15 @@ theorem extra_kept {K : Rights} {x : List UInt8} {r : Rec} {t u : State} (hk : r
   · exact h i (by unfold CEL; omega)
   · exact h i (by unfold CEL; omega)
   · rw [h]
+  · exact absurd (up 13 e) f13
   · exact h i (by unfold CEL; omega)
   · exact h i (by unfold BLK; omega) (by unfold CEL; omega)
   · obtain ⟨j, hj, e1, e2⟩ := f4 (up 9 e); exact h j hj e2 (w j hj) i (by rw [e1]; unfold PRC; omega) (by unfold MEM; omega)
-  · have := f3 (up 11 e); exact h i (by omega)
+  · obtain ⟨_, e8⟩ := f3 (up 11 e); exact (h e8).1 i (by omega)
 theorem right_last {m m' : Mem} {j : Nat} (hj : j < 4) (h : ∀ (i : Nat), Extra i → m' i = m i) (r : Right m j) : Right m' j := by
   have e7 : n8 m' (CEL + 56) = n8 m (CEL + 56) := n8_same fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)
   have e8 : real m' = real m := by unfold real; rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]
-  unfold Right; rw [e7, e8]; exact ⟨r.1, r.2.1, fun k hk => by rw [h _ (by unfold Extra TAB; omega)]; exact r.2.2 k hk⟩
+  unfold Right Gated; rw [e7, e8]; exact ⟨r.1, r.2.1, fun k hk => by rw [h _ (by unfold Extra TAB; omega)]; exact r.2.2.1 k hk, r.2.2.2.1, eg_last m m' h r.2.2.2.2⟩
 theorem records_alike {K : Rights} {d : Nat} {s s' : State} {x : List UInt8} (h9 : (g x 9).toNat = d) (h : Alike K d s s') (w0 : ∀ (j : Nat), j < 4 → Right s.mem j) (n : Nat) : ∀ (l : List Rec) (t t' : State), l.length = n → (∀ r ∈ l, (r.1.toNat < 256) ∧ (Fit K x r)) → Both (l.flatMap enc) s s' t t' → (Alike K d t t') ∧ (∀ (j : Nat), j < 4 → Right t.mem j) := by
   induction n with
   | zero =>
@@ -230,7 +231,7 @@ theorem records_alike {K : Rights} {d : Nat} {s s' : State} {x : List UInt8} (h9
       obtain ⟨p1, p2, p3⟩ := fit.1 (q.imp (fun e => UInt64.toNat_inj.1 e) (fun e => UInt64.toNat_inj.1 e)); dsimp only at p1 p2 p3
       rw [p1, h9, p2]; have : b.toNat % 4294967296 + 4294967296 * ((b >>> 32).toNat % 4294967296) = b.toNat := by
         rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := b.toNat_lt; omega
-      rw [this]; exact a3 _ p3) (fun e => by obtain ⟨j, hj, _, p⟩ := fit.2.2.2.2 (UInt64.toNat_inj.1 e); exact ⟨j, hj, p, wt j hj⟩)
+      rw [this]; exact a3 _ p3) (fun e => by obtain ⟨j, hj, _, p⟩ := fit.2.2.2.2.1 (UInt64.toNat_inj.1 e); exact ⟨j, hj, p, wt j hj⟩)
     exact ⟨⟨z1, z2, fun q hq => z3 _ _ (a3 q hq)⟩, fun j hj => right_last hj (extra_kept hk1 fit wt ob) (wt j hj)⟩
 /-- the two machines go on together, round after round, as long as the command runs -/
 inductive Together (s s' : State) : State → State → Prop where

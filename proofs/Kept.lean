@@ -4,7 +4,7 @@ import Rounds
 namespace Sys
 open Sandbox (Space Rights)
 /-- the `n` bytes from `a` on have nothing of the tables, nor of the cells 1, 7, 8, 9, 14 and 23 -/
-def Clear (a n : Nat) : Prop := (a + n ≤ 0x1330400 ∨ 0x1330510 ≤ a) ∧ (a + n ≤ 0x1330C00 ∨ 0x1330D10 ≤ a) ∧ (a + n ≤ 0x1331400 ∨ 0x1331510 ≤ a) ∧ (a + n ≤ 0x1331C00 ∨ 0x1331D10 ≤ a) ∧ (a + n ≤ 0x1338110 ∨ 0x1338220 ≤ a) ∧ (a + n ≤ 0x1200008 ∨ 0x1200010 ≤ a) ∧ (a + n ≤ 0x1200048 ∨ 0x1200050 ≤ a) ∧ (a + n ≤ 0x1200070 ∨ 0x1200078 ≤ a) ∧ (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a)
+def Clear (a n : Nat) : Prop := (a + n ≤ 0x1330400 ∨ 0x1330510 ≤ a) ∧ (a + n ≤ 0x1330C00 ∨ 0x1330D10 ≤ a) ∧ (a + n ≤ 0x1331400 ∨ 0x1331510 ≤ a) ∧ (a + n ≤ 0x1331C00 ∨ 0x1331D10 ≤ a) ∧ (a + n ≤ 0x1338110 ∨ 0x1338220 ≤ a) ∧ (a + n ≤ 0x1200008 ∨ 0x1200010 ≤ a) ∧ (a + n ≤ 0x1200048 ∨ 0x1200050 ≤ a) ∧ (a + n ≤ 0x1200070 ∨ 0x1200078 ≤ a) ∧ (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
 /-- the places of the tables and of these cells -/
 def Kept (i : Nat) : Prop := (0x1330400 ≤ i ∧ i < 0x1330510) ∨ (0x1330C00 ≤ i ∧ i < 0x1330D10) ∨ (0x1331400 ≤ i ∧ i < 0x1331510) ∨ (0x1331C00 ≤ i ∧ i < 0x1331D10) ∨ (0x1338110 ≤ i ∧ i < 0x1338220) ∨ (0x1200008 ≤ i ∧ i < 0x1200010) ∨ (0x1200048 ≤ i ∧ i < 0x1200050) ∨ (0x1200070 ≤ i ∧ i < 0x1200078) ∨ Extra i
 theorem clear_kept {a n : Nat} (h : Clear a n) : ∀ i, Kept i → (i < a ∨ a + n ≤ i) := by intro i k; unfold Kept Extra at k; unfold Clear at h; omega
@@ -35,8 +35,8 @@ theorem cp_a {a b n : UInt64} (h : After o s (I E L D d P)) (c : Clear (b.toNat 
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
 theorem pk_a {a v : UInt64} (h : After o s (I E L D d P)) (c : Clear (a.toNat % 4294967296) 8) (q : Still P (a.toNat % 4294967296) 8) : After (pk x a v o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
-theorem zer_a {a n : UInt64} (h : After o s (I E L D d P)) (c : Clear (a.toNat % 4294967296) (n.toNat % 4294967296)) (q : Still P (a.toNat % 4294967296) (n.toNat % 4294967296)) : After (zer x a n o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, _⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
+theorem zer_a {a n : UInt64} (h : After o s (I E L D d P)) (c : Clear (a.toNat % 4294967296) (n.toNat % 4294967296)) (q : Still P (a.toNat % 4294967296) (n.toNat % 4294967296)) (e8 : n.toNat % 4294967296 % 8 = 0 := by decide) : After (zer x a n o) s (I E L D d P) := by
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g⟩ := g; obtain ⟨g3, _⟩ := g (by omega); exact ⟨inv_of i g1 fun i k => g3 i (clear_kept c i k), q _ _ g3 p⟩
 theorem halt_a {R : State → Prop} (h : After o s Q) : After (halt x o) s R := after_rcd h fun t u _ g => by simp [Obey] at g
 theorem r4_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) : After (rcd x 4 a b c o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, _⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold BLK; omega), q _ _ g3 p⟩
@@ -46,20 +46,30 @@ theorem r12_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P (CEL +
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold CEL; omega), q _ _ g3 p⟩
 theorem r8_a {a b c : UInt64} (h : After o s Q) : After (rcd x 8 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r10_a {a b c : UInt64} (h : After o s Q) : After (rcd x 10 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
-theorem r13_a {a b c : UInt64} (h : After o s Q) : After (rcd x 13 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
+/-- a copy into BOSS -/
+theorem r13_a {a b c : UInt64} (h : After o s (I E L D d P)) (l : 0x8000 ≤ b.toNat % 4294967296 ∧ b.toNat % 4294967296 + c.toNat % 4294967296 ≤ 0xA000) (he : ∀ (m m' : Mem), (∀ (i : Nat), (i < BOS + b.toNat % 4294967296 ∨ BOS + b.toNat % 4294967296 + c.toNat % 4294967296 ≤ i) → m' i = m i) → E m → E m')
+    {R : Mem → Prop} (q : ∀ (m m' : Mem), (∀ (i : Nat), (i < BOS + b.toNat % 4294967296 ∨ BOS + b.toNat % 4294967296 + c.toNat % 4294967296 ≤ i) → m' i = m i) → (∀ (i : Nat), i < c.toNat % 4294967296 → m' (BOS + b.toNat % 4294967296 + i) = m (a.toNat % 4294967296 + i)) → P m → R m') : After (rcd x 13 a b c o) s (I E L D d R) := by
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp only [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ : u.disk = t.disk ∧ u.next = t.next ∧ Only t u (BOS + b.toNat % 4294967296) (c.toNat % 4294967296) ∧ (∀ (i : Nat), i < c.toNat % 4294967296 → u.mem (BOS + b.toNat % 4294967296 + i) = t.mem (a.toNat % 4294967296 + i)) := by simpa using g
+  have low : ∀ i, i < 0x20000000 → u.mem i = t.mem i := fun i hi => g3 i (Or.inl (by unfold BOS; omega))
+  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, he _ _ g3 i.more, i.last, by rw [g1]; exact i.disk⟩, q _ _ g3 g4 p⟩
+  · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => low i (by unfold LIM at h2; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
+  · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => low i (by unfold ROW PRC at h2; omega)) f; exact ⟨g, by rw [e]; exact w⟩
+  · rw [n8_same (m := t.mem) fun i h1 h2 => low i (by unfold CEL at h2; omega)]; exact i.who
+  · rw [n8_same (m := t.mem) fun i h1 h2 => low i (by unfold CEL at h2; omega)]; exact i.long
+  · rw [n8_same (m := t.mem) fun i h1 h2 => low i (by unfold CEL at h2; omega)]; exact i.ours
 theorem r16_a {a b c : UInt64} (h : After o s Q) : After (rcd x 16 a b c o) s Q := after_rcd h fun t u i g => by simp [Obey] at g; rw [g]; exact i
 theorem r14_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P (CEL + 24) 8) : After (rcd x 14 a b c o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g; exact ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold CEL; omega), q _ _ g3 p⟩
 /-- a block for a process; the disk may say that it did not work -/
 theorem r15_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) (q' : Still P (CEL + 24) 8) : After (rcd x 15 a b c o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, _⟩ := g
   refine ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; unfold BLK; omega) (by unfold Kept Extra at k; unfold CEL; omega), q' (fun j => if j < BLK ∨ BLK + 512 ≤ j then t.mem j else u.mem j) _ (fun j hj => ?_) (q t.mem _ (fun j hj => by rw [if_pos hj]) p)⟩
   split
   · rename_i r; exact g3 j r (by omega)
   · rfl
 /-- a program runs: its output, and cell 1 -/
 theorem run_a {k n : UInt64} (hk : k.toNat % 4294967296 ≠ 0) (h : After o s (I E L D d P)) (q : Still P 0x200000 0x1000010) : After (run x k n o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, g3, _⟩, g4⟩ := g
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, _, g3, _⟩, g4⟩ := g
   have z : ∀ i, (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → u.mem i = t.mem i := g4
   refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => z j (by unfold Extra at k; omega) (by unfold Extra at k; unfold CEL; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, q _ _ (fun j hj => z j (by omega) (by unfold CEL; omega)) p⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => z i (by unfold LIM at h1; omega) (by unfold LIM at h1; unfold CEL; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
@@ -125,9 +135,9 @@ theorem few_zero {m : Mem} {a : Nat} (h : ∀ i, a ≤ i → i < a + 272 → m i
 /-- zeros may also go over cell 14 and over whole tables of rights: a process 0, and no rights at all -/
 theorem zer_z {S : Nat → Prop} {a n : UInt64} {A N : Nat} (ha : a.toNat % 4294967296 = A) (hn : n.toNat % 4294967296 = N) (h : After o s (I E L D d (Zero S)))
     (c : ∀ i, (0x1338110 ≤ i ∧ i < 0x1338220) ∨ (0x1200008 ≤ i ∧ i < 0x1200010) ∨ (0x1200048 ≤ i ∧ i < 0x1200050) ∨ Extra i → (i < A ∨ A + N ≤ i))
-    (w : (A + N ≤ 0x1200070 ∨ 0x1200078 ≤ A) ∨ (A ≤ 0x1200070 ∧ 0x1200078 ≤ A + N)) (r : (A + N ≤ 0x1330400 ∨ 0x1331D10 ≤ A) ∨ (A ≤ 0x1330400 ∧ 0x1331D10 ≤ A + N)) :
+    (w : (A + N ≤ 0x1200070 ∨ 0x1200078 ≤ A) ∨ (A ≤ 0x1200070 ∧ 0x1200078 ≤ A + N)) (r : (A + N ≤ 0x1330400 ∨ 0x1331D10 ≤ A) ∨ (A ≤ 0x1330400 ∧ 0x1331D10 ≤ A + N)) (e8 : N % 8 = 0 := by decide) :
     After (zer x a n o) s (I E L D d (Zero fun i => S i ∨ (A ≤ i ∧ i < A + N))) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; rw [ha, hn] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; rw [ha, hn] at g; simp [Obey] at g; obtain ⟨g1, g2, g⟩ := g; obtain ⟨g3, g4⟩ := g (by omega)
   have z : ∀ i, A ≤ i → i < A + N → u.mem i = 0 := fun i h1 h2 => by have := g4 (i - A) (by omega); rwa [show A + (i - A) = i by omega] at this
   refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (c j (Or.inr (Or.inr (Or.inr k))))) i.more, i.last, by rw [g1]; exact i.disk⟩, fun j hj => ?_⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (c i (by unfold LIM at h1 h2; omega))) i.limit.2; exact ⟨e.trans i.limit.1, f⟩

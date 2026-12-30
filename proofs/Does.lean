@@ -214,7 +214,7 @@ theorem zero_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 11) (d8 : nat4 r 8 
   · simp only [↓reduceIte, Nat.reduceEqDiff]; rw [UInt64.toNat_add, UInt64.toNat_add, a, n]; nums; simp; omega
   · have o' : ∀ i, (i < Code.W + nat4 r 0 ∨ Code.W + nat4 r 0 + nat4 r 8 ≤ i) → c'.mem i = c.mem i := fun i hi => o i (by omega)
     refine .now (.inr ⟨rfl, A.move fun i hi => o' i (by omega), fun i hi => (o' i (by nums at hi ⊢; omega)).trans (O i hi), fun d x => ?_⟩)
-    refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨k, rfl, rfl, fun i hi => ?_, fun i hi => ?_⟩)))))))))) <;> dsimp only
+    refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨k, rfl, rfl, fun _ => ⟨fun i hi => ?_, fun i hi => ?_⟩⟩))))))))))) <;> dsimp only
     · rw [← M]; exact o' _ (by omega)
     · exact z _ (by omega)
 /-! ## 1: a copy -/

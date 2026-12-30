@@ -12,7 +12,7 @@ inductive Stage (B T R : Nat) (D : Nat → Nat → List UInt8) (t : State) : Pro
   | begins : Good (fun _ => True) True NO D 0 t → n8 t.mem (CEL + 32) = 0 → n8 t.mem 0x1300010 = B → n8 t.mem 0x1300018 = T → Stage B T R D t
   | first (d : Nat) : Good (EQ B T R 0) True NO D d t → n8 t.mem (CEL + 32) = 15 → Stage B T R D t
   | tables (d i : Nat) : i ≤ 3 → Good (EQ B T R i) True NO D d t → n8 t.mem (CEL + 32) = 1 → Told B R i t.mem → Stage B T R D t
-  | gates (d : Nat) : Good (EQ B T R 4) True NO D d t → n8 t.mem (CEL + 32) = 2 → Stage B T R D t
+  | gates (d : Nat) : Good (EQ B T R 4) True NO D d t → n8 t.mem (CEL + 32) = 2 → GTold B t.mem → Stage B T R D t
   | search (d : Nat) : Good (ED D B T R d) True NO D d t → (n8 t.mem (CEL + 32) = 13 ∨ n8 t.mem (CEL + 32) = 16) → Stage B T R D t
   | mark (d : Nat) : Good (ED D B T R d) True NO D d t → n8 t.mem (CEL + 32) = 14 → (∀ (j : Nat), j < 512 → t.mem (BLK + j) = look (D (n8 t.mem (CEL + 88) % 4294967296) 0) j) → Stage B T R D t
   | limits (d : Nat) : Good (ED D B T R d) True NO D d t → n8 t.mem (CEL + 32) = 18 → d ≠ 4294967295 → (∀ (j : Nat), j < 512 → t.mem (BLK + j) = look (D (d % 4294967296) 1) j) → n8 t.mem (BLK + 528) = behind (D (d % 4294967296) 0) → Stage B T R D t
@@ -45,7 +45,7 @@ theorem kept_table {i : UInt64} (hi : i.toNat ≤ 3) (G : Good (EQ B T R i.toNat
   · by_cases e : j = i.toNat
     · subst e; have q := k.2 h1 n hn; exact ⟨q.1, (g4 n hn).trans q.2⟩
     · rw [g3 _ (by unfold TAB; omega)]; exact c j n (by omega) hn
-theorem made_stage {i : Nat} (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (hi : i ≤ 3) (G : Good (EQ B T R i) True NO D d s) (k : Told B R i s.mem) : After (made s.next []) s (Stage B T R D) := by
+theorem made_stage {i : Nat} (hB : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (hi : i ≤ 3) (G : Good (EQ B T R i) True NO D d s) (k : Told B R i s.mem) : After (made s.next []) s (Stage B T R D) := by
   have e : (g s.next 11).toNat = i := (cell G 11 (by decide)).trans k.1
   subst e; have c1 := cell G 1 (by decide)
   unfold made; dsimp only; split
@@ -59,7 +59,7 @@ theorem made_stage {i : Nat} (hR : R = T) (hr : R + 0x12000000 < 184467440737095
       exact after_mono (asked_all R B _ ((cell G 7 (by decide)).trans G.inv.more.1) ((cell G 8 (by decide)).trans G.inv.more.2.1) hR hr (by omega) w) fun t h => .tables d _ (by omega) h.1 h.2.1 h.2.2
     · rename_i l; have l' : ¬ (g s.next 11).toNat < (3 : UInt64).toNat := fun h => l (UInt64.lt_iff_toNat_lt.2 h); simp only [UInt64.reduceToNat] at l'
       rw [show (g s.next 11).toNat + 1 = 4 by omega] at w
-      exact after_mono (nxt_p (run_ (pk_ (pk_ (pk_ w)))) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .gates d h.1 h.2
+      exact after_mono (asked_gates B ((cell G 7 (by decide)).trans G.inv.more.1) hB w) fun t h => .gates d h.1 h.2.1 h.2.2
 /-! ## The search for our disk -/
 theorem pk_new {P : Mem → Prop} {a v : UInt64} (h : After o s (I E L D d P)) (c : Clear (a.toNat % 4294967296) 8) : After (pk x a v o) s (I E L D d (fun m => n8 m (a.toNat % 4294967296) = v.toNat)) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
@@ -71,6 +71,8 @@ theorem load_new {P : Mem → Prop} {a b c : UInt64} (e b' : Nat) (ha : a.toNat 
   rw [← i.disk e b' (Or.inr (no_may _)), ← hb]; have := g4 j hj; unfold look; rw [List.getD_eq_getElem?_getD]; exact this
 theorem weak_more {E' : Mem → Prop} {P : Mem → Prop} (h : After o s (I E L D d P)) (w : ∀ m, E m → E' m) (l : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → E' m → E' m') : After o s (I E' L D d P) :=
   fun t ht => ⟨inv_new (h t ht).1 rfl (fun _ _ _ => rfl) (w _ (h t ht).1.more) l, (h t ht).2⟩
+theorem weak_both {E' : Mem → Prop} {P : Mem → Prop} (h : After o s (I E L D d P)) (w : ∀ m, E m → P m → E' m) (l : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → E' m → E' m') : After o s (I E' L D d Any) :=
+  fun t ht => ⟨inv_new (h t ht).1 rfl (fun _ _ _ => rfl) (w _ (h t ht).1.more (h t ht).2) l, trivial⟩
 /-- another disk, while nobody has a right -/
 theorem cell9 {P : Mem → Prop} {v : UInt64} (h : After o s (I E NO D d P)) : After (ce x 9 v o) s (I E NO D v.toNat Any) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
@@ -79,11 +81,30 @@ theorem cell9 {P : Mem → Prop} {v : UInt64} (h : After o s (I E NO D d P)) : A
   · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold ROW PRC at h1; omega)) f; exact ⟨g, by rw [e]; exact w⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact i.who
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact i.long
-theorem gates_stage (G : Good (EQ B T R 4) True NO D d s) : After (gates x []) s (Stage B T R D) := by
-  have a : After [] s (I (EQ B T R 4) NO D d Any) := after_nil ⟨G.inv, trivial⟩
+theorem gates_stage (G : Good (EQ B T R 4) True NO D d s) (k : GTold B s.mem) : After (gates s.next []) s (Stage B T R D) := by
   unfold gates; split
-  · exact halt_a a
-  · exact after_mono (nxt_p (ce_ (weak_more (E' := ED D B T R (0xFFFFFFFF : UInt64).toNat) (cell9 (r13_a (r13_a (r13_a a)))) (fun _ h => ⟨h, Or.inl rfl⟩) ed_last)) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .search _ h.1 (Or.inr h.2)
+  · exact halt_a (after_nil (Q := fun _ => True) trivial)
+  · rename_i q; simp only [bne_iff_ne, ne_eq, Decidable.not_not] at q
+    have c1 := cell G 1 (by decide); rw [q] at c1; have k := k c1.symm
+    let out := Gat.m (ways B).write
+    have a : After [] s (I (EQ B T R 4) NO D d (fun m => ∀ (k : Nat), k < 4256 → m (0x200000 + k) = out.getD k 0)) := after_nil ⟨G.inv, k⟩
+    have low : ∀ (b n : Nat), ∀ (m m' : Mem), (∀ (i : Nat), (i < BOS + b ∨ BOS + b + n ≤ i) → m' i = m i) → EQ B T R 4 m → EQ B T R 4 m' := fun b n m m' h ⟨a, b, c⟩ => by
+      refine ⟨?_, ?_, fun j k hj hk => ?_⟩
+      · rw [n8_same (m := m) fun i h1 h2 => h i (Or.inl (by unfold CEL at h2; unfold BOS; omega))]; exact a
+      · rw [n8_same (m := m) fun i h1 h2 => h i (Or.inl (by unfold CEL at h2; unfold BOS; omega))]; exact b
+      · rw [h _ (Or.inl (by unfold TAB BOS; omega))]; exact c j k hj hk
+    have a1 := r13_a (x := s.next) (a := oUT s.next) (b := 0x8000) (c := 56) (R := fun m => (∀ (k : Nat), k < 4256 → m (0x200000 + k) = out.getD k 0) ∧ (∀ (k : Nat), k < 56 → m (BOS + 0x8000 + k) = out.getD k 0)) a (by decide) (low _ _)
+      fun m m' h c p => ⟨fun k hk => (h _ (Or.inl (by unfold BOS; omega))).trans (p k hk), fun k hk => (c k hk).trans (p k (by omega))⟩
+    have a2 := r13_a (x := s.next) (a := oUT s.next + 56) (b := 0x8100) (c := 104) (R := fun m => ((∀ (k : Nat), k < 4256 → m (0x200000 + k) = out.getD k 0) ∧ (∀ (k : Nat), k < 56 → m (BOS + 0x8000 + k) = out.getD k 0)) ∧ (∀ (k : Nat), k < 104 → m (BOS + 0x8100 + k) = out.getD (56 + k) 0)) a1 (by decide) (low _ _)
+      fun m m' h c ⟨p, p1⟩ => ⟨⟨fun k hk => (h _ (Or.inl (by unfold BOS; omega))).trans (p k hk), fun k hk => (h _ (Or.inl (by simp only [UInt64.reduceToNat]; omega))).trans (p1 k hk)⟩, fun k hk => (c k hk).trans (by have := p (56 + k) (by omega); rw [← Nat.add_assoc] at this; exact this)⟩
+    have a3 := r13_a (x := s.next) (a := oUT s.next + 160) (b := 0x9000) (c := 4096) (R := EG B) a2 (by decide) (low _ _)
+      fun m m' h c ⟨⟨p, p1⟩, p2⟩ => by
+        unfold EG ways; refine ⟨fun k hk => ?_, fun k hk => ?_, fun k hk => ?_⟩ <;> dsimp only
+        · rw [show B + 0x8000 + k - B = 0x8000 + k by omega, ← Nat.add_assoc]; exact (h _ (Or.inl (by simp only [UInt64.reduceToNat]; omega))).trans (p1 k hk)
+        · rw [show B + 0x8100 + k - B = 0x8100 + k by omega, ← Nat.add_assoc]; exact (h _ (Or.inl (by simp only [UInt64.reduceToNat]; omega))).trans (p2 k hk)
+        · rw [show B + 0x9000 + k - B = 0x9000 + k by omega, ← Nat.add_assoc]; exact (c k hk).trans (by have := p (160 + k) (by omega); rw [← Nat.add_assoc] at this; exact this)
+    have a4 := weak_both (E' := fun m => (EQ B T R 4 m) ∧ (EG B m)) a3 (fun _ h k => ⟨h, k⟩) (fun m m' h k => ⟨eq_last (by omega) m m' h k.1, eg_last m m' h k.2⟩)
+    exact after_mono (nxt_p (ce_ (weak_more (E' := ED D B T R (0xFFFFFFFF : UInt64).toNat) (cell9 a4) (fun _ h => ⟨h.1, h.2, Or.inl rfl⟩) ed_last)) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .search _ h.1 (Or.inr h.2)
 theorem disk_stage {i : UInt64} (G : Good (ED D B T R d) True NO D d s) : After (disk s.next i []) s (Stage B T R D) := by
   have a : After [] s (I (ED D B T R d) NO D d Any) := after_nil ⟨G.inv, trivial⟩
   have h9 : (g s.next 9).toNat = d := (cell G 9 (by decide)).trans G.inv.ours
@@ -93,7 +114,7 @@ theorem disk_stage {i : UInt64} (G : Good (ED D B T R d) True NO D d s) : After 
   split
   · exact halt_a a
   · rename_i q; have q' : d ≠ 4294967295 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 (h9.trans e))
-    have b := (G.inv.more.2.resolve_left q').1; have k := pk_new (x := s.next) (a := bLK s.next + 528) (v := g s.next 23) (pk_ (pk_ a) : After (pk s.next (bLK s.next + 520) (g s.next 10 + 1) (pk s.next (bLK s.next + 512) 0 [])) s (I (ED D B T R d) NO D d Any)) (by num_)
+    have b := (G.inv.more.2.2.resolve_left q').1; have k := pk_new (x := s.next) (a := bLK s.next + 528) (v := g s.next 23) (pk_ (pk_ a) : After (pk s.next (bLK s.next + 520) (g s.next 10 + 1) (pk s.next (bLK s.next + 512) 0 [])) s (I (ED D B T R d) NO D d Any)) (by num_)
     rw [show (bLK s.next + 528).toNat % 4294967296 = BLK + 528 from rfl, h23.trans b] at k
     have st : ∀ a n, (a + n ≤ BLK + 528 ∨ BLK + 536 ≤ a) → Still (fun m => n8 m (BLK + 528) = behind (D (d % 4294967296) 0)) a n := fun a n c m m' h p => by dsimp only at p ⊢; rw [n8_same (m := m) fun j h1 h2 => h j (by omega)]; exact p
     have k2 := load_new (x := s.next) (a := g s.next 9) (b := 1) (c := (1 : UInt64) >>> 32) (d % 4294967296) 1 (by rw [h9]) rfl (pk_a (x := s.next) (a := bLK s.next + 536) (v := g s.next 10 + 1 - g s.next 23) k (by num_) (st _ _ (Or.inr (show BLK + 536 ≤ BLK + 536 by omega)))) (st _ _ (Or.inl (by omega)))
@@ -145,14 +166,15 @@ theorem mark_stage (G : Good (ED D B T R d) True NO D d s) (hf : n8 s.mem (CEL +
       have sum : (l4 s.next 966 + l4 s.next 970).toNat = behind b := by
         have l1 := p32_lt b 454; have l2 := p32_lt b 458; rw [UInt64.toNat_add, p 966 454 (by omega) rfl, p 970 458 (by omega) rfl]; unfold behind; omega
       generalize l4 s.next 966 + l4 s.next 970 = v at sum ⊢
-      have k : After (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) (ce s.next 25 (g s.next 24) [])))) s (I (EQ B T R 4) NO D (g s.next 11).toNat Any) := ce_ (cell9 (ce_ (ce_ (weak_more a (fun _ h => h.1) (eq_last (by omega))))))
+      have k : After (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) (ce s.next 25 (g s.next 24) [])))) s (I (fun m => (EQ B T R 4 m) ∧ (EG B m)) NO D (g s.next 11).toNat Any) := ce_ (cell9 (ce_ (ce_ (weak_more a (fun _ h => ⟨h.1, h.2.1⟩) (fun m m' h k => ⟨eq_last (by omega) m m' h k.1, eg_last m m' h k.2⟩)))))
       have k2 : After (ce s.next 23 v (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) (ce s.next 25 (g s.next 24) []))))) s (I (ED D B T R (g s.next 11).toNat) NO D (g s.next 11).toNat Any) := by
         refine after_rcd k fun t u ⟨i, _⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
-        refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, Or.inr ?_⟩ ed_last, trivial⟩
-        · obtain ⟨a, b, c⟩ := i.more; refine ⟨?_, ?_, fun j k hj hk => ?_⟩
+        refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, ?_, Or.inr ?_⟩ ed_last, trivial⟩
+        · obtain ⟨⟨a, b, c⟩, _⟩ := i.more; refine ⟨?_, ?_, fun j k hj hk => ?_⟩
           · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact a
           · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact b
           · rw [g3 _ (by unfold TAB; omega)]; exact c j k hj hk
+        · exact eg_same (fun i hi => g3 i (by omega)) i.more.2
         · rw [he]; exact ⟨(n8_poke (fun j hj => (g4 j hj).trans (value v j hj)) v.toNat_lt).trans sum, o⟩
       exact after_mono (nxt_p k2 (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .search _ h.1 (Or.inr h.2)
   · exact disk_stage G
@@ -176,7 +198,7 @@ theorem limits_stage (G : Good (ED D B T R d) True NO D d s) (hf : n8 s.mem (CEL
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.who
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.long
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.ours
-    refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => .runs d _ h (G.inv.more.2.resolve_left hd).2 t3 fun b hb => ?_
+    refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => .runs d _ h (G.inv.more.2.2.resolve_left hd).2 t3 fun b hb => ?_
     replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672)).write b := by rw [t1]; exact hb
     have w := (part_iff 9 s.next 1040 1 672 (l8 s.next 536) (by decide) (by omega)).1 e3
     obtain ⟨z, hz, z1, z2⟩ := Sandbox.may_part _ _ _ w hb
@@ -270,30 +292,33 @@ theorem m_13 {x : List UInt8} (h : (g x 4).toNat = ((13 : UInt64)).toNat) : m x 
 theorem m_14 {x : List UInt8} (h : (g x 4).toNat = ((14 : UInt64)).toNat) : m x = mark x [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((14 : UInt64) == 8) = true by decide), if_neg (show ¬ ((14 : UInt64) == 11) = true by decide), if_neg (show ¬ ((14 : UInt64) == 12) = true by decide), if_neg (show ¬ ((14 : UInt64) == 10) = true by decide), if_neg (show ¬ ((14 : UInt64) == 3) = true by decide), if_neg (show ¬ ((14 : UInt64) == 4) = true by decide), if_neg (show ¬ ((14 : UInt64) == 6) = true by decide), if_neg (show ¬ ((14 : UInt64) == 5) = true by decide), if_neg (show ¬ ((14 : UInt64) == 7) = true by decide), if_neg (show ¬ ((14 : UInt64) == 9) = true by decide), if_neg (show ¬ ((14 : UInt64) == 0) = true by decide), if_neg (show ¬ ((14 : UInt64) == 15) = true by decide), if_neg (show ¬ ((14 : UInt64) == 1) = true by decide), if_neg (show ¬ ((14 : UInt64) == 2) = true by decide), if_neg (show ¬ ((14 : UInt64) == 13) = true by decide), if_pos (show ((14 : UInt64) == 14) = true by decide)]
 theorem m_16 {x : List UInt8} (h : (g x 4).toNat = ((16 : UInt64)).toNat) : m x = disk x (g x 11) [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((16 : UInt64) == 8) = true by decide), if_neg (show ¬ ((16 : UInt64) == 11) = true by decide), if_neg (show ¬ ((16 : UInt64) == 12) = true by decide), if_neg (show ¬ ((16 : UInt64) == 10) = true by decide), if_neg (show ¬ ((16 : UInt64) == 3) = true by decide), if_neg (show ¬ ((16 : UInt64) == 4) = true by decide), if_neg (show ¬ ((16 : UInt64) == 6) = true by decide), if_neg (show ¬ ((16 : UInt64) == 5) = true by decide), if_neg (show ¬ ((16 : UInt64) == 7) = true by decide), if_neg (show ¬ ((16 : UInt64) == 9) = true by decide), if_neg (show ¬ ((16 : UInt64) == 0) = true by decide), if_neg (show ¬ ((16 : UInt64) == 15) = true by decide), if_neg (show ¬ ((16 : UInt64) == 1) = true by decide), if_neg (show ¬ ((16 : UInt64) == 2) = true by decide), if_neg (show ¬ ((16 : UInt64) == 13) = true by decide), if_neg (show ¬ ((16 : UInt64) == 14) = true by decide), if_pos (show ((16 : UInt64) == 16) = true by decide)]
 theorem m_18 {x : List UInt8} (h : (g x 4).toNat = ((18 : UInt64)).toNat) : m x = limits x [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((18 : UInt64) == 8) = true by decide), if_neg (show ¬ ((18 : UInt64) == 11) = true by decide), if_neg (show ¬ ((18 : UInt64) == 12) = true by decide), if_neg (show ¬ ((18 : UInt64) == 10) = true by decide), if_neg (show ¬ ((18 : UInt64) == 3) = true by decide), if_neg (show ¬ ((18 : UInt64) == 4) = true by decide), if_neg (show ¬ ((18 : UInt64) == 6) = true by decide), if_neg (show ¬ ((18 : UInt64) == 5) = true by decide), if_neg (show ¬ ((18 : UInt64) == 7) = true by decide), if_neg (show ¬ ((18 : UInt64) == 9) = true by decide), if_neg (show ¬ ((18 : UInt64) == 0) = true by decide), if_neg (show ¬ ((18 : UInt64) == 15) = true by decide), if_neg (show ¬ ((18 : UInt64) == 1) = true by decide), if_neg (show ¬ ((18 : UInt64) == 2) = true by decide), if_neg (show ¬ ((18 : UInt64) == 13) = true by decide), if_neg (show ¬ ((18 : UInt64) == 14) = true by decide), if_neg (show ¬ ((18 : UInt64) == 16) = true by decide), if_pos (show ((18 : UInt64) == 18) = true by decide)]
+/-- what is known from the start on is what record 9 needs -/
+theorem right_of {B T R d : Nat} {D : Nat → Nat → List UInt8} (hB' : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) : ∀ (m : Mem), ED D B T R d m → ∀ (j : Nat), j < 4 → Right m j := fun m ⟨⟨a, b, c⟩, k, _⟩ j hj => by
+  unfold Right real Gated; rw [a, b, ← hR]; exact ⟨hr, (c j 0 hj (by omega)).1, fun k hk => (c j k hj hk).2, hB', k⟩
 /-- **every round leads from a stage to a stage** -/
-theorem onward (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (h : Stage B T R D s) : After (m s.next) s (Stage B T R D) := by
+theorem onward (hB' : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (h : Stage B T R D s) : After (m s.next) s (Stage B T R D) := by
   have c4 : ∀ {E Z L d}, Good E Z L D d s → (g s.next 4).toNat = n8 s.mem (CEL + 32) := fun G => cell G 4 (by decide)
   cases h with
   | begins G f hB hT => rw [m_0 ((c4 G).trans f)]; exact zero_stage G hB hT
   | first d G f =>
     rw [m_15 ((c4 G).trans f)]; exact after_mono (asked_all R B 0 ((cell G 7 (by decide)).trans G.inv.more.1) ((cell G 8 (by decide)).trans G.inv.more.2.1) hR hr (by decide) (after_nil ⟨G.inv, trivial⟩)) fun t h => .tables d 0 (by omega) h.1 h.2.1 h.2.2
-  | tables d i hi G f k => rw [m_1 ((c4 G).trans f)]; exact made_stage hR hr hi G k
-  | gates d G f => rw [m_2 ((c4 G).trans f)]; exact gates_stage G
+  | tables d i hi G f k => rw [m_1 ((c4 G).trans f)]; exact made_stage hB' hR hr hi G k
+  | gates d G f k => rw [m_2 ((c4 G).trans f)]; exact gates_stage G k
   | search d G f =>
     rcases f with f | f
     · rw [m_13 ((c4 G).trans f)]; exact dev_stage G
     · rw [m_16 ((c4 G).trans f)]; exact disk_stage G
   | mark d G f hb => rw [m_14 ((c4 G).trans f)]; exact mark_stage G f hb
   | limits d G f hd hb h5 => rw [m_18 ((c4 G).trans f)]; exact limits_stage G f hd hb h5
-  | runs d L G o l b => exact after_mono (run_stage (fun m ⟨⟨a, b, c⟩, _⟩ j hj => by unfold Right real; rw [a, b, ← hR]; exact ⟨hr, (c j 0 hj (by omega)).1, fun k hk => (c j k hj hk).2⟩) G) fun t h => .runs d L h o l b
+  | runs d L G o l b => exact after_mono (run_stage (right_of hB' hR hr) G) fun t h => .runs d L h o l b
 end
 inductive Rounds : State → State → Prop where
   | none (s) : Rounds s s
   | more {s t u} : Rounds s t → Round t u → Rounds s u
 /-- the real address of the memory of `sys`, as the base gives it -/
 def Real (s : State) : Nat := n8 s.mem 0x1300018
-/-- how the base starts `sys`: the cells and the tables of rights are zero, and so is the input; the memory does not go over the end of the addresses -/
-def Start (s : State) : Prop := (∀ (i : Nat), (0x1200000 ≤ i ∧ i < 0x1200200) ∨ ((Kept i) ∧ (¬ Extra i)) → s.mem i = 0) ∧ (∀ (i : Nat), look s.next i = 0) ∧ (Real s + 0x12000000 < 18446744073709551616)
+/-- how the base starts `sys`: the cells and the tables of rights are zero, and so is the input; neither the memory nor BOSS goes over the end of the addresses -/
+def Start (s : State) : Prop := (∀ (i : Nat), (0x1200000 ≤ i ∧ i < 0x1200200) ∨ ((Kept i) ∧ (¬ Extra i)) → s.mem i = 0) ∧ (∀ (i : Nat), look s.next i = 0) ∧ (Real s + 0x12000000 < 18446744073709551616) ∧ (n8 s.mem 0x1300010 + 0x200000 < 18446744073709551616)
 theorem start_good {s : State} (h : Start s) : Good (fun _ => True) True NO s.disk 0 s := by
   obtain ⟨z, n, _⟩ := h
   have k : ∀ a, (∀ i, a ≤ i → i < a + 8 → s.mem i = 0) → n8 s.mem a = 0 := by
@@ -310,7 +335,7 @@ theorem always {s t : State} (h : Rounds s t) (b : Start s) : Stage (n8 s.mem 0x
   | none =>
     refine .begins (start_good b) ?_ rfl rfl; have G := start_good b; have := b.1; unfold n8
     rw [this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega))]; rfl
-  | more _ r ih => exact onward rfl b.2.2 ih _ r
+  | more _ r ih => exact onward b.2.2.2 rfl b.2.2.1 ih _ r
 /-- what may be written on a disk, as its own blocks 0 and 1 say: it is one of ours, the table of limits allows the block, and the block lies behind partition 1 -/
 def Allowed (b0 b1 : List UInt8) (c : Nat) : Prop := (Ours b0) ∧ (Sandbox.may (table (look b1) 16).write c) ∧ (behind b0 ≤ c)
 /-- **From the start on, after any number of rounds, whatever the programs, the keys and the processes do: block `c` of disk `e` is as it was at the start, or the disk itself allows to write it.** -/

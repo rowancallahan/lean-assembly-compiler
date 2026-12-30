@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Guarded
 import BoxTables
+import BoxGates
 /-! # Round after round: the tables of rights stay as they must be, and no block outside of the limits is written
 `Obey` says what one record does to the memory and to the disks. **It is an assumption**: about base.lean, ring.S, the firmware, the compiled programs, and about the processor (kind 9: a process whose page tables are the right ones changes its own memory and its context, nothing else; code/Ring3.lean has this from nano's `box_safe`). It says as little as possible: what a program or a process gives can be anything, only `boxtables` (program 4) gives what nano's theorem is about.
 What follows from it for the disks: `never` and `limits_hold` (Onward.lean). -/
 namespace Sys
 open Sandbox (Space Rights)
 abbrev Mem := Nat → UInt8
-/-- the memory of `sys` and of the processes (from W on in base.lean); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
+/-- the memory of `sys` and of the processes (from W on in base.lean), and from `BOS` on (behind it) the segments, the task state and the gates in BOSS, bytes 0x8000 to 0x9FFF there: without the marks that the processor puts there itself: "busy" at the task state (byte 0x802D, bit 1) and "accessed" at the four segments (bytes 0x800D, 0x8015, 0x801D, 0x8025, bit 0); that these marks give no right is assumed (Intel SDM 3A, 3.4.5.1, 9.2.2); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
 structure State where
   mem : Mem
   disk : Nat → Nat → List UInt8
@@ -15,6 +16,7 @@ structure State where
 def slice (m : Mem) (a n : Nat) : List UInt8 := (List.range n).map fun i => m (a + i)
 def CEL : Nat := 0x1200000
 def BLK : Nat := 0x1320000
+def BOS : Nat := 0x20000000
 def PRC (j : Nat) : Nat := 0x1330000 + 2048 * j
 def TAB (j : Nat) : Nat := 0x1340000 + 16384 * j
 def MEM (j : Nat) : Nat := 0x2000000 + 0x4000000 * j
@@ -29,22 +31,29 @@ def pl (R B j : Nat) : Box.Places := ⟨R + TAB j, B, R + MEM j, R + MEM j + 0x2
 theorem tb_eq (R B j : Nat) : tb R B j = Box.m (pl R B j).write := by unfold tb; rfl
 /-- the real address of the memory of `sys`, from cell 8 -/
 def real (m : Mem) : Nat := n8 m (CEL + 64)
-/-- `boxtables` said yes to the places of process j, and its page tables lie where they must, for the memory that the cells 7 and 8 name -/
-def Right (m : Mem) (j : Nat) : Prop := (real m + 0x12000000 < 18446744073709551616) ∧ ((tb (real m) (n8 m (CEL + 56)) j).length = 16384) ∧ (∀ (k : Nat), k < 16384 → m (TAB j + k) = (tb (real m) (n8 m (CEL + 56)) j).getD k 0)
-/-- what record a b c of kind k may do; kinds that are not here stop the machine -/
+/-- where the parts of BOSS lie, if it begins at `B` -/
+def ways (B : Nat) : Gat.Ways := ⟨B + 0x8000, B + 0x9000, B + 0x8100, B + 0x21000, B + 0x4000⟩
+/-- what `boxgates` has written lies there -/
+def EG (B : Nat) (m : Mem) : Prop := Gat.Loaded (ways B) (fun a => m (BOS + (a - B)))
+def Gated (m : Mem) : Prop := (n8 m (CEL + 56) + 0x200000 < 18446744073709551616) ∧ (EG (n8 m (CEL + 56)) m)
+/-- `boxtables` said yes to the places of process j, and its page tables lie where they must, for the memory that the cells 7 and 8 name; and the gates are there -/
+def Right (m : Mem) (j : Nat) : Prop := (real m + 0x12000000 < 18446744073709551616) ∧ ((tb (real m) (n8 m (CEL + 56)) j).length = 16384) ∧ (∀ (k : Nat), k < 16384 → m (TAB j + k) = (tb (real m) (n8 m (CEL + 56)) j).getD k 0) ∧ (Gated m)
+/-- what record a b c of kind k may do; kinds that are not here stop the machine. 11 writes 8 bytes at a time, so for another length nothing is said. 4 and 15 on a disk in the old IDE mode: the firmware's driver may report no error for a read that failed (SANDBOX.md), and then the bytes are not those of the disk: such disks are left out here -/
 def Obey (k a b c : Nat) (s t : State) : Prop :=
   (k = 1 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t b c ∧ (∀ (i : Nat), i < c → t.mem (b + i) = s.mem (a + i))) ∨
   (k = 2 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t a 8 ∧ (∀ (i : Nat), i < 8 → t.mem (a + i) = ((b + 4294967296 * c) / 256 ^ i).toUInt8)) ∨
   (k = 3 ∧ a = 0 ∧ t.disk = s.disk ∧ t.mem = s.mem ∧ t.next = slice s.mem 0 b) ∨
-  (k = 3 ∧ a ≠ 0 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∃ (out : List UInt8), (out.length ≤ 16777216) ∧ (a = 4 → out = Box.m (slice s.mem 0 b)) ∧ (∀ (i : Nat), i < out.length → t.mem (0x200000 + i) = out.getD i 0) ∧ (∀ (i : Nat), i < 8 → t.mem (CEL + 8 + i) = (out.length / 256 ^ i).toUInt8) ∧ (∀ (i : Nat), out.length ≤ i → i < 0x1000000 → t.mem (0x200000 + i) = s.mem (0x200000 + i))) ∧ (∀ (i : Nat), (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → t.mem i = s.mem i)) ∨
+  (k = 3 ∧ a ≠ 0 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∃ (out : List UInt8), (out.length ≤ 16777216) ∧ (a = 4 → out = Box.m (slice s.mem 0 b)) ∧ (a = 5 → out = Gat.m (slice s.mem 0 b)) ∧ (∀ (i : Nat), i < out.length → t.mem (0x200000 + i) = out.getD i 0) ∧ (∀ (i : Nat), i < 8 → t.mem (CEL + 8 + i) = (out.length / 256 ^ i).toUInt8) ∧ (∀ (i : Nat), out.length ≤ i → i < 0x1000000 → t.mem (0x200000 + i) = s.mem (0x200000 + i))) ∧ (∀ (i : Nat), (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → t.mem i = s.mem i)) ∨
   (k = 4 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t BLK 512 ∧ (∀ (i : Nat), i < 512 → t.mem (BLK + i) = (s.disk a (b + 4294967296 * c)).getD i 0)) ∨
   ((k = 5 ∨ k = 12) ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (CEL + 16) 8) ∨
   (k = 6 ∧ Only s t (CEL + 24) 8 ∧ t.next = s.next ∧ (∀ (d e : Nat), (d ≠ a ∨ e ≠ b + 4294967296 * c) → t.disk d e = s.disk d e)) ∨
-  ((k = 8 ∨ k = 10 ∨ k = 13 ∨ k = 16) ∧ t = s) ∨
+  ((k = 8 ∨ k = 10 ∨ k = 16) ∧ t = s) ∨
+  (k = 13 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (BOS + b) c ∧ (∀ (i : Nat), i < c → t.mem (BOS + b + i) = s.mem (a + i))) ∨
   (k = 14 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t (CEL + 24) 8) ∨
-  (k = 15 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (i : Nat), (i < BLK ∨ BLK + 512 ≤ i) → (i < CEL + 24 ∨ CEL + 32 ≤ i) → t.mem i = s.mem i)) ∨
+  (k = 15 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (i : Nat), (i < BLK ∨ BLK + 512 ≤ i) → (i < CEL + 24 ∨ CEL + 32 ≤ i) → t.mem i = s.mem i) ∧
+    (((n8 t.mem (CEL + 24) = 0) ∧ (∀ (i : Nat), i < 512 → t.mem (BLK + i) = (s.disk a (b + 4294967296 * c)).getD i 0)) ∨ ((n8 t.mem (CEL + 24) = 2) ∧ (∀ (i : Nat), i < 512 → t.mem (BLK + i) = 0)))) ∨
   (k = 9 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (∀ (j : Nat), j < 4 → b = TAB j → Right s.mem j → ∀ (i : Nat), (i < a ∨ a + 1024 ≤ i) → (i < MEM j ∨ MEM j + 0x4000000 ≤ i) → t.mem i = s.mem i)) ∨
-  (k = 11 ∧ t.disk = s.disk ∧ t.next = s.next ∧ Only s t a c ∧ (∀ (i : Nat), i < c → t.mem (a + i) = 0))
+  (k = 11 ∧ t.disk = s.disk ∧ t.next = s.next ∧ (c % 8 = 0 → (Only s t a c) ∧ (∀ (i : Nat), i < c → t.mem (a + i) = 0)))
 /-- the records of an output, one after the other -/
 inductive Exec : List UInt8 → State → State → Prop where
   | nil (s) : Exec [] s s
@@ -61,8 +70,8 @@ def Few (m : Mem) (a : Nat) : Prop := (n8 m a ≤ 8) ∧ (n8 m (a + 8) ≤ 8)
 def LIM : Nat := 0x1338110
 def NEW : Nat := 0x1338000
 def ROW (j : Nat) : Nat := PRC j + 1024
-/-- the page tables, and the cells 7, 8 and 23 -/
-def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0)
+/-- the page tables, the cells 7, 8 and 23, and what lies in BOSS -/
+def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
 /-- `E`: what is known about these; `L`: the limits; `D`: the disks at the start; `d`: our disk -/
 structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where
   limit : (table s.mem LIM = L) ∧ (Few s.mem LIM)

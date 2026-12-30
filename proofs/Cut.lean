@@ -15,7 +15,7 @@ theorem first_records {l : List Rec} {o o' : List UInt8} (h : l.flatMap enc = o 
   exact (List.append_inj (h.symm.trans e) (by rw [records_length, List.length_take]; omega)).1
 /-- one record: a block that is not the one of an order to write stays -/
 theorem other_blocks {k a b c : Nat} {t u : State} (g : Obey k a b c t u) (e q : Nat) (h : k = 6 → (e ≠ a ∨ q ≠ b + 4294967296 * c)) : u.disk e q = t.disk e q := by
-  rcases g with ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, _, d, _⟩ | ⟨_, _, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, _, _, d⟩ | ⟨_, d⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩
+  rcases g with ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, _, d, _⟩ | ⟨_, _, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, _, _, d⟩ | ⟨_, d⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩ | ⟨_, d, _⟩
   all_goals first | exact d e q (h ‹_›) | rw [d]
 theorem records_disk {W : Prop} {x : List UInt8} {s : State} (e q : Nat) (hq : W → (e ≠ (g x 9).toNat % 4294967296 ∨ ¬ Sandbox.may (rights' x).write q)) (n : Nat) : ∀ (l : List Rec) (t : State), l.length = n → (∀ r ∈ l, (r.1.toNat < 256) ∧ (Fair W x r)) → Exec (l.flatMap enc) s t → t.disk e q = s.disk e q := by
   induction n with
