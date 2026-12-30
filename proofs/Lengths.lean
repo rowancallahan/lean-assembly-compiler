@@ -1,7 +1,12 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramList
 import ProgramTree
-/-! # How long the outputs of `list` and `tree` can be: never over nano's limit of 2^21 bytes, so they never give up -/
+import ProgramPath
+import ProgramOnce
+import ProgramSwap
+import ProgramDrive
+import Chains
+/-! # How long the outputs of `drive`, `swap` and the six disk programs can be: never over nano's limit of 2^21 bytes, so they never give up -/
 namespace Lengths
 theorem u64 (a b : UInt64) : (a < b) = (a.toNat < b.toNat) := propext UInt64.lt_iff_toNat_lt
 theorem rd_small (x : List UInt8) (p : UInt64) : (rd x p).toNat < 256 := by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
@@ -300,3 +305,336 @@ theorem m_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (hr : (rd x 3 * 65536 
       have := ls (put (dirs (len' x) x e (f + 1) c) 0); rw [p] at this; omega
     · have := ls (put [] 0); have := sm (lines (len' x) x e (f + 1) room (put [] 0)); rw [p] at *; simp only [List.length_nil] at *; omega
 end Tree.Long
+/-! ## The others -/
+namespace Long
+/-- `l` is at most `k` bytes longer than `o` -/
+def Adds (k : Nat) (l o : List UInt8) : Prop := l.length ≤ o.length + k
+theorem Adds.refl {o} : Adds 0 o o := Nat.le_refl _
+theorem Adds.put {k l o v} (h : Adds k l o) : Adds (k + 1) (put l v) o := by unfold Adds at *; simp only [_root_.put, List.length_append, List.length_singleton]; omega
+theorem Adds.weak {k k' l o} (h : Adds k l o) (hk : k ≤ k') : Adds k' l o := Nat.le_trans h (by omega)
+theorem Adds.then {a b l m o} (h : Adds a l m) (h' : Adds b m o) : Adds (b + a) l o := by unfold Adds at *; omega
+end Long
+namespace Drive.Long
+open _root_.Long
+/-- not empty -/
+def Some (l : List UInt8) : Prop := l ≠ []
+/-- one step back in what `drive` has written: for its length, and for the claim that it is something -/
+syntax "one_back" : tactic
+syntax "is_some" : tactic
+macro "recs" : tactic => `(tactic| ((repeat' split) <;> (apply Adds.weak; (repeat first | with_reducible exact Adds.refl | with_reducible assumption | one_back); omega)))
+macro "some!" : tactic => `(tactic| ((repeat' split) <;> is_some))
+theorem w4_a {x a o m k} (h : Adds k o m) : Adds (k + 4) (w4 x a o) m := h.put.put.put.put
+theorem rcd_a {x p a b c o m k} (h : Adds k o m) : Adds (k + 16) (rcd x p a b c o) m := w4_a (w4_a (w4_a (w4_a h)))
+theorem rcd_s {x p a b c o} : Some (rcd x p a b c o) := by unfold rcd w4 put Some; simp
+theorem nxt_s {x f a n o} : Some (nxt x f a n o) := rcd_s
+theorem halt_s {x o} : Some (halt x o) := rcd_s
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply rcd_a)
+theorem cp_a {x a b c o m k} (h : Adds k o m) : Adds (k + 16) (cp x a b c o) m := rcd_a h
+theorem pk_a {x a s o m k} (h : Adds k o m) : Adds (k + 16) (pk x a s o) m := rcd_a h
+theorem ce_a {x a s o m k} (h : Adds k o m) : Adds (k + 16) (ce x a s o) m := rcd_a h
+theorem run_a {x a s o m k} (h : Adds k o m) : Adds (k + 16) (run x a s o) m := rcd_a h
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply cp_a)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply pk_a)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply ce_a)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply run_a)
+theorem nxt_a {x f a n o m k} (h : Adds k o m) : Adds (k + 64) (nxt x f a n o) m := rcd_a (rcd_a (rcd_a (rcd_a h)))
+theorem halt_a {x o m k} (h : Adds k o m) : Adds (k + 64) (halt x o) m := (rcd_a h).weak (by omega)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply nxt_a)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply halt_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact nxt_s)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact halt_s)
+theorem step_a {x n s o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (step x n s o) l0 := by
+  unfold step; (try dsimp only); recs
+theorem step_s {x n s o} : Some (step x n s o) := by unfold step; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply step_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact step_s)
+theorem tell_a {x b o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 300) (tell x b o) l0 := by
+  unfold tell; (try dsimp only); recs
+theorem tell_s {x b o} : Some (tell x b o) := by unfold tell; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply tell_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact tell_s)
+theorem came_a {x n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 300) (came x n o) l0 := by
+  unfold came; (try dsimp only); recs
+theorem came_s {x n o} : Some (came x n o) := by unfold came; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply came_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact came_s)
+theorem tool_a {x t n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (tool x t n o) l0 := by
+  unfold tool; (try dsimp only); recs
+theorem tool_s {x t n o} : Some (tool x t n o) := by unfold tool; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply tool_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact tool_s)
+theorem look_a {x n w m t o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 300) (look x n w m t o) l0 := by
+  unfold look; (try dsimp only); recs
+theorem look_s {x n w m t o} : Some (look x n w m t o) := by unfold look; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply look_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact look_s)
+theorem dirs_a {x n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (dirs x n o) l0 := by
+  unfold dirs; (try dsimp only); recs
+theorem dirs_s {x n o} : Some (dirs x n o) := by unfold dirs; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply dirs_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact dirs_s)
+theorem tree_a {x y n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 500) (tree x y n o) l0 := by
+  unfold tree; (try dsimp only); recs
+theorem tree_s {x y n o} : Some (tree x y n o) := by unfold tree; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply tree_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact tree_s)
+theorem fail_a {x c o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 700) (fail x c o) l0 := by
+  unfold fail; (try dsimp only); recs
+theorem fail_s {x c o} : Some (fail x c o) := by unfold fail; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply fail_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact fail_s)
+theorem begin'_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 600) (begin' x o) l0 := by
+  unfold begin'; (try dsimp only); recs
+theorem begin'_s {x o} : Some (begin' x o) := by unfold begin'; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply begin'_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact begin'_s)
+theorem found_a {x n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 800) (found x n o) l0 := by
+  unfold found; (try dsimp only); recs
+theorem found_s {x n o} : Some (found x n o) := by unfold found; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply found_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact found_s)
+theorem big_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 800) (big x o) l0 := by
+  unfold big; (try dsimp only); recs
+theorem big_s {x o} : Some (big x o) := by unfold big; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply big_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact big_s)
+theorem ask_a {x p n k t c o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1100) (ask x p n k t c o) l0 := by
+  unfold ask; (try dsimp only); recs
+theorem ask_s {x p n k t c o} : Some (ask x p n k t c o) := by unfold ask; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply ask_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact ask_s)
+theorem name_a {x i o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1300) (name x i o) l0 := by
+  unfold name; (try dsimp only); recs
+theorem name_s {x i o} : Some (name x i o) := by unfold name; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply name_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact name_s)
+theorem got_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1500) (got x o) l0 := by
+  unfold got; (try dsimp only); recs
+theorem got_s {x o} : Some (got x o) := by unfold got; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply got_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact got_s)
+theorem more_a {x s c o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1300) (more x s c o) l0 := by
+  unfold more; (try dsimp only); recs
+theorem more_s {x s c o} : Some (more x s c o) := by unfold more; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply more_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact more_s)
+theorem sect_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1500) (sect x o) l0 := by
+  unfold sect; (try dsimp only); recs
+theorem sect_s {x o} : Some (sect x o) := by unfold sect; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply sect_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact sect_s)
+theorem sent_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1500) (sent x o) l0 := by
+  unfold sent; (try dsimp only); recs
+theorem sent_s {x o} : Some (sent x o) := by unfold sent; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply sent_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact sent_s)
+theorem part_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1100) (part x o) l0 := by
+  unfold part; (try dsimp only); recs
+theorem part_s {x o} : Some (part x o) := by unfold part; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply part_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact part_s)
+theorem draw_a {x a z o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (draw x a z o) l0 := by
+  unfold draw; (try dsimp only); recs
+theorem draw_s {x a z o} : Some (draw x a z o) := by unfold draw; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply draw_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact draw_s)
+theorem key_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (key x o) l0 := by
+  unfold key; (try dsimp only); recs
+theorem key_s {x o} : Some (key x o) := by unfold key; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply key_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact key_s)
+theorem show'_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 600) (show' x o) l0 := by
+  unfold show'; (try dsimp only); recs
+theorem show'_s {x o} : Some (show' x o) := by unfold show'; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply show'_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact show'_s)
+theorem around_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (around x o) l0 := by
+  unfold around; (try dsimp only); recs
+theorem around_s {x o} : Some (around x o) := by unfold around; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply around_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact around_s)
+theorem paint_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 200) (paint x o) l0 := by
+  unfold paint; (try dsimp only); recs
+theorem paint_s {x o} : Some (paint x o) := by unfold paint; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply paint_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact paint_s)
+theorem dev_a {x i n s o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 400) (dev x i n s o) l0 := by
+  unfold dev; (try dsimp only); recs
+theorem dev_s {x i n s o} : Some (dev x i n s o) := by unfold dev; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply dev_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact dev_s)
+theorem wipe_a {x h w m} (n : Nat) : ∀ {y o k}, Adds k o m → Adds (k + 16 * n) (wipe n x y h w o) m := by
+  induction n with
+  | zero => intro y o k h; exact h
+  | succ n ih => intro y o k h; rw [wipe]; split; exact (ih (rcd_a h)).weak (by omega); exact h.weak (by omega)
+theorem file_a {x e z m} (n : Nat) : ∀ {p a o k}, Adds k o m → Adds (k + 32 * n) (file n x p e a z o) m := by
+  induction n with
+  | zero => intro p a o k h; exact h
+  | succ n ih => intro p a o k h; rw [file]; split; exact (ih (rcd_a (rcd_a h))).weak (by omega); exact h.weak (by omega)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply wipe_a)
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply file_a)
+theorem screen_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 18000) (screen x o) l0 := by
+  unfold screen; (try dsimp only); recs
+theorem screen_s {x o} : Some (screen x o) := by unfold screen; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply screen_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact screen_s)
+theorem device_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 900) (device x o) l0 := by
+  unfold device; (try dsimp only); recs
+theorem device_s {x o} : Some (device x o) := by unfold device; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply device_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact device_s)
+theorem volume_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 900) (volume x o) l0 := by
+  unfold volume; (try dsimp only); recs
+theorem volume_s {x o} : Some (volume x o) := by unfold volume; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply volume_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact volume_s)
+theorem open'_a {x n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 900) (open' x n o) l0 := by
+  unfold open'; (try dsimp only); recs
+theorem open'_s {x n o} : Some (open' x n o) := by unfold open'; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply open'_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact open'_s)
+theorem start_a {x n o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 700) (start x n o) l0 := by
+  unfold start; (try dsimp only); recs
+theorem start_s {x n o} : Some (start x n o) := by unfold start; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply start_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact start_s)
+theorem wants_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1500) (wants x o) l0 := by
+  unfold wants; (try dsimp only); recs
+theorem wants_s {x o} : Some (wants x o) := by unfold wants; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply wants_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact wants_s)
+theorem lines_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 900) (lines x o) l0 := by
+  unfold lines; (try dsimp only); recs
+theorem lines_s {x o} : Some (lines x o) := by unfold lines; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply lines_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact lines_s)
+theorem ended_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 700) (ended x o) l0 := by
+  unfold ended; (try dsimp only); recs
+theorem ended_s {x o} : Some (ended x o) := by unfold ended; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply ended_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact ended_s)
+theorem meant_a {x o l0 k0} (h : Adds k0 o l0) : Adds (k0 + 1500) (meant x o) l0 := by
+  unfold meant; (try dsimp only); recs
+theorem meant_s {x o} : Some (meant x o) := by unfold meant; (try dsimp only); some!
+macro_rules | `(tactic| one_back) => `(tactic| with_reducible apply meant_a)
+macro_rules | `(tactic| is_some) => `(tactic| with_reducible exact meant_s)
+theorem ite_a {c : Prop} [Decidable c] {a b m k} (h1 : Adds k a m) (h2 : Adds k b m) : Adds k (if c then a else b) m := by split <;> assumption
+theorem ite_s {c : Prop} [Decidable c] {a b} (h1 : Some a) (h2 : Some b) : Some (if c then a else b) := by split <;> assumption
+theorem m_a (x : List UInt8) : Adds 100000 (m x) [] := by
+  unfold m; (try dsimp only); (repeat' with_reducible apply ite_a) <;> (apply Adds.weak; (repeat first | with_reducible exact Adds.refl | one_back); omega)
+/-- **the output of `drive`** is never long, and never empty -/
+theorem m_len (x : List UInt8) : (m x).length ≤ 2 ^ 21 := by have := m_a x; unfold Adds at this; simp only [List.length_nil] at this; omega
+theorem m_some (x : List UInt8) : m x ≠ [] := by show Some (m x); unfold m; (try dsimp only); (repeat' with_reducible apply ite_s) <;> is_some
+end Drive.Long
+namespace Once.Long
+theorem m_len (x : List UInt8) : (m x).length ≤ 2 ^ 21 := by unfold m; split <;> simp [put]
+end Once.Long
+namespace Swap.Long
+theorem go_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (n : Nat) : ∀ (p : UInt64) (o : List UInt8), (go n x p o).length ≤ o.length + 4 * ((x.length + 3 - p.toNat) / 4) := by
+  have ln : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; omega
+  induction n with
+  | zero => intro p o; exact Nat.le_add_right _ _
+  | succ n ih =>
+    intro p o; rw [go]; split
+    · rename_i h; rw [UInt64.lt_iff_toNat_lt, ln] at h
+      have a : (p + 4).toNat = p.toNat + 4 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+      have := ih (p + 4) (put (put (put (put o (rd x (p + 2))) (rd x (p + 1))) (rd x p)) (rd x (p + 3))); rw [a] at this
+      simp only [put, List.length_append, List.length_singleton] at *; omega
+    · exact Nat.le_add_right _ _
+theorem m_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : (m x).length ≤ 2 ^ 21 := Nat.le_trans (go_len x hx _ 0 []) (by simp; omega)
+end Swap.Long
+namespace Fat.Long
+theorem p4_len (x o : List UInt8) (a : UInt64) : (p4 x o a).length = o.length + 4 := by simp [p4, put]
+theorem fi_len (n : Nat) : ∀ (x : List UInt8) (b c k : UInt64) (o : List UInt8), (fi n x b c k o).length ≤ o.length + 4 * n + 5 := by
+  induction n with
+  | zero => intro x b c k o; rw [fi]; split; unfold fin; split <;> simp [put]; simp [put]
+  | succ n ih =>
+    intro x b c k o; rw [fi]; (try dsimp only)
+    have := ih x b (nx x b c >>> 2) (k - 1) (p4 x o (fst x b c)); rw [p4_len] at this
+    (repeat' split) <;> first | omega | (unfold fin; split <;> simp [put]; done) | (simp [p4, put]; done) | (unfold fin; split <;> simp [put] <;> omega) | (simp [p4, put]; omega)
+theorem m_len (x : List UInt8) : (m x).length ≤ 2 ^ 21 := by
+  unfold m; (try dsimp only)
+  have f := fun (c k a : UInt64) => fi_len 65536 x (sec x 0) c k (p4 x (put (put [] 2) (spc x (sec x 0))) a)
+  simp only [p4_len, put, List.length_append, List.length_nil, List.length_singleton] at f
+  (repeat' split) <;> first | exact Nat.le_trans (f _ _ _) (by decide) | (simp [p4, put]; done)
+end Fat.Long
+namespace Path.Long
+theorem caps_len (k : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (caps k x i e o).length = o.length + k := by
+  induction k with
+  | zero => intro x i e o; rfl
+  | succ k ih => intro x i e o; rw [caps]; split <;> (rw [ih]; (try split) <;> simp [put] <;> omega)
+theorem write_len (n : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (write n x i e o).length ≤ o.length + 11 * n := by
+  induction n with
+  | zero => intro x i e o; exact Nat.le_refl _
+  | succ n ih =>
+    intro x i e o; rw [write]; split
+    · refine Nat.le_trans (ih _ _ _ _) ?_; rw [caps_len, caps_len]; omega
+    · rw [caps_len, caps_len]; omega
+open _root_.Long
+theorem dec_a {x} (n : Nat) : ∀ {v o m k}, Adds k o m → Adds (k + n) (dec n x v o) m := by
+  induction n with
+  | zero => intro v o m k h; exact h
+  | succ n ih => intro v o m k h; rw [dec]; split; exact h.put.weak (by omega); exact (ih h).put
+theorem lit_a {x} (n : Nat) : ∀ {s o m k}, Adds k o m → Adds (k + n) (lit n x s o) m := by
+  induction n with
+  | zero => intro s o m k h; exact h
+  | succ n ih => intro s o m k h; rw [lit]; split; exact h.weak (by omega); exact (ih h.put).weak (by omega)
+theorem state_a {x p o m k} (h : Adds k o m) : Adds (k + 80) (state x p o) m := by
+  unfold state; dsimp only; (repeat' split) <;> (apply Adds.weak; (repeat first | with_reducible assumption | with_reducible apply lit_a | with_reducible apply dec_a); omega)
+theorem list_a {x} (n : Nat) : ∀ {i o m k}, Adds k o m → Adds (k + 200 * n) (list n x i o) m := by
+  induction n with
+  | zero => intro i o m k h; exact h
+  | succ n ih =>
+    intro i o m k h; rw [list]; (repeat' split)
+    · exact (ih (state_a (dec_a 20 h).put.put.put).put).weak (by omega)
+    · exact (lit_a 8 (lit_a 8 (lit_a 8 (lit_a 8 h.put)))).weak (by omega)
+    · exact h.weak (by omega)
+theorem short_ite {c : Prop} [Decidable c] {a b : List UInt8} (h1 : a.length ≤ 2 ^ 21) (h2 : b.length ≤ 2 ^ 21) : (if c then a else b).length ≤ 2 ^ 21 := by split <;> assumption
+/-- for a question of up to 128 KiB; `drive` asks with less than 5000 bytes -/
+theorem m_len (x : List UInt8) (hx : x.length ≤ 2 ^ 17) : (m x).length ≤ 2 ^ 21 := by
+  have w : ∀ i e a b c d, (write (len' x) x i e (put (put (put (put [] a) b) c) d)).length ≤ 2 ^ 21 := fun i e a b c d => Nat.le_trans (write_len ..) (by simp only [put, len', List.length_append, List.length_nil, List.length_singleton]; omega)
+  have l : (list 256 x 0 (put [] 2)).length ≤ 2 ^ 21 := Nat.le_trans (list_a (x := x) 256 (i := 0) (Adds.refl (o := put [] 2))) (by simp [put])
+  have p : ∀ a, (put [] a).length ≤ 2 ^ 21 := fun a => by simp [put]
+  unfold m; dsimp only; (repeat' with_reducible apply short_ite) <;> first | with_reducible exact l | with_reducible exact p _ | with_reducible exact w _ _ _ _ _ _ | simp [put]
+end Path.Long
+namespace Dir.Long
+theorem cl_len (x : List UInt8) (b : UInt64) (n : Nat) : ∀ c, dry n x b c = 2 → ∃ l, Ends x b c l ∧ ∀ o : List UInt8, (cl n x b c o).length ≤ o.length + 512 * (l.length * per x b) + 65536 := by
+  induction n with
+  | zero => intro c h; rw [dry] at h; cases h
+  | succ n ih =>
+    intro c h; rw [dry] at h
+    by_cases h1 : c < 2
+    · rw [if_pos h1] at h; cases h
+    by_cases h2 : c < Fat.lim x b
+    case neg => rw [if_neg h1, if_neg h2] at h; cases h
+    rw [if_neg h1, if_pos h2] at h; dsimp only at h
+    obtain ⟨f1, f2⟩ := fst_nat x b c h1 h2; have sp : (Fat.spc x b).toNat < 256 := rd_lt x (b + 13)
+    have es : (Fat.fst x b c + Fat.spc x b).toNat = (Fat.fst x b c).toNat + (Fat.spc x b).toNat := by rw [UInt64.toNat_add]; omega
+    have w := fun o => wr_len x 128 (Fat.fst x b c) (Fat.fst x b c + Fat.spc x b) o (by omega)
+    simp only [es, Nat.add_sub_cancel_left] at w; change ∀ o, _ ≤ _ + 512 * per x b at w
+    have per1 : per x b ≤ 128 := Nat.min_le_left _ _
+    by_cases r2 : (zs 128 x (Fat.fst x b c) (Fat.fst x b c + Fat.spc x b) == 2) = true
+    · refine ⟨[], .here (by simpa using r2), fun o => ?_⟩
+      rw [cl, if_neg h1, if_pos h2]; dsimp only; rw [if_pos r2]; have := w o; simp only [List.length_nil]; omega
+    rw [if_neg r2] at h
+    by_cases r3 : (zs 128 x (Fat.fst x b c) (Fat.fst x b c + Fat.spc x b) == 3) = true
+    case neg => rw [if_neg r3] at h; exact absurd (by simpa using h) r2
+    rw [if_pos r3] at h; have full : Full x b c := ⟨h1, h2, by simpa using r3⟩
+    by_cases k0 : (Fat.nx x b c &&& 3 == 0) = true
+    case neg =>
+      rw [if_neg k0] at h; exfalso; have h := congrArg UInt64.toNat h; unfold Fat.nx at h; dsimp only at h; split at h <;> simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat] at h <;> omega
+    rw [if_pos k0] at h
+    by_cases k1 : Fat.nx x b c >>> 2 < 0x0FFFFFF8
+    · rw [if_pos k1] at h; obtain ⟨l, e, go⟩ := ih _ h
+      refine ⟨c :: l, .go full k1 e, fun o => ?_⟩
+      rw [cl, if_neg h1, if_pos h2]; dsimp only; rw [if_neg r2, if_pos r3, if_pos k0, if_pos k1]
+      have a := go (wr 128 x (Fat.fst x b c) (Fat.fst x b c + Fat.spc x b) o); have := w o
+      rw [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+    · refine ⟨[c], .last full k1, fun o => ?_⟩
+      rw [cl, if_neg h1, if_pos h2]; dsimp only; rw [if_neg r2, if_pos r3, if_pos k0, if_neg k1]
+      have := w o; simp only [List.length_singleton]; omega
+theorem m_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : (m x).length ≤ 2 ^ 21 := by
+  unfold m; dsimp only; (repeat' split) <;> first | (simp [Fat.p4, put]; done) | skip
+  rename_i t; obtain ⟨l, e, go⟩ := cl_len x _ _ _ (by simpa using t); have f := e.fit x _ hx
+  refine Nat.le_trans (go _) ?_; simp only [put, List.nil_append, List.length_singleton]; omega
+end Dir.Long
