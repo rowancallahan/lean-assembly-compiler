@@ -140,6 +140,24 @@ theorem spread_len (f : Nat → Nat) (k : Nat) (t : List Nat) : (t.flatMap fun a
   induction t with
   | nil => simp
   | cons a t ih => rw [List.flatMap_cons, List.length_append, ih, List.length_range', List.length_cons, Nat.succ_mul]; omega
+/-- the clusters of the list lie behind the table -/
+theorem St.came (hD : Full D) {N : Nat → Nat} {names : List UInt8} {list : List Nat} {marks tab : List UInt8} (S : St x N names list marks tab ((list.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D)) (hx' : x.length < 2 ^ 42) (few : list.length ≤ 1024) : Came x D V list := by
+  refine ⟨(S.nr hx' (i := 15) (by decide)).trans S.listed.symm, by omega, fun i hi => ?_, fun i hi => ?_⟩
+  · rw [S.listed_get hx' hi, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
+  · have A := S.at_rest; rw [← (S.places hx').2.2.2.2] at A
+    have g : ∀ (l : List Nat) (i : Nat), i < l.length → ∀ p, At x p ((l.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D) → At x (p + i * (512 * V.per)) ((List.range' (first V (low31 (l.getD i 0))) V.per).flatMap D) := by
+      intro l; induction l with
+      | nil => intro i h; simp at h
+      | cons a l ih =>
+        intro i h p A; rw [List.flatMap_cons, List.flatMap_append] at A
+        have fl : ((List.range' (first V (low31 a)) V.per).flatMap D).length = 512 * V.per := by rw [flat_len hD, List.length_range', Nat.mul_comm]
+        cases i with
+        | zero => have := A.sub 0 (512 * V.per) (by rw [List.length_append]; omega); rw [List.drop_zero, List.take_left' fl] at this; simpa using this
+        | succ i =>
+          have := A.sub (512 * V.per) ((l.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D).length (by rw [List.length_append]; omega)
+          rw [List.drop_left' fl, List.take_length] at this
+          have := ih i (by simpa using h) _ this; rw [Nat.succ_mul, Nat.add_comm (i * _), ← Nat.add_assoc]; exact this
+    exact g list i hi _ A
 /-- phase 3: the clusters that were read are looked at -/
 theorem trees_next (B : Base n D V op) (T : Trees x n D V op) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some (.ok r)) :
     (∃ x', Trees x' n D V op ∧ rounds Change.m D data k x' = some (.ok r)) ∨ ∃ d, Walked x n D V op d := by
@@ -156,23 +174,7 @@ theorem trees_next (B : Base n D V op) (T : Trees x n D V op) {k : Nat} {r} (h' 
   have r0 : nr x 0 = 3 := (S.nr hx' (i := 0) (by decide)).trans N0
   have m3 : Change.m x = Change.tree x (Change.tAB x) (Change.seen 512 x (Change.tAB x) 0 (512 * Change.g x 4) (Change.load x)) := by
     unfold Change.m; dsimp only; rw [if_neg (code_no r0 0 (by decide)), if_neg (code_no r0 1 (by decide)), if_neg (code_no r0 2 (by decide)), if_pos (code_yes r0 3 rfl)]
-  have C : Came x D V list := by
-    refine ⟨(S.nr hx' (i := 15) (by decide)).trans S.listed.symm, by omega, fun i hi => ?_, fun i hi => ?_⟩
-    · rw [S.listed_get hx' hi, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
-    · have A := S.at_rest; rw [← (S.places hx').2.2.2.2] at A
-      have g : ∀ (l : List Nat) (i : Nat), i < l.length → ∀ p, At x p ((l.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D) → At x (p + i * (512 * V.per)) ((List.range' (first V (low31 (l.getD i 0))) V.per).flatMap D) := by
-        intro l; induction l with
-        | nil => intro i h; simp at h
-        | cons a l ih =>
-          intro i h p A; rw [List.flatMap_cons, List.flatMap_append] at A
-          have fl : ((List.range' (first V (low31 a)) V.per).flatMap D).length = 512 * V.per := by rw [flat_len B.full, List.length_range', Nat.mul_comm]
-          cases i with
-          | zero => have := A.sub 0 (512 * V.per) (by rw [List.length_append]; omega); rw [List.drop_zero, List.take_left' fl] at this; simpa using this
-          | succ i =>
-            have := A.sub (512 * V.per) ((l.flatMap fun a => List.range' (first V (low31 a)) V.per).flatMap D).length (by rw [List.length_append]; omega)
-            rw [List.drop_left' fl, List.take_length] at this
-            have := ih i (by simpa using h) _ this; rw [Nat.succ_mul, Nat.add_comm (i * _), ← Nat.add_assoc]; exact this
-      exact g list i hi _ A
+  have C := S.came B.full hx' (by omega)
   obtain ⟨q1, q2, _⟩ := load_eq S hx' (by rw [N0]; decide) (by rw [cN.val.2.2.2.2.2.2.2.2.1]; exact tp)
   rw [cN.val.2.2.2.2.2.2.2.2.1] at q1
   rcases seen_walk Vw per C 512 0 list _ _ _ _ _ _ (by simp) (by simp) ll W e with a | ⟨⟨L', o', Z', Q', W', w'⟩, E1⟩
