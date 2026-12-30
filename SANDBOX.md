@@ -24,6 +24,11 @@ The rest of this file is for those who want to check it.
 
 You type `r:2 w:3 NAME WORDS`: NAME, a file on partition 1, runs in ring 3 with 64 MiB of its own; it may read the blocks of partition 2 and write those of 3 (`r:100-199`: blocks). Without `r:` and `w:` it may only print.
 
+## Files, and a power cut
+![after a power cut: the old text is whole; a new one is written; another partition is refused](sandbox/demo.png)
+
+`r:3 w:3 save note.txt WORDS`: a program of the branch `keep_round1_files` changes files in a FAT32 volume, here on partition 3; the system knows only blocks and the right `w:3`. `sandbox/demo.py` cuts the power (QEMU is killed) after 1, 2, 3 .. writes, starts again and reads: 7 cuts, 3 times the whole old text, 4 times the whole new one, and nothing outside of partition 3 had changed. That the text is whole is the promise of that program and of the disk, not of the sandbox (`FILES.md` there); that nothing else changes is ours.
+
 ## The target
 For every list of bytes as code, every input, rights r typed at the start, any end (finished, time, a key, a mistake):
 1. each block that r does not allow to write is unchanged;
@@ -131,5 +136,6 @@ Next: `Obey` for `base.lean`, whose machine code can be looked at as that of the
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
     sandbox/obey.py OUT ../nano          # `Obey`, record by record; needs numpy, some minutes
     sandbox/twin.py OUT ../nano          # `Twin`, the same way
+    sandbox/demo.py OUT ../nano FILES    # the power cut above; FILES: a checkout of keep_round1_files, whose nano/build.sh, files/nano/build.sh and files/process/build.sh have run for OUT
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
     ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano      # the proofs; the second needs Kraken
