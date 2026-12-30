@@ -85,6 +85,9 @@ For all: options come before the operands, `--` ends them; if an option is given
 * 1 MB of text: `s/a/b/` 0.3 s, `s/[a-z]*\/b/<&>/g` 0.9 s, `s/fox/cat/g;s/error/x/;/x/p` 1.3 s. Measured, not proved.
 * **Left out of the fuzzer, because glibc is wrong or alone there:** `echo abba | sed 's;.\(a\|^/\?\|\)\{,2\};X;'` finds nothing (GNU grep does); `^` and `$` match at a newline that `s` has put into the line, but `^` does not when the pattern begins with it; stacked repetitions (`a**`), `\{2\}` at the start, an open `)` or `{` with `-E`.
 
+### `awk`
+Only a specification so far, compared with three real awks: [AWK.md](AWK.md).
+
 ### `diff`
 * **What is proved** (`diff_correct`; the words in [proofs/DiffSpec.lean](proofs/DiffSpec.lean)): the output is the normal or the unified form of a list of steps, "this line stays" or "these lines go, those come". Its old side is the first file and its new side the second one, byte for byte, also without a newline at the end. No other list has fewer changed lines. The status is 0 exactly for equal files.
 * **More than 2000 changed lines:** the output is still right, but not always shortest (6000 lines with every second one changed: 9910 against 5982). The table has a row for each changed line, 2 million numbers at the end, and that is what a buffer holds.

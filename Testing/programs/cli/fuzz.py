@@ -438,6 +438,118 @@ def _():
     if R.random() < .05: L.append(b"z")
     return ["-Q"] * (R.random() < .01), [], b"".join(x + R.choice([b" ", b"\n", b"\t \n"]) for x in L)[:-1 if L and R.random() < .2 else None]
 
+# awk. The real ones differ in corners, so three are asked: mawk, gawk and original-awk; what two of them say counts. Where all three differ nothing is compared, and that is counted.
+# Left out: what POSIX leaves open or this awk does not have (functions of one's own, getline, > and |, 0x10, inf, nan, two side effects on a variable in one expression, the order of `for (k in a)`).
+AWK = {"SORT": False, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "refused only here (damaged programs)": 0}
+AWK_USES = ["{print $1}", "{print $NF}", "{print $2, $1}", "NR % 2 == 0", "END {print NR}", "{s += $2} END {print s}", "$2 > 20 {print $1}", "/ERROR/ {n++} END {print n + 0}", "{print NR \": \" $0}", "NF", "!/^#/", "length > 20", "{$1 = \"\"; print}", "{print length($0)}", "NR == 2, NR == 4", "{gsub(/[0-9]+/, \"N\"); print}",
+    "{c[$1]++} END {for (k in c) print k, c[k]}", "!seen[$0]++", "{a[NR] = $0} END {for (i = NR; i > 0; i--) print a[i]}", "BEGIN {FS = \":\"} {print $1}", "BEGIN {OFS = \",\"} {$1 = $1; print}", "{for (i = NF; i > 0; i--) printf \"%s%s\", $i, (i > 1 ? OFS : ORS)}", "{n = split($0, w, /[^a-z]+/); for (i = 1; i <= n; i++) if (w[i] != \"\") print w[i]}",
+    "$1 ~ /^[0-9]/ {print toupper($3)}", "{sub(/ +$/, \"\"); print}", "/def/,/return/", "{printf \"%-10s|%5d|\\n\", $1, $2}", "{if ($2 > max) {max = $2; who = $1}} END {print who, max}", "NR > 1 {print prev} {prev = $0}", "{print substr($0, 1, 10)}", "match($0, /[0-9]+/) {print substr($0, RSTART, RLENGTH)}", "BEGIN {while (i < 5) print ++i}",
+    "{l = length($0); if (l > m) m = l} END {print m + 0}", "{t = $1; $1 = $2; $2 = t} 1", "BEGIN {for (i = 1; i <= 3; i++) for (j = 1; j <= 3; j++) printf \"%d%s\", i * j, j < 3 ? \" \" : \"\\n\"}", "{w += NF; c += length($0) + 1} END {print NR, w + 0, c + 0}", "# the last line\n{ last = $0 }\nEND {\n  print last\n}", "BEGIN {printf \"a\\tb\\n\"}", "tolower($0) ~ /error/", "$NF == \"after\" || $1 == \"def\" {next} {print}",
+    "/x/ {exit 1} {print} END {print \"done\"}", "{a[$1] = a[$1] \" \" $2} END {for (k in a) print k \":\" a[k]}", "{delete a; n = split($0, a); print n, a[1], a[n]}", "{$3 = \"\"; print NF, $0}", "BEGIN {x[\"a\", 1]; for (k in x) {split(k, p, SUBSEP); print p[1] p[2]}}", "{s = \"\"; for (i = length($0); i > 0; i--) s = s substr($0, i, 1); print s}"]
+AWK_CORNERS = open(H + "/awk_corners.txt").read().rstrip("\n").split("\n===\n")  # one or more questions each about a corner of the language
+def awk_program():
+    pick = R.choice; many = lambda f, a, b: [f() for _ in range(R.randint(a, b))]
+    re_ = lambda: "/" + pick(["a", "b+", "^a", "b$", "[ab]", "[^ab]+", "a|b", "(a|b)*c", ".", "^$", "a.b", "[0-9]+", "a*", "\\.", "^[a-c]", "x?", "ab{2}", "\\/", "[a-z]+[0-9]*", " +", "[\\/.]", "\\t", "[^\\]a]", "[\\-+]", "[a\\^]", "[[:digit:]]+", "[^[:space:]]", "[a-c0-9]+$", "(b|^)a", "a{1,2}", "\\(?a\\)?", "[\\n]", "(ab)+|c"]) + "/"
+    lit = lambda: '"' + pick(["", "a", "ab", "b c", "10", "2", "x", " ", "abc", "3x", "\\t", "\\n", "\\\\", "a.b", "-1", "+", "\\/", "\\\"", "\\101", "1e1", " 5 ", "B"]) + '"'
+    def left(): return pick(["s", "t", "i", "j", "n", "s", "$" + str(R.randint(0, 5)), "$(i + 0)", "$NF", "a[" + sub() + "]", "b[" + sub() + "]", "NF" if R.random() < .3 else "n"])
+    def sub(): q = R.random(); return num(0) if q < .5 else val(0) if q < .85 else val(0) + ", " + num(0)
+    def arg(f, d): return "(" + f(d) + ")"
+    def num(d):  # a value that is a number
+        q = R.random()
+        if d <= 0 or q < .3: return pick(["0", "1", "2", "3", "7", "10", "1e2", "i", "j", "n", "NR", "NF", "FNR", "length()", "$1", "$2", "2", "1", "n"])
+        if q < .55: return num(d - 1) + pick([" + ", " - ", " * ", " % 3 + ", "+", "-", "*", " - "]) + num(d - 1)
+        if q < .6: return pick(["-", "+", "- "]) + num(d - 1)
+        if q < .64: return pick(["2", "3", "(-1)", "i", "0"]) + pick(["^", " ^ "]) + pick(["2", "0", "3", "1", "2^1"])
+        if q < .72: return "(" + num(d - 1) + ")"
+        if q < .76: return "length(" + val(d - 1) + ")"
+        if q < .79: return "index(" + val(d - 1) + ", " + lit() + ")"
+        if q < .82: return "int(" + pick([num(d - 1) + " / " + pick("1234"), val(d - 1), num(d - 1)]) + ")"
+        if q < .85: return pick(["match(" + val(d - 1) + ", " + re_() + ")", "split(" + val(d - 1) + ", " + pick("ab") + pick(["", ", " + re_(), ", \" \"", ", \"a\"", ", \"b+\""]) + ")"])
+        if q < .92: return "(" + cond(d - 1) + ")"
+        if q < .95: return "(" + cond(d - 1) + " ? " + num(d - 1) + " : " + num(d - 1) + ")"
+        return pick(["NR", "RSTART", "RLENGTH", "a[" + sub() + "]"])
+    def val(d):  # anything
+        q = R.random()
+        if d <= 0 or q < .35: return pick(["s", "t", "$0", "$1", "$2", "$NF", "$(i + 0)", "u", lit(), lit(), "$(NF - 1)" if R.random() < .1 else "s", "a[" + pick("123") + "]"])
+        if q < .5: return val(d - 1) + " " + pick(["(" + num(d - 1) + ")", lit(), "s", "$1"])
+        if q < .6: return "(" + val(d - 1) + ")"
+        if q < .7: return "substr(" + val(d - 1) + ", " + num(0) + pick(["", ", " + num(0)]) + ")"
+        if q < .78: return pick(["toupper", "tolower"]) + arg(val, d - 1)
+        if q < .85: return "sprintf(" + form(d - 1) + ")"
+        if q < .9: return "(" + cond(d - 1) + " ? " + val(d - 1) + " : " + val(d - 1) + ")"
+        return num(d - 1)
+    def form(d):
+        P = many(lambda: pick([("%d", num), ("%s", val), ("%5d", num), ("%-5d|", num), ("%05d", num), ("%.2s", val), ("%-4s|", val), ("%c", lambda d: str(R.randint(33, 126))), ("%c", lambda d: lit()), ("%i", num), ("%.3d", num), ("%6.2d", num), ("%%", None), (" ", None), ("a", None), ("%5.1s", val), ("%d", val)]), 1, 4)
+        return '"' + "".join(p[0] for p in P) + '"' + "".join(", " + p[1](d) for p in P if p[1])
+    def cond(d):
+        q = R.random(); c = pick([" < ", " <= ", " == ", " != ", " > ", " >= ", "==", "<"])
+        if d <= 0 or q < .3: return pick([num, val])(d - 1) + c + pick([num, val])(d - 1)
+        if q < .45: return val(d - 1) + pick([" ~ ", " !~ "]) + pick([re_(), re_(), '"a+"', '"^b"', "s" if R.random() < .1 else '"[a-c]"'])
+        if q < .55: return re_()
+        if q < .65: return pick(["!", "! "]) + "(" + cond(d - 1) + ")"
+        if q < .85: return cond(d - 1) + pick([" && ", " || ", " &&\n", "||"]) + cond(d - 1)
+        if q < .92: return pick(["(" + sub() + ")", '"a"', "1"]) + " in " + pick("ab")
+        return "(" + cond(d - 1) + ")"
+    end = lambda: pick(["; ", "\n", ";", " ;\n", "\n\n", "\n# x } { \n"])
+    def block(d, loop): return pick(["{", "{ ", "{\n"]) + "".join(stmt(d - 1, loop) + end() for _ in range(R.randint(0, 3))) + pick(["}", " }"])
+    def body(d, loop): return block(d, loop) if R.random() < .6 else pick(["", "\n", " "]) + stmt(0, loop) + end()
+    def stmt(d, loop=False):
+        q = R.random(); e = lambda: pick([num, val])(2)
+        if d <= 0 or q < .5:
+            w = R.random()
+            if w < .3: return pick(["print", "print " + e(), "print " + e() + ", " + e(), "print(" + e() + ", " + e() + ")", "print (" + e() + ") (" + e() + ")", "print " + e() + " " + pick(["s", "$1", lit()])])
+            if w < .38: return "printf " + pick(["%s", "(%s)"]) % form(1)
+            if w < .6: return left() + pick([" = ", "="]) + e()
+            if w < .7: return pick(["i", "j", "n", "a[1]", "$1"]) + pick([" += ", " -= ", " *= ", "+="]) + num(1)
+            if w < .8: return pick(["i++", "++i", "j--", "--n", "a[$1]++", "n++", "$2++"])
+            if w < .9: return pick(["sub", "gsub"]) + "(" + pick([re_(), re_(), '"a"', '"[bc]"']) + ", " + pick([lit(), '"[&]"', '"\\\\&"', '"<&&>"', '"\\\\\\\\&"']) + pick(["", ", s", ", $1", ", a[1]", ", t"]) + ")"
+            if w < .94: return "split(" + val(1) + ", " + pick("ab") + pick(["", ", " + re_(), ", \",\"", ", \" \""]) + ")"
+            if w < .97: return "delete " + pick("ab") + pick(["", "[1]", "[" + sub() + "]"])
+            return pick(["x = y = " + num(1), "s = s " + lit(), "i = 0", "$0 = " + val(1), "next" if MAIN[0] else "n = 1", "exit" if R.random() < .3 else "j = 1", "break" if loop else "i = 1", "continue" if loop else "i = 2"])
+        if q < .7: return "if (" + cond(2) + ") " + body(d, loop) + ("else " + body(d, loop) if R.random() < .5 else "")
+        v = "k%d" % d
+        if q < .8: return f"for ({v} = {pick('01')}; {v} < {R.randint(0, 5)}; {v}++) " + body(d, True)
+        if q < .87: return f"{v} = {R.randint(0, 4)}; while ({v}-- > 0) " + body(d, True)
+        if q < .92: return f"{v} = {R.randint(0, 3)}; do " + block(d, True) + f" while (--{v} > 0)"
+        return f"for ({v} in {pick('ab')}) " + pick(["n++", "n += length(%s)" % v, f"if ({v} > m) m = {v}"])
+    MAIN = [True]
+    def rule():
+        MAIN[0] = True; q = R.random()
+        if q < .35: return block(2, False)
+        if q < .75: return cond(2) + pick([" ", ""]) + (block(2, False) if R.random() < .7 else "\n")
+        if q < .82: return cond(1) + ", " + cond(1) + " " + block(2, False)
+        MAIN[0] = False; return pick(["BEGIN ", "END ", "END"]) + block(2, False)
+    return pick(["", "BEGIN {FS = %s}\n" % pick(['":"', '"b"', '"[ab]"', '"\\t"', '" "', '"ab"', '"|"', '", *"']), "BEGIN { OFS = \"-\" } "]) + "".join(rule() + pick(["\n", "\n", " \n\n"]) for _ in range(R.randint(1, 3)))
+def real_awk(a, fs, i):
+    with tempfile.TemporaryDirectory() as d:
+        n = files(d, fs); A = []
+        for p in ("mawk", "gawk", "original-awk"):
+            try: x = subprocess.run([p] + a + n, input=i, capture_output=True, env=E, timeout=4, cwd=d); A.append((b"", 2) if x.returncode and x.stderr else (x.stdout, x.returncode))  # it stopped with a message; gawk's status is 1 for a wrong program
+            except subprocess.TimeoutExpired: A.append((b"TIME", 0))
+    if AWK["SORT"]: A = [(b"\n".join(sorted(o.split(b"\n"))), s) for o, s in A]
+    B = max(A, key=A.count); k = A.count(B); k = 1 if k == 2 and B == (b"", 2) else k  # two refuse, one runs it: often for different reasons
+    AWK["one of them differs"] += k == 2; AWK["no two agree"] += k == 1; return B if k > 1 else (b"", -1)
+def awk_ok(me, ref):
+    if AWK["SORT"]: me = (b"\n".join(sorted(me[0].split(b"\n"))), me[1])
+    if ref[1] == -1 or ref[0] == b"TIME" or me == ref: return True
+    if me[1] != 2 or me[0][:5] != b"awk: ": return False
+    if b"is wrong, or" in me[0]:
+        if ref == (b"", 2): return True
+        AWK["refused only here (damaged programs)"] += 1; return AWK["BROKEN"]
+    if b"whole number" in me[0] or b"division by zero" in me[0]: AWK["stopped (numbers)"] += 1; return True
+    return ref[1] == 2
+@tool("awk", real_awk)
+def _():
+    AWK["SORT"] = AWK["BROKEN"] = False; w = lambda: R.choice(["a", "b", "ab", "abc", "10", "2", "-3", "007", "1e1", "x", "c1", "3.0", "a.b", "B", "+4", "a:b", "b|c", "," , "3x", "12"])
+    line = lambda: R.choice(["", "", "", " "]) + "".join(w() + R.choice([" ", " ", "  ", "\t", ":"]) for _ in range(R.choice([0, 1, 2, 3, 5]))) + R.choice(["", w()])
+    f = lambda: ("\n".join(R.choices(LOG, k=R.randint(0, 12)) if R.random() < .3 else [line() for _ in range(R.randint(0, 6))]) + "\n" * (R.random() < .8)).encode()
+    if R.random() < .1: p = R.choice(AWK_CORNERS); a = []
+    elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
+    else:
+        p = awk_program(); a = R.choice([[], [], [], ["-F:"], ["-F", "b"], ["-F", "\\t"], ["-v", "s=10"], ["-v", "t=a\\tb", "-vn=3"]])
+        if R.random() < .15: AWK["BROKEN"] = True; k = R.randrange(1, len(p)); o = p; p = R.choice([p[:k] + p[k + 1:], p[:k] + R.choice("(){};,\"/$+-=!~ \n[]<>&?:in") + p[k:], p[:k], p[:k] + p[k + R.randint(1, 6):]]); p = p if p.count("|") == o.count("|") else o  # a pipe would start a program
+    return a + ([] if p[0] != "-" else ["--"]) + [p], [f() for _ in range(R.choice([0, 0, 1, 1, 2]))], f()
+
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
@@ -461,38 +573,39 @@ def one_tool(t):
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
             full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
-            assert diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
-    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
+def hx (l : List UInt8) : String := String.join (l.map fun b => let d := fun (n : UInt8) => String.singleton (Char.ofNat (if n < 10 then 48 + n.toNat else 87 + n.toNat)); d (b / 16) ++ d (b % 16))
 #eval show IO Unit from do
-  let mut n := 0
   for l in (← IO.FS.lines "CASES") do
     let p := l.splitOn " "
     let list := fun (s : String) => if s == "-" then [] else (s.splitOn ",").map unhex
     let r := spec (list p[0]!) (list p[1]!) (unhex p[2]!)
-    if r != ((unhex p[3]!).getD 0 0, unhex p[4]!) then throw (IO.userError s!"case {n}: spec says {r.1}, {(r.2.take 100)}")
-    n := n + 1
-  IO.println s!"{n} runs equal"
+    IO.println s!"R {r.1.toNat} {hx r.2}"
 """
 def one_spec(t):
     text = subprocess.run([f"{H}/prove.sh", "--text", t], capture_output=True, text=True, check=True).stdout
     if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    named = "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
+    named = t == "awk" or "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):
                 MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); out, st = MODEL[0] or real(t, a, names, fs, i)
+                if out == b"TIME" or st < 0: continue  # awk: a damaged loop
                 if t == "patch" and (HURT[0] or st or HURT[1] != out): continue  # there GNU's answer is another one on purpose
-                a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st))
-                o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
+                a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st, {k: AWK[k] for k in ("SORT", "BROKEN")}))
+                o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()}\n")
         open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
-        m = re.search(r"case (\d+): .*", p.stdout, re.S); assert not m, f"{t} {C[int(m[1])]} {m[0]}"
-        assert p.returncode == 0 and len(C) > N // 4 and f"{len(C)} runs equal" in p.stdout, (t, p.stdout[-2000:]); return f"{t}: spec, {len(C)} runs equal"
+        L = [l.split(" ") for l in p.stdout.split("\n") if l[:2] == "R "]; assert p.returncode == 0 and len(L) == len(C) and len(C) > N // 4, (t, p.stdout[-2000:])
+        for (a, fs, i, out, st, w), l in zip(C, L):
+            me = bytes.fromhex(l[2]), int(l[1]); AWK.update(w); assert awk_ok(me, (out, st)) if t == "awk" else me == (out, st), f"{t} {a} files {fs} on {i!r}: the spec says\n{me}, REAL:\n{out!r} {st}"
+        return f"{t}: spec, {len(C)} runs equal, {sum(c[3] != b'' for c in C)} with output, {sum(c[4] == 0 for c in C)} with status 0" + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}" if t == "awk" else "")
 if __name__ == "__main__":
     A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"
     with multiprocessing.Pool(os.cpu_count()) as p:

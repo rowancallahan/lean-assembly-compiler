@@ -1,4 +1,5 @@
-# Plan for `awk` (nothing is built yet)
+# `awk`: the plan, and how far it is
+**2026-12-30: step 1 is done.** The specification stands in [proofs/AwkRead.lean](proofs/AwkRead.lean) (numbers, words, trees) and [proofs/AwkSpec.lean](proofs/AwkSpec.lean) (values, state, running a program). It runs, and it was compared with three real awks. There is no program yet and no theorem.
 
 `awk [-F SEP] [-v NAME=VALUE ..] 'PROGRAM' [FILE ..]`: for each line, split it into fields and run the rules that fit.
 
@@ -14,20 +15,32 @@
 * `getline`, `system`, pipes, `print > file`, `close`, `fflush`, `ENVIRON`, `RS` other than a newline, `srand rand sin cos atan2 exp log sqrt`, `-f`.
 * Functions of one's own: second step. The interpreter gets a call stack anyway, so they should fit in later.
 
-## Numbers: the one decision for the owner
-Real awk calculates with 64-bit floating point. Three ways:
-1. **Whole numbers only, exact up to 2^53 (my proposal for now).** There the real awk is exact too, so both agree. Everything that would leave this stops the run with status 2 and no output: `7 / 2`, `"3.14" + 1`, `%f`. `int(7 / 2)` is allowed, it is exact. So a number never comes out wrong without a word, but averages and prices do not work.
-2. Whole numbers and exact fractions with a fixed number of decimals, `%.2f` printed right. Averages work; some last digits differ from the real awk.
-3. True floating point, written in whole-number steps and proved against a definition in Lean. The same answers as the real awk, but a project of its own: reading and printing (`%.6g`) are harder than adding.
+## Numbers
+Decided for now (the owner may choose otherwise): **whole numbers only, from -2^53 to 2^53.** There the real awks, which use floating point, are exact too, so all agree. What would leave this range stops the run with status 2 and a reason:
 
-1 can grow into 2 or 3 later: the number functions stand in one library, the interpreter only calls them.
+    awk: 7 / 2 is not a whole number; this awk calculates with whole numbers only
+
+`int(7 / 2)`, `int("3.9")` and `printf "%d", "3.9"` are allowed: 3, exactly. So a number never comes out wrong without a word, but averages and prices do not work. A field `3.14` can be printed and compared as a text, not calculated with.
+
+Two other ways stay open: fractions with a fixed number of decimals, or true floating point with a proof of its own. Only the first part of AwkRead.lean (`calc`, `textNum`, `intText`) knows what a number is.
 
 ## Specification
-1. Text to words, words to a syntax tree (`inductive Expr`, `inductive Stmt`), about 200 lines. The hard corners are fixed here: `/` as division or pattern, values side by side, `a = b ~ c`, `print a > b` (refused), newlines as `;`.
-2. A state (variables, arrays as lists of pairs, the line, its fields, the output) and an interpreter over the tree with a step limit, about 300 lines. A value is a number, a string, or a field that looks like a number; the comparison rules of POSIX hang on that.
+1. Text to words, words to a syntax tree (`inductive Expr`, `inductive Stmt`). The hard corners are fixed here: `/` as division or pattern, values side by side, `a = b ~ c`, `print a > b` (refused), newlines as `;`.
+2. A state (variables, arrays as lists of pairs, the line, its fields, the output) and an interpreter over the tree with a step limit. A value is a number, a string, or a field that looks like a number; the comparison rules of POSIX hang on that.
 3. **Theorem:** if the interpreter ends within its limit, the tool gives its output and status. If the limit is too small, nothing is claimed. The limit in the program is 2^40 steps, which no real run reaches.
 
 `for (k in a)` has no fixed order in POSIX. I take the order in which the keys came in; the fuzzer sorts such output before comparing.
+
+### Where the real ones differ
+mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them say counts.
+* `substr(s, -1, 3)`: a start below 1 counts as 1, as in gawk and original-awk. (Counting the places before the text, as the words of POSIX may be read, would give one letter.)
+* A field that is not there is an empty text, no number: `$5 == 0` is false. A variable that was never set is both.
+* `a + b = 1` is wrong, `a && b = 1` is not. `(x) = 1` is wrong.
+* `print length / 2` divides (mawk begins a pattern there).
+* A backslash before another letter (`"\q"`), `\x41`, `0x10` and `**` are refused: the answers differ.
+* An empty FS makes every byte a field.
+* `%c` of an empty text is a 0 byte.
+* Bytes, not letters: `length("é")` is 2, as with LC_ALL=C.
 
 ## Program
 * A parser in one function with an explicit stack; it writes the tree as numbers into a buffer.
@@ -48,10 +61,9 @@ Nothing blocks. Green is enough, if strings are copied between two fixed buffers
 Limits that follow: program, files and output as for the other tools (1 MiB in, about 1.4 MB out); all living strings together about 2 million characters, then a clean stop.
 
 ## Steps, each pushed and reported
-1. Spec and parser. The spec is run against the real `awk` before any proof (`fuzz.py --spec`).
-2. The interpreter without arrays and patterns: numbers, strings, fields, `print`. Then its proof.
+1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 16 mistakes planted in the specification: 15 found, the 16th made an endless loop. `awk_corners.txt`: 135 small programs about corners. No program yet, so nothing is proved.
+2. The program: reading words and trees, then the interpreter without arrays and patterns: numbers, strings, fields, `print`. Then its proof.
 3. Patterns, `sub`, `gsub`, `split`, `match`.
 4. Arrays, `for (k in a)`, `printf`.
 
 It will be the largest tool so far: I expect about 1000 lines of program and three to four times as much proof (`sed`: 250 lines of spec).
-Compared with: the `awk` on this machine, and a second one if there is one, because they differ in corners.

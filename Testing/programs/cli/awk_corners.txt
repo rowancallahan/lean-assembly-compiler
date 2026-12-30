@@ -1,0 +1,277 @@
+BEGIN { print substr("hello", 2, 0) "|" substr("hello", 6) "|" substr("", 1, 5) "|" }
+===
+BEGIN { print index("foobar", "bar"), index("", "a"), index("aaa", "aa") }
+===
+BEGIN { printf "%s %s %s\n", "a", "b" }
+===
+BEGIN { printf "%d %d\n", "12abc", "abc" }
+===
+BEGIN { printf "%5.2d|%-6.3d|%06d|%06.2d|%.0d|\n", 7, 7, -42, 5, 0 }
+===
+BEGIN { printf "%c%c%c", "", 256, 0 }
+===
+BEGIN { printf "%c", u }
+===
+BEGIN { printf "%z" }
+===
+BEGIN { printf "%5%|" }
+===
+BEGIN { x = "A"; printf x "%s\n", x }
+===
+BEGIN { print length "x" }
+===
+BEGIN { print length
+}
+===
+BEGIN { if (!("a" in x)) print "no"; print length(x) }
+===
+BEGIN { $3 = "c"; print NF; print $0; $0 = "a b"; print NF, $1 }
+===
+{ $0 = toupper($0); print $1; $2 = ""; print; print NF }
+===
+BEGIN { print -"3", +"4x", - -5, !"" }
+===
+BEGIN { print 1==1, 1=="1", "a"=="a", 2<10, "2"<"10", 2<"10" }
+===
+BEGIN { print 2 " " 3 * 4, 1 + 2 "x", "x" 1 + 2 }
+===
+BEGIN { print (1 < 2) (2 < 1); print 1 in a, (1 in a) }
+===
+BEGIN { x[1] = 1; x[2]; n = 0; for (k in x) n++; print n; delete x; for (k in x) n++; print n, length(x) }
+===
+BEGIN { while (1) { if (++i > 5) break; if (i % 2) continue; print i } }
+===
+BEGIN { do print i++; while (i < 3) }
+===
+BEGIN { do { print i++ } while (i < 3) ; print "end" }
+===
+BEGIN { for (;;) { if (i++ > 3) break }; print i }
+===
+BEGIN { for (i = 0; i < 3; i++) ; print i }
+===
+BEGIN { if (1) ; else print "x"; print "y" }
+===
+BEGIN { if (1) { print "a" } else print "x"; print "y" }
+===
+BEGIN { if (0) print "a"
+else
+print "b" }
+===
+BEGIN { if (0) print "a"; else if (0) print "b"; else print "c" }
+===
+BEGIN { if (1) if (0) print "a"; else print "b" }
+===
+BEGIN{x=1;y=2;print x" "y;print x,y}END{print NR}
+===
+BEGIN { print "a" ; ; print "b" }
+===
+BEGIN { print "a" } ; END { print "b" }
+===
+BEGIN { print "a" } END { print "b" }
+===
+NR == 1; NR == 2
+===
+NR == 1, /bob/
+===
+/alice/, /alice/ { print "r" $1 }
+===
+/alice/,/zzz/ { n++ } END { print n }
+===
+$1 == "bob" { $2 = $2 + 1; print } { print $2 * 2 }
+===
+END { print; print NF; $0 = "x y"; print NF }
+===
+{ exit } END { print NR; exit 4 }
+===
+BEGIN { exit } END { print "e" }
+===
+BEGIN { exit 1 } END { exit }
+===
+{ print $NF; NF = NF - 1; print }
+===
+{ $(NF + 2) = "n"; print NF ":" $0 }
+===
+{ NF = 5; print } 
+===
+BEGIN { OFS = "-"; $0 = "a b c"; $1 = $1; print; print $1, $2 }
+===
+BEGIN { FS = "," ; $0 = "a,b,,c"; print NF, $4; FS = " "; $0 = " a  b "; print NF }
+===
+BEGIN { FS = "\\|"; $0 = "a|b"; print $2 }
+===
+BEGIN { FS = "|"; $0 = "a|b"; print $2 }
+===
+BEGIN { FS = "."; $0 = "a.b"; print $2 }
+===
+BEGIN { FS = "[ ]"; $0 = " a  b"; print NF }
+===
+BEGIN { FS = "a+"; $0 = "aaxaay"; print NF, $2 }
+===
+BEGIN { FS = "x*"; $0 = "axb"; print NF }
+===
+BEGIN { FS = "^a"; $0 = "aba"; print NF }
+===
+BEGIN { FS = "\t"; $0 = "a\t\tb c"; print NF, $3 }
+===
+BEGIN { n = split("a b c", q); n2 = split("", q); print n, n2, length(q) }
+===
+BEGIN { n = split("abc", q, ""); print n }
+===
+BEGIN { n = split("a1b22c", q, /[0-9]+/); print n, q[1] q[2] q[3]; print q[1] == "a" }
+===
+BEGIN { split("10 9", q); print (q[1] < q[2]), (q[1] > q[2]) }
+===
+BEGIN { s = "hello"; print sub(/l/, "L", s), s; print gsub(/l/, "[&]", s), s; print gsub(/z/, "", s), s }
+===
+BEGIN { s = "hello"; gsub(//, "-", s); print s }
+===
+BEGIN { s = "hello"; gsub(/$/, "!", s); print s; gsub(/^/, ">", s); print s }
+===
+BEGIN { s = "a.b.c"; gsub(".", "x", s); print s; s = "a.b.c"; gsub("\\.", "x", s); print s; s = "a.b.c"; gsub(/\./, "x", s); print s }
+===
+BEGIN { s = "aaa"; print gsub(/a/, "\\&", s), s; s = "aaa"; gsub(/a/, "\\\\&", s); print s; s = "a"; gsub(/a/, "\\\\\\&", s); print s }
+===
+BEGIN { s = "abc"; gsub(/b/, "\\q", s); print s; s = "abc"; gsub(/b/, "x\\", s); print s }
+===
+BEGIN { s = "aXbXc"; print gsub("X", "&&", s), s }
+===
+BEGIN { print match("foobar", /o+/), RSTART, RLENGTH; print match("x", /o/), RSTART, RLENGTH; print match("abc", /$/), RSTART, RLENGTH; print match("", /^/), RSTART, RLENGTH }
+===
+BEGIN { print "a" ~ /A/, "a" ~ "a", "ab" ~ /^b/, "a\nb" ~ /a.b/, "a\nb" ~ /^b/, "a\nb" ~ /a$/ }
+===
+BEGIN { print "a+b" ~ /a\+b/, "a+b" ~ "a\\+b", "a/b" ~ /a\/b/, "a/b" ~ "a/b", "a\"b" ~ /a\"b/, "]" ~ /[\]]/ }
+===
+BEGIN { print "-" ~ /[a\-z]/, "\\" ~ /[\\]/, "\\" ~ /\\/, "t" ~ /[\t]/, "\t" ~ /[\t]/, "/" ~ /[\/]/ }
+===
+BEGIN { print "ab" ~ /a{0}b/, "aab" ~ /^a{2}b/, "a{2}" ~ /a\{2\}/, "aaa" ~ /^a{2,}$/, "a" ~ /^a{2,3}$/ }
+===
+BEGIN { print "é" ~ /^..$/, length("é") }
+===
+BEGIN { print tolower("ABC xyz 1"), toupper("abc XYZ") }
+===
+BEGIN { x["a"] = 1; f = "a"; print x[f], (f in x), ("b" in x), x["b"] == 0, ("b" in x) }
+===
+BEGIN { x[1] = "i"; x["1"] = "s"; print x[1], length(x); x[01] = "o"; print length(x); x["01"]; print length(x) }
+===
+BEGIN { i = 5; print i++ + ++i; print i--, i; print -i, i^2, 2^-0 }
+===
+BEGIN { x = 5; x ^= 2; print x; x %= 7; print x; x /= 2; print x; x -= 1 + 1; print x; x *= x; print x }
+===
+BEGIN { a["x"]++; a["x"] += 2; print a["x"]; $2++; print; print NF }
+===
+BEGIN { print 1,
+2; x = 1 &&
+0; print x }
+===
+BEGIN { print \
+"cont" }
+===
+BEGIN { print "a" "b" # comment
+print "c" } # end
+# more
+===
+BEGIN	{	print	"tab"	}
+===
+BEGIN { print 10 % 3 * 2, 2 * 3 % 4, 2 ^ 2 * 3, -3 % 2 }
+===
+BEGIN { print 1 - 1 - 1, 2 ^ 3 ^ 0, 100 / 10 / 2 }
+===
+BEGIN { print !1 + 1, !0 * 3, -2 ^ 2, 2 - -2 }
+===
+BEGIN { print 1 < 2 }
+===
+BEGIN { x = 1 < 2; print x; y = "a" "b" == "ab"; print y }
+===
+BEGIN { print (1, 2) in a }
+===
+BEGIN { print 5 " items"; print 5" items"; print "n=" 5+1 }
+===
+BEGIN { print 1e2, 100 "", 1e2 "", 0.0, 3.0, 10.50e1 }
+===
+BEGIN { x = "1e2"; print x + 0, x == 100, x "" }
+===
+{ print ($2 == 30), ($2 == "30"), ($2 > 100), ($2 "" > 100) }
+===
+BEGIN { a = 1; { a = 2; { print a } } }
+===
+BEGIN { print length() } { print length() }
+===
+BEGIN { print (2 > 1) }
+===
+BEGIN { print(2 > 1) ? "a" : "b" }
+===
+BEGIN { print toupper(substr("abc", 1, 1)) substr("abc", 2) }
+===
+BEGIN { x = 3; x = x++ ; print "k" ; print x == x }
+===
+BEGIN { next }
+===
+{ break }
+===
+BEGIN { delete x["a"]; delete x; print length(x) }
+===
+BEGIN { print substr("hello", "2", "3"), substr(12345, 2, 3) }
+===
+BEGIN { if (("a", "b") in x) print 1; else print 0; x["a", "b"]; if (("a", "b") in x) print 1 }
+===
+BEGIN { printf("%s-%s\n", "a", "b"); printf "%s\n", "c" "d" }
+===
+BEGIN { print sprintf("%03d", 7) sprintf("x") ; print sprintf("%s") }
+===
+END { print $1, NF, NR, FNR }
+===
+/a/ && /l/ || NR == 2
+===
+! /a/ { print NR }
+===
+NF == 0 { print "empty " NR; next } { print $NF }
+===
+BEGIN { a = "10"; b = 9; print (a < b), (a + 0 < b) }
+===
+{ x = $2; if (x > 9) print x }
+===
+BEGIN { print 1; } END { }
+===
+BEGIN { $0 = "3 4"; print $1 * $2, $1 $2, $1 < $2 }
+===
+BEGIN { print NR = 5, NR }
+===
+{ NR = 10; print NR } END { print NR }
+===
+BEGIN { print 010 + 0, "010" + 0, 1.0 }
+===
+BEGIN { print "\/" , "a\/b" }
+===
+BEGIN { print 1 ? 2 ? 3 : 4 : 5, 0 ? 1 : 0 ? 2 : 3 }
+===
+BEGIN { a = 5; a =- 3; print a; a = a -1; print a; print a -1 }
+===
+BEGIN { print 1 / 0 }
+===
+BEGIN { print 5 % 0 }
+===
+BEGIN { print $-1 }
+===
+BEGIN { print length(5 + 6), length 5 }
+===
+BEGIN { x = "a"; y = x ~ "a" ? "yes" : "no"; print y; z = 1 + 1 == 2; print z }
+===
+BEGIN { a["x"] = 1; for (k in a) { delete a[k] } ; print length(a) }
+===
+BEGIN { for (i in 5) print }
+===
+BEGIN { for (i = 0; i < 2; i++) { for (j = 0; j < 2; j++) { if (j == 1) break; print i, j } } }
+===
+BEGIN { printf "%s" , 1 , 2 , 3 ; print "" }
+===
+BEGIN { print -1 " " -1; print 1 -1; print "a" -1 }
+===
+BEGIN { print 1 " " (-1), 3 -(-1) }
+===
+BEGIN { print a++ a, a; print b " " ++b }
+===
+BEGIN{FS=""; $0="abc"; print NF, $2; printf "%c|%c", 321, -191; print "a-]^" ~ /^[\]\-a\^]+$/, "b" ~ /[^\]a]/, "^" ~ /[\^]/, "a" ~ /[\^]/, "-" ~ /[\-]/, "a" ~ /[\-]/, "-" ~ /[\-\^]/, "]" ~ /[\]]/, "]" ~ /[^\]]/ }
+===
+BEGIN { print "a]" ~ /[a]]/, "b-" ~ /[a-]/, "[" ~ /[[]/, "a.b" ~ /[.]/, "a[" ~ /a\[/, "x" ~ /[[:alpha:]]/, "1" ~ /[^[:alpha:]\/]/, "]" ~ /[]]/, "a" ~ /[^]]/ }
+===
+BEGIN { print "b" ~ /[a-c]/, "-" ~ /[a-c]/, "-" ~ /[a\-c]/, "b" ~ /[a\-c]/, "\\" ~ /[a\\]/, "n" ~ /[\n]/, "a\nb" ~ /a[\n]b/, "." ~ /[\.]/, "a" ~ /[\.]/, "$" ~ /[\$]/ }
