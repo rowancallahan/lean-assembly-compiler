@@ -5,14 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex571 : lexAll (x571.length + 1) x571 = some w571 := by decide +kernel
-theorem tok571 : tokens w571 = some S571 := by decide +kernel
-theorem nl571 : x571.getLast? = some 10 := by decide +kernel
-theorem chk571 : chkDef (pDef F D571 T571) di571 d571 T572 = true := by decide +kernel
-theorem lex572 : lexAll (x572.length + 1) x572 = some w572 := by decide +kernel
-theorem tok572 : tokens w572 = some S572 := by decide +kernel
-theorem nl572 : x572.getLast? = some 10 := by decide +kernel
-theorem chk572 : chkDef (pDef F D572 T572) di572 d572 T573 = true := by decide +kernel
 theorem lex573 : lexAll (x573.length + 1) x573 = some w573 := by decide +kernel
 theorem tok573 : tokens w573 = some S573 := by decide +kernel
 theorem nl573 : x573.getLast? = some 10 := by decide +kernel
@@ -33,5 +25,13 @@ theorem lex577 : lexAll (x577.length + 1) x577 = some w577 := by decide +kernel
 theorem tok577 : tokens w577 = some S577 := by decide +kernel
 theorem nl577 : x577.getLast? = some 10 := by decide +kernel
 theorem chk577 : chkDef (pDef F D577 T577) di577 d577 T578 = true := by decide +kernel
+theorem lex578 : lexAll (x578.length + 1) x578 = some w578 := by decide +kernel
+theorem tok578 : tokens w578 = some S578 := by decide +kernel
+theorem nl578 : x578.getLast? = some 10 := by decide +kernel
+theorem chk578 : chkDef (pDef F D578 T578) di578 d578 T579 = true := by decide +kernel
+theorem lex579 : lexAll (x579.length + 1) x579 = some w579 := by decide +kernel
+theorem tok579 : tokens w579 = some S579 := by decide +kernel
+theorem nl579 : x579.getLast? = some 10 := by decide +kernel
+theorem chk579 : chkDef (pDef F D579 T579) di579 d579 T580 = true := by decide +kernel
 
 end SrcGen

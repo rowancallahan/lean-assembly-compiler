@@ -19,7 +19,7 @@ RULES = {  # name: (file, old, new).  `anytype` and `onerow` write the type code
  "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (5, r1) else none"),
  "deadnat": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 then ctrW 0 else"),   # the default of a `Nat` field, of a `Buf` field, is a `UInt64`: only `fields` of attack.py finds it
  "deadbuf": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 36 then ctrW 0 else"),
- "percent": ("Lex2Spec", " || rest.head? == some 37 then none", " then none"),   # `value_of%b` is `value_of`, `%`, `b`: ../v2self/fuzz/wordtok.py must find it
+ "percent": ("Lex2Spec", " || (rest.head? == some 37 && pctW w) then none", " then none"), "four": ("Lex2Spec", "decide (3 < w.length) && !w.any isD", "decide (4 < w.length) && !w.any isD"),   # `value_of%b` is `value_of`, `%`, `b`: ../v2self/fuzz/wordtok.py must find it
  "funany": ("FunSpec", "def isFun (k : UInt64) : Bool := k == 72 || k == 73", "def isFun (k : UInt64) : Bool := decide (71 < k)"),   # any word above 71 stands for `fun`
  "start": ("DsSpec", "if first ts then PropSpec.props ts else none", "PropSpec.props ts"),   # `x y def g ..`: x and y become constructors of `Bool`
  "ltneg": ("Lex2Spec", "else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with", "else match opTable.find? (fun e => e.1 != [60, 45] && e.1.isPrefixOf (c :: r)) with"),   # `a<-b` is `a < -b`
@@ -42,7 +42,7 @@ def rules(n):
     D, ck = build(n, "check", R, *RULES[n])
     if n == "zeros":   # only Lean's verdict on arms that never run can show it
         q = subprocess.run([sys.executable, H + "/../deadarm/deadarm.py", ck, "-", D + "/z", "0"], capture_output=True, text=True); assert q.returncode == 0 or "WRONG ACCEPT (" in q.stdout, q.stderr[-1500:]; return "found by deadarm.py" if q.returncode else None
-    for a in (["../v2self/fuzz/wordtok.py", ck, D + "/w"],) if n in ("percent", "funany", "start", "ltneg", "colneq") else (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
+    for a in (["../v2self/fuzz/wordtok.py", ck, D + "/w"],) if n in ("percent", "four", "funany", "start", "ltneg", "colneq") else (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
         q = subprocess.run([sys.executable, H + "/" + a[0]] + a[1:], capture_output=True, text=True); assert "BAD" in q.stdout or q.returncode == 0, q.stderr[-1500:]
         if q.returncode: return f"found by {a[0]} {' '.join(a[3:])}"
 def code(n):

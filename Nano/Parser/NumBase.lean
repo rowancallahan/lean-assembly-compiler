@@ -673,6 +673,112 @@ theorem u115_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (s : Nat) (hs : s 
     · rw [ite_eq_right g] at h
       rw [u115_ok hl s hs n _ r _ hx2 hnb2 h]; simp
 
+/-- `u129`: what it says of a branch; an `if` is 0 -/
+theorem u129_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) {e : Nd} {r : Buf} {i : Nat} (hx : x.drop i = e.ser ++ r)
+    (hnb : NB np e) (h0 : u129 x (u i) ≠ 0) : (u129 x (u i) = 1 ∧ NumSpec.isNil e = true ∨ u129 x (u i) ≠ 1 ∧ NumSpec.known e = true) ∧
+      ∀ k, NumSpec.br k e = [e] := by
+  have hcl := drop_len hx (ser_pos e)
+  unfold u129 at h0 ⊢
+  rw [tag_rd hx (by omega)] at h0 ⊢
+  cases e with
+  | prim pn as =>
+    have h1 : bget x (u (i + 1)) = u pn := by
+      have := rdh hx (by omega : x.length < 2 ^ 62) (k := 1) (by simp [hdr]); simpa [hdr] using this
+    rw [show u i + 1 = u (i + 1) by rw [lit, u_add], h1]
+    simp (config := {decide := true}) only [hdr, List.getD_cons_zero, ite_true]
+    have h5 : (u pn == u 5) = decide (pn = 5) := u_beq (by have := hnb.1; omega) (by omega)
+    refine ⟨?_, fun k => by cases k <;> rfl⟩
+    by_cases hp : pn = 5
+    · subst hp; exact .inl ⟨rfl, rfl⟩
+    · rw [ite_eq_right (kne (by rw [show (5 : UInt64) = u 5 from rfl, h5]; simp [hp]))]
+      exact .inr ⟨by decide, by simp [NumSpec.known, hp]⟩
+  | loc _ _ => exact ⟨.inr ⟨by simp [hdr], rfl⟩, fun k => by cases k <;> rfl⟩
+  | call _ _ => exact ⟨.inr ⟨by simp [hdr], rfl⟩, fun k => by cases k <;> rfl⟩
+  | _ => simp [hdr] at h0
+
+/-- `u130`: the branches of the pending nodes are `[]` or `known`, and one is `known` unless s is 1 -/
+theorem u130_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) :
+    ∀ (n : Nat) (es : List (Nd × Nat)) (r : Buf) (i : Nat) (s : UInt64),
+    x.drop i = serL (es.map Prod.fst) ++ r → (∀ p ∈ es, NB np p.1 ∧ p.1.ser.length ≤ p.2) → 0 < i →
+    u130 n x (u i) (u es.length) s = 1 →
+    (∀ l ∈ es.flatMap fun p => NumSpec.br p.2 p.1, (NumSpec.isNil l || NumSpec.known l) = true) ∧
+      (s = 1 ∨ (es.flatMap fun p => NumSpec.br p.2 p.1).any NumSpec.known = true)
+  | 0, _, _, _, _, _, _, _, h => by simp [u130] at h
+  | n + 1, [], _, _, s, _, _, _, h => by
+    simp only [u130, List.length_nil, show (u 0 == 0) = true from rfl, ite_true] at h; exact ⟨by simp, .inl h⟩
+  | n + 1, (e, k) :: es, r, i, s, hx, hnb, hi, h => by
+    obtain ⟨k', rfl, hx', hne, -, -, -, hne0, -, -⟩ := wl_step hl hx hnb
+    have hk : e.ser.length ≤ k' + 1 := (hnb (e, k' + 1) (by simp)).2
+    have hrest : ∀ p ∈ es, NB np p.1 ∧ p.1.ser.length ≤ p.2 := fun p hp => hnb p (by simp [hp])
+    have hel : es.length < 2 ^ 23 := by
+      have h1 : es.length ≤ (serL (es.map Prod.fst)).length := by
+        clear hx hnb h hrest hne0 hx' ; induction es with
+        | nil => simp
+        | cons a l ih => have := ser_pos a.1; simp only [List.map_cons, serL, List.length_cons, List.length_append]; omega
+      have := congrArg List.length hx'; simp only [List.length_drop, List.length_append] at this; omega
+    have hcl := drop_len hx' (ser_pos e)
+    have ha : ∀ (j m : Nat), u j + (OfNat.ofNat m : UInt64) = u (j + m) := fun j m => by rw [lit, u_add]
+    rw [List.length_cons] at h
+    simp only [u130] at h
+    rw [ite_eq_right (kne hne0)] at h
+    simp only [List.flatMap_cons]
+    by_cases h4 : (bget x (u i) == 4) = true
+    · rw [ite_eq_left h4] at h
+      rw [tag_rd hx' (by omega)] at h4
+      cases e with
+      | ite c a b t el =>
+        have h0 : x.drop i = [4, u c] ++ (a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ (serL (es.map Prod.fst) ++ r))))) := by
+          rw [hx']; simp [Nd.ser, toU]
+        have hxa : x.drop (i + 2) = a.ser ++ (b.ser ++ (t.ser ++ (el.ser ++ (serL (es.map Prod.fst) ++ r)))) := by
+          simpa using drop_shift h0
+        have hxb := drop_shift hxa
+        have hxt := drop_shift hxb
+        have hlen : (Nd.ite c a b t el).ser.length = 2 + a.ser.length + b.ser.length + t.ser.length + el.ser.length := by
+          simp [Nd.ser]; omega
+        rw [ha i 2] at h
+        rcases u15_ok (by omega) hxa (nb_kids hne a (by simp [kids])) with h15 | ⟨h15, -⟩
+        · rw [h15, u15_zero'] at h; simp at h
+        rw [h15] at h
+        rcases u15_ok (by omega) hxb (nb_kids hne b (by simp [kids])) with h15b | ⟨h15b, -⟩
+        · rw [h15b] at h; simp at h
+        rw [h15b] at h
+        have hq : (u (i + 2 + a.ser.length + b.ser.length) == 0) = false := by
+          rw [u0]; exact u_ne (by omega) (by omega) (by omega)
+        simp only [hq, Bool.false_eq_true, ite_false] at h
+        rw [ha (es.length + 1) 1] at h
+        have ih := u130_ok hl n ((t, k') :: (el, k') :: es) r _ s (by rw [hxt]; simp [serL]) (by
+            intro p hp
+            simp only [List.mem_cons] at hp
+            rcases hp with rfl | rfl | hp
+            · exact ⟨nb_kids hne t (by simp [kids]), by simp only; omega⟩
+            · exact ⟨nb_kids hne el (by simp [kids]), by simp only; omega⟩
+            · exact hrest p hp) (by omega) h
+        simpa only [NumSpec.br, List.flatMap_cons, List.append_assoc] using ih
+      | _ => simp [hdr] at h4
+    · rw [ite_eq_right h4] at h
+      by_cases h0 : u129 x (u i) = 0
+      · rw [ite_eq_left (by simp [h0])] at h; exact absurd h (by decide)
+      rw [ite_eq_right (by simp [h0])] at h
+      obtain ⟨hv, hbr⟩ := u129_ok hl hx' hne h0
+      rcases u15_ok (by omega) hx' hne with h15 | ⟨h15, -⟩
+      · rw [h15] at h; simp at h
+      rw [h15] at h
+      have hq : (u (i + e.ser.length) == 0) = false := by
+        rw [u0]; exact u_ne (by omega) (by omega) (by omega)
+      simp only [hq, Bool.false_eq_true, ite_false] at h
+      rw [show u (es.length + 1) - 1 = u es.length by rw [show (1 : UInt64) = u 1 from rfl, u_sub (by omega) (by omega)]; rfl] at h
+      obtain ⟨g1, g2⟩ := u130_ok hl n es r _ _ (drop_shift hx') hrest (by omega) h
+      rw [hbr]
+      constructor
+      · intro l hl'
+        rcases List.mem_cons.1 hl' with rfl | hl'
+        · rcases hv with ⟨-, hv⟩ | ⟨-, hv⟩ <;> simp [hv]
+        · exact g1 l hl'
+      · rcases hv with ⟨e1, -⟩ | ⟨e1, hv⟩
+        · rw [ite_eq_left (by simp [e1])] at g2
+          exact g2.imp id fun g => by simp only [List.singleton_append, List.any_cons, g, Bool.or_true]
+        · exact .inr (by simp [hv])
+
 /-- `u117`: a let it passes is no nil let -/
 theorem u117_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {s w : Nat} {v b : Nd} {r : Buf} {i : Nat}
     (hx : x.drop i = (Nd.letE s w v b).ser ++ r) (hnb : NB np (.letE s w v b)) (hf : (Nd.letE s w v b).ser.length ≤ f0)
@@ -687,7 +793,7 @@ theorem u117_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {s w : 
   rw [show u i + 3 = u (i + 3) by rw [lit, u_add], show u i + 1 = u (i + 1) by rw [lit, u_add], h1] at h
   simp only [NumSpec.nilN, Bool.or_eq_true]
   by_cases h95 : (u95 16777216 x (u (i + 3)) 1 == 0) = true
-  · left
+  · left; left
     have h95' : u95 16777216 x (u (i + 3)) (u [(v, f0)].length) = 0 := by
       rw [show u [(v, f0)].length = 1 from rfl]; simpa using h95
     have := u95_ok hl 16777216 [(v, f0)] _ (i + 3) (by simpa [serL] using hxv)
@@ -695,10 +801,15 @@ theorem u117_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f0 : Nat) {s w : 
       (by omega) h95' (v, f0) (by simp)
     simp only [Bool.not_eq_true', List.any_eq_false]
     intro l hl'; simpa using this l hl'
-  · right
-    rw [ite_eq_right h95] at h
+  · rw [ite_eq_right h95] at h
     by_cases h97 : (u97 x (u (i + 3)) == 1) = true
-    case neg => rw [ite_eq_right h97] at h; exact absurd h n01
+    case neg =>
+      rw [ite_eq_right h97] at h
+      obtain ⟨g1, g2⟩ := u130_ok hl 16777216 [(v, f0)] _ (i + 3) 0 (by simpa [serL] using hxv)
+        (by intro p hp; simp only [List.mem_singleton] at hp; subst hp; exact ⟨hnv, by simp only; omega⟩) (by omega) h
+      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at g1 g2
+      right; simp only [NumSpec.nilIf, Bool.and_eq_true, List.all_eq_true]; exact ⟨g1, g2.resolve_left (by decide)⟩
+    left; right
     rw [ite_eq_left h97] at h
     dsimp only at h
     have hnil := u97_nil hl hxv hnv (by simpa using h97)

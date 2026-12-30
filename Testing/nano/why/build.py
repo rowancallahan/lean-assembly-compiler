@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build.py OUT: write OUT/why.lean = the compiler's text without `m` + copies of its two loops over the bytes (w8, w9) + why.lean.in with the texts packed into numbers."""
+"""build.py OUT: write OUT/why.lean = the compiler's text without `m` + copies of its two loops over the bytes (e8, e9) + why.lean.in with the texts packed into numbers."""
 import re, sys, pathlib
 here = pathlib.Path(__file__).parent
 src = (here / "../v2self/self_S_input.txt").read_text()
@@ -43,7 +43,7 @@ l = swap(l, "Nat → List UInt8 → Buf → UInt64 → Buf → Buf", "Nat → Li
 l = swap(l, "| 0, x, o, i, h => bpush o (if i < len x then 0 else bget h 7)", "| 0, x, o, i, h => o", 1)
 l = swap(l, "    if i < len x then\n      let c", "    if bget h 7 == 0 then o else if i < len x then\n      let c", 1)
 l = swap(l, "    else bpush o (bget h 7)", "    else o", 1)
-l = re.sub(r"\bl9\b", "w8", l)
+l = re.sub(r"\bl9\b", "e8", l)
 
 # the lexer's loop: the byte p of every word instead of the word; at the end the last byte and 1, or 0 if it refuses
 s = loop("s9")
@@ -55,15 +55,20 @@ def word(a):
 s = calls(s, "s9", 3, word)
 s = swap(s, "if j + 1 == bsize w then o else bnew", "if j + 1 == bsize w then bpush (bpush o p) 1 else bnew", 1)
 s = re.sub(r"\bbnew\b", "(bpush (bpush o p) 0)", s)
-s = re.sub(r"\bs9\b", "w9", s)
+s = re.sub(r"\bs9\b", "e9", s)
+
+# the code generator's driver g42: 1 where it writes code, 0 where it gives nothing
+ms = re.findall(r"^def g42 \(c : List UInt8\) (\(x : Buf\) \(u : UInt64\) :) List UInt8 (:=.*?)(?=^def )", src, re.S | re.M); assert len(ms) == 1, "g42"
+g = swap("def e31 " + ms[0][0] + " UInt64 " + ms[0][1].rstrip() + "\n", "g40 16777216 c o 0 []", "(if bsize o == 0 then 0 else 1)", 1).replace("[]", "0")
 
 w = (here / "why.lean.in").read_text()
+w = swap(w, "-- e31: g42 with 1 for code and 0 for none, written by build.py\n", g, 1)
 def text(m):
-    "«text»( .. ) -> w60 calls around the argument"
+    "«text»( .. ) -> e60 calls around the argument"
     b = m.group(1).encode()
     ks = [int.from_bytes(b[i:i + 8], "little") for i in range(0, len(b), 8)]
     assert ks and 0 not in b
-    return "".join(f"w60 8 x {k:#x} (" for k in reversed(ks)), len(ks)
+    return "".join(f"e60 8 x {k:#x} (" for k in reversed(ks)), len(ks)
 def pack(w):
     while (m := re.search(r"«([^»\n]*)»\(", w)):
         d, i = 1, m.end()
@@ -76,4 +81,5 @@ def pack(w):
 i = w.index("/-! ### the text -/")
 w = w[:i] + pack(w[i:])
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-(out / "why.lean").write_text(head + "\n\n" + l + "\n" + s + "\n" + w)
+T = head + "\n\n" + l + "\n" + s + "\n" + w; ds = re.findall(r"^def (\S+)", T, re.M); assert len(ds) == len(set(ds)), ("two defs of one name", sorted({d for d in ds if ds.count(d) > 1}))
+(out / "why.lean").write_text(T)

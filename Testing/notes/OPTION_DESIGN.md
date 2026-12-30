@@ -210,6 +210,8 @@ The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage'
 Refused, though valid, because of the page: `Option` at the end of a line with its argument on the next one.
 **Type records:** TYPE_REC.md. **Proof tool:** TRIAL_PROOFGEN.md; every accepted program of the tests is proved to compute what Lean's own `m` does.
 
+(744,628 was an allowance of 140 KB for structures, enums and `Option`; no proof needed it. The owner dropped it on 2026-12-29: `selfhost_gate.sh` warns above 900,000 and fails above 1,048,000.)
+
 **Second step: measured, not built.** A prototype without rules and proofs, compiled by nano itself; it gave Lean's values on the 11 programs tried. B2.bin has 740,316 bytes, the limit is 744,628:
 
 | part | bytes | B2.bin | |

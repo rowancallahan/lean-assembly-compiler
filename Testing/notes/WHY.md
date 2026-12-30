@@ -25,7 +25,7 @@ Memory: `bget (bpush bnew a) 0` frees all that `a` used, so any number of runs f
 ## The kinds, first version
 | refused by | the text says | met by |
 |---|---|---|
-| lexer | `a%b` / `a!=b` needs spaces: a word may not stand directly before `%` or `!` | accept_lost, wordtok |
+| lexer | `size%8` / `a!=b` needs spaces: a word may not stand directly before `!`, one of 4 or more letters without a digit not before `%` | accept_lost, wordtok |
 | | nano does not know this sign; text and characters (`"..."`, `'a'`) are not supported | cli |
 | | this word is one of Lean's own and cannot be a name | gpl-os (`none`) |
 | | a number of 2^64 or more; a comment without end | |
@@ -52,11 +52,9 @@ A refusal that fits no line gets the stage's general text. A reason is a guess f
 `test.py` (gate step `why`, x86-64 only): `accepted` exactly when `B2.bin` gives code, on all pools; `cases.txt`, programs with their exact text; one mistake planted in an accepted program (unknown name, word left out, doubled or exchanged, sign, column, `%`, number too big, list used twice): the line must be in the declaration with the mistake. Two wrong `why`s must be found.
 
 ## What it does not do
-* When the compiler runs out of work memory (status -1), `why` does too, and has no line: `why.sh` says so. Every `match` and every declared type takes `Buf`s of 16 MB that are never given back, in the whole program together; with the 896 MB of the native runners about 34 matches on numbers, 28 structures or 14 enums.
+* When the compiler runs out of work memory (status -1), `why` does too, and has no line: `why.sh` says so. Since lists are freed (2026-12-30) no short program is known that does it: 937 enums fit into the 896 MB of the native runners, before 14.
 * Several mistakes: it names the first one only.
 * "does not fit together" is the text for a wrong type or a wrong number of arguments; it names the line, not the word.
 * With a mistake in the head of a definition by cases the line may be the one with `def`.
-* The number rule refuses `(8 : UInt64) ≤ a >>> 2` too, although Lean takes it; so the advice is `let k : UInt64 := 8`.
 * **Open:** a program whose frees the ownership check refuses is compiled without them. Its value is right, but it gives no memory back, and `why` says only `accepted`. It should say one line more:
-  `accepted, but compiled without giving memory back`. How to ask: `(C.w31 1000 a bnew 1).2 = 1` for the program `a` that goes into `o41`. `why`'s own names w10 to w99 are also names of the ownership stage
-  (Erase, Drop) and must be changed first. No such program is known: the gate step `nofallback` asks for every program that a step has accepted.
+  `accepted, but compiled without giving memory back`. How to ask: `(C.w31 1000 a bnew 1).2 = 1` for the program `a` that goes into `o41`. No such program is known: the gate step `nofallback` asks for every program that a step has accepted.

@@ -579,7 +579,7 @@ n03 rej acc
 n04 rej acc
 n05 rej acc
 n06 rej acc
-n07 rej acc
+n07 acc acc
 n08 rej rej
 n09 rej acc
 n10 rej rej
