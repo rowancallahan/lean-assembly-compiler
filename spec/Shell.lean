@@ -258,7 +258,7 @@ def run (W : World) : Cmd → State → State
     if ws = [] then { s with status := 0 } else ws.foldl (fun s w => run W a { s with vars := (x, w) :: s.vars }) s
   | .nothing, s => { s with status := 0 }
   | .blank, s => s      -- also the status stays
-/-- What the lines typed so far do to a session; `none`: a line more is wanted. PROPOSAL, for the owner to decide: after a line that is refused the status is 2, as in bash after a line that it cannot read -/
+/-- What the lines typed so far do to a session; `none`: a line more is wanted. after a line that is refused the status is 2, as in bash after a line that it cannot read -/
 def step (W : World) (tools : List Text) (s : State) (l : Text) : Option State := match read tools (s.vars.map (·.1)) l with
   | .ok c => some (run W c s)
   | .no _ => some { s with status := 2 }

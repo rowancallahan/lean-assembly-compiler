@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # A language for the prompt: draft
-**Nothing uses it yet.** `Shell.lean` (266 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner decides before anything of it goes into `Session.lean`.
+**Nothing uses it yet.** `Shell.lean` (266 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner accepted it on 2026-12-30, with the points under (d); they are not in the draft yet. What building it takes: `SHELL_ESTIMATE.md`.
 
 **The rule:** what is accepted does the same as in bash, as far as the shell goes: words, quotes, order, status, which tools run with which words and which input. Everything else is refused with a reason, before anything runs. What the *tools* do is not bash's; see (c).
 
@@ -57,14 +57,14 @@ bash's column was tried; Smoosh's was read in its text; the standard's is from m
 6. The page: which output do Ctrl-F and Ctrl-B turn, if a line gives several? The simplest: the last one, as today; each of the others is cut to a page, and says how much is missing.
 7. `step`: a program without a stack has to read nested `if` and `for`. Its proof is the largest part of the work. Not estimated yet.
 
-## (d) For the owner to decide
-- **A limit for the number of tools that run.** Every script ends, but `for x in *; do for y in *; do for z in *; ..` in a directory of 1000 names starts a thousand million tools. Proposal: after 100 the script stops and says so.
-- **A file whose name is an option.** `grep rent *` with a file called `-F` in the directory: `grep` takes the name for its option. So whoever names the files changes what a tool does; the same with `"$f"` in a `for` over `*`. bash does the same, so the rule "as in bash" does not help. On our disks it is narrow today: names are shown in capitals, and the only option of our tools in capitals is `-F` of `grep`; any other such name makes the tool fail. An option in capitals more, and it is wider.
-  Proposal: when a `*` finds a name that begins with `-` and nothing stands in front of it, the script stops, with a message that says to write `/*` (with several disks `1:/*`). Not `./*`, as one would in bash: our paths do not know `.`. That covers `"$f"` too, because a name gets into a variable only through a `*`; and `x=-n; head "$x" 3`, where the option is typed, still works.
-  With it, what runs is still the same as in bash up to the stop, and nothing runs after it: as with the limit of 100. The other way, that tools take options only from words typed as they are, would do something else than bash without a word, and each tool would have to know where its words come from.
-- Refusing a tool or a variable that is not known before anything runs: safer than bash, and different from it.
-- Point (c) 5, `grep rent *.TXT`.
-- Whether the line for each pipeline is always shown, or only where it says something new.
+## (d) Decided by the owner, 2026-12-30
+Accepted as suggested; the review of the finished specification is still to come.
+1. **At most 1,000 tools run for one script**, then it stops and says so. Every script ends without it too, but `for x in *; do for y in *; do for z in *; ..` in a directory of 1000 names would start a thousand million.
+2. **A file whose name is an option.** With a file called `-F` in the directory, `grep rent *` takes its name for an option, in bash too: whoever names the files changes what a tool does. So: when a `*` or `?` finds a name that begins with `-` and nothing stands in front of it, the script stops, and the message says to write `/*` (with several disks `1:/*`). Not `./*`: our paths do not know `.`. That covers `"$f"` too, because a name gets into a variable only through a `*`. `x=-n; head "$x" 3`, where the option is typed, still works. What ran before the stop is the same as in bash.
+3. **A tool or a variable that is not known** is refused before anything runs.
+4. **`grep` takes several files**, also `wc`, `cat`, `head`, `tail` and the others where bash's tool does; the output is as the real tool gives it, with its file names. This replaces (c) 5.
+5. **The line that says which command gave which output** is always shown.
+6. **`$?` is 2 after a line that is refused.**
 
 ## (e) Compared with Smoosh
 Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.
@@ -88,4 +88,4 @@ Read at the commit named in (a), and compared for: the order of expansion, quote
 - There are no signals, no jobs and no processes. The parts of a pipeline are functions, so their order cannot be seen.
 - A new line between `for x` and `in`, which the standard allows, is refused.
 
-**Open, for the owner:** what is `$?` after a line that is refused? In Smoosh and bash it is 2 after a line that cannot be read. **Proposal, in the draft now** (`step`): 2 as well, so that `$?` never speaks of a line before the refused one. It is also 2 for what bash would run and we refuse. Tested: where bash cannot read a refused line either, it has the same status, and at its prompt the next line sees it.
+**`$?` after a line that is refused** is 2, as in Smoosh and bash after a line that cannot be read; so it never speaks of a line before the refused one. It is also 2 for what bash would run and we refuse. Tested: where bash cannot read a refused line either, it has the same status, and at its prompt the next line sees it.
