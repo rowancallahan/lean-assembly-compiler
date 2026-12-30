@@ -20,8 +20,8 @@ def q32 (m : Mem) (a : Nat) : Nat := (m a).toNat + 256 * (m (a + 1)).toNat + 655
 /-- what the base says about disk `d` (`M`: the memory at the start): the first block that begins a physical sector (less than such a sector has: for NVMe the firmware says 1 of 1); how many blocks such a sector has, at least 8, because some firmware says 0 or 1 where the disk has more -/
 def lowOf (M : Mem) (d : Nat) : Nat := if q32 M (0x1300048 + 48 * d) = 0 then 0 else n8 M (0x1300040 + 48 * d) % q32 M (0x1300048 + 48 * d)
 def perOf (M : Mem) (d : Nat) : Nat := if q32 M (0x1300048 + 48 * d) < 8 then 8 else q32 M (0x1300048 + 48 * d)
-/-- the same in the cells 28 and 29, when the limits are in force -/
-def EL (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (ED M D B T R d m) ∧ (n8 m (CEL + 224) = lowOf M d) ∧ (n8 m (CEL + 232) = perOf M d)
+/-- the same in the cells 26 and 27, when the limits are in force -/
+def EL (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (ED M D B T R d m) ∧ (n8 m (CEL + 208) = lowOf M d) ∧ (n8 m (CEL + 216) = perOf M d)
 /-- what `boxgates` wrote stays where it is -/
 theorem eg_same {B : Nat} {m m' : Mem} (h : ∀ (i : Nat), (0x20008000 ≤ i ∧ i < 0x2000A000) → m' i = m i) : EG B m → EG B m' := by
   intro ⟨a, b, c⟩; refine ⟨fun k hk => (h _ ?_).trans (a k hk), fun k hk => (h _ ?_).trans (b k hk), fun k hk => (h _ ?_).trans (c k hk)⟩ <;> unfold ways BOS <;> dsimp only <;> omega
@@ -33,8 +33,8 @@ theorem eq_last {M : Mem} {B T R n : Nat} (hn : n ≤ 4) : ∀ (m m' : Mem), (�
   · rw [h _ (by unfold Extra TAB; omega)]; exact c j k hj hk
 theorem ed_last {D : Nat → Nat → List UInt8} {M : Mem} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → ED M D B T R d m → ED M D B T R d m' := by
   intro m m' h ⟨a, k, b⟩; refine ⟨eq_last (by omega) m m' h a, eg_last m m' h k, b.imp id fun e => ⟨?_, e.2⟩⟩; rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact e.1
-/-- the cells 28 and 29 are not among what `ED` speaks of -/
-theorem ed_same {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} {m m' : Mem} (h : ∀ (i : Nat), (i < 0x12000E0 ∨ 0x12000F0 ≤ i) → m' i = m i) : ED M D B T R d m → ED M D B T R d m' := by
+/-- the cells 26 and 27 are not among what `ED` speaks of -/
+theorem ed_same {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} {m m' : Mem} (h : ∀ (i : Nat), (i < 0x12000D0 ∨ 0x12000E0 ≤ i) → m' i = m i) : ED M D B T R d m → ED M D B T R d m' := by
   intro ⟨⟨a, b, c, e⟩, k, q⟩
   refine ⟨⟨?_, ?_, fun j k hj hk => by rw [h (TAB j + k) (by unfold TAB; omega)]; exact c j k hj hk, fun i h1 h2 => (h i (by omega)).trans (e i h1 h2)⟩, eg_same (fun i hi => h i (by omega)) k, q.imp id fun e => ⟨?_, e.2⟩⟩
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact a

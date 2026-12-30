@@ -189,9 +189,9 @@ theorem mark_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (CEL
         · rw [he]; exact ⟨(n8_poke (fun j hj => (g4 j hj).trans (value v j hj)) v.toNat_lt).trans sum, o⟩
       exact after_mono (nxt_p k2 (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .search _ h.1 (Or.inr h.2)
   · exact disk_stage G
-/-- the cells 28 and 29 get what the base said about our disk -/
-theorem sectors_a {l z : UInt64} (hl : l.toNat = lowOf M d) (hz : z.toNat = perOf M d) (hP : Still P 0x12000E0 16) (h : After [] s (I (ED M D B T R d) NO D d P)) : After (ce x 28 l (ce x 29 z [])) s (I (EL M D B T R d) NO D d P) := by
-  have k : After (ce x 29 z []) s (I (ED M D B T R d) NO D d (fun m => (P m) ∧ (n8 m (CEL + 232) = perOf M d))) := by
+/-- the cells 26 and 27 get what the base said about our disk -/
+theorem sectors_a {l z : UInt64} (hl : l.toNat = lowOf M d) (hz : z.toNat = perOf M d) (hP : Still P 0x12000D0 16) (h : After [] s (I (ED M D B T R d) NO D d P)) : After (ce x 26 l (ce x 27 z [])) s (I (EL M D B T R d) NO D d P) := by
+  have k : After (ce x 27 z []) s (I (ED M D B T R d) NO D d (fun m => (P m) ∧ (n8 m (CEL + 216) = perOf M d))) := by
     refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
     refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Extra at k'; omega)) (ed_same (fun j hj => g3 j (by omega)) i.more) ed_last, hP _ _ (fun j hj => g3 j (by omega)) p, ?_⟩
     rw [← hz]; exact n8_poke (fun i hi => (g4 i hi).trans (value z i hi)) z.toNat_lt
@@ -223,7 +223,7 @@ theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (C
     obtain ⟨t1, t2⟩ := table_look s.next 528 536 544 672 rfl rfl rfl (by decide) n1 n2
     have t3 := (table_congr (m := look s.next) (m' := look (D (d % 4294967296) 1)) (a := 528) (a' := 16) (fun i hi => by rw [show 528 + i = 512 + (16 + i) by omega, sh _ (by omega), hb _ (by omega)]) t2).1
     have a' := sectors_a (x := s.next) (P := fun m => ∀ j, j < 560 → m (BLK + j) = look s.next (512 + j)) w1 w3 (fun m m' h p j hj => (h _ (by unfold BLK; omega)).trans (p j hj)) a
-    have k : After (cp s.next (bLK s.next + 16) (lIM s.next) 272 (ce s.next 28 lo (ce s.next 29 per []))) s (I (EL M D B T R d) (table (look s.next) 528) D d Any) := by
+    have k : After (cp s.next (bLK s.next + 16) (lIM s.next) 272 (ce s.next 26 lo (ce s.next 27 per []))) s (I (EL M D B T R d) (table (look s.next) 528) D d Any) := by
       refine after_rcd a' fun t u ⟨i, p⟩ g => ?_
       rw [show (bLK s.next + 16).toNat % 4294967296 = BLK + 16 from rfl, show (lIM s.next).toNat % 4294967296 = LIM from rfl] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
       have c : ∀ j, j < 272 → u.mem (LIM + j) = look s.next (528 + j) := by

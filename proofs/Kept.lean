@@ -4,7 +4,7 @@ import Rounds
 namespace Sys
 open Sandbox (Space Rights)
 /-- the `n` bytes from `a` on have nothing of the tables, nor of the cells 1, 7, 8, 9, 14 and 23 -/
-def Clear (a n : Nat) : Prop := (a + n ≤ 0x1330400 ∨ 0x1330510 ≤ a) ∧ (a + n ≤ 0x1330C00 ∨ 0x1330D10 ≤ a) ∧ (a + n ≤ 0x1331400 ∨ 0x1331510 ≤ a) ∧ (a + n ≤ 0x1331C00 ∨ 0x1331D10 ≤ a) ∧ (a + n ≤ 0x1338110 ∨ 0x1338220 ≤ a) ∧ (a + n ≤ 0x1200008 ∨ 0x1200010 ≤ a) ∧ (a + n ≤ 0x1200048 ∨ 0x1200050 ≤ a) ∧ (a + n ≤ 0x1200070 ∨ 0x1200078 ≤ a) ∧ (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x12000E0 ∨ 0x12000F0 ≤ a) ∧ (a + n ≤ 0x1300000 ∨ 0x1308000 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
+def Clear (a n : Nat) : Prop := (a + n ≤ 0x1330400 ∨ 0x1330510 ≤ a) ∧ (a + n ≤ 0x1330C00 ∨ 0x1330D10 ≤ a) ∧ (a + n ≤ 0x1331400 ∨ 0x1331510 ≤ a) ∧ (a + n ≤ 0x1331C00 ∨ 0x1331D10 ≤ a) ∧ (a + n ≤ 0x1338110 ∨ 0x1338220 ≤ a) ∧ (a + n ≤ 0x1200008 ∨ 0x1200010 ≤ a) ∧ (a + n ≤ 0x1200048 ∨ 0x1200050 ≤ a) ∧ (a + n ≤ 0x1200070 ∨ 0x1200078 ≤ a) ∧ (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x12000D0 ∨ 0x12000E0 ≤ a) ∧ (a + n ≤ 0x1300000 ∨ 0x1308000 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
 /-- the places of the tables and of these cells -/
 def Kept (i : Nat) : Prop := (0x1330400 ≤ i ∧ i < 0x1330510) ∨ (0x1330C00 ≤ i ∧ i < 0x1330D10) ∨ (0x1331400 ≤ i ∧ i < 0x1331510) ∨ (0x1331C00 ≤ i ∧ i < 0x1331D10) ∨ (0x1338110 ≤ i ∧ i < 0x1338220) ∨ (0x1200008 ≤ i ∧ i < 0x1200010) ∨ (0x1200048 ≤ i ∧ i < 0x1200050) ∨ (0x1200070 ≤ i ∧ i < 0x1200078) ∨ Extra i
 theorem clear_kept {a n : Nat} (h : Clear a n) : ∀ i, Kept i → (i < a ∨ a + n ≤ i) := by intro i k; unfold Kept Extra at k; unfold Clear at h; omega
@@ -157,11 +157,11 @@ theorem zer_z {S : Nat → Prop} {a n : UInt64} {A N : Nat} (ha : a.toNat % 4294
     · exact z j q.1 q.2
     · rw [g3 j (by omega)]; exact p j (hj.resolve_right q)
 /-- what is 0 after `clean` -/
-def Swept (i : Nat) : Prop := (i < 0x1200000) ∨ (0x1200018 ≤ i ∧ i < 0x1200020) ∨ (0x1200058 ≤ i ∧ i < 0x12000B8) ∨ (0x12000F0 ≤ i ∧ i < 0x1200200) ∨ (0x1308000 ≤ i ∧ i < 0x1338110) ∨ (0x1400000 ≤ i ∧ i < 0x12000000)
+def Swept (i : Nat) : Prop := (i < 0x1200000) ∨ (0x1200018 ≤ i ∧ i < 0x1200020) ∨ (0x1200058 ≤ i ∧ i < 0x12000B8) ∨ (0x12000E0 ≤ i ∧ i < 0x1200200) ∨ (0x1308000 ≤ i ∧ i < 0x1338110) ∨ (0x1400000 ≤ i ∧ i < 0x12000000)
 theorem clean_a (h : After o s (I E L D d P)) : After (clean x o) s (I E L D d (Zero Swept)) := by
   unfold clean; refine r16_a ?_
   have h0 : After o s (I E L D d (Zero fun _ => False)) := weak h fun _ _ _ f => f.elim
-  refine weak (zer_z (A := 0x1400000) (N := 0x10C00000) rfl rfl (zer_z (A := 0x1308000) (N := 0x30110) rfl rfl (zer_z (A := 0x12000F0) (N := 272) rfl rfl (zer_z (A := 0x1200058) (N := 96) rfl rfl (zer_z (A := 0x1200018) (N := 8) rfl rfl (zer_z (A := 0) (N := 0x1200000) rfl rfl h0 ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) fun m z i hi => z i (by unfold Swept at hi; omega)
+  refine weak (zer_z (A := 0x1400000) (N := 0x10C00000) rfl rfl (zer_z (A := 0x1308000) (N := 0x30110) rfl rfl (zer_z (A := 0x12000E0) (N := 288) rfl rfl (zer_z (A := 0x1200058) (N := 96) rfl rfl (zer_z (A := 0x1200018) (N := 8) rfl rfl (zer_z (A := 0) (N := 0x1200000) rfl rfl h0 ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) ?_ ?_ ?_) fun m z i hi => z i (by unfold Swept at hi; omega)
   all_goals first | omega | (intro i hi; unfold Extra at hi; omega)
 end
 end Sys

@@ -70,8 +70,8 @@ def Few (m : Mem) (a : Nat) : Prop := (n8 m a ≤ 8) ∧ (n8 m (a + 8) ≤ 8)
 def LIM : Nat := 0x1338110
 def NEW : Nat := 0x1338000
 def ROW (j : Nat) : Nat := PRC j + 1024
-/-- the page tables, the cells 7, 8, 23, 28 and 29, what the base says about the disks, and what lies in BOSS -/
-def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x12000E0 ≤ i ∧ i < 0x12000F0) ∨ (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
+/-- the page tables, the cells 7, 8, 23, 26 and 27, what the base says about the disks, and what lies in BOSS -/
+def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x12000D0 ≤ i ∧ i < 0x12000E0) ∨ (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
 /-- `E`: what is known about these; `L`: the limits; `D`: the disks at the start; `d`: our disk -/
 structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where
   limit : (table s.mem LIM = L) ∧ (Few s.mem LIM)

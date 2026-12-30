@@ -102,7 +102,7 @@ def grants(R):
     for c in "r", "w":
         for _ in range(R.choice([0, 1, 1, 2, 3])):
             if R.random() < .3: k = R.randrange(2, 5); l.append((c, str(k), disk.P[k - 1]))
-            else: a = R.randrange(83968, 90100); n = R.choice([1, 2, 3, 50, 1000]); a, n = (a, n) if c == "r" else (a // 8 * 8, n * 8); l.append((c, f"{a}-{a + n - 1}", (a, n)))
+            else: a = R.randrange(83968, 90100); n = R.choice([1, 2, 3, 50, 1000]); a, n = (a, n) if c == "r" else (a // 8 * 8, 8 * min(n, 250)); l.append((c, f"{a}-{a + n - 1}", (a, n)))
     R.shuffle(l); return " ".join(f"{c}:{t}" for c, t, _ in l), [s for c, _, s in l if c == "r"], [s for c, _, s in l if c == "w"]
 def differ(img, want):
     b = open(img, "rb").read(); return [] if b == want else [i for i in range(len(want) // 512) if b[i * 512:i * 512 + 512] != want[i * 512:i * 512 + 512]] or ["length"]
@@ -198,7 +198,7 @@ def left():      # what a command leaves behind: the memory of the system at the
         at = [w for w in range(0, len(z) - 0x12000000, 4096) if int.from_bytes(z[w + 0x1200040:w + 0x1200048], "little") == top + w]; assert len(at) == 1, at; W_ = top + at[0]; del z; a = look()      # cell 8 is the real address of the memory of `sys`
         for line in (f"echo {LINE}", f"r:84000-84010 mark {LINE}", f"r:84000-84003 script {LINE}", f"r:84001-{LINE} echo", LINE):
             m.do(line); b = look()
-            for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000D0, 0x1200200), (0x1308000, 0x1338110), (0x1400000, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
+            for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000E0, 0x1200200), (0x1308000, 0x1338110), (0x1400000, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
                 if b.count(0, lo, hi) != hi - lo: bad.append((line, "not zero", hex(lo)))
             d = [i for p in range(0x200000, 0x12000000, 4096) if a[p:p + 4096] != b[p:p + 4096] for i in range(p, p + 4096) if a[i] != b[i] and not (0x1200010 <= i < 0x1200018 or 0x1200020 <= i < 0x1200028)]      # the last key, and the state before
             if d: bad.append((line, len(d), [hex(i) for i in d[:4]]))

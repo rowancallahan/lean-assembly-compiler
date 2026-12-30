@@ -345,7 +345,7 @@ def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces 
 /-- the rights that were typed become those of process 0 only if they are within the limits, and those to write are whole physical sectors -/
 theorem grants (x o : List UInt8) (h1 : (l8 x 784).toNat ≤ 8) (h2 : (l8 x 792).toNat ≤ 8) :
     grant x o = if (l8 x 512 ≤ 8) ∧ (l8 x 520 ≤ 8) ∧ ((typed x).within (limit x)) then
-      (if whole 9 x 656 (l8 x 520) (g x 28) (g x 29) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else prompt x (say x 21 (g x 29) 12 o)) else bad x 7 o := by
+      (if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else prompt x (say x 21 (g x 27) 12 o)) else bad x 7 o := by
   have key : ∀ {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d], (c ↔ d) → (if c then yes else no) = (if d then yes else no) := by
     intro yes no c d _ _ e; by_cases q : c
     · rw [if_pos q, if_pos (e.1 q)]
