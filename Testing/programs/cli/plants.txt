@@ -67,3 +67,20 @@ patch | tools/patch.lean | (if g != 0 || c != 0 then put [] 2 else if | (if
 patch | tools/patch.lean | if p < r.z && (rd x p == 64 || rd x p == 60 || rd x p == 62) then { k := 0, p := p } else start | start
 patch | tools/patch.lean | if rd x (e - 1) != 10 then put [] 2 else | 
 patch | tools/patch.lean | if t == 32 then run n x d e k u j (i + 1) (g - 1) (c - 1) s (copy (len' x) x f u o) | if t == 32 then run n x d e k u j (i + 1) (g - 1) c s (copy (len' x) x f u o)
+awk | tools/awk.lean | if c == 4 || q != 1 then ok3 r.s 2 q 0 | if c == 4 then ok3 r.s 2 q 0
+awk | tools/awk.lean | if f != 4 && reads1 1099511627776 0 l == 0 then r else | if f != 4 && false then r else
+awk | tools/awk.lean | else if f == 3 then ok3 r.s 0 0 0 else ruleLoop | else ruleLoop
+awk | tools/awk.lean | (put3 r.s.v 33 4 p q) 18 2 0 0 | (put3 r.s.v 33 4 p q) 33 4 p q
+awk | tools/awk.lean | put3 v (c * 3 - 288) (if f == 70 then 3 else 4) e u | put3 v (c * 3 - 288) 3 e u
+awk | tools/awk.lean | p == e || p == t || nameEnd | p == e || nameEnd
+awk | lib/AwkRun.lean | if a == b then 1 else if a + 9223372036854775808 < b + 9223372036854775808 then 0 else 2 | if a == b then 1 else if a < b then 0 else 2
+awk | lib/AwkRun.lean | else if k == 3 then 0 else looksNum h a b | else looksNum h a b
+awk | lib/AwkRun.lean | 1 - (readNum h a b).z | 1
+awk | lib/AwkRun.lean | if j < e then splitC n c (j + 1) e (t + 3) m | if j + 1 < e then splitC n c (j + 1) e (t + 3) m
+awk | lib/AwkRun.lean | if m == 1 then { h := r.h, t := u, ok := 1 } | if m == 1 then { h := r.h, t := u + (q - p), ok := 1 }
+awk | lib/AwkRun.lean | else if o == 3 then c != 1 | else if o == 3 then c == 0
+awk | lib/AwkRun.lean | if isNeg n == 1 then bad s 5 else if n == 0 then ok3 s 4 | if n == 0 then ok3 s 4
+awk | lib/AwkEval.lean | if y == 1 then b else a | if y == 1 then a else b
+awk | lib/AwkEval.lean | if isNeg d == 1 then a else if b - a < d then b | if b - a < d then b
+awk | lib/AwkEval.lean | if isNeg a == isNeg d then 0 else 1 | 0
+awk | lib/AwkEval.lean | c == 8 && h != 1 || c == 9 && h == 1 | c == 8 && h == 1 || c == 9 && h == 1

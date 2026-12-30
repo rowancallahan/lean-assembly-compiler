@@ -370,10 +370,10 @@ def applies (n k : Nat) : When → M Bool
   | .always => return true
   | .expr e => return (← eval n e).isTrue
   | .range a b => do
-    let inside := (← get).open'.contains k
-    if inside || (← eval n a).isTrue then
+    let begins := if (← get).open'.contains k then pure true else (return (← eval n a).isTrue)
+    if ← begins then
       let ends := (← eval n b).isTrue
-      modify fun s => { s with open' := if ends then s.open'.filter (· ≠ k) else if inside then s.open' else k :: s.open' }
+      modify fun s => { s with open' := if ends then s.open'.filter (· ≠ k) else if s.open'.contains k then s.open' else k :: s.open' }
       return true
     else return false
 def runLine' (n : Nat) : Nat → List Rule → M Flow

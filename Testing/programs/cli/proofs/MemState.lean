@@ -105,8 +105,8 @@ theorem State.more {c s st} (S : State c s st) {h' : Buf} {t : UInt64} (k : Keep
 /-- the reason of the program is the reason of the specification -/
 def Why (r : Ans) : Reason → Prop
   | .program => r.e = 1
-  | .notWhole w => r.e = 2 ∧ Str r.s.h r.a r.b w
-  | .large w => r.e = 3 ∧ Str r.s.h r.a r.b w
+  | .notWhole w => r.e = 2 ∧ Str r.s.h r.a r.b w ∧ r.s.h.length < 2 ^ 32
+  | .large w => r.e = 3 ∧ Str r.s.h r.a r.b w ∧ r.s.h.length < 2 ^ 32
   | .zero => r.e = 4
   | .field => r.e = 5
   | .pattern => r.e = 7

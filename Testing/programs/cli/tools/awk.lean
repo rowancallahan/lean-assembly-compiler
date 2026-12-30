@@ -5,7 +5,7 @@
 -- files: after - F:v:
 -- names: yes
 -- status: reason
--- does the rule at j run for this line? The answerR is a, 1 or 0
+-- does the rule at j run for this line? The answer is a, 1 or 0
 def applies1 (j : UInt64) (t l : Buf) (s : Mem) : Ans :=
   let c := bget l j
   if c < 3 then ok3 s 2 0 0 else if c == 3 then ok3 s 2 1 0 else
@@ -22,7 +22,7 @@ def applies1 (j : UInt64) (t l : Buf) (s : Mem) : Ans :=
   let a := r.a
   let b := r.b
   if r.e != 0 then r else ok3 (setCell r.s i (1 - isTrue1 r.s.h d a b)) 2 1 0
--- the rules from j on for one line. The answerR is as in `evalR`
+-- the rules from j on for one line. The answer is as in `evalR`
 def ruleLoop : Nat → UInt64 → Buf → Buf → Mem → Ans
   | 0, j, t, l, s => bad s 8
   | n + 1, j, t, l, s =>
@@ -134,7 +134,7 @@ def startV : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf �
     let q := nameAt 1099511627776 r.h t p 0 nm
     if q < bsize nm then startV n x (k + 2) a r.h u (put3 v (q / 2 * 3 + 48) 4 e u) nm else
     startV n x (k + 2) a r.h u (bpush (bpush (bpush v 4) e) u) (bpush (bpush nm t) p)
--- the answerR: the text, 1 if it is a reason, the status
+-- the answer: the text, 1 if it is a reason, the status
 def why (x : List UInt8) (e a b : UInt64) (h : Buf) : List UInt8 :=
   let o := say 8 x 138419074913 []
   let o := if e == 2 || e == 3 then outAt 1099511627776 h a b o else o

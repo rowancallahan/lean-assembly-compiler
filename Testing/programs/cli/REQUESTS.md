@@ -78,3 +78,19 @@ Lean accepts each of these, nano refuses it; tried on 2026-12-30.
 
   Instead: the tree as numbers in a buffer (`lib/Pat.lean`; each such tree needs a proof that the numbers stand for the tree, for patterns about 250 lines), and one function with one more argument that says which of the two it is. For the parser of `awk` (expressions, statements, both in each other) this is the main work.
 * **The reason of a refusal in a long program:** `Testing/nano/why` runs out of work memory on `tools/sed.lean` with its libraries (41 KB), which nano itself compiles.
+* **At most 249 numbers in the `let`s of one function, and a structure costs more than its fields.** One argument and 249 lines `let x1 : UInt64 := x0 + 1` are accepted, 250 are not. A `let` that is a structure with n fields costs n + (2 + 3 + .. + n):
+
+      structure P where
+        a : UInt64
+        b : UInt64
+        c : UInt64
+        d : UInt64
+        e : UInt64
+      def g (x : UInt64) : P := { a := x, b := x, c := x, d := x, e := x }
+      def f (x : UInt64) : UInt64 :=
+        let p := g x
+        let p := g p.a
+        ..                      -- 13 such lines are accepted, 14 are not (19 numbers each)
+        p.a
+
+  Measured: 62 lines for 2 fields, 31 for 3, 13 for 5, 5 for 8. nano then stops with empty output and no message. The state of `awk` has 3 fields and its answer 5 more, so its interpreter is cut into many small functions, and each needs a theorem of its own. Two things would help: a structure that costs n, and a message that names the function.

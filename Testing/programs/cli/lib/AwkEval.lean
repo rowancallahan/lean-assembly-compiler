@@ -47,7 +47,7 @@ def firstM (m c x : UInt64) (q : UInt64) : UInt64 :=
 def secondM (m c x z : UInt64) : UInt64 :=
   if m == 3 then 3 else if m == 5 then (if c == 35 then 5 else 0) else
   if c == 5 then (if z == 0 then 0 else 1) else if c == 12 then 2 else if c == 13 then 1 else if c == 17 then (if x == 2 then 2 else 1) else 0
--- the answerR after one value, k a b
+-- the answer after one value, k a b
 def oneR (m c x y z k a b : UInt64) (s : Mem) : Ans :=
   if m == 1 then asNum s 0 k a b else if m == 2 then asText s k a b else if m == 4 then ok3 s 3 a 0 else
   if m == 5 then
@@ -68,7 +68,7 @@ def enough (m c x h q : UInt64) : UInt64 :=
   if m == 5 then (if c == 30 || c == 31 || c == 41 || c == 35 && h != 1 then 1 else 0) else
   if c == 5 || c == 11 || c == 12 || c == 13 || c == 8 && h != 1 || c == 9 && h == 1 || c == 17 && (x == 1 || x == 2 || x == 5 && q == 1) then 0 else 1
 -- m: 0 the value of the node k; 1 as a number; 2 as a text; 3 the list of values from k on; 4 what stands on the left of an =: 1 and the name a, or 3 and the number a of the field
--- 5 the statement k; the answerR is 0 go on, 1 break, 2 continue, 3 next, 4 exit
+-- 5 the statement k; the answer is 0 go on, 1 break, 2 continue, 3 next, 4 exit
 def evalR : Nat → UInt64 → UInt64 → Buf → Mem → Ans
   | 0, m, k, t, s => bad s 8
   | n + 1, m, k, t, s =>

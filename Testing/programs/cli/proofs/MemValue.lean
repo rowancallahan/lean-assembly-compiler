@@ -78,14 +78,14 @@ theorem asNum_eq {c s st k a b x} (S : State c s st) (cut : Bool) (V : IsV s k a
       | none =>
         rw [hw] at r5; dsimp only at r5
         rw [r5, if_pos (by simp)]
-        exact .inr (.inr ⟨rfl, r4⟩)
+        exact .inr (.inr ⟨rfl, r4, S.laid.short⟩)
       | some p =>
         obtain ⟨n, exact'⟩ := p
         rw [hw] at r5; dsimp only at r5 ⊢
         obtain ⟨r5, r6⟩ := r5
         rw [r6]
         cases exact' <;> cases cut
-        · rw [if_pos (by decide)]; exact .inr (.inr ⟨rfl, r4⟩)
+        · rw [if_pos (by decide)]; exact .inr (.inr ⟨rfl, r4, S.laid.short⟩)
         · rw [if_neg (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, r5⟩
         · rw [if_neg (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, r5⟩
         · rw [if_neg (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, r5⟩
@@ -175,7 +175,7 @@ theorem calcR_eq {c s st a b x y} (S : State c s st) (o : Op) (ha : IsNum a x) (
   | ok n => rw [hr] at cq; rw [cq.1, if_pos (by decide)]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, cq.2⟩
   | error q =>
     -- the text of the reason
-    have tx : (calc53 o.code a b).why ≠ 0 → (calc53 o.code a b).why ≠ 3 → ∀ q', (∀ s' p q'', Str s' p q'' (intText x ++ o.text ++ intText y) → ∀ e : Mem, e.h = s' → Why { s := e, e := if (calc53 o.code a b).why == 1 then 2 else 3, k := 0, a := p, b := q'' } q') →
+    have tx : (calc53 o.code a b).why ≠ 0 → (calc53 o.code a b).why ≠ 3 → ∀ q', (∀ s' p q'', s'.length < 2 ^ 32 → Str s' p q'' (intText x ++ o.text ++ intText y) → ∀ e : Mem, e.h = s' → Why { s := e, e := if (calc53 o.code a b).why == 1 then 2 else 3, k := 0, a := p, b := q'' } q') →
         Sim c (if (calc53 o.code a b).why == 0 then ok3 s 2 (calc53 o.code a b).k 0 else if (calc53 o.code a b).why == 3 then bad s 4 else if hasRoom s.v 50 != 1 then bad s 21 else
           { s := heapTo s.v (numText b ((numText a (bget s.v 0) s.h).t + 3) (put3 (numText a (bget s.v 0) s.h).h (numText a (bget s.v 0) s.h).t 32 (opSign o.code) 32)).h s.o (numText b ((numText a (bget s.v 0) s.h).t + 3) (put3 (numText a (bget s.v 0) s.h).h (numText a (bget s.v 0) s.h).t 32 (opSign o.code) 32)).t,
             e := if (calc53 o.code a b).why == 1 then 2 else 3, k := 0, a := bget s.v 0, b := (numText b ((numText a (bget s.v 0) s.h).t + 3) (put3 (numText a (bget s.v 0) s.h).h (numText a (bget s.v 0) s.h).t 32 (opSign o.code) 32)).t }) (.error q') (GivesN s) := by
@@ -205,14 +205,14 @@ theorem calcR_eq {c s st a b x y} (S : State c s st) (o : Op) (ha : IsNum a x) (
         · exact g0
         · exact g1.trans og
         · exact g2
-      exact .inr (.inr (w _ _ _ ((u2.str (k1.str r1 (.inl (Nat.le_refl _))) (.inl (by omega))).join mid |>.join u1) _ rfl))
+      exact .inr (.inr (w _ _ _ (by rw [u2.1, hl]; decide) ((u2.str (k1.str r1 (.inl (Nat.le_refl _))) (.inl (by omega))).join mid |>.join u1) _ rfl))
     rw [hr] at cq
     rcases compute_error hr with rfl | rfl | rfl
     · rw [show (calc53 o.code a b).why = 3 from cq, if_neg (by decide), if_pos (by decide)]; exact Sim.wrong rfl rfl
     · have e : (calc53 o.code a b).why = 1 := cq
-      exact tx (by rw [e]; decide) (by rw [e]; decide) _ fun h p q sq m hm => by subst hm; rw [e]; exact ⟨rfl, sq⟩
+      exact tx (by rw [e]; decide) (by rw [e]; decide) _ fun h p q sh sq m hm => by subst hm; rw [e]; exact ⟨rfl, sq, sh⟩
     · have e : (calc53 o.code a b).why = 2 := cq
-      exact tx (by rw [e]; decide) (by rw [e]; decide) _ fun h p q sq m hm => by subst hm; rw [e]; exact ⟨rfl, sq⟩
+      exact tx (by rw [e]; decide) (by rw [e]; decide) _ fun h p q sh sq m hm => by subst hm; rw [e]; exact ⟨rfl, sq, sh⟩
 theorem catR_eq {c s st a b d e w u} (S : State c s st) (h1 : Str s.h a b w) (l1 : Live s a b) (h2 : Str s.h d e u) (l2 : Live s d e) : Sim c (catR s a b d e) (.ok (w ++ u, st)) (GivesT s) := by
   have L := S.laid
   have a1 := h1.len; have a2 := h2.len; have b1 := h1.le; have b2 := h2.le

@@ -1,5 +1,5 @@
 # `awk`: the plan, and how far it is
-**Step 1 is done:** a specification that runs, compared with three real awks. Of the program only the numbers exist so far.
+**Steps 1 and 2 are done:** a specification that runs, compared with three real awks; and a program for everything but patterns, arrays and `printf`, proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that it cannot.
 
 ## Map of the specification
 **Read these 110 lines first; they carry the meaning:** `eval` (60 lines: what each expression gives) and `exec` (45 lines: what each statement does), both in [proofs/AwkSpec.lean](proofs/AwkSpec.lean).
@@ -76,7 +76,18 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
 
 ## Steps, each pushed and reported
 1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 16 mistakes planted in the specification: 15 found, the 16th made an endless loop. `awk_corners.txt`: 135 small programs about corners. No program yet, so nothing is proved.
-2. **Begun:** the numbers, `lib/Whole.lean`: the six operations are proved to be those of the specification (`calc_eq` in [proofs/Whole.lean](proofs/Whole.lean)), for all numbers, with the kind of reason when they stop; the text of the reason is not covered yet. Still open: reading words and trees, then the interpreter without arrays and patterns: numbers, strings, fields, `print`. Then its proof.
+2. **Done.** The program without patterns, arrays and `printf`, and its proof. The parts:
+
+   | | program | proof |
+   |---|---|---|
+   | numbers | `lib/Whole`, `lib/Heap` | `Whole`, `ReadNum` |
+   | words | `lib/AwkWords` | `Word*` |
+   | tree | `lib/AwkParse` | `Tree*`, `RuleRead` |
+   | values, fields, the two halves | `lib/AwkRun` | `Mem*` |
+   | the interpreter | `lib/AwkEval` | `EvalSteps`, `EvalProof`, `ExecProof` |
+   | rules, lines, files, options | `tools/awk.lean` | `RunProof`, `FileProof`, `StartProof`, `awk` |
+
+   Open: a theorem that says when the program does *not* stop with "not there yet" or "no room".
 3. Patterns, `sub`, `gsub`, `split`, `match`.
 4. Arrays, `for (k in a)`, `printf`.
 

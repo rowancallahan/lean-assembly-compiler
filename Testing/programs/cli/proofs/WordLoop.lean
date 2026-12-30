@@ -9,6 +9,7 @@ structure Reading' (h w nm : Buf) (t : UInt64) (own : List Bytes) (ws : List Wor
 structure Worded (h : Buf) (t : UInt64) (own : List Bytes) (ws : List Word) (o : Option (List Word)) (r : Wds) : Prop where
   keep : Keep h r.h t.toNat r.t.toNat ∧ t.toNat ≤ r.t.toNat ∧ r.t.toNat ≤ h.length
   small : r.ok.toNat ≤ 3
+  sizes : r.w.length ≤ 2000003 ∧ r.nm.length ≤ 2000002
   refused : r.ok = 0 → o = none
   fine : r.ok = 1 → ∃ ws' own', o = some ws' ∧ Reading' r.h r.w r.nm r.t (own ++ own') (ws ++ ws')
 theorem valueEnds_eq {names h c a b x} (p : IsWord names h c a b x) : (valueEnds c a == 0) = !endsValue x := by
@@ -81,20 +82,20 @@ theorem getLast_word {names h w ws x} (p : Words names h w (ws ++ [x])) (hw : w.
 theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm : Buf) (l : Bytes) (own : List Bytes) (ws : List Word), Str h i e l → e.toNat ≤ t.toNat → Reading' h w nm t own ws → w.length ≤ 2000003 → nm.length ≤ 2000002 →
     Worded h t own ws (wordsOf n ws.getLast? l) (words3 n i e t h w nm) := by
   induction n with
-  | zero => intro i e t h w nm l own ws _ _ st _ _; exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, st.room.1⟩, by show (0 : UInt64).toNat ≤ 3; decide, fun _ => rfl, fun r => absurd (show (0 : UInt64) = 1 from r) (by decide)⟩
+  | zero => intro i e t h w nm l own ws _ _ st hw hnm; exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, st.room.1⟩, by show (0 : UInt64).toNat ≤ 3; decide, ⟨hw, hnm⟩, fun _ => rfl, fun r => absurd (show (0 : UInt64) = 1 from r) (by decide)⟩
   | succ n ih =>
     intro i e t h w nm l own ws s he st hw hnm
     have rm := st.room
     obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
     -- the ways to stop
     have stop : ∀ (k : UInt64) (o : Option (List Word)), k ≠ 1 → k.toNat ≤ 3 → (k = 0 → o = none) → Worded h t own ws o ⟨h, t, w, nm, k⟩ := fun k o h1 h2 h3 =>
-      ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, h2, h3, fun r => absurd r h1⟩
+      ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, h2, ⟨hw, hnm⟩, h3, fun r => absurd r h1⟩
     have swz := size_at w (by omega); have snz := size_at nm (by omega)
     rw [words3, hN]
     cases l with
     | nil =>
       rw [if_pos (by simp [s.nil.2])]
-      exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, by show (1 : UInt64).toNat ≤ 3; decide, fun r => absurd (show (1 : UInt64) = 0 from r) (by decide), fun _ => ⟨[], [], rfl, by simpa using st⟩⟩
+      exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, by show (1 : UInt64).toNat ≤ 3; decide, ⟨hw, hnm⟩, fun r => absurd (show (1 : UInt64) = 0 from r) (by decide), fun _ => ⟨[], [], rfl, by simpa using st⟩⟩
     | cons c l =>
     obtain ⟨c1, c2, c3, c4⟩ := s.cons
     rw [if_neg (by simp [c1])]
@@ -119,7 +120,7 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm : Buf) (l : Bytes) (o
       rw [List.getLast?_append] at r'
       simp only [List.getLast?_singleton, Option.some_or] at r'
       generalize words3 n j e t' h' (word3 w k a b) nm = q at r' ⊢
-      refine ⟨⟨ke.then r'.keep.1 up r'.keep.2.1, by have := r'.keep.2.1; omega, by have := r'.keep.2.2; rw [ke.1] at this; exact this⟩, r'.small, fun z => by rw [r'.refused z]; rfl, fun z => ?_⟩
+      refine ⟨⟨ke.then r'.keep.1 up r'.keep.2.1, by have := r'.keep.2.1; omega, by have := r'.keep.2.2; rw [ke.1] at this; exact this⟩, r'.small, r'.sizes, fun z => by rw [r'.refused z]; rfl, fun z => ?_⟩
       obtain ⟨ws', own', h1, h2⟩ := r'.fine z
       exact ⟨x :: ws', own', by rw [h1]; rfl, by simpa using h2⟩
     have same : ∀ (j k a b : UInt64) (x : Word) (r : Bytes), Str h j e r → IsWord (ownVars ++ own) h k a b x → k ≠ 2 → Worded h t own ws ((wordsOf n (some x) r).map (x :: ·)) (words3 n j e t h (word3 w k a b) nm) :=
@@ -160,7 +161,7 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm : Buf) (l : Bytes) (o
         obtain ⟨u, r, h1, h2, h3, _⟩ := Q.fine z
         rw [h1]; exact one q.h q.t q.i 2 t q.t (.str u) r Q.keep Q.up.1 Q.up.2 h3 ⟨rfl, h2⟩ (fun _ => Nat.le_refl _)
       · rw [if_pos (by simpa using z)]
-        refine ⟨⟨Q.keep, Q.up.1, Q.up.2⟩, ?_, fun r => ?_, fun r => absurd r z⟩
+        refine ⟨⟨Q.keep, Q.up.1, Q.up.2⟩, ?_, ⟨hw, hnm⟩, fun r => ?_, fun r => absurd r z⟩
         · show q.ok.toNat ≤ 3; rcases Q.small with r | r | r <;> rw [r] <;> decide
         · rw [Q.refused r]
     rw [if_neg (by simpa using b5), isLet_eq]
@@ -252,7 +253,7 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm : Buf) (l : Bytes) (o
             rw [List.getLast?_append] at r'
             simp only [List.getLast?_singleton, Option.some_or] at r'
             generalize words3 n j e t h (word3 w 3 (p / 2 + 12) 0) (nm ++ [i, j]) = q at r' ⊢
-            refine ⟨r'.keep, r'.small, fun z => by rw [r'.refused z]; rfl, fun z => ?_⟩
+            refine ⟨r'.keep, r'.small, r'.sizes, fun z => by rw [r'.refused z]; rfl, fun z => ?_⟩
             obtain ⟨ws', own', h1, h2⟩ := r'.fine z
             exact ⟨.name x :: ws', x :: own', by rw [h1]; rfl, by simpa using h2⟩
         · rw [if_pos (by rw [UInt64.le_iff_toNat_le]; exact o2)]
