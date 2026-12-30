@@ -259,15 +259,17 @@ def endStmt : List Word → Option (List Word)
   | .op "\n" :: l => some l
   | .op "}" :: l => some (.op "}" :: l)
   | _ => none
+/-- the word `s` stands here: what is behind it -/
+def after' (s : String) (l : List Word) : Option (List Word) := if l.head? = some (.op s) then some l.tail else none
+/-- behind the piece the word `s` must stand -/
+def thenWord (s : String) (p : Part α) : Part α := p.bind fun (x, l) => (after' s l).map (x, ·)
 def ended' (s : Stmt) (l : List Word) : Part Stmt := (endStmt l).map (s, ·)
 /-- `print a, b` or `print (a, b)`. `print a > b` would write to a file: refused, for the `>` is left over -/
 def printArgs (n : Nat) (l : List Word) : Part (List Expr) :=
-  if (endStmt l).isSome then some ([], l) else match l with
-  | .op "(" :: l' => match argsAt n true l' with
-    | some (_ :: _ :: _, .op ")" :: .op "in" :: _) => argsAt n false l
-    | some (e :: e' :: es, .op ")" :: l) => some (e :: e' :: es, l)
-    | _ => argsAt n false l
-  | l => argsAt n false l
+  if (endStmt l).isSome then some ([], l) else
+  match (after' "(" l).bind fun l => thenWord ")" (argsAt n true l) with
+  | some (es, r) => if es.length = 1 ∨ r.head? = some (.op "in") then argsAt n false l else some (es, r)
+  | none => argsAt n false l
 /-- a statement that may stand in the head of a `for` -/
 def simpleAt (n : Nat) : List Word → Part Stmt
   | .op "print" :: l => (printArgs n l).map fun (es, l) => (.print es, l)
@@ -278,11 +280,21 @@ def simpleAt (n : Nat) : List Word → Part Stmt
   | .op "delete" :: .name a :: l => some (.delete a none, l)
   | l => (exprAt n true true 0 l).map fun (e, l) => (.expr e, l)
 /-- `( e )` -/
-def inParens (n : Nat) : List Word → Part Expr
-  | .op "(" :: l => match exprAt n true true 0 l with
-    | some (e, .op ")" :: l) => some (e, l)
-    | _ => none
-  | _ => none
+def inParens (n : Nat) (l : List Word) : Part Expr := (after' "(" l).bind fun l => thenWord ")" (exprAt n true true 0 l)
+/-- the three parts in the head of a `for` -/
+def firstOf (n : Nat) (l : List Word) : Part Stmt := match after' ";" l with
+  | some l => some (.block [], l)
+  | none => thenWord ";" (simpleAt n l)
+def testOf (n : Nat) (l : List Word) : Part Expr := match after' ";" l with
+  | some l => some (.num 1, l)
+  | none => thenWord ";" (exprAt n true true 0 l)
+def stepOf (n : Nat) (l : List Word) : Part Stmt := match after' ")" l with
+  | some l => some (.block [], l)
+  | none => thenWord ")" (simpleAt n l)
+/-- behind newlines and one `;` -/
+def overEnd (l : List Word) : List Word := match after' ";" (newlines l) with
+  | some l => newlines l
+  | none => newlines l
 mutual
 /-- `inLoop`: `break` and `continue` have a loop around them; `main`: `next` is allowed -/
 def stmtAt (main : Bool) : Nat → Bool → List Word → Part Stmt
@@ -291,35 +303,13 @@ def stmtAt (main : Bool) : Nat → Bool → List Word → Part Stmt
     match l with
     | .op "{" :: l => (blockAt main n inLoop l).map fun (ss, l) => (.block ss, l)
     | .op ";" :: l => some (.block [], l)
-    | .op "if" :: l => match inParens n l with
-      | none => none
-      | some (c, l) => match stmtAt main n inLoop (newlines l) with
-        | none => none
-        | some (a, l) =>
-          let l' := match newlines l with | .op ";" :: l => newlines l | l => l
-          match l' with
-          | .op "else" :: l => (stmtAt main n inLoop (newlines l)).map fun (b, l) => (.ite c a b, l)
-          | _ => some (.ite c a (.block []), l)
+    | .op "if" :: l => (inParens n l).bind fun (c, l) => (stmtAt main n inLoop (newlines l)).bind fun (a, l) => match after' "else" (overEnd l) with
+      | some l => (stmtAt main n inLoop (newlines l)).map fun (b, l) => (.ite c a b, l)
+      | none => some (.ite c a (.block []), l)
     | .op "while" :: l => (inParens n l).bind fun (c, l) => (stmtAt main n true (newlines l)).map fun (b, l) => (.loop c b (.block []), l)
-    | .op "do" :: l => match stmtAt main n true (newlines l) with
-      | none => none
-      | some (b, l) =>
-        let l' := match newlines l with | .op ";" :: l => newlines l | l => l
-        match l' with
-        | .op "while" :: l => (inParens n l).bind fun (c, l) => ended' (.doWhile b c) l
-        | _ => none
+    | .op "do" :: l => (stmtAt main n true (newlines l)).bind fun (b, l) => (after' "while" (overEnd l)).bind fun l => (inParens n l).bind fun (c, l) => ended' (.doWhile b c) l
     | .op "for" :: .op "(" :: .name x :: .op "in" :: .name a :: .op ")" :: l => (stmtAt main n true (newlines l)).map fun (b, l) => (.forIn x a b, l)
-    | .op "for" :: .op "(" :: l =>
-      let first : Part Stmt := match l with
-        | .op ";" :: l => some (.block [], l)
-        | l => (simpleAt n l).bind fun (s, l) => match l with | .op ";" :: l => some (s, l) | _ => none
-      let test := fun (l : List Word) => (match newlines l with
-        | .op ";" :: l => some (.num 1, l)
-        | l => (exprAt n true true 0 l).bind fun (c, l) => match l with | .op ";" :: l => some (c, l) | _ => none : Part Expr)
-      let step := fun (l : List Word) => (match newlines l with
-        | .op ")" :: l => some (.block [], l)
-        | l => (simpleAt n l).bind fun (s, l) => match l with | .op ")" :: l => some (s, l) | _ => none : Part Stmt)
-      first.bind fun (i, l) => (test l).bind fun (c, l) => (step l).bind fun (s, l) => (stmtAt main n true (newlines l)).map fun (b, l) => (.block [i, .loop c b s], l)
+    | .op "for" :: l => (after' "(" l).bind fun l => (firstOf n l).bind fun (i, l) => (testOf n (newlines l)).bind fun (c, l) => (stepOf n (newlines l)).bind fun (s, l) => (stmtAt main n true (newlines l)).map fun (b, l) => (.block [i, .loop c b s], l)
     | .op "break" :: l => if inLoop then ended' .brk l else none
     | .op "continue" :: l => if inLoop then ended' .cont l else none
     | .op "next" :: l => if main then ended' .next l else none
@@ -333,11 +323,10 @@ def blockAt (main : Bool) : Nat → Bool → List Word → Part (List Stmt)
     | l => (stmtAt main n inLoop l).bind fun (s, l) => (blockAt main n inLoop l).map fun (ss, l) => (s :: ss, l)
 end
 /-- the action, if there is one; else the line is printed -/
-def actionAt (n : Nat) (main : Bool) : List Word → Part Stmt
-  | .op "{" :: l => stmtAt main n false (.op "{" :: l)
-  | l => if main then match l with
-    | [] => some (.print [], [])
-    | l => (endStmt l).bind fun r => if r.head? = some (.op "}") then none else some (.print [], r) else none
+def actionAt (n : Nat) (main : Bool) (l : List Word) : Part Stmt :=
+  if l.head? = some (.op "{") then stmtAt main n false l else
+  if !main then none else
+  if l = [] then some (.print [], []) else (endStmt l).bind fun r => if r.head? = some (.op "}") then none else some (.print [], r)
 def rulesAt : Nat → List Word → Option (List Rule)
   | 0, _ => none
   | n + 1, l =>
@@ -349,10 +338,9 @@ def rulesAt : Nat → List Word → Option (List Rule)
     | .op "BEGIN" :: l => rule .begin false l
     | .op "END" :: l => rule .ends false l
     | .op "{" :: l => rule .always true (.op "{" :: l)
-    | l => match exprAt n true true 0 l with
-      | none => none
-      | some (a, .op "," :: l) => (exprAt n true true 0 (newlines l)).bind fun (b, l) => rule (.range a b) true l
-      | some (a, l) => rule (.expr a) true l
+    | l => (exprAt n true true 0 l).bind fun (a, l) => match after' "," l with
+      | some l => (exprAt n true true 0 (newlines l)).bind fun (b, l) => rule (.range a b) true l
+      | none => rule (.expr a) true l
 
 /-- the program of a text -/
 def program (l : Bytes) : Option (List Rule) := (wordsOf maxSteps none l).bind fun ws => rulesAt maxSteps ws

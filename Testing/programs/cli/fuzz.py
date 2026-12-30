@@ -593,7 +593,7 @@ def hx (l : List UInt8) : String := String.join (l.map fun b => let d := fun (n 
     IO.println s!"R {r.1.toNat} {hx r.2}"
 """
 def one_spec(t):
-    text = subprocess.run([f"{H}/prove.sh", "--text", t], capture_output=True, text=True, check=True).stdout
+    text = subprocess.run([f"{H}/prove.sh", "--spec", t], capture_output=True, text=True, check=True).stdout
     if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
     named = "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
