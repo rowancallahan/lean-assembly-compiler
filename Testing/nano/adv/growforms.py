@@ -235,7 +235,7 @@ def reuse(n, seed):
     bad = 0; H1 = []
     with Pool(int(os.environ.get("J", 4))) as p: R = p.map(leak1, [("reuse", (t(12), t(24))) for t in T], chunksize=1)
     A = [r for r in R if r]; B = [r for r in A if r[1] == "stop" or any(h2 > h1 for h1, h2 in r[2])]
-    print(f"reuse: {len(T)} programs, accepted {len(A)}, more heap with twice the rounds in {len(B)}, largest heap {max(h for r in A if r[1] != 'stop' for x in r[2] for h in x)} bytes", flush=True)
+    print(f"reuse: {len(T)} programs, accepted {len(A)}, more heap with twice the rounds in {len(B)}, largest heap {max([h for r in A if r[1] != 'stop' for x in r[2] for h in x] + [0])} bytes", flush=True)
     for r in B[:4]: print("  MORE", r[2], r[3], "\n" + r[4][-1500:])
     return len(B)
 def main():
