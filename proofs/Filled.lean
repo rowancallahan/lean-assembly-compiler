@@ -75,6 +75,14 @@ theorem table_first {E : Disk} (h0 : E 0 = D 0) (hE : Full E) {new : List (Nat �
   refine s2.imp_of_mem fun {x y} mx my h e => ?_
   have mx := (List.mem_filter.1 mx).2; have my := (List.mem_filter.1 my).2; simp only [beq_iff_eq] at mx my
   apply h; have := Nat.div_add_mod x.1 128; have := Nat.div_add_mod y.1 128; rw [mx] at *; rw [my] at *; omega
+/-- the writes of `table` lie in the table -/
+theorem table_place {new : List (Nat × Nat)} (k : ∀ x ∈ new, x.1 < V.top) {w : Nat × List UInt8} (m : w ∈ table D V new) : V.table ≤ w.1 ∧ w.1 < V.table + le (D 0) 16 1 * le (D 0) 36 4 := by
+  unfold table at m; dsimp only at m
+  simp only [List.mem_flatMap, List.mem_range, List.mem_map, List.mem_filter, List.any_eq_true, beq_iff_eq] at m
+  obtain ⟨i, i1, y, ⟨t, ⟨-, x, x1, x2⟩, rfl⟩, rfl⟩ := m
+  have a := k x x1; have b := F.top
+  have t2 : (i + 1) * le (D 0) 36 4 ≤ le (D 0) 16 1 * le (D 0) 36 4 := Nat.mul_le_mul_right _ i1
+  rw [Nat.add_mul, Nat.one_mul] at t2; dsimp only; omega
 theorem table_has {E : Disk} (h0 : E 0 = D 0) {new : List (Nat × Nat)} {x : Nat × Nat} (m : x ∈ new) (k : x.1 < V.top) : ∃ b, (V.table + x.1 / 128, b) ∈ table E V new := by
   unfold table; dsimp only; rw [h0]; simp only [List.mem_flatMap, List.mem_range, List.mem_map, List.mem_filter, List.any_eq_true, beq_iff_eq]
   exact ⟨_, 0, Nat.pos_of_ne_zero F.copies, _, ⟨x.1 / 128, ⟨by omega, x, m, rfl⟩, rfl⟩, by simp; rfl⟩
