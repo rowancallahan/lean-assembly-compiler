@@ -84,9 +84,18 @@ def stray():
 "behind":H1+"{w}\n"+G1,"behind enum":"inductive C where\n  | red | blue\n"+H1+"{w}\n"+G1,"private":"{w} private "+H1+G1,"private2":"private {w} "+H1+G1,"sect enum":"section\n{w} inductive C where\n  | red | blue\nend\n"+G1,"sect struct":"section\n{w} structure C where\n  a : UInt64\nend\n"+G1,"def name":"def {w} h (p : UInt64) : UInt64 := p\n"+G1,"def name2":"def h {w} (p : UInt64) : UInt64 := p\n"+G1,"def arg":"def h (p : UInt64) {w} : UInt64 := p\n"+G1,"def ty":"def h (p : UInt64) : UInt64 {w} := p\n"+G1,"def ty0":"def h (p : UInt64) : {w} UInt64 := p\n"+G1,"open":"open {w}\n"+G1,"open in":"inductive C where\n  | red\nopen C {w}\n"+G1,"open in0":"inductive C where\n  | red\nopen {w} C\n"+G1}
     for k, f in F.items():
         for w in W: [P.setdefault(f.replace("{w}", x) + M1, (k, x)) for x in (w, *[y for z in ("Bool", "true", "false") for y in (f"{w} {z}", f"{z} {w}")])]
+    for t, k in list(P.items()): P.setdefault(t.replace("def m (", "def uu (x : UInt64) : UInt64 := if true then x else 1\ndef m ("), ("true", *k))
     for t, k in list(P.items()):
         P.setdefault("namespace Nn7\n" + t + "end Nn7\n", ("ns", *k))
         if t.startswith(("inductive", "structure")): P.setdefault("def h0 (p : UInt64) : UInt64 := p\n" + t, ("second", *k))
+    return P
+def every():
+    """words that a stage treats specially, and a plain name, alone and in pairs, in front of every token of the rich programs, each also behind `section` and in a namespace, with a `true` in the text"""
+    W = "Bool true false True False some none Option instance deriving where namespace section end open foo foo.bar .red Unit Prod Nat private theorem example variable abbrev mutual".split(); P = {}; U = "def uu (x : UInt64) : UInt64 := if true then x else 1\n"
+    V = W + [f"{x} {y}" for x in ("Bool", "foo", "true", "Option") for y in ("Bool", "foo", "true", "Option")] + ["Bool foo bar", "foo : Bool", "(foo : Bool)", "| foo", "| Bool"]
+    for b in RICH:
+        for t, k in ((b, ""), *([] if "namespace" in b or "section" in b else [("section\n" + U + b.rstrip("\n") + "\nend\n", "section"), ("namespace Nn7\n" + U + b.rstrip("\n") + "\nend Nn7\n", "namespace")])):
+            for x in body(t): a = x.span()[0]; [P.setdefault(t[:a] + w + " " + t[a:], (k, x[0], w)) for w in V]
     return P
 def pipes():
     """comparisons, words and brackets on both sides of `|>` and `<|`, in every place of a value; an operand missing"""
@@ -400,7 +409,7 @@ def part(f, every=1, first=0):
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
 SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms types auto big chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
-    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built", "names", "pipes", "stray"], __doc__; seed = int(os.environ.get("SEED", 1))
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built", "names", "pipes", "stray", "every"], __doc__; seed = int(os.environ.get("SEED", 1))
     if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 199), ("own", 499), ("near", 5), ("trivia", 211), ("spaces", 29), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23), ("types", 31), ("auto", 5), ("big", 37)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 3000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
