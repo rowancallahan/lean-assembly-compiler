@@ -157,7 +157,7 @@ theorem Goes.after {m r} (nc : C F.gate = none) (g : Goes F Good (fun r => r.see
 /-- the first instruction of the loop, alone -/
 theorem first_num {s : X86KState} {l c d n} (h : Is s (.num d n :: l) c) : ∃ s', x86K.step s = some s' ∧ Is s' l (c.set d (UInt64.ofNat n)) := by
   obtain ⟨p, hp, hf, ok, pre, q⟩ := h.fetch; simp only [fine, decide_eq_true_eq] at ok
-  obtain ⟨s', e, sm, r⟩ := i_num s d n ok.1 ok.2 hf; exact ⟨s', e, h.sets hp sm q r⟩
+  obtain ⟨s', e, sm, r⟩ := i_num s d n ok.1 (by omega) hf; exact ⟨s', e, h.sets hp sm q r⟩
 /-- after a STOP: a jump to itself -/
 theorem rests {s : X86KState} {c} (h : Is s (Asm.behind 215) c) : ∃ s', x86K.step s = some s' ∧ Is s' (Asm.behind 215) c := by
   rw [show Asm.behind 215 = .jmp 215 :: (Asm.behind 215).tail by decide +kernel] at h
