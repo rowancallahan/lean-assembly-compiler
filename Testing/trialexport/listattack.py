@@ -39,6 +39,9 @@ P = {k: p for k, p in P.items() if p}
 # names that the tool makes itself (`low.is_f`, `low.tx`, `cut`, ..), and names of the prelude's lemmas, as names of the program's defs
 N = ['is_m', 'is_f', 'tx', 'low', 'nano', 'cut', 'bytes', 'copy', 'same', 'app', 'm_eq', 'f_eq', 'tx_0', 'table', 'correct', 'src', 'CodeComputes', 'Trial', 'Lists', 'Enums', 'encBool', 'E', 'bt0', 'ih', 'ih0', 'NanoUser', 'enc_C', 'get_C_0_0', 'rfl', 'simp', 'List', 'UInt64', 'HAppend']
 HN = {n: (F.replace(' f ', f' {n} ').replace(' f x', f' {n} x') % ('[]', f'7 :: b :: {n} t'), F.replace(' f ', f' {n} ').replace(' f x', f' {n} x') % ('[]', f'8 :: b :: {n} t')) for n in N}
+# words where none may stand: Lean refuses the program; nano once read it as the one without the word (`| red | blue Bool`).  Lean's side with the word, nano's text without: no theorem, whatever Lean makes of the rest
+B0 = 'inductive C where\n  | r | g | u%s\ndef g (c : C) : UInt64 := match c with | .r => 1 | _ => 2\n%s' + M + "puts (put [] (g .u)) \"a\"%s"
+ST = {(i, w): (B0 % tuple(w if i == j else '' for j in range(3)), B0 % ('', '', '')) for i in range(3) for w in (' Bool', ' C', ' List', ' x', ' puts', ' 3', ' true', ' "a"', ' String', ' where', ' | r', ' : C')}
 J = int(sys.argv[2]) if len(sys.argv) > 2 else 4; Q = []; T = {}
 def file(p):
     if p not in T: T[p] = f'{D}/p{len(T)}.lean'; open(T[p], 'w').write(p + '\n')
@@ -47,7 +50,11 @@ K = {**{('pair', k): p for k, p in P.items()}, **{('name', k): p for k, p in HN.
 for (s, k), (a, b) in K.items():
     assert a != b, k
     for w, l, n in (('a', a, a), ('b', b, b), ('ab', a, b), ('ba', b, a)): Q.append((f'{s}|{k}|{w}', file(l), file(n)))
-R = {x['id']: x for x in check(Q, jobs=J)}; bad = []; C = collections.Counter(); odd = []
+for (i, w), (a, b) in ST.items(): Q.append((f'stray|{i}{w}|ab', file(a), file(b)))
+R = {x['id']: x for x in check(Q, jobs=J)}; bad = []; assert check([('plain', file(B0 % ('', '', '')), file(B0 % ('', '', '')))])[0]['verdict'] == 'proved'
+SC = collections.Counter(R[f'stray|{i}{w}|ab']['verdict'] for i, w in ST); print('stray words', dict(SC))
+same = {(0, ' : C'), (2, ' where')}      # valid Lean, and the same program: `| u : C`, and a `where` with nothing behind it
+bad += [('stray', k, R[f'stray|{k[0]}{k[1]}|ab']['verdict']) for k in ST if (R[f'stray|{k[0]}{k[1]}|ab']['verdict'] == 'proved') != (k in same) or R[f'stray|{k[0]}{k[1]}|ab']['verdict'] in ('tool_bug', 'lean_crashes')]
 for (s, k) in K:
     r = {w: R[f'{s}|{k}|{w}']['verdict'] for w in ('a', 'b', 'ab', 'ba')}
     for w in ('ab', 'ba'):
