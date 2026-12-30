@@ -118,8 +118,11 @@ About the machine code of `base.lean`, on the short processor of `proofs/Machine
 
 `does_disk` (`proofs/Disks.lean`): the records 4, 15 and 6 (a block from the disk, the same for a process, a block to the disk) do what `Obey` says, or the machine stops: the disk and the block that the record names, no other, and the answer in its cell. Of record 6 it says one thing more than `Obey`: if the cell says 0, the block on the disk is the 512 bytes that `sys` gave. Assumed there, not proved:
 - `Reply`: what the firmware's ReadBlocks, WriteBlocks, HandleProtocol and CopyMem do when they are called so, through the gate of `start/entry.S`: they change nothing of our memory but the place they are given; a read changes no disk; a write changes no block but the one named, whatever it answers; if the answer is 0, the bytes are right. A disk that says 0 and has not written is outside of this.
+- For the next three also: WaitForEvent, ReadKeyStroke, OutputString and SetAttribute change nothing of our memory but the place they are given.
 - `Home`: that the first part of the base has put the firmware's numbers (gate, disks, functions) where they belong. That these records leave them there is proved; so far that they stand there at the start is only tested.
 - A power cut in the middle of a write is not in `Reply`; that is the matter of `proofs/Cut.lean`.
+
+`does_keys` (`proofs/Pressed.lean`): the records 5, 12 and 8 (wait for a key, look for one, print a text) do what `Obey` says, or the machine stops. `Obey` does not say which key comes, nor what stands on the screen, and so neither do they. Not proved yet of the base's machine code: the records 13 (to BOSS), 14 (flush), 16 (wipe), 9 (ring 3) and 10 (an interrupt to the firmware).
 
 **Not proved:** `Obey` for the other records, `Twin` for all but ring 3, and both for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. The firmware's drivers may keep a copy of a block in their own memory; that memory is not in the page tables of any process.
 
