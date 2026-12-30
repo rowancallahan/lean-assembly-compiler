@@ -122,7 +122,11 @@ About the machine code of `base.lean`, on the short processor of `proofs/Machine
 - `Home`: that the first part of the base has put the firmware's numbers (gate, disks, functions) where they belong. That these records leave them there is proved; so far that they stand there at the start is only tested.
 - A power cut in the middle of a write is not in `Reply`; that is the matter of `proofs/Cut.lean`.
 
-`does_keys` (`proofs/Pressed.lean`): the records 5, 12 and 8 (wait for a key, look for one, print a text) do what `Obey` says, or the machine stops. `Obey` does not say which key comes, nor what stands on the screen, and so neither do they. Not proved yet of the base's machine code: the records 13 (to BOSS), 14 (flush), 16 (wipe), 9 (ring 3) and 10 (an interrupt to the firmware).
+`does_keys` (`proofs/Pressed.lean`): the records 5, 12, 8 and 10 (wait for a key, look for one, print a text, an interrupt for the firmware) do what `Obey` says, or the machine stops. `Obey` does not say which key comes, nor what stands on the screen, and so neither do they. Assumed for 10: the firmware's handler leaves our memory and the disks alone.
+
+`does_flush` (`proofs/Flushes.lean`): record 14 does what `Obey` says, or the machine stops: whatever the firmware answers in its twenty calls, the code comes to an end, no block changes, only cell 3 of `sys` changes. The command byte that goes past the driver to the disk is 0xE7 or 0xEA (ATA) or 0x35 (SCSI, USB), so always one to flush. Assumed: each call writes only the pieces that `Sites` (`proofs/Disks.lean`) names, and none changes a block. Not proved: that the other arguments and the rest of the command are right (only tested), that no error goes unseen, and that the bytes are on the medium when the disk says 0.
+
+Not proved yet of the base's machine code: the records 13 (to BOSS), 16 (wipe) and 9 (ring 3).
 
 **Not proved:** `Obey` for the other records, `Twin` for all but ring 3, and both for the way of `ring.S` into ring 3 and back. So the third point is not proved for what `base.lean` and `ring.S` keep for themselves: record 16 makes it 0 at each prompt (old records, the block, the memory of nano's programs, the registers of the last process), and this is only tested. The firmware's drivers may keep a copy of a block in their own memory; that memory is not in the page tables of any process.
 
