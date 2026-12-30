@@ -73,6 +73,21 @@ def names():
         for j, (v, w) in enumerate(V): P.setdefault(at(j + k, v), f"{w}, {v}")
         for j, w in enumerate(W): P.setdefault(at(j + k, w), f"{w} itself")
     return P
+def stray():
+    """one or two words where no word may stand: behind an enum, a structure, `section`, `end`, `deriving`, in front of the first command, with and without a namespace around it (found the wrong accept `| red | blue Bool`)"""
+    M1 = "def m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n"; G1 = "def g (a b : UInt64) : UInt64 := a\n"; H1 = "def h (p : UInt64) : UInt64 := p\n"; P = {}
+    W = sorted(set(CMP) | set("true false Bool private noncomputable partial deriving BEq DecidableEq Repr Inhabited Bool.true Bool.false (Bool) .red Bool.x C red 3 () : ; , [] | not and or decide".split()))
+    F={"enum last":"inductive C where\n  | red | blue {w}\n"+G1,"enum last nl":"inductive C where\n  | red | blue\n{w}\n"+G1,"enum mid":"inductive C where\n  | red {w} | blue\n"+G1,"enum where":"inductive C where {w}\n  | red | blue\n"+G1,"enum name":"inductive C {w} where\n  | red | blue\n"+G1,"enum end":G1+"inductive C where\n  | red | blue {w}\n",
+"deriv":"inductive C where\n  | red | blue\nderiving {w}\n"+G1,"deriv2":"inductive C where\n  | red | blue\nderiving DecidableEq {w}\n"+G1,"deriv3":"inductive C where\n  | red | blue\nderiving DecidableEq, {w}\n"+G1,"field ctor":"inductive C where\n  | red (x : UInt64) {w} | blue\n"+G1,"field last":"inductive C where\n  | red | blue (x : UInt64) {w}\n"+G1,"field in":"inductive C where\n  | red | blue (x {w} : UInt64)\n"+G1,
+"struct last":"structure S where\n  x : UInt64\n  y : UInt64 {w}\n"+G1,"struct name":"structure S {w} where\n  x : UInt64\n"+G1,"struct where":"structure S where {w}\n  x : UInt64\n"+G1,"struct nl":"structure S where\n  x : UInt64\n{w}\n"+G1,"struct mk":"structure S where\n  mk :: {w}\n  x : UInt64\n"+G1,
+"front":"{w} "+H1+G1,"section":"section\n{w} "+H1+"end\n"+G1,"section name":"section {w}\n"+H1+"end {w}\n"+G1,"section name1":"section {w}\n"+H1+"end\n"+G1,"end name":"section\n"+H1+"end {w}\n"+G1,"two sections":"section\nsection\n{w} "+H1+"end\nend\n"+G1,"sect2":H1+"section\n{w}\n"+G1+"end\n","sect end":"section\n"+H1+"{w}\nend\n"+G1,"empty":"section\n{w}\nend\n"+H1+G1,"after end":"section\n"+H1+"end\n{w}\n"+G1,
+"behind":H1+"{w}\n"+G1,"behind enum":"inductive C where\n  | red | blue\n"+H1+"{w}\n"+G1,"private":"{w} private "+H1+G1,"private2":"private {w} "+H1+G1,"sect enum":"section\n{w} inductive C where\n  | red | blue\nend\n"+G1,"sect struct":"section\n{w} structure C where\n  a : UInt64\nend\n"+G1,"def name":"def {w} h (p : UInt64) : UInt64 := p\n"+G1,"def name2":"def h {w} (p : UInt64) : UInt64 := p\n"+G1,"def arg":"def h (p : UInt64) {w} : UInt64 := p\n"+G1,"def ty":"def h (p : UInt64) : UInt64 {w} := p\n"+G1,"def ty0":"def h (p : UInt64) : {w} UInt64 := p\n"+G1,"open":"open {w}\n"+G1,"open in":"inductive C where\n  | red\nopen C {w}\n"+G1,"open in0":"inductive C where\n  | red\nopen {w} C\n"+G1}
+    for k, f in F.items():
+        for w in W: [P.setdefault(f.replace("{w}", x) + M1, (k, x)) for x in (w, *[y for z in ("Bool", "true", "false") for y in (f"{w} {z}", f"{z} {w}")])]
+    for t, k in list(P.items()):
+        P.setdefault("namespace Nn7\n" + t + "end Nn7\n", ("ns", *k))
+        if t.startswith(("inductive", "structure")): P.setdefault("def h0 (p : UInt64) : UInt64 := p\n" + t, ("second", *k))
+    return P
 def pipes():
     """comparisons, words and brackets on both sides of `|>` and `<|`, in every place of a value; an operand missing"""
     P = {}; F = "def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\n"; O = "+ - % &&& <<< < ≤ == != = ≠ && || ∧ ∨ |> <| , : ; := => | then else".split()
@@ -385,7 +400,7 @@ def part(f, every=1, first=0):
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
 SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms types auto big chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
-    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built", "names", "pipes"], __doc__; seed = int(os.environ.get("SEED", 1))
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built", "names", "pipes", "stray"], __doc__; seed = int(os.environ.get("SEED", 1))
     if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 199), ("own", 499), ("near", 5), ("trivia", 211), ("spaces", 29), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23), ("types", 31), ("auto", 5), ("big", 37)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 3000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
