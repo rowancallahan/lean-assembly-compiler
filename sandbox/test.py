@@ -189,13 +189,12 @@ def interrupts(part_):      # `int n` for every n, by a program each; the prompt
     return f"{'BAD ' if bad else 'ok  '} int {part_}, {part_ + 3}, .., {ns[-1]}: only 128 is let in {bad or ''}"
 def left():      # what a command leaves behind: the memory of the system at the prompt, before and after, read from the machine's RAM
     names = ("mark", "x87", "script"); img = f"{O}/left.img"; disk.make(img, f"{O}/sandbox.efi", {n.upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names} | {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}); m = Machine(img); bad = []; ram = f"{O}/left.ram"
-    size = {"M": 1, "G": 1024}[(mem := os.environ.get("MEM", "2G"))[-1]] * int(mem[:-1]); low = (min(size, 3072) if size >= 3584 else size) if os.environ.get("BOARD") == "pc" else 2048 if size >= 2816 else size      # MiB of RAM below 4 GiB, as QEMU lays it out
     def save(at, n):
         r = m.monitor(f'pmemsave {at} {n} "{ram}"'); assert not r.strip(), r; return open(ram, "rb").read()
     def look(): m.read(.3); return save(W_, 0x12000000)
     LINE = "Kz7qWx3"; MARK = bytes([0x5a]) * 16      # a word that is nowhere else, and what `mark` puts into its memory and registers
     try:
-        m.until("\n$ "); top = (low - 1024) << 20; z = save(top, 1 << 30)
+        m.until("\n$ "); top = 1 << 30; z = save(top, 1 << 30)      # entry.S takes it as high as possible below 2 GiB
         at = [w for w in range(0, len(z) - 0x12000000, 4096) if int.from_bytes(z[w + 0x1200040:w + 0x1200048], "little") == top + w]; assert len(at) == 1, at; W_ = top + at[0]; del z; a = look()      # cell 8 is the real address of the memory of `sys`
         for line in (f"echo {LINE}", f"r:84000-84010 mark {LINE}", f"r:84000-84003 script {LINE}", f"r:84001-{LINE} echo", LINE):
             m.do(line); b = look()
