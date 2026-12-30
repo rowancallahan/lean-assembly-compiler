@@ -75,6 +75,7 @@ A call from outside gets a new empty list.
     E  ::=  b  |  a number  |  w.toUInt8  |  ( u ).toUInt8
 
 `R`: the result of a def, its arms and branches, the body of a `let`. `Q`: every other place, so an argument, the left side of `++`, a branch of an `if` in parentheses. `( u ).toUInt8` only in an `R`. `g`: a def that builds a list; `y`: a list; `w`: a `UInt64` variable; `u`: a `UInt64` expression.
+In `let y := A ++ R` the list ends with a `Q`. nano is meant to refuse `(E :: R) ++ R` with the parentheses, and `m` cannot take its own list apart.
 The difference between `R` and `Q` is an old limit: nano refuses a `let` inside the value of a `let` or inside an argument.
 
 ### Refused, valid in Lean
@@ -85,8 +86,13 @@ The difference between `R` and `Q` is an old limit: nano refuses a `let` inside 
 ### Where nano could read something else than Lean
 * `(5 - 7).toUInt8` is 0 in Lean (a `Nat`); `put o (5 - 7)` writes 254 (**M**). So the element is bound first, `let %v := 5 - 7; put %o %v`, and nano refuses that.
 * `300 :: t` is the byte 44 in both.
+* **A shift behind a numeral.** Lean reads the parts of a `++`, and a `let` value without a type, without knowing that they are bytes. `[1] ++ [(c >>> 4).toUInt8]` and `let z := [1, (c >>> 4).toUInt8]; ..` are refused by Lean, `1 :: (c >>> 4).toUInt8 :: y` is fine (**M**: 33 forms with 18 expressions each). nano refuses every shift behind a numeral element there.
+* **A `let` with numerals only.** `let y := [10]; ..` is open in Lean until something decides, and a later shift by a number decides for `Nat`; `let z := [] ++ []` stays open. nano wants a byte, a name or a call in such a list.
 * `b.toUInt64 + 1 :: t` and `f t[b]` are refused by Lean; `b :: x ++ y` is `(b :: x) ++ y`.
 * Line breaks (asked Lean's parser: 7 expressions, 8 contexts, every token at the columns 0 to 13): `::`, `++`, `[`, `,`, `]` and the word behind them may stand at any column. Only the arguments of a call have the column rule that nano checks already.
 
 ### Measured on the target, written by hand (1 MiB of input)
 `e :: f t`, `f t ++ [e]`, a copy of `t`: about 0.5 s each, in 128 MB of work memory. More than 2^21 bytes of output stop the program with -2, as before.
+
+### The rules as a prototype
+They run, without code and without proof, and are not on this branch yet. 60 cases by hand and 9,600 random programs with the last version, two thirds of them spoiled: 0 wrong accepts, 0 wrong values. Earlier versions had wrong accepts of the two kinds above; the random programs found them. About half of the right programs are refused, many of them by older rules (arithmetic on numerals only, a program whose `m` is just `x`).
