@@ -644,7 +644,7 @@ inductive TokLQ (b o c : Bool) : List UInt64 → Prop
   | op {r : List UInt64} (t : UInt64) : o = true → (t = 54 ∨ t = 55) → TokLQ b o c r → TokLQ b o c (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → NanoMain.CmU t → TokLQ b o c r → TokLQ b o c (t :: r)
   | fn {r : List UInt64} (t : UInt64) : b = true → 71 ≤ t → t ≤ 73 → TokLQ b o c r → TokLQ b o c (t :: r)
-  | cn {r : List UInt64} : c = true → TokLQ b o c r → TokLQ b o c (86 :: r)
+  | cn {r : List UInt64} (t : UInt64) : c = true → (t = 86 ∨ t = 87) → TokLQ b o c r → TokLQ b o c (t :: r)
 abbrev TokLP := TokLQ false false false
 abbrev TokLF := TokLQ true false false
 abbrev TokLG := TokLQ true false true
@@ -1052,7 +1052,9 @@ theorem splitQ {b o c : Bool} {ts a r : List UInt64} (ht : TokLQ b o c ts) (h : 
   | op t ho hk h0 =>
     have n : t ≠ 5 ∧ t ≠ 14 := by rcases hk with rfl | rfl <;> decide
     simp only [splitTok, n.1, n.2, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .op t ho hk hr⟩
-  | cn hc h0 => simp only [splitTok, show ¬ ((86 : UInt64) = 5) by decide, show ¬ ((86 : UInt64) = 14) by decide, ite_false] at h; cases h; exact ⟨h0, fun _ hr => .cn hc hr⟩
+  | cn t hc ht h0 =>
+    simp only [splitTok, show ¬ t = 5 by rintro rfl; revert ht; decide, show ¬ t = 14 by rintro rfl; revert ht; decide, ite_false] at h
+    cases h; exact ⟨h0, fun _ hr => .cn t hc ht hr⟩
   | cm t l u h0 =>
     have l' := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at l'
     have n5 : t ≠ 5 := by intro e; subst e; simp at l'

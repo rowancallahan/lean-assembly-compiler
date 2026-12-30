@@ -87,3 +87,4 @@ el3|def g (y : Bytes) : List UInt8 := y@def m (x : List UInt8) : List UInt8 := g
 par2|def m (x : List UInt8) : List UInt8 := let z := ([1] ++ x) ++ ([2] ++ x); z
 letarg|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let z := [11]; if rd x 0 < 3 then match rd x 1 with | 3 => [12] | _ => [13] else z)
 letarg2|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let w := rd x 0; [w.toUInt8, 2])
+wild|def f : List UInt8 → List UInt8@  | [] => []@  | _ :: t => _ :: f t

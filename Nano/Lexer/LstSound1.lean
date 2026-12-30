@@ -2,13 +2,11 @@
 the words of an arm (`t289_sound`). -/
 import Nano.Lexer.CtrSound
 import Nano.Lexer.PrjSound
+import Nano.Lexer.ChrSound
 import Nano.Lexer.LstSpec
 namespace LstSpec
 open C DsSpec FunSpec CtrSpec
 variable {t : Buf}
-
-theorem t280_eq (k : UInt64) (o : Buf) : t280 k o = o ++ [14, 1, 37, 1, k, 0] := by simp [t280, bpush]
-theorem t281_eq (k : UInt64) (o : Buf) : t281 k o = o ++ [5, k, 0, 0, 0, 0, 0, 0, 0] := by simp [t281, bpush]
 
 /-! ### prefixes -/
 
@@ -16,10 +14,6 @@ theorem pfx_app : ∀ (P Q L : W), (P ++ Q).isPrefixOf L = (P.isPrefixOf L && Q.
   | [], Q, L => by simp
   | p :: P, Q, [] => by simp
   | p :: P, Q, l :: L => by simp only [List.cons_append, List.isPrefixOf, List.length_cons, List.drop_succ_cons, pfx_app P Q L, Bool.and_assoc]
-
-theorem pfx_ne {a b : UInt64} (h : a ≠ b) (P L : W) : (a :: P).isPrefixOf (b :: L) = false := by
-  have : (a == b) = false := by simpa using h
-  simp only [List.isPrefixOf, this, Bool.false_and]
 
 /-- `t17`: the words `[a, e)` stand at `b` -/
 theorem t17_pfx (L : t.length < 16777216) {a e b : UInt64} (hae : a.toNat ≤ e.toNat) (he : e.toNat ≤ t.length) (hb : b.toNat ≤ t.length) :
@@ -100,48 +94,6 @@ theorem t283_eq (L : t.length < 16777216) {x y i : UInt64} {w : W} (h : Rng t x 
       rw [n]
       by_cases b1 : bget t (z + 1) = 46 <;> simp [b0, b1]
   · rw [ite_eq_right (fun c => hl ((lt_bsize L).1 c)), List.drop_eq_nil_of_le (by omega), List.drop_eq_nil_of_le (by rw [add1 (by omega)]; omega)]; rfl
-
-/-- the words of `n` characters packed in `a`, and the 0 that ends a name -/
-def chars : Nat → UInt64 → W | 0, _ => [0] | n + 1, a => 1 :: (a &&& 255) :: chars n (a >>> 8)
-
-theorem t284_eq (L : t.length < 16777216) : ∀ (n : Nat) (i a : UInt64), i.toNat ≤ t.length → (t284 n t i a == 1) = (chars n a).isPrefixOf (t.drop i.toNat)
-  | 0, i, a, hi => by
-    simp only [t284, chars]
-    by_cases hl : i.toNat < t.length
-    · rw [ite_eq_left ((lt_bsize L).2 hl), head_bget t i hl]
-      by_cases h : bget t i = 0
-      · simp [h]
-      · rw [ite_eq_right (bN h), pfx_ne (Ne.symm h)]; rfl
-    · rw [ite_eq_right (fun c => hl ((lt_bsize L).1 c)), List.drop_eq_nil_of_le (by omega)]; rfl
-  | n + 1, i, a, hi => by
-    simp only [t284, chars]
-    by_cases h1 : bget t i = 1
-    case neg =>
-      rw [ite_eq_right (bN h1)]
-      by_cases hl : i.toNat < t.length
-      · rw [head_bget t i hl, pfx_ne (Ne.symm h1)]; rfl
-      · rw [List.drop_eq_nil_of_le (by omega)]; rfl
-    have hl : i.toNat < t.length := lt_of_hd (by decide) h1
-    have e1 := add1 (p := i) (by omega)
-    have e2 := add2 (p := i) (by omega)
-    rw [ite_eq_left (bT h1), head_bget t i hl, h1, ← e1]
-    by_cases hl' : (i + 1).toNat < t.length
-    case neg =>
-      rw [List.drop_eq_nil_of_le (as := t) (i := (i + 1).toNat) (by omega)]
-      simp only [List.isPrefixOf, beq_self_eq_true, Bool.true_and]
-      split
-      · have := t284_eq L n (i + 2) (a >>> 8)
-        cases n with
-        | zero => simp only [t284]; rw [ite_eq_right (fun c => by have := (lt_bsize L).1 c; omega)]; rfl
-        | succ n => simp only [t284]; rw [bget_end (by omega), ite_eq_right (by decide)]; rfl
-      · rfl
-    rw [head_bget t (i + 1) hl', show (i + 1).toNat + 1 = (i + 2).toNat by omega]
-    simp only [List.isPrefixOf, beq_self_eq_true, Bool.true_and]
-    by_cases h2 : bget t (i + 1) = a &&& 255
-    · rw [ite_eq_left (bT h2), t284_eq L n (i + 2) _ (by omega), h2]; simp
-    · rw [ite_eq_right (bN h2)]
-      have : (a &&& 255 == bget t (i + 1)) = false := by simpa using Ne.symm h2
-      rw [this]; rfl
 
 theorem t285_eq (L : t.length < 16777216) {x y i : UInt64} {w : W} (h : Rng t x y w) (hi : i.toNat ≤ t.length) : (t285 t x y i == 1) = toU w (t.drop i.toNat) := by
   have h0 := t282_eq L h
@@ -385,6 +337,27 @@ theorem t288_eq (L : t.length < 16777216) {w : Buf} {x b r : W} (h : RepW t w x 
     · simp [h1, h2]
     · simp [h1, h2]
 
+/-- the token `[i, j)` is the name `r` at `[x, y)`, which is not `_` -/
+theorem isNm (L : t.length < 16777216) {i j x y : UInt64} {A r : W} (hij : i.toNat ≤ j.toNat) (hj : j.toNat ≤ t.length) (hA : slice t i.toNat j.toNat = A) (An : A ≠ []) (hr : Rng t x y r) :
+    ((if (t282 t x y == 1) = true then t150 t i j x y else 0) == 1) = true ↔ (A = r ∧ r ≠ WILD) := by
+  have e2 := t282_eq L hr
+  rcases hr with ⟨r1, r2, r3⟩ | ⟨r1, r2, r3⟩
+  · rw [r1, r2]; rw [r3]
+    constructor
+    · intro c; exact absurd c (by rw [ite_eq_right (show ¬ (t282 t 0 0 == 1) = true from by exact (by decide : ¬ ((0 : UInt64) == 1) = true))]; decide)
+    · rintro ⟨c, -⟩; exact absurd c An
+  · have E := t150_eq t i j _ _ L hij hj (Nat.le_of_lt r1) r2
+    rw [hA, ← r3] at E
+    by_cases k : (t282 t x y == 1) = true
+    · rw [ite_eq_left k, beq_iff_eq, E]
+      rw [k] at e2
+      have : r ≠ WILD := by have := e2.symm; simp only [Bool.and_eq_true, bne_iff_ne] at this; exact this.2
+      exact ⟨fun c => ⟨c, this⟩, fun c => c.1⟩
+    · rw [ite_eq_right k]
+      constructor
+      · intro c; exact absurd c (by decide)
+      · rintro ⟨c1, c2⟩; exfalso; apply k; rw [e2, ← c1]; rw [← c1] at c2; simp [An, c2]
+
 theorem t289_sound (L : t.length < 16777216) {s w : Buf} {ds : Defs} {x b r : W} (hs : RepD t s ds) (hsl : s.length < 16777216) (hw : RepW t w x b r) {e : UInt64} (he : e.toNat ≤ t.length) :
     ∀ (n f : Nat) (i : UInt64) (q : Buf) (d : UInt64) (o : Buf) (qs : List Nat), i.toNat ≤ t.length → t.length - i.toNat < f → RepQ t q d qs → q.length < 16777216 →
       d.toNat ≤ i.toNat → t289 n t s w e i q d o ≠ [] →
@@ -416,6 +389,9 @@ theorem t289_sound (L : t.length < 16777216) {s w : Buf} {ds : Defs} {x b r : W}
     simp only [cp] at h ⊢
     have h14 := a.hd14
     generalize hA : slice t i.toNat (t0 t i).toNat = A at *
+    have An : A ≠ [] := by rintro e; rw [e] at hA; have := congrArg List.length hA; rw [slice_len (by omega) a2] at this; simp at this; omega
+    have T := isNm L (by omega) a2 hA An hw.r
+    have TB := isNm L (by omega) a2 hA An hw.b
     -- the list of a call
     by_cases top : qs.head? = some (t.length - i.toNat)
     · rw [ite_eq_left ((repQ_top hq hi).2 top)] at h ⊢
@@ -425,25 +401,6 @@ theorem t289_sound (L : t.length < 16777216) {s w : Buf} {ds : Defs} {x b r : W}
         have : qs = [] := List.length_eq_zero_iff.1 (by simpa using hq.1)
         rw [this] at top; cases top
       obtain ⟨hq', hd'⟩ := repQ_pop hq d0
-      have T : ((if (t282 t (bget w 4) (bget w 5) == 1) = true then t150 t i (t0 t i) (bget w 4) (bget w 5) else 0) == 1) = true ↔ (A = r ∧ r ≠ WILD) := by
-        have e2 := t282_eq L hw.r
-        have An : A ≠ [] := by rintro e; rw [e] at hA; have := congrArg List.length hA; rw [slice_len (by omega) a2] at this; simp at this; omega
-        rcases hw.r with ⟨r1, r2, r3⟩ | ⟨r1, r2, r3⟩
-        · rw [r1, r2]; rw [r3]
-          constructor
-          · intro c; exact absurd c (by rw [ite_eq_right (show ¬ (t282 t 0 0 == 1) = true from by exact (by decide : ¬ ((0 : UInt64) == 1) = true))]; decide)
-          · rintro ⟨c, -⟩; exact absurd c An
-        · have E := t150_eq t i (t0 t i) _ _ L (by omega) a2 (Nat.le_of_lt r1) r2
-          rw [hA, ← r3] at E
-          by_cases k : (t282 t (bget w 4) (bget w 5) == 1) = true
-          · rw [ite_eq_left k, beq_iff_eq, E]
-            rw [k] at e2
-            have : r ≠ WILD := by have := e2.symm; simp only [Bool.and_eq_true, bne_iff_ne] at this; exact this.2
-            exact ⟨fun c => ⟨c, this⟩, fun c => c.1⟩
-          · rw [ite_eq_right k]
-            constructor
-            · intro c; exact absurd c (by decide)
-            · rintro ⟨c1, c2⟩; exfalso; apply k; rw [e2, ← c1]; rw [← c1] at c2; simp [An, c2]
       by_cases k : A = r ∧ r ≠ WILD
       · rw [ite_eq_left (T.2 k)] at h ⊢; rw [ite_eq_left k]
         obtain ⟨W, W1, W2⟩ := IH _ _ _ _ hq' hql (by omega) h
@@ -490,6 +447,16 @@ theorem t289_sound (L : t.length < 16777216) {s w : Buf} {ds : Defs} {x b r : W}
       obtain ⟨W, W1, W2⟩ := IH _ _ _ _ hq hql (by omega) h
       exact ⟨_, by rw [W1]; rfl, by rw [W2]; simp [t280_eq, bpush, X, I]⟩
     rw [ite_eq_right k85] at h ⊢; rw [ite_eq_right (by rw [← U]; exact k85)]
+    by_cases kb : A = b ∧ b ≠ WILD
+    · rw [ite_eq_left (TB.2 kb)] at h ⊢; rw [ite_eq_left kb]
+      obtain ⟨W, W1, W2⟩ := IH _ _ _ _ hq hql (by omega) h
+      exact ⟨_, by rw [W1]; rfl, by rw [W2]; simp [t280_eq, bpush, X, I]⟩
+    rw [ite_eq_right (fun c => kb (TB.1 c))] at h ⊢; rw [ite_eq_right kb]
+    by_cases kr : A = r ∧ r ≠ WILD
+    · rw [ite_eq_left (T.2 kr)] at h ⊢; rw [ite_eq_left kr]
+      obtain ⟨W, W1, W2⟩ := IH _ _ _ _ hq hql (by omega) h
+      exact ⟨_, by rw [W1]; rfl, by rw [W2]; simp [t280_eq, t281_eq, bpush, N, X, I, ONE]⟩
+    rw [ite_eq_right (fun c => kr (T.1 c))] at h ⊢; rw [ite_eq_right kr]
     by_cases k88 : t288 t w i = 1
     · rw [ite_eq_left (bT k88)] at h; exact (no h).elim
     rw [ite_eq_right (bN k88)] at h ⊢; rw [ite_eq_right (fun c => k88 (H.2 c))]

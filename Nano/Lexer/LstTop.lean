@@ -169,12 +169,9 @@ theorem t309_sound (t : Buf) (L : t.length < 16777216) (h : t309 t ≠ []) : lst
   by_cases b : bsize (t307 16777216 t 0 bnew bnew) < 16777216
   case neg => rw [ite_eq_right b] at h; exact (h rfl).elim
   rw [ite_eq_left b] at h ⊢
-  by_cases c : t279 16777216 (t307 16777216 t 0 bnew bnew) 0 = 1
-  case neg => rw [ite_eq_right (bN c)] at h; exact (h rfl).elim
-  rw [ite_eq_left (bT c)] at h ⊢
   obtain ⟨w, w1, w2⟩ := t307_sound L 16777216 (t.length + 1) 0 bnew [] bnew (by simp) (by simp) (by simp [RepD, bnew]) (by simp [bnew]) h
   rw [show (bnew : Buf) ++ w = w from rfl] at w2
-  rw [w2] at b c h ⊢
+  rw [w2] at b h ⊢
   rw [UInt64.toNat_zero, List.drop_zero] at w1
   have g := go_len (2 ^ 24) _ _ _ _ (Nat.le_of_lt L) w1
   have g1 : (t.length + 1) * (170 * 2 ^ 24 + 210) ≤ (2 ^ 24 + 1) * (170 * 2 ^ 24 + 210) := Nat.mul_le_mul_right _ (by omega)
@@ -182,9 +179,7 @@ theorem t309_sound (t : Buf) (L : t.length < 16777216) (h : t309 t ≠ []) : lst
     have := UInt64.lt_iff_toNat_lt.1 b
     rw [show bsize w = UInt64.ofNat w.length from rfl, UInt64.toNat_ofNat_of_lt' (by simp [UInt64.size]; omega)] at this
     simpa using this
-  have C := (t279_eq (t := w) g2 16777216 (w.length + 1) 0 (by simp) (by simp)).1 c
-  simp only [UInt64.toNat_zero, List.drop_zero] at C
-  rw [w1, Option.bind_some, ite_eq_left ⟨g2, C⟩]
+  rw [w1, Option.bind_some, ite_eq_left g2]
   exact ⟨rfl, g2⟩
 
 end LstSpec
