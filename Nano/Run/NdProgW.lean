@@ -44,7 +44,7 @@ theorem drop_succ_of {ds : List DefA} {k : Nat} {d : DefA} {r : List DefA} (h : 
   rw [← List.drop_drop, h]; rfl
 
 /-- **the def phase's words**: along the chain, the code grows by the def templates -/
-theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.toNat) {Tf : Buf}
+theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} {Tf : Buf}
     (hT : ∀ j, P.T j = (bget Tf j.toUInt64).toNat) :
     ∀ {T i o hs T' i' o'}, DefsC X u T i o hs T' i' o' → T' = Tf → ∀ r : List DefA, ds.drop T.length = r →
       SerAt X i (r.flatMap DefA.ser) → X.length = i + (r.flatMap DefA.ser).length → (∀ d ∈ r, DB d) →
@@ -90,7 +90,6 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
     have hlo := DefsC.olen hr
     have SKk : SK (scAt P ds T.length) (dK X u (g83 T (bsize o)) i) := {
       p := by show (dA ds T.length).npw = (tg X (i + 2)).toNat; rw [hd, t2, toU_lt _ dnp]
-      κ := by show P.κ = u.toNat; exact hκ
       T := fun n hn => by
         show P.T n = (bget (g83 T (bsize o)) n.toUInt64).toNat; rw [hT n, hb n hn]
       Tb := fun n hn => by
@@ -112,7 +111,7 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
       (by simpa [Nat.add_assoc, hd] using sb) (by omega)
     obtain ⟨ei1, eo1, hop⟩ := hw
     -- the rest of the chain
-    have ih := chainW hκ hT hr rfl r (by simp only [g83, bpush, List.length_append, List.length_singleton]; exact drop_succ_of hdr)
+    have ih := chainW hT hr rfl r (by simp only [g83, bpush, List.length_append, List.length_singleton]; exact drop_succ_of hdr)
       (by simp only [List.length_append, List.length_cons, List.length_nil] at sa2
           rw [ei1, hd, show i + 6 + d.body.ser.length + 1 = i + (0 + 1 + 1 + 1 + 1 + 1 + 1 + d.body.ser.length + (0 + 1))
             by omega]; exact sa2)

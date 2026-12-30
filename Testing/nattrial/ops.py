@@ -38,7 +38,7 @@ def one(c):
             for b in vals:
                 e = int(f(a, b)); s, n, out = run(d + '/t.bin', (a % B).to_bytes(8, 'little') + (b % B).to_bytes(8, 'little'))
                 if lo <= e < hi: assert s == 0 and out == (e % B).to_bytes(8, 'little'), ('WRONG', name, a, b, e, s, out); ok += 1; ins.append(n)
-                else: assert s == -2 and out is None, ('NO STOP', name, a, b, e, s, out); st += 1; big = n
+                else: assert s == -1 and out is None, ('NO STOP', name, a, b, e, s, out); st += 1; big = n
         return f'{name:10} {ok:4} exact {st:4} stops   instructions {min(ins)}-{max(ins)}; a stop {big}'
 if __name__ == '__main__':
     with ThreadPoolExecutor(int(sys.argv[1]) if len(sys.argv) > 1 else 2) as p:

@@ -183,6 +183,9 @@ structure StageOut (p p' : List DefA) : Prop where
   wa : ∀ d ∈ p', WA d.body
   len : (serialize p').length < 2 ^ 31
   sem : ∀ (κ : Nat) (inp out : List UInt8), SemF κ p' inp = .ok out ↔ Sem κ p inp = .ok out
+  /-- def by def -/
+  defs : ∀ (inp : List UInt8) (κ : Nat), MsS (meansF inp κ [] p') (means inp κ [] p)
+  ty : ∀ sigs, TyProg p sigs → ∃ G, TyGProg p' sigs G
 theorem StageOut.cap {p p' : List DefA} (h : StageOut p p') {κ : Nat} {inp : List UInt8} (hc : Sem κ p inp = .error .cap) : SemF κ p' inp = .error .cap := by
   have ns := h.gen.not_stuck κ inp
   rcases hs : SemF κ p' inp with e | y
@@ -241,7 +244,10 @@ theorem stage_ok {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (h
       obtain ⟨-, -, n3, -⟩ := hty i _ sigs[i] hd (List.getElem?_eq_getElem (by omega))
       have nr := t.2.2.1
       exact ⟨⟨by omega, by omega, by omega, by omega, by omega, nb_def (by simp; omega) t (by omega) r6⟩, r6⟩
-  refine ⟨p', e1, ⟨Ks, e2, e3⟩, ⟨⟨sigs, _, kb_prog (by omega) hW hlast e2 e3⟩, by simpa using c3⟩, fun d' hm => (hN d' hm).1, fun d' hm => (hN d' hm).2, ?_, erased_same c1⟩
+  refine ⟨p', e1, ⟨Ks, e2, e3⟩, ⟨⟨sigs, _, kb_prog (by omega) hW hlast e2 e3⟩, by simpa using c3⟩, fun d' hm => (hN d' hm).1, fun d' hm => (hN d' hm).2, ?_, erased_same c1, fun inp κ => means_same (erP_of c1 (ms := []) (fun i f sg h _ => by simp at h) rfl) ⟨rfl, fun i f' f h1 _ => by simp at h1⟩, fun sigs' ⟨hsl', hty', hlast'⟩ => by
+      obtain ⟨-, c2', -⟩ := chk_prog p' p Ks (D := []) (sl := sigs') (ids := []) (ps := []) (rs := []) ⟨rfl, rfl, rfl, fun i P R sg h => by simp at h, fun i sg h => by simp at h⟩
+        e2 e4 hsl' (by simpa using hty') (by simpa using hsf)
+      exact ⟨_, kb_prog (by omega) (by simpa using c2') hlast' e2 e3⟩⟩
   rcases e5 with rfl | e5
   · exact hl
   · omega

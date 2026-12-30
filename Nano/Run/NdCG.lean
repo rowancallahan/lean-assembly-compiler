@@ -435,7 +435,6 @@ theorem fpat_free {X : Buf} {i p s w : Nat} {v b : Nd} (sa : SerAt X i (Nd.letE 
 /-- the template context agrees with Gen's def context -/
 structure SK (S : SC) (K : GenRef.Cx) : Prop where
   p : S.p = K.p.toNat
-  κ : S.κ = K.u.toNat
   T : ∀ n : Nat, n.toUInt64 < bsize K.T → S.T n = (bget K.T n.toUInt64).toNat
   Tb : ∀ n : Nat, n.toUInt64 < bsize K.T → (bget K.T n.toUInt64).toNat < 2 ^ 32
   p251 : K.p < 251
@@ -458,8 +457,8 @@ theorem Mt.jal1 (A B : Nat) (z : Int) (hA : A < 2 ^ 32) (hB : B < 2 ^ 32) (hz : 
 theorem toU_lt (n : Nat) (h : n < 2 ^ 32) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega
 
 /-- every prim's code (g32) is its template -/
-theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :
-    g32 o pn.toUInt64 (UInt64.ofNat S.κ) = o ++ (primT S pn o.length).map encG := by
+theorem g32_prim (S : SC) (u : UInt64) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :
+    g32 o pn.toUInt64 u = o ++ (primT S pn o.length).map encG := by
   have hl : o.length < 2 ^ 32 := by omega
   unfold primT
   rcases (show pn = 1 ∨ pn = 2 ∨ pn = 3 ∨ pn = 4 ∨ pn = 5 ∨ pn = 6 ∨ pn = 7 ∨ pn = 8 ∨ pn = 9 by omega) with

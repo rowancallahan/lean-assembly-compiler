@@ -133,13 +133,16 @@ theorem dfltF_sh {δ hb : Nat} {ps rs : List Kd} : SimD δ hb ps rs dfltF dfltF 
   intro args args' sp sp' H H' _ _ _ _; simp [dfltF, OutR]
 
 /-- the routines do the same wherever the heap lies -/
-def OvSh (ov : Nat → Option HandRun) (ds : List ParSpec.DefA) : Prop :=
-  ∀ k g, ov k = some g → ∀ hb δ D G sg, δ % 8 = 0 → δ ≤ 2 ^ 32 → TyGDef D G True (dA ds k) sg → SimD δ hb sg.1 sg.2 (g.run hb) (g.run (hb + δ))
+def OvSh (ov : Nat → Option HandRun) (sigs : List Sig) : Prop :=
+  ∀ k g, ov k = some g → ∀ hb δ, δ % 8 = 0 → δ ≤ 2 ^ 32 → SimD δ hb (sigs.getD k ([], [])).1 (sigs.getD k ([], [])).2 (g.run hb) (g.run (hb + δ))
+/-- the same for some types of the defs of `p` -/
+def OvShT (ov : Nat → Option HandRun) (p : List ParSpec.DefA) : Prop := ∃ sigs G, TyGProg p sigs G ∧ OvSh ov sigs
 
-theorem OvSh.none {ds} : OvSh (fun _ => none) ds := fun _ _ h => nomatch h
+theorem OvSh.none {sigs} : OvSh (fun _ => none) sigs := fun _ _ h => nomatch h
+theorem OvShT.none {p} (hp : GenP p) : OvShT (fun _ => none) p := by obtain ⟨sigs, G, h⟩ := hp.ty; exact ⟨sigs, G, h, OvSh.none⟩
 
 theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (hTy : TyGProg ds sigs G)
-    (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) (hvs : OvSh P.ov ds) :
+    (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) (hvs : OvSh P.ov sigs) :
     ∀ k sg, G k → sigs[k]? = some sg → SimD δ P.hb sg.1 sg.2 (semAtF P ds k) (semAtF { P with hb := P.hb + δ } ds k) := by
   intro k
   induction k using Nat.strongRecOn with
@@ -193,19 +196,19 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
         exact def_sh (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j)) hδ8 hδ
           (callee _ _ ihj) (dA ds k) sg hT rfl
     cases ho : P.ov k with
-    | some g => rw [semAtF_ov P ds ho, semAtF_ov { P with hb := P.hb + δ } ds ho]; exact hvs k g ho _ _ _ _ _ hδ8 hδ hT
+    | some g => rw [semAtF_ov P ds ho, semAtF_ov { P with hb := P.hb + δ } ds ho]; have := hvs k g ho P.hb δ hδ8 hδ; rwa [show sigs.getD k ([], []) = sg by simp [List.getD_eq_getElem?_getD, hsg]] at this
     | none =>
     intro args args' sp sp' H H' hL hH hB hS
     rw [semAtF_eq P ds ho, semAtF_eq { P with hb := P.hb + δ } ds ho, depthUD_LR hT hL]
     exact hD _ args args' sp sp' H H' hL hH hB hS
 
 /-- C's main run at `hb` and at `hb + δ` reach the same failure, or both succeed -/
-theorem rs_out {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hp : GenP p) (hv : OvSh ov p) (x : List UInt8) (T : Buf)
+theorem rs_out {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hv : OvShT ov p) (x : List UInt8) (T : Buf)
     (hb δ u : Nat) (h8 : hb % 8 = 0) (hδ8 : δ % 8 = 0) (h31 : 2 ^ 31 ≤ hb) (hu : hb + δ + u ≤ 2 ^ 32) :
     OutR (LR δ [.b]) δ hb (startH hb) (RSV ov p x T hb u) (RSV ov p x T (hb + δ) u) := by
-  rcases Nat.lt_or_ge u 8 with h | h7
-  · unfold RSV; rw [semAtF_low _ _ _ _ (by show hb + u < hb + 8; omega), semAtF_low _ _ _ _ (by show hb + δ + u < hb + δ + 8; omega)]; rfl
-  obtain ⟨sigs, G, hTy⟩ := hp.ty
+  rcases Nat.lt_or_ge u 224 with h | h7
+  · unfold RSV; rw [semAtF_low _ _ _ _ (by show hb + u < hb + 8 * nSizes + 8; unfold nSizes; omega), semAtF_low _ _ _ _ (by show hb + δ + u < hb + δ + 8 * nSizes + 8; unfold nSizes; omega)]; rfl
+  obtain ⟨sigs, G, hTy, hv⟩ := hv
   have hlast := hTy.2.2.1
   have hsl := hTy.1
   have hk : sigs[p.length - 1]? = some ([], [.b]) := by
@@ -213,19 +216,19 @@ theorem rs_out {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hp : GenP 
   have hP : (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T ov).hb = hb := rfl
   have := semAtF_sh (δ := δ) (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T ov) p sigs hTy hδ8 (by omega) hv
     (p.length - 1) _ hTy.2.2.2 hk [] [] (hb + u) (hb + δ + u) (startH hb) (startH (hb + δ)) trivial
-    ⟨by show hb + δ + 8 = hb + 8 + δ; omega, fun a _ => by simp only [startH]; by_cases e : a = hb
-                                                           · rw [ite_eq_left e, ite_eq_left (by omega)]
-                                                           · rw [ite_eq_right e, ite_eq_right (by omega)]⟩
-    ⟨by rw [hP]; omega, Nat.le_add_right _ _, by show hb + 8 ≤ 2 ^ 32; omega⟩ (.inl ⟨by omega, by omega⟩)
+    ⟨by show hb + δ + 8 * nSizes + 8 = hb + 8 * nSizes + 8 + δ; omega, fun a _ => by
+      simp only [startH, show (a + δ = hb + δ + 8 * nSizes) = (a = hb + 8 * nSizes) from propext (by omega),
+        show (hb + δ ≤ a + δ ∧ a + δ < hb + δ + 8 * nSizes ∧ (a + δ - (hb + δ)) % 8 = 0) = (hb ≤ a ∧ a < hb + 8 * nSizes ∧ (a - hb) % 8 = 0) from propext (by omega)]⟩
+    ⟨by rw [hP]; omega, by show hb ≤ hb + 8 * nSizes + 8; omega, by show hb + 8 * nSizes + 8 ≤ 2 ^ 32; unfold nSizes; omega⟩ (.inl ⟨by omega, by omega⟩)
   exact this
 
 /-- **E's shift invariance**: running out of room does not depend on where the 8-aligned work block lies -/
-theorem shiftInv {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hp : GenP p) (hv : OvSh ov p) : ShiftInv ov p := by
+theorem shiftInv {ov : Nat → Option HandRun} {p : List ParSpec.DefA} (hv : OvShT ov p) : ShiftInv ov p := by
   intro x hx T hb hb' u h8 h8' h31 h31' hu hu'
   have key : ∀ a δ, a % 8 = 0 → δ % 8 = 0 → 2 ^ 31 ≤ a → a + δ + u ≤ 2 ^ 32 →
       (RSV ov p x T a u = .error .room ↔ RSV ov p x T (a + δ) u = .error .room) := by
     intro a δ ha hδ h1 h2
-    have ho := rs_out hp hv x T a δ u ha hδ h1 h2
+    have ho := rs_out hv x T a δ u ha hδ h1 h2
     revert ho
     cases RSV ov p x T a u with
     | error f =>

@@ -72,6 +72,7 @@ theorem w3 : Acc x3 (C.s10 x3) a3 := stages x3 (C.s10 x3) a3 [[0, 0], []] (by de
 def x4 : List UInt8 := "def f (x : List UInt8) (o : List UInt8) : UInt64 := rd o 0 >>> 1 + len o\ndef m (x : List UInt8) : List UInt8 := put [] (f x (put [] 300))".toUTF8.toList
 def a4 : List UInt64 := ((refParse (C.s10 x4)).map serialize).getD []
 def b4 : List UInt64 := a4.take 34 ++ [20, 1, 0, 3, 0, 1, 9, 4, 9, 5, 5, 0, 1, 9, 4, 9, 5, 1, 300, 5, 2, 1, 8, 0, 1, 2, 0, 1, 5, 1, 1, 9, 10, 2, 0, 1, 2, 2, 1, 21]
+set_option maxHeartbeats 800000 in
 theorem w4 : Acc x4 (C.s10 x4) a4 b4 := stagesD x4 (C.s10 x4) (C.s10 x4) a4 b4 [[1], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel)
 theorem sem4 : (refParse (C.s10 x4)).map (fun p => (Sem κC p [5]).toOption) = some (some [23]) := by decide +kernel
@@ -79,6 +80,7 @@ theorem sem4 : (refParse (C.s10 x4)).map (fun p => (Sem κC p [5]).toOption) = s
 /-- the same with `Bytes` (`BytSpec`): the word `def` of `f` becomes 21, `Bytes` becomes `List UInt8` -/
 def x5 : List UInt8 := "def f (o : Bytes) : UInt64 := rd o 0 >>> 1 + len o\ndef m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))".toUTF8.toList
 def a5 : List UInt64 := ((refParse (C.t10 (C.s10 x5))).map serialize).getD []
+set_option maxHeartbeats 800000 in
 theorem w5 : Acc x5 (C.t10 (C.s10 x5)) a5 b4 := stagesD x5 (C.s10 x5) (C.t10 (C.s10 x5)) a5 b4 [[1], []] (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel)
 theorem sem5 : (refParse (C.t10 (C.s10 x5))).map (fun p => (Sem κC p [5]).toOption) = some (some [23]) := by decide +kernel

@@ -7,7 +7,7 @@ open CallProbe C GenRef ParSpec
 
 /-- the start code's first words (its size check), the same for every main address -/
 def startPre : List J :=
-  [.addi 30 12 24, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1]
+  [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1]
 
 theorem at_pre {C : List J} {S w : Nat} (h : At C S (startJ S w)) : At C S startPre := by
   intro i hi
@@ -15,7 +15,7 @@ theorem at_pre {C : List J} {S w : Nat} (h : At C S (startJ S w)) : At C S start
   rw [this]; simp [startPre] at hi
   rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-theorem stubT_norm : stubT.map SimW.norm = stubT := by rw [stubT, takeT_lit]; rfl
+theorem stubT_norm : stubT.map SimW.norm = stubT := rfl
 
 /-- `C` runs main from every start state: as `Norm`, with a property `Q` of the program itself in place of Gen's words -/
 def HasCode (ov : Nat → Option HandRun) (p : List DefA) (Q : List J → Prop) : Prop :=

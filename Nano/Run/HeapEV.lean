@@ -1,7 +1,7 @@
 /- The heap side of the fragment contracts, shared definitions.  `Hp` = heap image (top + known cells);
 `HRel hb s H` ties it to the machine: t5 = top, hb ≤ top ≤ t6, 8-aligned, and every known cell [hb, top) equals memory
 (`HRel_stack`, `hread`).  `InvOKH` (the closing shapes are `Fin1S/2S/3S`, EVSFin.lean),
-and the heap prim semantics `bsizeF`, `bgetF`, `bpushF`, `bsetF` (`bufInfo`; `bnew`: Alloc.lean).  Runs: EVSFin.lean, EVSLeaf.lean. -/
+and the heap prim semantics `bsizeF`, `bgetF`, `bsetF` (`bufInfo`; `bnew`: Alloc.lean; `bpushF`: Grow.lean).  Runs: EVSFin.lean, EVSLeaf.lean. -/
 import Nano.Run.Templates
 import Nano.Run.Heap
 namespace Templates
@@ -11,8 +11,11 @@ structure Hp where
   top : Nat
   m : Nat → Option UInt64
 
-/-- **the heap at the start**: no block; its first word, just below the top, is 0: the head of the (empty) list of free blocks -/
-def startH (hb : Nat) : Hp := ⟨hb + 8, fun a => if a = hb then some 0 else none⟩
+/-- the number of block sizes: the largest block has room for 2^28 numbers, more than 2 GB -/
+def nSizes : Nat := 27
+/-- **the heap at the start**: no block; one word for each size, 0: the head of its (empty) list of free blocks; then, just below the top, the distance down to the start -/
+def startH (hb : Nat) : Hp := ⟨hb + 8 * nSizes + 8, fun a => if a = hb + 8 * nSizes then some (UInt64.ofNat (8 * nSizes + 8)) else
+  if hb ≤ a ∧ a < hb + 8 * nSizes ∧ (a - hb) % 8 = 0 then some 0 else none⟩
 
 /-- memory agrees with the heap image on its known cells; t5 is the heap top -/
 def HI (hb : Nat) (H : Hp) (s : St) : Prop :=
@@ -93,14 +96,6 @@ theorem bufInfo_spec {hb : Nat} {H : Hp} {b len cap : UInt64} (h : bufInfo hb H 
       obtain ⟨rfl, rfl⟩ := h; exact ⟨hc.1, hl, hcc, hh.1, hh.2⟩
     · simp at h
   · simp at h
-
-/-- BPUSH / PUT: append `v` to the buffer `buf` (cap exit = failure here); the buffer address stays -/
-def bpushF (hb : Nat) : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp) :=
-  fun buf v _ H => (bufInfo hb H buf).bind fun lc =>
-    if lc.1.toNat < lc.2.toNat ∧ buf.toNat + 16 + 8 * lc.1.toNat < 2 ^ 62 then
-      some (buf, ⟨H.top, fun a => if a = buf.toNat then some (lc.1 + 1)
-        else if a = buf.toNat + 16 + 8 * lc.1.toNat then some v else H.m a⟩)
-    else none
 
 /-- BSET: write `v` at index `idx` when in range (out of range is a no-op); result is the buffer -/
 def bsetF (hb : Nat) : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp) :=

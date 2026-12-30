@@ -11,7 +11,7 @@ namespace NatTrial
 started run does one of three things:
 * it has less work memory than the program needs on this input, and stops cleanly with status -1 and output length 0;
 * the reference semantics hits the buffer capacity on this input, and the run stops cleanly with status -2 and output length 0;
-* `f input` has at most 2^21 bytes and, if it fits the output block, the run ends normally with exactly `f input` there. -/
+* `f input` has at most an eighth of the work block's bytes and, if it fits the output block, the run ends normally with exactly `f input` there. -/
 def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
   ∀ (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop) (compile : SrcC → Option CompiledA),
     CompileOutcome machine ld compile →
@@ -20,7 +20,7 @@ def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
         (ld startState call compiled.code input)) →
       ((call.workLength < memoryNeeded compiled input) ∧ (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
       ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
-      (((f input).length ≤ 2 ^ 21) ∧
+      (((f input).length ≤ call.workLength / 8) ∧
         (((f input).length ≤ call.outputLength) → (∃ finishState, EndsWith machine startState call (f input) finishState)))
 
 theorem namesOK {src o} (h : emitXs src = .ok o) : NamesOK (progOf o) := by
@@ -195,7 +195,7 @@ theorem trap {as : List X} {a : V} {r : V} (hl : P.lookup "nano_push" = some Lib
     (hs : PEvL P env as [a]) : PEv P env (apps (.c "nano_trap" []) as) r := by
   refine .call hs ht rfl (.prim' (n := "bsize") (as := [_]) (by decide) fun hP vs z hs' _ _ => ?_)
   cases hs' with | cons h _ =>
-  have h (r : V) : _ = r := push_no hl 2097153 [] [a] _ r (.cons .litN (.cons (.prim .nil rfl) .nil)) (by decide) (by decide) hP _ h
+  have h (r : V) : _ = r := push_no hl 268435457 [] [a] _ r (.cons .litN (.cons (.prim .nil rfl) .nil)) (by decide) (by decide) hP _ h
   cases (h (.n 0)).symm.trans (h (.n 1))
 
 /-- the program has the checked operations -/

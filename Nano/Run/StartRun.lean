@@ -1,8 +1,8 @@
 /- Machine bridge (Opus box E): the start code on the J machine, shared definitions: `Entry` (the state at main's
-entry: heap top t5 = a2 + 24, the cell below it 0, expression stack t6 = sp rounded down to 8, ra / s0 saved at a2 / a2 + 8, input
+entry: heap top t5 = a2 + 240, below it the words of the empty heap, expression stack t6 = sp rounded down to 8, ra / s0 saved at a2 / a2 + 8, input
 registers t3 / t4), the copy loop `loopJ`, `KeepT`, `At` helpers.  Run theorems: StartSafe.lean / StartAllS.lean. -/
 import Nano.Run.StartCode
-import Nano.Run.HeapEV
+import Nano.Run.AllocRun
 namespace Templates
 open CallProbe
 
@@ -15,9 +15,9 @@ structure Entry (s0 s1 : St) (S : Nat) : Prop where
   x13 : s1.x 13 = s0.x 13
   x28 : s1.x 28 = s0.x 10
   x29 : s1.x 29 = s0.x 11
-  x30 : s1.x 30 = UInt64.ofNat ((s0.x 12).toNat + 24)
+  x30 : s1.x 30 = UInt64.ofNat ((s0.x 12).toNat + 240)
   x31 : s1.x 31 = (s0.x 2 >>> 3) <<< 3
-  m : s1.m = upd (upd (upd s0.m (s0.x 12).toNat (s0.x 1)) ((s0.x 12).toNat + 8) (s0.x 8)) ((s0.x 12).toNat + 16) 0
+  m : s1.m = initM ((s0.x 12).toNat + 16) (upd (upd s0.m (s0.x 12).toNat (s0.x 1)) ((s0.x 12).toNat + 8) (s0.x 8))
   b : s1.b = s0.b
   ly : s1.ly = s0.ly
 
@@ -39,17 +39,23 @@ def KeepT (A2 P N : Nat) (c : Nat) : Prop := c = A2 ∨ c = A2 + 8 ∨ ∃ j, j 
 
 /-- the heap relation at main's entry -/
 theorem Entry.rel {s0 s1 : St} {S : Nat} (en : Entry s0 s1 S) (ha8 : (s0.x 12).toNat % 8 = 0)
-    (hroom : (s0.x 12).toNat + 24 ≤ ((s0.x 2 >>> 3) <<< 3).toNat) (h62 : ((s0.x 2 >>> 3) <<< 3).toNat < 2 ^ 62) :
+    (hroom : (s0.x 12).toNat + 240 ≤ ((s0.x 2 >>> 3) <<< 3).toNat) (h62 : ((s0.x 2 >>> 3) <<< 3).toNat < 2 ^ 62) :
     HRel ((s0.x 12).toNat + 16) s1 (startH ((s0.x 12).toNat + 16)) := by
-  refine ⟨by omega, Nat.le_add_right _ _, by rw [en.x31]; exact hroom, by show ((s0.x 12).toNat + 16 + 8) % 8 = 0; omega, ?_, fun a v _ _ h => ?_⟩
-  · rw [en.x30, UInt64.toNat_ofNat']; show _ = (s0.x 12).toNat + 16 + 8; omega
-  · simp only [startH] at h; split at h
-    · rename_i e; subst e; cases h; rw [en.m, upd_same]
-    · cases h
+  have n27 : nSizes = 27 := rfl
+  refine ⟨by omega, by show _ ≤ _ + 8 * nSizes + 8; omega, by rw [en.x31]; exact hroom, by show ((s0.x 12).toNat + 16 + 8 * nSizes + 8) % 8 = 0; omega, ?_, fun a v _ _ h => ?_⟩
+  · rw [en.x30, UInt64.toNat_ofNat']; show _ = (s0.x 12).toNat + 16 + 8 * nSizes + 8; omega
+  · simp only [startH] at h; rw [en.m]; unfold initM
+    split at h
+    · cases h; rename_i e; rw [ite_eq_left e]
+    · rename_i e; rw [ite_eq_right e]; split at h
+      · cases h; rename_i e; rw [ite_eq_left e]
+      · cases h
 
 theorem startH_al {hb : Nat} (h : hb % 8 = 0) : ∀ a v, (startH hb).m a = some v → a % 8 = 0 := fun a v hv => by
   simp only [startH] at hv; split at hv
   · omega
-  · cases hv
+  · split at hv
+    · omega
+    · cases hv
 
 end Templates

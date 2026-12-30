@@ -1,9 +1,11 @@
-/* stop_host CODE WORKLEN OUTLEN < input : one call of nano's code with every other byte watched. UNPROVEN GLUE.
+/* stop_host CODE WORKLEN OUTLEN [OUTFILE] < input : one call of nano's code with every other byte watched. UNPROVEN GLUE.
    One mapping at 0x90000000: guard | input | guard | output (OUTLEN) | guard | work (WORKLEN) | guard, all bytes outside
    the input filled with a pattern. Kept registers are loaded with known values. Prints
      status LEN outside=N out=N kept=N
    outside: bytes changed outside the work block and outside the first LEN bytes of the output block (guards, input, rest
-   of the output block); out: bytes changed in the whole output block; kept: kept registers changed. */
+   of the output block); out: bytes changed in the whole output block; kept: kept registers changed.
+   With OUTFILE the first LEN bytes of the output go there, and the work block is not zero at the start: a program that
+   reads a word before it wrote it is noticed. */
 #define _GNU_SOURCE
 #include <assert.h>
 #include <stdio.h>
@@ -50,7 +52,7 @@ __asm__(".text\n.option push\n.option norelax\n.globl tramp\ntramp:\n lla t0, C\
 enum { G = 1 << 20, IN = 1 << 20, CODE = 15 << 20 };
 static unsigned char pat(long i) { return (unsigned char)(i * 131 + (i >> 8) * 17 + 7); }
 int main(int argc, char **argv) {
-    assert(argc == 4);
+    assert(argc == 4 || argc == 5);
     long wl = atol(argv[2]), ol = atol(argv[3]), n = 0, r;
     long pin = G, pout = pin + IN + G, pwork = (pout + ol + G + 7) & ~7L, total = pwork + wl + G;
     unsigned char *code = mmap((void *)0x80000000UL, CODE, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
@@ -62,6 +64,7 @@ int main(int argc, char **argv) {
     for (long i = 0; i < pwork; i++) b[i] = pat(i);
     for (long i = pwork + wl; i < total; i++) b[i] = pat(i);
     while (n < IN && (r = fread(b + pin + n, 1, IN - n, stdin)) > 0) n += r;
+    if (argc == 5) for (long i = pwork; i < pwork + wl; i++) b[i] = 0xa5;
     unsigned char *inp = malloc(n + 1); assert(inp); memcpy(inp, b + pin, n);
     C.code = (long)code; C.in = (long)b + pin; C.inlen = n; C.work = (long)b + pwork; C.top = C.work + wl; C.out = (long)b + pout;
     for (int i = 0; i < NK; i++) C.kept[i] = (0x0a5a000000001111L + i);
@@ -77,5 +80,6 @@ int main(int argc, char **argv) {
         if (!(i >= pout && i < pout + C.len && i < pout + ol)) outside++;
     }
     printf("%ld %ld outside=%ld out=%ld kept=%ld\n", C.status, C.len, outside, out, kept);
+    if (argc == 5) { FILE *o = fopen(argv[4], "wb"); assert(o && C.len <= ol && (long)fwrite(b + pout, 1, C.len, o) == C.len && !fclose(o)); }
     return 0;
 }

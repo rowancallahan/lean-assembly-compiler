@@ -1,7 +1,7 @@
 /- The RISC-V instance of the generic top theorems (Main/TopOn.lean): Gen's bytes ARE the RISC-V code bytes of its J
 program (`rv_enc`), so C's driver `mC` is a generator for `rvTarget` (`rv_gen`) and `compileGen mC = compileC`, so `CompileCorrect riscv compileC` and `CompileRuns riscv compileC`
 follow from `rvLaws`. -/
-import Nano.Main.CleanStop
+import Nano.Main.NeverFull
 import Nano.Run.RvTarget
 import Nano.Base.Riscv.Back.Halt
 namespace NanoMain
@@ -53,6 +53,10 @@ theorem C_runsO : CompileRuns riscv compileC := by
 the output -/
 theorem C_outcomeO : CompileOutcome riscv (fun _ _ _ _ => True) compileC :=
   C_outcome_g (laws_toG rvLaws) riscv_halts mC (genOK_toG rv_gen) (by decide)
+
+/-- **with enough work memory no list is ever full** (RISC-V: the generic `never_full_g`) -/
+theorem never_full_rv : NeverFull riscv (fun _ _ _ _ => True) compileC :=
+  never_full_g (laws_toG rvLaws) mC (genOK_toG rv_gen) (by decide)
 
 /-- `C_runsO` under the former premise `ShiftInv` (D's `shiftInv` proves it; kept as a REVIEW root) -/
 theorem C_runs (_HS : ∀ p, GenP p → LinearK p → ShiftInv (fun _ => none) p) : CompileRuns riscv compileC := C_runsO

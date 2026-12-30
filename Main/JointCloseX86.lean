@@ -64,13 +64,13 @@ theorem nano_outcome_x86 (V : Type w) [SetTheory V]
         ((call.workLength < memoryNeeded compiled input) ∧
           (∃ finishState, StopsWith Proven.Top.x86K oomFlag startState call finishState)) ∨
         ((¬ NoCap src input) ∧ (∃ finishState, StopsWith Proven.Top.x86K capStatus startState call finishState)) ∨
-        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ 2 ^ 21) ∧
+        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
           ((out.length ≤ call.outputLength) →
             (∃ finishState, EndsWith Proven.Top.x86K startState call out finishState))) :=
   nano_outcome V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K src o pre envPre h
 
-/-- **the right answer or a visible stop on Kraken x86-64** (`Joint.nano_outcome_full`): with an output block of at least 2^21
-bytes, every correctly started run ends with the output main denotes, or stops cleanly with status −2 or −1 -/
+/-- **the right answer or a visible stop on Kraken x86-64** (`Joint.nano_outcome_full`): with an output block of at least an
+eighth of the work block, every correctly started run ends with the output main denotes, or stops cleanly with status −2 or −1 -/
 theorem nano_outcome_full_x86 (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
@@ -78,7 +78,7 @@ theorem nano_outcome_full_x86 (V : Type w) [SetTheory V]
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
         ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧
           (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧ (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
-          (2 ^ 21 ≤ call.outputLength)) →
+          (call.workLength / 8 ≤ call.outputLength)) →
         ∃ finishState,
           (∃ out : List UInt8, (S.MainDenotes input out) ∧
             (EndsWith Proven.Top.x86K startState call out finishState)) ∨

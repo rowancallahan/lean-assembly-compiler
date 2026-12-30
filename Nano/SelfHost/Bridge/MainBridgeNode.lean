@@ -1721,6 +1721,22 @@ theorem EnvI.upd {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd
     exact hn s l ks k0 live hy (UInt64.toNat_inj.1 q)
   dist := hE.dist
 
+/-- a push may give the list another block: that one was in nobody's use, so no live slot leads to it, and what is known of the old block's origin holds for it too -/
+theorem moved {σ σ1 : AH} {Kk : List Nat} {F F1 F2 : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env} (hE1 : EnvI σ1 Kk F1 Γ env ew) (mf : Mono F1 F2) {a a2 : UInt64}
+    (hn : ∀ s ls, Kn Γ s → Kk.getD s 0 ≠ 0 → OwnSpec.dead F2 s = false → env[s]? = some (.b ls) → ew s ≠ a)
+    (hc : (σ a2.toNat).isSome → (∀ s l, Kn Γ s → Cons F F2 s → env[s]? = some (.b l) → (ew s).toNat ≠ a2.toNat) → σ1 a2.toNat = σ a2.toNat)
+    (hs : (σ a.toNat).isSome → ∃ j l', Kn Γ j ∧ Cons F F2 j ∧ env[j]? = some (.b l') ∧ ew j = a) (h : a2 = a ∨ σ1 a2.toNat = none) :
+    (∀ s ls, Kn Γ s → Kk.getD s 0 ≠ 0 → OwnSpec.dead F2 s = false → env[s]? = some (.b ls) → ew s ≠ a2) ∧
+    ((σ a2.toNat).isSome → ∃ j l', Kn Γ j ∧ Cons F F2 j ∧ env[j]? = some (.b l') ∧ ew j = a2) := by
+  rcases h with rfl | h
+  · exact ⟨hn, hs⟩
+  refine ⟨fun s ls ks k0 d he q => ?_, fun ha => Classical.byContradiction fun hx => ?_⟩
+  · obtain ⟨y, hy, vr, -⟩ := (hE1.mono mf).val s ks (.inr d)
+    rw [he] at hy; cases hy
+    simp only [VR] at vr; rw [q, h] at vr; cases vr
+  · have := hc ha fun s l k1 k2 k3 k4 => hx ⟨s, l, k1, k2, k3, UInt64.toNat_inj.1 k4⟩
+    rw [← this, h] at ha; cases ha
+
 /-! ## PRIM -/
 
 /-- E's frame constants agree with the `SemF` context -/
@@ -1729,6 +1745,7 @@ structure CtxR (cx : Ctx) (K : SC) : Prop where
   c29 : K.c29 = UInt64.ofNat cx.inp.length
   inp : K.inp = inpW cx.inp
   inl : cx.inp.length < 2 ^ 64
+  ini : IniOk K.κ
 
 theorem kOf_w {v : List W} (h : kOf v = [.w]) : ∃ x, v = [.w x] := by
   match v, h with | [.w x], _ => exact ⟨x, rfl⟩
@@ -1834,42 +1851,30 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have hx := W.w.inj (arg_word hR1 hE1 (i := 1) rfl rfl rfl hG1); subst x
       have hd : OwnSpec.dest (some (OwnSpec.dsP 4)) 0 = 1 := by simp [OwnSpec.dest, OwnSpec.dsP]
       obtain ⟨hσ, hn, hsrc⟩ := own0 hR1 hE1 hS1 hM1 hfc hd (e0 := e0) (l := l) (a := a) rfl rfl rfl hG
-      have hB := bufAt_of hA1 hσ
-      have hlt : l.length < K.κ := by
-        obtain ⟨-, -, -, -, b5, b6, -⟩ := id hB
-        have h7 : (7 : Nat) ≠ 4 := by decide
-        simp only [primF2, ite_eq_right h7.symm] at hrest
-        cases h' : bpushF K.hb a xw (sp - 16) H1 with
-        | none => rw [h'] at hrest; cases hrest
-        | some r =>
-          unfold bpushF at h'
-          rw [bufInfo_at hB, Option.bind_some, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega),
-            toNat_ofNat_lt (show K.κ < 2 ^ 64 by omega)] at h'
-          split at h'
-          · omega
-          · cases h'
-      obtain ⟨H2, hp, hB2, ht2, hfr2⟩ := bpush_at hB hlt xw (sp - 16)
-      simp (config := { decide := true }) only [primF2, ite_false, hp, Option.map_some, Option.some.injEq,
-        Prod.mk.injEq] at hrest
-      obtain ⟨rfl, rfl⟩ := hrest
+      have h7 : (7 : Nat) ≠ 4 := by decide
+      simp only [primF2, ite_eq_right h7.symm, Option.map_eq_some_iff, Prod.mk.injEq] at hrest
+      obtain ⟨⟨a2, H2⟩, hp, rfl, rfl⟩ := hrest
+      obtain ⟨hlt, hnew, hA2⟩ := hA1.push hσ hp
       have hev : evF cx (ParSpec.Nd.prim 4 as) env = .ok (.inl [.b (l ++ [xw])]) := by
         simp [evF, evl, primF, prim, push, bind, Except.bind, pure, Except.pure, ← hX.κ, hlt]
       have mf := finC_mono _ _ _ _ hfc
       have rk1 : OwnSpec.rk 4 = 1 := by decide
-      refine ⟨upd σ1 a.toNat (l ++ [xw]), [.b (l ++ [xw])], hev,
-        hA1.write hσ hB2 ht2 hfr2, ?_,
-        (hE1.mono mf).upd _ hn, fun a' ha hn' => ?_, hM1.trans mf, by rw [ht2]; exact h81, by rw [ht2]; exact hb1, ?_,
+      obtain ⟨hn2, hsrc2⟩ := moved hE1 mf hn (fun q => (hCh1.weak mf) _ q) hsrc hnew
+      refine ⟨upd (rel σ1 a.toNat) a2.toNat (l ++ [xw]), [.b (l ++ [xw])], hev, hA2, ?_,
+        ((hE1.mono mf).rel hn).upd _ hn2, fun a' ha hn' => ?_, hM1.trans mf, hA2.top.1, hA2.top.2, ?_,
         by simp [rk1]⟩
       · rw [rk1]
-        exact ⟨fun _ => by simp [VR, upd], fun h => absurd h (by decide), fun _ l' hl' => ⟨hn, trivial⟩,
+        exact ⟨fun _ => by simp [VR, upd], fun h => absurd h (by decide), fun _ l' hl' => ⟨hn2, trivial⟩,
           fun h => absurd h (by decide), trivial⟩
       · have e1 : σ1 a' = σ a' := (hCh1.weak mf) a' ha hn'
-        simp only [upd]; split
-        · rename_i q; subst q
-          obtain ⟨j, l', kj, cj, ej, wj⟩ := hsrc ha
+        have n1 : a' ≠ a.toNat := fun q => by
+          subst q; obtain ⟨j, l', kj, cj, ej, wj⟩ := hsrc ha
           exact absurd (congrArg UInt64.toNat wj) (hn' j l' kj cj ej)
-        · exact e1
-      · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc hs, trivial⟩
+        have n2 : a' ≠ a2.toNat := fun q => by
+          subst q; obtain ⟨j, l', kj, cj, ej, wj⟩ := hsrc2 ha
+          exact absurd (congrArg UInt64.toNat wj) (hn' j l' kj cj ej)
+        simp only [upd, NanoMain.rel, n1, n2, ite_false]; exact e1
+      · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc2 hs, trivial⟩
     · -- 5 BNEW
       have h0 : as = [] := hnil (by decide)
       subst h0
@@ -1877,7 +1882,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
       simp (config := { decide := true }) only [primS, ite_true, ite_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
       obtain ⟨⟨a, H2⟩, hb, rfl, rfl⟩ := hs
-      obtain ⟨hfresh, hA'⟩ := hA.take hb
+      obtain ⟨hfresh, hA'⟩ := hA.take ini_lt hX.ini hb
       have hn : ∀ s ls, Kn Γ s → oc.K.getD s 0 ≠ 0 → OwnSpec.dead F s = false → env[s]? = some (.b ls) → ew s ≠ a := by
         intro s ls ks k0 d hs q
         obtain ⟨y, hy, vr, -⟩ := hE.val s ks (.inr d)
@@ -2010,42 +2015,30 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have hx := W.w.inj (arg_word hR1 hE1 (i := 1) rfl rfl rfl hG1); subst x
       have hd : OwnSpec.dest (some (OwnSpec.dsP 9)) 0 = 1 := by simp [OwnSpec.dest, OwnSpec.dsP]
       obtain ⟨hσ, hn, hsrc⟩ := own0 hR1 hE1 hS1 hM1 hfc hd (e0 := e0) (l := l) (a := a) rfl rfl rfl hG
-      have hB := bufAt_of hA1 hσ
-      have hlt : l.length < K.κ := by
-        obtain ⟨-, -, -, -, b5, b6, -⟩ := id hB
-        have h7 : (7 : Nat) ≠ 9 := by decide
-        simp only [primF2, ite_eq_right h7.symm] at hrest
-        cases h' : bpushF K.hb a xw (sp - 16) H1 with
-        | none => rw [h'] at hrest; cases hrest
-        | some r =>
-          unfold bpushF at h'
-          rw [bufInfo_at hB, Option.bind_some, toNat_ofNat_lt (show l.length < 2 ^ 64 by omega),
-            toNat_ofNat_lt (show K.κ < 2 ^ 64 by omega)] at h'
-          split at h'
-          · omega
-          · cases h'
-      obtain ⟨H2, hp, hB2, ht2, hfr2⟩ := bpush_at hB hlt xw (sp - 16)
-      simp (config := { decide := true }) only [primF2, ite_false, hp, Option.map_some, Option.some.injEq,
-        Prod.mk.injEq] at hrest
-      obtain ⟨rfl, rfl⟩ := hrest
+      have h7 : (7 : Nat) ≠ 9 := by decide
+      simp only [primF2, ite_eq_right h7.symm, Option.map_eq_some_iff, Prod.mk.injEq] at hrest
+      obtain ⟨⟨a2, H2⟩, hp, rfl, rfl⟩ := hrest
+      obtain ⟨hlt, hnew, hA2⟩ := hA1.push hσ hp
       have hev : evF cx (ParSpec.Nd.prim 9 as) env = .ok (.inl [.b (l ++ [xw])]) := by
         simp [evF, evl, primF, prim, push, bind, Except.bind, pure, Except.pure, ← hX.κ, hlt]
       have mf := finC_mono _ _ _ _ hfc
       have rk1 : OwnSpec.rk 9 = 1 := by decide
-      refine ⟨upd σ1 a.toNat (l ++ [xw]), [.b (l ++ [xw])], hev,
-        hA1.write hσ hB2 ht2 hfr2, ?_,
-        (hE1.mono mf).upd _ hn, fun a' ha hn' => ?_, hM1.trans mf, by rw [ht2]; exact h81, by rw [ht2]; exact hb1, ?_,
+      obtain ⟨hn2, hsrc2⟩ := moved hE1 mf hn (fun q => (hCh1.weak mf) _ q) hsrc hnew
+      refine ⟨upd (rel σ1 a.toNat) a2.toNat (l ++ [xw]), [.b (l ++ [xw])], hev, hA2, ?_,
+        ((hE1.mono mf).rel hn).upd _ hn2, fun a' ha hn' => ?_, hM1.trans mf, hA2.top.1, hA2.top.2, ?_,
         by simp [rk1]⟩
       · rw [rk1]
-        exact ⟨fun _ => by simp [VR, upd], fun h => absurd h (by decide), fun _ l' hl' => ⟨hn, trivial⟩,
+        exact ⟨fun _ => by simp [VR, upd], fun h => absurd h (by decide), fun _ l' hl' => ⟨hn2, trivial⟩,
           fun h => absurd h (by decide), trivial⟩
       · have e1 : σ1 a' = σ a' := (hCh1.weak mf) a' ha hn'
-        simp only [upd]; split
-        · rename_i q; subst q
-          obtain ⟨j, l', kj, cj, ej, wj⟩ := hsrc ha
+        have n1 : a' ≠ a.toNat := fun q => by
+          subst q; obtain ⟨j, l', kj, cj, ej, wj⟩ := hsrc ha
           exact absurd (congrArg UInt64.toNat wj) (hn' j l' kj cj ej)
-        · exact e1
-      · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc hs, trivial⟩
+        have n2 : a' ≠ a2.toNat := fun q => by
+          subst q; obtain ⟨j, l', kj, cj, ej, wj⟩ := hsrc2 ha
+          exact absurd (congrArg UInt64.toNat wj) (hn' j l' kj cj ej)
+        simp only [upd, NanoMain.rel, n1, n2, ite_false]; exact e1
+      · rw [rk1]; exact ⟨fun _ _ _ hs => hsrc2 hs, trivial⟩
 
 theorem node_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K) (p : Nat)
     (as : List ParSpec.Nd) (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n) : NodeOK cx K oc D G (ParSpec.Nd.prim p as) := by

@@ -18,7 +18,7 @@ structure RunCxS (K : SC) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt
   inw : InpW KL IG
   nl251 : K.nl < 251
   c18 : C.length < 2 ^ 18
-  al : Routines C K.κ
+  al : Routines C
   defs : ∀ id, id < K.nd → DefXS KL C (K.T id) (K.npwOf id) (K.nresOf id) IG K.hb E0 (K.fs id)
   tl : ∀ id, id < K.nd → K.T id < C.length
 

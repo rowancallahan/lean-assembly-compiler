@@ -241,7 +241,7 @@ other numeric component occurs in the emitted names).
 > file applies to `nano_theorem`).
 > Then there is a con-leche model `S` of `envPre` extended with `o`'s definitions (renamed into `nanoProg.`, the entry
 > `m` keeps its name) such that for every input (≤ 2^20 bytes, from `StartCorrect`) on which the reference semantics
-> does not hit the 2^21-word buffer cap (`NoCap`), on a correctly started machine with enough work memory, there is a
+> does not hit the 2^28-word buffer cap (`NoCap`), on a correctly started machine with enough work memory, there is a
 > byte list `out` with
 >   - in `S`, `m` applied to the encoding of the input denotes what the encoding of `out` denotes
 >     (`S.MainDenotes`; `out` is the only byte list shorter than 2^64 with this property, `out_unique`);
@@ -264,13 +264,13 @@ other numeric component occurs in the emitted names).
 >
 > **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; anything about the machine
 > when `out` does not fit the output block (the code is not told the block's length and writes past its end; an output
-> has at most 2^21 bytes, so a block of that size avoids the case); a return into mapped caller code
+> has at most an eighth of the work block's bytes, so a block of that size avoids the case); a return into mapped caller code
 > (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
 >
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
 > (`NoCap` fails) returns with status -2, one that lacks work memory returns with status -1; both report output length 0,
-> change only the work block and keep the kept registers. With an output block of at least 2^21 bytes, every correctly
+> change only the work block and keep the kept registers. With an output block of at least an eighth of the work block, every correctly
 > started run ends with the output main denotes and status 0 or 1, or stops in one of these two ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >

@@ -6,6 +6,9 @@ Spec/, Nano/, Main/, bridge/ are unchanged. Numbers are measured here, on RISC-V
 **Update (2026-12-27): the tool is merged into `Testing/trialexport/ProofGen.lean`** (its `nat` mode). `NatGen.lean`, `nprove.sh` and this folder's own Lean package are gone; the rules and
 tests stay in `Testing/nattrial/`. The RISC-V instance of `RightOrStops` is built: `Testing/trialexport/join/`.
 
+**Update (growing lists, `GROWING_LISTS.md` step 4):** a list is now full at 2^28 numbers, not 2^21, so the stop pushes 2^28 + 1 numbers. No machine of the theorems has the memory for them: **the stop is now status -1, when the work memory is full**,
+and it takes longer the more memory there is (it fills all of it). Still never a wrong answer. A stop of its own in the compiler would be better; it is not built.
+
 ## Answer
 
 **It works, without any change to nano.** A program may use Lean's `Nat` and `Int`. Each number is one 64-bit word. An operation whose exact result does not

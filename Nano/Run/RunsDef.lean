@@ -81,24 +81,24 @@ theorem lt_room {ov : Nat → Option HandRun} {p : List DefA} (HS : ShiftInv ov 
     unfold RSV at hr' ⊢; rw [SimW.semAtF_pcT κC hb' _ _ T T' ov p]; exact hr'
   exact (HS x hx T hb' hb u h8' h8 h31' h31 h32' h32).1 this
 
-theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 24 ≤ MspV ov p x := by
-  have : 8 ≤ thr ov p x := Nat.le_of_not_lt fun h =>
+theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 240 ≤ MspV ov p x := by
+  have : 224 ≤ thr ov p x := Nat.le_of_not_lt fun h =>
     no_room (p := p) (x := x) (T := []) (hb := 2 ^ 31) (u := thr ov p x) (by omega) (by omega) (by omega) (Nat.le_refl _)
-      (by unfold RSV; exact semAtF_low _ _ _ _ (by show 2 ^ 31 + thr ov p x < 2 ^ 31 + 8; omega))
+      (by unfold RSV; exact semAtF_low _ _ _ _ (by show 2 ^ 31 + thr ov p x < 2 ^ 31 + 8 * nSizes + 8; unfold nSizes; omega))
   unfold MspV; omega
 
 /-- the semantic case split of `gen_implements` with the exact bound `Msp` -/
-theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hL : LinearK p) (hv : OvOK ov p) (x : List UInt8)
+theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv : OvOK ov p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
     (h16 : wb + 16 ≤ (wb + wl) / 8 * 8) : SimW.SemCases ov p (MspV ov p) x wb wl := by
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hL hv x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
-    (.start (by omega) (by omega) (by decide) (by omega))
+  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
+    (.start (by omega) (by unfold nSizes; omega) (by omega))
   · obtain ⟨a, l, H', e', -, hS⟩ := hc
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩
     rw [SimW.semAt_pcT _ _ _ _ T [] ov, ← oD_semAt]
     show toO (semAtF _ p _ [] _ _) = _
-    rw [show (2097152 : Nat) = κC from rfl, e']; rfl
+    rw [show (268435456 : Nat) = κC from rfl, e']; rfl
   · refine Or.inr (Or.inr ⟨fun T => by rw [SimW.semAtF_pcT _ _ _ _ T [] ov]; exact hc, ?_⟩)
     have hr : RSV ov p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hc
     have := room_lt (by omega) (by omega) (by omega) hr

@@ -1035,7 +1035,7 @@ theorem prog_cap {P : Prog} {inp : List UInt8} {ds : List DefI} (hin : inp.lengt
 end NoStop
 
 /-- **no needless stop**: if the emitted program has a value on `input` within the capacity (`Cap.Ev`: every list that is pushed to is shorter than
-2^21), the reference semantics does not stop at the capacity on `input` -/
+2^28), the reference semantics does not stop at the capacity on `input` -/
 theorem noCap_of {src : List UInt8} {o} {input : List UInt8} {r : V} (he : emitXs src = .ok o) (hin : input.length < 2 ^ 64)
     (h : Cap.Ev (progOf o) [.l input] mainX r) : NoCap src input := by
   intro p hp hs
