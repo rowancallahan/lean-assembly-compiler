@@ -10,6 +10,7 @@ def native(name, text):
     open(f'{W}/{name}.lean', 'w').write(text); run('lean', '--root=' + W, f'{W}/{name}.lean', '-c', f'{W}/{name}.c'); run('leanc', '-O2', f'{W}/{name}.c', '-o', f'{W}/{name}')
 if __name__ == '__main__':
     run('cc', '-O2', V + '/run/nanorun.c', '-o', W + '/nanorun')
+    run('python3', V + '/boot/build_B1.py')   # B1.lean is not in the repository: an old one tested another compiler than B2.bin
     s = open(V + '/boot/B1.lean').read(); src = open(V + '/self_S_input.txt', 'rb').read()
     new, n = re.subn(r'\| \["own"\] => .*', '| ["own"] => stdout.write (ByteArray.mk (wordsToBytes (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))))))', s); assert n == 1
     native('new', new); native('strict', sub(new, '(let (y, q) := w31 1000 x bnew 0; if q == 1 then y else bnew)', 'bnew')); native('plain', sub(new, 'w31 1000 x bnew 1', 'w31 1000 x bnew 0'))

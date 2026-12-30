@@ -117,3 +117,40 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 * ARM and x86-64 as targets (`building/targets.py`): 522 programs, 4 inputs each, the same output and the same end as on RISC-V.
 * Not run yet for step 2: the gate, any headline.
 * The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
+
+## Step 3: the plan (no code yet)
+**60 ordinary programs on a list of bytes** (`building/people.py`, all valid Lean): nano takes 16 and refuses 44. The 60 are my own choice, no statistics. What the 44 need, most frequent first (one program can need several):
+
+| still refused | programs of the 44 | in Lean's own source: share of 1,588 definitions that name `List` |
+|---|---|---|
+| `b` used as a `UInt8`: `b == 32`, `b + 1`, a parameter or result of type `UInt8` | 17 | not counted |
+| `fun b => ..` and `(· + 1)` as an argument | 9 | 35 % |
+| `map` | 5 | 9 % |
+| cases `[a]`, `a :: b :: t`, `32 :: t` | 4 | 3 %, 2 %, 0.1 % |
+| `filter` | 3 | 2 % |
+| two arguments taken apart at once (`Nat` and a list, or two lists) | 3 | not counted |
+| `x[0]!`, `x[1]?`, `getD` | 3 | 3.5 % |
+| `x.length`, `x.isEmpty` | 2 | 5 % each |
+| `foldl` | 2 | 4 % |
+| `take`, `drop` | 2 | 1 % each |
+| `x = []`, `x == [97, 98]` | 2 | not counted |
+| `any`, `all`, `contains` | 2 | 3.5 %, 3 % |
+| a text or a character as bytes: `"ab".toUTF8.toList`, `'H'.toUInt8` | 2 | not counted |
+| `f t (b :: a)`; `reverse`; a `Nat` as the result; `for`; `takeWhile`; `flatMap`; `let r := f t; b :: r`; `head?`; `replicate` | 1 each | `for` 8 %, `reverse` 3 %, the others 1 % or less |
+
+Lean's source is a compiler and proofs, not programs on bytes, and the count is by text search: `map` there can be on an array or an `Option`. It shows which operations are common, not how often nano's users need them.
+
+**Order** (each line: how many of the 60 then work)
+
+| step | what | of 60 |
+|---|---|---|
+| now | | 16 |
+| 3a | `UInt8` as a type: `b + 1`, `b == 32`, `b < 97`, as a parameter and a result | 22 |
+| 3b | the cases `[a]`, `a :: b :: t`, `32 :: t` | 26 |
+| 3c | two arguments taken apart; `x[i]!`, `x[i]?`, `getD` | 32 |
+| 3d | `fun` and `·` as an argument of `map` and `filter` | 39 |
+| 3e | `foldl`, `length`, `isEmpty`, `take`, `drop` | 45 |
+| 3f | `list ==`, texts and characters as bytes, `any`, `all`, `contains` | 51 |
+| later | the last row of the first table | 60 |
+
+`UInt8` comes first: without it `map (· + 1)`, `filter (· == 32)` and nearly every `fun` on bytes stay refused. `let r := f t; b :: r` goes in with 3a, since everything is generated anew there.
