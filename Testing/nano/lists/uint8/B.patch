@@ -1662,6 +1662,258 @@ index 6ae8e9278..f4e788f56 100644
        rw [e1]; simpa using e2
      simp [List.eq_nil_of_length_eq_zero this] at hd
    obtain ⟨di, v, g1, g2⟩ := emitAll_last e ne
+diff --git a/Nano/Lexer/AscSound.lean b/Nano/Lexer/AscSound.lean
+index 62b89750b..a43090f5c 100644
+--- a/Nano/Lexer/AscSound.lean
++++ b/Nano/Lexer/AscSound.lean
+@@ -5,7 +5,7 @@ import Nano.Lexer.CmpSound
+ namespace DsSpec
+ open C AscSpec
+ 
+-theorem ascHead_len {x z : UInt64} {r n i r2 : List UInt64} (h : ascHead x z r = some (n, i, r2)) : i.length = 4 ∧ r.length = n.length + 3 + r2.length := by
++theorem ascHead_len {x z : UInt64} {r n i r2 : List UInt64} (h : ascHead x z r = some (n, i, r2)) : i.length ≤ 6 ∧ r.length = n.length + 3 + r2.length := by
+   unfold ascHead at h
+   cases hs : splitTok r with
+   | none => rw [hs] at h; cases h
+@@ -14,19 +14,21 @@ theorem ascHead_len {x z : UInt64} {r n i r2 : List UInt64} (h : ascHead x z r =
+     rw [hs] at h; simp only at h
+     have e2 := congrArg List.length (splitTok_app hs)
+     simp only [List.length_append] at e2
+-    have go : ∀ {k : UInt64} {d : List UInt64}, r1.take 3 = [8, k, z] → d.length = 4 → some (n1, d, r1.drop 3) = some (n, i, r2) →
+-        i.length = 4 ∧ r.length = n.length + 3 + r2.length := fun {k d} hc hd e => by
++    have go : ∀ {k : UInt64} {d : List UInt64}, r1.take 3 = [8, k, z] → d.length ≤ 6 → some (n1, d, r1.drop 3) = some (n, i, r2) →
++        i.length ≤ 6 ∧ r.length = n.length + 3 + r2.length := fun {k d} hc hd e => by
+       cases e
+       have e3 := congrArg List.length hc
+       simp only [List.length_take, List.length_cons, List.length_nil] at e3
+       exact ⟨hd, by simp only [List.length_drop]; omega⟩
+     split at h
+-    · rename_i hc; exact go hc.2 rfl h
++    · rename_i hc; exact go hc.2 (by decide) h
+     · split at h
+-      · rename_i hc; exact go hc.2 rfl h
+-      · cases h
++      · rename_i hc; exact go hc.2 (by decide) h
++      · split at h
++        · rename_i hc; exact go hc.2 (by decide) h
++        · cases h
+ 
+-theorem asc1_len {a r n i r2 : List UInt64} (h : asc1 a r = some (n, i, r2)) : i.length = 4 ∧ r.length = n.length + 3 + r2.length := by
++theorem asc1_len {a r n i r2 : List UInt64} (h : asc1 a r = some (n, i, r2)) : i.length ≤ 6 ∧ r.length = n.length + 3 + r2.length := by
+   unfold asc1 at h; split at h
+   · exact ascHead_len h
+   · split at h
+@@ -55,7 +57,7 @@ theorem asc_len : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List
+       all_goals
+         obtain ⟨o, ho, rfl⟩ := Option.map_eq_some_iff.1 h
+         have := asc_len f r2 _ o ho
+-        simp only [List.length_cons, List.length_append, l1]; omega
++        simp only [List.length_cons, List.length_append]; omega
+     | none =>
+       rw [hh] at h; simp only at h
+       split at h
+@@ -73,14 +75,14 @@ theorem asc_len : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List
+ /-! ### the prescan: t132, t393 (is there an ascription here?), t133 (is there one anywhere?) -/
+ 
+ /-- the identity's name -/
+-def idOf (c : UInt64) : List UInt64 := [14, 1, c, 0]
+-theorem idOf_inj {c d : UInt64} (hc : c = 64 ∨ c = 38) (hd : d = 64 ∨ d = 38) : idOf c = idOf d ↔ c = d := by
+-  rcases hc with rfl | rfl <;> rcases hd with rfl | rfl <;> decide
++def idOf (c : UInt64) : List UInt64 := if c = 56 then IDB else [14, 1, c, 0]
++theorem idOf_inj {c d : UInt64} (hc : c = 64 ∨ c = 38 ∨ c = 56) (hd : d = 64 ∨ d = 38 ∨ d = 56) : idOf c = idOf d ↔ c = d := by
++  rcases hc with rfl | rfl | rfl <;> rcases hd with rfl | rfl | rfl <;> decide
+ 
+ /-- **`t132` is `ascHead`**, unless the token at `e` is malformed -/
+ theorem t132_ok (t : Buf) (e x z : UInt64) (hx : x ≠ 0) (hz : z ≠ 0) (ht : t.length < 16777216) (he : e.toNat ≤ t.length) :
+     (t132 t e x z = 0 ∧ (ascHead x z (t.drop e.toNat) = none ∨ (e < bsize t ∧ t0 t e = 0))) ∨
+-    ∃ c, (c = 64 ∨ c = 38) ∧ t132 t e x z = c ∧ e.toNat < (t0 t e).toNat ∧ (t0 t e).toNat + 3 ≤ t.length ∧
++    ∃ c, (c = 64 ∨ c = 38 ∨ c = 56) ∧ t132 t e x z = c ∧ e.toNat < (t0 t e).toNat ∧ (t0 t e).toNat + 3 ≤ t.length ∧
+       ascHead x z (t.drop e.toNat) = some (slice t e.toNat (t0 t e).toNat, idOf c, t.drop ((t0 t e).toNat + 3)) := by
+   unfold t132
+   by_cases hl : e.toNat < t.length
+@@ -100,24 +102,25 @@ theorem t132_ok (t : Buf) (e x z : UInt64) (hx : x ≠ 0) (hz : z ≠ 0) (ht : t
+   · rw [ite_eq_right (by simpa using hx1)]
+     refine .inl ⟨rfl, .inl ?_⟩
+     unfold ascHead; rw [f3]; simp only
+-    rw [hh, ite_eq_right (fun a => hx1 (Option.some.inj a.1)), ite_eq_right (fun a => hx1 (Option.some.inj a.1))]
++    rw [hh, ite_eq_right (fun a => hx1 (Option.some.inj a.1)), ite_eq_right (fun a => hx1 (Option.some.inj a.1)), ite_eq_right (fun a => hx1 (Option.some.inj a.1))]
+   rw [ite_eq_left (by simpa using hx1), ite_eq_right (by simpa using c1)]
+   generalize t0 t e = j at *
+   have g : ∀ k : UInt64, k.toNat < 5 → bget t (j + k) = (t.drop j.toNat).getD k.toNat 0 := fun k hk => by
+     rw [BufL.bget_eq_getD, addU (by omega) (by omega)]; simp [List.getD_eq_getElem?_getD]
+   have g0 : bget t j = (t.drop j.toNat).getD 0 0 := by rw [BufL.bget_eq_getD]; simp [List.getD_eq_getElem?_getD]
+-  have hd : ∀ {c k : UInt64}, (c = 64 ∧ k = 3 ∨ c = 38 ∧ k = 35) → (t.drop j.toNat).take 3 = [8, k, z] →
++  have hd : ∀ {c k : UInt64}, (c = 64 ∧ k = 3 ∨ c = 38 ∧ k = 35 ∨ c = 56 ∧ k = 38) → (t.drop j.toNat).take 3 = [8, k, z] →
+       j.toNat + 3 ≤ t.length ∧ ascHead x z (t.drop e.toNat) = some (slice t e.toNat j.toNat, idOf c, t.drop (j.toNat + 3)) := fun hc h3 => by
+     refine ⟨by have := congrArg List.length h3; simp only [List.length_take, List.length_drop] at this; simp at this; omega, ?_⟩
+     unfold ascHead; rw [f3]; simp only; rw [hh, hx1, h3, List.drop_drop]
+-    rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
++    rcases hc with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+     · rw [ite_eq_left ⟨rfl, rfl⟩]; rfl
++    · rw [ite_eq_right (by simp), ite_eq_right (by simp), ite_eq_left ⟨rfl, rfl⟩]; rfl
+     · rw [ite_eq_right (by simp), ite_eq_left ⟨rfl, rfl⟩]; rfl
+-  have no : (t.drop j.toNat).take 3 ≠ [8, 3, z] → (t.drop j.toNat).take 3 ≠ [8, 35, z] → ascHead x z (t.drop e.toNat) = none := fun h1 h2 => by
+-    unfold ascHead; rw [f3]; simp only; rw [ite_eq_right (fun a => h1 a.2), ite_eq_right (fun a => h2 a.2)]
++  have no : (t.drop j.toNat).take 3 ≠ [8, 3, z] → (t.drop j.toNat).take 3 ≠ [8, 35, z] → (t.drop j.toNat).take 3 ≠ [8, 38, z] → ascHead x z (t.drop e.toNat) = none := fun h1 h2 h3 => by
++    unfold ascHead; rw [f3]; simp only; rw [ite_eq_right (fun a => h1 a.2), ite_eq_right (fun a => h3 a.2), ite_eq_right (fun a => h2 a.2)]
+   rw [g0, g 1 (by decide), g 2 (by decide)]
+   generalize t.drop j.toNat = l at hd no ⊢
+-  have nil : ∀ {q : UInt64}, (∀ k, l.take 3 ≠ [8, k, z]) → q = 0 → (q = 0 ∧ (ascHead x z (t.drop e.toNat) = none ∨ (e < bsize t ∧ j = 0))) := fun h h0 => ⟨h0, .inl (no (h _) (h _))⟩
++  have nil : ∀ {q : UInt64}, (∀ k, l.take 3 ≠ [8, k, z]) → q = 0 → (q = 0 ∧ (ascHead x z (t.drop e.toNat) = none ∨ (e < bsize t ∧ j = 0))) := fun h h0 => ⟨h0, .inl (no (h _) (h _) (h _))⟩
+   rcases l with _ | ⟨p, _ | ⟨q, _ | ⟨w, r⟩⟩⟩
+   · exact .inl (nil (by simp) (by simp))
+   · exact .inl (nil (by simp) (by simp))
+@@ -126,23 +129,26 @@ theorem t132_ok (t : Buf) (e x z : UInt64) (hx : x ≠ 0) (hz : z ≠ 0) (ht : t
+       show (1 : UInt64).toNat = 1 from rfl, show (2 : UInt64).toNat = 2 from rfl, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some] at hd nil no ⊢
+     by_cases h1 : p = 8
+     rotate_left
+-    · exact .inl ⟨by simp [h1], .inl (no (by simp [h1]) (by simp [h1]))⟩
++    · exact .inl ⟨by simp [h1], .inl (no (by simp [h1]) (by simp [h1]) (by simp [h1]))⟩
+     by_cases h3 : w = z
+     rotate_left
+-    · exact .inl ⟨by simp [h3], .inl (no (by simp [h3]) (by simp [h3]))⟩
++    · exact .inl ⟨by simp [h3], .inl (no (by simp [h3]) (by simp [h3]) (by simp [h3]))⟩
+     by_cases h2 : q = 3
+     · obtain ⟨a1, a2⟩ := hd (.inl ⟨rfl, rfl⟩) ⟨h1, h2, h3⟩
+       exact .inr ⟨64, .inl rfl, by simp [h1, h2, h3], f1, a1, a2⟩
+     by_cases h4 : q = 35
+-    · obtain ⟨a1, a2⟩ := hd (.inr ⟨rfl, rfl⟩) ⟨h1, h4, h3⟩
+-      exact .inr ⟨38, .inr rfl, by simp [h1, h3, h4], f1, a1, a2⟩
+-    · exact .inl ⟨by simp [h2, h4], .inl (no (by simp [h2]) (by simp [h4]))⟩
++    · obtain ⟨a1, a2⟩ := hd (.inr (.inl ⟨rfl, rfl⟩)) ⟨h1, h4, h3⟩
++      exact .inr ⟨38, .inr (.inl rfl), by simp [h1, h3, h4], f1, a1, a2⟩
++    by_cases h5 : q = 38
++    · obtain ⟨a1, a2⟩ := hd (.inr (.inr ⟨rfl, rfl⟩)) ⟨h1, h5, h3⟩
++      exact .inr ⟨56, .inr (.inr rfl), by simp [h1, h3, h5], f1, a1, a2⟩
++    · exact .inl ⟨by simp [h2, h4, h5], .inl (no (by simp [h2]) (by simp [h4]) (by simp [h5]))⟩
+ 
+ /-- **`t393` is `asc1`**, unless the token at `e` is malformed -/
+ theorem t393_ok (t : Buf) (i e : UInt64) (ht : t.length < 16777216) (he : e.toNat ≤ t.length) {a : List UInt64}
+     (h2 : a = [2] ↔ bget t i = 2) (h6 : a = [6] ↔ bget t i = 6) :
+     (t393 t i e = 0 ∧ (asc1 a (t.drop e.toNat) = none ∨ (e < bsize t ∧ t0 t e = 0))) ∨
+-    ∃ c, (c = 64 ∨ c = 38) ∧ t393 t i e = c ∧ e.toNat < (t0 t e).toNat ∧ (t0 t e).toNat + 3 ≤ t.length ∧ (a = [2] ∨ a = [6]) ∧
++    ∃ c, (c = 64 ∨ c = 38 ∨ c = 56) ∧ t393 t i e = c ∧ e.toNat < (t0 t e).toNat ∧ (t0 t e).toNat + 3 ≤ t.length ∧ (a = [2] ∨ a = [6]) ∧
+       asc1 a (t.drop e.toNat) = some (slice t e.toNat (t0 t e).toNat, idOf c, t.drop ((t0 t e).toNat + 3)) := by
+   unfold t393 asc1
+   by_cases k2 : bget t i = 2
+@@ -164,7 +170,7 @@ theorem t133_z {n : Nat} {t : Buf} {e c : UInt64} (h : e < bsize t) (h0 : t0 t e
+   | succ n => simp only [t133]; rw [ite_eq_left h, ite_eq_left (bT h0)]
+ 
+ /-- the prescan's answers: 1, no ascription with `c`; 2, there is one -/
+-theorem t133_ok {c : UInt64} (hc : c = 64 ∨ c = 38) : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
++theorem t133_ok {c : UInt64} (hc : c = 64 ∨ c = 38 ∨ c = 56) : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
+     t.length - i.toNat < f → t133 n t i c = 0 ∨ (t133 n t i c = 1 ∧ noAsc (idOf c) f (t.drop i.toNat) = true) ∨
+       (t133 n t i c = 2 ∧ noAsc (idOf c) f (t.drop i.toNat) = false)
+   | 0, _, _, _, _, _, _ => .inl rfl
+@@ -182,7 +188,7 @@ theorem t133_ok {c : UInt64} (hc : c = 64 ∨ c = 38) : ∀ (n f : Nat) (t : Buf
+       have A := t393_ok t i (t0 t i) ht e2 (tok_single t i ht hl c1 2 (by decide) (by decide)) (tok_single t i ht hl c1 6 (by decide) (by decide))
+       rw [drop_cons' hl] at e3 ⊢
+       simp only [noAsc, e3]
+-      have c0 : (0 : UInt64) ≠ c := by rcases hc with rfl | rfl <;> decide
++      have c0 : (0 : UInt64) ≠ c := by rcases hc with rfl | rfl | rfl <;> decide
+       rcases A with ⟨a1, a2⟩ | ⟨d, hd, a1, -, -, -, a2⟩
+       · rw [a1, ite_eq_right (bN c0)]
+         rcases a2 with a2 | ⟨a2, a3⟩
+@@ -241,7 +247,8 @@ theorem enc_pop {s : UInt64} {b : Bool} {st : List Bool} (h : s.toNat = encN (b
+       | false => simp at h; omega
+     · intro e1; subst e1; apply UInt64.toNat_inj.1; rw [e]; have : (1 : UInt64).toNat = 1 := rfl; simp at h; omega
+ 
+-theorem t134_eq (o : Buf) (c : UInt64) : t134 o c = o ++ idOf c := by simp [t134, bpush, idOf]
++theorem t134_eq (o : Buf) (c : UInt64) : t134 o c = o ++ idOf c := by
++  by_cases h : c = 56 <;> simp [t134, bpush, idOf, IDB, h]
+ 
+ /-! ### the rewrite loop t135 -/
+ 
+@@ -290,7 +297,7 @@ theorem t135_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
+           obtain ⟨out, g1, g2⟩ := t135_sound n t E (s + s) (bpush o 2) (false :: st) f ht e2 p0 (by omega) hne
+           refine ⟨2 :: out, ?_, by rw [g2]; simp [bpush]⟩
+           rw [hh]; simp only; rw [ite_eq_left a2, g1]; rfl
+-        · have h24 : c ≠ 0 := by rcases hc with rfl | rfl <;> decide
++        · have h24 : c ≠ 0 := by rcases hc with rfl | rfl | rfl <;> decide
+           rw [c0] at hne ⊢
+           simp only [bF h24, Bool.false_eq_true, ite_false] at hne ⊢
+           have eG3 := nx f2
+@@ -343,7 +350,7 @@ theorem t135_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
+             refine ⟨A ++ out, ?_, by rw [g2]; simp⟩
+             rw [hh]; simp only; rw [ite_eq_right a2, ite_eq_right a13, g1]; rfl
+           · -- a number with its type
+-            have h24 : c ≠ 0 := by rcases hc with rfl | rfl <;> decide
++            have h24 : c ≠ 0 := by rcases hc with rfl | rfl | rfl <;> decide
+             rw [c0] at hne ⊢
+             simp only [bF h24, Bool.false_eq_true, ite_false] at hne ⊢
+             have eG3 := nx f2
+@@ -358,8 +365,9 @@ theorem t135_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
+ /-! ### the stage -/
+ 
+ theorem t136_1 (o : Buf) (c k : UInt64) : t136 o 1 c k = o := rfl
+-theorem t136_eq (o : Buf) : t136 o 2 64 3 = o ++ IDDEF := by simp [t136, bpush, IDDEF]
+-theorem t136_eqK (o : Buf) : t136 o 2 38 35 = o ++ IDDEFK := by simp [t136, bpush, IDDEFK]
++theorem t136_eq (o : Buf) : t136 o 2 64 3 = o ++ IDDEF := by simp [t136, t134, bpush, IDDEF]
++theorem t136_eqK (o : Buf) : t136 o 2 38 35 = o ++ IDDEFK := by simp [t136, t134, bpush, IDDEFK]
++theorem t136_eqB (o : Buf) : t136 o 2 56 38 = o ++ IDDEFB := by simp [t136, t134, bpush, IDDEFB]
+ 
+ /-! ### the declaration of `Option` at the start -/
+ theorem t390_ok {t : Buf} {b : Buf} (hb : b.length < 100) : ∀ (n : Nat) (i : UInt64), b.length - i.toNat < n → i.toNat ≤ b.length → (t390 n t b i i = 1 ↔ ∀ k, i.toNat ≤ k → k < b.length → t.getD k 0 = b.getD k 0)
+@@ -401,28 +409,31 @@ theorem opt_at {t : Buf} : t390 16777216 t t366 0 0 = 1 ↔ DotSpec.OPT.isPrefix
+ theorem t137_sound (t : Buf) (ht : t.length < 16777216) (h : t137 t ≠ []) :
+     dsA t = some (t137 t) ∧ (t137 t).length < 16777216 := by
+   have A := t133_ok (c := 64) (.inl rfl) 16777216 (t.length + 1) t 0 ht (by simp) (by simp)
+-  have B := t133_ok (c := 38) (.inr rfl) 16777216 (t.length + 1) t 0 ht (by simp) (by simp)
+-  simp only [UInt64.toNat_zero, List.drop_zero, show idOf 64 = IDN from rfl, show idOf 38 = IDK from rfl] at A B
++  have B := t133_ok (c := 38) (.inr (.inl rfl)) 16777216 (t.length + 1) t 0 ht (by simp) (by simp)
++  have D := t133_ok (c := 56) (.inr (.inr rfl)) 16777216 (t.length + 1) t 0 ht (by simp) (by simp)
++  simp only [UInt64.toNat_zero, List.drop_zero, show idOf 64 = IDN from rfl, show idOf 38 = IDK from rfl, show idOf 56 = IDB from rfl] at A B D
+   unfold t137 at h ⊢
+   unfold dsA
+   generalize t133 16777216 t 0 64 = a at *
+   generalize t133 16777216 t 0 38 = b at *
++  generalize t133 16777216 t 0 56 = d at *
+   simp only at h ⊢
+-  by_cases z : a * b = 0
++  by_cases z : a * b * d = 0
+   · rw [ite_eq_left (bT z)] at h; exact absurd rfl h
+   rw [ite_eq_right (bN z)] at h ⊢
+   have A := A.resolve_left (by rintro rfl; simp at z)
+   have B := B.resolve_left (by rintro rfl; simp at z)
+-  by_cases h1 : a * b = 1
++  have D := D.resolve_left (by rintro rfl; simp at z)
++  by_cases h1 : a * b * d = 1
+   · rw [ite_eq_left (bT h1)]
+-    rcases A with ⟨rfl, na⟩ | ⟨rfl, -⟩ <;> rcases B with ⟨rfl, nb⟩ | ⟨rfl, -⟩
+-    · rw [na, nb]; exact ⟨rfl, ht⟩
++    rcases A with ⟨rfl, na⟩ | ⟨rfl, -⟩ <;> rcases B with ⟨rfl, nb⟩ | ⟨rfl, -⟩ <;> rcases D with ⟨rfl, nd⟩ | ⟨rfl, -⟩
++    · rw [na, nb, nd]; exact ⟨rfl, ht⟩
+     all_goals exact absurd h1 (by decide)
+   rw [ite_eq_right (bN h1)] at h ⊢
+-  have nab : (noAsc IDN (t.length + 1) t && noAsc IDK (t.length + 1) t) = false := by
+-    rcases A with ⟨rfl, na⟩ | ⟨rfl, na⟩ <;> rcases B with ⟨rfl, nb⟩ | ⟨rfl, nb⟩
++  have nab : (noAsc IDN (t.length + 1) t && noAsc IDK (t.length + 1) t && noAsc IDB (t.length + 1) t) = false := by
++    rcases A with ⟨rfl, na⟩ | ⟨rfl, na⟩ <;> rcases B with ⟨rfl, nb⟩ | ⟨rfl, nb⟩ <;> rcases D with ⟨rfl, nd⟩ | ⟨rfl, nd⟩
+     · exact absurd rfl h1
+-    all_goals simp [na, nb]
++    all_goals simp [na, nb, nd]
+   rw [nab]; simp only [Bool.false_eq_true, ite_false]
+   -- `p`: the declaration of `Option`, or nothing; `r`: the text after it
+   obtain ⟨p, r, i, e1, e2, e3, e4, e5, e6⟩ : ∃ (p r : List UInt64) (i : UInt64), (t = p ++ r) ∧ (p.length ≤ 50) ∧ (i.toNat = p.length) ∧
+@@ -434,13 +445,14 @@ theorem t137_sound (t : Buf) (ht : t.length < 16777216) (h : t137 t ≠ []) :
+     · exact ⟨[], t, 0, rfl, by simp, rfl, by rw [ite_eq_right (mt opt_at.2 g)], by rw [ite_eq_right (bN g)], by rw [ite_eq_right (bN g)]; rfl⟩
+   rw [e4]; rw [e5, e6] at h ⊢
+   -- `q`: `p` and the identity defs
+-  obtain ⟨q, q1, q2, q3⟩ : ∃ q : List UInt64, (p ++ (if noAsc IDN (t.length + 1) t = true then [] else IDDEF) ++ (if noAsc IDK (t.length + 1) t = true then [] else IDDEFK) = q) ∧
+-      (t136 (t136 p a 64 3) b 38 35 = q) ∧ (q.length ≤ 90) := by
++  obtain ⟨q, q1, q2, q3⟩ : ∃ q : List UInt64, (p ++ (if noAsc IDN (t.length + 1) t = true then [] else IDDEF) ++ (if noAsc IDK (t.length + 1) t = true then [] else IDDEFK) ++ (if noAsc IDB (t.length + 1) t = true then [] else IDDEFB) = q) ∧
++      (t136 (t136 (t136 p a 64 3) b 38 35) d 56 38 = q) ∧ (q.length ≤ 112) := by
+     refine ⟨_, rfl, ?_, ?_⟩
+-    · rcases A with ⟨rfl, na⟩ | ⟨rfl, na⟩ <;> rcases B with ⟨rfl, nb⟩ | ⟨rfl, nb⟩ <;> simp [na, nb, t136_1, t136_eq, t136_eqK]
++    · rcases A with ⟨rfl, na⟩ | ⟨rfl, na⟩ <;> rcases B with ⟨rfl, nb⟩ | ⟨rfl, nb⟩ <;> rcases D with ⟨rfl, nd⟩ | ⟨rfl, nd⟩ <;> simp [na, nb, nd, t136_1, t136_eq, t136_eqK, t136_eqB]
+     · have hI : IDDEF.length = 20 := rfl
+       have hK : IDDEFK.length = 20 := rfl
+-      simp only [List.length_append]; split <;> split <;> simp [hI, hK] <;> omega
++      have hB : IDDEFB.length = 22 := rfl
++      simp only [List.length_append]; split <;> split <;> split <;> simp [hI, hK, hB] <;> omega
+   rw [q1]; rw [q2] at h ⊢
+   have hdr : t.drop p.length = r := by rw [e1, List.drop_left]
+   have hlt : t.length = p.length + r.length := by rw [e1, List.length_append]
 diff --git a/Nano/Lexer/AscSpec.lean b/Nano/Lexer/AscSpec.lean
 index 1ef3e8d77..3b22d01f4 100644
 --- a/Nano/Lexer/AscSpec.lean
@@ -1700,7 +1952,7 @@ index 1ef3e8d77..3b22d01f4 100644
  
  end AscSpec
 diff --git a/Nano/Lexer/BldSpec.lean b/Nano/Lexer/BldSpec.lean
-index 6c0b6263d..10f63ab82 100644
+index 6c0b6263d..2f3cc58ef 100644
 --- a/Nano/Lexer/BldSpec.lean
 +++ b/Nano/Lexer/BldSpec.lean
 @@ -57,7 +57,7 @@ def nsh (z : UInt64) : Nat → W → Bool → Bool → Nat → Nat → Nat → B
@@ -1712,74 +1964,77 @@ index 6c0b6263d..10f63ab82 100644
      | none => false
  /-- a list that is built in a `let` must show its type: numerals and `[]` alone leave it open in Lean (`let y := [10]`, `let z := [] ++ []`), and what comes later may close it as a list of `Nat`.
  So the first word that is no numeral, `[]`, `[`, `,`, `]`, `::` or `++` must be a name, a `put` or an element -/
-@@ -87,6 +87,19 @@ def simple (ts : W) : Option (W × W) := (splitTok ts).bind fun (a, r) =>
+@@ -82,11 +82,11 @@ def isE (ts : W) : Bool := match splitTok ts with
+   | none => false
+ /-- the words of `ts` before its last `k` -/
+ def sl (ts : W) (k : Nat) : W := ts.take (ts.length - k)
+-/-- a number, `w.toUInt8` or `b` as the argument of a `put`, and the rest -/
++/-- a number, `w.toUInt8`, `b` or `( e ).toUInt8` as the argument of a `put`, and the rest -/
+ def simple (ts : W) : Option (W × W) := (splitTok ts).bind fun (a, r) =>
    if a.head? = some 5 then some (a, r) else match toU8 a with
    | some w => some (w, r)
-   | none => if a = [6] ∧ B.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
-+/-- an element that is any `UInt8` expression, up to a `::`, `,` or `]` around it (`o`: the last operator outside parentheses binds weaker than `::`) -/
-+def elG : Nat → W → Nat → Bool → Option (W × W)
-+  | 0, _, _, _ => none
-+  | f + 1, ts, d, o => (splitTok ts).bind fun (a, r) =>
-+    if d = 0 ∧ (a = [15] ∨ a = [31]) then some ([], ts) else if d = 0 ∧ a = [86] then (if o then none else some ([], ts))
-+    else if d = 0 ∧ (a = [7] ∨ a = [87] ∨ a = [13] ∨ a = [18] ∨ a = [19] ∨ a = [33] ∨ a = [34] ∨ a = [30] ∨ a = [LET] ∨ a = MATCH) then none
-+    else (elG f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d) (o || (d == 0 && [[32], [10], [11], [22], [26], [27], [20], [23]].contains a))).map fun (w, r1) => (a ++ w, r1)
-+/-- an element in one step: `( %d ( E ) )` -/
-+def elU (ts : W) : Option (W × W) := (elG (ts.length + 1) ts 0 false).bind fun (w, r) => if w = [] then none else some ([6] ++ nm 100 ++ [6] ++ w ++ [7, 7], r)
-+/-- `simple`, if the element ends there; else `elU` -/
-+def simp1 (ts : W) : Option (W × W) := match (simple ts).bind fun (e, r) => if [some 86, some 15, some 31].contains r.head? then some (e, r) else none with
-+  | some x => some x
-+  | none => elU ts
+-  | none => if a = [6] ∧ B.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
++  | none => if a = [6] ∧ (B.isPrefixOf r ∨ C.isPrefixOf r) then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
  /-- a word behind which no operand starts: a name, a number, a prim -/
  def fnW (a : W) : Bool := (a.head? == some 14 && a != WITH) || a.head? == some 5 || [39, 40, 41, 42, 43, 44, 45, 46, 47, 111, 112].contains (a.headD 0)
  
-@@ -100,7 +113,7 @@ def argS (ts : W) : Bool := match splitTok ts with
- /-- the elements `e, .., e ]` in one step behind `q`: `( put ( put q e ) e )`; `n`: how many `( put` are still to be written -/
- def elems : Nat → W → Option (W × W)
-   | 0, _ => none
--  | f + 1, ts => (simple ts).bind fun (e, r) => if r.head? = some 31 then some (e ++ [7], r.tail) else if r.head? = some 15 then (elems f r.tail).map fun (w, r1) => (e ++ [7] ++ w, r1) else none
-+  | f + 1, ts => (simp1 ts).bind fun (e, r) => if r.head? = some 31 then some (e ++ [7], r.tail) else if r.head? = some 15 then (elems f r.tail).map fun (w, r1) => (e ++ [7] ++ w, r1) else none
- /-- one `( put` for each `,` before the `]` -/
- def puts : Nat → W → Nat → W
-   | 0, _, _ => []
-@@ -121,8 +134,10 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
-     (tr cx f 0 z O [] r.tail).bind fun (w, r1) => if r1.head? = some 18 then (tr cx f 4 z [] [] r1).map fun (w', r2) => (p ++ [19] ++ w ++ w', r2) else some (p ++ [19] ++ w, r1)
-   | f + 1, 8, _, q, _, ts =>
-     if ts.head? = some 6 ∧ C.isPrefixOf ts.tail then (tr cx f 2 7 [] [] (ts.drop 7)).bind fun (w, r) =>
--      if r.head? = some 7 then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PUT] ++ q ++ V ++ [13], r.tail) else none
--    else (simple ts).map fun (e, r) => ([LET] ++ q ++ [9, PUT] ++ q ++ e ++ [13], r)
-+      if r.head? = some 7 ∧ [some 86, some 15, some 31].contains r.tail.head? then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PUT] ++ q ++ V ++ [13], r.tail) else (elG (ts.length + 1) ts 0 false).bind fun (e, r) => (tr cx f 2 0 [] [] e).bind fun (w, _) => some ([LET] ++ q ++ [9, PUT] ++ q ++ [6] ++ nm 100 ++ [6] ++ w ++ [7, 7, 13], r)
-+    else match (simple ts).bind fun (e, r) => if [some 86, some 15, some 31].contains r.head? then some (e, r) else none with
-+      | some (e, r) => some ([LET] ++ q ++ [9, PUT] ++ q ++ e ++ [13], r)
-+      | none => (elG (ts.length + 1) ts 0 false).bind fun (e, r) => if e = [] then none else (tr cx f 2 0 [] [] e).bind fun (w, _) => some ([LET] ++ q ++ [9, PUT] ++ q ++ [6] ++ nm 100 ++ [6] ++ w ++ [7, 7, 13], r)
-   | f + 1, 5, z, q, _, ts =>
-     (tr cx f 8 z q [] ts).bind fun (w, r) => if r.head? = some 31 then some (w, r.tail) else if r.head? = some 15 then (tr cx f 5 z q [] r.tail).map fun (w', r1) => (w ++ w', r1) else none
-   | f + 1, m, z, q, p, ts =>
-@@ -174,7 +189,7 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
-       else if m = 0 ∧ a = MATCH then                                                 -- `match u with | p => R | p => R`
-         (tr cx f 2 18 [] [] r).bind fun (w, r1) => (tr cx f 4 z [] [] r1).map fun (w', r2) => (MATCH ++ w ++ w', r2)
-       else if m = 0 ∧ nsh z (ts.length + 1) ts false false 0 0 0 then none
--      else if isE ts then                                                            -- `e :: R`
-+      else if isE ts || (a != [30] && ((elG (ts.length + 1) ts 0 false).any fun (_, r) => r.head? == some 86)) then                                                            -- `e :: R`
-         (tr cx f 8 z q [] ts).bind fun (w, r1) => if r1.head? ≠ some 86 then none else (tr cx f m z q p r1.tail).map fun (w', r2) => (w ++ w', r2)
-       else if a = [30] ∧ r.head? ≠ some 31 then                                      -- `[e, .., e]`
-         (tr cx f 5 z q [] r).bind fun (w, r1) => if r1.head? = some 87 then (tr cx f m z q p r1.tail).map fun (w', r2) => (w ++ w', r2) else some (w ++ p ++ q, r1)
-@@ -264,4 +279,14 @@ def bld (ts : W) : Option W :=
+@@ -264,4 +264,54 @@ def bld (ts : W) : Option W :=
    if has 0 (ts.length + 1) ts = false ∧ anyBare (ts.length + 1) ts = false then some ts
    else (go (ts.length + 1) [] ts).bind fun o => if o.length < 16776000 ∧ has 0 (o.length + 1) o = false then (upto 1 (o.length + 1) o 0).map fun (h, r) => h ++ pre o ++ r else none
  
-+/-- `y.toUInt8` is `( %c y )`, `y.toUInt64` is `( %d y )` (`U8Spec`) -/
++/-! ## elements that are any `UInt8` expression
++`elm`, in front of `bld`: an element `E` that is no number, no `w.toUInt8`, no byte of a pattern and no `( e ).toUInt8` becomes `( %c ( ( %d ( E ) ) ) )`, `(E.toUInt64).toUInt8`.
++`dot8`, behind it: `%b`, `%c`, `%d` and a name with `.toUInt8`, `.toUInt64` become the parser's marks 129, 130, 131. -/
++def D : W := nm 100                                                                -- `%d ( e )`: `( e ).toUInt64`
++/-- what follows an element that starts here: from the first `::`, `,` or `]` outside parentheses on; `none` if another word is there that ends an expression, or an operator
++that binds weaker than `::` stands in front of the `::` (`o`) -/
++def elE : Nat → W → Nat → Bool → Option W
++  | 0, _, _, _ => none
++  | f + 1, ts, d, o => (splitTok ts).bind fun (a, r) =>
++    if d = 0 ∧ (a = [15] ∨ a = [31]) then some ts else if d = 0 ∧ a = [86] then (if o then none else some ts)
++    else if d = 0 ∧ ([[1], [LET], [7], [8], [9], [13], [18], [19], [30], [33], [34], [87]].contains a ∨ a = MATCH) then none
++    else elE f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d) (o || (d == 0 && [[32], [10], [11], [22], [26], [27], [20], [23]].contains a))
++/-- the element that ends `n` words before the end is one that `tr` reads: a number, `w.toUInt8`, `( %b .. )`, `( %c .. )` -/
++def stdE (ts : W) (n : Nat) : Bool := match splitTok ts with
++  | some (a, r) => ((a.head? == some 5 || (toU8 a).isSome) && r.length == n) || (a == [6] && (B.isPrefixOf r || C.isPrefixOf r) && (PrjSpec.close (r.length + 1) r 0).any fun r1 => r1.length == n)
++  | none => false
++/-- an element starts here that has to be marked; `l`: directly inside a `[` -/
++def genE (l : Bool) (ts : W) : Bool := match elE (ts.length + 1) ts 0 false with
++  | some r => r.length != ts.length && (l || r.head? == some 86) && !stdE ts r.length
++  | none => false
++/-- `elm` up to a `)` or `]` around it, and the rest; `o`: an element has been opened, `s`: an element can start -/
++def elm : Nat → Bool → Bool → Bool → W → W × W
++  | 0, _, _, _, ts => ([], ts)
++  | f + 1, l, o, s, ts => match splitTok ts with
++    | none => ([], ts)
++    | some (a, r) =>
++      let g := s && genE l ts
++      let p := if g then [6] ++ C ++ [6, 6] ++ D ++ [6] else []
++      let e := if o then [7, 7, 7, 7] else []
++      if a = [7] ∨ a = [31] then (e, ts)
++      else if a = [6] ∨ a = [30] then
++        let (w, r1) := elm f (a == [30]) false true r
++        let (w', r2) := elm f l (o || g) false r1.tail
++        (p ++ a ++ w ++ r1.take 1 ++ w', r2)
++      else if a = [86] ∨ a = [15] then let (w, r1) := elm f l false true r; (e ++ a ++ w, r1)
++      else let (w, r1) := elm f l (o || g) ([[9], [13], [19], [33], [34], [87]].contains a) r; (p ++ a ++ w, r1)
++/-- the pass over the text: the text itself if no `::` or `[ e` is in it; fewer than 2^24 words out -/
++def elms (ts : W) : Option W := if has 0 (ts.length + 1) ts = false then some ts else
++  let (o, r) := elm (ts.length + 1) false false false ts; if r = [] ∧ o.length < 2 ^ 24 then some o else none
++
++/-- `.toUInt64` -/
 +def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
-+/-- the marks as words of their own, so that the types stage reads them as prims with one argument: 129 `%b`, 130 `%c`, 131 `%d` -/
-+def mk (a : W) : W := if a = B then [129] else if a = C then [130] else if a = nm 100 then [131] else a
++/-- `y.toUInt8` is `( %c y )`, `y.toUInt64` is `( %d y )`; the marks as words of their own, so that the types stage reads them as prims with one argument -/
 +def dot8 : Nat → W → W
 +  | 0, _ => []
 +  | f + 1, ts => match splitTok ts with
 +    | none => []
 +    | some (a, r) => (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length then [6, 130] ++ a.take (a.length - 17) ++ [0, 7]
-+      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length then [6, 131] ++ a.take (a.length - 19) ++ [0, 7] else mk a) ++ dot8 f r
++      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length then [6, 131] ++ a.take (a.length - 19) ++ [0, 7]
++      else if a = B then [129] else if a = C then [130] else if a = D then [131] else a) ++ dot8 f r
  end BldSpec
 diff --git a/Nano/Lexer/DsSpec.lean b/Nano/Lexer/DsSpec.lean
-index 9284299bd..ac7c2f93d 100644
+index 9284299bd..4b61814bf 100644
 --- a/Nano/Lexer/DsSpec.lean
 +++ b/Nano/Lexer/DsSpec.lean
 @@ -554,7 +554,7 @@ def ctrDs (ts : List UInt64) : Option (List UInt64) :=
@@ -1787,10 +2042,175 @@ index 9284299bd..ac7c2f93d 100644
  /-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
  def dsM (ts : List UInt64) : Option (List UInt64) :=
 -  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => (BldSpec.bld p).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
-+  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => ((BldSpec.bld p).map fun p => BldSpec.dot8 (p.length + 1) p).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
++  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => (BldSpec.elms p).bind fun p => (BldSpec.bld p).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
  
  /-- the pattern of a clause (the words before its `=>`) holds a `+`: it is a step clause -/
  def plusP : Nat → List UInt64 → Bool
+@@ -659,7 +659,7 @@ def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind ds
+ /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
+ def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
+ 
+-/-- **the desugaring**: a text that starts with a declaration, after its opening scope lines (`StrSpec.start`), constant texts (`StrSpec.strs`), the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, `let x : UInt64 :=` (`AscSpec.dsA`), no def of the result is named like a root name of Lean (`NameSpec.keep`), and the
++/-- **the desugaring**: a text that starts with a declaration, after its opening scope lines (`StrSpec.start`), constant texts (`StrSpec.strs`), the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, `let x : UInt64 :=` (`AscSpec.dsA`), no def of the result is named like a root name of Lean (`NameSpec.keep`), the conversions of `UInt8` become marks (`BldSpec.dot8`), and the
+ structures are removed (`TypSpec.tyDs`), then the word `Bytes` (`BytSpec.byts`).  A stage before the types stage is one more line here, one in `C.t10` (Typ.lean) and
+ one in each theorem of DsTop.lean -/
+ def ds (ts : List UInt64) : Option (List UInt64) :=
+@@ -668,7 +668,7 @@ def ds (ts : List UInt64) : Option (List UInt64) :=
+   (dsN a).bind fun a =>
+   (AscSpec.dsA a).bind fun a =>
+   (NameSpec.keep a).bind fun a =>
+-  (TypSpec.tyDs a).bind
++  (TypSpec.tyDs (BldSpec.dot8 (a.length + 1) a)).bind
+   BytSpec.byts
+ 
+ /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
+diff --git a/Nano/Lexer/Dsg.lean b/Nano/Lexer/Dsg.lean
+index 98ab8233b..a92ebdc28 100644
+--- a/Nano/Lexer/Dsg.lean
++++ b/Nano/Lexer/Dsg.lean
+@@ -1635,6 +1635,7 @@ def t169 : Nat → Buf → UInt64 → Buf → Buf
+           let x := if bget t (e + 1) == 14 then t0 t (e + 1) else 0;
+           let p := t167 t j;
+           if x == 0 then bnew else if t284 7 t (e + 2) 15890615721357172 == 1 then t169 n t j (t26 (t280 99 (t26 o 6)) 6)
++          else if t284 8 t (e + 2) 3762322555740188532 == 1 then t169 n t j (t26 (t280 100 (t26 o 6)) 6)
+           else if p == 0 then bnew else t169 n t j (t26 (t168 t p (e + 1) (t26 o 6)) 6)
+         else t169 n t j (t26 o 6)
+       else if q == 105 then
+@@ -2334,11 +2335,78 @@ def t430 (t : Buf) : Buf :=
+       if (if p == 0 then bget o 0 else 1) == 1 then t6 16777216 o p (bsize o) (t433 o (t6 16777216 o 0 p bnew)) else bnew
+   else t
+ 
+--- the scope frame, the operator forms `t97`, the list stages `t309` and `t430`, then `t128` (`DsSpec.dsM`)
++/-! The elements that are any `UInt8` expression (specification `BldSpec.elms`, in front of `t430`; `BldSpec.dot8`, in front of the types stage; proof ElmSound.lean) -/
++-- a word that ends an expression; an operator that binds weaker than `::`; a word behind which an element can start
++def t438 (k : UInt64) : UInt64 := if k - 1 < 2 then 1 else if k - 7 < 3 then 1 else if k == 13 then 1 else if k == 18 then 1 else if k == 19 then 1 else if k == 30 then 1 else if k == 33 then 1 else if k == 34 then 1 else if k == 87 then 1 else 0
++def t439 (k : UInt64) : UInt64 := if k - 10 < 2 then 1 else if k == 20 then 1 else if k == 22 then 1 else if k == 23 then 1 else if k == 26 then 1 else if k == 27 then 1 else if k == 32 then 1 else 0
++def t440 (k : UInt64) : UInt64 := if k == 9 then 1 else if k == 13 then 1 else if k == 19 then 1 else if k == 33 then 1 else if k == 34 then 1 else if k == 87 then 1 else 0
++-- `BldSpec.elE` from i on: where the element ends, or 0
++def t441 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
++  | 0, t, i, d, o => 0
++  | n + 1, t, i, d, o =>
++    let j := t147 t i;
++    let k := bget t i;
++    if j == 0 then 0
++    else if d == 0 then
++      if k == 15 then i else if k == 31 then i else if k == 86 then (if o == 1 then 0 else i)
++      else if (if t438 k == 1 then 1 else t2 t i j) == 1 then 0
++      else t441 n t j (if k == 6 then 1 else 0) (if t439 k == 1 then 1 else o)
++    else t441 n t j (if k == 6 then d + 1 else if k == 7 then d - 1 else d) o
++-- `BldSpec.stdE` for [i, e)
++def t442 (t : Buf) (i e : UInt64) : UInt64 :=
++  let j := t147 t i;
++  if j == 0 then 0
++  else if bget t i == 6 then (if (if t400 t j == 98 then 1 else if t400 t j == 99 then 1 else 0) == 1 then (if t164 16777216 t j 0 == e then 1 else 0) else 0)
++  else if j == e then (if bget t i == 5 then 1 else t404 t i j) else 0
++-- `BldSpec.genE`
++def t443 (t : Buf) (l i : UInt64) : UInt64 :=
++  let e := t441 16777216 t i 0 0;
++  if e == 0 then 0 else if e == i then 0 else if (if l == 1 then 86 else bget t e) == 86 then (if t442 t i e == 1 then 0 else 1) else 0
++def t444 (c : UInt64) (o : Buf) : Buf := if c == 1 then t26 (t26 (t26 (t26 o 7) 7) 7) 7 else o
++-- `BldSpec.elm` from i on: where it stops, and its words behind o
++def t445 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
++  | 0, t, l, c, s, i, o => (i, o)
++  | n + 1, t, l, c, s, i, o =>
++    let j := t147 t i;
++    let k := bget t i;
++    if j == 0 then (i, o)
++    else if (if k == 7 then 31 else k) == 31 then (i, t444 c o)
++    else if (if k == 15 then 86 else k) == 86 then t445 n t l 0 1 j (t26 (t444 c o) k)
++    else
++      let g := if s == 1 then t443 t l i else 0;
++      let b := if c == 1 then 1 else g;
++      let o1 := t6 16777216 t i j (if g == 1 then t26 (t280 100 (t26 (t26 (t280 99 (t26 o 6)) 6) 6)) 6 else o);
++      if (if k == 30 then 6 else k) == 6 then
++        let (r, o2) := t445 n t (if k == 30 then 1 else 0) 0 1 j o1;
++        if r < bsize t then t445 n t l b 0 (r + 1) (t26 o2 (bget t r)) else (r, o2)
++      else t445 n t l b (t440 k) j o1
++def t446 (t : Buf) : Buf :=
++  if t402 16777216 t 0 (bsize t) == 0 then t
++  else
++    let (r, o) := t445 16777216 t 0 0 0 0 bnew;
++    if r == bsize t then (if bsize o < 16777216 then o else bnew) else bnew
++-- the name [i, j) has a dot m words before its end: behind it; else 0
++def t447 (t : Buf) (i j m : UInt64) : UInt64 :=
++  if (if bget t i == 14 then (if i + m + 1 < j then (if bget t (j - m) == 1 then bget t (j - m + 1) else 0) else 0) else 0) == 46 then j - m + 2 else 0
++-- `BldSpec.dot8` from i on
++def t448 : Nat → Buf → UInt64 → Buf → Buf
++  | 0, t, i, o => o
++  | n + 1, t, i, o =>
++    let j := t147 t i;
++    let k := t400 t i;
++    if j == 0 then o
++    else if k - 98 < 3 then t448 n t j (t26 o (k + 31))
++    else
++      let a := t447 t i j 17;
++      let b := t447 t i j 19;
++      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then 17 else if (if b == 0 then 0 else t284 8 t b 3762322555740188532) == 1 then 19 else 0;
++      t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - c) (t26 (t26 o 6) (if c == 17 then 130 else 131))) 0) 7)
++
++-- the scope frame, the operator forms `t97`, the list stages `t309`, `t446` and `t430`, then `t128` (`DsSpec.dsM`)
+ def t50 (t : Buf) : Buf :=
+   if bsize t < 16777216 then
+-    if t19 16777216 t 0 == 1 then t128 (t430 (t309 (t97 (t352 t))))
+-    else if t19 16777216 t 0 == 2 then t128 (t430 (t309 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew)))))
++    if t19 16777216 t 0 == 1 then t128 (t430 (t446 (t309 (t97 (t352 t)))))
++    else if t19 16777216 t 0 == 2 then t128 (t430 (t446 (t309 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew))))))
+     else bnew
+   else bnew
+ 
+@@ -2435,15 +2503,15 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
+ def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+ 
+ /-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t133` finds whether a `let x : UInt64 :=` or `(8 : UInt64)` occurs
+-(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`; `t393`; neither: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
+-of `@` and `&` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
++(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`) or `UInt8` (`c` = 56, `@8`; `t393`; none: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
++of `@`, `&` and `@8` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
+ as bits above a leading 1 (lowest bit: the innermost let, 1 = ascribed); more than 61 open lets are rejected. -/
+ 
+--- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; else 0 (`ascHead`)
++-- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; `: UInt8` and z: 56; else 0 (`ascHead`)
+ def t132 (t : Buf) (e x z : UInt64) : UInt64 :=
+   let j := t0 t e;
+   if bget t e == x then if j == 0 then 0 else if bget t j == 8 then if bget t (j + 2) == z then
+-    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
++    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 38 then 56 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
+ 
+ -- the ascription after the token at i, which ends at e (`asc1`)
+ def t393 (t : Buf) (i e : UInt64) : UInt64 := if bget t i == 2 then t132 t e 14 9 else if bget t i == 6 then t132 t e 5 7 else 0
+@@ -2456,7 +2524,8 @@ def t133 : Nat → Buf → UInt64 → UInt64 → UInt64
+       if e == 0 then 0 else if t393 t i e == c then 2 else t133 n t e c
+     else 1
+ 
+-def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (t26 o 14) 1) c) 0
++-- the identity's name for c
++def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (if c == 56 then t26 (t26 (t26 o 14) 1) 64 else t26 o 14) 1) c) 0
+ 
+ def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+   | 0, t, i, s, o => bnew
+@@ -2480,17 +2549,18 @@ def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+     else o
+ 
+ -- the identity def with the name c and the type k, but nothing if a is 1
+-def t136 (o : Buf) (a c k : UInt64) : Buf := if a == 1 then o else t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o 1) 14) 1) c) 0) 6) 14) 1) 97) 0) 8) k) 7) 8) k) 9) 14) 1) 97) 0
++def t136 (o : Buf) (a c k : UInt64) : Buf := if a == 1 then o else t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t134 (t26 o 1) c) 6) 14) 1) 97) 0) 8) k) 7) 8) k) 9) 14) 1) 97) 0
+ 
+ /-- the ascription stage -/
+ def t137 (t : Buf) : Buf :=
+   let a := t133 16777216 t 0 64;
+   let b := t133 16777216 t 0 38;
+-  if a * b == 0 then bnew
+-  else if a * b == 1 then t
++  let d := t133 16777216 t 0 56;
++  if a * b * d == 0 then bnew
++  else if a * b * d == 1 then t
+   else
+     let g := t390 16777216 t t366 0 0;
+-    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35);
++    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35) d 56 38);
+     if bsize o < 16777216 then o else bnew
+ 
+ /-! the propositional spellings (`PropSpec.props`; proof: PropSound.lean), written in place: `d` the paren depth, `m` the family of connectives seen in
 diff --git a/Nano/Lexer/MainTokWF.lean b/Nano/Lexer/MainTokWF.lean
 index f3ecc9211..a68e77452 100644
 --- a/Nano/Lexer/MainTokWF.lean
@@ -1842,6 +2262,73 @@ index f3ecc9211..a68e77452 100644
  
  theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLX ts) (h : tokens ts = some toks) : TokL ts toks := by
    obtain ⟨toks', h'⟩ := tokLX_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)
+diff --git a/Nano/Lexer/PrjSound.lean b/Nano/Lexer/PrjSound.lean
+index 13dfdc92f..11d8d2c68 100644
+--- a/Nano/Lexer/PrjSound.lean
++++ b/Nano/Lexer/PrjSound.lean
+@@ -253,6 +253,22 @@ theorem u8_at (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < t.length) (
+   · intro h
+     have : U8 <+: t.drop i.toNat := by rw [h]; unfold slice; exact List.take_prefix _ _
+     rw [dr, ← ch] at this; exact (List.cons_prefix_cons.1 this).2
++theorem u64_at (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < t.length) (h14 : bget t i = 14) (h0 : t0 t i ≠ 0) :
++    (t284 8 t (i + 1) 3762322555740188532 == 1) = true ↔ U64 = slice t i.toNat (t0 t i).toNat := by
++  have a := FunSpec.at_tok t i L hi h0
++  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
++  have ch : (14 : UInt64) :: LstSpec.chars 8 3762322555740188532 = U64 := by decide
++  have dr : t.drop i.toNat = 14 :: t.drop (i + 1).toNat := by rw [drop_cons' hi, ← BufL.bget_eq_getD, h14, e1]
++  rw [LstSpec.t284_eq L 8 (i + 1) _ (by omega), List.isPrefixOf_iff_prefix]
++  constructor
++  · rintro ⟨r, hr⟩
++    have : t.drop i.toNat = U64 ++ r := by rw [dr, ← hr, ← ch]; rfl
++    have sp := a.sp; rw [this] at sp
++    have : splitTok (U64 ++ r) = some (U64, r) := by simp [splitTok, identTok, U64]
++    rw [this] at sp; injection sp with sp; injection sp
++  · intro h
++    have : U64 <+: t.drop i.toNat := by rw [h]; unfold slice; exact List.take_prefix _ _
++    rw [dr, ← ch] at this; exact (List.cons_prefix_cons.1 this).2
+ 
+ /-- `t168`: the name `@T@x` -/
+ theorem t168_ok (L : t.length < 16777216) {i j : UInt64} {w x : W} (hi : NameAt t i w) (hj : NameAt t j x) (o : W) : t168 t i j o = o ++ pn w x := by
+@@ -465,6 +481,19 @@ theorem t169_ok (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : W)
+                   rw [g2, LstSpec.t280_eq]; simp only [bpush, List.append_assoc, List.cons_append, List.nil_append]
+               have hx : x ≠ U8 := fun c => hU (beq_iff_eq.1 (cU.2 (by rw [← c]; exact N.2.2.2.2.2.1)))
+               rw [ite_eq_right hU] at h ⊢
++              have cV : (t284 8 t (e + 2) 3762322555740188532 == 1) = true ↔ U64 = slice t (e + 1).toNat (t0 t (e + 1)).toNat := by
++                have u := u64_at L (i := e + 1) (pos_lt (by rw [x14]; decide)) x14 x0
++                rwa [show e + 1 + 1 = e + 2 by rw [UInt64.add_assoc]; rfl] at u
++              by_cases hV : t284 8 t (e + 2) 3762322555740188532 = 1
++              · have hy : x = U64 := by rw [N.2.2.2.2.2.1]; exact (cV.1 (beq_iff_eq.2 hV)).symm
++                rw [ite_eq_left hV] at h ⊢
++                obtain ⟨r, g1, g2⟩ := ih _ _ (Nat.le_refl _) a2 h
++                refine ⟨[6, 14, 1, 37, 1, 100, 0, 6] ++ r, ?_, ?_⟩
++                · simp only [Option.bind_some, ite_eq_right hx, ite_eq_left hy, g1, Option.map_some]
++                · generalize t169 n t (t0 t i) _ = Z at g2 ⊢
++                  rw [g2, LstSpec.t280_eq]; simp only [bpush, List.append_assoc, List.cons_append, List.nil_append]
++              have hy : x ≠ U64 := fun c => hV (beq_iff_eq.1 (cV.2 (by rw [← c]; exact N.2.2.2.2.2.1)))
++              rw [ite_eq_right hV] at h ⊢
+               by_cases p0 : t167 t (t0 t i) = 0
+               · rw [ite_eq_left p0] at h; exact absurd h nb
+               rw [ite_eq_right p0] at h ⊢
+@@ -474,7 +503,7 @@ theorem t169_ok (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : W)
+                 rw [e4] at G; simp only at G
+                 rw [t168_ok L G.2 N] at h ⊢
+                 obtain ⟨r, g1, g2⟩ := ih _ _ (Nat.le_refl _) a2 h
+-                exact ⟨[6] ++ pn T x ++ [6] ++ r, by simp only [Option.bind_some, ite_eq_right hx, g1, Option.map_some], by rw [g2]; simp [bpush]⟩
++                exact ⟨[6] ++ pn T x ++ [6] ++ r, by simp only [Option.bind_some, ite_eq_right hx, ite_eq_right hy, g1, Option.map_some], by rw [g2]; simp [bpush]⟩
+           · simp only [h55, ite_false] at h ⊢
+             have : ∀ r', t.drop e.toNat ≠ 55 :: r' := fun r' h => h55 (head55.1 (by rw [h]; rfl))
+             split
+@@ -606,6 +635,10 @@ theorem go_len (tx : W) (L : tx.length ≤ 16777216) : ∀ (f : Nat) (ts o : W),
+         obtain ⟨⟨x, r2⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
+         dsimp only at h
+         split at h
++        · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
++          have := go_len tx L f _ _ (by omega) h3
++          rw [ha] at l1; simp at l1 ⊢; omega
++        split at h
+         · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
+           have := go_len tx L f _ _ (by omega) h3
+           rw [ha] at l1; simp at l1 ⊢; omega
 diff --git a/Nano/Lexer/PrjSpec.lean b/Nano/Lexer/PrjSpec.lean
 index e305bec3f..70af51f49 100644
 --- a/Nano/Lexer/PrjSpec.lean
@@ -1863,6 +2350,28 @@ index e305bec3f..70af51f49 100644
          | _ => (go tx f r).map (6 :: ·)
        else if a = [STR] then
          match name r with
+diff --git a/Nano/Lexer/Typ.lean b/Nano/Lexer/Typ.lean
+index ca1a04944..15fc38b27 100644
+--- a/Nano/Lexer/Typ.lean
++++ b/Nano/Lexer/Typ.lean
+@@ -390,7 +390,7 @@ def t220 (t u : Buf) (r i j w ia m : UInt64) (o : Buf) : Buf × Buf :=
+ -- the number of arguments of the primitive q, 9: it is none
+ def t221 (q : UInt64) : UInt64 :=
+   if q == 43 then 0 else if q == 39 then 1 else if q == 41 then 1 else if q == 44 then 1 else if q == 46 then 3
+-  else if q < 40 then 9 else if q < 48 then 2 else 9
++  else if q < 40 then 9 else if q < 48 then 2 else if q - 129 < 3 then 1 else 9
+ 
+ -- a binary operator
+ def t225 (q : UInt64) : UInt64 :=
+@@ -846,7 +846,7 @@ more call: `i0 (t255 (… a))` -/
+ def t10 (y : Buf) : Buf :=
+   if t392 (bget y (i14 16777216 y 0 - 1)) == 1 then
+     let a := t137 (t92 (t138 16777216 (i22 y) 0 0 0));
+-    if j10 a == 1 then i0 (t255 a) else bnew
++    if j10 a == 1 then i0 (t255 (t448 16777216 a 0 bnew)) else bnew
+   else bnew
+ 
+ end C
 diff --git a/Nano/Lexer/TypSpec.lean b/Nano/Lexer/TypSpec.lean
 index 6f20c2262..c198fb59d 100644
 --- a/Nano/Lexer/TypSpec.lean
@@ -1876,6 +2385,42 @@ index 6f20c2262..c198fb59d 100644
    else if 40 ≤ k ∧ k ≤ 47 then some 2 else none
  
  /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/
+diff --git a/Nano/Lexer/TypStep.lean b/Nano/Lexer/TypStep.lean
+index 7fa95cc78..6d354cf9f 100644
+--- a/Nano/Lexer/TypStep.lean
++++ b/Nano/Lexer/TypStep.lean
+@@ -22,7 +22,11 @@ theorem t221_ok (k : UInt64) : match prim k with
+     | none => t221 k = 9
+     | some n => n ≤ 3 ∧ t221 k = UInt64.ofNat n ∧ (n = 0 ↔ k = 43) := by
+   have E : ∀ n : UInt64, k = n ↔ k.toNat = n.toNat := fun n => UInt64.toNat_inj.symm
+-  simp only [t221, prim, beq_iff_eq, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, E, UInt64.reduceToNat]
++  have m : k - 129 < 3 ↔ (k = 129 ∨ k = 130 ∨ k = 131) := by
++    have := k.toNat_lt
++    simp only [E, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]; omega
++  simp only [t221, prim, beq_iff_eq, m]
++  simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, E, UInt64.reduceToNat]
+   generalize k.toNat = n
+   by_cases a : n = 43
+   · simp [a]
+@@ -34,12 +38,14 @@ theorem t221_ok (k : UInt64) : match prim k with
+   · simp [d]
+   by_cases e : n = 46
+   · simp [e]
+-  simp only [a, b, c, d, e, or_self, ite_false]
++  simp only [a, b, c, d, e, false_or, ite_false]
+   by_cases f : n < 40
+-  · simp [f, show ¬ (40 ≤ n ∧ n ≤ 47) by omega]
++  · simp [f, show ¬ (40 ≤ n ∧ n ≤ 47) by omega, show ¬ (n = 129 ∨ n = 130 ∨ n = 131) by omega]
+   by_cases g : n < 48
+-  · simp [f, g, show (40 ≤ n ∧ n ≤ 47) by omega]
+-  · simp [f, g, show ¬ (40 ≤ n ∧ n ≤ 47) by omega]
++  · simp [f, g, show (40 ≤ n ∧ n ≤ 47) by omega, show ¬ (n = 129 ∨ n = 130 ∨ n = 131) by omega]
++  by_cases h : n = 129 ∨ n = 130 ∨ n = 131
++  · simp [f, g, h]
++  · simp [f, g, show ¬ (40 ≤ n ∧ n ≤ 47) by omega, h]
+ 
+ theorem t220_rej (t u : Buf) (r i w ia m : UInt64) (o : Buf) : Rej u (t220 t u r i 0 w ia m o).1 := by
+   simp only [t220]
 diff --git a/Nano/Ownership/OwnWF.lean b/Nano/Ownership/OwnWF.lean
 index ea4bd5360..59d319524 100644
 --- a/Nano/Ownership/OwnWF.lean

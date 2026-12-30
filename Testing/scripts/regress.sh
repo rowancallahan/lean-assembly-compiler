@@ -34,6 +34,7 @@ cap_regress | . | mkdir -p $W/cap; python3 $V/parcap/cap_regress.py $B1 $V/B2.bi
 speed | , 0 over the limit$ | cc -O2 $V/run/nanorun.c -o $W/nanorun_speed && python3 Testing/bench/nano-compile/speed.py $W/nanorun_speed
 neg_widths | . | python3 $V/boot/neg_widths.py $B1
 rd_facts | . | lean Testing/denotes_real/RdFacts.lean && lean Testing/denotes_real/LenNFacts.lean
+lists_thm | . | (cd "${REFPKG:-$PWD}" && lake env lean "$OLDPWD/Testing/nano/lists/building/BldThm.lean")
 T
 }
 slow() { cat <<'T'

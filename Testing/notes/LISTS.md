@@ -124,6 +124,9 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 * The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
 
 ## Step 3: the plan (no code yet)
+The proof tool (`Testing/trialexport`) proves lists written with their elements (`[a, b]`). It has no theorem yet for list patterns with a result list
+(`| b :: t => b :: f t`: nano's def has the output as one more parameter) and for `x ++ [33]`; both give a clear error of the tool, no theorem.
+
 **60 ordinary programs on a list of bytes** (`building/people.py`, all valid Lean): nano takes 16 and refuses 44. The 60 are my own choice, no statistics. What the 44 need, most frequent first (one program can need several):
 
 | still refused | programs of the 44 | in Lean's own source: share of 1,588 definitions that name `List` |
