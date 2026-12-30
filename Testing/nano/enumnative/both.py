@@ -1,5 +1,5 @@
 """both.py : run(CHECK, DIR, programs) -> per program (Lean's outputs or None, nano's verdict).  Every program has its own `m`; Lean gets each in its own namespace.  Test glue."""
-import collections, os, re, subprocess
+import collections, os, re, shutil, subprocess
 from multiprocessing import Pool
 PRE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Nano/Main/Prelude.lean")).read()
 IN = [(0, 0), (1, 200), (3, 1), (8, 5)]; B = 250
@@ -25,6 +25,12 @@ def job(z):
 def run(CH, D, P):
     os.makedirs(D, exist_ok=True)
     with Pool(4) as pool: return [x for l in pool.map(job, [(CH, D, k, P[k:k + B]) for k in range(0, len(P), B)], chunksize=1) for x in l]
+def plant(O, R, n, exe, f, a, b):
+    """planted mistake n: a copy of nano (O/plant_n) with one change, and `exe` built from it; O/exe is the lake package of the unchanged one"""
+    D = f"{O}/plant_{n}"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D + "/pkg"); subprocess.run(["cp", "-r", R + "/Nano", R + "/Spec", D], check=True); subprocess.run(["cp", "-r", f"{O}/{exe}/.lake", R + "/lean-toolchain", D + "/pkg"], check=True)
+    p = f"{D}/Nano/Lexer/{f}.lean"; t = open(p).read(); assert t.count(a) == 1, (n, t.count(a), "the planted mistake no longer fits"); open(p, "w").write(t.replace(a, b))
+    t = open(f"{O}/{exe}/lakefile.toml").read(); assert f'srcDir = "{R}"' in t; open(D + "/pkg/lakefile.toml", "w").write(t.replace(f'srcDir = "{R}"', f'srcDir = "{D}"'))
+    r = subprocess.run(["lake", "build", exe], cwd=D + "/pkg", capture_output=True, text=True); assert r.returncode == 0, (n, r.stdout[-1500:]); return D, f"{D}/pkg/.lake/build/bin/{exe}"
 def report(T, R):
     """prints the totals; the wrong accepts and the wrong values"""
     acc = [(i, l, v[5:]) for i, (l, v) in enumerate(R) if v.startswith("ok")]; assert not any("DIFFERS" in v for _, v in R)

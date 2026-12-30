@@ -441,6 +441,35 @@ theorem step_lbN (K : Next n x) (A : At x i h s) :
   rw [nl_fin _ _ _ _ (A.code _ (fun r => nlR_suffix))] at S
   exact S
 
+/-- a text or a character constant with NL: an argument, and an argument can follow -/
+theorem step_quo (K : Next n x) (A : At x i h s) :
+    l9 n x (l24 o (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) i) (l33 (len' x) x (i + 1) (rd x i))
+        (l13 (l23 h (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)))) 1 1 (s.col.toUInt64 + (l33 (len' x) x (i + 1) (rd x i) - i))) =
+      fin o (con (nlR s false).isSome i.toNat (go n x (quo x.length x (i.toNat + 1) (byte x i.toNat))
+        (tok (nl s false) true true (s.col + (quo x.length x (i.toNat + 1) (byte x i.toNat) - i.toNat))))) := by
+  rw [A.l8, l21_eq0 A.E A.Bd]
+  have C := A.cut (nlR s false) (fun r => nlR_suffix)
+  at_facts
+  have hb : byte x i.toNat < 256 := by unfold byte; exact UInt8.toNat_lt _
+  have hc : rd x i = (byte x i.toNat).toUInt64 := UInt64.toNat_inj.1 (by rw [rd_toNat, u64_of _ (by omega)])
+  have q := l33_eq x.length x (i + 1) (byte x i.toNat) hx' (by omega) hb
+  rw [← hc, i1] at q
+  have g1 := quo_ge x.length x (i.toNat + 1) (byte x i.toNat)
+  have g2 := quo_le x.length x (i.toNat + 1) (byte x i.toNat) (by omega)
+  have q' : (l33 (len' x) x (i + 1) (rd x i)).toNat = quo x.length x (i.toNat + 1) (byte x i.toNat) := q
+  generalize quo x.length x (i.toNat + 1) (byte x i.toNat) = j at *
+  have cc : s.col.toUInt64 + (l33 (len' x) x (i + 1) (rd x i) - i) = (s.col + (j - i.toNat)).toUInt64 := by
+    have e : (l33 (len' x) x (i + 1) (rd x i) - i).toNat = j - i.toNat := by rw [usub (by omega), q']
+    apply UInt64.toNat_inj.1
+    rw [U64.toNat_add _ _ (by rw [u64_of _ (by omega), e]; omega), u64_of _ (by omega), e, u64_of _ (by omega)]
+  rw [cc]
+  have B1 := C.Bm j (by omega) (by omega)
+  have hl := C.hl
+  have S := K (l24 o (code (nlR s false)).toUInt64 i) _ _ _ _ q' (by omega) (l13_eq C.E B1 true true (s.col + (j - i.toNat)))
+    (Bnd_tok B1 true true (by omega)) (by rw [len_l13]; omega)
+  rw [nl_fin _ _ _ _ (A.code _ (fun r => nlR_suffix))] at S
+  exact S
+
 /-- a word with NL -/
 theorem step_wordN (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.toNat 0) = true) :
     l9 n x (l24 o (l22 x i (s1 (len' x) x i) h (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) i) (s1 (len' x) x i)
@@ -655,6 +684,9 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
         · rw [ite_eq_left d91, ite_eq_left d91]; exact step_attr K A d91
         · rw [ite_eq_right d91, ite_eq_right d91]; exact step_op1 K A 0 (by omega)
       rw [ite_eq_right c64, ite_eq_right c64]
+      by_cases cq : (byte x i.toNat == 34 || byte x i.toNat == 39) = true
+      · rw [ite_eq_left (by rw [l34_eq]; exact cq), ite_eq_left cq]; exact step_quo K A
+      rw [ite_eq_right (by rw [l34_eq]; exact cq), ite_eq_right cq]
       have w26 := l26_eq A
       by_cases c40 : (openW x i.toNat != 0) = true
       · rw [ite_eq_left c40] at w26

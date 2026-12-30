@@ -47,9 +47,9 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let a := s82 x p e;
   if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else if a == 7423298 then 118 else 14)
-  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else if a == 1937012080 then 122 else 14)
   else if d == 5 then (if a == 242471553365 then 38 else if a == 495623371074 then 4 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
-  else if d == 6 then (if a == 57408486263125 then 3 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else if a == 113723913172051 then 89 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
   else if d == 8 then (if a == 7453010390640911716 then 116 else 14)
   else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else if a == 7310583966391103049 then (if s82 x (p + 8) e == 100 then 120 else 14) else 14)
@@ -74,7 +74,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 44 then 15
     else if c == 91 then 30
     else if c == 93 then 31
-    else if c == 58 then if d == 61 then (if f == 126 then 85 else 9) else 8
+    else if c == 58 then if d == 61 then (if f == 126 then 85 else 9) else if d == 58 then 86 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else if d == 126 then 84 else 83
     else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
     else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
@@ -95,7 +95,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
     else if c == 126 then if d == 126 then if f == 126 then 54 else 0 else 0
     else if c == 64 then if d == 91 then 96 else 0
-    else if c < 48 then if c == 39 then s3 x p (s1 (len' x) x p) else 0
+    else if c < 48 then if c == 39 then 200 else if c == 34 then 88 else 0
     else if c < 58 then if s2 (len' x) x p (s1 (len' x) x p) == 1 then 5 else 0
     else if s0 c == 1 then s3 x p (s1 (len' x) x p)
     else 0
@@ -132,6 +132,7 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 81 then p + 3
   else if k == 82 then p + 2
   else if k == 84 then p + 2
+  else if k == 86 then p + 2
   else if k == 85 then p + 3
   else if k == 83 then p + 1
   else if k == 24 then p + 1
@@ -554,6 +555,40 @@ def s90 : Nat → List UInt8 → UInt64 → UInt64 → UInt64
 -- the word from p to e and the byte after it make another word of Lean's (`a!`, `value_of%`): 1
 def s89 (x : List UInt8) (p e : UInt64) : UInt64 := if rd x e == 33 then 1 else if rd x e == 37 then (if e - p < 4 then 0 else s90 (len' x) x p e) else 0
 
+-- the character of a text or a character constant at p (`LexSpec.chr`, q: the closing quote): the place after it times 256, plus its byte; 0: none
+def s91 (x : List UInt8) (p q : UInt64) : UInt64 :=
+  let c := rd x p;
+  let e := rd x (p + 1);
+  if c == 92 then
+    if e == 120 then
+      let a := s33 (rd x (p + 2));
+      let b := s33 (rd x (p + 3));
+      if a < 8 then (if b < 16 then (p + 4) * 256 + (a * 16 + b) else 0) else 0
+    else
+      let v := if e == 92 then 92 else if e == 34 then 34 else if e == 39 then 39 else if e == 110 then 10 else if e == 116 then 9 else if e == 114 then 13 else k0;
+      if v == 0 then 0 else (p + 2) * 256 + v
+  else if c < 32 then 0 else if 126 < c then 0 else if c == q then 0 else (p + 1) * 256 + c
+-- a text from p on, to its closing `"`: the words, and the place after it (0: refused)
+def s92 : Nat → List UInt8 → UInt64 → Buf → UInt64 × Buf
+  | 0, x, p, o => (0, o)
+  | n + 1, x, p, o =>
+    if rd x p == 34 then (p + 1, q0 o 0)
+    else
+      let r := s91 x p 34;
+      if r &&& 255 == 0 then (0, o) else s92 n x (r >>> 8) (q0 (q0 o 1) r)
+-- the 8 bytes at p, packed
+def s93 (x : List UInt8) (p : UInt64) : UInt64 := s82 x p (p + 8)
+-- what follows the closing `'` at p: `.toNat` (35), `.val.toUInt64` (3), else 0
+def s94 (x : List UInt8) (p : UInt64) : UInt64 :=
+  if s82 x p (p + 6) == 127961276576814 then 35
+  else if s93 x p == 6156266958374401582 then (if s82 x (p + 8) (p + 13) == 224251899465 then 3 else 0) else 0
+-- the place after a character constant whose opening `'` is at p, if a character stands there (`LexSpec.charNum`; r: s91's answer, 0: refused)
+def s95 (x : List UInt8) (r : UInt64) : UInt64 :=
+  let j := r >>> 8;
+  let k := s94 x (j + 1);
+  let e := if k == 35 then j + 7 else j + 14;
+  if r == 0 then 0 else if rd x j == 39 then (if k == 0 then 0 else if s0 (rd x e) == 1 then 0 else if rd x e == 33 then 0 else if rd x e == 37 then 0 else e) else 0
+
 def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
   | 0, x, p, o, w, j => bnew
   | n + 1, x, p, o, w, j =>
@@ -591,6 +626,13 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j
       else bnew
+    else if k == 88 then
+      let (e, o1) := s92 (len' x) x (p + 1) (q0 o 88);
+      if e == 0 then bnew else s9 n x e o1 w j
+    else if k == 200 then
+      let r := s91 x (p + 1) 39;
+      let e := s95 x r;
+      if e == 0 then bnew else s9 n x e (q0 (q0 (q0 (s8 (r &&& 255) (q0 (q0 o 6) 5)) 8) (s94 x ((r >>> 8) + 1))) 7) w j
     else if s89 x p (s5 x p k) == 1 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k) w j
     else s9 n x (s5 x p k) (q0 o k) w j
 

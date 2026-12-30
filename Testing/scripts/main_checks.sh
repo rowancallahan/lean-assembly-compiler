@@ -439,6 +439,10 @@ s_enumnative() {  # enums and Bool in nano's own front end vs Lean, the rules an
   Testing/nano/enumnative/run.sh "$W/enumnative" "$SEED" | tee "$W/enumnative.out"
   grep -q '^enumnative: OK$' "$W/enumnative.out"
 }
+s_texts() {  # constant texts and characters vs Lean, kernel proofs per program, planted mistakes (Testing/notes/TEXTS.md)
+  Testing/nano/texts/run.sh "$W/texts" | tee "$W/texts.out"
+  grep -q '^texts: OK$' "$W/texts.out"
+}
 s_optionnative() {  # `Option` and types with fields in nano's own front end vs Lean, the rules and B2.bin, planted mistakes (Testing/notes/OPTION_DESIGN.md)
   Testing/nano/optionnative/run.sh "$W/optionnative" | tee "$W/optionnative.out"
   grep -q '^optionnative: OK$' "$W/optionnative.out"
@@ -446,6 +450,10 @@ s_optionnative() {  # `Option` and types with fields in nano's own front end vs 
 s_readbuilt() {  # programs that read a list they built vs Lean; attacks, random programs, planted mistakes, about 5 min (Testing/notes/READ_BUILT.md)
   Testing/nano/readbuilt/run.sh "$W/readbuilt" 600 "$SEED" | tee "$W/readbuilt.out"
   grep -q '^readbuilt: OK$' "$W/readbuilt.out"
+}
+s_lists() {  # definitions that take a list apart (`[]`, `b :: t`) vs Lean, the rules and the machine code; planted mistakes, about 8 min (Testing/notes/LISTS.md)
+  Testing/nano/lists/run.sh "$W/lists" "$SEED" | tee "$W/lists.out"
+  grep -q '^lists: OK$' "$W/lists.out"
 }
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
@@ -534,10 +542,12 @@ step numrule s_numrule
 step structnative s_structnative
 step enumnative s_enumnative
 step optionnative s_optionnative
+step texts s_texts
 step crossnative s_crossnative
 step deadarm s_deadarm
 step why s_why
 step readbuilt s_readbuilt
+step lists s_lists
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

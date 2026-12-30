@@ -125,6 +125,14 @@ import Nano.SelfHost.Cert.Defs121
 import Nano.SelfHost.Cert.Defs122
 import Nano.SelfHost.Cert.Defs123
 import Nano.SelfHost.Cert.Defs124
+import Nano.SelfHost.Cert.Defs125
+import Nano.SelfHost.Cert.Defs126
+import Nano.SelfHost.Cert.Defs127
+import Nano.SelfHost.Cert.Defs128
+import Nano.SelfHost.Cert.Defs129
+import Nano.SelfHost.Cert.Defs130
+import Nano.SelfHost.Cert.Defs131
+import Nano.SelfHost.Cert.Defs132
 set_option maxRecDepth 100000
 namespace Cert
 open NanoMain ParSpec
@@ -862,11 +870,60 @@ theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Al
    fun ms G => ⟨_, rfl, ok_728 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_729 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_730 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_731 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_732 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_733 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_734 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_735 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_736 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_737 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_738 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_739 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_740 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_741 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_742 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_743 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_744 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_745 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_746 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_747 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_748 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_749 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_750 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_751 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_752 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_753 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_754 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_755 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_756 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_757 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_758 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_759 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_760 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_761 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_762 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_763 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_764 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_765 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_766 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_767 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_768 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_769 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_770 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_771 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_772 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_773 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_774 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_775 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_776 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_777 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_778 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_779 inp ms hin G⟩,
    trivial⟩
 
 /-- **the meaning of C's source text** (ParSpec's parse `PC.all`, `Sem`) is the Lean function `mLean`, up to the buffer capacity -/
 theorem sem_C (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Ref (Sem κC PC.all inp) (Sh.mLean inp) := by
   have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin) rfl
-  have h := sem_of_good (n := 730) (S := Spec730 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
+  have h := sem_of_good (n := 779) (S := Spec779 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
   rwa [Sh.m_map] at h
 end Cert

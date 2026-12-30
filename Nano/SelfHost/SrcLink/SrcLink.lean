@@ -280,6 +280,116 @@ theorem cmdNext_app (t m : List UInt8) (ht : t.getLast? = some 10) (h : cmdNext 
       startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul]
     exact h
 
+/-- the two cases of an `if` (cheaper than `split` on the whole of `step`) -/
+theorem if_two {α : Type} {p : Prop} [Decidable p] {a b c : α} (h : (if p then a else b) = c) : (p ∧ (a = c)) ∨ ((¬ p) ∧ (b = c)) := by
+  by_cases hp : p
+  · rw [ite_eq_left hp] at h; exact .inl ⟨hp, h⟩
+  · rw [ite_eq_right hp] at h; exact .inr ⟨hp, h⟩
+
+theorem not_ten {a : UInt8} {r : List UInt8} (hl : (a :: r).getLast? = some 10) (ha : a ≠ 10) : r ≠ [] := by rintro rfl; simp at hl; exact ha hl
+theorem hex_ten {b : UInt8} (h : isHex b = true) : b ≠ 10 := by rintro rfl; revert h; decide
+theorem chr_app (q : UInt8) (l m : List UInt8) (b : UInt8) (r : List UInt8) (hl : l.getLast? = some 10) (h : chr q l = some (b, r)) : chr q (l ++ m) = some (b, r ++ m) ∧ r ≠ [] ∧ r <:+ l := by
+  unfold chr at h
+  split at h
+  · rename_i a b' r'
+    split at h
+    · rename_i hc; cases h
+      have h1 := last_cons hl (by simp); have h2 := last_cons h1 (by simp); have h3 := last_cons h2 (by simp)
+      refine ⟨by simp [chr, hc], not_ten h3 (hex_ten hc.2.1), ?_⟩
+      exact ((List.suffix_cons _ _).trans (List.suffix_cons _ _)).trans ((List.suffix_cons _ _).trans (List.suffix_cons _ _))
+    · cases h
+  · rename_i e r' hn
+    have h1 := last_cons hl (by simp)
+    have e120 : e ≠ 120 := by
+      rintro rfl; simp at h
+    have key : ∀ v : UInt8, e ≠ 10 → some (v, r') = some (b, r) → (if e = 92 ∨ e = 34 ∨ e = 39 then some (e, r') else if e = 110 then some (10, r') else if e = 116 then some (9, r') else if e = 114 then some (13, r') else none) = some (v, r') →
+        chr q (92 :: e :: r' ++ m) = some (b, r ++ m) ∧ r ≠ [] ∧ r <:+ 92 :: e :: r' := by
+      intro v h10 he hv
+      cases he
+      refine ⟨?_, not_ten h1 h10, (List.suffix_cons _ _).trans (List.suffix_cons _ _)⟩
+      simp only [List.cons_append]; rw [chr]
+      · revert hv; repeat' split
+        all_goals first | (intro hv; cases hv; rfl) | (intro hv; cases hv)
+      · intro a b'' r'' e1 _; exact e120 e1
+    rcases if_two h with ⟨c1, h'⟩ | ⟨c1, h'⟩
+    · exact key e (by rcases c1 with rfl | rfl | rfl <;> decide) h' (by rw [ite_eq_left c1])
+    rcases if_two h' with ⟨c2, h''⟩ | ⟨c2, h''⟩
+    · exact key 10 (by rw [c2]; decide) h'' (by rw [ite_eq_right c1, ite_eq_left c2])
+    rcases if_two h'' with ⟨c3, h3⟩ | ⟨c3, h3⟩
+    · exact key 9 (by rw [c3]; decide) h3 (by rw [ite_eq_right c1, ite_eq_right c2, ite_eq_left c3])
+    rcases if_two h3 with ⟨c4, h4⟩ | ⟨c4, h4⟩
+    · exact key 13 (by rw [c4]; decide) h4 (by rw [ite_eq_right c1, ite_eq_right c2, ite_eq_right c3, ite_eq_left c4])
+    · cases h4
+  · rename_i c r' h1 h2
+    split at h
+    · rename_i hc; cases h
+      have c10 : b ≠ 10 := by rintro rfl; exact absurd hc.1 (by decide)
+      refine ⟨?_, not_ten hl c10, List.suffix_cons _ _⟩
+      simp only [List.cons_append]; rw [chr]
+      · rw [ite_eq_left hc]
+      · intro a b'' r'' e1 _; exact hc.2.2.1 e1
+      · intro a r'' e1 _; exact hc.2.2.1 e1
+    · cases h
+  · cases h
+theorem text_app : ∀ (f : Nat) (l m : List UInt8) (w : List UInt64) (r : List UInt8), l.getLast? = some 10 → text f l = some (w, r) → ∀ f', f ≤ f' → text f' (l ++ m) = some (w, r ++ m) ∧ r ≠ [] ∧ r <:+ l
+  | 0, _, _, _, _, _, h, _, _ => by simp [text] at h
+  | f + 1, l, m, w, r, hl, h, f', hf => by
+    obtain ⟨f', rfl⟩ : ∃ k, f' = k + 1 := ⟨f' - 1, by omega⟩
+    have hh : (l ++ m).head? = l.head? := by cases l with
+      | nil => simp at hl
+      | cons a l => rfl
+    unfold text at h ⊢; rw [hh]
+    rcases if_two h with ⟨c, h⟩ | ⟨c, h⟩
+    · rw [ite_eq_left c]; cases h
+      cases l with
+      | nil => simp at hl
+      | cons a l => simp at c; subst c; exact ⟨rfl, not_ten hl (by decide), List.suffix_cons _ _⟩
+    rw [ite_eq_right c]
+    obtain ⟨⟨b, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨g1, g2, g3⟩ := chr_app 34 l m b r1 hl h1
+    rw [g1, Option.bind_some]; simp only at h ⊢
+    rcases if_two h with ⟨c, h⟩ | ⟨c, h⟩
+    · cases h
+    rw [ite_eq_right c]
+    obtain ⟨⟨w1, r2⟩, h2, h3⟩ := Option.map_eq_some_iff.1 h
+    cases h3
+    obtain ⟨k1, k2, k3⟩ := text_app f r1 m w1 r2 (by rw [last_of_suffix g3 g2, hl]) h2 f' (by omega)
+    rw [k1]; exact ⟨rfl, k2, k3.trans g3⟩
+theorem num_of {l t s : List UInt8} {b : UInt8} (hc : chr 39 l = some (b, 39 :: t)) (ht : (if TONAT.isPrefixOf t = true then TONAT else TOU64) = s)
+    (h : s.isPrefixOf t = true ∧ (((t.drop s.length).head?.map isW).getD false) = false ∧ (t.drop s.length).head? ≠ some 33 ∧ (t.drop s.length).head? ≠ some 37) :
+    charNum l = some (([6, 5] : List UInt64) ++ [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] ++ [8, if s = TONAT then 35 else 3, 7], t.drop s.length) := by
+  subst ht; unfold charNum; rw [hc]; exact ite_eq_left ⟨rfl, h⟩
+theorem charNum_app (l m : List UInt8) (e : List UInt64) (r : List UInt8) (hl : l.getLast? = some 10) (h : charNum l = some (e, r)) : charNum (l ++ m) = some (e, r ++ m) ∧ r <:+ l := by
+  unfold charNum at h
+  obtain ⟨⟨b, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨g1, g2, g3⟩ := chr_app 39 l m b r1 hl h1
+  simp only at h
+  have l1 : r1.getLast? = some 10 := by rw [last_of_suffix g3 g2, hl]
+  obtain ⟨s, hs⟩ : ∃ s, (if TONAT.isPrefixOf r1.tail = true then TONAT else TOU64) = s := ⟨_, rfl⟩
+  have h10 : (10 : UInt8) ∉ s := by rw [← hs]; split <;> decide
+  rw [hs] at h
+  rcases (if_two h).symm with ⟨-, h⟩ | ⟨c, h⟩
+  · cases h
+  obtain ⟨u, rfl⟩ : ∃ u, r1 = 39 :: u := by cases r1 with
+    | nil => simp at c
+    | cons a u => have := c.1; simp at this; exact ⟨u, by rw [this]⟩
+  have hu : u ≠ [] := not_ten l1 (by decide)
+  have lu : u.getLast? = some 10 := last_cons l1 hu
+  simp only [List.tail_cons] at h c hs
+  have hpre := List.isPrefixOf_iff_prefix.1 c.2.1
+  have hlen : s.length < u.length := by
+    rcases Nat.lt_or_eq_of_le hpre.length_le with h | h
+    · exact h
+    · exfalso; have := hpre.eq_of_length h; subst this; exact h10 (List.mem_of_getLast? lu)
+  have hd : (u ++ m).drop s.length = u.drop s.length ++ m := List.drop_append_of_le_length (by omega)
+  have hh : (u.drop s.length ++ m).head? = (u.drop s.length).head? := by
+    cases e : u.drop s.length with
+    | nil => have := congrArg List.length e; simp at this; omega
+    | cons a r => rfl
+  cases h
+  refine ⟨?_, (List.drop_suffix _ _).trans ((List.suffix_cons _ _).trans g3)⟩
+  rw [num_of (t := u ++ m) (s := s) (by simpa using g1) (by rw [isPrefixOf_app TONAT u m (by decide) lu]; exact hs) (by rw [isPrefixOf_app s u m h10 lu, hd, hh]; exact c.2), hd]
+
 theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.getLast? = some 10)
     (h : step l = some (e, r)) : step (l ++ m) = some (e, r ++ m) ∧ (r = [] ∨ r.getLast? = some 10) := by
   match l, hl, h with
@@ -315,8 +425,8 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       · exact absurd e.symm hc10
       · exact e
     have sr1 : r1 <:+ c :: a0 :: r1 := (List.suffix_cons _ _).trans (List.suffix_cons _ _)
-    split at h
-    · rename_i h45; rw [ite_eq_left h45]; cases h
+    rcases if_two h with ⟨h45, h⟩ | ⟨h45, h⟩
+    · rw [ite_eq_left h45]; cases h
       have ha0 : a0 = 45 := by simp at h45; exact h45.2
       have hm : (10 : UInt8) ∈ r1 := by
         rcases List.mem_cons.1 h10r with e | e
@@ -324,13 +434,13 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
         · exact e
       obtain ⟨-, t2⟩ := takeWhile_app (p := (· != 10)) r1 m ⟨10, hm, by decide⟩
       rw [t2]; exact ⟨rfl, suf _ ((List.dropWhile_suffix _).trans sr1)⟩
-    rename_i h45; rw [ite_eq_right h45]
-    split at h
-    · rename_i h62; rw [ite_eq_left h62]; cases h
+    rw [ite_eq_right h45]
+    rcases if_two h with ⟨h62, h⟩ | ⟨h62, h⟩
+    · rw [ite_eq_left h62]; cases h
       exact ⟨rfl, suf _ sr1⟩
-    rename_i h62; rw [ite_eq_right h62]
-    split at h
-    · rename_i h47; rw [ite_eq_left h47]
+    rw [ite_eq_right h62]
+    rcases if_two h with ⟨h47, h⟩ | ⟨h47, h⟩
+    · rw [ite_eq_left h47]
       obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨hdn, hcn, rfl, rfl⟩ : (r1.head? = some 45 → declNext 2 t = true) ∧
           (r1.head? = some 33 → cmdNext t = true) ∧ e = [] ∧ t = r := by
@@ -390,9 +500,9 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
           · exact absurd (by simp [e]) hc
         rw [b1, Option.bind_some]; simp only [n45, n33, Bool.false_and, Bool.false_eq_true, ite_false]
         exact ⟨trivial, suf _ (b2.trans ((List.tail_suffix _).trans sr1))⟩
-    rename_i h47; rw [ite_eq_right h47]
-    split at h
-    · rename_i h64; rw [ite_eq_left h64]
+    rw [ite_eq_right h47]
+    rcases if_two h with ⟨h64, h⟩ | ⟨h64, h⟩
+    · rw [ite_eq_left h64]
       obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨hdn, rfl, rfl⟩ : declNext 1 t = true ∧ e = [] ∧ t = r := by
         cases hb2 : declNext 1 t
@@ -405,7 +515,22 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       rw [b1, Option.bind_some]
       simp only [declNext_app 1 t m (by rw [← hl]; exact last_of_suffix st htn) hdn, ite_true]
       exact ⟨trivial, suf _ st⟩
-    rename_i h64; rw [ite_eq_right h64]
+    rw [ite_eq_right h64]
+    have hl0 : (a0 :: r1).getLast? = some 10 := last_cons hl hne
+    rcases if_two h with ⟨h34, h⟩ | ⟨h34, h⟩
+    · rw [ite_eq_left h34]
+      obtain ⟨⟨w, t⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
+      cases h2
+      obtain ⟨g1, -, g3⟩ := text_app _ _ m w t hl0 h1 (a0 :: (r1 ++ m)).length (by simp)
+      rw [← List.cons_append] at g1; simp only [List.cons_append] at g1
+      rw [g1]; exact ⟨rfl, suf _ (g3.trans (List.suffix_cons _ _))⟩
+    rw [ite_eq_right h34]
+    rcases if_two h with ⟨h39, h⟩ | ⟨h39, h⟩
+    · rw [ite_eq_left h39]
+      obtain ⟨g1, g3⟩ := charNum_app (a0 :: r1) m e r hl0 h
+      simp only [List.cons_append] at g1
+      rw [g1]; exact ⟨rfl, suf _ (g3.trans (List.suffix_cons _ _))⟩
+    rw [ite_eq_right h39]
     have hf : opTable.find? (fun e => e.1.isPrefixOf (c :: a0 :: (r1 ++ m))) =
         opTable.find? (fun e => e.1.isPrefixOf (c :: a0 :: r1)) :=
       find?_congr _ (fun x hx => by

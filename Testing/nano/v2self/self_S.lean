@@ -43,9 +43,9 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let a := s82 x p e;
   if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else if a == 7423298 then 118 else 14)
-  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else if a == 1937012080 then 122 else 14)
   else if d == 5 then (if a == 242471553365 then 38 else if a == 495623371074 then 4 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
-  else if d == 6 then (if a == 57408486263125 then 3 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else if a == 113723913172051 then 89 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
   else if d == 8 then (if a == 7453010390640911716 then 116 else 14)
   else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else if a == 7310583966391103049 then (if s82 x (p + 8) e == 100 then 120 else 14) else 14)
@@ -70,7 +70,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 44 then 15
     else if c == 91 then 30
     else if c == 93 then 31
-    else if c == 58 then if d == 61 then (if f == 126 then 85 else 9) else 8
+    else if c == 58 then if d == 61 then (if f == 126 then 85 else 9) else if d == 58 then 86 else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else if d == 126 then 84 else 83
     else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
     else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
@@ -91,7 +91,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
     else if c == 126 then if d == 126 then if f == 126 then 54 else 0 else 0
     else if c == 64 then if d == 91 then 96 else 0
-    else if c < 48 then if c == 39 then s3 x p (s1 (len' x) x p) else 0
+    else if c < 48 then if c == 39 then 200 else if c == 34 then 88 else 0
     else if c < 58 then if s2 (len' x) x p (s1 (len' x) x p) == 1 then 5 else 0
     else if s0 c == 1 then s3 x p (s1 (len' x) x p)
     else 0
@@ -128,6 +128,7 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 81 then p + 3
   else if k == 82 then p + 2
   else if k == 84 then p + 2
+  else if k == 86 then p + 2
   else if k == 85 then p + 3
   else if k == 83 then p + 1
   else if k == 24 then p + 1
@@ -550,6 +551,40 @@ def s90 : Nat → List UInt8 → UInt64 → UInt64 → UInt64
 -- the word from p to e and the byte after it make another word of Lean's (`a!`, `value_of%`): 1
 def s89 (x : List UInt8) (p e : UInt64) : UInt64 := if rd x e == 33 then 1 else if rd x e == 37 then (if e - p < 4 then 0 else s90 (len' x) x p e) else 0
 
+-- the character of a text or a character constant at p (`LexSpec.chr`, q: the closing quote): the place after it times 256, plus its byte; 0: none
+def s91 (x : List UInt8) (p q : UInt64) : UInt64 :=
+  let c := rd x p;
+  let e := rd x (p + 1);
+  if c == 92 then
+    if e == 120 then
+      let a := s33 (rd x (p + 2));
+      let b := s33 (rd x (p + 3));
+      if a < 8 then (if b < 16 then (p + 4) * 256 + (a * 16 + b) else 0) else 0
+    else
+      let v := if e == 92 then 92 else if e == 34 then 34 else if e == 39 then 39 else if e == 110 then 10 else if e == 116 then 9 else if e == 114 then 13 else k0;
+      if v == 0 then 0 else (p + 2) * 256 + v
+  else if c < 32 then 0 else if 126 < c then 0 else if c == q then 0 else (p + 1) * 256 + c
+-- a text from p on, to its closing `"`: the words, and the place after it (0: refused)
+def s92 : Nat → List UInt8 → UInt64 → Buf → UInt64 × Buf
+  | 0, x, p, o => (0, o)
+  | n + 1, x, p, o =>
+    if rd x p == 34 then (p + 1, q0 o 0)
+    else
+      let r := s91 x p 34;
+      if r &&& 255 == 0 then (0, o) else s92 n x (r >>> 8) (q0 (q0 o 1) r)
+-- the 8 bytes at p, packed
+def s93 (x : List UInt8) (p : UInt64) : UInt64 := s82 x p (p + 8)
+-- what follows the closing `'` at p: `.toNat` (35), `.val.toUInt64` (3), else 0
+def s94 (x : List UInt8) (p : UInt64) : UInt64 :=
+  if s82 x p (p + 6) == 127961276576814 then 35
+  else if s93 x p == 6156266958374401582 then (if s82 x (p + 8) (p + 13) == 224251899465 then 3 else 0) else 0
+-- the place after a character constant whose opening `'` is at p, if a character stands there (`LexSpec.charNum`; r: s91's answer, 0: refused)
+def s95 (x : List UInt8) (r : UInt64) : UInt64 :=
+  let j := r >>> 8;
+  let k := s94 x (j + 1);
+  let e := if k == 35 then j + 7 else j + 14;
+  if r == 0 then 0 else if rd x j == 39 then (if k == 0 then 0 else if s0 (rd x e) == 1 then 0 else if rd x e == 33 then 0 else if rd x e == 37 then 0 else e) else 0
+
 def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
   | 0, x, p, o, w, j => bnew
   | n + 1, x, p, o, w, j =>
@@ -587,6 +622,13 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j
       else bnew
+    else if k == 88 then
+      let (e, o1) := s92 (len' x) x (p + 1) (q0 o 88);
+      if e == 0 then bnew else s9 n x e o1 w j
+    else if k == 200 then
+      let r := s91 x (p + 1) 39;
+      let e := s95 x r;
+      if e == 0 then bnew else s9 n x e (q0 (q0 (q0 (s8 (r &&& 255) (q0 (q0 o 6) 5)) 8) (s94 x ((r >>> 8) + 1))) 7) w j
     else if s89 x p (s5 x p k) == 1 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k) w j
     else s9 n x (s5 x p k) (q0 o k) w j
 
@@ -821,6 +863,14 @@ def l26 (x : List UInt8) (i c : UInt64) : UInt64 :=
     (if rd x (i + 1) == 159 then (if rd x (i + 2) == 168 then 3 else if rd x (i + 2) == 169 then 7 else 0) else 0)
   else 0
 
+-- the end of a text or a character constant, from after its opening quote q
+def l33 : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, i, q => i
+  | n + 1, x, i, q => if i < len x then (if rd x i == 92 then l33 n x (i + 2) q else if rd x i == q then i + 1 else l33 n x (i + 1) q) else i
+
+-- 1: a quote
+def l34 (c : UInt64) : UInt64 := if c == 34 then 1 else if c == 39 then 1 else 0
+
 -- the scan from byte i; o: the offsets of the NL body starts so far; the result: o, then the verdict
 def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
   | 0, x, o, i, h => bpush o (if i < len x then 0 else bget h 7)
@@ -870,6 +920,10 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
           let j := s12 (len' x) x (i + 2) 93;
           l9 n x o (j + 1) (l14 h (k + (j + 1 - i)))
         else l9 n x o (i + 1) (l16 h 0 (k + 1))
+      else if l34 c == 1 then
+        let j := l33 (len' x) x (i + 1) c;
+        let r := l21 h 0 (l8 (len' x) h 2 (bget h 6) (bget h 8));
+        l9 n x (l24 o r i) j (l13 (l23 h r) 1 1 (k + (j - i)))
       else if 0 < l26 x i c then
         let w := l26 x i c;
         let d := bget h 6;
@@ -921,6 +975,7 @@ def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
       if m == 1 then (if k == 0 then l27 n t (i + 1) 0 a b else l27 n t (i + 2) 1 a b)
       else if k == 5 then l27 n t (i + 9) 0 a b
       else if k == 14 then l27 n t (i + 1) 1 a b
+      else if k == 88 then l27 n t (i + 1) 1 a b
       else if k == 2 then l27 n t (i + 1) 0 (a + 1) b
       else if k == 13 then l27 n t (i + 1) 0 a (b + 1)
       else l27 n t (i + 1) 0 a b
@@ -2420,6 +2475,8 @@ def t346 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
       if bget t (i + 1) == 15 then t346 n t (i + 2) y else (i + 1, y)
     else (0, z)
 
+-- 1: a word that starts a declaration or a scope line (`DsSpec.first`)
+def t392 (k : UInt64) : UInt64 := if k - 48 < 4 then 1 else if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
 -- the enum whose name is at e: the position after it (0: reject), its text after o; d: `deriving` on constructors with fields
 def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
   let a := t0 t e;
@@ -2429,7 +2486,7 @@ def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
     let (y, r0) := t326 16777216 t b bnew;
     let (j, z) := if bget t y == 116 then t346 16777216 t (y + 1) 106 else (y, k0 + 106);
     let d := if bget t y == 116 then if bsize r0 < 16777216 then t333 16777216 r0 0 5 7 else 1 else 0;
-    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else bget t j) == 14 then (0, o)
+    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else if j < bsize t then (if t392 (bget t j) == 1 then 0 else 14) else k0) == 14 then (0, o)
     else
       let (y1, r) := t326 16777216 t b (t26 (t6 16777216 t e a (t26 o 107)) z);
       (j, r)
@@ -2663,11 +2720,273 @@ def t351 : Nat → Buf → UInt64 → UInt64
     else 1
 def t352 (t : Buf) : Buf := if t351 16777216 t 0 == 1 then t else t273 (t162 t)
 
--- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
+/-! The LIST stage (`t309`; specification `LstSpec.lst`, Nano/Lexer/LstSpec.lean): a def that takes a list apart (`| [] =>`, `| b :: t =>`) becomes a def that counts, over
+`%n` (how many are left), `%x` (the list), `%i` (the index).  In a clause `w` has the ranges of the names x (0, 1), b (2, 3) and t (4, 5), the range [0, 0) for none.  `s` has three words for
+each def over a list: its name's range, and how many parameters come before the list. -/
+
+-- 1: no `::`, 2: there is one, 0: malformed
+def t279 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then (if t0 t i == 0 then 0 else if bget t i == 86 then 2 else t279 n t (t0 t i)) else 1
+
+-- the name `%k`, the number k
+def t280 (k : UInt64) (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 (t26 o 14) 1) 37) 1) k) 0
+def t281 (k : UInt64) (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o 5) k) 0) 0) 0) 0) 0) 0) 0
+
+-- 1: [x, y) is a name other than `_`
+def t282 (t : Buf) (x y : UInt64) : UInt64 := if x < y then 1 - t4 t x y else 0
+-- `LstSpec.hid`: the name [x, y) stands at i, alone or with a dot behind it
+def t283 (t : Buf) (x y i : UInt64) : UInt64 :=
+  if (if t282 t x y == 1 then t17 16777216 t x (y - 1) i else 0) == 1 then
+    let e := i + (y - 1 - x);
+    if e < bsize t then (if bget t e == 0 then 1 else if bget t (e + 1) == 46 then 1 else 0) else 0
+  else 0
+-- the n characters of a name at i are those packed in a, and then it ends
+def t284 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, a => if i < bsize t then (if bget t i == 0 then 1 else 0) else 0
+  | n + 1, t, i, a => if bget t i == 1 then (if bget t (i + 1) == a &&& 255 then t284 n t (i + 2) (a >>> 8) else 0) else 0
+-- `LstSpec.toU`: at i stands `b.toUInt64`, b the name [x, y)
+def t285 (t : Buf) (x y i : UInt64) : UInt64 :=
+  if (if t282 t x y == 1 then t17 16777216 t x (y - 1) i else 0) == 1 then
+    let e := i + (y - 1 - x);
+    if (if bget t e == 1 then bget t (e + 1) else 0) == 46 then t284 8 t (e + 2) 3762322555740188532 else 0
+  else 0
+
+-- `LstSpec.skip`: the position after j arguments from i on (0: something else stands there)
+def t286 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, j => 0
+  | n + 1, t, i, j =>
+    if j == 0 then i
+    else if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then 0
+      else if (if k == 14 then k1 else if k == 5 then 1 else if k == 43 then 1 else 0) == 1 then t286 n t e (j - 1)
+      else if k == 6 then
+        let c := t164 16777216 t e 0;
+        if c == 0 then 0 else t286 n t c (j - 1)
+      else if (if k == 30 then bget t e else 0) == 31 then t286 n t (e + 1) (j - 1)
+      else 0
+    else 0
+
+-- 1 + the number behind the name [i, e) in s, from p on (0: it is not there)
+def t287 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, s, p, i, e => 0
+  | n + 1, t, s, p, i, e =>
+    if p < bsize s then (if t150 t (bget s p) (bget s (p + 1)) i e == 1 then bget s (p + 2) + 1 else t287 n t s (p + 3) i e) else 0
+
+-- 1: at i stands one of the three names of w
+def t288 (t w : Buf) (i : UInt64) : UInt64 :=
+  if t283 t (bget w 0) (bget w 1) i == 1 then 1 else if t283 t (bget w 2) (bget w 3) i == 1 then 1 else t283 t (bget w 4) (bget w 5) i
+
+-- `LstSpec.body`: the words [i, e); q: where the lists of the d open calls stand
+def t289 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
+  | 0, t, s, w, e, i, q, d, o => bnew
+  | n + 1, t, s, w, e, i, q, d, o =>
+    if i < e then
+      let j := t0 t i;
+      if j == 0 then bnew
+      else if (if d == 0 then k1 else if bget q (d - 1) == i then 0 else 1) == 0 then
+        if (if t282 t (bget w 4) (bget w 5) == 1 then t150 t i j (bget w 4) (bget w 5) else 0) == 1 then
+          t289 n t s w e j q (d - 1) (t26 (t281 1 (t26 (t280 105 (t26 (t280 120 (t280 110 o)) 6)) 10)) 7)
+        else if (if bget t i == 14 then (if t288 t w i == 1 then 1 else t287 16777216 t s 0 i j) else 1) == 0 then
+          t289 n t s w e j q (d - 1) (t281 0 (t6 16777216 t i j (t26 (t6 16777216 t i j (t26 (t26 o 6) 39)) 7)))
+        else bnew
+      else if bget t i == 14 then
+        if t285 t (bget w 2) (bget w 3) i == 1 then t289 n t s w e j q d (t26 (t280 105 (t280 120 (t26 (t26 o 6) 40))) 7)
+        else if t288 t w i == 1 then bnew
+        else
+          let l := t287 16777216 t s 0 i j;
+          if l == 0 then t289 n t s w e j q d (t6 16777216 t i j o)
+          else
+            let p := t286 16777216 t j (l - 1);
+            if p == 0 then bnew else if p < e then t289 n t s w e j (t18 q d p) (d + 1) (t6 16777216 t i j o) else bnew
+      else t289 n t s w e j q d (t6 16777216 t i j o)
+    else o
+
+-- `LstSpec.pre`: the names with a `,` behind them from i on: how many (c before i), and where they end
+def t290 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
+  | 0, t, i, c => (c, i)
+  | n + 1, t, i, c =>
+    let e := t147 t i;
+    if (if e == 0 then 0 else if bget t i == 14 then bget t e else 0) == 15 then t290 n t (e + 1) (c + 1) else (c, i)
+
+-- `LstSpec.okN`: 1: the token at i may be bound in a pattern
+def t291 (t : Buf) (i : UInt64) : UInt64 :=
+  let e := t147 t i;
+  if (if e == 0 then 0 else if bget t i == 14 then t201 16777216 t (i + 1) else 0) == 1 then (if t125 t i == 1 then 0 else if t2 t i e == 1 then 0 else if t3 t i e == 1 then 0 else 1) else 0
+
+-- `LstSpec.clause` with the pattern of the list at [r, a), b at [b, c), t at [u, v): 0 rejected, 1 the clause of `[]`, 2 that of `b :: t`
+def t294 (t s : Buf) (x y z p r e b c u v a : UInt64) (o : Buf) : UInt64 × Buf :=
+  if (if bget t a == 19 then k1 else if z == 1 then (if bget t a == 15 then 1 else 0) else 0) == 1 then
+    let w := t26 (t26 (t26 (t26 (t26 (t26 bnew x) y) b) c) u) v;
+    let o1 := t289 16777216 t s w r p bnew 0 o;
+    if bsize o1 == 0 then (0, o1)
+    else
+      let o2 := if v == 0 then t281 0 o1 else t281 1 (t26 (t280 110 o1) 10);
+      let o3 := if z == 1 then t280 105 (t26 (t280 120 (t26 o2 15)) 15) else o2;
+      let o4 := t289 16777216 t s w e a bnew 0 o3;
+      if bsize o4 == 0 then (0, o4) else (if v == 0 then 1 else 2, o4)
+  else (0, o)
+-- the clause [p, e)
+def t293 (t s : Buf) (x y z j p e : UInt64) (o : Buf) : UInt64 × Buf :=
+  let (c, r) := t290 16777216 t p 0;
+  if c == j then
+    if (if bget t r == 30 then bget t (r + 1) else 0) == 31 then t294 t s x y z p r e 0 0 0 0 (r + 2) o
+    else
+      let b := t147 t r;
+      let v := t147 t (b + 1);
+      if (if t291 t r == 1 then (if bget t b == 86 then t291 t (b + 1) else 0) else 0) == 1 then
+        (if (if t150 t r b (b + 1) v == 1 then t4 t r b else 1) == 1 then t294 t s x y z p r e r b (b + 1) v v o else (0, o))
+      else (0, o)
+  else (0, o)
+-- `LstSpec.both`
+def t295 (t s : Buf) (x y z j p e : UInt64) (o : Buf) : Buf :=
+  let u := t140 16777216 t p 18 0;
+  if (if u == 0 then 0 else bget t u) == 18 then
+    let (a, o1) := t293 t s x y z j p u o;
+    if a == 0 then bnew
+    else
+      let (c, o2) := t293 t s x y z j (u + 1) e (t26 o1 18);
+      if c == 0 then bnew else if a == c then bnew else o2
+  else bnew
+
+-- `LstSpec.bnds`, the type at [a, b); `LstSpec.mat`
+def t296 (t : Buf) (a b : UInt64) (o : Buf) : Buf :=
+  t26 (t26 (t26 (t280 105 (t26 (t26 (t6 16777216 t a b (t26 (t280 120 (t26 (t26 (t26 (t26 (t280 110 (t26 o 6)) 8) 35) 7) 6)) 8)) 7) 6)) 8) 3) 7
+def t297 (o : Buf) : Buf := (t260 4 2415972353 (t260 7 2089712627182469646 (t280 110 (t260 6 7146985751156 (t260 7 21427365951577097 o)))))
+-- `LstSpec.lty`: the end of the list type at i, if the word z comes after it (else 0)
+def t298 (t : Buf) (i z : UInt64) : UInt64 :=
+  if (if bget t i == 37 then (if bget t (i + 1) == 38 then bget t (i + 2) else 0) else 0) == z then i + 2
+  else if (if bget t i == 4 then bget t (i + 1) else 0) == z then i + 1 else 0
+-- `LstSpec.names` of [i, e), and c
+def t299 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, e, c => c
+  | n + 1, t, i, e, c =>
+    if i < e then
+      let j := t147 t i;
+      if j == 0 then c
+      else t299 n t j e (if (if bget t i == 14 then (if bget t j == 14 then 8 else bget t j) else 0) == 8 then c + 1 else c)
+    else c
+-- `LstSpec.grp`: x at [x, y), g: the last group so far
+def t300 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, y, i, e, g => g
+  | n + 1, t, x, y, i, e, g =>
+    if i < e then
+      let j := t147 t i;
+      if j == 0 then g
+      else
+        let u := j + (y - x);
+        t300 n t x y j e (if (if bget t i == 6 then (if t17 16777216 t x y j == 1 then (if bget t u == 8 then t298 t (u + 1) 7 else 0) else 0) else 0) == 0 then g else i)
+    else g
+-- `LstSpec.arrs`: the position after j types from i on (0: none)
+def t301 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, j => 0
+  | n + 1, t, i, j =>
+    if j == 0 then i
+    else
+      let u := t140 16777216 t i 17 0;
+      if (if u == 0 then 0 else bget t u) == 17 then t301 n t (u + 1) (j - 1) else 0
+
+-- `LstSpec.eqn`: the name at [a, r), its def [r, e), c the `:`, b the first `|`, j: the list's place in the clauses.  The new s and o (empty: rejected)
+def t302 (t : Buf) (a r e c b j : UInt64) (s o : Buf) : Buf × Buf :=
+  let u := t301 16777216 t (c + 1) j;
+  let l := if u == 0 then 0 else t298 t u 17;
+  let v := if l == 0 then 0 else t140 16777216 t (l + 1) 17 0;
+  if v == 0 then (s, bnew)
+  else if u < b then
+    if (if j == 0 then (if v < b then k0 else 1) else 0) == 1 then
+      let s1 := t26 (t26 (t26 s a) r) (t299 16777216 t r c 0);
+      let o1 := t295 t s1 0 0 0 0 (b + 1) e (t297 (t6 16777216 t (l + 1) b (t26 (t296 t u l (t6 16777216 t r c o)) 8)));
+      (s1, o1)
+    else if c == r then
+      let s1 := t26 (t26 (t26 s a) r) j;
+      let o1 := t295 t s1 0 0 1 j (b + 1) e (t26 (t6 16777216 t l b (t26 (t26 (t6 16777216 t u l (t26 (t26 (t6 16777216 t r u o) 35) 17)) 17) 3)) 18);
+      (s1, o1)
+    else (s, bnew)
+  else (s, bnew)
+-- `LstSpec.mtc`: g: the `:=`, x at [x, y), b after the first `|`
+def t303 (t : Buf) (a r e g x y b : UInt64) (s o : Buf) : Buf × Buf :=
+  let h := if t201 16777216 t (x + 1) == 1 then (if t4 t x y == 1 then 0 else t300 16777216 t x y r g 0) else 0;
+  let u := h + (y - x) + 2;
+  let l := if h == 0 then 0 else t298 t u 7;
+  if l == 0 then (s, bnew)
+  else
+    let o1 := t289 16777216 t s (t26 (t26 (t26 (t26 (t26 (t26 bnew x) y) 0) 0) 0) 0) g (l + 1) bnew 0 (t296 t u l (t6 16777216 t r h o));
+    if bsize o1 == 0 then (s, bnew)
+    else
+      let s1 := t26 (t26 (t26 s a) r) (t299 16777216 t r h 0);
+      let o2 := t295 t s1 x y 0 0 b e (t297 o1);
+      (s1, o2)
+-- `LstSpec.scr`: the position after `:= match x with |` at e (0: something else stands there)
+def t304 (t : Buf) (e : UInt64) : UInt64 :=
+  let m := if bget t e == 9 then t147 t (e + 1) else 0;
+  if (if m == 0 then 0 else t2 t (e + 1) m) == 1 then
+    let y := t147 t m;
+    let w := if y == 0 then 0 else t147 t y;
+    if w == 0 then 0 else if (if bget t m == 14 then (if t3 t y w == 1 then bget t w else 0) else 0) == 18 then w + 1 else 0
+  else 0
+-- `LstSpec.isLP`
+def t306 (t : Buf) (i : UInt64) : UInt64 :=
+  if (if bget t i == 30 then bget t (i + 1) else 0) == 31 then 1
+  else
+    let j := t147 t i;
+    if (if j == 0 then 0 else bget t j) == 86 then 1 else 0
+-- `LstSpec.form`: 0 rejected, 1 no def over a list, 2 its words are written; s and o
+def t305 (t : Buf) (a r e : UInt64) (s o : Buf) : UInt64 × (Buf × Buf) :=
+  let g := t140 16777216 t r 9 0;
+  let c := t140 16777216 t r 8 0;
+  let b := if c == 0 then 0 else if bget t c == 8 then t140 16777216 t (c + 1) 18 0 else bsize t;
+  if (if g == 0 then g else b) == 0 then (0, (s, o))
+  else if (if g < b then 0 else if b < e then bget t b else 0) == 18 then
+    let (j, q) := t290 16777216 t (b + 1) 0;
+    if t306 t q == 1 then
+      let (s1, o1) := t302 t a r e c b j s o;
+      (if bsize o1 == 0 then 0 else 2, (s1, o1))
+    else (1, (s, o))
+  else
+    let p := if g < e then t304 t g else 0;
+    if (if p == 0 then 0 else t306 t p) == 1 then
+      let x := t147 t (g + 1);
+      let (s1, o1) := t303 t a r e g x (t147 t x) p s o;
+      (if bsize o1 == 0 then 0 else 2, (s1, o1))
+    else (1, (s, o))
+
+-- `LstSpec.go`
+def t307 : Nat → Buf → UInt64 → Buf → Buf → Buf
+  | 0, t, i, s, o => bnew
+  | n + 1, t, i, s, o =>
+    if i < bsize t then
+      let w := t26 (t26 (t26 (t26 (t26 (t26 bnew 0) 0) 0) 0) 0) 0;
+      let r := if bget t i == 1 then t147 t (i + 1) else i;
+      let e := if r == 0 then (if i == 0 then (if bget t i == 1 then 0 else t140 16777216 t i 1 0) else 0) else t140 16777216 t r 1 0;
+      if e == 0 then bnew
+      else if bget t i == 1 then
+        let (k, z) := t305 t (i + 1) r e s (t6 16777216 t i r o);
+        let (s1, o1) := z;
+        if k == 0 then bnew
+        else if k == 2 then t307 n t e s1 o1
+        else
+          let o2 := t289 16777216 t s1 w e r bnew 0 o1;
+          if bsize o2 == 0 then bnew else t307 n t e s1 o2
+      else
+        let o2 := t289 16777216 t s w e i bnew 0 o;
+        if bsize o2 == 0 then bnew else t307 n t e s o2
+    else o
+
+def t309 (t : Buf) : Buf :=
+  let k := t279 16777216 t 0;
+  if k == 1 then t
+  else if k == 2 then
+    let o := t307 16777216 t 0 bnew bnew;
+    if bsize o < 16777216 then (if t279 16777216 o 0 == 1 then o else bnew) else bnew
+  else bnew
+
+-- the scope frame, the operator forms `t97`, the list stage `t309`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t97 (t352 t))
-    else if t19 16777216 t 0 == 2 then t128 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew)))
+    if t19 16777216 t 0 == 1 then t128 (t309 (t97 (t352 t)))
+    else if t19 16777216 t 0 == 2 then t128 (t309 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew))))
     else bnew
   else bnew
 
@@ -2876,6 +3195,88 @@ def i0 (t : Buf) : Buf :=
   else
     let o := i4 16777216 t 0 bnew;
     if bsize o < 16777216 then o else bnew
+
+-- ===== Str =====
+-- PRE: the defs of `"b` and `"w`, `inductive "T where`
+def i10 (o : Buf) : Buf := t260 2 54272 (t260 7 1513246995768727040 (t260 7 1999634382742150657 (t260 7 252208451218309120 (t260 7 4101 (t260 7 3448141747854345 (t260 7 3905535900916224 (t260 7 1999634381023216142 (t260 7 0 (t260 7 144291123089916929 (t260 7 252518253379984386 (t260 7 234194808623071330 (t260 7 18506979718725632 (t260 7 550426952705 (t260 7 612525696975166977 (t260 7 252272841259221518 (t260 7 3412954691141632 (t260 7 2099712 (t260 7 1765448574901424640 (t260 7 1999634381268077605 (t260 7 144361685912700929 (t260 7 252208382498832482 (t260 7 18506992738114566 (t260 7 126242076839641614 (t260 7 108094568817754638 (t260 7 18260704549411840 (t260 7 1999634386635984384 (t260 7 8 (t260 7 91092354773294086 (t260 7 3870351528346625 (t260 7 612525700330610177 (t260 7 253362663411679232 (t260 7 677118067 (t260 7 18509181292174849 (t260 7 252729360149388303 (t260 7 0 (t260 7 18191007593529870 (t260 7 324266801170490880 (t260 7 1999634383010588161 (t260 7 252729344714080256 (t260 7 675826725 (t260 7 306386680787781128 (t260 7 3448141747854337 o))))))))))))))))))))))))))))))))))))))))))
+-- MID: the def of `"i`, the head of `"p`
+def i11 (o : Buf) : Buf := t260 6 7146990207593 (t260 7 22201409386636801 (t260 7 252208726118498932 (t260 7 21427365951577097 (t260 7 685849515822983169 (t260 7 612525696840951297 (t260 7 252413166940586095 (t260 7 18507392064946722 (t260 7 18507048468349454 (t260 7 162135359164514830 (t260 7 144361489955046401 (t260 7 252483069544766470 (t260 7 3694432352476161 o))))))))))))
+-- the end of the token at i (0: none); a text is one token
+def i12 (t : Buf) (i : UInt64) : UInt64 := if bget t i == 88 then t1 16777216 t (i + 1) else t0 t i
+-- 1: a text, `String` or `puts` occurs from i on
+def i13 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if i < bsize t then
+      let c := bget t i;
+      let e := t0 t i;
+      if c == 88 then 1 else if c == 89 then 1 else if c == 122 then 1 else if e == 0 then 0 else i13 n t e
+    else 0
+-- the end of the opening scope lines (0: none)
+def i14 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if bget t i == 50 then i14 n t (i + 1)
+    else if bget t i == 48 then
+      let e := t0 t (i + 1);
+      if e == 0 then 0 else if i + 1 < bsize t then i14 n t e else 0
+    else i + 1
+-- 1 + the number of texts from i on (0: a broken token)
+def i15 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, c => 0
+  | n + 1, t, i, c =>
+    if i < bsize t then
+      let e := i12 t i;
+      if e == 0 then 0 else i15 n t e (if bget t i == 88 then c + 1 else c)
+    else c
+-- the name of the constructor k
+def i16 (k : UInt64) (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 (t26 o 14) 1) 34) 1) (128 + k)) 0
+-- `| "k` for the texts k .. l
+def i17 : Nat → UInt64 → UInt64 → Buf → Buf
+  | 0, k, l, o => o
+  | n + 1, k, l, o => if k < l then i17 n (k + 1) l (i16 k (t26 o 18)) else o
+-- n bytes of the text at p, then zeros: the place after them and the words
+def i18 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
+  | 0, t, p, o => (p, o)
+  | n + 1, t, p, o => if bget t p == 1 then i18 n t (p + 2) (t26 o (bget t (p + 1))) else i18 n t p (t26 o 0)
+-- `let o := "w o a b c d ;` for each 32 bytes of the text at p
+def i19 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, p, o => o
+  | n + 1, t, p, o =>
+    if bget t p == 1 then
+      let (p1, o1) := i18 8 t p (t26 (t260 2 111 (t260 7 18506995690914817 (t260 7 252518253379984386 o))) 5);
+      let (p2, o2) := i18 8 t p1 (t26 o1 5);
+      let (p3, o3) := i18 8 t p2 (t26 o2 5);
+      let (p4, o4) := i18 8 t p3 (t26 o3 5);
+      i19 n t p4 (t26 o4 13)
+    else o
+-- the arms: `| ."k => .. o` for the texts from i on
+def i20 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, k, o => o
+  | n + 1, t, i, k, o =>
+    if i < bsize t then
+      (if bget t i == 88 then i20 n t (i12 t i) (k + 1) (t260 4 29098510 (i19 16777216 t (i + 1) (t26 (i16 k (t26 (t26 o 18) 108)) 19)))
+       else i20 n t (i12 t i) k o)
+    else o
+-- the program: a text is `( "i "T . "k )`, `String` is `"T`, `puts` is `"p`
+def i21 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, k, o => o
+  | n + 1, t, i, k, o =>
+    if i < bsize t then
+      let c := bget t i;
+      if c == 88 then i21 n t (i12 t i) (k + 1) (t26 (i16 k (t260 7 990797690600686094 (t260 7 3694432352476166 o))) 7)
+      else i21 n t (i12 t i) k (if c == 89 then t260 6 5772579176974 o else if c == 122 then t260 6 7696724525582 o else t6 16777216 t i (i12 t i) o)
+    else o
+/-- the step -/
+def i22 (t : Buf) : Buf :=
+  if i13 16777216 t 0 == 0 then t
+  else
+    let s := i14 16777216 t 0;
+    let l := i15 16777216 t (s - 1) 1;
+    if l - 2 < 126 then
+      let o := i21 16777216 t (s - 1) 1 (i20 16777216 t (s - 1) 1 (i11 (i17 127 1 l (i10 (t6 16777216 t 0 (s - 1) bnew)))));
+      if bsize o < 16777216 then o else bnew
+    else bnew
 
 -- ===== Typ =====
 -- the row, from h on, named by the piece at i, or 0
@@ -3699,14 +4100,11 @@ def t255 (t : Buf) : Buf :=
     let r := t6 16777216 o 0 (bsize o) (t277 (t391 t o 64) (t391 t o 38) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew);
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
--- 1: k starts a declaration (`def`, `structure`, `inductive`) or is a scope line
-def t392 (k : UInt64) : UInt64 := if k - 48 < 4 then 1 else if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
-
-/-- the first word (`t392`), the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types, then `Bytes` (`i0`, Byt.lean).  A stage before the types is one
+/-- the first word after the scope lines (`t392`), the constant texts `i22`, the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types, then `Bytes` (`i0`, Byt.lean).  A stage before the types is one
 more call: `i0 (t255 (… a))` -/
-def t10 (t : Buf) : Buf :=
-  if t392 (bget t 0) == 1 then
-    let a := t137 (t92 (t138 16777216 t 0 0 0));
+def t10 (y : Buf) : Buf :=
+  if t392 (bget y (i14 16777216 y 0 - 1)) == 1 then
+    let a := t137 (t92 (t138 16777216 (i22 y) 0 0 0));
     if j10 a == 1 then i0 (t255 a) else bnew
   else bnew
 

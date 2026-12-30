@@ -5,6 +5,22 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex322 : lexAll (x322.length + 1) x322 = some w322 := by decide +kernel
+theorem tok322 : tokens w322 = some S322 := by decide +kernel
+theorem nl322 : x322.getLast? = some 10 := by decide +kernel
+theorem chk322 : chkDef (pDef F D322 T322) di322 d322 T323 = true := by decide +kernel
+theorem lex323 : lexAll (x323.length + 1) x323 = some w323 := by decide +kernel
+theorem tok323 : tokens w323 = some S323 := by decide +kernel
+theorem nl323 : x323.getLast? = some 10 := by decide +kernel
+theorem chk323 : chkDef (pDef F D323 T323) di323 d323 T324 = true := by decide +kernel
+theorem lex324 : lexAll (x324.length + 1) x324 = some w324 := by decide +kernel
+theorem tok324 : tokens w324 = some S324 := by decide +kernel
+theorem nl324 : x324.getLast? = some 10 := by decide +kernel
+theorem chk324 : chkDef (pDef F D324 T324) di324 d324 T325 = true := by decide +kernel
+theorem lex325 : lexAll (x325.length + 1) x325 = some w325 := by decide +kernel
+theorem tok325 : tokens w325 = some S325 := by decide +kernel
+theorem nl325 : x325.getLast? = some 10 := by decide +kernel
+theorem chk325 : chkDef (pDef F D325 T325) di325 d325 T326 = true := by decide +kernel
 theorem lex326 : lexAll (x326.length + 1) x326 = some w326 := by decide +kernel
 theorem tok326 : tokens w326 = some S326 := by decide +kernel
 theorem nl326 : x326.getLast? = some 10 := by decide +kernel
@@ -29,5 +45,9 @@ theorem lex331 : lexAll (x331.length + 1) x331 = some w331 := by decide +kernel
 theorem tok331 : tokens w331 = some S331 := by decide +kernel
 theorem nl331 : x331.getLast? = some 10 := by decide +kernel
 theorem chk331 : chkDef (pDef F D331 T331) di331 d331 T332 = true := by decide +kernel
+theorem lex332 : lexAll (x332.length + 1) x332 = some w332 := by decide +kernel
+theorem tok332 : tokens w332 = some S332 := by decide +kernel
+theorem nl332 : x332.getLast? = some 10 := by decide +kernel
+theorem chk332 : chkDef (pDef F D332 T332) di332 d332 T333 = true := by decide +kernel
 
 end SrcGen

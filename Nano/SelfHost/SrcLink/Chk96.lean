@@ -5,41 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex693 : lexAll (x693.length + 1) x693 = some w693 := by decide +kernel
-theorem tok693 : tokens w693 = some S693 := by decide +kernel
-theorem nl693 : x693.getLast? = some 10 := by decide +kernel
-theorem chk693 : chkDef (pDef F D693 T693) di693 d693 T694 = true := by decide +kernel
-theorem lex694 : lexAll (x694.length + 1) x694 = some w694 := by decide +kernel
-theorem tok694 : tokens w694 = some S694 := by decide +kernel
-theorem nl694 : x694.getLast? = some 10 := by decide +kernel
-theorem chk694 : chkDef (pDef F D694 T694) di694 d694 T695 = true := by decide +kernel
-theorem lex695 : lexAll (x695.length + 1) x695 = some w695 := by decide +kernel
-theorem tok695 : tokens w695 = some S695 := by decide +kernel
-theorem nl695 : x695.getLast? = some 10 := by decide +kernel
-theorem chk695 : chkDef (pDef F D695 T695) di695 d695 T696 = true := by decide +kernel
-theorem lex696 : lexAll (x696.length + 1) x696 = some w696 := by decide +kernel
-theorem tok696 : tokens w696 = some S696 := by decide +kernel
-theorem nl696 : x696.getLast? = some 10 := by decide +kernel
-theorem chk696 : chkDef (pDef F D696 T696) di696 d696 T697 = true := by decide +kernel
-theorem lex697 : lexAll (x697.length + 1) x697 = some w697 := by decide +kernel
-theorem tok697 : tokens w697 = some S697 := by decide +kernel
-theorem nl697 : x697.getLast? = some 10 := by decide +kernel
-theorem chk697 : chkDef (pDef F D697 T697) di697 d697 T698 = true := by decide +kernel
-theorem lex698 : lexAll (x698.length + 1) x698 = some w698 := by decide +kernel
-theorem tok698 : tokens w698 = some S698 := by decide +kernel
-theorem nl698 : x698.getLast? = some 10 := by decide +kernel
-theorem chk698 : chkDef (pDef F D698 T698) di698 d698 T699 = true := by decide +kernel
-theorem lex699 : lexAll (x699.length + 1) x699 = some w699 := by decide +kernel
-theorem tok699 : tokens w699 = some S699 := by decide +kernel
-theorem nl699 : x699.getLast? = some 10 := by decide +kernel
-theorem chk699 : chkDef (pDef F D699 T699) di699 d699 T700 = true := by decide +kernel
-theorem lex700 : lexAll (x700.length + 1) x700 = some w700 := by decide +kernel
-theorem tok700 : tokens w700 = some S700 := by decide +kernel
-theorem nl700 : x700.getLast? = some 10 := by decide +kernel
-theorem chk700 : chkDef (pDef F D700 T700) di700 d700 T701 = true := by decide +kernel
-theorem lex701 : lexAll (x701.length + 1) x701 = some w701 := by decide +kernel
-theorem tok701 : tokens w701 = some S701 := by decide +kernel
-theorem nl701 : x701.getLast? = some 10 := by decide +kernel
-theorem chk701 : chkDef (pDef F D701 T701) di701 d701 T702 = true := by decide +kernel
+theorem lex720 : lexAll (x720.length + 1) x720 = some w720 := by decide +kernel
+theorem tok720 : tokens w720 = some S720 := by decide +kernel
+theorem nl720 : x720.getLast? = some 10 := by decide +kernel
+theorem chk720 : chkDef (pDef F D720 T720) di720 d720 T721 = true := by decide +kernel
+theorem lex721 : lexAll (x721.length + 1) x721 = some w721 := by decide +kernel
+theorem tok721 : tokens w721 = some S721 := by decide +kernel
+theorem nl721 : x721.getLast? = some 10 := by decide +kernel
+theorem chk721 : chkDef (pDef F D721 T721) di721 d721 T722 = true := by decide +kernel
+theorem lex722 : lexAll (x722.length + 1) x722 = some w722 := by decide +kernel
+theorem tok722 : tokens w722 = some S722 := by decide +kernel
+theorem nl722 : x722.getLast? = some 10 := by decide +kernel
+theorem chk722 : chkDef (pDef F D722 T722) di722 d722 T723 = true := by decide +kernel
+theorem lex723 : lexAll (x723.length + 1) x723 = some w723 := by decide +kernel
+theorem tok723 : tokens w723 = some S723 := by decide +kernel
+theorem nl723 : x723.getLast? = some 10 := by decide +kernel
+theorem chk723 : chkDef (pDef F D723 T723) di723 d723 T724 = true := by decide +kernel
+theorem lex724 : lexAll (x724.length + 1) x724 = some w724 := by decide +kernel
+theorem tok724 : tokens w724 = some S724 := by decide +kernel
+theorem nl724 : x724.getLast? = some 10 := by decide +kernel
+theorem chk724 : chkDef (pDef F D724 T724) di724 d724 T725 = true := by decide +kernel
 
 end SrcGen
