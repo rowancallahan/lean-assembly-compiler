@@ -1,5 +1,5 @@
 # `awk`: the plan, and how far it is
-**Step 1 is done:** a specification that runs, compared with three real awks. There is no program yet and no theorem.
+**Step 1 is done:** a specification that runs, compared with three real awks. Of the program only the numbers exist so far.
 
 ## Map of the specification
 **Read these 110 lines first; they carry the meaning:** `eval` (60 lines: what each expression gives) and `exec` (45 lines: what each statement does), both in [proofs/AwkSpec.lean](proofs/AwkSpec.lean).
@@ -76,7 +76,7 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
 
 ## Steps, each pushed and reported
 1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 16 mistakes planted in the specification: 15 found, the 16th made an endless loop. `awk_corners.txt`: 135 small programs about corners. No program yet, so nothing is proved.
-2. The program: reading words and trees, then the interpreter without arrays and patterns: numbers, strings, fields, `print`. Then its proof.
+2. **Begun:** the numbers, `lib/Whole.lean`: the six operations are proved to be those of the specification (`calc_eq` in [proofs/Whole.lean](proofs/Whole.lean)), for all numbers, with the kind of reason when they stop; the text of the reason is not covered yet. Still open: reading words and trees, then the interpreter without arrays and patterns: numbers, strings, fields, `print`. Then its proof.
 3. Patterns, `sub`, `gsub`, `split`, `match`.
 4. Arrays, `for (k in a)`, `printf`.
 
