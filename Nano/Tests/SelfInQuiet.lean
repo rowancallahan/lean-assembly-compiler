@@ -16,8 +16,10 @@ theorem S_ok : (S.all fun j => match PC.all[j]? with
     | some d => nf (S.filter (· < j)) d.body
     | none => false) = true := by decide +kernel
 
-/-- G5: no def of C's source calls itself (or a later def), so `means` gives each its `defMean` -/
-theorem callsAll_C : callsAll 0 PC.all = true := by decide +kernel
+/-- G5: no def in `S` calls itself (or a later def), so `means` gives each its `defMean` (one def of C's source does, `t415`, the building stage) -/
+theorem calls_S : (S.all fun j => match PC.all[j]? with
+    | some d => callsLt j d.body
+    | none => false) = true := by decide +kernel
 
 /-- the meanings of the first `j` defs -/
 def Pre (inp : List UInt8) (j : Nat) : List Fn := means inp κC [] (PC.all.take j)
@@ -41,7 +43,7 @@ theorem pre_length (inp : List UInt8) (j : Nat) (hj : j ≤ PC.all.length) : (Pr
   unfold Pre; rw [h1]; simp [h2]; omega
 
 /-- looking up an earlier def in a prefix -/
-theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.length) :
+theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.length) (hi : callsLt i (PC.all[i]'(by omega)).body = true) :
     (Pre inp j)[i]? = some (F inp i (PC.all[i]'(by omega))) := by
   have e : PC.all.take j = PC.all.take i ++ (PC.all[i]'(by omega) :: (PC.all.take j).drop (i + 1)) := by
     have h1 : (PC.all.take j).take i = PC.all.take i := by rw [List.take_take]; congr 1; omega
@@ -57,7 +59,7 @@ theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.
   have hl := pre_length inp i (by omega)
   unfold Pre at hl
   have hc : callsLt (means inp κC [] (PC.all.take i)).length (PC.all[i]'(by omega)).body = true := by
-    rw [hl]; simpa using callsAll_get 0 PC.all callsAll_C i (by omega)
+    rw [hl]; exact hi
   rw [List.getElem?_append_right (by omega), hl, defMeanX_noself _ _ _ _ hc]; simp [F, Pre]
 
 /-- **the push-free defs never report `cap`** -/
@@ -70,7 +72,9 @@ theorem quiet (inp : List UInt8) : ∀ (j : Nat) (hj : j < PC.all.length), j ∈
     rw [List.getElem?_eq_getElem hj] at hok
     refine defMean_nocap (S := S.filter (· < j)) (fun i hi G hG ps' => ?_) hok ps
     simp only [List.mem_filter, decide_eq_true_eq] at hi
-    rw [pre_get inp hi.2 (by omega)] at hG
+    have hc := List.all_eq_true.mp calls_S i hi.1
+    rw [List.getElem?_eq_getElem (by omega)] at hc
+    rw [pre_get inp hi.2 (by omega) hc] at hG
     cases hG
     exact ih i hi.2 (by omega) hi.1 ps'
 

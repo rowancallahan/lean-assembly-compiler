@@ -19,17 +19,15 @@ theorem allOk_take (inp : List UInt8) (κ : Nat) (specs : List (Fn → Prop)) : 
 /-- the certificate for the prefix of length `j` -/
 theorem good (j : Nat) (hj : j ≤ PC.all.length) : Good (specs []) (Pre [] j) j := by
   have h := means_all [] κC (specs []) (PC.all.take j) [] 0 ⟨rfl, by simp⟩ (allOk_take _ _ _ _ _ _ (all_ok [] (by decide)))
-    (callsAll_take 0 j PC.all rfl)
   simpa [Pre, Nat.min_eq_left hj] using h
 
 theorem exact {α : Type} {r : Except Stop α} {v : α} (h : Ref r v) (hn : r ≠ .error .cap) : r = .ok v := h.resolve_left hn
 
 /-- a callee's meaning, as `ev` sees it in def `j` (`cal i j d rfl` with `d` the named def) -/
-theorem cal (i j : Nat) (d : DefA) (hd : PC.all[i]? = some d) (hij : i < j := by decide) (hj : j ≤ PC.all.length := by decide) :
-    (Pre [] j)[i]? = some (F [] i d) := by
-  have h := pre_get [] hij hj
+theorem cal (i j : Nat) (d : DefA) (hd : PC.all[i]? = some d) (hij : i < j := by decide) (hj : j ≤ PC.all.length := by decide)
+    (hc : callsLt i d.body = true := by decide +kernel) : (Pre [] j)[i]? = some (F [] i d) := by
   rw [List.getElem?_eq_getElem (by omega)] at hd
-  cases hd; exact h
+  cases hd; exact pre_get [] hij hj hc
 
 /-! the push-free callees used on the path, exact -/
 theorem X8 (p : UInt64) : F [] 11 PC.d11 [.w p] = .ok [.w (C.s4 [] p)] :=

@@ -1,0 +1,479 @@
+diff --git a/Nano/Expr/ExprSpec.lean b/Nano/Expr/ExprSpec.lean
+index 46bee492c..2f2daddb5 100644
+--- a/Nano/Expr/ExprSpec.lean
++++ b/Nano/Expr/ExprSpec.lean
+@@ -30,8 +30,11 @@ def apps (f : X) : List X → X := List.foldl X.app f
+ def U : X := .c "UInt64" []
+ 
+ def shTy : Sh → X
+-  | .uw => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
++  | .uw => U | .b8 => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
++/-- a byte is the `UInt64` that holds it -/
++def wSh : Sh → Sh | .b8 => .uw | .p a b => .p (wSh a) (wSh b) | s => s
++def DefI.words (d : DefI) : DefI := { d with params := d.params.map fun p => match p with | .sh s => .sh (wSh s) | p => p, res := wSh d.res }
+ def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
+ 
+ def lit (s : Sh) (k : Nat) : X :=
+@@ -419,6 +422,7 @@ def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
+   let some ts := DsSpec.ds ws | throw "desugar"
+   let some toks := tokens ts | throw "tokens"
+   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
++  let ds := ds.map ExprSpec.DefI.words
+   unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
+   if !NumSpec.numOkP as then throw "num"
+   let some o := emitAll ds 0 as (sideLets toks, sideNils toks) | throw "emit"
+diff --git a/Nano/Lexer/AscSpec.lean b/Nano/Lexer/AscSpec.lean
+index 1ef3e8d77..3b22d01f4 100644
+--- a/Nano/Lexer/AscSpec.lean
++++ b/Nano/Lexer/AscSpec.lean
+@@ -23,11 +23,17 @@ def IDK : List UInt64 := [14, 1, 38, 0]
+ /-- `def & ( a : Nat ) : Nat := a` -/
+ def IDDEFK : List UInt64 := [1, 14, 1, 38, 0, 6, 14, 1, 97, 0, 8, 35, 7, 8, 35, 9, 14, 1, 97, 0]
+ 
++/-- the identifier `@8` -/
++def IDB : List UInt64 := [14, 1, 64, 1, 56, 0]
++/-- `def @8 ( a : UInt8 ) : UInt8 := a` -/
++def IDDEFB : List UInt64 := [1, 14, 1, 64, 1, 56, 0, 6, 14, 1, 97, 0, 8, 38, 7, 8, 38, 9, 14, 1, 97, 0]
++
+ /-- a token that starts with `x`, then `: UInt64` or `: Nat`, then the token `z`: the first token, the identity of the type and the tokens after `z` -/
+ def ascHead (x z : UInt64) (r : List UInt64) : Option (List UInt64 × List UInt64 × List UInt64) :=
+   match splitTok r with
+   | some (n, r1) =>
+     if n.head? = some x ∧ r1.take 3 = [8, 3, z] then some (n, IDN, r1.drop 3)
++    else if n.head? = some x ∧ r1.take 3 = [8, 38, z] then some (n, IDB, r1.drop 3)
+     else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3) else none
+   | none => none
+ 
+@@ -62,11 +68,12 @@ def noAsc (i : List UInt64) : Nat → List UInt64 → Bool
+ (the declaration of `Option`, `DotSpec.OPT`, stays in front of it: `TypSpec.tyDs`); fewer than 2^24 words out -/
+ def dsA (ts : List UInt64) : Option (List UInt64) :=
+   let a := noAsc IDN (ts.length + 1) ts
++  let c := noAsc IDB (ts.length + 1) ts
+   let b := noAsc IDK (ts.length + 1) ts
+-  if a && b then some ts
++  if a && b && c then some ts
+   else
+     let p := if DotSpec.OPT.isPrefixOf ts then DotSpec.OPT else []
+-    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK)
++    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB)
+     (asc (ts.length + 1) (ts.drop p.length) []).bind fun o => if (q ++ o).length < 2 ^ 24 then some (q ++ o) else none
+ 
+ end AscSpec
+diff --git a/Nano/Lexer/BldSpec.lean b/Nano/Lexer/BldSpec.lean
+index 6c0b6263d..4648f3065 100644
+--- a/Nano/Lexer/BldSpec.lean
++++ b/Nano/Lexer/BldSpec.lean
+@@ -57,7 +57,7 @@ def nsh (z : UInt64) : Nat → W → Bool → Bool → Nat → Nat → Nat → B
+ def has (k : Nat) : Nat → W → Bool
+   | 0, _ => false
+   | f + 1, ts => if ts.length ≤ k then false else match splitTok ts with
+-    | some (a, r) => a == [86] || a == [87] || a == T || a == B || a == C || (a == [30] && r.head? != some 31) || has k f r
++    | some (a, r) => a == [86] || a == [87] || a == T || (a == [30] && r.head? != some 31) || has k f r
+     | none => false
+ /-- a list that is built in a `let` must show its type: numerals and `[]` alone leave it open in Lean (`let y := [10]`, `let z := [] ++ []`), and what comes later may close it as a list of `Nat`.
+ So the first word that is no numeral, `[]`, `[`, `,`, `]`, `::` or `++` must be a name, a `put` or an element -/
+@@ -87,6 +87,19 @@ def simple (ts : W) : Option (W × W) := (splitTok ts).bind fun (a, r) =>
+   if a.head? = some 5 then some (a, r) else match toU8 a with
+   | some w => some (w, r)
+   | none => if a = [6] ∧ B.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
++/-- an element that is any `UInt8` expression, up to a `::`, `,` or `]` around it (`o`: the last operator outside parentheses binds weaker than `::`) -/
++def elG : Nat → W → Nat → Bool → Option (W × W)
++  | 0, _, _, _ => none
++  | f + 1, ts, d, o => (splitTok ts).bind fun (a, r) =>
++    if d = 0 ∧ (a = [15] ∨ a = [31]) then some ([], ts) else if d = 0 ∧ a = [86] then (if o then none else some ([], ts))
++    else if d = 0 ∧ (a = [7] ∨ a = [87] ∨ a = [13] ∨ a = [18] ∨ a = [19] ∨ a = [33] ∨ a = [34] ∨ a = [30] ∨ a = [LET] ∨ a = MATCH) then none
++    else (elG f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d) (o || (d == 0 && [[32], [10], [11], [22], [26], [27], [20], [23]].contains a))).map fun (w, r1) => (a ++ w, r1)
++/-- an element in one step: `( %d ( E ) )` -/
++def elU (ts : W) : Option (W × W) := (elG (ts.length + 1) ts 0 false).bind fun (w, r) => if w = [] then none else some ([6] ++ nm 100 ++ [6] ++ w ++ [7, 7], r)
++/-- `simple`, if the element ends there; else `elU` -/
++def simp1 (ts : W) : Option (W × W) := match (simple ts).bind fun (e, r) => if [some 86, some 15, some 31].contains r.head? then some (e, r) else none with
++  | some x => some x
++  | none => elU ts
+ /-- a word behind which no operand starts: a name, a number, a prim -/
+ def fnW (a : W) : Bool := (a.head? == some 14 && a != WITH) || a.head? == some 5 || [39, 40, 41, 42, 43, 44, 45, 46, 47, 111, 112].contains (a.headD 0)
+ 
+@@ -100,7 +113,7 @@ def argS (ts : W) : Bool := match splitTok ts with
+ /-- the elements `e, .., e ]` in one step behind `q`: `( put ( put q e ) e )`; `n`: how many `( put` are still to be written -/
+ def elems : Nat → W → Option (W × W)
+   | 0, _ => none
+-  | f + 1, ts => (simple ts).bind fun (e, r) => if r.head? = some 31 then some (e ++ [7], r.tail) else if r.head? = some 15 then (elems f r.tail).map fun (w, r1) => (e ++ [7] ++ w, r1) else none
++  | f + 1, ts => (simp1 ts).bind fun (e, r) => if r.head? = some 31 then some (e ++ [7], r.tail) else if r.head? = some 15 then (elems f r.tail).map fun (w, r1) => (e ++ [7] ++ w, r1) else none
+ /-- one `( put` for each `,` before the `]` -/
+ def puts : Nat → W → Nat → W
+   | 0, _, _ => []
+@@ -121,8 +134,10 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
+     (tr cx f 0 z O [] r.tail).bind fun (w, r1) => if r1.head? = some 18 then (tr cx f 4 z [] [] r1).map fun (w', r2) => (p ++ [19] ++ w ++ w', r2) else some (p ++ [19] ++ w, r1)
+   | f + 1, 8, _, q, _, ts =>
+     if ts.head? = some 6 ∧ C.isPrefixOf ts.tail then (tr cx f 2 7 [] [] (ts.drop 7)).bind fun (w, r) =>
+-      if r.head? = some 7 then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PUT] ++ q ++ V ++ [13], r.tail) else none
+-    else (simple ts).map fun (e, r) => ([LET] ++ q ++ [9, PUT] ++ q ++ e ++ [13], r)
++      if r.head? = some 7 ∧ [some 86, some 15, some 31].contains r.tail.head? then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PUT] ++ q ++ V ++ [13], r.tail) else (elG (ts.length + 1) ts 0 false).bind fun (e, r) => (tr cx f 2 0 [] [] e).bind fun (w, _) => some ([LET] ++ q ++ [9, PUT] ++ q ++ [6] ++ nm 100 ++ [6] ++ w ++ [7, 7, 13], r)
++    else match (simple ts).bind fun (e, r) => if [some 86, some 15, some 31].contains r.head? then some (e, r) else none with
++      | some (e, r) => some ([LET] ++ q ++ [9, PUT] ++ q ++ e ++ [13], r)
++      | none => (elG (ts.length + 1) ts 0 false).bind fun (e, r) => if e = [] then none else (tr cx f 2 0 [] [] e).bind fun (w, _) => some ([LET] ++ q ++ [9, PUT] ++ q ++ [6] ++ nm 100 ++ [6] ++ w ++ [7, 7, 13], r)
+   | f + 1, 5, z, q, _, ts =>
+     (tr cx f 8 z q [] ts).bind fun (w, r) => if r.head? = some 31 then some (w, r.tail) else if r.head? = some 15 then (tr cx f 5 z q [] r.tail).map fun (w', r1) => (w ++ w', r1) else none
+   | f + 1, m, z, q, p, ts =>
+@@ -174,7 +189,7 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
+       else if m = 0 ∧ a = MATCH then                                                 -- `match u with | p => R | p => R`
+         (tr cx f 2 18 [] [] r).bind fun (w, r1) => (tr cx f 4 z [] [] r1).map fun (w', r2) => (MATCH ++ w ++ w', r2)
+       else if m = 0 ∧ nsh z (ts.length + 1) ts false false 0 0 0 then none
+-      else if isE ts then                                                            -- `e :: R`
++      else if isE ts || (a != [30] && ((elG (ts.length + 1) ts 0 false).any fun (_, r) => r.head? == some 86)) then                                                            -- `e :: R`
+         (tr cx f 8 z q [] ts).bind fun (w, r1) => if r1.head? ≠ some 86 then none else (tr cx f m z q p r1.tail).map fun (w', r2) => (w ++ w', r2)
+       else if a = [30] ∧ r.head? ≠ some 31 then                                      -- `[e, .., e]`
+         (tr cx f 5 z q [] r).bind fun (w, r1) => if r1.head? = some 87 then (tr cx f m z q p r1.tail).map fun (w', r2) => (w ++ w', r2) else some (w ++ p ++ q, r1)
+@@ -264,4 +279,14 @@ def bld (ts : W) : Option W :=
+   if has 0 (ts.length + 1) ts = false ∧ anyBare (ts.length + 1) ts = false then some ts
+   else (go (ts.length + 1) [] ts).bind fun o => if o.length < 16776000 ∧ has 0 (o.length + 1) o = false then (upto 1 (o.length + 1) o 0).map fun (h, r) => h ++ pre o ++ r else none
+ 
++/-- `y.toUInt8` is `( %c y )`, `y.toUInt64` is `( %d y )` (`U8Spec`) -/
++def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
++/-- the marks as words of their own, so that the types stage reads them as prims with one argument: 48 `%b`, 49 `%c`, 50 `%d` -/
++def mk (a : W) : W := if a = B then [48] else if a = C then [49] else if a = nm 100 then [50] else a
++def dot8 : Nat → W → W
++  | 0, _ => []
++  | f + 1, ts => match splitTok ts with
++    | none => []
++    | some (a, r) => (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length then [6, 49] ++ a.take (a.length - 17) ++ [0, 7]
++      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length then [6, 50] ++ a.take (a.length - 19) ++ [0, 7] else mk a) ++ dot8 f r
+ end BldSpec
+diff --git a/Nano/Lexer/DsSpec.lean b/Nano/Lexer/DsSpec.lean
+index 9284299bd..ac7c2f93d 100644
+--- a/Nano/Lexer/DsSpec.lean
++++ b/Nano/Lexer/DsSpec.lean
+@@ -554,7 +554,7 @@ def ctrDs (ts : List UInt64) : Option (List UInt64) :=
+ 
+ /-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
+ def dsM (ts : List UInt64) : Option (List UInt64) :=
+-  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => (BldSpec.bld p).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
++  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => ((BldSpec.bld p).map fun p => BldSpec.dot8 (p.length + 1) p).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
+ 
+ /-- the pattern of a clause (the words before its `=>`) holds a `+`: it is a step clause -/
+ def plusP : Nat → List UInt64 → Bool
+diff --git a/Nano/Lexer/PrjSpec.lean b/Nano/Lexer/PrjSpec.lean
+index e305bec3f..70af51f49 100644
+--- a/Nano/Lexer/PrjSpec.lean
++++ b/Nano/Lexer/PrjSpec.lean
+@@ -67,6 +67,7 @@ def flds (T : W) : Nat → W → W × W × W
+ 
+ /-- `toUInt8` -/
+ def U8 : W := [14, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0]
++def U64 : W := [14, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
+ /-- the rewrite of a text `tx` -/
+ def go (tx : W) : Nat → W → Option W
+   | 0, _ => none
+@@ -75,7 +76,7 @@ def go (tx : W) : Nat → W → Option W
+       if a = [7] ∧ r.head? = some 55 then (name r.tail).bind fun (_, r1) => (go tx f r1).map ([7, 7] ++ ·)
+       else if a = [6] then
+         match close (r.length + 1) r 0 with
+-        | some (55 :: r1) => (name r1).bind fun (x, _) => if x = U8 then (go tx f r).map ([6, 14, 1, 37, 1, 99, 0, 6] ++ ·) else (guess tx r).bind fun T => (go tx f r).map ([6] ++ pn T x ++ [6] ++ ·)
++        | some (55 :: r1) => (name r1).bind fun (x, _) => if x = U8 then (go tx f r).map ([6, 14, 1, 37, 1, 99, 0, 6] ++ ·) else if x = U64 then (go tx f r).map ([6, 14, 1, 37, 1, 100, 0, 6] ++ ·) else (guess tx r).bind fun T => (go tx f r).map ([6] ++ pn T x ++ [6] ++ ·)
+         | _ => (go tx f r).map (6 :: ·)
+       else if a = [STR] then
+         match name r with
+diff --git a/Nano/Lexer/TypSpec.lean b/Nano/Lexer/TypSpec.lean
+index 6f20c2262..837ccbb42 100644
+--- a/Nano/Lexer/TypSpec.lean
++++ b/Nano/Lexer/TypSpec.lean
+@@ -326,7 +326,7 @@ def close : List Fr → St → Option St
+ def isOp (k : UInt64) : Bool := (10 ≤ k && k ≤ 12) || k == 22 || k == 24 || k == 25 || (26 ≤ k && k ≤ 29)
+ /-- how many arguments a primitive has -/
+ def prim (k : UInt64) : Option Nat :=
+-  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 then some 1 else if k = 46 then some 3
++  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 48 ∨ k = 49 ∨ k = 50 then some 1 else if k = 46 then some 3
+   else if 40 ≤ k ∧ k ≤ 47 then some 2 else none
+ 
+ /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/
+diff --git a/Nano/Parser/Par1.lean b/Nano/Parser/Par1.lean
+index d9f07fa15..d5b08a3cf 100644
+--- a/Nano/Parser/Par1.lean
++++ b/Nano/Parser/Par1.lean
+@@ -98,16 +98,21 @@ def v87 (h : Buf) (p : UInt64) : Buf :=
+   ||| ((bget h (d11 + (p + 5))) <<< 32) ||| ((bget h (d11 + (p + 6))) <<< 40) ||| ((bget h (d11 + (p + 7))) <<< 48) ||| ((bget h (d11 + (p + 8))) <<< 56);
+   bset h 31 z9
+ 
++-- shapes above all pairs: 16384 a byte, 16385 a number from 256 on, 16386 an operator on numbers alone
++def v219 (n t : UInt64) : UInt64 :=
++  if n == 0 then (if t == 1 then 2 else if t == 4 then 5 else if 16383 < t then t + 1 else 0)
++  else if n == 16385 then (if t == 1 then 2 else if t == 4 then 5 else if t == 16386 then 16387 else 0)
++  else if n == 16386 then (if t == 1 then 2 else 0) else 0
+ def v91 (p : UInt64) : UInt64 := if p == 5 then 0 else if p == 8 then 3 else if p == 2 then 2 else if p == 4 then 2 else if p == 7 then 2 else if p == 9 then 2 else 1
+ def v92 (p : UInt64) : UInt64 := if p == 1 then 4 else if p == 4 then 3 else if p == 5 then 2 else if p == 8 then 2 else if p == 9 then 2 else 1
+-def v90 (p j : UInt64) : UInt64 := if j == 0 then if p < 5 then 3 else 2 else 1
++def v90 (p j : UInt64) : UInt64 := if j == 0 then if p < 5 then 3 else if p < 10 then 2 else if p == 12 then 16384 else 1 else 1
+ def v0 (h : Buf) (p : UInt64) : Buf :=
+   let t := bget h (d11 + p);
+-  let z9 := if 38 < t then if t < 48 then t - 38 else 0 else 0;
++  let z9 := if 38 < t then if t < 51 then t - 38 else 0 else 0;
+   bset h 31 z9
+ def v94 (h : Buf) (p : UInt64) : Buf :=
+   let t := bget h (d11 + p);
+-  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else k0;
++  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else if t == 38 then 16384 else k0;
+   bset h 31 z9
+ def v95 (h : Buf) (p : UInt64) : UInt64 := 1
+ def k40 : UInt64 := 15
+@@ -264,7 +269,7 @@ def v8 (h : Buf) (j x : UInt64) : Buf :=
+   v83 16777216 h j x (bget h (d9 + d10 + (v84 16777216 h (x + 1) 0 &&& 1023)))
+ 
+ def v9 (h : Buf) (s : UInt64) : Buf :=
+-  let z9 := if s < 5 then 1 else bget h ((d6 + d8) + 3*(s - 5) + 2);
++  let z9 := if s < 5 then 1 else if 16383 < s then 1 else bget h ((d6 + d8) + 3*(s - 5) + 2);
+   bset h 31 z9
+ 
+ def v10 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
+@@ -315,11 +320,9 @@ def v100 (h : Buf) (a b : UInt64) : Buf :=
+ 
+ /-- the common type of two nodes, plus 1 (0: none): a plain number (shape 0) takes the type UInt64 (1) or Nat (4) of the other -/
+ def v216 (a b : UInt64) : UInt64 :=
+-  if a == b then a + 1
+-  else if a == 0 then (if b == 1 then 2 else if b == 4 then 5 else 0)
+-  else if b == 0 then (if a == 1 then 2 else if a == 4 then 5 else 0)
+-  else 0
+-
++  if a == b then a + 1 else
++  let r := v219 a b;
++  if 0 < r then r else v219 b a
+ def v101 (h : Buf) (a b : UInt64) : Buf :=
+   let t := bget h (d11 + (bget h 3) + 0);
+   let o := y8 t;
+@@ -340,15 +343,21 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
+       else
+         bset h 0 0
+ 
++-- `&&& k` around the last node, of the shape w
++def v221 (h : Buf) (k w : UInt64) : Buf := v5 (v5 h 1 k 0 0 0 0) 3 4 0 w 0 2
++-- an operator on two bytes
++def v222 (h : Buf) (a : UInt64) : Buf :=
++  let h := if a - 6 < 2 then v221 h 7 16384 else h;
++  let h := v5 h 3 a 0 16384 0 2;
++  if (if a < 4 then 1 else if a == 6 then 1 else 0) == 1 then v221 h 255 16384 else h
+ def v103 (h : Buf) (a b : UInt64) : Buf :=
+-  if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) < 2 then
+-    if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3)) < 2 then
+-      v5 h (3) (a) (0) (1) (0) (2)
+-    else
+-      bset h 0 0
+-  else
+-    bset h 0 0
+-
++  let x := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3);
++  let y := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3);
++  let w := v216 x y;
++  if w == 0 then bset h 0 0 else
++  if w == 2 then v5 h 3 a 0 1 0 2 else
++  if w == 16385 then v222 h a else
++  if (if w == 1 then 1 else if 16385 < w then 1 else 0) == 1 then v5 h 3 a 0 16386 0 2 else bset h 0 0
+ def v104b (h : Buf) (a b : UInt64) : Buf :=
+   if (bget h (d11 + (bget h 3) + 0)) == 32 then
+     let z40 := ((bget h 3) + 1);
+@@ -370,7 +379,7 @@ def v104b (h : Buf) (a b : UInt64) : Buf :=
+         let v := z21;
+         let z40 := ((bget h 3) + 9);
+         let h := bset h (3) z40;
+-        v5 h (1) (v) (0) (0) (0) (0)
++        v5 h (1) (v) (0) (if v < 256 then 0 else 16385) (0) (0)
+       else
+         if (bget h (d11 + (bget h 3) + 0)) == 6 then
+           let z40 := ((bget h 3) + 1);
+@@ -472,8 +481,8 @@ def v107 (h : Buf) (a b : UInt64) : Buf :=
+     if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 4)) == 0 then
+       let z40 := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3));
+       let z41 := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
+-      let z40 := if z40 == 0 then 1 else z40;
+-      let z41 := if z41 == 0 then 1 else z41;
++      let z40 := if z40 == 0 then 1 else if 16384 < z40 then 1 else z40;
++      let z41 := if z41 == 0 then 1 else if 16384 < z41 then 1 else z41;
+       let h := v10 16777216 h z40 z41 0;
+       let z40 := ((bget h 25));
+       v5 h (6) (2) (0) z40 (0) (2)
+@@ -516,7 +525,7 @@ def v110 (h : Buf) (a b : UInt64) : Buf :=
+ 
+ def v111 (h : Buf) (a b : UInt64) : Buf :=
+   let c := v216 (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 4))) + 3)) (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 3))) + 3));
+-  let c := if c == 1 then k1 else if c == 2 then k1 else if c == 5 then k1 else k0;
++  let c := if c == 1 then k1 else if c == 2 then k1 else if c == 5 then k1 else if 16384 < c then k1 else k0;
+   if c == 1 then
+     let w := v216 (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3)) (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
+     if w == 0 then bset h 0 0 else
+@@ -594,7 +603,7 @@ def v116 (h : Buf) (a b : UInt64) : Buf :=
+     let h := bset h (3) z40;
+     let s := (bget h 11);
+     let w := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
+-    let w := if w == 0 then 4 else w;
++    let w := if w == 0 then 4 else if w == 16385 then 4 else if w == 16386 then 1 else w;
+     let j := (bget h 4);
+     let h := v1 h 12 (s) (j);
+     let h := v1 h 1 (0) (b);
+@@ -619,7 +628,7 @@ def v117 (h : Buf) (a b : UInt64) : Buf :=
+     let z21 := bget h 31;
+     if 1048575 < s + z21 then bset h 0 0 else
+     let h := bset h (11) (s + (z21));
+-    if 4 < w then
++    if (if 4 < w then (if w < 16384 then 1 else 0) else 0) == 1 then
+       let x := (bget h 29);
+       let l := (bget h ((d6 + d8) + 3*(w - 5)));
+       let r := (bget h ((d6 + d8) + 3*(w - 5) + 1));
+@@ -749,11 +758,19 @@ def v301 (h : Buf) (p b : UInt64) : Buf :=
+     let h := v5 h 6 1 0 1 0 1;
+     if p == 1 then v5 h 6 1 0 4 0 1 else h
+ 
++-- a mark: its operand must have the type exactly
++def v223 (h : Buf) (p : UInt64) : Buf :=
++  let q := d5 + 8 * bget h (d3 + (bget h 8) - 1);
++  let r : UInt64 := if p == 12 then 1 else 16384;
++  if bget h (q + 3) == (if p == 12 then 16384 else 1) then
++    if (if p == 10 then 1 else if p == 12 then (if bget h q == 2 then 1 else 0) else 0) == 1 then bset h (q + 3) r else v221 h 255 r
++  else bset h 0 0
+ def v123 (h : Buf) (a b : UInt64) : Buf :=
+   if a < d2 then
+     let z40 := ((bget h (d7 + 8 * (a) + 3)));
+     v5 h (8) (a) (b) z40 (0) (b)
+   else if v300 h (a - d2) b == 1 then v301 h (a - d2) b
++  else if d2 + 9 < a then v223 h (a - d2)
+   else
+     v5 h (9) (a - d2) (0) (v92 (a - d2)) (0) (b)
+ 
+diff --git a/Nano/Parser/ParSpec.lean b/Nano/Parser/ParSpec.lean
+index 6138ecae9..b60841218 100644
+--- a/Nano/Parser/ParSpec.lean
++++ b/Nano/Parser/ParSpec.lean
+@@ -30,7 +30,7 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
+   deriving DecidableEq, Repr
+ 
+ def okTag (t : Nat) : Bool :=
+-  (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
++  (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 50) || t = 60)
+ /-- the parser also takes 21: a `def` whose first list is written `Bytes` (`BytSpec`); no word of a source text gives it -/
+ def okTagM (t : Nat) : Bool := okTag t || t == 21
+ 
+@@ -57,7 +57,7 @@ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.m
+ 
+ /-! ## shapes, types, resolved nodes -/
+ /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`) -/
+-inductive Sh | uw | bf | ls | nt | p (a b : Sh) deriving DecidableEq, Repr
++inductive Sh | uw | bf | ls | nt | b8 | p (a b : Sh) deriving DecidableEq, Repr
+ def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
+ 
+ /-- binding / parameter kinds -/
+@@ -65,7 +65,7 @@ inductive Ps | inp | fuel | sh (s : Sh) deriving DecidableEq, Repr
+ def Ps.width : Ps → Nat | .inp => 0 | .fuel => 1 | .sh s => s.width
+ 
+ /-- type of an expression: a shape, a numeral (UInt64 or Nat), the input, or `bot` (a CONTINUE: never returns) -/
+-inductive Ty | s (s : Sh) | lit | inp | bot deriving DecidableEq, Repr
++inductive Ty | s (s : Sh) | lit | big | ar | inp | bot deriving DecidableEq, Repr
+ def Ty.join : Ty → Ty → Option Ty
+   | .inp, _ | _, .inp => none
+   | .bot, t => some t
+@@ -74,19 +74,24 @@ def Ty.join : Ty → Ty → Option Ty
+   | .s .uw, .lit => some (.s .uw)
+   | .lit, .s .nt => some (.s .nt)
+   | .s .nt, .lit => some (.s .nt)
++  | .lit, .s .b8 | .s .b8, .lit => some (.s .b8)
++  | .big, .s .uw | .s .uw, .big | .ar, .s .uw | .s .uw, .ar => some (.s .uw)
++  | .big, .s .nt | .s .nt, .big => some (.s .nt)
++  | .lit, .big | .big, .lit => some .big
++  | .ar, .lit | .lit, .ar | .ar, .big | .big, .ar => some .ar
+   | a, b => if a = b then some a else none
+ /-- a UInt64 operand -/
+-def isU : Ty → Bool | .s .uw => true | .lit => true | _ => false
++def isU : Ty → Bool | .s .uw => true | .lit => true | .big => true | .ar => true | _ => false
+ /-- an operand of a comparison: a UInt64 or a Nat -/
+-def isNum : Ty → Bool | .s .nt => true | t => isU t
++def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | t => isU t
+ /-- the shape of a tuple field of this type (a plain number: only where the tuple's type is known, `NumSpec`) -/
+ def tyShape : Ty → Option Sh
+   | .s s => some s
+-  | .lit => some .uw
++  | .lit | .big | .ar => some .uw
+   | _ => none
+ 
+ /-- the shape a `let` gives its variable: a plain number is a Nat, for good (Lean decides at the `let`) -/
+-def tyLet : Ty → Option Sh | .lit => some .nt | t => tyShape t
++def tyLet : Ty → Option Sh | .lit => some .nt | .big => some .nt | t => tyShape t
+ 
+ inductive Nd
+   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
+@@ -119,6 +124,20 @@ structure Cx where
+   /-- the place of the counter among the loop's parameters -/
+   sj : Nat := 0
+ 
++/-- an operator on two bytes: a shift amount counts mod 8, and `+ - * <<<` are cut to 8 bits -/
++def byteOp (op : Nat) (a b : Nd) : Nd :=
++  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b)
++  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 255) else r
++/-- the type and the node of an operator on `ta` and `tb` -/
++def binTy (op : Nat) (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Option (Nd × Ty) :=
++  if isU ta ∧ isU tb then some (.bin op a b, if ta = .s .uw ∨ tb = .s .uw then .s .uw else .ar)
++  else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8) else none
++/-- the conversions, words that no text can write: 48 (`%b w`), a word known to be below 256, 49 `(w).toUInt8`, 50 `(b).toUInt64`.  The `&&& 255`
++also hides the type outside from the operand, as Lean does (the number rule never passes one into an operand) -/
++def mark (c : Nat) (a : Nd) (t : Ty) : Option (Nd × Ty) :=
++  if c = 48 ∧ t = .s .uw then some (a, .s .b8) else if c = 49 ∧ t = .s .uw then some (.bin 4 a (.const 255), .s .b8)
++  else if c = 50 ∧ t = .s .b8 then some ((match a with | .loc .. => a | _ => .bin 4 a (.const 255)), .s .uw) else none
++
+ abbrev Res := Option (Nd × Ty × List Tok × Nat)
+ 
+ def opInfo : Nat → Option (Nat × Nat)
+@@ -144,6 +163,11 @@ def tyMatch : Ps → Ty → Bool
+   | .sh s, .s t => s == t
+   | .sh .uw, .lit => true
+   | .sh .nt, .lit => true
++  | .sh .b8, .lit => true
++  | .sh .uw, .big => true
++  | .sh .nt, .big => true
++  | .sh .uw, .ar => true
++  | .fuel, .big => true
+   | .fuel, .s .nt => true
+   | .fuel, .lit => true
+   | _, _ => false
+@@ -227,9 +251,9 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
+       match opInfo t with
+       | some (op, p) =>
+         if p < minp then some (a, ta, ts, nx) else
+-        if isU ta then
++        if isU ta || ta == .s .b8 then
+           (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
+-            if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else none
++            (binTy op a ta b tb).bind fun (n, t) => pLoop f cx minp n t r' nx'
+         else none
+       | none => some (a, ta, ts, nx)
+     | _ => some (a, ta, ts, nx)
+@@ -237,6 +261,9 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
+ /-- an application head (prim / call / self-call) or an atom -/
+ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
+   | 0, _, _, _, _ => none
++  | f + 1, cx, _, .k 48 :: r, nx => (pAtom f cx false r nx).bind fun (a, t, r1, nx1) => (mark 48 a t).map fun (n, t') => (n, t', r1, nx1)
++  | f + 1, cx, _, .k 49 :: r, nx => (pAtom f cx false r nx).bind fun (a, t, r1, nx1) => (mark 49 a t).map fun (n, t') => (n, t', r1, nx1)
++  | f + 1, cx, _, .k 50 :: r, nx => (pAtom f cx false r nx).bind fun (a, t, r1, nx1) => (mark 50 a t).map fun (n, t') => (n, t', r1, nx1)
+   | f + 1, cx, tl, .k t :: r, nx =>
+     match primSig t with
+     | some (pid, ps, rs) =>
+@@ -301,7 +328,7 @@ def pArgs : Nat → Cx → List Ps → List Tok → Nat → Option (List (Nd ×
+ /-- atoms: numeral, variable, constant, `[]`, `bnew`, parenthesised expression / tuple -/
+ def pAtom : Nat → Cx → Bool → List Tok → Nat → Res
+   | 0, _, _, _, _ => none
+-  | _ + 1, _, _, .num v :: r, nx => some (.const (UInt64.ofNat v), .lit, r, nx)
++  | _ + 1, _, _, .num v :: r, nx => some (.const (UInt64.ofNat v), if v < 256 then .lit else .big, r, nx)
+   | _ + 1, _, _, .k 30 :: .k 31 :: r, nx => some (.prim 5 [], .s .ls, r, nx)
+   | _ + 1, _, _, .k 43 :: r, nx => some (.prim 5 [], .s .bf, r, nx)
+   | _ + 1, cx, _, .id n :: r, nx =>
+@@ -346,6 +373,7 @@ def pTyAtom : Nat → List Tok → Option (TyR × List Tok)
+   | 0, _ => none
+   | _ + 1, .k 3 :: r => some (.sh .uw, r)
+   | _ + 1, .k 36 :: r => some (.sh .bf, r)
++  | _ + 1, .k 38 :: r => some (.sh .b8, r)
+   | _ + 1, .k 35 :: r => some (.sh .nt, r)
+   | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
+   | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
+@@ -447,7 +475,7 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
+   | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
+   | _, _ => none
+ 
+-def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw || res == .nt | _ => false
++def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw || res == .nt || res == .b8 | .big => res == .uw || res == .nt | .ar => res == .uw | _ => false
+ 
+ /-- the two tokens that start a def pass the check of the first token -/
+ theorem defTok_ok (u : Bool) : (((if u then 21 else 1 : Nat) != 1) && !u) = false := by cases u <;> rfl

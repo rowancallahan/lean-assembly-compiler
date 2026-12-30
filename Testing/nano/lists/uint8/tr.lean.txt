@@ -19,4 +19,3 @@ def main (a : List String) : IO Unit := do
   let l := p.bind LstSpec.lst; let d := l.bind BldSpec.bld
   if a[1]?.isSome then sh "lst" l; sh "bld" d
   let n := (dsN w).bind AscSpec.dsA |>.bind NameSpec.keep |>.bind TypSpec.tyDs |>.bind BytSpec.byts
-  if l.isNone then IO.println "LST" else if d.isNone then IO.println "BLD" else if (dsN w).isNone then IO.println "DSN" else if n.isNone then IO.println "TYP" else sh "before" n; sh "after" (n.bind U8Spec.byte)
