@@ -596,7 +596,7 @@ def one_spec(t):
     text = subprocess.run([f"{H}/prove.sh", "--text", t], capture_output=True, text=True, check=True).stdout
     if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    named = t == "awk" or "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
+    named = "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):

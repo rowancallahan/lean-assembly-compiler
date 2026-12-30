@@ -1,3 +1,3 @@
 -- uses: AwkSpec Whole
--- lib: Text Args AllOpts Print Say Lit Class Files Pat First Read Whole
-/-! The program is not written yet: `fuzz.py --spec N SEED awk` runs `spec` from AwkSpec.lean against the real awks -/
+-- lib: Print Lit Class Pat First Read
+/-! No theorem about the program yet. `fuzz.py --spec N SEED awk` compares `spec` from AwkSpec.lean with the real awks, `fuzz.py OUT N SEED awk` the program -/

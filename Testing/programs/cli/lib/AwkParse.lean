@@ -27,7 +27,7 @@ def takes (f d : UInt64) : UInt64 := if f == 1 then (if d == 2 || d == 3 then 1 
 -- 1 + the operation at level lv, 0 for none
 def rowCode (lv c : UInt64) : UInt64 := if lv == 7 then (if c == 55 then 1 else if c == 56 then 2 else 0) else if lv == 8 then (if c == 57 then 3 else if c == 58 then 4 else if c == 59 then 5 else 0) else 0
 -- the last node of a list of values, and one more value before a list
-def lastOf (a i : UInt64) (t : Buf) : Tree := let r := node t i 21 0 0 0; let e := r.k; if r.ok != 1 then r else node r.t i 20 a e 1
+def lastValue (a i : UInt64) (t : Buf) : Tree := let r := node t i 21 0 0 0; let e := r.k; if r.ok != 1 then r else node r.t i 20 a e 1
 -- what comes behind a on level lv: 0 nothing, else the node for it
 def rowNode (lv c : UInt64) : UInt64 := if lv == 1 then (if c == 34 then 8 else 0) else if lv == 2 then (if c == 33 then 9 else 0) else if lv == 6 then (if beginsValue c == 1 then 12 else 0) else if rowCode lv c != 0 then 13 else 0
 def signNode (c : UInt64) : UInt64 := if c == 56 then 14 else if c == 55 then 15 else if c == 61 then 10 else 0
@@ -86,7 +86,7 @@ def valueAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
       if isPlace r.t u == 1 then node r.t (j + 3) 16 u 0 0 else { t := r.t, i := j + 3, k := u, ok := 1 }
     else if l == 12 then (if d != 50 || takes (bget w (i + 1)) (bget r.t (a + 3)) != 1 then noTree r.t else node r.t (j + 3) 17 (bget w (i + 1)) a 0) else
     if l != 13 && l != 0 && l != 5 && l != 10 && l != 11 then valueAt n 1 gt 0 lv a j w r.t else
-    if l == 13 && d != 54 then lastOf a j r.t else
+    if l == 13 && d != 54 then lastValue a j r.t else
     if l == 0 && d != 67 || l == 5 && compareCode gt d == 0 || l == 10 && d != 60 || l == 11 && (eq != 1 || assignCode d == 0) then r else
     -- the second one
     let r :=
@@ -140,21 +140,21 @@ def closed (r : Tree) (c : UInt64) (w : Buf) : Tree :=
   if r.ok != 1 then r else if bget w i == c then { t := r.t, i := i + 3, k := k, ok := 1 } else noTree r.t
 def parens (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i != 49 then noTree t else closed (valueAt n 0 1 1 0 0 (i + 3) w t) 50 w
 -- the three parts in the head of a `for`
-def first1 (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i == 53 then node t (i + 3) 33 0 0 0 else closed (simpleS n i w t) 53 w
-def test1 (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i == 53 then node t (i + 3) 1 1 0 0 else closed (valueAt n 0 1 1 0 0 i w t) 53 w
-def step1 (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i == 50 then node t (i + 3) 33 0 0 0 else closed (simpleS n i w t) 50 w
+def firstPart (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i == 53 then node t (i + 3) 33 0 0 0 else closed (simpleS n i w t) 53 w
+def testPart (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i == 53 then node t (i + 3) 1 1 0 0 else closed (valueAt n 0 1 1 0 0 i w t) 53 w
+def stepPart (n : Nat) (i : UInt64) (w t : Buf) : Tree := if bget w i == 50 then node t (i + 3) 33 0 0 0 else closed (simpleS n i w t) 50 w
 def overStop (i : UInt64) (w : Buf) : UInt64 := let j := skipNl i w; if bget w j == 53 then skipNl (j + 3) w else j
 -- the head of a `for`, from behind the ( on: its parts a; c; s in a node of their own
 def head1 (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
-  let r := first1 n i w t
+  let r := firstPart n i w t
   let a := r.k
   let i := r.i
   if r.ok != 1 then r else
-  let r := test1 n (skipNl i w) w r.t
+  let r := testPart n (skipNl i w) w r.t
   let c := r.k
   let i := r.i
   if r.ok != 1 then r else
-  let r := step1 n (skipNl i w) w r.t
+  let r := stepPart n (skipNl i w) w r.t
   let s := r.k
   let i := r.i
   if r.ok != 1 then r else node r.t i 0 a c s
@@ -219,7 +219,7 @@ def stmtsAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf �
     let i := r.i
     if r.ok != 1 then r else node r.t i 34 a b e
 -- the action of a rule; without one the line is printed
-def actAt (n : Nat) (g i : UInt64) (w t : Buf) : Tree :=
+def actionP (n : Nat) (g i : UInt64) (w t : Buf) : Tree :=
   if bget w i == 47 then stmtsAt n 0 g 0 i w t else
   if g != 1 then noTree t else
   let j : UInt64 := if bget w i == 0 then i + 1 else if stopAt i w != 0 && bget w (stopAt i w - 1) != 48 then stopAt i w else 0
@@ -240,7 +240,7 @@ def rulesOf : Nat → UInt64 → Buf → Buf → Buf → Rules
     if c == 16 || c == 53 then rulesOf n (i + 3) w t l else
     if 2000000 < bsize l then { t := t, l := l, ok := 3 } else
     if c == 17 || c == 18 || c == 47 then
-      let r := actAt n (if c == 47 then 1 else 0) (if c == 47 then i else i + 3) w t
+      let r := actionP n (if c == 47 then 1 else 0) (if c == 47 then i else i + 3) w t
       let k := r.k
       let i := r.i
       let o := r.ok
@@ -252,7 +252,7 @@ def rulesOf : Nat → UInt64 → Buf → Buf → Buf → Rules
     let o := r.ok
     if o != 1 then { t := r.t, l := l, ok := o } else
     if bget w i != 54 then
-      let r := actAt n 1 i w r.t
+      let r := actionP n 1 i w r.t
       let k := r.k
       let i := r.i
       let o := r.ok
@@ -263,7 +263,7 @@ def rulesOf : Nat → UInt64 → Buf → Buf → Buf → Rules
     let i := r.i
     let o := r.ok
     if o != 1 then { t := r.t, l := l, ok := o } else
-    let r := actAt n 1 i w r.t
+    let r := actionP n 1 i w r.t
     let k := r.k
     let i := r.i
     let o := r.ok

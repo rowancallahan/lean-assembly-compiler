@@ -33,11 +33,11 @@ def expo : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | n + 1, h, i, e, a => if i < e then expo n h (i + 1) e (let g : UInt64 := a * 10 + (bget h i - 48); if g < 1099511627776 then g else 1099511627776) else a
 def clip (g : UInt64) : UInt64 := if g < 9007199254740993 then g else 9007199254740993
 -- a: the number in the first q digits, z: 1 if one behind them is not 0; `.` is passed over
-structure Front where
+structure Whole10 where
   a : UInt64
   q : UInt64
   z : UInt64
-def front : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Front
+def front : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Whole10
   | 0, h, i, e, q, a, z => { a := a, q := q, z := z }
   | n + 1, h, i, e, q, a, z =>
     if i < e then
@@ -45,7 +45,7 @@ def front : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       if c == 46 then front n h (i + 1) e q a z else
       if q == 0 then front n h (i + 1) e 0 a (if c == 48 then z else 1) else front n h (i + 1) e (q - 1) (clip (a * 10 + (c - 48))) z
     else { a := a, q := q, z := z }
--- q zeros behind it
+-- q zerosN behind it
 def tens : Nat → UInt64 → UInt64 → UInt64
   | 0, q, a => a
   | n + 1, q, a => if q == 0 || a == 0 || 9007199254740992 < a then a else tens n (q - 1) (clip (a * 10))

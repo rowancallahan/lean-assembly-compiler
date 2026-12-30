@@ -23,7 +23,7 @@ def octAt (h : Buf) (i e : UInt64) : Oct :=
   let b : UInt64 := a * 8 + (bget h (i + 1) - 48)
   if !(i + 2 < e && isOct (bget h (i + 2)) == 1) then { k := b, to := i + 2 } else { k := b * 8 + (bget h (i + 2) - 48), to := i + 3 }
 -- the byte that \c stands for, 0 if none
-def slashed (c : UInt64) : UInt64 :=
+def slashByte (c : UInt64) : UInt64 :=
   if c == 110 then 10 else if c == 116 then 9 else if c == 114 then 13 else if c == 97 then 7 else if c == 98 then 8 else if c == 102 then 12 else if c == 118 then 11 else if c == 92 || c == 34 || c == 47 then c else 0
 -- the text from i on, up to the next quote (q is 1) or to e, goes to t; i is then behind it
 def unquote : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cut3
@@ -38,13 +38,13 @@ def unquote : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cut3
       let o := octAt h (i + 1) e
       if o.k != 0 && o.k < 256 then unquote n q o.to e (t + 1) (bset h t o.k) else
       if !(i + 1 < e) then { h := h, t := t, i := i, ok := 0 } else
-      let d := slashed (bget h (i + 1))
+      let d := slashByte (bget h (i + 1))
       if d == 0 then { h := h, t := t, i := i, ok := 0 } else unquote n q (i + 2) e (t + 1) (bset h t d)
     else unquote n q (i + 1) e (t + 1) (bset h t c)
 -- up to 8 bytes as one number
-def packed : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+def packName : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, h, i, e, a => a
-  | n + 1, h, i, e, a => if i < e then packed n h (i + 1) e (a * 256 + bget h i) else a
+  | n + 1, h, i, e, a => if i < e then packName n h (i + 1) e (a * 256 + bget h i) else a
 -- what a name is, from its first 8 bytes a and the next 8 b: 0 a name of the program's own, 1 one this awk does not have, 2 not yet, 16 .. a word of the language, 64 .. a function, 100 .. one of awk's own variables
 def shortWord (a : UInt64) : UInt64 :=
   if a == 284630141262 then 17 else  -- BEGIN
@@ -147,7 +147,7 @@ def longWord (a b : UInt64) : UInt64 :=
   0
 def nameCode (h : Buf) (i e : UInt64) : UInt64 :=
   if 16 < e - i then 0 else
-  if 8 < e - i then longWord (packed 8 h i (i + 8) 0) (packed 8 h (i + 8) e 0) else shortWord (packed 8 h i e 0)
+  if 8 < e - i then longWord (packName 8 h i (i + 8) 0) (packName 8 h (i + 8) e 0) else shortWord (packName 8 h i e 0)
 -- the names of the program's own are 12, 13, ..; w: two numbers for each, where it stands
 def nameAt : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, h, i, e, k, w => k
