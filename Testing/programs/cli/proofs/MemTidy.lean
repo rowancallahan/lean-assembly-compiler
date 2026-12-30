@@ -353,7 +353,7 @@ theorem tidyUp_eq {c s st} (S : State c s st) : Sim c (tidyUp s) (.ok ((), st)) 
     · rw [if_neg w3, w1]
   have live2 : ∀ {a b : UInt64} {T : Nat}, NewP (s.at 7).toNat P.toNat T a b → T ≤ y.t.toNat → Live s2 a b := by intro a b T o ht; unfold NewP at o; unfold Live; rw [a7, lo2, p2]; omega
   have low2 : ∀ k, k < r.t.toNat → y.h.getD k 0 = r.h.getD k 0 := fun k hk => by rw [y3 k (.inl hk), m2.cells (.inl (by omega)), k1.cells (.inl hk)]
-  refine Sim.ok rfl ⟨⟨by rw [hh, y2, K3.1, hs], by rw [vv]; exact vs, by rw [vv]; exact vf, L.named, by rw [a7]; exact low, by rw [a8]; exact mid, by rw [lo2, p2, a1, a8]; exact ⟨by omega, y5, by rcases w with w | w; exact .inl w.2; exact .inr w.2.1⟩, by rw [a10]; exact fl, fun i hi => ?_, ?_⟩,
+  refine Sim.ok rfl ⟨⟨by rw [hh, y2, K3.1, hs], by subst hs2; in_front (L.cached.keep z5 (by omega)), by rw [vv]; exact vf, L.named, by rw [a7]; exact low, by rw [a8]; exact mid, by rw [lo2, p2, a1, a8]; exact ⟨by omega, y5, by rcases w with w | w; exact .inl w.2; exact .inr w.2.1⟩, by rw [a10]; exact fl, fun i hi => ?_, ?_⟩,
     fun j x j0 hx => ?_, S.arrays, by rw [a2, a3, p2, lo2]; exact ⟨ct.1, by omega, .inr z3⟩, fun j x hx => ?_, ⟨wl, by rw [a11]; exact l1, ?_, ?_⟩, by rw [oo]; exact S.out, by rw [a6]; exact S.status, fun k hk => ?_⟩ rfl
   · rw [hh, low2 _ (by omega), z2.cells (.inl (by omega))]; exact L.consts i hi
   · have := z6 0 .none (by rw [List.getElem?_map, List.getElem?_range (by omega)]; rfl)

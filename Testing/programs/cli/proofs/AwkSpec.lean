@@ -203,6 +203,12 @@ def Left.set : Left → Val → M Unit
 def needed (p : Option Pat) : M Pat := match p with
   | some p => return p
   | none => stop .pattern
+/-- `sub` and `gsub`: in the place `x` the matches become `r` -/
+def replaceIn (all : Bool) (p : Option Pat) (r : Bytes) (x : Left) : M Val := do
+  let w := (← x.get).text; let p ← needed p
+  let (w', k) := replaceFrom p r w all (2 * w.length + 2) 0 false
+  if k ≠ 0 then x.set (.str w')
+  return .num k
 
 /-! ### Expressions
 `n` is larger than the depth of the tree -/
@@ -256,8 +262,10 @@ def eval : Nat → Expr → M Val
           | [] => do lift (splitBy (← textOf "FS") w)
         setArray a ((List.range l.length).map fun (k : Nat) => (intText (k + 1), .field (l[k]?.getD [])))
         return .num l.length
-      | "sub", p :: r :: x => replaceAt n false p r x
-      | "gsub", p :: r :: x => replaceAt n true p r x
+      | "sub", [p, r] => do replaceIn false (← patAt' n p) (← textAt n r) (.field 0)
+      | "sub", [p, r, x] => do replaceIn false (← patAt' n p) (← textAt n r) (← leftOf n x)
+      | "gsub", [p, r] => do replaceIn true (← patAt' n p) (← textAt n r) (.field 0)
+      | "gsub", [p, r, x] => do replaceIn true (← patAt' n p) (← textAt n r) (← leftOf n x)
       | "match", [s, p] => do
         let w ← textAt n s; let p ← needed (← patAt' n p)
         let (i, l) : Int × Int := match firstMatch p w 0 with | some (i, j) => (i + 1, j - i) | none => (0, -1)
@@ -296,15 +304,6 @@ def leftOf : Nat → Expr → M Left
     | .index a i => return .elem a (← keyOf n i)
     | .field e => return .field (← numOf n e)
     | _ => stop .program
-def replaceAt : Nat → Bool → Expr → Expr → List Expr → M Val
-  | 0, _, _, _, _ => stop .steps
-  | n + 1, all, p, r, x => do
-    let p ← patAt' n p; let r ← textAt n r
-    let x ← match x with | e :: _ => leftOf n e | [] => pure (.field 0)
-    let w := (← x.get).text; let p ← needed p
-    let (w', k) := replaceFrom p r w all (2 * w.length + 2) 0 false
-    if k ≠ 0 then x.set (.str w')
-    return .num k
 end
 
 /-! ### Statements -/

@@ -6,13 +6,13 @@ All proofs before this one are parts of it: words (WordLoop.lean), tree (RuleRea
 theorem reason_eq (x : List UInt8) (o : Bytes) :
     reason x 1 o = o ++ Reason.program.text ∧ reason x 2 o = o ++ txt " is not a whole number; this awk calculates with whole numbers only" ∧ reason x 3 o = o ++ txt " is too large; this awk calculates with whole numbers up to 2^53" ∧
     reason x 4 o = o ++ Reason.zero.text ∧ reason x 5 o = o ++ Reason.field.text ∧ reason x 7 o = o ++ Reason.pattern.text ∧ reason x 8 o = o ++ Reason.steps.text ∧
-    reason x 20 o = o ++ txt "this awk does not have patterns, arrays and printf yet" ∧ reason x 21 o = o ++ txt "there is no room left for texts" := by
+    reason x 20 o = o ++ txt "this awk does not have arrays and printf yet" ∧ reason x 21 o = o ++ txt "there is no room left for texts" := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [reason]; repeat rw [if_neg (by decide)]
      try rw [if_pos (by decide)]
      simp only [say_eq, List.append_assoc]; exact congrArg (o ++ ·) (by decide +kernel))
 /-- the two ways in which the program may say less than the specification -/
-def Unready (out : Bytes) : Prop := out = (Answer.mk 2 true (txt "awk: this awk does not have patterns, arrays and printf yet\n")).bytes ∨ out = (Answer.mk 2 true (txt "awk: there is no room left for texts\n")).bytes
+def Unready (out : Bytes) : Prop := out = (Answer.mk 2 true (txt "awk: this awk does not have arrays and printf yet\n")).bytes ∨ out = (Answer.mk 2 true (txt "awk: there is no room left for texts\n")).bytes
 def wrong (q : Reason) : Answer := .mk 2 true (txt "awk: " ++ q.text ++ [10])
 theorem why_plain (x : List UInt8) (e a b : UInt64) (h : Buf) (t : Bytes) (h2 : e ≠ 2) (h3 : e ≠ 3) (r : ∀ o, reason x e o = o ++ t) : why x e a b h = (Answer.mk 2 true (txt "awk: " ++ t ++ [10])).bytes := by
   rw [why]
@@ -61,8 +61,13 @@ theorem first_state {h v nm : Buf} {t : UInt64} {own : List Bytes} {vs : List (B
   have A : ∀ j, s.at j = if j = 0 ∨ j = 7 then t else if j = 1 ∨ j = 8 then t + (2000000 - t) / 2 else if j = 9 then t + (t + (2000000 - t) / 2 - t) / 2 else if j = 10 then bsize v else if j = 11 then 4 else v.getD j 0 := by
     intro j; subst hs'
     show (stateV v r t 2000000).getD j 0 = _
+    have z1 : ∀ (b : Buf), (bpush b 0).getD j 0 = b.getD j 0 := by
+      intro b; rw [bpush_eq, getD_append]; split
+      · rfl
+      · rename_i q; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.not_lt.1 q)]
+        cases j - b.length <;> rfl
     rw [stateV]
-    rw [zerosN_eq _ _ _ (by omega), getD_append]
+    rw [z1, zerosN_eq _ _ _ (by omega), getD_append]
     simp only [bset_len]
     have l0 : ∀ (b : Buf) (i x : UInt64), (bset b i x).length = b.length := bset_len
     by_cases jl : j < v.length
@@ -88,9 +93,11 @@ theorem first_state {h v nm : Buf} {t : UInt64} {own : List Bytes} {vs : List (B
   have hh : s.h = h := by subst hs'; rfl
   have lo : s.lo = t.toNat := by unfold Mem.lo; rw [a1, a8, if_pos rfl, a7]
   have pp : s.p = t.toNat := by unfold Mem.p; rw [a0]
-  have vl : s.v.length = 12 + 3 * (12 + own.length) + r.toNat := by
-    subst hs'; show (stateV v r t 2000000).length = _; rw [stateV]; rw [zerosN_eq _ _ _ (by omega)]; simp only [List.length_append, bset_len, List.length_replicate, cl]
-  refine ⟨⟨by rw [hh]; exact hs, by rw [vl, n12], by rw [vl]; omega, ⟨⟨own, rfl⟩, V.names.2.2⟩, by rw [a7]; simp only [List.length_take]; omega, by rw [a8, cc]; simp only [List.length_take]; omega, by rw [lo, pp, a1, a8, cc]; exact ⟨Nat.le_refl _, by omega, .inl rfl⟩, ?_, fun i hi => ?_, .inl (low 12 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))⟩,
+  have cv : Cached (12 + 3 * (12 + own.length) + r.toNat) s.v ∧ s.v.length = 12 + 3 * (12 + own.length) + r.toNat + 1 := by
+    subst hs'; show Cached _ (stateV v r t 2000000) ∧ (stateV v r t 2000000).length = _; rw [stateV]; rw [zerosN_eq _ _ _ (by omega), bpush_eq]
+    exact ⟨⟨_, [], rfl, by simp only [List.length_append, bset_len, List.length_replicate, cl], .nil⟩, by simp only [List.length_append, bset_len, List.length_replicate, cl]; rfl⟩
+  obtain ⟨cv, vl⟩ := cv
+  refine ⟨⟨by rw [hh]; exact hs, by rw [n12]; exact cv, by rw [vl]; omega, ⟨⟨own, rfl⟩, V.names.2.2⟩, by rw [a7]; simp only [List.length_take]; omega, by rw [a8, cc]; simp only [List.length_take]; omega, by rw [lo, pp, a1, a8, cc]; exact ⟨Nat.le_refl _, by omega, .inl rfl⟩, ?_, fun i hi => ?_, .inl (low 12 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))⟩,
     fun j x j0 hx => ?_, rfl, ?_, fun i x hx => by simp at hx, ⟨[], ⟨by rw [A]; rfl, rfl⟩, ?_, ?_⟩, by subst hs'; rfl, ?_, fun k hk => ?_⟩
   · rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos rfl, szv, n12]
   · simp only [List.length_take] at hi; rw [hh]; simp only [List.getD_eq_getElem?_getD]; rw [List.getElem?_take, if_pos (by omega)]
@@ -157,7 +164,8 @@ theorem words_take {names h w ws} {t : Nat} (W : Words names h w ws) (B : Below 
   refine ⟨W.1, fun j hj => ?_⟩
   have p := W.2 j hj
   cases hw : ws[j] <;> rw [hw] at p
-  case str => exact ⟨p.1, str_take p.2 (B j p.1)⟩
+  case str => exact ⟨p.1, str_take p.2 (B j (.inl p.1))⟩
+  case ere => exact ⟨p.1, str_take p.2.1 (B j (.inr p.1)), p.2.2⟩
   all_goals exact p
 /-- the first seven bytes of the heap -/
 theorem ownH_eq : ∃ H : Buf, ownH (zerosN 1099511627776 2000000 bnew) = H ∧ H.length = 2000000 ∧ ∀ j, j < 7 → H.getD j 0 = [(32 : UInt64), 10, 28, 37, 46, 54, 103].getD j 0 := by
@@ -210,9 +218,9 @@ theorem start1_eq {x : List UInt8} {e p : UInt64} {o : Buf} {a : Bytes} {names f
   obtain ⟨m1, m2⟩ := loadAt_eq a 1099511627776 p i 7 H g1 (by omega) (by rw [h1]; decide) (by rw [h1]; simp only [UInt64.reduceToNat]; omega) j (by rw [j7]; rfl)
   generalize loadAt 1099511627776 x p i 7 H = H1 at m1 m2 ⊢
   have hl1 : H1.length = 2000000 := m2.1.trans h1
-  have W := words3_eq maxSteps 7 j j H1 [] [] a [] [] m1 (Nat.le_refl _) ⟨⟨rfl, fun j hj => absurd hj (by simp)⟩, fun j q => absurd q (by simp), ⟨rfl, fun j hj => absurd hj (by simp), by decide⟩, by rw [hl1]; exact ⟨by omega, by decide⟩⟩ (by simp) (by simp)
-  have W : Worded H1 j [] [] (wordsOf maxSteps none a) (words3 1099511627776 7 j j H1 bnew bnew) := W
-  generalize words3 1099511627776 7 j j H1 bnew bnew = r at W ⊢
+  have W := words3_eq maxSteps 7 j j H1 [] [] (bpush bnew 0) a [] [] m1 (Nat.le_refl _) ⟨[], [], rfl, rfl, .nil⟩ (by decide) ⟨⟨rfl, fun j hj => absurd hj (by simp)⟩, fun j q => absurd q (by simp), ⟨rfl, fun j hj => absurd hj (by simp), by decide⟩, by rw [hl1]; exact ⟨by omega, by decide⟩, hl1⟩ (by simp) (by simp)
+  have W : Worded H1 j [] [] (wordsOf maxSteps none a) (words3 1099511627776 7 j j H1 bnew bnew (bpush bnew 0)) := W
+  generalize words3 1099511627776 7 j j H1 bnew bnew (bpush bnew 0) = r at W ⊢
   by_cases k1 : r.ok = 1
   rotate_left
   · rw [if_pos (by simpa using k1)]
@@ -285,7 +293,7 @@ theorem start1_eq {x : List UInt8} {e p : UInt64} {o : Buf} {a : Bytes} {names f
       have : (i + 1).toNat ≠ e.toNat := fun z => this (UInt64.toNat_inj.1 z)
       omega
     rw [if_pos ne, if_neg n0]; exact .inl ⟨rfl, g3, fun b hb => h0 b (by simp [hb])⟩
-/-- **`awk` prints exactly what `spec` says, and its last two bytes are: 1 if the text is a reason, and the exit status.** For all arguments (without a 0 byte, at most 255) and all files. Or it says that it does not have something yet (patterns, arrays, printf), or that there is no room left: `Unready` -/
+/-- **`awk` prints exactly what `spec` says, and its last two bytes are: 1 if the text is a reason, and the exit status.** For all arguments (without a 0 byte, at most 255) and all files. Or it says that it does not have something yet (arrays, printf), or that there is no room left: `Unready` -/
 theorem awk_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (block args fs []) = (spec args fs).bytes ∨ Unready (m (block args fs [])) := by
   have ha := all_eq (f := 0) (w := 0x40000000000040) (F := []) (W := [70, 118]) h (masked _ _ (by decide)) (masked _ _ (by decide))
   obtain ⟨hw, hfiles, _⟩ := block_at h

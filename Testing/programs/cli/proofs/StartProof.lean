@@ -20,10 +20,10 @@ theorem IsE.other {names names' : List Bytes} {h h' T : Buf} (hs : ∀ a b w, St
   | .pos a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p, IsE.other hs hn a _ q⟩
   | .paren a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p, IsE.other hs hn a _ q⟩
   | .call _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, ar, s⟩ := p; exact ⟨i, j, m, p, q, r, ar, IsL.other hs hn l _ s⟩
-  | .ere _, _, p => by rw [IsE] at p; exact p.elim
+  | .ere _, _, p => by rw [IsE] at p ⊢; obtain ⟨a, b, d, s, p, q, r⟩ := p; exact ⟨a, b, d, s, p, hs _ _ _ q, r⟩
   | .index _ _, _, p => by rw [IsE] at p; exact p.elim
   | .isIn _ _, _, p => by rw [IsE] at p; exact p.elim
-  | .fits _ _ _, _, p => by rw [IsE] at p; exact p.elim
+  | .fits _ a b, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, p, q, r⟩ := p; exact ⟨i, j, p, IsE.other hs hn a _ q, IsE.other hs hn b _ r⟩
 theorem IsL.other {names names' : List Bytes} {h h' T : Buf} (hs : ∀ a b w, Str h a b w → Str h' a b w) (hn : ∀ (i : Nat) x, names[i]? = some x → names'[i]? = some x) : ∀ (l : List Expr) (k : UInt64), IsL names h T l k → IsL names' h' T l k
   | [], _, p => by rw [IsL] at p ⊢; exact p
   | e :: l, _, p => by rw [IsL] at p ⊢; obtain ⟨a, b, d, p, q, r, s⟩ := p; exact ⟨a, b, d, p, q, IsE.other hs hn e _ r, IsL.other hs hn l _ s⟩

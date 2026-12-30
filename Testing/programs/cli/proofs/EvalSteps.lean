@@ -1,4 +1,4 @@
--- uses: MemPrint
+-- uses: MemSub
 /-! ### `evalR`, one kind of node after the other -/
 section
 variable (n : Nat) (k : UInt64) (t : Buf) (s : Mem)
@@ -112,4 +112,21 @@ theorem ev_quot (h : bget t k = 17) (x : X = 5) (i : bget t I = 13) (i3 : bget t
   rw [evalR]; dsimp only; rw [h, x, i, i3]; rfl
 theorem ev_int (h : bget t k = 17) (x : X = 5) (i : (bget t I == 13 && bget t (I + 3) == 3) = false) : evalR (n + 1) 0 k t s = let r := evalR n 0 I t s; if r.e != 0 then r else asNum r.s 1 r.k r.a r.b := by
   rw [evalR]; dsimp only; rw [h, x, i]; rfl
+theorem ev_ere (h : bget t k = 18) : evalR (n + 1) 0 k t s = fitsR s 0 (bget s.v 4) (bget s.v 5) X Y := by node h
+theorem ev_pat (h : bget t k = 18) : evalR (n + 1) 6 k t s = ok3 s 3 X Y := by node h
+theorem ev_patText (h : bget t k ≠ 18) : evalR (n + 1) 6 k t s = evalR n 2 k t s := by
+  rw [evalR]; dsimp only
+  show (if (bget t k != 18) = true then evalR n 2 k t s else _) = _
+  rw [if_pos (by simpa using h)]
+theorem ev_fits (h : bget t k = 19) : evalR (n + 1) 0 k t s = let r := evalR n 2 X t s; if r.e != 0 then r else let u := evalR n 6 Y t r.s; if u.e != 0 then u else fitsR u.s Z r.a r.b u.a u.b := by node h
+theorem ev_match (h : bget t k = 17) (x : X = 6) : evalR (n + 1) 0 k t s =
+    let r := evalR n 2 I t s; if r.e != 0 then r else let u := evalR n 6 (bget t (bget t (Y + 2) + 1)) t r.s; if u.e != 0 then u else matchR u.s r.a r.b u.a u.b := by
+  rw [evalR]; dsimp only; rw [h, x]; rfl
+theorem ev_put2 (x : UInt64) (hx : x = 7 ∨ x = 8) (h : bget t k = 17) (x' : X = x) (j : bget t (bget t (bget t (Y + 2) + 2)) = 21) : evalR (n + 1) 0 k t s =
+    let r := evalR n 6 I t s; if r.e != 0 then r else let u := evalR n 2 (bget t (bget t (Y + 2) + 1)) t r.s; if u.e != 0 then u else subR u.s (x - 7) r.a r.b u.a u.b 3 0 := by
+  rw [evalR]; dsimp only; rw [h, x', j]; rcases hx with rfl | rfl <;> rfl
+theorem ev_put3 (x : UInt64) (hx : x = 7 ∨ x = 8) (h : bget t k = 17) (x' : X = x) (j : bget t (bget t (bget t (Y + 2) + 2)) ≠ 21) : evalR (n + 1) 0 k t s =
+    let r := evalR n 6 I t s; if r.e != 0 then r else let u := evalR n 2 (bget t (bget t (Y + 2) + 1)) t r.s; if u.e != 0 then u else
+    let w := evalR n 4 (bget t (bget t (bget t (Y + 2) + 2) + 1)) t u.s; if w.e != 0 then w else subR w.s (x - 7) r.a r.b u.a u.b w.k w.a := by
+  rw [evalR]; dsimp only; rw [h, x', show (bget t (bget t (bget t (Y + 2) + 2)) == 21) = false by simpa using j]; rcases hx with rfl | rfl <;> rfl
 end

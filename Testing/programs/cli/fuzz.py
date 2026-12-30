@@ -447,10 +447,10 @@ AWK_USES = ["{print FNR, NR, $1}", "FNR == 1", "{print $1}", "{print $NF}", "{pr
     "{l = length($0); if (l > m) m = l} END {print m + 0}", "{t = $1; $1 = $2; $2 = t} 1", "BEGIN {for (i = 1; i <= 3; i++) for (j = 1; j <= 3; j++) printf \"%d%s\", i * j, j < 3 ? \" \" : \"\\n\"}", "{w += NF; c += length($0) + 1} END {print NR, w + 0, c + 0}", "# the last line\n{ last = $0 }\nEND {\n  print last\n}", "BEGIN {printf \"a\\tb\\n\"}", "tolower($0) ~ /error/", "$NF == \"after\" || $1 == \"def\" {next} {print}",
     "/x/ {exit 1} {print} END {print \"done\"}", "{a[$1] = a[$1] \" \" $2} END {for (k in a) print k \":\" a[k]}", "{delete a; n = split($0, a); print n, a[1], a[n]}", "{$3 = \"\"; print NF, $0}", "BEGIN {x[\"a\", 1]; for (k in x) {split(k, p, SUBSEP); print p[1] p[2]}}", "{s = \"\"; for (i = length($0); i > 0; i--) s = s substr($0, i, 1); print s}"]
 AWK_CORNERS = open(H + "/awk_corners.txt").read().rstrip("\n").split("\n===\n")  # one or more questions each about a corner of the language
-LATER = dict.fromkeys(["pattern", "sub gsub", "split", "match", "array", "printf", "FS", "?"], 0)  # the runs that end with "not there yet", by what they use; one run may count for more than one
+LATER = dict.fromkeys(["split", "array", "printf", "?"], 0)  # the runs that end with "not there yet", by what they use; one run may count for more than one
 def awk_later(a):
-    p = re.sub(r'"(\\.|[^"\\])*"', '""', " ".join(a)); f = {"sub gsub": r"\bg?sub\b", "split": r"\bsplit\b", "match": r"\bmatch\b", "array": r"\w\[|\bin\b|\bdelete\b", "printf": r"\bs?printf\b", "pattern": r"~|(^|[(,{};&|!\n])\s*/(?! )"}
-    return [k for k in f if re.search(f[k], p)] + ["FS"] * bool(re.search(r'FS = "[^"\\][^"]', " ".join(a))) or ["?"]
+    p = re.sub(r'"(\\.|[^"\\])*"', '""', " ".join(a)); f = {"split": r"\bsplit\b", "array": r"\w\[|\bin\b|\bdelete\b", "printf": r"\bs?printf\b"}
+    return [k for k in f if re.search(f[k], p)] or ["?"]
 def awk_program():
     pick = R.choice; many = lambda f, a, b: [f() for _ in range(R.randint(a, b))]
     re_ = lambda: "/" + pick(["a", "b+", "^a", "b$", "[ab]", "[^ab]+", "a|b", "(a|b)*c", ".", "^$", "a.b", "[0-9]+", "a*", "\\.", "^[a-c]", "x?", "ab{2}", "\\/", "[a-z]+[0-9]*", " +", "[\\/.]", "\\t", "[^\\]a]", "[\\-+]", "[a\\^]", "[[:digit:]]+", "[^[:space:]]", "[a-c0-9]+$", "(b|^)a", "a{1,2}", "\\(?a\\)?", "[\\n]", "(ab)+|c"]) + "/"
@@ -559,8 +559,8 @@ def _():
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
         p = awk_program()
-        if R.random() < .6:  # without patterns, arrays and printf, while the program does not have them
-            while re.search(r"[/~\[]|\b(printf|sprintf|sub|gsub|match|split|delete|in)\b", re.sub(r" / [1-4]\)|\\\\/", "", p)): p = awk_program()
+        if R.random() < .6:  # without arrays and printf, while the program does not have them
+            while re.search(r"\b[ab]\[|\b(printf|sprintf|split|delete|in)\b", p): p = awk_program()
         a = R.choice([[], [], [], ["-F:"], ["-F", "b"], ["-F", "\\t"], ["-v", "s=10"], ["-v", "t=a\\tb", "-vn=3"], ["-v", "n=" + w(), "-F", ":"], ["-v", "s=" + w(), "-v", "t=0.0"], ["-v", R.choice(["=x", "3a=1", "s-=1", "s"])]])
         if R.random() < .15: AWK["BROKEN"] = True; k = R.randrange(1, len(p)); o = p; p = R.choice([p[:k] + p[k + 1:], p[:k] + R.choice("(){};,\"/$+-=!~ \n[]<>&?:in") + p[k:], p[:k], p[:k] + p[k + R.randint(1, 6):]]); p = p if p.count("|") == o.count("|") else o  # a pipe would start a program
     return a + ([] if p[0] != "-" else ["--"]) + [p], [f() for _ in range(R.choice([0, 0, 1, 2, 2]))], f()

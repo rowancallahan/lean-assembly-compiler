@@ -102,7 +102,7 @@ theorem State.flag {s st k} {i : UInt64} (S : State c s st) (hk : k < rs.length)
   have p2 : s2.p = s.p := by unfold Mem.p; rw [low 0 (by omega)]
   have g : Grow s s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨low 1 (by omega), low 7 (by omega), low 8 (by omega)⟩, by rw [p2]; exact Nat.le_refl _⟩
   have n12 : 12 ≤ c.names.length := (L.name (i := 0) (x := txt "NF") (by rw [L.names12 (by decide)]; decide)).2.1
-  refine ⟨⟨by rw [hh]; exact L.hsize, by subst hs2; rw [← L.vsize]; exact bset_len _ _ _, by subst hs2; rw [setCell, bset_len]; exact L.few, L.named, by rw [low 7 (by omega)]; exact L.low, by rw [low 8 (by omega)]; exact L.mid, by rw [g.lo, p2, low 1 (by omega), low 8 (by omega)]; exact L.half,
+  refine ⟨⟨by rw [hh]; exact L.hsize, by subst hs2; in_front L.cached, by subst hs2; rw [setCell, bset_len]; exact L.few, L.named, by rw [low 7 (by omega)]; exact L.low, by rw [low 8 (by omega)]; exact L.mid, by rw [g.lo, p2, low 1 (by omega), low 8 (by omega)]; exact L.half,
     by rw [low 10 (by omega)]; exact L.flags, by rw [hh]; exact L.consts, by rw [low 12 (by omega)]; exact L.zero⟩,
     fun j z j0 hz => ?_, S.arrays, by rw [low 2 (by omega), low 3 (by omega), p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, by subst hs2; exact S.out, by rw [low 6 (by omega)]; exact S.status, fun j hj => ?_⟩
   · have := (L.name hz).1

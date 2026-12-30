@@ -205,20 +205,52 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
       refine Sim.step (E.num _ _ _ _ S he) fun m st1 _ _ S1 ⟨_, _, hm⟩ => ?_
       exact Sim.ok rfl (S1.exit hm) rfl
 end
+theorem not_ere {names h T e k} (he : IsE names h T e k) (q : ∀ p, e ≠ .ere p) : bget T k ≠ 18 := by
+  intro z
+  have no : ∀ c : UInt64, c ≠ 18 → bget T k ≠ c := fun c h e => h (e.symm.trans z)
+  cases e <;> rw [IsE] at he
+  case ere p => exact q p rfl
+  case index => exact he
+  case isIn => exact he
+  all_goals first
+    | (obtain ⟨_, _, _, nd, _⟩ := he; exact absurd (nd.2.1.symm.trans z) (by decide))
+    | (obtain ⟨_, _, nd, _⟩ := he; exact absurd (nd.2.1.symm.trans z) (by decide))
+theorem pat_step {c : Ctx} {n : Nat} (E : Evals c n) (e k s st) (S : State c s st) (h : IsE c.names c.c c.t e k) :
+    Sim c (evalR (n + 1) 6 k c.t s) (patAt' (n + 1) e st) (fun s' _ a b o => ∃ w, o = awkPattern w ∧ Grow s s' ∧ Str s'.h a b w ∧ Live s' a b) := by
+  by_cases q : ∃ p, e = .ere p
+  · obtain ⟨p, rfl⟩ := q
+    rw [IsE] at h; obtain ⟨a, b, d, w, nd, hw, hp⟩ := h
+    rw [ev_pat _ _ _ _ nd.2.1, nd.2.2.1, nd.2.2.2.1]
+    exact Sim.ok (by rw [patAt']; rfl) S ⟨w, hp.symm, Grow.refl _, S.laid.str hw⟩
+  · have q : ∀ p, e ≠ .ere p := fun p h => q ⟨p, h⟩
+    rw [ev_patText _ _ _ _ (not_ere h q)]
+    have : patAt' (n + 1) e st = (textAt n e st).bind fun (w, st) => .ok (awkPattern w, st) := by
+      cases e <;> first | exact absurd rfl (q _) | (rw [patAt'] <;> first | rfl | (intro _ h; cases h))
+    rw [this]
+    have p := E.text _ _ _ _ S h
+    cases hc : textAt n e st with
+    | error => rw [hc] at p; exact p
+    | ok r =>
+      rw [hc] at p
+      rcases p with p | p | ⟨p1, p2, g, _, t, l⟩
+      · exact .inl p
+      · exact .inr (.inl p)
+      · exact .inr (.inr ⟨p1, p2, r.1, rfl, g, t, l⟩)
 /-- **the interpreter**: as many steps as one likes -/
 theorem evals (c : Ctx) (n : Nat) : Evals c n := by
   induction n with
   | zero =>
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro e k s st S h
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro e k s st S h
     · exact Sim.wrong (q := .steps) (by rw [eval]; rfl) rfl
     · exact Sim.wrong (q := .steps) (by rw [numOf]; rfl) rfl
     · exact Sim.wrong (q := .steps) (by rw [textAt]; rfl) rfl
     · exact Sim.wrong (q := .steps) (by rw [evalAll]; rfl) rfl
     · exact Sim.wrong (q := .steps) (by rw [leftOf]; rfl) rfl
+    · exact Sim.wrong (q := .steps) (by rw [patAt']; rfl) rfl
     · exact Sim.wrong (q := .steps) (by rw [exec]; rfl) rfl
     · exact Sim.wrong (q := .steps) (by rw [exec]; rfl) rfl
   | succ n E =>
-    refine ⟨fun e k s st S h => ?_, num_step E, text_step E, list_step' E, left_step E, stmt_step E, block_step E⟩
+    refine ⟨fun e k s st S h => ?_, num_step E, text_step E, list_step' E, left_step E, pat_step E, stmt_step E, block_step E⟩
     by_cases q : ∃ f l, e = .call f l
     · obtain ⟨f, l, rfl⟩ := q; exact call_step E f l k s st S h
     · exact val_step E e k s st S h fun f l z => q ⟨f, l, z⟩
