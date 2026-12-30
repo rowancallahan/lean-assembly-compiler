@@ -45,4 +45,5 @@ At the end of every run the heap is walked: each block is in exactly one free li
 * `lost.py OLD NEW` where most of the machine code is the same; `lostval.py OLD NEW [EVERY]` where it all differs: it runs both codes and compares values, each pair of codes once. `SETS=forms`: the new forms in place of the complete sets.
 ## Why a broken check goes unnoticed
 `sample.py` (draws trials), `hunt.py` (programs around one check), `together.py` (breaks two checks at once), `hand.py` (hand-written programs), `witness.py` (a pack against all unnoticed trials). Results: `sixty.tsv`, `Testing/notes/ATTACKS.md`.
+`wit_list.tsv`, `wit_front.tsv`: what `witness.py` found per trial (the second one is still growing: 692 trials).
 `limitwhy.py`, `limitlist.py`: which table of the compiler ends each of `limits.py`' programs (`Testing/notes/COMPILER_LIMITS.md`).

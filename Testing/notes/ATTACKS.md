@@ -162,6 +162,17 @@ Wrong values: 0. Wrong accepts: 0. Lists lost: 0.
 | the complete sets against 17853291 | 5,672,438 | 176,779 by both | 0 |
 
 For every program that 17853291 accepts too, the machine code is the same, byte for byte. Nothing is lost; about 3,300 programs are new, all right in Lean. Frees: 107,004 accepted programs, none without them. Big texts: 134 compile, 395 refused, 0 with a full list, 7 out of work memory, 48 without an answer in 60 s.
+**The 48 big texts without an answer in 60 s** are a limit, too: one gets neither a program nor a refusal. All of them are ONE construct nested or chained thousands of times, from 128 KB on; none could compile, each is far over a limit of `COMPILER_LIMITS.md`. Many defs, structures, enums, long names or long lists of `let`s are not among them. The smallest text of each form without an answer:
+
+| from | forms |
+|---|---|
+| 128 KB | brackets, `~~~( )` |
+| 256 KB | `a - ( )`, `f (f ( ))`, a chain of `\|>` |
+| 512 KB | `if`, `¬ ( )`, `∧ ( )`, `\|\| ( )`, `put`, `bpush` and `let` nested; `match` nested on an `Option` or a structure |
+| 1 MB | `match` in an arm, on an enum or a pair; patterns in one arm; parameters of a loop; constructors of one enum; nested tuples; loops with `match` |
+
+With more time 11 of 12 tried ended with a refusal, after 1 to 35 minutes (3ead5591). The time grows with the square of the depth; the cause is in the rewriting stages in front of the parser, which has the limit.
+
 Of `small.py build 3` 1,634 programs are right in Lean and refused by ownership: the left end of `++` in a `let` or an argument is written on, and it is needed again (`let r := y ++ y; r`). `[] ++ y ++ y` works.
 
 ## Every feature with every other one (17853291, 5ebcbfc28)

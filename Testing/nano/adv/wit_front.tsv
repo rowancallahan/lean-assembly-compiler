@@ -1,0 +1,24 @@
+16	19	s1	if p < len x then	true	none	0 differ, all right in Lean
+73	36	s3	if a == 1852141679 then	false	wrong	'def g (a b : UInt64) : UInt64 := let open := a\n  let c := open + 1\n  c - b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+124	42	s3	if d == 11 then	true	none	0 differ, all right in Lean
+285	84	s4	if c < 48 then	false	none	0 differ, all right in Lean
+286	84	s4	if c == 39 then	true	none	0 differ, all right in Lean
+287	84	s4	if c == 39 then	false	none	0 differ, all right in Lean
+290	86	s4	if s0 c == 1 then	true	none	0 differ, all right in Lean
+351	120	s5	if k == 84 then	false	none	0 differ, all right in Lean
+397	150	s28	if i < e then	false	none	2 differ, all right in Lean
+399	151	s28	if 1844674407370955161 < a then	false	none	0 differ, all right in Lean
+401	152	s28	if a == 1844674407370955161 then	false	none	2 differ, all right in Lean
+403	152	s28	if 53 < rd x i then	false	none	2 differ, all right in Lean
+405	157	s33	if c < 48 then	false	none	0 differ, all right in Lean
+409	157	s33	if c < 65 then	false	none	0 differ, all right in Lean
+414	158	s33	if c < 103 then	true	none	0 differ, all right in Lean
+417	161	s37	if b == 16 then	false	none	0 differ, all right in Lean
+420	161	s37	if b == 2 then	true	none	0 differ, all right in Lean
+423	164	s38	if b == 10 then	false	none	0 differ, all right in Lean
+425	167	s39	if s37 b < a then	false	none	0 differ, all right in Lean
+427	167	s39	if a == s37 b then	false	none	0 differ, all right in Lean
+429	167	s39	if s38 b < d then	false	none	0 differ, all right in Lean
+442	185	s36	if s33 (rd x p) < 10 then	true	none	0 differ, all right in Lean
+462	205	s11	if i < len x then	true	none	0 differ, all right in Lean
+474	213	s12	if i < len x then	true	none	0 differ, all right in Lean
