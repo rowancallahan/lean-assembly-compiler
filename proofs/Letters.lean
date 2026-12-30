@@ -286,21 +286,25 @@ theorem Row.more {m : Mem} {a : Nat} {l : List Space} {s : Space} (h : Row m a l
     subst this; rw [List.getElem_append_right (Nat.le_refl _)]; simp only [Nat.sub_self, List.getElem_cons_zero]; exact ⟨h1, h2⟩
 /-- the whole table -/
 def Full (k : Rights) (m : Mem) : Prop := (Rows k m) ∧ (n8 m NEW = k.read.length) ∧ (n8 m (NEW + 8) = k.write.length)
+/-- outside of the table all is as in `s` -/
+def Around (s : State) (m : Mem) : Prop := ∀ (i : Nat), (i < NEW ∨ NEW + 272 ≤ i) → m i = s.mem i
+theorem pk_around {x o : List UInt8} {s : State} {a v : UInt64} (h : After o s (fun t => Around s t.mem)) (r : (NEW ≤ a.toNat % 4294967296) ∧ (a.toNat % 4294967296 + 8 ≤ NEW + 272)) : After (pk x a v o) s (fun t => Around s t.mem) :=
+  pk_st (Q := Around s) (R := Around s) h fun _ _ q e _ => fun i hi => (e i (by omega)).trans (q i hi)
 /-- what `rights` in sys.lean does, for what the spec says -/
 def Reads (x : List UInt8) (s : State) (r out : List UInt8) : Option (Rights × List (List UInt8)) → Prop
   | none => ∃ (o : List UInt8), out = bad x 3 o
-  | some (k, ws) => ∃ (o : List UInt8) (p : UInt64), (out = name x p o) ∧ (Here x p (joined ws ++ 0 :: r)) ∧ (∀ w ∈ ws, Plain w) ∧ (k.read.length ≤ 8) ∧ (k.write.length ≤ 8) ∧ (After o s (fun t => Full k t.mem))
+  | some (k, ws) => ∃ (o : List UInt8) (p : UInt64), (out = name x p o) ∧ (Here x p (joined ws ++ 0 :: r)) ∧ (∀ w ∈ ws, Plain w) ∧ (k.read.length ≤ 8) ∧ (k.write.length ≤ 8) ∧ (After o s (fun t => Full k t.mem)) ∧ (After o s (fun t => Around s t.mem))
 theorem rights_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} {r : List UInt8} (n : Nat) : ∀ (ws : List (List UInt8)) (k : Rights) (p : UInt64) (o : List UInt8), Here x p (joined ws ++ 0 :: r) → (∀ w ∈ ws, Plain w) → k.read.length ≤ 8 → k.write.length ≤ 8 → n + k.read.length + k.write.length = 17 →
-    After o s (fun t => Rows k t.mem) → Reads x s r (rights n x p (UInt64.ofNat k.read.length) (UInt64.ofNat k.write.length) o) (Sandbox.rights (lay x) ws k) := by
+    After o s (fun t => Rows k t.mem) → After o s (fun t => Around s t.mem) → Reads x s r (rights n x p (UInt64.ofNat k.read.length) (UInt64.ofNat k.write.length) o) (Sandbox.rights (lay x) ws k) := by
   induction n with
-  | zero => intro ws k p o _ _ _ _ _ _; omega
+  | zero => intro ws k p o _ _ _ _ _ _ _; omega
   | succ n ih =>
-    intro ws k p o h hw kr kw f ao
+    intro ws k p o h hw kr kw f ao ar
     have num : ∀ (j : Nat), j ≤ 8 → (UInt64.ofNat j).toNat = j := fun j hj => by rw [UInt64.toNat_ofNat']; omega
     -- the end of the rights
     have fin : ¬ ((rd x p != 0 && rd x (p + 1) == 58) = true) → Reads x s r (rights (n + 1) x p (UInt64.ofNat k.read.length) (UInt64.ofNat k.write.length) o) (some (k, ws)) := fun c => by
       unfold rights; dsimp only; rw [if_neg c]
-      refine ⟨_, p, rfl, h, hw, kr, kw, pk_st (Q := fun m => (Rows k m) ∧ (n8 m NEW = k.read.length)) (R := Full k) (pk_st (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m NEW = k.read.length)) ao fun m m' q e v => ?_) fun m m' q e v => ?_⟩
+      refine ⟨_, p, rfl, h, hw, kr, kw, pk_st (Q := fun m => (Rows k m) ∧ (n8 m NEW = k.read.length)) (R := Full k) (pk_st (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m NEW = k.read.length)) ao fun m m' q e v => ?_) fun m m' q e v => ?_, pk_around (pk_around ar (by simp only [nEW]; decide)) (by simp only [nEW]; decide)⟩
       · rw [show (nEW x).toNat % 4294967296 = NEW from rfl] at e v; rw [num _ kr] at v
         exact ⟨⟨q.1.other e (by omega), q.2.other e (by omega)⟩, v⟩
       · rw [show (nEW x + 8).toNat % 4294967296 = NEW + 8 from rfl] at e v; rw [num _ kw] at v
@@ -354,7 +358,7 @@ theorem rights_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} 
                     simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kr, UInt64.reduceToNat]; unfold NEW; omega
                   have a8 : (nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length + 8).toNat % 4294967296 = NEW + 16 + 16 * k.read.length + 8 := by
                     simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kr, UInt64.reduceToNat]; unfold NEW; omega
-                  have := ih ws ⟨k.read ++ [sp], k.write⟩ _ _ h3 hw' (by simp; omega) kw (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) (R := Rows ⟨k.read ++ [sp], k.write⟩) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_)
+                  have := ih ws ⟨k.read ++ [sp], k.write⟩ _ _ h3 hw' (by simp; omega) kw (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) (R := Rows ⟨k.read ++ [sp], k.write⟩) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_) (pk_around (pk_around ar (by rw [a0]; omega)) (by rw [a8]; omega))
                   · simpa using this
                   · rw [a0] at e v; exact ⟨⟨q.1.other e (by omega), q.2.other e (by omega)⟩, v.trans b1⟩
                   · rw [a8] at e v; exact ⟨(q.1.1.other e (by omega)).more ((n8_congr fun j hj => e _ (by omega)).trans q.2) (v.trans b2), q.1.2.other e (by omega)⟩
@@ -370,7 +374,7 @@ theorem rights_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} 
                       simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kw, UInt64.reduceToNat]; unfold NEW; omega
                     have a8 : (nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length + 8).toNat % 4294967296 = NEW + 144 + 16 * k.write.length + 8 := by
                       simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kw, UInt64.reduceToNat]; unfold NEW; omega
-                    have := ih ws ⟨k.read, k.write ++ [sp]⟩ _ _ h3 hw' kr (by simp; omega) (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) (R := Rows ⟨k.read, k.write ++ [sp]⟩) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_)
+                    have := ih ws ⟨k.read, k.write ++ [sp]⟩ _ _ h3 hw' kr (by simp; omega) (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) (R := Rows ⟨k.read, k.write ++ [sp]⟩) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_) (pk_around (pk_around ar (by rw [a0]; omega)) (by rw [a8]; omega))
                     · simpa using this
                     · rw [a0] at e v; exact ⟨⟨q.1.other e (by omega), q.2.other e (by omega)⟩, v.trans b1⟩
                     · rw [a8] at e v; exact ⟨q.1.1.other e (by omega), (q.1.2.other e (by omega)).more ((n8_congr fun j hj => e _ (by omega)).trans q.2) (v.trans b2)⟩
@@ -409,11 +413,17 @@ theorem fine_at (n : Nat) : ∀ (p : UInt64) (w v : List UInt8), Here x p (w ++ 
       by_cases d : Sandbox.letter c
       · rw [if_neg (mt (letter_iff x c).1 (fun h => h d)), List.length_cons, ← next_place, ih _ w v (Here.next h) (by simpa using hn)]; simp [d]
       · rw [if_pos ((letter_iff x c).2 d)]; simp [d]
+/-- what `name` in sys.lean puts into the cells 17, 18 and 19, and into the question for `fat` -/
+def Cells (x : List UInt8) (p : UInt64) (w : List UInt8) (a b c d f : UInt64) : Prop :=
+  let e := p + UInt64.ofNat w.length
+  let q := p + UInt64.ofNat (w.takeWhile (· ≠ 46)).length
+  let t := if q < e then q + 1 else e
+  (a = l4 x (pt x 1 + 8)) ∧ (b = e + 1 - 512) ∧ (c = 512 + g x 13 - (e + 1)) ∧ (d = 1 + four x p q 0 * 256 + at' x p q 4 * 1099511627776 + at' x p q 5 * 281474976710656 + at' x p q 6 * 72057594037927936) ∧ (f = at' x p q 7 + at' x t e 0 * 256 + at' x t e 1 * 65536 + at' x t e 2 * 16777216)
 /-- is the name refused? -/
 theorem name_ok {w v : List UInt8} (h : Here x p (w ++ v)) (e : wend 256 x p = p + UInt64.ofNat w.length) (hn : w.length < 256) (o : List UInt8) :
-    (¬ Sandbox.name w ∧ name x p o = bad x 6 o) ∨ (Sandbox.name w ∧ ∃ (a b c d e : UInt64), name x p o = nxt x 17 (nEW x) 544 (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) := by
-  have key : ∀ {B : Bool} {yes no : List UInt8}, (B = true ↔ ¬ Sandbox.name w) → (Sandbox.name w → ∃ (a b c d e : UInt64), no = nxt x 17 (nEW x) 544 (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) → yes = bad x 6 o →
-      (¬ Sandbox.name w ∧ (if B = true then yes else no) = bad x 6 o) ∨ (Sandbox.name w ∧ ∃ (a b c d e : UInt64), (if B = true then yes else no) = nxt x 17 (nEW x) 544 (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) := by
+    (¬ Sandbox.name w ∧ name x p o = bad x 6 o) ∨ (Sandbox.name w ∧ ∃ (a b c d e : UInt64), (Cells x p w a b c d e) ∧ name x p o = nxt x 17 (nEW x) 544 (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) := by
+  have key : ∀ {B : Bool} {yes no : List UInt8}, (B = true ↔ ¬ Sandbox.name w) → (Sandbox.name w → ∃ (a b c d e : UInt64), (Cells x p w a b c d e) ∧ no = nxt x 17 (nEW x) 544 (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) → yes = bad x 6 o →
+      (¬ Sandbox.name w ∧ (if B = true then yes else no) = bad x 6 o) ∨ (Sandbox.name w ∧ ∃ (a b c d e : UInt64), (Cells x p w a b c d e) ∧ (if B = true then yes else no) = nxt x 17 (nEW x) 544 (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) := by
     intro B yes no h1 h2 h3; by_cases b : B = true
     · rw [if_pos b]; exact .inl ⟨h1.1 b, h3⟩
     · rw [if_neg b]; have n : Sandbox.name w := Classical.byContradiction fun q => b (h1.2 q)
@@ -423,7 +433,7 @@ theorem name_ok {w v : List UInt8} (h : Here x p (w ++ v)) (e : wend 256 x p = p
   have hd := dot_at 256 p w v h (by omega)
   have small := h.len; have lim := h.2.2
   unfold name; dsimp only; rw [e, hd]
-  refine key ?_ (fun _ => ⟨_, _, _, _, _, rfl⟩) rfl
+  refine key ?_ (fun _ => ⟨_, _, _, _, _, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩) rfl
   unfold Sandbox.name; dsimp only
   generalize w.takeWhile (· ≠ 46) = a at *; generalize hr : w.dropWhile (· ≠ 46) = q at *
   have ha : Here x p (a ++ (q ++ v)) := by rw [← List.append_assoc, hs]; exact h
@@ -543,12 +553,12 @@ theorem line_means {s : State} {ws : List (List UInt8)} {r : List UInt8} (big : 
     | .badRight => ∃ (o : List UInt8), m x = bad x 3 o
     | .badName => ∃ (o : List UInt8), m x = bad x 6 o
     | .runs k _ _ => After (m x) s (fun t => (phase t = 17) ∧ (typed t.next = k)) := by
-  have R := rights_ok big (s := s) 17 ws ⟨[], []⟩ 512 [] h hw (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩)
+  have R := rights_ok big (s := s) 17 ws ⟨[], []⟩ 512 [] h hw (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
   rw [show rights 17 x 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m x from (m_6 f).symm] at R
   unfold Sandbox.meaning; cases e : Sandbox.rights (lay x) ws ⟨[], []⟩ with
   | none => rw [e] at R; exact R
   | some q =>
-    obtain ⟨k, ws'⟩ := q; rw [e] at R; obtain ⟨o, p, e1, hp, hw', kr, kw, ao⟩ := R
+    obtain ⟨k, ws'⟩ := q; rw [e] at R; obtain ⟨o, p, e1, hp, hw', kr, kw, ao, _⟩ := R
     cases ws' with
     | nil =>
       have hp0 : Here x p ([] ++ 0 :: r) := hp
@@ -557,7 +567,7 @@ theorem line_means {s : State} {ws : List (List UInt8)} {r : List UInt8} (big : 
       · exact absurd rfl n.1
     | cons w ws' =>
       obtain ⟨w0, z, wl⟩ := hw' w (by simp); rw [joined_cons] at hp
-      dsimp only; rcases name_ok hp (wend_at 256 p w _ hp z wl) wl o with ⟨n, e2⟩ | ⟨n, a, b, c, d, e', e2⟩
+      dsimp only; rcases name_ok hp (wend_at 256 p w _ hp z wl) wl o with ⟨n, e2⟩ | ⟨n, a, b, c, d, e', _, e2⟩
       · rw [if_neg n]; exact ⟨o, e1.trans e2⟩
       · rw [if_pos n]; dsimp only; rw [e1, e2]; exact gives kr kw ao a b c d e'
 end

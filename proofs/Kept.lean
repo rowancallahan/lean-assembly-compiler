@@ -69,7 +69,7 @@ theorem r15_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 51
   · rfl
 /-- a program runs: its output, and cell 1 -/
 theorem run_a {k n : UInt64} (hk : k.toNat % 4294967296 ≠ 0) (h : After o s (I E L D d P)) (q : Still P 0x200000 0x1000010) : After (run x k n o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, _, _, g3, _⟩, g4⟩ := g
+  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, _, _, _, g3, _⟩, g4⟩ := g
   have z : ∀ i, (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → u.mem i = t.mem i := g4
   refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => z j (by unfold Extra at k; omega) (by unfold Extra at k; unfold CEL; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, q _ _ (fun j hj => z j (by omega) (by unfold CEL; omega)) p⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => z i (by unfold LIM at h1; omega) (by unfold LIM at h1; unfold CEL; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩

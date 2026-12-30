@@ -76,11 +76,12 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
     have new : ∀ (i : Nat), (i < 2401239048 ∨ 2401239056 ≤ i) → write c'.mem 2401239048 (word (c'.reg 6)) i = c'.mem i := fun i hi => write_off _ _ _ _ (by rw [word_len]; omega)
     have old : ∀ (i : Nat), (i < 2159017992 ∨ (2159018000 ≤ i ∧ i < 2164260864)) → write c'.mem 2401239048 (word (c'.reg 6)) i = c.mem i := fun i hi => by rw [new i (by omega), mm i (by omega), write_off _ _ _ _ (by omega), ek i (by nums; omega)]
     walk [st, h8, z8, z]
-    refine ⟨by decide +kernel, .now (.inl (.inr ⟨rfl, A.keep fun i hi => old i (by nums at hi; rw [num_WORK] at hi; omega), fun i hi => ?_, fun d x => .inr (.inr (.inr (.inl ⟨k, z, rfl, rfl, ⟨out, by omega, fun e => ?_, fun e => ?_, fun e => ?_, fun i hi => ?_, fun i hi => ?_, fun i h1 h2 => ?_⟩, fun i h1 h2 => ?_⟩)))⟩))⟩
+    refine ⟨by decide +kernel, .now (.inl (.inr ⟨rfl, A.keep fun i hi => old i (by nums at hi; rw [num_WORK] at hi; omega), fun i hi => ?_, fun d x => .inr (.inr (.inr (.inl ⟨k, z, rfl, rfl, ⟨out, by omega, fun e => ?_, fun e => ?_, fun e => ?_, fun e => ?_, fun i hi => ?_, fun i hi => ?_, fun i h1 h2 => ?_⟩, fun i h1 h2 => ?_⟩)))⟩))⟩
     · nums at hi; rw [← O i (by nums; omega)]; exact old i (by omega)
     · rw [← ho, e]; exact P.tables _
     · rw [← ho, e]; exact P.gates _
     · rw [← ho, e]; exact P.words _
+    · rw [← ho, e]; exact P.fat _
     · unfold view; nums; try dsimp only
       rw [new _ (by omega), mm _ (by omega), show 2382364672 + (0x200000 + i) = 2384461824 + i by omega, write_in _ _ _ _ hi]
     · unfold view Sys.CEL; nums; try dsimp only
