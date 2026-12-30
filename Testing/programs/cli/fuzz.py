@@ -447,6 +447,10 @@ AWK_USES = ["{print FNR, NR, $1}", "FNR == 1", "{print $1}", "{print $NF}", "{pr
     "{l = length($0); if (l > m) m = l} END {print m + 0}", "{t = $1; $1 = $2; $2 = t} 1", "BEGIN {for (i = 1; i <= 3; i++) for (j = 1; j <= 3; j++) printf \"%d%s\", i * j, j < 3 ? \" \" : \"\\n\"}", "{w += NF; c += length($0) + 1} END {print NR, w + 0, c + 0}", "# the last line\n{ last = $0 }\nEND {\n  print last\n}", "BEGIN {printf \"a\\tb\\n\"}", "tolower($0) ~ /error/", "$NF == \"after\" || $1 == \"def\" {next} {print}",
     "/x/ {exit 1} {print} END {print \"done\"}", "{a[$1] = a[$1] \" \" $2} END {for (k in a) print k \":\" a[k]}", "{delete a; n = split($0, a); print n, a[1], a[n]}", "{$3 = \"\"; print NF, $0}", "BEGIN {x[\"a\", 1]; for (k in x) {split(k, p, SUBSEP); print p[1] p[2]}}", "{s = \"\"; for (i = length($0); i > 0; i--) s = s substr($0, i, 1); print s}"]
 AWK_CORNERS = open(H + "/awk_corners.txt").read().rstrip("\n").split("\n===\n")  # one or more questions each about a corner of the language
+LATER = dict.fromkeys(["pattern", "sub gsub", "split", "match", "array", "printf", "FS", "?"], 0)  # the runs that end with "not there yet", by what they use; one run may count for more than one
+def awk_later(a):
+    p = re.sub(r'"(\\.|[^"\\])*"', '""', " ".join(a)); f = {"sub gsub": r"\bg?sub\b", "split": r"\bsplit\b", "match": r"\bmatch\b", "array": r"\w\[|\bin\b|\bdelete\b", "printf": r"\bs?printf\b", "pattern": r"~|(^|[(,{};&|!\n])\s*/(?! )"}
+    return [k for k in f if re.search(f[k], p)] + ["FS"] * bool(re.search(r'FS = "[^"\\][^"]', " ".join(a))) or ["?"]
 def awk_program():
     pick = R.choice; many = lambda f, a, b: [f() for _ in range(R.randint(a, b))]
     re_ = lambda: "/" + pick(["a", "b+", "^a", "b$", "[ab]", "[^ab]+", "a|b", "(a|b)*c", ".", "^$", "a.b", "[0-9]+", "a*", "\\.", "^[a-c]", "x?", "ab{2}", "\\/", "[a-z]+[0-9]*", " +", "[\\/.]", "\\t", "[^\\]a]", "[\\-+]", "[a\\^]", "[[:digit:]]+", "[^[:space:]]", "[a-c0-9]+$", "(b|^)a", "a{1,2}", "\\(?a\\)?", "[\\n]", "(ab)+|c"]) + "/"
@@ -464,6 +468,7 @@ def awk_program():
         if q < .76: return "length(" + val(d - 1) + ")"
         if q < .79: return "index(" + val(d - 1) + ", " + lit() + ")"
         if q < .82: return "int(" + pick([num(d - 1) + " / " + pick("1234"), val(d - 1), num(d - 1)]) + ")"
+        if q < .83: return "(" + num(d - 1) + " / " + pick("124") + ")"
         if q < .85: return pick(["match(" + val(d - 1) + ", " + re_() + ")", "split(" + val(d - 1) + ", " + pick("ab") + pick(["", ", " + re_(), ", \" \"", ", \"a\"", ", \"b+\""]) + ")"])
         if q < .92: return "(" + cond(d - 1) + ")"
         if q < .95: return "(" + cond(d - 1) + " ? " + num(d - 1) + " : " + num(d - 1) + ")"
@@ -549,7 +554,7 @@ def _():
     AWK["SORT"] = AWK["BROKEN"] = False; w = lambda: R.choice(["a", "b", "ab", "abc", "10", "2", "-3", "007", "1e1", "x", "c1", "3.0", "a.b", "B", "+4", "a:b", "b|c", "," , "3x", "12", "0", "0.0", "-0"])
     line = lambda: R.choice(["", "", "", " "]) + "".join(w() + R.choice([" ", " ", "  ", "\t", ":"]) for _ in range(R.choice([0, 1, 2, 3, 5]))) + R.choice(["", w()])
     f = lambda: ("\n".join(R.choices(LOG, k=R.randint(0, 12)) if R.random() < .3 else [line() for _ in range(R.randint(0, 6))]) + "\n" * (R.random() < .8)).encode()
-    if R.random() < .15: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 1000 runs have all of them
+    if R.random() < .2: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 1000 runs have all of them
     elif R.random() < .03: p = "BEGIN { print (n < 9), (n < s), (s == 0), n + 1; if (n) print s }"; a = ["-v", "n=" + w(), "-v", "s=" + w()]
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
@@ -578,7 +583,10 @@ def one_tool(t):
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else sh([f"{D}/{t}"] + a + names, i)
-            if b"printf yet" in me[0] and t == "awk": AWK["not there yet"] += 1; continue
+            if b"printf yet" in me[0] and t == "awk":
+                AWK["not there yet"] += 1
+                for w in awk_later(a): LATER[w] += 1
+                continue
             try: ref = real(t, a, names, fs, i)
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
@@ -586,7 +594,7 @@ def one_tool(t):
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
-    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
+    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}; not there yet, by what they use: {LATER}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []

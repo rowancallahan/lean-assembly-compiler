@@ -293,3 +293,7 @@ BEGIN { print substr("abc", 2, -1) "|" substr("abc", -1) "|" substr("abc", 2, 0)
 BEGIN { print int(-7 / 2), int(7 / -2), int(-7 / -2), int(-6 / 2), int(0 / -3) }
 ===
 { if ($1) print "yes"; else print "no" } $1 { print } !$1
+===
+BEGIN { print 8 / 2; print 7 / 2 }
+===
+{ NF = 5; print ($4 == 0), ($4 == ""), $0; $9 = "x"; print ($8 == 0), ($8 == ""), NF }

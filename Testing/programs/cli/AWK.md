@@ -25,6 +25,7 @@
 * Patterns are the ones of `grep -E` (`lib/Read`, `lib/First`, longest match proved), with awk's rule for a backslash inside `[ ]`.
 
 ## Out
+* An operand `NAME=TEXT` between the files (it is taken as the name of a file, and the launcher stops), `-v NF=..`, `ARGV`, `ARGC`.
 * `getline`, `system`, pipes, `print > file`, `close`, `fflush`, `ENVIRON`, `RS` other than a newline, `srand rand sin cos atan2 exp log sqrt`, `-f`.
 * Functions of one's own: second step. The interpreter gets a call stack anyway, so they should fit in later.
 
@@ -77,7 +78,7 @@ Nothing blocks. Green is enough, if strings are copied between two fixed buffers
 Limits that follow: program, files and output as for the other tools (1 MiB in, about 1.4 MB out); all living strings together about 2 million characters, then a clean stop.
 
 ## Steps, each pushed and reported
-1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 16 mistakes planted in the specification: 15 found, the 16th made an endless loop. `awk_corners.txt`: 144 small programs about corners. No program yet, so nothing is proved.
+1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 23 mistakes planted in the specification, all found (`plants.txt`). `awk_corners.txt`: 146 small programs about corners. No program yet, so nothing is proved.
 2. **Done.** The program without patterns, arrays and `printf`, and its proof. The parts:
 
    | | program | proof |
