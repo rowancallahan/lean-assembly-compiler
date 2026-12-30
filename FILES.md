@@ -58,6 +58,7 @@ By the assumption at the top `Stop` still fits: of the blocks between two flushe
 - *Only tested:* that it does write whenever the Lean function does, and that a refusal has the same reason. A mistake there would be a refusal without need or with the wrong sentence, and nothing changed.
 - *An example* is computed at each check, eight operations one after the other, by Lean's interpreter and not by its kernel.
 - *Not said here:* that `files/process/rounds.lean` is `strikes`.
+- *A gap, found while the proof for the assembly was planned:* for a record of kind 6 (`append`) `strikes` takes the old bytes from the disk as it was before the operation; the assembly reads the disk as it is then, after the earlier writes of the same round. It is the same only if no block is read that this round has written before. The two places that make such records read the block that they write next, or a cluster of the old file while they write free ones. `test/process_host.c` stops if it is ever otherwise; it is not proved. The same gap is in `code_strikes`.
 
 **The machine code of the nano program** (`code/change.sh`, `code/Change86.lean`), on Kraken's model of x86-64, by nano's theorem for its compiler:
 - *Proved, `code_ends`:* started as nano's theorem wants it, with 33555255 bytes of work memory and 2 MiB for the output, for every input of up to 2^20 bytes: it comes back, and either `Change.m input` stands in the output and the status is 0 or 1; or a list on the way got longer than 2^21, the status is -2, and nothing outside of the work memory has changed.
