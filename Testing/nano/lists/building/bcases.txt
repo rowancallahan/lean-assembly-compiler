@@ -82,3 +82,8 @@ mt1|def m (x : List UInt8) : List UInt8 := [1] ++ match rd x 0 with | 7 => [2] |
 mt2|def m (x : List UInt8) : List UInt8 := 1 :: match rd x 0 with | 7 => [2] ++ x | _ => [3]
 mt3|def m (x : List UInt8) : List UInt8 := let w := match rd x 0 with | 7 => 2 | n => n; w.toUInt8 :: x
 mt4|def m (x : List UInt8) : List UInt8 := if len x < 9 then [1] ++ if rd x 0 == 7 then [2] else match rd x 1 with | 7 => x | _ => x else []
+el2|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (if b.toUInt64 == 10 then [13, 10] else [b]) ++ f t
+el3|def g (y : Bytes) : List UInt8 := y@def m (x : List UInt8) : List UInt8 := g [1, 2, 3] ++ g (put [4, 5] 6)
+par2|def m (x : List UInt8) : List UInt8 := let z := ([1] ++ x) ++ ([2] ++ x); z
+letarg|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let z := [11]; if rd x 0 < 3 then match rd x 1 with | 3 => [12] | _ => [13] else z)
+letarg2|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let w := rd x 0; [w.toUInt8, 2])

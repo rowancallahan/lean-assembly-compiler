@@ -1933,8 +1933,9 @@ def t309 (t : Buf) : Buf :=
   else bnew
 
 /-! The BUILDING stage (`t430`; specification `BldSpec.bld`, Nano/Lexer/BldSpec.lean): a def whose result is written with `::`, `++`, `[e]` gets the output so far, `%o`, and writes behind it.
-Every def is copied into a buffer of its own, `t`.  `s`: the names of the defs that build, one behind the other; the def itself stands at `g` in it (or nowhere: the end of `s`); [x, y): the input's name.
-A list that is written behind is given as `q`: 0 none (an operand may start), 1 none, 2 `%o`, 3 `%p`, 4 `[]`, 5 the words [u, v). -/
+Every def is copied into a buffer of its own, `t`, its name first, so nothing that is looked for stands at 0, and 0 is no position.  `s`: three numbers g, x, y, then the names of the defs that build,
+one behind the other; the def itself stands at g in it (or nowhere: the end of `s`), the input's name is [x, y) in `t`.
+A list or a pattern that is handed down is one word: 0, 1 none, 2 `%o`, 3 `%p`, 4 `[]`, else u * 2^32 + v for the words [u, v) (`t406`, `t408`). -/
 
 -- k, if the name `%k` is at i
 def t400 (t : Buf) (i : UInt64) : UInt64 :=
@@ -1999,16 +2000,31 @@ def t407 (t : Buf) (i : UInt64) (o : Buf) : UInt64 × Buf :=
     (c, if c == 0 then o else t6 16777216 t (j + 6) (c - 1) o)
   else (0, o)
 -- the list q
-def t408 (t : Buf) (q u v : UInt64) (o : Buf) : Buf :=
-  if q == 2 then t280 111 o else if q == 3 then t280 112 o else if q == 4 then t26 (t26 o 30) 31 else t6 16777216 t u v o
--- the words that a sequence behind q ends with: `let %o :=`, or `let z :=` with z at [u, v)
-def t409 (t : Buf) (q u v : UInt64) (o : Buf) : Buf := if q == 2 then t26 (t280 111 (t26 o 2)) 9 else t26 (t6 16777216 t u v (t26 o 2)) 9
+def t408 (t : Buf) (q : UInt64) (o : Buf) : Buf :=
+  if q == 2 then t280 111 o else if q == 3 then t280 112 o else if q == 4 then t26 (t26 o 30) 31 else t6 16777216 t (q >>> 32) (q &&& 4294967295) o
+-- `let q :=`; the words p that a sequence behind q ends with: none (0), `let q :=` (1), or `let p :=`
+def t409 (t : Buf) (q : UInt64) (o : Buf) : Buf := t26 (t408 t q (t26 o 2)) 9
+def t411 (t : Buf) (q p : UInt64) (o : Buf) : Buf := if p == 0 then o else t409 t (if p == 1 then q else p) o
+-- `BldSpec.elems` from i on
+def t429 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
+  | 0, t, i, o => (0, o)
+  | n + 1, t, i, o =>
+    let (r, o1) := t407 t i o;
+    if bget t r == 31 then (r + 1, t26 o1 7) else if bget t r == 15 then t429 n t (r + 1) (t26 o1 7) else (0, o1)
+-- `BldSpec.puts` from i on
+def t431 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, d, o => o
+  | n + 1, t, i, d, o =>
+    let j := t147 t i;
+    let k := bget t i;
+    if j == 0 then o else if k == 31 then o
+    else t431 n t j (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d) (if (if d == 0 then k else 0) == 15 then t26 (t26 o 6) 42 else o)
 -- `BldSpec.atom`, `argS`, `fnW` of the token [i, j)
 def t410 (t : Buf) (i j : UInt64) : UInt64 :=
   let k := bget t i;
   if k == 14 then (if t2 t i j == 1 then 0 else if t3 t i j == 1 then 0 else 1)
   else if k == 5 then 1 else if k == 43 then 1 else if k == 111 then 1 else if k == 112 then 1 else 0
-def t411 (t : Buf) (i : UInt64) : UInt64 :=
+def t432 (t : Buf) (i : UInt64) : UInt64 :=
   let j := t147 t i;
   if j == 0 then 0 else if bget t i == 30 then 1 else if bget t i == 6 then 1 else t410 t i j
 def t412 (t : Buf) (i j : UInt64) : UInt64 :=
@@ -2035,176 +2051,145 @@ def t416 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
     else if (if d == 0 then (if k == z then k1 else if k == 34 then 1 else if k == 18 then 1 else if k == 13 then 1 else if k == 7 then 1 else 0) else 0) == 1 then 0
     else t416 n t j z (if k == 6 then d + 1 else if k == 7 then d - 1 else d)
 
+-- 1: a list is built before the next `;`
+def t435 (t : Buf) (i : UInt64) : UInt64 :=
+  let e := t140 16777216 t i 13 0;
+  if e == 0 then 1 else t402 16777216 t i e
+-- a `)` at r
+def t434 (t : Buf) (r : UInt64) (o : Buf) : UInt64 × Buf := if bget t r == 7 then (r + 1, t26 o 7) else (0, o)
 -- `BldSpec.tr`: the end of the part (0: rejected), and its words behind o; the modes m are those of the rules
-def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
-  | 0, t, s, g, x, y, m, z, q, u, v, i, o => (0, o)
-  | n + 1, t, s, g, x, y, m, z, q, u, v, i, o =>
+def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
+  | 0, t, s, m, z, q, p, i, o => (0, o)
+  | n + 1, t, s, m, z, q, p, i, o =>
     let j := t147 t i;
     let k := bget t i;
-    if m == 0 then
-      if j == 0 then (0, o)
-      else if k == 2 then
-        let c := t140 16777216 t j 9 0;
-        let w := c + 1;
-        let e := if (if c == 0 then 0 else bget t c) == 9 then (if t402 16777216 t j c == 1 then 0 else t140 16777216 t w 13 0) else 0;
-        let a := if e == 0 then 0 else if t405 16777216 t w 13 0 0 1 0 0 == 1 then 0 else t147 t w;
-        if a == 0 then (0, o)
-        else
-          let h := if t150 t w a x y == 1 then (if bget t a == 13 then 1 else 0) else 0;
-          if (if h == 1 then 1 else t402 16777216 t w e) == 1 then
-            if (if h == 1 then 1 else t403 16777216 t w e) == 1 then
-              let b := if bget t w == 14 then (if t150 t w a x y == 1 then 0 else if bget t a == 87 then 1 else 0) else 0;
-              let o1 := t26 (t280 112 (t26 o 2)) 9;
-              let o2 := t26 (if b == 1 then t6 16777216 t w a o1 else t280 101 o1) 13;
-              let (r, o3) := t415 n t s g x y 6 13 3 j c (if b == 1 then a + 1 else w) o2;
-              if (if r == 0 then 0 else bget t r) == 13 then t415 n t s g x y 0 z 0 0 0 (r + 1) (t26 o3 13) else (0, o3)
-            else (0, o)
-          else
-            let (r, o1) := t415 n t s g x y 2 13 0 0 0 w (t6 16777216 t i w o);
-            if r == 0 then (0, o1) else t415 n t s g x y 0 z 0 0 0 (r + 1) (t26 o1 13)
-      else if k == 32 then
-        let (r, o1) := t415 n t s g x y 2 33 0 0 0 j (t26 o 32);
-        if r == 0 then (0, o1)
-        else
-          let (e, o2) := t415 n t s g x y 0 34 0 0 0 (r + 1) (t26 o1 33);
-          if (if e == 0 then 0 else bget t e) == 34 then t415 n t s g x y 0 z 0 0 0 (e + 1) (t26 o2 34) else (0, o2)
-      else if t2 t i j == 1 then
-        let (r, o1) := t415 n t s g x y 2 18 0 0 0 j (t6 16777216 t i j o);
-        if r == 0 then (0, o1) else t415 n t s g x y 4 z 0 0 0 r o1
-      else if t405 16777216 t i z 0 0 0 0 0 == 1 then (0, o)
-      else if t406 t i == 1 then
-        let (r, o1) := t415 n t s g x y 8 z 2 0 0 i o;
-        if (if r == 0 then 0 else bget t r) == 86 then t415 n t s g x y 0 z 0 0 0 (r + 1) o1 else (0, o1)
-      else if (if k == 30 then (if bget t j == 31 then 0 else 1) else 0) == 1 then
-        let (r, o1) := t415 n t s g x y 5 z 2 0 0 j o;
-        if r == 0 then (0, o1) else if bget t r == 87 then t415 n t s g x y 0 z 0 0 0 (r + 1) o1 else (r, t280 111 o1)
-      else if (if k == 6 then (if t400 t j == 116 then 0 else 1) else 0) == 1 then
-        let c := t164 16777216 t j 0;
-        if c == 0 then (0, o)
-        else if bget t c == 87 then
-          let (r, o1) := t415 n t s g x y 6 7 2 0 0 j o;
-          if (if (if r == 0 then 0 else bget t r) == 7 then bget t (r + 1) else 0) == 87 then t415 n t s g x y 0 z 0 0 0 (r + 2) (t26 o1 13) else (0, o1)
-        else
-          let (r, o1) := t415 n t s g x y 0 7 0 0 0 j (t26 o 6);
-          if (if r == 0 then 0 else bget t r) == 7 then (r + 1, t26 o1 7) else (0, o1)
-      else if t416 16777216 t i z 0 == 1 then
-        let (r, o1) := t415 n t s g x y 1 z 2 0 0 i (t26 (t280 111 (t26 o 2)) 9);
-        if (if r == 0 then 0 else bget t r) == 87 then t415 n t s g x y 0 z 0 0 0 (r + 1) (t26 o1 13) else (0, o1)
-      else
-        let (r, o1) := t415 n t s g x y 1 z 2 0 0 i o;
-        if r == 0 then (0, o1) else if bget t r == 87 then (0, o1) else (r, o1)
+    if i == 0 then (0, o)
     else if m == 4 then
       let c := if k == 18 then t140 16777216 t i 19 0 else 0;
-      if (if c == 0 then 0 else bget t c) == 19 then
-        if t402 16777216 t i c == 1 then (0, o)
-        else
-          let (r, o1) := t415 n t s g x y 0 z 0 0 0 (c + 1) (t6 16777216 t i (c + 1) o);
-          if r == 0 then (0, o1) else if bget t r == 18 then t415 n t s g x y 4 z 0 0 0 r o1 else (r, o1)
+      if (if bget t c == 19 then t402 16777216 t i c else 1) == 0 then
+        let (r, o1) := t415 n t s 0 z 2 0 (c + 1) (t6 16777216 t i (c + 1) o);
+        if bget t r == 18 then t415 n t s 4 z 0 0 r o1 else (r, o1)
       else (0, o)
     else if m == 8 then
       if (if k == 6 then t400 t j else 0) == 99 then
-        let (r, o1) := t415 n t s g x y 2 7 0 0 0 (j + 6) (t26 (t280 118 (t26 o 2)) 9);
-        if (if r == 0 then 0 else bget t r) == 7 then (r + 1, t26 (t280 118 (t408 t q u v (t26 (t26 (t408 t q u v (t26 (t26 o1 13) 2)) 9) 42))) 13) else (0, o1)
+        let (r, o1) := t415 n t s 2 7 0 0 (j + 6) (t26 (t280 118 (t26 o 2)) 9);
+        if bget t r == 7 then (r + 1, t26 (t280 118 (t408 t q (t26 (t409 t q (t26 o1 13)) 42))) 13) else (0, o1)
       else
-        let (r, o1) := t407 t i (t408 t q u v (t26 (t26 (t408 t q u v (t26 o 2)) 9) 42));
+        let (r, o1) := t407 t i (t408 t q (t26 (t409 t q o) 42));
         (r, t26 o1 13)
     else if m == 5 then
-      let (r, o1) := t415 n t s g x y 8 z q u v i o;
-      if r == 0 then (0, o1) else if bget t r == 31 then (r + 1, o1) else if bget t r == 15 then t415 n t s g x y 5 z q u v (r + 1) o1 else (0, o1)
-    else if m == 6 then
-      if t406 t i == 1 then
-        let (r, o1) := t415 n t s g x y 8 z q u v i o;
-        if (if r == 0 then 0 else bget t r) == 86 then t415 n t s g x y 6 z q u v (r + 1) o1 else (0, o1)
-      else if (if k == 30 then (if bget t j == 31 then 0 else 1) else 0) == 1 then
-        let (r, o1) := t415 n t s g x y 5 z q u v j o;
-        if r == 0 then (0, o1) else if bget t r == 87 then t415 n t s g x y 6 z q u v (r + 1) o1 else (r, t408 t q u v (t409 t q u v o1))
-      else if t416 16777216 t i z 0 == 1 then
-        let (r, o1) := t415 n t s g x y 1 z q u v i (t26 (t408 t q u v (t26 o 2)) 9);
-        if (if r == 0 then 0 else bget t r) == 87 then t415 n t s g x y 6 z q u v (r + 1) (t26 o1 13) else (0, o1)
-      else
-        let (r, o1) := t415 n t s g x y 1 z q u v i (t409 t q u v o);
-        if r == 0 then (0, o1) else if bget t r == 87 then (0, o1) else (r, o1)
-    else if m == 1 then
+      let (r, o1) := t415 n t s 8 z q 0 i o;
+      if bget t r == 31 then (r + 1, o1) else if bget t r == 15 then t415 n t s 5 z q 0 (r + 1) o1 else (0, o1)
+    else if (if m == 1 then m else if m == 7 then 1 else 0) == 1 then
       if j == 0 then (0, o)
       else if k == 30 then
-        if bget t j == 31 then (j + 1, t408 t q u v o)
-        else
-          let (r, o1) := t407 t j (t408 t q u v (t26 (t26 o 6) 42));
-          if (if r == 0 then 0 else bget t r) == 31 then (r + 1, t26 o1 7) else (0, o1)
+        if bget t j == 31 then (j + 1, t408 t q o)
+        else t429 16777216 t j (t408 t q (t431 16777216 t j 0 (t26 (t26 o 6) 42)))
       else if k == 6 then
         if t400 t j == 116 then
           let c := t164 16777216 t j 0;
-          (c, if c == 0 then o else t26 (t408 t q u v (t6 16777216 t (j + 6) (c - 1) (t280 108 (t26 o 6)))) 7)
+          (c, if c == 0 then o else t26 (t408 t q (t6 16777216 t (j + 6) (c - 1) (t280 108 (t26 o 6)))) 7)
         else
-          let (r, o1) := t415 n t s g x y 1 7 q u v j (t26 o 6);
-          if (if r == 0 then 0 else bget t r) == 7 then (r + 1, t26 o1 7) else (0, o1)
+          let (r, o1) := t415 n t s 1 7 q 0 j (t26 o 6);
+          t434 t r o1
       else if k == 32 then
-        let (r, o1) := t415 n t s g x y 2 33 0 0 0 j (t26 o 32);
+        let (r, o1) := t415 n t s 2 33 0 0 j (t26 o 32);
         if r == 0 then (0, o1)
         else
-          let (e, o2) := t415 n t s g x y 1 34 q u v (r + 1) (t26 o1 33);
-          if (if e == 0 then 0 else bget t e) == 34 then
-            let (c, o3) := t415 n t s g x y 1 z q u v (e + 1) (t26 o2 34);
+          let (e, o2) := t415 n t s 1 34 q 0 (r + 1) (t26 o1 33);
+          if bget t e == 34 then
+            let (c, o3) := t415 n t s 1 z q 0 (e + 1) (t26 o2 34);
             (if bget t c == 87 then 0 else c, o3)
           else (0, o2)
       else if k == 42 then
-        let (r, o1) := t415 n t s g x y 7 0 q u v j (t26 o 42);
-        if r == 0 then (0, o1) else t415 n t s g x y 3 0 0 0 0 r o1
+        let (r, o1) := t415 n t s 7 0 q 0 j (t26 o 42);
+        t415 n t s 3 0 0 0 r o1
       else if k == 14 then
-        if t414 16777216 s 0 t i j == 1 then
-          if (if t413 16777216 s g t i j == 1 then (if q == 2 then 0 else 1) else 0) == 1 then (0, o)
-          else
-            let (r, o1) := t415 n t s g x y 3 0 0 0 0 j (t6 16777216 t i j o);
-            (r, t408 t q u v o1)
-        else if t411 t j == 1 then
-          let (r, o1) := t415 n t s g x y 3 0 0 0 0 j (t6 16777216 t i j (t26 (t280 97 o) 6));
-          (r, t408 t q u v (t26 o1 7))
-        else (j, t408 t q u v (t6 16777216 t i j (t280 (if t150 t i j x y == 1 then 106 else 97) o)))
-      else (0, o)
-    else if m == 7 then
-      if j == 0 then (0, o)
-      else if k == 6 then
-        let (r, o1) := t415 n t s g x y 1 7 q u v j (t26 o 6);
-        if (if r == 0 then 0 else bget t r) == 7 then (r + 1, t26 o1 7) else (0, o1)
-      else if (if k == 30 then bget t j else 0) == 31 then (j + 1, t408 t q u v o)
-      else if k == 14 then (j, t26 (t408 t q u v (t6 16777216 t i j (t280 (if t150 t i j x y == 1 then 106 else 97) (t26 o 6)))) 7)
-      else (0, o)
-    else if m == 3 then
-      if j == 0 then (i, o)
-      else if t410 t i j == 1 then (if t414 16777216 s 0 t i j == 1 then (0, o) else t415 n t s g x y 3 z 0 0 0 j (t6 16777216 t i j o))
-      else if k == 30 then
-        if bget t j == 31 then t415 n t s g x y 3 z 0 0 0 (j + 1) (t26 (t26 o 30) 31)
+        let b := if m == 7 then 0 else if t414 16777216 s 3 t i j == 1 then 1 else if t432 t j == 1 then 2 else 0;
+        if b == 0 then (j, t26 (t408 t q (t6 16777216 t i j (t280 (if t150 t i j (bget s 1) (bget s 2) == 1 then 106 else 97) (t26 o 6)))) 7)
+        else if b == 2 then
+          let (r, o1) := t415 n t s 3 0 0 0 j (t6 16777216 t i j (t26 (t280 97 (t26 o 6)) 6));
+          (r, t26 (t408 t q (t26 o1 7)) 7)
+        else if (if q == 2 then 0 else t413 16777216 s (bget s 0) t i j) == 1 then (0, o)
         else
-          let (r, o1) := t415 n t s g x y 1 0 4 0 0 i o;
-          if r == 0 then (0, o1) else t415 n t s g x y 3 z 0 0 0 r o1
+          let (r, o1) := t415 n t s 3 0 0 0 j (t6 16777216 t i j o);
+          (r, t408 t q o1)
+      else (0, o)
+    else if (if m == 2 then 1 else if m == 3 then 1 else 0) == 1 then
+      if j == 0 then (if i < bsize t then 0 else if m == 3 then i else if z == 0 then i else 0, o)
+      else if (if m == 2 then k else z + 1) == z then (i, o)
       else if k == 6 then
-        let (r, o1) := t415 n t s g x y 2 7 0 0 0 j (t26 o 6);
-        if (if r == 0 then 0 else bget t r) == 7 then t415 n t s g x y 3 z 0 0 0 (r + 1) (t26 o1 7) else (0, o1)
-      else (i, o)
-    else
-      if i < bsize t then
-        if j == 0 then (0, o)
-        else if k == z then (i, o)
-        else if (if k == 7 then k1 else if k == 86 then 1 else if k == 87 then 1 else if k == 31 then 1 else 0) == 1 then (0, o)
-        else if k == 6 then
-          let (r, o1) := t415 n t s g x y 2 7 0 0 0 j (t26 o 6);
-          if (if r == 0 then 0 else bget t r) == 7 then t415 n t s g x y 2 z 1 0 0 (r + 1) (t26 o1 7) else (0, o1)
-        else if k == 30 then
-          if bget t j == 31 then t415 n t s g x y 2 z 1 0 0 (j + 1) (t26 (t26 o 30) 31)
+        let (r, o1) := t415 n t s 2 7 0 0 j (t26 o 6);
+        if bget t r == 7 then t415 n t s m z 1 0 (r + 1) (t26 o1 7) else (0, o1)
+      else if k == 30 then
+        if bget t j == 31 then t415 n t s m z 1 0 (j + 1) (t26 (t26 o 30) 31)
+        else
+          let (r, o1) := t415 n t s 1 z 4 0 i o;
+          t415 n t s m z 1 0 r o1
+      else
+        let b := if k == 14 then t414 16777216 s 3 t i j else 0;
+        if m == 3 then (if t410 t i j == 1 then (if b == 1 then (0, o) else t415 n t s 3 z 1 0 j (t6 16777216 t i j o)) else (i, o))
+        else if (if k == 7 then k1 else if k == 86 then 1 else if k == 87 then 1 else if k == 31 then 1 else if k == 2 then t435 t j else 0) == 1 then (0, o)
+        else if b == 1 then
+          if (if q == 0 then t413 16777216 s (bget s 0) t i j else 1) == 1 then (0, o)
           else
-            let (r, o1) := t415 n t s g x y 1 z 4 0 0 i o;
-            if r == 0 then (0, o1) else t415 n t s g x y 2 z 1 0 0 r o1
-        else if (if k == 14 then t414 16777216 s 0 t i j else 0) == 1 then
-          if (if q == 0 then t413 16777216 s g t i j else 1) == 1 then (0, o)
-          else
-            let (r, o1) := t415 n t s g x y 3 0 0 0 0 j (t6 16777216 t i j (t26 o 6));
-            if r == 0 then (0, o1) else t415 n t s g x y 2 z 1 0 0 r (t26 (t26 (t26 o1 30) 31) 7)
+            let (r, o1) := t415 n t s 3 0 0 0 j (t6 16777216 t i j (t26 o 6));
+            t415 n t s 2 z 1 0 r (t26 (t26 (t26 o1 30) 31) 7)
         else if (if (if q == 0 then k else 0) == 14 then bget t j else 0) == 87 then
-          let (r, o1) := t415 n t s g x y 1 z 5 i j (j + 1) (t26 o 6);
-          if r == 0 then (0, o1) else t415 n t s g x y 2 z 1 0 0 r (t26 o1 7)
-        else t415 n t s g x y 2 z (if t412 t i j == 1 then 1 else 0) 0 0 j (t6 16777216 t i j o)
-      else (if z == 0 then i else 0, o)
-
+          let (r, o1) := t415 n t s 1 z (i * 4294967296 + j) 0 (j + 1) (t26 o 6);
+          t415 n t s 2 z 1 0 r (t26 o1 7)
+        else t415 n t s 2 z (if t412 t i j == 1 then 1 else 0) 0 j (t6 16777216 t i j o)
+    else if j == 0 then (0, o)
+    else
+      let h := if m == 0 then (if k == 2 then 1 else if k == 32 then 2 else if t2 t i j == 1 then 3 else if t405 16777216 t i z 0 0 0 0 0 == 1 then 4 else 0) else 0;
+      if h == 0 then
+        if t406 t i == 1 then
+          let (r, o1) := t415 n t s 8 z q 0 i o;
+          if bget t r == 86 then t415 n t s m z q p (r + 1) o1 else (0, o1)
+        else if (if k == 30 then (if bget t j == 31 then 0 else 1) else 0) == 1 then
+          let (r, o1) := t415 n t s 5 z q 0 j o;
+          if r == 0 then (0, o1) else if bget t r == 87 then t415 n t s m z q p (r + 1) o1 else (r, t408 t q (t411 t q p o1))
+        else
+          let b := if k == 6 then (if t400 t j == 116 then 0 else 1) else 0;
+          if t416 16777216 t i z 0 == 1 then
+            let (r, o1) := if b == 1 then t415 n t s 6 7 q 1 j o else t415 n t s 1 z q 0 i (t409 t q o);
+            let e := if b == 1 then (if bget t r == 7 then r + 1 else 0) else r;
+            if bget t e == 87 then t415 n t s m z q p (e + 1) (t26 o1 13) else (0, o1)
+          else if (if m == 0 then b else 0) == 1 then
+            let (r, o1) := t415 n t s 0 7 2 0 j (t26 o 6);
+            t434 t r o1
+          else
+            let (r, o1) := t415 n t s 1 z q 0 i (t411 t q p o);
+            (if bget t r == 87 then 0 else r, o1)
+      else if h == 1 then
+        let c := t140 16777216 t j 9 0;
+        let w := c + 1;
+        let e := if bget t c == 9 then (if t402 16777216 t j c == 1 then 0 else t140 16777216 t w 13 0) else 0;
+        let a := if e == 0 then 0 else if t405 16777216 t w 13 0 0 1 0 0 == 1 then 0 else t147 t w;
+        if a == 0 then (0, o)
+        else
+          let x := t150 t w a (bget s 1) (bget s 2);
+          let y := if x == 1 then (if bget t a == 13 then 1 else 0) else 0;
+          let u := if y == 1 then 1 else t402 16777216 t w e;
+          if u == 0 then
+            let (r, o1) := t415 n t s 2 13 0 0 w (t6 16777216 t i w o);
+            if r == 0 then (0, o1) else t415 n t s 0 z 2 0 (r + 1) (t26 o1 13)
+          else if (if y == 1 then 1 else t403 16777216 t w e) == 1 then
+            let b := if (if x == 1 then 0 else bget t w) == 14 then (if bget t a == 87 then 1 else 0) else 0;
+            let o1 := t409 t 3 o;
+            let (r, o2) := t415 n t s 6 13 3 (j * 4294967296 + c) (if b == 1 then a + 1 else w) (t26 (if b == 1 then t6 16777216 t w a o1 else t280 101 o1) 13);
+            if bget t r == 13 then t415 n t s 0 z 2 0 (r + 1) (t26 o2 13) else (0, o2)
+          else (0, o)
+      else if h == 2 then
+        let (r, o1) := t415 n t s 2 33 0 0 j (t26 o 32);
+        if r == 0 then (0, o1)
+        else
+          let (e, o2) := t415 n t s 0 34 2 0 (r + 1) (t26 o1 33);
+          if bget t e == 34 then t415 n t s 0 z 2 0 (e + 1) (t26 o2 34) else (0, o2)
+      else if h == 3 then
+        let (r, o1) := t415 n t s 2 18 0 0 j (t6 16777216 t i j o);
+        t415 n t s 4 z 0 0 r o1
+      else (0, o)
 -- `BldSpec.inp`: where the input's name starts (0: none)
 def t417 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, t, i, e => 0
@@ -2238,45 +2223,45 @@ def t419 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
 def t420 (t : Buf) (a b : UInt64) : UInt64 :=
   if b == a + 2 then (if bget t a == 37 then (if bget t (a + 1) == 38 then 1 else 0) else 0) else if b == a + 1 then (if bget t a == 4 then 1 else 0) else 0
 -- `BldSpec.form.arms` from i on (empty: rejected)
-def t421 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
-  | 0, t, s, g, x, y, i, o => bnew
-  | n + 1, t, s, g, x, y, i, o =>
+def t421 : Nat → Buf → Buf → UInt64 → Buf → Buf
+  | 0, t, s, i, o => bnew
+  | n + 1, t, s, i, o =>
     let c := if bget t i == 18 then t140 16777216 t i 19 0 else 0;
-    if (if c == 0 then 0 else if t402 16777216 t i c == 1 then 0 else bget t c) == 19 then
-      let (r, o1) := t415 16777216 t s g x y 0 0 0 0 0 (c + 1) (t26 (t280 111 (t26 (t6 16777216 t i c o) 15)) 19);
-      if r == 0 then bnew else if r == bsize t then o1 else t421 n t s g x y r o1
+    if (if t402 16777216 t i c == 1 then 0 else bget t c) == 19 then
+      let (r, o1) := t415 16777216 t s 0 0 2 0 (c + 1) (t26 (t280 111 (t26 (t6 16777216 t i c o) 15)) 19);
+      if r == 0 then bnew else if r == bsize t then o1 else t421 n t s r o1
     else bnew
 -- `BldSpec.form`: t: the name [0, r) and the def's words; s: without this name; o: with `def` and the name.  0 rejected, else the new s (with the name, if the def gets the output) and o
-def t422 (t : Buf) (r : UInt64) (s o : Buf) : UInt64 × (Buf × Buf) :=
+def t422 (t : Buf) (r : UInt64) (s0 o : Buf) : UInt64 × (Buf × Buf) :=
   let l := bsize t;
-  let g := bsize s;
   let e := t140 16777216 t r 9 0;
   let c := t140 16777216 t r 8 0;
   let b := if c == 0 then 0 else if c == l then l else t140 16777216 t c 18 0;
-  if (if e == 0 then 0 else b) == 0 then (0, (s, o))
+  if (if e == 0 then 0 else b) == 0 then (0, (s0, o))
   else
     let x := t417 16777216 t r (if e == l then c else e);
     let y := if x == 0 then 0 else t0 t x;
+    let s := bset (bset (bset s0 0 (bsize s0)) 1 x) 2 y;
     let m := if (if t402 16777216 t r l == 1 then 1 else t418 16777216 t x y 0 r) == 1 then
         (if t284 1 t 1 109 == 1 then 2
         else if (if e < l then (if b == l then 1 else if e < b then 1 else 0) else 0) == 1 then (if c < e then (if t420 t (c + 1) e == 1 then 3 else 1) else 1)
         else (if t420 t (t419 16777216 t c b b) b == 1 then 4 else 1)) else 1;
     if m == 1 then
-      let (h, o1) := t415 16777216 t s g x y 2 0 0 0 0 r o;
+      let (h, o1) := t415 16777216 t s 2 0 0 0 r o;
       (if h == 0 then 0 else 1, (s, o1))
     else if m == 2 then
       if e == l then (0, (s, o))
       else
-        let (h, o1) := t415 16777216 t s g x y 0 0 0 0 0 (e + 1) (t26 (t280 101 (t26 (t280 111 (t26 (t26 (t6 16777216 t r e o) 9) 2)) 9)) 13);
+        let (h, o1) := t415 16777216 t s 0 0 2 0 (e + 1) (t26 (t280 101 (t26 (t280 111 (t26 (t26 (t6 16777216 t r e o) 9) 2)) 9)) 13);
         (if h == l then 1 else 0, (s, o1))
     else if m == 3 then
       let s1 := t6 16777216 t 0 r s;
-      let (h, o1) := t415 16777216 t s1 g x y 0 0 0 0 0 (e + 1) (t26 (t6 16777216 t c e (t26 (t26 (t26 (t280 111 (t26 (t6 16777216 t r c o) 6)) 8) 4) 7)) 9);
+      let (h, o1) := t415 16777216 t s1 0 0 2 0 (e + 1) (t26 (t6 16777216 t c e (t26 (t26 (t26 (t280 111 (t26 (t6 16777216 t r c o) 6)) 8) 4) 7)) 9);
       (if h == l then 1 else 0, (s1, o1))
     else
       let a := t419 16777216 t c b b;
       let s1 := t6 16777216 t 0 r s;
-      let o1 := t421 16777216 t s1 g x y b (t6 16777216 t a b (t26 (t26 (t6 16777216 t r a o) 4) 17));
+      let o1 := t421 16777216 t s1 b (t6 16777216 t a b (t26 (t26 (t6 16777216 t r a o) 4) 17));
       (if bsize o1 == 0 then 0 else 1, (s1, o1))
 -- `BldSpec.anyBare` from i on
 def t423 : Nat → Buf → UInt64 → UInt64
@@ -2295,7 +2280,7 @@ def t424 : Nat → Buf → UInt64 → Buf → Buf → Buf
   | 0, t, i, s, o => bnew
   | n + 1, t, i, s, o =>
     if i < bsize t then
-      let r := if bget t i == 1 then t147 t (i + 1) else i;
+      let r := if bget t i == 1 then (if bget t (i + 1) == 14 then t147 t (i + 1) else 0) else i;
       let e := if r == 0 then (if i == 0 then (if bget t i == 1 then 0 else t140 16777216 t i 1 0) else 0) else t140 16777216 t r 1 0;
       if e == 0 then bnew
       else if bget t i == 1 then
@@ -2317,14 +2302,25 @@ def t426 (k a : UInt64) (o : Buf) : Buf :=
 -- `BldSpec.app`
 def t427 (a k b : UInt64) (o : Buf) : Buf :=
   t280 111 (t281 0 (t280 120 (t26 (t280 120 (t26 (t26 (t280 k (t26 (t26 (t26 (t26 (t425 111 4 (t425 120 b (t280 a (t26 o 1)))) 8) 37) 38) 9)) 6) 39)) 7)))
-def t428 (o : Buf) : Buf :=
-  t26 (t26 (t26 (t26 (t26 (t26 (t280 101 (t26 (t427 106 108 37 (t427 97 107 4 (t426 108 37 (t426 107 4 o)))) 1)) 8) 37) 38) 9) 30) 31
+-- 1: the name `%k` occurs from i on
+def t428 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, k => 0
+  | n + 1, t, i, k =>
+    let j := t147 t i;
+    if j == 0 then 0 else if t400 t i == k then 1 else t428 n t j k
+-- `BldSpec.pre` for the text o, in p
+def t433 (o p : Buf) : Buf :=
+  let j := t428 16777216 o 0 106;
+  let p1 := if t428 16777216 o 0 97 == 1 then t427 97 107 4 (t426 107 4 p) else p;
+  let p2 := if (if j == 1 then 1 else t428 16777216 o 0 108) == 1 then t426 108 37 p1 else p1;
+  let p3 := if j == 1 then t427 106 108 37 p2 else p2;
+  if t428 16777216 o 0 101 == 1 then t26 (t26 (t26 (t26 (t26 (t26 (t280 101 (t26 p3 1)) 8) 37) 38) 9) 30) 31 else p3
 def t430 (t : Buf) : Buf :=
   if (if t402 16777216 t 0 (bsize t) == 1 then 1 else t423 16777216 t 0) == 1 then
-    let o := t424 16777216 t 0 bnew bnew;
+    let o := t424 16777216 t 0 (t26 (t26 (t26 bnew 0) 0) 0) bnew;
     if (if bsize o < 16777216 then bsize o else 0) == 0 then bnew
     else if t402 16777216 o 0 (bsize o) == 1 then bnew
-    else t6 16777216 o 0 (bsize o) (t428 bnew)
+    else t6 16777216 o 0 (bsize o) (t433 o bnew)
   else t
 
 -- the scope frame, the operator forms `t97`, the list stages `t309` and `t430`, then `t128` (`DsSpec.dsM`)
