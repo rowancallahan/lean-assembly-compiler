@@ -95,4 +95,4 @@ The difference between `R` and `Q` is an old limit: nano refuses a `let` inside 
 `e :: f t`, `f t ++ [e]`, a copy of `t`: about 0.5 s each, in 128 MB of work memory. More than 2^21 bytes of output stop the program with -2, as before.
 
 ### The rules as a prototype
-They run, without code and without proof, and are not on this branch yet. 60 cases by hand and 9,600 random programs with the last version, two thirds of them spoiled: 0 wrong accepts, 0 wrong values. Earlier versions had wrong accepts of the two kinds above; the random programs found them. About half of the right programs are refused, many of them by older rules (arithmetic on numerals only, a program whose `m` is just `x`).
+They run, without code and without proof, and are not on this branch yet. 65 cases by hand and 9,600 random programs with the last version, two thirds of them spoiled: 0 wrong accepts, 0 wrong values. Earlier versions had wrong accepts of the two kinds above; the random programs found them. About half of the right programs are refused, many of them by older rules (arithmetic on numerals only, a program whose `m` is just `x`).
