@@ -14,6 +14,9 @@ All are for a compiled source and a correctly started machine (`StartCorrect`; o
 | `nano_outcome` | `emitXs src = .ok o`, `PreludeOk` | status -1, or status -2, or main denotes some `out` of at most `workLength / 8` bytes, and if `out` fits the output block the run ends with it (`EndsWith`) |
 | `nano_outcome_full` | the same, and `workLength / 8 ≤ outputLength` | the run ends with the output main denotes, or `StopsWith` -2, or `StopsWith` -1 |
 
+On the three machines `nano_theorem_*` does not assume `NoCap`, there is no `nano_stop_capacity_*`, and `nano_outcome_*`, `nano_outcome_full_*` have no case -2: with enough work memory no list can be
+full (a full list has 2 GiB; `never_full_*`, Nano/Main/NeverFull.lean).
+
 - `StopsWith`: returns to the caller and halts; the status; output length register 0; **every byte outside the work block
   unchanged**, so the output block is untouched; kept registers kept; machine configured. In the frame this is stronger
   than the success case, which may change the output prefix.

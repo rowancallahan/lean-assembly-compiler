@@ -37,7 +37,8 @@ theorem joint_close_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (
 
 #print axioms joint_close_dm
 
-/-- **the headline theorem on DeepMind ARM** (`Joint.nano_correct_loaded` with `compileNano` on `armDM`) -/
+/-- **the headline theorem on DeepMind ARM** (`Joint.nano_correct_loaded` with `compileNano` on `armDM`).  There is no assumption that no list is full: with enough work memory
+none is (`never_full_armDM`) -/
 theorem nano_correct_dm (V : Type w) [SetTheory V] (src : List UInt8) {o : List (String × X × X)}
     (hemit : emitXs src = .ok o)
     {pre : Array Declaration} {envPre : Env} (hpre : Close.PreludeOk pre envPre) :
@@ -59,6 +60,23 @@ theorem nano_theorem_dm (V : Type w) [SetTheory V]
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Call),
+        ((compileNano (SrcC.mk src) = some compiled) ∧
+          (StartCorrect Proven.Top.armDM startState call compiled.code input) ∧
+          (LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ((out.length ≤ call.outputLength) →
+            (∃ finishState, Finishes Proven.Top.armDM startState call out finishState)) := by
+  obtain ⟨S, hS⟩ := nano_theorem_loaded V Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable compileNano
+    Proven.Apc.Blocks.C_correct_native_release_armDM src o pre envPre h
+  exact ⟨S, fun compiled input s call a => hS compiled input s call ⟨a.1, Proven.Apc.Blocks.never_full_armDM src compiled input s call ⟨a.1, a.2.1, a.2.2.1, a.2.2.2⟩, a.2⟩⟩
+
+/-- the former statement, with the assumption `NoCap` -/
+theorem nano_theorem_dm_noCap (V : Type w) [SetTheory V]
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Call),
         ((compileNano (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
           (StartCorrect Proven.Top.armDM startState call compiled.code input) ∧
           (LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code) ∧
@@ -66,23 +84,12 @@ theorem nano_theorem_dm (V : Type w) [SetTheory V]
         ∃ out : List UInt8, (S.MainDenotes input out) ∧
           ((out.length ≤ call.outputLength) →
             (∃ finishState, Finishes Proven.Top.armDM startState call out finishState)) :=
-  nano_theorem_loaded V Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable compileNano
-    Proven.Apc.Blocks.C_correct_native_release_armDM src o pre envPre h
+  let ⟨S, hS⟩ := nano_theorem_dm V src o pre envPre h
+  ⟨S, fun compiled input s call a => hS compiled input s call ⟨a.1, a.2.2⟩⟩
 
 #print axioms nano_theorem_dm
 
 /-! ## Runs that stop (the companions of the headline; generic: Main/CleanStop.lean) -/
-
-/-- **the capacity stop on DeepMind ARM** (`Joint.nano_stop_capacity`): enough work memory, and the reference semantics stops
-at the buffer capacity: the run returns with status −2, output length 0, and only the work block changed -/
-theorem nano_stop_capacity_dm (src : List UInt8) (compiled : CompiledA) (input : List UInt8)
-    (startState : Proven.Top.armDM.State) (call : Call)
-    (h : (compileNano (SrcC.mk src) = some compiled) ∧ (¬ NoCap src input) ∧
-      (StartCorrect Proven.Top.armDM startState call compiled.code input) ∧ (LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code) ∧
-      (memoryNeeded compiled input ≤ call.workLength)) :
-    ∃ finishState, StopsWith Proven.Top.armDM capStatus startState call finishState :=
-  nano_stop_capacity Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM
-    src compiled input startState call h
 
 /-- **the memory stop on DeepMind ARM** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −1,
 output length 0, and only the work block changed -/
@@ -95,7 +102,7 @@ theorem nano_stop_memory_dm (src : List UInt8) (compiled : CompiledA) (input : L
   nano_stop_memory Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM
     src compiled input startState call h
 
-/-- **every run on DeepMind ARM** (`Joint.nano_outcome`): a clean stop with status −1, a clean stop with status −2, or the
+/-- **every run on DeepMind ARM** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
 output main denotes (in the output block when it fits; an output that does not fit is the one open case) -/
 theorem nano_outcome_dm (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
@@ -106,14 +113,13 @@ theorem nano_outcome_dm (V : Type w) [SetTheory V]
           (StartCorrect Proven.Top.armDM startState call compiled.code input) ∧ (LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code)) →
         ((call.workLength < memoryNeeded compiled input) ∧
           (∃ finishState, StopsWith Proven.Top.armDM oomFlag startState call finishState)) ∨
-        ((¬ NoCap src input) ∧ (∃ finishState, StopsWith Proven.Top.armDM capStatus startState call finishState)) ∨
         (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
           ((out.length ≤ call.outputLength) →
             (∃ finishState, EndsWith Proven.Top.armDM startState call out finishState))) :=
-  nano_outcome V Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM src o pre envPre h
+  nano_outcome_nf V Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM Proven.Apc.Blocks.never_full_armDM src o pre envPre h
 
-/-- **the right answer or a visible stop on DeepMind ARM** (`Joint.nano_outcome_full`): with an output block of at least an
-eighth of the work block, every correctly started run ends with the output main denotes, or stops cleanly with status −2 or −1 -/
+/-- **the right answer or a visible stop on DeepMind ARM** (`Joint.nano_outcome_full_nf`): with an output block of at least an
+eighth of the work block, every correctly started run ends with the output main denotes, or stops cleanly with status −1 -/
 theorem nano_outcome_full_dm (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
@@ -125,11 +131,9 @@ theorem nano_outcome_full_dm (V : Type w) [SetTheory V]
         ∃ finishState,
           (∃ out : List UInt8, (S.MainDenotes input out) ∧
             (EndsWith Proven.Top.armDM startState call out finishState)) ∨
-          (StopsWith Proven.Top.armDM capStatus startState call finishState) ∨
           (StopsWith Proven.Top.armDM oomFlag startState call finishState) :=
-  nano_outcome_full V Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM src o pre envPre h
+  nano_outcome_full_nf V Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM Proven.Apc.Blocks.never_full_armDM src o pre envPre h
 
-#print axioms nano_stop_capacity_dm
 #print axioms nano_stop_memory_dm
 #print axioms nano_outcome_dm
 #print axioms nano_outcome_full_dm
