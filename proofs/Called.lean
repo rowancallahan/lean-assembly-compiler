@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Does
+import Short
 /-! # The record that runs a program of nano: 3
 What the machine code of sandbox/base.lean does around it: the registers for the program, what comes back, the length in cell 1; and for program 0, `sys` itself, that its output are the next records. Assumed is `Ran` (Does.lean): the program gives what its Lean text says, and it writes nowhere but to its output and its own place to work. -/
 namespace Sand
@@ -44,7 +45,11 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
   case neg =>
     walk [st]; refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun _ => ⟨by decide +kernel, halts⟩⟩
     rw [at_204]; apply does; unfold code204; walk [st]; exact ⟨by decide +kernel, halts⟩
-  obtain ⟨small, n6, mm⟩ := R st; rw [inp] at small n6 mm
+  obtain ⟨sm, n6, mm⟩ := R st; rw [inp] at sm n6 mm
+  have small : (P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4))).length ≤ (if nat4 r 0 = 0 then 2097152 else 16777216) := by
+    split
+    · rename_i q; rw [q, P.sys]; exact Nat.le_trans (Sys.m_short _) (by decide)
+    · rename_i q; exact sm q
   generalize ho : P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4)) = out at *
   have h8 : ld8 c'.mem 2159017992 = c.reg 8 := by
     rw [show c.reg 8 = ld8 c1.mem 2159017992 by rw [m1]; exact (ld_same _ _ _).symm]; refine ld_congr fun i h1 h2 => ?_

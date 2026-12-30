@@ -3,7 +3,8 @@
 # build.sh OUTDIR NANO: OUTDIR/sandbox.efi, what the firmware starts: start/entry.S, the base and the programs sys, show, words; fat, boxtables and boxgates from nano's commit. Needs lean, gcc and x86_64-w64-mingw32-gcc, the last two only as assembler and linker. UNPROVEN GLUE.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); export N=$(cd "$2" && pwd) O=$(mkdir -p "$1/s" && cd "$1/s" && pwd); export V=$N/Testing/nano/v2self
-[ "$(git -C "$N" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$N" diff --quiet HEAD
+# Another nano needs a new look first: with this one an output has at most 2 MiB (NanoMain.out_le), more than that ends with status -2 before anything is written behind its place. `sys` needs no such limit (m_short); show, words, fat, boxtables and boxgates have 16 MiB, and the cells of `sys` lie behind them: a nano whose lists grow with the 208 MiB of work memory could give 26
+[ "$(git -C "$N" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$N" diff --quiet HEAD || { echo "nano is not at the commit that this was looked at with; see the lines above in build.sh" >&2; exit 1; }
 [ -x "$O/nanorun" ] || cc -O2 "$V/run/nanorun.c" -o "$O/nanorun"
 [ -s "$O/jx86.bin" ] || { python3 "$V/native_x86/build_jx86.py" > /dev/null; "$O/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$O/jx86.bin" 1024 2> "$O/jx86.log"; }
 one() { set -euo pipefail; t=$(basename "$1" .lean); s=$O/$t.lean
