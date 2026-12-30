@@ -59,7 +59,7 @@ want = [eval(x) for x in re.findall(r'^OUT (\[[^\]]*\])', r.stdout, re.M)]; asse
 def rv(i):
     open('in', 'wb').write(bytes(i))
     if os.path.exists('out'): os.remove('out')
-    st = int(re.search(r'a0 = (-?\d+)', subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out'], capture_output=True, text=True, timeout=300).stderr)[1])
+    st = int(re.search(r'a0 = (-?\d+)', subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out', '16'], capture_output=True, text=True, timeout=300).stderr)[1])
     return st, list(open('out', 'rb').read()) if os.path.exists('out') else []
 def shim(cmd):
     def f(i): r = subprocess.run(cmd, input=bytes(i), capture_output=True); return int(re.search(rb'status (-?\d+)', r.stderr)[1]), list(r.stdout)
