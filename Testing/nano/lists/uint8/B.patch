@@ -82,6 +82,70 @@ index 7232e8325..835f218b5 100644
    · rename_i e; cases e
      simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at h
      obtain ⟨⟨cs', s1⟩, h1, rfl, rfl⟩ := h
+diff --git a/Nano/Expr/ChkEmit.lean b/Nano/Expr/ChkEmit.lean
+index a3668adcf..82f08e5cd 100644
+--- a/Nano/Expr/ChkEmit.lean
++++ b/Nano/Expr/ChkEmit.lean
+@@ -17,8 +17,9 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
+     simp only at h
+   · cases h
+-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
+-    cases hl : ds.getLast? with
++  generalize hds : ds.map DefI.words = dw at h
++  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
++    cases hl : dw.getLast? with
+     | none => simp [hl] at h; cases h
+     | some dl =>
+       cases hmd : isMain dl
+@@ -28,7 +29,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+   simp only [hl, hmd] at h
+   by_cases hn : NumSpec.numOkP as = true
+   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
+-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
++    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+       rw [he] at h <;> simp only at h
+     · cases h
+     rw [ite_eq_left trivial] at h
+@@ -43,7 +44,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+     rotate_left
+     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hfn] at h
+-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
++    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+     rotate_left
+     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hsig] at h
+@@ -76,8 +77,9 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
+     simp only at h
+   · cases h
+-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
+-    cases hl : ds.getLast? with
++  generalize hds : ds.map DefI.words = dw at h
++  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
++    cases hl : dw.getLast? with
+     | none => simp [hl] at h; cases h
+     | some dl =>
+       cases hmd : isMain dl
+@@ -87,7 +89,7 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+   simp only [hl, hmd] at h
+   by_cases hn : NumSpec.numOkP as = true
+   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
+-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
++    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+       rw [he] at h <;> simp only at h
+     · cases h
+     rw [ite_eq_left trivial] at h
+@@ -102,7 +104,7 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+     rotate_left
+     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hfn] at h
+-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
++    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+     rotate_left
+     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hsig] at h
 diff --git a/Nano/Expr/Correct.lean b/Nano/Expr/Correct.lean
 index eb0f4b07a..fd3d966d0 100644
 --- a/Nano/Expr/Correct.lean
@@ -185,7 +249,7 @@ index 1de574a48..ac7c7737a 100644
    | .cont e, bs, exp, x, sh, h => by
      rw [emit.eq_def] at h
 diff --git a/Nano/Expr/EmitInduct.lean b/Nano/Expr/EmitInduct.lean
-index 4971fe39d..1d4333574 100644
+index 4971fe39d..ae76f0b7a 100644
 --- a/Nano/Expr/EmitInduct.lean
 +++ b/Nano/Expr/EmitInduct.lean
 @@ -96,6 +96,10 @@ abbrev SelfCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh)
@@ -208,10 +272,21 @@ index 4971fe39d..1d4333574 100644
      all_goals try cases h
      rcases h2 : emit cx ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
        simp only at h
-@@ -339,6 +343,15 @@ theorem emit_blt {ME : MotN} {MA : MotA} (c : BltCl cx ME MA) {p : Nat} {as : Li
+@@ -339,6 +343,26 @@ theorem emit_blt {ME : MotN} {MA : MotA} (c : BltCl cx ME MA) {p : Nat} {as : Li
    obtain ⟨rfl, rfl⟩ := h
    exact key _ hp h2 (ih _ _ _ h2)
  
++theorem con_inv {bs : Bs} {exp : Option Sh} {b : Bool} {e : Na} {x : X} {os : Option Sh} (h : emit cx bs exp (.con b e) = some (x, os)) :
++    os = some .uw ∧ emit cx bs (some .uw) e = some (x, some .uw) := by
++  simp only [emit, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists] at h
++  obtain ⟨y, s, h1, h⟩ := h
++  split at h
++  · rename_i hs
++    simp only [Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
++    obtain ⟨rfl, rfl⟩ := h
++    have : s = some .uw := by simpa using hs
++    subst this; exact ⟨rfl, h1⟩
++  · cases h
 +theorem emit_con {ME : MotN} (c : ConCl cx ME) {b : Bool} {e : Na} (ih : EH cx ME e) : EH cx ME (.con b e) := by
 +  intro bs exp x os h
 +  simp only [emit, bind, Option.bind] at h
@@ -224,7 +299,7 @@ index 4971fe39d..1d4333574 100644
  theorem emit_cont {ME : MotN} {MA : MotA} (c : ContCl cx ME) (cp : ContPairCl cx ME MA) {e : Na} (ihe : EH cx ME e)
      (hcs : ∀ (cs : List Na), e = .pair cs → AH cx MA cs) : EH cx ME (.cont e) := by
    intro bs exp x os h
-@@ -421,10 +434,10 @@ variable {ME : MotN} {MA : MotA}
+@@ -421,10 +445,10 @@ variable {ME : MotN} {MA : MotA}
    (hpair : ∀ (a b : Na), EH cx ME a → EH cx ME b → EH cx ME (.pair [a, b]))
    (hcall : ∀ (i : Nat) (as : List Na), AH cx MA as → (∀ (a0 : Na) (rest : List Na), as = a0 :: rest → AH cx MA rest) →
      EH cx ME (.call i as))
@@ -237,7 +312,7 @@ index 4971fe39d..1d4333574 100644
  
  set_option linter.unusedSectionVars false in  -- each of the two uses the other's hypotheses through the recursion
  mutual
-@@ -443,6 +456,7 @@ theorem emit_rec : ∀ (e : Na), EH cx ME e
+@@ -443,6 +467,7 @@ theorem emit_rec : ∀ (e : Na), EH cx ME e
    | .call i (a :: as) => hcall i (a :: as) (args_rec (a :: as)) (fun _ _ h => by cases h; exact args_rec as)
    | .prim p as => hprim p as (args_rec as)
    | .blt p as => hblt p as (args_rec as)
@@ -245,7 +320,7 @@ index 4971fe39d..1d4333574 100644
    | .nil lst => hnil lst
    | .loop z s => emit_loop z s
    | .cont (.pair cs) => hcont _ (emit_rec (.pair cs)) (fun cs' h => by cases h; exact args_rec cs)
-@@ -454,6 +468,7 @@ theorem emit_rec : ∀ (e : Na), EH cx ME e
+@@ -454,6 +479,7 @@ theorem emit_rec : ∀ (e : Na), EH cx ME e
    | .cont (.call i as) => hcont _ (emit_rec _) (fun _ h => by cases h)
    | .cont (.prim p as) => hcont _ (emit_rec _) (fun _ h => by cases h)
    | .cont (.blt p as) => hcont _ (emit_rec _) (fun _ h => by cases h)
@@ -253,7 +328,7 @@ index 4971fe39d..1d4333574 100644
    | .cont (.nil l) => hcont _ (emit_rec _) (fun _ h => by cases h)
    | .cont (.loop z s) => hcont _ (emit_rec _) (fun _ h => by cases h)
    | .cont (.cont e) => hcont _ (emit_rec _) (fun _ h => by cases h)
-@@ -479,6 +494,7 @@ structure EmitCl (ME : MotN) (MA : MotA) : Prop where
+@@ -479,6 +505,7 @@ structure EmitCl (ME : MotN) (MA : MotA) : Prop where
    nil : NilCl ME
    prim : PrimCl cx ME MA
    blt : BltCl cx ME MA
@@ -261,7 +336,7 @@ index 4971fe39d..1d4333574 100644
    cont : ContCl cx ME
    contp : ContPairCl cx ME MA
    anil : ArgsNilCl MA
-@@ -489,11 +505,11 @@ and `args` -/
+@@ -489,11 +516,11 @@ and `args` -/
  theorem emit_induct {ME : MotN} {MA : MotA} (c : EmitCl cx ME MA) : (∀ (e : Na), EH cx ME e) ∧ (∀ (as : List Na), AH cx MA as) :=
    have hE := emit_rec (emit_const c.const) (emit_loc c.loc) (fun _ _ _ => emit_bin c.bin) (fun _ _ _ _ _ => emit_ite c.ite)
      (fun _ _ _ _ _ => emit_let c.let_ c.letp) (fun _ _ => emit_pair c.pair) (fun _ _ => emit_call c.call c.self)
@@ -7816,18 +7891,20 @@ index e6a8d165c..a04fe0122 100644
      intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
    case A.blt =>
 diff --git a/Nano/Parser/SlotsP.lean b/Nano/Parser/SlotsP.lean
-index e5b369fb9..62479c96e 100644
+index e5b369fb9..e71807df1 100644
 --- a/Nano/Parser/SlotsP.lean
 +++ b/Nano/Parser/SlotsP.lean
-@@ -84,6 +84,7 @@ theorem len_cl : NdCl (fun e => ∀ w, e = .prim 1 w → w = []) := by
+@@ -84,6 +84,9 @@ theorem len_cl : NdCl (fun e => ∀ w, e = .prim 1 w → w = []) := by
      match xs, hl with
      | [x], _ => rfl
    case blt => intro t pid ps rs xs _ _ _ _ w e; unfold bltNd at e; (repeat' split at e) <;> cases e
-+  case one => intro a _ w e; cases e
++  case one => intro op a b _ w e; cases e
++  case hid => intro a _ w e; unfold hide at e; repeat' split at e
++              all_goals first | (cases e; done) | (simp at e; done) | skip
    all_goals intros; simp_all
  
  /-- arguments read before and after the counter's name -/
-@@ -137,6 +138,19 @@ theorem ch_all (f : Nat) :
+@@ -137,6 +140,19 @@ theorem ch_all (f : Nat) :
    case L.bin =>
      intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl n0 na
      exact nl n0 (na.app nb)
@@ -7847,3 +7924,1692 @@ index e5b369fb9..62479c96e 100644
    case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact ng ps
    case A.blt =>
      intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng
+diff --git a/Nano/Tests/MainWitness.lean b/Nano/Tests/MainWitness.lean
+index 8050c17a4..7c23868d8 100644
+--- a/Nano/Tests/MainWitness.lean
++++ b/Nano/Tests/MainWitness.lean
+@@ -53,18 +53,21 @@ set_option maxRecDepth 100000
+ def x1 : List UInt8 := "def m (x : List UInt8) : List UInt8 := []".toUTF8.toList
+ def t1 : List UInt64 := [1, 14, 1, 109, 0, 6, 14, 1, 120, 0, 8, 37, 38, 7, 8, 37, 38, 9, 30, 31]
+ def a1 : List UInt64 := [2, 20, 0, 0, 0, 0, 1, 9, 5, 21]
++set_option maxHeartbeats 800000 in
+ theorem w1 : Acc x1 t1 a1 := stages x1 t1 a1 [[]] (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+   (by decide +kernel) (by decide +kernel) (by decide +kernel)
+ 
+ /-- ParSpec's ex1: two defs, BIN/CONST, prims RD/PUT/BNEW, a call -/
+ def x2 : List UInt8 := ex1.toUTF8.toList
+ def a2 : List UInt64 := [2, 20, 0, 2, 2, 0, 1, 3, 1, 2, 0, 1, 3, 3, 2, 1, 1, 1, 3, 21, 20, 1, 0, 0, 0, 1, 9, 4, 9, 5, 8, 0, 2, 9, 2, 1, 0, 1, 2, 21]
++set_option maxHeartbeats 800000 in
+ theorem w2 : Acc x2 (C.s10 x2) a2 := stages x2 (C.s10 x2) a2 [[0, 0], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+   (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+ 
+ /-- ParSpec's ex3: a fuel loop with CONTINUE, `len'`, `len` -/
+ def x3 : List UInt8 := ex3.toUTF8.toList
+ def a3 : List UInt64 := [2, 20, 0, 2, 2, 1, 1, 10, 2, 1, 1, 4, 2, 2, 1, 1, 9, 3, 11, 3, 1, 2, 1, 1, 1, 1, 2, 1, 1, 21, 20, 1, 0, 0, 0, 1, 9, 4, 9, 5, 8, 0, 2, 9, 1, 1, 0, 21]
++set_option maxHeartbeats 800000 in
+ theorem w3 : Acc x3 (C.s10 x3) a3 := stages x3 (C.s10 x3) a3 [[0, 0], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+   (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+ 
+diff --git a/bridge/Bridge/Close/Avoid.lean b/bridge/Bridge/Close/Avoid.lean
+index cf2eb8119..155370545 100644
+--- a/bridge/Bridge/Close/Avoid.lean
++++ b/bridge/Bridge/Close/Avoid.lean
+@@ -106,7 +106,7 @@ theorem avoidC_tr : ∀ {x : X}, avoidX L x = true → avoidC L (tr x) = true
+     simp [tr, avoidC, avoidC_tr h.1.1, avoidC_tr h.1.2, avoidC_tr h.2]
+ 
+ theorem avoidX_shTy (hF : FixOff L) : ∀ s : Sh, avoidX L (shTy s) = true
+-  | .uw => by simp [shTy, U, avoidX, hF "UInt64" (by simp [fixS])]
++  | .uw | .b8 | .big => by simp [shTy, U, avoidX, hF "UInt64" (by simp [fixS])]
+   | .bf => by simp [shTy, avoidX, hF "Buf" (by simp [fixS])]
+   | .nt => by simp [shTy, avoidX, hF "Nat" (by simp [fixS])]
+   | .ls => by simp [shTy, avoidX, hF "List" (by simp [fixS]), hF "UInt8" (by simp [fixS])]
+diff --git a/bridge/Bridge/Close/AvoidSelf.lean b/bridge/Bridge/Close/AvoidSelf.lean
+index 369535df7..ba12fadac 100644
+--- a/bridge/Bridge/Close/AvoidSelf.lean
++++ b/bridge/Bridge/Close/AvoidSelf.lean
+@@ -25,7 +25,7 @@ theorem renX_piX' (D : List String) (r : X) : ∀ ts : List X,
+     simp only [Gen.genDef.piX', List.foldr_cons, List.map_cons, renX] at *; rw [ih]
+ 
+ theorem consts_shTy : ∀ s : Sh, "Nat.casesOn" ∉ consts (shTy s)
+-  | .uw => by simp [shTy, U, consts]
++  | .uw | .b8 | .big => by simp [shTy, U, consts]
+   | .bf | .nt => by simp [shTy, consts]
+   | .ls => by simp [shTy, consts]
+   | .p a b => by simp [shTy, ExprSpec.apps, consts, consts_shTy a, consts_shTy b]
+@@ -78,7 +78,7 @@ theorem hself_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitX
+       have g2 : (o.map (·.1))[j] = n := by
+         simp only [List.getElem_map]; rw [(List.getElem?_eq_some_iff.mp hj).2]
+       rw [g1] at a1; rw [g2] at a2; omega
+-  · obtain ⟨ps', res', b', hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
++  · obtain ⟨ps', res', b', hcl, hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
+     simp only at hty hval
+     have hNC : "Nat.casesOn" ∈ consts v := by
+       rw [hv]; refine consts_lamX_loop P _ ?_
+@@ -97,7 +97,7 @@ theorem hself_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitX
+           rw [e'] at this; simp [reserved] at this
+       rw [hty, renX_piX', List.map_map] at hs
+       rw [show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD), renX_shTy hD,
+-        Gen.ShapeB.sigTy_piX'] at hs
++        Gen.ShapeB.sigTy_piX' _ _ hcl] at hs
+       cases hs
+       rw [hval, renX_lamX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD)] at hb
+       have := Gen.ShapeB.strip_lamX'
+@@ -147,11 +147,11 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
+   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
+   simp only at hs hb ⊢
+   rw [Gen.renN_renS (List.mem_map_of_mem hmem)]
+-  obtain ⟨ps', res', b', hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
++  obtain ⟨ps', res', b', hcl, hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
+   simp only at hty hval
+   have hD := renDom_res hres
+   rw [hty, renX_piX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD), renX_shTy hD,
+-    Gen.ShapeB.sigTy_piX'] at hs
++    Gen.ShapeB.sigTy_piX' _ _ hcl] at hs
+   cases hs
+   rw [hval, renX_lamX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD)] at hb
+   have hst := Gen.ShapeB.strip_lamX' (renX (renDom o) b') (ps.map shTy)
+diff --git a/bridge/Bridge/Close/AvoidShape.lean b/bridge/Bridge/Close/AvoidShape.lean
+index 55360fff1..e1f008caa 100644
+--- a/bridge/Bridge/Close/AvoidShape.lean
++++ b/bridge/Bridge/Close/AvoidShape.lean
+@@ -24,6 +24,8 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
+   intro s
+   induction s with
+   | uw => decide +kernel
++  | b8 => decide +kernel
++  | big => decide +kernel
+   | nt => decide +kernel
+   | ls => decide +kernel
+   | bf => decide +kernel
+@@ -33,7 +35,7 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
+     simp [inhS, mkTe, Engine.apps, avoidC, hm, iha, ihb, avoidC_trS hF]
+ 
+ theorem avoidC_inhE {L : Name → Bool} (hN : NoPre L) (s : Sh) : avoidC L (inhE (trS s)) = true := by
+-  rw [inhE, shOfE_trS]
++  rw [inhE_trS]
+   exact avoidC_mono hN (avoidC_inhS_close s)
+ 
+ private theorem thmRK_auxThm {L : Name → Bool} (hN : NoPre L) (name : Name) (Ts : List Sh) (S : Sh) (rhs : Expr)
+diff --git a/bridge/Bridge/Close/Common.lean b/bridge/Bridge/Close/Common.lean
+index 118775c48..040306d57 100644
+--- a/bridge/Bridge/Close/Common.lean
++++ b/bridge/Bridge/Close/Common.lean
+@@ -112,20 +112,24 @@ theorem lastArg_apps_append (f : Expr) (l : List Expr) (x : Expr) :
+   | nil => rfl
+   | cons a l ih => exact ih (.app f a)
+ 
+-theorem shOfE_trS : ∀ (s : Sh), shOfE (trS s) = some s := by
++theorem shOfE_trS : ∀ (s : Sh), shOfE (trS s) = some (wSh s) := by
+   intro s
+   induction s with
+   | uw => decide +kernel
++  | b8 => decide +kernel
++  | big => decide +kernel
+   | nt => decide +kernel
+   | ls => decide +kernel
+   | bf => decide +kernel
+   | p a b iha ihb =>
+     simp only [trS, shTy] at *
+     have : trName "Prod" = Real.NanoDen.nm "Prod" := by decide +kernel
+-    simp [ExprSpec.apps, Real.tr, shOfE, this, iha, ihb]
++    simp [ExprSpec.apps, Real.tr, shOfE, this, iha, ihb, wSh]
+ 
+ /-! ## records: `itRK`, the table, the dedup fold -/
+ 
++theorem inhE_trS (s : Sh) : inhE (trS s) = inhS s := by simp [inhE, shOfE_trS, inhS_w]
++
+ theorem itRK_it {t : Thm} {r : RK} (h : itRK t = some r) : ∃ s, r = .it s := by
+   unfold itRK at h
+   split at h
+diff --git a/bridge/Bridge/Close/FullLpKS.lean b/bridge/Bridge/Close/FullLpKS.lean
+index bdc913c7b..2c530c331 100644
+--- a/bridge/Bridge/Close/FullLpKS.lean
++++ b/bridge/Bridge/Close/FullLpKS.lean
+@@ -50,8 +50,8 @@ theorem kind_thmRK {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allE
+     have hT := casesThm_Ts name Γ' l r S' rhs'
+     have e1 : (casesThm name Γ' l r S' rhs').Ts.take ((casesThm name Γ' l r S' rhs').Ts.length - 2) =
+         (Γ'.map trS).reverse := by rw [hT]; simp
+-    have e2 : inhE (trS l) = inhS l := by simp [inhE, shOfE_trS]
+-    have e3 : inhE (trS r) = inhS r := by simp [inhE, shOfE_trS]
++    have e2 : inhE (trS l) = inhS l := inhE_trS _
++    have e3 : inhE (trS r) = inhS r := inhE_trS _
+     show csB _ _ _ _ _ _ _ _ _ _ _ _ = true
+     rw [e1, e2, e3]
+     refine csB_tab _ (isAux_of_eq hk0) hok' ⟨hgood.1, hgood.2.1, hgood.2.2.1⟩ (fun s hs => ?_)
+diff --git a/bridge/Bridge/Close/FullLpS.lean b/bridge/Bridge/Close/FullLpS.lean
+index 3736de271..62244f47b 100644
+--- a/bridge/Bridge/Close/FullLpS.lean
++++ b/bridge/Bridge/Close/FullLpS.lean
+@@ -48,14 +48,15 @@ theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List
+ 
+ 
+ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+-    ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX (mv di.cj di.params) (shTy di.res) ∧ e0.2.2 = lamX (mv di.cj di.params) bx ∧
++    ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX (mv di.cj di.params) (shTy di.res) ∧ e0.2.2 = lamX (mv di.cj di.params) bx ∧ WDef di ∧
+       EngineLam.wfk di.params.length (tr bx) = true ∧
+       (noNC bx = true ∨ ∃ zx sx, bx = ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
+           .bv (di.params.length - 1 - di.cj), zx, .lam (.c "Nat" []) sx] ∧
+         mentions (di.params.length - 1 - di.cj) zx = false ∧ mentions (di.params.length - 1 - di.cj + 1) sx = false) := by
+-  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, hres, hlen, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
++  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, ⟨ds0, hpd, hds⟩, _hn, he, hnd, hres, hlen, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
+   have he' : emitAll ds 0 as (sideLets toks, sideNils toks)
+       = some o := he
++  have hw : WD ds := hds ▸ WD_words _
+   obtain ⟨hol, hspec⟩ := emitAll_spec he'
+   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
+       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
+@@ -66,7 +67,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h :
+     rw [hi] at e1; cases e1
+     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
+     refine ⟨reserved_res (hres _ hm), ?_⟩
+-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
++    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
+     intro n hn
+     rcases hl : o.lookup n with _ | ⟨ty, v⟩
+@@ -79,9 +80,10 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h :
+   simp only [Option.some.injEq] at e2
+   obtain ⟨-, rfl, rfl⟩ := e2
+   have hty := emitDef_ty e3
++  have hwd : WDef di := hw _ (List.mem_of_getElem? e1)
+   obtain ⟨bx, hv, hw, -⟩ := emitDef_scope e3
+   have hbl : (srcV di.cj (binders 0 di.params [])).length = di.params.length := src_len _ _
+-  refine ⟨di, bx, hty, hv, hw, ?_⟩
++  refine ⟨di, bx, hty, hv, hwd, hw, ?_⟩
+   by_cases hl : ∀ z s, b ≠ .loop z s
+   · obtain ⟨bx', hv', hn⟩ := emitDef_plain_noNC hD (hD _ _ e1) hP hl e3
+     rw [hv] at hv'
+@@ -124,11 +126,11 @@ theorem loop_minor_scope {o : List (String × X × X)} {kf : Nat} {e : String ×
+   have hD : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
+     obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
+     exact (Bridge.Gen.ProgAll.emitXs_names hsrc).2 e he
+-  obtain ⟨di, bx, hty, hv, hw, hcs⟩ := emitXs_body_facts hsrc e0 he0
++  obtain ⟨di, bx, hty, hv, hwd, hw, hcs⟩ := emitXs_body_facts hsrc e0 he0
+   have hsig := hc.sig
+   have hbody := hc.body
+   simp only [hty, hv] at hsig hbody
+-  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX'] at hsig
++  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX' _ _ (clean_mv hwd)] at hsig
+   simp only [Option.some.injEq, Prod.mk.injEq] at hsig
+   obtain ⟨rfl, rfl⟩ := hsig
+   rw [lamX_eq, renX_lamX' hD] at hbody
+diff --git a/bridge/Bridge/Close/FullLpSann.lean b/bridge/Bridge/Close/FullLpSann.lean
+index 1a41b1668..ab0a33703 100644
+--- a/bridge/Bridge/Close/FullLpSann.lean
++++ b/bridge/Bridge/Close/FullLpSann.lean
+@@ -11,6 +11,7 @@ open Bridge.Gen.XshOk Bridge.Gen.XshProg
+ /-- a strengthening of `emitDef_ann`: a loop-shaped stripped body has both arms annotated -/
+ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List DefI} {di : DefI} {b : Na}
+     {ty v : X}
++    (hcl : WDef di)
+     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
+     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
+@@ -54,7 +55,7 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
+         rw [hctx]; rfl
+       rw [hctx'] at hks
+       refine ⟨max kz ks, fun k' hk ps res bb h1 h2 ls Mo fi z' T s' hb => ?_⟩
+-      rw [sigTy_piX] at h1
++      rw [sigTy_def hcl] at h1
+       simp only [Option.some.injEq, Prod.mk.injEq] at h1
+       obtain ⟨rfl, rfl⟩ := h1
+       rw [List.length_map, strip_lamX] at h2
+@@ -72,7 +73,7 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
+       obtain ⟨rfl, rfl⟩ := h
+       obtain ⟨-, nb, -⟩ := (emit_ok H b _ _ _ _ hb).1
+       refine ⟨0, fun k' hk ps res bb h1 h2 ls Mo fi z' T s' hb' => ?_⟩
+-      rw [sigTy_piX] at h1
++      rw [sigTy_def hcl] at h1
+       simp only [Option.some.injEq, Prod.mk.injEq] at h1
+       obtain ⟨rfl, rfl⟩ := h1
+       rw [List.length_map, strip_lamX] at h2
+@@ -81,7 +82,7 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
+       simp [noNC, outside] at nb
+     · cases h
+ 
+-theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
++theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
+     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+     (hres : ∀ e ∈ o, reserved e.1 = false) :
+     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
+@@ -97,7 +98,7 @@ theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (Str
+     rw [hi] at e1; cases e1
+     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
+     refine ⟨reserved_res (hres _ hm), ?_⟩
+-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
++    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
+     intro n hn
+     rcases hl : o.lookup n with _ | ⟨ty, v⟩
+@@ -112,7 +113,7 @@ theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (Str
+     obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
+     simp only [Nat.zero_add] at e1
+     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
+-    exact lpS_emitDef_ann2 hD (hD j di e1) hP e3
++    exact lpS_emitDef_ann2 (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
+   exact fuel_all (P := fun k' e => ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
+       ∀ ls Mo fi z T s, bb = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) →
+         annOk (sigOf o) k' ps.reverse z = true ∧ annOk (sigOf o) k' (.nt :: ps.reverse) s = true) hent
+@@ -121,8 +122,8 @@ theorem lpS_emitXs_ann2 {src : List UInt8} {o : List (String × X × X)} (h : em
+     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
+       ∀ ls Mo fi z T s, bb = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) →
+         annOk (sigOf o) k' ps.reverse z = true ∧ annOk (sigOf o) k' (.nt :: ps.reverse) s = true := by
+-  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+-  exact lpS_annTable2 he hlen hnd hres
++  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, ⟨ds0, hpd, rfl⟩, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
++  exact lpS_annTable2 (WD_words _) he hlen hnd hres
+ 
+ end Bridge.Gen.Ann
+ 
+@@ -252,8 +253,8 @@ theorem lpCtx_ann {o : List (String × X × X)} (h : ∃ src, emitXs src = .ok o
+   have hsig := hc.sig
+   have hbody := hc.body
+   simp only at hsig hbody
+-  obtain ⟨ps0, res0, b0, hty0, -, -⟩ := Gen.ShapeB.emitXs_form hsrc e0 he0
+-  have hs0 : sigTy e0.2.1 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0
++  obtain ⟨ps0, res0, b0, hcl, hty0, -, -⟩ := Gen.ShapeB.emitXs_form hsrc e0 he0
++  have hs0 : sigTy e0.2.1 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0 hcl
+   have hs1 := Gen.RenProg.sigTy_ren (renDom_res hres) _ _ hs0
+   rw [hsig] at hs1
+   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs1)
+diff --git a/bridge/Bridge/Close/FullLpSelf.lean b/bridge/Bridge/Close/FullLpSelf.lean
+index 8067e2094..934e645e4 100644
+--- a/bridge/Bridge/Close/FullLpSelf.lean
++++ b/bridge/Bridge/Close/FullLpSelf.lean
+@@ -19,7 +19,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X ×
+   have hD : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
+     obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
+     exact hres e he
+-  obtain ⟨ds, as, st, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
++  obtain ⟨ds, as, st, hw, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
+   obtain ⟨hol, hspec⟩ := emitAll_spec he
+   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem he0
+   obtain ⟨di, ty, v, b, e1, e2, e3, e4⟩ := hsp j (by omega)
+@@ -31,7 +31,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X ×
+   have hsig := hc.sig
+   have hbody := hc.body
+   simp only [hty, hv] at hsig hbody
+-  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX'] at hsig
++  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX' _ _ (clean_mv (hw _ (List.mem_of_getElem? e1)))] at hsig
+   simp only [Option.some.injEq, Prod.mk.injEq] at hsig
+   obtain ⟨rfl, rfl⟩ := hsig
+   rw [lamX_eq, renX_lamX' hD] at hbody
+@@ -49,7 +49,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X ×
+       rw [hi] at f1; cases f1
+       have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? f2
+       refine ⟨reserved_res (hres _ hm), ?_⟩
+-      simp [sigOf, lookup_nodup hnd hm, emitDef_ty f3, sigTy_piX]
++      simp [sigOf, lookup_nodup hnd hm, emitDef_ty f3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+     have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
+       intro n hn
+       rcases hlk : o.lookup n with _ | ⟨ty, v⟩
+diff --git a/bridge/Bridge/Close/FullPAuxGen.lean b/bridge/Bridge/Close/FullPAuxGen.lean
+index 119016e65..1dd4d31b0 100644
+--- a/bridge/Bridge/Close/FullPAuxGen.lean
++++ b/bridge/Bridge/Close/FullPAuxGen.lean
+@@ -75,7 +75,7 @@ theorem le_foldl_max {α : Type} (f : α → Nat) : ∀ (l : List α) (m : Nat),
+ 
+ theorem fuelOf_le {L : List Thm} {t : Thm} (ht : t ∈ L) {s : Sh} (hs : trS s ∈ t.Ts) : 3 * pc s + 4 ≤ fuelOf L := by
+   have h := (le_foldl_max needT (L.flatMap (·.Ts)) 0).2 (trS s) (List.mem_flatMap.mpr ⟨t, ht, hs⟩)
+-  have e : needT (trS s) = 3 * pc s + 4 := by simp [needT, shOfE_trS]
++  have e : needT (trS s) = 3 * pc s + 4 := by simp [needT, shOfE_trS, pc_w]
+   rw [e] at h; exact h
+ 
+ theorem isAux_of_eq {name : Name} (h : Gen.auxName? (name.str "eq") = some name) : isAuxName name = true := by
+diff --git a/bridge/Bridge/Close/FullPCs.lean b/bridge/Bridge/Close/FullPCs.lean
+index 1f3a3b0b6..08f7c596b 100644
+--- a/bridge/Bridge/Close/FullPCs.lean
++++ b/bridge/Bridge/Close/FullPCs.lean
+@@ -95,7 +95,7 @@ def fuelCs (L : List Thm) : Nat := (L.flatMap (fun t => t.S :: t.Ts)).foldl (fun
+ 
+ theorem fuelCs_le {L : List Thm} {t : Thm} (ht : t ∈ L) {s : Sh} (hs : trS s ∈ t.S :: t.Ts) : nI s + 4 ≤ fuelCs L := by
+   have h := (le_foldl_max needI (L.flatMap (fun t => t.S :: t.Ts)) 0).2 (trS s) (List.mem_flatMap.mpr ⟨t, ht, hs⟩)
+-  have e : needI (trS s) = nI s + 4 := by simp [needI, shOfE_trS]
++  have e : needI (trS s) = nI s + 4 := by simp [needI, shOfE_trS, nI_w]
+   rw [e] at h; exact h
+ 
+ theorem foldl_max_le {α : Type} (f : α → Nat) (B : Nat) : ∀ (l : List α) (m : Nat), m ≤ B → (∀ x ∈ l, f x ≤ B) →
+@@ -158,8 +158,8 @@ theorem cs_full {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allEqs
+     have hT := casesThm_Ts name Γ' l r S' rhs'
+     have e1 : (casesThm name Γ' l r S' rhs').Ts.take ((casesThm name Γ' l r S' rhs').Ts.length - 2) =
+         (Γ'.map trS).reverse := by rw [hT]; simp
+-    have e2 : inhE (trS l) = inhS l := by simp [inhE, shOfE_trS]
+-    have e3 : inhE (trS r) = inhS r := by simp [inhE, shOfE_trS]
++    have e2 : inhE (trS l) = inhS l := inhE_trS _
++    have e3 : inhE (trS r) = inhS r := inhE_trS _
+     rw [e1, e2, e3]
+     refine csB_tab _ (isAux_of_eq hk0) hok' ⟨hgood.1, hgood.2.1, hgood.2.2.1⟩ (fun s hs => ?_)
+     refine Nat.le_trans (fuelCs_le hall (s := s) ?_) hK
+diff --git a/bridge/Bridge/Close/FullPInh.lean b/bridge/Bridge/Close/FullPInh.lean
+index 5f9849aed..7274e61dd 100644
+--- a/bridge/Bridge/Close/FullPInh.lean
++++ b/bridge/Bridge/Close/FullPInh.lean
+@@ -11,8 +11,12 @@ def nI : Sh → Nat
+   | .p a b => nI a + nI b + 6
+   | _ => 4
+ 
++theorem nI_w : ∀ s : Sh, nI (ExprSpec.wSh s) = nI s
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
++  | .p a b => by simp only [ExprSpec.wSh, nI, nI_w a, nI_w b]
++
+ theorem pc_le_nI : ∀ s : Sh, 4 ≤ nI s ∧ 3 * pc s ≤ nI s
+-  | .uw => by simp [pc, nI]
++  | .uw | .b8 | .big => by simp [pc, nI]
+   | .nt => by simp [pc, nI]
+   | .ls => by simp [pc, nI]
+   | .bf => by simp [pc, nI]
+@@ -49,7 +53,7 @@ theorem infer_mk {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B a
+ 
+ theorem infer_inhS : ∀ (s : Sh) (K : Nat), nI s ≤ K →
+     infer (closeTab []) Gen.fragEqs [] K (inhS s) = some (trS s)
+-  | .uw, K, hK => by
++  | .uw, K, hK | .b8, K, hK | .big, K, hK => by
+     have : infer (closeTab []) Gen.fragEqs [] 4 (inhS .uw) = some (trS .uw) := by decide +kernel
+     exact Bridge.Gen.InferN.infer_mono this (by simp [nI] at hK; omega)
+   | .nt, K, hK => by
+@@ -79,7 +83,7 @@ theorem inhS_tab0 (s : Sh) (K : Nat) (hK : nI s ≤ K) :
+   simp [Engine.tyOk, infer_inhS s K hK]
+ 
+ theorem goodN_inhS : ∀ s : Sh, ∀ n ∈ consts (inhS s), goodN n = true
+-  | .uw => by
++  | .uw | .b8 | .big => by
+     have h : ((consts (inhS .uw)).all goodN) = true := by decide +kernel
+     exact fun n hn => List.all_eq_true.mp h n hn
+   | .nt => by
+diff --git a/bridge/Bridge/Close/Gen.lean b/bridge/Bridge/Close/Gen.lean
+index 9d733a792..571a46556 100644
+--- a/bridge/Bridge/Close/Gen.lean
++++ b/bridge/Bridge/Close/Gen.lean
+@@ -22,12 +22,16 @@ open Bridge.Real.NanoDen (nm nm2)
+ 
+ /-- an inhabitant of a shape's type (the witnesses `cases_step` asks for) -/
+ def inhS : Sh → Expr
+-  | .uw => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
++  | .uw | .b8 | .big => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
+   | .nt => Real.NanoLDen.litC 0
+   | .ls => Real.NanoDen.encL []
+   | .bf => .const (nm "bnew") []
+   | .p a b => mkTe (trS a) (trS b) (inhS a) (inhS b)
+ 
++theorem inhS_w : ∀ s : Sh, inhS (wSh s) = inhS s
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
++  | .p a b => by simp only [wSh, inhS, trS_w, inhS_w a, inhS_w b]
++
+ /-- the shape whose type is `e` -/
+ def shOfE : Expr → Option Sh
+   | .app (.app (.const p _) a) b =>
+diff --git a/bridge/Bridge/Close/ItClosed.lean b/bridge/Bridge/Close/ItClosed.lean
+index 5baa23394..0be04c47c 100644
+--- a/bridge/Bridge/Close/ItClosed.lean
++++ b/bridge/Bridge/Close/ItClosed.lean
+@@ -40,7 +40,7 @@ theorem fragEqs_noC (n : Name) (hn : itPre n = true) : ∀ q ∈ Gen.fragEqs, no
+   all_goals decide +kernel
+ 
+ theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
+-  | .uw | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
++  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
+   | .p a b => by
+     have ha := trS_cl a
+     have hb := trS_cl b
+@@ -48,7 +48,7 @@ theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
+     simp [trS, shTy, ExprSpec.apps, tr, ecl, trLevel, lcl, ha, hb]
+ 
+ theorem trS_wfk : ∀ (s : Sh) (k : Nat), EngineLam.wfk k (trS s) = true
+-  | .uw, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
++  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
+   | .p a b, k => by
+     have ha := trS_wfk a k
+     have hb := trS_wfk b k
+diff --git a/bridge/Bridge/Close/ItTab.lean b/bridge/Bridge/Close/ItTab.lean
+index 8eb559098..8722d7535 100644
+--- a/bridge/Bridge/Close/ItTab.lean
++++ b/bridge/Bridge/Close/ItTab.lean
+@@ -73,10 +73,15 @@ def pc : Sh → Nat
+   | .p a b => pc a + pc b + 1
+   | _ => 0
+ 
++theorem pc_w : ∀ s : Sh, pc (ExprSpec.wSh s) = pc s
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
++  | .p a b => by simp only [ExprSpec.wSh, pc, pc_w a, pc_w b]
++
+ theorem consts_trS : ∀ s : Sh, ∀ n ∈ consts (trS s),
+     n ∈ [nm "Prod", nm "UInt64", nm "Nat", nm "List", nm "UInt8", nm "Buf"]
+-  | .uw, n, h => by
++  | .uw, n, h | .b8, n, h | .big, n, h => by
+     have e : consts (trS .uw) = [nm "UInt64"] := rfl
++    change n ∈ consts (trS .uw) at h
+     rw [e] at h; simp only [List.mem_singleton] at h; subst h; decide
+   | .nt, n, h => by
+     have e : consts (trS .nt) = [nm "Nat"] := rfl
+@@ -131,7 +136,7 @@ theorem infer_prod {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B
+ 
+ theorem infer_trS : ∀ (s : Sh) (K : Nat), 3 * pc s + 4 ≤ K →
+     infer (closeTab []) Gen.fragEqs [] K (trS s) = some (Gen.InferN.sortOf s)
+-  | .uw, K, hK => by
++  | .uw, K, hK | .b8, K, hK | .big, K, hK => by
+     have : infer (closeTab []) Gen.fragEqs [] 4 (trS .uw) = some (Gen.InferN.sortOf .uw) := by decide +kernel
+     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
+   | .nt, K, hK => by
+diff --git a/bridge/Bridge/Close/LoopNoCEmit.lean b/bridge/Bridge/Close/LoopNoCEmit.lean
+index 63104e03f..54cb97686 100644
+--- a/bridge/Bridge/Close/LoopNoCEmit.lean
++++ b/bridge/Bridge/Close/LoopNoCEmit.lean
+@@ -22,7 +22,7 @@ include hc
+ theorem allC_U : allC P U = true := hc "UInt64" (by decide)
+ 
+ theorem allC_shTy : ∀ s : Sh, allC P (shTy s) = true
+-  | .uw => allC_U hc
++  | .uw | .b8 | .big => allC_U hc
+   | .nt => hc "Nat" (by decide)
+   | .bf => hc "Buf" (by decide)
+   | .ls => by
+@@ -336,7 +336,7 @@ theorem let_case_c {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPc cx v) (ihb : E
+   cases pr with
+   | true =>
+     simp only [ite_true] at h
+-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
++    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+     all_goals try cases h
+     rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
+       simp only at h
+@@ -430,6 +430,11 @@ theorem prim_case_c {p : Nat} {as : List Na} (ih : APc cx as) : EPc cx (.prim p
+   have hn := CQ_consts cx n (by have := primInfo_mem p; rw [hpi] at this; exact this)
+   simpa [allC_apps, allC, mv_mem, hn] using ih _ _ _ h2
+ 
++theorem con_case_c {b : Bool} {e : Na} (ih : EPc cx e) : EPc cx (.con b e) := by
++  intro bs exp x os h
++  obtain ⟨rfl, h1⟩ := con_inv h
++  exact ih _ _ _ _ h1
++
+ theorem blt_case_c {p : Nat} {as : List Na} (ih : APc cx as) : EPc cx (.blt p as) := by
+   intro bs exp x os h
+   simp only [emit, bind, Option.bind] at h
+@@ -549,6 +554,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
+   | .call _ as => call_case_c (args_cq as) (fun _ rest h => by subst h; exact args_cq rest)
+   | .prim _ as => prim_case_c (args_cq as)
+   | .blt _ as => blt_case_c (args_cq as)
++  | .con _ e => con_case_c (emit_cq e)
+   | .nil l => nil_case_c l
+   | .loop z s => loop_case_c z s
+   | .cont (.pair cs) => cont_case_c (emit_cq (.pair cs)) (fun cs' h => by cases h; exact args_cq cs)
+@@ -560,6 +566,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
+   | .cont (.call i as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+   | .cont (.prim p as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+   | .cont (.blt p as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
++  | .cont (.con b e) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+   | .cont (.nil l) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+   | .cont (.loop z s) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+   | .cont (.cont e) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+@@ -781,6 +788,7 @@ def nsc (cx : ExprSpec.Cx) : Na → Bool
+   | .call i as => ncall cx i && nscL cx as
+   | .prim _ as => nscL cx as
+   | .blt _ as => nscL cx as
++  | .con _ e => nsc cx e
+   | .nil _ => true
+   | .loop z s => nsc cx z && nsc cx s
+   | .cont e => nsc cx e
+@@ -1152,7 +1160,7 @@ theorem let_case_s {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPs cx v) (ihb : E
+   cases pr with
+   | true =>
+     simp only [ite_true] at h
+-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
++    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+     all_goals try cases h
+     rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
+       simp only at h
+@@ -1280,6 +1288,13 @@ theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p
+   refine sk_apps (selfOk_c hc) ?_
+   exact ih hn _ _ _ _ hbs h2
+ 
++omit hN in
++theorem con_case_s {b : Bool} {e : Na} (ih : EPs cx e) : EPs cx (.con b e) := by
++  intro hn bs d exp x os hbs h
++  simp only [nsc] at hn
++  obtain ⟨rfl, h1⟩ := con_inv h
++  exact ih hn _ _ _ _ _ hbs h1
++
+ theorem blt_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.blt p as) := by
+   intro hn bs d exp x os hbs h
+   simp only [nsc] at hn
+@@ -1403,6 +1418,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
+   | .call _ as => call_case_s hD (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
+   | .prim _ as => prim_case_s hN (args_sk as)
+   | .blt _ as => blt_case_s hN (args_sk as)
++  | .con _ e => con_case_s (emit_sk e)
+   | .nil l => nil_case_s hN l
+   | .loop z s => loop_case_s z s
+   | .cont (.pair cs) => cont_case_s (emit_sk (.pair cs)) (fun cs' h => by cases h; exact args_sk cs)
+@@ -1414,6 +1430,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
+   | .cont (.call i as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+   | .cont (.prim p as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+   | .cont (.blt p as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
++  | .cont (.con b e) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+   | .cont (.nil l) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+   | .cont (.loop z s) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+   | .cont (.cont e) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+diff --git a/bridge/Bridge/Close/LoopNsc.lean b/bridge/Bridge/Close/LoopNsc.lean
+index 115c7d087..684b46bf9 100644
+--- a/bridge/Bridge/Close/LoopNsc.lean
++++ b/bridge/Bridge/Close/LoopNsc.lean
+@@ -17,6 +17,7 @@ def clt (j : Nat) : Na → Bool
+   | .call i as => decide (i < j) && cltL j as
+   | .prim _ as => cltL j as
+   | .blt _ as => cltL j as
++  | .con _ e => clt j e
+   | .nil _ => true
+   | .loop z s => clt j z && clt j s
+   | .cont e => clt j e
+@@ -52,6 +53,7 @@ theorem nsc_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? =
+   | .loop z s, h => by
+     simp only [clt, Bool.and_eq_true] at h
+     simp [nsc, nsc_of_clt hj hnm hs z h.1, nsc_of_clt hj hnm hs s h.2]
++  | .con _ e, h => by simpa [nsc, clt] using nsc_of_clt hj hnm hs e (by simpa [clt] using h)
+   | .cont e, h => by simpa [nsc, clt] using nsc_of_clt hj hnm hs e (by simpa [clt] using h)
+ theorem nscL_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = some dj)
+     (hnm : ∀ i d, i < j → cx.defs[i]? = some d → nameS d.name ≠ nameS dj.name) (hs : nameS dj.name = cx.self.1) :
+@@ -76,6 +78,7 @@ theorem nsc_all (cx : ExprSpec.Cx) : ∀ e : Na, nsc cx e = true
+   | .prim _ as => by simpa [nsc] using nscL_all cx as
+   | .blt _ as => by simpa [nsc] using nscL_all cx as
+   | .loop z s => by simp [nsc, nsc_all cx z, nsc_all cx s]
++  | .con _ e => by simpa [nsc] using nsc_all cx e
+   | .cont e => by simpa [nsc] using nsc_all cx e
+ theorem nscL_all (cx : ExprSpec.Cx) : ∀ es : List Na, nscL cx es = true
+   | [] => rfl
+@@ -112,7 +115,7 @@ theorem emitAll_spec' {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd
+         e3, by simpa using e4, e5⟩
+ 
+ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+-    ∃ (ds : List DefI) (as : List DefA) (st : Sd), emitAll ds 0 as st = some o ∧ ds.length = as.length ∧
++    ∃ (ds : List DefI) (as : List DefA) (st : Sd), WD ds ∧ emitAll ds 0 as st = some o ∧ ds.length = as.length ∧
+       ∀ j, j < as.length → ∃ di ty v b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+         emitDef ds di b = some (ty, v) ∧
+         ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1])
+@@ -120,8 +123,8 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
+           selfOk (renN (renDom o) (nameS di.name)) (min di.cj (di.params.length - 1)) (renX (renDom o) sx) 0 = true ∧
+           k = di.params.length - 1 - di.cj := by
+   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
+-  obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
+-  refine ⟨ds, as, _, he, hlen, fun j hj => ?_⟩
++  obtain ⟨_, ts, toks, ds, as, _, _, h2, ⟨ds0, hpd, hds⟩, _, he, _, _, hlen, _⟩ := emitXs_inv h
++  refine ⟨ds, as, _, hds ▸ WD_words _, he, hlen, fun j hj => ?_⟩
+   have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
+   obtain ⟨di, ty, v, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAll_spec' he j hj
+   simp only [Nat.zero_add] at e1
+diff --git a/bridge/Bridge/Close/NGood.lean b/bridge/Bridge/Close/NGood.lean
+index 1cf0fd05c..e927344cc 100644
+--- a/bridge/Bridge/Close/NGood.lean
++++ b/bridge/Bridge/Close/NGood.lean
+@@ -44,7 +44,7 @@ theorem lfE_trS (s : Sh) : lf (trS s) = true := (GP_trS s).2.1
+ theorem letFree_trS (s : Sh) : letFree (trS s) = true := (GP_trS s).2.2
+ 
+ theorem wfk_trS : ∀ (k : Nat) (s : Sh), EngineLam.wfk k (trS s) = true
+-  | k, .uw => by simp [trS, shTy, tr, trName, splitDots, EngineLam.wfk, ExprSpec.U]
++  | k, .uw | k, .b8 | k, .big => by simp [trS, shTy, tr, trName, splitDots, EngineLam.wfk, ExprSpec.U]
+   | k, .bf => by simp [trS, shTy, tr, EngineLam.wfk]
+   | k, .ls => by simp [trS, shTy, tr, EngineLam.wfk]
+   | k, .nt => by simp [trS, shTy, tr, EngineLam.wfk]
+diff --git a/bridge/Bridge/Close/NokComplete.lean b/bridge/Bridge/Close/NokComplete.lean
+index cbc4d21ee..d9a6f3433 100644
+--- a/bridge/Bridge/Close/NokComplete.lean
++++ b/bridge/Bridge/Close/NokComplete.lean
+@@ -182,7 +182,7 @@ theorem nok_call {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Nat
+ end
+ 
+ theorem inert_shTy : ∀ s : Sh, inert (shTy s) = true
+-  | .uw | .nt | .ls | .bf => by simp [shTy, inert, U]
++  | .uw | .b8 | .big | .nt | .ls | .bf => by simp [shTy, inert, U]
+   | .p a b => by simp [shTy, ExprSpec.apps, inert, inert_shTy a, inert_shTy b]
+ 
+ /-! ## subterms, and the decision-term shape -/
+diff --git a/bridge/Bridge/Close/PdFacts.lean b/bridge/Bridge/Close/PdFacts.lean
+index 7897004d2..a2e194d8a 100644
+--- a/bridge/Bridge/Close/PdFacts.lean
++++ b/bridge/Bridge/Close/PdFacts.lean
+@@ -42,9 +42,9 @@ theorem pd_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
+   simp only [Prod.mk.injEq] at he0
+   obtain ⟨-, rfl, rfl⟩ := he0
+   -- the renamed def's form gives `noNC`
+-  obtain ⟨ps1, res1, b1, hty1, hv1, hb1⟩ := Gen.ShapeB.Form_ren hD (Gen.ShapeB.emitXs_form h _ h0)
++  obtain ⟨ps1, res1, b1, hcl1, hty1, hv1, hb1⟩ := Gen.ShapeB.Form_ren hD (Gen.ShapeB.emitXs_form h _ h0)
+   simp only at hty1 hv1
+-  rw [hty1, Gen.ShapeB.sigTy_piX'] at hs
++  rw [hty1, Gen.ShapeB.sigTy_piX' _ _ hcl1] at hs
+   simp only [Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
+   have hbb : b = b1 := by
+     rw [hv1] at hb
+@@ -54,12 +54,12 @@ theorem pd_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
+   subst hbb
+   refine ⟨noLoop_noNC hl hb1, ?_⟩
+   -- scoping from the original def
+-  obtain ⟨ps0, res0, b0, hty0, hv0, -⟩ := Gen.ShapeB.emitXs_form h _ h0
++  obtain ⟨ps0, res0, b0, hcl0, hty0, hv0, -⟩ := Gen.ShapeB.emitXs_form h _ h0
+   simp only at hty0 hv0
+-  have hs0 : sigTy ty0 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0
++  have hs0 : sigTy ty0 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0 hcl0
+   have hs0' : sigTy (renX (renDom o) ty0) = some (ps0, res0) := by
+-    rw [hty0, Gen.ShapeB.renX_piX' hD, renX_shTy hD]; exact Gen.ShapeB.sigTy_piX' res0 ps0
+-  rw [hty1, Gen.ShapeB.sigTy_piX'] at hs0'
++    rw [hty0, Gen.ShapeB.renX_piX' hD, renX_shTy hD]; exact Gen.ShapeB.sigTy_piX' res0 ps0 hcl0
++  rw [hty1, Gen.ShapeB.sigTy_piX' _ _ hcl1] at hs0'
+   simp only [Option.some.injEq, Prod.mk.injEq] at hs0'; obtain ⟨hp, -⟩ := hs0'; subst hp
+   have hb0' : strip ps1.length v0 = some b0 := by
+     rw [hv0]; simpa using Gen.ShapeB.strip_lamX' b0 (ps1.map shTy)
+diff --git a/bridge/Bridge/Close/Prefix.lean b/bridge/Bridge/Close/Prefix.lean
+index 4b3c717b5..dafe3718d 100644
+--- a/bridge/Bridge/Close/Prefix.lean
++++ b/bridge/Bridge/Close/Prefix.lean
+@@ -542,7 +542,7 @@ end
+ /-! ### (b) what `nok` reads -/
+ 
+ theorem cnsts_trS : ∀ (s : Sh), ∀ n ∈ cnsts (trS s), n ∈ fixedN
+-  | .uw, n, h | .bf, n, h | .nt, n, h => by
++  | .uw, n, h | .b8, n, h | .big, n, h | .bf, n, h | .nt, n, h => by
+     simp [trS, shTy, ExprSpec.U, tr, cnsts] at h; subst h; simp [fixedN]
+   | .ls, n, h => by
+     simp only [trS, shTy, tr, cnsts, List.mem_append, List.mem_singleton] at h
+diff --git a/bridge/Bridge/Close/RecNodup.lean b/bridge/Bridge/Close/RecNodup.lean
+index 37b237ffa..6935831d6 100644
+--- a/bridge/Bridge/Close/RecNodup.lean
++++ b/bridge/Bridge/Close/RecNodup.lean
+@@ -322,12 +322,12 @@ theorem it_main {s : Sh} {t : Thm} (ht : t ∈ iteThms s) {d : Name} (hd : DefNm
+   · exact iteN_ne_defNm hr hd h
+   all_goals exact iteN_ne_defStr hr hd h
+ 
+-theorem it_it {s s' : Sh} {t t' : Thm} (ht : t ∈ iteThms s) (ht' : t' ∈ iteThms s') (h : t.n = t'.n) : s = s' := by
++theorem it_it {s s' : Sh} {t t' : Thm} (ht : t ∈ iteThms s) (ht' : t' ∈ iteThms s') (h : t.n = t'.n) : (RK.it s).toG = (RK.it s').toG := by
+   obtain ⟨r, -, e⟩ := iteThms_names s t ht
+   obtain ⟨r', -, e'⟩ := iteThms_names s' t' ht'
+   rw [e, e'] at h
+   injection h with _ h2
+-  exact shN_inj h2
++  rw [RK.toG, RK.toG, iteRecs, iteRecs, ← iteThms_w s, ← iteThms_w s', shN_inj h2]
+ 
+ section
+ variable {sig : String → Option (List Sh × Sh)} {kf : Nat}
+@@ -354,7 +354,7 @@ theorem same_of_name {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trN
+   rcases rec_names hr1 hn1 with ⟨s, rfl, t, ht, htn⟩ | ⟨t, ht, k, hk, hnk, hw⟩ | ⟨hm, hnm⟩ <;>
+   rcases rec_names hr2 hn2 with ⟨s', rfl, t', ht', htn'⟩ | ⟨t', ht', k', hk', hnk', hw'⟩ | ⟨hm', hnm'⟩
+   -- it / it
+-  · rw [it_it ht ht' (htn.trans htn'.symm)]
++  · exact it_it ht ht' (htn.trans htn'.symm)
+   -- it / aux
+   · obtain ⟨⟨j, hj⟩, he⟩ := aux_at ht' hk'
+     exact (it_aux ht hj (by rw [htn, ← he]; exact hnk')).elim
+diff --git a/bridge/Bridge/Close/ShNInj.lean b/bridge/Bridge/Close/ShNInj.lean
+index 18d24db08..f5085cb9f 100644
+--- a/bridge/Bridge/Close/ShNInj.lean
++++ b/bridge/Bridge/Close/ShNInj.lean
+@@ -7,10 +7,12 @@ private theorem shN_toList_p (a b : Sh) :
+   simp [shN, String.toList_append]
+ 
+ private theorem shN_prefix : ∀ (a a' : Sh) (r r' : List Char),
+-    (shN a).toList ++ r = (shN a').toList ++ r' → a = a' ∧ r = r' := by
++    (shN a).toList ++ r = (shN a').toList ++ r' → ExprSpec.wSh a = ExprSpec.wSh a' ∧ r = r' := by
+   intro a
+   induction a with
+-  | uw => intro a' r r' h; cases a' <;> simp_all [shN]
++  | uw => intro a' r r' h; cases a' <;> simp_all [shN, ExprSpec.wSh]
++  | b8 => intro a' r r' h; cases a' <;> simp_all [shN, ExprSpec.wSh]
++  | big => intro a' r r' h; cases a' <;> simp_all [shN, ExprSpec.wSh]
+   | bf => intro a' r r' h; cases a' <;> simp_all [shN]
+   | ls => intro a' r r' h; cases a' <;> simp_all [shN]
+   | nt => intro a' r r' h; cases a' <;> simp_all [shN]
+@@ -22,10 +24,10 @@ private theorem shN_prefix : ∀ (a a' : Sh) (r r' : List Char),
+       obtain ⟨h1, h2⟩ := iha a1 _ _ h
+       simp only [List.cons.injEq, true_and] at h2
+       obtain ⟨h3, h4⟩ := ihb b1 _ _ h2
+-      subst h1; subst h3; exact ⟨rfl, h4⟩
++      exact ⟨by simp only [ExprSpec.wSh, h1, h3], h4⟩
+     | _ => clear iha ihb; simp_all [shN]
+ 
+-theorem shN_inj : ∀ {a b : Sh}, shN a = shN b → a = b := by
++theorem shN_inj : ∀ {a b : Sh}, shN a = shN b → ExprSpec.wSh a = ExprSpec.wSh b := by
+   intro a b h
+   exact (shN_prefix a b [] [] (by simp [h])).1
+ end Bridge.GenNorm
+diff --git a/bridge/Bridge/Close/Stored.lean b/bridge/Bridge/Close/Stored.lean
+index afa674d3f..2efb3f610 100644
+--- a/bridge/Bridge/Close/Stored.lean
++++ b/bridge/Bridge/Close/Stored.lean
+@@ -142,12 +142,12 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
+ 
+ /-! ## `ite` instances at a pair shape: the `.it` group -/
+ 
+-theorem itRK_lt (a b : Sh) : itRK (iteLtT (.p a b)) = some (.it (.p a b)) := by
++theorem itRK_lt (a b : Sh) : itRK (iteLtT (.p a b)) = some (.it (.p (wSh a) (wSh b))) := by
+   unfold itRK
+   show (match shOfE (iteLtT (.p a b)).S with
+     | some (.p a b) => some (RK.it (.p a b))
+     | _ => none) = _
+-  rw [show (iteLtT (.p a b)).S = trS (.p a b) from rfl, shOfE_trS]
++  rw [show (iteLtT (.p a b)).S = trS (.p a b) from rfl, shOfE_trS]; rfl
+ 
+ theorem it_has {s : Sh} {t : Thm} (ht : t ∈ iteThms s) : HasT (.it s) t :=
+   ⟨.bvar 0, by
+@@ -158,6 +158,8 @@ theorem base_or_it {s : Sh} {t : Thm} (ht : t ∈ iteThms s) :
+     basePreEqs.contains t = true ∨ ∃ a b, s = .p a b := by
+   cases s with
+   | p a b => exact .inr ⟨a, b, rfl⟩
++  | b8 => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
++  | big => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
+   | _ =>
+     left; apply List.contains_iff_mem.mpr
+     simp only [basePreEqs, List.mem_flatMap]
+@@ -178,13 +180,13 @@ equations that is not a base `ite` equation -/
+ theorem aux_stored {sig : String → Option (List Sh × Sh)} {kf : Nat} {D : List RK} {d : Name} {i : Nat}
+     {Γ : List Sh} {b : X} {t : Thm}
+     (ht : t ∈ auxEqs sig kf d i Γ b)
+-    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf d i Γ b → RK.it (.p a c) ∈ D)
++    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf d i Γ b → RK.it (.p (wSh a) (wSh c)) ∈ D)
+     (hthm : ∀ u ∈ auxEqs sig kf d i Γ b, ∀ x, thmRK u = some x → ∃ y ∈ D, (HasT x u → HasT y u)) :
+     basePreEqs.contains t = true ∨ ∃ x ∈ D, HasT x t := by
+   rcases aux_cls sig kf d i Γ b t ht with ⟨s, hts, hlt⟩ | ⟨x, hx, hh⟩
+   · rcases base_or_it hts with h | ⟨a, c, rfl⟩
+     · exact .inl h
+-    · exact .inr ⟨_, hit a c hlt, it_has hts⟩
++    · exact .inr ⟨_, hit a c hlt, it_has ((iteThms_w (.p a c)).symm ▸ hts : t ∈ iteThms (wSh (.p a c)))⟩
+   · obtain ⟨y, hy, hyh⟩ := hthm t ht x hx
+     exact .inr ⟨y, hy, hyh hh⟩
+ 
+diff --git a/bridge/Bridge/Common/Ren.lean b/bridge/Bridge/Common/Ren.lean
+index af01785e9..0e922856f 100644
+--- a/bridge/Bridge/Common/Ren.lean
++++ b/bridge/Bridge/Common/Ren.lean
+@@ -124,7 +124,7 @@ theorem renX_c {n : String} {ls : List Nat} (hn : reserved n = true) : renX D (.
+   simp [renX, renN_res hD hn]
+ 
+ theorem renX_shTy : ∀ (s : Sh), renX D (shTy s) = shTy s
+-  | .uw => renX_c hD (by decide)
++  | .uw | .b8 | .big => renX_c hD (by decide)
+   | .nt => renX_c hD (by decide)
+   | .bf => renX_c hD (by decide)
+   | .ls => by simp [shTy, renX, renN_res hD (n := "List") (by decide), renN_res hD (n := "UInt8") (by decide)]
+diff --git a/bridge/Bridge/Gen/Ann.lean b/bridge/Bridge/Gen/Ann.lean
+index 3f934f239..aeb5b6998 100644
+--- a/bridge/Bridge/Gen/Ann.lean
++++ b/bridge/Bridge/Gen/Ann.lean
+@@ -98,7 +98,7 @@ theorem AOK_apps {Γ : List Sh} {n : String} (ls : List Nat) (h1 : n ≠ "Prod.c
+   exact ⟨k, fun k' hk => by rw [annOk_apps sig k' Γ ls h1 h2]; simpa using h k' hk⟩
+ 
+ theorem annOk_shTy (k : Nat) (Γ : List Sh) : ∀ s : Sh, annOk sig k Γ (shTy s) = true
+-  | .uw | .bf | .nt => by simp [shTy, U, annOk]
++  | .uw | .b8 | .big | .bf | .nt => by simp [shTy, U, annOk]
+   | .ls => by simp [shTy, annOk]
+   | .p a b => by
+     rw [show shTy (.p a b) = ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b] from rfl,
+@@ -367,6 +367,11 @@ theorem blt_ann (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AA sig cx as) :
+   obtain ⟨rfl, rfl⟩ := h
+   exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (ih _ _ _ h2)
+ 
++theorem con_ann {b : Bool} {e : Na} (ih : EA sig cx e) : EA sig cx (.con b e) := by
++  intro bs exp x os h
++  obtain ⟨rfl, h1⟩ := con_inv h
++  exact ih _ _ _ _ h1
++
+ theorem cont_ann (H : CxOK sig cx) {e : Na} (ihe : EA sig cx e) (hcs : ∀ cs, e = .pair cs → AA sig cx cs) :
+     EA sig cx (.cont e) := by
+   intro bs exp x os h
+@@ -450,7 +455,7 @@ theorem let_ann (H : CxOK sig cx) {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EA
+   cases pr with
+   | true =>
+     simp only [ite_true] at h
+-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
++    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+     all_goals try cases h
+     rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
+       simp only at h
+@@ -494,6 +499,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
+   | .call _ as => call_ann H (args_ann as) (fun _ rest h => by subst h; exact args_ann rest)
+   | .prim _ as => prim_ann H (args_ann as)
+   | .blt _ as => blt_ann H (args_ann as)
++  | .con _ e => con_ann (emit_ann e)
+   | .nil l => nil_ann l
+   | .loop z s => loop_ann z s
+   | .cont (.pair cs) => cont_ann H (emit_ann (.pair cs)) (fun cs' h => by cases h; exact args_ann cs)
+@@ -505,6 +511,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
+   | .cont (.call i as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+   | .cont (.prim p as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+   | .cont (.blt p as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
++  | .cont (.con b e) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+   | .cont (.nil l) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+   | .cont (.loop z s) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+   | .cont (.cont e) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+@@ -536,6 +543,7 @@ section
+ variable {sig : String → Option (List Sh × Sh)}
+ 
+ theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
++    (hcl : WDef di)
+     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
+     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
+@@ -578,7 +586,7 @@ theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+         rw [hctx]; rfl
+       rw [hctx'] at hks
+       refine ⟨max kz ks, fun k' hk => ?_⟩
+-      simp only [entryAnn, sigTy_piX, List.length_map, strip_lamX, bodyAnn, Bool.or_eq_true]
++      simp only [entryAnn, sigTy_def hcl, List.length_map, strip_lamX, bodyAnn, Bool.or_eq_true]
+       refine .inr ?_
+       simp [ExprSpec.apps, List.foldl, hkz k' (by omega), hks k' (by omega)]
+     · cases h
+@@ -592,12 +600,12 @@ theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+       obtain ⟨kb, hkb⟩ := emit_ann H b _ _ _ _ hb
+       rw [hctx] at hkb
+       refine ⟨kb, fun k' hk => ?_⟩
+-      simp [entryAnn, sigTy_piX, strip_lamX, bodyAnn, hkb k' hk]
++      simp [entryAnn, sigTy_def hcl, strip_lamX, bodyAnn, hkb k' hk]
+     · cases h
+ end
+ 
+ /-- **the annotation check for an emitted table** -/
+-theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
++theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
+     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+     (hres : ∀ e ∈ o, reserved e.1 = false) :
+     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, entryAnn (sigOf o) k' e = true := by
+@@ -611,7 +619,7 @@ theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String 
+     rw [hi] at e1; cases e1
+     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
+     refine ⟨reserved_res (hres _ hm), ?_⟩
+-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
++    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
+     intro n hn
+     rcases hl : o.lookup n with _ | ⟨ty, v⟩
+@@ -623,15 +631,15 @@ theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String 
+     obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
+     simp only [Nat.zero_add] at e1
+     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
+-    exact emitDef_ann hD (hD j di e1) hP e3
++    exact emitDef_ann (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
+   exact fuel_all hent
+ 
+ /-- **E1**: for every program `emitXs` accepts, from some fuel on every def's stripped body (a fuel loop: its two arms)
+ is annotated exactly as the emitter writes it, in the context `ps.reverse` (resp. `.nt :: ps.reverse`). -/
+ theorem emitXs_ann {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+     ∃ k, ∀ kf, k ≤ kf → ∀ e ∈ o, entryAnn (sigOf o) kf e = true := by
+-  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+-  exact annTable he hlen hnd hres
++  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, ⟨ds0, hpd, rfl⟩, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
++  exact annTable (WD_words _) he hlen hnd hres
+ 
+ theorem beq_xsh_mono {sig : String → Option (List Sh × Sh)} {k k' : Nat} {Γ : List Sh} {x : X} {s : Sh}
+     (h : (xsh sig k Γ x == some s) = true) (hk : k ≤ k') : (xsh sig k' Γ x == some s) = true := by
+diff --git a/bridge/Bridge/Gen/AnnRen.lean b/bridge/Bridge/Gen/AnnRen.lean
+index cbbdfe5ab..1f7096774 100644
+--- a/bridge/Bridge/Gen/AnnRen.lean
++++ b/bridge/Bridge/Gen/AnnRen.lean
+@@ -79,6 +79,8 @@ theorem annOk_ren_aux : ∀ (m : Nat) (x : X), sizeOf x < m → ∀ (k : Nat) (
+                 ih body (by simp at hx ⊢; omega) k _ hb'⟩
+               simp [renX, renX_shTy hD]
+           | uw => rw [hv] at h; simp at h
++          | b8 => rw [hv] at h; simp at h
++          | big => rw [hv] at h; simp at h
+           | nt => rw [hv] at h; simp at h
+           | bf => rw [hv] at h; simp at h
+           | ls => rw [hv] at h; simp at h
+diff --git a/bridge/Bridge/Gen/AuxEqsOk.lean b/bridge/Bridge/Gen/AuxEqsOk.lean
+index f4e2e2c80..e1b2c43ba 100644
+--- a/bridge/Bridge/Gen/AuxEqsOk.lean
++++ b/bridge/Bridge/Gen/AuxEqsOk.lean
+@@ -158,7 +158,7 @@ theorem auxEqs_noAux {sig : String → Option (List Sh × Sh)} {k : Nat} {d : Na
+   | .lt .., h, _, _ => by simp [noAux] at h
+ 
+ theorem noAux_shTy : ∀ s : Sh, noAux (shTy s) = true
+-  | .uw | .nt | .ls | .bf => by decide
++  | .uw | .b8 | .big | .nt | .ls | .bf => by decide
+   | .p a b => by
+     show noAux (ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b]) = true
+     simp [ExprSpec.apps, noAux, noAux_shTy a, noAux_shTy b]
+diff --git a/bridge/Bridge/Gen/Calls.lean b/bridge/Bridge/Gen/Calls.lean
+index 8946954d2..7424f031b 100644
+--- a/bridge/Bridge/Gen/Calls.lean
++++ b/bridge/Bridge/Gen/Calls.lean
+@@ -10,6 +10,7 @@ theorem erase_ne_loop {b : Na} (h : ∀ z s, b ≠ .loop z s) : ∀ z s, b.erase
+   cases b with
+   | loop => exact h _ _ rfl
+   | blt p as => unfold Na.erase bltNd at h'; (repeat' split at h') <;> cases h'
++  | con b e => cases b <;> simp [Na.erase, ParSpec.hide] at h'
+   | _ => simp [Na.erase] at h'
+ 
+ /-! ## parser side: the ids of the `.call` nodes of an `Nd` -/
+@@ -363,7 +364,7 @@ theorem Cn_c (n : String) (ls : List Nat) (hn : n ∈ FL) : Cn defs sf L nc (.c
+   subst hm; exact Or.inl hn
+ 
+ theorem Cn_shTy : ∀ s : Sh, Cn defs sf L nc (shTy s)
+-  | .uw | .bf | .ls | .nt => by
++  | .uw | .b8 | .big | .bf | .ls | .nt => by
+     intro m hm; simp [shTy, U, consts] at hm; rcases hm with rfl | rfl | rfl <;> simp [FL]
+   | .p a b => by
+     simp only [shTy]
+@@ -502,6 +503,9 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
+       · intro m hm; simp [consts] at hm
+       · exact Cn_mono (na y hy)
+           (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
++  con := by
++    intro bs exp b e x _ ne
++    exact Cn_mono ne (by intro i hi; cases b <;> simpa [Na.erase, hide, callIds, callIdsL] using hi) (by simp [noCont])
+   nil := ⟨fun _ _ => Cn_app (Cn_c _ _ (by simp [FL])) (Cn_c _ _ (by simp [FL])), fun _ _ => Cn_c _ _ (by simp [FL])⟩
+   prim := by
+     intro bs exp p as xs _ _ na
+@@ -810,7 +814,7 @@ theorem emitXs_calls {src : List UInt8} {o : List (String × X × X)} (h : emitX
+     ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∀ m ∈ callNames v,
+       Earlier o j m ∨ (m = n ∧ ∃ P R f zx sx, v = lamX P (apps (.c "Nat.casesOn" [1]) [R, f, zx, .lam (.c "Nat" []) sx]) ∧
+         ∀ m' ∈ callNames zx, Earlier o j m') := by
+-  obtain ⟨-, -, toks, ds, as, -, -, -, hpd, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
++  obtain ⟨-, -, toks, ds, as, -, -, -, ⟨ds0, hpd, -⟩, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
+   refine emitAll_calls he ?_
+   intro da hda
+   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda
+@@ -888,7 +892,7 @@ theorem emitXs_hdef {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+ /-- **ALT-C's `hFL`**: every `fragC` constant of an emitted term is an emitter constant -/
+ theorem emitXs_FL {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+     ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
+-  obtain ⟨-, -, toks, ds, as, -, -, -, hpd, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
++  obtain ⟨-, -, toks, ds, as, -, -, -, ⟨ds0, hpd, -⟩, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
+   refine emitAll_FL he ?_ (emitXs_hdef h)
+   intro da hda
+   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda
+diff --git a/bridge/Bridge/Gen/DdAll.lean b/bridge/Bridge/Gen/DdAll.lean
+index 9a0bed55d..2fcccb8cd 100644
+--- a/bridge/Bridge/Gen/DdAll.lean
++++ b/bridge/Bridge/Gen/DdAll.lean
+@@ -17,8 +17,9 @@ theorem emitXs_dd {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
+   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
+     simp only at h
+   · cases h
+-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
+-    cases hl : ds.getLast? with
++  generalize hds : ds.map DefI.words = dw at h
++  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
++    cases hl : dw.getLast? with
+     | none => simp [hl] at h; cases h
+     | some dl =>
+       cases hmd : isMain dl
+@@ -28,7 +29,7 @@ theorem emitXs_dd {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
+   simp only [hl, hmd] at h
+   by_cases hn : NumSpec.numOkP as = true
+   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
+-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
++    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+       rw [he] at h <;> simp only at h
+     · cases h
+     rw [ite_eq_left trivial] at h
+@@ -43,7 +44,7 @@ theorem emitXs_dd {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
+     rotate_left
+     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hfn] at h
+-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
++    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+     rotate_left
+     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hsig] at h
+diff --git a/bridge/Bridge/Gen/EmitScope.lean b/bridge/Bridge/Gen/EmitScope.lean
+index 2ac1800e0..f5925e03e 100644
+--- a/bridge/Bridge/Gen/EmitScope.lean
++++ b/bridge/Bridge/Gen/EmitScope.lean
+@@ -22,7 +22,7 @@ theorem scX_apps (k : Nat) : ∀ (l : List X) (f : X), scX k (ExprSpec.apps f l)
+     rw [this]; simp [scX, Bool.and_assoc]
+ 
+ theorem scX_shTy (k : Nat) : ∀ s : Sh, scX k (shTy s) = true
+-  | .uw | .nt | .bf => by simp [shTy, U, scX]
++  | .uw | .b8 | .big | .nt | .bf => by simp [shTy, U, scX]
+   | .ls => by simp [shTy, scX]
+   | .p a b => by
+     show scX k (ExprSpec.apps _ _) = true
+@@ -240,6 +240,7 @@ theorem emit_cl : EmitCl cx SM SA where
+     intro bs exp i a0 rest d fi b xs _ _ _ _ hfi _ _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
+     show scX _ _ = true
+     simpa [scX_apps, scX, mv_mem, findB_lt hfi] using na
++  con := fun _ _ _ _ _ _ ne => ne
+   nil := ⟨fun _ _ => by show scX _ _ = true; simp [scX], fun _ _ => by show scX _ _ = true; simp [scX]⟩
+   prim := by
+     intro bs exp p as xs _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
+@@ -340,16 +341,16 @@ theorem emitDef_scope {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+ theorem emitXs_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+     ∀ e ∈ o, ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b →
+       EngineLam.wfk ps.length (tr b) = true := by
+-  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, _⟩ := emitXs_inv h
++  obtain ⟨_, _, _, ds, as, _, _, _, ⟨_, _, hds⟩, _, he, _⟩ := emitXs_inv h
+   have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
+   intro e hm ps res b hs hb
+   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
+-  obtain ⟨di, ty, v, b0, -, e2, e3⟩ := he'.2 j (by have := he'.1; omega)
++  obtain ⟨di, ty, v, b0, e1, e2, e3⟩ := he'.2 j (by have := he'.1; omega)
+   rw [List.getElem?_eq_getElem hj, hje] at e2
+   cases e2
+   obtain ⟨bx, rfl, hw, -⟩ := emitDef_scope e3
+   simp only at hs hb
+-  rw [emitDef_ty e3, sigTy_piX] at hs
++  rw [emitDef_ty e3, sigTy_def ((hds ▸ WD_words _ : WD ds) _ (List.mem_of_getElem? e1))] at hs
+   cases hs
+   rw [List.length_map, strip_lamX] at hb
+   cases hb
+diff --git a/bridge/Bridge/Gen/InferN/Ite.lean b/bridge/Bridge/Gen/InferN/Ite.lean
+index 3af213ac4..cd4e03846 100644
+--- a/bridge/Bridge/Gen/InferN/Ite.lean
++++ b/bridge/Bridge/Gen/InferN/Ite.lean
+@@ -26,7 +26,7 @@ theorem sortOk (s : Sh) : (sortOf s == Expr.sort AddOne.L1 || fragEqs.contains (
+ set_option maxRecDepth 100000 in
+ theorem ite_inf_trS {ph : List (Name × Head)} {Γ' : List Expr} :
+     ∀ s : Sh, flatSh s = true → Inf (fragTab ph) fragEqs Γ' (trS s) (sortOf s)
+-  | .uw, _ => .of (k := 10) rfl
++  | .uw, _ | .b8, _ | .big, _ => .of (k := 10) rfl
+   | .nt, _ => .of (k := 10) rfl
+   | .ls, _ => .of (k := 10) rfl
+   | .bf, _ => .of (k := 10) rfl
+diff --git a/bridge/Bridge/Gen/InferN/Pair.lean b/bridge/Bridge/Gen/InferN/Pair.lean
+index 34cca3c31..ea13ddfd1 100644
+--- a/bridge/Bridge/Gen/InferN/Pair.lean
++++ b/bridge/Bridge/Gen/InferN/Pair.lean
+@@ -8,7 +8,7 @@ set_option maxRecDepth 100000 in
+ theorem inf_trS {ph : List (Name × Head)} {Γ : List Expr} :
+     ∀ s : Sh, flatSh s = true → ∃ T, Inf (fragTab ph) fragEqs Γ (trS s) T ∧
+       (T == Expr.sort AddOne.L1 || fragEqs.contains (T, Expr.sort AddOne.L1)) = true
+-  | .uw, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
++  | .uw, _ | .b8, _ | .big, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
+   | .nt, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
+   | .bf, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
+   | .ls, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
+diff --git a/bridge/Bridge/Gen/MainSig.lean b/bridge/Bridge/Gen/MainSig.lean
+index bba9bb998..44cd65189 100644
+--- a/bridge/Bridge/Gen/MainSig.lean
++++ b/bridge/Bridge/Gen/MainSig.lean
+@@ -8,8 +8,8 @@ open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCas
+ /-- `emitXs` checks the last def is `m : List UInt8 → List UInt8` -/
+ theorem emitXs_main {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+     sigOf o "m" = some ([.ls], .ls) := by
+-  obtain ⟨_t0, _ts, _toks, ds, as, _h1, _h0, _h2, _hpd, _hn, he, hnd, _hr, hlen, dm, hm, hmn, hmp, hmr⟩ := emitXs_inv h
+-  have hs := sigOf_hdr he hlen hnd hm
++  obtain ⟨_t0, _ts, _toks, ds, as, _h1, _h0, _h2, ⟨_, _, hds⟩, _hn, he, hnd, _hr, hlen, dm, hm, hmn, hmp, hmr⟩ := emitXs_inv h
++  have hs := sigOf_hdr (hds ▸ WD_words _) he hlen hnd hm
+   rw [hmn, hmp, hmr] at hs
+   have e : mv dm.cj [Ps.inp] = [Ps.inp] := by simp [mv]
+   rw [e] at hs
+diff --git a/bridge/Bridge/Gen/NoContZ.lean b/bridge/Bridge/Gen/NoContZ.lean
+index 1f7879efd..595b7a55a 100644
+--- a/bridge/Bridge/Gen/NoContZ.lean
++++ b/bridge/Bridge/Gen/NoContZ.lean
+@@ -81,6 +81,12 @@ theorem pAll (f : Nat) :
+   case L.bin =>
+     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
+     exact nl hs (by simp [ncN, ha, nb hs])
++  case L.bin8 =>
++    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl hs ha
++    exact nl hs (by unfold byteOp; (repeat' split) <;> simp [ncN, ncNL, ha, nb hs])
++  case A.mark =>
++    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na hs
++    unfold ParSpec.mark at hm; (repeat' split at hm) <;> first | (cases hm; done) | (cases hm; simp [ncN, ncNL, ParSpec.hide, na hs])
+   case A.prim =>
+     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
+     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+@@ -186,6 +192,12 @@ theorem no0_all (f : Nat) :
+   case L.bin =>
+     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl hs ha
+     exact nl (hs.mono (mB hb)) (by simp [no0, ha, nb hs])
++  case L.bin8 =>
++    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ nb nl hs ha
++    exact nl (hs.mono (mB hb)) (by unfold byteOp; (repeat' split) <;> simp [no0, no0L, ha, nb hs])
++  case A.mark =>
++    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na hs
++    unfold ParSpec.mark at hm; (repeat' split at hm) <;> first | (cases hm; done) | (cases hm; simp [no0, no0L, ParSpec.hide, na hs])
+   case A.prim =>
+     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs; simp only [no0]; exact no0_args (ng hs)
+   case A.blt =>
+@@ -251,6 +263,7 @@ theorem noCont_erase : ∀ b : Na, noCont b = ncN b.erase
+   | .call _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
+   | .prim _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
+   | .blt _ as => by simp only [noCont, Na.erase, bltNd, noContL_erase as]; (repeat' split) <;> simp [ncN, ncNL]
++  | .con b e => by cases b <;> simp [noCont, Na.erase, hide, ncN, ncNL, noCont_erase e]
+   | .loop z s => by simp [noCont, Na.erase, ncN, noCont_erase z, noCont_erase s]
+   | .cont _ => rfl
+ theorem noContL_erase : ∀ bs : List Na, noContL bs = ncNL (Na.eraseL bs)
+@@ -306,6 +319,11 @@ theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
+       unfold bltNd; (repeat' split) <;> simp [NanoMain.callsLt, NanoMain.callsLtL]
+     have e2 : no0 (bltNd p (Na.eraseL as)) = no0L (Na.eraseL as) := by unfold bltNd; (repeat' split) <;> simp [no0, no0L]
+     simpa [ncs] using ncsL_of hnm as h (e1 ▸ h') (e2 ▸ h0)
++  | .con b e, h, h', h0 => by
++    simp only [noCont] at h
++    have h1 : NanoMain.callsLt k e.erase = true := by cases b <;> simpa [Na.erase, hide, NanoMain.callsLt, NanoMain.callsLtL] using h'
++    have h2 : no0 e.erase = true := by cases b <;> simpa [Na.erase, hide, no0, no0L] using h0
++    simpa [ncs] using ncs_of hnm e h h1 h2
+   | .loop z s, h, h', h0 => by
+     simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
+     simp [ncs, ncs_of hnm z h.1 h'.1 h0.1, ncs_of hnm s h.2 h'.2 h0.2]
+@@ -355,9 +373,9 @@ theorem emitAll_noContZ {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st :
+ 
+ /-- the top-level table: def `j`'s annotated body is a `D` line of `emitDef`; when it is a loop, its zero arm has no
+ CONTINUE and no self-call (`ncs` in the def's own `Cx`) -/
+-theorem emitAll_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {st : Sd}
++theorem emitAll_ncs {toks : List Tok} {ds ds0 : List DefI} {as : List DefA} {st : Sd}
+     {o : List (String × X × X)}
+-    (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as))
++    (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds0, as))
+     (he' : emitAll ds 0 as st = some o) (hnd : (o.map (·.1)).Nodup) :
+     ∀ j, j < as.length → ∃ di ty v b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+       emitDef ds di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
+diff --git a/bridge/Bridge/Gen/NoFuel.lean b/bridge/Bridge/Gen/NoFuel.lean
+index c9d77e786..12ed282f0 100644
+--- a/bridge/Bridge/Gen/NoFuel.lean
++++ b/bridge/Bridge/Gen/NoFuel.lean
+@@ -19,6 +19,7 @@ def noCont : Na → Bool
+   | .call _ as => noContL as
+   | .prim _ as => noContL as
+   | .blt _ as => noContL as
++  | .con _ e => noCont e
+   | .loop z s => noCont z && noCont s
+   | .cont _ => false
+ def noContL : List Na → Bool
+@@ -46,6 +47,7 @@ def ncs (cx : ExprSpec.Cx) : Na → Bool
+   | .call i as => ncalls cx i && ncsL cx as
+   | .prim _ as => ncsL cx as
+   | .blt _ as => ncsL cx as
++  | .con _ e => ncs cx e
+   | .loop z s => ncs cx z && ncs cx s
+   | .cont _ => false
+ def ncsL (cx : ExprSpec.Cx) : List Na → Bool
+@@ -95,7 +97,7 @@ theorem OK_lt {j : Nat} {nd : Bool} {t v b : X} (ht : OK j t) (hv : OK j v) (hb
+   simp_all [OK, noPi, mentions]
+ 
+ theorem OK_shTy (j : Nat) : ∀ s : Sh, OK j (shTy s)
+-  | .uw | .bf | .ls | .nt => by simp [shTy, U, OK, noPi, mentions]
++  | .uw | .b8 | .big | .bf | .ls | .nt => by simp [shTy, U, OK, noPi, mentions]
+   | .p a b => by
+     simp only [shTy]
+     exact OK_apps (OK_c _ _ _) (by
+@@ -407,6 +409,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
+     rcases hy with rfl | hy
+     · exact OK_bv (findB_ne hsh hfi)
+     · exact na j (GD_mono hg (by simp [ncs, ncsL])) y hy
++  con := fun _ _ _ _ _ _ ne j hg => ne j (by simpa [ncs] using hg)
+   nil := ⟨fun _ _ _ _ => OK_app (OK_c _ _ _) (OK_c _ _ _), fun _ _ _ _ => OK_c _ _ _⟩
+   prim := by
+     intro bs exp p as xs _ _ na j hg
+diff --git a/bridge/Bridge/Gen/RenProg.lean b/bridge/Bridge/Gen/RenProg.lean
+index bc15fc35d..2488dd570 100644
+--- a/bridge/Bridge/Gen/RenProg.lean
++++ b/bridge/Bridge/Gen/RenProg.lean
+@@ -250,7 +250,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
+     simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil, renX]
+     rcases hv : rec Γ v with _ | sv <;> rw [hv] at hx
+     · simp at hx
+-    rcases sv with _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
++    rcases sv with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
+     rw [h _ _ _ hv]
+     simp only at hx ⊢
+     by_cases hc : A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r
+@@ -414,8 +414,9 @@ theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x :
+       split at h
+       · rename_i s hs
+         cases h
+-        rw [shOf_eq _ _ hs, renX_shTy hD]
+-        exact XshProg.sigTy_shTy s
++        have e := shOf_eq _ _ hs
++        rw [e] at hs
++        rw [e, renX_shTy hD, XshProg.sigTy_shTy, show wSh s = s from Option.some.inj ((XshProg.shOf_shTy s).symm.trans hs)]
+       · cases h
+ 
+ section prog
+diff --git a/bridge/Bridge/Gen/ShapeB.lean b/bridge/Bridge/Gen/ShapeB.lean
+index 3a37de8ad..386c0d956 100644
+--- a/bridge/Bridge/Gen/ShapeB.lean
++++ b/bridge/Bridge/Gen/ShapeB.lean
+@@ -37,17 +37,18 @@ theorem loopHeadB_of_noNC (res : Sh) {b : X} (h : noNC b = true) : loopHeadB res
+ 
+ /-- the emitter's def form: telescopes over shapes, and a body without `Nat.casesOn` or a literal fuel-loop head -/
+ def Form (e : String × X × X) : Prop :=
+-  ∃ (ps : List Sh) (res : Sh) (b : X), e.2.1 = Gen.genDef.piX' (ps.map shTy) (shTy res) ∧
++  ∃ (ps : List Sh) (res : Sh) (b : X), (ps.map wSh = ps ∧ wSh res = res) ∧ e.2.1 = Gen.genDef.piX' (ps.map shTy) (shTy res) ∧
+     e.2.2 = Gen.genDef.lamX' (ps.map shTy) b ∧
+     (noNC b = true ∨ ∃ M i z T s, b = .app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M (shTy res))) (.bv i)) z) (.lam T s))
+ 
+-theorem sigTy_piX' (res : Sh) (ps : List Sh) : sigTy (Gen.genDef.piX' (ps.map shTy) (shTy res)) = some (ps, res) := by
++theorem sigTy_piX' (res : Sh) (ps : List Sh) (h : ps.map wSh = ps ∧ wSh res = res) : sigTy (Gen.genDef.piX' (ps.map shTy) (shTy res)) = some (ps, res) := by
+   have := sigTy_piX res (ps.map Ps.sh)
+-  simpa [piX_eq, List.map_map, Function.comp_def, psSh] using this
++  have h1 : ps.map (fun p => wSh p) = ps := h.1
++  simpa [piX_eq, List.map_map, Function.comp_def, psSh, h1, h.2] using this
+ 
+ theorem shapeB_of_Form {e : String × X × X} (h : Form e) : shapeB e = true := by
+   obtain ⟨n, ty, v⟩ := e
+-  obtain ⟨ps, res, b, rfl, rfl, hb⟩ := h
++  obtain ⟨ps, res, b, hcl, rfl, rfl, hb⟩ := h
+   have hl : loopHeadB res b = true := by
+     rcases hb with hb | ⟨M, i, z, T, s, rfl⟩
+     · exact loopHeadB_of_noNC _ hb
+@@ -55,12 +56,20 @@ theorem shapeB_of_Form {e : String × X × X} (h : Form e) : shapeB e = true :=
+   have := strip_lamX' b (ps.map shTy)
+   rw [List.length_map] at this
+   unfold shapeB
+-  simp [sigTy_piX', this, hl]
++  simp [sigTy_piX' _ _ hcl, this, hl]
+ 
+ variable {sig : String → Option (List Sh × Sh)}
+ 
++/-- a header without bytes, as shapes -/
++theorem clean_mv {d : DefI} (h : WDef d) : ((mv d.cj d.params).map psSh).map wSh = (mv d.cj d.params).map psSh ∧ wSh d.res = d.res := by
++  have := sigTy_piX d.res (mv d.cj d.params)
++  rw [sigTy_def h] at this
++  simp only [Option.some.injEq, Prod.mk.injEq] at this
++  exact ⟨by rw [List.map_map]; exact this.1.symm, h.2⟩
++
+ /-- one def -/
+ theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : String)
++    (hcl : WDef di)
+     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
+     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
+@@ -92,7 +101,7 @@ theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : Str
+     · simp only [Option.some.injEq, Prod.mk.injEq] at h
+       obtain ⟨rfl, rfl⟩ := h
+       rw [piX_eq, lamX_eq]
+-      exact ⟨_, _, _, rfl, rfl, .inr ⟨_, _, _, _, _, rfl⟩⟩
++      exact ⟨_, _, _, clean_mv hcl, rfl, rfl, .inr ⟨_, _, _, _, _, rfl⟩⟩
+     · cases h
+   · -- a plain body: `noNC` from `emit_ok`
+     simp only [bind, Option.bind] at h
+@@ -103,11 +112,11 @@ theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : Str
+       obtain ⟨rfl, rfl⟩ := h
+       obtain ⟨-, nb, -⟩ := (emit_ok H b _ _ _ _ hb).1
+       rw [piX_eq, lamX_eq]
+-      exact ⟨_, _, _, rfl, rfl, .inl nb⟩
++      exact ⟨_, _, _, clean_mv hcl, rfl, rfl, .inl nb⟩
+     · cases h
+ 
+ /-- the table (the signature hypotheses as in `progOk_emitAll`, without the main) -/
+-theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
++theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
+     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+     (hres : ∀ e ∈ o, reserved e.1 = false) : ∀ e ∈ o, Form e := by
+   obtain ⟨hol, hspec⟩ := emitAll_spec he
+@@ -120,7 +129,7 @@ theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
+     rw [hi] at e1; cases e1
+     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
+     refine ⟨reserved_res (hres _ hm), ?_⟩
+-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
++    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
+     intro n hn
+     rcases hl : o.lookup n with _ | ⟨ty, v⟩
+@@ -131,13 +140,13 @@ theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
+   obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
+   simp only [Nat.zero_add] at e1
+   rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
+-  exact emitDef_shapeB _ hD (hD j di e1) hP e3
++  exact emitDef_shapeB _ (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
+ 
+ /-- **`shapeB` for every program the front end accepts** -/
+ theorem emitXs_form {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+     ∀ e ∈ o, Form e := by
+-  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
+-  exact emitAll_shapeB he hlen hnd hres
++  obtain ⟨_, _, _, ds, as, _, _, _, ⟨_, _, rfl⟩, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
++  exact emitAll_shapeB (WD_words _) he hlen hnd hres
+ 
+ /-! ## through the renaming (`ProgCkN` checks `ProgCk` on `renameProg o`) -/
+ 
+@@ -162,8 +171,8 @@ theorem renX_lamX' (b : X) : ∀ ss : List Sh,
+ 
+ theorem Form_ren {e : String × X × X} (h : Form e) : Form (renN D e.1, renX D e.2.1, renX D e.2.2) := by
+   obtain ⟨n, ty, v⟩ := e
+-  obtain ⟨ps, res, b, rfl, rfl, hb⟩ := h
+-  refine ⟨ps, res, renX D b, by simp [renX_piX' hD, renX_shTy hD], renX_lamX' hD b ps, ?_⟩
++  obtain ⟨ps, res, b, hcl, rfl, rfl, hb⟩ := h
++  refine ⟨ps, res, renX D b, hcl, by simp [renX_piX' hD, renX_shTy hD], renX_lamX' hD b ps, ?_⟩
+   rcases hb with hb | ⟨M, i, z, T, s, rfl⟩
+   · exact .inl (noNC_renX b hb)
+   · refine .inr ⟨renX D M, i, renX D z, renX D T, renX D s, ?_⟩
+diff --git a/bridge/Bridge/Gen/XshOk.lean b/bridge/Bridge/Gen/XshOk.lean
+index 6b8e8ac52..49b8777f7 100644
+--- a/bridge/Bridge/Gen/XshOk.lean
++++ b/bridge/Bridge/Gen/XshOk.lean
+@@ -28,7 +28,7 @@ theorem xsh_le {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {x : X}
+   | step _ ih => exact xsh_mono ih
+ 
+ theorem flatSh_all : ∀ s : Sh, flatSh s = true
+-  | .uw | .nt | .ls | .bf => rfl
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+   | .p a b => by simp [flatSh, flatSh_all a, flatSh_all b]
+ 
+ theorem sc_eapps (k : Nat) : ∀ (as : List Expr) (f : Expr), sc k (Engine.apps f as) = (sc k f && as.all (sc k))
+@@ -55,7 +55,7 @@ theorem sc_kapp {n : Nat} (c : Name) (L : List Expr) (hL : ∀ e ∈ L, sc n e =
+ 
+ /-- `N` on a shape's type: constants and applications -/
+ theorem sc_N_shTy {Γ : List Sh} {n : Nat} {d : Name} : ∀ (s : Sh) (i : Nat), sc n (N d i Γ (shTy s)) = true
+-  | .uw, _ | .nt, _ | .bf, _ => by simp [shTy, U, N, sc]
++  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ => by simp [shTy, U, N, sc]
+   | .ls, _ => by simp [shTy, N, sc]
+   | .p a b, i => by
+     rw [show shTy (.p a b) = ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b] from rfl,
+@@ -63,11 +63,11 @@ theorem sc_N_shTy {Γ : List Sh} {n : Nat} {d : Name} : ∀ (s : Sh) (i : Nat),
+     simp [sc_eapps, N, sc, spArgs, size, sc_N_shTy a, sc_N_shTy b]
+ 
+ theorem sc_tr_shTy {n : Nat} : ∀ s : Sh, sc n (tr (shTy s)) = true
+-  | .uw | .nt | .bf | .ls => by simp [shTy, U, tr, sc]
++  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [shTy, U, tr, sc]
+   | .p a b => by simp [shTy, ExprSpec.apps, tr, sc, sc_tr_shTy a, sc_tr_shTy b]
+ 
+ theorem noNC_shTy : ∀ s : Sh, noNC (shTy s) = true
+-  | .uw | .nt | .bf | .ls => by simp [shTy, U, noNC, outside]
++  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [shTy, U, noNC, outside]
+   | .p a b => by simp [shTy, ExprSpec.apps, noNC, outside, noNC_shTy a, noNC_shTy b]
+ 
+ /-! ## binder stacks -/
+@@ -537,6 +537,7 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
+       | cons p ps => rw [hp] at hph; simp only [List.head?_cons, Option.some.injEq] at hph; subst hph; rfl
+     refine ⟨call_ok hn (.inl hs) ?_, by simp⟩
+     rw [← mv_map, hps]; exact XL_mv d.cj (by simpa [psSh] using XL_cons hfv na)
++  con := fun _ _ _ _ _ _ ne => ⟨ne.1, by simp⟩
+   nil := by
+     refine ⟨fun _ _ => ⟨nilL_ok sig _, by simp⟩, fun _ _ => ?_⟩
+     have hb : VType.primSig "bnew" = some ([], .bf) := rfl
+diff --git a/bridge/Bridge/Gen/XshProg.lean b/bridge/Bridge/Gen/XshProg.lean
+index 0c4e4a24c..e9bcbe460 100644
+--- a/bridge/Bridge/Gen/XshProg.lean
++++ b/bridge/Bridge/Gen/XshProg.lean
+@@ -13,19 +13,43 @@ open Bridge.Real.NanoTiny (spine_c)
+ 
+ /-! ## types and binders -/
+ 
+-theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some s
+-  | .uw | .nt | .bf | .ls => rfl
+-  | .p a b => by simp [shTy, ExprSpec.apps, sigTy.shOf, shOf_shTy a, shOf_shTy b]
++/-- a header without bytes (`ExprSpec.DefI.words`) -/
++def WDef (d : DefI) : Prop := d.params.map wPs = d.params ∧ wSh d.res = d.res
++def WD (ds : List DefI) : Prop := ∀ d ∈ ds, WDef d
++theorem wSh_idem : ∀ s : Sh, wSh (wSh s) = wSh s
++  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
++  | .p a b => by simp only [wSh, wSh_idem a, wSh_idem b]
++theorem wPs_idem (p : Ps) : wPs (wPs p) = wPs p := by cases p <;> simp [wPs, wSh_idem]
++theorem WD_words (ds : List DefI) : WD (ds.map DefI.words) := fun d hd => by
++  obtain ⟨d0, -, rfl⟩ := List.mem_map.1 hd
++  exact ⟨by simp [DefI.words, List.map_map, Function.comp_def, wPs_idem], wSh_idem _⟩
+ 
+-theorem sigTy_shTy : ∀ s : Sh, sigTy (shTy s) = some ([], s)
+-  | .uw | .nt | .bf | .ls => rfl
+-  | .p a b => by simp [shTy, ExprSpec.apps, sigTy, sigTy.shOf, shOf_shTy a, shOf_shTy b]
++theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some (wSh s)
++  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
++  | .p a b => by simp [shTy, ExprSpec.apps, sigTy.shOf, shOf_shTy a, shOf_shTy b, wSh]
+ 
+-theorem sigTy_piX (r : Sh) : ∀ ps : List Ps, sigTy (piX ps (shTy r)) = some (ps.map psSh, r)
++theorem sigTy_shTy : ∀ s : Sh, sigTy (shTy s) = some ([], wSh s)
++  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
++  | .p a b => by simp [shTy, ExprSpec.apps, sigTy, sigTy.shOf, shOf_shTy a, shOf_shTy b, wSh]
++
++theorem sigTy_piX (r : Sh) : ∀ ps : List Ps, sigTy (piX ps (shTy r)) = some (ps.map fun p => wSh (psSh p), wSh r)
+   | [] => sigTy_shTy r
+   | p :: ps => by
+     show sigTy (.pi (shTy (psSh p)) (piX ps (shTy r))) = _
+     simp [sigTy, shOf_shTy, sigTy_piX r ps]
++theorem sigTy_def {d : DefI} (h : WDef d) : sigTy (piX (mv d.cj d.params) (shTy d.res)) = some ((mv d.cj d.params).map psSh, d.res) := by
++  rw [sigTy_piX, h.2]
++  congr 2
++  refine List.map_congr_left fun p hp => ?_
++  have hp := mv_mem.1 hp
++  have e : wPs p = p := by
++    obtain ⟨i, hi⟩ := List.getElem?_of_mem hp
++    have := congrArg (·[i]?) h.1
++    simp only [List.getElem?_map, hi, Option.map_some, Option.some.injEq] at this
++    exact this
++  cases p with
++  | sh s => simpa [wPs, psSh] using e
++  | _ => rfl
+ 
+ theorem ctx_binders : ∀ (s : Nat) (ps : List Ps) (bs : Bs), ctx (binders s ps bs) = (ps.map psSh).reverse ++ ctx bs
+   | _, [], bs => by simp [binders]
+@@ -83,6 +107,7 @@ theorem emitDef_ty {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+ 
+ /-- **one def**: its table entry passes `entryOkB` from some fuel on -/
+ theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
++    (hcl : WDef di)
+     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
+     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
+@@ -138,7 +163,7 @@ theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+       have e1 := hkz k (by omega); have e2 := hks k (by omega); have e3 := hkz (k + 1) (by omega)
+       have e4 := hks (k + 1) (by omega)
+       simp only [List.length_reverse, List.length_map, List.length_cons] at sz ss'
+-      simp only [Gen.entryOkB, sigTy_piX, List.length_map, strip_lamX]
++      simp only [Gen.entryOkB, sigTy_def hcl, List.length_map, strip_lamX]
+       rw [xsh_apps]
+       simp only [xshApp, spine_c]
+       have hbl' : (mv di.cj (binders 0 di.params []).reverse).reverse.length = di.params.length := hbl
+@@ -157,7 +182,7 @@ theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+       obtain ⟨⟨kb, hkb⟩, nb, sb⟩ := (emit_ok H b _ _ _ _ hb).1
+       simp only [Option.getD_some, hctx] at hkb sb
+       refine ⟨kb, fun k' hk => ?_⟩
+-      simp [Gen.entryOkB, sigTy_piX, strip_lamX, Gen.bodyOkB, hkb k' hk, nb]
++      simp [Gen.entryOkB, sigTy_def hcl, strip_lamX, Gen.bodyOkB, hkb k' hk, nb]
+     · cases h
+ /-! ## the table -/
+ 
+@@ -231,7 +256,7 @@ theorem fuel_all {o : List (String × X × X)} {P : Nat → String × X × X →
+     · exact h2 k' (by omega) e' he'
+ 
+ /-- **GenOkF's syntactic half for an emitted table** -/
+-theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
++theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
+     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+     (hres : ∀ e ∈ o, reserved e.1 = false) (hmain : sigOf o "m" = some ([.ls], .ls)) :
+     ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
+@@ -246,7 +271,7 @@ theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
+     rw [hi] at e1; cases e1
+     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
+     refine ⟨reserved_res (hres _ hm), ?_⟩
+-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
++    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
+     intro n hn
+     rcases hl : o.lookup n with _ | ⟨ty, v⟩
+@@ -258,7 +283,7 @@ theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
+     obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
+     simp only [Nat.zero_add] at e1
+     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
+-    exact emitDef_ok hD (hD j di e1) hP e3
++    exact emitDef_ok (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
+   obtain ⟨K, hK⟩ := fuel_all hent
+   have hmn : "m" ∉ resNames := by decide
+   have hx : XOK (sigOf o) [.ls] (ExprSpec.apps (.c "m" []) [.bv 0]) .ls :=
+@@ -293,7 +318,7 @@ theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok
+ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
+     ∃ (t0 ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA),
+       lexN src = some t0 ∧ DsSpec.ds t0 = some ts ∧ tokens ts = some toks ∧
+-      pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) ∧ NumSpec.numOkP as = true ∧
++      (∃ ds0, pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds0, as) ∧ ds = ds0.map DefI.words) ∧ NumSpec.numOkP as = true ∧
+       emitAll ds 0 as (sideLets toks, sideNils toks) = some o ∧
+       (o.map (·.1)).Nodup ∧ (∀ e ∈ o, reserved e.1 = false) ∧ ds.length = as.length ∧
+       ∃ dm, ds[as.length - 1]? = some dm ∧ dm.name = [109] ∧ dm.params = [.inp] ∧ dm.res = .ls := by
+@@ -307,8 +332,11 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
+     simp only at h
+   · cases h
+-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
+-    cases hl : ds.getLast? with
++  have hlen0 : ds.length = as.length := by simpa using pDefs_len _ _ _ _ hpd
++  have hpd' := hpd
++  generalize hds : ds.map DefI.words = dw at h
++  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
++    cases hl : dw.getLast? with
+     | none => simp [hl] at h; cases h
+     | some dl =>
+       cases hmd : isMain dl
+@@ -318,7 +346,7 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+   simp only [hl, hmd] at h
+   by_cases hn : NumSpec.numOkP as = true
+   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
+-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
++    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+       rw [he] at h <;> simp only at h
+     · cases h
+     rw [ite_eq_left trivial] at h
+@@ -333,7 +361,7 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+     rotate_left
+     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hfn] at h
+-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
++    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+     rotate_left
+     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
+     rw [ite_eq_left hsig] at h
+@@ -348,12 +376,12 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+     have ho : o' = o := by cases h; rfl
+     subst ho
+     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
+-    have hlen : ds.length = as.length := by simpa using pDefs_len _ _ _ _ hpd
+-    refine ⟨ws, ts, toks, ds, as, by first | rfl | assumption, by first | rfl | assumption, by first | rfl | assumption, hpd, hn, he, hnd, ?_, hlen, ?_⟩
++    have hlen : dw.length = as.length := by rw [← hds, List.length_map]; exact hlen0
++    refine ⟨ws, ts, toks, dw, as, by first | rfl | assumption, by first | rfl | assumption, by first | rfl | assumption, ⟨ds, hpd, hds.symm⟩, hn, he, hnd, ?_, hlen, ?_⟩
+     · intro e hm
+       simp only [List.any_eq_false] at hres
+       simpa using hres e.1 (List.mem_map.mpr ⟨e, hm, rfl⟩)
+-    · cases hd : ds[as.length - 1]? with
++    · cases hd : dw[as.length - 1]? with
+       | none => simp [hd] at hsig
+       | some d =>
+         simp only [hd, Option.map_some, beq_iff_eq, Option.some.injEq, Prod.mk.injEq] at hsig
+@@ -366,11 +394,11 @@ passes NumSpec, emits, distinct non-reserved names) and its table has `m : List
+ makes `progOkB kf o` (every def's `xsh` and `bodyOkB`, no primitive or reserved names, main's `xsh`) and `sigFlatB o` true. -/
+ theorem progOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
+     (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
+-  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+-  exact progOk_emitAll he hlen hnd hres hmain
++  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, ⟨ds0, hpd, rfl⟩, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
++  exact progOk_emitAll (WD_words _) he hlen hnd hres hmain
+ 
+ /-- a header's signature is in the emitted table -/
+-theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
++theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
+     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+     {i : Nat} {d : DefI} (hi : ds[i]? = some d) : sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
+   obtain ⟨-, hspec⟩ := emitAll_spec he
+@@ -378,7 +406,7 @@ theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String
+   obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
+   simp only [Nat.zero_add] at e1
+   rw [hi] at e1; cases e1
+-  simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_piX]
++  simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
+ 
+ end
+ 
+diff --git a/bridge/Bridge/GenIte.lean b/bridge/Bridge/GenIte.lean
+index 73c8b2da8..8b778390e 100644
+--- a/bridge/Bridge/GenIte.lean
++++ b/bridge/Bridge/GenIte.lean
+@@ -90,7 +90,7 @@ def thmsIte : List Thm := [beqZZ, beqZS, beqSZ, beqSS]
+ def thmsI : List Thm := thmsIte ++ GenRd.thmsG3
+ 
+ theorem N_shTy {d : Name} {i : Nat} {Γ : List Sh} : ∀ {s : Sh}, flatSh s = true → N d i Γ (shTy s) = trS s
+-  | .uw, _ | .nt, _ | .bf, _ => rfl
++  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ => rfl
+   | .ls, _ => by
+     rw [show shTy .ls = .app (.c "List" [0]) (.c "UInt8" []) from rfl, N_app (n := "List") (ls := [0]) ⟨by decide, by decide⟩ rfl]; rfl
+   | .p a b, h => by
+@@ -103,13 +103,13 @@ theorem N_shTy {d : Name} {i : Nat} {Γ : List Sh} : ∀ {s : Sh}, flatSh s = tr
+ theorem trS_p (a b : Sh) : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
+ 
+ theorem trS_sub : ∀ (s : Sh) (done : List Expr), substB done (trS s) = trS s
+-  | .uw, _ | .nt, _ | .ls, _ | .bf, _ => rfl
++  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .ls, _ | .bf, _ => rfl
+   | .p a b, done => by rw [trS_p]; simp [Engine.apps, substB, trS_sub a, trS_sub b]
+ 
+ theorem trS_fix (s : Sh) (done : List Expr) : substB done (inst [] [] (trS s)) = trS s := by
+   rw [inst_nil (k := 0) (sc_trS s), trS_sub]
+ 
+-theorem flat_cases {s : Sh} (h : baseSh s = true) : s = .uw ∨ s = .nt ∨ s = .ls ∨ s = .bf := by
++theorem flat_cases {s : Sh} (h : baseSh s = true) : (s = .uw ∨ s = .b8 ∨ s = .big) ∨ s = .nt ∨ s = .ls ∨ s = .bf := by
+   cases s <;> simp_all [baseSh]
+ 
+ /-! ## typing (any table extending the prelude's) -/
+@@ -119,8 +119,8 @@ variable {tab : Tab} (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = som
+ include htabE heqsE hBuf
+ 
+ theorem hty_trS {s : Sh} (h : baseSh s = true) : HasTy tab eqs [] (trS s) (.sort AddOne.L1) := by
+-  rcases flat_cases h with rfl | rfl | rfl | rfl
+-  · exact TabMono.hasTy_mono2 htabE heqsE hty_u64C
++  rcases flat_cases h with h | rfl | rfl | rfl
++  · rw [show trS s = trS .uw by rcases h with rfl | rfl | rfl <;> rfl]; exact TabMono.hasTy_mono2 htabE heqsE hty_u64C
+   · exact TabMono.hasTy_mono2 htabE heqsE hty_natC
+   · exact TabMono.hasTy_mono2 htabE heqsE (ty0 (by decide +kernel))
+   · exact HasTy.head (n := nm "Buf") (us := []) (as := []) hBuf rfl .nil
+@@ -139,7 +139,7 @@ theorem hty_trSF {tab : Tab} {eqs : List (Expr × Expr)} (htabE : ∀ n hd, Nano
+     (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs) (hBuf : tab (nm "Buf") = some ⟨[], [], .sort AddOne.L1⟩)
+     (htabI : ∀ n hd, headsI.lookup n = some hd → tab n = some hd) (hlev : levEq ∈ eqs) :
+     ∀ {s : Sh}, flatSh s = true → HasTy tab eqs [] (trS s) (.sort AddOne.L1)
+-  | .uw, h | .nt, h | .ls, h | .bf, h => hty_trS htabE heqsE hBuf h
++  | .uw, h | .b8, h | .big, h | .nt, h | .ls, h | .bf, h => hty_trS htabE heqsE hBuf h
+   | .p a b, h => by
+     have hab : flatSh a = true ∧ flatSh b = true := by simpa [flatSh] using h
+     have := HasTy.head (n := nm "Prod") (us := [.zero, .zero]) (h := prodHead) (as := [trS a, trS b])
+diff --git a/bridge/Bridge/GenNames.lean b/bridge/Bridge/GenNames.lean
+index aac5ba996..bfbd94132 100644
+--- a/bridge/Bridge/GenNames.lean
++++ b/bridge/Bridge/GenNames.lean
+@@ -42,7 +42,7 @@ theorem AN_casesThm (n : Name) (Γ : List Sh) (a b S : Sh) (rhs : Expr) (l : Lis
+     AN (casesThm n Γ a b S rhs :: l) = ((auxNameOf? (n.str "eq")).toList) ++ AN l := by
+   simp only [AN, List.filterMap_cons, casesThm]; cases auxNameOf? (n.str "eq") <;> rfl
+ theorem shN_ne_eq : ∀ s : Sh, shN s ≠ "eq"
+-  | .uw | .nt | .ls | .bf => by decide
++  | .uw | .b8 | .big | .nt | .ls | .bf => by decide
+   | .p a b => by
+     intro h
+     have := congrArg String.toList h
+diff --git a/bridge/Bridge/GenNorm.lean b/bridge/Bridge/GenNorm.lean
+index 7bcb00fb0..09137d85b 100644
+--- a/bridge/Bridge/GenNorm.lean
++++ b/bridge/Bridge/GenNorm.lean
+@@ -80,7 +80,7 @@ def N (d : Name) : Nat → List Sh → X → Expr
+ 
+ /-- the suffix of a shape's stored equations -/
+ def shN : Sh → String
+-  | .uw => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
++  | .uw | .b8 | .big => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
+ 
+ /-- the pair encoding at shapes `l`, `r` -/
+ def pmkC (l r : Sh) (a b : Expr) : Expr := apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
+@@ -245,8 +245,19 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X ×
+ def allEqs (k : Nat) (o : List (String × X × X)) : List Thm :=
+   o.flatMap (defEqs (sigOf o) k)
+ 
++/-- a shape and the shape with words for bytes (`ExprSpec.wSh`) have the same type and the same equations -/
++theorem shTy_w : ∀ s : Sh, shTy (ExprSpec.wSh s) = shTy s
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
++  | .p a b => by simp only [ExprSpec.wSh, shTy, shTy_w a, shTy_w b]
++theorem trS_w (s : Sh) : trS (ExprSpec.wSh s) = trS s := by unfold trS; rw [shTy_w]
++theorem shN_w : ∀ s : Sh, shN (ExprSpec.wSh s) = shN s
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
++  | .p a b => by simp only [ExprSpec.wSh, shN, shN_w a, shN_w b]
++theorem iteThms_w (s : Sh) : iteThms (ExprSpec.wSh s) = iteThms s := by
++  simp only [iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, trS_w, shN_w]
++
+ theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
+-  | .uw | .nt | .ls | .bf => rfl
++  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+   | .p a b => by
+     have : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
+     rw [this]
+diff --git a/bridge/Bridge/GenScope.lean b/bridge/Bridge/GenScope.lean
+index 42fc09946..755f6febb 100644
+--- a/bridge/Bridge/GenScope.lean
++++ b/bridge/Bridge/GenScope.lean
+@@ -81,7 +81,7 @@ theorem sc_N_apps (d : Name) (Γ : List Sh) (m : Nat) (n : String) (ls : List Na
+     exact ⟨ih as hn h2 (fun b hb => ha b (by simp [hb])) _, ha a (by simp) _⟩
+ 
+ theorem sc_N_shTy (d : Name) (m : Nat) (Γ : List Sh) : ∀ (s : Sh) (i : Nat), sc m (N d i Γ (shTy s)) = true
+-  | .uw, i | .nt, i | .bf, i => by simp [shTy, N, sc, ExprSpec.U]
++  | .uw, i | .b8, i | .big, i | .nt, i | .bf, i => by simp [shTy, N, sc, ExprSpec.U]
+   | .ls, i => by
+     show sc m (N d i Γ (ExprSpec.apps (.c "List" [0]) [.c "UInt8" []])) = true
+     exact sc_N_apps d Γ m "List" [0] 1 _ rfl (.inl (by simp)) (by simp [N, sc]) i
+diff --git a/bridge/Bridge/Real/VType.lean b/bridge/Bridge/Real/VType.lean
+index cf87ac42b..e7e06dfb3 100644
+--- a/bridge/Bridge/Real/VType.lean
++++ b/bridge/Bridge/Real/VType.lean
+@@ -50,7 +50,7 @@ def primSig : String → Option (List Sh × Sh)
+ 
+ /-- the shapes whose values the prelude types (`UInt64`, `Nat`, `List UInt8`, `Buf`) -/
+ def baseSh : Sh → Bool
+-  | .uw | .nt | .ls | .bf => true
++  | .uw | .b8 | .big | .nt | .ls | .bf => true
+   | _ => false
+ 
+ /-- the shapes the general theorem's values take: base shapes and (nested) pairs of them -/
