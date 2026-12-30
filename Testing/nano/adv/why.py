@@ -21,4 +21,5 @@ def cls(r):
     if d in FORM: return "form"
     if d in EARLY: return "earlier"
     return "open"
-O = [(*r[:4], cls(r)) for r in N]; open(sys.argv[3], "w").write("".join("\t".join(o) + "\n" for o in O)); print(len(O), collections.Counter(o[4] for o in O)); print([o[:4] for o in O if o[4] == "open"])
+Z = {tuple(l.split("\t")[:4]) for l in open("cmall_after.tsv") if l.rstrip("\n").split("\t")[4] not in ("UNNOTICED", "more")}   # reach.py ran with fewer programs: what the final ones notice has no place here
+O = [(*r[:4], cls(r)) for r in N if tuple(r[:4]) not in Z]; open(sys.argv[3], "w").write("".join("\t".join(o) + "\n" for o in O)); print(len(O), collections.Counter(o[4] for o in O)); print([o[:4] for o in O if o[4] == "open"])

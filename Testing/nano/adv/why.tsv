@@ -2,115 +2,6 @@
 141	s5	if k == 90 then	false	form
 221	s21	if rd x i < 123 then	true	form
 235	s22	if rd x q == 32 then	true	earlier
-403	s86	if b == 84 then	true	refuses more
-404	s86	if b == 101 then	true	refuses more
-405	s86	if b == 101 then	true	refuses more
-406	s86	if b == 99 then	true	refuses more
-407	s86	if b == 111 then	true	refuses more
-408	s86	if b == 116 then	true	refuses more
-409	s86	if b == 100 then	true	refuses more
-410	s86	if b == 109 then	true	refuses more
-411	s86	if b == 116 then	true	refuses more
-413	s86	if b == 29541 then	true	refuses more
-414	s86	if b == 25978 then	true	refuses more
-415	s86	if b == 29296 then	true	refuses more
-416	s86	if b == 28271 then	true	refuses more
-417	s86	if b == 29804 then	true	refuses more
-418	s86	if b == 26465 then	true	refuses more
-420	s86	if b == 6516594 then	true	refuses more
-421	s86	if b == 6649449 then	true	refuses more
-422	s86	if b == 7500915 then	true	refuses more
-423	s86	if b == 6579577 then	true	refuses more
-424	s86	if b == 7562604 then	true	refuses more
-425	s86	if b == 6647137 then	true	refuses more
-426	s86	if b == 6514034 then	true	refuses more
-428	s86	if b == 1668244575 then	true	refuses more
-429	s86	if b == 1735289210 then	true	refuses more
-430	s86	if b == 1818453348 then	true	refuses more
-431	s86	if b == 1667585652 then	true	refuses more
-433	s86	if b == 521341462382 then	true	refuses more
-434	s86	if b == 478678246774 then	true	refuses more
-435	s86	if b == 465524057183 then	true	refuses more
-436	s86	if b == 474365654132 then	true	refuses more
-437	s86	if b == 491496043077 then	true	refuses more
-438	s86	if b == 435610083700 then	true	refuses more
-439	s86	if b == 495874305385 then	true	refuses more
-444	s87	if b == 125780054139248 then	true	refuses more
-445	s87	if b == 108170569932653 then	true	refuses more
-446	s87	if b == 133463414828905 then	true	refuses more
-448	s87	if b == 27988559997528435 then	true	refuses more
-449	s87	if b == 28259048196697966 then	true	refuses more
-450	s87	if b == 32441526037406068 then	true	refuses more
-451	s87	if b == 30806595380143214 then	true	refuses more
-454	s87	if b == 34166634381076835 then	true	refuses more
-455	s87	if b == 32210684679119973 then	true	refuses more
-456	s87	if b == 32199693859647583 then	true	refuses more
-457	s87	if b == 28548129593054836 then	true	refuses more
-459	s87	if b == 7310575174727001458 then	true	refuses more
-460	s87	if b == 7165071359367279460 then	true	refuses more
-461	s87	if b == 7810197660562059122 then	true	refuses more
-462	s87	if b == 8245937404433756271 then	true	refuses more
-463	s87	if b == 8389759083187038566 then	true	refuses more
-464	s87	if b == 7957695011081254008 then	true	refuses more
-466	s87	if b == 8391166496539112559 then	true	refuses more
-466	s87	if c == 115 then	true	refuses more
-467	s87	if c == 101 then	true	refuses more
-468	s87	if c == 120 then	true	refuses more
-469	s87	if b == 4712856934170124631 then	true	refuses more
-469	s87	if c == 116 then	true	refuses more
-470	s87	if b == 7883959476384527199 then	true	refuses more
-470	s87	if c == 112 then	true	refuses more
-471	s87	if b == 4715954297144435813 then	true	refuses more
-471	s87	if c == 116 then	true	refuses more
-473	s87	if b == 7596553777019711081 then	true	refuses more
-473	s87	if c == 25978 then	true	refuses more
-474	s87	if b == 7160574292502935923 then	true	refuses more
-474	s87	if c == 29793 then	true	refuses more
-475	s87	if b == 7597414758864019301 then	true	refuses more
-475	s87	if c == 29806 then	true	refuses more
-476	s87	if b == 7810754013529464692 then	true	refuses more
-476	s87	if c == 28009 then	true	refuses more
-477	s87	if b == 7598527357325505375 then	true	refuses more
-477	s87	if c == 28781 then	true	refuses more
-479	s87	if b == 8245933057960277103 then	true	refuses more
-479	s87	if c == 6579572 then	true	refuses more
-480	s87	if b == 8101247248953139811 then	true	refuses more
-480	s87	if c == 6516594 then	true	refuses more
-481	s87	if b == 6873453404901962847 then	true	refuses more
-481	s87	if c == 6775156 then	true	refuses more
-482	s87	if b == 8102931675030118251 then	true	refuses more
-482	s87	if c == 6644577 then	true	refuses more
-487	s88	if b == 6873459993600682355 then	true	refuses more
-487	s88	if c == 1818453348 then	true	refuses more
-488	s88	if b == 8104343417861273193 then	true	refuses more
-488	s88	if c == 1953393007 then	true	refuses more
-489	s88	if b == 8026936759884738153 then	true	refuses more
-489	s88	if c == 1936549234 then	true	refuses more
-490	s88	if b == 7810772769567958372 then	true	refuses more
-490	s88	if c == 1735289196 then	true	refuses more
-492	s88	if b == 7165071359367279460 then	true	refuses more
-492	s88	if c == 465524057183 then	true	refuses more
-493	s88	if b == 7307218348732737909 then	true	refuses more
-493	s88	if c == 495756604015 then	true	refuses more
-494	s88	if b == 7234316346693023845 then	true	refuses more
-494	s88	if c == 435678704735 then	true	refuses more
-496	s88	if b == 8388308826879522158 then	true	refuses more
-496	s88	if c == 124680205985110 then	true	refuses more
-498	s88	if b == 7451053246891258465 then	true	refuses more
-498	s88	if c == 32491047111390053 then	true	refuses more
-500	s88	if c == 7810197660562059122 then	true	refuses more
-501	s88	if c == 8245937404433756271 then	true	refuses more
-502	s88	if b == 7739836591776819571 then	true	refuses more
-502	s88	if c == 7163384652495085413 then	true	refuses more
-504	s88	if b == 7304682943605269855 then	true	refuses more
-504	s88	if c == 7598805597989662840 then	true	refuses more
-504	s88	if f == 28271 then	true	refuses more
-506	s88	if b == 6874027303063808354 then	true	refuses more
-506	s88	if c == 8026936759884738153 then	true	refuses more
-506	s88	if f == 1936549234 then	true	refuses more
-508	s88	if b == 6874027303063808354 then	true	refuses more
-508	s88	if c == 7307218348732737909 then	true	refuses more
-508	s88	if f == 495756604015 then	true	refuses more
 757	l9	if i < len x then	false	end
 940	j4	if bget x i == 1 then	true	refuses more
 941	j4	if bget x (i + 4) == 1 then	true	refuses more
@@ -154,12 +45,6 @@
 1134	t9	if d == 0 then	false	error value
 1153	t9	if d == 0 then	false	error value
 1157	t9	if d == 0 then	true	earlier
-1160	t14	if bget u (k + 3) == bget t (j + 3) then	true	refuses more
-1160	t14	if bget u (k + 4) == bget t (j + 4) then	true	refuses more
-1160	t14	if bget u (k + 5) == bget t (j + 5) then	true	refuses more
-1160	t14	if bget u (k + 6) == bget t (j + 6) then	true	refuses more
-1160	t14	if bget u (k + 7) == bget t (j + 7) then	true	refuses more
-1160	t14	if bget u (k + 8) == bget t (j + 8) then	true	refuses more
 1188	t67	if t0 t j == 0 then	false	error value
 1192	t62	if j < bsize t then	true	end
 1193	t62	if e == 0 then	false	error value

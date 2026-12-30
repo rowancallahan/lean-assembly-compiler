@@ -1,6 +1,6 @@
 # Are the attacks good enough?
 
-State 2026-12-29. Test code: `Testing/nano/adv`. Nothing here is proved.
+State 2026-12-30. Test code: `Testing/nano/adv`. Nothing here is proved.
 
 **The question.** The proofs take nano's rules as given; only programs compared with Lean find a rule that says the wrong thing. Would the test programs notice a mistake?
 
@@ -10,12 +10,20 @@ Noticed: a right program comes out different, or a wrong one is accepted. This b
 | | trials | |
 |---|---|---|
 | all | 6,438 | |
-| not noticed before | 1,731 | 27 % |
-| of these: no test program ever meets the case (`reach.py`) | 636 | |
-| the complete sets of the generators meet it (`cover.py`; the gate has a sample) | 99 | |
-| **nothing meets it: `why.tsv`, each with a reason** | **537** | 8 % |
+| not noticed before (`cmall_before.tsv`) | 1,731 | 27 % |
+| **not noticed now** (`cmall_after.tsv`) | **1,333** | **21 %** |
 
-The number after the new programs: at the end of this file, once the run is through.
+The 1,333:
+
+| | trials |
+|---|---|
+| nothing meets the case; `why.tsv` has a reason for each | 422 |
+| only the complete sets of the generators meet it (`cover.py`; the gate has a sample); the first program that meets it is among those tried here | 89 |
+| our programs meet it, and no result changes for the worse: **no reason looked up one by one** | 822 |
+
+The 822 are what is still open. Either a second check covers the broken one, or our programs meet the case only where it makes no difference; the measurement does not tell which. In 51 of them the broken compiler accepts more programs, all of them right in Lean.
+
+A correction: the first version of this table had 537 trials that nothing meets. That was measured with fewer programs. 115 of them are noticed by the final ones: names one letter off a reserved word (`dbg_tracZ`), which a broken word table refuses.
 
 ## Why nothing meets them
 Read off the source, not proved. 
@@ -23,7 +31,7 @@ Read off the source, not proved.
 | class | trials | why |
 |---|---|---|
 | code | 202 | the stages behind the front end: parser (35), ownership (66), code (101). **Right** programs would have to meet these: next section |
-| refuses more | 125 | the forced value only makes nano refuse more: 109 are nano's table of reserved words (gate step `kw_probe` tries every word); field names such as `instX`, equal patterns, `Int` and `Float` as namespaces |
+| refuses more | 10 | the forced value only makes nano refuse more: field names such as `instX`, equal patterns, `Int` and `Float` as namespaces |
 | error value | 102 | `== 0` forced to false: 0 stands for "the tokens are malformed", and the lexer writes none such |
 | earlier | 42 | the generators have programs that break this rule, and a stage before it refuses them: chains `a < b = c`, `Option (Option ..)`, `X.add b`, `;` between definitions, `p.0`, a structure without fields |
 | form | 30 | a second look at the form of a token (a name is always written as 14, length, letters), or at the order of nano's own type table |
@@ -66,3 +74,17 @@ They meet 3 of the 38 limits, all in the parser: nodes of the tree (16,384), nod
 
 ## One namespace around everything
 `namespace Abcdef .. end Abcdef` around the whole text, `m` too, is accepted by nano on purpose (`DsSpec.frame`: all definitions in the same namespace). The program's `m` is then `Abcdef.m`; Lean knows no `m` at the top. The tests ask Lean for `Abcdef.m`; values agree.
+
+## The compiler that frees lists (3012d219, on keep_round1_memory)
+Wrong values: 0. Stops for lack of memory in loops whose lists all die: 0.
+
+| test | programs | accepted | |
+|---|---|---|---|
+| `stops.py`: ran out of memory with the first such compiler (955b9be9) | 85 | 85 | all run through |
+| `stops.py`, forms of a last read | 2,992 | 2,490 | 0b61f4a6 ran out of memory in 983 of them |
+| `frees.py 31 20000`, 200 rounds | 20,000 | 10,881 | |
+| `frees.py 8 300 5000`, 5,000 rounds | 300 | 158 | |
+| `newbytes`, `built`, `known` | 86,408 | 5,642 | |
+| ordinary and list programs, values against an older compiler (22e13773; with `Bytes` 183015fb), 7 inputs | 8,994 | 7,663 | 7,082 the same, 581 where the older one runs out of memory and this one runs through; it accepts exactly what 183015fb accepts |
+
+Would `frees.py` notice a wrong free? With the compiler's own check switched off and one mistake planted (`freecontrol.py`): four that free too early or twice give 18 to 77 wrong programs, no mistake gives 0. With the check on, such a mistake costs memory, not a value.
