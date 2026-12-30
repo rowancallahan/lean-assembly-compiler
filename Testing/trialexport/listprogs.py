@@ -6,7 +6,7 @@ Exit 1 for a different value or a wrong accept, and if fewer of a kind are prove
 import collections, os, re, sys
 H = os.path.dirname(os.path.abspath(__file__)); L = H + '/../nano/lists'; D = os.path.abspath(sys.argv[1]); os.makedirs(D, exist_ok=True); sys.path.insert(0, H)
 from oracle import check
-PROVED = {'apart': 53, 'build': 42, 'people': 16, 'pair': 320, 'text': 109}
+PROVED = {'apart': 53, 'build': 43, 'people': 16, 'pair': 320, 'text': 110, 'flag': 12}
 M = '\ndef m (x : List UInt8) : List UInt8 := '; one = re.compile(r"def f( \(\w+ : List UInt8\) :| : List UInt8 (→|->)) UInt64\s")   # as lists/both.py
 P = {}
 B = os.path.isdir(L + '/building')      # step 2 of the lists: `::` and `++` as a result
@@ -22,6 +22,7 @@ if B:
     sys.path.insert(0, L + '/../texts'); import texts                                                             # constant texts and characters
     for t in texts.T:
         if t[0] == '+': P[f'text{len(P)}'] = t[1:]
+for l in open(H + '/flagprogs.txt').read().splitlines()[1:]: P[f'flag{len(P)}'] = l.split('|', 1)[1].replace('@', '\n')
 Q = []
 for n, s in P.items(): open(f'{D}/{n}.lean', 'w').write(s.rstrip('\n') + '\n'); Q.append((n, f'{D}/{n}.lean', f'{D}/{n}.lean'))
 R = check(Q, jobs=int(sys.argv[2]) if len(sys.argv) > 2 else 4); assert len(R) == len(P); bad = 0; C = collections.defaultdict(collections.Counter)

@@ -1,8 +1,19 @@
 # The proof tool for programs on lists
 
 2026-12-30, on LISTS step 2 (6c5b68f9). Programs that take a list of bytes apart (`b :: t`) or build one (`::`, `++`). Measured with `trialexport/listprogs.py`, a gate step:
-**121 programs accepted by nano; before 1 had a theorem that nano's program is the user's own Lean function, with stage 1 it is 103; 0 wrong.** Of the 16 ordinary programs that nano takes: 15.
-18 changed programs (another byte is written on the Lean side): all found different.
+programs that nano accepts, and how many of them have a theorem that nano's program is the user's own Lean function:
+
+| programs | accepted | proved | before |
+|---|---|---|---|
+| lists taken apart (cases.txt) | 53 | 53 | 1 of the first 121 |
+| lists built (bcases.txt) | 52 | 43 | |
+| ordinary programs (people.py) | 16 | 16 | |
+| every list form with every older feature (pairs.py) | 364 | 320 | |
+| constant texts and characters (texts.py) | 114 | 110 | 5 |
+| a flag or a state in a loop (flagprogs.txt) | 12 | 12 | |
+
+0 wrong. Of the 57 not proved, 53 copy a list that the program itself built (stage 3).
+**The release 9782088e does not have this:** there, programs that take lists apart, or use constant texts or characters, are compiled by the proved compiler and tested, but get no theorem per program.
 
 **What nano does to a def.** `f : List UInt8 → A → R` becomes `f n x i a`: a count, a list and an index (`LstSpec`). If R is a list and the def builds, there is one more parameter `o`,
 the output so far, and `f` writes behind it (`BldSpec`). `%k %l %a %j %e` are nano's own copy loops.
@@ -23,10 +34,11 @@ the tool tries both.
 | stage | what | of the 121 | |
 |---|---|---|---|
 | 1, done | lists apart and built, helper defs, state, counters, nano's copy loops | 103 | |
-| 2 | together with `Bool`, enums, structures, `Option` (`encU` for the other arguments, as today) | 9 more | about 60 lines |
-| 3 | a list that the program built is read or copied (`let y := ..; y ++ y`, an accumulator that is returned): needs "y is shorter than 2^64", which holds because the run did not reach the capacity: the `PEv` form of the Nat mode | 9 more | about 150 lines, the uncertain part |
+| 2, done | together with `Bool`, enums, structures, `Option` (`encU` for the other arguments, as today) | 9 more | |
+| texts, done | `puts`, `String`, `'a'`: nano's text number k is the program's text, shown by the kernel for each program | - | |
+| 3, waits for LISTS step 3, which changes how such a list is copied | a list that the program built is read or copied (`let y := ..; y ++ y`, an accumulator that is returned): needs "y is shorter than 2^64", which holds because the run did not reach the capacity: the `PEv` form of the Nat mode | 9 more | about 150 lines, the uncertain part |
 
 Each step 3a to 3f of LISTS.md needs its rule here too, or its programs are not proved.
 Only `check` (nano reads the user's own text) gets this; `gen` keeps refusing list patterns, since the text is already nano's.
 
-**Tests:** `PROVED` in listprogs.py may never fall; the changed programs must not be proved. The last line of the gate step says how many programs are compiled but NOT PROVED.
+**Tests:** `PROVED` in listprogs.py may never fall; programs with a planted change (a byte, a letter, a character, an order, a side, the first arm) must not be proved. `listattack.py`: 71 pairs of programs with different values, one as Lean's program and the other as nano's text, as if nano had misread it (`else b ++ d`, the rest for the whole, `<` for `≤`, the text's last letter, ..), and names that the tool uses itself: no theorem. The last line of the gate step says how many programs are compiled but NOT PROVED.

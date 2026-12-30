@@ -2437,6 +2437,20 @@ def cuts (k : Nat) : List (List Bool) :=
   let one (b : Bool) := (List.range k).map fun i => (List.range k).map fun j => if i == j then b else !b
   (List.replicate k true :: (if k < 2 then [] else one false) ++ (if k == 0 then [] else [List.replicate k false]) ++ (if k < 3 then [] else one true)).eraseDups
 
+/-- all terms in `e`, each once -/
+def subterms (e : Expr) : Array Expr := Id.run do
+  let mut out := #[]; let mut todo := #[e]; let mut seen : Std.HashSet Expr := {}
+  while !todo.isEmpty do
+    let e := todo.back!; todo := todo.pop
+    if seen.contains e then continue
+    seen := seen.insert e; out := out.push e
+    match e with
+    | .app f a => todo := (todo.push f).push a
+    | .lam _ t b _ | .forallE _ t b _ => todo := (todo.push t).push b
+    | .letE _ t x b _ => todo := ((todo.push t).push x).push b
+    | .mdata _ b | .proj _ _ b => todo := todo.push b
+    | _ => pure ()
+  return out
 /-- the arms of a `casesOn` whose value is known, projections, and applied functions -/
 partial def step (e : Expr) : Expr := Id.run do
   let as := e.getAppArgs
@@ -2515,16 +2529,31 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
       let nb ← zetaReduce (← strip (← unf (← Core.betaReduce (nano.beta ms))))
       let ho := (hole.beta ws).headBeta
       let (cov, bt) ← Enums.facts ns R b true
+      -- a computed `Bool` as an argument of a def of the program: by its two values
+      -- (a call that gives a `Bool`: for all arguments, since its arguments are rewritten first)
+      let bt ← bt.mapM fun h => do
+        let c := h.appArg!; if c.isFVar || !c.getAppFn.isConst then return h
+        forallTelescope (← inferType c.getAppFn) fun xs _ => do mkLambdaFVars xs (.app h.appFn! (mkAppN c.getAppFn xs))
+      let nb0 := bt.size
+      let bt := bt ++ (← (subterms b).filterMapM fun e => do
+        let some c := e.getAppFn.constName? | return none
+        if !ns.isPrefixOf ((privateToUserName? c).getD c) || e.hasLooseBVars then return none
+        for (a, j) in e.getAppArgs.zipIdx do
+          unless a.isFVar || a.getAppFn.isConstOf ``Bool.true || a.getAppFn.isConstOf ``Bool.false || a.isAppOf ``ite do
+            if (← whnfR (← inferType a)).isConstOf ``Bool then
+              let F ← withLocalDeclD `z (mkConst ``Bool) fun z => mkLambdaFVars #[z] (mkAppN e.getAppFn (e.getAppArgs.set! j z))
+              return some (mkApp3 (mkConst ``Trial.arg_bool) (← inferType e) F a)
+        return none)
       let goal ← mkEq (post nb) (← (if rich then mkAppM ``Trial.E #[ho, b] else pure (ho.beta #[b])))
       let goal ← cov.foldrM (init := goal) fun h g => do mkArrow (← inferType h) g
       let lits := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none)
       let j := ", ".intercalate
       let es := ["↓Trial.lit_if", "↓Trial.E_lit", "Trial.E_ite", "Trial.E_dite", "Trial.E_nat", "Trial.E_natR", "Trial.E_prod"]
-      let hyps := hyps ++ (List.range bt.size).map (s!"bt{·}") ++ (if R.covers.any (·.1.isConstOf ``Bool) then boolRules else [])
+      let hyps := hyps ++ (List.range bt.size).map (fun i => if i < nb0 then s!"bt{i}" else s!"↓bt{i}") ++ (if R.covers.any (·.1.isConstOf ``Bool) then boolRules else [])
       let pre := if !rich then s!"(try simp only [{j (lits ++ ["↓Trial.lit_if"] ++ hyps ++ R.calls ++ listRules)}])" else
         s!"((try simp only [{j (lits ++ es ++ R.enums)}]) <;> (try dsimp only [{j (r.etas ++ ["Trial.E", "Trial.prod_casesOn"])}]) <;> " ++
         s!"(try simp only [{j (hyps ++ R.calls ++ R.enums ++ r.fields ++ ["↓Trial.fst_lit", "↓Trial.snd_lit", "Trial.fst_ite", "Trial.snd_ite", "Trial.fst_dite", "Trial.snd_dite", "Trial.prod_casesOn", "Prod.eta"] ++ listRules)}]))"
-      let pf ← withLocalDeclsD ((← bt.mapM fun h => inferType h).zipIdx.map fun (t, i) => (Name.mkSimple s!"bt{i}", fun _ => pure t)) fun hs => do
+      let pf ← withLocalDeclsD ((← bt.mapM fun h => do Core.betaReduce (← inferType h)).zipIdx.map fun (t, i) => (Name.mkSimple s!"bt{i}", fun _ => pure t)) fun hs => do
         let mut found := none
         -- the tests first, by `dsimp` with their `Decidable` too: `simp` would leave that with the old test, and no rule for `if` would match
         let pre := "(try dsimp (config := { instances := true }) only [put, List.nil_append, List.cons_append]) <;> " ++ pre
@@ -2571,22 +2600,30 @@ def equalAt (cs : List Bool) (r : Rd) (R : Enums.Rules) (f n en : Name) (s : Str
           return .done e)
         let fr := vs.filter (!d.contains ·) ++ u
         return (← mkForallFVars fr st, ← mkLambdaFVars fr (h ws))
+    -- `low.f .. (if p then a else b) ..`, and the same for `f`, with the `if` outside, for an argument that is an enum or has one
+    let mut push := []
+    for (iu, _) in us do
+      for (c, ws, e) in [(pn.appendAfter s!"_n{iu}", ps, mkAppN (mkConst n) ps), (pn.appendAfter s!"_u{iu}", vs, mkAppN (mkConst f) as)] do
+        let z := ws[iu]!; let h := mkApp3 (mkConst ``Trial.E_ite) (← inferType z) (← inferType e) (← mkLambdaFVars #[z] e)
+        let st ← Core.transform (← inferType h) (pre := fun e => return if e.isAppOfArity ``Trial.E 4 then .visit (e.getAppArgs[2]!.beta #[e.appArg!]) else .continue)
+        let fr := ws.filter (e.containsFVar ·.fvarId!) |>.erase z
+        Enums.thm c (← mkForallFVars fr st) (← mkLambdaFVars fr h); push := s!"_root_.{c}" :: push
     let (st, pf) ← match ← Enums.counter nano ps.size with
       | none =>
         if nano.getUsedConstants.contains n then err m!"`{s}`: no counter"
-        pure (← mkForallFVars vs (← stmt vs), ← mkLambdaFVars vs (← side vs []))
+        pure (← mkForallFVars vs (← stmt vs), ← mkLambdaFVars vs (← side vs push))
       | some ix =>       -- a loop, or a `match` on the count: by cases
         let ys := vs.eraseIdxIfInBounds ix; let nat := mkConst ``Nat; let atK (k : Expr) := vs.set! ix k
         let mo ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← mkForallFVars ys (← stmt (atK k)))
-        let hz ← mkLambdaFVars ys (← side (atK (mkConst ``Nat.zero)) [])
+        let hz ← mkLambdaFVars ys (← side (atK (mkConst ``Nat.zero)) push)
         let hs ← withLocalDeclD `k nat fun k => withLocalDeclD `ih (mo.beta #[k]) fun ih => do
           let fs ← forms (some (ix, k)) fun ws => mkAppN ih (ws.eraseIdxIfInBounds ix)
           let body ← withLocalDeclsD (fs.zipIdx.map fun ((t, _), i) => (Name.mkSimple s!"ih{i}", fun _ => pure t)) fun hs => do
-            mkLambdaFVars hs (← side (atK (mkApp (mkConst ``Nat.succ) k)) ((List.range hs.size).map fun i => s!"ih{i}"))
+            mkLambdaFVars hs (← side (atK (mkApp (mkConst ``Nat.succ) k)) (((List.range hs.size).map fun i => s!"ih{i}") ++ push))
           mkLambdaFVars (#[k, ih] ++ ys) (mkAppN body (fs.map (·.2)))
         pure (← mkForallFVars vs (← stmt vs), ← mkLambdaFVars vs (mkAppN (mkConst ``Nat.rec [0]) (#[mo, hz, hs, vs[ix]!] ++ ys)))
     Enums.thm pn st pf
-    let mut out := []
+    let mut out := push
     for ((t, p), k) in (← forms none (mkAppN (mkConst pn) ·)).zipIdx do
       let c := if k == 0 then pn else pn.appendAfter s!"_{k}"
       if k > 0 then Enums.thm c t p

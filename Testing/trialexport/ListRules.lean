@@ -59,6 +59,8 @@ theorem ti_id (s : String) : ti s = s := rfl
 /-- the bytes of a text -/
 def tby (s : String) : List UInt8 := s.toUTF8.data.toList
 theorem puts_app (o : List UInt8) (s : String) : puts o s = o ++ tby s := rfl
+/-- a call with a computed `Bool` as an argument, by the two values -/
+theorem arg_bool {α : Type} (f : Bool → α) (e : Bool) : f e = if e = true then f true else f false := by cases e <;> rfl
 /-- a program that computes `f` of its input as nano reads it computes `f`: the input of a run is shorter than 2^64 -/
 theorem small {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeComputes src (fun x => f (cut x))) : CodeComputes src f := by
   intro machine compile H compiled input s call hy

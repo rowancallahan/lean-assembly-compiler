@@ -29,6 +29,7 @@ step "types with fields and Option read by nano itself" python3 sumprogs.py "$W/
 step "fuzz" python3 pgfuzz.py "$W/f" 7 $FZ "$J"
 step "loops by match, buffers handed on" python3 newforms.py "$W/nf" 1 $NW "$J"
 step "lists taken apart or built" python3 listprogs.py "$W/li" "$J"   # its line says how many are compiled but NOT PROVED
+step "attack: lists and texts" python3 listattack.py "$W/la" "$J"        # pairs of programs with different values: no theorem
 step "fuzz Nat" python3 ../nattrial/natfuzz.py 1000 $NF "$J"
 step "fuzz Int" python3 ../nattrial/intfuzz.py 2000 $NF "$J"
 if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token changed" python3 sab.py "$W/s" 60
