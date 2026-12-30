@@ -73,13 +73,14 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 
 ## Proved
 About the Lean source of `sys.lean` (`./check.sh`):
-* `never` (`proofs/Never.lean`), the owner's first point for the system: from the start on, after any number of rounds, whatever the programs, keys, disks and processes give: a block that the limits do not allow to write, and each block of every other disk, is as it was. `L` there is the table that stands in the memory of `sys`: nothing at all until block 1 was read. `stay`: from then on no round changes the limits or the disk.
-* **Its assumption is one definition, `Obey` (`proofs/Rounds.lean`)**: what one record does to the memory and the disks. It is about `base.lean`, `ring.S`, the firmware, nano's compiler, and the processor: a process changes its own 64 MiB and its context.
+* `never` (`proofs/Onward.lean`), the owner's first point for the system: from the start on, after any number of rounds, whatever the programs, keys and processes do: block `c` of disk `e` is as it was, or all three hold: the disk is one of ours (`SANDBOX DISK` in block 0), the table in its own block 1 allows to write `c`, and `c` lies behind partition 1.
+* `limits_hold`: the same over any number of starts. Blocks 0 and 1 never change, so no restart gives more than the disk gave at first.
+* **The assumption is one definition, `Obey` (`proofs/Rounds.lean`)**: what one record does to the memory and the disks. It is about `base.lean`, `ring.S`, the firmware, nano's compiler, and the processor. And `Start`: the cells and tables are zero at the start. A round counts as a whole: a power cut in the middle of one is not in the theorem (a round writes at most one block).
 * `only_with_a_right`, `reads`, `writes`, `starts`, `grants` (`proofs/Guarded.lean`): an order to write has a right for it; a request is answered as `serve` does, if the addresses are good; what is typed must lie within the limits.
 
-About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `ring3_keeps`: whatever code runs as process j, all of the window outside of its own 64 MiB stays as it was; `obeys`: so record 9 keeps to `Obey`. This is nano's `box_safe`, for our four places.
+About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was. This is nano's `box_safe`, for our four places. That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed: `never` keeps it in every round (`Right`).
 
-**Not proved:** the second point (nothing is learned about a block without a right) for the machine; that the page tables stay as `boxtables` made them (`obeys` asks for it); that the limits in the memory are those of block 1 and pass the check against partition 1 (the check is in `limits`, tested only); `Obey` for the other records.
+**Not proved:** the second point (nothing is learned about a block without a right) for the machine; `Obey` for the other records, and for the way of `ring.S` into ring 3 and back.
 
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
@@ -90,7 +91,7 @@ About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `ring3_ke
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: the page tables in the state that is kept - the second point for the machine, with `box_blind` - `Obey` for `base.lean` - the section Time.
+Next: the second point for the machine, with `box_blind` - `Obey` for `base.lean` - the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program

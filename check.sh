@@ -17,7 +17,8 @@ for p in hex sha256sum cmp du help; do { echo "import Tools"; echo "namespace To
 { echo "import ProgramDir"; echo "set_option maxRecDepth 100000"; echo "namespace Dir.Long"; sed -n '/^\/-! ### Sectors/,/^\/-- `nx` never/p' code/dir_room.txt | sed '$d; s/NanoUser\.\(di\|zer\|zs\|ent\|ens\|wr\|cl\|dry\)\b/Dir.\1/g; s/NanoUser\./Fat./g'; echo "end Dir.Long"; } | put Chains.lean      # no cluster twice: the same proof as in code/, about our functions
 sed '/^def main/,$d; /^\/-- base.lean CODEDIR/d' start/base.lean | put BaseCode.lean      # the machine code of the base, without what writes it to a file
 { echo "import Tools"; echo "namespace Sys"; cat sandbox/sys.lean; echo "end Sys"; } | put ProgramSys.lean      # the sandbox
-names="ProgramSys Chains BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
+{ echo "namespace Box"; cat "$N/Nano/Main/Prelude.lean" "$F/nano/boxtables.lean" "$F/../cli/proofs/Common.lean" "$F"/proofs/lib/{Num,Place,Blocks,Words}.lean "$F/proofs/boxtables.lean"; echo "end Box"; } | put Tables.lean      # nano's page tables for ring 3, with their theorem
+names="Tables ProgramSys Chains BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4

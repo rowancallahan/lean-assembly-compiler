@@ -2,31 +2,24 @@
 import X64
 import Never
 /-! # Ring 3 and the rounds of `sys`
-nano's `box_safe` is about Kraken's x86-64 with page tables that lie in the memory: whatever code runs, for any number of steps, only the output and the work of the box change. Here: the four processes of the sandbox are such boxes, and so a run in ring 3 does what `Obey` (proofs/Rounds.lean) says for record 9.
-What stays assumed: that the tables of `boxtables` lie at their place (`Loaded`); that ring.S brings the processor into ring 3 with these tables and back, and changes only the context; all that nano's Testing/programs/drivers/README.md says about `walk` and Kraken. -/
+nano's `box_safe` is about Kraken's x86-64 with page tables that lie in the memory: whatever code runs, for any number of steps, only the output and the work of the box change. Here: the four processes of the sandbox are such boxes, and so a run in ring 3 does what `Obey` (proofs/Rounds.lean) says for record 9. That the page tables are there and that nano's program said yes to the places is no assumption: `Right`, which proofs/Never.lean has at each record 9.
+What stays assumed: that ring.S brings the processor into ring 3 with these tables and back, and changes only the context; all that nano's Testing/programs/drivers/README.md says about `walk` and Kraken. -/
 namespace Box.X64
-/-- process j: `R` is the real address of the window's part that `sys` knows, `B` the one of BOSS -/
-def places (R B j : Nat) : Places := ⟨R + Sys.TAB j, B, R + Sys.MEM j, R + Sys.MEM j + 0x200000, R + Sys.MEM j + 0x400000, R + Sys.MEM j + 0x1400000, 22⟩
-/-- what the start must give: whole pages, not too high, BOSS below 2 GiB and outside of the window -/
-structure Ground (R B : Nat) : Prop where
-  window : (R % 0x200000 = 0) ∧ (R + 0x12000000 < 2 ^ 51)
-  boss : (B % 0x200000 = 0) ∧ (B < 2 ^ 31) ∧ ((B + 0x200000 ≤ R) ∨ (R + 0x12000000 ≤ B))
-theorem places_good {R B j : Nat} (h : Ground R B) (hj : j < 4) : ((places R B j).Small) ∧ ((places R B j).Good) := by
-  obtain ⟨⟨a, b⟩, c, d, e⟩ := h
-  refine ⟨?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;> simp only [places, Places.Small, Apart, Sys.MEM, Sys.TAB] <;> omega
-/-- **Whatever code runs in ring 3 as process j, for as long as it likes: all of the window outside of its own 64 MiB stays as it was**, so also the rights, the limits, the other processes, and the memory of `sys` -/
-theorem ring3_keeps {R B j : Nat} (h : Ground R B) (hj : j < 4) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (s : Box.X64.Sys) (hl : Loaded (places R B j) s.real) :
-    ∀ (i : Nat), (i < Sys.MEM j ∨ Sys.MEM j + 0x4000000 ≤ i) → (run (places R B j).tables fetch c n s).real (R + i) = s.real (R + i) := by
-  intro i hi; obtain ⟨a, g⟩ := places_good h hj; refine box_safe a g fetch c n s hl _ ?_
-  unfold Writable places; dsimp only; omega
-/-- **record 9 keeps to `Obey`**: the memory of `sys` lies at `R`; the run changes it by what ring 3 does, and by the context at `a` -/
-theorem obeys {R B j a c' : Nat} (h : Ground R B) (hj : j < 4) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p : Box.X64.Sys) (hl : Loaded (places R B j) p.real) (s t : Sys.State)
-    (before : ∀ (i : Nat), i < 0x12000000 → s.mem i = p.real (R + i))
-    (after : ∀ (i : Nat), i < 0x12000000 → (i < a ∨ a + 1024 ≤ i) → t.mem i = (run (places R B j).tables fetch c n p).real (R + i))
-    (beyond : ∀ (i : Nat), 0x12000000 ≤ i → t.mem i = s.mem i) (disks : t.disk = s.disk) (next : t.next = s.next) : Sys.Obey 9 a (Sys.TAB j) c' s t := by
-  refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, disks, next, fun k hk e i h1 h2 => ?_⟩))))))))
-  have : k = j := by unfold Sys.TAB at e; omega
-  subst this; by_cases q : i < 0x12000000
-  · rw [after i q h1, before i q]; exact ring3_keeps h hk fetch c n p hl i h2
+/-- `boxtables` says yes only to good places -/
+theorem places_good {R B j : Nat} (hj : j < 4) (hR : R + 0x12000000 < 2 ^ 64) (hB : B < 2 ^ 64) (l : (Sys.tb R B j).length = 16384) : ((Sys.pl R B j).Small) ∧ ((Sys.pl R B j).Good) := by
+  have s : (Sys.pl R B j).Small := by simp only [Sys.pl, Places.Small, Sys.MEM, Sys.TAB]; omega
+  rw [Sys.tb_eq] at l; exact ⟨s, (box_checked _ s).1.1 l⟩
+/-- **record 9 keeps to `Obey`, whatever code runs in ring 3, for as long as it likes**: the memory of `sys` lies at its real address; the run changes it by what ring 3 does (`run`, `n` steps, all else that can happen in `fetch` and `c`), and by the context at `a` -/
+theorem obeys {a b c' : Nat} (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p : Box.X64.Sys) (s t : Sys.State)
+    (before : ∀ (i : Nat), i < 0x12000000 → s.mem i = p.real (_root_.Sys.real s.mem + i))
+    (after : ∀ (j : Nat), j < 4 → b = Sys.TAB j → ∀ (i : Nat), i < 0x12000000 → (i < a ∨ a + 1024 ≤ i) → t.mem i = (run (_root_.Sys.real s.mem + b) fetch c n p).real (_root_.Sys.real s.mem + i))
+    (beyond : ∀ (i : Nat), 0x12000000 ≤ i → t.mem i = s.mem i) (disks : t.disk = s.disk) (next : t.next = s.next) : Sys.Obey 9 a b c' s t := by
+  refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, disks, next, fun j hj e ⟨r1, r2, r3⟩ i h1 h2 => ?_⟩))))))))
+  by_cases q : i < 0x12000000
+  · obtain ⟨hs, hg⟩ := places_good hj r1 (Sys.n8_lt _ _) r2
+    rw [after j hj e i q h1, before i q, e]
+    refine box_safe (p := Sys.pl (_root_.Sys.real s.mem) (Sys.n8 s.mem (Sys.CEL + 56)) j) hs hg fetch c n p (fun k hk => ?_) _ ?_
+    · rw [← Sys.tb_eq, ← r3 k hk, before _ (by unfold Sys.TAB; omega), ← Nat.add_assoc]; rfl
+    · unfold Writable Sys.pl; dsimp only; omega
   · exact beyond i (by omega)
 end Box.X64

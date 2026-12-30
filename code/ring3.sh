@@ -7,6 +7,5 @@ H=$(cd "$(dirname "$0")" && pwd) L=$(cd "$2" && pwd) N=$(cd "$3" && pwd) O=$(mkd
 [ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && [ -z "$(git -C "$K" status --porcelain -uno)" ]
 (cd "$K" && ELAN_TOOLCHAIN=$(cat "$N/lean-toolchain") lake build Kraken.X64.Semantics) > "$O/kraken.log" 2>&1 || { tail -20 "$O/kraken.log"; exit 1; }
 cd "$O"; export MORE=$K/.lake/build/lib/lean:$L
-{ echo "namespace Box"; cat "$N/Nano/Main/Prelude.lean" "$D/nano/boxtables.lean" "$D/../cli/proofs/Common.lean" "$D"/proofs/lib/{Num,Place,Blocks,Words}.lean "$D/proofs/boxtables.lean"; echo "end Box"; } > Tables.lean
 { printf 'import Kraken.X64.Semantics\nimport Tables\nnamespace Box.X64\n'; cat "$D"/kraken/{Memory,X64,Run,X64Runs}.lean; echo "end Box.X64"; } > X64.lean
-cp "$H/Ring3.lean" Ring3.lean; for f in Tables X64 Ring3; do bash "$H/../one.sh" $f; done
+cp "$H/Ring3.lean" Ring3.lean; for f in X64 Ring3; do bash "$H/../one.sh" $f; done
