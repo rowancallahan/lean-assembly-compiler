@@ -21,6 +21,24 @@ def IsV (s : Mem) (k a b : UInt64) : Val → Prop
   | .num n => k = 2 ∧ IsNum a n
   | .str w => k = 3 ∧ Str s.h a b w ∧ Live s a b
   | .field w => k = 4 ∧ Str s.h a b w ∧ Live s a b
+/-- the line is the text w; k is its kind -/
+def LineIs (k : UInt64) (w : Bytes) : Val → Prop
+  | .none => k = 1 ∧ w = []
+  | .num _ => False
+  | .str u => k = 3 ∧ u = w
+  | .field u => k = 4 ∧ u = w
+theorem LineIs.text {k w x} (h : LineIs k w x) : x.text = w := by
+  cases x with
+  | none => exact h.2.symm
+  | num => exact h.elim
+  | str => exact h.2
+  | field => exact h.2
+theorem LineIs.isV {s k a b w x} (h : LineIs k w x) (h1 : Str s.h a b w) (h2 : Live s a b) : IsV s k a b x := by
+  cases x with
+  | none => exact h.1
+  | num => exact h.elim
+  | str => obtain ⟨h, rfl⟩ := h; exact ⟨h, h1, h2⟩
+  | field => obtain ⟨h, rfl⟩ := h; exact ⟨h, h1, h2⟩
 /-- the value of a variable, `Val.none` if it has none -/
 def Awk.val (st : Awk) (x : Bytes) : Val := (look st.vars x).getD .none
 /-- the names and constants of the tree that is run -/
@@ -41,7 +59,7 @@ structure State (c : Ctx) (s : Mem) (st : Awk) : Prop where
   arrays : st.arrays = []
   count : (s.at 2).toNat = st.fields.length ∧ (s.at 3).toNat + 3 * st.fields.length ≤ s.p ∧ (st.fields = [] ∨ s.lo ≤ (s.at 3).toNat)
   fields : ∀ (i : Nat) x, st.fields[i]? = some x → IsV s (s.h.getD ((s.at 3).toNat + 3 * i) 0) (s.h.getD ((s.at 3).toNat + 3 * i + 1) 0) (s.h.getD ((s.at 3).toNat + 3 * i + 2) 0) x
-  line : ∃ w, st.line = .field w ∧ Str s.h (s.at 4) (s.at 5) w ∧ Live s (s.at 4) (s.at 5)
+  line : ∃ w, LineIs (s.at 11) w st.line ∧ Str s.h (s.at 4) (s.at 5) w ∧ Live s (s.at 4) (s.at 5)
   out : s.o = st.out
   status : (s.at 6).toNat = st.status ∧ st.status < 256
   open' : ∀ k, k < c.r → s.at (12 + 3 * c.names.length + k) = if st.open'.contains k then 1 else 0
@@ -99,7 +117,7 @@ theorem State.more {c s st} (S : State c s st) {h' : Buf} {t : UInt64} (k : Keep
     rw [e _ (by omega), e _ (by omega), e _ (by omega)]
     exact (S.fields i x hx).grow L g
   · obtain ⟨w, h1, h2, h3⟩ := S.line
-    rw [a, a, if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, k.str h2 (.inl (h3.below L)), h3.grow g⟩
+    rw [a, a, a, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, k.str h2 (.inl (h3.below L)), h3.grow g⟩
   · rw [a, if_neg (by omega)]; exact S.open' j hj
 /-! ### What an answer of the program says -/
 /-- the reason of the program is the reason of the specification -/

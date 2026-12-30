@@ -77,9 +77,9 @@ theorem getF_eq {c s st a n} (S : State c s st) (h : IsNum a n) : Sim c (getF s 
   · subst q0
     have : a = 0 := UInt64.toNat_inj.1 an
     subst this
-    rw [if_pos rfl, if_pos (by decide), bget_at' s 4 4 rfl, bget_at' s 5 5 rfl]
+    rw [if_pos rfl, if_pos (by decide), bget_at' s 4 4 rfl, bget_at' s 5 5 rfl, bget_at' s 11 11 rfl]
     obtain ⟨w, e, h1, h2⟩ := S.line
-    rw [e]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, h1, h2⟩
+    exact Sim.ok rfl S ⟨Grow.refl _, e.isV h1 h2⟩
   · have a0 : a ≠ 0 := by intro e; rw [e] at an; simp at an; omega
     rw [if_neg q0, if_neg (by simpa using a0), bget_at' s 2 2 rfl]
     have ct := S.count
@@ -164,5 +164,5 @@ theorem State.setv {c s st} (S : State c s st) {i : UInt64} {x k a b y} (hx : c.
       rw [if_neg q, A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
       exact (S.vars j z j0 hz).imp id fun V => V.grow L g
   · rw [hh, low 3 (by decide)]; exact (S.fields j z hz).grow L g
-  · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, low 4 (by decide), low 5 (by decide)]; exact ⟨w, h1, h2, h3.grow g⟩
+  · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, low 4 (by decide), low 5 (by decide), low 11 (by decide)]; exact ⟨w, h1, h2, h3.grow g⟩
   · rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact S.open' j hj

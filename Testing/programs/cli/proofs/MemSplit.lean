@@ -161,11 +161,12 @@ theorem splitB_eq (len : Nat) : ∀ (w : Bytes), w.length ≤ len → ∀ (n : N
       | exact Split'.cons (by rw [k.1]; exact hh) (by rw [k.1]; exact hm) rm r1' (by omega) (by omega) (ih _ (by omega) n j (t + 3) _ ((k.trans k0).wide _ _ (by omega) (by omega)) (k.symm.str r2 (.inl hq)) hq (by omega) (by omega) (by omega) m2 (by omega))
 end
 /-- $0 is a new text -/
-theorem lineR_eq {c s st p q w} (S : State c s st) (s1 : Str s.h p q w) (l1 : Live s p q) : Sim c (lineR s p q) (setLine w st) (fun s' _ _ _ _ => Grow s s') := by
+theorem lineR_eq {c s st k p q w} {a : Val} (S : State c s st) (h0 : LineIs k w a.asLine) (s1 : Str s.h p q w) (l1 : Live s p q) : Sim c (lineR s k p q) (setLine a st) (fun s' _ _ _ _ => Grow s s') := by
   have nm := ofs_name
   have L := S.laid
   have pf := textV_eq (k := 3) (x := "FS") S (by rw [L.names12 (by decide)]; exact nm.2.2.1) nm.2.2.2.1
-  have sp : setLine w st = (textOf "FS" st).bind fun (f, st) => (lift (splitBy f w) st).bind fun (l, st) => .ok ((), { st with line := .field w, fields := l.map .field }) := rfl
+  have aw : a.text = w := by rw [← h0.text]; cases a <;> rfl
+  have sp : setLine a st = (textOf "FS" st).bind fun (f, st) => (lift (splitBy f w) st).bind fun (l, st) => .ok ((), { st with line := a.asLine, fields := l.map .field }) := by subst aw; rfl
   rw [lineR, sp]; dsimp only
   refine Sim.step pf fun f st1 e1 _ S1 ⟨g1, _, t1, l2⟩ => ?_
   rw [textOf_eq S nm.2.2.2.1] at e1; cases e1
@@ -227,11 +228,11 @@ theorem lineR_eq {c s st p q w} (S : State c s st) (s1 : Str s.h p q w) (l1 : Li
         obtain ⟨c1, c2, c3, c4⟩ := z5 i u hp
         refine ⟨c1, c2, ?_⟩
         have := l3; unfold Live at this ⊢; omega)
-    obtain ⟨S3, g3⟩ := S2.lineTo (p := p) (q := q) (w := w) (z3.str s2 (.inl hq)) (l3.grow g2)
+    obtain ⟨S3, g3⟩ := S2.lineTo (p := p) (q := q) (w := w) h0 (z3.str s2 (.inl hq)) (l3.grow g2)
     exact Sim.ok rfl S3 ((g1.trans g2).trans g3)
 theorem setF_eq {c s st a n k b d y} (S : State c s st) (hn : IsNum a n) (V : IsV s k b d y) : Sim c (setF s a k b d) (setField n y st) (fun s' _ _ _ _ => Grow s s') := by
-  have sp : setField n y st = if n < 0 ∨ maxFields < n then .error .field else if n = 0 then setLine y.text st else rebuild ((resize st.fields (max st.fields.length n.natAbs)).set (n.natAbs - 1) y) st := by
-    show (if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine y.text else _ : M Unit) st = _
+  have sp : setField n y st = if n < 0 ∨ maxFields < n then .error .field else if n = 0 then setLine y st else rebuild ((resize st.fields (max st.fields.length n.natAbs)).set (n.natAbs - 1) y) st := by
+    show (if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine y else _ : M Unit) st = _
     split; rfl; split <;> rfl
   rw [sp, setF, field_test hn]
   by_cases q : n < 0 ∨ (maxFields : Int) < n
@@ -242,10 +243,17 @@ theorem setF_eq {c s st a n k b d y} (S : State c s st) (hn : IsNum a n) (V : Is
   by_cases n0 : n = 0
   · subst n0
     rw [if_pos rfl, if_pos (by simpa using UInt64.toNat_inj.1 an)]; dsimp only
-    have : setLine y.text st = (Except.ok (y.text, st) : Except Reason (Bytes × Awk)).bind fun (w, st) => setLine w st := rfl
+    have : setLine y st = (Except.ok (y.text, st) : Except Reason (Bytes × Awk)).bind fun (_, st) => setLine y st := rfl
     rw [this]
     refine Sim.step (asText_eq S V) fun w st1 e1 _ S1 ⟨g1, _, t1, l1⟩ => ?_
-    exact (lineR_eq S1 t1 l1).mono fun _ g => g1.trans g
+    cases e1
+    have kind : LineIs (if k == 2 then 4 else k) y.text y.asLine := by
+      cases y with
+      | none => rw [V]; exact ⟨rfl, rfl⟩
+      | num => rw [V.1]; exact ⟨rfl, rfl⟩
+      | str => rw [V.1]; exact ⟨rfl, rfl⟩
+      | field => rw [V.1]; exact ⟨rfl, rfl⟩
+    exact (lineR_eq S1 kind t1 l1).mono fun _ g => g1.trans g
   · rw [if_neg n0, if_neg (by simp only [beq_iff_eq]; intro z; rw [z] at an; simp at an; omega), bget_at' s 2 2 rfl]; dsimp only
     have ct := S.count; have few := fields_few S
     have mx : (if s.at 2 < a then a else s.at 2).toNat = max st.fields.length n.natAbs := by

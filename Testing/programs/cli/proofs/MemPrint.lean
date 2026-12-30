@@ -129,5 +129,5 @@ theorem State.exit {c s st a n} (S : State c s st) (h : IsNum a n) : State c (se
     fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, S.out, by rw [A]; exact ⟨a6, by show (n % 256).natAbs < 256; omega⟩, fun j hj => ?_⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact (S.vars j z j0 hz).imp id fun V => V.grow L g
   · rw [hh, A 3, if_neg (by decide)]; exact (S.fields j z hz).grow L g
-  · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, A, A, if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, h2, h3.grow g⟩
+  · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, A, A, A, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, h2, h3.grow g⟩
   · rw [A, if_neg (by omega)]; exact S.open' j hj

@@ -86,7 +86,7 @@ theorem stmt_step (x k s st) (S : State c s st) (h : IsS c.names c.c c.t x k) : 
       rw [ev_line _ _ _ _ nd.2.1 (by rw [nd.2.2.1]; exact nd2.2.1), this, textOf_eq S nm.2.2.2.2.2, hN]
       obtain ⟨w, e, h1, h2⟩ := S.line
       have := h1.le; have := S.laid.hsize
-      rw [bget_at' s 4 4 rfl, bget_at' s 5 5 rfl, outAt_eq w N _ _ _ _ h1 (by omega), ors S, e]
+      rw [bget_at' s 4 4 rfl, bget_at' s 5 5 rfl, outAt_eq w N _ _ _ _ h1 (by omega), ors S, e.text]
       rcases doneR_eq S (o := w ++ (st.val (txt "ORS")).text) (o' := s.o ++ w ++ (st.val (txt "ORS")).text) (by simp) with p | p | ⟨p1, p2, p3⟩
       · exact .inl p
       · exact .inr (.inl p)

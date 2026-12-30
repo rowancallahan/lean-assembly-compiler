@@ -108,7 +108,7 @@ theorem State.flag {s st k} {i : UInt64} (S : State c s st) (hk : k < rs.length)
   · have := (L.name hz).1
     rw [low _ (by omega), low _ (by omega), low _ (by omega)]; exact (S.vars j z j0 hz).imp id fun V => V.grow L g
   · rw [hh, low 3 (by omega)]; exact (S.fields j z hz).grow L g
-  · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, low 4 (by omega), low 5 (by omega)]; exact ⟨w, h1, h2, h3.grow g⟩
+  · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, low 4 (by omega), low 5 (by omega), low 11 (by omega)]; exact ⟨w, h1, h2, h3.grow g⟩
   · rw [A]
     by_cases q : j = k
     · subst q; rw [if_pos hi]; dsimp only; rw [flag_same]; cases ends <;> rfl

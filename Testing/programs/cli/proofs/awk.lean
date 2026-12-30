@@ -58,7 +58,7 @@ theorem first_state {h v nm : Buf} {t : UInt64} {own : List Bytes} {vs : List (B
     rw [add_nat _ _ (by rw [UInt64.toNat_div, sub_nat _ _ (by simp only [UInt64.reduceToNat]; exact up)]; simp only [UInt64.reduceToNat]; omega), UInt64.toNat_div, sub_nat _ _ (by simp only [UInt64.reduceToNat]; exact up)]; simp only [UInt64.reduceToNat]
   have szv : (bsize v).toNat = 12 + 3 * (12 + own.length) := by rw [size_at _ (by omega), cl]
   generalize hs' : Mem.mk (stateV v r t 2000000) h [] = s
-  have A : ∀ j, s.at j = if j = 0 ∨ j = 7 then t else if j = 1 ∨ j = 8 then t + (2000000 - t) / 2 else if j = 9 then t + (t + (2000000 - t) / 2 - t) / 2 else if j = 10 then bsize v else v.getD j 0 := by
+  have A : ∀ j, s.at j = if j = 0 ∨ j = 7 then t else if j = 1 ∨ j = 8 then t + (2000000 - t) / 2 else if j = 9 then t + (t + (2000000 - t) / 2 - t) / 2 else if j = 10 then bsize v else if j = 11 then 4 else v.getD j 0 := by
     intro j; subst hs'
     show (stateV v r t 2000000).getD j 0 = _
     rw [stateV]
@@ -68,7 +68,7 @@ theorem first_state {h v nm : Buf} {t : UInt64} {own : List Bytes} {vs : List (B
     by_cases jl : j < v.length
     · rw [if_pos jl]
       rw [getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega),
-        getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]
+        getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [l0, UInt64.reduceToNat]; omega), getD_set' _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]
       simp only [UInt64.reduceToNat]
       by_cases q0 : j = 0; subst q0; simp
       by_cases q1 : j = 1; subst q1; simp
@@ -76,10 +76,11 @@ theorem first_state {h v nm : Buf} {t : UInt64} {own : List Bytes} {vs : List (B
       by_cases q8 : j = 8; subst q8; simp
       by_cases q9 : j = 9; subst q9; simp
       by_cases q10 : j = 10; subst q10; simp
-      rw [if_neg (Ne.symm q10), if_neg (Ne.symm q9), if_neg (Ne.symm q8), if_neg (Ne.symm q7), if_neg (Ne.symm q1), if_neg (Ne.symm q0), if_neg (show ¬ (j = 0 ∨ j = 7) by omega), if_neg (show ¬ (j = 1 ∨ j = 8) by omega), if_neg q9, if_neg q10]
-    · rw [if_neg jl, getD_zeros, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
-  have low : ∀ j, j < 13 → j ≠ 0 → j ≠ 1 → j ≠ 7 → j ≠ 8 → j ≠ 9 → j ≠ 10 → s.at j = 0 := fun j h1 a b c d e f => by rw [A, if_neg (by omega), if_neg (by omega), if_neg e, if_neg f]; exact V.low j h1
-  have hi : ∀ j, 12 ≤ j → s.at j = v.getD j 0 := fun j hj => by rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+      by_cases q11 : j = 11; subst q11; simp
+      rw [if_neg (Ne.symm q11), if_neg (Ne.symm q10), if_neg (Ne.symm q9), if_neg (Ne.symm q8), if_neg (Ne.symm q7), if_neg (Ne.symm q1), if_neg (Ne.symm q0), if_neg (show ¬ (j = 0 ∨ j = 7) by omega), if_neg (show ¬ (j = 1 ∨ j = 8) by omega), if_neg q9, if_neg q10, if_neg q11]
+    · rw [if_neg jl, getD_zeros, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
+  have low : ∀ j, j < 13 → j ≠ 0 → j ≠ 1 → j ≠ 7 → j ≠ 8 → j ≠ 9 → j ≠ 10 → j ≠ 11 → s.at j = 0 := fun j h1 a b c d e f g => by rw [A, if_neg (by omega), if_neg (by omega), if_neg e, if_neg f, if_neg g]; exact V.low j h1
+  have hi : ∀ j, 12 ≤ j → s.at j = v.getD j 0 := fun j hj => by rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
   have a0 : s.at 0 = t := by rw [A]; rfl
   have a1 : s.at 1 = t + (2000000 - t) / 2 := by rw [A]; rfl
   have a7 : s.at 7 = t := by rw [A]; rfl
@@ -89,16 +90,16 @@ theorem first_state {h v nm : Buf} {t : UInt64} {own : List Bytes} {vs : List (B
   have pp : s.p = t.toNat := by unfold Mem.p; rw [a0]
   have vl : s.v.length = 12 + 3 * (12 + own.length) + r.toNat := by
     subst hs'; show (stateV v r t 2000000).length = _; rw [stateV]; rw [zerosN_eq _ _ _ (by omega)]; simp only [List.length_append, bset_len, List.length_replicate, cl]
-  refine ⟨⟨by rw [hh]; exact hs, by rw [vl, n12], by rw [vl]; omega, ⟨⟨own, rfl⟩, V.names.2.2⟩, by rw [a7]; simp only [List.length_take]; omega, by rw [a8, cc]; simp only [List.length_take]; omega, by rw [lo, pp, a1, a8, cc]; exact ⟨Nat.le_refl _, by omega, .inl rfl⟩, ?_, fun i hi => ?_, .inl (low 12 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))⟩,
-    fun j x j0 hx => ?_, rfl, ?_, fun i x hx => by simp at hx, ⟨[], rfl, ?_, ?_⟩, by subst hs'; rfl, ?_, fun k hk => ?_⟩
+  refine ⟨⟨by rw [hh]; exact hs, by rw [vl, n12], by rw [vl]; omega, ⟨⟨own, rfl⟩, V.names.2.2⟩, by rw [a7]; simp only [List.length_take]; omega, by rw [a8, cc]; simp only [List.length_take]; omega, by rw [lo, pp, a1, a8, cc]; exact ⟨Nat.le_refl _, by omega, .inl rfl⟩, ?_, fun i hi => ?_, .inl (low 12 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))⟩,
+    fun j x j0 hx => ?_, rfl, ?_, fun i x hx => by simp at hx, ⟨[], ⟨by rw [A]; rfl, rfl⟩, ?_, ?_⟩, by subst hs'; rfl, ?_, fun k hk => ?_⟩
   · rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos rfl, szv, n12]
   · simp only [List.length_take] at hi; rw [hh]; simp only [List.getD_eq_getElem?_getD]; rw [List.getElem?_take, if_pos (by omega)]
   · rw [hi _ (by omega), hi _ (by omega), hi _ (by omega)]
     exact ((V.vars j x j0 hx).mono (h' := s.h) (Q := Live s) fun w sw o => ⟨by rw [hh]; exact sw, .inl (by rw [a7]; exact o)⟩).imp (fun z => z.2) fun z => (isV_R _ _ _ _ _).2 z
-  · rw [low 2 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), low 3 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact ⟨rfl, by simp, .inl rfl⟩
-  · rw [low 4 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), low 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact Str.empty (by simp)
-  · rw [low 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact .inl (by simp)
-  · rw [low 6 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact ⟨rfl, (by decide : 0 < 256)⟩
+  · rw [low 2 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), low 3 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact ⟨rfl, by simp, .inl rfl⟩
+  · rw [low 4 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega), low 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact Str.empty (by simp)
+  · rw [low 5 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact .inl (by simp)
+  · rw [low 6 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)]; exact ⟨rfl, (by decide : 0 < 256)⟩
   · rw [n12, hi _ (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
 /-- the first cells of v -/
 def first48 : Buf := List.replicate 12 0 ++ [0, 0, 0, 2, 0, 0, 2, 0, 0, 3, 0, 1, 3, 0, 1, 3, 1, 2, 3, 2, 3, 1, 0, 0, 2, 0, 0, 2, 0, 0, 3, 3, 7, 3, 3, 7]

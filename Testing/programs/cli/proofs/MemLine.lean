@@ -69,34 +69,36 @@ theorem State.fields' {c s st} (S : State c s st) {h' : Buf} {t n f : UInt64} {f
     exact (S1.vars j z j0 hz).imp id fun V => V.grow L g2
   · rw [A, A, if_pos rfl, if_neg (by decide), if_pos rfl, p2, a0, (g1.trans g2).lo]; exact ⟨hn, ht, .inr (Nat.le_trans S.laid.half.1 hf)⟩
   · rw [hh2, A 3, if_neg (by decide), if_pos rfl]; exact (F j z hz).grow S.laid (g1.trans g2)
-  · obtain ⟨w, h1, h2, h3⟩ := S1.line; rw [hh, A, A, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, h2, h3.grow g2⟩
+  · obtain ⟨w, h1, h2, h3⟩ := S1.line; rw [hh, A, A, A, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, h2, h3.grow g2⟩
   · rw [A, if_neg (by omega), if_neg (by omega)]; exact S1.open' j hj
 /-- the line is a text that is there -/
-theorem State.lineTo {c s st} (S : State c s st) {p q : UInt64} {w : Bytes} (s1 : Str s.h p q w) (l1 : Live s p q) :
-    State c (Mem.mk (bset (bset s.v 4 p) 5 q) s.h s.o) { st with line := .field w } ∧ Grow s (Mem.mk (bset (bset s.v 4 p) 5 q) s.h s.o) := by
+theorem State.lineTo {c s st} (S : State c s st) {k p q : UInt64} {w : Bytes} {y : Val} (h0 : LineIs k w y) (s1 : Str s.h p q w) (l1 : Live s p q) :
+    State c (Mem.mk (bset (bset (bset s.v 4 p) 5 q) 11 k) s.h s.o) { st with line := y } ∧ Grow s (Mem.mk (bset (bset (bset s.v 4 p) 5 q) 11 k) s.h s.o) := by
   have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
-  generalize hs2 : Mem.mk (bset (bset s.v 4 p) 5 q) s.h s.o = s2
+  generalize hs2 : Mem.mk (bset (bset (bset s.v 4 p) 5 q) 11 k) s.h s.o = s2
   have hh : s2.h = s.h := by subst hs2; rfl
-  have A : ∀ j, s2.at j = if j = 4 then p else if j = 5 then q else s.at j := by
+  have A : ∀ j, s2.at j = if j = 4 then p else if j = 5 then q else if j = 11 then k else s.at j := by
     intro j; subst hs2
-    rw [at_set _ _ _ _ _ _ (by rw [bset_len]; simp only [UInt64.reduceToNat]; omega), at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]
+    rw [at_set _ _ _ _ _ _ (by rw [bset_len, bset_len]; simp only [UInt64.reduceToNat]; omega), at_set _ _ _ _ _ _ (by rw [bset_len]; simp only [UInt64.reduceToNat]; omega), at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]
     simp only [UInt64.reduceToNat]
     by_cases q4 : j = 4
     · subst q4; rfl
     by_cases q5 : j = 5
     · subst q5; rfl
-    rw [if_neg (Ne.symm q5), if_neg (Ne.symm q4), if_neg q4, if_neg q5]
-  have p2 : s2.p = s.p := by unfold Mem.p; rw [A, if_neg (by decide), if_neg (by decide)]
+    by_cases q11 : j = 11
+    · subst q11; rfl
+    rw [if_neg (Ne.symm q11), if_neg (Ne.symm q5), if_neg (Ne.symm q4), if_neg q4, if_neg q5, if_neg q11]
+  have p2 : s2.p = s.p := by unfold Mem.p; rw [A, if_neg (by decide), if_neg (by decide), if_neg (by decide)]
   have g2 : Grow s s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by rw [p2]; exact Nat.le_refl _⟩
   have L := S.laid
   refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs2; rw [← L.vsize]; simp [bset], by subst hs2; have := L.few; simpa [bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
-    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S.count, fun j z hz => ?_, ⟨w, rfl, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S.status, fun j hj => ?_⟩, g2⟩
-  · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S.count, fun j z hz => ?_, ⟨w, by rw [A]; exact h0, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S.status, fun j hj => ?_⟩, g2⟩
+  · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S.vars j z j0 hz).imp id fun V => V.grow L g2
-  · rw [hh, A 3, if_neg (by decide), if_neg (by decide)]; exact (S.fields j z hz).grow L g2
+  · rw [hh, A 3, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact (S.fields j z hz).grow L g2
   · rw [A, A, if_pos rfl, if_neg (by decide), if_pos rfl, hh]; exact s1
   · rw [A, A, if_pos rfl, if_neg (by decide), if_pos rfl]; exact l1.grow g2
-  · rw [A, if_neg (by omega), if_neg (by omega)]; exact S.open' j hj
+  · rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact S.open' j hj
 theorem resize_get (fs : List Val) (n i : Nat) (hi : i < n) : (resize fs n)[i]? = some ((fs[i]?).getD (.field [])) := by
   rw [resize]
   by_cases q : i < fs.length
@@ -141,7 +143,7 @@ theorem resizeR_raw {c s st} (S : State c s st) (n : UInt64) (hn : n.toNat < 2 ^
     rw [z1, z2, z3, List.getElem?_eq_none (Nat.not_lt.1 q)]; exact ⟨rfl, Str.empty (by simp), .inl (by simp)⟩
 /-- what `rebuild` does hangs on the new fields only -/
 theorem rebuild_fields (fs : List Val) (st : Awk) : rebuild fs st = rebuild fs { st with fields := fs } := by
-  have sp : ∀ st, rebuild fs st = (textOf "OFS" st).bind fun (sep, s) => .ok ((), { s with fields := fs, line := .field (joined sep (fs.map Val.text)) }) := fun st => rfl
+  have sp : ∀ st, rebuild fs st = (textOf "OFS" st).bind fun (sep, s) => .ok ((), { s with fields := fs, line := .str (joined sep (fs.map Val.text)) }) := fun st => rfl
   have h : ∀ st : Awk, textOf "OFS" st = if (look st.arrays (txt "OFS")).isSome then .error .program else .ok ((st.val (txt "OFS")).text, st) := by
     intro st
     show ((if (look st.arrays (txt "OFS")).isSome then stop .program else if txt "OFS" = txt "NF" then pure (Val.num st.fields.length) else pure ((look st.vars (txt "OFS")).getD .none) : M Val) st).bind (fun (x, s) => .ok (x.text, s)) = _

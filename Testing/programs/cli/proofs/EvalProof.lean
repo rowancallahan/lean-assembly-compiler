@@ -245,7 +245,7 @@ theorem call_step (f l k s st) (S : State c s st) (h : IsE c.names c.c c.t (.cal
       rw [ev_len0 _ _ _ _ n17 nx (by rw [hy]; exact nil hl), bget_at' s 5 5 rfl, bget_at' s 4 4 rfl]
       obtain ⟨w, e, h1, h2⟩ := S.line
       have : eval (n + 1) (.call "length" []) st = .ok (.num st.line.text.length, st) := by rw [eval] <;> rfl
-      rw [this, e]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, len_num h1 L.short⟩
+      rw [this, e.text]; exact Sim.ok rfl S ⟨Grow.refl _, rfl, len_num h1 L.short⟩
     | [e], _, hl =>
       obtain ⟨h20, he, _⟩ := cons hl
       by_cases nm : bget c.t (bget c.t (y + 1)) = 3

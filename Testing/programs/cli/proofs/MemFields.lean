@@ -118,44 +118,46 @@ theorem joinAt_eq (xs : List Val) : ∀ (n : Nat) (j m p q t e : UInt64) (h : Bu
           | cons y ys => rfl
         rw [jj]; exact ((z3.str (u2.str r1 (.inl (Nat.le_refl _))) (.inl (by omega))).join (z3.str u1 (.inl (Nat.le_refl _)))).join z2
 theorem ofs_name : ownVars[4]? = some (txt "OFS") ∧ txt "OFS" ≠ txt "NF" ∧ ownVars[3]? = some (txt "FS") ∧ txt "FS" ≠ txt "NF" ∧ ownVars[5]? = some (txt "ORS") ∧ txt "ORS" ≠ txt "NF" := by decide
-/-- the cells 0, 4 and 5 are new: a new line -/
+/-- the cells 0, 4, 5 and 11 are new: a new line -/
 theorem State.line' {c s st} (S : State c s st) {h' : Buf} {t : UInt64} {w : Bytes} (k : Keep s.h h' s.p 2000000) (s1 : Str h' (s.at 0) t w) (h2 : t.toNat ≤ (s.at 1).toNat) :
-    State c (Mem.mk (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) h' s.o) { st with line := .field w } ∧ Grow s (Mem.mk (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) h' s.o) := by
+    State c (Mem.mk (bset (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) 11 3) h' s.o) { st with line := .str w } ∧ Grow s (Mem.mk (bset (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) 11 3) h' s.o) := by
   have h1 : s.p ≤ t.toNat := by have := s1.1; unfold Mem.p; omega
   obtain ⟨S1, g1⟩ := S.more k h1 h2
   have vl : 12 ≤ s.v.length := by rw [S.laid.vsize]; omega
   generalize hs1 : heapTo s.v h' s.o t = s1' at S1 g1
-  generalize hs2 : Mem.mk (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) h' s.o = s2
+  generalize hs2 : Mem.mk (bset (bset (bset (bset s.v 0 t) 4 (s.at 0)) 5 t) 11 3) h' s.o = s2
   have hh : s2.h = s1'.h := by subst hs1; subst hs2; rfl
-  have A : ∀ j, s2.at j = if j = 4 then s.at 0 else if j = 5 then t else s1'.at j := by
+  have A : ∀ j, s2.at j = if j = 4 then s.at 0 else if j = 5 then t else if j = 11 then 3 else s1'.at j := by
     intro j; subst hs1; subst hs2
-    rw [at_set _ _ _ _ _ _ (by rw [bset_len, bset_len]; simp only [UInt64.reduceToNat]; omega), at_set _ _ _ _ _ _ (by rw [bset_len]; simp only [UInt64.reduceToNat]; omega)]
+    rw [at_set _ _ _ _ _ _ (by rw [bset_len, bset_len, bset_len]; simp only [UInt64.reduceToNat]; omega), at_set _ _ _ _ _ _ (by rw [bset_len, bset_len]; simp only [UInt64.reduceToNat]; omega), at_set _ _ _ _ _ _ (by rw [bset_len]; simp only [UInt64.reduceToNat]; omega)]
     simp only [UInt64.reduceToNat]
     by_cases q4 : j = 4
     · subst q4; rfl
     by_cases q5 : j = 5
     · subst q5; rfl
-    rw [if_neg (Ne.symm q5), if_neg (Ne.symm q4), if_neg q4, if_neg q5]; rfl
-  have a0 : s2.at 0 = t := by rw [A, if_neg (by decide), if_neg (by decide)]; subst hs1; rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]; rfl
-  have p2 : s2.p = s1'.p := by unfold Mem.p; rw [A, if_neg (by decide), if_neg (by decide)]
+    by_cases q11 : j = 11
+    · subst q11; rfl
+    rw [if_neg (Ne.symm q11), if_neg (Ne.symm q5), if_neg (Ne.symm q4), if_neg q4, if_neg q5, if_neg q11]; rfl
+  have a0 : s2.at 0 = t := by rw [A, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; subst hs1; rw [heapTo, at_set _ _ _ _ _ _ (by simp only [UInt64.reduceToNat]; omega)]; rfl
+  have p2 : s2.p = s1'.p := by unfold Mem.p; rw [A, if_neg (by decide), if_neg (by decide), if_neg (by decide)]
   have g2 : Grow s1' s2 := ⟨by rw [hh]; exact Keep.refl _ _ _, ⟨by rw [A]; rfl, by rw [A]; rfl, by rw [A]; rfl⟩, by rw [p2]; exact Nat.le_refl _⟩
   have L := S1.laid
   have hh2 : s2.h = h' := by subst hs2; rfl
   refine ⟨⟨⟨by rw [hh]; exact L.hsize, by subst hs1; subst hs2; rw [← L.vsize]; simp [heapTo, bset], by subst hs1; subst hs2; have := L.few; simpa [heapTo, bset] using this, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g2.lo, p2, A, A]; exact L.half,
-    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S1.count, fun j z hz => ?_, ⟨w, rfl, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
-  · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+    by rw [A]; exact L.flags, by rw [hh]; exact L.consts, by rw [A]; exact L.zero⟩, fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g2.lo]; exact S1.count, fun j z hz => ?_, ⟨w, ⟨by rw [A]; rfl, rfl⟩, ?_, ?_⟩, by subst hs2; exact S.out, by rw [A]; exact S1.status, fun j hj => ?_⟩, g1.trans g2⟩
+  · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact (S1.vars j z j0 hz).imp id fun V => V.grow L g2
-  · rw [hh, A 3, if_neg (by decide), if_neg (by decide)]; exact (S1.fields j z hz).grow L g2
+  · rw [hh, A 3, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact (S1.fields j z hz).grow L g2
   · rw [A, A, if_pos rfl, if_neg (by decide), if_pos rfl, hh2]; exact s1
   · rw [A, A, if_pos rfl, if_neg (by decide), if_pos rfl]; right
     rw [(g1.trans g2).lo]; refine ⟨S.laid.half.1, ?_⟩; unfold Mem.p; rw [a0]; exact Nat.le_refl _
-  · rw [A, if_neg (by omega), if_neg (by omega)]; exact S1.open' j hj
+  · rw [A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact S1.open' j hj
 /-- the line is made of the fields again -/
 theorem rebuildR_eq {c s st} (S : State c s st) : Sim c (rebuildR s) (rebuild st.fields st) (fun s' _ _ _ _ => Grow s s') := by
   have ofs := ofs_name
   have L := S.laid
   have p := textV_eq (k := 4) (x := "OFS") S (by rw [L.names12 (by decide)]; exact ofs.1) ofs.2.1
-  have sp : rebuild st.fields st = (textOf "OFS" st).bind fun (sep, s) => .ok ((), { s with fields := st.fields, line := .field (joined sep (st.fields.map Val.text)) }) := rfl
+  have sp : rebuild st.fields st = (textOf "OFS" st).bind fun (sep, s) => .ok ((), { s with fields := st.fields, line := .str (joined sep (st.fields.map Val.text)) }) := rfl
   rw [rebuildR, sp]; dsimp only
   refine Sim.step p fun sep st1 e1 _ S1 ⟨g1, _, t1, l1⟩ => ?_
   rw [textOf_eq S ofs.2.1] at e1; cases e1

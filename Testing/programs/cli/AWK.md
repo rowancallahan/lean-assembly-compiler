@@ -47,6 +47,8 @@ Two other ways stay open: fractions with a fixed number of decimals, or true flo
 ### Where the real ones differ
 mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them say counts.
 * `substr(s, -1, 3)`: a start below 1 counts as 1, as in gawk and original-awk. (Counting the places before the text, as the words of POSIX may be read, would give one letter.)
+* `$0` keeps the kind of what it was given: after `$0 = "10"` it is a text, so `$0 < 9`; put together again from its fields (`$1 = 10`, `NF = 1`) it is a text too, as in gawk and original-awk (mawk: a number). Only a line from a file is a number if it looks like one. (Found by the fuzzer after the proof: the specification had it wrong, so the program did too.)
+* `NF = "3x"` makes NF the number 3; the real ones keep the text for `print NF`.
 * A field that is not there is an empty text, no number: `$5 == 0` is false. A variable that was never set is both.
 * A name that is used as a variable and as an array stops the run when it gets there; the real ones refuse the program at the start.
 * `a + b = 1` is wrong, `a && b = 1` is not. `(x) = 1` is wrong.
@@ -75,7 +77,7 @@ Nothing blocks. Green is enough, if strings are copied between two fixed buffers
 Limits that follow: program, files and output as for the other tools (1 MiB in, about 1.4 MB out); all living strings together about 2 million characters, then a clean stop.
 
 ## Steps, each pushed and reported
-1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 16 mistakes planted in the specification: 15 found, the 16th made an endless loop. `awk_corners.txt`: 135 small programs about corners. No program yet, so nothing is proved.
+1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 16 mistakes planted in the specification: 15 found, the 16th made an endless loop. `awk_corners.txt`: 144 small programs about corners. No program yet, so nothing is proved.
 2. **Done.** The program without patterns, arrays and `printf`, and its proof. The parts:
 
    | | program | proof |
@@ -87,6 +89,8 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
    | the interpreter | `lib/AwkEval` | `EvalSteps`, `EvalProof`, `ExecProof` |
    | rules, lines, files, options | `tools/awk.lean` | `RunProof`, `FileProof`, `StartProof`, `awk` |
 
+   Compared with the real awks: the program about 15,000 times, more than half of them really (the others stop with "not there yet"), the specification about 7500 times since step 1; 19 mistakes planted in the program, all found.
+   Two differences were found after the proof: the kind of `$0` (put right in the specification, then in program and proof) and a text as the new `NF` (left).
    Open: a theorem that says when the program does *not* stop with "not there yet" or "no room".
 3. Patterns, `sub`, `gsub`, `split`, `match`.
 4. Arrays, `for (k in a)`, `printf`.

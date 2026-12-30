@@ -35,12 +35,12 @@ theorem count1_eq {c s st k x} (S : State c s st) (h : c.names[k.toNat]? = some 
   exact (setV_eq S2 h (y := .num n) ⟨rfl, hn⟩).mono fun _ _ => trivial
 def bump (x : Bytes) (st : Awk) : Except Reason (Unit × Awk) := (((getVar x st).bind fun (y, st) => lift (y.toNum false) st).bind fun (m, st) => lift (compute .add m 1) st).bind fun (n, st) => setVar x (.num n) st
 /-- the next line -/
-theorem nextR_eq {c s st x i j w} (S : State c s st) (h : Seg x i j w) : Sim c (nextR x i j s) ((setLine w st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st) (fun _ _ _ _ _ => True) := by
-  have e : ((setLine w st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st) =
-      (Except.ok (w, st) : Except Reason (Bytes × Awk)).bind fun (w, st) => (setLine w st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st := rfl
+theorem nextR_eq {c s st x i j w} (S : State c s st) (h : Seg x i j w) : Sim c (nextR x i j s) ((setLine (.field w) st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st) (fun _ _ _ _ _ => True) := by
+  have e : ((setLine (.field w) st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st) =
+      (Except.ok (w, st) : Except Reason (Bytes × Awk)).bind fun (w, st) => (setLine (.field w) st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st := rfl
   rw [nextR, e]; dsimp only
   refine Sim.step (loadR_eq S h) fun w st1 _ _ S1 ⟨_, h1, h2⟩ => ?_
-  refine Sim.step (lineR_eq S1 h1 h2) fun _ st2 _ _ S2 _ => ?_
+  refine Sim.step (lineR_eq (a := .field w) S1 ⟨rfl, rfl⟩ h1 h2) fun _ st2 _ _ S2 _ => ?_
   refine Sim.step (count1_eq S2 (x := txt "NR") (by rw [S2.laid.names12 (by decide)]; exact count_names.1)) fun _ st3 _ _ S3 _ => ?_
   exact count1_eq S3 (x := txt "FNR") (by rw [S3.laid.names12 (by decide)]; exact count_names.2.1)
 theorem bump_then (x : Bytes) (f : Unit → M α) (st : Awk) : ((do setVar x (.num (← lift (compute .add (← lift ((← getVar x).toNum false)) 1))); f ()) : M α) st = (bump x st).bind fun (_, st) => f () st := by
@@ -58,10 +58,10 @@ theorem bump_then (x : Bytes) (f : Unit → M α) (st : Awk) : ((do setVar x (.n
       | error => rfl
       | ok p => rfl
 theorem runLines_cons (n : Nat) (rs : List Rule) (w : Bytes) (ws : List Bytes) (st : Awk) : runLines n rs (w :: ws) st =
-    ((setLine w st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st).bind fun (_, st) => (runLine' n 0 rs st).bind fun (f, st) => match f with | .exit => .ok (.exit, st) | f => runLines n rs ws st := by
+    ((setLine (.field w) st).bind fun (_, st) => (bump (txt "NR") st).bind fun (_, st) => bump (txt "FNR") st).bind fun (_, st) => (runLine' n 0 rs st).bind fun (f, st) => match f with | .exit => .ok (.exit, st) | f => runLines n rs ws st := by
   rw [runLines.eq_def]; dsimp only
-  show (setLine w st).bind _ = Except.bind (Except.bind (setLine w st) _) _
-  cases setLine w st with
+  show (setLine (.field w) st).bind _ = Except.bind (Except.bind (setLine (.field w) st) _) _
+  cases setLine (.field w) st with
   | error => rfl
   | ok p =>
     obtain ⟨_, st⟩ := p

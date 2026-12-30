@@ -2,7 +2,7 @@
 -- A value is three numbers: 1 nothing, 2 the number a, 3 the text a .. b - 1 of h, 4 the same, from the input; 0 in the table of names: never set
 -- h: all texts, then room in two halves of which one is in use. v, by number:
 --   0 where the free room begins, 1 where it ends, 2 the number of fields, 3 where they are (in h, three numbers each), 4 .. 5 the line, 6 the exit status
---   7 where the first half begins, 8 where the second, 9 the number in 0 above which `tidyUp` works, 10 where the numbers for ranges begin: 1 for a rule that is inside its range
+--   7 where the first half begins, 8 where the second, 9 the number in 0 above which `tidyUp` works, 11 the kind of the line: 1, 3 or 4, 10 where the numbers for ranges begin: 1 for a rule that is inside its range
 --   from 12 on the values of the names: NF (not used) NR FNR FS OFS ORS SUBSEP FILENAME RSTART RLENGTH CONVFMT OFMT, then the program's own
 structure Mem where
   v : Buf
@@ -80,7 +80,7 @@ def compareR (s : Mem) (o k a b l c d : UInt64) : Ans := if isNumber s.h k a b =
 def getV (s : Mem) (k : UInt64) : Ans := if k == 0 then ok3 s 2 (bget s.v 2) 0 else let j : UInt64 := k * 3 + 12; if bget s.v j == 0 then ok3 s 1 0 0 else ok3 s (bget s.v j) (bget s.v (j + 1)) (bget s.v (j + 2))
 def textV (s : Mem) (k : UInt64) : Ans := let r := getV s k; let c := r.k; let a := r.a; let b := r.b; asText r.s c a b
 def getF (s : Mem) (n : UInt64) : Ans :=
-  if isNeg n == 1 then bad s 5 else if n == 0 then ok3 s 4 (bget s.v 4) (bget s.v 5) else if bget s.v 2 < n then ok3 s 4 0 0 else
+  if isNeg n == 1 then bad s 5 else if n == 0 then ok3 s (bget s.v 11) (bget s.v 4) (bget s.v 5) else if bget s.v 2 < n then ok3 s 4 0 0 else
   let j : UInt64 := bget s.v 3 + (n * 3 - 3)
   ok3 s (bget s.h j) (bget s.h (j + 1)) (bget s.h (j + 2))
 -- the texts of the n values from j on, with p .. q - 1 between them, at t; ok is 0 if they reach e
@@ -109,7 +109,7 @@ def rebuildR (s : Mem) : Ans :=
   let t := bget r.s.v 0
   let j := joinAt 1099511627776 (bget r.s.v 3) (bget r.s.v 2) p q t (bget r.s.v 1) r.s.h
   let u := j.t
-  if j.ok == 0 then bad { v := r.s.v, h := j.h, o := r.s.o } 21 else ok3 { v := bset (bset (bset r.s.v 0 u) 4 t) 5 u, h := j.h, o := r.s.o } 1 0 0
+  if j.ok == 0 then bad { v := r.s.v, h := j.h, o := r.s.o } 21 else ok3 { v := bset (bset (bset (bset r.s.v 0 u) 4 t) 5 u) 11 3, h := j.h, o := r.s.o } 1 0 0
 def emptyF : Nat → UInt64 → UInt64 → Buf → Buf
   | 0, i, e, h => h
   | n + 1, i, e, h => if i < e then emptyF n (i + 3) e (put3 h i 4 0 0) else h
@@ -150,8 +150,8 @@ def splitE : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Join
 -- z is 1 if every byte is a field, else c separates them
 def splitR (z c p q t m : UInt64) (h : Buf) : Join :=
   if z == 1 then splitE 1099511627776 p q t m h else if p == q then { h := h, t := t, ok := 1 } else if c == 32 then splitB 1099511627776 p q t m h else splitC 1099511627776 c p q t m h
--- the line is p .. q - 1
-def lineR (s : Mem) (p q : UInt64) : Ans :=
+-- the line is the value k p q
+def lineR (s : Mem) (k p q : UInt64) : Ans :=
   let r := textV s 3
   let a := r.a
   let b := r.b
@@ -163,14 +163,14 @@ def lineR (s : Mem) (p q : UInt64) : Ans :=
   let y := splitR (if a == b then 1 else 0) c p q t m r.s.h
   let u := y.t
   if y.ok == 0 then bad { v := r.s.v, h := y.h, o := r.s.o } 21 else
-  ok3 { v := bset (bset (bset (bset (bset r.s.v 0 u) 2 ((u - t) / 3)) 3 t) 4 p) 5 q, h := y.h, o := r.s.o } 1 0 0
+  ok3 { v := bset (bset (bset (bset (bset (bset r.s.v 0 u) 2 ((u - t) / 3)) 3 t) 4 p) 5 q) 11 k, h := y.h, o := r.s.o } 1 0 0
 def setF (s : Mem) (n k a b : UInt64) : Ans :=
   if isNeg n == 1 || 65536 < n then bad s 5 else
   if n == 0 then
     let r := asText s k a b
     let p := r.a
     let q := r.b
-    if r.e != 0 then r else lineR r.s p q
+    if r.e != 0 then r else lineR r.s (if k == 2 then 4 else k) p q
   else
   let r := resizeR s (if bget s.v 2 < n then n else bget s.v 2)
   if r.e != 0 then r else

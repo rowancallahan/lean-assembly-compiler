@@ -150,13 +150,17 @@ def joined (sep : Bytes) : List Bytes → Bytes
   | [] => []
   | [a] => a
   | a :: l => a ++ sep ++ joined sep l
-/-- a field was changed: `$0` is made of the fields again -/
+/-- a field was changed: `$0` is made of the fields again; it is a text then, also if it looks like a number -/
 def rebuild (fs : List Val) : M Unit := do
   let sep ← textOf "OFS"
-  modify fun s => { s with fields := fs, line := .field (joined sep (fs.map Val.text)) }
-def setLine (w : Bytes) : M Unit := do
-  let l ← lift (splitBy (← textOf "FS") w)
-  modify fun s => { s with line := .field w, fields := l.map .field }
+  modify fun s => { s with fields := fs, line := .str (joined sep (fs.map Val.text)) }
+/-- as a line: a number is the text it prints as, one that looks like a number, so nothing can tell them apart -/
+def Val.asLine : Val → Val
+  | .num n => .field (intText n)
+  | a => a
+def setLine (a : Val) : M Unit := do
+  let l ← lift (splitBy (← textOf "FS") a.text)
+  modify fun s => { s with line := a.asLine, fields := l.map .field }
 /-- more fields than this are refused -/
 def maxFields : Nat := 2 ^ 16
 def resize (fs : List Val) (n : Nat) : List Val := fs.take n ++ List.replicate (n - fs.length) (.field [])
@@ -169,7 +173,7 @@ def getField (n : Int) : M Val := do
   let s ← get
   if n < 0 then stop .field else if n = 0 then return s.line else return (s.fields[n.natAbs - 1]?).getD (.field [])
 def setField (n : Int) (a : Val) : M Unit := do
-  if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine a.text else
+  if n < 0 ∨ maxFields < n then stop .field else if n = 0 then setLine a else
   let fs := (← get).fields
   rebuild ((resize fs (max fs.length n.natAbs)).set (n.natAbs - 1) a)
 def getArray (a : Bytes) : M (List (Bytes × Val)) := do
@@ -388,7 +392,7 @@ def runLine' (n : Nat) : Nat → List Rule → M Flow
 def runLines (n : Nat) (rs : List Rule) : List Bytes → M Flow
   | [] => return .on
   | w :: ws => do
-    setLine w
+    setLine (.field w)
     for x in ["NR", "FNR"] do setVar (txt x) (.num (← lift (compute .add (← lift ((← getVar (txt x)).toNum false)) 1)))
     match ← runLine' n 0 rs with
     | .exit => return .exit
