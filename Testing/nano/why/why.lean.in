@@ -213,7 +213,7 @@ def e29 (t : Buf) (a b j : UInt64) (o : Buf) : UInt64 × (Buf × Buf) :=
 /-! ### the stages -/
 def e71 (t : Buf) : Buf := if t19 16777216 t 0 == 1 then t else if t19 16777216 t 0 == 2 then t16 16777216 t 0 0 bnew 0 bnew else bnew
 -- as t10, but with the first stage that refuses the words t, or 0.  1 first word, 2 `∧` with `&&`, 3 `namespace`, 4 dots, 5 projections, 6 methods, 7 lists taken apart, 8 `fun`, 9 loops, 10 pipes, 11 values, 12 comparisons, 13 `match`, 14 clause order, 15 `_` in clauses, 16 `_`, 17 typed `let`,
--- 18 names, 19 types, 20 parser, 21 number rule, 22 ownership, 23 code, 24 more than 62 constant texts (an enum has at most 62 constructors)
+-- 18 names, 19 types, 20 parser, 21 number rule, 22 ownership, 23 code, 25 lists built, 24 more than 62 constant texts (an enum has at most 62 constructors)
 def e30 (t : Buf) : UInt64 × Buf :=
   if t392 (bget t (i14 16777216 t 0 - 1)) == 0 then (1, bnew) else
   if 63 < i15 16777216 t 0 1 then (24, bnew) else
@@ -230,7 +230,9 @@ def e30 (t : Buf) : UInt64 × Buf :=
   if bsize e == 0 then (6, bnew) else
   let e1 := t309 e;
   if bsize e1 == 0 then (7, bnew) else
-  let f := t127 e1;
+  let e2 := t430 e1;
+  if bsize e2 == 0 then (25, bnew) else
+  let f := t127 e2;
   if bsize f == 0 then (8, bnew) else
   let g := t152 f;
   if bsize g == 0 then (9, bnew) else
@@ -535,7 +537,8 @@ def e66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 4 then «a name with a dot, a field or a constructor that nano cannot read here»(o)
   else if v == 5 then «a field that nano cannot read here»(o)
   else if v == 6 then «an operator or a method that nano does not have here»(o)
-  else if v == 7 then «a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind»(o)
+  else if v == 7 then «a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64` or as an element of a list that is built, and `t` only as such a list or as the list in a call of a definition of this kind»(o)
+  else if v == 25 then «a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`»(o)
   else if (if v == 8 then e52 16777216 t i b 72 else 1) == 0 then «the cases of this definition do not fit its type: each case needs one pattern for each argument»(o)
   else if v == 8 then «`fun` stands where nano has none: only a whole definition can be a function»(o)
   else if v == 9 then «this form of definition by cases is not supported»(o)

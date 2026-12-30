@@ -8,35 +8,27 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_737 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 737) :
-    Spec737 inp (defMean inp κC ms PC.d737) := by
-  intro a0 a1 a2 a3 a4
-  refine defMean_den (C.g47 a0 a1 a2 a3 a4) PC.b737 ([.b a0, .w a1, .w a2, .w a3, .w a4] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b737
-  den_unfold
-  den
-
-theorem ok_738 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 738) :
-    Spec738 inp (defMean inp κC ms PC.d738) := by
+theorem ok_749 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 749) :
+    Spec749 inp (defMean inp κC ms PC.d749) := by
   intro a0
-  refine defMean_den (C.g48 a0) PC.b738 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b738
+  refine defMean_den (C.g34e a0) PC.b749 ([.b a0] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b749
   den_unfold
   den
 
-theorem ok_739 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 739) :
-    Spec739 inp (defMean inp κC ms PC.d739) := by
+theorem ok_750 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 750) :
+    Spec750 inp (defMean inp κC ms PC.d750) := by
+  intro a0
+  refine defMean_den (C.g34d a0) PC.b750 ([.b a0] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b750
+  den_unfold
+  den
+
+theorem ok_751 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 751) :
+    Spec751 inp (defMean inp κC ms PC.d751) := by
   intro a0 a1
-  refine defMean_den (C.g49 a0 a1) PC.b739 ([.b a0, .w a1] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b739
-  den_unfold
-  den
-
-theorem ok_740 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 740) :
-    Spec740 inp (defMean inp κC ms PC.d740) := by
-  intro a0 a1 a2 a3
-  refine defMean_den (C.g50 a0 a1 a2 a3) PC.b740 ([.b a0, .b a1, .w a2, .w a3] ++ List.replicate 9 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b740
+  refine defMean_den (C.g34 a0 a1) PC.b751 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b751
   den_unfold
   den
 
