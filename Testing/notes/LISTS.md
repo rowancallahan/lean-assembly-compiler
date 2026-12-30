@@ -125,6 +125,7 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 
 ## Step 3: the plan (no code yet)
 `UInt8` as a type is in a work tree: [UINT8.md](UINT8.md).
+In the main theorem a `UInt8` stands as a `UInt64` below 256. That this is the user's `UInt8` rests on the rules, the tests and, per program, on the proof tool: UINT8.md, "What the main theorem says".
 
 The proof tool (`Testing/trialexport`) proves lists written with their elements (`[a, b]`). It has no theorem yet for list patterns with a result list
 (`| b :: t => b :: f t`: nano's def has the output as one more parameter) and for `x ++ [33]`; both give a clear error of the tool, no theorem.

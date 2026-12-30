@@ -19,6 +19,15 @@
 * `BldSpec.dot8`, right before the types stage, turns `y.toUInt8` and `y.toUInt64` into the words. nano's own words (`rd.toUInt8`) stay whole and are refused.
 * **In the Lean term a byte is the `UInt64` that holds it** (`ExprSpec.wSh`, `DefI.words`, the node `Na.con`). The bridge gives the shape of a byte the type and the stored equations of a word.
 
+## What the main theorem says about a program with `UInt8`
+`nano_theorem` says: the machine code computes what the program means **as nano's rules read it**. In that reading a `UInt8` is a `UInt64` below 256, and each operation cuts its result back to 8 bits.
+So the theorem does not say that this is the `UInt8` that the user wrote. For that we have:
+* the rules, short enough to read: `ParSpec.byteOp`, `binTy`, `mark`; `BldSpec.elms`, `dot8`;
+* tests against Lean itself (table below), and `facts.lean`: each operation on all pairs of bytes;
+* the proof tool (`Testing/trialexport`), once it has its rule for `UInt8`: then one theorem in Lean for each program, about the user's own text. **It does not have it yet, so this step is not finished.**
+
+It is the same gap as for `::` and `++`: there, too, the rules and not the theorem say what the user's text means.
+
 ## Refused, valid in Lean
 * a number from 256 on as a byte (`b + 300`, `def k : UInt8 := 300`); `3 <<< b`; `(3).toUInt8`; a shift behind a number in a `++`;
 * `let y := 3; y + b`: a `let` with a number alone is a `Nat` for good, for `UInt64` too;
