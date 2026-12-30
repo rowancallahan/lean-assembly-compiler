@@ -6,7 +6,7 @@ Compiler of 5d84c48b, 796,516 bytes. **M** measured, **E** estimate.
 * **Constructors: 255 at most.** The proof of the zeros of a constructor (`t314_ok`) goes through its numbers one by one; 255 is one byte. Up to 62 any order of the cases, above it the order of the declaration.
 * **Texts: 126,** as many as one byte names; two bytes were not needed for the tools that asked.
 * **One text: 32,672 bytes** (M; 1,021 calls inside each other, the parser's limit). **All together: about 100,000** (M: 126 of 800, 4 of 26,176; 3,276 blocks of 32 bytes and texts: what the parser's store holds).
-* **Not solved: many constructors with fields.** A value has places for the fields of all constructors, and every case that names a field takes that many again: 61 constructors, 27 of them with together 33 fields, each case written out, need 1,289 places (M); a def has 250. With one field in every constructor 13 are accepted and 14 need 282 places (M).
+* **Not solved: many fields.** Section 4.
 * Tests: `Testing/nano/enumnative/many.py`; planted mistakes `order` (optionnative) and `open` (texts). `why` names each limit.
 
 Section 3 is a plan only.
@@ -56,5 +56,20 @@ Result: the 260 expressions take about 4 places instead of 781 (E). No rule that
 **Not in this plan, but the larger case:** two arms of an `if` or `match` never run together, but the parser gives their `let`s different places. An interpreter with 40 arms hits the 250 for that reason, not because of lists. That is the parser's rule (`ParSpec`, trusted) and its proof (about 60 files `ParInv*`): E one to two weeks. Before deciding I would count how many places of real programs (awk, sed) could be shared.
 **The limit of 250 itself** is what one load instruction can reach (2,048 bytes from the frame). A larger frame needs two instructions for far places: more code everywhere in the proof of the code generator. Not recommended.
 
+## 4. Types with many fields
+**Now** (M). With one field in each constructor 13 constructors are accepted and 14 are not (282 places). The cases are not the reason: 20 constructors take 502 places when no case names a field, and 522 when all do.
+**Why.** The types stage takes every variable of such a type apart where it is bound, one field after the other: `let (a, r) := p; let (b, r2) := r; ..`. The parser gives the rest a new place each time. A type with w words (a constructor's number and all fields)
+takes w + (w + .. + 2) places for each variable. A `match` on a variable does it twice: for the variable and for the hidden copy `$` that is compared. With n fields together: n² + 6n + 2. Structures have the same cost: 14 fields 118 places, 20 fields 229, for every `let` again.
+So "read only the fields a case names" saves one place per name, and "cases share places" saves the same few; neither helps.
+
+| way | where | places for one variable of w words | one field each: constructors in one `match` (computed) | rules, proofs, bytes (E) |
+|---|---|--:|--:|---|
+| A: no copy when the value of the `match` is a variable: `$` is that variable | types stage | as now, once instead of twice | 19 | 15 lines, 150 lines, 300 bytes |
+| B: the type as a balanced tree of pairs instead of a chain | types stage | w log w (M: 15 words 74, 40 words 256) | 20; with A 34 | 25 lines, 300 lines, 500 bytes; the order of the words in memory stays |
+| **C: `let (a, b) := p` of a variable is only a second name for its parts** | parser (`ParSpec`) | w | 82; with A 124 | 10 lines of trusted rules; proofs in the parser (`ParInvLetPair`, `ParRun*`), in ownership and in the certificate for Lean's kernel (`Expr`): not read yet, one to two weeks |
+
+A and B are rewriting only: parser, ownership and back ends stay as they are. C helps every program with structures: no copies, so less code and faster; the back ends stay too, but the parser's proof and the kernel certificate change.
+**Recommended:** A first (the smallest change; it also makes every `match` on a variable cheaper), then B if 19 is not enough. C only if structures shall become cheaper everywhere; I would first read what `Expr` needs. To check before A: ownership when the variable has a `Buf` field and is used again behind the `match`.
+
 ## Order
-1 and 2 together first (users meet them: messages of tools), then 3 (a to c), then the count for the shared arms.
+1 and 2 are built. Then 4 (A, perhaps B), then 3 (a to c), then the count for the shared arms.

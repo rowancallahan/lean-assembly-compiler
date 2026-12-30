@@ -615,7 +615,7 @@ def e102 (x : List UInt8) (t p z : Buf) (g : UInt64) : List UInt8 :=
   let d := e101 16777216 z 0 (g &&& 0xffffffff);
   let r := t6 16777216 z (d + 1) (i12 z (d + 1)) (t6 16777216 t 0 (bsize t) bnew);
   let o := e93 x z (d + 1) (e64 x (e12 t p (e49 16777216 r 0 (bsize t))));
-  « places for its variables, and a definition can have at most 250: divide it. A number takes one, a buffer or a list up to three, a structure with n fields more than n»(e61 20 x (g >>> 32) (« needs »(o)))
+  « places for its variables, and a definition can have at most 250: divide it. A number takes one, a buffer or a list up to three, a structure with n fields about n * n / 2 + n. For a `match` the constructors of the type can have at most 13 fields together»(e61 20 x (g >>> 32) (« needs »(o)))
 def e103 (x : List UInt8) (t p : Buf) : List UInt8 :=
   let (v, z) := e30 (t6 16777216 t 0 (bsize t) bnew);
   e102 x t p z (e100 16777216 (o41 (u10 (y16 z))) 1 0)
