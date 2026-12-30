@@ -70,15 +70,32 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 * `AHeap.room`: with 8 (κ + 3) bytes between heap and stack there is a block. `AHeap.take_fail`: a refusal means no room, never a broken heap.
 
 **Interface 2, the table** (`ByHand.lean`). The compiler proof uses one theorem, `hand_facts`: if `codeWith` gives code, every routine in it fits its def. From this come `with_correct` and `with_runs`.
-They are Spec's `CompileCorrect` and `CompileRuns` for every target whose encoder is proved (RISC-V as it is, ARM through `rv2arm`).
+They are Spec's `CompileCorrect` and `CompileRuns`, for every target with a proved translator:
+
+| target | the compiler | theorems | tests run it |
+|---|---|---|---|
+| x86-64 | `compileWith C.e125 B`, the translator of the headline's x86-64 compiler | `with_correct_x86K`, `with_runs_x86K` on Kraken's model (`Testing/x86/X86K/XByHand.lean`) | natively |
+| ARM | `compileWith rv2arm B` | `with_correct`, `with_runs`; no instance for one machine model is written down yet | in qemu |
+| RISC-V | `compileWith id B` | the same; `AppliesRv.lean` uses them on the RISC-V model | in `nanorun` |
 
 ## What is guaranteed, and what is not
 
-* **The empty table is today's compiler**: `with_none : compileWith enc [] = compileOn enc`. Same bytes, same theorems. The headline does not mention tables and has not changed.
+* **The empty table is today's compiler**: `with_none : compileWith enc [] = compileOn enc`. Same bytes, same theorems. For x86-64 `none_x86`: every text that the headline's compiler accepts gives the same bytes.
+  The headline does not mention tables and has not changed.
 * **How much memory a program with routines needs** is its own number, `spaceWith`: the least size from which on the run with the routines does not run out. It cannot be Spec's number for the same text,
   because a routine may use more or less memory than the def that it replaces. `memoryNeeded` in Spec is unchanged; `spaceWith` is what `compileWith` reports to it.
 * **Only defs that call no other def** can have a routine. The proof `does` must hold whatever the other defs mean, and a routine has no way to call them.
-* **Registers.** For both targets: x1, x5, x6, x7, x10, x11, x14, x15. RISC-V allows x16 and x17 too, but ARM's translator does not know them: such a table is refused there with `the target's encoder refuses the code`.
+* **One routine, all targets.** A routine is written in nano's own small instruction set, in RISC-V names, and proved once; the translators make x86-64 and ARM code of it. No new proof for each target.
+  Not every instruction can be translated. If one cannot, that target refuses the whole table with `the target's encoder refuses the code`; there is never wrong code.
+
+  | | x86-64 | ARM | RISC-V |
+  |---|---|---|---|
+  | registers x1, x5, x6, x7, x10, x11, x14, x15 | yes (r15, rax, rcx, rbp, rdi, rsi, r9, r10) | yes | yes |
+  | x16, x17 | no | no | yes |
+  | x0 as the first register of a branch | no: write `beq a 0`, not `bgeu 0 a` | yes | yes |
+  | shift by a register | only by x6 | yes | yes |
+
+  `Testing/x86/X86K/XByHandEx.lean` checks the three examples for x86-64.
 * **One run is not proved but checked**: the kinds of the arguments are found by the same untrusted search as in the compiler, and then checked by the proved rules (`OwnSpec.progOk`).
   If they were not found, `codeWith` refuses. It has not happened in the tests.
 * A routine may *read* memory that is not its own. No value can depend on it.
@@ -93,5 +110,5 @@ Nothing here names a file of Spec, except `ByHand.lean` in the statements of `wi
 
 ## Tests
 
-`python3 Testing/nano/memory/byhand/test.py DIR` (gate step `byhand`): the empty table gives B2.bin's bytes, values with and without routines on RISC-V and ARM against a second calculation in Python, a full list,
+`python3 Testing/nano/memory/byhand/test.py DIR` (gate step `byhand`): the empty table gives the bytes of B2.bin and of nano's x86-64 compiler, values with and without routines on x86-64, ARM and RISC-V against a second calculation in Python, a full list,
 100,000 blocks taken and given back, and every refusal with its text.

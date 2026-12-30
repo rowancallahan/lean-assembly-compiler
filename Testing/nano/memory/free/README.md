@@ -30,3 +30,8 @@ A value of a new name that is itself a pair of one, `len o` of a built list, get
 | size of the result | 726,840 | 675,472 |
 
 The allocator's proof: `Nano/Run/Alloc.lean`, `Nano/SelfHost/Bridge/AllocOk.lean`; its machine code: `Nano/Run/AllocRun.lean`, `Nano/Run/AllocEV.lean`.
+
+## Cost, and one saving that was measured and dropped
+Freeing makes the compiler 9.7 % slower (instructions, the text of 22e13773): the looks that place the frees 5.5 %, the second check of the changed defs 3.6 %, the rest 0.6 %.
+The kind inference repeats its last round only to see that nothing changes. Leaving this round out where that is sure (no changed kind had been read before in a way that matters) gives the same kinds on the
+compiler and 7,500 programs, but saves only 2.3 %, for 3,756 bytes more and changes in the part of `Own` that the proof goes through. Not done.

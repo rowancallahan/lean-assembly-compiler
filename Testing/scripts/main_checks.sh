@@ -234,6 +234,8 @@ s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
   local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json" m
   ( cd Main && $L build X86K )
+  ( cd Main && $L build X86K.XByHandEx 2>&1 | tee "$W/x86.hand" | tail -1 )   # the compiler with routines written by hand: its three x86-64 theorems
+  for m in with_correct_x86K with_runs_x86K none_x86; do grep -q "'X86K.$m' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.hand"; done
   # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
   ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"

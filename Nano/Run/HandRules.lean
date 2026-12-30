@@ -61,6 +61,15 @@ theorem SStarX.jmp {off : Int} (hC : C[pc]? = some (.jal 0 off)) (e : Nat) (he :
   refine .head (by simp only [SafeX, hC]; omega) ?_ hr
   simp only [step, hC, CallProbe.wr, ite_true]; rw [show ((pc : Int) + off).toNat = e by omega]
 
+/-- `beq a b off`: if a = b, `off` instructions on, else the next one (to compare with 0 write it `beq a 0`: x86-64 has no x0, so the first register of a branch must be another one) -/
+theorem SStarX.beq {a b : Nat} {off : Nat} (hC : C[pc]? = some (.beq a b off)) (hk : a < 32 ∧ b < 32 ∧ (off = 2 ∨ off = 7))
+    (h1 : s.x a = s.x b → SStarX KL C (pc + off, s) z) (h2 : s.x a ≠ s.x b → SStarX KL C (pc + 1, s) z) : SStarX KL C (pc, s) z := by
+  have hs : SafeX KL C (pc, s) := by simp only [SafeX, hC]; omega
+  by_cases h : s.x a = s.x b
+  · refine .head hs ?_ (h1 h)
+    simp only [step, hC, h, ite_true]; congr 2
+  · refine .head hs ?_ (h2 h)
+    simp only [step, hC, h, ite_false]
 /-- `bgeu a b off`: if b ≤ a, `off` instructions on, else the next one -/
 theorem SStarX.bgeu {a b : Nat} {off : Nat} (hC : C[pc]? = some (.bgeu a b off)) (hk : a < 32 ∧ b < 32 ∧ (off = 2 ∨ off = 3 ∨ off = 4))
     (h1 : (s.x b).toNat ≤ (s.x a).toNat → SStarX KL C (pc + off, s) z) (h2 : (s.x a).toNat < (s.x b).toNat → SStarX KL C (pc + 1, s) z) : SStarX KL C (pc, s) z := by

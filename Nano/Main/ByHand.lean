@@ -1,12 +1,13 @@
 /- Nano/Main/ByHand: **routines written by hand**.  A routine (`ByHand`) is a def together with machine code for it and the proofs that this code does what the def says; there
 is no way to write one down without the proofs.  `codeWith enc B x` compiles the text `x` with the routines `B`: the compiler as it is, but a def that is in `B` runs its
 routine.  It refuses, with a reason, a routine that no def of the text has, and one whose types or kinds of the arguments differ from what the compiler has found.
-`with_correct`, `with_runs`: the compiler's theorems (Spec's `CompileCorrect`, `CompileRuns`) hold of it, for every uniform target.  Testing/notes/MEMORY_INTERFACE.md shows an example.
+`with_correct`, `with_runs`: the compiler's theorems (Spec's `CompileCorrect`, `CompileRuns`) hold of it, for every target (`_g`; x86-64: Testing/x86/X86K/XByHand).  Testing/notes/MEMORY_INTERFACE.md shows an example.
 NOT part of the compiled compiler: `codeWith` is a Lean function. -/
 import Nano.Main.TopOn
 import Nano.Run.HandCode
 import Nano.SelfHost.Bridge.Decode
 import Nano.Parser.DefEq
+import Nano.Run.CjUnique
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
 
@@ -408,11 +409,32 @@ theorem codeWith_ok {enc : List UInt8 → List UInt8} {b : ByHand} {B : List ByH
   cases h
   exact ⟨by omega, p, p', c, hp, rfl, hy⟩
 
-/-- **the compiler with routines is correct** on every uniform target -/
-theorem with_correct {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOK T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
+/-- `enc` turns Gen's bytes for a J program into code of the target, or gives nothing.  Every target is one, x86-64 with its blocks of different lengths too -/
+def EncOKG (T : GTarget) (enc : List UInt8 → List UInt8) : Prop :=
+  enc [] = [] ∧ ∀ (c : List UInt8) (Cj : List CallProbe.J), Cj.length < 2 ^ 18 → (∀ j ∈ Cj, SimW.JOK j) → enc (C.g40 16777216 c (Cj.map CallProbe.encG) 0 []) ≠ [] →
+    ∃ I : Img, I.code = enc (C.g40 16777216 c (Cj.map CallProbe.encG) 0 []) ∧ T.valid Cj I
+theorem encOK_toG {T : JTarget} {enc : List UInt8 → List UInt8} (hE : EncOK T enc) : EncOKG T.toG enc :=
+  ⟨hE.1, fun c Cj h1 h2 h3 => by
+    obtain ⟨e, hv⟩ := hE.2 c Cj h1 h2 h3
+    exact ⟨⟨_, CallProbe.LinkLay.lin (T.blockLen - 1), fun _ => True, fun _ _ => False⟩, rfl, by unfold JTarget.uimg; rw [← e], hv⟩⟩
+/-- one image for all J programs with the same bytes: there is only one -/
+theorem EncOKG.image {T : GTarget} {enc : List UInt8 → List UInt8} (hE : EncOKG T enc) {y : List UInt8} (hy : enc y ≠ []) :
+    ∃ I : Img, I.code = enc y ∧ ∀ (c : List UInt8) (Cj : List CallProbe.J), Cj.length < 2 ^ 18 → (∀ j ∈ Cj, SimW.JOK j) →
+      y = C.g40 16777216 c (Cj.map CallProbe.encG) 0 [] → T.valid Cj I := by
+  by_cases hex : ∃ (c : List UInt8) (Cj : List CallProbe.J), Cj.length < 2 ^ 18 ∧ (∀ j ∈ Cj, SimW.JOK j) ∧ y = C.g40 16777216 c (Cj.map CallProbe.encG) 0 []
+  · obtain ⟨c, Cj, hl, hj, e⟩ := hex
+    obtain ⟨I, hI, hV⟩ := hE.2 c Cj hl hj (by rw [← e]; exact hy)
+    refine ⟨I, by rw [hI, ← e], fun c' Cj' h1 h2 h3 => ?_⟩
+    rw [cjUnique c' c Cj' Cj h1 hl h2 hj (h3.symm.trans e)]; exact hV
+  · exact ⟨⟨enc y, CallProbe.LinkLay.lin 0, fun _ => True, fun _ _ => False⟩, rfl, fun c Cj h1 h2 h3 => absurd ⟨c, Cj, h1, h2, h3⟩ hex⟩
+theorem genOKG_of_enc {T : GTarget} {enc : List UInt8 → List UInt8} (hE : EncOKG T enc) : GenOKG T (enc ∘ mC) := fun x hx =>
+  ⟨fun e => hx (by simp only [Function.comp, e]; exact hE.1), fun _ => hE.image hx⟩
+
+/-- **the compiler with routines is correct** on every target -/
+theorem with_correct_g {T : GTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOKG T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
     CompileCorrectP T.M T.loader (compileWith enc B) := by
   match B with
-  | [] => rw [with_none, show compileOn enc = compileGen (enc ∘ mC) from rfl]; intro α β; exact C_correct_on L _ (genOK_of_enc hE) hwin
+  | [] => rw [with_none, show compileOn enc = compileGen (enc ∘ mC) from rfl]; intro α β; exact C_correct_g L _ (genOKG_of_enc hE) hwin
   | b :: B =>
   intro α β program compiled f encodeInput encodeOutput argument startState call compiles computes startsRight loads outputFits enough
   obtain ⟨x⟩ := program
@@ -429,20 +451,19 @@ theorem with_correct {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8
     change srcRun ⟨x⟩ (encodeInput argument) = _ at this
     simp only [srcRun, F.prog, Option.bind_some] at this
     exact toOption_some this
-  let I : Img := ⟨enc (C.g40 16777216 x (c.map CallProbe.encG) 0 []), CallProbe.LinkLay.lin (T.blockLen - 1), fun _ => True, fun _ _ => False⟩
-  have hC : HasCode (ovOf (b :: B) p) p' fun Cj => T.toG.valid Cj I := F.code.mono fun Cj h1 h2 h3 => by
-    obtain ⟨e, hv⟩ := hE.2 x Cj h1 h2 (by rw [h3]; exact hne)
-    rw [h3] at e; exact ⟨by unfold JTarget.uimg; rw [← e], hv⟩
+  obtain ⟨I, hI, hV⟩ := hE.image hne
+  have hC : HasCode (ovOf (b :: B) p) p' fun Cj => T.valid Cj I := F.code.mono fun Cj h1 h2 h3 => hV x Cj h1 h2 (by rw [h3])
+  rw [← hI] at startsRight loads
   have hmem : max 16 (MspV (ovOf (b :: B) p) p' (encodeInput argument)) ≤ call.workLength := by
     have := enough; simp only [memoryNeeded, peak, inUse, spaceWith, hp] at this; simpa using this
-  obtain ⟨s', r, pc, st, rest⟩ := code_ok (T := T.toG) (laws_toG L) hwin hC F.stage.gen F.ov startsRight loads hSem outputFits hmem
+  obtain ⟨s', r, pc, st, rest⟩ := code_ok L hwin hC F.stage.gen F.ov startsRight loads hSem outputFits hmem
   exact ⟨s', r, pc, fun h => ok_ne_oom _ (st.symm.trans h), rest⟩
 
 /-- **it runs correctly with any work block**: it reports lack of memory exactly when the block is smaller than what the program with its routines needs -/
-theorem with_runs {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOK T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
+theorem with_runs_g {T : GTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOKG T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
     CompileRunsP T.M T.loader (compileWith enc B) := by
   match B with
-  | [] => rw [with_none, show compileOn enc = compileGen (enc ∘ mC) from rfl]; intro α β; exact C_runs_on L _ (genOK_of_enc hE) hwin
+  | [] => rw [with_none, show compileOn enc = compileGen (enc ∘ mC) from rfl]; intro α β; exact C_runs_g L _ (genOKG_of_enc hE) hwin
   | b :: B =>
   intro α β program compiled f encodeInput encodeOutput argument startState call compiles computes startsRight loads outputFits
   obtain ⟨x⟩ := program
@@ -459,16 +480,20 @@ theorem with_runs {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (
     change srcRun ⟨x⟩ (encodeInput argument) = _ at this
     simp only [srcRun, F.prog, Option.bind_some] at this
     exact toOption_some this
-  let I : Img := ⟨enc (C.g40 16777216 x (c.map CallProbe.encG) 0 []), CallProbe.LinkLay.lin (T.blockLen - 1), fun _ => True, fun _ _ => False⟩
-  have hC : HasCode (ovOf (b :: B) p) p' fun Cj => T.toG.valid Cj I := F.code.mono fun Cj h1 h2 h3 => by
-    obtain ⟨e, hv⟩ := hE.2 x Cj h1 h2 (by rw [h3]; exact hne)
-    rw [h3] at e; exact ⟨by unfold JTarget.uimg; rw [← e], hv⟩
+  obtain ⟨I, hI, hV⟩ := hE.image hne
+  have hC : HasCode (ovOf (b :: B) p) p' fun Cj => T.valid Cj I := F.code.mono fun Cj h1 h2 h3 => hV x Cj h1 h2 (by rw [h3])
+  rw [← hI] at startsRight loads
   have hMN : memoryNeeded ⟨enc (C.g40 16777216 x (c.map CallProbe.encG) 0 []), 1, fun inp => [.alloc (spaceWith (b :: B) x inp)]⟩ (encodeInput argument) =
       max 16 (MspV (ovOf (b :: B) p) p' (encodeInput argument)) := by simp [memoryNeeded, peak, inUse, spaceWith, hp]
   unfold OutOfMemory; rw [hMN]
   by_cases hlt : call.workLength < max 16 (MspV (ovOf (b :: B) p) p' (encodeInput argument))
-  · obtain ⟨s', r, pc, st, -, fr, kp, cf⟩ := code_room (T := T.toG) (laws_toG L) hwin hC F.stage.gen F.ov startsRight loads hlt
+  · obtain ⟨s', r, pc, st, -, fr, kp, cf⟩ := code_room L hwin hC F.stage.gen F.ov startsRight loads hlt
     exact ⟨s', r, pc, fun a _ hw => fr a hw, ⟨fun _ => hlt, fun _ => st⟩, kp, cf⟩
-  · obtain ⟨s', r, pc, st, -, -, fr, kp, cf⟩ := code_ok (T := T.toG) (laws_toG L) hwin hC F.stage.gen F.ov startsRight loads hSem outputFits (by omega)
+  · obtain ⟨s', r, pc, st, -, -, fr, kp, cf⟩ := code_ok L hwin hC F.stage.gen F.ov startsRight loads hSem outputFits (by omega)
     exact ⟨s', r, pc, fr, ⟨fun h => absurd (st.symm.trans h) (ok_ne_oom _), fun h => absurd h hlt⟩, kp, cf⟩
+/-- the same for a uniform target (RISC-V as it is, ARM through `rv2arm`) -/
+theorem with_correct {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOK T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
+    CompileCorrectP T.M T.loader (compileWith enc B) := with_correct_g (laws_toG L) enc (encOK_toG hE) hwin B
+theorem with_runs {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOK T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
+    CompileRunsP T.M T.loader (compileWith enc B) := with_runs_g (laws_toG L) enc (encOK_toG hE) hwin B
 end NanoMain

@@ -23,7 +23,7 @@ def code (L : Nat) : List J :=
   [.ld 10 31 24, .ld 11 31 16, .ld 7 31 8, .ld 15 31 0, .ld 14 11 0, .ld 6 7 0, .ld 5 10 0,
    .addi 11 11 16, .addi 7 7 16, .addi 10 10 16, .sd 6 31 0, .sd 7 31 8, .sd 5 31 16,
    -- 13, the loop: n = 0?
-   .ld 5 31 32, .bgeu 0 5 2, .jal 0 2, .jal 0 31,
+   .ld 5 31 32, .beq 5 0 2, .jal 0 2, .jal 0 31,
    -- 17: x7 := the next number, from a or from b, or to the end
    .bgeu 15 14 4, .slli 6 15 3, .alu 1 6 11 6, .jal 0 9,
    .alu 2 7 15 14, .ld 5 31 0, .bgeu 7 5 2, .jal 0 2, .jal 0 22,
@@ -170,14 +170,14 @@ theorem loop (hC : At C L (code L)) (hlen : L + 53 ≤ C.length ∧ C.length < 2
     have x31 : st.x 31 = s.x 31 := K.same _ (by decide)
     refine ⟨Templates.put st 5 (st.m ((s.x 31).toNat + 32)), ?_, K.put (by decide) _, M.put (by decide) _, ht, h17⟩
     refine SStarX.ld w13 ((s.x 31).toNat + 32) (by simp [x31]) wk32 (by decide) ?_
-    refine SStarX.bgeu (off := 2) w14 (by decide) (fun _ => ?_) fun q => absurd q (by simp [h16])
+    refine SStarX.beq (off := 2) w14 (by decide) (fun _ => ?_) fun q => absurd (UInt64.toNat_inj.1 (by simp [M.x0, h16])) q
     exact SStarX.jmp w16 (L + 47) (by omega) (by omega) (.refl _)
   | succ n ih =>
     intro H lc i st K M ht h16 h17 h15
     have x31 : st.x 31 = s.x 31 := K.same _ (by decide)
     have go1 : ∀ z, SStarX KL C (L + 17, Templates.put st 5 (st.m ((s.x 31).toNat + 32))) z → SStarX KL C (L + 13, st) z := fun z q => by
       refine SStarX.ld w13 ((s.x 31).toNat + 32) (by simp [x31]) wk32 (by decide) ?_
-      refine SStarX.bgeu (off := 2) w14 (by decide) (fun q => absurd q (by simp [M.x0, h16])) fun _ => ?_
+      refine SStarX.beq (off := 2) w14 (by decide) (fun q => absurd (congrArg UInt64.toNat q) (by simp [M.x0, h16])) fun _ => ?_
       exact SStarX.jmp w15 (L + 17) (by omega) (by omega) q
     simp only [go]
     cases ho : nextM hb H a la b lb i with
