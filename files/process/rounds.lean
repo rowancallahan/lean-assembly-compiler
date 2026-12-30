@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import BaseCode
-/-! # One operation on the files, as machine code: what `strikes'` in spec/Rounds.lean says
+/-! # One operation on the files, as machine code: what `strikes'` in spec/Strikes.lean says
 In the language of start/base.lean, so only instructions that nano's decoder for Kraken knows. It lies at `AT` in each program of run.S that changes files; run.S finds out what is to be done, begins at the first byte, and gets back a number.
 It leaves this code at three places only, with `jr`: to the nano program `change`; to two instructions of run.S, `int 0x80` and `jmp r15` (the request in rax, what it is about in rdi and rsi; it changes rax only); and to the end. It has no stack.
 `lean --run` writes the bytes. -/
