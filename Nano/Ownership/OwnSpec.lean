@@ -2,7 +2,7 @@
 specification of the ownership stage `C.o…` (Nano/Ownership/Own.lean) between the parser (Par1) and the code generator
 (Gen).  Why: Gen's BPUSH / BSET / PUT update a buffer IN PLACE, so a program whose meaning (`NanoMain.Sem`, pure)
 reads a buffer after it was passed to a mutating use is miscompiled (Testing/notes/archive/NANO_V2_MAIN.md "FINDING").
-`progOk` rules such programs out.  Proved and used: `NanoMain.LinearK` (Nano/Main/Sem.lean; `OwnP.own_stage`).
+`progOk` rules such programs out.  Proved and used: `NanoMain.LinearK` (Nano/Main/Sem.lean; `NanoMain.stage_ok`).
 
 The resolved AST has no types, so `progOk` takes KINDS (an existential witness, one list per def):
 slot kinds `K` (0 word, 1 owned buffer, 2 read-only buffer = a borrowed parameter); a def's parameter kinds are the first
@@ -47,9 +47,10 @@ structure Cx where
 def dest (ds : Option (List Nat)) (o : Nat) : Nat :=
   match ds with | none => 1 | some l => l.getD o 4
 
-/-- prim argument destinations (Gen's numbering: ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
+/-- prim argument destinations (Gen's numbering: ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9,
+FREE 10: written only by a later stage, never by the parser) -/
 def dsP : Nat → List Nat
-  | 2 => [0] | 4 => [1, 0] | 6 => [2] | 7 => [2, 0] | 8 => [1, 0, 0] | 9 => [1, 0] | _ => []
+  | 2 => [0] | 4 => [1, 0] | 6 => [2] | 7 => [2, 0] | 8 => [1, 0, 0] | 9 => [1, 0] | 10 => [1] | _ => []
 
 /-- prim result kind -/
 def rk (p : Nat) : Nat := if p = 4 ∨ p = 5 ∨ p = 8 ∨ p = 9 then 1 else 0
@@ -82,9 +83,13 @@ def ok1 (F : List Bool) (e d : Nat) : Bool :=
   else if e % 4 = 2 then d == 2 || d == 3
   else false
 
+/-- a word never reaches a place that takes an owned list: the parameter of a call or prim, the next state of a loop, the slot of a `let`.  So the kind 1 of a parameter
+is a claim that the callers keep: it holds a list, and a `free` of it is one of a block (Drop.lean) -/
+def wOk (ds : Option (List Nat)) (e o : Nat) : Bool := ds.isNone || dest ds o != 1 || e % 4 != 0
+
 def okAll (ds : Option (List Nat)) (F : List Bool) (o : Nat) : List Nat → Bool
   | [] => true
-  | e :: r => ok1 F e (dest ds o) && okAll ds F (o + 1) r
+  | e :: r => ok1 F e (dest ds o) && wOk ds e o && okAll ds F (o + 1) r
 
 def consume1 (F : List Bool) (s : Nat) : Option (List Bool) :=
   if dead F s then none else some (F.set s true)
@@ -111,6 +116,18 @@ def fin (ds : Option (List Nat)) (F : List Bool) (es : List Nat) : Option (List 
   if (match ds with | none => true | some l => es.length == l.length) then
     (finC ds F 0 es).bind fun F2 => if finB ds F2 0 es then some (F2, strip es) else none
   else none
+
+/-- the end of a prim's arguments.  `free` (10) takes a LIST: nothing but this rule says so, for the parser, which gives every other prim its types, never writes a
+`free`; and a word that is freed is an address for the machine.  The other needs of a `free` are those of every transfer: the slot is owned by this def and live, it is
+dead behind it on every path, and it has no other name (a `let` of an owned slot consumes it, a read-only one is no transfer) -/
+def finP (p : Nat) (F : List Bool) (es : List Nat) : Option (List Bool × List Nat) :=
+  if p = 10 ∧ strip es = [0] then none else fin (some (dsP p)) F es
+
+theorem finP_fin {p : Nat} {F : List Bool} {es : List Nat} {r : List Bool × List Nat} (h : finP p F es = some r) :
+    fin (some (dsP p)) F es = some r := by
+  unfold finP at h; split at h
+  · cases h
+  · exact h
 
 /-- a TRANSFER of a whole value: owned LOCAL words are consumed; a read-only LOCAL word is kept as the entry 2 if `r` = 2 -/
 def trK (r : Nat) : List Bool → List Nat → Option (List Bool × List Nat)
@@ -171,7 +188,7 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
         let P := c.K.take c.npw
         (lstA c as (some P) F []).bind fun x => (fin (some P) x.1 x.2).map fun y => (y.1, R)
       | _, _ => none
-  | .prim p as, F => (lstA c as (some (dsP p)) F []).bind fun x => (fin (some (dsP p)) x.1 x.2).map fun y => (y.1, [rk p])
+  | .prim p as, F => (lstA c as (some (dsP p)) F []).bind fun x => (finP p x.1 x.2).map fun y => (y.1, [rk p])
   | .loop _ _, _ => none
   | .cont e, F =>
     match e with

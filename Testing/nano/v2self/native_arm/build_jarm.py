@@ -6,7 +6,7 @@ PROTOTYPE, UNPROVEN."""
 import re, os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../..")
 d = os.path.dirname(os.path.abspath(__file__))
-P = {"Base": "Main/Chain", "Lex2": "Lexer/Lex2", "Lay": "Lexer/Lay", "Par1": "Parser/Par1", "Own": "Ownership/Own", "Gen": "Codegen/Gen",
+P = {"Base": "Main/Chain", "Lex2": "Lexer/Lex2", "Lay": "Lexer/Lay", "Par1": "Parser/Par1", "Own": "Ownership/Own", "Erase": "Ownership/Erase", "Drop": "Ownership/Drop", "Gen": "Codegen/Gen",
      "JArm": "Codegen/JArm", "JArmTop": "Codegen/JArmTop"}
 def stage(p):
     t = open(f"{R}/Nano/{P[p]}.lean").read()
@@ -23,5 +23,5 @@ def write(name, stages, driver):
     c = "\n".join(l for l in re.sub(r"/-.*?-/", "", a, flags=re.S).split("\n") if not l.startswith("--"))
     return re.sub(r"\n\n+", "\n\n", c)
 open(f"{d}/jarm_input.txt", "w").write(write(None, ["JArm"], "def m (x : List UInt8) : List UInt8 := e45 x"))
-open(f"{d}/self_N_input.txt", "w").write(write("self_N", ["Base", "Lex2", "Lay", "Par1", "Own", "Gen", "JArm", "JArmTop"],
+open(f"{d}/self_N_input.txt", "w").write(write("self_N", ["Base", "Lex2", "Lay", "Par1", "Own", "Erase", "Drop", "Gen", "JArm", "JArmTop"],
      "def m (x : List UInt8) : List UInt8 := e71 x (o41 (y16 (s10 x)))"))

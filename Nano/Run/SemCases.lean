@@ -11,21 +11,21 @@ open Templates CallProbe C GenRef ParSpec
 
 /-- the semantic case split the machine theorem needs, for input `x`, work block `[wb, wb + wl)` (8-aligned base, at
 least 16 usable bytes) and every code-position table `T` -/
-def SemCases (p : List DefA) (R : List UInt8 → Nat) (x : List UInt8) (wb wl : Nat) : Prop :=
-  (∃ y, NanoMain.Sem NanoMain.κC p x = .ok y ∧ ∀ T, ∃ vs H', semAt (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) T) p (p.length - 1) [] ((wb + wl) / 8 * 8) ⟨wb + 16, fun _ => none⟩ = some (vs, H')) ∨
-  (NanoMain.Sem NanoMain.κC p x = .error .cap ∧ ∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) T) p (p.length - 1) [] ((wb + wl) / 8 * 8) ⟨wb + 16, fun _ => none⟩ = .error .cap) ∨
-  ((∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length) (NanoMain.inpW x) T) p (p.length - 1) []
-      ((wb + wl) / 8 * 8) ⟨wb + 16, fun _ => none⟩ = .error .room) ∧ wl < R x)
+def SemCases (ov : Nat → Option HandRun) (p : List DefA) (R : List UInt8 → Nat) (x : List UInt8) (wb wl : Nat) : Prop :=
+  (∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧ ∀ T, ∃ vs H', semAt (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
+      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8) (startH (wb + 16)) = some (vs, H')) ∨
+  (NanoMain.SemF NanoMain.κC p x = .error .cap ∧ ∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
+      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8) (startH (wb + 16)) = .error .cap) ∨
+  ((∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length) (NanoMain.inpW x) T ov) p (p.length - 1) []
+      ((wb + wl) / 8 * 8) (startH (wb + 16)) = .error .room) ∧ wl < R x)
 
-theorem semAtF_pcT (κ hb : Nat) (c : UInt64) (i : Nat → UInt64) (T T' : Buf) (p : List DefA) (k : Nat) :
-    semAtF (pcOf κ hb c i T) p k = semAtF (pcOf κ hb c i T') p k :=
-  NanoMain.semAtF_T (pcOf κ hb c i T') _ p k
+theorem semAtF_pcT (κ hb : Nat) (c : UInt64) (i : Nat → UInt64) (T T' : Buf) (ov : Nat → Option HandRun) (p : List DefA) (k : Nat) :
+    semAtF (pcOf κ hb c i T ov) p k = semAtF (pcOf κ hb c i T' ov) p k :=
+  NanoMain.semAtF_T (pcOf κ hb c i T' ov) _ p k
 
-theorem semAt_pcT (κ hb : Nat) (c : UInt64) (i : Nat → UInt64) (T T' : Buf) (p : List DefA) (k : Nat) :
-    semAt (pcOf κ hb c i T) p k = semAt (pcOf κ hb c i T') p k :=
-  NanoMain.semAt_T (pcOf κ hb c i T') _ p k
+theorem semAt_pcT (κ hb : Nat) (c : UInt64) (i : Nat → UInt64) (T T' : Buf) (ov : Nat → Option HandRun) (p : List DefA) (k : Nat) :
+    semAt (pcOf κ hb c i T ov) p k = semAt (pcOf κ hb c i T' ov) p k :=
+  NanoMain.semAt_T (pcOf κ hb c i T' ov) _ p k
 
 theorem sem3 (r : Except NanoMain.Stop (List UInt8)) :
     (∃ y, r = .ok y) ∨ r = .error .cap ∨ r = .error .stuck := by

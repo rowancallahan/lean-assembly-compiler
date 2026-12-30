@@ -32,7 +32,7 @@ def fsXk (P : PC) (ds : List DefA) (k : Nat) (selfX : SemDX) : Nat → SemDX :=
 semantics whose self-calls go to `self` / `selfX` -/
 theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64) (KL : LayW)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length)
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (k : Nat) (D : DefOKS P ds C k)
     (ih : ∀ n, n < k → DefO KL C (P.T n) (dA ds n).npw (dA ds n).nres IG P.hb E0 (semAt P ds n) (semAtF P ds n))
     (htl : ∀ n, n < k → P.T n < C.length)
@@ -54,7 +54,7 @@ theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0
     if n < k then (if _h : n < k then semAt P ds n else dflt) else if n = k then self else dflt
   have hK : scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) self = { scAt P ds k with fs := F } := rfl
   have X : RunCxS (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) self) C IG E0 c28 KL := {
-    ig := hig, e62 := he, cb := hcb, p20 := D.base.p20, inp := hinp, inw := hinw, nl251 := D.nl, c18 := hc18,
+    ig := hig, e62 := he, cb := hcb, p20 := D.base.p20, inp := hinp, inw := hinw, nl251 := D.nl, c18 := hc18, al := hal,
     defs := fun n hn => by
       show DefXS KL C (P.T n) (dA ds n).npw (dA ds n).nres IG P.hb E0
         (if n < k then (if _h : n < k then semAt P ds n else dflt) else if n = k then self else dflt)
@@ -108,25 +108,25 @@ theorem capD_dfltF {fk tg KL C f p IG hb E0} (hk : fk ≠ .stuck) : CapD fk tg K
 inner induction on the self-call depth) -/
 theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64) (KL : LayW)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length)
-    (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (N : Nat) (hd : ∀ k, k < N → DefOKS P ds C k) :
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (N : Nat) (hd : ∀ k, k < N → P.ov k = none → DefOKS P ds C k) (htl0 : ∀ k, k < N → P.T k < C.length)
+    (hov : ∀ k g, k < N → P.ov k = some g → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb)) :
     ∀ k, k < N → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
   intro k
   induction k using Nat.strongRecOn with
   | _ k ih =>
     intro hk
-    have D := hd k hk
+    cases ho : P.ov k with
+    | some g => rw [semAt_ov P ds ho, semAtF_ov P ds ho]; exact hov k g hk ho
+    | none =>
+    have D := hd k hk ho
     have ih' := fun n (h : n < k) => ih n h (by omega)
-    have htl : ∀ n, n < k → P.T n < C.length := fun n hn => by
-      have := At.len (hd n (by omega)).base.at_ (defT_ne _ _ _ _)
-      have : 0 < (defT (scAt P ds n) (dA ds n).body (P.T n) (dA ds n).nres).length :=
-        List.length_pos_iff.mpr (defT_ne _ _ _ _)
-      omega
+    have htl : ∀ n, n < k → P.T n < C.length := fun n hn => htl0 n (by omega)
     have hj : ∀ j, DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAtD P ds k j) (semAtDF P ds k j) := by
       intro j
       induction j with
       | zero =>
-        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 kap hb2k k D ih' htl dflt dfltF rfl
+        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k k D ih' htl dflt dfltF rfl
           defXS_dflt (fun _ hk => capD_dfltF hk)
         have e : fsXk P ds k dfltF = fun n => if _h : n < k then semAtF P ds n else dfltF := by
           funext n; unfold fsXk; split
@@ -135,32 +135,51 @@ theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 :
         rw [e] at r
         rw [semAtD_zero, semAtDF]; exact r
       | succ j ihj =>
-        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 kap hb2k k D ih' htl
+        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k k D ih' htl
           (semAtD P ds k j) (semAtDF P ds k j) (oD_semAtD P ds k j).symm ihj.ok ihj.fail
         rw [semAtD_succ, semAtDF]; exact r
     refine ⟨⟨fun s args H vs H' ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 => ?_⟩, fun fk hk =>
       ⟨fun s args H ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 => ?_⟩⟩
-    · rw [semAt_eq] at a15
+    · rw [semAt_eq P ds ho] at a15
       exact (hj (depthUD (dA ds k) args)).ok.run s args H vs H' ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
-    · rw [semAtF_eq] at a15
+    · rw [semAtF_eq P ds ho] at a15
       exact ((hj (depthUD (dA ds k) args)).fail fk hk).cap s args H ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15
+
+/-- on any J program that holds Gen's template of every def at its word, or, for a def in `P.ov`, a routine that does what `P.ov` says: every def, all
+outcomes -/
+theorem gen_defs_runV (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64)
+    (KL : LayW) (n : Nat)
+    (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (htl : ∀ k, k < n → P.T k < C.length)
+    (hC : ∀ k, k < n → P.ov k = none → At C (P.T k) (defT (scAt P ds k) (dA ds k).body (P.T k) (dA ds k).nres))
+    (hov : ∀ k g, k < n → P.ov k = some g → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb))
+    (hd : ∀ k, k < n → (dA ds k).npw < 2 ^ 20 ∧ (dA ds k).npw ≤ (dA ds k).nslots ∧ OkV (scAt P ds k) (dA ds k).body ∧
+      wd (scAt P ds k) (dA ds k).body = (dA ds k).nres ∧ (∀ j, rd (dA ds k).body j → j < (dA ds k).npw) ∧
+      OpV (dA ds k).body ∧ (dA ds k).nslots < 251 ∧ (dA ds k).nres < 251) :
+    ∀ k, k < n → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
+  refine progRunO P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k n (fun k hk ho => ?_) htl hov
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := hd k hk
+  exact ⟨⟨a1, a2, a3, a4, a5, hC k hk ho⟩, a6, a7, a8⟩
 
 /-- on any J program holding Gen's def templates: every def, all outcomes -/
 theorem gen_defs_runO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64)
     (KL : LayW) (n h : Nat)
     (hig : IGOK P.hb E0 IG) (he : E0 < 2 ^ 62) (hcb : ∀ s, IG s → LinkOK C s)
-    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length)
-    (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (hC : At C h (defsJ P ds 0 n))
+    (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C P.κ)
+    (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (hn : ∀ k, P.ov k = none) (hC : At C h (defsJ P ds 0 n))
     (hT : ∀ j, j < n → P.T j = h + (defsJ P ds 0 j).length)
     (hd : ∀ k, k < n → (dA ds k).npw < 2 ^ 20 ∧ (dA ds k).npw ≤ (dA ds k).nslots ∧ OkV (scAt P ds k) (dA ds k).body ∧
       wd (scAt P ds k) (dA ds k).body = (dA ds k).nres ∧ (∀ j, rd (dA ds k).body j → j < (dA ds k).npw) ∧
       OpV (dA ds k).body ∧ (dA ds k).nslots < 251 ∧ (dA ds k).nres < 251) :
     ∀ k, k < n → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
-  apply progRunO P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 kap hb2k n
-  intro k hk
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := hd k hk
-  have := At_defsJ n 0 h hC (fun j hj => by rw [Nat.zero_add]; exact hT j hj) k hk
-  rw [Nat.zero_add] at this
-  exact ⟨⟨a1, a2, a3, a4, a5, this⟩, a6, a7, a8⟩
+  have at_ : ∀ k, k < n → At C (P.T k) (defT (scAt P ds k) (dA ds k).body (P.T k) (dA ds k).nres) := fun k hk => by
+    have := At_defsJ n 0 h hC (fun j hj => by rw [Nat.zero_add]; exact hT j hj) k hk
+    rwa [Nat.zero_add] at this
+  refine gen_defs_runV P ds C IG E0 c28 KL n hig he hcb hinp hinw hc18 h6 hal kap hb2k (fun k hk => ?_) (fun k hk _ => at_ k hk)
+    (fun k g _ e => by rw [hn k] at e; cases e) hd
+  have := At.len (at_ k hk) (defT_ne _ _ _ _)
+  have : 0 < (defT (scAt P ds k) (dA ds k).body (P.T k) (dA ds k).nres).length := List.length_pos_iff.mpr (defT_ne _ _ _ _)
+  omega
 
 end Templates

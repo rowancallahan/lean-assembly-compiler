@@ -37,16 +37,10 @@ theorem copy_ok (p q : Nat) : ∀ k, (copy p q k).all dstOk = true
 theorem copyS_ok (p q : Nat) : (copyS p q).all dstOk = true := by
   cases q <;> simp [copyS, copy_ok, dstOk]
 
-theorem bnewT_ok (tgt q κ : Nat) : (bnewT tgt q κ).all dstOk = true := by
-  simp [nk, keepR, bnewT, pushA, push, dstOk, liT_ok]
-
 theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   unfold primT
   repeat' split
-  all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk, bnewT_ok]
-
-theorem relT_ok (b : Bool) (h : Nat) (t : List J) (ht : t.all dstOk = true) : (relT b h t).all dstOk = true := by
-  cases b <;> simp_all [relT, pushA, push, restT, dstOk, nk, keepR]
+  all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk]
 
 theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; cases (CmpTab.row c).br <;> rfl
 
@@ -70,6 +64,11 @@ theorem grpT_ok (p : Nat) (ws : List PushW.PW) (h : Nat) : (grpT p ws h).all dst
   · rfl
   · simp [hj ws, dstOk, nk, keepR]
 
+theorem letC_ok (p s h : Nat) (o : Option Nat) (l : List J) (hl : l.all dstOk = true) : (letC p s h o l).all dstOk = true := by
+  cases o with
+  | none => exact hl
+  | some j => rfl
+
 mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .const v, h => by simp [nk, keepR, tm, constT, pushA, push, dstOk, liT_ok]
@@ -82,11 +81,12 @@ theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
       simpa [dstOk, nk, keepR] using cmpJ_ok 3
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tm_ok K t, tm_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c
-  | .letE s w v b, h => by simp [tm, popN_ok, tm_ok K v, tm_ok K b]
+  | .letE s w v b, h => by
+    simp only [tm, List.all_append, tm_ok K b, Bool.and_true]; exact letC_ok _ _ _ _ _ (by simp [popN_ok, tm_ok K v])
   | .pair cs, h => by simp [tm, grpT_ok, tmR_ok K cs]
   | .call id as, h => by simp [nk, keepR, tm, dstOk, grpT_ok, tmR_ok K as]
   | .prim pn as, h => by
-    simp only [tm]; exact relT_ok _ _ _ (by simp [grpT_ok, tmR_ok K as, primT_ok])
+    simp only [tm]; simp [grpT_ok, tmR_ok K as, primT_ok]
   | .loop z s, h => by simp [nk, keepR, tm, loopHead, loopDec, dstOk, tmT_ok K z, tmT_ok K s]
   | .cont _, h => by simp [tm]
 theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstOk = true
@@ -97,7 +97,8 @@ theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstO
       simpa [dstOk, nk, keepR] using cmpJ_ok 3
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tmT_ok K t, tmT_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c
-  | .letE s w v b, h, X, Hd => by simp [tmT, popN_ok, tm_ok K v, tmT_ok K b]
+  | .letE s w v b, h, X, Hd => by
+    simp only [tmT, List.all_append, tmT_ok K b, Bool.and_true]; exact letC_ok _ _ _ _ _ (by simp [popN_ok, tm_ok K v])
   | .cont e, h, X, Hd => by simp [nk, keepR, tmT, popN_ok, dstOk, tm_ok K e]
   | .const v, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.const v)]
   | .loc s w, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.loc s w)]
@@ -117,7 +118,7 @@ theorem defsJ_ok (P : PC) (ds : List DefA) : ∀ k n, (defsJ P ds k n).all dstOk
   | k, n + 1 => by
     simp [nk, keepR, defsJ, defT, proA, push, epi, dstOk, copyS_ok, tm_ok, defsJ_ok P ds (k + 1) n]
 
-theorem stubJ_ok (S : Nat) : (stubJ S).all dstOk = true := by simp [nk, keepR, stubJ, dstOk]
+theorem stubJ_ok (S : Nat) : (stubJ S).all dstOk = true := by rw [stubJ, List.all_cons, show stubT.all dstOk = true by decide +kernel]; rfl
 theorem startJ_ok (S w : Nat) : (startJ S w).all dstOk = true := by simp [nk, keepR, startJ, dstOk]
 
 theorem wr_keep {s : St} {d r : Nat} {v : UInt64} (h : nk d = true) (hr : keepR r = true) :

@@ -54,9 +54,7 @@ bound, not part of its definition.
 * Safe-run layer (the one the top uses): `JLay` (`LayW`, `SafeX`, `SStarX`), `SafeRun` (leaf runs as `SStarX`),
   `EVSDefs`…`EVSLoop` (contracts `EVHwS`/`EVHtS`/`DefXS` and the success fragment rules), `EVSRun` (`RunCxS`),
   `CapNode` (outcome contracts `EVO`/`EVOt`/`DefO`, node theorem `runVO/runTO/runLO`), `CapProg` (`progRunO`),
-  `StartSafe`, `StartAllS`, `GenRunS` (whole program). Releasing prims (SCALAR_FREE.md, `bsize e` / `bget e i` with a non-LOCAL
-  operand restore the heap top): `Rel` (`relP`, semantics `relS`, heap image `relH`, templates `restT`), `EVSRel` (success contract
-  `freeX`), `EVSRelF` (failure contract `freeCap`).
+  `StartSafe`, `StartAllS`, `GenRunS` (whole program). The allocator with a list of free blocks, not yet used by Gen: `Alloc`, `AllocRun` (the routines), `AllocEV` (their contracts).
 * A group of leaf operands (one room check): `GrpRun` (`grpX` success, `grpCap` failure, `svLF_ld`: same semantics as one push per word).
 * Exits: `RoomRun` (out of room → stub word 1), `CapRun`, `CapNode`, `CapProg`, `CapStart` (buffer cap → stub 6),
   `SemCases`, `RunsDef`, `RunsShift` (exact work bound).

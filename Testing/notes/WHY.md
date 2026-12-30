@@ -52,7 +52,7 @@ A refusal that fits no line gets the stage's general text. A reason is a guess f
 `test.py` (gate step `why`, x86-64 only): `accepted` exactly when `B2.bin` gives code, on all pools; `cases.txt`, programs with their exact text; one mistake planted in an accepted program (unknown name, word left out, doubled or exchanged, sign, column, `%`, number too big, list used twice): the line must be in the declaration with the mistake. Two wrong `why`s must be found.
 
 ## What it does not do
-* When the compiler runs out of work memory (status -1), `why` does too, and has no line: `why.sh` says so. Every declared `inductive` takes `Buf`s of 16 MB that are never given back, in the whole program together; with the 896 MB of the native runners 14 of them are the most, and in a program that uses `Option` about 28 structures. Matches and structures without `Option` take none (300 of them compile).
+* When the compiler runs out of work memory (status -1), `why` does too, and has no line: `why.sh` says so. Since lists are freed (2026-12-30) no short program is known that does it: 937 enums fit into the 896 MB of the native runners, before 14.
 * Several mistakes: it names the first one only.
 * "does not fit together" is the text for a wrong type or a wrong number of arguments; it names the line, not the word.
 * With a mistake in the head of a definition by cases the line may be the one with `def`.

@@ -9,6 +9,7 @@ import Nano.Main.RvTop
 import Nano.Tests.MainCert
 import Nano.Tests.MainWitness
 import Nano.Tests.AuditSpace
+import Nano.Tests.FreeWitness
 
 namespace NanoMain.Audit
 open Proven Proven.Top Proven.Top.Alloc ParSpec
@@ -37,7 +38,7 @@ theorem ex1_applies (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (inp : List UIn
   exact ⟨fin, h1, h2, h3, h4⟩
 
 /-- the same on the input `[5]` with the memory premise DISCHARGED (D's `AuditSpace.spaceC_ex1_eq`, after `spaceC` became
-E's explicit bound, 16,777,320): 16,777,328 bytes of work memory suffice, and the output is the single byte `Ex1.m [5]`.  The only
+E's explicit bound, 16,777,328): 16,777,328 bytes of work memory suffice, and the output is the single byte `Ex1.m [5]`.  The only
 hypotheses left are the native-only parser run `hy` and the start state. -/
 theorem ex1_applies_5 (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (startState : riscv.State) (call : Call)
     (hs : StartCorrect riscv startState call (mC Witness.x2) [5]) (ho : 1 ≤ call.outputLength)
@@ -47,5 +48,24 @@ theorem ex1_applies_5 (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (startState :
       (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
       readMemory (riscv.observe finishState) call.outputAddress 1 = some (Ex1.m [5]) :=
   ex1_applies hy [5] startState call hs ho (by rw [AuditSpace.spaceC_ex1_eq]; omega)
+
+set_option maxRecDepth 100000 in
+/-- **a program that frees, on the RISC-V model**: the text knows no `free`; the code that the compiler makes for it has one (`FreeWitness.gOf5`), and it leaves the value of
+the text.  Hypotheses: the parser run `hy`, natively checked only, and the start state. -/
+theorem free_applies (hy : C.y16 (C.t10 (C.s10 FreeWitness.x5)) = serialize FreeWitness.p5) (inp : List UInt8) (startState : riscv.State) (call : Call)
+    (hs : StartCorrect riscv startState call (C.g41 FreeWitness.x5 (serialize FreeWitness.p5')) inp) (ho : (FreeWitness.m5 inp).length ≤ call.outputLength)
+    (hm : max 16 (Msp FreeWitness.p5' inp) ≤ call.workLength) :
+    ∃ finishState, Runs riscv startState finishState ∧
+      (riscv.observe finishState).programCounter = call.returnAddress ∧
+      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+      readMemory (riscv.observe finishState) call.outputAddress (FreeWitness.m5 inp).length = some (FreeWitness.m5 inp) := by
+  obtain ⟨e, hne⟩ := FreeWitness.acc5 hy
+  have hsp : spaceC FreeWitness.x5 inp = max 16 (Msp FreeWitness.p5' inp) := by unfold spaceC; rw [FreeWitness.gOf5]
+  have hc : compileC ⟨FreeWitness.x5⟩ = some ⟨mC FreeWitness.x5, 1, fun inp => [.alloc (spaceC FreeWitness.x5 inp)]⟩ := by
+    unfold compileC; rw [ite_eq_left ⟨hne, by decide +kernel⟩]
+  obtain ⟨fin, h1, h2, h3, h4, -⟩ := C_correctLO ⟨FreeWitness.x5⟩ _ FreeWitness.m5 id id inp startState call hc FreeWitness.cert5
+    (show StartCorrect riscv startState call (mC FreeWitness.x5) inp by rw [e]; exact hs) ho
+    (by simpa [memoryNeeded, peak, inUse, hsp] using hm)
+  exact ⟨fin, h1, h2, h3, h4⟩
 
 end NanoMain.Audit

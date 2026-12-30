@@ -37,5 +37,9 @@ theorem lex550 : lexAll (x550.length + 1) x550 = some w550 := by decide +kernel
 theorem tok550 : tokens w550 = some S550 := by decide +kernel
 theorem nl550 : x550.getLast? = some 10 := by decide +kernel
 theorem chk550 : chkDef (pDef F D550 T550) di550 d550 T551 = true := by decide +kernel
+theorem lex551 : lexAll (x551.length + 1) x551 = some w551 := by decide +kernel
+theorem tok551 : tokens w551 = some S551 := by decide +kernel
+theorem nl551 : x551.getLast? = some 10 := by decide +kernel
+theorem chk551 : chkDef (pDef F D551 T551) di551 d551 T552 = true := by decide +kernel
 
 end SrcGen

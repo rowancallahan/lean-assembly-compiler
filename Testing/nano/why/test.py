@@ -3,7 +3,7 @@
 1. On every program of accept_pool, of Testing/programs and of the DIRs: `accepted` exactly when B2.bin gives code; else `line N: ..` with a line of the program.
 2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
 3. cases.txt: `=== TEXT`, then a program for which `why` must write exactly TEXT.
-4. why.sh: the texts for a program that is accepted, one that is refused, and one that needs more work memory (enums, structures with `Option`).
+4. why.sh: the texts for a program that is accepted, one that is refused, 60 of each kind of declaration, and when the work memory runs out (a small program with 60 lists alive stands in for `why`: since lists are freed no short program is known that takes `why` there).
 PLANT=line|owner: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -28,7 +28,7 @@ def build():
         sh(O / "nanorun", O / "jx.bin", src, O / ("B2.x86" if a == "../B2" else "jx.x86"), "1024")
     t = (O / "why.lean").read_text(); pl = os.environ.get("PLANT")
     if pl:
-        a, b = {"line": ("w14 (x : List UInt8) (j : UInt64) : UInt64 := w13 1073741824 x 0 j 1", "w14 (x : List UInt8) (j : UInt64) : UInt64 := w13 1073741824 x 0 j 9"),
+        a, b = {"line": ("e14 (x : List UInt8) (j : UInt64) : UInt64 := e13 1073741824 x 0 j 1", "e14 (x : List UInt8) (j : UInt64) : UInt64 := e13 1073741824 x 0 j 9"),
                 "owner": ("if bsize o == 0 then 22 else", "if bsize o == 0 then 0 else")}[pl]
         assert t.count(a) == 1, pl; t = t.replace(a, b)
     s, c = native("B2.x86", t.encode()); assert c, "nano refuses why.lean"
@@ -73,13 +73,17 @@ if __name__ == "__main__":
     build(); C = [c.split("\n", 1) for c in (H / "cases.txt").read_text().split("=== ")[1:]]; assert len(C) > 20
     wrong = [(w, g) for w, p in C if (g := verdict(p.encode())[3]) != w]
     for w, g in wrong: print(f"  CASE {w}\n   now {g}")
-    m = "def m (x : List UInt8) : List UInt8 := put [] (len x)\n"; MEM = "nano ran out of work memory, "
+    m = "def m (x : List UInt8) : List UInt8 := put [] (len x)\n"
     for k, w, p in [("accepted", "accepted", m), ("refused", "line 1: `y` is not known here", m.replace("len x", "y")),
                     ("matches", "accepted", "".join(f"def f{i} (a : UInt64) : UInt64 := match a with | 3 => 1 | _ => 7\n" for i in range(60)) + m),
-                    ("enums", MEM, "".join(f"inductive C{i} where\n  | a{i} | b{i}\nderiving DecidableEq\n" for i in range(60)) + m),
-                    ("structures and Option", MEM, "".join(f"structure S{i} where\n  a : UInt64\n  b : UInt64\n" for i in range(60)) + "def g (a : UInt64) : UInt64 := let q : Option UInt64 := some a; match q with | none => 1 | some b => b\n" + m)]:
+                    ("enums", "accepted", "".join(f"inductive C{i} where\n  | a{i} | b{i}\nderiving DecidableEq\n" for i in range(60)) + m),
+                    ("structures and Option", "accepted", "".join(f"structure S{i} where\n  a : UInt64\n  b : UInt64\n" for i in range(60)) + "def g (a : UInt64) : UInt64 := let q : Option UInt64 := some a; match q with | none => 1 | some b => b\n" + m)]:
         (O / "sh.lean").write_text(p); g = subprocess.run([H / "why.sh", O, O / "sh.lean"], capture_output=True, text=True).stdout
         if not g.startswith(w): wrong.append((w, g)); print(f"  why.sh, {k}: {g!r}")
+    f = O / "full"; f.mkdir(exist_ok=True); (f / "sx").write_bytes((O / "sx").read_bytes()); (f / "sx").chmod(0o755); n = 60
+    s, c = native("B2.x86", ("def m (x : List UInt8) : List UInt8 :=\n" + "".join(f"  let a{i} := bpush bnew (len x);\n" for i in range(n)) + "  put [] (" + " + ".join(f"bget a{i} 0" for i in range(n)) + ")\n").encode()); assert c, "60 lists"
+    (f / "why.x86").write_bytes(native("jx.x86", c)[1]); g = subprocess.run([H / "why.sh", f, O / "sh.lean"], capture_output=True, text=True); w = "nano ran out of work memory, "
+    if not (g.returncode == 1 and g.stdout.startswith(w)): wrong.append((w, g.stdout)); print(f"  why.sh, out of memory: {g}")
     P = [str(H / "../../programs")] + D
     L = collect([str(H / "../../scripts/accept_pool")] + P); bad = []; J = int(os.environ.get("J", 4)); kinds = collections.Counter(); good = []
     with Pool(J) as p:

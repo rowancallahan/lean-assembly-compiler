@@ -2,7 +2,7 @@
 (`bpush`, `bnew`: the meaning `Sem` keeps whole words in the output buffer and takes the low bytes at the very end).
 The shadows are the source text with `put ↦ bpush`, `[] ↦ bnew`; `*_map`: their low bytes are the Lean defs. -/
 import Nano.Codegen.Gen
-import Nano.Ownership.Own
+import Nano.Ownership.Drop
 import Nano.Parser.Par1
 import Nano.Lexer.Lex2
 import Nano.Lexer.Lay
@@ -25,7 +25,7 @@ def g42 (c : List UInt8) (x : Buf) (u : UInt64) : Buf :=
     let (x2, w) := C.g53 x;
     if w == 0 then bnew else
     let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
-    let (r1, o) := C.g39 16777216 x2 r (C.g34 bnew) bnew bnew bnew;
+    let (r1, o) := C.g39 16777216 x2 r (C.g34 bnew u) bnew bnew bnew;
     if bget r1 4 == 1 then bnew else if 16777215 < bsize o then bnew else if 262143 < bsize o then bnew else
     g40 16777216 c o 0 bnew
   else bnew
@@ -62,7 +62,7 @@ theorem g42_map (c : List UInt8) (x : Buf) (u : UInt64) : (g42 c x u).map UInt64
     · simp only [h2, ite_true]; rfl
     · simp only [h2]
       rcases C.g39 N x2 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u)
-        (C.g34 bnew) bnew bnew bnew with ⟨r1, o⟩
+        (C.g34 bnew u) bnew bnew bnew with ⟨r1, o⟩
       simp only []
       by_cases h3 : (bget r1 4 == 1) = true
       · simp only [h3, ite_true]; rfl

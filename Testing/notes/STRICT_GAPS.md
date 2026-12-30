@@ -264,6 +264,8 @@ checked mode fails visibly on such a text until it gets one (unfold `@`, as the 
 7. Def names: `instFoo` (any `inst` + capital), a root name inside `namespace N`, names Lean has only as a
    namespace (`Lean`, `Function`), and 0.06% of other names (hash collision). To get the first three back: an exact
    table (costs code size) and namespace tracking in NameSpec.
+8. A def that nobody calls and that would be refused if it were called with lists, such as `f b := bpush (g b b) 1` with `g b c := c`. By design: the
+   ownership rules hold for every def of the text, and without a caller nothing says that the arguments are numbers (`Testing/nano/memory/free/README.md`).
 
 ## Counts
 

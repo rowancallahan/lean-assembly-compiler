@@ -105,12 +105,32 @@ theorem cgT_ite (hS : SK S K) (cm : Nat) (a : Nd) (b : Nd) (t : Nd) (e : Nd) (IA
 theorem cgT_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S K v) (IB : CGT S K b) :
     CGT S K (.letE s w v b) := by
   intro hd d i h c i' E X nb sa hc h1 hh hhd
+  by_cases hp : FPat K.X i
+  · obtain ⟨j, hf⟩ := fpat_free sa nb hp
+    obtain ⟨-, t6, sB⟩ := free_fpat sa hf
+    have t0 := sa.cons.1; have t1 := sa.cons.2.cons.1
+    obtain ⟨cb, so1, so2, hB, rfl⟩ := invT_free hc t0 hp
+    simp only [NB] at nb
+    obtain ⟨ns, -, nv, nb'⟩ := nb
+    have nj : j < 2 ^ 32 := by obtain ⟨-, rfl⟩ := frV_some hf; simp only [NB, NBL] at nv; exact nv.2.2.1.1
+    rw [t1] at so1 hh ⊢; rw [t6] at so2 hh ⊢
+    rw [frC_enc hS nj ns so2 so1 (by omega) (tm S v h ++ popN S.p s w)] at hh ⊢
+    simp only [List.length_append, List.length_map, letC_len, letL] at hh
+    obtain ⟨e2, mB, oB⟩ := IB hd d (i + 8) (h + 3) cb i' E X nb' sB hB h1 (by omega) hhd
+    have lv : v.ser.length = 5 := by obtain ⟨-, rfl⟩ := frV_some hf; rfl
+    refine ⟨by simp only [e2, Nd.ser, List.length_cons, List.length_append, lv]; omega, ?_, ⟨fun q => (by rw [hf] at q; cases q), oB⟩⟩
+    simp only [tmT, hf, letL]
+    simpa [letC_len, letL] using Mt.app (Mt.plain (letC S.p s h (some j) (tm S v h ++ popN S.p s w)) h X) (mB.at (by simp [letC_len, letL]) rfl)
+  have hf : frV w v = none := by
+    cases hf : frV w v with
+    | none => rfl
+    | some j => exact absurd (free_fpat sa hf).1 hp
   simp only [Nd.ser] at sa
   obtain ⟨t0, sa1⟩ := sa.cons
   obtain ⟨t1, sa2⟩ := sa1.cons
   obtain ⟨t2, sa3⟩ := sa2.cons
   obtain ⟨saV, saB⟩ := sa3.app
-  obtain ⟨cv, cb, i1, Ev, Eb, so, hV, hB, rfl, rfl⟩ := invT_lett hc t0
+  obtain ⟨cv, cb, i1, Ev, Eb, so, hV, hB, rfl, rfl⟩ := invT_lett hc t0 hp
   simp only [NB] at nb
   obtain ⟨ns, nw, nv, nb'⟩ := nb
   rw [t1, t2] at so hB hh ⊢
@@ -137,11 +157,11 @@ theorem cgT_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
   obtain ⟨e2, mB, oB⟩ := IB hd d _ _ cb i' Eb X nb' (by simpa [Nat.add_assoc] using saB) hB h1 (by omega) hhd
   have q1 := eV (by omega); subst q1
   have lV : cv.length = lnV S v := by rw [mV.len, tm_len]
-  refine ⟨by simp only [e2, Nd.ser, List.length_cons, List.length_append]; omega, ?_, ⟨oV, oB⟩⟩
-  simp only [tmT, List.nil_append, hS.p]
+  refine ⟨by simp only [e2, Nd.ser, List.length_cons, List.length_append]; omega, ?_, ⟨fun _ => oV, oB⟩⟩
+  simp only [tmT, hf, letC, letL, List.nil_append, hS.p]
   have m1 := Mt.app (mV.retarget X) (Mt.plain (popN K.p.toNat s w) _ X)
   have m2 := Mt.app m1 (mB.at (by simp [tm_len, popN_len, lV]; omega) rfl)
-  simpa [lV, popN_len, List.append_assoc] using m2
+  simpa [lV, popN_len, List.append_assoc, Nat.add_assoc] using m2
 
 theorem cgT_cont (hS : SK S K) (e : Nd) (IE : CGV S K e) :
     CGT S K (.cont e) := by
@@ -173,7 +193,7 @@ theorem cgT_cont (hS : SK S K) (e : Nd) (IE : CGV S K e) :
   have m1 := Mt.app (mV.retarget X) (Mt.plain (popN K.p.toNat 1 (K.p.toNat - 1)) _ X)
   have m2 := Mt.app m1 (Mt.plain [J.jal 0 ((hd : Int) - ((h + lnV S e + popL (K.p.toNat - 1) : Nat) : Int))] _ X)
   simp only [List.append_nil] at m2
-  simpa [lV, popN_len, List.append_assoc] using m2
+  simpa [lV, popN_len, List.append_assoc, Nat.add_assoc] using m2
 
 theorem cgT_val (e : Nd) (IE : CGV S K e) {t : UInt64} (ht : (e.ser).head? = some t) (t4 : t ≠ 4)
     (t5 : t ≠ 5) (t11 : t ≠ 11) : ∀ (hd d i h : Nat) (c : List UInt64) (i' : Nat) (E : List Nat) (X : Nat),

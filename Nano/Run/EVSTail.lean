@@ -166,75 +166,11 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
           mm a' ha (fun k hk wk => hW k hk (Or.inl (Or.inl wk)))]
 
 
-theorem letPre {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St → Prop} {Rv Wv : Nat → Prop} {SV : SemW}
-    (hI : InvOKH hb p Inv) (hv : EVHwS KL C pc lv p nl Inv hb E0 Rv Wv w SV) (hS : At C (pc + lv) (popN p k0 w))
-    (hk0 : k0 + w ≤ nl) (hnl : nl < 251)
-    (s : St) (env : Env) (H : Hp) (u : List UInt64) (H1 : Hp) (I0 : Inv s) (z0 : s.x 0 = 0) (F0 : Frame p nl s env)
-    (O0 : FrameOK p nl s) (R0 : HRel hb s H) (L0 : Lay KL hb E0 p s) (A0 : HAl H)
-    (hSV : SV env (s.x 31).toNat H = some (u, H1)) :
-    ∃ s2 env1, SStarX KL C (pc, s) (pc + lv + popL w, s2) ∧ Inv s2 ∧ s2.x 0 = 0 ∧
-      (s2.x 31).toNat = (s.x 31).toNat ∧ s2.x 8 = s.x 8 ∧ Frame p nl s2 (setW env1 k0 w u) ∧ FrameOK p nl s2 ∧
-      HRel hb s2 H1 ∧ Lay KL hb E0 p s2 ∧ HAl H1 ∧ (∀ k, ¬ Wv k → env1 k = env k) ∧
-      ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → (Wv k ∨ (k0 ≤ k ∧ k < k0 + w)) → a ≠ slotAddr p (s.x 8).toNat k) →
-        s2.m a = s.m a := by
-  obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
-  obtain ⟨o1, o2, o3⟩ := O0
-  have lt64 := (s.x 31).toNat_lt
-  have sp1 := hrel_sp R1
-  have T1 : (s1.x 31).toNat + 8 * w = (s.x 31).toNat := by rw [p1]; have := R1.2.2.1; omega
-  obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := k0) w (pc + lv) s1 hS (by omega) u1
-    (fun j j' hj hj' e => by have := slotAddr_inj (nl := nl) (by rw [e81]; omega) (by omega) (by omega) e; omega)
-    (fun j i hj hi => by
-      rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega); omega)
-  have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
-  have ss2 : SStarX KL C (pc + lv, s1) (pc + lv + popL w, s2) := (popN_srun w (pc + lv) s1 hS (by omega) (by omega)
-    (fun j hj => by
-      have hk : k0 + j < nl := by omega
-      obtain ⟨g1, g2, g3, g4⟩ := slotT_wok (k := k0 + j) L1 ⟨by rw [p1, e81]; omega, o2, by rw [e81]; omega⟩
-        (by have := R1.2.1; have := R1.2.2.1; omega) hk hnl
-      refine ⟨L1.wok (by have := R1.2.1; have := R1.2.2.1; omega) (by have := L0.top; omega)
-        (by have := L1.a31; omega), g1, g2, g3, g4⟩)
-    _ r2)
-  rw [e81] at ms2 mo2
-  have x31 : (s2.x 31).toNat = (s.x 31).toNat := by rw [p2, T1]
-  have x8 : s2.x 8 = s.x 8 := by rw [e82, e81]
-  have x30 : s2.x 30 = s1.x 30 := ex2 30 (by decide) (by decide)
-  have F2 : Frame p nl s2 (setW env1 k0 w u) := by
-    intro k hk
-    show s2.m (slotAddr p (s2.x 8).toNat k) = setW env1 k0 w u k
-    rw [x8]
-    by_cases e : k0 ≤ k ∧ k < k0 + w
-    · have := ms2 (k - k0) (by omega)
-      rw [show k0 + (k - k0) = k by omega] at this
-      rw [this, show (s1.x 31).toNat + 8 * (w - 1 - (k - k0)) = (s.x 31).toNat - 8 * (k - k0 + 1) by omega,
-        v1 (k - k0) (by omega)]
-      simp [setW, e]
-    · rw [mo2 _ (fun j hj h => e (by have := slotAddr_inj (nl := nl) (by omega) hk (by omega) h; omega))]
-      simp only [setW, e, ite_false]; rw [← e81]; exact F1 k hk
-  have slot_hi : ∀ j, j < w → (s.x 31).toNat ≤ slotAddr p (s.x 8).toNat (k0 + j) ∧
-      slotAddr p (s.x 8).toNat (k0 + j) < (s.x 8).toNat + 8 * p + 16 := fun j hj =>
-    ⟨slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega), slotAddr_lt (nl := nl) (by omega)⟩
-  have I2 : Inv s2 := by
-    apply hI s1 s2 I1 (by rw [e82]) (ex2 28 (by decide) (by decide)) (ex2 29 (by decide) (by decide)) eb2 (run_star r2).w
-    intro a ha
-    apply mo2 a; intro j hj e; apply ha; rw [e81, e]
-    have hh := slot_hi j hj; have := R1.1; have := R1.2.1; have := R1.2.2.1
-    exact ⟨by omega, hh.2⟩
-  have z2 : s2.x 0 = 0 := by rw [ex2 0 (by decide) (by decide), z1]
-  have R2 : HRel hb s2 H1 := HRel_stack R1 x30 (by rw [x31]; have := R1.2.2.1; omega) (fun a h1 h2 => by
-    apply mo2 a; intro j hj e; have := slot_hi j hj; have := R1.2.2.1; omega)
-  refine ⟨s2, env1, r1.trans ss2, I2, z2, x31, x8, F2, ⟨by rw [x31, x8]; omega, o2, by rw [x8]; omega⟩, R2,
-    L0.post' x8 (by rw [eb2, r1.star.b]) x31, A1, ag1, ?_⟩
-  intro a ha hW
-  rw [mo2 a (fun j hj e => hW (k0 + j) (by omega) (Or.inr ⟨by omega, by omega⟩) e)]
-  exact m1 a ha (fun k hk wk => hW k hk (Or.inl wk))
-
 /-- **CT.lett**: value; pop; body (tail) -/
-theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv : St → Prop} {Rv Wv Rb Wb : Nat → Prop}
-    {SV : SemW} {SB : SemT} (hI : InvOKH hb p Inv)
-    (hv : EVHwS KL C pc lv p nl Inv hb E0 Rv Wv w SV) (hS : At C (pc + lv) (popN p k0 w))
-    (hb' : EVHtS KL C (pc + lv + popL w) p nl Inv hb E0 Rb Wb wb X Hd SB)
-    (hk0 : k0 + w ≤ nl) (hsc : ∀ k, Rb k → ¬ (k0 ≤ k ∧ k < k0 + w) → ¬ Wv k) (hnl : nl < 251) :
+theorem letT {KL : LayW} {C : List J} {pc n p nl hb E0 k0 w wb X Hd : Nat} {Inv : St → Prop} {Rv Wv Rb Wb : Nat → Prop}
+    {SV : SemW} {SB : SemT} (hv : LetHd KL C pc n p nl Inv hb E0 Rv Wv k0 w SV)
+    (hb' : EVHtS KL C (pc + n) p nl Inv hb E0 Rb Wb wb X Hd SB)
+    (hsc : ∀ k, Rb k → ¬ (k0 ≤ k ∧ k < k0 + w) → ¬ Wv k) :
     EVHtS KL C pc p nl Inv hb E0 (fun k => Rv k ∨ (Rb k ∧ ¬ (k0 ≤ k ∧ k < k0 + w)))
       (fun k => Wv k ∨ (k0 ≤ k ∧ k < k0 + w) ∨ Wb k) wb X Hd (letTS k0 w SV SB) where
   stable := fun env env' sp H h => by
@@ -253,7 +189,7 @@ theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv
     simp only [letTS, Option.bind_eq_some_iff] at hS'
     obtain ⟨⟨u, H1⟩, hSV, hSB⟩ := hS'
     obtain ⟨s2, env1, r2, I2, z2, x31, x8, F2, O2, R2, L2, A2, ag1, mm⟩ :=
-      letPre hI hv hS hk0 hnl s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
+      hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
     have h2 : SB (setW env1 k0 w u) (s2.x 31).toNat H1 = some (.inl vs, H') := by
       rw [x31, ← hSB]; exact hb'.stable _ _ _ _ (setW_agree ag1 hsc)
     obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, u3, m3⟩ := hb'.exit s2 _ H1 vs H' I2 z2 F2 O2 R2 L2 A2 h2
@@ -268,7 +204,7 @@ theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv
     simp only [letTS, Option.bind_eq_some_iff] at hS'
     obtain ⟨⟨u, H1⟩, hSV, hSB⟩ := hS'
     obtain ⟨s2, env1, r2, I2, z2, x31, x8, F2, O2, R2, L2, A2, ag1, mm⟩ :=
-      letPre hI hv hS hk0 hnl s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
+      hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
     have h2 : SB (setW env1 k0 w u) (s2.x 31).toNat H1 = some (.inr vs, H') := by
       rw [x31, ← hSB]; exact hb'.stable _ _ _ _ (setW_agree ag1 hsc)
     obtain ⟨s3, env3, r3, I3, z3, p3, l3, e83, F3, ag3, R3, A3, m3⟩ := hb'.cont s2 _ H1 vs H' I2 z2 F2 O2 R2 L2 A2 h2

@@ -103,6 +103,75 @@ theorem defMeanR_guard (inp : List UInt8) (κ : Nat) (ms : List (List W → Exce
           have := hN n rest rfl; omega) n.toNat (Nat.le_refl _) _]
   · rfl
 
+/-! ## the same for a program with frees: 0 for a `free` changes no call -/
+mutual
+theorem callsLt_un (n : Nat) : ∀ e : Nd, callsLt n e = true → callsLt n (unF e) = true
+  | .const _, _ => rfl
+  | .loc _ _, _ => rfl
+  | .bin _ a b, h => by simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un n a h.1, callsLt_un n b h.2⟩
+  | .ite _ a b t e, h => by
+    simp only [callsLt, unF, Bool.and_eq_true] at h ⊢
+    exact ⟨⟨⟨callsLt_un n a h.1.1.1, callsLt_un n b h.1.1.2⟩, callsLt_un n t h.1.2⟩, callsLt_un n e h.2⟩
+  | .letE _ w v b, h => by
+    simp only [callsLt, unF, Bool.and_eq_true] at h ⊢
+    refine ⟨?_, callsLt_un n b h.2⟩
+    cases frV w v with
+    | none => exact callsLt_un n v h.1
+    | some _ => rfl
+  | .pair cs, h => by simp only [callsLt, unF] at h ⊢; exact callsLtL_un n cs h
+  | .call _ as, h => by simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨h.1, callsLtL_un n as h.2⟩
+  | .prim _ as, h => by simp only [callsLt, unF] at h ⊢; exact callsLtL_un n as h
+  | .loop z s, h => by simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un n z h.1, callsLt_un n s h.2⟩
+  | .cont e, h => by simp only [callsLt, unF] at h ⊢; exact callsLt_un n e h
+theorem callsLtL_un (n : Nat) : ∀ cs : List Nd, callsLtL n cs = true → callsLtL n (unFL cs) = true
+  | [], _ => rfl
+  | c :: cs, h => by simp only [callsLtL, unFL, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un n c h.1, callsLtL_un n cs h.2⟩
+end
+mutual
+theorem selfOkS_un (k : Nat) : ∀ e : Nd, selfOkS k e = true → selfOkS k (unF e) = true
+  | .const _, _ => rfl
+  | .loc _ _, _ => rfl
+  | .bin _ a b, h => by simp only [selfOkS, unF, Bool.and_eq_true] at h ⊢; exact ⟨selfOkS_un k a h.1, selfOkS_un k b h.2⟩
+  | .ite _ a b t e, h => by
+    simp only [selfOkS, unF, Bool.and_eq_true] at h ⊢
+    exact ⟨⟨⟨selfOkS_un k a h.1.1.1, selfOkS_un k b h.1.1.2⟩, selfOkS_un k t h.1.2⟩, selfOkS_un k e h.2⟩
+  | .letE _ w v b, h => by
+    simp only [selfOkS, unF, Bool.and_eq_true] at h ⊢
+    refine ⟨⟨h.1.1, ?_⟩, selfOkS_un k b h.2⟩
+    cases frV w v with
+    | none => exact selfOkS_un k v h.1.2
+    | some _ => rfl
+  | .pair cs, h => by simp only [selfOkS, unF] at h ⊢; exact selfOkSL_un k cs h
+  | .call i as, h => by
+    by_cases hi : i = k
+    · match as, h with
+      | .loc 0 1 :: rest, h =>
+        simp only [selfOkS, unF, unFL, hi, ite_true] at h ⊢; exact selfOkSL_un k rest h
+      | [], h => simp [selfOkS, hi] at h
+      | .loc 0 0 :: _, h | .loc 0 (_ + 2) :: _, h | .loc (_ + 1) _ :: _, h | .const _ :: _, h | .bin _ _ _ :: _, h | .ite _ _ _ _ _ :: _, h
+      | .letE _ _ _ _ :: _, h | .pair _ :: _, h | .call _ _ :: _, h | .prim _ _ :: _, h | .loop _ _ :: _, h | .cont _ :: _, h => simp [selfOkS, hi] at h
+    · have e : ∀ as', selfOkS k (.call i as') = (decide (i < k) && selfOkSL k as') := fun as' => by unfold selfOkS; exact ite_eq_right hi
+      rw [unF, e]; rw [e] at h; simp only [Bool.and_eq_true] at h ⊢; exact ⟨h.1, selfOkSL_un k as h.2⟩
+  | .prim _ as, h => by simp only [selfOkS, unF] at h ⊢; exact selfOkSL_un k as h
+  | .loop _ _, h => by simp [selfOkS] at h
+  | .cont e, h => by simp only [selfOkS, unF] at h ⊢; exact selfOkS_un k e h
+theorem selfOkSL_un (k : Nat) : ∀ cs : List Nd, selfOkSL k cs = true → selfOkSL k (unFL cs) = true
+  | [], _ => rfl
+  | c :: cs, h => by simp only [selfOkSL, unFL, Bool.and_eq_true] at h ⊢; exact ⟨selfOkS_un k c h.1, selfOkSL_un k cs h.2⟩
+end
+
+theorem defMeanRF_noself_any {D d sg} (hT : TyGDef D G g d sg) (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W)))
+    (h : callsLt ms.length d.body = true) (j : Nat) (f : List W → Except Stop (List W)) :
+    defMeanRF inp κ ms d j = defMeanF inp κ (ms ++ [f]) d := by
+  rw [defMeanRF_un hT, defMeanF_un hT, defMeanR_noself_any inp κ ms (unD d) (callsLt_un _ _ h) j f]
+theorem defMeanRF_guard {D d sg} (hT : TyGDef D G g d sg) (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W)))
+    {z s : Nd} (hb : d.body = .loop z s) (hz : callsLt ms.length z = true) (hs : selfOkS ms.length s = true)
+    (j : Nat) (args : List W) (hd : depthOf args ≤ j + 1) :
+    defMeanRF inp κ ms d (j + 1) args = defMeanF inp κ (ms ++ [gS d j (defMeanRF inp κ ms d j)]) d args := by
+  have e : ∀ f, gS (unD d) j f = gS d j f := fun f => by funext a; simp only [gS, depthD_un]
+  have hb' : (unD d).body = .loop (unF z) (unF s) := by simp only [unD, hb, unF]
+  rw [defMeanRF_un hT, defMeanF_un hT, defMeanRF_un hT, defMeanR_guard inp κ ms (unD d) hb' (callsLt_un _ _ hz) (selfOkS_un _ _ hs) j args hd, e]
+
 /-- **guard irrelevance (E)** -/
 theorem bodyX_guard (P : Templates.PC) (ds : List DefA) (k : Nat) {z s : Nd} (hb : (dA ds k).body = .loop z s)
     (hz : callsLt k z = true) (hs : selfOkS k s = true) (j : Nat) (ws : List UInt64) (hd : depthU ws ≤ j + 1) :

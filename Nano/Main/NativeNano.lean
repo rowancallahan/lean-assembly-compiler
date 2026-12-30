@@ -81,7 +81,7 @@ theorem genOKG_nano (S : StepOK) : GenOKG (natTarget M X W NatV) genNano := fun 
     exact g40_first x g 16777215 (fun e => d1 (by rw [e]; rfl))
   refine ⟨hmne, fun ha => ?_⟩
   have gl : g.length < 2 ^ 64 := by
-    have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha
+    have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha (by decide +kernel)
     rw [hg]; omega
   by_cases d2 : 262144 < bsize g
   · rw [ite_eq_left d2] at h64'; exact absurd rfl h64'

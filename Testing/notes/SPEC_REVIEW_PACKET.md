@@ -187,7 +187,7 @@ The headline `nano_theorem` names definitions from outside Spec/. The ones that 
 
 ### 5b. SCALAR_FREE: changed vs not changed
 
-Branch `keep_round1_scalarfree`, now on green (b6a83f8a). Source: `Testing/notes/SCALAR_FREE.md`.
+Branch `keep_round1_scalarfree`, now on green (b6a83f8a). Source: `Testing/notes/SCALAR_FREE.md`. Taken out again on `keep_round1_memory`.
 
 | | status |
 |---|---|

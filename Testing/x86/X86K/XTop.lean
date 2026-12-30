@@ -73,10 +73,10 @@ theorem genOKG_x86 : GenOKG (x86Target M X W) genNanoX86 := fun x hx => by
     exact g40_first x g 16777215 (fun e => d1 (by rw [e]; rfl))
   refine ⟨hmne, fun ha => ?_⟩
   have gl : g.length < 2 ^ 64 := by
-    have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha
+    have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha (by decide +kernel)
     rw [hg]; omega
   have hgl18 : g.length < 2 ^ 18 := by
-    have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha
+    have := e70_len (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) C.g_999 ha (by decide +kernel)
     rw [hg]; exact this
   have hw32 : ∀ w ∈ g, w.toNat < 2 ^ 32 := by
     intro w hw

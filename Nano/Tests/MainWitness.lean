@@ -1,7 +1,7 @@
 /- Nano/Tests/MainWitness: NON-VACUITY of `NanoMain.compiler_correctG`, per stage, kernel-checked (`decide +kernel`).
 For five small sources: the lexer run `C.s10 x = ts`, ParSpec's acceptance `refParse ts = some p` with `serialize p = a`,
-the ownership stage's acceptance `C.o41 a = a` with `LinearK p` (explicit slot kinds `Ks`), and Gen's acceptance
-`C.g41 x a ≠ []`.  So `OwnStage`'s premises hold and Gen emits non-empty code, and `mC x ≠ []` follows from the
+the ownership stage's output `C.o41 a = b` (b = a, or a with the frees that the stage writes) with `LinearK p` (explicit slot kinds `Ks`), and Gen's acceptance
+`C.g41 x b ≠ []`.  So the premises of `stage_ok` hold and Gen emits non-empty code, and `mC x ≠ []` follows from the
 single parser run `C.y16 ts = a` (checked natively, NOT in the kernel: Par1's fixed layout puts the tokens at word 201,792,
 and one kernel `bget` at that index alone costs 28 s / 5.5 GB; see Testing/notes/archive/NANO_V2_MAIN.md). -/
 import Nano.Lexer.DsSound
@@ -13,20 +13,20 @@ import Nano.Lexer.DsTop
 namespace NanoMain.Witness
 open ParSpec
 
-/-- what each witness shows -/
-def Acc (x : List UInt8) (ts a : List UInt64) : Prop :=
+/-- what each witness shows; `b`: the words behind the ownership stage -/
+def Acc (x : List UInt8) (ts a : List UInt64) (b : List UInt64 := a) : Prop :=
   DsSpec.LexesD x ts ∧
-  (∃ p, ParsesProgram ts p ∧ serialize p = a ∧ LinearK p ∧ C.o41 (serialize p) = serialize p ∧ C.g41 x (serialize p) ≠ []) ∧
+  (∃ p, ParsesProgram ts p ∧ serialize p = a ∧ LinearK p ∧ C.o41 (serialize p) = b ∧ C.g41 x b ≠ []) ∧
   (C.y16 ts = a → mC x ≠ [])
 
 /-- `t0`: the lexer's words -/
-theorem stagesD (x : List UInt8) (t0 ts a : List UInt64) (Ks : List (List Nat)) (hx : x.length < 2 ^ 31) (hl : C.s10 x = t0)
+theorem stagesD (x : List UInt8) (t0 ts a b : List UInt64) (Ks : List (List Nat)) (hx : x.length < 2 ^ 31) (hl : C.s10 x = t0)
     (hd : C.t10 t0 = ts) (hlen : t0.length < 2 ^ 24)
     (hp : (refParse ts).map (fun p => (serialize p, OwnSpec.progOk [] [] Ks p)) = some (a, true))
-    (hK : (Ks.all fun K => K.all (· ≤ 2)) = true) (hu : (C.u10 a == a) = true) (ho : (C.o41 a == a) = true)
-    (hg : (C.g41 x a).isEmpty = false) (hlay : (C.l10 x == 1) = true) : Acc x ts a := by
-  have hne : C.g41 x a ≠ [] := by intro e; simp [e] at hg
-  have hoa : C.o41 a = a := by simpa using ho
+    (hK : (Ks.all fun K => K.all (· ≤ 2)) = true) (hu : (C.u10 a == a) = true) (ho : (C.o41 a == b) = true)
+    (hg : (C.g41 x b).isEmpty = false) (hlay : (C.l10 x == 1) = true) : Acc x ts a b := by
+  have hne : C.g41 x b ≠ [] := by intro e; simp [e] at hg
+  have hoa : C.o41 a = b := by simpa using ho
   have hua : C.u10 a = a := by simpa using hu
   obtain ⟨p, hp1, hp2⟩ := Option.map_eq_some_iff.1 hp
   simp only [Prod.mk.injEq] at hp2
@@ -34,7 +34,7 @@ theorem stagesD (x : List UInt8) (t0 ts a : List UInt64) (Ks : List (List Nat)) 
   have hts : ts ≠ [] := by rintro rfl; simp [refParse_nil] at hp1
   have hlin : LinearK p := ⟨Ks, hpo, fun K hK' k hk => by
     simp only [List.all_eq_true, decide_eq_true_eq] at hK; exact hK K hK' k hk⟩
-  refine ⟨?_, ⟨p, hp1, hp2, hlin, hp2 ▸ hoa, hp2 ▸ hne⟩, fun hy => ?_⟩
+  refine ⟨?_, ⟨p, hp1, hp2, hlin, hp2 ▸ hoa, hne⟩, fun hy => ?_⟩
   · have hL := LexSpec.s10_sound x hx t0 hl (by rintro rfl; exact hts (hd.symm.trans (by decide)))
     have := DsSpec.t10_sound t0 (by omega) (NanoMain.lexesN_tokWF hL) (by rw [hd]; exact hts)
     rw [hd] at this
@@ -45,7 +45,7 @@ theorem stages (x : List UInt8) (ts a : List UInt64) (Ks : List (List Nat)) (hx 
     (hd : C.t10 ts = ts) (hlen : ts.length < 2 ^ 24)
     (hp : (refParse ts).map (fun p => (serialize p, OwnSpec.progOk [] [] Ks p)) = some (a, true))
     (hK : (Ks.all fun K => K.all (· ≤ 2)) = true) (hu : (C.u10 a == a) = true) (ho : (C.o41 a == a) = true)
-    (hg : (C.g41 x a).isEmpty = false) (hlay : (C.l10 x == 1) = true) : Acc x ts a := stagesD x ts ts a Ks hx hl hd hlen hp hK hu ho hg hlay
+    (hg : (C.g41 x a).isEmpty = false) (hlay : (C.l10 x == 1) = true) : Acc x ts a := stagesD x ts ts a a Ks hx hl hd hlen hp hK hu ho hg hlay
 
 set_option maxRecDepth 100000
 
@@ -68,17 +68,18 @@ def a3 : List UInt64 := [2, 20, 0, 2, 2, 1, 1, 10, 2, 1, 1, 4, 2, 2, 1, 1, 9, 3,
 theorem w3 : Acc x3 (C.s10 x3) a3 := stages x3 (C.s10 x3) a3 [[0, 0], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-/-- reading a list that the program built (`ParSpec.bltNd`): 300 comes back as 44 -/
+/-- reading a list that the program built (`ParSpec.bltNd`): 300 comes back as 44; the list is freed behind the call (`b4`: `let t := put [] 300; .. let z := free t; ..`) -/
 def x4 : List UInt8 := "def f (x : List UInt8) (o : List UInt8) : UInt64 := rd o 0 >>> 1 + len o\ndef m (x : List UInt8) : List UInt8 := put [] (f x (put [] 300))".toUTF8.toList
 def a4 : List UInt64 := ((refParse (C.s10 x4)).map serialize).getD []
-theorem w4 : Acc x4 (C.s10 x4) a4 := stages x4 (C.s10 x4) a4 [[1], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+def b4 : List UInt64 := a4.take 34 ++ [20, 1, 0, 3, 0, 1, 9, 4, 9, 5, 5, 0, 1, 9, 4, 9, 5, 1, 300, 5, 2, 1, 8, 0, 1, 2, 0, 1, 5, 1, 1, 9, 10, 2, 0, 1, 2, 2, 1, 21]
+theorem w4 : Acc x4 (C.s10 x4) a4 b4 := stagesD x4 (C.s10 x4) (C.s10 x4) a4 b4 [[1], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel)
 theorem sem4 : (refParse (C.s10 x4)).map (fun p => (Sem κC p [5]).toOption) = some (some [23]) := by decide +kernel
 
 /-- the same with `Bytes` (`BytSpec`): the word `def` of `f` becomes 21, `Bytes` becomes `List UInt8` -/
 def x5 : List UInt8 := "def f (o : Bytes) : UInt64 := rd o 0 >>> 1 + len o\ndef m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))".toUTF8.toList
 def a5 : List UInt64 := ((refParse (C.t10 (C.s10 x5))).map serialize).getD []
-theorem w5 : Acc x5 (C.t10 (C.s10 x5)) a5 := stagesD x5 (C.s10 x5) (C.t10 (C.s10 x5)) a5 [[1], []] (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+theorem w5 : Acc x5 (C.t10 (C.s10 x5)) a5 b4 := stagesD x5 (C.s10 x5) (C.t10 (C.s10 x5)) a5 b4 [[1], []] (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel)
 theorem sem5 : (refParse (C.t10 (C.s10 x5))).map (fun p => (Sem κC p [5]).toOption) = some (some [23]) := by decide +kernel
 theorem marks5 : (C.s10 x5).take 1 = [1] ∧ (C.t10 (C.s10 x5)).take 1 = [21] ∧ BytSpec.has 200 (C.s10 x5) = true ∧ BytSpec.has 200 (C.t10 (C.s10 x5)) = false := by decide +kernel

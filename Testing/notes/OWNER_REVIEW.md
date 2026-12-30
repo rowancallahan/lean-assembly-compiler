@@ -156,3 +156,8 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
 6. **The x86 Spec file** (`Testing/x86/Spec/X86/Kraken.lean`) is still a proposal.
 7. **Numbers over 64 bits. MUST BE DONE LATER:** `Testing/notes/MUST_FIX_NAT_64BIT.md`. Allowed for now (2026-12-28): a program may stop
    when any value on the way is over 64 bits, even if the result is small.
+8. **Texts inside the code** (for the time when `Spec/` is reorganized; nothing is built). A constant text could cost about one code byte per character (estimate) if the program read it from its own
+   code. Today: 68 bytes per character on RISC-V and 128 on x86-64 with one `put` each, 9 and 15.5 with eight characters packed into a number. The theorems allow reading code only on RISC-V, where the start
+   condition puts the code bytes into the memory that loads use. *Kraken x86-64:* code and data memory are two maps, and `X86Executable` says only that the code map has a byte there. It would have to say also that
+   the data memory holds the same byte at that address (`state.core.data.dmem[a]? = state.code a`). *DeepMind ARM:* `ArmDMExecutable` says only `canExec`; it would have to say `canRead` too.
+   On both this asks more of the loader (code pages readable, as Linux maps them by default), so each headline would hold for fewer start states. Without the change texts stay numbers in the code.

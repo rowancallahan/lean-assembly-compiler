@@ -2,7 +2,7 @@
 `addi a0, x0, imm; addi a1, x0, 0; ld ra, 0(a2); ld s0, 8(a2)` as a machine run (the two `addi` by `addi_ok` between anchors, the two `ld` as one
 safe J run between anchors, so a target may fuse them); `host_stop`: main stops (out of room, or at the buffer
 capacity), the run reaches that stop's stub and returns with its status (−1 or −2) and output length 0, memory changed
-only in the work block; `host_tiny`: the same (−1) for a work block of fewer than 16 usable bytes. -/
+only in the work block; `host_tiny`: the same (−1) for a work block of fewer than 24 usable bytes. -/
 import Nano.Run.HostOk
 namespace JT
 open Proven.Top Proven.Top.Alloc SimW CallProbe ParSpec Templates
@@ -56,19 +56,14 @@ def stopImm : Fail → Int
 /-- **a stop, on any target**: if main's kinded semantics fails with `room` or `cap` in the work block, the run returns
 to the caller with that stop's status and output length 0, memory changed only in the work block, the kept registers,
 configured -/
-theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
-    (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
-    (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
-      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map encG) 0 [] →
-      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I)
+theorem host_stop (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
-    (h16 : call.workAddress.toNat + 16 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
+    (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     {fk : Fail} (hk : fk ≠ .stuck)
     (hS : ∀ Tb, semAtF (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) Tb) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
-      ⟨call.workAddress.toNat + 16, fun _ => none⟩ = .error fk) :
+      (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
+      (startH (call.workAddress.toNat + 16)) = .error fk) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (stopImm fk) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
@@ -88,9 +83,7 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
     show lbm (wordM T.M s) _ = _
     rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hg, hc18, hst, -, -, hwd, hrun⟩ :=
-    gen_mainN c hP Ks hO hK2 hXl h hdb s0 x hx11 (by omega) hxm
-  have hv := hB Cj hc18 hg hwd
+  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, -, -, -, hrun⟩ := hC s0 x hx11 (by omega) hxm
   let wb := call.workAddress.toNat
   let E0 := (wb + call.workLength) / 8 * 8
   have x12 : (s0.x 12).toNat = wb := by rw [j12]
@@ -117,7 +110,7 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
     fk hk (by rw [x12, hx11]; exact hS Tb)
   obtain ⟨hl, hR0⟩ := enter L sc hld KL rfl rfl rfl (by simp [KL, E0]; omega) rfl rfl rfl (Nat.zero_le _) hv
   have cs : ∀ i, i < 11 → Cj[i]? = (stubJ S0)[i]? := fun i hi => by
-    have := hst i (by simp [stubJ]; omega); rwa [Nat.zero_add] at this
+    have := hst i (by rw [stubJ_len]; unfold stubN; omega); rwa [Nat.zero_add] at this
   obtain ⟨t0, t1, t2, t3, t4⟩ : Cj[stubW fk]? = some (.addi 10 0 (stopImm fk)) ∧
       Cj[stubW fk + 1]? = some (.addi 11 0 0) ∧ Cj[stubW fk + 2]? = some (.ld 1 12 0) ∧
       Cj[stubW fk + 3]? = some (.ld 8 12 8) ∧ Cj[stubW fk + 4]? = some (.jalr 0 1) := by
@@ -146,17 +139,12 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
   have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw
   rwa [UInt64.ofNat_toNat] at this
 
-/-- **tiny work block, on any target**: fewer than 16 usable bytes: the start code's own check returns to the caller
+/-- **tiny work block, on any target**: fewer than 24 usable bytes: the start code's own check returns to the caller
 with status = −1 and output length 0, memory changed only in the work block, the kept registers, configured -/
-theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
-    (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
-    (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
-      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map encG) 0 [] →
-      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I)
+theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
-    (hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 16) :
+    (hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = oomFlag ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
@@ -176,9 +164,7 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
     show lbm (wordM T.M s) _ = _
     rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hg, hc18, hst, hss, h32, hwd, -⟩ :=
-    gen_mainN c hP Ks hO hK2 hXl h hdb s0 x hx11 (by omega) hxm
-  have hv := hB Cj hc18 hg hwd
+  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, hss, h32, -, -⟩ := hC s0 x hx11 (by omega) hxm
   let wb := call.workAddress.toNat
   have wa : wb % 8 = 0 := sc.workAligned
   let E0 := (wb + call.workLength) / 8 * 8
@@ -201,14 +187,14 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
   have c4 := At.at hsw 4 (by simp [startPre]); have c5 := At.at hsw 5 (by simp [startPre])
   have c6 := At.at hsw 6 (by simp [startPre])
   simp only [startPre, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c4 c5 c6
-  have l12 : (s0.x 12).toNat + 16 < 2 ^ 64 := by rw [x12]; omega
-  have e12 : CallProbe.ea (s0.x 12) 16 = (s0.x 12).toNat + 16 := by simp [CallProbe.ea]; omega
-  let sa : CallProbe.St := CallProbe.wr s0 30 (UInt64.ofNat ((s0.x 12).toNat + 16))
+  have l12 : (s0.x 12).toNat + 24 < 2 ^ 64 := by rw [x12]; omega
+  have e12 : CallProbe.ea (s0.x 12) 24 = (s0.x 12).toNat + 24 := by simp [CallProbe.ea]; omega
+  let sa : CallProbe.St := CallProbe.wr s0 30 (UInt64.ofNat ((s0.x 12).toNat + 24))
   let sb : CallProbe.St := CallProbe.wr sa 31 (sa.x 2 >>> (3 : Nat).toUInt64)
   let sc' : CallProbe.St := CallProbe.wr sb 31 (sb.x 31 <<< (3 : Nat).toUInt64)
   have scx : ∀ j, j ≠ 30 → j ≠ 31 → sc'.x j = s0.x j := by
     intro j h1 h2; simp [sc', sb, sa, CallProbe.wr, CallProbe.upd, h1, h2]
-  have sc30 : (sc'.x 30).toNat = wb + 16 := by
+  have sc30 : (sc'.x 30).toNat = wb + 24 := by
     simp [sc', sb, sa, CallProbe.wr, CallProbe.upd]; rw [x12]; omega
   have sc31 : (sc'.x 31).toNat = E0 := by
     rw [← hE0]; simp [sc', sb, sa, CallProbe.wr, CallProbe.upd]

@@ -575,16 +575,16 @@ theorem fin_cont {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     exact ⟨hS2, hF2, hV1, hT, bnd_pop hB1 hΦ⟩
   · right; exact err_pop (err_bset (by decide) herr) _ _
 
-theorem rk_eq {p : Nat} (hp : p < 10) : (if (u p == u 4) = true then u 1 else if (u p == u 5) = true then u 1
+theorem rk_eq {p : Nat} (hp : p < 11) : (if (u p == u 4) = true then u 1 else if (u p == u 5) = true then u 1
     else if (u p == u 8) = true then u 1 else if (u p == u 9) = true then u 1 else u 0) = u (rk p) := by
   simp only [u_beq (show p < 2 ^ 64 by omega) (show 4 < 2 ^ 64 by omega), u_beq (show p < 2 ^ 64 by omega) (show 5 < 2 ^ 64 by omega),
     u_beq (show p < 2 ^ 64 by omega) (show 8 < 2 ^ 64 by omega), u_beq (show p < 2 ^ 64 by omega) (show 9 < 2 ^ 64 by omega), rk]
   by_cases h4 : p = 4 <;> by_cases h5 : p = 5 <;> by_cases h8 : p = 8 <;> by_cases h9 : p = 9 <;> simp [h4, h5, h8, h9] <;> omega
 
 theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph = 2) {Φ0 : List Fr} {r : Fr}
-    (hΦ : A.Φ = Φ0 ++ [r]) (hr : r.ok W) (hg : r.g = 9) (ha : r.a < 10) (hc : r.c = r.n) {pre acc : List Nat}
+    (hΦ : A.Φ = Φ0 ++ [r]) (hr : r.ok W) (hg : r.g = 9) (hd : r.d = 2) (ha : r.a < 11) (hc : r.c = r.n) {pre acc : List Nat}
     (hes : A.es = pre ++ acc) (hpre : pre.length = r.vb) :
-    Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r) A.F acc = some (F2, strip acc) ∧ Fin W A Φ0 pre F2 [rk r.a] σ) := by
+    Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r) A.F acc = some (F2, strip acc) ∧ ¬ (r.a = 10 ∧ strip acc = [0]) ∧ Fin W A Φ0 pre F2 [rk r.a] σ) := by
   obtain ⟨hS, hF, hV, hT, hB⟩ := hSt
   obtain ⟨f0, -, -, -, f4, -, f6, -, hsm⟩ := frame_facts hS hB hΦ
   have hesl : A.es.length = pre.length + acc.length := by rw [hes]; simp
@@ -600,6 +600,46 @@ theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     show (u 9 == u 8) = false from rfl, ite_eq_right (by decide), show (u 9 == u 9) = true from rfl, ite_eq_left rfl]
   rcases o29_ok hr hΦ hS hF hV hT hB (by omega) with ⟨F2, f', hfin, ho29, hF2⟩ | herr
   · rw [ho29]; simp only [f4, f6, show C.k0 = u 0 from rfl, rk_eq ha]
+    have r8 := (regs hS).2.2.2.2.2.2.2.1
+    simp only [lit] at r8
+    -- a `free` of a word is refused
+    by_cases hw : r.a = 10 ∧ strip acc = [0]
+    · right
+      have he : ∃ e, acc = [e] ∧ e % 4 = 0 := by
+        obtain ⟨-, h⟩ := hw
+        match acc, h with
+        | [], h => simp [strip] at h
+        | [e], h =>
+          refine ⟨e, rfl, ?_⟩
+          simp only [strip, List.map_cons, List.map_nil, List.cons.injEq, and_true] at h; split at h <;> omega
+        | _ :: _ :: _, h => simp [strip] at h
+      obtain ⟨e, rfl, he⟩ := he
+      have g : bget v (u r.vb) = u e := by
+        rw [es_get hV (by rw [hesl, hpre]; simp) (by omega), hes, ← hpre]; simp [List.getD_eq_getElem?_getD]
+      have hel : e < 2 ^ 30 := by
+        have := es_lt hB (q := r.vb); rw [hes, ← hpre] at this; simpa [List.getD_eq_getElem?_getD] using this
+      rw [hw.1, r8, g, u_and3 (by omega), he]
+      simp only [show (u 10 == u 10) = true from rfl, show (u 0 == u 0) = true from rfl, ite_true]
+      exact err_o5 (by have := hS.1; omega)
+    have hgo : ((if (u r.a == u 10) = true then (if (bget s (u 8) == u 0) = true then bget v (u r.vb) &&& u 3 else u 1) else u 1) == u 0) = false := by
+      by_cases h10 : r.a = 10
+      · have hl : acc.length = 1 := by
+          have h1 := hfin; rw [hdrop, show dsOf W r = some [1] by simp [dsOf, hd, h10, dsP]] at h1
+          refine Decidable.byContradiction fun hc => ?_
+          have : (acc.length == [1].length) = false := by simpa using hc
+          simp [fin, this] at h1; exact hc h1.1
+        match acc, hl with
+        | [e], _ =>
+          have g : bget v (u r.vb) = u e := by
+            rw [es_get hV (by rw [hesl, hpre]; simp) (by omega), hes, ← hpre]; simp [List.getD_eq_getElem?_getD]
+          have hel : e < 2 ^ 30 := by
+            have := es_lt hB (q := r.vb); rw [hes, ← hpre] at this; simpa [List.getD_eq_getElem?_getD] using this
+          have he : ¬ e % 4 = 0 := fun he => hw ⟨h10, by simp only [strip, List.map_cons, List.map_nil, List.cons.injEq, and_true]; split <;> omega⟩
+          rw [h10, r8, g, u_and3 (by omega)]
+          simp only [show (u 10 == u 10) = true from rfl, show (u 0 == u 0) = true from rfl, ite_true]
+          rw [u_beq (by omega) (by omega)]; simpa using he
+      · rw [u_beq (by omega) (by omega)]; simp only [h10, decide_false, Bool.false_eq_true, ite_false]; rfl
+    simp only [hgo, Bool.false_eq_true, ite_false]
     have hS1 : RS W (bset s (u 7) (u pre.length)) { A with F := F2, es := pre } := by
       have := rs_es hS pre; exact rs_congr this rfl rfl rfl rfl rfl
     have hV1 := rv_prefix (A := { A with F := F2 }) hV hes
@@ -607,13 +647,15 @@ theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     rw [← hpre]
     rcases o6_ok hS1 hV1 hB1 (e := rk r.a) (by unfold rk; split <;> omega) with ⟨-, ho6, hS2, hV2, hB2⟩ | herr
     · rw [ho6]; left
-      exact ⟨F2, by rw [hdrop] at hfin; exact hfin, rs_pop hS2 hB2 hΦ, hF2, hV2, hT, bnd_pop hB2 hΦ⟩
+      exact ⟨F2, by rw [hdrop] at hfin; exact hfin, hw, rs_pop hS2 hB2 hΦ, hF2, hV2, hT, bnd_pop hB2 hΦ⟩
     · right; exact err_pop herr _ _
   · right
     have hl6 : 6 ≤ (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))).length := by
       rw [BufL.length_bset, o29_len]; have := hS.1; omega
     have he1 : bget (bset (o29 s f v W.t).1 (u 7) (o1 (o29 s f v W.t).1 (u 4))) 1 = 1 := err_bset (by decide) herr
-    exact err_pop (o6_err (v := v) (e := _) hl6 he1).1 _ _
+    have both : ∀ (c : Bool) (a b : Buf × (Buf × Buf)), bget a.1 1 = 1 → bget b.1 1 = 1 → bget (if c = true then a else b).1 1 = 1 := fun c a b h1 h2 => by
+      cases c <;> assumption
+    exact both _ _ _ (err_o5 (by rw [o29_len]; have := hS.1; omega)) (err_pop (o6_err (v := v) (e := _) hl6 he1).1 _ _)
 
 theorem fin_call {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph = 2) {Φ0 : List Fr} {r : Fr}
     (hΦ : A.Φ = Φ0 ++ [r]) (hr : r.ok W) (hg : r.g = 8) (hd : r.d = 3) (hc : r.c = r.n) {pre acc : List Nat}
@@ -1059,28 +1101,28 @@ theorem okAll_get {ds : Option (List Nat)} {F : List Bool} : ∀ {l : List Nat} 
   | x :: l, o, h, i, e, hi => by
     simp only [okAll, Bool.and_eq_true] at h
     cases i with
-    | zero => simp at hi; subst hi; exact h.1
+    | zero => simp at hi; subst hi; exact h.1.1
     | succ i => rw [show o + (i + 1) = o + 1 + i by omega]; exact okAll_get h.2 i e (by simpa using hi)
 
 mutual
-/-- every entry of a checked argument list was accepted at its destination -/
-theorem lstA_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {cs : List Nd} {F : List Bool} {acc : List Nat} {F' : List Bool}
-    {acc' : List Nat}, lstA oc cs ds F acc = some (F', acc') → (∀ i e, acc[i]? = some e → ∃ G, ok1 G e (dest ds i) = true) →
-    ∀ i e, acc'[i]? = some e → ∃ G, ok1 G e (dest ds i) = true
+/-- every entry of a checked argument list has what the check asks of an entry at its place -/
+theorem lstA_all {oc : OwnSpec.Cx} {ds : Option (List Nat)} {Q : Nat → Nat → Prop} (hQ : ∀ F l o, okAll ds F o l = true → ∀ i e, l[i]? = some e → Q (o + i) e) : ∀ {cs : List Nd} {F : List Bool} {acc : List Nat} {F' : List Bool}
+    {acc' : List Nat}, lstA oc cs ds F acc = some (F', acc') → (∀ i e, acc[i]? = some e → Q i e) →
+    ∀ i e, acc'[i]? = some e → Q i e
   | [], _, _, _, _, h, h0 => by simp only [lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact h0
   | n :: cs, F, acc, F', acc', h, h0 => by
     rw [lstA_split] at h
     obtain ⟨x, h1, h2⟩ := Option.bind_eq_some_iff.1 h
-    exact lstA_ok1 (cs := cs) h2 (item_ok1 (n := n) h1 h0)
-theorem item_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {n : Nd} {F : List Bool} {acc : List Nat} {x : List Bool × List Nat},
-    lstA oc [n] ds F acc = some x → (∀ i e, acc[i]? = some e → ∃ G, ok1 G e (dest ds i) = true) →
-    ∀ i e, x.2[i]? = some e → ∃ G, ok1 G e (dest ds i) = true
+    exact lstA_all hQ (cs := cs) h2 (item_all hQ (n := n) h1 h0)
+theorem item_all {oc : OwnSpec.Cx} {ds : Option (List Nat)} {Q : Nat → Nat → Prop} (hQ : ∀ F l o, okAll ds F o l = true → ∀ i e, l[i]? = some e → Q (o + i) e) : ∀ {n : Nd} {F : List Bool} {acc : List Nat} {x : List Bool × List Nat},
+    lstA oc [n] ds F acc = some x → (∀ i e, acc[i]? = some e → Q i e) →
+    ∀ i e, x.2[i]? = some e → Q i e
   | n, F, acc, x, h, h0 => by
     by_cases hp : ∃ cs, n = .pair cs
     · obtain ⟨cs, rfl⟩ := hp
       rw [lstA_pair] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
       simp only [lstA, Option.some.injEq] at h2; subst h2
-      exact lstA_ok1 (cs := cs) h1 h0
+      exact lstA_all hQ (cs := cs) h1 h0
     have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
     cases hi : idc oc.ids n with
     | true =>
@@ -1088,7 +1130,7 @@ theorem item_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {n : Nd} {F : 
       | call i as =>
         rw [lstA_id oc hi] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
         simp only [lstA, Option.some.injEq] at h2; subst h2
-        exact lstA_ok1 (cs := as) h1 h0
+        exact lstA_all hQ (cs := as) h1 h0
       | _ => simp [idc] at hi
     | false =>
       rw [lstA_cons oc hp hi] at h
@@ -1100,10 +1142,26 @@ theorem item_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {n : Nd} {F : 
         rcases Nat.lt_or_ge i acc.length with hl | hl
         · exact h0 i e (by rwa [List.getElem?_append_left hl] at hi)
         · rw [List.getElem?_append_right hl] at hi
-          have := okAll_get hk _ e hi
-          rw [show acc.length + (i - acc.length) = i by omega] at this; exact ⟨_, this⟩
+          have := hQ _ _ _ hk _ e hi
+          rwa [show acc.length + (i - acc.length) = i by omega] at this
       · cases h
 end
+
+theorem okAll_w {ds : Option (List Nat)} : ∀ {F : List Bool} {l : List Nat} {o : Nat}, okAll ds F o l = true → ∀ i e, l[i]? = some e → wOk ds e (o + i) = true
+  | _, [], _, _, i, e, h => by simp at h
+  | _, x :: l, o, h, i, e, hi => by
+    simp only [okAll, Bool.and_eq_true] at h
+    cases i with
+    | zero => simp at hi; subst hi; exact h.1.2
+    | succ i => rw [show o + (i + 1) = o + 1 + i by omega]; exact okAll_w h.2 i e (by simpa using hi)
+/-- every entry of a checked argument list was accepted at its destination -/
+theorem lstA_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} {cs : List Nd} {F : List Bool} {acc : List Nat} {F' : List Bool} {acc' : List Nat}
+    (h : lstA oc cs ds F acc = some (F', acc')) (h0 : ∀ i e, acc[i]? = some e → ∃ G, ok1 G e (dest ds i) = true) :
+    ∀ i e, acc'[i]? = some e → ∃ G, ok1 G e (dest ds i) = true :=
+  lstA_all (Q := fun i e => ∃ G, ok1 G e (dest ds i) = true) (fun F _ _ h i e hi => ⟨F, okAll_get h i e hi⟩) h h0
+theorem lstA_wOk {oc : OwnSpec.Cx} {ds : Option (List Nat)} {cs : List Nd} {F : List Bool} {F' : List Bool} {acc' : List Nat}
+    (h : lstA oc cs ds F [] = some (F', acc')) : ∀ i e, acc'[i]? = some e → wOk ds e i = true :=
+  lstA_all (Q := fun i e => wOk ds e i = true) (fun _ _ _ h => okAll_w h) h (fun _ _ h => by simp at h)
 
 /-- the destinations of a `let`'s slots: what is accepted there is a word, an owned word to give away or a read-only word -/
 theorem ro3_ok {K : List Nat} {G : List Bool} {e i : Nat} (h : ok1 G e (dest (some (ro3 K)) i) = true) :
@@ -1244,8 +1302,8 @@ theorem sim_pair {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ flat W.ids cs, SimOK
     have e : A.i + (Nd.pair cs).ser.length = A.i + 2 + (serL cs).length := by simp [Nd.ser]; omega
     rw [e]; exact h3
 
-/-- any argument-list node: push (by `o31` as given), children, finish (as given) -/
-theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ flat W.ids cs, SimOK W c) {A : AS} {s f v : Buf} {rest : List UInt64}
+/-- any argument-list node: push (by `o31` as given), children, finish (as given); `Q` = what the finish says of the arguments -/
+theorem sim_listQ (Q : List Nat → Prop) {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ flat W.ids cs, SimOK W c) {A : AS} {s f v : Buf} {rest : List UInt64}
     (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) {δ g d a : Nat} (hg6 : 6 ≤ g) (hg10 : g ≠ 10)
     (hok : (⟨g, cs.length, 0, d, A.es.length, A.es.length, a, 0⟩ : Fr).ok W)
     (h31 : o31 W.x s f v W.t = (o3 (bset (bset s (u 0) (u (A.i + δ))) (u 11) (u 2)) (u g) (u cs.length) (u d) (u a) (u 0), (f, v)))
@@ -1253,9 +1311,9 @@ theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ flat W.ids cs, SimOK
     (res : List Nat → List Nat)
     (hfin : ∀ (A' : AS) (s f v : Buf) (r' : Fr) (acc : List Nat), St W s f v A' → A'.ph = 2 → A'.Φ = A.Φ ++ [r'] →
       r'.ok W → r'.g = g → r'.d = d → r'.a = a → r'.c = r'.n → A'.es = A.es ++ acc → A.es.length = r'.vb →
-      Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r') A'.F acc = some (F2, strip acc) ∧ Fin W A' A.Φ A.es F2 (res acc) σ)) :
+      Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r') A'.F acc = some (F2, strip acc) ∧ Q acc ∧ Fin W A' A.Φ A.es F2 (res acc) σ)) :
     Reach W (s, f, v) (fun σ => ∃ F' acc F2, lstA W.oc cs (dsOf W ⟨g, cs.length, 0, d, 0, 0, a, 0⟩) A.F [] = some (F', acc) ∧
-      fin (dsOf W ⟨g, cs.length, 0, d, 0, 0, a, 0⟩) F' acc = some (F2, strip acc) ∧
+      fin (dsOf W ⟨g, cs.length, 0, d, 0, 0, a, 0⟩) F' acc = some (F2, strip acc) ∧ Q acc ∧
       St W σ.1 σ.2.1 σ.2.2 { A with i := A.i + δ + (serL cs).length, F := F2, es := A.es ++ res acc, ph := 1 }) := by
   have hB := hSt.2.2.2.2
   have hcs := len_le_serL cs
@@ -1272,8 +1330,23 @@ theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ flat W.ids cs, SimOK
   obtain ⟨a1, a4, a5, a6, a7⟩ := haf
   apply reach_mono (hfin _ σ2.1 σ2.2.1 σ2.2.2 r' acc' h2 rfl rfl hok' (by rw [a1]) (by rw [a4]) (by rw [a6])
     (by omega) (by simp) (by rw [a5]))
-  intro σ3 ⟨F2, hfin2, h3⟩
-  refine ⟨F', acc', F2, by exact hl, by rw [hds] at hfin2; exact hfin2, ?_⟩
+  intro σ3 ⟨F2, hfin2, hq, h3⟩
+  refine ⟨F', acc', F2, by exact hl, by rw [hds] at hfin2; exact hfin2, hq, ?_⟩
   unfold Fin at h3
   exact h3
+theorem sim_list {W : WCx} {cs : List Nd} (hsim : ∀ c ∈ flat W.ids cs, SimOK W c) {A : AS} {s f v : Buf} {rest : List UInt64}
+    (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) {δ g d a : Nat} (hg6 : 6 ≤ g) (hg10 : g ≠ 10)
+    (hok : (⟨g, cs.length, 0, d, A.es.length, A.es.length, a, 0⟩ : Fr).ok W)
+    (h31 : o31 W.x s f v W.t = (o3 (bset (bset s (u 0) (u (A.i + δ))) (u 11) (u 2)) (u g) (u cs.length) (u d) (u a) (u 0), (f, v)))
+    (hx : W.x.drop (A.i + δ) = serL cs ++ rest) (hiδ : A.i + δ + (serL cs).length ≤ W.x.length) (hg : g < 2 ^ 40) (hd : d < 2 ^ 40) (ha : a < 2 ^ 40)
+    (res : List Nat → List Nat)
+    (hfin : ∀ (A' : AS) (s f v : Buf) (r' : Fr) (acc : List Nat), St W s f v A' → A'.ph = 2 → A'.Φ = A.Φ ++ [r'] →
+      r'.ok W → r'.g = g → r'.d = d → r'.a = a → r'.c = r'.n → A'.es = A.es ++ acc → A.es.length = r'.vb →
+      Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r') A'.F acc = some (F2, strip acc) ∧ Fin W A' A.Φ A.es F2 (res acc) σ)) :
+    Reach W (s, f, v) (fun σ => ∃ F' acc F2, lstA W.oc cs (dsOf W ⟨g, cs.length, 0, d, 0, 0, a, 0⟩) A.F [] = some (F', acc) ∧
+      fin (dsOf W ⟨g, cs.length, 0, d, 0, 0, a, 0⟩) F' acc = some (F2, strip acc) ∧
+      St W σ.1 σ.2.1 σ.2.2 { A with i := A.i + δ + (serL cs).length, F := F2, es := A.es ++ res acc, ph := 1 }) :=
+  reach_mono (sim_listQ (fun _ => True) hsim hSt hp hSI hg6 hg10 hok h31 hx hiδ hg hd ha res fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 =>
+    reach_mono (hfin A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10) fun _ ⟨F2, a, b⟩ => ⟨F2, a, trivial, b⟩)
+    fun _ ⟨F', acc, F2, a, b, _, d⟩ => ⟨F', acc, F2, a, b, d⟩
 end OwnP

@@ -5,7 +5,7 @@ DIR has B2.bin, shim_rv, and optionally GA_arm.bin + shim_arm, N_x86.bin + shim_
  2. N random typed programs, variables reused at random: an accepted one gives Lean's output on every target; one that the RULES forbid
     (pass_spec.lean: exhaustive search over slot kinds with OwnSpec.progOk) and that calls all its defs is refused; one that the rules allow is accepted, unless another stage refuses it; at least a tenth is accepted
  3. chains of defs that only pass a buffer on: 200 accepted, 1,100 refused cleanly (the stage makes at most 1,000 runs)
- 4. self-test: a compiler whose final check is skipped (one line of o41) must be caught by 1 and by 2.
+ 4. self-test: a compiler whose final check is skipped (o41) must be caught by 1 and by 2.
 UNPROVEN test glue; every failure stops with an assertion."""
 import sys,os,re,random,subprocess,collections
 from concurrent.futures import ThreadPoolExecutor
@@ -156,9 +156,9 @@ def rnd(targets,L,G,loose=None):   # loose: the compiler without the final check
         if not G[i] and called(s): return 'BAD accepted, forbidden',i
         return 'accepted, '+('allowed' if G[i] else 'forbidden in a def nobody calls'),i
     with ThreadPoolExecutor(4) as e: return list(e.map(one,range(len(L))))
-# the compiler without the final check (one line of o41)
-s=open(f'{V}/self_S_input.txt').read(); a='if r == 1 then x else bnew'; assert s.count(a)==1
-m=cc(RV,D+'/B2.bin',s.replace(a,'if r == 1 then x else x')); assert m; open(D+'/B2_nocheck.bin','wb').write(m)
+# the compiler without the final check (both places of o41 that refuse)
+s=open(f'{V}/self_S_input.txt').read(); a='if q == 1 then y else bnew'; b='if r == 0 then bnew else'; assert s.count(a)==s.count(b)==1
+m=cc(RV,D+'/B2.bin',s.replace(a,'if q == 1 then y else x').replace(b,'if r == 0 then x else')); assert m; open(D+'/B2_nocheck.bin','wb').write(m)
 bad=fixed(TG); assert not bad,('fixed programs',bad); X=sum(n[:2]=='X_' for n in P)
 print(f'fixed: {len(P)-X} accepted = Lean, {X} aliasing programs refused, on',*TG)
 L=[gen(random.Random(SEED*100000+i)) for i in range(N)]; G=rules(L); res=rnd(TG,L,G,D+'/B2_nocheck.bin'); C=collections.Counter(k for k,_ in res)

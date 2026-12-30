@@ -11,3 +11,10 @@ kernels (23) | 234763382
 types.lean | 40345804
 sums.lean | 42430343
 self_S, per 1000 bytes | 9258400
+
+## lists are freed (merge of keep_round1_memory 3012d219): the ownership stage writes and checks the frees; one text (22e13773's own source) takes +10.3 % instructions and about +13 % time on x86-64 against green 22e13773, compiled kernels +0.4 % instructions
+rv2arm.lean | 99686706
+kernels (23) | 232430981
+types.lean | 39152144
+sums.lean | 40936783
+self_S, per 1000 bytes | 9743405
