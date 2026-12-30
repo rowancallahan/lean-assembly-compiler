@@ -128,12 +128,12 @@ theorem carried (hD : Full E.disk) (s : Sent n op) (nr6 : op.code ≠ 6) (P : Fo
   refine rounds_ok (R := fun _ => False) (fun _ h => h) (fun _ h => h) (fun _ _ _ h => h.elim) (x := begin' n op) k (fun j os e h => .inl (part_strikes P hD s nr6 h)) H h12 (by omega) (by omega) ?_
   rw [show 2185232640 + op.names.length - 2185232384 = 256 + op.names.length by omega]; exact sl
 /-- **For `read` it asks for no write and no flush**, and either it ends with a reason, or it goes on at 48 with the content of the file that the tree has at this name -/
-theorem reads {p : Path} (hD : Full E.disk) (s : Sent n (.read p)) (P : Follows E.prog Change.m) {c : Cpu} (G : Given E n (.read p) c.mem) (g : Good []) (q : ∀ w, Ended E w → w.cpu.reg 8 ≠ 0 → w.log = [] → Q w)
+theorem reads {p : Path} (hD : Full E.disk) (s : Sent n (.read p)) (P : Follows E.prog Change.m) {c : Cpu} (G : Given E n (.read p) c.mem) (g : Good []) (q : ∀ w, Ended E w → w.cpu.reg 8 ≠ 0 → w.log = [] → ((w.cpu.reg 8).toNat ≤ 6 → w.failed = false) → Q w)
     (go : ∀ k x c', tree E.disk p = some (.file x) → Again E x 6 c' → Leads E Good Q ⟨behind 48, c', [], false, k⟩) (k : Nat) : Leads E Good Q ⟨behind Rounds.begin, c, [], false, k⟩ := by
   have nl := names_low s
   have none' : ∀ {L}, Fine (fun _ => False) L → L = [] := fun h => h.elim id fun ⟨_, h, _⟩ => h.elim
   refine begin_ok G s fun c' H h12 sl => ?_
-  refine rounds_ok (T := fun _ => False) (R := fun x => tree E.disk p = some (.file x)) (fun L h => none' h ▸ g) (fun w ⟨e, z, _, f⟩ => q w e (fun r => z r) (none' f)) go (x := begin' n (.read p)) k
+  refine rounds_ok (T := fun _ => False) (R := fun x => tree E.disk p = some (.file x)) (fun L h => none' h ▸ g) (fun w ⟨e, z, y, f⟩ => q w e (fun r => (z r).1) (none' f) fun s => (y (fun r => (z r).1) s).2) go (x := begin' n (.read p)) k
     (fun j os e h => .inr (by obtain ⟨x, a, b, _, d⟩ := part_reads P hD s h; exact ⟨a, x, b, d⟩)) H h12 (by omega) (by omega) ?_
   rw [show 2185232640 + (Op.read p).names.length - 2185232384 = 256 + (Op.read p).names.length by omega]; exact sl
 /-! ## The assumptions can be met -/

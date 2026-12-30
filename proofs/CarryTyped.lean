@@ -300,11 +300,11 @@ theorem Leads.after {Good' : List Order → Prop} {Q' : World → Prop} {pre : L
 def Meant (E : Env) (n : Nat) (cmd : Cmd) (words : List _root_.Text) (os : List Order) : Prop := ∃ old op, Copied (tree E.disk) cmd words old ∧ wanted old cmd words = .ok op ∧ change n E.disk op = .ok os
 /-- what may have been asked for until now: nothing; or a flush and then a beginning of these orders -/
 def Early (T : List Order → Prop) (l : List Order) : Prop := l = [] ∨ ∃ l', l = .flush :: l' ∧ Fine T l'
-/-- the end, with what is known then: 0, all orders are done; 1 to 6, nothing was written, and `cp` may not have come to the flush, if it was the first file; unclear words, nothing was asked for, and the number says why, or that they are too long (8). For `cp` it may also be a reason of the first file -/
+/-- the end, with what is known then: 0, all orders are done, and the system has said yes to each; 1 to 6, nothing was written, and `cp` may not have come to the flush, if it was the first file; unclear words, nothing was asked for, and the number says why, or that they are too long (8). For `cp` it may also be a reason of the first file -/
 structure Told (E : Env) (n : Nat) (cmd : Cmd) (words : List _root_.Text) (w : World) : Prop where
   ended : Ended E w
-  done : w.cpu.reg 8 = 0 → ∃ os, w.log = .flush :: os ∧ Meant E n cmd words os
-  none : w.cpu.reg 8 ≠ 0 → (w.cpu.reg 8).toNat ≤ 6 → w.log = [.flush] ∨ (cmd = .cp ∧ w.log = [])
+  done : w.cpu.reg 8 = 0 → (∃ os, w.log = .flush :: os ∧ Meant E n cmd words os) ∧ (w.failed = false)
+  none : w.cpu.reg 8 ≠ 0 → (w.cpu.reg 8).toNat ≤ 6 → (w.log = [.flush] ∨ (cmd = .cp ∧ w.log = [])) ∧ (w.failed = false)
   why : ∀ u, wanted [] cmd words = .error u → w.log = [] ∧ (cmd ≠ .cp → w.cpu.reg 8 = UInt64.ofNat u.code ∨ w.cpu.reg 8 = 8)
 /-- whether the words are clear does not depend on the content -/
 theorem wanted_any (old old' : List UInt8) {u : Unclear} (h : wanted old cmd words = .error u) : wanted old' cmd words = .error u := by
@@ -340,7 +340,7 @@ theorem typed (hD : Full E.disk) (P : Follows E.prog Change.m) (range : n < 2 ^ 
       · rw [hu] at h; cases h; exact .inl r
     · have g : ∀ l, Fine (fun os => change n E.disk op = .ok os) l → Fine (Meant E n cmd words) l := fun l h => h.imp id fun ⟨os, a, b⟩ => ⟨os, ⟨old, op, C, hw, a⟩, b⟩
       have c6 := wanted_code hw
-      refine (carried hD s (by omega) P G k).after (pre := [.flush]) (Q' := _) (fun l => rfl) (fun l h => .inr ⟨l, rfl, g l h⟩) fun w ⟨e, a, b, _⟩ => ⟨e, fun z => ⟨_, rfl, old, op, C, hw, a z⟩, fun z y => .inl (by rw [b z y]; rfl), fun u hu => by have := wanted_any [] old hu; rw [hw] at this; cases this⟩
+      refine (carried hD s (by omega) P G k).after (pre := [.flush]) (Q' := _) (fun l => rfl) (fun l h => .inr ⟨l, rfl, g l h⟩) fun w ⟨e, a, b, _⟩ => ⟨e, fun z => ⟨⟨_, rfl, old, op, C, hw, (a z).1⟩, (a z).2⟩, fun z y => ⟨.inl (by rw [(b z y).1]; rfl), (b z y).2⟩, fun u hu => by have := wanted_any [] old hu; rw [hw] at this; cases this⟩
 /-- there is such a beginning, for each line of less than 1 MiB -/
 theorem typed_some (E : Env) (old : List UInt8) (byte : UInt8) (words : List _root_.Text) (few : E.count < 2 ^ 63) (room : old.length ≤ 2097152) (small : (lineIn byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (ft : E.said.length + 1 < 2 ^ 20) : ∃ c, Typed E E.count old byte words c := by
   let m0 : Mem := write (write (write (fun _ => 0) 2164260864 E.said) 2188378112 old) 2185232384 (lineIn byte words)

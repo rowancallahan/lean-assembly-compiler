@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Placed86
+import Ended86
 import Example86
 /-! # The conclusions can be false
 A theorem says nothing if its conclusion holds whatever happens; `joined`, `machine_files` and `enter_machine` were such ones once. Here is a disk in a third state, neither the old tree nor the new one, and for it the conclusion of each of them is false, also on a machine that meets all other assumptions. -/
@@ -54,6 +54,20 @@ theorem joined_fails (some_state : X86KState) {comp : Proven.Top.Alloc.CompiledA
       (Begins fetch E.stop K b) ∧ (Line (Nine' fetch E.stop) 0 b b []) ∧ (Sys.Cut (Nine' fetch E.stop) 0 (Sys.m b.next) b []) ∧ (¬ Kept (b.disk 0) wiped0 part0 .save words0) := by
   obtain ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7, h8, _⟩ := Example.machine_some (cmd := .save) (words := words0) some_state disks0 full0 part0 (by decide) (by decide) (by decide) (by decide) (by decide) made short
   exact ⟨X, L, Kr, fetch, E, K, b, h1, h2, h3, h4, h5, h6, h7, h8, by rw [h0]; exact third⟩
+/-- the tree before has no file `A.TXT` -/
+theorem no_file0 : tree (Carry.view disk0 part0) [txt "A       TXT"] = none := by decide +kernel
+/-- **`joined_ends` can fail**: a program that says 0 and has written nothing is not allowed. (`joined` allows it: the old tree is there.) -/
+theorem ends_fails : ¬ Finished disk0 disk0 part0 .save words0 0 := by
+  intro h; obtain ⟨old, op, _, w, _, e⟩ := h.done rfl
+  have w0 : wanted old .save words0 = .ok (.write [txt "A       TXT"] (txt "x\n")) := rfl
+  rw [w0] at w; injection w with w; subst w
+  have := congrFun e [txt "A       TXT"]; rw [no_file0] at this
+  have a : Op.after (tree (Carry.view disk0 part0)) (.write [txt "A       TXT"] (txt "x\n")) [txt "A       TXT"] = some (.file (txt "x\n")) := by
+    show Files.put _ _ _ _ = _; unfold Files.put; exact if_pos rfl
+  rw [a] at this; cases this
+/-- nor one that says it was refused, 1 to 6, and has changed something on the partition -/
+theorem refused_fails : ¬ Finished disk0 wiped0 part0 .save words0 3 := by
+  intro h; have e := congrArg tree (h.none (by decide) (by decide)); have := congrFun e []; rw [root0, root_gone] at this; cases this
 section
 variable [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {stop : UInt64}
 /-- **`machine_files` can fail**: if the disk had been told `bad0`, its conclusion is false, for each number of records and at each place of the machine code: `Cuts` has no way around it -/

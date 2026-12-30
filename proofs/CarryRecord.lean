@@ -8,7 +8,7 @@ variable {E : Env} {data : List UInt8} {op : Nat} {T : List Order → Prop}
 /-- the orders until now are the beginning of right ones (`T`) -/
 def Fine (T : List Order → Prop) (L : List Order) : Prop := L = [] ∨ ∃ os, T os ∧ L <+: os
 /-- **the end**: 0 means that all is done; 1 to 6, that nothing was written; else the orders are the beginning of right ones -/
-def Last (E : Env) (T : List Order → Prop) (w : World) : Prop := Ended E w ∧ (w.cpu.reg 8 = 0 → T w.log) ∧ (w.cpu.reg 8 ≠ 0 → (w.cpu.reg 8).toNat ≤ 6 → w.log = []) ∧ Fine T w.log
+def Last (E : Env) (T : List Order → Prop) (w : World) : Prop := Ended E w ∧ (w.cpu.reg 8 = 0 → (T w.log) ∧ (w.failed = false)) ∧ (w.cpu.reg 8 ≠ 0 → (w.cpu.reg 8).toNat ≤ 6 → (w.log = []) ∧ (w.failed = false)) ∧ Fine T w.log
 theorem Last.big {w : World} {L} (e : Ended E w) (r : w.cpu.reg 8 = 7 ∨ w.cpu.reg 8 = 8 ∨ w.cpu.reg 8 = 9) (l : w.log = L) (g : Fine T L) : Last E T w := by
   refine ⟨e, fun z => ?_, fun _ z => ?_, l ▸ g⟩ <;> rcases r with r | r | r <;> rw [r] at z <;> exact absurd z (by decide)
 /-- registers and memory at `record`: the records `b` lie at `p`, the next answer goes to `q` -/
