@@ -1,5 +1,5 @@
 # `awk`: the plan, and how far it is
-**Steps 1 and 2 are done:** a specification that runs, compared with three real awks; and a program for everything but patterns, arrays and `printf`, proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that it cannot.
+**Steps 1 to 3 are done:** a specification that runs, compared with three real awks; and a program for everything but arrays (with `split`) and `printf`, proved to do what the specification says (`awk_correct` in [proofs/awk.lean](proofs/awk.lean)) or to stop and say that it cannot.
 
 ## Map of the specification
 **Read these 110 lines first; they carry the meaning:** `eval` (60 lines: what each expression gives) and `exec` (45 lines: what each statement does), both in [proofs/AwkSpec.lean](proofs/AwkSpec.lean).
@@ -93,7 +93,15 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
    Compared with the real awks: the program about 15,000 times, more than half of them really (the others stop with "not there yet"), the specification about 7500 times since step 1; 19 mistakes planted in the program, all found.
    Two differences were found after the proof: the kind of `$0` (put right in the specification, then in program and proof) and a text as the new `NF` (left).
    Open: a theorem that says when the program does *not* stop with "not there yet" or "no room".
-3. Patterns, `sub`, `gsub`, `split`, `match`.
-4. Arrays, `for (k in a)`, `printf`.
+3. **Done.** Patterns: `/x/`, `~`, `!~`, `match`, `sub`, `gsub`, and FS as a pattern. The matcher is the one of `grep` and `sed` (`lib/Pat`, `lib/First`), proved there. New:
+
+   | | program | proof |
+   |---|---|---|
+   | awk's writing of a pattern into that of `grep -E`; the patterns that have been read are kept, so that a loop reads each one once | `lib/AwkPat`, `lib/ReadIn` | `EreText`, `Cache`, `ReadIn` |
+   | FS as a pattern | `lib/AwkRun` | `MemPat`, `MemSplit` |
+   | `~`, `match`, `sub`, `gsub` | `lib/AwkFind` | `MemSub` |
+
+   `split` writes an array, so it goes with step 4. A pattern that takes more than 65,536 numbers is refused (specification too); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
+4. Arrays, `split`, `for (k in a)`, `delete`, `in`, `printf`, `sprintf`.
 
 It will be the largest tool so far: I expect about 1000 lines of program and three to four times as much proof (`sed`: 250 lines of spec).

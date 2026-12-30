@@ -109,3 +109,14 @@ awk | proofs/AwkSpec.lean | List.replicate (n - fs.length) (.field []) | List.re
 awk | proofs/AwkSpec.lean | setLine (.field w) | setLine (.str w)
 awk | proofs/AwkSpec.lean | fields := l.map .field } | fields := l.map .str }
 awk | proofs/AwkSpec.lean | then s.open' else k :: s.open' | then s.open' else s.open'
+awk | lib/AwkFind.lean | if u == 1 && x == a && y == a then | if x == a && y == a then
+awk | lib/AwkFind.lean | (if k == 0 then 0 - 1 else y - x) | (if k == 0 then 0 else y - x)
+awk | lib/AwkFind.lean | if k % 2 == 1 then newAt | if k % 2 == 2 then newAt
+awk | lib/AwkFind.lean | (if k == 0 then no else 1 - no) | (if k == 0 then 0 else 1 - no)
+awk | lib/AwkPat.lean | else if b == 94 then 2 else if b == 45 then 4 else 0 | else if b == 45 then 4 else 0
+awk | lib/AwkPat.lean | if l == e - i && sameAt | if sameAt
+awk | lib/AwkPat.lean | if c != 92 then slashEnd n h (i + 1) e else | if c != 93 then slashEnd n h (i + 1) e else
+awk | lib/AwkRun.lean | splitP n z i y y e (t + 3) | splitP n z i y (y + 1) e (t + 3)
+awk | lib/AwkRun.lean | if 1 < b - a then | if 2 < b - a then
+awk | proofs/AwkSpec.lean | none => (0, -1) | none => (0, 0)
+awk | proofs/AwkSpec.lean | return truth ((firstMatch p w 0).isSome != no) | return truth (firstMatch p w 0).isSome
