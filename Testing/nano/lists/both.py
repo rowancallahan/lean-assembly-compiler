@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """both.py: programs through nano (its rules: CHECK = numrule/check.lean as a program; or a binary) and through Lean.  UNPROVEN test glue.
-nano(CHECK, W, texts), lean(W, texts): per text None (refused) or the outputs on INP, as text.  both.py CHECK W cases.txt [-v]: the hand-made cases."""
+nano(CHECK, W, texts), lean(W, texts): per text None (refused, by ownership too) or the outputs on INP, as text.  both.py CHECK W cases.txt [-v]: the hand-made cases."""
 import os, re, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(H + "/../../..")
 INP = [[], [7], [200, 100, 1], [0, 255, 10, 10, 65, 3, 128]]
@@ -9,7 +9,7 @@ def nano(chk, W, T):
     os.makedirs(W, exist_ok=True)
     for i, t in enumerate(T): open(f"{W}/{i}.lean", "w").write(t)
     open(W + "/list", "w").write("".join(f"{W}/{i}.lean\n" for i in range(len(T)))); open(W + "/inp", "w").write("".join(" ".join(map(str, a)) + "\n" for a in INP))
-    o = subprocess.run([chk, W + "/list", W + "/inp"], capture_output=True, text=True, check=True).stdout.splitlines(); assert len(o) == len(T), (len(o), len(T))
+    o = subprocess.run([chk, W + "/list", W + "/inp", "own"], capture_output=True, text=True, check=True).stdout.splitlines(); assert len(o) == len(T), (len(o), len(T))
     return [(l.split(" = ")[1] if " ok" in l.split(" = ")[0] else None, l.split(" ", 1)[1][:60]) for l in o]
 def lean1(W, k, T):
     s = P; line = s.count("\n"); start = []

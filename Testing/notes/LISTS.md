@@ -115,7 +115,7 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 * The compiler compiles itself to a fixed point: 851,852 bytes on RISC-V, together with the constant texts and the growing lists.
 * The compiler run on ARM gives the same bytes for its own source as on RISC-V.
 * 9 planted mistakes in the rules, each found by the 111 cases and 600 random programs. All this is a gate step now: `Testing/nano/lists/run.sh`, part 5.
-* The rule test (`check`) stops before ownership: `[(f (y ++ [2]) (y ++ [3])).toUInt8] ++ y` passes there, and the compiler refuses it, since the first `y ++ ..` gives `y` away.
+* The rule test (`check .. own`) runs ownership too: rules and compiler give the same verdict on 1,767 programs (13 refused by ownership).
 * Each form with each older feature (enums, structures, `Bool`, `Option`, pairs, texts, characters, sections, loops, `Buf`, ..; `building/pairs.py`): 364 programs, all accepted, 0 wrong; 1,820 variants in a namespace, in a section or with comments give the same code.
 * ARM and x86-64 as targets (`building/targets.py`): 522 programs, 4 inputs each, the same output and the same end as on RISC-V.
 * Rules and code agree on all 125,758 programs once ownership is counted: 1,634 programs that the rules accept are refused by ownership, none the other way round.
