@@ -63,8 +63,8 @@ def raw(s): a, _, b = s.partition("."); return a.encode().ljust(8) + b.encode().
 ODD = lambda a: not re.fullmatch(rb"[!-~]{1,8} *", a[:8]) or not re.fullmatch(rb"[!-~]* *", a[8:]) or re.search(rb"[a-z.\\]", a)      # it cannot be typed
 def typed(p): return "/".join("=" + a.hex() for a in p) if any(ODD(a) or b"/" in a for a in p) else "/".join((a[:8].rstrip() + (b"." + a[8:].rstrip() if a[8:].rstrip() else b"")).decode() for a in p)
 class Make:      # an ordinary disk with a random tree, clusters in any order
-    def __init__(m, R):
-        m.R = R; m.per = R.choice([1, 1, 1, 2, 8]); m.d = base(m.per, R.choice([256, 1024]), R.choice([2, 2, 2, 1])); m.f = Fat(m.d); m.pool = list(range(3, m.f.top)); R.shuffle(m.pool); m.pool = m.pool if R.random() < .7 else sorted(m.pool, reverse=True); m.rest = R.choice([0, 1, 2, 3, 5]) if R.random() < .3 else 40
+    def __init__(m, R, wild=False):
+        m.R = R; m.wild = wild; m.per = R.choice([1, 1, 1, 2, 8]); m.d = base(m.per, R.choice([256, 1024]), R.choice([2, 2, 2, 1])); m.f = Fat(m.d); m.pool = list(range(3, m.f.top)); R.shuffle(m.pool); m.pool = m.pool if R.random() < .7 else sorted(m.pool, reverse=True); m.rest = R.choice([0, 1, 2, 3, 5]) if R.random() < .3 else 40
         for c in m.pool: m.d[m.f.at(c):m.f.at(c) + m.per * 512] = R.randbytes(m.per * 512)      # free is not empty
         m.fill(m.f.root, None, 0)
         if m.rest < 40:      # nearly full
@@ -94,8 +94,8 @@ class Make:      # an ordinary disk with a random tree, clusters in any order
             names.add(a)
             if R.random() < .2: es.append(b"\xe5" + m.entry(a, 32, 0, 0)[1:]); continue
             if R.random() < .3:
-                k = R.randrange(1, 4)
-                for i in range(k, 0, -1): es.append(bytes([i | 64 * (i == k)]) + b"x\0y\0z\0a\0b\0" + bytes([15, 0, checksum(a)]) + b"c\0d\0e\0f\0g\0h\0" + b"\0\0" + b"i\0j\0")
+                k = R.choice([1, 2, 3, R.randrange(1, 21), 20, R.randrange(20, 45) if m.wild else 20])
+                for i in range(k, 0, -1): es.append(bytes([i | 64 * (i == k)]) + b"x\0y\0z\0a\0b\0" + bytes([15, 0, checksum(a)]) + (b"c\0d\0e\0\0\0" + b"\xff" * 4 + b"\0\0" + b"\xff" * 4 if i == k else b"c\0d\0e\0f\0g\0h\0" + b"\0\0" + b"i\0j\0"))
             if R.random() < .2 and deep < 3: s = m.take(1)[0]; es.append(m.entry(a, 16, s, 0)); m.link([s]); m.fill(s, 0 if up is None else c, deep + 1); continue
             size = R.choice([0, 1, 511, 512, 513, R.randrange(4000), R.randrange(9000)]); k = -(-size // (m.per * 512)); cs = m.take(k) if k else []
             for x in cs: m.d[m.f.at(x):m.f.at(x) + m.per * 512] = R.randbytes(m.per * 512)
@@ -185,7 +185,7 @@ def front(f, p):      # the pieces of the long name in front of an entry
     while i > 0 and len(l) < 20 and f.d[q[i - 1]] != 0xE5 and f.d[q[i - 1] + 11] & 63 == 15 and f.d[q[i - 1] + 13] == checksum(p[-1]): i -= 1; l.append(q[i])
     return l
 def session(server, other, seed, T, say):
-    R = random.Random(seed); hostile = seed % 3 != 0; img, dat, out = T + "/i", T + "/d", T + "/o"; d = Make(R).d; f = Fat(d); assert not f.why, f.why; clean = whole = True; open(img, "wb").write(d); fsck(img, 1)
+    R = random.Random(seed); hostile = seed % 3 != 0; img, dat, out = T + "/i", T + "/d", T + "/o"; d = Make(R, hostile).d; f = Fat(d); assert not f.why, f.why; clean = whole = True; open(img, "wb").write(d); hostile or fsck(img, 1)
     if hostile and R.random() < .03: d = base(1, 256, 3); clean = False; say["three tables"] += 1
     def ask(*a): server.stdin.write(" ".join(a) + "\n"); server.stdin.flush(); r = server.stdout.readline().strip(); assert r, "the server stopped"; return r
     for turn in range(R.choice([1, 2, 3])):
@@ -227,7 +227,7 @@ def session(server, other, seed, T, say):
                 if a in gone or a == own and op in ("delete", "rmdir"): assert x[a] == 0xE5 and x[a + 1:a + 32] == cells[a][1:], "a deleted entry"; continue
                 if op == "rename" and a == own: assert x[a:a + 11] == q[-1] and x[a + 11:a + 32] == cells[a][11:], "a renamed entry"; continue
                 if op in ("write", "append", "mkdir") and a == e: assert a != own or x[a:a + 20] + x[a + 22:a + 26] == cells[a][:20] + cells[a][22:26]; continue
-                i, places = next((l.index(a), l) for _, l in f.dirs.values() if a in l); end = next(j for j, b in enumerate(places) if not cells[b][0]); assert i == end + 1 and x[a] == 0 and x[a + 1:a + 32] == cells[a][1:], "another entry was changed"
+                i, places = next((l.index(a), l) for _, l in f.dirs.values() if a in l); end = next((j for j, b in enumerate(places) if not cells[b][0]), len(places)); assert i == end + 1 and x[a] == 0 and x[a + 1:a + 32] == cells[a][1:], "another entry was changed"
             if last: assert all(x[a] == 0xE5 for a in gone), "a long name is left"
             if clean and (last or R.random() < .15): open(img, "wb").write(x); fsck(img, 2 if last and whole else 0); say["fsck"] += 1
             if last or R.random() < .1:

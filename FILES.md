@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Changing files: the plan
-**So far: `write`, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/write.lean`). Tested against each other, nothing proved.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
+**So far: all six operations, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/change.lean`). Tested against each other, nothing proved.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
 
 **One switch.** Every operation prepares what nobody can see yet, then writes **one sector** that switches from the old tree to the new one, then cleans up. The disk stays FAT32, and its meaning is what our proved reader says.
 
@@ -14,8 +14,8 @@
 |---|---|
 | `write`, also of a new file; `mkdir` | the entry |
 | `append` | the entry. The whole file is copied, unless the new bytes fit into its last cluster: the table and the size cannot change in one write, and between them the file would be damaged |
-| `delete`, `rmdir` | the entry is marked as deleted; the pieces of its long name go in step 3 |
-| `rename` in the same directory, to a free name | the entry gets the other name |
+| `delete`, `rmdir` | the entry is marked as deleted; the pieces of its long name go with it if they are in the same sector, else in step 3. A stop between leaves pieces that belong to nothing; `ls` counts them |
+| `rename` in the same directory, to a free name | the entry gets the other name; its long name goes, as with `delete` |
 | a new name in a full directory | the table: the last cluster of the directory gets a next one, which has the entry in it already |
 
 **What is behind it**
@@ -32,7 +32,7 @@
 
 **One limit for a workspace:** 65534 clusters, 256 MiB if they have 4 KiB (`wide` in `files/Change.lean`); a larger one is refused with a sentence. The reason is nano's input of 1 MiB: the table and the map of used clusters go through it in every round. An idea for later: a window of the table instead, or a nano that takes more. A file has at most 900000 bytes; this is not nano's limit any more, its content does not go through the program.
 
-**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, flush, the end and its reason. The head of `files/nano/write.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this will be a little assembly in the process itself, with `int 0x80` for each record (agreed, not written yet). It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
+**The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this will be a little assembly in the process itself, with `int 0x80` for each record (agreed, not written yet). It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
 
 **How others state it.** FSCQ (Chen and others, SOSP 2015): a condition for every crash state, and a disk that may keep unsynced writes. Its successor DFSCQ (SOSP 2017): crash states as trees. Yggdrasil (Sigurbjarnarson and others, OSDI 2016): every state after a crash must be one that the specification allows. `safe` is of this last kind. They keep a log; we have none, because other computers would not replay it: the price is point 3. The order "never point to what is not yet written" is known as soft updates (Ganger and Patt). From the papers' summaries, not read in full; nothing copied.
 

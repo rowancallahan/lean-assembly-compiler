@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""faults_nano.py CHECKED OUT NANO: mistakes planted in files/nano/write.lean, one at a time; crash.py must notice (with a number: with this kind of damage, `harm` there) that its orders are not those of files/Change.lean any more. After files_host.sh and files/nano/build.sh. UNPROVEN test glue."""
+"""faults_nano.py CHECKED OUT NANO [WORD ..]: mistakes (only those with one of the words in their name) planted in files/nano/change.lean, one at a time; crash.py must notice (with a number: with this kind of damage, `harm` there; with a third text: only with these operations) that its orders are not those of files/Change.lean any more. After files_host.sh and files/nano/build.sh. UNPROVEN test glue."""
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-H = os.path.dirname(os.path.abspath(__file__)); C, O = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]) + "/f"; V = os.path.abspath(sys.argv[3]) + "/Testing/nano/v2self"; text = open(H + "/../files/nano/write.lean").read()
+H = os.path.dirname(os.path.abspath(__file__)); C, O = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]) + "/f"; V = os.path.abspath(sys.argv[3]) + "/Testing/nano/v2self"; text = open(H + "/../files/nano/change.lean").read()
 faults = {
+  "nothing": ("-- stdin: yes", "-- stdin: yes"),
   "a cluster of a file twice": ("&& bget b (64 + c) == 0 then file", "then file", 15),
   "a directory twice": ("bget b (64 + c) == 0 then (if", "true then (if", 15),
   "the end of a chain not looked at": ("(if c < 0x0FFFFFF8 then bad b else b)", "b", 2),
@@ -21,14 +22,28 @@ faults = {
   "high bits lost": ("then h + (m >>> 3)", "then (m >>> 3)", 6),
   "a third table": ("2 < k || l4", "3 < k || l4", 7),
   "a table of length 0": ("|| e == 0 then", "then", 10),
-  "the old size": ("(bget e 46) (g x 2) (if", "(bget e 46) (g x 22) (if"),
+  "the old size": ("(bget e 46) (g x 2 + (if", "(bget e 46) (g x 22 + (if"),
   "the old chain stays": ("t == 4 && w == 2", "t == 4 && w == 3"),
+  "a long name in two sectors before": ("if 16 < j then j - 16 else 0", "j - j", "delete rename"),
+  "a long name that begins in the middle of the sector before": ("(if j < 16 then 16 - j else 0)", "0", "delete rename"),
+  "more than 20 pieces": ("let h := if 20 < g x 49 then 20 else g x 49", "let h := g x 49", "delete"),
+  "a long name with a gap": ("bget y 48 + 1 else 0", "bget y 48 + 1 else bget y 48", "delete"),
+  "rmdir: not empty": ("else bset b 56 1)", "else b)", "rmdir"),
+  "rmdir: behind the end": ("(if rd x p == 0 then bset b 13 1 else if rd x p == 0xE5 ||", "(if rd x p == 0 || rd x p == 0xE5 ||", "rmdir", 4),
+  "rename: the name is there": ("bget b 55 == 1 ||", "false ||", "rename"),
+  "rename: the name is there twice": ("if 1 < bget b 55 then stop 2", "if 9 < bget b 55 then stop 2", "rename", 3),
+  "append: the next old cluster": ("then nx x f h else h", "then h + 1 else h", "append"),
+  "append: the last old sector": ("(if c < 512 then c else 512)", "512", "append"),
+  "append: the last cluster of the old file": ("if nx x f c < 0x0FFFFFF8 then end' n x f (nx x f c) else c", "c", "append"),
+  "mkdir: the directory above": ("(if c == g x 10 then 0 else c)", "c", "mkdir"),
+  "mkdir: its date": ("j == 16 || j == 18 || j == 24", "j == 16 || j == 18", "mkdir"),
 }
 def one(a):
-    i, (n, (x, y, *harm)) = a; p = f"{O}/fault{i}"; assert text.count(x) == 1, (n, text.count(x)); open(p + ".lean", "w").write(text.replace(x, y))
+    i, (n, (x, y, *more)) = a; harm = [k for k in more if isinstance(k, int)]; ops = [k for k in more if isinstance(k, str)]; p = f"{O}/fault{i}"; assert text.count(x) == 1, (n, text.count(x)); open(p + ".lean", "w").write(text.replace(x, y))
     for q in [O + "/nanorun", V + "/B2.bin", p + ".lean", p + ".rv", "1024"], [O + "/nanorun", O + "/jx86.bin", p + ".rv", p + ".x86", "1024"]: subprocess.run(q, capture_output=True); assert os.path.getsize(q[3]), ("nano refuses", n)
-    r = subprocess.run([H + "/crash.py", C + "/files_run", "1500", "1"], capture_output=True, text=True, env=os.environ | {"JOBS": "1", "ONLY": "1", "NANO": f"{O}/host {p}.x86"} | ({"HARM": str(harm[0])} if harm else {})); w = [l for l in r.stdout.splitlines() if l.startswith("FAIL")] or r.stderr.splitlines()[-1:]; return n, r.returncode, w[0][:110] if w else ""
-rs = []
+    r = subprocess.run([H + "/crash.py", C + "/files_run", "1500", "1"], capture_output=True, text=True, env=os.environ | {"JOBS": "1", "ONLY": "1", "NANO": f"{O}/host {p}.x86"} | ({"HARM": str(harm[0])} if harm else {}) | ({"OPS": ops[0]} if ops else {})); w = [l for l in r.stdout.splitlines() if l.startswith("FAIL")] or r.stderr.splitlines()[-1:]; return n, r.returncode, w[0][:110] if w else ""
+faults = {n: f for n, f in faults.items() if not sys.argv[4:] or n == "nothing" or any(w in n for w in sys.argv[4:])}
+rs = []; assert all(text.count(f[0]) == 1 for f in faults.values()), [(n, text.count(f[0])) for n, f in faults.items() if text.count(f[0]) != 1]
 with ThreadPoolExecutor(4) as x:
-    for n, c, w in x.map(one, enumerate(faults.items())): rs.append(c); print("noticed " if c else "MISSED  ", n, "|", w, flush=True)
-assert all(rs); print(len(rs), "planted mistakes noticed")
+    for n, c, w in x.map(one, enumerate(faults.items())): rs.append(bool(c) != (n == "nothing")); print("noticed " if c else "passes  " if n == "nothing" else "MISSED  ", n, "|", w, flush=True)
+assert all(rs); print(len(rs) - 1, "planted mistakes noticed")
