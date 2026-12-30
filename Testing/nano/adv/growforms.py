@@ -2,11 +2,17 @@
 """growforms.py [PART [N [SEED]]] : programs whose lists grow (Testing/notes/GROWING_LISTS.md: room for 4, then twice as much each time).  The values come from a model in Python that does the same steps; small programs go to Lean as well, so the model is tested, too.
 size    lists of n numbers, n around every power of two up to 2^SMAX (17; environment), every kind of growth: a loop, two lists in turn, one number behind each read, put back at the start, in a structure, through a def that is called, in a pair, out of an `if`, from the input
 alive   2 to 60 lists alive at once, of random sizes, that grow, are read, changed, dropped in random order
-end     the programs of the two parts with less and less work memory: the same values or a stop with status -1; from the smallest memory that suffices, every larger one suffices
+end     the programs of the two parts with 60 amounts of work memory, to the byte, around the least that suffices, and from nothing up: below it always status -1 and nothing put out, from it on always the right value
+huge    lists and outputs beyond 2^21 numbers, up to 2^24, that grow, live beside small ones, are given back and taken again; SMAX=24
+reuse   rounds that fill, drop and fill lists of all sizes in random order: the second hundred rounds must fit into what the first hundred gave back
+leak    the programs of frees.py, listforms.py (rounds) and buildforms.py (rounds), once with 300 and once with 900 rounds: the heap must not grow with the rounds (a lost list costs 48 bytes and no longer fills the memory)
+The work block is full of rubbish at the start.
 Fails: another value, a status other than 0, 1 and -1 (so -2 never; TWO=1, for compilers with a fixed room of 16 MB per list: -2, and -1 with 1 GB, are allowed), a program that nano refuses.  After prep.sh."""
-import os, random, re, subprocess, sys
+import os, random, re, subprocess, sys, hashlib
 from multiprocessing import Pool
 from judge import H, W, batch, comp
+if os.environ.get("COMP"):   # another compiler: a native program, source on stdin, RISC-V code on stdout (one without frees must make `leak` and `reuse` fail)
+    def comp(t): r = subprocess.run([os.environ["COMP"]], input=t.encode(), capture_output=True); assert r.returncode in (0, 1), r; return r.stdout
 M64 = 2 ** 64; SMAX = int(os.environ.get("SMAX", 17)); IN = [[], [3], [200, 7, 255, 0, 9]]; LEAN = 1500
 HEAD = """structure S where
   n : UInt64
@@ -130,34 +136,102 @@ def alive(n, seed):
             if sum(g.L.values()) > 3 * 10 ** 6 or len(g.T) + g.k + len(g.L) > 170: break   # a def has 250 places
         Z = list(g.L); r.shuffle(Z); [g.check(z) for z in Z[:len(Z) if r.random() < .7 else len(Z) // 2]]; P.append((g, sum(g.L.values())))
     return P
-def run(c, MB):
-    f = f"{W}/g{os.getpid()}"; open(f + "c", "wb").write(c); o = []
-    for i in IN:
-        open(f + "i", "wb").write(bytes(i)); open(f + "o", "wb").close(); e = subprocess.run([H + "/nanorun", f + "c", f + "i", f + "o", str(MB)], capture_output=True, text=True, timeout=600); a = re.search(r"a0 = (-?\d+)", e.stderr)
-        o.append(list(open(f + "o", "rb").read()) if a and a[1] == "0" else f"status {a[1]}" if a else "crash " + e.stderr[-200:])
-    return o
-PROG = []
+def build():
+    """nanomem: nanorun.c with the work memory in bytes, rubbish in it, and the heap's highest address in its report"""
+    t = open(H + "/../v2self/run/nanorun.c").read()
+    for a, b in (("(argc == 5 ? strtoull(argv[4], 0, 10) : 512) << 20;", "strtoull(argv[4], 0, 10);"), ('assert(mem && "out of host memory");', 'assert(mem && "out of host memory"); memset(mem + work_off, 0xA5, work_len); WOFF = work_off;'), ("uint64_t x[32] = {0};", "static uint64_t x[32]; SP = &x[2];"),
+                 ("    memcpy(mem + o, &v, n);\n}", "    if (o >= WOFF && a + 65536 < *SP && o + n - WOFF > HEAP) HEAP = o + n - WOFF;\n    memcpy(mem + o, &v, n);\n}"), ("static inline void st(", "static uint64_t *SP, WOFF, HEAP;\nstatic inline void st("), ('fprintf(stderr, "nanorun: a0', 'fprintf(stderr, "heap=%llu changed=%d ", (unsigned long long)HEAP, status < 0 && CHANGED(out_off)); fprintf(stderr, "nanorun: a0'), ("int main(", "static int CHANGED(uint64_t o) { for (uint64_t i = o; i < WOFF; i++) if (mem[i]) return 1; return 0; }\nint main(")):
+        assert t.count(a) == 1 or a == "static inline void st(", a; t = t.replace(a, b, 1)
+    open(W + "/nanomem.c", "w").write(t); subprocess.run(["cc", "-O2", "-I" + H + "/../v2self/run", W + "/nanomem.c", "-o", W + "/nanomem"], check=True)
+def once(c, i, B):
+    """(values or status, heap)"""
+    f = f"{W}/g{os.getpid()}"; open(f + "c", "wb").write(c); open(f + "i", "wb").write(bytes(i)); open(f + "o", "wb").close()
+    e = subprocess.run([W + "/nanomem", f + "c", f + "i", f + "o", str(B)], capture_output=True, text=True, timeout=1200); a = re.search(r"heap=(\d+) changed=(\d) nanorun: a0 = (-?\d+)", e.stderr)
+    if not a: return "crash " + e.stderr[-300:], 0
+    if a[3] != "0": return f"status {a[3]}" + (" with output" if a[2] == "1" or os.path.getsize(f + "o") else ""), int(a[1])
+    b = open(f + "o", "rb").read(); return list(b) if len(b) < 100 else [len(b), hashlib.sha256(b).hexdigest()], int(a[1])
+def run(c, B): return [once(c, i, B)[0] for i in IN]
+PROG = []; PART = ""; GIB = int(os.environ.get("BYTES", 2 ** 30))
 def one(j):
     g, _ = PROG[j]; t = g.text(); c = comp(t); w = g.want()
     if not c: return j, "refused", None
-    if not END: return j, None if (o := run(c, 1024)) == w else ("memory" if "status -1" in o else o), None
-    ok = None; o = []
-    for MB in (1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1):   # downwards: once it stops, it must go on stopping
-        v = run(c, MB)
-        if any(x != y and x != "status -1" for x, y in zip(v, w)): return j, [MB, v], None
-        s = v == w; o.append(s)
-        if s and False in o: return j, f"runs with {MB} MB, not with more", None
-        ok = MB if s else ok
-    return j, None, ok
+    if PART != "end": return j, None if (o := run(c, GIB)) == w else ("memory" if "status -1" in o else o), None
+    i = IN[2]; w = w[2]; v, heap = once(c, i, 2 ** 26)
+    if v != w: return j, v, None
+    lo, hi = 0, 2 ** 26   # the least that suffices
+    while hi - lo > 1:
+        B = (lo + hi) // 2; v = once(c, i, max(B, 16))[0]
+        if v == w: hi = B
+        elif v == "status -1": lo = B
+        else: return j, [B, v], None
+    r = random.Random(j)
+    for B in [*range(16, 80, 8), *[r.randrange(16, hi + 1) for _ in range(25)], *range(max(16, hi - 12), hi + 13), *[r.randrange(hi, 2 * hi + 9) for _ in range(12)]]:
+        v = once(c, i, B)[0]
+        if v != (w if B >= hi else "status -1"): return j, [B, hi, v], None
+    return j, None, hi
+class Text:
+    """a program with values that are known without the model"""
+    def __init__(s, t, w): s.t, s.w, s.L = t, w, {0: 0}
+    def text(s): return s.t
+    def want(s): return s.w
+def huge(n, seed):
+    P = []; D = head("Bytes") + "def fb : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, v => fb n (bpush b v) (v * 5 + 3)\ndef sb : Nat → Buf → UInt64 → UInt64 → UInt64\n  | 0, _, _, r => r\n  | n + 1, b, i, r => sb n b (i + 1) (r * 31 + bget b i)\ndef drop1 (n : Nat) (a : UInt64) : UInt64 := let b := fb n bnew a; sb n b 0 (bsize b)\n"; IL = "def m (i : List UInt8) : List UInt8 :=\n  "
+    def nums(k, v): 
+        for _ in range(k): yield v; v = (v * 5 + 3) % M64
+    def ck(k, v):
+        r = k
+        for x in nums(k, v): r = (r * 31 + x) % M64
+        return r
+    for k in [2 ** 21 - 1, 2 ** 21, 2 ** 21 + 1, 2 ** 22, 2 ** 22 + 1, 3 * 2 ** 21, 2 ** 23 + 5][:n or 7]:
+        b = bytes(x & 255 for x in nums(k, 1)); P.append((Text(D + IL + f"fill {k} [] 1 3\n", [[k, hashlib.sha256(b).hexdigest()]] * 3), k))   # the output is an eighth of the work block at most, and 32 MiB
+        r = ck(k, 7); o = [r & 255, r >> 8 & 255, r >> 40 & 255]; P.append((Text(D + IL + f"let b := fb {k} bnew 7; let r := sb {k} b 0 (bsize b); put (put (put [] r) (r >>> 8)) (r >>> 40)\n", [o] * 3), k))
+        q = (drop := ck(k, 1)) and (ck(k, 1) * 3 + ck(k // 2, 2) * 5 + ck(k, 4) + ck(9, 6)) % M64; o = [q & 255, q >> 8 & 255, q >> 40 & 255]
+        P.append((Text(D + IL + f"let s := fb 9 bnew 6; let r := drop1 {k} 1 * 3; let r := r + drop1 {k // 2} 2 * 5; let r := r + drop1 {k} 4; let r := r + sb 9 s 0 (bsize s); put (put (put [] r) (r >>> 8)) (r >>> 40)\n", [o] * 3), k))
+    return P
+def rounds_programs(n, seed):
+    import buildforms as B, frees as F, listforms as L
+    A = [("frees", lambda R, K=(seed, j): F.program(random.Random(f"{K[0]}/{K[1]}"), R)) for j in range(n or 1500)]
+    for f, M in (("listforms", L), ("buildforms", B)): A += [(f, lambda R, t=t: t.replace("rr 300 i", f"rr {R} i")) for t in random.Random(seed).sample(list(M.rounds()), min(n or 1500, 1900))]
+    return A
+def leak1(a):
+    f, T = a; c1, c2 = comp(T[0]), comp(T[1])
+    if not c1 or not c2: return None
+    o = []
+    for i in ([], [200, 7, 255, 0, 9]):
+        (v1, h1), (v2, h2) = once(c1, i, 2 ** 28), once(c2, i, 2 ** 28)
+        if isinstance(v1, str) or isinstance(v2, str): return [f, "stop", v1, v2, T[0]]
+        o.append((h1, h2))
+    return [f, "leak" if any(h2 - h1 > 40 * 600 for h1, h2 in o) else "", o, "", T[0]]
+def leak(n, seed):
+    A = [(f, (t(300), t(900))) for f, t in rounds_programs(n, seed)]; A = [a for a in A if a[1][0] != a[1][1]]
+    with Pool(int(os.environ.get("J", 4))) as p: R = [r for r in p.imap(leak1, A, chunksize=8) if r]
+    B = [r for r in R if r[1]]; print(f"leak: {len(A)} programs, accepted {len(R)}, the heap grows with the rounds in {sum(r[1] == 'leak' for r in B)}, other stops {sum(r[1] == 'stop' for r in B)}, largest heap {max(h for r in R if r[1] != 'stop' for x in r[2] for h in x)} bytes", flush=True)
+    for r in B[:6]: print("  LEAK" if r[1] == "leak" else "  STOP", r[0], r[2], r[3], "\n" + r[4][-900:])
+    return len(B)
+def reuse(n, seed):
+    """a loop that fills and drops lists of the sizes 4 to 2^k in an order that depends on the round; the same with twice as many rounds may need at most a little more"""
+    T = []; 
+    for j in range(n or 40):
+        r = random.Random(f"{seed}/r{j}"); Z = [max(1, 2 ** r.randint(0, r.choice([4, 9, 13])) + r.choice([-1, 0, 1])) for _ in range(r.randint(2, 7))]; k = r.choice(list(KIND)); _, p, g, z, e = KIND[k]
+        d = "".join(f"def u{q} (a : UInt64) : UInt64 := let b := fill {x} ({p} {e} a) a {q + 1}; ck b {x + 1}\n" for q, x in enumerate(Z)); o = list(range(len(Z))); r.shuffle(o)
+        b = f"let q := fill {r.choice(Z)} ({p} q a) (a + 1) 3; " if r.random() < .5 else ""; st = "".join(f"let a := a * 7 + u{q} (a &&& {r.choice([0, 1, 255])}); " for q in o)
+        T.append(lambda R, d=d, st=st, b=b, k=k, p=p, e=e: head(k) + d + f"def rr : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => {'let q := ' + p + ' ' + e + ' 5; ' + b if b else ''}{st}rr n (a{' + ' + KIND[k][3] + ' q' if b else ''})\ndef m (i : List UInt8) : List UInt8 := let r := rr {R} (rd i 0); put (put [] r) (r >>> 8)\n")
+    bad = 0; H1 = []
+    with Pool(int(os.environ.get("J", 4))) as p: R = p.map(leak1, [("reuse", (t(12), t(24))) for t in T], chunksize=1)
+    A = [r for r in R if r]; B = [r for r in A if r[1] == "stop" or any(h2 > h1 for h1, h2 in r[2])]
+    print(f"reuse: {len(T)} programs, accepted {len(A)}, more heap with twice the rounds in {len(B)}, largest heap {max(h for r in A if r[1] != 'stop' for x in r[2] for h in x)} bytes", flush=True)
+    for r in B[:4]: print("  MORE", r[2], r[3], "\n" + r[4][-1500:])
+    return len(B)
 def main():
-    global PROG, END; bad = 0; os.makedirs(W, exist_ok=True); part = sys.argv[1:2] or ["size", "alive", "end"]; n = int((sys.argv[2:] + ["0"])[0]); seed = int((sys.argv[3:] + ["1"])[0])
+    global PROG, PART; bad = 0; os.makedirs(W, exist_ok=True); build(); part = sys.argv[1:2] or ["size", "alive", "end", "huge", "reuse", "leak"]; n = int((sys.argv[2:] + ["0"])[0]); seed = int((sys.argv[3:] + ["1"])[0])
     for f in part:
-        END = f == "end"; PROG = size(n and n // 2 or 60, seed) + alive(n and n // 2 or 60, seed) if END else globals()[f](n, seed)
+        if f in ("leak", "reuse"): bad += globals()[f](n, seed); continue
+        PART = f; END = f == "end"; PROG = size(n and n // 2 or 60, seed) + alive(n and n // 2 or 60, seed) if END else globals()[f](n, seed)
         with Pool(int(os.environ.get("J", 4))) as p:
-            R = p.map(one, range(len(PROG)), chunksize=2); S = [j for j, (g, z) in enumerate(PROG) if z < LEAN and f != "end"]; V = [x for l in p.imap(batch, [(f"g{k}", [PROG[j][0].text() for j in S[k:k + 20]]) for k in range(0, len(S), 20)]) for x in l]
+            R = p.map(one, range(len(PROG)), chunksize=2); S = [j for j, (g, z) in enumerate(PROG) if z < LEAN and f in ("size", "alive")]; V = [x for l in p.imap(batch, [(f"g{k}", [PROG[j][0].text() for j in S[k:k + 20]]) for k in range(0, len(S), 20)]) for x in l]
         two = [r for r in R if r[1] and ("status -2" in r[1] or r[1] == "memory") and os.environ.get("TWO")]; B = [r for r in R if r[1] and r not in two]; from judge import INS
         X = [j for j, v in zip(S, V) if v is not None and v != "slow" and [v[INS.index(q)] for q in ("[]", "[200, 7, 255, 0, 9]")] != [PROG[j][0].want()[k] for k in (0, 2)] or v is None]
-        print(f"{f}: {len(PROG)} programs, longest {max(max(g.L.values()) for g, _ in PROG)}, {len(B)} wrong, excused stops {len(two)}, Lean asked for {len(S)}, against the model {len(X)}" + (f", smallest memory in MB {sorted((r[2] or 0) for r in R)}" if END else ""), flush=True); bad += len(B) + len(X)
+        print(f"{f}: {len(PROG)} programs, longest {max(max(g.L.values()) for g, _ in PROG)}, {len(B)} wrong, excused stops {len(two)}, Lean asked for {len(S)}, against the model {len(X)}" + (f", least memory in bytes {sorted((r[2] or 0) for r in R)}" if END else ""), flush=True); bad += len(B) + len(X)
         for j, w, _ in B[:4]: print("  WRONG", w, PROG[j][0].want(), "\n" + PROG[j][0].text()[-900:])
         for j in X[:4]: print("  MODEL OR LEAN", V[S.index(j)], PROG[j][0].want(), "\n" + PROG[j][0].text()[-900:])
     print("growforms: " + ("WRONG" if bad else "OK")); sys.exit(bad > 0)
