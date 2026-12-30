@@ -307,3 +307,5 @@ BEGIN { a["b"] = 1; for (k in a) { for (j in a) { delete a; a["c"] = k; break } 
 BEGIN { a["x"] = 1; b["x"] = 2; b["y"] = 3; delete a["x"]; print length(a), length(b), b["x"]; for (i in b) for (j in b) { c[i, j]++; if (j == "x") break } n = 0; for (k in c) n++; print n; for (i in b) { for (j in b) if (j == i) delete b[j]; a[i] = 5 } print length(b), length(a), a["x"] + a["y"] }
 ===
 BEGIN { s = "0123456789"; for (i = 0; i < 12; i++) s = s s; for (i = 0; i < 60; i++) { t = s i; a["k" i] = "w" i } u = ""; for (i = 0; i < 60; i++) u = u a["k" i]; print u, length(a), length(t); n = split(t, b, /9/); for (k in a) c += length(k) + length(a[k]); print n, b[n], c }
+===
+BEGIN { a[1]; a[2]; a[3]; for (k in a) break; for (k in a) n++; print n; for (k in a) { m = 0; for (j in a) if (++m == 2) break; for (j in a) t++ } print n, m, t }
