@@ -13,6 +13,8 @@ class Firm where
   (gate add copy handle : UInt64)
   /-- the keyboard: its protocol, ReadKeyStroke; WaitForEvent; the text on the screen: its protocol, OutputString, SetAttribute -/
   (keys stroke wait text say colour : UInt64)
+  /-- where ring.S lies for the firmware -/
+  boss : UInt64
   disks : Nat
   (this id read write : Nat → UInt64)
 /-- these numbers stand where the base has written them -/
@@ -21,6 +23,7 @@ structure Home [F : Firm] (m : Mem) : Prop where
   gate : ld8 m (Code.V + 32) = F.gate
   copy : ld8 m (Code.V + 48) = F.copy
   handle : ld8 m (Code.V + 4248) = F.handle
+  boss : ld8 m (Code.V + 112) = F.boss
   keys : ld8 m (Code.V + 72) = F.keys
   stroke : ld8 m (Code.V + 56) = F.stroke
   wait : ld8 m (Code.V + 4192) = F.wait
@@ -32,6 +35,14 @@ structure Home [F : Firm] (m : Mem) : Prop where
   dev : ∀ (i : Nat), i < F.disks → (ld8 m (Code.DEV + 64 * i) = F.this i) ∧ (ld8 m (Code.DEV + 64 * i + 8) = F.id i) ∧ (ld8 m (Code.DEV + 64 * i + 16) = F.read i) ∧ (ld8 m (Code.DEV + 64 * i + 24) = F.write i)
 /-- a function of disk `i` is called with block `q`, 512 bytes, and the base's own buffer (UEFI 2.10, 13.9: This, MediaId, LBA, BufferSize, Buffer) -/
 def Calls [F : Firm] (i : Nat) (q : UInt64) (c : Cpu) : Prop := (i < F.disks) ∧ (c.reg 1 = F.this i) ∧ (c.reg 2 = F.id i) ∧ (c.reg 8 = q) ∧ (c.reg 9 = 512) ∧ (c.reg 10 = UInt64.ofNat Code.BUF + F.add)
+/-- **the calls of record 14** (UEFI 2.10, 10.2, 13.9, 13.14, 14.7, 17.2; PI 1.8, DiskInfo), by the label behind each; and which pieces `(x, n)`, `n` bytes at V + 12288 + x, it may write: where the call says that an answer is to go -/
+def Sites : List (Nat × List (Nat × Nat)) :=
+  [(241, [(0, 8)]), (242, [(0, 8)]), (243, [(64, 48)]), (217, []),
+   (244, [(24, 16)]), (245, [(1024, 512), (40, 8)]), (246, [(0, 8)]), (247, [(48, 8), (8, 8)]), (248, [(0, 8)]), (249, [(128, 16)]), (251, [(256, 256)]),
+   (252, [(0, 8)]), (253, [(128, 40)]), (254, [(256, 256)]),
+   (255, [(0, 8)]), (256, [(128, 104)]), (257, [(896, 16)]), (259, [(928, 16)]), (263, [(704, 16)]), (264, [(384, 128), (704, 16)])]
+/-- the command that the three calls which pass one to the disk give it: FLUSH CACHE or FLUSH CACHE EXT; SYNCHRONIZE CACHE; the same, in what goes over USB -/
+def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7 ∨ m (Code.V + 12802) = 0xEA) ∧ (n = 254 → m (Code.V + 12800) = 0x35) ∧ (n = 263 → m (Code.V + 12815) = 0x35)
 /-- **what the firmware does then**: it reads: no disk changes, and nothing of our memory but the buffer; if it says 0, there lies the block; if not, anything -/
 structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop where
   read : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.read i → (d' = d) ∧ (∀ (a : Nat), (a < Code.BUF ∨ Code.BUF + 512 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ∀ (j : Nat), j < 512 → c'.mem (Code.BUF + j) = (d i q.toNat).getD j 0)
@@ -47,6 +58,10 @@ structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop 
   /-- OutputString and SetAttribute change the screen, of which nothing is said here -/
   say : c.reg 0 = F.say → c.reg 1 = F.text → (d' = d) ∧ (c'.mem = c.mem)
   colour : c.reg 0 = F.colour → c.reg 1 = F.text → (d' = d) ∧ (c'.mem = c.mem)
+  /-- a call of record 14 changes no block and writes only its pieces -/
+  flush : ∀ (n : Nat) (l : List (Nat × Nat)), (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → (d' = d) ∧ (∀ (a : Nat), (∀ q ∈ l, a < Code.V + 12288 + q.1 ∨ Code.V + 12288 + q.1 + q.2 ≤ a) → c'.mem a = c.mem a)
+  /-- `int n; ret` of ring.S, called as a function: the firmware's handler for interrupt `n` leaves our memory and the disks alone -/
+  forward : ∀ (n : Nat), n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → (d' = d) ∧ (c'.mem = c.mem)
 /-- `n` bytes at `x`, a place among the copies of what the firmware has (from number 12288 / 8 of the base on) -/
 def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- the calls of which `Reply` says something -/
@@ -59,6 +74,8 @@ inductive Asks [F : Firm] (c : Cpu) : Prop
   | stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → Asks c
   | say : c.reg 0 = F.say → c.reg 1 = F.text → Asks c
   | colour : c.reg 0 = F.colour → c.reg 1 = F.text → Asks c
+  | flush (n : Nat) (l : List (Nat × Nat)) : (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → Asks c
+  | forward (n : Nat) : n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → Asks c
 /-- code, and calls of the firmware; only calls of which `Reply` says something -/
 inductive Flows [P : Progs] [F : Firm] (T : Disks → List Ins → Cpu → Prop) : Disks → List Ins → Cpu → Prop
   | now {d l c} : T d l c → Flows T d l c
@@ -195,7 +212,7 @@ def Spared (a : Nat) : Prop := (a < Code.BUF) ∨ (Code.V ≤ a ∧ a < Code.V +
 theorem Home.keep {m m' : Mem} (h : Home m) (e : ∀ (a : Nat), ((Code.V + 16 ≤ a ∧ a < Code.V + 96) ∨ (Code.V + 112 ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 4096 ≤ a ∧ a < Code.V + 8192) ∨ (Code.DEV ≤ a ∧ a < Code.DEV + 38400)) → m' a = m a) : Home m' := by
   have f := h.few
   have w : ∀ (a : Nat), (Code.V + 16 ≤ a ∧ a + 8 ≤ Code.V + 96 ∨ Code.V + 112 ≤ a ∧ a + 8 ≤ Code.V + 184 ∨ Code.V + 4096 ≤ a ∧ a + 8 ≤ Code.V + 8192 ∨ Code.DEV ≤ a ∧ a + 8 ≤ Code.DEV + 38400) → ld8 m' a = ld8 m a := fun a ha => ld_congr fun i h1 h2 => e i (by omega)
-  refine ⟨by rw [w _ (by omega)]; exact h.add, by rw [w _ (by omega)]; exact h.gate, by rw [w _ (by omega)]; exact h.copy, by rw [w _ (by omega)]; exact h.handle, by rw [w _ (by omega)]; exact h.keys, by rw [w _ (by omega)]; exact h.stroke, by rw [w _ (by omega)]; exact h.wait, by rw [w _ (by omega)]; exact h.text, by rw [w _ (by omega)]; exact h.say, by rw [w _ (by omega)]; exact h.colour, by rw [w _ (by omega)]; exact h.many, f, fun i hi => ?_⟩
+  refine ⟨by rw [w _ (by omega)]; exact h.add, by rw [w _ (by omega)]; exact h.gate, by rw [w _ (by omega)]; exact h.copy, by rw [w _ (by omega)]; exact h.handle, by rw [w _ (by omega)]; exact h.boss, by rw [w _ (by omega)]; exact h.keys, by rw [w _ (by omega)]; exact h.stroke, by rw [w _ (by omega)]; exact h.wait, by rw [w _ (by omega)]; exact h.text, by rw [w _ (by omega)]; exact h.say, by rw [w _ (by omega)]; exact h.colour, by rw [w _ (by omega)]; exact h.many, f, fun i hi => ?_⟩
   rw [w _ (by omega), w _ (by omega), w _ (by omega), w _ (by omega)]; exact h.dev i hi
 theorem At.spared {r p c c'} (h : At r p c) (e : ∀ (a : Nat), Spared a → c'.mem a = c.mem a) : At r p c' := by
   obtain ⟨p1, p2, lo, hi, R, tb⟩ := h; unfold Spared at e; nums at p1 p2 lo hi e
