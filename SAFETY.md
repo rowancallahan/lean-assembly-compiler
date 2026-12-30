@@ -31,7 +31,7 @@ What can still mislead, all of it known and none of it hidden by the screen:
 4. **Letters that look alike**, `0` and `O`, `1` and `l`. Letters of other alphabets do not: they are shown as `\xd0\xb0`.
 5. **Only FAT32 is seen.** Other partitions, a disk's free space, what is behind the end of a file in its last cluster, and deleted files are not shown, and nothing says that they are there.
 6. **`find` may stop early**, and always says so: a directory that it did not look into has a line, and `stopped here` stands at the end if there are more than 500000 bytes or 1000 directories. `.` and `..` are never looked into.
-7. **Dates, attributes (hidden, system) and the text of long names** are not shown.
+7. **Dates, attributes (hidden, system) and the text of long names** are not shown. A proposal for the last: `spec/LONGNAMES.md`.
 8. **A disk can cost time.** Each path gets about 10 seconds of work, `find` behind its first directory about 4 more; then it says `slow`, or that a directory was not looked into (`test/slow.py`). These are estimates made under Linux. A disk that answers slowly, or whose errors take the firmware long, costs more. The screen shows nothing meanwhile.
    One message stands for all reasons: `not there, there twice, damaged or slow`. Which one it is, is not said.
 9. **Messages stop at the first error:** in `cat a nix` only `nix` is reported, `a` is not shown.
