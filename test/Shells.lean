@@ -31,9 +31,11 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
     if a.trimAscii.isEmpty then break
     let b ← h.getLine
     fs := fs ++ [(unhex a.trimAscii.toString, unhex b.trimAscii.toString)]
-  match read [txt "p0", txt "p1", txt "p2", txt "p7"] [] (unhex l.trimAscii.toString) with
-  | .more => IO.println "more"
-  | .no w => IO.println s!"no {out w}"
-  | .ok c => let s := run (world fs) c ⟨[], 3, []⟩; IO.println s!"ok {s.status} {out (s.ran.flatMap (·.output))}."
+  let tools := [txt "p0", txt "p1", txt "p2", txt "p7"]; let l := unhex l.trimAscii.toString; let s := step (world fs) tools ⟨[], 3, []⟩ l
+  match read tools [] l, s with
+  | .more, none => IO.println "more"
+  | .no w, some s => IO.println s!"no {s.status} {out w}"
+  | .ok _, some s => IO.println s!"ok {s.status} {out (s.ran.flatMap (·.output))}."
+  | _, _ => throw (.userError "read and step do not agree")
   loop h
 def main : IO Unit := do loop (← IO.getStdin)

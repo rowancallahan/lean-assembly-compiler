@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # A language for the prompt: draft
-**Nothing uses it yet.** `Shell.lean` (262 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner decides before anything of it goes into `Session.lean`.
+**Nothing uses it yet.** `Shell.lean` (266 lines) says which lines are accepted and what they do; no program follows it, and nothing about it is proved but that it always ends (Lean accepts no other definition). The owner decides before anything of it goes into `Session.lean`.
 
 **The rule:** what is accepted does the same as in bash, as far as the shell goes: words, quotes, order, status, which tools run with which words and which input. Everything else is refused with a reason, before anything runs. What the *tools* do is not bash's; see (c).
 
@@ -9,7 +9,7 @@
     for f in *.TXT; do if grep -q rent "$f"; then echo "$f"; wc < "$f"; fi; done
     x=NOTES; cat "$x/A.TXT" | head -n 3 && echo ok || echo "status $?"
 
-**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 94 texts that must be refused, 19 that want a line more, 23 that must go. `test/faults_shell.sh` plants 22 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing. Smoosh showed a fourth, see (e).
+**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 94 texts that must be refused, 19 that want a line more, 23 that must go. `test/faults_shell.sh` plants 23 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing. Smoosh showed a fourth, see (e).
 bash is run with `LC_ALL=C` and without its interactive parts (history, comments).
 
 ## (a) What is in, what is not
@@ -88,4 +88,4 @@ Read at the commit named in (a), and compared for: the order of expansion, quote
 - There are no signals, no jobs and no processes. The parts of a pipeline are functions, so their order cannot be seen.
 - A new line between `for x` and `in`, which the standard allows, is refused.
 
-**Open, for the owner:** what is `$?` after a line that is refused? The draft does not say. In Smoosh and bash it is 2 after a line that cannot be read. Proposal: 2 as well, so that `$?` never speaks of a line before the refused one.
+**Open, for the owner:** what is `$?` after a line that is refused? In Smoosh and bash it is 2 after a line that cannot be read. **Proposal, in the draft now** (`step`): 2 as well, so that `$?` never speaks of a line before the refused one. It is also 2 for what bash would run and we refuse. Tested: where bash cannot read a refused line either, it has the same status, and at its prompt the next line sees it.

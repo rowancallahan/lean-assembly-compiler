@@ -64,11 +64,15 @@ if __name__ == "__main__":
     r = subprocess.run([exe], input="".join(s.hex() + "\n" + "".join(f"{n.hex()}\n{b.hex()}\n" for n, b in paths(fs).items()) + "\n" for s, fs in C), capture_output=True, text=True); assert r.returncode == 0, r.stderr[-500:]
     A = [l.split(" ") for l in r.stdout.split("\n")[:-1]]; assert len(A) == N, (len(A), N); seen = collections.Counter(); why = collections.Counter()
     for (s, w), a in zip(FIXED, A): assert a[0] == w, ("not as wanted", s, w, a)
-    with ThreadPoolExecutor(8) as p: B = list(p.map(lambda c, a: bash(c, a[0] == "ok") if a[0] != "no" else (None, b"", 0), C, A))      # what is refused does not run in bash either
+    with ThreadPoolExecutor(8) as p: B = list(p.map(lambda c, a: bash(c, a[0] == "ok"), C, A))      # what is refused is only read by bash, it does not run
     for c, a, (b, err, bad) in zip(C, A, B):
         seen[a[0]] += 1
         if a[0] == "ok": want = (int(a[1]), bytes.fromhex(a[2][:-1])); assert b == want, ("not as bash", c, "bash", b, err, "ours", want)
         elif a[0] == "more": assert bad, ("bash does not want more", c, b, err); seen["more, bash sees a mistake already"] += not (b"unexpected end of file" in err or b"looking for matching" in err)
-        else: why[bytes.fromhex(a[1]).decode("latin1")] += 1
+        else:
+            if bad: assert int(a[1]) == bad or bad == 127 and (b"(" in c[0]), ("not the status that bash has after a line that it cannot read", c, a, bad); seen["no, and bash cannot read it either"] += 1
+            why[bytes.fromhex(a[2]).decode("latin1")] += 1
+    for l in ("fi", "p0 a )", "p0 | | p1", "if p0; fi", "; p0", "p0 <(else", "p0 $(fi)"):      # and at the prompt of bash: the status that the next line sees. (A mistake inside of <(..) gives 127 with -c, but 2 here)
+        x = subprocess.run(["/bin/bash", "--norc", "--noprofile", "-i"], input=f'{l}\necho "=$?"\n'.encode(), env={"LC_ALL": "C"}, capture_output=True, timeout=20); assert b"=2\n" in x.stdout, (l, x)
     assert seen["ok"] > N / 4 and seen["more"] > N / 100, seen
     print(f"ok   {N} scripts, {dict(seen)}: what is accepted does the same in bash; refused: {dict(why.most_common(12))}")
