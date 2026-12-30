@@ -3,7 +3,7 @@
 **Ideas only. Nothing here is decided or built; the owner picks later.** The older, longer design is `Testing/notes/MEMORY_DESIGN.md` on branch `keep_round1_memory-design` (2026-12-02, from before structures and
 enums; bring it up to date first). To be settled in one sitting with `MUST_FIX_TYPE_ENCODING.md`: how a list lies in memory is part of the same question.
 
-**Why it is needed:** nano never frees, and each new buffer reserves about 16 MB. Lists of anything but bytes, trees, nested arrays and probably numbers over 64 bits wait for this.
+**Why it is needed:** lists are freed and grow since 2026-12-30 (GROWING_LISTS.md), but only lists of numbers. Lists of anything but bytes, trees, nested arrays and probably numbers over 64 bits wait for this.
 
 ## The owner's question first
 Which programs should nano run: mostly bytes and numbers, or also tree-heavy code (compilers, proof checkers)? Trees whose versions share parts are the reason to design for reference counts from the start.
