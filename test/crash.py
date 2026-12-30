@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """crash.py SERVER N [SEED]: the operations of files/Change.lean (OPS="write delete": only these) on N small disk images, two of three hostile, each with up to three operations. SERVER: the program of files_host.sh.
-After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters, or pieces of the long name of an entry that is gone, and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; PROC="HOST DIR": the same for the processes of files/process, run by process_host, and `cat` and `cp` there; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
+After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters, or pieces of the long name of an entry that is gone, and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; PROC="HOST DIR": the same for the processes of files/process, run by process_host, and `cat` and `cp` there, and what they do when the disk reports an error; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
 import collections, os, random, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 END = 0x0FFFFFF8; OPS = os.environ.get("OPS", "write append delete rename mkdir rmdir").split(); DOTS = (b".          ", b"..         ")
@@ -213,6 +213,8 @@ def session(server, other, proc, seed, T, say):
             def run(*l): proc.stdin.write(" ".join(l) + "\n"); proc.stdin.flush(); return proc.stdout.readline().strip()
             r = run(*(["cp", img, typed(source), typed(p)] if source else words), out + "3"); assert r == got, ("the process says", r, "Lean says", got, words, source); say["same in the process"] += 1; say["cp"] += source is not None
             assert got != "ok" or open(out, "rb").read() == open(out + "3", "rb").read(), "the process gives other orders"
+            k = R.choice([1, 2, R.randrange(3, 40), -1, -2, -3, -4, -R.randrange(5, 12), -R.randrange(12, 50)]); r = run(*(["cp", img, typed(source), typed(p)] if source else words), out + "4", str(k)); x = open(out + "4", "rb").read()      # the k-th request for the disk fails (-k: the k-th write or flush), and all later ones
+            assert (r == got if r not in ("noflush", "error", "unsure") else got == "ok" and open(out, "rb").read().startswith(x) if r == "unsure" else not x), ("an error of the disk", k, r); say["an error of the disk: " + (r if r in ("noflush", "error", "unsure") else "too late")] += 1
             for a in [] if f.why else R.sample(sorted(f.twice), min(2, len(f.twice))):
                 if not any(map(ODD, a)) and b"/" not in b"".join(a): r = run("cat", img, typed(a), "-", out + "3"); assert r == "nothing", ("cat of a name that stands twice", r); say["cat refuses two"] += 1
             if source: r = run("cat", img, typed(source), "-", out + "3"); assert r == "tooLong" if len(data) > 900000 else r == "ok" and open(out + "3", "rb").read() == data, ("cat", r)
@@ -301,6 +303,17 @@ def edges(path):      # the largest file, the longest directory: 65536 places, a
         if "PROC" in os.environ:      # a disk that does not say when a block is written: nothing is written there
             open(T + "/i", "wb").write(base(1, 1024)); open(T + "/d", "wb").write(b"x\n"); r = subprocess.run(os.environ["PROC"].split(), input="".join(f"{o} {T}/i A {a} {T}/o{i}\n" for i, (o, a) in enumerate([("write", T + "/d"), ("append", T + "/d"), ("delete", "-"), ("rename", "B"), ("mkdir", "-"), ("rmdir", "-")])), capture_output=True, text=True, env=os.environ | {"NOFLUSH": "1"})
             assert r.stdout == "noflush\n" * 6 and not any(os.path.getsize(f"{T}/o{i}") for i in range(6)), ("a disk without flush", r)
+            # each request for the disk fails once, in each operation; the host knows the right answer
+            def lay(op, name, data):
+                open(T + "/d", "wb").write(data); r = subprocess.run([path], input=f"{op} {T}/i {name} {T}/d {T}/o\n", capture_output=True, text=True); assert r.stdout == "ok\n", r; o = open(T + "/o", "rb").read(); x = bytearray(open(T + "/i", "rb").read()); i = 0
+                while i < len(o):
+                    if o[i]: s = int.from_bytes(o[i + 1:i + 5], "little"); x[512 * s:512 * s + 512] = o[i + 5:i + 517]; i += 517
+                    else: i += 1
+                open(T + "/i", "wb").write(x)
+            lay("write", "OLD", b"a" * 2999 + b"\n"); lay("mkdir", "E", b""); open(T + "/d", "wb").write(b"b" * 1499 + b"\n")
+            for op, p, a in ("write", "OLD", T + "/d"), ("append", "OLD", T + "/d"), ("delete", "OLD", "-"), ("rename", "OLD", "B"), ("mkdir", "F", "-"), ("rmdir", "E", "-"), ("cp", "OLD", "C"):
+                r = subprocess.run(os.environ["PROC"].split(), input="".join(f"{op} {T}/i {p} {a} {T}/o {k}\n" for k in range(1, 121)), capture_output=True, text=True); l = r.stdout.split(); assert r.returncode == 0 and len(l) == 120, ("an error of the disk", op, r.stderr[-300:])
+                n = l.index("ok"); assert 8 < n < 120 and set(l[n:]) == {"ok"} and set(l[:n]) == {"noflush", "error", "unsure"} and l[n - 1] == "unsure", (op, l)
         d = base(8, 4096); got = [run(d, 900000), run(d, 900001), run(full(512, b"9"), 1), run(full(512, b"\xe5"), 1), run(full(511, b"9"), 1), run(wide(65536), 900000), run(wide(65537), 1)]; assert got == ["ok", "tooLong", "crowded", "ok", "ok", "ok", "tooLong"], got
 if __name__ == "__main__":
     edges(os.path.abspath(sys.argv[1])); n = int(sys.argv[2]); seed = int(sys.argv[3]) if len(sys.argv) > 3 else 1; path = os.path.abspath(sys.argv[1]); say = collections.Counter(); bad = []

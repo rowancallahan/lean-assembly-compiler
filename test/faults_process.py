@@ -25,6 +25,11 @@ faults = {
   "a disk without flush is written": ("  jnz noflush\n", ""),
   "no question before the first write": ("  mov eax, 5                        /* before", "  mov eax, 99                        /* before"),
   "cat: equal names": ("  mov edx, mOut\n  cmp byte ptr [rdx], 1\n  jne nothing\n  inc", "  mov edx, mOut\n  inc"),
+  "an error of a write is not looked at": ("  block 2\n  jnz 1f\n", "  block 2\n"),
+  "an error of a read is not looked at": ("  block 1\n  jnz 1f\n", "  block 1\n"),
+  "an error of a later flush is not looked at": ("  jnz unsure\n  jmp record\n", "  jmp record\n"),
+  "an error in the middle: `nothing changed`": ("  mov qword ptr [rbx + vWrote], 1\n", ""),
+  "an error of the first write: `nothing changed`": ("  jmp unsure                        /* nobody", "  jmp diskbad                        /* nobody"),
   "no new line": ("  mov al, 10\n", "  mov al, 32\n"),
 }
 faults = {n: f for n, f in faults.items() if not sys.argv[3:] or n == "nothing" or any(w in n for w in sys.argv[3:])}; bad = [(n, text.count(x)) for n, (x, *_) in faults.items() if text.count(x) != 1]; assert not bad, bad

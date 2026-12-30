@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """files_box.py OUT CHECKED SANDBOX [CUTS [SEED]]: the commands on files in the sandbox, in QEMU. OUT: with sandbox.efi (sandbox/build.sh of the branch keep_round1_sandbox, whose worktree is SANDBOX) and the programs of files/process/build.sh; CHECKED: with files_run. Only disk images, never a disk.
 1. `shown`: a session typed by hand, what must be shown stands here; a screenshot OUT/files.png.
-2. `logged`: QEMU writes down each block and each flush that the disk gets: on an NVMe disk they must be the orders of files/Change.lean, one by one, and nothing else is written; then the power goes: any of the writes since the last flush are there, others not: old tree or new?
-   On a SATA disk the firmware of QEMU (EDK2) drops every flush and says that it was done: there the writes must be the same, and it is counted how often a disk that changes their order would be left with neither tree.
-3. `cut`: QEMU is killed (kill -9) at a random moment, CUTS times, with a disk that is made slow for writes: the image must be the old one with the first k orders, for some k; old tree or new; and some of these disks are started again from the firmware, and `ls` and `cat` show the same tree.
-The machines of 3 begin with the state of one that waits for its first command. UNPROVEN test glue."""
+2. `logged`: QEMU writes down each block and each flush that the disk gets: on NVMe, SATA and USB they must be the orders of files/Change.lean, one by one, and nothing else is written; then the power goes: any of the writes since the last flush are there, others not: old tree or new?
+3. `broken`: the disk reports an error (blkdebug): at a read: nothing is written, and the user reads why; at a write or a flush in the middle: nothing more is written, the user reads that it was not finished, and it is the old tree or the new one. QEMU does not pass on a flush if nothing was written since the last one, so on a disk that refuses every flush the first command learns it behind its first group; the next one learns it at its first question, and writes nothing.
+4. `cut`: QEMU is killed (kill -9) at a random moment, CUTS times, with a disk that is made slow for writes: the image must be the old one with the first k orders, for some k; old tree or new; and some of these disks are started again from the firmware, and `ls` and `cat` show the same tree.
+The machines of 3 and 4, and of 2 with SATA, begin with the state of one that waits for its first command. UNPROVEN test glue."""
 import collections, os, random, shutil, signal, struct, subprocess, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); O, C, B = map(os.path.abspath, sys.argv[1:4]); CUTS = int(sys.argv[4]) if len(sys.argv) > 4 else 60; SEED = int(sys.argv[5]) if len(sys.argv) > 5 else 1
@@ -42,17 +42,20 @@ def after(w, l):
         if x: w[512 * x[0]:512 * x[0] + 512] = x[1]
     return bytes(w)
 def tree(w): f = crash.Fat(w); assert not f.why, f.why; return f.tree
-popen = subprocess.Popen; DEVICE = {"sata": (), "nvme": ("-device", "nvme,drive=d0,serial=1"), "virtio": ("-device", "virtio-blk-pci,drive=d0")}
-def box(img, kind, state=None, log=None, more=""):      # Machine with another disk: `kind` sata, nvme or virtio; `log`: where QEMU writes down what the disk gets
-    d = "driver=raw,file.driver=blklogwrites,file.log-super-update-interval=1,file.file.driver=file,file.file.filename=" + img + ",file.log.driver=file,file.log.filename=" + log if log else "format=raw,file=" + img + more
+popen = subprocess.Popen; DEVICE = {"sata": (), "nvme": ("-device", "nvme,drive=d0,serial=1"), "virtio": ("-device", "virtio-blk-pci,drive=d0"), "usb": ("-device", "qemu-xhci", "-device", "usb-storage,drive=d0")}
+def box(img, kind, state=None, log=None, more="", bug=None):      # Machine with another disk: `kind` sata, nvme, virtio or usb; `log`: where QEMU writes down what the disk gets; `bug`: rules for errors, a file
+    d = "driver=raw,file.driver=blklogwrites,file.log-super-update-interval=1,file.file.driver=file,file.file.filename=" + img + ",file.log.driver=file,file.log.filename=" + log if log else "format=raw,file=" + (f"blkdebug:{bug}:" if bug else "") + img + more
     def start(a, **k): assert a.count("format=raw,file=" + img) == 1; return popen([("if=none,id=d0," if DEVICE[kind] else "") + d if x == "format=raw,file=" + img else x for x in a], **k)
     machine.subprocess.Popen = start
     try: m = Machine(img, DEVICE[kind] + (("-incoming", "exec:cat " + state + "." + kind) if state else ()))
     finally: machine.subprocess.Popen = popen
-    if state: until_running(m)
+    if state:
+        try: until_running(m)
+        except BaseException: m.stop(); raise      # no machine is left behind
     return m
 def until_running(self):
     t = time.time()
+    while not os.path.exists(self.d + "/monitor"): assert time.time() - t < 10; time.sleep(.01)      # it comes a little after the file for the text
     while "running" not in self.monitor("info status"):
         assert time.time() - t < 30
         if "completed" in self.monitor("info migrate"): self.monitor("cont")
@@ -84,21 +87,35 @@ def entries(log):      # the log of blklogwrites, as Linux's dm-log-writes has i
         if flags & 2: l.append(None)
     return l
 def logged(T, w, i, seed, kind):
-    R = random.Random(seed); op = OPS[i]; D = tempfile.mkdtemp(dir=T); img, log = D + "/disk", D + "/log"; shutil.copy(T + "/disk", img); open(log, "wb").close(); m = box(img, kind, None if kind == "nvme" else T + "/state", log)
-    try: kind == "nvme" and m.until("$ "); assert m.do(HERE + op[0]) == "", op; m.p.kill()      #  not stopped in peace: then QEMU would flush
+    R = random.Random(seed); op = OPS[i]; D = tempfile.mkdtemp(dir=T); img, log = D + "/disk", D + "/log"; shutil.copy(T + "/disk", img); open(log, "wb").close(); m = box(img, kind, T + "/state" if kind == "sata" else None, log)
+    try: kind == "sata" or m.until("$ "); assert m.do(HERE + op[0]) == "", op; m.p.kill()      #  not stopped in peace: then QEMU would flush
     finally: m.stop()
     l = [x and (x[0] - FIRST, x[1]) for x in entries(log)]
     if l[0] is None: l.pop(0)      # the program asks once before it writes; QEMU may leave it out, as there is nothing to flush
     want = orders(w, op, D); assert all(0 <= x[0] < COUNT for x in l if x), "a block outside of the workspace"
-    if kind == "sata": want = [x for x in want if x]; assert None not in l, "a flush reached a SATA disk: this firmware is better than we thought"
     assert l == want, (op[0], kind, "not the orders of Lean", [x and x[0] for x in l], [x and x[0] for x in want]); assert get(img) == after(w, want); old, new = tree(w), tree(after(w, want)); n = neither = start = 0
     for e in [k for k, x in enumerate(l) if x is None] or [len(l)]:
         g = l[start:e]
-        for _ in range(12 if kind == "nvme" else 40):
+        for _ in range(12):
             f = crash.Fat(after(w, l[:start] + R.sample(g, R.randrange(len(g) + 1)))); n += 1; neither += bool(f.why) or f.tree not in (old, new)
         start = e + 1
-    if kind == "sata": return f"ok   {op[0]}, SATA: the {len(l)} writes of Lean, no flush; if the disk changed their order: {neither} of {n} subsets are neither the old tree nor the new one"
-    assert not neither, "neither the old tree nor the new one"; return f"ok   {op[0]}, NVMe: {sum(x is not None for x in l)} writes and {l.count(None)} flushes, the orders of Lean; {n} subsets: old or new"
+    assert not neither, "neither the old tree nor the new one"; return f"ok   {op[0]}, {kind}: {sum(x is not None for x in l)} writes and {l.count(None)} flushes, the orders of Lean; {n} subsets: old or new"
+def broken(T, w, i, seed, kind):      # an error of the disk at each flush, at a read, at a write in the middle, at the second flush
+    R = random.Random(seed); op = OPS[i]; D = tempfile.mkdtemp(dir=T); img = D + "/disk"; f = D + "/rules"; want = orders(w, op, D); writes = [x for x in want if x]; n = R.randrange(1, len(writes)) if len(writes) > 1 else 0; n = next(k for k, x in enumerate(writes) if x[0] == writes[n][0]); no = "status 1\n"; done = []; ends = [k for k, x in enumerate(want) if x is None]; upto = lambda e: sum(x is not None for x in want[:e]); never = "nothing changed: this disk does not say when a block is really written. A power cut could cost the old file and the new one\n" + no
+    unsure = "not finished: the disk reports an error. What was there before is there, or what was wanted, nothing in between\n" + no; rule = lambda **k: "".join(f'{a} = "{b}"\n' for a, b in k.items())
+    for name, rules, said, k in [("each flush", "[inject-error]\n" + rule(event="none", iotype="flush", errno=5), unsure, upto(ends[0])),
+        ("a read", "[inject-error]\n" + rule(event="none", iotype="read", errno=5, sector=FIRST + crash.Fat(w).table), "nothing changed: the disk reports an error\n" + no, 0),
+        (f"write {n + 1} of {len(writes)}", "[inject-error]\n" + rule(event="none", iotype="write", errno=5, sector=FIRST + writes[n][0]), unsure, n)] + [
+        ("the second flush", "[set-state]\n" + rule(event="flush_to_disk", state=1, new_state=2) + "[inject-error]\n" + rule(event="flush_to_disk", iotype="flush", state=2, errno=5), unsure, upto(ends[-1] if len(ends) < 2 else ends[1]))] * (len(ends) > 1):
+        shutil.copy(T + "/disk", img); open(f, "w").write(rules); m = box(img, kind, T + "/state", bug=f)
+        try:
+            got = m.do(HERE + op[0]); assert got == said, (op[0], kind, name, got); x = get(img); assert x == after(w, writes[:k]), (op[0], name, "other blocks were written"); t = tree(x); assert t in (tree(w), tree(after(w, want))), (op[0], name, "neither")
+            if name == "each flush": assert m.do(HERE + "save Q x") == never and get(img) == x, "written without flush"
+            if name == "a read": assert m.do("r:3 cat A.TXT") == "the disk reports an error\n" + no
+            else: assert m.do("r:3 cat A.TXT") == t[(crash.raw("A.TXT"),)].decode(), "the machine does not go on"
+        finally: m.stop()
+        done.append(name)
+    return f"ok   {op[0]}, {kind}, the disk reports an error at " + ", ".join(done) + ": the right sentence, no block more, old or new"
 def cut(T, w, seeds):
     say = collections.Counter(); D = tempfile.mkdtemp(dir=T); img = D + "/disk"; again = []
     for seed in seeds:
@@ -128,7 +145,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as T:
         w = prepare(T); say = collections.Counter(); bad = 0; n = 0
         with ProcessPoolExecutor(3) as x:
-            jobs = [x.submit(shown, T)] + [x.submit(logged, T, w, i, SEED, "nvme") for i in range(len(OPS))] + [x.submit(logged, T, w, i, SEED, "sata") for i in (1, 6)]; cuts = [x.submit(cut, T, w, range(SEED + i, SEED + CUTS, 6)) for i in range(6)]
+            jobs = [x.submit(shown, T)] + [x.submit(logged, T, w, i, SEED, "nvme") for i in range(len(OPS))] + [x.submit(logged, T, w, i, SEED, k) for k, l in (("sata", range(len(OPS))), ("usb", (1, 4))) for i in l] + [x.submit(broken, T, w, i, SEED + i, k) for i, k in ((1, "sata"), (2, "virtio"), (4, "sata"), (8, "virtio"), (10, "sata"))]; cuts = [x.submit(cut, T, w, range(SEED + i, SEED + CUTS, 6)) for i in range(6)]
             for j in jobs:
                 try: r = j.result(); print(r, flush=True)
                 except AssertionError as e: bad += 1; print("BAD ", str(e)[:600], flush=True)

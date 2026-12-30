@@ -21,6 +21,7 @@
 .set vWord, 40
 .set vLast, 48
 .set vName, 56                /* which name of a path */
+.set vWrote, 64               /* 1 as soon as a block was written */
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
@@ -272,18 +273,39 @@ over:                               /* 5: a is 0, or the number of the reason */
   jmp fail
 #endif
 /* ---- the system: block rdi of the workspace to or from rsi */
-get:
-  mov eax, 1
-  jmp 1f
-out:
-  mov eax, 2
-1: cmp rdi, [rbx + vCount]
+/* Every answer but 0 means: not done. 1: no right to it, 2: the disk reports an error. Then nothing more is written, so the disk is as after a power cut at this place */
+.macro block request
+  cmp rdi, [rbx + vCount]
   jae broken
   add rdi, [rbx + vFirst]
+  mov eax, \request
   int 0x80
   test rax, rax
-  jnz refused
+.endm
+get:
+  block 1
+  jnz 1f
   ret
+1:
+#if !defined(IS_cat) && !defined(IS_ls)
+  cmp qword ptr [rbx + vWrote], 0
+  jne unsure
+#endif
+  cmp rax, 1
+  je refused
+  jmp diskbad
+#if !defined(IS_cat) && !defined(IS_ls)
+out:
+  block 2
+  jnz 1f
+  mov qword ptr [rbx + vWrote], 1
+  ret
+1: cmp qword ptr [rbx + vWrote], 0
+  jne unsure
+  cmp rax, 1
+  je refused
+  jmp unsure                        /* nobody knows whether this one is there */
+#endif
 print:                              /* rsi bytes at rdi */
   mov r13, rsi
 1: test r13, r13
@@ -501,6 +523,7 @@ norights: say t_rights
 noflush: say t_noflush
 unsure: say t_unsure
 #endif
+diskbad: say t_disk
 usage: say t_usage
 noname: say t_name
 nothing: say t_nothing
@@ -516,7 +539,12 @@ refused:
 elsewhere: say t_else
 t_rights: .asciz "no workspace: type r:3 w:3 in front, for example\n"
 t_noflush: .asciz "nothing changed: this disk does not say when a block is really written. A power cut could cost the old file and the new one\n"
-t_unsure: .asciz "stopped: the disk could not say that all is written. The file is the old one or the new one\n"
+t_unsure: .asciz "not finished: the disk reports an error. What was there before is there, or what was wanted, nothing in between\n"
+#if defined(IS_cat) || defined(IS_ls)
+t_disk: .asciz "the disk reports an error\n"
+#else
+t_disk: .asciz "nothing changed: the disk reports an error\n"
+#endif
 t_usage: .asciz "a name is missing\n"
 t_name: .asciz "this cannot be a name here: up to 8 letters, perhaps a dot and up to 3\n"
 t_nothing: .asciz "no such file or directory, or damaged, or a name of it stands twice\n"
