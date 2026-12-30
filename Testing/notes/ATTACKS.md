@@ -127,9 +127,29 @@ In the tables: programs / accepted / wrong. **4cb2be54** against 3ead5591, the c
 
 The small sets are complete, so for these shapes nothing is left to try: `a op b`, `¬`, `!`, `∧`, `∨`, brackets and conditions in every order up to three operators.
 
-## Every feature with every other one (17853291)
+## Lists that grow (17853291)
+Wrong values: 0. Wrong accepts: 0. Lists lost: 0.
+
+| test | programs | accepted | wrong |
+|---|---|---|---|
+| `growforms.py size`: lists around every block size, up to 131,076 numbers | 1,476 | all | 0 |
+| `alive`: many lists at once, up to 294,918 numbers | 3,000 | all | 0 |
+| `end`: work memory to the byte. Below the least amount always status -1 and no output, from it on the value | 411 | all | 0 |
+| `huge`: lists of 2^21 - 1 to 2^23 + 5 numbers, outputs up to 8 MiB | 21 | all | 0 |
+| `reuse`: twice the rounds never need more memory | 300 | all | 0 |
+| `leak`: the heap walked at the end, one block left, the output | 4,500 | 1,838 | 0 |
+| `frees.py`, 200 and 5,000 rounds; `stops.py` | 23,377 | 13,801 | 0 |
+| `stray` | 166,280 | 424 | 0 |
+| the complete sets by value against 3ead5591 (`lostval.py`) | 5,833,021 | 229,817 by both | 0 |
+
+In the complete sets 31,606 different pairs of codes were run on 6 inputs. 22 programs are new (large ones that filled a list before; right in Lean), 11 are gone (the old hole; Lean refuses them). Frees: 26,399 accepted programs, none without them.
+A program that needed 32 MB to 1 GB needs 1 to 2 MB; the smallest runs in 496 bytes.
+**A false alarm on the way:** `leak` compared memory with the number of rounds and called 9 programs wrong whose lists really get longer. It walks the heap now. A compiler without frees fails it in every program.
+
+## Every feature with every other one (17853291, 5ebcbfc28)
 `pairs.py`: 51 features, 1,326 pairs, each pair in 7 arrangements, 9,282 programs. Lean takes 9,275, nano 6,518, wrong 0. **No pair of features that nano takes alone is always refused.**
 7 of the 51 are not taken alone: `let c := a < b` (a `Bool` name), a def by several equations on numbers, `<|` with `|>`, `max`, and three ways to build a list with `::` and `++` (the next step of the lists).
+5ebcbfc28, which builds lists: 55 features, 1,540 pairs, 10,780 programs, 8,583 accepted, wrong 0, again no pair always refused. A structure or enum directly behind a def that builds or matches a list is refused; it will be repaired.
 Without these, 412 of 6,930 programs are refused, all by arrangement: a `match`, or a `let` that takes a structure or a pair, in the middle of a calculation (`(match .. ) * 3`), and a section in a section.
 
 ## 60 of the 822 unnoticed trials, one by one
@@ -148,3 +168,6 @@ Drawn with `sample.py 60 20261230`; one line each in `sixty.tsv`. nano itself is
 So about a quarter of the 822 are gaps in the programs, not in the compiler. Of the 15, 6 are names one letter off a reserved word, 1 is a reserved name for a structure, 3 are operators beside `|>`, 5 stand alone. `names` and `pipes` are made after them.
 
 **After it, a program for every trial that has one** (`witness.py`): of the 421 unnoticed trials from number 4,700 on (behind the front end), the programs with lists and texts notice 58: 52 refuse a right program or change its code, 6 accept a wrong one. Those programs are in `fixed.json` now, 51 in all, and run in the gate in about a second. The front end's trials are not done yet (24 of 692).
+
+## A test that tested nothing
+`buildforms.py rounds` reported 0 wrong with 0 of 2,324 programs accepted: every frame had a `Bytes` parameter in front of the input list, which nano refuses. `frees.py` fails now if nothing is accepted. So read "0 wrong" only together with the number accepted.

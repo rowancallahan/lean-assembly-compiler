@@ -21,6 +21,9 @@ Every text of 8 KB to 1 MB that compiles has Lean's values (five from the older 
 
 Raising a table costs memory in the parser and a change of its proof; only the frame's 250 places need other machine code.
 
+**With growing lists (17853291)** status -2 is gone: of the 584 big texts 41 stopped with a full list before, now none. 134 compile, 392 are refused cleanly, 51 give no answer in 60 s, 7 stop with -1 because the 864 MB of work memory are used up (`fields` and `constructors with a field` in texts of 128 KB and more, which are far over their limits anyway).
+Structures inside one another: 229 (112 before), then a clean refusal. The other constructs of the table that depend on lists, structures and enums, keep their limits (2,813 and 2,065), now also with a refusal.
+
 **Forms that nano does not have at any size**, so no limit: three things in one `match`; a `match` in what is matched, or on a structure; a `let` inside a `let`'s value inside a `let`'s value; `(a, b).1`; `(⟨a, b⟩ : Q).x`.
 
 **Slow, but it ends.** 51 of the 584 big texts give no answer in 60 s. Of 12 tried with more time, 11 end, each with a refusal; the 12th (1 MB of brackets) was stopped after about an hour, two and a half are expected.
