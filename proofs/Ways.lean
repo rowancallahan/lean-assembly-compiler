@@ -8,6 +8,7 @@ import ProgramList
 import ProgramOnce
 import ProgramTree
 import ProgramSwap
+import Lengths
 /-! # The ways through `drive`, from one answer of `step` to the next -/
 namespace Base
 open Step (kind payload state big4 call reply)
@@ -37,9 +38,14 @@ structure Ours (O : Outside) : Prop where
   once : ∀ x l, O.program 13 x = some l → l = Once.m x
   tree : ∀ x l, O.program 14 x = some l → l = Tree.m x
   swap : ∀ x l, O.program 16 x = some l → l = Swap.m x
+  list' : ∀ x, x.length ≤ 1048576 → O.program 12 x ≠ none
+  tree' : ∀ x, x.length ≤ 1048576 → (rd x 3 * 65536 + rd x 4 * 256 + rd x 5).toNat ≤ 500000 → O.program 14 x ≠ none
   tool : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 13 → x.length ≤ 1048576 → match O.program (Step.place k) x with
     | some l => l = Step.program k x
     | none => ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))
+/-- `list` always answers -/
+theorem Ours.lists {O} (R : Ours O) (x : List UInt8) (hx : x.length ≤ 1048576) : O.program 12 x = some (Entries.m x) := by
+  cases h : O.program 12 x with | none => exact absurd h (R.list' x hx) | some l => rw [R.list x l h]
 /-- `step` has answered `o`, and `drive` sees its beginning. `P`: what else is so of the memory and the cells -/
 structure Answered (P : Mem → Cells → Prop) (s : State) (c : Cells) (v o : List UInt8) : Prop where
   phase : c 4 = 4

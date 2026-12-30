@@ -70,6 +70,23 @@ theorem finding_true {O M} (R : Ours O) (T : Steady O M) (lim : UInt64) (n : Nat
       rw [Find.walk]; dsimp only
       rw [show slows O M lim (n + 1) room (p :: todo) c C n = (lookAt O M lim p c C).1.none' by rw [slows]; simp, ← seen_small R T lim k0, ← h2, e]
       congr 1; exact walk_congr _ _ _ _ _ _ fun k hk => by conv => rhs; rw [slows]; dsimp only; rw [if_neg (by omega)]
+/-- `tree` never gives up: its room is at most 500000 bytes -/
+theorem finding_ends {O M} (R : Ours O) (T : Steady O M) (lim : UInt64) (n : Nat) : ∀ (room : Nat) (ls : List Text) (c : UInt64) (C : Cache), n ≤ 1000 → room ≤ 500000 → (∀ q ∈ ls, Path M.vols q) → (enc ls).length + room ≤ 501000 → finding O M lim n room ls c C ≠ none := by
+  induction n with
+  | zero => intro room ls c C _ _ _ _; cases ls <;> simp [finding]
+  | succ n ih =>
+    intro room ls c C hn hr hp hs
+    cases ls with
+    | nil => simp [finding]
+    | cons p todo =>
+      obtain ⟨o1, o2, o3, _⟩ := one_ok M.vols n room p todo _ (by omega) hp hs (seen_lines R T lim (hp p (by simp)) c C)
+      have small := R.tree' (question n room p todo (seenText (lookAt O M lim p c C).1)) (by omega) (by
+        rw [show ∀ x, rd x 3 = (x.getD 3 0).toUInt64 from fun _ => rfl, show ∀ x, rd x 4 = (x.getD 4 0).toUInt64 from fun _ => rfl, show ∀ x, rd x 5 = (x.getD 5 0).toUInt64 from fun _ => rfl]
+        simp only [question, List.getD_cons_succ, List.getD_cons_zero, UInt64.toNat_add, UInt64.toNat_mul, UInt8.toNat_toUInt64, UInt64.reduceToNat, Nat.toUInt8, UInt8.toNat_ofNat']; omega)
+      rw [finding]; rw [if_neg small]
+      generalize Find.one n room p todo (seenText (lookAt O M lim p c C).1) = q at *
+      have e := ih (room - q.2.length) q.1 (lookAt O M lim p c C).2.1 (lookAt O M lim p c C).2.2 (by omega) (by omega) o1 (by omega)
+      rw [ne_eq, Option.map_eq_none_iff]; exact e
 /-- all this text is not long -/
 theorem finding_len {O M} (R : Ours O) (T : Steady O M) (lim : UInt64) (n : Nat) : ∀ (room : Nat) (ls : List Text) (c : UInt64) (C : Cache) (a : Text), n ≤ 1000 → (∀ q ∈ ls, Path M.vols q) → (enc ls).length + room ≤ 501000 → finding O M lim n room ls c C = some a → a.length ≤ room + 58 := by
   induction n with

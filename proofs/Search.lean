@@ -16,7 +16,7 @@ def numbers : List UInt8 → List UInt64
   | _ => []
 /-- what an answer of `dir` or `fat` leads to -/
 def ended (dir : Bool) (c : UInt64) (l : List UInt8) : Found × UInt64 :=
-  if dir then (if 1048577 < l.length then (.no, c) else match O.program 12 (l.drop 1) with | none => (.no, c) | some t => (.yes t, c)) else
+  if dir then (if 1048577 < l.length then (.no, c) else (.yes (Entries.m (l.drop 1)), c)) else
   let s := num (l.drop 1)
   let z := (l.getD 1 0).toUInt64 * 512
   if l.length < 6 ∨ z = 0 ∨ UInt64.ofNat l.length ≠ 6 + (s + z - 1) / z * 4 then (.no, c) else if 900000 < s.toNat then (.big, c) else
@@ -267,7 +267,7 @@ theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok)
     by_cases b : 1048577 < l.length
     · rw [if_pos (by rw [lt64, h1]; exact b)] at hr; rw [if_pos b]; exact stop (Nat.le_refl _) hr
     · rw [if_neg (by rw [lt64, h1]; exact b)] at hr; rw [if_neg b]
-      exact listed_ok K R hv ht H Rd S h10 h14 h13 h1 ho hl b hr
+      have h := listed_ok K R hv ht H Rd S h10 h14 h13 h1 ho hl b hr; rw [R.lists _ (by rw [List.length_drop]; omega)] at h; exact h
   | false =>
     rw [if_neg (show ¬(if false = true then (1 : UInt64) else 0) = 1 by decide)] at hr; unfold ended; rw [if_neg (by decide)]; dsimp only
     by_cases b : l.length < 6

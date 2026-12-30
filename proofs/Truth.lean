@@ -224,13 +224,10 @@ theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 254 M.vols.le
         by_cases b : 1048577 < a.length
         · rw [if_pos b]; trivial
         rw [if_neg b]
-        cases p : O.program 12 (a.drop 1) with
-        | none => trivial
-        | some t =>
-          refine ⟨on, ?_⟩
-          have ls := Entries.listing_shows D.sector hs l k4 k3
-          rw [Dir.dir_shows D.sector hs l k4 k3, e1] at ls
-          rw [if_pos rfl, ← Option.some.inj ls, R.list _ _ p, ← e2]; rfl
+        refine ⟨on, ?_⟩
+        have ls := Entries.listing_shows D.sector hs l k4 k3
+        rw [Dir.dir_shows D.sector hs l k4 k3, e1] at ls
+        rw [if_pos rfl, ← Option.some.inj ls, ← e2]; rfl
       | false =>
         rw [asking_ask D.sector] at hr
         obtain ⟨n, hn⟩ := rounds_true hD 8 Fat.m (fun x l h => R.fat x l h) l FUEL [] 0 0 c1 C1 a c2 C2 hr

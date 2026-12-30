@@ -169,7 +169,7 @@ theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R
       · exact q
       · exact ih k (by omega) (N + 1) r1 r' (by omega) ⟨w', q1, al⟩ g st'
     · rw [D] at h1; exact from_rest nc n _ r' _ h1 h2 V st
-/-- **the texts `src k` mean our functions**: what a program gives, if it gives anything, is what our Lean function says. For each program this is the theorem `gives` that code/x86.sh makes from nano's proof of its text. `tools` is not proved, but tested: a tool gives up only if its output is too long, or `sort` has more than 100000 lines -/
+/-- **the texts `src k` mean our functions**: what a program gives, if it gives anything, is what our Lean function says. For each program this is the theorem `gives` that code/x86.sh makes from nano's proof of its text. With a `'` is the theorem `answers`: when it does not give up -/
 structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop where
   step : ∀ x l, semOf (src 0) (comp 0) x = some l → l = Step.m x
   cat : ∀ x l, semOf (src 1) (comp 1) x = some l → l = Tool.cat.m x
@@ -207,10 +207,13 @@ structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Pr
   du' : Answers (src 21) (comp 21) Tool.du.m
   help' : Answers (src 22) (comp 22) Tool.help.m
   sort' : AnswersFew (src 5) (comp 5) Tool.sort.m
+  list' : AnswersIf (src 12) (comp 12) fun _ => True
+  tree' : AnswersIf (src 14) (comp 14) fun x => (rd x 3 * 65536 + rd x 4 * 256 + rd x 5).toNat ≤ 500000
 theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
   have e : ∀ k < 23, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
   refine ⟨fun x l h => M.drive x l (by rw [← e 15 (by decide)]; exact h), fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
-    fun x l h => M.path x l (by rw [← e 11 (by decide)]; exact h), fun x l h => M.list x l (by rw [← e 12 (by decide)]; exact h), fun x l h => M.once x l (by rw [← e 13 (by decide)]; exact h), fun x l h => M.tree x l (by rw [← e 14 (by decide)]; exact h), fun x l h => M.swap x l (by rw [← e 16 (by decide)]; exact h), fun k x k1 k7 hx => ?_⟩
+    fun x l h => M.path x l (by rw [← e 11 (by decide)]; exact h), fun x l h => M.list x l (by rw [← e 12 (by decide)]; exact h), fun x l h => M.once x l (by rw [← e 13 (by decide)]; exact h), fun x l h => M.tree x l (by rw [← e 14 (by decide)]; exact h), fun x l h => M.swap x l (by rw [← e 16 (by decide)]; exact h),
+    fun x hx => by rw [e 12 (by decide)]; exact M.list' (hP.made 12 (by decide)) x hx trivial, fun x hx hr => by rw [e 14 (by decide)]; exact M.tree' (hP.made 14 (by decide)) x hx hr, fun k x k1 k7 hx => ?_⟩
   · by_cases hk : k < 23
     · exact semOf_short (hP.made k hk) (by rw [← e k hk]; exact h)
     · rw [show (outside F P).program k x = none from hP.none k (by omega) x] at h; cases h

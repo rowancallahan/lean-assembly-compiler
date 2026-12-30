@@ -13,9 +13,9 @@ instance (O : Outside) (M : Machine) (path : Text) : Decidable (Lists O M path) 
 def LIM : UInt64 := 1000000000
 def fresh : Cache := fun _ => none
 def first (O : Outside) (M : Machine) (path : Text) : Found × UInt64 × Cache := lookAt O M LIM path 0 fresh
-/-- **at these paths `drive` finds nothing**: a sector cannot be read, or a program gives up, or it is too much work. What this is, is said by the functions `lookAt` and `finding`, from the disks and the programs alone -/
+/-- **at these paths `drive` finds nothing**: a sector cannot be read, or `path`, `dir`, `once` or `fat` gives up, or it is too much work. What this is, is said by the function `lookAt`, from the disks and the programs alone -/
 def lost (O : Outside) (M : Machine) (path : Text) : Bool :=
-  if wide path then ¬Lists O M path.dropLast ∧ ((first O M path.dropLast).1.none' ∨ finding O M ((first O M path.dropLast).2.1 + 500000000) 1000 500000 [path.dropLast] (first O M path.dropLast).2.1 (first O M path.dropLast).2.2 = none)
+  if wide path then ¬Lists O M path.dropLast ∧ (first O M path.dropLast).1.none'
   else ¬Lists O M path ∧ (first O M path).1.none'
 /-- the directories that `find` leaves out, counted from the last -/
 def slow (O : Outside) (M : Machine) (path : Text) : Nat → Bool :=
@@ -230,7 +230,7 @@ theorem wide_ok {n s c x path} {most : UInt64} (H : Holds s.mem c) (D : During L
     rw [slice_take _ _ _ _ (by rw [List.length_dropLast]; omega)] at h; rw [h, List.length_dropLast, List.dropLast_eq_take]
   have m20 : UInt64.toNat 1048576 = 1048576 := by simp only [UInt64.reduceToNat]
   have lk := look_ok K R T hv TXT_place hcmd H D h10 g31 pp pt 1 1048576 0x1800000 rfl (by omega) hr
-  have lo : lost O M path = decide (¬Lists O M path.dropLast ∧ ((first O M path.dropLast).1.none' ∨ finding O M ((first O M path.dropLast).2.1 + 500000000) 1000 500000 [path.dropLast] (first O M path.dropLast).2.1 (first O M path.dropLast).2.2 = none)) := by unfold lost; rw [if_pos hw]
+  have lo : lost O M path = decide (¬Lists O M path.dropLast ∧ (first O M path.dropLast).1.none') := by unfold lost; rw [if_pos hw]
   have sl : slow O M path = slows O M ((first O M path.dropLast).2.1 + 500000000) 1000 500000 [path.dropLast] (first O M path.dropLast).2.1 (first O M path.dropLast).2.2 := rfl
   have lt47 : path.dropLast.getLast? = some 47 := by rw [dl]; simp
   generalize path.dropLast = p at *
@@ -267,13 +267,12 @@ theorem wide_ok {n s c x path} {most : UInt64} (H : Holds s.mem c) (D : During L
     rw [d3, d2, ← dd] at D4
     cases hf : finding O M (ca + 500000000) 1000 500000 [p] ca C with
     | none =>
-      rw [hf] at an
-      rw [event_none (by rw [dk, lo, if_pos (by simp [li, hf])]), ← dd]; exact (say_ok K R hv H4 D4 S4 0 an).more (by omega)
+      exact absurd hf (finding_ends R T _ _ _ _ _ _ (by omega) (Nat.le_refl _) (fun q hq => by rw [List.mem_singleton.1 hq]; exact P) e1)
     | some a =>
       rw [hf] at an; simp only [Option.map_some, List.nil_append] at an
       have tr := finding_true R T (ca + 500000000) 1000 500000 [p] ca C a (by omega) (fun q hq => by rw [List.mem_singleton.1 hq]; exact P) e1 hf
       have dt : theDisk O M path = some a := by
-        rw [dk, lo, if_neg (by simp [hf]; intro _; cases f1 with | no => exact absurd rfl hn | big => rfl | yes t => rfl), if_neg hL, ht, sl]; exact congrArg some tr.symm
+        rw [dk, lo, if_neg (by simp; intro _; cases f1 with | no => exact absurd rfl hn | big => rfl | yes t => rfl), if_neg hL, ht, sl]; exact congrArg some tr.symm
       by_cases b : most.toNat < a.length
       · rw [if_pos b] at an; rw [event_big dt b, ← dd]; exact (say_ok K R hv H4 D4 S4 1 an.2.2).more (by omega)
       · rw [if_neg b] at an; rw [event_yes dt b, ← dd]; exact (give_ok K R hv H4 D4 S4 a (by omega) an.2.1 an.2.2).more (by omega)

@@ -47,7 +47,7 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 *At the start, before anything can be typed.* These depend on the machine, not on what a disk holds:
 - `STOP: start` (`entry.S`): no AVX, page tables of five levels, or not 514 MiB of memory at one place.
 - `STOP` (`base.lean`): the firmware knows no disk at all, or more than 4000; it has no screen, or says a mistake when asked for them; a line of the screen has more than 65536 bytes, or the screen more than 65536 lines.
-- `STOP` (`drive`): the pixels are of a kind that we do not know; fewer than 45 columns or 16 rows; **or a screen that is too big: its rows need more than 60000 bytes** (253 columns with more than 117 rows). Then a larger font helps; it could show fewer rows instead, which is not done.
+- `STOP` (`drive`): the pixels are of a kind that we do not know; fewer than 45 columns or 16 rows. No screen is too big for the rows: only as many are used as have room in 60000 bytes, and below them it stays black (`Screen.rowsOf`, `spec/Session.lean`). With the small font and 3840 x 2160 points these are 117 of 120. Until 2026-12-30 such a screen ended here.
 
 *Afterwards, by our own programs:*
 
@@ -58,8 +58,9 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 | `step` gives up, or its next input would be over 1 MiB | **no, for all disks and all keys** (`never_too_long`, `proofs/Shown.lean`; `step_fits`), in the loop of theorem 1 |
 | `step` wants something that `drive` refuses: more than 900000 bytes, a path over 254, a tool without a number, a tool's input over 1 MiB | **no**, by the same theorem |
 | `pixels` gives up | **no**: `drive` asks for at most 1 MiB of pixels at a time (`show_ok`, `proofs/Paint.lean`; `pixels_fits`) |
-| one row of letters needs more than 1 MiB of pixels | only with a very wide screen and a very large font, and then at the first picture, before a key |
-| a tool, `fat`, `dir`, `path`, `once`, `list` or `tree` gives up | does not stop the machine: a message, or the path is not there |
+| one row of letters needs more than 1 MiB of pixels | not with our three fonts: at most 255 cells of 17 x 37 points, 641580 bytes |
+| `list` or `tree` gives up | **no, for all disks** (`Entries.Long.m_len` and `Tree.Long.m_len`, `proofs/Lengths.lean`; `finding_ends`, `proofs/Below.lean`); it would not stop the machine |
+| a tool, `fat`, `dir`, `path` or `once` gives up | does not stop the machine: a message, or the path is not there. Only a tool can, when its output is too long or `sort` gets too many lines |
 | a record of `drive` is out of bounds, or `drive` meets something that it does not expect | not known, and **not proved impossible**: `whole` says what is on the screen if the machine comes so far, not that it does. Tested: no session of any test may stop |
 
 *Because of the firmware:* a call that never comes back, a fault inside it, or an interrupt that cannot be turned off. We cannot exclude these. A mistake that it reports when a sector or a key is read does not stop us: the path is not there, or there was no key.

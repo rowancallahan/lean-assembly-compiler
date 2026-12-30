@@ -21,7 +21,9 @@ theorem says_ok {k : Nat} {x l : List UInt8} (h : says k x = some l) : l = our k
 theorem world_says : world.program = says := rfl
 theorem world_ours : Ours world := by
   have g : ∀ {k : Nat} {x l : List UInt8} {f : List UInt8 → List UInt8}, says k x = some l → our k x = f x → l = f x := fun h e => (says_ok h).1.trans e
-  refine ⟨fun x l h => g h (by simp [our]), fun p x l h => (says_ok h).2, fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun k x k1 k7 _ => ?_⟩
+  refine ⟨fun x l h => g h (by simp [our]), fun p x l h => (says_ok h).2, fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x l h => g h (by simp [our]), fun x h => ?_, fun x h h2 => ?_, fun k x k1 k7 _ => ?_⟩
+  · rw [world_says, says, show our 12 x = Entries.m x by simp [our], if_pos (Entries.Long.m_len x h)]; exact Option.some_ne_none _
+  · rw [world_says, says, show our 14 x = Tree.m x by simp [our], if_pos (Tree.Long.m_len x h h2)]; exact Option.some_ne_none _
   have n1 := UInt8.le_iff_toNat_le.1 k1; have n7 := UInt8.le_iff_toNat_le.1 k7; simp only [UInt8.reduceToNat] at n1 n7
   have e : our (Step.place k) x = Step.program k x := by
     unfold Step.place; by_cases c : k < 8
