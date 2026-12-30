@@ -168,6 +168,7 @@ theorem reads_eq {x e r} (f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i 
         have inner := ih m (d + 1) 2 g.to (bsize (after q b) + 1) (bsize (after q b) + 2) (D + 1) _ _ _ l1 (after q b) [7] [6] [6] (bpush (bpush (bpush (after q b) 7) 6) 6) w1 (by omega) (by omega)
           (by rw [add_nat _ _ (by simp; omega), hd]; rfl) (by omega) num_nothing num_empty num_empty (by simp [bpush]) e1 e2 (by simp [bpush]; omega)
         rw [show (2 : UInt64).toNat = 2 from rfl] at inner
+        show Got x e r l.length D pre _ (match readPat k f m (D + 1) 2 .nothing .empty .empty l1 with | none => none | some (g, l) => readPat k f m D 0 A (.seq P C) g l)
         cases q1 : readPat k f m (D + 1) 2 .nothing .empty .empty l1 with
         | none => rw [q1] at inner; have inner : _ = _ := inner; simp only [inner, beq_self_eq_true, if_true]; exact rfl
         | some g1 =>
@@ -179,5 +180,5 @@ theorem reads_eq {x e r} (f : Bool) (k : Kind) (n : Nat) : ∀ (m : Nat) (d s i 
             have h5 := room3 _ _ _ _ _ _ _ _ hr
             have := nA.2; have := nS.2; omega
           · simp only [beq_eq_false_iff_ne.2 i1, Bool.false_eq_true, if_false]
-            have := ih m d 0 _ p (bsize (after q b)) D A _ g1 l4 pre la l2 lg _ i2 (by omega) (by omega) hd (by omega) nA nS i5 (by rw [i6, hS]) hp hSs i4
+            have := ih m d 0 _ p (bsize (after q b)) D A _ g1 l4 pre la l2 lg (reads n x k.code (oneIf f) (d + 1) 2 (bsize (after q b) + 1) (bsize (after q b) + 2) g.to e (bpush (bpush (bpush (after q b) 7) 6) 6)).b i2 (by omega) (by omega) hd (by omega) nA nS i5 (by rw [i6, hS]) hp hSs (by omega)
             exact this.mono (by omega)
