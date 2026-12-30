@@ -89,10 +89,13 @@ def a9 (o : Buf) (s t n f : UInt64) : Buf :=
 
 /-- b.cond-form word with base `c` (b.cond or cbnz/cbz) at word `h` to word `b` -/
 def a16 (c h b : UInt64) : UInt64 := c ||| (((b - h) &&& a_33) <<< 5)
+/-- a conditional branch (base `c`: b.cond) to a stub at word `b` near the start; beyond the reach of ±2^18 words the opposite condition jumps over a `b` -/
+def a38 (o : Buf) (c b : UInt64) : Buf :=
+  let h := bsize o;
+  if h < 262144 then bpush o (a16 c h b) else bpush (bpush o (a16 (c ^^^ 1) h (h + 2))) (a_20 ||| ((b - (h + 1)) &&& a_34))
 /-- push register d: sub x11, x11, #8; subs x16, x11, x10; b.lo OOM; str d, [x11] -/
 def a10 (o : Buf) (d : UInt64) : Buf :=
-  let h := bsize o;
-  bpush (bpush (bpush (bpush o (a2 11 11 8)) (a33 11 10)) (a16 1409286147 (h + 2) 1)) (a35 a_16 d 11 0)
+  bpush (a38 (bpush (bpush o (a2 11 11 8)) (a33 11 10)) 1409286147 1) (a35 a_16 d 11 0)
 /-- pop two: x6 := top, x5 := below; x11 += k -/
 def a11 (o : Buf) (k : UInt64) : Buf := bpush (bpush o (a32 6 5 11)) (a1 11 11 k)
 /-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8 udiv 9 urem 10 via msub) on x5, x6 → x5, stored over the top -/
@@ -129,8 +132,7 @@ def a13 (o : Buf) (p u : UInt64) : Buf :=
       (a35 4177526784 14 16 2)
   else
     let o1 := bpush (bpush (a11 o 8) (a32 7 14 5)) (a33 7 14);
-    let h := bsize o1;
-    bpush (bpush (bpush (bpush (bpush o1 (a16 1409286146 h 6)) (a34 15 5 7)) (a35 4177526784 6 15 2))
+    bpush (bpush (bpush (bpush (a38 o1 1409286146 6) (a34 15 5 7)) (a35 4177526784 6 15 2))
       (a1 7 7 1)) (a35 4177526784 7 5 0)
 
 /-- the code before the defs: word 0 = b start (patched), the out-of-memory (1–5) and capacity (6–10) stubs; at word 11 the routine for `bnew` (as `g34`, called with bl; u = the
@@ -146,17 +148,17 @@ def a14 (o : Buf) (u : UInt64) : Buf :=
   let h := bsize o4;
   let o5 := a6 (bpush (bpush o4 (a33 11 6)) (a16 1409286147 (h + 1) 1)) 7 u;
   bpush (bpush (bpush (bpush (bpush o5 (a35 4177526784 31 5 0)) (a35 4177526784 7 5 1)) (a1 10 6 0)) (a36 a_18 31 10 g_908)) 3592356800
-/-- emit b (d = 0) or bl (d = 1) from here to word `b` (error flag if beyond ±1 MiB, as Gen) -/
+/-- emit b (d = 0) or bl (d = 1) from here to word `b` (reach ±2^25 words, the code has fewer than 2^19) -/
 def a17 (r o : Buf) (d b : UInt64) : Buf × Buf :=
   let h := bsize o;
   let w := (if d == 1 then a_21 else a_20) ||| ((b - h) &&& a_34);
-  if g14 h b == 1 then (r, bpush o w) else (g16 r, bpush o w)
-/-- patch the placeholder at word `p` (b, b.cond or cbnz with offset 0) to jump here -/
+  (r, bpush o w)
+/-- patch the placeholder at word `p` (b, b.cond or cbnz with offset 0) to jump here (error flag if a b.cond or cbnz does not reach) -/
 def a18 (r o : Buf) (p : UInt64) : Buf × Buf :=
   let h := bsize o;
   let v := bget o p;
   let w := (if (v >>> 26) == 5 then v ||| ((h - p) &&& a_34) else a16 v p h);
-  if g14 p h == 1 then (r, bset o p w) else (g16 r, bset o p w)
+  if (if (v >>> 26) == 5 then g_1 else g14 p h) == 1 then (r, bset o p w) else (g16 r, bset o p w)
 
 /-- the start code (as `g35`): work under 24 bytes ⇒ x0 = −1 at once; save x30/x8, input to x12/x13, no free block, call main
 (at word `w`), copy the output buffer's low bytes to [x3] -/
@@ -356,9 +358,8 @@ def a26 (x r o k t : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let r1 := g15 (g15 (g15 (g15 (g15 r 0 (i + 6)) 1 p) 7 s) 2 q) 6 2;
   let h := bsize o;
   let o1 := a10 (a10 o 30) 8;
-  let o2 := bpush (bpush (a5 (bpush o1 (a1 8 11 0)) 11 11 (g_0 - ((s - p) <<< 3))) (a33 11 10)) 0;
-  let h2 := bsize o2 - 1;
-  (r1, (bset o2 h2 (a16 1409286147 h2 1), (g18 (g18 k 0 12 0 0) 1 1 0 0, bpush t h)))
+  let o2 := bpush (a5 (bpush o1 (a1 8 11 0)) 11 11 (g_0 - ((s - p) <<< 3))) (a33 11 10);
+  (r1, (a38 o2 1409286147 1, (g18 (g18 k 0 12 0 0) 1 1 0 0, bpush t h)))
 
 /-- one step of the main loop: a def header (no pending items) or one work item -/
 def a27 (x r o k t f : Buf) : Buf × (Buf × (Buf × (Buf × Buf))) :=
@@ -405,7 +406,7 @@ def a30 (c : List UInt8) (x : Buf) (u : UInt64) : List UInt8 :=
     if w == 0 then [] else
     let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
     let (r1, o) := a29 16777216 x2 r (a14 bnew u) bnew bnew bnew;
-    if bget r1 4 == 1 then [] else if 16777215 < bsize o then [] else if 262143 < bsize o then [] else
+    if bget r1 4 == 1 then [] else if 16777215 < bsize o then [] else if 524287 < bsize o then [] else
     g40 16777216 c o 0 []
   else []
 

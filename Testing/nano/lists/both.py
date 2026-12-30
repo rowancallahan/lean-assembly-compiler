@@ -33,10 +33,12 @@ def lean(W, T, n=150):
     return list(zip(V, E))
 def text(p):
     return p.replace("@", "\n") + "\n"
-if __name__ == "__main__":
-    chk, W = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); L = [l.rstrip("\n").split("|", 1) for l in open(sys.argv[3]) if l.strip() and l[0] != "#"]
+def cases(f):
+    L = [l.rstrip("\n").split("|", 1) for l in open(f) if l.strip() and l[0] != "#"]
     T = [text(p) for _, p in L]; one = re.compile(r"def f( \(\w+ : List UInt8\) :| : List UInt8 (→|->)) UInt64\s")   # m calls such an f
-    T = [t if "def m " in t else t + "def m (x : List UInt8) : List UInt8 := put [] " + ("(f x)" if one.search(t) else "1") + "\n" for t in T]
+    return L, [t if "def m " in t else t + "def m (x : List UInt8) : List UInt8 := put [] " + ("(f x)" if one.search(t) else "1") + "\n" for t in T]
+if __name__ == "__main__":
+    chk, W = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); L, T = cases(sys.argv[3])
     A, B = nano(chk, W, T), lean(W, T); bad = 0
     for (n, p), (a, w), (b, e) in zip(L, A, B):
         s = "BAD " if a is not None and a != b else "gap " if a is None and b is not None else "    "; bad += s == "BAD "

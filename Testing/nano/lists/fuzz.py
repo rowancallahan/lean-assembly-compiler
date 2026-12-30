@@ -76,14 +76,17 @@ def hurt(t, V, D):
     elif k == "let": q = [m.end() for m in re.finditer("=> ", p)]; i = R.choice(q); p = p[:i] + f"let {R.choice(W)} {R.choice([': UInt64 ', ''])}:= {R.choice(W + ['3', tl, b + '.toUInt64'])}; " + p[i:]
     elif k == "wild": p = p.replace(R.choice([" " + tl, b]) + " ", R.choice([" _ ", tl]) + " ", 1)
     return t[:a] + p + t[e:], k
-if __name__ == "__main__":
-    chk, W, n, seed = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); R.seed(seed); T, K = [], []
+def programs(n):
+    T, K = [], []
     while len(T) < n:
         t, V, D = prog(); k = "right"
         if len(T) % 3:
             t, k = hurt(t, V, D)
             if R.random() < .3: t, k2 = hurt(t, V, D) if "def f " in t and "def m " in t else (t, k)
         if len(t) < 3000: T.append(t); K.append(k); F = None
+    return T, K
+if __name__ == "__main__":
+    chk, W, n, seed = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); R.seed(seed); T, K = programs(n)
     A, B = both.nano(chk, W, T), both.lean(W, T); bad = 0; C = collections.defaultdict(collections.Counter)
     for i, (k, (a, w), (b, e)) in enumerate(zip(K, A, B)):
         s = "wrong accept" if a is not None and b is None else "WRONG VALUE" if a is not None and a != b else "both" if a is not None else "refused, valid" if b is not None else "both refuse"

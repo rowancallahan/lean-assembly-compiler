@@ -205,8 +205,8 @@ def e29 (t : Buf) (a b j : UInt64) (o : Buf) : UInt64 × (Buf × Buf) :=
 
 /-! ### the stages -/
 def e71 (t : Buf) : Buf := if t19 16777216 t 0 == 1 then t else if t19 16777216 t 0 == 2 then t16 16777216 t 0 0 bnew 0 bnew else bnew
--- as t10, but with the first stage that refuses the words t, or 0.  1 first word, 2 `∧` with `&&`, 3 `namespace`, 4 dots, 5 projections, 6 methods, 7 `fun`, 8 loops, 9 pipes, 10 values, 11 comparisons, 12 `match`, 13 clause order, 14 `_` in clauses, 15 `_`, 16 typed `let`,
--- 17 names, 18 types, 20 parser, 21 number rule, 22 ownership, 23 code
+-- as t10, but with the first stage that refuses the words t, or 0.  1 first word, 2 `∧` with `&&`, 3 `namespace`, 4 dots, 5 projections, 6 methods, 7 lists taken apart, 8 `fun`, 9 loops, 10 pipes, 11 values, 12 comparisons, 13 `match`, 14 clause order, 15 `_` in clauses, 16 `_`, 17 typed `let`,
+-- 18 names, 19 types, 20 parser, 21 number rule, 22 ownership, 23 code
 def e30 (t : Buf) : UInt64 × Buf :=
   if t392 (bget t 0) == 0 then (1, bnew) else
   let a := t138 16777216 t 0 0 0;
@@ -218,29 +218,31 @@ def e30 (t : Buf) : UInt64 × Buf :=
   if bsize d == 0 then (5, bnew) else
   let e := t97 d;
   if bsize e == 0 then (6, bnew) else
-  let f := t127 e;
-  if bsize f == 0 then (7, bnew) else
+  let e1 := t309 e;
+  if bsize e1 == 0 then (7, bnew) else
+  let f := t127 e1;
+  if bsize f == 0 then (8, bnew) else
   let g := t152 f;
-  if bsize g == 0 then (8, bnew) else
+  if bsize g == 0 then (9, bnew) else
   let h := t30 g;
-  if bsize h == 0 then (9, bnew) else
+  if bsize h == 0 then (10, bnew) else
   let i := t344 h;
-  if bsize i == 0 then (10, bnew) else
+  if bsize i == 0 then (11, bnew) else
   let j := t41 i;
-  if bsize j == 0 then (11, bnew) else
+  if bsize j == 0 then (12, bnew) else
   let k := t20 j;
-  if bsize k == 0 then (12, bnew) else
+  if bsize k == 0 then (13, bnew) else
   let l := t58 k;
-  if bsize l == 0 then (13, bnew) else
+  if bsize l == 0 then (14, bnew) else
   let o := t54 l;
-  if bsize o == 0 then (14, bnew) else
+  if bsize o == 0 then (15, bnew) else
   let p := t80 16777216 o 0 0;
-  if bsize p == 0 then (15, bnew) else
+  if bsize p == 0 then (16, bnew) else
   let q := t137 p;
-  if bsize q == 0 then (16, bnew) else
-  if j10 q == 0 then (17, bnew) else
+  if bsize q == 0 then (17, bnew) else
+  if j10 q == 0 then (18, bnew) else
   let r := i0 (t255 q);
-  if bsize r == 0 then (18, bnew) else (0, r)
+  if bsize r == 0 then (19, bnew) else (0, r)
 -- e31: g42 with 1 for code and 0 for none, written by build.py
 def e32 (t : Buf) : UInt64 :=
   let (v, z) := e30 t;
@@ -521,19 +523,20 @@ def e66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 4 then «a name with a dot, a field or a constructor that nano cannot read here»(o)
   else if v == 5 then «a field that nano cannot read here»(o)
   else if v == 6 then «an operator or a method that nano does not have here»(o)
-  else if (if v == 7 then e52 16777216 t i b 72 else 1) == 0 then «the cases of this definition do not fit its type: each case needs one pattern for each argument»(o)
-  else if v == 7 then «`fun` stands where nano has none: only a whole definition can be a function»(o)
-  else if v == 8 then «this form of definition by cases is not supported»(o)
-  else if v == 9 then «this use of `|>`, `<|` or `$` is not supported»(o)
-  else if v == 10 then «this value of a structure or an inductive type is not supported here»(o)
-  else if v == 11 then «this comparison is not supported here»(o)
-  else if v == 12 then (if e52 16777216 t i b 30 == 1 then «`match` on a list is not supported: use `rd` and an index»(o) else «this `match` is not supported»(o))
-  else if v == 13 then «the cases must be `0` first and then `n + 1`»(o)
-  else if v == 14 then «this pattern is not supported»(o)
-  else if v == 15 then «`_` cannot stand here»(o)
-  else if v == 16 then «this type after `let` is not supported»(o)
-  else if v == 17 then «two names collide here»(o)
-  else if v == 18 then «this type is not supported, or a field or constructor does not fit it»(o)
+  else if v == 7 then «a list is taken apart by the two cases `[]` and `b :: t`; there `b` stands only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind»(o)
+  else if (if v == 8 then e52 16777216 t i b 72 else 1) == 0 then «the cases of this definition do not fit its type: each case needs one pattern for each argument»(o)
+  else if v == 8 then «`fun` stands where nano has none: only a whole definition can be a function»(o)
+  else if v == 9 then «this form of definition by cases is not supported»(o)
+  else if v == 10 then «this use of `|>`, `<|` or `$` is not supported»(o)
+  else if v == 11 then «this value of a structure or an inductive type is not supported here»(o)
+  else if v == 12 then «this comparison is not supported here»(o)
+  else if v == 13 then (if e52 16777216 t i b 30 == 1 then «a `match` on a list has the two cases `[]` and `b :: t` and is the whole body of a definition»(o) else «this `match` is not supported»(o))
+  else if v == 14 then «the cases must be `0` first and then `n + 1`»(o)
+  else if v == 15 then «this pattern is not supported»(o)
+  else if v == 16 then «`_` cannot stand here»(o)
+  else if v == 17 then «this type after `let` is not supported»(o)
+  else if v == 18 then «two names collide here»(o)
+  else if v == 19 then «this type is not supported, or a field or constructor does not fit it»(o)
   else if v == 21 then «nano cannot see the type of a number here: write its type, as in `(8 : UInt64)`»(o)
   else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
   else if v == 23 then «the code gets too long, or this definition has too many variables»(o)
@@ -589,7 +592,7 @@ def m (x : List UInt8) : List UInt8 :=
     else if v == 1 then «: a program starts with `def`, `structure` or `inductive`»(e63 x (e12 t p 0) (e64 x (e12 t p 0)))
     else if v == 3 then «`namespace`, `section` and `end` do not fit: they may stand before the first and behind the last declaration»(e64 x (e12 t p 0))
     else
-      let z := if v == 17 then e51 16777216 t 0 else bsize t;
+      let z := if v == 18 then e51 16777216 t 0 else bsize t;
       if z < bsize t then « is a name of Lean's library or of nano: choose another one»(e63 x (e12 t p z) (e64 x (e12 t p z)))
       else
         let s := e34 16777216 t 0 bnew;

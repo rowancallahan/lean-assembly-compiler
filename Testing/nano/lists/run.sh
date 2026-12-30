@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# lists/run.sh OUTDIR [SEED]: definitions that take a list apart, `[]` and `b :: t` (Testing/notes/LISTS.md).  UNPROVEN test glue.
+# 1. the stage's code against its rules, word for word, on the programs of 2 (code.lean); 2. the rules against Lean: cases.txt and 600 random programs, verdicts and values (both.py, fuzz.py);
+# 3. the machine code against Lean: programs/ up to 1 MiB of input, cases.txt, 300 random programs; out of memory and compiled without frees must be 0 (bin.py); 4. planted mistakes (plant.py)
+set -euo pipefail
+O=$(mkdir -p "$1" && cd "$1" && pwd); SEED=${2:-1}; H=$(cd "$(dirname "$0")" && pwd); cd "$H/../../.."; R=$PWD; export PATH=$HOME/.elan/bin:$PATH
+mkdir -p "$O/pkg"; cp lean-toolchain "$O/pkg/"
+exe() { printf '[[lean_exe]]\nname = "%s"\nsrcDir = "%s"\nroot = "%s"\n' "$1" "$2" "$1"; }
+{ printf 'name = "lists"\nmoreLeanArgs = ["--tstack=400000"]\n[[lean_lib]]\nname = "Src"\nsrcDir = "%s"\nroots = ["Nano.Parser.NumSpec"]\nglobs = ["Nano.+", "Spec.+"]\n' "$R"
+  exe check "$R/Testing/nano/v2self/numrule"; exe code "$H"; } > "$O/pkg/lakefile.toml"
+( cd "$O/pkg" && lake build check code > build.log 2>&1 ) || { tail -20 "$O/pkg/build.log"; exit 1; }
+B="$O/pkg/.lake/build/bin"
+python3 "$H/both.py" "$B/check" "$O/cases" "$H/cases.txt"
+python3 "$H/fuzz.py" "$B/check" "$O/fuzz" 600 "$SEED" | tail -1
+cat "$O/cases/list" "$O/fuzz/list" > "$O/list"; "$B/code" "$O/list" > "$O/code.out"
+[ "$(grep -c DIFFERENT "$O/code.out" || true)" = 0 ]; [ "$(grep -c 'same$' "$O/code.out")" -gt 300 ]; echo "code = rules, word for word: $(wc -l < "$O/code.out") programs"
+python3 Testing/nano/memory/free/build.py "$O/free"
+python3 "$H/bin.py" "$O/free" "$O/bin" 300 "$SEED"
+python3 "$H/plant.py" "$O/plant"
+echo "lists: OK"

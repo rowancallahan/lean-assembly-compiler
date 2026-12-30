@@ -136,6 +136,22 @@ nano has no list to put in the empty place. Write a structure with the list and 
 `rd`, `len` and `len'` read both. nano keeps them apart, Lean does not: the first `List UInt8` of a definition is the program's input. **For a list that the program builds write `Bytes`:** `def last (o : Bytes) : UInt64 := rd o (len o - 1)`.
 `Bytes` is `List UInt8` under another name; behind the input either word will do. A definition that gets the input in one place and a built list in another is refused: write it twice. (`Testing/notes/READ_BUILT.md`)
 
+**Taking a list apart** as Lean writes it (`Testing/notes/LISTS.md`):
+
+```
+def sum : List UInt8 → UInt64
+  | [] => 0
+  | b :: t => b.toUInt64 + sum t
+
+def go (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  match x with
+  | [] => o
+  | b :: t => go t (put o b.toUInt64)
+```
+
+In the case `b :: t`, `b` may stand only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind, this one or an earlier one. From outside, the list in a call is a name: `sum x`, not `sum (f x)`. In front of a `match` the list has its own group: `(x : List UInt8) (o : List UInt8)`, not `(x o : List UInt8)`.
+Not there yet: `e :: r` and `++` as a value, `a :: b :: t` and `10 :: t` as patterns, `map`, `filter`, `foldl`. A definition that does something after its own call (`b.toUInt64 + sum t`) needs 64 bytes of work memory for each byte of the list.
+
 ## Names nano refuses
 * **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.
   A variable may have these names.
