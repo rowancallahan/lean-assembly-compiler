@@ -202,7 +202,7 @@ def read (tools old : List Text) (l : Text) : Res Cmd := do
   .ok c
 
 /-! ## The meaning -/
-/-- what a tool gives: what `$?` is then, its output, a message, and how many bytes of files it had to read -/
+/-- what a tool gives: what `$?` is then, its output, a message, and how much work it was to read its files -/
 structure Gave where
   status : UInt8
   output : Text
@@ -232,9 +232,10 @@ structure State where
 def mostTools : Nat := 1000
 /-- so many bytes, each: a script; the words of one tool or of one `for`, with the names that a `*` finds; all variables with their names -/
 def room : Nat := 60000
-/-- So much work for one script. It is counted in bytes that are read and made, and does not depend on the machine: a tool counts `look`, its input and its output; a word with a `*` counts `look` and the names in the directory; `x=word` and a `for` count 1000. About 30 seconds with a slow disk. -/
-def mostWork : Nat := 2 ^ 28
+/-- So much work for one script. It is counted in bytes, and does not depend on the machine: a tool counts `look`, its input and its output; a file that is read counts `look` and each of its bytes 8, because the firmware is slow; a word with a `*` counts `look` and the names in the directory; `x=word` and a `for` count 1000. Measured in QEMU without KVM this is 11 to 39 seconds (SHELL.md). -/
+def mostWork : Nat := 2 ^ 26
 def look : Nat := 65536
+def reading (t : Text) : Nat := look + 8 * t.length
 def size (l : List Text) : Nat := (l.map (·.length + 1)).sum
 
 def value (s : State) (w : Word) : List (UInt8 × Bool) := w.flatMap fun
@@ -274,12 +275,12 @@ def pipe (W : World) (s : State) (inp : Option Text) : List Simple → Except Te
   | [] => .ok (⟨[], 0, inp.getD [], []⟩, 0)
   | c :: l => do
     let (ws, k) ← words W s c.words
-    let (g, i) := match c.file with
-      | none => (W.tool ws inp, inp.getD [])
+    let (g, i) := match c.file with      -- and what its input counts
+      | none => (W.tool ws inp, (inp.getD []).length)
       | some f => match W.file (flat s f) with
-        | some i => (W.tool ws (some i), i)
-        | none => (⟨1, [], flat s f ++ txt ": there is no such file", 0⟩, [])
-    let k := k + look + i.length + g.work + g.output.length
+        | some i => (W.tool ws (some i), reading i + i.length)
+        | none => (⟨1, [], flat s f ++ txt ": there is no such file", 0⟩, look)
+    let k := k + look + i + g.work + g.output.length
     if l.isEmpty then .ok (⟨[ws], g.status, g.output, g.said⟩, k) else
     let (r, k') ← pipe W s (some g.output) l
     .ok (⟨ws :: r.words, r.status, r.output, g.said ++ r.said⟩, k + k')

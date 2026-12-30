@@ -34,8 +34,9 @@ GOES = ["", "\n \n", "p0 \"$?\"", "x=\"$?\"; p0 \"$x$?\"", "p0 | p0 \"$?\"", "fo
 # each of these goes on in bash; here a limit stops it, and what it did before is the same
 MANY = " ".join(str(i) for i in range(32))
 STOPS = ["p0 *", "p1; p0 a | p0 -*", "for f in *; do p0 \"$f\"; done", "p0 a; p0 ?F", "p0;" * 1001, "p0; " * 999 + "p0 | p0", f"for x in {MANY}; do for y in {MANY}; do p0 \"$x$y\"; done; done", "x=abcdefghij; p0; for y in " + "a " * 16 + "; do x=\"$x$x\"; done; p1",
-    "x=" + "a" * 700 + "; p0; for y in " + "a " * 9 + "; do p0 " + "\"$x\" " * 100 + "; done", f"p0; for x in {MANY}; do for y in {MANY}; do for z in {MANY}; do for a in {MANY}; do b=1; done; done; done; done; p1"]      # a name -F is there
-FIXED = [(t, "no") for t in REFUSED] + [(t, "more") for t in WANTS] + [(t, "ok") for t in GOES + ["az=a; for zz9_ in z Z 0 9; do p0 \"$az${zz9_}\"; done", "p0;" * 900, "if p0; then " * 300 + "p1" + "; fi" * 300]] + [("p0;" * 4100, "no"), ("p0 '" + "a" * 60000 + "'", "no"), ("p0 '" + "a" * 59994 + "'", "ok")] + [(t, "stop") for t in STOPS]
+    "x=" + "a" * 700 + "; p0; for y in " + "a " * 9 + "; do p0 " + "\"$x\" " * 100 + "; done", f"p0; for x in {MANY}; do for y in {MANY}; do for z in {MANY}; do for a in {MANY}; do b=1; done; done; done; done; p1", "p0 | p0;" * 500 + "p0", "p0; for y in a; do " + "; ".join("b" * 5900 + "cdefg"[i] + "=\"$y$y\"" for i in range(5)) + "; x=" + "a" * 14 + "; for y in " + "a " * 12 + "; do x=\"$x$x\"; done; done; p1"]      # a name -F is there
+WHY = ["begins with -"] * 4 + ["1000 tools"] * 3 + ["variables", "too many words", "too much work", "1000 tools", "variables"]; assert len(WHY) == len(STOPS)
+FIXED = [(t, "no") for t in REFUSED] + [(t, "more") for t in WANTS] + [(t, "ok") for t in GOES + ["az=a; for zz9_ in z Z 0 9; do p0 \"$az${zz9_}\"; done", "p0;" * 900, "p0; " * 998 + "p0 | p0", "if p0; then " * 300 + "p1" + "; fi" * 300]] + [("p0;" * 4100, "no"), ("p0 '" + "a" * 60000 + "'", "no"), ("p0 '" + "a" * 59994 + "'", "ok")] + [(t, "stop") for t in STOPS]
 def case(i):
     R = random.Random(f"{SEED}/{i}"); s = script(R, []); k = i % 3
     if k:      # hostile: something else at any place, a piece cut out or doubled, or the end cut off
@@ -68,6 +69,7 @@ if __name__ == "__main__":
     r = subprocess.run([exe], input="".join(s.hex() + "\n" + "".join(f"{n.hex()}\n{b.hex()}\n" for n, b in paths(fs).items()) + "\n" for s, fs in C), capture_output=True, text=True); assert r.returncode == 0, r.stderr[-500:]
     A = [l.split(" ") for l in r.stdout.split("\n")[:-1]]; T = [a[:2] for a in A]; A = [a[2:] for a in A]; assert len(A) == N, (len(A), N); seen = collections.Counter(); why = collections.Counter()
     for (s, w), a in zip(FIXED, A): assert a[0] == w, ("not as wanted", s, w, a)
+    for s, w in zip(STOPS, WHY): a = A[FIXED.index((s, "stop"))]; assert w.encode() in bytes.fromhex(a[3]), ("not as wanted", s[:80], w, bytes.fromhex(a[3]))
     with ThreadPoolExecutor(8) as p: B = list(p.map(lambda c, a: bash(c, a[0] in ("ok", "stop")), C, A))      # what is refused is only read by bash, it does not run
     for c, a, (b, err, bad) in zip(C, A, B):
         seen[a[0]] += 1

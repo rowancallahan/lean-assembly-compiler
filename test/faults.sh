@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# faults.sh OUTDIR LEANDIR NANO, ONLY="dir list": those programs: plants mistakes in copies of the programs of nano/; fuzz.py, listing.py, qemu.py must notice each. OUTDIR is what build.sh, host.sh and fuzz.py made. UNPROVEN test glue.
+# faults.sh OUTDIR LEANDIR NANO, ONLY="dir list": those programs, MATCH=TEXT: those mistakes whose first text has it: plants mistakes in copies of the programs of nano/; fuzz.py, listing.py, qemu.py must notice each. OUTDIR is what build.sh, host.sh and fuzz.py made. UNPROVEN test glue.
 set -euo pipefail
 H=$(cd "$(dirname "$0")/.." && pwd); O=$(cd "$1" && pwd); L=$(cd "$2" && pwd); N=$(cd "$3" && pwd); export H O L N
-one() { set -euo pipefail; f=$1 a=$2 b=$3; [[ " ${ONLY:-$f} " = *" $f "* ]] || exit 0; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; mkdir -p "$D/o/w"; cp -rLp "$H/nano" "$H/start" "$H/test" "$H/spec" "$D/"; cp -rp "$O/w" "$O/spec" "$O/Session.lean" "$O/host" "$D/o/"; rm "$D/o/w/$f".*
+one() { set -euo pipefail; f=$1 a=$2 b=$3; [[ " ${ONLY:-$f} " = *" $f "* && "$a" = *"${MATCH:-}"* ]] || exit 0; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; mkdir -p "$D/o/w"; cp -rLp "$H/nano" "$H/start" "$H/test" "$H/spec" "$D/"; cp -rp "$O/w" "$O/spec" "$O/Session.lean" "$O/host" "$D/o/"; rm "$D/o/w/$f".*
   [ "$(grep -cF -- "$a" "$D/nano/$f.lean")" -ge 1 ] || { echo "BAD  $f: '$a' is not there"; exit 1; }
   python3 -c 'import sys; p, a, b = sys.argv[1:]; s = open(p).read(); open(p, "w").write(s.replace(a, b, 1))' "$D/nano/$f.lean" "$a" "$b"
   notices() { case $f in      # fails if a test notices

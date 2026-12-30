@@ -101,7 +101,7 @@ def gave (t : Tool) (k : Takes) (file : Text → Option Text) (args : List Text)
     let there := names.filterMap fun n => (file n).map (n, ·)
     let missing := names.filter fun n => (file n).isNone
     let said := missing.flatMap fun n => n ++ txt ": there is no such file\n"
-    let work := (there.map (·.2.length)).sum
+    let work := (there.map fun (_, i) => Shell.reading i + i.length).sum
     let wanted := no "an input is wanted: a file, or |"
     let opts := if k.flags = [] ∧ k.values = [] then [] else args.take (args.length - ops.length)      -- with no options a `--` is all that could be there
     let several : Bool := names.length > 1
