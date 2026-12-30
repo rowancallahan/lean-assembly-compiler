@@ -462,6 +462,105 @@ list:
   finish 7
 1: finish 1
 #endif
+#ifdef keep
+/* All registers and flags have a value of their own and stay so for a second or so, through many interrupts of the clock; then one `rep movsb` after the other, of 14 MiB: long enough for an interrupt in the middle of each. 7: all is as it must be; 1 to 4: what is not */
+here: .equ OUT, here + 0x2000000      /* the output */
+  mov ecx, 0x10000000
+  .set k, 0
+  .irp r, rax, rdx, rbx, rbp, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15
+  .set k, k + 1
+  mov \r, 0x0102040810204080 * k + 0x8000000000000000
+  .endr
+  .irp n, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+  vmovdqu ymm\n, [rip + pattern + 32 * \n]
+  .endr
+  mov esp, 0x89000000
+  push 0x244ed7                     /* as at `script`: with the direction down, nested task, alignment, ID */
+  popfq
+  mov rsp, 0x7766554433221100
+1: lea rcx, [rcx - 1]               /* changes no flag; nor does jrcxz */
+  jrcxz 2f
+  jmp 1b
+2: mov [rip + OUT], rsp
+  mov esp, 0x89000000
+  pushfq
+  .set k, 0
+  .irp r, rax, rdx, rbx, rbp, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15
+  .set k, k + 1
+  mov [rip + OUT + 8 * k], \r
+  .endr
+  .irp n, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+  vmovdqu [rip + OUT + 128 + 32 * \n], ymm\n
+  .endr
+  pop rax
+  push 2
+  popfq
+  cmp rax, 0x244ed7
+  jne bad1
+  mov rax, 0x7766554433221100
+  cmp [rip + OUT], rax
+  jne bad2
+  mov rcx, 0x0102040810204080
+  mov rax, 0x8000000000000000
+  lea rbx, [rip + OUT]
+  mov edx, 14
+3: add rax, rcx
+  add rbx, 8
+  cmp [rbx], rax
+  jne bad2
+  dec edx
+  jnz 3b
+  lea rsi, [rip + pattern]
+  lea rdi, [rip + OUT + 128]
+  mov ecx, 64
+  repe cmpsq
+  jne bad3
+  /* the long moves */
+  mov edi, 0x88000000
+  mov ecx, 0xE00000 / 8
+  mov rax, 0x9E3779B97F4A7C15
+  mov rdx, rax
+4: mov [rdi], rax
+  add rax, rdx
+  add rdi, 8
+  dec ecx
+  jnz 4b
+  mov r9d, 2
+5: mov edi, 0x82000000              /* zeros first: what a move leaves out is seen */
+  mov ecx, 0xE00000 / 8
+  xor eax, eax
+  rep stosq
+  mov esi, 0x88000000
+  mov edi, 0x82000000
+  mov ecx, 0xE00000
+  rep movsb
+  mov eax, 0x88E00000
+  cmp rsi, rax
+  jne bad4
+  mov eax, 0x82E00000
+  cmp rdi, rax
+  jne bad4
+  test rcx, rcx
+  jnz bad4
+  mov esi, 0x88000000
+  mov edi, 0x82000000
+  mov ecx, 0xE00000 / 8
+  repe cmpsq
+  jne bad4
+  dec r9d
+  jnz 5b
+  finish 7
+bad1: finish 1
+bad2: finish 2
+bad3: finish 3
+bad4: finish 4
+pattern:
+  .set k, 1
+  .rept 64
+  .quad k * 0x9E3779B97F4A7C15
+  .set k, k + 1
+  .endr
+#endif
 #ifdef flushes
 /* writes block 84104, flushes, writes 84105, flushes, reads 84000: prints the five answers, then `z` if what was read begins with 8 bytes 0, else `d` */
 .macro ask k a b
