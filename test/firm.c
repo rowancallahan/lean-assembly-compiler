@@ -18,16 +18,17 @@ enum { OUT = 2 << 20, CELLS = 0x1200000 };
 static const char *files; static u32 size, width, height, red, step;
 static u8 *screen; static struct { u64 rev; void *m, *reset, *read; FILE *f; u32 bytes, has, bad, last; struct { u32 id; u8 removable, present, part, readonly, cache; u32 size, align; u64 last; } media; } dev[4000]; static u32 ndev; static void *handles[4000];
 static int ours(const void *p, u64 n) { return (u8 *)p >= REAL && (u8 *)p + n <= REAL + (1 << 30); }
-/* the firmware */
+/* the firmware; WHY=k: what the base must refuse, one thing for each of its sentences at a STOP */
+static int why = -1;
 static E u64 copymem(u8 *d, const u8 *s, u64 n) { MUST(ours(d, n) || d >= screen && d + n <= screen + step * height); memcpy(d, s, n); return 7; }
 static E u64 watchdog(u64 a, u64 b, u64 c, void *d) { MUST(!a && !b && !c && !d); return 0; }
 static const u8 blocks[16] = {0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}, graphics[16] = {0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a};
-static E u64 locate(u32 how, const u8 *id, void *key, u64 *n, void ***h) { MUST(how == 2 && !memcmp(id, blocks, 16) && !key && ours(n, 8) && ours(h, 8)); *n = ndev; *h = handles; return 0; }
-static E u64 handle(void *h, const u8 *id, void **b) { MUST(!memcmp(id, blocks, 16) && ours(b, 8)); u64 i = (u64)h - 1000; MUST(i < ndev); *b = &dev[i];
+static E u64 locate(u32 how, const u8 *id, void *key, u64 *n, void ***h) { MUST(how == 2 && !memcmp(id, blocks, 16) && !key && ours(n, 8) && ours(h, 8)); *n = why == 1 ? 4001 : ndev; *h = handles; return why ? 0 : 0x800000000000000E; }
+static E u64 handle(void *h, const u8 *id, void **b) { MUST(!memcmp(id, blocks, 16) && ours(b, 8)); u64 i = (u64)h - 1000; MUST(i < ndev); *b = &dev[i]; if (why == 2) return 0x8000000000000003;
   static u64 asked; static long gone = -1; if (!asked) { char *g = getenv("GONE"); if (g) gone = atol(g); }      /* GONE=k: the first disk is taken out after k questions behind the start; below 0, from the first one on another stands there, whose reads must not come */
   if (++asked > ndev && !i && getenv("GONE") && asked - ndev > (u64)labs(gone) - (gone < 0)) { if (gone >= 0) return 0x8000000000000002; *b = &dev[4000 - 1]; } return 0; }
 static struct { u32 ver, w, h, format, mask[4], stride; } info; static struct { u32 max, mode; void *info; u64 infosize; u8 *fb; u64 size; } mode; static struct { void *fn[3]; void *mode; } gop;
-static E u64 protocol(const u8 *id, void *reg, void **g) { MUST(!memcmp(id, graphics, 16) && !reg && ours(g, 8)); *g = &gop; return 0; }
+static E u64 protocol(const u8 *id, void *reg, void **g) { MUST(!memcmp(id, graphics, 16) && !reg && ours(g, 8)); *g = &gop; return why == 3 ? 0x800000000000000E : 0; }
 static E u64 readblocks(void *b, u32 id, u64 at, u64 n, u8 *to) {
   u64 d = ((u8 *)b - (u8 *)dev) / sizeof *dev; MUST(d < ndev && b == &dev[d] && id == dev[d].media.id && ours(to, n) && n <= 65536); u32 k = n / dev[d].bytes; MUST(n % dev[d].bytes == 0 && k && at < dev[d].has && k <= dev[d].has - at);
   memset(to, 0xEE, n); if (at <= dev[d].last && at + k > dev[d].bad) return 0x8000000000000007;      /* a failed read leaves rubbish */
@@ -64,7 +65,8 @@ int main(int argc, char **argv) {
     u32 n = ndev++; MUST(n < 4000); dev[n].bytes = 512; dev[n].bad = 1; char *k = strchr(f, ','); if (k) { MUST(sscanf(k, ",%u,%u,%u", &dev[n].bytes, &dev[n].bad, &dev[n].last) == 3); *k = 0; }
     dev[n].f = fopen(f, "rb"); MUST(dev[n].f && fseek(dev[n].f, 0, SEEK_END) == 0); dev[n].has = ftell(dev[n].f) / dev[n].bytes; dev[n].m = &dev[n].media; dev[n].read = readblocks; dev[n].media.id = 0x80000001 + n; dev[n].media.present = 1; dev[n].media.size = dev[n].bytes; dev[n].media.align = n % 2; dev[n].media.last = dev[n].has - 1; handles[n] = (void *)(1000L + n);
   }
-  info.w = width; info.h = height; info.format = !red; info.stride = step / 4; mode.info = &info; mode.fb = screen; mode.size = step * height; gop.mode = &mode;
+  if (getenv("WHY")) why = atoi(getenv("WHY"));
+  info.w = width; info.h = height; info.format = !red; info.stride = step / 4; if (why == 4) info.h = 65537; if (why == 5) info.format = 2; mode.info = &info; mode.fb = screen; mode.size = step * height; gop.mode = &mode;
   static void *boot[50], *sys[13]; boot[12] = waitfor; boot[19] = handle; boot[32] = watchdog; boot[39] = locate; boot[40] = protocol; boot[44] = copymem; sys[6] = &input; sys[8] = &output;
   enter((u64[]){REAL - WINDOW, (u64)boot, (u64)gate, (u64)sys, (u64)copymem});
 }
