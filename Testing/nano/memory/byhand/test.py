@@ -71,7 +71,8 @@ print(f'byhand: swap01, dot2 and app give the values of the program without them
 for k, stop, on in ((0, 0, ('rv', 'arm', 'x86')), (3, 0, ('rv', 'arm', 'x86')), (18, 0, ('rv', 'arm', 'x86')), (22, 0, ('rv', 'x86')), (30, -1, ('x86',))):
     for target in on:
         a = run(f'full.none.{target}', bytes([k, 9]), target); b = run(f'full.hand.{target}', bytes([k, 9]), target)
-        assert a[:2] == b[:2] and a[0] == stop, (target, k, a, b)
+        want = bytes([2 ** k & 255, 2 ** k >> 21 & 255, 9 if 2 ** k > 77 else 0]) if stop == 0 else b''   # 2^k numbers, all 9
+        assert a[:2] == b[:2] == (stop, want), (target, k, a, b, want)
 print('byhand: the list of the routine grows as that of the def does, and the end of the memory stops both')
 # 4
 def rounds(i, r):
