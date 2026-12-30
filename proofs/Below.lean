@@ -43,8 +43,11 @@ theorem seen_small {O M} (R : Ours O) (T : Steady O M) (lim : UInt64) {p : Text}
   | no => rfl
   | big => obtain ⟨t, h, b⟩ := h; show none = Find.small (Volumes.look M.vols p); rw [h]; exact (Option.filter_eq_none_iff.2 fun a ha => by cases ha; simp; omega).symm
   | yes t =>
-    have h : Volumes.look M.vols p = some t := h
+    obtain ⟨u, h, cut⟩ := h
     show (if t.length ≤ 500000 then some t else none) = Find.small (Volumes.look M.vols p); rw [h, Find.small, Option.filter_some]; simp only [decide_eq_true_eq]
+    by_cases b : t.length ≤ 500000
+    · cases cut.same (by omega); rfl
+    · rw [if_neg b, if_neg (by have := cut.le; omega)]
 theorem seen_lines {O M} (R : Ours O) (T : Steady O M) (lim : UInt64) {p : Text} (hp : Path M.vols p) (c : UInt64) (C : Cache) : ∀ u, seenText (lookAt O M lim p c C).1 = some u → Tree.Lines u ∧ u.length ≤ 500000 := by
   intro u h; rw [seen_small R T lim hp] at h; unfold Find.small at h
   obtain ⟨a, b⟩ := Option.filter_eq_some_iff.1 h

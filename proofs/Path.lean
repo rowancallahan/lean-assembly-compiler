@@ -628,12 +628,12 @@ theorem meaning_ok (n : Nat) (path : Text) (hp : path.length < 255) {k dir l} (h
         have o := ok _ _ h1 (by omega)
         exact ⟨by omega, by omega, fun _ => List.length_pos_iff.1 o.1, o.2⟩
   exact key
-/-- **What the loop finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
+/-- **What the loop finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there; of a directory with more than 900000 bytes of text only a beginning. -/
 theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ vs, Sound D) (path : Text) (hp : path.length < 255) :
     (∃ t, m (question vs path) = 2 :: t ∧ Volumes.look vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.look vs path = none) ∨
     ∃ (k : Nat) (D : Volume) (l : List (List UInt8)) (directory : Bool), vs[k]? = some D ∧ Volumes.refused D = none ∧ m (question vs path) = 1 :: k.toUInt8 :: (if directory then 1 else 0) :: Fat.ask D.sector l [] ∧
       if Once.loop D.sector (Fat.total D.sector + 2) l then
-        (if directory then (Dir.around D.sector l (Fat.total D.sector + 2) []).map (·.map Entries.m) = some (Volumes.look vs path) else Fat.host D.sector l (Fat.total D.sector + 2) [] = some (Volumes.look vs path))
+        (if directory then (match (Dir.around D.sector l (Fat.total D.sector + 2) []).map (·.map Entries.m), Volumes.look vs path with | some none, none => True | some (some a), some b => Entries.Cut a b | _, _ => False) else Fat.host D.sector l (Fat.total D.sector + 2) [] = some (Volumes.look vs path))
       else Volumes.look vs path = none := by
   rw [m_eq vs hv hD path hp]; unfold Volumes.look
   by_cases q : path = txt "/" ∧ Volumes.alone vs = false

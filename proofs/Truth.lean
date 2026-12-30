@@ -195,12 +195,12 @@ theorem blocks {n s per : UInt64} (h1 : n.toNat < 2 ^ 40) (hs : s.toNat < 2 ^ 32
 def Says (vs : List Volume) (path : Text) : Found → Prop
   | .no => True
   | .big => ∃ t, Volumes.look vs path = some t ∧ 900000 < t.length
-  | .yes t => Volumes.look vs path = some t
+  | .yes t => ∃ u, Volumes.look vs path = some u ∧ Entries.Cut t u
 theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 254 M.vols.length) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none) (dir : Bool) (l : List (List UInt8)) (k2 : dir = false → l ≠ []) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) (c : UInt64) (C : Cache) :
     match (searching O M lim v dir l l.length 0 c C).1 with
     | .no => True
     | .big => Volumes.once D.sector l = true ∧ ∃ t, (if dir then Dir.listing D.sector l else Fat.file D.sector l) = some t ∧ 900000 < t.length
-    | .yes t => Volumes.once D.sector l = true ∧ (if dir then Dir.listing D.sector l else Fat.file D.sector l) = some t := by
+    | .yes t => Volumes.once D.sector l = true ∧ ∃ u, (if dir then Dir.listing D.sector l else Fat.file D.sector l) = some u ∧ Entries.Cut t u := by
   have hs := (T.sound D (List.mem_of_getElem? hD)).1
   unfold searching
   generalize hc : checks O M lim v l l.length 0 c C = r
@@ -226,7 +226,10 @@ theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 254 M.vols.le
         refine ⟨on, ?_⟩
         have ls := Entries.listing_shows D.sector hs l k4 k3
         rw [Dir.dir_shows D.sector hs l k4 k3, e1] at ls
-        rw [if_pos rfl, ← Option.some.inj ls, ← e2]; rfl
+        rw [if_pos rfl]; generalize Dir.listing D.sector l = r at ls ⊢
+        cases r with
+        | none => exact ls.elim
+        | some u => exact ⟨u, rfl, by rw [← e2]; exact ls⟩
       | false =>
         rw [asking_ask D.sector] at hr
         obtain ⟨n, hn⟩ := rounds_true hD 8 Fat.m (fun x => rfl) l FUEL [] 0 0 c1 C1 a c2 C2 hr
@@ -256,7 +259,7 @@ theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 254 M.vols.le
         · rw [if_pos g]; exact ⟨on, _, fe, by rw [fl]; exact g⟩
         rw [if_neg g, zz]
         by_cases w : bringsAll O (M.dev v) ((a.getD 1 0).toNat * 512) (numbers (a.drop 6)) = true
-        · rw [if_pos w, brought_true T hv hD hrf _ k _ dl w]; exact ⟨on, fe⟩
+        · rw [if_pos w, brought_true T hv hD hrf _ k _ dl w]; exact ⟨on, _, fe, .inl rfl⟩
         · rw [if_neg w]; trivial
 end
 theorem meant {vs : List Volume} {path : Text} {v dir l} (hp : path.length < 255) (h : Path.which vs path = some (v, dir, l)) : Volumes.meaning vs.length path = some (v, dir, l) ∧ ∃ D, vs[v]? = some D ∧ Volumes.refused D = none := by
@@ -279,5 +282,5 @@ theorem look_true {O : Outside} {M : Machine} (R : Ours O) (T : Steady O M) (lim
   cases r with
   | no => trivial
   | big => obtain ⟨on, t, h, b⟩ := S; exact ⟨t, e _ on h, b⟩
-  | yes t => exact e _ S.1 S.2
+  | yes t => obtain ⟨on, u, h, b⟩ := S; exact ⟨u, e _ on h, b⟩
 end Base

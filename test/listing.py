@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""listing.py OUTDIR N [SEED]: `ls` and `cat` on disks made with mtools and then damaged, through the compiled programs under Linux, against a second reading of FAT32 in Python (from Microsoft's "FAT32 File System Specification", 1.03; the walk is nano's fat_model.py, written anew here for directories). UNPROVEN test glue."""
-import os, random, re, subprocess, sys, tempfile
+"""listing.py OUTDIR N [SEED [long]]: `ls` and `cat` on disks made with mtools and then damaged, through the compiled programs under Linux, with `long` only long names, most of them forged, against a second reading of FAT32 in Python (from Microsoft's "FAT32 File System Specification", 1.03; the walk is nano's fat_model.py, written anew here for directories). UNPROVEN test glue."""
+import os, random, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from reader import reads
 def name83(s): a, _, b = s.upper().partition("."); return a.encode().ljust(8) + b.encode().ljust(3)
@@ -9,6 +9,11 @@ def checksum(name):      # ChkSum of the specification
     s = 0
     for b in name: s = ((s & 1) << 7 | s >> 1) + b & 255
     return s
+def longname(ps):      # what a line says of the pieces directly in front of its entry, in the order of the disk
+    if not ps: return b""
+    n = len(ps); u = struct.unpack(f"<{13 * n}H", b"".join(p[1:11] + p[14:26] + p[28:32] for p in ps[::-1])); z = u.index(0) if 0 in u else 13 * n
+    if n > 20 or [p[0] for p in ps] != [n + 64, *range(n - 1, 0, -1)] or not 13 * n - 13 < z < 256 or set(u[z + 1:]) - {0xFFFF}: return b" long name damaged"
+    return b" long '" + b"".join(b"%c" % c if 32 <= c < 127 and chr(c) not in "'/\\" else b"\\u%04x" % c for c in u[:z]) + b"'"
 class Disk(bytes):      # its beginning; behind it are zeros up to `size`, and then nothing: reading there is a mistake of the program or of this reading
     size = 34 << 20
     def __getitem__(s, k):
@@ -58,26 +63,26 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
     es = list(entries(c)); out = b""
     if es.pop() is False: return None
     byte = lambda b: b"%c" % b if 32 < b < 127 and b not in b"./\\" and not 97 <= b <= 122 else b"\\x%02x" % b
-    front, lost = [], 0      # the sums of the pieces of a long name directly in front
+    front, lost = [], 0      # the pieces of a long name directly in front, all with one sum
     for e in es:
         if e[0] != 0xE5 and e[11] & 0x3F == 0x0F:
-            if front and front[-1] != e[13]: lost += len(front); front = []
-            front.append(e[13]); continue
-        long = shown(e) and front != [] and front[-1] == checksum(e[:11]); lost += 0 if long else len(front); front = []
+            if front and front[-1][13] != e[13]: lost += len(front); front = []
+            front.append(e); continue
+        if not shown(e) or front and front[-1][13] != checksum(e[:11]): lost += len(front); front = []
         if not shown(e): continue
         a, x = e[:8].rstrip(b" "), e[8:11].rstrip(b" "); t = b"".join(map(byte, a)) + (b"." + b"".join(map(byte, x)) if x else b"")
-        out += (b"dir " + t + b"/" if e[11] & 16 else b"%d " % int.from_bytes(e[28:32], "little") + t) + (b" long name" if long else b"") + b"\n"
-    lost += len(front)
-    return out + (b"%d pieces of long names belong to nothing\n" % lost if lost else b"")
+        out += (b"dir " + t + b"/" if e[11] & 16 else b"%d " % int.from_bytes(e[28:32], "little") + t) + longname(front) + b"\n"; front = []
+    lost += len(front); out += b"%d pieces of long names belong to nothing\n" % lost if lost else b""
+    return out if len(out) <= 900000 else BIG
 def everything(img, p, look=None):      # `find`: all that is below the directory p, which ends in /. None: there is no such directory
     look = look or (lambda p: listing(img, p)); todo, left, room, out = [p], 1000, 500000, b""
     if look(p) is None: return None
     while todo:
         p = todo.pop(0); q = p.encode(); t = look(p); left -= 1; rows, new = [], []
-        if t is None or len(t) > 500000: rows = [q + b" not looked into: cannot be opened, or takes too long\n"]
+        if t is None or t is BIG or len(t) > 500000: rows = [q + b" not looked into: cannot be opened, or takes too long\n"]
         else:
             for l in t.splitlines():
-                what, name = l.split(b" ", 1); go = what == b"dir" and b"\\" not in name and len(q) + name.index(b"/") < 190
+                what, name = l.split(b" ", 1); go = what == b"dir" and b"\\" not in name[:name.index(b"/")] and len(q) + name.index(b"/") < 190
                 if name[:6] == b"pieces": rows.append(q + b" " + l + b"\n"); continue
                 if go: new.append((q + name[:name.index(b"/") + 1]).decode())
                 rows.append(what + b" " + q + name + (b" not looked into" if what == b"dir" and not go else b"") + b"\n")
@@ -89,6 +94,70 @@ def everything(img, p, look=None):      # `find`: all that is below the director
         return out + b"stopped here: more than 500000 bytes, or 1000 directories\n"
     return out
 BIG = b"too big"
+def pieces(R, short, n=0):      # a long name for this short one, in the order of the disk, made as Windows does it; the letters are often the ones that a deceiver takes
+    n = n or (R.choice([1, 2, 5, 12, 13, 14, 25, 26, 27, 39, 40, 60, 100, 247, 248, 254, 255, 256, 257, 260]) if R.random() < .7 else R.randrange(1, 256)); odd = R.choice([0, 0, .1, 1])
+    u = [R.choice([0x27, 0x2F, 0x5C, 0x202E, 0xFC, 0x0A, 0x0D, 0x1B, 7, 0x7F, 0x7E, 0x1F, 0x20, 0x80, 0xFF, 0x100, 0x127, 0x2027, 0xD800, 0xFFFF, 0xFFFE, 0x200B, 1]) if R.random() < odd else ord(R.choice("abcXYZ019 ._-~()")) for _ in range(n)]
+    if R.random() < .15: x = [ord(c) for c in R.choice(["x' 12 OK.TXT", "OK.TXT", "F0.TXT", "x\n12 OK.TXT", "photo\u202egpj.exe", " not looked into", "' not looked into", "\\u0027", "a/b", "/", "'"])]; u[:len(x)] = x[:n] if R.random() < .5 else x
+    k = -(-len(u) // 13); u = (u + [0] + [0xFFFF] * 12)[:13 * k]; b = struct.pack(f"<{13 * k}H", *u)
+    return [bytearray([i + 1 + 64 * (i == k - 1)]) + b[26 * i:][:10] + bytes([15, 0, checksum(short)]) + b[26 * i + 10:][:12] + b"\0\0" + b[26 * i + 22:][:4] for i in range(k)][::-1]
+def forge(R, ps, short):      # what somebody does who wants a wrong name to be shown, or a right one to look damaged
+    i = R.randrange(len(ps)); q = ps[i]; k = R.randrange(18); at = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30]; other = pieces(R, short)
+    if k == 0: del ps[i]      # a gap
+    elif k == 1: q[0] ^= R.choice([1, 2, 0x40, 0x20, 0x80])
+    elif k == 2: ps.insert(i, bytearray(q))      # one is there twice
+    elif k == 3: ps.reverse()
+    elif k == 4: q[13] = R.randrange(256)
+    elif k == 5: q[0] = 0xE5
+    elif k == 6: q[11] = R.choice([0x4F, 0x2F, 0x0E, 0x1F, 0x8F])
+    elif k == 7: a = R.choice(at); q[a:a + 2] = R.choice([b"\0\0", b"\xff\xff", b"\0\1", b"\1\0", b"\xff\0"])      # the name ends early, or late, or what is behind its end
+    elif k == 8: a = R.choice(at); ps[0][a:a + 2] = R.choice([b"\0\0", b"\xff\xff", b" \0"])
+    elif k == 9: ps[:0] = other      # a whole second name in front, with the right sum
+    elif k == 10: ps += other
+    elif k == 11: ps[:] = other[:-1] + ps[-1:]      # mixed from two names
+    elif k == 12:      # longer than any name may be
+        for j, e in enumerate(ps[::-1]): e[0] = j + 1
+        while len(ps) < R.choice([20, 21, 22, 32]): ps.insert(0, bytearray(ps[0][:0] + bytes([len(ps) + 1]) + q[1:])); ps[0][1:11] = b"a\0" * 5; ps[0][14:26] = b"b\0" * 6; ps[0][28:32] = b"c\0" * 2
+        ps[0][0] |= 64
+    elif k == 13: ps.append(bytearray(short + b"\x08" + bytes(20)))      # a label between the name and its entry
+    elif k == 14: q[12] = 1; q[26] = 1      # bytes that mean nothing
+    elif k == 16:      # a piece too many: the name ends in front of it
+        for j, e in enumerate(ps[::-1]):
+            e[0] = j + 1
+            for a in at:
+                if j + 1 == len(ps) and e[a:a + 2] in (b"\0\0", b"\xff\xff"): e[a:a + 2] = b"x\0"
+        x = b"\0\0" + b"\xff" * 24; ps.insert(0, bytearray(bytes([len(ps) + 65]) + x[:10] + bytes([15, 0, q[13]]) + x[10:22] + b"\0\0" + x[22:]))
+    elif k == 15: ps[:0] = [bytearray(e) for e in other]; ps[0][13] ^= 1
+    else: q[0] = 0x40 if R.random() < .5 else R.randrange(1, 256)
+    return ps
+def names(R, b, big=False):      # directories full of long names; big: one with about 900000 bytes of text
+    n = lambda a, k: int.from_bytes(b[a:a + k], "little"); table = n(14, 2) * 512; data = table + b[16] * n(36, 4) * 512; per = b[13] * 512; far = 3000
+    for d in [2] + [n(a + 26, 2) for a in range(data, data + 40 * 512, 32) if b[a] not in (0, 0xE5, 0x2E) and b[a + 11] == 0x10]:
+        if d == 2 and R.random() < .5 and not big: continue
+        new = []; size = 0; most = 897000 + R.randrange(4000)
+        while size < most if big else len(new) < 16 * R.randrange(1, 9):
+            short = b"".join(bytes([R.choice(b"AB01~_")]) for _ in range(R.choice([1, 6, 8]))).ljust(8) + R.choice([b"TXT", b"   ", b"EXE", b"\xff\n'"])
+            if R.random() < .1: short = b"F0      TXT"
+            if big: short = b"AAAAAAAATXT"
+            ps = pieces(R, short)
+            if big and R.random() < .95:      # no letter that stands for itself, so that it gets long
+                ps = pieces(R, short, R.choice([248, 254, 255]))      # not longer: with damaged names the directory gets so large that it is refused as slow
+                for e in ps[1:]: e[1:11] = b"\xfc\0" * 5; e[14:26] = b"\xfc\0" * 6; e[28:32] = b"\xfc\0" * 2
+            elif R.random() < .67:
+                for _ in range(R.choice([1, 1, 2])): ps = forge(R, ps, short) if ps else ps
+            e = bytearray(short + bytes([0x20 if big else R.choice([0x20, 0x20, 0x20, 0x10, 1, 8])]) + bytes(16) + struct.pack("<I", 7 if big else R.choice([0, 7, 1234, 2 ** 32 - 1])))
+            if R.random() < .05 and not big: e[0] = 0xE5
+            new += ps + [e]; size += len(longname(ps)) + 15 if big else 0
+        c, where = d, []      # its clusters; then more of them, far behind the others
+        while len(where) < 40 and 2 <= c < 0x0FFFFFF7: where.append(c); c = n(table + 4 * c, 4)
+        old = [b[data + (c - 2) * per + a:][:32] for c in where for a in range(0, per, 32)]; old = [e for e in old if e[0]]; k = 0 if d == 2 else 2
+        if big: old = old[:k]
+        elif R.random() < .7: k = R.randrange(k, len(old) + 1)      # also in the middle of a name
+        all_ = b"".join(old[:k] + new + old[k:])
+        while len(where) * per <= len(all_): where.append(far); far += 1
+        all_ = all_.ljust(len(where) * per, b"\0"); end = data + (max(where) - 1) * per; b.extend(bytes(max(0, end - len(b))))
+        for i, c in enumerate(where):
+            b[data + (c - 2) * per:data + (c - 1) * per] = all_[i * per:(i + 1) * per]; b[table + 4 * c:table + 4 * c + 4] = struct.pack("<I", where[i + 1] if i + 1 < len(where) else 0x0FFFFFFF)
+        if big: return
 def attack(R, b):      # somebody who knows FAT32: loops, directories in themselves, sizes that lie, files that share clusters, names that deceive
     n = lambda a, k: int.from_bytes(b[a:a + k], "little"); table = n(14, 2) * 512; data = table + b[16] * n(36, 4) * 512; per = b[13] * 512
     es = [a for a in range(data, data + 40 * 512, 32) if b[a] not in (0, 0xE5, 0x2E) and b[a + 11] in (0x10, 0x20)]; first = lambda a: n(a + 20, 2) << 16 | n(a + 26, 2)
@@ -148,10 +217,12 @@ def damage(R, b):      # b: the disk, a bytearray. Places that matter: the first
         else: a = data + R.randrange(20 * 512); a = a // 32 * 32 + R.choice([0, 1, 7, 8, 9, 11, 11, 20, 26, 27, 28, 31]) if R.random() < .8 else a
         b[a] = R.choice([0, 1, 2, 3, 5, 8, 0x10, 0x20, 0x2e, 0x2f, 0x0a, 0x0d, 0x1b, 0x5c, 0xe5, 0xff, 0xf8, R.randrange(256)])
 def one(i):
-    R = random.Random(f"{SEED}/{i}"); ls = R.random() < .5; path = R.choice(["/", "/", "many/", "many/", "sub/", "sub/deep/", "nix/", "many/nix/", "sub/deep/deep/", R.choice(NAMES[i % len(BASE)]) + "/"] if ls else NAMES[i % len(BASE)] * (R.random() < .9) + ["sub/deep/deep/f0.txt", "\\x41.txt", "many/\\x41.txt"])
+    R = random.Random(f"{SEED}/{i}"); ls = LONG or R.random() < .5; path = R.choice(["/", "/", "many/", "many/", "sub/", "sub/deep/", "nix/", "many/nix/", "sub/deep/deep/", R.choice(NAMES[i % len(BASE)]) + "/"] if ls else NAMES[i % len(BASE)] * (R.random() < .9) + ["sub/deep/deep/f0.txt", "\\x41.txt", "many/\\x41.txt"])
     find = ls and R.random() < .4
     with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
-        b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin]); k(R, b, path) if k is twin else k(R, b)
+        b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin, names, names, names]); k = names if LONG else k; big = k is names and i % 40 == 0
+        if big: ls = True; path = "/"
+        k(R, b, path) if k is twin else k(R, b, big) if big else k(R, b)
         if "\\" in path:      # a file with this name
             for a in [m.start() for m in re.finditer(rb"F\d+ +(TXT|A  |C  ) ", b)][::3]: b[a:a + 11] = b"\\X41    TXT"
         with open(d + "/img", "wb") as f: f.write(b); f.truncate(Disk.size)
@@ -164,25 +235,20 @@ def one(i):
     if r.returncode: return i, r.stderr      # no disk may stop the machine
     if fail[:6] == ",512,0": why = "its first sector cannot be read"
     want = None if why else everything(b, path[:-1]) if find else listing(b, path)
-    if why and path == ("//" if find else "/"): want = b"" if why == "no FAT32" else b"1:/ not opened: " + why.encode() + b"\n"; ls = True
-    z = 2 * rows * (cols + 2); s = r.stdout[-z:]; got = []
-    if not ls and want is not None:      # the file, or that it is too big; and how much is not shown
-        _, *l, _ = reads(s, cols); lost = lambda l: l == [(5, path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH", "")] or find and any(x[1].endswith(b" not looked into: cannot be opened, or takes too long") for x in l)
-        if want is BIG: return l == [(5, path.encode() + b": more than 900000 bytes, or for sort 100000 lines", "")] or fail and lost(l) or (i, cmd, l, len(want))
-        got = b"".join(t + b"\n" * (e != "%") for bar, t, e in l if bar == 4); rest = want[len(got):]
-        return "a file" if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes: Ctrl-F" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []) else "unreadable" if fail and lost(l) else (i, cmd, l, want)
-    for k in range(rows):
-        q = s[k * z // rows:(k + 1) * z // rows]
-        if q[1] in (4, 5): got.append(bytes(q[j] for j in range(2, 2 * cols + 2, 2) if q[j + 1]))
-    exp = [path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
-    if fail and got == [path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH"]: return "unreadable"
-    return why or bool(want) if got == exp else (i, cmd, got, exp)
+    if why and path == ("//" if find else "/"): want = b"" if why == "no FAT32" else b"1:/ not opened: " + why.encode() + b"\n"
+    lost = path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH"; _, *l, _ = reads(r.stdout[-2 * rows * (cols + 2):], cols)
+    if want is None or fail and l == [(5, lost, "")]: return "unreadable" if want is not None else why or False if l == [(5, lost, "")] else (i, cmd, l, want)
+    if want is BIG: return True if l == [(5, path.encode() + b": more than 900000 bytes, or for sort 100000 lines", "")] else (i, cmd, l, len(want))
+    got = b"".join(t + b"\n" * (e != "%") for bar, t, e in l if bar == 4); rest = want[len(got):]      # the text; and how much of it is not shown
+    if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes: Ctrl-F" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []): return why or (bool(want) if ls else "a file")
+    return "unreadable" if fail and find and any(x[1].endswith(b" not looked into: cannot be opened, or takes too long") for x in l) else (i, cmd, l, want)
 if __name__ == "__main__":
-    O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; BASE = []
+    O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; LONG = sys.argv[4:] == ["long"]; BASE = []
     with tempfile.TemporaryDirectory() as d:
         for i in range(4): disk(random.Random(f"{SEED}/base{i}"), f"{d}/{i}"); BASE.append(open(f"{d}/{i}", "rb").read()[:4 << 20])      # the end is empty
     NAMES = [[at + l.split()[1].decode() for at in ("", "many/", "many/", "sub/deep/") for l in listing(b, at).split(b"\n")[:-1] if l[:4] != b"dir "] for b in BASE]
-    with ThreadPoolExecutor(os.cpu_count()) as p: r = list(p.map(one, range(N)))
-    bad = [x for x in r if isinstance(x, tuple)]
-    if bad: sys.exit(f"BAD  {len(bad)} of {N}, the first: {bad[0]}")
+    r = []; p = ThreadPoolExecutor(os.cpu_count())
+    for x in p.map(one, range(N)):
+        if isinstance(x, tuple): p.shutdown(cancel_futures=True); sys.exit(f"BAD  {x}"[:3000])
+        r.append(x)
     print(f"ok   {N} disks: {r.count(True)} listings, {r.count("a file")} files, {r.count(False)} not there or empty, as the second reading says; {r.count("unreadable")} with an unreadable sector; not opened: { {w: r.count(w) for w in r if isinstance(w, str) and w[:2] in ("it", "no")} }")

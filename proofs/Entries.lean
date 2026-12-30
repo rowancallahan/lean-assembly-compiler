@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import ProgramList
-import Dir
-import Picture
-import Drawn
+import LongName
+import Lengths
 /-! # nano/list.lean makes the text of the entries of a directory, as `tell` says -/
 namespace Entries
 open Fat Dir
@@ -96,8 +94,27 @@ theorem name_visible (e : List UInt8) : ∀ c ∈ nameText e, 32 < c ∧ c < 127
     · rcases List.mem_cons.1 h with rfl | h
       · decide
       · exact part _ h
-/-- **A line for each entry:** whatever bytes a name has, its line has one newline, the last byte, and otherwise only visible characters and spaces. -/
-theorem line_visible (more : Bool) (e : List UInt8) : ∃ t, lineOf more e = t ++ [10] ∧ ∀ c ∈ t, 32 ≤ c ∧ c < 127 := by
+theorem unit_visible (c : Nat) : unitText c ≠ [] ∧ ∀ b ∈ unitText c, 32 ≤ b ∧ b < 127 ∧ b ≠ 39 ∧ b ≠ 47 := by
+  have hv : ∀ n < 16, 32 ≤ hex n ∧ hex n < 127 ∧ hex n ≠ 39 ∧ hex n ≠ 47 := by decide
+  unfold unitText; split
+  · rename_i h; refine ⟨by simp, fun b hb => ?_⟩; rw [List.mem_singleton.1 hb]
+    exact (by decide : ∀ n < 127, 32 ≤ n ∧ n < 127 ∧ n ≠ 39 ∧ n ≠ 47 ∧ n ≠ 92 → 32 ≤ n.toUInt8 ∧ n.toUInt8 < 127 ∧ n.toUInt8 ≠ 39 ∧ n.toUInt8 ≠ 47) c h.2.1 h
+  · refine ⟨by simp, fun b hb => ?_⟩
+    rcases List.mem_append.1 hb with h | h
+    · exact (by decide : ∀ b ∈ txt "\\u", 32 ≤ b ∧ b < 127 ∧ b ≠ 39 ∧ b ≠ 47) b h
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl <;> exact hv _ (Nat.mod_lt _ (by decide))
+theorem long_visible (ps : List (List UInt8)) : ∀ c ∈ longText ps, 32 ≤ c ∧ c < 127 := by
+  intro c hc; unfold longText at hc; split at hc
+  · simp at hc
+  · split at hc
+    · simp only [List.mem_append] at hc; rcases hc with (h | h) | h
+      · exact (by decide : ∀ c ∈ txt " long '", 32 ≤ c ∧ c < 127) c h
+      · obtain ⟨u, _, h⟩ := List.mem_flatMap.1 h; have := (unit_visible u).2 c h; exact ⟨this.1, this.2.1⟩
+      · exact (by decide : ∀ c ∈ txt "'", 32 ≤ c ∧ c < 127) c h
+    · exact (by decide : ∀ c ∈ txt " long name damaged", 32 ≤ c ∧ c < 127) c hc
+/-- **A line for each entry:** whatever bytes the names have, a line has one newline, the last byte, and otherwise only visible characters and spaces. -/
+theorem line_visible (ps : List (List UInt8)) (e : List UInt8) : ∃ t, lineOf ps e = t ++ [10] ∧ ∀ c ∈ t, 32 ≤ c ∧ c < 127 := by
   refine ⟨_, rfl, fun c hc => ?_⟩
   have nm : c ∈ nameText e → 32 ≤ c ∧ c < 127 := fun h => ⟨UInt8.le_of_lt (name_visible e c h).1, (name_visible e c h).2⟩
   rcases List.mem_append.1 hc with hc | hc
@@ -110,9 +127,7 @@ theorem line_visible (more : Bool) (e : List UInt8) : ∃ t, lineOf more e = t +
       · have := digits_small _ c h; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
       · exact (by decide : ∀ c ∈ txt " ", 32 ≤ c ∧ c < 127) c h
       · exact nm h
-  · split at hc
-    · exact (by decide : ∀ c ∈ txt " long name", 32 ≤ c ∧ c < 127) c hc
-    · simp at hc
+  · exact long_visible ps c hc
 /-! ## The entries -/
 theorem lit_eq (n : Nat) : ∀ (x : List UInt8) (s : UInt64) (o : List UInt8), lit n x s o = o ++ Step.letters n s := by
   induction n with
@@ -148,116 +163,209 @@ theorem l4_same (p : UInt64) (e : List UInt8) (he : e.length = 32) (h : At x p.t
   have b0 := rd_lt x (p + 28); have b1 := rd_lt x (p + 29); have b2 := rd_lt x (p + 30); have b3 := rd_lt x (p + 31)
   unfold l4; rw [a1, a2, a3]; simp only [le, UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat, Nat.reduceAdd] at *
   rw [← r0, ← r1, ← r2, ← r3]; omega
-theorem ent_eq (p : UInt64) (e o : List UInt8) (he : e.length = 32) (h : At x p.toNat e) (y : UInt64) : ent x p y o = o ++ lineOf (y == 1) e := by
-  have r11 := h.byte hx 11 (by rw [he]; decide); simp only [UInt64.reduceToNat] at r11
-  have r28 := l4_same x hx p e he h
+theorem ent_eq (p h : UInt64) (ps : List (List UInt8)) (e o : List UInt8) (he : e.length = 32) (ha : At x p.toNat e) (F : Front x p.toNat ps) (hh : h.toNat = ps.length) : ent x p h (long x p h) o = o ++ lineOf ps e := by
+  have hp : p.toNat < 2 ^ 42 := by have := ha.1; omega
+  have r11 := ha.byte hx 11 (by rw [he]; decide); simp only [UInt64.reduceToNat] at r11
+  have r28 := l4_same x hx p e he ha
   have w1 : Step.letters 8 0x20726964 = txt "dir " := by decide +kernel
-  have w2 : Step.letters 8 0x6e20676e6f6c20 ++ Step.letters 8 0x656d61 = txt " long name" := by decide +kernel
-  have w3 : txt " " = [32] ∧ txt "/" = [47] := by decide
+  have w2 : Step.letters 8 0x616e20676e6f6c20 ++ (Step.letters 8 0x67616d616420656d ++ Step.letters 8 0x6465) = txt " long name damaged" := by decide +kernel
+  have w4 : Step.letters 8 0x2720676e6f6c20 = txt " long '" := by decide +kernel
+  have w3 : txt " " = [32] ∧ txt "/" = [47] ∧ txt "'" = [39] := by decide
   have q : (if (rd x (p + 11) &&& 16 == 0) = true then full x p (put (dec 20 x (l4 x (p + 28)) o) 32) else put (full x p (lit 8 x 0x20726964 o)) 47) = o ++ (if isDir e then txt "dir " ++ nameText e ++ txt "/" else digits (le e 28 4) ++ txt " " ++ nameText e) := by
     rw [r11, bit16]
     by_cases c16 : e.getD 11 0 &&& 16 = 0
-    · rw [if_pos (by simpa using c16), if_neg (fun k : isDir e => k c16), full_eq x hx p e _ he h, dec20, r28, w3.1]; simp [put]
-    · rw [if_neg (by simpa using c16), if_pos (show isDir e from c16), full_eq x hx p e _ he h, lit_eq, w1, w3.2]; simp [put]
-  unfold ent; dsimp only; rw [q, lineOf]
-  by_cases c : (y == 1) = true
-  · rw [if_pos c, if_pos c, lit_eq, lit_eq, ← w2]; simp [put]
-  · rw [if_neg c, if_neg c]; simp [put]
+    · rw [if_pos (by simpa using c16), if_neg (fun k : isDir e => k c16), full_eq x hx p e _ he ha, dec20, r28, w3.1]; simp [put]
+    · rw [if_neg (by simpa using c16), if_pos (show isDir e from c16), full_eq x hx p e _ he ha, lit_eq, w1, w3.2.1]; simp [put]
+  unfold ent; dsimp only; rw [q, lineOf, longText]
+  by_cases n : ps = []
+  · have : h = 0 := UInt64.toNat_inj.1 (by rw [hh, n]; rfl)
+    rw [if_pos (by rw [this]; rfl), if_pos n]; simp [put]
+  have : ¬(h == 0) = true := by rw [beq_iff_eq]; intro z; rw [z] at hh; exact n (List.eq_nil_of_length_eq_zero hh.symm)
+  rw [if_neg this, if_neg n]
+  have L := long_eq hx F hp hh n
+  generalize hl : longOf ps = r at L ⊢
+  cases r with
+  | none => dsimp only at L ⊢; rw [L, if_pos (show ((0 : UInt64) == 0) = true from rfl), lit_eq, lit_eq, lit_eq, ← w2]; simp [put]
+  | some name =>
+    obtain ⟨l1, l2, l3, l4, l5⟩ := L; dsimp only
+    have cl := congrArg List.length l5; rw [List.length_take, chars_len] at cl
+    have : ¬(long x p h == 0) = true := by rw [beq_iff_eq]; intro z; rw [z] at l1; simp at l1; omega
+    rw [if_neg this, lon_eq hx F hp l4 _ (by rw [l1]; omega) 255 0 _ (by simp only [UInt64.reduceToNat]; omega) (by simp), l1, ← l5, lit_eq, w4, w3.2.2]
+    simp [put]
 theorem bit15 : ∀ k : UInt8, (k.toUInt64 &&& 63 == 15) = decide (k &&& 63 = 15) := allBytes (by decide +kernel)
-theorem go_eq (es : List (List UInt8)) : ∀ (n : Nat) (p h u : UInt64) (k : UInt8) (o : List UInt8), (∀ e ∈ es, e.length = 32) → At x p.toNat es.flatten → p.toNat + 32 * es.length = x.length → es.length < n → h.toNat + u.toNat + es.length < 2 ^ 40 →
-    go n x p h k.toUInt64 u o = o ++ tell h.toNat k u.toNat es := by
+omit hx in
+/-- `a` is the text `b`; or only a beginning of it, which is already longer than 900000 bytes -/
+def Cut (a b : Text) : Prop := a = b ∨ (a <+: b ∧ 900000 < a.length)
+omit hx in
+theorem Cut.le {a b} (h : Cut a b) : a.length ≤ b.length := by rcases h with rfl | h; exact Nat.le_refl _; exact h.1.length_le
+omit hx in
+theorem Cut.same {a b} (h : Cut a b) (s : a.length ≤ 900000) : a = b := h.resolve_right fun z => by omega
+theorem go_eq (es : List (List UInt8)) : ∀ (n : Nat) (p h u z : UInt64) (k : UInt8) (ps : List (List UInt8)) (o : List UInt8), (∀ e ∈ es, e.length = 32) → At x p.toNat es.flatten → p.toNat + 32 * es.length = x.length → es.length < n → h.toNat + u.toNat + es.length < 2 ^ 40 →
+    Front x p.toNat ps → h.toNat = ps.length → (∀ q ∈ ps, q.getD 13 0 = k) → z.toNat = o.length →
+    Cut (go n x p h k.toUInt64 u z o) (o ++ tell ps u.toNat es) := by
   have lx : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
-  have z : (0 : UInt8).toUInt64 = 0 := rfl
+  have z0 : (0 : UInt8).toUInt64 = 0 := rfl
   induction es with
   | nil =>
-    intro n p h u k o _ _ hp hn hb
+    intro n p h u z k ps o _ _ hp hn hb F hh _ hz
     cases n with
     | zero => simp at hn
     | succ n =>
+      rw [go]; by_cases s : 900000 < z
+      · rw [if_pos s]; exact .inr ⟨List.prefix_append _ _, by rw [← hz]; exact (lt' _ _).1 s⟩
+      rw [if_neg s]
       simp only [List.length_nil] at hp hb
-      have s0 : (u + h).toNat = u.toNat + h.toNat := ad _ _ (by omega)
-      rw [go, if_neg (by rw [lt', lx]; omega), tell]
-      have : (u + h == 0) = decide (u.toNat + h.toNat = 0) := by rw [eq', s0]; rfl
-      rw [this]; by_cases q : u.toNat + h.toNat = 0
+      have s0 : (u + h).toNat = u.toNat + ps.length := by rw [ad _ _ (by omega), hh]
+      rw [if_neg (by rw [lt', lx]; omega), tell]
+      have : (u + h == 0) = decide (u.toNat + ps.length = 0) := by rw [eq', s0]; rfl
+      refine .inl ?_
+      rw [this]; by_cases q : u.toNat + ps.length = 0
       · rw [if_pos (by simpa using q), if_pos q]; simp
       · rw [if_neg (by simpa using q), if_neg q, lit_eq, lit_eq, lit_eq, lit_eq, lit_eq, dec20, s0,
           show txt " pieces of long names belong to nothing" = Step.letters 8 0x2073656365697020 ++ (Step.letters 8 0x20676e6f6c20666f ++ (Step.letters 8 0x65622073656d616e ++ (Step.letters 8 0x206f7420676e6f6c ++ Step.letters 8 0x676e6968746f6e))) by decide +kernel]
         simp [put]
   | cons e es ih =>
-    intro n p h u k o hl ha hp hn hb
+    intro n p h u z k ps o hl ha hp hn hb F hh hk hz
     cases n with
     | zero => omega
     | succ n =>
+      rw [go]; by_cases s : 900000 < z
+      · rw [if_pos s]; exact .inr ⟨List.prefix_append _ _, by rw [← hz]; exact (lt' _ _).1 s⟩
+      rw [if_neg s]
+      have s' : z.toNat ≤ 900000 := by rw [lt'] at s; simpa using s
       simp only [List.length_cons] at hp hn hb
       have he := hl e (by simp)
       have fl := Step.flat_len id 32 es (fun a h => hl a (by simp [h])); rw [List.flatMap_id] at fl
       have b := ha.1; rw [List.flatten_cons, List.length_append, he, fl] at b
       have a1 : At x p.toNat e := by have := ha.sub 0 32 (by simp [he]); rw [List.flatten_cons, List.drop_zero, List.take_left' he] at this; exact this
+      have p32 : (p + 32).toNat = p.toNat + 32 := by rw [ad _ _ (by simp; omega)]; rfl
       have a2 : At x (p + 32).toNat es.flatten := by
         have := ha.sub 32 (32 * es.length) (by simp [he, fl]); rw [List.flatten_cons, List.drop_left' he, List.take_of_length_le (by omega)] at this
-        rw [ad _ _ (by simp; omega)]; exact this
-      have p32 : (p + 32).toNat = p.toNat + 32 := by rw [ad _ _ (by simp; omega)]; rfl
-      have next := fun h' u' k' o' hb' => ih n (p + 32) h' u' k' o' (fun a h => hl a (by simp [h])) a2 (by rw [p32]; omega) (by omega) hb'
+        rw [p32]; exact this
+      have next := fun h' u' z' k' ps' o' hb' (F' : Front x (p.toNat + 32) ps') => ih n (p + 32) h' u' z' k' ps' o' (fun a h => hl a (by simp [h])) a2 (by rw [p32]; omega) (by omega) hb' (by rw [p32]; exact F')
       have r0 := a1.byte hx 0 (by rw [he]; decide); rw [UInt64.add_zero] at r0
       have r11 := a1.byte hx 11 (by rw [he]; decide); have r13 := a1.byte hx 13 (by rw [he]; decide)
       simp only [UInt64.reduceToNat] at r0 r11 r13
       have n0 : (e.take 11).length = 11 := by simp; omega
       have sm := sum_eq x hx 11 p (e.take 11) 0 n0 (by have := a1.sub 0 11 (by omega); simpa using this)
-      rw [z] at sm
-      have s0 : (u + h).toNat = u.toNat + h.toNat := ad _ _ (by omega)
+      rw [z0] at sm
+      have s0 : (u + h).toNat = u.toNat + ps.length := by rw [ad _ _ (by omega), hh]
       have s1 : (h + 1).toNat = h.toNat + 1 := by rw [ad _ _ (by simp; omega)]; rfl
-      have h0 : (h == 0) = decide (h.toNat = 0) := by rw [eq']; rfl
+      have h0 : (h == 0) = decide (ps = []) := by rw [eq', hh, Bool.eq_iff_iff]; simp
       have same : ∀ a b : UInt8, (a.toUInt64 == b.toUInt64) = decide (a = b) := fun a b => by rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, u8c]
       have q5 := same (e.getD 0 0) 0xE5; rw [show (0xE5 : UInt8).toUInt64 = 0xE5 from rfl] at q5
-      rw [go, if_pos (by rw [lt', lx]; omega), r0, r11, r13, bit15 x hx, bit8, q5, sm, same, same, h0, bne, h0, tell]
+      -- the pieces have one sum: comparing it once is comparing it with each
+      have each : ∀ c : UInt8, (ps = [] ∨ c = k) ↔ ∀ q ∈ ps, q.getD 13 0 = c := fun c => by
+        constructor
+        · rintro (z | z) q hq
+          · rw [z] at hq; simp at hq
+          · rw [z]; exact hk q hq
+        · intro z; cases ps with
+          | nil => exact .inl rfl
+          | cons q ps => exact .inr (by rw [← z q (by simp), hk q (by simp)])
+      -- a line, and what comes behind it
+      have line : ∀ (h' u' : UInt64) (ps' : List (List UInt8)), Front x p.toNat ps' → h'.toNat = ps'.length → u'.toNat + es.length < 2 ^ 40 → Cut (go n x (p + 32) 0 0 u' (z + siz x p h' (long x p h')) (ent x p h' (long x p h') o)) (o ++ (lineOf ps' e ++ tell [] u'.toNat es)) := fun h' u' ps' F' hh' hb' => by
+        obtain ⟨g1, g2⟩ := Entries.Long.ent_count x p h' (long x p h') o
+        have := next 0 u' (z + siz x p h' (long x p h')) 0 [] (ent x p h' (long x p h') o) (by simp; omega) .nil rfl (by simp) (by rw [ad _ _ (by omega), hz, g1])
+        rw [z0, ent_eq x hx p h' ps' e o he a1 F' hh'] at this; rw [ent_eq x hx p h' ps' e o he a1 F' hh', ← List.append_assoc]; exact this
+      rw [if_pos (by rw [lt', lx]; omega), r0, r11, r13, bit15 x hx, bit8, q5, sm, same, same, h0, tell]
       by_cases c5 : e.getD 0 0 = 0xE5
-      · rw [if_pos (by simpa using c5), if_pos c5]; have := next 0 (u + h) 0 o (by rw [s0]; simp; omega); rw [z, s0] at this; exact this
+      · rw [if_pos (by simpa using c5), if_pos c5]; have := next 0 (u + h) z 0 [] o (by rw [s0]; simp; omega) .nil rfl (by simp) hz; rw [z0, s0] at this; exact this
       rw [if_neg (by simpa using c5), if_neg c5]
       by_cases cp : e.getD 11 0 &&& 63 = 15
       · rw [if_pos (by simpa using cp), if_pos (show piece e = true by simpa [piece] using cp)]
-        by_cases y : h.toNat = 0 ∨ e.getD 13 0 = k
-        · rw [if_pos (by simpa using y), if_pos y, next (h + 1) u _ o (by rw [s1]; omega), s1]
-        · rw [if_neg (by simpa using y), if_neg y, next 1 (u + h) _ o (by rw [s0]; simp; omega), s0]; rfl
+        by_cases y : ps = [] ∨ e.getD 13 0 = k
+        · rw [if_pos (by simpa using y), if_pos ((each _).1 y)]
+          exact next (h + 1) u z _ (ps ++ [e]) o (by rw [s1]; omega) (F.snoc he a1) (by rw [s1, hh]; simp) (fun q hq => by rcases List.mem_append.1 hq with w | w; exact (each _).1 y q w; rw [List.mem_singleton.1 w]) hz
+        · rw [if_neg (by simpa using y), if_neg (fun w => y ((each _).2 w)), ← s0]; exact next 1 (u + h) z _ [e] o (by rw [s0]; simp; omega) (.one he a1) rfl (fun q hq => by rw [List.mem_singleton.1 hq]) hz
       rw [if_neg (by simpa using cp), if_neg (show ¬piece e = true by simpa [piece] using cp)]
       by_cases c8 : e.getD 11 0 &&& 8 = 0
       · rw [if_pos (by simpa using c8), if_pos (show Dir.listed e = true by simpa [Dir.listed] using ⟨c5, c8⟩)]
-        by_cases y : h.toNat ≠ 0 ∧ sumOf (e.take 11) = k
-        · rw [if_pos (by simpa [sumOf] using y), if_pos y]; have := next 0 u 0 (ent x p 1 o) (by simp; omega); rw [z] at this; rw [this, ent_eq x hx p e o he a1]; simp
-        · rw [if_neg (by simpa [sumOf] using y), if_neg y]; have := next 0 (u + h) 0 (ent x p 0 o) (by rw [s0]; simp; omega); rw [z] at this; rw [this, ent_eq x hx p e o he a1, s0]; simp
-      · rw [if_neg (by simpa using c8), if_neg (show ¬Dir.listed e = true by simpa [Dir.listed] using fun _ => c8)]; have := next 0 (u + h) 0 o (by rw [s0]; simp; omega); rw [z, s0] at this; exact this
+        by_cases y : ps = [] ∨ sumOf (e.take 11) = k
+        · rw [if_pos (by simpa [sumOf] using y), if_pos ((each _).1 y)]; exact line h u ps F hh (by omega)
+        · rw [if_neg (by simpa [sumOf] using y), if_neg (fun w => y ((each _).2 w))]
+          have l0 : long x p 0 = 0 := by unfold long; rfl
+          have := line 0 (u + h) [] .nil rfl (by rw [s0]; omega); rw [l0, s0] at this; exact this
+      · rw [if_neg (by simpa using c8), if_neg (show ¬Dir.listed e = true by simpa [Dir.listed] using fun _ => c8)]; have := next 0 (u + h) z 0 [] o (by rw [s0]; simp; omega) .nil rfl (by simp) hz; rw [z0, s0] at this; exact this
 end
-/-- **The text of a directory**, for all entries -/
-theorem m_eq (es : List (List UInt8)) (hl : ∀ e ∈ es, e.length = 32) (hn : es.length < 2 ^ 30) : m es.flatten = tell 0 0 0 es := by
+/-- **The text of a directory**, for all entries; if it is longer than 900000 bytes, only a beginning of it, which is longer too -/
+theorem m_eq (es : List (List UInt8)) (hl : ∀ e ∈ es, e.length = 32) (hn : es.length < 2 ^ 30) : Cut (m es.flatten) (tell [] 0 es) := by
   have fl := Step.flat_len id 32 es hl; rw [List.flatMap_id] at fl
-  cases es with
-  | nil => rfl
-  | cons e es =>
-    unfold m; rw [show (0 : UInt64) = (0 : UInt8).toUInt64 from rfl]
-    have := go_eq (e :: es).flatten (by omega) (e :: es) (len' (e :: es).flatten) 0 0 0 0 [] hl ⟨by simp, by rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero, List.take_length]⟩ (by rw [fl]; simp) (by simp only [len', fl, List.length_cons]; omega) (by simp at hn ⊢; omega)
-    exact this
-/-- every line of `tell`: a listed entry has one -/
-theorem tell_has (es : List (List UInt8)) (e : List UInt8) (he : e ∈ es) (h : listed e = true) : ∀ n k lost, ∃ b, lineOf b e <:+: tell n k lost es := by
+  by_cases n : es = []
+  · rw [n]; exact .inl rfl
+  have f1 : es.length < len' es.flatten := by show es.length < es.flatten.length; have := List.length_pos_iff.2 n; omega
+  have := go_eq es.flatten (by omega) es (len' es.flatten) 0 0 0 0 0 [] [] hl ⟨by simp, by rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero, List.take_length]⟩ (by rw [fl]; simp) f1 (by show 0 + 0 + es.length < 2 ^ 40; omega) .nil rfl (by simp) rfl
+  exact this
+/-! ## What a reader of the text knows -/
+/-- the characters of a name back from its text: a `\\u` and four digits, or the character -/
+def value (b : UInt8) : Nat := (txt "0123456789abcdef").findIdx (· == b)
+def readBack : Nat → Text → List Nat
+  | 0, _ => []
+  | n + 1, 92 :: _ :: a :: b :: c :: d :: t => (4096 * value a + 256 * value b + 16 * value c + value d) :: readBack n t
+  | n + 1, a :: t => a.toNat :: readBack n t
+  | _ + 1, [] => []
+/-- **A long name can be read back:** the text up to the next `'` gives the name, all its characters, whatever they are. So two names never look the same, and no name can end its quotes. -/
+theorem read_back (name : List Nat) (hs : ∀ c ∈ name, c < 65536) : 39 ∉ name.flatMap unitText ∧ ∀ n, name.length ≤ n → readBack n (name.flatMap unitText) = name := by
+  constructor
+  · intro h; obtain ⟨c, _, h⟩ := List.mem_flatMap.1 h; exact ((unit_visible c).2 39 h).2.2.1 rfl
+  · induction name with
+    | nil => intro n _; cases n <;> rfl
+    | cons c l ih =>
+      intro n hn; cases n with
+      | zero => simp at hn
+      | succ n =>
+        have next := ih (fun a ha => hs a (by simp [ha])) n (by simpa using hn)
+        have hc := hs c (by simp)
+        rw [List.flatMap_cons]; generalize l.flatMap unitText = r at next ⊢; unfold unitText; split
+        · rename_i h
+          have e : c.toUInt8.toNat = c := by simp; omega
+          have ne : c.toUInt8 ≠ 92 := fun w => h.2.2.2.2 (by rw [← e, w]; rfl)
+          rw [List.cons_append, List.nil_append, readBack, e, next]
+          intro _ _ _ _ _ _ w; exact absurd w ne
+        · have vh : ∀ d < 16, value (hex d) = d := by decide
+          rw [show txt "\\u" = [92, 117] by decide]
+          simp only [List.cons_append, List.nil_append]
+          rw [readBack, next, vh _ (Nat.mod_lt _ (by decide)), vh _ (Nat.mod_lt _ (by decide)), vh _ (Nat.mod_lt _ (by decide)), vh _ (Nat.mod_lt _ (by decide))]
+          congr 1; omega
+/-- the characters of a long name have 16 bits: `read_back` is about each of them -/
+theorem long_small {ps name} (h : longOf ps = some name) : ∀ c ∈ name, c < 65536 := by
+  rw [longOf_eq] at h; split at h
+  · cases h; exact fun c hc => chars_small ps c ((List.takeWhile_sublist _).subset hc)
+  · cases h
+/-- **Each entry has its line, and what this line says of a long name comes from the pieces directly in front of the entry, all with the sum of its short name.** -/
+theorem tell_has (es : List (List UInt8)) (i : Nat) (e : List UInt8) (he : es[i]? = some e) (h : listed e = true) : ∀ ps lost, ∃ qs, lineOf qs e <:+: tell ps lost es ∧ qs <:+ ps ++ es.take i ∧ ∀ q ∈ qs, q.getD 13 0 = sumOf (e.take 11) := by
   have q : e.getD 0 0 ≠ 0xE5 ∧ e.getD 11 0 &&& 8 = 0 := by simpa [Dir.listed] using h
   have np : piece e = false := by
     have : ∀ a : UInt8, a &&& 8 = 0 → decide (a &&& 63 = 15) = false := fun a => (allBytes (P := fun a => a &&& 8 = 0 → decide (a &&& 63 = 15) = false) (by decide +kernel)) a
     exact this _ q.2
-  induction es with
+  induction es generalizing i with
   | nil => simp at he
   | cons a es ih =>
-    intro n k lost; rw [tell]
-    rcases List.mem_cons.1 he with rfl | he
-    · rw [if_neg q.1, if_neg (by simp [np]), if_pos h]; split
-      · exact ⟨true, (List.prefix_append _ _).isInfix⟩
-      · exact ⟨false, (List.prefix_append _ _).isInfix⟩
-    · have ih := ih he
-      have cons : ∀ (l : Text) n k lost, ∃ b, lineOf b e <:+: l ++ tell n k lost es := fun l n k lost => by obtain ⟨b, i⟩ := ih n k lost; exact ⟨b, i.trans (List.suffix_append _ _).isInfix⟩
+    intro ps lost; rw [tell]
+    cases i with
+    | zero =>
+      cases he; rw [if_neg q.1, if_neg (by simp [np]), if_pos h]; split
+      · rename_i s; exact ⟨ps, (List.prefix_append _ _).isInfix, by simp, s⟩
+      · exact ⟨[], (List.prefix_append _ _).isInfix, List.nil_suffix, by simp⟩
+    | succ i =>
+      have ih := ih i (by simpa using he)
+      -- what is in front of the rest: nothing, or pieces from here
+      have cons : ∀ (l : Text) (ps' : List (List UInt8)) lost, ps' <:+ ps ++ [a] → ∃ qs, lineOf qs e <:+: l ++ tell ps' lost es ∧ qs <:+ ps ++ (a :: es).take (i + 1) ∧ ∀ q ∈ qs, q.getD 13 0 = sumOf (e.take 11) := fun l ps' lost s => by
+        obtain ⟨qs, i1, i2, i3⟩ := ih ps' lost
+        refine ⟨qs, i1.trans (List.suffix_append _ _).isInfix, ?_, i3⟩
+        obtain ⟨w, hw⟩ := s
+        have : ps ++ (a :: es).take (i + 1) = w ++ (ps' ++ es.take i) := by rw [← List.append_assoc, hw]; simp
+        rw [this]; exact i2.trans (List.suffix_append _ _)
+      have nil : ([] : List (List UInt8)) <:+ ps ++ [a] := List.nil_suffix
       split
-      · exact ih _ _ _
+      · exact cons [] _ _ nil
       · split
-        · split <;> exact ih _ _ _
         · split
-          · split <;> exact cons _ _ _ _
-          · exact ih _ _ _
+          · exact cons [] _ _ (List.suffix_refl _)
+          · exact cons [] _ _ (List.suffix_append _ _)
+        · split
+          · split <;> exact cons _ _ _ nil
+          · exact cons [] _ _ nil
 /-- the entries of a directory: 32 bytes each, not too many -/
 theorem inside_ok (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path : List (List UInt8)) (es : List (List UInt8)) (h : inside D path = some es) : (∀ e ∈ es, e.length = 32) ∧ es.length < 2 ^ 30 := by
   unfold inside at h
@@ -286,11 +394,14 @@ theorem inside_ok (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (pat
           exact ⟨fun e he => by rcases List.mem_append.1 he with he | he; exact t1 e he; exact g1 e he, by rw [List.length_append]; omega⟩
       · simp at h
   obtain ⟨g1, g2⟩ := go _ _ _ h; exact ⟨g1, by omega⟩
-/-- **`dir` and `list` together give the directory as `listing` says**, on every disk, also a damaged one. -/
+/-- **`dir` and `list` together give the directory as `listing` says**, on every disk, also a damaged one; of a text longer than 900000 bytes only a beginning, and then `drive` says that it is too long. -/
 theorem listing_shows (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path : List (List UInt8)) (hp : ∀ a ∈ path, a.length = 11) (hl : path.length < 256) :
-    (Dir.around D path (total D + 2) []).map (·.map m) = some (listing D path) := by
+    match (Dir.around D path (total D + 2) []).map (·.map m), listing D path with
+    | some none, none => True
+    | some (some a), some b => Cut a b
+    | _, _ => False := by
   rw [Dir.dir_shows D hD path hp hl]; unfold listing
   cases h : inside D path with
-  | none => rfl
-  | some es => obtain ⟨h1, h2⟩ := inside_ok D hD path es h; simp only [Option.map_some, m_eq es h1 h2]
+  | none => trivial
+  | some es => obtain ⟨h1, h2⟩ := inside_ok D hD path es h; exact m_eq es h1 h2
 end Entries

@@ -48,62 +48,102 @@ theorem lit_len (k : Nat) : ∀ (n : Nat) (x : List UInt8) (s : UInt64) (o : Lis
       · have d : (s >>> 8).toNat = s.toNat / 256 := by rw [UInt64.toNat_shiftRight]; simp [Nat.shiftRight_eq_div_pow]
         have := ih n x (s >>> 8) (put o (s &&& 255)) (by rw [d]; rw [Nat.pow_succ] at h; omega)
         simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
-theorem chr_len (x : List UInt8) (b : UInt64) (o : List UInt8) : (chr x b o).length ≤ o.length + 4 := by unfold chr; split <;> simp [put]
-theorem nam_len (n : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (nam n x i e o).length ≤ o.length + 4 * n := by
+/-! the program counts what it writes, and the count is exact -/
+theorem dec_count (n : Nat) : ∀ (x : List UInt8) (a : UInt64) (o : List UInt8), n < 2 ^ 32 → (dec n x a o).length = o.length + (digitCount n a).toNat ∧ (digitCount n a).toNat ≤ n := by
   induction n with
-  | zero => intro x i e o; exact Nat.le_refl _
-  | succ n ih => intro x i e o; rw [nam]; split
-                 · have := ih x (i + 1) e (chr x (rd x i) o); have := chr_len x (rd x i) o; omega
-                 · omega
-theorem full_len (x : List UInt8) (p : UInt64) (o : List UInt8) : (full x p o).length ≤ o.length + 45 := by
-  unfold full; dsimp only; have a := nam_len 8 x p (las 8 x p (p + 8) p) o; generalize nam 8 x p (las 8 x p (p + 8) p) o = q at a ⊢; split
-  · have := nam_len 3 x (p + 8) (las 3 x (p + 8) (p + 11) (p + 8)) (put q 46); simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
-  · omega
-theorem l4_small (x : List UInt8) (p : UInt64) : (l4 x p).toNat < 10 ^ 10 := by
-  have a := rd_small x p; have b := rd_small x (p + 1); have c := rd_small x (p + 2); have d := rd_small x (p + 3)
-  unfold l4; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]; omega
-/-- a line has at most 57 bytes, or 67 with a long name -/
-theorem ent_len (x : List UInt8) (p y : UInt64) (o : List UInt8) : (ent x p y o).length ≤ o.length + (if y == 1 then 67 else 57) := by
-  unfold ent; dsimp only
-  have h : (if rd x (p + 11) &&& 16 == 0 then full x p (put (dec 20 x (l4 x (p + 28)) o) 32) else put (full x p (lit 8 x 0x20726964 o)) 47).length ≤ o.length + 56 := by
-    split
-    · have := full_len x p (put (dec 20 x (l4 x (p + 28)) o) 32); have := dec_len 10 20 x _ o (l4_small x (p + 28)) (by decide)
-      simp only [put, List.length_append, List.length_singleton] at *; omega
-    · have := full_len x p (lit 8 x 0x20726964 o); have := lit_len 4 8 x 0x20726964 o (by decide); simp only [put, List.length_append, List.length_singleton]; omega
-  generalize (if rd x (p + 11) &&& 16 == 0 then full x p (put (dec 20 x (l4 x (p + 28)) o) 32) else put (full x p (lit 8 x 0x20726964 o)) 47) = q at h ⊢
-  split
-  · have e1 : ∀ r, (lit 8 x 0x6e20676e6f6c20 r).length ≤ r.length + 7 := fun r => lit_len 7 8 x _ r (by decide)
-    have e2 : ∀ r, (lit 8 x 0x656d61 r).length ≤ r.length + 3 := fun r => lit_len 3 8 x _ r (by decide)
-    have := e1 q; have := e2 (lit 8 x 0x6e20676e6f6c20 q); simp only [put, List.length_append, List.length_singleton] at *; omega
-  · simp only [put, List.length_append, List.length_singleton]; omega
-/-- 57 bytes for each entry of 32; a long name has an entry of its own, which pays for its 10 bytes -/
-theorem go_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (n : Nat) : ∀ (p h k u : UInt64) (o : List UInt8),
-    (go n x p h k u o).length ≤ o.length + 57 * ((x.length + 31 - p.toNat) / 32) + (if h == 0 then 0 else 10) + 70 := by
-  have ln : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; omega
+  | zero => intro x a o _; exact ⟨rfl, Nat.le_refl _⟩
+  | succ n ih => intro x a o h; rw [dec, digitCount]; split
+                 · simp [put]
+                 · obtain ⟨h1, h2⟩ := ih x (a / 10) o (by omega)
+                   have : (digitCount n (a / 10) + 1).toNat = (digitCount n (a / 10)).toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+                   rw [this]; simp only [put, List.length_append, List.length_singleton, h1]; omega
+theorem nam_count (n : Nat) : ∀ (x : List UInt8) (i e s : UInt64) (o : List UInt8), s.toNat + 4 * n < 2 ^ 32 →
+    (nam n x i e o).length + s.toNat = o.length + (namS n x i e s).toNat ∧ (namS n x i e s).toNat ≤ s.toNat + 4 * n := by
   induction n with
-  | zero => intro p h k u o; rw [go]; omega
+  | zero => intro x i e s o _; exact ⟨rfl, Nat.le_refl _⟩
   | succ n ih =>
-    intro p h k u o; rw [go]; split
-    · rename_i q; rw [u64, ln] at q
-      have a : (p + 32).toNat = p.toNat + 32 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
-      have s : (x.length + 31 - p.toNat) / 32 = (x.length + 31 - (p + 32).toNat) / 32 + 1 := by rw [a]; omega
-      rw [s]; have z : ∀ b : Bool, (if b = true then 0 else 10) ≤ 10 := fun b => by cases b <;> decide
-      have E1 := ent_len x p 1 o; have E0 := ent_len x p 0 o; simp only [beq_self_eq_true, if_true, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false] at E1 E0
-      have z0 : ∀ k u o, (go n x (p + 32) 0 k u o).length ≤ o.length + 57 * ((x.length + 31 - (p + 32).toNat) / 32) + 70 := fun k u o => by have := ih (p + 32) 0 k u o; simpa using this
-      split
-      · have := z0 0 (u + h) o; omega
+    intro x i e s o h; rw [nam, namS]; split
+    · unfold chr; split
+      · have a : (s + 1).toNat = s.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+        have := ih x (i + 1) e (s + 1) (put o (rd x i)) (by omega); rw [a] at this; simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
+      · have a : (s + 4).toNat = s.toNat + 4 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+        have := ih x (i + 1) e (s + 4) (put (put (put (put o 92) 120) (hexd (rd x i >>> 4))) (hexd (rd x i &&& 15))) (by omega); rw [a] at this; simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
+    · omega
+theorem full_count (x : List UInt8) (p : UInt64) (o : List UInt8) : (full x p o).length = o.length + (fullS x p).toNat ∧ (fullS x p).toNat ≤ 45 := by
+  unfold full fullS; dsimp only
+  have a := nam_count 8 x p (las 8 x p (p + 8) p) 0 o (by decide); simp only [UInt64.reduceToNat] at a
+  generalize nam 8 x p (las 8 x p (p + 8) p) o = q at a ⊢; generalize namS 8 x p (las 8 x p (p + 8) p) 0 = r at a ⊢; split
+  · have e : (r + 1).toNat = r.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+    have := nam_count 3 x (p + 8) (las 3 x (p + 8) (p + 11) (p + 8)) (r + 1) (put q 46) (by omega); rw [e] at this; simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
+  · omega
+theorem lon_count (n : Nat) : ∀ (x : List UInt8) (p c e s : UInt64) (o : List UInt8), s.toNat + 6 * n < 2 ^ 32 →
+    (lon n x p c e o).length + s.toNat = o.length + (lonS n x p c e s).toNat ∧ (lonS n x p c e s).toNat ≤ s.toNat + 6 * n := by
+  induction n with
+  | zero => intro x p c e s o _; exact ⟨rfl, Nat.le_refl _⟩
+  | succ n ih =>
+    intro x p c e s o h; rw [lon, lonS]; split
+    · unfold uch; split
+      · have a : (s + 1).toNat = s.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+        have := ih x p (c + 1) e (s + 1) (put o (un x p c)) (by omega); rw [a] at this; simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
+      · have a : (s + 6).toNat = s.toNat + 6 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+        have := ih x p (c + 1) e (s + 6) (put (put (put (put (put (put o 92) 117) (hexd (un x p c >>> 12))) (hexd ((un x p c >>> 8) &&& 15))) (hexd ((un x p c >>> 4) &&& 15))) (hexd (un x p c &&& 15))) (by omega)
+        rw [a] at this; simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
+    · omega
+theorem add_small (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 32) : (a + b).toNat = a.toNat + b.toNat := by rw [UInt64.toNat_add]; omega
+/-- a line has exactly this many bytes, and never more than 1605 -/
+theorem ent_count (x : List UInt8) (p h l : UInt64) (o : List UInt8) : (ent x p h l o).length = o.length + (siz x p h l).toNat ∧ (siz x p h l).toNat ≤ 1605 := by
+  unfold ent siz; dsimp only
+  have L : ∀ (n : Nat) (s : UInt64) (r : List UInt8), (lit n x s r).length = r.length + (lit n x s []).length := by
+    intro n; induction n with
+    | zero => intro s r; simp [lit]
+    | succ n ih => intro s r; rw [lit, lit]; split
+                   · simp
+                   · rw [ih, ih _ (put [] _)]; simp [put]; omega
+  have K : ∀ (n : Nat) (s : UInt64) (y : List UInt8), lit n x s [] = lit n y s [] := by
+    intro n; suffices ∀ (s : UInt64) (y r : List UInt8), lit n x s r = lit n y s r from fun s y => this s y []
+    induction n with
+    | zero => intro s y r; rfl
+    | succ n ih => intro s y r; rw [lit, lit, ih _ y]
+  have q : (if rd x (p + 11) &&& 16 == 0 then full x p (put (dec 20 x (l4 x (p + 28)) o) 32) else put (full x p (lit 8 x 0x20726964 o)) 47).length = o.length + (fullS x p + (if rd x (p + 11) &&& 16 == 0 then digitCount 20 (l4 x (p + 28)) + 1 else 5)).toNat ∧ (fullS x p + (if rd x (p + 11) &&& 16 == 0 then digitCount 20 (l4 x (p + 28)) + 1 else 5)).toNat ≤ 66 := by
+    split
+    · obtain ⟨a1, a2⟩ := dec_count 20 x (l4 x (p + 28)) o (by decide); obtain ⟨b1, b2⟩ := full_count x p (put (dec 20 x (l4 x (p + 28)) o) 32)
+      have e := add_small (digitCount 20 (l4 x (p + 28))) 1 (by simp only [UInt64.reduceToNat]; omega); simp only [UInt64.reduceToNat] at e
+      rw [add_small _ _ (by omega), e, b1]; simp only [put, List.length_append, List.length_singleton]; omega
+    · obtain ⟨b1, b2⟩ := full_count x p (lit 8 x 0x20726964 o)
+      rw [add_small _ _ (by simp only [UInt64.reduceToNat]; omega)]; simp only [put, List.length_append, List.length_singleton, UInt64.reduceToNat]
+      rw [b1, L, K _ _ [], show (lit 8 [] 0x20726964 []).length = 4 by decide +kernel]; omega
+  generalize (if rd x (p + 11) &&& 16 == 0 then full x p (put (dec 20 x (l4 x (p + 28)) o) 32) else put (full x p (lit 8 x 0x20726964 o)) 47) = r at q ⊢
+  generalize fullS x p + (if rd x (p + 11) &&& 16 == 0 then digitCount 20 (l4 x (p + 28)) + 1 else 5) = f at q ⊢
+  split
+  · rw [add_small _ _ (by simp only [UInt64.reduceToNat]; omega)]; simp only [put, List.length_append, List.length_singleton, UInt64.reduceToNat]; omega
+  · split
+    · rw [add_small _ _ (by simp only [UInt64.reduceToNat]; omega)]; simp only [put, List.length_append, List.length_singleton, UInt64.reduceToNat]
+      rw [L, L _ _ (lit _ _ _ _), L _ _ r, K _ 0x6465 [], K _ 0x67616d616420656d [], K _ 0x616e20676e6f6c20 [], show (lit 8 [] 0x6465 []).length = 2 by decide +kernel, show (lit 8 [] 0x67616d616420656d []).length = 8 by decide +kernel, show (lit 8 [] 0x616e20676e6f6c20 []).length = 8 by decide +kernel]; omega
+    · have e := add_small f 9 (by simp only [UInt64.reduceToNat]; omega); simp only [UInt64.reduceToNat] at e
+      have := lon_count 255 x p 0 l (f + 9) (lit 8 x 0x2720676e6f6c20 r) (by omega)
+      rw [L, K _ _ [], show (lit 8 [] 0x2720676e6f6c20 []).length = 7 by decide +kernel] at this; simp only [put, List.length_append, List.length_singleton]; omega
+/-- it stops at the first line behind 900000 bytes -/
+theorem go_len (x : List UInt8) (n : Nat) : ∀ (p h k u z : UInt64) (o : List UInt8), z.toNat = o.length → o.length ≤ 901700 → (go n x p h k u z o).length ≤ 902000 := by
+  induction n with
+  | zero => intro p h k u z o _ b; rw [go]; omega
+  | succ n ih =>
+    intro p h k u z o e b; rw [go]
+    have line : ∀ (h l h' k' u' : UInt64), ¬900000 < z → (go n x (p + 32) h' k' u' (z + siz x p h l) (ent x p h l o)).length ≤ 902000 := fun h l h' k' u' s => by
+      obtain ⟨a1, a2⟩ := ent_count x p h l o
+      rw [u64, show UInt64.toNat 900000 = 900000 from rfl] at s
+      exact ih _ _ _ _ _ _ (by rw [add_small _ _ (by omega), a1, e]) (by omega)
+    by_cases s : 900000 < z
+    · rw [if_pos s]; omega
+    rw [if_neg s]
+    by_cases q : p < len x
+    · rw [if_pos q]; split
+      · exact ih _ _ _ _ _ _ e b
       · split
+        · split <;> exact ih _ _ _ _ _ _ e b
         · split
-          · have := ih (p + 32) (h + 1) (rd x (p + 13)) u o; have := z (h + 1 == 0); omega
-          · have := ih (p + 32) 1 (rd x (p + 13)) (u + h) o; have := z ((1 : UInt64) == 0); omega
-        · split
-          · split
-            · rename_i w; have := z0 0 u (ent x p 1 o)
-              have hz : (h == 0) = false := by simp only [Bool.and_eq_true, bne_iff_ne] at w; simpa using w.1
-              rw [hz]; simp only [Bool.false_eq_true, if_false]; omega
-            · have := z0 0 (u + h) (ent x p 0 o); omega
-          · have := z0 0 (u + h) o; omega
-    · split
+          · split <;> exact line _ _ _ _ _ s
+          · exact ih _ _ _ _ _ _ e b
+    · rw [if_neg q]; split
       · omega
       · have a1 := dec_fuel 20 x (u + h) o
         have L : ∀ s r, (lit 8 x s r).length ≤ r.length + 8 := fun s r => lit_len 8 8 x s r (Nat.lt_of_lt_of_le s.toNat_lt (by decide))
@@ -114,8 +154,7 @@ theorem go_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (n : Nat) : ∀ (p h 
         have a6 := L 0x676e6968746f6e r5
         simp only [put, List.length_append, List.length_singleton]; omega
 /-- **the output of `list`** is within the limit, whatever the directory is -/
-theorem m_len (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : (m x).length ≤ 2 ^ 21 := by
-  have := go_len x hx (len' x) 0 0 0 0 []; simp at this; exact Nat.le_trans this (by omega)
+theorem m_len (x : List UInt8) : (m x).length ≤ 902000 := go_len x (len' x) 0 0 0 0 0 [] rfl (by decide)
 end Entries.Long
 namespace Tree.Long
 open Lengths

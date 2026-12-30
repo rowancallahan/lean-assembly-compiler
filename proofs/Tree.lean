@@ -390,23 +390,23 @@ theorem loop_eq (vs : List Volumes.Volume) (ls : Text → Option Text) (slow : N
 theorem Lines.append {a b : Text} (h : Lines a) (h' : Lines b) : Lines (a ++ b) := by
   obtain ⟨x, rfl, h1⟩ := h; obtain ⟨y, rfl, h2⟩ := h'; exact ⟨x ++ y, by simp [enc], fun l hl => by rcases List.mem_append.1 hl with h | h; exact h1 l h; exact h2 l h⟩
 theorem Lines.one {t : Text} (h : Good t) : Lines (t ++ [10]) := ⟨[t], by simp [enc], fun l hl => by rw [List.mem_singleton.1 hl]; exact h⟩
-theorem entry_good (more : Bool) (e : List UInt8) : Lines (Dir.lineOf more e) := by
-  obtain ⟨t, h1, h2⟩ := Entries.line_visible more e; rw [h1]; refine .one ⟨h2, ?_⟩
-  have : 32 ∈ Dir.lineOf more e := by unfold Dir.lineOf; split <;> simp [show txt "dir " = [100, 105, 114, 32] by decide, show txt " " = [32] by decide]
+theorem entry_good (ps : List (List UInt8)) (e : List UInt8) : Lines (Dir.lineOf ps e) := by
+  obtain ⟨t, h1, h2⟩ := Entries.line_visible ps e; rw [h1]; refine .one ⟨h2, ?_⟩
+  have : 32 ∈ Dir.lineOf ps e := by unfold Dir.lineOf; split <;> simp [show txt "dir " = [100, 105, 114, 32] by decide, show txt " " = [32] by decide]
   rw [h1] at this; simpa using this
-theorem tell_good (es : List (List UInt8)) : ∀ n k lost, Lines (Dir.tell n k lost es) := by
+theorem tell_good (es : List (List UInt8)) : ∀ ps lost, Lines (Dir.tell ps lost es) := by
   induction es with
   | nil =>
-    intro n k lost; rw [Dir.tell]; split
+    intro ps lost; rw [Dir.tell]; split
     · exact ⟨[], rfl, by simp⟩
     · refine .one ⟨fun c hc => ?_, by simp [show txt " pieces of long names belong to nothing" = 32 :: txt "pieces of long names belong to nothing" by decide]⟩
       rcases List.mem_append.1 hc with h | h
       · have := digits_small _ c h; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
       · exact (by decide : ∀ c ∈ txt " pieces of long names belong to nothing", 32 ≤ c ∧ c < 127) c h
   | cons e es ih =>
-    intro n k lost; rw [Dir.tell]
+    intro ps lost; rw [Dir.tell]
     repeat' split
-    all_goals first | exact ih _ _ _ | exact (entry_good _ _).append (ih _ _ _)
+    all_goals first | exact ih _ _ | exact (entry_good _ _).append (ih _ _)
 theorem last_number (p : Text) (h : p.getLast? = some 47) (h0 : (Volumes.number p).2 ≠ []) : (Volumes.number p).2.getLast? = some 47 := by
   obtain ⟨a, e, _⟩ := Path.number_cut p; rw [e, List.getLast?_append] at h; cases q : (Volumes.number p).2.getLast? with
   | none => exact absurd (List.getLast?_eq_none_iff.1 q) h0
@@ -421,7 +421,7 @@ theorem look_good (vs : List Volumes.Volume) (p : Text) (hp : Path vs p) (u : Te
     · cases h1
     · rename_i z; rw [if_pos (last_number p hp.2.2.1 (fun q => z (.inr (.inr q))))] at h1; obtain ⟨_, _, z⟩ := Option.map_eq_some_iff.1 h1; cases z; rfl
   subst dt; split at h
-  · rw [if_pos rfl] at h; unfold Dir.listing at h; obtain ⟨es, _, rfl⟩ := Option.map_eq_some_iff.1 h; exact tell_good es 0 0 0
+  · rw [if_pos rfl] at h; unfold Dir.listing at h; obtain ⟨es, _, rfl⟩ := Option.map_eq_some_iff.1 h; exact tell_good es [] 0
   · cases h
 /-- **`find`**: the loop, as defined here, with what `ls` gives, is the specification -/
 theorem find_shows (vs : List Volumes.Volume) (lost : Text → Bool) (slow : Text → Nat → Bool) (path : Text) (hp : path.length < 255) (hv : Visible path) (h2 : 2 ≤ path.length ∧ path.drop (path.length - 2) = txt "//") :

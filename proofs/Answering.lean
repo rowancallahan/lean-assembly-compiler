@@ -203,13 +203,14 @@ theorem plain_ok {n s c x path} {most : UInt64} (H : Holds s.mem c) (D : During 
       have an := an.2; unfold Drive.big at an; rw [if_pos (by rw [g15]; rfl)] at an
       rw [event_big (t := t) (by rw [dk, lo, if_neg (by simp [Found.none'])]; exact ht) (by omega)] at F ⊢; rw [← d2]; exact (say_ok K R hv H2 D2 (S 7 (by decide)) 1 F an).more (by omega)
     | yes t =>
-      have ht : Volumes.look M.vols path = some t := look rfl (by simp)
-      have dt : theDisk O M path = some t := by rw [dk, lo, if_neg (by simp [Found.none'])]; exact ht
+      obtain ⟨u, ht, cut⟩ := look rfl (by simp)
+      have dt : theDisk O M path = some u := by rw [dk, lo, if_neg (by simp [Found.none'])]; exact ht
       have an := an.2
       by_cases b : most.toNat < t.length
       · rw [if_pos b] at an; unfold Drive.big at an; rw [if_pos (by rw [g15]; rfl)] at an
-        rw [event_big dt b] at F ⊢; rw [← d2]; exact (say_ok K R hv H2 D2 (S 7 (by decide)) 1 F an).more (by omega)
-      · rw [if_neg b] at an; have an2 := an.2; unfold Drive.found at an2; rw [if_pos (by rw [g15]; rfl)] at an2
+        rw [event_big dt (Nat.lt_of_lt_of_le b cut.le)] at F ⊢; rw [← d2]; exact (say_ok K R hv H2 D2 (S 7 (by decide)) 1 F an).more (by omega)
+      · cases cut.same (by omega)
+        rw [if_neg b] at an; have an2 := an.2; unfold Drive.found at an2; rw [if_pos (by rw [g15]; rfl)] at an2
         rw [event_yes dt b] at F ⊢; rw [← d2]; exact (give_ok K R hv H2 D2 (S 7 (by decide)) t F (by omega) an.1 an2).more (by omega)
 include K R T hv hcmd in
 /-- a path for `find` -/
@@ -253,7 +254,7 @@ theorem wide_ok {n s c x path} {most : UInt64} (H : Holds s.mem c) (D : During L
     intro hn b10 b10' g
     have hL := nl
     obtain ⟨t, ht⟩ : ∃ t, Volumes.look M.vols p = some t := by
-      have h := look; cases f1 with | no => exact absurd rfl hn | big => exact ⟨_, h.choose_spec.1⟩ | yes t => exact ⟨t, h⟩
+      have h := look; cases f1 with | no => exact absurd rfl hn | big => exact ⟨_, h.choose_spec.1⟩ | yes t => exact ⟨_, h.choose_spec.1⟩
     have P := look_path pp lt47 hL ht
     obtain ⟨m3, hm3, s3, c3, d3, G3, D3, W3, k32⟩ := begin_ok K R hv H2 D2 S pp c12 p2 ca b10 b10' g
     rw [← d3] at D3
