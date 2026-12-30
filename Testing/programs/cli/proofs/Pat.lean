@@ -63,30 +63,30 @@ theorem kind_at {b : Buf} (pre l : Buf) (k : UInt64) (post : Buf) (e : UInt64) (
   simp at he; exact bget_at (pre ++ l) _ post (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega)
 theorem pass_eq (c a a' : Option UInt8) (t : St) : ∀ (n : Nat) (l pre post b : Buf) (e k : UInt64), Code t l → b = pre ++ (l ++ post) → e.toNat = pre.length + l.length → b.length < 2 ^ 60 → l.length ≤ n →
     ∃ l', Code (t.pass c a a' k).t l' ∧ l'.length = l.length ∧ (pass n e k (codeOf c) (bits a a') b).b = pre ++ (l' ++ post) ∧
-      (pass n e k (codeOf c) (bits a a') b).nul = (if (t.pass c a a' k).u then 1 else 0) ∧ (pass n e k (codeOf c) (bits a a') b).fin = (t.pass c a a' k).f := by
+      (pass n e k (codeOf c) (bits a a') b).nul = (if (t.pass c a a' k).u then 1 else 0) ∧ (pass n e k (codeOf c) (bits a a') b).fin = (t.pass c a a' k).f ∧ (pass n e k (codeOf c) (bits a a') b).live = (t.pass c a a' k).live := by
   induction t with
   | nothing =>
     intro n l pre post b e k h hb he hl hn; cases h
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
     have h1 := kind_at pre [] 7 post e hb he
-    refine ⟨[7], rfl, rfl, ?_⟩; simp only [pass, h1]; exact ⟨hb, rfl, rfl⟩
+    refine ⟨[7], rfl, rfl, ?_⟩; simp only [pass, h1]; exact ⟨hb, rfl, rfl, rfl⟩
   | empty =>
     intro n l pre post b e k h hb he hl hn; cases h
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
     have h1 := kind_at pre [] 6 post e hb he
-    refine ⟨[6], rfl, rfl, ?_⟩; simp only [pass, h1]; exact ⟨hb, rfl, rfl⟩
+    refine ⟨[6], rfl, rfl, ?_⟩; simp only [pass, h1]; exact ⟨hb, rfl, rfl, rfl⟩
   | set s =>
     intro n l pre post b e k h hb he hl hn
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by rcases h with ⟨d, rfl, _⟩ | ⟨w, hw, rfl, _⟩ <;> simp at hn <;> omega)
     obtain ⟨h1, h2⟩ := fits_byte h b pre post e _ c hb he hl rfl
-    refine ⟨l, h, rfl, ?_⟩; simp only [pass, h1, h2, if_true, St.pass]; exact ⟨hb, rfl, trivial⟩
+    refine ⟨l, h, rfl, ?_⟩; simp only [pass, h1, h2, if_true, St.pass]; exact ⟨hb, rfl, trivial, trivial⟩
   | place h =>
     rintro n l pre post b e k ⟨m, rfl, hm⟩ hb he hl hn
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
     have h1 := kind_at pre [0, 0, 0, m] 5 post e hb he
     have h2 : bget b (e - 2) = m := bget_at (pre ++ [0, 0, 0]) _ (5 :: post) (by simp [hb]) (by simp at he; rw [sub_nat _ _ (by simp; omega)]; simp; omega)
     refine ⟨_, ⟨m, rfl, hm⟩, rfl, ?_⟩; simp only [pass, h1, h2, St.pass]
-    refine ⟨hb, ?_, rfl⟩
+    refine ⟨hb, ?_, rfl, rfl⟩
     show (if bits a a' &&& m == 0 then (0 : UInt64) else 1) = _
     exact nul_place _ _ (hm a a')
   | seq u f p q hp hq =>
@@ -100,13 +100,13 @@ theorem pass_eq (c a a' : Option UInt8) (t : St) : ∀ (n : Nat) (l pre post b :
     have h4 : bget b (e - 4) = if u then 1 else 0 := bget_at (pre ++ lp ++ lq) _ (f :: j :: 2 :: post) (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega)
     have e4 : (e - 4).toNat = pre.length + lp.length + lq.length := by rw [sub_nat _ _ (by simp; omega)]; simp; omega
     have ep : (e - 4 - j).toNat = pre.length + lp.length := by rw [sub_nat _ _ (by omega)]; omega
-    obtain ⟨lp', a1, a2, a3, a4, a5⟩ := hp n lp pre (lq ++ [if u then 1 else 0, f, j, 2] ++ post) b (e - 4 - j) k cp (by simp [hb]) ep hl (by omega)
-    obtain ⟨lq', b1, b2, b3, b4, b5⟩ := hq n lq (pre ++ lp') ([if u then 1 else 0, f, j, 2] ++ post) (pass n (e - 4 - j) k (codeOf c) (bits a a') b).b (e - 4) (larger f (if u then k else 0)) cq
+    obtain ⟨lp', a1, a2, a3, a4, a5, a6⟩ := hp n lp pre (lq ++ [if u then 1 else 0, f, j, 2] ++ post) b (e - 4 - j) k cp (by simp [hb]) ep hl (by omega)
+    obtain ⟨lq', b1, b2, b3, b4, b5, b6⟩ := hq n lq (pre ++ lp') ([if u then 1 else 0, f, j, 2] ++ post) (pass n (e - 4 - j) k (codeOf c) (bits a a') b).b (e - 4) (larger f (if u then k else 0)) cq
       (by rw [a3]; simp) (by rw [e4]; simp [a2]) (by rw [a3]; simp [a2]; omega) (by omega)
     refine ⟨lp' ++ (lq' ++ [if (p.pass c a a' k).u then 1 else 0, (p.pass c a a' k).f, j, 2]), ⟨lp', lq', j, rfl, by rw [b2]; exact hj, a1, b1⟩, by simp [a2, b2], ?_⟩
-    simp only [pass, h1, h2, h3, h4, larger_when, a4, a5, b3, b4, b5]
+    simp only [pass, h1, h2, h3, h4, larger_when, a4, a5, a6, b3, b4, b5, b6]
     rw [if_neg (by decide), if_pos (by decide)]
-    refine ⟨?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, rfl⟩
     · have s1 := bset_at (i := e - 4) (pre ++ lp' ++ lq') (if u then 1 else 0) (f :: j :: 2 :: post) (if (p.pass c a a' k).u then 1 else 0) (b := pre ++ lp' ++ (lq' ++ ([if u then 1 else 0, f, j, 2] ++ post))) (by simp) (by simp [a2, b2, e4]; omega)
       rw [s1]
       rw [bset_at (pre ++ lp' ++ lq' ++ [if (p.pass c a a' k).u then 1 else 0]) f (j :: 2 :: post) _ (by simp) (by rw [sub_nat _ _ (by simp; omega)]; simp [a2, b2]; omega)]; simp
@@ -121,13 +121,13 @@ theorem pass_eq (c a a' : Option UInt8) (t : St) : ∀ (n : Nat) (l pre post b :
     have h2 : bget b (e - 2) = j := bget_at (pre ++ lp ++ lq ++ [0, 0]) _ (3 :: post) (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega)
     have e4 : (e - 4).toNat = pre.length + lp.length + lq.length := by rw [sub_nat _ _ (by simp; omega)]; simp; omega
     have ep : (e - 4 - j).toNat = pre.length + lp.length := by rw [sub_nat _ _ (by omega)]; omega
-    obtain ⟨lp', a1, a2, a3, a4, a5⟩ := hp n lp pre (lq ++ [0, 0, j, 3] ++ post) b (e - 4 - j) k cp (by simp [hb]) ep hl (by omega)
-    obtain ⟨lq', b1, b2, b3, b4, b5⟩ := hq n lq (pre ++ lp') ([0, 0, j, 3] ++ post) (pass n (e - 4 - j) k (codeOf c) (bits a a') b).b (e - 4) k cq
+    obtain ⟨lp', a1, a2, a3, a4, a5, a6⟩ := hp n lp pre (lq ++ [0, 0, j, 3] ++ post) b (e - 4 - j) k cp (by simp [hb]) ep hl (by omega)
+    obtain ⟨lq', b1, b2, b3, b4, b5, b6⟩ := hq n lq (pre ++ lp') ([0, 0, j, 3] ++ post) (pass n (e - 4 - j) k (codeOf c) (bits a a') b).b (e - 4) k cq
       (by rw [a3]; simp) (by rw [e4]; simp [a2]) (by rw [a3]; simp [a2]; omega) (by omega)
     refine ⟨lp' ++ (lq' ++ [0, 0, j, 3]), ⟨lp', lq', j, rfl, by rw [b2]; exact hj, a1, b1⟩, by simp [a2, b2], ?_⟩
-    simp only [pass, h1, h2, a4, a5, b3, b4, b5]
+    simp only [pass, h1, h2, a4, a5, a6, b3, b4, b5, b6]
     rw [if_neg (by decide), if_neg (by decide), if_pos (by decide)]
-    refine ⟨by simp, ?_, rfl⟩
+    refine ⟨by simp, ?_, rfl, rfl⟩
     exact nul_alt _ _
   | star f p hp =>
     rintro n l pre post b e k ⟨lp, rfl, cp⟩ hb he hl hn
@@ -136,11 +136,11 @@ theorem pass_eq (c a a' : Option UInt8) (t : St) : ∀ (n : Nat) (l pre post b :
     have hbl : b.length = pre.length + lp.length + 3 + post.length := by rw [hb]; simp; omega
     have h1 : bget b (e - 1) = 4 := bget_at (pre ++ lp ++ [0, f]) _ post (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega)
     have h2 : bget b (e - 2) = f := bget_at (pre ++ lp ++ [0]) _ (4 :: post) (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega)
-    obtain ⟨lp', a1, a2, a3, a4, a5⟩ := hp n lp pre ([0, f, 4] ++ post) b (e - 3) (larger f k) cp (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega) hl (by omega)
+    obtain ⟨lp', a1, a2, a3, a4, a5, a6⟩ := hp n lp pre ([0, f, 4] ++ post) b (e - 3) (larger f k) cp (by simp [hb]) (by rw [sub_nat _ _ (by simp; omega)]; simp; omega) hl (by omega)
     refine ⟨lp' ++ [0, (p.pass c a a' (larger f k)).f, 4], ⟨lp', rfl, a1⟩, by simp [a2], ?_⟩
-    simp only [pass, h1, h2, a3, a5]
+    simp only [pass, h1, h2, a3, a5, a6]
     rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
-    refine ⟨?_, rfl, rfl⟩
+    refine ⟨?_, rfl, rfl, rfl⟩
     rw [bset_at (pre ++ lp' ++ [0]) f (4 :: post) _ (by simp) (by rw [sub_nat _ _ (by simp; omega)]; simp [a2]; omega)]; simp
 /-- the text `l` from i to e: `here` sees the last byte before the place j and the next one -/
 theorem here_eq {x : List UInt8} {i j e : UInt64} {l l' : List UInt8} (h : Seg x i j l) (h' : Seg x j e l') : here x i j e = bits l.getLast? l'.head? := by
@@ -163,10 +163,10 @@ structure Held (t : St) (pre post : Buf) (z : UInt64) (b : Buf) : Prop where
   size : b.length < 2 ^ 60
 theorem Held.pass {t pre post z b} (h : Held t pre post z b) (c a a' : Option UInt8) (k : UInt64) :
     Held (t.pass c a a' k).t pre post z (pass 65536 z k (codeOf c) (bits a a') b).b ∧ (pass 65536 z k (codeOf c) (bits a a') b).nul = (if (t.pass c a a' k).u then 1 else 0) ∧
-      (pass 65536 z k (codeOf c) (bits a a') b).fin = (t.pass c a a' k).f := by
+      (pass 65536 z k (codeOf c) (bits a a') b).fin = (t.pass c a a' k).f ∧ (pass 65536 z k (codeOf c) (bits a a') b).live = (t.pass c a a' k).live := by
   obtain ⟨⟨l, h1, h2, h3, h4⟩, h5⟩ := h
-  obtain ⟨l', a1, a2, a3, a4, a5⟩ := pass_eq c a a' t 65536 l pre post b z k h1 h2 h3 h5 h4
-  refine ⟨⟨⟨l', a1, a3, by omega, by omega⟩, ?_⟩, a4, a5⟩
+  obtain ⟨l', a1, a2, a3, a4, a5, a6⟩ := pass_eq c a a' t 65536 l pre post b z k h1 h2 h3 h5 h4
+  refine ⟨⟨⟨l', a1, a3, by omega, by omega⟩, ?_⟩, a4, a5, a6⟩
   rw [a3]; rw [h2] at h5; simp only [List.length_append] at h5 ⊢; omega
 /-- 1 for true -/
 def oneIf (q : Bool) : UInt64 := if q then 1 else 0
@@ -194,13 +194,13 @@ theorem scan_eq {pre post z} (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (
     · rw [if_neg q, if_neg q, g2, here_eq h0 g3]
       have hl : (l0 ++ [c]).getLast? = some c := by simp
       rw [hl]
-      obtain ⟨a1, a2, a3⟩ := hb.pass (some c) (some c) l.head? 1
+      obtain ⟨a1, a2, a3, _⟩ := hb.pass (some c) (some c) l.head? 1
       simp only [show c.toUInt64 = codeOf (some c) from rfl, a2, a3]
       exact ih n x i (j + 1) e (l0 ++ [c]) _ _ h0 g3 (by simpa using hn) a1
 /-- **`search` on the line `l`**: 1 if `St.search` finds a match; the pattern stays in the buffer -/
 theorem search_eq {t pre post z b x i e l} (hb : Held t pre post z b) (h : Seg x i e l) (hx : l.length < len' x) :
     Held (t.search l).1 pre post z (search x z i e b).b ∧ (search x z i e b).ok = oneIf (t.search l).2 := by
   have h0 : Seg x i i [] := Seg.none h.1 (by have := h.le; omega)
-  obtain ⟨a1, a2, a3⟩ := hb.pass none none l.head? 0
+  obtain ⟨a1, a2, a3, _⟩ := hb.pass none none l.head? 0
   simp only [search, here_eq h0 h, List.getLast?_nil, show (256 : UInt64) = codeOf none from rfl, a2, a3]
   exact scan_eq l (len' x) x i i e [] _ _ h0 h hx a1

@@ -6,18 +6,21 @@ structure Run where
   b : Buf
   nul : UInt64
   fin : UInt64
+  live : UInt64
 def larger (p q : UInt64) : UInt64 := if p < q then q else p
 -- 1 if the byte c (256: none) is in the node that ends before e
 def bitOf (c a : UInt64) : UInt64 := (a >>> (c &&& 63)) &&& 1
 def fitsByte (t e c : UInt64) (b : Buf) : UInt64 :=
   if t == 0 then (if bget b (e - 2) == c then 1 else 0) else
   if c < 256 then bitOf c (bget b (e - 5 + c / 64)) else 0
--- one byte c for the pattern that ends before e. k: the mark that comes in before c. After c: nul is 1 if the pattern fits the empty text here (w says where), fin is the mark that comes out
+-- one byte c for the pattern that ends before e. k: the mark that comes in before c. After c: nul is 1 if the pattern fits the empty text here (w says where), fin is the mark that comes out, live is the largest mark that is still inside or comes out
 def pass : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Run
-  | 0, e, k, c, w, b => { b := b, nul := 0, fin := 0 }
+  | 0, e, k, c, w, b => { b := b, nul := 0, fin := 0, live := 0 }
   | n + 1, e, k, c, w, b =>
     let t : UInt64 := bget b (e - 1)
-    if t < 2 then { b := b, nul := 0, fin := if fitsByte t e c b == 1 then k else 0 } else
+    if t < 2 then
+      let g : UInt64 := if fitsByte t e c b == 1 then k else 0
+      { b := b, nul := 0, fin := g, live := g } else
     if t == 2 then
       let q : UInt64 := e - 4
       let p : UInt64 := q - bget b (e - 2)
@@ -25,25 +28,29 @@ def pass : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Run
       let r := pass n p k c w b
       let rn := r.nul
       let rf := r.fin
+      let rv := r.live
       let s := pass n q g c w r.b
       let sn := s.nul
       let sf := s.fin
-      { b := bset (bset s.b (e - 4) rn) (e - 3) rf, nul := if sn == 1 then rn else 0, fin := larger sf (if sn == 1 then rf else 0) } else
+      let v := larger rv s.live
+      { b := bset (bset s.b (e - 4) rn) (e - 3) rf, nul := if sn == 1 then rn else 0, fin := larger sf (if sn == 1 then rf else 0), live := v } else
     if t == 3 then
       let q : UInt64 := e - 4
       let p : UInt64 := q - bget b (e - 2)
       let r := pass n p k c w b
       let rn := r.nul
       let rf := r.fin
+      let rv := r.live
       let s := pass n q k c w r.b
-      { b := s.b, nul := if rn == 1 then 1 else s.nul, fin := larger rf s.fin } else
+      { b := s.b, nul := if rn == 1 then 1 else s.nul, fin := larger rf s.fin, live := larger rv s.live } else
     if t == 4 then
       let g : UInt64 := larger (bget b (e - 2)) k
       let r := pass n (e - 3) g c w b
       let rf := r.fin
-      { b := bset r.b (e - 2) rf, nul := 1, fin := rf } else
-    if t == 5 then { b := b, nul := if w &&& bget b (e - 2) == 0 then 0 else 1, fin := 0 } else
-    { b := b, nul := if t == 6 then 1 else 0, fin := 0 }
+      let rv := r.live
+      { b := bset r.b (e - 2) rf, nul := 1, fin := rf, live := rv } else
+    if t == 5 then { b := b, nul := if w &&& bget b (e - 2) == 0 then 0 else 1, fin := 0, live := 0 } else
+    { b := b, nul := if t == 6 then 1 else 0, fin := 0, live := 0 }
 -- 1 for a letter, a digit and `_`
 def wordByte (c : UInt64) : UInt64 := if 97 ≤ c && c ≤ 122 || 65 ≤ c && c ≤ 90 || 48 ≤ c && c ≤ 57 || c == 95 then 1 else 0
 -- what the place j is in the text i .. e - 1: 1 the start, 2 the end, 4 the start of a word, 8 the end of one, 16 one of the two, 32 none of the two, 64 no word before it, 128 none after it

@@ -109,23 +109,24 @@ structure Res where
   t : St
   u : Bool
   f : UInt64
-/-- reads the byte `c` (`none`: starts a new line); the mark `k` comes in before it; after it `a` and `b` are the bytes around the new place -/
+  live : UInt64
+/-- reads the byte `c` (`none`: starts a new line); the mark `k` comes in before it; after it `a` and `b` are the bytes around the new place; `live` is the largest mark that is still inside or has just come out -/
 def St.pass (c a b : Option UInt8) : UInt64 → St → Res
-  | _, .nothing => ⟨.nothing, false, 0⟩
-  | _, .empty => ⟨.empty, true, 0⟩
-  | k, .set s => ⟨.set s, false, if c.any s then k else 0⟩
-  | _, .place h => ⟨.place h, h a b, 0⟩
+  | _, .nothing => ⟨.nothing, false, 0, 0⟩
+  | _, .empty => ⟨.empty, true, 0, 0⟩
+  | k, .set s => ⟨.set s, false, if c.any s then k else 0, if c.any s then k else 0⟩
+  | _, .place h => ⟨.place h, h a b, 0, 0⟩
   | k, .seq u f p q =>
     let r := p.pass c a b k
     let s := q.pass c a b (larger f (if u then k else 0))
-    ⟨.seq r.u r.f r.t s.t, r.u && s.u, larger s.f (if s.u then r.f else 0)⟩
+    ⟨.seq r.u r.f r.t s.t, r.u && s.u, larger s.f (if s.u then r.f else 0), larger r.live s.live⟩
   | k, .alt p q =>
     let r := p.pass c a b k
     let s := q.pass c a b k
-    ⟨.alt r.t s.t, r.u || s.u, larger r.f s.f⟩
+    ⟨.alt r.t s.t, r.u || s.u, larger r.f s.f, larger r.live s.live⟩
   | k, .star f p =>
     let r := p.pass c a b (larger f k)
-    ⟨.star r.f r.t, true, r.f⟩
+    ⟨.star r.f r.t, true, r.f, r.live⟩
 
 /-! ### Marks
 A mark `k` says: this many starts, all numbers below `k`. `Is k S`: `S` are the numbers below `k`; the larger mark is "or". -/
@@ -227,31 +228,33 @@ theorem pass_right (w : List UInt8) (c : UInt8) (i : Nat) (hc : w[i]? = some c) 
     · rw [pass_on]; exact a1
     · rw [pass_on]; exact a3
     · exact a3.congr fun t => (late_star (St.upto w p) E _ t).symm
-/-- starting a line, whatever the marks were -/
-theorem start_right (w : List UInt8) (t : St) : ∀ (E : In) (k : UInt64), Good w (t.pass none (before w 0) w[0]? k).t E 0 ∧ ((t.pass none (before w 0) w[0]? k).u = true ↔ t.on w 0 0) ∧ (t.pass none (before w 0) w[0]? k).f = 0 := by
-  have z : ∀ (R : Rel) (E : In), Is 0 (Late R E 0) := fun R E => Is.zero.congr fun t => ⟨False.elim, fun ⟨l, h, _⟩ => by omega⟩
+/-- starting at place i, whatever the marks were -/
+theorem start_right (w : List UInt8) (i : Nat) (t : St) : ∀ (E : In) (k : UInt64), (∀ l u, l < i → ¬ E l u) →
+    Good w (t.pass none (before w i) w[i]? k).t E i ∧ ((t.pass none (before w i) w[i]? k).u = true ↔ t.on w i i) ∧ (t.pass none (before w i) w[i]? k).f = 0 := by
+  have z : ∀ (R : Rel) (E : In), (∀ l u, l < i → ¬ E l u) → Is 0 (Late R E i) := fun R E h => Is.zero.congr fun t => ⟨False.elim, fun ⟨l, h1, h2, _⟩ => h l t h1 h2⟩
+  have y : ∀ (R : Rel) (E : In), (∀ l u, l < i → ¬ E l u) → ∀ l u, l < i → ¬ Thru R E l u := fun R E h l u h1 ⟨m, h2, h3, _⟩ => h m u (Nat.lt_of_le_of_lt h2 h1) h3
   induction t with
   | seq u f p q hp hq =>
-    intro E k
-    obtain ⟨a1, a2, a3⟩ := hp E k
-    obtain ⟨b1, b2, b3⟩ := hq (Thru (p.on w) E) (larger f (if u then k else 0))
-    refine ⟨⟨a1, by rw [pass_on]; exact b1, by rw [pass_on]; exact a2, by rw [a3]; exact z _ _⟩, ?_, ?_⟩
+    intro E k hE
+    obtain ⟨a1, a2, a3⟩ := hp E k hE
+    obtain ⟨b1, b2, b3⟩ := hq (Thru (p.on w) E) (larger f (if u then k else 0)) (y _ _ hE)
+    refine ⟨⟨a1, by rw [pass_on]; exact b1, by rw [pass_on]; exact a2, by rw [a3]; exact z _ _ hE⟩, ?_, ?_⟩
     · simp only [St.pass, Bool.and_eq_true, a2, b2, St.on]
       exact ⟨fun ⟨h1, h2⟩ => ⟨_, h1, h2⟩, fun ⟨m, h1, h2⟩ => by
-        have := St.upto w q _ _ h2
-        obtain rfl : m = 0 := by omega
+        have := St.upto w q _ _ h2; have := St.upto w p _ _ h1
+        obtain rfl : m = i := by omega
         exact ⟨h1, h2⟩⟩
     · simp only [St.pass, a3, b3, ite_self]; rfl
   | alt p q hp hq =>
-    intro E k
-    obtain ⟨a1, a2, a3⟩ := hp E k
-    obtain ⟨b1, b2, b3⟩ := hq E k
+    intro E k hE
+    obtain ⟨a1, a2, a3⟩ := hp E k hE
+    obtain ⟨b1, b2, b3⟩ := hq E k hE
     exact ⟨⟨a1, b1⟩, by simp only [St.pass, Bool.or_eq_true, a2, b2, St.on], by simp only [St.pass, a3, b3]; rfl⟩
   | star f p hp =>
-    intro E k
-    obtain ⟨a1, a2, a3⟩ := hp (Thru (Star (p.on w)) E) (larger f k)
-    exact ⟨⟨by rw [pass_on]; exact a1, by rw [a3]; exact z _ _⟩, by simp only [St.pass, St.on, true_iff]; exact .refl _, a3⟩
-  | _ => intro E k; refine ⟨trivial, ?_, ?_⟩ <;> simp [St.pass, St.on]
+    intro E k hE
+    obtain ⟨a1, a2, a3⟩ := hp (Thru (Star (p.on w)) E) (larger f k) (y _ _ hE)
+    exact ⟨⟨by rw [pass_on]; exact a1, by rw [a3]; exact z _ _ (y _ _ hE)⟩, by simp only [St.pass, St.on, true_iff]; exact .refl _, a3⟩
+  | _ => intro E k _; refine ⟨trivial, ?_, ?_⟩ <;> simp [St.pass, St.on]
 
 /-! ## From a pattern to its form with marks -/
 /-- `t`, and n times `u` behind it -/
@@ -450,7 +453,7 @@ theorem scan_right (w : List UInt8) (t : St) (l : List UInt8) : ∀ (i : Nat) (r
         · subst e; exact absurd ((hit _ r h1 h2).2 ⟨s, h⟩) q
         · exact ⟨s, j, by omega, h4, h⟩
 theorem search_right (w : List UInt8) (t : St) : (t.search w).2 = true ↔ ∃ s j, j ≤ w.length ∧ t.on w s j := by
-  obtain ⟨a1, a2, a3⟩ := start_right w t (fun _ k => k < 1) 0
+  obtain ⟨a1, a2, a3⟩ := start_right w 0 t (fun _ k => k < 1) 0 (fun l _ h => absurd h (Nat.not_lt_zero l))
   have hn : w[0]? = w.head? := by cases w <;> rfl
   rw [show before w 0 = none from rfl, hn] at a1 a2 a3
   rw [St.search, scan_right w t w 0 _ rfl (Nat.zero_le _) (pass_on _ _ _ _ _ _) a1 a2 (by rw [a3]; exact Is.zero.congr fun t => ⟨False.elim, fun ⟨l, h, _⟩ => by omega⟩)]
