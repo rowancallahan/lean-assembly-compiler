@@ -13,7 +13,7 @@ namespace Sand
 open Base Asm
 open _root_.Code (Ins below atLeast equal unequal)
 variable [P : Progs] [F : Firm] {T : List Ins → Cpu → Prop} {d : Disks} {c : Cpu}
-/-- the machine has stopped, or asks for a restart -/
+/-- the machine stops: STOP, or STOP with a word about the disk (`dead`); after it comes an endless loop -/
 def Over (l : List Ins) : Prop := (l = behind Code.stop) ∨ (l = behind Code.dead)
 /-- **at the head of the loop, some records after `s`**: whole rounds up to `t`, then the records `o` of the next one up to now; `o'` are still to come, the first one at `p` -/
 structure Head (s : Sys.State) (d : Disks) (c : Cpu) (t : Sys.State) (o o' : List UInt8) (p : Nat) : Prop where

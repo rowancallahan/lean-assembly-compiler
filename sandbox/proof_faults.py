@@ -6,10 +6,12 @@ import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 O, W = (os.path.abspath(a) for a in sys.argv[1:3]); B, S = "SandCode", "ProgramSys"
 # name; then for each place: file, old, new
-L = [("base: another block (its two halves changed places)", (B, ".ld 1 11 192, .ld 2 11 200], device", ".ld 1 11 200, .ld 2 11 192], device"), ("Disks", ".ld 1 11 192, .ld 2 11 200], Code.device", ".ld 1 11 200, .ld 2 11 192], Code.device")),
+L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184, .ld 1 11 192, .ld 2 11 200]", ".ld 8 11 184, .ld 1 11 200, .ld 2 11 192]")),
   ("base: another block (the high half is lost)", (B, ".shl 8 32, .or 8 1, .ld 1 3 0", ".shl 8 33, .or 8 1, .ld 1 3 0")),
   ("base: another disk (the table of disks is read with a wrong step)", (B, ".jcc atLeast stop, .shl 8 6, .num 3 DEV", ".jcc atLeast stop, .shl 8 5, .num 3 DEV")),
-  ("base: a write goes to the function that reads", (B, "device, [.ld 0 3 24], gate 209", "device, [.ld 0 3 16], gate 209"), ("Disks", "[.ld 0 3 24, .adr 15 209", "[.ld 0 3 16, .adr 15 209")),
+  ("base: a disk is used without a look whether it is still the same", (B, "there 267, itself, again", "there 267, good, again"), (B, "there 268, itself, again", "there 268, good, again"), ("Disks", "[Code.vars, Code.itself, Code.again,", "[Code.vars, Code.good, Code.again,")),
+  ("base: a partition is used like a whole disk", (B, ".cmpi 0 0, .jcc unequal stop, .ld 0 3 0, .ld 1 11 X", ".ld 0 3 0, .ld 1 11 X")),
+  ("base: a write goes to the function that reads", (B, "device, [.ld 0 3 24], gate 209", "device, [.ld 0 3 16], gate 209"), ("Disks", "itselfCode 24 209", "itselfCode 16 209")),
   ("base: the block that is written is another part of the memory", (B, ".num 12 (W + 0x1320000), .num 13 BUF", ".num 12 (W + 0x1320200), .num 13 BUF"), ("Disks", ".num 12 (Code.W + 0x1320000), .num 13 Code.BUF", ".num 12 (Code.W + 0x1320200), .num 13 Code.BUF")),
   ("base: an error of a write is called good", (B, "gate 209, sure, [.jmp glad]", "gate 209, [.jmp glad]"), ("Disks", "def code209 : List Ins := List.flatten [Code.vars, [.cmpi 0 0, .jcc unequal Code.sad, .jmp", "def code209 : List Ins := List.flatten [Code.vars, [.jmp")),
   ("base: a record is left out", (B, ".shr 9 32, .lea 3 3 16", ".shr 9 32, .lea 3 3 32"), ("Does", ".shr 9 32, .lea 3 3 16", ".shr 9 32, .lea 3 3 32")),

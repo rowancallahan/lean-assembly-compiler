@@ -166,8 +166,8 @@ theorem Like.reply {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c
 theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h : Asks R W c) : Asks R W c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   cases h with
-  | read i q h1 h2 h3 => unfold Calls at h1; rw [r1, r2, r8, r9, r10] at h1; rw [r0] at h2; exact .read i q h1 h2 h3
-  | write i q h1 h2 h3 => unfold Calls at h1; rw [r1, r2, r8, r9, r10] at h1; rw [r0] at h2; exact .write i q h1 h2 h3
+  | read i q h1 h2 h3 => unfold Calls at h1; rw [m, r1, r2, r8, r9, r10] at h1; rw [r0] at h2; exact .read i q h1 h2 h3
+  | write i q h1 h2 h3 => unfold Calls at h1; rw [m, r1, r2, r8, r9, r10] at h1; rw [r0] at h2; exact .write i q h1 h2 h3
   | handle x h1 h2 h3 => rw [r0] at h1; rw [r8] at h2; exact .handle x h1 h2 h3
   | copy x n h1 h2 h3 h4 => rw [r0] at h1; rw [r1] at h2; rw [r8] at h3; exact .copy x n h1 h2 h3 h4
   | give a b n h1 h2 h3 h4 h5 h6 h7 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [r8] at h4; exact .give a b n h1 h2 h3 h4 h5 h6 h7
@@ -384,7 +384,7 @@ end
 /-! ## From the first instruction on -/
 section
 variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8}
-/-- the base has decided to stop: it stands at the piece that writes STOP on the screen, or at the one that asks for a restart (label `dead`). What these two do is not looked at -/
+/-- the base has decided to stop: it stands at the piece that writes STOP on the screen, or at the one that writes a word about the disk behind it (label `dead`). What these two do is not looked at; by their text they write that word and then loop for ever -/
 def Stopped (r : Real) : Prop := ∃ (l : List Ins) (c : Cpu), (Over l) ∧ (Is r.cpu l c)
 /-- the command is over: the base has stopped, or it is at the head of its loop and the prompt is back -/
 def Ended (s : Sys.State) (r : Real) : Prop := (Stopped r) ∨ (∃ (c : Cpu), (Is r.cpu (behind Code.loop) c) ∧ (Prompt s r.disks c))

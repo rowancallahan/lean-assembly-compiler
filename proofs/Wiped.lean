@@ -40,7 +40,7 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
     · show c3.mem (Code.W + i) = view m i; rw [← h.mem]; exact fr _ (by omega)
     · show c3.mem (Code.W + (Sys.BOS + nat4 r 4 + i)) = view m (nat4 r 0 + i); rw [← h.mem, m3, show Code.W + (Sys.BOS + nat4 r 4 + i) = Code.W + Sys.BOS + nat4 r 4 + i by omega, write_in _ _ _ _ (by rw [slice_len]; exact hi), slice_get _ _ _ _ hi, Nat.add_assoc]; rfl
 /-! ## 16 -/
-def wipeCode : List Ins := [.num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .num 3 (Code.V + Code.X), .num 2 (Code.V + Code.X + 1536), .lab 226]
+def wipeCode : List Ins := [.num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0, .num 3 (Code.V + Code.X), .num 2 (Code.V + Code.X + 1536), .lab 226]
 def nullCode (l : Nat) : List Ins := [.st 3 0 0, .st 3 8 0, .st 3 16 0, .st 3 24 0, .lea 3 3 32, .cmp 3 2, .jcc below l]
 theorem at_WORK : Code.WORK = 2164260864 := rfl
 theorem at_TOP : Code.TOP = 2382364672 := rfl
@@ -102,15 +102,16 @@ theorem far_ok {T : Disks → List Ins → Cpu → Prop} : ∀ {n x : Nat} {c : 
       apply does; walk [g]; exact ⟨by decide +kernel, .now ⟨rfl, rfl, h0, p, rfl⟩⟩
     · rintro l c' ⟨rfl, e, r0, r3, r2⟩; exact ih r0 r3 (by rw [r2, h2]; omega) (by omega) (by omega) fun c'' e' => q c'' (e'.trans e)
 /-- what record 16 leaves alone in the base: the records still to come, which end at `e`, the numbers for the whole time, the memory of `sys` -/
-def Stays16 (e a : Nat) : Prop := (a < e) ∨ (Code.V ≤ a ∧ a < Code.V + 8) ∨ (Code.V + 16 ≤ a ∧ a < Code.V + 96) ∨ (Code.V + 112 ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 208 ≤ a ∧ a < Code.V + 12288) ∨ (Code.V + 13824 ≤ a ∧ a < Code.WORK) ∨ (Code.TOP ≤ a)
+def Stays16 (e a : Nat) : Prop := (a < e) ∨ (Code.V ≤ a ∧ a < Code.V + 8) ∨ (Code.V + 16 ≤ a ∧ a < Code.V + 96) ∨ (Code.V + 112 ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 216 ≤ a ∧ a < Code.V + 12288) ∨ (Code.V + 13824 ≤ a ∧ a < Code.WORK) ∨ (Code.TOP ≤ a)
 /-- what must be zero after it: the arguments of the last record, the key, the place for the firmware's answers, the block, the memory of nano's programs, and behind the last record -/
-def Gone16 (e a : Nat) : Prop := (Code.V + 8 ≤ a ∧ a < Code.V + 16) ∨ (Code.V + 96 ≤ a ∧ a < Code.V + 112) ∨ (Code.V + 184 ≤ a ∧ a < Code.V + 208) ∨ (Code.V + 12288 ≤ a ∧ a < Code.V + 13824) ∨ (Code.BUF ≤ a ∧ a < Code.BUF + 512) ∨ (Code.WORK ≤ a ∧ a < Code.TOP) ∨ (e ≤ a ∧ a < Code.REC + 0x200000)
+def Gone16 (e a : Nat) : Prop := (Code.V + 8 ≤ a ∧ a < Code.V + 16) ∨ (Code.V + 96 ≤ a ∧ a < Code.V + 112) ∨ (Code.V + 184 ≤ a ∧ a < Code.V + 216) ∨ (Code.V + 12288 ≤ a ∧ a < Code.V + 13824) ∨ (Code.BUF ≤ a ∧ a < Code.BUF + 512) ∨ (Code.WORK ≤ a ∧ a < Code.TOP) ∨ (e ≤ a ∧ a < Code.REC + 0x200000)
 theorem word0 (w : Mem) (x a : Nat) : write w x (word 0) a = if x ≤ a ∧ a < x + 8 then 0 else w a := by
   by_cases h : x ≤ a ∧ a < x + 8
   · rw [if_pos h]; obtain ⟨i, rfl⟩ : ∃ i, a = x + i := ⟨a - x, by omega⟩
     rw [write_in _ _ _ _ (by rw [word_len]; omega)]; have c : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
     rcases c with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · rw [if_neg h]; exact write_off _ _ _ _ (by rw [word_len]; omega)
+set_option maxHeartbeats 800000 in
 /-- **record 16**: the memory of `sys` and the disks stay; what a command has left in the base is zero -/
 theorem wiped_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows (fun d' l c' => (Asked r p m d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.wipe) c := by
   have ba : c.reg 11 = 2159017984 := h.base

@@ -91,7 +91,7 @@ Files are a matter of the program: the system knows only blocks. The list of all
 * **Time.** The processor's clock at each trap: 10 seconds for a command. Ctrl-C is looked for at each interrupt in ring 3, and at a request if the last look is 50 ms ago: a program that prints without a pause is nearly always in the firmware, and no interrupt comes in ring 3 then. Both need the firmware's timer interrupt to go on.
 * **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable, no global pages, XSAVE on, for x87, SSE and AVX only (`prep`). Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates. Not put back: the task state and local table (ours stay loaded, the firmware had none), debug registers (off), the bases of fs and gs (0). If the firmware uses a task state, PCID, shadow stacks (CET) or five levels of tables, the machine stops at the start; if it changes cr4 later, it stops before the next way into ring 3. Which registers XSAVE keeps is set again each time.
 * **What a program leaves behind:** flags, x87, SSE, AVX, MXCSR and segments are set anew before the system goes on; the next program gets zeros and the state after a reset (`mark`, `x87`, then `clean` in the tests), and zeros in all of its memory.
-* **Which disk.** Only one whose first block begins with `SANDBOX DISK` (an old partition table, MBR, in the same block); two of them, or none: STOP. So no other disk is ever written.
+* **Which disk.** Only one whose first block begins with `SANDBOX DISK` (an old partition table, MBR, in the same block); two of them, or none: STOP. So no other disk is written. **And if the USB stick is changed?** The base finds the disk once, at the start. Up to e284b6283 it then used what it had found for ever: another stick, put in at the prompt, was read and written with the rights of the first one, also a stick without our mark, or one whose own limits allow nothing. An independent reader has found that. Now the base asks the firmware for the disk again before each block that it reads or writes (HandleProtocol with the handle from the start): if the firmware does not know it any more, or gives another place for it, or if it is a partition and no whole disk: STOP. `sandbox/swap.py`: 12 changes in QEMU, at the prompt and while a program writes, with xhci and ehci: STOP, and no byte of the second stick changes; before the repair four of them failed. Assumed, in `Calls` (`proofs/Disks.lean`): a disk whose handle still leads to the same place, and which takes its old number (MediaId), is the same disk. So these are not covered: a change between the question and the write; a firmware that gives a new stick the handle and the place of the old one. Against the second, `sys` shall read the mark and the limits again at each command: not done yet. A flush is not looked at in this way; it changes no block.
 
 ## The state at the doors of `ring.S`
 It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f884; the repairs after that are not.
@@ -191,18 +191,21 @@ A partition whose kind is 0 in the table is an empty entry, whatever its numbers
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `PREP`, that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Assumed of the firmware: it leaves our page tables, BOSS and the switches of the processor alone, but for cr4 and XCR0, which are looked at. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
 
+Only suspected, not tried: an interrupt may save an instruction pointer that is no good address, and then `iretq` faults in ring 0; that would be a STOP. And as a guest of VMware: its port for guests answers ring 3 also where we forbid ports.
+
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.
 * The disk can report an error, answer 2; one of the text output is ignored, so the text may have gaps. The spec has no such errors.
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: that a start as in `Loaded` can be built; then the section Time.
+Next: `sys` looks at the mark and the limits again at each command; that a start as in `Loaded` can be built; for each main theorem a lemma that it can fail (proofs/CanFail.lean); then the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
     sandbox/obey.py OUT ../nano          # `Obey`, record by record; needs numpy, some minutes
     sandbox/twin.py OUT ../nano          # `Twin`, the same way
     sandbox/demo.py OUT ../nano FILES    # the power cut above; FILES: a checkout of keep_round1_files, whose nano/build.sh, files/nano/build.sh and files/process/build.sh have run for OUT
+    sandbox/swap.py OUT                  # another USB stick, at the prompt and while a program writes; 4 minutes
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
     ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano; code/sand86.sh OUT LEAN ../nano      # the proofs; the last two need Kraken, the last one half an hour the first time
