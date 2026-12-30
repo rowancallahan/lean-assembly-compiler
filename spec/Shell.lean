@@ -208,14 +208,15 @@ structure Gave where
   output : Text
   said : Text := []
   work : Nat := 0
-/-- what is outside: what a tool gives for its words, the first one its name, and its input; the files; the names in a directory, which is `[]` or ends in `/` -/
+/-- what is outside: what a tool gives for its words, the first one its name, and its input; the files, or what is said behind the name of one that cannot be had; the names in a directory, which is `[]` or ends in `/` -/
 structure World where
   tool : List Text → Option Text → Gave
-  file : Text → Option Text
+  file : Text → Except Text Text
   names : Text → List Text
-/-- a pipeline that ran: for each tool its words, as they were in the end; the status and the output of the last one; the messages of all -/
+/-- a pipeline that ran: for each tool its words, as they were in the end, and the file after `<`; the status and the output of the last one; the messages of all -/
 structure Ran where
   words : List (List Text)
+  files : List (Option Text)
   status : UInt8
   output : Text
   said : Text
@@ -272,18 +273,19 @@ def words (W : World) (s : State) (l : List Word) : Except Text (List Text × Na
   else .ok (ws, size ws + ((l.filter (¬ noStar ·)).map fun w => look + size (W.names (cut s w).1)).sum)
 /-- the tools of a pipeline, one after the other, and how much work it was; a file that is not there: status 1, and the tool does not run -/
 def pipe (W : World) (s : State) (inp : Option Text) : List Simple → Except Text (Ran × Nat)
-  | [] => .ok (⟨[], 0, inp.getD [], []⟩, 0)
+  | [] => .ok (⟨[], [], 0, inp.getD [], []⟩, 0)
   | c :: l => do
     let (ws, k) ← words W s c.words
     let (g, i) := match c.file with      -- and what its input counts
       | none => (W.tool ws inp, (inp.getD []).length)
       | some f => match W.file (flat s f) with
-        | some i => (W.tool ws (some i), reading i + i.length)
-        | none => (⟨1, [], flat s f ++ txt ": there is no such file", 0⟩, look)
+        | .ok i => (W.tool ws (some i), reading i + i.length)
+        | .error why => (⟨1, [], flat s f ++ why ++ [10], 0⟩, look)
     let k := k + look + i + g.work + g.output.length
-    if l.isEmpty then .ok (⟨[ws], g.status, g.output, g.said⟩, k) else
+    let f := c.file.map (flat s)
+    if l.isEmpty then .ok (⟨[ws], [f], g.status, g.output, g.said⟩, k) else
     let (r, k') ← pipe W s (some g.output) l
-    .ok (⟨ws :: r.words, r.status, r.output, g.said ++ r.said⟩, k + k')
+    .ok (⟨ws :: r.words, f :: r.files, r.status, r.output, g.said ++ r.said⟩, k + k')
 /-- the end of a command: it went through; or the script stops, for this reason, and all that it did before stays -/
 abbrev End := Except (Text × State) State
 def pay (s : State) (n : Nat) : End := if mostWork < s.work + n then .error (txt "too much work for one script", s) else .ok { s with work := s.work + n }

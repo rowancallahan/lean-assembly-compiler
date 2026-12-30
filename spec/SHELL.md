@@ -83,11 +83,38 @@ Accepted as suggested. How the draft now says them, and what had to be chosen fo
 - **60,000 bytes** (`room`), each for itself: the text of a script; the words of one tool or one `for`, each with one byte more; all variables with their names.
 - **The work** (`mostWork`, 2^26): a tool counts 65,536, its input and its output; a file that is read 65,536 more, and each byte 8 more; a word with `*` 65,536 and the names in the directory; `x=word` and `for` 1,000 each, because a loop can also go round without any tool. **Measured** on 2026-12-30, with today's screen and its programs, in QEMU without KVM (each instruction is translated; the disk is read through the firmware), a file of 787,890 bytes: 2^26 is 11 s (a pipe of four `cat`), 18 s (`cat`), 22 s (`cksum`, `wc`), 28 s (`grep`), 37 s (`sha256sum`, `cut`), 39 s (`sort`), 19 s (small inputs). Reading the file took 2.2 s of each. A real machine was not measured; it should be faster. Not measured: loops without a tool, because the program for them does not exist. The first draft had 2^28 and counted all bytes alike: that was 4 to 20 minutes.
 - **Messages:** each pipeline keeps the messages of all its tools. A file after `<` that is not there gives one, and status 1.
-- **Several files** are a matter of what a tool does with its words, so nothing in `Shell.lean` speaks of them. `Operands.lean` has the table: which words of which tool are files, and whether they are one input, or the tool runs for each, with a title (`head`, `tail`), a name (`cksum`, `sha256sum`) or a sum (`wc`). `test/operands.py` tries it with nano's tools against the real ones: the same bytes and the same status, also with files that are not there. Refused: `-` for the input, a second file for `uniq`. Different: GNU's `od` prints zeros for the bytes behind a missing file; ours prints the bytes. A shorthand goes: `dd` and `tr` take no file, as in bash. `grep`, `sed`, `diff`, `patch`, `comm`, `join`, `paste`, `tr`, `printf` and `tsort` come from nano's branch keep_round1_tools (`spec/more.sh`), each with its theorem. Options stand in front of the pattern and the files; behind them GNU's tools still take them, here they are files. If a file for `grep` or `sed` is not there, it goes on with the others, status 2. `paste` takes exactly two files. `diff` may show another way than GNU's, never a longer one than nano's theorem says; `sed` ends a file that has no newline at its end with one, if another file follows. `patch` and `uuencode` were not tried against real ones with files here. Not in the table yet: `du`, `ls`, `find`.
+- **Several files** are a matter of what a tool does with its words, so nothing in `Shell.lean` speaks of them. `Operands.lean` has the table: which words of which tool are files, and whether they are one input, or the tool runs for each, with a title (`head`, `tail`), a name (`cksum`, `sha256sum`) or a sum (`wc`). `test/operands.py` tries it with nano's tools against the real ones: the same bytes and the same status, also with files that are not there. Refused: `-` for the input, a second file for `uniq`. Different: GNU's `od` prints zeros for the bytes behind a missing file; ours prints the bytes. A shorthand goes: `dd` and `tr` take no file, as in bash. `grep`, `sed`, `diff`, `patch`, `comm`, `join`, `paste`, `tr`, `printf` and `tsort` come from nano's branch keep_round1_tools (`spec/more.sh`), each with its theorem. Options stand in front of the pattern and the files; behind them GNU's tools still take them, here they are files. If a file for `grep` or `sed` is not there, it goes on with the others, status 2. `paste` takes exactly two files. `diff` may show another way than GNU's, never a longer one than nano's theorem says; `sed` ends a file that has no newline at its end with one, if another file follows. `patch` and `uuencode` were not tried against real ones with files here.
 - **One of several files is not there**, `cat a nix b`: as in bash, the others are shown, and the status is that of the real tool (`cat` 1, `grep` 2). A message says which file: `nix: there is no such file`. bash writes it to the same screen as the text, so there a file can contain such a line and nobody can tell. **Here it cannot be imitated:** a message is a line of its own with a red bar at the edge. The bar is drawn by the screen's program from what `step` says the line is, and no byte of a file or of a name can ask for a colour. The name in the message is the typed word, or one that a `*` found; its bytes are shown with the same marks as any text.
 - **`printf`** writes its format again for each argument, so 60,000 bytes of words could give 900 million bytes. Its words may have 1,000 bytes together, else a message and status 2. (nano's `printf` also cannot say how long its lists get without such a bound.)
 
 Both were decided by the coordinator on 2026-12-30, the owner can change them.
+
+### On the screen
+`Prompt.lean` says what is shown; it was written after the owner's points and is to be read by them. `test/prompt.py`: 8000 whole scripts, with these tools on a directory, give the output and the status of bash with the real tools (one difference more: behind `wc < FILE` GNU's columns are narrower). An example, made by the specification itself; in front of each line stands its bar, which is not in this text:
+
+    for f in *.TXT; do
+    if grep -q rent "$f"; then wc < "$f"; fi; done
+    grep -q rent A.TXT   status 1
+    grep -q rent NOTES.TXT
+    wc < NOTES.TXT
+          2       6      26
+    grep -q rent RENT.TXT
+    wc < RENT.TXT
+          2       6      29
+    grep rent *.TXT NIX.TXT | sed 's/rent/RENT/'
+    grep rent A.TXT NOTES.TXT RENT.TXT NIX.TXT | sed s/rent/RENT/
+    NOTES.TXT:the RENT is late
+    RENT.TXT:May: RENT 700
+    RENT.TXT:June: RENT 720
+    NIX.TXT: not there, there twice, damaged or slow; several disks: 1:/PATH
+
+Chosen for it, the owner can change each:
+- **A script over several lines:** a line behind which it goes on gets a bar of its own. **Ctrl-C** forgets what was begun, and the line; without it an open quote could not be left.
+- Every pipeline has its line, also one without output, and also the `grep -q` of an `if`. In a long loop that is much; but an output without its command could be taken for another one's.
+- Each output is cut to one page; Ctrl-F and Ctrl-B turn the last one only.
+- A typed line still has at most 200 letters, a script 60,000 bytes.
+- `*` finds the names as `ls` shows them, in capitals. `*.txt` finds nothing on such a disk, and stays as it is, as in bash; `cat a.txt` does find `A.TXT`.
+- `ls`, `find`, `du` and `help` are ours, not bash's.
 
 ## (e) Compared with Smoosh
 Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.

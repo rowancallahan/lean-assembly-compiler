@@ -80,6 +80,7 @@ def counts (opts : List Text) (several : Bool) (there : List (Text × Text)) : T
 def fromEnd (o : Text) : UInt8 × Text := (o.getLast?.getD 0, o.dropLast)
 def fromHead (o : Text) : UInt8 × Text := (o.head?.getD 0, o.tail)
 def more : List (Text × Tool) := [
+  (txt "cat", fun args _ inp => Tool.cat.spec args [inp] []),      -- nano's takes only files
   (txt "comm", More.comm.spec),
   (txt "diff", fun args files inp => fromEnd (More.diff.m (More.diff.block args files inp))),
   (txt "grep", More.grep.spec),
@@ -93,14 +94,14 @@ def more : List (Text × Tool) := [
 def no (said : String) : Shell.Gave := ⟨2, [], txt said, 0⟩
 def ofPair (r : UInt8 × Text) (work : Nat) : Shell.Gave := ⟨r.1, r.2, [], work⟩
 /-- **A tool with the words behind its name.** `t` is nano's tool, `file` what is in the files, `inp` what comes through `|` or `<`. A message for each file that is not there; the screen gives a message a red bar, and no byte of a file or of a name can ask for that. -/
-def gave (t : Tool) (k : Takes) (file : Text → Option Text) (args : List Text) (inp : Option Text) : Shell.Gave :=
+def gave (t : Tool) (k : Takes) (file : Text → Except Text Text) (args : List Text) (inp : Option Text) : Shell.Gave :=
   match options k.flags k.values [] args with
   | none => ofPair (t args [] []) 0      -- the tool says no to its options
   | some (l, ops) =>
     let names := match k.how with | .given _ => if (valueOf 101 l).isSome then ops else ops.drop 1 | .before => if ops.length < 2 then [] else ops.take (ops.length - 1) | _ => ops
-    let there := names.filterMap fun n => (file n).map (n, ·)
-    let missing := names.filter fun n => (file n).isNone
-    let said := missing.flatMap fun n => n ++ txt ": there is no such file\n"
+    let there := names.filterMap fun n => match file n with | .ok i => some (n, i) | .error _ => none
+    let missing := names.filterMap fun n => match file n with | .ok _ => none | .error why => some (n ++ why ++ [10])
+    let said := missing.flatten
     let work := (there.map fun (_, i) => Shell.reading i + i.length).sum
     let wanted := no "an input is wanted: a file, or |"
     let opts := if k.flags = [] ∧ k.values = [] then [] else args.take (args.length - ops.length)      -- with no options a `--` is all that could be there
