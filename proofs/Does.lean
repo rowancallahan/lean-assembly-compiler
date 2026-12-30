@@ -7,13 +7,34 @@ The processor is the short one of Machine.lean (`exec`), with the code of sandbo
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
+/-- the programs of nano, by their numbers in `names` of base.lean: where each begins, and what it gives for an input. That its code gives what its Lean text says is the claim of nano's compiler -/
+class Progs where
+  at' : Nat → UInt64
+  sem : Nat → List UInt8 → List UInt8
+  sys : ∀ (x : List UInt8), sem 0 x = Sys.m x
+  tables : ∀ (x : List UInt8), sem 4 x = Box.m x
+  gates : ∀ (x : List UInt8), sem 5 x = Gat.m x
+/-- there are such programs: nothing here contradicts itself -/
+theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, fun k x => if k = 0 then Sys.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else [], fun _ => if_pos rfl, fun _ => (if_neg (by decide)).trans (if_pos rfl), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))⟩⟩
+def WORK : Nat := 2164260864
+/-- program `k` was started with `c`, on `n` bytes, its output goes to `o`; it is back with `c'`. If it says that all went well (0), then its output lies in its place, and that of the others than `sys` fits into theirs, 16 MiB (that the one of `sys` fits into its 2 MiB is proved: `m_short`), and nothing else has changed but its own place to work, from WORK up to the memory of `sys`. If not, nothing is said: the base stops then -/
+def Ran [P : Progs] (k n o : Nat) (c c' : Cpu) : Prop := c'.reg 7 = 0 → (k ≠ 0 → (P.sem k (slice c.mem Code.W n)).length ≤ 16777216) ∧ (c'.reg 6 = UInt64.ofNat (P.sem k (slice c.mem Code.W n)).length) ∧ (∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = write c.mem o (P.sem k (slice c.mem Code.W n)) i)
 /-- from here the code comes, some time, to a point where `T` holds -/
-inductive Leads (T : List Ins → Cpu → Prop) : List Ins → Cpu → Prop
+inductive Leads [P : Progs] (T : List Ins → Cpu → Prop) : List Ins → Cpu → Prop
   | now {l c} : T l c → Leads T l c
   | goes {l rest c n c'} : exec l c = .goes n c' → isPlace n → Leads T (behind n) c' → Leads T (l ++ rest) c
   | through {l rest c c'} : exec l c = .through c' → Leads T rest c' → Leads T (l ++ rest) c
   | back {r l c n} : c.reg r = place n → isPlace n → Leads T (behind n) c → Leads T (.jr r :: l) c
-variable {T : List Ins → Cpu → Prop}
+  | run {r l c} (k n o : Nat) : k < 6 → n ≤ 1048576 → c.reg r = P.at' k → c.reg 7 = UInt64.ofNat Code.W → c.reg 6 = UInt64.ofNat n → c.reg 2 = UInt64.ofNat WORK → c.reg 4 = UInt64.ofNat Code.W → c.reg 8 = UInt64.ofNat o →
+      o = (if k = 0 then Code.REC else Code.W + 2097152) → c.reg 15 = place Code.back → (∀ (c' : Cpu), Ran k n o c c' → Leads T (behind Code.back) c') → Leads T (.jr r :: l) c
+variable [P : Progs] {T : List Ins → Cpu → Prop}
+theorem Leads.mono {T' : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Leads T l c) (w : ∀ (l : List Ins) (c : Cpu), T l c → T' l c) : Leads T' l c := by
+  induction h with
+  | now h => exact .now (w _ _ h)
+  | goes a b _ ih => exact .goes a b ih
+  | through a _ ih => exact .through a ih
+  | back a b _ ih => exact .back a b ih
+  | run k n o a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 _ ih => exact .run k n o a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ih
 def Does (T : List Ins → Cpu → Prop) (rest : List Ins) : Out → Prop
   | .goes n c => (isPlace n) ∧ (Leads T (behind n) c)
   | .far r l c => Leads T (.jr r :: (l ++ rest)) c
@@ -72,16 +93,17 @@ macro "walk" "[" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
 /-- the memory of `sys` in the window -/
 def view (m : Mem) : Sys.Mem := fun i => m (Code.W + i)
 /-- at the head of the loop, with the records `r` still to come, the first one at `p` -/
-structure At (r : List UInt8) (p : Nat) (c : Cpu) : Prop where
+structure At [P : Progs] (r : List UInt8) (p : Nat) (c : Cpu) : Prop where
   ptr : ld8 c.mem Code.V = UInt64.ofNat p
   stop : ld8 c.mem (Code.V + 216) = UInt64.ofNat (p + r.length)
   lo : Code.REC ≤ p
   hi : p + r.length ≤ Code.REC + 2097152
   recs : slice c.mem p r.length = r
+  tab : ∀ (k : Nat), k < 6 → ld8 c.mem (Code.TABLE + 8 * k) = P.at' k
 /-- what one record must not touch of the base's own numbers -/
 def Own (m m' : Mem) : Prop := ∀ (i : Nat), (Code.V + 16 ≤ i ∧ i < Code.V + 184) → m' i = m i
 /-- a record is read: its four numbers, and the next one is next; the memory of `sys` is as before -/
-structure Got (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop where
+structure Got [P : Progs] (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop where
   at' : At (r.drop 16) (p + 16) c
   mem : view c.mem = view m
   own : Own m c.mem
@@ -92,6 +114,7 @@ structure Got (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop where
   next : c.reg 3 = UInt64.ofNat (p + 16)
   base : c.reg 11 = UInt64.ofNat Code.V
   here : slice c.mem p 16 = r.take 16
+  keep : ∀ (i : Nat), (i < Code.V ∨ Code.V + 8 ≤ i) → c.mem i = m i
 def readCode : List Ins := List.flatten [[.lab Code.loop], Code.vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below Code.stop, .ld 8 3 0, .mov 1 8], _root_.Code.low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], _root_.Code.low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3]]
 def pick : List (Nat × Nat) → List Ins | [] => [] | (k, l) :: t => .cmpi 9 k :: .jcc equal l :: pick t
 theorem at_loop : behind Code.loop = readCode.tail ++ (pick Code.kinds ++ (behind Code.loop).drop (readCode.tail.length + (pick Code.kinds).length)) := by decide +kernel
@@ -99,7 +122,7 @@ theorem nat4_take (r : List UInt8) (i : Nat) (h : i + 4 ≤ 16) : nat4 (r.take 1
   unfold nat4; simp only [List.getD_eq_getElem?_getD]; rw [List.getElem?_take_of_lt (by omega), List.getElem?_take_of_lt (by omega), List.getElem?_take_of_lt (by omega), List.getElem?_take_of_lt (by omega)]
 theorem reads {r p c} (h : At r p c) (hs : r.length < 16 → ∀ c, Leads T (behind Code.stop) c)
     (hk : ∀ c', 16 ≤ r.length → Got r p c.mem c' → Leads T (pick Code.kinds ++ (behind Code.loop).drop (readCode.tail.length + (pick Code.kinds).length)) c') : Leads T (behind Code.loop) c := by
-  obtain ⟨p1, p2, lo, hi, R⟩ := h
+  obtain ⟨p1, p2, lo, hi, R, tb⟩ := h
   rw [at_loop]; apply does; unfold readCode; nums at p1 p2 lo hi
   have q1 := to_nat p1 (by omega); have q2 := to_nat p2 (by omega)
   generalize hx : ld8 c.mem 2159017984 = x at *; generalize hy : ld8 c.mem 2159018200 = y at *
@@ -117,10 +140,11 @@ theorem reads {r p c} (h : At r p c) (hs : r.length < 16 → ∀ c, Leads T (beh
   rw [n4 _ _ (by omega), n4 _ _ (by omega), nat4_take _ _ (by omega), nat4_take _ _ (by omega)] at h1; rw [n8, n8, nat4_take _ _ (by omega), nat4_take _ _ (by omega)] at h2
   have wl := word_len (x + 16)
   have keep : ∀ i, 2159017992 ≤ i ∨ i < 2159017984 → write c.mem 2159017984 (word (x + 16)) i = c.mem i := fun i h => write_off _ _ _ _ (by omega)
-  refine hk _ ln ⟨⟨?_, ?_, by nums; omega, by rw [List.length_drop]; nums; omega, ?_⟩, ?_, ?_, h1.1, h1.2, h2.1, h2.2, ofNat_nat _ _ a16, rfl, ?_⟩
+  refine hk _ ln ⟨⟨?_, ?_, by nums; omega, by rw [List.length_drop]; nums; omega, ?_, fun k hk => ?_⟩, ?_, ?_, h1.1, h1.2, h2.1, h2.2, ofNat_nat _ _ a16, rfl, ?_, fun i hi => keep i (by nums at hi; omega)⟩
   · exact (ld_same _ _ _).trans (ofNat_nat _ _ a16)
   · nums; rw [ld_other' _ _ _ _ (by omega), hy, p2, List.length_drop]; congr 1; omega
   · dsimp only; rw [slice_other _ _ _ _ _ (by rw [List.length_drop]; omega), List.length_drop, ← slice_drop _ _ _ _ ln, R]
+  · rw [← tb k hk]; exact ld_congr fun i h1 h2 => keep i (by nums at h1 h2; omega)
   · funext i; exact keep _ (by nums; omega)
   · intro i hi; nums at hi; exact keep _ (by omega)
   · exact (slice_other _ _ _ _ _ (by omega)).trans r16
@@ -141,12 +165,12 @@ theorem picks {rest c} (k n : Nat) (hk : (c.reg 9).toNat = k) (p : isPlace n) : 
       rw [List.lookup_cons, show (k == j) = false by simpa using this] at h
       exact ih hk (fun q hq => hl q (List.mem_cons_of_mem _ hq)) h (fun z => g z)
 /-- what is to show for one record: the base stops, or it is at the head of the loop again, with the rest of the records, and `Obey` holds; its own numbers are as before -/
-def Done (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := (l = behind Code.stop) ∨
+def Done [Progs] (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := (l = behind Code.stop) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Own m c.mem) ∧ (∀ (d : Nat → Nat → List UInt8) (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d, x⟩))
 /-- a write into the memory of `sys` leaves the records and the base's numbers alone -/
 theorem At.move {r p c c'} (h : At r p c) (m : ∀ (i : Nat), i < Code.W → c'.mem i = c.mem i) : At r p c' := by
-  obtain ⟨p1, p2, lo, hi, R⟩ := h; nums at p1 p2 lo hi
-  exact ⟨by rw [← p1]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega), by rw [← p2]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega), lo, hi, by rw [← R]; simp only [R]; refine (slice_congr fun i h1 h2 => m i (by nums; omega)).trans R⟩
+  obtain ⟨p1, p2, lo, hi, R, tb⟩ := h; nums at p1 p2 lo hi
+  exact ⟨by rw [← p1]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega), by rw [← p2]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega), lo, hi, by rw [← R]; simp only [R]; refine (slice_congr fun i h1 h2 => m i (by nums; omega)).trans R, fun k hk => by rw [← tb k hk]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega)⟩
 def pokeCode : List Ins := [.cmpi 8 (Code.SIZE - 8 + 1), .jcc atLeast Code.stop, .ld 0 3 (4294967296 - 12), .num 1 Code.W, .add 1 8, .st 1 0 0, .jmp Code.loop]
 theorem at_poke : behind Code.poke = pokeCode ++ (behind Code.poke).drop pokeCode.length := by decide +kernel
 theorem stops {r p m c} : Leads (Done r p m) (behind Code.stop) c := .now (.inl rfl)
@@ -162,7 +186,7 @@ theorem poke_bytes {m : Mem} {r : List UInt8} {p : Nat} (lr : 16 ≤ r.length) (
   have c : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
   rcases c with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Nat.reduceAdd, Nat.reducePow, Nat.toUInt8_eq, UInt8.toNat_ofNat'] <;> omega
 theorem poke_ok {r p m c} (h : Got r p m c) (lr : 16 ≤ r.length) (hr : slice c.mem p 16 = r.take 16) (hp : Code.REC ≤ p) (k : nat4 r 12 = 2) : Leads (Done r p m) (behind Code.poke) c := by
-  obtain ⟨A, M, O, a, b, n, _, nx, ba, _⟩ := h; have A' := A; obtain ⟨p1, p2, lo, hi, R⟩ := A'
+  obtain ⟨A, M, O, a, b, n, _, nx, ba, _⟩ := h; have A' := A; obtain ⟨p1, p2, lo, hi, R, _⟩ := A'
   rw [at_poke]; apply does; unfold pokeCode; nums at lo hi hp
   have e : (p + 16 + 18446744073709551604) % 18446744073709551616 = p + 4 := by omega
   walk [nx, e]
@@ -293,7 +317,7 @@ theorem does_record {r p c} (h : At r p c) (k : nat4 r 12 = 1 ∨ nat4 r 12 = 2 
   refine reads h (fun _ _ => stops) fun c' lr g => ?_
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   rcases k with k | k | ⟨k, d⟩
-  · refine picks 1 Code.copy (g.k.trans k) (by decide +kernel) _ small rfl fun z => copy_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ k
-  · refine picks 2 Code.poke (g.k.trans k) (by decide +kernel) _ small rfl fun z => poke_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ lr g.here h.lo k
-  · refine picks 11 Code.zero (g.k.trans k) (by decide +kernel) _ small rfl fun z => zero_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here⟩ k d
+  · refine picks 1 Code.copy (g.k.trans k) (by decide +kernel) _ small rfl fun z => copy_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k
+  · refine picks 2 Code.poke (g.k.trans k) (by decide +kernel) _ small rfl fun z => poke_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ lr g.here h.lo k
+  · refine picks 11 Code.zero (g.k.trans k) (by decide +kernel) _ small rfl fun z => zero_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k d
 end Sand
