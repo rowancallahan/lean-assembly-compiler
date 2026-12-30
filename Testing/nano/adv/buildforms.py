@@ -42,10 +42,11 @@ class R:
         return f"({s.t(d - 1, ind)})"
 def prog(r, bad):
     s = R(r, bad); res = r.choice(["List UInt8", "List UInt8", "Bytes"]); lt = "List UInt8"; way = r.randrange(3); z, c = s.t(r.randint(0, 2)), s.t(r.randint(1, 4)); z = re.sub(r"\b[fg] (?:\w+|\([^()]*\)) t\b", "[]", z); z = re.sub(r"\bt\b", "o", re.sub(r"\bb\b(?!\.)", "7", z.replace("b.toUInt64", "a")))
-    if way == 0: d = f"def f (a : UInt64) (o : Bytes) (x : {lt}) : {res} := match x with\n  | [] => {z}\n  | b :: t => {c}\n"
+    if way == 0: d = f"def f (a : UInt64) (x : {lt}) (o : Bytes) : {res} := match x with\n  | [] => {z}\n  | b :: t => {c}\n"
     elif way == 1: d = f"def f (x : {lt}) (a : UInt64) (o : Bytes) : {res} :=\n  match x with\n  | [] => {z}\n  | b :: t =>\n    {c}\n"
-    else: d = f"def f (a : UInt64) (o : Bytes) : {lt} → {res}\n  | b :: t => {c}\n  | [] => {z}\n"
-    d = re.sub(r"\bf (\w+|\([^()]*\)) t\b", lambda m: f"f {m[1]} o t" if way != 1 else f"f t {m[1]} o", d); call = "f i a q" if way == 1 else "f a q i"
+    else:   # nano takes no `Bytes` in front of the input list, so no `o` here
+        c = re.sub(r"\bo\b", "(z3 a)", c); z = re.sub(r"\bo\b", "(z3 a)", z); d = f"def f (a : UInt64) : {lt} → {res}\n  | b :: t => {c}\n  | [] => {z}\n"
+    d = re.sub(r"\bf (\w+|\([^()]*\)) t\b", lambda m: f"f {m[1]} t o" if way == 0 else f"f t {m[1]} o" if way == 1 else m[0], d); call = ("f a i q", "f i a q", "f a i")[way]
     return wrap(HEAD + d + IN + r.choice([f"{call}\n", f"let r := {call}; put r (len r)\n", f"({call}) ++ [1]\n", f"7 :: {call}\n"]), r.choice(W))
 def gram():
     P = {}
@@ -91,8 +92,8 @@ def stray(): return with_base(L.stray)
 def rounds():
     P = {}
     for j in range(3000):
-        r = random.Random(f"r{j}"); s = R(r, 0); z, c = r.choice(["[]", "[7]", "o"]), s.t(r.randint(1, 3)); c = re.sub(r"\bf (\w+|\([^()]*\)) t\b", r"f \1 o t", c)
-        P.setdefault(HEAD + f"def f (a : UInt64) (o : Bytes) : List UInt8 → List UInt8\n  | [] => {z}\n  | b :: t => {c}\ndef e1 (x : List UInt8) (a : UInt64) : UInt64 := let q := put (put [] a) 300; let w := f a q x; len w + rd w 0\ndef rr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => rr n x (a * 3 + e1 x a)\n" + "def m (i : List UInt8) : List UInt8 := let r := rr 300 i 1; put (put [] r) (r >>> 8)\n", (j, c))
+        r = random.Random(f"r{j}"); s = R(r, 0); z, c = r.choice(["[]", "[7]", "o"]), s.t(r.randint(1, 3)); c = re.sub(r"\bf (\w+|\([^()]*\)) t\b", r"f t \1 o", c)
+        P.setdefault(HEAD + f"def f (x : List UInt8) (a : UInt64) (o : Bytes) : List UInt8 := match x with\n  | [] => {z}\n  | b :: t => {c}\ndef e1 (x : List UInt8) (a : UInt64) : UInt64 := let q := put (put [] a) 300; let w := f x a q; len w + rd w 0\ndef rr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => rr n x (a * 3 + e1 x a)\n" + "def m (i : List UInt8) : List UInt8 := let r := rr 300 i 1; put (put [] r) (r >>> 8)\n", (j, c))
     return P
 if __name__ == "__main__":
     bad = []

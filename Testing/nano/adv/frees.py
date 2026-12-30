@@ -166,6 +166,7 @@ def test(P, names, show=int(os.environ.get("SHOW", 8))):
             if l == "slow": slow += 1; continue
             if l is None or any(x != y for x, y in zip(N[i], l) if not isinstance(x, str)): bad.append(i)
         A = [(i, a) for i, a in zip(bad, p.map(alone, [P[i] for i in bad])) if a[0] is None or a[0] == "slow" or any(x != y for x, y in zip(N[i], a[0]) if not isinstance(x, str))]
+    assert I or len(P) < 100, "no program is accepted: this tests nothing"
     print(f"frees: {len(P)} programs, accepted {len(I)}, wrong {len(A)}, stopped for lack of memory {len(stop)}, no answer from Lean {slow}", flush=True)
     for i, a in A[:show]: print("  WRONG", names[i], N[i][:3], a[0] or re.findall(r"error[^\n]*", a[1])[:1], "\n" + P[i][P[i].index("bget y 0 * 7") + 13 if "bget y 0 * 7" in P[i] else 0:])
     for i in stop[:show]: print("  STOP", names[i], N[i][:2], "\n" + P[i][P[i].index("bget y 0 * 7") + 13 if "bget y 0 * 7" in P[i] else 0:])
