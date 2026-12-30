@@ -13,3 +13,19 @@ grep | lib/Class.lean | 65 ≤ c && c ≤ 70 | 65 ≤ c && c ≤ 71
 grep | tools/grep.lean | if y != w then | if y == w then
 grep | tools/grep.lean | (k + 1) (a + 1) r.b (put | k (a + 1) r.b (put
 grep | tools/grep.lean | else if p == e || argEnd | else if argEnd
+sed | lib/First.lean | if g != 0 && k ≤ g then 1 else 0 | if g != 0 && k < g then 1 else 0
+sed | lib/First.lean | if j < e && !(v < k && c < k) then | if j < e && !(c < k) then
+sed | lib/Read.lean | else if c == 116 then 9 else | else if c == 116 then 116 else
+sed | lib/Read.lean | else { c := 92, to := i + 1 }) | else { c := d, to := i + 2 })
+sed | tools/sed.lean | else if c == 93 && s == 2 then | else if c == 93 then
+sed | tools/sed.lean | patEnd n x z 2 (i + 2) else patEnd n x z s (i + 1)) | patEnd n x z 0 (i + 2) else patEnd n x z s (i + 1))
+sed | tools/sed.lean | if u == 1 && p == a && q == a then | if u == 1 && q == a + 1 then
+sed | tools/sed.lean | if 1 < k then change | if 2 < k then change
+sed | tools/sed.lean | let over : UInt64 := if p == 5 then 9 else p - 4 | let over : UInt64 := p - 4
+sed | tools/sed.lean | ok := if h ≤ c then 1 else 0 } else | ok := 1 } else
+sed | tools/sed.lean | if h < a || q == 1 && h != a && c < h then | if h != a then
+sed | tools/sed.lean | if k == 1 && !(q == 1 && c ≤ h) then bset t j (p + 4) | if k == 1 then bset t j (p + 4)
+sed | tools/sed.lean | if i1 == e && !(f < len x) then 1 else 0 | if i1 == e then 1 else 0
+sed | tools/sed.lean | if last == 1 && j == e then 0 else 1 | 1
+sed | tools/sed.lean | put (if w == 1 then put o 10 else o) 0 | put o 0
+sed | tools/sed.lean | if k != 0 || q.c == 0 then | if q.c == 0 then

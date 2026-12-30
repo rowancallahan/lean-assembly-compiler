@@ -110,12 +110,12 @@ theorem elem_eq {x i e l r} (ec : Bool) (h : Within x i e l r) :
       · obtain ⟨rfl, rfl⟩ := h92
         rw [if_pos (by simp)]
         have q0 : elem x (oneIf true) i e = if letter (if i + 1 < e then rd x (i + 1) else 0) != 0 then { c := letter (if i + 1 < e then rd x (i + 1) else 0), to := i + 2 } else
-            if (if i + 1 < e then rd x (i + 1) else 0) == 92 || (if i + 1 < e then rd x (i + 1) else 0) == 47 then { c := if i + 1 < e then rd x (i + 1) else 0, to := i + 2 } else { c := 0, to := 0 } := by
+            if (if i + 1 < e then rd x (i + 1) else 0) == 92 then { c := 92, to := i + 2 } else if (if i + 1 < e then rd x (i + 1) else 0) == 99 || (if i + 1 < e then rd x (i + 1) else 0) == 100 || (if i + 1 < e then rd x (i + 1) else 0) == 111 || (if i + 1 < e then rd x (i + 1) else 0) == 120 then { c := 0, to := 0 } else { c := 92, to := i + 1 } := by
           simp only [elem]
           rw [if_pos (by rw [g2]; simp [g1]), g2, if_neg (by rw [show ((92 : UInt8).toUInt64 == 91) = false from rfl, Bool.false_and]; decide), if_neg (by rw [show ((92 : UInt8).toUInt64 == 91) = false from rfl, Bool.false_and]; decide), if_pos (by decide)]
         rw [q0]
         cases l with
-        | nil => rw [if_neg g3.nil]; exact rfl
+        | nil => rw [if_neg g3.nil]; exact ⟨hz 1 (by decide) g4, rfl, h.next, by simp⟩
         | cons d l =>
           obtain ⟨k1, k2, k3, k4⟩ := g3.cons
           rw [if_pos k1, k2, letter_none, letter_eq]
@@ -125,9 +125,16 @@ theorem elem_eq {x i e l r} (ec : Bool) (h : Within x i e l r) :
           | some b => simp only [Option.isSome_some, if_true, Option.getD_some]; exact ⟨two.1, trivial, two.2⟩
           | none =>
             simp only [Option.isSome_none, Bool.false_eq_true, if_false]
-            by_cases h2 : d = 92 ∨ d = 47
-            · rw [if_pos h2, if_pos (by rw [num8 (by decide), num8 (by decide)]; simpa using h2)]; exact ⟨two.1, rfl, two.2⟩
-            · rw [if_neg h2, if_neg (by rw [num8 (by decide), num8 (by decide)]; simpa using h2)]
+            have nine : (d.toUInt64 == 92) = decide (d = 92) := by rw [num8 (by decide)]; rfl
+            have bad : (d.toUInt64 == 99 || d.toUInt64 == 100 || d.toUInt64 == 111 || d.toUInt64 == 120) = decide (d ∈ [99, 100, 111, 120]) :=
+              allBytes (P := fun d => (d.toUInt64 == 99 || d.toUInt64 == 100 || d.toUInt64 == 111 || d.toUInt64 == 120) = decide (d ∈ [99, 100, 111, 120])) (by decide) d
+            simp only [nine, bad, decide_eq_true_eq]
+            by_cases h2 : d = 92
+            · simp only [if_pos h2]; exact ⟨two.1, rfl, two.2⟩
+            · simp only [if_neg h2]
+              by_cases h3 : d ∈ [99, 100, 111, 120]
+              · simp only [if_pos h3]
+              · simp only [if_neg h3]; exact ⟨hz 1 (by decide) g4, rfl, h.next, by simp⟩
       have h92' : (ec && c == 92) = false := by rw [Bool.eq_false_iff]; intro q; simp at q; exact h92 q
       rw [if_neg h92]; clear h92
       by_cases h91 : c = 91

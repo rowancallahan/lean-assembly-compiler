@@ -17,7 +17,7 @@ def tool(t):
         for _ in range(N):
             a, fs, i = fuzz.T[t][0](); names = fuzz.files(d, fs); w = a + names if head("names") == "yes" else a
             out, st = fuzz.sh([f"{D}/{t}"] + a + names, i)
-            if t in fuzz.PIPED and st == 2 and not out: stopped += 1; continue  # which arguments are files, if they are wrong, is known to the launcher only
+            if t in fuzz.PIPED and st == (1 if t == "sed" else 2) and not out: stopped += 1; continue  # which arguments are files, if they are wrong, is known to the launcher only
             if t in ("cat", "more") and not fs: fs, i = [i], b""; w = ["-"] if t == "more" else a
             if t in fuzz.PIPED and not fs: fs, i = [i], b""
             block = (bytes([len(w)]) if head("args") == "count" else b"") + b"".join(x.encode() + b"\0" for x in w) + b"".join(len(f).to_bytes(4, "big") + f for f in fs) + (i if head("stdin") == "yes" else b"")

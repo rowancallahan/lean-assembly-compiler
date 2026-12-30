@@ -22,12 +22,12 @@ def closedBy (d : UInt8) : List UInt8 → Option (UInt8 × List UInt8)
   | _ => none
 /-- In sed and awk (`esc` is true) these letters behind a backslash stand for another byte -/
 def letterC (c : UInt8) : Option UInt8 := if c = 110 then some 10 else if c = 116 then some 9 else if c = 114 then some 13 else if c = 97 then some 7 else if c = 102 then some 12 else if c = 118 then some 11 else none
-/-- Behind a backslash in `[ ]`, in sed and awk: `\\`, `\/` or a letter as above. Anything else is refused: the tools don't agree on it -/
+/-- Behind a backslash in `[ ]`, in sed: a letter as above, or a second backslash; `\c \d \o \x` are refused, GNU has a meaning of its own for them. Else the backslash stands for itself: `[\/]` is a backslash and a slash -/
 def slashed : List UInt8 → Option (UInt8 × List UInt8)
   | c :: l => match letterC c with
     | some b => some (b, l)
-    | none => if c = 92 ∨ c = 47 then some (c, l) else none
-  | [] => none
+    | none => if c = 92 then some (92, l) else if c ∈ [99, 100, 111, 120] then none else some (92, c :: l)
+  | [] => some (92, [])
 /-- one character: itself, or `[.c.]` or `[=c=]`; no newline -/
 def oneIn (esc : Bool) : List UInt8 → Option (UInt8 × List UInt8)
   | [] => none

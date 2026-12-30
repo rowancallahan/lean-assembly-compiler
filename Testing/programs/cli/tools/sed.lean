@@ -26,7 +26,6 @@ def patEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
       if c == 91 then (if d == 94 then patEnd n x z 1 (i + 2) else patEnd n x z 1 (i + 1)) else patEnd n x z 0 (i + 1)
     else if 2 < s then (if c == s && d == 93 then patEnd n x z 2 (i + 2) else patEnd n x z s (i + 1))
     else if c == 93 && s == 2 then patEnd n x z 0 (i + 1)
-    else if c == 92 then (if d == 0 || d == 47 && z != 47 then 0 else patEnd n x z 2 (i + 2))
     else if c == 91 && (d == 46 || d == 58 || d == 61) then patEnd n x z d (i + 2)
     else patEnd n x z 2 (i + 1)
 -- the pattern from i up to the next z. In the result i is behind the z, 0 if something is wrong; the pattern ends where the buffer does
@@ -47,7 +46,7 @@ def place (x : List UInt8) (k i : UInt64) (b : Buf) : Place :=
   let c : UInt64 := rd x i
   if c == 36 then { b := b, t := 2, a := 0, i := i + 1 } else
   if 48 ≤ c && c ≤ 57 then
-    let p := digits1 (len' x) x i (len x) 0
+    let p := digits1 (len' x) x i (argEnd (len' x) x i) 0
     { b := b, t := 1, a := p.c, i := if p.c == 0 then 0 else p.to } else
   let z : UInt64 := if c == 92 then rd x (i + 1) else c
   if c == 47 || c == 92 then
@@ -87,7 +86,7 @@ def flags : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → F
     if c == 103 then (if g == 1 then { k := k, g := g, p := p, i := 0 } else flags n x k 1 p (i + 1)) else
     if c == 112 then (if p == 1 then { k := k, g := g, p := p, i := 0 } else flags n x k g 1 (i + 1)) else
     if 48 ≤ c && c ≤ 57 then
-      let q := digits1 (len' x) x i (len x) 0
+      let q := digits1 (len' x) x i (argEnd (len' x) x i) 0
       if k != 0 || q.c == 0 then { k := k, g := g, p := p, i := 0 } else flags n x q.c g p q.to
     else { k := k, g := g, p := p, i := i }
 -- one command is 12 numbers in the table t: two addresses (t, a), 1 for `!`, its letter, and for s: its pattern ends before the 6th, the new text is 7th .. 8th - 1, the flags k g p. The first number also says how a range stands: 4 more in it, 8 more behind it
@@ -272,7 +271,7 @@ def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt
       let i1 : UInt64 := nextLine j e
       let last : UInt64 := if i1 == e && !(f < len x) then 1 else 0
       let l : UInt64 := if last == 1 && j == e then 0 else 1
-      let y := commands (len' x) x 0 h last l (j - i) w b t (load (len' x) x i j 0 s) r o
+      let y := commands 1125899906842624 x 0 h last l (j - i) w b t (load (len' x) x i j 0 s) r o
       let c := y.c
       let w1 := y.w
       let e1 := y.e

@@ -47,7 +47,7 @@ Each of them equals the real program in the fuzzing (`tsort`: is as right as the
 | `paste` | `-d -s` | full | exactly two files |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | `%s %c %d %i %%`, escapes | full | no widths, no `%b %x %o`; a mistake gives no output at all, the real one prints what comes before it; numbers below 2^40, `010` is refused |
-| `sed` | `-n`; `d`, `p`, `s/OLD/NEW/`, `s/OLD/NEW/g`; in front `N`, `$`, `N,M`, `N,$` | full | one command. OLD and NEW are plain words: a script with a character that means something in a pattern is refused, status 1 |
+| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q =` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
 | `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n` | full | |
 | `tail` | `-n -c`, also `+N` | full | no `-f` |
@@ -69,6 +69,15 @@ For all: options come before the operands, `--` ends them; if an option is given
 * **Refused, status 2:** `\1` to `\9` (POSIX wants them in basic patterns; no pass of this kind can do them).
 * **Other than GNU, where POSIX leaves it open:** `[:a:]` is a plain set, for GNU an error; with `-i`, `[_-a]` is allowed; `{1}a` in an extended pattern is `a`; `` \` `` and `\'` are plain characters.
 * GNU grep is wrong in one place that the fuzzer met: `printf 'a\nb\n' | grep -c '[[.x.]]\|\(^b*\)\+'` says 1, both lines fit. And it needs more than 4 seconds for some short patterns such as `^\+**\??\){5}*?+++{2,5}` with -E; the fuzzer counts and skips those.
+
+### `sed`
+* **What a script means:** [proofs/SedSpec.lean](proofs/SedSpec.lean), 250 lines of short definitions: the first half reads a script, the second runs it (`Subst.on` is `s`, `Cmd.chosen` says for which lines a command is, `runLine` and `run` do the rest). `firstMatch_some` and `firstMatch_none` in [proofs/Reading.lean](proofs/Reading.lean) say that `s` takes the first match and the longest one that begins there.
+* **Not there, status 1:** groups in the new text (`\1` to `\9`: POSIX has them, this is the largest gap), `{ }`, `a b c D G h H i l n N P r t w x y`, comments, an empty pattern for "the last one", `-i -s -z -f`, GNU's `1~2`, `/a/I`, `addr,+N`.
+* `\n \t \a \f \r \v` stand for one byte in patterns and new text. Another letter or digit behind a backslash in the new text is refused, and so are `\c \d \o \x` in a pattern. A pattern may stand between any two signs that are no letter, digit, blank or backslash; that sign behind a backslash is refused if it means something in patterns (`s|a\|b|x|`: GNU sed 4.9 takes a plain `|` there, for `s.a\.b.x.` any character).
+* **Limits:** all patterns of a script together at most 65536 numbers (`room`), else status 1; a line that gets 2^38 bytes long ends it with status 4. A wrong script gives status 1 and no output. The launcher takes at most 1 MB of input.
+* A file without a newline at its end gets one if another file follows; GNU leaves it away if nothing is printed after it.
+* 1 MB of text: `s/a/b/` 0.3 s, `s/[a-z]*\/b/<&>/g` 0.9 s, `s/fox/cat/g;s/error/x/;/x/p` 1.3 s. Measured, not proved.
+* **Left out of the fuzzer, because glibc is wrong or alone there:** `echo abba | sed 's;.\(a\|^/\?\|\)\{,2\};X;'` finds nothing (GNU grep does); `^` and `$` match at a newline that `s` has put into the line, but `^` does not when the pattern begins with it; stacked repetitions (`a**`), `\{2\}` at the start, an open `)` or `{` with `-E`.
 
 The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back), `tr1 A B`, `bytesrev`, `glob PATTERN` (exactly the lines with a piece that fits; `*` and `?`).
 

@@ -22,7 +22,7 @@ def endSet (g : UInt64) (b : Buf) : Buf := let k : UInt64 := bsize b - 4; if g =
 def newSet (b : Buf) : Buf := bpush (bpush (bpush (bpush b 0) 0) 0) 0
 -- what a letter behind a backslash stands for in sed and awk, 0 if nothing: \a \f \n \r \t \v
 def letter (c : UInt64) : UInt64 := if c == 110 then 10 else if c == 116 then 9 else if c == 114 then 13 else if c == 97 then 7 else if c == 102 then 12 else if c == 118 then 11 else 0
--- one character in [ ]: itself, or [.c.] or [=c=]; to is 0 if it is wrong. g is 1 if a backslash means something there: only \\, \/ and the letters above are taken
+-- one character in [ ]: itself, or [.c.] or [=c=]; to is 0 if it is wrong. g is 1 if a backslash means something there: with a letter as above, \\ is one backslash, \c \d \o \x are refused (GNU has a meaning for them), else it stands for itself
 structure Elem where
   c : UInt64
   to : UInt64
@@ -33,7 +33,7 @@ def elem (x : List UInt8) (g i e : UInt64) : Elem :=
     if rd x i == 91 && (d == 46 || d == 61) then
       (if i + 4 < e && rd x (i + 2) != 10 && rd x (i + 3) == d && rd x (i + 4) == 93 then { c := rd x (i + 2), to := i + 5 } else { c := 0, to := 0 })
     else if g == 1 && rd x i == 92 then
-      (if letter d != 0 then { c := letter d, to := i + 2 } else if d == 92 || d == 47 then { c := d, to := i + 2 } else { c := 0, to := 0 })
+      (if letter d != 0 then { c := letter d, to := i + 2 } else if d == 92 then { c := 92, to := i + 2 } else if d == 99 || d == 100 || d == 111 || d == 120 then { c := 0, to := 0 } else { c := 92, to := i + 1 })
     else { c := rd x i, to := i + 1 }
   else { c := 0, to := 0 }
 -- what stands in [ ], from i on; s is where it starts. i is 0 if it is wrong

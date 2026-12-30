@@ -38,7 +38,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `paste` | yes | -d -s, two files |
 | `pathchk` |  | -p: checks the characters and lengths only |
 | `printf` | yes | %s %d %i %c %%, escapes; no widths |
-| `sed` | yes | one command d, p or s with plain words, line numbers in front; no patterns |
+| `sed` | yes | several commands d p q = s, patterns in s and in addresses, files; no groups in the new text, no { }, no hold space |
 | `sort` | yes | whole lines, -r -u |
 | `strings` | yes | -n |
 | `tail` | yes | -n, -c, also from the start (`+`); no -f |

@@ -51,3 +51,14 @@ It also completes tools that are done in part: `tee FILE`, `split`, `csplit`, `u
 
 **What hurts:** a list of requests is a nested list of texts, and nano has only the one flat buffer; every program writes lengths by hand, and a length must be known before the bytes. A closing 0 byte instead of a length would do for names, not for contents.
 **To decide:** is a plan theorem worth its name to the owner, when the part that touches the disk is C? And may the launcher grow to about 400 lines of unproved C?
+
+# Requests to the compiler (found while writing tools; none blocks)
+Lean accepts each of these, nano refuses it; tried on 2026-12-30.
+
+* **A number beside a shift:** "nano cannot see the type of the number `1`".
+
+      def f (c : UInt64) (b : Buf) : UInt64 := bget b (bsize b - 1 + (c >>> 6))
+      def f (c : UInt64) (b : Buf) : UInt64 := bget b 0 ||| (1 <<< (c &&& 63))
+
+  Instead: `c / 64`; `let u : UInt64 := 1` first. Accepted: `bget b (c >>> 6)`, `bsize b - 1 + c / 64`.
+* **The reason of a refusal in a long program:** `Testing/nano/why` runs out of work memory on `tools/sed.lean` with its libraries (41 KB), which nano itself compiles.

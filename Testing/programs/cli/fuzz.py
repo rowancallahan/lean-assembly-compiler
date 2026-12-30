@@ -254,9 +254,12 @@ def _():
 SED_USES = ["s/ERROR/error/", "s/[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/DATE/", "/^$/d", "/^#/d", "/^[ \t]*$/d;s/^[ \t]*//", "s/[ \t]*$//", "1d", "$d", "2,3d", "1!d", "$!d", "2q", "/fox/q", "/def/,/return/!d", "s/  */ /g", "s/.*/\"&\"/", "s/^/    /", "s|/usr/bin|/opt|g", "s,/,\\,,g", "s/\\//|/g", "s/@.*//;s/^.*, //", "/ERROR/s/after/in/", "s/the/THE/2", "s/o/0/2g",
     "/info/!s/^/- /", "$=", "/the/=", "s/[a-z][a-z]*/<&>/g", "s/[^,]*,//", "s/a/b/;s/b/c/;s/c/d/", "s/$/\\n/", "1,/^$/d", "/^$/,$d", "s/e/E/gp", "s/\\t/    /g", "s/:.*//", "s/\\./\\n/g", "s/[^\\/]*$//", "s/\\<./[&]/g", "s/x*$/!/", "s/[[:space:]][[:space:]]*/_/g", "s/[()]//g", "\\,/,s/a/A/", "s/\\([a-z]*\\.\\)\\{1,\\}/&&/", "s/^.*=//\ns/[:;]/ /g", "s/[/]/x/", "s/[a/b/", "/[/p", "s/[[:digit:]/x/", "s/a/\\/", "s/a", "s/a/b/x", "/a", "2,"]
 SED_E = ["s/[0-9]+/N/g", "s/(ERROR|info)/[&]/", "/^(def|int) /d", "s/^[^ ]+ +//", "/colou?r|qu?i/!d", "s/[a-z]+@[a-z.]+/MAIL/g", "s/(the ?)+/a /"]
+# the corners: a script and pieces of lines that tell a right reading from a wrong one
+SED_TRAPS = [("s/[\\/]/x/g", "a\\b/c \\ /"), ("s/[^\\/]/x/g", "a\\b/c"), ("s/[\\]/x/g", "a\\b/c]"), ("s/[\\\\n]/x/g", "a\\bn"), ("s/b/\\n/;s/[\\n]/x/g", "a\\bn"), ("s,[\\,],x,g", "a\\b,c"), ("s/[\\w]/x/g", "a\\bw"), ("s/[a\\]b]/x/g", "a\\b]"), ("s/[\\t]/x/g", "a\tt\\"), ("s/[]/]/x/g", "a]b/c"), ("s/[^]/]/x/g", "a]b/c"), ("s/[[:alpha:]/]/x/g", "a]:/1"), ("s/[[.:.]/]/x/g", "a:/]"), ("s/[a]/]/x/g", "a/]"), ("s/x[[:digit:]]*]/y/", "x12]3]"), ("s/[[:digit:]]:]/y/", "1:]"),
+    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1")]
 STACKED = [r"(^\^?|\\[(|]\^?)\\\{|(\*|\\[+?<>bB]|\})(\*|\\[+?{])", r"([*+?}^$]|\\[<>bB])[*+?{]"]  # a**, a\{2\}*, \{2\} at the start: POSIX leaves them open, glibc refuses some; grep's fuzzer has them
 CLOSED = r"\[\^?\]?(\[:\w*:\]|[^]])*\]"  # [ ] with its end
-def open_b(p): return "[" in re.sub(CLOSED, "x", re.sub(r"\\.", "x", p))  # a [ without its ]: the pattern then goes on far into the script; SED_USES has some
+def open_b(p): return "[" in re.sub(CLOSED, "x", re.sub(r"\\.|\[:\w*:\]", "x", p))  # a [ without its ]: the pattern then goes on far into the script; SED_USES has some
 def open_e(p):  # in -E a ) without its ( and a { without bounds are left open by POSIX; grep takes them as they are, sed (glibc) refuses them
     q = re.sub(CLOSED, "x", re.sub(r"\\.", "x", p)); q = re.sub(r"\{(\d+(,\d*)?|,\d+)\}", "", q); d = 0
     for c in q:
@@ -269,13 +272,16 @@ def _():
     if R.random() < .33:  # ordinary use
         e = R.random() < .2; f = lambda: "\n".join(R.choices(LOG, k=R.randint(0, 12))).encode() + b"\n"; w = [R.choice(SED_E if e else SED_USES) for _ in range(R.choice([1, 1, 1, 2]))]
         return some("-n") + [R.choice(["-E", "-r"])] * e + (sum((["-e", l] for l in w), []) if len(w) > 1 else w), [f() for _ in range(R.choice([0, 1, 1, 2]))], f()
+    if R.random() < .25:
+        w, L = R.choice(SED_TRAPS); f = lambda: "\n".join(R.choices(L.split(" ") + L.split(" ") + [""], k=R.randint(0, 6))).encode() + b"\n" * (R.random() < .5)
+        return some("-n") + [w], ends([f() for _ in range(R.choice([0, 0, 1, 2]))]), f()
     k = R.choice([0, 0, 1]); P = []; A = R.choice(["ab", "ab", "aB_ -", "ab01.", "a^$*", "ab/,", "ab(){}|+?", "ab&"])
     def pattern():
         if R.random() < .15:
             t = R.choice([p for p in TRAPS if p[0] == k and not open_b(p[1]) and not (k and open_e(p[1])) and not re.search(STACKED[k], p[1]) and "\\]" not in p[1] and "\\n" not in p[1] and p[1] != "\\"])[1]; return t
         while True:
             p = pat(k, A, R.choice([1, 1, 2, 4])) if R.random() < .9 else soup(k)
-            if p and not ("[" in p and gnu_only(["-E"] * k, [p])) and not re.search(r"\[[^]]*\\|\\$|\[[.=]", re.sub(r"\[:\w*:\]", "", p)) and not re.search(STACKED[k], p) and not open_b(p) and not (k and open_e(p)): return p
+            if p and not ("[" in p and gnu_only(["-E"] * k, [p])) and not re.search(r"\[[^]]*\\|\\$|\[[.=]", re.sub(r"\[:\w*:\]", "", p)) and not re.search(STACKED[k], p) and not open_b(p) and not (k and open_e(p)) and not re.search(r"[(|]\^.*\)\\?[*+?{]", p): return p  # the last: glibc finds nothing in echo abba | sed 's;.\(a\|^/\?\|\)\{,2\};X;'; grep, with GNU's other matcher, does
     def fenced():
         p = pattern(); P.append(p); z = R.choice("////,:#@%!;= |"[:13]); z = "/" if z in p or z == " " else z
         return z, re.sub(r"(\\.)|/", lambda m: m[1] or "\\/", p) if z == "/" and "[" not in p else p
@@ -306,7 +312,7 @@ def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's n
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
     if me[1]: return me == (b"", 1) and ref[1] == 1
     return ref[1] == 0 and me[1] == 0 and len(o) == len(at) and set(o) == set(w) and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
-CHECKS = {"tsort": tsort_ok}
+CHECKS = {"tsort": tsort_ok, "sed": lambda i, me, ref: me == ref or me == (b"", 1) and ref[1] == 4}  # 4: GNU took a piece of the script for a jump (b) to a missing label
 @tool("tsort")
 def _():
     k = R.choice([2, 4, 9, 30, 120]); w = lambda n: bytes([97 + n % 26, 97 + n // 26][:1 + (n > 25)]); L = []
