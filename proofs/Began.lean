@@ -47,7 +47,7 @@ def first_108 : List Ins := List.flatten [Code.vars, [.cmpi 0 0, .jcc unequal Co
 theorem open_108 : behind 108 = first_108 ++ (.jr 14 :: (.lab 109 :: behind 109)) := by decide +kernel
 def first_109 : List Ins := List.flatten [Code.vars, [.ld 2 11 0x2208], Code.real 1 (Code.V + 0x2300), [.num 8 48, .ld 0 11 48, .adr 15 111, .ld 14 11 32]]
 theorem open_109 : behind 109 = first_109 ++ (.jr 14 :: (.lab 111 :: behind 111)) := by decide +kernel
-def first_111 : List Ins := List.flatten [Code.vars, [.ld 1 11 152, .shl 1 6, .num 3 Code.DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], Code.low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (Code.W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0, .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131]]
+def first_111 : List Ins := List.flatten [Code.vars, [.ld 1 11 152, .shl 1 6, .num 3 Code.DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300, .st 3 40 0], Code.low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (Code.W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0, .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131]]
 theorem open_111 : behind 111 = first_111 ++ behind 131 := by decide +kernel
 def first_131 : List Ins := List.flatten [[.ld 8 11 152], Code.handle, [.ld 1 11 (Code.X + 8)], Code.real 2 (Code.NAMES + 16 * 1), Code.real 8 (Code.V + Code.X), [.ld 0 11 (0x1000 + 152), .adr 15 128, .ld 14 11 32]]
 theorem open_131 : behind 131 = first_131 ++ (.jr 14 :: (.lab 128 :: behind 128)) := by decide +kernel
@@ -105,6 +105,7 @@ instance firm [B : Boots] : Firm where
   id := fun i => B.w8 (B.media i) <<< 32 >>> 32
   read := fun i => B.w8 (B.block i + 24)
   write := fun i => B.w8 (B.block i + 32)
+  about := fun i => B.w8 (B.media i)
 /-- the pieces of its memory that are read here -/
 def Fixed (p : UInt64) (n : Nat) : Prop := ((p, n) = (B.boot, 384)) ∨ ((p, n) = (B.system, 104)) ∨ ((p, n) = (B.keys, 24)) ∨ ((p, n) = (B.text, 56)) ∨ ((p, n) = (B.list, 8 * B.devs)) ∨ (∃ (i : Nat), (i < B.devs) ∧ (((p, n) = (B.block i, 48)) ∨ ((p, n) = (B.media i, 48))))
 end Boots

@@ -59,14 +59,14 @@ structure Loop (m0 m : Mem) (i j : Nat) : Prop where
   now : ld8 m 2159018136 = UInt64.ofNat i
   few : B.devs ≤ 600
   names : ∀ (k : Nat), k < B.devs → ld8 m (2159083520 + 8 * k) = B.w8 (B.list + UInt64.ofNat (8 * k))
-  dev : ∀ (k : Nat), k < j → (ld8 m (2159149056 + 64 * k) = B.block k) ∧ (ld8 m (2159149056 + 64 * k + 8) = B.w8 (B.media k) <<< 32 >>> 32) ∧ (ld8 m (2159149056 + 64 * k + 16) = B.w8 (B.block k + 24)) ∧ (ld8 m (2159149056 + 64 * k + 24) = B.w8 (B.block k + 32))
+  dev : ∀ (k : Nat), k < j → (ld8 m (2159149056 + 64 * k) = B.block k) ∧ (ld8 m (2159149056 + 64 * k + 8) = B.w8 (B.media k) <<< 32 >>> 32) ∧ (ld8 m (2159149056 + 64 * k + 16) = B.w8 (B.block k + 24)) ∧ (ld8 m (2159149056 + 64 * k + 24) = B.w8 (B.block k + 32)) ∧ (ld8 m (2159149056 + 64 * k + 40) = B.w8 (B.media k))
 theorem Loop.off {m m' : Mem} {i j : Nat} (h : Loop m0 m i j) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → m' a = m a) (f : Free x n) (w : ∀ q ∈ L7, q.1 + 8 ≤ x ∨ x + n ≤ q.1)
     (g1 : x + n ≤ 2159018136 ∨ 2159018144 ≤ x) (g2 : x + n ≤ 2159083520 ∨ 2159083520 + 8 * B.devs ≤ x) (g3 : x + n ≤ 2159149056 ∨ 2159149056 + 64 * j ≤ x) : Loop m0 m' i j := by
   refine ⟨h.old.off e f w, ?_, h.few, fun k hk => ?_, fun k hk => ?_⟩
   · rw [← h.now]; exact ld_congr fun a h1 h2 => e a (by omega)
   · rw [← h.names k hk]; exact ld_congr fun a h1 h2 => e a (by omega)
-  · obtain ⟨d1, d2, d3, d4⟩ := h.dev k hk
-    exact ⟨(ld_congr fun a h1 h2 => e a (by omega)).trans d1, (ld_congr fun a h1 h2 => e a (by omega)).trans d2, (ld_congr fun a h1 h2 => e a (by omega)).trans d3, (ld_congr fun a h1 h2 => e a (by omega)).trans d4⟩
+  · obtain ⟨d1, d2, d3, d4, d5⟩ := h.dev k hk
+    exact ⟨(ld_congr fun a h1 h2 => e a (by omega)).trans d1, (ld_congr fun a h1 h2 => e a (by omega)).trans d2, (ld_congr fun a h1 h2 => e a (by omega)).trans d3, (ld_congr fun a h1 h2 => e a (by omega)).trans d4, (ld_congr fun a h1 h2 => e a (by omega)).trans d5⟩
 theorem Loop.copied {m m' : Mem} {i j a n : Nat} {p : UInt64} (h : Loop m0 m i j) (e : m' = write m a (B.rd p n)) (f : Free a n) (w : ∀ q ∈ L7, q.1 + 8 ≤ a ∨ a + n ≤ q.1) (g1 : a + n ≤ 2159018136 ∨ 2159018144 ≤ a) (g2 : a + n ≤ 2159083520 ∨ 2159083520 + 8 * B.devs ≤ a) (g3 : a + n ≤ 2159149056 ∨ 2159149056 + 64 * j ≤ a) : Loop m0 m' i j :=
   h.off (fun x hx => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)) f w g1 g2 g3
 theorem Loop.word {m : Mem} {i j x : Nat} {v : UInt64} (h : Loop m0 m i j) (f : Free x 8) (w : ∀ q ∈ L7, q.1 + 8 ≤ x ∨ x + 8 ≤ q.1) (g1 : x + 8 ≤ 2159018136 ∨ 2159018144 ≤ x) (g2 : x + 8 ≤ 2159083520 ∨ 2159083520 + 8 * B.devs ≤ x) (g3 : x + 8 ≤ 2159149056 ∨ 2159149056 + 64 * j ≤ x) : Loop m0 (write m x (Base.word v)) i j :=
@@ -154,25 +154,26 @@ theorem b131 {c : Cpu} {i : Nat} (hi : i < B.devs) (h : Loop m0 c.mem i i) (r : 
   rw [open_111]; apply does; unfold first_111 Code.low
   have dv : Code.DEV = 2159149056 := rfl
   rw [dv]; generalize hz : (2159149056 : UInt64) + UInt64.ofNat i <<< 6 = z at p6; generalize hy : (2402287648 : UInt64) + UInt64.ofNat i * 48 = y at p4
-  have a1 := mods (a := 2159149056 + 64 * i) (k := 8) (by omega); have a2 := mods (a := 2159149056 + 64 * i) (k := 16) (by omega); have a3 := mods (a := 2159149056 + 64 * i) (k := 24) (by omega); have a4 := mods (a := 2159149056 + 64 * i) (k := 32) (by omega)
+  have a1 := mods (a := 2159149056 + 64 * i) (k := 8) (by omega); have a2 := mods (a := 2159149056 + 64 * i) (k := 16) (by omega); have a3 := mods (a := 2159149056 + 64 * i) (k := 24) (by omega); have a4 := mods (a := 2159149056 + 64 * i) (k := 32) (by omega); have a5 := mods (a := 2159149056 + 64 * i) (k := 40) (by omega)
   have b1 := mods (a := 2402287648 + 48 * i) (k := 8) (by omega); have b2 := mods (a := 2402287648 + 48 * i) (k := 16) (by omega); have b3 := mods (a := 2402287648 + 48 * i) (k := 32) (by omega); have b4 := mods (a := 2402287648 + 48 * i) (k := 40) (by omega)
-  walk [now, r1, r2, r3, r4, id, hz, hy, p6, p4, a1, a2, a3, a4, b1, b2, b3, b4, ld_low, ld_low2]
-  have fz : ∀ (k : Nat), k ≤ 32 → Free (2159149056 + 64 * i + k) 8 := fun k hk => by unfold Free; nums; omega
-  have az : ∀ (k : Nat), k ≤ 32 → ∀ q ∈ L7 (B := B), q.1 + 8 ≤ 2159149056 + 64 * i + k ∨ 2159149056 + 64 * i + k + 8 ≤ q.1 := fun k hk => by lists'; simp; omega
+  walk [now, r1, r2, r3, r4, id, hz, hy, p6, p4, a1, a2, a3, a4, a5, b1, b2, b3, b4, ld_low, ld_low2]
+  have fz : ∀ (k : Nat), k ≤ 40 → Free (2159149056 + 64 * i + k) 8 := fun k hk => by unfold Free; nums; omega
+  have az : ∀ (k : Nat), k ≤ 40 → ∀ q ∈ L7 (B := B), q.1 + 8 ≤ 2159149056 + 64 * i + k ∨ 2159149056 + 64 * i + k + 8 ≤ q.1 := fun k hk => by lists'; simp; omega
   have fy : ∀ (k : Nat), k ≤ 40 → Free (2402287648 + 48 * i + k) 8 := fun k hk => by unfold Free; nums; omega
   have ay : ∀ (k : Nat), k ≤ 40 → ∀ q ∈ L7 (B := B), q.1 + 8 ≤ 2402287648 + 48 * i + k ∨ 2402287648 + 48 * i + k + 8 ≤ q.1 := fun k hk => by lists'; simp; omega
-  -- the five numbers for the base
-  have five : ∀ (v : UInt64), Loop m0 (write (write (write (write (write c.mem (2159149056 + 64 * i) (word (B.block i))) (2159149056 + 64 * i + 8) (word (B.w8 (B.media i) <<< 32 >>> 32))) (2159149056 + 64 * i + 16) (word (B.w8 (B.block i + 24)))) (2159149056 + 64 * i + 24) (word (B.w8 (B.block i + 32)))) (2159149056 + 64 * i + 32) (word v)) i (i + 1) := fun v => by
-    have l := ((((h.word (v := B.block i) (fz 0 (by omega)) (az 0 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.media i) <<< 32 >>> 32) (fz 8 (by omega)) (az 8 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.block i + 24)) (fz 16 (by omega)) (az 16 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.block i + 32)) (fz 24 (by omega)) (az 24 (by omega)) (by omega) (by omega) (by omega)).word (v := v) (fz 32 (by omega)) (az 32 (by omega)) (by omega) (by omega) (by omega)
+  -- the six numbers for the base
+  have five : ∀ (v : UInt64), Loop m0 (write (write (write (write (write (write c.mem (2159149056 + 64 * i) (word (B.block i))) (2159149056 + 64 * i + 40) (word (B.w8 (B.media i)))) (2159149056 + 64 * i + 8) (word (B.w8 (B.media i) <<< 32 >>> 32))) (2159149056 + 64 * i + 16) (word (B.w8 (B.block i + 24)))) (2159149056 + 64 * i + 24) (word (B.w8 (B.block i + 32)))) (2159149056 + 64 * i + 32) (word v)) i (i + 1) := fun v => by
+    have l := (((((h.word (v := B.block i) (fz 0 (by omega)) (az 0 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.media i)) (fz 40 (by omega)) (az 40 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.media i) <<< 32 >>> 32) (fz 8 (by omega)) (az 8 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.block i + 24)) (fz 16 (by omega)) (az 16 (by omega)) (by omega) (by omega) (by omega)).word (v := B.w8 (B.block i + 32)) (fz 24 (by omega)) (az 24 (by omega)) (by omega) (by omega) (by omega)).word (v := v) (fz 32 (by omega)) (az 32 (by omega)) (by omega) (by omega) (by omega)
     rw [Nat.add_zero] at l
     refine ⟨l.old, l.now, l.few, l.names, fun k hk => ?_⟩
     rcases Nat.lt_succ_iff_lt_or_eq.1 hk with hk | rfl
     · exact l.dev k hk
-    · refine ⟨?_, ?_, ?_, ?_⟩
-      · rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
+    · refine ⟨?_, ?_, ?_, ?_, ?_⟩
+      · rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
       · rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
       · rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
       · rw [ld_other' _ _ _ _ (by omega), ld_same]
+      · rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
   -- and what `sys` gets
   have three : ∀ (v a b d : UInt64), Loop m0 (write (write (write _ (2402287648 + 48 * i) (word a)) (2402287648 + 48 * i + 8) (word b)) (2402287648 + 48 * i + 16) (word d)) i (i + 1) := fun v a b d =>
     (((five v).word (v := a) (fy 0 (by omega)) (ay 0 (by omega)) (by omega) (by omega) (by omega)).word (v := b) (fy 8 (by omega)) (ay 8 (by omega)) (by omega) (by omega) (by omega)).word (v := d) (fy 16 (by omega)) (ay 16 (by omega)) (by omega) (by omega) (by omega)
@@ -232,8 +233,8 @@ theorem b107' {c : Cpu} {i : Nat} (hi : i < B.devs) (g11 : c.reg 11 = 2159017984
   rw [open_129]; apply does; unfold first_129; walk [g11, now]; rw [one]
   have e : ∀ (a : Nat), (a < 2159018136 ∨ 2159018136 + 8 ≤ a) → write c.mem 2159018136 (word (UInt64.ofNat (i + 1))) a = c.mem a := fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)
   refine ⟨by decide +kernel, .now ⟨rfl, g11, h.old.off e (by free) (by away'), ld_same _ _ _, few, fun k hk => (ld_congr fun a h1 h2 => e a (by omega)).trans (h.names k hk), fun k hk => ?_⟩⟩
-  obtain ⟨d1, d2, d3, d4⟩ := h.dev k hk
-  exact ⟨(ld_congr fun a h1 h2 => e a (by omega)).trans d1, (ld_congr fun a h1 h2 => e a (by omega)).trans d2, (ld_congr fun a h1 h2 => e a (by omega)).trans d3, (ld_congr fun a h1 h2 => e a (by omega)).trans d4⟩
+  obtain ⟨d1, d2, d3, d4, d5⟩ := h.dev k hk
+  exact ⟨(ld_congr fun a h1 h2 => e a (by omega)).trans d1, (ld_congr fun a h1 h2 => e a (by omega)).trans d2, (ld_congr fun a h1 h2 => e a (by omega)).trans d3, (ld_congr fun a h1 h2 => e a (by omega)).trans d4, (ld_congr fun a h1 h2 => e a (by omega)).trans d5⟩
 /-- all disks -/
 theorem disks_ok (stop : ∀ (c : Cpu), T (behind Code.stop) c) (name : slice m0 Code.BLOCKS 16 = BLOCK_GUID) (last : ∀ (c' : Cpu), c'.reg 11 = 2159017984 → Loop m0 c'.mem B.devs B.devs → Begins T (behind 110) c') :
     ∀ (n i : Nat) (c : Cpu), i + n = B.devs → c.reg 11 = 2159017984 → Loop m0 c.mem i i → Begins T (behind 107) c := by
@@ -276,8 +277,8 @@ theorem b110 {c : Cpu} (tab : ∀ (k : Nat), k < 6 → ld8 m0 (Code.TABLE + 8 * 
   · exact g (x := 2159018064) (v := B.w8 (B.text + 8)) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018104) (v := B.w8 (B.text + 40)) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018120) (v := UInt64.ofNat B.devs) (by lists'; simp only [List.mem_cons, true_or, or_true])
-  · obtain ⟨d1, d2, d3, d4⟩ := h.dev i hi; rw [num_DEV]; replace hi : i < B.devs := hi; have few := h.few
-    exact ⟨(k _ (by omega)).trans d1, (k _ (by omega)).trans d2, (k _ (by omega)).trans d3, (k _ (by omega)).trans d4⟩
+  · obtain ⟨d1, d2, d3, d4, d5⟩ := h.dev i hi; rw [num_DEV]; replace hi : i < B.devs := hi; have few := h.few
+    exact ⟨(k _ (by omega)).trans d1, (k _ (by omega)).trans d2, (k _ (by omega)).trans d3, (k _ (by omega)).trans d4, (k _ (by omega)).trans d5⟩
   · exact Old.at' o4 (k := 2159017984) (v := 2155872256) (by simp only [List.mem_cons, true_or, or_true])
   · exact Old.at' o4 (k := 2159018200) (v := 2155872272) (by simp only [List.mem_cons, true_or])
   · show slice m4 2155872256 (8 + 8) = _

@@ -85,7 +85,7 @@ def start : List Ins := List.flatten [
   [.ld 8 11 136, .num 3 (W + 0x1300000), .st 3 0 8, .cmpi 8 601, .jcc atLeast stop, .shl 8 3, .ld 2 11 144], real 1 HANDLES, [.ld 0 11 48], gate 106, [.num 0 0, .st 11 152 0, .lab 107, .ld 1 11 152, .ld 0 11 136, .cmp 1 0, .jcc atLeast 110],
   [.shl 1 3, .num 3 HANDLES, .add 3 1, .ld 1 3 0], real 2 BLOCKS, real 8 (V + 160), [.ld 0 11 (0x1000 + 152)], gate 108, good,
   [.ld 2 11 160], peek 109 (V + 0x2200) 48, [.ld 2 11 0x2208], peek 111 (V + 0x2300) 48,
-  [.ld 1 11 152, .shl 1 6, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0],
+  [.ld 1 11 152, .shl 1 6, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300, .st 3 40 0], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0],
   [.ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0,      -- a disk for sys: 24 bytes of what the firmware says about it
     .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131],      -- at 32 its first block that begins a physical sector, at 40 how many blocks such a sector has: known from revision 2.1 of the protocol on (UEFI 2.10, 13.9), else zeros
   [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- at 24: 1 if it is in the old IDE mode
@@ -96,6 +96,12 @@ def start : List Ins := List.flatten [
 def inside (a c : Reg) : List Ins := [.mov 0 a, .add 0 c, .cmpi 0 (SIZE + 1), .jcc atLeast stop]
 /-- disk r8, block rcx + 2^32 * rdx: the first arguments of its functions; rbx: its place in DEV -/
 def device : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 6, .num 3 DEV, .add 3 8, .mov 8 2, .shl 8 32, .or 8 1, .ld 1 3 0, .ld 2 3 8, .num 9 512] ++ real 10 BUF
+/-- the record's numbers: disk, block -/
+def again : List Ins := [.ld 8 11 184, .ld 1 11 192, .ld 2 11 200]
+/-- before each block that is read or written: is disk [V + 184] still the one that was found at the start? Somebody may have pulled out the USB stick and put in another one. The firmware is asked for the disk once more, by its handle -/
+def there (l : Nat) : List Ins := [.ld 8 11 184] ++ handle ++ [.ld 1 11 (X + 8)] ++ real 2 BLOCKS ++ real 8 (V + X) ++ [.ld 0 11 (0x1000 + 152)] ++ gate l
+/-- it knows the handle no more, or names another place, or it is no whole disk but a partition (byte 6 of what the firmware says about it, UEFI 2.10, 13.9): stop -/
+def itself : List Ins := good ++ [.ld 8 11 184, .shl 8 6, .num 3 DEV, .add 3 8, .ld 0 3 40, .shl 0 8, .shr 0 56, .cmpi 0 0, .jcc unequal stop, .ld 0 3 0, .ld 1 11 X, .cmp 0 1, .jcc unequal stop]
 /-- go on only if the firmware said 0; else the answer is 2 -/
 def sure : List Ins := [.cmpi 0 0, .jcc unequal sad]
 /-! ### 14: all that was written to disk a is to be on it
@@ -147,9 +153,9 @@ def base : List Ins := List.flatten [
   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 0, .jcc equal 204, .cmpi 7 0, .jcc unequal stop, .st 3 8 6, .jmp loop],      -- each program must end well
   [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `sys`: its output are the next records
   -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. 6 writes nothing on a disk in the old IDE mode: the firmware's driver for it (EDK2, IdeMode.c, AtaUdmStatusWait) may miss an error, and says that all is well. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and at 15 the block is zeros then: what a driver leaves of a failed read may be anything, also old blocks from its own memory
-  [.lab load, .st 11 184 9, .num 0 0, .num 3 BUF, .num 9 (BUF + 512), .lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9, .jcc below 230], device, [.ld 0 3 16], gate 207,
-  [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 184, .cmpi 9 4, .jcc equal dead, .num 0 0], zeros 266 BUF (BUF + 512), [.lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 184, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
-  [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184], handle, ask 235 1, [.cmpi 0 0, .jcc unequal 237, .ld 2 11 X], peek 236 (V + X + 64) 8, [.ld 0 11 (X + 64)], kindOf OLD sad, [.lab 237, .ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
+  [.lab load, .st 11 184 8, .st 11 192 1, .st 11 200 2, .st 11 208 9, .num 0 0, .num 3 BUF, .num 9 (BUF + 512), .lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9, .jcc below 230], there 267, itself, again, device, [.ld 0 3 16], gate 207,
+  [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 208, .cmpi 9 4, .jcc equal dead, .num 0 0], zeros 266 BUF (BUF + 512), [.lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 208, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
+  [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184], handle, ask 235 1, [.cmpi 0 0, .jcc unequal 237, .ld 2 11 X], peek 236 (V + X + 64) 8, [.ld 0 11 (X + 64)], kindOf OLD sad, [.lab 237], there 268, itself, again, device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
   [.lab sad, .num 0 2, .jmp 233, .lab glad, .num 0 0, .lab 233, .num 3 (W + 0x1200018), .st 3 0 0, .jmp loop],
   flushes,
   -- 5: wait for a key; 12: look for one. 0 if there is none
@@ -167,7 +173,7 @@ def base : List Ins := List.flatten [
   -- 11: c bytes from a on become 0
   [.lab zero], inside 8 2, [.num 0 W, .add 8 0, .mov 3 8, .add 3 2, .num 0 0, .lab 215, .cmp 8 3, .jcc atLeast loop, .st 8 0 0, .lea 8 8 8, .jmp 215],
   -- 16: what is left here of the command becomes 0: the records behind the last one, the block, the key, the arguments of the last record, what was asked for a flush, the memory of nano's programs. What stays: the records of the prompt itself, and our own places
-  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
+  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
   [.ld 3 11 112, .lea 3 3 0xA000, .lea 2 3 0x17000], fill 265, [.jmp loop],      -- in BOSS: the registers of the last process, and the stack of ring.S
   -- r14 bytes from r12 to r13, then to r10: eight at a time, the rest one by one
   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
