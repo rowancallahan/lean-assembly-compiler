@@ -30,13 +30,13 @@
 * Functions of one's own: second step. The interpreter gets a call stack anyway, so they should fit in later.
 
 ## Numbers
-Decided for now (the owner may choose otherwise): **whole numbers only, from -2^53 to 2^53.** There the real awks, which use floating point, are exact too, so all agree. What would leave this range stops the run with status 2 and a reason:
+The owner's decision (2026-12-30): **whole numbers only, from -2^53 to 2^53.** There the real awks, which use floating point, are exact too, so all agree. What would leave this range stops the run with status 2 and a reason:
 
     awk: 7 / 2 is not a whole number; this awk calculates with whole numbers only
 
 `int(7 / 2)`, `int("3.9")` and `printf "%d", "3.9"` are allowed: 3, exactly. So a number never comes out wrong without a word, but averages and prices do not work. A field `3.14` can be printed and compared as a text, not calculated with.
 
-Two other ways stay open: fractions with a fixed number of decimals, or true floating point with a proof of its own. Only the first part of AwkTree.lean (`compute`, `textNum`, `intText`) knows what a number is.
+Only the first part of AwkTree.lean (`compute`, `textNum`, `intText`) knows what a number is.
 
 ## Specification
 1. Text to words, words to a syntax tree (`inductive Expr`, `inductive Stmt`). The hard corners are fixed here: `/` as division or pattern, values side by side, `a = b ~ c`, `print a > b` (refused), newlines as `;`.
@@ -54,6 +54,7 @@ mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them
 * A name that is used as a variable and as an array stops the run when it gets there; the real ones refuse the program at the start.
 * `a + b = 1` is wrong, `a && b = 1` is not. `(x) = 1` is wrong.
 * `print length / 2` divides (mawk begins a pattern there).
+* `a[i++] = i++`: the real awks disagree about which side comes first; here the key does.
 * A backslash before a sign that needs none (`/\-/`, `/\&/`) is refused in a pattern; the others take the sign.
 * A backslash before another letter (`"\q"`), `\x41`, `0x10` and `**` are refused: the answers differ.
 * An empty FS makes every byte a field.
@@ -101,8 +102,8 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
    | FS as a pattern | `lib/AwkRun` | `MemPat`, `MemSplit` |
    | `~`, `match`, `sub`, `gsub` | `lib/AwkFind` | `MemSub` |
 
-   `split` writes an array, so it goes with step 5. A pattern that takes more than 65,536 numbers is refused (specification too); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
-4. `printf` and `sprintf`: **done** (AwkForm.lean 100 lines, proofs/MemForm.lean 640). A width or a precision over 65,536 is refused (specification too).
+   `split` writes an array, so it goes with step 5. A pattern that takes more than 65,536 numbers is refused (specification too; this limit is ours, not POSIX's); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
+4. `printf` and `sprintf`: **done** (AwkForm.lean 100 lines, proofs/MemForm.lean 640). A width or a precision over 65,536 is refused (specification too; this limit is ours, not POSIX's).
 5. Arrays, `split`, `for (k in a)`, `delete`, `in`: **done**.
 
    | | program | proof |

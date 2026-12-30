@@ -309,3 +309,7 @@ BEGIN { a["x"] = 1; b["x"] = 2; b["y"] = 3; delete a["x"]; print length(a), leng
 BEGIN { s = "0123456789"; for (i = 0; i < 12; i++) s = s s; for (i = 0; i < 60; i++) { t = s i; a["k" i] = "w" i } u = ""; for (i = 0; i < 60; i++) u = u a["k" i]; print u, length(a), length(t); n = split(t, b, /9/); for (k in a) c += length(k) + length(a[k]); print n, b[n], c }
 ===
 BEGIN { a[1]; a[2]; a[3]; for (k in a) break; for (k in a) n++; print n; for (k in a) { m = 0; for (j in a) if (++m == 2) break; for (j in a) t++ } print n, m, t }
+===
+BEGIN { FS = ":"; $0 = "a:"; print NF; $0 = ":"; print NF; $0 = "a:b"; print NF, $2; $0 = ""; print NF; print split("x,", p, ","), split(",", p, ","), split("", p, ",") }
+===
+BEGIN { i = 1; a[i++] += 5; print i, a[1]; $0 = "p q r"; j = 1; $(j++) = "z"; print j, $0; n = split("1 2 3", b); k = 1; b[k++]++; ++b[k++]; print k, b[1], b[2], b[3]; m = 1; s = "xx"; c[1] = "aa"; sub(/a/, m++, c[1]); print m, c[1]; t = 0; print length(t++ ""), t; printf "%d %d\n", t++, 7; print t }
