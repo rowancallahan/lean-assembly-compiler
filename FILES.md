@@ -137,6 +137,8 @@ What happens when `r:3 w:3 save a.txt words` is typed. Each line is proved, and 
 
 It stops at the end of `rounds.lean`: that the process then only writes its message is tested, not proved. That a command comes to its end is not proved either.
 
+**The conclusions can be false** (`code/Fails86.lean`): a small FAT32 disk, `save a.txt x` is typed, and the first sector of the partition is lost: this is neither the old tree nor the new one (`third`). For this disk the conclusion of `joined` is false on a machine that meets all its other assumptions (`joined_fails`); that of `machine_files` is false as soon as the disk has been told this order, or is told it by the next record (`cuts_fail`, `cuts_fail_next`); and `enter_machine` allows no place where the disk has changed before the program runs, or where this order comes next (`enter_fails`: but for a process that comes to its end in its very first run, and that such a run cannot be is not shown).
+
 ### What stays assumed
 
 All of it, in one place, for `enter_machine`. Nothing here is proved; where it is tested, the test is named.
