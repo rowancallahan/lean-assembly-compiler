@@ -22,7 +22,7 @@ def Cmd.code : Cmd → Text
   | .and a b => a.code ++ 24 :: b.code ++ [27]
   | .or a b => a.code ++ 25 :: b.code ++ [27]
   | .cond c a b => c.code ++ 26 :: a.code ++ 28 :: b.code ++ [27]
-  | .each x l a => 30 :: x ++ 4 :: l.flatMap wordCode ++ 31 :: a.code ++ [27]
+  | .each x l a => 30 :: x ++ 4 :: l.flatMap wordCode ++ 31 :: a.code ++ [20]
   | .nothing => [29]
   | .blank => []
 /-- what `parse` answers -/

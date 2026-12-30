@@ -5,14 +5,11 @@ It takes the place of the middle of `Session.lean`: reading a command, running i
 namespace Prompt
 open Shell (State Gave World Ran)
 /-! ## A tool on the disk -/
-/-- the most that a tool gets or gives; `sort` can hold no more than 100000 lines -/
-def limit : Nat := 900000
 /-- `printf` may have so many bytes of words: it writes its text again for each -/
 def printfRoom : Nat := 1000
-def sayBig : Text := txt ": more than 900000 bytes"
 def file (D : Disk) (p : Text) : Except Text Text := match D p with
   | none => .error sayFile
-  | some t => if t.length ≤ limit then .ok t else .error sayBig
+  | some t => if t.length ≤ Operands.limit then .ok t else .error Operands.sayBig
 /-- The name in a line of `ls`, `1234 NAME.TXT` or `dir NAME/`, perhaps with ` long '..'` behind it: the second word. None in a line that says something else, nor for `.` and `..`. -/
 def nameOf (l : Text) : Option Text :=
   let a := l.takeWhile (· ≠ 32)
@@ -23,13 +20,15 @@ def nameOf (l : Text) : Option Text :=
   if (a = txt "dir" ∨ (a ≠ [] ∧ a.all Shell.digit)) ∧ (rest = [] ∨ txt " long " <+: rest) ∧ n ≠ [] ∧ n ≠ txt "\\x2e" ∧ n ≠ txt "\\x2e\\x2e" then some n else none
 /-- the names in a directory, for `*`: the short ones, as `ls` shows them -/
 def namesIn (t : Text) : List Text := (t.splitOn 10).filterMap nameOf
-def names (D : Disk) (dir : Text) : List Text := namesIn ((D (if dir = [] then [47] else dir)).getD [])
+def names (D : Disk) (dir : Text) : Option (List Text × Nat) := match D (if dir = [] then [47] else dir) with
+  | none => some ([], Shell.look)
+  | some t => if t.length ≤ Operands.limit then some (namesIn t, Shell.reading t) else none
 /-- `ls` and `find`: the text that the disk has at the directory with `/`, or with `//`; without a word, at the first one -/
 def lists (D : Disk) (more : Text) (args : List Text) : Gave :=
   let got := (if args = [] then [[]] else args).map fun a => (a, file D ((if a.getLast? = some 47 then a else a ++ [47]) ++ more))
   let there := got.filterMap fun (_, r) => match r with | .ok t => some t | .error _ => none
   let missing := got.filterMap fun (a, r) => match r with | .ok _ => none | .error why => some (a ++ why ++ [10])
-  ⟨if missing = [] then 0 else 2, there.flatten, missing.flatten, (there.map Shell.reading).sum⟩
+  ⟨if missing = [] then 0 else 2, there.flatten, missing.flatten, (there.map Shell.reading).sum + missing.length * Shell.look⟩
 /-- the tools that read what comes through `|` or `<`, but take no file -/
 def onlyInput : List Text := [txt "dd", txt "tr", txt "tsort"]
 def all (help : Text) : List (Text × Tool) := Operands.more ++ (table help).filterMap fun (n, _, t) => t.map (n, ·)
@@ -37,20 +36,20 @@ def all (help : Text) : List (Text × Tool) := Operands.more ++ (table help).fil
 def tool (D : Disk) (help : Text) (ws : List Text) (inp : Option Text) : Gave :=
   let n := ws.headD []
   let args := ws.tail
-  if n = txt "ls" then lists D [] args else if n = txt "find" then lists D [47] args else
-  if n = txt "du" then      -- of the directories that are named, or of a list that comes in; else of all
-    let g := lists D [47] args
-    if args = [] ∧ inp.isSome then Operands.ofPair (Du.spec [] [] (inp.getD [])) 0
-    else if g.status ≠ 0 then { g with output := [] } else ⟨0, (Du.spec [] [] g.output).2, [], g.work⟩ else
-  match (all help).lookup n with
-  | none => Operands.no "no such tool; help lists them"      -- `Shell.read` has refused it already
-  | some t =>
-    if n = txt "printf" ∧ printfRoom < Shell.size args then Operands.no "printf: more than 1000 bytes of words" else
-    if n = txt "sort" ∧ 100000 < (inp.getD []).count 10 then Operands.no "sort: more than 100000 lines" else
-    let g := match Operands.takes.lookup n with
-      | some k => Operands.gave t k (file D) args inp
-      | none => if n ∈ onlyInput then (match inp with | some i => Operands.ofPair (t args [] i) 0 | none => Operands.no "an input is wanted: < FILE, or |") else Operands.ofPair (t args [] []) 0
-    if g.output.length ≤ limit then g else ⟨2, [], n ++ sayBig ++ [10], g.work⟩
+  let g : Gave :=
+    if n = txt "ls" then lists D [] args else if n = txt "find" then lists D [47] args else
+    if n = txt "du" then      -- of the directories that are named, or of a list that comes in; else of all
+      if args = [] ∧ inp.isSome then Operands.ofPair (Du.spec [] [] (inp.getD [])) 0 else
+      let g := lists D [47] args
+      if g.status ≠ 0 then { g with output := [] } else if Operands.limit < g.output.length then g else ⟨0, (Du.spec [] [] g.output).2, [], g.work⟩
+    else match (all help).lookup n with
+    | none => Operands.no "no such tool; help lists them"      -- `Shell.read` has refused it already
+    | some t =>
+      if n = txt "printf" ∧ args.length ≤ Operands.mostWords ∧ printfRoom < Shell.size args then Operands.no "printf: more than 1000 bytes of words" else
+      match Operands.takes.lookup n with
+      | some k => Operands.gave n t k (file D) args inp
+      | none => if n ∈ onlyInput then (match inp with | some i => Operands.gets args (t args [] i) | none => Operands.no "an input is wanted: < FILE, or |") else Operands.gets args (t args [] [])
+  if g.output.length ≤ Operands.limit then g else Operands.big n g.work
 /-- FAT does not tell small letters from capitals, and a path is found with both; so `*.txt` finds `A.TXT` -/
 def capital (b : UInt8) : UInt8 := if Shell.lower b then b - 32 else b
 def world (D : Disk) (help : Text) : World := ⟨tool D help, file D, names D, capital⟩
@@ -65,7 +64,7 @@ inductive Line where
   | open' (t : Text)
 /-- a word so that it could be typed: in quotes, if a letter of it would mean something -/
 def quoted (w : Text) : Text := if w ≠ [] ∧ w.all (fun b => Shell.letter b ∨ b ∈ txt "-./:,+=%@^") then w else let q : Text := if 39 ∈ w then [34] else [39]; q ++ w ++ q
-def ranText (r : Ran) : Text := (txt " | ").intercalate ((r.words.zip r.files).map fun (ws, f) => [32].intercalate (ws.map quoted) ++ (f.map fun f => txt " < " ++ quoted f).getD []) ++ if r.status = 0 then [] else txt "   status " ++ digits r.status.toNat
+def ranText (r : Ran) : Text := (txt " | ").intercalate (r.tools.map fun (ws, f) => [32].intercalate (ws.map quoted) ++ (f.map fun f => txt " < " ++ quoted f).getD []) ++ if r.status = 0 then [] else txt "   status " ++ digits r.status.toNat
 def messages (t : Text) : List Line := ((t.splitOn 10).filter (· ≠ [])).map (.old ∘ .message)
 def Line.rows (s : Screen) : Line → List Row
   | .old l => l.rows s

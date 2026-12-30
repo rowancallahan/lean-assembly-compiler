@@ -140,7 +140,7 @@ def go : Nat → Bytes → UInt64 → UInt64 → List UInt8 → List UInt8 × UI
         let (o, g) := go n t 4 f (put (take (len' t) t c e 0 (put (take (len' t) t (a + 1) (b - 1) 0 (put o 30)) 4)) 31);
         if 4294967296 ≤ g then (o, g) else
         let h := want t g 0x656e6f64 146028888064;
-        if 4294967296 ≤ h then (o, h) else (put o 27, h)
+        if 4294967296 ≤ h then (o, h) else (put o 20, h)
       else
       if closes t p == 1 then (o, 68719476736) else
       if foreign t p == 1 then (o, 73014444032) else

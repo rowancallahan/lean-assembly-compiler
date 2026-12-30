@@ -17,9 +17,9 @@ def world (fs : List (Text × Text)) : World where
   tool ws i := let n := (ws.head?.bind fun w => w.getLast?).getD 48; ⟨n - 48, [n, 91] ++ ws.tail.flatMap measured ++ [93] ++ measured (i.getD []) ++ [10], [], 0⟩
   file p := (·.elim (.error (txt ": there is no such file")) .ok) <| (walk fs (cutPath p).1).bind fun d => if (cutPath p).2 = [] then none else fs.lookup ((if d = [] then [47] else d) ++ (cutPath p).2)
   names d := match walk fs d with
-    | none => []
+    | none => some ([], look)
     | some d => let d := if d = [] then [47] else d
-      fs.filterMap fun (n, _) => let n := if n.getLast? = some 47 then n.dropLast else n
+      some <| (·, look) <| fs.filterMap fun (n, _) => let n := if n.getLast? = some 47 then n.dropLast else n
         if d.isPrefixOf n ∧ n.length > d.length ∧ ¬ (n.drop d.length).contains 47 then some (n.drop d.length) else none
   same := id
 def out (t : Text) : String := String.join (t.map fun b => let h (n : Nat) := (Nat.toDigits 16 n).asString; if b < 16 then "0" ++ h b.toNat else h b.toNat)

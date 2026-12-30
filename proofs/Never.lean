@@ -263,57 +263,88 @@ theorem list_in (n : Nat) :
 /-- the name `n` is one of ours, and stands in the typed text `l` -/
 def Typed (tools : List Text) (l : Text) (n : Text) : Prop := n ∈ tools ∧ n <:+: noQuotes l
 /-- all that ran since `s`: each tool's name is typed -/
-def Only (P : Text → Prop) (s s' : State) : Prop := ∃ ran, s'.ran = s.ran ++ ran ∧ ∀ r ∈ ran, ∀ ws ∈ r.words, ∃ n, ws.head? = some n ∧ P n
+def Only (P : Text → Prop) (s s' : State) : Prop := ∃ ran, s'.ran = s.ran ++ ran ∧ ∀ r ∈ ran, ∀ c ∈ r.tools, ∃ n, c.1.head? = some n ∧ P n
 theorem Only.same {P s s'} (h : s'.ran = s.ran) : Only P s s' := ⟨[], by simp [h], by simp⟩
 theorem Only.trans {P s s1 s2} (h : Only P s s1) (h' : Only P s1 s2) : Only P s s2 := by
   obtain ⟨a, e, ha⟩ := h; obtain ⟨b, e', hb⟩ := h'
   exact ⟨a ++ b, by rw [e', e, List.append_assoc], fun r hr => (List.mem_append.1 hr).elim (ha r) (hb r)⟩
 /-- a word whose letters are fixed: it is `n` in every state -/
 def Fixed (w : Word) (n : Text) : Prop := noStar w = true ∧ ∀ s, flat s w = n
-theorem words_first {W : World} {s : State} {w : Word} {l : List Word} {n : Text} {r : List Text × Nat} (f : Fixed w n) (h : words W s (w :: l) = .ok r) : r.1.head? = some n := by
-  have e : ((w :: l).flatMap (expand W s)).head? = some n := by rw [List.flatMap_cons, expand, if_pos (by rw [found, if_pos f.1]), f.2]; rfl
-  unfold words at h; dsimp only at h; split at h; · cases h
-  split at h; · cases h
-  cases h; exact e
-theorem pipe_only (W : World) (P : Text → Prop) (s : State) (l : List Simple) : ∀ inp r, (∀ c ∈ l, ∃ w ws n, c.words = w :: ws ∧ Fixed w n ∧ P n) → pipe W s inp l = .ok r → ∀ ws ∈ r.1.words, ∃ n, ws.head? = some n ∧ P n := by
+/-- the state in which something leaves the session, whether it stopped or not; `f` finds it in the result -/
+def left (f : A → State) : Except (Text × State) A → State | .ok a => f a | .error (_, s) => s
+theorem left_bind {P : State → Prop} {f : A → State} {g : B → State} {r : Except (Text × State) A} {k : A → Except (Text × State) B} (h : P (left f r)) (H : ∀ a, r = .ok a → P (left g (k a))) : P (left g (r >>= k)) := by
+  cases r with
+  | ok a => exact H a rfl
+  | error e => exact h
+theorem pay_ran (s : State) (n : Nat) : (left id (pay s n)).ran = s.ran := by unfold pay; split <;> rfl
+theorem pay_ok {s s' : State} {n} (h : pay s n = .ok s') : s'.ran = s.ran := by have := pay_ran s n; rw [h] at this; exact this
+theorem expand_ran (W : World) (s : State) (n : Nat) (w : Word) : (left Prod.snd (expand W s n w)).ran = s.ran := by
+  unfold expand; dsimp only
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  refine left_bind (f := id) (P := fun x => x.ran = s.ran) (pay_ran s _) fun s1 h1 => ?_
+  have := pay_ok h1
+  split; · exact this
+  split; · exact this
+  split <;> exact this
+theorem words_ran (W : World) (l : List Word) : ∀ (s : State) (n : Nat), (left Prod.snd (words W s n l)).ran = s.ran := by
   induction l with
-  | nil => intro inp r _ h ws q; cases h; cases q
+  | nil => intro s n; rfl
+  | cons w l ih =>
+    intro s n; rw [words]
+    refine left_bind (f := Prod.snd) (P := fun x => x.ran = s.ran) (expand_ran W s n w) fun a h1 => ?_
+    have e := expand_ran W s n w; rw [h1] at e
+    exact left_bind (f := Prod.snd) (P := fun x => x.ran = s.ran) ((ih a.2 _).trans e) fun b h2 => by have e2 := ih a.2 (n + size a.1); rw [h2] at e2; exact e2.trans e
+theorem allWords_ran (W : World) (l : List Simple) : ∀ (s : State) (n : Nat), (left Prod.snd (allWords W s n l)).ran = s.ran := by
+  induction l with
+  | nil => intro s n; rfl
   | cons c l ih =>
-    intro inp r h hx
+    intro s n; rw [allWords]; split; · rfl
+    refine left_bind (f := Prod.snd) (P := fun x => x.ran = s.ran) (words_ran W c.words s _) fun a h1 => ?_
+    have e := words_ran W c.words s (n + 1); rw [h1] at e
+    dsimp only; split; · exact e
+    refine left_bind (f := Prod.snd) (P := fun x => x.ran = s.ran) ((ih a.2 _).trans e) fun b h2 => ?_
+    have e2 := ih a.2 (n + 1 + size a.1 + (Option.map (fun x => x.length + 2) (Option.map (flat a.2) c.file)).getD 0); rw [h2] at e2; exact e2.trans e
+theorem bind_eq {r : Except E A} {k : A → Except E B} {b} (h : (r >>= k) = .ok b) : ∃ a, r = .ok a ∧ k a = .ok b := by cases r with | ok a => exact ⟨a, rfl, h⟩ | error e => cases h
+theorem words_first {W : World} {s : State} {w : Word} {l : List Word} {n k} {r : List Text × State} (f : Fixed w n) (h : words W s k (w :: l) = .ok r) : r.1.head? = some n := by
+  rw [words] at h; obtain ⟨a, h1, h⟩ := bind_eq h; obtain ⟨b, h2, h⟩ := bind_eq h; cases h
+  unfold expand at h1; dsimp only at h1; split at h1; · cases h1
+  rw [if_pos f.1] at h1; cases h1; rw [f.2]; rfl
+theorem all_only (W : World) (P : Text → Prop) (l : List Simple) : ∀ (s : State) k r, (∀ c ∈ l, ∃ w ws n, c.words = w :: ws ∧ Fixed w n ∧ P n) → allWords W s k l = .ok r → ∀ c ∈ r.1, ∃ n, c.1.head? = some n ∧ P n := by
+  induction l with
+  | nil => intro s k r _ h c q; cases h; cases q
+  | cons c l ih =>
+    intro s k r h hx c' q
     obtain ⟨w, wr, n, hw, f, pn⟩ := h c (by simp)
-    rw [pipe, hw] at hx
-    cases e : words W s (w :: wr) with
-    | error why => rw [e] at hx; cases hx
-    | ok r1 =>
-      have one := words_first f e; rw [e] at hx
-      obtain ⟨ws1, k⟩ := r1; simp only [bind, Except.bind] at hx
-      split at hx
-      · cases hx; intro ws q; rw [List.mem_singleton.1 q]; exact ⟨n, one, pn⟩
-      · split at hx; · cases hx
-        rename_i r2 e2; cases hx; intro ws q
-        rcases List.mem_cons.1 q with q | q
-        · rw [q]; exact ⟨n, one, pn⟩
-        · exact ih _ _ (fun c hc => h c (by simp [hc])) e2 ws q
-/-- the state in which a command leaves the session, whether it stopped or not -/
-def left : End → State | .ok s => s | .error (_, s) => s
-theorem only_bind {P : Text → Prop} {s : State} {r : End} {f : State → End} (h : Only P s (left r)) (g : ∀ s1, Only P s1 (left (f s1))) : Only P s (left (r >>= f)) := by
+    rw [allWords, hw] at hx; split at hx; · cases hx
+    obtain ⟨a, h1, hx⟩ := bind_eq hx; dsimp only at hx; split at hx; · cases hx
+    obtain ⟨b, h2, hx⟩ := bind_eq hx; cases hx
+    rcases List.mem_cons.1 q with q | q
+    · rw [q]; exact ⟨n, words_first f h1, pn⟩
+    · exact ih _ _ _ (fun c hc => h c (by simp [hc])) h2 c' q
+theorem only_bind {P : Text → Prop} {s : State} {r : End} {f : State → End} (h : Only P s (left id r)) (g : ∀ s1, Only P s1 (left id (f s1))) : Only P s (left id (r >>= f)) := by
   cases r with
   | ok s1 => exact h.trans (g s1)
   | error e => exact h
-theorem pay_only (P : Text → Prop) (s : State) (n : Nat) : Only P s (left (pay s n)) := by unfold pay; split <;> exact .same rfl
-theorem set_only (P : Text → Prop) (s : State) (x w : Text) : Only P s (left (set s x w)) := by unfold set; dsimp only; split <;> exact .same rfl
-theorem run_only (W : World) (P : Text → Prop) (c : Cmd) : Parse.FineC c → (∀ w ∈ c.tools, ∃ n, Fixed w n ∧ P n) → ∀ s, Only P s (left (run W c s)) := by
+theorem set_only (P : Text → Prop) (s : State) (x w : Text) (m : Nat) : Only P s (left id (set s x w m)) := by
+  unfold set; dsimp only; split; · exact .same rfl
+  exact only_bind (.same (pay_ran s _)) fun s1 => .same rfl
+theorem run_only (W : World) (P : Text → Prop) (c : Cmd) : Parse.FineC c → (∀ w ∈ c.tools, ∃ n, Fixed w n ∧ P n) → ∀ s, Only P s (left id (run W c s)) := by
   induction c with
   | pipe l =>
     intro fc h s
     rw [run]; split; · exact .same rfl
-    split; · exact .same rfl
-    rename_i r k e
-    have K := pipe_only W P s l none _ (fun c hc => by
+    refine left_bind (f := Prod.snd) (P := Only P s) (.same (allWords_ran W l s 0)) fun a h1 => ?_
+    have K := all_only W P l s 0 a (fun c hc => by
       obtain ⟨w, ws, e⟩ := List.exists_cons_of_ne_nil (fc c hc).2.1
-      obtain ⟨n, hn⟩ := h w (List.mem_filterMap.2 ⟨c, hc, by rw [e]; rfl⟩); exact ⟨w, ws, n, e, hn⟩) e
-    exact (Only.trans (s1 := { s with status := r.status, ran := s.ran ++ [r], tools := s.tools + l.length }) ⟨[r], rfl, fun x hx => by rw [List.mem_singleton.1 hx]; exact K⟩ (pay_only P _ k))
-  | set x w => intro _ _ s; rw [run]; exact only_bind (pay_only P s _) fun s1 => (Only.same (s' := { s1 with status := 0 }) rfl).trans (set_only P _ x _)
+      obtain ⟨n, hn⟩ := h w (List.mem_filterMap.2 ⟨c, hc, by rw [e]; rfl⟩); exact ⟨w, ws, n, e, hn⟩) h1
+    have e : a.2.ran = s.ran := by have := allWords_ran W l s 0; rw [h1] at this; exact this
+    refine left_bind (f := id) (P := Only P s) (.same ((pay_ran a.2 _).trans e)) fun s1 h2 => ?_
+    have e1 := (pay_ok h2).trans e
+    refine left_bind (f := id) (P := Only P s) (.same ((pay_ran s1 _).trans e1)) fun s2 h3 => ?_
+    exact ⟨[_], by show s2.ran ++ _ = _; rw [(pay_ok h3).trans e1], fun x hx => by rw [List.mem_singleton.1 hx]; exact K⟩
+  | set x w => intro _ _ s; rw [run]; exact only_bind (set_only P s x _ _) fun s1 => .same rfl
   | then' a b ha hb => intro f h s; rw [run]; exact only_bind (ha f.1 (fun w hw => h w (by simp [Cmd.tools, hw])) s) (hb f.2 (fun w hw => h w (by simp [Cmd.tools, hw])))
   | and a b ha hb =>
     intro f h s; have B := hb f.2 (fun w hw => h w (by simp [Cmd.tools, hw]))
@@ -326,14 +357,18 @@ theorem run_only (W : World) (P : Text → Prop) (c : Cmd) : Parse.FineC c → (
     rw [run]; refine only_bind (hc f.1 (fun w hw => h w (by simp [Cmd.tools, hw])) s) fun s1 => ?_; split; exact A s1; exact B s1
   | each x l a ha =>
     intro f h s; have A := ha f.2.2 h
-    rw [run]; split; · exact .same rfl
-    rename_i ws k e; clear e
-    refine only_bind (pay_only P s _) fun s1 => ?_
-    split; · exact .same rfl
-    rename_i q; clear q
-    induction ws generalizing s1 with
+    rw [run]
+    refine left_bind (f := Prod.snd) (P := Only P s) (.same (words_ran W l s 0)) fun r h1 => ?_
+    have e : r.2.ran = s.ran := by have := words_ran W l s 0; rw [h1] at this; exact this
+    refine left_bind (f := id) (P := Only P s) (.same ((pay_ran r.2 _).trans e)) fun s1 h2 => ?_
+    have e1 := (pay_ok h2).trans e
+    split; · exact .same e1
+    dsimp only; split; · exact .same e1
+    refine (Only.same (s' := { s1 with held := s1.held + size r.1 + 9 }) e1).trans (only_bind ?_ fun s2 => .same rfl)
+    generalize ({ s1 with held := s1.held + size r.1 + 9 } : State) = s2; clear e1 h2
+    generalize r.1 = ws; induction ws generalizing s2 with
     | nil => exact .same rfl
-    | cons w ws ih => rw [List.foldlM_cons]; exact only_bind (only_bind (set_only P s1 x w) A) ih
+    | cons w ws ih => rw [List.foldlM_cons]; exact only_bind (only_bind (set_only P s2 x w _) A) ih
   | nothing => intro _ _ s; exact .same rfl
   | blank => intro _ _ s; exact .same rfl
 /-- a word that is the name of a tool -/
@@ -374,9 +409,9 @@ theorem file_never_runs (W : World) (tools : List Text) (s s' : State) (l : Text
   | no why => rw [hr] at h; cases h; exact .same rfl
   | ok c =>
     rw [hr] at h; dsimp only at h
-    suffices A : Only (Typed tools l) s (left (run W c { s with tools := 0, work := 0, stopped := none })) by
+    suffices A : Only (Typed tools l) s (left id (run W c { s with tools := 0, work := 0, held := 0, long := l.length, stopped := none })) by
       split at h <;> rename_i e <;> rw [e] at A <;> cases h <;> exact A
-    refine (Only.same (s' := { s with tools := 0, work := 0, stopped := none }) rfl).trans ?_
+    refine (Only.same (s' := { s with tools := 0, work := 0, held := 0, long := l.length, stopped := none }) rfl).trans ?_
     rw [read] at hr; unfold deep at hr; revert hr; generalize (4000 : Nat) = fuel; intro hr
     obtain ⟨ts, h1, hr⟩ := ok_bind hr
     split at hr

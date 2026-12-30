@@ -138,3 +138,14 @@ What stays: text constants (`help`, `cmp`, `du`, the messages of `step`), the co
 | the capacity of lists by itself | any of the nineteen | the table for `Keep.lean` follows from the heads of the functions: `code/room.py` writes it, without a person, for all but the ones with buffers. So nano could prove by itself: "if the output is short enough, no list on the way was too long" |
 | nothing is thrown away before the end | `go` in `tools/printf.lean`: a wrong number after some rounds gives `put [] 1` | what was written so far is gone, so its length is not bounded by the output: `printf 'xxx..%d' 1 2 3 .. z` grows with the square of the input and answers with one byte. For the capacity of lists the words need a bound, which the screen has (a line of 200 bytes) but nano's theorem does not know. So `printf` waits for the shell, and so does `tr`: a set like `[:alpha:][:alpha:]..` makes 256 numbers of 9 bytes |
 | a theorem that says which output | `tsort` | several orders are right, and the theorem says that the output is one of them. The specification of the screen is a function, so `tsort` waits too |
+
+## `shell` and `call` for the new nano (c472249e: lists that grow, structures, texts)
+About 1000 lines, compiled on 2026-12-30. Lists that can be read again, structures and texts made them about half as long as they would have been. No wrong code was met: 259,150 pictures as the specification. Each refusal here came without a line and without a reason; a script had to try one definition after the other.
+| wish | smallest example | what happened |
+|---|---|---|
+| **a refusal says where** | any of the rows below | the output is empty, and that is all |
+| names that cannot be used | `def set (a : UInt64) : UInt64 := a + 1`; the same with `given` | refused; as `store` accepted. Either let them pass, or have a list of these names |
+| the fields behind `with` in any order | `{ s with b := 1, a := 2 }` when the structure has `a` first | refused; `{ s with a := 2, b := 1 }` accepted |
+| a list behind a structure | `def f (s : S) (w : Bytes) : UInt64 := s.a + len w`, S with a number and a list | refused; `(w : Bytes) (s : S)` accepted |
+| larger structures | a structure of 24 numbers and `def f (s : S) : S := { s with a0 := s.a1 }`; or 20 numbers and 3 lists | refused; 16 numbers and 3 lists accepted. `call` keeps 12 numbers and 3 lists, and what it knows of a tool is a plain list of numbers with names for the places |
+| a structure without its price | `call` | 387 KB of x86-64 for 500 lines: each call hands over all 15 fields |

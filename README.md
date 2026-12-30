@@ -42,6 +42,8 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/memory.py OUT LEAN 3 1 ../nano  # the screen with 2G, 2700M, 6G, on two boards
     test/faults_base.sh OUT LEAN ../nano       # planted mistakes in base.lean and entry.S must be noticed
     test/glob.py OUT LEAN 6000           # behind prompt.py: nano/glob.lean, which finds the names for `*`, against its specification
+    nano/next/build.sh OUT2 NEXT TOOLS   # the shell, not in the image yet: with a nano at c472249e, and nano's branch with more tools at 14cec1c0
+    test/screens.py OUT2 LEAN 1000       # its programs under Linux against spec/Prompt.lean, a picture for each key; OUT2/operands is that of operands.py
     test/operands.py OUT LEAN 6000       # for the shell: tools with several files, against the real tools
     test/prompt.py OUT LEAN 8000         # behind it: whole scripts with the tools (spec/Prompt.lean) against bash with the real ones
     test/shell.py OUT LEAN 3000          # the draft of a shell (spec/SHELL.md, not on the screen yet) against the real bash, and nano/parse.lean against the draft; then test/faults_shell.sh OUT LEAN

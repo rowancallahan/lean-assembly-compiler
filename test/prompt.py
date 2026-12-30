@@ -33,7 +33,7 @@ if __name__ == "__main__":
     D = O + "/operands"; E = {**os.environ, "LEAN_PATH": D + ":" + L}; run = lambda *a, c=None: subprocess.run(a, cwd=c, env=E, check=True, stderr=subprocess.PIPE)
     lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip()))
     for m, s in {"Prompt": H + "/../spec", "Prompts": H}.items(): run("lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", "-o", f"{D}/{m}.olean", "-c", f"{D}/{m}.c", f"{m}.lean", c=s); run(lean + "/leanc", "-O1", "-c", "-o", f"{D}/{m}.o", f"{D}/{m}.c")
-    run(lean + "/leanc", "-o", D + "/prompt", *(f"{D}/{f}" for f in sorted(os.listdir(D)) if f[-2:] == ".o" and f != "Operand.o"))
+    run(lean + "/leanc", "-o", D + "/prompt", *(f"{D}/{f}" for f in sorted(os.listdir(D)) if f[-2:] == ".o" and f not in ("Operand.o", "Glob.o", "Globs.o")))
     h = lambda b: b.hex() or "-"; C = [(t, {"A.TXT": b"ab\n", "B.TXT": b""}) for t, _, _ in OWN] + [c for c in map(case, range(2 * N)) if max(map(len, c[0].split("\n"))) <= 200][:N]; N = len(C)      # a typed line has at most 200 letters
     r = subprocess.run([D + "/prompt"], input="".join(h(t.replace("\n", "\r").encode()) + ";" + " ".join(h(n.encode()) + " " + h(b) for n, b in fs.items()) + "\n" for t, fs in C), capture_output=True, text=True); assert r.returncode == 0, r.stderr[-500:]
     A = r.stdout.split("\n")[:-1]; assert len(A) == N; seen = collections.Counter(); bad = 0

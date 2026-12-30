@@ -39,7 +39,7 @@ def takes : List (Text × Takes) := [
   (txt "asa", { how := .each }),
   (txt "cat", { how := .behind }),
   (txt "cksum", { how := .named [32] false }),
-  (txt "cmp", { how := .two true, bad := 2 }),
+  (txt "cmp", { how := .two false, bad := 2 }),
   (txt "comm", { flags := txt "123", how := .two false }),
   (txt "cut", { flags := txt "s", values := txt "bcfd", how := .each }),
   (txt "diff", { flags := txt "aduq", values := txt "U", how := .two true, bad := 2 }),
@@ -91,21 +91,34 @@ def more : List (Text × Tool) := [
   (txt "sed", More.sed.spec),
   (txt "tr", More.tr.spec),
   (txt "tsort", fun args files inp => fromHead (More.tsort.m (More.tsort.block args files inp)))]
-def no (said : String) : Shell.Gave := ⟨2, [], txt said, 0⟩
+/-- the most that a tool gets or gives -/
+def limit : Nat := 900000
+def sayBig : Text := txt ": more than 900000 bytes"
+/-- the most words that a tool gets, files among them; one byte of its input says how many there are -/
+def mostWords : Nat := 250
+def no (said : String) : Shell.Gave := ⟨2, [], txt said ++ [10], 0⟩
+def big (n : Text) (work : Nat) : Shell.Gave := ⟨2, [], n ++ sayBig ++ [10], work⟩
 def ofPair (r : UInt8 × Text) (work : Nat) : Shell.Gave := ⟨r.1, r.2, [], work⟩
-/-- **A tool with the words behind its name.** `t` is nano's tool, `file` what is in the files, `inp` what comes through `|` or `<`. A message for each file that is not there; the screen gives a message a red bar, and no byte of a file or of a name can ask for that. -/
-def gave (t : Tool) (k : Takes) (file : Text → Except Text Text) (args : List Text) (inp : Option Text) : Shell.Gave :=
+def tooMany : Shell.Gave := no "more than 250 words for one tool"
+/-- one run of a tool, on words alone or on an input -/
+def gets (args : List Text) (r : UInt8 × Text) : Shell.Gave := if mostWords < args.length then tooMany else ofPair r 0
+/-- does the tool get all its words, also those that are files? -/
+def How.gets : How → Bool | .given _ | .two _ | .patch | .before => true | _ => false
+/-- **A tool with the words behind its name.** `n` is its name, `t` is nano's tool, `file` what is in the files, `inp` what comes through `|` or `<`. All that goes into one run of a tool together has at most `limit` bytes. A message for each file that is not there; the screen gives a message a red bar, and no byte of a file or of a name can ask for that. -/
+def gave (n : Text) (t : Tool) (k : Takes) (file : Text → Except Text Text) (args : List Text) (inp : Option Text) : Shell.Gave :=
   match options k.flags k.values [] args with
-  | none => ofPair (t args [] []) 0      -- the tool says no to its options
+  | none => gets args (t args [] [])      -- the tool says no to its options
   | some (l, ops) =>
     let names := match k.how with | .given _ => if (valueOf 101 l).isSome then ops else ops.drop 1 | .before => if ops.length < 2 then [] else ops.take (ops.length - 1) | _ => ops
     let there := names.filterMap fun n => match file n with | .ok i => some (n, i) | .error _ => none
     let missing := names.filterMap fun n => match file n with | .ok _ => none | .error why => some (n ++ why ++ [10])
     let said := missing.flatten
-    let work := (there.map fun (_, i) => Shell.reading i + i.length).sum
+    let work := (there.map fun (_, i) => Shell.reading i + i.length).sum + missing.length * Shell.look
     let wanted := no "an input is wanted: a file, or |"
     let opts := if k.flags = [] ∧ k.values = [] then [] else args.take (args.length - ops.length)      -- with no options a `--` is all that could be there
     let several : Bool := names.length > 1
+    let all := (there.map (·.2.length)).sum
+    if mostWords < (if k.how.gets then args else opts).length then tooMany else
     if [45] ∈ names then no "- for the input is not known here" else
     match k.how with
     | .given _ =>
@@ -113,16 +126,17 @@ def gave (t : Tool) (k : Takes) (file : Text → Except Text Text) (args : List 
       else
         -- a name whose file is not there goes; and that there were several, `grep` still has to know
         let args := (if k.how = .given true ∧ several then [txt "-H"] else []) ++ args.take (args.length - names.length) ++ there.map (·.1)
+        if limit < all then big n work else
         let r := if there = [] then t args [[]] [] else t args (there.map (·.2)) []
         if missing = [] then ofPair r work else
         if r.1 > 1 ∨ (r.1 = 0 ∧ k.how = .given true ∧ (valueOf 113 l).isSome) then ⟨r.1, r.2, said, work⟩ else      -- `grep -q` with a line that fits
         ⟨k.bad, if there = [] then [] else r.2, said, work⟩
     | .two names' =>
       if names.length ≠ 2 then no "two files are wanted" else
-      if missing ≠ [] then ⟨k.bad, [], said, work⟩ else ofPair (t (if names' then args else opts) (there.map (·.2)) []) work
+      if missing ≠ [] then ⟨k.bad, [], said, work⟩ else if limit < all then big n work else ofPair (t (if names' then args else opts) (there.map (·.2)) []) work
     | .patch =>
       if names.length ≠ 1 then no "one file is wanted, and the patch as the input" else
-      if missing ≠ [] then ⟨k.bad, [], said, work⟩ else match inp with | none => wanted | some i => ofPair (t args (there.map (·.2)) i) work
+      if missing ≠ [] then ⟨k.bad, [], said, work⟩ else match inp with | none => { wanted with work := work } | some i => if limit < all + i.length then big n work else ofPair (t args (there.map (·.2)) i) work
     | .before =>
       if several then no "only one file" else
       if names = [] then match inp with | some i => ofPair (t args [] i) 0 | none => wanted
@@ -136,12 +150,14 @@ def gave (t : Tool) (k : Takes) (file : Text → Except Text Text) (args : List 
       else if k.how = .one ∧ several then no "only one file"
       else if k.all ∧ missing ≠ [] then ⟨k.bad, [], said, work⟩ else
       let outs := there.map fun (n, i) => (n, (run i).2)
-      let out := match k.how with
-        | .lines => (run (there.flatMap (whole ·.2))).2
-        | .each => outs.flatMap (·.2)
-        | .titled => title several outs true
-        | .named gap _ => outs.flatMap fun (n, o) => o.dropLast ++ gap ++ n ++ [10]
-        | .counted => counts opts several there
-        | _ => if there = [] then [] else (run (there.flatMap (·.2))).2
-      ⟨if missing = [] then 0 else k.bad, out, said, work⟩
+      let status : UInt8 := if missing = [] then 0 else k.bad
+      let one (i : Text) : Shell.Gave := if limit < i.length then big n work else ⟨status, if there = [] then [] else (run i).2, said, work⟩
+      let more (o : Text) : Shell.Gave := ⟨status, o, said, work⟩
+      match k.how with
+        | .lines => one (there.flatMap (whole ·.2))
+        | .each => more (outs.flatMap (·.2))
+        | .titled => more (title several outs true)
+        | .named gap _ => more (outs.flatMap fun (n, o) => o.dropLast ++ gap ++ n ++ [10])
+        | .counted => more (counts opts several there)
+        | _ => one (there.flatMap (·.2))
 end Operands

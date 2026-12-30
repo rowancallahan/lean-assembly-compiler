@@ -13,7 +13,7 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
   let n :: args := a | throw (.userError "a tool is wanted")
   let some t := (Operands.more ++ tools).lookup n | throw (.userError "no such tool")
   let some k := Operands.takes.lookup n | throw (.userError "not in the table")
-  let g := Operands.gave t k (fun p => ((pairs f).lookup p).elim (.error (txt ": there is no such file")) .ok) args i.head?
+  let g := Operands.gave n t k (fun p => ((pairs f).lookup p).elim (.error (txt ": there is no such file")) .ok) args i.head?
   IO.println s!"{g.status} {hexed g.output}; {hexed g.said}"
   loop h
 def main : IO Unit := do loop (← IO.getStdin)
