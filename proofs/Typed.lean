@@ -24,7 +24,7 @@ theorem part_typed (R : Runs E L K D d s) (h : Part s t) (e q : Nat) (hq : e ≠
     refine records_disk e q (fun _ => ?_) _ _ _ rfl (fun r hr => hl r (List.mem_of_mem_take hr)) h3
     rw [(cell R.1 9 (by decide)).trans R.1.inv.ours]
     obtain ⟨_, _, r⟩ := seen R (by unfold running; omega)
-    exact hq.imp id fun n m => n (Sandbox.may_part _ _ _ (r (by omega)).2.2.2 m)
+    exact hq.imp id fun n m => n (Sandbox.may_part _ _ _ (r (by omega) (by omega)).2.2.2 m)
   · exact part_quiet R.1 (by omega) h e q
 end
 /-- an order to write comes only in a round in which a process has asked -/
@@ -39,7 +39,7 @@ theorem order_typed {e q : Nat} (R : Runs E L K D d s) (h : Order s e q) : (e = 
   have f := order_asks R.1 h; refine ⟨(order_may R.1 h).1, ?_⟩
   obtain ⟨n, h1, h2, h3, h4⟩ := h; obtain ⟨_, _, a, b, _⟩ := only_with_a_right s.next n h1 h2
   obtain ⟨_, _, r⟩ := seen R (by unfold running; omega)
-  rw [← h4, a]; exact Sandbox.may_part _ _ _ (r (by omega)).2.2.2 b
+  rw [← h4, a]; exact Sandbox.may_part _ _ _ (r (by omega) (by omega)).2.2.2 b
 /-- rounds from `s` on, up to a prompt and not beyond it -/
 inductive Through (s : State) : State → Prop where
   | none : Through s s

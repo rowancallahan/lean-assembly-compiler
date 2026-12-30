@@ -21,6 +21,7 @@ L = [("may: one block too many", E, "b - l8 x p < l8 x (p + 8)", "b - l8 x p ≤
     ("typed: sectors not looked at", "tables", "if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then", "if g x 26 == g x 26 then"), ("limits: sectors not looked at", "tables", "if whole 9 x 672 (l8 x 536) l z == 1 then", "if l == l then"),
     ("whole: the first block not looked at", "tables", "(l8 x p - l) % z == 0 && ", ""), ("whole: the length not looked at", "tables", " && l8 x (p + 8) % z == 0 then", " then"), ("limits: 1 block in a sector, as the firmware says", "disk nvme", "if l4 x 1064 < 8 then 8", "if l4 x 1064 < 1 then 8"),
     ("limits: the first block of a sector, as the firmware says", "disk nvme", "if l4 x 1064 == 0 then 0 else l8 x 1056 % l4 x 1064", "l8 x 1056"),
+    ("leave: no flush at the end", "disk virtio", "nxt x 19 0 0 (rcd x 14 (g x 9) 0 0 o)", "nxt x 19 0 0 o"), ("settled: an error of the last flush is not shown", "disk ahci", "if g x 3 == 0 || g x 25 == 1 then o else say x 22 0 12 o", "o"),
     ("base.lean: how many blocks a sector has is not passed on", "tables", ".ld 0 11 0x2328, .st 3 40 0", ".num 0 0, .st 3 40 0"),
     ("ring.S: the firmware's gates under our tables", "2700M", "mov rax, [rip + cr3_theirs]", "mov rax, [rip + cr3_old]"), ("ring.S: the clock in ring 3", "clock", "0x40624", "0x40620")]
 T = """import subprocess, sys; sys.argv = ["test.py", {o!r}, {n!r}]; sys.path.insert(0, {h!r}); import test

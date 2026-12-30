@@ -283,7 +283,7 @@ theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   · intro e; exact (resume_a hE h14 w)
   refine ite_e (Q := F) ?_ ?_
   · intro e; obtain ⟨_, r⟩ := row (Or.inr (Or.inl (ph _ e))); split
-    · exact (bad_a w)
+    · exact (quit_a w)
     · exact (asks_a hE h14 h9 r w)
   refine ite_e (Q := F) ?_ ?_
   · intro e; have f := ph _ e; obtain ⟨n, r⟩ := row (Or.inr (Or.inr f)); refine (child_a hE h14 n r (after_nil ⟨G.inv, c14.symm, fun j hj => ?_⟩))
@@ -325,6 +325,8 @@ theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
     have n2 : (l8 s.next 792).toNat ≤ 8 := by rw [l8_look s.next 792 (by decide)]; exact t2.2
     refine (grant_a ⟨n1, n2⟩ ?_ (after_nil ⟨G.inv, fun j hj => (sh j (by omega)).symm⟩))
     unfold limit; rw [(table_look s.next 784 792 800 928 rfl rfl rfl (by decide) n1 n2).1]; exact t1.symm.trans G.inv.limit.1
+  refine ite_e (Q := F) ?_ ?_
+  · intro e; exact (settled_a w)
   · exact halt_a a
 theorem m_0 {x : List UInt8} (h : (g x 4).toNat = ((0 : UInt64)).toNat) : m x = nxt x 15 0 0 (cp x (iNF x) (cEL x + 40) 32 []) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((0 : UInt64) == 8) = true by decide), if_neg (show ¬ ((0 : UInt64) == 11) = true by decide), if_neg (show ¬ ((0 : UInt64) == 12) = true by decide), if_neg (show ¬ ((0 : UInt64) == 10) = true by decide), if_neg (show ¬ ((0 : UInt64) == 3) = true by decide), if_neg (show ¬ ((0 : UInt64) == 4) = true by decide), if_neg (show ¬ ((0 : UInt64) == 6) = true by decide), if_neg (show ¬ ((0 : UInt64) == 5) = true by decide), if_neg (show ¬ ((0 : UInt64) == 7) = true by decide), if_neg (show ¬ ((0 : UInt64) == 9) = true by decide), if_pos (show ((0 : UInt64) == 0) = true by decide)]
 theorem m_15 {x : List UInt8} (h : (g x 4).toNat = ((15 : UInt64)).toNat) : m x = tables x 0 [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((15 : UInt64) == 8) = true by decide), if_neg (show ¬ ((15 : UInt64) == 11) = true by decide), if_neg (show ¬ ((15 : UInt64) == 12) = true by decide), if_neg (show ¬ ((15 : UInt64) == 10) = true by decide), if_neg (show ¬ ((15 : UInt64) == 3) = true by decide), if_neg (show ¬ ((15 : UInt64) == 4) = true by decide), if_neg (show ¬ ((15 : UInt64) == 6) = true by decide), if_neg (show ¬ ((15 : UInt64) == 5) = true by decide), if_neg (show ¬ ((15 : UInt64) == 7) = true by decide), if_neg (show ¬ ((15 : UInt64) == 9) = true by decide), if_neg (show ¬ ((15 : UInt64) == 0) = true by decide), if_pos (show ((15 : UInt64) == 15) = true by decide)]

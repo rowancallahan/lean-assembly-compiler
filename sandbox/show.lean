@@ -45,6 +45,8 @@ def t15 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6e6f69 (lit
 def t16 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa7061727420 (lit 8 x 0x726568746f6e6120 (lit 8 x 0x3a646570706f7473 o))
 -- 'status '
 def t17 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0x20737574617473 o
+-- 'the disk did not say that all is written: a power cut may still damage it\n'
+def t22 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa74 (lit 8 x 0x69206567616d6164 (lit 8 x 0x206c6c6974732079 (lit 8 x 0x616d207475632072 (lit 8 x 0x65776f702061203a (lit 8 x 0x6e65747469727720 (lit 8 x 0x7369206c6c612074 (lit 8 x 0x6168742079617320 (lit 8 x 0x746f6e2064696420 (lit 8 x 0x6b73696420656874 o)))))))))
 -- 'refused: w: must be whole sectors of this disk; blocks in a sector: '
 def t21 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0x203a726f (lit 8 x 0x746365732061206e (lit 8 x 0x6920736b636f6c62 (lit 8 x 0x203b6b7369642073 (lit 8 x 0x69687420666f2073 (lit 8 x 0x726f746365732065 (lit 8 x 0x6c6f687720656220 (lit 8 x 0x7473756d203a7720 (lit 8 x 0x3a64657375666572 o))))))))
 -- 'old IDE: read only, and a read error may show as zeros\n'
@@ -68,6 +70,7 @@ def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 15 then t15 x o else
   if k == 16 then t16 x o else
   if k == 17 then t17 x o else
+  if k == 22 then t22 x o else
   if k == 21 then t21 x o else
   if k == 20 then t20 x o else o
 -- end of texts

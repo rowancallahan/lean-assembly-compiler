@@ -4,8 +4,8 @@ import Swept
 `K`: the rights of process 0. The tables of the processes that wait, and of the one that runs, stay within `K`, until the prompt comes back (`End`). The limits of the disk are wider than this; for what a program can learn we need the narrower ones. -/
 namespace Sys
 open Sandbox (Space Rights)
-/-- the phases in which a process is there -/
-def running (f : Nat) : Prop := f = 8 ∨ f = 10 ∨ f = 11 ∨ f = 12
+/-- the phases in which a process is there; 19: it has ended, and the disk is asked whether all is written -/
+def running (f : Nat) : Prop := f = 8 ∨ f = 10 ∨ f = 11 ∨ f = 12 ∨ f = 19
 /-- the tables of the processes 0 to `i` -/
 def under (K : Rights) (i : Nat) (m : Mem) : Prop := ∀ (j : Nat), j ≤ i → j < 4 → (Few m (ROW j)) ∧ ((table m (ROW j)).within K)
 def own (K : Rights) (i : UInt64) (m : Mem) : Prop := (n8 m (CEL + 112) = i.toNat) ∧ (under K i.toNat m)
@@ -33,7 +33,12 @@ theorem nxt_o {f a n i : UInt64} (hf : running f.toNat) (hi : i.toNat ≤ 3) (hn
   have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (fun m => (own K i m) ∧ (n8 m (CEL + 32) = f.toNat))) := cp_a (cp_a k1 (by num_) (st _ _ (by num_))) (by num_) (st _ _ (by num_))
   unfold nxt run; refine after_rcd k fun t u ⟨_, p, q⟩ g => Or.inr ?_; simp [Obey] at g; rw [g.2.1]; exact ⟨by rw [q]; exact hf, i, hi, p⟩
 theorem prompt_o (h : After o s (I E L D d P)) : After (prompt x o) s (End K) := after_mono (prompt_blank h) fun _ h => Or.inl h
-theorem bad_o {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (End K) := by unfold bad; exact prompt_o (say_a (any h))
+theorem settled_o (h : After o s (I E L D d P)) : After (settled x o) s (End K) := by
+  unfold settled; split
+  · exact prompt_o h
+  · exact prompt_o (say_a (any h))
+theorem leave_o {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (leave x o) s (End K) := by unfold leave; exact nxt_o (by unfold running; decide) hi (by decide) (r14_a h (by so_))
+theorem quit_o {k i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (quit x k o) s (End K) := by unfold quit say; exact leave_o hi (r8_a (ro_ (po_ (po_ h))))
 variable (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
 include hE
 theorem go_o {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (go x i o) s (End K) := by
@@ -61,8 +66,8 @@ theorem told_o (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (g 
 theorem over_o {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (g x 14)))) : After (over x r o) s (End K) := by
   unfold over; dsimp only; split
   · split
-    · exact prompt_o h
-    · exact prompt_o (say_a (any h))
+    · exact leave_o h14 h
+    · unfold say; exact leave_o h14 (r8_a (ro_ (po_ (po_ h))))
   · rename_i q; have q' : (g x 14).toNat ≠ 0 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 e)
     have hi : (g x 14 - 1).toNat = (g x 14).toNat - 1 := by num_
     exact go_o hE (by omega) (who_o (by omega) (weak (reg_o hE (by omega) (by decide) (reg_o hE (by omega) (by decide) h)) fun m p j hj h4 => p.2 j (by omega) h4))
@@ -105,7 +110,7 @@ theorem left_o (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
   split
   · unfold say; exact over_o hE h14 (r8_a (ro_ (po_ (po_ h))))
   split
-  · apply bad_o (P := own K (g x 14)); split
+  · apply quit_o h14; split
     · exact q
     · exact r10_a q
   split
@@ -115,7 +120,7 @@ theorem left_o (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
   · exact asks_o hE h14 hd hr q
 theorem resume_o (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (g x 14)))) : After (resume x o) s (End K) := by
   unfold resume; split
-  · exact bad_o h
+  · exact quit_o h14 h
   · exact go_o hE h14 h
 /-- a process starts another one: its table is within that of its starter -/
 theorem child_o (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L) (hk : (rights' x).within K)

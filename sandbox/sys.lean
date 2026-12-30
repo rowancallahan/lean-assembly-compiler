@@ -51,6 +51,10 @@ def raw (x : List UInt8) (a n c : UInt64) (o : List UInt8) : List UInt8 := rcd x
 def clean (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 16 0 0 0 (zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110 (zer x (cEL x + 224) 288 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o))))))
 def prompt (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 0 (say x 1 0 10 (clean x o))))
 def bad (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := prompt x (say x k 0 12 o)
+-- a command has ended: before the prompt all that was written must be on the disk, so that a power cut later can damage nothing of it. In the next round we see what the disk says, 0: it is done; then the prompt comes back. On a disk in the old IDE mode nothing was written
+def leave (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 19 0 0 (rcd x 14 (g x 9) 0 0 o)
+def quit (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := leave x (say x k 0 12 o)
+def settled (x : List UInt8) (o : List UInt8) : List UInt8 := prompt x (if g x 3 == 0 || g x 25 == 1 then o else say x 22 0 12 o)
 def key (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := g x 2;
   let n := g x 12;
@@ -182,7 +186,7 @@ def told (x : List UInt8) (o : List UInt8) : List UInt8 := go x (g x 14) (cp x (
 -- the process that runs has ended with status s: 0 to 255, or 256 if it was stopped
 def over (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
-  if i == 0 then prompt x (if s == 0 || s == 256 then o else say x 17 s 14 o) else go x (i - 1) (ce x 14 (i - 1) (reg x (i - 1) 2 s (reg x (i - 1) 0 0 o)))
+  if i == 0 then leave x (if s == 0 || s == 256 then o else say x 17 s 14 o) else go x (i - 1) (ce x 14 (i - 1) (reg x (i - 1) 2 s (reg x (i - 1) 0 0 o)))
 def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
   let k := rg x 0;
@@ -226,10 +230,10 @@ def left (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if v == 15 then go x (g x 14) o else      -- an interrupt that was none: some firmware lets the APIC report it here
   if v < 32 then over x 256 (say x (why x) 0 12 o) else
   let q := if s == 0 then ce x 15 t (ce x 16 t o) else o;
-  if s != 0 && 200 * g x 6 < t - s then bad x 8 (if v == 128 then q else rcd x 10 v 0 0 q) else
+  if s != 0 && 200 * g x 6 < t - s then quit x 8 (if v == 128 then q else rcd x 10 v 0 0 q) else
   if v != 128 then nxt x 11 0 0 (rcd x 12 0 0 0 (rcd x 10 v 0 0 q)) else
   if s != 0 && g x 6 < t - g x 16 then nxt x 12 (pRC x (g x 14) + 832) 464 (rcd x 12 0 0 0 (ce x 16 t q)) else asks x q
-def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 3 then bad x 9 o else go x (g x 14) o
+def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 3 then quit x 9 o else go x (g x 14) o
 /- ---- the start: page tables of the four processes, the gates, and our disk: the only one whose first block begins with `SANDBOX DISK` -/
 def tables (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   let r := g x 8;
@@ -263,7 +267,7 @@ def mark (x : List UInt8) (o : List UInt8) : List UInt8 :=
   else disk x (i + 1) o
 def m (x : List UInt8) : List UInt8 :=
   let f := g x 4;
-  if f == 8 then left x [] else if f == 11 then resume x [] else if f == 12 then (if g x 2 == 3 then bad x 9 [] else asks x []) else if f == 10 then child x [] else
+  if f == 8 then left x [] else if f == 11 then resume x [] else if f == 12 then (if g x 2 == 3 then quit x 9 [] else asks x []) else if f == 10 then child x [] else
   if f == 3 then key x [] else if f == 4 then line x [] else if f == 6 then rights 17 x 512 0 0 [] else if f == 5 then fat x [] else if f == 7 then more x [] else if f == 9 then program x [] else
   if f == 0 then nxt x 15 0 0 (cp x (iNF x) (cEL x + 40) 32 []) else if f == 15 then tables x 0 [] else if f == 1 then made x [] else if f == 2 then gates x [] else
-  if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else if f == 18 then limits x [] else if f == 17 then grant x [] else halt x []
+  if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else if f == 18 then limits x [] else if f == 17 then grant x [] else if f == 19 then settled x [] else halt x []

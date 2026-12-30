@@ -28,6 +28,12 @@ theorem raw_a {a n c w : UInt64} (hn : n.toNat ≤ 4096) (h : After o s (I E L D
 theorem any {Q : Mem → Prop} (h : After o s (I E L D d Q)) : After o s (I E L D d Any) := weak h fun _ _ => trivial
 theorem prompt_a (h : After o s (I E L D d P)) : After (prompt x o) s (Good E Z L D d) := by unfold prompt; plain_ (r5_a (ce_ (say_a (any (clean_a h)))) (by st_))
 theorem bad_a {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (Good E Z L D d) := by unfold bad; exact prompt_a (say_a (any h))
+theorem leave_a (h : After o s (I E L D d P)) : After (leave x o) s (Good E Z L D d) := by unfold leave; plain_ (r14_a (any h) (by st_))
+theorem quit_a {k : UInt64} (h : After o s (I E L D d P)) : After (quit x k o) s (Good E Z L D d) := by unfold quit; exact leave_a (say_a (any h))
+theorem settled_a (h : After o s (I E L D d P)) : After (settled x o) s (Good E Z L D d) := by
+  unfold settled; split
+  · exact prompt_a h
+  · exact prompt_a (say_a (any h))
 theorem key_a {w : UInt64} (h : After o s (I E L D d (who w))) : After (key x o) s (Good E Z L D d) := by
   unfold key; dsimp only; split
   · split
@@ -130,8 +136,8 @@ theorem told_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
 theorem over_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (over x r o) s (Good E Z L D d) := by
   unfold over; dsimp only; split
   · split
-    · exact prompt_a h
-    · exact prompt_a (say_a (any h))
+    · exact leave_a h
+    · exact leave_a (say_a (any h))
   · rename_i q; have q' : (g x 14).toNat ≠ 0 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 e)
     have hi : (g x 14 - 1).toNat ≤ 3 := by num_
     exact go_a hE hi (who_a hi (reg_a' hi (by decide) (reg_a' hi (by decide) (any h))))
@@ -205,7 +211,7 @@ theorem left_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
   split
   · unfold say; exact over_a hE h14 (r8_a (run_ (pk_ (pk_ h))))
   split
-  · apply bad_a (P := who (g x 14)); split
+  · apply quit_a (P := who (g x 14)); split
     · exact q
     · exact r10_a q
   split
@@ -217,7 +223,7 @@ theorem left_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
   · exact asks_a hE h14 hd hr q
 theorem resume_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (resume x o) s (Good E Z L D d) := by
   unfold resume; split
-  · exact bad_a h
+  · exact quit_a h
   · exact go_a hE h14 h
 /-! ## Where a table comes in -/
 theorem table_look (x : List UInt8) (p q r t : UInt64) (hq : q.toNat = p.toNat + 8) (hr : r.toNat = p.toNat + 16) (ht : t.toNat = p.toNat + 144) (hp : p.toNat ≤ 4096) (h1 : (l8 x p).toNat ≤ 8) (h2 : (l8 x q).toNat ≤ 8) :

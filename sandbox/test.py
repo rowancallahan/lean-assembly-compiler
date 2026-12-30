@@ -249,7 +249,7 @@ WAYS = {"ahci": ["-device", "ahci,id=a", "-device", "ide-hd,drive=l,bus=a.0"], "
 def disks(way):      # what a disk of this kind gets, as QEMU writes it down (blklogwrites): each flush at its place; and what a program is told if the disk reports an error
     bad = []
     for bug, want in {"": "00000d", "flush": "22220d" if way == "scsi" else "02020d", "read": "00002z", "write": "22222z" if way == "usb" else "20000d"}.items() if way != "ide" else [("", "22220d")]:      # usb: after an error the firmware's driver does not get to the disk again. scsi: the firmware asks for a flush with each block. ide, the old mode: nothing is written
-        img = f"{O}/{way}{bug}.img"; log = img + ".log"; disk.make(img, f"{O}/sandbox.efi", {"FLUSHES": open(f"{O}/s/p_flushes", "rb").read()}); open(log, "wb").truncate(1 << 28)
+        img = f"{O}/{way}{bug}.img"; log = img + ".log"; disk.make(img, f"{O}/sandbox.efi", {"FLUSHES": open(f"{O}/s/p_flushes", "rb").read(), "ONCE": open(f"{O}/s/p_script", "rb").read() + q(2, 84106, OUT[0] + 512, 9, 0, 0)}); open(log, "wb").truncate(1 << 28)
         d = ["-blockdev", f"driver=file,node-name=f,filename={img}", "-blockdev", f"driver=file,node-name=g,filename={log}"]
         if bug:
             with open(img + ".conf", "w") as f: f.write(f'[inject-error]\nevent = "none"\niotype = "{bug}"\nerrno = "5"\n' + ("" if bug == "flush" else f'sector = "{84000 if bug == "read" else 84104}"\n'))
@@ -258,7 +258,8 @@ def disks(way):      # what a disk of this kind gets, as QEMU writes it down (bl
         try:
             hello = m.until("\n$ "); got = m.do("r:2 w:2 flushes")
             if ("old IDE: read only, and a read error may show as zeros" in hello) != (way == "ide"): bad.append(hello[-300:])
-            if got != want + "\n": bad.append((bug, got))
+            if got != want + "\n" + (OPEN if bug == "flush" or bug and way == "usb" else ""): bad.append((bug, got))
+            if not bug: m.do("w:2 once")      # it writes and does not flush: the system does
             if not bug and (got := m.do("w:84104-84107 flushes")) != SECTOR + "8\n": bad.append(got)      # some firmware says 1: we take 8 at least
             if bug == "write" and way == "usb": m.may_stop = True; m.send("flushes"); m.until("flushes"); m.send("\r"); m.until("STOP: the disk does not answer")      # the next command: the system itself cannot read its disk any more
             if bug: continue
@@ -267,7 +268,7 @@ def disks(way):      # what a disk of this kind gets, as QEMU writes it down (bl
                 if way == "ide" and h == bytes(512): continue      # nothing was written, and no flush: QEMU has not even begun its list
                 assert h[:8] == bytes.fromhex("7268737766736a00"), h[:8]; size = int.from_bytes(h[24:28], "little"); at = size; seen = []
                 for _ in range(int.from_bytes(h[16:24], "little")): f.seek(at); a, n, k = (int.from_bytes(f.read(8), "little") for _ in range(3)); assert k & 12 == 0; at += size + n * size; seen += [a * size // 512] * (n > 0) + ["flush"] * (k & 1)
-            if seen != ([] if way == "ide" else [84104, "flush", 84105, "flush"]): bad.append(seen)
+            if seen != ([] if way == "ide" else [84104, "flush", 84105, "flush", 84106, "flush"]): bad.append(seen)
         except AssertionError as e: bad.append((bug, str(e)[-300:]))
         finally: m.stop(); os.remove(log)
     return f"{'BAD ' if bad else 'ok  '} disk {way}: " + ("writing and flush are refused, and nothing reaches it" if way == "ide" else "a flush reaches it, at its place; an error of the disk comes to the program, and the prompt works") + f" {bad or ''}"
@@ -307,6 +308,7 @@ def tables(part_):      # good and bad tables of limits; disks without the mark
             except AssertionError as e: bad.append(str(e)[-300:])
             finally: m.stop()
     return f"{'BAD ' if bad else 'ok  '} tables {part_}: {n} starts with good and bad limits and disks, and rights typed at the edges of the limits {bad or ''}"
+OPEN = "the disk did not say that all is written: a power cut may still damage it\n"
 SECTOR = "refused: w: must be whole sectors of this disk; blocks in a sector: "
 R3 = "a right is r: or w: and a partition 1 to 4 or two blocks like 100-199 on this disk, at most 8 of each\n"; N6 = "a name has up to 8 letters, and up to 3 behind a dot\n"; N4 = "no such file: a name in the first directory of partition 1\n"
 LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "../echo": N6, "r:1": N6, "r:5 echo a": R3, "r:0 echo a": R3, "x:1 echo a": R3, "r: echo a": R3, "r:1-": R3, "r:-5 echo a": R3, "r:9-8 echo a": R3, "r:0-92160 echo a": R3, "r:0-92159 echo a": "a\n", "w:92160-92160 echo a": R3, "r:18446744073709551616 echo a": R3,

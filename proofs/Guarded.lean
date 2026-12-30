@@ -153,11 +153,14 @@ theorem r16_m (a b c) (h : Made W x o) : Made W x (rcd x 16 a b c o) := by k_
 theorem clean_m (h : Made W x o) : Made W x (clean x o) := by unfold clean; refine r16_m _ _ _ ?_; made
 theorem prompt_m (h : Made W x o) : Made W x (prompt x o) := by unfold prompt; exact nxt_m _ _ _ (r5_m _ _ _ (ce_m _ _ (say_m _ _ _ (clean_m h))))
 theorem bad_m (k) (h : Made W x o) : Made W x (bad x k o) := by unfold bad; exact prompt_m (say_m _ _ _ h)
+theorem leave_m (h : Made W x o) : Made W x (leave x o) := by unfold leave; made
+theorem quit_m (k) (h : Made W x o) : Made W x (quit x k o) := by unfold quit; exact leave_m (say_m _ _ _ h)
 theorem ask_m (n) (h : Made W x o) : Made W x (ask x n o) := by unfold ask; made
 theorem go_m (i) (h : Made W x o) : Made W x (go x i o) := by unfold go; made
 theorem reg_m (i r s) (h : Made W x o) : Made W x (reg x i r s o) := pk_m _ _ h
-macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply leave_m | with_reducible apply quit_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
 theorem grant_m (h : Made W x o) : Made W x (grant x o) := by unfold grant; made
+theorem settled_m (h : Made W x o) : Made W x (settled x o) := by unfold settled; made
 theorem note_m (h : Made W x o) : Made W x (note x o) := by unfold note; made
 theorem limits_m (h : Made W x o) : Made W x (limits x o) := by
   unfold limits; split
@@ -228,7 +231,7 @@ theorem left_m (w : W) (h : Made W x o) : Made W x (left x o) := by
   split
   · exact over_m _ (say_m _ _ _ h)
   split
-  · apply bad_m; split
+  · apply quit_m; split
     · exact q
     · exact r10_m _ _ _ q
   split
@@ -264,8 +267,8 @@ theorem ite_w {x a b : List UInt8} {c : Prop} [Decidable c] (h : c → Made W x 
   · exact k
 theorem m_made (x : List UInt8) : Made (Asking x) x (m x) := by
   have h := nil_m (W := Asking x) x; unfold m; dsimp only
-  refine ite_w (fun e => left_m (Or.inl (beq_iff_eq.1 e)) h) (ite_w (fun _ => resume_m h) (ite_w (fun e => ite_m (bad_m _ h) (asks_m (Or.inr (beq_iff_eq.1 e)) h)) ?_))
-  repeat' (first | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact rights_m _ _ _ _ _ h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact grant_m h | with_reducible exact limits_m h | with_reducible exact halt_m h | with_reducible apply ite_m)
+  refine ite_w (fun e => left_m (Or.inl (beq_iff_eq.1 e)) h) (ite_w (fun _ => resume_m h) (ite_w (fun e => ite_m (quit_m _ h) (asks_m (Or.inr (beq_iff_eq.1 e)) h)) ?_))
+  repeat' (first | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact rights_m _ _ _ _ _ h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact grant_m h | with_reducible exact settled_m h | with_reducible exact limits_m h | with_reducible exact halt_m h | with_reducible apply ite_m)
 /-! ## What the base reads in the output -/
 /-- number `j` (0 to 3) of record `n`, as the base reads it -/
 def field (o : List UInt8) (n j : Nat) : Nat := let b := fun i => (o.getD (16 * n + 4 * j + i) 0).toNat; b 0 + 256 * b 1 + 65536 * b 2 + 16777216 * b 3
