@@ -501,7 +501,7 @@ def w65 (x : List UInt8) (i : UInt64) : List UInt8 :=
   else if c == 9 then «a tab: Lean takes only spaces»(o)
   else if k == 5 then «this number is 2^64 or more, or its digits run into a word»(o)
   else if k == 14 then
-    (if s89 x (s5 x i k) == 1 then «: a word needs a space before % and !»(w63 x i o)
+    (if s89 x i (s5 x i k) == 1 then «: a word needs a space before % and !»(w63 x i o)
      else « is one of Lean's own words: it cannot be a name, and nano does not have it as a command»(w63 x i o))
   else if k == 95 then «this comment has no end, or stands where Lean takes none»(o)
   else if k == 96 then «this comment has no end, or stands where Lean takes none»(o)
@@ -540,7 +540,7 @@ def w66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 16 then «this type after `let` is not supported»(o)
   else if v == 17 then «two names collide here»(o)
   else if v == 18 then «this type is not supported, or a field or constructor does not fit it»(o)
-  else if v == 21 then «nano cannot see the type of a number here: give it a name with a type first, as in `let k : UInt64 := 8`»(o)
+  else if v == 21 then «nano cannot see the type of a number here: write its type, as in `(8 : UInt64)`»(o)
   else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
   else if v == 23 then «the code gets too long, or this definition has too many variables»(o)
   else if h == 1 then «the head of this definition does not fit nano: names, types or the order of the arguments»(o)
@@ -578,7 +578,7 @@ def w67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
       let o := w63 x q (w64 x q);
       if y == 0 then « is a list that cannot be used here»(o)
       else « and cannot be used again»(w61 20 x (w14 x (w12 t p y)) (« was given away in line »(o)))
-    else «: give it a name with a type first, as in `let k : UInt64 := 8`»(w63 x q («nano cannot see the type of the number »(w64 x q)))
+    else «: write its type, as in `(8 : UInt64)`»(w63 x q («nano cannot see the type of the number »(w64 x q)))
   else w66 x t v d i b h (w64 x (w12 t p i))
 
 def m (x : List UInt8) : List UInt8 :=

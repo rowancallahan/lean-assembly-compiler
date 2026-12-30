@@ -93,13 +93,26 @@ def u115 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
     else if u116 x i s == 1 then 1
     else (let (i1, k1) := u77 x i k; u115 n x i1 k1 s)
 
+-- the node at i as a branch: 1 `[]`, 2 `known`, 0 another
+def u129 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 2 then 2 else if bget x i == 8 then 2 else if bget x i == 9 then (if bget x (i + 1) == 5 then 1 else 2) else 0
+
+-- the branches (`br`) of the next k nodes from i are `[]` or `known`, and one is `known` (s = 1: one was): 1
+def u130 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, k, s => 0
+  | n + 1, x, i, k, s =>
+    if k == 0 then s
+    else if bget x i == 4 then (let q := u15 x (u15 x (i + 2)); if q == 0 then 0 else u130 n x q (k + 1) s)
+    else if u129 x i == 0 then 0
+    else (let q := u15 x i; if q == 0 then 0 else u130 n x q (k - 1) (if u129 x i == 1 then s else 1))
+
 -- the let at i is no nil let (`nilN`): 1
 def u117 (x : Buf) (i : UInt64) : UInt64 :=
   if u95 16777216 x (i + 3) 1 == 0 then 1
   else if u97 x (i + 3) == 1 then
     (let q := u15 x (i + 3);
      if q == 0 then 0 else (if u115 16777216 x q 1 (bget x (i + 1)) == 1 then 1 else 0))
-  else 0
+  else u130 16777216 x (i + 3) 1 0
 
 -- no let among the next k nodes from i (pre-order) has `[]` as a result leaf of its value (`nilOk`: 1)
 def u96 : Nat → Buf → UInt64 → UInt64 → UInt64

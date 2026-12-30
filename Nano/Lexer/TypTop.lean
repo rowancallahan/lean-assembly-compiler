@@ -78,7 +78,7 @@ def enC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
   (enR t i j r (bsize z), if bsize u1 == bsize u + 2 then t321 h (i + 2) (if bget t j == 106 then 3 else 4) z u1 else t252 t h (i + 2) (bsize u) (bsize u1) 1 z u1)
 /-- the new type, its row the last one of `p.2`, with what belongs to it, and the declarations after it -/
 def nxt (n : Nat) (t : Buf) (p : UInt64 × Buf) (o : Buf) : Buf :=
-  t253 n t (bsize (t389 t (bsize p.2 - 13) p.1 p.2 o).1 - 13) p.1 (t389 t (bsize p.2 - 13) p.1 p.2 o).1 (t389 t (bsize p.2 - 13) p.1 p.2 o).2
+  t253 n t bnew (bsize (t389 t (bsize p.2 - 13) p.1 p.2 o).1 - 13) p.1 (t389 t (bsize p.2 - 13) p.1 p.2 o).1 (t389 t (bsize p.2 - 13) p.1 p.2 o).2
 /-- the clauses of a fuel loop after its head `p`; `a`: where the rows of its head start -/
 def fuelE (t : Buf) (h i a : UInt64) (p : UInt64 × Buf × Buf) : Buf × Buf × UInt64 :=
   let b := bsize p.2.1 - 2
@@ -142,7 +142,7 @@ def strL (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : Buf :=
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else e else 0;
         let u2 := t252 t h (i + 2) a b 0 bnew u1;
         let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
-        t253 n t (bsize u3 - 13) k u3 o3
+        t253 n t bnew (bsize u3 - 13) k u3 o3
 theorem strL_eq (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : strL n F t h i u o = nxt n t (strC F t u h i (t0 t (i + 1))) o := by
   dsimp only [strL, strC, nxt, strR]
 /-- a type with constructors at `i`, as `t253` writes it -/
@@ -157,10 +157,10 @@ def enL (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : Buf :=
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if bsize z == 2 then 0 else if 126 < bsize z then 0 else r else 0;
         let u2 := if b == a + 2 then t321 h (i + 2) (if w == 106 then 3 else 4) z u1 else t252 t h (i + 2) a b 1 z u1;
         let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
-        t253 n t (bsize u3 - 13) k u3 o3
+        t253 n t bnew (bsize u3 - 13) k u3 o3
 theorem enL_eq (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : enL n F t h i u o = nxt n t (enC F t u h i (t0 t (i + 1))) o := by
   dsimp only [enL, enC, nxt, enR]
-theorem t253_eqL (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t h i u o =
+theorem t253_eqL (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t bnew h i u o =
     if i == 0 then bnew
     else if i < bsize t then
       if newC t u h i == 0 then bnew
@@ -168,11 +168,11 @@ theorem t253_eqL (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t
       else if bget t i == 107 then enL n 16777216 t h i u o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then bget t (t232 t u h (t0 t (i + 1) + 1)).1 else 0) == 17 then
-          t253 n t (t261 t h i (t0 t (i + 1)) u o).2.2 (bget (t261 t h i (t0 t (i + 1)) u o).1 (bsize (t261 t h i (t0 t (i + 1)) u o).1 - 1)) (t261 t h i (t0 t (i + 1)) u o).1 (t261 t h i (t0 t (i + 1)) u o).2.1
-        else t253 n t (t262 t h i (t0 t (i + 1)) u o).2.2.1 (t262 t h i (t0 t (i + 1)) u o).2.2.2 (t262 t h i (t0 t (i + 1)) u o).1 (t262 t h i (t0 t (i + 1)) u o).2.1
+          t253 n t bnew (t261 t h i (t0 t (i + 1)) u o).2.2 (bget (t261 t h i (t0 t (i + 1)) u o).1 (bsize (t261 t h i (t0 t (i + 1)) u o).1 - 1)) (t261 t h i (t0 t (i + 1)) u o).1 (t261 t h i (t0 t (i + 1)) u o).2.1
+        else t253 n t bnew (t262 t h i (t0 t (i + 1)) u o).2.2.1 (t262 t h i (t0 t (i + 1)) u o).2.2.2 (t262 t h i (t0 t (i + 1)) u o).1 (t262 t h i (t0 t (i + 1)) u o).2.1
       else bnew
     else o := rfl
-theorem t253_eq (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t h i u o =
+theorem t253_eq (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t bnew h i u o =
     if i == 0 then bnew
     else if i < bsize t then
       if newC t u h i == 0 then bnew
@@ -180,13 +180,13 @@ theorem t253_eq (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t 
       else if bget t i == 107 then nxt n t (enC 16777216 t u h i (t0 t (i + 1))) o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then bget t (t232 t u h (t0 t (i + 1) + 1)).1 else 0) == 17 then
-          t253 n t (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.1
-        else t253 n t (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.2 (defC 16777216 t u h i (t0 t (i + 1)) o).1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.1
+          t253 n t bnew (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.1
+        else t253 n t bnew (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.2 (defC 16777216 t u h i (t0 t (i + 1)) o).1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.1
       else bnew
     else o := by
   simp only [← fuelL_eq, ← t261_eq, ← t262_eq, ← strL_eq, ← enL_eq]
   exact t253_eqL n t h i u o
-theorem t253_zero (n : Nat) (h : UInt64) (u o : Buf) : t253 n t h 0 u o = [] := by
+theorem t253_zero (n : Nat) (h : UInt64) (u o : Buf) : t253 n t bnew h 0 u o = [] := by
   cases n with
   | zero => rfl
   | succ n => rw [t253_eq]; exact ite_eq_left rfl

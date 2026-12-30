@@ -93,13 +93,29 @@ import Nano.SelfHost.SrcLink.Data90
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 694096
-def T672 : List Tok := []
-def X671 : List UInt8 := x671
-def W671 : List UInt64 := w671
-def Ls672 : List DefA := []
+def F : Nat := 696560
+def T676 : List Tok := []
+def X675 : List UInt8 := x675
+def W675 : List UInt64 := w675
+def Ls676 : List DefA := []
+def T675 : List Tok := S675 ++ T676
+def Ls675 : List DefA := d675 :: Ls676
+def T674 : List Tok := S674 ++ T675
+def Ls674 : List DefA := d674 :: Ls675
+def X674 : List UInt8 := x674 ++ X675
+def W674 : List UInt64 := w674 ++ W675
+def T673 : List Tok := S673 ++ T674
+def Ls673 : List DefA := d673 :: Ls674
+def X673 : List UInt8 := x673 ++ X674
+def W673 : List UInt64 := w673 ++ W674
+def T672 : List Tok := S672 ++ T673
+def Ls672 : List DefA := d672 :: Ls673
+def X672 : List UInt8 := x672 ++ X673
+def W672 : List UInt64 := w672 ++ W673
 def T671 : List Tok := S671 ++ T672
 def Ls671 : List DefA := d671 :: Ls672
+def X671 : List UInt8 := x671 ++ X672
+def W671 : List UInt64 := w671 ++ W672
 def T670 : List Tok := S670 ++ T671
 def Ls670 : List DefA := d670 :: Ls671
 def X670 : List UInt8 := x670 ++ X671
@@ -3457,5 +3473,9 @@ def D669 : List DefI := D668 ++ [di668]
 def D670 : List DefI := D669 ++ [di669]
 def D671 : List DefI := D670 ++ [di670]
 def D672 : List DefI := D671 ++ [di671]
+def D673 : List DefI := D672 ++ [di672]
+def D674 : List DefI := D673 ++ [di673]
+def D675 : List DefI := D674 ++ [di674]
+def D676 : List DefI := D675 ++ [di675]
 
 end SrcGen

@@ -474,6 +474,7 @@ s_probes() {
 
 s_generated() {
   python3 Testing/scripts/generated.py --check
+  python3 Testing/scripts/globs_check.py   # bridge/ and Arm/apc/ list every module they need
   # arm/B2_arm.bin = rv2arm(B2.bin) (~1 s under qemu): generated.py checks only its recorded hash, so a B2 change left it stale
   aarch64-linux-gnu-gcc -O2 -static $V/run/shim/shim_arm.c -o "$W/shim_arm_gen"
   # arm/rv2arm_rv.bin = B2(rv2arm.lean), arm/rv2arm_arm.bin = rv2arm(itself): same reason, both were stale at d4e22db5

@@ -73,7 +73,7 @@ def Inv (t : Buf) (ss : List S) (ds : List D) (h : UInt64) (u : Buf) : Prop := 6
   (u.length ≤ 16777216 → ∃ P, World t ss P u ∧ Scope t ss P ds u h [] ∧ h.toNat < 33554432 ∧ (ss = [] → bget u 0 = 0))
 /-- **the declarations**: from `i` on `t253` writes what `top` says, or nothing -/
 theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (ds : List D) (h i : UInt64) (u o : Buf), Inv t ss ds h u → OptOk t ss → i.toNat ≤ t.length → t.length - i.toNat < F →
-    t253 n t h i u o = [] ∨ ∃ w, top F ss ds (t.drop i.toNat) = some w ∧ t253 n t h i u o = o ++ w ∧ w.length ≤ 34359738368 * (t.length - i.toNat)
+    t253 n t bnew h i u o = [] ∨ ∃ w, top F ss ds (t.drop i.toNat) = some w ∧ t253 n t bnew h i u o = o ++ w ∧ w.length ≤ 34359738368 * (t.length - i.toNat)
   | 0, _, _, _, _, _, _, _, _, _, _, _ => .inl rfl
   | n + 1, 0, _, _, _, _, _, _, _, _, _, h => by omega
   | n + 1, F + 1, ss, ds, h, i, u, o, ⟨h20, h62, inv⟩, hO, hi, hF => by

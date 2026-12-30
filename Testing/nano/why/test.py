@@ -3,7 +3,7 @@
 1. On every program of accept_pool, of Testing/programs and of the DIRs: `accepted` exactly when B2.bin gives code; else `line N: ..` with a line of the program.
 2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
 3. cases.txt: `=== TEXT`, then a program for which `why` must write exactly TEXT.
-4. why.sh: the texts for a program that is accepted, one that is refused, and one that needs more work memory (matches, structures).
+4. why.sh: the texts for a program that is accepted, one that is refused, and one that needs more work memory (enums, structures with `Option`).
 PLANT=line|owner: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -75,8 +75,9 @@ if __name__ == "__main__":
     for w, g in wrong: print(f"  CASE {w}\n   now {g}")
     m = "def m (x : List UInt8) : List UInt8 := put [] (len x)\n"; MEM = "nano ran out of work memory, "
     for k, w, p in [("accepted", "accepted", m), ("refused", "line 1: `y` is not known here", m.replace("len x", "y")),
-                    ("matches", MEM, "".join(f"def f{i} (a : UInt64) : UInt64 := match a with | 3 => 1 | _ => 7\n" for i in range(60)) + m),
-                    ("structures", MEM, "".join(f"structure S{i} where\n  a : UInt64\n  b : UInt64\n" for i in range(60)) + m)]:
+                    ("matches", "accepted", "".join(f"def f{i} (a : UInt64) : UInt64 := match a with | 3 => 1 | _ => 7\n" for i in range(60)) + m),
+                    ("enums", MEM, "".join(f"inductive C{i} where\n  | a{i} | b{i}\nderiving DecidableEq\n" for i in range(60)) + m),
+                    ("structures and Option", MEM, "".join(f"structure S{i} where\n  a : UInt64\n  b : UInt64\n" for i in range(60)) + "def g (a : UInt64) : UInt64 := let q : Option UInt64 := some a; match q with | none => 1 | some b => b\n" + m)]:
         (O / "sh.lean").write_text(p); g = subprocess.run([H / "why.sh", O, O / "sh.lean"], capture_output=True, text=True).stdout
         if not g.startswith(w): wrong.append((w, g)); print(f"  why.sh, {k}: {g!r}")
     P = [str(H / "../../programs")] + D

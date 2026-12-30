@@ -27,7 +27,7 @@ the spec `cgo`) plus the token-shape proof (DsTok: the output has whole tokens).
 would touch ParSpec, the parser invariants and emitter, and add branch kinds on RISC-V, ARM and x86 (x86 has no
 `bgtu`); TABLES.md estimated that path at 25-30 files.
 
-## A name followed by `!` (since 2026-12-29 also by `%`: `value_of%` is a word of Lean's)
+## A name followed by `!` (since 2026-12-29 also by `%`, for a name of 4 or more letters without a digit: `value_of%` is a word of Lean's)
 In Lean `!` (and `?`) may end a name, so `a!=c` is the name `a!` then `=c`, which Lean rejects. The lexer now rejects
 a name or keyword followed directly by `!` (`LexSpec.step`, word branch; `Lex2.s9`; proof in `Lex2Sound.s9_sound`).
 `?` was already rejected (no nano token starts with it). `a != c`, `a !=c`, `5!=c` and `(a)!=c` are accepted, as in

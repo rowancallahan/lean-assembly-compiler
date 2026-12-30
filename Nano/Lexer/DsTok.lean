@@ -3067,6 +3067,38 @@ theorem frag_idDef {n : List UInt64} {k : UInt64} (hn : Frag n) (f3 : Frag [k]) 
 theorem frag_IDDEF : Frag AscSpec.IDDEF := frag_idDef frag_IDN (frag_kw 3 (by decide) (by decide) (by decide))
 theorem frag_IDDEFK : Frag AscSpec.IDDEFK := frag_idDef frag_IDK (frag_kw 35 (by decide) (by decide) (by decide))
 
+theorem ascHead_tok {x z : UInt64} (z5 : z ≠ 5) (z14 : z ≠ 14) {r n id r2 : List UInt64} {tr : List Tok} (hr : TokT r tr)
+    (hh : AscSpec.ascHead x z r = some (n, id, r2)) : Frag n ∧ Frag id ∧ ∃ t2, TokT r2 t2 := by
+  unfold AscSpec.ascHead at hh
+  cases hs2 : splitTok r with
+  | none => rw [hs2] at hh; cases hh
+  | some nr1 =>
+    obtain ⟨n1, r1⟩ := nr1
+    rw [hs2] at hh; simp only at hh
+    obtain ⟨fn, t1, hr1⟩ := split_frag hr hs2
+    have go : ∀ {k : UInt64} {d : List UInt64}, r1.take 3 = [8, k, z] → k ≠ 5 → k ≠ 14 → Frag d → some (n1, d, r1.drop 3) = some (n, id, r2) →
+        Frag n ∧ Frag id ∧ ∃ t2, TokT r2 t2 := fun {k d} hc k5 k14 hd e => by
+      cases e
+      have e : r1 = 8 :: k :: z :: r1.drop 3 := by
+        have := List.take_append_drop 3 r1; rw [hc] at this; exact this.symm
+      rw [e] at hr1
+      obtain ⟨t2, hr2⟩ := tokL_tail hr1 (by decide) (by decide)
+      obtain ⟨t3, hr3⟩ := tokL_tail hr2 k5 k14
+      exact ⟨fn, hd, tokL_tail hr3 z5 z14⟩
+    split at hh
+    · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDN hh
+    · split at hh
+      · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDK hh
+      · cases hh
+
+theorem asc1_tok {a r n id r2 : List UInt64} {tr : List Tok} (hr : TokT r tr) (hh : AscSpec.asc1 a r = some (n, id, r2)) :
+    Frag n ∧ Frag id ∧ ∃ t2, TokT r2 t2 := by
+  unfold AscSpec.asc1 at hh; split at hh
+  · exact ascHead_tok (by decide) (by decide) hr hh
+  · split at hh
+    · exact ascHead_tok (by decide) (by decide) hr hh
+    · cases hh
+
 /-- the ascription rewrite keeps a token buffer well formed -/
 theorem asc_tok : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List UInt64) (toks : List Tok),
     TokT ts toks → AscSpec.asc f ts st = some out → ∃ toks', TokT out toks'
@@ -3082,43 +3114,25 @@ theorem asc_tok : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List 
       intro pre st' o' h1 h2
       obtain ⟨t1, h3⟩ := asc_tok f r st' o' tr hr h1
       exact h2 _ _ h3
-    by_cases a2 : a = [2]
-    · rw [ite_eq_left a2] at h
-      cases hh : AscSpec.ascHead r with
-      | none =>
-        rw [hh] at h; simp only at h
+    cases hh : AscSpec.asc1 a r with
+    | some nr =>
+      obtain ⟨n, id, r2⟩ := nr
+      rw [hh] at h; simp only at h
+      obtain ⟨fn, fi, t2, h2⟩ := asc1_tok hr hh
+      split at h
+      · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨t5, h5⟩ := asc_tok f _ _ o' t2 h2 h1
+        simpa using frag_app (frag_app (frag_app (frag_app (fk [2] (by decide)) fn) (fk [9] (by decide))) fi) (fk [6] (by decide)) _ _ h5
+      · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨t5, h5⟩ := asc_tok f _ _ o' t2 h2 h1
+        simpa using frag_app (frag_app (frag_app (fk [6] (by decide)) fi) fn) (fk [7] (by decide)) _ _ h5
+    | none =>
+      rw [hh] at h; simp only at h
+      by_cases a2 : a = [2]
+      · rw [ite_eq_left a2] at h
         obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
         simpa using step [2] _ o' h1 (fk [2] (by decide))
-      | some nr =>
-        obtain ⟨n, id, r2⟩ := nr
-        rw [hh] at h; simp only at h
-        obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-        unfold AscSpec.ascHead at hh
-        cases hs2 : splitTok r with
-        | none => rw [hs2] at hh; cases hh
-        | some nr1 =>
-          obtain ⟨n1, r1⟩ := nr1
-          rw [hs2] at hh; simp only at hh
-          obtain ⟨fn, t1, hr1⟩ := split_frag hr hs2
-          have go : ∀ {k : UInt64} {d : List UInt64}, r1.take 3 = [8, k, 9] → k ≠ 5 → k ≠ 14 → Frag d → some (n1, d, r1.drop 3) = some (n, id, r2) →
-              ∃ toks', TokT (2 :: n ++ 9 :: id ++ 6 :: o') toks' := fun {k d} hc k5 k14 hd e => by
-            cases e
-            have e : r1 = 8 :: k :: 9 :: r1.drop 3 := by
-              have := List.take_append_drop 3 r1; rw [hc] at this; exact this.symm
-            rw [e] at hr1
-            obtain ⟨t2, hr2⟩ := tokL_tail hr1 (by decide) (by decide)
-            obtain ⟨t3, hr3⟩ := tokL_tail hr2 k5 k14
-            obtain ⟨t4, hr4⟩ := tokL_tail hr3 (by decide) (by decide)
-            obtain ⟨t5, h5⟩ := asc_tok f _ _ o' t4 hr4 h1
-            have := frag_app (frag_app (frag_app (frag_app (fk [2] (by decide)) fn) (fk [9] (by decide))) hd)
-              (fk [6] (by decide)) _ _ h5
-            simpa using this
-          split at hh
-          · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDN hh
-          · split at hh
-            · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDK hh
-            · cases hh
-    · rw [ite_eq_right a2] at h
+      rw [ite_eq_right a2] at h
       by_cases a13 : a = [13]
       · rw [ite_eq_left a13] at h
         obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h

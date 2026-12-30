@@ -18,7 +18,9 @@ plain number may still wait for its type. Where this note speaks of a list of `N
 6. `let v : UInt64 := match E with …` is refused if E contains an operator with a plain number as an operand (`b + 1`), or an `if` with one as a branch. Write `let s : UInt64 := E` first.
 
 An `if` whose type is not known may have one plain-number branch. If that is the `then` branch, the `else` branch must not contain a shift, `let` or `match`.
-The rule about the type of `[]` (`nilOk`) stays.
+The rule about the type of `[]` (`nilOk`) stays; since 2026-12-29 `let g := if c then f x else []` is accepted (`nilIf`): one branch is a variable, a call or a primitive, and no branch is a block or a tuple.
+
+**A number may have its type written: `(8 : UInt64)`, `(3 : Nat)`** (since 2026-12-29, `AscSpec`). It counts as a call, so its type is known at once; it costs about 20 instructions where it is executed. This is the shortest way out where a number's type is not seen.
 
 | | old | new |
 |---|--:|--:|

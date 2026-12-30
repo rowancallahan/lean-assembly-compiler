@@ -139,7 +139,7 @@ theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noM
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false)
-    (ha : AscSpec.noAsc 3 (ts.length + 1) ts = true ∧ AscSpec.noAsc 35 (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
+    (ha : AscSpec.noAsc AscSpec.IDN (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDK (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
     (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : first ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) : ds ts = some ts := by
   unfold ds PropSpec.props; rw [ite_eq_left h1, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp, Option.bind_some]
   unfold AscSpec.dsA; simp only [ha.1, ha.2, Bool.and_self, ite_true]; rw [Option.bind_some]

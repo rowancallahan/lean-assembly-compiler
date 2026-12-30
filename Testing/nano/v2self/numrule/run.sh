@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # numrule/run.sh OUTDIR [SEED] [N] : the number rule (Nano/Parser/NumSpec.lean) against REAL Lean.  UNPROVEN test glue.
-# 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt;
+# 1. N programs in each mode: dense, dense with mostly plain numbers, order, `[]` in the branches of a let's value, dense and order with typed numbers; the hand-made attacks; the must-reject list base_gaps.txt;
 #    grid.py: a block as the value of a let, every combination of scrutinee, form, place and later use (new syntax: a new row there); blk.py: random blocks in lets;
 #    ../../nat3/rows3a.py and fuzz3a.py: `Nat` as the type of parameters and results (Testing/notes/NAT_STEP3.md);
 #    ../counter/ctr_fuzz.py: loops written as a `match` on the counter (Testing/notes/COUNTER.md), verdicts and values.
@@ -10,6 +10,7 @@
 #    `mix` (a Nat where a UInt64 parameter is) and `late` (`let k := 3` is a UInt64), both in ParSpec, in rows3a.py and fuzz3a.py,
 #    `pred` (the `j` of `| j + 1` is a UInt64) and `cnt` (any Nat may stand at the counter's place of a recursive call), both in ParSpec, in the same two,
 #    `ann` (`let k : Nat := …` is read as `let k : UInt64 := …`), in AscSpec, in the same two,
+#    `nil` (`[]` in every branch) in the mode nil, `cast` (`(3 : Nat)` is a UInt64) in numbers with a type,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
 # 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
 #    strict (`strict`) must be reported.
@@ -38,6 +39,9 @@ run() { # run NAME CMD : not in a pipe, F would be lost
 run "dense" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d1" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
 run "mostly plain numbers" NUMS=1 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d2" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
 run "order" MODE=order CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d3" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
+run "[] in a branch" MODE=nil CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d7" "$SEED" "$N"; head -40 "$O/run.out"
+run "numbers with a type" TYPED=1 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d8" "$SEED" "$N"; head -40 "$O/run.out"
+run "numbers with a type, order" TYPED=1 MODE=order CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d9" "$SEED" "$N"; head -40 "$O/run.out"
 run "attacks" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d4" "$H/attacks.txt"; cp "$O/run.out" "$O/attacks.out"
 echo "$(grep -c '^nano .*Lean ' "$O/attacks.out") programs, $(grep -c '^nano ok .*Lean ok' "$O/attacks.out") accepted by both"; grep '^nano ok .*Lean REJ' "$O/attacks.out" || true
 python3 - "$H/attacks_strictgaps.txt" "$O/sg.txt" <<'PY'
@@ -67,12 +71,14 @@ CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps
 G=$(python3 -c 'import sys; print(sum(1 for b in open(sys.argv[1]).read().split("\n====\n") if b.strip()))' "$H/../fuzz/feat_hand/base_gaps.txt")
 if [ "$G" -lt 1 ] || [ "$(grep -c "^nano" "$O/gaps.out")" -lt "$G" ]; then echo "FAIL base_gaps.txt: $G programs, verdicts for $(grep -c '^nano' "$O/gaps.out")"; F=1; fi   # a crash is not a refusal
 if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
-selftest() { # selftest NAME MODE
-  local l; MODE=$2 PLANT=1 CHECK="$O/$1/$C" python3 "$H/dense.py" "$O/p_$1" "$SEED" 1000 > "$O/p_$1.out" 2>&1 || true; l=$(head -1 "$O/p_$1.out"); echo "== planted mistake \`$1\`: $l"
+selftest() { # selftest NAME MODE [TYPED]
+  local l; TYPED=${3:-} MODE=$2 PLANT=1 CHECK="$O/$1/$C" python3 "$H/dense.py" "$O/p_$1" "$SEED" 1000 > "$O/p_$1.out" 2>&1 || true; l=$(head -1 "$O/p_$1.out"); echo "== planted mistake \`$1\`: $l"
   [[ $l =~ wrong\ accepts\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" -ge 5 ] || { echo "FAIL: mode ${2:-dense} does not find the planted mistake \`$1\`"; F=1; }
 }
 plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense
 plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; selftest order order
+plant nil ' && (br f v).any known' ''; selftest nil nil
+plant cast 'r1.take 3 = [8, 35, z] then some (n, IDK' 'r1.take 3 = [8, 35, z] then some (n, IDN' Nano/Lexer/AscSpec.lean; selftest cast order 1
 plant open ': Bool := p.all fun d => (nodes f d.body).all (openN f p)' ': Bool := true || p.all fun d => (nodes f d.body).all (openN f p)'
 if PLANT=1 EVERY=11 python3 "$H/grid.py" "$O/open/$C" "$O/p_open" > "$O/p_open.out" 2>&1; then echo "FAIL: grid.py does not find the planted mistake \`open\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped for another reason"; tail -5 "$O/p_open.out"; F=1; }; echo "== planted mistake \`open\`: $(head -1 "$O/p_open.out")"

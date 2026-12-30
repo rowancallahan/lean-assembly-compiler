@@ -18,6 +18,7 @@ is the pass (`t31` a token's class, `t36` the end of a term, `t33`/`t32` move th
 argument by three reversals in place).  `t20` is the match desugaring.
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
 has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one.
+`r`: a list for the arms' code, of which this pass needs only the answer.
 An or-pattern of literals `| 3 | 7 | 9 =>` becomes `if (if 3 == μ then μ else if 7 == μ then μ else 9) == μ then`
 (`t60`, from the first literal; `DsSpec.lits`, `orCode`); `t61` is its part of the `t12` check (each literal is looked up
 and added).
@@ -308,9 +309,9 @@ def t62 (t : Buf) (j : UInt64) (u : Buf) (k : UInt64) : UInt64 × Buf :=
     else (0, bnew)
   else (0, bnew)
 
-def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, i, d, s, u, m, c => 0
-  | n + 1, t, i, d, s, u, m, c =>
+def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt64 → Buf → UInt64
+  | 0, t, i, d, s, u, m, c, r => 0
+  | n + 1, t, i, d, s, u, m, c, r =>
     if i < bsize t then
       let e := t0 t i;
       if e == 0 then 0
@@ -319,40 +320,40 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
           if bget t e == 18 then
             if t67 t (e + 1) == 1 then
               let (q, u1) := t62 t (e + 1) u (m + 1);
-              if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d (if (q &&& 3) == 2 then 0 else m + 1)) u1 (m + 3) 0
+              if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d (if (q &&& 3) == 2 then 0 else m + 1)) u1 (m + 3) 0 r
             else if bget t (e + 1) == 5 then
               if e + 10 < bsize t then if bget t (e + 10) == 19 then
-                t12 n t (e + 11) d (bset s d (m + 1)) (t15 u (m + 1) t (e + 1)) (m + 1) 0
+                t12 n t (e + 11) d (bset s d (m + 1)) (t15 u (m + 1) t (e + 1)) (m + 1) 0 r
               else
                 let (q, u1) := t61 16777216 t (e + 1) u (m + 1);
-                if q == 0 then 0 else t12 n t q d (bset s d (m + 1)) u1 (m + 1) 0
+                if q == 0 then 0 else t12 n t q d (bset s d (m + 1)) u1 (m + 1) 0 r
               else 0
             else
-              let (q, o1) := t327 t (e + 1) 1 bnew;
-              if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u (m + 1) 0
+              let (q, o1) := t327 t (e + 1) 1 r;
+              if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u (m + 1) 0 o1
           else 0
-        else t12 n t e d s u m 1
-      else if t2 t i e == 1 then t12 n t e d s u m 1
+        else t12 n t e d s u m 1 r
+      else if t2 t i e == 1 then t12 n t e d s u m 1 r
       else if bget t i == 18 then
-        if bget s d == 0 then t12 n t e d s u m 0
+        if bget s d == 0 then t12 n t e d s u m 0 r
         else if t67 t e == 1 then
           let (q, u1) := t62 t e u (bget s d);
-          if q == 0 then 0 else t12 n t (q >>> 2) d (if (q &&& 3) == 2 then bset s d 0 else s) u1 m 0
+          if q == 0 then 0 else t12 n t (q >>> 2) d (if (q &&& 3) == 2 then bset s d 0 else s) u1 m 0 r
         else if bget t e == 5 then
           if e + 9 < bsize t then if bget t (e + 9) == 19 then
             if t13 16777216 u 0 (bget s d) t e == 1 then 0
-            else t12 n t (e + 10) d s (t15 u (bget s d) t e) m 0
+            else t12 n t (e + 10) d s (t15 u (bget s d) t e) m 0 r
           else
             let (q, u1) := t61 16777216 t e u (bget s d);
-            if q == 0 then 0 else t12 n t q d s u1 m 0
+            if q == 0 then 0 else t12 n t q d s u1 m 0 r
           else 0
         else
-          let (q, o1) := t7 t e 0 bnew;
-          if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u m 0
-      else if bget t i == 6 then t12 n t e (d + 1) (if d + 1 < bsize s then bset s (d + 1) 0 else t26 s 0) u m 0
-      else if bget t i == 7 then if d == 0 then 0 else t12 n t e (d - 1) s u m 0
-      else if bget t i == 1 then t12 n t e 0 (bset s 0 0) u m 0
-      else t12 n t e d s u m 0
+          let (q, o1) := t7 t e 0 r;
+          if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u m 0 o1
+      else if bget t i == 6 then t12 n t e (d + 1) (if d + 1 < bsize s then bset s (d + 1) 0 else t26 s 0) u m 0 r
+      else if bget t i == 7 then if d == 0 then 0 else t12 n t e (d - 1) s u m 0 r
+      else if bget t i == 1 then t12 n t e 0 (bset s 0 0) u m 0 r
+      else t12 n t e d s u m 0 r
     else 1
 
 def t11 : Nat → Buf → UInt64 → UInt64
@@ -379,7 +380,7 @@ def t20 (t : Buf) : Buf :=
   if t21 16777216 t 0 == 0 then bnew else
   if bsize t < 16777216 then
     if t11 16777216 t 0 == 1 then t else
-    if t12 16777216 t 0 0 (t26 bnew 0) bnew 0 0 == 0 then bnew else
+    if t12 16777216 t 0 0 (t26 bnew 0) bnew 0 0 bnew == 0 then bnew else
     let o := t9 16777216 t 0 0 (t26 bnew 0) 0 bnew;
     if bsize o < 16777216 then (if t11 16777216 o 0 == 1 then o else bnew) else bnew
   else bnew
@@ -1761,51 +1762,49 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
 
 def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
-/-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t133` finds whether a `let x : UInt64 :=` occurs
-(`c` = 64, `@`) or a `let x : Nat :=` (`c` = 38, `&`; `t132`; neither: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
-of `@` and `&` (`t136`), without the type, with `@ (` (`t134`) after the `:=` and `)` before the `;` of an ascribed let.  `s` is the stack of open lets
+/-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t133` finds whether a `let x : UInt64 :=` or `(8 : UInt64)` occurs
+(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`; `t393`; neither: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
+of `@` and `&` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
 as bits above a leading 1 (lowest bit: the innermost let, 1 = ascribed); more than 61 open lets are rejected. -/
 
--- `: UInt64 :=` at j: 64; `: Nat :=`: 38; else 0
-def t132 (t : Buf) (j : UInt64) : UInt64 :=
-  if bget t j == 8 then if bget t (j + 2) == 9 then if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0
+-- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; else 0 (`ascHead`)
+def t132 (t : Buf) (e x z : UInt64) : UInt64 :=
+  let j := t0 t e;
+  if bget t e == x then if j == 0 then 0 else if bget t j == 8 then if bget t (j + 2) == z then
+    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
 
--- 0: an error, 1: none, 2: found
+-- the ascription after the token at i, which ends at e (`asc1`)
+def t393 (t : Buf) (i e : UInt64) : UInt64 := if bget t i == 2 then t132 t e 14 9 else if bget t i == 6 then t132 t e 5 7 else 0
+
 def t133 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, t, i, c => 0
-  | n + 1, t, i, c => if i < bsize t then if t0 t i == 0 then 0
-      else if bget t i == 2 then
-        if t0 t i < bsize t then if bget t (t0 t i) == 14 then if t0 t (t0 t i) == 0 then 0
-          else if t132 t (t0 t (t0 t i)) == c then 2 else t133 n t (t0 t i) c
-        else t133 n t (t0 t i) c else t133 n t (t0 t i) c
-      else t133 n t (t0 t i) c
+  | n + 1, t, i, c =>
+    if i < bsize t then
+      let e := t0 t i;
+      if e == 0 then 0 else if t393 t i e == c then 2 else t133 n t e c
     else 1
 
-def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (t26 (t26 o 14) 1) c) 0) 6
+def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (t26 o 14) 1) c) 0
 
 def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, s, o => bnew
   | n + 1, t, i, s, o =>
     if i < bsize t then
       let e := t0 t i;
+      let g := t0 t e;
+      let c := t393 t i e;
       if e == 0 then bnew
       else if bget t i == 2 then
         if s < 4611686018427387904 then
-          if e < bsize t then
-            let g := t0 t e;
-            if g == 0 then bnew
-            else if bget t e == 14 then
-              let c := t132 t g;
-              if c == 0 then t135 n t e (s + s) (t26 o 2)
-              else t135 n t (g + 3) (s + s + 1) (t134 (t26 (t6 16777216 t e g (t26 o 2)) 9) c)
-            else t135 n t e (s + s) (t26 o 2)
-          else bnew
+          if c == 0 then t135 n t e (s + s) (t26 o 2)
+          else t135 n t (g + 3) (s + s + 1) (t26 (t134 (t26 (t6 16777216 t e g (t26 o 2)) 9) c) 6)
         else bnew
       else if bget t i == 13 then
         if s == 1 then t135 n t e 1 (t26 o 13)
         else if s &&& 1 == 1 then t135 n t e (s >>> 1) (t26 (t26 o 7) 13)
         else t135 n t e (s >>> 1) (t26 o 13)
-      else t135 n t e s (t6 16777216 t i e o)
+      else if c == 0 then t135 n t e s (t6 16777216 t i e o)
+      else t135 n t (g + 3) s (t26 (t6 16777216 t e g (t134 (t26 o 6) c)) 7)
     else o
 
 -- the identity def with the name c and the type k, but nothing if a is 1
