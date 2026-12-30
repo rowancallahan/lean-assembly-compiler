@@ -46,6 +46,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/faults_process.py LEAN OUT      # planted mistakes in files/process/run.S must be noticed
     test/files_box.py OUT LEAN ../sandbox 72      # in QEMU, in the sandbox: a session, what the disk gets, errors of the disk, and kill -9 at random moments; ../sandbox: a worktree of keep_round1_sandbox at 1b5d8518, after its sandbox/build.sh
     test/files_groups.py LEAN/files_run DIR      # which writes share 4096 bytes with something in use
+    files/workspace.py IMAGE [FIRST]    # once, for a new workspace: clusters of 4096 bytes in line with the disk, and the count of free clusters "unknown"
     test/files_cost.py LEAN/files_run    # what the look at the whole tree costs: 1 GiB, 10,000 files
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree
