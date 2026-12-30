@@ -19,7 +19,7 @@ theorem program_lone (h : More False o) : One x (program x o) := by
   · exact begin_lone (ce_n (ce_n (cp_n (file_n _ _ _ _ _ _ _ (zer_n h)))))
 theorem answer_lone {r : UInt64} (h : More False o) : One x (answer x r o) := go_lone (reg_n h)
 theorem told_lone (h : More False o) : One x (told x o) := go_lone (cp_n h)
-theorem over_lone {s : UInt64} (h : More False o) : One x (over x s o) := by 
+theorem over_lone {s : UInt64} (h : More False o) : One x (over x s o) := by
   unfold over; dsimp only; split
   · refine shut_lone (leave_n ?_); split
     · exact h
@@ -49,7 +49,7 @@ theorem left_lone (h : More False o) : One x (left x o) := by
   split
   · exact .inl (nxt_n (any_n (by decide) (ce_n q)))
   · exact asks_lone q
-theorem resume_lone (h : More False o) : One x (resume x o) := by 
+theorem resume_lone (h : More False o) : One x (resume x o) := by
   unfold resume; split
   · exact shut_lone (quit_n h)
   · exact go_lone h
