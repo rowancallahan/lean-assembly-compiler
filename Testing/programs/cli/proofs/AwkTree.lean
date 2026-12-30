@@ -35,25 +35,32 @@ structure Decimal where
   m : Nat
   e : Int
 def valueOfDigits (l : Bytes) : Nat := l.foldl (fun n c => n * 10 + (c.toNat - 48)) 0
+/-- the digits behind a point, and what follows -/
+def pointOf : Bytes → Bytes × Bytes
+  | 46 :: r => (r.takeWhile isDigit, r.dropWhile isDigit)
+  | r => ([], r)
+def signOf : Bytes → Bool × Bytes
+  | 45 :: d => (true, d)
+  | 43 :: d => (false, d)
+  | d => (false, d)
+/-- an exponent: is there a minus, its digits, and what follows -/
+def expOf : Bytes → Option (Bool × Bytes × Bytes)
+  | c :: r => if c = 101 ∨ c = 69 then (if (signOf r).2.takeWhile isDigit = [] then none else some ((signOf r).1, (signOf r).2.takeWhile isDigit, (signOf r).2.dropWhile isDigit)) else none
+  | [] => none
+def expVal (k : Int) : Option (Bool × Bytes × Bytes) → Int
+  | none => k
+  | some (neg, d, _) => if neg then k - valueOfDigits d else k + valueOfDigits d
+def behind (r : Bytes) : Option (Bool × Bytes × Bytes) → Bytes
+  | none => r
+  | some (_, _, r') => r'
 /-- the longest number at the start of the text, and what is behind it; `none`: there is none -/
 def unsigned (l : Bytes) : Option (Nat × Int × Bytes) :=
-  let a := l.takeWhile isDigit; let r := l.dropWhile isDigit
-  let (b, r) := match r with
-    | 46 :: r' => (r'.takeWhile isDigit, r'.dropWhile isDigit)
-    | _ => ([], r)
-  if a = [] ∧ b = [] then none else
-  let k : Int := -b.length
-  let (k, r) := match r with
-    | c :: r' => if c = 101 ∨ c = 69 then
-        let (neg, d) := match r' with | 45 :: d => (true, d) | 43 :: d => (false, d) | d => (false, d)
-        if d.takeWhile isDigit = [] then (k, r) else (if neg then k - valueOfDigits (d.takeWhile isDigit) else k + valueOfDigits (d.takeWhile isDigit), d.dropWhile isDigit) else (k, r)
-    | [] => (k, r)
-  some (valueOfDigits (a ++ b), k, r)
+  let a := l.takeWhile isDigit; let p := pointOf (l.dropWhile isDigit)
+  if a = [] ∧ p.1 = [] then none else some (valueOfDigits (a ++ p.1), expVal (-(p.1.length : Int)) (expOf p.2), behind p.2 (expOf p.2))
 /-- the same behind blanks and a sign -/
 def decimal (l : Bytes) : Option (Decimal × Bytes) :=
   let l := l.dropWhile isBlank'
-  let (neg, r) := match l with | 45 :: r => (true, r) | 43 :: r => (false, r) | r => (false, r)
-  (unsigned r).map fun (m, e, r) => (⟨neg, m, e⟩, r)
+  (unsigned (signOf l).2).map fun (m, e, r) => (⟨(signOf l).1, m, e⟩, r)
 /-- the whole number, without what stands behind the point; `none`: too large. `exact`: nothing was cut off -/
 def Decimal.whole (d : Decimal) : Option (Int × Bool) :=
   if d.m = 0 then some (0, true) else
