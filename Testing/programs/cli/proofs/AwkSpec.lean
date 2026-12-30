@@ -414,12 +414,10 @@ def firstVars : List (Bytes × Val) := [(txt "NR", .num 0), (txt "FNR", .num 0),
 def given : List (UInt8 × Bytes) → List (Bytes × Val) → Option (List (Bytes × Val))
   | [], vs => some vs
   | (c, a) :: l, vs =>
-    if c = 70 then (quoted false (a.length + 1) a).bind fun r => given l (store vs (txt "FS") (.str r.1)) else
+    if c = 70 then (quoted false maxSteps a).bind fun r => given l (store vs (txt "FS") (.str r.1)) else
     let x := a.takeWhile (· ≠ 61); let r := a.dropWhile (· ≠ 61)
     if x = [] ∨ r = [] ∨ !x.all nameChar ∨ (x.head?.map isDigit).getD true ∨ missing.any (txt · = x) ∨ keywords.any (txt · = x) ∨ functions.any (txt · = x) ∨ x = txt "NF" then none else
-    (quoted false r.length r.tail).bind fun r => given l (store vs x (.field r.1))
-/-- more steps in one another than this stop the run; no real run gets there -/
-def maxSteps : Nat := 2 ^ 40
+    (quoted false maxSteps r.tail).bind fun r => given l (store vs x (.field r.1))
 /-- what a tool with `-- status: reason` answers; `reason`: `out` says why it stopped and goes to stderr -/
 structure Answer where
   status : UInt8
@@ -427,8 +425,8 @@ structure Answer where
   out : Bytes
 /-- the bytes of the program: the text, 1 for a reason, the status -/
 def Answer.bytes (a : Answer) : Bytes := a.out ++ [if a.reason then 1 else 0, a.status]
-/-- `awk [-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]`; the operands behind the program are the names of the files. Status 2 and only the reason if the run stops -/
-def spec (args files : List Bytes) (inp : Bytes) : Answer :=
+/-- `awk [-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]`; the operands behind the program are the names of the files; without one there is one file, the standard input. Status 2 and only the reason if the run stops -/
+def spec (args files : List Bytes) : Answer :=
   let wrong := fun (r : Reason) => Answer.mk 2 true (txt "awk: " ++ r.text ++ [10])
   match options [] [70, 118] [] args with
   | some (l, p :: names) => match program p with
@@ -437,7 +435,7 @@ def spec (args files : List Bytes) (inp : Bytes) : Answer :=
       | none => wrong .program
       | some vs =>
         let start : Awk := ⟨vs, [], .field [], [], [], [], 0⟩
-        match (runAll maxSteps p (if files = [] then [([], inp)] else names.zip files)).run start with
+        match (runAll maxSteps p ((if names = [] then [[]] else names).zip files)).run start with
         | .error r => wrong r
         | .ok (_, s) => ⟨s.status.toUInt8, false, s.out⟩
   | _ => wrong .program

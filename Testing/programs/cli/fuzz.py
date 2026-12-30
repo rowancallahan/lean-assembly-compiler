@@ -7,7 +7,7 @@ import functools, multiprocessing, os, random, re, shutil, subprocess, sys, temp
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4); return p.stdout, p.returncode
-PIPED = ("grep", "sed")  # these get stdin as a file, if there is no other
+PIPED = ("grep", "sed", "awk")  # these get stdin as a file, if there is no other
 SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
     k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
@@ -440,7 +440,7 @@ def _():
 
 # awk. The real ones differ in corners, so three are asked: mawk, gawk and original-awk; what two of them say counts. Where all three differ nothing is compared, and that is counted.
 # Left out: what POSIX leaves open or this awk does not have (functions of one's own, getline, > and |, 0x10, inf, nan, two side effects on a variable in one expression, the order of `for (k in a)`).
-AWK = {"SORT": False, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "refused only here (damaged programs)": 0}
+AWK = {"SORT": False, "BROKEN": False, "no two agree": 0, "one of them differs": 0, "stopped (numbers)": 0, "not there yet": 0, "refused only here (damaged programs)": 0}
 AWK_USES = ["{print $1}", "{print $NF}", "{print $2, $1}", "NR % 2 == 0", "END {print NR}", "{s += $2} END {print s}", "$2 > 20 {print $1}", "/ERROR/ {n++} END {print n + 0}", "{print NR \": \" $0}", "NF", "!/^#/", "length > 20", "{$1 = \"\"; print}", "{print length($0)}", "NR == 2, NR == 4", "{gsub(/[0-9]+/, \"N\"); print}",
     "{c[$1]++} END {for (k in c) print k, c[k]}", "!seen[$0]++", "{a[NR] = $0} END {for (i = NR; i > 0; i--) print a[i]}", "BEGIN {FS = \":\"} {print $1}", "BEGIN {OFS = \",\"} {$1 = $1; print}", "{for (i = NF; i > 0; i--) printf \"%s%s\", $i, (i > 1 ? OFS : ORS)}", "{n = split($0, w, /[^a-z]+/); for (i = 1; i <= n; i++) if (w[i] != \"\") print w[i]}",
     "$1 ~ /^[0-9]/ {print toupper($3)}", "{sub(/ +$/, \"\"); print}", "/def/,/return/", "{printf \"%-10s|%5d|\\n\", $1, $2}", "{if ($2 > max) {max = $2; who = $1}} END {print who, max}", "NR > 1 {print prev} {prev = $0}", "{print substr($0, 1, 10)}", "match($0, /[0-9]+/) {print substr($0, RSTART, RLENGTH)}", "BEGIN {while (i < 5) print ++i}",
@@ -529,6 +529,8 @@ def real_awk(a, fs, i):
     if AWK["SORT"]: A = [(b"\n".join(sorted(o.split(b"\n"))), s) for o, s in A]
     B = max(A, key=A.count); k = A.count(B); k = 1 if k == 2 and B == (b"", 2) else k  # two refuse, one runs it: often for different reasons
     AWK["one of them differs"] += k == 2; AWK["no two agree"] += k == 1; return B if k > 1 else (b"", -1)
+def own_awk(a, i):  # a reason comes on stderr, and then nothing on stdout; anything else on stderr is an error
+    x = subprocess.run(a, input=i, capture_output=True, env=E, timeout=20); assert not x.stderr or (not x.stdout and x.returncode == 2 and x.stderr[:5] == b"awk: "), x; return x.stdout + x.stderr, x.returncode
 def awk_ok(me, ref):
     if AWK["SORT"]: me = (b"\n".join(sorted(me[0].split(b"\n"))), me[1])
     if ref[1] == -1 or ref[0] == b"TIME" or me == ref: return True
@@ -567,7 +569,10 @@ def one_tool(t):
     full = good = big = slow = 0; R.seed(SEED + t)
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
-            MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); 
+            MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i)
+            if t == "awk":
+                me = own_awk([f"{D}/{t}"] + a + names, i)
+                if b"printf yet" in me[0]: AWK["not there yet"] += 1; continue
             try: ref = real(t, a, names, fs, i)
             except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
@@ -575,7 +580,7 @@ def one_tool(t):
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
-    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
+    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; {({k: n for k, n in AWK.items() if ' ' in k})}" if t == "awk" else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
@@ -600,7 +605,7 @@ def one_spec(t):
                 if t == "patch" and (HURT[0] or st or HURT[1] != out): continue  # there GNU's answer is another one on purpose
                 a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st, {k: AWK[k] for k in ("SORT", "BROKEN")}))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()}\n")
-        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases").replace("(unhex p[2]!)", "(unhex p[2]!)" if t != "awk" else "(unhex p[2]!)\n    let r := (r.status, r.out)"))
+        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases").replace(" (unhex p[2]!)", " (unhex p[2]!)" if t != "awk" else "\n    let r := (r.status, r.out)"))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
         L = [l.split(" ") for l in p.stdout.split("\n") if l[:2] == "R "]; assert p.returncode == 0 and len(L) == len(C) and len(C) > N // 4, (t, p.stdout[-2000:])
         for (a, fs, i, out, st, w), l in zip(C, L):

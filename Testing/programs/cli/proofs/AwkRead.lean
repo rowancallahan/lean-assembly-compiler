@@ -67,7 +67,7 @@ def wordsOf : Nat → Option Word → Bytes → Option (List Word)
     if c = 10 then go (.op "\n") l else
     if c = 35 then wordsOf n before (l.dropWhile (· ≠ 10)) else
     if c = 92 then (match l with | 10 :: l => wordsOf n before l | _ => none) else
-    if c = 34 then (match quoted true (l.length + 1) l with | none => none | some (s, r) => go (.str s) r) else
+    if c = 34 then (match quoted true maxSteps l with | none => none | some (s, r) => go (.str s) r) else
     if isLetter c then
       let w := (c :: l).takeWhile nameChar; let r := (c :: l).dropWhile nameChar
       match functions.find? (txt · = w) with
@@ -357,4 +357,4 @@ def rulesAt : Nat → List Word → Option (List Rule)
       | some (a, l) => rule (.expr a) true l
 
 /-- the program of a text -/
-def program (l : Bytes) : Option (List Rule) := (wordsOf (l.length + 1) none l).bind fun ws => rulesAt (16 * (ws.length + 1)) ws
+def program (l : Bytes) : Option (List Rule) := (wordsOf maxSteps none l).bind fun ws => rulesAt maxSteps ws

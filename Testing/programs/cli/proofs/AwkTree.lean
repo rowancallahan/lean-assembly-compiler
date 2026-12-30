@@ -22,6 +22,8 @@ def Reason.text : Reason → Bytes
   | .format => txt "this format is wrong, or this awk does not have it"
   | .pattern => txt "this pattern is wrong"
   | .steps => txt "too many steps"
+/-- more steps in one another than this stop the run; no real run gets there -/
+def maxSteps : Nat := 2 ^ 40
 def isDigit (c : UInt8) : Bool := 48 ≤ c && c ≤ 57
 def isBlank' (c : UInt8) : Bool := c == 32 || c == 9 || c == 10
 def intText (n : Int) : Bytes := if n < 0 then 45 :: digits n.natAbs else digits n.natAbs
