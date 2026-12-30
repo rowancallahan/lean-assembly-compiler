@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Machine
-import Round
 /-! # Walking through the machine code of the base: the tools for it, and the end `stop` -/
 namespace Asm
 open Code Base

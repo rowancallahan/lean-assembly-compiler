@@ -73,6 +73,24 @@ theorem slice_part (w : Mem) (a i n : Nat) (l : List UInt8) (h : i + n ≤ l.len
   intro j h1 _; simp only [slice, List.length_map, List.length_range] at h1
   simp only [slice, List.getElem_map, List.getElem_range, write, List.getElem_take, List.getElem_drop]
   rw [if_pos (by omega), List.getD_eq_getElem?_getD, show a + i + j - a = i + j by omega, List.getElem?_eq_getElem (by omega)]; rfl
+theorem write_off (w : Mem) (a : Nat) (l : List UInt8) (i : Nat) (h : ¬(a ≤ i ∧ i < a + l.length)) : write w a l i = w i := by rw [write, if_neg h]
+theorem slice_congr {w w' : Mem} {a n : Nat} (h : ∀ i, a ≤ i → i < a + n → w' i = w i) : slice w' a n = slice w a n := by
+  unfold slice; exact List.map_congr_left fun i hi => h _ (by omega) (by have := List.mem_range.1 hi; omega)
+theorem slice_append (w : Mem) (a n m : Nat) : slice w a (n + m) = slice w a n ++ slice w (a + n) m := by
+  apply List.ext_getElem (by simp [slice])
+  intro i h1 h2; simp only [slice, List.getElem_map, List.getElem_range]
+  by_cases q : i < n
+  · rw [List.getElem_append_left (by simpa using q)]; simp
+  · rw [List.getElem_append_right (by simp; omega)]; simp; congr 1; omega
+theorem nat4_lt (v : List UInt8) (i : Nat) : nat4 v i < 2 ^ 32 := by
+  have h1 := (v.getD i 0).toNat_lt; have h2 := (v.getD (i + 1) 0).toNat_lt; have h3 := (v.getD (i + 2) 0).toNat_lt; have h4 := (v.getD (i + 3) 0).toNat_lt
+  unfold nat4; omega
+theorem slice_take (w : Mem) (a n i : Nat) (h : i ≤ n) : (slice w a n).take i = slice w a i := by
+  apply List.ext_getElem (by simp [slice]; omega)
+  intro j h1 h2; simp [slice]
+theorem slice_drop (w : Mem) (a n i : Nat) (h : i ≤ n) : (slice w a n).drop i = slice w (a + i) (n - i) := by
+  apply List.ext_getElem (by simp [slice])
+  intro j h1 h2; simp [slice, Nat.add_assoc]
 /-! ## The records of `drive` -/
 theorem byte_nat (a : UInt64) (k : UInt64) (hk : k.toNat < 64) : (a >>> k).toUInt8.toNat = a.toNat / 2 ^ k.toNat % 256 := by
   rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.mod_eq_of_lt hk, Nat.shiftRight_eq_div_pow]
@@ -128,6 +146,21 @@ theorem run_cp {O n s a b c r out} (h1 : low a + low c ≤ size) (h2 : low b + l
 /-- the 8 bytes of a number, the low one first -/
 def word (a : UInt64) : List UInt8 := four a ++ four (a >>> 32)
 theorem word_len (a : UInt64) : (word a).length = 8 := rfl
+/-- eight bytes of a number -/
+theorem word_bytes (x : UInt64) (n : Nat) (h : x.toNat = n) : word x = [n.toUInt8, (n / 256).toUInt8, (n / 65536).toUInt8, (n / 16777216).toUInt8, (n / 4294967296).toUInt8, (n / 1099511627776).toUInt8, (n / 281474976710656).toUInt8, (n / 72057594037927936).toUInt8] := by
+  subst h
+  have t : ∀ m : Nat, m.toUInt8.toNat = m % 256 := fun m => by simp [Nat.toUInt8]
+  have h32 : ∀ k : UInt64, k.toNat < 32 → ((x >>> 32) >>> k).toUInt8.toNat = x.toNat / 4294967296 / 2 ^ k.toNat % 256 := by
+    intro k hk; rw [byte_nat _ k (by omega), UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; rfl
+  have b1 := byte_nat x 8 (by decide); have b2 := byte_nat x 16 (by decide); have b3 := byte_nat x 24 (by decide)
+  have b5 := h32 8 (by decide); have b6 := h32 16 (by decide); have b7 := h32 24 (by decide)
+  have b0 : x.toUInt8.toNat = x.toNat % 256 := by simp
+  have b4 : (x >>> 32).toUInt8.toNat = x.toNat / 4294967296 % 256 := by rw [byte_nat x 32 (by decide)]; rfl
+  unfold word four; simp only [List.cons_append, List.nil_append]
+  simp only [UInt64.reduceToNat, Nat.reducePow] at b1 b2 b3 b5 b6 b7
+  simp only [List.cons.injEq, and_true]
+  exact ⟨UInt8.toNat_inj.1 (b0.trans (t _).symm), UInt8.toNat_inj.1 (b1.trans (t _).symm), UInt8.toNat_inj.1 (b2.trans (t _).symm), UInt8.toNat_inj.1 (b3.trans (t _).symm), UInt8.toNat_inj.1 (b4.trans (t _).symm),
+    UInt8.toNat_inj.1 (by rw [b5, t, Nat.div_div_eq_div_mul]), UInt8.toNat_inj.1 (by rw [b6, t, Nat.div_div_eq_div_mul]), UInt8.toNat_inj.1 (by rw [b7, t, Nat.div_div_eq_div_mul])⟩
 theorem run_pk {O n s a v r out} (h1 : low a + 8 ≤ size) (h : Comes O n s (rcd 2 a v (v >>> 32) ++ r) out) :
     Comes O (n - 1) { s with mem := write s.mem (low a) (word v) } r out := by
   obtain ⟨n1, _, _, n4⟩ := rcd_nat 2 a v (v >>> 32)
@@ -164,4 +197,15 @@ theorem Holds.set {w c} (h : Holds w c) (i : Nat) (v : UInt64) : Holds (write w 
   · rw [slice_other _ _ _ _ _ (by rw [word_len]; omega)]; exact h j hj
 theorem Holds.other {w c} (h : Holds w c) (a : Nat) (l : List UInt8) (ha : CELLS + 384 ≤ a ∨ a + l.length ≤ CELLS) : Holds (write w a l) c := fun j hj => by
   rw [slice_other _ _ _ _ _ (by omega)]; exact h j hj
+theorem eight_eq (n : Nat) (h : n < 2 ^ 64) : eight n = word (UInt64.ofNat n) := by
+  have w : (UInt64.ofNat n).toNat = n := by simp; omega
+  have b : ∀ k : UInt64, k.toNat < 32 → ((UInt64.ofNat n) >>> k).toUInt8 = (n / 2 ^ k.toNat).toUInt8 ∧ ((UInt64.ofNat n >>> 32) >>> k).toUInt8 = (n / 2 ^ (32 + k.toNat)).toUInt8 := by
+    intro k hk; constructor <;> apply UInt8.toNat_inj.1
+    · rw [byte_nat _ k (by omega), w]; simp [Nat.toUInt8]
+    · rw [byte_nat _ k (by omega), UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow, w, Nat.div_div_eq_div_mul, show (32 : UInt64).toNat % 64 = 32 from rfl, ← Nat.pow_add]; simp [Nat.toUInt8]
+  have b0 := b 0 (by decide); have b1 := b 8 (by decide); have b2 := b 16 (by decide); have b3 := b 24 (by decide)
+  simp only [UInt64.shiftRight_zero] at b0
+  simp only [word, four, b0.1, b0.2, b1.1, b1.2, b2.1, b2.2, b3.1, b3.2, eight]; rfl
+/-- what the base does when the key `k` comes: it goes to cell 3, and the records go on -/
+def pressedKey (s : State) (k : UInt64) : State := { s with mem := write s.mem (CELLS + 24) (word k) }
 end Base

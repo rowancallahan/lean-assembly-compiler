@@ -44,21 +44,6 @@ theorem entry_ok {O S devs w0 k w c} (h : Scanned O S devs w0 k w c) (hk : k < d
     · have : j = E.length := by omega
       subst this; rw [(new (by omega)).2, List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl
   · intro i i1 i2; rw [old i (.inr (.inr ⟨i1, i2⟩))]; exact F i (by omega) i2
-/-- eight bytes of a number -/
-theorem word_bytes (x : UInt64) (n : Nat) (h : x.toNat = n) : word x = [n.toUInt8, (n / 256).toUInt8, (n / 65536).toUInt8, (n / 16777216).toUInt8, (n / 4294967296).toUInt8, (n / 1099511627776).toUInt8, (n / 281474976710656).toUInt8, (n / 72057594037927936).toUInt8] := by
-  subst h
-  have t : ∀ m : Nat, m.toUInt8.toNat = m % 256 := fun m => by simp [Nat.toUInt8]
-  have h32 : ∀ k : UInt64, k.toNat < 32 → ((x >>> 32) >>> k).toUInt8.toNat = x.toNat / 4294967296 / 2 ^ k.toNat % 256 := by
-    intro k hk; rw [byte_nat _ k (by omega), UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; rfl
-  have b1 := byte_nat x 8 (by decide); have b2 := byte_nat x 16 (by decide); have b3 := byte_nat x 24 (by decide)
-  have b5 := h32 8 (by decide); have b6 := h32 16 (by decide); have b7 := h32 24 (by decide)
-  have b0 : x.toUInt8.toNat = x.toNat % 256 := by simp
-  have b4 : (x >>> 32).toUInt8.toNat = x.toNat / 4294967296 % 256 := by rw [byte_nat x 32 (by decide)]; rfl
-  unfold word four; simp only [List.cons_append, List.nil_append]
-  simp only [UInt64.reduceToNat, Nat.reducePow] at b1 b2 b3 b5 b6 b7
-  simp only [List.cons.injEq, and_true]
-  exact ⟨UInt8.toNat_inj.1 (b0.trans (t _).symm), UInt8.toNat_inj.1 (b1.trans (t _).symm), UInt8.toNat_inj.1 (b2.trans (t _).symm), UInt8.toNat_inj.1 (b3.trans (t _).symm), UInt8.toNat_inj.1 (b4.trans (t _).symm),
-    UInt8.toNat_inj.1 (by rw [b5, t, Nat.div_div_eq_div_mul]), UInt8.toNat_inj.1 (by rw [b6, t, Nat.div_div_eq_div_mul]), UInt8.toNat_inj.1 (by rw [b7, t, Nat.div_div_eq_div_mul])⟩
 /-- what `path` gets to know of a volume that can be read -/
 theorem info_words (z a : UInt64) (b : List UInt8) (hb : b.length = 512) (hz : z.toNat ≤ 65536) (ha : a.toNat < 2 ^ 32) (l : UInt64) (hl : l = (b.getD 32 0).toUInt64 + (b.getD 33 0).toUInt64 * 256 + (b.getD 34 0).toUInt64 * 65536 + (b.getD 35 0).toUInt64 * 16777216) (sec : Nat → List UInt8) (hs : sec 0 = b) :
     word (1 + z * 256 + a % 16777216 * 1099511627776) ++ (word (a / 16777216 + (b.getD 11 0).toUInt64 * 256 + (b.getD 12 0).toUInt64 * 65536 + l * 16777216)).take 7 = Path.info ⟨sec, true, z.toNat, a.toNat⟩ := by

@@ -27,3 +27,4 @@ names="Chains PageWalk BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4
+python3 nano/next/proofs.py "$O/next"; make -s -C "$O/next" -j4      # the machine code of the next base: the same proofs with its places, and a disk is asked for again before each read

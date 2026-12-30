@@ -69,12 +69,6 @@ def Calm (P : Mem → Cells → Prop) : Prop := ∀ w w' c c', P w c → (∀ i 
 theorem slice_get? (w : Mem) (a n i : Nat) (h : i < n) : (slice w a n)[i]? = some (w (a + i)) := by simp [slice, h]
 theorem Answered.byte {P s c v o} (A : Answered P s c v o) (i : Nat) (h : i < 300) (h' : i < o.length) : v.getD i 0 = o.getD i 0 := by
   rw [A.view, slice_get _ _ _ _ h, ← slice_get s.mem OUT o.length i h', A.out]
-theorem slice_drop (w : Mem) (a n i : Nat) (h : i ≤ n) : (slice w a n).drop i = slice w (a + i) (n - i) := by
-  apply List.ext_getElem (by simp [slice])
-  intro j h1 h2; simp [slice, Nat.add_assoc]
-theorem slice_take (w : Mem) (a n i : Nat) (h : i ≤ n) : (slice w a n).take i = slice w a i := by
-  apply List.ext_getElem (by simp [slice]; omega)
-  intro j h1 h2; simp [slice]
 /- the places of the base's memory: `rfl` on the spot would let the kernel calculate too much -/
 theorem oUT_eq (x : List UInt8) : Drive.oUT x = 0x200000 := rfl
 theorem cEL_eq (x : List UInt8) : Drive.cEL x = 0x1200000 := rfl

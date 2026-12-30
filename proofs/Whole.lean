@@ -10,9 +10,6 @@ theorem l4_nat4 (c : Cells) (v : List UInt8) (p : UInt64) (i : Nat) (h : p.toNat
   rw [rd_view c v p i h, rd_view c v (p + 1) (i + 1) (a 1 (by decide)), rd_view c v (p + 2) (i + 2) (a 2 (by decide)), rd_view c v (p + 3) (i + 3) (a 3 (by decide))]
   have h1 := (v.getD i 0).toNat_lt; have h2 := (v.getD (i + 1) 0).toNat_lt; have h3 := (v.getD (i + 2) 0).toNat_lt; have h4 := (v.getD (i + 3) 0).toNat_lt
   simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt8.toNat_toUInt64, UInt64.reduceToNat]; omega
-theorem nat4_lt (v : List UInt8) (i : Nat) : nat4 v i < 2 ^ 32 := by
-  have h1 := (v.getD i 0).toNat_lt; have h2 := (v.getD (i + 1) 0).toNat_lt; have h3 := (v.getD (i + 2) 0).toNat_lt; have h4 := (v.getD (i + 3) 0).toNat_lt
-  unfold nat4; omega
 /-- one device: what the firmware says of it, and its first sector -/
 theorem device_ok {O S devs w0 k n s c x out} (R : Ours O) (B : Booted O S devs w0) (hk : k < devs.length) (Sc : Scanned O S devs w0 k s.mem c) (H : Holds s.mem c) (hr : Comes O n s (Drive.dev x (UInt64.ofNat k) (c 42) (c 7) []) out) :
     ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Scanned O S devs w0 (k + 1) s2.mem c2 ∧ Comes O m s2 (Drive.dev x (UInt64.ofNat (k + 1)) (c2 42) (c2 7) []) out := by

@@ -49,8 +49,6 @@ theorem until_key {O L M out} (E : On O L) (K : L.Ok) (R : Ours O) (T : Steady O
     obtain ⟨w, e, cmd2, l2, l3, X⟩ := ih (fun j => W (j + 1)) A' g (hb.imp (fun b => by omega) fun ⟨b, b'⟩ => ⟨b, by omega⟩) hk G
     exact ⟨w, e, cmd2, by omega, by omega, X⟩
 /-! ## The keys -/
-/-- what the base does when the key `k` comes: it goes to cell 3, and the records go on -/
-def pressedKey (s : State) (k : UInt64) : State := { s with mem := write s.mem (CELLS + 24) (word k) }
 /-- A session: at most `n` records until the first key is wanted; then each key, with at most so many records until the next one is wanted. None: the machine stops, or does not get that far. -/
 def runs (O : Outside) (n : Nat) (b : State × List UInt8) : List (UInt64 × Nat) → Option (State × List UInt8)
   | [] => obeys O n b.1 b.2

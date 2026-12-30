@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Pieces
-import Whole
 /-! # The loop of the base: what it keeps, and how it reads a record -/
 namespace Asm
 open Code Base

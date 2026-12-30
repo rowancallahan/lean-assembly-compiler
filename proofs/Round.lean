@@ -15,7 +15,6 @@ def Act.touch : Act → Nat → Prop
   | .cp _ b n, i => low b ≤ i ∧ i < low b + low n | .pk a _, i => low a ≤ i ∧ i < low a + 8
   | .ce .., i => CELLS ≤ i ∧ i < CELLS + 384 | .prog .., i => OUT ≤ i ∧ i < OUT + 2097152 ∨ CELLS ≤ i ∧ i < CELLS + 384
   | .load .., i => SEC ≤ i ∧ i < SEC + 65536 ∨ CELLS ≤ i ∧ i < CELLS + 384 | .draw .., _ => False
-theorem write_off (w : Mem) (a : Nat) (l : List UInt8) (i : Nat) (h : ¬(a ≤ i ∧ i < a + l.length)) : write w a l i = w i := by rw [write, if_neg h]
 theorem act_keeps {O W} (hS : Short O) (a : Act) (hf : a.fine O W) (hw : a.was) (i : Nat) (h : ¬a.touch i) : (a.on O W).1 i = W.1 i := by
   cases a with
   | cp a b n => exact write_off _ _ _ _ (by rw [slice_len]; exact h)
@@ -41,6 +40,4 @@ theorem effect_keeps {O} (hS : Short O) (l : List Act) : ∀ {W}, allFine O W l 
   | cons a l ih =>
     intro W hf i h
     rw [effect, ih hf.2 i (fun b hb => h b (by simp [hb])), act_keeps hS a hf.1.1 hf.1.2 i (h a (by simp))]
-theorem slice_congr {w w' : Mem} {a n : Nat} (h : ∀ i, a ≤ i → i < a + n → w' i = w i) : slice w' a n = slice w a n := by
-  unfold slice; exact List.map_congr_left fun i hi => h _ (by omega) (by have := List.mem_range.1 hi; omega)
 end Base

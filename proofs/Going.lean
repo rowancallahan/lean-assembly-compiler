@@ -107,15 +107,6 @@ theorem Kept.more {e e' w w'} (h : Kept e w w') (l : e ≤ e') : Kept e' w w' :=
 /-! ## Starting a program -/
 /-- no program leaves more than nano's list can hold -/
 def Short (O : Outside) : Prop := ∀ p x l, O.program p x = some l → l.length ≤ 2097152
-theorem eight_eq (n : Nat) (h : n < 2 ^ 64) : eight n = word (UInt64.ofNat n) := by
-  have w : (UInt64.ofNat n).toNat = n := by simp; omega
-  have b : ∀ k : UInt64, k.toNat < 32 → ((UInt64.ofNat n) >>> k).toUInt8 = (n / 2 ^ k.toNat).toUInt8 ∧ ((UInt64.ofNat n >>> 32) >>> k).toUInt8 = (n / 2 ^ (32 + k.toNat)).toUInt8 := by
-    intro k hk; constructor <;> apply UInt8.toNat_inj.1
-    · rw [byte_nat _ k (by omega), w]; simp [Nat.toUInt8]
-    · rw [byte_nat _ k (by omega), UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow, w, Nat.div_div_eq_div_mul, show (32 : UInt64).toNat % 64 = 32 from rfl, ← Nat.pow_add]; simp [Nat.toUInt8]
-  have b0 := b 0 (by decide); have b1 := b 8 (by decide); have b2 := b 16 (by decide); have b3 := b 24 (by decide)
-  simp only [UInt64.shiftRight_zero] at b0
-  simp only [word, four, b0.1, b0.2, b1.1, b1.2, b2.1, b2.2, b3.1, b3.2, eight]; rfl
 theorem cell_eq (w : Mem) (i n : Nat) (h : n < 2 ^ 64) : cell w i n = write w (CELLS + 8 * i) (word (UInt64.ofNat n)) := by rw [cell, eight_eq n h]
 /-- the cells after a program: 0, it gave up; 1, how long its output is -/
 def ran (c : Cells) : Option (List UInt8) → Cells | none => set (set c 0 1) 1 0 | some l => set (set c 0 0) 1 (UInt64.ofNat l.length)
@@ -158,12 +149,6 @@ theorem rev_size (x : List UInt8) (n : UInt64) (h : n.toNat < 4294967296) : ∃ 
   have e3 : (Drive.rev x n >>> 16).toUInt8 = (n.toNat / 256).toUInt8 := UInt8.toNat_inj.1 (by rw [b2, c3]; omega)
   have e4 : (Drive.rev x n >>> 24).toUInt8 = n.toNat.toUInt8 := UInt8.toNat_inj.1 (by rw [b3, c4]; omega)
   rw [e1, e2, e3, e4]
-theorem slice_append (w : Mem) (a n m : Nat) : slice w a (n + m) = slice w a n ++ slice w (a + n) m := by
-  apply List.ext_getElem (by simp [slice])
-  intro i h1 h2; simp only [slice, List.getElem_map, List.getElem_range]
-  by_cases q : i < n
-  · rw [List.getElem_append_left (by simpa using q)]; simp
-  · rw [List.getElem_append_right (by simp; omega)]; simp; congr 1; omega
 theorem step_app (x : List UInt8) (n s : UInt64) (o : List UInt8) : Drive.step x n s o = o ++ Drive.step x n s [] := by
   unfold Drive.step; split
   · simp [Drive.halt, rcd_eq]
