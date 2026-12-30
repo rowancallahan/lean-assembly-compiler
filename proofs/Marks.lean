@@ -91,11 +91,11 @@ theorem kills_ent : ∀ (ps : List Slot) (b : List UInt8), b.length = 512 → (�
       · rfl
 theorem kills_len (ps : List Slot) (b : List UInt8) (h : b.length = 512) (k : ∀ p ∈ ps, p.at' < 16) : (kills ps b).length = 512 := kill_len k b h
 /-- `pieces` gives rows in front of the entry, and these are no files -/
-theorem pieces_rows {D V mine a X Y p i} (h : places V mine = X ++ p :: Y) (l : X.length = i) : ∀ s ∈ pieces a (slots D V mine) i, ∃ q ∈ X, s.sector = q.1 ∧ s.at' = q.2 ∧ Dir.listed (row D q) = false := by
+theorem pieces_rows {D V mine a X Y p i} (h : places V mine = X ++ p :: Y) (l : X.length = i) : ∀ s ∈ pieces a (slots D V mine) i, ∃ q ∈ X, s.sector = q.1 ∧ s.at' = q.2 ∧ counts (row D q) = false := by
   intro s m; unfold pieces at m
   have m := List.mem_of_mem_take m
   have m1 := List.all_eq_true.1 List.all_takeWhile s m
   have m2 := List.mem_reverse.1 ((List.takeWhile_prefix _).subset m)
   rw [slots_places, h, ← List.map_take, ← l, List.take_left'  rfl, List.mem_map] at m2; obtain ⟨q, q1, rfl⟩ := m2
-  simp only [decide_eq_true_eq] at m1; exact ⟨q, q1, rfl, rfl, piece_unlisted m1.2.1⟩
+  simp only [decide_eq_true_eq] at m1; exact ⟨q, q1, rfl, rfl, unlisted (piece_unlisted m1.2.1)⟩
 end Files
