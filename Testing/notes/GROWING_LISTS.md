@@ -126,7 +126,7 @@ A start with 8 or 16 numbers (prototype) brings `rounds` down by 7 or 15 points 
 
 Least memory of a program that makes one small list: 360 bytes, before 16,777,544.
 
-**Tests:** `Testing/nano/memory/grow/test.py` (values of Lean on RISC-V, ARM, also with the compiler of `nano_theorem_dm`, and x86-64, every amount of memory, status -2 is an error) and `planted.py` (18 mistakes, each noticed).
+**Tests:** `Testing/nano/memory/grow/test.py` (values of Lean on RISC-V, ARM, also with the compiler of `nano_theorem_dm`, and x86-64, every amount of memory, status -2 is an error) and `grow_planted.py` (18 mistakes, each noticed).
 
 **Not everywhere:** the native ARM generator GenArm still has blocks of one size and stops at 2^21 numbers. The `Nat` trial stops by filling a list; it now pushes 2^28 + 1 numbers, so it stops with -1 when the memory is full, and that takes longer.
 

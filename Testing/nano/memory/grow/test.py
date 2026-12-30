@@ -2,7 +2,7 @@
 """test.py WORKDIR: lists that grow (Testing/notes/GROWING_LISTS.md): the compiled programs of programs/ give Lean's own values on RISC-V, ARM and x86-64, for lists of
 0 .. 40 numbers, around every power of two and beyond 2^21; and with EVERY amount of work memory from nothing to a bit more than enough they stop with status -1 or give
 that value, once for all; nothing outside the work block and the output is written, the work block is full of rubbish at the start.  A status of -2 is an error everywhere: it
-cannot happen in 4 GB.  `test.py WORKDIR CODE quick`: another compiler, RISC-V only, the short lists (planted.py).  ARM twice: `arm` = the RISC-V code
+cannot happen in 4 GB.  long.lean: an output of 0 to 2^24 + 3 bytes through the shims, which must have room for it (the code is never told how much there is).  `test.py WORKDIR CODE quick`: another compiler, RISC-V only, the short lists (grow_planted.py).  ARM twice: `arm` = the RISC-V code
 through rv2arm, `dm` = the compiler of `nano_theorem_dm` (`genNano`: Nano/Codegen/JArm, JArmTop), as a native program.  Run from the repo root; UNPROVEN test glue."""
 import os, random, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +22,8 @@ def armc():
     b, k = re.subn(r'\| \["own"\] => .*', '| ["dm"] => stdout.write (ByteArray.mk (if C.l10 x == 1 then C.e71 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else #[]))', b); assert k == 1
     i = b.index('def readAll'); native('armc', b[:i] + t + b[i:])
 QUICK or armc()
+SHIM = {'rv': ['qemu-riscv64', W + '/shim_rv'], 'arm': ['qemu-aarch64', W + '/shim_arm'], 'dm': ['qemu-aarch64', W + '/shim_arm'], 'x86': [W + '/shim_x86']}
+if not QUICK: sh(CC['arm'], '-O2', '-static', V + '/run/shim/shim_arm.c', '-o', W + '/shim_arm'); sh('cc', '-O2', V + '/run/shim/shim_x86.c', '-o', W + '/shim_x86')
 def build(p):
     s = open(f'{H}/programs/{p}.lean').read(); c = save(p + '.rv', rv(CODE, s.encode())); QUICK or save(p + '.x86', rv(jx, open(c, 'rb').read())); QUICK or save(p + '.arm', sh(V + '/arm/rv2arm.sh', c, env=A)); QUICK or save(p + '.dm', sh(W + '/armc', 'dm', input=s.encode()))
     # the same text for Lean, a list of numbers or bytes as an array (BootPrelude); one input per line, as hex
@@ -29,7 +31,7 @@ def build(p):
     q += '\ndef hx (c : Char) : UInt8 := (if c.toNat < 58 then c.toNat - 48 else c.toNat - 87).toUInt8\ndef un : List Char → Array UInt8 → Array UInt8 | a :: b :: r, o => un r (o.push (hx a * 16 + hx b)) | _, o => o\n'
     q += 'def main (a : List String) : IO Unit := do\n  for l in ← IO.FS.lines a.head! do IO.println (String.join ((m (un (l.drop 1).toString.toList #[])).toList.map fun b => (Nat.toDigits 16 (b.toNat + 256)).tail.asString))\n'
     native(p + '_l', q)
-with ThreadPoolExecutor(3) as ex: list(ex.map(build, P))
+with ThreadPoolExecutor(3) as ex: list(ex.map(build, P if QUICK else (*P, 'long')))
 def lean(p, X): save(p + '.in', ''.join('x' + x.hex() + '\n' for x in X).encode()); r = sh(f'{W}/{p}_l', f'{W}/{p}.in').decode().split('\n')[:-1]; assert len(r) == len(X); return [bytes.fromhex(l) for l in r]
 def call(t, p, x, work, k):
     o = f'{W}/o_{t}_{k}'; r = subprocess.run(T[t] + [f'{W}/stop_{t}', f'{W}/{p}.{t}', str(work), str(1 << 20), o], input=x, capture_output=True, timeout=60); assert r.returncode == 0, (t, p, x[:20], work, r.stderr)
@@ -48,6 +50,10 @@ if __name__ == '__main__':
             def f(kx): k, x = kx; g = call(t, p, x, (600 if p == 'one' and k >= len(near) else 8) << 20, f'{p}{k}'); assert g == want[k], ('WRONG VALUE', t, p, x[:40], g and g[:40], want[k][:40])
             par(f, enumerate(X[p]))
         print(f'grow: {p}: {len(want)} inputs, the values of Lean on {", ".join(T)}', flush=True)
+    for n in [] if QUICK else (0, 1, 4, 5, 70001, 2 ** 21 + 1, 2 ** 24 + 3):
+        x = n.to_bytes(4, 'little'); want = bytes((i * 11400714819323198485 & 2 ** 64 - 1) >> 56 for i in range(n)); assert n > 70001 or lean('long', [x]) == [want]
+        for t in T: g = sh(*SHIM[t], f'{W}/long.{t}', input=x); assert g == want, ('WRONG OUTPUT', t, n, len(g))
+    QUICK or print(f'grow: long: outputs of 0 to {n} bytes through the shims, right on {", ".join(T)}', flush=True)
     # every amount of memory
     LEAST = (('one', n4(0), 504), ('one', n4(5), 536), ('one', n4(33), 1456), ('places', b'\2abcdefghi', 5624), ('given', b'\1\2\xc8\3\xff\4\5\x90\6', 2800), ('rounds', bytes(20), 1552))   # a block that is lost or too large shows here
     for p, x, least in LEAST:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""planted.py WORKDIR: mistakes in the push, in taking and giving back a block and in the routine that moves a full list, one at a time, planted in the compiler's source: each must be noticed by test.py (a wrong value, a write
+"""grow_planted.py WORKDIR: mistakes in the push, in taking and giving back a block and in the routine that moves a full list, one at a time, planted in the compiler's source: each must be noticed by test.py (a wrong value, a write
 outside, a stop where there was enough memory, an end without an answer).  Not a mistake: to look for the size with the length instead of the room (a list is always more
 than half full, so both give the same size).  Run from the repo root after free/build.py WORKDIR."""
 import os, subprocess, sys

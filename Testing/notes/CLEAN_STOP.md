@@ -68,6 +68,11 @@ An output has at most `workLength / 8` bytes, because a list has 8 bytes for a n
 **give an output block of an eighth of the work block; then status 0 or 1 means the right answer, and -2 or -1 means no answer**
 (`nano_outcome_full`).
 
+**Callers from before lists could grow (2026-12-30) must be checked.** The bound was 2^21 bytes for every program, so a fixed output block of 2 MiB was always enough. Now it is
+`workLength / 8`: with 1 GiB of work memory 128 MiB. The code still does not look at the length of the output block (`outputLength` is only a premise of the theorems), so with an old block
+of 2 MiB a program with a longer output writes past its end and reports status 0. Either give an eighth of the work block, or give less work memory: 16 MiB of work need only 2 MiB
+of output. If the output block must be smaller, put a page behind it that cannot be written, so that the run ends there; looking at the length afterwards is too late.
+
 **`Finishes` alone does not let a caller tell success from -2.** It says only that the status is not -1
 (`≠ oomFlag`, Nano/Expr/EntrySrc.lean, as `CompileCorrect` in Spec/Alloc.lean). A caller who reads only the headline
 cannot rule out status -2 on a successful run. The status 0 or 1 is proved in `EndsWith`.
@@ -90,8 +95,11 @@ If (b) is chosen, do it together with the next change that regenerates the compi
 | caller | output block |
 |---|---|
 | `run/shim/shim_rv.c`, `shim_arm.c`, `shim_min_rv.c`, `shim_min_arm.c` | an eighth of the work block, then an unmapped page |
-| `run/shim/shim_x86.c` | 15 MiB, then an unmapped page |
-| `run/nanorun.c` | an eighth of the work block |
+| `run/shim/shim_x86.c`, `Testing/programs/cli/cli_x86.c` | an eighth of the work block (108 MiB), then unmapped memory. **Were too small** for growing lists: 15 MiB; a longer output crashed. `Testing/nano/memory/grow/test.py` runs an output of 2^24 + 3 bytes |
+| `Testing/programs/uefi/boot.c`, `drivers/drivers.c` | 15 MiB are accepted, 96 MiB lie free in the program's own window before the work block, which has 896 (or 128) MiB. **Less than an eighth of 896**, but enough: a list of more than 2^26 numbers needs a block of 1 GiB. More than 15 MiB is reported as a stop |
+| `Testing/programs/drivers/box.c` | 16 MiB for 64 MiB of work |
+| `Testing/nano/v2self/codelimit/ktime.c` | **too small, not changed**: 3 MiB, then unmapped memory; it measures small programs |
+| `run/nanorun.c` | an eighth of the work block, at most 32 MiB; more runs into its own work block and is an assertion failure |
 | `Testing/bench/nano-compile/nanorun_prof.c` | 2^21 bytes; more is an assertion failure |
 | `Testing/asm-arm` (hand-written sort, not compiled by nano) | fixed address with free RAM behind it |
 | `selfrun.py` | **was too small**: the size its caller gave (cap_regress.py 512 KB, fixpoint.sh about twice the code). Fixed: at least an eighth of the work block |
