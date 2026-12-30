@@ -5,6 +5,7 @@ Per case: B2 compiles the text (RISC-V bytes rv); the translator turns rv into A
 the RISC-V translator jarm_rv.bin under qemu-riscv64; JA_ARM=1: the native one jarm_arm.bin under qemu-aarch64);
 GA_arm (GenArm, the oracle) compiles the text to ga.  Checks: the translator accepts every rv B2 emits, ga accepted
 iff rv; every input: rv (RISC-V), ja and ga (A64) give the same status and output bytes (arith: also the Python model).
+Only ga may stop for lack of room (`ga_stopped`, runcode.py): counted, at most 5 % of the accepted programs.
 RVDIR=dir: also keep every accepted rv there.
 Needs in $NA: shim_rv shim_arm GA_arm.bin jarm_rv.bin (JA_ARM: jarm_arm.bin)."""
 import os, re, sys, random, shutil, subprocess, collections, concurrent.futures as cf
@@ -43,14 +44,16 @@ def case(i, text, ins, want=None):
     if not rv: return ('rejected', i, None, None)
     d = os.path.join(WORK, f'c{i}'); os.makedirs(d, exist_ok=True)
     open(f'{d}/rv', 'wb').write(rv); open(f'{d}/a64', 'wb').write(a64); open(f'{d}/ja', 'wb').write(ja)
+    ga = 0   # inputs on which only GenArm's code ran out of room
     for x in ins:
         r1 = run(QR + [f'{d}/rv'], x); r2 = run(QA + [f'{d}/a64'], x); r3 = run(QA + [f'{d}/ja'], x)
         if r1 != r3: return ('run_ja', i, text, x)
-        if r1 != r2: return ('run_ga', i, text, x)
+        stopped = RC.ga_stopped(r1, r2); ga += stopped
+        if r1 != r2 and not stopped: return ('run_ga', i, text, x)
         if not isinstance(r1[0], int): return ('hang_or_crash_both', i, text, x)
         if want is not None and r1 != (0 if want(x) else 1, want(x)): return ('model', i, text, x)
     shutil.rmtree(d)
-    return ('ok', i, len(ja) // 4, len(a64) // 4)
+    return ('ga_stopped' if ga else 'ok', i, len(ja) // 4, len(a64) // 4)
 
 def texts():
     if FAM == 'arith':
@@ -87,10 +90,11 @@ def main():
             cnt[kind] += 1
             if i not in MUTANT: plain[kind != 'rejected'] += 1
             if kind == 'ok': sz[0] += a; sz[1] += b
-            elif kind != 'rejected':
+            elif kind not in ('rejected', 'ga_stopped'):
                 open(os.path.join(WORK, 'mismatch', f'{i}.lean'), 'w').write(a); open(os.path.join(WORK, 'mismatch', f'{i}.in'), 'wb').write(b)
     print(f'{FAM} seed {SEED}: {dict(cnt)}; static words ja {sz[0]} ga {sz[1]}')
     assert sum(plain) < 10 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
-    sys.exit(1 if set(cnt) - {'ok', 'rejected'} else 0)
+    RC.ga_few(cnt['ga_stopped'], cnt['ok'] + cnt['ga_stopped'])
+    sys.exit(1 if set(cnt) - {'ok', 'rejected', 'ga_stopped'} else 0)
 
 if __name__ == '__main__': main()
