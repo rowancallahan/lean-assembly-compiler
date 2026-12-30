@@ -49,6 +49,16 @@ def copy : List UInt8 → List UInt8 | [] => [] | b :: t => b :: copy t
 def same (l : List UInt8) : List UInt8 := l
 theorem copy_id (l : List UInt8) : copy l = l := by induction l <;> simp [copy, *]
 theorem same_id (l : List UInt8) : same l = l := rfl
+/-! constant texts (Nano/Lexer/StrSpec.lean): nano writes a text as numbers of 8 bytes, lowest first; these are its hidden defs `"b`, `"w`, `"i` -/
+def tb : Nat → UInt64 → List UInt8
+  | 0, _ => []
+  | n + 1, s => if s == 0 then [] else s.toUInt8 :: tb n (s >>> 8)
+def tw (o : List UInt8) (a b c d : UInt64) : List UInt8 := o ++ (tb 8 a ++ (tb 8 b ++ (tb 8 c ++ tb 8 d)))
+def ti (s : String) : String := s
+theorem ti_id (s : String) : ti s = s := rfl
+/-- the bytes of a text -/
+def tby (s : String) : List UInt8 := s.toUTF8.data.toList
+theorem puts_app (o : List UInt8) (s : String) : puts o s = o ++ tby s := rfl
 /-- a program that computes `f` of its input as nano reads it computes `f`: the input of a run is shorter than 2^64 -/
 theorem small {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeComputes src (fun x => f (cut x))) : CodeComputes src f := by
   intro machine compile H compiled input s call hy
