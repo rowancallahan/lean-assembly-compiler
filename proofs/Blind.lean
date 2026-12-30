@@ -252,26 +252,30 @@ theorem m_7 {x : List UInt8} (h : (g x 4).toNat = (7 : UInt64).toNat) : m x = mo
 theorem m_9 {x : List UInt8} (h : (g x 4).toNat = (9 : UInt64).toNat) : m x = program x [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((9 : UInt64) == 8) = true by decide), if_neg (show ¬ ((9 : UInt64) == 11) = true by decide), if_neg (show ¬ ((9 : UInt64) == 12) = true by decide), if_neg (show ¬ ((9 : UInt64) == 10) = true by decide), if_neg (show ¬ ((9 : UInt64) == 3) = true by decide), if_neg (show ¬ ((9 : UInt64) == 4) = true by decide), if_neg (show ¬ ((9 : UInt64) == 6) = true by decide), if_neg (show ¬ ((9 : UInt64) == 5) = true by decide), if_neg (show ¬ ((9 : UInt64) == 7) = true by decide), if_pos (show ((9 : UInt64) == 9) = true by decide)]
 theorem m_17 {x : List UInt8} (h : (g x 4).toNat = (17 : UInt64).toNat) : m x = grant x [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((17 : UInt64) == 8) = true by decide), if_neg (show ¬ ((17 : UInt64) == 11) = true by decide), if_neg (show ¬ ((17 : UInt64) == 12) = true by decide), if_neg (show ¬ ((17 : UInt64) == 10) = true by decide), if_neg (show ¬ ((17 : UInt64) == 3) = true by decide), if_neg (show ¬ ((17 : UInt64) == 4) = true by decide), if_neg (show ¬ ((17 : UInt64) == 6) = true by decide), if_neg (show ¬ ((17 : UInt64) == 5) = true by decide), if_neg (show ¬ ((17 : UInt64) == 7) = true by decide), if_neg (show ¬ ((17 : UInt64) == 9) = true by decide), if_neg (show ¬ ((17 : UInt64) == 0) = true by decide), if_neg (show ¬ ((17 : UInt64) == 15) = true by decide), if_neg (show ¬ ((17 : UInt64) == 1) = true by decide), if_neg (show ¬ ((17 : UInt64) == 2) = true by decide), if_neg (show ¬ ((17 : UInt64) == 13) = true by decide), if_neg (show ¬ ((17 : UInt64) == 14) = true by decide), if_neg (show ¬ ((17 : UInt64) == 16) = true by decide), if_neg (show ¬ ((17 : UInt64) == 18) = true by decide), if_pos (show ((17 : UInt64) == 17) = true by decide)]
 /-- the program is being loaded with the rights `K`, or the prompt is back -/
-def Loads (K : Rights) (t : State) : Prop := (n8 t.mem (CEL + 32) = 3) ∨ (under K 0 t.mem)
+def finding (f : Nat) : Prop := f = 5 ∨ f = 7 ∨ f = 9
+def Loads (K : Rights) (t : State) : Prop := (n8 t.mem (CEL + 32) = 3) ∨ ((finding (n8 t.mem (CEL + 32))) ∧ (under K 0 t.mem))
 section
 variable {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8} {P : Mem → Prop}
 theorem prompt_l (h : After o s (I E L D d P)) : After (prompt x o) s (Loads K) := by
   unfold prompt; exact after_mono (nxt_p (Z := True) (r5_a (ce_ (say_a (any (clean_a h)))) (by st_)) (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => Or.inl h.2
 theorem bad_l {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (Loads K) := by unfold bad; exact prompt_l (say_a (any h))
-theorem nxt_l {f a n : UInt64} (hn : n.toNat ≤ 16777216) (h : After o s (I E L D d (under K 0))) : After (nxt x f a n o) s (Loads K) := by
-  have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (under K 0)) := yo_ (yo_ (co_ h))
-  unfold nxt run; refine after_rcd k fun t u ⟨_, p⟩ g => Or.inr ?_; simp [Obey] at g; rw [g.2.1]; exact p
-theorem ask_l {n : UInt64} (hn : n.toNat ≤ 1000516) (h : After o s (I E L D d (under K 0))) : After (ask x n o) s (Loads K) := by unfold ask; exact nxt_l (by decide) (ro_ (yo_ (co_ h)))
+theorem nxt_l {f a n : UInt64} (hf : finding f.toNat) (hn : n.toNat ≤ 16777216) (h : After o s (I E L D d (under K 0))) : After (nxt x f a n o) s (Loads K) := by
+  have lt : f.toNat < 4294967296 := by unfold finding at hf; omega
+  have k1 : After (ce x 4 f o) s (I E L D d (fun m => (under K 0 m) ∧ (n8 m (CEL + 32) = f.toNat))) := fun t ht => ⟨((co_ h : After (ce x 4 f o) s (I E L D d (under K 0))) t ht).1, ((co_ h : After (ce x 4 f o) s (I E L D d (under K 0))) t ht).2, (pk_new (x := x) (a := cEL x + 8 * 4) (v := f) h (by num_) t ht).2⟩
+  have st : ∀ b n : Nat, b + n ≤ 0x1200000 → Still (fun m => (under K 0 m) ∧ (n8 m (CEL + 32) = f.toNat)) b n := fun b n c m m' e ⟨p, q⟩ => ⟨still_under (by unfold Off; omega) m m' e p, by rw [n8_same (m := m) fun j h1 h2 => e j (by unfold CEL at h1; omega)]; exact q⟩
+  have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (fun m => (under K 0 m) ∧ (n8 m (CEL + 32) = f.toNat))) := cp_a (cp_a k1 (by num_) (st _ _ (by num_))) (by num_) (st _ _ (by num_))
+  unfold nxt run; refine after_rcd k fun t u ⟨_, p, q⟩ g => Or.inr ?_; simp [Obey] at g; rw [g.2.1]; exact ⟨by rw [q]; exact hf, p⟩
+theorem ask_l {n : UInt64} (hn : n.toNat ≤ 1000516) (h : After o s (I E L D d (under K 0))) : After (ask x n o) s (Loads K) := by unfold ask; exact nxt_l (by unfold finding; decide) (by decide) (ro_ (yo_ (co_ h)))
 theorem fat_l (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d (under K 0))) : After (fat x o) s (Loads K) := by
   unfold fat; dsimp only; split
   · exact bad_l h
   split
   · split
     · exact bad_l h
-    · exact nxt_l (by decide) (r4_a (co_ h) (by so_))
+    · exact nxt_l (by unfold finding; decide) (by decide) (r4_a (co_ h) (by so_))
   split
   · exact bad_l h
-  · exact nxt_l h1 h
+  · exact nxt_l (by unfold finding; decide) h1 h
 theorem more_l (h : After o s (I E L D d (under K 0))) : After (more x o) s (Loads K) := by
   unfold more; dsimp only; split
   · exact halt_a h
@@ -324,13 +328,13 @@ theorem typed_rights (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 17) :
 /-- the file is looked for, round after round: the table stays -/
 theorem loading (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 5 ∨ n8 s.mem (CEL + 32) = 7) (h : Loads K s) : After (m s.next) s (Loads K) := by
   have c4 : (g s.next 4).toNat = n8 s.mem (CEL + 32) := cell G 4 (by decide)
-  have a : After [] s (I E L D d (under K 0)) := after_nil ⟨G.inv, h.resolve_left (by omega)⟩
+  have a : After [] s (I E L D d (under K 0)) := after_nil ⟨G.inv, (h.resolve_left (by omega)).2⟩
   rcases f with f | f
   · rw [m_5 (c4.trans f)]; exact fat_l (by rw [cell G 1 (by decide)]; exact G.inv.long) a
   · rw [m_7 (c4.trans f)]; exact more_l a
 /-- the file is there: the command runs, with the rights `K` -/
 theorem run_begins (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 9) (h : Loads K s) : After (m s.next) s (Runs E L K D d) := by
   have c4 : (g s.next 4).toNat = n8 s.mem (CEL + 32) := cell G 4 (by decide)
-  intro t ht; refine ⟨run_stage hE G t ht, ?_⟩; rw [m_9 (c4.trans f)] at ht; exact program_l hE (after_nil ⟨G.inv, h.resolve_left (by omega)⟩) t ht
+  intro t ht; refine ⟨run_stage hE G t ht, ?_⟩; rw [m_9 (c4.trans f)] at ht; exact program_l hE (after_nil ⟨G.inv, (h.resolve_left (by omega)).2⟩) t ht
 end
 end Sys
