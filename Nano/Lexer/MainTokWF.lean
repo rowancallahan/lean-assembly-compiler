@@ -55,7 +55,7 @@ theorem tokT_byte {ts : List UInt64} {toks : List Tok} (h : TokT ts toks) : ∀ 
     · exact ih w hw
 
 theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧
-    (dsTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨
+    (dsTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55 ∨ e.2 = 86) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨
       (77 ≤ e.2 ∧ e.2 ≤ 85)) := by
   decide
 theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (dsTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by decide
@@ -78,10 +78,10 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
 /-- a condition token (60-66) or a propositional spelling (77-83) -/
 abbrev CmU (k : UInt64) : Prop := k ≤ 66 ∨ (77 ≤ k ∧ k ≤ 83)
 
-/-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`), operator tokens (54 `~~~`, 55 `.`), the
+/-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`), operator tokens (54 `~~~`, 55 `.`), the token 86 (`::`), the
 condition tokens (60-66 and the propositional spellings 77-83), the `fun` tokens (71-73) and, if `p`, the token 84 (`=~`) between whole tokens: what `Lexes` produces (`TokLX`);
 `PropSpec.props` refuses 84 (`DsSpec.props_tokWF`), `ValSpec.vals` removes 77 to 83 (`DsSpec.vals_tokWF`), `DsSpec.frame` the markers
-(`DsSpec.frame_tokWF`), `OpSpec.ops` the operator tokens (`DsSpec.ops_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
+(`DsSpec.frame_tokWF`), `OpSpec.ops` the operator tokens (`DsSpec.ops_tokWF`), `LstSpec.lst` the token 86 (`LstSpec.lst_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLB (p : Bool) : List UInt64 → Prop
   | nil : TokLB p []
@@ -90,7 +90,7 @@ inductive TokLB (p : Bool) : List UInt64 → Prop
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → NmB nm → TokLB p r → TokLB p (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLB p r → TokLB p (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLB p r → TokLB p (t :: r)
-  | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLB p r → TokLB p (t :: r)
+  | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55 ∨ t = 86) → TokLB p r → TokLB p (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → CmU t → TokLB p r → TokLB p (t :: r)
   | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLB p r → TokLB p (t :: r)
   | pr {r : List UInt64} (t : UInt64) : p = true → 77 ≤ t → t ≤ 85 → TokLB p r → TokLB p (t :: r)
@@ -281,7 +281,7 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
   | @op r t hk _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    rcases hk with rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
+    rcases hk with rfl | rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
   | @cm r t l u _ ih =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩

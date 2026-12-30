@@ -4,6 +4,7 @@ operator forms, pipe, conditions, match: `DsSpec.dsM`).  The stack is `DsSpec.Re
 import Nano.Lexer.PipeSound
 import Nano.Lexer.DotSound
 import Nano.Lexer.PrjSound
+import Nano.Lexer.LstTop
 namespace OpSpec
 open C DsSpec
 
@@ -821,6 +822,7 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : 
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
   have te : t128 [] = [] := by decide
+  have tl : t309 [] = [] := by decide
   unfold t50 at h ⊢
   rw [ite_eq_left hb] at h ⊢
   unfold dsM
@@ -829,11 +831,13 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : 
     have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
     simp only [UInt64.toNat_zero, List.drop_zero] at this
     rw [this, Option.bind_some]
-    have hq := PrjSpec.t352_sound t ht hB (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
+    have hq := PrjSpec.t352_sound t ht hB (by intro e; rw [e, show C.t97 [] = [] from by decide, tl, te] at h; exact h rfl)
     rw [← Option.bind_assoc, hq.1, Option.bind_some]
-    have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, te] at h; exact h rfl)
+    have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, tl, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
-    exact t128_sound _ ho.2 h
+    have hc := LstSpec.t309_sound _ ho.2 (by intro e; rw [e, te] at h; exact h rfl)
+    rw [hc.1, Option.bind_some]
+    exact t128_sound _ hc.2 h
   rw [ite_eq_right (bN h19)] at h ⊢
   by_cases h192 : t19 16777216 t 0 = 2
   · rw [ite_eq_left (bT h192)] at h ⊢
@@ -846,11 +850,13 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : 
     rw [g3] at h ⊢
     simp only [bnew, List.nil_append] at h ⊢
     rw [g1, Option.bind_some]
-    have hq := PrjSpec.t352_sound body (by omega) (fun w hw => hB w (frame_mem _ _ _ _ _ g1 w hw)) (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
+    have hq := PrjSpec.t352_sound body (by omega) (fun w hw => hB w (frame_mem _ _ _ _ _ g1 w hw)) (by intro e; rw [e, show C.t97 [] = [] from by decide, tl, te] at h; exact h rfl)
     rw [← Option.bind_assoc, hq.1, Option.bind_some]
-    have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, te] at h; exact h rfl)
+    have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, tl, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
-    exact t128_sound _ ho.2 h
+    have hc := LstSpec.t309_sound _ ho.2 (by intro e; rw [e, te] at h; exact h rfl)
+    rw [hc.1, Option.bind_some]
+    exact t128_sound _ hc.2 h
   · rw [ite_eq_right (bN h192)] at h; exact absurd rfl h
 
 end DsSpec

@@ -265,7 +265,8 @@ theorem tF_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : t
   obtain ⟨d, -, hd⟩ := Option.bind_eq_some_iff.1 hb
   obtain ⟨q, -, hq⟩ := Option.bind_eq_some_iff.1 hd
   obtain ⟨b', -, hb'⟩ := Option.bind_eq_some_iff.1 hq
-  obtain ⟨p, -, hp⟩ := Option.bind_eq_some_iff.1 hb'
+  obtain ⟨p0, -, hp0⟩ := Option.bind_eq_some_iff.1 hb'
+  obtain ⟨p, -, hp⟩ := Option.bind_eq_some_iff.1 hp0
   obtain ⟨p', -, hp'⟩ := Option.bind_eq_some_iff.1 hp
   obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 (by unfold dsQ at hp'; exact hp')
   obtain ⟨c1, -, hc1⟩ := Option.bind_eq_some_iff.1 hc
