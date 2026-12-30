@@ -46,8 +46,10 @@ def bracket(A):
         if r < .15: return "[:%s:]" % R.choice(CLASS)
         if r < .2: return R.choice(["[.%s.]", "[=%s=]"]) % R.choice(A + "-]^")
         if r < .45: d = R.choice(A); return min(c, d) + "-" + max(c, d) if min(c, d) not in "[-" and max(c, d) != "]" else c
+        if r < .55: return "\\" + R.choice("^.:")  # in grep and sed a backslash is an ordinary sign here, in awk it is not
         return c if c not in "]-[^" else "a"
-    return "[" + R.choice(["", "", "^"]) + R.choice(["", "", "", "]", "-", "[a"]) + "".join(item() for _ in range(R.randint(1, 3))) + R.choice(["", "", "", "-"]) + "]"
+    s = "[" + R.choice(["", "", "^"]) + R.choice(["", "", "", "]", "-", "[a"]) + "".join(item() for _ in range(R.randint(1, 3))) + R.choice(["", "", "", "-", "\\"]) + "]"
+    return bracket(A) if re.search(r"-\[=|=\]-", s) else s  # [=a=] as the end of a range: GNU refuses it, here it is a
 def pat(k, A, n):  # a pattern of about n characters over the letters A
     e = "" if k else "\\"
     def atom(n):
@@ -68,7 +70,7 @@ def pat(k, A, n):  # a pattern of about n characters over the letters A
     return alt(n)
 def soup(k):  # anything, but nothing where GNU is alone; what is refused must be refused by both
     w = "".join(R.choice(["a", "b", "ab", "A", "1", " ", "_", ".", "*", "[", "]", "[a", "[^", "-", "^", "$", "\\(", "\\)", "(", ")", "|", "\\|", "{", "}", "\\{", "\\}", "{1}", "{1,2}", "\\{1,2\\}", "1,", "+", "?", "\\+", "\\?", "[:alpha:]", "[[:digit:]", "[[:foo:]]", ":]", "[.", ".]", "\\", "\\.", "\\*", "\\w", "\\<"]) for _ in range(R.randint(1, 7)))
-    if re.search(r"\\[1-9]", w): return soup(k)
+    if re.search(r"\\[1-9]|[ab]-[\\\]\[^_]", w): return soup(k)  # [a-\]: backwards, but with -i GNU takes it as A-\
     if k == 1 and re.search(r"(^|[(|^$]|\\[<>bB])[*+?{]", re.sub(r"\\[^<>bB]", "x", w)): return soup(k)
     return w
 def gtext(A): return "\n".join("".join(R.choices(A, k=R.choice([0, 1, 2, 3, 5, 8, 20]))) for _ in range(R.choice([0, 1, 2, 5, 12]))).encode() + b"\n" * (R.random() < .8)
@@ -108,6 +110,8 @@ def _():
     o = some("-v", "-n", "-i", "-w", "-x") if R.random() < .5 else []; o += [R.choice(["-c", "-l", "-q", "-s", "-H", "-h", "-G" if k == 0 and not fixed else "-s"])] if R.random() < .4 else []
     if "-w" in o and "-x" not in o and (fixed or True) and any(re.search(r"\*|\?|\{0|\{,|\||\\[<>bBWS]|^$|\n|\^|\$|^\(?\)?$|\(\\?\)", p) for p in P): o.remove("-w")
     o = [l for l in o if P != [""] or l != "-c"]
+    # with -x and a ) that closes nothing GNU matches parts of a line: printf 'xab\n' | grep -xE -e ')' -e '.|b'
+    lone = lambda p: ")" in re.sub(r"\([^()]*\)", "", re.sub(r"\\.", "", p)); o = [l for l in o if l not in ("-x", "-w") or not (k and not fixed and any(map(lone, P)))]
     a = bad(["-F"] if fixed else ["-E"] if k else [], ["-Q"]) + o
     a += sum((val("-e", p) for p in P), []) if many else (["--"] if P[0][:1] == "-" else []) + P
     return a, [gtext(A) if R.random() < .9 else data() for _ in range(R.choice([0, 0, 1, 2]))], gtext(A) if R.random() < .9 else data()

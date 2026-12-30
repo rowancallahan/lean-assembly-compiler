@@ -84,6 +84,7 @@ For all: options come before the operands, `--` ends them; if an option is given
 * **Limits:** all patterns of a script together at most 65536 numbers (`room`), else status 1; a line that gets 2^38 bytes long ends it with status 4. A wrong script gives status 1 and no output. The launcher takes at most 1 MB of input.
 * A file without a newline at its end gets one if another file follows; GNU leaves it away if nothing is printed after it.
 * 1 MB of text: `s/a/b/` 0.3 s, `s/[a-z]*\/b/<&>/g` 0.9 s, `s/fox/cat/g;s/error/x/;/x/p` 1.3 s. Measured, not proved.
+* **A class as the end of a range** (`[a-[=b=]]`) is refused by GNU; here (`grep` too) it is the letter.
 * **Left out of the fuzzer, because glibc is wrong or alone there:** `echo abba | sed 's;.\(a\|^/\?\|\)\{,2\};X;'` finds nothing (GNU grep does); `^` and `$` match at a newline that `s` has put into the line, but `^` does not when the pattern begins with it; stacked repetitions (`a**`), `\{2\}` at the start, an open `)` or `{` with `-E`.
 
 ### `awk`
