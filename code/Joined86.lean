@@ -537,7 +537,7 @@ theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat �
           exact .inl (good_kept now.full handed.disk gd cut)
         · exact absurd c no
 /-! ## The assumptions can be met
-For the processor and for the process here. There is no example in Lean of a machine `b` with `Now`: that `sys` comes to such states, and that the records do what `Obeys` and `Nine` say, is seen only in QEMU (sandbox/obey.py, sandbox/test.py `keep`, test/files_box.py) -/
+For the processor and for the process here. A machine `b` that meets all of them together: `machine_some`, Example86.lean. That `sys` comes to such states, and that the records do what `Obeys` and `Nine` say, is seen in QEMU (sandbox/obey.py, sandbox/test.py `keep`, test/files_box.py) -/
 theorem fetch_some (code : UInt64 → Option UInt8) : ∃ fetch : Fetch, Reads fetch code ∧ Ints fetch := by
   classical
   refine ⟨fun mem pc => if mem[pc.toBitVec]? = some 0xCD then none else (x86Decode pc (x86Fetch code (UInt64.ofBitVec pc.toBitVec))).map fun x => (⟨fun _ => some x.target⟩, x.instr, Int64.ofNat x.length), fun mem pc x a e => ?_, fun mem pc h => if_pos h⟩
