@@ -160,10 +160,10 @@ def scr (e : W) : Option (W × W) :=
 def form (ds : Defs) (nm ts : W) (k : Nat) : Option (Option (W × Nat)) :=
   (upto 9 (ts.length + 1) ts 0).bind fun (_, e) => (upto 8 (ts.length + 1) ts 0).bind fun (_, c) => 
   (if c.head? = some 8 then (upto 18 (ts.length + 1) c.tail 0).map (·.2) else some []).bind fun b =>
-  if b.head? = some 18 ∧ e.length ≤ b.length then
+  if b.head? = some 18 ∧ e.length ≤ b.length ∧ k < b.length then
     let p := pre (ts.length + 1) b.tail
     if isLP p.2 = true then (eqn ds nm ts c b p.1 k).map some else some none
-  else match scr e with
+  else match (if e.length ≤ k then none else scr e) with
     | some (x, b) => if isLP b = true then (mtc ds nm ts e x b k).map some else some none
     | none => some none
 

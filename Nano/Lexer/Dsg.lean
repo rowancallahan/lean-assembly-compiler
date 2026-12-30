@@ -1703,7 +1703,7 @@ def t286 : Nat → Buf → UInt64 → UInt64 → UInt64
       let e := t0 t i;
       let k := bget t i;
       if e == 0 then 0
-      else if (if k == 14 then 1 else if k == 5 then 1 else if k == 43 then 1 else 0) == 1 then t286 n t e (j - 1)
+      else if (if k == 14 then k1 else if k == 5 then 1 else if k == 43 then 1 else 0) == 1 then t286 n t e (j - 1)
       else if k == 6 then
         let c := t164 16777216 t e 0;
         if c == 0 then 0 else t286 n t c (j - 1)
@@ -1728,7 +1728,7 @@ def t289 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf → UInt64 
     if i < e then
       let j := t0 t i;
       if j == 0 then bnew
-      else if (if d == 0 then 1 else if bget q (d - 1) == i then 0 else 1) == 0 then
+      else if (if d == 0 then k1 else if bget q (d - 1) == i then 0 else 1) == 0 then
         if (if t282 t (bget w 4) (bget w 5) == 1 then t150 t i j (bget w 4) (bget w 5) else 0) == 1 then
           t289 n t s w e j q (d - 1) (t26 (t281 1 (t26 (t280 105 (t26 (t280 120 (t280 110 o)) 6)) 10)) 7)
         else if (if bget t i == 14 then (if t288 t w i == 1 then 1 else t287 16777216 t s 0 i j) else 1) == 0 then
@@ -1760,7 +1760,7 @@ def t291 (t : Buf) (i : UInt64) : UInt64 :=
 
 -- `LstSpec.clause` with the pattern of the list at [r, a), b at [b, c), t at [u, v): 0 rejected, 1 the clause of `[]`, 2 that of `b :: t`
 def t294 (t s : Buf) (x y z p r e b c u v a : UInt64) (o : Buf) : UInt64 × Buf :=
-  if (if bget t a == 19 then 1 else if z == 1 then (if bget t a == 15 then 1 else 0) else 0) == 1 then
+  if (if bget t a == 19 then k1 else if z == 1 then (if bget t a == 15 then 1 else 0) else 0) == 1 then
     let w := t26 (t26 (t26 (t26 (t26 (t26 bnew x) y) b) c) u) v;
     let o1 := t289 16777216 t s w r p bnew 0 o;
     if bsize o1 == 0 then (0, o1)
@@ -1837,7 +1837,7 @@ def t302 (t : Buf) (a r e c b j : UInt64) (s o : Buf) : Buf × Buf :=
   let v := if l == 0 then 0 else t140 16777216 t (l + 1) 17 0;
   if v == 0 then (s, bnew)
   else if u < b then
-    if (if j == 0 then (if v < b then 0 else 1) else 0) == 1 then
+    if (if j == 0 then (if v < b then k0 else 1) else 0) == 1 then
       let s1 := t26 (t26 (t26 s a) r) (t299 16777216 t r c 0);
       let o1 := t295 t s1 0 0 0 0 (b + 1) e (t297 (t6 16777216 t (l + 1) b (t26 (t296 t u l (t6 16777216 t r c o)) 8)));
       (s1, o1)
@@ -1880,14 +1880,14 @@ def t305 (t : Buf) (a r e : UInt64) (s o : Buf) : UInt64 × (Buf × Buf) :=
   let c := t140 16777216 t r 8 0;
   let b := if c == 0 then 0 else if bget t c == 8 then t140 16777216 t (c + 1) 18 0 else bsize t;
   if (if g == 0 then g else b) == 0 then (0, (s, o))
-  else if (if g < b then 0 else bget t b) == 18 then
+  else if (if g < b then 0 else if b < e then bget t b else 0) == 18 then
     let (j, q) := t290 16777216 t (b + 1) 0;
     if t306 t q == 1 then
       let (s1, o1) := t302 t a r e c b j s o;
       (if bsize o1 == 0 then 0 else 2, (s1, o1))
     else (1, (s, o))
   else
-    let p := t304 t g;
+    let p := if g < e then t304 t g else 0;
     if (if p == 0 then 0 else t306 t p) == 1 then
       let x := t147 t (g + 1);
       let (s1, o1) := t303 t a r e g x (t147 t x) p s o;
