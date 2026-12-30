@@ -12,4 +12,9 @@ theorem machine_always [P : Sand.Progs] [B : Sand.Boots] {c : Asm.Cpu} {fetch : 
     (name : Base.slice c.mem Sand.Code.BLOCKS 16 = Sand.BLOCK_GUID) (tab : ∀ (k : Nat), k < 6 → Asm.ld8 c.mem (Sand.Code.TABLE + 8 * k) = P.at' k) (means : Means Sand.Boots.firm fetch) (d : Sand.Disks) (n : Nat) :
     Sand.Begins (fun l c' => (l = Sand.behind Sand.Code.stop) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.Safe (Sand.Kept d) n d l c'))) Sand.prog c :=
   Sand.machine_never add boot gate system copy name tab (boxed means) d n
+/-- **the first promise**: the same, and from the moment at which rights are typed up to the next prompt only the blocks change that these rights allow to write (`Sand.Rule`) -/
+theorem machine_typed9 [P : Sand.Progs] [B : Sand.Boots] {c : Asm.Cpu} {fetch : Fetch} (add : c.reg 12 = B.add) (boot : c.reg 6 = B.boot) (gate : c.reg 14 = B.gate) (system : c.reg 13 = B.system) (copy : c.reg 7 = B.copy)
+    (name : Base.slice c.mem Sand.Code.BLOCKS 16 = Sand.BLOCK_GUID) (tab : ∀ (k : Nat), k < 6 → Asm.ld8 c.mem (Sand.Code.TABLE + 8 * k) = P.at' k) (means : Means Sand.Boots.firm fetch) (d : Sand.Disks) (n : Nat) :
+    Sand.Begins (fun l c' => (l = Sand.behind Sand.Code.stop) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (∃ (s : _root_.Sys.State), (_root_.Sys.Start s) ∧ (s.disk = d) ∧ (Sand.Rule s d c') ∧ (Sand.Each s n d l c')))) Sand.prog c :=
+  Sand.machine_typed add boot gate system copy name tab (boxed means) d n
 end Box.X64
