@@ -111,6 +111,27 @@ The rule (`Nano/Lexer/DotSpec.lean`) and the code agree, so no proof is contradi
 Values against the older compilers, 7,663 programs: 7,082 the same, 581 older ones out of memory, 0 different. Frees: of 176,883 accepted programs none is compiled without them (`nofallback.py`).
 Big texts (`bigtext.py`, 584): 131 compile, 361 refused, 0 out of work memory (142 before), 41 with a full list, 51 without an answer in 60 s.
 
+## With lists taken apart (4cb2be54), texts (dc5837e1), both (5d84c48b)
+Wrong values: 0. The hole of stray words is closed from dc5837e1 on; before it, 4cb2be54 still had it (2 programs of `listforms.py`, 152 of `stray`).
+In the tables: programs / accepted / wrong. **4cb2be54** against 3ead5591, the complete sets, 5.67 million programs: nothing lost, nothing gained, the same code for all; 32,816 accepted programs, all with their frees.
+**dc5837e1**: `stray` 166,280 / 424 / 0, `every` 114,016 / 550 / 0. 6 right programs are lost, all because `String` is now a reserved name.
+
+| 5d84c48b | programs | accepted | wrong |
+|---|---|---|---|
+| `listforms.py`: `[]` and `b :: t` in heads and in `match`, three deep, with other arguments, names, one word changed, stray words, long lists, many rounds | 501,157 | 11,696 | 0 |
+| `textforms.py`: every character, lengths, places, the borders of a text, names, one word changed, stray words | 408,950 | 10,974 | 0 |
+| `bothforms.py`: texts and list patterns in one program | 394,274 | 6,819 | 0 |
+| `small.py`: ALL programs up to a size: `put`, `prop`, `bool` | 288,906 | 75,759 | 0 |
+| `holes.py`: every two names or numbers replaced by `_` | 226,139 | 350 | 0 |
+| `lexgen.py`: `stray`, `every` | 280,296 | 974 | 0 |
+
+The small sets are complete, so for these shapes nothing is left to try: `a op b`, `¬`, `!`, `∧`, `∨`, brackets and conditions in every order up to three operators.
+
+## Every feature with every other one (17853291)
+`pairs.py`: 51 features, 1,326 pairs, each pair in 7 arrangements, 9,282 programs. Lean takes 9,275, nano 6,518, wrong 0. **No pair of features that nano takes alone is always refused.**
+7 of the 51 are not taken alone: `let c := a < b` (a `Bool` name), a def by several equations on numbers, `<|` with `|>`, `max`, and three ways to build a list with `::` and `++` (the next step of the lists).
+Without these, 412 of 6,930 programs are refused, all by arrangement: a `match`, or a `let` that takes a structure or a pair, in the middle of a calculation (`(match .. ) * 3`), and a section in a section.
+
 ## 60 of the 822 unnoticed trials, one by one
 Drawn with `sample.py 60 20261230`; one line each in `sixty.tsv`. nano itself is right in all 60; the question is why breaking the comparison is not noticed.
 
@@ -125,3 +146,5 @@ Drawn with `sample.py 60 20261230`; one line each in `sixty.tsv`. nano itself is
 | not decided: about 29,000 changed programs show nothing, no second check found | 8 |
 
 So about a quarter of the 822 are gaps in the programs, not in the compiler. Of the 15, 6 are names one letter off a reserved word, 1 is a reserved name for a structure, 3 are operators beside `|>`, 5 stand alone. `names` and `pipes` are made after them.
+
+**After it, a program for every trial that has one** (`witness.py`): of the 421 unnoticed trials from number 4,700 on (behind the front end), the programs with lists and texts notice 58: 52 refuse a right program or change its code, 6 accept a wrong one. Those programs are in `fixed.json` now, 51 in all, and run in the gate in about a second. The front end's trials are not done yet (24 of 692).

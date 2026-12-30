@@ -30,3 +30,18 @@ Order: `prep.sh`, `pool.py`, `gatepool.py`, `cc -O2 many.c -o many`, then
 * `stops.py`: 85 programs that once ran out of memory, and 2,992 forms of a list whose last use is one read.
 * `bigtext.py`: every construct in texts of 8 KB to 1 MB, against the outcomes in `bigtext.txt`.
 * `codecheck.py`: the checks behind the front end, with ordinary programs (`code.tsv`).
+## New forms, each with its own generator
+All take `[PART [EVERY]]`; EVERY takes each n-th program. What nano accepts goes to Lean; the head of each file lists its parts.
+* `optforms.py` (`a%b`, `(8 : UInt64)`, `if` with `[]`), `listforms.py` (lists taken apart), `textforms.py` (texts, characters), `bothforms.py` (the two together), `buildforms.py` (lists built with `::`, `++`, `[e]`; for a compiler that has them).
+* `small.py KIND [OPS [EVERY]]`: ALL programs of a small grammar. `holes.py`: every two names or numbers replaced by `_`.
+* `lexgen.py stray`, `every`, `names`, `pipes`: a word where none belongs, every token in front of every token, names one letter off a reserved one, `|`.
+* `pairs.py [OUT.tsv [FEATURE]]`: every feature with every other one, and the table of accepted programs per pair. **A new form of nano: one line in `FEATS`, then run it.** It shows pairs that are never accepted, which no other set does.
+* `fixed.py`, `fixed.json`: single programs that were hard to find, with Lean's answer; first in the gate step `lexgen`. `fixed.py add FILE.json` puts more in.
+## Lists that grow
+`growforms.py`: `size` and `alive` (values around every block size, many lists at once), `end` (work memory to the byte: below the least only status -1 and no output), `huge` (beyond 2^21), `reuse`, `leak`.
+A lost list costs only 48 bytes there, so `frees.py` no longer notices it: `leak` compares the highest address used with 300 and with 900 rounds. Control: `COMP=` a compiler without frees (`memory/free/build.py` makes `plain`) must fail in `leak` and `reuse`.
+## Two compilers
+* `lost.py OLD NEW` where most of the machine code is the same; `lostval.py OLD NEW [EVERY]` where it all differs: it runs both codes and compares values, each pair of codes once. `SETS=forms`: the new forms in place of the complete sets.
+## Why a broken check goes unnoticed
+`sample.py` (draws trials), `hunt.py` (programs around one check), `together.py` (breaks two checks at once), `hand.py` (hand-written programs), `witness.py` (a pack against all unnoticed trials). Results: `sixty.tsv`, `Testing/notes/ATTACKS.md`.
+`limitwhy.py`, `limitlist.py`: which table of the compiler ends each of `limits.py`' programs (`Testing/notes/COMPILER_LIMITS.md`).
