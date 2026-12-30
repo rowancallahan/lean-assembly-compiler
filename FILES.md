@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Changing files: the plan
-**So far: all six operations, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/change.lean`). Tested against each other, nothing proved.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
+**So far: all six operations, as a Lean function that gives the orders (`files/Change.lean`) and as a nano program (`files/nano/change.lean`). Tested against each other. Proved of the Lean function so far: (3), every write is a whole sector of the range and never the first one (`proofs/Inside.lean`, `inside`); of the nano program nothing.** What is to be proved stands in `spec/Files.lean`; the structure `Right` at its end is the whole promise.
 
 **One switch.** Every operation prepares what nobody can see yet, then writes **one sector** that switches from the old tree to the new one, then cleans up. The disk stays FAT32, and its meaning is what our proved reader says.
 

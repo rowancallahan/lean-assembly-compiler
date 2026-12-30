@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Files
-/-! # The library that changes files: a disk and an operation, and out come the orders, or a reason. Tested by test/crash.py; not proved. -/
+/-! # The library that changes files: a disk and an operation, and out come the orders, or a reason. Tested by test/crash.py. Proved: `inside` (proofs/Inside.lean). -/
 namespace Files
 open Fat
 /-! ## The disk may be changed: `Sound`, computed -/
@@ -77,12 +77,7 @@ def most : Nat := 900000
 /-- **The one limit of a workspace:** its clusters have numbers below this. 256 MiB with clusters of 4 KiB. nano takes 1 MiB of input, and the table must fit in -/
 def wide : Nat := 65536
 /-- the clusters that the table calls free, the first `k` of them -/
-def spare (D : Disk) (V : Vol) (k : Nat) : List Nat := Id.run do
-  let mut l := #[]
-  for c in [2:V.top] do
-    if l.size = k then break
-    if Fat.after D V c = 0 then l := l.push c
-  return l.toList
+def spare (D : Disk) (V : Vol) (k : Nat) : List Nat := ((List.range' 2 (V.top - 2)).filter fun c => Fat.after D V c = 0).take k
 /-- a new entry `e` for the content in the clusters `new`: the groups of writes -/
 def enter (D : Disk) (V : Vol) (dir : List Nat) (a : Name) (e : List UInt8) (new : List Nat) (data : List UInt8) : Except Reason (List Writes) := do
   let l := slots D V dir
@@ -129,58 +124,80 @@ def without (D : Disk) (s : Slot) (ps : List Slot) (new : List UInt8) : Writes �
 def remove (D : Disk) (V : Vol) (s : Slot) (ps : List Slot) (old : List Nat) : List Writes :=
   let (w, more) := without D s ps [0xE5]
   [unknown D V, w, table D V (old.map (·, 0)) ++ more]
-def writes (D : Disk) (V : Vol) (op : Op) : Except Reason (List Writes) := do
-  let p := match op with | .write p _ | .append p _ | .delete p | .rename p _ | .mkdir p | .rmdir p => p
-  let some a := p.getLast? | throw .illegal
-  if ¬ p.all fineB then throw .illegal
-  if let .rename _ q := op then if ¬ q.all fineB then throw .illegal
-  let c ← go D V p.dropLast V.root
-  let some dir := run D V 4096 c | throw .damaged
-  let l := slots D V dir
-  let live := l.takeWhile (·.e.getD 0 0 != 0)
-  let named (a : Name) := live.zipIdx.filter fun (s, _) => Dir.listed s.e ∧ s.e.take 11 = a
-  let found ← match named a with | [] => pure none | [x] => pure (some x) | _ => throw .twice
-  match op, found with
-  | .write _ data, none => make D V dir a 0x20 data.length (clusters V data.length) fun _ => data
-  | .mkdir _, none => make D V dir a 0x10 0 1 fun f => fresh (dots.getD 0 []) 0x10 f 0 ++ fresh (dots.getD 1 []) 0x10 (if c = V.root then 0 else c) 0
-  | _, none => throw .illegal
-  | .mkdir _, _ => throw .illegal
-  | .rename _ q, some (s, i) =>
-    let b := q.getLastD []
-    if 2 ≤ (named b).length then throw .twice
-    if (named b).length = 1 then throw .illegal
-    let (w, more) := without D s (pieces a l i) b
-    return [w, more]
-  | .rmdir _, some (s, i) =>
-    if ¬ isDir s.e then throw .illegal
-    let some es := Dir.all D V 4096 (cluster s.e) | throw .damaged
-    if es.any fun e => Dir.listed e ∧ e.take 11 ∉ dots then throw .illegal
-    let some old := run D V 4096 (cluster s.e) | throw .damaged
-    return remove D V s (pieces a l i) old
-  | op, some (s, i) =>
-    if isDir s.e then throw .illegal
-    let some old := own D V s.e | throw .damaged
-    match op with
-    | .write _ data => swap D V s old data
-    | .append _ more =>
-      let size := le s.e 28 4
-      if most < size + more.length then throw .tooLong
-      let data := (old.flatMap (Fat.bytes D V)).take size ++ more
-      if clusters V data.length ≠ old.length then swap D V s old data else
-        -- it fits into the last cluster: the bytes behind the old end, which nobody reads yet; then the size
-        let k := size / 512
-        let n := (data.length + 511) / 512 - k
-        let g := if more = [] then [] else (List.range' (first V (old.getLastD 0) + (k - (old.length - 1) * V.per)) n).zip (sectors (data.drop (512 * k)) n)
-        return [g, [(s.sector, patch (D s.sector) (32 * s.at') (points s.e (cluster s.e) data.length))]]
-    | _ => return remove D V s (pieces a l i) old
+/-- The last name `a` of a path: its directory (first cluster `up`, all clusters `dir`), the places in it, and the entry with this name and its number, if there is one -/
+structure Spot where (a : Name) (up : Nat) (dir : List Nat) (found : Option (Slot × Nat))
+/-- the entries with a name in a directory -/
+def named (D : Disk) (V : Vol) (dir : List Nat) (a : Name) : List (Slot × Nat) := ((slots D V dir).takeWhile (·.e.getD 0 0 != 0)).zipIdx.filter fun (s, _) => Dir.listed s.e ∧ s.e.take 11 = a
+def seek (D : Disk) (V : Vol) (p : Path) : Except Reason Spot :=
+  if p = [] ∨ p.all fineB = false then .error .illegal else
+  match go D V p.dropLast V.root with
+  | .error r => .error r
+  | .ok c => match run D V 4096 c with
+    | none => .error .damaged
+    | some dir => match named D V dir (p.getLastD []) with
+      | [] => .ok ⟨p.getLastD [], c, dir, none⟩
+      | [x] => .ok ⟨p.getLastD [], c, dir, some x⟩
+      | _ => .error .twice
+/-- an old entry `s` gets the content `more` behind its own -/
+def longer (D : Disk) (V : Vol) (s : Slot) (old : List Nat) (more : List UInt8) : Except Reason (List Writes) :=
+  let size := le s.e 28 4
+  if most < size + more.length then .error .tooLong else
+  let data := (old.flatMap (Fat.bytes D V)).take size ++ more
+  if clusters V data.length ≠ old.length then swap D V s old data else
+    -- it fits into the last cluster: the bytes behind the old end, which nobody reads yet; then the size
+    let k := size / 512
+    let n := (data.length + 511) / 512 - k
+    let g := if more = [] then [] else (List.range' (first V (old.getLastD 0) + (k - (old.length - 1) * V.per)) n).zip (sectors (data.drop (512 * k)) n)
+    .ok [g, [(s.sector, patch (D s.sector) (32 * s.at') (points s.e (cluster s.e) data.length))]]
+/-- the entry `s` gets the name `b`, which must be free -/
+def renamed (D : Disk) (V : Vol) (w : Spot) (s : Slot) (i : Nat) (b : Name) : Except Reason (List Writes) :=
+  if fineB b = false then .error .illegal else
+  if 2 ≤ (named D V w.dir b).length then .error .twice else
+  if (named D V w.dir b).length = 1 then .error .illegal else
+  let (x, more) := without D s (pieces w.a (slots D V w.dir) i) b
+  .ok [x, more]
+/-- the directory `s` goes, if nothing is in it -/
+def emptied (D : Disk) (V : Vol) (w : Spot) (s : Slot) (i : Nat) : Except Reason (List Writes) :=
+  match Dir.all D V 4096 (cluster s.e), run D V 4096 (cluster s.e) with
+  | some es, some old => if es.any fun e => Dir.listed e ∧ e.take 11 ∉ dots then .error .illegal else .ok (remove D V s (pieces w.a (slots D V w.dir) i) old)
+  | _, _ => .error .damaged
+def writes (D : Disk) (V : Vol) (op : Op) (w : Spot) : Except Reason (List Writes) :=
+  match op, w.found with
+  | .write _ data, none => make D V w.dir w.a 0x20 data.length (clusters V data.length) fun _ => data
+  | .mkdir _, none => make D V w.dir w.a 0x10 0 1 fun f => fresh (dots.getD 0 []) 0x10 f 0 ++ fresh (dots.getD 1 []) 0x10 (if w.up = V.root then 0 else w.up) 0
+  | .rename _ q, some (s, i) => renamed D V w s i (q.getLastD [])
+  | .rmdir _, some (s, i) => if isDir s.e then emptied D V w s i else .error .illegal
+  | .mkdir _, some _ => .error .illegal
+  | _, none => .error .illegal
+  | op, some (s, i) => if isDir s.e then .error .illegal else match own D V s.e with
+    | none => .error .damaged
+    | some old => match op with
+      | .write _ data => swap D V s old data
+      | .append _ more => longer D V s old more
+      | _ => .ok (remove D V s (pieces w.a (slots D V w.dir) i) old)
+def Op.path : Op → Path | .write p _ | .append p _ | .delete p | .rename p _ | .mkdir p | .rmdir p => p
+/-- what is refused without a look at the disk -/
+def early : Op → Option Reason
+  | .write _ data => if most < data.length then some .tooLong else none
+  | .rename p q => if p.dropLast ≠ q.dropLast ∨ p = [] ∨ q = [] then some .illegal else none
+  | _ => none
+/-- the new name of `rename` can be typed -/
+def Op.typed : Op → Bool | .rename _ q => q.all fineB | _ => true
 /-- **The library.** The whole tree is looked at before each operation: somebody may have changed the disk since the last one. -/
-def change (n : Nat) (D : Disk) (op : Op) : Except Reason (List Order) := do
-  if let .write _ data := op then if most < data.length then throw .tooLong
-  if let .rename p q := op then if p.dropLast ≠ q.dropLast ∨ p = [] ∨ q = [] then throw .illegal
-  let some V := vol (D 0) | throw .damaged
-  if wide < V.top then throw .tooLong
-  if ¬ sound n D V then throw .damaged
-  return orders (← writes D V op)
+def change (n : Nat) (D : Disk) (op : Op) : Except Reason (List Order) :=
+  match early op with
+  | some r => .error r
+  | none => match vol (D 0) with
+    | none => .error .damaged
+    | some V =>
+      if wide < V.top then .error .tooLong else
+      if ¬ sound n D V then .error .damaged else
+      if ¬ op.typed then .error .illegal else
+      match seek D V op.path with
+      | .error r => .error r
+      | .ok w => match writes D V op w with
+        | .error r => .error r
+        | .ok gs => .ok (orders gs)
 /-- what the user reads -/
 def Reason.text : Reason → String
   | .damaged => "nothing changed: this disk is damaged, or its files share space. Its files can still be read; copy them to another disk"

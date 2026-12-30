@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Volumes
-/-! # Changing files: what a right library does. Nothing here is proved of a program yet.
+/-! # Changing files: what a right library does. Proved of files/Change.lean so far: `inside`.
 The library gets a range of `n` sectors, numbered from 0, and an operation. It answers with a list of orders, or with a reason and no orders. What a disk means is what our proved reader says. The plan: FILES.md. -/
 namespace Files
 abbrev Disk := Nat → List UInt8
