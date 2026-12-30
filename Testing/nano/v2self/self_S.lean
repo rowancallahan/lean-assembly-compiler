@@ -5700,9 +5700,9 @@ def w27 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
   | 0, e, q, w, a => (e, 0)
   | m + 1, e, q, w, a => if w == 0 then (e, if a == 1 then 1 else 0) else if bget e (4 * q) == 0 then w27 m (w0 e (4 * q) a) (q + 1) (w - 1) 1 else (e, 0)
 
-/-- **the eraser**: 1 iff z's n nodes from word y on are x's from word i on, when every name from slot b on is read as its value, a `free` as nothing and a pair
-of one as its field; `e`: 4 q the place d of slot q's value (0 not named yet), 4 q + 2 the one place where it may be read (w11), 2 j + 1 the nodes and places to
-come back to, k of them; no CONTINUE in a value (k > 0), a pair of one only there -/
+/-- **the eraser**: 1 iff z's n nodes from word y on are x's from word i on, when every name from slot b on is read as its value and a `free` as nothing.  A name's value that is a
+pair of one is read as its field; every other pair of one is x's too.  `e`: 4 q the place d of slot q's value (0 not named yet), 4 q + 2 the one place where it may be
+read (w11), 2 j + 1 the nodes and places to come back to, k of them; no CONTINUE in a value (k > 0) -/
 def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, x, z, b, i, y, n, k, e => 0
   | m + 1, x, z, b, i, y, n, k, e =>
@@ -5723,8 +5723,7 @@ def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
     else if (if c == 2 then (if q < b then 0 else 1) else k0) == 1 then
       let d := bget e (4 * q);
       if (if bget e (4 * q + 2) == y then (if bget z (d - 1) == bget z (y + 2) then 1 else 0) else k0) == 1 then
-        w24 m x z b i d 1 (k + 2) (w0 (w0 e (2 * k + 1) (n - 1)) (2 * k + 3) (y + 3)) else 0
-    else if (if c == 6 then q else 0) == 1 then (if k == 0 then 0 else w24 m x z b i (y + 2) n k e)
+        w24 m x z b i (if (bget z d ^^^ 6) ||| (bget z (d + 1) ^^^ 1) == 0 then d + 2 else d) 1 (k + 2) (w0 (w0 e (2 * k + 1) (n - 1)) (2 * k + 3) (y + 3)) else 0
     else if (if c == 11 then k else 0) == 0 then
       (if w28 8 x z i y l == 1 then w24 m x z b (i + l) (y + l) (n - 1 + w1 z y) k e else 0)
     else 0
@@ -5744,8 +5743,7 @@ def w35 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
     if w == 0 then (e, 1) else
     if (if g == 1 then bget e (4 * s) else 0) == 0 then w35 m (w0 (w0 e (4 * s) y) (4 * s + 2) n) (s + 1) (w - 1) y n g else (e, 0)
 
-/-- **the scopes**: 1 iff in z's n nodes from word y on every `free` is of a slot in scope, no new slot (b and up) is written in its own scope, a pair of one is the
-value of a let of some words, and a call of the def u itself hands on the fuel; `e`: w34's, and 2 k + 1 the last place where k nodes were left -/
+/-- **the scopes**: 1 iff in z's n nodes from word y on every `free` is of a slot in scope, no new slot (b and up) is written in its own scope, and a call of the def u itself hands on the fuel; `e`: w34's, and 2 k + 1 the last place where k nodes were left -/
 def w33 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, z, y, n, b, p, u, e => 0
   | m + 1, z, y, n, b, p, u, e =>
@@ -5758,10 +5756,7 @@ def w33 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
         let w := bget z (y + 2);
         if (if w32 z y == 0 then w34 e1 (bget z (y + 6)) p else 1) == 0 then 0 else
         let (e2, r) := w35 1048576 e1 s w y n (if s < b then 0 else 1);
-        if r == 0 then 0 else
-        if (bget z (y + 3) ^^^ 6) ||| (bget z (y + 4) ^^^ 1) == 0 then (if w == 0 then 0 else w33 m z (y + 5) (n + 1) b p u e2)
-        else w33 m z (y + 3) (n + 1) b p u e2
-      else if (if c == 6 then bget z (y + 1) else 0) == 1 then 0
+        if r == 0 then 0 else w33 m z (y + 3) (n + 1) b p u e2
       else if (if c == 8 then (if bget z (y + 1) == u then ((bget z (y + 3) ^^^ 2) ||| bget z (y + 4)) ||| (bget z (y + 5) ^^^ 1) else 0) else 0) == 0 then w33 m z (y + w2 z y) (n - 1 + w1 z y) b p u e1
       else 0
     else 0
@@ -5831,13 +5826,15 @@ def w13 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf
 def w14 (x z e : Buf) (j : UInt64) : Buf × Buf :=
   let i := bget e 2;
   (w5 16777216 z x i (j - i), bset e 2 j)
+/-- behind q, which begins a name, the value z[o ..] comes: if it is a pair of one (`len o` of a built list) it gets a pair of one around it, for the eraser takes one away -/
+def w52 (q z : Buf) (o : UInt64) : Buf := if (bget z o ^^^ 6) ||| (bget z (o + 1) ^^^ 1) == 0 then bpush (bpush q 6) 1 else q
 /-- `o` = the place in z where the end of a path began, a = its entries, w of them, c = 1: it is CONTINUE; g before it, `let r := it; h; r` around it -/
 def w15 (z e y g h : Buf) (o a w c : UInt64) : Buf × Buf :=
   let r := bget e 1;
   let m := bsize h;
   let z0 := (if m == 0 then z else if c == 1 then bset z o 1 else z);
   let g0 := (if m == 0 then g else bpush (bpush (bpush g 5) r) w);
-  let g1 := (if (if m == 0 then 0 else c) == 1 then bpush g0 6 else g0);
+  let g1 := (if m == 0 then g0 else if c == 1 then bpush g0 6 else w52 g0 z0 o);
   let b := bsize z0;
   let n := bsize g1;
   let z1 := w7 16777216 (w6 16777216 (o40 16777216 z0 (b + n)) o b n) g1 o 0;
@@ -5855,10 +5852,11 @@ def w21 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 �
 def w22 (z e v : Buf) (o p a w k : UInt64) : Buf × Buf :=
   let r := bget e 1;
   let b := bsize z;
-  let q := w5 16777216 (bpush (bpush (bpush bnew 5) r) w) z o (b - o);
+  let q := w5 16777216 (w52 (bpush (bpush (bpush bnew 5) r) w) z o) z o (b - o);
   let n := bsize q;
-  let z1 := w7 16777216 (w6 16777216 (o40 16777216 z (b + 6)) p o n) q p 0;
-  (bset (bset (bset z1 (b + 3) 2) (b + 4) r) (b + 5) w, bset (bset (w13 256 e v a r w) 1 (r + w)) (15 + 5 * k) (p + n))
+  let m := o + n;
+  let z1 := w7 16777216 (w6 16777216 (o40 16777216 z (m + 3)) p o n) q p 0;
+  (bset (bset (bset z1 m 2) (m + 1) r) (m + 2) w, bset (bset (w13 256 e v a r w) 1 (r + w)) (15 + 5 * k) (p + n))
 /-- 1 iff x[i, j) names slot q, but not only as the list of a `bsize` or `bget` -/
 def w44 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, q, i, j => 0
@@ -5954,7 +5952,7 @@ def w51 (x s f v z e : Buf) (j k a : UInt64) : Buf × (Buf × UInt64) :=
   let w := bget s (14 + 8 * k) - u;
   let r := bget e3 1;
   let p := w3 16777216 z2 (bget e3 (11 + 5 * k) + 2) 2;
-  let q := w5 16777216 (w5 16777216 (bpush (bpush (bpush bnew 5) r) w) z2 p (o - p)) g 0 (bsize g);
+  let q := w5 16777216 (w5 16777216 (w52 (bpush (bpush (bpush bnew 5) r) w) z2 p) z2 p (o - p)) g 0 (bsize g);
   let q1 := w5 16777216 (bpush (bpush (bpush q 2) r) w) z2 o (bsize z2 - o);
   (w7 16777216 (o40 16777216 z2 (p + bsize q1)) q1 p 0, (bset (w13 256 e3 v u r w) 1 (r + w), 1))
 /-- one step of the walk (`o30`) with its looks: z = what is written; the last word is 1 if something was changed; if not, this is `o30` -/
