@@ -103,7 +103,7 @@ def Op.need (D : Disk) (V : Fat.Vol) : Op → Nat
 def Because (most wide n : Nat) (D : Disk) (op : Op) : Reason → Prop
   | .damaged => ¬ Sound n D
   | .twice => ∃ p es a, Dir.inside D p = some es ∧ 2 ≤ (es.filter fun e => Dir.listed e ∧ e.take 11 = a).length
-  | .illegal => ¬ op.legal (tree D)
+  | .illegal => ¬ op.legal (tree D) ∨ ∃ p es e, op = .rmdir p ∧ Dir.inside D p = some es ∧ e ∈ es ∧ Dir.listed e ∧ e.take 11 ∉ dots      -- not empty, also if all names in it stand twice
   | .full => ∃ V, Fat.vol (D 0) = some V ∧ free D V < op.need D V
   | .crowded => ∃ p es, Dir.inside D p = some es ∧ 65535 ≤ es.length
   | .tooLong => (∃ V, Fat.vol (D 0) = some V ∧ wide < V.top) ∨ ∃ p b, (op = .write p b ∨ ∃ old m, op = .append p m ∧ tree D p = some (.file old) ∧ b = old ++ m) ∧ most < b.length

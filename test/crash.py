@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""crash.py SERVER N [SEED]: `write` of files/Change.lean on N small disk images, two of three hostile, each with up to three operations. SERVER: the program of files_host.sh.
-After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
+"""crash.py SERVER N [SEED]: the operations of files/Change.lean (OPS="write delete": only these) on N small disk images, two of three hostile, each with up to three operations. SERVER: the program of files_host.sh.
+After every prefix of the writes, and after random subsets of the writes between two flushes, a second reading of FAT32, written here, must find the old tree or the new one, a sound disk, and all other bytes of the directories as they were; fsck.fat may find lost clusters, or pieces of the long name of an entry that is gone, and nothing else; mtools must read the file; the reader of the specification must agree. Between two operations a hostile program may change the disk, or the power may go. NANO="HOST CODE": the nano program, run by files_host, must give the same answer and the same orders, byte for byte; with ONLY=1 nothing else is looked at, which is faster; HARM=K: only this kind of damage. UNPROVEN test glue."""
 import collections, os, random, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
-END = 0x0FFFFFF8; DOTS = (b".          ", b"..         ")
+END = 0x0FFFFFF8; OPS = os.environ.get("OPS", "write append delete rename mkdir rmdir").split(); DOTS = (b".          ", b"..         ")
 def checksum(a):
     s = 0
     for b in a: s = ((s & 1) << 7 | s >> 1) + b & 255
@@ -32,7 +32,7 @@ class Fat:      # a reading of the disk, from Microsoft's specification and the 
         if c < END: raise Bad("chain goes on")
         return l
     def walk(f):
-        f.used = collections.Counter(); f.tree = {(): None}; f.dirs = {}; f.twice = set(); f.where = {}; todo = [((), f.root)]
+        f.used = collections.Counter(); f.tree = {(): None}; f.dirs = {}; f.inside = {}; f.twice = set(); f.where = {}; todo = [((), f.root)]
         while todo:
             p, c = todo.pop(0); cs = f.chain(c); places = [f.at(c) + i for c in cs for i in range(0, f.per * 512, 32)]; f.dirs[p] = (cs, places); names = collections.Counter(); es = []
             for a in places:
@@ -40,6 +40,7 @@ class Fat:      # a reading of the disk, from Microsoft's specification and the 
                 if e[0] == 0: break
                 if e[0] == 0xE5 or e[11] & 8 or e[:11] in DOTS: continue
                 es.append((a, e)); names[e[:11]] += 1
+            f.inside[p] = len(es)
             for a, e in es:
                 size = f.u(a + 28, 4); c = f.u(a + 26, 2) | f.u(a + 20, 2) << 16; q = p + (bytes(e[:11]),); one = names[e[:11]] == 1 and not any(q[:i] in f.twice for i in range(1, len(q)))
                 if names[e[:11]] > 1: f.twice.add(q)
@@ -150,21 +151,39 @@ def harm(R, d):      # what a hostile program writes; often the disk is still so
     elif k == 18: a = R.choice(range(f.table * 512, f.data * 512)); d[a] ^= 1 << R.randrange(8)
     else: d[e:e + 11] = R.choice([DOTS[0], DOTS[1], b"\xe5" * 11, b" " * 11, b"a       txt", b"\0" * 11])
     return "one thing"
-def expected(f, p, data):      # the answer, and whether the directory must grow
+def expected(f, op, p, data, q):      # the answer, and whether the directory must grow
+    if op == "rename" and p[:-1] != q[:-1]: return "illegal", 0
     if f.why: return "damaged", 0
-    if any(map(ODD, p)): return "illegal", 0
+    if any(map(ODD, p)) or op == "rename" and ODD(q[-1]): return "illegal", 0
     for i in range(1, len(p)):
         if p[:i] in f.twice: return "twice", 0
         if p[:i] not in f.dirs or f.tree.get(p[:i], 0) is not None: return "illegal", 0
     if p in f.twice: return "twice", 0
-    k = -(-len(data) // (f.per * 512))
-    if p in f.tree: return ("illegal", 0) if f.tree[p] is None else ("ok" if k <= f.free() else "full", 0)
+    there = p in f.tree; folder = there and f.tree[p] is None; k = -(-len(data) // (f.per * 512)) if op == "write" else 1
+    if op == "rename": return "illegal" if not there or p == q else "twice" if q in f.twice else "illegal" if q in f.tree else "ok", 0
+    if op == "rmdir": return "illegal" if not folder or f.inside[p] else "ok", 0
+    if op == "delete": return "illegal" if not there or folder else "ok", 0
+    if op == "append":
+        if not there or folder: return "illegal", 0
+        z = len(f.tree[p]); size = f.per * 512
+        if z + len(data) > 900000: return "tooLong", 0
+        k = -(-(z + len(data)) // size); return "ok" if k == -(-z // size) or k <= f.free() else "full", 0
+    if there: return ("illegal", 0) if op == "mkdir" or folder else ("ok" if k <= f.free() else "full", 0)
     places = f.dirs[p[:-1]][1]; grow = all(f.d[a] not in (0, 0xE5) for a in places)
     return "ok" if k + grow <= f.free() else "full", grow
 def fsck(path, ok):
     r = subprocess.run(["fsck.fat", "-n", path], capture_output=True, text=True); l = [x.strip() for x in r.stdout.splitlines()[1:]]
-    bad = [x for x in l if x and not re.match(r"Reclaimed \d+ unused cluster|Leaving filesystem unchanged|Free cluster summary uninitialized|.*\d+ files, \d+/\d+ clusters" + ("" if ok else r"|FATs differ but appear|Using first FAT"), x)]
+    bad = [x for x in l if x and not re.match(r"Reclaimed \d+ unused cluster|Leaving filesystem unchanged|Free cluster summary uninitialized|.*\d+ files, \d+/\d+ clusters" + ("" if ok else r"|FATs differ but appear|Using first FAT|Wrong checksum for long file name|\(Short name .* may have changed|Not auto-correcting this|Orphaned long file name part|Auto-deleting"), x)]
     assert not bad, bad; assert ok < 2 or r.returncode == 0, l
+def after(op, t, p, data, q):      # the new tree
+    if op in ("write", "mkdir"): return {**t, p: data if op == "write" else None}
+    if op == "append": return {**t, p: t[p] + data}
+    if op == "rename": return {q + a[len(p):] if a[:len(p)] == p else a: b for a, b in t.items()}
+    return {a: b for a, b in t.items() if a != p}
+def front(f, p):      # the pieces of the long name in front of an entry
+    q = f.dirs[p[:-1]][1]; i = q.index(f.where[p]); l = []
+    while i > 0 and len(l) < 20 and f.d[q[i - 1]] != 0xE5 and f.d[q[i - 1] + 11] & 63 == 15 and f.d[q[i - 1] + 13] == checksum(p[-1]): i -= 1; l.append(q[i])
+    return l
 def session(server, other, seed, T, say):
     R = random.Random(seed); hostile = seed % 3 != 0; img, dat, out = T + "/i", T + "/d", T + "/o"; d = Make(R).d; f = Fat(d); assert not f.why, f.why; clean = whole = True; open(img, "wb").write(d); fsck(img, 1)
     if hostile and R.random() < .03: d = base(1, 256, 3); clean = False; say["three tables"] += 1
@@ -175,16 +194,19 @@ def session(server, other, seed, T, say):
             for _ in range(R.choice([1, 1, 2])): h = harm(R, d); hint = h[1] if isinstance(h, tuple) else hint; say["harm: " + (h if isinstance(h, str) else h[0])] += 1
             clean = False
         f = Fat(d); files = [p for p in f.tree if p] if not f.why else []; twins = sorted(f.twice) if not f.why else []; dirs = list(f.dirs) if not f.why else [()]
-        p = R.choice(files) if files and R.random() < .5 else R.choice(dirs) + (raw(R.choice(["NEW.TXT", name(R)])),); p = R.choice(twins) + (() if R.random() < .5 else (raw("NEW.TXT"),)) if twins and R.random() < .8 else p; p = hint + (raw("NEW.TXT"),) if hint in dirs else p; p = p if R.random() < .95 else p + (raw("X"),)
+        p = R.choice(files) if files and R.random() < .5 else R.choice(dirs) + (raw(R.choice(["NEW.TXT", name(R)])),); p = R.choice(twins) + (() if R.random() < .5 else (raw("NEW.TXT"),)) if twins and R.random() < .8 else p; p = hint + (raw("NEW.TXT"),) if hint in dirs else p; p = p if R.random() < .95 else p + (raw("X"),); op = R.choice(OPS); kind = {"rmdir": None, "delete": b"", "append": b""}
+        if op in kind and R.random() < .8: p = R.choice([a for a in files if type(f.tree[a]) is type(kind[op]) and (op != "rmdir" or not f.inside[a] or R.random() < .1)] or [p])
+        if op == "rename" and files and R.random() < .8: p = R.choice(files)
         if R.random() < .03: k = R.randrange(11); p = p[:-1] + (p[-1][:k] + R.choice([b".", b"\\", b"a", b"z", b" ", b"{", b"`", b"~", b"!", b"\x7f", b"\x80", b"\0"]) + p[-1][k + 1:],)
+        q = p[:-1] + (R.choice([raw("NEW.TXT"), raw(name(R)), R.choice(files or [p])[-1], R.choice(twins or [p])[-1], p[-1]]),); q = q if R.random() < .97 else q + q; q = q if R.random() < .97 else q[:-1] + (b"A.B     TXT",)
         data = R.randbytes(R.choice([0, 1, 512, 513, 4096, R.randrange(3000), R.randrange(20000)])); open(img, "wb").write(d); open(dat, "wb").write(data); before = bytes(d)
-        got = ask("write", img, typed(p), dat, out)
+        words = [op, img, typed(p), dat if op in ("write", "append") else typed(q) if op == "rename" else "-"]; got = ask(*words, out)
         if other:
-            other.stdin.write(f"write {img} {typed(p)} {dat} {out}2\n"); other.stdin.flush(); r = other.stdout.readline().strip(); assert r == got, ("nano says", r, "Lean says", got, typed(p)); say["same in nano"] += 1
+            other.stdin.write(" ".join(words) + f" {out}2\n"); other.stdin.flush(); r = other.stdout.readline().strip(); assert r == got, ("nano says", r, "Lean says", got, typed(p)); say["same in nano"] += 1
             assert got != "ok" or open(out, "rb").read() == open(out + "2", "rb").read(), "nano gives other orders"
-        want, grow = expected(f, p, data); assert open(img, "rb").read() == before; assert got == want, (got, want, f.why, typed(p)); say[got] += 1
+        want, grow = expected(f, op, p, data, q); assert open(img, "rb").read() == before; assert got == want, (op, got, want, f.why, typed(p)); say[op + " " + got] += 1
         if got != "ok": continue
-        if p not in f.tree: say["new"] += 1
+        if op == "write" and p not in f.tree: say["new"] += 1
         if grow: say["grown"] += 1
         o = open(out, "rb").read(); groups = [[]]; i = 0
         while i < len(o):
@@ -195,18 +217,21 @@ def session(server, other, seed, T, say):
         if other and os.environ.get("ONLY"):
             for s, b in sum(groups, []): d[512 * s:512 * s + 512] = b
             continue
-        new = {**f.tree, p: data}; states = 0; hold = R.randrange(1 << 30); at = R.random(); keep = None
+        new = after(op, f.tree, p, data, q); gone = front(f, p) if op in ("delete", "rename", "rmdir") else []; say["pieces deleted"] += len(gone); z = q if op == "rename" else p; states = 0; hold = R.randrange(1 << 30); at = R.random(); keep = None
         own = f.where.get(p); cells = {a: before[a:a + 32] for _, places in f.dirs.values() for a in places}
         def judge(x, last):      # one state of the disk after a stop
             nonlocal states; states += 1; g = Fat(x); assert not g.why, ("not sound", g.why); t = "new" if g.tree == new else "old" if g.tree == f.tree else None; assert t, ("neither", {typed(q) for q in g.tree.keys() | new.keys() if g.tree.get(q, 0) != new.get(q, 0)})
             if last: assert t == "new" or new == f.tree
-            e = g.where.get(p); changed = [a for a, c in cells.items() if x[a:a + 32] != c]
+            e = g.where.get(z); changed = [a for a, c in cells.items() if x[a:a + 32] != c]
             for a in changed:
-                if a == e: assert a != own or x[a:a + 20] + x[a + 22:a + 26] == cells[a][:20] + cells[a][22:26]; continue
-                i, places = next((q.index(a), q) for _, q in f.dirs.values() if a in q); end = next(j for j, b in enumerate(places) if not cells[b][0]); assert i == end + 1 and x[a] == 0 and x[a + 1:a + 32] == cells[a][1:], "another entry was changed"
+                if a in gone or a == own and op in ("delete", "rmdir"): assert x[a] == 0xE5 and x[a + 1:a + 32] == cells[a][1:], "a deleted entry"; continue
+                if op == "rename" and a == own: assert x[a:a + 11] == q[-1] and x[a + 11:a + 32] == cells[a][11:], "a renamed entry"; continue
+                if op in ("write", "append", "mkdir") and a == e: assert a != own or x[a:a + 20] + x[a + 22:a + 26] == cells[a][:20] + cells[a][22:26]; continue
+                i, places = next((l.index(a), l) for _, l in f.dirs.values() if a in l); end = next(j for j, b in enumerate(places) if not cells[b][0]); assert i == end + 1 and x[a] == 0 and x[a + 1:a + 32] == cells[a][1:], "another entry was changed"
+            if last: assert all(x[a] == 0xE5 for a in gone), "a long name is left"
             if clean and (last or R.random() < .15): open(img, "wb").write(x); fsck(img, 2 if last and whole else 0); say["fsck"] += 1
             if last or R.random() < .1:
-                open(img, "wb").write(x); show = [p] + R.sample([q for q in g.tree if q], min(3, len(g.tree) - 1)); 
+                open(img, "wb").write(x); show = [p, z] + R.sample([q for q in g.tree if q], min(3, len(g.tree) - 1)); 
                 def mark(q):
                     if q not in g.tree: return "-"
                     b = g.tree[q]
@@ -215,7 +240,9 @@ def session(server, other, seed, T, say):
                     for c in b: h = (h * 31 + c) % 1000003
                     return f"{len(b)}:{h}"
                 r = ask("look", img, *map(typed, show)); assert r.split() == ["sound", *map(mark, show)], ("the reader of the specification", r); say["look"] += 1
-            if clean and last: r = subprocess.run(["mtype", "-i", img, "::" + typed(p)], capture_output=True, env=os.environ | {"MTOOLS_SKIP_CHECK": "1"}); assert r.returncode == 0 and r.stdout == data, r; say["mtools"] += 1
+            if clean and last:
+                folder = new.get(z, b"") is None; r = subprocess.run(["mdir" if folder else "mtype", "-i", img, "::" + typed(z)], capture_output=True, env=os.environ | {"MTOOLS_SKIP_CHECK": "1"}); say["mtools"] += 1
+                assert (r.returncode == 0) == (z in new) and (folder or z not in new or r.stdout == new[z]), r
             return t
         x = bytearray(before); seen = [judge(x, False)]
         for n, g in enumerate(groups):
@@ -229,7 +256,7 @@ def session(server, other, seed, T, say):
                 x[512 * s:512 * s + 512] = b; end = n == len(groups) - 1 and i == len(g) - 1; seen.append(judge(x, end))
         assert seen == sorted(seen, reverse=True), "back to the old tree"; say["states"] += states; g = Fat(x)
         assert all(x[a + 3] & 0xF0 == before[a + 3] & 0xF0 for a in range(f.table * 512, f.table * 512 + 4 * f.top, 4)), "the high bits of the table"
-        if own is None:      # a new entry: a plain file, and no long name that waited there, if there was another place
+        if own is None and op == "write":      # a new entry: a plain file, and no long name that waited there, if there was another place
             a = g.where[p]; q = g.dirs[p[:-1]][1]; old = f.dirs[p[:-1]][1]; fits = lambda q, i, d: i and d[q[i - 1]] != 0xE5 and d[q[i - 1] + 11] & 63 == 15 and d[q[i - 1] + 13] == checksum(p[-1])
             assert x[a + 11] == 32 and x[a + 12:a + 20] == b"\0\0\0\0\x21\0\x21\0"
             if fits(q, q.index(a), x): say["took a long name"] += 1; stop = next((i for i, b in enumerate(old) if not before[b]), len(old) - 1); assert not any(before[b] in (0, 0xE5) and not fits(old, i, before) for i, b in enumerate(old[:stop + 1])), "a long name that waited"

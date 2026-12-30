@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Change
-/-! files_run: a server for test/crash.py. Each line on stdin: `write IMAGE PATH DATAFILE OUT`: the orders go to OUT (for a write a 1, the sector in 4 bytes, 512 bytes; for a flush a 0), the answer is `ok` or the reason; or `look IMAGE PATH..`: sound or not, and for each path what the reader of the specification says. UNPROVEN test glue. -/
+/-! files_run: a server for test/crash.py. Each line on stdin: `OP IMAGE PATH ARGUMENT OUT`, OP one of write, append (ARGUMENT: a file), rename (the other path), delete, mkdir, rmdir (-): the orders go to OUT (for a write a 1, the sector in 4 bytes, 512 bytes; for a flush a 0), the answer is `ok` or the reason; or `look IMAGE PATH..`: sound or not, and for each path what the reader of the specification says. UNPROVEN test glue. -/
 open Files
 def disk (f : String) : IO (Nat × Files.Disk) := do
   let img ← IO.FS.readBinFile f; let n := img.size / 512
@@ -19,20 +19,7 @@ def show' (r : Reason) : String := match r with | .damaged => "damaged" | .twice
 partial def serve (i o : IO.FS.Stream) : IO Unit := do
   let l ← i.getLine; if l.isEmpty then return
   match l.trimAscii.toString.splitOn " " with
-  | ["write", f, p, d, out] =>
-    let (n, D) ← disk f; let data := (← IO.FS.readBinFile d).toList
-    match path p with
-    | none => o.putStrLn "illegal"
-    | some p => match change n D (.write p data) with
-      | .error r => o.putStrLn (show' r)
-      | .ok os =>
-        let mut b := ByteArray.empty
-        for x in os do
-          match x with
-          | .flush => b := b.push 0
-          | .write s c => b := (num 4 s ++ c).foldl ByteArray.push (b.push 1)
-        IO.FS.writeBinFile out b; o.putStrLn "ok"
-  | ["cost", f] =>      -- how long the look at the whole tree takes, without reading the image
+  | "cost" :: f :: [] =>      -- how long the look at the whole tree takes, without reading the image
     let (n, D) ← disk f
     match Fat.vol (D 0) with
     | none => o.putStrLn "no"
@@ -48,6 +35,28 @@ partial def serve (i o : IO.FS.Stream) : IO Unit := do
     | some V =>
       let says := ps.map fun p => match (path p).bind (tree D) with | none => "-" | some .dir => "d" | some (.file b) => s!"{b.length}:{b.foldl (fun (s : Nat) (x : UInt8) => (s * 31 + x.toNat) % 1000003) 7}"
       o.putStrLn (" ".intercalate ((if sound n D V then "sound" else "unsound") :: says))
+  | [what, f, p, d, out] =>
+    let (n, D) ← disk f
+    let op : Option Op ← match what, path p with
+      | _, none => pure none
+      | "write", some p => do let b ← IO.FS.readBinFile d; pure (some (.write p b.toList))
+      | "append", some p => do let b ← IO.FS.readBinFile d; pure (some (.append p b.toList))
+      | "delete", some p => pure (.some (.delete p))
+      | "rename", some p => pure ((path d).map (.rename p))
+      | "mkdir", some p => pure (.some (.mkdir p))
+      | "rmdir", some p => pure (.some (.rmdir p))
+      | _, _ => throw (.userError s!"what is this? {l}")
+    match op with
+    | none => o.putStrLn "illegal"
+    | some op => match change n D op with
+      | .error r => o.putStrLn (show' r)
+      | .ok os =>
+        let mut b := ByteArray.empty
+        for x in os do
+          match x with
+          | .flush => b := b.push 0
+          | .write s c => b := (num 4 s ++ c).foldl ByteArray.push (b.push 1)
+        IO.FS.writeBinFile out b; o.putStrLn "ok"
   | _ => throw (.userError s!"what is this? {l}")
   o.flush; serve i o
 def main : IO Unit := do serve (← IO.getStdin) (← IO.getStdout)
