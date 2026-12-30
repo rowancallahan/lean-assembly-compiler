@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Placed86
+import Joined86
 /-! # What is true when a command has come to its end
 `joined` says that a power cut leaves the old tree or the new one. This would also be true of a program that never writes. Here is the other half: when the process comes to the end of rounds.lean, register 8 says what has happened, and it is so on the disk: 0, the operation is done, and the tree is the one after it; 1 to 6, it was refused, and the partition is as before. That a command comes to its end is not proved. What `run.S` writes on the screen for the number in register 8 is only tested. -/
 set_option autoImplicit false
@@ -7,6 +7,8 @@ namespace Joined
 open Proven.Top X86K Flat
 open Box.X64 (Fetch Choice Room go)
 open Files (Order Cmd Op done tree wanted)
+/-- a command runs, and this round is one of it -/
+def Running (t : Sys.State) : Prop := Sys.phase t = 8 ∨ Sys.phase t = 11 ∨ Sys.phase t = 12
 /-- **in the next `n` steps in ring 3 the process comes to `stop` for the first time, and then it is `y`** -/
 def Reaches (cr3 : Nat) (fetch : Fetch) (c : Nat → Choice) (stop : UInt64) (y : Box.X64.Sys) : Nat → Box.X64.Sys → Prop
   | 0, z => (at_ z = stop) ∧ (z = y)
@@ -104,10 +106,12 @@ theorem joined_ends {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → 
   have dk : t.disk = v.disk := qu.disk.trans X9.disk
   have r8 : rg y.cpu 8 = rg (tuned K2 o t2).core.data 8 := by rw [← H2.cpu]; rfl
   rw [r8, dk]; exact finished now.full handed.disk F T
+/-- the process has come to `stop` in its very first run, and then register 8 is `x` -/
+def FirstEnd (fetch : Fetch) (stop : UInt64) (K : X86KState) (b : Sys.State) (x : UInt64) : Prop := FirstRun fetch K b fun c n z => ∃ (y : Box.X64.Sys), (Reaches (Sys.real b.mem + Sys.TAB 0) fetch c stop y n z) ∧ (rg y.cpu 8 = x)
 /-- the same if the process comes to its end in its very first run, before it has asked for anything; `x`: register 8 then -/
 theorem ends_at_once {p : Sandbox.Space} {d0 : Nat → List UInt8} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b : Sys.State} {x : UInt64}
     (full : ∀ (b : Nat), (d0 b).length = 512) (range : p.count < 2 ^ 32) (right : Sys.Right b.mem 0) (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp d0 p cmd words K) (none' : K.code E.stop = none)
-    (run : FirstRun fetch K b fun c n z => ∃ (y : Box.X64.Sys), (Reaches (Sys.real b.mem + Sys.TAB 0) fetch c E.stop y n z) ∧ (rg y.cpu 8 = x)) : Finished d0 d0 p cmd words x := by
+    (run : FirstEnd fetch E.stop K b x) : Finished d0 d0 p cmd words x := by
   have fullE : Files.Full E.disk := by rw [handed.disk]; exact fun i => full _
   have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.pc handed.begins handed.given k
   have hQ : ∀ (s : X86KState) (o : List Order) (f : Bool), Carry.Final E p.count cmd words s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop := fun s o f F => F.ended
@@ -120,8 +124,4 @@ theorem ends_at_once {p : Sandbox.Space} {d0 : Nat → List UInt8} {comp : Prove
   obtain ⟨o, t2, o1, f, F, T⟩ := told_here G2 p2 (by rw [k2.1]; exact none') off
   have r8 : rg y.cpu 8 = rg (tuned K2 o t2).core.data 8 := by rw [← H2.cpu]; rfl
   rw [r8]; exact finished full handed.disk F T
-/-- the program that is built has nothing of rounds.lean or of nano's program at `stop`: there begins the message of run.S -/
-theorem stop_bare (cmd : Cmd) (comp : Proven.Top.Alloc.CompiledA) : codeOf cmd comp (UInt64.ofNat Rounds.STOP) = none := by
-  have e : (UInt64.ofNat Rounds.STOP).toNat = 0x80000018 := by decide +kernel
-  unfold codeOf; rw [e]; unfold Carry.coding; rw [if_neg (by decide), if_neg (by decide), if_pos (by decide)]; rfl
 end Joined

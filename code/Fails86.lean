@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Ended86
+import Placed86
 import Example86
 /-! # The conclusions can be false
 A theorem says nothing if its conclusion holds whatever happens; `joined`, `machine_files` and `enter_machine` were such ones once. Here is a disk in a third state, neither the old tree nor the new one, and for it the conclusion of each of them is false, also on a machine that meets all other assumptions. -/
@@ -69,14 +69,14 @@ theorem ends_fails : ¬ Finished disk0 disk0 part0 .save words0 0 := by
 theorem refused_fails : ¬ Finished disk0 wiped0 part0 .save words0 3 := by
   intro h; have e := congrArg tree (h.none (by decide) (by decide)); have := congrFun e []; rw [root0, root_gone] at this; cases this
 section
-variable [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {stop : UInt64}
+variable [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {stop : UInt64} {S : Sand.Disks → Asm.Cpu → Sand.Disks → Asm.Cpu → Prop}
 /-- **`machine_files` can fail**: if the disk had been told `bad0`, its conclusion is false, for each number of records and at each place of the machine code: `Cuts` has no way around it -/
-theorem cuts_fail (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.Cpu) : ¬ Cuts (fun L => ∀ (x : Nat → List UInt8), Stop disk0 L x → Kept disk0 x part0 .save words0) 0 (Ended' fetch stop) n bad0 d l c := by
+theorem cuts_fail (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.Cpu) : ¬ Cuts (fun L => ∀ (x : Nat → List UInt8), Stop disk0 L x → Kept disk0 x part0 .save words0) 0 (Ended' fetch stop S) n bad0 d l c := by
   intro h; cases n with
   | zero => exact third (h _ stop0)
   | succ n => exact third (h.1 _ stop0)
 /-- the same if `bad0` is the order of the record that comes next, and nothing was told before -/
-theorem cuts_fail_next (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.Cpu) (next : Coming 0 c bad0) : ¬ Cuts (fun L => ∀ (x : Nat → List UInt8), Stop disk0 L x → Kept disk0 x part0 .save words0) 0 (Ended' fetch stop) (n + 1) [] d l c := by
+theorem cuts_fail_next (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.Cpu) (next : Coming 0 c bad0) : ¬ Cuts (fun L => ∀ (x : Nat → List UInt8), Stop disk0 L x → Kept disk0 x part0 .save words0) 0 (Ended' fetch stop S) (n + 1) [] d l c := by
   rintro ⟨_, w, w1, w2, _⟩; rw [coming_one w1 next, List.nil_append] at w2; exact third (w2 _ stop0)
 /-- **`enter_machine` can fail** in the same way, if the process has not come to its end at once: the place `d' l' c'` of the machine is none that its conclusion allows, if the disk is another one than at Enter, or if the record that comes next is `bad0` -/
 theorem enter_fails {s : Sys.State} {e : Nat} {comp : Proven.Top.Alloc.CompiledA} {d' : Sand.Disks} {l' : List Code.Ins} {c' : Asm.Cpu} (told : s.disk e = disk0) (e0 : e = 0)
@@ -93,7 +93,7 @@ theorem enter_fails {s : Sys.State} {e : Nat} {comp : Proven.Top.Alloc.CompiledA
   · rcases bad with b | ⟨_, next, _, no, _⟩
     · exact b dd
     · rcases r with r | r
-      · exact no z E K f hd r
+      · exact no z E K f hd r.1
       · have := r 1; rw [told] at this; rename_i lp _ _ _; exact cuts_fail_next 0 _ _ _ next (by simpa using this)
 /-- the head of the loop is not a place where the machine has stopped -/
 theorem loop_goes : ¬ Sand.Over (Sand.behind Sand.Code.loop) := by unfold Sand.Over; decide +kernel
