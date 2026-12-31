@@ -7,6 +7,9 @@ An idea of the owner for later. Nothing is built, and nothing here is measured. 
 So: the promise has the form of `nano_theorem`: input bytes in, the encoded output of the Lean function out, for every input, with the circuit in the place of the machine.
 First idea to try: write the Verilog out and let an existing tool read it back into Lean (TheoremV, below), so that our printer need not be trusted.
 
+Decided by the owner on 2026-12-31: last of all, after the operating system; it need not be fast; borrow what others have proved (with credit, licence permitting). Two safe stops on the way: RISC-V code, and Verilog.
+Order: Lean function -> RISC-V bytes (nano, proved) -> slow RISC-V core in Verilog (proved against Sail) -> gates (checked) -> FPGA. Small functions of fixed size may go straight to gates: `Testing/gates` is a first try.
+
 ## Way 1: nano's RISC-V code on a proved processor
 1. A small RISC-V processor as a Lean function `step : State → State` on bits, proved against the Sail model that nano's RISC-V theorem uses. Only RV64I and what nano emits: no interrupts, no privilege levels.
 2. A netlist as a small Lean type (gates or lookup tables, and flip-flops) whose meaning takes a few lines.
@@ -37,6 +40,10 @@ The FPGA maker's place-and-route and bitstream, clock and timing, and memory out
   shapes it supports there is a kernel-checked theorem that its intermediate form computes what the Lean declaration computes. Try it before building anything of our own: nano's part could be only the step from an ordinary
   Lean function on bytes to a Sparkle circuit.
 * *SaltWorks (github.com/jyh/saltworks):* Lean, down to a chip that was made; its own correction of 2026-10-05: the core was not proved before production, and 3 of 31 instructions were wrong.
+
+* *Proof chip, README read on 2026-12-31 (github.com/Vivek0712/proof-chip, Apache-2.0): NEAREST TO WAY 1.* RV32I core in Verilog; 44 of 44 riscv-formal checks; netlist equal to the core; runs on a Tang Nano 4K board; for 81 of 82
+  small programs a solver proof from the source expression to the gates. By solvers, not in Lean, and one proof for each program, not for all.
+* *From the FPGA file back to gates:* Project IceStorm (Lattice iCE40) and Yosys (ISC licence). SaltWorks is Apache-2.0.
 
 ## Known obstacles
 * nano emits RV64; the two RISC-V cores in Lean above are RV32.
