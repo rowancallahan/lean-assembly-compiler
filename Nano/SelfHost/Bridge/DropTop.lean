@@ -186,14 +186,6 @@ structure StageOut (p p' : List DefA) : Prop where
   /-- def by def -/
   defs : ∀ (inp : List UInt8) (κ : Nat), MsS (meansF inp κ [] p') (means inp κ [] p)
   ty : ∀ sigs, TyProg p sigs → ∃ G, TyGProg p' sigs G
-theorem StageOut.cap {p p' : List DefA} (h : StageOut p p') {κ : Nat} {inp : List UInt8} (hc : Sem κ p inp = .error .cap) : SemF κ p' inp = .error .cap := by
-  have ns := h.gen.not_stuck κ inp
-  rcases hs : SemF κ p' inp with e | y
-  · cases e with
-    | cap => rfl
-    | stuck => exact absurd hs ns
-  · rw [(h.sem κ inp y).1 hs] at hc; cases hc
-
 /-- the words of the parser's programs are those of trees -/
 theorem parsed_wa {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hb : OwnWF.Bnd p) (hl : (serialize p).length < 2 ^ 31) : ∀ d ∈ p, WA d.body := by
   obtain ⟨sigs, hsl, hty, hlast⟩ := refParse_ty hp

@@ -70,20 +70,22 @@ theorem Does.enough (h : Does hb Pk P R f run) : DefEx hb κC Pk P f (oD run) :=
   · omega
   · exact ⟨(rs', H1), by simp only [oD, e]; rfl⟩
   · rw [hf] at e; cases e
-theorem Does.full (h : Does hb Pk P R f run) : DefExC hb κC Pk P f run := by
+theorem Does.full {xk : EStop} (h : Does hb Pk P R f run) : DefExC xk hb κC Pk P f run := by
   intro σ args ws H a1 a2 a3 a4 a5 hf
   obtain ⟨N, hN⟩ := h σ args ws H a1 a2 a3 a4 a5
   refine ⟨N, fun sp h1 h2 => ?_⟩
   rcases hN sp with ⟨-, e⟩ | ⟨res, rs', H1, σ', e, -, -⟩ | ⟨-, e⟩
   · omega
   · rw [hf] at e; cases e
-  · exact e
+  · rename_i e0; rw [hf] at e0
+    obtain rfl : xk = .cap := by cases xk <;> first | rfl | cases e0
+    exact e
 theorem Does.fails (h : Does hb Pk P R f run) : DefFail hb κC Pk P f run := by
   intro σ args ws sp H fl a1 a2 a3 a4 a5 hs
   obtain ⟨N, hN⟩ := h σ args ws H a1 a2 a3 a4 a5
   rcases hN sp with ⟨e, -⟩ | ⟨res, rs', H1, σ', -, e, -⟩ | ⟨e1, e⟩ <;> rw [e] at hs <;> cases hs
   · exact .inl rfl
-  · exact .inr ⟨rfl, e1⟩
+  · exact .inr ⟨.cap, rfl, e1⟩
 end
 
 /-- **a routine written by hand**, for the def `d` (as the parser gives it; its `id` does not matter).  `sig`: the types of the arguments and of the results, a word or a
