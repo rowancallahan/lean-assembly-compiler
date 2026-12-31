@@ -52,7 +52,7 @@ theorem wrong_ok {D P R} (hP : Right P prog) {J : Job} (k : J.Ok) {t : Tool} {tk
       exact plain_ok hP k hx S ⟨l1, l2⟩ pl (i := []) (v := 0) rfl (by decide) rfl (gv (fun q => c (l6.2 q)) (by omega)) hm K
 /-- **right options**: then its words are counted, and none of its files may be `-` -/
 theorem start_right {J : Job} (k : J.Ok) (hT : J.T.length ≤ 60000) {t : Tool} {tk : Takes} (F : Filed J.n t tk) {l : List (UInt8 × Text)} {ops fr names bk : List Text} (S : Set' J l ops fr names bk) {x : List UInt8} {e v a : UInt64} {s : C} (hx : Seg x wORDS e J.T) (ha : a.toNat = J.pre.length) :
-    start x e v (about x (wORDS + a) e) s = if 250 < (if tk.how.gets then J.args else optsOf J.n J.args ops).length then no x e 2 s else if [45] ∈ names then no x e 3 s else reads x e v (about x (wORDS + a) e) s := by
+    start x e v (about x (wORDS + a) e) s = if 250 < (if tk.how.gets then J.args else optsOf J.n J.args ops).length then no x e 2 s else if Operands.dashed names then no x e 3 s else reads x e v (about x (wORDS + a) e) s := by
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12⟩ := S.know x e a hx ha
   obtain ⟨t1, -⟩ := takes_are _ F.known tk F.takes
   obtain ⟨l1, l2, l3, l4, l5, l6, l7⟩ := letter_vals _ F.known (by rw [F.takes]; rfl)

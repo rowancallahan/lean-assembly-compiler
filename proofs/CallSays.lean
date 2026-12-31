@@ -9,7 +9,7 @@ open Shell (Gave)
 open Brain (cp bODY rAW iNP cOL rES mSG rOW sCA pTH l4)
 /-- its messages, by their numbers -/
 def sayT (k : Nat) : Text := match k with
-  | 0 => sayFile ++ [10] | 1 => Operands.sayBig ++ [10] | 2 => txt "more than 250 words for one tool\n" | 3 => txt "- for the input is not known here\n" | 4 => txt "an input is wanted: a file, or |\n"
+  | 0 => sayFile ++ [10] | 1 => Operands.sayBig ++ [10] | 2 => txt "more than 250 words for one tool\n" | 3 => txt "no name may begin with - here: write /NAME, or < FILE for the input\n" | 4 => txt "an input is wanted: a file, or |\n"
   | 5 => txt "two files are wanted\n" | 6 => txt "one file is wanted, and the patch as the input\n" | 7 => txt "only one file\n" | 8 => txt "printf: more than 1000 bytes of words\n" | 9 => txt "an input is wanted: < FILE, or |\n" | _ => Shell.takenOut ++ [10]
 theorem says_eq (k : Fin 11) (o : Text) : says (UInt64.ofNat k.val) o = o ++ sayT k.val := by
   match k with

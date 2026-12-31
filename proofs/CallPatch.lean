@@ -48,7 +48,7 @@ theorem alone_patch : Alone (txt "patch") More.patch.spec := by
     have p : prog 46 (block args [] []) = [2] := p
     rw [p, q]; exact ⟨by simp, rfl⟩
 def patchGave (n : Text) (t : Tool) (bad : UInt8) (fl : Text → Except Text Text) (args names : List Text) (inp : Option Text) : Gave :=
-  if 250 < args.length then Operands.tooMany else if [45] ∈ names then Operands.no "- for the input is not known here" else
+  if 250 < args.length then Operands.tooMany else if Operands.dashed names then Operands.no "no name may begin with - here: write /NAME, or < FILE for the input" else
   if names.length ≠ 1 then Operands.no "one file is wanted, and the patch as the input" else
   if missingOf fl names ≠ [] then ⟨bad, [], (missingOf fl names).flatten, workOf fl 9 names⟩ else
   match inp with
@@ -134,7 +134,7 @@ theorem patch_tool' {D : Disk} {P : Nat → Text → Option Text} (hP : Right P 
     · rw [if_pos c1] at hm W
       exact no_ok hx S 2 hm (congrArg _ (no_is 2 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c1] at hm W
-    by_cases c2 : [45] ∈ ops
+    by_cases c2 : Operands.dashed ops
     · rw [if_pos c2] at hm W
       exact no_ok hx S 3 hm (congrArg _ (no_is 3 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c2] at hm W

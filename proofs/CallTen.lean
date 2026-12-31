@@ -157,7 +157,7 @@ theorem each_tool {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pr
     · rw [if_pos c1] at hm W
       exact no_ok hx S 2 hm (congrArg _ (no_is 2 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c1] at hm W
-    by_cases c2 : [45] ∈ ops
+    by_cases c2 : Operands.dashed ops
     · rw [if_pos c2] at hm W
       exact no_ok hx S 3 hm (congrArg _ (no_is 3 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c2] at hm W

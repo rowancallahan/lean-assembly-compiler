@@ -64,10 +64,10 @@ def count : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
 def words : Nat → List UInt8 → UInt64 → UInt64 → Bytes → Bytes
   | 0, x, i, e, o => o
   | n + 1, x, i, e, o => if i < e then words n x (i + 1) e (put o (if rd x i == 15 then 0 else rd x i)) else o
--- 1 if one of them is `-`
+-- 1 if one of them begins with `-`
 def minus : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, i, e => 0
-  | n + 1, x, i, e => if i < e then (if rd x i == 45 && rd x (i + 1) == 15 then 1 else minus n x (past x i) e) else 0
+  | n + 1, x, i, e => if i < e then (if rd x i == 45 then 1 else minus n x (past x i) e) else 0
 def bit (c : UInt64) : UInt64 := if c == 101 then 1 else if c == 113 then 2 else if c == 108 then 4 else if c == 119 then 8 else if c == 109 then 16 else if c == 99 then 32 else 0
 -- the options from i on, before z, as getopt reads them; j: where the table has the letters without a value, w: with one; s is 1 inside of a word; r: the letters so far. Where the other words begin, 0: a wrong option; and the letters
 structure Opt where
@@ -126,7 +126,7 @@ def app4 (n : UInt64) (o : Bytes) : Bytes := put (put (put (put o (n >>> 24)) (n
 def says (k : UInt64) (o : Bytes) : Bytes :=
   if k == 10 then puts o ": this disk was taken out or changed; restart to read it\n" else
   if k == 0 then puts o ": not there, there twice, damaged or slow; several disks: 1:/PATH\n" else if k == 1 then puts o ": more than 900000 bytes\n" else
-  if k == 2 then puts o "more than 250 words for one tool\n" else if k == 3 then puts o "- for the input is not known here\n" else if k == 4 then puts o "an input is wanted: a file, or |\n" else
+  if k == 2 then puts o "more than 250 words for one tool\n" else if k == 3 then puts o "no name may begin with - here: write /NAME, or < FILE for the input\n" else if k == 4 then puts o "an input is wanted: a file, or |\n" else
   if k == 5 then puts o "two files are wanted\n" else if k == 6 then puts o "one file is wanted, and the patch as the input\n" else if k == 7 then puts o "only one file\n" else
   if k == 8 then puts o "printf: more than 1000 bytes of words\n" else puts o "an input is wanted: < FILE, or |\n"
 def say (x : List UInt8) (i j k : UInt64) (s : C) : C :=

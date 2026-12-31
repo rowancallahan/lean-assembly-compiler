@@ -11,7 +11,7 @@ open Brain (cp bODY rAW iNP cOL rES mSG rOW sCA pTH l4)
 def outs (t : Tool) (opts : List Text) (l : List (Text × Text)) : List (Text × Text) := l.map fun p => (p.1, (t opts [] p.2).2)
 /-- the specification for them -/
 def eachGave (t : Tool) (c : UInt64) (bad : UInt8) (fl : Text → Except Text Text) (opts names : List Text) (inp : Option Text) : Gave :=
-  if 250 < opts.length then Operands.tooMany else if [45] ∈ names then Operands.no "- for the input is not known here" else
+  if 250 < opts.length then Operands.tooMany else if Operands.dashed names then Operands.no "no name may begin with - here: write /NAME, or < FILE for the input" else
   if names = [] then (match inp with | some i => if c = 115 ∧ (t opts [] i).1 = 0 then ⟨0, (t opts [] i).2.dropLast ++ txt "  -\n", [], 0⟩ else Operands.ofPair (t opts [] i) 0 | none => Operands.no "an input is wanted: a file, or |") else
   if (t opts [] []).1 ≠ 0 ∨ 900000 < (t opts [] []).2.length then Operands.ofPair (t opts [] []) 0 else
   ⟨if missingOf fl names = [] then 0 else bad, pieces c (decide (1 < names.length)) (outs t opts (thereOf fl names)) true, (missingOf fl names).flatten, workOf fl 9 names⟩

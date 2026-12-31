@@ -104,23 +104,19 @@ theorem words_eq {ws : List Text} {x : List UInt8} {i e : UInt64} (h : Seg x i e
     rw [this]; simp [_root_.words]
 theorem no_zero {w : Text} (h : Big w) : (0 : UInt8) ∉ w := fun q => absurd (h 0 q) (by unfold Script.big; decide)
 /-- is there a `-`? -/
-theorem minus_eq (ws : List Text) : ∀ (n : Nat) {x : List UInt8} {i e : UInt64}, Seg x i e (codeW ws) → (∀ w ∈ ws, Big w) → ws.length ≤ n → (minus n x i e == 1) = decide ([45] ∈ ws) := by
+theorem minus_eq (ws : List Text) : ∀ (n : Nat) {x : List UInt8} {i e : UInt64}, Seg x i e (codeW ws) → (∀ w ∈ ws, Big w) → ws.length ≤ n → (minus n x i e == 1) = decide (Operands.dashed ws) := by
   induction ws with
   | nil => intro n x i e h _ _; cases n with | zero => rfl | succ n => rw [minus, if_neg (Seg.nil h)]; rfl
   | cons w ws ih =>
     intro n x i e h hw hn; obtain ⟨n, rfl⟩ := fuel' hn (by simp)
     rw [codeW_cons] at h; have hi : i < e := h.pos (by simp)
     obtain ⟨k1, k2, k3⟩ := past_eq h (hw w (by simp))
-    have t : (rd x i == 45 && rd x (i + 1) == 15) = decide (w = [45]) := by
+    have t : (rd x i == 45) = decide (w.head? = some 45) := by
       cases w with
       | nil => obtain ⟨-, r, -, -⟩ := Seg.cons h; rw [r]; rfl
-      | cons b w =>
-        obtain ⟨-, r, h', -⟩ := Seg.cons h; rw [r]
-        cases w with
-        | nil => obtain ⟨-, r', -, -⟩ := Seg.cons h'; rw [r', Bool.eq_iff_iff]; simp [eqn]
-        | cons c w => obtain ⟨-, r', -, -⟩ := Seg.cons h'; rw [r', (not15 (hw (b :: c :: w) (by simp) c (by simp))).1]; simp
+      | cons b w => obtain ⟨-, r, -, -⟩ := Seg.cons h; rw [r, Bool.eq_iff_iff]; simp [eqn]
     rw [minus, if_pos hi, t]
-    by_cases q : w = [45]
-    · simp [q]
-    · rw [decide_eq_false q]; simp only [Bool.false_eq_true, if_false]; rw [ih n k2 (fun u hu => hw u (by simp [hu])) (by simpa using hn)]; simp [Ne.symm q]
+    by_cases q : w.head? = some 45
+    · simp [q, Operands.dashed]
+    · rw [decide_eq_false q]; simp only [Bool.false_eq_true, if_false]; rw [ih n k2 (fun u hu => hw u (by simp [hu])) (by simpa using hn), Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq]; simp [q, Operands.dashed]
 end Call

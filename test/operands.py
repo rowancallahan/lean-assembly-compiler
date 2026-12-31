@@ -25,7 +25,7 @@ def real(c):
         r = subprocess.run([t] + args, cwd=d, env={"LC_ALL": "C", "PATH": os.environ["PATH"], **({"POSIXLY_CORRECT": "1"} if t in ("grep", "sed") else {})}, input=i or b"", capture_output=True); return r.returncode, re.sub(rb"\A(--- [^\t\n]*)\t.*\n(\+\+\+ [^\t\n]*)\t.*\n", lambda m: m[0][:0] + m[1].replace(b'"', b"") + b"\n" + m[2].replace(b'"', b"") + b"\n", r.stdout) if t == "diff" else r.stdout
 def check(c, a, b, seen):
     x, said = a.split("; "); st, out = x.split(" "); st = int(st); out = bytes.fromhex(out); said = bytes.fromhex(said).decode()
-    if "known here" in said or "only one" in said or "wanted" in said: seen["refused"] += 1; return
+    if "may begin" in said or "only one" in said or "wanted" in said: seen["refused"] += 1; return
     missing = [n for n in c[1] if n[:3] == "nix"]; assert said.count("no such file") == len(missing) or st and b[0] and not out + b[1] and not said, ("messages", c, said); seen[c[0] + (" with a file missing" if missing else "")] += 1
     if c[0] == "paste" and "-s" in c[1] and missing: seen["paste -s, not compared: the real one goes on with the other file"] += 1
     elif c[0] == "diff" and (st, out) != b:      # another way from one file to the other; its theorem says that it is a shortest one

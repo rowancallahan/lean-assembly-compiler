@@ -14,7 +14,7 @@ theorem file_small {D : Disk} {p f : Text} (h : Prompt.file D p = .ok f) : f.len
     · rename_i q; cases h; exact q
     · cases h
 def uuGave (t : Tool) (bad : UInt8) (fl : Text → Except Text Text) (args opts more names : List Text) (inp : Option Text) : Gave :=
-  if 250 < args.length then Operands.tooMany else if [45] ∈ names then Operands.no "- for the input is not known here" else
+  if 250 < args.length then Operands.tooMany else if Operands.dashed names then Operands.no "no name may begin with - here: write /NAME, or < FILE for the input" else
   if 1 < names.length then Operands.no "only one file" else
   if names = [] then (match inp with | some i => Operands.ofPair (t args [] i) 0 | none => Operands.no "an input is wanted: a file, or |") else
   if missingOf fl names ≠ [] then ⟨bad, [], (missingOf fl names).flatten, workOf fl 9 names⟩ else Operands.ofPair (t (opts ++ more) [] ((thereOf fl names).flatMap (·.2))) (workOf fl 9 names)
@@ -100,7 +100,7 @@ theorem uu_tool' {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pro
     · rw [if_pos c1] at hm W
       exact no_ok hx S 2 hm (congrArg _ (no_is 2 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c1] at hm W
-    by_cases c2 : [45] ∈ names
+    by_cases c2 : Operands.dashed names
     · rw [if_pos c2] at hm W
       exact no_ok hx S 3 hm (congrArg _ (no_is 3 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c2] at hm W

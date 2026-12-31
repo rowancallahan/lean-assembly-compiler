@@ -48,7 +48,7 @@ theorem cat_tool {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pro
     unfold oneGave at W; simp only [and_self, if_true, cat_is] at W
     rw [if_neg (by decide)] at W
     simp only [Bool.false_eq_true, if_false] at hm; rw [if_neg (by decide)] at hm
-    by_cases c2 : [45] ∈ ops
+    by_cases c2 : Operands.dashed ops
     · rw [if_pos c2] at hm W
       exact no_ok hx S 3 hm (congrArg _ (no_is 3 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c2] at hm W

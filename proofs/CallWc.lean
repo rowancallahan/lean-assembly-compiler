@@ -203,7 +203,7 @@ theorem names_size (fl : Text → Except Text Text) (ps : List Text) : ((thereOf
     · simp only [List.map_cons, List.sum_cons]; omega
 /-- the specification for it -/
 def wcGave (t : Tool) (bad : UInt8) (fl : Text → Except Text Text) (opts names : List Text) (inp : Option Text) : Gave :=
-  if 250 < opts.length then Operands.tooMany else if [45] ∈ names then Operands.no "- for the input is not known here" else
+  if 250 < opts.length then Operands.tooMany else if Operands.dashed names then Operands.no "no name may begin with - here: write /NAME, or < FILE for the input" else
   if names = [] then (match inp with | some i => Operands.ofPair (t opts [] i) 0 | none => Operands.no "an input is wanted: a file, or |") else
   if (t opts [] []).1 ≠ 0 ∨ 900000 < (t opts [] []).2.length then Operands.ofPair (t opts [] []) 0 else
   ⟨if missingOf fl names = [] then 0 else bad, Operands.counts opts (decide (1 < names.length)) (thereOf fl names), (missingOf fl names).flatten, workOf fl 9 names⟩
@@ -261,7 +261,7 @@ theorem wc_tool' {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pro
     · rw [if_pos c1] at hm W
       exact no_ok hx S 2 hm (congrArg _ (no_is 2 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c1] at hm W
-    by_cases c2 : [45] ∈ ops
+    by_cases c2 : Operands.dashed ops
     · rw [if_pos c2] at hm W
       exact no_ok hx S 3 hm (congrArg _ (no_is 3 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c2] at hm W

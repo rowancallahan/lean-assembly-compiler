@@ -9,7 +9,7 @@ open Operands (How Takes takes)
 open Brain (cp bODY rAW iNP cOL rES mSG rOW sCA pTH l4)
 /-- the specification for them, `opts` its options, `names` its files; `c` its letter -/
 def oneGave (n : Text) (t : Tool) (c : UInt64) (bad : UInt8) (fl : Text → Except Text Text) (opts names : List Text) (inp : Option Text) : Gave :=
-  if 250 < opts.length then Operands.tooMany else if [45] ∈ names then Operands.no "- for the input is not known here" else
+  if 250 < opts.length then Operands.tooMany else if Operands.dashed names then Operands.no "no name may begin with - here: write /NAME, or < FILE for the input" else
   if names = [] then (match inp with | some i => Operands.ofPair (t opts [] i) 0 | none => Operands.no "an input is wanted: a file, or |") else
   if (t opts [] []).1 ≠ 0 ∨ 900000 < (t opts [] []).2.length then Operands.ofPair (t opts [] []) 0 else
   if c = 111 ∧ 1 < names.length then Operands.no "only one file" else
@@ -159,7 +159,7 @@ theorem one_tool {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pro
     · rw [if_pos c1] at hm W
       exact no_ok hx S 2 hm (congrArg _ (no_is 2 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c1] at hm W
-    by_cases c2 : [45] ∈ ops
+    by_cases c2 : Operands.dashed ops
     · rw [if_pos c2] at hm W
       exact no_ok hx S 3 hm (congrArg _ (no_is 3 _ (by decide +kernel))) (W.free (by rw [lim_work]; rfl))
     rw [if_neg c2] at hm W

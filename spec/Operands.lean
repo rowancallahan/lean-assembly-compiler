@@ -102,6 +102,9 @@ def ofPair (r : UInt8 × Text) (work : Nat) : Shell.Gave := ⟨r.1, r.2, [], wor
 def tooMany : Shell.Gave := no "more than 250 words for one tool"
 /-- one run of a tool, on words alone or on an input -/
 def gets (args : List Text) (r : UInt8 × Text) : Shell.Gave := if mostWords < args.length then tooMany else ofPair r 0
+/-- Does one of the files begin with `-`? The real tools take such a word for an option even behind a file, and `grep` and `sed` would do so here, too, if the files before it are not there. So it is refused; with a `/` in front it is the file -/
+def dashed (names : List Text) : Prop := ∃ n ∈ names, n.head? = some 45
+instance (names : List Text) : Decidable (dashed names) := inferInstanceAs (Decidable (∃ n ∈ names, n.head? = some 45))
 /-- are all its words counted, also those that are files? Where exactly two files are wanted, another number is said first -/
 def How.gets : How → Bool | .given _ | .patch | .before => true | _ => false
 /-- **A tool with the words behind its name.** `n` is its name, `t` is nano's tool, `file` what is in the files, `inp` what comes through `|` or `<`. All that goes into one run of a tool together has at most `limit` bytes. A message for each file that is not there; the screen gives a message a red bar, and no byte of a file or of a name can ask for that. -/
@@ -119,7 +122,7 @@ def gave (n : Text) (t : Tool) (k : Takes) (file : Text → Except Text Text) (a
     let several : Bool := names.length > 1
     let all := (there.map (·.2.length)).sum
     if mostWords < (if k.how.gets then args else opts).length then tooMany else
-    if [45] ∈ names then no "- for the input is not known here" else
+    if dashed names then no "no name may begin with - here: write /NAME, or < FILE for the input" else
     match k.how with
     | .given _ =>
       if names = [] then match inp with | some i => ofPair (t args [i] []) 0 | none => if ops = [] ∧ (valueOf 101 l).isNone then ofPair (t args [] []) 0 else wanted
