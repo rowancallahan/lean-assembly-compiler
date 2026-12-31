@@ -61,29 +61,34 @@ theorem told_here {K : X86KState} {u : Nat} {h : Nat → UInt64} (H : Here E Goo
   · exact ⟨_, _, o1, f, q, hP⟩
   · exact absurd (pc.symm.trans g) off
 end
-/-- **what is true on the disk when the process has come to its end with `x` in register 8**; `d0`: the disk when the command began, `d1`: now -/
-structure Finished (d0 d1 : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (x : UInt64) : Prop where
+/-- **what is true on the disk when the process has come to its end with `x` in register 8**; `d0`: the disk when the command began, `d1`: now, `L`: what it has been told between -/
+structure Finished (d0 d1 : Nat → List UInt8) (L : List Order) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (x : UInt64) : Prop where
   /-- 0: the words mean an operation, it was allowed, and the tree is the one after it -/
   done : x = 0 → ∃ (old : List UInt8) (op : Op), (Files.Copied (tree (Carry.view d0 p)) cmd words old) ∧ (wanted old cmd words = .ok op) ∧ (op.legal (tree (Carry.view d0 p))) ∧ (tree (Carry.view d1 p) = op.after (tree (Carry.view d0 p)))
   /-- 1 to 6, the reasons of the library: nothing has changed on the partition -/
   none : x ≠ 0 → x.toNat ≤ 6 → Carry.view d1 p = Carry.view d0 p
+  /-- 0: the last order was the flush, so a disk that keeps to `Stop` has all of it on its medium -/
+  flushed : x = 0 → ∃ (t : List Order), L = t ++ [.flush]
   /-- if the words mean nothing, the number says why, or that they are too long. For `cp` it can also be the reason of the first name -/
   why : ∀ (u : Files.Unclear), wanted [] cmd words = .error u → cmd ≠ .cp → (x = UInt64.ofNat u.code) ∨ (x = 8)
 theorem finished {E : Carry.Env} {d0 d1 : Nat → List UInt8} {p : Sandbox.Space} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {l o1 : List Order} {f : Bool} (full : ∀ (b : Nat), (d0 b).length = 512) (disk : E.disk = Carry.view d0 p)
-    (F : Carry.Final E p.count cmd words K o1 f) (T : Fit E (Carry.Early (Carry.Meant E p.count cmd words)) p d1 l o1 f) : Finished d0 d1 p cmd words (rg K.core.data 8) := by
-  refine ⟨fun z => ?_, fun z s => ?_, fun u hu nc => (F.why u hu).2 nc⟩
+    (F : Carry.Final E p.count cmd words K o1 f) (T : Fit E (Carry.Early (Carry.Meant E p.count cmd words)) p d1 l o1 f) : Finished d0 d1 l p cmd words (rg K.core.data 8) := by
+  refine ⟨fun z => ?_, fun z s => ?_, fun z => ?_, fun u hu nc => (F.why u hu).2 nc⟩
   · obtain ⟨⟨os, rfl, old, op, C, w, ch⟩, rfl⟩ := F.done z
     rw [disk] at C ch; obtain ⟨a, b⟩ := Files.does p.count _ op os (fun i => full _) ch
     exact ⟨old, op, C, w, a, by rw [(T.clean rfl).2, disk]; exact b⟩
   · obtain ⟨o, rfl⟩ := F.none z s
     rw [(T.clean rfl).2, disk]; rcases o with rfl | ⟨_, rfl⟩ <;> rfl
+  · obtain ⟨⟨os, rfl, old, op, _, _, ch⟩, rfl⟩ := F.done z
+    rw [disk] at ch; obtain ⟨t, rfl⟩ := Files.settled p.count _ op os (fun i => full _) ch
+    exact ⟨(.flush :: t).map (Carry.out p), by rw [(T.clean rfl).1, ← List.cons_append, List.map_append]; rfl⟩
 /-- **assumed of record 9 in the last round**: the process comes to `stop` in this run, for the first time, and then register 8 is `x` -/
 def Ends (fetch : Fetch) (stop x : UInt64) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q y, (Box.X64.Crossed 0 fetch c n z q s t) ∧ (Reaches (Sys.real s.mem + Sys.TAB 0) fetch c stop y n z) ∧ (rg y.cpu 8 = x)
 /-- **When a command has come to its end.** The assumptions are those of `joined`; `s`: the command runs, and this is the round in which the process comes to the end of rounds.lean, with `x` in register 8 (`Ends`), `t`: behind this round; `ran`: in it the process has run. Then the disk is as `x` says (`Finished`): for 0 the operation that was typed is done. `none'`: the code that is looked at has nothing at `stop`; so it is in the program that is built (`stop_bare`) -/
 theorem joined_ends {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b s t : Sys.State} {l l' : List Order} {x : UInt64}
     (hd : d < 4294967296) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (now : Now X L Kr D d p b)
     (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk d) p cmd words K) (begins : Begins fetch E.stop K b) (none' : K.code E.stop = none)
-    (r : Line (Nine' fetch E.stop) d b s l) (runs : Running s) (g : Sys.Log (Ends fetch E.stop x) d (Sys.m s.next) s t l') (ran : Sys.phase t = 8) : Finished (b.disk d) (t.disk d) p cmd words x := by
+    (r : Line (Nine' fetch E.stop) d b s l) (runs : Running s) (g : Sys.Log (Ends fetch E.stop x) d (Sys.m s.next) s t l') (ran : Sys.phase t = 8) : Finished (b.disk d) (t.disk d) (l ++ l') p cmd words x := by
   have fullE : Files.Full E.disk := by rw [handed.disk]; exact fun i => now.full _
   have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.pc handed.begins handed.given k
   have hQ : ∀ (s : X86KState) (o : List Order) (f : Bool), Carry.Final E p.count cmd words s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop := fun s o f F => F.ended
@@ -111,7 +116,7 @@ def FirstEnd (fetch : Fetch) (stop : UInt64) (K : X86KState) (b : Sys.State) (x 
 /-- the same if the process comes to its end in its very first run, before it has asked for anything; `x`: register 8 then -/
 theorem ends_at_once {p : Sandbox.Space} {d0 : Nat → List UInt8} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b : Sys.State} {x : UInt64}
     (full : ∀ (b : Nat), (d0 b).length = 512) (range : p.count < 2 ^ 32) (right : Sys.Right b.mem 0) (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp d0 p cmd words K) (none' : K.code E.stop = none)
-    (run : FirstEnd fetch E.stop K b x) : Finished d0 d0 p cmd words x := by
+    (run : FirstEnd fetch E.stop K b x) : Finished d0 d0 [] p cmd words x := by
   have fullE : Files.Full E.disk := by rw [handed.disk]; exact fun i => full _
   have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.pc handed.begins handed.given k
   have hQ : ∀ (s : X86KState) (o : List Order) (f : Bool), Carry.Final E p.count cmd words s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop := fun s o f F => F.ended
