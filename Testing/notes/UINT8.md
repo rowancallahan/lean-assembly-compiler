@@ -49,3 +49,9 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 
 ## Another way, not taken
 A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `Testing/nano/lists/uint8/A.patch` in commit 1a17e76d2.
+
+## A byte as a field (rules only, `fields/rules.patch`; no compiler code, nothing proved)
+* The types stage gets one more type code (5; structures count from 6 on). A value of a byte field is written as `( @8 ( e ) )`, like the value of a `Nat` field, so that a plain number in it is a byte at once.
+* For structures, `{ p with .. }`, `⟨ .. ⟩`, `P.mk`, and constructors with fields. In memory such a field is a word below 256.
+* Not yet: `Option UInt8`; `==` on whole structures (nano has it for no structure).
+* `fields.py`: 33 programs that must be equal to Lean are; of 3,000 random programs 1,469 are equal, 528 are refused by Lean too, 1,003 are refused by nano alone, none is wrong.

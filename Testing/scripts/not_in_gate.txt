@@ -147,3 +147,4 @@ Testing/nano/arrays/hand.py | tool | step 3 of ARRAYS.md, arrays by hand and the
 Testing/nano/arrays/band_target.lean | part | the first target of ARRAYS.md, unchanged text, read by hand.py; goes into a gate step with step 3
 Testing/nano/arrays/fuzz.py | tool | step 3 of ARRAYS.md, random array programs: tests of rules that are not in the compiler yet; goes into a gate step with them
 Testing/nano/arrays/arrplant.py | tool | planted mistakes for step 3 of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/lists/uint8/fields/fields.py | tool | bytes as fields, rules only (rules.patch): goes into the step lists when the compiler has them
