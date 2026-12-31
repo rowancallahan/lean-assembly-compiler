@@ -15,6 +15,9 @@ def pixel (w : Nat) (data : Text) (i j : Nat) : Colour := let q := fun k => UInt
 def picturePane (w h : Nat) (data : Text) (z : Nat) : Drawing := fun W H a b =>
   let l := middle (w * z) W; let t := middle (h * z) H
   if (t ≤ b ∧ (b - t) / z < h) ∧ (l ≤ a ∧ (a - l) / z < w) then pixel w data ((a - l) / z) ((b - t) / z) else 0
+/-- **the same with a mark**: if a part is missing at the right or below, the last two columns of the picture, or the last lines of the pane, are red. A picture can have a red edge of its own: so red says that something may be missing, and no red that nothing is -/
+def markedPane (w h : Nat) (data : Text) (z : Nat) : Drawing := fun W H a b => let t := middle (h * z) H
+  if H < h * z ∧ H < b + 3 then 16711680 else if (t ≤ b ∧ (b - t) / z < h) ∧ ((W < w * z ∧ 2 ≤ W) ∧ W ≤ a + 2) then 16711680 else picturePane w h data z W H a b
 /-! ## The list -/
 /-- a line of letters in `w` pixels; if they do not fit, the last cell is a red `>` -/
 def cutLine (f : Font) (s : Text) (c : Colour) (w a b : Nat) : Colour :=

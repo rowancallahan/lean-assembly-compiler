@@ -134,14 +134,54 @@ theorem picture_eq (x : List UInt8) (D n w h : Nat) (data : Text) (z W H a b : N
       · rw [if_pos (by omega), if_neg fun q => c3 q.2.1]; rfl
     · rw [if_neg fun q => c2 q.2, if_neg fun q => c2 q.1.2]
   · rw [if_neg fun q => c1 q.1, if_neg fun q => c1 q.1.1]
-/-- **a pane with a picture draws `picturePane`**: `z` is 1 at first and changes by one with + and -. If the file is no whole picture (`IsPicture`), nothing is said -/
-theorem picture_shown (x : List UInt8) (p : Pane) (k : (filesOf x).kind p.what = 2) (few : four x 520 ≤ 256) (pp : p.pos < 65535) {w h : Nat} {data : Text} (P : IsPicture (bytesOf x p.what) w h data) (W H a b : Nat) (hW : W < 65536) (hH : H < 65536) (ha : a < 65536) (hb : b < 65536) :
-    inner x p W H a b = picturePane w h data (p.pos + 1) W H a b := by
+theorem edge_eq (x : List UInt8) (D n w h : Nat) (data : Text) (z W H a b : Nat) (P : IsPicture (slice x D n) w h data) (hD : D < 2 ^ 32) (hz : 0 < z ∧ z ≤ 65536) (hW : W < 65536) (hH : H < 65536) (haW : a < W) (hb : b < 65536) :
+    edgeAt x (u D) (u z) (u W) (u H) (u b) (u a) = markedPane w h data z W H a b := by
+  have ha : a < 65536 := by omega
+  have E := picture_eq x D n w h data z W H a b P hD hz hW hH ha hb
+  obtain ⟨ds, es, ⟨e, dl⟩, ⟨⟨⟨d1, d2⟩, d3⟩, wv⟩, ⟨⟨e1, e2⟩, e3⟩, hv⟩ := P
+  have A : At x D ([80, 54, 10] ++ (ds ++ (32 :: (es ++ (10 :: 50 :: 53 :: 53 :: 10 :: data))))) := by unfold At; rw [← e, slice_len]
+  have a0 : at' x D = 80 := A.get 0 (by simp); have a1 : at' x (D + 1) = 54 := A.get 1 (by simp)
+  have A1 := A.right; have A2 : At x (D + 3) ((ds ++ [32]) ++ (es ++ (10 :: 50 :: 53 :: 53 :: 10 :: data))) := by simpa using A1
+  have A3 := A2.right; rw [List.length_append] at A3
+  have A4 : At x (D + 3 + (ds.length + 1)) ((es ++ [10]) ++ ([50, 53, 53, 10] ++ data)) := by simpa using A3
+  have A5 := A4.right.right; rw [List.length_append] at A5; change At x (D + 3 + (ds.length + 1) + (es.length + 1) + 4) data at A5
+  obtain ⟨⟨p1, p2⟩, p3⟩ := number x 32 (by decide) ds 5 (D + 3) 0 0 A2.left d3 d2 (by omega) (by decide) (by omega)
+  obtain ⟨⟨q1, q2⟩, q3⟩ := number x 10 (by decide) es 5 (D + 3 + (ds.length + 1)) 0 0 A4.left e3 e2 (by omega) (by decide) (by omega)
+  rw [wv] at p2 p3; rw [hv] at q2 q3
+  have w1 : w * z ≤ 100000 * 65536 := Nat.mul_le_mul (by omega) hz.2; have h1 : h * z ≤ 100000 * 65536 := Nat.mul_le_mul (by omega) hz.2
+  unfold edgeAt markedPane; dsimp only
+  rw [E, show (3 : UInt64) = u 3 from rfl, show (1 : UInt64) = u 1 from rfl, u_add D 1, u_add D 3, show (0 : UInt64) = u 0 from rfl, p1, p2, u_add (D + 3 + ds.length) 1, show D + 3 + ds.length + 1 = D + 3 + (ds.length + 1) from rfl, q2, u_mul, u_mul, u_add b 3, mid_eq _ _ _ (by omega) (by omega), rd_u x (sb (by omega)), rd_u x (sb (by omega)), a0, a1]
+  have t1 : middle (h * z) H ≤ H := by unfold middle; omega
+  generalize middle (h * z) H = T at *
+  have v : (if (u W < u (w * z) && 2 ≤ u W) = true then u W - 2 else u W) = u (if W < w * z ∧ 2 ≤ W then W - 2 else W) := by
+    simp only [show (2 : UInt64) = u 2 from rfl, u_lt (sb (show W < 2 ^ 62 by omega)) (sb (show w * z < 2 ^ 62 by omega)), u_le (show 2 < BIG by decide) (sb (show W < 2 ^ 62 by omega)), Bool.and_eq_true, decide_eq_true_eq]
+    split
+    · next q => rw [u_sub (sb (by omega)) q.2]
+    · rfl
+  rw [v]
+  have vs : (if W < w * z ∧ 2 ≤ W then W - 2 else W) < 2 ^ 62 := by split <;> omega
+  simp only [u_le (sb (show T < 2 ^ 62 by omega)) (sb (show b < 2 ^ 62 by omega)), u_lt (sb (show H < 2 ^ 62 by omega)) (sb (show h * z < 2 ^ 62 by omega)), u_lt (sb (show H < 2 ^ 62 by omega)) (sb (show b + 3 < 2 ^ 62 by omega)), u_lt (sb (show a < 2 ^ 62 by omega)) (sb vs),
+    show (u 80 == 80) = true from rfl, show (u 54 == 54) = true from rfl, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
+  split
+  · rfl
+  by_cases c1 : T ≤ b
+  · rw [u_sub (sb (by omega)) c1, u_div (sb (by omega)) (sb (by omega))]
+    have j1 : (b - T) / z ≤ b - T := Nat.div_le_self ..; generalize (b - T) / z = j at *
+    simp only [u_lt (sb (show j < 2 ^ 62 by omega)) (sb (show h < 2 ^ 62 by omega))]
+    by_cases cw : W < w * z ∧ 2 ≤ W
+    · rw [if_pos cw]; by_cases q : (T ≤ b ∧ j < h) ∧ ¬ a < W - 2
+      · rw [if_pos q, if_pos ⟨q.1, cw, by omega⟩]
+      · rw [if_neg q, if_neg fun k => q ⟨k.1, by omega⟩]
+    · rw [if_neg cw]; rw [if_neg fun q => q.2 haW, if_neg fun k => cw k.2.1]
+  · rw [if_neg fun q => c1 q.1.1, if_neg fun q => c1 q.1.1]
+/-- **a pane with a picture draws `markedPane`**: `z` is 1 at first and changes by one with + and -. If the file is no whole picture (`IsPicture`), nothing is said -/
+theorem picture_shown (x : List UInt8) (p : Pane) (k : (filesOf x).kind p.what = 2) (few : four x 520 ≤ 256) (pp : p.pos < 65535) {w h : Nat} {data : Text} (P : IsPicture (bytesOf x p.what) w h data) (W H a b : Nat) (hW : W < 65536) (hH : H < 65536) (ha : a < W) (hb : b < 65536) :
+    inner x p W H a b = markedPane w h data (p.pos + 1) W H a b := by
   have hp : p.what < four x 520 := Classical.byContradiction fun c => by have : (filesOf x).kind p.what = 0 := if_neg c; rw [this] at k; cases k
   have K : (filesOf x).kind p.what = four x (four x 516 + 20 * p.what) := if_pos hp
   have t := four_lt x 516
   unfold inner; dsimp only; rw [ent_eq x _ (by omega), l4_u x (small_big (by omega)), ← K, k, if_neg (by decide), if_neg (by decide), if_pos (by decide), show (12 : UInt64) = u 12 from rfl, u_add, l4_u x (small_big (by omega))]
-  exact picture_eq x _ _ w h data _ W H a b P (four_lt ..) ⟨Nat.succ_pos _, by omega⟩ hW hH ha hb
+  exact edge_eq x _ _ w h data _ W H a b P (four_lt ..) ⟨Nat.succ_pos _, by omega⟩ hW hH ha hb
 instance (ds : Text) : Decidable (Digits ds) := inferInstanceAs (Decidable (_ ∧ _))
 /-- computed for the pictures in the image by desk/test/Table.lean: width and height, if these bytes are a picture -/
 def sizeOf? (t : Text) : Option (Nat × Nat) :=
@@ -164,6 +204,24 @@ theorem pictures_faithful : Faithful picturePane := by
   · unfold picturePane; dsimp only; refine if_neg fun q => ?_
     obtain ⟨⟨q1, q2⟩, q3, q4⟩ := q
     rw [Nat.div_lt_iff_lt_mul hz] at q2 q4; omega
+/-- so is the one with the mark: where nothing is cut, there is none -/
+theorem marked_faithful : Faithful markedPane := by
+  intro w h data z W H hz fit
+  have e : ∀ a b, markedPane w h data z W H a b = picturePane w h data z W H a b := fun a b => by
+    unfold markedPane; dsimp only; rw [if_neg (by omega), if_neg fun q => absurd q.2.1.1 (by omega)]
+  have f := pictures_faithful w h data z W H hz fit
+  exact ⟨fun i hi j hj a ha b hb => (e _ _).trans (f.1 i hi j hj a ha b hb), fun a b o => (e _ _).trans (f.2 a b o)⟩
+/-- a viewer says when something is missing if the last pixel of each line of a picture that is too wide, and the whole last line below one that is too high, is red -/
+def SaysCut (view : Nat → Nat → Text → Nat → Drawing) : Prop := ∀ (w h : Nat) (data : Text) (z W H : Nat), 0 < z → (2 ≤ W ∧ 1 ≤ H) →
+  (W < w * z → ∀ b < H, (middle (h * z) H ≤ b ∧ b < middle (h * z) H + h * z) → view w h data z W H (W - 1) b = 16711680) ∧ (H < h * z → ∀ a < W, view w h data z W H a (H - 1) = 16711680)
+theorem marked_says : SaysCut markedPane := by
+  intro w h data z W H hz ⟨hW, hH⟩; refine ⟨fun cut b hb inn => ?_, fun cut a ha => ?_⟩
+  · unfold markedPane; dsimp only; split; rfl
+    rw [if_pos ⟨⟨inn.1, by rw [Nat.div_lt_iff_lt_mul hz]; omega⟩, ⟨cut, hW⟩, by omega⟩]
+  · unfold markedPane; dsimp only; rw [if_pos ⟨cut, by omega⟩]
+/-- a mistake, and how it was before: the picture is cut without a word -/
+theorem unmarked_does_not : ¬ SaysCut picturePane := fun q => by
+  have := (q 3 1 [0, 0, 1, 0, 0, 2, 0, 0, 3] 1 2 1 (by decide) (by decide)).1 (by decide) 0 (by decide) (by decide); revert this; decide
 /-- a mistake: rows and columns exchanged -/
 theorem turned_is_not : ¬ Faithful fun w h data z W H a b => picturePane h w data z H W b a := fun q => by
   have := (q 2 2 [0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4] 1 2 2 (by decide) (by decide)).1 1 (by decide) 0 (by decide) 0 (by decide) 0 (by decide); revert this; decide

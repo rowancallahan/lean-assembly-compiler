@@ -95,7 +95,7 @@ theorem num_alike : ∀ n p r, 512 ≤ p → p + n < 2 ^ 40 → n ≤ 5 → r < 
     simp only [u_le (show 48 < BIG by decide) (sb (show at' x p < 2 ^ 62 by omega)), u_lt (sb (show at' x p < 2 ^ 62 by omega)) (show 58 < BIG by decide), Bool.and_eq_true, decide_eq_true_eq]; split
     · rw [show (1 : UInt64) = u 1 from rfl, show (10 : UInt64) = u 10 from rfl, u_mul, u_add, u_add, u_sub (sb (by omega)) (by omega)]; exact ih _ _ (by omega) (by omega) (by omega) (by omega)
     · exact ⟨r, rfl, rfl, by omega⟩
-theorem picture_alike (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296) : pictureAt x (u d) (u s) (u w) (u h) (u b) (u a) = pictureAt y (u d) (u s) (u w) (u h) (u b) (u a) := by
+theorem picture_alike0 (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296) : pictureAt x (u d) (u s) (u w) (u h) (u b) (u a) = pictureAt y (u d) (u s) (u w) (u h) (u b) (u a) := by
   unfold pictureAt; dsimp only; rw [show (3 : UInt64) = u 3 from rfl, show (1 : UInt64) = u 1 from rfl, u_add, u_add]
   obtain ⟨p, p1, p2, p3⟩ := past_alike A 5 (d + 3) (by omega) (by omega) (by omega); rw [p1, p2, u_add]
   obtain ⟨n, n1, n2, n3⟩ := num_alike A 5 (d + 3) 0 (by omega) (by omega) (by omega) (by decide); obtain ⟨c, c1, c2, c3⟩ := num_alike A 5 (p + 1) 0 (by omega) (by omega) (by omega) (by decide)
@@ -117,6 +117,12 @@ theorem picture_alike (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296
         rw [← nat_u i, show (3 : UInt64) = u 3 from rfl, show (1 : UInt64) = u 1 from rfl, show (2 : UInt64) = u 2 from rfl, u_mul, u_add, u_add, u_add, rd_alike A (by omega) (by omega), rd_alike A (by omega) (by omega), rd_alike A (by omega) (by omega)]
       · rfl
   · rfl
+theorem picture_alike (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296) : edgeAt x (u d) (u s) (u w) (u h) (u b) (u a) = edgeAt y (u d) (u s) (u w) (u h) (u b) (u a) := by
+  have e := picture_alike0 A d s w h a b hd hd'
+  unfold edgeAt; dsimp only; rw [e, show (3 : UInt64) = u 3 from rfl, show (1 : UInt64) = u 1 from rfl, u_add, u_add]
+  obtain ⟨p, p1, p2, p3⟩ := past_alike A 5 (d + 3) (by omega) (by omega) (by omega); rw [p1, p2, u_add]
+  obtain ⟨n, n1, n2, n3⟩ := num_alike A 5 (d + 3) 0 (by omega) (by omega) (by omega) (by decide); obtain ⟨c, c1, c2, c3⟩ := num_alike A 5 (p + 1) 0 (by omega) (by omega) (by omega) (by decide)
+  rw [show (0 : UInt64) = u 0 from rfl, n1, n2, c1, c2, ← rd_alike A hd (by omega), ← rd_alike A (p := d + 1) (by omega) (by omega)]; rfl
 /-- the inside of a pane that is no clock -/
 theorem inner_alike (F : Fit x) (p : Pane) (hp : p.what < four x 520) (pp : p.pos < 65535) (no : (filesOf x).kind p.what ≠ 1) (w h a b : Nat) (hh : h < 65536) (ha : a < 65536) (hb : b < 65536) : inner x p w h a b = inner y p w h a b := by
   have tb := F.table; have c := F.count; have t := four_lt x 516; have k0 := four_lt x (four x 516 + 20 * p.what); have d0 := four_lt x (four x 516 + 20 * p.what + 12)

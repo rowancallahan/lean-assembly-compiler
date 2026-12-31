@@ -62,13 +62,15 @@ def past : Nat → List UInt8 → UInt64 → UInt64
 def num : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, p, r => r
   | n + 1, x, p, r => if 48 ≤ rd x p && rd x p < 58 then num n x (p + 1) (r * 10 + rd x p - 48) else r
--- a picture: P6, width, height, 255, each with one byte behind it, then 3 bytes for a pixel
+-- a picture: P6, width, height, 255, each with one byte behind it, then 3 bytes for a pixel. Where it is cut at the right or below, the edge is red
 def ppm (x : List UInt8) (d s w h y : UInt64) (o : List UInt8) : List UInt8 :=
   let p := past 5 x (d + 3) + 1;
   let b := num 5 x (d + 3) 0;
   let c := num 5 x p 0;
   let t := mid x (c * s) h;
-  if rd x d == 80 && rd x (d + 1) == 54 && t ≤ y && (y - t) / s < c then span 65536 x 2 (past 5 x p + 5 + 3 * b * ((y - t) / s)) b s (mid x (b * s) w) 0 w o else fill 65536 x 0 w o
+  let v := if w < b * s && 2 ≤ w then w - 2 else w;
+  if rd x d == 80 && rd x (d + 1) == 54 && h < c * s && h < y + 3 then fill 65536 x 16711680 w o else
+  if rd x d == 80 && rd x (d + 1) == 54 && t ≤ y && (y - t) / s < c then fill 2 x 16711680 (w - v) (span 65536 x 2 (past 5 x p + 5 + 3 * b * ((y - t) / s)) b s (mid x (b * s) w) 0 v o) else fill 65536 x 0 w o
 def clock (x : List UInt8) (w h y : UInt64) (o : List UInt8) : List UInt8 :=
   let a := l4 x 512;
   let g := rd x (a + 1);

@@ -6,6 +6,10 @@ namespace Desk
 def pictureAt (x : List UInt8) (d s w h y i : UInt64) : Colour :=
   let p := Paint.past 5 x (d + 3) + 1; let b := Paint.num 5 x (d + 3) 0; let c := Paint.num 5 x p 0; let t := mid x (c * s) h
   if (rd x d == 80 && rd x (d + 1) == 54 && t ≤ y && (y - t) / s < c) = true then Paint.pix x 2 (Paint.past 5 x p + 5 + 3 * b * ((y - t) / s)) b s (mid x (b * s) w) w i else 0
+/-- where it is cut at the right or below, the edge is red -/
+def edgeAt (x : List UInt8) (d s w h y i : UInt64) : Colour :=
+  let p := Paint.past 5 x (d + 3) + 1; let b := Paint.num 5 x (d + 3) 0; let c := Paint.num 5 x p 0; let t := mid x (c * s) h; let v := if (w < b * s && 2 ≤ w) = true then w - 2 else w
+  if (rd x d == 80 && rd x (d + 1) == 54 && h < c * s && h < y + 3) = true then 16711680 else if (rd x d == 80 && rd x (d + 1) == 54 && t ≤ y && (y - t) / s < c) = true ∧ ¬ i < v then 16711680 else pictureAt x d s w h y i
 def clockAt (x : List UInt8) (w h y i : UInt64) : Colour :=
   let a := l4 x 512; let g := rd x (a + 1); let t := mid x (3 * g) h
   if (t ≤ y && y < t + 2 * g) = true then Paint.pix x 3 a 0 ((y - t) / 2) (mid x (16 * rd x a) w) w i else if (t ≤ y && y < t + 3 * g) = true then Paint.pix x 4 a 0 (y - t - 2 * g) (mid x (10 * rd x a) w) w i else 0
@@ -20,12 +24,36 @@ def Texts (x : List UInt8) : Prop := ∀ i < four x 520, (filesOf x).kind i ≠ 
 def inner (x : List UInt8) (p : Pane) : Drawing := fun w h a b =>
   let q := ent x (u p.what); let k := l4 x q
   if (k == 0) = true then namesAt x (u p.pos) (u w) (u h) (u b) (u a) else if (k == 1) = true then clockAt x (u w) (u h) (u b) (u a) else
-  if (k == 2) = true then pictureAt x (l4 x (q + 12)) (u (p.pos + 1)) (u w) (u h) (u b) (u a) else textPane (fontOf x 528) (textOf x p.what) p.pos w h a b
+  if (k == 2) = true then edgeAt x (l4 x (q + 12)) (u (p.pos + 1)) (u w) (u h) (u b) (u a) else textPane (fontOf x 528) (textOf x p.what) p.pos w h a b
 def title (x : List UInt8) (p : Pane) (w a b : Nat) : Colour := let q := ent x (u p.what); Paint.pix x 1 (l4 x (q + 4)) (l4 x (q + 4) + l4 x (q + 8)) (u b) 65793 (u w) (u a)
 /-- pane `i` of a state, with its frame -/
 def draws (x : List UInt8) (s : State) (i : Nat) : Drawing :=
   let p := s.tree.panes.getD i list; window (at' x 529) (if i = s.focus then bright else dim) (title x p) (inner x p)
 
+theorem ppm_eq (x : List UInt8) (w : Nat) (hw : w < 65536) (d s h y : UInt64) (o : List UInt8) : Paint.ppm x d s (u w) h y o = o ++ drawn x w fun a => edgeAt x d s (u w) h y (u a) := by
+  have B : ∀ n, n < 65536 → n < BIG := fun n h => by unfold BIG; omega
+  unfold Paint.ppm edgeAt; dsimp only
+  have hv : ∀ b, ∃ v, v ≤ w ∧ w - v ≤ 2 ∧ (if (u w < b && 2 ≤ u w) = true then u w - 2 else u w) = u v := by
+    intro b; split
+    · next q => simp only [Bool.and_eq_true, decide_eq_true_eq] at q; have q := q.2; rw [show (2 : UInt64) = u 2 from rfl, u_le (by decide) (B _ hw)] at q; exact ⟨w - 2, by omega, by omega, by rw [show (2 : UInt64) = u 2 from rfl, u_sub (B _ hw) q]⟩
+    · exact ⟨w, by omega, by omega, rfl⟩
+  obtain ⟨v, v1, v2, e⟩ := hv (Paint.num 5 x (d + 3) 0 * s); rw [e]
+  split
+  · rw [fill_eq x _ 65536 w o (by omega) (B _ hw)]; rfl
+  split
+  · next q =>
+    rw [u_sub (B _ hw) v1, show (0 : UInt64) = u 0 from rfl, span_eq x _ _ _ _ _ 65536 0 v o (Nat.zero_le _) (by omega) (B _ (by omega)), fill_eq x _ 2 (w - v) _ v2 (B _ (by omega)), Nat.sub_zero, List.append_assoc]
+    refine congrArg (o ++ ·) ?_; unfold drawn
+    rw [show List.range' 0 w = List.range' 0 v ++ List.range' v (w - v) by rw [show List.range' v (w - v) = List.range' (0 + 1 * v) (w - v) by rw [Nat.one_mul, Nat.zero_add], List.range'_append]; congr 1; omega, List.flatMap_append]
+    congr 1
+    · refine flat_congr fun a ha => ?_; have := (List.mem_range'_1.1 ha).2
+      dsimp only; rw [if_neg fun z => z.2 (by rw [u_lt (B _ (by omega)) (B _ (by omega))]; omega)]; unfold pictureAt; dsimp only; rw [if_pos ‹_›]; rfl
+    · rw [show List.range' v (w - v) = (List.range' 0 (w - v)).map (v + ·) by rw [List.map_add_range', Nat.add_zero], List.flatMap_map]
+      refine flat_congr fun a ha => ?_; have := (List.mem_range'_1.1 ha).2
+      dsimp only; rw [if_pos ⟨‹_›, by rw [u_lt (B _ (by omega)) (B _ (by omega))]; omega⟩]
+  · next q =>
+    rw [fill_eq x 0 65536 w o (by omega) (B _ hw)]; refine congrArg (o ++ ·) ?_; unfold drawn; refine flat_congr fun a _ => ?_
+    dsimp only; rw [if_neg fun z => q z.1]; unfold pictureAt; dsimp only; rw [if_neg q]
 theorem clock_eq (x : List UInt8) (w : Nat) (hw : w < 65536) (h y : UInt64) (o : List UInt8) : Paint.clock x (u w) h y o = o ++ drawn x w fun a => clockAt x (u w) h y (u a) := by
   unfold Paint.clock clockAt; dsimp only; split
   · rw [show (0 : UInt64) = u 0 from rfl, span_eq x _ _ _ _ _ 65536 0 w o (Nat.zero_le _) (by omega) (by unfold BIG; omega), Nat.sub_zero]; rfl
@@ -55,7 +83,7 @@ theorem inside_eq (x : List UInt8) (T : Texts x) (few : four x 520 ≤ 256) (c :
   · exact clock_eq x w hw _ _ o
   next k1 =>
   split
-  · unfold Paint.ppm; dsimp only; rw [line_eq x _ _ _ _ _ _ w hw]; rfl
+  · exact ppm_eq x w hw _ _ _ _ o
   next k2 =>
   have e0 := four_lt x 516; have K : (filesOf x).kind p.what = four x (four x 516 + 20 * p.what) := if_pos pw
   have E : ent x (u p.what) = u (four x 516 + 20 * p.what) := by rw [ent, show (516 : UInt64) = u 516 from rfl, l4_u x (by decide), show (20 : UInt64) = u 20 from rfl, u_mul, u_add]

@@ -5,11 +5,11 @@ import Claim
 namespace Bytes
 open Proven.Top X86K NanoMain Code Asm
 set_option autoImplicit false
-/-- **what the texts of the three programs mean**: for inputs of at most 1 MiB whose output is at most 2 MiB, what our Lean function says. This is `means`, which desk/x86.sh proves for each -/
+/-- **what the texts of the three programs mean**: for inputs of at most 1 MiB whose output is at most 2 MiB, what our Lean function says. This is `means`, which ../../x86.sh proves for each -/
 def Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop :=
   ∀ k < 3, compileNanoX86 (SrcC.mk (src k)) = some (comp k) → ∀ x : List UInt8, x.length ≤ 2 ^ 20 → (Desk.program k x).length ≤ 2 ^ 21 → semOf (src k) (comp k) x = some (Desk.program k x)
 /-- **all that is assumed, in one list.** `F`: the firmware; its answers are assumed in `Gate`, one for each call. `files`: fonts, pictures and texts, as desk/files.py puts them into the image; `ps`: the programs' code, from which `image` makes the bytes in the .efi; `src`: their texts; `s`: the processor and the memory when start/entry.S jumps to the first byte -/
-structure Assumed (F : Firm) (files : List UInt8) (ps : List (List UInt8)) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (s : X86KState) : Prop where
+structure Assumed0 (F : Firm) (files : List UInt8) (ps : List (List UInt8)) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (s : X86KState) : Prop where
   /-- WaitForEvent is not at the address of another function -/
   apart : F.Apart
   /-- a time has 16 bytes -/
@@ -23,9 +23,11 @@ structure Assumed (F : Firm) (files : List UInt8) (ps : List (List UInt8)) (src 
   /-- the code is what nano's compiler, as a function in Lean, makes of the texts: nano's compiled compiler has made it, which is only tested -/
   made : ∀ k < MANY, compileNanoX86 (SrcC.mk (src k)) = some (comp k)
   same : ∀ k (q : k < ps.length), ps[k] = (comp k).code
-  meant : Meant src comp
   /-- start/entry.S -/
   entered : Entered F files ps s
+/-- the same, and what the texts mean. For our three texts that is proved: ../../join/Joined.lean -/
+structure Assumed (F : Firm) (files : List UInt8) (ps : List (List UInt8)) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (s : X86KState) : Prop extends Assumed0 F files ps src comp s where
+  meant : Meant src comp
 theorem means_of {F files ps src comp s} (A : Assumed F files ps src comp s) : Means (progs src comp ps) := fun k hk x hx out => by
   show (if k < MANY then semOf (src k) (comp k) x else none) = _; rw [if_pos hk]; exact A.meant k hk (A.made k hk) x hx out
 /-- what is to be seen at the waits: `Pictures`, for these files on this screen. That it can be false: `stale_is_wrong` -/

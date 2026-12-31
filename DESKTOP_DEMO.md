@@ -25,7 +25,7 @@ A side of a rectangle is halved, the second half gets the odd pixel. The manager
 | Ctrl-X | swap with the next pane; the focus goes with it |
 | all others | to the pane with the focus. List: `j` `k` Enter. Text: `j` `k`, space, `b`; `h` `l` to the left and right. Picture: `+` `-`. In each: `q` back to the list |
 
-A line that is cut ends with a red `>`, and one that is moved to the left begins with a red `<`; in lists and titles, too. A text shows every byte: letters white, all else as the trusted screen marks it, in blue-green (`--->` a tab, `.` a space at the end of a line, `\r`, `\x1b`, `%` no newline at the end). Only whole lines are drawn.
+A line that is cut ends with a red `>`, and one that is moved to the left begins with a red `<`; in lists and titles, too. A picture that is cut has a red edge there. A text shows every byte: letters white, all else as the trusted screen marks it, in blue-green (`--->` a tab, `.` a space at the end of a line, `\r`, `\x1b`, `%` no newline at the end). Only whole lines are drawn.
 
 Arrow keys come from the firmware in another way, which the base does not pass on.
 
@@ -34,12 +34,12 @@ Said in `desk/spec/Desk.lean`; read that first. No axioms but Lean's three. Each
 
 | | false for |
 |---|---|
-| **At each wait every byte of the screen is the picture of the present state**, for the bytes of the image on a model of x86-64, whatever keys and ticks come (`desk_right`) | a base that waits before it has drawn; a base that throws away the time |
+| **At each wait every byte of the screen is the picture of the present state**, for the bytes of the image on a model of x86-64, whatever keys and ticks come (`desk_on_x86`) | a base that waits before it has drawn; a base that throws away the time |
 | No pixel lies in two panes or in none, and what a pane draws changes no pixel outside of it | panes one pixel too wide; halves that leave a gap |
 | A key changes only the pane with the focus, or is one of the manager's | a manager that gives each key to all |
 | The clock shows the time of the last tick; dashes, if that is no time or the clock failed | a clock one tick behind |
 | A text pane shows the bytes of its file; two lines that differ look different; what is cut has a mark | a dot for each odd byte |
-| A picture shows the pixels of its file, each in its place | rows and columns exchanged |
+| A picture shows the pixels of its file, each in its place; where a part does not fit, the edge is red | rows and columns exchanged; cut without a mark |
 | In the list exactly the file that Enter opens is yellow | a list that does not move with the mark |
 
 **Assumed, not proved:** that the firmware does what the UEFI specification says of the functions that are called, and the first few instructions (`entry.S`). That a tick ever comes: if none does, the clock stands still; it shows seconds, so one can see it.
