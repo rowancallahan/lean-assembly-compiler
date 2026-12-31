@@ -7,6 +7,8 @@ import X86K.XImg
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- the register `n` (< 16) of Kraken's data -/
 def rg (d : MachineData) (n : Nat) : UInt64 := UInt64.ofBitVec (d.regs.get64 (x86Reg n))

@@ -6,6 +6,8 @@ import X86K.KDivM
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- the block's instructions -/
 def dl (q d g b : Nat) : List Buf :=

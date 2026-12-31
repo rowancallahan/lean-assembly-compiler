@@ -1,8 +1,9 @@
 /- M1 seed (Testing/notes/X86_PLAN.md): a two-instruction x86-64 program proved on Kraken's semantics, on Lean
-4.35.0-rc3, for every well-formed layout (instruction sizes are whatever the assembler chooses). Checks that Kraken's
+4.37.0, for every well-formed layout (instruction sizes are whatever the assembler chooses). Checks that Kraken's
 step tactics and `Eventually` work from a non-module file on our toolchain. Not a nano program yet. -/
 import Kraken.Tactics
 import Kraken.X64.OmniSemantics
+open Kraken Kraken.X64
 open Kraken (WellFormedLayout)
 
 namespace X86Probe

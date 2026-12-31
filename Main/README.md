@@ -16,7 +16,7 @@ statement. `packagesDir = ../bridge/.lake/packages` (shares con-leche's build wi
 | `Side/Corollaries/Joint.lean` | proof | earlier forms (`joint_gen`, `joint_gen_loaded`, `joint_close`, …); lib `Side`, not imported by the main line |
 | `lakefile.toml` | build | libs NanoSrc, BridgeSrc, Joint (roots Joint, JointLean, CleanStop), Side |
 | `lakefile-arm.toml`, `lake-packages-arm.json`, `ARM_BUILD.md` | build | the ARM build (adds DeepMind's `arm64`; `JointCloseDM`) |
-| `lakefile-x86.toml`, `lake-packages-x86.json` | build | the x86-64 build (adds Kraken at `../../deps/kraken` @ 120924f9 and the libs `X86Spec`, `X86K` from `../Testing/x86`; `JointCloseX86`) |
+| `lakefile-x86.toml`, `lake-packages-x86.json` | build | the x86-64 build (adds Kraken at `../../deps/kraken` @ 0ed346cb and the libs `X86Spec`, `X86K` from `../Testing/x86`; `JointCloseX86`) |
 
 The RISC-V instance (`C_correctLO : CompileCorrect riscv compileC`) is in the root package (`Nano/Main/RvTop.lean`,
 needs the Sail RV model); `JointCloseRV.lean` plugs it into `Joint.nano_theorem` as `H` (`nano_theorem_rv`; from the repo

@@ -4,6 +4,8 @@ import X86K.KBase
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 theorem toBytes8 (vl : UInt64) : Int.toBytes 8 vl.toBitVec.toInt =
     [cbyte vl 0, cbyte vl 1, cbyte vl 2, cbyte vl 3, cbyte vl 4, cbyte vl 5, cbyte vl 6, cbyte vl 7] := by

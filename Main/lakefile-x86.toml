@@ -1,5 +1,5 @@
 # x86-64 VERSION of Main/lakefile.toml (use: `lake -f lakefile-x86.toml --packages=lake-packages-x86.json build X86K`;
-# setup in Testing/x86/README.md). Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT) is cloned next to the
+# setup in Testing/x86/README.md). Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT) is cloned next to the
 # repo (deps/kraken), NOT vendored, never edited. Nothing here is in the root build: the x86 sources live under
 # Testing/x86 (as the ARM-only sources live under Arm/apc), and only this lakefile builds them.
 name = "nano-main"

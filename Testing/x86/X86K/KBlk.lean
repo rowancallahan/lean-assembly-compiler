@@ -4,6 +4,8 @@ import X86K.KInstM
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 theorem obs_setU (s s' : X86KState) (n d : Nat) (hd : d < 16) (V : UInt64) (hc : s'.code = s.code)
     (hpc : s'.core.pc = s.core.pc + Int64.ofNat n) (hdm : s'.core.data.dmem = s.core.data.dmem)

@@ -1,5 +1,5 @@
 # TRIAL: the joining theorem on x86-64: a program's `nano.correct_loaded` with nano's x86-64 compiler theorem, on Kraken, which must be beside the repo
-# (../deps/kraken @ 120924f9; Testing/x86/README.md). As ../riscv. The libraries are those of Main/lakefile-x86.toml, without con-leche.
+# (../deps/kraken @ 0ed346cb; Testing/x86/README.md). As ../riscv. The libraries are those of Main/lakefile-x86.toml, without con-leche.
 name = "trialjoinx86"
 defaultTargets = ["X86Join", "ProofGen"]
 
