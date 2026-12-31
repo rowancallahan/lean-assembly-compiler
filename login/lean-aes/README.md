@@ -1,0 +1,1 @@
+AES-256 as FIPS 197 defines it, and the proof that decrypting undoes encrypting: seven files of https://github.com/keithadler/lean-aes by Keith Adler, commit b70ac45a1063c13621e2ee2b4edf211eb0ed70eb, unchanged, under the MIT licence (`LICENSE` here). They were written for Lean 4.36.0; `login/check.sh` checks them with ours.

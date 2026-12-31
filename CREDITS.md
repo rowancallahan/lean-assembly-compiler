@@ -24,3 +24,4 @@ Idea only: asm_extern, https://github.com/kim-em/asm_extern, Apache-2.0, Lean FR
 The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its own credits.
 
 The sandbox: `sandbox/ring.S` is new, after the pattern of nano's `Testing/programs/drivers/box.c` at cdec48c6 (Apache-2.0 there, the owner of both repositories): places in the supervisor's page, order of the switches, stubs. No text was copied. `boxtables`, `boxgates` and `fat` are read from nano's worktree when it is built.
+- **lean-aes** by Keith Adler (https://github.com/keithadler/lean-aes, commit b70ac45, MIT): AES-256 as FIPS 197 defines it, and that decrypting undoes encrypting. Seven files, unchanged, with their licence: `login/lean-aes`.
