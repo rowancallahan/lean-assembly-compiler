@@ -209,4 +209,4 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 | the compiler | nothing: a `Nat` below 2^64 is its word already |
 | `Spec/`, `headline_statements.txt` | nothing |
 
-**Without it:** only `a.size` and `w.toNat` as fuel or as an argument of type `Nat` stay refused. The target does not need it. So steps 3 and 3b can be finished first.
+**Without it:** only `a.size` and `w.toNat` as fuel or as an argument of type `Nat` stay refused, and `b.toList`, whose hidden loop runs `a.size` times. `bandCellsJ` itself does not need it; a program that turns its `ByteArray` into the output does, or writes that loop with a number as fuel. So the rest of step 3 can be built first.
