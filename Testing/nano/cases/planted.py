@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """planted.py DIR : 13 mistakes planted into the trial rules, one at a time; cases.py must notice each (a WRONG program), and must find 0 without a mistake.
+With names of mistakes behind DIR only these, with six times as many programs.
 DIR: a checkout of build.sh, used for nothing else (its rule files are changed and put back)."""
 import os, re, subprocess, sys
 D = os.path.abspath(sys.argv[1]); H = os.path.dirname(os.path.abspath(__file__)); ONLY = sys.argv[2:]
@@ -21,7 +22,7 @@ E = dict(os.environ, PATH=os.path.expanduser("~/.elan/bin:") + os.environ["PATH"
 def run():
     subprocess.run(["lake", "build", "check"], cwd=D + "/chk", env=E, check=True, capture_output=True, text=True)
     for part, every in [("tables", 60), ("deep", 60), ("fields", 25), ("names", 9), ("nest", 40), ("muts", 60)]:
-        o = subprocess.run([sys.executable, H + "/cases.py", D + "/chk/.lake/build/bin/check", part, str(every)], env=E, capture_output=True, text=True); assert o.returncode in (0, 1) and "WRONG" in o.stdout, o.stderr[-1500:]
+        o = subprocess.run([sys.executable, H + "/cases.py", D + "/chk/.lake/build/bin/check", part, str(max(1, every // 6) if ONLY else every)], env=E, capture_output=True, text=True); assert o.returncode in (0, 1) and "WRONG" in o.stdout, o.stderr[-1500:]
         n = int(re.search(r"WRONG (\d+)", o.stdout)[1])
         if n: return part, n
     return None
