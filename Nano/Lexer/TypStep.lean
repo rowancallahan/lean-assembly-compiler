@@ -68,11 +68,10 @@ theorem prim_ok (Wd : World t ss P u) {n : Nat} (h0 : n ≠ 0) (h3 : n ≤ 3) :
   | 3, _, _ => exact r4
 
 /-- **a step where an operand must come**; the text does not end after a `(` -/
-theorem t224_ok (ht : Txt t) (hu3 : u.length < 33553000) (h4 : 4 ≤ u.length) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
+theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     (hc0 : s.c = 0) {i : UInt64} (hend : bget t i = 6 → i.toNat + 1 < t.length) (hi : i.toNat ≤ t.length) (o : W) :
     StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t224 t u r i (t0 t i) o) := by
   have L := ht.1
-  have hu : u.length < 33554000 := by omega
   obtain ⟨q', g, a, b, p, h, ex, cu, i0, A, S, hh, he, g8, W1, W2⟩ := H.look hu
   have r1 := A.rd (by omega) 1 (by simp); have r3 := A.rd (by omega) 3 (by simp); have r4 := A.rd (by omega) 4 (by simp)
   have r5 := A.rd (by omega) 5 (by simp); have r6 := A.rd (by omega) 6 (by simp); have r7 := A.rd (by omega) 7 (by simp)
@@ -190,7 +189,7 @@ theorem t224_ok (ht : Txt t) (hu3 : u.length < 33553000) (h4 : 4 ≤ u.length) (
     by_cases l1 : 1 < s.l
     · obtain ⟨-, -, -, a3⟩ := tok_one L q2 (by decide) (by decide) (by decide)
       simp only [l1, ite_true, opnd, a3, Option.bind_some, or_true]; exact rej0 _
-    · simp only [l1, ite_false]; exact t215_ok ht hu3 h4 Wd H hc0 q2 hia (by omega) o
+    · simp only [l1, ite_false]; exact t215_ok ht hu Wd H q2 hia (by omega) o
   simp only [q2, ite_false]
   by_cases q32 : bget t i = 32
   · rw [q32] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, show ¬ (([32] : W) = [2]) by decide, ite_false, q32, Bool.false_eq_true]

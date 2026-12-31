@@ -41,6 +41,7 @@ def FldR (t : Buf) (ss : List S) (P : List UInt64) (f : Fld) (x p : UInt64) : Pr
 def ParR (P : List UInt64) (c : Nat) (_ p : UInt64) : Prop := TyR P c p
 
 /-- fields (without the number of a sum's constructor) and templates of a type; the plain types have none and the variable itself -/
+def flds (ss : List S) (c : Nat) : List Fld := match row ss c with | some s => if s.ctrs = [] then s.flds else s.flds.tail | none => []
 def valT (ss : List S) (c : Nat) : W := match row ss c with | some s => s.val | none => [H, 0]
 def splT (ss : List S) (c : Nat) : W := match row ss c with | some s => s.split | none => []
 /-- the row `p` of the type `c`, with its fields and templates -/
@@ -77,8 +78,6 @@ structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
   /-- the type's words are not longer than a value's -/
   tl : ∀ (k : Nat) s, ss[k]? = some s → s.type.length ≤ s.val.length
   sum : ∀ (k : Nat) s, ss[k]? = some s → (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length
-  /-- the splitting contains the fields' names and splittings -/
-  spl : ∀ (k : Nat) s, ss[k]? = some s → ((flds ss (k + 5)).map fun f => f.name.length + (splitW ss f.ty (TypSpec.dot f.name)).length).sum ≤ s.split.length
 
 /-! ### the scope: a list of names from the row `h` on -/
 inductive Chain (t u : Buf) : UInt64 → List (W × UInt64) → Prop
@@ -120,7 +119,7 @@ theorem World.app (H : World t ss P u) (w : W) : World t ss P (u ++ w) :=
     have := H.base.lt; simp only [List.length_cons] at this
     rw [BufL.bget_eq_getD, BufL.bget_eq_getD]; simp only [UInt64.toNat_zero, List.getD_eq_getElem?_getD]; rw [List.getElem?_append_left (by omega)]
   ⟨by rw [e]; exact H.base.app w, by rw [e]; exact H.flag, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w,
-    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.op k p s h1 h2 h3).imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.tl, H.sum, H.spl⟩
+    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.op k p s h1 h2 h3).imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.tl, H.sum⟩
 theorem Chain.app {h l} (H : Chain t u h l) (w : W) : Chain t (u ++ w) h l := by
   induction H with
   | nil => exact .nil

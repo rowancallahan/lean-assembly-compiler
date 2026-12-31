@@ -11,8 +11,6 @@ structure Small (ss : List S) : Prop where
   val : ∀ c s, row ss c = some s → s.val.length ≤ 16777216 ∧ s.split.length ≤ 16777216 ∧ (s.flds.map fun f => f.val.length + 1).sum ≤ 16777216
   zer : ∀ c, ((flds ss c).map fun f => (zeroW ss f.ty).length + 1).sum ≤ 536870912
   nam : ∀ c s, row ss c = some s → s.name.length ≤ 16777216
-  spl : ∀ c, ((flds ss c).map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length).sum ≤ 16777216
-  vls : ∀ c, ((flds ss c).map fun f => f.val.length + 1).sum ≤ 16777216
 
 theorem sub_len {n : W} (hn : 1 ≤ n.length) (T : W) : (sub n T).length ≤ T.length * n.length := by
   induction T with
@@ -94,6 +92,11 @@ theorem tail_len (s : S) (p : W) (i : Nat) : (tail s p i).length = fc p (s.flds.
 def afl (ss : List S) (c : Nat) : List Fld := match row ss c with | some s => s.flds | none => []
 /-! the words of a constructor of a sum, the test of an arm, the name of an identity -/
 theorem ctrW_len (i : Nat) : (ctrW i).length = 17 := by simp [ctrW, LexSpec.le8, AscSpec.IDN]
+theorem sub_sum {a b : List Nat} (h : a.Sublist b) : a.sum ≤ b.sum := by
+  induction h with
+  | slnil => simp
+  | cons _ _ ih => simp only [List.sum_cons]; omega
+  | cons_cons _ _ ih => simp only [List.sum_cons]; omega
 theorem part_len (Q : Small ss) (c i t : Nat) : ((part ss c i t).flatMap fun t => [15] ++ zeroW ss t).length ≤ 536870912 := by
   unfold part
   cases e : row ss c with
@@ -150,51 +153,6 @@ theorem tagW_len (Q : Small ss) (c : Nat) : (tagW ss c).length ≤ 67108880 := b
       have d : (dot s.name).length ≤ s.name.length + 3 := by unfold dot; simp
       rw [m] at h; omega
     · rw [m]; omega
-
-theorem copy_len (Q : Small ss) (c : Nat) {x y : W} (hx : 1 ≤ x.length) (hy : 1 ≤ y.length) : (copy ss c x y).length ≤ 134217728 * (x.length + y.length) := by
-  have q1 := Q.spl c; have q2 := Q.vls c
-  have A : ((flds ss c).flatMap fun f => [2] ++ sub x (dot f.name) ++ [9] ++ sub y f.val ++ [13] ++ sub x (splitW ss f.ty (dot f.name))).length ≤
-      x.length * ((flds ss c).map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length).sum + (3 * x.length + 3 * y.length) * ((flds ss c).map fun f => f.val.length + 1).sum := by
-    generalize flds ss c = l; induction l with
-    | nil => simp
-    | cons f l ih =>
-      have d : (dot f.name).length ≤ f.name.length + 3 := by unfold dot; simp
-      have h1 := Nat.le_trans (sub_len hx (dot f.name)) (Nat.mul_le_mul_right _ d)
-      have h2 := sub_len hy f.val; have h3 := sub_len hx (splitW ss f.ty (dot f.name))
-      simp only [List.flatMap_cons, List.length_append, List.length_singleton, List.map_cons, List.sum_cons, Nat.mul_add, Nat.add_mul, Nat.mul_one] at ih h1 ⊢
-      rw [Nat.mul_comm] at h1 h2 h3
-      have h4 : f.name.length * x.length = x.length * f.name.length := Nat.mul_comm _ _
-      have h5 : 0 ≤ x.length * f.val.length := Nat.zero_le _
-      simp only [Nat.mul_add, Nat.mul_assoc] at h1 ih ⊢
-      generalize x.length * f.name.length = a1 at *; generalize y.length * f.val.length = a2 at *; generalize x.length * (splitW ss f.ty (dot f.name)).length = a3 at *; generalize x.length * f.val.length = a4 at *
-      omega
-  have B1 := Nat.mul_le_mul_left x.length q1
-  have B2 := Nat.mul_le_mul_left (3 * x.length + 3 * y.length) q2
-  have C : (if isM ss c then match row ss c with | some s => [2] ++ sub x (dot s.name) ++ [9] ++ sub y (dot s.name) ++ [13] | none => [] else []).length ≤ 16777223 * x.length + 16777223 * y.length := by
-    split
-    · split
-      · rename_i s e
-        have n := Q.nam c s e
-        have d : (dot s.name).length ≤ 16777219 := by unfold dot; simp; omega
-        have h1 := Nat.le_trans (sub_len hx (dot s.name)) (Nat.mul_le_mul_right _ d)
-        have h2 := Nat.le_trans (sub_len hy (dot s.name)) (Nat.mul_le_mul_right _ d)
-        simp only [List.length_append, List.length_singleton]; omega
-      · simp
-    · simp
-  unfold copy; rw [List.length_append]; exact Nat.le_trans (Nat.add_le_add C A) (by omega)
-theorem whole_len {env : List (W × Nat)} {ts y r : W} {c : Nat} (h : whole ss env ts = some (y, c, r)) : ts.length = y.length + 1 + r.length ∧ 1 ≤ y.length := by
-  simp only [whole, Option.bind_eq_some_iff, Prod.exists] at h
-  obtain ⟨x, r1, h1, h⟩ := h
-  have l := name_len h1
-  split at h
-  · split at h
-    · cases h
-    · simp only [Option.bind_eq_some_iff] at h
-      obtain ⟨_, -, h⟩ := h
-      split at h
-      · cases h
-      · cases h; simp only [List.length_cons] at l; omega
-  · cases h
 
 /-- what the open parts may still write -/
 def phiK (ss : List S) : K → Nat
@@ -361,13 +319,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
         split at H
         · cases H
         split at H
-        · split at H
-          · rename_i e; cases H
-            have w := whole_len e
-            simp only [List.length_cons] at l1
-            have := copy_len Q ‹Nat› (x := x) l1.2 w.2
-            exact ⟨by omega, by show _ + phi ss s.stk ≤ _; omega, ok⟩
-          injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
+        · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
           simp only [List.length_cons] at l1
           exact push_len ok (by exact l1.2) (by omega) (by simp [phiK]; omega)
         · simp only [Option.bind_eq_some_iff, Prod.exists] at H

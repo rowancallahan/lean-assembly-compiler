@@ -168,7 +168,7 @@ theorem t259_eq (g : UInt64) : t259 g = [g, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0
   congr 1
 theorem world0 (t : Buf) (g : UInt64) : World t [] [] (t259 g) := by
   rw [t259_eq]
-  exact ⟨⟨[], [], by simp; rfl, rfl⟩, fun h => absurd rfl h, rfl, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
+  exact ⟨⟨[], [], by simp; rfl, rfl⟩, fun h => absurd rfl h, rfl, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
 theorem scope0 (t : Buf) (u : Buf) : Scope t [] [] [] u 0 [] := ⟨[], [], .nil, .nil, fun n => ⟨by simp, by simp [codeOf]⟩, by simp [Kds]⟩
 
 /-! ### a program with `Option` -/

@@ -471,42 +471,6 @@ theorem tail_fg {s : S} (h : SOk s) {p : W} (hp : IdG p) (i : Nat) : Fg (tail s 
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 ha
   exact (Fg.kws _ (by decide)).app (h.flds f (List.mem_of_mem_drop hf) p hp)
 
-theorem whole_g {env : List (W × Nat)} {ts y r : W} {c : Nat} (ht : TokQ ts) (h : whole ss env ts = some (y, c, r)) : IdG y ∧ TokQ r := by
-  simp only [whole, Option.bind_eq_some_iff, Prod.exists] at h
-  obtain ⟨x, r1, h1, h⟩ := h
-  obtain ⟨n1, l1⟩ := g_name ht h1
-  split at h
-  · split at h
-    · cases h
-    · simp only [Option.bind_eq_some_iff] at h
-      obtain ⟨_, -, h⟩ := h
-      split at h
-      · cases h
-      · cases h; exact ⟨n1, g_tail l1 (by decide)⟩
-  · cases h
-theorem copy_fg (T : TOk ss) (c : Nat) {x y : W} (hx : IdG x) (hy : IdG y) : Fg (copy ss c x y) := by
-  unfold copy
-  refine .app ?_ ?_
-  · split
-    · split
-      · rename_i s e
-        have n : IdG s.name := NdG.id (T.row e).name
-        exact ((((Fg.kws [2] (by decide)).app ((Tm.dot n) x hx)).app (.kws [9] (by decide))).app ((Tm.dot n) y hy)).app (.kws [13] (by decide))
-      · exact .nil
-    · exact .nil
-  · rw [List.flatMap_def]
-    refine .flat _ fun a ha => ?_
-    obtain ⟨f, hf, rfl⟩ := List.mem_map.1 ha
-    have ok : Tm f.val ∧ IdG f.name := by
-      unfold flds at hf; split at hf
-      · rename_i s e
-        have m : f ∈ s.flds := by
-          split at hf
-          · exact hf
-          · exact List.mem_of_mem_tail hf
-        exact ⟨(T.row e).flds f m, (T.row e).names f m⟩
-      · cases hf
-    exact (((((Fg.kws [2] (by decide)).app ((Tm.dot ok.2) x hx)).app (.kws [9] (by decide))).app (ok.1 y hy)).app (.kws [13] (by decide))).app ((splitW_tm T _ ok.2) x hx)
 theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
   have : 39 ≤ k ∧ k ≤ 47 := by
     unfold prim at h
@@ -594,11 +558,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
         split at H
         · cases H
         split at H
-        · split at H
-          · rename_i e; cases H
-            obtain ⟨w1, w2⟩ := whole_g (g_tail l1 (by decide)) e
-            exact ⟨copy_fg T _ n1 w1, w2, ok⟩
-          · cases H; exact ⟨W, g_tail l1 (by decide), push_ok ok n1⟩
+        · cases H; exact ⟨W, g_tail l1 (by decide), push_ok ok n1⟩
         · simp only [Option.bind_eq_some_iff, Prod.exists] at H
           obtain ⟨c, r3, h3, H⟩ := H
           have l3 := named_g (g_tail l1 (by decide)) h3

@@ -67,28 +67,6 @@ theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss :
       · exact h3
     obtain ⟨_, x, -, -, m, r, h4, h5, -⟩ := Wd.nam _ _ _ hk h2
     rw [h4]; have := id_len h5; simp only [List.length_drop] at this; simp only [List.length_cons]; omega
-  · intro c
-    cases e : TypSpec.row ss c with
-    | none => simp [flds, e]
-    | some s =>
-      obtain ⟨p, h, h2⟩ := T c s e
-      obtain ⟨_, _, _, _, _, a0, a1, a2, a3, -, -, -, -, -, -, S2, S3, S4, S5⟩ := h.trow Wd
-      have c5 : 5 ≤ c := by unfold TypSpec.row at e; split at e <;> simp_all
-      have q := Wd.spl _ _ h2
-      rw [show c - 5 + 5 = c by omega] at q
-      simp only [splT, e] at S4; omega
-  · intro c
-    cases e : TypSpec.row ss c with
-    | none => simp [flds, e]
-    | some s =>
-      obtain ⟨p, h, h2⟩ := T c s e
-      obtain ⟨_, _, _, _, _, a0, a1, a2, a3, -, -, -, -, -, -, S2, S3, S4, S5⟩ := h.trow Wd
-      have q := Wd.sum _ _ h2
-      have : ((flds ss c).map fun f => f.val.length + 1).sum ≤ (s.flds.map fun f => f.val.length + 1).sum := by
-        simp only [flds, e]; split
-        · exact Nat.le_refl _
-        · exact sub_sum ((List.tail_sublist _).map _)
-      simp only [valT, e] at S3; omega
 
 /-- what is known at a declaration: `u` has the rows of the types `ss` and the defs `ds`, unless it is too long -/
 def Inv (t : Buf) (ss : List S) (ds : List D) (h : UInt64) (u : Buf) : Prop := 60 ≤ u.length ∧ u.length < 2 ^ 62 ∧

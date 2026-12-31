@@ -3263,26 +3263,6 @@ def t385 (t u : Buf) (c : UInt64) (o : Buf) : Buf :=
   let o1 := t260 5 3985880646158 o;
   t26 (t207 16777216 t (if d == 0 then 0 else bget u (d + 1)) (if z == 1 then t26 (t26 o1 1) 32 else o1)) 0
 
-def i28 (t u : Buf) (h i : UInt64) : UInt64 :=
-  if bget t i == 14 then
-    if bget t (t0 t i) == 13 then
-      let l := t202 16777216 t u (i + 1) h;
-      let c := if l == 0 then 0 else if bget u (l + 2) == 0 then (if bget t (t200 16777216 t (i + 1) (bget u (l + 1))) == 0 then bget u (l + 3) else 0) else 0;
-      if c < 48 then 0 else if t311 u c < 3 then c else 0
-    else 0
-  else 0
-def i30 (t : Buf) (x f : UInt64) (o : Buf) : Buf := t26 (t204 t f (t207 16777216 t x (t26 o 14))) 0
-def i29 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
-  | 0, t, u, a, b, x, y, o => o
-  | n + 1, t, u, a, b, x, y, o =>
-    if a < b then
-      let f := bget u a;
-      let c := bget u (a + 1);
-      let o1 := t26 (i30 t x f (t26 o 2)) 9;
-      let o2 := t26 (t208 16777216 t u (bget u (c + 7)) (bget u (c + 8)) y f o1) 13;
-      i29 n t u (a + 2) b x y (t208 16777216 t u (bget u (c + 8)) (bget u (c + 9)) x f o2)
-    else o
-
 def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
   let g := if bget t (i + 1) == 6 then i + 2 else i + 1;
@@ -3296,15 +3276,6 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
         else 0 else 0 else 0 else 0;
       (t209 u r 3 (g + 1) (x + 2) 0 10 1 (if z == 1 then y + 2 else 0), t6 16777216 t i (y + 2) o)
     else
-      let v := if k == 9 then i28 t u h (x + 1) else 0;
-      if 0 < v then
-        let e := bget u (r + 6);
-        let z := bsize u;
-        let c := bget u (v + 1);
-        let o0 := if t311 u v == 0 then o else t26 (i30 t (x + 2) c (t26 (i30 t (g + 1) c (t26 o 2)) 9)) 13;
-        let o1 := i29 16777216 t u (bget u (v + 4)) (bget u (v + 5)) (g + 1) (x + 2) o0;
-        (t210 (t205 u h (g + 1) 0 v) r z (if e == 0 then 10 else e) 0 (t0 t (x + 1) + 1), o1)
-      else
       let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
       let e := if 2 < t311 u c then k1 else if c == 0 then 0 else if bget t (t324 16777216 t (y + 1)) == 2 then 2 else 0;
