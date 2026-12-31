@@ -1,0 +1,375 @@
+Step 1 of PLAN.md, Lean 4.37, state of local commit 21cb3137c36345e6dd66ff9b5e0ab0371faf7f85: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
+index f0e00b333..27eb7cb9b 100644
+--- a/Arm/apc/lean-toolchain
++++ b/Arm/apc/lean-toolchain
+@@ -1 +1 @@
+-leanprover/lean4:v4.35.0-rc3
++leanprover/lean4:v4.37.0
+diff --git a/Nano/Lexer/DotSound.lean b/Nano/Lexer/DotSound.lean
+index 08b030b28..796ce527e 100644
+--- a/Nano/Lexer/DotSound.lean
++++ b/Nano/Lexer/DotSound.lean
+@@ -263,8 +263,8 @@ theorem t360_0 (t : Buf) {i : UInt64} (hi : i.toNat < 16777216) : t360 t i 0 = 0
+   have b : ¬ ((0 : UInt64) == i + 14) = true := by
+     intro e; have := congrArg UInt64.toNat (beq_iff_eq.1 e); rw [addU hi (by decide)] at this; simp at this
+   unfold t360; rw [ite_eq_right a, ite_eq_right b]
+-theorem pkO (o : Buf) : t260 7 828705143814095374 o = o ++ [14, 1, 37, 1, 111, 1, 46] := by simp [t260, bpush]; decide
+-theorem pkN (o : Buf) : t260 5 7628005835278 o = o ++ [14, 1, 37, 1, 111] := by simp [t260, bpush]; decide
++theorem pkO (o : Buf) : t260 7 828705143814095374 o = o ++ [14, 1, 37, 1, 111, 1, 46] := by simp [t260, bpush]
++theorem pkN (o : Buf) : t260 5 7628005835278 o = o ++ [14, 1, 37, 1, 111] := by simp [t260, bpush]
+ /-- `t361` is `opt` -/
+ theorem t361_eq {t : Buf} (L : t.length < 16777216) (hB : By t) {i : UInt64} (hl : i.toNat < t.length) (h14 : bget t i = 14) (h0 : t0 t i ≠ 0) (o : Buf) :
+     t361 t i (t0 t i) o = o ++ opt (slice t i.toNat (t0 t i).toNat) := by
+@@ -1346,9 +1346,9 @@ theorem t274_ok {t : Buf} (L : t.length < 16777216) {i : UInt64} (h1 : i.toNat <
+         rw [show i.toNat + ((t0 t s).toNat - s.toNat) = (t0 t i).toNat by omega, e, g4]
+       · exact t274_ok L h1 h2 hw n xs (t0 t s + 1) (by omega) g5 h hm
+ 
+-theorem pk7 (o : Buf) : t260 7 19281113214360585 o = o ++ [9, 14, 1, 64, 1, 36, 1] := by simp [t260, bpush]; decide
+-theorem pk4 (o : Buf) : t260 4 1744848897 o = o ++ [1, 36, 0, 13] := by simp [t260, bpush]; decide
+-theorem pk6 (o : Buf) : t260 6 1266714704878610 o = o ++ [18, 14, 1, 64, 1, 36] := by simp [t260, bpush]; decide
++theorem pk7 (o : Buf) : t260 7 19281113214360585 o = o ++ [9, 14, 1, 64, 1, 36, 1] := by simp [t260, bpush]
++theorem pk4 (o : Buf) : t260 4 1744848897 o = o ++ [1, 36, 0, 13] := by simp [t260, bpush]
++theorem pk6 (o : Buf) : t260 6 1266714704878610 o = o ++ [18, 14, 1, 64, 1, 36] := by simp [t260, bpush]
+ theorem w15 : (15 : UInt64) ≠ 0 := by decide
+ theorem nz {q : UInt64} : ¬ ((0 : UInt64) == (if (q == 15) = true then q else 19)) = true := by
+   simp only [beq_iff_eq]; split
+diff --git a/Nano/Lexer/Lex2Sound.lean b/Nano/Lexer/Lex2Sound.lean
+index 76658cb2f..4f72232f1 100644
+--- a/Nano/Lexer/Lex2Sound.lean
++++ b/Nano/Lexer/Lex2Sound.lean
+@@ -2982,7 +2982,7 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
+           have l8 : le8 (b.toUInt64).toNat = [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] := by
+             have : ∀ v : BitVec 8, le8 ((UInt8.ofBitVec v).toUInt64).toNat = [(UInt8.ofBitVec v).toUInt64, 0, 0, 0, 0, 0, 0, 0] := by decide
+             exact this b.toBitVec
+-          rw [ht', q0_eq, q0_eq, q0_eq, s8_eq, q0_eq, q0_eq, t2, l8, k0 _ t4]; simp; decide
++          rw [ht', q0_eq, q0_eq, q0_eq, s8_eq, q0_eq, q0_eq, t2, l8, k0 _ t4]; simp <;> decide
+         · obtain ⟨h0, h5, h14, h90, h91, h256⟩ := op_props e he
+           obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10⟩ := op_props2 e he
+           simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10] at h
+diff --git a/Nano/Lexer/OpSound.lean b/Nano/Lexer/OpSound.lean
+index 53626c483..c6b3cb802 100644
+--- a/Nano/Lexer/OpSound.lean
++++ b/Nano/Lexer/OpSound.lean
+@@ -230,7 +230,7 @@ theorem t100_sound (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toN
+     exact ⟨cs, hA, hL, (k (k23.1 h23)).1 hL⟩
+ 
+ /-- every row of `methods` is found, by a name of letters -/
+-theorem methods_ok : ∀ e ∈ methods, mtag (ident e.1) = some e.2 ∧ ∀ c ∈ e.1, 65 ≤ c.toNat ∧ c.toNat ≤ 127 := by decide
++theorem methods_ok : ∀ e ∈ methods, mtag (ident e.1) = some e.2 ∧ ∀ c ∈ e.1, 65 ≤ c.toNat ∧ c.toNat ≤ 127 := by decide +kernel
+ 
+ /-- `t99` finds only what `mtag` finds -/
+ theorem t99_sound (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toNat < t.length) (c1 : t0 t i ≠ 0)
+@@ -265,7 +265,7 @@ theorem fn_eq (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toNat <
+   obtain ⟨h1, h2⟩ := t100_sound t i ht hl c1
+   generalize t100 t i (t0 t i) = V at *
+   generalize slice t i.toNat (t0 t i).toNat = A at *
+-  have L : Let [109, 97, 120] ∧ Let [109, 105, 110] := by constructor <;> (unfold Let; decide)
++  have L : Let [109, 97, 120] ∧ Let [109, 105, 110] := by constructor <;> (unfold Let; decide +kernel)
+   by_cases v1 : V = 186488
+   · obtain ⟨cs, hA, a1, a2⟩ := h2 (by rw [v1]; decide)
+     rw [ite_eq_left v1, hA, num_inj a1 L.1 (by rw [← a2, v1]; decide)]; decide
+diff --git a/Nano/Lexer/PrjSound.lean b/Nano/Lexer/PrjSound.lean
+index 13dfdc92f..007e163ef 100644
+--- a/Nano/Lexer/PrjSound.lean
++++ b/Nano/Lexer/PrjSound.lean
+@@ -267,8 +267,8 @@ theorem t168_ok (L : t.length < 16777216) {i j : UInt64} {w x : W} (hi : NameAt
+   simp only [List.tail_cons, hp, List.headD_cons, E3, List.cons_append, List.drop_succ_cons, List.drop_zero, List.dropLast_concat, bpush, List.append_assoc]
+   rw [ident_last j7]; simp
+ 
+-theorem t260_1 (o : W) : t260 6 281479808818182 o = o ++ [6, 14, 1, 36, 0, 8] := by simp [t260, bpush]; decide
+-theorem t260_2 (o : W) : t260 6 1618554667670537 o = o ++ [9, 14, 1, 36, 1, 46] := by simp [t260, bpush]; decide
++theorem t260_1 (o : W) : t260 6 281479808818182 o = o ++ [6, 14, 1, 36, 0, 8] := by simp [t260, bpush]
++theorem t260_2 (o : W) : t260 6 1618554667670537 o = o ++ [9, 14, 1, 36, 1, 46] := by simp [t260, bpush]
+ theorem ident_last' {l m r : W} (h : identTok l = some (m, r)) (w : W) : m.dropLast ++ 0 :: w = m ++ w := by
+   have := ident_last h; conv => rhs; rw [← this]
+   simp
+diff --git a/Nano/Lexer/TypEnum.lean b/Nano/Lexer/TypEnum.lean
+index d464bc587..8551cb5a9 100644
+--- a/Nano/Lexer/TypEnum.lean
++++ b/Nano/Lexer/TypEnum.lean
+@@ -491,7 +491,7 @@ theorem t313_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
+ /-! ### the test of an arm -/
+ /-- `t383`: the number of the scrutinee's constructor -/
+ theorem t383_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hM : isM ss c = true) (o : W) : t383 t u p o = o ++ tagW ss c := by
+-  have pk : ∀ o : W, t260 3 9437710 o = o ++ [14, 1, 36] := fun o => by simp [t260, bpush]; decide
++  have pk : ∀ o : W, t260 3 9437710 o = o ++ [14, 1, 36] := fun o => by simp [t260, bpush]
+   obtain ⟨s, hP, e, r, -⟩ := h.en Wd (isM_lt hM)
+   obtain ⟨q, x, A, x0, N⟩ := Wd.nam _ _ _ hP e
+   have x1 : bget u (p + 1) = x := A.rd hu 1 (by simp)
+diff --git a/Nano/Lexer/TypLet.lean b/Nano/Lexer/TypLet.lean
+index 4b1487c28..0049f7925 100644
+--- a/Nano/Lexer/TypLet.lean
++++ b/Nano/Lexer/TypLet.lean
+@@ -372,7 +372,7 @@ theorem t324_ok (L : t.length < 16777216) {k : UInt64} (k0 : k ≠ 0) (k6 : k 
+ /-- `t385`: the name of the identity on a type -/
+ theorem t385_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {cn : Nat} {c : UInt64} (h : TyR P cn c) (h4 : 5 ≤ cn) (o : W) : t385 t u c o = o ++ tid ss cn := by
+   have L := ht.1
+-  have pk : ∀ o : W, t260 5 3985880646158 o = o ++ [14, 1, 64, 1, 58] := fun o => by simp [t260, bpush]; decide
++  have pk : ∀ o : W, t260 5 3985880646158 o = o ++ [14, 1, 64, 1, 58] := fun o => by simp [t260, bpush]
+   -- the name of a type at its row
+   have nm : ∀ {cn : Nat} {c : UInt64}, TyR P cn c → 5 ≤ cn → c ≠ 0 ∧ ∀ o : W, bpush (t207 16777216 t (bget u (c + 1)) o) 0 = o ++ (match row ss cn with | some s => s.name.drop 1 | none => [0]) := fun {cn c} h h4 => by
+     obtain ⟨s, hP, e, r, -⟩ := h.en Wd h4
+diff --git a/Nano/Lexer/TypOpnd.lean b/Nano/Lexer/TypOpnd.lean
+index efdfdae25..7d62643ec 100644
+--- a/Nano/Lexer/TypOpnd.lean
++++ b/Nano/Lexer/TypOpnd.lean
+@@ -70,12 +70,12 @@ theorem t219_ok (Wd : World t ss P u) {w : UInt64} {c : Nat} (h : ExR P c w) (b
+     · exact h.eq_iff Wd (.inl (.inr (.inr (.inl ⟨rfl, rfl⟩))))
+   simp only [t219, beq_self_eq_true, ite_true, beq_iff_eq, e2, e3, h.n4 Wd, opn]
+   split
+-  · simp [t260, bpush, BID]; decide
++  · simp [t260, bpush, BID]
+   · split
+-    · simp [t314, t260, bpush, LID]; decide
++    · simp [t314, t260, bpush, LID]
+     · split
+-      · simp [t260, bpush, NID, AscSpec.IDK]; decide
+-      · simp [t260, bpush, UID, AscSpec.IDN]; decide
++      · simp [t260, bpush, NID, AscSpec.IDK]
++      · simp [t260, bpush, UID, AscSpec.IDN]
+ theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
+   simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
+ /-- **an operand `w` of type `t`**; an argument of `P.mk` is a field's value (`opnd`'s `fin`) -/
+diff --git a/Nano/Lib/MathProof.lean b/Nano/Lib/MathProof.lean
+index 84dd121f5..f1f700a03 100644
+--- a/Nano/Lib/MathProof.lean
++++ b/Nano/Lib/MathProof.lean
+@@ -370,6 +370,6 @@ theorem uclz_eq (v : UInt64) : uclz v = UInt64.ofBitVec v.toBitVec.clz := by
+   apply UInt64.toNat_inj.mp
+   have := uclzl_toNat v 63 0 (by omega) rfl
+   simp only [show 63 - 63 = 0 by rfl, show (UInt64.ofNat 0) = 0 from rfl, UInt64.shiftLeft_zero] at this
+-  rw [uclz, this, UInt64.toNat_ofBitVec]; rfl
++  rw [uclz, this, UInt64.toNat_ofBitVec, BitVec.clz_eq_clzAuxRec]
+ 
+ end NanoLib
+diff --git a/Nano/Parser/MainTyP.lean b/Nano/Parser/MainTyP.lean
+index a5e3b49af..8d6e20cfa 100644
+--- a/Nano/Parser/MainTyP.lean
++++ b/Nano/Parser/MainTyP.lean
+@@ -591,7 +591,7 @@ theorem join_s {a : Ty} {res x : Sh} (h : a.join (.s res) = some (.s x)) : x = r
+   | bot => simp [Ty.join] at h; exact h.symm
+   | lit => unfold Ty.join at h; split at h <;> simp_all
+   | s a => unfold Ty.join at h; split at h <;> simp_all
+-  | inp => unfold Ty.join at h; split at h <;> simp_all
++  | inp => simp [Ty.join] at h
+ 
+ theorem foldl_add (l : List Nat) (a : Nat) : l.foldl (· + ·) a = a + l.sum := by
+   induction l generalizing a with
+diff --git a/Nano/Parser/ParRunHCall.lean b/Nano/Parser/ParRunHCall.lean
+index fd847cc7d..59bbccb19 100644
+--- a/Nano/Parser/ParRunHCall.lean
++++ b/Nano/Parser/ParRunHCall.lean
+@@ -443,7 +443,7 @@ theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List
+         rw [List.map_cons, cntOk_of (hvt.kids _ (by rw [hr'.1, ← hkd]; exact ParSpec.fr_mem.2 (List.mem_of_getElem? hvj))) (by rw [hr'.1]; simpa using h1)]; simp
+ 
+   have htn : (RN.mk 8 j' vs.length dR.res false kids).toNd = .call j' (dropInp di.params (kids.map RN.toNd)) := by
+-    rw [← toNdL_dropInp hinp]; simp [RN.toNd]
++    rw [← toNdL_dropInp hinp]; rfl
+   have henv : findEnv cx.env x = none := by rw [hc.env x, hb]; rfl
+   have hself : ∀ sn sps, cx.self = some (sn, sps) → sn ≠ x := by
+     intro sn sps hs e; subst e
+diff --git a/Nano/Run/ArmTarget.lean b/Nano/Run/ArmTarget.lean
+index f3f484d3e..ae2f3774c 100644
+--- a/Nano/Run/ArmTarget.lean
++++ b/Nano/Run/ArmTarget.lean
+@@ -408,7 +408,12 @@ theorem blk_cbz (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc
+ /-- `movz d, #(65536 − n); movk d, #0xFFFF, lsl 16/32/48` builds −n (1 ≤ n ≤ 2048) -/
+ theorem movk_chain : ∀ n, n < 2049 → 1 ≤ n →
+     movkV (movkV (movkV (UInt64.ofNat (65536 - n)) 65535 1) 65535 2) 65535 3 = UInt64.ofInt (-(n : Int)) := by
+-  decide +kernel
++  -- two short loops: one of 2,049 steps is too deep for the kernel's stack since Lean 4.37
++  have h : ∀ q, q < 33 → ∀ r, r < 64 → 1 ≤ 64 * q + r →
++      movkV (movkV (movkV (UInt64.ofNat (65536 - (64 * q + r))) 65535 1) 65535 2) 65535 3 = UInt64.ofInt (-((64 * q + r : Nat) : Int)) := by decide +kernel
++  intro n h1 h2
++  have := h (n / 64) (by omega) (n % 64) (by omega) (by omega)
++  rwa [Nat.div_add_mod] at this
+ 
+ theorem ofNat_imm {imm : Int} (h : 0 ≤ imm) : UInt64.ofNat imm.toNat = UInt64.ofInt imm := by
+   apply UInt64.toNat_inj.1; rw [ofInt_toNat']; simp; omega
+diff --git a/lake-manifest.json b/lake-manifest.json
+index fbee80bd9..512083bbd 100644
+--- a/lake-manifest.json
++++ b/lake-manifest.json
+@@ -1,25 +1,31 @@
+-{"version": "1.3.0",
+- "packagesDir": "bridge/.lake/packages",
+- "packages":
+- [{"url": "https://github.com/dwijayuda/con-leche",
++{
++ "version": "1.3.0",
++ "packagesDir": ".lake/packages",
++ "packages": [
++  {
++   "url": "https://github.com/dwijayuda/con-leche",
+    "type": "git",
+    "subDir": null,
+    "scope": "",
+    "rev": "3b37939f0d9d37bfd86299dc92d9a97fbacba29e",
+-   "name": "«con-leche»",
++   "name": "\u00abcon-leche\u00bb",
+    "manifestFile": "lake-manifest.json",
+    "inputRev": "3b37939f0d9d37bfd86299dc92d9a97fbacba29e",
+    "inherited": false,
+-   "configFile": "lakefile.toml"},
+-  {"type": "path",
++   "configFile": "lakefile.toml"
++  },
++  {
++   "type": "path",
+    "scope": "",
+    "name": "Lean_RV64D",
+    "manifestFile": "lake-manifest.json",
+    "inherited": false,
+    "dir": "../deps/sail-riscv-lean-435",
+    "copy": false,
+-   "configFile": "lakefile.toml"},
+-  {"url": "https://github.com/rems-project/lean-sail",
++   "configFile": "lakefile.toml"
++  },
++  {
++   "url": "https://github.com/rems-project/lean-sail",
+    "type": "git",
+    "subDir": null,
+    "scope": "",
+@@ -28,7 +34,10 @@
+    "manifestFile": "lake-manifest.json",
+    "inputRev": "v10",
+    "inherited": true,
+-   "configFile": "lakefile.toml"}],
++   "configFile": "lakefile.toml"
++  }
++ ],
+  "name": "proven",
+  "lakeDir": ".lake",
+- "fixedToolchain": false}
++ "fixedToolchain": false
++}
+diff --git a/lake-packages-arm.json b/lake-packages-arm.json
+new file mode 100644
+index 000000000..6ca075d93
+--- /dev/null
++++ b/lake-packages-arm.json
+@@ -0,0 +1 @@
++{"version":"1.2.0","packages":[{"type":"path","scope":"","name":"arm64","manifestFile":"lake-manifest.json","inherited":false,"dir":"../deps/code-verification/arm64-semantics/Arm64","configFile":"lakefile.toml"}]}
+diff --git a/lakefile-arm.toml b/lakefile-arm.toml
+new file mode 100644
+index 000000000..bb7c45fc9
+--- /dev/null
++++ b/lakefile-arm.toml
+@@ -0,0 +1,66 @@
++# Lean 4.37 branch: the ARM proof (Arm/apc) on nano's own build, until Main/lakefile-arm.toml works again with con-leche's
++# version for 4.37.  Use: lake -f lakefile-arm.toml --packages=lake-packages-arm.json build Blocks
++name = "proven"
++defaultTargets = ["Spec", "NanoBase", "NanoSelf", "NanoLib"]  # everything live; Legacy is not built
++
++# Module names follow the folders; no lib root files (globs only).
++[[lean_lib]]
++name = "Spec"
++moreLeanArgs = ["--tstack=400000", "--threads=2"]
++# Spec/ARM/* import the ARM models, which this project does not have: Arm/apc builds Spec.ARM.DeepMind; Spec/ARM/Sail.lean is
++# intentionally not built until the Sail ARM definitions are updated (owner, 2026-12-04; model: Testing/notes/ARCHIVE.md)
++globs = ["Spec.Alloc", "Spec.ArrCode", "Spec.Code", "Spec.Encode", "Spec.Implements1", "Spec.Loader", "Spec.Machines", "Spec.Riscv", "Spec.RiscvMachine", "Spec.Top", "Spec.Tree", "Spec.Ty"]
++
++# the self-hosted nano compiler C (Nano/{Lexer,Parser,Ownership,Codegen,Run,SelfHost,Main,Tests}: source and proof together per stage, Main/REVIEW.lean): THE compiler of this repo
++[[lean_lib]]
++name = "NanoSelf"
++moreLeanArgs = ["--tstack=400000", "--threads=2"]
++globs = ["Nano.Lexer.+", "Nano.Parser.+", "Nano.Ownership.+", "Nano.Codegen.+", "Nano.Run.+", "Nano.SelfHost.+", "Nano.Main.+", "Nano.Tests.+"]
++
++# support it builds on (moved 2026-11-20 from Compiler/, Riscv/, Nano/V2/; module = path): memory/Hoare logic, Opt,
++# the RISC-V step lemmas, the nano V2 language/semantics/encoder
++[[lean_lib]]
++name = "NanoBase"
++moreLeanArgs = ["--tstack=400000", "--threads=2"]
++globs = ["Nano.Base.+"]
++
++# the nano math library: Nano/Lib/Math.lean (nano source a program prepends; no prelude or statement change) and
++# Nano/Lib/MathProof.lean (each def = Lean's own definition). Imports only Lean core. Testing/notes/PRELUDE_MATH.md
++[[lean_lib]]
++name = "NanoLib"
++moreLeanArgs = ["--tstack=400000", "--threads=2"]
++globs = ["Nano.Lib.+"]
++
++[[require]]
++name = "Lean_RV64D"
++path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2026-12-02; Sail 8fa3dcdcc, sail-riscv b7d1357)
++
++# Lean 4.37 branch: without con-leche, whose old version is for Lean 4.35 (Testing/notes/conleche/PLAN.md, step 1).  So the libs
++# BridgeRV and JointRV (the RISC-V headline) are missing here; they come back with con-leche's version for 4.37.
++
++# all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
++[[lean_lib]]
++name = "Nano"
++moreLeanArgs = ["--tstack=400000", "--threads=2"]
++globs = ["Nano.+"]
++
++# Legacy/ (earlier compilers and chains, never built) was removed by the cruft sweep (Testing/notes/CRUFT_SWEEP.md);
++# git history keeps it.
++
++[[require]]
++name = "arm64"
++path = "../deps/code-verification/arm64-semantics/Arm64"
++
++[[lean_lib]]
++name = "ArmSpec"
++globs = ["Spec.ARM.DeepMind"]
++
++[[lean_lib]]
++name = "Apc"
++srcDir = "Arm/apc"
++globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]
++
++[[lean_lib]]
++name = "Blocks"   # no --tstack: Blocks.A64DM hits a kernel "deep recursion" error with it
++srcDir = "Arm/apc"
++globs = ["Blocks.+"]
+diff --git a/lakefile.toml b/lakefile.toml
+index 55acbfaf7..ab80cd35e 100644
+--- a/lakefile.toml
++++ b/lakefile.toml
+@@ -1,9 +1,6 @@
+ name = "proven"
+ defaultTargets = ["Spec", "NanoBase", "NanoSelf", "NanoLib"]  # everything live; Legacy is not built
+ moreLeanArgs = ["--tstack=400000", "--threads=2"]
+-# share con-leche's checkout and build with Main/ and bridge/ (same rev, same toolchain; as Main/lakefile.toml): the
+-# root build (JointCloseRV) no longer builds a second copy of con-leche (Testing/notes/BUILD_SPEED.md)
+-packagesDir = "bridge/.lake/packages"
+ 
+ # Module names follow the folders; no lib root files (globs only).
+ [[lean_lib]]
+@@ -33,25 +30,8 @@ globs = ["Nano.Lib.+"]
+ name = "Lean_RV64D"
+ path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2026-12-02; Sail 8fa3dcdcc, sail-riscv b7d1357)
+ 
+-# con-leche (the same pin as bridge/ and Main/), only for the RISC-V headline below; not a default target
+-[[require]]
+-name = "con-leche"
+-git = "https://github.com/dwijayuda/con-leche"
+-rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+-
+-# the RISC-V headline `JointCloseRV.nano_theorem_rv` (Main/JointCloseRV.lean): `Joint.nano_theorem` on `riscv` with
+-# `compileC` and `H := NanoMain.C_correctLO`, in ONE environment with the Sail RV model. Not a default target:
+-# `lake build JointCloseRV` (main_checks.sh step `rv`, ROOT=1). BridgeRV = the bridge's sources, as Main/lakefile.toml.
+-[[lean_lib]]
+-name = "BridgeRV"
+-srcDir = "bridge"
+-roots = ["Bridge.Gen.Frag"]
+-globs = ["Bridge.+"]
+-
+-[[lean_lib]]
+-name = "JointRV"
+-srcDir = "Main"
+-roots = ["Joint", "CleanStop", "JointCloseRV", "JointAccept", "JointTypes", "JointAcceptRV"]
++# Lean 4.37 branch: without con-leche, whose old version is for Lean 4.35 (Testing/notes/conleche/PLAN.md, step 1).  So the libs
++# BridgeRV and JointRV (the RISC-V headline) are missing here; they come back with con-leche's version for 4.37.
+ 
+ # all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
+ [[lean_lib]]
+diff --git a/lean-toolchain b/lean-toolchain
+index f0e00b333..27eb7cb9b 100644
+--- a/lean-toolchain
++++ b/lean-toolchain
+@@ -1 +1 @@
+-leanprover/lean4:v4.35.0-rc3
++leanprover/lean4:v4.37.0
