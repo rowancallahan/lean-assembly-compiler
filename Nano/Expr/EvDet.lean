@@ -21,6 +21,9 @@ theorem prim_name {n : String} {vs : List V} {r : V} (h : prim n vs = some r) : 
 theorem binV_name {n : String} {x y z : UInt64} (h : binV n x y = some z) : n ∈ binNames := by
   unfold binV at h; split at h <;> simp_all [binNames]
 
+theorem binNV_name {n : String} {x y z : Nat} (h : binNV n x y = some z) : n ∈ binNames := by
+  unfold binNV at h; split at h <;> simp_all [binNames]
+
 /-- the def names of `P` are not fragment names -/
 def NamesOK (P : Prog) : Prop := ∀ n b, P.lookup n = some b → n ∉ fragNames
 
@@ -75,7 +78,16 @@ theorem Ev_det {P : Prog} (hP : NamesOK P) : ∀ {env x y v v'}, Ev P env x v �
       | (rename_i hz' ha' hb'
          obtain ⟨hn, -, e2⟩ := capps_eq e; subst hn; simp only [List.cons.injEq, and_true] at e2
          obtain ⟨-, -, -, -, rfl, rfl⟩ := e2
-         cases Ev_det hP ha ha' rfl; cases Ev_det hP hb hb' rfl; rw [hz] at hz'; cases hz'; rfl)
+         cases Ev_det hP ha ha' rfl <;> cases Ev_det hP hb hb' rfl <;> rw [hz] at hz' <;> cases hz' <;> rfl)
+  | _, _, _, _, _, .binN hz ha hb, h2, e => by
+    cases h2 <;> (try spk)
+    all_goals first
+      | (have hn := (capps_eq e).1; subst hn; exact (bin_prim (binNV_name hz) (prim_name (by assumption))).elim)
+      | (have hn := (capps_eq e).1; subst hn; exact (not_def hP (by assumption) (binNames_frag (binNV_name hz))).elim)
+      | (rename_i hz' ha' hb'
+         obtain ⟨hn, -, e2⟩ := capps_eq e; subst hn; simp only [List.cons.injEq, and_true] at e2
+         obtain ⟨-, -, -, -, rfl, rfl⟩ := e2
+         cases Ev_det hP ha ha' rfl <;> cases Ev_det hP hb hb' rfl <;> rw [hz] at hz' <;> cases hz' <;> rfl)
   | _, _, _, _, _, .iteT hc ht, h2, e => by
     cases h2 <;> (try spk) <;> (try pc)
     all_goals first
@@ -151,7 +163,7 @@ theorem Ev_det {P : Prog} (hP : NamesOK P) : ∀ {env x y v v'}, Ev P env x v �
       | (have hn := (capps_eq e).1; subst hn
          exact (not_def hP (by assumption) (primNames_frag (prim_name hp))).elim)
       | (have hn := (capps_eq e).1; subst hn
-         exact (bin_prim (binV_name (by assumption)) (prim_name hp)).elim)
+         exact (bin_prim (by first | exact binV_name (by assumption) | exact binNV_name (by assumption)) (prim_name hp)).elim)
       | (have hn := (capps_eq e).1; subst hn; exact absurd (prim_name hp) (by simp [primNames]))
       | (have h := congrArg spine e; simp at h; obtain ⟨⟨hn, -⟩, -⟩ := h; subst hn
          exact absurd (prim_name hp) (by simp [primNames]))
@@ -165,7 +177,7 @@ theorem Ev_det {P : Prog} (hP : NamesOK P) : ∀ {env x y v v'}, Ev P env x v �
       | (have hn := (capps_eq e).1; subst hn
          exact (not_def hP hl (primNames_frag (prim_name (by assumption)))).elim)
       | (have hn := (capps_eq e).1; subst hn
-         exact (not_def hP hl (binNames_frag (binV_name (by assumption)))).elim)
+         exact (not_def hP hl (binNames_frag (by first | exact binV_name (by assumption) | exact binNV_name (by assumption)))).elim)
       | (have hn := (capps_eq e).1; subst hn
          exact (not_def hP hl (by simp [fragNames, binNames, primNames])).elim)
       | (have h := congrArg spine e; simp at h; obtain ⟨⟨hn, -⟩, -⟩ := h; subst hn

@@ -95,6 +95,7 @@ theorem suf (f : Nat) :
   case B.one => intros; rename_i h1 h2; exact h2.trans h1
   case L.ret => intros; exact List.suffix_refl _
   case L.bin => intros; rename_i h1 h2; exact h2.trans (c1 h1)
+  case L.nat => intros; rename_i h1 h2; exact h2.trans (c1 h1)
   case A.prim => intros; rename_i h1; exact c1 h1
   case A.atom => intros; assumption
   case A.blt =>

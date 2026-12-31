@@ -44,13 +44,19 @@ def binX (op : Nat) (a b : X) : X :=
   let (f, i, j) := (OpTab.row op).lc
   apps (.c f [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], a, b]
 
-/-- Lean's operator on Nats, by the operator's code (1 + , 2 -, 3 *, 9 /, 10 %) -/
+/-- the operators between Nats, by the operator's code: + - * / % -/
+abbrev NatOp (op : Nat) : Prop := op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 9 ∨ op = 10
+
+/-- the name of the operator's function in Lean -/
+def binName (op : Nat) : String :=
+  if op = 1 then "HAdd.hAdd" else if op = 2 then "HSub.hSub" else if op = 3 then "HMul.hMul" else if op = 9 then "HDiv.hDiv" else "HMod.hMod"
+
+/-- Lean's operator on Nats, by the operator's code -/
 def binN (op : Nat) (a b : X) : X :=
-  let (f, i, j) := if op = 1 then ("HAdd.hAdd", "instHAdd", "instAddNat") else if op = 2 then ("HSub.hSub", "instHSub", "instSubNat")
-    else if op = 3 then ("HMul.hMul", "instHMul", "instMulNat") else if op = 9 then ("HDiv.hDiv", "instHDiv", "Nat.instDivNat")
-    else ("HMod.hMod", "instHMod", "Nat.instModNat")
+  let (i, j) := if op = 1 then ("instHAdd", "instAddNat") else if op = 2 then ("instHSub", "instSubNat")
+    else if op = 3 then ("instHMul", "instMulNat") else if op = 9 then ("instHDiv", "Nat.instDiv") else ("instHMod", "Nat.instMod")
   let N := X.c "Nat" []
-  apps (.c f [0, 0, 0]) [N, N, N, apps (.c i [0]) [N, .c j []], a, b]
+  apps (.c (binName op) [0, 0, 0]) [N, N, N, apps (.c i [0]) [N, .c j []], a, b]
 
 /-- shift free bvars ≥ `c` by `d` -/
 def X.lift (d : Nat) : Nat → X → X
@@ -125,7 +131,7 @@ def sideNils : List Tok → List Bool
 inductive Na
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Na) | ite (cmp : Nat) (a b t e : Na)
   | letE (pr : Bool) (slot w : Nat) (v b : Na) | pair (cs : List Na) | call (id : Nat) (args : List Na)
-  | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
+  | nat (op : Nat) (a b : Na) | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
 
 mutual
 def Na.erase : Na → Nd
@@ -133,6 +139,7 @@ def Na.erase : Na → Nd
   | .ite c a b t e => .ite c a.erase b.erase t.erase e.erase | .letE _ s w v b => .letE s w v.erase b.erase
   | .pair cs => .pair (Na.eraseL cs) | .call i as => .call i (Na.eraseL as) | .prim p as => .prim p (Na.eraseL as)
   | .blt p as => bltNd p (Na.eraseL as)
+  | .nat op a b => if op = 9 ∨ op = 10 then .pair [.bin op a.erase b.erase] else .prim (10 + op) [a.erase, b.erase]
   | .nil _ => .prim 5 [] | .loop z s => .loop z.erase s.erase | .cont e => .cont e.erase
 def Na.eraseL : List Na → List Nd
   | [] => [] | a :: as => a.erase :: Na.eraseL as
@@ -148,6 +155,11 @@ def annot : Nd → Sd → Option (Na × Sd)
   | .bin 4 (.prim 7 as) (.pair [.const 255]), st => do let (as', st) ← annotL as st; pure (.blt 2 as', st)
   | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
   | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
+  | .prim 11 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 1 a' b', st)
+  | .prim 12 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 2 a' b', st)
+  | .prim 13 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 3 a' b', st)
+  | .pair [.bin 9 a b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 9 a' b', st)
+  | .pair [.bin 10 a b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 10 a' b', st)
   | .loc s w, st => some (.loc s w, st)
   | .bin op a b, st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.bin op a' b', st)
   | .ite c a b t e, st => do
@@ -209,8 +221,8 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .loc s _ => (match findSlot s bs with | some (_, .nt) => true | _ => false)
   | .ite _ _ _ t e => natE ds bs t && natE ds bs e
   | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
-  | .prim p _ => p == 1 || p == 11 || p == 12 || p == 13
-  | .pair [.bin op _ _] => op == 9 || op == 10
+  | .nat _ _ _ => true
+  | .prim p _ => p == 1
   | .blt p _ => p == 1
   | _ => false
 
@@ -250,6 +262,10 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let (x, sa) ← emit cx bs (some .uw) a
     let (y, sb) ← emit cx bs (some .uw) b
     if sa = some .uw ∧ sb = some .uw ∧ OpTab.OpOk op then some (binX op x y, some .uw) else none
+  | .nat op a b => do
+    let (x, sa) ← emit cx bs (some .nt) a
+    let (y, sb) ← emit cx bs (some .nt) b
+    if sa = some .nt ∧ sb = some .nt ∧ NatOp op then some (binN op x y, some .nt) else none
   | .ite cmp a b t e => do
     let n := natE cx.defs bs a && natE cx.defs bs b
     let o := if n then Sh.nt else .uw
@@ -285,10 +301,6 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let B ← sb
     if agree A ea ∧ agree B eb then some (apps (.c "Prod.mk" [0, 0]) [shTy A, shTy B, ax, bx], some (.p A B))
     else none
-  | .pair [.bin op a b] => do
-    let (x, sa) ← emit cx bs (some .nt) a
-    let (y, sb) ← emit cx bs (some .nt) b
-    if sa = some .nt ∧ sb = some .nt ∧ (op = 9 ∨ op = 10) then some (binN op x y, some .nt) else none
   | .pair _ => none
   | .call i as => do
     let d ← cx.defs[i]?
@@ -300,14 +312,6 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let xs ← args cx bs d.params as
     some (apps (.c (nameS d.name) []) (mv d.cj xs), some d.res)
   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))
-  | .prim p [a, b] => do
-    if p = 11 ∨ p = 12 ∨ p = 13 then
-      let (x, sa) ← emit cx bs (some .nt) a
-      let (y, sb) ← emit cx bs (some .nt) b
-      if sa = some .nt ∧ sb = some .nt then some (binN (p - 10) x y, some .nt) else none
-    else if p = 5 ∨ p = 0 ∨ 9 < p then none else
-    let (n, ps, r) := primInfo p
-    some (apps (.c n []) (← args cx bs ps [a, b]), some r)
   | .prim p as => do
     if p = 5 ∨ p = 0 ∨ 9 < p then none else
     let (n, ps, r) := primInfo p

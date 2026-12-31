@@ -228,6 +228,12 @@ theorem dd_ite {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = tr
   · exact dd_iteC hb ha ht he
   · exact dd_iteC ha hb ht he
 
+theorem dd_binN {op : Nat} {a b : X} (ho : NatOp op) (ha : ddAllB a = true) (hb : ddAllB b = true) : ddAllB (binN op a b) = true := by
+  rcases ho with rfl | rfl | rfl | rfl | rfl <;>
+    (refine dd_app (by decide) (fun x hx => ?_)
+     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> first | rfl | exact ha | exact hb)
+
 theorem dd_bin {op : Nat} {a b : X} (ho : OpTab.OpOk op) (ha : ddAllB a = true) (hb : ddAllB b = true) : ddAllB (binX op a b) = true := by
   have h1 : (OpTab.row op).lc.1 ≠ "ite" ∧ (OpTab.row op).lc.2.1 ≠ "ite" := by
     revert ho; unfold OpTab.OpOk; intro ho; have : op < 11 := by omega
@@ -289,6 +295,12 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
     obtain ⟨⟨x1, s1⟩, h1, ⟨x2, s2⟩, h2, h⟩ := h
     simp only at h; split at h
     · rename_i ho; cases h; exact dd_bin ho.2.2 (emit_dd a _ _ _ _ h1) (emit_dd b _ _ _ _ h2)
+    · cases h
+  | .nat op a b, bs, exp, x, sh, h => by
+    simp only [emit, bind, Option.bind_eq_some_iff] at h
+    obtain ⟨⟨x1, s1⟩, h1, ⟨x2, s2⟩, h2, h⟩ := h
+    simp only at h; split at h
+    · rename_i ho; cases h; exact dd_binN ho.2.2 (emit_dd a _ _ _ _ h1) (emit_dd b _ _ _ _ h2)
     · cases h
   | .ite c a b t e, bs, exp, x, sh, h => by
     simp only [emit, bind, Option.bind_eq_some_iff] at h

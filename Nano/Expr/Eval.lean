@@ -20,6 +20,11 @@ def binV (f : String) (a b : UInt64) : Option UInt64 :=
   | "HOr.hOr" => a ||| b | "HShiftLeft.hShiftLeft" => a <<< b | "HShiftRight.hShiftRight" => a >>> b
   | "HXor.hXor" => a ^^^ b | "HDiv.hDiv" => a / b | "HMod.hMod" => a % b | _ => none
 
+/-- the same operators on Nats; only `+ - * / %` -/
+def binNV (f : String) (a b : Nat) : Option Nat :=
+  match f with
+  | "HAdd.hAdd" => a + b | "HSub.hSub" => a - b | "HMul.hMul" => a * b | "HDiv.hDiv" => a / b | "HMod.hMod" => a % b | _ => none
+
 abbrev Prog := List (String × X)
 
 def prim : String → List V → Option V
@@ -67,9 +72,10 @@ def evalX (P : Prog) : Nat → List V → X → Option V
       | (.c n _, as) =>
         match (binV n 0 0).isSome, as with
         | true, [_, _, _, _, a, b] => do
-          let .w x ← evalX P f env a | none
-          let .w y ← evalX P f env b | none
-          pure (.w (← binV n x y))
+          match ← evalX P f env a, ← evalX P f env b with
+          | .w x, .w y => pure (.w (← binV n x y))
+          | .n x, .n y => pure (.n (← binNV n x y))
+          | _, _ => none
         | _, _ => do
           let vs ← as.mapM (evalX P f env)
           prim n vs <|> ((P.lookup n).bind fun body => (strip vs.length body).bind fun b => evalX P f vs.reverse b)

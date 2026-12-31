@@ -32,6 +32,9 @@ inductive STy (C : SC) : Bs → Bool → Nat → Na → Ty → Nat → Prop
   | inp {bs tl nx s} (h : hasInp bs) : STy C bs tl nx (.loc s 0) .inp nx
   | bin {bs tl nx op a ta n1 b tb n2} (hop : OpTab.OpOk op) (ha : STy C bs false nx a ta n1) (hua : isU ta = true)
       (hb : STy C bs false n1 b tb n2) (hub : isU tb = true) : STy C bs tl nx (.bin op a b) (.s .uw) n2
+  /-- an operator between two Nats -/
+  | nat {bs tl nx op a ta n1 b tb n2} (hop : NatOp op) (ha : STy C bs false nx a ta n1) (hb : STy C bs false n1 b tb n2) (hj : ta.join tb = some (.s .nt)) :
+      STy C bs tl nx (.nat op a b) (.s .nt) n2
   | ite {bs tl nx c a ta n1 b tb n2 t tt n3 e te n4 ty} (hc : CmpTab.CmpOk c) (ha : STy C bs false nx a ta n1) (hua : isNum ta = true)
       (hb : STy C bs false n1 b tb n2) (hub : (isNum tb && (ta.join tb).isSome) = true) (ht : STy C bs tl n2 t tt n3) (he : STy C bs tl n3 e te n4)
       (hj : tt.join te = some ty) : STy C bs tl nx (.ite c a b t e) ty n4
@@ -278,7 +281,7 @@ theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ (∃ x, c
   rcases hc with ⟨v, rfl⟩ | ⟨x, rfl⟩ | ⟨q, w, rfl⟩ | ⟨q, w, rfl⟩
   · simp only [annot, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
     cases h2; exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .const _⟩⟩
-  · rw [annot_prim (by decide)] at h1
+  · rw [annot_prim (p := 1) (by decide)] at h1
     obtain ⟨⟨x', s1⟩, h3, h4⟩ := Option.map_eq_some_iff.1 h1
     cases h4
     cases h2 with
@@ -293,7 +296,7 @@ theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ (∃ x, c
       cases ha with
       | inp hi ha =>
         cases ha
-        exact ⟨rfl, rfl, fun z n => ⟨by rw [annot_prim (by decide)]; rfl, .prim hp h5 (.inp hi .nil)⟩⟩
+        exact ⟨rfl, rfl, fun z n => ⟨by rw [annot_prim (p := 1) (by decide)]; rfl, .prim hp h5 (.inp hi .nil)⟩⟩
   · simp only [annot, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
     cases h2 with
     | loc h => exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .loc h⟩⟩
@@ -451,6 +454,19 @@ theorem sh_all (f : Nat) :
       obtain ⟨b1, h4, h5⟩ := nb bs hE
       exact nl bs st n0 (.bin op a0 b1) false (hE.mono (mB hb)) (by rw [annot_bin (no255 _ _ _ _ _ _ _ _ _ _ hb), h1]; simp only [Option.bind_some, h4]; rfl)
         (fun tl' _ => .bin (NanoMain.opInfo_rng hop) (h2 false (by simp)) hu (h5 false (by simp)) hub) (by simp)
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop _ hu hb hub hj hc _ nb nl bs st n0 a0 tl hE h1 h2 h3
+    cases tl with
+    | true => have := h3 rfl t r rfl; rw [this] at hop; cases hop
+    | false =>
+      obtain ⟨t2, t30, t43⟩ := op_tag hop
+      rw [sd_k _ t2 t30 t43] at h1
+      obtain ⟨b1, h4, h5⟩ := nb bs hE
+      have key : NatOp op ∧ c = if op = 9 ∨ op = 10 then .pair [.bin op a b] else .prim (10 + op) [a, b] := by
+        rcases natNd_cases hc with ⟨rfl | rfl | rfl, rfl⟩ | ⟨rfl | rfl, rfl⟩ <;> exact ⟨by decide, rfl⟩
+      obtain ⟨hop', rfl⟩ := key
+      exact nl bs st n0 (.nat op a0 b1) false (hE.mono (mB hb)) (by rw [annot_nat hop', h1]; simp only [Option.bind_some, h4]; rfl)
+        (fun tl' _ => .nat hop' (h2 false (by simp)) (h5 false (by simp)) hj) (by simp)
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp hg ng bs hE
     obtain ⟨as', h1, h2⟩ := ng bs hE
@@ -466,7 +482,7 @@ theorem sh_all (f : Nat) :
       rw [this]; show some (Na.nil false, sd r) = _; rw [show sd r = sd r1 from Prod.ext h1.1 h1.2]
     · have ht : t ≠ 2 ∧ t ≠ 30 ∧ t ≠ 43 := by refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [primSig] at hp; exact h5 hp.1.symm
       refine ⟨.prim pid as', ?_, fun _ _ => .prim hp h5 h2⟩
-      rw [sd_k _ ht.1 ht.2.1 ht.2.2, annot_prim h5, h1]; rfl
+      rw [sd_k _ ht.1 ht.2.1 ht.2.2, annot_prim ⟨h5, by unfold primSig at hp; split at hp <;> first | (cases hp; decide) | cases hp⟩, h1]; rfl
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng bs hE
     obtain ⟨as', h1, h2⟩ := ng bs hE

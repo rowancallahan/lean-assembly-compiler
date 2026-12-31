@@ -175,7 +175,7 @@ theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Opti
   have hlM := Nat.le_max_right 16 (MspV ov p x)
   have h24 := Msp_ge (ov := ov) p x
   rcases gen_HDM hP hv x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
-    (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
+    (by omega) with ⟨y', hS', hS⟩ | ⟨xk, hS', -⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
     obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L I hC sc hld y hSem hy (by omega) hS
     exact ⟨s', r, pc, st, rd, ol, fr, kp, cf⟩
@@ -197,7 +197,7 @@ theorem code_full (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Op
   have hlM := Nat.le_max_right 16 (MspV ov p x)
   have h24 := Msp_ge (ov := ov) p x
   rcases gen_HDM hP hv x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
-    (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
+    (by omega) with ⟨y', hS', hS⟩ | ⟨xk, hS', -⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
     exact host_full L I hC sc hld (by omega) y hSem hy hS
   · rw [hSem] at hS'; cases hS'
