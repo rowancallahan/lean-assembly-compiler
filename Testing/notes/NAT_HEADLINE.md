@@ -1,5 +1,6 @@
 # What the machine theorems say when a number reaches 2^64
-For the owner to decide, before step 4 of `Nat` (`+ - * / %` with a check) is built. Nothing here is built.
+**Decided by the owner, 2026-12-31: C, with status -4.** With the coordinator's addition: the further line of `nano_outcome_*` says `UsesNat src = true` too, so it falls away by computing for a program without `Nat`.
+**Open:** `Joint.nano_theorem` and the other general theorems with `NoCap` conclude an output from `NoCap` alone; with `.big` in `Sem` that is false. They need the same line as `nano_theorem_*` (advice), or a wider `NoCap` (not advised: the text would look unchanged).
 Fixed already: such a run may stop, it never gives a wrong answer (MUST_FIX_NAT_64BIT.md, stays open).
 
 **Why the old plan is out.** Rules 2 and 3 of that note let a number that is too large take the stop "a list is full" (status -2). The theorems that are about to be merged (branch of MEMORY-SHARE) say

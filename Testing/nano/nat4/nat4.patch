@@ -1,0 +1,129 @@
+diff --git a/Nano/Expr/ExprSpec.lean b/Nano/Expr/ExprSpec.lean
+index 46bee492c..732f3eb73 100644
+--- a/Nano/Expr/ExprSpec.lean
++++ b/Nano/Expr/ExprSpec.lean
+@@ -201,7 +201,7 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
+   | .loc s _ => (match findSlot s bs with | some (_, .nt) => true | _ => false)
+   | .ite _ _ _ t e => natE ds bs t && natE ds bs e
+   | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
+-  | .prim p _ => p == 1
++  | .prim p _ => p == 1 || (10 < p && p < 17)
+   | .blt p _ => p == 1
+   | _ => false
+ 
+@@ -288,7 +288,13 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
+     some (apps (.c (nameS d.name) []) (mv d.cj xs), some d.res)
+   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))
+   | .prim p as => do
+-    if p = 5 ∨ p = 0 ∨ 9 < p then none else
++    if 10 < p ∧ p < 16 then do   -- TRIAL: Lean's operators on Nat
++      let N := X.c "Nat" []
++      let (f, i, j) := [("HAdd.hAdd", "instHAdd", "instAddNat"), ("HSub.hSub", "instHSub", "instSubNat"), ("HMul.hMul", "instHMul", "instMulNat"), ("HDiv.hDiv", "instHDiv", "Nat.instDivNat"), ("HMod.hMod", "instHMod", "Nat.instModNat")].getD (p - 11) ("", "", "")
++      some (apps (.c f [0, 0, 0]) ([N, N, N, apps (.c i [0]) [N, .c j []]] ++ (← args cx bs [.sh .nt, .sh .nt] as)), some .nt)
++    else if p = 16 then do some (apps (.c "toN" []) (← args cx bs [.sh .uw] as), some .nt)
++    else if p = 17 then do some (apps (.c "ofN" []) (← args cx bs [.sh .nt] as), some .uw)
++    else if p = 5 ∨ p = 0 ∨ 9 < p then none else
+     let (n, ps, r) := primInfo p
+     some (apps (.c n []) (← args cx bs ps as), some r)
+   | .blt p as => do
+diff --git a/Nano/Main/SemCore.lean b/Nano/Main/SemCore.lean
+index 66441124a..5c541c23c 100644
+--- a/Nano/Main/SemCore.lean
++++ b/Nano/Main/SemCore.lean
+@@ -17,7 +17,7 @@ inductive W | w (x : UInt64) | b (l : List UInt64)
+ 
+ /-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −2), or the AST is ill-formed
+ (never for a parsed program; see `Testing/notes/archive/NANO_V2_MAIN.md`) -/
+-inductive Stop | cap | stuck
++inductive Stop | cap | stuck | big   -- TRIAL `big`: a Nat reached 2^64 (status -4)
+   deriving DecidableEq, Repr
+ 
+ /-- a node's result: a value (`inl`, flat words) or a CONTINUE payload (`inr`) -/
+@@ -52,6 +52,13 @@ def prim (cx : Ctx) (p : Nat) (as : List W) : Except Stop (List W) :=
+   | 7, [.b l, .w i] => .ok [.w (l.getD i.toNat 0)]
+   | 8, [.b l, .w i, .w v] => .ok [.b (l.set i.toNat v)]
+   | 9, [.b l, .w v] => push cx.κ l v
++  | 11, [.w a, .w b] => if a.toNat + b.toNat < 2 ^ 64 then .ok [.w (a + b)] else .error .big
++  | 12, [.w a, .w b] => .ok [.w (if a < b then 0 else a - b)]
++  | 13, [.w a, .w b] => if a.toNat * b.toNat < 2 ^ 64 then .ok [.w (a * b)] else .error .big
++  | 14, [.w a, .w b] => .ok [.w (a / b)]
++  | 15, [.w a, .w b] => .ok [.w (a % b)]
++  | 16, [.w a] => .ok [.w a]
++  | 17, [.w a] => .ok [.w a]
+   | _, _ => .error .stuck
+ 
+ def val (r : Out) : Except Stop (List W) :=
+diff --git a/Nano/Parser/NumSpec.lean b/Nano/Parser/NumSpec.lean
+index e0ce330d3..1bd215cd6 100644
+--- a/Nano/Parser/NumSpec.lean
++++ b/Nano/Parser/NumSpec.lean
+@@ -86,6 +86,11 @@ def ty (x : T) : Nd → Option T
+     if x = .num ∨ p = .ar then none else ty x b
+   | .pair cs => if tys (if cs.length = 1 then .u else x) cs then some .u else none  -- one field: `rd`, `len`, `len'` of a built list (`ParSpec.bltNd`)
+   | .call _ as => if tys .u as then some .u else none
++  | .prim q [a, b] => if q < 11 then (if tys .u [a, b] then some .u else none) else do   -- TRIAL: an operator on Nats
++    let p ← ty .num a
++    let q ← ty .num b
++    let t ← (join (ev b) p q).map opT
++    some (fit x t)
+   | .prim _ as => if tys .u as then some .u else none
+   | .loop z s => (ty .u z).bind fun _ => (ty .u s).map fun _ => .u
+   | .cont e => (ty .u e).map fun _ => .u
+@@ -157,6 +162,7 @@ def isC : Nd → Bool | .const _ => true | _ => false
+ /-- a plain number is directly an operand of an operator (no shift) or a branch: it waits for its type (`b + 1`) -/
+ def numN : Nd → Bool
+   | .bin op a b => !isShift op && (isC a || isC b)
++  | .prim q [a, b] => decide (10 < q) && (isC a || isC b)
+   | .ite _ _ _ t e => isC t || isC e
+   | _ => false
+ 
+diff --git a/Nano/Parser/ParSpec.lean b/Nano/Parser/ParSpec.lean
+index 6138ecae9..29c92bb4a 100644
+--- a/Nano/Parser/ParSpec.lean
++++ b/Nano/Parser/ParSpec.lean
+@@ -125,6 +125,10 @@ def opInfo : Nat → Option (Nat × Nat)
+   | 27 => some (5, 55) | 26 => some (4, 60) | 10 => some (1, 65) | 11 => some (2, 65) | 12 => some (3, 70)
+   | 28 => some (6, 75) | 29 => some (7, 75) | 22 => some (8, 58) | 24 => some (9, 70) | 25 => some (10, 70) | _ => none
+ 
++/-- TRIAL (Nat, step 4): `+ - * / %` on Nats are built-in functions 11 .. 15 (10 is the freeing of a list, `Own`), not rows of the operator table: a built-in function may stop (`+`, `*`: `.big`) -/
++def natOp : Nat → Option Nat | 1 => some 11 | 2 => some 12 | 3 => some 13 | 9 => some 14 | 10 => some 15 | _ => none
++/-- TRIAL: `toN x` (16: `x.toNat`), `ofN k` (17: `k.toUInt64`); how they are written comes later -/
++def cvt (n : List Nat) : Option (Nat × Ps × Sh) := if n = [116, 111, 78] then some (16, .sh .uw, .nt) else if n = [111, 102, 78] then some (17, .sh .nt, .uw) else none
+ /-- prim signatures for tags 39..47: (prim id, parameter kinds incl. the input, result shape) -/
+ def primSig : Nat → Option (Nat × List Ps × Sh)
+   | 39 => some (1, [.inp], .nt) | 40 => some (2, [.inp, .sh .uw], .uw) | 41 => some (3, [.inp], .uw)
+@@ -227,9 +231,11 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
+       match opInfo t with
+       | some (op, p) =>
+         if p < minp then some (a, ta, ts, nx) else
+-        if isU ta then
++        if isNum ta then
+           (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
+-            if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else none
++            if isU ta ∧ isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx'
++            else if isNum tb ∧ ta.join tb = some (.s .nt) then (natOp op).bind fun q => pLoop f cx minp (.prim q [a, b]) (.s .nt) r' nx'
++            else none
+         else none
+       | none => some (a, ta, ts, nx)
+     | _ => some (a, ta, ts, nx)
+@@ -288,7 +294,7 @@ def pCallDef : Nat → Cx → List Nat → List Tok → Nat → Res
+       (pArgs f cx (mv d.cj d.params) r nx).bind fun (as, r1, nx1) =>
+         if cntOk d.cj (fr d.cj as) = false then none else
+         some (.call id (dropInp d.params (fr d.cj (as.map (·.1)))), .s d.res, r1, nx1)
+-    | none => none
++    | none => (cvt n).bind fun (q, p, s) => (pArgs f cx [p] r nx).map fun (as, r1, nx1) => (.prim q (as.map (·.1)), .s s, r1, nx1)
+ 
+ /-- exactly one atom per parameter -/
+ def pArgs : Nat → Cx → List Ps → List Tok → Nat → Option (List (Nd × Ty) × List Tok × Nat)
+diff --git a/Testing/nano/v2self/numrule/check.lean b/Testing/nano/v2self/numrule/check.lean
+index 64829cd36..2254df0db 100644
+--- a/Testing/nano/v2self/numrule/check.lean
++++ b/Testing/nano/v2self/numrule/check.lean
+@@ -20,6 +20,7 @@ def sem (src : List UInt8) (inp : List UInt8) : String :=
+   | some (_, as) => match NanoMain.Sem NanoMain.κC as inp with
+     | .ok o => " ".intercalate (o.map fun b => toString b.toNat)
+     | .error .cap => "cap"
++    | .error .big => "big"
+     | .error .stuck => "stuck"
+   | none => "?"
+ def main (a : List String) : IO Unit := do
