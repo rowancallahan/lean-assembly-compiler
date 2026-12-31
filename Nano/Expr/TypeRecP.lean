@@ -364,10 +364,10 @@ theorem Rel.at (R : Rel rs ss) {k : Nat} {s : S} (h : ss[k]? = some s) : ∃ r, 
   cases e : rs[k]? with
   | none => rw [e] at a; cases a
   | some r => rw [e] at a b c; simp at a b c; exact ⟨r, rfl, a, b, c⟩
-theorem Rel.some (R : Rel rs ss) {n : W} {c : Nat} (h : codeOf ss n = some c) : 5 ≤ c ∧ ∃ r, rs[c - 5]? = Option.some r ∧ wd r.name = n ∧ r.words = tyW ss c := by
+theorem Rel.some (R : Rel rs ss) {n : W} {c : Nat} (h : codeOf ss n = some c) : 6 ≤ c ∧ ∃ r, rs[c - 6]? = Option.some r ∧ wd r.name = n ∧ r.words = tyW ss c := by
   obtain ⟨h2, s, hs, e⟩ := codeOf_name h
   obtain ⟨r, e1, e2, e3, -⟩ := R.at hs
-  exact ⟨h2, r, e1, e2.trans e, by simp [tyW, row, show ¬ c < 5 by omega, hs, e3]⟩
+  exact ⟨h2, r, e1, e2.trans e, by simp [tyW, row, show ¬ c < 6 by omega, hs, e3]⟩
 theorem Rel.none (R : Rel rs ss) {n : W} (h : codeOf ss n = none) : ∀ r ∈ rs, wd r.name ≠ n := by
   intro r hr e
   have : wd r.name ∈ ss.map (·.name) := R.name ▸ List.mem_map.2 ⟨r, hr, rfl⟩
@@ -375,15 +375,15 @@ theorem Rel.none (R : Rel rs ss) {n : W} (h : codeOf ss n = none) : ∀ r ∈ rs
   simp only [codeOf, Option.map_eq_none_iff] at h
   have := List.findIdx?_eq_none_iff.1 h s (List.mem_reverse.2 hs); simp [e2, e] at this
 /-- the row of an `Option` -/
-theorem Rel.isO (R : Rel rs ss) {c : Nat} (h : isO ss c = true) : 5 ≤ c ∧ ∃ r, rs[c - 5]? = Option.some r ∧ r.isOption = true ∧ r.words = tyW ss c := by
+theorem Rel.isO (R : Rel rs ss) {c : Nat} (h : isO ss c = true) : 6 ≤ c ∧ ∃ r, rs[c - 6]? = Option.some r ∧ r.isOption = true ∧ r.words = tyW ss c := by
   unfold TypSpec.isO at h; split at h
   · rename_i s hs
-    have hc : 5 ≤ c := by unfold row at hs; split at hs <;> first | cases hs | omega
-    have hs' : ss[c - 5]? = Option.some s := by simpa [row, show ¬ c < 5 by omega] using hs
+    have hc : 6 ≤ c := by unfold row at hs; split at hs <;> first | cases hs | omega
+    have hs' : ss[c - 6]? = Option.some s := by simpa [row, show ¬ c < 6 by omega] using hs
     obtain ⟨r, e1, -, e3, e4⟩ := R.at hs'
     exact ⟨hc, r, e1, e4.trans h, by simp [tyW, hs, e3]⟩
   · cases h
-theorem Rel.hasO (R : Rel rs ss) : hasO rs = TypSpec.isO ss 5 := by
+theorem Rel.hasO (R : Rel rs ss) : hasO rs = TypSpec.isO ss 6 := by
   have a := congrArg (·[0]?) R.opt
   cases rs with
   | nil => cases ss with | nil => rfl | cons => simp at a
@@ -419,7 +419,7 @@ theorem name_self {ts n r : W} (h : TypSpec.name ts = some (n, r)) : ts = n ++ r
       · cases h1; simp at e; simp_all
 /-- a type's name, or `Option` of it -/
 theorem named_rec (R : Rel rs ss) {c : Nat} {ts r : W} (h : named ss ts = some (c, r)) :
-    ∃ w q, ts = w ++ r ∧ 5 ≤ c ∧ rs[c - 5]? = some q ∧ q.Written w ∧ q.words = tyW ss c := by
+    ∃ w q, ts = w ++ r ∧ 6 ≤ c ∧ rs[c - 6]? = some q ∧ q.Written w ∧ q.words = tyW ss c := by
   unfold named at h
   split at h
   · split at h <;> cases h
@@ -432,11 +432,11 @@ theorem named_rec (R : Rel rs ss) {c : Nat} {ts r : W} (h : named ss ts = some (
     rename_i e
     obtain ⟨h4, q, q1, q2, -⟩ := R.some hc
     obtain ⟨-, p, e1, e2, e3⟩ := R.isO e
-    obtain ⟨k, rfl⟩ : ∃ k, c' = k + 5 := ⟨c' - 5, by omega⟩
-    rw [show k + 5 + 1 - 5 = k + 1 by omega] at e1; rw [Nat.add_sub_cancel] at q1
+    obtain ⟨k, rfl⟩ : ∃ k, c' = k + 6 := ⟨c' - 6, by omega⟩
+    rw [show k + 6 + 1 - 6 = k + 1 by omega] at e1; rw [Nat.add_sub_cancel] at q1
     obtain ⟨q', g1, g2⟩ := R.prev k p e1 e2
     rw [q1] at g1; injection g1 with g1; subst g1
-    exact ⟨121 :: T, p, by rw [List.cons_append, ← (name_self hT).1], by omega, by rw [show k + 5 + 1 - 5 = k + 1 by omega]; exact e1, .inr ⟨_, g2, by rw [FieldTy.words, q2]; rfl⟩, e3⟩
+    exact ⟨121 :: T, p, by rw [List.cons_append, ← (name_self hT).1], by omega, by rw [show k + 6 + 1 - 6 = k + 1 by omega]; exact e1, .inr ⟨_, g2, by rw [FieldTy.words, q2]; rfl⟩, e3⟩
   · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
     obtain ⟨T, r1, hT, c', hc, rfl, rfl⟩ := h
     obtain ⟨h4, q, q1, q2, q3⟩ := R.some hc
@@ -558,6 +558,9 @@ theorem reads_b : Reads [36] .bf := fun f rest h => by
 theorem reads_n : Reads [35] .nt := fun f rest h => by
   obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at h; omega⟩
   simp [tk, pTyAtom]
+theorem reads_8 : Reads [38] .b8 := fun f rest h => by
+  obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at h; omega⟩
+  simp [tk, pTyAtom]
 theorem reads_l : ReadsF [37, 38] .ls := ⟨.lst, rfl, fun f rest h => by
   obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at h; omega⟩
   simp [tk, pTyAtom]⟩
@@ -596,11 +599,12 @@ theorem fldTy_rec (R : Rel rs ss) (G : ∀ r ∈ rs, Reads r.words r.stands) {ts
   · cases h; exact ⟨rfl, .kw 36 (by decide) .nil, reads_b.f, fun _ => reads_b⟩
   · cases h; exact ⟨rfl, .kw 37 (by decide) (.kw 38 (by decide) .nil), reads_l, fun h => absurd rfl h⟩
   · cases h; exact ⟨rfl, .kw 4 (by decide) .nil, reads_l, fun h => absurd rfl h⟩
+  · cases h; exact ⟨rfl, .kw 38 (by decide) .nil, reads_8.f, fun _ => reads_8⟩
   · obtain ⟨-, q, -, h4, q1, -, q3⟩ := named_rec R h
     refine ⟨named_words h, named_eat h, ?_⟩
     have := G q (List.mem_of_getElem? q1)
     unfold FldOk
-    simp only [fieldSh, q1, show ¬ c = 2 by omega, show ¬ c = 3 by omega, show ¬ c = 4 by omega, show ¬ c < 5 by omega, ite_false, ← q3]
+    simp only [fieldSh, q1, show ¬ c = 2 by omega, show ¬ c = 3 by omega, show ¬ c = 4 by omega, show ¬ c = 5 by omega, show ¬ c < 6 by omega, ite_false, ← q3]
     exact ⟨this.f, fun _ => this⟩
 
 /-- what the types stage keeps of the fields -/
@@ -843,10 +847,10 @@ theorem Rel.add (R : Rel rs ss) {r : Rec} {s : S} (hn : wd r.name = s.name) (hw 
           | succ m => rw [z] at hq; simp at hq
         rw [this] at hq; simp at hq; subst hq; rw [ho] at e; cases e
   unfold Rec.withO addT; dsimp only; rw [R.hasO]
-  by_cases h : TypSpec.isO ss 5 = true
+  by_cases h : TypSpec.isO ss 6 = true
   · simp only [h, ite_true]
     rw [show rs ++ [r, recO (.named r.name) r.words r.stands] = (rs ++ [r]) ++ [recO (.named r.name) r.words r.stands] by simp]
-    have ht : (mkO (ss ++ [s]) (ss.length + 5)).type = [6, 3, 16] ++ s.type ++ [7] := mkO_type row_new
+    have ht : (mkO (ss ++ [s]) (ss.length + 6)).type = [6, 3, 16] ++ s.type ++ [7] := mkO_type row_new
     refine ⟨by rw [List.map_append, R1.name, List.map_append (l₁ := ss ++ [s])]; rfl, by rw [List.map_append, R1.words, List.map_append (l₁ := ss ++ [s])]; simp [ht, recO, hw], by rw [List.map_append, R1.opt, List.map_append (l₁ := ss ++ [s])]; rfl, fun q hq e => ?_, fun k q hq e => ?_⟩
     · rw [List.getElem?_append_left (by simp)] at hq; exact R1.first q hq e
     · by_cases hk : k + 1 < (rs ++ [r]).length
@@ -878,26 +882,26 @@ theorem withO_names {r : Rec} (h : r.isOption = false) : ((r.withO rs).filter (!
 /-- the identities on a new type and on its `Option` -/
 theorem defT_ids (R : Rel rs ss) {r : Rec} {s : S} (hn : wd r.name = s.name) (hw : r.words = s.type) (ho : r.isOption = false) (hs : s.opt = false) (t : W) : Idents (r.withO rs) (defT ss s t) := by
   have R1 := R.add hn hw ho hs
-  have i1 : tid (ss ++ [s]) (ss.length + 5) = r.idName := by
+  have i1 : tid (ss ++ [s]) (ss.length + 6) = r.idName := by
     have : r.idName = [14, 1, 64, 1, 58] ++ (wd r.name).drop 1 := by
       unfold Rec.idName; split <;> first | rfl | (rename_i e; simp [Rec.isOption, e] at ho)
     simp [tid, TypSpec.isO, row_new, hs, this, hn]
-  have t1 : tdef (ss ++ [s]) (ss.length + 5) t = r.ident ∨ tdef (ss ++ [s]) (ss.length + 5) t = [] := by
+  have t1 : tdef (ss ++ [s]) (ss.length + 6) t = r.ident ∨ tdef (ss ++ [s]) (ss.length + 6) t = [] := by
     unfold tdef; split
     · left; rw [i1, Rec.ident, hw]; simp [tyW, row_new]
     · exact .inr rfl
   unfold defT Rec.withO; dsimp only; rw [R.hasO]
-  by_cases h : TypSpec.isO ss 5 = true
+  by_cases h : TypSpec.isO ss 6 = true
   · simp only [h, ite_true]
     let q := recO (.named r.name) r.words r.stands
-    have t2 : tdef (addT ss s) (ss.length + 5 + 1) t = q.ident ∨ tdef (addT ss s) (ss.length + 5 + 1) t = [] := by
-      have ha : addT ss s = (ss ++ [s]) ++ [mkO (ss ++ [s]) (ss.length + 5)] := by simp [addT, h]
-      have r2 : row (addT ss s) (ss.length + 5 + 1) = some (mkO (ss ++ [s]) (ss.length + 5)) := by
-        rw [ha]; have := row_new (ss := ss ++ [s]) (s := mkO (ss ++ [s]) (ss.length + 5)); rwa [List.length_append, List.length_singleton, Nat.add_right_comm] at this
-      have r1 : row (addT ss s) (ss.length + 5) = some s := by rw [ha, row_old (by simp), row_new]
-      have ht : (mkO (ss ++ [s]) (ss.length + 5)).type = [6, 3, 16] ++ s.type ++ [7] := mkO_type row_new
-      have i2 : tid (addT ss s) (ss.length + 5 + 1) = q.idName := by
-        simp only [tid, TypSpec.isO, r2, show (mkO (ss ++ [s]) (ss.length + 5)).opt = true from rfl, ite_true, show ¬ ss.length + 5 + 1 = 4 by omega, ite_false, Nat.add_sub_cancel, r1, ← hn]
+    have t2 : tdef (addT ss s) (ss.length + 6 + 1) t = q.ident ∨ tdef (addT ss s) (ss.length + 6 + 1) t = [] := by
+      have ha : addT ss s = (ss ++ [s]) ++ [mkO (ss ++ [s]) (ss.length + 6)] := by simp [addT, h]
+      have r2 : row (addT ss s) (ss.length + 6 + 1) = some (mkO (ss ++ [s]) (ss.length + 6)) := by
+        rw [ha]; have := row_new (ss := ss ++ [s]) (s := mkO (ss ++ [s]) (ss.length + 6)); rwa [List.length_append, List.length_singleton, Nat.add_right_comm] at this
+      have r1 : row (addT ss s) (ss.length + 6) = some s := by rw [ha, row_old (by simp), row_new]
+      have ht : (mkO (ss ++ [s]) (ss.length + 6)).type = [6, 3, 16] ++ s.type ++ [7] := mkO_type row_new
+      have i2 : tid (addT ss s) (ss.length + 6 + 1) = q.idName := by
+        simp only [tid, TypSpec.isO, r2, show (mkO (ss ++ [s]) (ss.length + 6)).opt = true from rfl, ite_true, show ¬ ss.length + 6 + 1 = 5 by omega, ite_false, Nat.add_sub_cancel, r1, ← hn]
         rfl
       unfold tdef; split
       · left; rw [i2, Rec.ident]; simp only [tyW, r2, ht, ← hw]; rfl
@@ -1113,9 +1117,10 @@ theorem typeRecs_ok {src : List UInt8} {o : List (String × ExprSpec.X × ExprSp
         declared (r.length + 1) r = ((rs.filter (!·.isOption)).map fun r => wd r.name) → (∀ q ∈ rs, q.encoding = .undefined) → Describes rs src := by
       intro p r d rs l e1 e2 e3 g1 g2 g3 g4 g5
       subst e1 e3
-      refine ⟨⟨ws, p, r, lo, h1, h4, h2, e2, g4, .inr ⟨l, _, d, g2, g1, ⟨!occurs UID ((p ++ r).length + 1) (p ++ r) && occurs UID ((d ++ l).length + 1) (d ++ l), !occurs NID ((p ++ r).length + 1) (p ++ r) && occurs NID ((d ++ l).length + 1) (d ++ l), occurs BID ((d ++ l).length + 1) (d ++ l),
+      refine ⟨⟨ws, p, r, lo, h1, h4, h2, e2, g4, .inr ⟨l, _, d, g2, g1, ⟨!occurs UID ((p ++ r).length + 1) (p ++ r) && occurs UID ((d ++ l).length + 1) (d ++ l), !occurs NID ((p ++ r).length + 1) (p ++ r) && occurs NID ((d ++ l).length + 1) (d ++ l), !occurs AscSpec.IDB ((p ++ r).length + 1) (p ++ r) && occurs AscSpec.IDB ((d ++ l).length + 1) (d ++ l), occurs BID ((d ++ l).length + 1) (d ++ l),
         occurs LID ((d ++ l).length + 1) (d ++ l), rfl⟩, ?_⟩⟩, g3, g5⟩
-      rw [← h7.2]; cases occurs UID ((p ++ r).length + 1) (p ++ r) <;> cases occurs UID ((d ++ l).length + 1) (d ++ l) <;> cases occurs NID ((p ++ r).length + 1) (p ++ r) <;> cases occurs NID ((d ++ l).length + 1) (d ++ l) <;> simp
+      rw [← h7.2]; cases occurs UID ((p ++ r).length + 1) (p ++ r) <;> cases occurs UID ((d ++ l).length + 1) (d ++ l) <;> cases occurs NID ((p ++ r).length + 1) (p ++ r) <;> cases occurs NID ((d ++ l).length + 1) (d ++ l) <;>
+        cases occurs AscSpec.IDB ((p ++ r).length + 1) (p ++ r) <;> cases occurs AscSpec.IDB ((d ++ l).length + 1) (d ++ l) <;> simp
     by_cases p : DotSpec.OPT.isPrefixOf ts = true
     · obtain ⟨r, e⟩ := List.isPrefixOf_iff_prefix.1 p
       subst e

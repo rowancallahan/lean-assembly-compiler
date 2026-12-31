@@ -60,6 +60,7 @@ A stage of its own in front of the parser that knows the type of every name and 
 
 ### State of the byte fields (2026-12-31, resting)
 * Done: rules, compiler code, proofs of the front stages, everything generated anew, fixed point (869,028 bytes), and the ARM compiler reproduces itself. The scans of the building stage are one pass (LISTS.md).
+* The Main package builds: certificates, source link, bridge, `Joint`, `JointLean`, `JointAccept`, `JointTypes`, `CleanStop`. `Tests/SelfInWitness` belongs to the RISC-V package and was not built. `structnative/Flat.lean` was changed (the name of a `UInt8` field) and not run.
 * Not run on this version: `selfhost_gate`, `stages`, `lists`, `readbuilt`, `why`, `own`, `terms`, `regress`, and the x86-64, ARM and RISC-V packages.
 * `FIELDS=1 machine.py` ran (1,200 random programs, 0 wrong) before the repair in `t220` (a byte variable as an argument of a constructor): run it again.
 * `fields.py` and `FIELDS=1 machine.py` are in no gate step: put them into `lists/run.sh`. No planted mistake for the fields yet. `speed.txt` has no entry for this version.
