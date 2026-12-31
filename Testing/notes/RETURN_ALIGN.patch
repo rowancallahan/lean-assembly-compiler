@@ -1,0 +1,359 @@
+diff --git a/Arm/apc/Blocks/A64Inst.lean b/Arm/apc/Blocks/A64Inst.lean
+index c26a26a71..96c70832b 100644
+--- a/Arm/apc/Blocks/A64Inst.lean
++++ b/Arm/apc/Blocks/A64Inst.lean
+@@ -12,6 +12,7 @@ open Proven.Top
+ theorem a64DM : JT.A64Sem armDM XD WD where
+   map := rfl
+   ram := by decide
++  align := rfl
+   movz s d i hc hp hx hd hi hw := F_movz s d i hc hp hx hd hi hw
+   movk s d i h hc hp hx hd hi hh hw := F_movk s d i h hc hp hx hd hi hh hw
+   addi s d n i hc hp hx hd hn hi hw := F_addi s d n i hc hp hx hd hn hi hw
+diff --git a/Arm/apc/Blocks/ArmDM.lean b/Arm/apc/Blocks/ArmDM.lean
+index f5cfab8ad..8fdd77043 100644
+--- a/Arm/apc/Blocks/ArmDM.lean
++++ b/Arm/apc/Blocks/ArmDM.lean
+@@ -35,6 +35,7 @@ def armDM : Machine where
+   mapping := armMapping
+   ramStart := 2 ^ 31
+   ramEnd := 3 * 2 ^ 30
++  returnAlignment := 4
+ 
+ /-- a DeepMind step that stays running is an `armDM` step -/
+ theorem stepDM_of {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : stepDM t = some t' := by
+diff --git a/Nano/Main/HaltFrame.lean b/Nano/Main/HaltFrame.lean
+index 217edfd09..c069430e7 100644
+--- a/Nano/Main/HaltFrame.lean
++++ b/Nano/Main/HaltFrame.lean
+@@ -34,7 +34,7 @@ def HaltsAbsent (machine : Machine) : Prop :=
+   ∀ s : machine.State, machine.configured s →
+     machine.ramStart ≤ (machine.observe s).programCounter.toNat ∧
+       (machine.observe s).programCounter.toNat + 4 ≤ machine.ramEnd →
+-    (machine.observe s).programCounter.toNat % 4 = 0 →
++    (machine.observe s).programCounter.toNat % machine.returnAlignment = 0 →
+     (machine.observe s).memory (machine.observe s).programCounter = none → machine.step s = none
+ 
+ /-- **the finish state is halted**, from `StartCorrect`, the return, the memory frame and `configured` -/
+diff --git a/Nano/Run/A64Sem.lean b/Nano/Run/A64Sem.lean
+index afd047af2..904fb93eb 100644
+--- a/Nano/Run/A64Sem.lean
++++ b/Nano/Run/A64Sem.lean
+@@ -54,6 +54,8 @@ structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
+   /-- the calling convention and the RAM window -/
+   map : M.mapping = armMapping
+   ram : 2048 ≤ M.ramStart ∧ M.ramEnd ≤ 2 ^ 32
++  /-- AArch64 instructions are 4 bytes -/
++  align : M.returnAlignment = 4
+   /-- `movz xd, #i` -/
+   movz : ∀ (s : M.State) (d i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → i < 2 ^ 16 →
+     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.movz d i) →
+diff --git a/Nano/Run/ArmTarget.lean b/Nano/Run/ArmTarget.lean
+index f3f484d3e..7116525c9 100644
+--- a/Nano/Run/ArmTarget.lean
++++ b/Nano/Run/ArmTarget.lean
+@@ -1205,6 +1205,8 @@ theorem armLaws (S : A64Sem M X W) : (armTarget M X W).Laws where
+     exact ⟨s', r, rel_of_mid m⟩
+   ret_ok := by
+     intro K C s0 pc st s hl hR hC h4
++    replace h4 : (st.x 1).toNat % M.returnAlignment = 0 := h4
++    rw [S.align] at h4
+     have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega
+     have hpcl : pc < C.length := (List.getElem?_eq_some_iff.1 hC).1
+     have hM := mid_of_rel hl hR
+diff --git a/Nano/Run/GTarget.lean b/Nano/Run/GTarget.lean
+index d90dd11f2..f9450210c 100644
+--- a/Nano/Run/GTarget.lean
++++ b/Nano/Run/GTarget.lean
+@@ -145,7 +145,7 @@ structure Laws : Prop where
+     ∃ s', Runs T.M s s' ∧ T.Rel K C I s0 (pc + 1, CallProbe.wr st rd (st.x 0 + UInt64.ofInt imm)) s'
+   /-- the return to the host, from an anchor -/
+   ret_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
+-    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
++    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
+     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
+       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
+       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'
+diff --git a/Nano/Run/HostOk.lean b/Nano/Run/HostOk.lean
+index 442d1068a..5ae2ebf68 100644
+--- a/Nano/Run/HostOk.lean
++++ b/Nano/Run/HostOk.lean
+@@ -104,7 +104,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I :
+     (fun i hi => by rw [j13]; exact Or.inr ⟨by simp [callLay], by simp [callLay]; omega⟩)
+   obtain ⟨hl, hR0⟩ := enter L sc hld (callLay T s call x.length y.length) rfl rfl rfl (by simp [callLay]; omega) rfl rfl rfl hy hv
+   obtain ⟨s', r1, R1⟩ := gsim L hl h3 (L.entry Cj I hv).1 (L.vis_ret Cj I pr hv c31) hR0
+-  have hra : (s3.x 1).toNat % 4 = 0 := by rw [e1, j1]; exact sc.returnAligned
++  have hra : (s3.x 1).toNat % T.M.returnAlignment = 0 := by rw [e1, j1]; exact sc.returnAligned
+   obtain ⟨s4, r2, pc4, q10, q11, kept, bytes, frame, cfg⟩ := fin_on L hl R1 (L.vis_ret Cj I pr hv c31) (L.live_ret Cj I pr hv c31) c31 hra kp e8 rfl call.workAddress.toNat
+     (call.workAddress.toNat + call.workLength) (Nat.le_refl _) (by simp [callLay]; omega) y rfl
+     (fun i hi => by show lbm s3.m (call.outputAddress.toNat + i) = _; rw [← j13]; exact hby i hi)
+diff --git a/Nano/Run/HostOn.lean b/Nano/Run/HostOn.lean
+index d14e793bb..1dd18f1dd 100644
+--- a/Nano/Run/HostOn.lean
++++ b/Nano/Run/HostOn.lean
+@@ -79,7 +79,7 @@ the machine returns to `x1` with x10/x11 as J's, the output bytes, the kept regi
+ theorem fin_on (L : T.Laws) {K : LayW} {C : List J} {I : Img} {s0 st : T.M.State} {pr : Nat} {s3 : CallProbe.St}
+     (hl : T.lay K C I) (hR : T.Rel K C I s0 (pr, s3) st) (hvis : I.vis pr) (hlive : ∀ j, I.dead pr j → Templates.keepR j = false ∧ j ≠ 8 ∧ j ≠ 10 ∧ j ≠ 11)
+     (hC : C[pr]? = some (.jalr 0 1))
+-    (hra : (s3.x 1).toNat % 4 = 0)
++    (hra : (s3.x 1).toNat % T.M.returnAlignment = 0)
+     (hkeep : ∀ j, Templates.keepR j = true → s3.x j = (jOfG T s0 K.base I.ly).x j)
+     (hx8 : s3.x 8 = (jOfG T s0 K.base I.ly).x 8)
+     (hm0 : K.m0 = T.m0 s0) (lo hi : Nat) (hlo : lo ≤ K.lo) (hhi : K.hi ≤ hi)
+diff --git a/Nano/Run/HostOom.lean b/Nano/Run/HostOom.lean
+index 6222396d0..5f2700a6a 100644
+--- a/Nano/Run/HostOom.lean
++++ b/Nano/Run/HostOom.lean
+@@ -79,7 +79,7 @@ theorem stop_on (L : T.Laws) {I : Img} {s : T.M.State} {call : Call} {x : List U
+   have k12 := k2 12 (by decide)
+   obtain ⟨s5, st5, r5, R5, f1, f8, f10, f11, fo⟩ := stub_run L hl R1 hi1 hi2 v1 v2 v3 v5 t0 t1 t2 t3 z2
+     (by rw [k12, j12]; simp only [wok, callLay]; omega) (by rw [k12, j12]; simp only [wok, callLay]; omega)
+-  have hra : (st5.x 1).toNat % 4 = 0 := by rw [f1, k12, m12, j1]; exact sc.returnAligned
++  have hra : (st5.x 1).toNat % T.M.returnAlignment = 0 := by rw [f1, k12, m12, j1]; exact sc.returnAligned
+   obtain ⟨s6, r6, pc6, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R5 v5 (L.live_ret Cj I _ hv t4) t4 hra
+     (fun j hj => by
+       have : j ≠ 1 ∧ j ≠ 8 ∧ j ≠ 10 ∧ j ≠ 11 := by simp [keepR] at hj; omega
+@@ -198,7 +198,7 @@ theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I
+   have x210 : st2.x 10 = UInt64.ofInt (-1) := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]
+   have x211 : st2.x 11 = 0 := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]; decide
+   have r21 : st2.x 1 = s0.x 1 := x2 1 (by decide) (by decide) (by decide) (by decide)
+-  have hra : (st2.x 1).toNat % 4 = 0 := by rw [r21, j1]; exact sc.returnAligned
++  have hra : (st2.x 1).toNat % T.M.returnAlignment = 0 := by rw [r21, j1]; exact sc.returnAligned
+   obtain ⟨s4, r4, pc4, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R3 (pr := S0 + 5 + 1 + 1) v6 (L.live_ret Cj I _ hv c7)
+     (by rw [show S0 + 5 + 1 + 1 = S0 + 7 by omega]; exact c7) hra
+     (fun j hj => by
+diff --git a/Nano/Run/NatSeg.lean b/Nano/Run/NatSeg.lean
+index cd5ffb433..74ef1b565 100644
+--- a/Nano/Run/NatSeg.lean
++++ b/Nano/Run/NatSeg.lean
+@@ -203,7 +203,7 @@ theorem nat_addi (S : A64SemN M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.S
+ /-- **the return to the host**: `br x30` -/
+ theorem nat_ret (S : A64SemN M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.State} {pc : Nat} {st : CallProbe.St}
+     {s : M.State} (hl : (natTarget M X W NatV).lay K C I) (hR : (natTarget M X W NatV).Rel K C I s0 (pc, st) s)
+-    (v0 : I.vis pc) (hc : C[pc]? = some (.jalr 0 1)) (_h4 : (st.x 1).toNat % 4 = 0) :
++    (v0 : I.vis pc) (hc : C[pc]? = some (.jalr 0 1)) (_h4 : (st.x 1).toNat % M.returnAlignment = 0) :
+     ∃ s', Runs M s s' ∧ (M.observe s').programCounter = st.x 1 ∧
+       (∀ r, (M.observe s').register r = (M.observe s).register r) ∧
+       (M.observe s').memory = (M.observe s).memory ∧ M.configured s' := by
+diff --git a/Nano/Run/NatTarget.lean b/Nano/Run/NatTarget.lean
+index 08854b589..b9620c2fe 100644
+--- a/Nano/Run/NatTarget.lean
++++ b/Nano/Run/NatTarget.lean
+@@ -46,7 +46,7 @@ structure NatLawsOK (M : Machine) (X W : M.State → Nat → Prop) (V : List J 
+       (natTarget M X W V).Rel K C I s0 (pc + 1, CallProbe.wr st rd (st.x 0 + UInt64.ofInt imm)) s'
+   ret_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : M.State} {pc : Nat} {st : CallProbe.St} {s : M.State},
+     (natTarget M X W V).lay K C I → (natTarget M X W V).Rel K C I s0 (pc, st) s → I.vis pc →
+-    C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
++    C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % M.returnAlignment = 0 →
+     ∃ s', Runs M s s' ∧ (M.observe s').programCounter = st.x 1 ∧
+       (∀ r, (M.observe s').register r = (M.observe s).register r) ∧
+       (M.observe s').memory = (M.observe s).memory ∧ M.configured s'
+diff --git a/Nano/Run/RvTarget.lean b/Nano/Run/RvTarget.lean
+index 7a32c0540..ee6d40ca6 100644
+--- a/Nano/Run/RvTarget.lean
++++ b/Nano/Run/RvTarget.lean
+@@ -237,6 +237,7 @@ theorem rvLaws : rvTarget.Laws where
+     exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of hl hR'⟩
+   ret_ok := by
+     intro K C s0 pc st s hl hR hC h4
++    replace h4 : (st.x 1).toNat % 4 = 0 := h4
+     have hW := relW_of hl hR
+     have hWc : (rvLay K C).W[pc]? = some (_root_.C.g2 _root_.C.g_103 0 0 (UInt64.ofNat 1) 0).toNat := by
+       simp [hC, encJX, encJ]
+diff --git a/Nano/Run/Target.lean b/Nano/Run/Target.lean
+index cf4b96701..f1f255e47 100644
+--- a/Nano/Run/Target.lean
++++ b/Nano/Run/Target.lean
+@@ -219,7 +219,7 @@ structure Laws : Prop where
+   /-- the return to the host: `jalr x0, 0(x1)` with any 4-aligned `x1` runs to pc = `x1`, keeping registers, memory
+   and the configuration -/
+   ret_ok : ∀ {K : LayW} {C : List J} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
+-    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
++    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
+     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
+       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
+       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'
+diff --git a/Spec/ARM/DeepMind.lean b/Spec/ARM/DeepMind.lean
+index 31ca9df98..f9074104a 100644
+--- a/Spec/ARM/DeepMind.lean
++++ b/Spec/ARM/DeepMind.lean
+@@ -32,6 +32,7 @@ def armDM : Machine where
+   mapping := armMapping
+   ramStart := 0x80000000
+   ramEnd := 0xC0000000
++  returnAlignment := 4
+ 
+ /-- Byte executable. -/
+ def ArmDMExecutable (state : Arm64.State) (address : Nat) : Prop :=
+diff --git a/Spec/ARM/Sail.lean b/Spec/ARM/Sail.lean
+index a4a3cd3d1..6dab05688 100644
+--- a/Spec/ARM/Sail.lean
++++ b/Spec/ARM/Sail.lean
+@@ -90,5 +90,6 @@ noncomputable def armSail : Machine where
+   mapping := armMapping
+   ramStart := 0x80000000
+   ramEnd := 0xC0000000
++  returnAlignment := 4
+ 
+ end Proven.Top
+diff --git a/Spec/RiscvMachine.lean b/Spec/RiscvMachine.lean
+index 75117d091..10125f387 100644
+--- a/Spec/RiscvMachine.lean
++++ b/Spec/RiscvMachine.lean
+@@ -41,5 +41,6 @@ noncomputable def riscv : Machine where
+   mapping := riscvMapping
+   ramStart := 0x80000000
+   ramEnd := 0x100000000
++  returnAlignment := 4
+ 
+ end Proven.Top
+diff --git a/Spec/Top.lean b/Spec/Top.lean
+index c747e561a..374556bbc 100644
+--- a/Spec/Top.lean
++++ b/Spec/Top.lean
+@@ -18,6 +18,8 @@ structure Machine where
+   mapping : RegisterMapping
+   ramStart : Nat
+   ramEnd : Nat
++  /-- a return address must be a multiple of this: the least the machine's instruction fetch asks for -/
++  returnAlignment : Nat
+ 
+ /-- Zero or more successful steps. -/
+ inductive Runs (machine : Machine) : machine.State → machine.State → Prop
+@@ -89,7 +91,7 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
+   outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
+   outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
+   codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
+-  returnAligned : call.returnAddress.toNat % 4 = 0
++  returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
+   workAligned : call.workAddress.toNat % 8 = 0
+   returnOutsideCode : Apart (call.returnAddress, 4) ((machine.observe state).programCounter, code.length)
+   /-- the return address is in RAM, and no byte is loaded there: the machine cannot fetch an instruction at it -/
+diff --git a/Testing/nano/weird/Broken.lean b/Testing/nano/weird/Broken.lean
+index a53b34a7b..dfd1dddf5 100644
+--- a/Testing/nano/weird/Broken.lean
++++ b/Testing/nano/weird/Broken.lean
+@@ -73,6 +73,7 @@ def quitter : Machine where
+   mapping := riscvMapping
+   ramStart := 0x80000000
+   ramEnd := 0x100000000
++  returnAlignment := 4
+ 
+ /-- 8. On it, the compiler that ALWAYS answers "out of memory" satisfies both theorems: it only has to claim that it needs more than the machine has. -/
+ theorem always_gives_up {P : Type} [Program P] :
+@@ -173,7 +174,7 @@ structure StartReturns (machine : Machine) (state : machine.State) (call : Call)
+   outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
+   outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
+   codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
+-  returnAligned : call.returnAddress.toNat % 4 = 0
++  returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
+   workAligned : call.workAddress.toNat % 8 = 0
+   returnOutsideCode : Apart (call.returnAddress, 4) ((machine.observe state).programCounter, code.length)
+   returnInRam : machine.ramStart ≤ call.returnAddress.toNat ∧ call.returnAddress.toNat + 4 ≤ machine.ramEnd
+@@ -198,7 +199,7 @@ def Serves (named : List NamedProgram) {P : Type} [Program P] (compile : P → O
+ 
+ /-- 10. A caller whose return address is not a multiple of 4 is not spoken of: neither today nor with the new lines. -/
+ theorem odd_caller {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8}
+-    (odd : call.returnAddress.toNat % 4 ≠ 0) :
++    (odd : call.returnAddress.toNat % machine.returnAlignment ≠ 0) :
+     ¬ StartCorrect machine s call code input ∧ ¬ StartReturns machine s call code input :=
+   ⟨fun h => odd h.returnAligned, fun h => odd h.returnAligned⟩
+ 
+diff --git a/Testing/startwitness/Arm.lean b/Testing/startwitness/Arm.lean
+index f247ef320..3fe099128 100644
+--- a/Testing/startwitness/Arm.lean
++++ b/Testing/startwitness/Arm.lean
+@@ -97,7 +97,7 @@ theorem arm_start_exists (code input : List UInt8) (outputLength workLength : Na
+       LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
+       call.outputLength = outputLength ∧ call.workLength = workLength := by
+   have r : Room armDM _ _ code input := layout_room (machine := armDM) (code := code) (input := input)
+-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small
++    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small (show armDM.returnAlignment ∣ 4 from ⟨1, rfl⟩)
+     (by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit)
+   exact ⟨_, _, (arm_start r).2.1, (arm_start r).2.2, rfl, rfl⟩
+ 
+diff --git a/Testing/startwitness/Common.lean b/Testing/startwitness/Common.lean
+index 60a704741..3f6eef839 100644
+--- a/Testing/startwitness/Common.lean
++++ b/Testing/startwitness/Common.lean
+@@ -12,7 +12,7 @@ structure Room (machine : Machine) (pc : UInt64) (call : Call) (code input : Lis
+   inputLength : call.inputLength = input.length
+   inputSmall : input.length ≤ maxInput
+   codeAligned : pc.toNat % 4 = 0
+-  returnAligned : call.returnAddress.toNat % 4 = 0
++  returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
+   workAligned : call.workAddress.toNat % 8 = 0
+   returnOutsideCode : Apart (call.returnAddress, 4) (pc, code.length)
+   returnInRam : machine.ramStart ≤ call.returnAddress.toNat ∧ call.returnAddress.toNat + 4 ≤ machine.ramEnd
+@@ -245,7 +245,7 @@ def Fits (ram : Nat) (code input : List UInt8) (outputLength workLength : Nat) :
+   8 + code.length + input.length + outputLength + 7 + workLength ≤ ram
+ 
+ theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
+-    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput)
++    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 4)
+     (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
+     Room machine (layout input code.length outputLength workLength).1
+       (layout input code.length outputLength workLength).2 code input := by
+@@ -265,6 +265,7 @@ theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength
+     forall_eq, List.pairwise_cons, Apart, Outside, e0, e1, e2, e3, e4, start, List.Pairwise.nil, and_true]
+   all_goals first
+     | exact small
++    | exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans align (by decide))
+     | omega
+     | (refine ⟨?_, ?_, ?_⟩ <;> omega)
+     | (refine ⟨?_, ?_, ?_, ?_⟩ <;> omega)
+diff --git a/Testing/startwitness/Riscv.lean b/Testing/startwitness/Riscv.lean
+index e0f557851..a2dc59f59 100644
+--- a/Testing/startwitness/Riscv.lean
++++ b/Testing/startwitness/Riscv.lean
+@@ -89,7 +89,7 @@ theorem riscv_start_exists (code input : List UInt8) (outputLength workLength :
+     ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call code input ∧
+       call.outputLength = outputLength ∧ call.workLength = workLength := by
+   have r : Room riscv _ _ code input := layout_room (machine := riscv) (code := code) (input := input)
+-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) small
++    (outputLength := outputLength) (workLength := workLength) rfl (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) small (show riscv.returnAlignment ∣ 4 from ⟨1, rfl⟩)
+     (by show Fits (0x100000000 - 0x80000000) _ _ _ _; exact fit)
+   exact ⟨_, _, (rv_startCorrect r).2, rfl, rfl⟩
+ 
+diff --git a/Testing/startwitness/X86.lean b/Testing/startwitness/X86.lean
+index c68358b18..536e3cb4a 100644
+--- a/Testing/startwitness/X86.lean
++++ b/Testing/startwitness/X86.lean
+@@ -169,10 +169,24 @@ theorem x86_start_exists (code input : List UInt8) (outputLength workLength : Na
+       LoaderMaps (machine := x86K) X86Executable X86Writable s call code ∧
+       call.outputLength = outputLength ∧ call.workLength = workLength := by
+   have r : Room x86K _ _ code input := layout_room (machine := x86K) (code := code) (input := input)
+-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small
++    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small (show x86K.returnAlignment ∣ 4 from ⟨4, rfl⟩)
+     (by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit)
+   exact ⟨_, _, (x86_start r).2.1, (x86_start r).2.2, rfl, rfl⟩
+ 
++/-- **a return address that is odd**: a correct and loaded start (code at 0x80000000, return to 0x80004001) -/
++theorem x86_start_odd : ∃ (s : x86K.State) (call : Call), call.returnAddress.toNat % 2 = 1 ∧
++    StartCorrect x86K s call [0xC3] [0] ∧ LoaderMaps (machine := x86K) X86Executable X86Writable s call [0xC3] := by
++  have r : Room x86K 0x80000000 ⟨0x80004001, 0x80001000, 1, 0x80002000, 16, 0x80003000, 8⟩ [0xC3] [0] := by
++    constructor
++    case inRam => simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; rintro b (h | h | h | h) <;> subst h <;> decide
++    case disjoint => unfold Call.blocks Apart; decide
++    case returnOutsideData => unfold Outside; decide
++    case returnOutsideCode => unfold Apart; decide
++    case returnAligned => exact Nat.mod_one _
++    all_goals first | rfl | decide
++  exact ⟨_, _, by decide, (x86_start r).2.1, (x86_start r).2.2⟩
++
++#print axioms x86_start_odd
+ #print axioms x86_start_iff
+ #print axioms x86_start_exists
+ end StartWitness
+diff --git a/Testing/x86/Spec/X86/Kraken.lean b/Testing/x86/Spec/X86/Kraken.lean
+index 560570850..e049b9f36 100644
+--- a/Testing/x86/Spec/X86/Kraken.lean
++++ b/Testing/x86/Spec/X86/Kraken.lean
+@@ -267,6 +267,7 @@ def x86K : Machine where
+   mapping := x86Mapping
+   ramStart := 0x80000000
+   ramEnd := 0xC0000000
++  returnAlignment := 1
+ 
+ /-- byte loaded as code (fetchable) -/
+ def X86Executable (state : X86KState) (address : Nat) : Prop :=
