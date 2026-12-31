@@ -14,7 +14,7 @@
 `build.sh OUT TOOL ..`, `prove.sh TOOL ..` and `fuzz.py OUT N SEED TOOL ..` take single tools. `REF=DIR fuzz.py ..` looks for the real programs in DIR first: `cal` is in Ubuntu's `ncal`, `uuencode` in `sharutils`, `gettext` in `gettext-base`.
 A tool is made of its own file and the pieces of `lib/` that its header names; its proof the same way from `proofs/`. nano has no imports: the scripts put the texts together.
 
-**A trial, without proofs:** `steps/` has `wc`, `tr` and `expand` as programs that take their input in pieces, so it may be longer than 1 MiB. `steps/steps.py OUT` builds and tests them; the idea is in [STREAMING.md](../../notes/STREAMING.md).
+**A trial:** `steps/` has `wc`, `tr` and `expand` as programs that take their input in pieces, so it may be longer than 1 MiB. For `wc` and `tr` it is proved that every way to cut an input below 4 GiB gives the output and status of the whole tool's specification (`Claim`, `steps/prove.sh`); for `expand` it is only tested. The loop that reads and calls is C, not proved. `steps/steps.py OUT` builds and tests them; the idea is in [STREAMING.md](../../notes/STREAMING.md).
 
 ## The tools
 

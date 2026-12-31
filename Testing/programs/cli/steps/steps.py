@@ -30,15 +30,12 @@ def one(t, name, n):
 def claim(t, text, n):
     """the claim on random cases, in Lean; text: the step"""
     old = subprocess.run([f"{C}/prove.sh", "--spec", t], capture_output=True, text=True, check=True).stdout
-    p = read(f"{C}/../../../Nano/Main/Prelude.lean"); assert old.startswith(p); imports = re.findall(r"^import .*\n", old, re.M); old = re.sub(r"^import .*\n", "", old, flags=re.M)
     b = lambda l: "[" + ",".join(map(str, l)) + "]"; R.seed(SEED + t + "claim"); cases = []
     while len(cases) < n:
         a, _, i = fuzz.T[t][0](); i = i[:R.choice([0, 1, 9, 60, 300])]; ps = []
         while i: k = R.choice([0, 0, 1, 1, 2, 5, 30, 300]); ps.append(i[:k]); i = i[k:]
         cases.append(f"([{','.join(b(w.encode('utf8', 'surrogateescape')) for w in a)}], [{','.join(map(b, ps))}])")
-    # the prelude's own names stay outside of `Old`, so that both programs use the same ones
-    q = re.sub(r"^import .*\n", "", p, flags=re.M); assert old.startswith(q); rest = old[len(q):]
-    f = f"{W}/{t}_claim.lean"; open(f, "w").write("".join(imports) + q + "\nnamespace Old\n" + rest + "\nend Old\nnamespace Step\n" + lib(t) + text + read(f"{H}/Claim.lean") + "\nend Step\n" + "\n".join(f"#eval if (fun (q : List (List UInt8) × List (List UInt8)) => Step.good q.1 q.2) {c} then \"good\" else \"BAD\"" for c in cases) + "\n")
+    f = f"{W}/{t}_claim.lean"; open(f, "w").write(old + "\nnamespace Step\n" + text[text.index("-- What every step has"):] + read(f"{H}/Claim.lean") + "\nend Step\n" + "\n".join(f"#eval if (fun (q : List (List UInt8) × List (List UInt8)) => Step.good q.1 q.2) {c} then \"good\" else \"BAD\"" for c in cases) + "\n")
     r = subprocess.run(["lean", "-DwarningAsError=false", "-Dlinter.all=false", "-DmaxRecDepth=100000", f], capture_output=True, text=True, cwd=W); assert "error" not in r.stdout + r.stderr, (r.stdout + r.stderr)[:1500]
     g, x = r.stdout.count('"good"'), r.stdout.count('"BAD"'); assert g + x == n, r.stdout[-500:]; return x
 PLANTS = [("wc", 0, "newlines (len' x) x p (len x) a", "newlines (len' x) x p (len x) 0"), ("wc", 0, "wordCount (len' x) x p (len x) w b", "wordCount (len' x) x p (len x) 0 b"), ("wc", 0, "inWord (len' x) x p (len x) w\n", "inWord (len' x) x p (len x) 0\n"),
@@ -46,7 +43,7 @@ PLANTS = [("wc", 0, "newlines (len' x) x p (len x) a", "newlines (len' x) x p (l
     ("expand", 0, "(if i == e + 5 then 0 else word 8 x (e + 5))", "0"), ("expand", 1, "else { MUST(z > 1); z /= 2; }", "else { MUST(z > 1); o += z; }"), ("tr", 1, "memcpy(state, e - z, z); states = z;", "if (!states) memcpy(state, e - z, z); states = z;"),
     ("wc", 1, "MUST(step(1, piece, 0));", "")]
 if __name__ == "__main__":
-    assert N >= 100; c = read(f"{H}/step_x86.c"); fails = 0
+    assert N >= 500, "with less, planted mistakes are missed"; c = read(f"{H}/step_x86.c"); fails = 0
     for t in TOOLS:
         build(t, lib(t) + step(t), c, t); bad, stops = one(t, t, N); assert t != "expand" or stops or bad
         if bad: print("DIFFERENT", bad); fails += 1

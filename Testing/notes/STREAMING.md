@@ -1,6 +1,6 @@
 # Input and output in pieces
 
-A proposal for the owner, 2026-12-31. A trial with three tools runs, without proofs; nothing in `Spec/` changes. **M** = measured, **E** = my estimate.
+A proposal for the owner, 2026-12-31. A trial with three tools runs, two of them proved; nothing in `Spec/` changes. **M** = measured, **E** = my estimate.
 
 **In short:** a step can be an ordinary nano program: old state and a piece of input in, new state and a piece of output out. This works with today's compiler and today's `Spec/`. The limit of 1 MiB then holds for each step, not for the whole input. New are one theorem above the headline and a loop in the caller. I recommend this, and to leave a state that stays in memory between steps for later.
 
@@ -41,7 +41,8 @@ As built for the trial. Input: the arguments, a byte (1 if the input has ended),
 `Testing/programs/cli/steps/`: `wc`, `tr` and `expand` as steps, 20 to 40 lines each on top of the old tool, and a caller of 64 lines of C. `steps.py` checks them:
 
 * 500 inputs each, cut at random, also into pieces of 0 and 1 bytes: equal to the whole tool and to the real one.
-* The claim, written down in `Claim.lean`, holds for 100 random cases each, run in Lean. **Tested, not proved.**
+* **Proved for `tr` and `wc`** (`Claim`, `steps/prove.sh`): for all arguments and every way to cut an input below 4 GiB into pieces of at most 64 KiB, the outputs together are what the whole tool's specification says. This is about the Lean functions; the C loop is not proved, and a step that stops is not in it. For `expand` the claim is only tested, on random cases run in Lean.
+* What it took: 47 lines for all steps; 236 for `tr`, half of them the old proof with a state added; 204 for `wc`.
 * 43 MB of input, equal to the real ones; the whole tools take 1 MiB.
 * 30 times a step of `expand` stopped (its output can be 4096 times the piece) and went on with half of it.
 * 9 planted mistakes are noticed, for example a state that forgets that we are inside a word.
@@ -88,6 +89,6 @@ So an arena inside a step wins a little speed for small lists and trees, and is 
 
 ## If the owner says yes
 
-First the proof of `Claim` for `wc`, `tr` and `expand`. Then the theorem that chains the calls, then the other tools with a small state. B when a program needs it.
+First the theorem that chains the calls, then the other tools with a small state. B when a program needs it.
 
 **Questions:** A first? And may a tool that fails in the middle leave its earlier output, as the real ones do?
