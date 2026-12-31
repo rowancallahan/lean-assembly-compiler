@@ -95,6 +95,38 @@ def picture (draw : Nat → Drawing) (rs : List Rect) (a b : Nat) : Colour :=
   | some i => let r := rs.getD i ⟨0, 0, 0, 0⟩; draw i r.w r.h (a - r.x) (b - r.y)
   | none => 0
 
+/-- a pane with its frame, 2 pixels of the colour `c` around it, and its title, `g` lines with 2 lines of frame below: `inner` draws in what is left. Too small for that: only frame -/
+def window (g : Nat) (c : Colour) (title : Nat → Nat → Colour) (inner : Drawing) : Drawing := fun w h a b =>
+  if (w < 5 ∨ (b < 2 ∨ h ≤ b + 2)) ∨ (a < 2 ∨ w ≤ a + 2) then c
+  else if b - 2 < g then title (a - 2) (b - 2) else if b - 2 < g + 2 then c else inner (w - 4) (h - 4 - g - 2) (a - 2) (b - 2 - g - 2)
+def bright : Colour := 0x40A0FF
+def dim : Colour := 0x303840
+
+/-! ## The clock -/
+/-- a font: the width and the height of a letter; how much (0 to 255) of pixel (`a`, `b`) of a letter is covered -/
+structure Font where
+  wide : Nat
+  high : Nat
+  ink : Nat → Nat → Nat → Nat
+def digits2 (n : Nat) : List Nat := [48 + n / 10 % 10, 48 + n % 10]
+/-- hours, minutes, seconds of a time, as the firmware gives it: year (2 bytes), month, day, hour, minute, second. Before the first tick all is 0, also the month: then dashes -/
+def showTime (t : List UInt8) : List Nat :=
+  let n := fun i => (t.getD i 0).toNat
+  if n 2 = 0 then [45, 45, 58, 45, 45, 58, 45, 45] else digits2 (n 4) ++ 58 :: digits2 (n 5) ++ 58 :: digits2 (n 6)
+def showDate (t : List UInt8) : List Nat :=
+  let n := fun i => (t.getD i 0).toNat; let y := n 0 + 256 * n 1
+  if n 2 = 0 then List.replicate 10 45 else [48 + y / 1000 % 10, 48 + y / 100 % 10, 48 + y / 10 % 10, 48 + y % 10, 45] ++ digits2 (n 2) ++ 45 :: digits2 (n 3)
+/-- pixel (`a`, `b`) of a line of letters, each pixel of the font `z` pixels wide and high: how much of it is covered -/
+def lineInk (f : Font) (z : Nat) (s : List Nat) (a b : Nat) : Nat := if a / (z * f.wide) < s.length then f.ink (s.getD (a / (z * f.wide)) 0) (a / z % f.wide) (b / z) else 0
+/-- where something `n` wide begins, in the middle of `m` -/
+def middle (n m : Nat) : Nat := (m - n) / 2
+/-- the time, twice as large as the font, in yellow; below it the date, in white -/
+def clock (f : Font) (t : List UInt8) : Drawing := fun w h a b =>
+  let y := middle (3 * f.high) h; let l := middle (16 * f.wide) w; let r := middle (10 * f.wide) w
+  if y ≤ b ∧ b < y + 2 * f.high then (if a < l then 0 else UInt64.ofNat (lineInk f 2 (showTime t) (a - l) (b - y)) * 0x010100)
+  else if y ≤ b ∧ b < y + 3 * f.high then (if a < r then 0 else UInt64.ofNat (lineInk f 1 (showDate t) (a - r) (b - y - 2 * f.high)) * 0x010101)
+  else 0
+
 /-! ## The bytes of a state -/
 def node (k w s : Nat) : List UInt8 := [k.toUInt8, w.toUInt8, s.toUInt8, (s / 256).toUInt8]
 def Tree.bytes : Tree → List UInt8
