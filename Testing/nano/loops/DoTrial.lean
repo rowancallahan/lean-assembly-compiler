@@ -232,7 +232,8 @@ partial def C (f R : String) (env : List V) (E : End) (inLoop : Bool) : List St 
         pure s!"let {tup (g :: (if rt then [q] else []) ++ w)} : {gt} := {t}; {if inLoop then s!"if {g} == 1 then {br} else if {g} == 2 then {co} else " else ""}{o}"
   | .for_ x it b :: r => do
     if env.any fun v => v.n == x && v.mu then throw s!"`{x}` is `mut` and gets hidden"
-    let st := dedup (chg [x] b); let rt := rets b
+    let ch := chg [x] b; let st := dedup ((env.map (·.n)).reverse.filter ch.contains ++ ch)   -- in the order of their `let mut`, as Lean's `forIn` has them
+    let rt := rets b
     let k := (← get).1; set (k + 1, (← get).2); let l := s!"loop{k}__{f}"; let i := if x == "_" then s!"i{k}__" else x
     let (xt, xv, a, n) ← (match it with
       | .range a e => pure (("Nat" : String), (none : Option String), J a, s!"(({J e}) - ({J a}))")
