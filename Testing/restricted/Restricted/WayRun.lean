@@ -10,7 +10,7 @@ set_option maxHeartbeats 0
 namespace Restricted
 open Proven (xval xset storeBytes le8)
 
-structure A where
+@[ext] structure A where
   m : BitVec 64
   pc : BitVec 64
   x : Fin 32 → BitVec 64

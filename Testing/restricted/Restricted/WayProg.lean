@@ -13,7 +13,7 @@ open Proven (xval xset storeBytes le8)
 abbrev Bytes := Std.ExtHashMap Nat (BitVec 8)
 
 /-- `mem` after `sd` of `v` at `a`. -/
-abbrev put8 (m : Bytes) (a : Nat) (v : BitVec 64) : Bytes := storeBytes m a (le8 v)
+@[irreducible] def put8 (m : Bytes) (a : Nat) (v : BitVec 64) : Bytes := storeBytes m a (le8 v)
 
 theorem get_put8 (m : Bytes) (a k : Nat) (v : BitVec 64) :
     (put8 m a v)[k]? = if a ≤ k ∧ k < a + 8 then some (v.extractLsb' (8 * (k - a)) 8) else m[k]? := by
@@ -119,6 +119,9 @@ theorem run_sd (imm : BitVec 12) (r2 r1 : BitVec 5) (x : BitVec 64)
   have ex := exec_sd h.mach imm r2 r1 x (by rw [h.x]; exact hx) (p.data g h _)
   rw [h.x, h.mem] at ex
   rw [hi]
+  have m : storeBytes a.mem x.toNat (le8 (a.x r2.toFin)) = put8 a.mem x.toNat (a.x r2.toFin) := by
+    unfold put8; rfl
+  rw [m] at ex
   exact ⟨_, ex, A.pc_body (h.store _), hnpc, rfl⟩
 
 theorem run_ld (imm : BitVec 12) (r1 rd : BitVec 5) (x v : BitVec 64)
