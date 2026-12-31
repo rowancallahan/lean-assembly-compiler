@@ -57,3 +57,11 @@ A stage of its own in front of the parser that knows the type of every name and 
 * Not yet: `Option UInt8`.
 * Tests against Lean: `fields.py` (rules), `FIELDS=1 machine.py` (machine code). No wrong result.
 * **The proof found a mistake that no test had shown:** a byte variable as an argument of a constructor was written without its type.
+
+### State of the byte fields (2026-12-31, resting)
+* Done: rules, compiler code, proofs of the front stages, everything generated anew, fixed point (869,028 bytes), and the ARM compiler reproduces itself. The scans of the building stage are one pass (LISTS.md).
+* Not run on this version: `selfhost_gate`, `stages`, `lists`, `readbuilt`, `why`, `own`, `terms`, `regress`, and the x86-64, ARM and RISC-V packages.
+* `FIELDS=1 machine.py` ran (1,200 random programs, 0 wrong) before the repair in `t220` (a byte variable as an argument of a constructor): run it again.
+* `fields.py` and `FIELDS=1 machine.py` are in no gate step: put them into `lists/run.sh`. No planted mistake for the fields yet. `speed.txt` has no entry for this version.
+* A value of a byte field costs one call of `@8`, also where it is no plain number. A mark of the parser would cost nothing: not tried.
+* After that: `Option UInt8`; the same for `UInt32`, with the small forms.
