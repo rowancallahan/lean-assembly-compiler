@@ -105,6 +105,11 @@ def target(t):
     # the code obeys the whole register and nothing else: the block has 100 bytes, the register says something else
     for n, told in ((100, 99), (100, 0), (1, 0), (50, 49), (100, 1 << 32), (100, 1 << 63), (100, (1 << 64) - 1), (0, 0), (0, 1 << 32)):
         want('out: %d bytes, told %d' % (n, told), call(t, 'out', le3(n), out=100, told=told - (told >> 63 << 64)), *((-3, 0, 0) if told < n else (0 if n else 1, n)))
+    # A CALLER THAT LIES IS OUTSIDE OF EVERY THEOREM: the block has 100 bytes, the register says 200. An output of 150 bytes is written past the end of the block; here the inaccessible page
+    # behind it ends the program, without such a page the bytes there would be overwritten. The check compares with the register, not with the real block.
+    r = subprocess.run(T[t][1] + [os.path.join(W, 'stop_' + t), os.path.join(W, 'out.' + t), str(BIG), '100', os.devnull, '200'], input=le3(150), capture_output=True)
+    assert r.returncode in (-11, 139) and not r.stdout, (t, 'a wrong length must write past the block', r.returncode, r.stdout)
+    log.append('%-4s out: 150 bytes, block of 100, told 200: writes past the block (the caller broke the contract)' % t)
     # little work memory and no room for the output: lack of memory comes first, and the least work memory does not depend on the block
     hi = least('out', le3(5), (0, 5))
     want('out: 5 bytes, block of 4, work %d' % hi, call(t, 'out', le3(5), hi, 4), -3, 0, 0)
