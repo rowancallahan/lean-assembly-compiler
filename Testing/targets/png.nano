@@ -1,0 +1,63 @@
+-- rewritten by hand for nano from github.com/rowancallahan/lean-svg LeanSvg/Png.lean (Apache-2.0); see Testing/notes/TARGETS.md
+def crcBit : Nat → UInt64 → UInt64
+  | 0, c => c
+  | n + 1, c => crcBit n (if c &&& 1 == 1 then (0xEDB88320 : UInt64) ^^^ (c >>> 1) else c >>> 1)
+def crcTab : Nat → UInt64 → Buf → Buf
+  | 0, _, t => t
+  | n + 1, i, t => crcTab n (i + 1) (bpush t (crcBit 8 i))
+def crcBytes : Nat → Bytes → Buf → UInt64 → UInt64 → UInt64
+  | 0, _, _, _, c => c
+  | n + 1, o, t, i, c =>
+    if i < len o then crcBytes n o t (i + 1) (bget t ((c ^^^ rd o i) &&& 0xFF) ^^^ (c >>> 8)) else c
+def adlerChunk : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 × UInt64
+  | 0, _, _, _, a, b => (a, b)
+  | n + 1, rgba, i, k, a, b =>
+    if k == 0 then (a, b) else
+    let a2 := a + rd rgba i
+    adlerChunk n rgba (i + 1) (k - 1) a2 (b + a2)
+def adler32Rows : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, _, _, _, _, a, b => (b <<< 16) ||| a
+  | n + 1, rgba, y, h, rb, a, b =>
+    if y == h then (b <<< 16) ||| a else
+    let (p, q) := adlerChunk (len' rgba) rgba (8 + y * rb) rb a ((b + a) % 65521)
+    adler32Rows n rgba (y + 1) h rb (p % 65521) (q % 65521)
+def be32 (o : Bytes) (n : UInt64) : Bytes := put (put (put (put o (n >>> 24)) (n >>> 16)) (n >>> 8)) n
+def min2 (a b : UInt64) : UInt64 := if a < b then a else b
+def blockHeader (o : Bytes) (pos raw : UInt64) : Bytes :=
+  let l := min2 65535 (raw - pos)
+  let k := 65535 - l
+  put (put (put (put (put o (if pos + l == raw then 1 else 0)) l) (l >>> 8)) k) (k >>> 8)
+def rawByte (o : Bytes) (pos raw b : UInt64) : Bytes :=
+  if pos % 65535 == 0 then put (blockHeader o pos raw) b else put o b
+def storedRow : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Bytes → Bytes
+  | 0, _, _, _, _, _, o => o
+  | n + 1, rgba, i, k, pos, raw, o =>
+    if k == 0 then o else storedRow n rgba (i + 1) (k - 1) (pos + 1) raw (rawByte o pos raw (rd rgba i))
+def storedRows : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Bytes → Bytes
+  | 0, _, _, _, _, _, o => o
+  | n + 1, rgba, y, h, rb, raw, o =>
+    if y == h then o else
+    let p := y * (rb + 1)
+    storedRows n rgba (y + 1) h rb raw (storedRow (len' rgba) rgba (8 + y * rb) rb (p + 1) raw (rawByte o p raw 0))
+def zlibLen (rb h : UInt64) : UInt64 :=
+  let raw := h * (rb + 1)
+  let nblocks := if raw == 0 then 1 else (raw + 65534) / 65535
+  2 + nblocks * 5 + raw + 4
+def crcOut (o : Bytes) (t : Buf) (i : UInt64) : UInt64 := crcBytes 2097152 o t i 0xFFFFFFFF ^^^ 0xFFFFFFFF
+def ihdr (o : Bytes) (w h : UInt64) : Bytes := put (put (put (put (put (be32 (be32 (puts o "IHDR") w) h) 8) 6) 0) 0) 0
+def word (x : List UInt8) (i : UInt64) : UInt64 := (rd x i <<< 24) ||| (rd x (i + 1) <<< 16) ||| (rd x (i + 2) <<< 8) ||| rd x (i + 3)
+def m (x : List UInt8) : List UInt8 :=
+  let w := word x 0
+  let h := word x 4
+  let t := crcTab 256 0 bnew
+  let o := be32 (puts (put [] 0x89) "PNG") 0x0D0A1A0A
+  let o := ihdr (be32 o 13) w h
+  let c := crcOut o t 12
+  let o := be32 (be32 o c) (zlibLen (w * 4) h)
+  let s := len o
+  let o := put (put (puts o "IDAT") 0x78) 0x01
+  let o := storedRows 1048576 x 0 h (w * 4) (h * (w * 4 + 1)) o
+  let o := be32 o (adler32Rows 1048576 x 0 h (w * 4) 1 0)
+  let c := crcOut o t s
+  let o := be32 (be32 o c) 0
+  be32 (puts o "IEND") 0xAE426082
