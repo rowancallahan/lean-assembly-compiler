@@ -99,6 +99,10 @@ def fields(n=12000):
     P = {}; VAL.update(E=["(.p 0 1)", "(.p 1 0)", "(.p 7 2)", "(.p 2 7)", ".o", "(.r 0 1 2)", "(.r 2 1 0)", "(.r 1 7 7)"], T=["⟨0, 1⟩", "⟨1, 0⟩", "⟨7, 2⟩", "⟨1, 1⟩"])
     for j in range(n):
         r = random.Random(f"f{j}"); ty, R = table(r, r.random() < .4, r.choice("ET")); P.setdefault(prog(ty, R, r.random() < .5, "inductive E where\n  | p (x y : UInt64) | o | r (x y z : UInt64)\nstructure T where\n  p : UInt64\n  q : UInt64\n"), j)
+    Q = [".l x", ".q x _", ".q _ x", ".w x", ".q x 1", ".q (.n x) _", ".l (.n x)"]   # `A | B` with the same name, of the same type or not; the arm uses it or not
+    for p, q in itertools.product(Q, Q):
+        for e in ("5", "x", "x + 1", "(match x with | .z => 1 | .n y => y + 2)", "(match x with | .red => 1 | .green => 2)", "(let y := x; 7)"):
+            for eq in (0, 1): P.setdefault(prog(["B"], [(p + " | " + q, e), ("_", "30")], eq), "or")
     return P
 BASE = [prog(["A", "C"], [(".n x, .red", "x"), (".n 0, _", "5"), (".z, c | .n _, c", "(match c with | .red => 6 | .green => 7)")], 1), prog(["B"], [(".q (.n x) 7", "x"), (".q a k", "(match a with | .n x => x + k | .z => k)"), ("B.l (.n x) | .q (.n x) _", "x * 2") if 0 else (".l (.n x)", "x * 2"), ("_", "9")], 0),
  prog(["S", "UInt64"], [("⟨0, _⟩, k", "k"), ("⟨u, .n x⟩, 1", "u + x"), ("_, _", "3")], 0), prog(["Option A", "Bool"], [("some (.n x), true", "x"), ("none, b", "if b then 1 else 2"), ("some _, _", "4")], 1),

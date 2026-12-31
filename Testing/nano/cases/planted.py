@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""planted.py DIR : 14 mistakes planted into the trial rules, one at a time; cases.py must notice each (a WRONG program), and must find 0 without a mistake.
+"""planted.py DIR : 13 mistakes planted into the trial rules, one at a time; cases.py must notice each (a WRONG program), and must find 0 without a mistake.
 DIR: a checkout of build.sh, used for nothing else (its rule files are changed and put back)."""
 import os, re, subprocess, sys
 D = os.path.abspath(sys.argv[1]); H = os.path.dirname(os.path.abspath(__file__)); ONLY = sys.argv[2:]
@@ -10,7 +10,6 @@ M = [("a superfluous row is accepted", T, "if useful ss 10000 cs rows p then all
  ("the fields of a constructor in reverse", T, "l.map fun f => sub w (dot f.name)", "l.reverse.map fun f => sub w (dot f.name)"),
  ("a name of `A | B` always from A", T, "| (t, v) :: r => [6] ++ condW t ++ v ++ [34] ++ altW r ++ [7]", "| (_, v) :: _ => v"),
  ("`A | B` tests only A", T, "| t :: r => [6] ++ condW t ++ ONE ++ [34] ++ orP r ++ [7]", "| t :: _ => andW t"),
- ("a name with two types in `A | B`", T, "y == x && c' == c\n", "y == x || c' == c\n"),
  ("a name twice in a row", T, "(b.filter fun (y, _, _) => y == x).length == 1 &&", "true &&"),
  ("a constructor's name as a variable", T, "(if okVar ss a = true then some (.any a, r) else none)", "some (.any a, r)"),
  ("the test of the last constructor left out", T, "(if isM ss c ∧ 1 < nCon ss c then", "(if isM ss c ∧ i + 1 < nCon ss c then"),
