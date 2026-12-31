@@ -30,3 +30,12 @@ Changed code: `Par1` (`v103`, new `v400`), `NumC` (`u35`, `u121`, `k8`), `Own` (
 
 ## Order
 1. `.toNat`, `.toUInt64`, `.size`; 2. compiled code against Lean on random programs; 3. the proofs, stage by stage: parser, number rule, ownership, code generator, `Correct`, bridge; 4. the statements with `UsesNat` and `NoBig`, shown side by side to the owner before the gate; 5. `Int`.
+
+## State (2026-12-31, 05:20 UTC; paused, nothing here is gated)
+On keep_round1_nat4, built on LISTS's base with UInt8 (40504e849, itself not gated when merged).
+- Builds: the compiler and all of `Nano/Parser`. Fixed point: 869,556 bytes (13,768 more than the base). 1,000 random programs: rules, machine code and Lean agree, stops included; 0 wrong accepts, 0 wrong values.
+- Does not build: `Nano/Expr`: `ShapeP` (4 places: 268, 318, 342, 650), `Correct` (`nat_ok`, 388 to 404: `binNV` has to be evaluated for each operator). `Nano/SelfHost/Bridge/EraseProg.lean:20` (`+` and `*` have a stop now: two cases more). `Nano/SelfHost/Cert` is the certificate of the old compiler text and has to be made again.
+- Edited, not built since the merge: `Nano/Main` (`NatStop` built before it, `CleanStop`, `NeverFull`, `TopOn`, `ByHand`), `EvSem`, `Entry`.
+- Not begun: `bridge` (a case for `.nat` wherever `.bin` has one, a rule `binN` for the meaning, one new stored theorem `br_subn` for `-`), the statements in `Main`, `Nano/Tests/ByHand`.
+
+**Next step:** repair the three places above, then make the certificate again (`Cert`, `SrcLink`, `B2.bin`, `generated.sha256`) and build `Nano/Main`; then `bridge`; then the statements in `Main`, whose old and new lines go to the owner side by side before a gate. Open with the owner: `Joint.nano_theorem` and the other general theorems need the same visible condition as wording C (`UsesNat src = true → NoBig src input`), or a wider `NoCap`. `UInt64.toNat` as a constant (one line in `ExprSpec.prim`, LISTS needs it too) comes after this.
