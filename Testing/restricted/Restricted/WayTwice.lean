@@ -39,7 +39,7 @@ theorem call_start {z : St} {a' : A} (r : Rep z a') (off : ∀ i < 64, a'.cfg[i]
     unfold callX upd; rw [if_neg (by simp [h])]
   exact next_trip r off mpp (by rw [reg 0 (by decide), x_start]; rfl) w.base w.code w.area
     (by rw [reg 10 (by decide)]; exact w.a0) (by rw [reg 11 (by decide)]; exact w.a1)
-    (by rw [reg 12 (by decide)]; exact w.a2) w.lo4 w.hi4 w.lt w.hi32 w.codeOut w.word w.pc04
+    (by rw [reg 12 (by decide)]; exact w.a2) w.lo4 w.hi4 w.lt w.hi32 w.codeOut w.word w.pc02
     w.words w.v0 w.away.1 w.away.2.1
 
 theorem call_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {z : St} {a' : A}
@@ -61,5 +61,33 @@ theorem two_trips [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     call_trip start_rep start_witness.off (by decide)
   obtain ⟨z2, _, t2, _⟩ := call_trip r1 off1 mpp1
   exact ⟨z1, z2, t1, t2⟩
+
+/- Planted mistakes for the whole trip, each shown false. -/
+
+/-- The first trip of the witness, with what its end holds. -/
+theorem first_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
+    ∃ z a', Trip (called startState callX 0x80000000 startMem) z ∧ Rep z a' ∧
+      (∀ i < 64, a'.cfg[i]! = 0#8) ∧ _get_Mstatus_MPP a'.m ≠ 2#2 :=
+  call_trip start_rep start_witness.off (by decide)
+
+/-- WRONG: the box is still open after the trip (entry 1 as `down` set it). -/
+theorem planted_left_open [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
+    ¬ (∀ z, Trip (called startState callX 0x80000000 startMem) z →
+      ∃ c, z.regs.get? .pmpcfg_n = some c ∧ c[1]! = 15#8) := by
+  intro wrong
+  obtain ⟨z, a', trip, r, off, _⟩ := first_trip
+  obtain ⟨c, hc, open_⟩ := wrong z trip
+  cases r.1.cfg.symm.trans hc
+  exact absurd ((off 1 (by decide)).symm.trans open_) (by decide)
+
+/-- WRONG: the caller gets interrupts back on. -/
+theorem planted_interrupts_on [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
+    ¬ (∀ z, Trip (called startState callX 0x80000000 startMem) z →
+      ∃ m, z.regs.get? .mstatus = some m ∧ _get_Mstatus_MIE m = 1#1) := by
+  intro wrong
+  obtain ⟨z, a', trip, r, _⟩ := first_trip
+  obtain ⟨m, hm, on⟩ := wrong z trip
+  cases r.1.mach.mstatus.symm.trans hm
+  exact absurd (r.1.mach.mie0.symm.trans on) (by decide)
 
 end Restricted

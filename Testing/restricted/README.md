@@ -48,30 +48,40 @@ until the first step that leaves User mode, that step included.
   User mode. `mret_to_user` (Mret.lean): an `mret` from Machine with MPP = User ends in User with
   MPRV = 0. It is about the instruction's execution, not a whole step.
 
-## The way into the box and back (`box.S`, `down_ok`, `up_run`, `box_trip`)
+## The way into the box and back (`box.S`)
 `down(a0 = P, a1 = lo, a2 = hi, a3 = slice)` saves the caller's ra sp gp tp s0-s11 in P, opens
 `[lo, hi)` in the PMP, loads the program's x1..x31 from P and `mret`s to the address in P+0.
-`up` is the trap vector: it stores x1..x31, mepc, mcause, mtval in P and returns to the caller.
-The words in Lean are compared with the assembler's by `sh boxbytes.sh`.
+`up` is the trap vector: it stores x1..x31, mepc, mcause, mtval in P, closes the PMP and returns to
+the caller. The 136 words in Lean are compared with the assembler's by `sh boxbytes.sh`.
 
 * `down_ok` (WayTrip.lean): from `MStart`, 78 instructions end in `BoxStart lo hi`, with the
-  program's registers. `down_witness`: a concrete state meets `MStart`.
-* `up_run` (WayUp.lean): the 57 instructions of the way up.
+  program's registers.
+* `up_run` (WayUp.lean): the 58 instructions of the way up.
 * `box_trip` (WayJoin.lean): down, any User run, the step that leaves User mode, up. The caller
   gets back pc, ra, sp, gp, tp, s0-s11, Machine mode, interrupts still off; `P` holds the program's
-  x1..x31, mepc, mcause, mtval; no byte outside the box changes except in `P`.
-  `mscratch` holds the program's x31. What the state after the trap is, is proved (`step_off`,
-  WayLand.lean), not assumed.
+  x1..x31, mepc, mcause, mtval; no byte outside the box changes except in `P`. `mscratch` holds the
+  program's x31. With slice 0 the leaving step is proved to exist (the timer, `timer_step`).
+* `next_trip` (WayAgain.lean): after a trip the caller sets its registers, memory and pc, and
+  `MStart` holds again.
+* `two_trips` (WayTwice.lean): two trips in a row on a concrete state.
 
-`MStart` (WayTrip.lean) is what the start must be: Machine mode, MIE=0, MPRV=0, all PMP entries
-zero (as after reset), mseccfg=0, menvcfg=0, no `tohost`, TLB empty, one memory-attribute region
-over the low 4 GiB; code, P and the box at or above `0x80000000`, not overlapping; P 8-aligned,
-lo and hi 4-aligned, lo < hi < 4 GiB; the program's next address 4-aligned; no device in the box.
-`box_trip` also wants the caller's return address 4-aligned.
+What `MStart` asks, once at power-up (start code, not written, owes it; a trip keeps it):
+all 64 PMP entries zero, `misa`, `menvcfg = 0`, `mseccfg = 0`, `SXL = 2`, no `tohost`,
+`mcountinhibit = 0`, `minstretcfg = 0`, one memory-attribute region over the low 4 GiB, no landing
+pad expected.
 
-Also assumed: `QuietHooks` now also says the four hooks lose no register. And `SilentCancel`, the model's hook `cancel_reservation` (called by `mret`) changes
-nothing. Nothing here proves that the timer ever fires: proved is only that `mtimecmp` is `mtime`
-plus the slice. A second trip needs `pmpcfg0` cleared again, which `up` does not do.
+What it asks each time: Machine mode, `MIE = 0`, `MPRV = 0`, `MPP` not the reserved value; code, P
+and the box at or above `0x80000000` (box below 4 GiB), none overlapping; P 8-aligned, lo and hi
+4-aligned, lo < hi; the program's next address even; no device in the box. `box_trip` also wants
+the caller's return address 4-aligned.
+
+Why all 64 entries, and why `up` closes the PMP: in the model a PARTIAL match faults in Machine
+mode too, locked or not, so a left-over entry could split one of our own accesses.
+
+Also assumed: `QuietHooks` says the four hooks lose no register; and `SilentCancel`: giving up a
+reservation (`cancel_reservation`, called by `mret`) changes nothing that the program or we can see.
+Nothing here proves that the timer ever fires for a slice above 0: proved is that `mtimecmp` is
+`mtime` plus the slice.
 
 ## Devices (`user_step_devices`, Restricted/Box.lean)
 If `[lo, hi)` also holds no device (`DevicesOutside`: not touching CLINT `0x2000000` +0xC0000, the
@@ -138,9 +148,9 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Par.lean, ReadStatement.lean, Reading.lean | reading |
 | Devices.lean | by hand: the way from a store to a device |
 | Box.lean | the whole, for one stay; devices |
-| box.S, BYHAND.md | the way into the box and back, 135 instructions |
+| box.S, BYHAND.md | the way into the box and back, 136 instructions |
 | Way*.lean, BoxCode, BoxDec | its proof |
-| WayPlanted.lean | wrong claims about `down`, shown false; none yet for the way up |
+| WayPlanted.lean, end of WayTwice.lean | wrong claims about `down` and the trip, shown false |
 | Many.lean | many steps |
 | Instr.lean, Witness.lean | runs from concrete states |
 | Planted.lean | planted mistakes |

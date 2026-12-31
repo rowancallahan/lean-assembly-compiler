@@ -14,7 +14,7 @@ class SilentCancel : Prop where
   cancel : ∀ u s, cancel_reservation u s = .ok () s
 
 theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
-    (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 4 = 0)
+    (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 2 = 0)
     (menv : u.regs.get? .menvcfg = some 0#64) (sv : BitVec 64)
     (senv : u.regs.get? .senvcfg = some sv) (lpe : _get_SEnvcfg_LPE sv = 0#1) :
     ∃ t, execute (.Make_instruction_M (.MRET ())) u = .ok (.Retire_Success ()) t ∧

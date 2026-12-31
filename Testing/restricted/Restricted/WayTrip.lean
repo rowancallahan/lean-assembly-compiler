@@ -19,7 +19,7 @@ theorem Steps.append {n m : Nat} {s t u : St} (h : Steps n s t) (g : Steps m t u
 /-- The last instruction of the way down, `mret`. -/
 theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w)
     (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok (.Make_instruction_M (.MRET ())) u)
-    (mpp : _get_Mstatus_MPP a.m = 0#2) (al : a.mepc.toNat % 4 = 0)
+    (mpp : _get_Mstatus_MPP a.m = 0#2) (al : a.mepc.toNat % 2 = 0)
     (lpe : _get_SEnvcfg_LPE a.senvcfg = 0#1) :
     ∃ t, StepTo s t ∧ t.mem = a.mem ∧ t.regs.get? .cur_privilege = some .User ∧
       t.regs.get? .PC = some a.mepc ∧
@@ -67,7 +67,13 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
     exact other q a1 a2 a3 a4 a7
 
 /-- Where the trip starts: Machine mode at the first word of box.S, `a0 = P`, `a1 = lo`,
-`a2 = hi`, `a3 = slice`. `v` is the program: its registers, and `pc0` where it goes on. -/
+`a2 = hi`, `a3 = slice`. `v` is the program: its registers, and `pc0` where it goes on.
+
+Two kinds of condition. ONCE AT POWER-UP, owed by start code, and kept by a trip (`next_trip`):
+all 64 PMP entries zero (`off`); in `rep`: `misa`, `menvcfg = 0`, `mseccfg = 0`, `SXL = 2`, no
+`tohost`, `mcountinhibit = 0`, `minstretcfg = 0`, one memory region. EACH TIME, owed by the
+caller: Machine mode with `MIE = 0`, `MPRV = 0` (in `rep`), `mpp`, and everything about `P`, the
+code, the window, the alignment and the program. -/
 structure MStart (s : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64)
     (v : Fin 32 → BitVec 64) : Prop where
   rep : Rep s a
@@ -88,7 +94,7 @@ structure MStart (s : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64)
   off : ∀ i < 64, a.cfg[i]! = 0#8
   mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
   word : Word a.mem P.toNat pc0
-  pc04 : pc0.toNat % 4 = 0
+  pc02 : pc0.toNat % 2 = 0
   words : ∀ i : Fin 32, 1 ≤ i.val → i.val < 32 →
     Word a.mem (P + BitVec.ofNat 64 (8 * i.val)).toNat (v i)
   v0 : v 0 = 0#64
@@ -292,7 +298,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
     fun i h1 h2 => saveOurs_word area i.val h2 (m.words i h1 h2)
   obtain ⟨s7, run7, r7⟩ := down_pc r6 m.base (by rw [n6]; exact code2) (by rw [n6])
     (by rw [n6]; exact gate) out P pc0 area (by rw [n6]; exact x6_10)
-    (by rw [n6]; exact word2) m.pc04
+    (by rw [n6]; exact word2) m.pc02
   obtain ⟨b7, e7, r7⟩ := name r7
   obtain ⟨x7, hx7⟩ : ∃ x : Fin 32 → BitVec 64, x = upd x6 (5#5).toFin pc0 := ⟨_, rfl⟩
   have n7 : b7 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), m := ms, mem := saveOurs a.mem P a.x, x := x7, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0, mie := mi, mip := ip } := by rw [e7, n6, hx7]
@@ -305,7 +311,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
   have f := fetch_at (a := b8) (k := 77) m.base (b := lo >>> 2) (e := hi >>> 2)
     (by rw [n8]; exact code2) (by decide) (by rw [n8]) (by rw [n8]; exact gate) out (by rfl)
   obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv, same⟩, npc4, mi4, elp4, keep⟩ := run_mret_user r8 f
-    (fun u h => dec_30200073 u _ h) (by rw [n8]; exact zeroed.mpp) (by rw [n8]; exact m.pc04)
+    (fun u h => dec_30200073 u _ h) (by rw [n8]; exact zeroed.mpp) (by rw [n8]; exact m.pc02)
     (by rw [n8]; exact sse.2)
   have mem : t.mem = saveOurs a.mem P a.x := by rw [mem, n8]
   have npc : t.regs.get? .PC = some pc0 := by rw [npc, n8]

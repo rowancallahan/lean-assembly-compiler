@@ -31,6 +31,9 @@ What whoever starts the program (the caller of `down` in box.S) owes, and no the
 * `fence.i` after writing the program;
 * nothing left from another program in `[lo, hi)`: the box shows the program every byte of it;
 * the timer is set if the program is to come back from a loop.
+
+`SilentCancel`, used by the way into the box (`mret` gives up a reservation): giving up a
+reservation changes nothing that the program or we can see. It is asked of `cancel_reservation` only.
 -/
 import Restricted.Reading
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1

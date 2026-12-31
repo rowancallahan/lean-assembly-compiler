@@ -193,7 +193,7 @@ theorem start_witness : MStart startState startA 0x80000000 0x80001000#64 0x8000
     rw [getElem!_pos _ i hi]; simp
   mpp := by decide
   word := start_pc0
-  pc04 := by decide
+  pc02 := by decide
   words := fun i h1 h2 => by
     have e : (0x80001000#64 + BitVec.ofNat 64 (8 * i.val)).toNat = 0x80001000 + 8 * i.val := by
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]

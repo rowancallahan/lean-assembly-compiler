@@ -351,7 +351,7 @@ theorem spot0 {b e P : BitVec 64} (h : Spot b e (P + BitVec.ofNat 64 (8 * 0))) :
   have z : P + BitVec.ofNat 64 (8 * 0) = P := BitVec.add_zero P
   rwa [z] at h
 """)
-out.append(head('down_pc', 44, ' (P pc0 : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)\n    (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 4 = 0)',
+out.append(head('down_pc', 44, ' (P pc0 : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)\n    (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 2 = 0)',
     "∃ s', Steps 2 s s' ∧ Rep s' " + B.rec(46)) + B.done())
 
 # 46..76: the program's registers

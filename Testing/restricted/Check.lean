@@ -63,3 +63,5 @@ open Restricted
 #print axioms flush_all
 #print axioms timer_step
 #print axioms two_trips
+#print axioms planted_left_open
+#print axioms planted_interrupts_on

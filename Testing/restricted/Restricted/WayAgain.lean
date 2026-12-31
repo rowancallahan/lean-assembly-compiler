@@ -66,7 +66,7 @@ theorem next_trip {z : St} {a' : A} (r : Rep z a') (off : ∀ i < 64, a'.cfg[i]!
     (lo4 : lo.toNat % 4 = 0) (hi4 : hi.toNat % 4 = 0) (lt : lo.toNat < hi.toNat)
     (hi32 : hi.toNat < 0x100000000)
     (codeOut : B + 4 * boxCode.length ≤ lo.toNat ∨ hi.toNat ≤ B)
-    (word : Word m P.toNat pc0) (pc04 : pc0.toNat % 4 = 0)
+    (word : Word m P.toNat pc0) (pc02 : pc0.toNat % 2 = 0)
     (words : ∀ i : Fin 32, 1 ≤ i.val → i.val < 32 →
       Word m (P + BitVec.ofNat 64 (8 * i.val)).toNat (v i))
     (v0 : v 0 = 0#64) (clint : Clear lo.toNat hi.toNat 0x2000000 0xC0000)
@@ -79,7 +79,7 @@ theorem next_trip {z : St} {a' : A} (r : Rep z a') (off : ∀ i < 64, a'.cfg[i]!
     exact body_pc h _
   have rep : Rep (called z x B m) { a' with pc := BitVec.ofNat 64 B, x := x, mem := m } :=
     ⟨body, by unfold called; simp [Std.ExtDHashMap.get?_insert]⟩
-  refine ⟨rep, base, code, rfl, area, a0, a1, a2, lo4, hi4, lt, hi32, codeOut, off, ?_, word, pc04,
+  refine ⟨rep, base, code, rfl, area, a0, a1, a2, lo4, hi4, lt, hi32, codeOut, off, ?_, word, pc02,
     words, v0, clint, sig, fun b h => ?_⟩
   · rw [mpp_cli]; exact mpp
   · rw [body.mach.htif] at h; cases h

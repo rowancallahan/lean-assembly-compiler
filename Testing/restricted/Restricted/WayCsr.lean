@@ -103,7 +103,7 @@ theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
       subst this
       simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange, Sail.BitVec.updateSubrange']
 
-theorem exec_csrw_mepc {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : (xval u.regs r.toFin).toNat % 4 = 0)
+theorem exec_csrw_mepc {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : (xval u.regs r.toFin).toNat % 2 = 0)
     (old : ∃ v, u.regs.get? .mepc = some v) :
     execute (csrw 0x341#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mepc (xval u.regs r.toFin) } := by

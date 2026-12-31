@@ -37,7 +37,7 @@ differ between editions and none was looked up. Tick a box when you have checked
 - [ ] 29 `lui t0,0x1`: t0 = 0x1000, to make 0x0F00. (U 2.4 integer)
 - [ ] 30 `addi t0,t0,-256`: t0 = 0x0F00: the configuration byte of entry 1. (U 2.4 integer)
 - [ ] 31 `csrw pmpcfg0,t0`: PMP entry 1 on: between the two bounds, read write execute. (P 3.7 PMP)
-- [ ] 32 `sfence.vma`: hardware needs it after PMP writes; the model does not. (P 3.7; sfence.vma)
+- [ ] 32 `sfence.vma`: empties the TLB and orders the PMP writes. (P 3.7; sfence.vma)
 - [ ] 33 `csrw 0x10a,zero`: senvcfg = 0: no User shadow stack. (P, senvcfg (supervisor chapter))
 - [ ] 34 `csrw satp,zero`: no address translation. (P, satp (supervisor chapter))
 - [ ] 35 `csrw mstatus,zero`: mret will go to User; MPRV off; float and vector units off. (P 3.1.6 mstatus)
@@ -142,7 +142,8 @@ differ between editions and none was looked up. Tick a box when you have checked
 - [ ] 131 `ld s10,368(t6)`: give the caller its s10 back. (U 2.6 loads)
 - [ ] 132 `ld s11,376(t6)`: give the caller its s11 back. (U 2.6 loads)
 - [ ] 133 `ld a0,384(t6)`: return value: why the program stopped. (U 2.6 loads)
-- [ ] 134 `ret`: back to the caller. (U 2.5 jumps)
+- [ ] 134 `csrw pmpcfg0,zero`: close the box again: PMP entries 0-7 off. (P 3.7 PMP)
+- [ ] 135 `ret`: back to the caller. (U 2.5 jumps)
 
 ## Not instructions, but to be checked
 

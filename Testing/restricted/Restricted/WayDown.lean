@@ -719,7 +719,7 @@ theorem down_pc {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (bas
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 44))
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) (P pc0 : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)
-    (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 4 = 0) :
+    (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 2 = 0) :
     ∃ s', Steps 2 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 46), x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 44) } := by
