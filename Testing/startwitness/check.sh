@@ -21,7 +21,7 @@ for m in "${@:-rv x86 arm}"; do
   for n in $m; do
     case $n in
       rv) run . "" "Spec.Loader Spec.RiscvMachine" Riscv ;;
-      x86) run Main "-f lakefile-x86.toml --packages=lake-packages-x86.json" "Spec.Loader Spec.X86.Kraken" X86 ;;
+      x86) run Main "-f lakefile-x86.toml --packages=lake-packages-x86.json" "Spec.Loader Spec.X86.Kraken X86K.M1Top" X86 EndX86 ;;
       arm) run Arm/apc "" "Spec.Loader Spec.ARM.DeepMind" Arm ;;
       *) echo "unknown machine $n"; exit 2 ;;
     esac
