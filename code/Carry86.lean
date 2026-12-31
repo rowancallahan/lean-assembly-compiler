@@ -567,7 +567,7 @@ def coding (cmd : Cmd) (nano : List UInt8) (a : Nat) : Option UInt8 :=
 def Tight (s : X86KState) (n : Nat) : Prop := (∀ (x : BitVec 64), (s.core.data.dmem[x]?).isSome → sees x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP)) ∧ (∀ (a : UInt64), (s.code a).isSome → 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80002000 + n) ∧ (∀ a < 2 ^ 64, (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome → s.code (UInt64.ofNat a) = none)
 /-- **for each typed line of less than 1 MiB there is a state of Kraken as `typed86` wants it**, if nano's compiler takes the text and what it gives fits in front of the rights -/
 theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : n < 2 ^ 32) (small : (spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (fits : comp.code.length ≤ 0x100000) :
-    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.start.toNat) ∧ Fresh E n words (cpuOf s) ∧ Tight s comp.code.length := by
+    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.start.toNat) ∧ Fresh E n words (cpuOf s) ∧ (s.code E.stop = none) ∧ Tight s comp.code.length := by
   let E : Env := ⟨coded, UInt64.ofNat Rounds.GATE, UInt64.ofNat Rounds.NANO, UInt64.ofNat Rounds.STOP, first, n, D, spoken words⟩
   obtain ⟨c, G⟩ := fresh_some E words rfl rfl rfl rfl (by show n < _; omega) small ends
   generalize hm : c.mem = m at *
@@ -584,7 +584,7 @@ theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : 
     · exact List.getElem?_eq_none (by omega)
     repeat (split; · omega)
     rfl
-  refine ⟨E, s, ⟨rfl, rfl⟩, ⟨fun x hx i hi => ?_, fun a o => ?_, fun a o1 o2 => ?_, fun a o1 o2 o3 => ?_⟩, ⟨made, rfl, by show _ ≤ (UInt64.ofNat Rounds.NANO).toNat ∧ (UInt64.ofNat Rounds.NANO).toNat % 4 = 0; decide, by show (UInt64.ofNat Rounds.NANO).toNat + _ ≤ _; rw [un _ (by decide)]; simp only [Rounds.NANO]; omega, fun i h => ?_, fun i h => ?_⟩, (by decide +kernel : UInt64.ofBitVec (Int64.ofNat 0x80000000).toBitVec = 0x80000000), fun i hi => ?_, ?_, fun x hx => ?_, fun a ha => ?_, fun a ha h => ?_⟩
+  refine ⟨E, s, ⟨rfl, rfl⟩, ⟨fun x hx i hi => ?_, fun a o => ?_, fun a o1 o2 => ?_, fun a o1 o2 o3 => ?_⟩, ⟨made, rfl, by show _ ≤ (UInt64.ofNat Rounds.NANO).toNat ∧ (UInt64.ofNat Rounds.NANO).toNat % 4 = 0; decide, by show (UInt64.ofNat Rounds.NANO).toNat + _ ≤ _; rw [un _ (by decide)]; simp only [Rounds.NANO]; omega, fun i h => ?_, fun i h => ?_⟩, (by decide +kernel : UInt64.ofBitVec (Int64.ofNat 0x80000000).toBitVec = 0x80000000), fun i hi => ?_, ?_, ?_, fun x hx => ?_, fun a ha => ?_, fun a ha h => ?_⟩
   · obtain ⟨g1, g2, g3⟩ := image x hx
     have e : (UInt64.ofNat x.1 + i.toUInt64).toNat = x.1 + i := by rw [add_off]; exact un _ (by omega)
     show coding _ _ _ = _; unfold coding; rw [e, if_neg (by omega), if_pos (by omega)]
@@ -605,6 +605,8 @@ theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : 
     refine ⟨a1, a2, a3, sa, ?_, ?_, (Base.slice_congr fun i i1 i2 => mm i (by unfold sees; omega)).trans a6, a7, a8, num8 _ _ (fun i i1 i2 => by unfold sees; omega) a9, num8 _ _ (fun i i1 i2 => by unfold sees; omega) b1, b2, b3, num8 _ _ (fun i i1 i2 => by unfold sees can; omega) b4⟩
     · rw [← cpuOf_reg _ 7 (by decide)]; exact (rr 7 (by decide)).trans (if_pos rfl)
     · rw [← cpuOf_reg _ 6 (by decide)]; exact (rr 6 (by decide)).trans ((if_neg (by decide)).trans ((rgs some_state.core.data.regs 6 6 (by decide) (by decide) _).trans (if_pos rfl)))
+  · have e : (UInt64.ofNat Rounds.STOP).toNat = 0x80000018 := by decide +kernel
+    show coding cmd comp.code (UInt64.ofNat Rounds.STOP).toNat = none; rw [e]; unfold coding; rw [if_neg (by decide), if_neg (by decide), if_pos (by decide)]; rfl
   · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 hx; have e : d[x]? = some b := e; rw [hd] at e; exact Classical.byContradiction fun z => by rw [if_neg z] at e; cases e
   · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 ha; have e : coding cmd comp.code a.toNat = some b := e; exact Classical.byContradiction fun z => by rw [low _ z] at e; cases e
   · rw [ds a ha] at h; split at h

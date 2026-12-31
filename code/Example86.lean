@@ -181,8 +181,8 @@ That there are rounds from here on, with records that keep to `Obeys` and `Nine'
 theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (fits : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
     {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
-      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ Line (Nine' fetch E.stop) 0 b b [] ∧ Sys.Cut (Nine' fetch E.stop) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) ∧ (Sys.m b.next).length ≤ 2097152 := by
-  obtain ⟨E, K, H, t⟩ := Carry.handed_some (cmd := cmd) some_state (D 0) p range small ends made short
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ Line (Nine' fetch E.stop) 0 b b [] ∧ Sys.Cut (Nine' fetch E.stop) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) ∧ (Sys.m b.next).length ≤ 2097152 ∧ K.code E.stop = none := by
+  obtain ⟨E, K, H, z, t⟩ := Carry.handed_some (cmd := cmd) some_state (D 0) p range small ends made short
   obtain ⟨fetch, h1, h2⟩ := fetch_some K.code
   have a : At (plain K) (mem p (plain K)) False := at_plain t short
   have r := right (p := p) (K := plain K) 0 (by decide)
@@ -199,7 +199,7 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
     ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), (fun (e : at_ _ = E.stop) => off (e.trans st)), hz, ⟨0, rfl⟩, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
   have hd : Carry.Handed E comp (D 0) p cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.begins, H.given, H.first, H.disk⟩
   have ns := next_short (K := plain K) (D := D) first (by omega) full
-  exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], Sys.m _, _, List.nil_append _, .nil _⟩, .now _ _, ns⟩
+  exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], Sys.m _, _, List.nil_append _, .nil _⟩, .now _ _, ns, z⟩
 /-! ## The base around it -/
 /-- the numbers of the base at V, and of the disks at DEV, which is V + 0x20000 -/
 def own [F : Sand.Firm] (z k : Nat) : Nat :=
@@ -285,7 +285,7 @@ theorem means_some (fetch : Box.X64.Fetch) (n : Nat) : ∃ (F : Sand.Firm), Box.
 theorem whole_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (small' : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
     {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
-      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ (∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600) ∧ (∀ [P : Sand.Progs] [F : Sand.Firm], F.disks ≤ 600 → ∃ (c : Asm.Cpu), Fits b b.disk c) := by
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ (K.code E.stop = none) ∧ (∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600) ∧ (∀ [P : Sand.Progs] [F : Sand.Firm], F.disks ≤ 600 → ∃ (c : Asm.Cpu), Fits b b.disk c) := by
   obtain ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7⟩ := machine_some some_state D full p small' first range small ends made short
-  exact ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, (means_some fetch 0).imp fun _ h => ⟨h.1, by omega⟩, fun few => fits_some few b (h7.2.2.2)⟩
+  exact ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7.2.2.2.2, (means_some fetch 0).imp fun _ h => ⟨h.1, by omega⟩, fun few => fits_some few b (h7.2.2.2.1)⟩
 end Example

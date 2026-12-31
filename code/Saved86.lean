@@ -245,9 +245,9 @@ theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sand
 /-! ## The assumptions can be met -/
 /-- for each disk, partition and typed line of less than 1 MiB there is such a state, if nano's compiler takes the text and what it gives is not longer than 1 MiB -/
 theorem handed_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : p.count < 2 ^ 32) (small : (spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (short : comp.code.length ≤ 0x100000) :
-    ∃ (E : Env) (s : X86KState), Handed E comp d p cmd words s ∧ Tight s comp.code.length := by
-  obtain ⟨E, s, ⟨a, b⟩, r, l, pc, h, g, t⟩ := state_some some_state p.first (view d p) range small ends made short
-  exact ⟨E, s, ⟨r, l, pc, h, g, a, b⟩, t⟩
+    ∃ (E : Env) (s : X86KState), Handed E comp d p cmd words s ∧ (s.code E.stop = none) ∧ Tight s comp.code.length := by
+  obtain ⟨E, s, ⟨a, b⟩, r, l, pc, h, g, z, t⟩ := state_some some_state p.first (view d p) range small ends made short
+  exact ⟨E, s, ⟨r, l, pc, h, g, a, b⟩, z, t⟩
 /-- and each request that the code makes can be answered: with 0, and with anything else -/
 theorem served_some {E : Env} {w : Sandbox.World} {p : Sandbox.Space} {s : X86KState} {a : Ask} (room : Room s) (rights : w.procs = [⟨[p], [p]⟩]) (full : ∀ b, (w.disk b).length = 512) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)
     (disk : E.disk = view w.disk p) (asks : Asks E (cpuOf s) a) (x : UInt64) : ∃ q s', request s = some q ∧ Served w s q s' ∧ (cpuOf s').reg 0 = x := by

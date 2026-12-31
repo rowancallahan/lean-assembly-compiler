@@ -118,6 +118,8 @@ That is `files/process/rounds.lean`: 299 instructions in the base's own language
 
 *A third one, until the commit after 92b4ebbb8:* `Cuts`, on which `machine_files`, `typed_machine` and `enter_machine` stand, was true for an empty reason wherever the next record writes nothing. `Flows` may end where it begins, and `Cuts` did not ask that the record is really done; so for every number of records it followed from the first look at the disk alone. Found by the author of the base in the definitions there. Now `Later` stands in it: the memory is another one, and one record less is to come. `cuts_moves`: the place where a record begins is not the place where it may end.
 
+*Four more, found when the statement was tried on bad machines.* `Cuts` did not say (1) that the disk changes by the orders of the record and nothing else, (2) that the firmware is told to write only this block, (3) that what register 8 says is true *whenever* the process ends (it was only one of the ways to go on), (4) that "done" comes behind a flush. And `whole_some` left out one assumption of `machine_files`, that the code has nothing at `stop`. All of it is in the statement now, and proved: `Did`, `only`, `Must`, the part `flushed` of `Finished`; each order to write is one into the partition (`Harmless`).
+
 ### The chain from the key to the disk, a line per theorem
 
 What happens when `r:3 w:3 save a.txt words` is typed. Each line is proved, and says what the next one needs. "Joined": it is used inside `enter_machine`; the others stand for themselves.
@@ -146,6 +148,15 @@ It stops at the end of `rounds.lean`: that the process then only writes its mess
 **When a command has come to its end** (`joined_ends`, `code/Ended86.lean`). "Old or new" would also be true of a program that never writes. *Proved:* when the process itself comes to the end of `rounds.lean`, register 8 says what has happened (`Finished`). If it is 0, the words mean an operation, it was allowed, and the tree on the partition is the one after it. If it is 1 to 6, the operation was refused, and the partition is as before. If the words mean nothing, the number says why. With 9, the disk has refused an order: then only "old or new" holds. If the process ends in its very first run: `ends_at_once`. The same holds on the machine code of the base: `machine_files` and `enter_machine` now say it of the record in which the process comes to its end (`Settled`), whatever run leads from the machine before that record to the one behind it. For this `proofs/Lone.lean` shows that a round of `sys` has at most one record 9, and behind it only the four that call `sys` again. *Not proved:* that a command comes to its end; and that `run.S` writes the sentence that belongs to the number, which is tested.
 
 **The conclusions can be false** (`code/Fails86.lean`): a small FAT32 disk, `save a.txt x` is typed, and the first sector of the partition is lost: this is neither the old tree nor the new one (`third`). For this disk the conclusion of `joined` is false on a machine that meets all its other assumptions (`joined_fails`); that of `machine_files` is false as soon as the disk has been told this order, or is told it by the next record (`cuts_fail`, `cuts_fail_next`); and `enter_machine` allows no place where the disk has changed before the program runs, or where this order comes next (`enter_fails`: but for a process that comes to its end in its very first run, and that such a run cannot be is not shown). A program that says 0 and has written nothing, and one that says it was refused and has changed something, are against `Finished` (`ends_fails`, `refused_fails`).
+
+**Bad ones break the promise** (`code/Fails86.lean`). A statement that also a bad machine or library fulfils says nothing. So the machine is a parameter now: `Claim Step`; `base_keeps`: the base keeps it. It is false
+- for each machine that changes a block outside of the partition in record `k`, the first or any later one (`foreign_fails`; `foreign_breaks`, for a start that meets all assumptions);
+- for each one whose orders until record `k` are not harmless (`order_fails`);
+- for each one in which the process ends with 0 and the last order was no flush (`early_fails`).
+
+These speak of any run `s 0`, `s 1`, .. in which this happens; they do not say that a certain machine code makes such a run. The library is a parameter of `Right` (spec/Files.lean), and three libraries made from `change` with one fault each break it: a foreign block first (`outsideFirst_fails`), a foreign block at the end (`outsideLast_fails`), no last flush (`unflushed_fails`).
+
+*Not yet done this way:* `typed86` and `saved`, about the program behind its page tables. And of the time between Enter and the first step of the program, `enter_machine` says that the disk is unchanged then; that no write was asked for in between, it does not say.
 
 ### What stays assumed
 
