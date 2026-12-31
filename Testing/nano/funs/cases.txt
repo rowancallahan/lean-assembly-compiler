@@ -112,6 +112,13 @@ def k (x : UInt64) : UInt64 := x + 1
 def W.k (x : UInt64) : UInt64 := x * 7
 def W.g (w : W) (f : UInt64 → UInt64) : UInt64 := f (k w.a)
 def m (x : List UInt8) : List UInt8 := put (put [] (W.g ⟨rd x 0⟩ k)) (W.g ⟨rd x 1⟩ W.k)
+=== ok defs that nobody calls; one takes functions
+structure W where
+  a : UInt64
+  b : UInt64
+def f (g : UInt64 → UInt64) (h : W → W) (x : W) : UInt64 := g (h x).a
+def k (x : UInt64) : UInt64 := x * 3
+def m (x : List UInt8) : List UInt8 := put [] 3
 === no endless copies
 def f : Nat → (UInt64 → UInt64) → UInt64 → UInt64
   | 0, g, x => g x

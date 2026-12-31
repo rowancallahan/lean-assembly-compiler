@@ -105,7 +105,9 @@ class Names:
     def binders(s, a, e, ns):
         """every name that is bound somewhere in this declaration, with its type if that is written; two types: None"""
         T = s.T; L = {}
-        def add(j, t=None): L[T[j].w] = t if L.get(T[j].w, t) == t and (T[j].w not in L or t) else None
+        def add(j, t=None):
+            if "." in T[j].w: s.no(j, f"`{T[j].w}`: a name that is bound has no dots")
+            L[T[j].w] = t if L.get(T[j].w, t) == t and (T[j].w not in L or t) else None
         for j in range(a, e):
             w = T[j].w
             if w == "(":

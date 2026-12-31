@@ -8,7 +8,7 @@ import re, sys
 class No(Exception): """the program is refused, with the reason"""
 def no(s): raise No(s)
 # ---- reading. A tree is a tuple: ('v', name) ('n', number) ('call', head, args) ('fun', names, body) ('let', name, type, value, body) ('if', c, a, b) ('op', sign, a, b) ('get', e, field) ('mk', items) ('ty', e, type) ('dot', name, args)
-TOK = re.compile(r"\s+|/-.*?-/|--[^\n]*|(0x[0-9a-fA-F]+|\d+|[A-Za-z_α-ωΑ-Ω][\w']*(?:\.[A-Za-z_]\w*)*|\.[A-Za-z_]\w*|:=|=>|->|→|\^\^\^|&&&|\|\|\||<<<|>>>|==|!=|<=|>=|≤|≥|≠|&&|\|\||[-+*/%<>(){}⟨⟩,:;|·!=\[\]])", re.S)
+TOK = re.compile(r"\s+|/-.*?-/|--[^\n]*|(0x[0-9a-fA-F]+|\d+|[A-Za-z_α-ωΑ-Ω][\w']*(?:\.[A-Za-z_]\w*)*|\.[A-Za-z_]\w*|:=|=>|->|→|×|@&|\^\^\^|&&&|\|\|\||<<<|>>>|==|!=|<=|>=|≤|≥|≠|&&|\|\||[-+*/%<>(){}⟨⟩,:;|·!=\[\]])", re.S)
 def tokens(s):
     out = []; i = 0; line = 0
     while i < len(s):
@@ -31,8 +31,16 @@ class Read:
     def eat(s, x=None): w = s.p(); assert x is None or w == x, (x, s.t[s.i:s.i + 6]); s.i += 1; return w
     def name(s): w = s.eat(); assert re.match(r"[^\W\d]", w) and w not in KEY, w; return w
     def type(s):
-        if s.p() == "(": s.eat(); a = s.type(); s.eat(")")
+        while s.p() == "@&": s.eat()
+        if s.p() == "(":
+            i = 1
+            while re.match(r"[^\W\d]", s.p(i)): i += 1
+            if i > 1 and s.p(i) == ":":  # a named arrow: (n m : Nat) → ..
+                s.i += i + 1; a = s.type(); s.eat(")"); assert s.p() in ("→", "->"); s.eat(); b = s.type(); a = [a] * (i - 1); return ("→", a + b[1], b[2]) if isinstance(b, tuple) else ("→", a, b)
+            s.eat(); a = s.type(); s.eat(")")
         else: a = s.name(); a = "List UInt8" if a == "List" and s.eat("UInt8") else s.full(a)
+        if s.p() == "×":  # only a × b × c of plain types
+            s.eat(); b = s.type(); r = b[1] if isinstance(b, tuple) else []; f = b[1][0] if r else b; assert not isinstance(a, tuple) and not isinstance(f, tuple); t = f"{a} × {f}"; TUP[t] = (a, f); return ("→", [t] + r[1:], b[2]) if r else t
         if s.p() in ("→", "->"): s.eat(); b = s.type(); return ("→", [a] + b[1], b[2]) if isinstance(b, tuple) else ("→", [a], b)
         return a
     def binders(s):
@@ -49,7 +57,14 @@ class Read:
             while s.p() != "=>": ns.append(s.name())
             s.eat(); return ("fun", ns, s.expr())
         if w == "let":
-            s.eat(); n = s.name(); ty = None
+            s.eat()
+            if s.p() == "(":
+                s.eat(); n = [s.eat()]
+                while s.p() == ",": s.eat(); n.append(s.eat())
+                s.eat(")"); s.eat(":="); a = s.expr()
+                if s.p() == ";": s.eat()
+                return ("lett", tuple(n), a, s.expr())
+            n = s.name(); ty = None
             if s.p() == ":": s.eat(); ty = s.type()
             s.eat(":="); a = s.expr()
             if s.p() == ";": s.eat()
@@ -68,6 +83,10 @@ class Read:
         if w == "(":
             k = s.fresh; s.fresh = 0; e = s.expr()
             if s.p() == ":": s.eat(); e = ("ty", e, s.type())
+            if s.p() == ",":
+                l = [e]
+                while s.p() == ",": s.eat(); l.append(s.expr())
+                e = ("tup", l)
             s.eat(")")
             if s.fresh: e = ("fun", [f"dot'{j}" for j in range(1, s.fresh + 1)], e)
             s.fresh = k
@@ -147,7 +166,8 @@ class Read:
 BASE = {"UInt64", "UInt8", "Nat", "Bool", "Buf"}; TO = {("UInt64", "toUInt8"): "UInt8", ("UInt8", "toUInt64"): "UInt64", ("Nat", "toUInt64"): "UInt64", ("Nat", "toUInt8"): "UInt8"}
 METHOD = {"Add": "add", "Sub": "sub", "Mul": "mul", "XorOp": "xor", "AndOp": "and", "OrOp": "or", "BEq": "beq", "Zero": "zero"}
 CLASS = {"+": "Add", "-": "Sub", "*": "Mul", "^^^": "XorOp", "&&&": "AndOp", "|||": "OrOp", "==": "BEq", "!=": "BEq"}
-PRE = {"rd": (["List UInt8", "UInt64"], "UInt64"), "len": (["List UInt8"], "UInt64"), "len'": (["List UInt8"], "Nat"), "put": (["List UInt8", "UInt64"], "List UInt8"), "bget": (["Buf", "UInt64"], "UInt64"), "bset": (["Buf", "UInt64", "UInt64"], "Buf"), "bpush": (["Buf", "UInt64"], "Buf"), "bsize": (["Buf"], "UInt64"), "bnew": ([], "Buf"), "[]": ([], "List UInt8")}
+TUP = {}  # the two halves of a tuple type
+PRE = {"min": (["UInt64", "UInt64"], "UInt64"), "max": (["UInt64", "UInt64"], "UInt64"), "rd": (["List UInt8", "UInt64"], "UInt64"), "len": (["List UInt8"], "UInt64"), "len'": (["List UInt8"], "Nat"), "put": (["List UInt8", "UInt64"], "List UInt8"), "bget": (["Buf", "UInt64"], "UInt64"), "bset": (["Buf", "UInt64", "UInt64"], "Buf"), "bpush": (["Buf", "UInt64"], "Buf"), "bsize": (["Buf"], "UInt64"), "bnew": ([], "Buf"), "[]": ([], "List UInt8")}
 LIB = """def Buf.mapGo (f : UInt64 → UInt64) : Buf → Buf → Buf
   | [], o => o
   | c :: t, o => Buf.mapGo f t (bpush o (f c))
@@ -169,6 +189,7 @@ class Stage:
             q = ".".join(s.ns[:k] + [n])
             if q in s.D: return q
         return n
+    def str(s, n): return next((q for q in (".".join(s.ns[:k] + [n]) for k in range(len(s.ns), -1, -1)) if q in s.P["structs"]), None)
     def new(s, base): s.k += 1; return f"{base.replace(chr(39), '')}'{s.k}"  # a name with ' that no other name of the program has: checked in `run`
     def typed(s, e, t, want): assert want is None or t == want, (e, t, want); return e, t
     # -- expressions: env: name -> (new name, type) or ('F', head, caught, type); returns (tree, type); pre: the lets that must stand in front (caught values, computed once)
@@ -180,6 +201,18 @@ class Stage:
         if k == "ty": return s.ex(e[1], env, e[2])
         if k == "if": c = s.cond(e[1], env); a, t = s.ex(e[2], env, want); b, t = s.ex(e[3], env, t); return ("if", c, a, b), t
         if k == "let": return s.let(e, env, want)
+        if k == "tup":
+            q = [s.ex(x, env) for x in e[1]]; t = q[-1][1]
+            for _, u in reversed(q[:-1]): t, h = f"{u} × {t}", (u, t); TUP[t] = h
+            return s.typed(("tup", [x for x, _ in q]), t, want)
+        if k == "lett":
+            x, t = s.ex(e[2], env); N = []; env2 = dict(env)
+            for i, n in enumerate(e[1]):
+                if i < len(e[1]) - 1: u, t = TUP.get(t) or no("a pattern with too many names")
+                else: u = t
+                q = "_" if n == "_" else s.new(n); N.append(q)
+                if n != "_": env2[n] = (q, u)
+            r, t = s.ex(e[3], env2, want); return ("lett", tuple(N), x, r), t
         if k == "mk":
             f = s.P["structs"].get(want) or no(f"⟨ ⟩ without a known type"); assert len(f) == len(e[1]); return ("mk", [s.ex(x, env, t)[0] for x, (_, t) in zip(e[1], f)], want), want
         if k == "op":
@@ -286,6 +319,8 @@ class Stage:
             if k == "v": n = e[1].split(".")[0]; out.append(n) if n not in b and n not in out else None
             elif k == "fun": go(e[2], b | set(e[1]))
             elif k == "let": go(e[3], b); go(e[4], b | {e[1]})
+            elif k == "lett": go(e[2], b); go(e[3], b | set(e[1]))
+            elif k == "tup": [go(x, b) for x in e[1]]
             elif k == "op": go(e[2], b); go(e[3], b)
             elif k in ("call", "dot"): go(e[1], b); [go(x, b) for x in e[2]]
             elif k == "mk": [go(x, b) for x in e[1]]
@@ -299,6 +334,7 @@ class Stage:
             if len(args) < len(ty[1]): no(f"{n} gets too few arguments: the result would be a function")
             assert len(args) == len(ty[1]); return s.typed(("call", ("v", head), [c for c, _ in caught] + [s.ex(x, env, t)[0] for x, t in zip(args, ty[1])]), ty[2], want)
         if n in PRE: T, r = PRE[n]; assert len(T) == len(args), n; return s.typed(("call", h, [s.ex(x, env, t)[0] for x, t in zip(args, T)]), r, want)
+        if n not in s.D and n.endswith(".mk") and len(args) == len(s.P["structs"].get(s.str(n[:-3]), ())): return s.typed(*s.ex(("mk", args), env, s.str(n[:-3])), want)
         if n not in s.D: no(f"{n} is not known")
         T = s.pars(n); r = s.D[n]["ret"]
         if isf(r): no(f"{n} returns a function")
@@ -351,12 +387,27 @@ class Stage:
         else: new = {"params": sum(P, []), "ret": d["ret"], "body": s.ex(d["body"], e0, d["ret"])[0]}
         s.busy.pop(); s.at, s.ns = old; s.emit(name, new, (n, sig, k))
     def emit(s, name, d, of): s.out[name] = d; s.order.append(name); s.lem.append((name, of)) if of else None
+    def nil(s, t):
+        if t in s.P["structs"]: return ("mk", [s.nil(u) for _, u in s.P["structs"][t]], t)
+        return ("v", "true") if t == "Bool" else ("v", "bnew") if t == "Buf" else ("v", "[]") if t.startswith("List") else ("tup", [s.nil(u) for u in TUP[t]]) if t in TUP else ("n", 0)
     def run(s, text=None):
-        assert "m" in s.D; s.need("m"); return s
+        assert "m" in s.D; s.need("m"); copied = lambda n: any(k[0] == n for k in s.nm)
+        for n, d in s.P["defs"].items():  # also what nobody calls: nano must see it, since Lean checks it
+            if n != "m" and "fields" not in d and not any(isf(t) for t in s.pars(n)): s.need(n)
+        for n in s.P["defs"]:  # one that takes functions and is never called: a copy with stand-ins, only so that it is checked
+            if any(isf(t) for t in s.pars(n)) and not copied(n):
+                fs = []
+                for t in s.pars(n):
+                    if isf(t): q = s.new("any"); s.emit(q, {"params": [(s.new("c"), u) for u in t[1]], "ret": t[2], "body": s.nil(t[2])}, None); fs.append(("F", q, [], t))
+                s.copy(n, fs)
+        s.order.remove("m"); s.order.append("m")
+        return s
 def front(e):
     """the lets inside of e, and e without them; those in a branch of an `if` stay there. All names are different, so nothing is caught"""
     k = e[0]
     if k == "let": L, a = front(e[3]); M, b = front(e[4]); return L + [(e[1], e[2], a)] + M, b
+    if k == "lett": L, a = front(e[2]); M, b = front(e[3]); return L + [(e[1], None, a)] + M, b
+    if k == "tup": Q = [front(x) for x in e[1]]; return sum([q for q, _ in Q], []), ("tup", [x for _, x in Q])
     if k == "if": L, c = front(e[1]); return L, ("if", c, flat(e[2]), flat(e[3]))
     if k in ("op", "call", "mk", "get", "not"):
         if k == "get" and e[1][0] == "mk":
@@ -368,12 +419,14 @@ def front(e):
     return [], e
 def flat(e):
     L, b = front(e)
-    for q, t, a in reversed(L): b = ("let", q, t, a, b)
+    for q, t, a in reversed(L): b = ("let", q, t, a, b) if isinstance(q, str) else ("lett", q, a, b)
     return b
 FIELDS = {}; LEAN = [False]  # for Lean the type stands behind each { }
 def show(e, nano=True, low=False):
     k = e[0]; g = lambda x: show(x, nano, True); w = lambda t: f"({t})" if low else t; N = lambda n: name(n) if nano else n
     if k == "v": return N(e[1])
+    if k == "tup": return "(" + ", ".join(show(x, nano) for x in e[1]) + ")"
+    if k == "lett": return w(f"let ({', '.join('_' if n == '_' else N(n) for n in e[1])}) := {show(e[2], nano)}; {show(e[3], nano)}")
     if k == "n": return str(e[1])
     if k == "op": return w(f"{g(e[2])} {e[1]} {g(e[3])}")
     if k == "not": return w(f"!{g(e[1])}")
@@ -397,7 +450,7 @@ def text(s, structs=True):
             for k, (Q, b) in enumerate(d["rows"]): out.append(f"  | {('[]' if d['head'] else '0') if k == 0 else name(d['head']) + ' :: ' + name(Q[0][0]) if d['head'] else name(Q[0][0]) + ' + 1'}{''.join(', ' + name(x) for x, _ in Q[1:])} => {show(flat(b))}\n")
         else: out.append(f"def {name(n)}{''.join(f' ({name(x)} : {tn(t)})' for x, t in d['params'])} : {tn(d['ret'])} := {show(flat(d['body']))}\n")
     r = "".join(out); assert len(set(map(name, s.order))) == len(s.order); return r
-HEAD = {**{c: f"@H{h}.h{h} _ _ _ (@{i} _ {{}})" for c, h, i in (("Add", "Add", "instHAdd"), ("Sub", "Sub", "instHSub"), ("Mul", "Mul", "instHMul"), ("XorOp", "Xor", "instHXorOfXorOp"), ("AndOp", "And", "instHAndOfAndOp"), ("OrOp", "Or", "instHOrOfOrOp"))}, "BEq": "@BEq.beq _ {}", "DecidableEq": "@BEq.beq _ (@instBEqOfDecidableEq _ {})"}
+HEAD = {**{c: f"@H{h}.h{h} _ _ _ (@{i} _ {{}})" for c, h, i in (("Add", "Add", "instHAdd"), ("Sub", "Sub", "instHSub"), ("Mul", "Mul", "instHMul"), ("XorOp", "Xor", "instHXorOfXorOp"), ("AndOp", "And", "instHAndOfAndOp"), ("OrOp", "Or", "instHOrOfOrOp"))}, "BEq": "@BEq.beq _ {}", "Zero": "@Zero.zero _ {}", "DecidableEq": "@BEq.beq _ (@instBEqOfDecidableEq _ {})"}
 def lemmas(s):
     """for Lean, behind the user's program and `namespace Out` with ours: each new def is what the user wrote, at the functions that were given"""
     out = ["attribute [irreducible] " + " ".join(f"_root_.{n}" for n, d in s.D.items() if "loop" in d) + "\n"]; done = []

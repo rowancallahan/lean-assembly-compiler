@@ -55,5 +55,15 @@ Gap 11, prototype `numbers_.py`. It becomes
 
 **Tested, not proved:** `numberstest.py`, random equations and `numbers.txt`: 630 programs in three runs, 301 accepted, **0 wrong**, 226 refused by both, 103 refused only here. 7 planted mistakes found; the rule about a `match` inside is not planted (without it nano refuses the result).
 
+## 6. All stages in one chain
+`chain.py CHECK W [N] [SEED]`: names → forms → numbers → functions and operators → nano's rules with LISTS' `SmlSpec`, on programs that mix all forms with `let (a, b, c)`, named arrows, `min`, `max` and comparisons in a `let`; a third of the programs has one word broken. CHECK is `numrule/check.lean`, built with `Testing/nano/arrays/small.patch`. Rules only, no machine code.
+
+**What only the chain showed** (each stage was right alone):
+* **A def that nobody calls.** The function stage wrote only what `m` needs, so a mistake in an unused def was gone, and we accepted what Lean refuses (9 of 700). Now every def is written, and one that takes functions and is never called gets a copy with stand-ins, only so that nano checks it.
+* `instance :` right behind a structure was read as a field with the name `instance`.
+* A parameter `Word.sum` (a name with a dot) became a good name in the names stage.
+
+**The order.** The function stage must stand behind names and comments: in front of them it drops what they have to refuse (wrong accepts in the runs). Behind the numbers it takes twice as many programs as in front. The others may be exchanged; numbers first took one or two programs more, never a wrong one.
+
 ## Not in any of these stages
-Not run: ARM, `UInt8` as a type, the compiler with lists. The four prototypes are separate scripts; only `names.py` and `forms.py` were run one after the other on a real file.
+Not run: ARM, `UInt8` as a type. On a real file (lean-aes' `Basic.lean`) only `names.py` and `forms.py` were run one after the other.

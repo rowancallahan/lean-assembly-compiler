@@ -59,7 +59,6 @@ class Forms:
     # -- 1. a name for a type
     def abbrev(s, k):
         T = s.T; n = T[k + 1].w; j = k + 2
-        if T[k].col: s.no(k, "`abbrev` starts in column 0")
         if not re.fullmatch(r"[A-Za-z_]\w*", n): s.no(k, "this is no plain name for a type")
         if T[j].w == ":":
             if T[j + 1].w != "Type": s.no(k, f"`{n}` is no name for a type: write `def`")
@@ -102,7 +101,7 @@ class Forms:
                 j += 1
             y = T[j]; at = T[d] if d is not None else y  # the comment is the beginning of the field
             if kind == "structure":
-                if not (re.fullmatch(W, y.w) and T[j + 1].w == ":" and y.w != "deriving"):
+                if not (re.fullmatch(W, y.w) and T[j + 1].w == ":" and y.w not in DECL and y.w != "deriving"):  # `instance :` is no field
                     if d is not None: s.no(d, "a /-- comment stands in front of one field `name : type`")
                     break
                 if d is not None:
