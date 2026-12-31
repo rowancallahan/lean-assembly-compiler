@@ -5,6 +5,19 @@ open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 namespace Restricted
 
 set_option maxHeartbeats 0 in
+keeps_callees LeanRV64D.Functions.fetch_bytes
+
+/- The fetch passes its width on; both callers give 2 or 4. -/
+set_option maxHeartbeats 0 in
+theorem keeps.LeanRV64D.Functions.fetch_bytes [Scope] [HooksOk] {s0 : St} (h0 : Start s0)
+    (start granule : BitVec 64) (w : Nat) (small : Scope.par = true → Small w) :
+    K s0 (_root_.LeanRV64D.Functions.fetch_bytes start granule w) := by
+  unfold _root_.LeanRV64D.Functions.fetch_bytes
+  repeat' first
+    | refine K_throw_bind _ ?_ _
+    | keeps_step
+
+set_option maxHeartbeats 0 in
 keeps_closure LeanRV64D.Functions.run_hart_active
 
 keeps_closure LeanRV64D.Functions.should_inc_minstret

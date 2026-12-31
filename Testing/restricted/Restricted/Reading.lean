@@ -1,6 +1,6 @@
 /- THE STATEMENT of ReadStatement.lean, proved. -/
 import Restricted.Par
-import Restricted.Theorem
+import Restricted.Run
 import Restricted.ReadStatement
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
@@ -14,6 +14,9 @@ variable [Scope]
 theorem p0_wake (u : Unit) : P0 (shouldWakeForInterrupt u) := by
   unfold shouldWakeForInterrupt
   p0
+  all_goals first
+    | exact p0_ext_S
+    | exact P0_pure _
 
 theorem p0_waiting (n : Nat) (wr : WaitReason) (bits : BitVec 32) (ex : Bool) :
     P0 (run_hart_waiting n wr bits ex) := by
@@ -24,6 +27,7 @@ theorem p0_waiting (n : Nat) (wr : WaitReason) (bits : BitVec 32) (ex : Bool) :
     | exact p0_ext_S
     | exact P0_pure _
 
+set_option maxHeartbeats 0 in
 theorem p0_handler (sv : Step) : P0 (handler sv) := by
   unfold handler
   p0
@@ -32,6 +36,7 @@ theorem p0_handler (sv : Step) : P0 (handler sv) := by
     | exact p0_handle_exception _ _
     | exact p0_exception _ _ _
     | exact p0_next _
+    | exact p0_ext_S
     | exact P0_pure _
 
 theorem p0_tail (sv : Step) : P0 (tail sv) := by
@@ -120,5 +125,42 @@ theorem same_step [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi] (s
     | HART_ACTIVE a =>
       exact .ofK (keeps.LeanRV64D.Functions.run_hart_active start2 _) rfl
   exact whole t ag
+
+/-- While the machine stays in User mode: the other state makes the same number of User steps and
+still agrees. The step that then traps is covered by `same_step` at the states reached. -/
+theorem same_run [QuietHooks] [QuietMemory] {lo hi n : Nat} [LocalHooks lo hi] {s s' : St}
+    (run : UserRun n s s') : ∀ t, NoMPRV s → Confined lo hi s →
+    (∀ v, s.regs.get? .senvcfg = some v → _get_SEnvcfg_SSE v = 0#1) → Agree lo hi s t →
+    ∃ t', UserRun n t t' ∧ Agree lo hi s' t' := by
+  induction run with
+  | nil u => exact fun t _ _ _ ag => ⟨t, .nil (show User t by unfold User; rw [← ag.regs]; exact u), ag⟩
+  | @cons k s s1 s' u one _ ih =>
+    intro t noMPRV region noSSE ag
+    have keep := step_keeps u one noMPRV region
+    obtain ⟨n, w, b, e⟩ := one
+    have regs := (user_step_rights n w b _ _ u e).1
+    have h := same_step lo hi _ t u noMPRV region noSSE ag n w
+    rw [e] at h
+    cases et : try_step n w t with
+    | error er t1 => rw [et] at h; exact h.elim
+    | ok b1 t1 =>
+      rw [et] at h
+      obtain ⟨rfl, ag1⟩ := h
+      obtain ⟨t', run', ag'⟩ := ih t1 keep.1 keep.2
+        (fun v hv => noSSE v ((regs _ (by simp [rightsRegs])).symm.trans hv)) ag1
+      have ut : User t := by unfold User; rw [← ag.regs]; exact u
+      exact ⟨t', .cons ut ⟨n, w, b, et⟩ run', ag'⟩
+
+/-- The hypotheses of `same_step` are met, by two states that differ outside the window. -/
+theorem same_step_witness [QuietHooks] [QuietMemory] [LocalHooks 0x80000000 0x80001000] :
+    SameStep 0x80000000 0x80001000 (pageState closedCfg 0xFF813183#32)
+      (otherState closedCfg 0xFF813183#32) := by
+  have r := (page_ready closedCfg 0xFF813183#32).1
+  refine same_step _ _ _ _ r.cur_privilege (fun m e => ?_)
+    (closed_confined _ r.pmpcfg_n r.pmpaddr_n) (fun v e => ?_) (agree_page _ _)
+  all_goals
+    first | rw [r.mstatus] at e | rw [r.senvcfg] at e
+    cases e
+    decide
 
 end Restricted

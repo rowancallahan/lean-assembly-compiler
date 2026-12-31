@@ -27,7 +27,7 @@ mepc and sepc are unchanged when the machine is still in User mode after the ste
 Either all `n` steps stay in User mode, or there is a first one that leaves it, and it lands where
 the START state's trap vector says.
 
-## Statement 3: stores (`user_step_confined`, Restricted/Confined.lean)
+## Statement 3: writing (`user_step_confined`, Restricted/Confined.lean)
 Take a User state with MPRV = 0 in which every PMP entry that grants anything matches only inside
 `[lo, hi)` (`Confined`, said with the model's own `pmpReadAddrReg` and `pmpMatchAddr`). Then one
 step changes no byte of memory outside `[lo, hi)`. `many_steps_confined` (Run.lean): the same
@@ -43,7 +43,28 @@ until the first step that leaves User mode, that step included.
 * MPRV = 0 matters: the model checks a data access at privilege MPP when MPRV = 1, even from
   User mode. `mret_to_user` (Mret.lean): an `mret` from Machine with MPP = User ends in User with
   MPRV = 0. It is about the instruction's execution, not a whole step.
-* Reading is not covered.
+
+## Reading (`same_step`, Restricted/Reading.lean)
+`Agree lo hi s t`: all registers and everything else equal, except memory outside `[lo, hi)`. From a
+User state `s` with the hypotheses of statement 3 and `senvcfg.SSE = 0`, and any `t` that agrees,
+one step ends alike from both: the same value or the same model error, in states that agree. A trap
+is a value, its cause, value and target are registers, so a fault tells nothing about a byte
+outside. `same_run`: the same over User steps.
+
+* What the kernel has to do: MPRV = 0 on the way down, shadow stacks off for User, and either
+  `satp` = Bare or page tables inside the region (the walk is checked like any load; a walk
+  outside the region faults, the same way in both states). The theorem itself does not restrict `satp`.
+* `senvcfg.SSE = 0` is needed for the proof: the model's `SSAMOSWAP` reads memory before it asserts
+  that its width is 4 or 8, so for an arbitrary instruction value nothing bounds that access. We
+  did not prove that the decoder only gives 4 and 8.
+* A third assumption, `LocalHooks`: each of the four hooks, run from two states that agree, ends
+  alike. In particular `get_16_random_bits` gives the same answer in both, and the others read
+  nothing outside the window that shows. There is no version without it: the model declares them as
+  bare axioms, so one could read any byte.
+* Device state is in registers, which `Agree` takes as equal. Timing is not in the model.
+* Not empty: `read_witness` (two states that differ above the code page run the same `ld`),
+  `same_step_witness`. Wrong version: `planted_read` (PMP entry 1 open, the `ld` reads the byte that
+  differs).
 
 ## What it does not say
 * Only steps that end `.ok`. Not covered: the model's errors `User` (`internal_error`,
@@ -74,12 +95,14 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Keeps.lean | "this computation writes no rights register", and the rules |
 | Prims.lean | the Sail primitives; `QuietHooks`, `QuietMemory` |
 | Gen.lean | the tactic `keeps`, and a command that proves it for every function reached |
-| Manual.lean | by hand: the mutual recursion, the page walk, `write_CSR`, `doCSR` |
+| Manual.lean | by hand: the page walk, `write_CSR`, `doCSR` |
 | Execute.lean, Step.lean | runs the command; Step also has the trap |
 | Theorem.lean | statements 1 and 2 |
 | Pmp.lean | what a PMP check that says yes means |
 | Writes.lean | by hand: the way from `vmem_write` to `write_ram` |
 | Confined.lean, Run.lean, Mret.lean | statement 3 |
+| Mutual.lean, Checks.lean, Reads.lean | the mutual recursion; PMP facts; the way from memory |
+| Par.lean, ReadStatement.lean, Reading.lean | reading |
 | Many.lean | many steps |
 | Instr.lean, Witness.lean | runs from concrete states |
 | Planted.lean | planted mistakes |

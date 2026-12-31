@@ -1,6 +1,7 @@
 import Restricted.Planted
 import Restricted.Run
 import Restricted.Mret
+import Restricted.Reading
 import Restricted.Many
 open Restricted
 
@@ -34,3 +35,8 @@ open Restricted
 #print axioms mret_to_user
 #print axioms mret_witness
 #print axioms planted_wrong_entry
+#print axioms same_step
+#print axioms same_run
+#print axioms same_step_witness
+#print axioms read_witness
+#print axioms planted_read
