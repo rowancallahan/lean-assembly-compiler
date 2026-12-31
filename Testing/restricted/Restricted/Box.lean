@@ -26,6 +26,11 @@ What has to be believed:
 7. The clock is not a step of the program: `mtime`, and the timer bit of `mip`, move when the
    platform ticks, which is outside `try_step`.
    Lean's three axioms and the model's own (floating point and the like) are used.
+
+What whoever starts the program (the caller of `down` in box.S) owes, and no theorem here says:
+* `fence.i` after writing the program;
+* nothing left from another program in `[lo, hi)`: the box shows the program every byte of it;
+* the timer is set if the program is to come back from a loop.
 -/
 import Restricted.Reading
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1

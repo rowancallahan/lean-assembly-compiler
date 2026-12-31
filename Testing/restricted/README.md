@@ -48,6 +48,29 @@ until the first step that leaves User mode, that step included.
   User mode. `mret_to_user` (Mret.lean): an `mret` from Machine with MPP = User ends in User with
   MPRV = 0. It is about the instruction's execution, not a whole step.
 
+## The way into the box and back (`box.S`, `down_ok`, `up_run`, `box_trip`)
+`down(a0 = P, a1 = lo, a2 = hi, a3 = slice)` saves the caller's ra sp gp tp s0-s11 in P, opens
+`[lo, hi)` in the PMP, loads the program's x1..x31 from P and `mret`s to the address in P+0.
+`up` is the trap vector: it stores x1..x31, mepc, mcause, mtval in P and returns to the caller.
+The words in Lean are compared with the assembler's by `sh boxbytes.sh`.
+
+* `down_ok` (WayTrip.lean): from `MStart`, 78 instructions end in `BoxStart lo hi`, with the
+  program's registers. `down_witness`: a concrete state meets `MStart`.
+* `up_run` (WayUp.lean): the 57 instructions of the way up.
+* `box_trip` (WayJoin.lean): down, any User run, the trap, up. **It ASSUMES `Landed` for the state
+  right after the trap**: Machine mode, mstatus MIE=0, MPRV=0, SXL=2, and a list of registers
+  still there or unchanged. Nothing yet shows that `Landed` can be met.
+
+`MStart` (WayTrip.lean) is what the start must be: Machine mode, MIE=0, MPRV=0, all PMP entries
+zero (as after reset), mseccfg=0, menvcfg=0, no `tohost`, TLB empty, one memory-attribute region
+over the low 4 GiB; code, P and the box at or above `0x80000000`, not overlapping; P 8-aligned,
+lo and hi 4-aligned, lo < hi < 4 GiB; the program's next address 4-aligned; no device in the box.
+`box_trip` also wants the caller's return address 4-aligned.
+
+Also assumed: `SilentCancel`, the model's hook `cancel_reservation` (called by `mret`) changes
+nothing. Nothing here proves that the timer ever fires: proved is only that `mtimecmp` is `mtime`
+plus the slice. A second trip needs `pmpcfg0` cleared again, which `up` does not do.
+
 ## Devices (`user_step_devices`, Restricted/Box.lean)
 If `[lo, hi)` also holds no device (`DevicesOutside`: not touching CLINT `0x2000000` +0xC0000, the
 interrupt generator `0xC000000` +0x20, or `htif_tohost` +8), a User step changes none of
@@ -113,6 +136,8 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Par.lean, ReadStatement.lean, Reading.lean | reading |
 | Devices.lean | by hand: the way from a store to a device |
 | Box.lean | the whole, for one stay; devices |
+| box.S, BYHAND.md | the way into the box and back, 135 instructions |
+| Way*.lean, BoxCode, BoxDec | its proof |
 | Many.lean | many steps |
 | Instr.lean, Witness.lean | runs from concrete states |
 | Planted.lean | planted mistakes |
