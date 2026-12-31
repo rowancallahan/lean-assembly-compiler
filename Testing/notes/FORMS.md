@@ -65,5 +65,12 @@ Gap 11, prototype `numbers_.py`. It becomes
 
 **The order.** The function stage must stand behind names and comments: in front of them it drops what they have to refuse (wrong accepts in the runs). Behind the numbers it takes twice as many programs as in front. The others may be exchanged; numbers first took one or two programs more, never a wrong one.
 
+**Two large runs** of 1,500 programs: seed 11: 500 taken, 0 wrong. Seed 12: 480 taken, **2 wrong**, both from two `/--` comments in a row in front of a def: the function stage dropped them before nano saw them. The comment stage refuses them now; checked on these two programs, the large runs were not repeated. In the compiler the lexer comes first and refuses this already.
+
+## 7. Next step: the compiler (not begun; stopped on 2026-12-31 because of the usage limit)
+**There is only the rule for `deriving`, `Nano/Lexer/FrmSpec.lean`; nothing calls it, there is no code and no proof.** Put in `DsSpec.dsM` right behind the frame (in a copy), it was tested against Lean with `derive.py`: 3,000 programs, 1,756 with `deriving` taken, 0 wrong. A rule that does not check the inner types is found (16 wrong of 600). Without `deriving` nearly all programs that are refused only here are refused as well.
+
+To do, in this order: (1) its code in `Dsg.lean`, defs from `t700` on (LISTS uses `t449` and up), called around the frame's result, inside the argument of `t352`; the proof that the code meets `FrmSpec.frm`, `frm_tokWF` (whole tokens), and `frm ts = some ts` for a text without `deriving`, which the compiler's own source needs; `why`. (2) Comments in front of fields: `declNext` in `Lex2Spec` and the field column in `LaySpec`. (3) `abbrev`. Then names, operators, functions, numbers. Merge LISTS' next sha first (e82e9bbe4 or later). LISTS measured that each stage that walks over the whole text costs about 1 % of the compile time: ask once, in front of all these stages, whether there is something for them. Operators and `x.f` need types: ask LISTS before touching `TypSpec`.
+
 ## Not in any of these stages
 Not run: ARM, `UInt8` as a type. On a real file (lean-aes' `Basic.lean`) only `names.py` and `forms.py` were run one after the other.

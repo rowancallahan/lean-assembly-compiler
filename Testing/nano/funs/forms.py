@@ -47,6 +47,7 @@ class Forms:
         k = 0; T = s.T
         while T[k].w:
             w = T[k].w
+            if w == "/--" and T[k + 1].w not in ("def", "abbrev", "structure", "inductive", "instance", "private", "@", "theorem"): s.no(k, "a /-- comment stands in front of a declaration")  # nano's lexer knows this too, but a later stage may drop the comment
             if w == "abbrev": k = s.abbrev(k)
             elif w in ("structure", "inductive") and T[k + 2].w == "where": k = s.block(k)
             else:
