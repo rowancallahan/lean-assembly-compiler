@@ -6,7 +6,8 @@ tables   ALL tables of 1 to 3 rows with two scrutinees `C` (red, green) and `A` 
 deep     random tables: 1 to 3 scrutinees of 6 types, patterns up to 3 deep, `|` between patterns, numbers; two thirds have a mistake: a row too many, one missing, a name twice, a constructor of another type, too many or too few arguments
 names    every name of a pattern replaced by every name of the program, by constructors without a dot, types, nano's words
 muts     every token of 8 programs replaced by, or followed by, every other token of the list
-nest     a table inside a table: in an arm, with and without `( )`, in a `let` value, in a condition, in a scrutinee, in a call"""
+nest     a table inside a table: in an arm, with and without `( )`, in a `let` value, in a condition, in a scrutinee, in a call
+pairs    the new forms with every older feature and with each other, in the 8 ways of adv/pairs.py"""
 import collections, itertools, json, os, random, re, subprocess, sys
 from multiprocessing import Pool
 A = os.environ.get("ADV") or os.path.dirname(os.path.abspath(__file__)) + "/../adv"; sys.path.insert(0, A); os.chdir(A)
@@ -124,6 +125,24 @@ def nest(n=30000):
         e = [f"({I})", I, f"let q := ({I}); q + {e}", f"let q := {I}; q + {e}", f"if ({I}) < 61 then {e} else 77", f"{e} + ({I})", f"g ({I})", f"(let q := {e}; {I})", f"let q := {e}; {I}", f"let q : UInt64 := ({I}); if q < 5 then q else {e}"][w]; R = R[:k] + [(p, e)] + R[k + 1:]
         P.setdefault(prog(ty, R, eq).replace("def f", "def g (e : UInt64) : UInt64 := e * 3\ndef f", 1), (w, eq))
     return P
+# the new forms, as adv/pairs.py writes a feature: name, declarations (§: a letter of its own), body with {} for a UInt64
+T9 = "inductive C§ where\n  | r§ | s§\ninductive D§ where\n  | z§ | n§ (x : UInt64)\ndef c§ (x : UInt64) : C§ := if x < 3 then .r§ else .s§\ndef d§ (x : UInt64) : D§ := if x < 5 then .z§ else .n§ (x - 4)\n"
+NEW = [("match two types", T9, "match c§ a, d§ b with | .r§, .z§ => {} | .s§, .n§ x => x + a | .r§, .n§ x => x * 2 | _, _ => 9"),
+ ("or with fields", T9 + "inductive H§ where\n  | p§ (x : UInt64) | q§ (x : UInt64) | o§\ndef h§ (x : UInt64) : H§ := if x < 9 then .p§ x else if x < 99 then .q§ 5 else .o§\n", "match h§ a with | .p§ x | .q§ x => x + {} | .o§ => b"),
+ ("number in pattern", T9, "match d§ a with | .n§ 0 => {} | .n§ 7 => 3 | .n§ k => k + b | .z§ => 8"),
+ ("equations, enum", T9 + "def e§ : C§ → UInt64 → UInt64\n  | .r§, x => x + 1\n  | .s§, 0 => 7\n  | .s§, x => x * 2\n", "e§ (c§ a) ({})"),
+ ("equations, two types", T9 + "def e§ : D§ → C§ → D§\n  | .n§ x, .r§ => .n§ (x + 1)\n  | .n§ _, .s§ => .z§\n  | .z§, _ => .n§ 6\n", "match e§ (d§ a) (c§ b) with | .n§ x => x + {} | .z§ => b"),
+ ("nested pattern", T9 + "inductive H§ where\n  | p§ (d : D§) (c : C§) | o§\ndef h§ (x y : UInt64) : H§ := if x < 200 then .p§ (d§ x) (c§ y) else .o§\n", "match h§ a b with | .p§ (.n§ 3) _ => {} | .p§ (.n§ x) .r§ => x | .p§ .z§ .s§ => 5 | _ => b"),
+ ("structure pattern", "structure S§ where\n  x : UInt64\n  y : UInt64\ndef e§ : S§ → UInt64 → UInt64\n  | ⟨0, y⟩, _ => y\n  | ⟨x, 1⟩, k => x + k\n  | ⟨x, y⟩, k => x * y - k\n", "e§ ⟨a, b⟩ ({})"),
+ ("Option and number", "def o§ (x : UInt64) : Option UInt64 := if x < 5 then some x else none\n", "match o§ a, b with | some 0, _ => {} | some x, 1 => x | none, k => k | some x, k => x + k")]
+def pairs():
+    """every new form with every feature of adv/pairs.py and with each other, in its 8 ways"""
+    from pairs import FEATS, make
+    P = {}
+    for j, f in enumerate(NEW):
+        for g in NEW[j:] + FEATS:
+            for w, t in enumerate(make(f, g)): P.setdefault(t, (g[0], f[0], w))
+    return P
 def rules(a):
     k, T = a; d = f"{W}/c{os.getpid()}"; os.makedirs(d, exist_ok=True)
     for i, t in enumerate(T): open(f"{d}/{i}", "w").write(t)
@@ -133,14 +152,14 @@ def rules(a):
 def lean(a): return batch(a)
 if __name__ == "__main__":
     CHECK = os.path.abspath(sys.argv[1]); os.makedirs(W, exist_ok=True); bad = 0
-    for part in [sys.argv[2]] if sys.argv[2] != "all" else ["tables", "deep", "names", "muts", "nest"]:
+    for part in [sys.argv[2]] if sys.argv[2] != "all" else ["tables", "deep", "names", "muts", "nest", "pairs"]:
         P = globals()[part](); T = list(P)[::int((sys.argv[3:] + ["1"])[0])]
         with Pool(int(os.environ.get("J", 3))) as p:
             X = p.map(rules, [(k, T[k:k + 100]) for k in range(0, len(T), 100)], chunksize=1); N = [v for x, _ in X for v in x]; V = [v for _, x in X for v in x]
             L = [x for l in p.imap(lean, [(f"q{k}", T[k:k + 100]) for k in range(0, len(T), 100)]) for x in l]
         D = [i for i, (n, l) in enumerate(zip(N, L)) if n is not None and l != "slow" and n != l]; D = [i for i in D if alone(T[i])[0] != N[i]]; gap = [i for i, (n, l) in enumerate(zip(N, L)) if n is None and l not in (None, "slow")]
         print(f"{part}: {len(T)} programs, Lean takes {sum(l not in (None, 'slow') for l in L)}, the rules {sum(n is not None for n in N)}, WRONG {len(D)}, gaps {len(gap)}, no answer from Lean {sum(l == 'slow' for l in L)}", flush=True); bad += len(D)
-        for i in D[:int(os.environ.get("SHOW", 5))]: print("  WRONG", P[T[i]], "Lean", "refuses" if L[i] is None else "other value", "\n" + T[i][len(DECL):][:900])
+        for i in D[:int(os.environ.get("SHOW", 5))]: print("  WRONG", P[T[i]], "Lean", "refuses" if L[i] is None else "other value", "\n" + T[i].replace(DECL, "")[:900])
         if part == "deep" and OKF: json.dump([TAB[t] for t, l in zip(T, L) if l not in (None, "slow")], open(OKF, "w"))
-        print("  gaps:", collections.Counter((str(P[T[i]][0]) if part in ("nest",) else "", V[i]) for i in gap).most_common(12)); [print("   GAP", P[T[i]], repr(T[i][T[i].index("def f"):T[i].index("def h0")][:260])) for i in gap[:int(os.environ.get("GAPS", 4))]]
+        print("  gaps:", collections.Counter((str(P[T[i]][0]) if part in ("nest", "pairs") else "", V[i]) for i in gap).most_common(12)); [print("   GAP", P[T[i]], repr(T[i].replace(DECL, "")[:260] if part != "pairs" else T[i][:700])) for i in gap[:int(os.environ.get("GAPS", 4))]]
     sys.exit(bad > 0)
