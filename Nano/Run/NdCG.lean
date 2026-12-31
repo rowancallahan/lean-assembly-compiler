@@ -167,7 +167,7 @@ theorem inv_call {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 8) :
   cases hc <;> first | exact ⟨_, by assumption, by assumption, by assumption, rfl⟩ | simp_all
 
 theorem inv_prim {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 9) :
-    ∃ ca, tg K.X (i + 1) - 1 < 9 ∧
+    ∃ ca, g86 (tg K.X (i + 1)) = 1 ∧
       CGo K (d + 1) (i + 2) h (g33 (tg K.X (i + 1))).toNat ca i' E ∧
       c = ca ++
         em (fun o => g32 o (tg K.X (i + 1)) K.u) (h + ca.length) := by

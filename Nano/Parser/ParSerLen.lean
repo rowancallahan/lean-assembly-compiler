@@ -75,6 +75,10 @@ theorem len_all (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nl nb ⊢; omega
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl nb nl
+    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;>
+      (simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at nl nb ⊢; omega)
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))

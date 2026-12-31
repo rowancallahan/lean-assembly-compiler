@@ -107,7 +107,7 @@ theorem refParse_ar {ts : List UInt64} {p : List DefA} (h : refParse ts = some p
   · cases h
 
 /-! ## (2) kinding bounds every slot by nslots and every call id by the def count -/
-theorem primK_le {p : Nat} {ps rs : List Kd} (h : primK p ps = some rs) : p ≤ 9 := by
+theorem primK_le {p : Nat} {ps rs : List Kd} (h : primK p ps = some rs) : p ≤ 13 := by
   unfold primK at h; split at h <;> first | omega | cases h
 
 mutual

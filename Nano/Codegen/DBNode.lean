@@ -24,12 +24,12 @@ def PArL : List Nd → Prop
   | c :: cs => PAr c ∧ PArL cs
 end
 
-theorem primK_le : ∀ {p ps rs}, primK p ps = some rs → p ≤ 9 := by
+theorem primK_le : ∀ {p ps rs}, primK p ps = some rs → p ≤ 13 := by
   intro p ps rs h
   match p, ps with
-  | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ => omega
+  | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ | 12, _ | 13, _ => omega
   | 0, _ => simp [primK] at h
-  | n + 10, _ => simp [primK] at h
+  | n + 14, _ => simp [primK] at h
 
 mutual
 theorem nb_ty (p : Nat) {D : List Sig} : ∀ {Γ S n ks}, TyN D Γ S n ks → Γ.length < 2 ^ 32 → D.length < 2 ^ 32 →

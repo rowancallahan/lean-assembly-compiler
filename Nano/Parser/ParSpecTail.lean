@@ -204,6 +204,8 @@ theorem nobot_all (f : Nat) :
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl (by simp)
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
 
 /-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag) -/
 theorem nobot (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
@@ -230,6 +232,10 @@ theorem notail_all (f : Nat) :
     | (intros; simp_all [Nd.tailCont]; done)
     | (intros; unfold bltNd; (repeat' split) <;> rfl)
     | skip
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl _ nl _
+    refine nl ?_
+    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> rfl
 
 theorem notail (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.1.tailCont = false) ∧
     (∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.1.tailCont = false) ∧
@@ -252,6 +258,7 @@ def Nd.SP (dl : Nat) : Nd → Prop
   | .ite _ _ _ t e => t.SP dl ∧ e.SP dl
   | .letE _ _ _ b => b.SP dl
   | .pair (a :: _) => a.SP dl
+  | .prim p (a :: _) => 10 < p → a.SP dl     -- `+ - *` on Nats: the left operand, as for `.bin`
   | _ => True
 
 theorem Ty.R_refl (x : Ty) : Ty.R x x := Or.inl rfl
@@ -322,6 +329,11 @@ theorem up_all (f : Nat) :
       rw [pBin_true_noop ha' hts]; exact ⟨a', ta', pLoop_noop_ex hts hl a' ta', R1⟩
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl _ nl hsp
+    rcases natNd_cases hc with ⟨h, rfl⟩ | ⟨-, rfl⟩
+    · exact nl hsp (by omega)
+    · exact nl hsp
   case A.atom =>
     intro cx tl ts nx e ty r nx' _ hft nt htl hsp; rw [hft]; exact nt htl hsp
   case A.self =>

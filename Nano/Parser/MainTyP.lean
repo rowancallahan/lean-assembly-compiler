@@ -333,6 +333,19 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
       fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
     exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl ⟨m2, t2⟩ ⟨m3, t3⟩
+    have hO : Opf (Tok.k t :: r) := ⟨t, r, rfl, by simp [hop]⟩
+    refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
+    have hA := ha0 hO _ (isNum_fits hu)
+    have hB := t2 Γ hΓ (by omega) none _ (sok_false _ _) (isNum_fits hub)
+    have hbin : ∀ S, TyN (DT cx) Γ S c [.w] := by
+      intro S
+      rcases natNd_cases hc with ⟨h, rfl⟩ | ⟨h, rfl⟩
+      · refine .prim (ps := [.w, .w]) (.cons hA (.cons hB .nil (by simp)) (by simp)) ?_ (by omega)
+        rcases h with rfl | rfl | rfl <;> rfl
+      · exact .pair (.cons (k := [.w]) (.bin (by rcases h with rfl | rfl <;> decide) hA hB) .nil (by simp))
+    exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩

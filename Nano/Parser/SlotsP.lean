@@ -142,6 +142,10 @@ theorem ch_all (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl n0 na
     exact nl n0 (na.app nb)
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl nb nl n0 na
+    refine nl n0 ?_
+    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simpa [bnds, bndsL] using na.app nb
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact ng ps
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng

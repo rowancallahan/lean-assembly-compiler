@@ -575,14 +575,14 @@ theorem fin_cont {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.p
     exact ⟨hS2, hF2, hV1, hT, bnd_pop hB1 hΦ⟩
   · right; exact err_pop (err_bset (by decide) herr) _ _
 
-theorem rk_eq {p : Nat} (hp : p < 11) : (if (u p == u 4) = true then u 1 else if (u p == u 5) = true then u 1
+theorem rk_eq {p : Nat} (hp : p < 14) : (if (u p == u 4) = true then u 1 else if (u p == u 5) = true then u 1
     else if (u p == u 8) = true then u 1 else if (u p == u 9) = true then u 1 else u 0) = u (rk p) := by
   simp only [u_beq (show p < 2 ^ 64 by omega) (show 4 < 2 ^ 64 by omega), u_beq (show p < 2 ^ 64 by omega) (show 5 < 2 ^ 64 by omega),
     u_beq (show p < 2 ^ 64 by omega) (show 8 < 2 ^ 64 by omega), u_beq (show p < 2 ^ 64 by omega) (show 9 < 2 ^ 64 by omega), rk]
   by_cases h4 : p = 4 <;> by_cases h5 : p = 5 <;> by_cases h8 : p = 8 <;> by_cases h9 : p = 9 <;> simp [h4, h5, h8, h9] <;> omega
 
 theorem fin_prim {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph = 2) {Φ0 : List Fr} {r : Fr}
-    (hΦ : A.Φ = Φ0 ++ [r]) (hr : r.ok W) (hg : r.g = 9) (hd : r.d = 2) (ha : r.a < 11) (hc : r.c = r.n) {pre acc : List Nat}
+    (hΦ : A.Φ = Φ0 ++ [r]) (hr : r.ok W) (hg : r.g = 9) (hd : r.d = 2) (ha : r.a < 14) (hc : r.c = r.n) {pre acc : List Nat}
     (hes : A.es = pre ++ acc) (hpre : pre.length = r.vb) :
     Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r) A.F acc = some (F2, strip acc) ∧ ¬ (r.a = 10 ∧ strip acc = [0]) ∧ Fin W A Φ0 pre F2 [rk r.a] σ) := by
   obtain ⟨hS, hF, hV, hT, hB⟩ := hSt

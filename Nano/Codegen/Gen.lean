@@ -147,13 +147,13 @@ def g31 (o : Buf) (p : UInt64) : Buf :=
   let o2 := (if p == 9 then g83 (g83 (g83 o1 (g1 1 5 6 6 6)) (g1 0 5 6 6 6)) (g1 0 0 5 5 6) else o1);
   g83 o2 (g12 5 31 0)
 /-- `+` 11, `-` 12, `*` 13 on Nats: right operand to t1, left to t0, popped to one place.  A result of 2^64 or more: a0 = −4 and on to word 2, the exit's rest.
-`+`: the wrapped sum is below t1; `-`: t0 := t1 first if t0 is below it; `*`: t0 is not 0 and the wrapped product / t0 is not t1.  The result is in t0, too, as after every operator -/
+`+`: the wrapped sum is below t1; `-`: t0 := t1 first if t0 is below it; `*`: the wrapped product / t0 is below t1 (`/` by 0 gives 2^64 − 1).  The result is in t0, too, as after every operator -/
 def g85 (o : Buf) (p : UInt64) : Buf :=
   let o1 := g30 o 8;
   if p == 12 then g83 (g83 (g83 (g83 o1 (g4 7 5 6 8)) (g10 5 6 0)) (g1 32 0 5 5 6)) (g12 5 31 0)
   else
     let o2 := (if p == 11 then g83 (g83 o1 (g1 0 0 5 5 6)) (g4 7 5 6 12)
-      else g83 (g83 (g83 (g83 o1 (g1 1 0 7 5 6)) (g4 0 5 0 20)) (g1 1 5 14 7 5)) (g4 0 14 6 12));
+      else g83 (g83 (g83 o1 (g1 1 0 7 5 6)) (g1 1 5 14 7 5)) (g4 7 14 6 12));
     let h := bsize o2;
     let o3 := g83 (g83 o2 (g10 10 0 (g_0 - 4))) (g13 0 (h + 1) 2);
     g83 (if p == 11 then o3 else g83 o3 (g10 5 7 0)) (g12 5 31 0)
@@ -345,6 +345,8 @@ def g60 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let o1 := g83 (g83 o (g11 5 8 (g24 (bget r 1) (bget x (i + 6))))) (g13 1 h 11);
   (g15 (g15 r 0 (i + 8)) 6 (n + 1), (g83 o1 (g12 0 8 u), g18 k n 1 y 0))
 
+/-- prim `p` has code: 1 to 9 and 11 to 13 (`free`, 10, only as a `let`: `g59`) -/
+def g86 (p : UInt64) : UInt64 := if p - 1 < 9 then g_1 else if p - 11 < 3 then g_1 else g_0
 /-- visit the node at the cursor in mode `m` (0 value, 1 loop/def tail); a LOOP only as the def body (item 1 of the def); BIN op 1–10, IF compare 1–4, PRIM 1–9, 11–13 -/
 def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let i := bget r 0;
@@ -354,7 +356,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let z := (if c == 4 then g_1 else if c == 5 then g_1 else if c == 10 then g_1 else g_0);
   let b := bget x (i + 1);
   let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 4 then g_1 else g_0)
-    else if c == 8 then (if (if b == 10 then 13 else b - 1) < 13 then g_1 else g_0) else g_1);
+    else if c == 8 then g86 b else g_1);
   if a == 0 then (g16 r, (o, k)) else
   if (if c == 5 then g59 x i else g_0) == 1 then g60 x r o k y else
   if y == 1 then
