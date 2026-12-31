@@ -1,6 +1,6 @@
 # Arrays, as Lean writes them: the plan
 
-The owner decided on 2026-12-31: arrays before trees. **Built so far: the rules of step 1, as a trial (section 7); no compiler code, no proof.** **P** proved in `Testing/nano/arrays/facts.lean`, **M** measured, **E** estimate.
+The owner decided on 2026-12-31: arrays before trees. **Built so far: trial rules for steps 1, 1b, 2 and most of 3 (sections 7 to 10); no compiler code, no proof of the rules.** **P** proved in `Testing/nano/arrays/facts.lean`, **M** measured, **E** estimate.
 
 **In short:** nano's `Buf` already is an array: in place, one owner, any length, reads outside give 0. So no new machine code is needed for the first version, and no change in `Spec/`. New are the types, the notation, `UInt32`, and a copy where a program keeps the old array.
 
@@ -150,3 +150,24 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * **Newly refused:** a def, a type or a variable of the user's own with the name `UInt32`. None of the older programs has one.
 * **Refused, valid in Lean:** as with `UInt8`: `3 <<< a`, `0 - 1 + a`, `-a`, `~~~a`, a field of a structure or a tuple with `Bool`, `let y := 3; y + a`, `UInt32.ofNat`.
 * Not done: compiler code, proofs, the bridge, the proof tool, `why`.
+* **Planted mistakes** (`uint32/plant.py`): 16, each noticed.
+
+## 10. Step 3: arrays, the rules
+`Testing/nano/arrays/arrays.patch`, on top of `uint32.patch`.
+
+**The first target goes through unchanged:** `rowStart` and `bandCellsJ`, 51 lines with their own types (`band_target.lean`), equal to Lean on 14 inputs, by the rules, not by machine code.
+
+**How it works.**
+* **Lexer and layout.** `#[`, `]!`, `get!`, `set!` are tokens. A `[` that touches the name or `)` in front is an index; with a space it is a list, as in Lean. `a[i]!=b` is refused (Lean reads `a[i] != b`).
+* **A stage in front** (`SmlSpec.arrs`, only for texts with an array) writes `a[i]!`, `a.size`, `a.push v`, `a.set! i v`, `a.getD i d`, `#[..]`, `Array.replicate n v`, `w.toNat`, `x.toByteArray`, `b.toList` as words in front of their operands. A field or def of the user's own with such a name (`size`, `push`) keeps its meaning.
+* **The parser** has a type of array for each element (`Sh.arr`): `UInt64`, `UInt32`, `UInt8`, and `ByteArray` as one of its own. The nodes are `bget`, `bset`, `bpush`, `bsize`.
+  `#[]` and `#[1, 300]` get a type for the time being that fits every array these numbers fit in; `let b := #[]` without a type is refused.
+* **`w.toNat` and `a.size` are a `Nat` of one word** (`Sh.ix`), which is all an index needs. No arithmetic on it yet: `a[i.toNat + 1]!` is refused. As fuel (`f a.size a`) it becomes `UInt64.toNat w` in the Lean term: **a new constant in the term and in the proofs**.
+
+**What Lean does that one would not guess:** `9 - a[0]!` is an error, `9 - a[i.toNat]!` is not. With a number, or something computed, as the index Lean finds the type of the read late, and the 9 has become a `Nat`. The number rule has this for shifts already (`NumSpec.ev`); now for such reads too.
+
+**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
+
+**Refused, valid in Lean:** `Nat` arithmetic in an index; `a[i]?`; keeping the old array (step 4); arrays of arrays; `a == b`; `a.getD i d` with `d` not 0 and a computed `i`; `l.toByteArray` for a list that is not the input; a user's own def with the name `Array`.
+
+* Not done: random programs, planted mistakes, `extract`, `append`; compiler code, proofs, the bridge, the proof tool, `why`.

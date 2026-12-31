@@ -146,3 +146,5 @@ Testing/nano/arrays/smallplant.py | tool | planted mistakes for steps 1 and 1b o
 Testing/nano/arrays/uint32/fuzz.py | tool | step 2 of ARRAYS.md, UInt32: tests of rules that are not in the compiler yet; goes into a gate step with them
 Testing/nano/arrays/uint32/plant.py | tool | step 2 of ARRAYS.md, UInt32: planted mistakes for rules that are not in the compiler yet; goes into a gate step with them
 Testing/nano/arrays/uint32/facts.lean | tool | step 2 of ARRAYS.md, UInt32: the meaning of the operators, proved; run by hand so far; goes into a gate step with them
+Testing/nano/arrays/hand.py | tool | step 3 of ARRAYS.md, arrays by hand and the target: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/band_target.lean | part | the first target of ARRAYS.md, unchanged text, read by hand.py; goes into a gate step with step 3
