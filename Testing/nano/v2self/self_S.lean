@@ -7814,8 +7814,7 @@ def k8 (x t : Buf) (tt c v w : UInt64) : Buf × (UInt64 × (UInt64 × (UInt64 ×
   else if g == 4 then k4 (u27 t tt 6 v 0) (tt + 1) 1 3 0 (c + 2) 0 w
   else if g == 5 then (if v == 0 then k5 t tt c 5 w else k4 t tt 9 v 0 (c + 3) 0 c)
   else if u35 x c == 1 then k4 (u27 t tt 0 v 0) (tt + 1) 1 2 0 (c + 2) 0 w
-  else if (if g == 6 then (if bget x (c + 1) == 1 then bget x (c + 2) else 0) else 0) == 3 then   -- a pair with one field around an operator: `/`, `%` on Nats, `x.toNat`, `k.toUInt64`
-    (if 8 < bget x (c + 3) then (t, (tt, (c + 2, (0, (v, w))))) else k6 t tt (c + 4) w 2 3)
+  else if (if g == 6 then (if bget x (c + 1) == 1 then bget x (c + 2) else 0) else 0) == 3 then k4 (u27 t tt 0 v 0) (tt + 1) 1 2 0 (c + 4) 0 w   -- a pair with one field around an operator: `/`, `%` on Nats
   else if g == 6 then k6 t tt (c + 2) w (bget x (c + 1)) (if bget x (c + 1) == 1 then 3 else v)
   else if g == 8 then k6 t tt (c + 3) w (bget x (c + 2)) 3
   else if g == 9 then k6 t tt (c + 2) w (g33 (bget x (c + 1))) 3

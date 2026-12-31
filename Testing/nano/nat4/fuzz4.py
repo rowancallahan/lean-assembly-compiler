@@ -6,9 +6,18 @@ TELLTALES: forms whose value or validity shows the type: `3 - 5` (0 or 2^64 - 2)
 order: class Order.  Lean fixes a number's type when it meets a shift, a `let` or a `match` to its right."""
 import os, random, re, subprocess, sys
 from multiprocessing import Pool
-H = os.path.dirname(os.path.abspath(__file__)); LEAN = os.environ.get("LEAN", "lean"); B = 100
-PRE = open(f"{H}/../../../Nano/Main/Prelude.lean").read() + "\ndef toN (a : UInt64) : Nat := a.toNat\ndef ofN (n : Nat) : UInt64 := UInt64.ofNat n\n"
-HELP = """def h (c : UInt64) : UInt64 := c * 3 + 1
+CODE = os.environ.get("CODE", ""); H = os.path.dirname(os.path.abspath(__file__)); LEAN = os.environ.get("LEAN", "lean"); B = 100
+PRE = open(f"{H}/../../../Nano/Main/Prelude.lean").read() + "\n"
+CV = """def tn : Nat → UInt64 → Nat → Nat
+  | 0, _, r => r
+  | i + 1, a, r => if a < 9223372036854775808 then tn i (a * 2) (r * 2) else tn i (a * 2) (r * 2 + 1)
+def toN (a : UInt64) : Nat := tn 64 a 0
+def on : Nat → Nat → UInt64 → UInt64 → UInt64
+  | 0, _, _, r => r
+  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)
+def ofN (n : Nat) : UInt64 := on 64 n 1 0
+"""   # the conversions, made of what there is
+HELP = CV + """def h (c : UInt64) : UInt64 := c * 3 + 1
 def hn (i : Nat) : Nat := i * 3 + 1
 def mix (c : UInt64) (i : Nat) : UInt64 := c + ofN i
 def pp (c : UInt64) (i : Nat) : Nat × UInt64 := (i + 1, c - 1)
@@ -151,6 +160,15 @@ def job(z):
     for i, (_, t) in enumerate(P): open(f"{T}.{i}.lean", "w").write(t)
     open(T + ".list", "w").write("".join(f"{T}.{i}.lean\n" for i in range(len(P))))
     R = [l.split(" ", 1)[1].replace(" CODE DIFFERS", "") for l in subprocess.run([check, T + ".list", T + ".ins"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(R) == len(P)
+    if CODE:   # the compiler itself, and its machine code run: the same verdict and, per input, the same bytes or the stop with status -4
+        for i, (g, t) in enumerate(P):
+            c = subprocess.run([f"{CODE}/shim", f"{CODE}/cur.x86"], input=t.encode(), capture_output=True).stdout
+            if not c: assert not R[i].startswith("ok"), ("the compiler refuses, the rules accept", g); continue
+            assert R[i].startswith("ok"), ("the compiler accepts, the rules refuse", R[i], g); open(T + ".c", "wb").write(c); v = []
+            for x in INS:
+                open(T + ".x", "wb").write(bytes(x)); open(T + ".o", "wb").close(); r = subprocess.run([f"{CODE}/nanorun", T + ".c", T + ".x", T + ".o", "16"], capture_output=True, text=True).stderr
+                a = r.split("a0 = ")[1].split(" ")[0]; v.append("big" if a == "-4" else " ".join(map(str, open(T + ".o", "rb").read())) if a in ("0", "1") else "status " + a)
+            assert R[i] == "ok = " + ";".join(v), ("code and rules differ", g, R[i], v)
     s = PRE; rng = []   # the helpers once, each program in its own namespace
     for i, (g, t) in enumerate(P):
         a = s.count("\n") + 1; s += f"namespace P{i}\n{t}" + "".join(f"#eval IO.println (\"@{i} {j} \" ++ \" \".intercalate ((m {x}).map fun b => toString b.toNat))\n" for j, x in enumerate(INS)) + f"end P{i}\n"

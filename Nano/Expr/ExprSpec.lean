@@ -210,7 +210,7 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .ite _ _ _ t e => natE ds bs t && natE ds bs e
   | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
   | .prim p _ => p == 1 || p == 11 || p == 12 || p == 13
-  | .pair [.bin op _ _] => op == 9 || op == 10 || op == 5
+  | .pair [.bin op _ _] => op == 9 || op == 10
   | .blt p _ => p == 1
   | _ => false
 
@@ -286,11 +286,6 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     if agree A ea ∧ agree B eb then some (apps (.c "Prod.mk" [0, 0]) [shTy A, shTy B, ax, bx], some (.p A B))
     else none
   | .pair [.bin op a b] => do
-    if op = 5 ∨ op = 8 then   -- `x.toNat`, `k.toUInt64`
-      let (s, r) := if op = 5 then (Sh.uw, Sh.nt) else (.nt, .uw)
-      let (x, sa) ← emit cx bs (some s) a
-      if sa = some s then some (.app (.c (if op = 5 then "toN" else "ofN") []) x, some r) else none
-    else
     let (x, sa) ← emit cx bs (some .nt) a
     let (y, sb) ← emit cx bs (some .nt) b
     if sa = some .nt ∧ sb = some .nt ∧ (op = 9 ∨ op = 10) then some (binN op x y, some .nt) else none

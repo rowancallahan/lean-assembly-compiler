@@ -84,13 +84,11 @@ def ty (x : T) : Nd → Option T
   | .letE _ _ v b => do
     let p ← ty .num v
     if x = .num ∨ p = .ar then none else ty x b
-  | .pair [.bin op a b] =>   -- an operator on Nats (9, 10: as for UInt64), or `x.toNat`, `k.toUInt64` (`ParSpec.natNd`, `toNatNd`, `toU64Nd`)
-    if op = 9 ∨ op = 10 then do
-      let p ← ty .num a
-      let q ← ty .num b
-      let t ← (join (ev b) p q).map opT
-      some (fit x t)
-    else if tys .u [a, b] then some .u else none
+  | .pair [.bin _ a b] => do   -- `/`, `%` on Nats (`ParSpec.natNd`)
+    let p ← ty .num a
+    let q ← ty .num b
+    let t ← (join (ev b) p q).map opT
+    some (fit x t)
   | .pair cs => if tys (if cs.length = 1 then .u else x) cs then some .u else none  -- one field: `rd`, `len`, `len'` of a built list (`ParSpec.bltNd`)
   | .call _ as => if tys .u as then some .u else none
   | .prim q [a, b] => if q < 11 then (if tys .u [a, b] then some .u else none) else do   -- `+ - *` on Nats

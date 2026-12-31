@@ -12,7 +12,7 @@ M = [("+ wraps", (S, "if a.toNat + b.toNat < 2 ^ 64 then .ok [.w (a + b)] else .
  # two locks: the parser and the writer of the Lean term
  ("Nat and UInt64 mix", (P, "if isNum tb ∧ ta.join tb = some (.s .nt) then", "if isNum tb then"), (X, "      if sa = some .nt ∧ sb = some .nt then some (binN (p - 10)", "      if true then some (binN (p - 10)")),
  ("a late type at + - *", (U, "    let t ← (join (ev b) p q).map opT\n    some (fit x t)\n  | .prim _ as", "    let t ← (join false p q).map opT\n    some (fit x t)\n  | .prim _ as")),
- ("a late type at / %", (U, "      let t ← (join (ev b) p q).map opT\n", "      let t ← (join false p q).map opT\n")),
+ ("a late type at / %", (U, "    let t ← (join (ev b) p q).map opT\n    some (fit x t)\n  | .pair cs", "    let t ← (join false p q).map opT\n    some (fit x t)\n  | .pair cs")),
  ("a waiting number in the value of a typed `let`", (U, "  | .prim q [a, b] => decide (10 < q) && (isC a || isC b)\n", ""))]
 E = dict(os.environ, PATH=os.path.expanduser("~/.elan/bin:") + os.environ["PATH"], SHOW="1")
 def run():

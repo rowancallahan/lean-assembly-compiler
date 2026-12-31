@@ -145,11 +145,6 @@ text gives, says that the operands are Nats: `ExprSpec` writes Lean's operator o
 def natNd (op : Nat) (a b : Nd) : Option Nd :=
   if op = 1 then some (.prim 11 [a, b]) else if op = 2 then some (.prim 12 [a, b]) else if op = 3 then some (.prim 13 [a, b])
   else if op = 9 ∨ op = 10 then some (.pair [.bin op a b]) else none
-/-- `x.toNat` and `k.toUInt64`: the word itself; `||| 0` and `^^^ 0` in a pair with one field tell them apart -/
-def toNatNd (x : Nd) : Nd := .pair [.bin 5 x (.const 0)]
-def toU64Nd (k : Nd) : Nd := .pair [.bin 8 k (.const 0)]
-/-- TRIAL: `toN x`, `ofN k` until the lexer knows `.toNat`, `.toUInt64` -/
-def cvt (n : List Nat) : Option (Bool × Ps × Sh) := if n = [116, 111, 78] then some (true, .sh .uw, .nt) else if n = [111, 102, 78] then some (false, .sh .nt, .uw) else none
 
 def tyMatch : Ps → Ty → Bool
   | .inp, .inp => true
@@ -302,7 +297,7 @@ def pCallDef : Nat → Cx → List Nat → List Tok → Nat → Res
       (pArgs f cx (mv d.cj d.params) r nx).bind fun (as, r1, nx1) =>
         if cntOk d.cj (fr d.cj as) = false then none else
         some (.call id (dropInp d.params (fr d.cj (as.map (·.1)))), .s d.res, r1, nx1)
-    | none => (cvt n).bind fun (q, p, s) => (pArgs f cx [p] r nx).bind fun (as, r1, nx1) => as.head?.map fun (a, _) => (if q then toNatNd a else toU64Nd a, .s s, r1, nx1)
+    | none => none
 
 /-- exactly one atom per parameter -/
 def pArgs : Nat → Cx → List Ps → List Tok → Nat → Option (List (Nd × Ty) × List Tok × Nat)
