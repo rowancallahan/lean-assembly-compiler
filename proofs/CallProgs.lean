@@ -54,6 +54,25 @@ theorem only_tr : Only (txt "tr") More.tr.spec := only_of (keys_are 9 _ ((spot 9
 theorem only_false : Only (txt "false") Tool.false.spec := only_of (keys_are 24 _ ((spot 23 "false" 102 27 24 rfl).2) rfl) (p := 27) (spot 23 "false" 102 27 24 rfl).1 rfl fun a i _ => Tool.false.false_correct (block a [] i) a [] i
 theorem only_true : Only (txt "true") Tool.true.spec := only_of (keys_are 38 _ ((spot 36 "true" 102 29 38 rfl).2) rfl) (p := 29) (spot 36 "true" 102 29 38 rfl).1 rfl fun a i _ => Tool.true.true_correct (block a [] i) a [] i
 theorem only_help : Only (txt "help") (fun args _ _ => if args = [] then (0, helpText) else (1, [])) := only_of (keys_are 28 _ ((spot 26 "help" 102 22 28 rfl).2) rfl) (p := 22) (spot 26 "help" 102 22 28 rfl).1 rfl fun a i h => Tool.help.help_correct a [] i rfl h
+/- these take files, too; their program gets one input -/
+theorem only_asa : Only (txt "asa") Tool.asa.spec := only_of (keys_are 11 _ (spot 11 "asa" 102 30 11 rfl).2 rfl) (p := 30) (spot 11 "asa" 102 30 11 rfl).1 rfl fun a i h => Tool.asa.asa_correct a [] i rfl h
+theorem only_cksum : Only (txt "cksum") Tool.cksum.spec := only_of (keys_are 15 _ (spot 14 "cksum" 102 31 15 rfl).2 rfl) (p := 31) (spot 14 "cksum" 102 31 15 rfl).1 rfl fun a i h => Tool.cksum.cksum_correct a [] i rfl h
+theorem only_cut : Only (txt "cut") Tool.cut.spec := only_of (keys_are 17 _ (spot 16 "cut" 102 32 17 rfl).2 rfl) (p := 32) (spot 16 "cut" 102 32 17 rfl).1 rfl fun a i h => Tool.cut.cut_correct a [] i rfl h
+theorem only_expand : Only (txt "expand") Tool.expand.spec := only_of (keys_are 22 _ (spot 21 "expand" 102 34 22 rfl).2 rfl) (p := 34) (spot 21 "expand" 102 34 22 rfl).1 rfl fun a i h => Tool.expand.expand_correct a [] i rfl h
+theorem only_fold : Only (txt "fold") Tool.fold.spec := only_of (keys_are 25 _ (spot 24 "fold" 102 35 25 rfl).2 rfl) (p := 35) (spot 24 "fold" 102 35 25 rfl).1 rfl fun a i h => Tool.fold.fold_correct a [] i rfl h
+theorem only_head : Only (txt "head") Tool.head.spec := only_of (keys_are 27 _ (spot 25 "head" 102 4 27 rfl).2 rfl) (p := 4) (spot 25 "head" 102 4 27 rfl).1 rfl fun a i h => Tool.head.head_correct a [] i rfl h
+theorem only_hex : Only (txt "hex") Hex.spec := only_of (keys_are 29 _ (spot 27 "hex" 102 17 29 rfl).2 rfl) (p := 17) (spot 27 "hex" 102 17 29 rfl).1 rfl fun a i h => Tool.hex.hex_correct a [] i rfl h
+theorem only_iconv : Only (txt "iconv") Tool.iconv.spec := only_of (keys_are 30 _ (spot 28 "iconv" 102 36 30 rfl).2 rfl) (p := 36) (spot 28 "iconv" 102 36 30 rfl).1 rfl fun a i h => Tool.iconv.iconv_correct a [] i rfl h
+theorem only_nl : Only (txt "nl") Tool.nl.spec := only_of (keys_are 31 _ (spot 29 "nl" 102 37 31 rfl).2 rfl) (p := 37) (spot 29 "nl" 102 37 31 rfl).1 rfl fun a i h => Tool.nl.nl_correct a [] i rfl h
+theorem only_od : Only (txt "od") Tool.od.spec := only_of (keys_are 32 _ (spot 30 "od" 102 38 32 rfl).2 rfl) (p := 38) (spot 30 "od" 102 38 32 rfl).1 rfl fun a i h => Tool.od.od_correct a [] i rfl h
+theorem only_sha256sum : Only (txt "sha256sum") Fips.spec := only_of (keys_are 33 _ (spot 31 "sha256sum" 102 18 33 rfl).2 rfl) (p := 18) (spot 31 "sha256sum" 102 18 33 rfl).1 rfl fun a i h => Tool.sha256sum.sha256sum_correct a [] i rfl h
+theorem only_sort : Only (txt "sort") Tool.sort.spec := only_of (keys_are 34 _ (spot 32 "sort" 102 5 34 rfl).2 rfl) (p := 5) (spot 32 "sort" 102 5 34 rfl).1 rfl fun a i h => Tool.sort.sort_correct a [] i rfl h
+theorem only_strings : Only (txt "strings") Tool.strings.spec := only_of (keys_are 35 _ (spot 33 "strings" 102 19 35 rfl).2 rfl) (p := 19) (spot 33 "strings" 102 19 35 rfl).1 rfl fun a i h => Tool.strings.strings_correct a [] i rfl h
+theorem only_tail : Only (txt "tail") Tool.tail.spec := only_of (keys_are 36 _ (spot 34 "tail" 102 7 36 rfl).2 rfl) (p := 7) (spot 34 "tail" 102 7 36 rfl).1 rfl fun a i h => Tool.tail.tail_correct a [] i rfl h
+theorem only_unexpand : Only (txt "unexpand") Tool.unexpand.spec := only_of (keys_are 39 _ (spot 37 "unexpand" 102 39 39 rfl).2 rfl) (p := 39) (spot 37 "unexpand" 102 39 39 rfl).1 rfl fun a i h => Tool.unexpand.unexpand_correct a [] i rfl h
+theorem only_uniq : Only (txt "uniq") Tool.uniq.spec := only_of (keys_are 40 _ (spot 38 "uniq" 102 40 40 rfl).2 rfl) (p := 40) (spot 38 "uniq" 102 40 40 rfl).1 rfl fun a i h => Tool.uniq.uniq_correct a [] i rfl h
+theorem only_uuencode : Only (txt "uuencode") Tool.uuencode.spec := only_of (keys_are 41 _ (spot 39 "uuencode" 102 41 41 rfl).2 rfl) (p := 41) (spot 39 "uuencode" 102 41 41 rfl).1 rfl fun a i h => Tool.uuencode.uuencode_correct a [] i rfl h
+theorem only_wc : Only (txt "wc") Tool.wc.spec := only_of (keys_are 42 _ (spot 40 "wc" 102 6 42 rfl).2 rfl) (p := 6) (spot 40 "wc" 102 6 42 rfl).1 rfl fun a i h => Tool.wc.wc_correct a [] i rfl h
 /-- `echo` gets only its words, and gives only its text -/
 theorem at_echo : placeOf (txt "echo") = 110 ∧ progOf (txt "echo") = 2 := (spot 20 "echo" 110 2 21 rfl).1
 theorem only_echo : Only (txt "echo") (fun args _ _ => (0, Tool.echo.join args ++ [10])) := by

@@ -76,17 +76,22 @@ theorem gives_sees {x : List UInt8} {q p' : UInt64} {p : UInt8} (e : p' = p.toUI
   · exact ⟨seen_head ho h, rfl, m1⟩
   · exact ⟨rfl, rfl, m1⟩
   · exact ⟨rfl, rfl, m⟩
-/-- **what `call` makes of the only run of a tool**, phase 4 -/
+/-- **what `call` makes of the output of a tool**, if its status is the tool's -/
+theorem gives_as {T n : Text} {a y : Nat} {said : Text} {s : C} (S : Same T n a y said s) (ho : s.o = []) (hb : s.b = []) {M : Mem} (hs : Said M s said) (pot : Pot said.length s.lf.toNat y) {x : List UInt8} {e q h : UInt64} (hh : h = 2 ∨ h = 4) {g : Buf} {p : UInt8} (hp : Place3 p) (kg : kIND g ≠ 76 ∧ kIND g ≠ 70) (pg : pLACE g = p.toUInt64)
+    {o : Text} (on : o ≠ []) (lo : o.length ≤ 900001) (hM : slice M rAW.toNat o.length = o) (sn : Seg x q (len x) (o.take 64)) (work : Nat) :
+    ∃ s' N, gives x e h (UInt64.ofNat o.length) (lastOf o).toUInt64 q g s = ready x e s' ∧ s'.lf = s.lf ∧ Exit T n a y said (lim n (Operands.ofPair (decode p o) work)) M s' 1 N := by
+  obtain ⟨g1, g2, g3⟩ := gives_sees pg hp on (by omega) sn
+  obtain ⟨N, hN⟩ := exit_copy S ho hb (M := M) (ms := []) (by rwa [List.append_nil]) (by rwa [List.append_nil]) (fromOf p) _ (decode p o).1 (out := (decode p o).2) work (by unfold fromOf; split <;> decide) g3 (by rw [decode_len hp on]; split <;> omega) (decode_at hp on hM)
+  refine ⟨_, N, ?_, ?_, hN⟩
+  case refine_2 => rfl
+  unfold gives; dsimp only
+  rw [if_neg (show ¬ (kIND g == 76 || kIND g == 70) = true by simp [kg.1, kg.2]), g1, g2]
+  rcases hh with rfl | rfl <;>
+  simp only [show ((4 : UInt64) == 14) = false from rfl, show ((4 : UInt64) == 34) = false from rfl, show ((4 : UInt64) == 24) = false from rfl, show ((2 : UInt64) == 14) = false from rfl, show ((2 : UInt64) == 34) = false from rfl, show ((2 : UInt64) == 24) = false from rfl, Bool.false_and, Bool.false_eq_true, if_false]
 theorem gives_4 {T n : Text} {a y : Nat} {said : Text} {s : C} (S : Same T n a y said s) (ho : s.o = []) (hb : s.b = []) (h4 : s.ph = 4) {M : Mem} (hs : Said M s said) (pot : Pot said.length s.lf.toNat y) {x : List UInt8} {e : UInt64} {g : Buf} {p : UInt8} (hp : Place3 p) (kg : kIND g ≠ 76 ∧ kIND g ≠ 70) (pg : pLACE g = p.toUInt64)
     {o : Text} (on : o ≠ []) (lo : o.length ≤ 900001) (h : slice M rAW.toNat o.length = o) (sn : Seg x (e + l4 x 60) (len x) (o.take 64)) (work : Nat) :
     ∃ s' N, event x e 1 (UInt64.ofNat o.length) (lastOf o).toUInt64 4 g s = ready x e s' ∧ s'.lf = s.lf ∧ Exit T n a y said (lim n (Operands.ofPair (decode p o) work)) M s' 1 N := by
-  obtain ⟨g1, g2, g3⟩ := gives_sees pg hp on (by omega) sn
-  obtain ⟨N, hN⟩ := exit_copy S ho hb (M := M) (ms := []) (by rwa [List.append_nil]) (by rwa [List.append_nil]) (fromOf p) _ (decode p o).1 (out := (decode p o).2) work (by unfold fromOf; split <;> decide) g3 (by rw [decode_len hp on]; split <;> omega) (decode_at hp on h)
-  refine ⟨_, N, ?_, ?_, hN⟩
-  case refine_2 => rfl
-  rw [(event_4 h4).1]; unfold gives; dsimp only
-  rw [if_neg (show ¬ (kIND g == 76 || kIND g == 70) = true by simp [kg.1, kg.2]), g1, g2]
-  simp only [show ((4 : UInt64) == 14) = false from rfl, show ((4 : UInt64) == 34) = false from rfl, show ((4 : UInt64) == 24) = false from rfl, Bool.false_and, Bool.false_eq_true, if_false]
+  rw [(event_4 h4).1]; exact gives_as S ho hb hs pot (.inr rfl) hp kg pg on lo h sn work
 theorem big_4 {T n : Text} {a y : Nat} {said : Text} {s : C} (S : Same T n a y said s) (ho : s.o = []) (hb : s.b = []) (h4 : s.ph = 4) {M : Mem} (hs : Said M s said) {x : List UInt8} {e k l : UInt64} {b : Buf} {g : Gave} (h : 900000 < g.output.length) :
     ∃ s' N, event x e 0 k l 4 b s = ready x e s' ∧ s'.lf = s.lf ∧ Exit T n a y said (lim n g) M s' 0 N := by
   obtain ⟨N, hN⟩ := exit_big S ho hb (M := M) (ms := []) (by rwa [List.append_nil]) h
