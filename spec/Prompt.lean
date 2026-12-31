@@ -84,13 +84,12 @@ structure Session where
 def press (s : Screen) (D : Disk) (help : Text) (a : Session) (k : Event) : Session :=
   if k = 13 then
     let text := a.begun ++ a.line ++ [10]
-    match Shell.step (world D help) (toolNames help) a.shell text with
+    match Shell.step (world D help) (toolNames help) { a.shell with ran := [] } text with
     | none => { a with above := a.above ++ [.open' a.line], line := [], begun := text }
     | some sh =>
-      let new := sh.ran.drop a.shell.ran.length
-      { above := a.above ++ .old (.typed a.line) :: new.flatMap (answer s) ++ (sh.stopped.map fun why => .old (.message why)).toList
-        line := [], begun := [], shell := sh
-        paper := match new.getLast? with | none => a.paper | some r => ⟨r.output, room s r, 0⟩ }
+      { above := a.above ++ .old (.typed a.line) :: sh.ran.flatMap (answer s) ++ (sh.stopped.map fun why => .old (.message why)).toList
+        line := [], begun := [], shell := { sh with ran := a.shell.ran ++ sh.ran }
+        paper := match sh.ran.getLast? with | none => a.paper | some r => ⟨r.output, room s r, 0⟩ }
   else if k = 3 then { a with above := if a.line = [] ∧ a.begun = [] then a.above else a.above ++ [.old (.typed a.line), .old (.message (txt "forgotten"))], line := [], begun := [] }
   else if k = 6 ∨ k = 2 then
     let next := if k = 6 then a.paper.page + 1 else a.paper.page - 1
