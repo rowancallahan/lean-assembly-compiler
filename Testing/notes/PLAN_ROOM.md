@@ -45,6 +45,13 @@ Kept by every step: **H.top + R ≤ sp0**.
 * A list takes memory: the new top is at most sp - R, and sp ≤ sp0.
 * A call comes back: the callee kept it for its own, lower sp0; so it holds for the caller.
 * A push: o + 1 ≤ Dp ≤ 250, so H.top + 8 ≤ sp0 - 2000 + 8 ≤ sp0 - 8 * o = sp.
+**Every other push, by reading the code (`g34a` .. `g35`):**
+* The arguments of a call are in the caller's `Dp`; the callee's saved registers and places are in its own check.
+* The routine that takes a block (`g34c`) pushes one word, the block, and **asks for it itself**, for new memory and for a block used again.
+* The routine for a full list (`g34e`) moves the stack down by the 8 bytes that the push before it gave back: the two operands, which `Dp` counts. It saves the return address in a register. Its one real push is that of `g34c`.
+* The routine that gives a block back (`g34b`) and the one that makes the empty heap (`g34d`) push nothing.
+* The start code pushes nothing before it calls the last def, which has no parameters; that def's own check is the first one. The start code's own question (work of 240 bytes) stays.
+
 The first version of the plan had only the check at the start of a def; the second line was missing.
 
 ## 5. Tests, before the proofs
@@ -52,7 +59,7 @@ On all three machines, each with exactly the reported memory (must finish) and 8
 1. a def that makes a list and then pushes 249 or 250 words; the same with the list made, or made longer, by a def that it calls; both also inside a loop;
 2. Dp = 249, 250 accepted, 251 refused, for every line of the table in section 2;
 3. a call at 240 open words of a def with a full frame of 250 places; 100 such calls inside each other;
-4. a list that grows with 248, 249 and 250 words open (the routine itself uses up to 2 words); a block used again there;
+4. a list that grows with 248, 249 and 250 words open (the routine pushes 1 word more and asks for it); a block used again there;
 5. random programs with many open words: the code against the meaning.
 Planted mistakes: R missing at the start of a def; R missing at a list; R = 1,992; limit 251; `1 +` missing for the second operand; the words of a call's result not counted.
 
