@@ -726,7 +726,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
     have LE := lst_ex cx K oc D hC hK2 hW hFM as hN tl hl hE hA h8 hhb hr el
     have kv := hk va el
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact leafS_ex _ _ H
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with

@@ -11,12 +11,12 @@ The stop: NAT_HEADLINE.md on keep_round1_attacks (owner's decision: wording C, s
 ## How it is built
 | | in the tree | code |
 |---|---|---|
-| `+ - *` | built-in functions 11 12 13 (10 frees a list) | `g84`: 8, 7 and 12 words with the operands' pop |
+| `+ - *` | built-in functions 11 12 13 (10 frees a list) | `g85`: 8, 7 and 12 words with the operands' pop |
 | `/ %` | `.pair [.bin 9 ..]`, `.pair [.bin 10 ..]`: the operator of `UInt64` in a pair with one field, which no source text gives (the trick of `rd` and `len` on built lists) | as today |
 | `x.toNat`, `k.toUInt64` | comes next, with the words from LISTS's stage `SmlSpec`; the tests make both of loops | |
 
 **The stop needs no new code in front of the program:** the operation writes -4 into x10 and jumps to word 2, the second word of the exit for too little memory. No word number moves.
-Changed code: `Par1` (`v103`, new `v400`), `NumC` (`u35`, `u121`, `k8`), `Own` (`o10`, `o11`, the range of prims), `Gen` (`g84`, `g32`, `g36`). The compiler grows from 852,560 to 855,920 bytes and compiles itself to the same bytes.
+Changed code: `Par1` (`v103`, new `v400`), `NumC` (`u35`, `u121`, `k8`), `Own` (`o10`, `o11`, the range of prims), `Gen` (`g85`, `g32`, `g36`). The compiler grows from 852,560 to 855,920 bytes and compiles itself to the same bytes.
 
 ## Found while testing
 - `*` left its result only on the stack; the code around it also reads t0. Two of eight hand-made programs gave a wrong value. Repaired; every operator must leave its result in both places.

@@ -145,7 +145,7 @@ theorem nb_g {D : List Sig} {G : Nat → Prop} {g : Prop} (np : Nat) (hD : D.len
   | _, _, _, _, .call hc hd _, hl, _, w => ⟨by have := (List.getElem?_eq_some_iff.1 hd).1; omega, w.hd.2, nbL_g np hD hc hl fun c hc => w.kid c hc⟩
   | _, _, _, _, .prim hc hp _, hl, _, w => by
     have h9 := OwnWF.primK_le hp
-    exact ⟨by omega, by rw [w.hd.2, ar_g33 (by rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> omega) (by omega)], nbL_g np hD hc hl fun c hc => w.kid c hc⟩
+    exact ⟨by omega, by rw [w.hd.2, ar_g33 (by rcases kinds_cases hp with h | h | h | h | h | h | h | h | h | h | h | h <;> omega) (by omega)], nbL_g np hD hc hl fun c hc => w.kid c hc⟩
   | _, _, _, _, .cont he, hl, hs, w => ⟨hs (by simp), nb_g np hD he hl (fun h => absurd rfl h) (w.kid _ (by simp [kids]))⟩
 theorem nbL_g {D : List Sig} {G : Nat → Prop} {g : Prop} (np : Nat) (hD : D.length < 2 ^ 32) : ∀ {Γ cs ks}, TyGL D G g Γ cs ks → Γ.length < 2 ^ 32 → (∀ c ∈ cs, WA c) → NBL np cs
   | _, _, _, .nil, _, _ => trivial

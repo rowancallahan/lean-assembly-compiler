@@ -54,6 +54,11 @@ theorem ndAr_cl : NdCl NdAr where
   const _ := trivial
   loc _ _ := trivial
   bin _ _ _ na nb := ⟨na, nb⟩
+  nat op a b c h na nb := by
+    rcases natNd_cases h with ⟨h, rfl⟩ | ⟨-, rfl⟩
+    · refine ⟨?_, (ndArL_iff _).2 (by simpa using ⟨na, nb⟩)⟩
+      rcases h with rfl | rfl | rfl <;> intro _ _ <;> rfl
+    · exact (ndArL_iff _).2 (by intro x hx; rw [List.mem_singleton.1 hx]; exact ⟨na, nb⟩)
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
   pair _ _ h := (ndArL_iff _).2 h

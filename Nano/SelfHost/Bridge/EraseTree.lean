@@ -176,7 +176,7 @@ theorem ar_ty {D : List Sig} {I : List Bool} (hI : IdOK D I) : ∀ {Γ o ks}, Ty
     simp only [ar]; split
     · rename_i hc; simp only [Bool.and_eq_true] at hc; rw [arL_ty hI hl]; exact hI _ _ _ hc.2 h
     · simp only [h]
-  | _, _, _, .prim _ h _ => by simp only [ar]; rcases kinds_cases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (cases h; rfl)
+  | _, _, _, .prim _ h _ => by simp only [ar]; rcases kinds_cases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (cases h; rfl)
 theorem arL_ty {D : List Sig} {I : List Bool} (hI : IdOK D I) : ∀ {Γ l ks}, TyL D Γ l ks → arL D I l = ks.length
   | _, _, _, .nil => rfl
   | _, _, _, .cons h1 h2 _ => by simp only [arL, List.length_append, ar_ty hI h1, arL_ty hI h2]
@@ -460,7 +460,7 @@ theorem ok_er {D : List Sig} {I : List Bool} {b n : Nat} (hI : IdOK D I) : ∀ (
   | .prim _ as, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
-    | prim t hp _ => exact .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (okL_er hI as h r t hl hs hk)
+    | prim t hp _ => exact .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (okL_er hI as h r t hl hs hk)
   | .loop .., _, _, _, _, _, _, _, _, _, ht, _, _, _ => by simp only [era] at ht; cases ht
   | .cont e, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢

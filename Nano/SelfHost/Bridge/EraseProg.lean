@@ -74,7 +74,7 @@ theorem ty_len {cx : Ctx} {D : List Sig} (hD : WidD cx D) : ∀ {Γ S o ks}, TyN
     cases h
     refine ⟨fun v e => ?_, fun _ e => (by cases e)⟩
     cases e; rw [prim_len h1]
-    rcases kinds_cases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (cases hp; rfl)
+    rcases kinds_cases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (cases hp; rfl)
   | _, _, _, _, .cont (sk := sk) t, env, r, h => by
     simp only [ev] at h
     obtain ⟨v, h1, h⟩ := bind_ok h
@@ -182,7 +182,7 @@ theorem er_refl {D : List Sig} {G : Nd → Nat → Prop} {b n : Nat} : ∀ {Γ S
   | _, _, _, _, .letE v h1 h2 _ h, l => .letE (l ▸ h2) (fun _ h => by cases h) (er_refl v l) (er_refl h (by rw [setK_length (by omega)]; exact l))
   | _, _, _, _, .pair h, l => .pair (erL_refl h l)
   | _, _, _, _, .call h _, l => .call (erL_refl h l)
-  | _, _, _, _, .prim h hp _, l => .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (erL_refl h l)
+  | _, _, _, _, .prim h hp _, l => .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (erL_refl h l)
   | _, _, _, _, .cont h, l => .cont (er_refl h l)
 theorem erL_refl {D : List Sig} {G : Nd → Nat → Prop} {b n : Nat} : ∀ {Γ o ks}, TyL D Γ o ks → Γ.length = b → ErL G b n [] o o
   | _, _, _, .nil, _ => .nil

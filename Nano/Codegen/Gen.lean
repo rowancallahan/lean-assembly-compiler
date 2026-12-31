@@ -148,7 +148,7 @@ def g31 (o : Buf) (p : UInt64) : Buf :=
   g83 o2 (g12 5 31 0)
 /-- `+` 11, `-` 12, `*` 13 on Nats: right operand to t1, left to t0, popped to one place.  A result of 2^64 or more: a0 = −4 and on to word 2, the exit's rest.
 `+`: the wrapped sum is below t1; `-`: t0 := t1 first if t0 is below it; `*`: t0 is not 0 and the wrapped product / t0 is not t1.  The result is in t0, too, as after every operator -/
-def g84 (o : Buf) (p : UInt64) : Buf :=
+def g85 (o : Buf) (p : UInt64) : Buf :=
   let o1 := g30 o 8;
   if p == 12 then g83 (g83 (g83 (g83 o1 (g4 7 5 6 8)) (g10 5 6 0)) (g1 32 0 5 5 6)) (g12 5 31 0)
   else
@@ -163,7 +163,7 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
   else if p == 2 then
     g83 (g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
       (g2 g_3 4 5 5 0)) (g12 5 31 0)
-  else if 10 < p then g84 o p
+  else if 10 < p then g85 o p
   else if p == 5 then g83 o (g13 1 (bsize o) 25)
   else if p == 6 then g83 (g83 o (g11 5 5 0)) (g12 5 31 0)
   else if p == 7 then

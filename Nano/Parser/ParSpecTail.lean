@@ -14,9 +14,10 @@ theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → 
     (h : pLoop f cx m a ta ts nx = some res) : res = (a, ta, ts, nx) := by
   have key : HL (fun _ _ _ a ta ts nx e ty r nx' =>
       (∀ t r', ts = .k t :: r' → opInfo t = none) → (e, ty, r, nx') = (a, ta, ts, nx)) f := by
-    refine pLoop_induct (fun _ => { ret := ?_, bin := ?_ }) f
+    refine pLoop_induct (fun _ => { ret := ?_, bin := ?_, nat := ?_ }) f
     · intros; rfl
     · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
+    · intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop _ _ _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
   exact key _ _ _ _ _ _ _ _ _ _ h hts
 
 /-- … and does so for any left operand (forward: the one place here that unfolds `pLoop`) -/

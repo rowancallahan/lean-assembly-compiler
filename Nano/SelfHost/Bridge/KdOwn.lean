@@ -222,7 +222,7 @@ theorem kb_node (hD : DefsC oc D G) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) : ∀ {Γ
     | succ t => simp at he
     | zero =>
       simp at he; subst he
-      rcases kinds_cases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      rcases kinds_cases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
         first | (exact absurd h1 (by decide)) | (cases hp; rfl)
   | _, _, _, _, .cont he, kb, F, F', es, h => by
     rw [chk_cont] at h
