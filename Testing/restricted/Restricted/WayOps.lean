@@ -71,16 +71,13 @@ theorem exec_csrr_mscratch {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitV
   unfold reg; op_eval
 
 theorem exec_csrr_mepc {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec 64)
-    (hv : u.regs.get? .mepc = some v) (al : v.toNat % 4 = 0) :
+    (hv : u.regs.get? .mepc = some v) :
     execute (.Make_instruction_C (.CSRReg (0x341#12, reg 0#5, reg rd, .CSRRS))) u =
-      .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v } := by
+      .ok (.Retire_Success ())
+      { u with regs := xset u.regs rd.toFin (Sail.BitVec.update v 0 0#1) } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
-  have e : BitVec.update v 0 0#1 = v := Proven.update0_even v (by omega)
-  unfold reg
-  sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits]
-    [*, read_access, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not]
-  all_goals (try simp only [show Sail.BitVec.update v 0 0#1 = v from e, e]) <;> rfl
+  unfold reg; op_eval
 
 theorem exec_csrr_mcause {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec 64)
     (hv : u.regs.get? .mcause = some v) :
