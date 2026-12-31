@@ -74,6 +74,9 @@ Proposal: RISC-V and ARM go first, x86-64 follows as a step of its own. Its theo
 Not tried: the proofs about the code generator and the machines, the certificates of the compiler's own source, and `Nano.Expr.SrcFacts` (13 GB). The model sources must not be edited by hand: if one does not build, we need a version made for 4.37 or a compiler option, and the owner decides.
 One toolchain is needed for all targets, because the theorem for each machine puts con-leche and the machine model into one file.
 
+### Trap in Lean 4.37: `decide` on `∀ c ∈ list` over `UInt64` never ends
+The new instance `UInt64.instDecidableForall` tries all 2^64 numbers and wins over the list's instance. Remedy, in the file: `attribute [local instance 2000] List.decidableBAll`.
+
 ## 4. The prelude
 * `PreludeOk.acc` becomes `(checkDecls cfg natOpPinSets pre).isOk`, with `cfg.mode = .verified` and `cfg.allowAxioms = false`. `closePins` is only our name for con-leche's `natOpPinSets` and can go.
 * What the main theorem gives: `model_exists` turns this into `∃ model, IsModel V model (· ∈ constantsOf pre.toList)`. `main_json_model` says the same of a run of the `con-leche` program on a file.
@@ -100,6 +103,14 @@ Each one builds and is a commit of its own.
 **Step 2, the prelude, is done as a file** (`NanoPrelude.lean`, in the patch): `TinyG.lean` passes Lean 4.37 without a change; the seven theorems of `preludeX` stand behind it as ordinary Lean. The original `con-leche` program accepts it as an export (2,539 declarations, 0.25 s) and also **straight from Lean's compiled file, with no export tool between** (67,532 declarations with Lean's core, 16 s). Open: `PreOk` on the new types; it belongs to step 3.
 
 **A second name that follows the Lean version:** the term check on 4.37 finds 1,232 definitions with another term than nano's, all for one reason: Lean's instance for `==` on `UInt64` was private (`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`) and is public now (`instLinearOrderPackageUInt64`). One word in `ExprSpec.beqInstU` must change, and the files generated from it.
+
+**Step 3, the core, builds, and with it all of `bridge/`** (on the gate version, without `UInt8`; in the patch). No sorry, no compiler option, con-leche untouched; `close_prog` and `Model.of` use the three usual axioms.
+* **How:** `Bridge/Sem.lean` keeps our relation `Denotes` as a thin layer and proves that it is con-leche's `eval` (`Denotes.eval`), and that every con-leche model of a stream that passes the Bool `envOk` is a model for the bridge, with the same values (`Model.of`). So most files changed by a few lines only. Nothing imports the old checker any more.
+* **`close_prog` now starts from any model of the prelude** instead of "con-leche accepts it", and says that the prelude's values stay.
+* **One argument is new** (`Loop.lean`: `tele_pt`, `out_same`): a function outside its domain is empty, but the proof point if the function is the proof point. The loops need that both sides agree there too.
+* **`PreOk` holds on the export of `NanoPrelude.lean`** with the new instance name (test by evaluation, `PreOk437.lean`, 10 s); it is false for two damaged exports. The name is a patch of its own (`instance_name437.patch`): with it three bridge files stop, as they should, because the name must also be in `ExprSpec.reserved`, so in the new names table.
+* **Gone:** the test route with one prelude and proof per program (`Gen/KDs`, `Gen/KDec`), the old `ModelExists2`, `Close/Prelude`, `Close/Inst`. `Testing/denotes_real/kdec`, `CloseE2E.lean`, `PreRoots.lean`, `check_prelude.sh` and parts of `Main/` still name them: step 5 and 7.
+* **Open in step 3:** "in every model" (today: there is one, for each model of the prelude).
 
 **Base:** the version with `UInt8` (e82e9bbe4), once it is green. It changes 44 bridge files, but only 285 lines, all but a few in the part that is reused.
 **Who waits:** steps 1 to 3 disturb nobody. From step 4 on, nobody else should change `bridge/` or `Main/`. Until step 7 is merged, the others go on with the old version; their changes to `Nano/` come over by a normal merge.

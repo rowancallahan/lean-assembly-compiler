@@ -1,4 +1,4 @@
-Step 1 of PLAN.md, Lean 4.37, state of local commit 373489144807c750857cb6283ad96f88a1c2ccbb: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+Step 1 of PLAN.md, Lean 4.37, state of local commit a3b6d3de63fcc53c0d5c2c862375e5333087d791: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -697,6 +697,38 @@ index 000000000..403e2ddb8
 +++ b/Testing/denotes_real/NanoPrelude.sha256
 @@ -0,0 +1 @@
 +bec12c49ed294a88fd5071c59d8a17bd848f3605508cccefa2e278be8ce6c5ac
+diff --git a/Testing/denotes_real/PreOk437.lean b/Testing/denotes_real/PreOk437.lean
+new file mode 100644
+index 000000000..6c3434dd8
+--- /dev/null
++++ b/Testing/denotes_real/PreOk437.lean
+@@ -0,0 +1,26 @@
++/- `Bridge.Close.PreOk` on the export of NanoPrelude.lean, by #eval (a test, not a proof), and what the names start with.
++From bridge/, after `git apply ../Testing/denotes_real/instance_name437.patch` (the public name of an instance in Lean 4.37; it also has to be a reserved name, which comes with the new names table):
++P=p.ndjson lake env lean --load-dynlib=CONLECHE/.lake/build/lib/libcon_x2dleche_ConLecheNative.so ../Testing/denotes_real/PreOk437.lean. A check that is false makes it fail. -/
++import Bridge.Close.Gen
++import ConLeche.Frontend.ExportC
++open ConLeche ConLeche.Frontend Bridge Bridge.Close Bridge.Gen Bridge.Real Bridge.Real.Engine Bridge.GenNorm
++open Bridge.Real.NanoDen (nm)
++#eval show IO Unit from do
++  let .ok r := parseChunks [← IO.FS.readBinFile (← IO.getEnv "P").get!] | throw (IO.userError "parse")
++  let pre := r.decls
++  let env := envOf pre
++  let names := (constantsOf pre.toList).map (·.name)
++  let parts := [("preOkM", preOkM pre), ("natPin", natPin pre), ("blocks", IndHeads.blocksOk pre fragBlocks), ("eqPin", eqPin pre),
++    ("preDefsM", preDefsM.all (hasDefn pre)), ("thms", (NanoRDen.opEqT :: bufEqT :: GenTabs.thmsAll).all (hasThm pre)),
++    ("preCasesB", preCasesB pre), ("deqThms", deqThms.all (hasThm pre)), ("basePreEqs", basePreEqs.all (hasThm pre)),
++    ("Decidable", IndHeads.blocksOk pre [((nm "Decidable", decHead), [])]), ("preGenB", preGenB pre), ("preIdeqB", preIdeqB pre),
++    ("nrec_zero", preThmB pre (nm "nrec_zero") nrecZeroStmt), ("nrec_succ", preThmB pre (nm "nrec_succ") nrecSuccStmt),
++    ("bool_sep", preThmB pre (nm "bool_sep") boolSepStmt), ("names", names.all (fun n => !closeName n)),
++    ("consts", env.consts.all (constOk env)), ("falseEq", falseEqOk env), ("natRec", preNatRecB pre)]
++  let bad := parts.filter (!·.2)
++  IO.println s!"{pre.size} declarations, {names.length} constants, {parts.length} checks"
++  let miss := names.filter closeName
++  unless miss.isEmpty do IO.println s!"names that are not the prelude's kind: {miss.map toString}"
++  unless bad.isEmpty do throw (IO.userError s!"false: {bad.map (·.1)}")
++  unless PreOk pre do throw (IO.userError "PreOk is false")
++  IO.println "PreOk"
 diff --git a/Testing/denotes_real/check_prelude437.sh b/Testing/denotes_real/check_prelude437.sh
 new file mode 100755
 index 000000000..fa586a6d2
@@ -711,6 +743,212 @@ index 000000000..fa586a6d2
 +lean -o "$T/NanoPrelude.olean" NanoPrelude.lean > "$T/log" || { cat "$T/log"; exit 1; }
 +"$C" --olean --search-path="$T:$L" -- NanoPrelude
 +[ $# -lt 2 ] || { LEAN_PATH=$T:$L "$2" NanoPrelude -- $(cat NanoPrelude.names) > "$T/p.ndjson"; [ "$(sha256sum < "$T/p.ndjson" | cut -d' ' -f1)" = "$(cat NanoPrelude.sha256)" ] || { echo "another export than the pinned one"; exit 1; }; "$C" -- "$T/p.ndjson"; }
+diff --git a/Testing/denotes_real/instance_name437.patch b/Testing/denotes_real/instance_name437.patch
+new file mode 100644
+index 000000000..72bb2c9b7
+--- /dev/null
++++ b/Testing/denotes_real/instance_name437.patch
+@@ -0,0 +1,200 @@
++diff --git a/Nano/Expr/ExprSpec.lean b/Nano/Expr/ExprSpec.lean
++index 46bee492c..d74ec61fd 100644
++--- a/Nano/Expr/ExprSpec.lean
+++++ b/Nano/Expr/ExprSpec.lean
++@@ -73,12 +73,12 @@ def X.dropHead : X → X
++   | .lt nd t v b => if b.uses 0 then .lt nd t v b else X.inst (.bv 0) 0 b.dropHead
++   | e => e
++ 
++-/-- the BEq instance Lean 4.35.0-rc3 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`; the instance is
++-private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` keeps `instBEqOfDecidableEq` -/
+++/-- the BEq instance Lean 4.37 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`);
+++up to 4.35 the last instance had a private name; `Nat` keeps `instBEqOfDecidableEq` -/
++ def beqInstU : X :=
++   apps (.c "Std.PreorderPackage.toBEq" [0]) [U, apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
++     apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
++-      .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]]
+++      .c "instLinearOrderPackageUInt64" []]]]
++ 
++ /-- for `<`, Lean's `UInt64.decLt` instance takes the operands with their LEADING unused `have`s dropped (observed on fuzz
++ programs with `let` inside a condition); for `==` the `instDecidableEqBool` instance keeps them as they are -/
++diff --git a/bridge/Bridge/Close/LoopNoC.lean b/bridge/Bridge/Close/LoopNoC.lean
++index a83f303d3..fc3f3f551 100644
++--- a/bridge/Bridge/Close/LoopNoC.lean
+++++ b/bridge/Bridge/Close/LoopNoC.lean
++@@ -143,7 +143,7 @@ def emitConsts : List String :=
++    "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
++    "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
++    "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
++-   "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
+++   "instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
++    "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
++    "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "List.nil", "bnew", "Nat.casesOn",
++    "len'", "rd", "len", "put", "bsize", "bget", "bset", "bpush"]
++diff --git a/bridge/Bridge/Close/LoopNoCEmit.lean b/bridge/Bridge/Close/LoopNoCEmit.lean
++index b699f51ee..1210f2a22 100644
++--- a/bridge/Bridge/Close/LoopNoCEmit.lean
+++++ b/bridge/Bridge/Close/LoopNoCEmit.lean
++@@ -93,7 +93,7 @@ theorem allC_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : allC P a = tr
++   have hh_q0 : P "Std.PreorderPackage.toBEq" = true := hc "Std.PreorderPackage.toBEq" (by decide)
++   have hh_q1 : P "Std.LinearPreorderPackage.toPreorderPackage" = true := hc "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
++   have hh_q2 : P "Std.LinearOrderPackage.toLinearPreorderPackage" = true := hc "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
++-  have hh_q3 : P "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" = true := hc "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+++  have hh_q3 : P "instLinearOrderPackageUInt64" = true := hc "instLinearOrderPackageUInt64" (by decide)
++   have hh_Prod_casesOn : P "Prod.casesOn" = true := hc "Prod.casesOn" (by decide)
++   have hh_Prod_mk : P "Prod.mk" = true := hc "Prod.mk" (by decide)
++   have hh_List_nil : P "List.nil" = true := hc "List.nil" (by decide)
++@@ -200,7 +200,7 @@ theorem allC_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a =
++   have hh_q0 : P "Std.PreorderPackage.toBEq" = true := hc "Std.PreorderPackage.toBEq" (by decide)
++   have hh_q1 : P "Std.LinearPreorderPackage.toPreorderPackage" = true := hc "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
++   have hh_q2 : P "Std.LinearOrderPackage.toLinearPreorderPackage" = true := hc "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
++-  have hh_q3 : P "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" = true := hc "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+++  have hh_q3 : P "instLinearOrderPackageUInt64" = true := hc "instLinearOrderPackageUInt64" (by decide)
++   have hh_Prod_casesOn : P "Prod.casesOn" = true := hc "Prod.casesOn" (by decide)
++   have hh_Prod_mk : P "Prod.mk" = true := hc "Prod.mk" (by decide)
++   have hh_List_nil : P "List.nil" = true := hc "List.nil" (by decide)
++@@ -881,7 +881,7 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
++   have hh_q0 : ("Std.PreorderPackage.toBEq" != nS) = true := hN "Std.PreorderPackage.toBEq" (by decide)
++   have hh_q1 : ("Std.LinearPreorderPackage.toPreorderPackage" != nS) = true := hN "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
++   have hh_q2 : ("Std.LinearOrderPackage.toLinearPreorderPackage" != nS) = true := hN "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
++-  have hh_q3 : ("_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" != nS) = true := hN "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+++  have hh_q3 : ("instLinearOrderPackageUInt64" != nS) = true := hN "instLinearOrderPackageUInt64" (by decide)
++   have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
++   have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
++   have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
++@@ -959,7 +959,7 @@ theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
++   have hh_q0 : ("Std.PreorderPackage.toBEq" != nS) = true := hN "Std.PreorderPackage.toBEq" (by decide)
++   have hh_q1 : ("Std.LinearPreorderPackage.toPreorderPackage" != nS) = true := hN "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
++   have hh_q2 : ("Std.LinearOrderPackage.toLinearPreorderPackage" != nS) = true := hN "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
++-  have hh_q3 : ("_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" != nS) = true := hN "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+++  have hh_q3 : ("instLinearOrderPackageUInt64" != nS) = true := hN "instLinearOrderPackageUInt64" (by decide)
++   have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
++   have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
++   have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
++diff --git a/bridge/Bridge/Close/NokComplete.lean b/bridge/Bridge/Close/NokComplete.lean
++index cbc4d21ee..ec0b3579a 100644
++--- a/bridge/Bridge/Close/NokComplete.lean
+++++ b/bridge/Bridge/Close/NokComplete.lean
++@@ -640,20 +640,20 @@ set_option maxHeartbeats 2000000 in
++ theorem decX_eqU {tab : Tab} {eqs : List (Expr × Expr)} {Γ' : List Expr} {K : Nat} {d : Name} {pc pd : Nat}
++     {Γ : List Sh} {ls : List Nat} {a b : X}
++     (ha : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 + 1 +
++-        size (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))) Γ a) NanoDen.u64C = true)
+++        size (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" [])))))) Γ a) NanoDen.u64C = true)
++     (hb : Bridge.Real.Engine.tyOk tab eqs Γ' K (N d (pc + 1 + 1 + size (.app (.c "Eq" ls) (.c "Bool" [])) + 1 +
++-        size (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a)) Γ b) NanoDen.u64C = true) :
++-    decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))).flatMap
+++        size (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a)) Γ b) NanoDen.u64C = true) :
+++    decX tab eqs Γ' K ((opPos pc (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))).flatMap
++         fun p => [(N d p.1 Γ p.2, tr p.2), (N d p.1 Γ p.2, tr p.2.dropHead)])
++-      (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) = true := by
+++      (N d pc Γ (.app (.app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (N d pd Γ (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) (tr (.app (.app (.c "instDecidableEqBool" []) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a) b)) (.c "Bool.true" []))) = true := by
++   have hn : "Eq" ≠ "Prod.casesOn" ∧ "Eq" ≠ "ite" := by decide
++   have hm : "BEq.beq" ≠ "Prod.casesOn" ∧ "BEq.beq" ≠ "ite" := by decide
++   rw [opPos.eq_2, ite_eq_left ⟨hn, hm⟩]
++-  rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) b)) hn rfl,
+++  rw [GenCases.N_app (g := .app (.app (.c "Eq" ls) (.c "Bool" [])) (.app (.app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a) b)) hn rfl,
++     GenCases.N_app (g := .app (.c "Eq" ls) (.c "Bool" [])) hn rfl,
++     GenCases.N_app (g := .c "Eq" ls) hn rfl,
++-    GenCases.N_app (g := .app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) a) hm rfl,
++-    GenCases.N_app (g := .app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []))))) hm rfl,
+++    GenCases.N_app (g := .app (.app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) a) hm rfl,
+++    GenCases.N_app (g := .app (.app (.c "BEq.beq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.PreorderPackage.toBEq" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) (.c "UInt64" [])) (.app (.app (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) (.c "UInt64" [])) (.c "instLinearOrderPackageUInt64" []))))) hm rfl,
++     GenCases.N_app (g := .app (.c "BEq.beq" [0]) (.c "UInt64" [])) hm rfl,
++     GenCases.N_app (g := .c "BEq.beq" [0]) hm rfl]
++   unfold decX
++diff --git a/bridge/Bridge/Gen/Calls.lean b/bridge/Bridge/Gen/Calls.lean
++index 8946954d2..749080f4b 100644
++--- a/bridge/Bridge/Gen/Calls.lean
+++++ b/bridge/Bridge/Gen/Calls.lean
++@@ -235,7 +235,7 @@ def FL : List String :=
++    "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
++    "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
++    "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
++-   "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
+++   "instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
++    "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
++    "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "len'", "rd", "len", "put", "bsize",
++    "bget", "bset", "bpush", "List.nil", "bnew", "Nat.casesOn"]
++diff --git a/bridge/Bridge/Gen/InferN/Ite.lean b/bridge/Bridge/Gen/InferN/Ite.lean
++index 3af213ac4..91080c62a 100644
++--- a/bridge/Bridge/Gen/InferN/Ite.lean
+++++ b/bridge/Bridge/Gen/InferN/Ite.lean
++@@ -151,7 +151,7 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
++         rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
++             ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
++               ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
++-                .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+++                .c "instLinearOrderPackageUInt64" []]]] from rfl]
++         rw [N_spine (by decide) _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
++         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
++         rw [N_spine (by decide) _ (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) rfl]
++diff --git a/bridge/Bridge/Gen/RenProg.lean b/bridge/Bridge/Gen/RenProg.lean
++index bc15fc35d..090d37c3b 100644
++--- a/bridge/Bridge/Gen/RenProg.lean
+++++ b/bridge/Bridge/Gen/RenProg.lean
++@@ -165,7 +165,7 @@ theorem iteCond_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB
++           renN_res hD (n := "Std.PreorderPackage.toBEq") (by decide),
++           renN_res hD (n := "Std.LinearPreorderPackage.toPreorderPackage") (by decide),
++           renN_res hD (n := "Std.LinearOrderPackage.toLinearPreorderPackage") (by decide),
++-          renN_res hD (n := "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64") (by decide)]
+++          renN_res hD (n := "instLinearOrderPackageUInt64") (by decide)]
++       · refine .inr ⟨renX_c hD (by decide), ?_, h _ _ g3, h _ _ g4⟩
++         exact renX_apps_fix hD (by decide) (by simp [renX_c hD (n := "Nat") (by decide),
++           renX_c hD (n := "instDecidableEqNat") (by decide)])
++diff --git a/bridge/Bridge/GenIte.lean b/bridge/Bridge/GenIte.lean
++index 56bd4dd84..900fe1f0a 100644
++--- a/bridge/Bridge/GenIte.lean
+++++ b/bridge/Bridge/GenIte.lean
++@@ -44,7 +44,7 @@ def headsEq : List (Name × Head) :=
++       .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 0)], .app (.const (trName "Std.PreorderPackage") [pu]) (.bvar 1)⟩),
++    (trName "Std.LinearOrderPackage.toLinearPreorderPackage", ⟨[lu], [.sort (.succ pu),
++       .app (.const (trName "Std.LinearOrderPackage") [pu]) (.bvar 0)], .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 1)⟩),
++-   (trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", ⟨[], [],
+++   (trName "instLinearOrderPackageUInt64", ⟨[], [],
++       .app (.const (trName "Std.LinearOrderPackage") [.zero]) u64C⟩),
++    (nm2 "Nat" "beq", ⟨[], [natC, natC], boolTy⟩),
++    (nm2 "deq" "u64", ⟨[], [u64C, u64C], .app (.const (nm "Decidable") []) (eqBC (beqUC (.bvar 1) (.bvar 0)))⟩),
++@@ -727,7 +727,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
++       rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
++           ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
++             ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
++-              .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+++              .c "instLinearOrderPackageUInt64" []]]] from rfl]
++       rw [N_spine (n := "Std.PreorderPackage.toBEq") ⟨by decide, by decide⟩ _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
++       simp only [List.map_cons, List.map_nil, N_c, U, spArgs, size, List.length_cons, List.length_nil]
++       rw [N_spine (n := "Std.LinearPreorderPackage.toPreorderPackage") ⟨by decide, by decide⟩ _
++diff --git a/bridge/Bridge/GenNorm.lean b/bridge/Bridge/GenNorm.lean
++index 2c2b04533..fa7878aa9 100644
++--- a/bridge/Bridge/GenNorm.lean
+++++ b/bridge/Bridge/GenNorm.lean
++@@ -107,13 +107,13 @@ def iteLtNT (s : Sh) : Thm := ⟨(nm "ite_ltN").str (shN s), [natC, natC, trS s,
++ def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy, x, boolC true]
++ def instBC (T : Expr) (dn : String) : Expr :=
++   Engine.apps (.const (nm "instBEqOfDecidableEq") [.zero]) [T, .const (nm dn) []]
++-/-- the UInt64 `BEq` instance Lean 4.35.0-rc3 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
++-leaf is the private `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`) -/
+++/-- the UInt64 `BEq` instance Lean 4.37 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
+++leaf is `instLinearOrderPackageUInt64`) -/
++ def instBU : Expr :=
++   Engine.apps (.const (trName "Std.PreorderPackage.toBEq") [.zero]) [u64C,
++     Engine.apps (.const (trName "Std.LinearPreorderPackage.toPreorderPackage") [.zero]) [u64C,
++       Engine.apps (.const (trName "Std.LinearOrderPackage.toLinearPreorderPackage") [.zero]) [u64C,
++-        .const (trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64") []]]]
+++        .const (trName "instLinearOrderPackageUInt64") []]]]
++ def beqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [u64C, instBU, a, b]
++ /-- `instBU` is closed -/
++ @[simp] theorem substB_instBU (σ : List Expr) : substB σ instBU = instBU := rfl
++diff --git a/bridge/Bridge/Real/Tr.lean b/bridge/Bridge/Real/Tr.lean
++index 417d37737..23f54fb21 100644
++--- a/bridge/Bridge/Real/Tr.lean
+++++ b/bridge/Bridge/Real/Tr.lean
++@@ -23,7 +23,7 @@ def rootStr : Name → String
++ 
++ /-- one name component: a component `0` under the root `_private` is numeric (`Name.num _ 0`), as in Lean's private
++ names `_private.<Module>.0.<name>` (Lean 4.35.0-rc3 elaborates UInt64 `==` through
++-`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); every other component is a string.  So only names
+++`instLinearOrderPackageUInt64`); every other component is a string.  So only names
++ under `_private` change, and no nano identifier, fragment or prelude name is under `_private`. -/
++ def trComp (n : Name) (p : String) : Name :=
++   if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p
 diff --git a/bridge/Bridge/Close/AuxEq.lean b/bridge/Bridge/Close/AuxEq.lean
 index bdc7e63db..0d9988031 100644
 --- a/bridge/Bridge/Close/AuxEq.lean
@@ -1276,7 +1514,7 @@ index d0ef46a1b..ce28ba18a 100644
      | 0, hi => cases hi; rfl
      | 1, hi => cases hi; rfl
 diff --git a/bridge/Bridge/Close/Extend.lean b/bridge/Bridge/Close/Extend.lean
-index b26c4b084..8c7a53fa5 100644
+index b26c4b084..82743ab14 100644
 --- a/bridge/Bridge/Close/Extend.lean
 +++ b/bridge/Bridge/Close/Extend.lean
 @@ -1,21 +1,20 @@
@@ -1329,7 +1567,7 @@ index b26c4b084..8c7a53fa5 100644
      {φ : LevelParam → Nat} {ρ : BVarIdx → V} {e : Expr} {v : V}
      (h : Denotes cval env φ ρ e v) : Denotes (upd cval c.name X) (ext env c) φ ρ e v := by
    induction h with
-@@ -67,13 +53,10 @@ theorem den_ext {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : Co
+@@ -67,13 +53,11 @@ theorem den_ext {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : Co
      rw [← hv]
      exact .const (by rw [find_ext_ne hne]; exact hf) hlen
    | app _ _ ihf iha => exact .app ihf iha
@@ -1340,13 +1578,14 @@ index b26c4b084..8c7a53fa5 100644
 -  | proj_snd ht _ ih => exact .proj_snd (by rw [findProj_ext hfresh hnp]; exact ht) ih
 +  | lam _ _ ihA ihF => exact .lam ihA ihF
 +  | pi _ _ ihA ihB => exact .pi ihA ihB
++  | letE _ _ iha ihb => exact .letE iha ihb
 +  | proj _ ih => exact .proj ih
    | natLit _ ih => exact .natLit ih
 -  | strLit _ ih => exact .strLit ih
  
  /-- a constant other than `c`, read in the extension, is read as before -/
  theorem den_const_back {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : ConstantInfo}
-@@ -86,11 +69,11 @@ theorem den_const_back {cval : Name → (LevelParam → Nat) → V} {env : Env}
+@@ -86,11 +70,11 @@ theorem den_const_back {cval : Name → (LevelParam → Nat) → V} {env : Env}
      simp only [upd, this, Bool.false_eq_true, ite_false]
      exact .const (by rw [← find_ext_ne hne]; exact hf) hlen
  
@@ -1360,7 +1599,7 @@ index b26c4b084..8c7a53fa5 100644
      (hF : c.name ≠ falseName) (hE : c.name ≠ eqName) (X : (LevelParam → Nat) → V)
      (hX : ∀ φ ρ, ∃ T, Denotes (upd M.cval c.name X) (ext env c) φ ρ c.toConstantVal.type T ∧ X φ ∈ˢ T) :
      Model V (ext env c) where
-@@ -102,7 +85,7 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
+@@ -102,7 +86,7 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
        refine ⟨T, hT, ?_⟩
        simpa [upd] using hm
      · obtain ⟨T, hT, hm⟩ := M.mem c' hc φ ρ
@@ -1369,7 +1608,7 @@ index b26c4b084..8c7a53fa5 100644
        have hne : c'.name ≠ c.name := by
          intro h
          have h0 := hfresh
-@@ -116,17 +99,17 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
+@@ -116,17 +100,17 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
  end Bridge.Close
  
  namespace Bridge.Close
@@ -2366,7 +2605,7 @@ index ae017d24d..c14252654 100644
  
  end Bridge.Close
 diff --git a/bridge/Bridge/Close/Loop.lean b/bridge/Bridge/Close/Loop.lean
-index fb6762042..cc7a8e863 100644
+index fb6762042..132a4a71a 100644
 --- a/bridge/Bridge/Close/Loop.lean
 +++ b/bridge/Bridge/Close/Loop.lean
 @@ -7,8 +7,7 @@ The aux defs of the succ body `s` call `n` (every `ite` branch is one), so a loo
@@ -3222,7 +3461,7 @@ index fb6762042..cc7a8e863 100644
      (hz : New natZeroName = false) (hs : New natSuccName = false)
      {φ : LevelParam → Nat} {ρ : BVarIdx → V} {e : Expr} {v : V}
      (h : Denotes cval' env' φ ρ e v) (hn : noCs New e = true) : Denotes cval env φ ρ e v := by
-@@ -1435,18 +1360,15 @@ theorem den_restrict {cval cval' : Name → (LevelParam → Nat) → V} {env' :
+@@ -1435,18 +1360,16 @@ theorem den_restrict {cval cval' : Name → (LevelParam → Nat) → V} {env' :
      exact .const (by rw [← hfind n hne]; exact hf) hlen
    | app _ _ ihf iha =>
      simp only [noCs, Bool.and_eq_true] at hn; exact .app (ihf hn.1) (iha hn.2)
@@ -3237,6 +3476,7 @@ index fb6762042..cc7a8e863 100644
 +    simp only [noCs, Bool.and_eq_true] at hn; exact .lam (ihA hn.1) (fun x hx => ihF x hx hn.2)
 +  | pi _ _ ihA ihB =>
 +    simp only [noCs, Bool.and_eq_true] at hn; exact .pi (ihA hn.1) (fun x hx => ihB x hx hn.2)
++  | letE => simp [noCs] at hn
 +  | proj _ ih => exact .proj (ih hn)
    | @natLit ρ k X' _ ih =>
      refine .natLit (ih ?_)
@@ -3414,7 +3654,7 @@ index b3e772377..ae9dd15cf 100644
  /-! ## the two steps as `StepOut` (the fold's interface) -/
  
 diff --git a/bridge/Bridge/Close/Mono.lean b/bridge/Bridge/Close/Mono.lean
-index acaaa824f..dc747ab9e 100644
+index acaaa824f..ea538675c 100644
 --- a/bridge/Bridge/Close/Mono.lean
 +++ b/bridge/Bridge/Close/Mono.lean
 @@ -9,7 +9,7 @@ iterated over a generated stream.
@@ -3446,7 +3686,7 @@ index acaaa824f..dc747ab9e 100644
      (X : (LevelParam → Nat) → V) {φ : LevelParam → Nat} {ρ : BVarIdx → V} {e : Expr} {v : V}
      (h : Denotes (upd cval c.name X) (ext env c) φ ρ e v) (hn : noC c.name e = true) :
      Denotes cval env φ ρ e v := by
-@@ -56,13 +56,11 @@ theorem den_back {cval : Name → (LevelParam → Nat) → V} {c : ConstantInfo}
+@@ -56,13 +56,12 @@ theorem den_back {cval : Name → (LevelParam → Nat) → V} {c : ConstantInfo}
      exact .const (by rw [← find_ext_ne hne]; exact hf) hlen
    | app _ _ ihf iha =>
      simp only [noC, Bool.and_eq_true] at hn; exact .app (ihf hn.1) (iha hn.2)
@@ -3461,11 +3701,12 @@ index acaaa824f..dc747ab9e 100644
 +    simp only [noC, Bool.and_eq_true] at hn; exact .lam (ihA hn.1) (fun x hx => ihF x hx hn.2)
 +  | pi _ _ ihA ihB =>
 +    simp only [noC, Bool.and_eq_true] at hn; exact .pi (ihA hn.1) (fun x hx => ihB x hx hn.2)
++  | letE => simp [noC] at hn
 +  | proj _ ih => exact .proj (ih hn)
    | @natLit ρ k X' _ ih =>
      refine .natLit (ih ?_)
      unfold natLitSupported at hnat
-@@ -75,39 +73,38 @@ theorem den_back {cval : Name → (LevelParam → Nat) → V} {c : ConstantInfo}
+@@ -75,39 +74,38 @@ theorem den_back {cval : Name → (LevelParam → Nat) → V} {c : ConstantInfo}
      | succ k =>
        have n3 : env.find? natSuccName ≠ none := fun h => by rw [h] at h3; cases h3
        simpa [natLitToConstructor, noC] using found_ne hfresh n3
@@ -4118,7 +4359,7 @@ index e513b9548..446c47b5f 100644
      (fun ρ' => by
        have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ') (us := pcL) hfC (by rw [hlpC]; rfl)
 diff --git a/bridge/Bridge/Close/Phi.lean b/bridge/Bridge/Close/Phi.lean
-index e0eb93ed3..7f458cd3a 100644
+index e0eb93ed3..41aaa2cb1 100644
 --- a/bridge/Bridge/Close/Phi.lean
 +++ b/bridge/Bridge/Close/Phi.lean
 @@ -1,11 +1,11 @@
@@ -4176,7 +4417,7 @@ index e0eb93ed3..7f458cd3a 100644
 -  | proj_snd => simp [ecl] at he
 +  | lam _ _ ihA ihF => simp only [ecl, Bool.and_eq_true] at he; exact .lam (ihA he.1) (fun x hx => ihF x hx he.2)
 +  | pi _ _ ihA ihB => simp only [ecl, Bool.and_eq_true] at he; exact .pi (ihA he.1) (fun x hx => ihB x hx he.2)
-+  | proj => simp [ecl] at he
++  | letE | proj => simp [ecl] at he
    | @natLit ρ k X _ ih => exact .natLit (ih (by cases k <;> rfl))
 -  | strLit => simp [ecl] at he
  
@@ -7267,10 +7508,10 @@ index 80d548aef..37cb8651b 100644
    | _, .proj s i e, h, d, hd => by
 diff --git a/bridge/Bridge/Sem.lean b/bridge/Bridge/Sem.lean
 new file mode 100644
-index 000000000..6d4e18a2d
+index 000000000..bb3d052d5
 --- /dev/null
 +++ b/bridge/Bridge/Sem.lean
-@@ -0,0 +1,275 @@
+@@ -0,0 +1,283 @@
 +/- Bridge.Sem: con-leche's current meaning (`IsModel`, `Expr.eval`, ConLeche/IsModel.lean) in the form that the bridge reads.
 +
 +`Expr.eval` gives every term a set.  The bridge works with a relation: `Denotes cval env φ ρ e X`, "in `env`, `e` denotes `X`".  It
@@ -7304,7 +7545,7 @@ index 000000000..6d4e18a2d
 +theorem eq_pt_of_app {A f : V} {B : V → V} (hB : ∀ x, x ∈ˢ A → IsTy (B x)) (hf : f ∈ˢ piS A B) (h : ∀ x, x ∈ˢ A → app f x = pt) : f = pt := by
 +  rw [← lamV_eta hf hB]; exact lamV_eq_pt h
 +
-+/-- `Denotes cval env φ ρ e X`: `e` denotes the set `X`.  No rule for `let`, for free variables and for literals that are not numbers. -/
++/-- `Denotes cval env φ ρ e X`: `e` denotes the set `X`.  No rule for free variables and for literals that are not numbers. -/
 +inductive Denotes (cval : Name → (LevelParam → Nat) → V) (env : Env) (φ : LevelParam → Nat) : (BVarIdx → V) → Expr → V → Prop
 +  | bvar {ρ : BVarIdx → V} {i : BVarIdx} : Denotes cval env φ ρ (.bvar i) (ρ i)
 +  | sort {ρ : BVarIdx → V} {u : Level} : Denotes cval env φ ρ (.sort u) (univ (Level.eval φ u))
@@ -7317,6 +7558,8 @@ index 000000000..6d4e18a2d
 +      (hF : ∀ x, x ∈ˢ A → Denotes cval env φ (push x ρ) body (F x)) : Denotes cval env φ ρ (.lam ty body) (lamV A F)
 +  | pi {ρ : BVarIdx → V} {ty body : Expr} {A : V} {B : V → V} (hA : Denotes cval env φ ρ ty A)
 +      (hB : ∀ x, x ∈ˢ A → Denotes cval env φ (push x ρ) body (B x)) : Denotes cval env φ ρ (.forallE ty body) (piV A B)
++  | letE {ρ : BVarIdx → V} {ty a body : Expr} {X Y : V} (ha : Denotes cval env φ ρ a X) (hb : Denotes cval env φ (push X ρ) body Y) :
++      Denotes cval env φ ρ (.letE ty a body) Y
 +  | proj {ρ : BVarIdx → V} {T : Name} {i : Nat} {e : Expr} {P : V} (he : Denotes cval env φ ρ e P) :
 +      Denotes cval env φ ρ (.proj T i e) (field (i + 1) P)
 +  | natLit {ρ : BVarIdx → V} {n : Nat} {X : V} (h : Denotes cval env φ ρ (natLitToConstructor n) X) :
@@ -7331,6 +7574,7 @@ index 000000000..6d4e18a2d
 +  | app _ _ ihf iha => cases hY with | app hf' ha' => rw [ihf hf', iha ha']
 +  | lam _ _ ihA ihF => cases hY with | lam hA' hF' => obtain rfl := ihA hA'; exact lamV_congr fun x hx => ihF x hx (hF' x hx)
 +  | pi _ _ ihA ihB => cases hY with | pi hA' hB' => obtain rfl := ihA hA'; exact piV_congr fun x hx => ihB x hx (hB' x hx)
++  | letE _ _ iha ihb => cases hY with | letE ha' hb' => obtain rfl := iha ha'; exact ihb hb'
 +  | proj _ ih => cases hY with | proj he' => rw [ih he']
 +  | natLit _ ih => cases hY with | natLit h' => exact ih h'
 +
@@ -7386,6 +7630,7 @@ index 000000000..6d4e18a2d
 +  | app _ _ ihf iha => simp only [Expr.eval, ihf, iha]
 +  | lam _ _ ihA ihF => simp only [Expr.eval, ihA]; exact lamV_congr ihF
 +  | pi _ _ ihA ihB => simp only [Expr.eval, ihA]; exact piV_congr ihB
++  | letE _ _ iha ihb => simp only [Expr.eval, iha, ihb]
 +  | proj _ ih => simp only [Expr.eval, ih]
 +  | @natLit ρ n X _ ih => rw [← ih]; cases n <;> rfl
 +
@@ -7393,13 +7638,14 @@ index 000000000..6d4e18a2d
 +def useOk (env : Env) (n : Name) (us : List Level) : Bool :=
 +  match env.find? n with | some c => us.length == c.toConstantVal.levelParams.length | none => false
 +
-+/-- a term that the relation covers: its constants are in `env`, at the right number of levels; variables below `k`; no `let` … -/
++/-- a term that the relation covers: its constants are in `env`, at the right number of levels; variables below `k` -/
 +def termOk (env : Env) : Nat → Expr → Bool
 +  | k, .bvar i => i < k
 +  | _, .sort _ => true
 +  | _, .const n us => useOk env n us
 +  | k, .app f a => termOk env k f && termOk env k a
 +  | k, .lam t b | k, .forallE t b => termOk env k t && termOk env (k + 1) b
++  | k, .letE t a b => termOk env k t && termOk env k a && termOk env (k + 1) b
 +  | k, .proj _ _ e => termOk env k e
 +  | _, .lit (.natVal _) => useOk env natZeroName [] && useOk env natSuccName []
 +  | _, _ => false
@@ -7427,7 +7673,10 @@ index 000000000..6d4e18a2d
 +    intro k ρ h; simp only [termOk, Bool.and_eq_true] at h
 +    obtain ⟨A, dA⟩ := ht ρ h.1; exact ⟨_, .pi dA fun x _ => (hb (push x ρ) h.2).choose_spec⟩
 +  | proj T i e he => intro k ρ h; simp only [termOk] at h; obtain ⟨P, dP⟩ := he ρ h; exact ⟨_, .proj dP⟩
-+  | fvar | letE => intro k ρ h; simp [termOk] at h
++  | letE t a b _ ha hb =>
++    intro k ρ h; simp only [termOk, Bool.and_eq_true] at h
++    obtain ⟨X, dX⟩ := ha ρ h.1.2; obtain ⟨Y, dY⟩ := hb (push X ρ) h.2; exact ⟨_, .letE dX dY⟩
++  | fvar => intro k ρ h; simp [termOk] at h
 +  | lit l =>
 +    intro k ρ h
 +    cases l with
