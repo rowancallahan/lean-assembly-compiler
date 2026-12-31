@@ -1,4 +1,4 @@
-Step 1 of PLAN.md, Lean 4.37, state of local commit 2cba5c4a17ca86184ac02f0480846e8b5961d632: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+Step 1 of PLAN.md, Lean 4.37, state of local commit 3d213a7712b49dfb67fb2eec4944c9460f0e4519: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -1880,6 +1880,31 @@ index 000000000..fa586a6d2
 +lean -o "$T/NanoPrelude.olean" NanoPrelude.lean > "$T/log" || { cat "$T/log"; exit 1; }
 +"$C" --olean --search-path="$T:$L" -- NanoPrelude
 +[ $# -lt 2 ] || { LEAN_PATH=$T:$L "$2" NanoPrelude -- $(cat NanoPrelude.names) > "$T/p.ndjson"; [ "$(sha256sum < "$T/p.ndjson" | cut -d' ' -f1)" = "$(cat NanoPrelude.sha256)" ] || { echo "another export than the pinned one"; exit 1; }; "$C" -- "$T/p.ndjson"; }
+diff --git a/Testing/denotes_real/check_preludeok437.sh b/Testing/denotes_real/check_preludeok437.sh
+new file mode 100755
+index 000000000..6723071f3
+--- /dev/null
++++ b/Testing/denotes_real/check_preludeok437.sh
+@@ -0,0 +1,19 @@
++#!/usr/bin/env bash
++# check_preludeok437.sh CONLECHE_DIR EXPORTER: `Close.preludeOkB`, the condition of the main theorem, is TRUE on the export of NanoPrelude.lean and FALSE on two damaged ones.
++# It guards against an empty theorem.  bridge/ must be built (lake build Bridge.Close.PreludeOk).
++set -euo pipefail
++export PATH=$HOME/.elan/bin:$PATH; H=$(cd "$(dirname "$0")" && pwd); C=$(realpath "$1"); X=$(realpath "$2"); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; L=$(cd "$H" && lean --print-prefix)/lib/lean
++cd "$H"; lean -o "$T/NanoPrelude.olean" NanoPrelude.lean > "$T/log" || { cat "$T/log"; exit 1; }
++LEAN_PATH=$T:$L "$X" NanoPrelude -- $(cat NanoPrelude.names) > "$T/good"
++[ "$(sha256sum < "$T/good" | cut -d' ' -f1)" = "$(cat NanoPrelude.sha256)" ] || { echo "another export than the pinned one"; exit 1; }
++sed 's/"str":"deq_u64_eq"/"str":"deq_u64_eq2"/' "$T/good" > "$T/bad1"   # a theorem that the bridge uses is missing
++sed 's/"str":"bool_sep"/"str":"nanoProg"/' "$T/good" > "$T/bad2"          # a name of the program's kind
++cd "$H/../../bridge"
++run() { P="$T/$1" lake env lean --tstack=400000 --load-dynlib="$C/.lake/build/lib/libcon_x2dleche_ConLecheNative.so" ../Testing/denotes_real/PreOk437.lean > "$T/$1.out" 2>&1; }
++run good && grep -qx preludeOkB "$T/good.out" || { cat "$T/good.out"; echo "FAIL: false on the real prelude"; exit 1; }
++for b in bad1 bad2; do
++  cmp -s "$T/good" "$T/$b" && { echo "FAIL: $b is not damaged"; exit 1; }
++  if run $b; then echo "FAIL: true on $b"; exit 1; fi
++  grep -q "error: false: \[" "$T/$b.out" || { cat "$T/$b.out"; echo "FAIL: $b stopped for another reason"; exit 1; }
++done
++echo "preludeOkB: true on the real prelude, false on two damaged ones"
 diff --git a/Testing/denotes_real/instance_name437.patch b/Testing/denotes_real/instance_name437.patch
 new file mode 100644
 index 000000000..0c4a8cbe2
@@ -2077,6 +2102,44 @@ index 000000000..0c4a8cbe2
 + under `_private` change, and no nano identifier, fragment or prelude name is under `_private`. -/
 + def trComp (n : Name) (p : String) : Name :=
 +   if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p
+diff --git a/Testing/denotes_real/statement_words.lean b/Testing/denotes_real/statement_words.lean
+new file mode 100644
+index 000000000..ec6c9b9df
+--- /dev/null
++++ b/Testing/denotes_real/statement_words.lean
+@@ -0,0 +1,32 @@
++/- What the statement of `Joint.nano_theorem` is made of: every definition it reaches (values of definitions, types of theorems), with file and lines;
++MEAN: con-leche's meaning, PROG: the program as con-leche definitions, EMIT: `emitXs`, PREL: the check of the prelude, MACH: the machine side.  Lean's own library is left out. -/
++import Joint
++import Lean
++open Lean
++/-- everything the statement of `r` is made of: types and values of definitions, types only of theorems -/
++partial def go (e : Environment) (todo : List Name) (s : NameSet) : NameSet := match todo with
++  | [] => s
++  | n :: t => if s.contains n then go e t s else match e.find? n with
++    | none => go e t s
++    | some c =>
++      let m := (e.getModuleIdxFor? n).map (e.header.moduleNames[·.toNat]!)
++      let top := (m.map (·.getRoot)).getD .anonymous
++      if top == `Init || top == `Std || top == `Lean then go e t s else
++      let v := match c with | .defnInfo d => d.value.getUsedConstants.toList | .inductInfo i => i.ctors | .opaqueInfo o => o.value.getUsedConstants.toList | _ => []
++      go e (c.type.getUsedConstants.toList ++ v ++ t) (s.insert n)
++def report (tag : String) (roots : List Name) (less : NameSet) : CoreM NameSet := do
++  let e ← getEnv
++  let s := go e roots less
++  for n in s.toList do
++    if less.contains n then continue
++    let some m := (e.getModuleIdxFor? n).map (e.header.moduleNames[·.toNat]!) | continue
++    let some r ← findDeclarationRanges? n | continue
++    IO.println s!"{tag}|{m}|{r.range.pos.line}|{r.range.endPos.line}|{n}"
++  return s
++#eval show CoreM Unit from do
++  let e ← getEnv
++  let a ← report "MEAN" [`ConLeche.IsModel, `ConLeche.Expr.eval, `ConLeche.constantsOf, `ConLeche.σ₀, `ConLeche.ρ₀] {}
++  let b ← report "PROG" [`Bridge.Close.progDecls, `Bridge.Real.NanoDen.encL, `Joint.MainIs, `Joint.Consts] a
++  let c ← report "EMIT" [`ExprSpec.emitXs] b
++  let d ← report "PREL" [`Bridge.Close.preludeOkB, `Joint.PreludeOk] c
++  let _ ← report "MACH" ((e.find? `Joint.nano_theorem).get!.type.getUsedConstants.toList) d
 diff --git a/bridge/Bridge/Close/AuxEq.lean b/bridge/Bridge/Close/AuxEq.lean
 index bdc7e63db..0d9988031 100644
 --- a/bridge/Bridge/Close/AuxEq.lean
