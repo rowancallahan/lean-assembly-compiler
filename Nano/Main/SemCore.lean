@@ -15,9 +15,9 @@ the final output keeps the low byte, like Lean's `put` = push `b.toUInt8`) -/
 inductive W | w (x : UInt64) | b (l : List UInt64)
   deriving DecidableEq, Repr
 
-/-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −2), or the AST is ill-formed
+/-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −2), a Nat reached 2^64 (`big`, −4), or the AST is ill-formed
 (never for a parsed program; see `Testing/notes/archive/NANO_V2_MAIN.md`) -/
-inductive Stop | cap | stuck
+inductive Stop | cap | stuck | big
   deriving DecidableEq, Repr
 
 /-- a node's result: a value (`inl`, flat words) or a CONTINUE payload (`inr`) -/
@@ -52,6 +52,10 @@ def prim (cx : Ctx) (p : Nat) (as : List W) : Except Stop (List W) :=
   | 7, [.b l, .w i] => .ok [.w (l.getD i.toNat 0)]
   | 8, [.b l, .w i, .w v] => .ok [.b (l.set i.toNat v)]
   | 9, [.b l, .w v] => push cx.κ l v
+  -- `+ - *` on Nats: Lean's exact result, or the stop exactly when that is 2^64 or more
+  | 11, [.w a, .w b] => if a.toNat + b.toNat < 2 ^ 64 then .ok [.w (a + b)] else .error .big
+  | 12, [.w a, .w b] => .ok [.w (if a < b then 0 else a - b)]
+  | 13, [.w a, .w b] => if a.toNat * b.toNat < 2 ^ 64 then .ok [.w (a * b)] else .error .big
   | _, _ => .error .stuck
 
 def val (r : Out) : Except Stop (List W) :=

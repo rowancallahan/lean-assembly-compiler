@@ -139,6 +139,18 @@ def bltSig (t : Nat) : List Ps := if t = 40 then [.sh .ls, .sh .uw] else [.sh .l
 def bltNd (pid : Nat) (as : List Nd) : Nd :=
   if pid = 2 then .bin 4 (.prim 7 as) (.pair [.const 255]) else if pid = 3 then .pair [.prim 6 as] else .pair [.pair [.prim 6 as]]
 
+/-- an operator between two Nats, by the operator's code; `none`: Lean's has no form here (shifts and bits).  `+ - *` are the prims 11 12 13 (10 frees a list,
+`Own`): `+` and `*` stop when the result is 2^64 or more, `-` gives 0 below 0.  `/` and `%` are the ones of UInt64.  The pair with one field, which no source
+text gives, says that the operands are Nats: `ExprSpec` writes Lean's operator on Nat -/
+def natNd (op : Nat) (a b : Nd) : Option Nd :=
+  if op = 1 then some (.prim 11 [a, b]) else if op = 2 then some (.prim 12 [a, b]) else if op = 3 then some (.prim 13 [a, b])
+  else if op = 9 ∨ op = 10 then some (.pair [.bin op a b]) else none
+/-- `x.toNat` and `k.toUInt64`: the word itself; `||| 0` and `^^^ 0` in a pair with one field tell them apart -/
+def toNatNd (x : Nd) : Nd := .pair [.bin 5 x (.const 0)]
+def toU64Nd (k : Nd) : Nd := .pair [.bin 8 k (.const 0)]
+/-- TRIAL: `toN x`, `ofN k` until the lexer knows `.toNat`, `.toUInt64` -/
+def cvt (n : List Nat) : Option (Bool × Ps × Sh) := if n = [116, 111, 78] then some (true, .sh .uw, .nt) else if n = [111, 102, 78] then some (false, .sh .nt, .uw) else none
+
 def tyMatch : Ps → Ty → Bool
   | .inp, .inp => true
   | .sh s, .s t => s == t
@@ -227,9 +239,11 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
       match opInfo t with
       | some (op, p) =>
         if p < minp then some (a, ta, ts, nx) else
-        if isU ta then
+        if isNum ta then
           (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
-            if isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx' else none
+            if isU ta ∧ isU tb then pLoop f cx minp (.bin op a b) (.s .uw) r' nx'
+            else if isNum tb ∧ ta.join tb = some (.s .nt) then (natNd op a b).bind fun e => pLoop f cx minp e (.s .nt) r' nx'
+            else none
         else none
       | none => some (a, ta, ts, nx)
     | _ => some (a, ta, ts, nx)
@@ -288,7 +302,7 @@ def pCallDef : Nat → Cx → List Nat → List Tok → Nat → Res
       (pArgs f cx (mv d.cj d.params) r nx).bind fun (as, r1, nx1) =>
         if cntOk d.cj (fr d.cj as) = false then none else
         some (.call id (dropInp d.params (fr d.cj (as.map (·.1)))), .s d.res, r1, nx1)
-    | none => none
+    | none => (cvt n).bind fun (q, p, s) => (pArgs f cx [p] r nx).bind fun (as, r1, nx1) => as.head?.map fun (a, _) => (if q then toNatNd a else toU64Nd a, .s s, r1, nx1)
 
 /-- exactly one atom per parameter -/
 def pArgs : Nat → Cx → List Ps → List Tok → Nat → Option (List (Nd × Ty) × List Tok × Nat)

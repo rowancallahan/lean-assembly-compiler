@@ -20,6 +20,7 @@ def sem (src : List UInt8) (inp : List UInt8) : String :=
   | some (_, as) => match NanoMain.Sem NanoMain.κC as inp with
     | .ok o => " ".intercalate (o.map fun b => toString b.toNat)
     | .error .cap => "cap"
+    | .error .big => "big"
     | .error .stuck => "stuck"
   | none => "?"
 def main (a : List String) : IO Unit := do

@@ -44,6 +44,14 @@ def binX (op : Nat) (a b : X) : X :=
   let (f, i, j) := (OpTab.row op).lc
   apps (.c f [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], a, b]
 
+/-- Lean's operator on Nats, by the operator's code (1 + , 2 -, 3 *, 9 /, 10 %) -/
+def binN (op : Nat) (a b : X) : X :=
+  let (f, i, j) := if op = 1 then ("HAdd.hAdd", "instHAdd", "instAddNat") else if op = 2 then ("HSub.hSub", "instHSub", "instSubNat")
+    else if op = 3 then ("HMul.hMul", "instHMul", "instMulNat") else if op = 9 then ("HDiv.hDiv", "instHDiv", "Nat.instDivNat")
+    else ("HMod.hMod", "instHMod", "Nat.instModNat")
+  let N := X.c "Nat" []
+  apps (.c f [0, 0, 0]) [N, N, N, apps (.c i [0]) [N, .c j []], a, b]
+
 /-- shift free bvars ≥ `c` by `d` -/
 def X.lift (d : Nat) : Nat → X → X
   | k, .bv i => .bv (if i < k then i else i + d)
@@ -201,7 +209,8 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .loc s _ => (match findSlot s bs with | some (_, .nt) => true | _ => false)
   | .ite _ _ _ t e => natE ds bs t && natE ds bs e
   | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
-  | .prim p _ => p == 1
+  | .prim p _ => p == 1 || p == 11 || p == 12 || p == 13
+  | .pair [.bin op _ _] => op == 9 || op == 10 || op == 5
   | .blt p _ => p == 1
   | _ => false
 
@@ -276,6 +285,15 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let B ← sb
     if agree A ea ∧ agree B eb then some (apps (.c "Prod.mk" [0, 0]) [shTy A, shTy B, ax, bx], some (.p A B))
     else none
+  | .pair [.bin op a b] => do
+    if op = 5 ∨ op = 8 then   -- `x.toNat`, `k.toUInt64`
+      let (s, r) := if op = 5 then (Sh.uw, Sh.nt) else (.nt, .uw)
+      let (x, sa) ← emit cx bs (some s) a
+      if sa = some s then some (.app (.c (if op = 5 then "toN" else "ofN") []) x, some r) else none
+    else
+    let (x, sa) ← emit cx bs (some .nt) a
+    let (y, sb) ← emit cx bs (some .nt) b
+    if sa = some .nt ∧ sb = some .nt ∧ (op = 9 ∨ op = 10) then some (binN op x y, some .nt) else none
   | .pair _ => none
   | .call i as => do
     let d ← cx.defs[i]?
@@ -287,6 +305,14 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let xs ← args cx bs d.params as
     some (apps (.c (nameS d.name) []) (mv d.cj xs), some d.res)
   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))
+  | .prim p [a, b] => do
+    if p = 11 ∨ p = 12 ∨ p = 13 then
+      let (x, sa) ← emit cx bs (some .nt) a
+      let (y, sb) ← emit cx bs (some .nt) b
+      if sa = some .nt ∧ sb = some .nt then some (binN (p - 10) x y, some .nt) else none
+    else if p = 5 ∨ p = 0 ∨ 9 < p then none else
+    let (n, ps, r) := primInfo p
+    some (apps (.c n []) (← args cx bs ps [a, b]), some r)
   | .prim p as => do
     if p = 5 ∨ p = 0 ∨ 9 < p then none else
     let (n, ps, r) := primInfo p
