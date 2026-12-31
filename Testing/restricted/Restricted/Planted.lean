@@ -1,5 +1,5 @@
 /- Planted mistakes: wrong versions of the statements, each shown to be false. -/
-import Restricted.Confined
+import Restricted.Box
 import Restricted.Instr
 import Restricted.Witness
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
@@ -73,5 +73,19 @@ theorem planted_wrong_entry : ¬ (∀ (s s' : St) (b : Bool), User s →
   have h := wrong _ _ _ r.cur_privilege r.pmpcfg_n r.pmpaddr_n run 0x80001008 (by omega)
   rw [byte] at h
   simp [machine, Std.ExtHashMap.getElem?_insert] at h
+
+/-- WRONG, the device statement without `DevicesOutside`: everything is open, and a User `sd`
+sets the timer. -/
+theorem planted_no_away : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
+    DevKept s s') := by
+  intro wrong
+  have r := machine_ready 0x00113023#32 0#64 .User openCfg openAdr 0x2004000#64
+  have now : (machine 0x00113023#32 0#64 .User openCfg openAdr 0x2004000#64).regs.get? .mtime
+      = some 0#64 := by simp [machine, Std.ExtDHashMap.get?_insert]
+  have old : (machine 0x00113023#32 0#64 .User openCfg openAdr 0x2004000#64).regs.get? .mtimecmp
+      = some 5#64 := by simp [machine, Std.ExtDHashMap.get?_insert]
+  obtain ⟨t, run, new⟩ := run_store_timer _ r now old
+  have := (new.symm.trans (wrong _ _ _ r.cur_privilege run .mtimecmp (by simp [devRegs]))).trans old
+  simp at this
 
 end Restricted

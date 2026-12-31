@@ -125,6 +125,7 @@ theorem waiting_spec [Scope] [HooksOk] {n : Nat} {wr : WaitReason} {bits : BitVe
       refine h0.move u2 ?_ (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
         (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
         (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
+        (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
       rw [get_set_ne (by decide)]; exact same.mstatus
     obtain ⟨a, b⟩ := same_of_K (km _ h2) (Same.rfl' _) hm
     exact ⟨b, s1, same, a⟩
@@ -235,7 +236,7 @@ theorem handler_spec [Scope] [HooksOk] {sv : Step} {s t : St} {r : Unit} (h0 : S
         simp only [noprint, Bool.false_eq_true, ite_false, pure_bind] at h
         have e := writeReg_ok h
         subst e
-        refine ⟨⟨fun q hq => get_set_ne (fun e => ?_), by rw [get_set_ne (by decide)]⟩, .of_eq rfl,
+        refine ⟨⟨fun q hq => get_set_ne (fun e => ?_), by rw [get_set_ne (by decide)]⟩, .write s .hart_state _ (fun _ => by decide),
           Or.inl ⟨(get_set_ne (by decide)).trans u, by rw [get_set_ne (by decide)],
             get_set_ne (by decide), get_set_ne (by decide)⟩⟩
         subst e; simp [rightsRegs] at hq
@@ -374,7 +375,7 @@ theorem first_spec [Scope] [HooksOk] {n : Nat} {w : Bool} {s t : St} {sv : Step}
           = (s.regs.get? .mstatus).map (· &&& execMask) := by
         rw [b.mstatus, get_set_ne (by decide), a.mstatus]
       have ut : User t := (keep _ (by simp [fixedRegs]) (by decide)).trans u
-      have mem : MemOk s t := a.mem.trans ((MemOk.of_eq rfl).trans b.mem)
+      have mem : MemOk s t := a.mem.trans ((MemOk.write s1 .hart_state _ (fun _ => by decide)).trans b.mem)
       refine ⟨ut, ⟨fun q hq => keep q ?_ ?_, ?_⟩, mem,
         ⟨ut, ms, keep _ (by simp [fixedRegs]) (by decide),
           keep _ (by simp [fixedRegs]) (by decide)⟩, good, Or.inr ?_⟩
@@ -411,13 +412,21 @@ theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Star
   obtain ⟨sv, s3, k1, h⟩ := bind_ok (x := first n w) h
   have h2 : Start s2 := h0.move u2 ms2.2.1 (f02.regs _ (by simp [rightsRegs]))
     (f02.regs _ (by simp [rightsRegs])) (f02.regs _ (by simp [rightsRegs]))
+    (f02.regs _ (by simp [rightsRegs]))
   obtain ⟨u3, r3, m3, st3, good, hart⟩ := first_spec h2 k1
   have h3 : Start s3 := h2.move u3 st3.2.1 (r3.regs _ (by simp [rightsRegs]))
     (r3.regs _ (by simp [rightsRegs])) (r3.regs _ (by simp [rightsRegs]))
+    (r3.regs _ (by simp [rightsRegs]))
   obtain ⟨_, s4, k2, h⟩ := bind_ok (x := handler sv) h
   obtain ⟨r4, m4, out⟩ := handler_spec h3 good k2
   have tailmem := (tail_spec h).1
-  have m04 : MemOk s t := f02.mem.trans (m3.trans (m4.trans (.of_eq tailmem)))
+  have m5 : MemOk s4 t := by
+    refine ⟨fun a _ => by rw [tailmem], fun _ q hq => ?_⟩
+    rcases (tail_spec h).2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
+    · rfl
+    · refine k q ?_ ?_ ?_
+      all_goals rintro rfl; simp [devRegs] at hq
+  have m04 : MemOk s t := f02.mem.trans (m3.trans (m4.trans m5))
   have r04 : Rights s s4 := (Rights.of_frame f02).trans (r3.trans r4)
   -- the trap vector registers at the trap are those at the start
   have tm : s3.regs.get? .mtvec = s.regs.get? .mtvec :=

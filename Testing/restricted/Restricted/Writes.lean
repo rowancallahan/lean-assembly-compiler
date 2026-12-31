@@ -16,14 +16,14 @@ theorem K_writeByte {s0 : St} (a : Nat) (v : BitVec 8)
     refine ⟨rfl, ag.regs, ag.choice, ag.tags, ag.cycles, ag.output, fun x l u => ?_⟩
     change (s.mem.insert a v)[x]? = (t.mem.insert a v)[x]?
     rw [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem?_insert, ag.mem x l u]
-  refine ⟨⟨hs.regs, hs.mstatus, fun x hx => ?_⟩, trivial⟩
+  refine ⟨⟨hs.regs, hs.mstatus, fun x hx => ?_, fun d => hs.mem.2 d⟩, trivial⟩
   change (s.mem.insert a v)[x]? = _
   have : a ≠ x := by
     have := h hx.1
     omega
   rw [Std.ExtHashMap.getElem?_insert]
   simp [this]
-  exact hs.mem x hx
+  exact hs.mem.1 x hx
 
 theorem K_forMem {α} {s0 : St} (l : List α) (f : α → SailM PUnit) (h : ∀ a ∈ l, K s0 (f a)) :
     K s0 (l.forM f) := by
@@ -79,6 +79,8 @@ theorem keeps.LeanRV64D.Functions.checked_mem_write [HooksOk] {s0 : St} (h0 : St
     | refine K_throw_bind _ ?_ _
     | exact K_lift (K_write_ram h0 _ _ _ _ _
         ((by assumption : _ → InWindow _ _) ((by assumption : Small _ → Small _) small)))
+    | exact K_lift (keeps.LeanRV64D.Functions.mmio_write h0 _ _ _ (fun _ =>
+        (by assumption : _ → InWindow _ _) ((by assumption : Small _ → Small _) small)))
     | keeps_step
     | apply K_untilFuelM (m := SailME (Result Bool (physaddr × ExceptionType))) (α := Bool × Nat × Bool)
     | dsimp only

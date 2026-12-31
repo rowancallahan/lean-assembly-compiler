@@ -172,7 +172,7 @@ theorem mret_to_user [QuietHooks] {s t : St} {r : ExecutionResult} {m0 : BitVec 
   obtain ⟨_, s4, k4, h⟩ := bind_ok h
   have low4 : Low s4 := by
     have e := still_of_eq (name_mstatus _) k4
-    exact low3.same ⟨fun _ _ => by rw [e.1], by rw [e.1], .of_eq e.2⟩
+    exact low3.same ⟨fun _ _ => by rw [e.1], by rw [e.1], .of_eq e.2 e.1⟩
   have noprint : get_config_print_exception () = false := by decide
   simp only [noprint, Bool.false_eq_true, ite_false, pure_bind] at h
   obtain ⟨pc, s5, k5, h⟩ := bind_ok h

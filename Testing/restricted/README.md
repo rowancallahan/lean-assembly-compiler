@@ -19,7 +19,8 @@ Every instruction word, exceptions and interrupts, direct and vectored mode.
 
 ## Statement 2 (`user_step_rights`)
 The same step changes none of: mtvec, stvec, medeleg, mideleg, satp, pmpcfg, pmpaddr, misa, mie,
-mcounteren, scounteren, menvcfg, senvcfg, mseccfg, mscratch, sscratch, mstateen0-3, sstateen0-3.
+mcounteren, scounteren, menvcfg, senvcfg, mseccfg, mscratch, sscratch, mstateen0-3, sstateen0-3,
+htif_tohost_base.
 mstatus, field by field (`fields_always`, `fields_no_trap`):
 * never changed: MPRV, SUM, MXR, TVM, TW, TSR, XS, and every bit not named below;
 * changed only by a trap: SIE, MIE, SPIE, MPIE, SPP, MPP, SPELP, MPELP;
@@ -47,6 +48,14 @@ until the first step that leaves User mode, that step included.
   User mode. `mret_to_user` (Mret.lean): an `mret` from Machine with MPP = User ends in User with
   MPRV = 0. It is about the instruction's execution, not a whole step.
 
+## Devices (`user_step_devices`, Restricted/Box.lean)
+If `[lo, hi)` also holds no device (`DevicesOutside`: not touching CLINT `0x2000000` +0xC0000, the
+interrupt generator `0xC000000` +0x20, or `htif_tohost` +8), a User step changes none of
+`devRegs`: mtimecmp, mip, sig_meip, sig_seip and the htif registers. So no store sets the timer,
+raises a software interrupt or ends the machine. The clock (`mtime`, the timer bit of `mip`) moves
+with the platform's tick, outside `try_step`. Assumes also `QuietDevices` (the hooks write no
+device register). Planted: `planted_no_away` (window over CLINT: a `sd` sets the timer).
+
 ## Reading (`same_step`, Restricted/Reading.lean)
 `Agree lo hi s t`: all registers and everything else equal, except memory outside `[lo, hi)`. From a
 User state `s` with the hypotheses of statement 3 and `senvcfg.SSE = 0`, and any `t` that agrees,
@@ -73,10 +82,6 @@ outside. `same_run`: the same over User steps.
 * Only steps that end `.ok`. Not covered: the model's errors `User` (`internal_error`,
   unimplemented), `Assertion`, `Unreachable` (missing register), `OutOfMemoryRange`, `Exit`.
   See ERRORS.md.
-* Stores to devices that the model keeps in registers (CLINT: `mtimecmp`, the MSI bit of `mip`;
-  HTIF: the `htif_*` registers) are not covered by any statement: nothing here says that a User
-  program cannot set the timer or end the machine. They pass the same PMP check, so a region that
-  does not touch their addresses should block them; that is not proved.
 * `QuietHooks` is assumed: the model declares `plat_term_write`, `load_reservation`,
   `cancel_reservation`, `get_16_random_bits` as bare axioms, which could do anything. Assumed only:
   they change none of the registers above, nor mstatus but FS, VS, SD.
@@ -106,6 +111,8 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Confined.lean, Run.lean, Mret.lean | statement 3 |
 | Mutual.lean, Checks.lean, Reads.lean | the mutual recursion; PMP facts; the way from memory |
 | Par.lean, ReadStatement.lean, Reading.lean | reading |
+| Devices.lean | by hand: the way from a store to a device |
+| Box.lean | the whole, for one stay; devices |
 | Many.lean | many steps |
 | Instr.lean, Witness.lean | runs from concrete states |
 | Planted.lean | planted mistakes |

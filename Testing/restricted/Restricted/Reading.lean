@@ -89,11 +89,11 @@ theorem same_step [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi] (s
     (region : Confined lo hi s) (noSSE : ∀ v, s.regs.get? .senvcfg = some v → _get_SEnvcfg_SSE v = 0#1)
     (ag : Agree lo hi s t) : SameStep lo hi s t := by
   intro n w
-  let sc : Scope := ⟨true, lo, hi, true, fun _ => rfl⟩
+  let sc : Scope := ⟨true, lo, hi, true, fun _ => rfl, false, fun h => by cases h⟩
   have hooks : @HooksOk sc :=
-    @HooksOk.of sc _ (fun _ => inferInstance) (fun _ => inferInstanceAs (LocalHooks lo hi))
+    @HooksOk.of sc _ (fun _ => inferInstance) (fun _ => inferInstanceAs (LocalHooks lo hi)) (fun h => by cases h)
   have start : @Start sc s :=
-    @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a) (fun _ => noSSE)
+    @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a) (fun _ => noSSE) (fun h => by cases h)
   have whole : From (try_step n w) s := by
     rw [try_step_eq]
     refine From.bind (.of0 (P0_readReg _) _) (fun p s0 e => ?_)
@@ -110,8 +110,9 @@ theorem same_step [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi] (s
       rw [get_set_ne (by decide)]
       exact (same.regs _ (by simp [fixedRegs])).trans start.user
     have start2 : Start (set s1 .minstret_increment inc) := by
-      refine start.move user ?_ ?_ ?_ ?_
+      refine start.move user ?_ ?_ ?_ ?_ ?_
       · rw [get_set_ne (by decide)]; exact same.mstatus
+      · rw [get_set_ne (by decide)]; exact same.regs _ (by simp [fixedRegs])
       · rw [get_set_ne (by decide)]; exact same.regs _ (by simp [fixedRegs])
       · rw [get_set_ne (by decide)]; exact same.regs _ (by simp [fixedRegs])
       · rw [get_set_ne (by decide)]; exact same.regs _ (by simp [fixedRegs])

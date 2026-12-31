@@ -81,12 +81,12 @@ theorem user_step_confined [QuietHooks] [QuietMemory] (lo hi : Nat) (n : Nat) (w
     (noMPRV : ∀ m, s.regs.get? .mstatus = some m → _get_Mstatus_MPRV m = 0#1)
     (region : Confined lo hi s) (h : try_step n w s = .ok b s') :
     ∀ x, x < lo ∨ hi ≤ x → s'.mem[x]? = s.mem[x]? := by
-  let sc : Scope := ⟨true, lo, hi, false, fun _ => rfl⟩
-  have hooks : @HooksOk sc := @HooksOk.of sc _ (fun _ => inferInstance) (fun h => by cases h)
+  let sc : Scope := ⟨true, lo, hi, false, fun _ => rfl, false, fun h => by cases h⟩
+  have hooks : @HooksOk sc := @HooksOk.of sc _ (fun _ => inferInstance) (fun h => by cases h) (fun h => by cases h)
   have start : @Start sc s :=
-    @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a) (fun h => by cases h)
+    @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a) (fun h => by cases h) (fun h => by cases h)
   intro x out
-  exact (@step_spec sc hooks n w b s s' start h).2.1 x ⟨rfl, out⟩
+  exact (@step_spec sc hooks n w b s s' start h).2.1.1 x ⟨rfl, out⟩
 
 /- The hypotheses can be met: entry 0 opens the code page, entry 1 closes everything else
 (`closedCfg`, `closedAdr`), and a store inside the page is done. -/

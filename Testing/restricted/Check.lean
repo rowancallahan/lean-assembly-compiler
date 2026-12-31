@@ -43,3 +43,5 @@ open Restricted
 #print axioms planted_read
 #print axioms box_stay
 #print axioms box_witness
+#print axioms user_step_devices
+#print axioms planted_no_away

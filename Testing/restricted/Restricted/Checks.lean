@@ -1,14 +1,9 @@
 /- The facts every access to memory rests on: what the PMP check, the splitting and the
 privilege say. -/
-import Restricted.Mutual
+import Restricted.Devices
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace Restricted
-
-/-- The `w` bytes from `a` are inside the window, when the window is watched. -/
-def InWindow [Scope] (a : physaddr) (w : Nat) : Prop :=
-  match a with
-  | .Physaddr x => Scope.on = true → Scope.lo ≤ x.toNat ∧ x.toNat + w ≤ Scope.hi
 
 variable [Scope]
 
@@ -113,7 +108,8 @@ theorem K_effPriv [HooksOk] {s0 : St} (h0 : Start s0) {β} [Post β]
       (hs.regs _ (by simp [fixedRegs])).trans h0.user
     have eq := (readReg_ok e)
     exact (h0.move user hs.mstatus (hs.regs _ (by simp [fixedRegs]))
-      (hs.regs _ (by simp [fixedRegs])) (hs.regs _ (by simp [fixedRegs]))).mprv on m eq.2
+      (hs.regs _ (by simp [fixedRegs])) (hs.regs _ (by simp [fixedRegs]))
+      (hs.regs _ (by simp [fixedRegs]))).mprv on m eq.2
   refine K_readPriv h0.user _ ?_
   by_cases on : Scope.on = true
   · have eff : effectivePrivilege acc m .User = pure .User := by

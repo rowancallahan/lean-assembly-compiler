@@ -25,13 +25,13 @@ keeps_closure LeanRV64D.Functions.shouldWakeForInterrupt
 keeps_closure LeanRV64D.Functions.exception_delegatee
 
 /-- The window that is all of memory: nothing about memory is claimed. -/
-@[reducible] def Scope.all : Scope := ⟨false, 0, 0, false, fun h => h⟩
+@[reducible] def Scope.all : Scope := ⟨false, 0, 0, false, fun h => h, false, fun h => h⟩
 
 theorem Start.all {s : St} (u : User s) : @Start Scope.all s :=
-  @Start.mk Scope.all s u (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
+  @Start.mk Scope.all s u (fun h => by cases h) (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
 
 theorem HooksOk.all [QuietHooks] : @HooksOk Scope.all :=
-  @HooksOk.of Scope.all _ (fun h => by cases h) (fun h => by cases h)
+  @HooksOk.of Scope.all _ (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
 
 
 /- Reading a run backwards: what must have happened if it ended `.ok`. -/
@@ -83,7 +83,7 @@ def trapMask : BitVec 64 := execMask &&& ~~~((1#64 <<< 1) ||| (1#64 <<< 3) ||| (
 def rightsRegs : List Register :=
   [.mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n, .misa, .mie, .mcounteren,
    .scounteren, .menvcfg, .senvcfg, .mseccfg, .mscratch, .sscratch, .mstateen0, .mstateen1,
-   .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3]
+   .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3, .htif_tohost_base]
 
 structure Frame [Scope] (s t : St) : Prop where
   regs : ∀ r ∈ rightsRegs, t.regs.get? r = s.regs.get? r
@@ -98,7 +98,7 @@ theorem Frame.trans [Scope] {a b c : St} (h : Frame a b) (g : Frame b c) : Frame
     h.mem.trans g.mem⟩
 
 theorem Frame.of_regs [Scope] {s t : St} (h : t.regs = s.regs ∧ t.mem = s.mem) : Frame s t :=
-  ⟨fun _ _ => by rw [h.1], by rw [h.1], by rw [h.1], .of_eq h.2⟩
+  ⟨fun _ _ => by rw [h.1], by rw [h.1], by rw [h.1], .of_eq h.2 h.1⟩
 
 theorem trap_and (x : BitVec 64) : x &&& execMask &&& trapMask = x &&& trapMask := by
   have : execMask &&& trapMask = trapMask := by decide
@@ -112,14 +112,16 @@ theorem Frame.of_same [Scope] {s t : St} (h : Same s t) : Frame s t := by
 
 /-- Writing a register that holds no rights. -/
 theorem Frame.set [Scope] (s : St) (r : Register) (v : RegisterType r) (h1 : r ∉ rightsRegs)
-    (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) : Frame s (set s r v) :=
+    (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) (h4 : r ∉ devRegs := by decide) :
+    Frame s (set s r v) :=
   ⟨fun q hq => get_set_ne (fun e => h1 (e ▸ hq)), get_set_ne h2, by rw [get_set_ne h3],
-    .of_eq rfl⟩
+    .write s r v (fun _ => h4)⟩
 
 /-- Writing mstatus with only the trap's own bits different. -/
 theorem Frame.mstatus_set [Scope] (s : St) (v w : BitVec 64) (hv : s.regs.get? .mstatus = some v)
     (h : w &&& trapMask = v &&& trapMask) : Frame s (Restricted.set s .mstatus w) := by
-  refine ⟨fun q hq => get_set_ne (fun e => ?_), get_set_ne (by decide), ?_, .of_eq rfl⟩
+  refine ⟨fun q hq => get_set_ne (fun e => ?_), get_set_ne (by decide), ?_,
+    .write s .mstatus w (fun _ => by decide)⟩
   · subst e; simp [rightsRegs] at hq
   · rw [get_set_eq, hv]; exact congrArg some h
 
@@ -184,13 +186,13 @@ theorem rd_ok {β} {r : Register} {g : RegisterType r → SailM β} {s t : St} {
 /-- A write to a register that holds no rights. -/
 theorem wr_ok [Scope] {β} {r : Register} {v : RegisterType r} {g : PUnit → SailM β} {s t : St} {b : β}
     (h : ((writeReg r v : SailM _) >>= g) s = .ok b t) (h1 : r ∉ rightsRegs)
-    (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) :
+    (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) (h4 : r ∉ devRegs := by decide) :
     ∃ s1, Frame s s1 ∧ s1.regs.get? r = some v ∧ (∀ q, r ≠ q → s1.regs.get? q = s.regs.get? q) ∧
       g () s1 = .ok b t := by
   obtain ⟨_, s1, e, h⟩ := bind_ok (x := (writeReg r v : SailM _)) h
   have e := writeReg_ok e
   subst e
-  exact ⟨_, Frame.set _ _ _ h1 h2 h3, get_set_eq _ _ _, fun q hq => get_set_ne hq, h⟩
+  exact ⟨_, Frame.set _ _ _ h1 h2 h3 h4, get_set_eq _ _ _, fun q hq => get_set_ne hq, h⟩
 
 /-- A write to mstatus that changes only the trap's own bits. -/
 theorem ms_ok [Scope] {β} {w v : BitVec 64} {g : PUnit → SailM β} {s t : St} {b : β}

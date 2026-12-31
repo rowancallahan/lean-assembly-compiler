@@ -331,6 +331,11 @@ def byHand : List Name :=
    ``LeanRV64D.Functions.mem_read_priv, ``LeanRV64D.Functions.mem_read,
    ``LeanRV64D.Functions.read_pte, ``LeanRV64D.Functions.vmem_read_addr,
    ``LeanRV64D.Functions.vmem_read, ``LeanRV64D.Functions.translate_and_read_value,
+   -- the devices: by hand, in Devices.lean
+   ``LeanRV64D.Functions.mmio_write, ``LeanRV64D.Functions.clint_store,
+   ``LeanRV64D.Functions.clint_dispatch, ``LeanRV64D.Functions.sig_store,
+   ``LeanRV64D.Functions.htif_store, ``LeanRV64D.Functions.reset_htif,
+   ``LeanRV64D.Functions.write_mip, ``LeanRV64D.Functions.write_sip,
    ``LeanRV64D.Functions.set_mtvec, ``LeanRV64D.Functions.set_stvec,
    ``LeanRV64D.Functions.zicfilp_restore_elp_on_xret,
    -- printing; only behind `get_config_print_instr`, which is false

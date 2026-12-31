@@ -9,8 +9,9 @@ set_option maxHeartbeats 0
 
 namespace Restricted
 
+/-- The low 4 GiB, devices too: everything allowed by the memory attributes. -/
 def ram : PMA_Region :=
-  ⟨0x80000000#64, 0x80000000#64,
+  ⟨0#64, 0x100000000#64,
     { mem_type := default, cacheable := true, coherent := true, executable := true,
       readable := true, writable := true, read_idempotent := true, write_idempotent := true,
       misaligned_exceptions := default, atomic_support := default, reservability := default,
@@ -27,9 +28,10 @@ def closedAdr : Vector (BitVec 64) 64 :=
   ((Vector.replicate 64 0#64).set 0 0x200001FF#64).set 1 0x3FFFFFFFFFFFFF#64
 
 /-- User mode, `mtvec = 0x1000`, `stvec = 0x2000`, PMP entry 0 (NAPOT, RWX) open to all of
-memory, RAM from `0x80000000`, the word `i` at `0x80000000`, `x2 = 0x80001000`. -/
+memory, attributes over the low 4 GiB, the word `i` at `0x80000000`, `x2 = 0x80001000`. -/
 structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User)
-    (cfg : Vector (BitVec 8) 64 := openCfg) (adr : Vector (BitVec 64) 64 := openAdr) : Prop where
+    (cfg : Vector (BitVec 8) 64 := openCfg) (adr : Vector (BitVec 64) 64 := openAdr)
+    (sp : BitVec 64 := 0x80001000#64) : Prop where
   cur_privilege : s.regs.get? .cur_privilege = some p
   hart_state : s.regs.get? .hart_state = some (.HART_ACTIVE ())
   misa : s.regs.get? .misa = some (0x800000000014112F#64)
@@ -61,7 +63,7 @@ structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User
   htif_tohost_base : s.regs.get? .htif_tohost_base = some (none)
   pma_regions : s.regs.get? .pma_regions = some ([ram])
   x1 : s.regs.get? .x1 = some (0#64)
-  x2 : s.regs.get? .x2 = some (0x80001000#64)
+  x2 : s.regs.get? .x2 = some sp
   PC : s.regs.get? .PC = some (0x80000000#64)
   nextPC : s.regs.get? .nextPC = some (0#64)
   mcounteren : s.regs.get? .mcounteren = some 1#32
@@ -75,7 +77,8 @@ structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User
 
 /-- Such a state exists, for every word and every delegation. -/
 def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User)
-    (cfg : Vector (BitVec 8) 64 := openCfg) (adr : Vector (BitVec 64) 64 := openAdr) : St :=
+    (cfg : Vector (BitVec 8) 64 := openCfg) (adr : Vector (BitVec 64) 64 := openAdr)
+    (sp : BitVec 64 := 0x80001000#64) : St :=
   { (default : St) with
     regs := (∅ : Std.ExtDHashMap Register RegisterType)
       |>.insert .cur_privilege p
@@ -109,7 +112,8 @@ def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User)
       |>.insert .htif_tohost_base (none)
       |>.insert .pma_regions ([ram])
       |>.insert .x1 (0#64)
-      |>.insert .x2 (0x80001000#64)
+      |>.insert .x2 sp
+      |>.insert .mtime 0#64 |>.insert .mtimecmp 5#64
       |>.insert .PC (0x80000000#64)
       |>.insert .nextPC (0#64)
       |>.insert .mcounteren 1#32 |>.insert .scounteren 1#32 |>.insert .mcycle 7#64
@@ -123,8 +127,8 @@ def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User)
       |>.insert 0x80000003 (i.extractLsb' 24 8) }
 
 theorem machine_ready (i : BitVec 32) (d : BitVec 64) (p : Privilege)
-    (cfg : Vector (BitVec 8) 64) (adr : Vector (BitVec 64) 64) :
-    Ready (machine i d p cfg adr) i d p cfg adr := by
+    (cfg : Vector (BitVec 8) 64) (adr : Vector (BitVec 64) 64) (sp : BitVec 64 := 0x80001000#64) :
+    Ready (machine i d p cfg adr sp) i d p cfg adr sp := by
   constructor
   case m0 => simp only [machine, Std.ExtHashMap.getElem?_insert]; rfl
   case m1 => simp only [machine, Std.ExtHashMap.getElem?_insert]; rfl
@@ -324,5 +328,14 @@ theorem run_store_wrong_entry (s : St)
       matching_pma_region_bits_range, override_PMA, Functions.not]
     all_goals rfl
   all_goals simp [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem_insert]
+
+/-- With everything open and `x2` at `mtimecmp`, `sd x1, 0(x2)` sets the timer. -/
+theorem run_store_timer (s : St)
+    (h : Ready s 0x00113023#32 0#64 .User openCfg openAdr 0x2004000#64)
+    (now : s.regs.get? .mtime = some 0#64) (old : s.regs.get? .mtimecmp = some 5#64) :
+    ∃ t, try_step 0 false s = .ok false t ∧ t.regs.get? .mtimecmp = some 0#64 := by
+  refine ⟨?_, ?w, ?_⟩
+  case w => runs h
+  all_goals simp [Std.ExtDHashMap.get?_insert]
 
 end Restricted

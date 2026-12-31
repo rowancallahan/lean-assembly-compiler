@@ -12,15 +12,34 @@ class Scope where
   hi : Nat
   par : Bool
   par_on : par = true → on = true
+  /-- `dev`: the device registers are not written -/
+  dev : Bool
+  dev_on : dev = true → on = true
 
-/-- Memory outside the window is as before. -/
+/-- The registers the model keeps its devices in: CLINT, the simple interrupt generator, HTIF. -/
+def devRegs : List Register :=
+  [.mtimecmp, .mip, .sig_meip, .sig_seip, .htif_tohost, .htif_done, .htif_exit_code,
+   .htif_cmd_write, .htif_payload_writes, .htif_tohost_base]
+
+/-- Memory outside the window, and the devices when watched, are as before. -/
 def MemOk [Scope] (s t : St) : Prop :=
-  ∀ a, (Scope.on = true ∧ (a < Scope.lo ∨ Scope.hi ≤ a)) → t.mem[a]? = s.mem[a]?
+  (∀ a, (Scope.on = true ∧ (a < Scope.lo ∨ Scope.hi ≤ a)) → t.mem[a]? = s.mem[a]?) ∧
+  (Scope.dev = true → ∀ r ∈ devRegs, t.regs.get? r = s.regs.get? r)
 
-theorem MemOk.refl [Scope] (s : St) : MemOk s s := fun _ _ => rfl
+theorem MemOk.refl [Scope] (s : St) : MemOk s s := ⟨fun _ _ => rfl, fun _ _ _ => rfl⟩
 theorem MemOk.trans [Scope] {a b c : St} (h : MemOk a b) (g : MemOk b c) : MemOk a c :=
-  fun x hx => (g x hx).trans (h x hx)
-theorem MemOk.of_eq [Scope] {s t : St} (h : t.mem = s.mem) : MemOk s t := fun _ _ => by rw [h]
+  ⟨fun x hx => (g.1 x hx).trans (h.1 x hx), fun d r hr => (g.2 d r hr).trans (h.2 d r hr)⟩
+theorem MemOk.of_eq [Scope] {s t : St} (m : t.mem = s.mem) (g : t.regs = s.regs) : MemOk s t :=
+  ⟨fun _ _ => by rw [m], fun _ _ _ => by rw [g]⟩
+
+/-- A write to a register that is not a device's. -/
+theorem MemOk.write [Scope] (s : St) (r : Register) (v : RegisterType r)
+    (h : Scope.dev = true → r ∉ devRegs) : MemOk s { s with regs := s.regs.insert r v } := by
+  refine ⟨fun _ _ => rfl, fun d q hq => ?_⟩
+  have ne : r ≠ q := fun e => h d (e ▸ hq)
+  change (s.regs.insert r v).get? q = _
+  rw [Std.ExtDHashMap.get?_insert]
+  simp [ne]
 
 /- Two states a program confined to `[lo, hi)` cannot tell apart. -/
 
@@ -51,7 +70,7 @@ def fixedRegs : List Register :=
   [.cur_privilege, .hart_state, .mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n,
    .misa, .mie, .mcounteren, .scounteren, .menvcfg, .senvcfg, .mseccfg, .mscratch, .sscratch,
    .mstateen0, .mstateen1, .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3,
-   .mepc, .sepc]
+   .mepc, .sepc, .htif_tohost_base]
 
 /-- All of mstatus but FS (13-14), VS (9-10) and SD (63): float and vector code sets these. -/
 def execMask : BitVec 64 := ~~~((3#64 <<< 9) ||| (3#64 <<< 13) ||| (1#64 <<< 63))
@@ -173,14 +192,16 @@ theorem K_state {s0 : St} {α} [Post α] (x : SailM α)
   have h := h s
   split <;> rename_i heq <;> rw [heq] at h
   · exact ⟨⟨fun r hr => by rw [h.1.1]; exact hs.regs r hr, by rw [h.1.1]; exact hs.mstatus,
-      hs.mem.trans (.of_eq h.1.2)⟩, h.2⟩
+      hs.mem.trans (.of_eq h.1.2 h.1.1)⟩, h.2⟩
   · exact ⟨fun r hr => by rw [h.1]; exact hs.regs r hr, by rw [h.1]; exact hs.mstatus,
-      hs.mem.trans (.of_eq h.2)⟩
+      hs.mem.trans (.of_eq h.2 h.1)⟩
 
 theorem K_writeReg {s0 : St} (r : Register) (v : RegisterType r)
-    (h1 : r ∉ fixedRegs) (h2 : r ≠ .mstatus) : K s0 (writeReg r v : SailM PUnit) := by
+    (h1 : r ∉ fixedRegs) (h2 : r ≠ .mstatus)
+    (h3 : Scope.dev = true → r ∉ devRegs := by intro _; decide) :
+    K s0 (writeReg r v : SailM PUnit) := by
   refine ⟨fun s hs => ?_, fun _ s t _ ag => ⟨rfl, ag.insert r v⟩⟩
-  refine ⟨⟨fun q hq => ?_, ?_, hs.mem⟩, trivial⟩
+  refine ⟨⟨fun q hq => ?_, ?_, hs.mem.trans (.write s r v h3)⟩, trivial⟩
   · have : r ≠ q := fun e => h1 (e ▸ hq)
     change (s.regs.insert r v).get? q = _
     rw [Std.ExtDHashMap.get?_insert]
@@ -207,7 +228,7 @@ theorem K_writeMstatus {s0 : St} (f : BitVec 64 → BitVec 64)
   cases hm : s.regs.get? .mstatus with
   | none => exact hs
   | some v =>
-    refine ⟨⟨fun q hq => ?_, ?_, hs.mem⟩, trivial⟩
+    refine ⟨⟨fun q hq => ?_, ?_, hs.mem.trans (.write s .mstatus _ (fun _ => by decide))⟩, trivial⟩
     · have : Register.mstatus ≠ q := fun e => by subst e; simp [fixedRegs] at hq
       change (s.regs.insert .mstatus (f v)).get? q = _
       rw [Std.ExtDHashMap.get?_insert]

@@ -50,6 +50,16 @@ class QuietMemory : Prop where
   cancel_reservation : ∀ u, KeepsMemory (cancel_reservation u)
   random_bits : ∀ u, KeepsMemory (get_16_random_bits u)
 
+/-- ASSUMPTION, needed only for the statement about devices: the hooks write no device register. -/
+def KeepsDevices {α} (x : SailM α) : Prop :=
+  ∀ s : St, match x s with | .ok _ t | .error _ t => ∀ r ∈ devRegs, t.regs.get? r = s.regs.get? r
+
+class QuietDevices : Prop where
+  term_write : ∀ {α : Type} (x : α), KeepsDevices (plat_term_write x)
+  load_reservation : ∀ a n, KeepsDevices (load_reservation a n)
+  cancel_reservation : ∀ u, KeepsDevices (cancel_reservation u)
+  random_bits : ∀ u, KeepsDevices (get_16_random_bits u)
+
 /-- ASSUMPTION, needed only for statements about reading: a hook run from two states that agree
 ends alike. So it does not read memory outside the window (or whatever it reads, it does not show),
 and `get_16_random_bits` gives the same answer in both runs. -/
@@ -78,23 +88,26 @@ class HooksOk [Scope] : Prop where
 theorem harmless_of [Scope] {α} {x : SailM α} (r : KeepsRights x)
     (m : Scope.on = true → KeepsMemory x)
     (p : Scope.par = true → ∀ s t : St, Agree Scope.lo Scope.hi s t →
-      Alike Scope.lo Scope.hi (x s) (x t)) : Harmless x := by
+      Alike Scope.lo Scope.hi (x s) (x t))
+    (d : Scope.dev = true → KeepsDevices x) : Harmless x := by
   refine ⟨fun s => ?_, p⟩
   have r := r s
   have m : ∀ (h : Scope.on = true), _ := fun h => m h s
-  cases e : x s <;> rw [e] at r <;> rw [e] at m <;>
-    exact ⟨r.1, r.2, fun a ha => by rw [m ha.1]⟩
+  have d : ∀ (h : Scope.dev = true), _ := fun h => d h s
+  cases e : x s <;> rw [e] at r <;> rw [e] at m <;> rw [e] at d <;>
+    exact ⟨r.1, r.2, fun a ha => by rw [m ha.1], fun h => d h⟩
 
 theorem HooksOk.of [Scope] [QuietHooks] (m : Scope.on = true → QuietMemory)
-    (p : Scope.par = true → LocalHooks Scope.lo Scope.hi) : HooksOk :=
+    (p : Scope.par = true → LocalHooks Scope.lo Scope.hi)
+    (d : Scope.dev = true → QuietDevices := by intro h; cases h) : HooksOk :=
   ⟨fun x => harmless_of (QuietHooks.term_write x) (fun h => (m h).term_write x)
-     (fun h => (p h).term_write x),
+     (fun h => (p h).term_write x) (fun h => (d h).term_write x),
    fun a n => harmless_of (QuietHooks.load_reservation a n) (fun h => (m h).load_reservation a n)
-     (fun h => (p h).load_reservation a n),
+     (fun h => (p h).load_reservation a n) (fun h => (d h).load_reservation a n),
    fun u => harmless_of (QuietHooks.cancel_reservation u) (fun h => (m h).cancel_reservation u)
-     (fun h => (p h).cancel_reservation u),
+     (fun h => (p h).cancel_reservation u) (fun h => (d h).cancel_reservation u),
    fun u => harmless_of (QuietHooks.random_bits u) (fun h => (m h).random_bits u)
-     (fun h => (p h).random_bits u)⟩
+     (fun h => (p h).random_bits u) (fun h => (d h).random_bits u)⟩
 
 theorem Same.trans [Scope] {a b c : St} (h : Same a b) (g : Same b c) : Same a c :=
   ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.mstatus.trans h.mstatus, h.mem.trans g.mem⟩
@@ -116,6 +129,14 @@ theorem mprv_mask (v : BitVec 64) : _get_Mstatus_MPRV (v &&& execMask) = _get_Ms
   subst this
   simp [_get_Mstatus_MPRV, Sail.BitVec.extractLsb, execMask]
 
+/-- `[lo, hi)` stays away from `[base, base + size)`, not even touching it. -/
+def Clear (lo hi base size : Nat) : Prop := hi < base ∨ base + size < lo
+
+/-- The window holds no device: CLINT, the simple interrupt generator, HTIF. -/
+def DevicesOutside (lo hi : Nat) (s : St) : Prop :=
+  Clear lo hi 0x2000000 0xC0000 ∧ Clear lo hi 0xC000000 0x20 ∧
+  ∀ b, s.regs.get? .htif_tohost_base = some (some b) → Clear lo hi b.toNat 8 ∧ b.toNat + 8 < 2^64
+
 /-- Where a run starts. The last two only matter when memory is watched. -/
 structure Start [Scope] (s0 : St) : Prop where
   user : User s0
@@ -124,15 +145,19 @@ structure Start [Scope] (s0 : St) : Prop where
     s.regs.get? .pmpaddr_n = s0.regs.get? .pmpaddr_n → Confined Scope.lo Scope.hi s
   -- reading only: User shadow stacks are off (see README)
   sse : Scope.par = true → ∀ v, s0.regs.get? .senvcfg = some v → _get_SEnvcfg_SSE v = 0#1
+  -- devices only
+  away : Scope.dev = true → DevicesOutside Scope.lo Scope.hi s0
 
 /-- A later state in User mode with the same mstatus fields and PMP registers starts a run too. -/
 theorem Start.move [Scope] {s t : St} (h0 : Start s) (u : User t)
     (ms : (t.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask))
     (c : t.regs.get? .pmpcfg_n = s.regs.get? .pmpcfg_n)
     (a : t.regs.get? .pmpaddr_n = s.regs.get? .pmpaddr_n)
-    (e : t.regs.get? .senvcfg = s.regs.get? .senvcfg) : Start t := by
+    (e : t.regs.get? .senvcfg = s.regs.get? .senvcfg)
+    (b : t.regs.get? .htif_tohost_base = s.regs.get? .htif_tohost_base) : Start t := by
   refine ⟨u, fun on m hm => ?_, fun on s' c' a' => h0.pmp on s' (c'.trans c) (a'.trans a),
-    fun p v hv => h0.sse p v (e ▸ hv)⟩
+    fun p v hv => h0.sse p v (e ▸ hv), fun d =>
+      ⟨(h0.away d).1, (h0.away d).2.1, fun x hx => (h0.away d).2.2 x (b ▸ hx)⟩⟩
   rw [hm] at ms
   cases hm0 : s.regs.get? .mstatus with
   | none => rw [hm0] at ms; cases ms
