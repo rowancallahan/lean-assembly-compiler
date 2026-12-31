@@ -52,8 +52,8 @@ seal inv in
 theorem unsub_is (x : List UInt8) (b : Buf) : unsub x b = inv x (set8 b ((low8 b).unaff ones)) := rfl
 theorem shift_is (x : List UInt8) (b : Buf) : shift x b = set8 b ((low8 b).map (rows x)) := rfl
 theorem unshift_is (x : List UInt8) (b : Buf) : unshift x b = set8 b ((low8 b).map (unrows x)) := rfl
-theorem premix_is (x : List UInt8) (b : Buf) : premix x b = set8 b (V.plus4 (low8 b) (V.add (low8 b) ((low8 b).map (over x)))) := rfl
-theorem mix_is (x : List UInt8) (b : Buf) : mix x b = set8 b (let n := (low8 b).map (next x); let t := V.add (low8 b) n; V.add (V.add t.two n) (t.map (over x))) := rfl
+theorem premix_is (x : List UInt8) (b : Buf) : premix x b = set8 b (V.plus4 (low8 b) (V.add (low8 b) ((low8 b).map (second x)))) := rfl
+theorem mix_is (x : List UInt8) (b : Buf) : mix x b = set8 b (let n := (low8 b).map (next x); let t := V.add (low8 b) n; V.add (V.add t.two n) (t.map (second x))) := rfl
 /-! ## Cells -/
 theorem bget_set (b : Buf) (i j v : UInt64) : bget (bset b i v) j = if i = j ∧ i.toNat < b.length then v else bget b j := by
   unfold bget bset; rw [List.getD_eq_getElem?_getD, List.getElem?_set, List.getD_eq_getElem?_getD]

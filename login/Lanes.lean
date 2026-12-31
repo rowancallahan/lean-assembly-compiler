@@ -63,15 +63,15 @@ theorem next_bit (x : List UInt8) (a : UInt64) {j : Nat} (h : j < 64) : (next x 
   generalize a.toNat.testBit = A
   revert j; apply below64
   simp [turned, unturned, after, Nat.testBit]
-theorem over_bit (x : List UInt8) (a : UInt64) {j : Nat} (h : j < 64) : (over x a).toNat.testBit j = a.toNat.testBit (after 2 j) := by
-  unfold over; dsimp only; simp only [UInt64.toNat_xor, Nat.testBit_xor, bit_shr _ _ _ _ (show (2 : UInt64).toNat < 64 by decide), bit_shl _ _ _ _ (show (2 : UInt64).toNat < 64 by decide) h]
+theorem second_bit (x : List UInt8) (a : UInt64) {j : Nat} (h : j < 64) : (second x a).toNat.testBit j = a.toNat.testBit (after 2 j) := by
+  unfold second; dsimp only; simp only [UInt64.toNat_xor, Nat.testBit_xor, bit_shr _ _ _ _ (show (2 : UInt64).toNat < 64 by decide), bit_shl _ _ _ _ (show (2 : UInt64).toNat < 64 by decide) h]
   generalize a.toNat.testBit = A
   revert j; apply below64
   simp [turned, unturned, after, Nat.testBit]
 theorem lane_rows (x : List UInt8) (a : W) {j : Nat} (h : j < 64) : lane (a.map (rows x)) j = lane a (turned j) := by simp only [lane, V.map, rows_bit x _ h]
 theorem lane_unrows (x : List UInt8) (a : W) {j : Nat} (h : j < 64) : lane (a.map (unrows x)) j = lane a (unturned j) := by simp only [lane, V.map, unrows_bit x _ h]
 theorem lane_next (x : List UInt8) (a : W) {j : Nat} (h : j < 64) : lane (a.map (next x)) j = lane a (after 1 j) := by simp only [lane, V.map, next_bit x _ h]
-theorem lane_over (x : List UInt8) (a : W) {j : Nat} (h : j < 64) : lane (a.map (over x)) j = lane a (after 2 j) := by simp only [lane, V.map, over_bit x _ h]
+theorem lane_second (x : List UInt8) (a : W) {j : Nat} (h : j < 64) : lane (a.map (second x)) j = lane a (after 2 j) := by simp only [lane, V.map, second_bit x _ h]
 theorem after_lt {k j : Nat} (h : j < 64) : after k j < 64 := by unfold after; omega
 theorem turned_lt {j : Nat} (h : j < 64) : turned j < 64 := by unfold turned; omega
 theorem unturned_lt {j : Nat} (h : j < 64) : unturned j < 64 := by unfold unturned; omega
@@ -92,8 +92,8 @@ theorem unshift_goes (l : 32 ≤ b.length) (s : Shows (low8 b) f) : Goes b (unsh
   rw [unshift_is]; exact ⟨_, set8_low _ _ l, fun j h => by rw [lane_unrows x _ h, s _ (unturned_lt h)]⟩
 theorem mix_goes (l : 32 ≤ b.length) (s : Shows (low8 b) f) : Goes b (mix x b) fun j => AES.xtime (f j ^^^ f (after 1 j)) ^^^ f (after 1 j) ^^^ (f (after 2 j) ^^^ f (after 1 (after 2 j))) := by
   rw [mix_is]; refine ⟨_, set8_low _ _ l, fun j h => ?_⟩
-  dsimp only; rw [lane_add, lane_add, lane_two, lane_over x _ h, lane_add, lane_add, lane_next x _ h, lane_next x _ (after_lt h), s j h, s _ (after_lt h), s _ (after_lt h), s _ (after_lt (after_lt h)), add_bits, two_bits, add_bits, add_bits, add_bits]
+  dsimp only; rw [lane_add, lane_add, lane_two, lane_second x _ h, lane_add, lane_add, lane_next x _ h, lane_next x _ (after_lt h), s j h, s _ (after_lt h), s _ (after_lt h), s _ (after_lt (after_lt h)), add_bits, two_bits, add_bits, add_bits, add_bits]
 theorem premix_goes (l : 32 ≤ b.length) (s : Shows (low8 b) f) : Goes b (premix x b) fun j => f j ^^^ AES.xtime (AES.xtime (f j ^^^ f (after 2 j))) := by
   rw [premix_is]; refine ⟨_, set8_low _ _ l, fun j h => ?_⟩
-  rw [lane_plus4, lane_add, lane_over x _ h, s j h, s _ (after_lt h), add_bits, four_bits]
+  rw [lane_plus4, lane_add, lane_second x _ h, s j h, s _ (after_lt h), add_bits, four_bits]
 end Seal

@@ -90,7 +90,7 @@ def next (x : List UInt8) (a : UInt64) : UInt64 :=
   let p := a >>> 1;
   let q := a <<< 3;
   (p &&& 0x7777777777777777) ^^^ (q &&& 0x8888888888888888)
-def over (x : List UInt8) (a : UInt64) : UInt64 :=
+def second (x : List UInt8) (a : UInt64) : UInt64 :=
   let p := a >>> 2;
   let q := a <<< 2;
   (p &&& 0x3333333333333333) ^^^ (q &&& 0xCCCCCCCCCCCCCCCC)
@@ -140,7 +140,7 @@ def mix (x : List UInt8) (b : Buf) : Buf :=
   let t5 := a5 ^^^ n5;
   let t6 := a6 ^^^ n6;
   let t7 := a7 ^^^ n7;
-  bset (bset (bset (bset (bset (bset (bset (bset b 0 (t7 ^^^ n0 ^^^ over x t0)) 1 (t0 ^^^ t7 ^^^ n1 ^^^ over x t1)) 2 (t1 ^^^ n2 ^^^ over x t2)) 3 (t2 ^^^ t7 ^^^ n3 ^^^ over x t3)) 4 (t3 ^^^ t7 ^^^ n4 ^^^ over x t4)) 5 (t4 ^^^ n5 ^^^ over x t5)) 6 (t5 ^^^ n6 ^^^ over x t6)) 7 (t6 ^^^ n7 ^^^ over x t7)
+  bset (bset (bset (bset (bset (bset (bset (bset b 0 (t7 ^^^ n0 ^^^ second x t0)) 1 (t0 ^^^ t7 ^^^ n1 ^^^ second x t1)) 2 (t1 ^^^ n2 ^^^ second x t2)) 3 (t2 ^^^ t7 ^^^ n3 ^^^ second x t3)) 4 (t3 ^^^ t7 ^^^ n4 ^^^ second x t4)) 5 (t4 ^^^ n5 ^^^ second x t5)) 6 (t5 ^^^ n6 ^^^ second x t6)) 7 (t6 ^^^ n7 ^^^ second x t7)
 def premix (x : List UInt8) (b : Buf) : Buf :=
   let a0 := bget b 0;
   let a1 := bget b 1;
@@ -150,14 +150,14 @@ def premix (x : List UInt8) (b : Buf) : Buf :=
   let a5 := bget b 5;
   let a6 := bget b 6;
   let a7 := bget b 7;
-  let u0 := a0 ^^^ over x a0;
-  let u1 := a1 ^^^ over x a1;
-  let u2 := a2 ^^^ over x a2;
-  let u3 := a3 ^^^ over x a3;
-  let u4 := a4 ^^^ over x a4;
-  let u5 := a5 ^^^ over x a5;
-  let u6 := a6 ^^^ over x a6;
-  let u7 := a7 ^^^ over x a7;
+  let u0 := a0 ^^^ second x a0;
+  let u1 := a1 ^^^ second x a1;
+  let u2 := a2 ^^^ second x a2;
+  let u3 := a3 ^^^ second x a3;
+  let u4 := a4 ^^^ second x a4;
+  let u5 := a5 ^^^ second x a5;
+  let u6 := a6 ^^^ second x a6;
+  let u7 := a7 ^^^ second x a7;
   bset (bset (bset (bset (bset (bset (bset (bset b 0 (a0 ^^^ u6)) 1 (a1 ^^^ u6 ^^^ u7)) 2 (a2 ^^^ u0 ^^^ u7)) 3 (a3 ^^^ u1 ^^^ u6)) 4 (a4 ^^^ u2 ^^^ u6 ^^^ u7)) 5 (a5 ^^^ u3 ^^^ u7)) 6 (a6 ^^^ u4)) 7 (a7 ^^^ u5)
 -- the planes of round key r are added: n of them are left
 def key : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf

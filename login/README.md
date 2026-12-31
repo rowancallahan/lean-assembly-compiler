@@ -6,13 +6,19 @@
 | `Xts.lean` | our definition of XTS (IEEE 1619), on top of it |
 | `seal.lean` | our program in nano: a key, the number of a block and up to 512 bytes; encrypted or decrypted |
 | `Planes`, `Lanes`, `Rounds`, `Bytes`, `Keys`, `Expand`, `Sealed.lean` | the proof that `seal.lean` does what `Xts.lean` says |
-| `build.sh`, `check.sh`, `test.py`, `host.c` | make it, check the proofs, test it |
+| `Coded.lean`, `Coded86.lean` | the same for the machine code |
+| `build.sh`, `check.sh`, `code.sh`, `test.py`, `host.c` | make it, check the proofs, check them down to the machine code, test it |
 
 **Proved** (`check.sh OUT NANO`):
 * `Seal.seal_is` (`Sealed.lean`): for each key of 64 bytes, each number of a block below 2^64 and each content of up to 512 bytes, a multiple of 64, the program gives exactly `Xts.encrypt`, or `Xts.decrypt`. It is about the text of the program as Lean reads it.
 * `Xts.decrypt_encrypt`: decrypting undoes encrypting, for every key, number and content; and the other way round.
 * The definitions give the examples of FIPS 197 (C.3) and the first 32 bytes of vector 10 of IEEE 1619, computed by Lean's kernel.
 
-**Not proved:** that the machine code that nano makes of the text does the same (nano's own proof tool can show it, as for the programs in `code/run.sh`; not run yet for this one). And nothing here says that the cipher hides anything.
+**The machine code** (`code.sh OUT GREEN`, `Coded.lean` and `Coded86.lean`):
+* `seals86`: the code that nano's compiler makes of the text of `seal.lean`, on Kraken's model of x86-64, comes to its end, and its output is `Xts.encrypt k n p`, or `Xts.decrypt k n p`. For every key, number and content as above.
+* `round_trip86`: what it encrypts, the same code decrypts.
+* `machine_seals`, `machine_round_trip`: the same for any machine and any compiler for which nano's theorem holds.
+
+**What stands under this:** the code is started as nano's theorem asks (`Started`: input, code and memory at their places, enough of it); that there is such a start is not shown here. The compiler is nano's as a function in Lean, and it is assumed that it takes this text; the program that really compiles is `build.sh`. Kraken's model of the processor. And nothing says that the cipher hides anything.
 **Tested** (`test.py`): the machine code against vector 10 and OpenSSL on 2002 random messages, and back.
-**Measured** on the computer of this session: 0.5 ms for 512 bytes, so 1 MiB takes about one second. By its text no table is asked and no branch taken by a secret; whether nano's machine code keeps to that was not looked at.
+**Measured** on the computer of this session: 0.5 ms for 512 bytes, so 1 MiB takes about one second. The text has no table and no branch that depends on a secret; whether nano's machine code keeps to that was not looked at.
