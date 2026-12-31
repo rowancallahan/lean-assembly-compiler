@@ -94,18 +94,20 @@ theorem screen_is (x : List UInt8) (w h wide : Nat) (S : Setup x w h) (hwide : 4
   refine ⟨M', ?_, E'⟩
   have e0 : Loop.m (look M.mem 0 384) = records0 := loop0 _ (by unfold at'; rw [look_get _ _ _ _ (by decide), B.zero _ (by decide)]; rfl)
   rw [show record 3 2 384 0 = record 3 2 384 0 ++ [] by rw [List.append_nil]]
-  refine run_next (by decide) (by rw [e0]; exact never_empty) ?_; rw [e0]; unfold records0
+  refine run_next (by decide) (by rw [e0]; decide) (by rw [e0]; exact never_empty) ?_; rw [e0]; unfold records0
   refine run_copy (by omega) ?_; rw [hA]; refine run_copy (by omega) ?_; dsimp only; rw [hC]
   refine run_poke (by omega) (by decide) (by decide) ?_; dsimp only; rw [hD]
-  refine run_next (by decide) ?_ ?_ <;> dsimp only <;> rw [hY, e1]
+  refine run_next (by decide) (by dsimp only; rw [hY, e1]; unfold records1; simp only [List.length_append, record_len, List.length_nil]; decide) ?_ ?_ <;> dsimp only <;> rw [hY, e1]
   · exact never_empty
   unfold records1; refine run_poke (by omega) (by decide) (by decide) ?_; dsimp only; rw [hE]
   refine run_copy (by omega) ?_; dsimp only; rw [hG]
   refine run_poke (by omega) (by decide) (by decide) ?_; refine run_poke (by omega) (by decide) (by decide) ?_; refine run_poke (by omega) (by decide) (by decide) ?_; dsimp only; rw [hH]
-  refine run_next sh ?_ ?_ <;> dsimp only <;> rw [hZ, e2]
+  refine run_next sh (by
+    dsimp only; rw [hZ, e2]; have a := flat_len (drawPiece w x.length) 48 (pieces 700 0 h) (fun p _ => Nat.le_refl _); have b := pieces_len 700 0 h
+    simp only [List.length_append, record_len, List.length_nil]; omega) ?_ ?_ <;> dsimp only <;> rw [hZ, e2]
   · intro n; have := congrArg List.length n; simp only [List.length_append, record_len] at this; omega
   refine R1 _ _ _ ?_; refine run_poke (by omega) (by decide) (by decide) ?_; rw [hN]
-  refine run_next sh ?_ ?_ <;> dsimp only <;> rw [hV, e3]
+  refine run_next sh (by dsimp only; rw [hV, e3]; unfold waiting; simp only [List.length_append, record_len, List.length_nil]; decide) ?_ ?_ <;> dsimp only <;> rw [hV, e3]
   · exact never_empty
   refine run_poke (by omega) (by decide) (by decide) ?_; dsimp only; rw [hO]; exact R'
 

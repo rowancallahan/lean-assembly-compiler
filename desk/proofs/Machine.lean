@@ -2,8 +2,7 @@
 import Alike
 import ProgramDesk
 /-! # The base: what it does with a record, as Lean definitions
-As `obey` in ../../proofs/Base.lean, which is proved of the machine code of start/base.lean. desk/base.py changes that code, and for the changed one it is **believed, not proved**: three programs, the program 2 gives the next records, and the wait for a key or the clock.
-Believed too: a program gives what its Lean text says (nano's theorem, and that no list gets too long), and that what is drawn is seen. -/
+As `obey` in ../../proofs/Base.lean, for three programs, of which program 2 gives the next records, and with a wait for a key or the clock. That the machine code does this: `obey_same` and `machine_right` in ../base. -/
 namespace Desk
 def SIZE : Nat := 33554432
 def OUT : Nat := 2097152
@@ -28,7 +27,8 @@ def obey (wide high : Nat) (M : Mach) (r : List UInt8) : Next :=
   else if k = 3 then
     if b ≤ 1048576 ∧ a < 3 then
       let o := program a (look M.mem 0 b)
-      if a = 2 then (if o = [] then .stop else .again M o) else .go { M with mem := write (write M.mem OUT o) CELLS (le8 0 ++ le8 o.length) }
+      if 2097152 < o.length then .stop      -- nano's limit for a list; `screen_is` says that it never comes to this
+      else if a = 2 then (if o = [] then .stop else .again M o) else .go { M with mem := write (write M.mem OUT o) CELLS (le8 0 ++ le8 o.length) }
     else .stop
   else if k = 5 then .wait
   else if k % 256 = 6 ∧ (a + c * (k / 256) ≤ SIZE ∧ (k / 256 ≤ wide ∧ b + c ≤ high)) then .go { M with screen := fun l => if b ≤ l ∧ l < b + c then look M.mem (a + (l - b) * (k / 256)) (k / 256) else M.screen l }
@@ -94,14 +94,14 @@ theorem run_poke {a b c : Nat} (h : a + 8 ≤ SIZE) (hb : b < 4294967296) (hc : 
   have e : SIZE = 33554432 := rfl; obtain ⟨f1, _, _, f4⟩ := fields (k := 2) (a := a) (b := b) (c := c) (by decide) (by omega) hb hc
   refine .go (M1 := { M with mem := write M.mem a (le4 b ++ le4 c) }) ?_ (by rw [(first16 ..).2]; exact R)
   rw [(first16 ..).1]; unfold obey; dsimp only; rw [f1, f4, if_neg (by rw [record_len]; decide), if_neg (by decide), if_pos rfl, if_pos h]; rfl
-theorem run_program {a b : Nat} (hb : b ≤ 1048576) (ha : a < 2) (R : Runs wide high { M with mem := write (write M.mem OUT (program a (look M.mem 0 b))) CELLS (le8 0 ++ le8 (program a (look M.mem 0 b)).length) } r es M') : Runs wide high M (record 3 a b 0 ++ r) es M' := by
+theorem run_program {a b : Nat} (hb : b ≤ 1048576) (ha : a < 2) (short : (program a (look M.mem 0 b)).length ≤ 2097152) (R : Runs wide high { M with mem := write (write M.mem OUT (program a (look M.mem 0 b))) CELLS (le8 0 ++ le8 (program a (look M.mem 0 b)).length) } r es M') : Runs wide high M (record 3 a b 0 ++ r) es M' := by
   obtain ⟨f1, f2, _, f4⟩ := fields (k := 3) (a := a) (b := b) (c := 0) (by decide) (by omega) (by omega) (by decide)
   refine .go (M1 := { M with mem := write (write M.mem OUT (program a (look M.mem 0 b))) CELLS (le8 0 ++ le8 (program a (look M.mem 0 b)).length) }) ?_ (by rw [(first16 ..).2]; exact R)
-  rw [(first16 ..).1]; unfold obey; dsimp only; rw [f1, f2, f4, if_neg (by rw [record_len]; decide), if_neg (by decide), if_neg (by decide), if_pos rfl, if_pos (by omega), if_neg (by omega)]
-theorem run_next {b : Nat} (hb : b ≤ 1048576) (ne : Loop.m (look M.mem 0 b) ≠ []) (R : Runs wide high M (Loop.m (look M.mem 0 b)) es M') : Runs wide high M (record 3 2 b 0 ++ r) es M' := by
+  rw [(first16 ..).1]; unfold obey; dsimp only; rw [f1, f2, f4, if_neg (by rw [record_len]; decide), if_neg (by decide), if_neg (by decide), if_pos rfl, if_pos (by omega), if_neg (Nat.not_lt.2 short), if_neg (by omega)]
+theorem run_next {b : Nat} (hb : b ≤ 1048576) (short : (Loop.m (look M.mem 0 b)).length ≤ 2097152) (ne : Loop.m (look M.mem 0 b) ≠ []) (R : Runs wide high M (Loop.m (look M.mem 0 b)) es M') : Runs wide high M (record 3 2 b 0 ++ r) es M' := by
   obtain ⟨f1, f2, _, f4⟩ := fields (k := 3) (a := 2) (b := b) (c := 0) (by decide) (by omega) (by omega) (by decide)
   refine .again (M1 := M) (r1 := Loop.m (look M.mem 0 b)) ?_ R
-  rw [(first16 ..).1]; unfold obey; dsimp only; rw [f1, f2, f4, if_neg (by rw [record_len]; decide), if_neg (by decide), if_neg (by decide), if_pos rfl, if_pos (by omega), if_pos rfl, show program 2 = Loop.m from rfl, if_neg ne]
+  rw [(first16 ..).1]; unfold obey; dsimp only; rw [f1, f2, f4, if_neg (by rw [record_len]; decide), if_neg (by decide), if_neg (by decide), if_pos rfl, if_pos (by omega), show program 2 = Loop.m from rfl, if_neg (Nat.not_lt.2 short), if_pos rfl, if_neg ne]
 theorem run_draw {a b c z : Nat} (h : a + c * z ≤ SIZE ∧ (z ≤ wide ∧ b + c ≤ high)) (hz : z < 65536) (hb : b < 4294967296) (hc : c < 4294967296) (R : Runs wide high { M with screen := fun l => if b ≤ l ∧ l < b + c then look M.mem (a + (l - b) * z) z else M.screen l } r es M') :
     Runs wide high M (record (6 + 256 * z) a b c ++ r) es M' := by
   have e : SIZE = 33554432 := rfl; obtain ⟨f1, f2, f3, f4⟩ := fields (k := 6 + 256 * z) (a := a) (b := b) (c := c) (by omega) (by omega) hb hc

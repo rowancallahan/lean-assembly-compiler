@@ -47,26 +47,28 @@ Measured on 2026-12-31, 100 lines of 1280 pixels, native x86-64 in a cloud machi
 | (b) `tiled` | after any keys: each pixel of the screen lies in exactly one rectangle, and none reaches beyond the screen | two halves of `w / 2`, or of `w / 2 + 1` (`halves_leave_a_gap`, `halves_overlap`) |
 | (c) `focus_only`, `others_stay`, `managers_keys` | a key that is not the manager's changes the pane with the focus only; the manager's keys change no pane's state | a manager that gives the key to all |
 | (d) `clock_shows`, `times_differ` | the pane shows `showTime t`, t the last tick; two times that are written differently look different | a clock one tick behind (`one_behind_does_not`) |
+| `no_false_time` | what cannot be a time, or a clock that failed, is shown as dashes | a clock that looks at the month only |
 | (e) `screen_is` | from the start on, for any keys and ticks: at each wait every line of the screen is the one of `picture state` | a machine that does not draw after a tick (`must_draw`) |
 | (f) `text_shown`, `lines_honest`, `lines_plain` | a text pane draws the bytes of its file from the present line and column on; two lines that differ have different cells; a white letter is a byte of the line, all else is a mark | a dot for each odd byte, as in the first version (`dots_are_not`); marks in white (`white_marks_are_not`) |
 | (g) `looks_differ` | two cells with the same pixels say the same: no mark looks like a letter | a font whose letters are all one block |
 | (h) `only_whole` | no half line at the bottom | the first version (`half_is_not`) |
 
 (a) to (d) and (f) to (h) are about the specification; the marks and the proof that they are unambiguous are those of the trusted screen, taken from its files when `check.sh` runs. That the programs do it, as Lean functions: `runs_eq` (`step`), `paint_is` (`paint`), `screen_is` (all three with the records of `desk`). Down to machine code: `on_x86` (`desk/x86.sh`) for each of the three, on Kraken's model of x86-64: the code ends with the output that the Lean function says.
-**Open, the base is not proved:** `obey` in `desk/proofs/Machine.lean`, what the base does with a record: `proofs/Base.lean` has a proof for the base that this one is made from, not for the changed one; what of it can be used again, and what is missing: DESKTOP_BASE.md. How the base leaves the memory at the start (`Booted`). The firmware, its clock and timer. That the files in the image meet the conditions of the theorems (`Setup` with the table of lines of each text, the letters of both fonts differ) is computed by `desk/test/Table.lean`, not proved.
+**The base:** `machine_right` says the same of its machine code, as an abstract machine. **Open:** the last step, to one theorem about the bytes of the image on the model of the processor. What is believed of the firmware, its timer and its clock: DESKTOP_BASE.md. That the files in the image meet the conditions of the theorems (`Setup` with the table of lines of each text, the letters of both fonts differ) is computed by `desk/test/Table.lean`, not proved.
 **Not said by any theorem:** that the picture viewer and the list show the right thing (they are the program's own words, `inner` in `desk/proofs/Rows.lean`); how fast the clock goes.
 
 Two more: `cut_is_marked` (`Marks.lean`): letters that do not fit are never left out without the red mark; false for the first version, whose lines just ended. `clock_keeps_lines`: a clock draws the same in all lines but its own, whatever the time, so `quiet` holds; false for one whose text reaches a line further down.
 
 ## Tests
-`desk/test/fuzz.py`: random sessions, two of three nasty (screens of a few pixels, splitting until it is refused, closing the last pane, very long names, empty files): `step` in machine code against the specification, `paint` and `desk` against their Lean text. `faults.sh`: 22 planted mistakes, all noticed. `qemu.py`: random keys in QEMU, each pixel of the screen compared with the Lean text.
+`desk/test/fuzz.py`: random sessions, two of three nasty (screens of a few pixels, splitting until it is refused, closing the last pane, very long names, empty files): `step` in machine code against the specification, `paint` and `desk` against their Lean text. `faults.sh`: 24 planted mistakes, all noticed. `qemu.py`: random keys in QEMU, each pixel of the screen compared with the Lean text.
 
 ## How to run it
     desk/build.sh OUT ../nano                  # OUT/desk.efi: EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     desk/check.sh CHK ../nano                  # the theorems
     desk/test/fuzz.py OUT CHK ../nano 300      # then desk/test/faults.sh OUT CHK ../nano
     desk/test/qemu.py OUT CHK ../nano 14 SEED
+    desk/base.sh OUT2 CHK ../nano              # the machine code of the base
     desk/x86.sh OUT CHK ../nano                # nano's theorem for the code of the three programs; needs Kraken in ../deps/kraken
 
 ## Later
-PNG (inflate); arrow keys; rectangles in place of whole lines; a proof for the changed base; separate programs, in the sandbox.
+PNG (inflate); arrow keys; rectangles in place of whole lines; separate programs, in the sandbox.

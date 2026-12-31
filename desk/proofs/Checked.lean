@@ -39,28 +39,4 @@ theorem step_short (x : List UInt8) (w h : Nat) (s : State) (H : In x w h s) (go
 theorem paint_short (x : List UInt8) (w h : Nat) (s : State) (H : In x w h s) (ok : s.Ok (filesOf x)) (few : (filesOf x).count ≤ 256) (T : Texts x) (hw : w ≤ 5000) (hh : h < 65536) (hn : four x 100 ≤ 100) (hy : four x 96 + four x 100 ≤ h) : (Paint.m x).length ≤ 2 ^ 21 := by
   rw [paint_is x w h s H ok few T (by omega) hh _ _ rfl rfl hn hy, (line_of ..).1]
   exact Nat.le_trans (Nat.mul_le_mul hn (Nat.mul_le_mul_left 4 hw)) (by decide)
-theorem pieces_len : ∀ n y e, (pieces n y e).length ≤ n := by
-  intro n; induction n with | zero => intro y e; exact Nat.le_refl _ | succ n ih => intro y e; rw [pieces]; split; exact Nat.succ_le_succ (ih _ _); exact Nat.zero_le _
-theorem flat_len {A : Type} (f : A → List UInt8) (k : Nat) : ∀ l : List A, (∀ a ∈ l, (f a).length ≤ k) → (l.flatMap f).length ≤ l.length * k := by
-  intro l; induction l with
-  | nil => intro _; simp
-  | cons a l ih => intro h; rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul]; have := h a (by simp); have := ih fun b hb => h b (by simp [hb]); omega
-/-- `desk`, in each of its rounds: `loop0` to `loop3`, and after an event -/
-theorem desk_short (x : List UInt8) (w h : Nat) (s : State) (H : In x w h s) (good : (filesOf x).Good) (ok : s.Ok (filesOf x)) (hh : h < 65536) (a56 : at' x 56 = 4) (a0 : at' x 0 = 0) (f8 : four x 8 = 160) : (Loop.m x).length ≤ 2 ^ 21 := by
-  have nd := nodes_le ok.few; have parts := H.parts ok
-  have wl : (waiting (four x 524)).length = 96 := rfl
-  have D : ∀ a b, ∀ p, (drawPiece a b p).length ≤ 48 := fun a b p => Nat.le_refl _
-  rw [loop_event x a56 a0 f8 _ rfl, List.length_append, wl]; split
-  · rw [H.high, clocks_eq x _ _ rfl rfl s.tree 31 160 ⟨0, 0, w, h⟩ [] parts.2.2 nd nd (by omega) (fun q hq => by have a := ok.small q hq; have b := good.few; exact ⟨a.1, by omega, by omega⟩) (by dsimp only; omega), List.nil_append]
-    have a := flat_len (drawPiece (four x 64) (four x 524)) 48 (tickPieces (filesOf x).kind (at' x 529) (at' x (four x 512 + 1)) (s.tree.rects ⟨0, 0, w, h⟩) s.tree.panes) (fun p _ => D _ _ p)
-    have b : (tickPieces (filesOf x).kind (at' x 529) (at' x (four x 512 + 1)) (s.tree.rects ⟨0, 0, w, h⟩) s.tree.panes).length ≤ 16 * 9 := by
-      unfold tickPieces
-      have g : ∀ (l : List (Rect × Pane)) (f : Rect × Pane → List (Nat × Nat)), (∀ q, (f q).length ≤ 9) → (l.flatMap f).length ≤ l.length * 9 := by
-        intro l f hf; induction l with | nil => simp | cons a l ih => rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul]; have := hf a; omega
-      refine Nat.le_trans (g _ _ fun q => ?_) (Nat.mul_le_mul_right 9 (Nat.le_trans (by rw [List.length_zip]; exact Nat.min_le_right _ _) ok.few))
-      split; exact pieces_len ..; exact Nat.zero_le _
-    omega
-  · rw [H.high, lines_eq x _ _ rfl rfl _ _ _ _ (by omega) (by omega), List.nil_append]
-    have a := flat_len (drawPiece (four x 64) (four x 524)) 48 (pieces 700 0 h) (fun p _ => D _ _ p); have b := pieces_len 700 0 h
-    omega
 end Desk

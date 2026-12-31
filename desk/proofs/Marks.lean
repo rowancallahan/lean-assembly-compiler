@@ -28,5 +28,5 @@ theorem clock_keeps_lines : KeepsLines clock := by
   unfold clock; dsimp only; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
 /-- a mistake: a clock whose text reaches one line further down -/
 theorem grown_does_not : ¬ KeepsLines fun f t w h a b => clock f t w h a (b - 1) := fun h =>
-  absurd (h ⟨1, 1, fun c _ _ => c⟩ (List.replicate 16 1) (List.replicate 16 2) 16 9 4 6 (by decide) (by decide)) (by decide +kernel)
+  absurd (h ⟨1, 1, fun c _ _ => c⟩ [234, 7, 1, 1, 1, 1, 1] [134, 7, 1, 1, 1, 1, 1] 16 9 4 6 (by decide) (by decide)) (by decide +kernel)
 end Desk

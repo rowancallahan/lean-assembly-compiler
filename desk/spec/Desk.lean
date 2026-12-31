@@ -114,13 +114,18 @@ structure Font where
   high : Nat
   ink : Nat → Nat → Nat → Nat
 def digits2 (n : Nat) : List Nat := [48 + n / 10 % 10, 48 + n % 10]
-/-- hours, minutes, seconds of a time, as the firmware gives it: year (2 bytes), month, day, hour, minute, second. Before the first tick all is 0, also the month: then dashes -/
+/-- can these bytes be a time? As the firmware gives it: year (2 bytes), month, day, hour, minute, second, in the bounds of UEFI 2.10, 8.3. Before the first tick, and if the firmware's clock failed, all is 0 -/
+def Sane (t : List UInt8) : Prop :=
+  let n := fun i => (t.getD i 0).toNat; let y := n 0 + 256 * n 1
+  ((1900 ≤ y ∧ y ≤ 9999) ∧ ((1 ≤ n 2 ∧ n 2 ≤ 12) ∧ (1 ≤ n 3 ∧ n 3 ≤ 31))) ∧ (n 4 < 24 ∧ (n 5 < 60 ∧ n 6 < 60))
+instance (t) : Decidable (Sane t) := by unfold Sane; infer_instance
+/-- hours, minutes, seconds; dashes if it is no time -/
 def showTime (t : List UInt8) : List Nat :=
   let n := fun i => (t.getD i 0).toNat
-  if n 2 = 0 then [45, 45, 58, 45, 45, 58, 45, 45] else digits2 (n 4) ++ 58 :: digits2 (n 5) ++ 58 :: digits2 (n 6)
+  if Sane t then digits2 (n 4) ++ 58 :: digits2 (n 5) ++ 58 :: digits2 (n 6) else [45, 45, 58, 45, 45, 58, 45, 45]
 def showDate (t : List UInt8) : List Nat :=
   let n := fun i => (t.getD i 0).toNat; let y := n 0 + 256 * n 1
-  if n 2 = 0 then List.replicate 10 45 else [48 + y / 1000 % 10, 48 + y / 100 % 10, 48 + y / 10 % 10, 48 + y % 10, 45] ++ digits2 (n 2) ++ 45 :: digits2 (n 3)
+  if Sane t then [48 + y / 1000 % 10, 48 + y / 100 % 10, 48 + y / 10 % 10, 48 + y % 10, 45] ++ digits2 (n 2) ++ 45 :: digits2 (n 3) else List.replicate 10 45
 /-- pixel (`a`, `b`) of a line of letters, each pixel of the font `z` pixels wide and high: how much of it is covered -/
 def lineInk (f : Font) (z : Nat) (s : List Nat) (a b : Nat) : Nat := if a / (z * f.wide) < s.length then f.ink (s.getD (a / (z * f.wide)) 0) (a / z % f.wide) (b / z) else 0
 /-- where something `n` wide begins, in the middle of `m` -/

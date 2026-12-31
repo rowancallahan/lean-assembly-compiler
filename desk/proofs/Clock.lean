@@ -8,17 +8,34 @@ theorem lt_eight {j : Nat} (h : j < 8) : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨
 theorem lt_ten {j : Nat} (h : j < 10) : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
 theorem time_len (t) : (showTime t).length = 8 := by unfold showTime; dsimp only; split <;> rfl
 theorem date_len (t) : (showDate t).length = 10 := by unfold showDate; dsimp only; split <;> rfl
+theorem sane_eq (x : List UInt8) : (Paint.sane x == 0) = decide (¬ Sane (slice x 128 16)) := by
+  have T : ∀ i, i < 16 → ((slice x 128 16).getD i 0).toNat = at' x (128 + i) := fun i h => by rw [slice_get _ _ _ _ h]; rfl
+  have Y : l2 x 128 = u (at' x 128 + 256 * at' x 129) := by rw [show (128 : UInt64) = u 128 from rfl, l2_u x (by decide)]; unfold two; rw [Nat.mul_comm 256]
+  have b := fun p => at_lt x p; have K : ∀ n, n < 100000 → n < BIG := fun n h => by unfold BIG; omega
+  have b0 := b 128; have b1 := b 129; have b2 := b 130; have b3 := b 131; have b4 := b 132; have b5 := b 133; have b6 := b 134
+  unfold Paint.sane Sane; dsimp only; rw [Y]
+  simp only [T 0 (by decide), T 1 (by decide), T 2 (by decide), T 3 (by decide), T 4 (by decide), T 5 (by decide), T 6 (by decide), Nat.reduceAdd,
+    show rd x 130 = u (at' x 130) from rd_u x (p := 130) (by decide), show rd x 131 = u (at' x 131) from rd_u x (p := 131) (by decide), show rd x 132 = u (at' x 132) from rd_u x (p := 132) (by decide), show rd x 133 = u (at' x 133) from rd_u x (p := 133) (by decide), show rd x 134 = u (at' x 134) from rd_u x (p := 134) (by decide),
+    show (1900 : UInt64) = u 1900 from rfl, show (9999 : UInt64) = u 9999 from rfl, show (12 : UInt64) = u 12 from rfl, show (31 : UInt64) = u 31 from rfl, show (24 : UInt64) = u 24 from rfl, show (60 : UInt64) = u 60 from rfl]
+  have hy : at' x 128 + 256 * at' x 129 < 100000 := by omega
+  generalize at' x 128 + 256 * at' x 129 = y at *
+  have o : ∀ n, (1 ≤ u n) = (u 1 ≤ u n) := fun _ => rfl
+  simp only [o, u_le (K 1900 (by omega)) (K y hy), u_le (K y hy) (K 9999 (by omega)), u_le (K 1 (by omega)) (K _ (Nat.lt_trans b2 (by decide))), u_le (K 1 (by omega)) (K _ (Nat.lt_trans b3 (by decide))), u_le (K _ (Nat.lt_trans b2 (by decide))) (K 12 (by omega)), u_le (K _ (Nat.lt_trans b3 (by decide))) (K 31 (by omega)),
+    u_lt (K _ (Nat.lt_trans b4 (by decide))) (K 24 (by omega)), u_lt (K _ (Nat.lt_trans b5 (by decide))) (K 60 (by omega)), u_lt (K _ (Nat.lt_trans b6 (by decide))) (K 60 (by omega)), Bool.and_eq_true, decide_eq_true_eq]
+  split
+  · next h => rw [show ((1 : UInt64) == 0) = false from rfl]; exact (decide_eq_false (by omega)).symm
+  · next h => rw [show ((0 : UInt64) == 0) = true from rfl]; exact (decide_eq_true (by omega)).symm
 /-- letter `j` of the time -/
 theorem tim_eq (x : List UInt8) (t : List UInt8) (ht : slice x 128 16 = t) (j : Nat) (hj : j < 8) : Paint.tim x (u j) = u ((showTime t).getD j 0) := by
   subst ht; have T : ∀ i, i < 16 → ((slice x 128 16).getD i 0).toNat = at' x (128 + i) := fun i h => by rw [slice_get _ _ _ _ h]; rfl
   have b := fun p => at_lt x p
   have D : ∀ p, Paint.digit (u (at' x p)) = u (48 + at' x p % 10) := fun p => digit_eq _ (by have := b p; omega)
   have E : ∀ p, Paint.digit (u (at' x p) / 10) = u (48 + at' x p / 10 % 10) := fun p => by have := b p; rw [show (10 : UInt64) = u 10 from rfl, u_div (by unfold BIG; omega) (by decide), digit_eq _ (by omega)]
-  have M : (rd x 130 == 0) = decide (at' x 130 = 0) := by rw [show (130 : UInt64) = u 130 from rfl, rd_u x (by decide), show (0 : UInt64) = u 0 from rfl]; exact u_beq (by have := b 130; unfold BIG; omega) (by decide)
+  have M := sane_eq x
   unfold Paint.tim showTime; dsimp only; rw [M]; simp only [T 2 (by decide), T 4 (by decide), T 5 (by decide), T 6 (by decide), Nat.reduceAdd]
-  by_cases m : at' x 130 = 0
-  · simp only [m, decide_true, if_true]; rcases lt_eight hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  · simp only [m, decide_false, if_false, digits2, List.cons_append, List.nil_append]
+  by_cases m : ¬ Sane (slice x 128 16)
+  · simp only [decide_eq_true m, if_neg m, if_true]; rcases lt_eight hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  · simp only [decide_eq_false m, if_pos (Decidable.not_not.1 m), Bool.false_eq_true, if_false, digits2, List.cons_append, List.nil_append]
     have r : ∀ k q, rd x (u k) = q → rd x (u k) = q := fun _ _ h => h
     rcases lt_eight hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · show Paint.digit (rd x (u 132) / 10) = _; rw [rd_u x (by decide), E]; rfl
@@ -34,15 +51,15 @@ theorem dat_eq (x : List UInt8) (t : List UInt8) (ht : slice x 128 16 = t) (j : 
   have b := fun p => at_lt x p
   have D : ∀ n, n < 100000 → Paint.digit (u n) = u (48 + n % 10) := digit_eq
   have E : ∀ n k, 0 < k → n < 100000 → k < 100000 → Paint.digit (u n / u k) = u (48 + n / k % 10) := fun n k h0 h1 h2 => by rw [u_div (by unfold BIG; omega) (by unfold BIG; omega), digit_eq _ (Nat.lt_of_le_of_lt (Nat.div_le_self ..) h1)]
-  have M : (rd x 130 == 0) = decide (at' x 130 = 0) := by rw [show (130 : UInt64) = u 130 from rfl, rd_u x (by decide), show (0 : UInt64) = u 0 from rfl]; exact u_beq (by have := b 130; unfold BIG; omega) (by decide)
+  have M := sane_eq x
   have Y : l2 x 128 = u (at' x 128 + 256 * at' x 129) := by rw [show (128 : UInt64) = u 128 from rfl, l2_u x (by decide)]; unfold two; rw [Nat.mul_comm 256]
   have y1 := b 128; have y2 := b 129; have y3 := b 130; have y4 := b 131
   unfold Paint.dat showDate; dsimp only; rw [M, Y]; simp only [T 0 (by decide), T 1 (by decide), T 2 (by decide), T 3 (by decide), Nat.reduceAdd]
   have hy : at' x 128 + 256 * at' x 129 < 100000 := by omega
   generalize at' x 128 + 256 * at' x 129 = y at *
-  by_cases m : at' x 130 = 0
-  · simp only [m, decide_true, if_true, Bool.or_true]; rcases lt_ten hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  · simp only [m, decide_false, if_false, Bool.or_false, digits2, List.cons_append, List.nil_append]
+  by_cases m : ¬ Sane (slice x 128 16)
+  · simp only [decide_eq_true m, if_neg m, if_true, Bool.or_true]; rcases lt_ten hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  · simp only [decide_eq_false m, if_pos (Decidable.not_not.1 m), Bool.false_eq_true, if_false, Bool.or_false, digits2, List.cons_append, List.nil_append]
     rcases lt_ten hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact E y 1000 (by decide) hy (by decide)
     · exact E y 100 (by decide) hy (by decide)
@@ -60,8 +77,8 @@ theorem time_small (t) : ∀ c ∈ showTime t, c < 256 := by
   unfold showTime digits2; dsimp only; split <;> simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false] <;> intro c h <;> omega
 theorem date_small (t) : ∀ c ∈ showDate t, c < 256 := by
   unfold showDate digits2; dsimp only; split
-  · intro c h; rw [List.eq_of_mem_replicate h]; decide
   · simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false]; intro c h; omega
+  · intro c h; rw [List.eq_of_mem_replicate h]; decide
 theorem mid_eq (x : List UInt8) (a b : Nat) (ha : a < 100000) (hb : b < 100000) : mid x (u a) (u b) = u (middle a b) := by
   unfold mid middle; simp only [u_lt (show a < BIG by unfold BIG; omega) (show b < BIG by unfold BIG; omega)]; split
   · rw [u_sub (by unfold BIG; omega) (by omega), show (2 : UInt64) = u 2 from rfl, u_div (by unfold BIG; omega) (by decide)]
@@ -175,12 +192,21 @@ theorem times_differ (f : Font) (reads : f.Reads) (t t' : List UInt8) (w h : Nat
     intro t; unfold clock; dsimp only; rw [if_pos (by omega), if_neg (by omega), Nat.add_sub_cancel_left, Nat.add_sub_cancel_left, L, ← u_mul]; rfl
   have b1 := reads.1 ((showTime t).getD j 0) i k; have b2 := reads.1 ((showTime t').getD j 0) i k
   rw [C, C]; intro q; rw [u_inj (by unfold BIG; omega) (by unfold BIG; omega)] at q; omega
-/-- and two times of a day, once there was a tick, are written differently -/
-theorem written (t t' : List UInt8) (h : ∀ i, i = 4 ∨ i = 5 ∨ i = 6 → (t.getD i 0).toNat < 100 ∧ (t'.getD i 0).toNat < 100) (m : (t.getD 2 0).toNat ≠ 0 ∧ (t'.getD 2 0).toNat ≠ 0) (same : showTime t = showTime t') :
+/-- and two times of a day are written differently -/
+theorem written (t t' : List UInt8) (h : Sane t ∧ Sane t') (same : showTime t = showTime t') :
     (t.getD 4 0).toNat = (t'.getD 4 0).toNat ∧ ((t.getD 5 0).toNat = (t'.getD 5 0).toNat ∧ (t.getD 6 0).toNat = (t'.getD 6 0).toNat) := by
-  have h4 := h 4 (by decide); have h5 := h 5 (by decide); have h6 := h 6 (by decide)
-  unfold showTime digits2 at same; dsimp only at same; rw [if_neg m.1, if_neg m.2] at same
+  have a := h.1.2; have b := h.2.2
+  unfold showTime digits2 at same; dsimp only at same a b; rw [if_pos h.1, if_pos h.2] at same
   simp only [List.cons_append, List.nil_append, List.cons.injEq] at same; omega
+/-- **what is no time is never shown as one**: dashes, for the 0 of a clock that failed, for hour 24, for month 13 -/
+def NoFalseTime (show' : List UInt8 → List Nat) : Prop := ∀ t, ¬ Sane t → ∀ c ∈ show' t, c = 45 ∨ c = 58
+theorem no_false_time : NoFalseTime showTime ∧ NoFalseTime showDate := by
+  constructor <;> intro t h c hc
+  · unfold showTime at hc; dsimp only at hc; rw [if_neg h] at hc; simp at hc; omega
+  · unfold showDate at hc; dsimp only at hc; rw [if_neg h] at hc; exact .inl (List.eq_of_mem_replicate hc)
+/-- a mistake, and how it was before: only the month is looked at -/
+theorem month_only_does_not : ¬ NoFalseTime fun t => if (t.getD 2 0).toNat = 0 then [45] else digits2 (t.getD 4 0).toNat := fun h =>
+  absurd (h [234, 7, 13, 1, 24] (by decide) 50 (by decide)) (by decide)
 /-- `Font.Reads` as something that can be computed -/
 def reads (f : Font) : Bool := ofTime.all fun c => ofTime.all fun d => c == d || (List.range f.wide).any fun i => (List.range f.high).any fun j => f.ink c i j != f.ink d i j
 theorem reads_is (x : List UInt8) (p : Nat) (h : reads (fontOf x p) = true) : (fontOf x p).Reads := by

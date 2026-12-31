@@ -84,6 +84,30 @@ theorem loop_event (X : List UInt8) (a56 : at' X 56 = 4) (a0 : at' X 0 = 0) (f8 
   unfold Loop.m; dsimp only; rw [show (56 : UInt64) = u 56 from rfl, rd_u X (by decide), a56, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), show (0 : UInt64) = u 0 from rfl, rd_u X (by decide), a0, show (8 : UInt64) = u 8 from rfl, l4_u X (by decide), f8, if_neg (by decide),
     show (32 : UInt64) = u 32 from rfl, beq_one X 32 (by decide), show (68 : UInt64) = u 68 from rfl, l4_u X (by decide), wait_eq X _ rfl]
   simp only [decide_eq_true_eq]; rw [show (160 : UInt64) = u 160 from rfl, ho]
+theorem pieces_len : ∀ n y e, (pieces n y e).length ≤ n := by
+  intro n; induction n with | zero => intro y e; exact Nat.le_refl _ | succ n ih => intro y e; rw [pieces]; split; exact Nat.succ_le_succ (ih _ _); exact Nat.zero_le _
+theorem flat_len {A : Type} (f : A → List UInt8) (k : Nat) : ∀ l : List A, (∀ a ∈ l, (f a).length ≤ k) → (l.flatMap f).length ≤ l.length * k := by
+  intro l; induction l with
+  | nil => intro _; simp
+  | cons a l ih => intro h; rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul]; have := h a (by simp); have := ih fun b hb => h b (by simp [hb]); omega
+/-- `desk`, in each of its rounds: `loop0` to `loop3`, and after an event -/
+theorem desk_short (x : List UInt8) (w h : Nat) (s : State) (H : In x w h s) (good : (filesOf x).Good) (ok : s.Ok (filesOf x)) (hh : h < 65536) (a56 : at' x 56 = 4) (a0 : at' x 0 = 0) (f8 : four x 8 = 160) : (Loop.m x).length ≤ 2 ^ 21 := by
+  have nd := nodes_le ok.few; have parts := H.parts ok
+  have wl : (waiting (four x 524)).length = 96 := rfl
+  have D : ∀ a b, ∀ p, (drawPiece a b p).length ≤ 48 := fun a b p => Nat.le_refl _
+  rw [loop_event x a56 a0 f8 _ rfl, List.length_append, wl]; split
+  · rw [H.high, clocks_eq x _ _ rfl rfl s.tree 31 160 ⟨0, 0, w, h⟩ [] parts.2.2 nd nd (by omega) (fun q hq => by have a := ok.small q hq; have b := good.few; exact ⟨a.1, by omega, by omega⟩) (by dsimp only; omega), List.nil_append]
+    have a := flat_len (drawPiece (four x 64) (four x 524)) 48 (tickPieces (filesOf x).kind (at' x 529) (at' x (four x 512 + 1)) (s.tree.rects ⟨0, 0, w, h⟩) s.tree.panes) (fun p _ => D _ _ p)
+    have b : (tickPieces (filesOf x).kind (at' x 529) (at' x (four x 512 + 1)) (s.tree.rects ⟨0, 0, w, h⟩) s.tree.panes).length ≤ 16 * 9 := by
+      unfold tickPieces
+      have g : ∀ (l : List (Rect × Pane)) (f : Rect × Pane → List (Nat × Nat)), (∀ q, (f q).length ≤ 9) → (l.flatMap f).length ≤ l.length * 9 := by
+        intro l f hf; induction l with | nil => simp | cons a l ih => rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul]; have := hf a; omega
+      refine Nat.le_trans (g _ _ fun q => ?_) (Nat.mul_le_mul_right 9 (Nat.le_trans (by rw [List.length_zip]; exact Nat.min_le_right _ _) ok.few))
+      split; exact pieces_len ..; exact Nat.zero_le _
+    omega
+  · rw [H.high, lines_eq x _ _ rfl rfl _ _ _ _ (by omega) (by omega), List.nil_append]
+    have a := flat_len (drawPiece (four x 64) (four x 524)) 48 (pieces 700 0 h) (fun p _ => D _ _ p); have b := pieces_len 700 0 h
+    omega
 section
 variable {x : List UInt8} {w h wide : Nat} (S : Setup x w h) (hwide : 4 * w ≤ wide)
 include S hwide
@@ -109,7 +133,7 @@ theorem piece_run {M : Mach} {s : State} (H : Holds x M.mem s) (p : Nat × Nat) 
   refine ⟨⟨B, fun l => if y ≤ l ∧ l < y + c then look B (OUT + (l - y) * (4 * w)) (4 * w) else M.screen l⟩, fun r es M' R => ?_, ⟨HA.keep S fun i _ h2 _ => b0 i h2, fun i hi => by dsimp only; rw [b0 i (by omega), a0 i (by omega)]⟩, fun l => ?_⟩
   · unfold drawPiece; rw [List.append_assoc, List.append_assoc]; dsimp only
     refine run_poke (by omega) (by omega) (by omega) ?_; rw [hA]
-    refine run_program sh (by decide) ?_; dsimp only; rw [hX, show program 1 = Paint.m from rfl, hB, show 6 + 1024 * w = 6 + 256 * (4 * w) by omega]
+    refine run_program sh (by decide) (by dsimp only; rw [hX, show program 1 = Paint.m from rfl, PL.1]; omega) ?_; dsimp only; rw [hX, show program 1 = Paint.m from rfl, hB, show 6 + 1024 * w = 6 + 256 * (4 * w) by omega]
     exact run_draw ⟨by omega, hwide, hp.1⟩ (by omega) (by omega) (by omega) R
   · dsimp only; split
     · next c1 =>
@@ -259,11 +283,11 @@ theorem from_wait : ∀ (es : List Event) (M : Mach) (s : State), (∀ e ∈ es,
     refine ⟨M', ?_, fun l hl => by rw [E' l hl]; unfold after; rw [List.foldl_cons, hn]⟩
     unfold waiting; refine run_hear ?_
     refine run_copy (by omega) ?_; rw [show look (hear M e).mem 18874368 56 = look (hear M e).mem CELLS 56 from rfl, hA]
-    refine run_program sh (by decide) ?_; dsimp only; rw [hX, show program 0 = Step.m from rfl, st, l', hB]
+    refine run_program sh (by decide) (by dsimp only; rw [hX, show program 0 = Step.m from rfl, st, l']; decide) ?_; dsimp only; rw [hX, show program 0 = Step.m from rfl, st, l', hB]
     refine run_copy (by omega) ?_; dsimp only; rw [show look B 2097152 160 = look B OUT 160 from rfl, hC]
     refine run_copy (by omega) ?_; dsimp only; rw [show look C 18874368 16 = look C CELLS 16 from rfl, hD]
     have sc : (hear M e).screen = M.screen := by cases e <;> rfl
-    refine run_next sh ?_ ?_ <;> dsimp only <;> rw [hY, eP]
+    refine run_next sh (by dsimp only; rw [hY]; exact desk_short Y w h s' inY (by rw [fY]; exact gd) (by rw [fY]; exact ok') (by omega) y56 (by rw [y0 0 (by decide)]; rfl) y8) ?_ ?_ <;> dsimp only <;> rw [hY, eP]
     · intro n; have := congrArg List.length n; unfold waiting at this; simp only [List.length_append, record_len] at this; omega
     · rw [sc]; exact R1 _ _ _ R'
 end

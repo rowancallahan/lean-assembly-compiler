@@ -8,15 +8,19 @@
 def ink (x : List UInt8) (f c i y : UInt64) : UInt64 := if 32 ≤ c && c < 127 then rd x (f + 2 + ((c - 32) * rd x (f + 1) + y) * rd x f + i) else 0
 /- ---- what a line of a pane is. k: 0 nothing; 1 letters from a to b, line s of them, c their colour: 1 for each of blue, 256, 65536; if they do not fit into the e pixels of the line, a red > stands where they are cut; 2 a picture: a its line, b its width, s how large a pixel, c where it begins; 3 the time and 4 the date, a: line s of them, c where they begin -/
 def digit (n : UInt64) : UInt64 := 48 + n % 10
--- letter j of the time, 8 of them; before the first tick the month is 0
+-- 1 if the time can be one, as UEFI says it; before the first tick, and if the firmware's clock failed, all is 0
+def sane (x : List UInt8) : UInt64 :=
+  let y := l2 x 128;
+  if 1900 ≤ y && y ≤ 9999 && 1 ≤ rd x 130 && rd x 130 ≤ 12 && 1 ≤ rd x 131 && rd x 131 ≤ 31 && rd x 132 < 24 && rd x 133 < 60 && rd x 134 < 60 then 1 else 0
+-- letter j of the time, 8 of them
 def tim (x : List UInt8) (j : UInt64) : UInt64 :=
   if j == 2 || j == 5 then 58 else
-  if rd x 130 == 0 then 45 else
+  if sane x == 0 then 45 else
   let n := rd x (132 + j / 3);
   if j % 3 == 0 then digit (n / 10) else digit n
 -- letter j of the date, 10 of them
 def dat (x : List UInt8) (j : UInt64) : UInt64 :=
-  if j == 4 || j == 7 || rd x 130 == 0 then 45 else
+  if j == 4 || j == 7 || sane x == 0 then 45 else
   let y := l2 x 128;
   if j < 4 then digit (if j == 0 then y / 1000 else if j == 1 then y / 100 else if j == 2 then y / 10 else y) else
   let n := if j < 7 then rd x 130 else rd x 131;

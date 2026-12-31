@@ -34,6 +34,12 @@ def data(nasty, edge=False):
         f.append((name, kind, b))
     return f, files.pack(rnd_font(nasty), rnd_font(nasty) if nasty else rnd_font(True), f)
 def lines(f): return [len(b.split(b"\n")) - (b.split(b"\n")[-1] == b"") if k == 3 else 0 for _, k, b in f]
+def edge():      # a time at its bounds, with one part that is perhaps none
+    v = [R.choice([1900, 2026, 9999]), R.choice([1, 12]), R.choice([1, 31]), R.choice([0, 23]), R.choice([0, 59]), R.choice([0, 59])]; i = R.randrange(9)
+    if i < 6: v[i] = R.choice([(1899, 10000), (0, 13), (0, 32), (24, 255), (60, 99), (60, 255)][i])
+    return struct.pack("<H5B9x", *v)
+TIMES = [struct.pack("<H5B9x", *v) for v in [(1900, 1, 1, 0, 0, 0), (9999, 12, 31, 23, 59, 59), (1899, 1, 1, 0, 0, 0), (10000, 1, 1, 0, 0, 0), (2026, 0, 1, 0, 0, 0), (2026, 13, 1, 0, 0, 0), (2026, 1, 0, 0, 0, 0), (2026, 1, 32, 0, 0, 0), (2026, 1, 1, 24, 0, 0), (2026, 1, 1, 0, 60, 0), (2026, 1, 1, 0, 0, 60), (0, 0, 0, 0, 0, 0)]]
+def alone(d, what, pos, time=bytes(16), wide=300): return bytes(64) + struct.pack("<4I", wide, 300, wide, 1) + bytes(16) + struct.pack("<II", 0 if wide < 300 else 100 if what == 1 else 20, 100) + bytes(24) + time + bytes(16) + struct.pack("<BBH", 0, what, pos) + bytes(124) + bytes(512 - 288) + d
 CTRL = [9, 22, 19, 23, 24]
 J, L = ord("j"), ord("l")      # in every run: the edges that chance may miss: in a text of 45 lines 18, 19, 20 or 21 down and then a page back, to its end by lines and by pages, as far to the right as it goes and back; to the end of the list of files; as many panes as there can be, all closed again
 EDGES = [[9, 9] + e for e in [[J] * k + [98] for k in (18, 19, 20, 21)] + [[J] * 50 + [98] * 4, [32] * 4 + [98] * 4, [L] * 17 + [ord("h")] * 17, [J] * 3 + [L] * 16 + [J, 98], [113] + [J] * 12 + [ord("k")]]] + [[22, 9, 19, 9, 9] * 12 + [24] * 17 + [23] * 18]
@@ -42,7 +48,7 @@ def events(nasty):
     if R.random() < .1: u = R.choice([[106] * 12 + [107, 32, 98, 108], [108] * 12 + [104, 106]]); return [(0, 9)] * 2 + [(0, R.choice(u)) for _ in range(R.randrange(15, 60))]      # up and down in a text
     if R.random() < .1: return [(0, R.choice([22, 19, 22, 19, 9, 24])) for _ in range(R.randrange(40, 90))] + [(0, R.choice([23, 23, 9])) for _ in range(R.randrange(30))]      # to 16 panes, if the screen is large
     for _ in range(R.randrange(5, 60)):
-        if R.random() < .1: e.append((1, bytes(R.choice([R.randrange(256), 0, 23, 59]) for _ in range(16)) if nasty else struct.pack("<H5B9x", 2026, R.randrange(1, 13), R.randrange(1, 32), R.randrange(24), R.randrange(60), R.randrange(60))))
+        if R.random() < .1: e.append((1, (bytes(R.choice([R.randrange(256), 0, 23, 59]) for _ in range(16)) if R.random() < .3 else edge()) if nasty else struct.pack("<H5B9x", 2026, R.randrange(1, 13), R.randrange(1, 32), R.randrange(24), R.randrange(60), R.randrange(60))))
         else: e.append((0, R.choice([22, 19, 22, 19, 9]) if m == 0 else R.choice([23, 23, 22]) if m == 1 else R.choice(CTRL) if m == 2 else R.choice([0, 65535, 256 + 9, 27, 13, 106]) if m == 3 and R.random() < .3 else R.choice(CTRL + [ord(c) for c in "jjjjk  bhll+-q"] + [13, 13])))
     return e
 def ask(prog, reqs):      # machine code
@@ -67,7 +73,9 @@ def main():
     assert j == len(want)
     real = files.standard(N)      # in every run: each file of the image alone on a small screen, from its beginning and moved to the right
     for what in range(struct.unpack_from("<I", real, 8)[0]):
-        for pos in ([0, 5] if what < 3 else [0, 5, 4096, 4097]): paints.append(bytes(64) + struct.pack("<4I", 300, 300, 300, 1) + bytes(16) + struct.pack("<II", 20, 100) + bytes(24) + bytes(32) + struct.pack("<BBH", 0, what, pos) + bytes(124) + bytes(512 - 288) + real)
+        for pos in ([0, 5] if what < 3 else [0, 5, 4096, 4097]): paints.append(alone(real, what, pos))
+    paints.append(alone(real, 2, 0, wide=84))      # one letter of the title does not fit
+    for v in TIMES: paints.append(alone(real, 1, 0, v))
     for (r, good, what), got in zip(steps, ask("step", [r for r, _, _ in steps])): assert got == good, f"BAD step {what}\nbefore {r[128:288].hex()}\nwant   {good.hex()}\ngot    {got.hex()}"
     print(f"ok   step: {len(steps)} events as the specification says: {kinds}")
     for i, (name, l) in enumerate((("paint", paints), ("desk", desks))):

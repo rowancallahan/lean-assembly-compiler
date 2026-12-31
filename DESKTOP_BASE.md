@@ -1,41 +1,36 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
-# The base of the window manager: what is open, and what of the trusted screen's proof can be used again
-On paper, with one trial. **Open today:** `obey` and `Booted` in `desk/proofs` say what the base does with a record and how it begins; that its machine code does so is believed, not proved. All theorems about the screen (`screen_is`) stand on it.
+# The base of the window manager: what is proved, what is open, what has to be believed
+`desk/base.py` makes this base from `start/base.lean` by replacing text. Checked by `desk/base.sh OUT CHK ../nano x86`, two minutes.
 
-## What is different in this base
-`desk/base.py` makes it from `start/base.lean` by replacing text. Everything else is the same, instruction for instruction.
-1. **The start** asks three things more, between the screen and the files: GetTime's place in the runtime services, CreateEvent (a timer), SetTimer (each half second). An error leads to STOP.
-2. **The wait** is for two events. For a key as before; for the timer GetTime, 16 bytes; an error leads to STOP. A 0 or 1 says which.
-3. Three programs in place of 42; number 2 gives the records, not 15. 1 MiB of room for fonts and files, not 64 KiB.
+## Open
+**The last step down to the processor.** `machine_right` below is about the abstract machine of `proofs/Machine.lean`. That the bytes do the same on Kraken's x86-64 is proved for each instruction (`exec_ok`) and for the call of a program (`called`), but not yet put together to one theorem about the image, as `code/System.lean` and `code/Image.lean` do for the trusted screen. Estimated: 200 to 400 lines, mostly theirs.
 
-## The trial
-`desk/replay.sh OUT ../nano` takes the modules of `proofs/` as they are, changes the numbers of point 3, and lets Lean check them on the text of the changed base. **Checked, 158 theorems:**
+## Proved
+- **`machine_right`** (`desk/base/Right.lean`): from the first instruction of the base on, for any number of keys and ticks, in whatever order they come: the machine comes to each wait, and at each wait every byte of the picture of the state is on the screen; or it says STOP, and that only if the firmware is not `Able`. Whether GetTime works or not does not matter.
+- It is false for a screen that stays as it is although a tick brought a new time (`stale_is_wrong`).
+- `obey_same`: what `screen_is` believed of the base (`Desk.obey`) is what the machine code does (`Base.obey`, `round`).
+- `wait_ok`, `clock_ok`: the wait for two events; the timer at the start.
 
-| module | about | |
+Of the trusted screen's proof 13 modules are used, by a script (`desk/replay.py`), with other numbers and the contract below; four more for the bytes. New: `desk/base/`, about 420 lines. Before: 600 to 900 were estimated.
+
+## If the clock fails
+GetTime may fail, or give what is no time. Then the machine goes on, and the clock shows dashes: a failure is written down as 16 times 0, and the clock shows a time only if it is `Sane`: year 1900 to 9999, month 1 to 12, day 1 to 31, hour below 24, minute and second below 60. `no_false_time`; false if only the month is looked at, as before (`month_only_does_not`). The 31st of February is not noticed.
+Not tested in QEMU: its clock does not fail.
+
+## What has to be believed of the firmware, and is new
+All else is as in ASSUMPTIONS.md: the gate, the other functions, `entry.S`, the tables that stay as they are (one more now, that of the runtime services). In Lean: `Reply` in the changed Machine.lean, UEFI 2.10 in brackets.
+
+| assumed | in one sentence | if it is false |
 |---|---|---|
-| Base, Machine, Pieces, Reads | the records, the contract of the firmware, the steps, how a record is read, STOP | whole |
-| Moves, Calls, Drawing | the records copy, poke, run a program, draw | whole |
-| Gates | read a disk; the wait for a key | the wait is left out: it has changed |
-| Begins, Finding, Scanning, Ready | the start: memory to zero, console, disks, screen | up to the screen; the end is left out: it has changed |
+| CreateEvent (7.1) | It writes the 8 bytes of a new timer where we say, and nothing else in our memory or on the screen; it says 0 only if it did. | Something of ours may be overwritten: nothing is proved then. |
+| SetTimer (7.1) | It changes nothing in our memory or on the screen. | The same. |
+| WaitForEvent on two events (7.1) | It writes 8 bytes where we say, and nothing else; if it says 0, these are 0 for a key and something else for the timer. | A key is taken for a tick or a tick for a key: one key is lost, or the clock reads the time once more. If it writes elsewhere: nothing is proved. |
+| GetTime (8.3) | It writes 16 bytes where we say, and nothing else; if it says 0, these are the time. | The clock shows a wrong time; the picture is still the one for that time. If it writes elsewhere: nothing is proved. |
+| `Apart` | None of these lies at the address of WaitForEvent. | Plain. |
+| `able` | On a good firmware CreateEvent, SetTimer and WaitForEvent say 0. | STOP; nothing wrong is shown. |
 
-**And down to the bytes, 71 theorems more** (`desk/replay.sh OUT ../nano x86`): Part, Bytes, Calls86, Sem86 of `code/`: on Kraken's model each instruction of this base does what the abstract machine does, and a program of nano is started and comes back as its theorem wants it.
+**Not said:** that a tick comes each half second, or at all. If the timer never ticks, the clock stands still and shows an old time that looks like the present one. No theorem excludes this.
+What speaks for the table: QEMU with OVMF works so in all our runs (`desk/test/qemu.py`); the memory was not compared call by call, as `test/gate.py` does for the trusted screen.
 
-This is **not** a proof of the changed base. It says that these pieces need no new work.
-
-## What is missing
-1. **The contract** (`Asks`, `Reply` in Machine.lean) for four functions: CreateEvent, SetTimer, GetTime, and WaitForEvent on two events: it says 0 or 1, and nothing else is changed. New assumptions about the firmware, to be read by a person. One table more is read, that of the runtime services. The other events of the contract become a list, keys and times, instead of keys only.
-2. **The wait**: like `key_ok` (43 lines), with two ways out.
-3. **The end of the start**: like `last_ok` (94 lines), with three more calls. `Home`, what the loop keeps, gets three places more: the two events and GetTime.
-4. **One record** (`round` in Turns.lean) can be used as it is but for the wait. The rest of Turns, Whole, Start, .. is about the shell and its disks: not usable. Its place takes `screen_is`, which is proved.
-5. **The two models are one**: `Desk.obey` against `Base.obey`. The same words, but ours has the screen as lines and no program that gives up. A short proof, by cases. That no program gives up needs nano's theorem and the bounds in `Checked.lean`: enough memory, no list over 2^21; `desk/x86.sh` proves both for each program.
-6. **Down to the bytes**: Bytes and Calls86 are done; System.lean and Image.lean again, with our `Good` in place of the shell's.
-
-Estimated, not measured: 600 to 900 lines, most of them for 3 and 6.
-
-## Found on the way
-- A clock of the firmware that fails once stops the machine: GetTime may give an error, and UEFI allows it. Better: no time then, and the wait goes on. That is one jump more, and should be done before the proof.
-- The base still looks for disks and stops if there is none or an error comes, though nothing here reads one. Without them the start is shorter, and so is its proof; but then Finding and Scanning fall away and Ready changes. To decide: I would keep them until the files come from a disk.
-- What would stay assumed in any case: the firmware within its contract, `entry.S`, Kraken's model, as for the trusted screen (ASSUMPTIONS.md).
-
-## Order
-First the clock's error and the contract, read by the owner; then 2, 4 and 5, which give `screen_is` for the machine code from the first wait on; then 3; last 6.
+## Kept as it is
+The base still looks for disks and stops if there is none, though nothing here reads one: until files come from a disk.
