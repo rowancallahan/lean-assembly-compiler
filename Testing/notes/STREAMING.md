@@ -1,6 +1,6 @@
 # Input and output in pieces
 
-A proposal for the owner, 2026-12-31. Nothing is built, nothing in `Spec/` changes. **M** = measured, **E** = my estimate.
+A proposal for the owner, 2026-12-31. A trial with three tools runs, without proofs; nothing in `Spec/` changes. **M** = measured, **E** = my estimate.
 
 **In short:** a step can be an ordinary nano program: old state and a piece of input in, new state and a piece of output out. This works with today's compiler and today's `Spec/`. The limit of 1 MiB then holds for each step, not for the whole input. New are one theorem above the headline and a loop in the caller. I recommend this, and to leave a state that stays in memory between steps for later.
 
@@ -24,17 +24,28 @@ It does not say *when* output appears: a step that keeps everything until the en
 
 ## One nano program for the three functions
 
-Input: a byte (0 start, 1 step, 2 end), the arguments or the state, the piece. Output: the length of the new state, the new state, the output. The caller's loop:
+As built for the trial. Input: the arguments, a byte (1 if the input has ended), the state, the piece. Output: what comes out, the new state, the exit status. An empty state means the start. The caller's loop:
 
-1. Call with 0 and the arguments; keep the state that comes back.
-2. Read up to 64 KiB, call with 1, the state and the piece. Write the output, keep the new state.
-3. At the end of the input call with 2, write the output, take the exit status.
+1. Call with an empty piece, so that wrong arguments are refused before anything is read.
+2. Read up to 64 KiB, or what is there. Call with the state and the piece. Write the output, keep the new state.
+3. At the end of the input call once more with the byte 1, write the output, take the exit status.
 
-**If a step stops with status -2** (a list over 2 MiB, for example `expand` with wide tabs), the caller still has the old state and has written nothing. It tries again with half the piece. If one byte is too much, it stops with a message. `CleanStop.lean` proves that a stopped run changes nothing outside the work block.
+**If a step stops, it gets half the piece.** The reasons: -1, not enough memory; -3, the output does not fit (coming with the next change of the compiler); -2, a list is full, with a compiler whose lists do not grow. The caller still has the old state and has written nothing: `CleanStop.lean` proves for -1 and -2 that a stopped run changes nothing outside the work block, and -3 must keep that. If one byte is too much, the caller stops with a message.
 
 **Memory:** the caller owns input, output and work block and gives the same ones to each step. `StartCorrect` asks only that the work block is there, not what it contains, so nothing has to be cleared. nano keeps no memory between steps.
 
 **Cost (M, RISC-V instructions):** `keys`, which has this form, takes 128 for a call without keys and about 580 for each byte; `wc` takes 188 for each byte. So the call does not matter with pieces of 4 KiB or more. The state is read and written once per step, about 100 for each byte (E): with 64 KiB pieces, a state of 1 KiB adds about 1 % to `wc`.
+
+## The trial
+
+`Testing/programs/cli/steps/`: `wc`, `tr` and `expand` as steps, 20 to 40 lines each on top of the old tool, and a caller of 80 lines of C. `steps.py` checks them:
+
+* 500 inputs each, cut at random, also into pieces of 0 and 1 bytes: equal to the whole tool and to the real one.
+* The claim, written down in `Claim.lean`, holds for 100 random cases each, run in Lean. **Tested, not proved.**
+* 43 MB of input, equal to the real ones; the whole tools take 1 MiB.
+* 30 times a step of `expand` stopped (its output can be 4096 times the piece) and went on with half of it.
+* 9 planted mistakes are noticed, for example a state that forgets that we are inside a word.
+* 1 MB in seconds, whole and in steps: `wc` 0.022 and 0.037 (one pass more, for "inside a word"), `tr a-z A-Z` 0.20 and 0.20, `expand` 0.016 and 0.013.
 
 ## What exists
 
@@ -63,20 +74,20 @@ Input: a byte (0 start, 1 step, 2 end), the arguments or the state, the piece. O
 
 **B. The state stays in memory.** Then these change: `Call` and `RegisterMapping` (where the state is), `StartCorrect` (the work block contains the state that the last step left), `CompileCorrect` and `CompileRuns` in `Alloc.lean`, both again in `Loader.lean`, the hash in `FROZEN.sha256`; and the compiler's start code with its proofs. It saves only the copying of the state, so it pays for large states: `awk` with big arrays, an editor. It also lifts the limit: under A, state and piece together must fit into 1 MiB.
 
-**C. Only a larger input** (`inputSmall`, 16 MiB say) helps `sort` and `diff`, which A does not. It is one line in `Spec/`, but lists hold 2 MiB, so nano must change too.
+**C. Only a larger input** helps `sort` and `diff`, which A does not. That is `maxInput` in GROWING_LISTS.md (branch `keep_round1_lists`), with lists that grow.
 
 ## An arena
 
 All memory of a step is given back at once: **under A this is already so**, since each call starts with an empty work block. The question is only whether the frees *inside* a step should go.
 
-* Freeing is 5 instructions and a call. A list made, filled with one number, read and freed costs 55 in all (M, a loop of 1000 rounds against the same loop without a list); the free is about 10 of them (E).
-* `keys`, `wc` and most tools make one or a few lists for each call: nothing to win. In the worst case, a loop that makes a small list each round, about a tenth of its 103 instructions.
-* The price: each list takes 16 MiB of addresses, so without frees a step with 64 lists alive or dead fills 1 GiB. Today a dead one is used again.
+* Freeing is 5 instructions and a call. A list made, filled with one number, read and freed costs 55 in all, of which the free is about 10 (M for the 55, E for the 10; compiler from before lists grew). In a loop that makes a list each round that is about a tenth; most tools make a few lists for each call, so there is nothing to win.
+* **Room is no longer the reason against it.** Now that lists start with 4 numbers, a small list takes 48 bytes, so 100,000 forgotten ones are 5 MB. Before, each took 16 MiB. But a step that makes and drops large lists would still need the sum of all, and not the most at one time.
+* What growing lists leave behind, free blocks of the wrong size, is gone at the end of each step anyway.
 
-So an arena wins little speed and loses much room as long as every list has the same large size. It becomes interesting with small lists or trees: many blocks that die together.
+So an arena inside a step wins a little speed for small lists and trees, and is a danger for large lists. I would keep the frees.
 
 ## If the owner says yes
 
-First `wc` and `tr` as steps, with `Does`, the loop in the launcher, and a fuzzer that cuts at random, also into pieces of 0 and 1 bytes. Then the theorem that chains the calls, then the other tools with a small state. B when a program needs it.
+First the proof of `Claim` for `wc`, `tr` and `expand`. Then the theorem that chains the calls, then the other tools with a small state. B when a program needs it.
 
 **Questions:** A first? And may a tool that fails in the middle leave its earlier output, as the real ones do?

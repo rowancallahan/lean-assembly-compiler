@@ -14,6 +14,8 @@
 `build.sh OUT TOOL ..`, `prove.sh TOOL ..` and `fuzz.py OUT N SEED TOOL ..` take single tools. `REF=DIR fuzz.py ..` looks for the real programs in DIR first: `cal` is in Ubuntu's `ncal`, `uuencode` in `sharutils`, `gettext` in `gettext-base`.
 A tool is made of its own file and the pieces of `lib/` that its header names; its proof the same way from `proofs/`. nano has no imports: the scripts put the texts together.
 
+**A trial, without proofs:** `steps/` has `wc`, `tr` and `expand` as programs that take their input in pieces, so it may be longer than 1 MiB. `steps/steps.py OUT` builds and tests them; the idea is in [STREAMING.md](../../notes/STREAMING.md).
+
 ## The tools
 
 **full**: for all arguments, files and stdin (below 4 GiB, up to 255 arguments) the output and the exit status are what `spec` in `proofs/TOOL.lean` says, wrong options too. "Full" is about the options in this table, not about all of the real tool. **partial**: something smaller is proved.
