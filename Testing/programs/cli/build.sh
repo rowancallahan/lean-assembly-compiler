@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # build.sh OUTDIR [TOOL ..]: compiles tools/*.lean with nano (B2.bin run by nanorun) and its x86-64 translator into programs OUTDIR/TOOL. No Lean needed. UNPROVEN GLUE around the compiler.
-# A tool's line `-- lib: Text Args` puts lib/Text.lean and lib/Args.lean in front of it. Tools run in parallel. A TOOL that is not in tools/ is looked for in work/: programs without a proof yet, which are built only if they are named. Without TOOL: all, and OUTDIR/nanobox, one program with all of them (`nanobox grep W`); OUTDIR/box has links with the tools' names.
+# A tool's line `-- lib: Text Args` puts lib/Text.lean and lib/Args.lean in front of it. Tools run in parallel. A TOOL that is not in tools/ is looked for in unproved/: programs without a proof yet, which are built only if they are named. Without TOOL: all, and OUTDIR/nanobox, one program with all of them (`nanobox grep W`); OUTDIR/box has links with the tools' names.
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd); export V=$H/../../nano/v2self; export O=$(mkdir -p "$1" && cd "$1" && pwd); shift
 mkdir -p "$O/w"; cc -O2 "$V/run/nanorun.c" -o "$O/w/nanorun"
 [ -s "$O/w/jx86.bin" ] || { python3 "$V/native_x86/build_jx86.py" > /dev/null; "$O/w/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$O/w/jx86.bin" 1024 2> "$O/w/jx86.log"; }
 all=; [ $# -gt 0 ] || all=1; [ $# -gt 0 ] || set -- $(cd "$H/tools" && ls *.lean | sed 's/\.lean$//')
-one() { set -euo pipefail; t=$1; f=$H/tools/$t.lean; [ -f "$f" ] || f=$H/work/$t.lean; s=$O/w/$t.lean; rm -f "$O/w/$t".*
+one() { set -euo pipefail; t=$1; f=$H/tools/$t.lean; [ -f "$f" ] || f=$H/unproved/$t.lean; s=$O/w/$t.lean; rm -f "$O/w/$t".*
   opt() { sed -n "s/^-- $1: //p" "$f" | grep . || echo "$2"; }
   { for l in $(opt lib ""); do cat "$H/lib/$l.lean"; done; cat "$f"; } > "$s"
   "$O/w/nanorun" "$V/B2.bin" "$s" "$O/w/$t.rv" 600 2> "$O/w/$t.log" || true

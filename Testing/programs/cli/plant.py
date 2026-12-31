@@ -8,7 +8,7 @@ P = [p for p in P if not A or p[0] in A]; assert P
 def one(p):
     tool, file, old, new = p
     with tempfile.TemporaryDirectory(dir=H + "/..") as d:  # beside this directory: the scripts look for the compiler by a relative path
-        for k in ("lib", "tools", "work", "proofs"): shutil.copytree(f"{H}/{k}", f"{d}/{k}")
+        for k in ("lib", "tools", "unproved", "proofs"): shutil.copytree(f"{H}/{k}", f"{d}/{k}")
         for k in ("build.sh", "fuzz.py", "prove.sh", "cli_x86.c", "awk_corners.txt"): shutil.copy(f"{H}/{k}", d)
         if old:
             t = open(f"{d}/{file}").read(); assert t.count(old) == 1, (p, t.count(old)); open(f"{d}/{file}", "w").write(t.replace(old, new))
