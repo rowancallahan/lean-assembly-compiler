@@ -62,9 +62,9 @@ theorem ex1_runs (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
     have len : (C.g41 Witness.x2 Witness.a2).length ≤ 2 ^ 20 := by decide +kernel
     rw [ex1_code hy]; exact len
   have m : maxInput = 2 ^ 20 := rfl
-  have fit : Fits (2 ^ 31) (mC Witness.x2) [5] 1 368 := by
+  have fit : Fits (2 ^ 31) (mC Witness.x2) [5] 1 2352 := by
     unfold Fits; rw [show ([5] : List UInt8).length = 1 from rfl]; omega
-  obtain ⟨s, call, hs, ho, hw⟩ := riscv_start_exists (mC Witness.x2) [5] 1 368 (by rw [m]; decide) fit
+  obtain ⟨s, call, hs, ho, hw⟩ := riscv_start_exists (mC Witness.x2) [5] 1 2352 (by rw [m]; decide) fit
   obtain ⟨finish, run, pc, ok, out⟩ := NanoMain.Audit.ex1_applies_5 hy s call hs (Nat.le_of_eq ho.symm) (Nat.le_of_eq hw.symm)
   exact ⟨s, finish, call, hs, run, pc, ok, out⟩
 
