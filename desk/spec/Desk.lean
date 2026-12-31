@@ -103,10 +103,16 @@ def Tree.bytes : Tree → List UInt8
   | .above l r => node 2 0 0 ++ l.bytes ++ r.bytes
 def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
 def State.bytes (s : State) : List UInt8 := pad 160 (s.time ++ s.focus.toUInt8 :: List.replicate 15 0 ++ s.tree.bytes)
+/-- what the table of files must be like: the first entry is the list itself, and there is one more; at most 65535 lines in a file -/
+structure Files.Good (F : Files) : Prop where
+  first : F.kind 0 = 0
+  some : 2 ≤ F.count
+  few : F.count ≤ 256
+  short : ∀ i, F.lines i ≤ 65535
 /-- what every state that can be reached is like -/
 structure State.Ok (F : Files) (s : State) : Prop where
   time : s.time.length = 16
   focus : s.focus < s.tree.count
   few : s.tree.count ≤ 16
-  small : ∀ p ∈ s.tree.panes, p.what < F.count ∧ p.pos < 65535
+  small : ∀ p ∈ s.tree.panes, p.what < F.count ∧ (p.pos < 65535 ∧ (F.kind p.what = 0 → p.pos + 1 < F.count))
 end Desk

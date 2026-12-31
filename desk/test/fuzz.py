@@ -48,6 +48,7 @@ def ask(prog, reqs):      # machine code
     assert len(o) == len(reqs); return o
 START = bytes(32) + bytes([1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0]) + bytes(108)
 def main():
+    if os.path.exists(O + "/files"): sh("lean", "-Dlinter.all=false", "--run", H + "/Table.lean", O + "/files", env={**os.environ, "LEAN_PATH": C})
     build(); say = []; ses = []
     for i in range(n):
         nasty = i % 3 < 2; f, d = data(nasty); w, h = (R.choice([1, 2, 5, 79, 80, 81, 163, 400, 5000]), R.choice([1, 3, 6, 33, 80, 161, 327, 3000])) if nasty else (R.randrange(200, 500), R.randrange(150, 400)); e = events(nasty); ses.append((f, d, w, h, e))
