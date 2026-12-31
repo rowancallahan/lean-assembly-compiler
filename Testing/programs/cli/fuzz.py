@@ -7,7 +7,7 @@ import functools, multiprocessing, os, random, re, shutil, subprocess, sys, temp
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4); return p.stdout, p.returncode
-PIPED = ("grep", "sed", "awk")  # these get stdin as a file, if there is no other
+PIPED = ("grep", "sed", "sed2", "awk")  # these get stdin as a file, if there is no other
 SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
     k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
@@ -257,14 +257,17 @@ def _():
 # sed. Left out: what only GNU has (first~step, addr,+N, \d065, s///I, ..), and what this one refuses though POSIX has it: \1 in a pattern, { }, y, a, i, c, N, G, H, b, t, w, r, n, l, x
 SED_USES = ["s/ERROR/error/", "s/[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/DATE/", "/^$/d", "/^#/d", "/^[ \t]*$/d;s/^[ \t]*//", "s/[ \t]*$//", "1d", "$d", "2,3d", "1!d", "$!d", "2q", "/fox/q", "/def/,/return/!d", "s/  */ /g", "s/.*/\"&\"/", "s/^/    /", "s|/usr/bin|/opt|g", "s,/,\\,,g", "s/\\//|/g", "s/@.*//;s/^.*, //", "/ERROR/s/after/in/", "s/the/THE/2", "s/o/0/2g",
     "/info/!s/^/- /", "$=", "/the/=", "s/[a-z][a-z]*/<&>/g", "s/[^,]*,//", "s/a/b/;s/b/c/;s/c/d/", "s/$/\\n/", "1,/^$/d", "/^$/,$d", "s/e/E/gp", "s/\\t/    /g", "s/:.*//", "s/\\./\\n/g", "s/[^\\/]*$//", "s/\\<./[&]/g", "s/x*$/!/", "s/[[:space:]][[:space:]]*/_/g", "s/[()]//g", "\\,/,s/a/A/", "s/\\([a-z]*\\.\\)\\{1,\\}/&&/", "s/^.*=//\ns/[:;]/ /g", "s/[/]/x/", "s/[a/b/", "/[/p", "s/[[:digit:]/x/", "s/a/\\/", "s/a", "s/a/b/x", "/a", "2,",
-    "s/\\([a-z]*\\) \\([a-z]*\\)/\\2 \\1/", "s/^\\([^=]*\\)=\\(.*\\)$/\\2=\\1/", "s/\\([0-9]\\{4\\}\\)-\\([0-9][0-9]\\)-\\([0-9][0-9]\\)/\\3.\\2.\\1/g", "s/\\(.\\)\\(.\\)/\\2\\1/g", "s/^\\([A-Z][A-Z]*\\) *\\(.*\\)$/\\2 [\\1]/", "s/.*\"\\([^\"]*\\)\".*/\\1/", "s/\\(.*\\)\\/\\(.*\\)/dir=\\1 file=\\2/", "s/\\([a-z]\\)\\([a-z]*\\)/\\2\\1ay/g", "s/^\\([^:]*\\):\\([^:]*\\)/\\2:\\1/;s/a/A/2", "s/\\(the\\) \\(.\\)/\\1 \\1 \\2/2p", "s/\\(a\\)/\\2/", "s/a/\\1/", "s/\\(a/\\1/", "s/\\([a-z]*\\)$/<\\1>/", "s/\\([ \t]*\\)\\(.\\)/\\1- \\2/",
-    "1!G;h;$!d", "$!N;s/\\n/ /", "G", "n;d", "$!N;$!d", "y/abcdefghijklmnopqrstuvwxyz/ABCDEFGHIJKLMNOPQRSTUVWXYZ/", "/^$/{N;/^\\n$/d\n}", "1{h;d\n}\n/ERROR/{G;s/\\n/ <- /\n}", "/ERROR/{\n  s/ERROR/error/ # loud\n  s/$/ !/\n}", "1i\\\nthe top\n$a\\\nthe end", "1i the top", "$a the end", "/fox/c\\\nno fox", "2,3c gone", "/def/a\\\n    pass\\\n", "# a comment\n/^#/d", "#n\n/the/p", "#n\n$=", "$!{h;d\n}\nx;G", "x;p;x", "/info/{n;s/^/> /;}", "/ERROR/!{s/^/  /;p\n}", "H;$!d;x;s/\\n/,/g", "/int/{p;p;d}", "y/ /\\n/", "/the/{x;/the/!{x;h;p;x\n};x}", "N;N;s/\\n/+/g", "y,/,\\,,"]
+    "s/\\([a-z]*\\) \\([a-z]*\\)/\\2 \\1/", "s/^\\([^=]*\\)=\\(.*\\)$/\\2=\\1/", "s/\\([0-9]\\{4\\}\\)-\\([0-9][0-9]\\)-\\([0-9][0-9]\\)/\\3.\\2.\\1/g", "s/\\(.\\)\\(.\\)/\\2\\1/g", "s/^\\([A-Z][A-Z]*\\) *\\(.*\\)$/\\2 [\\1]/", "s/.*\"\\([^\"]*\\)\".*/\\1/", "s/\\(.*\\)\\/\\(.*\\)/dir=\\1 file=\\2/", "s/\\([a-z]\\)\\([a-z]*\\)/\\2\\1ay/g", "s/^\\([^:]*\\):\\([^:]*\\)/\\2:\\1/;s/a/A/2", "s/\\(the\\) \\(.\\)/\\1 \\1 \\2/2p", "s/\\(a\\)/\\2/", "s/a/\\1/", "s/\\(a/\\1/", "s/\\([a-z]*\\)$/<\\1>/", "s/\\([ \t]*\\)\\(.\\)/\\1- \\2/"]
 SED_E = ["s/([a-z.]+)@([a-z.]+)/\\2 at \\1/g", "s/^([^ ]+) +([^ ]+)/\\2 \\1/", "s/(ERROR|info)(.*)/\\1:\\2/", "s/([0-9]+)\\.([0-9]+)/\\1,\\2/g", "s/(a)(b)?/[\\2]/g", "s/[0-9]+/N/g", "s/(ERROR|info)/[&]/", "/^(def|int) /d", "s/^[^ ]+ +//", "/colou?r|qu?i/!d", "s/[a-z]+@[a-z.]+/MAIL/g", "s/(the ?)+/a /"]
 # the corners: a script and pieces of lines that tell a right reading from a wrong one
+SED_NEW = [False]; SED2_USES = [
+        "1!G;h;$!d", "$!N;s/\\n/ /", "G", "n;d", "$!N;$!d", "y/abcdefghijklmnopqrstuvwxyz/ABCDEFGHIJKLMNOPQRSTUVWXYZ/", "/^$/{N;/^\\n$/d\n}", "1{h;d\n}\n/ERROR/{G;s/\\n/ <- /\n}", "/ERROR/{\n  s/ERROR/error/ # loud\n  s/$/ !/\n}", "1i\\\nthe top\n$a\\\nthe end", "1i the top", "$a the end", "/fox/c\\\nno fox", "2,3c gone", "/def/a\\\n    pass\\\n", "# a comment\n/^#/d", "#n\n/the/p", "#n\n$=", "$!{h;d\n}\nx;G", "x;p;x", "/info/{n;s/^/> /;}", "/ERROR/!{s/^/  /;p\n}", "H;$!d;x;s/\\n/,/g", "/int/{p;p;d}", "y/ /\\n/", "/the/{x;/the/!{x;h;p;x\n};x}", "N;N;s/\\n/+/g", "y,/,\\,,", ":a;N;$!ba;s/\\n/ /g", ":a;s/^\\(.*[0-9]\\)\\([0-9]\\{3\\}\\)/\\1,\\2/;ta", "/^$/!{H;$!d\\n};x;s/\\n/ /g", "$!N;/^the.*\\nthe/!P;D", "$!N;P;D", ":a;s/^ *\\( [^ ]\\)/_\\1/;tb;b;:b;s/a/b/;ta", "/the/b\\ns/^/- /", "s/the/THE/;t;s/$/ (no)/", "/ERROR/bx;d;:x\\ns/^/! /", "$!{N;D\\n}", ":a;$q;N;4,$D;ba", "/^#/{:c;n;/fox/!bc\\n}", "/\\n/!s/ /\\n/;P;D"]
 SED_NEXT = [0]  # the traps come in order, so that each has its turn
 SED_TRAPS = [("s/[\\/]/x/g", "a\\b/c \\ /"), ("s/[^\\/]/x/g", "a\\b/c"), ("s/[\\]/x/g", "a\\b/c]"), ("s/[\\\\n]/x/g", "a\\bn"), ("s/b/\\n/;s/[\\n]/x/g", "a\\bn"), ("s,[\\,],x,g", "a\\b,c"), ("s/[\\w]/x/g", "a\\bw"), ("s/[a\\]b]/x/g", "a\\b]"), ("s/[\\t]/x/g", "a\tt\\"), ("s/[]/]/x/g", "a]b/c"), ("s/[^]/]/x/g", "a]b/c"), ("s/[[:alpha:]/]/x/g", "a]:/1"), ("s/[[.:.]/]/x/g", "a:/]"), ("s/[a]/]/x/g", "a/]"), ("s/x[[:digit:]]*]/y/", "x12]3]"), ("s/[[:digit:]]:]/y/", "1:]"),
-    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("$!d;p;q", "1 2"), ("$!d;p;q", "1"), ("$!d;p;q", "2"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1"), ("$!N;p", "1 2"), ("N;=;p", "1"), ("2,3c\\\nx", "1 2 3"), ("2,3!c x", "1 2"), ("$!N;2,3c x", "1 2"), ("/1/,/2/c x", "1 2"), ("$,$c x", "1 2"), ("/1/,$c x", "1 2"), ("$,1c x", "1"), ("1,/1/c x", "1"), ("a x\nn;p", "1 2"), ("a x\nN;p", "1 2"), ("a x\ni y\nq", "1"), ("a x\nd", "1"), ("$!n;2,3p", "1 2"), ("n;1,3p", "1 2"), ("2{n;n;p}", "1 2"), ("y/11/ab/", "1 2"), ("y/1\\/2/a\\nb/", "12/"), ("y/1/ab/", "1"),
-    ("G;x;p", "1 2"), ("1h;2g", "1 2"), ("H;x", "1"), ("$!{h;d};x;G", "1 2"), ("1!{1p;2{p}}", "1 2"), ("1{2{p};p};p", "1 2"), ("{p}}", "1"), ("{p", "1"), ("1}", "1"), ("{p}p", "1"), ("p;}", "1"), ("p#x;d", "1"), ("1#x", "1"), ("#n\np", "1"), ("#n", "1"), ("#nn\np", "1"), (" #n\np", "1"), ("a", "1"), ("a\\\n", "1"), ("a\\\n  x\\\n  y\np", "1"), ("a\\  x", "1"), ("a \\  x", "1"), ("i x}", "1"), ("1{i x\n}", "1"), ("a x\\ny\\\\z\\t", "1"), ("y/1", "1"), ("y///", "1"), ("1,2q", "1"), ("1,2n", "1"), ("h;H;H;x;s/\\n/-/2", "1 2")]
+    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("$!d;p;q", "1 2"), ("$!d;p;q", "1"), ("$!d;p;q", "2"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1")]
+SED2_TRAPS = [
+    ("$!N;p", "1 2"), ("N;=;p", "1"), ("2,3c\\\nx", "1 2 3"), ("2,3!c x", "1 2"), ("$!N;2,3c x", "1 2"), ("/1/,/2/c x", "1 2"), ("$,$c x", "1 2"), ("/1/,$c x", "1 2"), ("$,1c x", "1"), ("1,/1/c x", "1"), ("a x\nn;p", "1 2"), ("a x\nN;p", "1 2"), ("a x\ni y\nq", "1"), ("a x\nd", "1"), ("$!n;2,3p", "1 2"), ("n;1,3p", "1 2"), ("2{n;n;p}", "1 2"), ("y/11/ab/", "1 2"), ("y/1\\/2/a\\nb/", "12/"), ("y/1/ab/", "1"),
+    ("G;x;p", "1 2"), ("1h;2g", "1 2"), ("H;x", "1"), ("$!{h;d};x;G", "1 2"), ("1!{1p;2{p}}", "1 2"), ("1{2{p};p};p", "1 2"), ("{p}}", "1"), ("{p", "1"), ("1}", "1"), ("{p}p", "1"), ("p;}", "1"), ("p#x;d", "1"), ("1#x", "1"), ("#n\np", "1"), ("#n", "1"), ("#nn\np", "1"), (" #n\np", "1"), ("a", "1"), ("a\\\n", "1"), ("a\\\n  x\\\n  y\np", "1"), ("a\\  x", "1"), ("a \\  x", "1"), ("i x}", "1"), ("1{i x\n}", "1"), ("a x\\ny\\\\z\\t", "1"), ("y/1", "1"), ("y///", "1"), ("1,2q", "1"), ("1,2n", "1"), ("h;H;H;x;s/\\n/-/2", "1 2"), (":a;N;$!ba;s/\\n/,/g", "1 2"), ("s/1/z/;n;tx;p;:x", "1 2"), ("s/1/z/;N;tx;p;:x", "1 2"), ("s/1/z/;tx;:x;ty;p;:y", "1 2"), ("P;D", "1 2"), ("$!N;P;D", "1 2"), ("a x\\n$!N;D", "1 2"), ("G;P;d", "1"), ("G;P;D", ""), ("$!N;1,2D", "1 2"), ("bx", "1"), ("b x;p;:x", "1"), ("{bx};p;:x", "1"), (":", "1"), ("1:a", "1"), ("b;p", "1"), ("1b\\np", "1 2"), ("by;{:y\\np}", "1"), ("2!{by;p\\n};s/^/-/;:y", "1 2"), ("t;s/1/2/;t;p", "1 2"), ("s/1/1/;D", "1 2"), ("N;s/1/3/;D;tx;p;:x", "1 2"), ("$a E\ns/_/\\\n/;P;D", "1 a_b_c"), ("a E\n$!N;P;D", "1 2"), ("N;N;s/^1/3/;P;tx;D;:x\\ns/2/4/", "1 2")]
 STACKED = [r"(^\^?|\\[(|]\^?)\\\{|(\*|\\[+?<>bB]|\})(\*|\\[+?{])", r"([*+?}^$]|\\[<>bB])[*+?{]"]  # a**, a\{2\}*, \{2\} at the start: POSIX leaves them open, glibc refuses some; grep's fuzzer has them
 CLOSED = r"\[\^?\]?(\[:\w*:\]|[^]])*\]"  # [ ] with its end
 def open_b(p): return "[" in re.sub(CLOSED, "x", re.sub(r"\\.|\[:\w*:\]", "x", p))  # a [ without its ]: the pattern then goes on far into the script; SED_USES has some
@@ -335,15 +338,17 @@ def sed_groups():
     nth, every = R.choice([0, 0, 0, 1, 2, 3]), R.random() < .4; L = ["".join(R.choices("aabbc", k=R.choice([0, 1, 2, 3, 5, 9]))) for _ in range(R.randint(1, 5))]
     MODEL[0] = (b"", 1) if any(t[0] == "\\" and int(t[1]) > c[0] for t in new) else ("".join(replaced(p, new, w, nth, every) + "\n" for w in L).encode(), 0)
     return ["-E"] * k + ["s/" + p.text + "/" + "".join(new) + "/" + "g" * every + (str(nth) if nth else "")], [], "".join(w + "\n" for w in L).encode()
+@tool("sed2", lambda a, f: ["sed", "--sandbox"] + a + f)
+def _(): SED_NEW[0] = True; a = T["sed"][0](); SED_NEW[0] = False; return a
 @tool("sed", lambda a, f: ["sed", "--sandbox"] + a + f)
 def _():
     ends = lambda L: [f + b"\n" * (f[-1:] not in (b"", b"\n")) for f in L[:-1]] + L[-1:] if not L or L[-1] else [f + b"\n" * (f[-1:] not in (b"", b"\n")) for f in L]  # only the last file may end without a newline
     if R.random() < .33:  # ordinary use
-        e = R.random() < .2; f = lambda: "\n".join(R.choices(LOG, k=R.randint(0, 12))).encode() + b"\n"; w = [R.choice(SED_E if e else SED_USES) for _ in range(R.choice([1, 1, 1, 2]))]
+        e = R.random() < .2; f = lambda: "\n".join(R.choices(LOG, k=R.randint(0, 12))).encode() + b"\n"; w = [R.choice(SED_E if e else SED2_USES if SED_NEW[0] and R.random() < .6 else SED_USES) for _ in range(R.choice([1, 1, 1, 2]))]; w = w[:1] if any(re.search(r"(^|[;{\n]):", l) for l in w) else w  # two labels with one name: GNU takes one of them
         return some("-n") + [R.choice(["-E", "-r"])] * e + (sum((["-e", l] for l in w), []) if len(w) > 1 else w), [f() for _ in range(R.choice([0, 1, 1, 2]))], f()
     if R.random() < .25: return sed_groups()
     if R.random() < .25:
-        w, L = SED_TRAPS[SED_NEXT[0] % len(SED_TRAPS)]; SED_NEXT[0] += 1; f = lambda: "\n".join(R.choices(L.split(" ") + L.split(" ") + [""], k=R.randint(0, 6))).encode() + b"\n" * (R.random() < .5)
+        Q = SED_TRAPS + SED2_TRAPS * SED_NEW[0]; w, L = Q[SED_NEXT[0] % len(Q)]; SED_NEXT[0] += 1; f = lambda: "\n".join(R.choices(L.split(" ") + L.split(" ") + [""], k=R.randint(0, 6))).encode() + b"\n" * (R.random() < .5)
         return (["-n"] if w == "$!d;p;q" else some("-n")) + [w], ends([f() for _ in range(R.choice([0, 0, 1, 2]))]), f()
     k = R.choice([0, 0, 1]); P = []; A = R.choice(["ab", "ab", "aB_ -", "ab01.", "a^$*", "ab/,", "ab(){}|+?", "ab&"])
     def pattern():
@@ -365,9 +370,10 @@ def _():
     def command():
         a = "" if R.random() < .5 else addr() if R.random() < .5 else addr() + sp() + "," + sp() + addr()
         a += sp() + ("!" + sp() if R.random() < .2 else ""); r = R.random()
-        if r < .16: return a + R.choice("nNhHgGxxGN")
+        if not SED_NEW[0]: r = .34 + r * .66
+        if r < .16: return a + R.choice("nNhHgGxxGNPPDt")
         if r < .22: return a + "{" + sp() + joined([command() for _ in range(R.choice([0, 1, 2, 2, 3]))]) + R.choice(["", "", ";", "\n"]) + "}"
-        if r < .27: return a + R.choice("aic") + R.choice([" ", "", "  ", "\\", "\\\n", "\\\n", "\\\n "]) + R.choice(["w", "w y", "p", "[", "&", "}"]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\t", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "z"
+        if r < .27: return a + R.choice("aic") + R.choice([" ", "", "  ", "\\", "\\\n", "\\\n", "\\\n "]) + R.choice(["w", "w y", "p", "[", "&", "}"]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\t", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "k"
         if r < .31: c = ["\\n", "\\\\", "\\t", "/", "a", "b", "c", "1", " ", "&", "\\&", "]", "\\/"]; z = R.choice("///,|"); c = [w for w in c if z not in w or w == "\\" + z]; j = R.randint(0, 4); return a + "y" + z + "".join(R.choices(c, k=j)) + z + "".join(R.choices(c, k=j if R.random() < .95 else 2)) + z
         if r < .33: return (a if R.random() < .1 and re.search(r"[0-9$/\\]", a) else "") + "#" + R.choice(["", " x", "n", "p;p", "}"])
         if r < .55: return a + ("q" if r < .36 and a.count(",") == 0 else R.choice("dpp="))
@@ -380,9 +386,12 @@ def _():
         return o.rstrip(" ;\n") if R.random() < .7 and not o.rstrip(" ;\n").endswith("\\") else o
     S = lambda: sp() + joined([command() for _ in range(R.choice([1, 1, 1, 2, 3, 5]))])
     w = [S() for _ in range(R.choice([2, 3]) if R.random() < .15 else 1)]
-    if any("\\n" in l or "\\\n" in l or re.search("[NGHx]", l) for l in w) and any(re.search(r"(?s).[\^$].", re.sub(r"\[\^", "[", p)) or re.search(r"[(|]\^|\$[\\|)]", p) for p in P): return T["sed"][0]()  # glibc finds ^ and $ at a newline that s has put into the line, but not when the pattern begins with ^
+    if any("\\n" in l or "\\\n" in l or re.search("[NGHx]", l) for l in w) and any(re.search(r"(?s).[\^$].", re.sub(r"\[\^", "[", p)) or re.search(r"[(|]\^|\$[\\|)]", p) for p in P): return T["sed2" if SED_NEW[0] else "sed"][0]()  # glibc finds ^ and $ at a newline that s has put into the line, but not when the pattern begins with ^
     if R.random() < .04: w[0] = w[0][:R.randint(0, len(w[0]))]
     if R.random() < .03: w[0] += R.choice(["p", "!", " d", ",", "/", ")"])
+    if SED_NEW[0] and R.random() < .3:  # jumps forward: from anywhere to a label behind it, so that nothing loops
+        L = w[-1].split("\n"); at = [k for k in range(len(L) + 1) if not k or not re.search(r"\\$|[aic][ \t]*$", L[k - 1])]; j = R.choice(at); q = R.choice(["x", "ab", "a_1"]); L.insert(j, R.choice(["", "1", "$!", "/a/", "1!"]) + R.choice("bbt") + R.choice(["", " "]) + R.choice([q, q, q, q, "", "zz" * (R.random() < .1)])); L.insert(R.choice([k + 1 for k in at if k >= j]), ":" + q + R.choice(["", ";p"]))
+        w[-1] = "\n".join(L)
     w[-1] = w[-1].rstrip("\\")  # GNU takes a \ at the end of all
     a = bad(some("-n") + ["-E"] * k, ["-Q"]); a += sum((val("-e", l) for l in w), []) if len(w) > 1 or w[0][:1] == "-" else w
     t = lambda: gtext(A) if R.random() < .93 else data()
@@ -446,7 +455,7 @@ def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's n
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
     if me[1]: return me == (b"", 1) and ref[1] == 1
     return ref[1] == 0 and me[1] == 0 and len(o) == len(at) and set(o) == set(w) and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
-CHECKS = {"tsort": tsort_ok, "sed": lambda i, me, ref: me == ref or me == (b"", 1) and ref[1] == 4}  # 4: GNU took a piece of the script for a jump (b) to a missing label
+CHECKS = {"tsort": tsort_ok, **{t: lambda i, me, ref: me == ref or me == (b"", 1) and ref[1] == 4 for t in ("sed", "sed2")}}  # 4: GNU took a piece of the script for a jump (b) to a missing label
 @tool("tsort")
 def _():
     k = R.choice([2, 4, 9, 30, 120]); w = lambda n: bytes([97 + n % 26, 97 + n // 26][:1 + (n > 25)]); L = []
@@ -549,6 +558,13 @@ def real_awk(a, fs, i):
     if AWK["SORT"]: A = [(b"\n".join(sorted(o.split(b"\n"))), s) for o, s in A]
     B = max(A, key=A.count); k = A.count(B); k = 1 if k == 2 and B == (b"", 2) else k  # two refuse, one runs it: often for different reasons
     AWK["one of them differs"] += k == 2; AWK["no two agree"] += k == 1; return B if k > 1 else (b"", -1)
+def own_sed(a, i):  # as own_awk
+    try: x = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4)
+    except subprocess.TimeoutExpired: return b"TIME", 0
+    if x.returncode == 3 and x.stderr[:7] == b"stopped": return b"FULL", 0  # a line of about 2,000,000 bytes
+    assert not x.stderr or (not x.stdout and x.returncode in (1, 4, 5) and x.stderr[:5] == b"sed: "), x; return x.stdout, x.returncode
+ENDLESS = [0]; SAME = {"both refuse": 0, "not the bytes of the real one, judged by a rule": 0}
+def refusal(t, ref): return ref[0] == b"" and ref[1] >= (2 if t in ("grep", "cmp", "diff", "test", "expr", "false", "pathchk", "glob") else 1)  # for these eight 1 is an answer
 def own_awk(a, i):  # a reason comes on stderr, and then nothing on stdout; anything else on stderr is an error. An endless loop must be one for the real ones too
     try: x = subprocess.run(a, input=i, capture_output=True, env=E, timeout=8)
     except subprocess.TimeoutExpired: return b"TIME", 0
@@ -597,19 +613,24 @@ def missing(t):
     f = T[t][1]; return isinstance(f, str) and not shutil.which(f, path=E["PATH"])
 def one_tool(t):
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    full = good = big = slow = 0; R.seed(SEED + t)
+    full = good = big = slow = 0; R.seed(SEED + t); MODEL[1:] = [0] * len(MODEL[1:]); ENDLESS[0] = 0; SAME.update(dict.fromkeys(SAME, 0))  # one process does several tools
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
-            MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else sh([f"{D}/{t}"] + a + names, i)
+            MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else own_sed([f"{D}/{t}"] + a + names, i) if t == "sed2" else sh([f"{D}/{t}"] + a + names, i)
             if t == "awk" and b"there is no room left for texts" in me[0] and a[-1] not in AWK_CORNERS + AWK_USES: AWK["no room"] += 1; assert AWK["no room"] <= 2 + N // 1000, (a, me); continue  # a text that grows fourfold with every line; for ordinary programs see room.py
             try: ref = real(t, a, names, fs, i)
-            except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
+            except subprocess.TimeoutExpired:
+                if me[0] in (b"TIME", b"FULL"): ENDLESS[0] += 1; continue  # both loop for ever
+                slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
+            if me[0] in (b"TIME", b"FULL") and t == "sed2" and ref[1] == 4: ENDLESS[0] += 1; continue  # GNU: no memory left
+            if me[0] == b"FULL" and t == "sed2": big += 1; assert big <= 2 + N // 500, a; continue
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
             full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            if t != "awk": SAME["both refuse"] += refusal(t, ref); SAME["not the bytes of the real one, judged by a rule"] += me != ref
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
-    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); n = alike(N) if t == "awk" else N; return f"{t}: {n - big - slow} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
+    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); n = alike(N) if t == "awk" else N - ENDLESS[0]; k = SAME["both refuse"]; q = SAME["not the bytes of the real one, judged by a rule"]; return f"{t}: {n - big - slow - k - q} runs equal, " + f"{k} both refuse, " * (t != "awk") + f"{q} not the bytes of the real one, judged by a rule, " * (q > 0) + f"{full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f", {ENDLESS[0]} loop for ever, the real one too" if ENDLESS[0] else "") + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
@@ -625,21 +646,23 @@ def one_spec(t):
     text = subprocess.run([f"{H}/prove.sh", "--spec", t], capture_output=True, text=True, check=True).stdout
     if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    named = "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
+    named = "-- names: yes" in open(f"{H}/tools/{t}.lean" if t in have else f"{H}/work/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):
-                MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); out, st = MODEL[0] or real(t, a, names, fs, i)
+                MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); 
+                try: out, st = MODEL[0] or real(t, a, names, fs, i)
+                except subprocess.TimeoutExpired: assert t == "sed2"; continue  # a script that loops for ever
                 if out == b"TIME": AWK["endless for the real ones"] += 1
                 if out == b"TIME" or st < 0: continue
                 if t == "patch" and (HURT[0] or st or HURT[1] != out): continue  # there GNU's answer is another one on purpose
                 a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st, {k: AWK[k] for k in ("SORT", "BROKEN")}))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()}\n")
-        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases").replace(" (unhex p[2]!)", " (unhex p[2]!)" if t != "awk" else "\n    let r := (r.status, r.out)"))
+        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases").replace(" (unhex p[2]!)", {"awk": "\n    let r := (r.status, r.out)", "sed2": " (unhex p[2]!)\n    let r := (r.status, if r.reason then [] else r.out)"}.get(t, " (unhex p[2]!)")))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
         L = [l.split(" ") for l in p.stdout.split("\n") if l[:2] == "R "]; assert p.returncode == 0 and len(L) == len(C) and len(C) > N // 4, (t, p.stdout[-2000:])
         for (a, fs, i, out, st, w), l in zip(C, L):
-            me = bytes.fromhex(l[2]), int(l[1]); AWK.update(w); assert awk_ok(me, (out, st)) if t == "awk" else me == (out, st), f"{t} {a} files {fs} on {i!r}: the spec says\n{me}, REAL:\n{out!r} {st}"
+            me = bytes.fromhex(l[2]), int(l[1]); AWK.update(w); assert awk_ok(me, (out, st)) if t == "awk" else CHECKS[t](i, me, (out, st)) if t == "sed2" else me == (out, st), f"{t} {a} files {fs} on {i!r}: the spec says\n{me}, REAL:\n{out!r} {st}"
         return f"{t}: spec, {alike(N) if t == 'awk' else len(C)} runs equal, {sum(c[3] != b'' for c in C)} with output, {sum(c[4] == 0 for c in C)} with status 0" + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "")
 if __name__ == "__main__":
     A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"

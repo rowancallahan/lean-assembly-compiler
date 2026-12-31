@@ -150,3 +150,32 @@ awk | proofs/AwkSpec.lean | .filter (·.1 ≠ k)); return .on | .filter (·.1 = 
 awk | proofs/AwkSpec.lean | joined (← textOf "SUBSEP") (l.map Val.text) | joined [32] (l.map Val.text)
 awk | proofs/AwkSpec.lean | return truth ((← getArray a).any (·.1 = k)) | return truth ((← (Left.elem a k).get).isTrue)
 awk | proofs/AwkSpec.lean | some l => return .num l.length | some l => return .num (l.length + 1)
+sed2 | work/sed2.lean | patEndIn n x z 2 (i + 2) else patEndIn n x z s (i + 1)) | patEndIn n x z 0 (i + 2) else patEndIn n x z s (i + 1))
+sed2 | work/sed2.lean | if k == 1 && !(q == 1 && c ≤ h || q == 2 && last == 1) then bset t j (p + 4) | if k == 1 then bset t j (p + 4)
+sed2 | work/sed2.lean | let l : UInt64 := if j == e && !(f < len x) then 0 else 1 | let l : UInt64 := 1
+sed2 | work/sed2.lean | v := bset S.v 9 (1 - l), o := line | v := bset S.v 9 0, o := line
+sed2 | work/sed2.lean | done (if bget S.v 9 == 1 then put S.o 10 else S.o) | done S.o
+sed2 | work/sed2.lean | if 65536 < h || groupsThereIn 2000000 x h j e r.b == 0 then | if 65536 < h then
+sed2 | work/sed2.lean | (if q == 1 && c ≤ h || q == 2 && last == 1 then 9 else 5) | (if q == 1 && c ≤ h then 9 else 5)
+sed2 | work/sed2.lean | swapOfIn n z q (if k == 92 then i + 2 else i + 1) (if l == 92 then j + 2 else j + 1) c (if from1 == c then to1 else a) | (if from1 == c then to1 else swapOfIn n z q (if k == 92 then i + 2 else i + 1) (if l == 92 then j + 2 else j + 1) c a)
+sed2 | work/sed2.lean | if 3 < bget S.t j && bget S.t j < 8 then S else | if 3 < bget S.t j && bget S.t j < 5 then S else
+sed2 | work/sed2.lean | if c == 115 then substR x z j S else | if c == 115 then substR x z j (cell S 11 0) else
+sed2 | work/sed2.lean | 1 l) 8 n) 11 0, o | 1 l) 8 n) 10 0, o
+sed2 | work/sed2.lean | (cell S 11 0) else commands n x z q (j + 12) S) else | S else commands n x z q (j + 12) S) else
+sed2 | work/sed2.lean | (if d == 0 then j + 12 else blockEnd n t (d - 1) (j + 12)) | j + 12
+sed2 | work/sed2.lean | let l : UInt64 := if p < e then 1 else bget S.v 1 | let l : UInt64 := bget S.v 1
+sed2 | work/sed2.lean | if k == 0 || c == 58 && k != 1 then | if k == 0 then
+sed2 | work/sed2.lean | if l == 125 && d == 0 then { b := r.b, t := r.t, i := 0 } else | if false then { b := r.b, t := r.t, i := 0 } else
+sed2 | work/sed2.lean | nextR x 0 (flushR 1099511627776 x z 0 (quietR x q S)) | nextR x 0 (quietR x q S)
+sed2 | proofs/Sed2Spec.lean | (m.reverse.lookup c) | (m.lookup c)
+sed2 | proofs/Sed2Spec.lean | l.take 2 = [35, 110] | l.takeWhile (· ≠ 10) = [35, 110]
+sed2 | proofs/Sed2Spec.lean | nl := !rest.isEmpty || ended, done' := false } | nl := !rest.isEmpty || ended }
+sed2 | proofs/Sed2Spec.lean | if s.done' then go (goal cs l) { s with done' := false } else next s | if s.done' then go (goal cs l) s else next s
+sed2 | proofs/Sed2Spec.lean | go 0 { s with w := (s.w.dropWhile | go 0 { s.flush with w := (s.w.dropWhile
+sed2 | proofs/Sed2Spec.lean | (s.w.contains 10 || s.nl) | s.nl
+sed2 | proofs/Sed2Spec.lean | if c.b.isSome ∧ r = .inside then s else | if false then s else
+sed2 | proofs/Sed2Spec.lean | { s with w := s.w ++ [10] ++ s.hold, nl := s.hnl } | { s with w := s.w ++ [10] ++ s.hold }
+sed2 | proofs/Sed2Spec.lean | if d = 0 then k + 1 else pastBlock cs (d - 1) (k + 1) | k + 1
+sed2 | proofs/Sed2Spec.lean | ([10].intercalate ( | (([] : List UInt8).intercalate (
+sed2 | work/sed2.lean | dup 65536 0 (bsize r.b) r.b | r.b
+sed2 | work/sed2.lean | bset S.v 0 g) 1 k) 2 e) 3 l | bset S.v 0 g) 1 l) 2 e) 3 k
