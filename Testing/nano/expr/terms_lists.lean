@@ -1,4 +1,4 @@
-/- terms_lists.lean: the lemmas of the term check about lists that are built.  terms_main.lean elaborates it after terms_lemmas.lean.  A file of its own: it needs nano's prelude (`put`, `rd`, `len'`),
+/- terms_lists.lean: the lemmas of the term check about lists that are built.  terms_main.lean elaborates it after terms_lemmas.lean, with the tactic that uses them (a macro finds only the names that stand before it).  A file of its own: it needs nano's prelude (`put`, `rd`, `len'`),
 and terms_lemmas.lean is also a module of the proof tool (Testing/trialexport), which has no prelude there.  Nothing here is trusted. -/
 namespace TermCheck
 /-! lists that are built (Nano/Lexer/BldSpec.lean).  nano's hidden defs must be these defs, as for `@`; `o ++ x` is what a call of them is -/
@@ -33,3 +33,9 @@ theorem nilO_eq : nilO = [] := rfl
 theorem put_eq (o : List UInt8) (b : UInt64) : put o b = o ++ [b.toUInt8] := rfl
 theorem toU8_lit (n : Nat) : (no_index (@OfNat.ofNat UInt64 n UInt64.instOfNat)).toUInt8 = @OfNat.ofNat UInt8 n UInt8.instOfNat := by simp
 end TermCheck
+
+open TermCheck in
+/-- lists: a list that a program builds with `put` and the copies above, and the same list as Lean writes it -/
+macro "term_lists" : tactic => `(tactic| (
+  try term_rules
+  all_goals (simp only [apI_eq, apB_eq, nilO_eq, put_eq, toU8_lit, List.nil_append, List.append_nil, List.cons_append, List.append_assoc, *])))

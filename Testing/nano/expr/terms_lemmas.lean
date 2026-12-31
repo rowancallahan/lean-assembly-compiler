@@ -121,9 +121,3 @@ macro "term_split" : tactic => `(tactic| (
   all_goals (try (refine casesOn_eq _ ?_ ?_ <;> intros))
   all_goals (simp only [T_eq]; repeat' split)
   all_goals (first | with_reducible rfl | (exfalso; grind -ring -linarith -lia -ac))))
-
-open TermCheck in
-/-- lists: a list that a program builds with `put` and the copies above, and the same list as Lean writes it -/
-macro "term_lists" : tactic => `(tactic| (
-  try term_rules
-  all_goals (simp only [apI_eq, apB_eq, nilO_eq, put_eq, toU8_lit, List.nil_append, List.append_nil, List.cons_append, List.append_assoc, *])))
