@@ -4,8 +4,8 @@
 # As base.sh does for the trusted screen: our proofs are checked a second time, with nano's own compiled copy of its prelude in place of its text. nano's proofs for x86-64 are built here if they are not (30 minutes of processor time).
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport O=$(mkdir -p "$1/sand86" && cd "$1/sand86" && pwd); K=$G/../../../deps/kraken; J=$G/join/x86
-[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD
-[ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD
+bash "$H/at.sh" "$G" cdec48c6ded4c0fd603a08db4990624773d4cbe3
+bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
 (cd "$J" && ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain") lake build > "$O/nano.log" 2>&1) || { tail -5 "$O/nano.log"; exit 1; }
 export MORE=$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }

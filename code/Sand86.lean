@@ -400,6 +400,8 @@ variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → O
 def Stopped (r : Real) : Prop := ∃ (l : List Ins) (c : Cpu), (Over l c) ∧ (Is r.cpu l c)
 /-- the command is over: the base is at the head of its loop, and the prompt is back -/
 def Ended (s : Sys.State) (r : Real) : Prop := ∃ (c : Cpu), (Is r.cpu (behind Code.loop) c) ∧ (Prompt s r.disks c)
+/-- **the end `Ended` does not hold where a run begins**, if the round there has begun already, or if it does not wait for a key with an empty line -/
+theorem not_ended {s t : Sys.State} {r : Real} {d : Disks} {c : Cpu} {o w : List UInt8} {a : Nat} (H : Head s d c t o w a) (I : Is r.cpu (behind Code.loop) c) (n : (o ≠ []) ∨ ¬ Sys.Waits t) : ¬ Ended s r := fun ⟨_, I', h⟩ => H.no_prompt (I'.mem.symm.trans I.mem) n h
 /-! ### After the decision to stop -/
 /-- it stands at the last jump, which leads to itself -/
 def Rests (r : Real) : Prop := ∃ (c : Cpu), Is r.cpu (behind 223) c
@@ -461,7 +463,7 @@ theorem stopped_still (hP : Programs P src comp C) (aw : Away C) (n : Nat) (p : 
 theorem kept_touched {d0 d d' : Disks} (h : Kept d0 d) (t : Touched (S := allowed d0) d d') : Kept d0 d' := fun e q => (t e q).elim (fun x => (h e q).imp x.trans id) .inr
 theorem Between.mem {s : Sys.State} {d : Disks} {c c' : Cpu} (h : Between s d c) (e : c'.mem = c.mem) : Between s d c' := by
   obtain ⟨t, o, r, p, H⟩ := h
-  exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.done, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a⟩
+  exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.done, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a, H.place⟩
 /-- the loop, for any number of steps -/
 theorem loop_ok (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 : Sys.State} (b : Sys.Start s0) (n : Nat) (p : Nat → Real) (c : Cpu) (w : Between s0 (p 0).disks c) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) :
     Until n p (fun r => (Alive (S := allowed s0.disk) True r) ∧ (Kept s0.disk r.disks)) (fun r => (Stopped r) ∧ (Kept s0.disk r.disks)) := by
@@ -486,7 +488,7 @@ theorem loop_typed (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boot
     rcases y with ⟨rfl, _⟩ | ⟨_, R, rfl, rfl, rfl⟩
     · exact .inr ⟨ne, c', ⟨_, _, _, _, u, f3, H'⟩, I'⟩
     · rcases Classical.em (Sys.phase t' = 3) with q | q
-      · exact .inl ⟨.inr ⟨c', I', t', H', q⟩, within_part b g0 f (.more u f3 R) H'⟩
+      · exact .inl ⟨.inr ⟨c', I', t', H', Sys.round_waits b H.rounds (.inl f3) R q⟩, within_part b g0 f (.more u f3 R) H'⟩
       · exact .inr ⟨ne, c', ⟨_, _, _, _, .more u f3 R, q, H'⟩, I'⟩
 /-- **what is assumed of the start**: the bytes of the base lie at START, those of nano's programs where the table says, its memory is there; register 12 leads from an address here to the real one, 6, 13, 14 and 7 have the tables of the firmware, the gate and CopyMem; and `Boxed`: a process keeps to its box -/
 structure Loaded (src : Nat → List UInt8) (comp : Nat → CompiledA) (s : X86KState) : Prop where
@@ -510,7 +512,7 @@ theorem never_until {s : X86KState} (A : Loaded src comp s) (d : Disks) (n : Nat
     refine .code' (began A.add A.boot A.gate A.system A.copy A.name A.table) fun l c' u => ?_
     rcases u with u | ⟨rfl, u⟩
     · exact .now (.inl u)
-    · exact .code (first_step (d := d) u) fun l c2 v => .now (v.imp id fun v => ⟨v.1, _, ready_start u d, rfl, v.2⟩)
+    · exact .code (first_step (d := d) u) fun l c2 v => .now (v.imp id fun v => ⟨v.1, _, ready_start u d, rfl, v.2.2⟩)
   have g : Goes (S := S) True (fun r1 => (r1.disks = d) ∧ (∃ (l' : List Ins) (c' : Cpu), ((Over l' c') ∨ ((l' = behind Code.loop) ∧ (∃ (s0 : Sys.State), (Sys.Start s0) ∧ (s0.disk = d) ∧ (Between s0 d c')))) ∧ (Is r1.cpu l' c'))) (p 0) := by
     rw [e0]; exact carry_begins (S := S) trivial A.programs L s d I rfl fun s' l' c' u I' _ => .here ⟨rfl, l', c', u, I'⟩
   have k0 : Kept d (p 0).disks := by rw [e0]; exact fun _ _ => .inl rfl
@@ -531,7 +533,7 @@ theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) (n : Na
       have w := stopped_still A.programs A.away (n - m) (fun j => p (m + j)) st c (fun j hj => hp (m + j) (by omega)) (k - m) (by omega)
       simp only [show m + (k - m) = k by omega, Nat.add_zero] at w
       exact ⟨w.1.wider (fun _ _ => False.elim) (fun _ _ => False.elim) (fun _ => trivial), by rw [w.2]; exact kept⟩
-/-- **The typed rights, on Kraken, in each state of the run.** `p 0` is at the head of the loop, and the round begins in which the typed rights are given (`t`, state 17 of `sys`; `Sys.typed t.next` are these rights). In each of the next `n` states only blocks have changed since that these rights allow to write, on a disk with our mark; or this held up to a state of this run in which the prompt was back, and there -/
+/-- **The typed rights, on Kraken, in each state of the run.** (Where it begins the prompt is not back: `not_ended`, for this is state 17.) `p 0` is at the head of the loop, and the round begins in which the typed rights are given (`t`, state 17 of `sys`; `Sys.typed t.next` are these rights). In each of the next `n` states only blocks have changed since that these rights allow to write, on a disk with our mark; or this held up to a state of this run in which the prompt was back, and there -/
 theorem kraken_typed (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 t : Sys.State} (b : Sys.Start s0) {n : Nat} {p : Nat → Real} {c : Cpu} (H : Turn s0 t (p 0).disks c) (f : Sys.phase t = 17) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) :
     Until n p (fun r => Within s0.disk (Sys.typed t.next) (p 0).disks r.disks) (fun r => (Ended s0 r) ∧ (Within s0.disk (Sys.typed t.next) (p 0).disks r.disks)) := by
   have e : (p 0).disks = t.disk := quiet b H (by omega)

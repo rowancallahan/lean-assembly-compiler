@@ -149,6 +149,15 @@ theorem command_reads (T : Entered b s k w ws) : ∃ (E : Mem → Prop) (L : Rig
     | wanted _ _ _ _ _ _ _ H => have := H.phase; omega
     | known _ _ _ _ _ _ _ _ H => have := H.phase; omega
   · rw [tk] at R; have e := R.2; unfold End at e; exact .inr ⟨R, (e.resolve_left fun h => n3 h.1).1, v, .more (.more (.more T.rounds r1) r2) r3, p17, tk, dv, c⟩
+/-- **the prompt that ends the command has an empty line**: so it is not the state `s` in which Enter was pressed -/
+theorem command_waits (T : Entered b s k w ws) (h : Command s u) (f : u = s ∨ phase u ≠ 3) {z : State} (x : Round u z) (p : phase z = 3) : Waits z := by
+  rcases f with rfl | f
+  · exact round_waits T.start T.rounds (.inr T.key) x p
+  · refine round_waits T.start ?_ (.inl f) x p; rcases h with rfl | ⟨t, r1, c⟩
+    · exact T.rounds
+    · exact through_rounds (.more T.rounds r1) c
+/-- where Enter was pressed, the line was not empty -/
+theorem Entered.busy (T : Entered b s k w ws) : ¬ Waits s := fun h => by have := T.some; have := h.2; omega
 end
 end Sys
 namespace Sand
@@ -195,11 +204,11 @@ theorem kin_line (T : Sys.Entered b s k w ws) (box : Boxed F) (n : Nat) : ∀ (d
     rintro d' e' l c' ⟨g, x⟩; have a' : Agree (Sys.shared s k) i d' e' := fun q m => x _ q (a q m)
     rcases g with ⟨g, _⟩ | ⟨rfl, u', o2, r2, p2, H', y⟩
     · exact .inl ⟨g, a'⟩
-    · refine .inr ⟨rfl, ?_⟩; rcases y with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
+    · refine .inr ⟨rfl, H.later T.start ⟨u', o2, r2, p2, H', y⟩, ?_⟩; rcases y with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
       · exact .inr (ih _ _ _ _ _ _ _ h f H' a')
       · have h' := Sys.command_next h f x
         rcases Classical.em (Sys.phase u' = 3) with g | g
-        · exact .inl ⟨a', u', H', g⟩
+        · exact .inl ⟨a', u', H', Sys.command_waits T h f x g⟩
         · exact .inr (ih _ _ _ _ _ _ _ h' (.inr g) H' a')
 /-- **From Enter to the prompt, nothing depends on another block.** The machine started in `b`; in state `s` Enter is pressed, and the line means that the program `w` runs with the rights `k`. It is at the head of its loop, anywhere in a round `u` of this command: when Enter comes, while the file is looked for and read, or while the program runs. A second machine has the same registers and the same memory, and its disks `e` are the same in the blocks that `shared` allows to read: those of `k`, blocks 0 and 1, and partition 1 of our disk. All other blocks may differ. Then for any number of records, up to the prompt or a stop: after each one both are at the same instruction, with the same registers and the same memory, and those blocks are the same -/
 theorem machine_blind_line (T : Sys.Entered b s k w ws) (box : Boxed F) (h : Sys.Command s u) (f : u = s ∨ Sys.phase u ≠ 3) (H : Head b d c u o r p) (a : Agree (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) d e) (n : Nat) :

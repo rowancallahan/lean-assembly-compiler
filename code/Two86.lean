@@ -13,7 +13,7 @@ section
 variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} {E : Sys.Mem → Prop} {L K : Sandbox.Rights} {D : Nat → Nat → List UInt8} {i : Nat} {s : Sys.State}
 /-- **`G` holds of the round, and `on`: up to the prompt of the next one, too; `asked`: in such a round only blocks of our disk are read that `K` allows.** Then at each step the firmware is asked only for such blocks -/
 theorem loop_asks (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) (b : Sys.Start s) {G : Sys.State → Prop}
-    (asked : ∀ (d : Disks) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat), G t → Head s d c t o w a → (Base.nat4 w 12 = 4 ∨ Base.nat4 w 12 = 15) → (Base.nat4 w 0 = i % 4294967296) ∧ (Sandbox.may K.read (Base.nat4 w 4 + 4294967296 * Base.nat4 w 8))) (on : ∀ (t t' : Sys.State), G t → Sys.Round t t' → (Sys.phase t' = 3) ∨ (G t'))
+    (asked : ∀ (d : Disks) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat), G t → Head s d c t o w a → (Base.nat4 w 12 = 4 ∨ Base.nat4 w 12 = 15) → (Base.nat4 w 0 = i % 4294967296) ∧ (Sandbox.may K.read (Base.nat4 w 4 + 4294967296 * Base.nat4 w 8))) (on : ∀ (t t' : Sys.State), Sys.Rounds s t → G t → Sys.Round t t' → (Sys.Waits t') ∨ (G t'))
     (n : Nat) (p : Nat → Real) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat) (g : G t) (H : Head s (p 0).disks c t o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) : Until n p (Alive (S := reads K i) False) (fun r => (Stopped r) ∨ (Ended s r)) := by
   refine laps (W := False) aw (J := fun r c => ∃ (t : Sys.State) (o w : List UInt8) (a : Nat), (G t) ∧ (Head s r.disks c t o w a)) (fun r c ⟨t, o, w, a, f, H⟩ I hc => ?_) n p c ⟨t, o, w, a, g, H⟩ I hc hp
   have F1 := step (S := reads K i) b box H (asked _ _ _ _ _ _ f H) fun _ => trivial
@@ -26,7 +26,7 @@ theorem loop_asks (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots
     obtain ⟨t', o', w', a', H', y⟩ := x
     rcases y with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
     · exact .inr ⟨ne, c', ⟨_, _, _, _, f, H'⟩, I'⟩
-    · rcases on _ _ f x with g | g
+    · rcases on _ _ H.rounds f x with g | g
       · exact .inl (.inr ⟨c', I', _, H', g⟩)
       · exact .inr ⟨ne, c', ⟨_, _, _, _, g, H'⟩, I'⟩
 /-- at each step while a program runs, the firmware is asked only for blocks that `K` allows to read -/
@@ -36,8 +36,8 @@ theorem loop_reads (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boot
     rcases Nat.lt_or_ge w.length 16 with lt | ge
     · have := H.even'; have : w = [] := List.eq_nil_of_length_eq_zero (by omega)
       subst this; rcases k with k | k <;> exact absurd k (by decide)
-    · exact ge) k) (fun t t' ⟨R, f⟩ x => ?_) n p c t o w a ⟨R, f⟩ H I hc hp
-  have R' := Sys.runs_on hE R f _ x; exact R'.2.imp (fun g => g.1) fun g => ⟨R', g.1⟩
+    · exact ge) k) (fun t t' r ⟨R, f⟩ x => ?_) n p c t o w a ⟨R, f⟩ H I hc hp
+  have R' := Sys.runs_on hE R f _ x; exact R'.2.imp (fun g => Sys.round_waits b r (.inl (by unfold Sys.running at f; omega)) x g.1) fun g => ⟨R', g.1⟩
 end
 /-- **what is assumed of two machines side by side**: `N k` is what step `k` may do, in both, with what comes from outside in it, for example which key is pressed. It keeps to `Next`. If both are in the same state, and it is not the case that the firmware is asked for a block that is different on their disks, then they are in the same state after it, too, and each block that was the same on both disks still is -/
 structure Twins (N : Nat → Real → Real → Prop) : Prop where

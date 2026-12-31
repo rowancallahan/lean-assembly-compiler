@@ -4,8 +4,8 @@
 # Kraken (MIT) must lie at GREEN/../deps/kraken, at the commit below; nano's proof for it is built here if it is not (30 minutes of processor time). It is read only, nothing of it is copied. ONLY and JOBS as for run.sh.
 set -euo pipefail
 export D=$(cd "$1/code" && pwd) G=$(cd "$2" && pwd)/Testing/trialexport H=$(cd "$(dirname "$0")" && pwd); K=$G/../../../deps/kraken; J=$G/join/x86
-[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD
-[ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD
+bash "$H/at.sh" "$G" cdec48c6ded4c0fd603a08db4990624773d4cbe3
+bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
 P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain"); (cd "$J" && lake build > "$D/x86.log" 2>&1) || { tail -5 "$D/x86.log"; exit 1; }
 export LEAN_PATH=$D:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$P/lib/lean
 (cd "$H" && lean -o "$D/Sem86.olean" Sem86.lean)

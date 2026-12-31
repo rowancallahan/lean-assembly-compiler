@@ -59,4 +59,18 @@ theorem write_fails [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : D
   | call _ _ _ a _ _ => subst hc; exact no a
   | far _ _ _ _ => cases hl
   | ring a b e _ _ _ _ _ _ _ _ => subst hc; cases hl; exact far (g.symm.trans e)
+/-! ## No promise is fulfilled where it begins
+`Flows` may end at once, and `Until` with the first state. So an end that holds already where the run begins makes a theorem empty: it would be true of a machine that does nothing, or anything. Up to d1e791329 that was so here: `Safe`, `Till`, `Each` and `Kin` did not ask that a record has been done, and `Prompt` was true when Enter was pressed. -/
+/-- the head of the loop is not the place where the machine has stopped -/
+theorem not_over (c : Cpu) : ¬ Over (behind Code.loop) c := fun h => h.1.elim (fun h => absurd (congrArg List.length h) (by decide +kernel)) fun h => absurd (congrArg List.length h) (by decide +kernel)
+/-- at the head of the loop where one stands already, no end of this form holds, whatever `X` and `Y` say -/
+theorem no_start (c : Cpu) (X Y : Prop) : ¬ (((Over (behind Code.loop) c) ∧ X) ∨ ((behind Code.loop = behind Code.loop) ∧ (Later c c) ∧ Y)) := fun h => h.elim (fun h => not_over c h.1) fun h => h.2.1.moved
+/-! For each of the four promises: what it says of the next record is `Flows T` (or `Pair T`) with some `T`, and this `T` does not hold where one stands already -/
+section
+variable {s : Sys.State} {I : Disks → Prop} {K : Sandbox.Rights} {i : Nat} (n : Nat) (d e : Disks) (c : Cpu)
+theorem safe_start : ∃ (T : Disks → List Ins → Cpu → Prop), (Safe I (n + 1) d (behind Code.loop) c ↔ ((I d) ∧ (Flows T d (behind Code.loop) c))) ∧ ¬ T d (behind Code.loop) c := ⟨_, Iff.rfl, no_start c _ _⟩
+theorem till_start : ∃ (T : Disks → List Ins → Cpu → Prop), (Till s I (n + 1) d (behind Code.loop) c ↔ ((I d) ∧ (Flows T d (behind Code.loop) c))) ∧ ¬ T d (behind Code.loop) c := ⟨_, Iff.rfl, no_start c _ _⟩
+theorem each_start : ∃ (T : Disks → List Ins → Cpu → Prop), (Each s (n + 1) d (behind Code.loop) c ↔ (Flows T d (behind Code.loop) c)) ∧ ¬ T d (behind Code.loop) c := ⟨_, Iff.rfl, no_start c _ _⟩
+theorem kin_start : ∃ (T : Disks → Disks → List Ins → Cpu → Prop), (Kin s K i (n + 1) d e (behind Code.loop) c ↔ ((Agree K i d e) ∧ (Pair T d e (behind Code.loop) c))) ∧ ¬ T d e (behind Code.loop) c := ⟨_, Iff.rfl, no_start c _ _⟩
+end
 end Sand

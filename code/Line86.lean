@@ -26,7 +26,7 @@ theorem kraken_typed_line (hP : Programs P src comp C) (aw : Away C) (box : Boxe
       rcases y with ⟨rfl, _⟩ | ⟨_, R, rfl, rfl, rfl⟩
       · exact .inr ⟨ne, c', ⟨_, _, _, _, h, f, H'⟩, I'⟩
       · rcases Classical.em (Sys.phase t2 = 3) with q | q
-        · exact .inl ⟨.inr ⟨c', I', t2, H', q⟩, command_amid T h f H t'⟩
+        · exact .inl ⟨.inr ⟨c', I', t2, H', Sys.command_waits T h f R q⟩, command_amid T h f H t'⟩
         · exact .inr ⟨ne, c', ⟨_, _, _, _, Sys.command_next h f R, .inr q, H'⟩, I'⟩
   rcases U with w | ⟨m, h1, ⟨st | st, kept⟩, before⟩
   · exact .inl w
@@ -40,9 +40,35 @@ theorem kraken_blind_line (hP : Programs P src comp C) (aw : Away C) (box : Boxe
     {p q : Nat → Real} (H : Head b (p 0).disks c u o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (n : Nat) (hp : ∀ (j : Nat), j < n → N j (p j) (p (j + 1))) (hq : ∀ (j : Nat), j < n → N j (q j) (q (j + 1)))
     (al : Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p 0) (q 0)) :
     ∃ (m : Nat), (m = n ∨ ((m ≤ n) ∧ (Ended b (p m)))) ∧ (∀ (j : Nat), j ≤ m → Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p j) (q j)) := by
-  refine blind_go hP aw Tw hc n hp hq al (loop_asks hP aw box T.start (G := fun t => (Sys.Command s t) ∧ (t = s ∨ Sys.phase t ≠ 3)) (fun d c t o w a ⟨h, f⟩ H k4 => command_asked T h f H k4) (fun t t' ⟨h, f⟩ x => ?_) n p c u o w a ⟨h, f⟩ H I hc fun j hj => Tw.next _ _ _ (hp j hj))
+  refine blind_go hP aw Tw hc n hp hq al (loop_asks hP aw box T.start (G := fun t => (Sys.Command s t) ∧ (t = s ∨ Sys.phase t ≠ 3)) (fun d c t o w a ⟨h, f⟩ H k4 => command_asked T h f H k4) (fun t t' _ ⟨h, f⟩ x => ?_) n p c u o w a ⟨h, f⟩ H I hc fun j hj => Tw.next _ _ _ (hp j hj))
   rcases Classical.em (Sys.phase t' = 3) with q | q
-  · exact .inl q
+  · exact .inl (Sys.command_waits T h f x q)
   · exact .inr ⟨Sys.command_next h f x, .inr q⟩
+/-! ## Both can fail
+Up to d1e791329 they could not, if the run began at Enter: `sys` waits for a key there, too, so the end was fulfilled in the first state, whatever came after. Now the end is a prompt with an empty line. -/
+/-- where the command stands, the prompt is not back, also not at Enter -/
+theorem line_not_ended (T : Sys.Entered b s k name ws) (f : u = s ∨ Sys.phase u ≠ 3) {r : Real} {d : Disks} (H : Head b d c u o w a) (I : Is r.cpu (behind Code.loop) c) : ¬ Ended b r :=
+  not_ended H I (.inr (f.elim (fun e => by rw [e]; exact T.busy) fun f h => f h.1))
+/-- **`kraken_typed_line` can fail**: the machine stands where it says, and in state `j` a block is another one that `k` does not allow to write, for example while the line is read; and between them the prompt was not back. Then what it promises is false -/
+theorem typed_line_fails (T : Sys.Entered b s k name ws) (f : u = s ∨ Sys.phase u ≠ 3) {n j : Nat} {p : Nat → Real} (H : Head b (p 0).disks c u o w a) (I : Is (p 0).cpu (behind Code.loop) c)
+    (hj : j ≤ n) (bad : ¬ Within b.disk k s.disk (p j).disks) (between : ∀ (i : Nat), 0 < i → i < j → ¬ Ended b (p i)) :
+    ¬ Until n p (fun r => Within b.disk k s.disk r.disks) (fun r => (Ended b r) ∧ (Within b.disk k s.disk r.disks)) := by
+  refine Until.fails hj bad fun i hi h => ?_
+  rcases Nat.eq_zero_or_pos i with rfl | i0
+  · exact line_not_ended T f H I h.1
+  · rcases Nat.lt_or_ge i j with lt | ge
+    · exact between i i0 lt h.1
+    · rw [show i = j by omega] at h; exact bad h.2
+/-- **`kraken_blind_line` can fail** in the same way: after step `j` the two machines are not alike -/
+theorem blind_line_fails (T : Sys.Entered b s k name ws) (f : u = s ∨ Sys.phase u ≠ 3) {n j : Nat} {p q : Nat → Real} (H : Head b (p 0).disks c u o w a) (I : Is (p 0).cpu (behind Code.loop) c)
+    (hj : j ≤ n) (bad : ¬ Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p j) (q j)) (between : ∀ (i : Nat), 0 < i → i < j → ¬ Ended b (p i)) :
+    ¬ ∃ (m : Nat), (m = n ∨ ((m ≤ n) ∧ (Ended b (p m)))) ∧ (∀ (i : Nat), i ≤ m → Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p i) (q i)) := by
+  rintro ⟨m, h1, h2⟩; rcases Nat.lt_or_ge m j with lt | ge
+  · rcases h1 with h1 | h1
+    · omega
+    · rcases Nat.eq_zero_or_pos m with rfl | m0
+      · exact line_not_ended T f H I h1.2
+      · exact between m m0 lt h1.2
+  · exact bad (h2 j ge)
 end
 end Sand.Bytes
