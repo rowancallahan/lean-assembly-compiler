@@ -22,9 +22,21 @@ theorem compileNano_ends : Ends armDM ArmDMExecutable ArmDMWritable compileNano 
   ends_gen Proven.Apc.Blocks.C_correct_native_release_armDM
     (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
 
+/-- **the two statements stand together**: correct, and it serves the listed programs -/
+theorem compileNano_correct_serves : (CompileCorrectLoaded armDM ArmDMExecutable ArmDMWritable compileNano) ∧ (CompileServes compileNano SrcC.mk) := ⟨Proven.Apc.Blocks.C_correct_native_release_armDM, compileNano_serves⟩
+
+theorem compileNano_long : EndsLong armDM ArmDMExecutable ArmDMWritable compileNano := ends_long_gen Proven.Apc.Blocks.C_reports_native_release_armDM
+    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
+
+theorem compileNano_other_refused : ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧ ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano oomFlag :=
+  ⟨says_other_refused compileNano_long (by decide), says_other_refused compileNano_long (by decide)⟩
+
 theorem compileNano_wrong_refused : Refused compileNano := wrong_refused _
 
 #print axioms compileNano_serves
 #print axioms compileNano_ends
 #print axioms compileNano_wrong_refused
+#print axioms compileNano_correct_serves
+#print axioms compileNano_long
+#print axioms compileNano_other_refused
 end MemBound

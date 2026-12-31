@@ -224,7 +224,7 @@ structure Laws : Prop where
   /-- the return to the host: `jalr x0, 0(x1)` with any 4-aligned `x1` runs to pc = `x1`, keeping registers, memory
   and the configuration -/
   ret_ok : ∀ {K : LayW} {C : List J} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
-    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
+    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'

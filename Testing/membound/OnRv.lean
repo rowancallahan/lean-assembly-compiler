@@ -30,9 +30,25 @@ theorem compileC_ends : Ends riscv (fun _ _ => True) (fun _ _ => True) compileC 
     obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
     exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
+/-- **the two statements stand together**: correct, and it serves the listed programs -/
+theorem compileC_correct_serves : (CompileCorrect riscv compileC) ∧ (CompileServes compileC SrcC.mk) := ⟨C_correctLO, compileC_serves⟩
+
+theorem compileC_long : EndsLong riscv (fun _ _ => True) (fun _ _ => True) compileC := by
+  rw [compileC_eq]
+  refine ends_long_gen (fun program compiled f eI eO a s call h1 h2 h3 _ h4 => C_reportsO program compiled f eI eO a s call h1 h2 h3 h4) (fun code input ol wl small fit => ?_) rv_gives
+  have m : StartWitness.Fits (2 ^ 31) code input ol wl := by unfold StartWitness.Fits at fit ⊢; omega
+  obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
+  exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
+
+theorem compileC_other_refused : ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0 ∧ ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC oomFlag :=
+  ⟨says_other_refused compileC_long (by decide), says_other_refused compileC_long (by decide)⟩
+
 theorem compileC_wrong_refused : Refused compileC := wrong_refused _
 
 #print axioms compileC_serves
 #print axioms compileC_ends
 #print axioms compileC_wrong_refused
+#print axioms compileC_correct_serves
+#print axioms compileC_long
+#print axioms compileC_other_refused
 end MemBound

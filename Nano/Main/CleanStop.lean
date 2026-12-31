@@ -3,6 +3,7 @@
 Nano/Main/TopOn.lean.  The frozen `CompileCorrect` (Spec/Alloc.lean) speaks only of runs that have an output, so the
 stop cases are stated here, outside Spec/, as a proposal for the owner.  Reader-level theorems: Main/CleanStop.lean. -/
 import Nano.Main.TopOn
+import Spec.Loader
 import Nano.SelfHost.Bridge.TopOk
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
@@ -157,5 +158,30 @@ theorem outcome_of_masked {ldM : ∀ ret b, (masked M ret b).State → Call → 
   refine ⟨fun q => (a q).imp fun _ q => stops_unmasked rfl q, fun q p hp => ⟨fun e => ((b q p hp).1 e).imp fun _ q => stops_unmasked rfl q, fun out e => ?_⟩⟩
   obtain ⟨c1, c2, c3⟩ := (b q p hp).2 out e
   exact ⟨c1, fun q => (c2 q).imp fun _ q => ends_unmasked rfl q, fun q => (c3 q).imp fun _ q => stops_unmasked rfl q⟩
+
+/-! ## the output does not fit (Spec's `CompileReports`) -/
+theorem sem_of_computes {x : List UInt8} {α β : Type} {f : α → β} {eI : α → List UInt8} {eO : β → List UInt8} (h : Computes (⟨x⟩ : SrcC) f eI eO) (a : α) :
+    ∃ p, pOf x = some p ∧ Sem κC p (eI a) = .ok (eO (f a)) := by
+  have h := h a
+  change srcRun ⟨x⟩ (eI a) = _ at h
+  simp only [srcRun] at h
+  cases hp : pOf x with
+  | none => rw [hp] at h; cases h
+  | some p => rw [hp] at h; exact ⟨p, rfl, toOption_some h⟩
+
+theorem reports_run (H : CompileOutcome M ld compile) {program : SrcC} {compiled : CompiledA} {α β : Type} {f : α → β} {eI : α → List UInt8} {eO : β → List UInt8} (a : α)
+    {s : M.State} {call : Call} (h1 : compile program = some compiled) (h2 : Computes program f eI eO) (sc : StartCorrect M s call compiled.code (eI a)) (hl : ld s call compiled.code (eI a))
+    (long : call.outputLength < (eO (f a)).length) :
+    ∃ t, StopsWith M (if call.workLength < memoryNeeded compiled (eI a) then oomFlag else outputFlag) s call t := by
+  obtain ⟨p, hp, hS⟩ := sem_of_computes (x := program.text) h2 a
+  obtain ⟨r1, r2⟩ := H program.text compiled (eI a) s call ⟨h1, sc, hl⟩
+  by_cases hm : call.workLength < memoryNeeded compiled (eI a)
+  · rw [ite_eq_left hm]; exact r1 hm
+  · rw [ite_eq_right hm]; exact ((r2 (Nat.le_of_not_lt hm) p hp).2 _ hS).2.2 long
+
+theorem reports_of_outcome (H : CompileOutcome M (fun _ _ _ _ => True) compile) : CompileReports M compile :=
+  fun _ _ _ _ _ a _ _ h1 h2 sc long => reports_run H a h1 h2 sc trivial long
+theorem reports_loaded_of_outcome {X W : M.State → Nat → Prop} (H : CompileOutcome M (fun s call code _ => LoaderMaps X W s call code) compile) : CompileReportsLoaded M X W compile :=
+  fun _ _ _ _ _ a _ _ h1 h2 sc hl long => reports_run H a h1 h2 sc hl long
 
 end NanoMain

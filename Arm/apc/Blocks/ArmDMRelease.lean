@@ -23,6 +23,9 @@ theorem C_outcome_native_release_armDM :
       (fun sc hl _ => JT.loader_masked (M := armDM) sc hl) fun _ _ =>
       C_outcome_g (JT.natLaws (JT.maskedA64N a64DMNi) (JT.natLawsOK (JT.maskedA64N a64DMNi))) masked_stops genNano (genOKG_nano JT.stepOK) (Nat.le_refl (2 ^ 31)))
 
+/-- **output that does not fit its block is reported, and the block is left alone** (Spec's `CompileReportsLoaded`) -/
+theorem C_reports_native_release_armDM : CompileReportsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNano := reports_loaded_of_outcome C_outcome_native_release_armDM
+
 /-- **with enough work memory no list is ever full** (the generic `never_full_g`; moved to the Spec machine as above) -/
 theorem never_full_armDM : NeverFull Proven.Top.armDM (fun s call code _ => LoaderMaps ArmDMExecutable ArmDMWritable s call code) compileNano :=
   Eq.subst (motive := fun o => NeverFull (armDMWith o)

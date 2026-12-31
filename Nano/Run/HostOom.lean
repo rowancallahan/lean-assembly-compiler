@@ -79,7 +79,7 @@ theorem stop_on (L : T.Laws) {I : Img} {s : T.M.State} {call : Call} {x : List U
   have k12 := k2 12 (by decide)
   obtain ⟨s5, st5, r5, R5, f1, f8, f10, f11, fo⟩ := stub_run L hl R1 hi1 hi2 v1 v2 v3 v5 t0 t1 t2 t3 z2
     (by rw [k12, j12]; simp only [wok, callLay]; omega) (by rw [k12, j12]; simp only [wok, callLay]; omega)
-  have hra : (st5.x 1).toNat % 4 = 0 := by rw [f1, k12, m12, j1]; exact sc.returnAligned
+  have hra : (st5.x 1).toNat % T.M.returnAlignment = 0 := by rw [f1, k12, m12, j1]; exact sc.returnAligned
   obtain ⟨s6, r6, pc6, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R5 v5 (L.live_ret Cj I _ hv t4) t4 hra
     (fun j hj => by
       have : j ≠ 1 ∧ j ≠ 8 ∧ j ≠ 10 ∧ j ≠ 11 := by simp [keepR] at hj; omega
@@ -198,7 +198,7 @@ theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
   have x210 : st2.x 10 = UInt64.ofInt (-1) := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]
   have x211 : st2.x 11 = 0 := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]; decide
   have r21 : st2.x 1 = s0.x 1 := x2 1 (by decide) (by decide) (by decide) (by decide)
-  have hra : (st2.x 1).toNat % 4 = 0 := by rw [r21, j1]; exact sc.returnAligned
+  have hra : (st2.x 1).toNat % T.M.returnAlignment = 0 := by rw [r21, j1]; exact sc.returnAligned
   obtain ⟨s4, r4, pc4, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R3 (pr := S0 + 5 + 1 + 1) v6 (L.live_ret Cj I _ hv c7)
     (by rw [show S0 + 5 + 1 + 1 = S0 + 7 by omega]; exact c7) hra
     (fun j hj => by

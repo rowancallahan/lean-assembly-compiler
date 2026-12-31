@@ -46,7 +46,7 @@ structure NatLawsOK (M : Machine) (X W : M.State → Nat → Prop) (V : List J �
       (natTarget M X W V).Rel K C I s0 (pc + 1, CallProbe.wr st rd (st.x 0 + UInt64.ofInt imm)) s'
   ret_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : M.State} {pc : Nat} {st : CallProbe.St} {s : M.State},
     (natTarget M X W V).lay K C I → (natTarget M X W V).Rel K C I s0 (pc, st) s → I.vis pc →
-    C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
+    C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % M.returnAlignment = 0 →
     ∃ s', Runs M s s' ∧ (M.observe s').programCounter = st.x 1 ∧
       (∀ r, (M.observe s').register r = (M.observe s).register r) ∧
       (M.observe s').memory = (M.observe s).memory ∧ M.configured s'

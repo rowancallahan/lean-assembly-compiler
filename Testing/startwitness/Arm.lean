@@ -97,7 +97,7 @@ theorem arm_start_exists (code input : List UInt8) (outputLength workLength : Na
       LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
       call.outputLength = outputLength ∧ call.workLength = workLength := by
   have r : Room armDM _ _ code input := layout_room (machine := armDM) (code := code) (input := input)
-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small
+    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small (show armDM.returnAlignment ∣ 4 from ⟨1, rfl⟩)
     (by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit)
   exact ⟨_, _, (arm_start r).2.1, (arm_start r).2.2, rfl, rfl⟩
 
@@ -112,7 +112,7 @@ theorem arm_return_exists (code input ins : List UInt8) (outputLength workLength
       readMemory (armDM.observe s) call.returnAddress 4 = some ins ∧ call.outputLength = outputLength ∧ call.workLength = workLength := by
   have hr : armDM.ramEnd ≤ 2 ^ 63 := by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega
   have fit' : Fits (armDM.ramEnd - armDM.ramStart) code input outputLength workLength := by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit
-  have r : Room armDM _ _ code input := layout_room (machine := armDM) rfl hr small fit'
+  have r : Room armDM _ _ code input := layout_room (machine := armDM) rfl hr small (show armDM.returnAlignment ∣ 4 from ⟨1, rfl⟩) fit'
   obtain ⟨hpc, sc, hl⟩ := arm_start r
   have free := layout_free (machine := armDM) (input := input) rfl hr fit'
   have top := r.returnInRam.2

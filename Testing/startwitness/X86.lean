@@ -157,7 +157,7 @@ theorem x86_start_exists (code input : List UInt8) (outputLength workLength : Na
       LoaderMaps (machine := x86K) X86Executable X86Writable s call code ∧
       call.outputLength = outputLength ∧ call.workLength = workLength := by
   have r : Room x86K _ _ code input := layout_room (machine := x86K) (code := code) (input := input)
-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small
+    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small (show x86K.returnAlignment ∣ 4 from ⟨4, rfl⟩)
     (by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit)
   exact ⟨_, _, (x86_start r).2.1, (x86_start r).2.2, rfl, rfl⟩
 
@@ -172,7 +172,7 @@ theorem x86_return_exists (code input ins : List UInt8) (outputLength workLength
       readMemory (x86K.observe s) call.returnAddress 4 = some ins ∧ call.outputLength = outputLength ∧ call.workLength = workLength := by
   have hr : x86K.ramEnd ≤ 2 ^ 63 := by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega
   have fit' : Fits (x86K.ramEnd - x86K.ramStart) code input outputLength workLength := by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit
-  have r : Room x86K _ _ code input := layout_room (machine := x86K) rfl hr small fit'
+  have r : Room x86K _ _ code input := layout_room (machine := x86K) rfl hr small (show x86K.returnAlignment ∣ 4 from ⟨4, rfl⟩) fit'
   obtain ⟨hpc, sc, hl⟩ := x86_start r
   have free := layout_free (machine := x86K) (input := input) rfl hr fit'
   have top := r.returnInRam.2
@@ -208,6 +208,20 @@ theorem x86_return_nop (code input : List UInt8) (outputLength workLength : Nat)
       readMemory (x86K.observe s) call.returnAddress 4 = some [0x90, 0x90, 0x90, 0x90] ∧ call.outputLength = outputLength ∧ call.workLength = workLength :=
   x86_return_exists code input _ outputLength workLength small fit rfl
 
+/-- **a return address that is odd**: a correct and loaded start (code at 0x80000000, return to 0x80004001) -/
+theorem x86_start_odd : ∃ (s : x86K.State) (call : Call), call.returnAddress.toNat % 2 = 1 ∧
+    StartCorrect x86K s call [0xC3] [0] ∧ LoaderMaps (machine := x86K) X86Executable X86Writable s call [0xC3] := by
+  have r : Room x86K 0x80000000 ⟨0x80004001, 0x80001000, 1, 0x80002000, 16, 0x80003000, 8⟩ [0xC3] [0] := by
+    constructor
+    case inRam => simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; rintro b (h | h | h | h) <;> subst h <;> decide
+    case disjoint => unfold Call.blocks Apart; decide
+    case returnOutside => simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; unfold Outside; rintro b (h | h | h | h) <;> subst h <;> decide
+    case returnOutsideCode => unfold Apart; decide
+    case returnAligned => exact Nat.mod_one _
+    all_goals first | rfl | decide
+  exact ⟨_, _, by decide, (x86_start r).2.1, (x86_start r).2.2⟩
+
+#print axioms x86_start_odd
 #print axioms x86_start_iff
 #print axioms x86_start_exists
 #print axioms x86_return_exists

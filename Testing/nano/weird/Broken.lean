@@ -40,6 +40,34 @@ theorem real_return {machine : Machine} {s : machine.State} {call : Call} {code 
     ∀ block ∈ call.blocks (machine.observe s).programCounter code.length, Outside call.returnAddress block := h.returnOutside
 
 
+/-- a toy machine that runs past the return address 0x80004000, does something else, and comes back to it -/
+def passer : Machine where
+  State := Nat
+  step s := if s < 3 then some (s + 1) else none
+  observe s := ⟨if s = 0 then 0x80000000 else if s = 2 then 0x80000004 else 0x80004000, fun _ => s.toUInt64, fun _ => none⟩
+  configured _ := True
+  mapping := riscvMapping
+  ramStart := 0x80000000
+  ramEnd := 0x100000000
+  returnAlignment := 4
+
+/-- it is at the start or at the first visit -/
+def early (n : Nat) : Prop := n ≤ 1
+theorem passer_stops {s f : passer.State} (h : RunsTo passer 0x80004000 s f) : early s → early f := by
+  induction h with
+  | stop _ => exact id
+  | @step s next _ n e _ ih =>
+    intro hs
+    rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hs with q | q
+    · subst q; cases e; exact ih (Nat.le_refl 1)
+    · subst q; exact absurd rfl n
+
+/-- PLANTED: with `Runs` and the program counter, the state after the second visit counts as the end, although the caller already went on at the first.  `RunsTo` refuses it, and
+takes the state of the first visit. -/
+theorem second_visit_out : (Runs passer (0 : Nat) (3 : Nat) ∧ (passer.observe (3 : Nat)).programCounter = 0x80004000) ∧
+    (¬ RunsTo passer 0x80004000 (0 : Nat) (3 : Nat)) ∧ RunsTo passer 0x80004000 (0 : Nat) (1 : Nat) :=
+  ⟨⟨.step (next := (1 : Nat)) rfl (.step (next := (2 : Nat)) rfl (.step (next := (3 : Nat)) rfl .stop)), rfl⟩, fun h => absurd (passer_stops h (Nat.zero_le 1)) (by unfold early; decide), .step (by decide) (next := (1 : Nat)) rfl (.stop (show (passer.observe (1 : Nat)).programCounter = 0x80004000 from rfl))⟩
+
 /-! ## Round two -/
 
 /-- 5. A compiler may take a text that has NO meaning (a syntax error, a wrong type) and emit any code for it: both theorems speak only about programs that compute something. -/
@@ -82,6 +110,7 @@ def quitter : Machine where
   mapping := riscvMapping
   ramStart := 0x80000000
   ramEnd := 0x100000000
+  returnAlignment := 4
 
 /-- 8. On it, the compiler that ALWAYS answers "out of memory" satisfies both theorems: it only has to claim that it needs more than the machine has. -/
 theorem always_gives_up {P : Type} [Program P] :
@@ -148,6 +177,7 @@ theorem start_exists : StartCorrect quitter someStart
   workPresent := by unfold Present; decide
 
 
+#print axioms second_visit_out
 #print axioms any_code
 #print axioms refuses_all_out
 #print axioms any_code_out

@@ -23,6 +23,9 @@ theorem C_outcome_release_x86K :
   outcome_of_masked (ldM := fun ret b => PermLoader (M := masked x86K ret b) X86Executable (notAt ret X86Writable)) (by decide) (fun sc hl _ => loader_masked sc hl) fun _ _ =>
     C_outcome_g (xLaws (maskedX86 x86SemI)) masked_stops genNanoX86 genOKG_x86 (Nat.le_refl (2 ^ 31))
 
+/-- **output that does not fit its block is reported, and the block is left alone** (Spec's `CompileReportsLoaded`) -/
+theorem C_reports_release_x86K : CompileReportsLoaded x86K X86Executable X86Writable compileNanoX86 := reports_loaded_of_outcome C_outcome_release_x86K
+
 /-- **with enough work memory no list is ever full** (the generic `never_full_g`) -/
 theorem never_full_x86K : NeverFull x86K (fun s call code _ => LoaderMaps X86Executable X86Writable s call code) compileNanoX86 :=
   never_full_g (xLaws x86Sem) genNanoX86 genOKG_x86 (by decide)

@@ -56,12 +56,15 @@ def memoryNeeded (compiled : CompiledA) (input : List UInt8) : Nat :=
 /-- The reported out-of-memory value. -/
 def oomFlag : UInt64 := 0xFFFFFFFFFFFFFFFF
 
+/-- The reported value for an output that is longer than its block. -/
+def outputFlag : UInt64 := 0xFFFFFFFFFFFFFFFD
+
 /-- Out of memory: a property of the run, not of a register. -/
 def OutOfMemory (compiled : CompiledA) (input : List UInt8) (workLength : Nat) : Prop :=
   workLength < memoryNeeded compiled input
 
 /-- Running (what happens), no memory hypothesis: the code returns to the caller, and the status register holds
-`oomFlag` exactly when the run is out of memory. -/
+`oomFlag` exactly when the run is out of memory. (Weaker than `RunsTo`: some run ends there, not that it is the first time.) -/
 def CompileRunsWeak {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
@@ -77,7 +80,7 @@ def CompileRunsWeak {P : Type} [Program P] (machine : Machine) (compile : P → 
       ((machine.observe finishState).register machine.mapping.status = oomFlag ↔
         OutOfMemory compiled (encodeInput argument) call.workLength)
 
-/-- Correct (what comes out): with enough memory the code returns with the right output and no flag. -/
+/-- Correct (what comes out): with enough memory the code returns with the right output and no flag. (`Runs`: as above.) -/
 def CompileCorrectWeak {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
@@ -146,6 +149,23 @@ def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → O
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
+/-- The output does not fit its block: the code returns, reports this (or that it is out of memory) and length 0, and changes
+no memory outside the work block. -/
+def CompileReports {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
+  ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
+    (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
+    compile program = some compiled →
+    Computes program f encodeInput encodeOutput →
+    StartCorrect machine startState call compiled.code (encodeInput argument) →
+    call.outputLength < (encodeOutput (f argument)).length →
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
+      (machine.observe finishState).register machine.mapping.status =
+        (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧
+      (machine.observe finishState).register machine.mapping.outputLength = 0 ∧
+      (∀ address, Outside address (call.workAddress, call.workLength) →
+        (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
+
 /-- a program that a compiler has to serve: its text, and what it means in plain Lean -/
 structure NamedProgram where
   text : String
@@ -186,7 +206,8 @@ def named : List NamedProgram := [copyProgram, upperProgram, sumProgram, firstPl
 /-- work memory that must be enough for a named program: 64 KiB and 64 bytes for each input byte -/
 def memoryRoom (inputLength : Nat) : Nat := 65536 + 64 * inputLength
 
-/-- every named program means what it says, is compiled, and runs within `memoryRoom` -/
+/-- every named program means what it says, is compiled, and runs within `memoryRoom`. It speaks of the listed programs only, and not
+of what the code does: it stands beside `CompileCorrect`, never alone. -/
 def CompileServes {P : Type} [Program P] (compile : P → Option CompiledA) (ofText : List UInt8 → P) : Prop :=
   ∀ p ∈ named,
     (∀ input, input.length ≤ maxInput → Program.run (ofText p.text.toUTF8.toList) input = some (p.meaning input)) ∧

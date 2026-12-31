@@ -35,6 +35,7 @@ def armDM : Machine where
   mapping := armMapping
   ramStart := 2 ^ 31
   ramEnd := 3 * 2 ^ 30
+  returnAlignment := 4
 
 /-- a DeepMind step that stays running is an `armDM` step -/
 theorem stepDM_of {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : stepDM t = some t' := by

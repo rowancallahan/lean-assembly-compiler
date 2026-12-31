@@ -89,7 +89,7 @@ theorem riscv_start_exists (code input : List UInt8) (outputLength workLength : 
     ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call code input ∧
       call.outputLength = outputLength ∧ call.workLength = workLength := by
   have r : Room riscv _ _ code input := layout_room (machine := riscv) (code := code) (input := input)
-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) small
+    (outputLength := outputLength) (workLength := workLength) rfl (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) small (show riscv.returnAlignment ∣ 4 from ⟨1, rfl⟩)
     (by show Fits (0x100000000 - 0x80000000) _ _ _ _; exact fit)
   exact ⟨_, _, (rv_startCorrect r).2, rfl, rfl⟩
 
@@ -103,7 +103,7 @@ theorem riscv_return_exists (code input ins : List UInt8) (outputLength workLeng
       call.outputLength = outputLength ∧ call.workLength = workLength := by
   have hr : riscv.ramEnd ≤ 2 ^ 63 := by show (0x100000000 : Nat) ≤ 2 ^ 63; omega
   have fit' : Fits (riscv.ramEnd - riscv.ramStart) code input outputLength workLength := by show Fits (0x100000000 - 0x80000000) _ _ _ _; exact fit
-  have r : Room riscv _ _ code input := layout_room (machine := riscv) rfl hr small fit'
+  have r : Room riscv _ _ code input := layout_room (machine := riscv) rfl hr small (show riscv.returnAlignment ∣ 4 from ⟨1, rfl⟩) fit'
   have sc := rv_startCorrect r
   have top := r.returnInRam.2
   have T : riscv.ramEnd = 0x100000000 := rfl

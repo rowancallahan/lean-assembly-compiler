@@ -13,6 +13,7 @@ open Proven.Top
 theorem a64DMi : JT.A64SemG armDM XD WD (JT.GoesIn armDM XD WD) where
   map := rfl
   ram := by decide
+  align := rfl
   movz s d i hc hp hx hd hi hw := F_movz s d i hc hp hx hd hi hw
   movk s d i h hc hp hx hd hi hh hw := F_movk s d i h hc hp hx hd hi hh hw
   addi s d n i hc hp hx hd hn hi hw := F_addi s d n i hc hp hx hd hn hi hw

@@ -34,6 +34,7 @@ theorem word_ret (h : M.ramEnd ≤ 2 ^ 32) {s : M.State} {w : Nat} (hp : PcOK (m
 theorem maskedA64 (S : A64SemG M X W (GoesIn M X W)) : A64Sem (masked M ret b) X (notAt ret W) where
   map := S.map
   ram := S.ram
+  align := S.align
   movz s d i hc hp hx hd hi hw := by
     obtain ⟨w, r⟩ := word_ret S.ram.2 hp hw; exact goes_masked (S.movz s d i hc.1 hp hx hd hi w) r hc.2 rfl
   movk s d i h hc hp hx hd hi hh hw := by

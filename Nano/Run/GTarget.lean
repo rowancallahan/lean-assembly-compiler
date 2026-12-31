@@ -145,7 +145,7 @@ structure Laws : Prop where
     ∃ s', Runs T.M s s' ∧ T.Rel K C I s0 (pc + 1, CallProbe.wr st rd (st.x 0 + UInt64.ofInt imm)) s'
   /-- the return to the host, from an anchor -/
   ret_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
-    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
+    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'

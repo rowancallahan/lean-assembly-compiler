@@ -54,4 +54,22 @@ def CompileRunsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
+/-- `CompileReports` for start states that also meet `LoaderMaps X W`. -/
+def CompileReportsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.State → Nat → Prop)
+    (compile : P → Option CompiledA) : Prop :=
+  ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
+    (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
+    compile program = some compiled →
+    Computes program f encodeInput encodeOutput →
+    StartCorrect machine startState call compiled.code (encodeInput argument) →
+    LoaderMaps X W startState call compiled.code →
+    call.outputLength < (encodeOutput (f argument)).length →
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
+      (machine.observe finishState).register machine.mapping.status =
+        (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧
+      (machine.observe finishState).register machine.mapping.outputLength = 0 ∧
+      (∀ address, Outside address (call.workAddress, call.workLength) →
+        (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
+
 end Proven.Top.Alloc

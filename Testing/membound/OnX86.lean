@@ -50,9 +50,21 @@ theorem compileNanoX86_ends : Ends x86K X86Executable X86Writable compileNanoX86
   ends_gen C_correct_release_x86K
     (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
 
+/-- **the two statements stand together**: correct, and it serves the listed programs -/
+theorem compileNanoX86_correct_serves : (CompileCorrectLoaded x86K X86Executable X86Writable compileNanoX86) ∧ (CompileServes compileNanoX86 SrcC.mk) := ⟨C_correct_release_x86K, compileNanoX86_serves⟩
+
+theorem compileNanoX86_long : EndsLong x86K X86Executable X86Writable compileNanoX86 := ends_long_gen C_reports_release_x86K
+    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
+
+theorem compileNanoX86_other_refused : ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧ ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 oomFlag :=
+  ⟨says_other_refused compileNanoX86_long (by decide), says_other_refused compileNanoX86_long (by decide)⟩
+
 theorem compileNanoX86_wrong_refused : Refused compileNanoX86 := wrong_refused _
 
 #print axioms compileNanoX86_serves
 #print axioms compileNanoX86_ends
 #print axioms compileNanoX86_wrong_refused
+#print axioms compileNanoX86_correct_serves
+#print axioms compileNanoX86_long
+#print axioms compileNanoX86_other_refused
 end MemBound

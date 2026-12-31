@@ -18,6 +18,8 @@ structure Machine where
   mapping : RegisterMapping
   ramStart : Nat
   ramEnd : Nat
+  /-- a return address must be a multiple of this: the least the machine's instruction fetch asks for -/
+  returnAlignment : Nat
 
 /-- Zero or more successful steps. -/
 inductive Runs (machine : Machine) : machine.State → machine.State → Prop
@@ -92,7 +94,7 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
   outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
   outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
   codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
-  returnAligned : call.returnAddress.toNat % 4 = 0
+  returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
   workAligned : call.workAddress.toNat % 8 = 0
   returnOutsideCode : Apart (call.returnAddress, 4) ((machine.observe state).programCounter, code.length)
   /-- the return address is in RAM -/

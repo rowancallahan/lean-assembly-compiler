@@ -12,7 +12,7 @@ structure Room (machine : Machine) (pc : UInt64) (call : Call) (code input : Lis
   inputLength : call.inputLength = input.length
   inputSmall : input.length ≤ maxInput
   codeAligned : pc.toNat % 4 = 0
-  returnAligned : call.returnAddress.toNat % 4 = 0
+  returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
   workAligned : call.workAddress.toNat % 8 = 0
   returnOutsideCode : Apart (call.returnAddress, 4) (pc, code.length)
   returnInRam : machine.ramStart ≤ call.returnAddress.toNat ∧ call.returnAddress.toNat + 4 ≤ machine.ramEnd
@@ -207,7 +207,7 @@ def Fits (ram : Nat) (code input : List UInt8) (outputLength workLength : Nat) :
   8 + code.length + input.length + outputLength + 7 + workLength ≤ ram
 
 theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
-    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput)
+    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 4)
     (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
     Room machine (layout input code.length outputLength workLength).1
       (layout input code.length outputLength workLength).2 code input := by
@@ -227,6 +227,7 @@ theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength 
     forall_eq, List.pairwise_cons, Apart, Outside, e0, e1, e2, e3, e4, start, List.Pairwise.nil, and_true]
   all_goals first
     | exact small
+    | exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans align (by decide))
     | omega
     | (refine ⟨?_, ?_, ?_⟩ <;> omega)
     | (refine ⟨?_, ?_, ?_, ?_⟩ <;> omega)

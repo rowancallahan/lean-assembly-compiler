@@ -55,6 +55,8 @@ structure A64SemG (M : Machine) (X W : M.State → Nat → Prop) (G : Nat → M.
   /-- the calling convention and the RAM window -/
   map : M.mapping = armMapping
   ram : 2048 ≤ M.ramStart ∧ M.ramEnd ≤ 2 ^ 32
+  /-- AArch64 instructions are 4 bytes -/
+  align : M.returnAlignment = 4
   /-- `movz xd, #i` -/
   movz : ∀ (s : M.State) (d i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → i < 2 ^ 16 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.movz d i) →
@@ -137,6 +139,7 @@ structure A64SemG (M : Machine) (X W : M.State → Nat → Prop) (G : Nat → M.
 theorem A64SemG.mono {M : Machine} {X W : M.State → Nat → Prop} {G G' : Nat → M.State → MachineState → Prop} (hG : ∀ n s o, G n s o → G' n s o) (S : A64SemG M X W G) : A64SemG M X W G' where
   map := S.map
   ram := S.ram
+  align := S.align
   movz s d i h1 h2 h3 h4 h5 h6 := hG _ _ _ (S.movz s d i h1 h2 h3 h4 h5 h6)
   movk s d i h h1 h2 h3 h4 h5 h6 h7 := hG _ _ _ (S.movk s d i h h1 h2 h3 h4 h5 h6 h7)
   addi s d n i h1 h2 h3 h4 h5 h6 h7 := hG _ _ _ (S.addi s d n i h1 h2 h3 h4 h5 h6 h7)

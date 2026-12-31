@@ -53,6 +53,7 @@ def masked (machine : Machine) (ret : UInt64) (b : Option UInt8) : Machine where
   mapping := machine.mapping
   ramStart := machine.ramStart
   ramEnd := machine.ramEnd
+  returnAlignment := machine.returnAlignment
 
 theorem runsTo_of_masked {machine : Machine} {ret : UInt64} {b : Option UInt8} : ∀ {s f : (masked machine ret b).State}, Runs (masked machine ret b) s f →
     (machine.observe f).programCounter = ret → RunsTo machine ret s f

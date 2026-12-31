@@ -104,7 +104,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
     (fun i hi => by rw [j13]; exact Or.inr ⟨by simp [callLay], by simp [callLay]; omega⟩)
   obtain ⟨hl, hR0⟩ := enter L sc hld (callLay T s call x.length y.length) rfl rfl rfl (by simp [callLay]; omega) rfl rfl rfl hy hv
   obtain ⟨s', r1, R1⟩ := gsim L hl h3 (L.entry Cj I hv).1 (L.vis_ret Cj I pr hv c31) hR0
-  have hra : (s3.x 1).toNat % 4 = 0 := by rw [e1, j1]; exact sc.returnAligned
+  have hra : (s3.x 1).toNat % T.M.returnAlignment = 0 := by rw [e1, j1]; exact sc.returnAligned
   obtain ⟨s4, r2, pc4, q10, q11, kept, bytes, frame, cfg⟩ := fin_on L hl R1 (L.vis_ret Cj I pr hv c31) (L.live_ret Cj I pr hv c31) c31 hra kp e8 rfl call.workAddress.toNat
     (call.workAddress.toNat + call.workLength) (Nat.le_refl _) (by simp [callLay]; omega) y rfl
     (fun i hi => by show lbm s3.m (call.outputAddress.toNat + i) = _; rw [← j13]; exact hby i hi)
