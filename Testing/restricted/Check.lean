@@ -20,3 +20,6 @@ open Restricted
 #print axioms planted_mtvec_changes
 #print axioms planted_mepc_kept
 #print axioms planted_write_mtvec
+#print axioms run_csrw_mstatus
+#print axioms run_mret
+#print axioms run_store_closed

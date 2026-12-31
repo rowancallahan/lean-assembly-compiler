@@ -9,7 +9,7 @@ namespace Restricted
 theorem planted_no_trap : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
     s'.regs.get? .cur_privilege = some .User) := by
   intro wrong
-  have r := machine_ready 0x00000073#32 0#64 .User
+  have r := machine_ready 0x00000073#32 0#64 .User openCfg openAdr
   obtain ⟨t, run, priv, _⟩ := run_ecall _ r
   cases priv.symm.trans (wrong _ _ _ r.user run)
 
@@ -17,7 +17,7 @@ theorem planted_no_trap : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 
 theorem planted_mtvec_changes : ¬ (∀ (s s' : St) (b : Bool), try_step 0 false s = .ok b s' →
     s'.regs.get? .mtvec = s.regs.get? .mtvec) := by
   intro wrong
-  have r := machine_ready 0x30511073#32 0#64 .Machine
+  have r := machine_ready 0x30511073#32 0#64 .Machine openCfg openAdr
   obtain ⟨t, run, new⟩ := run_csrw_mtvec _ r
   have := (new.symm.trans (wrong _ _ _ run)).trans r.mtvec
   simp at this
@@ -26,7 +26,7 @@ theorem planted_mtvec_changes : ¬ (∀ (s s' : St) (b : Bool), try_step 0 false
 theorem planted_mepc_kept : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
     s'.regs.get? .mepc = s.regs.get? .mepc) := by
   intro wrong
-  have r := machine_ready 0x00000073#32 0#64 .User
+  have r := machine_ready 0x00000073#32 0#64 .User openCfg openAdr
   obtain ⟨t, run, saved⟩ := run_ecall_mepc _ r
   have := (saved.symm.trans (wrong _ _ _ r.user run)).trans r.mepc
   simp at this

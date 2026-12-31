@@ -18,9 +18,18 @@ def ram : PMA_Region :=
       misaligned_atomicity_granule_size_exp := 0,
       vector_misaligned_atomicity_granule_size_exp := 0 }, default⟩
 
+/-- One entry, open to all of memory. -/
+def openCfg : Vector (BitVec 8) 64 := (Vector.replicate 64 0#8).set 0 0x1F#8
+def openAdr : Vector (BitVec 64) 64 := (Vector.replicate 64 0#64).set 0 0x3FFFFFFFFFFFFF#64
+/-- Entry 0 opens the code page `[0x80000000, 0x80001000)`, entry 1 closes everything else. -/
+def closedCfg : Vector (BitVec 8) 64 := ((Vector.replicate 64 0#8).set 0 0x1F#8).set 1 0x18#8
+def closedAdr : Vector (BitVec 64) 64 :=
+  ((Vector.replicate 64 0#64).set 0 0x200001FF#64).set 1 0x3FFFFFFFFFFFFF#64
+
 /-- User mode, `mtvec = 0x1000`, `stvec = 0x2000`, PMP entry 0 (NAPOT, RWX) open to all of
 memory, RAM from `0x80000000`, the word `i` at `0x80000000`, `x2 = 0x80001000`. -/
-structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User) : Prop where
+structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User)
+    (cfg : Vector (BitVec 8) 64 := openCfg) (adr : Vector (BitVec 64) 64 := openAdr) : Prop where
   cur_privilege : s.regs.get? .cur_privilege = some p
   hart_state : s.regs.get? .hart_state = some (.HART_ACTIVE ())
   misa : s.regs.get? .misa = some (0x800000000014112F#64)
@@ -42,8 +51,8 @@ structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User
   scause : s.regs.get? .scause = some (0#64)
   stval : s.regs.get? .stval = some (0#64)
   sepc : s.regs.get? .sepc = some (0#64)
-  pmpcfg_n : s.regs.get? .pmpcfg_n = some ((Vector.replicate 64 0#8).set 0 0x1F#8)
-  pmpaddr_n : s.regs.get? .pmpaddr_n = some ((Vector.replicate 64 0#64).set 0 0x3FFFFFFFFFFFFF#64)
+  pmpcfg_n : s.regs.get? .pmpcfg_n = some cfg
+  pmpaddr_n : s.regs.get? .pmpaddr_n = some adr
   satp : s.regs.get? .satp = some (0#64)
   elp : s.regs.get? .elp = some (0#1)
   mseccfg : s.regs.get? .mseccfg = some (0#64)
@@ -65,7 +74,8 @@ structure Ready (s : St) (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User
   m3 : s.mem[0x80000003]? = some (i.extractLsb' 24 8)
 
 /-- Such a state exists, for every word and every delegation. -/
-def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User) : St :=
+def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User)
+    (cfg : Vector (BitVec 8) 64 := openCfg) (adr : Vector (BitVec 64) 64 := openAdr) : St :=
   { (default : St) with
     regs := (∅ : Std.ExtDHashMap Register RegisterType)
       |>.insert .cur_privilege p
@@ -89,8 +99,8 @@ def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User) : St :=
       |>.insert .scause (0#64)
       |>.insert .stval (0#64)
       |>.insert .sepc (0#64)
-      |>.insert .pmpcfg_n ((Vector.replicate 64 0#8).set 0 0x1F#8)
-      |>.insert .pmpaddr_n ((Vector.replicate 64 0#64).set 0 0x3FFFFFFFFFFFFF#64)
+      |>.insert .pmpcfg_n cfg
+      |>.insert .pmpaddr_n adr
       |>.insert .satp (0#64)
       |>.insert .elp (0#1)
       |>.insert .mseccfg (0#64)
@@ -112,8 +122,9 @@ def machine (i : BitVec 32) (d : BitVec 64) (p : Privilege := .User) : St :=
       |>.insert 0x80000002 (i.extractLsb' 16 8)
       |>.insert 0x80000003 (i.extractLsb' 24 8) }
 
-theorem machine_ready (i : BitVec 32) (d : BitVec 64) (p : Privilege) :
-    Ready (machine i d p) i d p := by
+theorem machine_ready (i : BitVec 32) (d : BitVec 64) (p : Privilege)
+    (cfg : Vector (BitVec 8) 64) (adr : Vector (BitVec 64) 64) :
+    Ready (machine i d p cfg adr) i d p cfg adr := by
   constructor
   case m0 => simp only [machine, Std.ExtHashMap.getElem?_insert]; rfl
   case m1 => simp only [machine, Std.ExtHashMap.getElem?_insert]; rfl
@@ -177,7 +188,7 @@ macro "ready_facts " h:ident : tactic => `(tactic| (
 /-- Run one step of a `Ready` state. -/
 macro "runs" h:ident : tactic => `(tactic| (
   ready_facts $h
-  sail_eval [*, ram, hartSupports, matching_pma_region, matching_pma_region_bits_range,
+  sail_eval [*, ram, openCfg, openAdr, closedCfg, closedAdr, hartSupports, matching_pma_region, matching_pma_region_bits_range,
     override_PMA, Functions.not]
   all_goals rfl))
 
@@ -250,5 +261,32 @@ theorem run_csrw_mtvec (s : St) (h : Ready s 0x30511073#32 0#64 .Machine) : ∃ 
   refine ⟨?_, ?w, ?_⟩
   case w => runs h
   all_goals simp [Std.ExtDHashMap.get?_insert]
+
+/-- a write to mstatus is refused: csrrw x0, mstatus, x1. The cause is 2, illegal instruction. -/
+theorem run_csrw_mstatus (s : St) (h : Ready s 0x30009073#32 0#64) : ∃ t, try_step 0 false s = .ok false t ∧
+    t.regs.get? .cur_privilege = some .Machine ∧ t.regs.get? .PC = some 0x1000#64 ∧
+    t.regs.get? .mcause = some 2#64 := by
+  refine ⟨?_, ?w, ?_, ?_, ?_⟩
+  case w => runs h
+  all_goals simp [Std.ExtDHashMap.get?_insert]
+
+/-- mret is refused in User mode. The cause is 2, illegal instruction. -/
+theorem run_mret (s : St) (h : Ready s 0x30200073#32 0#64) : ∃ t, try_step 0 false s = .ok false t ∧
+    t.regs.get? .cur_privilege = some .Machine ∧ t.regs.get? .PC = some 0x1000#64 ∧
+    t.regs.get? .mcause = some 2#64 := by
+  refine ⟨?_, ?w, ?_, ?_, ?_⟩
+  case w => runs h
+  all_goals simp [Std.ExtDHashMap.get?_insert]
+
+/-- `sd x1, 0(x2)` into the closed region traps: cause 7, store access fault. The byte aimed at is
+as before. -/
+theorem run_store_closed (s : St) (h : Ready s 0x00113023#32 0#64 .User closedCfg closedAdr) :
+    ∃ t, try_step 0 false s = .ok false t ∧
+    t.regs.get? .cur_privilege = some .Machine ∧ t.regs.get? .PC = some 0x1000#64 ∧
+    t.regs.get? .mcause = some 7#64 ∧ t.mem[0x80001000]? = some 0#8 := by
+  have d0 := h.data 0 (by decide)
+  refine ⟨?_, ?w, ?_, ?_, ?_, ?_⟩
+  case w => runs h
+  all_goals simp_all [Std.ExtDHashMap.get?_insert]
 
 end Restricted

@@ -24,21 +24,29 @@ theorem TrapOf.of_rights {a s t : St} (r : Rights a s) (h : TrapOf s t) : TrapOf
   · exact Or.inl ⟨p, v, c, pc, (r.regs _ (by simp [rightsRegs])).symm.trans h1, h2⟩
   · exact Or.inr ⟨p, v, c, pc, (r.regs _ (by simp [rightsRegs])).symm.trans h1, h2⟩
 
+/-- While the machine stays in User mode, every rights register is as at the start. -/
+theorem UserRun.rights [QuietHooks] {n : Nat} {s t : St} (run : UserRun n s t) : Rights s t := by
+  induction run with
+  | nil _ => exact .refl _
+  | cons u one _ ih =>
+    obtain ⟨m, f, b, e⟩ := one
+    exact (step_spec m f b _ _ u e).1.trans ih
+
 /-- Either all `n` steps stay in User mode, or there is a first step that leaves it: before it the
 run is in User mode, and it lands where the START state's trap vector says. -/
 theorem many_steps [QuietHooks] {n : Nat} {s s' : St} (u : User s) (h : Steps n s s') :
-    UserRun n s s' ∨ ∃ k j t v, k + 1 + j = n ∧ UserRun k s t ∧ StepTo t v ∧ TrapOf s v ∧
-      Steps j v s' := by
+    (UserRun n s s' ∧ Rights s s') ∨ ∃ k j t v, k + 1 + j = n ∧ UserRun k s t ∧ Rights s v ∧
+      StepTo t v ∧ TrapOf s v ∧ Steps j v s' := by
   induction h with
-  | nil s => exact Or.inl (.nil u)
+  | nil s => exact Or.inl ⟨.nil u, .refl _⟩
   | @cons k s t w one rest ih =>
     obtain ⟨m, f, b, e⟩ := one
     obtain ⟨r, out⟩ := step_spec m f b s t u e
     rcases out with stay | trap
-    · rcases ih stay.1 with all | ⟨i, j, a, v, len, run, last, to, after⟩
-      · exact Or.inl (.cons u ⟨m, f, b, e⟩ all)
-      · exact Or.inr ⟨i + 1, j, a, v, by omega, .cons u ⟨m, f, b, e⟩ run, last,
+    · rcases ih stay.1 with ⟨all, ra⟩ | ⟨i, j, a, v, len, run, rv, last, to, after⟩
+      · exact Or.inl ⟨.cons u ⟨m, f, b, e⟩ all, r.trans ra⟩
+      · exact Or.inr ⟨i + 1, j, a, v, by omega, .cons u ⟨m, f, b, e⟩ run, r.trans rv, last,
           to.of_rights r, after⟩
-    · exact Or.inr ⟨0, k, s, t, by omega, .nil u, ⟨m, f, b, e⟩, trap, rest⟩
+    · exact Or.inr ⟨0, k, s, t, by omega, .nil u, r, ⟨m, f, b, e⟩, trap, rest⟩
 
 end Restricted
