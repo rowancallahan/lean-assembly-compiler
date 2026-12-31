@@ -67,6 +67,7 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184, 
   ("load: a volume may be larger than its partition", (S, "if g x 21 == 0 && g x 22 < l4 x 512 then bad x 4 o else\n  ", "")),
   ("load: by one sector", (S, "g x 22 < l4 x 512", "g x 22 + 1 < l4 x 512")),
   ("load: the size of partition 1 is that of partition 2", (S, "l4 x (pt x 1 + 12)", "l4 x (pt x 2 + 12)")),
+  ("load: after Enter block 2 is read, not block 1", (S, "(load x 1 (ce x 13 (g x 1 - 1)", "(load x 2 (ce x 13 (g x 1 - 1)")),
   ("load: `fat` gets another block than the one it asked for", (S, "(load x (g x 17 + b4 x 513) (ce x 21", "(load x (g x 17 + b4 x 513 + 1) (ce x 21")),
   ("keys: the base takes the code for keys without a letter", (B, ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"), ("Pressed", ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"))]
 def place(s, name, f, old, new):
