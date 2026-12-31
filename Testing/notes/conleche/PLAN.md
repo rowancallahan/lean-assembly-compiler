@@ -97,6 +97,10 @@ Each one builds and is a commit of its own.
 * **B2.bin** is the same as before, byte for byte, and reproduces itself. **It must not stay so:** nano knows Lean's own names at the top level, and a program may not define them. Lean 4.37 has 20 new ones, 13 that a program can write (`mixHash32`, `getObjTagNat`, ..). With the old table nano takes `def mixHash32 ..`, and Lean 4.37 refuses it.
   So `names/gen_names.sh` must run with 4.37; that changes the compiler's text, B2 and all certificates. It is best done once, on the version with `UInt8`. Until then the step `generated` fails on this branch (`names:in lean-toolchain`), and it should.
 
+**Step 2, the prelude, is done as a file** (`NanoPrelude.lean`, in the patch): `TinyG.lean` passes Lean 4.37 without a change; the seven theorems of `preludeX` stand behind it as ordinary Lean. The original `con-leche` program accepts it as an export (2,539 declarations, 0.25 s) and also **straight from Lean's compiled file, with no export tool between** (67,532 declarations with Lean's core, 16 s). Open: `PreOk` on the new types; it belongs to step 3.
+
+**A second name that follows the Lean version:** the term check on 4.37 finds 1,232 definitions with another term than nano's, all for one reason: Lean's instance for `==` on `UInt64` was private (`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`) and is public now (`instLinearOrderPackageUInt64`). One word in `ExprSpec.beqInstU` must change, and the files generated from it.
+
 **Base:** the version with `UInt8` (e82e9bbe4), once it is green. It changes 44 bridge files, but only 285 lines, all but a few in the part that is reused.
 **Who waits:** steps 1 to 3 disturb nobody. From step 4 on, nobody else should change `bridge/` or `Main/`. Until step 7 is merged, the others go on with the old version; their changes to `Nano/` come over by a normal merge.
 **The main risk** is step 1: our proofs about the machines on 4.37, and Kraken's new meaning for x86-64. I would do step 1 first.
