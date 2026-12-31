@@ -1,4 +1,97 @@
-Step 1 of PLAN.md, Lean 4.37, state of local commit a065cd906bcc73421d7c2fe95af28bba5f3e1eb1: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+Step 1 of PLAN.md, Lean 4.37, state of local commit 2c32c246438a02a2dbee80b36814a00bc72343f1: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+diff --git a/Arm/apc/Blocks/StartDM.lean b/Arm/apc/Blocks/StartDM.lean
+new file mode 100644
+index 000000000..92eeb8f2b
+--- /dev/null
++++ b/Arm/apc/Blocks/StartDM.lean
+@@ -0,0 +1,87 @@
++/- `StartCorrect` and `LoaderMaps` can be met together on DeepMind's AArch64 model (Nano/Main/StartExists.lean), and the machine is
++strict: where a load or a store is not allowed it stops. -/
++import Nano.Main.StartExists
++import Spec.ARM.DeepMind
++import Spec.Loader
++set_option autoImplicit false
++namespace Proven.Top.Start
++open Proven.Top.Alloc
++
++/-- the memory of a loaded program: code may be read and executed, the rest read and written -/
++def dmMem (code input : List UInt8) (out work : Nat) : Arm64.Memory :=
++  ⟨fun a => if 0x80000000 ≤ a.toNat then
++      (image code input out work)[a.toNat - 0x80000000]?.map fun b =>
++        (some (if a.toNat < 0x80000000 + code.length then Arm64.Perm.rx else Arm64.Perm.rw), b.toBitVec)
++    else none⟩
++
++def dmState (code input : List UInt8) (out work : Nat) : Arm64.State :=
++  let c := call 0x80000000 code input out work
++  { pc := 0x80000000#64, mem := dmMem code input out work,
++    regs := ⟨fun i => if i = 30 then c.returnAddress.toBitVec else if i = 0 then c.inputAddress.toBitVec
++      else if i = 1 then input.length.toUInt64.toBitVec else if i = 2 then c.workAddress.toBitVec
++      else if i = 3 then c.outputAddress.toBitVec else if i = 4 then (c.workAddress + work.toUInt64).toBitVec
++      else if i = 14 then out.toUInt64.toBitVec else 0⟩ }
++
++theorem dm_shows (code input : List UInt8) (out work : Nat) :
++    Shows armDM (dmState code input out work) 0x80000000 code input out work := by
++  refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
++  case refine_1 =>
++    intro a
++    show (if ((dmMem code input out work).perm a.toBitVec).isSome then
++      some (UInt8.ofBitVec ((dmMem code input out work).read8 a.toBitVec)) else none) = _
++    unfold Arm64.Memory.perm Arm64.Memory.read8 dmMem
++    simp only [UInt64.toNat_toBitVec]
++    by_cases h : 0x80000000 ≤ a.toNat
++    · simp only [ite_eq_left h]; cases (image code input out work)[a.toNat - 0x80000000]? <;> rfl
++    · simp only [ite_eq_right h]; rfl
++  all_goals simp [armDM, armDMObserve, armMapping, dmState, call, Arm64.RegFile.read]
++
++/-- a byte of the image, with its permission -/
++theorem dm_perm (code input : List UInt8) (out work a : Nat) (h1 : 0x80000000 ≤ a) (h2 : a < 0x80000000 + endAt code input out work)
++    (h3 : a < 2 ^ 32) : ∃ b, (dmMem code input out work).cells (BitVec.ofNat 64 a) =
++      some (some (if a < 0x80000000 + code.length then Arm64.Perm.rx else Arm64.Perm.rw), b) := by
++  have e : (BitVec.ofNat 64 a).toNat = a := by simp; omega
++  refine ⟨((image code input out work)[a - 0x80000000]'(by rw [image_length]; omega)).toBitVec, ?_⟩
++  simp only [dmMem, e]
++  rw [ite_eq_left h1, List.getElem?_eq_getElem (by rw [image_length]; omega)]; rfl
++
++/-- **ARM: for every code, every input of at most 2^20 bytes and every size of the blocks that fits into 1 GiB there is a start**, with
++the code executable and the blocks readable and writable -/
++theorem start_exists_dm (code input : List UInt8) (out work : Nat) (hi : input.length ≤ 2 ^ 20)
++    (h : code.length + input.length + out + work + 16 ≤ 2 ^ 30) :
++    ∃ (s : armDM.State) (c : Call), StartCorrect armDM s c code input ∧ LoaderMaps ArmDMExecutable ArmDMWritable s c code ∧
++      c.outputLength = out ∧ c.workLength = work := by
++  have hw : workAt code input out ≤ code.length + input.length + out + 7 := by unfold workAt; omega
++  have hw' : code.length + input.length + out ≤ workAt code input out := by unfold workAt; omega
++  have hn : endAt code input out work ≤ workAt code input out + work + 3 := by unfold endAt; omega
++  have hn' : workAt code input out + work ≤ endAt code input out work := by unfold endAt; omega
++  have small : ∀ n, n < 2 ^ 64 → (UInt64.ofNat n).toNat = n := fun n q => by simpa using q
++  refine ⟨_, _, startCorrect (dm_shows code input out work) hi (by decide) (by decide)
++    (by show _ ≤ 0xC0000000; omega) (by decide), ⟨?_, ?_⟩, rfl, rfl⟩
++  · intro a h1 h2
++    replace h1 : 0x80000000 ≤ a := h1
++    replace h2 : a < 0x80000000 + code.length := h2
++    obtain ⟨b, hb⟩ := dm_perm code input out work a h1 (by omega) (by omega)
++    show (dmMem code input out work).canExec _ 1 = true
++    simp [Arm64.Memory.canExec, Arm64.Memory.allPerm, Arm64.Memory.perm, hb, h2]; decide
++  · intro a hh
++    have hh : 0x80000000 + code.length ≤ a ∧ a < 0x80000000 + endAt code input out work := by
++      simp only [call] at hh; rw [small _ (by omega), small _ (by omega), small _ (by omega)] at hh; omega
++    obtain ⟨b, hb⟩ := dm_perm code input out work a (by omega) hh.2 (by omega)
++    rw [ite_eq_right (by omega)] at hb
++    constructor
++    · show (dmMem code input out work).canRead _ 1 = true
++      simp [Arm64.Memory.canRead, Arm64.Memory.allPerm, Arm64.Memory.allNoLazyFree, Arm64.Memory.isLazyFree, Arm64.Memory.perm, hb]
++      decide
++    · show (dmMem code input out work).canWrite _ 1 = true
++      simp [Arm64.Memory.canWrite, Arm64.Memory.allPerm, Arm64.Memory.perm, hb]; decide
++
++/-- **a machine that has stopped takes no step, and is not `configured`**: an ending with `configured` is one without a fault -/
++theorem dm_stopped (s : Arm64.State) : (¬ armDM.configured s) → armDM.step s = none := by
++  intro h
++  show armDMStep s = none
++  unfold armDMStep; split
++  · rename_i q; exact absurd q h
++  · rfl
++
++end Proven.Top.Start
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -1521,6 +1614,283 @@ index 84dd121f5..f1f700a03 100644
 +  rw [uclz, this, UInt64.toNat_ofBitVec, BitVec.clz_eq_clzAuxRec]
  
  end NanoLib
+diff --git a/Nano/Main/SpecMeans.lean b/Nano/Main/SpecMeans.lean
+new file mode 100644
+index 000000000..3c2275951
+--- /dev/null
++++ b/Nano/Main/SpecMeans.lean
+@@ -0,0 +1,48 @@
++/- What some words of Spec/ must mean, said a second time and in other words.  The compiler's proofs would still hold if one of these
++definitions promised LESS (a register missing in `kept`, `Halted` always true); these theorems would not. -/
++import Spec.Alloc
++set_option autoImplicit false
++namespace Proven.Top
++
++/-- RISC-V: what a callee must keep by the psABI (sp, s0, s1, s2 to s11), and gp and tp -/
++theorem kept_rv (r : Nat) : r ∈ riscvMapping.kept ↔ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 8 ∨ r = 9 ∨ (18 ≤ r ∧ r ≤ 27) := by
++  simp only [riscvMapping, List.mem_cons, List.not_mem_nil, or_false]; omega
++
++/-- ARM: what a callee must keep by the AAPCS64 (x19 to x29, and sp, which `observe` shows as 31) -/
++theorem kept_arm (r : Nat) : r ∈ armMapping.kept ↔ (19 ≤ r ∧ r ≤ 29) ∨ r = 31 := by
++  simp only [armMapping, List.mem_cons, List.not_mem_nil, or_false]; omega
++
++/-- `Outside` leaves out the bytes of the block and no others -/
++theorem outside_iff (a b : UInt64) (n : Nat) : Outside a (b, n) ↔ ¬ (b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n) := by
++  unfold Outside; dsimp only; omega
++
++/-- a halted state has no step to any other -/
++theorem halted_iff (machine : Machine) (s : machine.State) : Halted machine s ↔ ∀ t, machine.step s ≠ some t := by
++  unfold Halted; cases machine.step s <;> simp
++
++/-- a run ends in `t` after a number of steps, each a step of the machine -/
++theorem runs_iff (machine : Machine) (s t : machine.State) :
++    Runs machine s t ↔ ∃ n : Nat, Nat.rec (some s) (fun _ q => q.bind machine.step) n = some t := by
++  have more : ∀ n (x : machine.State), Nat.rec (some x) (fun _ q => q.bind machine.step) (n + 1) =
++      (machine.step x).bind fun y => (Nat.rec (some y) (fun _ q => q.bind machine.step) n : Option machine.State) := by
++    intro n x
++    induction n with
++    | zero => show machine.step x = _; cases machine.step x <;> rfl
++    | succ n ih =>
++      show Option.bind (Nat.rec (some x) (fun _ q => q.bind machine.step) (n + 1)) machine.step = _
++      rw [ih]; cases machine.step x <;> rfl
++  constructor
++  · intro h
++    induction h with
++    | stop => exact ⟨0, rfl⟩
++    | step h _ ih => obtain ⟨n, hn⟩ := ih; exact ⟨n + 1, by rw [more, h]; exact hn⟩
++  · rintro ⟨n, h⟩
++    induction n generalizing s with
++    | zero => cases h; exact .stop
++    | succ n ih =>
++      rw [more] at h
++      cases q : machine.step s with
++      | none => rw [q] at h; cases h
++      | some y => rw [q] at h; exact .step q (ih y h)
++
++end Proven.Top
+diff --git a/Nano/Main/StartExists.lean b/Nano/Main/StartExists.lean
+new file mode 100644
+index 000000000..70410b63a
+--- /dev/null
++++ b/Nano/Main/StartExists.lean
+@@ -0,0 +1,110 @@
++/- **The theorems about compiled code speak about something**: for any code, any input of at most 2^20 bytes and any sizes of the output
++and work blocks that fit, there is a start state as `StartCorrect` wants it.  Here for any machine, from a state that shows one memory
++image and nine registers; the machines supply that state (StartRv.lean, Arm/apc/Blocks/StartDM.lean, Testing/x86/X86K/StartX86.lean).
++The numbers 2^20 and the size of RAM are written out, so that a change in Spec/ that makes the theorems empty is noticed. -/
++import Spec.Top
++set_option autoImplicit false
++namespace Proven.Top.Start
++
++/-- where the work block starts, counted from the start of the code: after code, input and output, at a multiple of 8 -/
++def workAt (code input : List UInt8) (out : Nat) : Nat := (code.length + input.length + out + 7) / 8 * 8
++/-- where the return address is: after the work block, at a multiple of 4 -/
++def endAt (code input : List UInt8) (out work : Nat) : Nat := (workAt code input out + work + 3) / 4 * 4
++/-- the memory, from the start of the code on: code, input, zeros up to the return address -/
++def image (code input : List UInt8) (out work : Nat) : List UInt8 :=
++  code ++ input ++ List.replicate (endAt code input out work - (code.length + input.length)) 0
++
++/-- the call: all blocks one after another from `base` on -/
++def call (base : Nat) (code input : List UInt8) (out work : Nat) : Call where
++  returnAddress := UInt64.ofNat (base + endAt code input out work)
++  inputAddress := UInt64.ofNat (base + code.length)
++  inputLength := input.length
++  workAddress := UInt64.ofNat (base + workAt code input out)
++  workLength := work
++  outputAddress := UInt64.ofNat (base + (code.length + input.length))
++  outputLength := out
++
++theorem image_length (code input : List UInt8) (out work : Nat) :
++    (image code input out work).length = endAt code input out work := by
++  simp only [image, List.length_append, List.length_replicate, endAt, workAt]; omega
++
++/-- the state `m` shows the image at `base`, nothing outside, and the registers of the call -/
++structure Shows (machine : Machine) (s : machine.State) (base : Nat) (code input : List UInt8) (out work : Nat) : Prop where
++  configured : machine.configured s
++  pc : (machine.observe s).programCounter = UInt64.ofNat base
++  memory : ∀ a : UInt64, (machine.observe s).memory a =
++    if base ≤ a.toNat then (image code input out work)[a.toNat - base]? else none
++  returnRegister : (machine.observe s).register machine.mapping.returnAddress = (call base code input out work).returnAddress
++  inputRegister : (machine.observe s).register machine.mapping.inputAddress = (call base code input out work).inputAddress
++  lengthRegister : (machine.observe s).register machine.mapping.inputLength = input.length.toUInt64
++  workRegister : (machine.observe s).register machine.mapping.workAddress = (call base code input out work).workAddress
++  workTopRegister : (machine.observe s).register machine.mapping.workTop =
++    (call base code input out work).workAddress + work.toUInt64
++  outputRegister : (machine.observe s).register machine.mapping.outputAddress = (call base code input out work).outputAddress
++  outputRoomRegister : (machine.observe s).register machine.mapping.outputRoom = out.toUInt64
++
++section
++variable {machine : Machine} {s : machine.State} {base : Nat} {code input : List UInt8} {out work : Nat}
++
++theorem at_offset (h : Shows machine s base code input out work) {a k : Nat} (hk : base + (a + k) < 2 ^ 64) :
++    (machine.observe s).memory (UInt64.ofNat (base + a) + k.toUInt64) = (image code input out work)[a + k]? := by
++  have e : (UInt64.ofNat (base + a) + k.toUInt64).toNat = base + (a + k) := by
++    simp [UInt64.toNat_add, Nat.toUInt64]; omega
++  rw [h.memory, e, ite_eq_left (by omega)]; congr 1; omega
++
++theorem mapM_get {β : Type} : ∀ (l : List β) (f : Nat → Option β), (∀ k < l.length, f k = l[k]?) →
++    (List.range l.length).mapM f = some l := by
++  intro l
++  induction l with
++  | nil => intro f _; rfl
++  | cons b l ih =>
++    intro f h
++    have h0 := h 0 (by simp)
++    have hs := ih (fun k => f (k + 1)) fun k hk => by simpa using h (k + 1) (by simp; omega)
++    rw [List.length_cons, List.range_succ_eq_map, List.mapM_cons, h0, List.mapM_map]
++    simp only [List.getElem?_cons_zero, Option.bind_eq_bind, Option.bind_some]
++    rw [show (f ∘ Nat.succ) = fun k => f (k + 1) from rfl, hs]; rfl
++
++/-- **a state that shows image and registers is a correct start** -/
++theorem startCorrect (h : Shows machine s base code input out work) (hi : input.length ≤ 2 ^ 20) (hb : base % 8 = 0)
++    (hs : machine.ramStart ≤ base) (he : base + (code.length + input.length + out + work + 16) ≤ machine.ramEnd)
++    (hr : machine.ramEnd ≤ 2 ^ 32) : StartCorrect machine s (call base code input out work) code input := by
++  have hw : workAt code input out ≤ code.length + input.length + out + 7 := by unfold workAt; omega
++  have hw' : code.length + input.length + out ≤ workAt code input out := by unfold workAt; omega
++  have hw8 : workAt code input out % 8 = 0 := by unfold workAt; omega
++  have hn : endAt code input out work ≤ workAt code input out + work + 3 := by unfold endAt; omega
++  have hn' : workAt code input out + work ≤ endAt code input out work := by unfold endAt; omega
++  have hn4 : endAt code input out work % 4 = 0 := by unfold endAt; omega
++  have hl := image_length code input out work
++  have small : ∀ n, n < 2 ^ 64 → (UInt64.ofNat n).toNat = n := fun n q => by simpa using q
++  have hpc : (machine.observe s).programCounter.toNat = base := by rw [h.pc, small _ (by omega)]
++  have present : ∀ a n, a + n ≤ endAt code input out work → Present (machine.observe s) (UInt64.ofNat (base + a)) n := by
++    intro a n q k hk
++    rw [at_offset h (by omega), List.getElem?_eq_getElem (by omega)]; rfl
++  refine ⟨h.configured, ?_, ?_, rfl, hi, h.returnRegister, h.inputRegister, h.lengthRegister, h.workRegister, h.workTopRegister,
++    h.outputRegister, h.outputRoomRegister, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
++  · refine mapM_get code _ fun k hk => ?_
++    rw [h.pc, show base = base + 0 from rfl, at_offset h (by omega), image, List.append_assoc, List.getElem?_append_left (by omega)]
++    simp
++  · refine mapM_get input _ fun k hk => ?_
++    show (machine.observe s).memory (UInt64.ofNat (base + code.length) + k.toUInt64) = _
++    rw [at_offset h (by omega), image, List.append_assoc, List.getElem?_append_right (by omega), List.getElem?_append_left (by omega)]
++    congr 1; omega
++  · rw [hpc]; omega
++  · show (UInt64.ofNat _).toNat % 4 = 0; rw [small _ (by omega)]; omega
++  · show (UInt64.ofNat _).toNat % 8 = 0; rw [small _ (by omega)]; omega
++  · refine Or.inr ?_; show _ ≤ (UInt64.ofNat _).toNat; rw [small _ (by omega)]; show _ + code.length ≤ _; rw [hpc]; omega
++  · show _ ≤ (UInt64.ofNat _).toNat ∧ (UInt64.ofNat _).toNat + 4 ≤ _; rw [small _ (by omega)]; omega
++  · show (machine.observe s).memory (UInt64.ofNat _) = none
++    rw [h.memory, small _ (by omega), ite_eq_left (by omega)]; exact List.getElem?_eq_none (by omega)
++  · intro b hb
++    simp only [Call.blocks, call, List.mem_cons, List.not_mem_nil, or_false] at hb
++    rcases hb with rfl | rfl | rfl | rfl <;> dsimp only <;> first | rw [hpc]; omega | rw [small _ (by omega)]; omega
++  · simp only [Call.blocks, call, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
++      List.Pairwise.nil, and_true, Apart, false_implies, implies_true, hpc]
++    rw [small _ (by omega), small _ (by omega), small _ (by omega)]; omega
++  · exact present _ _ (by simp only [call]; omega)
++  · exact present _ _ (by simp only [call]; omega)
++end
++
++end Proven.Top.Start
+diff --git a/Nano/Main/StartRv.lean b/Nano/Main/StartRv.lean
+new file mode 100644
+index 000000000..3d923fadf
+--- /dev/null
++++ b/Nano/Main/StartRv.lean
+@@ -0,0 +1,101 @@
++/- `StartCorrect` can be met on the RISC-V machine (StartExists.lean), and the machine is strict: it takes a step exactly where the
++Sail model retires an instruction (`Retires`, Spec/Riscv.lean), so a trap is no step. -/
++import Nano.Main.StartExists
++import Spec.RiscvMachine
++set_option autoImplicit false
++open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
++namespace Proven.Top.Start
++
++abbrev Bytes := Std.ExtHashMap Nat (BitVec 8)
++
++/-- write `bs` at `a, a+1, ...` -/
++def load : Bytes → Nat → List UInt8 → Bytes
++  | m, _, [] => m
++  | m, a, b :: bs => load (m.insert a b.toBitVec) (a + 1) bs
++
++theorem load_get : ∀ (bs : List UInt8) (m : Bytes) (a k : Nat),
++    (load m a bs)[k]? = if a ≤ k ∧ k < a + bs.length then bs[k - a]?.map UInt8.toBitVec else m[k]? := by
++  intro bs
++  induction bs with
++  | nil => intro m a k; simp [load]; omega
++  | cons b bs ih =>
++    intro m a k
++    rw [load, ih, Std.ExtHashMap.getElem?_insert]
++    by_cases h1 : a + 1 ≤ k ∧ k < a + 1 + bs.length
++    · rw [ite_eq_left h1, ite_eq_left (by simp; omega)]
++      obtain ⟨j, rfl⟩ : ∃ j, k = a + 1 + j := ⟨k - (a + 1), by omega⟩
++      simp [show a + 1 + j - a = j + 1 by omega]
++    · rw [ite_eq_right h1]
++      by_cases h2 : a = k
++      · subst h2; simp
++      · rw [ite_eq_right (by simpa using h2), ite_eq_right (by simp; omega)]
++
++/-- RAM may be executed, read and written -/
++def ram : PMA := { (default : PMA) with executable := true, readable := true, writable := true }
++
++/-- Sail's values after a reset, and the registers of a call -/
++def regs (pc : BitVec 64) (c : Call) : Std.ExtDHashMap Register RegisterType :=
++  ((∅ : Std.ExtDHashMap Register RegisterType)
++  |>.insert .cur_privilege .Machine
++  |>.insert .hart_state (.HART_ACTIVE ())
++  |>.insert .misa 0x800000000014112F#64
++  |>.insert .mstatus 0x0000000A00000000#64
++  |>.insert .mcountinhibit 0#32
++  |>.insert .minstretcfg 0#64
++  |>.insert .pmpcfg_n (Vector.replicate 64 0#8)
++  |>.insert .htif_tohost_base none
++  |>.insert .elp 0#1
++  |>.insert .mseccfg 0#64
++  |>.insert .pma_regions [⟨0x80000000#64, 0x80000000#64, ram, false⟩]
++  |>.insert .mideleg 0#64 |>.insert .mip 0#64 |>.insert .mie 0#64 |>.insert .sig_meip 0#1 |>.insert .sig_seip 0#1
++  |>.insert .pmpaddr_n (Vector.replicate 64 0#64)
++  |>.insert .minstret 0#64
++  |>.insert .PC pc
++  |>.insert .x1 c.returnAddress.toBitVec |>.insert .x2 (c.workAddress + c.workLength.toUInt64).toBitVec
++  |>.insert .x3 0#64 |>.insert .x4 0#64 |>.insert .x5 0#64 |>.insert .x6 0#64 |>.insert .x7 0#64 |>.insert .x8 0#64 |>.insert .x9 0#64
++  |>.insert .x10 c.inputAddress.toBitVec |>.insert .x11 c.inputLength.toUInt64.toBitVec |>.insert .x12 c.workAddress.toBitVec
++  |>.insert .x13 c.outputAddress.toBitVec |>.insert .x14 c.outputLength.toUInt64.toBitVec
++  |>.insert .x15 0#64 |>.insert .x16 0#64 |>.insert .x17 0#64 |>.insert .x18 0#64 |>.insert .x19 0#64 |>.insert .x20 0#64
++  |>.insert .x21 0#64 |>.insert .x22 0#64 |>.insert .x23 0#64 |>.insert .x24 0#64 |>.insert .x25 0#64 |>.insert .x26 0#64
++  |>.insert .x27 0#64 |>.insert .x28 0#64 |>.insert .x29 0#64 |>.insert .x30 0#64 |>.insert .x31 0#64)
++
++def rvState (code input : List UInt8) (out work : Nat) : St :=
++  { regs := regs 0x80000000#64 (call 0x80000000 code input out work), choiceState := (),
++    mem := load ∅ 0x80000000 (image code input out work), tags := (), cycleCount := 0, sailOutput := #[] }
++
++theorem rv_cfg (code input : List UInt8) (out work : Nat) : Cfg (rvState code input out work) := by
++  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨ram, false, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
++    simp [rvState, regs, ram, Std.ExtDHashMap.get?_insert, Std.ExtDHashMap.contains_insert] <;> rfl
++
++theorem rv_shows (code input : List UInt8) (out work : Nat) :
++    Shows riscv (rvState code input out work) 0x80000000 code input out work := by
++  refine ⟨rv_cfg .., ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
++  case refine_2 =>
++    intro a
++    show ((load ∅ 0x80000000 (image code input out work))[a.toNat]?).map UInt8.ofBitVec = _
++    rw [load_get]
++    by_cases h : 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80000000 + (image code input out work).length
++    · rw [ite_eq_left h, ite_eq_left h.1, Option.map_map, List.getElem?_eq_getElem (by omega)]; rfl
++    · rw [ite_eq_right h]; split
++      · rw [List.getElem?_eq_none (by omega)]; simp
++      · simp
++  all_goals simp [riscv, riscvObserve, riscvRegister, riscvMapping, rvState, regs, call, Std.ExtDHashMap.get?_insert]
++
++/-- **RISC-V: for every code, every input of at most 2^20 bytes and every size of the blocks that fits into 2 GiB there is a start** -/
++theorem start_exists_rv (code input : List UInt8) (out work : Nat) (hi : input.length ≤ 2 ^ 20)
++    (h : code.length + input.length + out + work + 16 ≤ 2 ^ 31) :
++    ∃ (s : riscv.State) (c : Call), StartCorrect riscv s c code input ∧ c.outputLength = out ∧ c.workLength = work :=
++  ⟨_, _, startCorrect (rv_shows code input out work) hi (by decide) (by decide)
++    (by show _ ≤ 0x100000000; omega) (by decide), rfl, rfl⟩
++
++/-- **the machine takes a step exactly where the model retires an instruction**; a trap is no step -/
++theorem rv_step (s t : St) : riscv.step s = some t ↔ Retires s t := by
++  show riscvStep s = some t ↔ _
++  unfold riscvStep Retires
++  constructor
++  · intro h; split at h
++    · rename_i a b; cases h; exact ⟨⟨_, _, a⟩, b⟩
++    · cases h
++  · rintro ⟨⟨w, s1, a⟩, b⟩; rw [a, b]
++
++end Proven.Top.Start
 diff --git a/Nano/Parser/MainTyP.lean b/Nano/Parser/MainTyP.lean
 index a5e3b49af..8d6e20cfa 100644
 --- a/Nano/Parser/MainTyP.lean
@@ -2323,6 +2693,39 @@ index 2f403d532..539b4f0b6 100644
  
  Not live: Sail ARM (§2; model, generator and proofs removed from the tree 2026-12-04, Testing/notes/ARCHIVE.md); the
  Lean 4.29 Sail RISC-V model (§1) and the 4.34 regeneration (§4). §1, §2 and §4 are kept as the record of those
+diff --git a/Testing/notes/SPEC_PLANTED.md b/Testing/notes/SPEC_PLANTED.md
+new file mode 100644
+index 000000000..64dfb9264
+--- /dev/null
++++ b/Testing/notes/SPEC_PLANTED.md
+@@ -0,0 +1,27 @@
++# Errors planted in our machine files: which ones does a proof notice?
++
++Our files between a processor model and the theorem: `Spec/Top`, `Machines`, `Riscv`, `RiscvMachine`, `Loader`, `ARM/DeepMind`, and `Testing/x86/Spec/X86/Kraken`.
++One error at a time; then every module between that file and the main theorem was checked again, in a copy (6 to 85 modules). Lean 4.37.
++
++**Nothing in Spec/ was wrong.** But the compiler's proofs notice only errors that make the statement STRONGER. These five made it weaker, and all old proofs still passed:
++| Planted | Effect | Caught now by |
++|---|---|---|
++| **a start assumption that contradicts another one** | the main theorem speaks of nothing | `start_exists_rv`, `_dm`, `_x86` |
++| RISC-V: a trap counts as a step | a faulting program counts as running on | `rv_step` |
++| RISC-V: `s11` missing in `kept` | the caller may lose a register | `kept_rv` |
++| ARM: `sp` missing in `kept` | the same | `kept_arm` |
++| x86-64: a RAM of 16 bytes | the theorem speaks of nothing | `start_exists_x86` |
++
++An extra assumption that is only odd (the return register is also 0) survived too; `start_exists_…` catches it.
++With the store outside memory on x86-64 (`KLoad.lean`) this makes seven.
++
++**Noticed by the old proofs** (some only because of how the proof is written): RISC-V: no check for retirement, an absent byte shown as 0, two registers swapped, an empty RAM, `Cfg` impossible (two ways).
++ARM: a step after the stop, an absent byte shown, sp shown as 0, an empty or tiny RAM, writable never, or only readable, or also executable, executable never, `configured` always true.
++All: the loader's promise too wide, longest input 0, return address in the input, return address at a multiple of 8, work block at 16, `Outside` one byte short, `Halted` always true. x86-64: executable never.
++
++**New files, nothing in Spec/ changed:**
++* `Nano/Main/StartExists.lean`, `StartRv.lean`, `Arm/apc/Blocks/StartDM.lean`, `Testing/x86/X86K/StartX86.lean`: for every code, every input of at most 2^20 bytes and all block sizes that fit in RAM (2 GiB on RISC-V, 1 GiB on the others) there is a start state. On ARM and x86-64 it also has the page permissions. Such a proof existed once for RISC-V and one input (`VacuityTop.lean`); it was removed with `Legacy/`, and `StartCorrect` has grown since.
++* `rv_step`: a step is exactly an instruction that the Sail model retires. `dm_stopped`: on ARM a state that has stopped takes no step.
++* `Nano/Main/SpecMeans.lean`: `kept`, `Outside`, `Halted` and `Runs` said a second time in other words. This is a double entry, no proof that the calling convention is right.
++
++**Not covered:** the models themselves; and the script that planted the errors is not in the repository.
 diff --git a/Testing/notes/TRUST.md b/Testing/notes/TRUST.md
 index 257140ef8..128139e91 100644
 --- a/Testing/notes/TRUST.md
@@ -2336,6 +2739,399 @@ index 257140ef8..128139e91 100644
  | ARM (Sail) | not a target | — | removed from the main line 2026-12-04 (ARCHIVE.md); `Spec/ARM/Sail.lean` is kept and hash-pinned but built by nothing |
  
  How the per-machine theorems are built (affects trust):
+diff --git a/Testing/programs/drivers/README.md b/Testing/programs/drivers/README.md
+index 20858387d..13fa8e538 100644
+--- a/Testing/programs/drivers/README.md
++++ b/Testing/programs/drivers/README.md
+@@ -39,7 +39,7 @@ Every fault, and a timer after 3 seconds, ends the program with a message, and t
+ 
+ What is proved, and what is tested:
+ * **The bytes of the page tables, of the segments, gates and task state, and the decision about the end** (`boxtables`, `boxgates`, `boxend`, table above). The processor sets the bits "accessed" and "dirty" in the page tables; `walk` does not look at them.
+-* **Whatever runs in the box, for a model of the processor** (`kraken/`, `prove_kraken.sh`): Kraken's semantics (AeneasVerif/kraken @ 120924f9, not changed) of x86-64 and of AArch64, any code, every start, every value that Kraken leaves open, every number of steps:
++* **Whatever runs in the box, for a model of the processor** (`kraken/`, `prove_kraken.sh`): Kraken's semantics (AeneasVerif/kraken @ 0ed346cb, not changed) of x86-64 and of AArch64, any code, every start, every value that Kraken leaves open, every number of steps:
+   real memory outside output and work never changes (`box_safe`); two machines that differ only outside the four areas do the same in every step (`box_blind`), so nothing else can be read. The page tables lie as bytes in that memory, and every access is looked up in them with `translate`.
+   Kraken itself lets every access pass and has one flat memory; the layer around it answers its `require_read_access`, `require_write_access` and `require_exec_access` by the page walk and stops the program if it may not do that. This works because Kraken touches memory only in `load` and `store` (x86-64 also `loadAvx`, `storeAvx`), each behind the request that belongs to it; `operation_ok` checks this for every instruction it has.
+   `back_keeps` and `box_runs`: writes arrive where the tables say, and the model does run something. For AArch64 there is only this theorem, for tables of a 4 KiB granule with the same four areas (`kraken/ArmTables.lean`): no nano program that makes them, no starter, nothing that was run.
+diff --git a/Testing/programs/drivers/kraken/Arm.lean b/Testing/programs/drivers/kraken/Arm.lean
+index 24a6a44ee..02423edfe 100644
+--- a/Testing/programs/drivers/kraken/Arm.lean
++++ b/Testing/programs/drivers/kraken/Arm.lean
+@@ -1,39 +1,11 @@
+-/- The box around Kraken's model of AArch64 (AeneasVerif/kraken @ 120924f9): as X64.lean, but only `load` and `store` touch memory. Between Memory.lean and Run.lean. -/
++/- The box around Kraken's model of AArch64 (AeneasVerif/kraken @ 0ed346cb): as X64.lean, but only `load` and `store` touch memory. Between Memory.lean and Run.lean. -/
+ /-- EL0 may do this at address `a`. It may execute wherever UXN is 0, also where it may not read -/
+ def may (real : Nat → UInt8) (cr3 : Nat) (w : Way) (a : Nat) : Prop :=
+   ∃ g, translate real cr3 a = some g ∧ match w with | .read => g.user = true | .write => g.user = true ∧ g.write = true | .exec => g.exec = true
+-/-- the values that Kraken leaves open: any -/
+-abbrev Choice := Nat → (α : Type) → [NondetSupportingType α] → α
+-/-- Kraken's effects, with every access looked up; `none`: stopped -/
+-def resolve (ok : Way → Nat → Prop) (c : Choice) : Effects → Nat → Option MachineState
+-  | .done a, _ => some a
+-  | @Effects.undefined α _ f, k => resolve ok c (f (c k α)) (k + 1)
+-  | .require_read_access a w f, k => if ∀ j < w.bytes, ok .read ((a.toNat + j) % 2 ^ 64) then resolve ok c (f ()) k else none
+-  | .require_write_access a w f, k => if ∀ j < w.bytes, ok .write ((a.toNat + j) % 2 ^ 64) then resolve ok c (f ()) k else none
+-  | .require_exec_access p f, k => if ∀ j < (p.upper - p.lower).toBitVec.toNat, ok .exec ((p.lower.toBitVec.toNat + j) % 2 ^ 64) then resolve ok c (f ()) k else none
+-  | .unimplemented _, _ | .unaligned_sp _, _ | .nonmem_load _ _ _ _, _ | .nonmem_store _ _ _ _, _ => none
+-/-- at every end of this tree memory is `d` except in `W` and where the tree has asked to write -/
+-def Honest (d : DataMem) (W : Nat → Prop) : Effects → Prop
+-  | .done a => Near d W a.data.dmem
+-  | @Effects.undefined α _ f => ∀ v : α, Honest d W (f v)
+-  | .require_read_access _ _ f | .require_exec_access _ f => Honest d W (f ())
+-  | .require_write_access a w f => Honest d (fun x => W x ∨ ∃ j < w.bytes, x = (a.toNat + j) % 2 ^ 64) (f ())
+-  | .unimplemented _ | .unaligned_sp _ | .nonmem_load _ _ _ _ | .nonmem_store _ _ _ _ => True
+-theorem resolve_near (ok : Way → Nat → Prop) (c : Choice) (d : DataMem) (e : Effects) : ∀ (k : Nat) (W : Nat → Prop) (t : MachineState), Honest d W e → (∀ a, W a → ok .write a) → resolve ok c e k = some t → Near d (ok .write) t.data.dmem := by
+-  induction e with
+-  | done a => intro k W t h w r; cases r; exact fun x hx => h x fun q => hx (w _ q)
+-  | undefined f ih => intro k W t h w r; exact ih _ _ W t (h _) w r
+-  | require_read_access _ _ f ih | require_exec_access _ f ih => intro k W t h w r; rw [resolve] at r; split at r; exacts [ih () k W t h w r, nomatch r]
+-  | require_write_access a b f ih => intro k W t h w r; rw [resolve] at r; split at r; exacts [ih () k _ t h (fun x q => q.elim (w x) fun ⟨j, hj, e⟩ => by rename_i v _; rw [e]; exact v j hj) r, nomatch r]
+-  | _ => intro k W t h w r; cases r
+ section
+ variable {d : DataMem} {W : Nat → Prop} {s : MachineData}
+-theorem load_ok {a : BitVec 64} {w : MemWidth} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (s.load a w f) := by
+-  unfold MachineData.load Honest; split; exacts [k _ _ h, trivial]
+-theorem store_ok {a : BitVec 64} {w : MemWidth} {v : w.type} {f : MachineData → Effects} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.store a v f) := by
+-  unfold MachineData.store Honest; split
+-  · exact k _ _ (store_near d _ _ a _ _ (fun x hx => h x fun q => hx (.inl q)) fun j hj => .inr ⟨j, hj, rfl⟩)
+-  · trivial
++theorem load_ok {a : BitVec 64} {w : MemWidth} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (s.load a w f) := loadBytes_ok h fun _ _ e => k _ _ e
++theorem store_ok {a : BitVec 64} {w : MemWidth} {v : w.type} {f : MachineData → Effects} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.store a v f) := storeBytes_ok (bytes_small _ _ (by cases w <;> decide)) h k
+ variable [Labels] {p : Std.Rco Int64}
+ theorem eval_same (o : AddrExpr) : (o.eval s p).2.dmem = s.dmem := by
+   unfold AddrExpr.eval; dsimp only; repeat' split
+diff --git a/Testing/programs/drivers/kraken/ArmRuns.lean b/Testing/programs/drivers/kraken/ArmRuns.lean
+index b03d09875..9a74ad45d 100644
+--- a/Testing/programs/drivers/kraken/ArmRuns.lean
++++ b/Testing/programs/drivers/kraken/ArmRuns.lean
+@@ -9,13 +9,10 @@ theorem poke (l : Labels) (c : Choice) (ok : Way → Nat → Prop) (s : MachineD
+   have a1 : s.regs.getRegOrSp (.low (.reg .X1) .W64) = (0x82000000 : BitVec 64) := by unfold Reg64s.getRegOrSp Reg64s.getRegOrSp64 Reg64s.getXReg; dsimp only [RegOrSp.base]; rw [r1]; decide
+   have a0 : s.regs.getRegOrZr (.low (.reg .X0) .W32) = (7 : BitVec 32) := by unfold Reg64s.getRegOrZr Reg64s.getRegOrZr64 Reg64s.getXReg; dsimp only [RegOrZr.base]; rw [r0]; decide
+   have ad : BitVec.ofInt 64 (BitVec.signed (0x82000000 : BitVec 64) + Int64.toInt 0) = 0x82000000 := by decide
+-  have seven : (BitVec.take (7 : BitVec 32) MemWidth.W8.bits).toInt = 7 := by decide
++  have seven : (BitVec.take (7 : BitVec 32) MemWidth.W8.bits).toBytes MemWidth.W8.bytes = [7] := by decide
+   unfold Instr.interp; rw [resolve, if_pos (by intro j hj; rw [len] at hj; have := h1 j hj; rwa [pcn, Nat.mod_eq_of_lt (by omega)])]
+   dsimp only [Operation.interp, AddrExpr.interpStore, AddrExpr.checkSPAlignment, AddrExpr.eval, ConstExpr.interp!]
+-  rw [a1, a0, ad]; unfold MachineData.store
+-  rw [resolve, if_pos (by intro j hj; have e : j = 0 := by { have : j < 1 := hj; omega }
+-                          rw [e]; exact h2)]
+-  rw [show MemWidth.W8.bytes = 1 from rfl, h]; dsimp only [resolve]; rw [seven]
++  rw [a1, a0, ad]; unfold MachineData.store; rw [seven, store_one _ _ _ _ _ _ i h2 h, resolve, store_seven]
+ /-- the model is not empty: `strb w0, [x1]` at the beginning of the code, with x1 = 0x82000000 and w0 = 7, is carried out, and the byte is at the beginning of the output area in real memory -/
+ theorem box_runs (c : Choice) (s : Sys) (hl : Loaded p s.real) (hc : s.pc = 0x80000000) (r1 : s.cpu.regs.X1 = 0x82000000) (r0 : s.cpu.regs.X0 = 7) :
+     ∃ t, step p.tables (fun _ _ => some (⟨fun _ => none⟩, ⟨.W32, .STRB (.low (.reg .X0) .W32) { base := .low (.reg .X1) .W64, off := .imm { imm := .int64 0, index := none } }⟩, 4)) c s = some t ∧ t.real p.output = 7 := by
+@@ -26,7 +23,7 @@ theorem box_runs (c : Choice) (s : Sys) (hl : Loaded p s.real) (hc : s.pc = 0x80
+   have load : Mem.loadInt (view s.real p.tables) (0x82000000 : BitVec 64) 1 = some (Int.ofBytes [s.real p.output]) := by
+     unfold Mem.loadInt Mem.loadBytes; simp only [show List.range 1 = [0] from rfl, List.map_cons, List.map_nil, Std.ExtHashMap.get?_eq_getElem?, BitVec.ofNat_eq_ofNat, BitVec.add_zero, sees]; rfl
+   refine ⟨_, by unfold step; dsimp only; rw [poke _ c _ { s.cpu with dmem := view s.real p.tables } _ s.pc hc r1 r0 ex ⟨_, at0, rfl, rfl⟩ load, Option.map_some], ?_⟩
+-  refine back_keeps hp g hl _ 0x82000000 (by decide) ⟨p.output, true, true, false⟩ at0 (by simp only) 7 ?_
++  dsimp only; refine back_keeps hp g hl _ 0x82000000 (by decide) ⟨p.output, true, true, false⟩ at0 (by simp only) 7 ?_
+   unfold Mem.storeInt Mem.storeBytes; rw [Std.ExtHashMap.union_eq, Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by decide)]
+   rw [show (Int.toBytes 1 7)[(BitVec.ofNat 64 0x82000000 - 0x82000000).toNat]? = some 7 by decide, Option.some_or]
+ end
+diff --git a/Testing/programs/drivers/kraken/ArmTables.lean b/Testing/programs/drivers/kraken/ArmTables.lean
+index 1fd785462..e773b1a1d 100644
+--- a/Testing/programs/drivers/kraken/ArmTables.lean
++++ b/Testing/programs/drivers/kraken/ArmTables.lean
+@@ -40,7 +40,7 @@ theorem word_eq (p : Places) (h : Room p) (g : p.Good) (mem : Nat → UInt8) (hm
+ section
+ variable (mem : Nat → UInt8) (va : Nat)
+ theorem walk_absent (l t : Nat) (r : Page) (h : word mem (t + va / 2 ^ (12 + 9 * l) % 512 * 8) = 0) : walk mem (l + 1) t va r = none := by
+-  rw [walk, h]; rfl
++  rw [walk]; dsimp only; rw [h]; rfl
+ theorem walk_table (l t A : Nat) (hl : l ≠ 0) (r : Page) (h : word mem (t + va / 2 ^ (12 + 9 * l) % 512 * 8) = A + 3) (h1 : A % 4096 = 0) (h2 : A < 2 ^ 48) : walk mem (l + 1) t va r = walk mem l A va ⟨0, r.user, r.write, r.exec⟩ := by
+   have b0 : bit 0 (A + 3) = true := by simp [bit]; omega
+   have b1 : bit 1 (A + 3) = true := by simp [bit]; omega
+@@ -48,7 +48,7 @@ theorem walk_table (l t A : Nat) (hl : l ≠ 0) (r : Page) (h : word mem (t + va
+   have b61 : bit 61 (A + 3) = false := by simp [bit]; omega
+   have b62 : bit 62 (A + 3) = false := by simp [bit]; omega
+   have a : (A + 3) % 2 ^ 48 / 4096 * 4096 = A := by omega
+-  rw [walk]; rw [h, b0, b1, b60, b61, b62, a]; simp [hl]
++  rw [walk]; dsimp only; rw [h, b0, b1, b60, b61, b62, a]; simp [hl]
+ /-- a block of 2 MiB: `k` its attributes -/
+ theorem walk_block (t A k : Nat) (r : Page) (h : word mem (t + va / 2 ^ 21 % 512 * 8) = A + k) (h1 : A % 2 ^ 21 = 0) (h2 : A < 2 ^ 48) (hk : k % 2 ^ 48 < 2 ^ 21) (k0 : k % 4 = 1) (k10 : bit 10 k = true) :
+     walk mem 2 t va r = some ⟨A + va % 2 ^ 21, r.user && bit 6 k, r.write && !bit 7 k, r.exec && !bit 54 k⟩ := by
+@@ -59,7 +59,7 @@ theorem walk_block (t A k : Nat) (r : Page) (h : word mem (t + va / 2 ^ 21 % 512
+   have b10 : bit 10 (A + k) = true := by simp only [bit, decide_eq_true_eq] at *; omega
+   have b54 : bit 54 (A + k) = bit 54 k := by simp only [bit, decide_eq_decide]; omega
+   have a : (A + k) % 2 ^ 48 / 2 ^ 21 * 2 ^ 21 = A := by omega
+-  rw [walk]; rw [show 12 + 9 * 1 = 21 from rfl, h, b0, b1, b6, b7, b10, b54, a]; simp
++  rw [walk]; dsimp only; rw [show 12 + 9 * 1 = 21 from rfl, h, b0, b1, b6, b7, b10, b54, a]; simp
+ end
+ /-- **The three tables allow EL0 exactly the four areas with their rights, for every address, and nothing else.** -/
+ theorem box_tables (p : Places) (h : Room p) (g : p.Good) (mem : Nat → UInt8) (hm : Loaded p mem) (va : Nat) (_ : va < 2 ^ 64) : translate mem p.tables va = allowed p va := by
+diff --git a/Testing/programs/drivers/kraken/Memory.lean b/Testing/programs/drivers/kraken/Memory.lean
+index 6a3a8faf5..c6c5afa45 100644
+--- a/Testing/programs/drivers/kraken/Memory.lean
++++ b/Testing/programs/drivers/kraken/Memory.lean
+@@ -17,12 +17,14 @@ def back (real : Nat → UInt8) (cr3 : Nat) (d : DataMem) (at' : Nat) : UInt8 :=
+   if h : ∃ b : UInt8, ∃ a < 2 ^ 64, ∃ g, translate real cr3 a = some g ∧ g.user = true ∧ g.place = at' ∧ d[BitVec.ofNat 64 a]? = some b then h.choose else real at'
+ /-! ## memory -/
+ def Near (d : DataMem) (W : Nat → Prop) (e : DataMem) : Prop := ∀ x : BitVec 64, ¬ W x.toNat → e[x]? = d[x]?
+-theorem store_near (d m : DataMem) (V : Nat → Prop) (a : BitVec 64) (n : Nat) (i : Int) (h : Near d V m) (w : ∀ j < n, V ((a.toNat + j) % 2 ^ 64)) : Near d V (Mem.storeInt m a n i) := by
++theorem storeBytes_near (d m : DataMem) (V : Nat → Prop) (a : BitVec 64) (bs : List UInt8) (h : Near d V m) (w : ∀ j < bs.length, V ((a.toNat + j) % 2 ^ 64)) : Near d V (Mem.storeBytes m a bs) := by
+   intro x hx; rw [← h x hx]
+-  have : x ∉ (Int.toBytes n i).At a := by
+-    rw [mem_At_iff]; rintro ⟨j, hj, rfl⟩; rw [Int.toBytes_length] at hj; exact hx (by have := w j hj; simpa [BitVec.toNat_add] using this)
++  have : x ∉ bs.At a := by
++    rw [mem_At_iff]; rintro ⟨j, hj, rfl⟩; exact hx (by have := w j hj; simpa [BitVec.toNat_add] using this)
+   show (m.union _)[x]? = _
+   rw [Std.ExtHashMap.union_eq, Std.ExtHashMap.getElem?_union, Std.ExtHashMap.getElem?_eq_none this, Option.none_or]
++theorem store_near (d m : DataMem) (V : Nat → Prop) (a : BitVec 64) (n : Nat) (i : Int) (h : Near d V m) (w : ∀ j < n, V ((a.toNat + j) % 2 ^ 64)) : Near d V (Mem.storeInt m a n i) :=
++  storeBytes_near d m V a _ h (by rwa [Int.toBytes_length])
+ theorem mem_addresses {a : Nat} : a ∈ addresses ↔ a < 2 ^ 64 := by unfold addresses; exact List.mem_range
+ theorem view_get (real : Nat → UInt8) (cr3 : Nat) (x : BitVec 64) : (view real cr3)[x]? = match translate real cr3 x.toNat with | some g => if g.user then some (real g.place) else none | none => none := by
+   have key : ∀ a u, (x, u) ∈ addresses.filterMap (fun a => match translate real cr3 a with | some g => if g.user then some (BitVec.ofNat 64 a, real g.place) else none | none => none) → a = x.toNat →
+@@ -51,3 +53,61 @@ theorem view_get (real : Nat → UInt8) (cr3 : Nat) (x : BitVec 64) : (view real
+     refine Std.ExtHashMap.getElem?_ofList_of_contains_eq_false ?_
+     rw [← Bool.not_eq_true, List.contains_iff_mem]; intro h; obtain ⟨⟨a, u⟩, k, q⟩ := List.mem_map.1 h; cases q
+     rw [key _ u k rfl] at e; cases e
++/-! ## Kraken's effects, the same for both processors -/
++/-- the values that Kraken leaves open: any -/
++abbrev Choice := Nat → (α : Type) → [NondetSupportingType α] → α
++/-- Kraken's effects, with every access looked up; `none`: stopped -/
++def resolve (ok : Way → Nat → Prop) (c : Choice) : Effects → Nat → Option MachineState
++  | .done a, _ => some a
++  | @Kraken.Effects.undefined _ α _ f, k => resolve ok c (f (c k α)) (k + 1)
++  | .require_read_access s f, k => if ∀ a, s.lower.val ≤ a → a < s.upper.val → ok .read a then resolve ok c (f ()) k else none
++  | .require_write_access s f, k => if ∀ a, s.lower.val ≤ a → a < s.upper.val → ok .write a then resolve ok c (f ()) k else none
++  | .require_exec_access p f, k => if ∀ j < (p.upper - p.lower).toBitVec.toNat, ok .exec ((p.lower.toBitVec.toNat + j) % 2 ^ 64) then resolve ok c (f ()) k else none
++  | .unimplemented _, _ | .gp_unaligned _ _, _ | .divide_error, _ | .unaligned_sp _, _ | .nonmem_load _ _ _ _, _ | .nonmem_store _ _ _ _, _ | .nonmem_rmw _ _ _ _ _, _ => none
++/-- at every end of this tree memory is `d` except in `W` and where the tree has asked to write -/
++def Honest (d : DataMem) (W : Nat → Prop) : Effects → Prop
++  | .done a => Near d W a.data.dmem
++  | @Kraken.Effects.undefined _ α _ f => ∀ v : α, Honest d W (f v)
++  | .require_read_access _ f | .require_exec_access _ f => Honest d W (f ())
++  | .require_write_access s f => Honest d (fun a => W a ∨ s.lower.val ≤ a ∧ a < s.upper.val) (f ())
++  | .unimplemented _ | .gp_unaligned _ _ | .divide_error | .unaligned_sp _ | .nonmem_load _ _ _ _ | .nonmem_store _ _ _ _ | .nonmem_rmw _ _ _ _ _ => True
++theorem resolve_near (ok : Way → Nat → Prop) (c : Choice) (d : DataMem) (e : Effects) : ∀ (k : Nat) (W : Nat → Prop) (t : MachineState), Honest d W e → (∀ a, W a → ok .write a) → resolve ok c e k = some t → Near d (ok .write) t.data.dmem := by
++  induction e with
++  | done a => intro k W t h w r; cases r; exact fun x hx => h x fun q => hx (w _ q)
++  | undefined f ih => intro k W t h w r; exact ih _ _ W t (h _) w r
++  | require_read_access s f ih | require_exec_access s f ih => intro k W t h w r; rw [resolve] at r; split at r; exacts [ih () k W t h w r, nomatch r]
++  | require_write_access s f ih => intro k W t h w r; rw [resolve] at r; split at r; exacts [ih () k _ t h (fun a q => q.elim (w a) fun q => by rename_i v _; exact v a q.1 q.2) r, nomatch r]
++  | _ => intro k W t h w r; cases r
++theorem ask_read (d : DataMem) (W : Nat → Prop) (a : BitVec 64) (n : UInt64) (f : Unit → Effects) (h : Honest d W (f ())) : Honest d W (require_access require_read_access a n f) := by
++  unfold require_access; dsimp only; split <;> exact h
++theorem ask_write (d : DataMem) (W : Nat → Prop) (a : BitVec 64) (n : UInt64) (f : Unit → Effects)
++    (h : ∀ V : Nat → Prop, (∀ x, W x → V x) → (∀ j < n.toNat, V ((a.toNat + j) % 2 ^ 64)) → Honest d V (f ())) : Honest d W (require_access require_write_access a n f) := by
++  have hn := n.toNat_lt; have ha := a.isLt
++  unfold require_access; dsimp only; split <;> rename_i q <;> simp only [UInt64.size, Fin.val_castSucc, BitVec.toFin, BitVec.val_toFin] at q
++  · refine h _ (fun x q => Or.inl q) fun j hj => Or.inr ?_
++    simp only [Fin.val_castSucc, BitVec.val_toFin]; omega
++  · refine h _ (fun x k => Or.inl (Or.inl k)) fun j hj => ?_
++    simp only [UInt64.size, Fin.val_castSucc, BitVec.val_toFin, Fin.val_last, Fin.val_zero]
++    by_cases k : a.toNat + j < 2 ^ 64
++    · exact Or.inl (Or.inr (by omega))
++    · exact Or.inr (by omega)
++theorem bytes_small {n : Nat} (v : BitVec n) (k : Nat) (h : k < 2 ^ 64) : (v.toBytes k).length < 2 ^ 64 := by
++  rw [show (v.toBytes k).length = k from Int.toBytes_length _ _]; exact h
++theorem loadBytes_ok {d : DataMem} {W : Nat → Prop} {s : MachineData} {a : BitVec 64} {n : Nat} {f : List UInt8 → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (s.loadBytes a n f) := by
++  refine ask_read _ _ _ _ _ ?_; split; exacts [k _ _ h, trivial]
++theorem storeBytes_ok {d : DataMem} {W : Nat → Prop} {s : MachineData} {a : BitVec 64} {b : List UInt8} {f : MachineData → Effects} (n : b.length < 2 ^ 64) (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.storeBytes a b f) := by
++  refine ask_write _ _ _ _ _ fun V l r => ?_; split
++  · refine k _ _ (storeBytes_near d _ V a _ (fun x hx => h x fun q => hx (l _ q)) ?_)
++    rwa [show (UInt64.ofNat b.length).toNat = b.length by simpa using n] at r
++  · trivial
++/-- one byte stored where the box allows it and the memory has a byte -/
++theorem store_one (ok : Way → Nat → Prop) (c : Choice) (s : MachineData) (b : UInt8) (f : MachineData → Effects) (k : Nat) (i : Int) (w : ok .write 0x82000000) (h : Mem.loadInt s.dmem (0x82000000 : BitVec 64) 1 = some i) :
++    resolve ok c (s.storeBytes 0x82000000 [b] f) k = resolve ok c (f { s with dmem := Mem.storeBytes s.dmem 0x82000000 [b] }) k := by
++  have q0 : ((0x82000000 : BitVec 64).toFin.castSucc : AddressBound).val = 0x82000000 := by decide
++  have q1 : (UInt64.ofNat [b].length).toNat = 1 := rfl
++  obtain ⟨v, hv, -⟩ := Option.map_eq_some_iff.1 h
++  unfold MachineData.storeBytes Kraken.Effects.storeBytes Kraken.require_access; dsimp only
++  rw [dif_pos (by rw [q0, q1]; decide), resolve, if_pos (by intro a h3 h4; dsimp only at h3 h4; rw [q0] at h3 h4; rw [q1] at h4; have e : a = 0x82000000 := by omega
++                                                            rwa [e]), show [b].length = 1 from rfl, hv]
++theorem store_seven (m : DataMem) (a : BitVec 64) : Mem.storeInt m a 1 7 = Mem.storeBytes m a [7] := by
++  unfold Mem.storeInt; rw [show Int.toBytes 1 7 = [7] by decide]
+diff --git a/Testing/programs/drivers/kraken/Run.lean b/Testing/programs/drivers/kraken/Run.lean
+index e6c6ff4a8..341307c70 100644
+--- a/Testing/programs/drivers/kraken/Run.lean
++++ b/Testing/programs/drivers/kraken/Run.lean
+@@ -46,7 +46,7 @@ theorem step_safe {fetch : Fetch} {c : Choice} {s t : Sys} (hl : Loaded p s.real
+   unfold step at h; split at h; cases h
+   rename_i l i n _; obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.1 h
+   have near := resolve_near _ _ _ _ _ _ _ (@instr_ok l i _ { s.cpu with dmem := view s.real p.tables } ⟨s.pc, s.pc + n⟩ (s.pc + n) rfl) (fun _ k => k.elim) hm
+-  show back _ _ _ q = _; unfold back; split
++  dsimp only; unfold back; split
+   · rename_i k; obtain ⟨a, ha, y, hy, u, rfl, hb⟩ := k.choose_spec
+     have y' := hy; rw [box_tables p hp g _ hl a ha] at y'
+     have : ¬ may s.real p.tables .write a := by
+@@ -90,7 +90,7 @@ theorem step_alike {fetch : Fetch} {c : Choice} {s t : Sys} (h : Alike p s t) :
+     | some m' =>
+       have e0 : step p.tables fetch c s = some ⟨{ m'.data with dmem := ∅ }, m'.pc, back s.real p.tables m'.data.dmem⟩ := by unfold step; rw [V, M, h.cpu, h.pc, f]; dsimp only; rw [m]; rfl
+       have e1 : step p.tables fetch c t = some ⟨{ m'.data with dmem := ∅ }, m'.pc, back t.real p.tables m'.data.dmem⟩ := by unfold step; rw [f]; dsimp only; rw [m]; rfl
+-      exact .inr ⟨_, _, e0, e1, rfl, rfl, B _, step_loaded hp g h.left e0, step_loaded hp g h.right e1⟩
++      exact .inr ⟨_, _, e0, e1, rfl, rfl, fun q k => by dsimp only; exact B _ q k, step_loaded hp g h.left e0, step_loaded hp g h.right e1⟩
+ /-- **Nothing outside the four areas can be noticed:** two machines that differ only there do the same in every step. -/
+ theorem box_blind (fetch : Fetch) (c : Nat → Choice) (n : Nat) : ∀ s t : Sys, Alike p s t → Alike p (run p.tables fetch c n s) (run p.tables fetch c n t) := by
+   induction n with
+diff --git a/Testing/programs/drivers/kraken/X64.lean b/Testing/programs/drivers/kraken/X64.lean
+index 644bfcd57..8755256e2 100644
+--- a/Testing/programs/drivers/kraken/X64.lean
++++ b/Testing/programs/drivers/kraken/X64.lean
+@@ -1,4 +1,4 @@
+-/- **Whatever code runs in the box: only output and work change, and nothing outside the four areas matters.** For Kraken's model of x86-64 (AeneasVerif/kraken @ 120924f9, MIT; not copied, not changed).
++/- **Whatever code runs in the box: only output and work change, and nothing outside the four areas matters.** For Kraken's model of x86-64 (AeneasVerif/kraken @ 0ed346cb, MIT; not copied, not changed).
+    Kraken has one flat memory and lets every access pass. This is a layer around it: real memory, in which the page tables lie as bytes; before each instruction the program's memory is what `translate` (proofs/boxtables.lean)
+    finds readable through those bytes; each access that Kraken asks for is looked up in them again, and if ring 3 may not do it the program is stopped; after the instruction the program's memory is written back to where the tables say.
+    prove_kraken.sh puts this file behind nano/boxtables.lean and its proof. -/
+@@ -6,59 +6,21 @@ abbrev Room := Places.Small
+ /-- ring 3 may do this at address `a`, by the tables that lie in real memory -/
+ def may (real : Nat → UInt8) (cr3 : Nat) (w : Way) (a : Nat) : Prop :=
+   ∃ g, translate real cr3 a = some g ∧ g.user = true ∧ match w with | .read => True | .write => g.write = true | .exec => g.exec = true
+-/-- the values that Kraken leaves open: any -/
+-abbrev Choice := Nat → (α : Type) → [NondetSupportingType α] → α
+-/-- Kraken's effects, with every access looked up; `none`: stopped -/
+-def resolve (ok : Way → Nat → Prop) (c : Choice) : Effects → Nat → Option MachineState
+-  | .done a, _ => some a
+-  | @Effects.undefined α _ f, k => resolve ok c (f (c k α)) (k + 1)
+-  | .require_read_access s f, k => if ∀ a, s.lower.val ≤ a → a < s.upper.val → ok .read a then resolve ok c (f ()) k else none
+-  | .require_write_access s f, k => if ∀ a, s.lower.val ≤ a → a < s.upper.val → ok .write a then resolve ok c (f ()) k else none
+-  | .require_exec_access p f, k => if ∀ j < (p.upper - p.lower).toBitVec.toNat, ok .exec ((p.lower.toBitVec.toNat + j) % 2 ^ 64) then resolve ok c (f ()) k else none
+-  | .unimplemented _, _ | .gp_unaligned _ _, _ | .nonmem_load _ _ _ _, _ | .nonmem_store _ _ _ _, _ => none
+ /-! ## an instruction of Kraken changes memory only where it has asked -/
+-/-- at every end of this tree memory is `d` except in `W` and where the tree has asked to write -/
+-def Honest (d : DataMem) (W : Nat → Prop) : Effects → Prop
+-  | .done a => Near d W a.data.dmem
+-  | @Effects.undefined α _ f => ∀ v : α, Honest d W (f v)
+-  | .require_read_access _ f | .require_exec_access _ f => Honest d W (f ())
+-  | .require_write_access s f => Honest d (fun a => W a ∨ s.lower.val ≤ a ∧ a < s.upper.val) (f ())
+-  | .unimplemented _ | .gp_unaligned _ _ | .nonmem_load _ _ _ _ | .nonmem_store _ _ _ _ => True
+-theorem resolve_near (ok : Way → Nat → Prop) (c : Choice) (d : DataMem) (e : Effects) : ∀ (k : Nat) (W : Nat → Prop) (t : MachineState), Honest d W e → (∀ a, W a → ok .write a) → resolve ok c e k = some t → Near d (ok .write) t.data.dmem := by
+-  induction e with
+-  | done a => intro k W t h w r; cases r; exact fun x hx => h x fun q => hx (w _ q)
+-  | undefined f ih => intro k W t h w r; exact ih _ _ W t (h _) w r
+-  | require_read_access s f ih | require_exec_access s f ih => intro k W t h w r; rw [resolve] at r; split at r; exacts [ih () k W t h w r, nomatch r]
+-  | require_write_access s f ih => intro k W t h w r; rw [resolve] at r; split at r; exacts [ih () k _ t h (fun a q => q.elim (w a) fun q => by rename_i v _; exact v a q.1 q.2) r, nomatch r]
+-  | _ => intro k W t h w r; cases r
+-theorem ask_read (d : DataMem) (W : Nat → Prop) (a : BitVec 64) (n : UInt64) (f : Unit → Effects) (h : Honest d W (f ())) : Honest d W (require_access require_read_access a n f) := by
+-  unfold require_access; dsimp only; split <;> exact h
+-theorem ask_write (d : DataMem) (W : Nat → Prop) (a : BitVec 64) (n : UInt64) (f : Unit → Effects)
+-    (h : ∀ V : Nat → Prop, (∀ x, W x → V x) → (∀ j < n.toNat, V ((a.toNat + j) % 2 ^ 64)) → Honest d V (f ())) : Honest d W (require_access require_write_access a n f) := by
+-  have hn := n.toNat_lt; have ha := a.isLt
+-  unfold require_access; dsimp only; split <;> rename_i q <;> simp only [UInt64.size, Fin.val_castSucc, BitVec.toFin, BitVec.val_toFin] at q
+-  · refine h _ (fun x q => Or.inl q) fun j hj => Or.inr ?_
+-    simp only [Fin.val_castSucc, BitVec.val_toFin]; omega
+-  · refine h _ (fun x k => Or.inl (Or.inl k)) fun j hj => ?_
+-    simp only [UInt64.size, Fin.val_castSucc, BitVec.val_toFin, Fin.val_last, Fin.val_zero]
+-    by_cases k : a.toNat + j < 2 ^ 64
+-    · exact Or.inl (Or.inr (by omega))
+-    · exact Or.inr (by omega)
+ section
+ variable {d : DataMem} {W : Nat → Prop} {s : MachineData}
+-theorem load_ok {a : BitVec 64} {w : Width} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (s.load a w f) := by
+-  refine ask_read _ _ _ _ _ ?_; split; exacts [k _ _ h, trivial]
++theorem load_ok {a : BitVec 64} {w : Width} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (s.load a w f) := loadBytes_ok h fun _ _ e => k _ _ e
+ theorem loadAvx_ok {a : BitVec 64} {w : AvxWidth} {f : w.type → MachineData → Effects} {b : Bool} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (s.loadAvx a w f b) := by
+-  unfold MachineData.loadAvx; split; exact True.intro
+-  refine ask_read _ _ _ _ _ ?_; split; exacts [k _ _ h, trivial]
+-theorem store_ok {a : BitVec 64} {w : Width} {v : w.type} {f : MachineData → Effects} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.store a v f) := by
+-  refine ask_write _ _ _ _ _ fun V l r => ?_; split
+-  · exact k _ _ (store_near d _ V a _ _ (fun x hx => h x fun q => hx (l _ q)) (by cases w <;> exact r))
+-  · trivial
++  unfold MachineData.loadAvx; split; exacts [True.intro, loadBytes_ok h fun _ _ e => k _ _ e]
++theorem store_ok {a : BitVec 64} {w : Width} {v : w.type} {f : MachineData → Effects} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.store a v f) := storeBytes_ok (bytes_small _ _ (by cases w <;> decide)) h k
+ theorem storeAvx_ok {a : BitVec 64} {w : AvxWidth} {v : w.type} {f : MachineData → Effects} {b : Bool} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.storeAvx a v f b) := by
+-  unfold MachineData.storeAvx; split; exact True.intro
+-  refine ask_write _ _ _ _ _ fun V l r => ?_; split
+-  · exact k _ _ (store_near d _ V a _ _ (fun x hx => h x fun q => hx (l _ q)) (by cases w <;> exact r))
++  unfold MachineData.storeAvx; split; exacts [True.intro, storeBytes_ok (bytes_small _ _ (by cases w <;> decide)) h k]
++/-- an atomic exchange with memory -/
++theorem rmw_ok {a : BitVec 64} {w : Width} {o : w.type → Option w.type} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ V v t, Near d V t.dmem → Honest d V (f v t)) : Honest d W (s.rmw a w o f) := by
++  refine ask_read _ _ _ _ _ (ask_write _ _ _ _ _ fun V l r => ?_); split
++  · dsimp only; split
++    · exact k _ _ _ (store_near d _ V a _ _ (fun x hx => h x fun q => hx (l _ q)) (by cases w <;> exact r))
++    · exact k _ _ _ fun x hx => h x fun q => hx (l _ q)
+   · trivial
+ variable [Labels] [AddressSize] {p : Std.Rco Int64}
+ theorem rm_ok {w} {o : RegOrMem w} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (o.interp s p f) := by
+@@ -75,6 +37,20 @@ theorem setAvx_ok {w} {o : AvxDst w} {v : w.type} {f : MachineData → Effects}
+   cases o; exacts [k _ _ h, storeAvx_ok h k]
+ theorem setAvxLegacy_ok {w} {o : AvxDst w} {v : w.type} {f : MachineData → Effects} {b : Bool} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.setAvxLegacy o v p f b) := by
+   cases o; exacts [k _ _ h, storeAvx_ok h k]
++theorem count_ok {o : AvxShiftCount} {f : Nat → MachineData → Effects} {b : Bool} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (o.interp s p f b) := by
++  cases o with
++  | regOrMem r => exact avx_ok (o := r) h fun v t e => k (BitVec.toNat (v.take 64)) t e
++  | imm8 v => exact k _ _ h
++/-- a test of one bit, which may also write it; the bit may lie in a word next to the one that is named -/
++theorem bit_ok {w} {o : RegOrMem w} {i : Operand w} {u : Option (w.type → w.type → w.type)} {f : MachineData → Effects} (h : Near d W s.dmem) (k : ∀ V t, Near d V t.dmem → Honest d V (f t)) : Honest d W (s.bitTest o i p u f) := by
++  unfold MachineData.bitTest; refine operand_ok h fun b s h => ?_
++  cases o with
++  | reg r => dsimp only; split <;> exact fun _ => k _ _ h
++  | mem a =>
++    refine load_ok h fun v s h => ?_
++    cases u
++    · exact fun _ => k _ _ h
++    · exact store_ok h fun V t e _ => k V _ e
+ omit [Labels] [AddressSize] in
+ theorem reg_ok {w} {o : Reg w} {f : w.type → MachineData → Effects} (h : Near d W s.dmem) (k : ∀ v t, Near d W t.dmem → Honest d W (f v t)) : Honest d W (o.interp s p f) := k _ _ h
+ omit [Labels] [AddressSize] in
+@@ -93,10 +69,13 @@ theorem rep_ok {g : MachineData → (MachineData → Effects) → Effects} {l :
+ /-- follows a tree of effects from its root -/
+ syntax "follow " term ", " term : tactic
+ macro_rules | `(tactic| follow $n, $j) => `(tactic| repeat' first
+-  | assumption
++  | assumption | exact True.intro
+   | (with_reducible refine rep_ok ?_ $n fun _ _ _ _ q => ?_; all_goals follow q, q)
++  | with_reducible refine loadBytes_ok ?_ fun _ _ _ => ?_ | (with_reducible refine storeBytes_ok ?_ ?_ fun _ _ _ => ?_; (first | (rw [List.length_reverse]; exact bytes_small _ _ (by cases ‹Width› <;> decide)) | exact bytes_small _ _ (by first | decide | (cases ‹Width› <;> decide) | (cases ‹AvxWidth› <;> decide))))
+   | with_reducible refine load_ok ?_ fun _ _ _ => ?_ | with_reducible refine rm_ok ?_ fun _ _ _ => ?_ | with_reducible refine operand_ok ?_ fun _ _ _ => ?_ | with_reducible refine rel_ok ?_ fun _ _ _ => ?_ | with_reducible refine avx_ok ?_ fun _ _ _ => ?_
+   | with_reducible refine store_ok ?_ fun _ _ _ => ?_ | with_reducible refine set_ok ?_ fun _ _ _ => ?_ | with_reducible refine setAvx_ok ?_ fun _ _ _ => ?_ | with_reducible refine setAvxLegacy_ok ?_ fun _ _ _ => ?_
++  | with_reducible refine bit_ok ?_ fun _ _ _ => ?_ | with_reducible refine count_ok ?_ fun _ _ _ => ?_
++  | with_reducible refine rmw_ok ?_ fun _ _ _ _ => ?_
+   | with_reducible refine reg_ok ?_ fun _ _ _ => ?_ | with_reducible refine open_ok fun _ => ?_
+   | with_reducible refine $n _ _ ?_ | with_reducible refine $j _ _ _ ?_
+   | with_reducible refine fun (_ : _) => ?_ | split)
+diff --git a/Testing/programs/drivers/kraken/X64Runs.lean b/Testing/programs/drivers/kraken/X64Runs.lean
+index f2fd0d628..9edd6dde9 100644
+--- a/Testing/programs/drivers/kraken/X64Runs.lean
++++ b/Testing/programs/drivers/kraken/X64Runs.lean
+@@ -4,17 +4,12 @@ theorem poke (l : Labels) (c : Choice) (ok : Way → Nat → Prop) (s : MachineD
+     resolve ok c (@Instr.interp l (.regular .W64 .W8 (.mov (.mem { base := none, idx := none, disp := .int64 0x82000000 }) (.imm (.int64 7)))) s ⟨pc, pc + 8⟩ (fun t => .done ⟨t, pc + 8⟩) (fun a t => .done ⟨t, a⟩)) 0 =
+       some ⟨{ s with dmem := Mem.storeInt s.dmem 0x82000000 1 7 }, pc + 8⟩ := by
+   have ad : BitVec.zeroExtend 64 (BitVec.ofInt Width.W64.bits (0 + 0 + Int64.toInt 0x82000000)) = 0x82000000 := by decide
+-  have seven : (BitVec.truncate Width.W8.bits (Int64.toBitVec 7)).toInt = 7 := by decide
++  have seven : (BitVec.truncate Width.W8.bits (Int64.toBitVec 7)).toBytes Width.W8.bytes = [7] := by decide
+   have len : (pc + 8 - pc).toBitVec.toNat = 8 := by rw [hp]; decide
+   have pcn : pc.toBitVec.toNat = 0x80000000 := by rw [hp]; decide
+-  have q0 : ((0x82000000 : BitVec 64).toFin.castSucc : AddressBound).val = 0x82000000 := by decide
+-  have q1 : (UInt64.ofNat Width.W8.bytes).toNat = 1 := by decide
+   unfold Instr.interp; rw [resolve, if_pos (by intro j hj; rw [len] at hj; have := h1 j hj; rwa [pcn, Nat.mod_eq_of_lt (by omega)])]
+   dsimp only [Operation.interp, Operand.interp, MachineData.set, AddrExpr.interp, ConstExpr.interp!]
+-  rw [ad]; unfold MachineData.store require_access; dsimp only
+-  rw [dif_pos (by rw [q0, q1]; decide), resolve, if_pos (by intro a h3 h4; dsimp only at h3 h4; rw [q0] at h3 h4; rw [q1] at h4; have e : a = 0x82000000 := by omega
+-                                                            rwa [e])]
+-  rw [show Width.W8.bytes = 1 from rfl, h]; dsimp only [resolve]; rw [seven]
++  rw [ad]; unfold MachineData.store; rw [seven, store_one _ _ _ _ _ _ i h2 h, resolve, store_seven]
+ /-- the model is not empty: `mov byte ptr [0x82000000], 7` at the beginning of the code is carried out, and the byte is at the beginning of the output area in real memory -/
+ theorem box_runs (c : Choice) (s : Sys) (hl : Loaded p s.real) (hc : s.pc = 0x80000000) :
+     ∃ t, step p.tables (fun _ _ => some (⟨fun _ => none⟩, .regular .W64 .W8 (.mov (.mem { base := none, idx := none, disp := .int64 0x82000000 }) (.imm (.int64 7))), 8)) c s = some t ∧ t.real p.output = 7 := by
+@@ -25,7 +20,7 @@ theorem box_runs (c : Choice) (s : Sys) (hl : Loaded p s.real) (hc : s.pc = 0x80
+   have load : Mem.loadInt (view s.real p.tables) (0x82000000 : BitVec 64) 1 = some (Int.ofBytes [s.real p.output]) := by
+     unfold Mem.loadInt Mem.loadBytes; simp only [show List.range 1 = [0] from rfl, List.map_cons, List.map_nil, Std.ExtHashMap.get?_eq_getElem?, BitVec.ofNat_eq_ofNat, BitVec.add_zero, sees]; rfl
+   refine ⟨_, by unfold step; dsimp only; rw [poke _ c _ { s.cpu with dmem := view s.real p.tables } _ s.pc hc ex ⟨_, at0, rfl, rfl⟩ load, Option.map_some], ?_⟩
+-  refine back_keeps hp g hl _ 0x82000000 (by decide) ⟨p.output, true, true, false⟩ at0 (by simp only) 7 ?_
++  dsimp only; refine back_keeps hp g hl _ 0x82000000 (by decide) ⟨p.output, true, true, false⟩ at0 (by simp only) 7 ?_
+   unfold Mem.storeInt Mem.storeBytes; rw [Std.ExtHashMap.union_eq, Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by decide)]
+   rw [show (Int.toBytes 1 7)[(BitVec.ofNat 64 0x82000000 - 0x82000000).toNat]? = some 7 by decide, Option.some_or]
+ end
+diff --git a/Testing/programs/drivers/prove_kraken.sh b/Testing/programs/drivers/prove_kraken.sh
+index de4d127bd..f2d519588 100755
+--- a/Testing/programs/drivers/prove_kraken.sh
++++ b/Testing/programs/drivers/prove_kraken.sh
+@@ -2,11 +2,11 @@
+ # prove_kraken.sh [KRAKEN]: checks kraken/: the box around Kraken's x86-64 and AArch64 semantics, in Lean, half a minute. KRAKEN: a clone of AeneasVerif/kraken at the pinned commit, as in Testing/x86/README.md; default deps/kraken next to this repository. Nothing in it is changed; lake builds it in place.
+ set -euo pipefail
+ H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd); K=$(cd "${1:-$R/../deps/kraken}" && pwd); W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; export ELAN_TOOLCHAIN=$(cat "$R/lean-toolchain")
+-[ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ]; [ -z "$(git -C "$K" status --porcelain -uno)" ]
++[ "$(git -C "$K" rev-parse HEAD)" = 0ed346cb96b11324208bfecc55392edd8e5a25c7 ]; [ -z "$(git -C "$K" status --porcelain -uno)" ]
+ (cd "$K" && lake build Kraken.X64.Semantics Kraken.AArch64.Semantics) > "$W/kraken.log" 2>&1 & 
+ cd "$W"; { echo "namespace Box"; cat "$R/Nano/Main/Prelude.lean" "$H/nano/boxtables.lean" "$H/../cli/proofs/Common.lean" "$H"/proofs/lib/{Num,Place,Blocks,Words}.lean "$H/proofs/boxtables.lean"; echo "end Box"; } > Tables.lean
+ lean -DmaxRecDepth=100000 -Dlinter.all=false -o Tables.olean Tables.lean; wait $! || { tail -20 kraken.log; exit 1; }
+-one() { a=$1; shift; { printf 'import Kraken.%s.Semantics\nimport Tables\nnamespace Box.%s\n' "$1" "$a"; shift; cat "$@"; echo "end Box.$a"; cat "$@" | sed -n "s/^theorem \([A-Za-z0-9_]*\).*/#print axioms Box.$a.\1/p"; } > "$a.lean"
++one() { a=$1; shift; { printf 'import Kraken.%s.Semantics\nimport Tables\nnamespace Box.%s\nopen Kraken hiding MachineState Effects\nopen Kraken.%s\n' "$1" "$a" "$1"; shift; cat "$@"; echo "end Box.$a"; cat "$@" | sed -n "s/^theorem \([A-Za-z0-9_]*\).*/#print axioms Box.$a.\1/p"; } > "$a.lean"
+   LEAN_PATH=$W:$K/.lake/build/lib/lean lean -M 6000 -DmaxRecDepth=100000 -Dlinter.all=false "$a.lean" > "$a.out" 2>&1 || { grep -A25 error "$a.out" | head -60; echo "FAIL $a"; return 1; }
+   n=$(grep -c '^#print axioms' "$a.lean"); [ "$(grep -cE "^'.*' (depends on axioms|does not depend)" "$a.out")" = "$n" ] || { echo "FAIL $a: a theorem without its axioms"; return 1; }
+   tr '\n' ' ' < "$a.out" | grep -o 'depends on axioms: \[[^]]*' | sed 's/.*\[//' | tr -d ' ' | tr , '\n' | sort -u | { grep -vxE 'propext|Classical.choice|Quot.sound' || true; } | { ! grep .; } || { echo "FAIL $a: axioms"; return 1; }
 diff --git a/Testing/trialexport/join/x86/lakefile.toml b/Testing/trialexport/join/x86/lakefile.toml
 index 7fc7488f5..f096ce268 100644
 --- a/Testing/trialexport/join/x86/lakefile.toml
@@ -2685,6 +3481,116 @@ index 4671142c3..31809209c 100644
  
  /-- M1's source language: one program, the identity on bytes -/
  structure CopyP where
+diff --git a/Testing/x86/X86K/StartX86.lean b/Testing/x86/X86K/StartX86.lean
+new file mode 100644
+index 000000000..b8c186b6c
+--- /dev/null
++++ b/Testing/x86/X86K/StartX86.lean
+@@ -0,0 +1,104 @@
++/- Kraken-bound: `StartCorrect` and `LoaderMaps` can be met together on `x86K` (Nano/Main/StartExists.lean).  That the machine is strict:
++KLoad.lean. -/
++import Nano.Main.StartExists
++import Spec.Loader
++import Spec.X86.Kraken
++set_option autoImplicit false
++namespace Proven.Top.Start
++open Proven.Top.Alloc
++open Kraken.X64 hiding MachineState
++
++/-- write `bs` at `a, a+1, ...` -/
++def loadX : DataMem → Nat → List UInt8 → DataMem
++  | m, _, [] => m
++  | m, a, b :: bs => loadX (m.insert (BitVec.ofNat 64 a) b) (a + 1) bs
++
++theorem loadX_get : ∀ (bs : List UInt8) (m : DataMem) (a : Nat) (k : BitVec 64), a + bs.length ≤ 2 ^ 64 →
++    (loadX m a bs)[k]? = if a ≤ k.toNat ∧ k.toNat < a + bs.length then bs[k.toNat - a]? else m[k]? := by
++  intro bs
++  induction bs with
++  | nil => intro m a k _; simp [loadX]; omega
++  | cons b bs ih =>
++    intro m a k hl
++    rw [List.length_cons] at hl
++    rw [loadX, ih _ _ _ (by omega), Std.ExtHashMap.getElem?_insert]
++    have e : (BitVec.ofNat 64 a == k) = decide (a = k.toNat) := by
++      rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
++    rw [e]
++    by_cases h1 : a + 1 ≤ k.toNat ∧ k.toNat < a + 1 + bs.length
++    · rw [ite_eq_left h1, ite_eq_left (by simp; omega)]
++      obtain ⟨j, hj⟩ : ∃ j, k.toNat = a + 1 + j := ⟨k.toNat - (a + 1), by omega⟩
++      simp [hj, show a + 1 + j - a = j + 1 by omega]
++    · rw [ite_eq_right h1]
++      by_cases h2 : a = k.toNat
++      · simp [← h2]
++      · rw [ite_eq_right (by simpa using h2), ite_eq_right (by simp; omega)]
++
++/-- code in the code map, the rest in Kraken's data memory -/
++def xState (code input : List UInt8) (out work : Nat) : X86KState :=
++  let c := call 0x80000000 code input out work
++  { core := ⟨{ regs := { r15 := c.returnAddress, rdi := c.inputAddress, rsi := input.length.toUInt64,
++                         rdx := c.workAddress, rsp := (c.workAddress + work.toUInt64),
++                         r8 := c.outputAddress, r9 := out.toUInt64 },
++               dmem := loadX ∅ (0x80000000 + code.length) ((image code input out work).drop code.length) }, Int64.ofBitVec 0x80000000#64⟩,
++    code := fun a => if 0x80000000 ≤ a.toNat then code[a.toNat - 0x80000000]? else none, oracle := fun _ => 0, tick := 0 }
++
++theorem x_dmem (code input : List UInt8) (out work : Nat) (h : endAt code input out work ≤ 2 ^ 32)
++    (hc : code.length ≤ endAt code input out work) (k : BitVec 64) :
++    (xState code input out work).core.data.dmem[k]? =
++      if 0x80000000 + code.length ≤ k.toNat then (image code input out work)[k.toNat - 0x80000000]? else none := by
++  have hl := image_length code input out work
++  show (loadX ∅ (0x80000000 + code.length) ((image code input out work).drop code.length))[k]? = _
++  rw [loadX_get _ _ _ _ (by rw [List.length_drop]; omega), List.length_drop]
++  by_cases h1 : 0x80000000 + code.length ≤ k.toNat
++  · rw [ite_eq_left h1]; split
++    · rw [List.getElem?_drop, show code.length + (k.toNat - (0x80000000 + code.length)) = k.toNat - 0x80000000 by omega]
++    · rw [List.getElem?_eq_none (by omega)]; simp
++  · rw [ite_eq_right h1, ite_eq_right (by omega)]; simp
++
++theorem x_shows (code input : List UInt8) (out work : Nat) (h : endAt code input out work ≤ 2 ^ 32)
++    (hc : code.length ≤ endAt code input out work) : Shows x86K (xState code input out work) 0x80000000 code input out work := by
++  refine ⟨trivial, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
++  case refine_1 =>
++    intro a
++    show (match (xState code input out work).code a with
++      | some b => some b | none => (xState code input out work).core.data.dmem[a.toBitVec]?) = _
++    rw [x_dmem _ _ _ _ h hc, UInt64.toNat_toBitVec]
++    show (match (if 0x80000000 ≤ a.toNat then code[a.toNat - 0x80000000]? else none) with | some b => some b | none => _) = _
++    by_cases h1 : 0x80000000 ≤ a.toNat
++    · rw [ite_eq_left h1, ite_eq_left h1]
++      by_cases h2 : a.toNat - 0x80000000 < code.length
++      · rw [List.getElem?_eq_getElem h2, image, List.append_assoc, List.getElem?_append_left h2, List.getElem?_eq_getElem h2]
++      · rw [List.getElem?_eq_none (by omega)]; exact ite_eq_left (by omega)
++    · rw [ite_eq_right h1, ite_eq_right h1]; exact ite_eq_right (by omega)
++  all_goals rfl
++
++/-- **x86-64: for every code, every input of at most 2^20 bytes and every size of the blocks that fits into 1 GiB there is a start**, with
++the code executable and the blocks readable and writable -/
++theorem start_exists_x86 (code input : List UInt8) (out work : Nat) (hi : input.length ≤ 2 ^ 20)
++    (h : code.length + input.length + out + work + 16 ≤ 2 ^ 30) :
++    ∃ (s : x86K.State) (c : Call), StartCorrect x86K s c code input ∧ LoaderMaps X86Executable X86Writable s c code ∧
++      c.outputLength = out ∧ c.workLength = work := by
++  have hw : workAt code input out ≤ code.length + input.length + out + 7 := by unfold workAt; omega
++  have hw' : code.length + input.length + out ≤ workAt code input out := by unfold workAt; omega
++  have hn : endAt code input out work ≤ workAt code input out + work + 3 := by unfold endAt; omega
++  have hn' : workAt code input out + work ≤ endAt code input out work := by unfold endAt; omega
++  have hl := image_length code input out work
++  have small : ∀ n, n < 2 ^ 64 → (UInt64.ofNat n).toNat = n := fun n q => by simpa using q
++  refine ⟨_, _, startCorrect (x_shows code input out work (by omega) (by omega)) hi (by decide) (by decide)
++    (by show _ ≤ 0xC0000000; omega) (by decide), ⟨?_, ?_⟩, rfl, rfl⟩
++  · intro a h1 h2
++    replace h1 : 0x80000000 ≤ a := h1
++    replace h2 : a < 0x80000000 + code.length := h2
++    show (if 0x80000000 ≤ (UInt64.ofNat a).toNat then code[(UInt64.ofNat a).toNat - 0x80000000]? else none).isSome
++    rw [small _ (by omega), ite_eq_left h1, List.getElem?_eq_getElem (by omega)]; rfl
++  · intro a hh
++    have hh : 0x80000000 + code.length ≤ a ∧ a < 0x80000000 + endAt code input out work := by
++      simp only [call] at hh; rw [small _ (by omega), small _ (by omega), small _ (by omega)] at hh; omega
++    constructor
++    · rw [x_dmem _ _ _ _ (by omega) (by omega), show (BitVec.ofNat 64 a).toNat = a by simp; omega, ite_eq_left hh.1,
++        List.getElem?_eq_getElem (by omega)]; rfl
++    · show (if 0x80000000 ≤ (UInt64.ofNat a).toNat then code[(UInt64.ofNat a).toNat - 0x80000000]? else none) = none
++      rw [small _ (by omega), ite_eq_left (by omega)]; exact List.getElem?_eq_none (by omega)
++
++end Proven.Top.Start
 diff --git a/Testing/x86/X86K/Step.lean b/Testing/x86/X86K/Step.lean
 index b3de43385..c9384ad75 100644
 --- a/Testing/x86/X86K/Step.lean

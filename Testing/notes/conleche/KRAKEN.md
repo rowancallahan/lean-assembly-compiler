@@ -33,8 +33,8 @@ Before: `120924f904a2c541a446c2cd898a24b44c0181a7` (2026-12-04). The old commit 
 * All 32 x86-64 modules and the x86-64 main theorem in its new wording (not approved yet): no error, only the three usual axioms.
 * Our decoder against `objdump`: 5,600 instructions and 2,520 damaged ones, no difference. The proved copy program runs natively on 6 inputs.
 * Errors planted in our machine: `sub` read as `add`, and `shr` as `shl`: the proofs fail. **A load or store outside the data memory that passes instead of stopping: no old proof failed**, because the proofs follow only runs that go well. The machine was right, but nothing checked it. Now `load_outside` and `store_outside` do; both planted errors fail there.
+* **The box for foreign code** (`Testing/programs/drivers/prove_kraken.sh`, x86-64 and ARM), which speaks of EVERY instruction of Kraken: proved on the new version, main statements unchanged. **No new instruction leaves the box**, not even the bit tests that reach a word next to the named one, or the atomic exchange. With the write request taken out of the exchange in a copy of Kraken, the proof fails.
 
 ## Open
 * The whole x86-64 step of the gate (the compiler compiling itself natively, the replay by `leanchecker`): after the merge with `UInt8`. The modules were checked one by one, not with `lake build` in `Main/`.
-* `Testing/programs/drivers/prove_kraken.sh` (the box for foreign code, x86-64 and ARM) names the old commit and stops on the new one. It speaks of EVERY instruction of Kraken, so the new ones need proofs too.
 * **Not verified by us:** that Kraken's rules are those of real processors. We read what changed in the files that we use, not the whole of Kraken.
