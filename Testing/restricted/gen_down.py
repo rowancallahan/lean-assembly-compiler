@@ -297,5 +297,70 @@ out.append(('theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : 
     '    (apart : B + 4 * boxCode.length ≤ 4 * (lo >>> 2).toNat ∨ 4 * (hi >>> 2).toNat ≤ B) :\n'
     '    ∃ s\', Steps 10 s s\' ∧ Rep s\' %s := by\n') % (extra, B.rec(33)) + body)
 
+
+# 33..38: the other switches. The gate is open from here on.
+OPEN = '(B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)'
+B = Block(33)
+B.step('run_senvcfg', '0#5 r0.x0 rfl', {'senvcfg': 'sv'}, binder='sv, qs')
+B.step('run_reg', '.satp (0#64)\n      { A1.next with satp := 0#64 } rfl (by decide) (fun u h => A.pc_body (h.w_satp _))\n      (fun u h => by\n        have q := exec_csrw_satp h.mach 0#5 (by rfl) ⟨_, h.satp⟩\n        exact q)', {'satp': '0#64'})
+B.step('run_mstatus', '0#5 r2.x0 rfl', {'m': 'ms'}, binder='ms, qm')
+B.step('run_mcounteren', '0#5 r3.x0 rfl', {})
+B.step('run_gpr', '5#5 (128#64) (fun u h _ => by\n      have q := exec_addi h.mach 128#12 0#5 5#5\n      have z : xval u.regs (0#5).toFin + sign_extend (m := 64) (128#12) = 128#64 := by rfl\n      rw [z] at q; exact q)', {'x': U('a.x', 5, '128#64')})
+B.step('run_mie', '5#5 (by rw [n5]; simp [upd]) rfl', {})
+body = B.done().replace("exact ⟨s6, ", "rw [n2] at qm\n  exact ⟨s6, sv, ms, qs, qm, ").replace('n2]; simp only', 'n2]; simp only')
+body = body.replace('run_mstatus r2', 'run_mstatus r2')
+out.append(head('down_switch', 33, '',
+    "∃ s' sv ms, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧ Steps 6 s s' ∧ Rep s' " + B.rec(39)) + body)
+
+# 39..43: the timer
+away = ('\n    (away : (4 * e.toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * b.toNat))')
+B = Block(39)
+B.step('run_gpr', '5#5 (0x200C000#64) (fun u h _ => exec_lui h.mach 0x200c#20 5#5)', {'x': U('a.x', 5, '0x200C000#64')})
+B.step('run_ld_mtime', '4088#12 5#5 6#5 (by rw [n1]; simp [upd, sign_extend, Sail.BitVec.signExtend]) (by omega) rfl',
+       {'x': U(B.cur('x'), 6, 'a.mtime')}, gated=True)
+n = B.n
+B.step('run_gpr', '6#5 (a.mtime + a.x 13) (fun u h _ => by\n      have q := exec_add h.mach 13#5 6#5 6#5\n      have z : A%d.x (6#5).toFin + A%d.x (13#5).toFin = a.mtime + a.x 13 := by rw [n%d]; rfl\n      rw [h.x, h.x, z] at q; exact q)' % (n, n, n), {'x': U(B.cur('x'), 6, 'a.mtime + a.x 13')})
+B.step('run_gpr', '5#5 (0x2004000#64) (fun u h _ => exec_lui h.mach 0x2004#20 5#5)', {'x': U(B.cur('x'), 5, '0x2004000#64')})
+B.step('run_sd_mtimecmp', '0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl', {'mtimecmp': 'a.mtime + a.x 13'}, gated=True)
+out.append(head('down_timer', 39, away,
+    "∃ s', Steps 5 s s' ∧ Rep s' " + B.rec(44)) + B.done())
+
+# 44..45: where the program goes on
+B = Block(44)
+B.step('run_ld', '0#12 10#5 5#5 P pc0 (by rw [n0]; show a.x 10 + _ = _; rw [hP]; simp) (area.spot 0 (by decide) |> spot0) (by rw [n0]; exact word) rfl',
+       {'x': U('a.x', 5, 'pc0')}, gated=True)
+n = B.n
+B.step('run_reg', '.mepc (pc0)\n      { A1.next with mepc := pc0 } rfl (by decide) (fun u h => A.pc_body (h.w_mepc _))\n      (fun u h => by\n        have z : xval u.regs (5#5).toFin = pc0 := by rw [h.x, n1]; rfl\n        have q := exec_csrw_mepc h.mach 5#5 (by rw [z]; exact al) ⟨_, h.mepc⟩\n        rw [z] at q; exact q)', {'mepc': 'pc0'})
+out.append("""
+theorem spot0 {b e P : BitVec 64} (h : Spot b e (P + BitVec.ofNat 64 (8 * 0))) : Spot b e P := by
+  have z : P + BitVec.ofNat 64 (8 * 0) = P := BitVec.add_zero P
+  rwa [z] at h
+""")
+out.append(head('down_pc', 44, ' (P pc0 : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)\n    (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 4 = 0)',
+    "∃ s', Steps 2 s s' ∧ Rep s' " + B.rec(46)) + B.done())
+
+# 46..76: the program's registers
+order = list(range(1, 10)) + list(range(11, 32)) + [10]
+B = Block(46)
+for i, reg in enumerate(order):
+    B.step('run_ld', '%d#12 10#5 %d#5 (P + BitVec.ofNat 64 %d) (v %d)\n      (by rw [n%d]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot %d (by decide))\n      (by rw [n%d]; exact words %d (by decide) (by decide)) rfl'
+           % (8*reg, reg, 8*reg, reg, i, reg, i, reg), {'x': U(B.cur('x'), reg, 'v %d' % reg)}, gated=True)
+chain_x = B.cur('x')
+out.append("""
+/-- The registers after the program's are loaded. -/
+def loadAll (x v : Fin 32 → BitVec 64) : Fin 32 → BitVec 64 :=
+  %s
+
+theorem loadAll_eq (x v : Fin 32 → BitVec 64) (x0 : x 0 = 0#64) (v0 : v 0 = 0#64) :
+    loadAll x v = v := by
+  funext j
+  unfold loadAll
+  enum_cases j <;> simp [upd, x0, v0]
+""" % chain_x.replace('a.x', 'x'))
+load = head('down_load', 46, ' (P : BitVec 64) (v : Fin 32 → BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)\n    (words : ∀ i : Fin 32, 1 ≤ i.val → i.val < 32 → Word a.mem (P + BitVec.ofNat 64 (8 * i.val)).toNat (v i))\n    (v0 : v 0 = 0#64)',
+    "∃ s', Steps 31 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 77), x := v }")
+body = B.done().replace('exact ⟨s31, ', 'have x0 : a.x 0 = 0#64 := by have q := r0.x0; rwa [n0] at q\n  have z := loadAll_eq a.x v x0 v0\n  unfold loadAll at z\n  rw [z] at n31\n  exact ⟨s31, ')
+body = body.replace('words %d (by decide) (by decide)' , 'words %d (by decide) (by decide)')
+out.append(load + body)
 out.append('end Restricted\n')
 open('Restricted/WayDown.lean', 'w').write('\n'.join(out))

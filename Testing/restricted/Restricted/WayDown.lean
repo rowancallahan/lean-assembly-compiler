@@ -561,4 +561,542 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
     try rfl
   exact ⟨s10, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.cons t7 (.cons t8 (.cons t9 (.cons t10 (.nil _))))))))))), rep_congr r10 n10⟩
 
+theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 33))
+    (g : Gate b e a.cfg a.pa)
+    (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) :
+    ∃ s' sv ms, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧ Steps 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
+  obtain ⟨A0, e0, r0⟩ := name r0
+  have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 33) } := by
+    rw [e0, ← hp0]
+  obtain ⟨s1, sv, qs, t1, r1⟩ := run_senvcfg r0
+    (fetch_at (a := A0) (k := 33) base (by rw [n0]; exact code) (by decide)
+      (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
+    (fun u h => dec_10a01073 u _ h) rfl 0#5 r0.x0 rfl
+  obtain ⟨A1, e1, r1⟩ := name r1
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 34), senvcfg := sv } := by
+    rw [e1, n0]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 33)) rfl]
+    try rfl
+  obtain ⟨s2, t2, r2⟩ := run_reg r1
+    (fetch_at (a := A1) (k := 34) base (by rw [n1]; exact code) (by decide)
+      (by rw [n1]) (by rw [n1]; exact g) apart (by rfl))
+    (fun u h => dec_18001073 u _ h) rfl .satp (0#64)
+      { A1.next with satp := 0#64 } rfl (by decide) (fun u h => A.pc_body (h.w_satp _))
+      (fun u h => by
+        have q := exec_csrw_satp h.mach 0#5 (by rfl) ⟨_, h.satp⟩
+        exact q)
+  obtain ⟨A2, e2, r2⟩ := name r2
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 35), satp := 0#64, senvcfg := sv } := by
+    rw [e2, n1]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 34)) rfl]
+    try rfl
+  obtain ⟨s3, ms, qm, t3, r3⟩ := run_mstatus r2
+    (fetch_at (a := A2) (k := 35) base (by rw [n2]; exact code) (by decide)
+      (by rw [n2]) (by rw [n2]; exact g) apart (by rfl))
+    (fun u h => dec_30001073 u _ h) rfl 0#5 r2.x0 rfl
+  obtain ⟨A3, e3, r3⟩ := name r3
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 36), satp := 0#64, senvcfg := sv, m := ms } := by
+    rw [e3, n2]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 35)) rfl]
+    try rfl
+  obtain ⟨s4, t4, r4⟩ := run_mcounteren r3
+    (fetch_at (a := A3) (k := 36) base (by rw [n3]; exact code) (by decide)
+      (by rw [n3]) (by rw [n3]; exact g) apart (by rfl))
+    (fun u h => dec_30601073 u _ h) rfl 0#5 r3.x0 rfl
+  obtain ⟨A4, e4, r4⟩ := name r4
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 37), satp := 0#64, senvcfg := sv, m := ms } := by
+    rw [e4, n3]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 36)) rfl]
+    try rfl
+  obtain ⟨s5, t5, r5⟩ := run_gpr r4
+    (fetch_at (a := A4) (k := 37) base (by rw [n4]; exact code) (by decide)
+      (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
+    (fun u h => dec_08000293 u _ h) rfl 5#5 (128#64) (fun u h _ => by
+      have q := exec_addi h.mach 128#12 0#5 5#5
+      have z : xval u.regs (0#5).toFin + sign_extend (m := 64) (128#12) = 128#64 := by rfl
+      rw [z] at q; exact q)
+  obtain ⟨A5, e5, r5⟩ := name r5
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 38), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
+    rw [e5, n4]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 37)) rfl]
+    try rfl
+  obtain ⟨s6, t6, r6⟩ := run_mie r5
+    (fetch_at (a := A5) (k := 38) base (by rw [n5]; exact code) (by decide)
+      (by rw [n5]) (by rw [n5]; exact g) apart (by rfl))
+    (fun u h => dec_30429073 u _ h) rfl 5#5 (by rw [n5]; simp [upd]) rfl
+  obtain ⟨A6, e6, r6⟩ := name r6
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
+    rw [e6, n5]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 38)) rfl]
+    try rfl
+  rw [n2] at qm
+  exact ⟨s6, sv, ms, qs, qm, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.nil _))))))), rep_congr r6 n6⟩
+
+theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 39))
+    (g : Gate b e a.cfg a.pa)
+    (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
+    (away : (4 * e.toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * b.toNat)) :
+    ∃ s', Steps 5 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13 } := by
+  obtain ⟨A0, e0, r0⟩ := name r0
+  have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 39) } := by
+    rw [e0, ← hp0]
+  obtain ⟨s1, t1, r1⟩ := run_gpr r0
+    (fetch_at (a := A0) (k := 39) base (by rw [n0]; exact code) (by decide)
+      (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
+    (fun u h => dec_0200c2b7 u _ h) rfl 5#5 (0x200C000#64) (fun u h _ => exec_lui h.mach 0x200c#20 5#5)
+  obtain ⟨A1, e1, r1⟩ := name r1
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 40), x := upd (a.x) (5#5).toFin (0x200C000#64) } := by
+    rw [e1, n0]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 39)) rfl]
+    try rfl
+  obtain ⟨s2, t2, r2⟩ := run_ld_mtime r1
+    (fetch_at (a := A1) (k := 40) base (by rw [n1]; exact code) (by decide)
+      (by rw [n1]) (by rw [n1]; exact g) apart (by rfl))
+    (fun u h => dec_ff82b303 u _ h) rfl (by rw [n1]; exact g) 4088#12 5#5 6#5 (by rw [n1]; simp [upd, sign_extend, Sail.BitVec.signExtend]) (by omega) rfl
+  obtain ⟨A2, e2, r2⟩ := name r2
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 41), x := upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime) } := by
+    rw [e2, n1]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 40)) rfl]
+    try rfl
+  obtain ⟨s3, t3, r3⟩ := run_gpr r2
+    (fetch_at (a := A2) (k := 41) base (by rw [n2]; exact code) (by decide)
+      (by rw [n2]) (by rw [n2]; exact g) apart (by rfl))
+    (fun u h => dec_00d30333 u _ h) rfl 6#5 (a.mtime + a.x 13) (fun u h _ => by
+      have q := exec_add h.mach 13#5 6#5 6#5
+      have z : A2.x (6#5).toFin + A2.x (13#5).toFin = a.mtime + a.x 13 := by rw [n2]; rfl
+      rw [h.x, h.x, z] at q; exact q)
+  obtain ⟨A3, e3, r3⟩ := name r3
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 42), x := upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13) } := by
+    rw [e3, n2]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 41)) rfl]
+    try rfl
+  obtain ⟨s4, t4, r4⟩ := run_gpr r3
+    (fetch_at (a := A3) (k := 42) base (by rw [n3]; exact code) (by decide)
+      (by rw [n3]) (by rw [n3]; exact g) apart (by rfl))
+    (fun u h => dec_020042b7 u _ h) rfl 5#5 (0x2004000#64) (fun u h _ => exec_lui h.mach 0x2004#20 5#5)
+  obtain ⟨A4, e4, r4⟩ := name r4
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 43), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64) } := by
+    rw [e4, n3]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 42)) rfl]
+    try rfl
+  obtain ⟨s5, t5, r5⟩ := run_sd_mtimecmp r4
+    (fetch_at (a := A4) (k := 43) base (by rw [n4]; exact code) (by decide)
+      (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
+    (fun u h => dec_0062b023 u _ h) rfl (by rw [n4]; exact g) 0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl
+  obtain ⟨A5, e5, r5⟩ := name r5
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13 } := by
+    rw [e5, n4]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 43)) rfl]
+    try rfl
+  exact ⟨s5, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.nil _)))))), rep_congr r5 n5⟩
+
+
+theorem spot0 {b e P : BitVec 64} (h : Spot b e (P + BitVec.ofNat 64 (8 * 0))) : Spot b e P := by
+  have z : P + BitVec.ofNat 64 (8 * 0) = P := BitVec.add_zero P
+  rwa [z] at h
+
+theorem down_pc {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 44))
+    (g : Gate b e a.cfg a.pa)
+    (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) (P pc0 : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)
+    (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 4 = 0) :
+    ∃ s', Steps 2 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 46), x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
+  obtain ⟨A0, e0, r0⟩ := name r0
+  have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 44) } := by
+    rw [e0, ← hp0]
+  obtain ⟨s1, t1, r1⟩ := run_ld r0
+    (fetch_at (a := A0) (k := 44) base (by rw [n0]; exact code) (by decide)
+      (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
+    (fun u h => dec_00053283 u _ h) rfl (by rw [n0]; exact g) 0#12 10#5 5#5 P pc0 (by rw [n0]; show a.x 10 + _ = _; rw [hP]; simp) (area.spot 0 (by decide) |> spot0) (by rw [n0]; exact word) rfl
+  obtain ⟨A1, e1, r1⟩ := name r1
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 45), x := upd (a.x) (5#5).toFin (pc0) } := by
+    rw [e1, n0]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 44)) rfl]
+    try rfl
+  obtain ⟨s2, t2, r2⟩ := run_reg r1
+    (fetch_at (a := A1) (k := 45) base (by rw [n1]; exact code) (by decide)
+      (by rw [n1]) (by rw [n1]; exact g) apart (by rfl))
+    (fun u h => dec_34129073 u _ h) rfl .mepc (pc0)
+      { A1.next with mepc := pc0 } rfl (by decide) (fun u h => A.pc_body (h.w_mepc _))
+      (fun u h => by
+        have z : xval u.regs (5#5).toFin = pc0 := by rw [h.x, n1]; rfl
+        have q := exec_csrw_mepc h.mach 5#5 (by rw [z]; exact al) ⟨_, h.mepc⟩
+        rw [z] at q; exact q)
+  obtain ⟨A2, e2, r2⟩ := name r2
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
+    rw [e2, n1]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 45)) rfl]
+    try rfl
+  exact ⟨s2, (.cons t1 (.cons t2 (.nil _))), rep_congr r2 n2⟩
+
+
+/-- The registers after the program's are loaded. -/
+def loadAll (x v : Fin 32 → BitVec 64) : Fin 32 → BitVec 64 :=
+  upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31)) (10#5).toFin (v 10)
+
+theorem loadAll_eq (x v : Fin 32 → BitVec 64) (x0 : x 0 = 0#64) (v0 : v 0 = 0#64) :
+    loadAll x v = v := by
+  funext j
+  unfold loadAll
+  enum_cases j <;> simp [upd, x0, v0]
+
+theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 46))
+    (g : Gate b e a.cfg a.pa)
+    (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) (P : BitVec 64) (v : Fin 32 → BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)
+    (words : ∀ i : Fin 32, 1 ≤ i.val → i.val < 32 → Word a.mem (P + BitVec.ofNat 64 (8 * i.val)).toNat (v i))
+    (v0 : v 0 = 0#64) :
+    ∃ s', Steps 31 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 77), x := v } := by
+  obtain ⟨A0, e0, r0⟩ := name r0
+  have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 46) } := by
+    rw [e0, ← hp0]
+  obtain ⟨s1, t1, r1⟩ := run_ld r0
+    (fetch_at (a := A0) (k := 46) base (by rw [n0]; exact code) (by decide)
+      (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
+    (fun u h => dec_00853083 u _ h) rfl (by rw [n0]; exact g) 8#12 10#5 1#5 (P + BitVec.ofNat 64 8) (v 1)
+      (by rw [n0]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 1 (by decide))
+      (by rw [n0]; exact words 1 (by decide) (by decide)) rfl
+  obtain ⟨A1, e1, r1⟩ := name r1
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 47), x := upd (a.x) (1#5).toFin (v 1) } := by
+    rw [e1, n0]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 46)) rfl]
+    try rfl
+  obtain ⟨s2, t2, r2⟩ := run_ld r1
+    (fetch_at (a := A1) (k := 47) base (by rw [n1]; exact code) (by decide)
+      (by rw [n1]) (by rw [n1]; exact g) apart (by rfl))
+    (fun u h => dec_01053103 u _ h) rfl (by rw [n1]; exact g) 16#12 10#5 2#5 (P + BitVec.ofNat 64 16) (v 2)
+      (by rw [n1]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 2 (by decide))
+      (by rw [n1]; exact words 2 (by decide) (by decide)) rfl
+  obtain ⟨A2, e2, r2⟩ := name r2
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 48), x := upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2) } := by
+    rw [e2, n1]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 47)) rfl]
+    try rfl
+  obtain ⟨s3, t3, r3⟩ := run_ld r2
+    (fetch_at (a := A2) (k := 48) base (by rw [n2]; exact code) (by decide)
+      (by rw [n2]) (by rw [n2]; exact g) apart (by rfl))
+    (fun u h => dec_01853183 u _ h) rfl (by rw [n2]; exact g) 24#12 10#5 3#5 (P + BitVec.ofNat 64 24) (v 3)
+      (by rw [n2]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 3 (by decide))
+      (by rw [n2]; exact words 3 (by decide) (by decide)) rfl
+  obtain ⟨A3, e3, r3⟩ := name r3
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 49), x := upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3) } := by
+    rw [e3, n2]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 48)) rfl]
+    try rfl
+  obtain ⟨s4, t4, r4⟩ := run_ld r3
+    (fetch_at (a := A3) (k := 49) base (by rw [n3]; exact code) (by decide)
+      (by rw [n3]) (by rw [n3]; exact g) apart (by rfl))
+    (fun u h => dec_02053203 u _ h) rfl (by rw [n3]; exact g) 32#12 10#5 4#5 (P + BitVec.ofNat 64 32) (v 4)
+      (by rw [n3]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 4 (by decide))
+      (by rw [n3]; exact words 4 (by decide) (by decide)) rfl
+  obtain ⟨A4, e4, r4⟩ := name r4
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 50), x := upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4) } := by
+    rw [e4, n3]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 49)) rfl]
+    try rfl
+  obtain ⟨s5, t5, r5⟩ := run_ld r4
+    (fetch_at (a := A4) (k := 50) base (by rw [n4]; exact code) (by decide)
+      (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
+    (fun u h => dec_02853283 u _ h) rfl (by rw [n4]; exact g) 40#12 10#5 5#5 (P + BitVec.ofNat 64 40) (v 5)
+      (by rw [n4]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 5 (by decide))
+      (by rw [n4]; exact words 5 (by decide) (by decide)) rfl
+  obtain ⟨A5, e5, r5⟩ := name r5
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 51), x := upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5) } := by
+    rw [e5, n4]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 50)) rfl]
+    try rfl
+  obtain ⟨s6, t6, r6⟩ := run_ld r5
+    (fetch_at (a := A5) (k := 51) base (by rw [n5]; exact code) (by decide)
+      (by rw [n5]) (by rw [n5]; exact g) apart (by rfl))
+    (fun u h => dec_03053303 u _ h) rfl (by rw [n5]; exact g) 48#12 10#5 6#5 (P + BitVec.ofNat 64 48) (v 6)
+      (by rw [n5]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 6 (by decide))
+      (by rw [n5]; exact words 6 (by decide) (by decide)) rfl
+  obtain ⟨A6, e6, r6⟩ := name r6
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 52), x := upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6) } := by
+    rw [e6, n5]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 51)) rfl]
+    try rfl
+  obtain ⟨s7, t7, r7⟩ := run_ld r6
+    (fetch_at (a := A6) (k := 52) base (by rw [n6]; exact code) (by decide)
+      (by rw [n6]) (by rw [n6]; exact g) apart (by rfl))
+    (fun u h => dec_03853383 u _ h) rfl (by rw [n6]; exact g) 56#12 10#5 7#5 (P + BitVec.ofNat 64 56) (v 7)
+      (by rw [n6]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 7 (by decide))
+      (by rw [n6]; exact words 7 (by decide) (by decide)) rfl
+  obtain ⟨A7, e7, r7⟩ := name r7
+  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 53), x := upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7) } := by
+    rw [e7, n6]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 52)) rfl]
+    try rfl
+  obtain ⟨s8, t8, r8⟩ := run_ld r7
+    (fetch_at (a := A7) (k := 53) base (by rw [n7]; exact code) (by decide)
+      (by rw [n7]) (by rw [n7]; exact g) apart (by rfl))
+    (fun u h => dec_04053403 u _ h) rfl (by rw [n7]; exact g) 64#12 10#5 8#5 (P + BitVec.ofNat 64 64) (v 8)
+      (by rw [n7]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 8 (by decide))
+      (by rw [n7]; exact words 8 (by decide) (by decide)) rfl
+  obtain ⟨A8, e8, r8⟩ := name r8
+  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 54), x := upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8) } := by
+    rw [e8, n7]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 53)) rfl]
+    try rfl
+  obtain ⟨s9, t9, r9⟩ := run_ld r8
+    (fetch_at (a := A8) (k := 54) base (by rw [n8]; exact code) (by decide)
+      (by rw [n8]) (by rw [n8]; exact g) apart (by rfl))
+    (fun u h => dec_04853483 u _ h) rfl (by rw [n8]; exact g) 72#12 10#5 9#5 (P + BitVec.ofNat 64 72) (v 9)
+      (by rw [n8]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 9 (by decide))
+      (by rw [n8]; exact words 9 (by decide) (by decide)) rfl
+  obtain ⟨A9, e9, r9⟩ := name r9
+  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 55), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9) } := by
+    rw [e9, n8]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 54)) rfl]
+    try rfl
+  obtain ⟨s10, t10, r10⟩ := run_ld r9
+    (fetch_at (a := A9) (k := 55) base (by rw [n9]; exact code) (by decide)
+      (by rw [n9]) (by rw [n9]; exact g) apart (by rfl))
+    (fun u h => dec_05853583 u _ h) rfl (by rw [n9]; exact g) 88#12 10#5 11#5 (P + BitVec.ofNat 64 88) (v 11)
+      (by rw [n9]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 11 (by decide))
+      (by rw [n9]; exact words 11 (by decide) (by decide)) rfl
+  obtain ⟨A10, e10, r10⟩ := name r10
+  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 56), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11) } := by
+    rw [e10, n9]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 55)) rfl]
+    try rfl
+  obtain ⟨s11, t11, r11⟩ := run_ld r10
+    (fetch_at (a := A10) (k := 56) base (by rw [n10]; exact code) (by decide)
+      (by rw [n10]) (by rw [n10]; exact g) apart (by rfl))
+    (fun u h => dec_06053603 u _ h) rfl (by rw [n10]; exact g) 96#12 10#5 12#5 (P + BitVec.ofNat 64 96) (v 12)
+      (by rw [n10]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 12 (by decide))
+      (by rw [n10]; exact words 12 (by decide) (by decide)) rfl
+  obtain ⟨A11, e11, r11⟩ := name r11
+  have n11 : A11 = { a with pc := BitVec.ofNat 64 (B + 4 * 57), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12) } := by
+    rw [e11, n10]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 56)) rfl]
+    try rfl
+  obtain ⟨s12, t12, r12⟩ := run_ld r11
+    (fetch_at (a := A11) (k := 57) base (by rw [n11]; exact code) (by decide)
+      (by rw [n11]) (by rw [n11]; exact g) apart (by rfl))
+    (fun u h => dec_06853683 u _ h) rfl (by rw [n11]; exact g) 104#12 10#5 13#5 (P + BitVec.ofNat 64 104) (v 13)
+      (by rw [n11]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 13 (by decide))
+      (by rw [n11]; exact words 13 (by decide) (by decide)) rfl
+  obtain ⟨A12, e12, r12⟩ := name r12
+  have n12 : A12 = { a with pc := BitVec.ofNat 64 (B + 4 * 58), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13) } := by
+    rw [e12, n11]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 57)) rfl]
+    try rfl
+  obtain ⟨s13, t13, r13⟩ := run_ld r12
+    (fetch_at (a := A12) (k := 58) base (by rw [n12]; exact code) (by decide)
+      (by rw [n12]) (by rw [n12]; exact g) apart (by rfl))
+    (fun u h => dec_07053703 u _ h) rfl (by rw [n12]; exact g) 112#12 10#5 14#5 (P + BitVec.ofNat 64 112) (v 14)
+      (by rw [n12]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 14 (by decide))
+      (by rw [n12]; exact words 14 (by decide) (by decide)) rfl
+  obtain ⟨A13, e13, r13⟩ := name r13
+  have n13 : A13 = { a with pc := BitVec.ofNat 64 (B + 4 * 59), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14) } := by
+    rw [e13, n12]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 58)) rfl]
+    try rfl
+  obtain ⟨s14, t14, r14⟩ := run_ld r13
+    (fetch_at (a := A13) (k := 59) base (by rw [n13]; exact code) (by decide)
+      (by rw [n13]) (by rw [n13]; exact g) apart (by rfl))
+    (fun u h => dec_07853783 u _ h) rfl (by rw [n13]; exact g) 120#12 10#5 15#5 (P + BitVec.ofNat 64 120) (v 15)
+      (by rw [n13]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 15 (by decide))
+      (by rw [n13]; exact words 15 (by decide) (by decide)) rfl
+  obtain ⟨A14, e14, r14⟩ := name r14
+  have n14 : A14 = { a with pc := BitVec.ofNat 64 (B + 4 * 60), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15) } := by
+    rw [e14, n13]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 59)) rfl]
+    try rfl
+  obtain ⟨s15, t15, r15⟩ := run_ld r14
+    (fetch_at (a := A14) (k := 60) base (by rw [n14]; exact code) (by decide)
+      (by rw [n14]) (by rw [n14]; exact g) apart (by rfl))
+    (fun u h => dec_08053803 u _ h) rfl (by rw [n14]; exact g) 128#12 10#5 16#5 (P + BitVec.ofNat 64 128) (v 16)
+      (by rw [n14]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 16 (by decide))
+      (by rw [n14]; exact words 16 (by decide) (by decide)) rfl
+  obtain ⟨A15, e15, r15⟩ := name r15
+  have n15 : A15 = { a with pc := BitVec.ofNat 64 (B + 4 * 61), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16) } := by
+    rw [e15, n14]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 60)) rfl]
+    try rfl
+  obtain ⟨s16, t16, r16⟩ := run_ld r15
+    (fetch_at (a := A15) (k := 61) base (by rw [n15]; exact code) (by decide)
+      (by rw [n15]) (by rw [n15]; exact g) apart (by rfl))
+    (fun u h => dec_08853883 u _ h) rfl (by rw [n15]; exact g) 136#12 10#5 17#5 (P + BitVec.ofNat 64 136) (v 17)
+      (by rw [n15]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 17 (by decide))
+      (by rw [n15]; exact words 17 (by decide) (by decide)) rfl
+  obtain ⟨A16, e16, r16⟩ := name r16
+  have n16 : A16 = { a with pc := BitVec.ofNat 64 (B + 4 * 62), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17) } := by
+    rw [e16, n15]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 61)) rfl]
+    try rfl
+  obtain ⟨s17, t17, r17⟩ := run_ld r16
+    (fetch_at (a := A16) (k := 62) base (by rw [n16]; exact code) (by decide)
+      (by rw [n16]) (by rw [n16]; exact g) apart (by rfl))
+    (fun u h => dec_09053903 u _ h) rfl (by rw [n16]; exact g) 144#12 10#5 18#5 (P + BitVec.ofNat 64 144) (v 18)
+      (by rw [n16]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 18 (by decide))
+      (by rw [n16]; exact words 18 (by decide) (by decide)) rfl
+  obtain ⟨A17, e17, r17⟩ := name r17
+  have n17 : A17 = { a with pc := BitVec.ofNat 64 (B + 4 * 63), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18) } := by
+    rw [e17, n16]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 62)) rfl]
+    try rfl
+  obtain ⟨s18, t18, r18⟩ := run_ld r17
+    (fetch_at (a := A17) (k := 63) base (by rw [n17]; exact code) (by decide)
+      (by rw [n17]) (by rw [n17]; exact g) apart (by rfl))
+    (fun u h => dec_09853983 u _ h) rfl (by rw [n17]; exact g) 152#12 10#5 19#5 (P + BitVec.ofNat 64 152) (v 19)
+      (by rw [n17]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 19 (by decide))
+      (by rw [n17]; exact words 19 (by decide) (by decide)) rfl
+  obtain ⟨A18, e18, r18⟩ := name r18
+  have n18 : A18 = { a with pc := BitVec.ofNat 64 (B + 4 * 64), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19) } := by
+    rw [e18, n17]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 63)) rfl]
+    try rfl
+  obtain ⟨s19, t19, r19⟩ := run_ld r18
+    (fetch_at (a := A18) (k := 64) base (by rw [n18]; exact code) (by decide)
+      (by rw [n18]) (by rw [n18]; exact g) apart (by rfl))
+    (fun u h => dec_0a053a03 u _ h) rfl (by rw [n18]; exact g) 160#12 10#5 20#5 (P + BitVec.ofNat 64 160) (v 20)
+      (by rw [n18]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 20 (by decide))
+      (by rw [n18]; exact words 20 (by decide) (by decide)) rfl
+  obtain ⟨A19, e19, r19⟩ := name r19
+  have n19 : A19 = { a with pc := BitVec.ofNat 64 (B + 4 * 65), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20) } := by
+    rw [e19, n18]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 64)) rfl]
+    try rfl
+  obtain ⟨s20, t20, r20⟩ := run_ld r19
+    (fetch_at (a := A19) (k := 65) base (by rw [n19]; exact code) (by decide)
+      (by rw [n19]) (by rw [n19]; exact g) apart (by rfl))
+    (fun u h => dec_0a853a83 u _ h) rfl (by rw [n19]; exact g) 168#12 10#5 21#5 (P + BitVec.ofNat 64 168) (v 21)
+      (by rw [n19]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 21 (by decide))
+      (by rw [n19]; exact words 21 (by decide) (by decide)) rfl
+  obtain ⟨A20, e20, r20⟩ := name r20
+  have n20 : A20 = { a with pc := BitVec.ofNat 64 (B + 4 * 66), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21) } := by
+    rw [e20, n19]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 65)) rfl]
+    try rfl
+  obtain ⟨s21, t21, r21⟩ := run_ld r20
+    (fetch_at (a := A20) (k := 66) base (by rw [n20]; exact code) (by decide)
+      (by rw [n20]) (by rw [n20]; exact g) apart (by rfl))
+    (fun u h => dec_0b053b03 u _ h) rfl (by rw [n20]; exact g) 176#12 10#5 22#5 (P + BitVec.ofNat 64 176) (v 22)
+      (by rw [n20]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 22 (by decide))
+      (by rw [n20]; exact words 22 (by decide) (by decide)) rfl
+  obtain ⟨A21, e21, r21⟩ := name r21
+  have n21 : A21 = { a with pc := BitVec.ofNat 64 (B + 4 * 67), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22) } := by
+    rw [e21, n20]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 66)) rfl]
+    try rfl
+  obtain ⟨s22, t22, r22⟩ := run_ld r21
+    (fetch_at (a := A21) (k := 67) base (by rw [n21]; exact code) (by decide)
+      (by rw [n21]) (by rw [n21]; exact g) apart (by rfl))
+    (fun u h => dec_0b853b83 u _ h) rfl (by rw [n21]; exact g) 184#12 10#5 23#5 (P + BitVec.ofNat 64 184) (v 23)
+      (by rw [n21]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 23 (by decide))
+      (by rw [n21]; exact words 23 (by decide) (by decide)) rfl
+  obtain ⟨A22, e22, r22⟩ := name r22
+  have n22 : A22 = { a with pc := BitVec.ofNat 64 (B + 4 * 68), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23) } := by
+    rw [e22, n21]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 67)) rfl]
+    try rfl
+  obtain ⟨s23, t23, r23⟩ := run_ld r22
+    (fetch_at (a := A22) (k := 68) base (by rw [n22]; exact code) (by decide)
+      (by rw [n22]) (by rw [n22]; exact g) apart (by rfl))
+    (fun u h => dec_0c053c03 u _ h) rfl (by rw [n22]; exact g) 192#12 10#5 24#5 (P + BitVec.ofNat 64 192) (v 24)
+      (by rw [n22]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 24 (by decide))
+      (by rw [n22]; exact words 24 (by decide) (by decide)) rfl
+  obtain ⟨A23, e23, r23⟩ := name r23
+  have n23 : A23 = { a with pc := BitVec.ofNat 64 (B + 4 * 69), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24) } := by
+    rw [e23, n22]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 68)) rfl]
+    try rfl
+  obtain ⟨s24, t24, r24⟩ := run_ld r23
+    (fetch_at (a := A23) (k := 69) base (by rw [n23]; exact code) (by decide)
+      (by rw [n23]) (by rw [n23]; exact g) apart (by rfl))
+    (fun u h => dec_0c853c83 u _ h) rfl (by rw [n23]; exact g) 200#12 10#5 25#5 (P + BitVec.ofNat 64 200) (v 25)
+      (by rw [n23]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 25 (by decide))
+      (by rw [n23]; exact words 25 (by decide) (by decide)) rfl
+  obtain ⟨A24, e24, r24⟩ := name r24
+  have n24 : A24 = { a with pc := BitVec.ofNat 64 (B + 4 * 70), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25) } := by
+    rw [e24, n23]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 69)) rfl]
+    try rfl
+  obtain ⟨s25, t25, r25⟩ := run_ld r24
+    (fetch_at (a := A24) (k := 70) base (by rw [n24]; exact code) (by decide)
+      (by rw [n24]) (by rw [n24]; exact g) apart (by rfl))
+    (fun u h => dec_0d053d03 u _ h) rfl (by rw [n24]; exact g) 208#12 10#5 26#5 (P + BitVec.ofNat 64 208) (v 26)
+      (by rw [n24]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 26 (by decide))
+      (by rw [n24]; exact words 26 (by decide) (by decide)) rfl
+  obtain ⟨A25, e25, r25⟩ := name r25
+  have n25 : A25 = { a with pc := BitVec.ofNat 64 (B + 4 * 71), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26) } := by
+    rw [e25, n24]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 70)) rfl]
+    try rfl
+  obtain ⟨s26, t26, r26⟩ := run_ld r25
+    (fetch_at (a := A25) (k := 71) base (by rw [n25]; exact code) (by decide)
+      (by rw [n25]) (by rw [n25]; exact g) apart (by rfl))
+    (fun u h => dec_0d853d83 u _ h) rfl (by rw [n25]; exact g) 216#12 10#5 27#5 (P + BitVec.ofNat 64 216) (v 27)
+      (by rw [n25]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 27 (by decide))
+      (by rw [n25]; exact words 27 (by decide) (by decide)) rfl
+  obtain ⟨A26, e26, r26⟩ := name r26
+  have n26 : A26 = { a with pc := BitVec.ofNat 64 (B + 4 * 72), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27) } := by
+    rw [e26, n25]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 71)) rfl]
+    try rfl
+  obtain ⟨s27, t27, r27⟩ := run_ld r26
+    (fetch_at (a := A26) (k := 72) base (by rw [n26]; exact code) (by decide)
+      (by rw [n26]) (by rw [n26]; exact g) apart (by rfl))
+    (fun u h => dec_0e053e03 u _ h) rfl (by rw [n26]; exact g) 224#12 10#5 28#5 (P + BitVec.ofNat 64 224) (v 28)
+      (by rw [n26]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 28 (by decide))
+      (by rw [n26]; exact words 28 (by decide) (by decide)) rfl
+  obtain ⟨A27, e27, r27⟩ := name r27
+  have n27 : A27 = { a with pc := BitVec.ofNat 64 (B + 4 * 73), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28) } := by
+    rw [e27, n26]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 72)) rfl]
+    try rfl
+  obtain ⟨s28, t28, r28⟩ := run_ld r27
+    (fetch_at (a := A27) (k := 73) base (by rw [n27]; exact code) (by decide)
+      (by rw [n27]) (by rw [n27]; exact g) apart (by rfl))
+    (fun u h => dec_0e853e83 u _ h) rfl (by rw [n27]; exact g) 232#12 10#5 29#5 (P + BitVec.ofNat 64 232) (v 29)
+      (by rw [n27]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 29 (by decide))
+      (by rw [n27]; exact words 29 (by decide) (by decide)) rfl
+  obtain ⟨A28, e28, r28⟩ := name r28
+  have n28 : A28 = { a with pc := BitVec.ofNat 64 (B + 4 * 74), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29) } := by
+    rw [e28, n27]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 73)) rfl]
+    try rfl
+  obtain ⟨s29, t29, r29⟩ := run_ld r28
+    (fetch_at (a := A28) (k := 74) base (by rw [n28]; exact code) (by decide)
+      (by rw [n28]) (by rw [n28]; exact g) apart (by rfl))
+    (fun u h => dec_0f053f03 u _ h) rfl (by rw [n28]; exact g) 240#12 10#5 30#5 (P + BitVec.ofNat 64 240) (v 30)
+      (by rw [n28]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 30 (by decide))
+      (by rw [n28]; exact words 30 (by decide) (by decide)) rfl
+  obtain ⟨A29, e29, r29⟩ := name r29
+  have n29 : A29 = { a with pc := BitVec.ofNat 64 (B + 4 * 75), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30) } := by
+    rw [e29, n28]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 74)) rfl]
+    try rfl
+  obtain ⟨s30, t30, r30⟩ := run_ld r29
+    (fetch_at (a := A29) (k := 75) base (by rw [n29]; exact code) (by decide)
+      (by rw [n29]) (by rw [n29]; exact g) apart (by rfl))
+    (fun u h => dec_0f853f83 u _ h) rfl (by rw [n29]; exact g) 248#12 10#5 31#5 (P + BitVec.ofNat 64 248) (v 31)
+      (by rw [n29]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 31 (by decide))
+      (by rw [n29]; exact words 31 (by decide) (by decide)) rfl
+  obtain ⟨A30, e30, r30⟩ := name r30
+  have n30 : A30 = { a with pc := BitVec.ofNat 64 (B + 4 * 76), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31) } := by
+    rw [e30, n29]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 75)) rfl]
+    try rfl
+  obtain ⟨s31, t31, r31⟩ := run_ld r30
+    (fetch_at (a := A30) (k := 76) base (by rw [n30]; exact code) (by decide)
+      (by rw [n30]) (by rw [n30]; exact g) apart (by rfl))
+    (fun u h => dec_05053503 u _ h) rfl (by rw [n30]; exact g) 80#12 10#5 10#5 (P + BitVec.ofNat 64 80) (v 10)
+      (by rw [n30]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 10 (by decide))
+      (by rw [n30]; exact words 10 (by decide) (by decide)) rfl
+  obtain ⟨A31, e31, r31⟩ := name r31
+  have n31 : A31 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31)) (10#5).toFin (v 10) } := by
+    rw [e31, n30]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 76)) rfl]
+    try rfl
+  have x0 : a.x 0 = 0#64 := by have q := r0.x0; rwa [n0] at q
+  have z := loadAll_eq a.x v x0 v0
+  unfold loadAll at z
+  rw [z] at n31
+  exact ⟨s31, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.cons t7 (.cons t8 (.cons t9 (.cons t10 (.cons t11 (.cons t12 (.cons t13 (.cons t14 (.cons t15 (.cons t16 (.cons t17 (.cons t18 (.cons t19 (.cons t20 (.cons t21 (.cons t22 (.cons t23 (.cons t24 (.cons t25 (.cons t26 (.cons t27 (.cons t28 (.cons t29 (.cons t30 (.cons t31 (.nil _)))))))))))))))))))))))))))))))), rep_congr r31 n31⟩
+
 end Restricted
