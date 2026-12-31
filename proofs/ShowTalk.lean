@@ -23,15 +23,15 @@ inductive Ask where
   | forget (st : St)              -- `shell` forgets the lines that wait for more
   | look (st : St) (k : UInt8)    -- to see the last output, for another page
   | seen (st : St)                -- to see the output of the pipeline that ran
-  | goOn (st : St)                -- `shell` goes on; the output is kept as the last one
-def Ask.st : Ask → St | .key st _ | .script st | .forget st | .look st _ | .seen st | .goOn st => st
+  | goOn (st : St) (stat more : Nat)      -- `shell` goes on, and gets the status and the work left; the output is kept as the last one
+def Ask.st : Ask → St | .key st _ | .script st | .forget st | .look st _ | .seen st | .goOn st _ _ => st
 def Ask.bytes : Ask → Text
   | .key st q => answer (nxt 7 0x1350000 (65536 + UInt64.ofNat st.size) (ce 38 0 (cp (bODY + (lenOf st.bytes + lenOf q - UInt64.ofNat st.size)) 0x1360000 (UInt64.ofNat st.size) (kept (lenOf st.bytes))))) (st.bytes ++ q)
   | .script st => answer (tell 53 5 0 0 (bODY + 20) (lenOf st.line) (kept (lenOf st.bytes))) st.bytes
   | .forget st => answer (tell 53 4 0 0 rAW 0 (kept (lenOf st.bytes))) st.bytes
   | .look st k => answer (tell 0 10 k.toUInt64 0 pAP (UInt64.ofNat st.last) (kept (lenOf st.bytes))) st.bytes
   | .seen st => answer (tell 0 9 0 0 rES (UInt64.ofNat st.last) (kept (lenOf st.bytes))) st.bytes
-  | .goOn st => answer (tell 53 1 (UInt64.ofNat st.stat) (UInt64.ofNat st.left) rAW 0 (cp rES pAP (UInt64.ofNat st.last) (kept (lenOf st.bytes)))) st.bytes
+  | .goOn st s w => answer (tell 53 1 (UInt64.ofNat s) (UInt64.ofNat w) rAW 0 (cp rES pAP (UInt64.ofNat st.last) (kept (lenOf st.bytes)))) st.bytes
 /-- what is drawn: the last bytes of its state and of `q`, as many as the screen has -/
 def drawn (st : St) (q : Text) : Text := Step.last st.size (st.bytes ++ q)
 /-- its state is not too long, its numbers fit -/
