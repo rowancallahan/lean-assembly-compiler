@@ -584,7 +584,7 @@ def e78 (t s : Buf) (k j i b : UInt64) : UInt64 :=
   let a := e53 16777216 t s k i c c;
   if a < c then a else e46 16777216 t s k j i b 1 0
 -- the parser refuses t[i, b): a number or a name of the wrong type?  a: the number that is accepted as `0`, or b
-def e105 (x : List UInt8) (t p s : Buf) (k j i b h a : UInt64) : List UInt8 :=
+def e106 (x : List UInt8) (t p s : Buf) (k j i b h a : UInt64) : List UInt8 :=
   if a < b then
     let q := e12 t p a;
     « stands for a `UInt8`: nano takes only numbers up to 255 there»(e63 x q (e64 x q))
@@ -630,7 +630,7 @@ def e67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
         let w := e61 20 x (e14 x (e12 t p y)) (« was given away in line »(o));
         if bget t (i12 t y) == 87 then «: a `++` takes the list on its left. Begin with `[] ++` in a `let`, then it is copied»(w) else « and cannot be used again»(w)
     else «: write its type, as in `(8 : UInt64)`»(e63 x q («nano cannot see the type of the number »(e64 x q)))
-  else if v == 20 then e105 x t p s k j i b h (bget (bpush bnew (e46 16777216 t s k j i b 8 0)) 0)
+  else if v == 20 then e106 x t p s k j i b h (bget (bpush bnew (e46 16777216 t s k j i b 8 0)) 0)
   else e66 x t v d i b h (e64 x (e12 t p i))
 
 -- a def with too many places.  t: the words, p: the byte of each, z: the parser's input, g: what e100 says
