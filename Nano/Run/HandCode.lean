@@ -213,16 +213,18 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
     have h0 : 0 < (codeOf ds (wordAt ds) k).length := List.length_pos_iff.2 (defT_ne _ _ _ _)
     intro e; rw [e] at this; simp at this; omega
   have hpar : ∀ k, k < ds.length → ScV (scAt P ds k) (dA ds k).body ∧ ∀ j, rd (dA ds k).body j → j < (dA ds k).npw := fun k hk => par_sc hP P k hk
-  have hpk' : ∀ k, k < ds.length → ScV (scAt P ds k) (dA ds k).body → OkV (scAt P ds k) (dA ds k).body ∧ wd (scAt P ds k) (dA ds k).body = (dA ds k).nres := by
+  have hpk' : ∀ k, k < ds.length → ScV (scAt P ds k) (dA ds k).body → OkV (scAt P ds k) (dA ds k).body ∧ wd (scAt P ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt P ds k) (dA ds k).body ≤ 250 := by
     intro k hk _
     have := hpk k hk (par_sc hP _ k hk).1
-    rw [scAt_cx _ rfl, OkV_fs, wd_fs] at this
-    rw [scAt_cx _ hκ, OkV_fs, wd_fs]
+    rw [scAt_cx _ rfl, OkV_fs, wd_fs, Dp_fs] at this
+    rw [scAt_cx _ hκ, OkV_fs, wd_fs, Dp_fs]
     have e1 := OkV_cx (cxOf ds P.T k) (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
     have e2 := wd_cx (cxOf ds P.T k) (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
     have e3 := OkV_cx (cxOf ds P.T k) P.T P.hb P.c29 P.inp (dA ds k).body
     have e4 := wd_cx (cxOf ds P.T k) P.T P.hb P.c29 P.inp (dA ds k).body
-    exact ⟨e3 ▸ e1 ▸ this.1, (e4.trans e2.symm).trans this.2⟩
+    have e5 := Dp_cx (cxOf ds P.T k) (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) T0).T ((s0.x 12).toNat + 16) (s0.x 11) (inpW x) (dA ds k).body
+    have e6 := Dp_cx (cxOf ds P.T k) P.T P.hb P.c29 P.inp (dA ds k).body
+    exact ⟨e3 ▸ e1 ▸ this.1, (e4.trans e2.symm).trans this.2.1, Nat.le_trans (Nat.le_of_eq (e6.trans e5.symm)) this.2.2⟩
   have hgood : ∀ j ∈ C, GoodX j ∧ dstOk j = true := by
     intro j hj
     rw [hCd] at hj

@@ -5,7 +5,8 @@ model.py says from the rules what a program gives and the least work memory it n
 The model asks at every push whether there is room: an answer "no" there is an error of the RULE."""
 import os, random, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-H = os.path.dirname(os.path.abspath(__file__)); C = H + "/../../../programs/cleanstop"; V = H + "/../../v2self"; sys.path.insert(0, H); import model
+H = os.path.dirname(os.path.abspath(__file__)); C = H + "/../../../programs/cleanstop"; V = H + "/../../v2self"; sys.path.insert(0, H)
+import model
 W = os.path.abspath(sys.argv[1]); os.makedirs(W, exist_ok=True); B2 = os.environ.get("B2", V + "/B2.bin"); N = int(os.environ.get("N", 60)); rng = random.Random(int(os.environ.get("SEED", 1)))
 CC = {"rv": ("riscv64-linux-gnu-gcc", ["qemu-riscv64"]), "jarm": ("aarch64-linux-gnu-gcc", ["qemu-aarch64"]), "x86": ("cc", [])}; TS = os.environ.get("T", "rv,jarm,x86").split(",")
 def sh(*c, **k): r = subprocess.run(c, capture_output=True, **k); assert r.returncode == 0, (c, r.stdout[-500:], r.stderr[-500:]); return r.stdout
@@ -37,6 +38,7 @@ for k in (3, 200, 247, 248, 249, 250):
     P[f"a list made under {k}"] = MK + f"def g (a : UInt64) : UInt64 := sum 9 (mk 40 bnew a) 0 0\ndef f (a : UInt64) : UInt64 := {deep(k, 'g a')}\n" + main("put (put [] (f a)) (f b)")
     P[f"a list grows under {k}"] = MK + f"def f (a : UInt64) (l : Buf) : UInt64 :=\n  {deep(k, '(bsize (bpush l a))')}\n" + main("put (put [] (f a (mk 4 bnew a))) (f b (mk 8 bnew b))")
     P[f"in a loop {k}"] = MK + f"def f : Nat → UInt64 → UInt64 → UInt64\n  | 0, a, s => s\n  | n + 1, a, s =>\n    let l := mk 12 bnew a\n    let c := {deep(k, '(a * s)')}\n    f n (a + 1) (sum 12 l 0 c)\n" + main("put (put [] (f 3 a 1)) (f 5 b 2)")
+    P[f"a list grows into a block used before, under {k}"] = MK + f"def g (a : UInt64) : UInt64 := sum 9 (mk 9 bnew a) 0 0\ndef f (a c : UInt64) (l : Buf) : UInt64 :=\n  {deep(k, '(bsize (bpush l c))')}\n" + main("let l := mk 8 bnew a\n  let c := g a\n  put [] (f b c l)")
     P[f"a block used again under {k}"] = MK + f"def g (a : UInt64) : UInt64 := sum 9 (mk 9 bnew a) 0 0\ndef f (a : UInt64) : UInt64 :=\n  let c := g a\n  {deep(k, 'g c')}\n" + main("put (put [] (f a)) (f b)")
 # the table of `dp`, line by line, at the limit
 for k in range(245, 254):
@@ -49,12 +51,13 @@ for k in range(245, 254):
     P[f"let {k}"] = "def f (a : UInt64) : UInt64 :=\n  let b := " + deep(k - 2, "(a * a)") + "\n  b + 1\n" + main("put [] (f a)")
     P[f"fields {k}"] = f"def f (a : UInt64) : {q} := {T(119)[:-1]}, {deep(k - 121, '(a * a)')})\n" + "def g (a : UInt64) : UInt64 := a\n" + main("put [] (g a)")
     P[f"arguments {k}"] = F + f"def f (a : UInt64) : UInt64 := {deep(k - 120, '(h ' + ' '.join(['a'] * 120) + ')')}\n" + main("put [] (f a)")
+    P[f"a variable of 120 words {k}"] = f"def k (p : {q}) : UInt64 :=\n  let (a, b) := p\n  a\ndef f (a : UInt64) (p : {q}) : UInt64 := {deep(k - 120, '(k p)')}\ndef h (a : UInt64) : {q} := {T(120)}\n" + main("let c := h a\n  put [] (f a c)")
     P[f"a call's result {k}"] = f"def h (a : UInt64) : {q} := {T(120)}\ndef k (p : {q}) : UInt64 :=\n  let (a, b) := p\n  a\ndef f (a : UInt64) : UInt64 := {deep(k - 120, '(k (h a))')}\n" + main("put [] (f a)")
     P[f"list write {k}"] = f"def f (a : UInt64) (l : Buf) : Buf := bset l {deep(k - 3, '(a * a)')} 7\n" + main("put [] (bget (f 0 (bpush bnew a)) 0)")
     P[f"loop state {k}"] = f"def f : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => f n {deep(k - 2, '(a * a)')}\n" + main("put [] (f 3 a)")
     P[f"loop end {k}"] = f"def f : Nat → UInt64 → UInt64\n  | 0, a => {deep(k - 2, '(a * a)')}\n  | n + 1, a => f n a\n" + main("put [] (f 3 a)")
 for k in (249, 250, 251):   # really k pushes: a tuple of k words
-    q = " × ".join(["UInt64"] * k); P[f"tuple {k}"] = f"def f (a : UInt64) : {q} := ({', '.join(['a'] * k)})\n" + f"def m (x : List UInt8) : List UInt8 :=\n  let p := f (rd x 0)\n  put [] 9\n"
+    q = " × ".join(["UInt64"] * k); P[f"tuple {k}"] = f"def f (a : UInt64) : {q} := ({', '.join(['a'] * k)})\n" + "def g : UInt64 :=\n  let p := f 5\n  3\n" + main("let l := put [] a\n  let c := g\n  put l c")
 BIG = "def big (a : UInt64) : UInt64 :=\n" + "".join(f"  let y{i} := a + {i}\n" for i in range(245)) + "  y0 + y244\n"
 P["a full frame under 240"] = BIG + "def f (a : UInt64) : UInt64 := " + deep(240, "(big a)") + "\n" + main("put (put [] (f a)) (f b)")
 P["12 large frames inside each other"] = BIG + "def f0 (a : UInt64) : UInt64 := bget (bpush bnew a) 0 + a\n" + "".join(f"def f{i + 1} (a : UInt64) : UInt64 :=\n" + "".join(f"  let y{j} := a + {j}\n" for j in range(200)) + f"  let l := bpush bnew y3\n  {deep(1 + i * 20, f'(f{i} (y7 + bget l 0))')}\n" for i in range(12)) + main("put [] (f12 a)")

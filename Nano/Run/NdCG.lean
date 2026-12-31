@@ -464,9 +464,9 @@ theorem g32_prim (S : SC) (u : UInt64) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9
   rcases (show pn = 1 ∨ pn = 2 ∨ pn = 3 ∨ pn = 4 ∨ pn = 5 ∨ pn = 6 ∨ pn = 7 ∨ pn = 8 ∨ pn = 9 by omega) with
     e | e | e | e | e | e | e | e | e <;> subst e <;> simp only [Nat.reduceEqDiff, or_self, or_false, false_or,
       ite_true, ite_false]
-  · exact CallProbe.g32_len o _ (by omega)
+  · exact CallProbe.g32_len o _
   · exact g32_rd o _
-  · exact g32_len3 o _ (by omega)
+  · exact g32_len3 o _
   · exact g32_put o _ (by omega)
   · exact g32_bnew o _ hl
   · exact g32_bsize o _

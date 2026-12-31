@@ -1,7 +1,8 @@
-/- The run of a group (Grp.lean) as a safe run: `grpX` (there is room: every word is stored) and `grpRoom` (no room: word 1, the
-out-of-memory stub), for the semantics `wsF`: all words at once.  `svLF_ld`: that is the operand-by-operand semantics of the
+/- The run of a group (Grp.lean) as a safe run: `grpX` (there is room: every word is stored) for the semantics `wsF`: all words at once (without
+room `.stuck`: Nano/Run/Open.lean).  `svLG_ld`: that is the operand-by-operand semantics of the
 leading leaves, so `svF` and memoryNeeded do not change. -/
 import Nano.Run.RoomRun
+import Nano.Run.Open
 namespace Templates
 open CallProbe SimW SafeRun ParSpec PushW
 
@@ -10,7 +11,7 @@ def rdW (ws : List PW) (k : Nat) : Prop := PW.s k ∈ ws
 
 /-- pushing all words of ws at once -/
 def wsF (ws : List PW) : SemWX := fun env sp H =>
-  if ws = [] ∨ H.top + 8 * ws.length ≤ sp then .ok (ws.map (pwV env), H) else .error .room
+  if ws = [] ∨ H.top + 8 * ws.length ≤ sp then .ok (ws.map (pwV env), H) else .error .stuck
 
 /-! ## the same semantics as one push per word -/
 
@@ -43,40 +44,40 @@ theorem wsF_app (a b : List PW) : pairF a.length (wsF a) (wsF b) = wsF (a ++ b) 
     funext env sp H; simp only [pairF, wsF, nilF]; split <;> simp [Except.bind]
   rw [← h b, wsF_pair, h]
 
-theorem wsF_one (w : PW) : wsF [w] = leafF (fun env => pwV env w) := by
-  funext env sp H; simp [wsF, leafF]
+theorem wsF_one (w : PW) : wsF [w] = leafG (fun env => pwV env w) := by
+  funext env sp H; simp [wsF, leafG]
 
-theorem wsF_slots : ∀ (w k : Nat), wsF (slotsW k w) = localF k w
-  | 0, k => by funext env sp H; simp [wsF, slotsW, localF, nilF]
+theorem wsF_slots : ∀ (w k : Nat), wsF (slotsW k w) = localG k w
+  | 0, k => by funext env sp H; simp [wsF, slotsW, localG, nilF]
   | w + 1, k => by
-    rw [slotsW, localF, ← wsF_slots w (k + 1), show (fun env : Env => env k) = fun env => pwV env (.s k) from rfl, ← wsF_one]
+    rw [slotsW, localG, ← wsF_slots w (k + 1), show (fun env : Env => env k) = fun env => pwV env (.s k) from rfl, ← wsF_one]
     exact (wsF_app [.s k] _).symm
 
 /-- a leaf operand: its words, its width -/
 theorem leafN_sem (K : SC) (fsX : Nat → SemDX) {c : Nd} (h : leafN c ≠ []) :
-    svF K fsX c = wsF (leafN c) ∧ wd K c = (leafN c).length := by
-  cases c <;> simp [leafN] at h ⊢ <;> simp only [svF, wd]
+    svG K fsX c = wsF (leafN c) ∧ wd K c = (leafN c).length := by
+  cases c <;> simp [leafN] at h ⊢ <;> simp only [svG, wd]
   · rw [wsF_one]; simp [pwV]
   · rw [wsF_slots]; simp
 
 /-- **the operands = the group's words at once, then the other operands** -/
-theorem svLF_ld (K : SC) (fsX : Nat → SemDX) : ∀ (cs : List Nd) (b : Nat),
-    svLF K fsX cs = pairF (ldW b cs).length (wsF (ldW b cs)) (svLF K fsX (cs.drop (ldN b cs))) ∧
+theorem svLG_ld (K : SC) (fsX : Nat → SemDX) : ∀ (cs : List Nd) (b : Nat),
+    svLG K fsX cs = pairF (ldW b cs).length (wsF (ldW b cs)) (svLG K fsX (cs.drop (ldN b cs))) ∧
     wdL K cs = (ldW b cs).length + wdL K (cs.drop (ldN b cs))
-  | [], b => by constructor <;> simp [ldW, ldN, svLF]; funext env sp H; simp [pairF, wsF, nilF, Except.bind]
+  | [], b => by constructor <;> simp [ldW, ldN, svLG]; funext env sp H; simp [pairF, wsF, nilF, Except.bind]
   | c :: cs, b => by
     unfold ldW ldN
     by_cases h : leafN c ≠ [] ∧ (leafN c).length ≤ b
-    · obtain ⟨i1, i2⟩ := svLF_ld K fsX cs (b - (leafN c).length)
+    · obtain ⟨i1, i2⟩ := svLG_ld K fsX cs (b - (leafN c).length)
       obtain ⟨s1, s2⟩ := leafN_sem K fsX h.1
       simp only [h, ne_eq, not_false_eq_true, and_self, ite_true, List.drop_succ_cons]
       constructor
-      · rw [svLF, s1, s2, i1, wsF_pair]
+      · rw [svLG, s1, s2, i1, wsF_pair]
       · rw [wdL, s2, i2, List.length_append, Nat.add_assoc]
     · rw [ite_eq_right h, ite_eq_right h]
       constructor
       · funext env sp H; simp only [pairF, wsF, List.drop_zero, true_or, ite_true, Except.bind, List.length_nil, List.map_nil, Nat.mul_zero, Nat.sub_zero]
-        cases svLF K fsX (c :: cs) env sp H <;> simp
+        cases svLG K fsX (c :: cs) env sp H <;> simp
       · simp
 
 /-- what the group reads and what the other operands read, write, need are the list's -/
@@ -189,13 +190,12 @@ theorem grpS_31 (s : St) (n : Nat) : ((grpS s n).x 31).toNat = (s.x 31).toNat - 
   have := (s.x 31).toNat_lt; simp [grpS, upd_same]; omega
 theorem grpS_x (s : St) (n : Nat) {i : Nat} (h : i ≠ 31) : (grpS s n).x i = s.x i := by simp [grpS, upd, h]
 
-theorem grp_at {C : List J} {pc p : Nat} {ws : List PW} (hne : ws ≠ []) (hC : At C pc (grpT p ws pc)) :
-    C[pc]? = some (.addi 31 31 (-(8 * (ws.length : Int)))) ∧ C[pc + 1]? = some (.bgeu 31 30 2) ∧
-    C[pc + 2]? = some (.jal 0 ((1 : Int) - ((pc : Int) + 2))) ∧ At C (pc + 3) (grpJ p ws) := by
+theorem grp_at {C : List J} {pc p : Nat} {ws : List PW} (hne : ws ≠ []) (hC : At C pc (grpT p ws)) :
+    C[pc]? = some (.addi 31 31 (-(8 * (ws.length : Int)))) ∧ At C (pc + 1) (grpJ p ws) := by
   unfold grpT at hC; rw [ite_eq_right hne] at hC
-  exact ⟨hC.left 0 (by simp), hC.left 1 (by simp), hC.left 2 (by simp), hC.right⟩
+  exact ⟨hC.head, hC.cons_tail⟩
 
-theorem grp_s0 {KL : LayW} {C : List J} {pc p : Nat} {ws : List PW} {s : St} (hne : ws ≠ []) (hC : At C pc (grpT p ws pc))
+theorem grp_s0 {KL : LayW} {C : List J} {pc p : Nat} {ws : List PW} {s : St} (hne : ws ≠ []) (hC : At C pc (grpT p ws))
     (hl : ws.length ≤ 250) (h : 8 * ws.length ≤ (s.x 31).toNat) : SStarX KL C (pc, s) (pc + 1, grpS s ws.length) := by
   have h0 := (grp_at hne hC).1
   have lt := (s.x 31).toNat_lt
@@ -206,7 +206,7 @@ theorem grp_s0 {KL : LayW} {C : List J} {pc p : Nat} {ws : List PW} {s : St} (hn
 
 /-- **a group with room** -/
 theorem grpX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} {ws : List PW} (hI : InvOKH hb p Inv)
-    (hnl : nl < 251) (hl : ws.length ≤ 250) (ok : ∀ w ∈ ws, pwOk nl w) (hC : At C pc (grpT p ws pc)) :
+    (hnl : nl < 251) (hl : ws.length ≤ 250) (ok : ∀ w ∈ ws, pwOk nl w) (hC : At C pc (grpT p ws)) :
     EVHwS KL C pc (grpL ws) p nl Inv hb E0 (rdW ws) (fun _ => False) ws.length (oW (wsF ws)) where
   stable := fun env env' sp H h => by
     have : ws.map (pwV env) = ws.map (pwV env') := List.map_congr_left fun w hw => by
@@ -225,29 +225,24 @@ theorem grpX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} 
     simp only [toO_ok, Option.some.injEq, Prod.mk.injEq] at hS; obtain ⟨rfl, rfl⟩ := hS
     have top0 : (s.x 30).toNat = H.top := R0.2.2.2.2.1
     have hbt := R0.2.1
-    obtain ⟨-, h1, -, h3⟩ := grp_at hne hC
+    have h3 := (grp_at hne hC).2
     have hO := O0
     obtain ⟨o1, o2, o3⟩ := O0
     have e31 := grpS_31 s ws.length
     have e8 : (grpS s ws.length).x 8 = s.x 8 := grpS_x _ _ (by decide)
-    have e30 : (grpS s ws.length).x 30 = s.x 30 := grpS_x _ _ (by decide)
-    have q1 : SStarX KL C (pc + 1, grpS s ws.length) (pc + 3, grpS s ws.length) := by
-      refine .one (by simp only [SafeX, h1]; decide) ?_
-      simp only [CallProbe.step, h1, e30, e31]
-      rw [ite_eq_left (by omega)]; congr 2
     have a31 := L0.a31; have a8 := L0.top
-    obtain ⟨s', r, hx, ht, hb', hv, ho⟩ := grpJ_srun (KL := KL) (env := env) (p := p) (nl := nl) o2 hnl ws (pc + 3) (grpS s ws.length) h3
+    obtain ⟨s', r, hx, ht, hb', hv, ho⟩ := grpJ_srun (KL := KL) (env := env) (p := p) (nl := nl) o2 hnl ws (pc + 1) (grpS s ws.length) h3
       (by rw [grpS_x _ _ (by decide)]; exact z0) ok hl (fun k hk => by show s.m (slotAddr p ((grpS s ws.length).x 8).toNat k) = _; rw [e8]; exact F0 k hk)
       (by rw [e8]; omega) (by rw [e31, e8]; omega) (by rw [e8]; exact fun k hk => slot_wok L0 hO (by omega) (by omega) hk)
       (fun j hj => by rw [e31]; exact L0.wok (by omega) (by omega) (by omega))
     rw [e31] at hv ho
-    have R := ((grp_s0 (KL := KL) hne hC hl (by omega)).trans q1).trans r
+    have R := (grp_s0 (KL := KL) hne hC hl (by omega)).trans r
     have x' : ∀ i, i ≠ 5 → i ≠ 31 → s'.x i = s.x i := fun i h1 h2 => by rw [hx i h1, grpS_x _ _ h2]
     have m' : ∀ a, (a < (s.x 31).toNat - 8 * ws.length ∨ (s.x 31).toNat ≤ a) → s'.m a = s.m a := fun a ha => ho a (by omega)
     refine ⟨s', env, ?_, ?_, by rw [x' 0 (by decide) (by decide), z0], by rw [hx 31 (by decide), e31], by simp, ?_,
       x' 8 (by decide) (by decide), ?_, fun _ _ => rfl, ?_, A0, fun _ => by rw [ht (fun q => absurd q hne), hx 31 (by decide)], ?_⟩
-    · have e : grpL ws = 3 + (grpJ p ws).length := by
-        rw [← grpT_len p ws pc]; simp [grpT, hne]; omega
+    · have e : grpL ws = 1 + (grpJ p ws).length := by
+        rw [← grpT_len p ws]; simp [grpT, hne]; omega
       rw [e, ← Nat.add_assoc]; exact R
     · apply hI s s' I0 (x' 8 (by decide) (by decide)) (x' 28 (by decide) (by decide)) (x' 29 (by decide) (by decide)) R.star.b R.star.w
       intro a ha; apply m'; omega
@@ -257,39 +252,16 @@ theorem grpX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} 
     · exact HRel_stack R0 (x' 30 (by decide) (by decide)) (by rw [hx 31 (by decide), e31]; omega) (fun a _ h2 => m' a (by omega))
     · intro a ha _; exact m' a (by omega)
 
-/-- **a group, every failure kind**: only `room`, at the group's one check -/
-theorem grpCap {KL : LayW} {fk : Fail} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → Prop} {ws : List PW}
-    (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hl : ws.length ≤ 250) (hC : At C pc (grpT p ws pc)) (hb2k : 2048 ≤ hb)
-    (h1 : 1 < C.length) (hC18 : C.length < 2 ^ 18) (hfl : pc + grpL ws ≤ C.length) :
-    CapW fk (stubW fk) KL C pc p nl Inv G hb E0 (rdW ws) (wsF ws) where
-  stable := fun env env' sp H h => by
-    have : ws.map (pwV env) = ws.map (pwV env') := List.map_congr_left fun w hw => by
-      cases w with
-      | c v => rfl
-      | s k => exact h k hw
-    simp only [wsF, this]
-  cap := fun s env H I0 z0 F0 O0 R0 L0 A0 hS => by
-    simp only [wsF] at hS
-    split at hS
-    · simp at hS
-    rename_i hc
-    obtain rfl : Fail.room = fk := by simpa using hS
-    obtain ⟨hne, hc⟩ := not_or.1 hc
-    have top0 : (s.x 30).toNat = H.top := R0.2.2.2.2.1
-    have hbt := R0.2.1; have hts := R0.2.2.1
-    obtain ⟨-, a1, a2, -⟩ := grp_at hne hC
-    have e : grpL ws = 3 + (grpJ p ws).length := by
-      rw [← grpT_len p ws pc]; simp [grpT, hne]; omega
-    have e31 := grpS_31 s ws.length
-    have q1 : SStarX KL C (pc + 1, grpS s ws.length) (pc + 2, grpS s ws.length) := by
-      refine .one (by simp only [SafeX, a1]; decide) ?_
-      simp only [CallProbe.step, a1, e31, grpS_x s ws.length (show 30 ≠ 31 by decide)]
-      rw [ite_eq_right (by omega)]
-    have q2 : SStarX KL C (pc + 2, grpS s ws.length) (1, grpS s ws.length) := by
-      refine .one (by simp only [SafeX, a2]; omega) ?_
-      simp [CallProbe.step, a2, CallProbe.wr]; omega
-    have R := ((grp_s0 (KL := KL) hne hC hl (by omega)).trans q1).trans q2
-    refine ⟨grpS s ws.length, R, hG _ (hI s _ I0 (grpS_x _ _ (by decide)) (grpS_x _ _ (by decide)) (grpS_x _ _ (by decide)) rfl rfl (fun _ _ => rfl)), ?_⟩
-    rw [grpS_x _ _ (by decide), z0]
+/-- the group never fails in a kind that has a stub -/
+theorem wsF_ne {fk : Fail} (hk : fk ≠ .stuck) (ws : List PW) (env : Env) (sp : Nat) (H : Hp) : wsF ws env sp H ≠ .error fk := by
+  unfold wsF; split
+  · simp
+  · intro e; cases e; exact hk rfl
+theorem wsF_env {ws : List PW} {env env' : Env} (sp : Nat) (H : Hp) (h : ∀ k, rdW ws k → env k = env' k) : wsF ws env sp H = wsF ws env' sp H := by
+  have : ws.map (pwV env) = ws.map (pwV env') := List.map_congr_left fun w hw => by
+    cases w with
+    | c v => rfl
+    | s k => exact h k hw
+  simp only [wsF, this]
 
 end Templates

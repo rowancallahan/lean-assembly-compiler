@@ -15,7 +15,7 @@ theorem wlen {X : Buf} {ds : List DefA} :
     rcases r with _ | ⟨d, r⟩
     · rfl
     · exfalso; simp [DefA.ser] at hX
-  | D, i, _, _, .cons (i1 := i1) t20 hW _ hr, k, r, hdr, sa, hX, hdb => by
+  | D, i, _, _, .cons (i1 := i1) t20 hW _ _ hr, k, r, hdr, sa, hX, hdb => by
     rcases r with _ | ⟨d, r⟩
     · exfalso; simp at hX
       have : tg X i = 0 := by simp [tg, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : X.length ≤ i)]

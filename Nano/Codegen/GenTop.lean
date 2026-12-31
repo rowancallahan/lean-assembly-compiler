@@ -159,8 +159,8 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
   rw [kl1] at kl2
   generalize hK1 : g18 (g18 s.k (Nat.toUInt64 0) 12 0 0) (Nat.toUInt64 1) 1 0 0 = k1 at sk2 kl2
   have hk1 : g18 (g18 s.k 0 12 0 0) 1 1 0 0 = k1 := hK1
-  have hpl : (proW (tg X (i + 2)) (tg X (i + 3)) s.o).length = s.o.length + 6 := proW_len _ _ _
-  by_cases hbig : 2 ^ 24 ≤ s.o.length + 6
+  have hpl : (proW (tg X (i + 2)) (tg X (i + 3)) s.o).length = s.o.length + 7 := proW_len _ _ _
+  by_cases hbig : 2 ^ 24 ≤ s.o.length + 7
   · exact Run.toobig ⟨by dsimp only; omega, by dsimp only; have := hB.ol; omega⟩
   have hI : Inv (dK X u (g83 s.t (bsize s.o)) i) ⟨s.x, r1, proW (tg X (i + 2)) (tg X (i + 3)) s.o, k1,
       g83 s.t (bsize s.o), s.f⟩ ([(12, 0, 0)] ++ [(1, 0, 0)]) [] := {

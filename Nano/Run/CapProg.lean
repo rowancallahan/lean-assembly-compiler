@@ -11,18 +11,55 @@ open CallProbe SimW SafeRun ParSpec
 that kind's stub -/
 theorem defRunO {S : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {c28 : UInt64} {KL : LayW} {fsX : Nat → SemDX}
     (X : RunCxS S C IG E0 c28 KL) (Y0 : OCx S C IG E0 fsX KL) {e : Nd} {f q : Nat} (ok : OkV S e) (hop : OpV e)
-    (hw : wd S e = q) (hR : ∀ k, rd e k → k < S.p) (hpn : S.p ≤ S.nl) (hq : q < 251) (hC : At C f (defT S e f q)) :
+    (hw : wd S e = q) (hdp : Dp S e ≤ 250) (hkeep : ∀ id xs sp H r, fsX id xs sp H = .ok r → Kept sp H r.2) (hR : ∀ k, rd e k → k < S.p) (hpn : S.p ≤ S.nl) (hq : q < 251) (hC : At C f (defT S e f q)) :
     DefO KL C f S.p q IG S.hb E0 (defS S.p S.nl (sv S e)) (defSF S.p S.nl (svF S fsX e)) := by
   have hl := At.len hC (defT_ne S e f q)
   obtain ⟨hP, hB, hE⟩ := At.mid hC
-  have lp : (proA 1 f (S.nl - S.p)).length = 6 := rfl
+  have lp : (proA 1 f (S.nl - S.p)).length = 7 := rfl
   rw [lp] at hB hE; rw [tm_len] at hE
   have le : 1 ≤ (epi S.p q).length := by simp [epi]
   simp only [defT, List.length_append, lp, tm_len] at hl
-  have r := runVO X Y0 e (f + 6) ok hop hB (by omega)
+  have r := runVO X Y0 e (f + 7) ok hop hB (by omega)
   refine ⟨defXS X.ig hP (r.ok.wid hw) hE hpn hR X.nl251 (by omega), fun fk hk => ?_⟩
   have Y := Y0.cx fk hk
+  rw [← def_open (op_sv S hkeep e 0 (by omega))]
   exact defCapK X.ig hP (r.fail fk hk) Y.t1 Y.hb2k (by have := Y.h6; omega) X.c18 (by omega) hpn hR X.nl251
+
+/-- what a def with this body leaves (for any body: at most 250 words open is not needed here) -/
+theorem keep_sv {K : SC} {fsX : Nat → SemDX} (hf : ∀ id xs sp H r, fsX id xs sp H = .ok r → Kept sp H r.2) {e : Nd} (h : Dp K e ≤ 250) {p nl : Nat}
+    {xs : List UInt64} {sp : Nat} {H : Hp} {r : List UInt64 × Hp} (q : defSF p nl (svF K fsX e) xs sp H = .ok r) : Kept sp H r.2 :=
+  keep_def (op_sv K hf e 0 (by omega)) q
+theorem keep_dflt {xs : List UInt64} {sp : Nat} {H : Hp} {r : List UInt64 × Hp} (q : dfltF xs sp H = .ok r) : Kept sp H r.2 := by cases q
+
+/-- **every def keeps the room** -/
+theorem keep_semAt (P : PC) (ds : List DefA) (n : Nat) (hd : ∀ k, k < n → P.ov k = none → Dp (scAt P ds k) (dA ds k).body ≤ 250) :
+    ∀ k, k < n → (∀ xs sp H r, semAtF P ds k xs sp H = .ok r → Kept sp H r.2) ∧ (P.ov k = none → ∀ j xs sp H r, semAtDF P ds k j xs sp H = .ok r → Kept sp H r.2) := by
+  intro k
+  induction k using Nat.strongRecOn with
+  | _ k ih =>
+    intro hk
+    have hD : P.ov k = none → ∀ j xs sp H r, semAtDF P ds k j xs sp H = .ok r → Kept sp H r.2 := by
+      intro ho j
+      induction j with
+      | zero =>
+        intro xs sp H r q; rw [semAtDF] at q
+        refine keep_sv (fun id xs sp H r q => ?_) (hd k hk ho) q
+        split at q
+        · rename_i h; exact (ih id h (by omega)).1 _ _ _ _ q
+        · exact keep_dflt q
+      | succ j ihj =>
+        intro xs sp H r q; rw [semAtDF] at q
+        have e := Dp_fs (scAt P ds k) (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j)).fs (dA ds k).body
+        refine keep_sv (fun id xs sp H r q => ?_) (Nat.le_trans (Nat.le_of_eq e) (hd k hk ho)) q
+        split at q
+        · rename_i h; exact (ih id h (by omega)).1 _ _ _ _ q
+        split at q
+        · exact ihj _ _ _ _ q
+        · exact keep_dflt q
+    refine ⟨fun xs sp H r q => ?_, hD⟩
+    cases ho : P.ov k with
+    | some g => rw [semAtF_ov P ds ho] at q; exact g.keep _ _ _ _ _ q
+    | none => rw [semAtF_eq P ds ho] at q; exact hD ho _ _ _ _ _ q
 
 /-- the callee table of def k with self entry `selfX` (kinded) -/
 def fsXk (P : PC) (ds : List DefA) (k : Nat) (selfX : SemDX) : Nat → SemDX :=
@@ -35,8 +72,8 @@ theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0
     (hinp : InpOK IG c28 P.c29 P.inp) (hinw : InpW KL IG) (hc18 : C.length < 2 ^ 18) (h6 : 6 < C.length) (hal : Routines C)
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (k : Nat) (D : DefOKS P ds C k)
     (ih : ∀ n, n < k → DefO KL C (P.T n) (dA ds n).npw (dA ds n).nres IG P.hb E0 (semAt P ds n) (semAtF P ds n))
-    (htl : ∀ n, n < k → P.T n < C.length)
-    (self : SemD) (selfX : SemDX) (hso : self = oD selfX)
+    (hkp : ∀ n, n < k → ∀ xs sp H r, semAtF P ds n xs sp H = .ok r → Kept sp H r.2) (htl : ∀ n, n < k → P.T n < C.length)
+    (self : SemD) (selfX : SemDX) (hso : self = oD selfX) (hks : ∀ xs sp H r, selfX xs sp H = .ok r → Kept sp H r.2)
     (hS : DefXS KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 self)
     (hSX : ∀ fk, fk ≠ .stuck → CapD fk (stubW fk) KL C (P.T k) (dA ds k).npw IG P.hb E0 selfX) :
     DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0
@@ -96,7 +133,13 @@ theorem defRunSelf (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0
   have hat : At C (P.T k) (defT (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) self) (dA ds k).body
       (P.T k) (dA ds k).nres) := by
     rw [hK, defT_fs]; exact D.base.at_
-  exact defRunO X Y0 hok D.op hwd D.base.rd D.base.pn D.q hat
+  have hdp : Dp (scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) self) (dA ds k).body ≤ 250 := by rw [hK, Dp_fs]; exact D.dp
+  refine defRunO X Y0 hok D.op hwd hdp (fun id xs sp H r q => ?_) D.base.rd D.base.pn D.q hat
+  unfold fsXk at q; split at q
+  · rename_i h; exact hkp id h _ _ _ _ q
+  split at q
+  · exact hks _ _ _ _ q
+  · exact keep_dflt q
 
 theorem defXS_dflt {KL C f p q IG hb E0} : DefXS KL C f p q IG hb E0 dflt :=
   ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [dflt] at h⟩
@@ -112,6 +155,7 @@ theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 :
     (kap : P.κ < 2 ^ 40) (hb2k : 2048 ≤ P.hb) (N : Nat) (hd : ∀ k, k < N → P.ov k = none → DefOKS P ds C k) (htl0 : ∀ k, k < N → P.T k < C.length)
     (hov : ∀ k g, k < N → P.ov k = some g → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb)) :
     ∀ k, k < N → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
+  have KP := keep_semAt P ds N fun k hk ho => (hd k hk ho).dp
   intro k
   induction k using Nat.strongRecOn with
   | _ k ih =>
@@ -126,7 +170,7 @@ theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 :
       intro j
       induction j with
       | zero =>
-        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k k D ih' htl dflt dfltF rfl
+        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k k D ih' (fun n h => (KP n (by omega)).1) htl dflt dfltF rfl (fun _ _ _ _ q => keep_dflt q)
           defXS_dflt (fun _ hk => capD_dfltF hk)
         have e : fsXk P ds k dfltF = fun n => if _h : n < k then semAtF P ds n else dfltF := by
           funext n; unfold fsXk; split
@@ -135,8 +179,8 @@ theorem progRunO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 :
         rw [e] at r
         rw [semAtD_zero, semAtDF]; exact r
       | succ j ihj =>
-        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k k D ih' htl
-          (semAtD P ds k j) (semAtDF P ds k j) (oD_semAtD P ds k j).symm ihj.ok ihj.fail
+        have r := defRunSelf P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k k D ih' (fun n h => (KP n (by omega)).1) htl
+          (semAtD P ds k j) (semAtDF P ds k j) (oD_semAtD P ds k j).symm ((KP k hk).2 ho j) ihj.ok ihj.fail
         rw [semAtD_succ, semAtDF]; exact r
     refine ⟨⟨fun s args H vs H' ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 => ?_⟩, fun fk hk =>
       ⟨fun s args H ret a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 => ?_⟩⟩
@@ -156,11 +200,11 @@ theorem gen_defs_runV (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) 
     (hov : ∀ k g, k < n → P.ov k = some g → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb))
     (hd : ∀ k, k < n → (dA ds k).npw < 2 ^ 20 ∧ (dA ds k).npw ≤ (dA ds k).nslots ∧ OkV (scAt P ds k) (dA ds k).body ∧
       wd (scAt P ds k) (dA ds k).body = (dA ds k).nres ∧ (∀ j, rd (dA ds k).body j → j < (dA ds k).npw) ∧
-      OpV (dA ds k).body ∧ (dA ds k).nslots < 251 ∧ (dA ds k).nres < 251) :
+      OpV (dA ds k).body ∧ (dA ds k).nslots < 251 ∧ (dA ds k).nres < 251 ∧ Dp (scAt P ds k) (dA ds k).body ≤ 250) :
     ∀ k, k < n → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
   refine progRunO P ds C IG E0 c28 KL hig he hcb hinp hinw hc18 h6 hal kap hb2k n (fun k hk ho => ?_) htl hov
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := hd k hk
-  exact ⟨⟨a1, a2, a3, a4, a5, hC k hk ho⟩, a6, a7, a8⟩
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := hd k hk
+  exact ⟨⟨a1, a2, a3, a4, a5, hC k hk ho⟩, a6, a7, a8, a9⟩
 
 /-- on any J program holding Gen's def templates: every def, all outcomes -/
 theorem gen_defs_runO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) (E0 : Nat) (c28 : UInt64)
@@ -171,7 +215,7 @@ theorem gen_defs_runO (P : PC) (ds : List DefA) (C : List J) (IG : St → Prop) 
     (hT : ∀ j, j < n → P.T j = h + (defsJ P ds 0 j).length)
     (hd : ∀ k, k < n → (dA ds k).npw < 2 ^ 20 ∧ (dA ds k).npw ≤ (dA ds k).nslots ∧ OkV (scAt P ds k) (dA ds k).body ∧
       wd (scAt P ds k) (dA ds k).body = (dA ds k).nres ∧ (∀ j, rd (dA ds k).body j → j < (dA ds k).npw) ∧
-      OpV (dA ds k).body ∧ (dA ds k).nslots < 251 ∧ (dA ds k).nres < 251) :
+      OpV (dA ds k).body ∧ (dA ds k).nslots < 251 ∧ (dA ds k).nres < 251 ∧ Dp (scAt P ds k) (dA ds k).body ≤ 250) :
     ∀ k, k < n → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (semAt P ds k) (semAtF P ds k) := by
   have at_ : ∀ k, k < n → At C (P.T k) (defT (scAt P ds k) (dA ds k).body (P.T k) (dA ds k).nres) := fun k hk => by
     have := At_defsJ n 0 h hC (fun j hj => by rw [Nat.zero_add]; exact hT j hj) k hk
