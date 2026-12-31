@@ -140,8 +140,14 @@ theorem h_tyAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.tyA
       subst et
       exact ⟨[.tyCross], _, by simp [stepF, et1], ty_leaf R1 3 .ls .ls 3 _ tr hs⟩
     · rw [ite_eq_right c38] at hs; exact (dead _ hs).elim
+  by_cases c38 : bget g (d11 + bget g 3) = 38
+  · have ev : step h = v1 (bset (bset (bset g 31 16384) 3 (bget g 3 + 1)) 25 16384) 62 0 0 := by
+      rw [E]; simp [v96, v128, v94, c38, bb31 g hl31, k1, g3]
+    rw [ev] at hs ⊢
+    obtain ⟨rest, et, tr⟩ := tok_kw r3 rT rts c38 (by decide) (by decide) (by decide)
+    exact ⟨[.tyCross], _, by simp [stepF, et], ty_leaf R1 16384 .b8 .b8 16384 _ tr hs⟩
   · have ev : step h = bset (bset g 31 0) 0 0 := by
-      rw [E]; simp [v96, v128, v94, c6, c3, c36, c35, c37, k0, bb31 g hl31]
+      rw [E]; simp [v96, v128, v94, c6, c3, c36, c35, c37, c38, k0, bb31 g hl31]
     rw [ev] at hs; exact (dead _ hs).elim
 
 end ParInv

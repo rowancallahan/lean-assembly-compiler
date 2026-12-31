@@ -57,7 +57,7 @@ def nsh (z : UInt64) : Nat → W → Bool → Bool → Nat → Nat → Nat → B
 def has (k : Nat) : Nat → W → Bool
   | 0, _ => false
   | f + 1, ts => if ts.length ≤ k then false else match splitTok ts with
-    | some (a, r) => a == [86] || a == [87] || a == T || a == B || a == C || (a == [30] && r.head? != some 31) || has k f r
+    | some (a, r) => a == [86] || a == [87] || a == T || (a == [30] && r.head? != some 31) || has k f r
     | none => false
 /-- a list that is built in a `let` must show its type: numerals and `[]` alone leave it open in Lean (`let y := [10]`, `let z := [] ++ []`), and what comes later may close it as a list of `Nat`.
 So the first word that is no numeral, `[]`, `[`, `,`, `]`, `::` or `++` must be a name, a `put` or an element -/
@@ -82,11 +82,11 @@ def isE (ts : W) : Bool := match splitTok ts with
   | none => false
 /-- the words of `ts` before its last `k` -/
 def sl (ts : W) (k : Nat) : W := ts.take (ts.length - k)
-/-- a number, `w.toUInt8` or `b` as the argument of a `put`, and the rest -/
+/-- a number, `w.toUInt8`, `b` or `( e ).toUInt8` as the argument of a `put`, and the rest -/
 def simple (ts : W) : Option (W × W) := (splitTok ts).bind fun (a, r) =>
   if a.head? = some 5 then some (a, r) else match toU8 a with
   | some w => some (w, r)
-  | none => if a = [6] ∧ B.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
+  | none => if a = [6] ∧ (B.isPrefixOf r ∨ C.isPrefixOf r) then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
 /-- a word behind which no operand starts: a name, a number, a prim -/
 def fnW (a : W) : Bool := (a.head? == some 14 && a != WITH) || a.head? == some 5 || [39, 40, 41, 42, 43, 44, 45, 46, 47, 111, 112].contains (a.headD 0)
 
@@ -264,4 +264,55 @@ def bld (ts : W) : Option W :=
   if has 0 (ts.length + 1) ts = false ∧ anyBare (ts.length + 1) ts = false then some ts
   else (go (ts.length + 1) [] ts).bind fun o => if o.length < 16776000 ∧ has 0 (o.length + 1) o = false then (upto 1 (o.length + 1) o 0).map fun (h, r) => h ++ pre o ++ r else none
 
+/-! ## elements that are any `UInt8` expression
+`elm`, in front of `bld`: an element `E` that is no number, no `w.toUInt8`, no byte of a pattern and no `( e ).toUInt8` becomes `( %c ( ( %d ( E ) ) ) )`, `(E.toUInt64).toUInt8`.
+`dot8`, behind it: `%b`, `%c`, `%d` and a name with `.toUInt8`, `.toUInt64` become the parser's marks 129, 130, 131. -/
+def D : W := nm 100                                                                -- `%d ( e )`: `( e ).toUInt64`
+/-- what follows an element that starts here: from the first `::`, `,` or `]` outside parentheses on; `none` if another word is there that ends an expression, or an operator
+that binds weaker than `::` stands in front of the `::` (`o`) -/
+def elE : Nat → W → Nat → Bool → Option W
+  | 0, _, _, _ => none
+  | f + 1, ts, d, o => (splitTok ts).bind fun (a, r) =>
+    if d = 0 ∧ (a = [15] ∨ a = [31]) then some ts else if d = 0 ∧ a = [86] then (if o then none else some ts)
+    else if d = 0 ∧ ([[1], [LET], [7], [8], [9], [13], [18], [19], [30], [33], [34], [87]].contains a ∨ a = MATCH) then none
+    else elE f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d) (o || (d == 0 && [[32], [10], [11], [22], [26], [27], [20], [23]].contains a))
+/-- the element that ends `n` words before the end is one that `tr` reads: a number, `w.toUInt8`, `( %b .. )`, `( %c .. )` -/
+def stdE (ts : W) (n : Nat) : Bool := match splitTok ts with
+  | some (a, r) => ((a.head? == some 5 || (toU8 a).isSome) && r.length == n) || (a == [6] && (B.isPrefixOf r || C.isPrefixOf r) && (PrjSpec.close (r.length + 1) r 0).any fun r1 => r1.length == n)
+  | none => false
+/-- an element starts here that has to be marked; `l`: directly inside a `[` -/
+def genE (l : Bool) (ts : W) : Bool := match elE (ts.length + 1) ts 0 false with
+  | some r => r.length != ts.length && (l || r.head? == some 86) && !stdE ts r.length
+  | none => false
+/-- `elm` up to a `)` or `]` around it, and the rest; `o`: an element has been opened, `s`: an element can start -/
+def elm : Nat → Bool → Bool → Bool → W → W × W
+  | 0, _, _, _, ts => ([], ts)
+  | f + 1, l, o, s, ts => match splitTok ts with
+    | none => ([], ts)
+    | some (a, r) =>
+      let g := s && genE l ts
+      let p := if g then [6] ++ C ++ [6, 6] ++ D ++ [6] else []
+      let e := if o then [7, 7, 7, 7] else []
+      if a = [7] ∨ a = [31] then (e, ts)
+      else if a = [6] ∨ a = [30] then
+        let (w, r1) := elm f (a == [30]) false true r
+        let (w', r2) := elm f l (o || g) false r1.tail
+        (p ++ a ++ w ++ r1.take 1 ++ w', r2)
+      else if a = [86] ∨ a = [15] then let (w, r1) := elm f l false true r; (e ++ a ++ w, r1)
+      else let (w, r1) := elm f l (o || g) ([[9], [13], [19], [33], [34], [87]].contains a) r; (p ++ a ++ w, r1)
+/-- the pass over the text: the text itself if no `::` or `[ e` is in it; fewer than 2^24 words out -/
+def elms (ts : W) : Option W := if has 0 (ts.length + 1) ts = false then some ts else
+  let (o, r) := elm (ts.length + 1) false false false ts; if r = [] ∧ o.length < 2 ^ 24 then some o else none
+
+/-- `.toUInt64` -/
+def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
+/-- `y.toUInt8` is `( %c y )`, `y.toUInt64` is `( %d y )`; the marks as words of their own, so that the types stage reads them as prims with one argument.
+One of nano's own words in front (`rd.toUInt8`) stays: the types stage knows no such value and refuses it -/
+def dot8 : Nat → W → W
+  | 0, _ => []
+  | f + 1, ts => match splitTok ts with
+    | none => []
+    | some (a, r) => (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length ∧ RES.contains (a.take (a.length - 17) ++ [0]) = false then [6, 130] ++ a.take (a.length - 17) ++ [0, 7]
+      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 131] ++ a.take (a.length - 19) ++ [0, 7]
+      else if a = B then [129] else if a = C then [130] else if a = D then [131] else a) ++ dot8 f r
 end BldSpec

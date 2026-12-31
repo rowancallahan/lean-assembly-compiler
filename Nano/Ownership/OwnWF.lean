@@ -66,6 +66,8 @@ theorem ndAr_cl : NdCl NdAr where
   prim _ _ ps _ xs hp hl h := ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩
   blt _ _ _ _ _ hp ht hl h := blt_of (fun _ he => (ndArL_iff _).2 (by simpa using he)) (fun _ _ na nb => ⟨na, nb⟩) trivial
     (fun _ _ ps _ xs hp hl h => ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩) hp ht hl h
+  hid _ h := ⟨⟨⟨h, trivial⟩, trivial⟩, trivial⟩
+  one _ _ _ h := ⟨h, trivial⟩
   nil := ⟨fun _ _ => rfl, trivial⟩
   cont _ h := h
 

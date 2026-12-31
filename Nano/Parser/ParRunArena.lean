@@ -81,6 +81,9 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
       split at h
       · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
         exact bltNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+        exact markNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi
       · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
         exact callInv_mkNode h2 (fun e => absurd e (by decide)) hi
     | df j =>
@@ -94,6 +97,16 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
           exact callInv_mkNode h2 (fun _ => hj) hi
         · cases h
       · cases hg
+  case mkBin op =>
+    simp only [stepF] at h
+    repeat' split at h
+    all_goals first
+      | (cases h; done)
+      | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+         first
+         | exact callInv_mkNode h2 (fun e => absurd e (by decide)) hi
+         | exact byteNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi
+         | exact natNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi)
   case argName =>
     simp only [stepF] at h
     repeat' split at h

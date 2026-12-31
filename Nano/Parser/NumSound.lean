@@ -328,8 +328,132 @@ theorem k6_ok {t : Buf} {ts : List T3} {c w k : Nat} {Y : T} (I : Inv ts t) (ht 
   refine ⟨_, (I.push (by omega) 10 (u k) (cd Y)).1, ?_⟩
   rw [rs, ← len1]; rfl
 
+/-- the statement of `ty_ok` for one node -/
+abbrev TyOk (x : Buf) (np : Nat) (e : Nd) : Prop := ∀ {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X : T} {r : Buf}, Inv ts t →
+  x.drop i = e.ser ++ r → NB np e → w < i → (go n x (vs ts t i w X)).1 = 1 →
+  ∃ T, ty X e = some T ∧ Post n x ts (vs ts t i w X) (ev e) i (i + e.ser.length) w T
+
+/-- two operands that are no shift's: from the push of their task on -/
+theorem two_ok {a b : Nd} (A : TyOk x np a) (B : TyOk x np b) {m : Nat} {t : Buf} {ts : List T3} {i j w : Nat} {X : T} {r : Buf} (I : Inv ts t)
+    (ht : t.length < 2 ^ 40) (hxl : x.length < 2 ^ 23) (hxa : x.drop j = a.ser ++ (b.ser ++ r)) (hij : i ≤ j) (hna : NB np a) (hnb : NB np b) (hw : w < j)
+    (h1 : (go m x (k4 (u27 t (u ts.length) 0 (cd X) 0) (u ts.length + 1) 1 2 0 (u j) (cd .num) (u w))).1 = 1) :
+    ∃ p q r4, ty .num a = some p ∧ ty .num b = some q ∧ (NumSpec.join (ev b) p q).map opT = some r4 ∧
+      Post m x ts (k4 (u27 t (u ts.length) 0 (cd X) 0) (u ts.length + 1) 1 2 0 (u j) (cd .num) (u w)) (ev a || ev b) i (j + a.ser.length + b.ser.length) w (fit X r4) := by
+  have hxb := drop_shift hxa
+  have la := ser_pos a; have lb := ser_pos b
+  have hcl := drop_len hxb lb
+  obtain ⟨I1, l1⟩ := I.push (by omega) 0 (cd X) 0
+  obtain ⟨t0, I2, e4⟩ := I1.push4 (by omega) 1 2 0 j w .num
+  have e0 : u ts.length + 1 = u (ts ++ [((0 : UInt64), cd X, (0 : UInt64))]).length := len1 ..
+  rw [e0, e4] at h1 ⊢
+  obtain ⟨p, hp, m1, t1, w1, J1, W1, f1⟩ := A I2 hxa hna hw h1
+  have h2 := ge_of h1 f1
+  obtain ⟨m2, t2, J2, f2⟩ := op1_step J1 h2
+  have h3 := ge_of h2 f2
+  have hw1 : w1 < j + a.ser.length := by rcases W1 with ⟨_, _, h⟩ | ⟨_, h⟩ <;> omega
+  obtain ⟨q, hq, m3, t3, w2, J3, W2, f3⟩ := B J2 hxb hnb hw1 h3
+  have h4 := ge_of h3 f3
+  obtain ⟨m4, r4, hr4, J4, f4⟩ := op2_step J3 (W2.test hw1 (by omega) (by omega)) h4
+  have h5 := ge_of h4 f4
+  obtain ⟨m5, J5, f5⟩ := fit_step J4 h5
+  exact ⟨p, q, r4, hp, hq, hr4, m5, t3, w2, J5, W1.app W2 (i := i) hij (by omega) (by omega), by rw [f1, f2, f3, f4, f5]⟩
+
+theorem u36_tag {i : UInt64} (h : (bget x i == 6) = false) : u36 x i = 0 := by unfold u36; rw [h]; rfl
+
 variable (hx0 : x.length < 2 ^ 23)
 include hx0
+
+/-- the statement of `tys_ok` for one list -/
+abbrev TysOk (x : Buf) (np : Nat) (cs : List Nd) : Prop := ∀ {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X r0 : T} {r : Buf},
+  Inv (ts ++ [(10, u cs.length, cd X)]) t → x.drop i = serL cs ++ r → NBL np cs → w < i →
+  (go n x (rs (ts ++ [(10, u cs.length, cd X)]) t i w r0)).1 = 1 →
+  (r0 = .u ∨ r0 = .um) ∧ tys X cs = true ∧ Post n x ts (rs (ts ++ [(10, u cs.length, cd X)]) t i w r0) (evs cs) i (i + (serL cs).length) w .u
+
+/-- a tuple -/
+theorem pair_ok {cs : List Nd} (H : TysOk x np cs) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X : T} {r : Buf} (I : Inv ts t)
+    (hx : x.drop i = (Nd.pair cs).ser ++ r) (hnb : NB np (.pair cs)) (hw : w < i) (h : (go n x (vs ts t i w X)).1 = 1)
+    (hg : u36 x (u i) = 0)
+    (hty : tys (one X cs) cs = true → ty X (.pair cs) = some .u) :
+    ∃ T, ty X (.pair cs) = some T ∧ Post n x ts (vs ts t i w X) (ev (.pair cs)) i (i + (Nd.pair cs).ser.length) w T := by
+  obtain ⟨m, ht, hts, e⟩ := node_step I h
+  have h1 := ge_of h e
+  have hcl := drop_len hx (ser_pos _)
+  have r1 : bget x (u i + 1) = u cs.length := by
+    have := tag1_rd hx (by omega) (by simp [hdr]); simpa [hdr] using this
+  have hln : (Nd.pair cs).ser.length = 2 + (serL cs).length := by simp [Nd.ser]; omega
+  have hxa : x.drop (i + 2) = serL cs ++ r := drop_shift (l1 := [6, u cs.length]) (by rw [hx]; simp [Nd.ser, toU])
+  have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) =
+      k6 t (u ts.length) (u (i + 2)) (u w) (u cs.length) (cd (one X cs)) := by
+    have h1c : (u cs.length = 1) ↔ cs.length = 1 := by
+      have := len_le_serL cs
+      constructor
+      · intro e; have := congrArg UInt64.toNat e; simp [u] at this; omega
+      · intro e; rw [e]; rfl
+    have ec : (if u cs.length == 1 then (if bget x (u i + 2) == 1 then (3 : UInt64) else 0) else cd X) = cd (one X cs) := by
+      match cs, hxa, h1c with
+      | [], _, h1c => rw [ite_eq_right (by simpa using fun e => absurd (h1c.1 e) (by simp))]; rfl
+      | [c], hxa, _ =>
+        have ht := tag_rd (e := c) (r := r) (by simpa [serL] using hxa) (by simp [serL] at hcl hln; omega)
+        rw [u2, u_add, ht]; cases c <;> simp [one, cd, hdr, show u 1 = 1 from rfl]
+      | c :: _ :: _, _, h1c => rw [ite_eq_right (by simpa using fun e => absurd (h1c.1 e) (by simp))]; cases c <;> rfl
+    have g35 : u35 x (u i) = 0 := by unfold u35; rw [tag_rd hx (by omega)]; rfl
+    unfold k8; dsimp only; rw [hg, tag_rd hx (by omega), g35, r1, ec]; simp only [hdr, List.getD_cons_zero, u2, u_add]; rfl
+  rw [e8] at h1 e
+  obtain ⟨t1, J1, e6⟩ := k6_ok I ht
+  rw [e6] at h1 e
+  obtain ⟨_, hN, m2, t2, w2, J2, W2, f2⟩ := H J1 hxa hnb.2 (by omega) h1
+  refine ⟨.u, hty hN, m2, t2, w2, J2, ?_, by rw [hln, ← Nat.add_assoc]; exact e.trans f2⟩
+  rw [hln, ← Nat.add_assoc]
+  simpa only [ev, Bool.false_or] using (W.nil i w).app W2 (i := i) (Nat.le_refl i) (by omega) (by omega)
+
+/-- a primitive's arguments -/
+theorem prim_ok {p : Nat} {as : List Nd} (hp : p < 11) (H : TysOk x np as) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X : T} {r : Buf} (I : Inv ts t)
+    (hx : x.drop i = (Nd.prim p as).ser ++ r) (hnb : NB np (.prim p as)) (hw : w < i) (h : (go n x (vs ts t i w X)).1 = 1)
+    (hty : tys .u as = true → ty X (.prim p as) = some .u) :
+    ∃ T, ty X (.prim p as) = some T ∧ Post n x ts (vs ts t i w X) (ev (.prim p as)) i (i + (Nd.prim p as).ser.length) w T := by
+  obtain ⟨m, ht, hts, e⟩ := node_step I h
+  have h1 := ge_of h e
+  have hcl := drop_len hx (ser_pos _)
+  have r1 : bget x (u i + 1) = u p := by
+    have := tag1_rd hx (by omega) (by simp [hdr]); simpa [hdr] using this
+  have hln : (Nd.prim p as).ser.length = 2 + (serL as).length := by simp [Nd.ser]; omega
+  have hxa : x.drop (i + 2) = serL as ++ r := drop_shift (l1 := [9, u p]) (by rw [hx]; simp [Nd.ser, toU])
+  have hnb0 := hnb
+  obtain ⟨hp32, har, hnl⟩ := hnb
+  have hg : g33 (u p) = u as.length := by
+    rw [har]; exact (UInt64.ofNat_toNat (x := g33 p.toUInt64)).symm
+  have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) = k6 t (u ts.length) (u (i + 2)) (u w) (u as.length) (cd .u) := by
+    have g35 : u35 x (u i) = 0 := by rw [u35_ok hx (by omega) hnb0]; simp only [decide_eq_true_eq]; exact ite_eq_right (by omega)
+    have g36 : u36 x (u i) = 0 := u36_tag (by rw [tag_rd hx (by omega)]; rfl)
+    unfold k8; rw [tag_rd hx (by omega), g35, g36, r1, hg]; simp only [hdr, List.getD_cons_zero, u2, u_add]; rfl
+  rw [e8] at h1 e
+  obtain ⟨t1, J1, e6⟩ := k6_ok (Y := .u) I ht
+  rw [e6] at h1 e
+  obtain ⟨_, hN, m2, t2, w2, J2, W2, f2⟩ := H J1 hxa hnl (by omega) h1
+  refine ⟨.u, hty hN, m2, t2, w2, J2, ?_, by rw [hln, ← Nat.add_assoc]; exact e.trans f2⟩
+  rw [hln, ← Nat.add_assoc]
+  simpa only [ev, Bool.false_or] using (W.nil i w).app W2 (i := i) (Nat.le_refl i) (by omega) (by omega)
+
+/-- a pair with one field that is no operator -/
+theorem u36_other {c : Nd} {i : Nat} {r : Buf} (hx : x.drop i = (Nd.pair [c]).ser ++ r) (hc : ((hdr c).getD 0 0 == 3) = false) : u36 x (u i) = 0 := by
+  have hcl := drop_len hx (ser_pos _)
+  have hln : (Nd.pair [c]).ser.length = 2 + c.ser.length := by simp [Nd.ser, serL]; omega
+  have hx2 : x.drop (i + 2) = c.ser ++ r := drop_shift (l1 := [6, 1]) (by rw [hx]; simp [Nd.ser, serL, toU]; rfl)
+  have r2 : bget x (u i + 2) = (hdr c).getD 0 0 := by rw [u2, u_add]; exact tag_rd hx2 (by omega)
+  unfold u36; rw [r2, hc]; simp
+
+/-- a pair with one field that is an operator: is it one between Nats? -/
+theorem one_bin {op : Nat} {a b : Nd} {i : Nat} {r : Buf} (hx : x.drop i = (Nd.pair [.bin op a b]).ser ++ r) (hnb : NB np (.pair [.bin op a b])) :
+    u36 x (u i) = if 8 < op then 1 else 0 := by
+  have hcl := drop_len hx (ser_pos _)
+  have r1 : bget x (u i + 1) = 1 := tag1_rd hx (by omega) (by simp [hdr])
+  have hx2 : x.drop (i + 2) = (Nd.bin op a b).ser ++ r := drop_shift (l1 := [6, 1]) (by rw [hx]; simp [Nd.ser, serL, toU]; rfl)
+  have hop := hnb.2.1.1
+  have r2 : bget x (u i + 2) = 3 := by rw [u2, u_add]; have := tag_rd hx2 (by omega); simpa [hdr] using this
+  have r3 : bget x (u i + 3) = u op := by
+    have := tag1_rd hx2 (by omega) (by simp [hdr]); rw [u1, u_add] at this; rw [u3, u_add]; simpa [hdr] using this
+  unfold u36; rw [tag_rd hx (by omega), r1, r2, r3, show (8 : UInt64) = u 8 from rfl]
+  simp only [u_lt' (show 8 < 2 ^ 64 by omega) (show op < 2 ^ 64 by omega)]; rfl
 
 mutual
 /-- **an accepted run over a node computes `ty`** -/
@@ -481,33 +605,50 @@ theorem ty_ok : ∀ (e : Nd) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X :
     refine ⟨q, ?_, m3, t3, w2, J3, ?_, by rw [← hj]; exact e.trans (f1.trans (f2.trans f3))⟩
     · simp only [ty, hp, Option.bind_eq_bind, Option.bind_some, hX, hpa, or_false, ite_false, hq]
     · rw [← hj]; exact hWW.top (Nat.le_refl i) (by omega) w
-  | .pair cs, n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+  | .pair [], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (by
+      have hcl := drop_len hx (ser_pos _)
+      have r1 : bget x (u i + 1) = u 0 := by have := tag1_rd hx (by omega) (by simp [hdr]); simpa [hdr] using this
+      unfold u36; rw [r1]; split <;> rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.bin op a b], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+    by_cases ho : 8 < op
+    case neg => exact pair_ok hx0 (tys_ok _) I hx hnb hw h (by rw [one_bin hx0 hx hnb, ite_eq_right ho]) (fun g => by simp only [ty, show op < 9 by omega, ite_true]; exact ite_eq_left g)
     obtain ⟨m, ht, hts, e⟩ := node_step I h
     have h1 := ge_of h e
     have hcl := drop_len hx (ser_pos _)
-    have r1 : bget x (u i + 1) = u cs.length := by
-      have := tag1_rd hx (by omega) (by simp [hdr]); simpa [hdr] using this
-    have hln : (Nd.pair cs).ser.length = 2 + (serL cs).length := by simp [Nd.ser]; omega
-    have hxa : x.drop (i + 2) = serL cs ++ r := drop_shift (l1 := [6, u cs.length]) (by rw [hx]; simp [Nd.ser, toU])
-    have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) =
-        k6 t (u ts.length) (u (i + 2)) (u w) (u cs.length) (cd (if cs.length = 1 then .u else X)) := by
-      have h1c : (u cs.length = 1) ↔ cs.length = 1 := by
-        have := len_le_serL cs
-        constructor
-        · intro e; have := congrArg UInt64.toNat e; simp [u] at this; omega
-        · intro e; rw [e]; rfl
-      have ec : (if u cs.length == 1 then (3 : UInt64) else cd X) = cd (if cs.length = 1 then .u else X) := by
-        by_cases hc : cs.length = 1
-        · simp [hc, cd, show u 1 = 1 from rfl]
-        · simp [h1c, hc]
-      unfold k8; rw [tag_rd hx (by omega), r1, ec]; simp only [hdr, List.getD_cons_zero, u2, u_add]; rfl
+    have hln : (Nd.pair [.bin op a b]).ser.length = 4 + a.ser.length + b.ser.length := by simp [Nd.ser, serL]; omega
+    have hxa : x.drop (i + 4) = a.ser ++ (b.ser ++ r) := drop_shift (l1 := [6, 1, 3, u op]) (by rw [hx]; simp [Nd.ser, serL, toU]; rfl)
+    obtain ⟨hop, hna, hnb'⟩ := hnb.2.1
+    have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) = k4 (u27 t (u ts.length) 0 (cd X) 0) (u ts.length + 1) 1 2 0 (u (i + 4)) (cd .num) (u w) := by
+      have g35 : u35 x (u i) = 0 := by unfold u35; rw [tag_rd hx (by omega)]; rfl
+      unfold k8; dsimp only
+      rw [one_bin hx0 hx hnb, ite_eq_left ho, tag_rd hx (by omega), g35]
+      simp only [hdr, List.getD_cons_zero, show (4 : UInt64) = u 4 from rfl, u_add]; rfl
     rw [e8] at h1 e
-    obtain ⟨t1, J1, e6⟩ := k6_ok I ht
-    rw [e6] at h1 e
-    obtain ⟨_, hN, m2, t2, w2, J2, W2, f2⟩ := tys_ok cs J1 hxa hnb.2 (by omega) h1
-    refine ⟨.u, by simp only [ty, hN, ite_true], m2, t2, w2, J2, ?_, by rw [hln, ← Nat.add_assoc]; exact e.trans f2⟩
-    rw [hln, ← Nat.add_assoc]
-    simpa only [ev, Bool.false_or] using (W.nil i w).app W2 (i := i) (Nat.le_refl i) (by omega) (by omega)
+    obtain ⟨p, q, r4, hp, hq, hr4, m', t', w', J, W', f⟩ := two_ok (ty_ok a) (ty_ok b) (i := i) I ht hx0 hxa (by omega) hna hnb' (by omega) h1
+    have hj : i + 4 + a.ser.length + b.ser.length = i + (Nd.pair [.bin op a b]).ser.length := by omega
+    refine ⟨fit X r4, ?_, m', t', w', J, ?_, by rw [e, f, hj]⟩
+    · simp only [ty, show ¬ op < 9 by omega, ite_false, hp, hq, hr4, Option.bind_eq_bind, Option.bind_some]
+    · have hs : NumSpec.isShift op = false := by simp [NumSpec.isShift]; omega
+      rw [hj] at W'
+      simpa only [ev, evs, hs, Bool.false_or, Bool.or_false] using W'
+  | .pair [.const v], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.loc s w'], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.ite c a b t' e], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.letE s w' v b], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.pair cs], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.call f as], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.prim p as], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.loop z s], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair [.cont e], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (u36_other hx0 hx rfl) (fun g => by simp only [ty, g, ite_true])
+  | .pair (c :: d :: cs), n, t, ts, i, w, X, r, I, hx, hnb, hw, h => pair_ok hx0 (tys_ok _) I hx hnb hw h (by
+      have hcl := drop_len hx (ser_pos _)
+      have r1 : bget x (u i + 1) = u (cs.length + 2) := by have := tag1_rd hx (by omega) (by simp [hdr]); simpa [hdr] using this
+      have q1 : cs.length + 2 ≤ (serL (c :: d :: cs)).length := len_le_serL (c :: d :: cs)
+      have q2 : (Nd.pair (c :: d :: cs)).ser.length = 2 + (serL (c :: d :: cs)).length := by simp [Nd.ser]; omega
+      have ne : (u (cs.length + 2) == 1) = false := by
+        rw [beq_eq_false_iff_ne]; intro g; have q3 : (u (cs.length + 2)).toNat = 1 := by rw [g]; rfl
+        rw [u_toNat (by omega)] at q3; omega
+      unfold u36; rw [r1, ne]; (repeat' split) <;> first | rfl | contradiction) (fun g => by simp only [ty, g, ite_true])
   | .call id as, n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
     obtain ⟨m, ht, hts, e⟩ := node_step I h
     have h1 := ge_of h e
@@ -520,7 +661,9 @@ theorem ty_ok : ∀ (e : Nd) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X :
     have hln : (Nd.call id as).ser.length = 3 + (serL as).length := by simp [Nd.ser]; omega
     have hxa : x.drop (i + 3) = serL as ++ r := drop_shift (l1 := [8, u id, u as.length]) (by rw [hx]; simp [Nd.ser, toU])
     have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) = k6 t (u ts.length) (u (i + 3)) (u w) (u as.length) (cd .u) := by
-      unfold k8; rw [tag_rd hx (by omega), r2]
+      have g35 : u35 x (u i) = 0 := by unfold u35; rw [tag_rd hx (by omega)]; rfl
+      have g36 : u36 x (u i) = 0 := u36_tag (by rw [tag_rd hx (by omega)]; rfl)
+      unfold k8; rw [tag_rd hx (by omega), g35, g36, r2]
       simp only [hdr, List.getD_cons_zero, u3, u_add]; rfl
     rw [e8] at h1 e
     obtain ⟨t1, J1, e6⟩ := k6_ok (Y := .u) I ht
@@ -529,26 +672,36 @@ theorem ty_ok : ∀ (e : Nd) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X :
     refine ⟨.u, by simp only [ty, hN, ite_true], m2, t2, w2, J2, ?_, by rw [hln, ← Nat.add_assoc]; exact e.trans f2⟩
     rw [hln, ← Nat.add_assoc]
     simpa only [ev, Bool.false_or] using (W.nil i w).app W2 (i := i) (Nat.le_refl i) (by omega) (by omega)
-  | .prim p as, n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+  | .prim p [], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+    have hp : p < 11 := by false_or_by_contra; obtain ⟨a', b', g⟩ := nat_two hnb (by omega); cases g
+    exact prim_ok hx0 hp (tys_ok _) I hx hnb hw h (fun g => by simp only [ty, g, ite_true])
+  | .prim p [a], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+    have hp : p < 11 := by false_or_by_contra; obtain ⟨a', b', g⟩ := nat_two hnb (by omega); cases g
+    exact prim_ok hx0 hp (tys_ok _) I hx hnb hw h (fun g => by simp only [ty, g, ite_true])
+  | .prim p (a :: b :: c :: as), n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+    have hp : p < 11 := by false_or_by_contra; obtain ⟨a', b', g⟩ := nat_two hnb (by omega); cases g
+    exact prim_ok hx0 hp (tys_ok _) I hx hnb hw h (fun g => by simp only [ty, g, ite_true])
+  | .prim p [a, b], n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
+    by_cases hp : p < 11
+    · exact prim_ok hx0 hp (tys_ok _) I hx hnb hw h (fun g => by simp only [ty, hp, g, ite_true])
     obtain ⟨m, ht, hts, e⟩ := node_step I h
     have h1 := ge_of h e
     have hcl := drop_len hx (ser_pos _)
-    have r1 : bget x (u i + 1) = u p := by
-      have := tag1_rd hx (by omega) (by simp [hdr]); simpa [hdr] using this
-    have hln : (Nd.prim p as).ser.length = 2 + (serL as).length := by simp [Nd.ser]; omega
-    have hxa : x.drop (i + 2) = serL as ++ r := drop_shift (l1 := [9, u p]) (by rw [hx]; simp [Nd.ser, toU])
-    obtain ⟨hp32, har, hnl⟩ := hnb
-    have hg : g33 (u p) = u as.length := by
-      rw [har]; exact (UInt64.ofNat_toNat (x := g33 p.toUInt64)).symm
-    have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) = k6 t (u ts.length) (u (i + 2)) (u w) (u as.length) (cd .u) := by
-      unfold k8; rw [tag_rd hx (by omega), r1, hg]; simp only [hdr, List.getD_cons_zero, u2, u_add]; rfl
+    have hln : (Nd.prim p [a, b]).ser.length = 2 + a.ser.length + b.ser.length := by simp [Nd.ser, serL]; omega
+    have hxa : x.drop (i + 2) = a.ser ++ (b.ser ++ r) := drop_shift (l1 := [9, u p]) (by rw [hx]; simp [Nd.ser, serL, toU])
+    have g35 : u35 x (u i) = 1 := by rw [u35_ok hx (by omega) hnb]; simp only [decide_eq_true_eq]; exact ite_eq_left (by omega)
+    obtain ⟨-, -, hna, hnb', -⟩ := hnb
+    have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) = k4 (u27 t (u ts.length) 0 (cd X) 0) (u ts.length + 1) 1 2 0 (u (i + 2)) (cd .num) (u w) := by
+      unfold k8
+      rw [tag_rd hx (by omega), g35]
+      simp only [hdr, List.getD_cons_zero, u2, u_add]; rfl
     rw [e8] at h1 e
-    obtain ⟨t1, J1, e6⟩ := k6_ok (Y := .u) I ht
-    rw [e6] at h1 e
-    obtain ⟨_, hN, m2, t2, w2, J2, W2, f2⟩ := tys_ok as J1 hxa hnl (by omega) h1
-    refine ⟨.u, by simp only [ty, hN, ite_true], m2, t2, w2, J2, ?_, by rw [hln, ← Nat.add_assoc]; exact e.trans f2⟩
-    rw [hln, ← Nat.add_assoc]
-    simpa only [ev, Bool.false_or] using (W.nil i w).app W2 (i := i) (Nat.le_refl i) (by omega) (by omega)
+    obtain ⟨p', q, r4, hp', hq, hr4, m', t', w', J, W', f⟩ := two_ok (ty_ok a) (ty_ok b) (i := i) I ht hx0 hxa (by omega) hna hnb' (by omega) h1
+    have hj : i + 2 + a.ser.length + b.ser.length = i + (Nd.prim p [a, b]).ser.length := by omega
+    refine ⟨fit X r4, ?_, m', t', w', J, ?_, by rw [e, f, hj]⟩
+    · simp only [ty, hp, ite_false, hp', hq, hr4, Option.bind_eq_bind, Option.bind_some]
+    · rw [hj] at W'
+      simpa only [ev, evs, Bool.or_false] using W'
   | .loop z s, n, t, ts, i, w, X, r, I, hx, hnb, hw, h => by
     obtain ⟨m, ht, hts, e⟩ := node_step I h
     have h1 := ge_of h e
@@ -559,7 +712,9 @@ theorem ty_ok : ∀ (e : Nd) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X :
     have lz := ser_pos z; have ls := ser_pos s
     have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) =
         k6 t (u ts.length) (u (i + 1)) (u w) (u 2) (cd .u) := by
-      unfold k8; rw [tag_rd hx (by omega)]; simp only [hdr, List.getD_cons_zero, u1, u_add]; rfl
+      have g35 : u35 x (u i) = 0 := by unfold u35; rw [tag_rd hx (by omega)]; rfl
+      have g36 : u36 x (u i) = 0 := u36_tag (by rw [tag_rd hx (by omega)]; rfl)
+      unfold k8; rw [tag_rd hx (by omega), g35, g36]; simp only [hdr, List.getD_cons_zero, u1, u_add]; rfl
     rw [e8] at h1 e
     obtain ⟨t1, J1, e6⟩ := k6_ok I ht
     rw [e6] at h1 e
@@ -586,7 +741,9 @@ theorem ty_ok : ∀ (e : Nd) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X :
     have lz := ser_pos e0
     have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) =
         k6 t (u ts.length) (u (i + 1)) (u w) (u 1) (cd .u) := by
-      unfold k8; rw [tag_rd hx (by omega)]; simp only [hdr, List.getD_cons_zero, u1, u_add]; rfl
+      have g35 : u35 x (u i) = 0 := by unfold u35; rw [tag_rd hx (by omega)]; rfl
+      have g36 : u36 x (u i) = 0 := u36_tag (by rw [tag_rd hx (by omega)]; rfl)
+      unfold k8; rw [tag_rd hx (by omega), g35, g36]; simp only [hdr, List.getD_cons_zero, u1, u_add]; rfl
     rw [e8] at h1 e
     obtain ⟨t1, J1, e6⟩ := k6_ok I ht
     rw [e6] at h1 e

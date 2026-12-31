@@ -89,6 +89,9 @@ theorem len_cl : NdCl (fun e => ∀ w, e = .prim 1 w → w = []) := by
     · injection e with e _; omega
     · cases e
   case blt => intro t pid ps rs xs _ _ _ _ w e; unfold bltNd at e; (repeat' split at e) <;> cases e
+  case one => intro op a b _ w e; cases e
+  case hid => intro a _ w e; unfold hide at e; repeat' split at e
+              all_goals first | (cases e; done) | (simp at e; done) | skip
   all_goals intros; simp_all
 
 /-- arguments read before and after the counter's name -/
@@ -145,7 +148,22 @@ theorem ch_all (f : Nat) :
   case L.nat =>
     intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl nb nl n0 na
     refine nl n0 ?_
-    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simpa [bnds, bndsL] using na.app nb
+    have e : bnds c = bnds a ++ bnds b := by rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [bnds, bndsL]
+    show Ch _ (bnds _) _
+    rw [e]; exact na.app nb
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl n0 na
+    refine nl n0 ?_
+    have e : bnds (byteOp op a b) = bnds a ++ bnds b := by unfold byteOp; simp only; (repeat' split) <;> simp [bnds]
+    show Ch _ (bnds _) _
+    rw [e]; exact na.app nb
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na
+    have e : bnds e = bnds a := by
+      unfold mark at hm; repeat' split at hm
+      all_goals first | (cases hm; simp [hide, bnds, bndsL]; done) | cases hm
+    show Ch _ (bnds _) _
+    rw [e]; exact na
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact ng ps
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng

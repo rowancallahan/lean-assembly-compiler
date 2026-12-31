@@ -126,6 +126,10 @@ def u96 : Nat → Buf → UInt64 → UInt64 → UInt64
 -- the node at i is an operator between two Nats, `+ - *` (prims 11 12 13): 1
 def u35 (x : Buf) (i : UInt64) : UInt64 := if bget x i == 9 then (if 10 < bget x (i + 1) then 1 else 0) else 0
 
+-- the node at i is a pair with one field around an operator between two Nats, `/ %` (the operators 9 10): 1
+def u36 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 6 then (if bget x (i + 1) == 1 then (if bget x (i + 2) == 3 then (if 8 < bget x (i + 3) then 1 else 0) else 0) else 0) else 0
+
 -- the node at i is an operator (no shift) with a plain number as an operand, or an `if` with one as a branch (`numN`): 1
 def u121 (x : Buf) (i : UInt64) : UInt64 :=
   if (if u35 x i == 1 then 3 else bget x i) == 3 then
@@ -227,8 +231,8 @@ def k8 (x t : Buf) (tt c v w : UInt64) : Buf × (UInt64 × (UInt64 × (UInt64 ×
   else if g == 4 then k4 (u27 t tt 6 v 0) (tt + 1) 1 3 0 (c + 2) 0 w
   else if g == 5 then (if v == 0 then k5 t tt c 5 w else k4 t tt 9 v 0 (c + 3) 0 c)
   else if u35 x c == 1 then k4 (u27 t tt 0 v 0) (tt + 1) 1 2 0 (c + 2) 0 w
-  else if (if g == 6 then (if bget x (c + 1) == 1 then bget x (c + 2) else 0) else 0) == 3 then k4 (u27 t tt 0 v 0) (tt + 1) 1 2 0 (c + 4) 0 w   -- a pair with one field around an operator: `/`, `%` on Nats
-  else if g == 6 then k6 t tt (c + 2) w (bget x (c + 1)) (if bget x (c + 1) == 1 then 3 else v)
+  else if u36 x c == 1 then k4 (u27 t tt 0 v 0) (tt + 1) 1 2 0 (c + 4) 0 w   -- a pair with one field around an operator: `/`, `%` on Nats
+  else if g == 6 then k6 t tt (c + 2) w (bget x (c + 1)) (if bget x (c + 1) == 1 then (if bget x (c + 2) == 1 then 3 else 0) else v)
   else if g == 8 then k6 t tt (c + 3) w (bget x (c + 2)) 3
   else if g == 9 then k6 t tt (c + 2) w (g33 (bget x (c + 1))) 3
   else if g == 10 then k6 t tt (c + 1) w 2 3

@@ -34,7 +34,7 @@ def TupSpec (n : Nat) : Prop := ∀ ks st fin cx, StarN n (.expr 0 0 :: .tupRest
   ∃ w st' n', n' < n ∧ Post st st' st.vals w ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧
     ShNN w.sh ∧
     (VT (rows st) w → w.isInp = false →
-      ∀ f, 4 * st.toks.length + 5 ≤ f → pTup f cx (.k 15 :: st.toks) st.nx = some (w.toNd, w.sh.getD .uw, st'.toks, st'.nx))
+      ∀ f, 4 * st.toks.length + 5 ≤ f → pTup f cx (.k 15 :: st.toks) st.nx = some (w.toNd, uwS w.sh, st'.toks, st'.nx))
 
 
 theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
@@ -104,6 +104,6 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     simp only at p2
     rw [pTup_eq, pE]; simp only [Option.bind_some, fld_shape ht hb hnx hxp, hr]
     rw [p2]
-    simp [hxl, hyr, pairNode_toNd hnx hny, hst3]
+    simp only [hxl, hyr, Option.map_some, pairNode_toNd hnx hny, hst3]; rfl
 
 end ParRun

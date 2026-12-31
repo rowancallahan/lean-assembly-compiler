@@ -42,7 +42,7 @@ def m (x : List UInt8) : List UInt8 := let o := put [] 257; match o with
   | a :: _ => put [] a.toUInt64
 == list-length valid
 def m (x : List UInt8) : List UInt8 := let o := put [] 257; put [] o.length.toUInt64
-== list-append valid
+== list-append same
 def m (x : List UInt8) : List UInt8 := let o := put [] 257; o ++ o
 == struct-eq valid
 structure S where
@@ -89,7 +89,7 @@ def g : Nat → UInt64 → UInt64
 def m (x : List UInt8) : List UInt8 := let o := put [] 1; put [] (g (len o) 0)
 == built-shadows-input same
 def m (x : List UInt8) : List UInt8 := let a := len x; let x := put [] 300; let b := len x + a; put (put x (rd x 0 >>> 1)) b
-== input-alias valid
+== input-alias same
 def m (x : List UInt8) : List UInt8 := let o := x; put [] (rd o 0)
 == name-o valid
 def f (o : List UInt8) : UInt64 := rd o 0 >>> 1

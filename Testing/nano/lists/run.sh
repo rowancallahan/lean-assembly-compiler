@@ -25,4 +25,8 @@ python3 "$H/building/pairs.py" "$B/check" "$O/free" "$O/pairs"          # each f
 if [ "$(uname -m)" = x86_64 ] && command -v qemu-aarch64 aarch64-linux-gnu-gcc > /dev/null; then python3 "$H/building/targets.py" "$O/free" "$O/pairs" 300 "$SEED"; else echo "SKIP targets.py: needs an x86-64 host, qemu-aarch64 and aarch64-linux-gnu-gcc"; fi
 python3 "$H/building/bldplant.py" "$O/bldplant"
 python3 "$H/building/people.py" "$B/check" "$O/free" "$O/people" | tail -1
+# 6. UInt8 as a type (uint8/, Testing/notes/UINT8.md): rules against Lean, machine code against Lean, code takes what the rules take, planted mistakes
+python3 "$H/uint8/fuzz.py" "$B/check" "$O/u8" 900 "$SEED" | tail -1
+python3 "$H/uint8/machine.py" "$B/check" "$O/free" "$O/u8m" 600 "$SEED" | tail -1
+python3 "$H/uint8/plant.py" "$R" "$O/u8plant"
 echo "lists: OK"

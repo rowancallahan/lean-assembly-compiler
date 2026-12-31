@@ -13,8 +13,10 @@ def PrimConcl (n md : Nat) (ks : List Frame) (st fin : St) (cx : Cx) : Prop :=
 
 /-- the call-like heads of a primary (box G / box B: `args` runs) -/
 def HCall (n : Nat) : Prop := ∀ md ks st fin cx, StarN n (.prim md :: ks, st) ([], fin) → CxRel st cx → CxNN st →
-  ((∃ x r, st.toks = .id x :: r ∧ findB st.binds x = none) ∨ (∃ t r, st.toks = .k t :: r ∧ 38 < t ∧ t < 48)) →
+  ((∃ x r, st.toks = .id x :: r ∧ findB st.binds x = none) ∨ (∃ t r, st.toks = .k t :: r ∧ 38 < t ∧ t < 48) ∨ (∃ t r, st.toks = .k t :: r ∧ 128 < t ∧ t < 132)) →
   PrimConcl n md ks st fin cx
+
+theorem numS_nnt (v : Nat) : ShNN (numS v) := fun s h => by unfold numS at h; split at h <;> cases h; rfl
 
 theorem leaf_tc {v : RN} (h : v.kids = []) : v.toNd.tailCont = false := by
   obtain ⟨t, a, b, s, p, ks⟩ := v
@@ -50,7 +52,7 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
   refine ⟨v, st1, n, by omega, ?_, by rw [hst]; exact hlt, h1, ?_, fun _ => ?_⟩
   · rw [hst]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, by simp; omega, Nat.le_refl _, rfl⟩
   · cases hl with
-    | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h
+    | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact numS_nnt _
     | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
     | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
     | loc ht hbd hlo =>
@@ -177,7 +179,7 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     have hne := hni e (by simp); have hnw := hni w (by simp)
     obtain ⟨t, ht', hpt, hSPe, hf⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows] using this)
     have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this) hnw
-    refine ⟨.s (.p l rr), ⟨by simp [RN.sh], by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
+    refine ⟨.s (.p l rr), ⟨.inl (by simp [RN.sh]), by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
       (by show _ = false; rw [pairNode_toNd hne hnw]; rfl),
       fun hm => by rw [pairNode_toNd hne hnw]; exact hSPe (bm_eq_one.mpr hm), fun f hf' _ => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
@@ -206,7 +208,7 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     rw [ht, pApp_paren, pAtom_paren, hfirst]; simp only [Option.bind_some, hr2]
     rw [pE']; simp only [Option.bind_some, fld_shape ht' hb hne hxp, hr2]
     rw [p2]
-    simp [hxl, hyr, pairNode_toNd hne hnw, hst3]
+    simp only [hxl, hyr, Option.map_some, pairNode_toNd hne hnw, hst3]
 
 
 theorem prim_sound {n : Nat} (hE : ∀ n' < n, ExprSpec n') (hcall : HCall n) : PrimSpec n := by
@@ -226,7 +228,8 @@ theorem prim_sound {n : Nat} (hE : ∀ n' < n, ExprSpec n') (hcall : HCall n) : 
   | paren ht => exact prim_paren (fun n' hn' => hE n' (by omega)) hc hnn ht (by simpa using h1)
   | self ht hb _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
   | call ht hb _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
-  | primTok ht h1' h2' => exact hcall md ks st fin cx h hc hnn (Or.inr ⟨_, _, ht, h1', h2'⟩)
+  | primTok ht h1' h2' => exact hcall md ks st fin cx h hc hnn (Or.inr (Or.inl ⟨_, _, ht, h1', h2'⟩))
+  | mark ht h1' => exact hcall md ks st fin cx h hc hnn (Or.inr (Or.inr ⟨_, _, ht, h1'⟩))
 
 /-- the expression refinement, given the call-like heads -/
 theorem all_specs (hcallOf : ∀ n, (∀ n' < n, ExprSpec n') → HCall n) :

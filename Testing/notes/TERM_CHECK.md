@@ -53,6 +53,7 @@ from an older green, so they accept fewer programs):
   `put (put [] 1) 2`. The hidden defs must be exactly the defs `cpI`, `apI`, `cpB`, `apB`, `nilO` of `terms_lemmas.lean`, as for `@`; then two lemmas say what they are: a copy is `o ++ x` (`apI_eq`, `apB_eq`), a `put` is `o ++ [b]` (`put_eq`).
   Column `proved-lists`. **The proof is for lists shorter than 2^64 bytes:** the index is a `UInt64`, a longer list would be copied wrong. The input has at most 2^20 bytes.
   Mistakes that must be reported (`LISTS` in terms.py, with SABOTAGE=1): the last byte lost, the first, reversed, one byte more, elements in another order, `[7] ++ x` for `x ++ [7]`.
+  **Not compared:** a program that names `UInt8` outside `List UInt8` (UINT8.md): nano's term has a `UInt64` there. terms.py prints the list of such programs; `lists/uint8/fuzz.py` and `machine.py` compare values with Lean.
   **Not covered:** a def by cases on a list (`| [] => .. | b :: t => ..`). It becomes a loop with other parameters, and no program of this check's sets has one that nano takes; `lists/building/rules.py` compares their values.
 
 ## 2. What the normaliser does, and what is trusted

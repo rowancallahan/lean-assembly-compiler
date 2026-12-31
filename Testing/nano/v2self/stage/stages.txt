@@ -2465,7 +2465,7 @@ b5ab24da10fd op_probe/p661 types
 985f9e4c6247 op_probe/p666 value
 65d6715fcbeb op_probe/p667 value
 941e2112fe67 op_probe/p668 types
-4348ba22c212 op_probe/p669 types
+4348ba22c212 op_probe/p669 building
 0643e12a98ee op_probe/p670 types
 47f0b1f6fbe6 op_probe/p671 hole
 52a2c9dddb88 op_probe/p672 hole
@@ -2530,7 +2530,7 @@ bc817d1359c8 op_probe/p741 types
 774cd40ec064 op_probe/p745 parser
 8155887450bc op_probe/p746 parser
 cb33a5e95604 op_probe/p747 parser
-86264eee6409 op_probe/p748 parser
+86264eee6409 op_probe/p748 building
 7085515632ca op_probe/p749 parser
 ff072c939a6f op_probe/p750 hole
 654fc001b608 op_probe/p751 hole
@@ -2700,9 +2700,7 @@ f541fe7a93cb probes/narrow_p175 lexer
 f02b4d967275 probes/narrow_p177 lexer
 ea1f3a4366da probes/narrow_p186 fun
 c9e89cef8c97 probes/narrow_p187 parser
-179c5751aa0b probes/narrow_p189 parser
-7fca0eb261a9 probes/narrow_p198 parser
-4cb7c7e0b11d probes/narrow_p206 parser
+7fca0eb261a9 probes/narrow_p198 main
 54a7cb3df2a1 probes/narrow_p220 types
 c749d6ea462b probes/narrow_p222 parser
 d6d18617c898 probes/narrow_p223 parser
@@ -2717,7 +2715,6 @@ d71b102aae35 probes/narrow_p257 parser
 567838e7d5f5 probes/narrow_p258 number
 f96c977fb9fc probes/narrow_p263 match
 e428935b9566 probes/narrow_p264 parser
-e86f0ac20687 probes/narrow_p266 match
 40cb21dbc023 probes/narrow_p268 match
 2259e8447c64 probes/narrow_p270 match
 88354c80eff9 probes/narrow_p272 parser

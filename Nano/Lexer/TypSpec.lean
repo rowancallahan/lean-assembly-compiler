@@ -326,7 +326,7 @@ def close : List Fr → St → Option St
 def isOp (k : UInt64) : Bool := (10 ≤ k && k ≤ 12) || k == 22 || k == 24 || k == 25 || (26 ≤ k && k ≤ 29)
 /-- how many arguments a primitive has -/
 def prim (k : UInt64) : Option Nat :=
-  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 then some 1 else if k = 46 then some 3
+  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 then some 1 else if k = 46 then some 3
   else if 40 ≤ k ∧ k ≤ 47 then some 2 else none
 
 /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/

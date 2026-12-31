@@ -38,6 +38,13 @@ theorem lenTy_all (f : Nat) :
     rcases natNd_cases hc with ⟨h, rfl⟩ | ⟨-, rfl⟩
     · intro as' e; injection e with e _; omega
     · nofun
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _
+    exact nl (by intro _ e; simp only [byteOp] at e; split at e <;> cases e)
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _ _ e'
+    simp only [mark] at hm; repeat' split at hm
+    all_goals first | (cases hm; cases e') | cases hm
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)

@@ -25,3 +25,17 @@ kernels (23) | 256907195
 types.lean | 40901340
 sums.lean | 42674916
 self_S, per 1000 bytes | 10441122
+
+## lists step 2 (819569601: a stage more in front of ownership for `++`, and for list patterns and built lists): rv2arm.lean +4.2 %, the compiler's own text +4.8 %; the check of the output block after it adds 0.003 %. 3.0 of the 4.2 is one scan of the compiler, t423, to be repaired with the step after UInt8. Accepted (below the owner's 10 %)
+rv2arm.lean | 107408213
+kernels (23) | 262569402
+types.lean | 41838156
+sums.lean | 43614461
+self_S, per 1000 bytes | 10946732
+
+## UInt8 (b89d19bef): rv2arm.lean +4.3 %, the compiler's own text +3.9 %. 2.5 of the 4.3 is the scan t448, which copies every word; 0.8 is t402, run a second time in t446. t448 and t423 are to be repaired in the step that makes a byte a field
+rv2arm.lean | 112064797
+kernels (23) | 268161308
+types.lean | 42840543
+sums.lean | 44635257
+self_S, per 1000 bytes | 11368948

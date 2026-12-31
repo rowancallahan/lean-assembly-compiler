@@ -38,12 +38,12 @@ def asgHeap (g : Buf) (a wv n1 z : UInt64) : Buf :=
 
 theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < ly%cap) (h27 : bget g 27 = J.toUInt64) (hJ : J < ly%npar) (hl : ly%hsh ≤ g.length) (hne : a ≠ bget g 4)
-    (hwb : (bget g 25).toNat < 5 + 8192)
+    (hwb : ¬ 16383 < bget g 25 → (bget g 25).toNat < 5 + 8192)
     (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) ≠ 1)
-    (hcap : ¬ (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)) :
+    (hcap : ¬ (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)) :
     v133 g a b = v1 (asgHeap g a (bget g 25)
         (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)
-        (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2))) 68 (a + 1) b := by
+        (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2))) 68 (a + 1) b := by
   have r1 := rowCell i0 hi0 1 (by decide); have r2 := rowCell i0 hi0 2 (by decide); have r3 := rowCell i0 hi0 3 (by decide)
   have cr2 := defCell D hD 2 (by decide); have cr6 := defCell D hD 6 (by decide)
   simp only [show (1 : UInt64).toNat = 1 from rfl, show (2 : UInt64).toNat = 2 from rfl, show (3 : UInt64).toNat = 3 from rfl,
@@ -103,17 +103,21 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
       rcases Nat.lt_or_ge (bget g 25).toNat 5 with h | h
       · exact absurd (UInt64.lt_iff_toNat_lt.mpr h) h5
       · exact h
-    have sr := shapeRow (bget g 25) h5' hwb 2 (by decide)
-    simp only [h5, ite_false]
-    rw [A _ _ _ _ (Or.inl (by rw [sr]; simp; omega))]
+    by_cases h16 : 16383 < bget g 25
+    · simp only [h5, h16, ite_true, ite_false]
+      simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
+      have hc := hcap; simp only [h5, h16, ite_true, ite_false] at hc; rw [ite_eq_right hc]
+    have sr := shapeRow (bget g 25) h5' (hwb h16) 2 (by decide)
+    simp only [h5, h16, ite_false]
+    rw [A _ _ _ _ (Or.inl (by rw [sr]; have := hwb h16; simp; omega))]
     simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, ite_false] at hc; rw [ite_eq_right hc]
+    have hc := hcap; simp only [h5, h16, ite_false] at hc; rw [ite_eq_right hc]
 
 theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < ly%cap) (h27 : bget g 27 = J.toUInt64) (hJ : J < ly%npar) (hl : ly%hsh ≤ g.length) (hne : a ≠ bget g 4)
-    (hwb : (bget g 25).toNat < 5 + 8192)
+    (hwb : ¬ 16383 < bget g 25 → (bget g 25).toNat < 5 + 8192)
     (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) ≠ 1)
-    (hcap : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)) :
+    (hcap : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)) :
     bget (v133 g a b) 0 = 0 := by
   have r1 := rowCell i0 hi0 1 (by decide); have r2 := rowCell i0 hi0 2 (by decide); have r3 := rowCell i0 hi0 3 (by decide)
   have cr2 := defCell D hD 2 (by decide); have cr6 := defCell D hD 6 (by decide)
@@ -174,11 +178,15 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
       rcases Nat.lt_or_ge (bget g 25).toNat 5 with h | h
       · exact absurd (UInt64.lt_iff_toNat_lt.mpr h) h5
       · exact h
-    have sr := shapeRow (bget g 25) h5' hwb 2 (by decide)
-    simp only [h5, ite_false]
-    rw [A _ _ _ _ (Or.inl (by rw [sr]; simp; omega))]
+    by_cases h16 : 16383 < bget g 25
+    · simp only [h5, h16, ite_true, ite_false]
+      simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
+      have hc := hcap; simp only [h5, h16, ite_true, ite_false] at hc; rw [ite_eq_left hc]; exact bget_bset_zero _
+    have sr := shapeRow (bget g 25) h5' (hwb h16) 2 (by decide)
+    simp only [h5, h16, ite_false]
+    rw [A _ _ _ _ (Or.inl (by rw [sr]; have := hwb h16; simp; omega))]
     simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
-    have hc := hcap; simp only [h5, ite_false] at hc; rw [ite_eq_left hc]; exact bget_bset_zero _
+    have hc := hcap; simp only [h5, h16, ite_false] at hc; rw [ite_eq_left hc]; exact bget_bset_zero _
 
 /-- the cells of `asgHeap` -/
 theorem asg_eff (g : Buf) (a wv n1 z : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
@@ -461,9 +469,9 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) = 1
   · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, k0, k1, cg, ite_true]; exact stat0 _ (by omega)
   have dlt : st.defs.length < ly%cap := by have := rD.curRow; simp only [ite_true] at this; exact this.2
-  by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)
-  · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq sc.bound cg hcp) hs
-  rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq sc.bound cg hcp] at hs ⊢
+  by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)
+  · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq (ShapeCode.low sc) cg hcp) hs
+  rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq (ShapeCode.low sc) cg hcp] at hs ⊢
   -- decode the machine's flags
   have hw3 : bget g 25 = 3 ↔ w = .ls := ⟨fun e => ShapeCode.det (e ▸ sc) .ls, fun e => (e ▸ sc).ls_code⟩
   have hb1 : b = 1 ↔ sz = 1 := ⟨fun e => by rw [← eb, e]; rfl, fun e => UInt64.toNat_inj.mp (by rw [eb, e]; rfl)⟩
@@ -480,7 +488,7 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
     rw [hv]
     simp only [Bool.not_eq_true'] at q3
     simp [hw3, hb1, q1, q2, q3]
-  have ez : (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) = w.width.toUInt64 :=
+  have ez : (if bget g 25 < 5 then 1 else if 16383 < bget g 25 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) = w.width.toUInt64 :=
     v9_cw (o := some w) sc
   have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
   have hw20 : w.width < 2 ^ 20 := by rw [hw] at hty20; exact hty20

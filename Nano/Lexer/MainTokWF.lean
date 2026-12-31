@@ -9,9 +9,9 @@ open ParSpec
 
 /-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 120
 (`{` `}` `⟨` `⟩`, `with`, `structure`, `where`, enums, `deriving` and `Bool`), which `TypSpec.tyDs` removes -/
-def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 121))
-theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 121)) := by
-  unfold dsTag okTag at h; simp at h; omega
+def dsTag (k : Nat) : Bool := okTagB k || (decide (100 ≤ k) && decide (k ≤ 121))
+theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 121)) ∨ ((129 ≤ k) ∧ (k ≤ 131)) := by
+  unfold dsTag okTagB okTag at h; simp at h; omega
 
 /-- the letters of a name: bytes, and not a prelude word.  `NmOK nm` is `nm ≠ [] ∧ NmB nm` -/
 abbrev NmB (nm : List UInt64) : Prop := (∀ c ∈ nm, c.toNat < 256) ∧ nm ∉ preW.map (·.map UInt8.toUInt64)
@@ -267,10 +267,10 @@ theorem cm_ok (t : UInt64) (l : 61 ≤ t) : okTag t.toNat = false := by
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
 
-theorem cmM_ok (t : UInt64) (l : 61 ≤ t) : okTagM t.toNat = false := by
+theorem cmM_ok (t : UInt64) (l : 61 ≤ t) (u : t ≤ 128) : okTagM t.toNat = false := by
   have h := cm_ok t l
   have h21 : t.toNat ≠ 21 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-  simp [okTagM, h, h21]
+  rw [UInt64.le_iff_toNat_le] at u; simp only [UInt64.reduceToNat] at u; simp [okTagM, h, h21]; omega
 
 theorem lexesS_tokWF {n : Nat} {s : List Nat} {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesS n s x ts) :
     TokLS ts := by
@@ -302,9 +302,13 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
     have a14 : t.toNat ≠ 14 := toNat_ne (by decide) h14
     simp only [List.map_cons, detokA, a5, a14, ite_false] at h
     have h21 : t.toNat ≠ 21 := fun e => by rw [e] at hok; exact absurd hok (by decide)
-    cases hk : okTag t.toNat
-    · rw [show okTagM t.toNat = false by simp [okTagM, hk, h21]] at h; simp at h
-    rw [show okTagM t.toNat = true by simp [okTagM, hk], ite_eq_left rfl] at h
+    cases hk : okTagB t.toNat
+    · have e : okTagM t.toNat = false := by
+        unfold okTagB at hk; unfold okTagM
+        rw [Bool.or_eq_false_iff] at hk
+        rw [hk.1, Bool.false_or, show (t.toNat == 21) = false by simpa using h21, Bool.false_or]; exact hk.2
+      rw [e] at h; simp at h
+    rw [okTagB_M hk, ite_eq_left rfl] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by simp at hf; omega) h
     exact ⟨_, .kw t h5 h14 hk h'⟩
   | @num r bs h8 hb _ ih =>
@@ -355,21 +359,21 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
       simp only [UInt64.reduceToNat] at l ⊢; omega
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cmM_ok t l] at h
+    simp [detokA, a5, a14, cmM_ok t l (u.elim (fun u => UInt64.le_trans u (by decide)) (fun u => UInt64.le_trans u.2 (by decide)))] at h
   | @fn r t l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cmM_ok t l] at h
+    simp [detokA, a5, a14, cmM_ok t l (UInt64.le_trans u (by decide))] at h
   | @pr r t _ l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cmM_ok t l] at h
+    simp [detokA, a5, a14, cmM_ok t l (UInt64.le_trans u (by decide))] at h
 
 theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLX ts) (h : tokens ts = some toks) : TokL ts toks := by
   obtain ⟨toks', h'⟩ := tokLX_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)

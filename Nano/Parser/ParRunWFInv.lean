@@ -51,6 +51,7 @@ theorem si_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (he : 
     cases c with
     | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; exact hi
     | df j => si_auto
+  | mkBin op => obtain ⟨-, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> exact hi
   | _ => si_auto
 
 enum_family si from si_all

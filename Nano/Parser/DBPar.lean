@@ -26,9 +26,13 @@ theorem par_cl : NdCl PAr where
   loc _ _ := trivial
   bin _ _ _ na nb := ⟨na, nb⟩
   nat op a b c h na nb := by
-    rcases natNd_cases h with ⟨h, rfl⟩ | ⟨-, rfl⟩
+    have k := natNd_cases h; clear h
+    rcases k with ⟨h, rfl⟩ | ⟨-, rfl⟩
     · refine ⟨?_, (parL_iff _).2 (by simpa using ⟨na, nb⟩)⟩
-      rcases h with rfl | rfl | rfl <;> decide
+      rcases h with rfl | rfl | rfl
+      · exact (by decide : 2 = (C.g33 (11 : Nat).toUInt64).toNat)
+      · exact (by decide : 2 = (C.g33 (12 : Nat).toUInt64).toNat)
+      · exact (by decide : 2 = (C.g33 (13 : Nat).toUInt64).toNat)
     · exact (parL_iff _).2 (by intro x hx; rw [List.mem_singleton.1 hx]; exact ⟨na, nb⟩)
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
@@ -38,6 +42,8 @@ theorem par_cl : NdCl PAr where
     ⟨by rw [dropInp_len ps xs hl, primSig_nI hp], (parL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩
   blt _ _ _ _ _ hp ht hl h := blt_of (fun _ he => (parL_iff _).2 (by simpa using he)) (fun _ _ na nb => ⟨na, nb⟩) trivial
     (fun _ _ ps _ xs hp hl h => ⟨by rw [dropInp_len ps xs hl, primSig_nI hp], (parL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩) hp ht hl h
+  hid _ h := ⟨⟨⟨h, trivial⟩, trivial⟩, trivial⟩
+  one _ _ _ h := ⟨h, trivial⟩
   nil := ⟨rfl, trivial⟩
   cont _ h := h
 

@@ -98,16 +98,20 @@ def v87 (h : Buf) (p : UInt64) : Buf :=
   ||| ((bget h (d11 + (p + 5))) <<< 32) ||| ((bget h (d11 + (p + 6))) <<< 40) ||| ((bget h (d11 + (p + 7))) <<< 48) ||| ((bget h (d11 + (p + 8))) <<< 56);
   bset h 31 z9
 
+-- shapes above all pairs: 16384 a byte, 16385 a number from 256 on
+def v219 (n t : UInt64) : UInt64 :=
+  if n == 0 then (if t == 1 then 2 else if t == 4 then 5 else if 16383 < t then t + 1 else 0)
+  else if n == 16385 then (if t == 1 then 2 else if t == 4 then 5 else 0) else 0
 def v91 (p : UInt64) : UInt64 := if p == 5 then 0 else if p == 8 then 3 else if p == 2 then 2 else if p == 4 then 2 else if p == 7 then 2 else if p == 9 then 2 else 1
 def v92 (p : UInt64) : UInt64 := if p == 1 then 4 else if p == 4 then 3 else if p == 5 then 2 else if p == 8 then 2 else if p == 9 then 2 else 1
-def v90 (p j : UInt64) : UInt64 := if j == 0 then if p < 5 then 3 else 2 else 1
+def v90 (p j : UInt64) : UInt64 := if j == 0 then if p < 5 then 3 else if p < 10 then 2 else if p == 12 then 16384 else 1 else 1
 def v0 (h : Buf) (p : UInt64) : Buf :=
   let t := bget h (d11 + p);
-  let z9 := if 38 < t then if t < 48 then t - 38 else 0 else 0;
+  let z9 := if 38 < t then if t < 48 then t - 38 else if 128 < t then if t < 132 then t - 119 else 0 else 0 else 0;
   bset h 31 z9
 def v94 (h : Buf) (p : UInt64) : Buf :=
   let t := bget h (d11 + p);
-  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else k0;
+  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else if t == 38 then 16384 else k0;
   bset h 31 z9
 def v95 (h : Buf) (p : UInt64) : UInt64 := 1
 def k40 : UInt64 := 15
@@ -264,7 +268,7 @@ def v8 (h : Buf) (j x : UInt64) : Buf :=
   v83 16777216 h j x (bget h (d9 + d10 + (v84 16777216 h (x + 1) 0 &&& 1023)))
 
 def v9 (h : Buf) (s : UInt64) : Buf :=
-  let z9 := if s < 5 then 1 else bget h ((d6 + d8) + 3*(s - 5) + 2);
+  let z9 := if s < 5 then 1 else if 16383 < s then 1 else bget h ((d6 + d8) + 3*(s - 5) + 2);
   bset h 31 z9
 
 def v10 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
@@ -315,11 +319,9 @@ def v100 (h : Buf) (a b : UInt64) : Buf :=
 
 /-- the common type of two nodes, plus 1 (0: none): a plain number (shape 0) takes the type UInt64 (1) or Nat (4) of the other -/
 def v216 (a b : UInt64) : UInt64 :=
-  if a == b then a + 1
-  else if a == 0 then (if b == 1 then 2 else if b == 4 then 5 else 0)
-  else if b == 0 then (if a == 1 then 2 else if a == 4 then 5 else 0)
-  else 0
-
+  if a == b then a + 1 else
+  let r := v219 a b;
+  if 0 < r then r else v219 b a
 def v101 (h : Buf) (a b : UInt64) : Buf :=
   let t := bget h (d11 + (bget h 3) + 0);
   let o := y8 t;
@@ -342,19 +344,28 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
 
 /-- operator `a` between two Nats (`ParSpec.natNd`): `+ - *` are the prims 11 12 13, `/ %` the operators of UInt64 in a pair with one field; no other -/
 def v400 (h : Buf) (a : UInt64) : Buf :=
-  if a < 4 then v5 h 9 (a + 10) 0 4 0 2
+  if a - 1 < 3 then v5 h 9 (a + 10) 0 4 0 2
   else if a < 9 then bset h 0 0
   else
     let h := v5 h 3 a 0 1 0 2;
     v5 h 6 1 0 4 0 1
 
+-- `&&& k` around the last node, a byte
+def v221 (h : Buf) (k : UInt64) : Buf := v5 (v5 h 1 k 0 0 0 0) 3 4 0 16384 0 2
+-- an operator on two bytes
+def v222 (h : Buf) (a : UInt64) : Buf :=
+  let h := if a - 6 < 2 then v221 h 7 else h;
+  let h := v5 h 3 a 0 16384 0 2;
+  if (if a - 1 < 3 then 1 else if a == 6 then 1 else k0) == 1 then v221 h 255 else h
 def v103 (h : Buf) (a b : UInt64) : Buf :=
   let x := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3);
   let y := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3);
-  if (if y < 2 then x else 9) < 2 then v5 h (3) (a) (0) (1) (0) (2)
-  else if v216 x y == 5 then v400 h a
-  else bset h 0 0
-
+  let w := v216 x y;
+  if w == 0 then bset h 0 0 else
+  if w == 2 then v5 h 3 a 0 1 0 2 else
+  if w == 16385 then v222 h a else
+  if w == 5 then v400 h a else
+  if (if w == 1 then 1 else if 16385 < w then 1 else k0) == 1 then v5 h 3 a 0 1 0 2 else bset h 0 0
 def v104b (h : Buf) (a b : UInt64) : Buf :=
   if (bget h (d11 + (bget h 3) + 0)) == 32 then
     let z40 := ((bget h 3) + 1);
@@ -376,7 +387,7 @@ def v104b (h : Buf) (a b : UInt64) : Buf :=
         let v := z21;
         let z40 := ((bget h 3) + 9);
         let h := bset h (3) z40;
-        v5 h (1) (v) (0) (0) (0) (0)
+        v5 h (1) (v) (0) (if v < 256 then 0 else 16385) (0) (0)
       else
         if (bget h (d11 + (bget h 3) + 0)) == 6 then
           let z40 := ((bget h 3) + 1);
@@ -478,8 +489,8 @@ def v107 (h : Buf) (a b : UInt64) : Buf :=
     if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 4)) == 0 then
       let z40 := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3));
       let z41 := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
-      let z40 := if z40 == 0 then 1 else z40;
-      let z41 := if z41 == 0 then 1 else z41;
+      let z40 := if z40 == 0 then 1 else if z40 == 16385 then 1 else z40;
+      let z41 := if z41 == 0 then 1 else if z41 == 16385 then 1 else z41;
       let h := v10 16777216 h z40 z41 0;
       let z40 := ((bget h 25));
       v5 h (6) (2) (0) z40 (0) (2)
@@ -522,7 +533,7 @@ def v110 (h : Buf) (a b : UInt64) : Buf :=
 
 def v111 (h : Buf) (a b : UInt64) : Buf :=
   let c := v216 (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 4))) + 3)) (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 3))) + 3));
-  let c := if c == 1 then k1 else if c == 2 then k1 else if c == 5 then k1 else k0;
+  let c := if c == 1 then k1 else if c == 2 then k1 else if c == 5 then k1 else if 16384 < c then k1 else k0;
   if c == 1 then
     let w := v216 (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3)) (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
     if w == 0 then bset h 0 0 else
@@ -600,7 +611,7 @@ def v116 (h : Buf) (a b : UInt64) : Buf :=
     let h := bset h (3) z40;
     let s := (bget h 11);
     let w := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
-    let w := if w == 0 then 4 else w;
+    let w := if w == 0 then 4 else if w == 16385 then 4 else w;
     let j := (bget h 4);
     let h := v1 h 12 (s) (j);
     let h := v1 h 1 (0) (b);
@@ -625,7 +636,7 @@ def v117 (h : Buf) (a b : UInt64) : Buf :=
     let z21 := bget h 31;
     if 1048575 < s + z21 then bset h 0 0 else
     let h := bset h (11) (s + (z21));
-    if 4 < w then
+    if (if 4 < w then (if w < 16384 then 1 else 0) else k0) == 1 then
       let x := (bget h 29);
       let l := (bget h ((d6 + d8) + 3*(w - 5)));
       let r := (bget h ((d6 + d8) + 3*(w - 5) + 1));
@@ -755,11 +766,18 @@ def v301 (h : Buf) (p b : UInt64) : Buf :=
     let h := v5 h 6 1 0 1 0 1;
     if p == 1 then v5 h 6 1 0 4 0 1 else h
 
+-- a mark (10 `%b`, 11 `%c`, 12 `%d`) of the b operands: one, which must have the type exactly
+def v223 (h : Buf) (p b : UInt64) : Buf :=
+  if (if b == 1 then bget h (d5 + 8 * bget h (d3 + (bget h 8) - 1) + 3) else 0) == (if p == 12 then 16384 else 1) then
+    let h := if p == 11 then v221 h 255 else v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1;
+    v5 h 6 1 0 (if p == 12 then 1 else 16384) 0 1
+  else bset h 0 0
 def v123 (h : Buf) (a b : UInt64) : Buf :=
   if a < d2 then
     let z40 := ((bget h (d7 + 8 * (a) + 3)));
     v5 h (8) (a) (b) z40 (0) (b)
   else if v300 h (a - d2) b == 1 then v301 h (a - d2) b
+  else if d2 + 9 < a then v223 h (a - d2) b
   else
     v5 h (9) (a - d2) (0) (v92 (a - d2)) (0) (b)
 

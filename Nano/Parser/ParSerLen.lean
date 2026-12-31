@@ -38,20 +38,20 @@ theorem serL_fr (j : Nat) (l : List Nd) : (serL (fr j l)).length = (serL l).leng
 
 /-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
 theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 8 * b + 8 ≤ 8 * c) :
-    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 8 * b ≤ 8 * (c + 1) := by
+    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 8 * b + 2 ≤ 8 * (c + 1) := by
   have := serL_dropInp ps xs; simp only [List.length_nil]; omega
 
-/-- at most 8 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
+/-- at most 8 words per consumed token, and 2 less in all (`<<<` on bytes needs them), for every parse function (`pLoop`: on top of the left operand it was given;
 `pCallDef`: 8 more, for the name token `pApp` consumed) -/
 theorem len_all (f : Nat) :
-    (HE (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
-    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
+    (HE (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length + 2 ≤ 8 * ts.length) f) ∧
+    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 8 * r.length + 2 ≤ 8 * ts.length) f) ∧
     (HL (fun _ _ _ a _ ts _ e _ r _ => L e + 8 * r.length ≤ L a + 8 * ts.length) f) ∧
-    (HA (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
-    (HC (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 + 8 * ts.length) f) ∧
-    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 8 * r.length ≤ 8 * ts.length) f) ∧
-    (HT (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
-    (HU (fun _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) := by
+    (HA (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length + 2 ≤ 8 * ts.length) f) ∧
+    (HC (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length + 2 ≤ 8 + 8 * ts.length) f) ∧
+    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 8 * r.length + 2 * as.length ≤ 8 * ts.length) f) ∧
+    (HT (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length + 2 ≤ 8 * ts.length) f) ∧
+    (HU (fun _ _ ts _ e _ r _ => L e + 8 * r.length + 2 ≤ 8 * ts.length) f) := by
   refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
   -- by default: the clause returns a sub-result as it is (fall-throughs), or builds a node of constant size from
   -- the tokens it consumed
@@ -79,12 +79,23 @@ theorem len_all (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl nb nl
     rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;>
       (simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at nl nb ⊢; omega)
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl
+    have : L (byteOp op a b) ≤ L a + L b + 10 := by unfold byteOp; simp only; (repeat' split) <;> simp [L, Nd.ser] <;> omega
+    simp only [List.length_cons] at *; omega
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na
+    have : L e ≤ L a + 6 := by
+      unfold mark at hm; repeat' split at hm
+      all_goals first | (cases hm; simp [L, hide, Nd.ser, serL]; done) | (cases hm; simp [L, hide, Nd.ser, serL]; omega) | cases hm
+    simp only [List.length_cons] at *; omega
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
   case A.blt =>
-    intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ _ ng
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng
+    have hl : 1 ≤ as.length := by rw [pArgs_len hg]; unfold bltSig; split <;> simp
     have : L (bltNd pid (as.map (·.1))) ≤ 8 + (serL (as.map (·.1))).length := by
       unfold bltNd; (repeat' split) <;> simp [L, Nd.ser, serL] <;> omega
     simp only [List.length_cons] at *; omega
@@ -107,7 +118,7 @@ theorem len_all (f : Nat) :
     intro cx ts nx; simp [serL]
   case G.cons =>
     intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng
-    simp only [List.map_cons, serL_len_cons] at ng ⊢; omega
+    simp only [List.map_cons, serL_len_cons, List.length_cons] at ng ⊢; omega
   case T.paren =>
     intro cx tl r nx e t r2 nx1 _ n1; simp only [List.length_cons] at *; omega
   case T.tup =>
@@ -121,7 +132,7 @@ theorem len_all (f : Nat) :
 
 theorem pExpr_len {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) :
     L e + 8 * r.length ≤ 8 * ts.length :=
-  (len_all f).1 _ _ _ _ _ _ _ _ h
+  Nat.le_of_add_right_le ((len_all f).1 _ _ _ _ _ _ _ _ h)
 
 /-! ## headers consume tokens -/
 theorem pTy_le : ∀ f, (∀ ts t r, pTyAtom f ts = some (t, r) → r.length < ts.length) ∧

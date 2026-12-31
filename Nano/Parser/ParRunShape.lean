@@ -42,6 +42,7 @@ theorem stepF_shape {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
       split at h
       · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact ⟨by simp [PushOK, isD], fun e => .inl (by rw [← mkNode_acc h2]; exact e)⟩
       · cases h
+  | mkBin op => obtain ⟨rfl, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> exact ⟨by simp [PushOK, isD], .inl⟩
   | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
     have c := ctr_step rfl h
     refine ⟨?_, fun e => .inl (by rw [c.eq] at e; exact e)⟩

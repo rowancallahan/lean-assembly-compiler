@@ -542,7 +542,7 @@ end
 /-! ### (b) what `nok` reads -/
 
 theorem cnsts_trS : ∀ (s : Sh), ∀ n ∈ cnsts (trS s), n ∈ fixedN
-  | .uw, n, h | .bf, n, h | .nt, n, h => by
+  | .uw, n, h | .b8, n, h | .big, n, h | .bf, n, h | .nt, n, h => by
     simp [trS, shTy, ExprSpec.U, tr, cnsts] at h; subst h; simp [fixedN]
   | .ls, n, h => by
     simp only [trS, shTy, tr, cnsts, List.mem_append, List.mem_singleton] at h

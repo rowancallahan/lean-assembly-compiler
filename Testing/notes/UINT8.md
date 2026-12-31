@@ -1,5 +1,5 @@
 # `UInt8` as a type (step 3a of the lists)
-**State:** in a work tree, saved as `Testing/nano/lists/uint8/B.patch`; not part of the build. Proved there: lexer, parser, expression layer, bridge. The compiler compiles itself (865,080 bytes). Not finished: certificates, Joint, ARM, x86-64, the gate.
+**State:** in the compiler, 865,788 bytes (with the check of the output block); it compiles itself. Built: certificates, source link, bridge, `Joint`, `JointLean`, `JointAccept`, `CleanStop`. Not built here: the RISC-V, ARM and x86-64 packages. The gate has not run. **Tested, not proved per program:** the proof tool has no rule for `UInt8` yet, and the step `terms` lists such programs as not compared. The step does not count as finished before the proof tool gives a theorem about the user's own def.
 
 ## What `UInt8` means in Lean (checked for all 65,536 pairs, `facts.lean`)
 | | as `UInt64` |
@@ -31,7 +31,7 @@ It is the same gap as for `::` and `++`: there, too, the rules and not the theor
 ## Refused, valid in Lean
 * a number from 256 on as a byte (`b + 300`, `def k : UInt8 := 300`); `3 <<< b`; `(3).toUInt8`; a shift behind a number in a `++`;
 * `let y := 3; y + b`: a `let` with a number alone is a `Nat` for good, for `UInt64` too;
-* a byte as a field of a structure, an enum or an `Option`: the owner's decision;
+* a byte as a field of a structure, an enum or an `Option`: the owner agreed (2026-12-30); a small step of its own, after the gate of this one;
 * `b.toNat`, `min`, `max`, `~~~`: left out.
 
 ## Types that Lean finds late
@@ -48,4 +48,4 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 | `plant.py` | 10 planted mistakes, all found by `fuzz.py`. One of them (an element that is a `UInt64` taken without `.toUInt8`) was not found at first: `fuzz.py` had no such program |
 
 ## Another way, not taken
-A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `A.patch` at 1a17e76d2.
+A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `Testing/nano/lists/uint8/A.patch` in commit 1a17e76d2.

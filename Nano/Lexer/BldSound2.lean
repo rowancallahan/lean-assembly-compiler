@@ -259,12 +259,16 @@ theorem t407_eq (L : t.length < 16777216) (i : UInt64) (o : Buf) (h : (t407 t i 
     | none => rfl
     | some v => have := E.1; rw [hh, bF k4] at this; cases this
   rw [En]
-  by_cases k6 : bget t i = 6 ∧ t400 t (t147 t i) = 98
+  have cc : ((if (bget t i == 6) = true then (if (t400 t (t147 t i) == 99) = true then 98 else t400 t (t147 t i)) else 0) == 98) = true ↔ (bget t i = 6 ∧ (t400 t (t147 t i) = 98 ∨ t400 t (t147 t i) = 99)) := by
+    by_cases q : bget t i = 6 <;> by_cases q1 : t400 t (t147 t i) = 99 <;> simp [q, q1]
+  by_cases k6 : bget t i = 6 ∧ (t400 t (t147 t i) = 98 ∨ t400 t (t147 t i) = 99)
   case neg =>
-    rw [ite_eq_right (by intro c; apply k6; by_cases q : bget t i = 6 <;> simp [q] at c ⊢; exact c)] at h; exact absurd rfl h
-  have cc : ((if (bget t i == 6) = true then t400 t (t147 t i) else 0) == 98) = true := by simp [k6.1, k6.2]
+    rw [ite_eq_right (mt cc.1 k6)] at h; exact absurd rfl h
+  replace cc := cc.2 k6
   rw [ite_eq_left cc] at h
-  have BP : B.isPrefixOf (t.drop (t147 t i).toNat) = true := by rw [show B = nm 98 from rfl, ← t400_eq L (by decide), k6.2]; rfl
+  have BP : B.isPrefixOf (t.drop (t147 t i).toNat) = true ∨ C.isPrefixOf (t.drop (t147 t i).toNat) = true := by
+    rw [show B = nm 98 from rfl, show C = nm 99 from rfl, ← t400_eq L (by decide), ← t400_eq L (by decide)]
+    exact k6.2.imp (fun e => by rw [e]; rfl) (fun e => by rw [e]; rfl)
   dsimp only
   rw [ite_eq_left cc, ite_eq_left ⟨(a.one 6 (by decide) (by decide)).2 k6.1, BP⟩]
   have K := t164_ok L 16777216 ((t.drop (t147 t i).toNat).length + 1) (t147 t i) 0 a2 (by omega) (by simp) (by simp; omega)
@@ -275,7 +279,7 @@ theorem t407_eq (L : t.length < 16777216) (i : UInt64) (o : Buf) (h : (t407 t i 
   | some r =>
     rw [hc] at K; obtain ⟨K1, K2, K3, rfl⟩ := K
     generalize t164 16777216 t (t147 t i) 0 = c at *
-    have K4 : (t147 t i).toNat + 6 < c.toNat := close_nm L a2 BP hc K3
+    have K4 : (t147 t i).toNat + 6 < c.toNat := BP.elim (fun BP => close_nm L a2 BP hc K3) (fun BP => close_nm L a2 BP hc K3)
     have s1 : (c - 1).toNat = c.toNat - 1 := subU (by simp; omega)
     have s6 : (t147 t i + 6).toNat = (t147 t i).toNat + 6 := addU (k := 6) (by omega) (by decide)
     refine ⟨_, rfl, ?_, by dsimp only; omega, K3⟩
