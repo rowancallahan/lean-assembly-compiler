@@ -140,6 +140,7 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Box.lean | the whole, for one stay; devices |
 | box.S, BYHAND.md | the way into the box and back, 135 instructions |
 | Way*.lean, BoxCode, BoxDec | its proof |
+| WayPlanted.lean | wrong claims about `down`, shown false; none yet for the way up |
 | Many.lean | many steps |
 | Instr.lean, Witness.lean | runs from concrete states |
 | Planted.lean | planted mistakes |
