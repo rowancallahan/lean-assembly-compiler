@@ -1,4 +1,4 @@
-/- The semantic case split the machine theorems need (`SemCases`: ok / cap / out of room below a bound, for a work block
+/- The semantic case split the machine theorems need (`SemCases`: ok / a stop of the meaning / out of room below a bound, for a work block
 and every code-position table).
 Machine-independent. -/
 import Nano.SelfHost.Bridge.MainConvF
@@ -14,8 +14,8 @@ length of the output block in its topmost word) and every code-position table `T
 def SemCases (ov : Nat → Option HandRun) (p : List DefA) (R : List UInt8 → Nat) (x : List UInt8) (wb wl : Nat) : Prop :=
   (∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧ ∀ T, ∃ vs H', semAt (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = some (vs, H')) ∨
-  (NanoMain.SemF NanoMain.κC p x = .error .cap ∧ ∀ T, semAtF (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = .error .cap) ∨
+  (∃ xk : NanoMain.EStop, NanoMain.SemF NanoMain.κC p x = .error xk.s ∧ ∀ T, semAtF (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length)
+      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = .error xk.f) ∨
   ((∀ T, semAtF (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length) (NanoMain.inpW x) T ov) p (p.length - 1) []
       ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = .error .room) ∧ wl < R x)
 
@@ -28,11 +28,12 @@ theorem semAt_pcT (κ hb : Nat) (c : UInt64) (i : Nat → UInt64) (T T' : Buf) (
   NanoMain.semAt_T (pcOf κ hb c i T' ov) _ p k
 
 theorem sem3 (r : Except NanoMain.Stop (List UInt8)) :
-    (∃ y, r = .ok y) ∨ r = .error .cap ∨ r = .error .stuck := by
+    (∃ y, r = .ok y) ∨ (∃ xk : NanoMain.EStop, r = .error xk.s) ∨ r = .error .stuck := by
   rcases r with f | y
   · cases f
-    · exact Or.inr (Or.inl rfl)
+    · exact Or.inr (Or.inl ⟨.cap, rfl⟩)
     · exact Or.inr (Or.inr rfl)
+    · exact Or.inr (Or.inl ⟨.big, rfl⟩)
   · exact Or.inl ⟨y, rfl⟩
 
 end SimW

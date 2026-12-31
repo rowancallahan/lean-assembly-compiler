@@ -431,7 +431,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           cases h2
           refine .inr ⟨.cap, rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
-          simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
+          simp [evF, evl', primF, prim, push, hge', EStop.s, bind, Except.bind]
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF] at h
       exact .inl (hA.take_fail ini_lt (map_err h))
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
@@ -534,7 +534,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           cases h2
           refine .inr ⟨.cap, rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
-          simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
+          simp [evF, evl', primF, prim, push, hge', EStop.s, bind, Except.bind]
 
 theorem fail_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (hX : CtxR cx K) (p : Nat) (as : List ParSpec.Nd)
@@ -923,9 +923,9 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
     rw [hdm]
     simp only [hal, t2, and_self, ite_true, bind, Except.bind]
     suffices hO : FailOK fl (evF ⟨cx.inp, cx.κ, cx.defs⟩ d.body (args ++ List.replicate (d.nslots - d.npw) (.w 0))) by
-      rcases hO with h' | ⟨h1, h2⟩
+      rcases hO with h' | ⟨xk, h1, h2⟩
       · exact .inl h'
-      · exact .inr ⟨h1, by rw [h2]; rfl⟩
+      · exact .inr ⟨xk, h1, by rw [h2]; rfl⟩
     generalize hbd : d.body = body at t4 hr hx ⊢
     cases t4 with
     | plain tb =>
@@ -994,11 +994,11 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
       have hF := loop_fail cx K fsX hf' oc D hRs hW hX hCR hCF hC hK2 (by omega) (by omega) (by omega) tz ts hz0
         hs0 σ _ n0.toNat σ H _ _ _ fl hLI (by rw [hw0]) (by simp [hw0]) (by rw [hw0] at hx; exact hx)
       simp only [evF, List.cons_append, bind, Except.bind]
-      rcases hF with h' | ⟨h1, h2⟩
+      rcases hF with h' | ⟨xk, h1, h2⟩
       · exact .inl h'
-      · refine .inr ⟨h1, ?_⟩
+      · refine .inr ⟨xk, h1, ?_⟩
         have e : loopRun (fun e => evF ⟨cx.inp, cx.κ, cx.defs⟩ z e) (fun e => evF ⟨cx.inp, cx.κ, cx.defs⟩ s e) n0.toNat
-            (W.w n0 :: (rest ++ List.replicate (d.nslots - d.npw) (W.w 0))) = .error .cap := h2
+            (W.w n0 :: (rest ++ List.replicate (d.nslots - d.npw) (W.w 0))) = .error xk.s := h2
         rw [e]
   · cases hdo
 
@@ -1335,15 +1335,15 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   have hml := means_len inp P.κ ds []
   simp only [List.length_nil, Nat.zero_add] at hml
   have hf' : (meansF inp P.κ [] ds)[ds.length - 1]? = some f := by simpa using hf
-  rcases hDF _ [] [] sp H fl hA0 hA0.top.1 hA0.top.2 rfl hAr h with h' | ⟨h1, h2⟩
+  rcases hDF _ [] [] sp H fl hA0 hA0.top.1 hA0.top.2 rfl hAr h with h' | ⟨xk, h1, h2⟩
   · exact .inl h'
-  · refine .inr ⟨h1, ?_⟩
+  · refine .inr ⟨xk, h1, ?_⟩
     unfold SemF
     rw [List.getLast?_eq_getElem?, hml, hf']
     simp only [h2]
 
 /-- **E's all-room statement**: for every work block, main's kinded E semantics from the empty heap returns `SemF`'s
-result, or fails by `room`, or reports `cap` exactly when `SemF` does -/
+result, or fails by `room`, or reports a stop exactly when `SemF` does -/
 theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : IniOk P.κ)
@@ -1352,7 +1352,7 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     (∃ a l H', semAtF P ds (ds.length - 1) [] sp H = .ok ([a], H') ∧ BufAt P.hb P.κ H' a l ∧
       SemF P.κ ds inp = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P ds (ds.length - 1) [] sp H = .error .room ∨
-    (semAtF P ds (ds.length - 1) [] sp H = .error .cap ∧ SemF P.κ ds inp = .error .cap) := by
+    (∃ xk : EStop, semAtF P ds (ds.length - 1) [] sp H = .error xk.f ∧ SemF P.κ ds inp = .error xk.s) := by
   cases hr : semAtF P ds (ds.length - 1) [] sp H with
   | ok r =>
     left
@@ -1361,9 +1361,9 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     obtain ⟨a, l, e, hb, hS⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hv sp H r.1 r.2 hA0 hs
     exact ⟨a, l, r.2, by rw [← e], hb, hS⟩
   | error fl =>
-    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hSO hv hvf sp H hA0 fl hr with rfl | ⟨rfl, hS⟩
+    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hSO hv hvf sp H hA0 fl hr with rfl | ⟨xk, rfl, hS⟩
     · exact .inr (.inl rfl)
-    · exact .inr (.inr ⟨rfl, hS⟩)
+    · exact .inr (.inr ⟨xk, rfl, hS⟩)
 
 /- [MainConvG] the converse in E's GenStage vocabulary — for a parsed `LinearK` program and an input of
 at most 2^20 bytes: one work bound `R` (uniform in the work base and in Gen's def table T) above which E's semantics
@@ -1377,7 +1377,7 @@ structure OvOKs (ov : Nat → Option HandRun) (sigs : List Sig) (Ks : List (List
   k2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
   val : ∀ inp, OvR ov κC inp sigs Ks p
   ex : ∀ inp, OvEx ov κC inp sigs Ks p
-  exC : ∀ inp, OvExC ov κC inp sigs Ks p
+  exC : ∀ xk inp, OvExC xk ov κC inp sigs Ks p
   fail : ∀ inp, OvFail ov κC inp sigs Ks p
   sh : OvSh ov sigs
 /-- the same for some types and some kinds of the slots: the program keeps the ownership rules, and its routines fit to these -/
@@ -1385,7 +1385,7 @@ def OvOK (ov : Nat → Option HandRun) (p : List ParSpec.DefA) : Prop := ∃ sig
 
 theorem OvOK.none {p} (hp : GenP p) : LinearK p → OvOK (fun _ => none) p := fun ⟨Ks, h1, h2⟩ => by
   obtain ⟨sigs, hTy⟩ := hp.ty
-  exact ⟨sigs, Ks, hTy, h1, h2, fun _ => OvP.none, fun _ => OvP.none, fun _ => OvP.none, fun _ => OvP.none, OvSh.none⟩
+  exact ⟨sigs, Ks, hTy, h1, h2, fun _ => OvP.none, fun _ => OvP.none, fun _ _ => OvP.none, fun _ => OvP.none, OvSh.none⟩
 theorem OvOK.shift {ov p} : OvOK ov p → OvShT ov p := fun ⟨sigs, _, h⟩ => by obtain ⟨G, hT⟩ := h.ty; exact ⟨sigs, G, hT, h.sh⟩
 
 /-- **the work bound** -/
@@ -1395,8 +1395,8 @@ theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun
       (∀ y, SemF κC p x = .ok y → ∃ a l H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
         BufAt (base + 16) κC H' a l ∧ y = l.map UInt64.toUInt8) ∧
-      (SemF κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
-        [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap) := by
+      (∀ xk : EStop, SemF κC p x = .error xk.s → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
+        [] ((base + len) / 8 * 8) (startH (base + 16)) = .error xk.f) := by
   obtain ⟨sigs, Ks, hv⟩ := hv
   obtain ⟨G, hTy⟩ := hv.ty
   have hO := hv.lin; have hK2 := hv.k2
@@ -1405,16 +1405,18 @@ theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun
   cases hS : SemF κC p x with
   | ok y =>
     obtain ⟨R, hR⟩ := main_room p sigs Ks x hTy hO hK2 hil κC hκ y hS _ (hv.val _) (hv.ex _)
-    refine ⟨R, fun T base len h8 h2 h3 => ⟨fun y' hy => ?_, fun h => (by cases h)⟩⟩
+    refine ⟨R, fun T base len h8 h2 h3 => ⟨fun y' hy => ?_, fun _ h => (by cases h)⟩⟩
     cases hy
     exact hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) base len rfl rfl rfl rfl rfl h8 h2 h3
   | error e =>
-    cases e with
-    | stuck => exact absurd hS (hp.not_stuck κC x)
-    | cap =>
-      obtain ⟨R, hR⟩ := main_capR p sigs Ks x hTy hO hK2 hil κC hκ hp.self hS _ (hv.val _) (hv.ex _) (hv.exC _)
+    obtain ⟨xk, rfl⟩ : ∃ xk : EStop, e = xk.s := by
+      cases e with
+      | stuck => exact absurd hS (hp.not_stuck κC x)
+      | cap => exact ⟨.cap, rfl⟩
+      | big => exact ⟨.big, rfl⟩
+    · obtain ⟨R, hR⟩ := main_capR p sigs Ks x hTy hO hK2 hil κC hκ hp.self hS _ (hv.val _) (hv.ex _) (hv.exC _ _)
       exact ⟨R, fun T base len h8 h2 h3 => ⟨fun y hy => (by cases hy),
-        fun _ => hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) base len rfl rfl rfl rfl rfl h8 h2 h3⟩⟩
+        fun xk' h' => (show xk' = xk by cases xk <;> cases xk' <;> first | rfl | cases h') ▸ hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) base len rfl rfl rfl rfl rfl h8 h2 h3⟩⟩
 
 /-- **every work size** -/
 theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
@@ -1423,7 +1425,7 @@ theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandR
     (∃ a l H', semAtF P p (p.length - 1) [] sp H = .ok ([a], H') ∧ BufAt hb κC H' a l ∧
       SemF κC p x = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P p (p.length - 1) [] sp H = .error .room ∨
-    (semAtF P p (p.length - 1) [] sp H = .error .cap ∧ SemF κC p x = .error .cap) := by
+    (∃ xk : EStop, semAtF P p (p.length - 1) [] sp H = .error xk.f ∧ SemF κC p x = .error xk.s) := by
   obtain ⟨sigs, Ks, hv⟩ := hv
   obtain ⟨G, hTy⟩ := hv.ty
   have hO := hv.lin; have hK2 := hv.k2

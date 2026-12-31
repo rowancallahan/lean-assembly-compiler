@@ -48,8 +48,10 @@ structure Stopped (hb p : Nat) (s s' : St) : Prop where
   above : ∀ a, (s.x 31).toNat + 8 * p ≤ a → s'.m a = s.m a
   below : ∀ a, a < hb → s'.m a = s.m a
 
-/-- **the rule for a routine's code**: where `run` gives a result the code goes back with it, and where `run` stops it goes to the stub for this kind of stop -/
+/-- **the rule for a routine's code**: where `run` gives a result the code goes back with it, and where `run` stops it goes to the stub for this kind of stop;
+`nb`: it never stops for a Nat of 2^64 or more -/
 theorem placed_of {p q : Nat} {c : RCode} {g : HandRun} (good : ∀ L, GL (c L)) (ne : ∀ L, c L ≠ []) (keeps : ∀ L, (c L).all dstOk = true)
+    (nb : ∀ hb args sp H, g.run hb args sp H ≠ .error .big)
     (h : ∀ KL C IG hb E0 L, Host KL C IG hb E0 → At C L (c L) → ∀ s args H ret, Called KL IG hb E0 p s args H ret →
       (∀ vs H', g.run hb args (s.x 31).toNat H = .ok (vs, H') → ∃ s', SStarX KL C (L, s) (ret, s') ∧ Returned hb p q s s' vs H') ∧
       (∀ fk, fk ≠ .stuck → g.run hb args (s.x 31).toNat H = .error fk → ∃ s', SStarX KL C (L, s) (stubW fk, s') ∧ Stopped hb p s s')) : Placed p q c g := by
@@ -69,7 +71,7 @@ theorem placed_of {p q : Nat} {c : RCode} {g : HandRun} (good : ∀ L, GL (c L))
     exact ⟨s', r, hH.ig s s' a1 R.x28 R.x29 hs.b hs.w fun a ha => by
         rcases Nat.lt_or_ge a hb with q | q
         · exact R.below a q
-        · exact R.above a (by omega), R.x0⟩
+        · exact R.above a (by omega), R.x0, fun e => absurd (e ▸ a15) (nb _ _ _ _)⟩
 
 /-- a word of the heap that `run` reads: the memory has it, and the code may read it -/
 theorem Called.word {KL : LayW} {IG : St → Prop} {hb E0 p : Nat} {s : St} {args : List UInt64} {H : Hp} {ret : Nat} (h : Called KL IG hb E0 p s args H ret) {a : Nat} {v : UInt64}

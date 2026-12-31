@@ -92,7 +92,7 @@ theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv 
     (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
     (h16 : wb + 24 ≤ (wb + wl) / 8 * 8) : SimW.SemCases ov p (MspV ov p) x wb wl := by
   have e : (wb + wl) / 8 * 8 - 8 = wb + 16 + (wl / 8 * 8 - 24) := by omega
-  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8) (startH (wb + 16))
+  obtain hc | hc | hc := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8) (startH (wb + 16))
     (.start (by omega) (by unfold nSizes; omega) (by omega))
   · obtain ⟨a, l, H', e', -, hS⟩ := hc
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩
@@ -103,16 +103,17 @@ theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv 
     have hr : RSV ov p x [] (wb + 16) (wl / 8 * 8 - 24) = .error .room := by unfold RSV; rw [← e]; exact hc
     have := room_lt (by omega) (by omega) (by omega) hr
     unfold MspV; omega
-  · exact Or.inr (Or.inl ⟨hS, fun T => by rw [SimW.semAtF_pcT _ _ _ _ T [] ov]; exact hc⟩)
+  · obtain ⟨xk, hc, hS⟩ := hc
+    exact Or.inr (Or.inl ⟨xk, hS, fun T => by rw [SimW.semAtF_pcT _ _ _ _ T [] ov]; exact hc⟩)
 
 /-- **the exact bound is at most D's work bound + 38**: if every admissible block of at least `R` bytes gives the
-meaning's result (ok or cap, as `gen_R` provides), then `MspV ov p x ≤ R + 38` -/
+meaning's result (ok or a stop, as `gen_R` provides), then `MspV ov p x ≤ R + 38` -/
 theorem Msp_le {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (x : List UInt8) (R : Nat)
     (hR : ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       (∀ y, SemF κC p x = .ok y → ∃ vs H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p
         (p.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some (vs, H')) ∧
-      (SemF κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
-        [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap)) :
+      (∀ xk : EStop, SemF κC p x = .error xk.s → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
+        [] ((base + len) / 8 * 8) (startH (base + 16)) = .error xk.f)) :
     MspV ov p x ≤ R + 38 := by
   have hg : GoodU ov p x ((R + 7) / 8 * 8) := by
     intro T hb h8 h31 h32 hr
@@ -121,11 +122,11 @@ theorem Msp_le {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (x : 
     obtain ⟨hok, hcap⟩ := hR T (hb - 16) ((R + 7) / 8 * 8 + 16) (by omega) (by omega) (by omega)
     rw [e, hb16] at hok hcap
     unfold RSV at hr
-    rcases SimW.sem3 (SemF κC p x) with ⟨y, hS⟩ | hS | hS
+    rcases SimW.sem3 (SemF κC p x) with ⟨y, hS⟩ | ⟨xk, hS⟩ | hS
     · obtain ⟨vs, H', h⟩ := hok y hS
       rw [← oD_semAt] at h
       simp only [oD, hr, toO] at h; cases h
-    · rw [hcap hS] at hr; cases hr
+    · rw [hcap xk hS] at hr; cases xk <;> cases hr
     · exact hp.not_stuck _ x hS
   have := lfind_le (GoodU ov p x) (2 ^ 32) 0 ((R + 7) / 8 * 8) (Nat.zero_le _)
   by_cases hbig : (R + 7) / 8 * 8 ≤ 2 ^ 32
