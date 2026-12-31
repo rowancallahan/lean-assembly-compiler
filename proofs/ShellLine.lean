@@ -44,14 +44,30 @@ theorem text_len (c : UInt64) : (Parse.text c).length ≤ 100 := by
     have l3 := l 0x6e6920796c6e6f20 (put [] (c >>> 8))
     have l4 : (put [] (c >>> 8)).length = 1 := rfl
     omega
-/-- a reason is short -/
-theorem read_no {tools old : List Text} {l : Text} (hl : Typed l) (ll : l.length < 2 ^ 28) {why : Text} (h : Shell.read tools old l = .no why) : why.length ≤ 100 := by
+theorem lit_some (n : Nat) (x : List UInt8) (s : UInt64) {o : List UInt8} (h : 0 < o.length) : 0 < (Parse.lit n x s o).length := by
+  induction n generalizing s o with
+  | zero => exact h
+  | succ n ih => rw [Parse.lit]; split; exact h; exact ih _ (by simp [put_eq])
+theorem text_some (c : UInt64) : Parse.text c ≠ [] := by
+  by_cases h : c.toNat < 256
+  · have a : ∀ k < 256, Parse.text (UInt64.ofNat k) ≠ [] := by decide +kernel
+    have := a c.toNat h; rwa [UInt64.ofNat_toNat] at this
+  · have ne : ∀ k : UInt64, k.toNat < 256 → ¬ (c == k) = true := fun k hk z => h (by rw [beq_iff_eq.1 z]; exact hk)
+    have big : 255 < c := by rw [UInt64.lt_iff_toNat_lt]; show 255 < _; omega
+    unfold Parse.text Parse.say
+    repeat rw [if_neg (ne _ (by decide))]
+    rw [if_pos big]
+    exact List.length_pos_iff.1 (lit_some _ _ _ (lit_some _ _ _ (lit_some _ _ _ (by simp [put_eq]))))
+/-- a reason says something, and is short -/
+def Says (w : Text) : Prop := w ≠ [] ∧ w.length ≤ 100
+theorem text_says (c : UInt64) : Says (Parse.text c) := ⟨text_some c, text_len c⟩
+theorem read_no {tools old : List Text} {l : Text} (hl : Typed l) (ll : l.length < 2 ^ 28) {why : Text} (h : Shell.read tools old l = .no why) : Says why := by
   have R : Parse.Rest l 0 l := ⟨by omega, by simp, by simp⟩
   have LX := Parse.lex_eq (len' l + 1) (l.length + 1) .plain none l l 0 [] R hl (Nat.lt_succ_self _) (Nat.lt_succ_self _) (fun z => absurd rfl z)
   unfold Shell.read at h
   cases hs : Shell.lex (l.length + 1) .plain none l with
   | more => rw [hs] at h; cases h
-  | no w => rw [hs] at h LX; have LX : Parse.Why _ w := LX; cases h; rw [← LX.2.2]; exact text_len _
+  | no w => rw [hs] at h LX; have LX : Parse.Why _ w := LX; cases h; rw [← LX.2.2]; exact text_says _
   | ok ts =>
     rw [hs] at h; replace h : (if Shell.lines ts = [] then _ else _) = _ := h
     split at h; · cases h
@@ -60,17 +76,17 @@ theorem read_no {tools old : List Text} {l : Text} (hl : Typed l) (ll : l.length
     have G := (Parse.go_eq (t := toks ts) Shell.deep).2.2.2.2 ts 0 [] ⟨by omega, by simp, by simp⟩ g1
     cases h2 : Shell.list Shell.deep ts with
     | more => rw [h2] at h; cases h
-    | no w => rw [h2] at h G; have G : Parse.Why _ w := G; cases h; rw [← G.2.2]; exact text_len _
+    | no w => rw [h2] at h G; have G : Parse.Why _ w := G; cases h; rw [← G.2.2]; exact text_says _
     | ok c =>
       rw [h2] at h; obtain ⟨c, r⟩ := c
-      have no : ∀ {p : Prop} [Decidable p] {w : String} {F : Res Cmd}, (txt w).length ≤ 100 → (if p then (Shell.said w : Res Cmd) else F) = .no why → why.length ≤ 100 ∨ F = .no why := fun {p _ w F} hw h => by
+      have no : ∀ {p : Prop} [Decidable p] {w : String} {F : Res Cmd}, Says (txt w) → (if p then (Shell.said w : Res Cmd) else F) = .no why → Says why ∨ F = .no why := fun {p _ w F} hw h => by
         split at h; · cases h; exact .inl hw
         exact .inr h
       replace h : (if r ≠ [] then _ else _) = _ := h
-      rcases no (by decide +kernel) h with h | h; exact h
-      rcases no (by decide +kernel) h with h | h; exact h
-      rcases no (by decide +kernel) h with h | h; exact h
-      rcases no (by decide +kernel) h with h | h; exact h
+      rcases no (by unfold Says; decide +kernel) h with h | h; exact h
+      rcases no (by unfold Says; decide +kernel) h with h | h; exact h
+      rcases no (by unfold Says; decide +kernel) h with h | h; exact h
+      rcases no (by unfold Says; decide +kernel) h with h | h; exact h
       cases h
 theorem names_short (v : Vars) : (Parse.names (v.map (·.1))).length ≤ (codeV v).length + 1 := by
   induction v with
@@ -210,7 +226,7 @@ theorem shell_eq {D : Disk} {W : World} (fair : Fair D W) {vars : Vars} {status 
     have small : (Shell.read ourTools (vars.map (·.1)) l).code.length ≤ 360003 := by
       cases hr : Shell.read ourTools (vars.map (·.1)) l with
       | more => simp [Res.code]
-      | no why => have := read_no ty (by omega) hr; simp [Res.code]; omega
+      | no why => have := (read_no ty (by omega) hr).2; simp [Res.code]; omega
       | ok c => have := (read_fit ty (by omega) hr).2; simp [Res.code]; omega
     rw [List.take_of_length_le small]
     generalize hC : (Shell.read ourTools (vars.map (·.1)) l).code = C at small ⊢
@@ -234,7 +250,7 @@ theorem shell_eq {D : Disk} {W : World} (fair : Fair D W) {vars : Vars} {status 
       rw [hr] at hC; rw [← hC] at g3
       obtain ⟨-, rb, g4, -⟩ := Seg.cons (b := 1) (l := why) g3
       rw [act_refused _ _ _ _ _ _ rb, en]
-      have wl := read_no ty (by omega) hr
+      have wl := (read_no ty (by omega) hr).2
       let s2 : S := { s with p := t' + (s.p - t0), c := t' + (s.c - t0), ex := 0, st := 2 }
       have e3 := state_eq (h := 0) (l := 0) (t := 0) (Seg.none (x := x2) (i := 0) (by omega) (by simp)) s2 (by show s.v.length < _; rw [h1]; omega) (by show s.s.length < _; rw [h4]; decide) (by show s.r.length < _; rw [h5]; decide)
       have I : Idle vars 2 [] (stateB 0 0 0 s2 []) := idle_eq s2 h1 rfl h3 h4 h5

@@ -79,7 +79,7 @@ What there is to type, and three of the tools, in QEMU, not edited:
 ![help](pictures/help.png)
 ![cal, cut, nl, od, expr](pictures/tools.png)
 
-The shell, which is not in the image yet (`spec/SHELL.md`): blue is a command that ran, red hatched why a line is refused. Of its programs only `parse`, `glob` and `shell` have a theorem.
+The shell, which is not in the image yet (`spec/SHELL.md`): blue is a command that ran, red hatched why a line is refused. Of its programs `parse`, `glob`, `shell`, `call` and `step` have a theorem, each for itself; `drive` and `pixels` do not have theirs yet.
 
 ![for, if, a pipe](pictures/shell.png)
 ![refused lines](pictures/refused.png)
