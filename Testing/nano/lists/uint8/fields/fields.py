@@ -36,7 +36,7 @@ other += [E("match h u v with | .a b => b | .c x d e => x | .n => 7", SUM + "def
   E("if ({ b := u.toUInt8, x := v } : P) == { b := v.toUInt8, x := v } then 1 else 2", P.rstrip() + "\n  deriving BEq\n"), M("put (put [] (f (P.mk (g x 0) 3))) 1", P + "def f (p : P) : UInt64 := p.b.toUInt64 + p.x\n"), M("x ++ [(P.mk (g x 0) 3).b]", P)]
 # a list taken apart with a structure as the state: refused with UInt64 fields too
 other += [M("put [] (s x ⟨0, 0⟩).x", P + "def s : List UInt8 → P → P\n  | [], p => p\n  | b :: t, p => s t { b := p.b + b, x := p.x + p.b.toUInt64 }\n")]
-R = random.Random(int(sys.argv[4]) if len(sys.argv) > 4 else 1)
+R = random.Random(1)
 NUM = ["0", "1", "3", "7", "9", "100", "200", "255"]
 BIG = lambda l: l + ["256", "300", "(3 * 100 / 2)"] * (R.random() < .05)   # refused on purpose (UINT8.md): rarely
 def b8(d):
@@ -61,7 +61,7 @@ def prog():
     return E(s, d + f"def k (z : UInt8) (v : UInt64) : S := if v < 100 then .a {R.choice(BIG(['z', '(z * 3)', '(200 + z)', '9']))} else if z == 7 then .n else .c v z {R.choice(BIG(['1', '(z >>> 1)', '(z + 255)']))}\n")
 def main():
     chk, W, n = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 0; bad = 0
-    os.makedirs(W, exist_ok=True); os.chdir(W)
+    os.makedirs(W, exist_ok=True); os.chdir(W); R.seed(int(sys.argv[4]) if len(sys.argv) > 4 else 1)
     for name, T_ in (("must", must), ("others", other), ("random", [prog() for _ in range(n)])):
         c = {}
         for t, (a, u), (b, e) in zip(T_, both.nano(chk, name, T_), both.lean(name, T_)) if T_ else []:
@@ -70,4 +70,4 @@ def main():
             bad += k == "WRONG" or (name == "must" and k != "equal")
         print(name, c)
     print("fields:", "OK" if not bad else f"{bad} BAD"); sys.exit(bad > 0)
-main()
+if __name__ == "__main__": main()

@@ -1348,7 +1348,7 @@ def t362 (t : Buf) (i : UInt64) (o : Buf) : UInt64 × Buf :=
   let k := bget t i;
   let e := t0 t i;
   if k == 14 then (if e == 0 then 0 else if t360 t i e == 1 then 0 else e, t6 16777216 t i e o)
-  else if k == 3 then (e, t26 o 3) else if k == 113 then (e, t330 o) else (0, o)
+  else if k == 3 then (e, t26 o 3) else if k == 38 then (e, t26 o 38) else if k == 113 then (e, t330 o) else (0, o)
 -- the same, also after `Option`
 def t363 (t : Buf) (i : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t i == 14 then t360 t i (t0 t i) else 0) == 1 then t362 t (t0 t i) (t26 o 121) else t362 t i o
