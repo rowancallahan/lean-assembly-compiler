@@ -1,20 +1,21 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Step 3: classes 5, 4 and 3, by name, in A
 
-All seen in QEMU (`-cpu max`, nano's own cdec48c6 build), except where marked.
+All seen in QEMU (`-cpu max`, nano's own cdec48c6 build), except where marked. **Correction from the coordinator, right**: "#UD in QEMU" is only evidence about QEMU, not about a real chip, unless QEMU's TCG decoder actually implements the instruction — two columns below say which. "known name" means `objdump`'s own disassembler (binutils, a different decoder from QEMU's TCG) names the opcode; that's evidence the encoding is real, not evidence of what TCG or a real CPU does with it.
 
 ## Class 5: own way up
-| name | A | notes |
-|---|---|---|
-| syscall | fault (`syscall_`, existing suite) | EFER.SCE=0 |
-| sysenter | fault (`sysent`) | SYSENTER_CS=0 |
-| eretu/erets | not tried | needs FRED, no CPUID bit on this machine; **believed** absent, not fired |
-| uiret/senduipi | not tried | needs UINTR; **believed** absent (no CPUID bit seen), not fired |
-| enclu | #UD (`probes/c5_enclu.S`) | SGX not enabled |
-| vmcall/vmfunc | #UD (`c5_vmcall.S`/`c5_vmfunc.S`) | not in VMX root (no VMXON here) |
-| getsec | #UD (`c5_getsec.S`) | SMX off |
-| xbegin | **succeeds**, `status 85` (`c5_xbegin.S`) | TSX needs no privilege at all - it is not a "way up", just unprivileged; no escape found, only flags it as the one class-5 name that does not fault |
-| vmmcall, clzero, monitorx, mwaitx, rdpru, invlpgb, skinit (AMD) | all #UD (`c5_*.S`) | no SVM on this CPU model (QEMU's "max" here tracks the host, not an AMD part) |
+| name | seen in QEMU | TCG implements it? | for the real machine (manual, switch) |
+|---|---|---|---|
+| syscall | fault (`syscall_`, existing suite) | yes (it's the fault path itself) | EFER.SCE=0 is enough, confirmed |
+| sysenter | fault (`sysent`) | yes | SYSENTER_CS=0 is enough, confirmed |
+| eretu/erets | not tried | **believed no** (FRED is new; no CPUID bit seen with `-cpu max`) | needs FRED's own CR4/MSR enable, which `ring.S` never sets; **believed** closed, not fired on real hardware |
+| uiret/senduipi | not tried | **believed no** (no UINTR CPUID bit with `-cpu max`) | needs `IA32_UINTR_*` MSRs, untouched by `ring.S`; **believed** closed |
+| enclu | #UD (`probes/c5_enclu.S`) | **no** (TCG has no SGX) — known name (`objdump` names it) | SGX needs its own firmware enablement this box never does; **believed** closed on real hardware too, SDM 3-289's family |
+| vmcall/vmfunc | #UD (`c5_vmcall.S`/`c5_vmfunc.S`) | **yes**, TCG does fault these outside VMX root correctly | not in VMX root (no VMXON here) — holds on real hardware the same way, **unless LeanBox itself runs under a hypervisor**: then `vmcall`/`vmmcall` leave to *that* host instead of faulting, one line as asked, a deployment question not a `ring.S` one |
+| getsec | #UD (`c5_getsec.S`) | **believed no** (TCG has no SMX) — known name | SMX off; **believed** closed, not fired on real hardware |
+| xbegin | **succeeds**, `status 85` (`c5_xbegin.S`) | **no** — the coordinator's correction: TCG's `xbegin` always aborts/falls through, so this result says nothing about real RTM | On real hardware `xbegin` needs no privilege at all, and the manual says plainly (SDM Vol 1, 16.3.4) that a fault inside the transaction is suppressed, not delivered — see `MANUAL_QUESTIONS.md`: a real concern, not settled by this session, needs the real machine |
+| vmmcall, clzero, monitorx, mwaitx, rdpru, invlpgb, skinit (AMD) | all #UD (`c5_*.S`) | **no**: TCG has none of AMD's SVM/`clzero`/`monitorx`/`mwaitx`/`rdpru`/`invlpgb`/`skinit` — all are known names to `objdump`, confirmed, none run by QEMU's decoder | The coordinator is right that `clzero` and `monitorx`/`mwaitx` run in ring 3 on real AMD silicon (believed, APM unreachable this session, not routed around); `rdpru`'s CR4.TSD gating and `invlpgb`'s privilege are **not confirmed**, see `MANUAL_QUESTIONS.md` |
+| umwait/tpause/mwaitx | not fired (class 7 by the first message, not 5) | tpause/umwait: **believed no** (no WAITPKG CPUID with `-cpu max`, not confirmed); mwaitx: no, AMD, see above | Does **not** let a program outrun the timer: SDM 4-729's own `Operation` section — an external interrupt always exits the wait, IF or no IF. See `MANUAL_QUESTIONS.md` for `IA32_UMWAIT_CONTROL`'s own inconsistency in the manual (prose says 0 = no cap, the pseudocode two lines down computes a cap of 0) |
 
 ## Class 4: goes through tables
 Already in the existing suite (`sandbox/test.py`'s `HOSTILE`/`FRAMES`), rerun fresh this session: far call `ca08`/`ca2b`, far jmp `jm08`/`jm10`/`jm28`/`jm2b`, retf `retcs`/`retss`, iretq `ircs`/`ircs3`/`irss`/`irtss`/`irrip`/`irnt`/`irfl`/`iredge`/`iret0`, int n `int32_`/`int104`/`int2_`/`int14_`, int3 `int3_`, int1/icebp `int1_`, segment loads `ldss`/`ldtss`/`ldldt`/`mvss` — all faults or the expected read-permission variant, as recorded in the earlier report.
