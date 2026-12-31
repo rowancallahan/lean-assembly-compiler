@@ -136,7 +136,8 @@ def boxCode : List (BitVec 32) := [
   0x170fbd03#32,  -- 131: ld s10,368(t6)
   0x178fbd83#32,  -- 132: ld s11,376(t6)
   0x180fb503#32,  -- 133: ld a0,384(t6)
-  0x00008067#32   -- 134: ret
+  0x3a001073#32,  -- 134: csrw pmpcfg0,zero
+  0x00008067#32   -- 135: ret
   ]
 
 end Restricted

@@ -84,7 +84,6 @@ structure MStart (s : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64)
   /-- the PMP is as after a reset -/
   off : ∀ i < 64, a.cfg[i]! = 0#8
   mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
-  tlb : s.regs.get? .tlb = some (Vector.replicate _ none)
   word : Word a.mem P.toNat pc0
   pc04 : pc0.toNat % 4 = 0
   words : ∀ i : Fin 32, 1 ≤ i.val → i.val < 32 →
@@ -245,12 +244,11 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
   have x3_13 : x3 13 = a.x 13 := by rw [hx3]; simp [upd]
   obtain ⟨s4, run4, r4⟩ := down_pmp r3 m.base (by rw [n3]; exact code2) (by rw [n3]) lo hi
     (by rw [n3]; exact off16) (by rw [n3]; exact x3_11) (by rw [n3]; exact x3_12)
-    (by have := m.lt; have := m.hi32; omega) m.hi32 lt4
-    (by rw [n3]; exact Option.some.inj (m.rep.1.tlb.symm.trans m.tlb)) out
+    (by have := m.lt; have := m.hi32; omega) m.hi32 lt4 out
   obtain ⟨b4, e4, r4⟩ := name r4
   obtain ⟨x4, hx4⟩ : ∃ x : Fin 32 → BitVec 64, x = upd (upd (upd (upd x3 (11#5).toFin (lo >>> 2))
       (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64) := ⟨_, rfl⟩
-  have n4 : b4 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), m := m1, mem := saveOurs a.mem P a.x, x := x4, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi } := by
+  have n4 : b4 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), m := m1, mem := saveOurs a.mem P a.x, x := x4, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none } := by
     rw [e4, n3, hx4]; unfold openCfg8 openPa; rfl
   have gate : Gate (lo >>> 2) (hi >>> 2) (openCfg8 a.cfg) (openPa a.pa lo hi) := by
     unfold openCfg8 openPa; exact open_gate a lo hi off16 lt4
@@ -261,7 +259,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
   have zeroed : Zeroed m1 ms := by rw [n4] at zeroed; exact zeroed
   obtain ⟨b5, e5, r5⟩ := name r5
   obtain ⟨x5, hx5⟩ : ∃ x : Fin 32 → BitVec 64, x = upd x4 (5#5).toFin (128#64) := ⟨_, rfl⟩
-  have n5 : b5 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), m := ms, mem := saveOurs a.mem P a.x, x := x5, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, satp := 0#64, senvcfg := sv } := by
+  have n5 : b5 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), m := ms, mem := saveOurs a.mem P a.x, x := x5, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv } := by
     rw [e5, n4, hx5]
   have x5_10 : x5 10 = P := by rw [hx5]; simp [upd, x4_10]
   have x5_13 : x5 13 = a.x 13 := by rw [hx5]; simp [upd, x4_13]
@@ -273,7 +271,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
   obtain ⟨x6, hx6⟩ : ∃ x : Fin 32 → BitVec 64, x = upd (upd (upd (upd x5 (5#5).toFin
       (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + x5 13)) (5#5).toFin
       (0x2004000#64) := ⟨_, rfl⟩
-  have n6 : b6 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), m := ms, mem := saveOurs a.mem P a.x, x := x6, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13 } := by
+  have n6 : b6 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), m := ms, mem := saveOurs a.mem P a.x, x := x6, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13 } := by
     rw [e6, n5, hx6]; simp only [x5_13]
   have x6_10 : x6 10 = P := by rw [hx6]; simp [upd, x5_10]
   have area := m.area
@@ -289,13 +287,13 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
     (by rw [n6]; exact word2) m.pc04
   obtain ⟨b7, e7, r7⟩ := name r7
   obtain ⟨x7, hx7⟩ : ∃ x : Fin 32 → BitVec 64, x = upd x6 (5#5).toFin pc0 := ⟨_, rfl⟩
-  have n7 : b7 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), m := ms, mem := saveOurs a.mem P a.x, x := x7, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0 } := by rw [e7, n6, hx7]
+  have n7 : b7 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), m := ms, mem := saveOurs a.mem P a.x, x := x7, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0 } := by rw [e7, n6, hx7]
   have x7_10 : x7 10 = P := by rw [hx7]; simp [upd, x6_10]
   obtain ⟨s8, run8, r8⟩ := down_load r7 m.base (by rw [n7]; exact code2) (by rw [n7])
     (by rw [n7]; exact gate) out P v area (by rw [n7]; exact x7_10)
     (by rw [n7]; exact words2) m.v0
   obtain ⟨b8, e8, r8⟩ := name r8
-  have n8 : b8 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), m := ms, mem := saveOurs a.mem P a.x, x := v, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0 } := by rw [e8, n7]
+  have n8 : b8 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), m := ms, mem := saveOurs a.mem P a.x, x := v, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0 } := by rw [e8, n7]
   have f := fetch_at (a := b8) (k := 77) m.base (b := lo >>> 2) (e := hi >>> 2)
     (by rw [n8]; exact code2) (by decide) (by rw [n8]) (by rw [n8]; exact gate) out (by rfl)
   obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv, same⟩, npc4, mi4, keep⟩ := run_mret_user r8 f

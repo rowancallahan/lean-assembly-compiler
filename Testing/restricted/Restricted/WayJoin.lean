@@ -10,6 +10,14 @@ namespace Restricted
 open Proven (xval xset storeBytes le8)
 attribute [local irreducible] set8 vectorUpdate pmpKeep openCfg8 openPa
 
+/-- Writing eight configuration bytes leaves the ones above them. -/
+theorem set8_far (c : Vector (BitVec 8) 64) (b : Nat) (v w : BitVec 8) (i : Nat) (h : b + 8 ≤ i) :
+    (set8 c b v w)[i]! = c[i]! := by
+  unfold set8
+  rw [get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+    get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+    get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega)]
+
 /-- A direct trap vector sends every cause to its base. -/
 theorem tvec_direct (c : BitVec 64) {n : Nat} (h : n % 4 = 0) (top : n < 2 ^ 64) :
     tvec_addr (BitVec.ofNat 64 n) c = some (BitVec.ofNat 64 n) := by
@@ -105,7 +113,7 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
 
 /-- The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
 leaves User mode (a trap or an
-interrupt), 57 instructions back to the caller: in Machine mode, at the
+interrupt), 58 instructions back to the caller: in Machine mode, at the
 caller's return address, with its registers, with the program's registers and the reason in `P`,
 and no byte changed outside the box but in `P`. -/
 theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : St} {a : A}
@@ -115,12 +123,13 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_FS m' = 0#2 ∧
         _get_Mstatus_VS m' = 0#2) ∧
       ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
-        ∃ z a', Steps 57 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
+        ∃ z a', Steps 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
             (23, 344), (24, 352), (25, 360), (26, 368), (27, 376)] → a'.x reg = a.x reg) ∧
           a'.mscratch = xval w.regs 31 ∧ _get_Mstatus_MIE a'.m = 0#1 ∧
           z.regs.get? .cur_privilege = some .Machine ∧
+          (∀ i < 64, a'.cfg[i]! = 0#8) ∧ _get_Mstatus_MPP a'.m ≠ 2#2 ∧
           (∃ cause mepc mtval, w.regs.get? .mcause = some cause ∧ w.regs.get? .mepc = some mepc ∧
             w.regs.get? .mtval = some mtval ∧ ∀ off val,
             (off, val) ∈ progWords (xval w.regs) mepc cause mtval →
@@ -169,7 +178,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
       exact ⟨c, h2, h4⟩
     · cases off.1.1.symm.trans h
   obtain ⟨cause, hcause, hpc⟩ := at_up
-  obtain ⟨ms, hms, mie0⟩ := off.1.2.1
+  obtain ⟨ms, hms, mie0, mpp⟩ := off.1.2.1
   have same : ms &&& trapMask = mt &&& trapMask := by
     have h := rights.mstatus
     rw [hms, mstat] at h
@@ -242,7 +251,16 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
   have words : ∀ off val, (off, val) ∈ progWords (xval w.regs) mepc cause mtval →
       Word (saveProg w.mem P (xval w.regs) mepc cause mtval) (P + BitVec.ofNat 64 off).toNat val :=
     fun off val h => prog_word w.mem P (xval w.regs) mepc cause mtval area.top off val h
+  have closed : ∀ i < 64, (set8 (openCfg8 a.cfg) 0 0#8 0#8)[i]! = 0#8 := by
+    intro i hi
+    by_cases low : i < 16
+    · exact gate_closed gate i low
+    · unfold openCfg8
+      rw [set8_far _ 0 _ _ i (by omega), set8_far _ 0 _ _ i (by omega),
+        set8_far _ 8 _ _ i (by omega), set8_far _ 0 _ _ i (by omega)]
+      exact m.off i hi
   refine ⟨z, _, up, rz, rfl, ?_, rfl, mie0, rz.1.mach.priv,
+    closed, mpp,
     ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_⟩
   · intro reg off h
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h

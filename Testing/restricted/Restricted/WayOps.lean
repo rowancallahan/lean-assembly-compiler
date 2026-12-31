@@ -52,16 +52,6 @@ theorem exec_srli2 {u : St} {m} (h : Mach u m) (r1 rd : BitVec 5) :
     [*, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not]
   all_goals rfl
 
-theorem exec_sfence {u : St} {m} (h : Mach u m)
-    (tlb : u.regs.get? .tlb = some (Vector.replicate _ none)) :
-    execute (.Make_instruction_S (.SFENCE_VMA (reg 0#5, reg 0#5))) u =
-      .ok (.Retire_Success ()) u := by
-  have := h.priv; have := h.misa; have := h.mstatus
-  have hx := h.xs
-  unfold reg
-  sail_eval [*, Proven.rX_bits_ok, hartSupports, Functions.not, Vector.getElem_replicate]
-  all_goals rfl
-
 theorem exec_csrr_mscratch {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec 64)
     (hv : u.regs.get? .mscratch = some v) :
     execute (.Make_instruction_C (.CSRReg (0x340#12, reg 0#5, reg rd, .CSRRS))) u =

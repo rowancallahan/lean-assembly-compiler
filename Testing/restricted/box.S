@@ -143,4 +143,5 @@ up: csrrw t6, mscratch, t6      /* t6 = P, its value kept */
     ld s10, 368(t6)
     ld s11, 376(t6)
     ld a0, 384(t6)              /* why the program stopped */
+    csrw pmpcfg0, zero          /* close the box again */
     ret

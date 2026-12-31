@@ -169,6 +169,8 @@ macro "write1" q:ident : tactic => `(tactic| (
     | (rw [get_put _ _ _ _ (by decide)]; keep h)
     | (simp [Std.ExtDHashMap.get?_insert]; keep h)))
 
+theorem Body.w_tlb {u a} (h : Body u a) (v : RegisterType Register.tlb) :
+    Body { u with regs := u.regs.insert .tlb v } { a with tlb := v } := by write1 Register.tlb
 theorem Body.w_mscratch {u a} (h : Body u a) (v : BitVec 64) :
     Body { u with regs := u.regs.insert .mscratch v } { a with mscratch := v } := by write1 Register.mscratch
 theorem Body.w_mtvec {u a} (h : Body u a) (v : BitVec 64) :

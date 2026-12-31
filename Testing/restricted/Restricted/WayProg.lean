@@ -57,7 +57,7 @@ structure Base (B : Nat) : Prop where
   low : 0x80000000 ≤ B
   top : B + 4 * boxCode.length ≤ 0x100000000
 
-theorem length_box : boxCode.length = 135 := by rfl
+theorem length_box : boxCode.length = 136 := by rfl
 
 /-- The PMP is either all off, or has entry 1 open from `4*b` to `4*e` and the rest off. -/
 def Gate (b e : BitVec 64) (cfg : Vector (BitVec 8) 64) (pa : Vector (BitVec 64) 64) : Prop :=

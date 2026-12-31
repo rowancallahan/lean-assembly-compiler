@@ -192,7 +192,6 @@ theorem start_witness : MStart startState startA 0x80000000 0x80001000#64 0x8000
     show (Vector.replicate 64 0#8)[i]! = 0#8
     rw [getElem!_pos _ i hi]; simp
   mpp := by decide
-  tlb := start_rep.1.tlb
   word := start_pc0
   pc04 := by decide
   words := fun i h1 h2 => by

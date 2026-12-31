@@ -154,7 +154,7 @@ theorem dispatch_machine (s t : St) (i : InterruptType) (p : Privilege) (u : Use
 /-- What a trap into Machine mode leaves: interrupts off, no landing pad expected. -/
 def Off (t : St) : Prop :=
   t.regs.get? .cur_privilege = some .Machine ∧
-  (∃ m, t.regs.get? .mstatus = some m ∧ _get_Mstatus_MIE m = 0#1) ∧ t.regs.get? .elp = some 0#1
+  (∃ m, t.regs.get? .mstatus = some m ∧ _get_Mstatus_MIE m = 0#1 ∧ _get_Mstatus_MPP m ≠ 2#2) ∧ t.regs.get? .elp = some 0#1
 
 theorem elp_off {p : Privilege} {s t : St} {u : Unit} (h : zicfilp_preserve_elp_on_trap p s = .ok u t) :
     t.regs.get? .elp = some 0#1 := by
@@ -189,6 +189,21 @@ theorem mie_clear (v : BitVec 64) (y : BitVec 2) :
   have : i = 0 := by omega
   subst this
   simp [BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_extractLsb']
+
+/-- The trap writes a privilege into MPP, never the reserved value. -/
+theorem mpp_legal (v : BitVec 64) (p : Privilege) :
+    _get_Mstatus_MPP (Sail.BitVec.updateSubrange v 12 11 (privLevel_to_bits p)) ≠ 2#2 := by
+  have : _get_Mstatus_MPP (Sail.BitVec.updateSubrange v 12 11 (privLevel_to_bits p))
+      = privLevel_to_bits p := by
+    unfold _get_Mstatus_MPP Sail.BitVec.updateSubrange Sail.BitVec.updateSubrange'
+      Sail.BitVec.extractLsb
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have : i = 0 ∨ i = 1 := by omega
+    rcases this with rfl | rfl <;>
+      simp [BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_extractLsb']
+  rw [this]
+  cases p <;> decide
 
 theorem hartZicfilp : hartSupports .Ext_Zicfilp = true := by simp [hartSupports]
 
@@ -230,7 +245,7 @@ theorem trap_off {c : TrapCause} {pc x : BitVec 64} {info : Option (BitVec 64)}
   cases hm5
   unfold Off
   simp only [r.1, e5, get_set, reduceCtorEq, dite_false, dite_true]
-  exact ⟨trivial, ⟨_, rfl, mie_clear _ _⟩, elp⟩
+  exact ⟨trivial, ⟨_, rfl, mie_clear _ _, mpp_legal _ _⟩, elp⟩
 
 theorem delegatee_machine {e : ExceptionType} {s t : St} {d : Privilege}
     (z : s.regs.get? .medeleg = some 0#64)
