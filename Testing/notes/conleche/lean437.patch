@@ -1,4 +1,4 @@
-Step 1 of PLAN.md, Lean 4.37, state of local commit 3d213a7712b49dfb67fb2eec4944c9460f0e4519: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+Step 1 of PLAN.md, Lean 4.37, state of local commit a065cd906bcc73421d7c2fe95af28bba5f3e1eb1: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -727,6 +727,44 @@ index fd3172f9f..ca6614654 100644
    exact ⟨o, ho, S, fun input s call a => hS input s call ⟨never_full_rv src compiled input s call ⟨h.1, a.1, trivial, a.2⟩, a⟩⟩
  
  end JointCloseRV
+diff --git a/Main/JointAcceptX86.lean b/Main/JointAcceptX86.lean
+index 4da83e3ef..adac443af 100644
+--- a/Main/JointAcceptX86.lean
++++ b/Main/JointAcceptX86.lean
+@@ -3,7 +3,7 @@
+ import JointAccept
+ import JointCloseX86
+ namespace JointCloseX86
+-open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc Joint
++open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc Joint
+ universe w
+ 
+ /-- the x86-64 compiler compiles only what C accepts (`M`, `X`, `W` in `genOKG_x86`: any machine; the front end does not depend on it) -/
+@@ -12,19 +12,19 @@ theorem accepts_x86 : Accepts X86K.compileNanoX86 :=
+ 
+ /-- **the headline theorem on Kraken x86-64, from the compiler's answer alone**.  PROPOSAL. -/
+ theorem nano_theorem_compiled_x86 (V : Type w) [SetTheory V]
+-    (src : List UInt8) (compiled : CompiledA) (pre : Array Declaration) (envPre : Env)
+-    (h : (X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧ (Close.PreludeOk pre envPre)) :
++    (src : List UInt8) (compiled : CompiledA) (pre : Array Declaration)
++    (h : (X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧ (PreludeOk V pre)) :
+     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
+-      ∃ S : EmittedModel V envPre o,
++      (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
+         ∀ (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
+           ((StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
+             (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
+             (memoryNeeded compiled input ≤ call.workLength)) →
+-          ∃ out : List UInt8, (S.MainDenotes input out) ∧
++          ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
+             ((out.length ≤ call.outputLength) →
+               (∃ finishState, Finishes Proven.Top.x86K startState call out finishState)) := by
+   obtain ⟨o, ho, S, hS⟩ := nano_theorem_compiled_loaded V Proven.Top.x86K Proven.Top.X86Executable Proven.Top.X86Writable X86K.compileNanoX86
+-    X86K.C_correct_release_x86K accepts_x86 src compiled pre envPre h
++    X86K.C_correct_release_x86K accepts_x86 src compiled pre h
+   exact ⟨o, ho, S, fun input s call a => hS input s call ⟨X86K.never_full_x86K src compiled input s call ⟨h.1, a.1, a.2.1, a.2.2⟩, a⟩⟩
+ 
+ #print axioms nano_theorem_compiled_x86
 diff --git a/Main/JointChecked.lean b/Main/JointChecked.lean
 new file mode 100644
 index 000000000..b6776de43
@@ -994,6 +1032,114 @@ index 073d30781..4a36a05a7 100644
    ⟨S, fun compiled input s call hr => hS compiled input s call ⟨hr.1, hr.2, trivial⟩⟩
  
  end JointCloseRV
+diff --git a/Main/JointCloseX86.lean b/Main/JointCloseX86.lean
+index ec82f472d..4cf496f85 100644
+--- a/Main/JointCloseX86.lean
++++ b/Main/JointCloseX86.lean
+@@ -1,4 +1,4 @@
+-/- JointCloseX86: `Joint.nano_theorem_loaded` on Kraken's x86-64 model (AeneasVerif/kraken @ 120924f9, MIT), through the
++/- JointCloseX86: `Joint.nano_theorem_loaded` on Kraken's x86-64 model (AeneasVerif/kraken @ 0ed346cb, MIT), through the
+ PROPOSED Spec file Testing/x86/Spec/X86/Kraken.lean (`Proven.Top.x86K`, `X86Executable`, `X86Writable`; kept outside
+ Spec/ until the owner approves it). Built only by Main/lakefile-x86.toml. The back-end proof is
+ `X86K.C_correct_release_x86K` (Testing/x86/X86K/XRelease.lean). -/
+@@ -7,41 +7,41 @@ import CleanStop
+ import X86K.XRelease
+ 
+ namespace JointCloseX86
+-open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc Joint
++open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc Joint
+ universe w
+ 
+ /-- **the headline theorem on Kraken x86-64** (`Joint.nano_theorem_loaded` with `compileNanoX86` on `x86K`).  There is no assumption that no list is full: with enough work memory
+ none is (`never_full_x86K`) -/
+ theorem nano_theorem_x86 (V : Type w) [SetTheory V]
+-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+-    ∃ S : EmittedModel V envPre o,
++    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
++    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
++    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
+       ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
+         ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧
+           (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
+           (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
+           (memoryNeeded compiled input ≤ call.workLength)) →
+-        ∃ out : List UInt8, (S.MainDenotes input out) ∧
++        ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
+           ((out.length ≤ call.outputLength) →
+             (∃ finishState, Finishes Proven.Top.x86K startState call out finishState)) := by
+   obtain ⟨S, hS⟩ := nano_theorem_loaded V Proven.Top.x86K Proven.Top.X86Executable Proven.Top.X86Writable X86K.compileNanoX86
+-    X86K.C_correct_release_x86K src o pre envPre h
++    X86K.C_correct_release_x86K src o pre h
+   exact ⟨S, fun compiled input s call a => hS compiled input s call ⟨a.1, X86K.never_full_x86K src compiled input s call ⟨a.1, a.2.1, a.2.2.1, a.2.2.2⟩, a.2⟩⟩
+ 
+ /-- the former statement, with the assumption `NoCap` -/
+ theorem nano_theorem_x86_noCap (V : Type w) [SetTheory V]
+-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+-    ∃ S : EmittedModel V envPre o,
++    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
++    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
++    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
+       ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
+         ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+           (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
+           (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
+           (memoryNeeded compiled input ≤ call.workLength)) →
+-        ∃ out : List UInt8, (S.MainDenotes input out) ∧
++        ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
+           ((out.length ≤ call.outputLength) →
+             (∃ finishState, Finishes Proven.Top.x86K startState call out finishState)) :=
+-  let ⟨S, hS⟩ := nano_theorem_x86 V src o pre envPre h
++  let ⟨S, hS⟩ := nano_theorem_x86 V src o pre h
+   ⟨S, fun compiled input s call a => hS compiled input s call ⟨a.1, a.2.2⟩⟩
+ 
+ #print axioms nano_theorem_x86
+@@ -62,33 +62,33 @@ theorem nano_stop_memory_x86 (src : List UInt8) (compiled : CompiledA) (input :
+ /-- **every run on Kraken x86-64** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
+ output main denotes: in the output block if it fits, else a clean stop with status −3 -/
+ theorem nano_outcome_x86 (V : Type w) [SetTheory V]
+-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+-    ∃ S : EmittedModel V envPre o,
++    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
++    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
++    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
+       ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
+         ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧
+           (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧ (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code)) →
+         ((call.workLength < memoryNeeded compiled input) ∧
+           (∃ finishState, StopsWith Proven.Top.x86K oomFlag startState call finishState)) ∨
+-        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
++        (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (out.length ≤ call.workLength / 8) ∧
+           (((call.outputLength < out.length) ∧ (∃ finishState, StopsWith Proven.Top.x86K roomStatus startState call finishState)) ∨
+             ((out.length ≤ call.outputLength) ∧ (∃ finishState, EndsWith Proven.Top.x86K startState call out finishState)))) :=
+-  nano_outcome_nf V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K X86K.never_full_x86K src o pre envPre h
++  nano_outcome_nf V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K X86K.never_full_x86K src o pre h
+ 
+ /-- **the right answer or a visible stop on Kraken x86-64** (`Joint.nano_outcome_full_nf`): every correctly started run ends with the output main denotes,
+ or stops cleanly, with status −3 if that output is longer than its block, else with status −1 -/
+ theorem nano_outcome_full_x86 (V : Type w) [SetTheory V]
+-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+-    ∃ S : EmittedModel V envPre o,
++    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
++    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
++    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
+       ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
+         ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧
+           (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧ (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code)) →
+         ∃ finishState,
+-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith Proven.Top.x86K startState call out finishState)) ∨
+-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (call.outputLength < out.length) ∧ (StopsWith Proven.Top.x86K roomStatus startState call finishState)) ∨
++          (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith Proven.Top.x86K startState call out finishState)) ∨
++          (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (call.outputLength < out.length) ∧ (StopsWith Proven.Top.x86K roomStatus startState call finishState)) ∨
+           (StopsWith Proven.Top.x86K oomFlag startState call finishState) :=
+-  nano_outcome_full_nf V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K X86K.never_full_x86K src o pre envPre h
++  nano_outcome_full_nf V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K X86K.never_full_x86K src o pre h
+ 
+ #print axioms nano_stop_memory_x86
+ #print axioms nano_outcome_x86
 diff --git a/Main/JointLean.lean b/Main/JointLean.lean
 index fd6b274f3..67f0ce41f 100644
 --- a/Main/JointLean.lean
@@ -1141,6 +1287,30 @@ index cca2e3d00..ccc3f78d7 100644
 -  TypeRec.with_types (nano_theorem_compiled V machine compile H hC src compiled pre envPre h)
 +  TypeRec.with_types (nano_theorem_compiled V machine compile H hC src compiled pre h)
  end Joint
+diff --git a/Main/README.md b/Main/README.md
+index 7c434130c..e2e33ed7c 100644
+--- a/Main/README.md
++++ b/Main/README.md
+@@ -16,7 +16,7 @@ statement. `packagesDir = ../bridge/.lake/packages` (shares con-leche's build wi
+ | `Side/Corollaries/Joint.lean` | proof | earlier forms (`joint_gen`, `joint_gen_loaded`, `joint_close`, …); lib `Side`, not imported by the main line |
+ | `lakefile.toml` | build | libs NanoSrc, BridgeSrc, Joint (roots Joint, JointLean, CleanStop), Side |
+ | `lakefile-arm.toml`, `lake-packages-arm.json`, `ARM_BUILD.md` | build | the ARM build (adds DeepMind's `arm64`; `JointCloseDM`) |
+-| `lakefile-x86.toml`, `lake-packages-x86.json` | build | the x86-64 build (adds Kraken at `../../deps/kraken` @ 120924f9 and the libs `X86Spec`, `X86K` from `../Testing/x86`; `JointCloseX86`) |
++| `lakefile-x86.toml`, `lake-packages-x86.json` | build | the x86-64 build (adds Kraken at `../../deps/kraken` @ 0ed346cb and the libs `X86Spec`, `X86K` from `../Testing/x86`; `JointCloseX86`) |
+ 
+ The RISC-V instance (`C_correctLO : CompileCorrect riscv compileC`) is in the root package (`Nano/Main/RvTop.lean`,
+ needs the Sail RV model); `JointCloseRV.lean` plugs it into `Joint.nano_theorem` as `H` (`nano_theorem_rv`; from the repo
+diff --git a/Main/lakefile-x86.toml b/Main/lakefile-x86.toml
+index b2b7618cc..0682036b9 100644
+--- a/Main/lakefile-x86.toml
++++ b/Main/lakefile-x86.toml
+@@ -1,5 +1,5 @@
+ # x86-64 VERSION of Main/lakefile.toml (use: `lake -f lakefile-x86.toml --packages=lake-packages-x86.json build X86K`;
+-# setup in Testing/x86/README.md). Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT) is cloned next to the
++# setup in Testing/x86/README.md). Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT) is cloned next to the
+ # repo (deps/kraken), NOT vendored, never edited. Nothing here is in the root build: the x86 sources live under
+ # Testing/x86 (as the ARM-only sources live under Arm/apc), and only this lakefile builds them.
+ name = "nano-main"
 diff --git a/Nano/Lexer/BldTok.lean b/Nano/Lexer/BldTok.lean
 index fa5705026..667050bdb 100644
 --- a/Nano/Lexer/BldTok.lean
@@ -2140,6 +2310,436 @@ index 000000000..ec6c9b9df
 +  let c ← report "EMIT" [`ExprSpec.emitXs] b
 +  let d ← report "PREL" [`Bridge.Close.preludeOkB, `Joint.PreludeOk] c
 +  let _ ← report "MACH" ((e.find? `Joint.nano_theorem).get!.type.getUsedConstants.toList) d
+diff --git a/Testing/notes/MODEL_PROVENANCE.md b/Testing/notes/MODEL_PROVENANCE.md
+index 2f403d532..539b4f0b6 100644
+--- a/Testing/notes/MODEL_PROVENANCE.md
++++ b/Testing/notes/MODEL_PROVENANCE.md
+@@ -8,7 +8,7 @@ Three models are live. None is vendored; each is a checkout next to the repo (`.
+ |---|---|---|---|
+ | Sail RISC-V, regenerated for Lean 4.35 | root package: every RISC-V theorem (`C_correctLO`, Nano/Main/REVIEW.lean) | `../deps/sail-riscv-lean-435` = branch `keep_round1_deps-rv-regen435` @ `dc3e7a5e`; Sail `8fa3dcdcc`, sail-riscv `b7d1357` (`lakefile.toml`, comment on the `Lean_RV64D` require; Testing/TRUST.md "Lean 4.35.0-rc3 + regenerated RV model") | NO. §4 below is the 4.34 regeneration (Sail `97aa617`), not this one. The `model_hash.sh` value is under "Content hashes" below. Generator flags, lean-sail version and MANIFEST for the 4.35 tree are not recorded in this file |
+ | DeepMind arm64 | Arm/apc, `JointCloseDM.nano_theorem_dm` | `google-deepmind/code-verification` @ `b0f729a`, sparse checkout `arm64-semantics/Arm64` at `../deps/code-verification` (Main/lakefile-arm.toml, Main/ARM_BUILD.md, Arm/apc/README.md) | §3 below (written for 4.34.1; our build is now Lean 4.35.0-rc3; the paths `Arm/apc/check.sh`, `Arm/proofs` cited there are removed) |
+-| Kraken x86-64 (opt-in) | Testing/x86, `JointCloseX86.nano_theorem_x86` | `AeneasVerif/kraken` @ `120924f9`, MIT, at `../deps/kraken` (Main/lakefile-x86.toml, Testing/x86/README.md) | NO section here; see Testing/notes/X86_STATUS.md and TRUST_READ.md "x86-64 (Kraken)" |
++| Kraken x86-64 (opt-in) | Testing/x86, `JointCloseX86.nano_theorem_x86` | `AeneasVerif/kraken` @ `0ed346cb`, MIT, at `../deps/kraken` (Main/lakefile-x86.toml, Testing/x86/README.md) | NO section here; see Testing/notes/X86_STATUS.md and TRUST_READ.md "x86-64 (Kraken)" |
+ 
+ Not live: Sail ARM (§2; model, generator and proofs removed from the tree 2026-12-04, Testing/notes/ARCHIVE.md); the
+ Lean 4.29 Sail RISC-V model (§1) and the 4.34 regeneration (§4). §1, §2 and §4 are kept as the record of those
+diff --git a/Testing/notes/TRUST.md b/Testing/notes/TRUST.md
+index 257140ef8..128139e91 100644
+--- a/Testing/notes/TRUST.md
++++ b/Testing/notes/TRUST.md
+@@ -9,7 +9,7 @@ unverified C compiler — but their details are not guaranteed and should be tak
+ |---|---|---|---|
+ | RISC-V | official Sail RISC-V (sail-riscv) | Sail's Lean backend | backend marked **HIGHLY EXPERIMENTAL** by Sail (0.19/0.20); not a tagged release (commits in MODEL_PROVENANCE.md) |
+ | ARM (DeepMind) | DeepMind arm64 Lean model (google-deepmind/code-verification @ b0f729a, not vendored) | written in Lean by its authors | third-party model, not Arm's; coverage of what we use only; has page permissions (loader contract `LoaderMaps`) |
+-| x86-64 (opt-in build) | Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT, not vendored) | written in Lean by its authors | third-party model; the machine `x86K` and its fixed-length decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, not under `Spec/`, pending owner review (X86_STATUS.md) |
++| x86-64 (opt-in build) | Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT, not vendored) | written in Lean by its authors | third-party model; the machine `x86K` and its fixed-length decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, not under `Spec/`, pending owner review (X86_STATUS.md) |
+ | ARM (Sail) | not a target | — | removed from the main line 2026-12-04 (ARCHIVE.md); `Spec/ARM/Sail.lean` is kept and hash-pinned but built by nothing |
+ 
+ How the per-machine theorems are built (affects trust):
+diff --git a/Testing/trialexport/join/x86/lakefile.toml b/Testing/trialexport/join/x86/lakefile.toml
+index 7fc7488f5..f096ce268 100644
+--- a/Testing/trialexport/join/x86/lakefile.toml
++++ b/Testing/trialexport/join/x86/lakefile.toml
+@@ -1,5 +1,5 @@
+ # TRIAL: the joining theorem on x86-64: a program's `nano.correct_loaded` with nano's x86-64 compiler theorem, on Kraken, which must be beside the repo
+-# (../deps/kraken @ 120924f9; Testing/x86/README.md). As ../riscv. The libraries are those of Main/lakefile-x86.toml, without con-leche.
++# (../deps/kraken @ 0ed346cb; Testing/x86/README.md). As ../riscv. The libraries are those of Main/lakefile-x86.toml, without con-leche.
+ name = "trialjoinx86"
+ defaultTargets = ["X86Join", "ProofGen"]
+ 
+diff --git a/Testing/x86/README.md b/Testing/x86/README.md
+index 215a29259..2ce5eb950 100644
+--- a/Testing/x86/README.md
++++ b/Testing/x86/README.md
+@@ -7,7 +7,7 @@ Design: Testing/notes/X86_PLAN.md (route (a), Spec route S1, division D1). Statu
+ | path | what |
+ |---|---|
+ | `Spec/X86/Kraken.lean` | **PROPOSED Spec file** (`Spec.X86.Kraken`), pending owner review: `x86K : Machine` over Kraken, the fixed-length decoder `x86Decode`, `x86Mapping`, `X86Executable` / `X86Writable`. Moving it to `Spec/X86/Kraken.lean` is a pure rename |
+-| `X86K/` | module names `X86K.*`. Translator in nano source: `JX86`, `JX86Top` (`e124`, `e126`). Machine-independent: `XSem` (`X86Sem`: 20 abstract block facts + `map`, `ram`), `XImg`, `XTarget` (`x86Target : GTarget`), `XStep`, `XLaws`, `XTrans` (`e124_img`), `XTop` (`compileNanoX86`, `C_correct_nanoX86`), `KDivM` (the D1 division loop's arithmetic, no machine). Kraken-bound: `KDec`, `KBase`, `KBlk1`, `KInst`, `KMem`, `KInstM`, `KBlk`, `KBlkM`, `KDiv` (D1 division block), `KSem` (`x86Sem`), `XRelease` (`C_correct_release_x86K`). M1 (hand-written byte-copy loop): `M1`, `M1Mem`, `M1Prog`, `M1Top`, `Step`, `Read`; `KProbe` |
++| `X86K/` | module names `X86K.*`. Translator in nano source: `JX86`, `JX86Top` (`e124`, `e126`). Machine-independent: `XSem` (`X86Sem`: 20 abstract block facts + `map`, `ram`), `XImg`, `XTarget` (`x86Target : GTarget`), `XStep`, `XLaws`, `XTrans` (`e124_img`), `XTop` (`compileNanoX86`, `C_correct_nanoX86`), `KDivM` (the D1 division loop's arithmetic, no machine). Kraken-bound: `KDec`, `KLoad` (load and store are what they were before 0ed346cb; an access outside the data memory stops), `KBase`, `KBlk1`, `KInst`, `KMem`, `KInstM`, `KBlk`, `KBlkM`, `KDiv` (D1 division block), `KSem` (`x86Sem`), `XRelease` (`C_correct_release_x86K`). M1 (hand-written byte-copy loop): `M1`, `M1Mem`, `M1Prog`, `M1Top`, `Step`, `Read`; `KProbe` |
+ | `check/` | tests (not trusted): `objdump_check.py` (decoder vs `objdump -d`, with mutants), `image_check.py` (decoder over the translator's and N_x86's whole images), `m1_native.sh`, `DecodeDump.lean`, `M1Bytes.lean` |
+ | `X86Probe.lean`, `lakefile.toml`, ... | the Phase-1 probe package (standalone) |
+ | `../nano/v2self/run/shim/shim_x86.c` | native runner (as shim_arm.c) |
+@@ -18,7 +18,7 @@ Design: Testing/notes/X86_PLAN.md (route (a), Spec route S1, division D1). Statu
+ Nothing here matches a glob of the root, `Main/lakefile.toml`, `Main/lakefile-arm.toml` or `bridge/` lakefiles. Kraken is
+ cloned next to the repo, not vendored, never edited:
+ 
+-    cd /home/user/deps && git clone https://github.com/AeneasVerif/kraken && git -C kraken checkout 120924f904a2c541a446c2cd898a24b44c0181a7
++    cd /home/user/deps && git clone https://github.com/AeneasVerif/kraken && git -C kraken checkout 0ed346cb96b11324208bfecc55392edd8e5a25c7
+ 
+ ## Build and check
+ 
+diff --git a/Testing/x86/Spec/X86/Kraken.lean b/Testing/x86/Spec/X86/Kraken.lean
+index 560570850..34f5e2783 100644
+--- a/Testing/x86/Spec/X86/Kraken.lean
++++ b/Testing/x86/Spec/X86/Kraken.lean
+@@ -3,7 +3,7 @@ Kept out of Spec/ and out of every root glob until the owner approves it (Testin
+ module name is already `Spec.X86.Kraken`, so moving it to Spec/X86/Kraken.lean is a pure rename.
+ Built only by Main/lakefile-x86.toml (lib X86Spec, srcDir ../Testing/x86).
+ 
+-Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT; cloned next to the repo, NOT vendored, never edited;
++Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT; cloned next to the repo, NOT vendored, never edited;
+ nothing below is copied from it) as a `Machine`:
+ * a state is a Kraken `MachineState` (registers, flags, data memory `dmem`, pc), the CODE bytes (a separate partial map:
+   Kraken keeps code out of `dmem`), and an ORACLE for Kraken's `undefined` choices (flags after shifts, `imul`, ...);
+@@ -25,6 +25,8 @@ import Spec.Machines
+ import Kraken.X64.Semantics
+ 
+ namespace Proven.Top
++open Kraken (Labels NondetSupportingType)
++open Kraken.X64 hiding MachineState
+ 
+ /-! ## the register map -/
+ 
+@@ -220,7 +222,7 @@ where
+ 
+ /-- Kraken's state, the code bytes, and the oracle with its position -/
+ structure X86KState where
+-  core : _root_.MachineState
++  core : Kraken.X64.MachineState
+   code : UInt64 → Option UInt8
+   oracle : Nat → UInt64
+   tick : Nat
+@@ -231,9 +233,9 @@ def x86Fetch (code : UInt64 → Option UInt8) (pc : UInt64) : List UInt8 :=
+ 
+ /-- resolve an effect tree along the oracle: undefined values from the oracle, access checks pass, every other
+ effect (fault, load/store outside `dmem`, unimplemented) has no successor -/
+-def x86Resolve (oracle : Nat → UInt64) : Effects → Nat → Option (_root_.MachineState × Nat)
++def x86Resolve (oracle : Nat → UInt64) : Effects → Nat → Option (Kraken.X64.MachineState × Nat)
+   | .done a, t => some (a, t)
+-  | @Effects.undefined _ _ cont, t => x86Resolve oracle (cont (NondetSupportingType.from_hash (oracle t))) (t + 1)
++  | @Kraken.Effects.undefined _ _ _ cont, t => x86Resolve oracle (cont (NondetSupportingType.from_hash (oracle t))) (t + 1)
+   | .require_read_access _ ok, t => x86Resolve oracle (ok ()) t
+   | .require_write_access _ ok, t => x86Resolve oracle (ok ()) t
+   | .require_exec_access _ ok, t => x86Resolve oracle (ok ()) t
+diff --git a/Testing/x86/X86K/KBase.lean b/Testing/x86/X86K/KBase.lean
+index 2c88d5d96..3de74d66a 100644
+--- a/Testing/x86/X86K/KBase.lean
++++ b/Testing/x86/X86K/KBase.lean
+@@ -7,6 +7,8 @@ import X86K.XImg
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- the register `n` (< 16) of Kraken's data -/
+ def rg (d : MachineData) (n : Nat) : UInt64 := UInt64.ofBitVec (d.regs.get64 (x86Reg n))
+diff --git a/Testing/x86/X86K/KBlk.lean b/Testing/x86/X86K/KBlk.lean
+index 33449fe85..93df50299 100644
+--- a/Testing/x86/X86K/KBlk.lean
++++ b/Testing/x86/X86K/KBlk.lean
+@@ -4,6 +4,8 @@ import X86K.KInstM
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ theorem obs_setU (s s' : X86KState) (n d : Nat) (hd : d < 16) (V : UInt64) (hc : s'.code = s.code)
+     (hpc : s'.core.pc = s.core.pc + Int64.ofNat n) (hdm : s'.core.data.dmem = s.core.data.dmem)
+diff --git a/Testing/x86/X86K/KBlk1.lean b/Testing/x86/X86K/KBlk1.lean
+index 3884b6d27..dbe34ed40 100644
+--- a/Testing/x86/X86K/KBlk1.lean
++++ b/Testing/x86/X86K/KBlk1.lean
+@@ -3,6 +3,8 @@ import X86K.KBase
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- the decoder's imm32 field, as the 64-bit value Kraken computes, is `sx` -/
+ theorem imm32B_sx (vl : UInt64) : UInt64.ofBitVec (imm32B vl).toBitVec = sx vl := by
+diff --git a/Testing/x86/X86K/KDec.lean b/Testing/x86/X86K/KDec.lean
+index 8615c50b8..4a4c0fca2 100644
+--- a/Testing/x86/X86K/KDec.lean
++++ b/Testing/x86/X86K/KDec.lean
+@@ -8,6 +8,8 @@ import X86K.Step
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ theorem fin16 {t : Nat} (h : t < 16) : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7 ∨ t = 8 ∨
+     t = 9 ∨ t = 10 ∨ t = 11 ∨ t = 12 ∨ t = 13 ∨ t = 14 ∨ t = 15 := by omega
+diff --git a/Testing/x86/X86K/KDiv.lean b/Testing/x86/X86K/KDiv.lean
+index 84a626ef4..14a3502e7 100644
+--- a/Testing/x86/X86K/KDiv.lean
++++ b/Testing/x86/X86K/KDiv.lean
+@@ -6,6 +6,8 @@ import X86K.KDivM
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- the block's instructions -/
+ def dl (q d g b : Nat) : List Buf :=
+diff --git a/Testing/x86/X86K/KInst.lean b/Testing/x86/X86K/KInst.lean
+index e8ea0afde..561e562f6 100644
+--- a/Testing/x86/X86K/KInst.lean
++++ b/Testing/x86/X86K/KInst.lean
+@@ -5,6 +5,8 @@ import X86K.KBlk1
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- what an instruction of `n` bytes keeps -/
+ structure Same (s s' : X86KState) (n : Nat) : Prop where
+diff --git a/Testing/x86/X86K/KInstM.lean b/Testing/x86/X86K/KInstM.lean
+index 43cf62ecd..04503f34e 100644
+--- a/Testing/x86/X86K/KInstM.lean
++++ b/Testing/x86/X86K/KInstM.lean
+@@ -5,6 +5,8 @@ import X86K.KMem
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- the address Kraken computes for `[b + disp32]` -/
+ theorem addr_eq (d : MachineData) (b : Nat) (f : UInt64) :
+@@ -26,7 +28,7 @@ theorem i_load (s : X86KState) (d b : Nat) (f vl : UInt64) (hd : d < 16) (hb : b
+   refine ⟨?_, ?_⟩
+   · rw [step_of (by rw [hf]; exact hdec)]
+     simp [dW, x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set,
+-      MachineData.load, MachineData.setReg, x86R64, Reg64s.set, x86Mem, AddrExpr.interp, ConstExpr.interp!,
++      load_eq, MachineData.setReg, x86R64, Reg64s.set, x86Mem, AddrExpr.interp, ConstExpr.interp!,
+       BitVec.toAddressSize, BitVec.take, addr_eq, hl]
+     rfl
+   refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
+@@ -35,7 +37,7 @@ theorem i_load (s : X86KState) (d b : Nat) (f vl : UInt64) (hd : d < 16) (hb : b
+   all_goals (split <;> first | rfl | (apply UInt64.toBitVec_inj.1; apply BitVec.eq_of_toNat_eq; simp) | simp)
+ 
+ macro "kmem" : tactic => `(tactic| (simp [dW, x86Resolve, Instr.interp, Operation.interp, Operand.interp,
+-  RegOrMem.interp, MachineData.set, MachineData.load, MachineData.store, MachineData.setReg, x86R64, Reg64s.set,
++  RegOrMem.interp, MachineData.set, load_eq, store_eq, MachineData.setReg, x86R64, Reg64s.set,
+   x86Mem, AddrExpr.interp, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take, addr_eq, Reg64s.get, Reg.base,
+   Reg.offset, BitVec.drop]))
+ 
+diff --git a/Testing/x86/X86K/KLoad.lean b/Testing/x86/X86K/KLoad.lean
+new file mode 100644
+index 000000000..6dbeeabac
+--- /dev/null
++++ b/Testing/x86/X86K/KLoad.lean
+@@ -0,0 +1,60 @@
++/- Kraken-bound: Kraken's `load` and `store` go through lists of bytes since its commit for Lean 4.37.  Here: they are what they were
++in the version before (120924f9), at every address that is in the data memory or not. -/
++import X86K.Step
++set_option autoImplicit false
++namespace X86K
++open Proven.Top
++open Kraken (Labels require_access)
++open Kraken.X64 hiding MachineState
++
++theorem load_eq (s : MachineData) (a : BitVec 64) (w : Width) (ret : w.type → MachineData → Effects) :
++    s.load a w ret = require_access require_read_access a (UInt64.ofNat w.bytes) fun _ =>
++      match Mem.loadInt s.dmem a w.bytes with
++      | some i => ret (.ofInt _ i) s
++      | none => nonmem_load s.dmem a w.bytes fun bs dmem => ret (.ofBytes _ bs) { s with dmem } := by
++  unfold MachineData.load MachineData.loadBytes Kraken.Effects.loadBytes Mem.loadInt
++  congr 1; funext _
++  cases Mem.loadBytes s.dmem a w.bytes <;> rfl
++
++theorem store_eq (s : MachineData) (a : BitVec 64) {w : Width} (x : w.type) (ret : MachineData → Effects) :
++    s.store a x ret = require_access require_write_access a (UInt64.ofNat w.bytes) fun _ =>
++      match Mem.loadInt s.dmem a w.bytes with
++      | some _ => ret { s with dmem := Mem.storeInt s.dmem a w.bytes x.toInt }
++      | none => nonmem_store s.dmem a (x.toBytes w.bytes) fun dmem => ret { s with dmem } := by
++  have hl : (x.toBytes w.bytes).length = w.bytes := Int.toBytes_length _ _
++  unfold MachineData.store MachineData.storeBytes Kraken.Effects.storeBytes Mem.loadInt
++  rw [hl]
++  congr 1; funext _
++  cases Mem.loadBytes s.dmem a w.bytes <;> rfl
++
++/-- the number of set bits as the version before counted it (its `cpopNatRec_`, word for word); the parity flag uses it -/
++def countBefore {w} (x : BitVec w) (pos acc : Nat) : Nat :=
++  match pos with
++  | 0 => acc
++  | n + 1 => countBefore x n (acc + (x.getLsbD n).toNat)
++
++theorem cpop_eq {w} (x : BitVec w) : BitVec.ofNat w (countBefore x w 0) = x.cpop := by
++  have h : ∀ n acc, countBefore x n acc = BitVec.cpopNatRec x n acc := by
++    intro n
++    induction n with
++    | zero => exact fun _ => rfl
++    | succ n ih => intro acc; simp only [countBefore, BitVec.cpopNatRec]; exact ih _
++  simp only [BitVec.cpop, h]
++
++/-! The machine is strict: an access that is not wholly in the data memory has no successor.  The compiler's proofs follow runs that go
++well, so none of them would notice if the machine let such an access pass; these two do. -/
++
++theorem access_resolve (o : Nat → UInt64) (r : Std.Rco (Fin (UInt64.size + 1)) → (Unit → Effects) → Effects) (a : BitVec 64) (n : UInt64)
++    (ok : Unit → Effects) (t : Nat) (h : ∀ p k, x86Resolve o (r p k) t = x86Resolve o (k ()) t) :
++    x86Resolve o (require_access r a n ok) t = x86Resolve o (ok ()) t := by
++  unfold require_access; dsimp only; split <;> simp only [h]
++
++theorem load_outside (o : Nat → UInt64) (t : Nat) (s : MachineData) (a : BitVec 64) (w : Width) (ret : w.type → MachineData → Effects)
++    (h : Mem.loadInt s.dmem a w.bytes = none) : x86Resolve o (s.load a w ret) t = none := by
++  rw [load_eq, access_resolve o require_read_access _ _ _ _ fun _ _ => rfl, h]; rfl
++
++theorem store_outside (o : Nat → UInt64) (t : Nat) (s : MachineData) (a : BitVec 64) {w : Width} (x : w.type) (ret : MachineData → Effects)
++    (h : Mem.loadInt s.dmem a w.bytes = none) : x86Resolve o (s.store a x ret) t = none := by
++  rw [store_eq, access_resolve o require_write_access _ _ _ _ fun _ _ => rfl, h]; rfl
++
++end X86K
+diff --git a/Testing/x86/X86K/KMem.lean b/Testing/x86/X86K/KMem.lean
+index fcda31645..259a8effd 100644
+--- a/Testing/x86/X86K/KMem.lean
++++ b/Testing/x86/X86K/KMem.lean
+@@ -4,6 +4,8 @@ import X86K.KBase
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top JT
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ theorem toBytes8 (vl : UInt64) : Int.toBytes 8 vl.toBitVec.toInt =
+     [cbyte vl 0, cbyte vl 1, cbyte vl 2, cbyte vl 3, cbyte vl 4, cbyte vl 5, cbyte vl 6, cbyte vl 7] := by
+diff --git a/Testing/x86/X86K/KProbe.lean b/Testing/x86/X86K/KProbe.lean
+index f546b3be5..3db960af1 100644
+--- a/Testing/x86/X86K/KProbe.lean
++++ b/Testing/x86/X86K/KProbe.lean
+@@ -3,6 +3,8 @@ import X86K.KDec
+ set_option autoImplicit false
+ namespace X86K
+ open Proven.Top
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ theorem k_movrr (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16) (rest : List UInt8)
+     (hf : x86Fetch s.code (UInt64.ofBitVec s.core.pc.toBitVec) = bs (C.e106 [] 137 b.toUInt64 d.toUInt64) ++ rest) :
+diff --git a/Testing/x86/X86K/M1.lean b/Testing/x86/X86K/M1.lean
+index b602e6100..72d248927 100644
+--- a/Testing/x86/X86K/M1.lean
++++ b/Testing/x86/X86K/M1.lean
+@@ -1,7 +1,9 @@
+ -- M1: one `x86K` step per instruction form of the hand-written copy loop (`t_cmp`, `t_load`, `t_store`, ...), `cmpFlags`.
+-import X86K.Step
++import X86K.KLoad
+ namespace X86K
+ open Proven.Top
++open Kraken (Labels require_access)
++open Kraken.X64 hiding MachineState
+ 
+ @[simp] theorem resolve_req_read (o : Nat → UInt64) (a : BitVec 64) (n : UInt64) (ok : Unit → Effects) (t : Nat) :
+     x86Resolve o (require_access require_read_access a n ok) t = x86Resolve o (ok ()) t := by
+@@ -42,7 +44,7 @@ theorem t_load (s : X86KState) (rest : List UInt8) (b : UInt8)
+     (hm : s.core.data.dmem[s.core.data.regs.rax.toBitVec]? = some b) :
+     x86K.step s = some { s with core := ⟨s.core.data.setReg (.low .r9 .W64) (BitVec.setWidth 64 b.toBitVec), s.core.pc + 9⟩ } := by
+   rw [step_of (d := ⟨.regular .W64 .W64 (.movzx (w' := .W8) (.reg (.low .r9 .W64)) (.mem (x86Mem 0 0))), 9, 0⟩) (by rw [hf]; rfl)]
+-  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.load, x86Mem, x86Reg,
++  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, load_eq, x86Mem, x86Reg,
+     AddrExpr.interp, Mem.loadInt, Mem.loadBytes, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take, BitVec.signed,
+     Reg64s.get64, hm, Int.ofBytes, MachineData.set, x86Resolve]
+   rfl
+@@ -55,7 +57,7 @@ theorem t_store (s : X86KState) (rest : List UInt8)
+     (b : UInt8) (hm : s.core.data.dmem[s.core.data.regs.rax.toBitVec]? = some b) :
+     x86K.step s = some { s with core := ⟨{ s.core.data with dmem := stB s.core.data.dmem s.core.data.regs.rax.toBitVec s.core.data.regs }, s.core.pc + 8⟩ } := by
+   rw [step_of (d := ⟨.regular .W64 .W8 (.mov (.mem (x86Mem 0 0)) (.reg (.low .r9 .W8))), 8, 0⟩) (by rw [hf]; rfl)]
+-  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.store, MachineData.set,
++  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, store_eq, MachineData.set,
+     x86Mem, x86Reg, AddrExpr.interp, Mem.loadInt, Mem.loadBytes, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take, BitVec.signed,
+     Reg64s.get64, hm, Int.ofBytes, MachineData.set, x86Resolve]
+   rfl
+diff --git a/Testing/x86/X86K/M1Mem.lean b/Testing/x86/X86K/M1Mem.lean
+index 8bc310a50..dfdcd798a 100644
+--- a/Testing/x86/X86K/M1Mem.lean
++++ b/Testing/x86/X86K/M1Mem.lean
+@@ -2,6 +2,8 @@
+ import X86K.M1
+ namespace X86K
+ open Proven.Top
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ theorem get_storeInt1 (m : DataMem) (a k : BitVec 64) (v : Int) :
+     (Mem.storeInt m a 1 v)[k]? = if k = a then some ((v % 2 ^ 8).toNat.toUInt8) else m[k]? := by
+diff --git a/Testing/x86/X86K/M1Prog.lean b/Testing/x86/X86K/M1Prog.lean
+index e07bde857..c2977cc17 100644
+--- a/Testing/x86/X86K/M1Prog.lean
++++ b/Testing/x86/X86K/M1Prog.lean
+@@ -21,6 +21,8 @@ prefix, the kept registers unchanged, and no further step (Halted).
+ import X86K.M1Mem
+ namespace X86K
+ open Proven.Top
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ def m1 : List UInt8 := [0x48,0xC7,0xC1,0,0,0,0, 0x48,0x39,0xF1, 0x0F,0x83,0x2A,0,0,0, 0x48,0x89,0xF8,
+   0x48,0x01,0xC8, 0x4C,0x0F,0xB6,0x8C,0x20,0,0,0,0, 0x4C,0x89,0xC0, 0x48,0x01,0xC8, 0x44,0x88,0x8C,0x20,0,0,0,0,
+diff --git a/Testing/x86/X86K/M1Top.lean b/Testing/x86/X86K/M1Top.lean
+index 4671142c3..31809209c 100644
+--- a/Testing/x86/X86K/M1Top.lean
++++ b/Testing/x86/X86K/M1Top.lean
+@@ -5,6 +5,8 @@ import X86K.M1Prog
+ import X86K.Read
+ namespace X86K
+ open Proven.Top Proven.Top.Alloc
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- M1's source language: one program, the identity on bytes -/
+ structure CopyP where
+diff --git a/Testing/x86/X86K/Step.lean b/Testing/x86/X86K/Step.lean
+index b3de43385..c9384ad75 100644
+--- a/Testing/x86/X86K/Step.lean
++++ b/Testing/x86/X86K/Step.lean
+@@ -5,6 +5,8 @@ import Spec.Loader
+ 
+ namespace X86K
+ open Proven.Top
++open Kraken (Labels)
++open Kraken.X64 hiding MachineState
+ 
+ /-- the code map holds `bs` from `b` on -/
+ def CodeAt (s : X86KState) (b : UInt64) (bs : List UInt8) : Prop :=
+diff --git a/Testing/x86/X86Probe.lean b/Testing/x86/X86Probe.lean
+index 8760a87c9..0f4a3d885 100644
+--- a/Testing/x86/X86Probe.lean
++++ b/Testing/x86/X86Probe.lean
+@@ -1,8 +1,9 @@
+ /- M1 seed (Testing/notes/X86_PLAN.md): a two-instruction x86-64 program proved on Kraken's semantics, on Lean
+-4.35.0-rc3, for every well-formed layout (instruction sizes are whatever the assembler chooses). Checks that Kraken's
++4.37.0, for every well-formed layout (instruction sizes are whatever the assembler chooses). Checks that Kraken's
+ step tactics and `Eventually` work from a non-module file on our toolchain. Not a nano program yet. -/
+ import Kraken.Tactics
+ import Kraken.X64.OmniSemantics
++open Kraken Kraken.X64
+ open Kraken (WellFormedLayout)
+ 
+ namespace X86Probe
+diff --git a/Testing/x86/check/DecodeDump.lean b/Testing/x86/check/DecodeDump.lean
+index f7cb65b0f..7854740d7 100644
+--- a/Testing/x86/check/DecodeDump.lean
++++ b/Testing/x86/check/DecodeDump.lean
+@@ -3,6 +3,7 @@
+ a canonical Intel form that objdump_check.py also derives from `objdump -d -M intel`. -/
+ import Spec.X86.Kraken
+ open Proven.Top
++open Kraken.X64 hiding MachineState
+ 
+ def r64 : Reg64 → String
+   | .rax => "rax" | .rcx => "rcx" | .rdx => "rdx" | .rbx => "rbx" | .rsp => "rsp" | .rbp => "rbp" | .rsi => "rsi"
+diff --git a/Testing/x86/lakefile.toml b/Testing/x86/lakefile.toml
+index d24e7a75b..cb9e222c9 100644
+--- a/Testing/x86/lakefile.toml
++++ b/Testing/x86/lakefile.toml
+@@ -1,7 +1,7 @@
+ # x86-64 probe (Testing/notes/X86_PLAN.md, M1 seed). Standalone package; NOT part of the main build or main_checks.
+-# Kraken x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT), cloned next to the repo, NOT vendored, never edited:
+-#   cd /home/user/deps && git clone https://github.com/AeneasVerif/kraken && git -C kraken checkout 120924f904a2c541a446c2cd898a24b44c0181a7
+-# Its semantic core (Kraken.X64.{Semantics,OmniSemantics,WP}, Kraken.Tactics) builds unchanged on 4.35.0-rc3; its .s
++# Kraken x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT), cloned next to the repo, NOT vendored, never edited:
++#   cd /home/user/deps && git clone https://github.com/AeneasVerif/kraken && git -C kraken checkout 0ed346cb96b11324208bfecc55392edd8e5a25c7
++# Its semantic core (Kraken.X64.{Semantics,OmniSemantics,WP}, Kraken.Tactics) builds unchanged on Lean 4.37.0; its .s
+ # parser (Kraken.SyntaxAffixed) does not, so nothing here imports the parser: programs are built as ASTs.
+ name = "nano-x86"
+ defaultTargets = ["X86Probe"]
 diff --git a/bridge/Bridge/Close/AuxEq.lean b/bridge/Bridge/Close/AuxEq.lean
 index bdc7e63db..0d9988031 100644
 --- a/bridge/Bridge/Close/AuxEq.lean

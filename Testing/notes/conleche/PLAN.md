@@ -120,6 +120,8 @@ Each one builds and is a commit of its own.
 
 **Step 5, a draft:** the new statements stand in `Main/` of the patch; old and new side by side: `STATEMENT.md`. Not approved yet, `UInt8` and x86-64 are missing.
 
+**Step 6, x86-64 on Kraken's new version: done in the patch**, before step 4. What changed in Kraken's meaning, and what is open: `KRAKEN.md`.
+
 **Base:** the version with `UInt8` (e82e9bbe4), once it is green. It changes 44 bridge files, but only 285 lines, all but a few in the part that is reused.
 **Who waits:** steps 1 to 3 disturb nobody. From step 4 on, nobody else should change `bridge/` or `Main/`. Until step 7 is merged, the others go on with the old version; their changes to `Nano/` come over by a normal merge.
 **The main risk** is step 1: our proofs about the machines on 4.37, and Kraken's new meaning for x86-64. I would do step 1 first.
