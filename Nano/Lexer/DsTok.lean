@@ -5,6 +5,8 @@ import Nano.Lexer.CmpSound
 import Nano.Lexer.HoleSound
 import Nano.Lexer.ValTok
 import Nano.Lexer.MainTokWF
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace DsSpec
 open ParSpec NanoMain
 

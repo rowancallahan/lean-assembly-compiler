@@ -5,6 +5,8 @@ import Nano.Lexer.PipeSound
 import Nano.Lexer.DotSound
 import Nano.Lexer.PrjSound
 import Nano.Lexer.BldTop
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace OpSpec
 open C DsSpec
 
@@ -228,9 +230,6 @@ theorem t100_sound (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toN
     rw [ite_eq_left h23] at hne ⊢
     have hL := (k (k23.1 h23)).2 hne
     exact ⟨cs, hA, hL, (k (k23.1 h23)).1 hL⟩
-
--- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
-attribute [local instance 2000] List.decidableBAll
 
 /-- every row of `methods` is found, by a name of letters -/
 theorem methods_ok : ∀ e ∈ methods, mtag (ident e.1) = some e.2 ∧ ∀ c ∈ e.1, 65 ≤ c.toNat ∧ c.toNat ≤ 127 := by decide

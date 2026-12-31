@@ -1,6 +1,8 @@
 /- Nano/Lexer/TypTmpl: the templates of a new structure (`t243`, `t247` to `t250`) against `TypSpec.mkS`. Here `u` can be longer than
 anywhere else: its size is checked only at the next declaration. -/
 import Nano.Lexer.TypClause
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
@@ -56,9 +58,6 @@ theorem splitW_dot {c : Nat} {x : W} (hx : Nam x) : splitW ss c (dot x) = fill (
   unfold splitW splT; cases row ss c with
   | some s => simp only [sub_eq, hole, suf, List.append_nil] at e ⊢; rw [e]
   | none => rfl
--- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
-attribute [local instance 2000] List.decidableBAll
-
 theorem tyW_noH (Wd : World t ss P u) (c : Nat) : ∀ w ∈ tyW ss c, w ≠ 256 := by
   unfold tyW; cases e : row ss c with
   | none =>

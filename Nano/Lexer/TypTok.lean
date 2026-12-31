@@ -4,6 +4,8 @@ needs that, and variables may have names with dots. -/
 import Nano.Lexer.TypStage
 import Nano.Lexer.DsTok
 import Nano.Lexer.NameSound
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace TypSound
 open C DsSpec TypSpec ParSpec NanoMain
 variable {ss : List S} {ds : List D}

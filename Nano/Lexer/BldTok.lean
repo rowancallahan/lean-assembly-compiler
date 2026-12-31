@@ -1,6 +1,8 @@
 /- Nano/Lexer/BldTok: the building stage gives whole tokens (`bld_tokWF`). -/
 import Nano.Lexer.LstTok
 import Nano.Lexer.BldLen
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace BldSpec
 open DsSpec FunSpec CtrSpec NanoMain LstSpec ParSpec
 
