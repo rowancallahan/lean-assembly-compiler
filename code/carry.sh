@@ -4,8 +4,8 @@
 # As in base.sh, our proofs are checked again beside nano's own compiled prelude.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport C=$(cd "$1/code" && pwd) O=$(mkdir -p "$1/carry" && cd "$1/carry" && pwd); K=$G/../../../deps/kraken; J=$G/join/x86
-[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD || { echo "WRONG COMMIT, or changed files, in $G" >&2; exit 1; }
-[ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD || { echo "WRONG COMMIT, or changed files, in $K" >&2; exit 1; }
+bash "$H/at.sh" "$G" cdec48c6ded4c0fd603a08db4990624773d4cbe3
+bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
 export MORE=$C:$C/change.d:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }
 need() { case " $all " in *" $1 "*) return 0;; esac; for i in $(sed -n 's/^import //p' "$L/$1.lean"); do [ ! -f "$L/$i.lean" ] || need "$i"; done; all+=" $1"; }

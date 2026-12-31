@@ -5,7 +5,7 @@ Separate from the trusted screen, where a file never runs: nothing of that one i
 ## On one page
 **What is promised.** You type which blocks of the disk a program may read and which it may write, and start it. The program may be any machine code, also a hostile one. Then:
 1. every block that it may not write is as it was;
-2. it learns nothing about blocks that it may not read, but for its own file, and the first block and length of the spaces that it was given;
+2. it learns nothing about blocks that it may not read, but for the names and contents of the files on partition 1, where the programs lie, and the first block and length of the spaces that it was given;
 3. when the prompt is back, nothing of it is left in the memory of the system and of the programs. The firmware may keep copies of blocks, which no program can reach. What it was allowed to write on the disk stays.
 
 And nothing that you type goes beyond the limits that stand on the disk itself.
@@ -16,7 +16,7 @@ And nothing that you type goes beyond the limits that stand on the disk itself.
 
 **What is only tested, in QEMU.** Those assumptions: before each step the disks and all memory of `sys` and of the programs are compared with what the proof expects, and the gates out of ring 3, but not the memory of the small part itself or of the firmware. Programs that try to get out; random requests; disks that report errors; and mistakes planted by us, which the tests must notice.
 
-**What is not promised.** Nothing about time: a program may guess something from how long things take. Nothing about a real computer: it has never run on one. An alarm of the hardware (NMI, machine check) stops or resets the machine; while the firmware works, its own handler decides.
+**What is not promised.** That nothing starts later that a program has written: see "What starts at the next boot". Nothing about time: a program may guess something from how long things take. Nothing about a real computer: it has never run on one. An alarm of the hardware (NMI, machine check) stops or resets the machine; while the firmware works, its own handler decides.
 
 ## What has to be believed
 The whole list, for the three promises above. "Tested" means: in QEMU, an imitation of a computer, never on a real one; and a test shows that something goes well, not that it always does.
@@ -54,7 +54,7 @@ You type `r:2 w:3 NAME WORDS`: NAME, a file on partition 1, runs in ring 3 with 
 ## The target
 For every list of bytes as code, every input, rights r typed at the start, any end (finished, time, a key, a mistake):
 1. each block that r does not allow to write is unchanged;
-2. nothing that the program learns depends on a block that r does not allow to read (its own file and its rights it knows);
+2. nothing that the program learns depends on a block that r does not allow to read (its own file and its rights it knows; and nothing is promised for the files on partition 1, see `shared`);
 3. afterwards the system is in its start state again: so the same holds for the next program, for ever.
 
 This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine all three points are, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
@@ -116,11 +116,65 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 | Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
 | NMI, machine check | in ring 3 both stop the machine, with `STOP`. While the base runs, under our page tables, there is no gate at all (`entry.S` loads an empty table): both are a certain reset, and never a jump through our data. While the firmware works, its own handler has them. Nothing is written by them, and a write that was cut off is covered by `never_cut` |
 
-## Time (a plan; nothing of it is a theorem, only the clock is built)
-"Not read" is about what the processor gives to the program, not about how long things take or what is in its caches. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
-* A refusal looks only at the number of the block and the table, never at the block. Keep it so.
-* Clocks that are left: a loop that counts, the time of its own requests, the interrupts.
-* To come: between two programs clear caches, branch predictor and buffers as far as the processor offers it; a slot of fixed length for a program that runs over something secret. See Ge, Yarom, Chothia, Heiser, "Time Protection" (EuroSys 2019). Only one core runs.
+## What starts at the next boot
+**The gap.** A program with `w:3` may write anything on partition 3, also a FAT32 volume with a file `\EFI\BOOT\BOOTX64.EFI`. Which file is started when the computer is switched on is decided by the firmware, not by us. Found by the second reader and tried in QEMU: with a healthy partition 1 our system starts. If the firmware cannot read our file there, it starts the one on partition 3, in ring 0, with all rights. Another firmware may choose otherwise from the beginning, and in another computer the same stick is an unknown stick. That partition 3 has the kind 0xDA ("no file system") in the table does not help: this firmware does not ask for it. No theorem is broken: block 0 and partition 1 stay as they were, and that is all that they say.
+
+**Until it is closed:** start the stick only in a computer of your own, whose firmware is told to start partition 1; if anything else than our system appears, switch off.
+
+**What should be promised:** at no start is anything run that a program in the sandbox has written. The ways to it, none of them built or tried:
+
+| way | what it stops | what it costs |
+|---|---|---|
+| **1. Encrypt all that a program can write** (LOGIN.md) | On the disk lies only what AES makes of it, and no program sees that. No firmware can find a volume there that a program has planned. It holds in every computer | Nothing beside the log-on. But only if a program can write nowhere else: with a partition for exchange that is not encrypted, the gap is back. And the key must stay secret |
+| **2. Workspaces that are in no partition**: the table in block 0 names only partition 1; the limits in block 1 name the workspaces, and one types block numbers | A firmware looks for volumes in the whole disk and in the partitions of the table, and block 0 cannot be written. Also for other kinds of volume than FAT | A change in `disk.py` and in the tests, none in the machine code. One types `w:86016-88063`, not `w:3`. Another computer does not see the workspace by itself, and may call the space free. To be tried: the file commands with block numbers; and leave out the last blocks of the disk, where a second partition table (GPT) could stand |
+| 3. The first block of each workspace is not writable and is no FAT boot block | FAT only; other volumes (CD, ext) begin elsewhere | The file commands and their proofs: their volume begins one block later. `w:3` for a whole partition goes no more. More work than 2, and it stops less |
+| 4. Secure Boot with a key of one's own, and no other key | Any file without our signature, wherever it lies | Set up by hand in each computer; our own file must be signed each time it changes. In a computer with the usual keys, a program can write an old loader that is signed by others. Does not help in other computers |
+
+**Proposed:** 2 now, as it needs no new machine code; 1 when the log-on comes, and then no `w:` outside of the encrypted part; 4 is good beside them on a computer of one's own, but not alone.
+
+**What could be proved then.** For 2: `sys` looks at the start whether each `w:` of the limits lies outside of all partitions, else it stops; then a theorem says that no block of any partition ever changes. Believed would be: a firmware starts only files from volumes in the whole disk or in a partition of block 0. For 1: a theorem says that each block that a program writes goes to the disk as AES output; believed would be that nobody without the key can plan what comes out.
+
+## Time
+**Nothing here is a theorem, and nothing of it was measured.** "It learns nothing" is about what the processor and the base give to a program, not about how long things take. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
+
+**What helps already, and is proved.** While a command runs, the base never reads a block that the typed rights do not allow, but for blocks 0 and 1 and partition 1. So the bytes of such a block are not in our memory at all, and the base's own way cannot depend on them: two machines that differ only there are in the same state after each step (`kraken_blind_line`), so they also make the same number of steps. What is left is below the instructions: the caches, the branch predictor, the firmware, the disk.
+
+**Whom this is about.** Two cases, for within one command a parent has all rights of its child.
+1. A program that may read a secret starts a hostile child with fewer rights. The secret then lies in the memory, and its traces may lie in the caches, while the child runs.
+2. Two commands, one after the other. The first may read a secret, the second may write or show. What the first left in our memory is gone (`clean`, before each prompt); what it left in the caches, the predictor, the firmware's own buffers and the disk is not.
+
+**Which clocks a program has.**
+
+| clock | state |
+|---|---|
+| `rdtsc`, `rdtscp`, `rdpmc` | taken away: in ring 3 they are faults (cr4.TSD on, cr4.PCE off); tested in QEMU, the programs `clock` and `pmc` |
+| counting its own loops | left. Alone it is no clock: only one program runs at a time, so it needs an event from outside to compare with |
+| the interrupts of the firmware's timer | left, and they are that event. ring.S sets `ds`, `es`, `fs` and `gs` anew each time a program goes on. So a program can put 0 into `gs`, count, and see when it has changed. This follows from the text of ring.S and was not tried. ring.S is not to blame: the processor itself clears some values there (1 to 3) on the way back to ring 3, and a clock was built from that: Zhang and others, "SegScope" (HPCA 2024) |
+| its own requests | left: how many loops fit between two ticks tells how long an answer took, but only roughly |
+| the end after 10 seconds | left: how far a program came until then can be seen on the screen |
+| other instructions that show the time, such as `rdpru` (AMD), `tpause`, `umwait` (Intel) | open: whether cr4.TSD stops them has to be looked up for the processor that is chosen |
+
+**What takes longer or shorter.**
+
+| what | depends on | a secret? |
+|---|---|---|
+| a refusal | the number that was asked for, and the table of rights; the block is not read | no. Whoever asks may learn its rights; they are no secret |
+| reading or writing a block | the disk: a block that was read a short time ago comes faster | yes, in both cases: which blocks somebody read, not what is in them |
+| a copy, a text, the start of a child | how many bytes, which the program itself has said; and what is in the caches | the caches: yes, in case 1 |
+| looking for the program's file | the directory and the length of the file on partition 1 | no: nothing is promised about partition 1 |
+| the firmware at an interrupt | keyboard, console, its own events | a little: that somebody is typing |
+
+**What is cheap to take away.** Before each prompt, and each time another process goes on: empty the first cache (IA32_FLUSH_CMD) and the branch predictor (IA32_PRED_CMD), where the processor has them; before the prompt all caches, too (`wbinvd`). Nobody waits for that at the prompt. It is not built. It would come into ring.S, which is not proved; a test can show that the instructions are there, hardly that they are enough. `verw` before each way into ring 3 is there already; it empties some small buffers on some processors.
+
+**What is not cheap.** The cache in the disk: no order that we know empties it. The interrupts: without them no Ctrl-C and no end after 10 seconds. A fixed time for each answer would hide how long the disk took, but it must be longer than the slowest answer, and each request would then cost that much. See Ge, Yarom, Chothia, Heiser, "Time Protection" (EuroSys 2019).
+
+**What only the owner can decide.**
+1. Against whom? A program that listens to one that means no harm: the cheap things above help much. Two programs that work together, one that sends by being fast or slow, one that listens: only fixed times help, and never fully. Proposed: the first; the second is not promised.
+2. Is a slow disk worth it: fixed times for requests, always, never, or only for a program that runs under a secret? Proposed: never, for now.
+3. May a program know the time at all? There is no request for it today. Some programs need one.
+4. Which processor? What it can empty, and which clocks it has, differs from model to model.
+
+**What could be proved.** Not how long something takes: no model that we have says it. But this, in a small theorem over an assumption: if the time of a step depends only on the state and on what is hidden in the processor and the disk, and the hidden part was the same at Enter, then the times of two machines that differ only in forbidden blocks are the same. The rest would be to believe that the hidden part is really emptied.
 
 ## Proved
 About the Lean source of `sys.lean` (`./check.sh`):
@@ -133,7 +187,8 @@ About the Lean source of `sys.lean` (`./check.sh`):
 * `only_with_a_right`, `reads`, `writes`, `starts`, `grants` (`proofs/Guarded.lean`): an order to write has a right for it; a request is answered as `serve` does, if the addresses are good; what is typed must lie within the limits.
 
 * `blind` (`proofs/Blind.lean`), the second point: two machines with the same memory, whose disks differ only in blocks that the command may not read, have the same memory after every round, up to the prompt: so every byte that a program gets, and every letter on the screen, is the same. `typed_rights`, `loading`, `run_begins`: the rights in it are the ones that were typed. **Its assumption is `Twin`**: a record does the same in both machines, if it finds the same memory and the same block; keys, clock, interrupts and the choices of the processor are the same in both. Nothing is said about time.
-* `machine_blind` (`proofs/Kin.lean`): **the same for the base's machine code.** From any place between two records on, while a command runs: two machines with the same registers and the same memory, whose disks differ only in blocks that the typed rights do not allow to read, are after each record at the same instruction again, with the same registers and the same memory, up to the prompt or a stop. Proved with it, for each call of the firmware in such a run: a block that it is asked to read is one that the rights allow (`reads_typed`). It does not need `Twin`; what it assumes instead stands in `Pair`: the same question to the firmware has the same answer in both, if the block that is asked for is the same; and record 9 gives the same memory in both (`twins`, below). Not covered: firmware whose answer depends on another block, for example on one in its cache; time; and the time in which the file of the program is read, between the typed line and its first instruction.
+* `machine_blind` (`proofs/Kin.lean`): **the same for the base's machine code.** From any place between two records on, while a command runs: two machines with the same registers and the same memory, whose disks differ only in blocks that the typed rights do not allow to read, are after each record at the same instruction again, with the same registers and the same memory, up to the prompt or a stop. Proved with it, for each call of the firmware in such a run: a block that it is asked to read is one that the rights allow (`reads_typed`). It does not need `Twin`; what it assumes instead stands in `Pair`: the same question to the firmware has the same answer in both, if the block that is asked for is the same; and record 9 gives the same memory in both (`twins`, below). Not covered: firmware whose answer depends on another block, for example on one in its cache; and time.
+* `machine_blind_line` (`proofs/Loading.lean`): **the same from the Enter key on**, so also while the line is read and the file of the program is looked for and loaded. For this the typed rights are not asked, for the file may lie where the program itself may not read. So the two disks must be the same in more blocks (`shared`): those that the typed rights allow to read, blocks 0 and 1, and partition 1, where the files lie. Every other block may differ. Proved with it: in all these rounds the base is told to read no other block (`command_asked`), and to write none before the program runs (`command_writes`). **What this does not promise: that the names and contents of the files on partition 1 stay secret from a program without the right to read them.** Whether a file is found, for example, depends on the directory. No program can write partition 1. `Entered`, what is assumed of the line, is met by a real one, `r:2 w:2 S a x` (`entered_met`, `proofs/Pressing.lean`).
 
 * `typed_starts` (`proofs/Starts.lean`), for any program file: from Enter on, the program file is found and read in 3877 rounds at the most, and the process begins with exactly its bytes, the typed words, its rights, and zeros elsewhere; or the prompt is back, and it is said why: over the limits, no such file or a damaged table, empty, too long, a volume larger than its partition, too much to read. `typed_program` says it with one definition, `Sandbox.program` (`spec/Program.lean`). `found_reads` (`proofs/OnlyReads.lean`): until then only blocks of partition 1 are read and nothing is written, whatever the typed rights are. Details: `FILES.md`, "From the typed line on". For this `Obey` says one thing more: program 3 (`fat`) gives what `Fat.m` gives.
 
@@ -176,17 +231,49 @@ The first part of the base, from its first instruction to the head of the loop: 
 **And with the rights that were typed: `machine_typed`** (`proofs/March.lean`), `machine_typed9` (`code/Always.lean`): from the moment at which the typed rights are given (state 17 of `sys`) up to the next prompt, or to a stop, after each record: a block has changed since then only if these rights allow to write it, on a disk with our mark; and in a round in which no process asks (every state but 8 and 12) nothing changes at all. It is `typed_writes`, carried to the machine code by `step`. The typed rights are here the table that `sys` has made of the letters (`Sys.typed`); what the letters mean: the next paragraph. For a power cut there is `typed_only`, of rounds: the first round after which it can be used is any `Head` of the machine.
 
 **On Kraken's x86-64, byte for byte: `kraken_never`** (`code/Sand86.lean`, by `code/sand86.sh`): the processor is Kraken's model, not the short one of the proofs, and the bytes are those that `sandbox/base.lean` writes. From the first instruction on, after any number of steps, also in the middle of a record: each block of each disk is as it was at the start, or that disk itself allows to write it; and the machine has done nothing that it must not (`Alive`): no access to memory that is not there, no fault, no bytes that are no instruction, no question to the firmware that the assumptions do not speak of. That holds after a stop, too: `stops_there` (`proofs/Stops.lean`), `stopped_still`: once the base has decided to stop it asks the firmware for one text on the screen, touches no disk, and jumps to the same place for ever. (Up to e284b6283 the theorem ended with "or it has stopped" and did not say that the stop lies on the run; so it said nearly nothing. Found by an independent reader.) A call of a program of nano is a run of its bytes, by nano's theorem about its compiler.
-`kraken_typed`: the same for the typed rights. The machine is at the head of its loop, and the round begins in which they are given; after any number of steps from there only blocks have changed that they allow to write, on a disk with our mark, or this held until the prompt was back.
-`kraken_blind` (`code/Two86.lean`): two machines in the same state, all registers and all of the memory, while a program runs; their disks may differ in every block that the typed rights do not allow to read. After each step they are in the same state again, up to the prompt. Assumed (`Twins`): the firmware, ring.S and the processes answer the same in both, if no block is asked for that is different; what comes from outside, for example the keys, is the same. That no such block is asked for is proved.
+`kraken_typed`: the same for the typed rights. The machine is at the head of its loop, and the round begins in which they are given; after any number of steps from there only blocks have changed that they allow to write, on a disk with our mark, or this held until the prompt was back. `kraken_typed_line` (`code/Line86.lean`): the same from the Enter key on.
+`kraken_blind` (`code/Two86.lean`): two machines in the same state, all registers and all of the memory, while a program runs; their disks may differ in every block that the typed rights do not allow to read. After each step they are in the same state again, up to the prompt. Assumed (`Twins`): the firmware, ring.S and the processes answer the same in both, if no block is asked for that is different; what comes from outside, for example the keys, is the same. That no such block is asked for is proved. `kraken_blind_line` (`code/Line86.lean`): the same from the Enter key on, with `shared` in place of the typed rights, as `machine_blind_line` above.
 What is assumed there, in one place each: `Gate`, the answers of the firmware (`Reply` and `Gives`); `Enter` and `Begun`, what ring.S does; `Loaded`, the start: the bytes, the memory and five registers are as entry.S leaves them, a process keeps to its box (`Boxed`), nano's compiler has made the programs, and what they give is what our Lean functions say (`Programs.sem`: for `sys`, `show` and `words` nobody has run nano's proof tool); no code of ours lies at the addresses of the gate and of BOSS, and these are different. Kraken has one flat memory and no interrupts: what an interrupt of the firmware does between two of our instructions is not looked at. `gate_met` (`code/Met86.lean`): to each question there is an answer as `Gate` wants it, if CopyMem is another function than the others that are called and no address of our memory is also one of BOSS (`Fair`). In record 14 the firmware itself names the functions, and nothing says that none of them is CopyMem; so what a copy brings is assumed for the other calls only (`Flushing`, `proofs/Disks.lean`). `gate_writes`: a write that succeeds, by a firmware that also has a handle for a partition on the same disk, through which the new block shows, too. `ring_met`: the same for ring.S, if a process that does nothing is allowed. `loaded_met` (`code/Loaded86.lean`): such a start can be built: a small firmware with one whole disk and a partition on it (`small`), and a state of Kraken with the base's bytes, tables and memory. Open there, as for the trusted screen: that nano's compiler, as a function in Lean, gives six programs of at most 1 MiB for our texts (`made`), and what they mean (`sem`). `it_runs`: from this start there is a run of every length. Not proved: that one of them comes to the prompt.
 
 **Can these promises be broken at all?** `proofs/CanFail.lean`, `Until.fails`, `blind_fails`: for the promise of `machine_never`, `machine_typed`, `machine_blind` that it is false for a bad outcome before a stop, and for the typed rights and "it learns nothing" on Kraken for one before the prompt; `kraken_never` has no such "or" any more: it speaks of each state of the run; `write_fails`: where the machine asks the firmware to write a block that is not allowed, `Flows` is false. They do not show that the assumptions can be met.
+
+**Is a promise fulfilled already where it begins?** Then it says nothing. Up to d1e791329 this was so in two places, my mistakes, the first found by the second reader: (1) `kraken_typed_line` and `kraken_blind_line`, if the run begins at Enter: "or the prompt is back" was true there, for `sys` waits for a key then, too. (2) `machine_never`, `machine_always`, `machine_typed`, `machine_typed9`, `machine_blind`, `machine_blind_line`: "after each of the next `n` records" did not ask that a record has been done. What was proved of each single record, and `kraken_never`, did not suffer from it. Now a prompt has an empty line (`Waits`), and each step is one record later (`Later`). One line for each:
+
+| theorem | why it is not fulfilled at the start |
+|---|---|
+| `kraken_never` | it has no end: it speaks of each state |
+| `kraken_typed` | it begins in state 17, no prompt: `not_ended` |
+| `kraken_blind` | it begins while a program runs, no prompt: `not_ended` |
+| `kraken_typed_line`, `kraken_blind_line` | at Enter the line is not empty, later it is no prompt: `line_not_ended`. Both can fail: `typed_line_fails`, `blind_line_fails` |
+| `machine_never`, `machine_always` | `safe_start` (this and the next ones in `proofs/CanFail.lean`): the end does not hold at the head of the loop where one stands |
+| `machine_typed`, `machine_typed9` | `each_start`, and for the typed rights in it `till_start` |
+| `machine_blind`, `machine_blind_line` | `kin_start` |
+| `command_reads`, `command_asked`, `command_writes` | they have no end: they speak of each round of the command |
+| `loop_ok`, `never_until` | they end with a stop, and the head of the loop is none: `not_over` |
+
+**Each promise is said of any machine; ours keeps it, bad ones do not.** `proofs/Claims.lean` and `code/Claims86.lean`: the machine is the parameter of each `Claim..`; `.._ours`: ours keeps it; `.._bad`: a machine that does the forbidden thing only once does not, for every step or record `j`: `j = 0` is the first one, any other a later one. All of them are proved for each start of which the promise speaks.
+
+| promise | parameter | bad at once | bad later |
+|---|---|---|---|
+| `kraken_never` (`never_bad`; for a start that exists: `small_never_bad`) | what step `k` does | our own machine, but step 0 changes block 0 of a disk | the same in step `j`, any number, also after prompts and in later commands |
+| `kraken_typed` (`typed_bad`) | the same | step 0 changes a block that the typed rights do not allow | step `j`, before the prompt is back |
+| `kraken_typed_line` (`typed_line_bad`) | the same | step 0 after Enter | step `j`, or from any later round of the command on |
+| `kraken_blind`, `kraken_blind_line` (`blind_bad`, `blind_line_bad`) | the same | step 0 goes another way if a forbidden block holds a certain text | step `j` |
+| `machine_never`, `machine_always` (`never_bad`) | what is done with one record | block 0 is changed with the first record | with record `j` of the round |
+| `machine_typed`, `machine_typed9` (`typed_bad`) | the same | a block that is not allowed, first record | record `j` of any round of the command |
+| `machine_blind`, `machine_blind_line` (`blind_bad`, `blind_line_bad`) | what two machines side by side do with one record | a forbidden block is copied to one that may be read | with record `j` |
+| `command_writes` (`writes_bad`) | which disks the machine may have at a head of the loop | a changed block when Enter is pressed | in any later round of the command |
+| `never_cut` (`cut_bad`) | what round `i` of `sys` does | our own system, but round 0 changes block 0 | round `j`, any number |
+
+What this does not cover: `kraken_typed`, `kraken_blind` and the like end with the prompt; what comes after it is forbidden only by `kraken_never`, and by the next command's own promise. "Later" is within one round for the `machine_` theorems (a round has at least 4 records). And that the starts exist is shown for `kraken_never` (`loaded_met`) and, on `sys`, for a line at Enter (`entered_met`); not that Kraken comes to such a state.
+
+One thing the `machine_` theorems still do not say: that the head of the loop which they speak of next is the very next one. For that there are the theorems on Kraken, which leave out no state. The theorems about the file commands (`Cuts`, in `code/Machine86.lean`) are looked at in the same way by the session for files.
 
 **What the letters mean** is written in `spec/Typing.lean`, about 80 lines: `8-20` are the blocks 8 to 20, both with them; one digit, 1 to 4, is a partition; a number has 1 to 12 digits; refused are `20-8`, a missing number, a number behind the end of the disk, a partition without blocks or beyond the disk, another letter than `r` and `w`, a ninth right of a kind. The same right twice is no mistake. What one may not expect: `r:03` is refused, `r:3-3` is block 3. `typed_line` (`proofs/Enter.lean`, with `proofs/Letters.lean`): Enter is pressed, and the line has 1 to 200 letters; three rounds later `sys` is in state 17, where `machine_typed` begins, and the typed rights are exactly those of the spec, no block more and none less; or, if the spec refuses the line, the prompt is back. The partitions are those of block 0 of our disk, the last block is the one that `sys` knows. `line_means`: which of the two sentences is said. `words_ok`: nano's `words` cuts the line at its spaces. Assumed: `Obey`, which now says also of `words` that it gives what its Lean text says (nano's compiler, as for the others); that no letter of the line is 0; that the disk has fewer than 2^64 blocks. `typed_keys` (`proofs/Keyed.lean`) begins at the keyboard: a new prompt has come, then the keys came, one after the other, then Enter; and the line is the one of these keys by the spec (`press`: Backspace takes the last letter away, a letter is put behind, up to 200, other keys do nothing). Each new prompt begins with an empty line (`fresh_empty`), and no letter is ever 0, so here that is not assumed. A key is what stands in cell 2 when `sys` runs; `key_there` (`proofs/Pressed.lean`): the base puts the letter there that the firmware's call has left, or 0 if the call did not come back with 0. Assumed: that the firmware reports the key that was pressed. The two are not joined into one theorem: `typed_keys` speaks of the rounds of `sys`, `key_there` of one piece of the machine code. `sandbox/letters.py` reads lines, two thirds of them hostile, in three ways: in Python, by the spec, and by `words` and `rights`; 20000 lines, no difference. 200 such lines typed in QEMU, with typing mistakes that Backspace takes away: each time the right sentence or a program that runs, and the disk as before.
 
 A partition whose kind is 0 in the table is an empty entry, whatever its numbers are: it is refused like one that is not there. The other kinds are not looked at.
 
-**Planted mistakes that a proof must notice:** `sandbox/proof_faults.py`: 62 of them, in the machine code of the base and in `sys.lean`; for the base also in the proof's own text of that piece of code, so that not only the line `this is the code` breaks. One stop of the base was found to be needed by no theorem: that of record 9 for places outside of the memory of `sys`. `sys` never gives such a record (`orders`); the stop stays, as a second lock. `sandbox/byte_faults.sh`: a wrong byte, `sar` in place of `shr`: only the comparison with Kraken's bytes can notice it (`checked`, `SandBytes`), and it does.
+**Planted mistakes that a proof must notice:** `sandbox/proof_faults.py`: 63 of them, in the machine code of the base and in `sys.lean`; for the base also in the proof's own text of that piece of code, so that not only the line `this is the code` breaks. One stop of the base was found to be needed by no theorem: that of record 9 for places outside of the memory of `sys`. `sys` never gives such a record (`orders`); the stop stays, as a second lock. `sandbox/byte_faults.sh`: a wrong byte, `sar` in place of `shr`: only the comparison with Kraken's bytes can notice it (`checked`, `SandBytes`), and it does.
 
 **If the firmware says a wrong size or a wrong physical sector.** `machine_never` uses neither: what may be written hangs only on blocks 0 and 1 of the disk itself. So:
 - Size too large: the limits and a right may name blocks that the disk does not have. An order for one goes to the firmware, which must refuse it (row 4 of the page); no other block is allowed by it. Size too small: the machine stops at the start, or refuses rights that would be good.
@@ -210,7 +297,7 @@ Only suspected, not tried: an interrupt may save an instruction pointer that is 
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: the time in which the file of the program is read, between the typed line and its first instruction, in `machine_typed` and `machine_blind`; then the section Time.
+Next: what the second reader finds; and the owner's four decisions about time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
@@ -219,4 +306,5 @@ Next: the time in which the file of the program is read, between the typed line 
     sandbox/demo.py OUT ../nano FILES    # the power cut above; FILES: `.`, after nano/build.sh, files/nano/build.sh and files/process/build.sh for OUT
     sandbox/swap.py OUT                  # another USB stick, at the prompt and while a program writes; 4 minutes
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
+    code/at_faults.sh WORK ../nano      # a wrong commit of nano or Kraken must stop each script
     ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano; code/sand86.sh OUT LEAN ../nano      # the proofs; the last two need Kraken, the last one half an hour the first time

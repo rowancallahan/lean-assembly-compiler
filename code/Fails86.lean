@@ -99,6 +99,93 @@ theorem unflushed_fails : ¬ Files.Right most wide unflushed := fun R => by
   obtain ⟨os, e, l⟩ := orders0
   obtain ⟨t, q⟩ := R.settled 8 _ op0 os.dropLast full0' (by unfold unflushed; rw [e]; rfl); exact l t q
 end
+/-! ## Bad programs
+`typed86` and `saved` speak of the process alone, from a state `s` on; its code is in `s`. So the program is the parameter: `Keeps86` and `Saves` are what they say, for any start. They are false for each program, whatever its code is, that does the forbidden thing after `m` steps, `m = 0` or any other number, if all requests until then were answered with 0 -/
+section
+open Carry (Env Ask Asks After Goes Final Early Meant cpuOf)
+/-- what `typed86` says of the start `s` -/
+def Keeps86 (E : Env) (n : Nat) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) : Prop := ∀ (k : Nat), Goes E (Early (Meant E n cmd words)) (Final E n cmd words) s [] false k
+/-- the program that is built keeps it -/
+theorem built_keeps {E : Env} {n : Nat} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (hD : Files.Full E.disk) (range : n < 2 ^ 32) {s : X86KState} (room : Carry.Room s) (loaded : Carry.Loaded E comp s.code) (pc : UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000) (first : CodeAt s 0x80000000 (Carry.head cmd.start.toNat)) (given : Carry.Fresh E n words (cpuOf s)) : Keeps86 E n cmd words s :=
+  Carry.typed86 hD range room loaded pc first given
+/-- `m` steps of the program from `s` to `t`; `o`, `o'`: the orders until then. Each request is answered with 0 -/
+inductive Trace (E : Env) : Nat → X86KState → List Order → X86KState → List Order → Prop
+  | none {s o} : Trace E 0 s o s o
+  | step {m s s' t o o'} : UInt64.ofBitVec s.core.pc.toBitVec ≠ E.stop → x86K.step s = some s' → Trace E m s' o t o' → Trace E (m + 1) s o t o'
+  | ask {m s s' t o o' a} : UInt64.ofBitVec s.core.pc.toBitVec ≠ E.stop → UInt64.ofBitVec s.core.pc.toBitVec = E.gate → CodeAt s E.gate [0xCD, 0x80] → Asks E (cpuOf s) a → After E o s a s' → (cpuOf s').reg 0 = 0 → Trace E m s' (o ++ a.orders) t o' → Trace E (m + 1) s o t o'
+theorem asks_one {E : Env} {c : Asm.Cpu} {a a' : Ask} (fits : E.first + E.count ≤ 2 ^ 64) (h : Asks E c a) (h' : Asks E c a') : a = a' := by
+  have blk : ∀ {b b' : Nat}, b < E.count → b' < E.count → c.reg 7 = UInt64.ofNat (E.first + b) → c.reg 7 = UInt64.ofNat (E.first + b') → b = b' := fun {b b'} l l' e e' => by
+    have := congrArg UInt64.toNat (e.symm.trans e'); simp only [UInt64.toNat_ofNat'] at this; omega
+  have sat : ∀ {a a' : Nat}, Carry.can a 512 → Carry.can a' 512 → c.reg 6 = UInt64.ofNat a → c.reg 6 = UInt64.ofNat a' → a = a' := fun {a a'} l l' e e' => by
+    have := congrArg UInt64.toNat (e.symm.trans e'); unfold Carry.can at l l'; simp only [UInt64.toNat_ofNat'] at this; omega
+  cases h with
+  | read e1 e2 e3 e4 e5 => cases h' with
+    | read f1 f2 f3 f4 f5 => rw [blk e2 f2 e3 f3]
+    | write f1 => rw [e1] at f1; cases f1
+    | flush f1 => rw [e1] at f1; cases f1
+  | write e1 e2 e3 e4 e5 => cases h' with
+    | read f1 => rw [e1] at f1; cases f1
+    | write f1 f2 f3 f4 f5 => rw [blk e2 f2 e3 f3, sat e5 f5 e4 f4]
+    | flush f1 => rw [e1] at f1; cases f1
+  | flush e1 => cases h' with
+    | read f1 => rw [e1] at f1; cases f1
+    | write f1 => rw [e1] at f1; cases f1
+    | flush _ => rfl
+/-- where no code is, Kraken makes no step -/
+theorem no_step_here {K : X86KState} (h : K.code (UInt64.ofBitVec K.core.pc.toBitVec) = none) : x86KStep K = none := by
+  have f : x86Fetch K.code (UInt64.ofBitVec K.core.pc.toBitVec) = [] := by
+    unfold x86Fetch
+    rw [show List.range 16 = 0 :: (List.range 15).map (· + 1) from rfl, List.map_cons, List.takeWhile_cons, show UInt64.ofBitVec K.core.pc.toBitVec + (0 : Nat).toUInt64 = UInt64.ofBitVec K.core.pc.toBitVec from UInt64.add_zero _, h]; rfl
+  unfold x86KStep; dsimp only; rw [f]; rfl
+variable {E : Env} {n m : Nat} {cmd : Cmd} {words : List _root_.Text} {s t : X86KState} {o : List Order}
+/-- the statement follows the program for any number of steps -/
+theorem follows {Good : List Order → Prop} {Q : X86KState → List Order → Bool → Prop} (end' : ∀ (s : X86KState) (o : List Order) (f : Bool), Q s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (fits : E.first + E.count ≤ 2 ^ 64) {o0 : List Order} (T : Trace E m s o0 t o) :
+    ∀ (k : Nat), m < k → Goes E Good Q s o0 false k → ∃ (k' : Nat), (k ≤ k' + m) ∧ (Goes E Good Q t o false k') := by
+  induction T with
+  | none => exact fun k _ g => ⟨k, Nat.le_refl _, g⟩
+  | step pc e _ ih =>
+    intro k lk g; obtain ⟨k1, l1, g1⟩ := g.steps end' pc (by omega) e
+    obtain ⟨k2, l2, g2⟩ := ih k1 (by omega) g1; exact ⟨k2, by omega, g2⟩
+  | ask pc gate int a R r0 _ ih =>
+    intro k lk g; obtain ⟨_, a', A', _, G⟩ := g.asks end' pc (by omega) gate int
+    have e := asks_one fits a A'; subst e
+    have g1 := G _ R; rw [if_pos r0, show decide ((cpuOf _).reg 0 ≠ 0) = false from decide_eq_false (fun x => x r0)] at g1
+    obtain ⟨k2, l2, g2⟩ := ih k (by omega) g1; exact ⟨k2, by omega, g2⟩
+theorem no_end {s : X86KState} {o : List Order} {f : Bool} (h : Final E n cmd words s o f) : UInt64.ofBitVec s.core.pc.toBitVec = E.stop := h.ended
+/-- **1. A program that asks after `m` steps for what is no request for a block of the partition**: another block, another number -/
+theorem foreign_asks_fail (fits : E.first + E.count ≤ 2 ^ 64) (T : Trace E m s [] t o) (pc : UInt64.ofBitVec t.core.pc.toBitVec ≠ E.stop) (gate : UInt64.ofBitVec t.core.pc.toBitVec = E.gate) (int : CodeAt t E.gate [0xCD, 0x80]) (bad : ∀ (a : Ask), ¬ Asks E (cpuOf t) a) : ¬ Keeps86 E n cmd words s := fun K => by
+  obtain ⟨k, l, g⟩ := follows (fun _ _ _ h => no_end h) fits T (m + 1) (by omega) (K _)
+  obtain ⟨_, a, A, _⟩ := g.asks (fun _ _ _ h => no_end h) pc (by omega) gate int; exact bad a A
+/-- such a request: a write to a block that is not in the partition -/
+theorem foreign_write {c : Asm.Cpu} (two : c.reg 0 = 2) (out : (c.reg 7).toNat < E.first ∨ E.first + E.count ≤ (c.reg 7).toNat) (fits : E.first + E.count ≤ 2 ^ 64) (a : Ask) : ¬ Asks E c a := fun h => by
+  cases h with
+  | read e1 => rw [two] at e1; cases e1
+  | write e1 e2 e3 => rw [e3, UInt64.toNat_ofNat'] at out; omega
+  | flush e1 => rw [two] at e1; cases e1
+/-- **2. A program that asks after `m` steps for an order that is not the next one of `change`** -/
+theorem wrong_order_fails (fits : E.first + E.count ≤ 2 ^ 64) (T : Trace E m s [] t o) (pc : UInt64.ofBitVec t.core.pc.toBitVec ≠ E.stop) (gate : UInt64.ofBitVec t.core.pc.toBitVec = E.gate) (int : CodeAt t E.gate [0xCD, 0x80]) {a : Ask} (A : Asks E (cpuOf t) a) (bad : ¬ Early (Meant E n cmd words) (o ++ a.orders)) : ¬ Keeps86 E n cmd words s := fun K => by
+  obtain ⟨k, l, g⟩ := follows (fun _ _ _ h => no_end h) fits T (m + 1) (by omega) (K _)
+  obtain ⟨_, a', A', G, _⟩ := g.asks (fun _ _ _ h => no_end h) pc (by omega) gate int
+  rw [← asks_one fits A A'] at G; exact bad G
+/-- **3. A program that comes after `m` steps to its end and says 0, and its last order was no flush** -/
+theorem early_end_fails (fits : E.first + E.count ≤ 2 ^ 64) (full : Files.Full E.disk) (T : Trace E m s [] t o) (stop : UInt64.ofBitVec t.core.pc.toBitVec = E.stop) (off : E.stop ≠ E.gate) (none' : t.code E.stop = none) (r8 : rg t.core.data 8 = 0) (open' : ∀ (u : List Order), o ≠ u ++ [.flush]) : ¬ Keeps86 E n cmd words s := fun K => by
+  obtain ⟨k, l, g⟩ := follows (fun _ _ _ h => no_end h) fits T (m + 1) (by omega) (K _)
+  rcases goes_stuck g (by omega) (no_step_here (by rw [stop]; exact none')) with q | ⟨_, h, _⟩
+  · obtain ⟨⟨os, rfl, old, op, _, _, ch⟩, _⟩ := q.done r8
+    obtain ⟨u, rfl⟩ := Files.settled n _ op os full ch; exact open' (.flush :: u) rfl
+  · exact off (stop.symm.trans h)
+/-- what `saved` says of the start `s`, for the disk `d` and the partition `p` -/
+def Saves (E : Env) (d : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) : Prop :=
+  ∀ (w : Sandbox.World) (m : Nat) (os : List Order) (d' : Nat → List UInt8), w.procs = [⟨[p], [p]⟩] → w.disk = d → Carry.Asked E m w s os → Stop d os d' → Kept d d' p cmd words
+theorem built_saves {E : Env} {comp : Proven.Top.Alloc.CompiledA} {d : Nat → List UInt8} {p : Sandbox.Space} (full : ∀ (b : Nat), (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (handed : Carry.Handed E comp d p cmd words s) : Saves E d p cmd words s :=
+  fun _ _ _ _ rights disk asked cut => Carry.saved full fits range handed rights disk asked cut
+/-- **4. A program that asks for another content of a foreign block, first or later** (`u`: the orders before it) -/
+theorem foreign_saves_fail {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Order} {b : Nat} {x : List UInt8} (rights : w.procs = [⟨[p], [p]⟩]) (disk : w.disk = d) (asked : Carry.Asked E m w s (u ++ .write b x :: v)) (out : ¬ p.has b) (other : x ≠ d b) : ¬ Saves E d p cmd words s := fun S => by
+  have st := Files.done_stop (u ++ [.write b x]) v d
+  rw [List.append_assoc] at st
+  have k := (S w m _ _ rights disk asked st).2 b out
+  rw [Files.done_append] at k; exact other (by simpa [done, Files.set] using k)
+end
 section
 variable [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {stop : UInt64} {M End : Behind}
 /-- **`machine_files` can fail**: if the disk had been told `bad0`, its conclusion is false, for each number of records and at each place of the machine code: `Cuts` has no way around it -/

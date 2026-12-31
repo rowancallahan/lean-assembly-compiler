@@ -31,8 +31,6 @@ theorem at_one {r r' : List UInt8} {p p' : Nat} {c : Asm.Cpu} (A : Sand.At r p c
 /-- there is one such `w` -/
 theorem coming_one {c : Asm.Cpu} {w w' : List Order} (h : Coming e c w) (h' : Coming e c w') : w = w' := by
   obtain ⟨r, p, A, rfl⟩ := h; obtain ⟨r', p', A', rfl⟩ := h'; rw [at_one A A']
-/-- **`c'` is one record later than `c`**: both stand before a record, the memory is another one, and in `c'` one record less is to come in this round, or the next round begins -/
-def Later (c c' : Asm.Cpu) : Prop := (c'.mem ≠ c.mem) ∧ (∃ (r r' : List UInt8) (p p' : Nat), (Sand.At r p c) ∧ (Sand.At r' p' c') ∧ ((r'.length + 16 = r.length) ∨ ((r.length = 16) ∧ (p' = Sand.Code.REC))))
 /-- **the disk has changed by the orders `w` of this record, and by nothing else**; and if the firmware has said 0 for a write, the block is what was to be written. `d`: before, `d'`, `c'`: behind the record -/
 def Did (e : Nat) (d d' : Sand.Disks) (c' : Asm.Cpu) (w : List Order) : Prop := ∀ (q : Nat), (d' e q = d e q) ∨ (∃ (x : List UInt8), (.write q x ∈ w) ∧ (Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 → d' e q = x))
 /-- within the record the firmware is told to write only what `w` says, on disk `e` -/
@@ -45,7 +43,7 @@ abbrev Behind := List Order → Sand.Disks → Asm.Cpu → Sand.Disks → Asm.Cp
 def CutsBy (Step : StepOf) (I : List Order → Prop) (e : Nat) (M End : Behind) : Nat → Nat → List Order → Sand.Disks → List Code.Ins → Asm.Cpu → Prop
   | 0, _, L, _, _, _ => I L
   | n + 1, i, L, d, l, c => (I L) ∧ (∃ (w : List Order), (Coming e c w) ∧ (I (L ++ w)) ∧
-      (Step i w (fun d' l' c' => ((Sand.Over l' c') ∧ (d' = d)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (Later c c') ∧ (Did e d d' c' w) ∧ (M (L ++ w) d c d' c') ∧ ((End (L ++ w) d c d' c') ∨ (CutsBy Step I e M End n (i + 1) (L ++ w) d' l' c')))) d l c))
+      (Step i w (fun d' l' c' => ((Sand.Over l' c') ∧ (d' = d)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (Sand.Later c c') ∧ (Did e d d' c' w) ∧ (M (L ++ w) d c d' c') ∧ ((End (L ++ w) d c d' c') ∨ (CutsBy Step I e M End n (i + 1) (L ++ w) d' l' c')))) d l c))
 /-- the machine code of the base (`Flows`) -/
 def base (e : Nat) : StepOf := fun _ w T d l c => Sand.Flows (S := only e w) T d l c
 /-- **the same for the machine code of the base** -/
@@ -165,10 +163,10 @@ theorem ptr_same {r r' : List UInt8} {p p' : Nat} {c c' : Asm.Cpu} (a : Sand.At 
   have h := a.hi; have h' := a'.hi
   exact Sand.ld_nat e a.ptr a'.ptr (by omega) (by omega)
 /-- the record that was done is behind: in the same round .. -/
-theorem later_in {r : List UInt8} {p : Nat} {c c' : Asm.Cpu} (a : Sand.At r p c) (l16 : 16 ≤ r.length) (a' : Sand.At (r.drop 16) (p + 16) c') : Later c c' :=
+theorem later_in {r : List UInt8} {p : Nat} {c c' : Asm.Cpu} (a : Sand.At r p c) (l16 : 16 ≤ r.length) (a' : Sand.At (r.drop 16) (p + 16) c') : Sand.Later c c' :=
   ⟨fun e => by have := ptr_same a a' e; omega, r, r.drop 16, p, p + 16, a, a', .inl (by rw [List.length_drop]; omega)⟩
 /-- .. or in the one before -/
-theorem later_next {stop : UInt64} {L : List Order} {d : Sand.Disks} {c c' : Asm.Cpu} {t s' : Sys.State} {o r y : List UInt8} {p : Nat} {l l' : List Order} (M : Mid fetch stop X L0 Kr D e b L d c t o r p l l') (l16 : r.length = 16) (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view c.mem, d, t.next⟩ s') (a' : Sand.At (Sys.m y) Sand.Code.REC c') : Later c c' := by
+theorem later_next {stop : UInt64} {L : List Order} {d : Sand.Disks} {c c' : Asm.Cpu} {t s' : Sys.State} {o r y : List UInt8} {p : Nat} {l l' : List Order} (M : Mid fetch stop X L0 Kr D e b L d c t o r p l l') (l16 : r.length = 16) (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view c.mem, d, t.next⟩ s') (a' : Sand.At (Sys.m y) Sand.Code.REC c') : Sand.Later c c' := by
   refine ⟨fun e => ?_, r, _, p, _, M.at', a', .inr ⟨l16, rfl⟩⟩
   have q := ptr_same M.at' a' e; have w := M.pos
   have o0 : o = [] := List.eq_nil_of_length_eq_zero (by omega)
@@ -200,7 +198,7 @@ def Ended' (fetch : Fetch) (stop : UInt64) : Behind := fun _ d c d' c' => (∃ (
 def Harmless (d0 : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (L : List Order) : Prop := (Inside p L) ∧ (∀ (d' : Nat → List UInt8), Stop d0 L d' → Kept d0 d' p cmd words)
 variable {I : List Order → Prop}
 /-- **`Cuts` does not end where it begins**: the place at which the record begins is none of those that it asks for behind the record -/
-theorem cuts_moves (Q : Prop) (c : Asm.Cpu) : ¬ ((Sand.Over (Sand.behind Sand.Code.loop) c) ∨ ((Sand.behind Sand.Code.loop = Sand.behind Sand.Code.loop) ∧ (Later c c) ∧ Q)) := by
+theorem cuts_moves (Q : Prop) (c : Asm.Cpu) : ¬ ((Sand.Over (Sand.behind Sand.Code.loop) c) ∨ ((Sand.behind Sand.Code.loop = Sand.behind Sand.Code.loop) ∧ (Sand.Later c c) ∧ Q)) := by
   rintro (h | ⟨_, h, _⟩)
   · exact absurd h.1 (by decide +kernel)
   · exact h.1 rfl

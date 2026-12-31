@@ -4,8 +4,8 @@
 # GREEN and Kraken as for x86.sh; what is not built there yet is built (45 minutes). Our proofs about the rounds are checked again beside nano's own compiled prelude, as in base.sh: OUT/rounds.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport; K=$G/../../../deps/kraken; J=$G/join/x86
-[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD || { echo "WRONG COMMIT, or changed files, in $G" >&2; exit 1; }
-[ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD || { echo "WRONG COMMIT, or changed files, in $K" >&2; exit 1; }
+bash "$H/at.sh" "$G" cdec48c6ded4c0fd603a08db4990624773d4cbe3
+bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
 mkdir -p "$O/w" "$O/rounds"; "$H/../files/nano/text.sh" | cmp - "$O/f/change.lean"; cmp -s "$O/f/change.lean" "$O/w/change.lean" || cp "$O/f/change.lean" "$O/w/change.lean"
 ONLY=change "$H/run.sh" "$O" "$L" "$G/../.."
 export ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain"); (cd "$J" && lake build > "$O/code/x86.log" 2>&1) || { tail -5 "$O/code/x86.log"; exit 1; }

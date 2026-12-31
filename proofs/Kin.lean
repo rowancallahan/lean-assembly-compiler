@@ -81,7 +81,7 @@ def Agree (K : Sandbox.Rights) (i : Nat) (d e : Disks) : Prop := ∀ (q : Nat), 
 /-- after each of the next `n` records, up to the prompt or a stop: both machines stand at the same instruction with the same registers and the same memory (that is what `Pair` says of `l` and `c`), and the blocks that `K` allows to read are still the same -/
 def Kin [Progs] [Firm] (s : Sys.State) (K : Sandbox.Rights) (i : Nat) : Nat → Disks → Disks → List Ins → Cpu → Prop
   | 0, d, e, _, _ => Agree K i d e
-  | n + 1, d, e, l, c => (Agree K i d e) ∧ (Pair (fun d' e' l' c' => ((Over l' c') ∧ (Agree K i d' e')) ∨ ((l' = behind Code.loop) ∧ (((Agree K i d' e') ∧ (Prompt s d' c')) ∨ (Kin s K i n d' e' l' c')))) d e l c)
+  | n + 1, d, e, l, c => (Agree K i d e) ∧ (Pair (fun d' e' l' c' => ((Over l' c') ∧ (Agree K i d' e')) ∨ ((l' = behind Code.loop) ∧ (Later c c') ∧ (((Agree K i d' e') ∧ (Prompt s d' c')) ∨ (Kin s K i n d' e' l' c')))) d e l c)
 theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) (n : Nat) :
     ∀ (d e : Disks) (c : Cpu) (t : Sys.State) (o r : List UInt8) (p : Nat), Sys.Runs E L K D o' t → Sys.running (Sys.phase t) → Head s d c t o r p → Agree K o' d e → Kin s K o' n d e (behind Code.loop) c := by
   induction n with
@@ -98,11 +98,11 @@ theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m 
     rintro d' e' l c' ⟨h, k⟩; have a' : Agree K o' d' e' := fun q m => k _ q (a q m)
     rcases h with ⟨h, _⟩ | ⟨rfl, u, o2, r2, p2, H', v⟩
     · exact .inl ⟨h, a'⟩
-    · refine .inr ⟨rfl, ?_⟩; rcases v with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
+    · refine .inr ⟨rfl, H.later b ⟨u, o2, r2, p2, H', v⟩, ?_⟩; rcases v with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
       · exact .inr (ih _ _ _ _ _ _ _ R f H' a')
       · have R' := Sys.runs_on hE R f u x
         rcases R'.2 with g | g
-        · exact .inl ⟨a', u, H', g.1⟩
+        · exact .inl ⟨a', u, H', Sys.round_waits b H.rounds (.inl (by unfold Sys.running at f; omega)) x g.1⟩
         · exact .inr (ih _ _ _ _ _ _ _ R' g.1 H' a')
 end
 /-- **Nothing that a program learns from the base depends on a block that it may not read.** `s`: `sys` has started. In state `t` (17) the typed rights are given; `u`: a round of the same command, in which a program runs. The machine is anywhere in it, between two records. A second one has the same registers and the same memory, and its disks `e` are the same in the blocks of our disk that the typed rights allow to read; all other blocks may differ. Then for any number of records, up to the prompt or a stop: after each one both are at the same instruction, with the same registers and the same memory, and those blocks are the same -/
