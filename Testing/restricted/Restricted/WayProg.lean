@@ -205,4 +205,49 @@ theorem run_jalr (rs1 : BitVec 5) (t : BitVec 64) (ht : a.x rs1.toFin = t) (al :
 
 end
 
+section
+variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+  (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+include r c dec plain
+
+theorem run_senvcfg (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x10a#12 rs) :
+    ∃ s' v, (_get_SEnvcfg_SSE v = 0#1 ∧ _get_SEnvcfg_LPE v = 0#1) ∧ StepTo s s' ∧
+      Rep s' { a.next with senvcfg := v } := by
+  have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
+    (by simp)
+  obtain ⟨v, q, ex⟩ := exec_csrw_senvcfg p.mach rs (by rw [p.x]; exact hz) ⟨_, p.senvcfg⟩
+    ⟨_, p.menvcfg⟩
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with senvcfg := v }) r c dec plain
+    ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_senvcfg v),
+      (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
+      get_put _ _ _ _ (by decide)⟩
+  exact ⟨s', v, q, st, rp⟩
+
+theorem run_mstatus (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x300#12 rs) :
+    ∃ s' v, Zeroed a.m v ∧ StepTo s s' ∧ Rep s' { a.next with m := v } := by
+  have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
+    (by simp)
+  obtain ⟨v, q, ex⟩ := exec_csrw_mstatus p.mach rs (by rw [p.x]; exact hz)
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := v }) r c dec plain
+    ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_mstatus v q.mie q.mprv (q.sxl.trans p.mach.sxl)),
+      (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
+      get_put _ _ _ _ (by decide)⟩
+  exact ⟨s', v, q, st, rp⟩
+
+theorem run_mcounteren (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x306#12 rs) :
+    ∃ s', StepTo s s' ∧ Rep s' a.next := by
+  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  obtain ⟨v, ex⟩ := exec_csrw_mcounteren h.mach rs (by rw [h.x]; exact hz) h.mcounteren
+  exact ⟨_, by rw [hi]; exact ex, A.pc_body (h.put .mcounteren v (by simp)),
+    (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
+
+theorem run_mie (rs : BitVec 5) (hv : a.x rs.toFin = 128#64) (hi : i = csrw 0x304#12 rs) :
+    ∃ s', StepTo s s' ∧ Rep s' a.next := by
+  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  obtain ⟨v, ex⟩ := exec_csrw_mie h.mach rs (by rw [h.x]; exact hv) h.mach.mie
+  exact ⟨_, by rw [hi]; exact ex, A.pc_body (h.put .mie v (by simp)),
+    (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
+
+end
+
 end Restricted

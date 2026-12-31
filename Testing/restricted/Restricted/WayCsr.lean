@@ -330,4 +330,10 @@ theorem exec_csrw_pmpcfg2 {u : St} {m} (h : Mach u m) (r : BitVec 5)
         Proven.xset, get_int, b0, b1, b2, b3, b4, b5, b6, b7, get_upd]
   all_goals (simp only [Proven.insert_insert_same]; rfl)
 
+theorem get_upd_same (c : Vector (BitVec 8) 64) (j : Nat) (x : BitVec 8) (h : j < 64) :
+    (vectorUpdate c j x)[j]! = x := by
+  unfold vectorUpdate
+  rw [getElem!_pos _ j h]
+  simp [h]
+
 end Restricted

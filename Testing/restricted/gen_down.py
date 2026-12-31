@@ -21,17 +21,19 @@ class Block:
     def cur(self, f):
         return self.vals.get(f, 'a.' + f)
 
-    def step(self, run, args, changes, code=None, g='g', before='', fact=None, pre='', binder=None):
+    def step(self, run, args, changes, code=None, g='g', ap='apart', gated=False, fact=None,
+             binder=None):
         n, k = self.n, self.k0 + self.n
         N = n + 1
         code = code or 'code'
-        self.text.append(before)
+        if gated:
+            args = '(by rw [n%d]; exact %s) %s' % (n, g, args)
         self.text.append(
             '  obtain ⟨s%d, %st%d, r%d⟩ := %s r%d\n'
             '    (fetch_at (a := A%d) (k := %d) base (by rw [n%d]; exact %s) (by decide)\n'
-            '      (by rw [n%d]) (by rw [n%d]; exact %s) apart (by rfl))\n'
+            '      (by rw [n%d]) (by rw [n%d]; exact %s) %s (by rfl))\n'
             '    (fun u h => dec_%s u _ h) rfl %s\n'
-            % (N, (binder + ', ') if binder else '', N, N, run, n, n, k, n, code, n, n, g, words[k], args))
+            % (N, (binder + ', ') if binder else '', N, N, run, n, n, k, n, code, n, n, g, ap, words[k], args))
         self.vals.update(changes)
         self.text.append('  obtain ⟨A%d, e%d, r%d⟩ := name r%d\n' % (N, N, N, N))
         self.text.append(
@@ -72,6 +74,8 @@ set_option maxHeartbeats 0
 
 namespace Restricted
 open Proven (xval xset storeBytes le8)
+
+attribute [local irreducible] set8 vectorUpdate pmpKeep
 
 theorem rep_congr {s : St} {a a' : A} (r : Rep s a) (e : a = a') : Rep s a' := e ▸ r
 
@@ -134,12 +138,164 @@ for i, reg in enumerate(ours):
     off = 256 + 8*i
     mem = 'put8 (%s) (P + BitVec.ofNat 64 %d).toNat (a.x %d)' % (B.cur('mem'), off, reg)
     code = 'code' if i == 0 else 'c%d' % i
-    B.step('run_sd', 'g_ %d#12 %d#5 10#5\n      (P + BitVec.ofNat 64 %d) (by rw [n%d]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot %d (by decide)) rfl'
-           % (off, reg, off, i, off//8), {'mem': mem}, code=code,
-           before='' , fact='  have c%d := area.keeps %d (by decide) (v := a.x %d) %s\n' % (i+1, off//8, reg, code))
-    B.text = [t.replace('rfl g_ ', 'rfl (by rw [n%d]; exact g) ' % i) if 'rfl g_ ' in t else t for t in B.text]
+    B.step('run_sd', '%d#12 %d#5 10#5\n      (P + BitVec.ofNat 64 %d) (by rw [n%d]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot %d (by decide)) rfl'
+           % (off, reg, off, i, off//8), {'mem': mem}, code=code, gated=True,
+           fact='  have c%d := area.keeps %d (by decide) (v := a.x %d) %s\n' % (i+1, off//8, reg, code))
 out.append(head('down_save', 1, ' (P : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)',
                 '∃ s\', Steps 16 s s\' ∧ Rep s\' { a with pc := BitVec.ofNat 64 (B + 4 * 17), mem := saveOurs a.mem P a.x }')
            + B.done())
+
+def U(prev, rd, v):
+    return 'upd (%s) (%d#5).toFin (%s)' % (prev, rd, v)
+
+def W(k):
+    return 'BitVec.ofNat 64 (B + 4 * %d)' % k
+
+def csr(B, field, value, lemma, rs, extra, **kw):
+    B.step('run_reg', '.%s (%s)\n      { A%d.next with %s := %s } rfl (by decide) (fun u h => A.pc_body (h.w_%s _))\n      (fun u h => by\n        have q := exec_csrw_%s h.mach %d#5 %s\n        try rw [h.x, n%d] at q\n        exact q)'
+           % (field, value, B.n, field, value, field, lemma, rs, extra, B.n), {field: value}, **kw)
+
+out.append('''
+theorem mode4 {n : Nat} (h : n % 4 = 0) : _get_Mtvec_Mode (Mk_Mtvec (BitVec.ofNat 64 n)) = 0#2 := by
+  apply BitVec.eq_of_toNat_eq
+  simp [_get_Mtvec_Mode, Mk_Mtvec, Sail.BitVec.extractLsb, BitVec.extractLsb'_toNat]
+  omega
+''')
+
+# 17..22: where P is, where traps go
+B = Block(17)
+csr(B, 'mscratch', 'a.x 10', 'mscratch', 10, '')
+B.step('run_gpr', '5#5 (%s) (fun u h hpc => by\n      have q := exec_auipc h.mach 0#20 5#5 _ hpc\n      have z : A1.pc + sign_extend (m := 64) (0#20 ++ 0#12) = %s := by\n        rw [n1]; show %s + 0#64 = _; exact BitVec.add_zero _\n      rw [z] at q; exact q)' % (W(18), W(18), W(18)),
+       {'x': U('a.x', 5, W(18))})
+B.step('run_gpr', '5#5 (%s) (fun u h _ => by\n      have q := exec_addi h.mach 240#12 5#5 5#5\n      have z : A2.x (5#5).toFin + sign_extend (m := 64) (240#12) = %s := by\n        rw [n2]; show %s + BitVec.ofNat 64 240 = _\n        rw [← BitVec.ofNat_add]\n      rw [h.x, z] at q; exact q)' % (W(78), W(78), W(18)),
+       {'x': U(B.cur('x'), 5, W(78))})
+csr(B, 'mtvec', W(78), 'mtvec', 5, '(by\n          rw [h.x, n3]; exact mode4 (by have := base.align; omega)) ⟨_, h.mtvec⟩')
+csr(B, 'medeleg', '0#64', 'medeleg', 0, '(by rfl) ⟨_, h.medeleg⟩')
+csr(B, 'mideleg', '0#64', 'mideleg', 0, '(by rfl) ⟨_, h.mideleg⟩')
+x3 = B.cur('x')
+out.append(head('down_vec', 17, '', "∃ s', Steps 6 s s' ∧ Rep s' " + B.rec(23)) + B.done())
+
+# 23..32: the open region
+out.append('''
+theorem set8_zero (c : Vector (BitVec 8) 64) :
+    ∀ i < 16, (set8 (set8 c 0 0#8 0#8) 8 0#8 0#8)[i]! = 0#8 := by
+  intro i hi
+  have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨
+      i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 := by omega
+  unfold set8
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+      rfl | rfl | rfl <;>
+    simp (discharger := decide) only [get_upd, get_upd_same]
+
+theorem set8_on (c : Vector (BitVec 8) 64) (off : ∀ i < 16, c[i]! = 0#8) :
+    (set8 c 0 0#8 15#8)[1]! = 15#8 ∧ ∀ i < 16, i ≠ 1 → (set8 c 0 0#8 15#8)[i]! = 0#8 := by
+  unfold set8
+  refine ⟨by simp (discharger := decide) only [get_upd, get_upd_same], fun i hi ne => ?_⟩
+  by_cases h : i < 8
+  · have : i = 0 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (discharger := decide) only [get_upd, get_upd_same]
+  · rw [get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+      get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+      get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega)]
+    exact off i hi
+
+theorem pa_two (pa : Vector (BitVec 64) 64) (b e : BitVec 64) :
+    (vectorUpdate (vectorUpdate pa 0 b) 1 e)[0]! = b ∧
+    (vectorUpdate (vectorUpdate pa 0 b) 1 e)[1]! = e := by
+  unfold vectorUpdate
+  refine ⟨?_, ?_⟩
+  · rw [getElem!_pos _ 0 (by decide)]; simp
+  · rw [getElem!_pos _ 1 (by decide)]; simp
+
+theorem shr2 {x : BitVec 64} (h : x.toNat < 0x100000000) : pmpKeep (x >>> 2) = x >>> 2 := by
+  apply BitVec.eq_of_toNat_eq
+  have : x.toNat / 4 < 2 ^ 54 := by omega
+  simp [pmpKeep, zero_extend, Sail.BitVec.zeroExtend, Sail.BitVec.extractLsb,
+    BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
+  omega
+
+/-- The PMP off: nothing is open. -/
+theorem gate_off {c : Vector (BitVec 8) 64} {pa} (off : ∀ i < 16, c[i]! = 0#8) :
+    Gate 0#64 0#64 c pa := Or.inl off
+''')
+B = Block(23)
+z1 = 'set8 a.cfg 0 0#8 0#8'
+z2 = 'set8 (%s) 8 0#8 0#8' % z1
+off = 'gate_off off'
+ap0 = '(Or.inr (by simp))'
+def cfgw(B, lem, val, rs, pre, hz, gate):
+    n = B.n
+    B.step('run_reg', '.pmpcfg_n (%s)\n      { A%d.next with cfg := %s } rfl (by decide) (fun u h => A.pc_body (h.w_cfg _))\n      (fun u h => by\n        have q := exec_csrw_%s h.mach %d#5 _ h.cfg (by\n          rw [n%d]; %s) (by rfl)\n        rw [n%d] at q; exact q)' % (val, n, val, lem, rs, n, pre, n),
+           {'cfg': val}, g=gate, ap=ap0)
+free = 'intro i hi; show pmpLocked (%s)[i]! = false; rw [%s i hi]; rfl'
+cfgw(B, 'pmpcfg0', z1, 0, free % ('a.cfg', 'off'), 'rfl', off)
+# after the first eight the second eight are as before
+out.append('''
+theorem set8_other (c : Vector (BitVec 8) 64) (i : Nat) (h : 8 ≤ i) :
+    (set8 c 0 0#8 0#8)[i]! = c[i]! := by
+  unfold set8
+  rw [get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+    get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+    get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega)]
+
+theorem off_first (c : Vector (BitVec 8) 64) (off : ∀ i < 16, c[i]! = 0#8) :
+    ∀ i < 16, (set8 c 0 0#8 0#8)[i]! = 0#8 := by
+  intro i hi
+  by_cases h : 8 ≤ i
+  · rw [set8_other c i h]; exact off i hi
+  · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
+    unfold set8
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (discharger := decide) only [get_upd, get_upd_same]
+''')
+cfgw(B, 'pmpcfg2', z2, 0,
+     'intro i hi; show pmpLocked (%s)[i]! = false; rw [off_first _ off i hi]; rfl' % z1, 'rfl',
+     'gate_off (off_first _ off)')
+off2 = 'gate_off (set8_zero _)'
+def srli(B, rd, v, src):
+    n = B.n
+    B.step('run_gpr', '%d#5 (%s) (fun u h _ => by\n      have q := exec_srli2 h.mach %d#5 %d#5\n      have z : A%d.x (%d#5).toFin = %s := by rw [n%d]; exact %s\n      rw [h.x, z] at q; exact q)' % (rd, v, rd, rd, n, rd, src, n, 'h%d' % rd),
+           {'x': U(B.cur('x'), rd, v)}, g=off2, ap=ap0)
+srli(B, 11, 'lo >>> 2', 'lo')
+srli(B, 12, 'hi >>> 2', 'hi')
+def paw(B, i, val, rs, src, prev):
+    n = B.n
+    new = 'vectorUpdate (%s) %d (%s)' % (prev, i, val)
+    B.step('run_reg', '.pmpaddr_n (%s)\n      { A%d.next with pa := %s } rfl (by decide) (fun u h => A.pc_body (h.w_pa _))\n      (fun u h => by\n        have q := exec_csrw_pmpaddr%d h.mach %d#5 _ h.pa _ h.cfg\n          (by rw [n%d]; exact set8_zero _ %d (by decide))\n          (by rw [n%d]; exact set8_zero _ %d (by decide))\n        have z : A%d.x (%d#5).toFin = %s := by rw [n%d]; rfl\n        have pa : A%d.pa = %s := by rw [n%d]\n        rw [h.x, z, shr2 %s, pa] at q; exact q)' % (new, n, new, i, rs, n, i, n, i+1, n, rs, val, n, n, prev, n, src),
+           {'pa': new}, g=off2, ap=ap0)
+    return new
+p0 = paw(B, 0, 'lo >>> 2', 11, 'lo32', 'a.pa')
+p1 = paw(B, 1, 'hi >>> 2', 12, 'hi32', p0)
+B.step('run_gpr', '5#5 (4096#64) (fun u h _ => exec_lui h.mach 1#20 5#5)', {'x': U(B.cur('x'), 5, '4096#64')}, g=off2, ap=ap0)
+n = B.n
+B.step('run_gpr', '5#5 (0x0F00#64) (fun u h _ => by\n      have q := exec_addi h.mach 3840#12 5#5 5#5\n      have z : A%d.x (5#5).toFin + sign_extend (m := 64) (3840#12) = 0x0F00#64 := by\n        rw [n%d]; simp [upd, sign_extend, Sail.BitVec.signExtend]\n      rw [h.x, z] at q; exact q)' % (n, n), {'x': U(B.cur('x'), 5, '0x0F00#64')}, g=off2, ap=ap0)
+on = 'set8 (%s) 0 0#8 15#8' % z2
+n = B.n
+B.step('run_reg', '.pmpcfg_n (%s)\n      { A%d.next with cfg := %s } rfl (by decide) (fun u h => A.pc_body (h.w_cfg _))\n      (fun u h => by\n        have q := exec_csrw_pmpcfg0_on h.mach 5#5 _ h.cfg (by\n          rw [n%d]; intro i hi\n          show pmpLocked (%s)[i]! = false; rw [set8_zero _ i hi]; rfl) (by rw [h.x, n%d]; rfl)\n        rw [n%d] at q; exact q)' % (on, n, on, n, z2, n, n), {'cfg': on}, g=off2, ap=ap0)
+gon = 'open_gate a lo hi off lt'
+n = B.n
+B.step('run_same', '(fun u h => exec_sfence h.mach h.tlb)', {}, g=gon, ap='apart')
+out.append('''
+/-- The PMP registers as the way down leaves them. -/
+def openCfg8 (c : Vector (BitVec 8) 64) : Vector (BitVec 8) 64 := %s
+def openPa (pa : Vector (BitVec 64) 64) (lo hi : BitVec 64) : Vector (BitVec 64) 64 := %s
+
+theorem open_gate (a : A) (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8)
+    (lt : (lo >>> 2).toNat < (hi >>> 2).toNat) :
+    Gate (lo >>> 2) (hi >>> 2) (%s) (%s) := by
+  have c := set8_on _ (set8_zero a.cfg)
+  have p := pa_two a.pa (lo >>> 2) (hi >>> 2)
+  exact Or.inr ⟨c.1, c.2, p.1, p.2, lt⟩
+''' % (on.replace('a.cfg', 'c'), p1.replace('a.pa', 'pa'), on, p1))
+extra = (' (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8)\n'
+         '    (h11 : a.x 11 = lo) (h12 : a.x 12 = hi) (lo32 : lo.toNat < 0x100000000)\n'
+         '    (hi32 : hi.toNat < 0x100000000) (lt : (lo >>> 2).toNat < (hi >>> 2).toNat)')
+body = B.done()
+out.append(('theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)\n'
+    '    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 23))%s\n'
+    '    (apart : B + 4 * boxCode.length ≤ 4 * (lo >>> 2).toNat ∨ 4 * (hi >>> 2).toNat ≤ B) :\n'
+    '    ∃ s\', Steps 10 s s\' ∧ Rep s\' %s := by\n') % (extra, B.rec(33)) + body)
+
 out.append('end Restricted\n')
 open('Restricted/WayDown.lean', 'w').write('\n'.join(out))

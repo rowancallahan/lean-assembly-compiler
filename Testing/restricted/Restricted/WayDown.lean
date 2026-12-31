@@ -9,6 +9,8 @@ set_option maxHeartbeats 0
 namespace Restricted
 open Proven (xval xset storeBytes le8)
 
+attribute [local irreducible] set8 vectorUpdate pmpKeep
+
 theorem rep_congr {s : St} {a a' : A} (r : Rep s a) (e : a = a') : Rep s a' := e ▸ r
 
 /-- Forget how a record was made. -/
@@ -242,5 +244,321 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     try rfl
   have c16 := area.keeps 47 (by decide) (v := a.x 27) c15
   exact ⟨s16, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.cons t7 (.cons t8 (.cons t9 (.cons t10 (.cons t11 (.cons t12 (.cons t13 (.cons t14 (.cons t15 (.cons t16 (.nil _))))))))))))))))), rep_congr r16 n16⟩
+
+
+theorem mode4 {n : Nat} (h : n % 4 = 0) : _get_Mtvec_Mode (Mk_Mtvec (BitVec.ofNat 64 n)) = 0#2 := by
+  apply BitVec.eq_of_toNat_eq
+  simp [_get_Mtvec_Mode, Mk_Mtvec, Sail.BitVec.extractLsb, BitVec.extractLsb'_toNat]
+  omega
+
+theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 17))
+    (g : Gate b e a.cfg a.pa)
+    (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) :
+    ∃ s', Steps 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 23), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
+  obtain ⟨A0, e0, r0⟩ := name r0
+  have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 17) } := by
+    rw [e0, ← hp0]
+  obtain ⟨s1, t1, r1⟩ := run_reg r0
+    (fetch_at (a := A0) (k := 17) base (by rw [n0]; exact code) (by decide)
+      (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
+    (fun u h => dec_34051073 u _ h) rfl .mscratch (a.x 10)
+      { A0.next with mscratch := a.x 10 } rfl (by decide) (fun u h => A.pc_body (h.w_mscratch _))
+      (fun u h => by
+        have q := exec_csrw_mscratch h.mach 10#5 
+        try rw [h.x, n0] at q
+        exact q)
+  obtain ⟨A1, e1, r1⟩ := name r1
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 18), mscratch := a.x 10 } := by
+    rw [e1, n0]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 17)) rfl]
+    try rfl
+  obtain ⟨s2, t2, r2⟩ := run_gpr r1
+    (fetch_at (a := A1) (k := 18) base (by rw [n1]; exact code) (by decide)
+      (by rw [n1]) (by rw [n1]; exact g) apart (by rfl))
+    (fun u h => dec_00000297 u _ h) rfl 5#5 (BitVec.ofNat 64 (B + 4 * 18)) (fun u h hpc => by
+      have q := exec_auipc h.mach 0#20 5#5 _ hpc
+      have z : A1.pc + sign_extend (m := 64) (0#20 ++ 0#12) = BitVec.ofNat 64 (B + 4 * 18) := by
+        rw [n1]; show BitVec.ofNat 64 (B + 4 * 18) + 0#64 = _; exact BitVec.add_zero _
+      rw [z] at q; exact q)
+  obtain ⟨A2, e2, r2⟩ := name r2
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 19), x := upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18)), mscratch := a.x 10 } := by
+    rw [e2, n1]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 18)) rfl]
+    try rfl
+  obtain ⟨s3, t3, r3⟩ := run_gpr r2
+    (fetch_at (a := A2) (k := 19) base (by rw [n2]; exact code) (by decide)
+      (by rw [n2]) (by rw [n2]; exact g) apart (by rfl))
+    (fun u h => dec_0f028293 u _ h) rfl 5#5 (BitVec.ofNat 64 (B + 4 * 78)) (fun u h _ => by
+      have q := exec_addi h.mach 240#12 5#5 5#5
+      have z : A2.x (5#5).toFin + sign_extend (m := 64) (240#12) = BitVec.ofNat 64 (B + 4 * 78) := by
+        rw [n2]; show BitVec.ofNat 64 (B + 4 * 18) + BitVec.ofNat 64 240 = _
+        rw [← BitVec.ofNat_add]
+      rw [h.x, z] at q; exact q)
+  obtain ⟨A3, e3, r3⟩ := name r3
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 20), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10 } := by
+    rw [e3, n2]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 19)) rfl]
+    try rfl
+  obtain ⟨s4, t4, r4⟩ := run_reg r3
+    (fetch_at (a := A3) (k := 20) base (by rw [n3]; exact code) (by decide)
+      (by rw [n3]) (by rw [n3]; exact g) apart (by rfl))
+    (fun u h => dec_30529073 u _ h) rfl .mtvec (BitVec.ofNat 64 (B + 4 * 78))
+      { A3.next with mtvec := BitVec.ofNat 64 (B + 4 * 78) } rfl (by decide) (fun u h => A.pc_body (h.w_mtvec _))
+      (fun u h => by
+        have q := exec_csrw_mtvec h.mach 5#5 (by
+          rw [h.x, n3]; exact mode4 (by have := base.align; omega)) ⟨_, h.mtvec⟩
+        try rw [h.x, n3] at q
+        exact q)
+  obtain ⟨A4, e4, r4⟩ := name r4
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 21), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78) } := by
+    rw [e4, n3]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 20)) rfl]
+    try rfl
+  obtain ⟨s5, t5, r5⟩ := run_reg r4
+    (fetch_at (a := A4) (k := 21) base (by rw [n4]; exact code) (by decide)
+      (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
+    (fun u h => dec_30201073 u _ h) rfl .medeleg (0#64)
+      { A4.next with medeleg := 0#64 } rfl (by decide) (fun u h => A.pc_body (h.w_medeleg _))
+      (fun u h => by
+        have q := exec_csrw_medeleg h.mach 0#5 (by rfl) ⟨_, h.medeleg⟩
+        try rw [h.x, n4] at q
+        exact q)
+  obtain ⟨A5, e5, r5⟩ := name r5
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 22), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64 } := by
+    rw [e5, n4]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 21)) rfl]
+    try rfl
+  obtain ⟨s6, t6, r6⟩ := run_reg r5
+    (fetch_at (a := A5) (k := 22) base (by rw [n5]; exact code) (by decide)
+      (by rw [n5]) (by rw [n5]; exact g) apart (by rfl))
+    (fun u h => dec_30301073 u _ h) rfl .mideleg (0#64)
+      { A5.next with mideleg := 0#64 } rfl (by decide) (fun u h => A.pc_body (h.w_mideleg _))
+      (fun u h => by
+        have q := exec_csrw_mideleg h.mach 0#5 (by rfl) ⟨_, h.mideleg⟩
+        try rw [h.x, n5] at q
+        exact q)
+  obtain ⟨A6, e6, r6⟩ := name r6
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 23), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
+    rw [e6, n5]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 22)) rfl]
+    try rfl
+  exact ⟨s6, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.nil _))))))), rep_congr r6 n6⟩
+
+
+theorem set8_zero (c : Vector (BitVec 8) 64) :
+    ∀ i < 16, (set8 (set8 c 0 0#8 0#8) 8 0#8 0#8)[i]! = 0#8 := by
+  intro i hi
+  have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨
+      i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 := by omega
+  unfold set8
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+      rfl | rfl | rfl <;>
+    simp (discharger := decide) only [get_upd, get_upd_same]
+
+theorem set8_on (c : Vector (BitVec 8) 64) (off : ∀ i < 16, c[i]! = 0#8) :
+    (set8 c 0 0#8 15#8)[1]! = 15#8 ∧ ∀ i < 16, i ≠ 1 → (set8 c 0 0#8 15#8)[i]! = 0#8 := by
+  unfold set8
+  refine ⟨by simp (discharger := decide) only [get_upd, get_upd_same], fun i hi ne => ?_⟩
+  by_cases h : i < 8
+  · have : i = 0 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (discharger := decide) only [get_upd, get_upd_same]
+  · rw [get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+      get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+      get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega)]
+    exact off i hi
+
+theorem pa_two (pa : Vector (BitVec 64) 64) (b e : BitVec 64) :
+    (vectorUpdate (vectorUpdate pa 0 b) 1 e)[0]! = b ∧
+    (vectorUpdate (vectorUpdate pa 0 b) 1 e)[1]! = e := by
+  unfold vectorUpdate
+  refine ⟨?_, ?_⟩
+  · rw [getElem!_pos _ 0 (by decide)]; simp
+  · rw [getElem!_pos _ 1 (by decide)]; simp
+
+theorem shr2 {x : BitVec 64} (h : x.toNat < 0x100000000) : pmpKeep (x >>> 2) = x >>> 2 := by
+  apply BitVec.eq_of_toNat_eq
+  have : x.toNat / 4 < 2 ^ 54 := by omega
+  simp [pmpKeep, zero_extend, Sail.BitVec.zeroExtend, Sail.BitVec.extractLsb,
+    BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
+  omega
+
+/-- The PMP off: nothing is open. -/
+theorem gate_off {c : Vector (BitVec 8) 64} {pa} (off : ∀ i < 16, c[i]! = 0#8) :
+    Gate 0#64 0#64 c pa := Or.inl off
+
+
+theorem set8_other (c : Vector (BitVec 8) 64) (i : Nat) (h : 8 ≤ i) :
+    (set8 c 0 0#8 0#8)[i]! = c[i]! := by
+  unfold set8
+  rw [get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+    get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega),
+    get_upd _ _ _ _ (by omega), get_upd _ _ _ _ (by omega)]
+
+theorem off_first (c : Vector (BitVec 8) 64) (off : ∀ i < 16, c[i]! = 0#8) :
+    ∀ i < 16, (set8 c 0 0#8 0#8)[i]! = 0#8 := by
+  intro i hi
+  by_cases h : 8 ≤ i
+  · rw [set8_other c i h]; exact off i hi
+  · have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
+    unfold set8
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (discharger := decide) only [get_upd, get_upd_same]
+
+
+/-- The PMP registers as the way down leaves them. -/
+def openCfg8 (c : Vector (BitVec 8) 64) : Vector (BitVec 8) 64 := set8 (set8 (set8 c 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8
+def openPa (pa : Vector (BitVec 64) 64) (lo hi : BitVec 64) : Vector (BitVec 64) 64 := vectorUpdate (vectorUpdate (pa) 0 (lo >>> 2)) 1 (hi >>> 2)
+
+theorem open_gate (a : A) (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8)
+    (lt : (lo >>> 2).toNat < (hi >>> 2).toNat) :
+    Gate (lo >>> 2) (hi >>> 2) (set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8) (vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2)) := by
+  have c := set8_on _ (set8_zero a.cfg)
+  have p := pa_two a.pa (lo >>> 2) (hi >>> 2)
+  exact Or.inr ⟨c.1, c.2, p.1, p.2, lt⟩
+
+theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 23)) (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8)
+    (h11 : a.x 11 = lo) (h12 : a.x 12 = hi) (lo32 : lo.toNat < 0x100000000)
+    (hi32 : hi.toNat < 0x100000000) (lt : (lo >>> 2).toNat < (hi >>> 2).toNat)
+    (apart : B + 4 * boxCode.length ≤ 4 * (lo >>> 2).toNat ∨ 4 * (hi >>> 2).toNat ≤ B) :
+    ∃ s', Steps 10 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 33), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+  obtain ⟨A0, e0, r0⟩ := name r0
+  have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 23) } := by
+    rw [e0, ← hp0]
+  obtain ⟨s1, t1, r1⟩ := run_reg r0
+    (fetch_at (a := A0) (k := 23) base (by rw [n0]; exact code) (by decide)
+      (by rw [n0]) (by rw [n0]; exact gate_off off) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_3a001073 u _ h) rfl .pmpcfg_n (set8 a.cfg 0 0#8 0#8)
+      { A0.next with cfg := set8 a.cfg 0 0#8 0#8 } rfl (by decide) (fun u h => A.pc_body (h.w_cfg _))
+      (fun u h => by
+        have q := exec_csrw_pmpcfg0 h.mach 0#5 _ h.cfg (by
+          rw [n0]; intro i hi; show pmpLocked (a.cfg)[i]! = false; rw [off i hi]; rfl) (by rfl)
+        rw [n0] at q; exact q)
+  obtain ⟨A1, e1, r1⟩ := name r1
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 24), cfg := set8 a.cfg 0 0#8 0#8 } := by
+    rw [e1, n0]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 23)) rfl]
+    try rfl
+  obtain ⟨s2, t2, r2⟩ := run_reg r1
+    (fetch_at (a := A1) (k := 24) base (by rw [n1]; exact code) (by decide)
+      (by rw [n1]) (by rw [n1]; exact gate_off (off_first _ off)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_3a201073 u _ h) rfl .pmpcfg_n (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8)
+      { A1.next with cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } rfl (by decide) (fun u h => A.pc_body (h.w_cfg _))
+      (fun u h => by
+        have q := exec_csrw_pmpcfg2 h.mach 0#5 _ h.cfg (by
+          rw [n1]; intro i hi; show pmpLocked (set8 a.cfg 0 0#8 0#8)[i]! = false; rw [off_first _ off i hi]; rfl) (by rfl)
+        rw [n1] at q; exact q)
+  obtain ⟨A2, e2, r2⟩ := name r2
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 25), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
+    rw [e2, n1]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 24)) rfl]
+    try rfl
+  obtain ⟨s3, t3, r3⟩ := run_gpr r2
+    (fetch_at (a := A2) (k := 25) base (by rw [n2]; exact code) (by decide)
+      (by rw [n2]) (by rw [n2]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_0025d593 u _ h) rfl 11#5 (lo >>> 2) (fun u h _ => by
+      have q := exec_srli2 h.mach 11#5 11#5
+      have z : A2.x (11#5).toFin = lo := by rw [n2]; exact h11
+      rw [h.x, z] at q; exact q)
+  obtain ⟨A3, e3, r3⟩ := name r3
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 26), x := upd (a.x) (11#5).toFin (lo >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
+    rw [e3, n2]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 25)) rfl]
+    try rfl
+  obtain ⟨s4, t4, r4⟩ := run_gpr r3
+    (fetch_at (a := A3) (k := 26) base (by rw [n3]; exact code) (by decide)
+      (by rw [n3]) (by rw [n3]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_00265613 u _ h) rfl 12#5 (hi >>> 2) (fun u h _ => by
+      have q := exec_srli2 h.mach 12#5 12#5
+      have z : A3.x (12#5).toFin = hi := by rw [n3]; exact h12
+      rw [h.x, z] at q; exact q)
+  obtain ⟨A4, e4, r4⟩ := name r4
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 27), x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
+    rw [e4, n3]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 26)) rfl]
+    try rfl
+  obtain ⟨s5, t5, r5⟩ := run_reg r4
+    (fetch_at (a := A4) (k := 27) base (by rw [n4]; exact code) (by decide)
+      (by rw [n4]) (by rw [n4]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_3b059073 u _ h) rfl .pmpaddr_n (vectorUpdate (a.pa) 0 (lo >>> 2))
+      { A4.next with pa := vectorUpdate (a.pa) 0 (lo >>> 2) } rfl (by decide) (fun u h => A.pc_body (h.w_pa _))
+      (fun u h => by
+        have q := exec_csrw_pmpaddr0 h.mach 11#5 _ h.pa _ h.cfg
+          (by rw [n4]; exact set8_zero _ 0 (by decide))
+          (by rw [n4]; exact set8_zero _ 1 (by decide))
+        have z : A4.x (11#5).toFin = lo >>> 2 := by rw [n4]; rfl
+        have pa : A4.pa = a.pa := by rw [n4]
+        rw [h.x, z, shr2 lo32, pa] at q; exact q)
+  obtain ⟨A5, e5, r5⟩ := name r5
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 28), x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (a.pa) 0 (lo >>> 2) } := by
+    rw [e5, n4]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 27)) rfl]
+    try rfl
+  obtain ⟨s6, t6, r6⟩ := run_reg r5
+    (fetch_at (a := A5) (k := 28) base (by rw [n5]; exact code) (by decide)
+      (by rw [n5]) (by rw [n5]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_3b161073 u _ h) rfl .pmpaddr_n (vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2))
+      { A5.next with pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } rfl (by decide) (fun u h => A.pc_body (h.w_pa _))
+      (fun u h => by
+        have q := exec_csrw_pmpaddr1 h.mach 12#5 _ h.pa _ h.cfg
+          (by rw [n5]; exact set8_zero _ 1 (by decide))
+          (by rw [n5]; exact set8_zero _ 2 (by decide))
+        have z : A5.x (12#5).toFin = hi >>> 2 := by rw [n5]; rfl
+        have pa : A5.pa = vectorUpdate (a.pa) 0 (lo >>> 2) := by rw [n5]
+        rw [h.x, z, shr2 hi32, pa] at q; exact q)
+  obtain ⟨A6, e6, r6⟩ := name r6
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 29), x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+    rw [e6, n5]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 28)) rfl]
+    try rfl
+  obtain ⟨s7, t7, r7⟩ := run_gpr r6
+    (fetch_at (a := A6) (k := 29) base (by rw [n6]; exact code) (by decide)
+      (by rw [n6]) (by rw [n6]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_000012b7 u _ h) rfl 5#5 (4096#64) (fun u h _ => exec_lui h.mach 1#20 5#5)
+  obtain ⟨A7, e7, r7⟩ := name r7
+  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 30), x := upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+    rw [e7, n6]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 29)) rfl]
+    try rfl
+  obtain ⟨s8, t8, r8⟩ := run_gpr r7
+    (fetch_at (a := A7) (k := 30) base (by rw [n7]; exact code) (by decide)
+      (by rw [n7]) (by rw [n7]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_f0028293 u _ h) rfl 5#5 (0x0F00#64) (fun u h _ => by
+      have q := exec_addi h.mach 3840#12 5#5 5#5
+      have z : A7.x (5#5).toFin + sign_extend (m := 64) (3840#12) = 0x0F00#64 := by
+        rw [n7]; simp [upd, sign_extend, Sail.BitVec.signExtend]
+      rw [h.x, z] at q; exact q)
+  obtain ⟨A8, e8, r8⟩ := name r8
+  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 31), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+    rw [e8, n7]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 30)) rfl]
+    try rfl
+  obtain ⟨s9, t9, r9⟩ := run_reg r8
+    (fetch_at (a := A8) (k := 31) base (by rw [n8]; exact code) (by decide)
+      (by rw [n8]) (by rw [n8]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
+    (fun u h => dec_3a029073 u _ h) rfl .pmpcfg_n (set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8)
+      { A8.next with cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8 } rfl (by decide) (fun u h => A.pc_body (h.w_cfg _))
+      (fun u h => by
+        have q := exec_csrw_pmpcfg0_on h.mach 5#5 _ h.cfg (by
+          rw [n8]; intro i hi
+          show pmpLocked (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8)[i]! = false; rw [set8_zero _ i hi]; rfl) (by rw [h.x, n8]; rfl)
+        rw [n8] at q; exact q)
+  obtain ⟨A9, e9, r9⟩ := name r9
+  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 32), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+    rw [e9, n8]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 31)) rfl]
+    try rfl
+  obtain ⟨s10, t10, r10⟩ := run_same r9
+    (fetch_at (a := A9) (k := 32) base (by rw [n9]; exact code) (by decide)
+      (by rw [n9]) (by rw [n9]; exact open_gate a lo hi off lt) apart (by rfl))
+    (fun u h => dec_12000073 u _ h) rfl (fun u h => exec_sfence h.mach h.tlb)
+  obtain ⟨A10, e10, r10⟩ := name r10
+  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+    rw [e10, n9]; simp only [A.next, A.set]
+    try rw [np (p := BitVec.ofNat 64 (B + 4 * 32)) rfl]
+    try rfl
+  exact ⟨s10, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.cons t7 (.cons t8 (.cons t9 (.cons t10 (.nil _))))))))))), rep_congr r10 n10⟩
 
 end Restricted
