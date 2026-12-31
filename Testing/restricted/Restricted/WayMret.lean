@@ -1,0 +1,45 @@
+/- `mret` to User from Machine mode. -/
+import Restricted.WayOps
+import Restricted.Mret
+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
+
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 0
+
+namespace Restricted
+
+/-- ASSUMPTION about one of the model's four bare hooks: dropping the reservation changes no
+register and no memory. (The reservation is not part of the model's state.) -/
+class SilentCancel : Prop where
+  cancel : ∀ u s, cancel_reservation u s = .ok () s
+
+theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
+    (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 4 = 0)
+    (menv : u.regs.get? .menvcfg = some 0#64) (senv : u.regs.get? .senvcfg = some 0#64) :
+    ∃ t, execute (.Make_instruction_M (.MRET ())) u = .ok (.Retire_Success ()) t ∧
+      t.mem = u.mem ∧ t.regs.get? .cur_privilege = some .User ∧ t.regs.get? .nextPC = some e ∧
+      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1) ∧
+      ∀ r, r ≠ .mstatus → r ≠ .cur_privilege → r ≠ .elp → r ≠ .nextPC →
+        t.regs.get? r = u.regs.get? r := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have hc := SilentCancel.cancel
+  have pp : _get_Mstatus_MPP (Sail.BitVec.updateSubrange (Sail.BitVec.updateSubrange m 3 3
+      (_get_Mstatus_MPIE m)) 7 7 1#1) = 0#2 := by
+    rw [mpp_kept _ 7 7 _ (by decide), mpp_kept _ 3 3 _ (by decide), mpp]
+  have user : privLevel_bits_forwards (0#2, 0#1) = (pure Privilege.User : SailM Privilege) := by rfl
+  refine ⟨?t, ?run, ?facts⟩
+  case run =>
+    sail_eval [*, pp, user, hartSupports, Functions.not]
+    all_goals rfl
+  case facts =>
+    refine ⟨rfl, ?_, ?_, ?_, ?_⟩
+    · simp [Std.ExtDHashMap.get?_insert]
+    · simp [Std.ExtDHashMap.get?_insert]
+      exact Proven.update0_even e (by omega)
+    · refine ⟨_, by simp [Std.ExtDHashMap.get?_insert] <;> rfl, ?_⟩
+      rw [mprv_kept _ 41 41 _ (by decide)]
+      exact mprv_cleared _
+    · intro r a b c d
+      simp [Std.ExtDHashMap.get?_insert, Ne.symm a, Ne.symm b, Ne.symm c, Ne.symm d]
+
+end Restricted
