@@ -91,6 +91,8 @@ macro "post" : tactic => `(tactic| first
   | (exact small_48 (by assumption))
   | (exact small_le (by assumption) (by decide))
   | (unfold Small LeanRV64D.Functions.vlewidth_pow_forwards; split <;> decide)
+  | (exact absurd (by assumption : Scope.par = true) (by assumption))
+  | (exact (by assumption : Scope.par = true → Small _) (by assumption))
   | (dsimp only [Post.P]; split <;> trivial)
   | (intro _ _ _ h; cases h <;> rfl))
 

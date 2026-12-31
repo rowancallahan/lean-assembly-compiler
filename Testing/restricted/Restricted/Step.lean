@@ -15,7 +15,7 @@ keeps_closure LeanRV64D.Functions.exception_delegatee
 @[reducible] def Scope.all : Scope := ⟨false, 0, 0, false, fun h => h⟩
 
 theorem Start.all {s : St} (u : User s) : @Start Scope.all s :=
-  @Start.mk Scope.all s u (fun h => by cases h) (fun h => by cases h)
+  @Start.mk Scope.all s u (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
 
 theorem HooksOk.all [QuietHooks] : @HooksOk Scope.all :=
   @HooksOk.of Scope.all _ (fun h => by cases h) (fun h => by cases h)

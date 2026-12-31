@@ -122,13 +122,17 @@ structure Start [Scope] (s0 : St) : Prop where
   mprv : Scope.on = true → ∀ m, s0.regs.get? .mstatus = some m → _get_Mstatus_MPRV m = 0#1
   pmp : Scope.on = true → ∀ s : St, s.regs.get? .pmpcfg_n = s0.regs.get? .pmpcfg_n →
     s.regs.get? .pmpaddr_n = s0.regs.get? .pmpaddr_n → Confined Scope.lo Scope.hi s
+  -- reading only: User shadow stacks are off (see README)
+  sse : Scope.par = true → ∀ v, s0.regs.get? .senvcfg = some v → _get_SEnvcfg_SSE v = 0#1
 
 /-- A later state in User mode with the same mstatus fields and PMP registers starts a run too. -/
 theorem Start.move [Scope] {s t : St} (h0 : Start s) (u : User t)
     (ms : (t.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask))
     (c : t.regs.get? .pmpcfg_n = s.regs.get? .pmpcfg_n)
-    (a : t.regs.get? .pmpaddr_n = s.regs.get? .pmpaddr_n) : Start t := by
-  refine ⟨u, fun on m hm => ?_, fun on s' c' a' => h0.pmp on s' (c'.trans c) (a'.trans a)⟩
+    (a : t.regs.get? .pmpaddr_n = s.regs.get? .pmpaddr_n)
+    (e : t.regs.get? .senvcfg = s.regs.get? .senvcfg) : Start t := by
+  refine ⟨u, fun on m hm => ?_, fun on s' c' a' => h0.pmp on s' (c'.trans c) (a'.trans a),
+    fun p v hv => h0.sse p v (e ▸ hv)⟩
   rw [hm] at ms
   cases hm0 : s.regs.get? .mstatus with
   | none => rw [hm0] at ms; cases ms

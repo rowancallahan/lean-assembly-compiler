@@ -40,12 +40,12 @@ theorem K_readBytes {s0 : St} (n a : Nat)
           (fun _ _ => KM.pure (m := SailM) ⟨trivial, trivial⟩))
 
 theorem K_read_ram [HooksOk] {s0 : St} (h0 : Start s0) (rk : read_kind) (a : physaddr) (w : Nat)
-    (m : Bool) (inside : InWindow a w) : K s0 (read_ram rk a w m) := by
+    (m : Bool) (inside : Scope.par = true → InWindow a w) : K s0 (read_ram rk a w m) := by
   unfold read_ram
   cases a with
   | Physaddr x =>
     have inside : Scope.par = true → Scope.lo ≤ x.toNat ∧ x.toNat + w ≤ Scope.hi :=
-      fun p => inside (Scope.par_on p)
+      fun p => inside p (Scope.par_on p)
     dsimp only
     simp only [bind_assoc, pure_bind]
     refine KM.bind (m := SailM) ?_ (fun ak _ => ?_)
@@ -68,15 +68,15 @@ set_option maxHeartbeats 0 in
 theorem keeps.LeanRV64D.Functions.checked_mem_read [HooksOk] {s0 : St} (h0 : Start s0)
     (acc : MemoryAccessType mem_payload) (pbmt : page_based_mem_type) (p : Privilege)
     (a : physaddr) (w : Nat) (aq rl res meta' : Bool)
-    (below : Scope.on = true → p ≠ .Machine) (small : Small w) :
+    (below : Scope.on = true → p ≠ .Machine) (small : Scope.par = true → Small w) :
     K s0 (checked_mem_read acc pbmt p a w aq rl res meta') := by
   unfold _root_.LeanRV64D.Functions.checked_mem_read
   repeat' first
-    | (rw [bind_assoc]; refine K_pmpE h0 _ _ _ _ below (by assumption) _
-        (fun _ => ?_) (fun _ => ?_))
-    | refine K_splitE h0 _ _ _ _ small _ (fun _ _ => ?_)
+    | (rw [bind_assoc]; refine K_pmpE h0 _ _ _ _ below _ (fun _ => ?_) (fun _ => ?_))
+    | refine K_splitE h0 _ _ _ _ _ (fun _ _ => ?_)
     | refine K_throw_bind _ ?_ _
-    | exact K_lift (K_read_ram h0 _ _ _ _ (by assumption))
+    | exact K_lift (K_read_ram h0 _ _ _ _ (fun p =>
+        (by assumption : _ → InWindow _ _) ((by assumption : Small _ → Small _) (small p))))
     | keeps_step
     | apply K_untilFuelM (m := SailME (Result (BitVec (8 * w) × Unit) (physaddr × ExceptionType)))
     | dsimp only
@@ -87,13 +87,13 @@ include h0
 
 theorem keeps.LeanRV64D.Functions.mem_read_priv_meta (acc : MemoryAccessType mem_payload)
     (pbmt : page_based_mem_type) (p : Privilege) (a : physaddr) (w : Nat) (aq rl res meta' : Bool)
-    (below : Scope.on = true → p ≠ .Machine) (small : Small w) :
+    (below : Scope.on = true → p ≠ .Machine) (small : Scope.par = true → Small w) :
     K s0 (_root_.LeanRV64D.Functions.mem_read_priv_meta acc pbmt p a w aq rl res meta') := by
   unfold _root_.LeanRV64D.Functions.mem_read_priv_meta; writes
 
 theorem keeps.LeanRV64D.Functions.mem_read_meta (acc : MemoryAccessType mem_payload)
     (pbmt : page_based_mem_type) (a : physaddr) (w : Nat) (aq rl res meta' : Bool)
-    (small : Small w) :
+    (small : Scope.par = true → Small w) :
     K s0 (_root_.LeanRV64D.Functions.mem_read_meta acc pbmt a w aq rl res meta') := by
   unfold _root_.LeanRV64D.Functions.mem_read_meta
   refine K_effPriv h0 _ _ (fun ep below => ?_)
@@ -101,12 +101,12 @@ theorem keeps.LeanRV64D.Functions.mem_read_meta (acc : MemoryAccessType mem_payl
 
 theorem keeps.LeanRV64D.Functions.mem_read_priv (acc : MemoryAccessType mem_payload)
     (pbmt : page_based_mem_type) (p : Privilege) (a : physaddr) (w : Nat) (aq rl res : Bool)
-    (below : Scope.on = true → p ≠ .Machine) (small : Small w) :
+    (below : Scope.on = true → p ≠ .Machine) (small : Scope.par = true → Small w) :
     K s0 (_root_.LeanRV64D.Functions.mem_read_priv acc pbmt p a w aq rl res) := by
   unfold _root_.LeanRV64D.Functions.mem_read_priv; writes
 
 theorem keeps.LeanRV64D.Functions.mem_read (acc : MemoryAccessType mem_payload)
-    (pbmt : page_based_mem_type) (a : physaddr) (w : Nat) (aq rl res : Bool) (small : Small w) :
+    (pbmt : page_based_mem_type) (a : physaddr) (w : Nat) (aq rl res : Bool) (small : Scope.par = true → Small w) :
     K s0 (_root_.LeanRV64D.Functions.mem_read acc pbmt a w aq rl res) := by
   unfold _root_.LeanRV64D.Functions.mem_read
   refine K_effPriv h0 _ _ (fun ep below => ?_)
@@ -116,7 +116,7 @@ theorem keeps.LeanRV64D.Functions.read_pte (a : physaddr) (n : Nat) (small : Sma
     K s0 (_root_.LeanRV64D.Functions.read_pte a n) := by
   unfold _root_.LeanRV64D.Functions.read_pte
   exact keeps.LeanRV64D.Functions.mem_read_priv h0 _ _ _ _ _ _ _ _
-    (fun _ h => nomatch h) small
+    (fun _ h => nomatch h) (fun _ => small)
 
 end
 

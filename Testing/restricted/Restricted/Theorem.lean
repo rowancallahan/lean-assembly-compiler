@@ -124,6 +124,7 @@ theorem waiting_spec [Scope] [HooksOk] {n : Nat} {wr : WaitReason} {bits : BitVe
     have h2 : Start (set s1 .hart_state (.HART_ACTIVE ())) := by
       refine h0.move u2 ?_ (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
         (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
+        (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
       rw [get_set_ne (by decide)]; exact same.mstatus
     obtain ⟨a, b⟩ := same_of_K (km _ h2) (Same.rfl' _) hm
     exact ⟨b, s1, same, a⟩
@@ -409,10 +410,10 @@ theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Star
     by rw [o2 _ (by decide)]; exact same.regs _ (by simp [fixedRegs])⟩
   obtain ⟨sv, s3, k1, h⟩ := bind_ok (x := first n w) h
   have h2 : Start s2 := h0.move u2 ms2.2.1 (f02.regs _ (by simp [rightsRegs]))
-    (f02.regs _ (by simp [rightsRegs]))
+    (f02.regs _ (by simp [rightsRegs])) (f02.regs _ (by simp [rightsRegs]))
   obtain ⟨u3, r3, m3, st3, good, hart⟩ := first_spec h2 k1
   have h3 : Start s3 := h2.move u3 st3.2.1 (r3.regs _ (by simp [rightsRegs]))
-    (r3.regs _ (by simp [rightsRegs]))
+    (r3.regs _ (by simp [rightsRegs])) (r3.regs _ (by simp [rightsRegs]))
   obtain ⟨_, s4, k2, h⟩ := bind_ok (x := handler sv) h
   obtain ⟨r4, m4, out⟩ := handler_spec h3 good k2
   have tailmem := (tail_spec h).1

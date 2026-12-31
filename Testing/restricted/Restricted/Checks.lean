@@ -31,11 +31,12 @@ theorem K_throw_bind {ε α β} [Post ε] [Post β] {s0 : St} (e : ε) (h : Post
 
 theorem K_pmp [HooksOk] {s0 : St} (h0 : Start s0) {β} [Post β] (a : physaddr) (w : Nat)
     (acc : MemoryAccessType mem_payload) (p : Privilege) (below : Scope.on = true → p ≠ .Machine)
-    (small : Small w) (g : Option ExceptionType → SailM β) (no : ∀ e, K s0 (g (some e)))
-    (yes : InWindow a w → K s0 (g none)) : K s0 (pmpCheck a w acc p >>= g) := by
-  refine bind_fact (fun r => r = none → InWindow a w)
+    (g : Option ExceptionType → SailM β) (no : ∀ e, K s0 (g (some e)))
+    (yes : (Small w → InWindow a w) → K s0 (g none)) : K s0 (pmpCheck a w acc p >>= g) := by
+  refine bind_fact (fun r => r = none → Small w → InWindow a w)
     (keeps.LeanRV64D.Functions.pmpCheck h0 a w acc p) (fun r s t hs e q => ?_) (fun r _ q => ?_)
-  · subst q
+  · intro small
+    subst q
     cases a with
     | Physaddr x =>
       intro on
@@ -75,26 +76,26 @@ theorem split_small (a : physaddr) (w e : Nat) (sp : Splittability) (s t : St) (
       exact this _ (by omega)
 
 theorem K_split {s0 : St} {β} [Post β] (a : physaddr) (w e : Nat) (sp : Splittability)
-    (small : Small w) (g : Int × Int → SailM β)
-    (hg : ∀ r : Int × Int, Small r.2.toNat → K s0 (g r))
+    (g : Int × Int → SailM β)
+    (hg : ∀ r : Int × Int, (Small w → Small r.2.toNat) → K s0 (g r))
     (keep : K s0 (split_misaligned a w e sp)) : K s0 (split_misaligned a w e sp >>= g) :=
-  bind_fact (fun r => Small r.2.toNat) keep
-    (fun r s t _ h => split_small _ _ _ _ _ _ _ small h) (fun r _ q => hg r q)
+  bind_fact (fun r => Small w → Small r.2.toNat) keep
+    (fun r s t _ h small => split_small _ _ _ _ _ _ _ small h) (fun r _ q => hg r q)
 
 /- The same two, where early return is possible. -/
 
 theorem K_pmpE [HooksOk] {s0 : St} (h0 : Start s0) {ε β} [Post ε] [Post β] (a : physaddr) (w : Nat)
     (acc : MemoryAccessType mem_payload) (p : Privilege) (below : Scope.on = true → p ≠ .Machine)
-    (small : Small w) (g : Option ExceptionType → SailME ε β) (no : ∀ e, K s0 (g (some e)))
-    (yes : InWindow a w → K s0 (g none)) :
+    (g : Option ExceptionType → SailME ε β) (no : ∀ e, K s0 (g (some e)))
+    (yes : (Small w → InWindow a w) → K s0 (g none)) :
     K s0 ((liftM (pmpCheck a w acc p) : SailME ε _) >>= g) :=
-  K_liftBind (K_pmp h0 a w acc p below small (fun r => ExceptT.run (g r)) no yes)
+  K_liftBind (K_pmp h0 a w acc p below (fun r => ExceptT.run (g r)) no yes)
 
 theorem K_splitE [HooksOk] {s0 : St} (h0 : Start s0) {ε β} [Post ε] [Post β] (a : physaddr)
-    (w e : Nat) (sp : Splittability) (small : Small w) (g : Int × Int → SailME ε β)
-    (hg : ∀ r : Int × Int, Small r.2.toNat → K s0 (g r)) :
+    (w e : Nat) (sp : Splittability) (g : Int × Int → SailME ε β)
+    (hg : ∀ r : Int × Int, (Small w → Small r.2.toNat) → K s0 (g r)) :
     K s0 ((liftM (split_misaligned a w e sp) : SailME ε _) >>= g) :=
-  K_liftBind (K_split a w e sp small (fun r => ExceptT.run (g r)) hg
+  K_liftBind (K_split a w e sp (fun r => ExceptT.run (g r)) hg
     (keeps.LeanRV64D.Functions.split_misaligned h0 a w e sp))
 
 set_option maxHeartbeats 0 in
@@ -112,7 +113,7 @@ theorem K_effPriv [HooksOk] {s0 : St} (h0 : Start s0) {β} [Post β]
       (hs.regs _ (by simp [fixedRegs])).trans h0.user
     have eq := (readReg_ok e)
     exact (h0.move user hs.mstatus (hs.regs _ (by simp [fixedRegs]))
-      (hs.regs _ (by simp [fixedRegs]))).mprv on m eq.2
+      (hs.regs _ (by simp [fixedRegs])) (hs.regs _ (by simp [fixedRegs]))).mprv on m eq.2
   refine K_readPriv h0.user _ ?_
   by_cases on : Scope.on = true
   · have eff : effectivePrivilege acc m .User = pure .User := by

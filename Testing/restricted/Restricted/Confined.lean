@@ -84,7 +84,7 @@ theorem user_step_confined [QuietHooks] [QuietMemory] (lo hi : Nat) (n : Nat) (w
   let sc : Scope := ⟨true, lo, hi, false, fun _ => rfl⟩
   have hooks : @HooksOk sc := @HooksOk.of sc _ (fun _ => inferInstance) (fun h => by cases h)
   have start : @Start sc s :=
-    @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a)
+    @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a) (fun h => by cases h)
   intro x out
   exact (@step_spec sc hooks n w b s s' start h).2.1 x ⟨rfl, out⟩
 

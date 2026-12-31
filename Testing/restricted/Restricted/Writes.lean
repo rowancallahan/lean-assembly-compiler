@@ -74,11 +74,11 @@ theorem keeps.LeanRV64D.Functions.checked_mem_write [HooksOk] {s0 : St} (h0 : St
     K s0 (checked_mem_write a w data acc pbmt p meta' aq rl con) := by
   unfold _root_.LeanRV64D.Functions.checked_mem_write
   repeat' first
-    | (rw [bind_assoc]; refine K_pmpE h0 _ _ _ _ below (by assumption) _
-        (fun _ => ?_) (fun _ => ?_))
-    | refine K_splitE h0 _ _ _ _ small _ (fun _ _ => ?_)
+    | (rw [bind_assoc]; refine K_pmpE h0 _ _ _ _ below _ (fun _ => ?_) (fun _ => ?_))
+    | refine K_splitE h0 _ _ _ _ _ (fun _ _ => ?_)
     | refine K_throw_bind _ ?_ _
-    | exact K_lift (K_write_ram h0 _ _ _ _ _ (by assumption))
+    | exact K_lift (K_write_ram h0 _ _ _ _ _
+        ((by assumption : _ → InWindow _ _) ((by assumption : Small _ → Small _) small)))
     | keeps_step
     | apply K_untilFuelM (m := SailME (Result Bool (physaddr × ExceptionType))) (α := Bool × Nat × Bool)
     | dsimp only
