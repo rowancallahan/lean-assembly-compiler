@@ -11,13 +11,14 @@
 #include <unistd.h>
 #undef NDEBUG
 typedef unsigned char u8; typedef unsigned long u64;
-enum { IN = 1 << 20, OUT = 16 << 20 }; static const u64 WORK = 44ul << 20;
+enum { IN = 1 << 20, OUT = 16 << 20 }; static const u64 WORK = 208ul << 20;      // as the base gives it: WORK to TOP in sandbox/base.lean
 static u8 *map(u64 a, u64 n, int x) { u8 *p = mmap((void *)a, n, PROT_READ | PROT_WRITE | (x ? PROT_EXEC : 0), MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0); assert(p == (u8 *)a); return p; }
 static u8 *code, *in, *out, *work;
 static u64 run(u64 n) {
     register u64 rdi __asm__("rdi") = (u64)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (u64)work, r8 __asm__("r8") = (u64)out; u64 top = (u64)work + WORK, entry = (u64)code;
     __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n" : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
+    if (rdi > 1) fprintf(stderr, "status %ld\n", (long)rdi);
     assert((rdi == 0 && 0 < rsi && rsi <= OUT) || (rdi == 1 && rsi == 0)); return rsi;      // 1: nothing came out; the base stops the machine then
 }
 int main(int argc, char **argv) {

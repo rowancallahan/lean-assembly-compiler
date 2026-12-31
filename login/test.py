@@ -16,6 +16,13 @@ K = bytes.fromhex("2718281828459045235360287471352662497757247093699959574966967
 C = run([ask(0, K, 0xFF, P)])[0][0]; assert C[:32].hex() == "1c3b3a102f770386e4836c99e370cf9bea00803f5e482357a4ae12d414a3e63b" and C == openssl(K, 0xFF, P); print("ok   IEEE 1619, vector 10")
 l = [(R.randbytes(64), R.getrandbits(R.choice([8, 32, 64])), R.randbytes(64 * R.randint(1, 8))) for _ in range(N)]; l += [(bytes(31) + b"\1" + bytes(32), 0, bytes(512)), (b"\xff" * 63 + b"\0", 2**64 - 1, b"\xff" * 512)]
 c, _ = run([ask(0, *a) for a in l]); assert all(x == openssl(*a) for x, a in zip(c, l)); p, _ = run([ask(1, k, n, x) for (k, n, _), x in zip(l, c)]); assert all(x == a[2] for x, a in zip(p, l)); print(f"ok   {len(l)} random blocks as OpenSSL does, and back")
+full = lambda w: w.ljust(32, b"\0"); derive = lambda w, s: openssl(full(w) + s, 0, bytes(64))      # the header, LOGIN.md: made with OpenSSL, opened by the program
+heads = [(bytes(R.choice(range(33, 127)) for _ in range(R.randint(1, 32))), R.randbytes(32), R.randbytes(64)) for _ in range(200)]; body = [openssl(derive(w, s), 0, k + bytes(384)) for w, s, k in heads]
+d, _ = run([ask(0, full(w) + s, 0, bytes(64)) for w, s, _ in heads]); o, _ = run([ask(2, a, 0, b) for a, b in zip(d, body)]); assert all(x == b"\1" + k for x, (_, _, k) in zip(o, heads))
+other = [w[:-1] + bytes([w[-1] ^ 1]) for w, _, _ in heads]; d, _ = run([ask(0, full(w) + s, 0, bytes(64)) for w, (_, s, _) in zip(other, heads)]); o, _ = run([ask(2, a, 0, b) for a, b in zip(d, body)]); assert all(x == b"\0" for x in o)
+bad = []      # one bit of the 384 zeros is a 1
+for (w, s, k), i in zip(heads, range(200)): z = bytearray(384); z[[0, 383, R.randrange(384)][i % 3]] = 1 << i % 8; bad.append(ask(2, derive(w, s), 0, openssl(derive(w, s), 0, k + bytes(z))))
+assert all(x == b"\0" for x in run(bad)[0]); print("ok   200 headers: opened with their password; not with one that differs in a bit, nor if a bit of the zeros is wrong")
 for z in (0, 79, 81, 143, 145, 593, 656): assert run([bytes(z)])[0] == [b""]
 print("ok   a wrong length: nothing comes out, status 1; the base stops the machine then")
 for e in (0, 1):

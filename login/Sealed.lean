@@ -177,9 +177,9 @@ theorem at_input (e : UInt8) {k : List UInt8} (hk : k.length = 64) (n : Nat) (p 
   · rw [show 72 + i = 8 + (64 + i) by omega, a, List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hk, Nat.add_sub_cancel_left, List.getElem?_append_left (by simpa using hi), List.getElem?_map, List.getElem?_range hi]; rfl
   · have z : (List.map (fun i => (n / 256 ^ i).toUInt8) (List.range 8)).length = 8 := rfl
     unfold input; rw [List.drop_append, List.drop_append, List.drop_append, l, hk, z, List.drop_eq_nil_of_le (by rw [l]; decide), List.drop_eq_nil_of_le (by rw [hk]; decide), List.drop_eq_nil_of_le (by rw [z]; decide)]; rfl
-/-- **`seal.lean` is AES-256 in mode XTS**, for each key of 64 bytes, each number of a block below 2^64, and up to 512 bytes, a multiple of 64 -/
-theorem seal_is (e : UInt8) {k p : List UInt8} {n : Nat} (hk : k.length = 64) (hn : n < 2 ^ 64) (hp : p.length % 64 = 0) (small : p.length ≤ 512) :
-    m (input e k n p) = if e = 0 then Xts.encrypt k n p else Xts.decrypt k n p := by
+/-- what the program has made before it looks at it -/
+theorem seal_core (e : UInt8) {k p : List UInt8} {n : Nat} (hk : k.length = 64) (hn : n < 2 ^ 64) (hp : p.length % 64 = 0) (small : p.length ≤ 512) :
+    m (input e k n p) = let o := if e = 0 then Xts.encrypt k n p else Xts.decrypt k n p; if e = 2 then look (input e k n p) o else o := by
   obtain ⟨i0, ik, inum, ip, il⟩ := at_input e hk n p
   revert i0 ik inum ip il; generalize input e k n p = x; intro i0 ik inum ip il
   obtain ⟨G, hG⟩ : ∃ (G : Nat), p.length = 64 * G := ⟨p.length / 64, by omega⟩
@@ -206,7 +206,9 @@ theorem seal_is (e : UInt8) {k p : List UInt8} {n : Nat} (hk : k.length = 64) (h
     rw [e]; rfl
   have R := ready x; dsimp only at R; obtain ⟨r1, r2, r3⟩ := R
   have g := groups_is x (rd x 0) _ _ G (by omega) (by rw [il, hG]) 8 0 rfl (Nat.zero_le _) r1 r2 r3 []
-  unfold m; rw [good]; simp only [Bool.false_eq_true, ite_false]
+  have y : (rd x 0 = 2) = (e = 2) := by rw [rd_is, show x.getD (0 : UInt64).toNat 0 = e from i0]; exact propext ⟨fun q => UInt8.toNat_inj.1 (by simpa using congrArg UInt64.toNat q), fun q => by rw [q]; rfl⟩
+  unfold m; rw [good]; simp only [Bool.false_eq_true, ite_false, beq_iff_eq, y]
+  suffices q : groups 8 x (rd x 0) 0 (expand x 8 (double 496 x 16 (first 16 x 0 (all x 0 (number 8 x 0 (empty x (expand x 40 (zeros 912 x bnew)))))))) [] = if e = 0 then Xts.encrypt k n p else Xts.decrypt k n p by rw [q]
   refine Eq.trans g ?_
   have z : (rd x 0 = 0) = (e = 0) := by rw [rd_is, show x.getD (0 : UInt64).toNat 0 = e from i0]; exact propext ⟨fun q => UInt8.toNat_inj.1 (by simpa using congrArg UInt64.toNat q), fun q => by rw [q]; rfl⟩
   simp only [z, List.nil_append, Nat.sub_zero, Nat.mul_zero, Nat.add_zero, ip, k0, k1, num']
@@ -214,4 +216,44 @@ theorem seal_is (e : UInt8) {k p : List UInt8} {n : Nat} (hk : k.length = 64) (h
   by_cases q : e = 0
   · simp only [q, ite_true]; rfl
   · simp only [q, ite_false]; rfl
+/-- **`seal.lean` is AES-256 in mode XTS**, for each key of 64 bytes, each number of a block below 2^64, and up to 512 bytes, a multiple of 64. `e` is 0 or 1 -/
+theorem seal_is (e : UInt8) (e2 : e ≠ 2) {k p : List UInt8} {n : Nat} (hk : k.length = 64) (hn : n < 2 ^ 64) (hp : p.length % 64 = 0) (small : p.length ≤ 512) :
+    m (input e k n p) = if e = 0 then Xts.encrypt k n p else Xts.decrypt k n p := by rw [seal_core e hk hn hp small]; simp only [e2, ite_false]
+/-! ## The look at the header -/
+theorem any_is (x : List UInt8) (o : List UInt8) (n i : Nat) (h : i + n < 2 ^ 32) (a : UInt64) : (any n x o (UInt64.ofNat i) a = 0) = ((a = 0) ∧ (∀ (j : Nat), j < n → o.getD (i + j) 0 = 0)) := by
+  induction n generalizing i a with
+  | zero => simp [any]
+  | succ n ih =>
+    rw [any, show UInt64.ofNat i + 1 = UInt64.ofNat (i + 1) by simp, ih (i + 1) (by omega), rd_is, num (show i < 2 ^ 64 by omega)]
+    have o' : (a ||| (o.getD i 0).toUInt64 = 0) = ((a = 0) ∧ (o.getD i 0 = 0)) := propext ⟨fun q => by
+        have := congrArg UInt64.toNat q; rw [UInt64.toNat_or, show (0 : UInt64).toNat = 0 from rfl, Nat.or_eq_zero_iff] at this
+        exact ⟨UInt64.toNat_inj.1 this.1, UInt8.toNat_inj.1 (by simpa using this.2)⟩, fun q => by rw [q.1, q.2]; rfl⟩
+    rw [o']; refine propext ⟨fun q => ⟨q.1.1, fun j hj => ?_⟩, fun q => ⟨⟨q.1, q.2 0 (by omega)⟩, fun j hj => by have := q.2 (j + 1) (by omega); rwa [show i + (j + 1) = i + 1 + j by omega] at this⟩⟩
+    rcases Nat.eq_zero_or_pos j with rfl | z
+    · exact q.1.2
+    · have := q.2 (j - 1) (by omega); rwa [show i + 1 + (j - 1) = i + j by omega] at this
+theorem tell_is (x : List UInt8) (o : List UInt8) (n i : Nat) (h : i + n ≤ o.length) (h' : i + n < 2 ^ 32) (r : List UInt8) : tell n x o (UInt64.ofNat i) r = r ++ (o.drop i).take n := by
+  induction n generalizing i r with
+  | zero => simp [tell]
+  | succ n ih =>
+    rw [tell, show UInt64.ofNat i + 1 = UInt64.ofNat (i + 1) by simp, ih (i + 1) (by omega) (by omega), rd_is, num (show i < 2 ^ 64 by omega), List.drop_eq_getElem_cons (show i < o.length by omega), List.take_succ_cons]
+    simp [put, List.getD_eq_getElem?_getD, show i < o.length by omega]
+/-- the last 384 of 448 bytes are zeros -/
+def Zeros (d : List UInt8) : Prop := d.drop 64 = List.replicate 384 0
+instance (d : List UInt8) : Decidable (Zeros d) := inferInstanceAs (Decidable (_ = _))
+theorem look_is (x d : List UInt8) (h : d.length = 448) : look x d = if Zeros d then 1 :: d.take 64 else [0] := by
+  have a : (any 384 x d 64 0 = 0) = Zeros d := by
+    rw [show (64 : UInt64) = UInt64.ofNat 64 from rfl, any_is x d 384 64 (by decide)]
+    refine propext ⟨fun q => List.ext_getElem? fun j => ?_, fun q => ⟨rfl, fun j hj => ?_⟩⟩
+    · by_cases hj : j < 384
+      · have := q.2 j hj; rw [List.getElem?_drop, List.getElem?_replicate, ite_eq_left hj]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at this; rw [List.getElem?_eq_getElem (by omega)]; exact congrArg some this
+      · rw [List.getElem?_eq_none (by rw [List.length_drop]; omega), List.getElem?_eq_none (by rw [List.length_replicate]; omega)]
+    · have := congrArg (fun (l : List UInt8) => l.getD j 0) q; simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_replicate, hj, ite_true] at this; rw [List.getD_eq_getElem?_getD]; exact this
+  unfold look; simp only [beq_iff_eq, a]; split
+  · rw [show (0 : UInt64) = UInt64.ofNat 0 from rfl, tell_is x d 64 0 (by omega) (by decide)]; rfl
+  · rfl
+/-- **with 2 the program decrypts 448 bytes, and answers 1 and the first 64 of them exactly if the others are zeros, else 0** -/
+theorem look_at {k c : List UInt8} {n : Nat} (hk : k.length = 64) (hn : n < 2 ^ 64) (hc : c.length = 448) : m (input 2 k n c) = if Zeros (Xts.decrypt k n c) then 1 :: (Xts.decrypt k n c).take 64 else [0] := by
+  rw [seal_core 2 hk hn (by rw [hc]) (by omega)]; show look _ (Xts.decrypt k n c) = _
+  exact look_is _ _ (by rw [Xts.decrypt, Xts.pieces_length, hc])
 end Seal

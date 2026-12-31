@@ -12,9 +12,9 @@ cd "$D"; cp "$H"/../code/{Same,Grow,TextReads}.lean "$H/seal.lean" .; export LEA
 NANO_TEXT=skip SECS=1500 "$G/prove.sh" check "$D/seal.lean" "$D" > prove.out 2>&1 || { grep -a "error\|FAIL\|PANIC" prove.out | head -5; exit 1; }
 printf 'import P_seal\nimport TextReads\ntext_is_read NanoUser.nano "%s"\n' "$D/seal.lean" > Text_seal.lean; l Text_seal.lean Text_seal.olean
 { echo "import Nano.Main.Prelude"; echo "namespace Seal"; cat "$H/seal.lean"; echo "end Seal"; } > ProgramSeal.lean      # our proofs once more, on nano's own copy of its prelude
-for f in ProgramSeal Planes Lanes Rounds Bytes Keys Expand Sealed; do [ $f = ProgramSeal ] || cp "$H/$f.lean" .; l $f.lean $f.olean; done
+for f in ProgramSeal Planes Lanes Rounds Bytes Keys Expand Sealed Header; do [ $f = ProgramSeal ] || cp "$H/$f.lean" .; l $f.lean $f.olean; done
 cp "$H/Coded.lean" .; l Coded.lean Coded.olean; cat Coded.out
 # on Kraken's model of x86-64, at its fixed commit beside the worktree
 J=$G/join/x86 K=$G/../../../deps/kraken; [ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD; [ -s "$J/.lake/build/lib/lean/X86K/XRelease.olean" ] || (cd "$J" && lake build)
 export LEAN_PATH=$D:$O:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$P/lib/lean; cp "$H/Coded86.lean" .; l Coded86.lean Coded86.olean; cat Coded86.out
-[ "$(cat Coded.out Coded86.out | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]$")" = 4 ]; echo "ok   the machine code of seal.lean"
+[ "$(cat Coded.out Coded86.out | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]$")" = 6 ]; echo "ok   the machine code of seal.lean"

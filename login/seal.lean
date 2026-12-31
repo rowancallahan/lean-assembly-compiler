@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- seal: encrypts or decrypts one block of the disk, AES-256 in mode XTS (spec/Aes.lean). No table and no branch depends on a secret: the time is the same for each key.
--- Input: at 0 what to do, 0 encrypt, 1 decrypt; at 8 the key, 64 bytes; at 72 the number of the block, 8 bytes, low one first; from 80 on the bytes, a multiple of 64. Output: as many bytes.
+-- Input: at 0 what to do, 0 encrypt, 1 decrypt, 2 decrypt the header of the disk and look at it; at 8 the key, 64 bytes; at 72 the number of the block, 8 bytes, low one first; from 80 on the bytes, a multiple of 64. Output: as many bytes. For 2: a 1 and the first 64 bytes if the 384 behind them are zeros, else only a 0.
 -- 64 bytes are 8 numbers, the planes: bit j of plane k is bit k of byte j.
 -- stdin: yes
 -- Cells of the buffer: 0 to 7 the planes; 8, 16, 24 three more sets of planes; 40 to 159 the planes of the 15 round keys; 160 to 399 the bytes of the round keys; 400 to 911 the bytes that XTS adds, 16 for each piece
@@ -230,7 +230,16 @@ def groups : Nat → List UInt8 → UInt64 → UInt64 → Buf → List UInt8 →
 def zeros : Nat → List UInt8 → Buf → Buf
   | 0, x, b => b
   | n + 1, x, b => zeros n x (bpush b 0)
+-- all bits that stand in n bytes of o from i on, put together; and 64 bytes of it to the output
+def any : Nat → List UInt8 → Bytes → UInt64 → UInt64 → UInt64
+  | 0, x, o, i, a => a
+  | n + 1, x, o, i, a => any n x o (i + 1) (a ||| rd o i)
+def tell : Nat → List UInt8 → Bytes → UInt64 → List UInt8 → List UInt8
+  | 0, x, o, i, r => r
+  | n + 1, x, o, i, r => tell n x o (i + 1) (put r (rd o i))
+def look (x : List UInt8) (o : Bytes) : List UInt8 := if any 384 x o 64 0 == 0 then tell 64 x o 0 (put [] 1) else put [] 0
 def m (x : List UInt8) : List UInt8 :=
   if len x < 80 || 592 < len x || (len x - 80) % 64 != 0 then [] else
   let b := all x 0 (number 8 x 0 (empty x (expand x 40 (zeros 912 x bnew))));
-  groups 8 x (rd x 0) 0 (expand x 8 (double 496 x 16 (first 16 x 0 b))) []
+  let o := groups 8 x (rd x 0) 0 (expand x 8 (double 496 x 16 (first 16 x 0 b))) [];
+  if rd x 0 == 2 then look x o else o
