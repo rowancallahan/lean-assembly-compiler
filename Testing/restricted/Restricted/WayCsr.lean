@@ -134,13 +134,60 @@ theorem exec_csrw_mie {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.re
   refine ⟨?x, ?run⟩
   case run => csr_run
 
+/-- What the program's `mstatus` needs: M-mode fields clear, `SXL` as before. -/
+structure Zeroed (old x : BitVec 64) : Prop where
+  mpp : _get_Mstatus_MPP x = 0#2
+  mprv : _get_Mstatus_MPRV x = 0#1
+  mie : _get_Mstatus_MIE x = 0#1
+  fs : _get_Mstatus_FS x = 0#2
+  vs : _get_Mstatus_VS x = 0#2
+  sxl : _get_Mstatus_SXL x = _get_Mstatus_SXL old
+
+/-- Writing one field of a 64-bit word, seen at bit `i`. -/
+theorem upd_bit (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 64) :
+    (Sail.BitVec.updateSubrange' v lo w y).getLsbD i =
+      if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
+  simp only [Sail.BitVec.updateSubrange', BitVec.getLsbD_or, BitVec.getLsbD_and,
+    BitVec.getLsbD_not, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth,
+    BitVec.getLsbD_allOnes, BitVec.truncate_eq_setWidth, h, decide_true, Bool.true_and]
+  by_cases a : i < lo
+  · have c : ¬ (lo ≤ i ∧ i < lo + w) := by omega
+    simp [a, c]
+  by_cases b : i < lo + w
+  · have c : lo ≤ i ∧ i < lo + w := by omega
+    have d : i - lo < w := by omega
+    have e : i - lo < 64 := by omega
+    simp [a, c, d, e]
+  · have c : ¬ (lo ≤ i ∧ i < lo + w) := by omega
+    have d : ¬ i - lo < w := by omega
+    simp [a, c, d, BitVec.getLsbD_of_ge y (i - lo) (by omega)]
+
+theorem upd_elem (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 64) :
+    (Sail.BitVec.updateSubrange' v lo w y)[i] =
+      if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
+  rw [← BitVec.getLsbD_eq_getElem h]; exact upd_bit v lo w y i h
+
 theorem exec_csrw_mstatus {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64) :
-    ∃ x, execute (csrw 0x300#12 r) u = .ok (.Retire_Success ())
+    ∃ x, Zeroed m x ∧ execute (csrw 0x300#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mstatus x } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
-  refine ⟨?x, ?run⟩
+  refine ⟨?x, ?z, ?run⟩
   case run => csr_run
+  case z =>
+    constructor
+    all_goals
+      simp only [_get_Mstatus_MPP, _get_Mstatus_MPRV, _get_Mstatus_MIE, _get_Mstatus_FS, _get_Mstatus_VS,
+        _get_Mstatus_SXL, _update_Mstatus_SD, _update_Mstatus_SIE, _update_Mstatus_MIE,
+        _update_Mstatus_SPIE, _update_Mstatus_MPIE, _update_Mstatus_SPP, _update_Mstatus_MPP,
+        _update_Mstatus_VS, _update_Mstatus_FS, _update_Mstatus_XS, _update_Mstatus_MPRV,
+        _update_Mstatus_SUM, _update_Mstatus_MXR, _update_Mstatus_TVM, _update_Mstatus_TW,
+        _update_Mstatus_TSR, _update_Mstatus_SPELP, _update_Mstatus_MPELP]
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      have : i = 0 ∨ i = 1 := by omega
+      rcases this with rfl | rfl <;>
+        (simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange] at hi ⊢) <;>
+        (try simp (discharger := decide) [upd_elem, upd_bit])
 
 /-- What an unlocked `pmpaddr` keeps of the written value. -/
 def pmpKeep (x : BitVec 64) : BitVec 64 := zero_extend (m := 64) (Sail.BitVec.extractLsb x 53 0)
