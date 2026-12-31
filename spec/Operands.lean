@@ -146,7 +146,7 @@ def gave (n : Text) (t : Tool) (k : Takes) (file : Text → Except Text Text) (a
       if names = [] then match inp with
         | some i => let r := run i; if k.how matches .named _ true && r.1 = 0 then ⟨r.1, r.2.dropLast ++ txt "  -\n", [], 0⟩ else ofPair r 0
         | none => wanted
-      else if (run []).1 ≠ 0 then ofPair (run []) 0
+      else if (run []).1 ≠ 0 ∨ limit < (run []).2.length then ofPair (run []) 0      -- its options are wrong; that is said before a file is read
       else if k.how = .one ∧ several then no "only one file"
       else if k.all ∧ missing ≠ [] then ⟨k.bad, [], said, work⟩ else
       let outs := there.map fun (n, i) => (n, (run i).2)

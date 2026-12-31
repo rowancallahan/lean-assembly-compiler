@@ -32,6 +32,7 @@ structure Start (J : Job) (M : Mem) (s : C) : Prop where
   b : s.b = []
   said : Said M s J.said
   inp : Inp J.inp M s.ni
+  fresh : s.mi = 0 ∧ s.th = 0 ∧ s.co = 0 ∧ s.e = []
 /-- **what is wanted of it**: `ready` is called, with what the specification says of the tool; then all goes well -/
 def Ends (D : Disk) (P : Nat → Text → Option Text) (R : Bool → End → Prop) (J : Job) (g : Gave) (lf : Nat) : Prop :=
   ∀ x e M (s : C) j N, Seg x wORDS e J.T → m x = ready x e s → s.lf.toNat = lf → Exit J.T J.n J.pre.length J.y J.said g M s j N → Goes D P J.T R false x M
