@@ -1,4 +1,5 @@
 import Restricted.WayAgain
+import Restricted.WayProgram
 import Restricted.WayTwice
 import Restricted.WayPlanted
 import Restricted.WayLand
@@ -65,3 +66,7 @@ open Restricted
 #print axioms two_trips
 #print axioms planted_left_open
 #print axioms planted_interrupts_on
+#print axioms ecall_trip
+#print axioms planted_swapped
+#print axioms planted_mepc
+#print axioms planted_outside

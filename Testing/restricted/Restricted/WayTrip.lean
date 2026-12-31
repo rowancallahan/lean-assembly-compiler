@@ -26,7 +26,7 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
         m' &&& 0x0000000C00006600#64 = a.m &&& 0x0000000C00006600#64) ∧
       (∃ x, t.regs.get? .nextPC = some x) ∧ (∃ x, t.regs.get? .minstret = some x) ∧
-      (∃ x, t.regs.get? .elp = some x) ∧
+      t.regs.get? .elp = some 0#1 ∧
       ∀ q, q ≠ .mstatus → q ≠ .cur_privilege → q ≠ .elp → q ≠ .nextPC → q ≠ .PC →
         q ≠ .minstret → q ≠ .minstret_increment → t.regs.get? q = s.regs.get? q := by
   have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
@@ -59,8 +59,7 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
     exact ⟨m', by simp [Std.ExtDHashMap.get?_insert, h1], h2⟩
   · exact ⟨a.mepc, by simp [Std.ExtDHashMap.get?_insert, npc]⟩
   · exact ⟨rv + 1, by simp [Std.ExtDHashMap.get?_insert]⟩
-  · obtain ⟨x, e⟩ := elp
-    exact ⟨x, by simp [Std.ExtDHashMap.get?_insert, e]⟩
+  · simp [Std.ExtDHashMap.get?_insert, elp]
   · intro q a1 a2 a3 a4 a5 a6 a7
     change ((t.regs.insert .PC a.mepc).insert .minstret (rv + 1)).get? q = _
     rw [get_put _ _ _ _ (Ne.symm a6), get_put _ _ _ _ (Ne.symm a5)]
@@ -220,9 +219,10 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
         t.regs.get? .htif_tohost_base = some none ∧
         (∃ ip, t.regs.get? .mip = some ip ∧ _get_Minterrupts_MTI ip
           = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime)) ∧
-        (∃ mi, t.regs.get? .mie = some mi ∧ _get_Minterrupts_MTI mi = 1#1) ∧
+        (∃ mi, t.regs.get? .mie = some mi ∧ _get_Minterrupts_MTI mi = 1#1 ∧
+          (a.mie = 0#64 → mi = 128#64)) ∧
         t.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
-        (∃ e, t.regs.get? .elp = some e) ∧ t.regs.get? .mcause ≠ none) := by
+        t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none) := by
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have len := length_box
   have lo4 := four m.lo4
@@ -349,7 +349,8 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
     ⟨cfg, pa, get _ _ (by simp) body.menvcfg, get _ _ (by simp) body.mach.mseccfg,
       get _ _ (by simp) body.mach.misa, htif,
       ⟨ip, get _ _ (by simp) (by rw [body.mip, n8]), by rw [n5] at qp; simp only [x5_13] at qp; exact qp⟩,
-      ⟨mi, get _ _ (by simp) (by rw [body.mie, n8]), qi⟩,
+      ⟨mi, get _ _ (by simp) (by rw [body.mie, n8]), qi.1,
+        fun z => qi.2 (by rw [n4]; exact z)⟩,
       get _ _ (by simp) body.mach.hart, elp4,
       had _ _ body.mcause (by decide) (by decide) (by decide) (by decide) (by decide)
         (by decide) (by decide)⟩⟩

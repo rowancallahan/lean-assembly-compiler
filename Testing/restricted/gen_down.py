@@ -322,10 +322,10 @@ B.step('run_mstatus', '0#5 r2.x0 rfl', {'m': 'ms'}, binder='ms, qm')
 B.step('run_mcounteren', '0#5 r3.x0 rfl', {})
 B.step('run_gpr', '5#5 (128#64) (fun u h _ => by\n      have q := exec_addi h.mach 128#12 0#5 5#5\n      have z : xval u.regs (0#5).toFin + sign_extend (m := 64) (128#12) = 128#64 := by rfl\n      rw [z] at q; exact q)', {'x': U('a.x', 5, '128#64')})
 B.step('run_mie', '5#5 (by rw [n5]; simp [upd]) rfl', {'mie': 'mi'}, binder='mi, qi')
-body = B.done().replace("exact ⟨s6, ", "rw [n2] at qm\n  exact ⟨s6, sv, ms, mi, qs, qm, qi, ").replace('n2]; simp only', 'n2]; simp only')
+body = B.done().replace("exact ⟨s6, ", "rw [n2] at qm\n  rw [n5] at qi\n  exact ⟨s6, sv, ms, mi, qs, qm, qi, ").replace('n2]; simp only', 'n2]; simp only')
 body = body.replace('run_mstatus r2', 'run_mstatus r2')
 out.append(head('down_switch', 33, '',
-    "∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧\n    _get_Minterrupts_MTI mi = 1#1 ∧ Steps 6 s s' ∧ Rep s' " + B.rec(39)) + body)
+    "∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧\n    (_get_Minterrupts_MTI mi = 1#1 ∧ (a.mie = 0#64 → mi = 128#64)) ∧ Steps 6 s s' ∧ Rep s' " + B.rec(39)) + body)
 
 # 39..43: the timer
 away = ('\n    (away : (4 * e.toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * b.toNat))')

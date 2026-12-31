@@ -21,7 +21,7 @@ theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
       t.mem = u.mem ∧ t.regs.get? .cur_privilege = some .User ∧ t.regs.get? .nextPC = some e ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
         m' &&& 0x0000000C00006600#64 = m &&& 0x0000000C00006600#64) ∧
-      (∃ e, t.regs.get? .elp = some e) ∧
+      t.regs.get? .elp = some 0#1 ∧
       ∀ r, r ≠ .mstatus → r ≠ .cur_privilege → r ≠ .elp → r ≠ .nextPC →
         t.regs.get? r = u.regs.get? r := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg

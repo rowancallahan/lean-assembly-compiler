@@ -112,6 +112,62 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
       | exact Word.same _ _ _
       | refine Word.other ?_ (by omega))
 
+/-- What the state holds that `down` leaves, for whoever wants to run the program from it. -/
+structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop where
+  priv : t.regs.get? .cur_privilege = some .User
+  hart : t.regs.get? .hart_state = some (.HART_ACTIVE ())
+  misa : t.regs.get? .misa = some 0x800000000014112F#64
+  mstatus : ∃ m, t.regs.get? .mstatus = some m ∧ _get_Mstatus_MPRV m = 0#1 ∧
+    _get_Mstatus_SXL m = 2#2 ∧ _get_Mstatus_FS m = 0#2 ∧ _get_Mstatus_VS m = 0#2
+  mideleg : t.regs.get? .mideleg = some 0#64
+  medeleg : t.regs.get? .medeleg = some 0#64
+  mip : ∃ ip, t.regs.get? .mip = some ip ∧
+    _get_Minterrupts_MTI ip = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime)
+  mie : ∃ mi, t.regs.get? .mie = some mi ∧ _get_Minterrupts_MTI mi = 1#1 ∧
+    (a.mie = 0#64 → mi = 128#64)
+  here : ∀ r ∈ [Register.minstret, .mip, .mie, .sig_meip, .sig_seip, .mcounteren, .nextPC, .mepc,
+    .mtval, .mtime, .tlb] ++ Proven.xregs, t.regs.get? r ≠ none
+  mcountinhibit : t.regs.get? .mcountinhibit = some 0#32
+  minstretcfg : t.regs.get? .minstretcfg = some 0#64
+  elp : t.regs.get? .elp = some 0#1
+  mcause : ∃ c, t.regs.get? .mcause = some c
+  pc : t.regs.get? .PC = some pc0
+  mtvec : t.regs.get? .mtvec = some (BitVec.ofNat 64 (B + 4 * 78))
+  satp : t.regs.get? .satp = some 0#64
+  senvcfg : ∃ v, t.regs.get? .senvcfg = some v
+  menvcfg : t.regs.get? .menvcfg = some 0#64
+  mseccfg : t.regs.get? .mseccfg = some 0#64
+  htif : t.regs.get? .htif_tohost_base = some none
+  pma : t.regs.get? .pma_regions = some [ram]
+  cfg : t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg)
+  pa : t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi)
+  mem : t.mem = saveOurs a.mem P a.x
+
+theorem Entered.held {t : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
+    (e : Entered t a B P lo hi pc0)
+    (r : Register) (h : r ∈ [Register.minstret, .sig_meip, .sig_seip, .nextPC, .mepc, .mtval]) :
+    ∃ x, t.regs.get? r = some x :=
+  Option.ne_none_iff_exists'.1 (e.here r (List.mem_append_left _ (by revert h; simp; grind)))
+
+/-- With slice 0 the timer is pending at once: the step that leaves User mode exists. -/
+theorem Entered.timer {t : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
+    (e : Entered t a B P lo hi pc0)
+    (al : B % 4 = 0) (top : B + 4 * 78 < 2 ^ 64) (z : a.x 13 = 0#64) :
+    ∃ w, StepTo t w ∧ w.regs.get? .cur_privilege = some .Machine := by
+  obtain ⟨ip, hip, mtip⟩ := e.mip
+  obtain ⟨mi, hmi, mtie, _⟩ := e.mie
+  obtain ⟨mt, mstat, _⟩ := e.mstatus
+  have due : ip.getLsbD 7 = true := bit7 ip (by
+    rw [mtip, z, BitVec.add_zero]
+    simp [zopz0zIzJ_u, bool_to_bit]
+    rfl)
+  obtain ⟨w, step, mach⟩ := timer_step t ip mi mt pc0 (BitVec.ofNat 64 (B + 4 * 78)) due
+    (bit7 mi mtie) e.priv e.hart e.misa mstat e.mideleg hip hmi (e.held _ (by simp))
+    (e.held _ (by simp)) e.mcountinhibit e.minstretcfg (e.held _ (by simp)) ⟨_, e.elp⟩ e.mcause
+    (e.held _ (by simp)) (e.held _ (by simp)) (e.held _ (by simp)) e.pc e.mtvec
+    (fun c => tvec_direct c (by omega) top)
+  exact ⟨w, ⟨0, false, false, step⟩, mach⟩
+
 /-- The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
 leaves User mode (a trap or an
 interrupt), 58 instructions back to the caller: in Machine mode, at the
@@ -121,9 +177,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
     {B : Nat} {P lo hi pc0 : BitVec 64} {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) (ra : (a.x 1).toNat % 4 = 0) :
     ∃ t, Steps 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧ t.regs.get? .PC = some pc0 ∧
       (∀ j, xval t.regs j = v j) ∧
-      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_FS m' = 0#2 ∧
-        _get_Mstatus_VS m' = 0#2) ∧
-      (a.x 13 = 0#64 → ∃ w, StepTo t w ∧ w.regs.get? .cur_privilege = some .Machine) ∧
+      Entered t a B P lo hi pc0 ∧
       ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
         ∃ z a', Steps 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
@@ -141,27 +195,15 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
     ⟨mt, mstat, sxlt, fs, vs⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
     down_ok m
-  have timer : a.x 13 = 0#64 →
-      ∃ w, StepTo t w ∧ w.regs.get? .cur_privilege = some .Machine := by
-    intro z
-    have due : ip.getLsbD 7 = true := bit7 ip (by
-      rw [mtip, z, BitVec.add_zero]
-      simp [zopz0zIzJ_u, bool_to_bit]
-      rfl)
-    have al := m.base.align
-    have top := m.base.top
-    have len := length_box
-    have held : ∀ r ∈ [Register.minstret, .sig_meip, .sig_seip, .nextPC, .mepc, .mtval],
-        ∃ x, t.regs.get? r = some x := fun r h =>
-      Option.ne_none_iff_exists'.1 (here r (List.mem_append_left _ (by
-        revert h; simp; grind)))
-    obtain ⟨w, step, mach⟩ := timer_step t ip mi mt pc0 (BitVec.ofNat 64 (B + 4 * 78)) due
-      (bit7 mi mtie) box.user hart misa mstat mideleg hip hmi (held _ (by simp))
-      (held _ (by simp)) mci mic (held _ (by simp)) elpt (Option.ne_none_iff_exists'.1 hcau)
-      (held _ (by simp)) (held _ (by simp)) (held _ (by simp)) pc tvec
-      (fun c => tvec_direct c (by omega) (by omega))
-    exact ⟨w, ⟨0, false, false, step⟩, mach⟩
-  refine ⟨t, down, box, pc, regs, ⟨mt, mstat, fs, vs⟩, timer, fun k u w run one left => ?_⟩
+  have entered : Entered t a B P lo hi pc0 :=
+    { priv := box.user, hart := hart, misa := misa,
+      mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
+      medeleg := medeleg, mip := ⟨ip, hip, mtip⟩, mie := ⟨mi, hmi, mtie⟩, here := here,
+      mcountinhibit := mci, minstretcfg := mic, elp := elpt,
+      mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, satp := satp,
+      senvcfg := ⟨sv, senv⟩, menvcfg := menv, mseccfg := msec, htif := htif, pma := pmar,
+      cfg := cfg, pa := pa, mem := mem }
+  refine ⟨t, down, box, pc, regs, entered, fun k u w run one left => ?_⟩
   have rights : Rights t u := UserRun.rights run
   have stay := run.confined box.noMPRV box.region
   have before := run.present

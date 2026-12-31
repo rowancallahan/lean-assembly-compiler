@@ -248,7 +248,7 @@ theorem run_mcounteren (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw
     (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
 
 theorem run_mie (rs : BitVec 5) (hv : a.x rs.toFin = 128#64) (hi : i = csrw 0x304#12 rs) :
-    ∃ s' y, _get_Minterrupts_MTI y = 1#1 ∧ StepTo s s' ∧ Rep s' { a.next with mie := y } := by
+    ∃ s' y, (_get_Minterrupts_MTI y = 1#1 ∧ (a.mie = 0#64 → y = 128#64)) ∧ StepTo s s' ∧ Rep s' { a.next with mie := y } := by
   have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   have np : (next s a.pc).regs.get? .nextPC = some (BitVec.addInt a.pc 4) := by
@@ -258,7 +258,7 @@ theorem run_mie (rs : BitVec 5) (hv : a.x rs.toFin = 128#64) (hi : i = csrw 0x30
     ⟨_, by rw [hi]; exact ex, A.pc_body (h0.w_mie y),
       by simp [Std.ExtDHashMap.get?_insert, np], by
         unfold next; simp [Std.ExtDHashMap.get?_insert]⟩
-  exact ⟨s', y, p, st, rp⟩
+  exact ⟨s', y, ⟨p.1, fun z => p.2 (h0.mie.trans (by rw [z]))⟩, st, rp⟩
 
 end
 

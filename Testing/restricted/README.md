@@ -63,7 +63,11 @@ the caller. The 136 words in Lean are compared with the assembler's by `sh boxby
   program's x31. With slice 0 the leaving step is proved to exist (the timer, `timer_step`).
 * `next_trip` (WayAgain.lean): after a trip the caller sets its registers, memory and pc, and
   `MStart` holds again.
-* `two_trips` (WayTwice.lean): two trips in a row on a concrete state.
+* `two_trips` (WayTwice.lean): two trips in a row on a concrete state; the program runs nothing,
+  the timer stops it at once.
+* `ecall_trip` (WayProgram.lean): one trip on a concrete state with a program that runs: registers
+  `x_i = i`, one `ecall`. At the end `P` holds the registers, its address and the reason 8.
+  So the premise of `box_trip` can be met. No witness runs a program of more than one instruction.
 
 What `MStart` asks, once at power-up (start code, not written, owes it; a trip keeps it):
 all 64 PMP entries zero, `misa`, `menvcfg = 0`, `mseccfg = 0`, `SXL = 2`, no `tohost`,
@@ -150,7 +154,7 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Box.lean | the whole, for one stay; devices |
 | box.S, BYHAND.md | the way into the box and back, 136 instructions |
 | Way*.lean, BoxCode, BoxDec | its proof |
-| WayPlanted.lean, end of WayTwice.lean | wrong claims about `down` and the trip, shown false |
+| WayPlanted.lean, ends of WayTwice.lean, WayProgram.lean | wrong claims, shown false |
 | Many.lean | many steps |
 | Instr.lean, Witness.lean | runs from concrete states |
 | Planted.lean | planted mistakes |

@@ -20,8 +20,11 @@ theorem one_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
     (slice : a.x 13 = 0#64) (ra : (a.x 1).toNat % 4 = 0) :
     ∃ z a', Trip s z ∧ Rep z a' ∧ (∀ i < 64, a'.cfg[i]! = 0#8) ∧
       _get_Mstatus_MPP a'.m ≠ 2#2 := by
-  obtain ⟨t, down, box, _, _, _, timer, rest⟩ := box_trip m ra
-  obtain ⟨w, step, mach⟩ := timer slice
+  obtain ⟨t, down, box, _, _, entered, rest⟩ := box_trip m ra
+  have al := m.base.align
+  have top := m.base.top
+  have len := length_box
+  obtain ⟨w, step, mach⟩ := entered.timer al (by omega) slice
   obtain ⟨z, a', up, rz, _, _, _, _, priv, off, mpp, _⟩ :=
     rest 0 t w (.nil box.user) step (by rw [mach]; simp)
   exact ⟨z, a', ⟨t, w, down, box.user, step, mach, up, priv⟩, rz, off, mpp⟩

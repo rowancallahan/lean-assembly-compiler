@@ -581,7 +581,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) :
     ∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧
-    _get_Minterrupts_MTI mi = 1#1 ∧ Steps 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
+    (_get_Minterrupts_MTI mi = 1#1 ∧ (a.mie = 0#64 → mi = 128#64)) ∧ Steps 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 33) } := by
     rw [e0, ← hp0]
@@ -647,6 +647,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 38)) rfl]
     try rfl
   rw [n2] at qm
+  rw [n5] at qi
   exact ⟨s6, sv, ms, mi, qs, qm, qi, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.nil _))))))), rep_congr r6 n6⟩
 
 theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
