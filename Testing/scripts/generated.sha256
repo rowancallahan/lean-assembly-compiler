@@ -429,8 +429,8 @@ d9cac9cd9fed618812ac6a93d168c4dbe06a7a3f0c3ca8e48cf553985122f64b  expr-leanc:in 
 2878b4f6c930912214a378e14fa8ef0ff33552575a25449750e96bde55695ea3  rv2arm-bin:in  Testing/nano/v2self/arm/rv2arm.lean
 d0bfe27dad69151dd5c08c0900329a68d86290bb4a0d24c43f1c48450a274601  rv2arm-bin:in  Testing/nano/v2self/arm/rv2arm.sh
 e909cefa8b029d76cbdb642d08f7d75e02b8b95d398599eff6ed132a1ff1c3e8  rv2arm-bin:in  Testing/nano/v2self/B2.bin
-8c4b5d80b22aad66c1d0b20a949e5fb777661fb267323354e97c1f11ec755d0e  rv2arm-bin:out  Testing/nano/v2self/arm/rv2arm_rv.bin
-4a90248a5be1f9e8069a7fbd93644a589229b7ca0ea528daf123f4c6a5614ad2  rv2arm-bin:out  Testing/nano/v2self/arm/rv2arm_arm.bin
+6ede34236e8baeb6412c1b7897ca8467688eb0eadc5bf53ca27e778e10cb0226  rv2arm-bin:out  Testing/nano/v2self/arm/rv2arm_rv.bin
+8452496136c3d8412dac13e437a8dc4e6228687fc66daed8950548e33632afea  rv2arm-bin:out  Testing/nano/v2self/arm/rv2arm_arm.bin
 823ce3913138b6c896991e5652038cd5672e3b7e2c5216a8d7b697c92ee6425b  expr-tables:in  Testing/nano/expr/gen_emitstr.py
 fad399f2515681eb9c346d0666a85587167511610b4bf811b15fa598e9b4007f  expr-tables:in  Testing/nano/expr/gen_decstr.py
 f8eec4c1048e543fc9380fc1873bce55de39e8aa23701c40e4eac094e2de2e8f  expr-tables:out  Nano/Expr/EmitStr.lean
