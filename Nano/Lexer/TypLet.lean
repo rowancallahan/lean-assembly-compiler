@@ -5,7 +5,7 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 /-! ### types -/
-theorem named_ge {ts r : W} {c : Nat} (h : named ss ts = some (c, r)) : 5 ≤ c := by
+theorem named_ge {ts r : W} {c : Nat} (h : named ss ts = some (c, r)) : 6 ≤ c := by
   unfold named at h; split at h
   · split at h
     · injection h with h; injection h with h _; omega
@@ -133,13 +133,13 @@ theorem t377_ch (hu : u.length < 33554432) {c : UInt64} {h : UInt64} {L : List (
       · exact .inr ⟨m, List.mem_cons_of_mem _ i1, i2⟩
 /-- `t377`: the row of the `Option` of the type `cn` (3: the plain types) -/
 theorem t377_ok (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {env : List (W × Nat)} (S : Scope t ss P ds u h env) (hh : h.toNat < 33554432) {cn : Nat} {c : UInt64}
-    (hc : (cn = 4 ∧ c = 0) ∨ (5 ≤ cn ∧ TyR P cn c)) : if isO ss (cn + 1) = true then t377 16777216 u h c ≠ 0 ∧ TyR P (cn + 1) (t377 16777216 u h c) else t377 16777216 u h c = 0 := by
+    (hc : (cn = 5 ∧ c = 0) ∨ (6 ≤ cn ∧ TyR P cn c)) : if isO ss (cn + 1) = true then t377 16777216 u h c ≠ 0 ∧ TyR P (cn + 1) (t377 16777216 u h c) else t377 16777216 u h c = 0 := by
   obtain ⟨l, g, C, LL, -, K1, K2⟩ := S
   have ln := C.ord.1
   rcases t377_ch hu (c := c) C 16777216 (by omega) with ⟨a1, a2⟩ | ⟨n, a1, a2, a3, a4, a5⟩
   · rw [ite_eq_right, a1]
     intro hO
-    have c4 : 5 ≤ cn + 1 := isM_lt (by
+    have c4 : 6 ≤ cn + 1 := isM_lt (by
       unfold isO at hO; unfold isM
       cases r : row ss (cn + 1) with
       | none => simp [r] at hO
@@ -147,14 +147,14 @@ theorem t377_ok (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {e
         rw [r] at hO; simp only at hO
         have hr := r; simp only [row] at hr; split at hr
         · cases hr
-        · obtain ⟨p, hp⟩ : ∃ p, P[cn + 1 - 5]? = some p := ⟨_, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 hr).1)⟩
+        · obtain ⟨p, hp⟩ : ∃ p, P[cn + 1 - 6]? = some p := ⟨_, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 hr).1)⟩
           obtain ⟨_, _, _, _, -, -, -, -, -, -, -, -, -, O⟩ := Wd.en _ _ _ hp hr
           simp [(O hO).1])
-    obtain ⟨s, r⟩ : ∃ s, ss[cn + 1 - 5]? = some s ∧ s.opt = true := by
+    obtain ⟨s, r⟩ : ∃ s, ss[cn + 1 - 6]? = some s ∧ s.opt = true := by
       unfold isO row at hO; rw [ite_eq_right (by omega)] at hO; split at hO
       · exact ⟨_, by assumption, hO⟩
       · cases hO
-    obtain ⟨p, hp⟩ : ∃ p, P[cn + 1 - 5]? = some p := ⟨_, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 r.1).1)⟩
+    obtain ⟨p, hp⟩ : ∃ p, P[cn + 1 - 6]? = some p := ⟨_, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 r.1).1)⟩
     have Tp : TyR P (cn + 1) p := .inr ⟨c4, hp⟩
     obtain ⟨n, y, x, m, A⟩ := K2 _ _ hp
     obtain ⟨q, B, hq⟩ := Wd.op _ _ _ hp r.1 r.2
@@ -167,7 +167,7 @@ theorem t377_ok (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {e
         · omega
         · rcases T with T | ⟨_, T⟩
           · have := T.lt; omega
-          · rw [show cn - 5 = j by omega, hj] at T; injection T
+          · rw [show cn - 6 = j by omega, hj] at T; injection T
     subst this
     exact a2 n p (List.mem_append_right _ m) B ⟨A.rd hu 2 (by simp), by rw [t311_ok hu Wd (.inr Tp)]; exact (kd_o Wd (.inr Tp)).2 hO⟩
   · generalize t377 16777216 u h c = v at *
@@ -182,7 +182,7 @@ theorem t377_ok (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {e
           · exact ih a6
       · exact a6
     rcases K1 n v hg with ⟨k, hk⟩ | ⟨_, _, y, A, hy⟩
-    · have Tv : TyR P (k + 5) v := .inr ⟨by omega, by simpa using hk⟩
+    · have Tv : TyR P (k + 6) v := .inr ⟨by omega, by simpa using hk⟩
       rw [t311_ok hu Wd (.inr Tv), kd_o Wd (.inr Tv)] at a5
       obtain ⟨s, r⟩ : ∃ s, ss[k]? = some s ∧ s.opt = true := by
         unfold isO row at a5; rw [ite_eq_right (by omega)] at a5; split at a5
@@ -190,12 +190,12 @@ theorem t377_ok (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {e
         · cases a5
       obtain ⟨q, B, hq⟩ := Wd.op _ _ _ hk r.1 r.2
       have := At.one B a3; subst this
-      have e : k + 5 = cn + 1 := by
+      have e : k + 6 = cn + 1 := by
         rcases hq with ⟨k0, rfl⟩ | ⟨j, kj, hj⟩
         · rcases hc with ⟨h, -⟩ | ⟨h, T⟩
           · omega
           · have := (T.pos Wd).2.1; simp at this
-        · have Tq : TyR P (j + 5) q := .inr ⟨by omega, by simpa using hj⟩
+        · have Tq : TyR P (j + 6) q := .inr ⟨by omega, by simpa using hj⟩
           rcases hc with ⟨-, rfl⟩ | ⟨h, T⟩
           · have := (Tq.pos Wd).2.1; simp at this
           · have := (Tq.eq_iff Wd T).1 rfl; omega
@@ -211,7 +211,7 @@ theorem tname (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {p h
     | none => t0 t p = 0
     | some (T, r) => r = t.drop (t0 t p).toNat ∧ p.toNat + 1 < (t0 t p).toNat ∧ (t0 t p).toNat ≤ t.length ∧
       match codeOf ss T with
-      | some cn => 5 ≤ cn ∧ ∃ c, TyR P cn c ∧ c ≠ 0 ∧ (if t201 16777216 t (p + 1) = 0 then 0 else if t202 16777216 t u (p + 1) h = 0 then 0 else if bget u (t202 16777216 t u (p + 1) h + 2) = 2 then F (t202 16777216 t u (p + 1) h) else 0) = F c
+      | some cn => 6 ≤ cn ∧ ∃ c, TyR P cn c ∧ c ≠ 0 ∧ (if t201 16777216 t (p + 1) = 0 then 0 else if t202 16777216 t u (p + 1) h = 0 then 0 else if bget u (t202 16777216 t u (p + 1) h + 2) = 2 then F (t202 16777216 t u (p + 1) h) else 0) = F c
       | none => (if t201 16777216 t (p + 1) = 0 then 0 else if t202 16777216 t u (p + 1) h = 0 then 0 else if bget u (t202 16777216 t u (p + 1) h + 2) = 2 then F (t202 16777216 t u (p + 1) h) else 0) = 0 := by
   have L := ht.1
   rcases name_ok ht h14 with ⟨h0, hn⟩ | ⟨h0, h1, h2, h3, m, hn, hsl, hm⟩
@@ -243,7 +243,7 @@ theorem tname (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {p h
 /-- what `t232` returns for the rules' type -/
 def TyAt (t : Buf) (ss : List S) (P : List UInt64) (i : UInt64) (p : UInt64 × UInt64) : Option (Nat × W × W) → Prop
   | none => p.1 = 0
-  | some (c, w, r) => TyR P c p.2 ∧ i.toNat < p.1.toNat ∧ p.1.toNat ≤ t.length ∧ r = t.drop p.1.toNat ∧ (c < 5 → c = 1 ∧ w = slice t i.toNat p.1.toNat) ∧ (5 ≤ c → w = tyW ss c)
+  | some (c, w, r) => TyR P c p.2 ∧ i.toNat < p.1.toNat ∧ p.1.toNat ≤ t.length ∧ r = t.drop p.1.toNat ∧ (c < 6 → c = 1 ∧ w = slice t i.toNat p.1.toNat) ∧ (6 ≤ c → w = tyW ss c)
 /-- `t232`: a type at `i` -/
 theorem t232_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i h : UInt64} {env : List (W × Nat)} (S : Scope t ss P ds u h env)
     (hh : h.toNat < 33554432) (hi : i.toNat ≤ t.length) : TyAt t ss P i (t232 t u h i) (ty ss (t.drop i.toNat)) := by
@@ -281,10 +281,10 @@ theorem t232_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
     · simp only [h14, ite_false, ite_true]
       by_cases h3 : bget t (i + 1) = 3
       · obtain ⟨j1, j2, D'⟩ := word_at h3 (by decide) L
-        have O := t377_ok hu Wd S hh (cn := 4) (c := 0) (.inl ⟨rfl, rfl⟩)
-        have nm : named ss (121 :: t.drop (i + 1).toNat) = if isO ss 5 then some (5, t.drop (i + 1 + 1).toNat) else none := by rw [D']; rfl
+        have O := t377_ok hu Wd S hh (cn := 5) (c := 0) (.inl ⟨rfl, rfl⟩)
+        have nm : named ss (121 :: t.drop (i + 1).toNat) = if isO ss 6 then some (6, t.drop (i + 1 + 1).toNat) else none := by rw [D']; rfl
         rw [nm]; simp only [h3, ite_true]
-        by_cases hO : isO ss 5 = true
+        by_cases hO : isO ss 6 = true
         · rw [ite_eq_left hO] at O
           simp only [hO, ite_true, O.1, ite_false, Option.map_some]
           exact ⟨O.2, by simp only; omega, by simp only; omega, rfl, fun h => by omega, fun _ => rfl⟩
@@ -370,11 +370,11 @@ theorem t324_ok (L : t.length < 16777216) {k : UInt64} (k0 : k ≠ 0) (k6 : k �
       rw [this]
 
 /-- `t385`: the name of the identity on a type -/
-theorem t385_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {cn : Nat} {c : UInt64} (h : TyR P cn c) (h4 : 5 ≤ cn) (o : W) : t385 t u c o = o ++ tid ss cn := by
+theorem t385_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {cn : Nat} {c : UInt64} (h : TyR P cn c) (h4 : 6 ≤ cn) (o : W) : t385 t u c o = o ++ tid ss cn := by
   have L := ht.1
   have pk : ∀ o : W, t260 5 3985880646158 o = o ++ [14, 1, 64, 1, 58] := fun o => by simp [t260, bpush]; decide
   -- the name of a type at its row
-  have nm : ∀ {cn : Nat} {c : UInt64}, TyR P cn c → 5 ≤ cn → c ≠ 0 ∧ ∀ o : W, bpush (t207 16777216 t (bget u (c + 1)) o) 0 = o ++ (match row ss cn with | some s => s.name.drop 1 | none => [0]) := fun {cn c} h h4 => by
+  have nm : ∀ {cn : Nat} {c : UInt64}, TyR P cn c → 6 ≤ cn → c ≠ 0 ∧ ∀ o : W, bpush (t207 16777216 t (bget u (c + 1)) o) 0 = o ++ (match row ss cn with | some s => s.name.drop 1 | none => [0]) := fun {cn c} h h4 => by
     obtain ⟨s, hP, e, r, -⟩ := h.en Wd h4
     obtain ⟨q, x, A, x0, m, r', hn, hi, -⟩ := Wd.nam _ _ _ hP e
     have x1 : bget u (c + 1) = x := A.rd hu 1 (by simp)
@@ -393,15 +393,15 @@ theorem t385_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c
     have r0 := B.rd0 (by simp); simp only [List.getD_cons_zero] at r0
     simp only [ite_true, r0]
     rcases hq with ⟨k0, rfl⟩ | ⟨j, kj, hj⟩
-    · have : cn = 5 := by omega
+    · have : cn = 6 := by omega
       subst this
       have : ∀ o, t207 16777216 t 0 o = o := fun o => by simp [t207, ht.zero]
       simp [this, tid, hO, bpush]
-    · have Tq : TyR P (cn - 1) q := .inr ⟨by omega, by rw [show cn - 1 - 5 = j by omega]; exact hj⟩
+    · have Tq : TyR P (cn - 1) q := .inr ⟨by omega, by rw [show cn - 1 - 6 = j by omega]; exact hj⟩
       obtain ⟨c0, N⟩ := nm Tq (by omega)
       simp only [c0, ite_false]
       show bpush _ 0 = _
-      rw [N]; simp only [tid, hO, bpush, show ¬ cn = 5 by omega, ite_true, ite_false]; cases row ss (cn - 1) <;> simp
+      rw [N]; simp only [tid, hO, bpush, show ¬ cn = 6 by omega, ite_true, ite_false]; cases row ss (cn - 1) <;> simp
 theorem kd_e {c : Nat} : 2 < kd ss c ↔ isE ss c = true := by
   cases h : isM ss c with
   | true => rw [kd_gt h]; revert h; unfold isM isSum isE; cases row ss c <;> simp; intro h; simp [h]
@@ -572,7 +572,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                 obtain ⟨cn, r3⟩ := cr
                 rw [ec] at T; simp only [Option.map_some, TyAt] at T
                 obtain ⟨T1, T2, T3, T4, T5, -⟩ := T
-                have c2 : 5 ≤ cn := named_ge ec
+                have c2 : 6 ≤ cn := named_ge ec
                 have c10 : c ≠ 10 := fun h => by subst h; have := (T1.pos Wd).2.2; simp at this; omega
                 simp only [c10, ite_false, Option.bind_some]
                 by_cases y9 : bget t y = 9

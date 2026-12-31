@@ -5,14 +5,14 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 /-! ### one more structure changes nothing for the others -/
-theorem row_old {s : S} {c : Nat} (h : c < ss.length + 5) : row (ss ++ [s]) c = row ss c := by
+theorem row_old {s : S} {c : Nat} (h : c < ss.length + 6) : row (ss ++ [s]) c = row ss c := by
   unfold row; split
   · rfl
   · rw [List.getElem?_append_left (by omega)]
-theorem row_new {s : S} : row (ss ++ [s]) (ss.length + 5) = some s := by simp [row]
+theorem row_new {s : S} : row (ss ++ [s]) (ss.length + 6) = some s := by simp [row]
 theorem TyR.more {c : Nat} {q p : UInt64} (h : TyR P c q) : TyR (P ++ [p]) c q :=
   h.imp id fun ⟨a, b⟩ => ⟨a, by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 b).1]; exact b⟩
-theorem TyR.old {c : Nat} {q : UInt64} (hl : P.length = ss.length) (h : TyR P c q) : c < ss.length + 5 := by
+theorem TyR.old {c : Nat} {q : UInt64} (hl : P.length = ss.length) (h : TyR P c q) : c < ss.length + 6 := by
   rcases h with h | ⟨a, b⟩
   · have := h.lt; omega
   · have := (List.getElem?_eq_some_iff.1 b).1; omega
@@ -22,7 +22,7 @@ theorem Rows.mono {α} {R R' : α → UInt64 → UInt64 → Prop} {a b l} (h : �
   | cons h1 h2 _ ih => exact .cons h1 (h _ _ _ h2) ih
 theorem FldR.more (hl : P.length = ss.length) {s : S} {p : UInt64} {f : Fld} {x q : UInt64} (h : FldR t ss P f x q) : FldR t (ss ++ [s]) (P ++ [p]) f x q :=
   ⟨h.1, h.2.1, h.2.2.1.more, by rw [h.2.2.2]; unfold valW; rw [row_old (h.2.2.1.old hl)]⟩
-theorem TyRow.more (hl : P.length = ss.length) {s : S} {p : UInt64} {c : Nat} {q : UInt64} (hc : c < ss.length + 5) (h : TyRow t ss P u c q) : TyRow t (ss ++ [s]) (P ++ [p]) u c q := by
+theorem TyRow.more (hl : P.length = ss.length) {s : S} {p : UInt64} {c : Nat} {q : UInt64} (hc : c < ss.length + 6) (h : TyRow t ss P u c q) : TyRow t (ss ++ [s]) (P ++ [p]) u c q := by
   obtain ⟨a1, a2, a3, a, b, a0, b1, b2, b3, h1, h2, h3, h4⟩ := h
   refine ⟨a1, a2, a3, a, b, a0, b1, b2, b3, h1, h2, ?_, ?_⟩
   · have : flds (ss ++ [s]) c = flds ss c := by unfold flds; rw [row_old hc]
@@ -32,7 +32,7 @@ theorem TyRow.more (hl : P.length = ss.length) {s : S} {p : UInt64} {c : Nat} {q
     have e3 : splT (ss ++ [s]) c = splT ss c := by unfold splT; rw [row_old hc]
     rw [e1, e2, e3]; exact h4
 
-theorem codeOf_app {s : S} {n : W} : codeOf (ss ++ [s]) n = if s.name = n then some (ss.length + 5) else codeOf ss n := by
+theorem codeOf_app {s : S} {n : W} : codeOf (ss ++ [s]) n = if s.name = n then some (ss.length + 6) else codeOf ss n := by
   simp only [codeOf, List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.findIdx?_cons, List.length_append, List.length_singleton]
   by_cases h : s.name = n
   · simp [h]
@@ -48,10 +48,10 @@ theorem DefR.more {d : D} {q p : UInt64} (h : DefR P u d q) : DefR (P ++ [p]) u 
 theorem Glob.newS {s : S} {p h x r : UInt64} {g} (hl : P.length = ss.length) (G : Glob ss P ds u g) (hd : ds.find? (fun d => d.name == s.name) = none) (A : At u p.toNat [h, x, 2, r]) :
     Glob (ss ++ [s]) (P ++ [p]) ds u ((s.name, p) :: g) := by
   intro n
-  have T : TyR (P ++ [p]) (ss.length + 5) p := .inr ⟨by omega, by simp [← hl]⟩
+  have T : TyR (P ++ [p]) (ss.length + 6) p := .inr ⟨by omega, by simp [← hl]⟩
   by_cases e : n = s.name
   · subst e
-    refine ⟨fun q hq => .inr ⟨ss.length + 5, by rw [codeOf_app]; simp, ?_, by omega, hd, ?_⟩, fun h => by simp at h⟩
+    refine ⟨fun q hq => .inr ⟨ss.length + 6, by rw [codeOf_app]; simp, ?_, by omega, hd, ?_⟩, fun h => by simp at h⟩
     · simp at hq; subst hq; exact T
     · simp at hq; subst hq; exact ⟨h, x, r, A⟩
   · have E : codeOf (ss ++ [s]) n = codeOf ss n := by
@@ -114,7 +114,7 @@ theorem snoc_at {α : Type} {l : List α} {y z : α} {k : Nat} (hk : (l ++ [y])[
       subst e; simp at hk; exact .inr ⟨rfl, hk.symm⟩
 /-- the tables with the type `s`, whose row, field rows, templates and constructor rows are in `w` -/
 theorem newT (Wd : World t ss P u) {h x p fa b p0 p1 p2 p3 c0 c1 : UInt64} (Sc : Scope t ss P ds u h []) {w : W} {s : S} (x0 : x ≠ 0) (N : Nm t x s.name) (hd : ds.find? (fun d => d.name == s.name) = none)
-    (h47 : 60 ≤ u.length) (hp : u.length ≤ p.toNat) (A : At (u ++ w) p.toNat [h, x, 2, p, fa, b, p0, p1, p2, p3, c0, c1, knd s])
+    (h47 : 73 ≤ u.length) (hp : u.length ≤ p.toNat) (A : At (u ++ w) p.toNat [h, x, 2, p, fa, b, p0, p1, p2, p3, c0, c1, knd s])
     (ha : 10 ≤ fa.toNat) (R : Rows (FldR t ss P) (u ++ w) fa b (if s.ctrs = [] then s.flds else s.flds.tail))
     (T0 : At (u ++ w) p0.toNat s.type) (T1 : At (u ++ w) p1.toNat s.val) (T2 : At (u ++ w) p2.toNat s.split)
     (e1 : p1.toNat = p0.toNat + s.type.length) (e2 : p2.toNat = p1.toNat + s.val.length) (e3 : p3.toNat = p2.toNat + s.split.length) (e4 : p3.toNat < 16777216)
@@ -129,7 +129,7 @@ theorem newT (Wd : World t ss P u) {h x p fa b p0 p1 p2 p3 c0 c1 : UInt64} (Sc :
     obtain ⟨-, _, _, _, _, _, _, _, _, _, hh, -⟩ := Wd.row k q h; have := at_len hh (by simp); simpa using this
   have b0 : bget (u ++ w) 0 = bget u 0 := by
     rw [BufL.bget_eq_getD, BufL.bget_eq_getD]; simp only [UInt64.toNat_zero, List.getD_eq_getElem?_getD]; rw [List.getElem?_append_left (by omega)]
-  have e0 : row (ss ++ [s]) (P.length + 5) = some s := by rw [hl]; exact row_new
+  have e0 : row (ss ++ [s]) (P.length + 6) = some s := by rw [hl]; exact row_new
   refine ⟨⟨Wd'.base, fun _ => ?_, by simp [hl], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [b0]
     by_cases h0 : ss = []
@@ -248,7 +248,7 @@ theorem tyW_val (Wd : World t ss P u) (c : Nat) (n : W) : (tyW ss c).length ≤ 
     · cases e
     · exact Nat.le_trans (Wd.tl _ _ e) (g _)
 theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a k : UInt64} {n : W} {fs : List (W × Nat)} {cs : List W} {ar : List Nat} {op : Bool} {z : Buf} (Sc : Scope t ss P ds u h []) (x0 : x ≠ 0) (N : Nm t x n)
-    (hd : ds.find? (fun d => d.name == n) = none) (h47 : 60 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (FldR t ss P) u a (bsize u) (fs.map (mkF ss))) (hu : u.length < 33554432) (hf : fs ≠ [])
+    (hd : ds.find? (fun d => d.name == n) = none) (h47 : 73 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (FldR t ss P) u a (bsize u) (fs.map (mkF ss))) (hu : u.length < 33554432) (hf : fs ≠ [])
     (hco : cost (fs.map (mkF ss)) ≤ 2 * t.length) (hk : k = knd (mkT ss n fs cs ar op)) (hz : z.length ≤ 200) (C : if cs = [] then z = [] else 2 ≤ z.length ∧ Rows (CtrR t) z 2 (bsize z) (cends (a.toNat + 2) cs ar))
     (h62 : cs.length ≤ 62) (k2 : cs ≠ [] → fs.length = ar.sum + 1) (k4 : op = true → cs ≠ []) (hop : op = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if op then 1 else 0) :
     (t252 t h x a (bsize u) k z u).length < 2 ^ 62 ∧ u.length + 13 ≤ (t252 t h x a (bsize u) k z u).length ∧ (∃ w, t252 t h x a (bsize u) k z u = u ++ w) ∧ ((t252 t h x a (bsize u) k z u).length ≤ 16777216 →

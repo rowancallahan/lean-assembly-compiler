@@ -84,15 +84,15 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r4 r5 r6 r7
   have T1 : TyR P 1 10 := .inl (.inl ⟨rfl, rfl⟩)
   simp only [t224, r1, r3, r4, r6, r7, beq_iff_eq]
-  have Z : (if g = 8 then (if p = 0 then 0 else if (if g = 8 then bget u (b + 1) else ex) = 47 then k1 else if lb s.l = 1 then k1 else 0) else 0) = if (inFld s && (want s == 4 || s.l == 1)) = true then (1 : UInt64) else 0 := by
-    simp only [lb_one, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, ← W2, W1.n4 Wd]
+  have Z : (if g = 8 then (if p = 0 then 0 else if (if g = 8 then bget u (b + 1) else ex) = 47 then k1 else if (if g = 8 then bget u (b + 1) else ex) = 60 then k1 else if lb s.l = 1 then k1 else 0) else 0) = if (inFld s && (want s == 4 || want s == 5 || s.l == 1)) = true then (1 : UInt64) else 0 := by
+    simp only [lb_one, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, ← W2, W1.n4 Wd, W1.n5 Wd]
     by_cases e8 : g = 8
     · by_cases e : p = 0
       · simp [e]
-      · by_cases e4 : want s = 4 <;> by_cases e1 : s.l = 1 <;> simp [e8, e, e4, e1, k1]
+      · by_cases e4 : want s = 4 <;> by_cases e5 : want s = 5 <;> by_cases e1 : s.l = 1 <;> simp [e8, e, e4, e5, e1, k1]
     · simp [e8]
-  have Z1 : (if g = 8 then (if p = 0 then 0 else if (if g = 8 then bget u (b + 1) else ex) = 47 then k1 else if lb s.l = 1 then k1 else 0) else 0) = if (inFld s && (want s == 4 || s.l == 1) && norm 1 == 1) = true then (1 : UInt64) else 0 := by simpa [norm] using Z
-  generalize (if g = 8 then (if p = 0 then 0 else if (if g = 8 then bget u (b + 1) else ex) = 47 then k1 else if lb s.l = 1 then k1 else 0) else 0) = z at Z Z1 ⊢
+  have Z1 : (if g = 8 then (if p = 0 then 0 else if (if g = 8 then bget u (b + 1) else ex) = 47 then k1 else if (if g = 8 then bget u (b + 1) else ex) = 60 then k1 else if lb s.l = 1 then k1 else 0) else 0) = if (inFld s && (want s == 4 || want s == 5 || s.l == 1) && norm 1 == 1) = true then (1 : UInt64) else 0 := by simpa [norm] using Z
+  generalize (if g = 8 then (if p = 0 then 0 else if (if g = 8 then bget u (b + 1) else ex) = 47 then k1 else if (if g = 8 then bget u (b + 1) else ex) = 60 then k1 else if lb s.l = 1 then k1 else 0) else 0) = z at Z Z1 ⊢
   by_cases q5 : bget t i = 5
   · simp only [q5, ite_true]
     have hl := lt_of_ne (t := t) (i := i) (by rw [q5]; decide)

@@ -292,7 +292,7 @@ theorem tok1 {t : Buf} (L : t.length < 16777216) {i k : UInt64} (h : bget t i = 
   rw [drop_cons' hl, ← BufL.bget_eq_getD, h, i1]; simp [splitTok, h5, h14]
 /-- one word or name -/
 theorem t362_ok {t : Buf} (L : t.length < 16777216) (hB : By t) (i : UInt64) (o : Buf) (h : (t362 t i o).1 ≠ 0) :
-    ∃ w a, splitTok (t.drop i.toNat) = some (a, t.drop (t362 t i o).1.toNat) ∧ (if a = [3] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, t.drop (t362 t i o).1.toNat) else if a = [113] then some (bool 113, t.drop (t362 t i o).1.toNat) else none) =
+    ∃ w a, splitTok (t.drop i.toNat) = some (a, t.drop (t362 t i o).1.toNat) ∧ (if a = [3] ∨ a = [38] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, t.drop (t362 t i o).1.toNat) else if a = [113] then some (bool 113, t.drop (t362 t i o).1.toNat) else none) =
       some (w, t.drop (t362 t i o).1.toNat) ∧ (t362 t i o).2 = o ++ w ∧ i.toNat < (t362 t i o).1.toNat ∧ (t362 t i o).1.toNat ≤ t.length := by
   unfold t362 at h ⊢; simp only at h ⊢
   by_cases k14 : bget t i = 14
@@ -307,13 +307,18 @@ theorem t362_ok {t : Buf} (L : t.length < 16777216) (hB : By t) (i : UInt64) (o 
       · decide
       · split <;> decide
     rw [ite_eq_right n']
-    exact ⟨_, _, a3, by rw [ite_eq_left (.inr ⟨by rw [a4, k14], n⟩)], t6_eq _ t _ _ _ L a2 (by omega) (by omega), a1, a2⟩
+    exact ⟨_, _, a3, by rw [ite_eq_left (.inr (.inr ⟨by rw [a4, k14], n⟩))], t6_eq _ t _ _ _ L a2 (by omega) (by omega), a1, a2⟩
   rw [ite_eq_right (bn k14)] at h ⊢
   by_cases k3 : bget t i = 3
   · obtain ⟨b1, b2, b3, b4⟩ := tok1 L k3 (by decide) (by decide) (by decide)
     rw [ite_eq_left (bt k3), b2]
     exact ⟨_, _, b4, by rw [ite_eq_left (.inl rfl)], by simp [bpush], by simp only; omega, by simp only; omega⟩
   rw [ite_eq_right (bn k3)] at h ⊢
+  by_cases k38 : bget t i = 38
+  · obtain ⟨b1, b2, b3, b4⟩ := tok1 L k38 (by decide) (by decide) (by decide)
+    rw [ite_eq_left (bt k38), b2]
+    exact ⟨_, _, b4, by rw [ite_eq_left (.inr (.inl rfl))], by simp [bpush], by simp only; omega, by simp only; omega⟩
+  rw [ite_eq_right (bn k38)] at h ⊢
   by_cases k113 : bget t i = 113
   · obtain ⟨b1, b2, b3, b4⟩ := tok1 L k113 (by decide) (by decide) (by decide)
     rw [ite_eq_left (bt k113), b2]
@@ -504,7 +509,7 @@ theorem name_len {ts a r : List UInt64} (hs : splitTok ts = some (a, r)) (h14 : 
     | nil => exact absurd rfl (identTok_ne b1)
     | cons _ _ => rw [← b2]; simp
 theorem cty_len {ts w r : List UInt64} (h : cty ts = some (w, r)) : w.length + 10 * r.length ≤ 10 * ts.length := by
-  have one : ∀ (ts w r : List UInt64), ((splitTok ts).bind fun (a, r) => if a = [3] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, r) else if a = [113] then some (bool 113, r) else none) = some (w, r) →
+  have one : ∀ (ts w r : List UInt64), ((splitTok ts).bind fun (a, r) => if a = [3] ∨ a = [38] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, r) else if a = [113] then some (bool 113, r) else none) = some (w, r) →
       w.length + 10 * r.length ≤ 10 * ts.length := by
     intro ts w r h
     obtain ⟨⟨a, r'⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
@@ -665,7 +670,7 @@ theorem bool_len (k : UInt64) : (bool k).length ≤ 10 := by unfold bool; split 
 theorem ifg {α γ : Type} (f : α → γ) {c : Prop} [Decidable c] {a a' b b' : α} (h1 : f a = f a') (h2 : f b = f b') : f (if c then a else b) = f (if c then a' else b') := by
   by_cases h : c <;> simp [h, h1, h2]
 theorem t362_fst (t : Buf) (i : UInt64) (o o' : Buf) : (t362 t i o).1 = (t362 t i o').1 :=
-  ifg Prod.fst rfl (ifg Prod.fst rfl (ifg Prod.fst rfl rfl))
+  ifg Prod.fst rfl (ifg Prod.fst rfl (ifg Prod.fst rfl (ifg Prod.fst rfl rfl)))
 theorem t363_fst (t : Buf) (i : UInt64) (o o' : Buf) : (t363 t i o).1 = (t363 t i o').1 :=
   ifg Prod.fst (t362_fst t _ _ _) (t362_fst t _ _ _)
 theorem t364_fst : ∀ (n : Nat) (t : Buf) (s e k i : UInt64) (o o' : Buf), ((t364 n t s e k i o).1, (t364 n t s e k i o).2.1) = ((t364 n t s e k i o').1, (t364 n t s e k i o').2.1)

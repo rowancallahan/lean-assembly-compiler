@@ -6,16 +6,16 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 /-! ### the kinds of types -/
-theorem isE_lt {c : Nat} (h : isE ss c = true) : 5 ≤ c := by
-  rcases Nat.lt_or_ge c 5 with h' | h'
+theorem isE_lt {c : Nat} (h : isE ss c = true) : 6 ≤ c := by
+  rcases Nat.lt_or_ge c 6 with h' | h'
   · simp [isE, row, h'] at h
   · exact h'
 /-- where the type template stands: before 24 for the plain types and the enums, at 1 for `UInt64` and the enums -/
 theorem word_ok2 (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) :
-    (bget u (p + 6) = 1 ↔ c = 1 ∨ isE ss c = true) ∧ (c ≠ 4 → (bget u (p + 6) < 24 ↔ norm c = 1 ∨ isE ss c = true)) := by
-  rcases Nat.lt_or_ge c 5 with hc | hc
+    (bget u (p + 6) = 1 ↔ c = 1 ∨ isE ss c = true) ∧ (c ≠ 4 ∧ c ≠ 5 → (bget u (p + 6) < 24 ↔ norm c = 1 ∨ isE ss c = true)) := by
+  rcases Nat.lt_or_ge c 6 with hc | hc
   · have e0 : isE ss c = false := by simp [isE, row, hc]
-    rcases h with (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) | ⟨h, _⟩
+    rcases h with (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) | ⟨h, _⟩
     · have : bget u (0 + 16) = 1 := Wd.base.rd (r := 0) hu 16 (by simp)
       rw [show (10 : UInt64) + 6 = 0 + 16 by decide, this, e0]; decide
     · have : bget u (0 + 33) = 20 := Wd.base.rd (r := 0) hu 33 (by simp)
@@ -24,6 +24,8 @@ theorem word_ok2 (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p :
       rw [show (37 : UInt64) + 6 = 0 + 43 by decide, this, e0]; decide
     · have : bget u (0 + 53) = 57 := Wd.base.rd (r := 0) hu 53 (by simp)
       rw [show (47 : UInt64) + 6 = 0 + 53 by decide, this, e0]; decide
+    · have : bget u (0 + 66) = 70 := Wd.base.rd (r := 0) hu 66 (by simp)
+      rw [show (60 : UInt64) + 6 = 0 + 66 by decide, this, e0]; decide
     · omega
   · obtain ⟨s, -, -, r, a, a0, f, e, -, h3, -, -, -, -, E, -⟩ := h.en Wd hc
     have n1 : ¬ norm c = 1 := by rw [norm_eq (by omega)]; omega
@@ -44,7 +46,7 @@ theorem word_okE (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p :
   · exact word_ok hu Wd h
 /-- the kinds, by the words of the rules -/
 theorem kd_o (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : kd ss c = 2 ↔ isO ss c = true := by
-  rcases Nat.lt_or_ge c 5 with hc | hc
+  rcases Nat.lt_or_ge c 6 with hc | hc
   · simp [kd, isO, row, hc]
   · obtain ⟨s, -, -, r, _, _, _, _, -, -, -, -, -, -, -, -, -, O⟩ := (h.get (by omega)).en Wd hc
     simp only [kd, isO, r, knd]
@@ -58,7 +60,7 @@ theorem kd_o (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : kd s
           · cases h
     · intro h; simp [O h, h]
 theorem kd_q (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : kd ss c = 4 ↔ isQ ss c = true := by
-  rcases Nat.lt_or_ge c 5 with hc | hc
+  rcases Nat.lt_or_ge c 6 with hc | hc
   · simp [kd, isQ, row, hc]
   · obtain ⟨s, -, -, r, _, _, _, _, -, -, -, -, -, -, -, -, Q, -⟩ := (h.get (by omega)).en Wd hc
     simp only [kd, isQ, r, knd]

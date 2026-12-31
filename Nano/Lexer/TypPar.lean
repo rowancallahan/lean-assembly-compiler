@@ -15,18 +15,18 @@ theorem Rows.take {α} {R : α → UInt64 → UInt64 → Prop} (hu : u.length < 
     have := h1.lt; simp only [List.length_cons, List.length_nil] at this
     exact .cons h1 h2 (Rows.take hu k h3 (by simpa using hk) v (by rw [toU (by simp; omega)]; simp; omega))
 /-- the code and its row; the fields of a structure -/
-theorem TyR.struct (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 5 ≤ c) (hM : isM ss c = false) : ∃ s, row ss c = some s ∧ flds ss c = s.flds := by
+theorem TyR.struct (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 6 ≤ c) (hM : isM ss c = false) : ∃ s, row ss c = some s ∧ flds ss c = s.flds := by
   rcases h with h | ⟨_, h⟩
   · have := h.lt; omega
-  · have : c - 5 < P.length := (List.getElem?_eq_some_iff.1 h).1
+  · have : c - 6 < P.length := (List.getElem?_eq_some_iff.1 h).1
     rw [Wd.len] at this
-    have e : ss[c - 5]? = some ss[c - 5] := List.getElem?_eq_getElem this
-    have r : row ss c = some ss[c - 5] := by simp [row, show ¬ c < 5 by omega, e]
-    exact ⟨_, r, by simp [flds, r, show (ss[c - 5]).ctrs = [] by simpa [isM, r] using hM]⟩
+    have e : ss[c - 6]? = some ss[c - 6] := List.getElem?_eq_getElem this
+    have r : row ss c = some ss[c - 6] := by simp [row, show ¬ c < 6 by omega, e]
+    exact ⟨_, r, by simp [flds, r, show (ss[c - 6]).ctrs = [] by simpa [isM, r] using hM]⟩
 theorem keep_eq {s : S} (p : W) (i j : Nat) (l : List Fld) (h : (s.flds.drop i).take (j - i) = l) :
     (l.flatMap fun f => if (0 : UInt64) = 1 then [15] ++ sub p f.val else sub p f.val ++ [15]) = keep s p i j := by
   simp [keep, h]
-theorem ex_small (Wd : World t ss P u) {e ex} (h : ExR P e ex) : ex < 48 ↔ e < 5 := by
+theorem ex_small (Wd : World t ss P u) {e ex} (h : ExR P e ex) : ex < 61 ↔ e < 6 := by
   rw [UInt64.lt_iff_toNat_lt]
   rcases h with ⟨rfl, rfl⟩ | h
   · decide
@@ -49,7 +49,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have r5 := A.rd (by omega) 5 (by simp); have r7 := A.rd (by omega) 7 (by simp)
   have r1 := A.rd (by omega) 1 (by simp); have r4 := A.rd (by omega) 4 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r4 r5 r7
-  have T10 : ∀ {n x}, TyR P n x → (n ≠ 4 → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true)) ∧ (x = 47 ↔ n = 4) := fun h => ⟨(word_ok2 (by omega) Wd h).2, h.n4 Wd⟩
+  have T10 : ∀ {n x}, TyR P n x → (n ≠ 4 ∧ n ≠ 5 → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true)) ∧ (x = 47 ↔ n = 4) ∧ (x = 60 ↔ n = 5) := fun h => ⟨(word_ok2 (by omega) Wd h).2, h.n4 Wd, h.n5 Wd⟩
   obtain ⟨i1, i2, i3⟩ := word_at h6 (by decide) L
   have j2 : (i + 2).toNat = i.toNat + 2 := add2 (by omega)
   have j2' : i + 1 + 1 = i + 2 := by rw [UInt64.add_assoc]; rfl
@@ -93,9 +93,9 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     simp only [B, Bl, t219_ok Wd hw]
     exact .inr ⟨by simp [bpush], i + 1, goes_push hu H (k := .par) rfl (by simp) hw (by simp [isArg]) _ _, by omega, by omega, rfl⟩
   simp only [h82, ite_false]
-  by_cases hs : w < 48
+  by_cases hs : w < 61
   · simp only [hs, ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false]; exact step_rej (rej0 _)
-  have w2 : 5 ≤ want s := by have := (not_congr (ex_small Wd hw)).1 hs; omega
+  have w2 : 6 ≤ want s := by have := (not_congr (ex_small Wd hw)).1 hs; omega
   have Tw : TyR P (want s) w := hw.get (by omega)
   simp only [hs, ite_false, t311_ok (by omega) Wd (.inr Tw)]
   cases hM : isM ss (want s) with

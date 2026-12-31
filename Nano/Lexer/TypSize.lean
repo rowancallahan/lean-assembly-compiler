@@ -865,6 +865,6 @@ theorem tdef_len (Q : Small ss) (c : Nat) (r : W) : (tdef ss c r).length ≤ 671
   · simp only [List.length_append, List.length_cons, List.length_nil]; omega
   · simp
 theorem defT_len {s : S} (Q : Small (ss ++ [s])) (Q' : Small (addT ss s)) (r : W) : (defT ss s r).length ≤ 134217728 := by
-  have a := tdef_len Q (ss.length + 5) r; have b := tdef_len Q' (ss.length + 5 + 1) r
+  have a := tdef_len Q (ss.length + 6) r; have b := tdef_len Q' (ss.length + 6 + 1) r
   unfold defT; simp only [List.length_append]; split <;> split <;> simp <;> omega
 end TypSound

@@ -19,7 +19,7 @@ def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   let s := bget u r
   if c == 0 then t224 t u r i (t0 t i) o
         else if t225 q == 1 then
-          (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), t26 o q)
+          (t210 u r (bget u (r + 5)) 10 0 (if (if c == 10 then 1 else if c == 60 then 1 else 0) == 1 then (if bget u (r + 6) < 11 then i + 1 else if bget u (r + 6) == 60 then i + 1 else 0) else 0), t26 o q)
         else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) a (if t276 a c == 1 then i else 0), o)
         else t228 t u r s i q c y a (bget u (r + 3)) o
 theorem t230_eq (n : Nat) (t u o : Buf) : t230 (n + 1) t u o =
@@ -142,16 +142,16 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega
     have rowT : ∀ {c s}, row ss c = some s → ∃ p, TyR P c p := fun {c s} h => by
-      have hc : 5 ≤ c := by
-        rcases Nat.lt_or_ge c 5 with h' | h'
+      have hc : 6 ≤ c := by
+        rcases Nat.lt_or_ge c 6 with h' | h'
         · simp [row, h'] at h
         · exact h'
-      have h' : ss[c - 5]? = some s := by simpa [row, show ¬ c < 5 by omega] using h
+      have h' : ss[c - 6]? = some s := by simpa [row, show ¬ c < 6 by omega] using h
       exact ⟨_, .inr ⟨hc, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1)⟩⟩
     have hne : ∀ c s, row ss c = some s → isM ss c = false → s.flds ≠ [] := fun c s h hM => by
       obtain ⟨p, T⟩ := rowT h
       obtain ⟨s', -, -, r', _, _, _, _, -, -, -, -, -, -, E, -⟩ := T.en Wd (by
-        rcases Nat.lt_or_ge c 5 with h' | h'
+        rcases Nat.lt_or_ge c 6 with h' | h'
         · simp [row, h'] at h
         · exact h')
       rw [h] at r'; injection r' with r'; subst r'
@@ -242,7 +242,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       obtain ⟨q', g, a, b, p, h, ex, cu', i', A, S, hh, he⟩ := H.top
       have r5 := A.rd (by omega) 5 (by simp); have r6 := A.rd (by omega) 6 (by simp)
       simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5 r6
-      have ES : stepC t u o = (t210 u r h 10 0 (if cu = 10 then (if ex < 11 then i + 1 else 0) else 0), o ++ [bget t i]) := by
+      have ES : stepC t u o = (t210 u r h 10 0 (if (if cu = 10 then (1 : Nat) else if cu = 60 then 1 else 0) = 1 then (if ex < 11 then i + 1 else if ex = 60 then i + 1 else 0) else 0), o ++ [bget t i]) := by
         simp only [stepC, er, r8, r9, T1, r5, r6, beq_iff_eq, cu0, ite_false, ite_true]; rfl
       simp only [cu0, T1, ite_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
       rcases D with ⟨-, D⟩ | ⟨hl, D⟩
@@ -258,18 +258,19 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         rw [D]; simp only [expr, c0, ite_false, en, Bool.false_eq_true]
       rw [ES, EX]
       refine rest hf ?_ (fun w s' r h => oper_wf hw h)
-      have O : oper ss s (bget t i) (t.drop (i + 1).toNat) = if s.c = 1 ∧ s.e < 2 then some ([bget t i], { s with e := 1, c := 0 }, t.drop (i + 1).toNat) else none := by
+      have O : oper ss s (bget t i) (t.drop (i + 1).toNat) = if (s.c = 1 ∨ s.c = 5) ∧ (s.e < 2 ∨ s.e = 5) then some ([bget t i], { s with e := 1, c := 0 }, t.drop (i + 1).toNat) else none := by
         simp only [oper, op, ite_true]
       have c10 : cu = 10 ↔ s.c = 1 := T.eq_iff Wd (.inl (.inl ⟨rfl, rfl⟩))
-      rw [O]; simp only [c10, ex_one Wd he]
-      by_cases h1 : s.c = 1
-      · by_cases h2 : s.e < 2
-        · simp only [h1, h2, and_self, ite_true]
-          refine .inr ⟨rfl, i + 1, ?_, by omega, by omega, rfl⟩
-          have nt := hw.2 c0
-          exact goes_same hu' H S hh (.inr (.inl (.inl ⟨rfl, rfl⟩))) (.inl ⟨rfl, rfl⟩) _ (fun _ _ _ h => ⟨h, rfl⟩) (fun f fs h h2 => by rw [h] at nt; simp only [topArg] at nt; rw [nt] at h2; cases h2)
-        · simp only [h1, h2, and_false, ite_false, ite_true]; exact t210_sh _ _ _ _ _
-      · simp only [h1, false_and, ite_false]; exact t210_sh _ _ _ _ _
+      have G : (if (if cu = 10 then (1 : Nat) else if cu = 60 then 1 else 0) = 1 then (if ex < 11 then i + 1 else if ex = 60 then i + 1 else 0) else 0) = if (s.c = 1 ∨ s.c = 5) ∧ (s.e < 2 ∨ s.e = 5) then i + 1 else 0 := by
+        simp only [c10, T.n5 Wd, ex_one Wd he, he.n5 Wd]
+        by_cases h1 : s.c = 1 <;> by_cases h2 : s.c = 5 <;> by_cases h3 : s.e < 2 <;> by_cases h4 : s.e = 5 <;> simp [h1, h2, h3, h4]
+      rw [O, G]
+      by_cases h1 : (s.c = 1 ∨ s.c = 5) ∧ (s.e < 2 ∨ s.e = 5)
+      · rw [ite_eq_left h1, ite_eq_left h1]
+        refine .inr ⟨rfl, i + 1, ?_, by omega, by omega, rfl⟩
+        have nt := hw.2 c0
+        exact goes_same hu' H S hh (.inr (.inl (.inl ⟨rfl, rfl⟩))) (.inl ⟨rfl, rfl⟩) _ (fun _ _ _ h => ⟨h, rfl⟩) (fun f fs h h2 => by rw [h] at nt; simp only [topArg] at nt; rw [nt] at h2; cases h2)
+      · rw [ite_eq_right h1, ite_eq_right h1]; exact t210_sh _ _ _ _ _
     simp only [Bool.not_eq_true] at op
     have T1 : ¬ t225 (bget t i) = 1 := by rw [t225_ok, op]; decide
     simp only [cu0, T1, ite_false]

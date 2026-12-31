@@ -7,7 +7,7 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {i j : UInt64} {m : W} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (hi1 : (i + 1).toNat = i.toNat + 1)
     (hs : slice t i.toNat j.toNat = 14 :: m) (hm : identTok (t.drop (i + 1).toNat) = some (m, t.drop j.toNat)) {w : UInt64} (hw : ExR P (want s) w) (o : W)
-    {z : UInt64} (hz : z = if (inFld s && (want s == 4 || s.l == 1)) = true then 1 else 0) :
+    {z : UInt64} (hz : z = if (inFld s && (want s == 4 || want s == 5 || s.l == 1)) = true then 1 else 0) :
     StepOk t ss P ds u o i (nameR ss ds s m (t.drop j.toNat)) (t220 t u r i j w (if inArgs s = true then 1 else 0) z o) := by
   have L := ht.1
   have hwR := hw
@@ -20,8 +20,8 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [t220, r5, r7]
   generalize t312 t u h w (i + 1) = ek at TC ⊢
   obtain ⟨ce, ck⟩ := ek
-  have T10 : ∀ {n x}, TyR P n x → (x < 48 ↔ norm n = 1) := fun h => by rw [norm_eq (h.pos Wd).1, ← (h.pos Wd).2.2, UInt64.lt_iff_toNat_lt]; rfl
-  have Z : ∀ {n x}, TyR P n x → (if x < 48 then z else 0) = if (inFld s && (want s == 4 || s.l == 1) && norm n == 1) = true then (1 : UInt64) else 0 := by
+  have T10 : ∀ {n x}, TyR P n x → (x < 61 ↔ norm n = 1) := fun h => by rw [norm_eq (h.pos Wd).1, ← (h.pos Wd).2.2, UInt64.lt_iff_toNat_lt]; rfl
+  have Z : ∀ {n x}, TyR P n x → (if x < 61 then z else 0) = if (inFld s && (want s == 4 || want s == 5 || s.l == 1) && norm n == 1) = true then (1 : UInt64) else 0 := by
     intro n x h
     by_cases e : norm n = 1 <;> simp [T10 h, e, hz]
   cases el : local? ss s.env (14 :: m) with
@@ -40,7 +40,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have c6 : pt + 1 + 6 = pt + 7 := by rw [UInt64.add_assoc]; rfl
     have c7 : pt + 1 + 7 = pt + 8 := by rw [UInt64.add_assoc]; rfl
     have c1 : pt + 1 - 1 = pt := by simp
-    have e11 : pt + 1 < 49 ↔ pt < 48 := by rw [UInt64.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, e1]; show pt.toNat + 1 < 49 ↔ pt.toNat < 48; omega
+    have e11 : pt + 1 < 62 ↔ pt < 61 := by rw [UInt64.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, e1]; show pt.toNat + 1 < 62 ↔ pt.toNat < 61; omega
     simp only [T2, beq_iff_eq, e11, n0, n1, ite_false, show ¬ ((0 : UInt64) = 1) by decide, c6, c7, c1, w7, w8]
     -- the canonical name
     rcases e : pieces m with _ | ⟨n0, ps⟩
