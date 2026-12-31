@@ -47,8 +47,11 @@ structure Still (j : Nat) (m m' : _root_.Sys.Mem) : Prop where
   mem : ∀ (i : Nat), i < 0x4000000 → m' (Sys.MEM j + i) = m (Sys.MEM j + i)
   real : _root_.Sys.real m' = _root_.Sys.real m
   boss : _root_.Sys.n8 m' (Sys.CEL + 56) = _root_.Sys.n8 m (Sys.CEL + 56)
-theorem crossed_obeys {j c' : Nat} (hj : j < 4) {fetch : Fetch} {c : Nat → Choice} {n : Nat} {p q : Sys} {s t : _root_.Sys.State} (h : Crossed j fetch c n p q s t) : _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) c' s t :=
-  h.steps.elim fun _ w => obeys fetch p q s t (fun _ _ _ => part_walk w) h.before (fun _ _ _ => h.after) h.beyond h.disk h.next
+/-- Kraken's processor is one of those that Ring3.lean speaks of -/
+theorem crossed_passes {j : Nat} {fetch : Fetch} {c : Nat → Choice} {n : Nat} {p q : Sys} {s t : _root_.Sys.State} (h : Crossed j fetch c n p q s t) : ∃ (x : Nat → Choice × Bool) (m : Nat), Passes (kraken fetch) j x m (around p) (around q) s t := by
+  obtain ⟨_, w⟩ := h.steps; obtain ⟨x, m, w⟩ := walk_many (part_walk w); exact ⟨x, m, h.before, w, h.after, h.beyond, h.disk, h.next⟩
+theorem crossed_obeys {j c' : Nat} (hj : j < 4) {fetch : Fetch} {c : Nat → Choice} {n : Nat} {p q : Sys} {s t : _root_.Sys.State} (h : Crossed j fetch c n p q s t) : _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) c' s t := by
+  obtain ⟨_, _, w⟩ := crossed_passes h; exact obeys (kraken_keeps fetch) hj w
 /-- **the process has come from the machine `p` to where the memory `m` of `sys` shows it, by steps of Kraken and by rounds of those with `rep`**: registers, next instruction and memory. `asks`: it stands behind an `int 0x80`. `R`: where the memory of `sys` really lies -/
 def Held (j : Nat) (fetch : Fetch) (R : Nat) (p : Sys) (asks : Prop) [Decidable asks] (m : _root_.Sys.Mem) : Prop := ∃ (z : Sys), (Walk (R + Sys.TAB j) fetch p z) ∧ (cpuOf m (Sys.PRC j) = z.cpu) ∧
   (pcOf m (Sys.PRC j) = if asks then z.pc + 2 else z.pc) ∧ (∀ (i : Nat), i < 0x4000000 → m (Sys.MEM j + i) = z.real (R + (Sys.MEM j + i)))
@@ -80,6 +83,9 @@ theorem held_on {j : Nat} (hj : j < 4) {fetch : Fetch} {c' : Nat → Choice} {k 
 /-- what `ring` of the firmware's model (proofs/Disks.lean) means: `Crossed`, for some choices of the processor and some number of steps -/
 def Means (F : Sand.Firm) (fetch : Fetch) : Prop := ∀ (j : Nat), j < 4 → ∀ (m m9 : _root_.Sys.Mem), F.ring (Sys.PRC j) (Sys.TAB j) m m9 →
   ∃ (c : Nat → Choice) (n : Nat) (p q : Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩
+/-- **the same for any processor `P`**: what `ring` of the firmware's model means is `Passes`: some number of its instructions, whatever they are -/
+def MeansAny {U X : Type _} (F : Sand.Firm) (P : Processor U X) : Prop := ∀ (j : Nat), j < 4 → ∀ (m m9 : _root_.Sys.Mem), F.ring (Sys.PRC j) (Sys.TAB j) m m9 →
+  ∃ (x : Nat → X) (n : Nat) (p q : Around U), ∀ (D : Nat → Nat → List UInt8) (y : List UInt8), Passes P j x n p q ⟨m, D, y⟩ ⟨m9, D, y⟩
 /-- **record 9, from the head of the base's loop on**: the machine stops, or it is at the head of the loop again, no disk has changed, and between the memory of `sys` before and after lies a run of process `j` in ring 3, as `Crossed` says; so `Obey` holds, too -/
 theorem does_ring9 [Sand.Progs] [F : Sand.Firm] {fetch : Fetch} (means : Means F fetch) {j : Nat} (hj : j < 4) {r : List UInt8} {p : Nat} {d : Sand.Disks} {c : Asm.Cpu} (h : Sand.At r p c) (H : Sand.Home c.mem)
     (k : Base.nat4 r 12 = 9) (ha : Base.nat4 r 0 = Sys.PRC j) (hb : Base.nat4 r 4 = Sys.TAB j) (R : Sys.Right (Sand.view c.mem) j) :
