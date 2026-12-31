@@ -10,7 +10,13 @@ A design with a first version that runs. No part of the sandbox uses it yet; `sa
 | `Example.lean` | tables and a processor that meet the assumptions; for each statement tables with one mistake, for which it is false |
 | `check.sh` | checks these three; the main statements are pinned in `pins/level.says` |
 | `Tool.lean`, `real.lean`, `real.sh` | the tables that nano's `boxtables` and `boxgates` make are `Good`, once our code has set the marks; and one run of the two compiled programs, TEST |
-| `Runs.lean`, `runs.sh` | `Own` proved for the instructions that Kraken knows |
+| `Known.lean` | `Own` proved for the instructions that Kraken knows |
+| `Around.lean`, `Flat.lean` | Kraken's flat memory and our page tables agree |
+| `way.S`, `Way.lean`, `way.py` | our own code: the pieces, saving, loading, the marks; the same bytes in Lean; do they agree? |
+| `Forms.lean`, `Slice.lean`, `Trip.lean`, `Marks86.lean`, `Ready.lean` | the proofs about it |
+| `runs.sh` | checks the last three lines |
+| `trip.S`, `trip.py` | the bytes of `way.S` in QEMU; TEST |
+| `BYHAND.md` | each instruction, to be checked with the manual |
 | `min.S` | the smallest way down and up, as machine code; TEST |
 | `run.py`, `compare.lean`, `load.S` | runs `min.S` in QEMU on 9377 cases and compares each result with `Level.lean`; TEST |
 | `faults.py` | mistakes planted in `Level.lean`; the comparison must notice them; TEST |
@@ -54,7 +60,19 @@ So: **10 kinds of instructions and one rule**; only three kinds and the rule are
 * **SMEP, SMAP, UMIP**: a second lock, if our ring 0 code is proved. They need `cpuid`: an old processor does not know them, and setting them is a fault there. Without UMIP ring 3 can read where our tables lie: an address, no secret, but it should be the same at each start.
 * **Processor flaws**: `verw`, `lfence`, and BOSS alone in the tables of a program (Meltdown). The last costs no new instruction, only a second `mov cr3` on the way up, and I would keep it.
 
-**What a trap needs besides:** the NMI, the double fault and (if cr4 lets it in) the machine check can come in ring 0, too; they get a stack of their own (IST, a number in the gate) and stop the machine. The list of ports in the task state begins behind its end: so there is no port for ring 3. The timer is the processor's own (local APIC): programmed and answered by plain `mov`, no `in` or `out`.
+**What a trap needs besides:** the list of ports in the task state begins behind its end: so there is no port for ring 3. The timer is the processor's own (local APIC): programmed and answered by plain `mov`, no `in` or `out`.
+
+### Traps that can come in ring 0
+Our code runs with interrupts off and, by its proofs, makes no fault. What can still come: the NMI (2). A machine check is off in cr4 (the machine resets itself instead). A double fault (8) needs a fault first.
+
+**Today:** neither `min.S` nor nano's gates give any of them a stack of its own; `Good` says so, too (`ist = 0`). (An earlier text here said otherwise; it was wrong.) So an NMI in ring 0 takes the stack that is there: the processor rounds rsp down to a multiple of 16, puts 40 bytes below it, and goes to piece 2.
+* **Between a trap and our first instructions:** the frame of the program lies above and stays as it is. But piece 2 and `save` run as if a program had been stopped: 136 bytes more, and all of it ends lower than S - 176. Our code would then take a wrong picture for the program. The registers of the program are not lost yet, but nobody would find them.
+* **At the end of `save`:** 40 bytes below S - 176 are overwritten, up to 48 with the rounding: memory that `Ready` does not reserve.
+* **During `load`:** it overwrites only words that are already in registers.
+* **In ring 3:** it is a trap like any other.
+* The proofs do not speak of it: `up_way` and `down_way` say what our instructions do if nothing comes between them.
+
+**What I propose** (not decided, not built): an NMI ends everything, wherever it comes. The pieces 2, 8 and 18 jump to a loop with `hlt`, without `push`; and `Ready` reserves 48 bytes more below S - 176. Then no second stack is needed, `Good` and nano's gates stay as they are, and a theorem can say: at each moment of our code an NMI leads to the loop and changes nothing but these bytes. A stack of its own (IST) would only help if rsp could be wrong; that it is not is what we prove. The price: a machine whose firmware uses NMIs, as some watchdogs do, stops.
 
 ## 2. The semantics
 `Level.lean`, about 190 lines: page tables, segments, `iretq`, the trap, and what is assumed of any other instruction in ring 3 (`Own`). Three answers: a new state, a fault, or `unsaid`: 32-bit code, trap gates, gates to other rings than 0, lines not yet marked as used, addresses that are none. A theorem must show that `unsaid` does not come with our tables.
@@ -115,7 +133,7 @@ A run is one stay in ring 3: it ends with the first trap. What our code does bet
 
 For the fourth it is not one number but three, all in the page tables. While proving it I found that `Own` had said nothing of the bytes that an instruction *writes*: they, too, may depend only on what the program sees. It says so now.
 
-**`Own` is an assumption about the processor, and a strong one**: that no instruction of ring 3 gets out, whatever it is, except by a trap. A foreign program can run far more than Kraken knows, so for foreign code it stays an assumption. It is proved only for these (`Runs.lean`):
+**`Own` is an assumption about the processor, and a strong one**: that no instruction of ring 3 gets out, whatever it is, except by a trap. A foreign program can run far more than Kraken knows, so for foreign code it stays an assumption. It is proved only for these (`Known.lean`):
 * every instruction that Kraken knows, also one with `rep` left half done: `kraken_own`;
 * the division `div rbx`, as an example of one that Kraken does not know: `division_own`; `runs` shows that it does run in this machine;
 * any other that somebody writes down and for which `Keeps` is proved: `keeps_own`.
@@ -125,6 +143,22 @@ For the fourth it is not one number but three, all in the page tables. While pro
 **nano's tables** (`Tool.lean`): `tool_good`: what `boxtables` and `boxgates` make is `Good`, for all places that they accept, **if our code then sets the marks**: 0x60 in each entry of the page tables that is not 0, bit 40 in the lines 1 to 4 of the segments. `tool_bare`: without that it is not, for no places. A finding: neither program sets one of the marks. nano is not changed; a short loop in our code before `mov cr3` is enough. (The sandbox of today does it the other way: it sets the marks back to 0 after each run, see `SANDBOX.md`.)
 
 **A second gap, found by me:** `Good` did not say that the 256 pieces of our code lie in our memory. In a page that ring 3 can write they would be the program's code in ring 0. Now it does, and statement 1 says that they do not change.
+
+### Our code on Kraken
+Kraken's memory is flat; here every address goes through the page tables. How the two are joined:
+
+| | says |
+|---|---|
+| `instr_both` (`Around.lean`) | an instruction of Kraken that goes on with a small memory does the same with a larger one, and leaves the rest alone. For every instruction that Kraken knows |
+| `flat_step`, `flat_steps` (`Flat.lean`) | if each address of a window leads to itself, and no other address into it: what Kraken does in this window our machine does in ring 0, and nothing outside of it changes |
+| `up_way` (`Trip.lean`) | a trap out of ring 3 (`Level.lean`), then our bytes (`way.S`): the program lies on our stack with all its registers, and no other byte has changed |
+| `down_way` | a program lies there: our bytes, then `iretq`: it runs in ring 3 with these registers, and no byte has changed |
+| `marks_flat`, `marks_tables` (`Marks86.lean`) | the loop sets the marks, all of them, and nothing else; after it nano's tables are as `tool_good` asks |
+| `tool_ident`, `tool_ready` (`Ready.lean`) | nano's tables meet what `up_way` and `down_way` ask for |
+
+**To be believed:** `step0`, what ring 0 may do; nano's decoder, and the few forms that `decode` adds to it (`push`, `pop`, one form of address). `trip.py` runs the same bytes in QEMU: four traps, all registers, the marks; `way.py` compares them with what the assembler makes of `way.S`. Kraken has no TF, NT, AC, ID: these flags stay as they are.
+
+**Not in it yet:** what is done once (`cli` to `mov dr7`), `mov cr3`, loading ds es fs gs, and the code between up and down. The proofs of `save` and `load` say nothing of an interrupt between two instructions: see "Traps that can come in ring 0".
 
 In the end this replaces `Crossed`, the assumption about the whole of `ring.S`, by: `Level.lean` is right about `iretq` and the trap; one line each for the ten instructions; `Own`.
 
@@ -144,7 +178,7 @@ My own time, from what such steps have taken here; the time that the owner needs
 | step | time |
 |---|---|
 | look up each place in the manual (needs access) | about 1 hour |
-| the ten instructions as rules; the code of `min.S` without the tests, and the loop that sets the marks, proved on Kraken and `Level.lean` together | 1 to 2 days; the uncertain one: Kraken's memory is flat, here it goes through page tables |
+| the ten instructions as rules, with what the manual asks of the values; loading ds to gs; one theorem for the whole of `min.S` | 1 to 3 hours |
 | the sandbox without the firmware: our own keyboard, screen, disk, timer | not estimated; without it this set cannot be used |
 
 If the firmware has to stay for now, the set grows by `sgdt`, `sidt`, `str`, and reading cr0, cr3, cr4, cs, ss; the rules and the theorems stay the same.

@@ -85,3 +85,53 @@ Level.down_way
                                     Level.iretq u = Level.Answer.goes v ∧
                                       v.at' = f ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧ v.others.zmms = s.others.zmms ∧ v.rights = s.rights ∧ v.mem = s.mem
 
+Level.marks_flat
+∀ {W : Nat → Bool} {base : Nat} {d : MachineData} {m : Level.Mem},
+  Level.Lies W base m →
+    ∀ {T D : Nat},
+      (X86K.rg d 7).toNat = T →
+        (X86K.rg d 6).toNat = D →
+          T + 16400 < 2 ^ 63 ∧ D + 40 < 2 ^ 63 →
+            (∀ (q : Nat), T ≤ q → q < T + 16384 → W q = Bool.true) →
+              (∀ (q : Nat), D + 8 ≤ q → q < D + 40 → W q = Bool.true) →
+                T + 16384 ≤ base ∨ base + 4480 ≤ T →
+                  D + 40 ≤ base ∨ base + 4480 ≤ D + 8 →
+                    D + 40 ≤ T ∨ T + 16384 ≤ D + 8 →
+                      Level.Goes W (Level.ours' base) d 4224 m fun x o' m' =>
+                        o' = 4371 ∧
+                          (∀ (i : Nat), i < 2048 → Level.word m' (T + i * 8) = Level.marks (Level.word m (T + i * 8))) ∧
+                            (∀ (i : Nat), 1 ≤ i → i < 5 → Level.word m' (D + i * 8) = Level.used (Level.word m (D + i * 8))) ∧ ∀ (q : Nat), q < T ∨ T + 16384 ≤ q → q < D + 8 ∨ D + 40 ≤ q → m' q = m q
+
+Level.marks_tables
+∀ {W : Nat → Bool} {base : Nat} {d : MachineData} {m : Level.Mem},
+  Level.Lies W base m →
+    ∀ {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+      Level.Fits phys p w →
+        Box.Loaded p m →
+          Gat.Loaded w m →
+            (X86K.rg d 7).toNat = p.tables →
+              (X86K.rg d 6).toNat = w.gdt →
+                (∀ (q : Nat), p.tables ≤ q → q < p.tables + 16384 → W q = Bool.true) →
+                  (∀ (q : Nat), w.gdt + 8 ≤ q → q < w.gdt + 40 → W q = Bool.true) →
+                    p.tables + 16384 ≤ base ∨ base + 4480 ≤ p.tables →
+                      w.gdt + 40 ≤ base ∨ base + 4480 ≤ w.gdt + 8 →
+                        p.boss + 2097152 ≤ p.tables ∨ p.tables + 16384 ≤ p.boss →
+                          (w.tss + 104 ≤ w.gdt + 8 ∨ w.gdt + 40 ≤ w.tss) ∧ (w.idt + 4096 ≤ w.gdt + 8 ∨ w.gdt + 40 ≤ w.idt) →
+                            Level.Goes W (Level.ours' base) d 4224 m fun x o' m' => o' = 4371 ∧ Level.Tables p m' ∧ Level.Gates w m'
+
+Level.tool_ident
+∀ {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w → ∀ {m : Level.Mem}, Level.Tables p m → ∀ {W : Nat → Bool}, (∀ (a : Nat), W a = Bool.true → p.boss ≤ a ∧ a < p.boss + 2097152) → Level.Ident (Level.translate m p.tables) W
+
+Level.tool_ready
+∀ {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w →
+    ∀ {s : Level.State MachineData},
+      Level.Tables p s.mem →
+        Level.Gates w s.mem →
+          Level.Points p w s.rights →
+            (∀ (o : Nat) (l : List UInt8), Level.wayLines o = Option.some l → ∀ (i : Nat) (h : i < l.length), s.mem (w.stubs + o + i) = l[i]) →
+              w.stubs + 4480 ≤ p.boss + 2097152 ∧ p.boss + 176 ≤ w.stack ∧ (p.boss + 2097152 ≤ p.tables ∨ p.tables + 16384 ≤ p.boss) →
+                (∀ (q : Nat), w.stack - 176 ≤ q → q < w.stack → (q < w.stubs ∨ w.stubs + 4480 ≤ q) ∧ (q < w.gdt ∨ w.gdt + 56 ≤ q) ∧ (q < w.idt ∨ w.idt + 4096 ≤ q) ∧ (q < w.tss ∨ w.tss + 104 ≤ q)) →
+                  Level.Good (Level.ours phys p w) s ∧ Level.Ready (Level.small w) (Level.ours phys p w) s
+
