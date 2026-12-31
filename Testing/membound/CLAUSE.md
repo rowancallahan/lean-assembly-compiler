@@ -4,7 +4,8 @@
 accepts no program, or reports 2^64 bytes for every one, satisfies `CompileCorrect`.
 
 **New:** the lines below, at the end of `Spec/Alloc.lean` (`Clause.lean` is the same lines, compiled against Spec alone).
-`compileC` satisfies it: `compileC_serves : CompileServes compileC SrcC.mk` (`Proposal.lean`, no hypothesis).
+All three compilers satisfy it, no hypothesis: `compileC_serves` (`OnRv.lean`), `compileNano_serves` (`OnArm.lean`,
+AArch64), `compileNanoX86_serves` (`OnX86.lean`, x86-64).
 
 | line of Spec | what it says |
 |---|---|
@@ -23,13 +24,11 @@ accepts no program, or reports 2^64 bytes for every one, satisfies `CompileCorre
 | `    ∃ compiled, compile (ofText p.text.toUTF8.toList) = some compiled ∧` | the compiler accepts it, |
 | `      ∀ input, … memoryNeeded compiled input ≤ memoryRoom input.length` | and the compiled program needs at most that room, on every input up to `maxInput`. |
 
-With `CompileCorrect` this gives: on a machine with that much work memory, each named program ends with its answer
-(`End.lean` shows it on RISC-V, with 1 GiB, start state included).
+With `CompileCorrect` this gives: on a machine with `memoryRoom` of work memory, each named program ends with its answer.
+`compileC_ends`, `compileNano_ends`, `compileNanoX86_ends` show it on the three models, start state included.
+
+A wrong meaning beside a text is refused: `wrong_refused` (upper-case text, identity written beside it).
 
 ## What it does not cover
 
-- Only `compileC` (RISC-V) is proved to satisfy it. `compileNano` (ARM) and the x86-64 compiler accept a text when their
-  own translator's output is not empty; that needs a run of the translator in the kernel, which is not done. Nano has the
-  one direction only: what they accept, C accepts (`Main/JointAccept.lean`). The memory bound carries over to them,
-  since all use `spaceC`; acceptance does not.
-- Only these four programs.
+Only these four programs. Kraken's x86-64 model is about to be updated; `OnX86.lean` is kept apart.

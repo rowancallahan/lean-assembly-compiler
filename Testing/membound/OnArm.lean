@@ -1,0 +1,30 @@
+/- Testing/membound/OnArm: the same for nano's AArch64 compiler `compileNano` on DeepMind's model.  No hypothesis. -/
+import Serve
+import Arm
+import Blocks.ArmDMRelease
+
+set_option autoImplicit false
+namespace MemBound
+open Proven.Top Proven.Top.Alloc NanoMain
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 40000000 in
+theorem arm_bytes : ∀ q ∈ fronts, (C.e71 q.1 q.2).length ≠ 0 ∧ (C.e71 q.1 q.2).length ≤ 2 ^ 20 := by
+  intro q hq
+  simp only [fronts, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl <;> decide +kernel
+
+theorem arm_gives : Gives genNano := gives_of C.e71 arm_bytes
+
+theorem compileNano_serves : CompileServes compileNano SrcC.mk := serves_gen arm_gives
+
+theorem compileNano_ends : Ends armDM ArmDMExecutable ArmDMWritable compileNano :=
+  ends_gen Proven.Apc.Blocks.C_correct_native_release_armDM
+    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
+
+theorem compileNano_wrong_refused : Refused compileNano := wrong_refused _
+
+#print axioms compileNano_serves
+#print axioms compileNano_ends
+#print axioms compileNano_wrong_refused
+end MemBound

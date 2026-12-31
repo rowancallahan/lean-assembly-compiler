@@ -24,13 +24,13 @@ out = ["/- written by gen_sparse.py; do not edit -/", "import Sparse", "import N
        "  refine (List.eq_replicate_iff.2 ⟨by simp, fun x hx => ?_⟩).symm",
        "  obtain ⟨_, _, e⟩ := List.mem_map.1 hx",
        "  exact e.symm", ""]
-for c in chunks:
+def emit(c):
     m = re.match(r"def (\S+)\s+(\(.*?\))?\s*:\s*(.*?)(:=|\n\s*\|)", c, re.S)
     name, binders, ty, sep = m.groups()
     s = c
     for a, b in ops.items():
         s = re.sub(rf"\b{a}\b", b, s)
-    out += [s, ""]
+    out.extend([s, ""])
     wrap = lambda x, t: f"(abs {x})" if t == "Buf" else x
     args = [(n, t.strip()) for ns, t in re.findall(r"\(([^():]+):\s*([^()]+)\)", binders or "") for n in ns.split()]
     if sep == ":=":
@@ -39,8 +39,8 @@ for c in chunks:
         rhs = f"{name} " + " ".join(n for n, t in args)
         if ty.strip() == "Buf":
             rhs = f"abs ({rhs})"
-        out += [f"@[par_abs] theorem {name}_abs {params} : {lhs} = {rhs} := by",
-                f"  unfold C.{name} {name}", "  simp only [par_abs]", ""]
+        out.extend([f"@[par_abs] theorem {name}_abs {params} : {lhs} = {rhs} := by",
+                f"  unfold C.{name} {name}", "  simp only [par_abs]", ""])
     else:
         ts = [t.strip() for t in ty.split("→")]
         assert ts[0] == "Nat" and not args, name
@@ -51,10 +51,34 @@ for c in chunks:
         rhs = f"{name} n " + " ".join(vs)
         if ret == "Buf":
             rhs = f"abs ({rhs})"
-        out += [f"@[par_abs] theorem {name}_abs : ∀ (n : Nat) {params}, {lhs} = {rhs}",
+        out.extend([f"@[par_abs] theorem {name}_abs : ∀ (n : Nat) {params}, {lhs} = {rhs}",
                 "  | 0, " + ", ".join(vs) + f" => by",
                 f"    simp only [C.{name}, {name}, par_abs]",
                 "  | n + 1, " + ", ".join(vs) + f" => by",
-                f"    simp only [C.{name}, {name}, par_abs, {name}_abs n]", ""]
+                f"    simp only [C.{name}, {name}, par_abs, {name}_abs n]", ""])
+for c in chunks:
+    emit(c)
 out += ["end CS", ""]
 open(os.path.join(H, "SparseParser.lean"), "w").write("\n".join(out))
+
+# the x86-64 translator (X86K/JX86.lean) and the accessors it reads Gen's words with (Nano/Codegen/JArm.lean): only the
+# defs that take or give a buffer are written again, the others are used as they are
+def defs(path):
+    t = open(os.path.join(H, path)).read()
+    t = re.sub(r"/-.*?-/", "", t, flags=re.S)
+    t = re.sub(r"--.*", "", t)
+    return [c.strip() for c in re.split(r"(?m)^(?=def |end C|namespace )", t) if c.startswith("def ")]
+buf = lambda c: "Buf" in re.split(r":=|\n\s*\|", c)[0]
+name = lambda c: c.split()[1]
+accessors = [c for c in defs("../../Nano/Codegen/JArm.lean") if name(c) in ("e0", "e20", "e21", "e22", "e23", "e24")]
+chunks = accessors + [c for c in defs("../x86/X86K/JX86.lean") if buf(c) and name(c) not in ("e131", "e125")]
+copied = {name(c) for c in chunks}
+used = sorted(set(re.findall(r"\b(e_\d+|e\d+)\b", "\n".join(chunks))) - copied)
+out = ["/- written by gen_sparse.py; do not edit -/", "import Sparse", "import X86K.JX86", "",
+       "set_option linter.unusedVariables false", "set_option linter.unusedSimpArgs false",
+       "set_option maxRecDepth 100000", "set_option maxHeartbeats 1000000", "set_option autoImplicit false", "",
+       "namespace CS", "open C (" + " ".join(used) + ")", ""]
+for c in chunks:
+    emit(c)
+out += ["end CS", ""]
+open(os.path.join(H, "SparseX86.lean"), "w").write("\n".join(out))
