@@ -54,7 +54,7 @@ theorem den_phi {M : Model V env} (hP : CvalParams M) {φ φ' : LevelParam → N
     simp only [ecl, Bool.and_eq_true] at he; exact .app (ihf he.1) (iha he.2)
   | lam _ _ ihA ihF => simp only [ecl, Bool.and_eq_true] at he; exact .lam (ihA he.1) (fun x hx => ihF x hx he.2)
   | pi _ _ ihA ihB => simp only [ecl, Bool.and_eq_true] at he; exact .pi (ihA he.1) (fun x hx => ihB x hx he.2)
-  | proj => simp [ecl] at he
+  | letE | proj => simp [ecl] at he
   | @natLit ρ k X _ ih => exact .natLit (ih (by cases k <;> rfl))
 
 end Bridge.Close

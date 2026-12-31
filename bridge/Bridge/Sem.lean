@@ -31,7 +31,7 @@ theorem piS_ext {A f g : V} {B : V → V} (hB : ∀ x, x ∈ˢ A → IsTy (B x))
 theorem eq_pt_of_app {A f : V} {B : V → V} (hB : ∀ x, x ∈ˢ A → IsTy (B x)) (hf : f ∈ˢ piS A B) (h : ∀ x, x ∈ˢ A → app f x = pt) : f = pt := by
   rw [← lamV_eta hf hB]; exact lamV_eq_pt h
 
-/-- `Denotes cval env φ ρ e X`: `e` denotes the set `X`.  No rule for `let`, for free variables and for literals that are not numbers. -/
+/-- `Denotes cval env φ ρ e X`: `e` denotes the set `X`.  No rule for free variables and for literals that are not numbers. -/
 inductive Denotes (cval : Name → (LevelParam → Nat) → V) (env : Env) (φ : LevelParam → Nat) : (BVarIdx → V) → Expr → V → Prop
   | bvar {ρ : BVarIdx → V} {i : BVarIdx} : Denotes cval env φ ρ (.bvar i) (ρ i)
   | sort {ρ : BVarIdx → V} {u : Level} : Denotes cval env φ ρ (.sort u) (univ (Level.eval φ u))
@@ -44,6 +44,8 @@ inductive Denotes (cval : Name → (LevelParam → Nat) → V) (env : Env) (φ :
       (hF : ∀ x, x ∈ˢ A → Denotes cval env φ (push x ρ) body (F x)) : Denotes cval env φ ρ (.lam ty body) (lamV A F)
   | pi {ρ : BVarIdx → V} {ty body : Expr} {A : V} {B : V → V} (hA : Denotes cval env φ ρ ty A)
       (hB : ∀ x, x ∈ˢ A → Denotes cval env φ (push x ρ) body (B x)) : Denotes cval env φ ρ (.forallE ty body) (piV A B)
+  | letE {ρ : BVarIdx → V} {ty a body : Expr} {X Y : V} (ha : Denotes cval env φ ρ a X) (hb : Denotes cval env φ (push X ρ) body Y) :
+      Denotes cval env φ ρ (.letE ty a body) Y
   | proj {ρ : BVarIdx → V} {T : Name} {i : Nat} {e : Expr} {P : V} (he : Denotes cval env φ ρ e P) :
       Denotes cval env φ ρ (.proj T i e) (field (i + 1) P)
   | natLit {ρ : BVarIdx → V} {n : Nat} {X : V} (h : Denotes cval env φ ρ (natLitToConstructor n) X) :
@@ -58,6 +60,7 @@ theorem Denotes_functional {cval : Name → (LevelParam → Nat) → V} {φ : Le
   | app _ _ ihf iha => cases hY with | app hf' ha' => rw [ihf hf', iha ha']
   | lam _ _ ihA ihF => cases hY with | lam hA' hF' => obtain rfl := ihA hA'; exact lamV_congr fun x hx => ihF x hx (hF' x hx)
   | pi _ _ ihA ihB => cases hY with | pi hA' hB' => obtain rfl := ihA hA'; exact piV_congr fun x hx => ihB x hx (hB' x hx)
+  | letE _ _ iha ihb => cases hY with | letE ha' hb' => obtain rfl := iha ha'; exact ihb hb'
   | proj _ ih => cases hY with | proj he' => rw [ih he']
   | natLit _ ih => cases hY with | natLit h' => exact ih h'
 
@@ -113,6 +116,7 @@ theorem Denotes.eval {M : Name → List Nat → V} (hlp : LpNodup env) {φ : Lev
   | app _ _ ihf iha => simp only [Expr.eval, ihf, iha]
   | lam _ _ ihA ihF => simp only [Expr.eval, ihA]; exact lamV_congr ihF
   | pi _ _ ihA ihB => simp only [Expr.eval, ihA]; exact piV_congr ihB
+  | letE _ _ iha ihb => simp only [Expr.eval, iha, ihb]
   | proj _ ih => simp only [Expr.eval, ih]
   | @natLit ρ n X _ ih => rw [← ih]; cases n <;> rfl
 
@@ -120,13 +124,14 @@ theorem Denotes.eval {M : Name → List Nat → V} (hlp : LpNodup env) {φ : Lev
 def useOk (env : Env) (n : Name) (us : List Level) : Bool :=
   match env.find? n with | some c => us.length == c.toConstantVal.levelParams.length | none => false
 
-/-- a term that the relation covers: its constants are in `env`, at the right number of levels; variables below `k`; no `let` … -/
+/-- a term that the relation covers: its constants are in `env`, at the right number of levels; variables below `k` -/
 def termOk (env : Env) : Nat → Expr → Bool
   | k, .bvar i => i < k
   | _, .sort _ => true
   | _, .const n us => useOk env n us
   | k, .app f a => termOk env k f && termOk env k a
   | k, .lam t b | k, .forallE t b => termOk env k t && termOk env (k + 1) b
+  | k, .letE t a b => termOk env k t && termOk env k a && termOk env (k + 1) b
   | k, .proj _ _ e => termOk env k e
   | _, .lit (.natVal _) => useOk env natZeroName [] && useOk env natSuccName []
   | _, _ => false
@@ -154,7 +159,10 @@ theorem termOk_den (cval : Name → (LevelParam → Nat) → V) (φ : LevelParam
     intro k ρ h; simp only [termOk, Bool.and_eq_true] at h
     obtain ⟨A, dA⟩ := ht ρ h.1; exact ⟨_, .pi dA fun x _ => (hb (push x ρ) h.2).choose_spec⟩
   | proj T i e he => intro k ρ h; simp only [termOk] at h; obtain ⟨P, dP⟩ := he ρ h; exact ⟨_, .proj dP⟩
-  | fvar | letE => intro k ρ h; simp [termOk] at h
+  | letE t a b _ ha hb =>
+    intro k ρ h; simp only [termOk, Bool.and_eq_true] at h
+    obtain ⟨X, dX⟩ := ha ρ h.1.2; obtain ⟨Y, dY⟩ := hb (push X ρ) h.2; exact ⟨_, .letE dX dY⟩
+  | fvar => intro k ρ h; simp [termOk] at h
   | lit l =>
     intro k ρ h
     cases l with

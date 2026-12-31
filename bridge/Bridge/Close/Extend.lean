@@ -55,6 +55,7 @@ theorem den_ext {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : Co
   | app _ _ ihf iha => exact .app ihf iha
   | lam _ _ ihA ihF => exact .lam ihA ihF
   | pi _ _ ihA ihB => exact .pi ihA ihB
+  | letE _ _ iha ihb => exact .letE iha ihb
   | proj _ ih => exact .proj ih
   | natLit _ ih => exact .natLit ih
 

@@ -1364,6 +1364,7 @@ theorem den_restrict {cval cval' : Name → (LevelParam → Nat) → V} {env' : 
     simp only [noCs, Bool.and_eq_true] at hn; exact .lam (ihA hn.1) (fun x hx => ihF x hx hn.2)
   | pi _ _ ihA ihB =>
     simp only [noCs, Bool.and_eq_true] at hn; exact .pi (ihA hn.1) (fun x hx => ihB x hx hn.2)
+  | letE => simp [noCs] at hn
   | proj _ ih => exact .proj (ih hn)
   | @natLit ρ k X' _ ih =>
     refine .natLit (ih ?_)
