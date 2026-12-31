@@ -83,6 +83,11 @@ structure StepLawsR {σ ι : Type} (Run : σ → σ → Prop) (P : ι → LayW �
   /-- the signed branch (A2'), Gen's `blt a, b, +2` -/
   blt : ∀ a b off, StepAtR Run P R (.blt a b off)
 
+theorem StepLawsR.mono {σ ι : Type} {Run Run' : σ → σ → Prop} {P : ι → LayW → List J → Prop} {R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop}
+    (hr : ∀ s t, Run s t → Run' s t) (h : StepLawsR Run P R) : StepLawsR Run' P R := by
+  have m : ∀ j, StepAtR Run P R j → StepAtR Run' P R j := fun j H _ _ _ _ _ _ _ a1 a2 a3 a4 a5 => let ⟨t, r, q⟩ := H a1 a2 a3 a4 a5; ⟨t, hr _ _ r, q⟩
+  exact ⟨fun rd rs imm => m _ (h.addi rd rs imm), fun rd rs off => m _ (h.ld rd rs off), fun rs2 rs1 off => m _ (h.sd rs2 rs1 off), fun rd off => m _ (h.jal rd off), fun rd rs => m _ (h.jalr rd rs), fun a b off => m _ (h.bgeu a b off), fun op rd a b => m _ (h.alu op rd a b), fun rd rs sh => m _ (h.slli rd rs sh), fun rd rs off => m _ (h.lbu rd rs off), fun a b off => m _ (h.beq a b off), fun a b off => m _ (h.bltu a b off), fun rd rs sh => m _ (h.srli rd rs sh), fun a b off => m _ (h.bne a b off), fun rs2 rs1 off => m _ (h.sb rs2 rs1 off), fun a b off => m _ (h.blt a b off)⟩
+
 /-- **one safe J step is a machine run**: the dispatch over the instruction at `pc`, once for every target relation -/
 theorem StepLawsR.step_ok {σ ι : Type} {Run : σ → σ → Prop} {P : ι → LayW → List J → Prop}
     {R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop} (h : StepLawsR Run P R) {K : LayW} {C : List J} {i : ι}

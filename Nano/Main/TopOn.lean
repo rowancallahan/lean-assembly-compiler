@@ -13,7 +13,7 @@ work bound `Msp` and `ShiftInv` are stated for work blocks there). -/
 import Nano.Run.HostOom
 import Nano.Run.GUniform
 import Nano.Main.ParCapBnd
-import Nano.Main.HaltFrame
+import Nano.Run.ReturnTo
 import Nano.SelfHost.Bridge.MainShift4
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
@@ -143,19 +143,18 @@ def CompileRunsP {P : Type} [Program P] (machine : Machine) (ld : machine.State 
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
-theorem cc_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (hH : HaltsAbsent machine) (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) :
-    CompileCorrect machine compile := by
-  intro α β program compiled f eI eO a s call h1 h2 h3 h4 h5
-  obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
-  exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
+/-- **from the masked machines to the real one** (Nano/Run/ReturnTo): there `Runs` and the program counter, here the first arrival -/
+theorem correct_of_masked {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA} (hr : machine.ramEnd ≤ 2 ^ 64)
+    (h : ∀ ret b, CompileCorrectP (masked machine ret b) (fun _ _ _ _ => True) compile) : CompileCorrect machine compile := by
+  intro α β program compiled f ei eo arg s call h1 h2 sc h4 h5
+  obtain ⟨t, r, a0, a1, a2, a3, a4, a5, a6⟩ := h call.returnAddress _ program compiled f ei eo arg s call h1 h2 (sc.masked hr) trivial h4 h5
+  exact ⟨t, runsTo_of_masked r a0, a1, read_unmasked (machine := machine) t a2, a3, fun a o1 o2 => frame_unmasked rfl a6.2 (a4 a o1 o2), a5, a6.1⟩
 
-theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (hH : HaltsAbsent machine) (h : CompileRunsP machine (fun _ _ _ _ => True) compile) :
-    CompileRuns machine compile := by
-  intro α β program compiled f eI eO a s call h1 h2 h3 h4
-  obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4
-  exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
+theorem runs_of_masked {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA} (hr : machine.ramEnd ≤ 2 ^ 64)
+    (h : ∀ ret b, CompileRunsP (masked machine ret b) (fun _ _ _ _ => True) compile) : CompileRuns machine compile := by
+  intro α β program compiled f ei eo arg s call h1 h2 sc h4
+  obtain ⟨t, r, a0, a4, a1, a5, a6⟩ := h call.returnAddress _ program compiled f ei eo arg s call h1 h2 (sc.masked hr) trivial h4
+  exact ⟨t, runsTo_of_masked r a0, fun a o1 o2 => frame_unmasked rfl a6.2 (a4 a o1 o2), a1, a5, a6.1⟩
 
 /-- the normal return when the work block holds at least `Msp` bytes -/
 theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)

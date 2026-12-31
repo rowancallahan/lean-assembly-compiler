@@ -47,6 +47,9 @@ theorem stepDM_of {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status 
 theorem runs_one {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : Runs armDM t t' :=
   .step (stepDM_of h hr) .stop
 
+theorem in_one {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : JT.RunsIn armDM (obsDM t).programCounter.toNat 4 t t' :=
+  JT.RunsIn.one (M := armDM) (by decide) (stepDM_of h hr)
+
 theorem runs_trans : ∀ {a b c : Arm64.State}, Runs armDM a b → Runs armDM b c → Runs armDM a c
   | _, _, _, .stop, h2 => h2
   | _, _, _, .step hs h1, h2 => .step hs (runs_trans h1 h2)
@@ -91,10 +94,10 @@ theorem keep_trans {a b c : Arm64.State} (h1 : JT.Keep (M := armDM) XD WD a b) (
     JT.Keep (M := armDM) XD WD a c :=
   ⟨fun x h => h2.1 x (h1.1 x h), fun x h => h2.2 x (h1.2 x h)⟩
 
-/-- one DeepMind step that stays running, keeps memory and lands on observation `o` is `GoesK` -/
+/-- one DeepMind step that stays running, keeps memory and lands on observation `o` is `GoesIn` -/
 theorem goes1 {t : Arm64.State} {o : MachineState}
-    (h : ∃ t', Arm64.Step Pg t t' ∧ t'.status = .Running ∧ obsDM t' = o ∧ t'.mem = t.mem) : JT.GoesK armDM XD WD t o :=
-  let ⟨t', hs, hr, ho, hm⟩ := h; ⟨t', runs_one hs hr, hr, ho, keep_of_mem hm⟩
+    (h : ∃ t', Arm64.Step Pg t t' ∧ t'.status = .Running ∧ obsDM t' = o ∧ t'.mem = t.mem) : JT.GoesIn armDM XD WD 4 t o :=
+  let ⟨t', hs, hr, ho, hm⟩ := h; ⟨t', in_one hs hr, hr, ho, keep_of_mem hm⟩
 
 theorem obs_setX {t t' : Arm64.State} {d : Nat} {v : BitVec 64} (hd : d < 31) (ha : abs t' = (abs t).setX d v)
     (hpc : t'.pc = t.pc + 4) (hm : t'.mem = t.mem) (hsp : t'.sp = t.sp) :
@@ -121,7 +124,7 @@ theorem xat {t : Arm64.State} {n : Nat} (h : JT.FetchX armDM XD t n) : ∀ k < n
 theorem F_movz (t : Arm64.State) (d i : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (armDM.observe t))
     (hx : JT.FetchX armDM XD t 4) (hd : d < 31) (hi : i < 2 ^ 16)
     (hw : JT.WordAt (armDM.observe t) (armDM.observe t).programCounter.toNat (ArmEnc.movz d i)) :
-    JT.GoesK armDM XD WD t (JT.setReg (armDM.observe t) d (UInt64.ofNat i)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (armDM.observe t) d (UInt64.ofNat i)) := by
   afetch ArmEnc.movz
   obtain ⟨t', s1, a1, P1⟩ := dm_movz (by mask32) (by fldt) hA
   refine goes1 ⟨t', s1, P1.run, ?_, P1.mem⟩

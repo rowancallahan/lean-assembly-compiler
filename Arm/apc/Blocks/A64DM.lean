@@ -14,7 +14,7 @@ theorem regv (t : Arm64.State) {r : Nat} (hr : r < 31) : (obsDM t).register r = 
 
 theorem goes_set {t : Arm64.State} {d : Nat} {V : BitVec 64} {U : UInt64} (hd : d < 31)
     (h : ∃ t', Arm64.Step Pg t t' ∧ abs t' = (abs t).setX d V ∧ Post t t' (t.pc + 4) t.mem) (hU : UInt64.ofBitVec V = U) :
-    JT.GoesK armDM XD WD t (JT.setReg (obsDM t) d U) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (obsDM t) d U) := by
   obtain ⟨t', s1, a1, P1⟩ := h
   exact goes1 ⟨t', s1, P1.run, by rw [obs_setX hd a1 P1.pc P1.mem P1.sp, hU], P1.mem⟩
 
@@ -23,7 +23,7 @@ abbrev O (t : Arm64.State) := armDM.observe t
 theorem F_movk (t : Arm64.State) (d i h : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hd : d < 31) (hi : i < 2 ^ 16) (hh : h < 4)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.movk d i h)) :
-    JT.GoesK armDM XD WD t (JT.setReg (O t) d (JT.movkV ((O t).register d) i h)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (O t) d (JT.movkV ((O t).register d) i h)) := by
   afetch ArmEnc.movk
   have := dm_movk (by mask32) (by fldt) hA
   rw [show ((wd (0xF2800000 + h * 2 ^ 21 + i * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
@@ -38,7 +38,7 @@ theorem F_movk (t : Arm64.State) (d i h : Nat) (hc : armDM.configured t) (hp : J
 theorem F_addi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hd : d < 31) (hn : n < 31) (hi : i < 4096)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.addi d n i)) :
-    JT.GoesK armDM XD WD t (JT.setReg (O t) d ((O t).register n + UInt64.ofNat i)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (O t) d ((O t).register n + UInt64.ofNat i)) := by
   afetch ArmEnc.addi
   have := dm_addi (by mask32) (by fldt) (by fldt) hA
   rw [show ((wd (0x91000000 + i * 2 ^ 10 + n * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
@@ -51,7 +51,7 @@ theorem F_addi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : J
 theorem F_subi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hd : d < 31) (hn : n < 31) (hi : i < 4096)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subi d n i)) :
-    JT.GoesK armDM XD WD t (JT.setReg (O t) d ((O t).register n - UInt64.ofNat i)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (O t) d ((O t).register n - UInt64.ofNat i)) := by
   afetch ArmEnc.subi
   have := dm_subi (by mask32) (by fldt) (by fldt) hA
   rw [show ((wd (0xD1000000 + i * 2 ^ 10 + n * 2 ^ 5 + d)).extractLsb' 0 5).toNat = d by fldt,
@@ -64,9 +64,9 @@ theorem F_subi (t : Arm64.State) (d n i : Nat) (hc : armDM.configured t) (hp : J
 theorem F_alu (t : Arm64.State) (op d n m : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (h1 : 1 ≤ op) (h2 : op ≤ 9) (hd : d < 31) (hn : n < 31) (hm : m < 31)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.rr (ArmEnc.aluC op) d n m)) :
-    JT.GoesK armDM XD WD t (JT.setReg (O t) d (JT.aluV op ((O t).register n) ((O t).register m) ((O t).register 17))) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (O t) d (JT.aluV op ((O t).register n) ((O t).register m) ((O t).register 17))) := by
   have hA := fetch hc hp hw (xat hx)
-  show JT.GoesK armDM XD WD t (JT.setReg (obsDM t) d (JT.aluV op ((obsDM t).register n) ((obsDM t).register m)
+  show JT.GoesIn armDM XD WD 4 t (JT.setReg (obsDM t) d (JT.aluV op ((obsDM t).register n) ((obsDM t).register m)
     ((obsDM t).register 17)))
   rw [regv t hn, regv t hm, regv t (by decide : 17 < 31)]
   rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 by omega) with
@@ -193,7 +193,7 @@ theorem F_cmpbr4 (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configure
     (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
     (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
     (hw1 : JT.WordAt (O t) ((O t).programCounter.toNat + 4) (ArmEnc.bc c f)) :
-    JT.GoesK armDM XD WD t ⟨if JT.condV c ((O t).register n) ((O t).register m)
+    JT.GoesIn armDM XD WD 8 t ⟨if JT.condV c ((O t).register n) ((O t).register m)
         then (O t).programCounter + 4 + 4 * UInt64.ofInt f else (O t).programCounter + 8,
       fun r => if r = 16 then (O t).register n - (O t).register m else (O t).register r, (O t).memory⟩ := by
   have hx := xat hx
@@ -224,7 +224,7 @@ theorem F_cmpbr4 (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configure
     show (abs t).x n = (UInt64.ofBitVec ((abs t).x n)).toBitVec from rfl,
     show (abs t).x m = (UInt64.ofBitVec ((abs t).x m)).toBitVec from rfl, cond_sub _ c hc4, jc_condV c hc4] at P2
   have r2 : (abs t2).x = ((abs t).setX 16 ((abs t).x n - (abs t).x m)).x := by rw [a2, a1]; rfl
-  refine ⟨t2, runs_trans (runs_one s1 P1.run) (runs_one s2 P2.run), P2.run, ?_, keep_of_mem (P2.mem.trans P1.mem)⟩
+  refine ⟨t2, .step (by show _ ∧ _ < _; omega) (stepDM_of s1 P1.run) (.step (by show (obsDM t).programCounter.toNat ≤ (obsDM t1).programCounter.toNat ∧ (obsDM t1).programCounter.toNat < (obsDM t).programCounter.toNat + 8; rw [pc_obs, pc_obs]; omega) (stepDM_of s2 P2.run) .stop), P2.run, ?_, keep_of_mem (P2.mem.trans P1.mem)⟩
   show obsDM t2 = _
   rw [obs_gen (by decide) r2 P2.pc (P2.mem.trans P1.mem) (P2.sp.trans P1.sp)]
   have en' : (O t).register n = UInt64.ofBitVec ((abs t).x n) := regv t hn
@@ -242,7 +242,7 @@ theorem F_cmpbr_lt (t : Arm64.State) (n m : Nat) (f : Int) (hc : armDM.configure
     (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
     (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
     (hw1 : JT.WordAt (O t) ((O t).programCounter.toNat + 4) (ArmEnc.bc 11 f)) :
-    JT.GoesK armDM XD WD t ⟨if decide (((O t).register n).toBitVec.toInt < ((O t).register m).toBitVec.toInt)
+    JT.GoesIn armDM XD WD 8 t ⟨if decide (((O t).register n).toBitVec.toInt < ((O t).register m).toBitVec.toInt)
         then (O t).programCounter + 4 + 4 * UInt64.ofInt f else (O t).programCounter + 8,
       fun r => if r = 16 then (O t).register n - (O t).register m else (O t).register r, (O t).memory⟩ := by
   have hx := xat hx
@@ -273,7 +273,7 @@ theorem F_cmpbr_lt (t : Arm64.State) (n m : Nat) (f : Int) (hc : armDM.configure
     show (abs t).x n = (UInt64.ofBitVec ((abs t).x n)).toBitVec from rfl,
     show (abs t).x m = (UInt64.ofBitVec ((abs t).x m)).toBitVec from rfl, cond_lt] at P2
   have r2 : (abs t2).x = ((abs t).setX 16 ((abs t).x n - (abs t).x m)).x := by rw [a2, a1]; rfl
-  refine ⟨t2, runs_trans (runs_one s1 P1.run) (runs_one s2 P2.run), P2.run, ?_, keep_of_mem (P2.mem.trans P1.mem)⟩
+  refine ⟨t2, .step (by show _ ∧ _ < _; omega) (stepDM_of s1 P1.run) (.step (by show (obsDM t).programCounter.toNat ≤ (obsDM t1).programCounter.toNat ∧ (obsDM t1).programCounter.toNat < (obsDM t).programCounter.toNat + 8; rw [pc_obs, pc_obs]; omega) (stepDM_of s2 P2.run) .stop), P2.run, ?_, keep_of_mem (P2.mem.trans P1.mem)⟩
   show obsDM t2 = _
   rw [obs_gen (by decide) r2 P2.pc (P2.mem.trans P1.mem) (P2.sp.trans P1.sp)]
   have en' : (O t).register n = UInt64.ofBitVec ((abs t).x n) := regv t hn
@@ -291,7 +291,7 @@ theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured
     (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18) (h8 : (O t).programCounter.toNat + 8 ≤ armDM.ramEnd)
     (hw0 : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.subsR n m))
     (hw1 : JT.WordAt (O t) ((O t).programCounter.toNat + 4) (ArmEnc.bc c f)) :
-    JT.GoesK armDM XD WD t ⟨if JT.condV c ((O t).register n) ((O t).register m)
+    JT.GoesIn armDM XD WD 8 t ⟨if JT.condV c ((O t).register n) ((O t).register m)
         then (O t).programCounter + 4 + 4 * UInt64.ofInt f else (O t).programCounter + 8,
       fun r => if r = 16 then (O t).register n - (O t).register m else (O t).register r, (O t).memory⟩ := by
   rcases hc4 with h4 | rfl
@@ -303,7 +303,7 @@ theorem F_cmpbr (t : Arm64.State) (c n m : Nat) (f : Int) (hc : armDM.configured
 theorem F_cbz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hr : r < 31) (hf1 : -2 ^ 18 ≤ f) (hf2 : f < 2 ^ 18)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.cbz r f)) :
-    JT.GoesK armDM XD WD t (JT.jumpTo (O t) (if (O t).register r = 0
+    JT.GoesIn armDM XD WD 4 t (JT.jumpTo (O t) (if (O t).register r = 0
       then (O t).programCounter + 4 * UInt64.ofInt f else (O t).programCounter + 4)) := by
   afetch ArmEnc.cbz
   have hmo : ArmEnc.mo f 19 < 2 ^ 19 := mo_lt f 19
@@ -323,7 +323,7 @@ theorem F_cbz (t : Arm64.State) (r : Nat) (f : Int) (hc : armDM.configured t) (h
 
 theorem F_b (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hf1 : -2 ^ 25 ≤ f) (hf2 : f < 2 ^ 25) (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.bB f)) :
-    JT.GoesK armDM XD WD t (JT.jumpTo (O t) ((O t).programCounter + 4 * UInt64.ofInt f)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.jumpTo (O t) ((O t).programCounter + 4 * UInt64.ofInt f)) := by
   afetch ArmEnc.bB
   have hmo : ArmEnc.mo f 26 < 2 ^ 26 := mo_lt f 26
   obtain ⟨t1, s1, a1, P1⟩ := dm_b (by mask32) hA
@@ -333,7 +333,7 @@ theorem F_b (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK 
 
 theorem F_bl (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hf1 : -2 ^ 25 ≤ f) (hf2 : f < 2 ^ 25) (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.blB f)) :
-    JT.GoesK armDM XD WD t ⟨(O t).programCounter + 4 * UInt64.ofInt f,
+    JT.GoesIn armDM XD WD 4 t ⟨(O t).programCounter + 4 * UInt64.ofInt f,
       fun r => if r = 30 then (O t).programCounter + 4 else (O t).register r, (O t).memory⟩ := by
   afetch ArmEnc.blB
   have hmo : ArmEnc.mo f 26 < 2 ^ 26 := mo_lt f 26
@@ -344,7 +344,7 @@ theorem F_bl (t : Arm64.State) (f : Int) (hc : armDM.configured t) (hp : JT.PcOK
 
 theorem F_br (t : Arm64.State) (n : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (O t)) (hx : JT.FetchX armDM XD t 4)
     (hn : n < 31) (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.brR n)) :
-    JT.GoesK armDM XD WD t (JT.jumpTo (O t) ((O t).register n)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.jumpTo (O t) ((O t).register n)) := by
   afetch ArmEnc.brR
   obtain ⟨t1, s1, a1, P1⟩ := dm_br (by mask32) (by fldt) hA
   rw [show ((wd (0xD61F0000 + n * 2 ^ 5)).extractLsb' 5 5).toNat = n by fldt] at P1
@@ -388,7 +388,7 @@ theorem F_ldr (t : Arm64.State) (r n f : Nat) (v : UInt64) (hc : armDM.configure
     (hW : ∀ k < 8, WD t (((O t).register n).toNat + f + k))
     (hv : ∀ k < 8, (O t).memory (UInt64.ofNat (((O t).register n).toNat + f + k)) = some (JT.cbyte v k))
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.ldr r n f)) :
-    JT.GoesK armDM XD WD t (JT.setReg (O t) r v) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (O t) r v) := by
   rw [regN t hn] at hl hal hlo hhi hW hv
   afetch ArmEnc.ldr
   have ee := ea_of (t := t) (c := 0xF9400000) (d := r) (n := n) (f := f) (k := 3) (by decide) (by decide) hn (by omega)
@@ -414,7 +414,7 @@ theorem F_ldrb (t : Arm64.State) (r n f : Nat) (b : UInt8) (hc : armDM.configure
     (hW : WD t (((O t).register n).toNat + f))
     (hv : (O t).memory (UInt64.ofNat (((O t).register n).toNat + f)) = some b)
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.ldrb r n f)) :
-    JT.GoesK armDM XD WD t (JT.setReg (O t) r b.toUInt64) := by
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (O t) r b.toUInt64) := by
   rw [regN t hn] at hl hlo hhi hW hv
   afetch ArmEnc.ldrb
   have ee := ea_of (t := t) (c := 0x39400000) (d := r) (n := n) (f := f) (k := 0) (by decide) (by decide) hn (by omega)
@@ -443,7 +443,7 @@ theorem F_str (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : JT
     (hlo : armDM.ramStart ≤ ((O t).register n).toNat + f) (hhi : ((O t).register n).toNat + f + 8 ≤ armDM.ramEnd)
     (hW : ∀ k < 8, WD t (((O t).register n).toNat + f + k))
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.str r n f)) :
-    JT.GoesK armDM XD WD t (JT.store8 (O t) (((O t).register n).toNat + f) ((O t).register r)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.store8 (O t) (((O t).register n).toNat + f) ((O t).register r)) := by
   rw [regN t hn] at hl hal hlo hhi hW ⊢
   rw [show (O t).register r = UInt64.ofBitVec ((abs t).x r) from regv t hr]
   afetch ArmEnc.str
@@ -456,7 +456,7 @@ theorem F_str (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : JT
   have := dm_str (by mask32) (by fldt) (by fldt) (by rw [ee]; exact hwr) hA
   rw [ee, show ((wd (0xF9000000 + f / 8 * 2 ^ 10 + n * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r by fldt] at this
   obtain ⟨t1, s1, a1, P1⟩ := this
-  refine ⟨t1, runs_one s1 P1.run, P1.run, ?_, keep_w64 P1.mem⟩
+  refine ⟨t1, in_one s1 P1.run, P1.run, ?_, keep_w64 P1.mem⟩
   simp only [O, armDM, obsDM, JT.store8, a1, P1.pc, P1.mem, P1.sp]
   congr 1
   funext u
@@ -477,7 +477,7 @@ theorem F_strb (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : J
     (hlo : armDM.ramStart ≤ ((O t).register n).toNat + f) (hhi : ((O t).register n).toNat + f < armDM.ramEnd)
     (hW : WD t (((O t).register n).toNat + f))
     (hw : JT.WordAt (O t) (O t).programCounter.toNat (ArmEnc.strb r n f)) :
-    JT.GoesK armDM XD WD t (JT.store1 (O t) (((O t).register n).toNat + f) ((O t).register r)) := by
+    JT.GoesIn armDM XD WD 4 t (JT.store1 (O t) (((O t).register n).toNat + f) ((O t).register r)) := by
   rw [regN t hn] at hl hlo hhi hW ⊢
   rw [show (O t).register r = UInt64.ofBitVec ((abs t).x r) from regv t hr]
   afetch ArmEnc.strb
@@ -488,7 +488,7 @@ theorem F_strb (t : Arm64.State) (r n f : Nat) (hc : armDM.configured t) (hp : J
   have := dm_strb (by mask32) (by fldt) (by fldt) (by rw [ee]; exact hW.2) hA
   rw [ee, show ((wd (0x39000000 + f * 2 ^ 10 + n * 2 ^ 5 + r)).extractLsb' 0 5).toNat = r by fldt] at this
   obtain ⟨t1, s1, a1, P1⟩ := this
-  refine ⟨t1, runs_one s1 P1.run, P1.run, ?_, keep_w8 P1.mem⟩
+  refine ⟨t1, in_one s1 P1.run, P1.run, ?_, keep_w8 P1.mem⟩
   simp only [O, armDM, obsDM, JT.store1, a1, P1.pc, P1.mem, P1.sp]
   congr 1
   funext u

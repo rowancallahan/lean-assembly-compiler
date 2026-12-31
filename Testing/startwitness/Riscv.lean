@@ -80,7 +80,7 @@ theorem riscv_start_iff (pc : UInt64) (call : Call) (code input : List UInt8) :
       Room riscv pc call code input := by
   constructor
   · rintro ⟨s, hpc, h⟩
-    exact hpc ▸ room_of (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) h
+    exact hpc ▸ room_of h
   · exact fun r => ⟨_, rv_startCorrect r⟩
 
 /-- **every code, input, output length and work length that fit into the RAM (2 GiB) have a correct start** -/
@@ -93,6 +93,39 @@ theorem riscv_start_exists (code input : List UInt8) (outputLength workLength : 
     (by show Fits (0x100000000 - 0x80000000) _ _ _ _; exact fit)
   exact ⟨_, _, (rv_startCorrect r).2, rfl, rfl⟩
 
+/-- `s` with the bytes `ins` at `a` -/
+def rvPut (s : St) (a : Nat) (ins : List UInt8) : St := { s with mem := write s.mem a ins }
+
+/-- **for every four bytes `ins`: a start with `ins` at the return address** -/
+theorem riscv_return_exists (code input ins : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput)
+    (fit : Fits (2 ^ 31) code input outputLength workLength) (len : ins.length = 4) :
+    ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call code input ∧ readMemory (riscv.observe s) call.returnAddress 4 = some ins ∧
+      call.outputLength = outputLength ∧ call.workLength = workLength := by
+  have hr : riscv.ramEnd ≤ 2 ^ 63 := by show (0x100000000 : Nat) ≤ 2 ^ 63; omega
+  have fit' : Fits (riscv.ramEnd - riscv.ramStart) code input outputLength workLength := by show Fits (0x100000000 - 0x80000000) _ _ _ _; exact fit
+  have r : Room riscv _ _ code input := layout_room (machine := riscv) rfl hr small fit'
+  have sc := rv_startCorrect r
+  have top := r.returnInRam.2
+  have T : riscv.ramEnd = 0x100000000 := rfl
+  have w := returns_of (M := riscv) (t := rvPut (rvState (layout input code.length outputLength workLength).1 (layout input code.length outputLength workLength).2 code input) (layout input code.length outputLength workLength).2.returnAddress.toNat ins)
+    hr sc.2 (by rw [sc.1]; exact layout_free (machine := riscv) rfl hr fit') len
+    (by have c := sc.2.configured; exact { c with }) rfl rfl
+    (fun i hi => by
+      show ((write _ _ ins)[UInt64.toNat _]?).map UInt8.ofBitVec = _
+      rw [add_toNat (by omega), write_in _ _ _ i hi]; simp)
+    (fun a ha => by
+      show ((write _ _ ins)[UInt64.toNat _]?).map UInt8.ofBitVec = _
+      rw [write_out _ _ _ _ (by omega)]; rfl)
+  exact ⟨_, _, w.1, w.2, rfl, rfl⟩
+
+/-- one of them: an instruction that does nothing (`nop`) is the caller's next one -/
+theorem riscv_return_nop (code input : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput) (fit : Fits (2 ^ 31) code input outputLength workLength) :
+    ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call code input ∧ readMemory (riscv.observe s) call.returnAddress 4 = some [0x13, 0, 0, 0] ∧
+      call.outputLength = outputLength ∧ call.workLength = workLength :=
+  riscv_return_exists code input _ outputLength workLength small fit rfl
+
 #print axioms riscv_start_iff
 #print axioms riscv_start_exists
+#print axioms riscv_return_exists
+#print axioms riscv_return_nop
 end StartWitness

@@ -158,13 +158,13 @@ theorem rv_at {j : J}
     (h : ∀ {K : LayRv} {C : List J} {pc : Nat} {s : CallProbe.St} {t : Proven.St} {b : Nat × CallProbe.St},
       K.Ok → RelW K (pc, s) t → K.W[pc]? = some (encJX j) → C.length = K.W.length → SafeX K C (pc, s) →
       C[pc]? = some j → CallProbe.step C (pc, s) = some b → ∃ t', Retires t t' ∧ RelW K b t') :
-    rvTarget.StepAt j := by
+    StepAtR (fun s t => riscv.step s = some t) (fun (_ : Proven.St) => rvTarget.lay) (fun s0 K C => rvTarget.Rel K C s0) j := by
   intro K C s0 pc st s b hl hR hc hS hs
   obtain ⟨t', hr, hR'⟩ := h (K := rvLay K C) hl (relW_of hl hR) (by simp [hc]) (by simp) hS hc hs
-  exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of hl hR'⟩
+  exact ⟨t', Top.step_of_retires hr, rel_of hl hR'⟩
 
 /-- **RISC-V, one J instruction kind at a time**: each is one retired Sail instruction (SimW/SimX's `sim_*`) -/
-theorem rvSteps : rvTarget.StepLaws where
+theorem rvSteps1 : StepLawsR (fun s t => riscv.step s = some t) (fun (_ : Proven.St) => rvTarget.lay) (fun s0 K C => rvTarget.Rel K C s0) where
   addi rd rs imm := rv_at fun hK hR hw hl hS hc hs => by
     jcase; obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hS; exact sim_addi hK hR hw h1 h2 h3 h4 h5 h6
   ld rd rs off := rv_at fun hK hR hw hl hS hc hs => by
@@ -215,6 +215,36 @@ theorem rvSteps : rvTarget.StepLaws where
     simp only [encJX] at hw; rw [encJ_sb _ _ _ h1 h2 h3 h4] at hw
     exact sim_sbW hK hR hw h1 h2 h3 h4 h5 h6
 
+theorem rvSteps : rvTarget.StepLaws := rvSteps1.mono fun _ _ h => .step h .stop
+
+theorem rv_addi {K : LayW} {C : List J} {s0 : Proven.St} {pc : Nat} {st : CallProbe.St} {s : Proven.St} {rd rs : Nat} {imm : Int} (hl : rvTarget.lay K C)
+    (hR : rvTarget.Rel K C s0 (pc, st) s) (hC : C[pc]? = some (.addi rd rs imm)) (h1 : rd < 32) (h2 : rs < 32) (h3 : -2048 ≤ imm) (h4 : imm < 2048) :
+    ∃ s', riscv.step s = some s' ∧ rvTarget.Rel K C s0 (pc + 1, CallProbe.wr st rd (st.x rs + UInt64.ofInt imm)) s' := by
+  have hWc : (rvLay K C).W[pc]? = some (encJ (.addi rd rs imm)) := by simp [hC, encJX]
+  obtain ⟨t', hr, hR'⟩ := sim_addiN hl (relW_of hl hR) hWc h1 h2 h3 h4
+  exact ⟨t', Top.step_of_retires hr, rel_of hl hR'⟩
+
+theorem rv_ret {K : LayW} {C : List J} {s0 : Proven.St} {pc : Nat} {st : CallProbe.St} {s : Proven.St} (hl : rvTarget.lay K C)
+    (hR : rvTarget.Rel K C s0 (pc, st) s) (hC : C[pc]? = some (.jalr 0 1)) (h4 : (st.x 1).toNat % 4 = 0) :
+    ∃ s', riscv.step s = some s' ∧ (rvTarget.M.observe s').programCounter = st.x 1 ∧ (∀ r, (rvTarget.M.observe s').register r = (rvTarget.M.observe s).register r) ∧
+      (rvTarget.M.observe s').memory = (rvTarget.M.observe s).memory ∧ rvTarget.M.configured s' := by
+  have hW := relW_of hl hR
+  have hWc : (rvLay K C).W[pc]? = some (_root_.C.g2 _root_.C.g_103 0 0 (UInt64.ofNat 1) 0).toNat := by
+    simp [hC, encJX, encJ]
+  obtain ⟨t', v, hN⟩ := sim_ret hl hW (a := 1) (by omega) hWc (by omega)
+  refine ⟨t', Top.step_of_retires hN.ret, ?_, ?_, ?_, hN.cfg⟩
+  · show ((t'.regs.get? .PC).map UInt64.ofBitVec).getD 0 = st.x 1
+    rw [hN.pc]; rfl
+  · intro r
+    by_cases hr : r = 0 ∨ 32 ≤ r
+    · rw [rnone t' hr, rnone s hr]
+    · have h32 : r < 32 := by omega
+      have h0 : (⟨r, h32⟩ : Fin 32) ≠ 0 := by intro e; simp [Fin.ext_iff] at e; omega
+      show (rvTarget.M.observe t').register (⟨r, h32⟩ : Fin 32).val = (rvTarget.M.observe s).register (⟨r, h32⟩ : Fin 32).val
+      rw [rreg hN.cfg _ h0, rreg hR.cfg _ h0, hN.x]; simp
+  · show (riscvObserve t').memory = (riscvObserve s).memory
+    funext a; simp [riscvObserve, hN.mem]
+
 theorem rvLaws : rvTarget.Laws where
   blk_pos := by decide
   enc_len _ := rfl
@@ -230,28 +260,7 @@ theorem rvLaws : rvTarget.Laws where
   m0_obs s a ha := obs_mem s ha
   inv_init K _ s _ _ _ _ _ _ _ h _ _ _ _ _ _ a _ := by rw [h]; rfl
   steps := rvSteps
-  addi_ok := by
-    intro K C s0 pc st s rd rs imm hl hR hC h1 h2 h3 h4
-    have hWc : (rvLay K C).W[pc]? = some (encJ (.addi rd rs imm)) := by simp [hC, encJX]
-    obtain ⟨t', hr, hR'⟩ := sim_addiN hl (relW_of hl hR) hWc h1 h2 h3 h4
-    exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of hl hR'⟩
-  ret_ok := by
-    intro K C s0 pc st s hl hR hC h4
-    have hW := relW_of hl hR
-    have hWc : (rvLay K C).W[pc]? = some (_root_.C.g2 _root_.C.g_103 0 0 (UInt64.ofNat 1) 0).toNat := by
-      simp [hC, encJX, encJ]
-    obtain ⟨t', v, hN⟩ := sim_ret hl hW (a := 1) (by omega) hWc (by omega)
-    refine ⟨t', .step (Top.step_of_retires hN.ret) .stop, ?_, ?_, ?_, hN.cfg⟩
-    · show ((t'.regs.get? .PC).map UInt64.ofBitVec).getD 0 = st.x 1
-      rw [hN.pc]; rfl
-    · intro r
-      by_cases hr : r = 0 ∨ 32 ≤ r
-      · rw [rnone t' hr, rnone s hr]
-      · have h32 : r < 32 := by omega
-        have h0 : (⟨r, h32⟩ : Fin 32) ≠ 0 := by intro e; simp [Fin.ext_iff] at e; omega
-        show (rvTarget.M.observe t').register (⟨r, h32⟩ : Fin 32).val = (rvTarget.M.observe s).register (⟨r, h32⟩ : Fin 32).val
-        rw [rreg hN.cfg _ h0, rreg hR.cfg _ h0, hN.x]; simp
-    · show (riscvObserve t').memory = (riscvObserve s).memory
-      funext a; simp [riscvObserve, hN.mem]
+  addi_ok := fun hl hR hC h1 h2 h3 h4 => let ⟨t, h, r⟩ := rv_addi hl hR hC h1 h2 h3 h4; ⟨t, .step h .stop, r⟩
+  ret_ok := fun hl hR hC h4 => let ⟨t, h, r⟩ := rv_ret hl hR hC h4; ⟨t, .step h .stop, r⟩
 
 end JT

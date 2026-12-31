@@ -262,8 +262,8 @@ other numeric component occurs in the emitted names).
 >
 > **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
 >
-> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; a return into mapped caller code
-> (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; what the caller does after the return
+> (`RunsTo`: the statement ends when the run arrives at the return address for the first time; the caller's code may be there).
 >
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity

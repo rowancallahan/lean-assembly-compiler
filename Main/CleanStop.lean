@@ -17,19 +17,10 @@ open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain
 
 universe w
 
-/-- a run has only one end: two halted states reached from the same start are equal. So the end that a theorem below
+/-- a run arrives at the return address for the first time only once: two states that a run from the same start arrives in are equal. So the end that a theorem below
 gives is the end the caller sees. -/
-theorem end_unique {machine : Machine} {startState end1 end2 : machine.State} (h1 : Runs machine startState end1)
-    (n1 : Halted machine end1) (h2 : Runs machine startState end2) (n2 : Halted machine end2) : end1 = end2 := by
-  induction h1 with
-  | stop =>
-    cases h2 with
-    | stop => rfl
-    | step hs _ => unfold Halted at n1; rw [n1] at hs; cases hs
-  | step hs _ ih =>
-    cases h2 with
-    | stop => unfold Halted at n2; rw [n2] at hs; cases hs
-    | step hs' h2' => rw [hs] at hs'; cases hs'; exact ih n1 h2'
+theorem end_unique {machine : Machine} {address : UInt64} {startState end1 end2 : machine.State} (h1 : RunsTo machine address startState end1)
+    (h2 : RunsTo machine address startState end2) : end1 = end2 := h1.unique h2
 
 /-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −1, −2 and −3 -/
 theorem endsWith_finishes {machine : Machine} {startState finishState : machine.State} {call : Call} {out : List UInt8}
@@ -37,8 +28,8 @@ theorem endsWith_finishes {machine : Machine} {startState finishState : machine.
     (Finishes machine startState call out finishState) ∧
       (((machine.observe finishState).register machine.mapping.status = 0) ∨
         ((machine.observe finishState).register machine.mapping.status = 1)) := by
-  obtain ⟨r, pc, st, rest⟩ := h
-  refine ⟨⟨r, pc, by rw [st]; exact ok_ne_oom out, rest⟩, ?_⟩
+  obtain ⟨r, st, rest⟩ := h
+  refine ⟨⟨r, by rw [st]; exact ok_ne_oom out, rest⟩, ?_⟩
   rw [st]; split
   · exact .inr rfl
   · exact .inl rfl

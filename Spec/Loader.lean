@@ -26,8 +26,7 @@ def CompileCorrectLoaded {P : Type} [Program P] (machine : Machine) (X W : machi
     LoaderMaps X W startState call compiled.code →
     (encodeOutput (f argument)).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
-    ∃ finishState, Runs machine startState finishState ∧
-      (machine.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
@@ -35,8 +34,7 @@ def CompileCorrectLoaded {P : Type} [Program P] (machine : Machine) (X W : machi
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
-      Halted machine finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 /-- `CompileRuns` for start states that also meet `LoaderMaps X W`. -/
 def CompileRunsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.State → Nat → Prop)
@@ -48,14 +46,12 @@ def CompileRunsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.
     StartCorrect machine startState call compiled.code (encodeInput argument) →
     LoaderMaps X W startState call compiled.code →
     (encodeOutput (f argument)).length ≤ call.outputLength →
-    ∃ finishState, Runs machine startState finishState ∧
-      (machine.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       ((machine.observe finishState).register machine.mapping.status = oomFlag ↔
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
-      Halted machine finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 end Proven.Top.Alloc

@@ -49,7 +49,6 @@ Facts about their repository and semantics: `NOTES.md`.
 | `ArmDM` | the proof-side machine `Proven.Apc.Blocks.armDM`, `obsDM`, permissions `XD` / `WD`, the first `F_*` field lemmas |
 | `A64DM`, `A64Inst` | `a64DM : JT.A64Sem armDM XD WD` (`Nano/Run/A64Sem.lean`) |
 | `A64DMN` | `a64DMN`: the seven extra forms of `Nano/Run/A64SemN.lean` |
-| `HaltDM` | `armDM_halts : HaltsAbsent armDM` (Spec's machine) |
 | `ArmDMTop` | `obs_spec`, `armDM_lift`; `C_correct_armDM` / `C_runs_armDM` (C, then rv2arm) |
 | `ArmDMNTop`, `ArmDMETop`, `ArmDMNanoTop` | native tops that still carry a premise (`NativeTemplatesOK`, `EncOKN`, `JT.StepOK`) |
 | `ArmDMRelease` | the release theorems above (`ArmDMNanoTop` with `JT.stepOK`) |

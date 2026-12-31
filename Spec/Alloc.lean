@@ -109,7 +109,7 @@ def KeptRegisters (machine : Machine) (startState finishState : machine.State) :
   ∀ r ∈ machine.mapping.kept, (machine.observe finishState).register r = (machine.observe startState).register r
 
 /-- `CompileRunsWeak` plus (2) kept registers, (3) configured, (4) only the result prefix of the output block may change,
-(5) the finish state is Halted -/
+(5) the run ends when it arrives at the return address for the first time -/
 def CompileRuns {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
@@ -117,18 +117,16 @@ def CompileRuns {P : Type} [Program P] (machine : Machine) (compile : P → Opti
     Computes program f encodeInput encodeOutput →
     StartCorrect machine startState call compiled.code (encodeInput argument) →
     (encodeOutput (f argument)).length ≤ call.outputLength →
-    ∃ finishState, Runs machine startState finishState ∧
-      (machine.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       ((machine.observe finishState).register machine.mapping.status = oomFlag ↔
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
-      Halted machine finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 /-- `CompileCorrectWeak` plus (1) the length register, (2) kept registers, (3) configured, (4) only the result prefix of
-the output block and the work block may change, (5) the finish state is Halted -/
+the output block and the work block may change, (5) the run ends when it arrives at the return address for the first time -/
 def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
@@ -137,8 +135,7 @@ def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → O
     StartCorrect machine startState call compiled.code (encodeInput argument) →
     (encodeOutput (f argument)).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
-    ∃ finishState, Runs machine startState finishState ∧
-      (machine.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
@@ -147,7 +144,6 @@ def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → O
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
-      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
-      Halted machine finishState
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 end Proven.Top.Alloc

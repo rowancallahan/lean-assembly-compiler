@@ -81,7 +81,7 @@ Conclusion: a con-leche model `M` of the prelude's env extended by the program's
   loop its `Nat.rec` translation): `Denotes (tr (genDef …).val) (M.cval n)`;
 * the machine code compiled from `src` finishes as `CompileCorrect` promises (`Finishes`: returns, no out-of-memory
   flag, `v` in the output block and its length in the length register, other memory unchanged, kept registers kept,
-  configured, halted (no step at the finish)) whenever `o`'s main has the value `v`;
+  configured) whenever `o`'s main has the value `v`;
 * `DenotesMainV M inp v`: `encL v` DENOTES some `Y` in `M`, and `tr mainX` at `⟦encL inp⟧` denotes that same `Y`.
   (`Denotes` is functional, so `Y` is THE denotation of `encL v`, `encL_den_unique`; and distinct byte lists shorter
   than `2^64` denote distinct sets in `M`, `close_prog`'s last conjunct, from the stored `bool_sep`.)

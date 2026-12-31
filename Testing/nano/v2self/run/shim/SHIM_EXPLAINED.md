@@ -76,17 +76,13 @@ Same idea, other names: arguments in `x0..x3` and `x14` instead of `a0..a3` and 
 `sp` is `x19`. On Apple Silicon, executable memory must be requested with `MAP_JIT`, writing to it is switched on and
 off with `pthread_jit_write_protect_np`, and the cache call is `sys_icache_invalidate`.
 
-## 9. The return address, and the proved "halting" premise
-Since the halting change (Testing/notes/archive/HALT.md), `StartCorrect` has two premises about the return address:
-`returnInRam` (it lies in the machine's RAM window) and `returnAbsent` (no byte is loaded there, so the machine cannot
-fetch an instruction and stops). The proved conclusion `Halted machine finishState` relies on them.
-**The shims do not meet these premises.** `jalr ra, …` / `blr …` set the return address to the next instruction of
-the shim's own `main`, in the shim's loaded, executable text, and outside the proved RAM window. On return the CPU
-keeps running the shim, which is the point: the shim must regain control to write the output. So under QEMU or
-natively, `Halted` says nothing about these runs. The rest of the conclusion (output, length, frame, kept registers)
-does not depend on the two premises. (`nanorun` places the return address at guest `0x80000000`, inside its RAM block,
-and stops when the PC reaches it. That meets `returnInRam` but not, literally, `returnAbsent`: the 4 bytes there are
-mapped, just never executed.)
+## 9. The return address
+`StartCorrect` asks that the return address lies in the machine's RAM window (`returnInRam`) and in none of the call's blocks
+(`returnOutside`); memory may exist there. The conclusion `RunsTo` says that the run arrives there, and that this is the
+first time. So the shim's own next instruction may stand at the return address, as `jalr ra, …` / `blr …` put it, and the shim
+goes on from there with the registers and the memory that the theorem states.
+**One premise the shims do not meet:** the return address is in the shim's text, outside the proved RAM window. (`nanorun` places it
+at guest `0x80000000`, inside its RAM block, and stops when the PC reaches it: that meets both.)
 
 ## 10. The length of the output block (2026-12-30)
 The shims pass it (a4, x14, r9): a longer output stops with status -3 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun

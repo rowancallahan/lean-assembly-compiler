@@ -19,7 +19,9 @@ theorem C_outcome_native_release_armDM :
   Eq.subst (motive := fun o => CompileOutcome (armDMWith o)
       (fun s call code _ => LoaderMaps (machine := armDMWith o) ArmDMExecutable ArmDMWritable s call code) compileNano)
     (funext obs_spec)
-    (C_outcome_g (JT.natLaws a64DMN (JT.natLawsOK a64DMN)) armDM_haltsW genNano (genOKG_nano JT.stepOK) (by decide))
+    (outcome_of_masked (M := armDM) (ld := fun s call code _ => LoaderMaps (machine := armDM) XD WD s call code) (ldM := fun ret b => JT.PermLoader (M := masked armDM ret b) XD (JT.notAt ret WD)) (by decide)
+      (fun sc hl _ => JT.loader_masked (M := armDM) sc hl) fun _ _ =>
+      C_outcome_g (JT.natLaws (JT.maskedA64N a64DMNi) (JT.natLawsOK (JT.maskedA64N a64DMNi))) masked_stops genNano (genOKG_nano JT.stepOK) (Nat.le_refl (2 ^ 31)))
 
 /-- **with enough work memory no list is ever full** (the generic `never_full_g`; moved to the Spec machine as above) -/
 theorem never_full_armDM : NeverFull Proven.Top.armDM (fun s call code _ => LoaderMaps ArmDMExecutable ArmDMWritable s call code) compileNano :=

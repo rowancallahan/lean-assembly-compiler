@@ -40,7 +40,7 @@ def SelfExprLoaded (machine : Machine) (Xp Wp : machine.State → Nat → Prop) 
     compile ⟨SrcGen.X0⟩ = some compiled → StartCorrect machine startState call compiled.code a.1 →
     LoaderMaps Xp Wp startState call compiled.code →
     (mC a.1).length ≤ call.outputLength → memoryNeeded compiled a.1 ≤ call.workLength →
-    ∃ finishState, Runs machine startState finishState ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress (mC a.1).length = some (mC a.1) ∧
       Ev (progOf oC) [.l a.1] mainX (.l (mC a.1))
 
