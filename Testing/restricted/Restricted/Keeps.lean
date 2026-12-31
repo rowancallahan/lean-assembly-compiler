@@ -8,7 +8,10 @@ abbrev St := SequentialState RegisterType trivialChoiceSource
 
 /-- Registers `execute` run in User mode may not write. -/
 def fixedRegs : List Register :=
-  [.cur_privilege, .hart_state, .mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n]
+  [.cur_privilege, .hart_state, .mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n,
+   .misa, .mie, .mcounteren, .scounteren, .menvcfg, .senvcfg, .mseccfg, .mscratch, .sscratch,
+   .mstateen0, .mstateen1, .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3,
+   .mepc, .sepc]
 
 /-- All of mstatus but FS (13-14), VS (9-10) and SD (63): float and vector code sets these. -/
 def execMask : BitVec 64 := ~~~((3#64 <<< 9) ||| (3#64 <<< 13) ||| (1#64 <<< 63))

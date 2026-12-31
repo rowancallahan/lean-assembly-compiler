@@ -16,13 +16,16 @@ theorem Rights.refl (s : St) : Rights s s := ⟨fun _ _ => rfl, rfl⟩
 theorem Rights.trans {a b c : St} (h : Rights a b) (g : Rights b c) : Rights a c :=
   ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.mstatus.trans h.mstatus⟩
 
-/-- Still in User mode, and mstatus as before but for FS, VS, SD. -/
+/-- Still in User mode, mstatus as before but for FS, VS, SD, and the saved trap addresses
+`mepc`, `sepc` as before. -/
 def Stayed (s t : St) : Prop :=
   t.regs.get? .cur_privilege = some .User ∧
-  (t.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask)
+  (t.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask) ∧
+  t.regs.get? .mepc = s.regs.get? .mepc ∧ t.regs.get? .sepc = s.regs.get? .sepc
 
 theorem Stayed.of_same {s t : St} (h : Same s t) (u : User s) : Stayed s t :=
-  ⟨(h.regs _ (by simp [fixedRegs])).trans u, h.mstatus⟩
+  ⟨(h.regs _ (by simp [fixedRegs])).trans u, h.mstatus, h.regs _ (by simp [fixedRegs]),
+    h.regs _ (by simp [fixedRegs])⟩
 
 /-- Trapped to Machine mode, with `reg` the program counter (`nextPC` inside the step, `PC` after). -/
 def TrappedM (reg : Register) (s t : St) : Prop :=
@@ -229,7 +232,8 @@ theorem handler_spec [QuietHooks] {sv : Step} {s t : St} {r : Unit} (u : User s)
         have e := writeReg_ok h
         subst e
         refine ⟨⟨fun q hq => get_set_ne (fun e => ?_), by rw [get_set_ne (by decide)]⟩,
-          Or.inl ⟨(get_set_ne (by decide)).trans u, by rw [get_set_ne (by decide)]⟩⟩
+          Or.inl ⟨(get_set_ne (by decide)).trans u, by rw [get_set_ne (by decide)],
+            get_set_ne (by decide), get_set_ne (by decide)⟩⟩
         subst e; simp [rightsRegs] at hq
     | Ext_CSR_Check_Failure a => exact nothing h
     | Ext_ControlAddr_Check_Failure a => exact nothing h
@@ -362,7 +366,9 @@ theorem first_spec [QuietHooks] {n : Nat} {w : Bool} {s t : St} {sv : Step} (u :
           = (s.regs.get? .mstatus).map (· &&& execMask) := by
         rw [b.mstatus, get_set_ne (by decide), a.mstatus]
       have ut : User t := (keep _ (by simp [fixedRegs]) (by decide)).trans u
-      refine ⟨ut, ⟨fun q hq => keep q ?_ ?_, ?_⟩, ⟨ut, ms⟩, good, Or.inr ?_⟩
+      refine ⟨ut, ⟨fun q hq => keep q ?_ ?_, ?_⟩,
+        ⟨ut, ms, keep _ (by simp [fixedRegs]) (by decide),
+          keep _ (by simp [fixedRegs]) (by decide)⟩, good, Or.inr ?_⟩
       · revert hq; simp [rightsRegs, fixedRegs]; grind
       · rintro rfl; simp [rightsRegs] at hq
       · have := congrArg (Option.map (· &&& trapMask)) ms
@@ -389,7 +395,9 @@ theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
   have u2 : User s2 := by
     unfold User
     rw [o2 _ (by decide)]; exact (same.regs _ (by simp [fixedRegs])).trans u
-  have ms2 : Stayed s s2 := ⟨u2, by rw [o2 _ (by decide)]; exact same.mstatus⟩
+  have ms2 : Stayed s s2 := ⟨u2, by rw [o2 _ (by decide)]; exact same.mstatus,
+    by rw [o2 _ (by decide)]; exact same.regs _ (by simp [fixedRegs]),
+    by rw [o2 _ (by decide)]; exact same.regs _ (by simp [fixedRegs])⟩
   obtain ⟨sv, s3, k1, h⟩ := bind_ok (x := first n w) h
   obtain ⟨u3, r3, st3, good, hart⟩ := first_spec u2 k1
   obtain ⟨_, s4, k2, h⟩ := bind_ok (x := handler sv) h
@@ -411,9 +419,12 @@ theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
     all_goals rintro rfl; simp [rightsRegs] at hq
   refine ⟨rt, ?_⟩
   rcases out with stay | ⟨trap, hart4⟩
-  · refine Or.inl ⟨?_, ?_⟩
-    · rw [keep _ (by decide) (by decide) (by decide)]; exact stay.1
-    · rw [keep _ (by decide) (by decide) (by decide), stay.2, st3.2, ms2.2]
+  · refine Or.inl ⟨?_, ?_, ?_, ?_⟩
+    all_goals rw [keep _ (by decide) (by decide) (by decide)]
+    · exact stay.1
+    · rw [stay.2.1, st3.2.1, ms2.2.1]
+    · rw [stay.2.2.1, st3.2.2.1, ms2.2.2.1]
+    · rw [stay.2.2.2, st3.2.2.2, ms2.2.2.2]
   · -- a trap: the step was not a wait, so the hart is active and `nextPC` reaches `PC`
     have active : s4.regs.get? .hart_state = some (.HART_ACTIVE ()) := by
       rcases hart with ⟨x, rfl⟩ | a
@@ -438,7 +449,13 @@ theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
 
 /-- After one step begun in User mode the machine is still in User mode, or it has trapped: the
 program counter is the one the trap vector register gives for the cause, and that register is as it
-was before the step. -/
+was before the step.
+
+The hypothesis `h` leaves out the steps that end in an error of the model (`Sail.Error`):
+`User` (the model's own exception: `internal_error`, something it does not implement), `Assertion`
+(a `sail_assert` that fails), `Unreachable` (a register is read that the state does not hold),
+`OutOfMemoryRange` (a byte is read that `mem` does not hold) and `Exit`. Nothing is claimed about
+those. `Restricted/Instr.lean` runs one instruction of each group to an `.ok` end. -/
 theorem user_step [QuietHooks] (n : Nat) (w b : Bool) (s s' : St)
     (hu : s.regs.get? .cur_privilege = some .User) (h : try_step n w s = .ok b s') :
     s'.regs.get? .cur_privilege = some .User ∨
@@ -455,5 +472,64 @@ theorem user_step [QuietHooks] (n : Nat) (w b : Bool) (s s' : St)
   · exact Or.inl stay.1
   · exact Or.inr (Or.inl ⟨p, r.regs _ (by simp [rightsRegs]), rest⟩)
   · exact Or.inr (Or.inr ⟨p, r.regs _ (by simp [rightsRegs]), rest⟩)
+
+/- STATEMENT 2 -/
+
+/-- One step begun in User mode changes no register that holds rights, trap or not (`rightsRegs`:
+mtvec, stvec, medeleg, mideleg, satp, pmpcfg, pmpaddr, misa, mie, mcounteren, scounteren, menvcfg,
+senvcfg, mseccfg, mscratch, sscratch, mstateen, sstateen). If the machine is still in User mode it
+has also kept mepc and sepc, and all of mstatus but FS, VS, SD. After a trap mstatus may differ
+in FS, VS, SD and in what the trap itself writes: SIE, MIE, SPIE, MPIE, SPP, MPP, SPELP, MPELP. -/
+theorem user_step_rights [QuietHooks] (n : Nat) (w b : Bool) (s s' : St)
+    (hu : s.regs.get? .cur_privilege = some .User) (h : try_step n w s = .ok b s') :
+    (∀ r ∈ rightsRegs, s'.regs.get? r = s.regs.get? r) ∧
+    (s'.regs.get? .mstatus).map (· &&& trapMask) = (s.regs.get? .mstatus).map (· &&& trapMask) ∧
+    (s'.regs.get? .cur_privilege = some .User →
+      (s'.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask) ∧
+      s'.regs.get? .mepc = s.regs.get? .mepc ∧ s'.regs.get? .sepc = s.regs.get? .sepc) := by
+  obtain ⟨r, out⟩ := step_spec n w b s s' hu h
+  refine ⟨r.regs, r.mstatus, fun u => ?_⟩
+  rcases out with stay | ⟨p, _⟩ | ⟨p, _⟩
+  · exact stay.2
+  · cases u.symm.trans p
+  · cases u.symm.trans p
+
+/- The masks, field by field, with the model's own names. -/
+
+theorem field {a b m : BitVec 64} (h : a &&& m = b &&& m) (hi lo : Nat)
+    (hm : Sail.BitVec.extractLsb m hi lo = BitVec.allOnes _) :
+    Sail.BitVec.extractLsb a hi lo = Sail.BitVec.extractLsb b hi lo := by
+  have := congrArg (fun x => Sail.BitVec.extractLsb x hi lo) h
+  simpa only [Sail.BitVec.extractLsb, BitVec.extractLsb, BitVec.extractLsb'_and,
+    show BitVec.extractLsb' lo (hi - lo + 1) m = BitVec.allOnes _ from hm,
+    BitVec.and_allOnes] using this
+
+/-- Fields no step from User mode changes, not even by trapping. -/
+theorem fields_always {a b : BitVec 64} (h : a &&& trapMask = b &&& trapMask) :
+    _get_Mstatus_MPRV a = _get_Mstatus_MPRV b ∧ _get_Mstatus_SUM a = _get_Mstatus_SUM b ∧
+    _get_Mstatus_MXR a = _get_Mstatus_MXR b ∧ _get_Mstatus_TVM a = _get_Mstatus_TVM b ∧
+    _get_Mstatus_TW a = _get_Mstatus_TW b ∧ _get_Mstatus_TSR a = _get_Mstatus_TSR b ∧
+    _get_Mstatus_XS a = _get_Mstatus_XS b := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact field h 17 17 (by decide)
+  · exact field h 18 18 (by decide)
+  · exact field h 19 19 (by decide)
+  · exact field h 20 20 (by decide)
+  · exact field h 21 21 (by decide)
+  · exact field h 22 22 (by decide)
+  · exact field h 16 15 (by decide)
+
+/-- Fields a step that stays in User mode does not change either. -/
+theorem fields_no_trap {a b : BitVec 64} (h : a &&& execMask = b &&& execMask) :
+    _get_Mstatus_SIE a = _get_Mstatus_SIE b ∧ _get_Mstatus_MIE a = _get_Mstatus_MIE b ∧
+    _get_Mstatus_SPIE a = _get_Mstatus_SPIE b ∧ _get_Mstatus_MPIE a = _get_Mstatus_MPIE b ∧
+    _get_Mstatus_SPP a = _get_Mstatus_SPP b ∧ _get_Mstatus_MPP a = _get_Mstatus_MPP b := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact field h 1 1 (by decide)
+  · exact field h 3 3 (by decide)
+  · exact field h 5 5 (by decide)
+  · exact field h 7 7 (by decide)
+  · exact field h 8 8 (by decide)
+  · exact field h 12 11 (by decide)
 
 end Restricted

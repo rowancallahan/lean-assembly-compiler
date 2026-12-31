@@ -1,29 +1,35 @@
 /- Planted mistakes: wrong versions of the statements, each shown to be false. -/
+import Restricted.Instr
 import Restricted.Witness
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace Restricted
 
-/-- WRONG: a step from User mode ends in User mode. (The trap is left out.) -/
+/-- WRONG, statement 1 without the trap cases: a step from User mode ends in User mode. -/
 theorem planted_no_trap : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
     s'.regs.get? .cur_privilege = some .User) := by
   intro wrong
-  obtain ⟨t, run, priv, _⟩ := interrupted_runs
-  have u : User interrupted := by simp [User, interrupted, Std.ExtDHashMap.get?_insert]
-  cases priv.symm.trans (wrong _ _ _ u run)
+  have r := machine_ready 0x00000073#32 0#64 .User
+  obtain ⟨t, run, priv, _⟩ := run_ecall _ r
+  cases priv.symm.trans (wrong _ _ _ r.user run)
 
-/-- WRONG: after a step the program counter is the old one plus 4, or the machine stays in User
-mode. (No trap goes elsewhere.) -/
-theorem planted_no_jump : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
-    s'.regs.get? .cur_privilege = some .User ∨
-    s'.regs.get? .PC = (s.regs.get? .PC).map (· + 4#64)) := by
+/-- WRONG, statement 1 without the User hypothesis: no step changes mtvec. -/
+theorem planted_mtvec_changes : ¬ (∀ (s s' : St) (b : Bool), try_step 0 false s = .ok b s' →
+    s'.regs.get? .mtvec = s.regs.get? .mtvec) := by
   intro wrong
-  obtain ⟨t, run, priv, pc⟩ := interrupted_runs
-  have u : User interrupted := by simp [User, interrupted, Std.ExtDHashMap.get?_insert]
-  rcases wrong _ _ _ u run with h | h
-  · cases priv.symm.trans h
-  · rw [pc] at h
-    simp [interrupted, Std.ExtDHashMap.get?_insert] at h
+  have r := machine_ready 0x30511073#32 0#64 .Machine
+  obtain ⟨t, run, new⟩ := run_csrw_mtvec _ r
+  have := (new.symm.trans (wrong _ _ _ run)).trans r.mtvec
+  simp at this
+
+/-- WRONG, statement 2 with mepc kept also when there is a trap. -/
+theorem planted_mepc_kept : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
+    s'.regs.get? .mepc = s.regs.get? .mepc) := by
+  intro wrong
+  have r := machine_ready 0x00000073#32 0#64 .User
+  obtain ⟨t, run, saved⟩ := run_ecall_mepc _ r
+  have := (saved.symm.trans (wrong _ _ _ r.user run)).trans r.mepc
+  simp at this
 
 /-- The rule behind the proof refuses an instruction that writes `mtvec`. -/
 theorem planted_write_mtvec (s0 : St) (v : BitVec 64) (other : s0.regs.get? .mtvec ≠ some v) :

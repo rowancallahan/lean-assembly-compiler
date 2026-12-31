@@ -20,13 +20,29 @@ theorem K_choose {s0 : St} (p : Primitive) [Post p.reflect] (h : ∀ a : p.refle
 def Still {α} (x : SailM α) : Prop :=
   ∀ s : St, match x s with | .ok _ s' => s'.regs = s.regs | .error _ s' => s'.regs = s.regs
 
+/-- A computation that changes no register of `fixedRegs` and no mstatus field of `execMask`. -/
+def Harmless {α} (x : SailM α) : Prop :=
+  ∀ s : St, match x s with | .ok _ t => Same s t | .error _ t => Same s t
+
 /-- ASSUMPTION about the model. It declares four platform hooks as bare axioms (RiscvExtras.lean);
-nothing is known about them. We assume they leave the registers alone. -/
+nothing is known about them. We assume only that they keep `Same`: they may change any other
+register, and memory. -/
 class QuietHooks : Prop where
-  term_write : ∀ {α : Type} (x : α), Still (plat_term_write x)
-  load_reservation : ∀ a n, Still (load_reservation a n)
-  cancel_reservation : ∀ u, Still (cancel_reservation u)
-  random_bits : ∀ u, Still (get_16_random_bits u)
+  term_write : ∀ {α : Type} (x : α), Harmless (plat_term_write x)
+  load_reservation : ∀ a n, Harmless (load_reservation a n)
+  cancel_reservation : ∀ u, Harmless (cancel_reservation u)
+  random_bits : ∀ u, Harmless (get_16_random_bits u)
+
+theorem Same.trans {a b c : St} (h : Same a b) (g : Same b c) : Same a c :=
+  ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.mstatus.trans h.mstatus⟩
+
+theorem K_harmless {s0 : St} {α} [Post α] (x : SailM α) (h : Harmless x) (hp : ∀ a : α, Post.P a) :
+    K s0 x := by
+  intro s hs
+  have := h s
+  split <;> rename_i heq <;> rw [heq] at this
+  · exact ⟨hs.trans this, hp _⟩
+  · exact hs.trans this
 
 abbrev User (s0 : St) : Prop := s0.regs.get? .cur_privilege = some .User
 
@@ -129,17 +145,17 @@ theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.writeByte (a : Nat) (v : BitVe
   exact K_still _ (still_writeByte a v) (fun _ => trivial)
 
 theorem keeps.plat_term_write [QuietHooks] {α : Type} (x : α) : K s0 (plat_term_write x) :=
-  K_still _ (QuietHooks.term_write x) (fun _ => trivial)
+  K_harmless _ (QuietHooks.term_write x) (fun _ => trivial)
 
 theorem keeps.load_reservation [QuietHooks] (a : Arch.pa) (n : Nat) :
     K s0 (load_reservation a n) :=
-  K_still _ (QuietHooks.load_reservation a n) (fun _ => trivial)
+  K_harmless _ (QuietHooks.load_reservation a n) (fun _ => trivial)
 
 theorem keeps.cancel_reservation [QuietHooks] (u : Unit) : K s0 (cancel_reservation u) :=
-  K_still _ (QuietHooks.cancel_reservation u) (fun _ => trivial)
+  K_harmless _ (QuietHooks.cancel_reservation u) (fun _ => trivial)
 
 theorem keeps.get_16_random_bits [QuietHooks] (u : Unit) : K s0 (get_16_random_bits u) :=
-  K_still _ (QuietHooks.random_bits u) (fun _ => trivial)
+  K_harmless _ (QuietHooks.random_bits u) (fun _ => trivial)
 
 end
 

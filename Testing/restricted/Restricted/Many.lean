@@ -1,0 +1,44 @@
+/- Many steps: User mode until the first trap, and that trap goes to the start's vector. -/
+import Restricted.Theorem
+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
+
+namespace Restricted
+
+/-- One step that ends `.ok`, whatever its number and wait flag. -/
+def StepTo (s t : St) : Prop := ∃ n w b, try_step n w s = .ok b t
+
+inductive Steps : Nat → St → St → Prop
+  | nil (s) : Steps 0 s s
+  | cons {k s t u} : StepTo s t → Steps k t u → Steps (k + 1) s u
+
+/-- Steps in which every state, first and last too, is in User mode. -/
+inductive UserRun : Nat → St → St → Prop
+  | nil {s} : User s → UserRun 0 s s
+  | cons {k s t u} : User s → StepTo s t → UserRun k t u → UserRun (k + 1) s u
+
+/-- `t` is where the vector registers of `s` send a trap: the program counter, the privilege. -/
+def TrapOf (s t : St) : Prop := AtM s t (t.regs.get? .PC) ∨ AtS s t (t.regs.get? .PC)
+
+theorem TrapOf.of_rights {a s t : St} (r : Rights a s) (h : TrapOf s t) : TrapOf a t := by
+  rcases h with ⟨p, v, c, pc, h1, h2⟩ | ⟨p, v, c, pc, h1, h2⟩
+  · exact Or.inl ⟨p, v, c, pc, (r.regs _ (by simp [rightsRegs])).symm.trans h1, h2⟩
+  · exact Or.inr ⟨p, v, c, pc, (r.regs _ (by simp [rightsRegs])).symm.trans h1, h2⟩
+
+/-- Either all `n` steps stay in User mode, or there is a first step that leaves it: before it the
+run is in User mode, and it lands where the START state's trap vector says. -/
+theorem many_steps [QuietHooks] {n : Nat} {s s' : St} (u : User s) (h : Steps n s s') :
+    UserRun n s s' ∨ ∃ k j t v, k + 1 + j = n ∧ UserRun k s t ∧ StepTo t v ∧ TrapOf s v ∧
+      Steps j v s' := by
+  induction h with
+  | nil s => exact Or.inl (.nil u)
+  | @cons k s t w one rest ih =>
+    obtain ⟨m, f, b, e⟩ := one
+    obtain ⟨r, out⟩ := step_spec m f b s t u e
+    rcases out with stay | trap
+    · rcases ih stay.1 with all | ⟨i, j, a, v, len, run, last, to, after⟩
+      · exact Or.inl (.cons u ⟨m, f, b, e⟩ all)
+      · exact Or.inr ⟨i + 1, j, a, v, by omega, .cons u ⟨m, f, b, e⟩ run, last,
+          to.of_rights r, after⟩
+    · exact Or.inr ⟨0, k, s, t, by omega, .nil u, ⟨m, f, b, e⟩, trap, rest⟩
+
+end Restricted

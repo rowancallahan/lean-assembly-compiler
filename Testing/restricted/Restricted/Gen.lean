@@ -247,7 +247,7 @@ def byHand : List Name :=
    ``LeanRV64D.Functions.zicfilp_restore_elp_on_xret,
    -- printing; only behind `get_config_print_instr`, which is false
    ``LeanRV64D.Functions.assembly_forwards, ``LeanRV64D.Functions.instruction_to_str,
-   ``LeanRV64D.Functions.pmpWriteCfgReg, ``LeanRV64D.Functions.pmpWriteAddrReg]
+   ``LeanRV64D.Functions.set_xepc, ``LeanRV64D.Functions.pmpWriteCfgReg, ``LeanRV64D.Functions.pmpWriteAddrReg]
 
 private def run (root : Syntax) (withRoot : Bool) : CommandElabM Unit := do
     let rootName ← liftCoreM <| realizeGlobalConstNoOverload root

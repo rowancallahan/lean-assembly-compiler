@@ -11,3 +11,9 @@ path = "../../../deps/sail-riscv-lean-435"
 [[lean_lib]]
 name = "Restricted"
 globs = ["Restricted.+"]
+
+# the repository's symbolic executor for this model (it imports only Lean), for the witnesses
+[[lean_lib]]
+name = "SailEvalRef"
+srcDir = "../.."
+globs = ["Nano.Base.Riscv.Steps.SailEval"]

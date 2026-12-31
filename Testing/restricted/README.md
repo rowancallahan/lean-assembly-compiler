@@ -14,18 +14,35 @@ One step (`try_step`) begun in User mode ends with the machine
 
 Every instruction word, exceptions and interrupts, direct and vectored mode.
 
+## Statement 2 (`user_step_rights`)
+The same step changes none of: mtvec, stvec, medeleg, mideleg, satp, pmpcfg, pmpaddr, misa, mie,
+mcounteren, scounteren, menvcfg, senvcfg, mseccfg, mscratch, sscratch, mstateen0-3, sstateen0-3.
+mstatus, field by field (`fields_always`, `fields_no_trap`):
+* never changed: MPRV, SUM, MXR, TVM, TW, TSR, XS, and every bit not named below;
+* changed only by a trap: SIE, MIE, SPIE, MPIE, SPP, MPP, SPELP, MPELP;
+* may change without a trap: FS, VS, SD (float and vector code).
+mepc and sepc are unchanged when the machine is still in User mode after the step.
+
+## Many steps (`many_steps`, Restricted/Many.lean)
+Either all `n` steps stay in User mode, or there is a first one that leaves it, and it lands where
+the START state's trap vector says.
+
 ## What it does not say
-* Only steps that end `.ok`. A step that ends in a model error (failed assertion,
-  `internal_error`) is not covered. We have not listed which states do that.
+* Only steps that end `.ok`. Not covered: the model's errors `User` (`internal_error`,
+  unimplemented), `Assertion`, `Unreachable` (missing register), `OutOfMemoryRange`, `Exit`.
+  We have not listed which states lead to them.
 * `QuietHooks` is assumed: the model declares `plat_term_write`, `load_reservation`,
-  `cancel_reservation`, `get_16_random_bits` as bare axioms, which could write any register.
-  It is an assumption about the model, not about the state; no state can discharge it.
-* One step. Nothing about many steps, or about what the handler does.
-* Memory is not mentioned (that is statement 3, PMP).
+  `cancel_reservation`, `get_16_random_bits` as bare axioms, which could do anything. Assumed only:
+  they change none of the registers above, nor mstatus but FS, VS, SD. Memory is not mentioned.
+  It is an assumption about the model; no state can discharge it. It is needed for the whole
+  statement: there is no version without it for steps that reach no hook.
+* Memory is not mentioned (statement 3, PMP).
 
 ## Not empty
-`interrupted_runs` (a User state that traps) and `asleep_runs` (a User state that stays) show the
-hypotheses can be met. Neither fetches an instruction: there is no witness yet that runs one.
+Restricted/Instr.lean runs one instruction from a concrete User state (`machine`): `addi`, `jal`,
+`ld`, `sd`, `csrr cycle` stay in User mode; `csrr mstatus` and `ecall` trap to Machine; `ecall`
+with medeleg bit 8 traps to Supervisor. No float, vector or atomic instruction is run.
+Witness.lean has a timer interrupt and a sleeping `wfi`.
 `Restricted/Planted.lean`: wrong versions, proved false.
 
 ## Files
@@ -36,4 +53,9 @@ hypotheses can be met. Neither fetches an instruction: there is no witness yet t
 | Gen.lean | the tactic `keeps`, and a command that proves it for every function reached |
 | Manual.lean | by hand: the mutual recursion, the page walk, `write_CSR`, `doCSR` |
 | Execute.lean, Step.lean | runs the command; Step also has the trap |
-| Theorem.lean | the step |
+| Theorem.lean | statements 1 and 2 |
+| Many.lean | many steps |
+| Instr.lean, Witness.lean | runs from concrete states |
+| Planted.lean | planted mistakes |
+
+Instr.lean uses the repository's symbolic executor `Nano/Base/Riscv/Steps/SailEval.lean`.

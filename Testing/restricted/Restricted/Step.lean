@@ -74,7 +74,9 @@ def trapMask : BitVec 64 := execMask &&& ~~~((1#64 <<< 1) ||| (1#64 <<< 3) ||| (
 
 /-- Registers no step begun in User mode changes, trap or not. -/
 def rightsRegs : List Register :=
-  [.mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n]
+  [.mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n, .misa, .mie, .mcounteren,
+   .scounteren, .menvcfg, .senvcfg, .mseccfg, .mscratch, .sscratch, .mstateen0, .mstateen1,
+   .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3]
 
 structure Frame (s t : St) : Prop where
   regs : ∀ r ∈ rightsRegs, t.regs.get? r = s.regs.get? r
