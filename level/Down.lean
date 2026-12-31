@@ -6,9 +6,9 @@ set_option autoImplicit false
 namespace Level
 variable {U : Type}
 /-! ## Our tables -/
-/-- where our things lie. As the processor names them: the 256 pieces of 16 bytes at which the gates point, and the end of the stack for the way up. In real memory: `lo` to `hi`, and the page tables, `tlo` to `thi`: both are ours, and ring 3 must not see them; between `lo` and `hi` the tables of segments and gates, the task state, and the 48 bytes of the stack. `phys`: how many bits a real address has on this processor -/
+/-- where our things lie. As the processor names them: the 256 pieces of 16 bytes at which the gates point, and the end of the stack for the way up. In real memory: `lo` to `hi`, and the page tables, `tlo` to `thi`: both are ours, and ring 3 must not see them; between `lo` and `hi` the tables of segments and gates, the task state, the 48 bytes of the stack, and the 256 pieces. `phys`: how many bits a real address has on this processor -/
 structure Ours where
-  (stubs stack lo hi tlo thi gdtAt idtAt tssAt stackAt phys : Nat)
+  (stubs stack lo hi tlo thi gdtAt idtAt tssAt stackAt stubsAt phys : Nat)
 /-- `size` bytes from the address `a` on are the bytes from `b` on in real memory, one after the other -/
 def Flat (s : State U) (a size b : Nat) : Prop := ∀ (i : Nat), i < size → (translate s.mem s.rights.cr3 (a + i)).map (·.place) = some (b + i)
 /-- `size` bytes from `a` on are none of ours -/
@@ -30,6 +30,7 @@ structure Good (o : Ours) (s : State U) : Prop where
   idt : Flat s s.rights.idt 4096 o.idtAt
   tss : Flat s s.rights.tss 104 o.tssAt
   stack : Flat s (o.stack - 48) 48 o.stackAt
+  pieces : ∀ (i : Nat), i < 4096 → ∃ p, (translate s.mem s.rights.cr3 (o.stubs + i) = some p) ∧ (p.place = o.stubsAt + i) ∧ (p.exec = true)
   gates : ∀ (n : Nat), n < 256 → gate s n = ⟨o.stubs + 16 * n, 8, 0, 14, if n = 128 then 3 else 0, true⟩
   code : line s 8 = 0x00AF9B000000FFFF
   data3 : line s 0x1B = 0x00CFF3000000FFFF
@@ -37,15 +38,15 @@ structure Good (o : Ours) (s : State U) : Prop where
   task : s.read (s.rights.tss + 4) = o.stack
   ends : (s.rights.gdtLast = 55) ∧ (s.rights.idtLast = 4095) ∧ (s.rights.tssLast = 103)
   round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack ≤ 2 ^ 64) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
-  inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi)
-  apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt)
+  inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi) ∧ (o.lo ≤ o.stubsAt) ∧ (o.stubsAt + 4096 ≤ o.hi)
+  apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.stubsAt ∨ o.stubsAt + 4096 ≤ o.stackAt)
 /-! ## The statements -/
 /-- the machine is in our code: ring 0, at the piece for some number, interrupts off, on our stack -/
 def Landed (o : Ours) (t : State U) : Prop := (t.at'.cs = 8) ∧ (∃ n, (n < 256) ∧ (t.at'.rip = o.stubs + 16 * n)) ∧ (bit 9 t.at'.flags = false) ∧ (t.at'.rsp = o.stack - 40 ∨ t.at'.rsp = o.stack - 48)
 /-- a run of `n` steps that began in ring 3 and has not been in ring 0 before its end -/
 def Run {X : Type _} (P : X → State U → State U) (n : Nat) (f : Nat → State U) : Prop := ∀ (k : Nat), k < n → ((f k).ring = 3) ∧ (Step P (f k) (f (k + 1)))
-/-- **1. Ring 3 stays ring 3 until a trap, and a trap lands only at our addresses.** At each moment of any run no register of `Rights` has changed, and the machine is in ring 3 or has just landed in our code -/
-def ClaimUp {X : Type _} (G : State U → Prop) (o : Ours) (P : X → State U → State U) : Prop := ∀ (n : Nat) (f : Nat → State U), G (f 0) → (f 0).ring = 3 → Run P n f → ((f n).rights = (f 0).rights) ∧ (((f n).ring = 3) ∨ (Landed o (f n)))
+/-- **1. Ring 3 stays ring 3 until a trap, and a trap lands only at our addresses.** At each moment of any run no register of `Rights` has changed, nor a byte of the 256 pieces of code at these addresses, and the machine is in ring 3 or has just landed in our code -/
+def ClaimUp {X : Type _} (G : State U → Prop) (o : Ours) (P : X → State U → State U) : Prop := ∀ (n : Nat) (f : Nat → State U), G (f 0) → (f 0).ring = 3 → Run P n f → ((f n).rights = (f 0).rights) ∧ (((f n).ring = 3) ∨ (Landed o (f n))) ∧ (∀ (i : Nat), i < 4096 → (f n).mem (o.stubsAt + i) = (f 0).mem (o.stubsAt + i))
 /-- **2. The way up is always open**: whatever the reason, the processor finds its way to our code; and `int n` does so with 128 only: with any other number it is the fault 13 -/
 def ClaimLands (G : State U → Prop) (o : Ours) : Prop := ∀ (s : State U) (n rip : Nat), G s → s.ring = 3 → n < 256 →
   (∀ (code : Option Nat), ∃ t, (trap s .other n rip code = .goes t) ∧ (Landed o t)) ∧ (if n = 128 then ∃ t, (trap s .asked n rip none = .goes t) ∧ (Landed o t) else trap s .asked n rip none = .fault 13 (8 * n + 2))
@@ -150,13 +151,13 @@ theorem Flat.write {s : State U} {a b : Nat} {l : List UInt8} (h : Flat s a l.le
 variable {o : Ours} {X : Type _}
 /-- if nothing of ours has changed, nor a register of `Rights`, the tables are as good as before -/
 theorem Good.keep {s t : State U} (G : Good o s) (r : t.rights = s.rights) (same : ∀ (q : Nat), ((o.lo ≤ q ∧ q < o.hi) ∨ (o.tlo ≤ q ∧ q < o.thi)) → t.mem q = s.mem q) : (Good o t) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) := by
-  obtain ⟨i3, i4, i5, i6, i7, i8, i9, i10⟩ := G.inside
+  obtain ⟨i3, i4, i5, i6, i7, i8, i9, i10, _⟩ := G.inside
   have tab : ∀ (q : Nat), o.tlo ≤ q → q < o.thi → t.mem q = s.mem q := fun q h1 h2 => same q (.inr ⟨h1, h2⟩)
   have e : ∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a := fun a => by rw [r]; exact (translate_closed G.closed tab a).1
   have rd : ∀ {a size b : Nat}, Flat s a size b → o.lo ≤ b → b + size ≤ o.hi → ∀ {k : Nat}, k + 8 ≤ size → t.read (a + k) = s.read (a + k) := fun F h1 h2 k l => by
     rw [F.read l, (F.keep e).read l]; exact word_congr fun i hi => same _ (.inl ⟨by omega, by omega⟩)
   have ln : ∀ {sel : Nat}, sel / 8 * 8 + 8 ≤ 56 → line t sel = line s sel := fun h => by unfold line; rw [r]; exact rd G.gdt i3 i4 h
-  refine ⟨⟨by rw [r]; exact closed_same tab _ _ _ G.closed, by rw [r]; exact G.gdt.keep e, by rw [r]; exact G.idt.keep e, by rw [r]; exact G.tss.keep e, G.stack.keep e, fun n hn => ?_, by rw [ln (by decide)]; exact G.code, by rw [ln (by decide)]; exact G.data3, by rw [ln (by decide)]; exact G.code3,
+  refine ⟨⟨by rw [r]; exact closed_same tab _ _ _ G.closed, by rw [r]; exact G.gdt.keep e, by rw [r]; exact G.idt.keep e, by rw [r]; exact G.tss.keep e, G.stack.keep e, fun i hi => by rw [e]; exact G.pieces i hi, fun n hn => ?_, by rw [ln (by decide)]; exact G.code, by rw [ln (by decide)]; exact G.data3, by rw [ln (by decide)]; exact G.code3,
     by rw [r, rd G.tss i7 i8 (by decide)]; exact G.task, by rw [r]; exact G.ends, G.round, G.inside, G.apart⟩, e⟩
   rw [← G.gates n hn]; unfold gate; rw [r, rd G.idt i5 i6 (k := 16 * n) (by omega), Nat.add_assoc, rd G.idt i5 i6 (k := 16 * n + 8) (by omega)]
 /-- an instruction of ring 3 changes nothing that is ours -/
@@ -226,7 +227,16 @@ theorem run_ours {P : X → State U → State U} (k : Own P) (f : Nat → State 
       refine ⟨a'.trans a, b'.imp (fun ⟨x, y, z⟩ => ⟨x, y, fun q => (z q).trans (e q)⟩) id, fun q no => (c' q fun ⟨x, p, h, g⟩ => no ⟨x, p, (e x).symm.trans h, g⟩).trans (c q no)⟩
     · have := L.1; unfold State.ring at r'; rw [this] at r'; cases r'
 /-! ## Proved for our tables -/
-theorem up_ours {P : X → State U → State U} (k : Own P) : ClaimUp (Good o) o P := fun n f G r R => by obtain ⟨a, b, _⟩ := run_ours k f G r n R; exact ⟨a, b.imp (·.1) id⟩
+/-- no byte of the 256 pieces is one that ring 3 may write, or one of our stack -/
+theorem Good.shut {s : State U} (G : Good o s) {i : Nat} (hi : i < 4096) : ¬ Open o s (o.stubsAt + i) := fun ⟨a, p, w, e, h⟩ => by
+  obtain ⟨_, _, _, _, _, _, _, _, j1, j2⟩ := G.inside; obtain ⟨_, _, p3⟩ := G.apart; have b := G.round
+  rcases h with ⟨u, _⟩ | h
+  · obtain ⟨b, size, f, _, _⟩ := (translate_closed G.closed (m' := s.mem) (fun _ _ _ => rfl) a).2 p w u
+    unfold Ours.free at f; rw [Bool.and_eq_true] at f; have := of_decide_eq_true f.1; omega
+  · have g := G.stack (a - (o.stack - 48)) (by omega); rw [show o.stack - 48 + (a - (o.stack - 48)) = a by omega, w] at g
+    have g : p.place = _ := Option.some.inj g; omega
+theorem up_ours {P : X → State U → State U} (k : Own P) : ClaimUp (Good o) o P := fun n f G r R => by
+  obtain ⟨a, b, c⟩ := run_ours k f G r n R; exact ⟨a, b.imp (·.1) id, fun i hi => c _ (G.shut hi)⟩
 theorem lands_ours : ClaimLands (U := U) (Good o) o := fun s n rip G r hn => by
   refine ⟨fun code => ?_, ?_⟩
   · obtain ⟨t, a, b, _⟩ := trap_lands G r .other n rip code hn (fun e => by cases e); exact ⟨t, a, b⟩
@@ -245,7 +255,7 @@ theorem blind_ours {P : X → State U → State U} (k : Own P) : ClaimBlind (Goo
 theorem back_ours : ClaimBack (U := U) (Good o) := fun s n rip G hc hs hr hf hp hn => by
   have r : s.ring = 3 := by unfold State.ring; rw [hc]
   refine ⟨_, { s.write (o.stack - 40) (pushed s rip none) with at' := { s.at' with rip := rip } }, trap_good G r .other n rip none hn (fun e => by cases e), ?_, rfl, rfl, rfl⟩
-  obtain ⟨k1, k2, k3, _⟩ := G.round; obtain ⟨e1, _, _⟩ := G.ends; obtain ⟨i3, i4, _, _, _, _, i9, i10⟩ := G.inside; obtain ⟨p1, p2⟩ := G.apart
+  obtain ⟨k1, k2, k3, _⟩ := G.round; obtain ⟨e1, _, _⟩ := G.ends; obtain ⟨i3, i4, _, _, _, _, i9, i10, _⟩ := G.inside; obtain ⟨p1, p2, _⟩ := G.apart
   have fl : s.at'.flags < 2 ^ 64 := by
     rw [← hf]; unfold loaded; exact Nat.or_lt_two_pow (Nat.lt_of_le_of_lt Nat.and_le_right (by decide)) (by decide)
   have ri : rip < 2 ^ 64 := by unfold plain canonical at hp; simp at hp; omega

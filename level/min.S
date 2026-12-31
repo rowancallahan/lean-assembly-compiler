@@ -175,14 +175,14 @@ idt:
 common:
   pushfq
   jmp trap
-.org 0x6000
-pml4: .quad pdpt + 7
+.org 0x6000                         /* MARK, from run.py: 0x60, the bits "accessed" and "dirty" are 1 already; or 0, then the processor writes them */
+pml4: .quad pdpt + 7 + MARK
 .org 0x7000
-pdpt: .quad pd + 7                  /* 0x10000000 is number 128 in the first gigabyte */
+pdpt: .quad pd + 7 + MARK               /* 0x10000000 is number 128 in the first gigabyte */
 .org 0x8000
 pd: .org 0x8000 + 128 * 8
-  .quad BASE + 0x83, BASE + 0x200087
-  .quad BASE + 0x400083, BASE + 0x600083, BASE + 0x800083, BASE + 0xA00083
+  .quad BASE + 0x83 + MARK, BASE + 0x200087 + MARK
+  .quad BASE + 0x400083 + MARK, BASE + 0x600083 + MARK, BASE + 0x800083 + MARK, BASE + 0xA00083 + MARK
 .org 0xA000
 stack0:
 .org 0xB000 - 24

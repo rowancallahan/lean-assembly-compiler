@@ -33,23 +33,34 @@ cases += [(INT(0x80), 0x23, 2, TOP, 0x1B, f) for f in (0x4002, 0x4ED7, 0x240002,
 cases += [(U + 0x1000 + 64 * i, 0x23, f, TOP, 0x1B, 2) for i in range(len(codes)) for f in (2, 0x202)]
 cases += [(U + 0x80000 + 64 * n, c, f | (0x100 if n == 1 else 0), TOP, t, 2) for n in real for c, t in ((0x23, 0x1B), (0x79, 0x71), (0x82, 0x8A)) for f in (2, 0x202, 0xCD7)]
 write("cases.bin", struct.pack("<8Q", len(cases), *[0] * 7) + b"".join(struct.pack("<6Q", *c) for c in cases)); assert len(cases) * 80 < 6 << 20 and len(cases) * 48 < (2 << 20) - 64
-sh("as", H + "/min.S", "-o", "min.o"); sh("ld", "-Ttext", "0x10000000", "-e", "0", "--oformat", "binary", "min.o", "-o", "min.bin")
-sh("x86_64-w64-mingw32-gcc", "-nostdlib", "-shared", "-Wl,--subsystem,10", "-Wl,-e,efi_main", "-Wa,-I," + O, H + "/load.S", "-o", O + "/esp/EFI/BOOT/BOOTX64.EFI")
-shutil.copy(F + "/OVMF_VARS_4M.fd", O + "/vars.fd"); mon = O + "/mon"; os.path.exists(mon) and os.remove(mon)
-p = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", os.environ.get("CPU", "max"), "-m", "1G", "-display", "none", "-net", "none", "-no-reboot", "-monitor", f"unix:{mon},server=on,wait=off", "-drive", f"if=pflash,format=raw,readonly=on,file={F}/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={O}/vars.fd", "-drive", f"format=raw,file=fat:rw:{O}/esp"])
-try:
-    t = time.time()
-    while not os.path.exists(mon): assert time.time() - t < 10; time.sleep(.05)
-    s = socket.socket(socket.AF_UNIX); s.connect(mon); s.settimeout(30)
-    def ask(c):
-        if c: s.sendall(c.encode() + b"\n")
-        r = b""
-        while not r.endswith(b"(qemu) "): d = s.recv(65536); assert d, "QEMU has ended"; r += d
-        return r.decode("latin1")
-    ask("")      # its greeting
-    while "0x0000600d" not in ask("xp /1xw 0x10000400"): assert p.poll() is None, "a triple fault: the machine has reset itself"; assert time.time() - t < 120, "not done: case " + ask("xp /1xg 0x%x" % (0x10000000 + int(subprocess.check_output("nm min.o | sed -n 's/ t index//p'", shell=True, cwd=O), 16))); time.sleep(.3)
-    ask(f"pmemsave 0x10000000 0x200000 \"{O}/memory\""); ask(f"pmemsave 0x10600000 {80 * len(cases)} \"{O}/results\"")
-    assert os.path.getsize(O + "/memory") == 0x200000 and os.path.getsize(O + "/results") == 80 * len(cases)
-finally: p.kill(); p.wait()
+def boot(mark):
+    sh("as", "--defsym", f"MARK={mark}", H + "/min.S", "-o", "min.o"); sh("ld", "-Ttext", "0x10000000", "-e", "0", "--oformat", "binary", "min.o", "-o", "min.bin")
+    sh("x86_64-w64-mingw32-gcc", "-nostdlib", "-shared", "-Wl,--subsystem,10", "-Wl,-e,efi_main", "-Wa,-I," + O, H + "/load.S", "-o", O + "/esp/EFI/BOOT/BOOTX64.EFI")
+    shutil.copy(F + "/OVMF_VARS_4M.fd", O + "/vars.fd"); mon = O + "/mon"; os.path.exists(mon) and os.remove(mon)
+    p = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", os.environ.get("CPU", "max"), "-m", "1G", "-display", "none", "-net", "none", "-no-reboot", "-monitor", f"unix:{mon},server=on,wait=off", "-drive", f"if=pflash,format=raw,readonly=on,file={F}/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={O}/vars.fd", "-drive", f"format=raw,file=fat:rw:{O}/esp"])
+    try:
+        t = time.time()
+        while not os.path.exists(mon): assert time.time() - t < 10; time.sleep(.05)
+        s = socket.socket(socket.AF_UNIX); s.connect(mon); s.settimeout(30)
+        def ask(c):
+            if c: s.sendall(c.encode() + b"\n")
+            r = b""
+            while not r.endswith(b"(qemu) "): d = s.recv(65536); assert d, "QEMU has ended"; r += d
+            return r.decode("latin1")
+        ask("")      # its greeting
+        while "0x0000600d" not in ask("xp /1xw 0x10000400"): assert p.poll() is None, "a triple fault: the machine has reset itself"; assert time.time() - t < 120, "not done: case " + ask("xp /1xg 0x%x" % (0x10000000 + int(subprocess.check_output("nm min.o | sed -n 's/ t index//p'", shell=True, cwd=O), 16))); time.sleep(.3)
+        ask(f"pmemsave 0x10000000 0x200000 \"{O}/memory\""); ask(f"pmemsave 0x10600000 {80 * len(cases)} \"{O}/results\"")
+        assert os.path.getsize(O + "/memory") == 0x200000 and os.path.getsize(O + "/results") == 80 * len(cases)
+    finally: p.kill(); p.wait()
+    read = lambda f: open(O + "/" + f, "rb").read()
+    return read("min.bin"), read("memory"), read("results")
+# What the processor has written into the tables by itself: "accessed" (0x20) where it has used an entry, "dirty" (0x40) where it has written; and at the start `ltr` has marked the task as busy (2). The page of the cases is only read, the last two of the results are never touched.
+# If the marks are there before (0x60), it writes nothing into the page tables; and all that a program can notice is the same
+wrote = {0x6000: 0x20, 0x7000: 0x20, 0x8400: 0x60, 0x8408: 0x60, 0x8410: 0x20, 0x8418: 0x60}; first = None
+for mark, by in ((0, wrote), (0x60, {})):
+    old, new, got = boot(mark); by = {0x82D: 2, **by}
+    diff = {i: old[i] ^ new[i] for i in range(0x800, 0x9000) if old[i] != new[i]}; assert diff == by, (mark, diff)
+    assert first in (None, got); first = got
+print("the processor has marked the page tables where they were not marked, and only there")
 [shutil.copy(H + "/" + f, O) for f in ("Level.lean", "compare.lean")]; os.environ["LEAN_PATH"] = O      # as a program: in Lean's interpreter it takes an hour
 sh("lean", "-o", "Level.olean", "-c", "Level.c", "Level.lean"); sh("lean", "-c", "compare.c", "compare.lean"); sh("leanc", "-O2", "-o", "compare", "Level.c", "compare.c"); sys.exit(subprocess.run(["./compare", "memory", "cases.bin", "results"], cwd=O).returncode)
