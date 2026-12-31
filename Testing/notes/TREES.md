@@ -5,6 +5,8 @@ Example: `inductive Expr | num (n : UInt64) | add (a b : Expr)`.
 
 **Recommended first version:** every tree has one owner; reading is lent and free of charge; a second use that keeps the tree gets a copy. It never refuses a program for sharing, frees everything, and needs no counters. Counting comes second, at exactly the places where the copies stand.
 
+**Order (owner, 2026-12-31): arrays, then `for` loops (`FOR.md`), then trees.** Until then this plan rests, except step 1 (`CASES.md`), which serves all.
+
 ## Decided
 1. **Copy first** ("For now, we can make a copy. It just needs to be correct"); counting later.
 2. It may be a little slower than Lean.
