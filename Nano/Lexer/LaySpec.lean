@@ -22,6 +22,7 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
+* CR (not Lean's, stricter): a line feed follows every carriage return, also in comments (`crLf`).
 * Q: a text `".."` and a character constant `'a'` are one token that can be an argument and that an argument can follow; it stands on one line.
 * D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.  A `.` that does not touch the token
   before it starts a constructor `.red`: it touches a word after it and is an argument (R1); it does not touch a word before it
@@ -379,8 +380,17 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
       else go f x (i + 1) (opTok s 0 (s.col + cw c))
     else (s.ok, [])
 
+/-- a line feed follows every carriage return.  Stricter than Lean, which takes a lone one inside a comment as any other byte; many editors begin a new line there, so the reader would
+see code where the compiler sees a comment (the owner, 2026-12-31) -/
+def crLf : List UInt8 → Bool
+  | [] => true
+  | c :: r => (c != 13 || r.head? == some 10) && crLf r
+
+/-- the verdict of the scan -/
+def scanOk (x : List UInt8) : Bool := (go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩).1
+
 /-- **the layout check** of a source text -/
-def layOk (x : List UInt8) : Bool := (go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩).1
+def layOk (x : List UInt8) : Bool := crLf x && scanOk x
 
 /-- the byte offsets of the tokens that start the body of a `let` without `;` (NL), in text order -/
 def sites (x : List UInt8) : List Nat := (go x.length x 0 ⟨0, true, 0, false, false, 0, 0, [], true⟩).2

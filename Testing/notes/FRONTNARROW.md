@@ -31,7 +31,7 @@ CR is an error. nano now matches that.
 * C: Lex2 `s4` (`c == 13` → whitespace iff the next byte is 10, else 0 = reject), `s22` (scope-line end); Lay `l4`, `l9`.
 * Proof: Lex2Sound `s4'`/`s4'_eq` new case, `kind`/`kind_spec` first branch, the scope-line case (`hv`, CR LF third
   disjunct); LaySound1 `l4_eq`, `pre_bnd`; LaySound `l9_eq` CR case (`Enc_sp`).
-* Rejected as in Lean: a lone CR between tokens, CR before CR LF, CR CR LF.
+* Rejected as in Lean: a lone CR between tokens, CR before CR LF, CR CR LF. Stricter than Lean since `LaySpec.crLf`: a lone CR in a comment, where an editor may show the reader a new line.
 * Tests: widen_probe.py (6 Lean-valid CR LF programs incl. layout-sensitive match arms, comments, doc comment, section
   lines, mixed LF / CR LF: same output as Lean on RV and A64; 4 Lean-rejected: rejected); fuzz_syntax renders about 30%
   of NEW programs with CR LF line ends (code bytes NEW = OLD).

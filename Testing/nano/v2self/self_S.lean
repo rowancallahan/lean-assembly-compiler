@@ -962,10 +962,21 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
 def l28 (x : List UInt8) : Buf :=
   l9 (len' x) x bnew 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
 
+-- 1: a line feed follows every carriage return from i on.  In a comment Lean takes a lone one as any other byte, but many editors begin a new line there: the reader would see
+-- code where the compiler sees a comment
+def l40 : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => 1
+  | n + 1, x, i =>
+    if i < len x then
+      if rd x i == 13 then (if rd x (i + 1) == 10 then l40 n x (i + 1) else 0) else l40 n x (i + 1)
+    else 1
+
 -- the layout check: 1 accepted, 0 rejected
 def l10 (x : List UInt8) : UInt64 :=
-  let o := l28 x;
-  bget o (bsize o - 1)
+  if l40 (len' x) x 0 == 1 then
+    let o := l28 x;
+    bget o (bsize o - 1)
+  else 0
 
 -- 1: the token words from i have as many `;` (b) as `let` (a); m: inside an identifier
 def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64

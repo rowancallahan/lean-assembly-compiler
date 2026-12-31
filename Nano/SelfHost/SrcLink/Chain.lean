@@ -117,13 +117,17 @@ import Nano.SelfHost.SrcLink.Data114
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 887728
-def T836 : List Tok := []
-def X835 : List UInt8 := x835
-def W835 : List UInt64 := w835
-def Ls836 : List DefA := []
+def F : Nat := 888432
+def T837 : List Tok := []
+def X836 : List UInt8 := x836
+def W836 : List UInt64 := w836
+def Ls837 : List DefA := []
+def T836 : List Tok := S836 ++ T837
+def Ls836 : List DefA := d836 :: Ls837
 def T835 : List Tok := S835 ++ T836
 def Ls835 : List DefA := d835 :: Ls836
+def X835 : List UInt8 := x835 ++ X836
+def W835 : List UInt64 := w835 ++ W836
 def T834 : List Tok := S834 ++ T835
 def Ls834 : List DefA := d834 :: Ls835
 def X834 : List UInt8 := x834 ++ X835
@@ -4301,5 +4305,6 @@ def D833 : List DefI := D832 ++ [di832]
 def D834 : List DefI := D833 ++ [di833]
 def D835 : List DefI := D834 ++ [di834]
 def D836 : List DefI := D835 ++ [di835]
+def D837 : List DefI := D836 ++ [di836]
 
 end SrcGen

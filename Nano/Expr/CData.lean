@@ -91,6 +91,7 @@ def ds : List DefI := [
   ⟨[108, 51, 52], [(.sh .uw)], .uw, false, 1, 0⟩,
   ⟨[108, 57], [.fuel, .inp, (.sh .bf), (.sh .uw), (.sh .bf)], .bf, false, 4, 0⟩,
   ⟨[108, 50, 56], [.inp], .bf, false, 0, 0⟩,
+  ⟨[108, 52, 48], [.fuel, .inp, (.sh .uw)], .uw, false, 2, 0⟩,
   ⟨[108, 49, 48], [.inp], .uw, false, 0, 0⟩,
   ⟨[108, 50, 55], [.fuel, (.sh .bf), (.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw)], .uw, false, 6, 0⟩,
   ⟨[115, 49, 48], [.inp], .bf, false, 0, 0⟩,

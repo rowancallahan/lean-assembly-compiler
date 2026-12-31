@@ -892,9 +892,18 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
 def l28 (x : List UInt8) : Buf :=
   l9 (len' x) x bnew 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
 
+def l40 : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => 1
+  | n + 1, x, i =>
+    if i < len x then
+      if rd x i == 13 then (if rd x (i + 1) == 10 then l40 n x (i + 1) else 0) else l40 n x (i + 1)
+    else 1
+
 def l10 (x : List UInt8) : UInt64 :=
-  let o := l28 x;
-  bget o (bsize o - 1)
+  if l40 (len' x) x 0 == 1 then
+    let o := l28 x;
+    bget o (bsize o - 1)
+  else 0
 
 def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, i, m, a, b => 0
