@@ -97,6 +97,21 @@ def m (x : List UInt8) : List UInt8 :=
   let w : Word := ⟨rd x 0, rd x 1⟩
   let v : Word := ⟨rd x 0, rd x 2⟩
   if v == w then put (put [] 1) v.b else put [] 2
+=== ok the same text of a function at two types
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : Add Word := ⟨fun x y => ⟨x.a + y.b, x.b * y.a⟩⟩
+def on (f : UInt64 → UInt64) (x : UInt64) : UInt64 := f (f x)
+def onW (f : Word → Word) (x : Word) : Word := f (f x)
+def m (x : List UInt8) : List UInt8 := let w := onW (fun y => y + y) (⟨rd x 0, rd x 1⟩ : Word); put (put [] (on (fun y => y + y) (rd x 0))) (w.a + w.b)
+=== ok inside of `def W.f` a name means W's first
+structure W where
+  a : UInt64
+def k (x : UInt64) : UInt64 := x + 1
+def W.k (x : UInt64) : UInt64 := x * 7
+def W.g (w : W) (f : UInt64 → UInt64) : UInt64 := f (k w.a)
+def m (x : List UInt8) : List UInt8 := put (put [] (W.g ⟨rd x 0⟩ k)) (W.g ⟨rd x 1⟩ W.k)
 === no endless copies
 def f : Nat → (UInt64 → UInt64) → UInt64 → UInt64
   | 0, g, x => g x

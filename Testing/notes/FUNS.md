@@ -22,7 +22,7 @@ For the owner, 2026-12-31. A plan and a prototype; the compiler is not changed. 
 
 **Stays refused:** a function in a structure or a list, one that is returned, one chosen by `if` at run time. In nearly all such programs a function that you write out for each case does it.
 
-**`map` and `foldl` of lists** are defs of nano's own, with a loop count (`Buf.map` in the prototype), copied like the user's. That they equal Lean's `List.map` and `List.foldl` is one theorem for all programs, **proved** in `maps.lean` for lists up to the loop count.
+**`map` and `foldl` of lists** are defs of nano's own, by recursion on the list itself (`| [], o => o | c :: t, o => ..`), copied like the user's. That they equal Lean's `List.map` and `List.foldl` is one theorem for all programs, **proved** in `maps.lean` for every function and every list. An earlier form had a loop count of 65,536 and was silently wrong behind it; it is now a planted mistake that the test must notice. **No compiler takes `c :: t` on a `Buf` yet**, so nano refuses these programs; for the machine code the test writes the loop with an index.
 
 ## 2. What Lean sees
 

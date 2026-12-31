@@ -115,17 +115,20 @@ class Read:
                 if not zero: assert body[0] in ("fun", "v"); ns = body[1] if body[0] == "fun" else ["x", "y"]; body = body[2] if body[0] == "fun" else ("call", body, [("v", "x"), ("v", "y")]); assert len(ns) == 2
                 P["defs"][n] = {"params": [] if zero else [(q, t) for q in ns], "ret": r, "body": body, "inst": c, "at": k, "ns": s.ns[:], "lean": s.auto(c, t, own)}; P["inst"].append((c, t, n))
             else:
-                assert w == "def", (w, s.t[s.i - 2:s.i + 3]); n = here(s.name()); assert n not in P["defs"]; ps = s.binders(); s.eat(":"); ty = s.type()
+                assert w == "def", (w, s.t[s.i - 2:s.i + 3]); n = here(s.name()); assert n not in P["defs"]; ns0 = s.ns; s.ns = n.split(".")[:-1]; ps = s.binders(); s.eat(":"); ty = s.type()  # inside of `def W.f` a name means W.k first, as inside of `namespace W`
                 if s.p() == ":=": s.eat(); d = {"params": ps, "ret": ty, "body": s.expr()}
                 else:  # the loop: | 0, .. => e | n + 1, .. => e
-                    a = ty[1]; assert a[0] == "Nat"; rows = []
+                    a = ty[1]; lst = a[0] == "Buf"; assert lst or a[0] == "Nat"; rows = []; head = None  # or over a list: | [], .. => e | c :: t, .. => e
                     for k in (0, 1):
-                        s.eat("|"); z = s.eat(); ns = [None if k == 0 and z == "0" else z]
-                        if k: s.eat("+"); s.eat("1")
+                        s.eat("|")
+                        if lst and k: head = s.name(); s.eat(":"); s.eat(":"); ns = [s.name()]
+                        elif lst: s.eat("["); s.eat("]"); ns = [None]
+                        else: z = s.eat(); ns = [None if k == 0 and z == "0" else z]
+                        if k and not lst: s.eat("+"); s.eat("1")
                         while s.p() == ",": s.eat(); ns.append(s.eat())
                         s.eat("=>"); rows.append((ns, s.expr())); assert len(ns) == len(a)
-                    d = {"params": ps, "loop": rows, "cols": a, "ret": ty[2]}
-                d["at"] = len(P["inst"]); d["ns"] = s.ns[:]; P["defs"][n] = d
+                    d = {"params": ps, "loop": rows, "cols": a, "ret": ty[2], "head": head}
+                d["at"] = len(P["inst"]); d["ns"] = s.ns; s.ns = ns0; P["defs"][n] = d
         return P
     def auto(s, c, t, own):
         """the name that Lean gives to an instance; only the lemmas need it"""
@@ -145,15 +148,15 @@ BASE = {"UInt64", "UInt8", "Nat", "Bool", "Buf"}; TO = {("UInt64", "toUInt8"): "
 METHOD = {"Add": "add", "Sub": "sub", "Mul": "mul", "XorOp": "xor", "AndOp": "and", "OrOp": "or", "BEq": "beq", "Zero": "zero"}
 CLASS = {"+": "Add", "-": "Sub", "*": "Mul", "^^^": "XorOp", "&&&": "AndOp", "|||": "OrOp", "==": "BEq", "!=": "BEq"}
 PRE = {"rd": (["List UInt8", "UInt64"], "UInt64"), "len": (["List UInt8"], "UInt64"), "len'": (["List UInt8"], "Nat"), "put": (["List UInt8", "UInt64"], "List UInt8"), "bget": (["Buf", "UInt64"], "UInt64"), "bset": (["Buf", "UInt64", "UInt64"], "Buf"), "bpush": (["Buf", "UInt64"], "Buf"), "bsize": (["Buf"], "UInt64"), "bnew": ([], "Buf"), "[]": ([], "List UInt8")}
-LIB = """def Buf.mapGo : Nat → (UInt64 → UInt64) → Buf → UInt64 → Buf → Buf
-  | 0, f, b, i, o => o
-  | n + 1, f, b, i, o => if i < bsize b then Buf.mapGo n f b (i + 1) (bpush o (f (bget b i))) else o
-def Buf.foldGo : Nat → (UInt64 → UInt64 → UInt64) → Buf → UInt64 → UInt64 → UInt64
-  | 0, f, b, i, a => a
-  | n + 1, f, b, i, a => if i < bsize b then Buf.foldGo n f b (i + 1) (f a (bget b i)) else a
-def Buf.map (f : UInt64 → UInt64) (b : Buf) : Buf := Buf.mapGo 65536 f b 0 bnew
-def Buf.foldl (f : UInt64 → UInt64 → UInt64) (a : UInt64) (b : Buf) : UInt64 := Buf.foldGo 65536 f b 0 a
-"""  # `b.map f` and `b.foldl f a` of Lean's lists, as defs of nano's own; that they are equal below 65536 numbers is one theorem for all programs
+LIB = """def Buf.mapGo (f : UInt64 → UInt64) : Buf → Buf → Buf
+  | [], o => o
+  | c :: t, o => Buf.mapGo f t (bpush o (f c))
+def Buf.foldGo (f : UInt64 → UInt64 → UInt64) : Buf → UInt64 → UInt64
+  | [], a => a
+  | c :: t, a => Buf.foldGo f t (f a c)
+def Buf.map (f : UInt64 → UInt64) (b : Buf) : Buf := Buf.mapGo f b bnew
+def Buf.foldl (f : UInt64 → UInt64 → UInt64) (a : UInt64) (b : Buf) : UInt64 := Buf.foldGo f b a
+"""  # `b.map f` and `b.foldl f a` of Lean's lists; that they are equal for every list is one theorem (maps.lean). No loop count: behind it the result would silently be another. nano refuses `c :: t` on a Buf until it can compile it
 isf = lambda t: isinstance(t, tuple)
 class Stage:
     """One pass over the defs that `m` needs. A value of a function type is (head, caught): head a def of the output, caught a list of (expression, type); its first parameters are the caught ones."""
@@ -339,9 +342,12 @@ class Stage:
             return P, env
         k = len(d["params"]); P, e0 = bind([x for x, _ in d["params"]], T[:k], sig[:k])
         if "loop" in d:
-            rows = []
-            for ns, body in d["loop"]: Q, e1 = bind(ns, T[k:], sig[k:]); rows.append((Q[0] + sum(P + Q[1:], []), s.ex(body, {**e0, **e1}, d["ret"])[0]))
-            new = {"rows": rows, "ret": d["ret"]}; sig = [sig[k]] + sig[:k] + sig[k + 1:]
+            rows = []; hd = None
+            for r, (ns, body) in enumerate(d["loop"]):
+                Q, e1 = bind(ns, T[k:], sig[k:])
+                if r and d["head"]: hd = s.new(d["head"]); e1 = {d["head"]: (hd, "UInt64"), **e1}
+                rows.append((Q[0] + sum(P + Q[1:], []), s.ex(body, {**e0, **e1}, d["ret"])[0]))
+            new = {"rows": rows, "ret": d["ret"], "head": hd}; sig = [sig[k]] + sig[:k] + sig[k + 1:]
         else: new = {"params": sum(P, []), "ret": d["ret"], "body": s.ex(d["body"], e0, d["ret"])[0]}
         s.busy.pop(); s.at, s.ns = old; s.emit(name, new, (n, sig, k))
     def emit(s, name, d, of): s.out[name] = d; s.order.append(name); s.lem.append((name, of)) if of else None
@@ -388,7 +394,7 @@ def text(s, structs=True):
         d = s.out[n]
         if "rows" in d:
             out.append(f"def {name(n)} : {' → '.join(tn(t) for _, t in d['rows'][0][0])} → {tn(d['ret'])}\n")
-            for k, (Q, b) in enumerate(d["rows"]): out.append(f"  | {'0' if k == 0 else name(Q[0][0]) + ' + 1'}{''.join(', ' + name(x) for x, _ in Q[1:])} => {show(flat(b))}\n")
+            for k, (Q, b) in enumerate(d["rows"]): out.append(f"  | {('[]' if d['head'] else '0') if k == 0 else name(d['head']) + ' :: ' + name(Q[0][0]) if d['head'] else name(Q[0][0]) + ' + 1'}{''.join(', ' + name(x) for x, _ in Q[1:])} => {show(flat(b))}\n")
         else: out.append(f"def {name(n)}{''.join(f' ({name(x)} : {tn(t)})' for x, t in d['params'])} : {tn(d['ret'])} := {show(flat(d['body']))}\n")
     r = "".join(out); assert len(set(map(name, s.order))) == len(s.order); return r
 HEAD = {**{c: f"@H{h}.h{h} _ _ _ (@{i} _ {{}})" for c, h, i in (("Add", "Add", "instHAdd"), ("Sub", "Sub", "instHSub"), ("Mul", "Mul", "instHMul"), ("XorOp", "Xor", "instHXorOfXorOp"), ("AndOp", "And", "instHAndOfAndOp"), ("OrOp", "Or", "instHOrOfOrOp"))}, "BEq": "@BEq.beq _ {}", "DecidableEq": "@BEq.beq _ (@instBEqOfDecidableEq _ {})"}
@@ -407,7 +413,7 @@ def lemmas(s):
         c = d.get("inst"); w = name(nm); user = f"_root_.{n}" if c is None else HEAD[c].format(f"_root_.{d['lean']}")
         R = " ".join([user] + right); L = " ".join([w] + left); B = "".join(f" ({x} : {t})" for x, t in P); S = ", ".join(done); U = f", _root_.{n}" if c is None else ""
         rest = " ".join(x for x, _ in P[1:]); h = f"theorem {w}_eq{B} : {L} = {R} := by\n"
-        if loop: out.append(h + f"  induction a0 generalizing {rest} with\n  | zero => first | (simp only [{w}{U}{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}{', ' * bool(S)}{S}]; rfl) | rfl\n  | succ n ih => first | (simp only [{w}{U}, ih{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}, ih{', ' * bool(S)}{S}]; rfl)\n")
+        if loop: out.append(h + f"  induction a0 generalizing {rest} with\n  | {("nil" if d["head"] else "zero")} => first | (simp only [{w}{U}{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}{', ' * bool(S)}{S}]; rfl) | rfl\n  | {("cons c t ih" if d["head"] else "succ n ih")} => first | (simp only [{w}{U}, ih{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}, ih{', ' * bool(S)}{S}]; rfl)\n")
         elif c == "DecidableEq": out.append(h + f"  simp only [{w}]; rw [Bool.eq_iff_iff]; cases a0; cases a1; simp{' [' + S + ']' if S else ''}\n")
         else: out.append(h + f"  first | (simp only [{w}{', ' * bool(S)}{S}]; rfl) | rfl | (simp only [{w}{U}{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}{', ' * bool(S)}{S}]; rfl)\n")
         done.append(w + "_eq"); out.append(f"attribute [irreducible] {w}\n" if loop else "")  # so that no `rfl` runs a loop

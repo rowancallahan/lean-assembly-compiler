@@ -1,0 +1,107 @@
+=== all three, as in lean-aes
+/-- A byte. -/
+abbrev Byte := UInt64
+/-- A word. -/
+structure Word where
+  /-- Byte 0;
+  more -/
+  b0 : Byte
+  /-- Byte 1. -/
+  b1 : Byte
+  deriving DecidableEq, Repr, Inhabited
+structure State where
+  /-- Column 0 -/ c0 : Word
+  c1 : Word
+  deriving DecidableEq, Repr, Inhabited
+def f (s : State) (k : Byte) : Byte := s.c0.b1 + s.c1.b0 * k
+def m (x : List UInt8) : List UInt8 := put [] (f ⟨⟨rd x 0, 1⟩, ⟨2, 3⟩⟩ 7)
+=== a parameter with the name
+abbrev B := UInt64
+def f (B : UInt64) : UInt64 := B + 1
+def m (x : List UInt8) : List UInt8 := put [] (f 3)
+=== a field with the name, then the type
+abbrev B := UInt64
+structure S where
+  B : B
+  d : B
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== a let with the name
+abbrev B := UInt64
+def f (y : UInt64) : UInt64 := let B := y; (B : B)
+def m (x : List UInt8) : List UInt8 := put [] (f 3)
+=== named like a core type
+abbrev Nat := UInt64
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== used before
+def f (x : B) : B := x
+abbrev B := UInt64
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== a structure's second name does not open its functions
+structure W where
+  a : UInt64
+abbrev V := W
+def m (x : List UInt8) : List UInt8 := put [] (V.mk 3).a
+=== a doc in column 0
+structure W where
+/-- d -/
+  a : UInt64
+  b : UInt64
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== Repr of an inner structure without it
+structure I where
+  a : UInt64
+structure W where
+  i : I
+  deriving Repr
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== the same through a second name
+structure I where
+  a : UInt64
+abbrev J := I
+structure W where
+  i : J
+  deriving Repr
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== used before, and Lean can't take it for a type of its own
+def f (x : Byte) : Byte := x + 1
+abbrev Byte := UInt64
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== the end of a doc comment, as Lean counts it
+structure W where
+  /-- a --/ -/
+  a : UInt64
+  b : UInt64
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== here the rest of the line is a comment inside of the comment
+structure W where
+  a : UInt64
+  /-- -- -/
+  b : UInt64
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== a name for a list, a pair, a name of a name
+abbrev L := List UInt8
+abbrev P := UInt64 × UInt64
+abbrev Q := P
+def f (p : Q) : UInt64 := let (a, b) := p; a * b
+def g (x : L) (o : L) : L := put o (f (rd x 0, 3))
+def m (x : L) : L := g x []
+=== a parameter with the name, then the type
+abbrev Byte := UInt64
+def f (Byte : UInt64) (x : Byte) : UInt64 := x + 1
+def m (x : List UInt8) : List UInt8 := put [] (f 1 2)
+=== a class that cannot be derived
+structure S where
+  a : UInt64
+  deriving ToString
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== two comments for one constructor
+inductive E where
+  /-- a -/ | /-- b -/ x
+  | y
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== the name behind the end of its namespace
+namespace Aa
+abbrev Byte := UInt64
+end Aa
+def f (x : Byte) : UInt64 := x + 1
+def m (x : List UInt8) : List UInt8 := put [] (f 3)

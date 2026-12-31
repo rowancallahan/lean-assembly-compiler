@@ -2,7 +2,7 @@
 """test.py OUTDIR [N] [SEED]: the two stages of funs.py against Lean. For each program of cases.txt and N random ones (60):
 Lean accepts the user's text, proves by itself that our program without functions equals it (`m_eq`, standard axioms only), and computes what nano's machine code (RISC-V, nanorun) must give on random inputs.
 Programs marked `no` must be refused by the stage (Lean accepts them, but for the last one). A program with `tick`: it is computed as often as in Lean.  Then mistakes planted in the rules: each must be noticed."""
-import os, random, re, subprocess, sys
+import copy, os, random, re, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.dont_write_bytecode = True; import funs as F
 O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 60; SEED = sys.argv[3] if len(sys.argv) > 3 else "1"; os.makedirs(O + "/why", exist_ok=True); R = random.Random(SEED)
 V = f"{H}/../v2self"; PRE = open(f"{H}/../../../Nano/Main/Prelude.lean").read()
@@ -79,6 +79,20 @@ def ticks(t):
     for src, m in ((u, "m"), (u + "\nnamespace Out\n" + o + "\nend Out\n", "Out.m")):
         p = f"{O}/tick.lean"; open(p, "w").write(PRE + F.LIB + src + f"\ndef main : IO Unit := IO.println s!\"done {{{m} [3, 4, 5]}}\"\n"); r = subprocess.run(["lean", "--run", p], capture_output=True, text=True); assert "done" in r.stdout, r.stdout + r.stderr; L.append((r.stderr + r.stdout).split("\n").count("tick"))
     return L
+def machine(s):
+    """ONLY FOR THIS TEST: nano has no `c :: t` on a Buf yet, so for the machine such a loop becomes one with an index and a count of 65,536; the lists here have fewer than 100 numbers"""
+    q = copy.copy(s); q.out = {}; q.order = []
+    def sub(e, f): r = f(e) if isinstance(e, tuple) else None; return r or (tuple(sub(x, f) for x in e) if isinstance(e, tuple) else [sub(x, f) for x in e] if isinstance(e, list) else e)
+    for n in s.order:
+        d = s.out[n]
+        if not d.get("head"): q.out[n] = d; q.order.append(n); continue
+        (Z, z), (C, c) = d["rows"]; go = n + "go"; k, i = "k'" + n, "i'" + n; t = C[0][0]; v = lambda x: ("v", x); ren = dict(zip([x for x, _ in Z], [x for x, _ in C]))
+        z1 = sub(z, lambda e: v(ren[e[1]]) if len(e) == 2 and e[0] == "v" and e[1] in ren else None)
+        c1 = sub(c, lambda e: ("call", v(go), [v(k), v(t)] + [sub(x, lambda e: None) for x in e[2][1:]] + [("op", "+", v(i), ("n", 1))]) if len(e) == 3 and e[0] == "call" and e[1] == v(n) and e[2][0] == v(t) else None); assert repr(c1).count(repr(v(n))) == 0
+        body = ("if", ("op", "<", v(i), ("call", v("bsize"), [v(t)])), ("let", d["head"], "UInt64", ("call", v("bget"), [v(t), v(i)]), c1), z1)
+        q.out[go] = {"rows": [([("z'", "Nat")] + Z + [("j'", "UInt64")], z), ([(k, "Nat")] + C + [(i, "UInt64")], body)], "ret": d["ret"], "head": None}
+        q.out[n] = {"params": C, "ret": d["ret"], "body": ("call", v(go), [("n", 65536)] + [v(x) for x, _ in C] + [("n", 0)])}; q.order += [go, n]
+    return q
 DEEP = [0]
 def check(what, t, code=True):
     """None or what is wrong; the number of new defs"""
@@ -93,7 +107,7 @@ def check(what, t, code=True):
     if v[::2] != v[1::2]: return "the values differ in Lean", 0
     if code:
         for f in (".rv", ".o"): os.path.exists(p + f) and os.remove(p + f)
-        open(p + ".nano", "w").write(F.text(s)); nano(f"{V}/B2.bin", p + ".nano", p + ".rv", "600")
+        open(p + ".nano", "w").write(F.text(machine(s))); nano(f"{V}/B2.bin", p + ".nano", p + ".rv", "600")
         for i, w in zip(ins, v[::2]):
             open(p + ".i", "wb").write(bytes(i)); g = nano(p + ".rv", p + ".i", p + ".o", "800")
             if g != w: return f"machine code on {i}: {g} for {w}", 0
@@ -133,5 +147,14 @@ if __name__ == "__main__":
             except (AssertionError, KeyError, ValueError) as e: hit = f"stops: {type(e).__name__}"
             if hit: break
         print(("found   " if hit else "MISSED  ") + a[:90], "|", (hit or "")[:60].split("\n")[0], flush=True); bad += not hit
-    f = f"{O}/maps.lean"; open(f, "w").write(PRE + F.LIB + open(f"{H}/maps.lean").read()); r = lean(f); k = "error" not in r and "sorry" not in r and r.count("depends on axioms") == 2; bad += not k; print("proved: nano's map and foldl are Lean's" if k else "BAD maps.lean: " + r[:500])
+    def maps(lib): f = f"{O}/maps.lean"; open(f, "w").write(PRE + lib + open(f"{H}/maps.lean").read()); r = lean(f); return "error" not in r and "sorry" not in r and "does not depend on any axioms" in r and "'map_eq' depends on axioms: [propext]" in r, r
+    exec(compile(src, "funs.py", "exec"), F.__dict__); k, r = maps(F.LIB); bad += not k; print("proved: nano's map and foldl are Lean's for every list" if k else "BAD maps.lean: " + r[:500])
+    OLD = """def Buf.mapGo : Nat → (UInt64 → UInt64) → Buf → Buf → Buf
+  | 0, _, _, o => o
+  | _ + 1, _, [], o => o
+  | n + 1, f, c :: t, o => Buf.mapGo n f t (bpush o (f c))
+def Buf.map (f : UInt64 → UInt64) (b : Buf) : Buf := Buf.mapGo 65536 f b bnew
+""" + F.LIB[F.LIB.index("def Buf.foldGo"):F.LIB.index("def Buf.map (")] + F.LIB[F.LIB.index("def Buf.foldl"):]
+    k, r = maps(OLD); assert k or "error" in r, r; bad += k; print("MISSED  map with a loop count" if k else "found   map with a loop count of 65,536: the theorem fails")
+    f = f"{O}/count.lean"; open(f, "w").write(PRE + OLD + "#eval (Buf.map id (List.replicate 65537 5)).length\n"); r = lean(f); assert r.strip() == "65536", r  # and it is a real difference, not only a proof that fails
     print("all good" if not bad else f"{bad} BAD"); sys.exit(bad > 0)
