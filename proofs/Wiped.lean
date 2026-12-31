@@ -18,16 +18,16 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
   have la := nat4_lt r 0
   have s1 : (c.reg 8 + c.reg 2).toNat = nat4 r 0 + nat4 r 8 := by rw [UInt64.toNat_add, a, n]; omega
   have l2 : ¬ (131072 : UInt64) ≤ c.reg 1 := fun g => by have := UInt64.le_iff_toNat_le.1 g; rw [b] at this; simp only [UInt64.reduceToNat] at this; omega
-  refine .code (U := fun l c2 => (l = behind Code.stop) ∨ ((l = .jr 14 :: (.lab 216 :: behind 216)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 216) ∧ (c2.reg 0 = F.copy) ∧ (c2.reg 1 = F.boss + UInt64.ofNat (nat4 r 4)) ∧ (c2.reg 2 = UInt64.ofNat (Code.W + nat4 r 0) + F.add) ∧ (c2.reg 8 = UInt64.ofNat (nat4 r 8)) ∧ (nat4 r 0 + nat4 r 8 ≤ 0x12000000) ∧ (c2.mem = c.mem))) ?_ ?_
+  refine .code (U := fun l c2 => ((l = behind Code.stop) ∧ (c2.mem = c.mem)) ∨ ((l = .jr 14 :: (.lab 216 :: behind 216)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 216) ∧ (c2.reg 0 = F.copy) ∧ (c2.reg 1 = F.boss + UInt64.ofNat (nat4 r 4)) ∧ (c2.reg 2 = UInt64.ofNat (Code.W + nat4 r 0) + F.add) ∧ (c2.reg 8 = UInt64.ofNat (nat4 r 8)) ∧ (nat4 r 0 + nat4 r 8 ≤ 0x12000000) ∧ (c2.mem = c.mem))) ?_ ?_
   · rw [at_boss]; apply does; unfold bossCode
     rcases Classical.em (301989889 ≤ c.reg 8 + c.reg 2) with lt | lt
-    · walk [ba, lt]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
+    · walk [ba, lt]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, rfl⟩)⟩
     · have le : nat4 r 0 + nat4 r 8 ≤ 0x12000000 := by have := mt UInt64.le_iff_toNat_le.2 lt; rw [s1] at this; simp only [UInt64.reduceToNat] at this; omega
       walk [ba, lt, l2, gt, bo, ad, cp]
       have o : ∀ (x : UInt64) (k : Nat), x.toNat = k → x = UInt64.ofNat k := fun x k e => by rw [← e]; exact (UInt64.ofNat_toNat).symm
       exact .now (.inr ⟨rfl, rfl, rfl, rfl, by dsimp only; rw [o _ _ b]; exact UInt64.add_comm _ _, by dsimp only; rw [o _ _ a, UInt64.add_comm (UInt64.ofNat (nat4 r 0)) 2382364672]; rfl, o _ _ n, le, rfl⟩)
-  · intro l c2 u; rcases u with u | ⟨rfl, g14, g15, g0, g1, g2, g8, le, m2⟩
-    · exact .now (.inl ⟨u, rfl⟩)
+  · intro l c2 u; rcases u with ⟨u, e⟩ | ⟨rfl, g14, g15, g0, g1, g2, g8, le, m2⟩
+    · exact .now (.inl ⟨u, rfl, by rw [e]; exact H⟩)
     refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) fun d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.give _ _ _ g0 g1 g2 g8 le lo hi; have m3 := m3 (not_flushing g15 (by decide +kernel)); rw [m2] at m3
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
@@ -165,15 +165,15 @@ theorem wiped_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows
 /-! ## From the head of the loop on -/
 theorem does_boss (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x8000 ≤ nat4 r 4) (hi : nat4 r 4 + nat4 r 8 ≤ 0xA000) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
-  refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.boss) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 13 Code.boss (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
-  intro l c1 u; rcases u with u | ⟨rfl, g⟩
-  · exact .now (.inl ⟨u, rfl⟩)
+  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem)) ∨ ((l = behind Code.boss) ∧ (Got r p c.mem c1))) (reads h (fun _ _ e => .now (.inl ⟨rfl, e⟩)) fun c1 lr g => picks 13 Code.boss (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
+  intro l c1 u; rcases u with ⟨u, e⟩ | ⟨rfl, g⟩
+  · exact .now (.inl ⟨u, rfl, by rw [e]; exact H⟩)
   · exact boss_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k lo hi
 theorem does_wipe (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows (fun d' l c' => (Asked r p c.mem d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   have apart : behind Code.stop ≠ behind Code.loop := by decide +kernel
-  refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.wipe) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 16 Code.wipe (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
-  intro l c1 u; rcases u with rfl | ⟨rfl, g⟩
-  · exact .now ⟨.inl ⟨rfl, rfl⟩, fun e => absurd e apart⟩
+  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem)) ∨ ((l = behind Code.wipe) ∧ (Got r p c.mem c1))) (reads h (fun _ _ e => .now (.inl ⟨rfl, e⟩)) fun c1 lr g => picks 16 Code.wipe (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
+  intro l c1 u; rcases u with ⟨rfl, m1⟩ | ⟨rfl, g⟩
+  · exact .now ⟨.inl ⟨rfl, rfl, by rw [m1]; exact H⟩, fun e => absurd e apart⟩
   · exact wiped_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k
 end Sand

@@ -20,7 +20,7 @@ theorem at_204 : behind 204 = code204 ++ (behind 204).drop code204.length := by 
 def Did (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := (Done r p m l c) ∨
   ((l = behind Code.loop) ∧ (nat4 r 0 = 0) ∧ (At (Sys.m (slice (view m) 0 (nat4 r 4))) Code.REC c) ∧ (Own m c.mem) ∧
     (∀ (d : Nat → Nat → List UInt8) (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d, slice (view m) 0 (nat4 r 4)⟩))
-theorem halts {r p m c} : Leads (Did r p m) (behind Code.stop) c := .now (.inl (.inl rfl))
+theorem halts {r p m c} (o : Own m c.mem) : Leads (Did r p m) (behind Code.stop) c := .now (.inl (.inl ⟨rfl, o⟩))
 theorem num_WORK : WORK = 2164260864 := rfl
 /-- the bytes of a length -/
 theorem word_byte (n i : Nat) (hn : n < 18446744073709551616) (hi : i < 8) : (word (UInt64.ofNat n)).getD i 0 = (n / 256 ^ i).toUInt8 := by
@@ -43,9 +43,10 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
   rw [at_back]; apply does; unfold backCode
   by_cases st : c'.reg 7 = 0
   case neg =>
-    walk [st]; refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun _ => ⟨by decide +kernel, halts⟩⟩
-    rw [at_204]; apply does; unfold code204; walk [st]; exact ⟨by decide +kernel, halts⟩
-  obtain ⟨sm, n6, mm⟩ := R st; rw [inp] at sm n6 mm
+    have o : Own m c'.mem := fun i hi => by nums at hi; rw [R.1 st i (by rw [num_WORK]; omega), ek i (by nums; omega)]; exact O i (by nums; omega)
+    walk [st]; refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun _ => ⟨by decide +kernel, halts o⟩⟩
+    rw [at_204]; apply does; unfold code204; walk [st]; exact ⟨by decide +kernel, halts o⟩
+  obtain ⟨sm, n6, mm⟩ := R.2 st; rw [inp] at sm n6 mm
   have small : (P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4))).length ≤ (if nat4 r 0 = 0 then 2097152 else 16777216) := by
     split
     · rename_i q; rw [q, P.sys]; exact Nat.le_trans (Sys.m_short _) (by decide)
@@ -62,7 +63,7 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
     walk [st, h8, z8, z]; refine ⟨by decide +kernel, ?_⟩
     rw [at_204]; apply does; unfold code204; walk [st]
     have new : ∀ (v : UInt64) (i : Nat), (i < 2159017984 ∨ (2159017992 ≤ i ∧ i < 2159018200) ∨ 2159018208 ≤ i) → write (write c'.mem 2159017984 (word 2155872256)) 2159018200 (word v) i = c'.mem i := fun v i hi => by rw [write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega)]
-    refine ⟨fun _ => ⟨by decide +kernel, halts⟩, fun _ => ⟨by decide +kernel, .now (.inr ⟨rfl, z, ⟨?_, ?_, Nat.le_refl _, ?_, ?_, fun q hq => ?_⟩, fun i hi => ?_, fun d x => .inr (.inr (.inl ⟨k, z, rfl, ?_, rfl⟩))⟩)⟩⟩
+    refine ⟨fun _ => ⟨by decide +kernel, halts fun i hi => by nums at hi; rw [← O i (by nums; omega)]; dsimp only; rw [mm i (by omega), write_off _ _ _ _ (by omega), ek i (by nums; omega)]⟩, fun _ => ⟨by decide +kernel, .now (.inr ⟨rfl, z, ⟨?_, ?_, Nat.le_refl _, ?_, ?_, fun q hq => ?_⟩, fun i hi => ?_, fun d x => .inr (.inr (.inl ⟨k, z, rfl, ?_, rfl⟩))⟩)⟩⟩
     all_goals try dsimp only
     · nums; rw [ld_other' _ _ _ _ (by omega), ld_same]; rfl
     · nums; rw [ld_same, n6, so]; simp
@@ -99,7 +100,7 @@ theorem run_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 3) : Leads (Did r p 
   replace ba : c.reg 11 = 2159017984 := ba
   walk [ba]
   simp only [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, a, b, UInt64.reduceToNat]
-  refine ⟨fun _ => ⟨by decide +kernel, halts⟩, fun h1 => ⟨fun _ => ⟨by decide +kernel, halts⟩, fun h2 => ?_⟩⟩
+  refine ⟨fun _ => ⟨by decide +kernel, halts O⟩, fun h1 => ⟨fun _ => ⟨by decide +kernel, halts O⟩, fun h2 => ?_⟩⟩
   have lt : nat4 r 0 < 6 := by omega
   have tb := A.tab _ lt; nums at tb; have e9 := e8 lt
   generalize hz : (2147500032 : UInt64) + c.reg 8 <<< 3 = z at *
@@ -124,7 +125,7 @@ theorem run_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 3) : Leads (Did r p 
 /-- **the records 1, 2, 3 and 11**: from the head of the loop the machine code comes to `stop`, or to the head again, and what it has done is what `Obey` says. After `sys` has run (3, program 0) its output are the next records -/
 theorem does_these {r p c} (h : At r p c) (k : nat4 r 12 = 1 ∨ nat4 r 12 = 2 ∨ nat4 r 12 = 3 ∨ (nat4 r 12 = 11 ∧ nat4 r 8 % 8 = 0)) : Leads (Did r p c.mem) (behind Code.loop) c := by
   by_cases k3 : nat4 r 12 = 3
-  · refine reads h (fun _ _ => halts) fun c' lr g => ?_
+  · refine reads h (fun _ c' e => halts fun i _ => by rw [e]) fun c' lr g => ?_
     exact picks 3 Code.run (g.k.trans k3) (by decide +kernel) _ (by decide) rfl fun z => run_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k3
   · exact (does_record h (by omega)).mono fun _ _ d => .inl d
 end Sand

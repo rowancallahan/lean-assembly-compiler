@@ -13,7 +13,7 @@ section
 variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} {E : Sys.Mem → Prop} {L K : Sandbox.Rights} {D : Nat → Nat → List UInt8} {i : Nat} {s : Sys.State}
 /-- at each step while a program runs, the firmware is asked only for blocks that `K` allows to read -/
 theorem loop_reads (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) (b : Sys.Start s) (hE : ∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) (n : Nat) (p : Nat → Real) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat) (R : Sys.Runs E L K D i t) (f : Sys.running (Sys.phase t))
-    (H : Head s (p 0).disks c t o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) : Until n p (Alive (S := reads K i) False) (Ended s) := by
+    (H : Head s (p 0).disks c t o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) : Until n p (Alive (S := reads K i) False) (fun r => (Stopped r) ∨ (Ended s r)) := by
   refine laps (W := False) aw (J := fun r c => ∃ (t : Sys.State) (o w : List UInt8) (a : Nat), (Sys.Runs E L K D i t) ∧ (Sys.running (Sys.phase t)) ∧ (Head s r.disks c t o w a)) (fun r c ⟨t, o, w, a, R, f, H⟩ I hc => ?_) n p c ⟨t, o, w, a, R, f, H⟩ I hc hp
   have F1 := step (S := reads K i) b box H (fun k => reads_typed R f H (by
     rcases Nat.lt_or_ge w.length 16 with lt | ge
@@ -64,7 +64,7 @@ theorem Alive.alike {N : Nat → Real → Real → Prop} (T : Twins N) (aw : Awa
     · exact absurd (p.symm.trans p') aw.one
     · exact absurd (p.symm.trans p') aw.two
   exact ⟨h1, fun b m => h2 _ _ (g b m)⟩
-/-- **Nothing that a program learns from the base depends on a block that it may not read**, on Kraken, at every step. `t`: the round in which the typed rights were given; `u`: a round of the same command, in which a program runs; the first machine is at the head of the loop, anywhere in it. The second one, `q`, is in the same state, all registers and all of the memory, and its disks are the same in the blocks of our disk that the typed rights allow to read; all others may differ. After each of the next `n` steps they are in the same state, and these blocks are the same; or this held up to a step in which the command was over -/
+/-- **Nothing that a program learns from the base depends on a block that it may not read**, on Kraken, at every step. `t`: the round in which the typed rights were given; `u`: a round of the same command, in which a program runs; the first machine is at the head of the loop, anywhere in it. The second one, `q`, is in the same state, all registers and all of the memory, and its disks are the same in the blocks of our disk that the typed rights allow to read; all others may differ. After each of the next `n` steps they are in the same state, and these blocks are the same; or this held up to a step in which the prompt was back -/
 theorem kraken_blind (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {N : Nat → Real → Real → Prop} (T : Twins N) {s t u : Sys.State} {c : Cpu} {o w : List UInt8} {a : Nat} (b : Sys.Start s) (rt : Sys.Rounds s t) (f : Sys.phase t = 17) (h : Sys.Through t u) (run : Sys.running (Sys.phase u))
     {p q : Nat → Real} (H : Head s (p 0).disks c u o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (n : Nat) (hp : ∀ (k : Nat), k < n → N k (p k) (p (k + 1))) (hq : ∀ (k : Nat), k < n → N k (q k) (q (k + 1)))
     (al : Alike (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) (p 0) (q 0)) :
@@ -73,21 +73,22 @@ theorem kraken_blind (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Bo
   obtain ⟨i, L, G⟩ := Sys.started b rt (by rw [f']; unfold Sys.starting; decide)
   have hE : ∀ (m : Sys.Mem), Sys.EL s.mem s.disk (Sys.n8 s.mem 0x1300010) (Sys.n8 s.mem 0x1300018) (Sys.Real s) i m → ∀ (j : Nat), j < 4 → Sys.Right m j := fun m h => Sys.right_of (D := s.disk) (d := i) b.2.2.2 rfl b.2.2.1 m h.1
   rw [G.inv.ours] at al ⊢
-  have codes : ∀ (k : Nat), k ≤ n → (p k).cpu.code = C := fun k => by
-    induction k with
-    | zero => exact fun _ => hc
-    | succ k ih => exact fun hk => (next_code (T.next _ _ _ (hp k (by omega)))).trans (ih (by omega))
+  have hp' : Path n p := fun k hk => T.next _ _ _ (hp k hk)
   have go : ∀ (m : Nat), m ≤ n → (∀ (j : Nat), j < m → Alive (S := reads (Sys.typed t.next) i) False (p j)) → ∀ (k : Nat), k ≤ m → Alike (Sys.typed t.next) i (p k) (q k) := fun m hm g k => by
     induction k with
     | zero => exact fun _ => al
-    | succ k ih => exact fun hk => (g k (by omega)).alike T aw (codes k (by omega)) (ih (by omega)) (hp k (by omega)) (hq k (by omega))
+    | succ k ih => exact fun hk => (g k (by omega)).alike T aw (codes hc hp' k (by omega)) (ih (by omega)) (hp k (by omega)) (hq k (by omega))
   rcases (Sys.stands hE G f' h).1 with rfl | ⟨_, l⟩ | R
   · exact absurd run (by rw [f]; unfold Sys.running; decide)
   · exfalso; unfold Sys.running Sys.phase at run; rcases l with l | ⟨l, _⟩
     · omega
     · unfold Sys.finding at l; omega
-  · rcases loop_reads hP aw box b hE n p c u o w a R run H I hc fun k hk => T.next _ _ _ (hp k hk) with g | ⟨m, h1, h2, h3⟩
+  · rcases loop_reads hP aw box b hE n p c u o w a R run H I hc hp' with g | ⟨m, h1, h2 | h2, h3⟩
     · exact ⟨n, .inl rfl, go n (Nat.le_refl _) fun j hj => g j (by omega)⟩
+    · refine ⟨n, .inl rfl, go n (Nat.le_refl _) fun j hj => ?_⟩; rcases Nat.lt_or_ge j m with lt | ge
+      · exact h3 j lt
+      · have w := (stopped_still hP aw (n - m) (fun j => p (m + j)) h2 (codes hc hp' m h1) (fun j hj => hp' (m + j) (by omega)) (j - m) (by omega)).1
+        simp only [show m + (j - m) = j by omega] at w; exact w.wider (fun _ _ => False.elim) (fun _ _ => False.elim) id
     · exact ⟨m, .inr ⟨h1, h2⟩, go m h1 h3⟩
 /-- and this promise can be broken: a step after which the two are not alike, and no end before it -/
 theorem blind_fails {s : Sys.State} {p q : Nat → Real} {n k : Nat} (h : k ≤ n) (a : ¬ Alike K i (p k) (q k)) (e : ∀ (j : Nat), j ≤ k → ¬ Ended s (p j)) : ¬ ∃ (m : Nat), (m = n ∨ ((m ≤ n) ∧ (Ended s (p m)))) ∧ (∀ (k : Nat), k ≤ m → Alike K i (p k) (q k)) := by

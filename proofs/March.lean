@@ -13,8 +13,6 @@ namespace Sand
 open Base Asm
 open _root_.Code (Ins below atLeast equal unequal)
 variable [P : Progs] [F : Firm] {T : List Ins → Cpu → Prop} {d : Disks} {c : Cpu}
-/-- the machine stops: STOP, or STOP with a word about the disk (`dead`); after it comes an endless loop -/
-def Over (l : List Ins) : Prop := (l = behind Code.stop) ∨ (l = behind Code.dead)
 /-- **at the head of the loop, some records after `s`**: whole rounds up to `t`, then the records `o` of the next one up to now; `o'` are still to come, the first one at `p` -/
 structure Head (s : Sys.State) (d : Disks) (c : Cpu) (t : Sys.State) (o o' : List UInt8) (p : Nat) : Prop where
   rounds : Sys.Rounds s t
@@ -29,7 +27,7 @@ def Between (s : Sys.State) (d : Disks) (c : Cpu) : Prop := ∃ (t : Sys.State) 
 def Ahead (s t : Sys.State) (n : Nat) (d : Disks) (c : Cpu) : Prop := ∃ (t' : Sys.State) (o o' : List UInt8) (p : Nat), (Head s d c t' o o' p) ∧ (((t' = t) ∧ (o'.length + 16 = n)) ∨ ((n = 16) ∧ (Sys.Round t t') ∧ (o = []) ∧ (o' = Sys.m t'.next) ∧ (p = Code.REC)))
 theorem Ahead.between {s t : Sys.State} {n : Nat} (h : Ahead s t n d c) : Between s d c := by obtain ⟨t', o, o', p, h, _⟩ := h; exact ⟨t', o, o', p, h⟩
 /-- after one record more: the machine has stopped, and no disk has changed, or it is at the head of the loop -/
-def Steps (s t : Sys.State) (n : Nat) (d d' : Disks) (l : List Ins) (c' : Cpu) : Prop := ((Over l) ∧ (d' = d)) ∨ ((l = behind Code.loop) ∧ (Ahead s t n d' c'))
+def Steps (s t : Sys.State) (n : Nat) (d d' : Disks) (l : List Ins) (c' : Cpu) : Prop := ((Over l c') ∧ (d' = d)) ∨ ((l = behind Code.loop) ∧ (Ahead s t n d' c'))
 /-- what `ring` of the firmware's model must keep to; code/Crossing.lean has it from nano's `box_safe` -/
 def Boxed (F : Firm) : Prop := ∀ (j n : Nat), j < 4 → ∀ (m m9 : Sys.Mem), F.ring (Sys.PRC j) (Sys.TAB j) m m9 → ∀ (d : Disks) (x : List UInt8), Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) n ⟨m, d, x⟩ ⟨m9, d, x⟩
 /-! ## A kind that is not there -/
@@ -45,12 +43,12 @@ theorem passes {rest : List Ins} {c : Cpu} (k : Nat) (hk : (c.reg 9).toNat = k) 
     refine ⟨fun e => ?_, fun e => ?_⟩ <;> replace e : _ := e <;> simp only [equal, holds4] at e
     · exact absurd (by rw [← hk, e, o]) j2
     · exact ih (c := { c with cmp := some (c.reg 9, off j) }) hk (fun q hq => hl q (List.mem_cons_of_mem _ hq)) fun z => g z
-theorem does_other {r : List UInt8} {p : Nat} (h : At r p c) (k : ∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12) : Leads (fun l _ => l = behind Code.stop) (behind Code.loop) c := by
-  refine reads h (fun _ _ => .now rfl) fun c1 lr g => ?_
+theorem does_other {r : List UInt8} {p : Nat} (h : At r p c) (k : ∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12) : Leads (fun l c1 => (l = behind Code.stop) ∧ (Own c.mem c1.mem)) (behind Code.loop) c := by
+  refine reads h (fun _ _ e => .now ⟨rfl, fun i _ => by rw [e]⟩) fun c1 lr g => ?_
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   refine passes _ g.k _ (fun q hq => ⟨small q hq, k q hq⟩) fun z => ?_
   rw [show (behind Code.loop).drop (readCode.tail.length + (pick Code.kinds).length) = [.jmp Code.stop] ++ (behind Code.loop).drop (readCode.tail.length + (pick Code.kinds).length + 1) by decide +kernel]
-  apply does; walk []; exact ⟨by decide +kernel, .now rfl⟩
+  apply does; walk []; exact ⟨by decide +kernel, .now ⟨rfl, g.own⟩⟩
 /-! ## One step -/
 theorem field_nat (r : List UInt8) (j : Nat) (hj : j < 4) : Sys.field (r.take 16) 0 j = nat4 r (4 * j) := by
   have g : ∀ (i : Nat), i < 16 → (r.take 16).getD i 0 = r.getD i 0 := fun i hi => by simp only [List.getD_eq_getElem?_getD]; rw [List.getElem?_take_of_lt hi]
@@ -80,7 +78,7 @@ theorem ring_step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p j : Nat} (
   refine (does_ring (d := d) h.at' h.home k (by rw [ea, ow]; unfold Sys.PRC; omega) (by rw [eb, ow]; unfold Sys.TAB; omega) ?_).mono ?_
   · intro m9 q i hi; rw [ea, eb] at q; have g := box j 0 hj _ _ q d []; rw [eb, ring_tables hj R g i hi]; exact right_clean hj R i hi
   · rintro d' l c' (e | ⟨e, A', H', rfl, q⟩)
-    · exact .inl ⟨.inl e.1, e.2⟩
+    · exact .inl ⟨⟨.inl e.1, e.2.2.speaks⟩, e.2.1⟩
     · exact .inr ⟨e, h.next l16 A' H' (by rw [ea, eb] at q; rw [k, ea, eb]; exact box j _ hj _ _ q _ _)⟩
 /-- `orders`, for the numbers that the base reads -/
 theorem Head.orders {s t : Sys.State} {o r : List UInt8} {p : Nat} (h : Head s d c t o r p) (b : Sys.Start s) (l16 : 16 ≤ r.length) : (nat4 r 12 = 11 → nat4 r 8 % 8 = 0) ∧ (nat4 r 12 = 13 → (0x8000 ≤ nat4 r 4) ∧ (nat4 r 4 + nat4 r 8 ≤ 0xA000)) ∧ (nat4 r 12 = 3 → nat4 r 0 = 0 → r.drop 16 = []) ∧
@@ -109,26 +107,26 @@ theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys
   -- nothing left: the machine stops
   have len := h.even'
   rcases Classical.em (r = []) with e | ne
-  · subst e; exact .code (does_other A (by decide)) fun l c1 u => .now (.inl ⟨.inl u, rfl⟩)
+  · subst e; exact .code (does_other A (by decide)) fun l c1 u => .now (.inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩)
   have l16 : 16 ≤ r.length := by have := List.length_pos_iff.2 ne; omega
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   obtain ⟨o11, o13, o3, o9⟩ := h.orders b l16
   have asked : ∀ (d' : Disks) (l : List Ins) (c' : Cpu), Asked r p c.mem d d' l c' → Steps s t r.length d d' l c' := fun d' l c' u => by
     rcases u with u | u | ⟨u, A', H', g, _⟩
-    · exact .inl ⟨.inl u.1, u.2⟩
-    · exact .inl ⟨.inr u.1, u.2⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
+    · exact .inl ⟨⟨.inr u.1, u.2.2.speaks⟩, u.2.1⟩
     · exact .inr ⟨u, h.next l16 A' H' (g _)⟩
   generalize hk : nat4 r 12 = k at *
   rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
   · refine .code (does_record A (by rw [hk]; rcases q with q | q | q <;> simp [q]; exact o11 q)) fun l c1 u => .now ?_
     rcases u with u | ⟨u, A', O', g⟩
-    · exact .inl ⟨.inl u, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
     · exact .inr ⟨u, h.next l16 A' (H.own O') (g _ _)⟩
   -- `sys` runs: a round is over
   rcases Classical.em (k = 3) with q3 | q3
   · refine .code (does_these A (.inr (.inr (.inl (hk.trans q3))))) fun l c1 u => .now ?_
     rcases u with (u | ⟨u, A', O', g⟩) | ⟨u, a0, A', O', g⟩
-    · exact .inl ⟨.inl u, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
     · exact .inr ⟨u, h.next l16 A' (H.own O') (g _ _)⟩
     · exact .inr ⟨u, h.turn l16 (o3 q3 a0) (g d t.next) A' (H.own O')⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
@@ -143,12 +141,12 @@ theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys
   · exact (does_wipe A H (hk.trans q16)).mono fun d' l c' u => asked d' l c' u.1
   rcases Classical.em (k = 9) with q9 | q9
   · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9; exact ring_step box h l16 (hk.trans q9) hj ea eb R
-  · exact .code (does_other A (by rw [hk]; exact no_kind k (by omega))) fun l c1 u => .now (.inl ⟨.inl u, rfl⟩)
+  · exact .code (does_other A (by rw [hk]; exact no_kind k (by omega))) fun l c1 u => .now (.inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩)
 /-! ## All steps -/
 /-- `I` holds for the disks now and after each of the next `n` records, and when the machine stops -/
 def Safe [Progs] [Firm] (I : Disks → Prop) : Nat → Disks → List Ins → Cpu → Prop
   | 0, d, _, _ => I d
-  | n + 1, d, l, c => (I d) ∧ (Flows (fun d' l' c' => ((Over l') ∧ (I d')) ∨ ((l' = behind Code.loop) ∧ (Safe I n d' l' c'))) d l c)
+  | n + 1, d, l, c => (I d) ∧ (Flows (fun d' l' c' => ((Over l' c') ∧ (I d')) ∨ ((l' = behind Code.loop) ∧ (Safe I n d' l' c'))) d l c)
 /-- what may have become of the disks `d0`: each block is as it was, or its disk itself allows to write it -/
 def Kept (d0 d : Disks) : Prop := ∀ (e b : Nat), (d e b = d0 e b) ∨ (Sys.Allowed (d0 e 0) (d0 e 1) b)
 theorem Between.kept {s : Sys.State} (b : Sys.Start s) (h : Between s d c) : Kept s.disk d := by
@@ -172,7 +170,7 @@ def Prompt (s : Sys.State) (d : Disks) (c : Cpu) : Prop := ∃ (t : Sys.State), 
 /-- `I` holds for the disks now and after each of the next `n` records, up to the prompt or to a stop, and also there -/
 def Till [Progs] [Firm] (s : Sys.State) (I : Disks → Prop) : Nat → Disks → List Ins → Cpu → Prop
   | 0, d, _, _ => I d
-  | n + 1, d, l, c => (I d) ∧ (Flows (fun d' l' c' => ((Over l') ∧ (I d')) ∨ ((l' = behind Code.loop) ∧ ((I d') ∧ (Prompt s d' c') ∨ (Till s I n d' l' c')))) d l c)
+  | n + 1, d, l, c => (I d) ∧ (Flows (fun d' l' c' => ((Over l' c') ∧ (I d')) ∨ ((l' = behind Code.loop) ∧ ((I d') ∧ (Prompt s d' c') ∨ (Till s I n d' l' c')))) d l c)
 /-- since `d0`, only blocks have changed that the rights `K` allow to write, and only on a disk that has our mark -/
 def Within (b0 : Disks) (K : Sandbox.Rights) (d0 d : Disks) : Prop := ∀ (e q : Nat), (d e q = d0 e q) ∨ ((Sys.Ours (b0 e 0)) ∧ (Sandbox.may K.write q))
 theorem within_part {s t u : Sys.State} (b : Sys.Start s) (r : Sys.Rounds s t) (f : Sys.phase t = 17) (h : Sys.Through t u) {o r' : List UInt8} {p : Nat} (H : Head s d c u o r' p) : Within s.disk (Sys.typed t.next) t.disk d := fun e q => by
@@ -221,7 +219,7 @@ theorem between_rule {s : Sys.State} (b : Sys.Start s) (box : Boxed F) (h : Betw
 /-- at the head of the loop after each of the next `n` records stands `Between`, and `Rule` holds; or the machine has stopped, and `Kept` holds -/
 def Each [Progs] [Firm] (s : Sys.State) : Nat → Disks → List Ins → Cpu → Prop
   | 0, _, _, _ => True
-  | n + 1, d, l, c => Flows (fun d' l' c' => ((Over l') ∧ (Kept s.disk d')) ∨ ((l' = behind Code.loop) ∧ (Between s d' c') ∧ (Rule s d' c') ∧ (Each s n d' l' c'))) d l c
+  | n + 1, d, l, c => Flows (fun d' l' c' => ((Over l' c') ∧ (Kept s.disk d')) ∨ ((l' = behind Code.loop) ∧ (Between s d' c') ∧ (Rule s d' c') ∧ (Each s n d' l' c'))) d l c
 theorem each_between {s : Sys.State} (b : Sys.Start s) (box : Boxed F) (n : Nat) : ∀ (d : Disks) (c : Cpu), Between s d c → Each s n d (behind Code.loop) c := by
   induction n with
   | zero => intro d c _; trivial
@@ -239,11 +237,11 @@ open Base Asm
 open _root_.Code (Ins below atLeast equal unequal)
 variable [P : Progs] [B : Boots] {d : Disks} {c : Cpu}
 /-- the first record: `sys` runs for the first time -/
-theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (l = behind Code.stop) ∨ ((l = behind Code.loop) ∧ (Between ⟨view c.mem, d, slice (view c.mem) 0 512⟩ d c'))) (behind Code.loop) c := by
+theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Between ⟨view c.mem, d, slice (view c.mem) 0 512⟩ d c'))) (behind Code.loop) c := by
   obtain ⟨k, a, b, e⟩ := first_nat
   refine (does_these h.at' (.inr (.inr (.inl k)))).mono fun l c' u => ?_
   rcases u with (u | ⟨u, A, O, g⟩) | ⟨u, _, A, O, g⟩
-  · exact .inl u
+  · exact .inl ⟨.inl u.1, (h.home.own u.2).speaks⟩
   · have g := g d []; rw [k, a, b] at g; have := congrArg List.length (run_mem g).2; rw [slice_len] at this; exact absurd this (by decide)
   · have g := g d []; rw [k, a, b] at g; obtain ⟨g1, _⟩ := run_mem g; rw [b] at A
     refine .inr ⟨u, ⟨view c.mem, d, slice (view c.mem) 0 512⟩, [], Sys.m (slice (view c.mem) 0 512), Code.REC, .none _, (List.nil_append _).symm, rfl, ?_, A, h.home.own O⟩
@@ -266,12 +264,12 @@ theorem safe_ready {m0 : Mem} (h : Ready m0 c) (box : Boxed (Boots.firm)) (n : N
   | succ n =>
     refine ⟨fun _ _ => .inl rfl, .code (first_step (d := d) h) fun l c' u => ?_⟩
     rcases u with u | ⟨rfl, u⟩
-    · exact .now (.inl ⟨.inl u, fun _ _ => .inl rfl⟩)
+    · exact .now (.inl ⟨u, fun _ _ => .inl rfl⟩)
     · exact .now (.inr ⟨rfl, safe_between (ready_start h d) box n _ _ u⟩)
 /-- **The machine, from the first instruction of the base on**: it stops before it has come to its loop, or it comes to the head of the loop, and then, over any number of records, whatever keys, programs and processes do: each block of each disk is as it was at the start, or the disk itself allows to write it (`Sys.Allowed`: its first block says `SANDBOX DISK`, its table of limits in block 1 allows the block, and the block lies behind partition 1). -/
 theorem machine_never (add : c.reg 12 = B.add) (boot : c.reg 6 = B.boot) (gate : c.reg 14 = B.gate) (system : c.reg 13 = B.system) (copy : c.reg 7 = B.copy)
     (name : slice c.mem Code.BLOCKS 16 = BLOCK_GUID) (tab : ∀ (k : Nat), k < 6 → ld8 c.mem (Code.TABLE + 8 * k) = P.at' k) (box : Boxed (Boots.firm)) (d : Disks) (n : Nat) :
-    Begins (fun l c' => (l = behind Code.stop) ∨ ((l = behind Code.loop) ∧ (Safe (Kept d) n d l c'))) prog c :=
+    Begins (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Safe (Kept d) n d l c'))) prog c :=
   (began add boot gate system copy name tab).mono fun l c' u => by
     rcases u with u | ⟨rfl, u⟩
     · exact .inl u
@@ -279,7 +277,7 @@ theorem machine_never (add : c.reg 12 = B.add) (boot : c.reg 6 = B.boot) (gate :
 /-- **The first promise, for the machine**: from the first instruction of the base on it stops, or comes to the head of its loop, goes over the first record, and then after each record `Rule` holds: what the limits allow, and from the moment at which rights are typed up to the next prompt only what these rights allow -/
 theorem machine_typed (add : c.reg 12 = B.add) (boot : c.reg 6 = B.boot) (gate : c.reg 14 = B.gate) (system : c.reg 13 = B.system) (copy : c.reg 7 = B.copy)
     (name : slice c.mem Code.BLOCKS 16 = BLOCK_GUID) (tab : ∀ (k : Nat), k < 6 → ld8 c.mem (Code.TABLE + 8 * k) = P.at' k) (box : Boxed (Boots.firm)) (d : Disks) (n : Nat) :
-    Begins (fun l c' => (l = behind Code.stop) ∨ ((l = behind Code.loop) ∧ (∃ (s : Sys.State), (Sys.Start s) ∧ (s.disk = d) ∧ (Rule s d c') ∧ (Each s n d l c')))) prog c := by
+    Begins (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (∃ (s : Sys.State), (Sys.Start s) ∧ (s.disk = d) ∧ (Rule s d c') ∧ (Each s n d l c')))) prog c := by
   refine .code' (began add boot gate system copy name tab) fun l c' u => ?_
   rcases u with u | ⟨rfl, u⟩
   · exact .now (.inl u)
