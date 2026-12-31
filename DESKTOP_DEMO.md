@@ -25,8 +25,8 @@ Arrow keys come from the firmware in another way, which the base does not pass o
 
 ## Where it runs
 Its own image, `desk/`, with a base of its own. Nothing in the trusted screen or in the sandbox changes. The base is `start/base.lean` with a few replacements made by a script, as `nano/next/base.py` does it; `entry.S` stays as it is. A third nano program, `desk`, says in records what the base does next: run `step`, run `paint` for some lines, draw them, wait.
-**New in the base: one thing, the clock.** At the start CreateEvent and SetTimer (each second); the wait is for a key or the timer; at the timer GetTime. The time is the firmware's clock, without a time zone.
-**The picture's way:** `paint` gives lines of the whole width, CopyMem puts them into the firmware's framebuffer. After a tick only the lines that a clock is in, after a key all of them. That the other lines need not be drawn is a theorem to prove (`quiet`).
+**New in the base: one thing, the clock.** At the start CreateEvent and SetTimer (each half second); the wait is for a key or the timer; at the timer GetTime. The time is the firmware's clock, without a time zone.
+**The picture's way:** `paint` gives lines of the whole width, CopyMem puts them into the firmware's framebuffer. After a tick only the lines in which a clock has its digits, after a key all of them. That the other lines need not be drawn is a theorem to prove (`quiet`).
 **What is in the image:** two fonts of nano (JetBrains Mono), a picture as PPM (P6, 8 bits), a few texts. All of it is in the input of `paint`, so below 1 MiB in all. PNG needs inflate: later.
 
 ## Speed and memory
@@ -41,7 +41,7 @@ About the functions that nano compiles. Each comes with a second one: a manager 
 | (b) `tiled` | after any keys: each pixel of the screen lies in exactly one rectangle, and none reaches beyond the screen | two halves of `w / 2` with an odd `w`; `w / 2 + 1` twice |
 | (c) `focus_only` | a key that is not the manager's changes the pane with the focus and no other; the manager's keys change no pane's state (closing removes one) | a manager that gives the key to all |
 | (d) `clock_shows` | the letters in the clock pane are `showTime t`, t the last tick; two times that differ look different | a clock that shows the tick before |
-| (e) `screen_is` | whenever the machine waits, the screen is `picture state` | leaving out lines after a tick in which a clock is |
+| (e) `screen_is` | whenever the machine waits, the screen is `picture state` | leaving out lines after a tick in which a clock has its digits |
 
 (a) to (d) are about `step` and `paint`. (e) is about the records of `desk` and `obey` (`proofs/Base.lean`), the description of the base. nano's theorem then carries `step`, `paint` and `desk` to x86-64 on Kraken's model, as `code/x86.sh` does for the tools.
 **Not proved in the first version:** that the changed base in machine code does what `obey` says (proved for the base it is made from); the firmware, its clock and its timer; that the letters in the viewers are the right ones.
