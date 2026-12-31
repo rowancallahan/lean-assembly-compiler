@@ -14,6 +14,7 @@ A RISC-V processor has 32 registers, each a 64-bit variable. By convention some 
 | `a1` | in: number of input bytes. out: number of output bytes |
 | `a2` | address of the start of the work block (scratch memory) |
 | `a3` | address where the output bytes must be written |
+| `a4` | length of the output block in bytes; a longer output stops with status -3 |
 | `sp` | stack pointer. On entry it must be the END of the work block |
 | `ra` | return address: where the code jumps when it is done |
 | `s1` | a "saved" register; the shim borrows it to remember its own stack pointer |
@@ -21,7 +22,7 @@ A RISC-V processor has 32 registers, each a 64-bit variable. By convention some 
 ## 3. The assembly line, token by token
 ```c
 __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
-    : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3) : [top] "r"(top), [code] "r"(code)
+    : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4) : [top] "r"(top), [code] "r"(code)
     : "ra", "s1", "t0", …, "a7", "memory");
 ```
 - `mv s1, sp` — copy `sp` into `s1`. (`mv dst, src`.) The C program's own stack pointer is now parked in `s1`.
@@ -32,7 +33,7 @@ __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
 - `mv sp, s1` — put the C program's stack pointer back.
 - After the first `:` come values the assembly both reads and writes. `"+r"(a0)` means: the C variable `a0` is in a
   register (`r`), is an input, and is changed (`+`). Because `a0` was declared `register long a0 __asm__("a0")`, that
-  register is exactly `a0`. Same for `a1`, `a2`, `a3`. This is how the arguments go in and the results come out.
+  register is exactly `a0`. Same for `a1`, `a2`, `a3`, `a4`. This is how the arguments go in and the results come out.
 - After the second `:` come read-only inputs: `[top] "r"(top)` gives the C value `top` the name `%[top]`; same for `code`.
 - After the third `:` is the clobber list: registers the C compiler must assume are destroyed. `ra` is overwritten by
   `jalr`. `s1` is overwritten by our first `mv` (so the C compiler saves and restores it around this function).
@@ -69,7 +70,7 @@ The compiler is itself such a code file (`B2.bin`), so the same shim runs both s
 On a machine that is not RISC-V, put `qemu-riscv64-static` in front of each command.
 
 ## 8. What changes on ARM (`shim_arm.c`; tested under qemu-aarch64 with `arm/test_arm.sh`)
-Same idea, other names: arguments in `x0..x3` instead of `a0..a3`, plus the work top in `x4` (the back end
+Same idea, other names: arguments in `x0..x3` and `x14` instead of `a0..a3` and `a4`, plus the work top in `x4` (the back end
 `Testing/nano/v2self/arm/rv2arm` maps RISC-V's `sp` to `x4` and never uses the ARM `sp`; the shim still sets `sp` too); the return address lives in `x30`; the call is
 `blr reg` (branch with link to register) instead of `jalr`, and a plain jump is `br`; the saved register used to park
 `sp` is `x19`. On Apple Silicon, executable memory must be requested with `MAP_JIT`, writing to it is switched on and
@@ -87,8 +88,6 @@ does not depend on the two premises. (`nanorun` places the return address at gue
 and stops when the PC reaches it. That meets `returnInRam` but not, literally, `returnAbsent`: the 4 bytes there are
 mapped, just never executed.)
 
-## 10. Output overrun guard (2026-11-30)
-The code is not told the output block's size; the contract's hypothesis `output.length ≤ outputLength` is the caller's
-job. The shims cannot check it before the run, so the output block is now `mmap`ed with an inaccessible 64 KiB page
-right after it: an overrun faults (SIGSEGV) instead of silently overwriting other memory. Before this change a test
-program writing one byte past the block returned status 0 and the shim exited 0.
+## 10. The length of the output block (2026-12-30)
+The shims pass it (a4, x14, r9): a longer output stops with status -3 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun
+would fault (SIGSEGV) instead of silently overwriting other memory.
