@@ -35,3 +35,8 @@ For the owner to judge, one by one: **allowed**, **repair in nano**, or **repair
 
 ## Memory, measured
 `cat` needs between 8 and 32 MB for an input of 1 MB, a sum by recursion between 32 and 64 MB (64 bytes for each byte). With less: status -1, and the output block is untouched.
+
+## The owner's answers
+* **A1: repair** (2026-12-31). The owner's idea: a known limit in the specification, and small programs have to work within a small one, such as 1 GB; it can grow later. Proposed form: named small programs, each with a theorem that `memoryNeeded` stays below 1 GB for every input up to `maxInput`. A limit for all programs alone does not close the hole: a program may truly need more, and then the compiler has to be allowed to say so.
+* **A5: repair** (2026-12-31).
+* The others: open.
