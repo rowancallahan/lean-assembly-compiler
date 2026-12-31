@@ -1,10 +1,23 @@
 /- "This computation leaves the registers that hold rights alone", and the rules to combine such facts. -/
-import LeanRV64D
+import Restricted.Pmp
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace Restricted
 
-abbrev St := SequentialState RegisterType trivialChoiceSource
+/-- The memory a run may change: all of it when `on` is false, else `[lo, hi)`. -/
+class Scope where
+  on : Bool
+  lo : Nat
+  hi : Nat
+
+/-- Memory outside the window is as before. -/
+def MemOk [Scope] (s t : St) : Prop :=
+  ∀ a, (Scope.on = true ∧ (a < Scope.lo ∨ Scope.hi ≤ a)) → t.mem[a]? = s.mem[a]?
+
+theorem MemOk.refl [Scope] (s : St) : MemOk s s := fun _ _ => rfl
+theorem MemOk.trans [Scope] {a b c : St} (h : MemOk a b) (g : MemOk b c) : MemOk a c :=
+  fun x hx => (g x hx).trans (h x hx)
+theorem MemOk.of_eq [Scope] {s t : St} (h : t.mem = s.mem) : MemOk s t := fun _ _ => by rw [h]
 
 /-- Registers `execute` run in User mode may not write. -/
 def fixedRegs : List Register :=
@@ -16,11 +29,12 @@ def fixedRegs : List Register :=
 /-- All of mstatus but FS (13-14), VS (9-10) and SD (63): float and vector code sets these. -/
 def execMask : BitVec 64 := ~~~((3#64 <<< 9) ||| (3#64 <<< 13) ||| (1#64 <<< 63))
 
-structure Same (s0 s : St) : Prop where
+structure Same [Scope] (s0 s : St) : Prop where
   regs : ∀ r ∈ fixedRegs, s.regs.get? r = s0.regs.get? r
   mstatus : (s.regs.get? .mstatus).map (· &&& execMask) = (s0.regs.get? .mstatus).map (· &&& execMask)
+  mem : MemOk s0 s
 
-theorem Same.rfl' (s : St) : Same s s := ⟨fun _ _ => rfl, rfl⟩
+theorem Same.rfl' [Scope] (s : St) : Same s s := ⟨fun _ _ => rfl, rfl, MemOk.refl s⟩
 
 /-- What a returned value must satisfy. Nothing, unless it can carry a trap. -/
 class Post (α : Type) where P : α → Prop
@@ -46,7 +60,7 @@ class KM (m : Type → Type) [Monad m] where
   bind : ∀ {α β} [Post α] [Post β] {s0} {x : m α} {f : α → m β},
     K s0 x → (∀ a, Post.P a → K s0 (f a)) → K s0 (x >>= f)
 
-instance : KM SailM where
+instance [Scope] : KM SailM where
   K {α _} s0 x := ∀ s, Same s0 s →
     match x s with
     | .ok a s' => Same s0 s' ∧ Post.P a
@@ -63,7 +77,7 @@ instance : KM SailM where
     · cases heq; exact h
 
 /-- `SailME ε`: early return carries an `ε`, which must satisfy its `Post` too. -/
-instance {ε : Type} [Post ε] : KM (ExceptT ε SailM) where
+instance [Scope] {ε : Type} [Post ε] : KM (ExceptT ε SailM) where
   K {α _} s0 x := KM.K (m := SailM) s0 (ExceptT.run x : SailM (Except ε α))
   pure h := KM.pure (m := SailM) h
   bind {α β _ _ s0 x f} hx hf := by
@@ -71,6 +85,9 @@ instance {ε : Type} [Post ε] : KM (ExceptT ε SailM) where
     cases r with
     | ok a => exact hf a hr
     | error e => exact KM.pure (m := SailM) hr
+
+section
+variable [Scope]
 
 /-- `K s0 x` for both monads. -/
 abbrev K {m : Type → Type} [Monad m] [KM m] {α : Type} [Post α] (s0 : St) (x : m α) : Prop :=
@@ -90,18 +107,20 @@ theorem K_at {s0 s : St} {α} [Post α] {x y : SailM α} (hs : Same s0 s) (e : x
 
 theorem K_state {s0 : St} {α} [Post α] (x : SailM α)
     (h : ∀ s, match x s with
-      | .ok a s' => s'.regs = s.regs ∧ Post.P a
-      | .error _ s' => s'.regs = s.regs) : K s0 x := by
+      | .ok a s' => (s'.regs = s.regs ∧ s'.mem = s.mem) ∧ Post.P a
+      | .error _ s' => s'.regs = s.regs ∧ s'.mem = s.mem) : K s0 x := by
   intro s hs
   have h := h s
   split <;> rename_i heq <;> rw [heq] at h
-  · exact ⟨⟨fun r hr => by rw [h.1]; exact hs.regs r hr, by rw [h.1]; exact hs.mstatus⟩, h.2⟩
-  · exact ⟨fun r hr => by rw [h]; exact hs.regs r hr, by rw [h]; exact hs.mstatus⟩
+  · exact ⟨⟨fun r hr => by rw [h.1.1]; exact hs.regs r hr, by rw [h.1.1]; exact hs.mstatus,
+      hs.mem.trans (.of_eq h.1.2)⟩, h.2⟩
+  · exact ⟨fun r hr => by rw [h.1]; exact hs.regs r hr, by rw [h.1]; exact hs.mstatus,
+      hs.mem.trans (.of_eq h.2)⟩
 
 theorem K_writeReg {s0 : St} (r : Register) (v : RegisterType r)
     (h1 : r ∉ fixedRegs) (h2 : r ≠ .mstatus) : K s0 (writeReg r v : SailM PUnit) := by
   intro s hs
-  refine ⟨⟨fun q hq => ?_, ?_⟩, trivial⟩
+  refine ⟨⟨fun q hq => ?_, ?_, hs.mem⟩, trivial⟩
   · have : r ≠ q := fun e => h1 (e ▸ hq)
     change (s.regs.insert r v).get? q = _
     rw [Std.ExtDHashMap.get?_insert]
@@ -122,7 +141,7 @@ theorem K_writeMstatus {s0 : St} (f : BitVec 64 → BitVec 64)
   cases hm : s.regs.get? .mstatus with
   | none => exact hs
   | some v =>
-    refine ⟨⟨fun q hq => ?_, ?_⟩, trivial⟩
+    refine ⟨⟨fun q hq => ?_, ?_, hs.mem⟩, trivial⟩
     · have : Register.mstatus ≠ q := fun e => by subst e; simp [fixedRegs] at hq
       change (s.regs.insert .mstatus (f v)).get? q = _
       rw [Std.ExtDHashMap.get?_insert]
@@ -176,8 +195,8 @@ theorem K_readReg {s0 : St} (r : Register) [Post (RegisterType r)]
   simp only [readReg, PreSail.readReg, bind, EStateM.bind, get, getThe, MonadStateOf.get,
     EStateM.get]
   cases s.regs.get? r with
-  | none => exact rfl
-  | some v => exact ⟨rfl, hp v⟩
+  | none => exact ⟨rfl, rfl⟩
+  | some v => exact ⟨⟨rfl, rfl⟩, hp v⟩
 
 /-- Reading the privilege level in a User run gives User. -/
 theorem K_readPriv {s0 : St} (h0 : s0.regs.get? .cur_privilege = some .User) {β} [Post β]
@@ -214,7 +233,7 @@ theorem K_run {s0} {α} [Post α] (x : SailME α α) (h : K s0 x) : K s0 (SailME
   match r, hr with
   | .ok a, hr => exact KM.pure (m := SailM) hr
   | .error (.inr a), hr => exact KM.pure (m := SailM) hr
-  | .error (.inl e), _ => exact K_state _ (fun s => rfl)
+  | .error (.inl e), _ => exact K_state _ (fun s => ⟨rfl, rfl⟩)
 
 theorem K_throwE {s0} {ε α} [Post ε] [Post α] (e : ε) (h : Post.P e) :
     K s0 (SailME.throw e : SailME ε α) := by
@@ -291,5 +310,7 @@ theorem K_untilFuelM {m} [Monad m] [KM m] {α} [Post α] {s0} (n : Nat) (c : α 
       · exact KM.pure (m := m) hx
       · exact ih x hx
   exact key _ _ hi
+
+end
 
 end Restricted

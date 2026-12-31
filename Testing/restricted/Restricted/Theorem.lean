@@ -23,7 +23,7 @@ def Stayed (s t : St) : Prop :=
   (t.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask) ∧
   t.regs.get? .mepc = s.regs.get? .mepc ∧ t.regs.get? .sepc = s.regs.get? .sepc
 
-theorem Stayed.of_same {s t : St} (h : Same s t) (u : User s) : Stayed s t :=
+theorem Stayed.of_same [Scope] {s t : St} (h : Same s t) (u : User s) : Stayed s t :=
   ⟨(h.regs _ (by simp [fixedRegs])).trans u, h.mstatus, h.regs _ (by simp [fixedRegs]),
     h.regs _ (by simp [fixedRegs])⟩
 
@@ -50,7 +50,7 @@ theorem set_next_pc_ok {x : BitVec 64} {s t : St} {u : Unit} (h : set_next_pc x 
   cases h; rfl
 
 /-- After the trap, the vector goes into `nextPC`. -/
-theorem then_next {x : BitVec 64} {s s1 t : St} {u : Unit} (f : Frame s s1)
+theorem then_next [Scope] {x : BitVec 64} {s s1 t : St} {u : Unit} (f : Frame s s1)
     (to : ToM s s1 x ∨ ToS s s1 x) (h : set_next_pc x s1 = .ok u t) :
     Frame s t ∧ NextTrap s t := by
   have e := set_next_pc_ok h
@@ -62,11 +62,13 @@ theorem then_next {x : BitVec 64} {s s1 t : St} {u : Unit} (f : Frame s s1)
   · exact Or.inr ⟨(get_set_ne (by decide)).trans p, v, c, x, a, (get_set_ne (by decide)).trans b,
       d, get_set_eq _ _ _⟩
 
-theorem exception_spec [QuietHooks] {e : sync_exception} {pc x : BitVec 64} {s t : St} (u : User s)
+theorem exception_spec [Scope] [HooksOk] {e : sync_exception} {pc x : BitVec 64} {s t : St}
+    (h0 : Start s)
     (h : exception_handler .User e pc s = .ok x t) : Frame s t ∧ (ToM s t x ∨ ToS s t x) := by
   unfold exception_handler at h
   obtain ⟨d, s1, k, h⟩ := bind_ok (x := exception_delegatee _ _) h
-  have same := (same_of_K (keeps.LeanRV64D.Functions.exception_delegatee u _ _)
+  have u := h0.user
+  have same := (same_of_K (keeps.LeanRV64D.Functions.exception_delegatee h0 _ _)
     (Same.rfl' s) k).1
   have noprint : get_config_print_exception () = false := by decide
   simp only [noprint, Bool.false_eq_true, ite_false, pure_bind] at h
@@ -77,18 +79,19 @@ theorem exception_spec [QuietHooks] {e : sync_exception} {pc x : BitVec 64} {s t
   · exact Or.inl ⟨p, v, c, (same.regs _ (by simp [fixedRegs])).symm.trans a, b, q⟩
   · exact Or.inr ⟨p, v, c, (same.regs _ (by simp [fixedRegs])).symm.trans a, b, q⟩
 
-theorem handle_exception_spec [QuietHooks] {tv : BitVec 64} {e : ExceptionType} {s t : St}
-    {r : Unit} (u : User s) (h : handle_exception tv e s = .ok r t) :
+theorem handle_exception_spec [Scope] [HooksOk] {tv : BitVec 64} {e : ExceptionType} {s t : St}
+    {r : Unit} (h0 : Start s) (h : handle_exception tv e s = .ok r t) :
     Frame s t ∧ NextTrap s t := by
+  have u := h0.user
   unfold handle_exception at h
   obtain ⟨p, hp, h⟩ := rd_ok h
   cases u.symm.trans hp
   obtain ⟨pc, _, h⟩ := rd_ok h
   obtain ⟨x, s1, k, h⟩ := bind_ok (x := exception_handler _ _ _) h
-  obtain ⟨f, to⟩ := exception_spec u k
+  obtain ⟨f, to⟩ := exception_spec h0 k
   exact then_next f to h
 
-theorem handle_interrupt_spec [QuietHooks] {i : InterruptType} {p : Privilege} {s t : St}
+theorem handle_interrupt_spec [Scope] {i : InterruptType} {p : Privilege} {s t : St}
     {r : Unit} (u : User s) (h : handle_interrupt i p s = .ok r t) :
     Frame s t ∧ NextTrap s t := by
   unfold handle_interrupt at h
@@ -98,18 +101,19 @@ theorem handle_interrupt_spec [QuietHooks] {i : InterruptType} {p : Privilege} {
   exact then_next f to h
 
 /-- Leaving or staying in a wait: nothing changes but, when the hart wakes, `hart_state`. -/
-theorem waiting_spec [QuietHooks] {n : Nat} {wr : WaitReason} {bits : BitVec 32} {ex : Bool}
-    {s t : St} {sv : Step} (u : User s) (h : run_hart_waiting n wr bits ex s = .ok sv t) :
+theorem waiting_spec [Scope] [HooksOk] {n : Nat} {wr : WaitReason} {bits : BitVec 32} {ex : Bool}
+    {s t : St} {sv : Step} (h0 : Start s) (h : run_hart_waiting n wr bits ex s = .ok sv t) :
     ((∃ w, sv = .Step_Waiting w) ∧ Same s t) ∨
     (Post.P sv ∧ ∃ s1, Same s s1 ∧ Same (set s1 .hart_state (.HART_ACTIVE ())) t) := by
+  have u := h0.user
   unfold run_hart_waiting at h
   obtain ⟨wake, s1, k, h⟩ := bind_ok (x := shouldWakeForInterrupt _) h
-  have same := (same_of_K (keeps.LeanRV64D.Functions.shouldWakeForInterrupt u _)
+  have same := (same_of_K (keeps.LeanRV64D.Functions.shouldWakeForInterrupt h0 _)
     (Same.rfl' s) k).1
   have u1 : User s1 := (same.regs _ (by simp [fixedRegs])).trans u
   have noprint : get_config_print_instr () = false := by decide
   -- every exit that wakes the hart: write `hart_state`, then code that keeps everything
-  have woke : ∀ (m : SailM Step), (∀ s0, User s0 → K s0 m) →
+  have woke : ∀ (m : SailM Step), (∀ s0, Start s0 → K s0 m) →
       (writeReg .hart_state (.HART_ACTIVE ()) >>= fun _ => m) s1 = .ok sv t →
       Post.P sv ∧ ∃ s2, Same s s2 ∧ Same (set s2 .hart_state (.HART_ACTIVE ())) t := by
     intro m km hm
@@ -117,7 +121,11 @@ theorem waiting_spec [QuietHooks] {n : Nat} {wr : WaitReason} {bits : BitVec 32}
     have e := writeReg_ok w
     subst e
     have u2 : User (set s1 .hart_state (.HART_ACTIVE ())) := (get_set_ne (by decide)).trans u1
-    obtain ⟨a, b⟩ := same_of_K (km _ u2) (Same.rfl' _) hm
+    have h2 : Start (set s1 .hart_state (.HART_ACTIVE ())) := by
+      refine h0.move u2 ?_ (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
+        (get_set_ne (by decide) |>.trans (same.regs _ (by simp [fixedRegs])))
+      rw [get_set_ne (by decide)]; exact same.mstatus
+    obtain ⟨a, b⟩ := same_of_K (km _ h2) (Same.rfl' _) hm
     exact ⟨b, s1, same, a⟩
   dsimp only at h
   simp only [noprint, Bool.false_eq_true, ite_false, pure_bind] at h
@@ -130,14 +138,14 @@ theorem waiting_spec [QuietHooks] {n : Nat} {wr : WaitReason} {bits : BitVec 32}
       | (obtain ⟨rfl, rfl⟩ := pure_ok h; exact Or.inl ⟨⟨_, rfl⟩, same⟩)
 
 /-- What the handler of a step's outcome may do, from a state still in User. -/
-def Handled (s t : St) : Prop := Rights s t ∧ (Stayed s t ∨
+def Handled [Scope] (s t : St) : Prop := Rights s t ∧ MemOk s t ∧ (Stayed s t ∨
   (NextTrap s t ∧ t.regs.get? .hart_state = s.regs.get? .hart_state))
 
-theorem Handled.same {s t : St} (u : User s) (h : Same s t) : Handled s t :=
-  ⟨.of_frame (.of_same h), Or.inl (.of_same h u)⟩
+theorem Handled.same [Scope] {s t : St} (u : User s) (h : Same s t) : Handled s t :=
+  ⟨.of_frame (.of_same h), h.mem, Or.inl (.of_same h u)⟩
 
-theorem Handled.trap {s t : St} (h : Frame s t ∧ NextTrap s t) : Handled s t :=
-  ⟨.of_frame h.1, Or.inr ⟨h.2, h.1.hart⟩⟩
+theorem Handled.trap [Scope] {s t : St} (h : Frame s t ∧ NextTrap s t) : Handled s t :=
+  ⟨.of_frame h.1, h.1.mem, Or.inr ⟨h.2, h.1.hart⟩⟩
 
 /-- The handler of `try_step`, copied from the model: `try_step_eq` below checks the copy. -/
 noncomputable def handler (sv : Step) : SailM Unit := do
@@ -198,8 +206,9 @@ theorem hart_assert {f : HartState → Bool} {m : String} {s t : St} {u : Unit}
   obtain ⟨_, _, h⟩ := rd_ok h
   exact assert_ok h
 
-theorem handler_spec [QuietHooks] {sv : Step} {s t : St} {r : Unit} (u : User s)
+theorem handler_spec [Scope] [HooksOk] {sv : Step} {s t : St} {r : Unit} (h0 : Start s)
     (good : Post.P sv) (h : handler sv s = .ok r t) : Handled s t := by
+  have u := h0.user
   have nothing : ∀ {x : Unit} {w : St}, (pure x : SailM Unit) s = .ok r w → Handled s w := by
     intro x w h
     obtain ⟨_, rfl⟩ := pure_ok h
@@ -208,7 +217,7 @@ theorem handler_spec [QuietHooks] {sv : Step} {s t : St} {r : Unit} (u : User s)
   cases sv with
   | Step_Pending_Interrupt a => exact .trap (handle_interrupt_spec u h)
   | Step_Ext_Fetch_Failure e => exact nothing h
-  | Step_Fetch_Failure a => exact .trap (handle_exception_spec u h)
+  | Step_Fetch_Failure a => exact .trap (handle_exception_spec h0 h)
   | Step_Waiting w => rw [hart_assert h]; exact .same u (.rfl' s)
   | Step_Execute a =>
     obtain ⟨res, bits⟩ := a
@@ -219,10 +228,10 @@ theorem handler_spec [QuietHooks] {sv : Step} {s t : St} {r : Unit} (u : User s)
       obtain ⟨p, e, pc⟩ := a
       cases (show p = .User from good p e pc rfl)
       obtain ⟨x, s1, k, h⟩ := bind_ok (x := exception_handler _ _ _) h
-      obtain ⟨f, to⟩ := exception_spec u k
+      obtain ⟨f, to⟩ := exception_spec h0 k
       exact .trap (then_next f to h)
-    | Illegal_Instruction a => exact .trap (handle_exception_spec u h)
-    | Virtual_Instruction a => exact .trap (handle_exception_spec u h)
+    | Illegal_Instruction a => exact .trap (handle_exception_spec h0 h)
+    | Virtual_Instruction a => exact .trap (handle_exception_spec h0 h)
     | Enter_Wait wr =>
       try dsimp only at h
       split at h
@@ -231,7 +240,7 @@ theorem handler_spec [QuietHooks] {sv : Step} {s t : St} {r : Unit} (u : User s)
         simp only [noprint, Bool.false_eq_true, ite_false, pure_bind] at h
         have e := writeReg_ok h
         subst e
-        refine ⟨⟨fun q hq => get_set_ne (fun e => ?_), by rw [get_set_ne (by decide)]⟩,
+        refine ⟨⟨fun q hq => get_set_ne (fun e => ?_), by rw [get_set_ne (by decide)]⟩, .of_eq rfl,
           Or.inl ⟨(get_set_ne (by decide)).trans u, by rw [get_set_ne (by decide)],
             get_set_ne (by decide), get_set_ne (by decide)⟩⟩
         subst e; simp [rightsRegs] at hq
@@ -303,18 +312,20 @@ theorem and_read {a c : Bool} {s t : St}
 
 /-- What the tail changes: the program counter takes `nextPC`; counters and rvfi. -/
 theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
-    (t = s ∧ ∃ x, s.regs.get? .hart_state = some (.HART_WAITING x)) ∨
+    t.mem = s.mem ∧ ((t = s ∧ ∃ x, s.regs.get? .hart_state = some (.HART_WAITING x)) ∨
     (s.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
       t.regs.get? .PC = s.regs.get? .nextPC ∧
-      ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data → t.regs.get? q = s.regs.get? q) := by
+      ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data → t.regs.get? q = s.regs.get? q)) := by
   unfold tail at h
   obtain ⟨hs, hh, h⟩ := rd_ok h
   cases hs with
   | HART_WAITING x =>
     obtain ⟨_, rfl⟩ := pure_ok h
-    exact Or.inl ⟨rfl, _, hh⟩
+    exact ⟨rfl, Or.inl ⟨rfl, _, hh⟩⟩
   | HART_ACTIVE u =>
-    refine Or.inr ⟨hh, ?_⟩
+    suffices t.mem = s.mem ∧ t.regs.get? .PC = s.regs.get? .nextPC ∧ ∀ q, q ≠ .PC →
+        q ≠ .minstret → q ≠ .rvfi_pc_data → t.regs.get? q = s.regs.get? q from
+      ⟨this.1, Or.inr ⟨hh, this.2⟩⟩
     unfold tick_pc at h
     simp only [bind_assoc] at h
     obtain ⟨x, hx, h⟩ := rd_ok h
@@ -324,11 +335,12 @@ theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
     obtain ⟨y, hy, h⟩ := rd_ok h
     have norvfi : get_config_rvfi () = false := by decide
     simp only [pure_bind, norvfi, Bool.false_eq_true, ite_false] at h
-    have pc : ∀ t' : St, (∀ q, q ≠ .minstret → t'.regs.get? q = (set s .PC x).regs.get? q) →
-        t'.regs.get? .PC = s.regs.get? .nextPC ∧
+    have pc : ∀ t' : St, t'.mem = s.mem →
+        (∀ q, q ≠ .minstret → t'.regs.get? q = (set s .PC x).regs.get? q) →
+        t'.mem = s.mem ∧ t'.regs.get? .PC = s.regs.get? .nextPC ∧
         ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data → t'.regs.get? q = s.regs.get? q := by
-      intro t' same
-      refine ⟨by rw [same _ (by decide), get_set_eq, hx], fun q h1 h2 _ => ?_⟩
+      intro t' mem same
+      refine ⟨mem, by rw [same _ (by decide), get_set_eq, hx], fun q h1 h2 _ => ?_⟩
       rw [same _ h2, get_set_ne h1.symm]
     obtain ⟨c, s2, k, h⟩ := bind_ok h
     have e : s2 = set s .PC x := and_read k
@@ -336,26 +348,27 @@ theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
     cases c <;> simp only [Bool.false_eq_true, ite_false, ite_true, bind_assoc, pure_bind] at h
     case false =>
       obtain ⟨_, rfl⟩ := pure_ok h
-      exact pc _ (fun _ _ => rfl)
+      exact pc _ rfl (fun _ _ => rfl)
     case true =>
       obtain ⟨m, _, h⟩ := rd_ok h
       obtain ⟨_, s4, k, h⟩ := bind_ok (x := writeReg .minstret _) h
       have e := writeReg_ok k
       subst e
       obtain ⟨_, rfl⟩ := pure_ok h
-      exact pc _ (fun q hq => get_set_ne hq.symm)
+      exact pc _ rfl (fun q hq => get_set_ne hq.symm)
 
-theorem first_spec [QuietHooks] {n : Nat} {w : Bool} {s t : St} {sv : Step} (u : User s)
+theorem first_spec [Scope] [HooksOk] {n : Nat} {w : Bool} {s t : St} {sv : Step} (h0 : Start s)
     (h : first n w s = .ok sv t) :
-    User t ∧ Rights s t ∧ Stayed s t ∧ Post.P sv ∧
+    User t ∧ Rights s t ∧ MemOk s t ∧ Stayed s t ∧ Post.P sv ∧
       ((∃ x, sv = .Step_Waiting x) ∨ t.regs.get? .hart_state = some (.HART_ACTIVE ())) := by
+  have u := h0.user
   unfold first at h
   obtain ⟨hs, hh, h⟩ := rd_ok h
   cases hs with
   | HART_WAITING a =>
     obtain ⟨wr, bits⟩ := a
-    rcases waiting_spec u h with ⟨x, same⟩ | ⟨good, s1, a, b⟩
-    · exact ⟨(same.regs _ (by simp [fixedRegs])).trans u, .of_frame (.of_same same),
+    rcases waiting_spec h0 h with ⟨x, same⟩ | ⟨good, s1, a, b⟩
+    · exact ⟨(same.regs _ (by simp [fixedRegs])).trans u, .of_frame (.of_same same), same.mem,
         .of_same same u, by obtain ⟨_, rfl⟩ := x; trivial, Or.inl x⟩
     · have u1 : User (set s1 .hart_state (.HART_ACTIVE ())) :=
         (get_set_ne (by decide)).trans ((a.regs _ (by simp [fixedRegs])).trans u)
@@ -366,7 +379,8 @@ theorem first_spec [QuietHooks] {n : Nat} {w : Bool} {s t : St} {sv : Step} (u :
           = (s.regs.get? .mstatus).map (· &&& execMask) := by
         rw [b.mstatus, get_set_ne (by decide), a.mstatus]
       have ut : User t := (keep _ (by simp [fixedRegs]) (by decide)).trans u
-      refine ⟨ut, ⟨fun q hq => keep q ?_ ?_, ?_⟩,
+      have mem : MemOk s t := a.mem.trans ((MemOk.of_eq rfl).trans b.mem)
+      refine ⟨ut, ⟨fun q hq => keep q ?_ ?_, ?_⟩, mem,
         ⟨ut, ms, keep _ (by simp [fixedRegs]) (by decide),
           keep _ (by simp [fixedRegs]) (by decide)⟩, good, Or.inr ?_⟩
       · revert hq; simp [rightsRegs, fixedRegs]; grind
@@ -375,20 +389,21 @@ theorem first_spec [QuietHooks] {n : Nat} {w : Bool} {s t : St} {sv : Step} (u :
         simpa [Option.map_map, Function.comp_def, trap_and] using this
       · exact (b.regs _ (by simp [fixedRegs])).trans (get_set_eq _ _ _)
   | HART_ACTIVE a =>
-    have k := same_of_K (keeps.LeanRV64D.Functions.run_hart_active u n) (Same.rfl' s) h
+    have k := same_of_K (keeps.LeanRV64D.Functions.run_hart_active h0 n) (Same.rfl' s) h
     obtain ⟨same, good⟩ := k
-    exact ⟨(same.regs _ (by simp [fixedRegs])).trans u, .of_frame (.of_same same),
+    exact ⟨(same.regs _ (by simp [fixedRegs])).trans u, .of_frame (.of_same same), same.mem,
       .of_same same u, good, Or.inr ((same.regs _ (by simp [fixedRegs])).trans hh)⟩
 
 /-- Everything about one step begun in User mode. -/
-theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
+theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Start s)
     (h : try_step n w s = .ok b t) :
-    Rights s t ∧ (Stayed s t ∨ AtM s t (t.regs.get? .PC) ∨ AtS s t (t.regs.get? .PC)) := by
+    Rights s t ∧ MemOk s t ∧ (Stayed s t ∨ AtM s t (t.regs.get? .PC) ∨ AtS s t (t.regs.get? .PC)) := by
+  have u := h0.user
   rw [try_step_eq] at h
   obtain ⟨p, hp, h⟩ := rd_ok h
   cases u.symm.trans hp
   obtain ⟨inc, s1, k, h⟩ := bind_ok (x := should_inc_minstret _) h
-  have same := (same_of_K (keeps.LeanRV64D.Functions.should_inc_minstret u _)
+  have same := (same_of_K (keeps.LeanRV64D.Functions.should_inc_minstret h0 _)
     (Same.rfl' s) k).1
   obtain ⟨s2, f2, _, o2, h⟩ := wr_ok h (by decide) (by decide) (by decide)
   have f02 : Frame s s2 := (Frame.of_same same).trans f2
@@ -399,9 +414,15 @@ theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
     by rw [o2 _ (by decide)]; exact same.regs _ (by simp [fixedRegs]),
     by rw [o2 _ (by decide)]; exact same.regs _ (by simp [fixedRegs])⟩
   obtain ⟨sv, s3, k1, h⟩ := bind_ok (x := first n w) h
-  obtain ⟨u3, r3, st3, good, hart⟩ := first_spec u2 k1
+  have h2 : Start s2 := h0.move u2 ms2.2.1 (f02.regs _ (by simp [rightsRegs]))
+    (f02.regs _ (by simp [rightsRegs]))
+  obtain ⟨u3, r3, m3, st3, good, hart⟩ := first_spec h2 k1
+  have h3 : Start s3 := h2.move u3 st3.2.1 (r3.regs _ (by simp [rightsRegs]))
+    (r3.regs _ (by simp [rightsRegs]))
   obtain ⟨_, s4, k2, h⟩ := bind_ok (x := handler sv) h
-  obtain ⟨r4, out⟩ := handler_spec u3 good k2
+  obtain ⟨r4, m4, out⟩ := handler_spec h3 good k2
+  have tailmem := (tail_spec h).1
+  have m04 : MemOk s t := f02.mem.trans (m3.trans (m4.trans (.of_eq tailmem)))
   have r04 : Rights s s4 := (Rights.of_frame f02).trans (r3.trans r4)
   -- the trap vector registers at the trap are those at the start
   have tm : s3.regs.get? .mtvec = s.regs.get? .mtvec :=
@@ -411,13 +432,13 @@ theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
   -- the tail writes only the program counter, a counter and rvfi
   have keep : ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data →
       t.regs.get? q = s4.regs.get? q := by
-    rcases tail_spec h with ⟨rfl, _⟩ | ⟨_, _, k⟩
+    rcases (tail_spec h).2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
     · exact fun _ _ _ _ => rfl
     · exact k
   have rt : Rights s t := by
     refine r04.trans ⟨fun q hq => keep q ?_ ?_ ?_, by rw [keep _ (by decide) (by decide) (by decide)]⟩
     all_goals rintro rfl; simp [rightsRegs] at hq
-  refine ⟨rt, ?_⟩
+  refine ⟨rt, m04, ?_⟩
   rcases out with stay | ⟨trap, hart4⟩
   · refine Or.inl ⟨?_, ?_, ?_, ?_⟩
     all_goals rw [keep _ (by decide) (by decide) (by decide)]
@@ -433,7 +454,7 @@ theorem step_spec [QuietHooks] (n : Nat) (w b : Bool) (s t : St) (u : User s)
         rcases trap with ⟨p, _⟩ | ⟨p, _⟩ <;> cases u3.symm.trans p
       · rw [hart4]; exact a
     have pc : t.regs.get? .PC = s4.regs.get? .nextPC := by
-      rcases tail_spec h with ⟨_, x, hx⟩ | ⟨_, k, _⟩
+      rcases (tail_spec h).2 with ⟨_, x, hx⟩ | ⟨_, k, _⟩
       · cases active.symm.trans hx
       · exact k
     refine Or.inr ?_
@@ -467,7 +488,7 @@ theorem user_step [QuietHooks] (n : Nat) (w b : Bool) (s s' : St)
       s'.regs.get? .stvec = s.regs.get? .stvec ∧
       ∃ tvec cause pc, s.regs.get? .stvec = some tvec ∧ s'.regs.get? .scause = some cause ∧
         tvec_addr tvec cause = some pc ∧ s'.regs.get? .PC = some pc) := by
-  obtain ⟨r, out⟩ := step_spec n w b s s' hu h
+  obtain ⟨r, _, out⟩ := @step_spec Scope.all HooksOk.all n w b s s' (Start.all hu) h
   rcases out with stay | ⟨p, rest⟩ | ⟨p, rest⟩
   · exact Or.inl stay.1
   · exact Or.inr (Or.inl ⟨p, r.regs _ (by simp [rightsRegs]), rest⟩)
@@ -487,7 +508,7 @@ theorem user_step_rights [QuietHooks] (n : Nat) (w b : Bool) (s s' : St)
     (s'.regs.get? .cur_privilege = some .User →
       (s'.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask) ∧
       s'.regs.get? .mepc = s.regs.get? .mepc ∧ s'.regs.get? .sepc = s.regs.get? .sepc) := by
-  obtain ⟨r, out⟩ := step_spec n w b s s' hu h
+  obtain ⟨r, _, out⟩ := @step_spec Scope.all HooksOk.all n w b s s' (Start.all hu) h
   refine ⟨r.regs, r.mstatus, fun u => ?_⟩
   rcases out with stay | ⟨p, _⟩ | ⟨p, _⟩
   · exact stay.2

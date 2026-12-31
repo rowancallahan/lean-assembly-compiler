@@ -7,55 +7,55 @@ namespace Restricted
 set_option maxHeartbeats 4000000
 
 mutual
-theorem keeps.LeanRV64D.Functions.currentlyEnabled [QuietHooks] {s0 : St} (h0 : User s0) (e : extension) :
+theorem keeps.LeanRV64D.Functions.currentlyEnabled [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (e : extension) :
     K s0 (_root_.LeanRV64D.Functions.currentlyEnabled e) := by
   cases e <;> unfold _root_.LeanRV64D.Functions.currentlyEnabled <;> keeps
 termination_by (_root_.LeanRV64D.Functions.currentlyEnabled_measure e).toNat
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.check_stateen_bit [QuietHooks] {s0 : St} (h0 : User s0) (p : Privilege) (b : stateen_bit) (n : Nat) :
+theorem keeps.LeanRV64D.Functions.check_stateen_bit [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (p : Privilege) (b : stateen_bit) (n : Nat) :
     K s0 (_root_.LeanRV64D.Functions.check_stateen_bit p b n) := by
   unfold _root_.LeanRV64D.Functions.check_stateen_bit; keeps
 termination_by 7
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.get_hstateen [QuietHooks] {s0 : St} (h0 : User s0) (i : Nat) :
+theorem keeps.LeanRV64D.Functions.get_hstateen [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (i : Nat) :
     K s0 (_root_.LeanRV64D.Functions.get_hstateen i) := by
   unfold _root_.LeanRV64D.Functions.get_hstateen; keeps
 termination_by 6
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.get_sstateen [QuietHooks] {s0 : St} (h0 : User s0) (i : Nat) :
+theorem keeps.LeanRV64D.Functions.get_sstateen [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (i : Nat) :
     K s0 (_root_.LeanRV64D.Functions.get_sstateen i) := by
   unfold _root_.LeanRV64D.Functions.get_sstateen; keeps
 termination_by 3
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.get_xLPE [QuietHooks] {s0 : St} (h0 : User s0) (p : Privilege) :
+theorem keeps.LeanRV64D.Functions.get_xLPE [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (p : Privilege) :
     K s0 (_root_.LeanRV64D.Functions.get_xLPE p) := by
   unfold _root_.LeanRV64D.Functions.get_xLPE; keeps
 termination_by 2
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.is_hstateen_accessible [QuietHooks] {s0 : St} (h0 : User s0) (u : Unit) :
+theorem keeps.LeanRV64D.Functions.is_hstateen_accessible [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (u : Unit) :
     K s0 (_root_.LeanRV64D.Functions.is_hstateen_accessible u) := by
   unfold _root_.LeanRV64D.Functions.is_hstateen_accessible; keeps
 termination_by 5
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.is_sstateen_accessible [QuietHooks] {s0 : St} (h0 : User s0) (u : Unit) :
+theorem keeps.LeanRV64D.Functions.is_sstateen_accessible [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (u : Unit) :
     K s0 (_root_.LeanRV64D.Functions.is_sstateen_accessible u) := by
   unfold _root_.LeanRV64D.Functions.is_sstateen_accessible; keeps
 termination_by 2
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.is_zfinx_enabled_by_stateen [QuietHooks] {s0 : St} (h0 : User s0) (u : Unit) :
+theorem keeps.LeanRV64D.Functions.is_zfinx_enabled_by_stateen [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (u : Unit) :
     K s0 (_root_.LeanRV64D.Functions.is_zfinx_enabled_by_stateen u) := by
   unfold _root_.LeanRV64D.Functions.is_zfinx_enabled_by_stateen; keeps
 termination_by 8
 decreasing_by all_goals (first | decide | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure]; done)
                                | (simp [_root_.LeanRV64D.Functions.currentlyEnabled_measure] <;> decide))
-theorem keeps.LeanRV64D.Functions.virtual_memory_supported [QuietHooks] {s0 : St} (h0 : User s0) (u : Unit) :
+theorem keeps.LeanRV64D.Functions.virtual_memory_supported [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (u : Unit) :
     K s0 (_root_.LeanRV64D.Functions.virtual_memory_supported u) := by
   unfold _root_.LeanRV64D.Functions.virtual_memory_supported; keeps
 termination_by 3
@@ -66,7 +66,7 @@ end
 /- The page table walk (recursive). -/
 keeps_callees LeanRV64D.Functions.pt_walk
 
-theorem keeps.LeanRV64D.Functions.pt_walk [QuietHooks] {s0 : St} (h0 : User s0) (w : Nat)
+theorem keeps.LeanRV64D.Functions.pt_walk [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (w : Nat)
     (vpn : BitVec (w - 12)) (access : MemoryAccessType mem_payload) (priv : Privilege)
     (mxr sum : Bool) (base : BitVec (if (w = 32 : Bool) then 22 else 44)) (level : Nat) (glob : Bool)
     (ext : Unit) :
@@ -113,7 +113,7 @@ macro "csr_dead" h:ident c:ident : tactic => `(tactic|
    | exact csr_slice5 $h (by decide) $c
    | exact csr_slice5 $h (by decide) ($c).1))
 
-theorem keeps.LeanRV64D.Functions.write_CSR [QuietHooks] {s0 : St} (h0 : User s0) (b : BitVec 12)
+theorem keeps.LeanRV64D.Functions.write_CSR [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (b : BitVec 12)
     (h : _root_.LeanRV64D.Functions.csrPriv b = 0#2) (v : BitVec 64) :
     K s0 (_root_.LeanRV64D.Functions.write_CSR b v) := by
   unfold _root_.LeanRV64D.Functions.write_CSR
@@ -134,7 +134,7 @@ theorem check_CSR_result_above_user (b : BitVec 12) (a : CSRAccessType)
   simp [check_CSR_result, check_CSR, check_CSR_priv, privLevel_to_CSR_privbits, andM, ToBool.toBool,
     e, v]
 
-theorem keeps.LeanRV64D.Functions.doCSR [QuietHooks] {s0 : St} (h0 : User s0) (b : BitVec 12)
+theorem keeps.LeanRV64D.Functions.doCSR [Scope] [HooksOk] {s0 : St} (h0 : Start s0) (b : BitVec 12)
     (v : BitVec 64) (rd : regidx) (op : csrop) (a : CSRAccessType) :
     K s0 (_root_.LeanRV64D.Functions.doCSR b v rd op a) := by
   by_cases h : _root_.LeanRV64D.Functions.csrPriv b = 0#2
@@ -142,7 +142,7 @@ theorem keeps.LeanRV64D.Functions.doCSR [QuietHooks] {s0 : St} (h0 : User s0) (b
     keeps
     all_goals keeps_step
   · unfold _root_.LeanRV64D.Functions.doCSR
-    refine K_readPriv h0 _ ?_
+    refine K_readPriv h0.user _ ?_
     rw [check_CSR_result_above_user b a h, pure_bind]
     keeps
 

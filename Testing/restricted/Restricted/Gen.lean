@@ -24,10 +24,87 @@ partial def isMonadType (e : Expr) : MetaM Bool := do
 def isMonadic (type : Expr) : MetaM Bool :=
   forallTelescope type fun _ body => isMonadType body
 
+/-- An access width that fits a machine address. -/
+def Small (w : Nat) : Prop := w < 2 ^ 64
+
+section
+variable [Scope]
+
+theorem run_lift_bind {ε α β} (x : SailM α) (g : α → ExceptT ε SailM β) :
+    ExceptT.run ((liftM x : ExceptT ε SailM α) >>= g) = x >>= fun a => ExceptT.run (g a) := by
+  funext s
+  change EStateM.bind (EStateM.map Except.ok x) (ExceptT.bindCont g) s
+    = EStateM.bind x (fun a => ExceptT.run (g a)) s
+  unfold EStateM.bind EStateM.map
+  cases x s <;> rfl
+
+theorem K_liftBind {ε α β} [Post ε] [Post β] {s0 : St} {x : SailM α} {g : α → ExceptT ε SailM β}
+    (h : KM.K (m := SailM) s0 (x >>= fun a => ExceptT.run (g a))) :
+    K s0 ((liftM x : ExceptT ε SailM α) >>= g) := by
+  show KM.K (m := SailM) s0 (ExceptT.run _)
+  rw [run_lift_bind]; exact h
+
+end
+
+/-- Widths bounded by an assertion of the model. -/
+theorem small_le {w k : Int} (h : decide (w ≤ k) = true) (hk : k ≤ 1000) : Small w.toNat := by
+  unfold Small
+  have := of_decide_eq_true h
+  omega
+
+theorem small_ite {c : Prop} [Decidable c] {a b : Int} (ha : Small a.toNat) (hb : Small b.toNat) :
+    Small (if c then a else b).toNat := by
+  split <;> assumption
+
+theorem small_48 {w : Int} {c : Bool} (h : (w == 4 || c && w == 8) = true) : Small w.toNat := by
+  unfold Small
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  omega
+
+/-- The element width of a vector instruction: at most 8 bytes. -/
+theorem sew_small {u : Unit} {s t : St} {w : Int} (h : get_sew_bytes u s = .ok w t) :
+    Small w.toNat := by
+  unfold get_sew_bytes get_sew get_sew_pow at h
+  simp only [bind_assoc, pure_bind] at h
+  obtain ⟨v, s1, _, h⟩ := bind_ok h
+  obtain ⟨_, s2, k, h⟩ := bind_ok h
+  have less := of_decide_eq_true (assert_ok k).1
+  cases h
+  have low : 0 ≤ BitVec.toNatInt (_get_Vtype_vsew v) := Int.natCast_nonneg _
+  revert less low
+  generalize BitVec.toNatInt (_get_Vtype_vsew v) = n
+  intro less low
+  have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by omega
+  unfold Small
+  rcases this with rfl | rfl | rfl | rfl <;> decide
+
+theorem K_sew [Scope] {s0 : St} {β} [Post β] (g : Int → SailM β) (keep : K s0 (get_sew_bytes ()))
+    (hg : ∀ w : Int, Small w.toNat → K s0 (g w)) : K s0 (get_sew_bytes () >>= g) := by
+  intro s hs
+  have k := keep s hs
+  change match (EStateM.bind (get_sew_bytes ()) g) s with | .ok _ _ => _ | .error _ _ => _
+  unfold EStateM.bind
+  cases h : get_sew_bytes () s with
+  | error er t => rw [h] at k; exact k
+  | ok w t => rw [h] at k; exact hg w (sew_small h) t k.1
+
+theorem K_sewE [Scope] {s0 : St} {ε β} [Post ε] [Post β] (g : Int → ExceptT ε SailM β)
+    (keep : K s0 (get_sew_bytes ())) (hg : ∀ w : Int, Small w.toNat → K s0 (g w)) :
+    K s0 ((liftM (get_sew_bytes ()) : ExceptT ε SailM _) >>= g) :=
+  K_liftBind (K_sew (fun w => ExceptT.run (g w)) keep hg)
+
 macro "post" : tactic => `(tactic| first
   | trivial
   | (exact ⟨trivial, trivial⟩)
   | assumption
+  | (intro _; decide)
+  | (unfold Small; decide)
+  | (unfold Small; split <;> decide)
+  | (unfold Small; omega)
+  | (exact small_ite (by assumption) (by assumption))
+  | (exact small_48 (by assumption))
+  | (exact small_le (by assumption) (by decide))
+  | (unfold Small LeanRV64D.Functions.vlewidth_pow_forwards; split <;> decide)
   | (dsimp only [Post.P]; split <;> trivial)
   | (intro _ _ _ h; cases h <;> rfl))
 
@@ -49,9 +126,7 @@ elab "keeps_step" : tactic => withMainContext do
   let g ← getMainGoal
   let some (t, x) ← goalComp g
     | -- not a `K` goal: introduce, or a `Post` obligation
-      let ty ← whnfR (← g.getType)
-      if ty.isForall then evalTactic (← `(tactic| intro _))
-      else evalTactic (← `(tactic| post))
+      evalTactic (← `(tactic| first | post | intro _))
       return
   let setComp (x' : Expr) : TacticM Unit := do
     let args := t.getAppArgs
@@ -108,10 +183,19 @@ elab "keeps_step" : tactic => withMainContext do
       let inner := first.getAppArgs[4]!
       if isPriv inner || (inner.isAppOf ``liftM && isPriv inner.getAppArgs.back!) then
         run (← `(tactic| rw [bind_assoc])); return
-    if isPriv first then
-      run (← `(tactic| apply K_readPriv (by assumption)))
+    if first.isAppOf ``LeanRV64D.Functions.get_sew_bytes then
+      run (← `(tactic| refine K_sew _ ?_ (fun _ _ => ?_))); return
+    if first.isAppOf ``liftM && first.getAppArgs.back!.isAppOf ``LeanRV64D.Functions.get_sew_bytes then
+      run (← `(tactic| refine K_sewE _ ?_ (fun _ _ => ?_))); return
+    let isAssert (e : Expr) := e.isAppOf ``PreSail.sail_assert || e.isAppOf ``LeanRV64D.sail_assert
+    if isAssert first then
+      run (← `(tactic| refine K_assert _ _ _ (fun _ => ?_)))
+    else if first.isAppOf ``liftM && isAssert first.getAppArgs.back! then
+      run (← `(tactic| refine K_assertE _ _ _ (fun _ => ?_)))
+    else if isPriv first then
+      run (← `(tactic| apply K_readPriv (Start.user (by assumption))))
     else if first.isAppOf ``liftM && isPriv first.getAppArgs.back! then
-      run (← `(tactic| apply K_readPrivE (by assumption)))
+      run (← `(tactic| apply K_readPrivE (Start.user (by assumption))))
     else
       run (← `(tactic| refine KM.bind ?_ ?_))
     return
@@ -157,7 +241,7 @@ elab "keeps_step" : tactic => withMainContext do
   if c == ``SailME.run || c == ``PreSail.PreSailME.run then run (← `(tactic| apply K_run)); return
   if c == ``SailME.throw || c == ``PreSail.PreSailME.throw then
     run (← `(tactic| refine K_throwE _ ?_)); return
-  if c == ``modify then run (← `(tactic| exact K_modify _ (fun _ => rfl))); return
+  if c == ``modify then run (← `(tactic| exact K_modify _ (fun _ => ⟨rfl, rfl⟩))); return
   if c == ``MonadExcept.throw || c == ``MonadExceptOf.throw || c == ``EStateM.throw
       || c == ``throwThe then
     run (← `(tactic| (first | exact K_errorE _ | exact K_error _)))
@@ -212,11 +296,10 @@ partial def closure (root : Name) : MetaM (Array Name) := do
 def statement (c : Name) : MetaM Expr := do
   let info ← getConstInfo c
   let us := info.levelParams.map Level.param
-  withLocalDecl `inst .instImplicit (mkConst ``QuietHooks) fun q => do
+  withLocalDecl `sc .instImplicit (mkConst ``Restricted.Scope) fun sc => do
+  withLocalDecl `inst .instImplicit (← mkAppOptM ``HooksOk #[some sc]) fun q => do
   withLocalDecl `s0 .implicit (mkConst ``Restricted.St) fun s0 => do
-    let hu ← mkAppM ``Eq #[← mkAppM ``Std.ExtDHashMap.get?
-      #[← mkAppM ``Sail.ConcurrencyInterfaceV1.SequentialState.regs #[s0],
-        mkConst ``Register.cur_privilege], ← mkAppM ``Option.some #[mkConst ``Privilege.User]]
+    let hu ← mkAppOptM ``Start #[some sc, some s0]
     withLocalDeclD `h0 hu fun h0 => do
       forallTelescope (info.instantiateTypeLevelParams us) fun xs _ => do
         let app := mkAppN (mkConst c us) xs
@@ -234,7 +317,7 @@ def statement (c : Name) : MetaM Expr := do
         let rec add (i : Nat) (acc : Array Expr) : MetaM Expr := do
           if h : i < hyps.size then
             withLocalDeclD hyps[i].1 hyps[i].2 fun y => add (i + 1) (acc.push y)
-          else mkForallFVars (#[q, s0, h0] ++ xs ++ acc) concl
+          else mkForallFVars (#[sc, q, s0, h0] ++ xs ++ acc) concl
         add 0 #[]
 
 syntax "keeps_closure " ident : command
@@ -243,7 +326,15 @@ syntax "keeps_callees " ident : command
 
 /-- They write registers that hold rights, and only dead branches call them in a User run. -/
 def byHand : List Name :=
-  [``LeanRV64D.Functions.set_mtvec, ``LeanRV64D.Functions.set_stvec,
+  [-- the way to memory: by hand, in Writes.lean
+   ``LeanRV64D.Functions.write_ram, ``LeanRV64D.Functions.checked_mem_write,
+   ``LeanRV64D.Functions.mem_write_value_priv_meta, ``LeanRV64D.Functions.mem_write_value_priv,
+   ``LeanRV64D.Functions.mem_write_value_meta, ``LeanRV64D.Functions.mem_write_value,
+   ``LeanRV64D.Functions.write_pte, ``LeanRV64D.Functions.update_and_write_pte,
+   ``LeanRV64D.Functions.translate_TLB_hit, ``LeanRV64D.Functions.translate_TLB_miss,
+   ``LeanRV64D.Functions.translate_and_write_value, ``LeanRV64D.Functions.vmem_write_addr,
+   ``LeanRV64D.Functions.vmem_write,
+   ``LeanRV64D.Functions.set_mtvec, ``LeanRV64D.Functions.set_stvec,
    ``LeanRV64D.Functions.zicfilp_restore_elp_on_xret,
    -- printing; only behind `get_config_print_instr`, which is false
    ``LeanRV64D.Functions.assembly_forwards, ``LeanRV64D.Functions.instruction_to_str,

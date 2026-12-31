@@ -11,15 +11,18 @@ keeps_closure LeanRV64D.Functions.should_inc_minstret
 keeps_closure LeanRV64D.Functions.shouldWakeForInterrupt
 keeps_closure LeanRV64D.Functions.exception_delegatee
 
-/- Reading a run backwards: what must have happened if it ended `.ok`. -/
+/-- The window that is all of memory: nothing about memory is claimed. -/
+@[reducible] def Scope.all : Scope := ⟨false, 0, 0⟩
 
-theorem bind_ok {α β} {x : SailM α} {f : α → SailM β} {s t : St} {b : β}
-    (h : (x >>= f) s = .ok b t) : ∃ a s1, x s = .ok a s1 ∧ f a s1 = .ok b t := by
-  change EStateM.bind x f s = _ at h
-  unfold EStateM.bind at h
-  cases hx : x s with
-  | ok a s1 => rw [hx] at h; exact ⟨a, s1, rfl, h⟩
-  | error e s1 => rw [hx] at h; cases h
+theorem Start.all {s : St} (u : User s) : @Start Scope.all s :=
+  @Start.mk Scope.all s u (fun h => by cases h) (fun h => by cases h)
+
+theorem HooksOk.all [QuietHooks] : @HooksOk Scope.all :=
+  @HooksOk.of Scope.all _ (fun h => by cases h)
+
+variable [Scope]
+
+/- Reading a run backwards: what must have happened if it ended `.ok`. -/
 
 theorem pure_ok {α} {a b : α} {s t : St} (h : (pure a : SailM α) s = .ok b t) : a = b ∧ s = t := by
   cases h; exact ⟨rfl, rfl⟩
@@ -61,7 +64,7 @@ theorem same_of_K {α} [Post α] {s0 s t : St} {x : SailM α} {a : α} (hk : K s
   rw [h] at this; exact this
 
 theorem still_of_eq {α} {x : SailM α} {s t : St} {a : α} (hx : Still x) (h : x s = .ok a t) :
-    t.regs = s.regs := by
+    t.regs = s.regs ∧ t.mem = s.mem := by
   have := hx s
   rw [h] at this; exact this
 
@@ -82,21 +85,23 @@ structure Frame (s t : St) : Prop where
   regs : ∀ r ∈ rightsRegs, t.regs.get? r = s.regs.get? r
   hart : t.regs.get? .hart_state = s.regs.get? .hart_state
   mstatus : (t.regs.get? .mstatus).map (· &&& trapMask) = (s.regs.get? .mstatus).map (· &&& trapMask)
+  mem : MemOk s t
 
-theorem Frame.refl (s : St) : Frame s s := ⟨fun _ _ => rfl, rfl, rfl⟩
+theorem Frame.refl (s : St) : Frame s s := ⟨fun _ _ => rfl, rfl, rfl, .refl s⟩
 
 theorem Frame.trans {a b c : St} (h : Frame a b) (g : Frame b c) : Frame a c :=
-  ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.hart.trans h.hart, g.mstatus.trans h.mstatus⟩
+  ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.hart.trans h.hart, g.mstatus.trans h.mstatus,
+    h.mem.trans g.mem⟩
 
-theorem Frame.of_regs {s t : St} (h : t.regs = s.regs) : Frame s t :=
-  ⟨fun _ _ => by rw [h], by rw [h], by rw [h]⟩
+theorem Frame.of_regs {s t : St} (h : t.regs = s.regs ∧ t.mem = s.mem) : Frame s t :=
+  ⟨fun _ _ => by rw [h.1], by rw [h.1], by rw [h.1], .of_eq h.2⟩
 
 theorem trap_and (x : BitVec 64) : x &&& execMask &&& trapMask = x &&& trapMask := by
   have : execMask &&& trapMask = trapMask := by decide
   rw [BitVec.and_assoc, this]
 
 theorem Frame.of_same {s t : St} (h : Same s t) : Frame s t := by
-  refine ⟨fun r hr => h.regs r ?_, h.regs _ (by simp [fixedRegs]), ?_⟩
+  refine ⟨fun r hr => h.regs r ?_, h.regs _ (by simp [fixedRegs]), ?_, h.mem⟩
   · revert hr; simp [rightsRegs, fixedRegs]; grind
   · have := congrArg (Option.map (· &&& trapMask)) h.mstatus
     simpa [Option.map_map, Function.comp_def, trap_and] using this
@@ -104,12 +109,13 @@ theorem Frame.of_same {s t : St} (h : Same s t) : Frame s t := by
 /-- Writing a register that holds no rights. -/
 theorem Frame.set (s : St) (r : Register) (v : RegisterType r) (h1 : r ∉ rightsRegs)
     (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) : Frame s (set s r v) :=
-  ⟨fun q hq => get_set_ne (fun e => h1 (e ▸ hq)), get_set_ne h2, by rw [get_set_ne h3]⟩
+  ⟨fun q hq => get_set_ne (fun e => h1 (e ▸ hq)), get_set_ne h2, by rw [get_set_ne h3],
+    .of_eq rfl⟩
 
 /-- Writing mstatus with only the trap's own bits different. -/
 theorem Frame.mstatus_set (s : St) (v w : BitVec 64) (hv : s.regs.get? .mstatus = some v)
     (h : w &&& trapMask = v &&& trapMask) : Frame s (Restricted.set s .mstatus w) := by
-  refine ⟨fun q hq => get_set_ne (fun e => ?_), get_set_ne (by decide), ?_⟩
+  refine ⟨fun q hq => get_set_ne (fun e => ?_), get_set_ne (by decide), ?_, .of_eq rfl⟩
   · subst e; simp [rightsRegs] at hq
   · rw [get_set_eq, hv]; exact congrArg some h
 
@@ -128,23 +134,23 @@ theorem upd_trap (v : BitVec 64) (s n : Nat) (y : BitVec n)
   · rw [hm] at e
     grind
 
-theorem name_mcause (v : BitVec 64) : Still (csr_name_write_callback "mcause" v) := fun _ => rfl
-theorem name_mtval (v : BitVec 64) : Still (csr_name_write_callback "mtval" v) := fun _ => rfl
-theorem name_mepc (v : BitVec 64) : Still (csr_name_write_callback "mepc" v) := fun _ => rfl
-theorem name_scause (v : BitVec 64) : Still (csr_name_write_callback "scause" v) := fun _ => rfl
-theorem name_stval (v : BitVec 64) : Still (csr_name_write_callback "stval" v) := fun _ => rfl
-theorem name_sepc (v : BitVec 64) : Still (csr_name_write_callback "sepc" v) := fun _ => rfl
+theorem name_mcause (v : BitVec 64) : Still (csr_name_write_callback "mcause" v) := fun _ => ⟨rfl, rfl⟩
+theorem name_mtval (v : BitVec 64) : Still (csr_name_write_callback "mtval" v) := fun _ => ⟨rfl, rfl⟩
+theorem name_mepc (v : BitVec 64) : Still (csr_name_write_callback "mepc" v) := fun _ => ⟨rfl, rfl⟩
+theorem name_scause (v : BitVec 64) : Still (csr_name_write_callback "scause" v) := fun _ => ⟨rfl, rfl⟩
+theorem name_stval (v : BitVec 64) : Still (csr_name_write_callback "stval" v) := fun _ => ⟨rfl, rfl⟩
+theorem name_sepc (v : BitVec 64) : Still (csr_name_write_callback "sepc" v) := fun _ => ⟨rfl, rfl⟩
 theorem name_mstatus (v : BitVec 64) :
-    Still (long_csr_write_callback "mstatus" "mstatush" v) := fun _ => rfl
+    Still (long_csr_write_callback "mstatus" "mstatush" v) := fun _ => ⟨rfl, rfl⟩
 
 theorem still_read (r : Register) : Still (readReg r : SailM _) := by
   intro s
   cases h : (readReg r : SailM _) s with
-  | ok a t => rw [(readReg_ok h).1]
+  | ok a t => rw [(readReg_ok h).1]; exact ⟨rfl, rfl⟩
   | error e t =>
     change PreSail.readReg r s = _ at h
     simp only [PreSail.readReg, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get] at h
-    cases hr : s.regs.get? r <;> rw [hr] at h <;> cases h <;> rfl
+    cases hr : s.regs.get? r <;> rw [hr] at h <;> cases h <;> exact ⟨rfl, rfl⟩
 
 theorem still_track (p : Privilege) (i : Bool) (c : BitVec 6) : Still (track_trap p i c) := by
   unfold track_trap
@@ -264,8 +270,24 @@ theorem elp_spec {p : Privilege} {s t : St} {u : Unit}
     obtain ⟨_, _, h1, _⟩ := bind_ok h
     exact absurd h1 error_not_ok
 
+theorem still_and {x y : SailM Bool} (hx : Still x) (hy : Still y) : Still (x <&&> y) := by
+  have e : (x <&&> y) = x >>= fun b => if b = true then y else pure b := by
+    simp [andM, ToBool.toBool]
+  rw [e]
+  refine still_bind hx (fun b => ?_)
+  split
+  · exact hy
+  · exact still_pure _
+
+theorem still_ext_S : Still (currentlyEnabled .Ext_S) := by
+  unfold currentlyEnabled
+  refine still_and (still_pure _) (still_and
+    (still_bind (still_read _) (fun _ => still_pure _)) ?_)
+  unfold currentlyEnabled
+  exact still_pure _
+
 /-- The trap: whatever privilege it delegates to, it goes to that level's vector. -/
-theorem trap_spec [QuietHooks] {p : Privilege} {c : TrapCause} {pc x : BitVec 64}
+theorem trap_spec {p : Privilege} {c : TrapCause} {pc x : BitVec 64}
     {info : Option (BitVec 64)} {ext : Option Unit} {s t : St} (hu : User s)
     (h : trap_handler p c pc info ext s = .ok x t) : Frame s t ∧ (ToM s t x ∨ ToS s t x) := by
   unfold trap_handler at h
@@ -316,7 +338,7 @@ theorem trap_spec [QuietHooks] {p : Privilege} {c : TrapCause} {pc x : BitVec 64
       exact hm
   case Supervisor =>
     obtain ⟨on, s2, k, h⟩ := bind_ok (x := currentlyEnabled .Ext_S) h
-    have same := (same_of_K (keeps.LeanRV64D.Functions.currentlyEnabled u1 _) (Same.rfl' s1) k).1
+    have same := still_of_eq still_ext_S k
     try dsimp only at h
     obtain ⟨_, s3, k', hr⟩ := bind_ok (x := sail_assert on "no supervisor mode present for delegation") h
     clear h
@@ -325,8 +347,8 @@ theorem trap_spec [QuietHooks] {p : Privilege} {c : TrapCause} {pc x : BitVec 64
       · cases k'
       · cases k'; rfl
     subst e
-    have g2 : Frame s1 s3 := Frame.of_same same
-    have u2 : User s3 := (same.regs _ (by simp [fixedRegs])).trans u1
+    have g2 : Frame s1 s3 := Frame.of_regs same
+    have u2 : User s3 := by unfold User; rw [same.1]; exact u1
     obtain ⟨_, _, h⟩ := rd_ok hr
     obtain ⟨s4, f4, _, o4, h⟩ := wr_ok h (by decide) (by decide) (by decide)
     obtain ⟨_, _, h⟩ := rd_ok h

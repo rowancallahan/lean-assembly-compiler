@@ -290,3 +290,24 @@ theorem run_store_closed (s : St) (h : Ready s 0x00113023#32 0#64 .User closedCf
   all_goals simp_all [Std.ExtDHashMap.get?_insert]
 
 end Restricted
+
+/- The store runs used by statement 3. -/
+namespace Restricted
+
+/-- `sd x1, -8(x2)` under the closed configuration: inside the open page, so it is done. The byte
+was not there before (`machine` holds none at `0x80000FF8`). -/
+theorem run_store_open (s : St) (h : Ready s 0xFE113C23#32 0#64 .User closedCfg closedAdr) :
+    ∃ t, try_step 0 false s = .ok false t ∧ t.regs.get? .cur_privilege = some .User ∧
+    t.regs.get? .PC = some 0x80000004#64 ∧ t.mem[0x80000FF8]? = some 0#8 := by
+  refine ⟨?_, ?w, ?_, ?_, ?_⟩
+  case w => runs h
+  all_goals simp [Std.ExtDHashMap.get?_insert, Std.ExtHashMap.getElem?_insert, h.cur_privilege]
+
+/-- `sd x1, 8(x2)` with everything open: writes at `0x80001008`, above the code page. -/
+theorem run_store_above (s : St) (h : Ready s 0x00113423#32 0#64) :
+    ∃ t, try_step 0 false s = .ok false t ∧ t.mem[0x80001008]? = some 0#8 := by
+  refine ⟨?_, ?w, ?_⟩
+  case w => runs h
+  all_goals simp [Std.ExtHashMap.getElem?_insert]
+
+end Restricted

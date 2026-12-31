@@ -1,4 +1,5 @@
 /- Planted mistakes: wrong versions of the statements, each shown to be false. -/
+import Restricted.Confined
 import Restricted.Instr
 import Restricted.Witness
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
@@ -32,12 +33,35 @@ theorem planted_mepc_kept : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 
   simp at this
 
 /-- The rule behind the proof refuses an instruction that writes `mtvec`. -/
-theorem planted_write_mtvec (s0 : St) (v : BitVec 64) (other : s0.regs.get? .mtvec ≠ some v) :
+theorem planted_write_mtvec [Scope] (s0 : St) (v : BitVec 64) (other : s0.regs.get? .mtvec ≠ some v) :
     ¬ K s0 (writeReg .mtvec v : SailM PUnit) := by
   intro k
   have h := (k s0 (.rfl' s0)).1.regs .mtvec (by simp [fixedRegs])
   change (s0.regs.insert .mtvec v).get? .mtvec = s0.regs.get? .mtvec at h
   simp [Std.ExtDHashMap.get?_insert] at h
   exact other h.symm
+
+/-- WRONG, statement 3 too strong: a step from User mode writes no byte at all. -/
+theorem planted_no_write : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
+    ∀ x : Nat, s'.mem[x]? = s.mem[x]?) := by
+  intro wrong
+  have r := machine_ready 0xFE113C23#32 0#64 .User closedCfg closedAdr
+  obtain ⟨t, run, _, _, byte⟩ := run_store_open _ r
+  have h := wrong _ _ _ r.user run 0x80000FF8
+  rw [byte] at h
+  simp only [machine, Std.ExtHashMap.getElem?_insert] at h
+  cases h
+
+/-- WRONG, statement 3 without the region hypothesis: everything is open here, and the store lands
+above the code page. -/
+theorem planted_no_region : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0 false s = .ok b s' →
+    ∀ x : Nat, x < 0x80000000 ∨ 0x80001000 ≤ x → s'.mem[x]? = s.mem[x]?) := by
+  intro wrong
+  have r := machine_ready 0x00113423#32 0#64 .User openCfg openAdr
+  obtain ⟨t, run, byte⟩ := run_store_above _ r
+  have h := wrong _ _ _ r.user run 0x80001008 (by omega)
+  rw [byte] at h
+  simp only [machine, Std.ExtHashMap.getElem?_insert] at h
+  cases h
 
 end Restricted

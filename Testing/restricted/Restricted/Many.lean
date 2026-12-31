@@ -30,7 +30,7 @@ theorem UserRun.rights [QuietHooks] {n : Nat} {s t : St} (run : UserRun n s t) :
   | nil _ => exact .refl _
   | cons u one _ ih =>
     obtain ⟨m, f, b, e⟩ := one
-    exact (step_spec m f b _ _ u e).1.trans ih
+    exact (@step_spec Scope.all HooksOk.all m f b _ _ (Start.all u) e).1.trans ih
 
 /-- Either all `n` steps stay in User mode, or there is a first step that leaves it: before it the
 run is in User mode, and it lands where the START state's trap vector says. -/
@@ -41,7 +41,7 @@ theorem many_steps [QuietHooks] {n : Nat} {s s' : St} (u : User s) (h : Steps n 
   | nil s => exact Or.inl ⟨.nil u, .refl _⟩
   | @cons k s t w one rest ih =>
     obtain ⟨m, f, b, e⟩ := one
-    obtain ⟨r, out⟩ := step_spec m f b s t u e
+    obtain ⟨r, _, out⟩ := @step_spec Scope.all HooksOk.all m f b s t (Start.all u) e
     rcases out with stay | trap
     · rcases ih stay.1 with ⟨all, ra⟩ | ⟨i, j, a, v, len, run, rv, last, to, after⟩
       · exact Or.inl ⟨.cons u ⟨m, f, b, e⟩ all, r.trans ra⟩
