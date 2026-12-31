@@ -37,17 +37,17 @@ noncomputable def after (T : Nat → Option Page) (m : Mem) (d : DataMem) : Mem 
   if h : ∃ (b : UInt8) (x : BitVec 64) (p : Page), (T x.toNat = some p) ∧ (p.user = true) ∧ (p.place = q) ∧ (d[x]? = some b) then h.choose else m q
 /-- the flags that a program may change: CF PF AF ZF SF TF DF OF NT AC ID -/
 def free : Nat := 0x244DD5
-/-- how the registers `W` of a processor in ring 3 lie in our machine: made of rip, the flags that it may change, rsp, and all others; and back -/
+/-- how the registers `W` of a processor in ring 3 lie in our machine: made of rip, the flags that it may change, rsp, and all others; and back, where the flags are given again: those that the processor `W` does not know stay -/
 structure Shape (U W : Type) where
   get : Nat → Nat → Nat → U → W
-  put : W → Nat × Nat × Nat × U
+  put : Nat → W → Nat × Nat × Nat × U
 variable {U W : Type} {X : Type _}
 /-- one instruction of the processor `P` in our machine -/
 noncomputable def lift (h : Shape U W) (P : Processor W X) (x : X) (s : State U) : State U :=
   let T := translate s.mem s.rights.cr3
   match P (fun w a => may s.mem s.rights.cr3 (match w with | .read => .read | .write => .write | .exec => .run) a) x (h.get s.at'.rip (s.at'.flags &&& free) s.at'.rsp s.others) (seen T s.mem) with
   | none => s
-  | some (w, d) => let r := h.put w
+  | some (w, d) => let r := h.put (s.at'.flags &&& free) w
     ⟨⟨r.1, s.at'.cs, (s.at'.flags &&& held 0x3FFFFF) ||| (r.2.1 &&& free), r.2.2.1, s.at'.ss⟩, r.2.2.2, s.rights, after T s.mem d⟩
 theorem held_same (f g : Nat) : held ((f &&& held 0x3FFFFF) ||| (g &&& free)) = held f := by
   unfold held free; rw [Nat.and_or_distrib_right, Nat.and_assoc f, Nat.and_assoc g, show 0x244DD5 &&& 0x1A3200 = 0 by decide, Nat.and_zero, Nat.or_zero, show 0x3FFFFF &&& 0x1A3200 &&& 0x1A3200 = 0x1A3200 by decide]
@@ -80,10 +80,10 @@ theorem keeps_own (h : Shape U W) {P : Processor W X} (k : Keeps P) : Own (lift 
 /-! ## Kraken -/
 /-- a flag as a bit -/
 def flag (i : Nat) (b : Bool) : Nat := if b then 2 ^ i else 0
-/-- Kraken's registers and its next instruction, in our machine. rsp, the six flags of arithmetic and DF lie in the frame, all others in `others`; Kraken has no TF, NT, AC, ID: they become 0 -/
+/-- Kraken's registers and its next instruction, in our machine. rsp, the six flags of arithmetic and DF lie in the frame, all others in `others`; Kraken has no TF, NT, AC, ID: they stay as they are -/
 def shape : Shape MachineData (MachineData × Int64) where
   get := fun rip f rsp u => ({ u with regs := { u.regs with rsp := UInt64.ofNat rsp }, status := ⟨bit 0 f, bit 2 f, bit 4 f, bit 6 f, bit 7 f, bit 11 f⟩, df := bit 10 f, dmem := ∅ }, Int64.ofNat rip)
-  put := fun w => (w.2.toUInt64.toNat, flag 0 w.1.status.cf + flag 2 w.1.status.pf + flag 4 w.1.status.af + flag 6 w.1.status.zf + flag 7 w.1.status.sf + flag 11 w.1.status.of + flag 10 w.1.df, w.1.regs.rsp.toNat, { w.1 with dmem := ∅ })
+  put := fun f w => (w.2.toUInt64.toNat, (f &&& 0x244100) ||| (flag 0 w.1.status.cf + flag 2 w.1.status.pf + flag 4 w.1.status.af + flag 6 w.1.status.zf + flag 7 w.1.status.sf + flag 11 w.1.status.of + flag 10 w.1.df), w.1.regs.rsp.toNat, { w.1 with dmem := ∅ })
 /-- **every instruction that Kraken knows is as `Own` says**, whatever bytes `fetch` takes for it, and also one with `rep` that is left half done -/
 theorem kraken_own (fetch : Box.X64.Fetch) : Own (lift shape (Box.X64.kraken fetch)) := keeps_own shape (Box.X64.kraken_keeps fetch)
 /-- it does run in this machine, so the theorem is not about nothing: if the program sees the bytes 48 F7 F3 (`div rbx`) at rip, and rax is 7, rdx 0, rbx 2, then rax is 3, rdx 1 and rip 3 more -/
