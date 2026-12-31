@@ -1,4 +1,4 @@
-Step 1 of PLAN.md, Lean 4.37, state of local commit a3b6d3de63fcc53c0d5c2c862375e5333087d791: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
+Step 1 of PLAN.md, Lean 4.37, state of local commit 5158c2a50c2053cb355fd0ce836c88ab5af7326e: a patch on de441779abbb2796c2f5686e73f656d97886d60d (git apply). The end of this branch keeps Lean 4.35 and the main theorem.
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -699,14 +699,14 @@ index 000000000..403e2ddb8
 +bec12c49ed294a88fd5071c59d8a17bd848f3605508cccefa2e278be8ce6c5ac
 diff --git a/Testing/denotes_real/PreOk437.lean b/Testing/denotes_real/PreOk437.lean
 new file mode 100644
-index 000000000..6c3434dd8
+index 000000000..1ba2af675
 --- /dev/null
 +++ b/Testing/denotes_real/PreOk437.lean
-@@ -0,0 +1,26 @@
-+/- `Bridge.Close.PreOk` on the export of NanoPrelude.lean, by #eval (a test, not a proof), and what the names start with.
+@@ -0,0 +1,28 @@
++/- `Bridge.Close.PreludeOk` on the export of NanoPrelude.lean, by #eval (a test, not a proof), and what the names start with.
 +From bridge/, after `git apply ../Testing/denotes_real/instance_name437.patch` (the public name of an instance in Lean 4.37; it also has to be a reserved name, which comes with the new names table):
 +P=p.ndjson lake env lean --load-dynlib=CONLECHE/.lake/build/lib/libcon_x2dleche_ConLecheNative.so ../Testing/denotes_real/PreOk437.lean. A check that is false makes it fail. -/
-+import Bridge.Close.Gen
++import Bridge.Close.PreludeOk
 +import ConLeche.Frontend.ExportC
 +open ConLeche ConLeche.Frontend Bridge Bridge.Close Bridge.Gen Bridge.Real Bridge.Real.Engine Bridge.GenNorm
 +open Bridge.Real.NanoDen (nm)
@@ -721,14 +721,16 @@ index 000000000..6c3434dd8
 +    ("Decidable", IndHeads.blocksOk pre [((nm "Decidable", decHead), [])]), ("preGenB", preGenB pre), ("preIdeqB", preIdeqB pre),
 +    ("nrec_zero", preThmB pre (nm "nrec_zero") nrecZeroStmt), ("nrec_succ", preThmB pre (nm "nrec_succ") nrecSuccStmt),
 +    ("bool_sep", preThmB pre (nm "bool_sep") boolSepStmt), ("names", names.all (fun n => !closeName n)),
-+    ("consts", env.consts.all (constOk env)), ("falseEq", falseEqOk env), ("natRec", preNatRecB pre)]
++    ("consts", env.consts.all (constOk env)), ("falseEq", falseEqOk env), ("natRec", preNatRecB pre),
++    ("useCs", useCs.all (fun n => (env.find? n).isSome)), ("constAvoids", env.consts.all constAvoids)]
++  for c in env.consts do unless constAvoids c do IO.println s!"constAvoids: {c.name}"
 +  let bad := parts.filter (!·.2)
 +  IO.println s!"{pre.size} declarations, {names.length} constants, {parts.length} checks"
 +  let miss := names.filter closeName
 +  unless miss.isEmpty do IO.println s!"names that are not the prelude's kind: {miss.map toString}"
 +  unless bad.isEmpty do throw (IO.userError s!"false: {bad.map (·.1)}")
-+  unless PreOk pre do throw (IO.userError "PreOk is false")
-+  IO.println "PreOk"
++  unless PreludeOk pre do throw (IO.userError "PreludeOk is false")
++  IO.println "PreludeOk"
 diff --git a/Testing/denotes_real/check_prelude437.sh b/Testing/denotes_real/check_prelude437.sh
 new file mode 100755
 index 000000000..fa586a6d2
@@ -745,22 +747,15 @@ index 000000000..fa586a6d2
 +[ $# -lt 2 ] || { LEAN_PATH=$T:$L "$2" NanoPrelude -- $(cat NanoPrelude.names) > "$T/p.ndjson"; [ "$(sha256sum < "$T/p.ndjson" | cut -d' ' -f1)" = "$(cat NanoPrelude.sha256)" ] || { echo "another export than the pinned one"; exit 1; }; "$C" -- "$T/p.ndjson"; }
 diff --git a/Testing/denotes_real/instance_name437.patch b/Testing/denotes_real/instance_name437.patch
 new file mode 100644
-index 000000000..72bb2c9b7
+index 000000000..0c4a8cbe2
 --- /dev/null
 +++ b/Testing/denotes_real/instance_name437.patch
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,191 @@
 +diff --git a/Nano/Expr/ExprSpec.lean b/Nano/Expr/ExprSpec.lean
-+index 46bee492c..d74ec61fd 100644
++index 46bee492c..87f369fa3 100644
 +--- a/Nano/Expr/ExprSpec.lean
 ++++ b/Nano/Expr/ExprSpec.lean
-+@@ -73,12 +73,12 @@ def X.dropHead : X → X
-+   | .lt nd t v b => if b.uses 0 then .lt nd t v b else X.inst (.bv 0) 0 b.dropHead
-+   | e => e
-+ 
-+-/-- the BEq instance Lean 4.35.0-rc3 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`; the instance is
-+-private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` keeps `instBEqOfDecidableEq` -/
-++/-- the BEq instance Lean 4.37 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`);
-++up to 4.35 the last instance had a private name; `Nat` keeps `instBEqOfDecidableEq` -/
++@@ -78,7 +78,7 @@ private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` ke
 + def beqInstU : X :=
 +   apps (.c "Std.PreorderPackage.toBEq" [0]) [U, apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
 +     apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
@@ -854,11 +849,11 @@ index 000000000..72bb2c9b7
 +     GenCases.N_app (g := .app (.c "BEq.beq" [0]) (.c "UInt64" [])) hm rfl,
 +     GenCases.N_app (g := .c "BEq.beq" [0]) hm rfl]
 +   unfold decX
-+diff --git a/bridge/Bridge/Gen/Calls.lean b/bridge/Bridge/Gen/Calls.lean
-+index 8946954d2..749080f4b 100644
-+--- a/bridge/Bridge/Gen/Calls.lean
-++++ b/bridge/Bridge/Gen/Calls.lean
-+@@ -235,7 +235,7 @@ def FL : List String :=
++diff --git a/bridge/Bridge/Gen/FL.lean b/bridge/Bridge/Gen/FL.lean
++index 1e7ec8c6e..f7017a3b8 100644
++--- a/bridge/Bridge/Gen/FL.lean
+++++ b/bridge/Bridge/Gen/FL.lean
++@@ -9,7 +9,7 @@ def FL : List String :=
 +    "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
 +    "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
 +    "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
@@ -916,17 +911,15 @@ index 000000000..72bb2c9b7
 +       simp only [List.map_cons, List.map_nil, N_c, U, spArgs, size, List.length_cons, List.length_nil]
 +       rw [N_spine (n := "Std.LinearPreorderPackage.toPreorderPackage") ⟨by decide, by decide⟩ _
 +diff --git a/bridge/Bridge/GenNorm.lean b/bridge/Bridge/GenNorm.lean
-+index 2c2b04533..fa7878aa9 100644
++index 2c2b04533..a44c50a44 100644
 +--- a/bridge/Bridge/GenNorm.lean
 ++++ b/bridge/Bridge/GenNorm.lean
-+@@ -107,13 +107,13 @@ def iteLtNT (s : Sh) : Thm := ⟨(nm "ite_ltN").str (shN s), [natC, natC, trS s,
-+ def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy, x, boolC true]
++@@ -108,12 +108,12 @@ def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy
 + def instBC (T : Expr) (dn : String) : Expr :=
 +   Engine.apps (.const (nm "instBEqOfDecidableEq") [.zero]) [T, .const (nm dn) []]
-+-/-- the UInt64 `BEq` instance Lean 4.35.0-rc3 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
++ /-- the UInt64 `BEq` instance Lean 4.35.0-rc3 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
 +-leaf is the private `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`) -/
-++/-- the UInt64 `BEq` instance Lean 4.37 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
-++leaf is `instLinearOrderPackageUInt64`) -/
+++leaf is the private `instLinearOrderPackageUInt64`) -/
 + def instBU : Expr :=
 +   Engine.apps (.const (trName "Std.PreorderPackage.toBEq") [.zero]) [u64C,
 +     Engine.apps (.const (trName "Std.LinearPreorderPackage.toPreorderPackage") [.zero]) [u64C,
@@ -1513,6 +1506,427 @@ index d0ef46a1b..ce28ba18a 100644
    · match i, hi with
      | 0, hi => cases hi; rfl
      | 1, hi => cases hi; rfl
+diff --git a/bridge/Bridge/Close/Every.lean b/bridge/Bridge/Close/Every.lean
+new file mode 100644
+index 000000000..072500ce2
+--- /dev/null
++++ b/bridge/Bridge/Close/Every.lean
+@@ -0,0 +1,415 @@
++/- Bridge.Close.Every: **the program in EVERY model of the prelude and the program, and that there is one**, said in con-leche's own
++terms (`IsModel`, `Expr.eval`).  `close_prog` builds one model from a model of the prelude; here:
++* `every_model`: any model of the prelude and the program's defs has the values of the built one, because a def has the value of
++  its body, and the body mentions the prelude and earlier defs only (`Order.lean`);
++* `some_model`: with the built values, any model of the prelude is one of the prelude and the program's defs. -/
++import Bridge.Close.Final
++import Bridge.Close.FullLpMain
++import Bridge.Close.Order
++import Bridge.Gen.MainSig
++
++namespace Bridge.Close
++open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
++open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
++open Bridge.Real.NanoDen (nm nm2 encL)
++
++universe w
++variable {V : Type w} [SetTheory V] {env : Env}
++
++/-! ## the program as declarations -/
++
++/-- a def of the program as con-leche's constant: its name, its type, its stored value -/
++def defC (e : String × X × X) : ConstantInfo :=
++  .defnInfo ⟨trName e.1, [], tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty⟩ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (.regular 1)
++/-- the program's defs (every name but `m` in `nanoProg`) as con-leche's declarations -/
++def progDecls (o : List (String × X × X)) : List Declaration := (renameProg o).map fun e =>
++  .defnDecl ⟨trName e.1, [], tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty⟩ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (.regular 1)
++
++/-! ## con-leche's `eval` from the relation, for a model that agrees on the names that occur -/
++
++theorem _root_.Bridge.Denotes.eval_of {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} (σ : Nat → V) {M : Name → List Nat → V} {P : Name → Bool}
++    (hz : P natZeroName = true) (hs : P natSuccName = true)
++    (hM : ∀ n, P n = true → ∀ ci, env.find? n = some ci → ∀ us : List Level, us.length = ci.toConstantVal.levelParams.length →
++      M n (us.map (Level.eval φ)) = cval n (Level.substFn φ ci.toConstantVal.levelParams us))
++    {ρ : BVarIdx → V} {e : Expr} {x : V} (h : Denotes cval env φ ρ e x) : allCE P e = true → Expr.eval M φ σ ρ e = x := by
++  induction h with
++  | bvar | sort => exact fun _ => rfl
++  | const hf hl => exact fun h => hM _ h _ hf _ hl
++  | app _ _ ihf iha => intro h; simp only [allCE, Bool.and_eq_true] at h; simp only [Expr.eval, ihf h.1, iha h.2]
++  | lam _ _ ihA ihF =>
++    intro h; simp only [allCE, Bool.and_eq_true] at h
++    simp only [Expr.eval, ihA h.1]; exact lamV_congr fun x hx => ihF x hx h.2
++  | pi _ _ ihA ihB =>
++    intro h; simp only [allCE, Bool.and_eq_true] at h
++    simp only [Expr.eval, ihA h.1]; exact piV_congr fun x hx => ihB x hx h.2
++  | letE => intro h; simp [allCE] at h
++  | proj _ ih => intro h; simp only [Expr.eval, ih h]
++  | @natLit ρ n X _ ih =>
++    intro _; rw [← ih (by cases n <;> simp [natLitToConstructor, allCE, hz, hs])]; cases n <;> rfl
++
++/-! ## the environment of the program's records -/
++
++theorem find_extG_lp : ∀ (g : List Ent) (env : Env) {n : Name} {c : ConstantInfo}, (extG env g).find? n = some c →
++    c.toConstantVal.levelParams = [] ∨ env.find? n = some c
++  | [], _, _, _, h => .inr h
++  | e :: es, env, n, c, h => by
++    rcases find_extG_lp es _ h with h | h
++    · exact .inl h
++    · rw [find_ext] at h; split at h
++      · cases h; left; cases e <;> rfl
++      · exact .inr h
++theorem find_extL_lp : ∀ (L : List (List Ent)) (env : Env) {n : Name} {c : ConstantInfo}, (extL env L).find? n = some c →
++    c.toConstantVal.levelParams = [] ∨ env.find? n = some c
++  | [], _, _, _, h => .inr h
++  | g :: gs, env, n, c, h => (find_extL_lp gs _ h).elim .inl fun h => find_extG_lp g env h
++theorem mem_extG : ∀ (g : List Ent) (env : Env) {c : ConstantInfo}, (c ∈ env.consts ∨ ∃ e ∈ g, e.ci = c) → c ∈ (extG env g).consts
++  | [], _, _, h => h.elim id fun ⟨_, h, _⟩ => by cases h
++  | e :: es, env, c, h => mem_extG es _ (by
++    rcases h with h | ⟨x, hx, rfl⟩
++    · exact .inl (List.mem_cons_of_mem _ h)
++    · rcases List.mem_cons.1 hx with rfl | hx
++      · exact .inl List.mem_cons_self
++      · exact .inr ⟨x, hx, rfl⟩)
++theorem mem_extL : ∀ (L : List (List Ent)) (env : Env) {c : ConstantInfo}, (c ∈ env.consts ∨ ∃ g ∈ L, ∃ e ∈ g, e.ci = c) → c ∈ (extL env L).consts
++  | [], _, _, h => h.elim id fun ⟨_, h, _⟩ => by cases h
++  | g :: gs, env, c, h => mem_extL gs _ (by
++    rcases h with h | ⟨g', hg, h⟩
++    · exact .inl (mem_extG g env (.inl h))
++    · rcases List.mem_cons.1 hg with rfl | hg
++      · exact .inl (mem_extG _ env (.inr h))
++      · exact .inr ⟨g', hg, h⟩)
++
++/-! ## a def's constants -/
++
++theorem tr_noSorry {n : Name} : ∀ x : X, allCE (fun m => m != n) (tr x) = true → (tr x).mentionsAnyConst [n] = false
++  | .c m _, h => by
++    simp only [tr, allCE, bne_iff_ne, ne_eq] at h
++    simpa [tr, Expr.mentionsAnyConst] using h
++  | .app f a, h | .lam f a, h | .pi f a, h => by
++    simp only [tr, allCE, Bool.and_eq_true] at h
++    simp only [tr, Expr.mentionsAnyConst, tr_noSorry _ h.1, tr_noSorry _ h.2, Bool.or_self]
++  | .lt _ t v b, h => by
++    simp only [tr, allCE, Bool.and_eq_true] at h
++    simp only [tr, Expr.mentionsAnyConst, tr_noSorry _ h.1.1, tr_noSorry _ h.1.2, tr_noSorry _ h.2, Bool.or_self]
++  | .bv _, _ | .nat _, _ => rfl
++
++section
++variable {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {kf : Nat} (hprog : Gen.progOkB kf (renameProg o) = true)
++include h hprog
++
++theorem allCE_ty {P : Name → Bool} (hF : ∀ m ∈ fixedN, P m = true) {e : String × X × X} (he : e ∈ renameProg o) :
++    allCE P (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) = true := by
++  have hgt : (Gen.genDef e.1 e.2.1 e.2.2).1.ty = e.2.1 := by simp only [Gen.genDef]; split <;> rfl
++  have hsh := List.all_eq_true.mp (Gen.ShapeB.emitXs_shapeB_ren h) _ he
++  have hent : Gen.entryOkB (sigOf (renameProg o)) kf e = true := by
++    simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hprog; exact hprog.1.1.1 _ he
++  unfold Gen.entryOkB at hent; unfold shapeB at hsh
++  cases hs : sigTy e.2.1 with
++  | none => rw [hs] at hent; cases hent
++  | some p =>
++    rw [hs] at hsh; simp only [Bool.and_eq_true, beq_iff_eq] at hsh
++    rw [hgt, hsh.1, tr_ty]
++    exact allCE_piV (allCE_trS hF _) _ fun T hT => by obtain ⟨s, -, rfl⟩ := List.mem_map.1 hT; exact allCE_trS hF s
++
++/-- the names that a stored value mentions are the prelude's or a def's -/
++theorem allCE_val {P : Name → Bool} (hF : ∀ m ∈ preCs, P m = true) (hd : ∀ e ∈ renameProg o, P (trName e.1) = true)
++    {e : String × X × X} (he : e ∈ renameProg o) : allCE P (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) = true := by
++  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp he
++  refine allCE_mono (fun m hm => ?_) (genVal_order h hprog hj)
++  simp only [Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hm
++  rcases hm with hm | ⟨x, hx, rfl⟩
++  · exact hF m hm
++  · exact hd x (List.mem_of_mem_take hx)
++
++theorem constantsOf_prog (pre : List Declaration) : constantsOf (pre ++ progDecls o) = constantsOf pre ++ (renameProg o).map defC := by
++  have hs : closeName sorryAxName = false := by decide +kernel
++  have : ∀ L : List (String × X × X), (∀ e ∈ L, e ∈ renameProg o) → constantsOf (L.map fun e =>
++      .defnDecl ⟨trName e.1, [], tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty⟩ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (.regular 1)) = L.map defC := by
++    intro L
++    induction L with
++    | nil => exact fun _ => rfl
++    | cons e L ih =>
++      intro hL
++      have hv := allCE_val h hprog (P := fun m => m != sorryAxName)
++        (fun m hm => List.all_eq_true.mp (show preCs.all (fun m => m != sorryAxName) = true by decide +kernel) m hm)
++        (fun e he => by
++          have := close_def h hprog he
++          simp only [bne_iff_ne, ne_eq]; intro e'; rw [e', hs] at this; cases this) (hL e List.mem_cons_self)
++      simp only [constantsOf, List.map_cons, List.flatMap_cons, Declaration.constants, usesSorry, tr_noSorry _ hv]
++      exact congrArg (defC e :: ·) (ih fun e he => hL e (List.mem_cons_of_mem _ he))
++  simp only [constantsOf, List.flatMap_append, progDecls] at this ⊢
++  rw [this _ fun _ h => h]
++end
++
++/-! ## the built model, and every model -/
++
++theorem prog_ok {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) : ∃ kf, Gen.progOkB kf (renameProg o) = true := by
++  obtain ⟨_, kf, hE⟩ := progCkE_emitXs h
++  exact ⟨kf, by simp only [ProgCkE, Bool.and_eq_true] at hE; exact hE.1.2⟩
++
++/-- what `close_prog` gives for an accepted source: a model of the prelude and the records with the prelude's values, in which each
++def has the value of its body, and main at the input has the value of the output -/
++theorem built (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {pre : Array Declaration}
++    (hpre : PreludeOk pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf pre.toList)) :
++    ∃ kf, Gen.progOkB kf (renameProg o) = true ∧ ∃ M' : Model V (envClose (envOf pre) kf (renameProg o)), CvalParams M' ∧
++      (∀ n, closeName n = false → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci → ∀ (φ : LevelParam → Nat) (us : List Level),
++        us.length = ci.toConstantVal.levelParams.length → M n (us.map (Level.eval φ)) = M'.cval n (Level.substFn φ ci.toConstantVal.levelParams us)) ∧
++      (∀ n, closeName n = true → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci → ci.toConstantVal.levelParams = []) ∧
++      (∀ e ∈ renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
++        Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (M'.cval (trName e.1) φ)) ∧
++      (∀ e ∈ renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
++        ∃ T, Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty) T ∧ M'.cval (trName e.1) φ ∈ˢ T) ∧
++      (∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
++        ∃ x, Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL inp) x ∧
++          ∀ Y, Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL out) Y →
++            Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
++      (∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
++        Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL bs) Y) ∧
++      ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
++        Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL b) Y →
++        Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL b') Y → b = b' := by
++  simp only [PreludeOk, Bool.and_eq_true, List.all_eq_true] at hpre
++  obtain ⟨⟨hok, -⟩, hav⟩ := hpre
++  have henv : envOk (envOf pre) = true := by have := hok; simp only [PreOk, Bool.and_eq_true] at this; exact this.1.2
++  obtain ⟨K, kf, hE⟩ := progCkE_emitXs h
++  have hck := progCkN_of_emit h hE
++  have hprog : Gen.progOkB kf (renameProg o) = true := by simp only [ProgCkE, Bool.and_eq_true] at hE; exact hE.1.2
++  have hM : IsModel V M (· ∈ (envOf pre).consts) := hM
++  obtain ⟨M', hP, hkeep, hδ, hrun, henc, hsep⟩ := close_prog V o (Model.of hM henv) (Model.of_params hM henv) hok hck
++  have hR := List.all_eq_true.mp (recNames_emitXs h kf).1
++  have hback : ∀ n, closeName n = false → n ∉ recNames (groupsOf kf (renameProg o)) := fun n hn hm => by rw [hR n hm] at hn; cases hn
++  have hpreN : ∀ n ci, (envOf pre).find? n = some ci → closeName n = false := fun n ci hf => by
++    have := hav ci (find_mem hf); simp only [constAvoids, Bool.and_eq_true, Bool.not_eq_true'] at this
++    rw [← find_name hf]; exact this.1.1
++  refine ⟨kf, hprog, M', hP, fun n hn ci hf φ us hl => ?_, fun n hn ci hf => ?_, hδ, fun e he φ ρ => ?_, hrun, henc, hsep⟩
++  · have hf0 : (envOf pre).find? n = some ci := by rw [← hf]; exact (find_extL_ne _ _ (hback n hn)).symm
++    rw [hkeep n (hback n hn)]
++    show _ = cvalOf M (envOf pre) n _
++    rw [cvalOf_find hf0, map_substFn φ _ _ (envOk_lp henv _ (find_mem hf0)) hl]
++  · exact (find_extL_lp _ _ hf).elim id fun hf0 => by rw [hpreN n ci hf0] at hn; cases hn
++  · obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog (Gen.ShapeB.emitXs_shapeB_ren h) e he)
++    obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
++    cases x with
++    | t n s pf => cases hxe
++    | d k T v hint =>
++      simp only [Bool.and_eq_true, beq_iff_eq] at hxe
++      obtain ⟨T', dT, hm⟩ := M'.mem _ (mem_extL _ _ (.inr ⟨g, hg, _, hx, rfl⟩)) φ ρ
++      refine ⟨T', ?_, ?_⟩
++      · rw [← hxe.1.2]; exact dT
++      · rw [← hxe.1.1]; exact hm
++
++theorem useCs_shape : useCs.all (fun m => !closeName m) = true ∧ closeName (nm "m") = true := by decide +kernel
++theorem encL_uses {P : Name → Bool} (hF : ∀ m ∈ useCs, P m = true) : ∀ bs : List UInt8, allCE P (encL bs) = true
++  | [] => by
++    show (P (nm2 "List" "nil") && P (nm "UInt8")) = true
++    rw [hF _ (by decide +kernel), hF _ (by decide +kernel)]; rfl
++  | b :: bs => by
++    show (P (nm2 "List" "cons") && P (nm "UInt8") && (P (nm2 "UInt8" "ofNat") && true) && allCE P (encL bs)) = true
++    rw [hF _ (by decide +kernel), hF _ (by decide +kernel), hF _ (by decide +kernel), encL_uses hF bs]; rfl
++
++/-- the emitted main is a def of the program, and keeps its name -/
++theorem main_mem {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) : ∃ e ∈ renameProg o, trName e.1 = nm "m" := by
++  have hm := Bridge.Gen.MainSig.emitXs_main h
++  cases hl : o.lookup "m" with
++  | none => simp [sigOf, hl] at hm
++  | some p =>
++    refine ⟨_, List.mem_map_of_mem (GenCases.lookup_mem (ty := p.1) (body := p.2) hl), ?_⟩
++    have : (renDom o).contains "m" = false := by simp [renDom]
++    simp only [renN_of_not this]; decide +kernel
++
++/-- **IN EVERY MODEL**: let `src` be accepted with the defs `o`, and `M` ANY con-leche model of the prelude `pre` and the program's defs.
++Then (1) for every run of `o` from the input `inp` to the output `out`, `M` gives `m inp` and `out` the same value; and (2) `M` gives
++different values to different byte lists (one of them shorter than 2^64). -/
++theorem every_model (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {pre : Array Declaration}
++    (hpre : PreludeOk pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf (pre.toList ++ progDecls o)))
++    (φ : LevelParam → Nat) (σ : Nat → V) (ρ : BVarIdx → V) :
++    (∀ inp out : List UInt8, Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
++      Expr.eval M φ σ ρ (.app (.const (nm "m") []) (encL inp)) = Expr.eval M φ σ ρ (encL out)) ∧
++    ∀ b b' : List UInt8, b.length < 2 ^ 64 → Expr.eval M φ σ ρ (encL b) = Expr.eval M φ σ ρ (encL b') → b = b' := by
++  have ⟨_, hprog₀⟩ := prog_ok h
++  obtain ⟨kf, hprog, M', hP, hpr, hlp, hδ, -, hrun, henc, hsep⟩ := built V h hpre (M := M) fun c hc => hM c (by
++    show c ∈ constantsOf (pre.toList ++ progDecls o)
++    rw [constantsOf_prog h hprog₀ pre.toList]; exact List.mem_append_left _ hc)
++  have hU : ∀ m ∈ useCs, closeName m = false := fun m hm => by simpa using List.all_eq_true.mp useCs_shape.1 m hm
++  have hz := hU natZeroName (by decide +kernel)
++  have hs := hU natSuccName (by decide +kernel)
++  -- the defs' values agree, one after the other
++  let P : Nat → Name → Bool := fun j m => !closeName m || ((renameProg o).take j).any (trName ·.1 == m)
++  have hag : ∀ j, ∀ n, P j n = true → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci → ∀ (φ : LevelParam → Nat) (us : List Level),
++      us.length = ci.toConstantVal.levelParams.length → M n (us.map (Level.eval φ)) = M'.cval n (Level.substFn φ ci.toConstantVal.levelParams us) := by
++    intro j
++    induction j with
++    | zero => intro n hn; exact hpr n (by simpa [P] using hn)
++    | succ j ih =>
++      intro n hn ci hf φ us hl
++      cases hc : closeName n with
++      | false => exact hpr n hc ci hf φ us hl
++      | true =>
++        simp only [P, hc, Bool.not_true, Bool.false_or, List.any_eq_true, beq_iff_eq] at hn
++        obtain ⟨e, he, rfl⟩ := hn
++        rw [List.take_add_one] at he
++        rcases List.mem_append.1 he with he | he
++        · exact ih _ (by simp only [P, Bool.or_eq_true, List.any_eq_true, beq_iff_eq]; exact .inr ⟨e, he, rfl⟩) ci hf φ us hl
++        · have he : (renameProg o)[j]? = some e := by simpa using he
++          have hem := List.mem_of_getElem? he
++          have hps := hlp _ hc ci hf
++          rw [hps] at hl ⊢
++          obtain rfl := List.length_eq_zero_iff.mp hl
++          have hv := (hM (defC e) (by
++            show defC e ∈ constantsOf (pre.toList ++ progDecls o)
++            rw [constantsOf_prog h hprog pre.toList]; exact List.mem_append_right _ (List.mem_map_of_mem hem)) [] rfl).2
++          have hd := (hδ e hem (Level.assign [] []) ρ₀).eval_of σ₀ (P := P j) (by simp [P, hz]) (by simp [P, hs])
++            (fun n hn ci hf us hl => ih n hn ci hf _ us hl) (allCE_mono (fun m hm => by
++              simp only [Bool.or_eq_true, List.contains_iff_mem] at hm
++              simp only [P, Bool.or_eq_true, Bool.not_eq_true']
++              exact hm.imp (fun hm => hU m (List.mem_append_left _ (List.mem_append_left _ hm))) id) (genVal_order h hprog he))
++          rw [hP _ ci hf (Level.substFn φ [] []) (Level.assign [] []) (by rw [hps]; simp), ← hd]
++          exact hv
++  have hall : ∀ n, P (renameProg o).length n = true → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci → ∀ us : List Level,
++      us.length = ci.toConstantVal.levelParams.length → M n (us.map (Level.eval φ)) = M'.cval n (Level.substFn φ ci.toConstantVal.levelParams us) :=
++    fun n hn ci hf us hl => hag _ n hn ci hf φ us hl
++  have hzP : P (renameProg o).length natZeroName = true := by simp [P, hz]
++  have hsP : P (renameProg o).length natSuccName = true := by simp [P, hs]
++  have hE : ∀ bs : List UInt8, allCE (P (renameProg o).length) (encL bs) = true := encL_uses fun m hm => by simp [P, hU m hm]
++  refine ⟨fun inp out hev => ?_, fun b b' hb e => ?_⟩
++  · obtain ⟨x, dx, hY⟩ := hrun inp out hev φ ρ
++    obtain ⟨Y, dY⟩ := henc out φ ρ
++    have hm : allCE (P (renameProg o).length) (tr NanoTiny.mainX) = true := by
++      obtain ⟨e, he, hem⟩ := main_mem h
++      show (P (renameProg o).length (trName "m") && true) = true
++      simp only [P, List.take_length, Bool.and_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
++      exact .inr ⟨e, he, hem⟩
++    have h1 := (hY Y dY).eval_of σ hzP hsP hall hm
++    have h2 := dx.eval_of σ hzP hsP hall (hE inp)
++    have h3 := dY.eval_of σ hzP hsP hall (hE out)
++    rw [h3, ← h1]
++    show SetTheory.app _ (Expr.eval M φ σ ρ (encL inp)) = SetTheory.app _ x
++    rw [h2]; rfl
++  · obtain ⟨Y, dY⟩ := henc b φ ρ
++    obtain ⟨Y', dY'⟩ := henc b' φ ρ
++    have h2 := dY.eval_of σ hzP hsP hall (hE b)
++    have h3 := dY'.eval_of σ hzP hsP hall (hE b')
++    rw [h2, h3] at e; subst e
++    exact hsep b b' hb φ ρ Y dY dY'
++
++/-! ## there is one -/
++
++/-- a def's value does not depend on the level assignment -/
++theorem def_const {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {kf : Nat} (hprog : Gen.progOkB kf (renameProg o) = true)
++    {pre : Array Declaration} (M' : Model V (envClose (envOf pre) kf (renameProg o))) (hP : CvalParams M')
++    (hlp : ∀ n, closeName n = true → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci → ci.toConstantVal.levelParams = [])
++    {e : String × X × X} (he : e ∈ renameProg o) (φ φ' : LevelParam → Nat) : M'.cval (trName e.1) φ = M'.cval (trName e.1) φ' := by
++  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog (Gen.ShapeB.emitXs_shapeB_ren h) e he)
++  obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
++  cases x with
++  | t n s pf => cases hxe
++  | d k T v hint =>
++    simp only [Bool.and_eq_true, beq_iff_eq] at hxe
++    have hm := mem_extL (groupsOf kf (renameProg o)) (envOf pre) (.inr ⟨g, hg, _, hx, rfl⟩)
++    cases hf : (envClose (envOf pre) kf (renameProg o)).find? (trName e.1) with
++    | none =>
++      unfold Env.find? at hf
++      have := List.find?_eq_none.mp hf _ hm
++      exact absurd (by rw [← hxe.1.1]; exact beq_self_eq_true _) this
++    | some ci => exact hP _ ci hf _ _ (by rw [hlp _ (close_def h hprog he) ci hf]; simp)
++
++section
++variable {M M1 : Name → List Nat → V} (hM1 : ∀ n, closeName n = false → M1 n = M n)
++include hM1
++
++theorem eval_avoid {φ : LevelParam → Nat} {σ : Nat → V} : ∀ {e : Expr} (ρ : BVarIdx → V), avoids e = true →
++    Expr.eval M1 φ σ ρ e = Expr.eval M φ σ ρ e := by
++  have hz : M1 natZeroName = M natZeroName := hM1 _ (by decide +kernel)
++  have hs : M1 natSuccName = M natSuccName := hM1 _ (by decide +kernel)
++  have hn : natLitVal M1 = natLitVal M := by
++    funext k; induction k with
++    | zero => exact congrFun hz []
++    | succ k ih => simp only [natLitVal, hs, ih]
++  have hb : ∀ b, byteLitVal M1 b = byteLitVal M b := fun b => by
++    unfold byteLitVal
++    rw [hn, hM1 _ (show closeName byteArrayMkName = false by decide +kernel), hM1 _ (show closeName arrayMkName = false by decide +kernel),
++      hM1 _ (show closeName uint8Name = false by decide +kernel), hM1 _ (show closeName listNilName = false by decide +kernel),
++      hM1 _ (show closeName listConsName = false by decide +kernel), hM1 _ (show closeName uint8OfNatName = false by decide +kernel)]
++  intro e
++  induction e with
++  | bvar | fvar | sort => intros; rfl
++  | const m us => intro ρ h; simp only [avoids, Bool.not_eq_true'] at h; simp only [Expr.eval, hM1 m h]
++  | lit l =>
++    intro ρ h
++    cases l with
++    | natVal k => exact congrFun hn k
++    | strVal t =>
++      show strLitVal M1 t = strLitVal M t
++      unfold strLitVal; rw [hb, hM1 _ (show closeName stringOfByteArrayName = false by decide +kernel)]
++    | byteArrayVal b => exact hb b
++  | app f a hf ha => intro ρ h; simp only [avoids, Bool.and_eq_true] at h; simp only [Expr.eval, hf ρ h.1, ha ρ h.2]
++  | lam t b ht hb | forallE t b ht hb =>
++    intro ρ h; simp only [avoids, Bool.and_eq_true] at h
++    simp only [Expr.eval, ht ρ h.1]; congr 1; funext x; exact hb _ h.2
++  | letE t v b _ hv hb => intro ρ h; simp only [avoids, Bool.and_eq_true] at h; simp only [Expr.eval, hv ρ h.1.2]; exact hb _ h.2
++  | proj s i e h => intro ρ h'; simp only [Expr.eval, h ρ h']
++
++theorem binders_avoid {φ : LevelParam → Nat} : ∀ {ds : List Expr} {ρ : BVarIdx → V} {P Q : (BVarIdx → V) → Prop},
++    ds.all avoids = true → (∀ ρ, P ρ → Q ρ) → ForallBinders V M φ ds ρ P → ForallBinders V M1 φ ds ρ Q
++  | [], _, _, _, _, h, hp => h _ hp
++  | d :: ds, ρ, _, _, ha, h, hp => fun x hx => by
++    simp only [List.all_cons, Bool.and_eq_true] at ha
++    rw [eval_avoid hM1 ρ ha.1] at hx; exact binders_avoid ha.2 h (hp x hx)
++
++/-- a constant that has no name of the program's kind keeps its clause when such names get values -/
++theorem modelOf_avoid {c : ConstantInfo} (hc : constAvoids c = true) (h : ModelOf M c) : ModelOf M1 c := by
++  intro vals hl
++  have h := h vals hl
++  unfold constAvoids at hc; simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
++  obtain ⟨⟨hn, ht⟩, hr⟩ := hc
++  refine ⟨by rw [hM1 _ hn, eval_avoid hM1 _ ht]; exact h.1, ?_⟩
++  cases c with
++  | defnInfo cv e hint => simp only at hr h ⊢; rw [hM1 _ hn, eval_avoid hM1 _ hr]; exact h.2
++  | recInfo cv mI rP k rules =>
++    simp only at hr h ⊢
++    intro i rl hi q hq
++    have hlt : i < rules.length := (List.getElem?_eq_some_iff.mp hi).1
++    have := List.all_eq_true.mp hr i (List.mem_range.mpr hlt)
++    rw [hi] at this; simp only [hq, Bool.and_eq_true] at this
++    exact binders_avoid hM1 this.1.1 (fun ρ e => by rw [eval_avoid hM1 _ this.1.2, eval_avoid hM1 _ this.2]; exact e) (h.2 i rl hi q hq)
++  | _ => trivial
++end
++
++open Classical in
++/-- **THERE IS ONE**: every model of the prelude becomes a model of the prelude and the program's defs, and keeps its values at every
++name outside the program (`closeName`) -/
++theorem some_model (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {pre : Array Declaration}
++    (hpre : PreludeOk pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf pre.toList)) :
++    ∃ M1 : Name → List Nat → V, (∀ n, closeName n = false → M1 n = M n) ∧ IsModel V M1 (· ∈ constantsOf (pre.toList ++ progDecls o)) := by
++  obtain ⟨kf, hprog, M', hP, hpr, hlp, hδ, hty, -⟩ := built V h hpre hM
++  let M1 : Name → List Nat → V := fun n vals => if closeName n then M'.cval n (fun _ => 0) else M n vals
++  have h1 : ∀ n, closeName n = false → M1 n = M n := fun n hn => by funext vals; simp [M1, hn]
++  have hag : ∀ (φ : LevelParam → Nat) n, (fun _ => true) n = true → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci →
++      ∀ us : List Level, us.length = ci.toConstantVal.levelParams.length →
++        M1 n (us.map (Level.eval φ)) = M'.cval n (Level.substFn φ ci.toConstantVal.levelParams us) := by
++    intro φ n _ ci hf us hl
++    cases hc : closeName n with
++    | false => rw [h1 n hc]; exact hpr n hc ci hf φ us hl
++    | true => simp only [M1, hc, ite_true]; exact hP _ ci hf _ _ (by rw [hlp n hc ci hf]; simp)
++  refine ⟨M1, h1, fun c hc => ?_⟩
++  have hc : c ∈ constantsOf (pre.toList ++ progDecls o) := hc
++  rw [constantsOf_prog h hprog] at hc
++  simp only [PreludeOk, Bool.and_eq_true, List.all_eq_true] at hpre
++  rcases List.mem_append.1 hc with hc | hc
++  · exact modelOf_avoid h1 (hpre.2 c hc) (hM c hc)
++  · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hc
++    have hce := close_def h hprog he
++    intro vals hl
++    obtain rfl : vals = [] := List.length_eq_zero_iff.mp hl
++    obtain ⟨T, dT, hm⟩ := hty e he (Level.assign [] []) ρ₀
++    have ht := dT.eval_of σ₀ (M := M1) (P := fun _ => true) rfl rfl (hag _) (allCE_ty h hprog (fun _ _ => rfl) he)
++    have hv := (hδ e he (Level.assign [] []) ρ₀).eval_of σ₀ (M := M1) (P := fun _ => true) rfl rfl (hag _)
++      (allCE_val h hprog (fun _ _ => rfl) (fun _ _ => rfl) he)
++    have hn : M1 (trName e.1) [] = M'.cval (trName e.1) (Level.assign [] []) := by
++      rw [← hv]
++      show M1 _ _ = _
++      rw [hv]; simp only [M1, hce, ite_true]
++      exact def_const h hprog M' hP hlp he _ _
++    exact ⟨by show M1 (trName e.1) [] ∈ˢ _; rw [hn]; exact ht ▸ hm, by show M1 (trName e.1) [] = _; rw [hn]; exact hv.symm⟩
++
++end Bridge.Close
 diff --git a/bridge/Bridge/Close/Extend.lean b/bridge/Bridge/Close/Extend.lean
 index b26c4b084..82743ab14 100644
 --- a/bridge/Bridge/Close/Extend.lean
@@ -3916,6 +4330,324 @@ index f601f1e33..2e74dbec8 100644
              have dv := (ntr2 hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d v _ Γ ρ hokv hdv hΓ _ dXv').1
              refine (fun r => ⟨r, r⟩) ?_
              exact .app (.app (.app (.app (.app dC dAV) dBV) dMo) dv) dFo
+diff --git a/bridge/Bridge/Close/Order.lean b/bridge/Bridge/Close/Order.lean
+new file mode 100644
+index 000000000..e1bfcbb8a
+--- /dev/null
++++ b/bridge/Bridge/Close/Order.lean
+@@ -0,0 +1,312 @@
++/- Bridge.Close.Order: **what the stored value of a program's def mentions**: names of the prelude (`preCs`) and defs that stand
++BEFORE it, not itself (a loop calls itself in the source, but its stored value is a `Nat.rec`). -/
++import Bridge.Close.FullLpSelf
++import Bridge.Close.AvoidSelf
++import Bridge.Close.Orig
++import Bridge.Close.ProgCkEmit
++import Bridge.Close.PreludeOk
++
++namespace Bridge.Close
++open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
++open Bridge.Real.NanoDen (nm nm2)
++open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames FL)
++
++/-! ## `allC` through `tr` and through the generator -/
++
++theorem allCE_tr {Q : String → Bool} {P : Name → Bool} (h : ∀ c, Q c = true → P (trName c) = true) :
++    ∀ x : X, allC Q x = true → allCE P (tr x) = true
++  | .c n _, hx => h n hx
++  | .app f a, hx | .lam f a, hx | .pi f a, hx => by
++    simp only [allC, Bool.and_eq_true] at hx
++    simp only [tr, allCE, allCE_tr h _ hx.1, allCE_tr h _ hx.2, Bool.and_self]
++  | .lt _ t v b, hx => by
++    simp only [allC, Bool.and_eq_true] at hx
++    simp only [tr, allCE, allCE_tr h _ hx.1.1, allCE_tr h _ hx.1.2, allCE_tr h _ hx.2, Bool.and_self]
++  | .bv _, _ | .nat _, _ => rfl
++
++theorem allC_of_consts {Q : String → Bool} : ∀ x : X, (∀ c ∈ consts x, Q c = true) → allC Q x = true
++  | .c n _, h => h n (by simp [consts])
++  | .app f a, h | .lam f a, h | .pi f a, h => by
++    simp only [consts, List.mem_append] at h
++    simp only [allC, Bool.and_eq_true]
++    exact ⟨allC_of_consts f fun c hc => h c (.inl hc), allC_of_consts a fun c hc => h c (.inr hc)⟩
++  | .lt _ t v b, h => by
++    simp only [consts, List.mem_append] at h
++    simp only [allC, Bool.and_eq_true]
++    exact ⟨⟨allC_of_consts t fun c hc => h c (.inl (.inl hc)), allC_of_consts v fun c hc => h c (.inl (.inr hc))⟩,
++      allC_of_consts b fun c hc => h c (.inr hc)⟩
++  | .bv _, _ | .nat _, _ => rfl
++
++section
++variable {Q : String → Bool}
++
++theorem allC_lamX' {b : X} (hb : allC Q b = true) : ∀ ts : List X, (∀ t ∈ ts, allC Q t = true) → allC Q (Gen.genDef.lamX' ts b) = true
++  | [], _ => hb
++  | t :: ts, h => by
++    show (allC Q t && allC Q (Gen.genDef.lamX' ts b)) = true
++    rw [h t List.mem_cons_self, allC_lamX' hb ts fun t h' => h t (List.mem_cons_of_mem _ h')]; rfl
++theorem allC_piX' {b : X} (hb : allC Q b = true) : ∀ ts : List X, (∀ t ∈ ts, allC Q t = true) → allC Q (Gen.genDef.piX' ts b) = true
++  | [], _ => hb
++  | t :: ts, h => by
++    show (allC Q t && allC Q (Gen.genDef.piX' ts b)) = true
++    rw [h t List.mem_cons_self, allC_piX' hb ts fun t h' => h t (List.mem_cons_of_mem _ h')]; rfl
++theorem allC_lamTele : ∀ x : X, allC Q x = true → (∀ t ∈ (Gen.lamTele x).1, allC Q t = true) ∧ allC Q (Gen.lamTele x).2 = true
++  | .lam t b, h => by
++    simp only [allC, Bool.and_eq_true] at h
++    have ih := allC_lamTele b h.2
++    simp only [Gen.lamTele]
++    exact ⟨fun t' ht => (List.mem_cons.1 ht).elim (fun e => e ▸ h.1) (ih.1 t'), ih.2⟩
++  | .bv _, h | .c _ _, h | .app _ _, h | .pi _ _, h | .lt _ _ _ _, h | .nat _, h => ⟨fun _ h' => by simp [Gen.lamTele] at h', h⟩
++theorem allC_spine : ∀ x : X, allC Q x = true → allC Q (Gen.spine x).1 = true ∧ ∀ a ∈ (Gen.spine x).2, allC Q a = true
++  | .app f a, h => by
++    simp only [allC, Bool.and_eq_true] at h
++    have ih := allC_spine f h.1
++    simp only [Gen.spine]
++    exact ⟨ih.1, fun a' ha => (List.mem_append.1 ha).elim (ih.2 a') fun e => List.mem_singleton.1 e ▸ h.2⟩
++  | .bv _, h | .c _ _, h | .lam _ _, h | .pi _ _, h | .lt _ _ _ _, h | .nat _, h => ⟨h, fun _ h' => by simp [Gen.spine] at h'⟩
++
++/-- the stored value mentions what the source value mentions, `Nat` and `Nat.rec` -/
++theorem allC_genDef (hN : Q "Nat" = true) (hR : Q "Nat.rec" = true) (n : String) (ty : X) {x : X} (h : allC Q x = true) :
++    allC Q (Gen.genDef n ty x).1.val = true := by
++  unfold Gen.genDef
++  split
++  · rename_i ts fi R z s hs
++    unfold Gen.loopShape at hs
++    obtain ⟨h1, h2⟩ := allC_lamTele x h
++    obtain ⟨-, h3⟩ := allC_spine _ h2
++    generalize Gen.lamTele x = p at hs h1 h2 h3
++    obtain ⟨ts', b⟩ := p
++    simp only at hs h1 h3
++    split at hs
++    · rename_i M0 R' fi' z' M1 s' hsp
++      split at hs
++      · simp only [Option.some.injEq, Prod.mk.injEq] at hs
++        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hs
++        rw [hsp] at h3
++        have hMR := h3 (.lam M0 R') (by simp)
++        have hz := h3 z' (by simp)
++        have hMs := h3 (.lam M1 s') (by simp)
++        simp only [allC, Bool.and_eq_true] at hMR hMs
++        have hr : ∀ i, ∀ t ∈ ts'.eraseIdx i, allC Q t = true := fun i t ht => h1 t (List.mem_of_mem_eraseIdx ht)
++        have hP := fun i => allC_piX' hMR.2 _ (hr i)
++        refine allC_lamX' ?_ _ h1
++        rw [allC_apps, allC_apps]
++        simp only [allC, hR, hN, List.all_cons, List.all_nil, Bool.and_true, Bool.true_and, Bool.and_eq_true, hP]
++        refine ⟨⟨allC_lamX' (allC_remapH _ _ (fun _ => rfl) _ _ _ hz) _ (hr _), allC_lamX' (allC_remapH _ _ (fun _ => rfl) _ _ _ hMs.2) _ (hr _)⟩, ?_⟩
++        simp [allC]
++      · cases hs
++    · cases hs
++  · exact h
++end
++
++/-! ## the def itself -/
++
++theorem allCE_and {P Q : Name → Bool} : ∀ {e : Expr}, allCE P e = true → allCE Q e = true → allCE (fun m => P m && Q m) e = true
++  | .const _ _, h, h' => by simp only [allCE] at h h' ⊢; rw [h, h']; rfl
++  | .app f a, h, h' | .lam f a, h, h' | .forallE f a, h, h' => by
++    simp only [allCE, Bool.and_eq_true] at h h' ⊢; exact ⟨allCE_and h.1 h'.1, allCE_and h.2 h'.2⟩
++  | .proj _ _ e, h, h' => allCE_and (e := e) h h'
++  | .bvar _, _, _ | .fvar _ _, _, _ | .sort _, _, _ | .lit (.natVal _), _, _ | .lit (.byteArrayVal _), _, _ => rfl
++theorem allCE_mono {P Q : Name → Bool} (hPQ : ∀ m, P m = true → Q m = true) : ∀ {e : Expr}, allCE P e = true → allCE Q e = true
++  | .const m _, h => hPQ m h
++  | .app f a, h | .lam f a, h | .forallE f a, h => by
++    simp only [allCE, Bool.and_eq_true] at h ⊢; exact ⟨allCE_mono hPQ h.1, allCE_mono hPQ h.2⟩
++  | .proj _ _ e, h => allCE_mono hPQ (e := e) h
++  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ | .lit (.byteArrayVal _), _ => rfl
++theorem allCE_lamV {P : Name → Bool} {b : Expr} (hb : allCE P b = true) : ∀ Ts : List Expr, (∀ T ∈ Ts, allCE P T = true) → allCE P (Gen.lamV Ts b) = true
++  | [], _ => hb
++  | T :: Ts, h => by
++    show (allCE P T && allCE P (Gen.lamV Ts b)) = true
++    rw [h T List.mem_cons_self, allCE_lamV hb Ts fun t h' => h t (List.mem_cons_of_mem _ h')]; rfl
++theorem allCE_piV {P : Name → Bool} {b : Expr} (hb : allCE P b = true) : ∀ Ts : List Expr, (∀ T ∈ Ts, allCE P T = true) → allCE P (piV Ts b) = true
++  | [], _ => hb
++  | T :: Ts, h => by
++    show (allCE P T && allCE P (piV Ts b)) = true
++    rw [h T List.mem_cons_self, allCE_piV hb Ts fun t h' => h t (List.mem_cons_of_mem _ h')]; rfl
++theorem allCE_apps {P : Name → Bool} : ∀ (as : List Expr) (f : Expr), allCE P f = true → (∀ a ∈ as, allCE P a = true) → allCE P (Engine.apps f as) = true
++  | [], _, h, _ => h
++  | a :: as, f, h, ha => allCE_apps as (.app f a) (by simp only [allCE, h, ha a List.mem_cons_self, Bool.and_self]) fun a' h' => ha a' (List.mem_cons_of_mem _ h')
++/-- `noC` is `allCE` for terms without `let` and text -/
++theorem allCE_of_noC {n : Name} : ∀ {e : Expr}, noC n e = true → allCE (fun m => m != n) e = true
++  | .const _ _, h => h
++  | .app f a, h | .lam f a, h | .forallE f a, h => by
++    simp only [noC, Bool.and_eq_true] at h; simp only [allCE, Bool.and_eq_true]; exact ⟨allCE_of_noC h.1, allCE_of_noC h.2⟩
++  | .proj _ _ e, h => allCE_of_noC (e := e) h
++  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ | .lit (.byteArrayVal _), _ => rfl
++
++theorem allCE_bvarsE {P : Name → Bool} : ∀ n, ∀ a ∈ bvarsE n, allCE P a = true
++  | 0, _, h => by simp [bvarsE] at h
++  | n + 1, a, h => (List.mem_cons.1 h).elim (fun e => e ▸ rfl) (allCE_bvarsE n a)
++theorem allCE_trS {P : Name → Bool} (hF : ∀ m ∈ fixedN, P m = true) : ∀ s : Sh, allCE P (trS s) = true
++  | .uw => hF _ (by decide +kernel)
++  | .bf => hF _ (by decide +kernel)
++  | .nt => hF _ (by decide +kernel)
++  | .ls => by
++    show (P (trName "List") && P (trName "UInt8")) = true
++    rw [hF _ (by decide +kernel), hF _ (by decide +kernel)]; rfl
++  | .p a b => by
++    show (P (trName "Prod") && allCE P (trS a) && allCE P (trS b)) = true
++    rw [hF _ (by decide +kernel), allCE_trS hF a, allCE_trS hF b]; rfl
++
++theorem allCE_loopValX {P : Name → Bool} (hF : ∀ m ∈ nm2 "Nat" "rec" :: fixedN, P m = true) (n : String) (cj : Nat) (rest : List Sh) (res : Sh) {z s : X}
++    (hz : allCE P (tr (zRemap cj rest.length z)) = true) (hs : allCE P (tr (sRemap n cj rest.length s)) = true) :
++    allCE P (loopValX n cj rest res z s) = true := by
++  have hT := allCE_trS fun m hm => hF m (List.mem_cons_of_mem _ hm)
++  have hTs : ∀ T ∈ rest.map trS, allCE P T = true := fun T h => by obtain ⟨s, -, rfl⟩ := List.mem_map.1 h; exact hT s
++  have hNt : allCE P Tiny.natC = true := hT .nt
++  have hPi := allCE_piV (hT res) _ hTs
++  unfold loopValX loopVal loopHead
++  refine allCE_lamV (allCE_apps _ _ ?_ fun a ha => ?_) _ fun T h => ?_
++  · have hR : P (nm2 "Nat" "rec") = true := hF _ List.mem_cons_self
++    simp only [allCE, hR, hNt, hPi, allCE_lamV hz _ hTs, Bool.and_true, Bool.and_eq_true, true_and]
++    refine ⟨by show (allCE P Tiny.natC && allCE P (piV _ _)) = true; rw [hNt, hPi]; rfl, allCE_lamV hs _ fun T h => ?_⟩
++    rcases List.mem_cons.1 h with rfl | h
++    · exact hNt
++    · rcases List.mem_cons.1 h with rfl | h
++      · exact hPi
++      · exact hTs T h
++  · exact allCE_bvarsE _ a (List.mem_of_mem_eraseIdx ha)
++  · rcases List.mem_cons.1 (mv_mem.1 h) with rfl | h
++    · exact hNt
++    · exact hTs T h
++
++theorem allC_of_avoidX {L : Name → Bool} : ∀ {x : X}, avoidX L x = true → allC (fun c => !L (trName c)) x = true
++  | .c _ _, h => h
++  | .app f a, h | .lam f a, h | .pi f a, h => by
++    simp only [avoidX, Bool.and_eq_true] at h; simp only [allC, Bool.and_eq_true]; exact ⟨allC_of_avoidX h.1, allC_of_avoidX h.2⟩
++  | .lt _ t v b, h => by
++    simp only [avoidX, Bool.and_eq_true] at h; simp only [allC, Bool.and_eq_true]
++    exact ⟨⟨allC_of_avoidX h.1.1, allC_of_avoidX h.1.2⟩, allC_of_avoidX h.2⟩
++  | .bv _, _ | .nat _, _ => rfl
++
++theorem close_def {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {kf : Nat} (hprog : Gen.progOkB kf (renameProg o) = true)
++    {e : String × X × X} (he : e ∈ renameProg o) : closeName (trName e.1) = true := by
++  obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog (Gen.ShapeB.emitXs_shapeB_ren h) e he)
++  obtain ⟨x, hx, hxe⟩ := List.any_eq_true.mp hge
++  refine List.all_eq_true.mp (recNames_emitXs h kf).1 _ (List.mem_flatMap.mpr ⟨g, hg, List.mem_map.mpr ⟨x, hx, ?_⟩⟩)
++  cases x with
++  | d k T v hint => have hxe : (k == trName e.1 && _ && _) = true := hxe; simp only [Bool.and_eq_true, beq_iff_eq] at hxe; exact hxe.1.1
++  | t n s pf => cases hxe
++
++/-- the stored value of a def does not mention the def -/
++theorem genVal_self {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {kf : Nat} (hprog : Gen.progOkB kf (renameProg o) = true)
++    {j : Nat} {n0 : String} {ty0 v0 : X} (hj : o[j]? = some (n0, ty0, v0)) {n : String} {ty val : X}
++    (e0 : (n, ty, val) = (renN (renDom o) n0, renX (renDom o) ty0, renX (renDom o) v0)) :
++    allCE (fun m => m != trName n) (tr (Gen.genDef n ty val).1.val) = true := by
++  have hm0 := List.mem_of_getElem? hj
++  have he : (n, ty, val) ∈ renameProg o := List.mem_map.mpr ⟨_, hm0, e0.symm⟩
++  have hcl : closeName (trName n) = true := close_def h hprog he
++  have hent : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, val) = true := by
++    simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hprog; exact hprog.1.1.1 _ he
++  have hsh := List.all_eq_true.mp (Gen.ShapeB.emitXs_shapeB_ren h) _ he
++  unfold Gen.entryOkB at hent; unfold shapeB at hsh; simp only at hent hsh
++  cases hs : sigTy ty with
++  | none => rw [hs] at hent; cases hent
++  | some p =>
++    obtain ⟨ps, res⟩ := p
++    rw [hs] at hent hsh; simp only [Bool.and_eq_true, beq_iff_eq] at hent hsh
++    cases hb : strip ps.length val with
++    | none => rw [hb] at hent; cases hent
++    | some b =>
++      rw [hb] at hent hsh; simp only [Bool.and_eq_true, beq_iff_eq] at hent hsh
++      obtain ⟨hty, hval, hlh⟩ := hsh
++      have hbo := hent.2
++      by_cases hl : IsLoopB b
++      · obtain ⟨ls, Mo, fi, z, T0, s, rfl⟩ := hl
++        have hc : ps.reverse[fi]? = some Sh.nt := by
++          unfold Gen.bodyOkB at hbo
++          simp [GenR.noNC, GenR.outside] at hbo
++          exact hbo.1.1.1.1.1.1
++        have hz := (hz_emitXs h (Gen.Calls.emitXs_FL h) (Gen.Calls.emitXs_hdef h) _ he ps res ls Mo fi z T0 s hs hb).2
++        have hself := lpCtx_self (o := o) (kf := kf) (e := (n, ty, val)) ⟨⟨src, h⟩, hprog, he, hs, hb, hc⟩
++        obtain ⟨hps, hcf⟩ := Gen.at_place hc
++        cases Mo with
++        | lam M0 R =>
++          simp only [loopHeadB, Bool.and_eq_true, beq_iff_eq] at hlh
++          obtain ⟨rfl, rfl⟩ := hlh
++          have hv := genDef_loopVal n ty (Gen.placeOf ps fi) fi (restOf ps fi) hcf res M0 T0 z s
++          rw [← hps] at hv
++          have hv : tr (Gen.genDef n ty val).1.val = loopValX n (Gen.placeOf ps fi) (restOf ps fi) res z s := by rw [hval]; exact hv
++          rw [hv]
++          refine allCE_loopValX (fun m hm => ?_) _ _ _ _ ?_ (allCE_of_noC (lp_noC _ _ _ hself))
++          · have hF : (nm2 "Nat" "rec" :: fixedN).all (fun m => !closeName m) = true := by decide +kernel
++            have := List.all_eq_true.mp hF m hm
++            simp only [bne_iff_ne, ne_eq]; rintro rfl; rw [hcl] at this; cases this
++          · refine allCE_tr (Q := fun c => !lpL (trName n) (trName c)) (fun c hc => ?_) _ (allC_remapH _ _ (fun _ => rfl) _ _ _ (allC_of_avoidX hz))
++            simp only [lpL, Bool.not_eq_true', Bool.or_eq_false_iff] at hc
++            simp only [bne, hc.1.1, Bool.not_false]
++        | _ => simp [loopHeadB] at hlh
++      · have hnl' : ∀ t c, b ≠ .lam t c := xsh_nonlam hent.1
++        have hls : Gen.loopShape val = none := by
++          unfold Gen.loopShape
++          rw [hval, lamTele_lamX' hnl']
++          simp only
++          split
++          · rename_i R j z s heq
++            have := spine_eq' ((gspine_eq b).symm.trans heq)
++            simp only [ExprSpec.apps, List.foldl_cons, List.foldl_nil] at this
++            exact absurd ⟨_, _, _, _, _, _, this⟩ hl
++          · rfl
++        have hg : (Gen.genDef n ty val).1 = ⟨n, ty, val⟩ := by simp only [Gen.genDef, hls]
++        rw [hg]
++        simp only [Prod.mk.injEq] at e0
++        obtain ⟨rfl, rfl, rfl⟩ := e0
++        have hself := hself_emitXs h j n0 ty0 v0 hj ps res b hs hb hl
++        obtain ⟨-, hres⟩ := Gen.ProgAll.emitXs_names h
++        have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
++        refine allCE_tr (Q := fun c => trName c != trName (renN (renDom o) n0)) (fun _ h => h) _ (allC_of_consts _ fun c hc => ?_)
++        obtain ⟨m0, hm, rfl⟩ := consts_renX _ _ c hc
++        simp only [bne_iff_ne, ne_eq]
++        intro ec
++        cases hf : fragC m0
++        · rcases Gen.Calls.emitXs_calls h j n0 ty0 v0 hj m0 (mem_callNames.mpr ⟨hm, hf⟩) with ⟨j', hj', e1⟩ | ⟨rfl, -⟩
++          · obtain ⟨e1', h1, rfl⟩ := Option.map_eq_some_iff.mp e1
++            have h1m := List.mem_of_getElem? h1
++            rw [Gen.renN_renS (List.mem_map_of_mem h1m), Gen.renN_renS (List.mem_map_of_mem (f := (·.1)) hm0)] at ec
++            have := trName_renS_inj (hdot _ h1m) (hdot _ hm0) ec
++            simp only at this; rw [← this] at hself; exact hself (mem_callNames.mpr ⟨hm, hf⟩)
++          · exact hself (mem_callNames.mpr ⟨hm, hf⟩)
++        · obtain ⟨h1, -, h3⟩ := hfrag_of (Gen.Calls.emitXs_FL h) (Gen.Calls.emitXs_hdef h) _ hm0 m0 hm hf
++          rw [renN_of_not (by simpa using h3)] at ec
++          rw [ec, hcl] at h1; cases h1
++
++/-- **a stored value mentions `preCs` and earlier defs only** -/
++theorem genVal_order {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {kf : Nat} (hprog : Gen.progOkB kf (renameProg o) = true)
++    {j : Nat} {e : String × X × X} (hj : (renameProg o)[j]? = some e) :
++    allCE (fun m => preCs.contains m || ((renameProg o).take j).any (trName ·.1 == m)) (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) = true := by
++  have hj' := hj
++  simp only [renameProg, List.getElem?_map, Option.map_eq_some_iff] at hj'
++  obtain ⟨⟨n0, ty0, v0⟩, h0, rfl⟩ := hj'
++  have hm0 := List.mem_of_getElem? h0
++  have hw : allC (fun c => ("Nat.rec" :: FL).contains c || ((renameProg o).take (j + 1)).any (·.1 == c)) (renX (renDom o) v0) = true := by
++    refine allC_of_consts _ fun c hc => ?_
++    obtain ⟨m0, hm, rfl⟩ := consts_renX _ _ c hc
++    simp only [Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem]
++    cases hf : fragC m0
++    · right
++      have hi : ∃ i ≤ j, (o[i]?.map (·.1)) = some m0 := by
++        rcases Gen.Calls.emitXs_calls h j n0 ty0 v0 h0 m0 (mem_callNames.mpr ⟨hm, hf⟩) with ⟨j', hj', e1⟩ | ⟨rfl, -⟩
++        · exact ⟨j', Nat.le_of_lt hj', e1⟩
++        · exact ⟨j, Nat.le_refl _, by rw [h0]; rfl⟩
++      obtain ⟨i, hi, e1⟩ := hi
++      obtain ⟨e1', h1, rfl⟩ := Option.map_eq_some_iff.mp e1
++      exact ⟨_, List.mem_of_getElem? (i := i) (by rw [List.getElem?_take, ite_eq_left (by omega)]; simp only [renameProg, List.getElem?_map, h1]; rfl), rfl⟩
++    · have hF := Gen.Calls.emitXs_FL h _ hm0 m0 hm hf
++      obtain ⟨-, -, h3⟩ := hfrag_of (Gen.Calls.emitXs_FL h) (Gen.Calls.emitXs_hdef h) _ hm0 m0 hm hf
++      rw [renN_of_not (by simpa using h3)]; exact .inl (List.mem_cons_of_mem _ hF)
++  have hg := allCE_tr (P := fun m => preCs.contains m || ((renameProg o).take (j + 1)).any (trName ·.1 == m)) (fun c hc => by
++      simp only [Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hc ⊢
++      exact hc.imp (fun h => List.mem_map_of_mem h) fun ⟨x, hx, e⟩ => ⟨x, hx, by rw [e]⟩) _
++    (allC_genDef (Q := fun c => ("Nat.rec" :: FL).contains c || ((renameProg o).take (j + 1)).any (·.1 == c))
++      (by rw [show ("Nat.rec" :: FL).contains "Nat" = true by decide +kernel]; rfl)
++      (by rw [show ("Nat.rec" :: FL).contains "Nat.rec" = true by decide +kernel]; rfl) (renN (renDom o) n0) (renX (renDom o) ty0) hw)
++  refine allCE_mono (fun m hm => ?_) (allCE_and hg (genVal_self h hprog h0 rfl))
++  simp only [Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem, bne_iff_ne, ne_eq] at hm ⊢
++  obtain ⟨hm | ⟨x, hx, rfl⟩, hne⟩ := hm
++  · exact .inl hm
++  · rw [List.take_add_one, hj] at hx
++    rcases List.mem_append.1 hx with hx | hx
++    · exact .inr ⟨x, hx, rfl⟩
++    · simp only [Option.toList_some, List.mem_singleton] at hx; subst hx; exact absurd rfl hne
++
++end Bridge.Close
 diff --git a/bridge/Bridge/Close/PCases.lean b/bridge/Bridge/Close/PCases.lean
 index 4b2a2822f..fb97d0c9f 100644
 --- a/bridge/Bridge/Close/PCases.lean
@@ -4561,6 +5293,48 @@ index c8b947733..000000000
 -  | _, _ => .error "closePre: parse or prelude index failed"
 -
 -end Bridge.Close
+diff --git a/bridge/Bridge/Close/PreludeOk.lean b/bridge/Bridge/Close/PreludeOk.lean
+new file mode 100644
+index 000000000..e1ac518d8
+--- /dev/null
++++ b/bridge/Bridge/Close/PreludeOk.lean
+@@ -0,0 +1,36 @@
++/- Bridge.Close.PreludeOk: **the whole check of the prelude**, a Bool, with no proofs: Testing/denotes_real/PreOk437.lean evaluates it. -/
++import Bridge.Close.Gen
++import Bridge.Close.Prefix
++import Bridge.Gen.FL
++
++namespace Bridge.Close
++open ConLeche Bridge Bridge.Real Bridge.Real.Engine
++open Bridge.Real.NanoDen (nm nm2)
++open Bridge.Gen.Calls (FL)
++
++/-- the constants of the prelude that a stored value may mention -/
++def preCs : List Name := ("Nat.rec" :: FL).map trName
++/-- no name of the program's kind (`closeName`) occurs (a number, text or byte literal reads fixed names of Lean only) -/
++def avoids : Expr → Bool
++  | .const m _ => !closeName m
++  | .app f a => avoids f && avoids a
++  | .lam t b | .forallE t b => avoids t && avoids b
++  | .letE t v b => avoids t && avoids v && avoids b
++  | .proj _ _ e => avoids e
++  | .lit _ | .bvar _ | .fvar .. | .sort _ => true
++/-- a constant's own terms have no name of the program's kind -/
++def constAvoids (c : ConstantInfo) : Bool := !closeName c.name && avoids c.toConstantVal.type && match c with
++  | .defnInfo _ e _ => avoids e
++  | .recInfo cv mI rP _ rules => (List.range rules.length).all fun i => match rules[i]? with
++    | some rl => match iotaEqOf cv mI rP i rl with
++      | some q => q.binders.all avoids && avoids q.lhs && avoids q.rhs
++      | none => true
++    | none => true
++  | _ => true
++/-- the constants that a stored value, a type or a byte list may mention -/
++def useCs : List Name := preCs ++ fixedN ++ [nm2 "List" "cons", nm2 "List" "nil", nm2 "UInt8" "ofNat", natZeroName, natSuccName]
++/-- **the whole check of the prelude** -/
++def PreludeOk (pre : Array Declaration) : Bool :=
++  PreOk pre && useCs.all (fun n => ((envOf pre).find? n).isSome) && (constantsOf pre.toList).all constAvoids
++
++end Bridge.Close
 diff --git a/bridge/Bridge/Close/PreludeX.lean b/bridge/Bridge/Close/PreludeX.lean
 index 208631874..0edccdb21 100644
 --- a/bridge/Bridge/Close/PreludeX.lean
@@ -4888,6 +5662,36 @@ index c2fe08521..7334d6bb7 100644
  
  universe w
  variable {V : Type w} [SetTheory V] {env : Env}
+diff --git a/bridge/Bridge/Gen/Calls.lean b/bridge/Bridge/Gen/Calls.lean
+index 8946954d2..d283df093 100644
+--- a/bridge/Bridge/Gen/Calls.lean
++++ b/bridge/Bridge/Gen/Calls.lean
+@@ -1,3 +1,4 @@
++import Bridge.Gen.FL
+ import Bridge.Gen.XshProg
+ import Bridge.Gen.NoContZ
+ import Nano.Expr.EmitInduct
+@@ -226,20 +227,6 @@ def callNames (x : X) : List String := (consts x).filter fun n => !fragC n
+ theorem mem_callNames {x : X} {m : String} : m ∈ callNames x ↔ m ∈ consts x ∧ fragC m = false := by
+   simp [callNames]
+ 
+-/-- every fixed constant the emitter produces (all but def names) -/
+-def FL : List String :=
+-  ["UInt64", "Buf", "List", "UInt8", "Nat", "Prod", "OfNat.ofNat", "instOfNatNat", "UInt64.instOfNat",
+-   "HAdd.hAdd", "instHAdd", "instAddUInt64", "HSub.hSub", "instHSub", "instSubUInt64", "HMul.hMul", "instHMul",
+-   "instMulUInt64", "HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64", "HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64",
+-   "HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "HShiftRight.hShiftRight",
+-   "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
+-   "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
+-   "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
+-   "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
+-   "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
+-   "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "len'", "rd", "len", "put", "bsize",
+-   "bget", "bset", "bpush", "List.nil", "bnew", "Nat.casesOn"]
+-
+ theorem FL_frag : ∀ n ∈ FL, fragC n = true := by decide +kernel
+ 
+ theorem consts_apps : ∀ (xs : List X) (f : X), consts (apps f xs) = consts f ++ xs.flatMap consts
 diff --git a/bridge/Bridge/Gen/Check.lean b/bridge/Bridge/Gen/Check.lean
 index 2ee4e5bdd..abf2d9394 100644
 --- a/bridge/Bridge/Gen/Check.lean
@@ -5015,6 +5819,28 @@ index 0dcb7dcfe..5f2436325 100644
 +    NanoDen.IndStored env [(nm "Eq", eqHead)] := IndHeads.indStored_blocks hst hpin
  
  end Bridge.Gen
+diff --git a/bridge/Bridge/Gen/FL.lean b/bridge/Bridge/Gen/FL.lean
+new file mode 100644
+index 000000000..1e7ec8c6e
+--- /dev/null
++++ b/bridge/Bridge/Gen/FL.lean
+@@ -0,0 +1,16 @@
++/- Bridge.Gen.FL: the fixed names that the emitter writes (all but the names of defs), alone, so that the check of the prelude needs no proof. -/
++namespace Bridge.Gen.Calls
++/-- every fixed constant the emitter produces (all but def names) -/
++def FL : List String :=
++  ["UInt64", "Buf", "List", "UInt8", "Nat", "Prod", "OfNat.ofNat", "instOfNatNat", "UInt64.instOfNat",
++   "HAdd.hAdd", "instHAdd", "instAddUInt64", "HSub.hSub", "instHSub", "instSubUInt64", "HMul.hMul", "instHMul",
++   "instMulUInt64", "HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64", "HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64",
++   "HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "HShiftRight.hShiftRight",
++   "instHShiftRightOfShiftRight", "instShiftRightUInt64", "HXor.hXor", "instHXorOfXorOp", "instXorOpUInt64",
++   "HDiv.hDiv", "instHDiv", "instDivUInt64", "HMod.hMod", "instHMod", "instModUInt64", "BEq.beq",
++   "Std.PreorderPackage.toBEq", "Std.LinearPreorderPackage.toPreorderPackage", "Std.LinearOrderPackage.toLinearPreorderPackage",
++   "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
++   "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
++   "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "len'", "rd", "len", "put", "bsize",
++   "bget", "bset", "bpush", "List.nil", "bnew", "Nat.casesOn"]
++end Bridge.Gen.Calls
 diff --git a/bridge/Bridge/Gen/Frag.lean b/bridge/Bridge/Gen/Frag.lean
 index a0904765e..e6f72bdf8 100644
 --- a/bridge/Bridge/Gen/Frag.lean
@@ -8002,7 +8828,7 @@ index 74cadbce6..f04b2fd96 100644
     "configFile": "lakefile.toml"}],
   "name": "«nano-bridge»",
 diff --git a/bridge/lakefile.toml b/bridge/lakefile.toml
-index 08e93bc3f..a2f227870 100644
+index 08e93bc3f..813f8ad88 100644
 --- a/bridge/lakefile.toml
 +++ b/bridge/lakefile.toml
 @@ -1,5 +1,5 @@
@@ -8028,7 +8854,7 @@ index 08e93bc3f..a2f227870 100644
  [[lean_lib]]
  name = "BridgeReal"
 -roots = ["Bridge.Common.Ren", "Bridge.Close.Common", "Bridge.Transfer", "Bridge.ModelExists2", "Bridge.Real.Stored", "Bridge.Real.Tiny", "Bridge.Real.Levels", "Bridge.Real.Spine", "Bridge.Real.AddOne", "Bridge.Real.Engine", "Bridge.Real.Engine2", "Bridge.Real.EngineAdd", "Bridge.Real.Conv", "Bridge.Real.Tr", "Bridge.Real.NanoTiny", "Bridge.Real.NanoDen", "Bridge.Real.NatLit", "Bridge.Real.NanoR", "Bridge.Real.NanoRDen", "Bridge.Real.IndStored", "Bridge.Real.IndHeads", "Bridge.Real.NatPin", "Bridge.Real.NanoL", "Bridge.Real.NanoLDen", "Bridge.Real.NanoA", "Bridge.Real.NanoADen", "Bridge.Real.LamRegime", "Bridge.Real.LamDemo", "Bridge.Real.NanoF", "Bridge.Real.EngineLam", "Bridge.Real.Scope", "Bridge.Real.TySubst", "Bridge.Real.VType", "Bridge.GenNorm", "Bridge.GenNames", "Bridge.GenScope", "Bridge.GenR", "Bridge.GenCases", "Bridge.Real.TabMono", "Bridge.GenOps", "Bridge.GenMain", "Bridge.GenPrims", "Bridge.GenRd", "Bridge.GenLen", "Bridge.GenIte", "Bridge.GenLenN", "Bridge.GenBits", "Bridge.GenTabs", "Bridge.GenBuf", "Bridge.Gen.Write", "Bridge.Gen.Infer", "Bridge.Gen.Gen", "Bridge.Gen.Prog", "Bridge.Gen.Place", "Bridge.Gen.Check", "Bridge.Gen.BufPrelude", "Bridge.Gen.EqHead", "Bridge.Gen.Frag", "Bridge.Gen.AuxTab", "Bridge.Gen.HeadsSc", "Bridge.Gen.DefTab", "Bridge.Gen.ProgAll", "Bridge.Gen.ThmOk", "Bridge.Gen.AllEqsOk", "Bridge.Gen.AuxEqsOk", "Bridge.Gen.DefEqsOk", "Bridge.Gen.PreThmsOk", "Bridge.Gen.InferSubst", "Bridge.Gen.IteThmsOk", "Bridge.Gen.NoFuel", "Bridge.Gen.NoContZ", "Bridge.Gen.LeanSrc", "Bridge.Close.Extend", "Bridge.Close.Stores", "Bridge.Close.Typed", "Bridge.Close.AuxEq", "Bridge.Close.Mono", "Bridge.Close.Phi", "Bridge.Close.Step", "Bridge.Close.LamTy", "Bridge.Close.StepB", "Bridge.Close.PreludeX", "Bridge.Close.Inst", "Bridge.Close.DeqHead", "Bridge.Close.Sep", "Bridge.Close.PCases", "Bridge.Close.Lift", "Bridge.Close.PairAt", "Bridge.Close.CasesStep", "Bridge.Close.DefThm", "Bridge.Close.Ite", "Bridge.Close.NTr", "Bridge.Close.PDef", "Bridge.Close.Restrict", "Bridge.Close.FullLpSdd", "Bridge.Close.FullLpSzX", "Bridge.Close.FullLpSzA", "Bridge.Close.FullLpAll", "Bridge.Close.FullLpK2", "Bridge.Close.FullLpOk", "Bridge.Close.RecFold", "Bridge.Close.Base", "Bridge.Close.Kinds", "Bridge.Close.PreNames", "Bridge.Close.Prelude", "Bridge.Close.Gen", "Bridge.Close.PreM", "Bridge.Close.Lists", "Bridge.Close.Final", "Bridge.Close.Loop", "Bridge.Close.LoopGen", "Bridge.Close.LoopGroup", "Bridge.Close.Names", "Bridge.Close.Heads", "Bridge.Close.Orig", "Bridge.Close.Stored", "Bridge.Close.Hd", "Bridge.Close.Prefix", "Bridge.Close.ProgCkSplit", "Bridge.Close.Rename", "Bridge.Close.LoopTemp", "Bridge.Gen.KDs", "Bridge.Gen.KDec", "Bridge.Gen.KProg", "Bridge.Gen.KChunk", "Bridge.Gen.InferN", "Bridge.Gen.InferN.Main", "Bridge.Gen.XshOk", "Bridge.Gen.XshProg", "Bridge.Gen.MainSig", "Bridge.Gen.Local", "Bridge.Gen.NamesOk", "Bridge.Gen.Ann", "Bridge.Gen.Calls", "Bridge.Gen.MidTab", "Bridge.Close.ShNInj", "Bridge.Close.RecNodup", "Bridge.Gen.ShapeB", "Bridge.Gen.EmitScope", "Bridge.Close.NGood", "Bridge.Close.ItClosed", "Bridge.Close.ItTab", "Bridge.Close.LoopNoC", "Bridge.Gen.RenProg", "Bridge.Close.ProgCkEmit", "Bridge.Gen.ProgCkFacts", "Bridge.Gen.ProgMono", "Bridge.Close.Avoid", "Bridge.Close.AvoidRhs", "Bridge.Close.AvoidOrd", "Bridge.Close.AvoidAux", "Bridge.Close.AvoidShape", "Bridge.Close.AvoidGen", "Bridge.Close.AvoidDef", "Bridge.Close.AvoidCls", "Bridge.Close.AvoidX", "Bridge.Close.LoopAvoid", "Bridge.Close.AvoidCalls", "Bridge.Close.AvoidNames", "Bridge.Close.ProgCkSuf", "Bridge.Close.AvoidSelf", "Bridge.Close.FullPAux", "Bridge.Close.FullPAuxTab", "Bridge.Close.FullPAuxGen", "Bridge.Close.FullPInh", "Bridge.Close.FullPCsSyn", "Bridge.Close.FullPCs", "Bridge.Close.FullPEv", "Bridge.Close.FullLpKS", "Bridge.Close.LoopSuf", "Bridge.Gen.DdAll", "Bridge.Close.FullAux", "Bridge.Close.FullIt", "Bridge.Close.FullSide", "Bridge.Close.FullWf", "Bridge.Close.FullOkEv", "Bridge.Close.FullOkMain", "Bridge.Close.LoopNoCEmit", "Bridge.Close.NokComplete", "Bridge.Close.FullPdIt", "Bridge.Close.AtOk", "Bridge.Close.PdFacts", "Bridge.Close.PdInputs", "Bridge.Close.DdRen", "Bridge.Close.PdNok", "Bridge.Close.LoopNsc", "Bridge.Gen.AnnRen", "Bridge.Close.FullLpAll2", "Bridge.Close.FullLpShd", "Bridge.Close.FullLpSite", "Bridge.Close.FullLpSann", "Bridge.Close.FullLp", "Bridge.Close.FullLpCtx", "Bridge.Close.FullLpH", "Bridge.Close.FullLpS", "Bridge.Close.FullLpN", "Bridge.Close.FullLpC", "Bridge.Close.FullLpK", "Bridge.Close.FullLpA", "Bridge.Close.FullLpT", "Bridge.Close.FullLpSelf", "Bridge.Close.FullLpMain"]
-+roots = ["Bridge.Common.Ren", "Bridge.Close.Common", "Bridge.Transfer", "Bridge.Sem", "Bridge.Real.Stored", "Bridge.Real.Tiny", "Bridge.Real.Levels", "Bridge.Real.Spine", "Bridge.Real.AddOne", "Bridge.Real.Engine", "Bridge.Real.Engine2", "Bridge.Real.EngineAdd", "Bridge.Real.Conv", "Bridge.Real.Tr", "Bridge.Real.NanoTiny", "Bridge.Real.NanoDen", "Bridge.Real.NanoR", "Bridge.Real.NanoRDen", "Bridge.Real.IndStored", "Bridge.Real.IndHeads", "Bridge.Real.NanoL", "Bridge.Real.NanoLDen", "Bridge.Real.NanoA", "Bridge.Real.NanoADen", "Bridge.Real.NanoF", "Bridge.Real.EngineLam", "Bridge.Real.Scope", "Bridge.Real.TySubst", "Bridge.Real.VType", "Bridge.GenNorm", "Bridge.GenNames", "Bridge.GenScope", "Bridge.GenR", "Bridge.GenCases", "Bridge.Real.TabMono", "Bridge.GenOps", "Bridge.GenMain", "Bridge.GenPrims", "Bridge.GenRd", "Bridge.GenLen", "Bridge.GenIte", "Bridge.GenLenN", "Bridge.GenBits", "Bridge.GenTabs", "Bridge.GenBuf", "Bridge.Gen.Write", "Bridge.Gen.Infer", "Bridge.Gen.Gen", "Bridge.Gen.Prog", "Bridge.Gen.Place", "Bridge.Gen.Check", "Bridge.Gen.BufPrelude", "Bridge.Gen.EqHead", "Bridge.Gen.Frag", "Bridge.Gen.AuxTab", "Bridge.Gen.HeadsSc", "Bridge.Gen.DefTab", "Bridge.Gen.ProgAll", "Bridge.Gen.ThmOk", "Bridge.Gen.AllEqsOk", "Bridge.Gen.AuxEqsOk", "Bridge.Gen.DefEqsOk", "Bridge.Gen.PreThmsOk", "Bridge.Gen.InferSubst", "Bridge.Gen.IteThmsOk", "Bridge.Gen.NoFuel", "Bridge.Gen.NoContZ", "Bridge.Gen.LeanSrc", "Bridge.Close.Extend", "Bridge.Close.Stores", "Bridge.Close.Typed", "Bridge.Close.AuxEq", "Bridge.Close.Mono", "Bridge.Close.Phi", "Bridge.Close.Step", "Bridge.Close.LamTy", "Bridge.Close.StepB", "Bridge.Close.PreludeX", "Bridge.Close.DeqHead", "Bridge.Close.Sep", "Bridge.Close.PCases", "Bridge.Close.Lift", "Bridge.Close.PairAt", "Bridge.Close.CasesStep", "Bridge.Close.DefThm", "Bridge.Close.Ite", "Bridge.Close.NTr", "Bridge.Close.PDef", "Bridge.Close.Restrict", "Bridge.Close.FullLpSdd", "Bridge.Close.FullLpSzX", "Bridge.Close.FullLpSzA", "Bridge.Close.FullLpAll", "Bridge.Close.FullLpK2", "Bridge.Close.FullLpOk", "Bridge.Close.RecFold", "Bridge.Close.Base", "Bridge.Close.Kinds", "Bridge.Close.PreNames", "Bridge.Close.Gen", "Bridge.Close.PreM", "Bridge.Close.Lists", "Bridge.Close.Final", "Bridge.Close.Loop", "Bridge.Close.LoopGen", "Bridge.Close.LoopGroup", "Bridge.Close.Names", "Bridge.Close.Heads", "Bridge.Close.Orig", "Bridge.Close.Stored", "Bridge.Close.Hd", "Bridge.Close.Prefix", "Bridge.Close.ProgCkSplit", "Bridge.Close.Rename", "Bridge.Close.LoopTemp", "Bridge.Gen.KProg", "Bridge.Gen.KChunk", "Bridge.Gen.InferN", "Bridge.Gen.InferN.Main", "Bridge.Gen.XshOk", "Bridge.Gen.XshProg", "Bridge.Gen.MainSig", "Bridge.Gen.Local", "Bridge.Gen.NamesOk", "Bridge.Gen.Ann", "Bridge.Gen.Calls", "Bridge.Gen.MidTab", "Bridge.Close.ShNInj", "Bridge.Close.RecNodup", "Bridge.Gen.ShapeB", "Bridge.Gen.EmitScope", "Bridge.Close.NGood", "Bridge.Close.ItClosed", "Bridge.Close.ItTab", "Bridge.Close.LoopNoC", "Bridge.Gen.RenProg", "Bridge.Close.ProgCkEmit", "Bridge.Gen.ProgCkFacts", "Bridge.Gen.ProgMono", "Bridge.Close.Avoid", "Bridge.Close.AvoidRhs", "Bridge.Close.AvoidOrd", "Bridge.Close.AvoidAux", "Bridge.Close.AvoidShape", "Bridge.Close.AvoidGen", "Bridge.Close.AvoidDef", "Bridge.Close.AvoidCls", "Bridge.Close.AvoidX", "Bridge.Close.LoopAvoid", "Bridge.Close.AvoidCalls", "Bridge.Close.AvoidNames", "Bridge.Close.ProgCkSuf", "Bridge.Close.AvoidSelf", "Bridge.Close.FullPAux", "Bridge.Close.FullPAuxTab", "Bridge.Close.FullPAuxGen", "Bridge.Close.FullPInh", "Bridge.Close.FullPCsSyn", "Bridge.Close.FullPCs", "Bridge.Close.FullPEv", "Bridge.Close.FullLpKS", "Bridge.Close.LoopSuf", "Bridge.Gen.DdAll", "Bridge.Close.FullAux", "Bridge.Close.FullIt", "Bridge.Close.FullSide", "Bridge.Close.FullWf", "Bridge.Close.FullOkEv", "Bridge.Close.FullOkMain", "Bridge.Close.LoopNoCEmit", "Bridge.Close.NokComplete", "Bridge.Close.FullPdIt", "Bridge.Close.AtOk", "Bridge.Close.PdFacts", "Bridge.Close.PdInputs", "Bridge.Close.DdRen", "Bridge.Close.PdNok", "Bridge.Close.LoopNsc", "Bridge.Gen.AnnRen", "Bridge.Close.FullLpAll2", "Bridge.Close.FullLpShd", "Bridge.Close.FullLpSite", "Bridge.Close.FullLpSann", "Bridge.Close.FullLp", "Bridge.Close.FullLpCtx", "Bridge.Close.FullLpH", "Bridge.Close.FullLpS", "Bridge.Close.FullLpN", "Bridge.Close.FullLpC", "Bridge.Close.FullLpK", "Bridge.Close.FullLpA", "Bridge.Close.FullLpT", "Bridge.Close.FullLpSelf", "Bridge.Close.FullLpMain"]
++roots = ["Bridge.Common.Ren", "Bridge.Close.Common", "Bridge.Transfer", "Bridge.Sem", "Bridge.Real.Stored", "Bridge.Real.Tiny", "Bridge.Real.Levels", "Bridge.Real.Spine", "Bridge.Real.AddOne", "Bridge.Real.Engine", "Bridge.Real.Engine2", "Bridge.Real.EngineAdd", "Bridge.Real.Conv", "Bridge.Real.Tr", "Bridge.Real.NanoTiny", "Bridge.Real.NanoDen", "Bridge.Real.NanoR", "Bridge.Real.NanoRDen", "Bridge.Real.IndStored", "Bridge.Real.IndHeads", "Bridge.Real.NanoL", "Bridge.Real.NanoLDen", "Bridge.Real.NanoA", "Bridge.Real.NanoADen", "Bridge.Real.NanoF", "Bridge.Real.EngineLam", "Bridge.Real.Scope", "Bridge.Real.TySubst", "Bridge.Real.VType", "Bridge.GenNorm", "Bridge.GenNames", "Bridge.GenScope", "Bridge.GenR", "Bridge.GenCases", "Bridge.Real.TabMono", "Bridge.GenOps", "Bridge.GenMain", "Bridge.GenPrims", "Bridge.GenRd", "Bridge.GenLen", "Bridge.GenIte", "Bridge.GenLenN", "Bridge.GenBits", "Bridge.GenTabs", "Bridge.GenBuf", "Bridge.Gen.Write", "Bridge.Gen.Infer", "Bridge.Gen.Gen", "Bridge.Gen.Prog", "Bridge.Gen.Place", "Bridge.Gen.Check", "Bridge.Gen.BufPrelude", "Bridge.Gen.EqHead", "Bridge.Gen.Frag", "Bridge.Gen.AuxTab", "Bridge.Gen.HeadsSc", "Bridge.Gen.DefTab", "Bridge.Gen.ProgAll", "Bridge.Gen.ThmOk", "Bridge.Gen.AllEqsOk", "Bridge.Gen.AuxEqsOk", "Bridge.Gen.DefEqsOk", "Bridge.Gen.PreThmsOk", "Bridge.Gen.InferSubst", "Bridge.Gen.IteThmsOk", "Bridge.Gen.NoFuel", "Bridge.Gen.NoContZ", "Bridge.Gen.LeanSrc", "Bridge.Close.Extend", "Bridge.Close.Stores", "Bridge.Close.Typed", "Bridge.Close.AuxEq", "Bridge.Close.Mono", "Bridge.Close.Phi", "Bridge.Close.Step", "Bridge.Close.LamTy", "Bridge.Close.StepB", "Bridge.Close.PreludeX", "Bridge.Close.DeqHead", "Bridge.Close.Sep", "Bridge.Close.PCases", "Bridge.Close.Lift", "Bridge.Close.PairAt", "Bridge.Close.CasesStep", "Bridge.Close.DefThm", "Bridge.Close.Ite", "Bridge.Close.NTr", "Bridge.Close.PDef", "Bridge.Close.Restrict", "Bridge.Close.FullLpSdd", "Bridge.Close.FullLpSzX", "Bridge.Close.FullLpSzA", "Bridge.Close.FullLpAll", "Bridge.Close.FullLpK2", "Bridge.Close.FullLpOk", "Bridge.Close.RecFold", "Bridge.Close.Base", "Bridge.Close.Kinds", "Bridge.Close.PreNames", "Bridge.Close.Gen", "Bridge.Close.PreM", "Bridge.Close.Lists", "Bridge.Close.Final", "Bridge.Close.Loop", "Bridge.Close.LoopGen", "Bridge.Close.LoopGroup", "Bridge.Close.Names", "Bridge.Close.Heads", "Bridge.Close.Orig", "Bridge.Close.Stored", "Bridge.Close.Hd", "Bridge.Close.Prefix", "Bridge.Close.ProgCkSplit", "Bridge.Close.Rename", "Bridge.Close.LoopTemp", "Bridge.Gen.KProg", "Bridge.Gen.KChunk", "Bridge.Gen.InferN", "Bridge.Gen.InferN.Main", "Bridge.Gen.XshOk", "Bridge.Gen.XshProg", "Bridge.Gen.MainSig", "Bridge.Gen.Local", "Bridge.Gen.NamesOk", "Bridge.Gen.Ann", "Bridge.Gen.Calls", "Bridge.Gen.MidTab", "Bridge.Close.ShNInj", "Bridge.Close.RecNodup", "Bridge.Gen.ShapeB", "Bridge.Gen.EmitScope", "Bridge.Close.NGood", "Bridge.Close.ItClosed", "Bridge.Close.ItTab", "Bridge.Close.LoopNoC", "Bridge.Gen.RenProg", "Bridge.Close.ProgCkEmit", "Bridge.Gen.ProgCkFacts", "Bridge.Gen.ProgMono", "Bridge.Close.Avoid", "Bridge.Close.AvoidRhs", "Bridge.Close.AvoidOrd", "Bridge.Close.AvoidAux", "Bridge.Close.AvoidShape", "Bridge.Close.AvoidGen", "Bridge.Close.AvoidDef", "Bridge.Close.AvoidCls", "Bridge.Close.AvoidX", "Bridge.Close.LoopAvoid", "Bridge.Close.AvoidCalls", "Bridge.Close.AvoidNames", "Bridge.Close.ProgCkSuf", "Bridge.Close.AvoidSelf", "Bridge.Close.FullPAux", "Bridge.Close.FullPAuxTab", "Bridge.Close.FullPAuxGen", "Bridge.Close.FullPInh", "Bridge.Close.FullPCsSyn", "Bridge.Close.FullPCs", "Bridge.Close.FullPEv", "Bridge.Close.FullLpKS", "Bridge.Close.LoopSuf", "Bridge.Gen.DdAll", "Bridge.Close.FullAux", "Bridge.Close.FullIt", "Bridge.Close.FullSide", "Bridge.Close.FullWf", "Bridge.Close.FullOkEv", "Bridge.Close.FullOkMain", "Bridge.Close.LoopNoCEmit", "Bridge.Close.NokComplete", "Bridge.Close.FullPdIt", "Bridge.Close.AtOk", "Bridge.Close.PdFacts", "Bridge.Close.PdInputs", "Bridge.Close.DdRen", "Bridge.Close.PdNok", "Bridge.Close.LoopNsc", "Bridge.Gen.AnnRen", "Bridge.Close.FullLpAll2", "Bridge.Close.FullLpShd", "Bridge.Close.FullLpSite", "Bridge.Close.FullLpSann", "Bridge.Close.FullLp", "Bridge.Close.FullLpCtx", "Bridge.Close.FullLpH", "Bridge.Close.FullLpS", "Bridge.Close.FullLpN", "Bridge.Close.FullLpC", "Bridge.Close.FullLpK", "Bridge.Close.FullLpA", "Bridge.Close.FullLpT", "Bridge.Close.FullLpSelf", "Bridge.Close.FullLpMain", "Bridge.Close.Order", "Bridge.Close.Every", "Bridge.Close.PreludeOk", "Bridge.Gen.FL"]
 diff --git a/bridge/lean-toolchain b/bridge/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/bridge/lean-toolchain
