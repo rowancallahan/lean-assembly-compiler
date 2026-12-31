@@ -42,7 +42,7 @@ until the first step that leaves User mode, that step included.
 * The proof rests on the model sending every write of memory through `checked_mem_write`, which
   asks `pmpCheck` for each piece.
 * Memory means the model's `mem`. Writes to devices that the model keeps in registers (CLINT,
-  HTIF) are register writes and are not part of this statement.
+  HTIF) are register writes and are not part of this statement (see Devices below).
 * `QuietMemory` is assumed besides `QuietHooks`: the four hooks write no memory.
 * MPRV = 0 matters: the model checks a data access at privilege MPP when MPRV = 1, even from
   User mode. `mret_to_user` (Mret.lean): an `mret` from Machine with MPP = User ends in User with
