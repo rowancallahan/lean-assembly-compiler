@@ -1,5 +1,5 @@
 -- rowStart and bandCellsJ of github.com/rowancallahan/lean-align (624064e, Aligner/mapper/TierHeur.lean:447 to 502; no licence file there; same owner as this repository) with every line in its place;
--- still replaced: ByteArray, Array UInt32 and their reads and writes (Bytes, Buf, rd, bget, bset), UInt32 and UInt8 (UInt64), Bool in the result (UInt64), .toNat.  Below them: input and output for the test
+-- still replaced: ByteArray, Array UInt32 and their reads and writes (Bytes, Buf, rd, bget, bset), UInt32 and UInt8 (UInt64), .toNat.  Below them: input and output for the test
 @[inline] def rowStart (K c0s i pa : UInt64) : UInt64 :=
   let SH : UInt64 := 1048576
   let a := if pa > 0 then pa - 1 else 0
@@ -7,14 +7,14 @@
   min K (max a b)
 def bandCellsJ (X W : @& Bytes) (K c0s m lim n : UInt64) :
     (fuel : Nat) → (i k hl e pa pb nlo nhi : UInt64) → (H F : Buf) → (tb : Buf) →
-    Buf × Buf × UInt64
-  | 0, _, _, _, _, _, _, _, _, H, _, tb => (H, tb, 1)
+    Buf × Buf × Bool
+  | 0, _, _, _, _, _, _, _, _, H, _, tb => (H, tb, true)
   | f + 1, i, k, hl, e, pa, pb, nlo, nhi, H, F, tb =>
     let INF : UInt64 := 16777216
     let SH : UInt64 := 1048576
     if k == K then
-      if nlo == K then (H, tb, 0)
-      else if i == n then (H, tb, 1)
+      if nlo == K then (H, tb, false)
+      else if i == n then (H, tb, true)
       else bandCellsJ X W K c0s m lim n f (i + 1) (rowStart K c0s (i + 1) nlo) INF INF nlo nhi K 0 H F tb
     else
       let col := i + k + c0s
@@ -58,4 +58,4 @@ def m (x : List UInt8) : List UInt8 :=
   let w := rd x 1
   let c := 1048576 - rd x 2
   let (h, t, r) := bandCellsJ (copy 256 x 3 (3 + n) []) (copy 256 x (3 + n) (3 + n + w) []) 15 c w 60 n 65536 1 (rowStart 15 c 1 0) 16777216 16777216 0 15 15 0 (fill 4096 0 bnew) (fill 4096 16777216 bnew) (fill 4096 0 bnew)
-  out3 4096 0 t (out3 4096 0 h (put [] r))
+  out3 4096 0 t (out3 4096 0 h (put [] (if r then 1 else 0)))

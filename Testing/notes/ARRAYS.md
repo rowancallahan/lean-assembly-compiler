@@ -116,8 +116,17 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 | `let c := a < b; .. if c then ..` | `let c : Bool := a < b; ..` |
 | `min k (max a b)` | `(let %h := max a b; min k %h)` |
 
-* **`let c := a < b` is a proposition in Lean, not a `Bool`.** `c == true` is an error there. So `c` may stand only in `if c then`; everything else is refused.
-* **Tests (M):** `small.py`, 1,500 random programs and 90 by hand against Lean: 0 wrong. Four fifths of the right programs are taken.
-* **The band step** with every line in its place, only types and array notation replaced (`band_step1.lean`): taken, and equal to Lean on 12 inputs, by the rules.
+* **`let c := a < b` is a proposition in Lean, not a `Bool`.** `match c with | true => ..` is an error there, also behind `let d := c`. `c && b`, `c == true` and `f c` are right: Lean puts a `decide` there. The rule is stricter than Lean: `c` may stand in `if c then`, `c && b`, `c || b` and `!c`, everything else is refused. With `&&` or `||` around it (`let c := a < b && b < d`) it is a `Bool` in Lean, and nano reads it as before.
+* **Tests (M):** `small.py`, 1,000 random programs and 319 by hand against Lean: 0 wrong. Four fifths of the right programs are taken.
+* **The band step** with every line in its place, only types and array notation replaced (`band_step1.lean`): taken, and equal to Lean on 14 inputs, by the rules. Its result has its `Bool` (step 1b).
 * **Still refused:** `min d (c + 1)` inside a larger sum or a condition: the number rule distrusts the `let` that stands there now. Way out: bind it with `let` first. Also a pattern name that hides a parameter in front of the `:`.
-* Not done: planted mistakes for these rules, compiler code, proof, `why`.
+* **Older programs:** 8,622 under the rules before and after: none refused that was taken, 2,848 with the same words, 4 newly taken and equal to Lean.
+* Not done: compiler code, proof, `why`.
+
+## 8. Step 1b: `Bool`, enums, `Option` and structures in a tuple type
+* A text with such a tuple type gets a hidden structure for each of its tuple types: `UInt64 × Bool` is `structure %p where %y : UInt64  %z : Bool`. `A × B × C` is `A × (B × C)`, and `(A × B) × C` is another type, as in Lean. No new row in the parser: it sees the pairs that it sees for any structure.
+* The types stage then reads `(x, y, z)` and `let (x, y) := t` for these structures. A structure of the user is not a tuple: `let (x, y) := p` and `(1, true)` for it are refused, as in Lean.
+* A text without such a type is not touched.
+* **Tests (M):** `tuples.py`, 2,000 random programs, as many spoiled ones and 30 by hand: 0 wrong, 99 of 100 right ones taken.
+* **Still refused, as before this step:** a tuple with both `Buf` and `List UInt8` in it; `let r : (A × B) × C := ..` with plain types only; an `( )` around a single type in a tuple.
+* Not done: compiler code, proof, `why`.

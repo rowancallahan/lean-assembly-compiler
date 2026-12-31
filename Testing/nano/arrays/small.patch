@@ -1,6 +1,6 @@
 diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/DsSpec.lean b/Nano/Lexer/DsSpec.lean
 --- a/Nano/Lexer/DsSpec.lean	2026-12-31 00:31:36.971051875 +0000
-+++ b/Nano/Lexer/DsSpec.lean	2026-12-31 01:02:28.480280817 +0000
++++ b/Nano/Lexer/DsSpec.lean	2026-12-31 01:13:56.822489347 +0000
 @@ -34,6 +34,7 @@
  8. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected;
  9. `NameSpec.keep`: no def is named like a root name of Lean;
@@ -20,7 +20,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Ds
  def plusP : Nat → List UInt64 → Bool
 diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Lex2Spec.lean b/Nano/Lexer/Lex2Spec.lean
 --- a/Nano/Lexer/Lex2Spec.lean	2026-12-31 00:31:35.675051829 +0000
-+++ b/Nano/Lexer/Lex2Spec.lean	2026-12-31 01:02:28.480420918 +0000
++++ b/Nano/Lexer/Lex2Spec.lean	2026-12-31 01:13:56.823036026 +0000
 @@ -37,7 +37,7 @@
     ([58, 61], 9), ([58, 58], 86), ([43, 43], 87), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
     ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
@@ -32,15 +32,15 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Le
  
 diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/SmlSpec.lean b/Nano/Lexer/SmlSpec.lean
 --- a/Nano/Lexer/SmlSpec.lean	1970-01-01 00:00:00.000000000 +0000
-+++ b/Nano/Lexer/SmlSpec.lean	2026-12-31 01:11:32.408123802 +0000
-@@ -0,0 +1,150 @@
++++ b/Nano/Lexer/SmlSpec.lean	2026-12-31 01:23:39.211976682 +0000
+@@ -0,0 +1,200 @@
 +/- Nano/Lexer/SmlSpec: SMALL FORMS (Testing/notes/ARRAYS.md, step 1), the first stage behind the frame: four spellings of Lean become forms that nano reads already.
 +1. `(x : @& T)`  is `(x : T)`: `@&` says how compiled Lean passes the argument, not what the program means.
 +2. `def f (a b : A) : (n : Nat) → (c d : C) → R | P => S ..`  is `def f : A → A → Nat → C → C → R | a, b, P => S ..`; the groups in front of the `:` are moved only for a
 +   fuel loop (a bare `Nat` among the arrows); without one `FunSpec` reads them itself.
 +3. `let (a, b, c) := E; S`  is  `let (a, %u) := E; let (b, c) := %u; S`.
-+4. `let c := E; S`, `E` a comparison: in Lean `c` is a PROPOSITION, not a `Bool`.  It is `let c : Bool := E; S` if `c` stands in `S` only as `if c then`; else the text is refused,
-+   since a proposition can do less than a `Bool` (`c == true` is an error in Lean).
++4. `let c := E; S`, `E` a comparison, no `&&` or `||` around it (then it is a `Bool` in Lean, and nano reads it as before): in Lean `c` is a PROPOSITION, not a `Bool`.  It is `let c : Bool := E; S` if `c` stands in `S` only in `if c then`, `c && b`, `c || b`, `!c`; else the text is refused,
++   since a proposition can do less than a `Bool`: `match c with | true => ..` is an error in Lean, also behind `let d := c`.  (`c && b`, `c == true`, `f c` are not: Lean puts a `decide` there.)
 +5. `min k (E)`  is  `(let %h := E; min k %h)`, the same for the first operand (`%g`) and for `max`: `OpSpec` copies its operands and so takes only single words. -/
 +import Nano.Lexer.FunSpec
 +import Nano.Lexer.OpSpec
@@ -128,10 +128,13 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Sm
 +def occ (ks : List W) : List W → Nat → Bool
 +  | [], _ => false
 +  | a :: r, d => (d == 0 && ks.contains a) || occ ks r (if a = [6] ∨ a = [30] then d + 1 else if a = [7] ∨ a = [31] then d - 1 else d)
-+/-- `c` stands in `ts` only as `if c then`, or a new `let c :=`; `p`: the token in front.  (What follows a new one is tested too: that refuses more, never less) -/
++/-- in front of a truth value and behind it: `if`, `&&`, `||`, `!`; `then`, `&&`, `||`, `;`.  A `Bool` in Lean in each of these places, or decided there -/
++def BB : List W := [[32], [64], [65], [66]]
++def BE : List W := [[33], [64], [65], [13]]
++/-- `c` stands in `ts` only as `if c then`, with `&&`, `||`, `!`, or a new `let c :=`; `p`: the token in front.  (What follows a new one is tested too: that refuses more, never less) -/
 +def only (c : W) : W → List W → Bool
 +  | _, [] => true
-+  | p, a :: r => (a != c || (p == [32] && r.head? == some [33]) || (p == [LET] && r.head? == some [9])) && only c a r
++  | p, a :: r => (a != c || (BB.contains p && (r.head?.any fun x => BE.contains x)) || (p == [LET] && r.head? == some [9])) && only c a r
 +def body : Nat → List W → Option (List W)
 +  | 0, _ => none
 +  | _ + 1, [] => some []
@@ -143,7 +146,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Sm
 +    | _ => (body f r).map ([[LET], [6]] ++ ·)
 +  | f + 1, [2] :: c :: [9] :: r =>
 +    let (E, r2) := upTo [[13]] r 0
-+    if isNm c ∧ occ [[LET], [32], MATCH, [72], [73]] E 0 = false ∧ occ LT E 0 = true then
++    if isNm c ∧ occ [[LET], [32], MATCH, [72], [73]] E 0 = false ∧ occ LT E 0 = true ∧ occ [[64], [65]] E 0 = false then
 +      if r2.head? = some [13] ∧ only c [] r2 then (body f E).bind fun E => (body f r2).map fun S => [[LET], c, [8], [113], [9]] ++ E ++ S else none
 +    else (body f r).map ([[LET], c, [9]] ++ ·)
 +  | f + 1, a :: r => (body f r).map (a :: ·)
@@ -174,13 +177,129 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Sm
 +      | none => (mm f a r).map (a :: ·)
 +    else (mm f a r).map (a :: ·)
 +
++/-! 6.  TUPLE TYPES with an enum, a structure, `Bool` or `Option` in them.  If the text has one, every tuple type `A × B` of it becomes a hidden structure
++`structure %p where %y : A  %z : B`, declared in front of the declaration that uses it first (`A × B × C` is `A × (B × C)`; the same type is the same structure).
++`TypSpec` reads `(x, y)` and `let (x, y) := ..` for such a type as Lean does for the pair; the parser gets the pair. -/
++def T0 : W := [14, 1, 37]
++/-- `Option`, here still a name -/
++def OP : W := [14, 1, 79, 1, 112, 1, 116, 1, 105, 1, 111, 1, 110, 0]
++def FA : W := [14, 1, 37, 1, 121, 0]
++def FB : W := [14, 1, 37, 1, 122, 0]
++/-- `%p`, `%pp`, ..: structure number `k` -/
++def tn (k : Nat) : W := T0 ++ (List.replicate (k + 1) [1, 112]).flatten ++ [0]
++abbrev Tab := List (List W × List W)
++/-- the type at the start: its words, the table with the new pairs, a tuple was in it, the rest.  `c`: a `×` may follow -/
++def ty : Nat → Bool → Tab → List W → Option (List W × Tab × List W)
++  | 0, _, _, _ => none
++  | f + 1, true, t, ts => (ty f false t ts).bind fun (A, t, r) => match r with
++    | [16] :: r => (ty f true t r).map fun (B, t, r) =>
++        match t.findIdx? (· == (A, B)) with | some k => ([tn k], t, r) | none => ([tn t.length], t ++ [(A, B)], r)
++    | _ => some (A, t, r)
++  | f + 1, false, t, ts => match ts with
++    | [6] :: r => (ty f true t r).bind fun (A, t', r) => match r with
++      | [7] :: r => some (if t'.length = t.length ∧ (A.head?.any fun a => T0.isPrefixOf a) = false then [[6]] ++ A ++ [[7]] else A, t', r)
++      | _ => none
++    | [37] :: [38] :: r => some ([[37], [38]], t, r)
++    | a :: r => if a = OP then (ty f false t r).map fun (A, t, r) => (OP :: A, t, r) else if isNm a ∨ ([[3], [4], [35], [36], [38], [113]] : List W).contains a then some ([a], t, r) else none
++    | [] => none
++/-- the table's structures from number `i` on -/
++def strs (t : Tab) (i : Nat) : List W := ((t.zipIdx).drop i).flatMap fun ((A, B), k) => [[105], tn k, [106], FA, [8]] ++ A ++ [FB, [8]] ++ B
++/-- one declaration: every type behind a `:` or `→` -/
++def tys : Nat → Tab → List W → List W × Tab
++  | 0, t, ts => (ts, t)
++  | _ + 1, t, [] => ([], t)
++  | f + 1, t, a :: r =>
++    if a = [8] ∨ a = [17] then match ty (r.length + 1) true t r with
++      | some (A, t, r) => let (o, t) := tys f t r; (a :: A ++ o, t)
++      | none => let (o, t) := tys f t r; (a :: o, t)
++    else let (o, t) := tys f t r; (a :: o, t)
++def DECL : List W := [[1], [105], [107]]
++def tups : Nat → Tab → List W → List W
++  | 0, _, ts => ts
++  | _ + 1, _, [] => []
++  | f + 1, t, a :: r =>
++    let (d, r') := r.span (!DECL.contains ·)
++    let (d, t') := tys (d.length + 1) t d
++    strs t' t.length ++ a :: d ++ tups f t' r'
++/-- a tuple type of the text has more in it than numbers and lists -/
++def nomT (t : List W) : Bool := (tys (t.length + 1) [] t).2.any fun (A, B) => (A ++ B).any fun a => a == [113] || (isNm a && !T0.isPrefixOf a)
++
 +/-- the text, def by def -/
 +def go : Nat → List W → Option (List W)
 +  | 0, _ => none
 +  | _ + 1, [] => some []
 +  | f + 1, a :: r =>
-+    let (d, r') := r.span (· != [1])
++    let (d, r') := r.span (!DECL.contains ·)
 +    let d := if a = [1] then defn d else d
 +    (mm (2 * d.length + 2) [] d).bind fun d => (body (d.length + 1) d).bind fun d => (go f r').map fun o => a :: d ++ o
-+def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (amp t).bind fun t => (go (t.length + 1) t).map List.flatten
++def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (amp t).bind fun t => let t := if nomT t then tups (t.length + 1) [] t else t; (go (t.length + 1) t).map List.flatten
 +end SmlSpec
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/TypSpec.lean b/Nano/Lexer/TypSpec.lean
+--- a/Nano/Lexer/TypSpec.lean	2026-12-31 00:31:36.975051876 +0000
++++ b/Nano/Lexer/TypSpec.lean	2026-12-31 01:14:58.233492675 +0000
+@@ -146,6 +146,14 @@
+ def mkO (ss : List S) (c : Nat) : S := { mkM ss DotSpec.ON [(DotSpec.NONEW, []), (DotSpec.SOMEW, [(DotSpec.fldN DotSpec.SOMEW 1, c)])] with opt := true }
+ /-- a type with constructors: an enum or a sum -/
+ def isM (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
++/-- a tuple type with an enum or a structure in it: a hidden structure `%p`, `%pp`, .. (`SmlSpec`) -/
++def isT (ss : List S) (c : Nat) : Bool := match row ss c with | some s => [14, 1, 37, 1, 112].isPrefixOf s.name | none => false
++/-- a `,` stands before the `)` that ends this parenthesis -/
++def comma : Nat → Nat → W → Bool
++  | 0, _, _ => false
++  | f + 1, d, ts => match splitTok ts with
++    | some (a, r) => if a = [6] then comma f (d + 1) r else if a = [7] then d != 0 && comma f (d - 1) r else (a == [15] && d == 0) || comma f d r
++    | none => false
+ /-- a sum -/
+ def isSum (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && !s.flds.isEmpty | none => false
+ /-- an `Option` -/
+@@ -265,6 +273,7 @@
+   | cond | thn | els (t : Nat)        -- `els t`: the `then` branch has type `t`
+   | par
+   | args (ps : List Nat) (res : Nat) (mk : Nat)   -- arguments of these types are still to come; `mk`: 0 of a call, 1 of `P.mk`, `i + 2` of constructor `i`
++  | tup (c0 c i m : Nat)              -- part `i` of a pair of type `c` in `( , )` of type `c0`; `m`: so many more pairs end with its `)` (`isT`)
+   | anon (c i : Nat) | recd (c i : Nat)            -- field `i` of `⟨ ⟩`, of `{ }`
+   | wth (c i : Nat) (p : W)                        -- field `i` of `{ p with }`
+ 
+@@ -395,7 +404,7 @@
+     | 6 :: r1 => (name r1).bind fun (x, r2) => match r2 with
+       | 15 :: r3 => (name r3).bind fun (y, r4) => match r4 with
+         | 7 :: 9 :: r5 => if !okVar ss x || !okVar ss y then none else
+-            some ([2, 6] ++ x ++ [15] ++ y ++ [7, 9], push s (.letp x y) 1 1, r5)
++            some ([2, 6] ++ x ++ [15] ++ y ++ [7, 9], push s (.letp x y) 0 1, r5)
+         | _ => none
+       | _ => none
+     | _ => (name r).bind fun (x, r1) => if !okVar ss x then none else
+@@ -428,6 +437,8 @@
+         if want s ≠ c then none else
+         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) =>
+           let b := wrap ss s.l f.ty; ([6] ++ keep t p 0 i ++ opn f.ty b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
++      else if isT ss (want s) = true ∧ comma (r.length + 1) 0 r = true then (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
++        let b := wrap ss s.l f.ty; ([6] ++ opn f.ty b, push s (.tup (want s) (want s) 0 0) f.ty (if b then 2 else s.l), r)
+       else let b := inFld s && wrap ss s.l (want s); some (opn (want s) b ++ [6], push s .par (want s) (if b then 2 else s.l), r)
+     | [] => none
+   else if a.head? = some 5 then fin a 1 r
+@@ -476,7 +487,10 @@
+       (arm ss s1.env c (r.length + 1) seen r).map fun (l, r1) =>
+         if full ss c l then ([34], push s1 (.els s.c) s1.e s1.l, r1)
+         else ([34] ++ armW (tagW ss c) (new seen l), push s1 (.arm c l s.c) s1.e s1.l, r1)
+-    | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
++    | .letp x y => if k ≠ 13 then none else if norm s.c = 1 then some ([13], after s1 [(y, 1), (x, 1)], r) else
++        if isT ss s.c = false then none else (row ss s.c).bind fun t => match t.flds with
++          | [f, g] => some ([13] ++ splitW ss f.ty x ++ splitW ss g.ty y, after s1 [(y, g.ty), (x, f.ty)], r)
++          | _ => none
+     | .cond =>
+       if k = TST then (if isB ss s.c then some ([23, 5, 1, 0, 0, 0, 0, 0, 0, 0], { s with e := s.c, env := s1.env }, r) else none)
+       else if k = 23 ∨ k = 20 ∨ k = 60 then (if s.c = 1 ∨ s.c = 4 ∨ (k = 23 ∧ isQ ss s.c = true) then some ([k], { s with c := 0, e := s.c, env := s1.env }, r) else none)
+@@ -485,6 +499,12 @@
+     | .par =>
+       if k = 7 then fin ([7] ++ e) s.c r
+       else if k = 15 ∧ norm s.c = 1 ∧ s.e < 2 then some ([15], { s with e := 1, c := 0, env := s1.env }, r) else none
++    | .tup c0 c i m => (row ss c).bind fun t => match t.flds[i + 1]? with
++      | some g => if k ≠ 15 then none else
++          if isT ss g.ty = true ∧ comma (r.length + 1) 0 r = true then (row ss g.ty).bind fun t2 => (t2.flds.head?).map fun g2 =>
++            let b := wrap ss s1.l g2.ty; (e ++ [15, 6] ++ opn g2.ty b, push s1 (.tup c0 g.ty 0 (m + 1)) g2.ty (if b then 2 else s1.l), r)
++          else let b := wrap ss s1.l g.ty; some (e ++ [15] ++ opn g.ty b, push s1 (.tup c0 c (i + 1) m) g.ty (if b then 2 else s1.l), r)
++      | none => if k = 7 then fin (e ++ List.replicate (m + 1) 7) c0 r else none
+     | .anon c i => (row ss c).bind fun t => match t.flds[i + 1]? with
+       | some g => let b := wrap ss s1.l g.ty; if k = 15 then some (e ++ [15] ++ opn g.ty b, push s1 (.anon c (i + 1)) g.ty (if b then 2 else s1.l), r) else none
+       | none => (match r with | 7 :: r1 => if k = RA then fin (e ++ [7]) c r1 else none | _ => none)
