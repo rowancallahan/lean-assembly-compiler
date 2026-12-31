@@ -195,7 +195,8 @@ def one (h : UInt64) : UInt64 := if h == 101 || h == 116 || h == 110 || h == 115
 def input (x : List UInt8) (e v : UInt64) (g : Buf) (s : C) : List UInt8 :=
   let h := kIND g
   if h == 103 || h == 104 then
-    if v == 0 then (if oPS g == tO g && lET g &&& 1 == 0 then runs x e (pROG g) (fROM g) (tO g) iNP 0 4 0 s else no x e 4 s) else
+    if oPS g == tO g && lET g &&& 1 == 0 then runs x e (pROG g) (fROM g) (tO g) iNP 0 4 0 s else      -- not even a pattern: it says so itself
+    if v == 0 then no x e 4 s else
     runs x e (pROG g) (fROM g) (tO g) iNP (v - 1) 4 4 s
   else if v == 0 then no x e 4 s else
   if h == 99 then ready x e { s with ne := v - 1, st := 0, o := cp iNP rES (v - 1) s.o } else

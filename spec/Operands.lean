@@ -125,7 +125,8 @@ def gave (n : Text) (t : Tool) (k : Takes) (file : Text → Except Text Text) (a
     if dashed names then no "no name may begin with - here: write /NAME, or < FILE for the input" else
     match k.how with
     | .given _ =>
-      if names = [] then match inp with | some i => ofPair (t args [i] []) 0 | none => if ops = [] ∧ (valueOf 101 l).isNone then ofPair (t args [] []) 0 else wanted
+      if ops = [] ∧ (valueOf 101 l).isNone then ofPair (t args [] []) 0 else      -- not even a pattern: the tool says so itself
+      if names = [] then match inp with | some i => ofPair (t args [i] []) 0 | none => wanted
       else
         -- a name whose file is not there goes; and that there were several, `grep` still has to know
         let args := (if k.how = .given true ∧ several then [txt "-H"] else []) ++ args.take (args.length - names.length) ++ there.map (·.1)
