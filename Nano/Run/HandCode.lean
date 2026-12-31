@@ -42,7 +42,7 @@ def placesOf (ds : List DefA) (T : Nat → Nat) (a : Nat → Option Nat) : Nat �
 /-- **the program**: `E` = the routines with the numbers of their defs -/
 def handJ (ds : List DefA) (E : List (Nat × RCode)) : List J :=
   let S := wordAt ds ds.length
-  stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 33) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1)) ++ tailAt (S + 33) E
+  stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 43) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1)) ++ tailAt (S + 43) E
 
 /-! ## where everything lies -/
 theorem scAt_cx (P : PC) (hκ : P.κ = 268435456) (ds : List DefA) (k : Nat) :
@@ -193,23 +193,23 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
   have hw : ∀ k, k ≤ ds.length → wordAt ds k = stubN + (defsJ P ds 0 k).length := fun k hk => wordAt_get P hκ (by omega) hk
   generalize hS : wordAt ds ds.length = S at *
   have hSl : S = stubN + (defsJ P ds 0 ds.length).length := by rw [← hS]; exact hw _ (Nat.le_refl _)
-  have hpl := places_len ds P hκ (wordAt ds) (addrOf (S + 33) E) ds.length 0
-  have hCd : handJ ds E = stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 33) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1)) ++ tailAt (S + 33) E := by
+  have hpl := places_len ds P hκ (wordAt ds) (addrOf (S + 43) E) ds.length 0
+  have hCd : handJ ds E = stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 43) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1)) ++ tailAt (S + 43) E := by
     simp only [handJ, hS]
   generalize handJ ds E = C at *
   have AC : At C 0 C := fun i _ => by simp
-  have A1 : At C 0 (stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 33) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1))) := by rw [hCd] at AC ⊢; exact AC.left
+  have A1 : At C 0 (stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 43) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1))) := by rw [hCd] at AC ⊢; exact AC.left
   have A0 := A1.left.left
-  have AD : At C stubN (placesOf ds (wordAt ds) (addrOf (S + 33) E) 0 ds.length) := At.cast A1.left.right (by rw [stubJ_len]; omega)
+  have AD : At C stubN (placesOf ds (wordAt ds) (addrOf (S + 43) E) 0 ds.length) := At.cast A1.left.right (by rw [stubJ_len]; omega)
   have AS : At C S (startJ S (wordAt ds (ds.length - 1))) := At.cast A1.right (by simp only [List.length_append, stubJ_len, hpl]; omega)
-  have AT : At C (S + 33) (tailAt (S + 33) E) := by
-    have : At C 0 ((stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 33) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1))) ++ tailAt (S + 33) E) := by rw [← hCd]; exact AC
+  have AT : At C (S + 43) (tailAt (S + 43) E) := by
+    have : At C 0 ((stubJ S ++ placesOf ds (wordAt ds) (addrOf (S + 43) E) 0 ds.length ++ startJ S (wordAt ds (ds.length - 1))) ++ tailAt (S + 43) E) := by rw [← hCd]; exact AC
     exact At.cast this.right (by simp only [List.length_append, stubJ_len, hpl, startJ_len]; omega)
-  have lC : S + 33 ≤ C.length := by have := At.len AS (by simp [startJ]); rwa [startJ_len] at this
-  have hAp : ∀ k, k < ds.length → At C (wordAt ds k) (placeOf ds (wordAt ds) (addrOf (S + 33) E) k) := fun k hk => by
+  have lC : S + 43 ≤ C.length := by have := At.len AS (by simp [startJ]); rwa [startJ_len] at this
+  have hAp : ∀ k, k < ds.length → At C (wordAt ds k) (placeOf ds (wordAt ds) (addrOf (S + 43) E) k) := fun k hk => by
     have := places_at ds P hκ _ _ _ _ _ AD k hk; rw [Nat.zero_add] at this; rw [hw k (by omega)]; exact this
-  have hpne : ∀ k, placeOf ds (wordAt ds) (addrOf (S + 33) E) k ≠ [] := fun k => by
-    have := place_len ds (wordAt ds) (addrOf (S + 33) E) k
+  have hpne : ∀ k, placeOf ds (wordAt ds) (addrOf (S + 43) E) k ≠ [] := fun k => by
+    have := place_len ds (wordAt ds) (addrOf (S + 43) E) k
     have h0 : 0 < (codeOf ds (wordAt ds) k).length := List.length_pos_iff.2 (defT_ne _ _ _ _)
     intro e; rw [e] at this; simp at this; omega
   have hpar : ∀ k, k < ds.length → ScV (scAt P ds k) (dA ds k).body ∧ ∀ j, rd (dA ds k).body j → j < (dA ds k).npw := fun k hk => par_sc hP P k hk
@@ -250,7 +250,7 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
     (fun k g KL IG E0 hk ho hH => by
       obtain ⟨c, hc, hp⟩ := (hE k).2 g ho
       have hA := hAp k hk
-      cases ha : addrOf (S + 33) E k with
+      cases ha : addrOf (S + 43) E k with
       | none => rw [(addr_none E _ k).1 ha] at hc; cases hc
       | some a =>
         obtain ⟨c', h1, h2⟩ := addr_at E _ k a AT ha
@@ -261,8 +261,8 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
     hopv hbd hpk'
   subst hPd
   have hm := mainRuns_of (S := S) hTy hO hK2 (hvR x) hx11 hxl fun KL => hrun KL hpar
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := norm_code h18 A0 ⟨_, AS⟩ lC (fun j hj => (hgood j hj).1) hm
-  exact ⟨C.map SimW.norm, _, S, _, n1, n2, n3, n4, n5, n6, n7⟩
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := norm_code h18 A0 ⟨_, AS⟩ lC (At.dt AS 38 5 (by rw [startJ_len]; omega)) (fun j hj => (hgood j hj).1) hm
+  exact ⟨C.map SimW.norm, _, S, _, n1, n2, n3, n4, n5, n6, n7, n8⟩
 end
 
 end Templates

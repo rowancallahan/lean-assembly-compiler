@@ -1,7 +1,7 @@
 /* shim_x86: run nano's flat x86-64 code natively (Linux x86-64). Usage: ./shim_x86 CODE.bin < input > output.
    Build: cc -O2 shim_x86.c -o shim_x86.   UNPROVEN GLUE (as shim_arm.c).
    Register contract = x86Mapping (Testing/x86/Spec/X86/Kraken.lean, PROPOSED Spec file): rdi input, rsi its length,
-   rdx work base, rsp = work top, r8 output, r15 return address; on return rdi = status, rsi = output length.
+   rdx work base, rsp = work top, r8 output, r9 its length, r15 return address; on return rdi = status, rsi = output length.
    Kept (preserved by the code): rbx, rsp (x86Mapping.kept; the trampoline saves the other SysV callee-saved registers). Every block lies in [2^31, 3*2^30), the RAM window of
    x86K (C_correct_g needs 2^31 <= ramStart and ramEnd <= 2^32): code 0x80000000 (15 MiB), input 0x81000000,
    output 0x82000000 (108 MiB), work 0x8A000000 .. 0xC0000000. The code is entered by `jmp`, not `call`: nothing is pushed. Signals would be delivered on the work
@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
     if (mprotect(out + OUT, 65536, PROT_NONE)) return fprintf(stderr, "shim_x86: no guard page\n"), 2;
 
     register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = in_len;
-    register long rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out;
+    register long rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out, r9 __asm__("r9") = OUT;
     long top = (long)work + WORK, entry = (long)code;   /* in rax and rcx: never a register the trampoline writes */
     __asm__ volatile(
         "sub $128, %%rsp\n"             /* step over the red zone before pushing */
@@ -44,9 +44,9 @@ int main(int argc, char **argv) {
         "1: mov %%rbx, %%rsp\n"
         "pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n"
         "add $128, %%rsp\n"
-        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry)
+        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry)
         :
-        : "r9", "r10", "r11", "cc", "memory");
+        : "r10", "r11", "cc", "memory");
 
     long status = rdi, len = rsi;
     fprintf(stderr, "shim_x86: status %ld, %ld output bytes\n", status, len);

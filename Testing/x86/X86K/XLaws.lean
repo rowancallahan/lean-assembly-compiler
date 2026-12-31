@@ -124,7 +124,7 @@ theorem xLaws (S : X86Sem M X W) : (x86Target M X W).Laws where
   reg_map := by
     have hm : (x86Target M X W).M.mapping = x86Mapping := S.map
     rw [hm]; exact ⟨(by decide : xReg 1 = 15), (by decide : xReg 2 = 4), (by decide : xReg 10 = 7), (by decide : xReg 11 = 6),
-      (by decide : xReg 12 = 2), (by decide : xReg 13 = 8), (by decide : 7 = xReg 10), (by decide : 6 = xReg 11)⟩
+      (by decide : xReg 12 = 2), (by decide : xReg 13 = 8), (by decide : xReg 14 = 9), (by decide : 7 = xReg 10), (by decide : 6 = xReg 11)⟩
   kept_map r hr := by
     have hr' : r ∈ x86Mapping.kept := by have := hr; show r ∈ x86Mapping.kept; rw [← S.map]; exact this
     simp only [x86Mapping, List.mem_cons, List.not_mem_nil, or_false] at hr'

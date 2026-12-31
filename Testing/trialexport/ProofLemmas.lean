@@ -52,7 +52,6 @@ theorem E_lit {A α β : Type} (f : α → β) (s k : A) (d : Decidable (s = k))
 theorem put_nil (w : UInt64) : put [] w = [w.toUInt8] := rfl
 theorem put_cons (a : UInt8) (l : List UInt8) (w : UInt64) : put (a :: l) w = a :: put l w := rfl
 theorem lit8 (n : Nat) : UInt64.toUInt8 (no_index (OfNat.ofNat n)) = (OfNat.ofNat n : UInt8) := UInt64.toUInt8_ofNat' ..
-
 /-- `match` on a literal as a plain `if`. Used first: a rule that rewrites `s` only in the test would leave `▸` with the old `s` -/
 theorem lit_if {A α : Type} (s k : A) (d : Decidable (s = k)) [d' : Decidable (k = s)] (a b : α) :
     @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = @ite α (k = s) d' a b := by   -- the literal left, as nano writes it

@@ -5,7 +5,7 @@ import sys, os, glob, subprocess, tempfile, itertools
 from concurrent.futures import ThreadPoolExecutor
 V = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); R = V + "/../../.."; W = sys.argv[1]; VS = sys.argv[2:]; HI = 80 << 20
 src = open(f"{V}/run/nanorun.c").read(); a = "strtoull(argv[4], 0, 10) : 512) << 20"; assert src.count(a) == 1
-open(f"{W}/nanorun_b.c", "w").write(src.replace(a, "strtoull(argv[4], 0, 10) : 0)")); subprocess.run(["cc", "-O2", f"{W}/nanorun_b.c", "-o", f"{W}/nanorun_b"], check=True)
+open(f"{W}/nanorun_b.c", "w").write(src.replace(a, "strtoull(argv[4], 0, 10) : 0)")); subprocess.run(["cc", "-O2", "-I", f"{V}/run", f"{W}/nanorun_b.c", "-o", f"{W}/nanorun_b"], check=True)
 FS = [f for p in ("Testing/programs/kernels/*.lean", "Testing/nano/v2self/examples/*.lean", "Testing/nano/v2self/native_arm/edge*/*.lean") for f in sorted(glob.glob(f"{R}/{p}"))]
 FS = [f for f in FS if os.path.basename(f) not in ("rec_deep.lean",)]      # needs more than HI by design (585 M instructions)
 INP = [b"", b"hello world 12 \xff zz\n34 5", bytes(range(65, 91)) * 6 + b"\n7 1024 99"]

@@ -155,10 +155,10 @@ theorem compiler_correctG (HB : ∀ (ts : List UInt64) (p : List DefA), ParsesPr
     exact ⟨_, p, p1, ⟨_, hL, hd⟩, hp, hn, hpo, h1, by unfold gOf; rw [hpo]; exact gP_eq e1 h1, eo, hm.trans (congrArg (C.g41 x) eo)⟩
 
 /-- **`memoryNeeded` is finite and bounded**: for the program that Gen gets, C's explicit work bound is
-at most D's uniform work bound `gen_R` + 30 bytes -/
+at most D's uniform work bound `gen_R` + 38 bytes -/
 theorem spaceC_le {x : List UInt8} {p : List DefA} (hpo : gOf x = some p)
     (hp : GenP p) (hL : LinearK p) (inp : List UInt8) (hin : inp.length ≤ 2 ^ 20) :
-    spaceC x inp ≤ Classical.choose (gen_R hp (OvOK.none hp hL) inp hin) + 30 := by
+    spaceC x inp ≤ Classical.choose (gen_R hp (OvOK.none hp hL) inp hin) + 38 := by
   have hR := Classical.choose_spec (gen_R hp (OvOK.none hp hL) inp hin)
   have := Msp_le hp inp _ fun T base len h8 h32 hle => by
     obtain ⟨h1, h2⟩ := hR T base len h8 h32 hle

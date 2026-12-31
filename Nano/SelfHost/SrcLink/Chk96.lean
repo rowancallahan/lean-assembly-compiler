@@ -141,5 +141,9 @@ theorem lex721 : lexAll (x721.length + 1) x721 = some w721 := by decide +kernel
 theorem tok721 : tokens w721 = some S721 := by decide +kernel
 theorem nl721 : x721.getLast? = some 10 := by decide +kernel
 theorem chk721 : chkDef (pDef F D721 T721) di721 d721 T722 = true := by decide +kernel
+theorem lex722 : lexAll (x722.length + 1) x722 = some w722 := by decide +kernel
+theorem tok722 : tokens w722 = some S722 := by decide +kernel
+theorem nl722 : x722.getLast? = some 10 := by decide +kernel
+theorem chk722 : chkDef (pDef F D722 T722) di722 d722 T723 = true := by decide +kernel
 
 end SrcGen

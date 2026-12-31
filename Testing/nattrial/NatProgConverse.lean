@@ -141,10 +141,11 @@ theorem answers (machine : Machine) (ld : machine.State → Call → List UInt8 
     (h1 : (NatProg.go input.length input 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go input.length input 0 0 1).2 < 2 ^ 64)
     (hmem : memoryNeeded compiled input ≤ call.workLength) (hout : (NatProg.m input).length ≤ call.outputLength) :
     ∃ finishState, EndsWith machine startState call (NatProg.m input) finishState := by
-  rcases correct.2 machine ld compile H compiled input startState call hr with h | h | h
+  rcases correct.2 machine ld compile H compiled input startState call hr with h | h | ⟨-, h | h⟩
   · exact absurd h.1 (Nat.not_lt.2 hmem)
   · exact absurd (noStop input hr.2.1.inputSmall h1 h2) h.1
-  · exact h.2 hout
+  · exact absurd h.1 (Nat.not_lt.2 hout)
+  · exact h.2
 end NatProgProof
 #print axioms NatProgProof.noStop
 #print axioms NatProgProof.answers

@@ -119,7 +119,7 @@ theorem defsJ_ok (P : PC) (ds : List DefA) : ∀ k n, (defsJ P ds k n).all dstOk
     simp [nk, keepR, defsJ, defT, proA, push, epi, dstOk, copyS_ok, tm_ok, defsJ_ok P ds (k + 1) n]
 
 theorem stubJ_ok (S : Nat) : (stubJ S).all dstOk = true := by rw [stubJ, List.all_cons, show stubT.all dstOk = true by decide +kernel]; rfl
-theorem startJ_ok (S w : Nat) : (startJ S w).all dstOk = true := by simp [nk, keepR, startJ, dstOk]
+theorem startJ_ok (S w : Nat) : (startJ S w).all dstOk = true := by simp [nk, keepR, startJ, exitT, dstOk]
 
 theorem wr_keep {s : St} {d r : Nat} {v : UInt64} (h : nk d = true) (hr : keepR r = true) :
     (CallProbe.wr s d v).x r = s.x r := by
