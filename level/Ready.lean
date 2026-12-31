@@ -75,19 +75,19 @@ theorem tool_alone (T : Tables p m) {a : Nat} {r : Page} (h : translate m p.tabl
 /-- the window can be any part of that page -/
 theorem tool_ident (T : Tables p m) {W : Nat → Bool} (h : ∀ (a : Nat), W a = true → (p.boss ≤ a) ∧ (a < p.boss + 2097152)) : Ident (translate m p.tables) W :=
   ⟨fun a ha => ⟨_, boss_page F T (h a ha).1 (h a ha).2, rfl, rfl, rfl⟩, fun a r e hr => tool_alone F T e (h _ hr).1 (h _ hr).2, fun a ha => by have := h a ha; have := F.places.low.2.1; omega⟩
-/-- the bytes of our code, and the 176 below the end of the stack -/
-def small (w : Gat.Ways) (a : Nat) : Bool := decide ((w.stubs ≤ a ∧ a < w.stubs + 0x1180) ∨ (w.stack - 176 ≤ a ∧ a < w.stack))
+/-- the bytes of our code, and the 224 below the end of the stack -/
+def small (w : Gat.Ways) (a : Nat) : Bool := decide ((w.stubs ≤ a ∧ a < w.stubs + 0x1200) ∨ (w.stack - 224 ≤ a ∧ a < w.stack))
 /-- **with nano's tables all that `up_way` and `down_way` ask of them is there**: `Good`, and `Ready` with the window `small`; if our bytes lie at `w.stubs`, and the stack apart from everything -/
-theorem tool_ready {s : State MachineData} (T : Tables p s.mem) (Gs : Gates w s.mem) (R : Points p w s.rights) (code : ∀ (o : Nat) (l : List UInt8), wayLines o = some l → ∀ (i : Nat) (h : i < l.length), s.mem (w.stubs + o + i) = l[i])
-    (room : (w.stubs + 0x1180 ≤ p.boss + 2097152) ∧ (p.boss + 176 ≤ w.stack) ∧ (p.boss + 2097152 ≤ p.tables ∨ p.tables + 16384 ≤ p.boss))
-    (apart : ∀ (q : Nat), w.stack - 176 ≤ q → q < w.stack → (q < w.stubs ∨ w.stubs + 0x1180 ≤ q) ∧ (q < w.gdt ∨ w.gdt + 56 ≤ q) ∧ (q < w.idt ∨ w.idt + 4096 ≤ q) ∧ (q < w.tss ∨ w.tss + 104 ≤ q)) :
+theorem tool_ready {s : State MachineData} (T : Tables p s.mem) (Gs : Gates w s.mem) (R : Points phys p w s.rights) (code : ∀ (o : Nat) (l : List UInt8), wayLines o = some l → ∀ (i : Nat) (h : i < l.length), s.mem (w.stubs + o + i) = l[i])
+    (room : (w.stubs + 0x1200 ≤ p.boss + 2097152) ∧ (p.boss + 224 ≤ w.stack) ∧ (p.boss + 2097152 ≤ p.tables ∨ p.tables + 16384 ≤ p.boss))
+    (apart : ∀ (q : Nat), w.stack - 224 ≤ q → q < w.stack → (q < w.stubs ∨ w.stubs + 0x1200 ≤ q) ∧ (q < w.gdt ∨ w.gdt + 56 ≤ q) ∧ (q < w.idt ∨ w.idt + 4096 ≤ q) ∧ (q < w.tss ∨ w.tss + 104 ≤ q)) :
     (Good (ours phys p w) s) ∧ (Ready (small w) (ours phys p w) s) := by
   have l := F.places.low.2.1; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; obtain ⟨r1, r2, r3⟩ := room
   have sm : ∀ (a : Nat), small w a = true → (p.boss ≤ a) ∧ (a < p.boss + 2097152) := fun a h => by unfold small at h; rw [decide_eq_true_eq] at h; omega
-  refine ⟨tool_good F T Gs R, ⟨by rw [R.1]; exact tool_ident F T sm, fun q h1 h2 => ?_, ⟨by show w.stubs + 0x2000 < _; omega, fun o l h i hi => ⟨?_, code o l h i hi⟩⟩, ⟨by show 176 ≤ w.stack; omega, by show w.stack < _; omega, by show w.stack ≤ _; omega, fun q h1 h2 => ⟨?_, (apart q h1 h2).1⟩⟩, fun q h1 h2 => (apart q h1 h2).2⟩⟩
+  refine ⟨tool_good F T Gs R, ⟨by rw [R.1]; exact tool_ident F T sm, fun q h1 h2 => ?_, ⟨by show w.stubs + 0x2000 < _; omega, fun o l h i hi => ⟨?_, code o l h i hi⟩⟩, ⟨by show 224 ≤ w.stack; omega, by show w.stack < _; omega, by show w.stack ≤ _; omega, fun q h1 h2 => ⟨?_, (apart q h1 h2).1⟩⟩, fun q h1 h2 => (apart q h1 h2).2⟩⟩
   · have h1 : p.tables ≤ q := h1; have h2 : q < p.tables + 16384 := h2
     cases z : small w q with | false => rfl | true => have := sm q z; omega
   · have := way_end h; show small w (w.stubs + o + i) = true; unfold small; rw [decide_eq_true_eq]; omega
-  · have h1 : w.stack - 176 ≤ q := h1; have h2 : q < w.stack := h2; unfold small; rw [decide_eq_true_eq]; omega
+  · have h1 : w.stack - 224 ≤ q := h1; have h2 : q < w.stack := h2; unfold small; rw [decide_eq_true_eq]; omega
 end
 end Level

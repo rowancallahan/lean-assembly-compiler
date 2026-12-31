@@ -5,15 +5,20 @@
 .code64
 .text
 way:
-/* piece n, 16 bytes: where trap n lands. The processor has put the frame on the stack, and for ten numbers a code; for the others we put a 0 there */
+/* piece n, 16 bytes: where trap n lands. Three of them stop the machine without touching the stack. The processor has put the frame on the stack, and for ten numbers a code; for the others we put a 0 there */
 .set n, 0
 .rept 256
+  .if n == 2 || n == 8 || n == 18
+  hlt                           /* NMI, double fault, machine check: the machine stops, for good */
+  {disp32} jmp 16 * n + way
+  .else
   .if n == 8 || (n >= 10 && n <= 14) || n == 17 || n == 21 || n == 29 || n == 30
   .else
   .byte 0x68; .long 0           /* push 0 */
   .endif
   .byte 0x68; .long n           /* push n */
   {disp32} jmp save
+  .endif
   .org 16 * (n + 1)
   .set n, n + 1
 .endr
@@ -35,6 +40,11 @@ save:                           /* 0x1000 */
   push r15
 .org 0x1040                     /* here the code that looks at the trap begins (not written yet) */
 load:                           /* rdi: where a stopped program begins, S - 176 */
+  movabs rax, 0x1B              /* nothing of the last program stays in ds, es, fs, gs */
+  mov ds, eax
+  mov es, eax
+  mov fs, eax
+  mov gs, eax
   {disp32} lea rsp, [rdi]
   pop r15
   pop r14
@@ -53,8 +63,10 @@ load:                           /* rdi: where a stopped program begins, S - 176 
   pop rax
   {disp32} lea rsp, [rsp + 16]  /* over the number and the code */
   iretq
-.org 0x1080
-marks:                          /* rdi: the page tables, 16 KiB; rsi: the table of segments */
+.org 0x108F
+once:                           /* once, at the start. rdi: our page tables, 16 KiB; rsi: our table of segments; rbx: what lgdt reads, 10 bytes, and at rbx + 16 what lidt reads; r13: where the first program lies, S - 176, as if it had been stopped; rsp between there and S - 40 */
+  cli                           /* no interrupts from devices from now on */
+marks:
   movabs rdx, 0x60              /* "accessed" and "dirty" */
   movabs rcx, 0
   {disp32} lea r8, [rdi + 0x4000]
@@ -72,4 +84,27 @@ marks:                          /* rdi: the page tables, 16 KiB; rsi: the table 
   or rax, rdx
   {disp32} mov [rsi + \i], rax
   .endr
-.org 0x1180
+  lgdt [rbx]                    /* our segments, our gates */
+  lidt [rbx + 16]
+  movabs rcx, 0xC0000080        /* EFER: 64-bit mode, not-executable pages; no syscall */
+  movabs rax, 0xD00
+  movabs rdx, 0
+  wrmsr
+  movabs rcx, 0x174             /* no sysenter */
+  movabs rax, 0
+  wrmsr
+  movabs rax, 0x24              /* PAE, no clock for ring 3; all else off */
+  mov cr4, rax
+  movabs rax, 0x80010035        /* PE EM ET NE WP PG */
+  mov cr0, rax
+  {disp32} lea rax, [rdi - 0x4000]
+  mov cr3, rax                  /* from here on addresses mean what our tables say */
+  movabs rax, 0x28
+  ltr ax
+  movabs rax, 0
+  lldt ax
+  movabs rax, 0x400             /* no breakpoints */
+  mov dr7, rax
+  {disp32} lea rdi, [r13]
+  {disp32} jmp load
+.org 0x1200

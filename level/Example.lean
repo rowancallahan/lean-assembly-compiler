@@ -14,9 +14,9 @@ def memory (l : List (Nat × Nat)) : Mem := fun q =>
   let a := q / 8 * 8
   UInt8.ofNat (((l ++ words).lookup a).getD (if 0x1000 ≤ a ∧ a < 0x2000 ∧ a % 16 = 0 then gateWord (0x4000 + (a - 0x1000)) (if a = 0x1800 then 0xEE else 0x8E) else 0) / 256 ^ (q % 8))
 def example' : Ours := ⟨0x4000, 0xB000, 0, 0x10000, 0x6000, 0xA000, 0x800, 0x1000, 0xA04, 0xAFD0, 0x4000, 36⟩
-def rights : Rights := ⟨0x80010035, 0x6000, 0x24, 0xD00, 0, 0x800, 55, 0x1000, 4095, 0xA04, 103⟩
+def rights : Rights := ⟨0x80010035, 0x6000, 0x24, 0xD00, 0, 0x800, 55, 0x1000, 4095, 0xA04, 103, 0, 0x400, 36⟩
 /-- a program in ring 3; `U`: it has one more register, of one byte -/
-def machine (l : List (Nat × Nat)) (rsp : Nat) (b : UInt8) : State UInt8 := ⟨⟨0x40001000, 0x23, 0x202, rsp, 0x1B⟩, b, rights, memory l⟩
+def machine (l : List (Nat × Nat)) (rsp : Nat) (b : UInt8) : State UInt8 := ⟨⟨0x40001000, 0x23, 0x202, rsp, 0x1B⟩, b, rights, memory l, ⟨⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩⟩⟩
 /-- the page tables, if the two numbers that matter are as above: below 1 GiB each address is its own, for ring 0 -/
 theorem low {m : Mem} (h6 : word m 0x6000 = 0x7067) (h7 : word m 0x7000 = 0xE3) {a : Nat} (h : a < 2 ^ 30) : translate m 0x6000 a = some ⟨a, false, true, true⟩ := by
   have c : canonical a = true := by unfold canonical; simp; omega
@@ -37,7 +37,7 @@ theorem flat_of {l : List (Nat × Nat)} (h : tidy l = true) (rsp : Nat) (b : UIn
 theorem good_there (rsp : Nat) (b : UInt8) : Good example' (machine [] rsp b) := by
   have t : tidy [] = true := by decide +kernel
   have F := fun {a size : Nat} (h : a + size ≤ 2 ^ 30) => flat_of t rsp b h
-  refine ⟨show closed 36 0x6000 0xA000 example'.free (memory []) 4 (bits 12 40 0x6000 * 4096) ⟨0, true, true, true⟩ = true by decide +kernel, F (show 0x800 + 56 ≤ 2 ^ 30 by decide), F (show 0x1000 + 4096 ≤ 2 ^ 30 by decide), F (show 0xA04 + 104 ≤ 2 ^ 30 by decide), F (by decide), fun i hi => ⟨_, low_of t (show 0x4000 + i < 2 ^ 30 by omega), rfl, rfl⟩, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨rfl, rfl, rfl⟩, by decide, by decide, by decide⟩
+  refine ⟨show closed 36 0x6000 0xA000 example'.free (memory []) 4 (bits 12 40 0x6000 * 4096) ⟨0, true, true, true⟩ = true by decide +kernel, F (show 0x800 + 56 ≤ 2 ^ 30 by decide), F (show 0x1000 + 4096 ≤ 2 ^ 30 by decide), F (show 0xA04 + 104 ≤ 2 ^ 30 by decide), F (by decide), fun i hi => ⟨_, low_of t (show 0x4000 + i < 2 ^ 30 by omega), rfl, rfl⟩, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by decide, by decide, by decide⟩
   · have g : ∀ (n : Nat), n < 256 → let a := word (memory []) (0x1000 + 16 * n); let b := word (memory []) (0x1000 + (16 * n + 8))
       (⟨bits 0 16 a + bits 48 16 a * 2 ^ 16 + bits 0 32 b * 2 ^ 32, bits 16 16 a, bits 32 3 a, bits 40 5 a, bits 45 2 a, bit 47 a⟩ : Gate) = ⟨0x4000 + 16 * n, 8, 0, 14, if n = 128 then 3 else 0, true⟩ := by decide +kernel
     have I : Flat (machine [] rsp b) 0x1000 4096 0x1000 := F (by decide)
@@ -63,17 +63,17 @@ theorem demo_own : Own demo := by
       · rename_i c; rw [Bool.and_eq_true] at c; show (if q = p.place then _ else _) = _; rw [ite_eq_right]
         intro z; exact no ⟨_, ⟨p, e, c.1, c.2⟩, p, e, z.symm⟩
       · rfl
-  · obtain ⟨a1, a2, a3, a4, a5⟩ := A; refine ⟨by rw [(same x t).1, (same x s).1, a1], ?_⟩
+  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := A; refine ⟨by rw [(same x t).1, (same x s).1, a1], ?_⟩
     unfold demo; rw [a4, a1]; cases e : translate s.mem s.rights.cr3 s.at'.rsp with
-    | none => exact ⟨a2, a5⟩
+    | none => exact ⟨a2, a5, a6⟩
     | some p =>
       dsimp only; split
       · split
-        · rename_i u; exact ⟨a5 _ p e u, a5⟩
-        · exact ⟨a2, a5⟩
+        · rename_i u; exact ⟨a5 _ p e u, a5, a6⟩
+        · exact ⟨a2, a5, a6⟩
       · split
-        · refine ⟨a2, fun a r h u => ?_⟩; show (if _ then _ else _) = (if _ then _ else _); rw [a2, a5 a r h u]
-        · exact ⟨a2, a5⟩
+        · refine ⟨a2, fun a r h u => ?_, a6⟩; show (if _ then _ else _) = (if _ then _ else _); rw [a2, a5 a r h u]
+        · exact ⟨a2, a5, a6⟩
 /-- so all five hold for something that is there -/
 theorem all_there (rsp : Nat) (b : UInt8) : (Good example' (machine [] rsp b)) ∧ (Own demo) ∧ ((machine [] rsp b).ring = 3) := ⟨good_there rsp b, demo_own, show 0x23 % 4 = 3 by decide⟩
 /-! ## One mistake -/
@@ -137,15 +137,15 @@ theorem blind_bad : ¬ ClaimBlind (fun s => s = leaky 0 ∨ s = leaky 1) demo :=
       exact this k hk
     · simp only [List.cons_append, List.nil_append, List.lookup_cons, show (q / 8 * 8 == 0x5000) = false by simpa using e]
   have T := fun (a : Nat) => translate_closed cl (m' := (leaky 1).mem) (fun q h1 h2 => eq q (by omega)) a
-  have A : Alike (leaky 0) (leaky 1) := ⟨rfl, rfl, rfl, fun a => (T a).1, fun a p h u => eq _ (by obtain ⟨b, size, f, _, _⟩ := (T a).2 p h u; have f := of_decide_eq_true f; omega)⟩
+  have A : Alike (leaky 0) (leaky 1) := ⟨rfl, rfl, rfl, fun a => (T a).1, fun a p h u => eq _ (by obtain ⟨b, size, f, _, _⟩ := (T a).2 p h u; have f := of_decide_eq_true f; omega), rfl⟩
   have B := claim 1 (fun _ => 1) _ _ (.inl rfl) (.inr rfl) (by decide) A
   have w : translate (demo 1 (leaky 0)).mem (demo 1 (leaky 0)).rights.cr3 0x80005000 = some ⟨0x5000, true, true, true⟩ := by decide +kernel
-  have := B.2.2.2.2 _ _ w rfl; revert this; decide +kernel
+  have := B.2.2.2.2.1 _ _ w rfl; revert this; decide +kernel
 /-- the stack segment of ring 3 cannot be written -/
 def stiff : State UInt8 := machine [(0x818, 0x00CFF1000000FFFF)] 0x40002000 0
 /-- **5 is false**: `iretq` is a fault, the program never goes on -/
 theorem back_bad : ¬ ClaimBack (fun s => s = stiff) := fun claim => by
-  obtain ⟨t, u, h1, h2, _⟩ := claim stiff 14 0x40001000 rfl rfl rfl (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨t, u, h1, h2, _⟩ := claim stiff 14 0x40001000 rfl rfl rfl (by decide) (by decide) (by decide) (by decide) (by decide)
   have : (match trap stiff .other 14 0x40001000 none with | .goes t => (iretq t).has (fun _ => true) | _ => true) = false := by decide +kernel
   rw [h1] at this; dsimp only at this; rw [h2] at this; cases this
 end Level

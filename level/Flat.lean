@@ -13,7 +13,7 @@ def kernel (T : Nat → Option Page) (a : Nat) : Option Page := (T a).map fun p 
 noncomputable def step0 (fetch : Fetch) (c : Choice × Bool) (s : State MachineData) : Option (State MachineData) :=
   let T := kernel (translate s.mem s.rights.cr3)
   (kraken fetch (fun w a => ∃ p, (T a = some p) ∧ (match w with | .read => True | .write => p.write = true | .exec => p.exec = true)) c (shape.get s.at'.rip (s.at'.flags &&& free) s.at'.rsp s.others) (seen T s.mem)).map fun (w, d) =>
-    let r := shape.put (s.at'.flags &&& free) w; ⟨⟨r.1, s.at'.cs, (s.at'.flags &&& held 0x3FFFFF) ||| (r.2.1 &&& free), r.2.2.1, s.at'.ss⟩, r.2.2.2, s.rights, after T s.mem d⟩
+    let r := shape.put (s.at'.flags &&& free) w; ⟨⟨r.1, s.at'.cs, (s.at'.flags &&& held 0x3FFFFF) ||| (r.2.1 &&& free), r.2.2.1, s.at'.ss⟩, r.2.2.2, s.rights, after T s.mem d, s.segs⟩
 /-! ## The window -/
 /-- the flat memory that Kraken is given: the bytes at the addresses `W`, and nothing else -/
 def bytesOf (W : Nat → Bool) (m : Mem) (a : Nat) : Option UInt8 := if W a then some (m a) else none
@@ -28,12 +28,13 @@ structure Ident (T : Nat → Option Page) (W : Nat → Bool) : Prop where
   high : ∀ (a : Nat), W a = true → a < 2 ^ 64
 /-- Kraken's state and our machine say the same: registers, flags, next instruction, and the bytes of the window -/
 def Agree (W : Nat → Bool) (k : (MachineData × Int64) × DataMem) (s : State MachineData) : Prop := (k.1 = shape.get s.at'.rip (s.at'.flags &&& free) s.at'.rsp s.others) ∧ (k.2 = window W s.mem)
-/-- what a step of our own code leaves alone: the ring, the stack segment, all flags but the seven that Kraken knows (so IF, IOPL, TF, NT, AC, ID), the registers of `Rights`, and all memory outside of the window -/
+/-- what a step of our own code leaves alone: the ring, the stack segment, all flags but the seven that Kraken knows (so IF, IOPL, TF, NT, AC, ID), the registers of `Rights`, ds es fs gs, and all memory outside of the window -/
 structure Kept (W : Nat → Bool) (s t : State MachineData) : Prop where
   cs : t.at'.cs = s.at'.cs
   ss : t.at'.ss = s.at'.ss
   flags : t.at'.flags &&& 0x3E7300 = s.at'.flags &&& 0x3E7300
   rights : t.rights = s.rights
+  segs : t.segs = s.segs
   mem : ∀ (q : Nat), W q = false → t.mem q = s.mem q
 /-- what the code is does not change if there is more memory around it -/
 def Steady (fetch : Fetch) : Prop := ∀ (d e : DataMem) (pc : Int64) (r : Labels × Instr × Int64), (∀ (x : BitVec 64) (b : UInt8), d[x]? = some b → e[x]? = some b) → fetch d pc = some r → fetch e pc = some r
@@ -113,7 +114,7 @@ theorem flat_step {W : Nat → Bool} {fetch : Fetch} (st : Steady fetch) {c : Ch
       rw [h2.same, out y ny, Option.none_or, big y p0 z1, q3] at q4; exact (Option.some.inj q4).symm
     · rfl
   unfold step0; dsimp only; rw [hT, h1]
-  refine ⟨_, rfl, ⟨(get_put w' h3 s.at'.flags).symm, mem_ext fun x => ?_⟩, rfl, rfl, flags_same _ _ (known_flags _), rfl, outM⟩
+  refine ⟨_, rfl, ⟨(get_put w' h3 s.at'.flags).symm, mem_ext fun x => ?_⟩, rfl, rfl, flags_same _ _ (known_flags _), rfl, rfl, outM⟩
   rw [window_at]; unfold bytesOf; split
   · rename_i r; exact inM x r
   · rename_i r; exact out x (by simpa using r)
@@ -129,9 +130,9 @@ theorem flat_steps {W : Nat → Bool} {fetch : Fetch} (st : Steady fetch) {c : N
     (tab : ∀ (m : Mem), (∀ (q : Nat), W q = false → m q = s.mem q) → translate m s.rights.cr3 = translate s.mem s.rights.cr3) : ∀ {n : Nat} {k' : (MachineData × Int64) × DataMem}, flats W fetch c n k = some k' →
     ∃ t, (steps0 fetch c n s = some t) ∧ (Agree W k' t) ∧ (Kept W s t) := by
   intro n; induction n with
-  | zero => intro k' h; cases h; exact ⟨s, rfl, A, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
+  | zero => intro k' h; cases h; exact ⟨s, rfl, A, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
   | succ n ih =>
     intro k' h; obtain ⟨k1, h1, h2⟩ := Option.bind_eq_some_iff.1 h; obtain ⟨t, g1, g2, g3⟩ := ih h1
     obtain ⟨u, u1, u2, u3⟩ := flat_step st (by rw [g3.rights, tab _ g3.mem]; exact I) g2 h2
-    exact ⟨u, by unfold steps0; rw [g1]; exact u1, u2, u3.cs.trans g3.cs, u3.ss.trans g3.ss, u3.flags.trans g3.flags, u3.rights.trans g3.rights, fun q r => (u3.mem q r).trans (g3.mem q r)⟩
+    exact ⟨u, by unfold steps0; rw [g1]; exact u1, u2, u3.cs.trans g3.cs, u3.ss.trans g3.ss, u3.flags.trans g3.flags, u3.rights.trans g3.rights, u3.segs.trans g3.segs, fun q r => (u3.mem q r).trans (g3.mem q r)⟩
 end Level

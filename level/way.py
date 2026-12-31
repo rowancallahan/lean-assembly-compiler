@@ -10,5 +10,5 @@ b = open(O + "/way.bin", "rb").read(); rest = bytearray(b)
 for l in out:
     o, x = l.split(" ", 1); o = int(o); x = bytes(eval(x)); assert b[o:o + len(x)] == x, f"at {o:#x}: way.S {b[o:o + len(x)].hex()}, Way.lean {x.hex()}"; rest[o:o + len(x)] = bytes(len(x))
 assert not any(c not in (0, 0x90) for c in rest), "way.S has more than Way.lean"
-assert len(out) == 246 * 3 + 10 * 2 + 15 + 18 + 24, len(out)
+assert len(out) == 244 * 3 + 9 * 2 + 3 * 2 + 15 + 23 + 1 + 24 + 23, len(out)
 print(f"ok way.S and Way.lean: {len(out)} instructions, the same bytes")

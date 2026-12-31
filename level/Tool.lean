@@ -22,8 +22,8 @@ structure Fits (phys : Nat) (p : Box.Places) (w : Gat.Ways) : Prop where
   inside : (p.boss ≤ w.gdt) ∧ (w.gdt + 56 ≤ p.boss + 2097152) ∧ (p.boss ≤ w.idt) ∧ (w.idt + 4096 ≤ p.boss + 2097152) ∧ (p.boss ≤ w.tss) ∧ (w.tss + 104 ≤ p.boss + 2097152) ∧ (p.boss + 48 ≤ w.stack) ∧ (w.stack ≤ p.boss + 2097152) ∧ (p.boss ≤ w.stubs) ∧ (w.stubs + 4096 ≤ p.boss + 2097152)
   stack : (w.stack % 16 = 0) ∧ (w.stack ≤ p.tables ∨ p.tables + 16384 + 48 ≤ w.stack) ∧ (w.stack ≤ w.gdt ∨ w.gdt + 56 + 48 ≤ w.stack) ∧ (w.stack ≤ w.stubs ∨ w.stubs + 4096 + 48 ≤ w.stack)
 def ours (phys : Nat) (p : Box.Places) (w : Gat.Ways) : Ours := ⟨w.stubs, w.stack, p.boss, p.boss + 2097152, p.tables, p.tables + 16384, w.gdt, w.idt, w.tss, w.stack - 48, w.stubs, phys⟩
-/-- the registers point there -/
-def Points (p : Box.Places) (w : Gat.Ways) (r : Rights) : Prop := (r.cr3 = p.tables) ∧ (r.gdt = w.gdt) ∧ (r.gdtLast = 55) ∧ (r.idt = w.idt) ∧ (r.idtLast = 4095) ∧ (r.tss = w.tss) ∧ (r.tssLast = 103)
+/-- the registers point there, and the switches are ours -/
+def Points (phys : Nat) (p : Box.Places) (w : Gat.Ways) (r : Rights) : Prop := (r.cr3 = p.tables) ∧ (r.gdt = w.gdt) ∧ (r.gdtLast = 55) ∧ (r.idt = w.idt) ∧ (r.idtLast = 4095) ∧ (r.tss = w.tss) ∧ (r.tssLast = 103) ∧ (r.cr0 = 0x80010035) ∧ (r.cr4 = 0x24) ∧ (r.efer = 0xD00) ∧ (r.sysenter = 0) ∧ (r.ldt = 0) ∧ (r.dr7 = 0x400) ∧ (r.phys = phys)
 /-! ## Entries with marks -/
 theorem word_lt (m : Mem) (a : Nat) : word m a < 2 ^ 64 := by
   unfold word; simp only [show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl, List.foldr_cons, List.foldr_nil]
@@ -149,15 +149,15 @@ theorem boss_page (T : Tables p m) {a : Nat} (h1 : p.boss ≤ a) (h2 : a < p.bos
     show bit 0 (p.boss + 227) = true by unfold bit; rw [decide_eq_true_eq]; omega, show bit 7 (p.boss + 227) = true by unfold bit; rw [decide_eq_true_eq]; omega,
     show bit 2 (p.boss + 227) = false by unfold bit; rw [decide_eq_false_iff_not]; omega, show bits 0 52 (p.boss + 227) / 2 ^ (12 + 9 * 1) * 2 ^ (12 + 9 * 1) + a % 2 ^ (12 + 9 * 1) = a by unfold bits; omega]; simp
 /-- **What the two programs of nano make is `Good`, once our code has set the marks**: for all places that they accept -/
-theorem tool_good {s : State U} (T : Tables p s.mem) (Gs : Gates w s.mem) (R : Points p w s.rights) : Good (ours phys p w) s := by
-  obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := R; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; obtain ⟨s1, s2, s3, s4⟩ := F.stack
+theorem tool_good {s : State U} (T : Tables p s.mem) (Gs : Gates w s.mem) (R : Points phys p w s.rights) : Good (ours phys p w) s := by
+  obtain ⟨r1, r2, r3, r4, r5, r6, r7, r8⟩ := R; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; obtain ⟨s1, s2, s3, s4⟩ := F.stack
   obtain ⟨m', L, g1, g2, g3⟩ := Gs; have low := F.places.low.2.1; have hs := F.small.2
   have FL : ∀ {a size : Nat}, p.boss ≤ a → a + size ≤ p.boss + 2097152 → Flat s a size a := fun h1 h2 i hi => by rw [r1, boss_page F T (by omega) (by omega)]; rfl
   have fg : Flat s w.gdt 56 w.gdt := FL i1 i2
   have fi : Flat s w.idt 4096 w.idt := FL i3 i4
   have ft : Flat s w.tss 104 w.tss := FL i5 i6
   have seg : ∀ (i : Nat), 1 ≤ i → i < 5 → s.read (w.gdt + i * 8) = used (Gat.ent w i) := fun i h1 h2 => by rw [fg.read (by omega), g1 i h1 h2]; exact congrArg used (Gat.seg_word hs L i (by omega))
-  refine ⟨?_, by rw [r2]; exact fg, by rw [r4]; exact fi, by rw [r6]; exact ft, FL (by show _ ≤ w.stack - 48; omega) (by show w.stack - 48 + 48 ≤ _; omega), fun i hi => ?_, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨r3, r5, r7⟩, ?_, ?_, ?_⟩
+  refine ⟨?_, by rw [r2]; exact fg, by rw [r4]; exact fi, by rw [r6]; exact ft, FL (by show _ ≤ w.stack - 48; omega) (by show w.stack - 48 + 48 ≤ _; omega), fun i hi => ?_, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨r3, r5, r7⟩, r8, ?_, ?_, ?_⟩
   · rw [r1]; exact tables_closed F T
   · rw [r1]; exact ⟨_, boss_page F T (a := w.stubs + i) (by omega) (by omega), rfl, rfl⟩
   · have e : ∀ (k : Nat), k + 8 ≤ 4096 → s.read (w.idt + k) = word m' (w.idt + k) := fun k h => by rw [fi.read h]; exact word_congr (a := w.idt + k) (b := w.idt + k) fun i hi => by rw [Nat.add_assoc]; exact g3 (k + i) (by omega)

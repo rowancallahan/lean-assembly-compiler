@@ -34,24 +34,36 @@ def quiet (phys l : Nat) (last write : Bool) (e : Nat) : Bool :=
   bit 5 e && (!last || !write || bit 6 e) && decide (bits 0 52 e < 2 ^ phys) && !(decide (l = 3) && bit 7 e) && (!last || decide (l = 0) || decide (bits 13 (9 * l - 1) e = 0))
 def translate (m : Mem) (cr3 a : Nat) : Option Page := if canonical a then walk m 4 (bits 12 40 cr3 * 4096) a ⟨0, true, true, true⟩ else none
 /-! ## The state -/
-/-- the registers that decide what may be done. No rule of this file changes them; each is loaded by an instruction that is a fault in ring 3 (3A, 6.9) -/
+/-- the registers that decide what may be done. Neither `iretq` nor a trap changes them; each is loaded by an instruction that is a fault in ring 3 (3A, 6.9) -/
 structure Rights where
   (cr0 cr3 cr4 efer sysenter : Nat)
   /-- the tables of segments and of gates: address, and the number of the last byte (3A, 3.5.1, 7.10) -/
   (gdt gdtLast idt idtLast : Nat)
   /-- the task state segment, as `ltr` has loaded it (3A, 8.2.4) -/
   (tss tssLast : Nat)
+  /-- the local table of segments (0: there is none), and the switches for breakpoints -/
+  (ldt dr7 : Nat)
+  /-- no register, but a number of this processor: how many bits a real address has (volume 2A, CPUID, leaf 80000008) -/
+  (phys : Nat)
 deriving DecidableEq
 /-- the five numbers that `iretq` takes from the stack and a trap puts there -/
 structure Frame where
   (rip cs flags rsp ss : Nat)
 deriving DecidableEq
-/-- `U`: all other registers of the program. Neither `iretq` nor a trap touches them, but for the segment registers ds, es, fs, gs: see `iretq` -/
+/-- what is in a segment register: the number of the line that was loaded, and of this line the first address and the ring (3A, 3.4.3: the hidden part; it stays as it was loaded, even if the table changes) -/
+structure Seg where
+  (sel base ring : Nat)
+deriving DecidableEq
+structure Segs where
+  (ds es fs gs : Seg)
+deriving DecidableEq
+/-- `U`: all other registers of the program. Neither `iretq` nor a trap touches them -/
 structure State (U : Type) where
   at' : Frame
   others : U
   rights : Rights
   mem : Mem
+  segs : Segs
 variable {U : Type}
 /-- the ring: the two low bits of the code segment's number (3A, 6.5) -/
 def State.ring (s : State U) : Nat := s.at'.cs % 4
@@ -97,6 +109,8 @@ def entered (f : Nat) : Nat := f &&& 0x3CBCFF
 def frameAt (s : State U) (a : Nat) : Frame := ⟨s.read a, s.read (a + 8) % 65536, s.read (a + 16), s.read (a + 24), s.read (a + 32) % 65536⟩
 /-- the address is one, and the flags VIF and VIP, for which 64-bit mode has no use, are 0. (An address that is none: by the manual fault 13 in ring 0; QEMU goes there, and it faults in ring 3. So our code must look before) -/
 def plain (f : Frame) : Bool := canonical f.rip ∧ bits 19 2 f.flags = 0
+/-- code of the ring `r` may have what is in these registers. If not, `iretq` to an outer ring empties the register (3A, 6.8.6); we never have such ones -/
+def Segs.fit (g : Segs) (r : Nat) : Bool := [g.ds, g.es, g.fs, g.gs].all fun x => x.sel / 4 = 0 ∨ r ≤ x.ring
 /-- **what `iretq` does.** 13 is general protection, 11 "segment not present" -/
 def iretq (s : State U) : Answer U :=
   if s.ring ≠ 0 then .unsaid                                                      -- in ring 3 it is an instruction of the program: `Own`
@@ -114,13 +128,85 @@ def iretq (s : State U) : Answer U :=
     else if f.ss / 4 = 0 then                                                     -- the stack segment: none, only for ring 0 to 2
       if new = 3 then .fault 13 0
       else if f.ss % 4 ≠ new then .unsaid                                         -- processors differ: Intel a fault, AMD goes on
-      else if !plain f then .unsaid else .goes { s with at' := { f with flags := loaded f.flags } }
+      else if !plain f ∨ (s.ring < new ∧ !s.segs.fit new) then .unsaid else .goes { s with at' := { f with flags := loaded f.flags } }
     else if !named s f.ss then .fault 13 (about f.ss)
     else if !s.there (s.rights.gdt + f.ss / 8 * 8) 8 then .unsaid
     else if f.ss % 4 ≠ new ∨ !isData d ∨ ringOf d ≠ new then .fault 13 (about f.ss)
     else if !present d ∨ !marked d then .unsaid                                   -- we have no such segment. (Not present: fault 12 by the manual, 11 in QEMU)
-    else if !plain f then .unsaid
+    else if !plain f ∨ (s.ring < new ∧ !s.segs.fit new) then .unsaid
     else .goes { s with at' := { f with flags := loaded f.flags } }
+/-! ## Loading ds, es, fs, gs (volume 2B, MOV; 3A, 3.4.4, 6.5, 6.6) -/
+inductive Which where
+  | ds | es | fs | gs
+deriving DecidableEq
+def Segs.put (g : Segs) (w : Which) (x : Seg) : Segs := match w with | .ds => { g with ds := x } | .es => { g with es := x } | .fs => { g with fs := x } | .gs => { g with gs := x }
+/-- the first address in a line (for ds and es 64-bit mode does not use it) -/
+def baseOf (d : Nat) : Nat := bits 16 24 d + bits 56 8 d * 2 ^ 24
+/-- **`mov` of the number `x` to a segment register**: only the low 16 bits count; data, or code that can be read; of this ring, or a ring outside of it. With an empty number the register is empty: not said here, since the base of fs and gs then stays on some processors of AMD -/
+def loadSeg (w : Which) (x : Nat) (s : State U) : Answer U :=
+  let sel := x % 65536; let d := line s sel
+  if sel / 4 = 0 then .unsaid
+  else if !named s sel then .fault 13 (about sel)
+  else if !s.there (s.rights.gdt + sel / 8 * 8) 8 then .unsaid
+  else if !bit 44 d ∨ (isCode d ∧ !bit 41 d) then .fault 13 (about sel)
+  else if !(isCode d ∧ conforming d) ∧ (ringOf d < s.ring ∨ ringOf d < sel % 4) then .fault 13 (about sel)
+  else if !present d then .fault 11 (about sel)
+  else if !marked d then .unsaid
+  else .goes { s with segs := s.segs.put w ⟨sel, baseOf d, ringOf d⟩ }
+/-- **`hlt`** in ring 0 (volume 2A, HLT): it waits. If something comes and returns, it goes on behind it -/
+def halt (s : State U) : State U := { s with at' := { s.at' with rip := s.at'.rip + 1 } }
+/-! ## Once, at the start: what each register must be given (3A, 2.5, 2.2.1, 5.1; volume 2B, MOV; 2D, WRMSR). All in ring 0 and 64-bit mode
+Each rule says which values are a fault, and says nothing (`.unsaid`) of a value whose meaning depends on the processor. -/
+/-- `cli` (volume 2A) -/
+def cli (s : State U) : State U := { s with at' := { s.at' with flags := s.at'.flags &&& 0x3FFDFF } }
+/-- `lgdt`, `lidt`: at the address `a` lie 2 bytes, the number of the last byte of the table, and 8 bytes, its address -/
+def loadTable (idt : Bool) (a : Nat) (s : State U) : Answer U :=
+  let last := s.read a % 65536; let at' := s.read (a + 2)
+  if !s.there a 10 then .unsaid
+  else if !canonical at' then .fault 13 0
+  else .goes { s with rights := if idt then { s.rights with idt := at', idtLast := last } else { s.rights with gdt := at', gdtLast := last } }
+/-- **cr0.** Paging and protection can only be there together, and in 64-bit mode paging cannot be switched off; NW without CD is a fault; without WP there is no CET. Bits that have no meaning (and ET as 0) are not said -/
+def setCr0 (x : Nat) (s : State U) : Answer U :=
+  if 2 ^ 32 ≤ x then .fault 13 0
+  else if !bit 31 x ∨ !bit 0 x ∨ (bit 29 x ∧ !bit 30 x) ∨ (!bit 16 x ∧ bit 23 s.rights.cr4) then .fault 13 0
+  else if x &&& 0xE005003F ≠ x ∨ !bit 4 x then .unsaid
+  else .goes { s with rights := { s.rights with cr0 := x } }
+/-- **cr4.** In 64-bit mode PAE must stay on, and the number of levels of the page tables (LA57, bit 12) must stay as it is. Bits from 11 on are not on every processor: not said -/
+def setCr4 (x : Nat) (s : State U) : Answer U :=
+  if 2 ^ 32 ≤ x then .fault 13 0
+  else if !bit 5 x ∨ bit 12 x ≠ bit 12 s.rights.cr4 then .fault 13 0
+  else if 2 ^ 11 ≤ x then .unsaid
+  else .goes { s with rights := { s.rights with cr4 := x } }
+/-- **cr3**: the place of the first page table; it must be one that this processor can name. The processor forgets what it has kept of the old tables, but not of global pages: so PGE (cr4, bit 7) must be off, and it has forgotten those when PGE was switched off (3A, 5.10.4.1). With PCIDE the low bits mean something else: not said -/
+def setCr3 (x : Nat) (s : State U) : Answer U :=
+  if 2 ^ s.rights.phys ≤ x then .fault 13 0
+  else if x % 4096 ≠ 0 ∨ bit 7 s.rights.cr4 ∨ bit 17 s.rights.cr4 ∨ 52 < s.rights.phys then .unsaid
+  else .goes { s with rights := { s.rights with cr3 := x } }
+/-- **`wrmsr`**, for two registers. EFER: LME cannot change while paging is on; LMA is not ours to change; bits but SCE, LME, LMA and NXE are not on every processor: not said. SYSENTER_CS: 0 makes `sysenter` a fault -/
+def writeMsr (n x : Nat) (s : State U) : Answer U :=
+  if n = 0xC0000080 then
+    if bit 8 x ≠ bit 8 s.rights.efer ∧ bit 31 s.rights.cr0 then .fault 13 0
+    else if x &&& 0xD01 ≠ x ∨ bit 10 x ≠ bit 10 s.rights.efer then .unsaid
+    else .goes { s with rights := { s.rights with efer := x } }
+  else if n = 0x174 then .goes { s with rights := { s.rights with sysenter := x } }
+  else .unsaid
+/-- **`ltr`** (volume 2A; 3A, 8.2.3): the line `sel` and the one after it, 16 bytes, must be a free task state of 64 bits (kind 9); the processor marks it as busy (bit 41). A size in pages (G) is not said -/
+def loadTask (x : Nat) (s : State U) : Answer U :=
+  let sel := x % 65536; let a := s.rights.gdt + sel / 8 * 8; let d := s.read a; let e := s.read (a + 8)
+  if sel / 4 = 0 then .fault 13 0
+  else if bit 2 sel ∨ s.rights.gdtLast < sel / 8 * 8 + 15 then .fault 13 (about sel)
+  else if !s.there a 16 then .unsaid
+  else if bits 40 5 d ≠ 9 ∨ bits 40 5 e ≠ 0 then .fault 13 (about sel)
+  else if !present d then .fault 11 (about sel)
+  else if bit 55 d ∨ !canonical (baseOf d + bits 0 32 e * 2 ^ 32) then .unsaid
+  else .goes { s.write a (bytes (d + 2 ^ 41)) with rights := { s.rights with tss := baseOf d + bits 0 32 e * 2 ^ 32, tssLast := bits 0 16 d + bits 48 4 d * 2 ^ 16 } }
+/-- `lldt`: only "there is none" -/
+def loadLocal (x : Nat) (s : State U) : Answer U := if x % 65536 / 4 = 0 then .goes { s with rights := { s.rights with ldt := 0 } } else .unsaid
+/-- `mov` to dr7 (3B, 18.2.4): bit 10 is always 1; with GD (bit 13) switched on the instruction itself is a trap -/
+def setDr7 (x : Nat) (s : State U) : Answer U :=
+  if 2 ^ 32 ≤ x then .fault 13 0
+  else if bit 13 s.rights.dr7 ∨ x &&& 0xDC00 ≠ 0x400 then .unsaid
+  else .goes { s with rights := { s.rights with dr7 := x } }
 /-! ## The way up: a trap (3A, 7.12, 7.14) -/
 /-- why: `int n` of the program, or a fault, or an interrupt from outside -/
 inductive Cause where
@@ -171,9 +257,9 @@ def may (m : Mem) (cr3 : Nat) (w : Way) (a : Nat) : Prop := ∃ p, (translate m 
 def held (f : Nat) : Nat := f &&& 0x1A3200
 /-- the table offers ring 3 one code segment and one for the stack, `c` and `d`: every other line is none, or faults when ring 3 loads it as such (3A, 6.8). It must be so: a program may change to any that is offered; seen in QEMU -/
 def Offers (s : State U) (c d : Nat) : Prop := ∀ (sel : Nat), named s sel = true → present (line s sel) = true → (isCode (line s sel) = true → (ringOf (line s sel) = 3 ∨ conforming (line s sel) = true) → sel / 8 = c / 8) ∧ (isData (line s sel) = true → ringOf (line s sel) = 3 → sel / 8 = d / 8)
-/-- two machines that ring 3 cannot tell apart: the same registers and page tables, and the same bytes where it may read -/
+/-- two machines that ring 3 cannot tell apart: the same registers, segments and page tables, and the same bytes where it may read -/
 def Alike (s t : State U) : Prop := (t.at' = s.at') ∧ (t.others = s.others) ∧ (t.rights = s.rights) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) ∧
-  (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → t.mem p.place = s.mem p.place)
+  (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → t.mem p.place = s.mem p.place) ∧ (t.segs = s.segs)
 /-- **all that is assumed of an instruction in ring 3**, whatever it is: it stays there, with our two segments if there are no others; IF and IOPL stay; the registers of `Rights` stay; a byte of real memory changes only where the page tables let ring 3 write (true of a processor only if it has no marks to write into the tables: `quiet`); and what comes out, in registers and in bytes, depends on nothing but the program's registers, the bytes that the page tables let it read, and `x`, what comes from outside (the kind of the processor, random numbers).
 Instructions that would do more are faults in ring 3 (3A, 6.9), or lead through the tables (far jumps, 6.8), or are switched off (`syscall`, `sysenter`): see README.md for the switches -/
 structure Own {X : Type _} (P : X → State U → State U) : Prop where
@@ -183,7 +269,7 @@ structure Own {X : Type _} (P : X → State U → State U) : Prop where
   rights : ∀ (x : X) (s : State U), s.ring = 3 → (P x s).rights = s.rights
   writes : ∀ (x : X) (s : State U), s.ring = 3 → ∀ (q : Nat), (¬ ∃ a, (may s.mem s.rights.cr3 .write a) ∧ (∃ p, (translate s.mem s.rights.cr3 a = some p) ∧ (p.place = q))) → (P x s).mem q = s.mem q
   reads : ∀ (x : X) (s t : State U), s.ring = 3 → Alike s t →
-    ((P x t).at' = (P x s).at') ∧ ((P x t).others = (P x s).others) ∧ (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → (P x t).mem p.place = (P x s).mem p.place)
+    ((P x t).at' = (P x s).at') ∧ ((P x t).others = (P x s).others) ∧ (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → (P x t).mem p.place = (P x s).mem p.place) ∧ ((P x t).segs = (P x s).segs)
 /-- one step of the machine in ring 3: an instruction of the program, or a trap with any number, if the gates let it in; a trap whose delivery fails is general protection, and so on -/
 inductive Step {X : Type _} (P : X → State U → State U) : State U → State U → Prop
   | own {s : State U} (x : X) : s.ring = 3 → Step P s (P x s)

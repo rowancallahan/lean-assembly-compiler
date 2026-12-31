@@ -1,6 +1,6 @@
 Level.tool_good
 ∀ {U : Type} {phys : Nat} {p : Box.Places} {w : Gat.Ways},
-  Level.Fits phys p w → ∀ {s : Level.State U}, Level.Tables p s.mem → Level.Gates w s.mem → Level.Points p w s.rights → Level.Good (Level.ours phys p w) s
+  Level.Fits phys p w → ∀ {s : Level.State U}, Level.Tables p s.mem → Level.Gates w s.mem → Level.Points phys p w s.rights → Level.Good (Level.ours phys p w) s
 
 Level.tool_bare
 ∀ {U : Type} {phys : Nat} {p : Box.Places} {w : Gat.Ways}, Level.Fits phys p w → ∀ {o : Level.Ours} {s : Level.State U}, Box.Loaded p s.mem → s.rights.cr3 = p.tables → ¬Level.Good o s

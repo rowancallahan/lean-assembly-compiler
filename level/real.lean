@@ -14,8 +14,8 @@ def setAll (b : ByteArray) (from' n : Nat) (f : Nat → Nat) : ByteArray := (Lis
 def one (dir : String) (phys : Nat) (p : Box.Places) (w : Gat.Ways) : IO Unit := do
   let t ← run (dir ++ "/boxtables") p.write; need (t.toList == Box.m p.write) "boxtables gives other bytes than Lean"; need (t.size = 16384) "refused"
   let g ← run (dir ++ "/boxgates") w.write; need (g.toList == Gat.m w.write) "boxgates gives other bytes than Lean"; need (g.size = 4256) "size"
-  let state := fun (t g : ByteArray) => (⟨⟨0, 0x23, 2, 0, 0x1B⟩, (), ⟨0x80010035, p.tables, 0x24, 0xD00, 0, w.gdt, 55, w.idt, 4095, w.tss, 103⟩, fun q =>
-    if p.tables ≤ q ∧ q < p.tables + 16384 then t.get! (q - p.tables) else if w.gdt ≤ q ∧ q < w.gdt + 56 then g.get! (q - w.gdt) else if w.tss ≤ q ∧ q < w.tss + 104 then g.get! (56 + q - w.tss) else if w.idt ≤ q ∧ q < w.idt + 4096 then g.get! (160 + q - w.idt) else 0⟩ : State Unit)
+  let state := fun (t g : ByteArray) => (⟨⟨0, 0x23, 2, 0, 0x1B⟩, (), ⟨0x80010035, p.tables, 0x24, 0xD00, 0, w.gdt, 55, w.idt, 4095, w.tss, 103, 0, 0x400, phys⟩, fun q =>
+    if p.tables ≤ q ∧ q < p.tables + 16384 then t.get! (q - p.tables) else if w.gdt ≤ q ∧ q < w.gdt + 56 then g.get! (q - w.gdt) else if w.tss ≤ q ∧ q < w.tss + 104 then g.get! (56 + q - w.tss) else if w.idt ≤ q ∧ q < w.idt + 4096 then g.get! (160 + q - w.idt) else 0, ⟨⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩⟩⟩ : State Unit)
   let o := ours phys p w; let whole := fun (s : State Unit) => closed phys o.tlo o.thi o.free s.mem 4 (bits 12 40 p.tables * 4096) ⟨0, true, true, true⟩
   need (!whole (state t g)) "without the marks the tables pass"
   let s := state (setAll t 0 2048 marks) (setAll g 8 4 used)

@@ -2,7 +2,7 @@
 import Down
 import Any
 /-! # Which instructions are proved to be as `Own` says
-`Own` is an assumption about every instruction that ring 3 can run. Here it is **proved for the instructions that Kraken knows, and for no others** (`kraken_own`). Kraken has no `popfq`, no `mov` to a segment, no far jump, no `int`, no `syscall`, no x87: for those, and for all that Kraken does not know, `Own` stays an assumption about the processor.
+`Own` is an assumption about every instruction that ring 3 can run. Here it is **proved for the instructions that Kraken knows, and for no others** (`kraken_own`). Kraken has no `popfq`, no `mov` to a segment (its rule is `loadSeg` in Level.lean, but `Own` is not proved of it), no far jump, no `int`, no `syscall`, no x87: for those, and for all that Kraken does not know, `Own` stays an assumption about the processor.
 The way: `keeps_own` takes any processor in ring 3 of which `Keeps` (code/Any.lean) is known, that a byte changes only where the page tables allow it, and puts it into the machine of Level.lean. The other parts of `Own` then come from the shape: such a processor is given only what a program can see, and gives back only registers that a program has.
 Two things are left out of the picture. If an instruction does not go on, nothing happens here (the fault is `Step.other`). And if two addresses of the program lead to the same byte, and only one is written, then here one of the two values lies there afterwards, not always the new one; in our tables no two do (nano's `place_inj`). -/
 set_option autoImplicit false
@@ -48,7 +48,7 @@ noncomputable def lift (h : Shape U W) (P : Processor W X) (x : X) (s : State U)
   match P (fun w a => may s.mem s.rights.cr3 (match w with | .read => .read | .write => .write | .exec => .run) a) x (h.get s.at'.rip (s.at'.flags &&& free) s.at'.rsp s.others) (seen T s.mem) with
   | none => s
   | some (w, d) => let r := h.put (s.at'.flags &&& free) w
-    ⟨⟨r.1, s.at'.cs, (s.at'.flags &&& held 0x3FFFFF) ||| (r.2.1 &&& free), r.2.2.1, s.at'.ss⟩, r.2.2.2, s.rights, after T s.mem d⟩
+    ⟨⟨r.1, s.at'.cs, (s.at'.flags &&& held 0x3FFFFF) ||| (r.2.1 &&& free), r.2.2.1, s.at'.ss⟩, r.2.2.2, s.rights, after T s.mem d, s.segs⟩
 theorem held_same (f g : Nat) : held ((f &&& held 0x3FFFFF) ||| (g &&& free)) = held f := by
   unfold held free; rw [Nat.and_or_distrib_right, Nat.and_assoc f, Nat.and_assoc g, show 0x244DD5 &&& 0x1A3200 = 0 by decide, Nat.and_zero, Nat.or_zero, show 0x3FFFFF &&& 0x1A3200 &&& 0x1A3200 = 0x1A3200 by decide]
 /-- **a processor that keeps to the page tables is one that `Own` allows** -/
@@ -64,7 +64,7 @@ theorem keeps_own (h : Shape U W) {P : Processor W X} (k : Keeps P) : Own (lift 
       rw [h4, seen_at] at same; unfold sees at same; rw [h1] at same; simp only [Option.bind_some, h2, if_true] at same
       exact (Option.some.inj same).trans (congrArg s.mem h3)
     · rfl
-  · obtain ⟨a1, a2, a3, a4, a5⟩ := A; have a4 := funext a4
+  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := A; have a4 := funext a4
     have M : may t.mem t.rights.cr3 = may s.mem s.rights.cr3 := by unfold may; rw [a4]
     have V : seen (translate s.mem s.rights.cr3) t.mem = seen (translate s.mem s.rights.cr3) s.mem := by
       suffices h : sees (translate s.mem s.rights.cr3) t.mem = sees (translate s.mem s.rights.cr3) s.mem by unfold seen; rw [h]
@@ -75,8 +75,8 @@ theorem keeps_own (h : Shape U W) {P : Processor W X} (k : Keeps P) : Own (lift 
         · rename_i u; rw [a5 a p e u]
         · rfl
     unfold lift; dsimp only; rw [M, a4, a1, a2, V]; split
-    · exact ⟨a1, a2, a5⟩
-    · refine ⟨rfl, rfl, fun a p e u => ?_⟩; show after _ t.mem _ _ = after _ s.mem _ _; unfold after; rw [a5 a p e u]
+    · exact ⟨a1, a2, a5, a6⟩
+    · refine ⟨rfl, rfl, fun a p e u => ?_, a6⟩; show after _ t.mem _ _ = after _ s.mem _ _; unfold after; rw [a5 a p e u]
 /-! ## Kraken -/
 /-- a flag as a bit -/
 def flag (i : Nat) (b : Bool) : Nat := if b then 2 ^ i else 0

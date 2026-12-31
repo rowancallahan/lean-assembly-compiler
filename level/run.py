@@ -18,6 +18,10 @@ u = bytearray(open(O + "/u.bin", "rb").read()); u[:0x1000] = b"".join(bytes([0xC
 # real faults, each at the first instruction at 0x80000 + 64 * number: 1 (behind a `nop`, with TF), 6, 7, 13, 14. The gates of 1, 6 and 7 are bad ones: their delivery fails, and no program has asked for them
 real = {1: b"\x90", 6: b"\x0F\x0B", 7: b"\xD9\xE8", 13: b"\xF4", 14: b"\xA1" + struct.pack("<Q", 0x20000000)}
 u += bytes(0x80000 + 64 * 16 - len(u))
+# loading ds, es, fs, gs: `mov eax, sel; mov seg, eax; int 0x80` at 0x90000 + 0x4000 * (which) + 64 * (number of the selector), in ring 3, 0, 1 and 2
+u += bytes(0xA0000 - len(u)); loads = [8 * i + l for i in range(22) for l in range(4)] + [4, 7, 0x24, 0x27]; which = {0: b"\x8E\xD8", 1: b"\x8E\xC0", 2: b"\x8E\xE0", 3: b"\x8E\xE8"}
+for w, b in which.items():
+    for i, x in enumerate(loads): a = 0x90000 + 0x4000 * w + 64 * i; c = b"\xB8" + struct.pack("<I", x | 0xABCD0000) + b + b"\xCD\x80"; u[a:a + len(c)] = c
 for n, b in real.items(): u[0x80000 + 64 * n:0x80000 + 64 * n + len(b)] = b
 write("user.bin", bytes(u))
 good = (INT(0x80), 0x23, 0x202, TOP, 0x1B, 2); cases = [good]
@@ -32,6 +36,7 @@ for c, s in ((0x23, 0x1B), (8, 0x10), (0x79, 0x71), (0x82, 0x8A)):
 cases += [(INT(0x80), 0x23, 2, TOP, 0x1B, f) for f in (0x4002, 0x4ED7, 0x240002, 0xCD7, 0x3002)]                                # what our own flags were before
 cases += [(U + 0x1000 + 64 * i, 0x23, f, TOP, 0x1B, 2) for i in range(len(codes)) for f in (2, 0x202)]
 cases += [(U + 0x80000 + 64 * n, c, f | (0x100 if n == 1 else 0), TOP, t, 2) for n in real for c, t in ((0x23, 0x1B), (0x79, 0x71), (0x82, 0x8A)) for f in (2, 0x202, 0xCD7)]
+cases += [(U + 0x90000 + 0x4000 * w + 64 * i, c, 2, TOP, t, 2) for w in which for i in range(len(loads)) for c, t in ((0x23, 0x1B), (8, 0x10), (0x79, 0x71), (0x82, 0x8A))]
 write("cases.bin", struct.pack("<8Q", len(cases), *[0] * 7) + b"".join(struct.pack("<6Q", *c) for c in cases)); assert len(cases) * 80 < 6 << 20 and len(cases) * 48 < (2 << 20) - 64
 def boot(mark):
     sh("as", "--defsym", f"MARK={mark}", H + "/min.S", "-o", "min.o"); sh("ld", "-Ttext", "0x10000000", "-e", "0", "--oformat", "binary", "min.o", "-o", "min.bin")
