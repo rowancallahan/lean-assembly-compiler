@@ -21,7 +21,7 @@ M = [("a superfluous row is accepted", T, "if useful ss 10000 cs rows p then all
 E = dict(os.environ, PATH=os.path.expanduser("~/.elan/bin:") + os.environ["PATH"], SHOW="1", GAPS="0", J=os.environ.get("J", "2"))
 def run():
     subprocess.run(["lake", "build", "check"], cwd=D + "/chk", env=E, check=True, capture_output=True, text=True)
-    for part, every in [("tables", 60), ("deep", 60), ("names", 9), ("nest", 40), ("muts", 60)]:
+    for part, every in [("tables", 60), ("deep", 60), ("fields", 25), ("names", 9), ("nest", 40), ("muts", 60)]:
         o = subprocess.run([sys.executable, H + "/cases.py", D + "/chk/.lake/build/bin/check", part, str(every)], env=E, capture_output=True, text=True); assert o.returncode in (0, 1) and "WRONG" in o.stdout, o.stderr[-1500:]
         n = int(re.search(r"WRONG (\d+)", o.stdout)[1])
         if n: return part, n

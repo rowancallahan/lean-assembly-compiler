@@ -27,7 +27,8 @@ A nano value of a type with constructors is flat: the constructor's number and a
 | `nest`, `names`, `muts`, `tables`, all of them | running | | | |
 
 "Wrong" is a program that the rules take and Lean refuses, or another value. Each accepted program is run on every combination of 2 to 8 values per type.
-**Planted mistakes:** 14, one at a time (`planted.py`); running.
+**Planted mistakes:** 14, one at a time (`planted.py`); running. The 4th, the fields of a constructor in reverse order, went unnoticed: no type in the tests had two fields of the same type. The new part `fields` has them
+(first 1,107 programs: Lean takes 369, the rules 367, 0 wrong).
 
 ## Refused although Lean takes it
 - in `deep`, 41 of 14,301. Two kinds seen: alternatives of one row that do not have the same names although the arm uses none of them (`| .l .z, _ | .q _ y, .red => 10`); equations with `_, _` as the only row on a type with fields and another type (both parameters become `_`, `def f (_ : B) (_ : C)`)

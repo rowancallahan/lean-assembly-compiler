@@ -4,6 +4,7 @@ CHECK: numrule/check.lean built over the trial rules (build.sh).  0 wrong: what 
 A gap is a program that Lean takes and the rules refuse; they are counted by their kind.
 tables   ALL tables of 1 to 3 rows with two scrutinees `C` (red, green) and `A` (z, n x), of 1 to 4 rows with one `A`; each as a `match` and as equations; every program once more with a last row `_`
 deep     random tables: 1 to 3 scrutinees of 6 types, patterns up to 3 deep, `|` between patterns, numbers; two thirds have a mistake: a row too many, one missing, a name twice, a constructor of another type, too many or too few arguments
+fields   as deep, always with a type that has two fields of the SAME type (planted.py: without it nobody notices fields in the wrong order)
 names    every name of a pattern replaced by every name of the program, by constructors without a dot, types, nano's words
 muts     every token of 8 programs replaced by, or followed by, every other token of the list
 nest     a table inside a table: in an arm, with and without `( )`, in a `let` value, in a condition, in a scrutinee, in a call
@@ -66,11 +67,13 @@ class G:
         extra = r.random() < .03 and s.bad
         if t == "A": return r.choice([".z", par(".n " + s.p("UInt64", d - 1, True) + (" _" if extra else ""))])
         if t == "B": return par(r.choice([".l " + s.p("A", d - 1, True), ".q " + s.p("A", d - 1, True) + (" " + s.p("UInt64", d - 1, True) if not extra else ""), "B.w " + s.p("C", d - 1, True)]))
+        if t == "E": return r.choice([par(".p " + s.p("UInt64", d - 1, True) + " " + s.p("UInt64", d - 1, True) + (" _" if extra else "")), ".o", par("E.r " + " ".join(s.p("UInt64", d - 1, True) for _ in range(3 - extra)))])
+        if t == "T": return f"⟨{s.p('UInt64', d - 1)}, {s.p('UInt64', d - 1)}⟩"
         if t == "S": return f"⟨{s.p('UInt64', d - 1)}, {s.p('A', d - 1)}⟩"
         return r.choice(["none", par("some " + s.p(t[7:], d - 1, True))])
-def table(r, bad):
+def table(r, bad, first=None):
     """rows that Lean may take: a random table, then rows that are never reached are dropped and missing ones added by a last `_` (unless bad)"""
-    g = G(r, bad); ty = [r.choice(list(VAL)) for _ in range(r.choice([1, 1, 2, 2, 3]))]; ty = ty if len(list(itertools.product(*[VAL[t] for t in ty]))) <= 40 else ty[:2]; ty = ty if len(list(itertools.product(*[VAL[t] for t in ty]))) <= 40 else ty[:1]
+    g = G(r, bad); ty = [r.choice(list(VAL)) for _ in range(r.choice([1, 1, 2, 2, 3]))]; ty = [first] + ty[1:] if first else ty; ty = ty if len(list(itertools.product(*[VAL[t] for t in ty]))) <= 40 else ty[:2]; ty = ty if len(list(itertools.product(*[VAL[t] for t in ty]))) <= 40 else ty[:1]
     R = []
     for _ in range(r.randint(1, 6)): R.append(", ".join(g.p(t, 3) for t in ty))
     if r.random() < .8: R.append(", ".join("_" for _ in ty))
@@ -91,6 +94,11 @@ def deep(n=60000):
     for j in range(n):
         r = random.Random(f"d{j}"); ty, R = table(r, r.random() < .5); w = r.random()
         t = prog(ty, R, r.random() < .5, *(("section\n", "end\n") if w < .1 else ("namespace Nn7\n", "end Nn7\n") if w < .2 else ("", ""))); TAB.setdefault(t, (ty, R)); P.setdefault(t, j)
+    return P
+def fields(n=12000):
+    P = {}; VAL.update(E=["(.p 0 1)", "(.p 1 0)", "(.p 7 2)", "(.p 2 7)", ".o", "(.r 0 1 2)", "(.r 2 1 0)", "(.r 1 7 7)"], T=["⟨0, 1⟩", "⟨1, 0⟩", "⟨7, 2⟩", "⟨1, 1⟩"])
+    for j in range(n):
+        r = random.Random(f"f{j}"); ty, R = table(r, r.random() < .4, r.choice("ET")); P.setdefault(prog(ty, R, r.random() < .5, "inductive E where\n  | p (x y : UInt64) | o | r (x y z : UInt64)\nstructure T where\n  p : UInt64\n  q : UInt64\n"), j)
     return P
 BASE = [prog(["A", "C"], [(".n x, .red", "x"), (".n 0, _", "5"), (".z, c | .n _, c", "(match c with | .red => 6 | .green => 7)")], 1), prog(["B"], [(".q (.n x) 7", "x"), (".q a k", "(match a with | .n x => x + k | .z => k)"), ("B.l (.n x) | .q (.n x) _", "x * 2") if 0 else (".l (.n x)", "x * 2"), ("_", "9")], 0),
  prog(["S", "UInt64"], [("⟨0, _⟩, k", "k"), ("⟨u, .n x⟩, 1", "u + x"), ("_, _", "3")], 0), prog(["Option A", "Bool"], [("some (.n x), true", "x"), ("none, b", "if b then 1 else 2"), ("some _, _", "4")], 1),
@@ -152,7 +160,7 @@ def rules(a):
 def lean(a): return batch(a)
 if __name__ == "__main__":
     CHECK = os.path.abspath(sys.argv[1]); os.makedirs(W, exist_ok=True); bad = 0
-    for part in [sys.argv[2]] if sys.argv[2] != "all" else ["tables", "deep", "names", "muts", "nest", "pairs"]:
+    for part in [sys.argv[2]] if sys.argv[2] != "all" else ["tables", "deep", "fields", "names", "muts", "nest", "pairs"]:
         P = globals()[part](); T = list(P)[::int((sys.argv[3:] + ["1"])[0])]
         with Pool(int(os.environ.get("J", 3))) as p:
             X = p.map(rules, [(k, T[k:k + 100]) for k in range(0, len(T), 100)], chunksize=1); N = [v for x, _ in X for v in x]; V = [v for _, x in X for v in x]
