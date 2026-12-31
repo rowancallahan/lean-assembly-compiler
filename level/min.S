@@ -119,6 +119,12 @@ idt:
 .rept 256
   .if n == 0x80
   GATE n, , 0xEE
+  .elseif n == 1
+  GATE n, 0                         /* none: for a real trap 1 (TF) */
+  .elseif n == 6
+  GATE n, 0xB0                      /* behind the end: for a real fault 6 */
+  .elseif n == 7
+  GATE n, , 0x0E                    /* not present: for a real fault 7 */
   .elseif n == 0x90
   GATE n, , 0x6E                    /* not present */
   .elseif n == 0x92

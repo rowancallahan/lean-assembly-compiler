@@ -14,7 +14,12 @@ ret = [f"mov rcx, rsp; push 0x{s}; push rcx; push 0x{f:x}; push 0x{c:x}; lea rax
 codes = asm + far + ret
 def write(name, b): open(O + "/" + name, "wb").write(b)
 write("u.s", (".intel_syntax noprefix\n.code64\n" + "".join(f".org {0x1000 + 64 * i}\n{c}\n" for i, c in enumerate(codes))).encode()); sh("as", "u.s", "-o", "u.o"); sh("ld", "-Ttext", hex(U), "-e", "0", "--oformat", "binary", "u.o", "-o", "u.bin")
-u = bytearray(open(O + "/u.bin", "rb").read()); u[:0x1000] = b"".join(bytes([0xCD, n]) + b"\x0F\x0B" + bytes(12) for n in range(256)); write("user.bin", bytes(u))
+u = bytearray(open(O + "/u.bin", "rb").read()); u[:0x1000] = b"".join(bytes([0xCD, n]) + b"\x0F\x0B" + bytes(12) for n in range(256)); 
+# real faults, each at the first instruction at 0x80000 + 64 * number: 1 (behind a `nop`, with TF), 6, 7, 13, 14. The gates of 1, 6 and 7 are bad ones: their delivery fails, and no program has asked for them
+real = {1: b"\x90", 6: b"\x0F\x0B", 7: b"\xD9\xE8", 13: b"\xF4", 14: b"\xA1" + struct.pack("<Q", 0x20000000)}
+u += bytes(0x80000 + 64 * 16 - len(u))
+for n, b in real.items(): u[0x80000 + 64 * n:0x80000 + 64 * n + len(b)] = b
+write("user.bin", bytes(u))
 good = (INT(0x80), 0x23, 0x202, TOP, 0x1B, 2); cases = [good]
 sel = [8 * i + l for i in range(22) for l in range(4)]      # the last one lies behind the end of the table
 cases += [(INT(0x80), c, 0x202, TOP, s, 2) for c in sel for s in sel] + [(INT(0x80), c, 2, TOP, 0x1B, 2) for c in (4, 7, 0x24, 0x27)] + [(INT(0x80), 0x23, 2, TOP, s, 2) for s in (0x1C, 0x1F)]
@@ -26,6 +31,7 @@ for c, s in ((0x23, 0x1B), (8, 0x10), (0x79, 0x71), (0x82, 0x8A)):
     cases += [(INT(n), c, 0x202, TOP, s, 2) for n in range(256) if c != 8 or n not in (8, 10, 11, 12, 13, 14, 17, 21, 29, 30)]                                             # every gate; from ring 0 not those where min.S expects an error code, which `int n` does not bring
 cases += [(INT(0x80), 0x23, 2, TOP, 0x1B, f) for f in (0x4002, 0x4ED7, 0x240002, 0xCD7, 0x3002)]                                # what our own flags were before
 cases += [(U + 0x1000 + 64 * i, 0x23, f, TOP, 0x1B, 2) for i in range(len(codes)) for f in (2, 0x202)]
+cases += [(U + 0x80000 + 64 * n, c, f | (0x100 if n == 1 else 0), TOP, t, 2) for n in real for c, t in ((0x23, 0x1B), (0x79, 0x71), (0x82, 0x8A)) for f in (2, 0x202, 0xCD7)]
 write("cases.bin", struct.pack("<8Q", len(cases), *[0] * 7) + b"".join(struct.pack("<6Q", *c) for c in cases)); assert len(cases) * 80 < 6 << 20 and len(cases) * 48 < (2 << 20) - 64
 sh("as", H + "/min.S", "-o", "min.o"); sh("ld", "-Ttext", "0x10000000", "-e", "0", "--oformat", "binary", "min.o", "-o", "min.bin")
 sh("x86_64-w64-mingw32-gcc", "-nostdlib", "-shared", "-Wl,--subsystem,10", "-Wl,-e,efi_main", "-Wa,-I," + O, H + "/load.S", "-o", O + "/esp/EFI/BOOT/BOOTX64.EFI")

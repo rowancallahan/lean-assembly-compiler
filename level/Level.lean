@@ -2,7 +2,7 @@
 /-! # The step into ring 3 and back, as the processor does it
 Only what is needed: `iretq` in ring 0, and what the processor does by itself at a trap. 64-bit mode, one processor. Written from Intel's manual, by the numbers of its editions since 2023; the place stands at each rule, so that it can be checked by hand. No other file is needed to read this one.
 Three answers: it goes on in a new state; a fault; or `unsaid`: a case that this file leaves out, because our tables never lead there. What we prove must show that `unsaid` does not come.
-Not compared with sail-x86 yet. Compared with QEMU: level/run.py. -/
+Compared with QEMU: level/run.py. Compared with sail-x86 by reading: README.md. -/
 set_option autoImplicit false
 namespace Level
 /-! ## Memory -/
@@ -105,10 +105,12 @@ def iretq (s : State U) : Answer U :=
     else if !s.there (s.rights.gdt + f.cs / 8 * 8) 8 then .unsaid
     else if !isCode c then .fault 13 (about f.cs)
     else if (if conforming c then new < ringOf c else ringOf c ≠ new) then .fault 13 (about f.cs)
-    else if !present c then .fault 11 (about f.cs)
+    else if !present c ∧ long c then .fault 11 (about f.cs)
     else if !long c ∨ !marked c then .unsaid                                      -- 32-bit code, or L and D: we have no such segment. (L and D is a fault by the manual, QEMU goes there)
     else if f.ss / 4 = 0 then                                                     -- the stack segment: none, only for ring 0 to 2
-      if new = 3 then .fault 13 0 else if !plain f then .unsaid else .goes { s with at' := { f with flags := loaded f.flags } }
+      if new = 3 then .fault 13 0
+      else if f.ss % 4 ≠ new then .unsaid                                         -- processors differ: Intel a fault, AMD goes on
+      else if !plain f then .unsaid else .goes { s with at' := { f with flags := loaded f.flags } }
     else if !named s f.ss then .fault 13 (about f.ss)
     else if !s.there (s.rights.gdt + f.ss / 8 * 8) 8 then .unsaid
     else if f.ss % 4 ≠ new ∨ !isData d ∨ ringOf d ≠ new then .fault 13 (about f.ss)
@@ -130,17 +132,19 @@ def gate (s : State U) (n : Nat) : Gate :=
 /-- **what the processor does at trap `n`**: `rip`: where the program goes on (behind `int n`, or at the instruction that failed); `code`: the error code, for the faults that have one -/
 def trap (s : State U) (why : Cause) (n rip : Nat) (code : Option Nat) : Answer U :=
   let g := gate s n; let c := line s g.cs; let new := ringOf c
-  if s.rights.idtLast < 16 * n + 15 then .fault 13 (8 * n + 2)                    -- 2: the code names a gate
+  let ext := if why = .asked then 0 else 1                                        -- EXT, bit 0 of the codes below: the program has not asked for this trap (3A, 7.13)
+  if s.rights.idtLast < 16 * n + 15 then .fault 13 (8 * n + 2 + ext)              -- 2: the code names a gate
   else if !s.there (s.rights.idt + 16 * n) 16 then .unsaid
-  else if g.kind ≠ 14 ∧ g.kind ≠ 15 then .fault 13 (8 * n + 2)
+  else if g.kind ≠ 14 ∧ g.kind ≠ 15 then .fault 13 (8 * n + 2 + ext)
   else if why = .asked ∧ g.ring < s.ring then .fault 13 (8 * n + 2)               -- only gates that are open to this ring
-  else if !g.present then .fault 11 (8 * n + 2)
-  else if g.cs / 4 = 0 then .fault 13 0
-  else if !named s g.cs then .fault 13 (about g.cs)
+  else if !g.present then .fault 11 (8 * n + 2 + ext)
+  else if g.cs / 4 = 0 then .fault 13 ext
+  else if !named s g.cs then .fault 13 (about g.cs + ext)
   else if !s.there (s.rights.gdt + g.cs / 8 * 8) 8 then .unsaid
-  else if !isCode c ∨ s.ring < new then .fault 13 (about g.cs)
-  else if !present c then .fault 11 (about g.cs)
-  else if !long c then .fault 13 (about g.cs)
+  else if !isCode c ∨ s.ring < new then .fault 13 (about g.cs + ext)
+  else if !present c ∧ !long c then .unsaid
+  else if !present c then .fault 11 (about g.cs + ext)
+  else if !long c then .fault 13 (about g.cs + ext)
   else if !canonical g.place ∨ conforming c ∨ !marked c ∨ g.kind = 15 ∨ new ≠ 0 then .unsaid           -- ours: interrupt gates to a code segment of ring 0
   else
     -- the stack: by number from the task state, or its line for ring 0, or, if the ring stays, the one that is there (3A, 7.14.2, 7.14.5, 8.7)
@@ -163,7 +167,10 @@ def may (m : Mem) (cr3 : Nat) (w : Way) (a : Nat) : Prop := ∃ p, (translate m 
 def held (f : Nat) : Nat := f &&& 0x1A3200
 /-- the table offers ring 3 one code segment and one for the stack, `c` and `d`: every other line is none, or faults when ring 3 loads it as such (3A, 6.8). It must be so: a program may change to any that is offered; seen in QEMU -/
 def Offers (s : State U) (c d : Nat) : Prop := ∀ (sel : Nat), named s sel = true → present (line s sel) = true → (isCode (line s sel) = true → (ringOf (line s sel) = 3 ∨ conforming (line s sel) = true) → sel / 8 = c / 8) ∧ (isData (line s sel) = true → ringOf (line s sel) = 3 → sel / 8 = d / 8)
-/-- **all that is assumed of an instruction in ring 3**, whatever it is: it stays there, with our two segments if there are no others; IF and IOPL stay; the registers of `Rights` stay; a byte of real memory changes only where the page tables let ring 3 write; and what comes out depends on nothing but the program's registers, the bytes that the page tables let it read, and `x`, what comes from outside (the kind of the processor, random numbers).
+/-- two machines that ring 3 cannot tell apart: the same registers and page tables, and the same bytes where it may read -/
+def Alike (s t : State U) : Prop := (t.at' = s.at') ∧ (t.others = s.others) ∧ (t.rights = s.rights) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) ∧
+  (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → t.mem p.place = s.mem p.place)
+/-- **all that is assumed of an instruction in ring 3**, whatever it is: it stays there, with our two segments if there are no others; IF and IOPL stay; the registers of `Rights` stay; a byte of real memory changes only where the page tables let ring 3 write; and what comes out, in registers and in bytes, depends on nothing but the program's registers, the bytes that the page tables let it read, and `x`, what comes from outside (the kind of the processor, random numbers).
 Instructions that would do more are faults in ring 3 (3A, 6.9), or lead through the tables (far jumps, 6.8), or are switched off (`syscall`, `sysenter`): see README.md for the switches -/
 structure Own (P : Nat → State U → State U) : Prop where
   ring : ∀ (x : Nat) (s : State U), s.ring = 3 → (P x s).ring = 3
@@ -171,9 +178,8 @@ structure Own (P : Nat → State U → State U) : Prop where
   flags : ∀ (x : Nat) (s : State U), s.ring = 3 → held (P x s).at'.flags = held s.at'.flags
   rights : ∀ (x : Nat) (s : State U), s.ring = 3 → (P x s).rights = s.rights
   writes : ∀ (x : Nat) (s : State U), s.ring = 3 → ∀ (q : Nat), (¬ ∃ a, (may s.mem s.rights.cr3 .write a) ∧ (∃ p, (translate s.mem s.rights.cr3 a = some p) ∧ (p.place = q))) → (P x s).mem q = s.mem q
-  reads : ∀ (x : Nat) (s t : State U), s.ring = 3 → t.at' = s.at' → t.others = s.others → t.rights = s.rights → (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) →
-    (∀ (a : Nat), may s.mem s.rights.cr3 .read a → ∀ p, translate s.mem s.rights.cr3 a = some p → t.mem p.place = s.mem p.place) →
-    ((P x t).at' = (P x s).at') ∧ ((P x t).others = (P x s).others)
+  reads : ∀ (x : Nat) (s t : State U), s.ring = 3 → Alike s t →
+    ((P x t).at' = (P x s).at') ∧ ((P x t).others = (P x s).others) ∧ (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → (P x t).mem p.place = (P x s).mem p.place)
 /-- one step of the machine in ring 3: an instruction of the program, or a trap with any number, if the gates let it in; a trap whose delivery fails is general protection, and so on -/
 inductive Step (P : Nat → State U → State U) : State U → State U → Prop
   | own {s : State U} (x : Nat) : s.ring = 3 → Step P s (P x s)

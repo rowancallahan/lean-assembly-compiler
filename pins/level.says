@@ -1,0 +1,36 @@
+Level.up_ours
+∀ {U : Type} {o : Level.Ours} {P : Nat → Level.State U → Level.State U}, Level.Own P → Level.ClaimUp (Level.Good o) o P
+
+Level.lands_ours
+∀ {U : Type} {o : Level.Ours}, Level.ClaimLands (Level.Good o) o
+
+Level.writes_ours
+∀ {U : Type} {o : Level.Ours} {P : Nat → Level.State U → Level.State U}, Level.Own P → Level.ClaimWrites (Level.Good o) o P
+
+Level.blind_ours
+∀ {U : Type} {o : Level.Ours} {P : Nat → Level.State U → Level.State U}, Level.Own P → Level.ClaimBlind (Level.Good o) P
+
+Level.back_ours
+∀ {U : Type} {o : Level.Ours}, Level.ClaimBack (Level.Good o)
+
+Level.good_there
+∀ (rsp : Nat) (b : UInt8), Level.Good Level.example' (Level.machine [] rsp b)
+
+Level.demo_own
+Level.Own Level.demo
+
+Level.up_bad
+¬Level.ClaimUp (fun s => s = Level.wild) Level.example' Level.demo
+
+Level.lands_bad
+¬Level.ClaimLands (fun s => s = Level.shut) Level.example' ∧ ¬Level.ClaimLands (fun s => s = Level.wide) Level.example'
+
+Level.writes_bad
+¬Level.ClaimWrites (fun s => s = Level.astray) Level.example' Level.demo
+
+Level.blind_bad
+¬Level.ClaimBlind (fun s => s = Level.leaky 0 ∨ s = Level.leaky 1) Level.demo
+
+Level.back_bad
+¬Level.ClaimBack fun s => s = Level.stiff
+

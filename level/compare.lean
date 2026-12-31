@@ -17,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
   let [m, c, r] := args | throw (.userError "compare.lean MEMORY CASES RESULTS")
   let m ← IO.FS.readBinFile m; let c ← IO.FS.readBinFile c; let r ← IO.FS.readBinFile r
   let mem : Mem := fun q => if base ≤ q ∧ q < base + m.size then m.get! (q - base) else 0
-  let mut ss := 0; let mut same := 0; let mut left := 0; let mut own := 0; let mut bad := 0; let mut down := 0; let mut kinds : List (Nat × Nat) := []; let mut iret := 0
+  let mut ss := 0; let mut same := 0; let mut left := 0; let mut own := 0; let mut bad := 0; let mut down := 0; let mut kinds : List (Nat × Nat) := []; let mut iret := 0; let mut ext := 0
   for i in [0:num c 0] do
     let f := fun k => num c (64 + 48 * i + 8 * k); let g := fun k => num r (80 * i + 8 * k)
     let s0 : State Unit := ⟨⟨0, 8, f 5, base + 0xA000 - 40, ss⟩, (), rights, mem⟩
@@ -29,6 +29,9 @@ def main (args : List String) : IO UInt32 := do
       | .goes t =>
         let q := t.at'.rip
         if base + 0x200000 ≤ q ∧ q < base + 0x201000 ∧ q % 16 = 0 then (deliver t .asked ((q % 0x1000) / 16) (q + 2) q none, false)      -- `int n` lies there
+        else if base + 0x280000 ≤ q ∧ q < base + 0x280400 ∧ q % 64 = 0 then      -- a real fault; for 14 the code is the reason: from ring 3 (4), reading
+          let n := (q % 0x400) / 64; let at' := if n = 1 then q + 1 else q
+          (deliver t .other n at' at' (if n = 13 then some 0 else if n = 14 then some (if t.ring = 3 then 4 else 0) else none), false)
         else if t.ring = 3 then      -- any code of ring 3: what QEMU says it was at the end must be possible, and then our trap must fit
           let e : Frame := ⟨g 2, g 3, g 4, g 5, g 6⟩
           (if e.cs % 4 = 3 ∧ e.ss % 4 = 3 ∧ held e.flags = held t.at'.flags then deliver { t with at' := e } .other (g 0) e.rip e.rip (if hasCode (g 0) then some (g 1) else none) else some (999, 0, t), true)
@@ -40,11 +43,13 @@ def main (args : List String) : IO UInt32 := do
       let rf := fun x => x &&& 0x3EFFFF      -- RF in the flags that are put away: left out, see README
       let ours := [n, k, e.rip, e.cs, rf e.flags, e.rsp, e.ss, t.at'.rsp + (if hasCode n then 48 else 40), t.at'.flags]
       let theirs := [g 0, g 1, g 2, g 3, rf (g 4), g 5, g 6, g 7, g 8]
-      if ours = theirs then same := same + 1 else
+      if ours = theirs then same := same + 1
+      -- a fault in the delivery of a trap that nobody asked for: QEMU leaves bit 0 of the code, EXT, always 0
+      else if k % 2 = 1 ∧ base + 0x280000 ≤ f 0 ∧ ours.set 1 (k - 1) = theirs then ext := ext + 1 else
         bad := bad + 1; if bad ≤ 40 then IO.println s!"BAD case {i} {[f 0, f 1, f 2, f 3, f 4, f 5].map (fun x => String.ofList (Nat.toDigits 16 x))}: here {ours.map (fun x => String.ofList (Nat.toDigits 16 x))}, QEMU {theirs.map (fun x => String.ofList (Nat.toDigits 16 x))}"
       if user then own := own + 1
       if g 3 % 4 ≠ 0 then down := down + 1
       kinds := if kinds.any (·.1 = n) then kinds.map (fun (a, b) => if a = n then (a, b + 1) else (a, b)) else (n, 1) :: kinds
       ss := t.at'.ss
-  IO.println s!"{num c 0} cases: {same} the same, {bad} not; {left} of which Level.lean says nothing. {down} got out of ring 0, {own} ran other code in ring 3. Traps (number, how often): {kinds.mergeSort (fun a b => a.1 ≤ b.1)}"
-  return if bad = 0 ∧ left = 208 then 0 else 1      -- 208: the cases of run.py for which Level.lean means to say nothing; one that says nothing of more would else look good
+  IO.println s!"{num c 0} cases: {same} the same, {bad} not, {ext} but for the bit EXT; {left} of which Level.lean says nothing. {down} got out of ring 0, {own} ran other code in ring 3. Traps (number, how often): {kinds.mergeSort (fun a b => a.1 ≤ b.1)}"
+  return if bad = 0 ∧ left = 226 ∧ ext = 27 then 0 else 1      -- 226: the cases of run.py for which Level.lean means to say nothing; one that says nothing of more would else look good
