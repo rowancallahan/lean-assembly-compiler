@@ -80,7 +80,7 @@ def counts (opts : List Text) (several : Bool) (there : List (Text × Text)) : T
 def fromEnd (o : Text) : UInt8 × Text := (o.getLast?.getD 0, o.dropLast)
 def fromHead (o : Text) : UInt8 × Text := (o.head?.getD 0, o.tail)
 def more : List (Text × Tool) := [
-  (txt "cat", fun args _ inp => Tool.cat.spec args [inp] []),      -- nano's takes only files
+  (txt "cat", fun args _ inp => if (options [] [] [] args).isNone then (1, []) else Tool.cat.spec args [inp] []),      -- nano's takes only files, and no option
   (txt "comm", More.comm.spec),
   (txt "diff", fun args files inp => fromEnd (More.diff.m (More.diff.block args files inp))),
   (txt "grep", More.grep.spec),

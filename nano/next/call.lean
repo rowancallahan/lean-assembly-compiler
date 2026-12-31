@@ -219,7 +219,7 @@ def start (x : List UInt8) (e v : UInt64) (g : Buf) (s : C) : List UInt8 :=
   if h == 73 && v == 0 then no x e 9 s else
   if h == 87 || h == 73 || oPS g == 0 then
     if 250 < count (len' x) x i z 0 then no x e 2 s else
-    if pROG g == 47 && 1000 < z - i then no x e 8 s else runs x e (pROG g) i z iNP (if h == 73 then v - 1 else 0) 4 (pLACE g) s
+    if pROG g == 47 && 1000 < z - i then no x e 8 s else if h == 99 then none' x e 1 s else runs x e (pROG g) i z iNP (if h == 73 then v - 1 else 0) 4 (pLACE g) s
   else
   if 250 < count (len' x) x i (if h == 103 || h == 104 || h == 112 || h == 102 then z else oWN g) 0 then no x e 2 s else
   if minus (len' x) x (fST g) (lST g) == 1 then no x e 3 s else reads x e v g s

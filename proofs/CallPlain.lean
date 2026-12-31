@@ -72,7 +72,7 @@ theorem plain_ok {D P R} (hP : Right P prog) {J : Job} (k : J.Ok) {x : List UInt
     exact K x' e' M' s' _ N h2 (h4.trans e1) (by rw [e2]) e3
 /-- `start`, if no file is looked for: a tool that takes none, or whose options are wrong -/
 theorem start_plain {J : Job} (k : J.Ok) (hT : J.T.length ≤ 60000) {x : List UInt8} {e v : UInt64} {g : Buf} {s : C} (A : Knows x g J.n J.args J.r e) (h : letter J.n = 87 ∨ (letter J.n = 73 ∧ v ≠ 0) ∨ (letter J.n ≠ 76 ∧ letter J.n ≠ 70 ∧ letter J.n ≠ 68 ∧ letter J.n ≠ 73 ∧ oPS g = 0)) :
-    start x e v g s = if 250 < J.args.length then no x e 2 s else if J.n = txt "printf" ∧ 1000 < Shell.size J.args then no x e 8 s else runs x e (pROG g) (fROM g) (tO g) iNP (if letter J.n = 73 then v - 1 else 0) 4 (pLACE g) s := by
+    start x e v g s = if 250 < J.args.length then no x e 2 s else if J.n = txt "printf" ∧ 1000 < Shell.size J.args then no x e 8 s else if letter J.n = 99 then none' x e 1 s else runs x e (pROG g) (fROM g) (tO g) iNP (if letter J.n = 73 then v - 1 else 0) 4 (pLACE g) s := by
   have h76 : letter J.n ≠ 76 ∧ letter J.n ≠ 70 ∧ letter J.n ≠ 68 := by
     rcases h with h | ⟨h, -⟩ | ⟨a, b, c, -⟩
     · rw [h]; decide
@@ -142,7 +142,7 @@ theorem only_ok {D P R} (hP : Right P prog) {J : Job} (k : J.Ok) {x : List UInt8
       by_cases c2 : J.n = txt "printf" ∧ 1000 < Shell.size J.args
       · rw [if_pos c2] at hm; rw [if_pos ⟨c2.1, by omega, c2.2⟩] at K
         exact no_ok hx S 8 hm (by rw [no_is 8 _ (by decide +kernel)]) K
-      · rw [if_neg c2] at hm; rw [if_neg (fun q => c2 ⟨q.1, q.2.2⟩)] at K
+      · rw [if_neg c2, if_neg (show letter J.n ≠ 99 by rcases hl with h | h <;> rw [h] <;> decide)] at hm; rw [if_neg (fun q => c2 ⟨q.1, q.2.2⟩)] at K
         have L := size_args k hT
         by_cases c3 : letter J.n = 73
         · rw [if_pos (l3.2 c3)] at K; rw [if_pos c3] at hm

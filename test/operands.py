@@ -11,7 +11,7 @@ OPTS = {"cat": [""], "cksum": [""], "cut": ["-b 1-3", "-c 2,4-", "-f 2 -d a", "-
 def case(i):
     R = random.Random(f"{SEED}/{i}"); t = R.choice(sorted(OPTS)); text = lambda: "".join(R.choice(["a", "b", "ab", " ", "\t", "\n", "\n", "abc\n", "        ", "x y z"]) for _ in range(R.choice([0, 1, 5, 30]))).encode()
     fs = {n: text() * R.choice([1, 1, 1, 9]) for n in NAMES if n[:3] != "nix"}; names = [R.choice(NAMES if R.random() < .5 else NAMES[:4]) for _ in range(R.choice([0, 1, 1, 2, 2, 3]))]
-    o = R.choice(OPTS[t])
+    o = R.choice(OPTS[t]) if R.random() < .95 else "-Y"      # no tool here has it
     if t in ("comm", "join"):      # these want what they compare in order
         key = lambda l: l if t == "comm" else l.split(b"a")[0] if o == "-t a" else (l.split() + [b""])[0]
         fs = {n: b"".join(l + b"\n" for l in sorted(b.split(b"\n")[:-1], key=lambda l: (key(l), l))) for n, b in fs.items()}
@@ -26,12 +26,12 @@ def real(c):
 def check(c, a, b, seen):
     x, said = a.split("; "); st, out = x.split(" "); st = int(st); out = bytes.fromhex(out); said = bytes.fromhex(said).decode()
     if "known here" in said or "only one" in said or "wanted" in said: seen["refused"] += 1; return
-    missing = [n for n in c[1] if n[:3] == "nix"]; assert said.count("no such file") == len(missing) or st == b[0] == 1 and not out + b[1] and not said, ("messages", c, said); seen[c[0] + (" with a file missing" if missing else "")] += 1
+    missing = [n for n in c[1] if n[:3] == "nix"]; assert said.count("no such file") == len(missing) or st and b[0] and not out + b[1] and not said, ("messages", c, said); seen[c[0] + (" with a file missing" if missing else "")] += 1
     if c[0] == "paste" and "-s" in c[1] and missing: seen["paste -s, not compared: the real one goes on with the other file"] += 1
     elif c[0] == "diff" and (st, out) != b:      # another way from one file to the other; its theorem says that it is a shortest one
         n = lambda o: sum(1 for l in o.split(b"\n")[2 * ("-u" in c[1] or "-U" in c[1]):] if l[:1] in (b"<", b">", b"+", b"-") and l != b"---"); assert st == b[0] == 1 and n(out) <= n(b[1]), ("a longer way than the real tool", c, "real", b, "ours", (st, out)); seen["diff, another way, not longer than the real one's"] += 1
     elif c[0] == "sed" and (st, out) != b: assert st == b[0] and out == b[1] + b"\n" and any(f and f[-1:] != b"\n" for f in c[2].values()), ("not as the real tool", c, "real", b, "ours", (st, out)); seen["sed, a newline more at the end of a file that had none"] += 1
-    elif b[0] and not b[1] and not missing: assert st and not out, ("not as the real tool", c, "real", b, "ours", st, out, said)      # a wrong option: the number may differ
+    elif b[0] and not b[1] and (not missing or "-Y" in c[1]): assert st and not out, ("not as the real tool", c, "real", b, "ours", st, out, said)      # a wrong option: the number may differ
     elif c[0] == "od" and missing: assert st == b[0] == 1; seen["od, not compared: GNU's gives zeros for the bytes behind a missing file"] += 1
     else: assert (st, out) == b, ("not as the real tool", c, "real", b, "ours", (st, out))
 if __name__ == "__main__":
