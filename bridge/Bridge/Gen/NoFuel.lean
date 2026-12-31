@@ -19,6 +19,7 @@ def noCont : Na → Bool
   | .call _ as => noContL as
   | .prim _ as => noContL as
   | .blt _ as => noContL as
+  | .con _ e => noCont e
   | .loop z s => noCont z && noCont s
   | .cont _ => false
 def noContL : List Na → Bool
@@ -46,6 +47,7 @@ def ncs (cx : ExprSpec.Cx) : Na → Bool
   | .call i as => ncalls cx i && ncsL cx as
   | .prim _ as => ncsL cx as
   | .blt _ as => ncsL cx as
+  | .con _ e => ncs cx e
   | .loop z s => ncs cx z && ncs cx s
   | .cont _ => false
 def ncsL (cx : ExprSpec.Cx) : List Na → Bool
@@ -95,7 +97,7 @@ theorem OK_lt {j : Nat} {nd : Bool} {t v b : X} (ht : OK j t) (hv : OK j v) (hb 
   simp_all [OK, noPi, mentions]
 
 theorem OK_shTy (j : Nat) : ∀ s : Sh, OK j (shTy s)
-  | .uw | .bf | .ls | .nt => by simp [shTy, U, OK, noPi, mentions]
+  | .uw | .b8 | .big | .bf | .ls | .nt => by simp [shTy, U, OK, noPi, mentions]
   | .p a b => by
     simp only [shTy]
     exact OK_apps (OK_c _ _ _) (by
@@ -407,6 +409,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     rcases hy with rfl | hy
     · exact OK_bv (findB_ne hsh hfi)
     · exact na j (GD_mono hg (by simp [ncs, ncsL])) y hy
+  con := fun _ _ _ _ _ _ ne j hg => ne j (by simpa [ncs] using hg)
   nil := ⟨fun _ _ _ _ => OK_app (OK_c _ _ _) (OK_c _ _ _), fun _ _ _ _ => OK_c _ _ _⟩
   prim := by
     intro bs exp p as xs _ _ na j hg

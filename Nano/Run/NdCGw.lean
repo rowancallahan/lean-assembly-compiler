@@ -65,10 +65,9 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
     · rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, toU_lt pn npn]; simp; omega),
         toU_lt pn npn] at q
       simp at q; omega
-  have eu : K.u = UInt64.ofNat S.κ := by rw [hS.κ]; simp
   simp only [List.length_append] at hh
-  rw [eu, em_of (B := 2 ^ 32 - 50) (t := fun q => primT S pn q)
-    (fun o ho => g32_prim S pn r19.1 r19.2 o (by omega)) (by omega)]
+  rw [em_of (B := 2 ^ 32 - 50) (t := fun q => primT S pn q)
+    (fun o ho => g32_prim S _ pn r19.1 r19.2 o (by omega)) (by omega)]
   obtain ⟨e1, m, eE, oL⟩ := IAS (d + 1) (i + 2) h as.length ca i' E na rfl sa2 hl (by omega)
     (by simp at hh; omega)
   have e0 := eE (by omega); subst e0

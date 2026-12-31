@@ -15,6 +15,7 @@ mkdir -p "$W/bin"; cp $V/B2.bin $V/native_arm/GA_arm.bin "$NA/shim_rv" "$NA/shim
 cheap() { cat <<'T'
 runcode | ^runcode: 19 planted crashes, all seen | python3 $V/run/runcode.py --selftest
 align | . | REFPKG=${REFPKG:-$PWD} Testing/nano/align/run.sh
+cg_map | . | (cd "${REFPKG:-$PWD}" && lake env lean "$OLDPWD/$V/cg_map.lean") && echo "cg_map.lean: its loop is C.g39 (theorem)"
 examples | . | (cd "${REFPKG:-$PWD}" && "$OLDPWD/$V/examples/run_examples.sh")
 x86_input | ^PASS padded | $V/fuzz/scalar_free_regress.sh $W/scalar_free && $V/parcap/self_x_pad.sh $W/self_x_pad
 def_cap | OK$ | python3 $V/parcap/def_cap.py $W/def_cap
@@ -33,6 +34,7 @@ cap_regress | . | mkdir -p $W/cap; python3 $V/parcap/cap_regress.py $B1 $V/B2.bi
 speed | , 0 over the limit$ | cc -O2 $V/run/nanorun.c -o $W/nanorun_speed && python3 Testing/bench/nano-compile/speed.py $W/nanorun_speed
 neg_widths | . | python3 $V/boot/neg_widths.py $B1
 rd_facts | . | lean Testing/denotes_real/RdFacts.lean && lean Testing/denotes_real/LenNFacts.lean
+lists_thm | . | (cd "${REFPKG:-$PWD}" && lake env lean "$OLDPWD/Testing/nano/lists/building/BldThm.lean")
 T
 }
 slow() { cat <<'T'

@@ -13,14 +13,15 @@ theorem nano_theorem_compiled_dm (V : Type w) [SetTheory V]
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect Proven.Top.armDM startState call compiled.code input) ∧
+          ((StartCorrect Proven.Top.armDM startState call compiled.code input) ∧
             (LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) →
-              (∃ finishState, Finishes Proven.Top.armDM startState call out finishState)) :=
-  nano_theorem_compiled_loaded V Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable compileNano
+              (∃ finishState, Finishes Proven.Top.armDM startState call out finishState)) := by
+  obtain ⟨o, ho, S, hS⟩ := nano_theorem_compiled_loaded V Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable compileNano
     Proven.Apc.Blocks.C_correct_native_release_armDM (accepts_nano Proven.Top.armDM (fun _ _ => True) (fun _ _ => True)) src compiled pre envPre h
+  exact ⟨o, ho, S, fun input s call a => hS input s call ⟨Proven.Apc.Blocks.never_full_armDM src compiled input s call ⟨h.1, a.1, a.2.1, a.2.2⟩, a⟩⟩
 
 #print axioms nano_theorem_compiled_dm
 

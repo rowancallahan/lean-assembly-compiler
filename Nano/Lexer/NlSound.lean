@@ -41,9 +41,13 @@ theorem l27_eq (t : Buf) (ht : t.length < 2 ^ 62) : ∀ (n : Nat) (i m a b : UIn
             exact R (i + 9) 0 a b _ false _ _ i9 (by omega) (Or.inl rfl) rfl rfl rfl (by omega) (by omega)
           rw [ite_eq_right k5, ite_eq_right k5]
           by_cases k14 : k = 14
-          · rw [ite_eq_left k14, ite_eq_left k14]
+          · rw [ite_eq_left k14, ite_eq_left (.inl k14)]
             exact R (i + 1) 1 a b _ true _ _ i1 (by omega) (Or.inr rfl) rfl rfl rfl (by omega) (by omega)
-          rw [ite_eq_right k14, ite_eq_right k14]
+          rw [ite_eq_right k14]
+          by_cases k88 : k = 88
+          · rw [ite_eq_left k88, ite_eq_left (.inr k88)]
+            exact R (i + 1) 1 a b _ true _ _ i1 (by omega) (Or.inr rfl) rfl rfl rfl (by omega) (by omega)
+          rw [ite_eq_right k88, ite_eq_right (show ¬ (k = 14 ∨ k = 88) from fun z => z.elim k14 k88)]
           by_cases k2 : k = 2
           · rw [ite_eq_left k2, ite_eq_left k2]
             exact R (i + 1) 0 (a + 1) b _ false _ _ i1 (by omega) (Or.inl rfl) rfl a1 rfl (by omega) (by omega)

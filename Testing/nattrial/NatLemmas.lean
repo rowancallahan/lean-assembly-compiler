@@ -8,10 +8,11 @@ open ExprSpec NanoMain Proven.Top Proven.Top.Alloc
 namespace NatTrial
 
 /-- **the right answer or a visible stop**: on every machine, for every compiler with `CompileOutcome` that accepts `src`, every correctly
-started run does one of three things:
+started run does one of these things:
 * it has less work memory than the program needs on this input, and stops cleanly with status -1 and output length 0;
 * the reference semantics hits the buffer capacity on this input, and the run stops cleanly with status -2 and output length 0;
-* `f input` has at most 2^21 bytes and, if it fits the output block, the run ends normally with exactly `f input` there. -/
+* `f input` has at most an eighth of the work block's bytes. If it fits the output block, the run ends normally with exactly `f input` there; if not, it stops cleanly with
+  status -3 and output length 0, and the output block is as before. -/
 def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
   ∀ (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop) (compile : SrcC → Option CompiledA),
     CompileOutcome machine ld compile →
@@ -20,8 +21,9 @@ def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
         (ld startState call compiled.code input)) →
       ((call.workLength < memoryNeeded compiled input) ∧ (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
       ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
-      (((f input).length ≤ 2 ^ 21) ∧
-        (((f input).length ≤ call.outputLength) → (∃ finishState, EndsWith machine startState call (f input) finishState)))
+      (((f input).length ≤ call.workLength / 8) ∧
+        (((call.outputLength < (f input).length) ∧ (∃ finishState, StopsWith machine roomStatus startState call finishState)) ∨
+          (((f input).length ≤ call.outputLength) ∧ (∃ finishState, EndsWith machine startState call (f input) finishState))))
 
 theorem namesOK {src o} (h : emitXs src = .ok o) : NamesOK (progOf o) := by
   obtain ⟨p, ds, st, dm, -, -, -, hn, -⟩ := emitXs_slice h; exact hn
@@ -60,7 +62,8 @@ theorem rightOrStops {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, P
   · cases e
     · exact .inr (.inl ⟨fun hn => hn p hp hs, hcap hs⟩)
     · exact absurd hs (sem_not_stuck hp κC input)
-  · cases sem_eq he hev hin hp hs; exact .inr (.inr (hok _ hs))
+  · cases sem_eq he hev hin hp hs; 
+    exact .inr (.inr ⟨(hok _ hs).1, (Nat.lt_or_ge call.outputLength (f input).length).imp (fun q => ⟨q, (hok _ hs).2.2 q⟩) (fun q => ⟨q, (hok _ hs).2.1 q⟩)⟩)
 
 theorem both {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : (Trial.CodeComputes src f) ∧ (RightOrStops src f) := ⟨codeComputes hev he, rightOrStops hev he⟩
@@ -195,7 +198,7 @@ theorem trap {as : List X} {a : V} {r : V} (hl : P.lookup "nano_push" = some Lib
     (hs : PEvL P env as [a]) : PEv P env (apps (.c "nano_trap" []) as) r := by
   refine .call hs ht rfl (.prim' (n := "bsize") (as := [_]) (by decide) fun hP vs z hs' _ _ => ?_)
   cases hs' with | cons h _ =>
-  have h (r : V) : _ = r := push_no hl 2097153 [] [a] _ r (.cons .litN (.cons (.prim .nil rfl) .nil)) (by decide) (by decide) hP _ h
+  have h (r : V) : _ = r := push_no hl 268435457 [] [a] _ r (.cons .litN (.cons (.prim .nil rfl) .nil)) (by decide) (by decide) hP _ h
   cases (h (.n 0)).symm.trans (h (.n 1))
 
 /-- the program has the checked operations -/

@@ -54,7 +54,8 @@ def compiler_stages(W, P):
     subprocess.run(["cc", "-O2", f"{V}/run/nanorun.c", "-o", f"{W}/nanorun"], check=True)
     def run(code, i, o):
         if os.path.exists(o): os.remove(o)
-        r = subprocess.run([f"{W}/nanorun", code, i, o, "1024"], capture_output=True, text=True); st = int(re.search(r"a0 = (-?\d+)", r.stderr)[1])
+        env = {k: x for k, x in os.environ.items() if code.endswith("/B2.bin") or k != "NANO_ACCEPTED"}      # the driver d.bin has an output for refused programs too
+        r = subprocess.run([f"{W}/nanorun", code, i, o, "1024"], capture_output=True, text=True, env=env); st = int(re.search(r"a0 = (-?\d+)", r.stderr)[1])
         return st, open(o, "rb").read() if os.path.exists(o) else b""
     assert run(f"{V}/B2.bin", f"{W}/d.src", f"{W}/d.bin") [1], "the driver does not compile"
     def one(a):

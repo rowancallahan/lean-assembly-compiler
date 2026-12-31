@@ -34,7 +34,7 @@ after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring
 108: a space and a `.` (a constructor `.red`); 84: `=~` and `<-`, 85: `:=~`, tokens of Lean's that nano refuses (`PropSpec.one`): `a<-b` is no `a < -b`. -/
 def opTable : List (List UInt8 × UInt64) :=
   [([58, 61, 126], 85), ([60, 45], 84), ([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
-   ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
+   ([58, 61], 9), ([58, 58], 86), ([43, 43], 87), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
    ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
    ([226, 137, 165], 77), ([226, 137, 164], 78), ([226, 137, 160], 79), ([226, 136, 167], 80), ([226, 136, 168], 81), ([194, 172], 82), ([61, 126], 84),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
@@ -43,7 +43,7 @@ def opTable : List (List UInt8 × UInt64) :=
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf Bytes List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
-`structure` 105, `where` 106, `inductive` 107 (`TypSpec.tyDs`), `true` 111, `false` 112, `Bool` 113, `deriving` 116 and the classes `DecidableEq` 117, `BEq` 118, `Repr` 119, `Inhabited` 120 (`DotSpec.go`). -/
+`structure` 105, `where` 106, `inductive` 107 (`TypSpec.tyDs`), `true` 111, `false` 112, `Bool` 113, `deriving` 116 and the classes `DecidableEq` 117, `BEq` 118, `Repr` 119, `Inhabited` 120 (`DotSpec.go`); `String` 89 and `puts` 122 (`StrSpec.strs`). -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -77,16 +77,18 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([68, 101, 99, 105, 100, 97, 98, 108, 101, 69, 113], 117),
    ([66, 69, 113], 118),
    ([82, 101, 112, 114], 119),
-   ([73, 110, 104, 97, 98, 105, 116, 101, 100], 120)]
+   ([73, 110, 104, 97, 98, 105, 116, 101, 100], 120),
+   ([83, 116, 114, 105, 110, 103], 89),
+   ([112, 117, 116, 115], 122)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
 share one token, listed here: `$ ` shares 52 with `<|`, `<-` shares 84 with `=~`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
-of `→`.)  No table tag is a number 5, a name 14 or a scope marker 48-51.  A new tag that reuses one is a build error. -/
+of `→`.)  No table tag is a number 5, a name 14, a scope marker 48-51 or a text 88.  A new tag that reuses one is a build error. -/
 theorem tags_distinct :
     (((opTable ++ kwTable).filter (fun e => !([[36, 32], [104, 97, 118, 101], [60, 45]] : List (List UInt8)).contains e.1)).map
       Prod.snd).Nodup ∧
     opTable.lookup [36, 32] = opTable.lookup [60, 124] ∧ opTable.lookup [60, 45] = opTable.lookup [61, 126] ∧ kwTable.lookup [104, 97, 118, 101] = kwTable.lookup [108, 101, 116] ∧
-    ∀ e ∈ opTable ++ kwTable, e.2 ∉ ([5, 14, 48, 49, 50, 51] : List UInt64) := by
+    ∀ e ∈ opTable ++ kwTable, e.2 ∉ ([5, 14, 48, 49, 50, 51, 88] : List UInt64) := by
   decide
 
 /-- the scope words `namespace`, `section`, `end`, and `open` (rejected: it can change name resolution) -/
@@ -229,6 +231,30 @@ def numV (w : List UInt8) : Nat :=
 /-- 8 little-endian bytes -/
 def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 256).toUInt64
 
+/-- one character of a text or of a character constant, after the opening `"` or `'`: its byte and the rest.  A printable ASCII character other than `\` and the
+closing quote `q`, or an escape: `\\ \" \' \n \t \r`, `\xHH` below 80 (from 80 on it is two bytes of UTF-8).  Narrower than Lean: no other byte, no
+`\uXXXX`, no line break -/
+def chr (q : UInt8) : List UInt8 → Option (UInt8 × List UInt8)
+  | 92 :: 120 :: a :: b :: r => if isHex a ∧ isHex b ∧ hexDig a < 8 then some (UInt8.ofNat (16 * hexDig a + hexDig b), r) else none
+  | 92 :: e :: r => if e = 92 ∨ e = 34 ∨ e = 39 then some (e, r) else if e = 110 then some (10, r) else if e = 116 then some (9, r) else if e = 114 then some (13, r) else none
+  | c :: r => if 32 ≤ c ∧ c ≤ 126 ∧ c ≠ 92 ∧ c ≠ q then some (c, r) else none
+  | [] => none
+/-- a text up to its closing `"` (fuel `f`), as the words `(1 b)* 0`; no byte 0 (`StrSpec` fills with it) -/
+def text : Nat → List UInt8 → Option (List UInt64 × List UInt8)
+  | 0, _ => none
+  | f + 1, l => if l.head? = some 34 then some ([0], l.tail) else
+    (chr 34 l).bind fun (b, r) => if b = 0 then none else (text f r).map fun (w, r') => (1 :: b.toUInt64 :: w, r')
+/-- `.toNat` and `.val.toUInt64` -/
+def TONAT : List UInt8 := [46, 116, 111, 78, 97, 116]
+def TOU64 : List UInt8 := [46, 118, 97, 108, 46, 116, 111, 85, 73, 110, 116, 54, 52]
+/-- a character constant after its opening `'`: `'a'.toNat` is `( 97 : Nat )` and `'a'.val.toUInt64` is `( 97 : UInt64 )`; no other use of a character -/
+def charNum (l : List UInt8) : Option (List UInt64 × List UInt8) :=
+  (chr 39 l).bind fun (b, r) =>
+    let s := if TONAT.isPrefixOf r.tail then TONAT else TOU64
+    let r' := r.tail.drop s.length
+    if r.head? = some 39 ∧ s.isPrefixOf r.tail ∧ ((r'.head?.map isW).getD false) = false ∧ r'.head? ≠ some 33 ∧ r'.head? ≠ some 37
+    then some ([6, 5] ++ [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] ++ [8, if s = TONAT then 35 else 3, 7], r') else none
+
 /-- `w%` may be one word in Lean (`value_of%b` is the value of `b`): about 36 words, each of at least 4 letters and none with a digit.  So only a name of at most
 3 bytes or with a digit may stand right before `%`.  Testing/nano/v2self/fuzz/wordtok.py checks this against Lean's own table -/
 def pctW (w : List UInt8) : Bool := decide (3 < w.length) && !w.any isD
@@ -248,6 +274,8 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
     else if c == 64 && r.head? == some 91 then
       (attrEnd r.tail [] false).bind fun t =>
         if declNext 1 t then some ([], t) else none
+    else if c == 34 then (text r.length r).map fun (w, t) => (88 :: w, t)
+    else if c == 39 then charNum r
     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
       | some (s, k) => some ([k], (c :: r).drop s.length)
       | none =>

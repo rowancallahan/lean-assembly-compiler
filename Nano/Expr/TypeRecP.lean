@@ -1073,7 +1073,8 @@ theorem noTy_eat : ∀ (f : Nat) (ts : W), noTy f ts = true → Eat ts []
     · rename_i a r e
       simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not] at h
       exact .tok e (by constructor <;> (rintro rfl; exact h.1.1 (by decide))) (noTy_eat f r h.2)
-theorem ds_eq (ws : W) : DsSpec.ds ws = ((beforeTypes ws).bind tyDs).bind BytSpec.byts := by simp only [DsSpec.ds, beforeTypes, Option.bind_assoc]
+theorem ds_eq (ws : W) : DsSpec.ds ws = ((beforeTypes ws).bind tyDs).bind BytSpec.byts := by
+  simp only [DsSpec.ds, beforeTypes, Option.bind_assoc, Option.map_eq_bind, Function.comp_def, Option.bind_some]
 
 /-- **every program nano's front end accepts has its type records, and they describe it**.  PROVED FROM THE WORDS THE TYPES STAGE READS
 (`beforeTypes`): that the lexer and the earlier stages leave the declarations of the text alone is tested (typerec.py, leanrec.py), not proved -/
@@ -1198,7 +1199,7 @@ theorem main_bytes {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   have ne : as ≠ [] := by
     rintro rfl
     have : ds.length = 0 := by
-      obtain ⟨_, ⟨nw, e1, e2⟩, -⟩ := pDefs_shape _ _ _ _ _ _ hp
+      obtain ⟨_, ⟨nw, e1, e2⟩, -⟩ := pDefs_shape _ _ _ _ _ _ (by simp) hp
       rw [e1]; simpa using e2
     simp [List.eq_nil_of_length_eq_zero this] at hd
   obtain ⟨di, v, g1, g2⟩ := emitAll_last e ne

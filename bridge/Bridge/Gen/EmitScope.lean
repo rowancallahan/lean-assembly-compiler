@@ -22,7 +22,7 @@ theorem scX_apps (k : Nat) : ∀ (l : List X) (f : X), scX k (ExprSpec.apps f l)
     rw [this]; simp [scX, Bool.and_assoc]
 
 theorem scX_shTy (k : Nat) : ∀ s : Sh, scX k (shTy s) = true
-  | .uw | .nt | .bf => by simp [shTy, U, scX]
+  | .uw | .b8 | .big | .nt | .bf => by simp [shTy, U, scX]
   | .ls => by simp [shTy, scX]
   | .p a b => by
     show scX k (ExprSpec.apps _ _) = true
@@ -240,6 +240,7 @@ theorem emit_cl : EmitCl cx SM SA where
     intro bs exp i a0 rest d fi b xs _ _ _ _ hfi _ _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
     show scX _ _ = true
     simpa [scX_apps, scX, mv_mem, findB_lt hfi] using na
+  con := fun _ _ _ _ _ _ ne => ne
   nil := ⟨fun _ _ => by show scX _ _ = true; simp [scX], fun _ _ => by show scX _ _ = true; simp [scX]⟩
   prim := by
     intro bs exp p as xs _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
@@ -340,16 +341,16 @@ theorem emitDef_scope {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
 theorem emitXs_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ e ∈ o, ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b →
       EngineLam.wfk ps.length (tr b) = true := by
-  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, _⟩ := emitXs_inv h
+  obtain ⟨_, _, _, ds, as, _, _, _, ⟨_, _, hds⟩, _, he, _⟩ := emitXs_inv h
   have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
   intro e hm ps res b hs hb
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-  obtain ⟨di, ty, v, b0, -, e2, e3⟩ := he'.2 j (by have := he'.1; omega)
+  obtain ⟨di, ty, v, b0, e1, e2, e3⟩ := he'.2 j (by have := he'.1; omega)
   rw [List.getElem?_eq_getElem hj, hje] at e2
   cases e2
   obtain ⟨bx, rfl, hw, -⟩ := emitDef_scope e3
   simp only at hs hb
-  rw [emitDef_ty e3, sigTy_piX] at hs
+  rw [emitDef_ty e3, sigTy_def ((hds ▸ WD_words _ : WD ds) _ (List.mem_of_getElem? e1))] at hs
   cases hs
   rw [List.length_map, strip_lamX] at hb
   cases hb

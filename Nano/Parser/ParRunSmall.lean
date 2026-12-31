@@ -43,6 +43,9 @@ theorem ty_small {st : St} (h3 : cw st.ty < 2 ^ 20) {w : Sh} (h : st.ty = some w
 
 theorem cw_none : cw none = 1 := rfl
 
+theorem width_ntS (o : Option Sh) : (ntS o).width = cw o := by unfold ntS; split <;> rfl
+theorem width_uwS (o : Option Sh) : (uwS o).width = cw o := by unfold uwS; split <;> rfl
+theorem cw_numS (v : Nat) : cw (numS v) = 1 := by unfold numS; split <;> rfl
 theorem width_getD (o : Option Sh) : (o.getD .nt).width = cw o := by cases o <;> rfl
 
 theorem joinS_small {a b w : Option Sh} (h : joinS a b = some w) (ha : cw a < 2 ^ 20) (hb : cw b < 2 ^ 20) : cw w < 2 ^ 20 := by
@@ -174,6 +177,14 @@ theorem small_pr {p n : Nat} {fs k : List Frame} {st st' : St} (hi : Small (.mkC
   · rw [hv, cw_some, hw]; decide
   · exact h6 u (List.mem_of_mem_drop hu)
 
+theorem small_bin {op : Nat} {fs k : List Frame} {st st' : St} (hi : Small (.mkBin op :: fs, st)) (h : stepF (.mkBin op) st = some (k, st')) : Small (k ++ fs, st') := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hi.tail
+  obtain ⟨rfl, y, x, r, e, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;>
+    refine ⟨h1, h2, h3, h4, h5, fun u hu => ?_, h7, h8, h9⟩ <;>
+    (rcases List.mem_cons.mp hu with rfl | hu
+     · first | (show 1 < 2 ^ 20; decide) | (unfold byteRN; simp only; split <;> (show 1 < 2 ^ 20; decide))
+     · exact h6 u (by rw [e]; simp [hu]))
+
 /-- the frames in four groups: `small_step` is proved per group (`small_step_0` … `small_step_3`), so that Lean elaborates
 the groups in parallel -/
 def Frame.grp : Frame → Fin 4
@@ -218,6 +229,8 @@ macro "small_frame" : tactic => `(tactic| (
           | exact h6' _
           | exact ⟨joinS_small ‹joinS _ _ = some _› (h6 _ (by rw [‹st.vals = _›]; simp)) (h6 _ (by rw [‹st.vals = _›]; simp)), h6' _⟩
           | exact ⟨h7, by rw [width_getD]; omega⟩
+          | exact ⟨h7, by rw [width_ntS]; omega⟩
+          | exact ⟨by rw [cw_numS]; decide, h6⟩
           | exact fun b hb => h7 b (List.mem_of_mem_take hb)
           | (intro _ hf; exact hf.elim)
           | exact ⟨by decide, h6' _⟩
@@ -256,7 +269,7 @@ theorem small_step_G {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame
   simp only [List.mem_cons] at h9
   have h9' : ∀ l, Frame.tyPair l ∈ fs → l.width < 2 ^ 20 := fun l hl => h9 l (Or.inr hl)
   have h6' : ∀ n, ∀ v ∈ st.vals.drop n, cw v.sh < 2 ^ 20 := fun n v hv => h6 v (List.mem_of_mem_drop hv)
-  cases f <;> (try (rename_i c _; cases c)) <;> first | (cases hf; done) | exact small_pr hi0 h | exact small_ctr rfl hi0 h | exact small_mkCallN hi0 h | small_frame
+  cases f <;> (try (rename_i c _; cases c)) <;> first | (cases hf; done) | exact small_pr hi0 h | exact small_bin hi0 h | exact small_ctr rfl hi0 h | exact small_mkCallN hi0 h | small_frame
 
 theorem small_step {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame} (hi : Small (f :: fs, st))
     (h : stepF f st = some (k, st')) : Small (k ++ fs, st') := by

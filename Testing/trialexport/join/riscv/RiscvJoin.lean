@@ -18,14 +18,15 @@ theorem on_riscv {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeCom
   h riscv compileC C_correctLO code input start call ⟨compiled, capacity, started, memory, fits⟩
 
 /-- **the right answer or a visible stop, on RISC-V** (programs with `Nat` / `Int`): too little work memory and a stop with -1; or the capacity is
-reached and a stop with -2; or, if it fits the output block, exactly `f input` -/
+reached and a stop with -2; or `f input` is longer than the output block and a stop with -3; or exactly `f input` -/
 theorem on_riscv_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h : NatTrial.RightOrStops src f)
     (code : CompiledA) (input : List UInt8) (start : riscv.State) (call : Call)
     (compiled : compileC (SrcC.mk src) = some code)
     (started : StartCorrect riscv start call code.code input) :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith riscv oomFlag start call finish)) ∨
     ((¬ NoCap src input) ∧ (∃ finish, StopsWith riscv capStatus start call finish)) ∨
-    (((f input).length ≤ 2 ^ 21) ∧
-      (((f input).length ≤ call.outputLength) → (∃ finish, EndsWith riscv start call (f input) finish))) :=
+    (((f input).length ≤ call.workLength / 8) ∧
+      (((call.outputLength < (f input).length) ∧ (∃ finish, StopsWith riscv roomStatus start call finish)) ∨
+        (((f input).length ≤ call.outputLength) ∧ (∃ finish, EndsWith riscv start call (f input) finish)))) :=
   h riscv (fun _ _ _ _ => True) compileC C_outcomeO code input start call ⟨compiled, started, trivial⟩
 end Trial

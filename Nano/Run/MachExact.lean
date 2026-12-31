@@ -1,6 +1,6 @@
 /- Machine bridge (Opus box E), exactness part: the remaining Gen emitters are `template.map encG`.
-`g26_exact` (LET / CONTINUE pop of w words = `popN`), `g32_bpush` (PUT / BPUSH = `bpushT 6`), `g32_bset` (`bsetT`),
-`g32_bnew` (a call of the routine at word 16).  Together with ExprExact / CallExact every word of a CG code block is an encG word
+`g26_exact` (LET / CONTINUE pop of w words = `popN`), `g32_bpush` (PUT / BPUSH = `bpushT 53`), `g32_bset` (`bsetT`),
+`g32_bnew` (a call of the routine at word 25).  Together with ExprExact / CallExact every word of a CG code block is an encG word
 of a J template (exit placeholders and patched jumps aside). -/
 import Nano.Run.ExprExact
 import Nano.Run.CallExact
@@ -52,8 +52,8 @@ theorem g32_bset (o : Buf) (u : UInt64) : g32 o 8 u = o ++ bsetT.map encG := by
   unfold g32; simp [bsetT]; gsimp
 
 /-- C's capacity jump `g13 0 h 6` from word h is the template's `jal x0 (6 − h)` -/
-theorem jal6 (q : Nat) (hq : q < 2 ^ 32) :
-    g13 0 (UInt64.ofNat q) 6 = encG (.jal 0 (((6 : Nat) : Int) - (q : Int))) := by
+theorem jal53 (q : Nat) (hq : q < 2 ^ 32) :
+    g13 1 (UInt64.ofNat q) 53 = encG (.jal 1 (((53 : Nat) : Int) - (q : Int))) := by
   unfold g13; simp only [encG]; congr 1
   apply UInt64.toNat.inj
   rw [iu_toNat]
@@ -61,30 +61,30 @@ theorem jal6 (q : Nat) (hq : q < 2 ^ 32) :
   omega
 
 theorem g32_bpush_any (o : Buf) (p u : UInt64) (h1 : p ≠ 1) (h2 : p ≠ 2) (h3 : p ≠ 3) (h5 : p ≠ 5) (h6 : p ≠ 6)
-    (h7 : p ≠ 7) (h8 : p ≠ 8) (ho : o.length + 6 < 2 ^ 32) :
-    g32 o p u = o ++ (bpushT 6 o.length).map encG := by
+    (h7 : p ≠ 7) (h8 : p ≠ 8) (ho : o.length + 7 < 2 ^ 32) :
+    g32 o p u = o ++ (bpushT 53 o.length).map encG := by
   have hh : ∀ l : Buf, bsize l = l.length.toUInt64 := fun _ => rfl
-  have j := jal6 (o.length + 6) (by omega)
+  have j := jal53 (o.length + 7) (by omega)
   unfold g32 g30
   simp [h1, h2, h3, h5, h6, h7, h8, hh, g83, bpush]
-  rw [show UInt64.ofNat o.length + 6 = UInt64.ofNat (o.length + 6) from by simp [UInt64.ofNat_add], j]
+  rw [show UInt64.ofNat o.length + 7 = UInt64.ofNat (o.length + 7) from by simp [UInt64.ofNat_add], j]
   simp [bpushT]; gsimp
 
-theorem g32_bpush (o : Buf) (u : UInt64) (ho : o.length + 6 < 2 ^ 32) : g32 o 9 u = o ++ (bpushT 6 o.length).map encG :=
+theorem g32_bpush (o : Buf) (u : UInt64) (ho : o.length + 7 < 2 ^ 32) : g32 o 9 u = o ++ (bpushT 53 o.length).map encG :=
   g32_bpush_any o 9 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
 
 /-- PUT (p = 4) is BPUSH's code (no `p == 4` branch in g32) -/
-theorem g32_put (o : Buf) (u : UInt64) (ho : o.length + 6 < 2 ^ 32) : g32 o 4 u = o ++ (bpushT 6 o.length).map encG :=
+theorem g32_put (o : Buf) (u : UInt64) (ho : o.length + 7 < 2 ^ 32) : g32 o 4 u = o ++ (bpushT 53 o.length).map encG :=
   g32_bpush_any o 4 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
 
 theorem jal1 (q : Nat) (hq : q < 2 ^ 32) :
     g13 0 (UInt64.ofNat q + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((q : Int) + 2))) := by
   unfold g13; show g5 0 _ = g5 0 _; rw [jal_off q hq]
 
-/-- BNEW (p = 5) is the call of the routine at word 16 -/
-theorem g32_bnew (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 5 u = o ++ [encG (.jal 1 (((16 : Nat) : Int) - (o.length : Int)))] := by
-  show g83 o (g13 1 (bsize o) 16) = _
-  have e : ((16 : UInt64) - bsize o) <<< 2 = iu (4 * (((16 : Nat) : Int) - (o.length : Int))) := by
+/-- BNEW (p = 5) is the call of the routine at word 25 -/
+theorem g32_bnew (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 5 u = o ++ [encG (.jal 1 (((25 : Nat) : Int) - (o.length : Int)))] := by
+  show g83 o (g13 1 (bsize o) 25) = _
+  have e : ((25 : UInt64) - bsize o) <<< 2 = iu (4 * (((25 : Nat) : Int) - (o.length : Int))) := by
     apply UInt64.toNat.inj
     rw [iu_toNat]
     simp [bsize, UInt64.toNat_shiftLeft, UInt64.toNat_sub, Nat.shiftLeft_eq]

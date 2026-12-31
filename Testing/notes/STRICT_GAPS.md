@@ -267,6 +267,10 @@ checked mode fails visibly on such a text until it gets one (unfold `@`, as the 
 8. A def that nobody calls and that would be refused if it were called with lists, such as `f b := bpush (g b b) 1` with `g b c := c`. By design: the
    ownership rules hold for every def of the text, and without a caller nothing says that the arguments are numbers (`Testing/nano/memory/free/README.md`).
 
+**Since programs free their lists (2026-12-30), ownership:** a def that nobody calls, in which nothing but a second, unused name shows that a parameter is a list, and that
+changes it: `def f (x : List UInt8) (j : UInt64) (u : Buf) : Buf := bpush (let z := u; u) j`.  Lean accepts it; nano takes `u` for a number and refuses (OwnSpec `wOk`).  Before,
+nano accepted it as long as nothing called `f`; with a call it was refused before, too.
+
 ## Counts
 
 "before" = the compiler of keep_round1_wave1 c20cb51 (fepipe, fefuel, fematch, compare, lexkw, termcheck, numsplit,
@@ -359,6 +363,21 @@ v + y` and `let v := 1; let w := a >>> 3; let y : UInt64 := v; y + w`; Lean reje
 an event: its amount literal is pending, and Lean defaults `v` to Nat there). That is the base hole, not the
 rewrite; rule (b) rejects both. Probes w01–w05 run them on this tree (wave1 ecd10d0 merged): rejected, as on wave1
 itself, which rejects every ascribed let of these probes (w03–w05 are Lean-valid).
+
+## Words where a declaration must stand (found by ATTACKS, 2026-12-30): wrong accept up to 3ead5591, repaired after it
+
+Smallest program that nano compiled and Lean refuses:
+
+    section
+    foo
+    end
+    def m (x : List UInt8) : List UInt8 := if true then x else x
+
+* **Cause.** Nothing marks the end of an enum in the words, so names behind it become its constructors. (a) nano writes `inductive Bool ..` in front of a program that uses `Bool`, `true`, `false` or `Option`; names behind an opening `section`
+  or `namespace` line then belonged to it. The check of the first word (`DsSpec.first`) saw only the scope line. (b) The word `Bool` behind an enum (`| red | blue Bool`, `deriving BEq Bool`) was not yet a name when the rule looked.
+* **Harm.** Junk words were ignored. No wrong value was found: the accepted programs compute what they compute without the junk. The specification accepted them too, so no theorem was contradicted.
+* **Repair.** Two rules say what must stand there: a declaration behind the opening scope lines, before any stage (`StrSpec.start`), and only a declaration or the end behind an enum (`DotSpec.go`).
+* **Test.** `Testing/nano/texts/stray.py`, and `lexgen.py stray` on `keep_round1_attacks`.
 
 ## Checks (final tree)
 

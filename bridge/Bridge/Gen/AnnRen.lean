@@ -79,6 +79,8 @@ theorem annOk_ren_aux : ∀ (m : Nat) (x : X), sizeOf x < m → ∀ (k : Nat) (�
                 ih body (by simp at hx ⊢; omega) k _ hb'⟩
               simp [renX, renX_shTy hD]
           | uw => rw [hv] at h; simp at h
+          | b8 => rw [hv] at h; simp at h
+          | big => rw [hv] at h; simp at h
           | nt => rw [hv] at h; simp at h
           | bf => rw [hv] at h; simp at h
           | ls => rw [hv] at h; simp at h

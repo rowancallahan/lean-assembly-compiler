@@ -14,7 +14,7 @@ def step(t):
 def nano(blob, i, o, mb): r = subprocess.run([NR, blob, i, o, mb], capture_output=True, text=True); assert os.path.getsize(o), (i, r.stderr)
 def build(t, text, c, name):
     p = f"{W}/{name}"; open(p + ".lean", "w").write(text); open(p + ".c", "w").write(c); nano(f"{V}/B2.bin", p + ".lean", p + ".rv", "600"); nano(f"{OUT}/w/jx86.bin", p + ".rv", p + ".x86", "1024")
-    for o in ("", "_cuts"): subprocess.run(["cc", "-O2", *(["-DCUTS"] if o else []), f'-DBLOB="{p}.x86"', p + ".c", "-o", p + o], check=True)
+    for o in ("", "_cuts"): subprocess.run(["cc", "-O2", *(["-DCUTS"] if o else []), "-DROOM=2097152", f'-DBLOB="{p}.x86"', p + ".c", "-o", p + o], check=True)
 def cuts(): return ",".join(map(str, R.choice([[1], [0, 1], [2, 0, 0, 1], [65536], [R.randint(1, 9) for _ in range(5)], [R.choice([0, 1, 1, 2, 3, 7, 40, 500]) for _ in range(9)] + [1]])))
 def one(t, name, n):
     """None, or the first difference; how many stops there were"""

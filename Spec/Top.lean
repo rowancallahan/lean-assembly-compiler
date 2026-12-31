@@ -69,6 +69,9 @@ def Call.blocks (call : Call) (codeStart : UInt64) (codeLength : Nat) : List (UI
   [(call.inputAddress, call.inputLength), (call.outputAddress, call.outputLength),
     (call.workAddress, call.workLength), (codeStart, codeLength)]
 
+/-- the longest input the theorems speak about, in bytes; may be raised -/
+def maxInput : Nat := 2 ^ 20
+
 /-- The hypotheses on the start state. -/
 structure StartCorrect (machine : Machine) (state : machine.State) (call : Call) (code input : List UInt8) :
     Prop where
@@ -76,7 +79,7 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
   codeLoaded : readMemory (machine.observe state) (machine.observe state).programCounter code.length = some code
   inputLoaded : readMemory (machine.observe state) call.inputAddress input.length = some input
   inputLength : call.inputLength = input.length
-  inputSmall : input.length ≤ 2 ^ 20
+  inputSmall : input.length ≤ maxInput
   returnRegister : (machine.observe state).register machine.mapping.returnAddress = call.returnAddress
   inputRegister : (machine.observe state).register machine.mapping.inputAddress = call.inputAddress
   lengthRegister : (machine.observe state).register machine.mapping.inputLength = input.length.toUInt64
@@ -84,6 +87,7 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
   workTopRegister : (machine.observe state).register machine.mapping.workTop =
     call.workAddress + call.workLength.toUInt64
   outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
+  outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
   codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
   returnAligned : call.returnAddress.toNat % 4 = 0
   workAligned : call.workAddress.toNat % 8 = 0

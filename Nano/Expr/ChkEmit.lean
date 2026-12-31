@@ -17,8 +17,9 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
     simp only at h
   · cases h
-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
-    cases hl : ds.getLast? with
+  generalize hds : ds.map DefI.words = dw at h
+  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
+    cases hl : dw.getLast? with
     | none => simp [hl] at h; cases h
     | some dl =>
       cases hmd : isMain dl
@@ -28,7 +29,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
     rw [ite_eq_left trivial] at h
@@ -43,7 +44,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rotate_left
     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
     rw [ite_eq_left hfn] at h
-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
     rotate_left
     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
     rw [ite_eq_left hsig] at h
@@ -58,7 +59,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     have ho : o' = o := by cases h; rfl
     subst ho
     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
-    simp only [h0, h2, hpd, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
+    simp only [h0, h2, hpd, hds, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
     simp
   · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
     cases h
@@ -76,8 +77,9 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
     simp only at h
   · cases h
-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
-    cases hl : ds.getLast? with
+  generalize hds : ds.map DefI.words = dw at h
+  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
+    cases hl : dw.getLast? with
     | none => simp [hl] at h; cases h
     | some dl =>
       cases hmd : isMain dl
@@ -87,7 +89,7 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
     rw [ite_eq_left trivial] at h
@@ -102,7 +104,7 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rotate_left
     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
     rw [ite_eq_left hfn] at h
-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
     rotate_left
     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
     rw [ite_eq_left hsig] at h

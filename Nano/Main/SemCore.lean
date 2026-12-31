@@ -192,7 +192,7 @@ def Sem (κ : Nat) (p : List DefA) (inp : List UInt8) : Except Stop (List UInt8)
   | none => .error .stuck
 
 /-- Gen's buffer capacity (`C.g_999`) -/
-def κC : Nat := 2097152
+def κC : Nat := 268435456
 
 /-- an IF on evaluated operands: the comparison table's test picks the arm (the one Sem fact about `ite` the stages use) -/
 theorem ev_ite_w {cx : Ctx} {c : Nat} {a b t e : Nd} {env : List W} {x y : UInt64} (hc : CmpTab.CmpOk c)

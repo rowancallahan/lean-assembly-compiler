@@ -3,11 +3,14 @@
 Nano/Main/TopOn.lean.  The frozen `CompileCorrect` (Spec/Alloc.lean) speaks only of runs that have an output, so the
 stop cases are stated here, outside Spec/, as a proposal for the owner.  Reader-level theorems: Main/CleanStop.lean. -/
 import Nano.Main.TopOn
+import Nano.SelfHost.Bridge.TopOk
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
 
 /-- the status of a run that stopped at the buffer capacity: −2 (`oomFlag`, out of work memory, is −1) -/
 def capStatus : UInt64 := 0xFFFFFFFFFFFFFFFE
+/-- the status of a run whose output is longer than the output block: −3 -/
+def roomStatus : UInt64 := 0xFFFFFFFFFFFFFFFD
 
 /-- **a clean stop with status `status`**: the run returns to the caller and halts, the status register holds `status`,
 the output length register holds 0, every byte outside the work block is unchanged (so the whole output block is
@@ -40,8 +43,8 @@ def EndsWith (machine : Machine) (startState : machine.State) (call : Call) (out
 loader contract, `True` where there is none). For a correctly started run:
 * too little work memory: a clean stop with status −1, whatever `Sem` says;
 * enough work memory and `Sem` stops at the capacity: a clean stop with status −2;
-* enough work memory and `Sem` gives `out`: `out` has at most 2^21 bytes, and if it fits the output block the run ends
-  normally with `out`. -/
+* enough work memory and `Sem` gives `out`: `out` has at most as many bytes as the work memory has words; if it fits the output block the run ends
+  normally with `out`, else it is a clean stop with status −3. -/
 def CompileOutcome (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) : Prop :=
   ∀ (src : List UInt8) (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
@@ -51,8 +54,9 @@ def CompileOutcome (machine : Machine) (ld : machine.State → Call → List UIn
       ∃ finishState, StopsWith machine oomFlag startState call finishState) ∧
     ((memoryNeeded compiled input ≤ call.workLength) → ∀ p, (pOf src = some p) →
       ((Sem κC p input = .error .cap) → ∃ finishState, StopsWith machine capStatus startState call finishState) ∧
-      (∀ out, (Sem κC p input = .ok out) → (out.length ≤ 2 ^ 21) ∧
-        ((out.length ≤ call.outputLength) → ∃ finishState, EndsWith machine startState call out finishState)))
+      (∀ out, (Sem κC p input = .ok out) → (out.length ≤ call.workLength / 8) ∧
+        ((out.length ≤ call.outputLength) → ∃ finishState, EndsWith machine startState call out finishState) ∧
+        ((call.outputLength < out.length) → ∃ finishState, StopsWith machine roomStatus startState call finishState)))
 
 variable {T : GTarget}
 
@@ -76,26 +80,31 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
   have hl16 := Nat.le_max_left 16 (MspV (fun _ => none) p x)
   have hlM := Nat.le_max_right 16 (MspV (fun _ => none) p x)
   have h24 := Msp_ge (ov := fun _ => none) p x
-  rcases gen_HDM hG.gen hG.lin OvOK.none x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+  rcases gen_HDM hG.gen (OvOK.none hG.gen hG.lin) x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', -⟩ | ⟨-, hS⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
   · obtain ⟨s', r, pc, st, rest⟩ := host_stop L I hC sc hld (by omega) (fk := .cap) (by decide) hS
     exact ⟨s', r, pc, st.trans (by decide), rest⟩
   · omega
 
-/-- an output is a buffer, so it has at most 2^21 bytes (for a run with enough work memory) -/
+/-- an output is a list in the work memory, one word for each byte -/
 theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
     (hx : x.length ≤ 2 ^ 20) (hSem : SemF κC p x = .ok y) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
-    (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ 2 ^ 21 := by
+    (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ wl / 8 := by
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
-  have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP hL OvOK.none x hx [] (wb + 16) ((wb + wl) / 8 * 8)
-    (startH (wb + 16)) (.start (by omega) (by omega) (by decide) (by omega))
+  have h24 : 248 ≤ Msp p x := Msp_ge (ov := fun _ => none) p x
+  have e : (wb + wl) / 8 * 8 - 8 = wb + 16 + (wl / 8 * 8 - 24) := by omega
+  obtain ⟨a, l, H', hs, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8)
+    (startH (wb + 16)) (.start (by omega) (by unfold nSizes; omega) (by omega))
   · rw [hSem] at hS; cases hS
-    have hl : l.length ≤ κC := hB.2.2.2.2.1
-    rw [List.length_map]; exact hl
-  · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hr
+    have T := semAtF_lo (pcOf κC (wb + 16) (UInt64.ofNat x.length) (inpW x) [] (fun _ => none)) p ((wb + wl) / 8 * 8 - 8) (fun _ _ q => by cases q) (p.length - 1) []
+      ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) (Nat.le_refl _) (by show wb + 16 + 8 * nSizes + 8 ≤ _; unfold nSizes; omega)
+    rw [hs] at T
+    have T : H'.top ≤ (wb + wl) / 8 * 8 - 8 := T
+    obtain ⟨b1, -, b3, -, b5, -⟩ := hB.at.2
+    rw [List.length_map]; omega
+  · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 24) = .error .room := by unfold RSV; rw [← e]; exact hr
     have := room_lt (by omega) (by omega) (by omega) hr'
     have hle : Msp p x ≤ wl := Nat.le_trans hlM hmem
     unfold Msp MspV at hle; exfalso; omega
@@ -117,7 +126,7 @@ theorem C_outcome_g (L : T.Laws) (hH : HaltsAbsent T.M) (gen : List UInt8 → Li
     · obtain ⟨f, r, pc, st, ol, fr, kp, cf⟩ := run_room L hE hwin hG hc.1 hc.2 sc hld hlt
       exact ⟨f, r, pc, st, ol, fr, kp, cf, halted_of hH sc (Nat.zero_le _) pc (fun a _ hw => fr a hw) cf⟩
     · obtain rfl : p0 = p' := Option.some.inj (hpo.symm.trans hp')
-      refine ⟨fun hS => ?_, fun out hS => ⟨?_, fun hfit => ?_⟩⟩
+      refine ⟨fun hS => ?_, fun out hS => ⟨?_, fun hfit => ?_, fun hlong => ?_⟩⟩
       · obtain ⟨f, r, pc, st, ol, fr, kp, cf⟩ := run_cap L hE hwin hG hc.1 hc.2 sc hld (hS0.cap hS) hmem
         exact ⟨f, r, pc, st, ol, fr, kp, cf, halted_of hH sc (Nat.zero_le _) pc (fun a _ hw => fr a hw) cf⟩
       · have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
@@ -125,6 +134,8 @@ theorem C_outcome_g (L : T.Laws) (hH : HaltsAbsent T.M) (gen : List UInt8 → Li
         exact out_le hG.gen hG.lin sc.inputSmall ((hS0.sem _ _ _).2 hS) sc.workAligned (by omega) (by omega) hmem
       · obtain ⟨f, r, pc, st, rd, ol, fr, kp, cf⟩ := run_ok L hE hwin hG hc.1 hc.2 sc hld ((hS0.sem _ _ _).2 hS) hfit hmem
         exact ⟨f, r, pc, st, rd, ol, fr, kp, cf, halted_of hH sc hfit pc fr cf⟩
+      · obtain ⟨f, r, pc, st, ol, fr, kp, cf⟩ := run_full L hE hwin hG hc.1 hc.2 sc hld ((hS0.sem _ _ _).2 hS) hlong hmem
+        exact ⟨f, r, pc, st.trans (by decide), ol, fr, kp, cf, halted_of hH sc (Nat.zero_le _) pc (fun a _ hw => fr a hw) cf⟩
   · cases compiles
 
 end NanoMain

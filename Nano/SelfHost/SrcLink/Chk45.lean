@@ -5,6 +5,26 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex331 : lexAll (x331.length + 1) x331 = some w331 := by decide +kernel
+theorem tok331 : tokens w331 = some S331 := by decide +kernel
+theorem nl331 : x331.getLast? = some 10 := by decide +kernel
+theorem chk331 : chkDef (pDef F D331 T331) di331 d331 T332 = true := by decide +kernel
+theorem lex332 : lexAll (x332.length + 1) x332 = some w332 := by decide +kernel
+theorem tok332 : tokens w332 = some S332 := by decide +kernel
+theorem nl332 : x332.getLast? = some 10 := by decide +kernel
+theorem chk332 : chkDef (pDef F D332 T332) di332 d332 T333 = true := by decide +kernel
+theorem lex333 : lexAll (x333.length + 1) x333 = some w333 := by decide +kernel
+theorem tok333 : tokens w333 = some S333 := by decide +kernel
+theorem nl333 : x333.getLast? = some 10 := by decide +kernel
+theorem chk333 : chkDef (pDef F D333 T333) di333 d333 T334 = true := by decide +kernel
+theorem lex334 : lexAll (x334.length + 1) x334 = some w334 := by decide +kernel
+theorem tok334 : tokens w334 = some S334 := by decide +kernel
+theorem nl334 : x334.getLast? = some 10 := by decide +kernel
+theorem chk334 : chkDef (pDef F D334 T334) di334 d334 T335 = true := by decide +kernel
+theorem lex335 : lexAll (x335.length + 1) x335 = some w335 := by decide +kernel
+theorem tok335 : tokens w335 = some S335 := by decide +kernel
+theorem nl335 : x335.getLast? = some 10 := by decide +kernel
+theorem chk335 : chkDef (pDef F D335 T335) di335 d335 T336 = true := by decide +kernel
 theorem lex336 : lexAll (x336.length + 1) x336 = some w336 := by decide +kernel
 theorem tok336 : tokens w336 = some S336 := by decide +kernel
 theorem nl336 : x336.getLast? = some 10 := by decide +kernel
@@ -21,9 +41,5 @@ theorem lex339 : lexAll (x339.length + 1) x339 = some w339 := by decide +kernel
 theorem tok339 : tokens w339 = some S339 := by decide +kernel
 theorem nl339 : x339.getLast? = some 10 := by decide +kernel
 theorem chk339 : chkDef (pDef F D339 T339) di339 d339 T340 = true := by decide +kernel
-theorem lex340 : lexAll (x340.length + 1) x340 = some w340 := by decide +kernel
-theorem tok340 : tokens w340 = some S340 := by decide +kernel
-theorem nl340 : x340.getLast? = some 10 := by decide +kernel
-theorem chk340 : chkDef (pDef F D340 T340) di340 d340 T341 = true := by decide +kernel
 
 end SrcGen

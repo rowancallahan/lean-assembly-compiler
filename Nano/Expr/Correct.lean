@@ -528,7 +528,7 @@ theorem let_ok {P cx cxe res k Kont pr s w v b} (hv : NodeOK P cx cxe res k Kont
       exact ⟨vb, Ev.lt ha hvb, hRb⟩
   | true =>
     simp only [ite_true] at he
-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
+    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
     all_goals try cases he
     rcases heb : emit cxe ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨xb, sb⟩ <;>
       rw [heb] at he <;> simp only at he
@@ -1009,6 +1009,34 @@ theorem cont_ok {P cx cxe res k Kont e} (H : Hyp P cx cxe res k Kont) (he0 : Nod
       exact ⟨v', Ev.call (EvL.mv cxe.j (.cons (.bv hfv) hvs)) hl hs hb, hR'⟩
     | _ => simp at he
 
+/-- one field has the field's value -/
+theorem ev_one {cx e env r} (h : ev cx (.pair [e]) env = .ok r) : ∃ x, ev cx e env = .ok (.inl x) ∧ r = .inl x := by
+  obtain ⟨xs, h1, rfl⟩ := ev_pair h
+  obtain ⟨x, ys, h2, h3, rfl⟩ := evL_cons h1
+  rw [evL_nil h3]; exact ⟨x, h2, by simp⟩
+
+/-- a conversion between bytes and words keeps the word -/
+theorem con_ok {P cx cxe res k Kont b e} (ih : NodeOK P cx cxe res k Kont e) : NodeOK P cx cxe res k Kont (.con b e) := by
+  intro bs exp x sh env venv he hr hfu
+  simp only [emit, bind, Option.bind] at he
+  rcases h1 : emit cxe bs (some .uw) e with _ | ⟨y, s⟩ <;> rw [h1] at he <;> simp only at he
+  · cases he
+  split at he
+  case isFalse => cases he
+  rename_i hs; subst hs; cases he
+  have key : ∀ q, ev cx (Na.con b e).erase env = .ok q → ∃ ws, ev cx e.erase env = .ok (.inl ws) ∧ q = .inl ws := by
+    intro q hq
+    cases b with
+    | false => exact ev_one hq
+    | true =>
+      obtain ⟨x1, h2, rfl⟩ := ev_one hq
+      obtain ⟨x2, h3, e2⟩ := ev_one h2; cases e2
+      exact ev_one h3 |>.elim fun x3 h => ⟨x3, h.1, h.2⟩
+  refine ⟨fun ws hws => ?_, fun st r hws _ => ?_⟩
+  · obtain ⟨ws', h2, e2⟩ := key _ hws; cases e2
+    exact (ih _ _ _ _ _ _ h1 hr hfu).1 _ h2
+  · obtain ⟨ws', h2, e2⟩ := key _ hws; cases e2
+
 /-! ## all nodes -/
 mutual
 theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, NodeOK P cx cxe res k Kont e
@@ -1024,6 +1052,7 @@ theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, Nod
   | .call _ as => call_ok H (nodeL_ok H as)
   | .prim _ as => prim_ok H.inp H.cap (nodeL_ok H as)
   | .blt _ as => blt_ok (nodeL_ok H as)
+  | .con _ e => con_ok (node_ok H e)
   | .nil l => nil_ok l
   | .loop _ _ => loop_ok
   | .cont (.pair cs) => cont_ok H (node_ok H (.pair cs)) (fun cs' h => by cases h; exact nodeL_ok H cs)
@@ -1035,6 +1064,7 @@ theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, Nod
   | .cont (.call i as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.blt p as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
+  | .cont (.con b e) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_ok H (node_ok H _) (fun _ h => by cases h)
@@ -1072,7 +1102,10 @@ theorem annot_erase : ∀ (e : Nd) st b st', annot e st = some (b, st') → b.er
     rcases h2 : annot c s1 with _ | ⟨c', s2⟩ <;> rw [h2] at h <;> simp at h
     obtain ⟨rfl, -⟩ := h; simp [Na.erase, annot_erase v _ _ _ h1, annot_erase c _ _ _ h2]
   | .pair cs, st, b, st', h => by
-    rcases annot_pair_some h with ⟨cs', h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ <;> have h2 := annotL_erase _ _ _ _ h1
+    rcases annot_pair_some h with ⟨cs', h1, rfl⟩ | ⟨a, a', rfl, h1, rfl⟩ | ⟨op, x, y, a', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ <;>
+      first | have h2 := annotL_erase _ _ _ _ h1 | have h2 := annot_erase _ _ _ _ h1
+    · simp [Na.erase, h2]
+    · simp [Na.erase, h2, ParSpec.hide]
     · simp [Na.erase, h2]
     · simpa [Na.erase, Na.eraseL, bltNd] using h2
     · simpa [Na.erase, Na.eraseL, bltNd] using h2

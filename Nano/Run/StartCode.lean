@@ -54,77 +54,87 @@ end CallProbe
 namespace Templates
 open CallProbe C GenRef
 
-/-- the start code at word S (main at word w): set-up, call, copy loop, exit -/
+/-- a stop: status, length 0, back to the caller -/
+def exitT (imm : Int) : List J := [.addi 10 0 imm, .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1]
+
+/-- the start code at word S (main at word w): the word below the top of the work block (x31 + 8 after main) holds the length of the output block; set-up, call; an output that
+does not fit: to the stop with status -3 behind the end; else copy loop, exit -/
 def startJ (S w : Nat) : List J :=
-  [.addi 30 12 24, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1,
-   .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .sd 0 12 16,
-   .jal 1 ((w : Int) - ((S + 12 : Nat) : Int)),
-   .ld 5 31 0, .ld 7 5 0, .bne 7 0 4, .addi 10 0 1, .addi 11 0 0, .jal 0 12,
+  [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .addi 31 31 (-8), .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1,
+   .sd 14 31 0, .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .jal 1 (((100 : Nat) : Int) - ((S + 13 : Nat) : Int)),
+   .jal 1 ((w : Int) - ((S + 14 : Nat) : Int)),
+   .ld 5 31 0, .ld 7 5 0, .ld 30 31 8, .bgeu 30 7 2, .jal 0 19,
+   .bne 7 0 4, .addi 10 0 1, .addi 11 0 0, .jal 0 12,
    .addi 11 7 0, .addi 6 5 16, .addi 14 13 0,
    .beq 7 0 7, .ld 15 6 0, .sb 15 14 0, .addi 6 6 8, .addi 14 14 1, .addi 7 7 (-1), .jal 0 (-6),
-   .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1]
+   .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++ exitT (-3)
 
-/-- the words of `bnew` with nano's capacity -/
-theorem takeT_lit : takeT 1 16 2097152 = [.ld 6 30 (-8), .beq 6 0 7, .alu 2 5 30 6, .ld 6 5 0, .sd 6 30 (-8), .sd 0 5 0, .jal 0 18, .jal 0 0, .addi 5 30 (-8),
-    .addi 6 0 4, .slli 6 6 11, .addi 6 6 0, .slli 6 6 11, .addi 6 6 16, .alu 1 6 6 30, .bgeu 31 6 2, .jal 0 (-31), .addi 7 0 1024, .slli 7 7 11, .addi 7 7 0,
-    .sd 0 5 0, .sd 7 5 8, .addi 30 6 0, .sd 0 30 (-8), .addi 31 31 (-8), .bgeu 31 30 2, .jal 0 (-41), .sd 5 31 0, .jalr 0 1] := rfl
-
-/-- the words 1 .. of every program: the two exits, `giveT` at word 11, `takeT` at word 16 -/
+/-- the words 1 .. of every program: the two exits, `giveT` at word 11, `headT` and `takeT` at word 25, `growT` at word 53, `initT` at word 100 -/
 def stubT : List J :=
   [.addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
-  giveT ++ takeT 1 16 2097152
+  giveT ++ headT ++ takeT 1 29 ++ growT 53 ++ initT
 
 /-- the stubs (word 0 = the jump to the start code at word S) -/
 def stubJ (S : Nat) : List J := .jal 0 (S : Int) :: stubT
 
-theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C 2097152 := by
+theorem takeT_len : (takeT 1 29).length = 24 := by decide +kernel
+theorem growT_len : (growT 53).length = 47 := by decide +kernel
+
+theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C := by
   have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
-    .ld 8 12 8, .jalr 0 1] ++ giveT) ++ takeT 1 16 2097152) := h
-  exact ⟨by simpa using h'.left.right, by simpa [giveT] using h'.right⟩
+    .ld 8 12 8, .jalr 0 1] ++ giveT) ++ headT ++ takeT 1 29 ++ growT 53 ++ initT) := h
+  exact ⟨by simpa using h'.left.left.left.left.right, by simpa [giveT, sizeT, headT] using h'.left.left.left.right, by simpa [giveT, headT, sizeT] using h'.left.left.right,
+    by simpa [giveT, headT, sizeT, takeT_len] using h'.left.right, by simpa [giveT, headT, sizeT, takeT_len, growT_len] using h'.right⟩
 
 /-- the word of the first def -/
-def stubN : Nat := 45
+def stubN : Nat := 109
 
 theorem stubJ_len (S : Nat) : (stubJ S).length = stubN := by
-  have : stubT.length = 44 := by decide +kernel
+  have : stubT.length = 108 := by decide +kernel
   rw [stubJ, List.length_cons, this]; rfl
 
-theorem startJ_len (S w : Nat) : (startJ S w).length = 33 := rfl
-
-theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 12).map encG := by
-  have i0 : iu 0 = 0 := by decide
-  have i16 : iu 16 = 16 := by decide
-  have i24 : iu 24 = 24 := by decide
-  have im : iu (-1) = g_901 := by decide
-  have i8 : iu 8 = 8 := by decide
-  have i44 : iu (4 * 4) = 16 := by decide
-  simp [stH, startJ, encG, g83, bpush, i0, i16, i24, im, i8]
+theorem startJ_len (S w : Nat) : (startJ S w).length = 43 := rfl
 
 /-- every Gen jump word is a J jal (no range condition at the word level) -/
 theorem g13_any (rd a b : UInt64) : g13 rd a b = encG (.jal rd.toNat ((b.toNat : Int) - (a.toNat : Int))) := by
   unfold g13; simp only [encG]
   rw [Fixup.off_eq, iu_ofInt]; simp [Nat.toUInt64]
 
-theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 33 < 2 ^ 32) :
+theorem stH_exact (o : Buf) (ho : o.length + 43 < 2 ^ 32) : stH o = o ++ ((startJ o.length 0).take 14).map encG := by
+  have i0 : iu 0 = 0 := by decide
+  have i16 : iu 16 = 16 := by decide
+  have i24 : iu 240 = 240 := by decide
+  have im : iu (-1) = g_901 := by decide
+  have im8 : iu (-8) = g_908 := by decide
+  have i8 : iu 8 = 8 := by decide
+  have i44 : iu (4 * 4) = 16 := by decide
+  have e : (bsize (o ++ [g10 30 12 240, g2 g_19 5 31 2 3, g2 g_19 1 31 31 3, g10 31 31 g_908, g4 7 31 30 16, g10 10 0 g_901, g10 11 0 0, g2 g_103 0 0 1 0, g12 14 31 0, g12 1 12 0, g12 8 12 8, g10 28 10 0,
+      g10 29 11 0])).toNat = o.length + 13 := by simp [bsize]; omega
+  simp only [stH, g83, bpush, List.append_assoc, List.cons_append, List.nil_append, g13_any, e]
+  simp [startJ, exitT, encG, i0, i16, i24, im, im8, i8]
+
+theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 43 < 2 ^ 32) :
     startW o w = o ++ (startJ o.length w.toNat).map encG := by
   have i0 : iu 0 = 0 := by decide
   have i16 : iu 16 = 16 := by decide
-  have i24 : iu 24 = 24 := by decide
+  have i24 : iu 240 = 240 := by decide
   have im : iu (-1) = g_901 := by decide
+  have im8 : iu (-8) = g_908 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
   have i47 : iu (4 * 7) = 28 := by decide
   have i1 : iu 1 = 1 := by decide
   unfold startW stT
-  rw [stH_exact]
+  rw [stH_exact _ ho]
   simp only [g83, bpush, bsize, g13_any]
   have i28 : iu 28 = 28 := by decide
-  have e27 : (UInt64.ofNat o.length + 28).toNat = o.length + 28 := by
+  have im3 : iu (-3) = g_903 := by decide
+  have e33 : (UInt64.ofNat o.length + 33).toNat = o.length + 33 := by
     rw [UInt64.toNat_add]; simp; omega
-  have e21 : (UInt64.ofNat o.length + 28 - 6).toNat = o.length + 22 := by
-    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, e27]; simp), e27]; simp
-  simp [startJ, encG, i0, i16, i24, im, i8, i1, i28, Nat.toUInt64, e21]
-  refine ⟨?_, ?_, ?_⟩ <;> congr 2 <;> omega
+  have e27 : (UInt64.ofNat o.length + 33 - 6).toNat = o.length + 27 := by
+    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, e33]; simp), e33]; simp
+  simp [startJ, exitT, encG, i0, i16, i24, im, im8, im3, i8, i1, i28, Nat.toUInt64, e27]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> congr 2 <;> omega
 
 theorem g34_words : g34 bnew g_999 = 0 :: stubT.map encG := by decide +kernel
 

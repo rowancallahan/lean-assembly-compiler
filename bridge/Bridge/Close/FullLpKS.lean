@@ -50,8 +50,8 @@ theorem kind_thmRK {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allE
     have hT := casesThm_Ts name Γ' l r S' rhs'
     have e1 : (casesThm name Γ' l r S' rhs').Ts.take ((casesThm name Γ' l r S' rhs').Ts.length - 2) =
         (Γ'.map trS).reverse := by rw [hT]; simp
-    have e2 : inhE (trS l) = inhS l := by simp [inhE, shOfE_trS]
-    have e3 : inhE (trS r) = inhS r := by simp [inhE, shOfE_trS]
+    have e2 : inhE (trS l) = inhS l := inhE_trS _
+    have e3 : inhE (trS r) = inhS r := inhE_trS _
     show csB _ _ _ _ _ _ _ _ _ _ _ _ = true
     rw [e1, e2, e3]
     refine csB_tab _ (isAux_of_eq hk0) hok' ⟨hgood.1, hgood.2.1, hgood.2.2.1⟩ (fun s hs => ?_)

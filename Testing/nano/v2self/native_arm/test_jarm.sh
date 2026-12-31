@@ -1,6 +1,6 @@
 #!/bin/sh
 # test_jarm.sh [WORKDIR]: build the J -> ARM translator (Nano/Codegen/JArm.lean) with B2 and check it (UNPROVEN glue):
-#  1. examples + edge + edge_blt: translated code runs like B2's RISC-V code and GenArm's (GA_arm.bin), 5 inputs each
+#  1. examples + edge + edge_blt + memory/grow/programs (lists that grow): translated code runs like B2's RISC-V code and GenArm's (GA_arm.bin), 5 inputs each
 #     (edge_blt: the signed compare, Gen's `blt`; test_jx86.sh runs edge/ and edge_blt/ too)
 #  2. translator fixpoint: jarm_arm = jarm_rv(jarm_rv) reproduces itself
 #  3. C with the translator back end (self_N): N_rv (B2-built) -> N_arm -> N_arm (fixpoint), = jarm(B2(self_N))
@@ -15,8 +15,8 @@ fail() { echo "FAIL: $*"; exit 1; }
 python3 "$D/build_jarm.py"
 Q "$V/B2.bin" < "$D/jarm_input.txt" > "$W/jarm_rv.bin"; [ -s "$W/jarm_rv.bin" ] || fail "B2 rejects the translator"
 Q "$V/B2.bin" < "$D/self_N_input.txt" > "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_N"
-n=0
-for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean; do
+n=0; full=0; FULL=$(printf 'shim_rv: status -2, 0 output bytes\n' | od -v -An -tx1 | tr -d ' \n')
+for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean "$V"/../memory/grow/programs/*.lean; do
   grep -v '^--' "$f" > "$W/p.src"; Q "$V/B2.bin" < "$W/p.src" > "$W/p.rv"; Q "$W/jarm_rv.bin" < "$W/p.rv" > "$W/p.ja"
   A "$D/GA_arm.bin" < "$W/p.src" > "$W/p.ga"; [ -s "$W/p.ja" ] || fail "translator rejects $f"
   for x in "" "a" "hello world" "$(seq 1 300)" "$(printf '\377\000\001')"; do
@@ -24,10 +24,13 @@ for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean; do
     r2=$(printf '%s' "$x" | qemu-aarch64 "$W/shim_arm" "$W/p.ja" 2>&1 | od -v -An -tx1 | tr -d ' \n')
     r3=$(printf '%s' "$x" | qemu-aarch64 "$W/shim_arm" "$W/p.ga" 2>&1 | od -v -An -tx1 | tr -d ' \n')
     r2=$(echo "$r2" | sed 's/7368696d5f61726d/7368696d5f7276/'); r3=$(echo "$r3" | sed 's/7368696d5f61726d/7368696d5f7276/')
-    [ "$r1" = "$r2" ] || fail "run $f (translated)"; [ "$r1" = "$r3" ] || fail "run $f (GenArm)"
+    [ "$r1" = "$r2" ] || fail "run $f (translated)"; 
+    # GenArm's lists do not grow: at 2^21 numbers it stops, status -2 and no output.  Allowed for the growing lists only
+    case $f in */memory/grow/*) [ "$r3" = "$FULL" ] && { full=$((full + 1)); continue; };; esac
+    [ "$r1" = "$r3" ] || fail "run $f (GenArm)"
   done; n=$((n + 1))
 done
-echo "PASS examples + edge + edge_blt: $n programs x 5 inputs (RISC-V = translated = GenArm)"
+echo "PASS examples + edge + edge_blt + growing lists: $n programs x 5 inputs (RISC-V = translated = GenArm; $full runs with a list too long for GenArm)"
 Q "$W/jarm_rv.bin" < "$W/jarm_rv.bin" > "$W/jarm_arm.bin"; A "$W/jarm_arm.bin" < "$W/jarm_rv.bin" | cmp -s - "$W/jarm_arm.bin" || fail "translator fixpoint"
 echo "PASS translator fixpoint ($(wc -c < "$W/jarm_arm.bin") bytes)"
 Q "$W/N_rv.bin" < "$D/self_N_input.txt" > "$W/N_arm.bin"; A "$W/N_arm.bin" < "$D/self_N_input.txt" | cmp -s - "$W/N_arm.bin" || fail "self_N fixpoint"

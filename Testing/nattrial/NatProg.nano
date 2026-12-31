@@ -2,7 +2,7 @@ def nano_push : Nat → Buf → Buf
   | 0, b => b
   | n + 1, b => nano_push n (bpush b 0)
 
-def nano_trap (a : UInt64) : UInt64 := bsize (nano_push 2097153 bnew)
+def nano_trap (a : UInt64) : UInt64 := bsize (nano_push 268435457 bnew)
 
 def nano_nadd (a b : UInt64) : UInt64 := (let c := a + b; if c < a then nano_trap c else c)
 

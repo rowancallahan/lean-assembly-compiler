@@ -44,7 +44,7 @@ theorem m_on_${T}_or_stops (code : CompiledA) (input : List UInt8) (start : $M.S
     (started : StartCorrect $M start call code.code input)$L :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith $M oomFlag start call finish)) ∨
     ((¬ NoCap nano.src input) ∧ (∃ finish, StopsWith $M capStatus start call finish)) ∨
-    (((m input).length ≤ 2 ^ 21) ∧
+    (((m input).length ≤ call.workLength / 8) ∧
       (((m input).length ≤ call.outputLength) → (∃ finish, EndsWith $M start call (m input) finish))) :=
   Trial.on_${T}_or_stops nano.correct.2 code input start call compiled started$LDA
 X

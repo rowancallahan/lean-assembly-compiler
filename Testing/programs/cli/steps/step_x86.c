@@ -13,8 +13,11 @@
 #define MUST(c) do { if (!(c)) { fprintf(stderr, "stopped: %s\n", #c); exit(3); } } while (0)
 __asm__(".section .rodata\n.globl blob, blob_end\nblob: .incbin \"" BLOB "\"\nblob_end: .byte 0\n.text\n");
 extern const unsigned char blob[], blob_end[];
-enum { CODE = 15 << 20, IN = 1 << 20, OUT = 15 << 20, PIECE = 1 << 16, STATE = 1 << 16 };
-static const unsigned long WORK = 0xC0000000UL - 0x88000000UL;
+#ifndef ROOM
+#define ROOM OUT          /* what a step may write; the test makes it small, so that steps stop */
+#endif
+enum { CODE = 15 << 20, IN = 1 << 20, OUT = 108 << 20, PIECE = 1 << 16, STATE = 1 << 16 };
+static const unsigned long WORK = 0xC0000000UL - 0x8A000000UL;
 static unsigned char *code, *in, *out, *work, state[STATE], piece[PIECE];
 static long args, states, stops;
 static unsigned char *at(unsigned long a, unsigned long n, int prot) { void *p = mmap((void *)a, n, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0); MUST(p == (void *)a); return p; }
@@ -23,12 +26,12 @@ static int step(int end, const unsigned char *p, long n) {
     long k = args; MUST(k + 5 + states + n <= IN);
     in[k++] = end; for (int i = 24; i >= 0; i -= 8) in[k++] = states >> i;
     memcpy(in + k, state, states); k += states; memcpy(in + k, p, n); k += n;
-    register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = k, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out;
+    register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = k, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out, r9 __asm__("r9") = ROOM;
     long top = (long)work + WORK, entry = (long)code;
     __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n"
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
-        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
+        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
     if (rdi < 0) { stops++; return 0; }      /* -1, -2; -3 when it comes */
     MUST(rdi <= 1 && rsi >= 5 && rsi <= OUT);
     unsigned char *e = out + rsi - 5; long z = (long)e[0] << 24 | e[1] << 16 | e[2] << 8 | e[3]; MUST(z <= STATE && z <= rsi - 5);
@@ -39,7 +42,7 @@ static int step(int end, const unsigned char *p, long n) {
 }
 int main(int argc, char **argv) {
     code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC); in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
-    out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE); work = at(0x88000000UL, WORK, PROT_READ | PROT_WRITE);
+    out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE); work = at(0x8A000000UL, WORK, PROT_READ | PROT_WRITE);
     memcpy(code, blob, blob_end - blob); MUST(argc <= 256);
     in[args++] = argc - 1;
     for (int i = 1; i < argc; i++) { long z = strlen(argv[i]) + 1; MUST(args + z <= IN / 2); memcpy(in + args, argv[i], z); args += z; }

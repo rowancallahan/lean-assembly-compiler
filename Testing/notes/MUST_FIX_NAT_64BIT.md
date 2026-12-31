@@ -27,6 +27,11 @@ started correctly, enough work memory, and NOT `NoCap` => the machine returns wi
 the caller's memory alone as in the normal case. Together with the headline: the right answer, or a visible stop.
 The headline statement itself does not change.
 
+## The trial's stop (2026-12-30, Testing/nattrial): works by accident of the list size, needs one of its own
+nano has no way to stop on purpose, so the trial's helper stops by filling a list. Since lists grow (GROWING_LISTS.md) a list is full only at 2^28 numbers, more than any
+machine here has memory for. So the stop now comes when the work memory is full: status -1, not -2, the same as a real lack of memory; and it takes 0.27 billion
+instructions with 256 MB of work memory, about 1 billion with 1 GB (before: 59 million). Never a wrong value. **Open:** a primitive that stops at once with a status of its own.
+
 ## Doing it properly
 Big numbers as Lean has them: one word while small, heap digits when large, with proofs that each operation equals
 Lean's. This needs heap objects of varying size, so it comes after the memory design (MEMORY_DESIGN.md).

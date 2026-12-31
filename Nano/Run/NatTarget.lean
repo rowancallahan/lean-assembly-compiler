@@ -57,7 +57,7 @@ variable {M : Machine} {X W : M.State → Nat → Prop} {V : List J → Img → 
 theorem natLaws (S : A64SemN M X W) (H : NatLawsOK M X W V) : (natTarget M X W V).Laws where
   reg_map := by
     have hm : (natTarget M X W V).M.mapping = armMapping := S.map
-    rw [hm]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rw [hm]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   kept_map r hr := by
     have hr' : r ∈ armMapping.kept := by have := hr; show r ∈ armMapping.kept; rw [← S.map]; exact this
     exact Or.inr (kept_out r hr')

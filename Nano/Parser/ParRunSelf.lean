@@ -396,8 +396,9 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     obtain ⟨rfl, hc5⟩ := mkCall_inv hs5
     obtain ⟨j', dd, hjj, hrow5, hm5⟩ : ∃ j' dd, (Callee.df st.defs.length) = .df j' ∧ (rows st3)[j']? = some dd ∧
         mkNode st3 8 j' (st.cur.params.length - 1 + 1) dd.res false (st.cur.params.length - 1 + 1) = some st5 := by
-      rcases hc5 with ⟨j', dd, hjj, h1, h2⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩
+      rcases hc5 with ⟨j', dd, hjj, h1, h2⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩
       · exact ⟨j', dd, hjj, h1, h2⟩
+      · cases hp
       · cases hp
       · cases hp
     cases hjj
@@ -428,7 +429,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
       have htn : (RN.mk 8 st.defs.length (st.cur.params.length - 1 + 1) st.cur.res false (selfLoc :: vs)).toNd =
           .call st.defs.length (.loc 0 1 :: dropInp sps (vts.map (fun p => p.1.toNd))) := by
         rw [← hdn]; simp [RN.toNd, RN.toNdL_cons, selfLoc_isInp, hl0]
-      refine ⟨.s cx.sres, ⟨by simpa [RN.sh] using hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
+      refine ⟨.s cx.sres, ⟨.inl (by simpa [RN.sh] using hres), by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
         (by show _ = false; rw [htn]; rfl), fun hm => absurd hm hmd, fun f hf' _ => ?_⟩
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       rw [tlS_not_one hmd, ht, pApp_self_nt henv hself, hpargs g (by rw [ht] at hf'; simp at hf' ⊢; omega)]
@@ -469,7 +470,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
             .call st.defs.length (.loc 0 1 :: dropInp sps (vts.map (fun p => p.1.toNd))) := by
           rw [← hdn]; simp [RN.toNd, RN.toNdL_cons, selfLoc_isInp, hl0]
         have hne : RN.toNdL vs ≠ [] := toNdL_ne_nil (by omega)
-        refine ⟨.s cx.sres, ⟨by simpa [RN.sh] using hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
+        refine ⟨.s cx.sres, ⟨.inl (by simpa [RN.sh] using hres), by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
           (by show _ = false; rw [htn]; rfl), fun _ => ?_, fun f hf' _ => ?_⟩
         · rw [htn]; simp only [Nd.SP]
           rintro ⟨_, hl⟩
@@ -507,9 +508,9 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
             obtain ⟨⟨c', ty⟩, hcm, rfl⟩ : ∃ q ∈ vts, q.1 = c := by
               have : c ∈ vts.map (·.1) := by rw [hmap, e]; simp
               simpa using this
-            obtain ⟨f1, f2, _⟩ := hfacts _ hcm
+            obtain ⟨f1, f2, f3⟩ := hfacts _ hcm
             cases ty with
-            | s s => simp [f1.1]
+            | s s => rw [f1.shE f2 f3]; exact fun _ => rfl
             | lit => exact fun h => absurd h f1.2.1
             | inp => simp [f1.2]
             | bot => exact absurd rfl f2
@@ -560,16 +561,18 @@ theorem hcall_all (n : Nat) (hE : ∀ n' < n, ExprSpec n') : HCall n := by
   | n0 + 1, h =>
   obtain ⟨k, st0, hs, hrun⟩ := h.head
   cases prim_inv hs with
-  | ifs _ ht => rcases hh with ⟨x, r, ht', _⟩ | ⟨t, r, ht', h1, h2⟩ <;> rw [ht] at ht' <;> simp at ht' <;> omega
-  | lets _ ht => rcases hh with ⟨x, r, ht', _⟩ | ⟨t, r, ht', h1, h2⟩ <;> rw [ht] at ht' <;> simp at ht' <;> omega
+  | ifs _ ht => rcases hh with ⟨x, r, ht', _⟩ | ⟨t, r, ht', h1, h2⟩ | ⟨t, r, ht', h1, h2⟩ <;> rw [ht] at ht' <;> simp at ht' <;> omega
+  | lets _ ht => rcases hh with ⟨x, r, ht', _⟩ | ⟨t, r, ht', h1, h2⟩ | ⟨t, r, ht', h1, h2⟩ <;> rw [ht] at ht' <;> simp at ht' <;> omega
   | leaf _ hbd =>
-    rcases hh with ⟨x, r, ht, hb⟩ | ⟨t, r, ht, h1, h2⟩
+    rcases hh with ⟨x, r, ht, hb⟩ | ⟨t, r, ht, h1, h2⟩ | ⟨t, r, ht, h1, h2⟩
     · have := hbd x r ht; rw [hb] at this; cases this
     · exact prim_leaf hc hnn ‹_› hbd (by simpa using hrun)
-  | paren ht => rcases hh with ⟨x, r, ht', _⟩ | ⟨t, r, ht', h1, h2⟩ <;> rw [ht] at ht' <;> simp at ht' <;> omega
+    · exact prim_leaf hc hnn ‹_› hbd (by simpa using hrun)
+  | paren ht => rcases hh with ⟨x, r, ht', _⟩ | ⟨t, r, ht', h1, h2⟩ | ⟨t, r, ht', h1, h2⟩ <;> rw [ht] at ht' <;> simp at ht' <;> omega
   | self ht hb hj harm => exact hcall_self hE h hc hnn ht hb hj harm
   | call ht hb hj hne => exact hcall_def hE h hc hnn ht hb hj hne
   | primTok ht h1 h2 => exact hcall_prim hE h hc hnn ht h1 h2
+  | mark ht h1 => exact hcall_mark hE h hc hnn ht h1
 
 /-- **the expression refinement** (Layer 2 → ParSpec), for every run length -/
 theorem expr_specs : ∀ n, BinSpec n ∧ LoopSpec n ∧ PrimSpec n ∧ ExprSpec n := all_specs hcall_all

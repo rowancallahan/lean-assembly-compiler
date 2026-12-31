@@ -14,10 +14,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#include "accepted.h"
 
 #define BASE 0x80000000ull          /* guest address of mem[0] (RAM start of the proved machine) */
 #define CODE_OFF 0x1000ull          /* code starts here; mem[0..4) is the sentinel return address */
-#define OUT_CAP (2ull << 20)        /* output block: = κ = 2^21 bytes, the most any program can emit */
+#define OUT_CAP (work_len / 8 < (32ull << 20) ? work_len / 8 : 32ull << 20)   /* output block: an eighth of the work block, the most a program can emit (Main/CleanStop.lean), but no more than 32 MiB, so that 2000 MB of work fit too; a longer output is an assertion failure below */
 
 static uint8_t *mem;                /* one flat block: sentinel | code | input | output | work */
 static uint64_t mem_size, code_end, out_off;
@@ -93,7 +94,7 @@ int main(int argc, char **argv) {
     x[1] = sentinel;
     x[2] = BASE + work_off + work_len;              /* sp = work top */
     x[10] = BASE + in_off; x[11] = in_len;
-    x[12] = BASE + work_off; x[13] = BASE + out_off;
+    x[12] = BASE + work_off; x[13] = BASE + out_off; x[14] = OUT_CAP;
     uint64_t pc = BASE + CODE_OFF, steps = 0;
 
     while (pc != sentinel) {
@@ -211,6 +212,7 @@ int main(int argc, char **argv) {
             (unsigned long long)out_len, (unsigned long long)steps);
     if (status == 0 || status == 1) {
         assert(out_len <= OUT_CAP && "output longer than the output block");
+        accepted((long)code_len, mem + in_off, (long)in_len, (long)out_len);
         write_output(argv[3], mem + out_off, out_len);
         return 0;
     }

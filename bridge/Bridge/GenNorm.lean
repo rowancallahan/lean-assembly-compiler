@@ -80,7 +80,7 @@ def N (d : Name) : Nat → List Sh → X → Expr
 
 /-- the suffix of a shape's stored equations -/
 def shN : Sh → String
-  | .uw => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
+  | .uw | .b8 | .big => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
 
 /-- the pair encoding at shapes `l`, `r` -/
 def pmkC (l r : Sh) (a b : Expr) : Expr := apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
@@ -245,8 +245,19 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × 
 def allEqs (k : Nat) (o : List (String × X × X)) : List Thm :=
   o.flatMap (defEqs (sigOf o) k)
 
+/-- a shape and the shape with words for bytes (`ExprSpec.wSh`) have the same type and the same equations -/
+theorem shTy_w : ∀ s : Sh, shTy (ExprSpec.wSh s) = shTy s
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .p a b => by simp only [ExprSpec.wSh, shTy, shTy_w a, shTy_w b]
+theorem trS_w (s : Sh) : trS (ExprSpec.wSh s) = trS s := by unfold trS; rw [shTy_w]
+theorem shN_w : ∀ s : Sh, shN (ExprSpec.wSh s) = shN s
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .p a b => by simp only [ExprSpec.wSh, shN, shN_w a, shN_w b]
+theorem iteThms_w (s : Sh) : iteThms (ExprSpec.wSh s) = iteThms s := by
+  simp only [iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, trS_w, shN_w]
+
 theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
-  | .uw | .nt | .ls | .bf => rfl
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
   | .p a b => by
     have : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
     rw [this]

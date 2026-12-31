@@ -95,7 +95,7 @@ def fuelCs (L : List Thm) : Nat := (L.flatMap (fun t => t.S :: t.Ts)).foldl (fun
 
 theorem fuelCs_le {L : List Thm} {t : Thm} (ht : t ∈ L) {s : Sh} (hs : trS s ∈ t.S :: t.Ts) : nI s + 4 ≤ fuelCs L := by
   have h := (le_foldl_max needI (L.flatMap (fun t => t.S :: t.Ts)) 0).2 (trS s) (List.mem_flatMap.mpr ⟨t, ht, hs⟩)
-  have e : needI (trS s) = nI s + 4 := by simp [needI, shOfE_trS]
+  have e : needI (trS s) = nI s + 4 := by simp [needI, shOfE_trS, nI_w]
   rw [e] at h; exact h
 
 theorem foldl_max_le {α : Type} (f : α → Nat) (B : Nat) : ∀ (l : List α) (m : Nat), m ≤ B → (∀ x ∈ l, f x ≤ B) →
@@ -158,8 +158,8 @@ theorem cs_full {kf K : Nat} {o : List (String × X × X)} (hK : fuelCs (allEqs 
     have hT := casesThm_Ts name Γ' l r S' rhs'
     have e1 : (casesThm name Γ' l r S' rhs').Ts.take ((casesThm name Γ' l r S' rhs').Ts.length - 2) =
         (Γ'.map trS).reverse := by rw [hT]; simp
-    have e2 : inhE (trS l) = inhS l := by simp [inhE, shOfE_trS]
-    have e3 : inhE (trS r) = inhS r := by simp [inhE, shOfE_trS]
+    have e2 : inhE (trS l) = inhS l := inhE_trS _
+    have e3 : inhE (trS r) = inhS r := inhE_trS _
     rw [e1, e2, e3]
     refine csB_tab _ (isAux_of_eq hk0) hok' ⟨hgood.1, hgood.2.1, hgood.2.2.1⟩ (fun s hs => ?_)
     refine Nat.le_trans (fuelCs_le hall (s := s) ?_) hK

@@ -25,7 +25,7 @@ opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theo
 
 `Joint.nano_theorem` (Main/Joint.lean) says: if `emitXs src = .ok o` and the prelude fact `Close.PreludeOk` holds, there
 is a con-leche model `S` of the emitted program such that for every compiled run that starts correctly (`StartCorrect`),
-has enough work memory and does not hit the capacity (`NoCap`) there is an output `out` with: main denotes `out` in `S`,
+has enough work memory and does not hit the capacity (`NoCap`; not assumed by the theorems for the three machines, where it is proved) there is an output `out` with: main denotes `out` in `S`,
 and, **if `out` fits the output block** (`out.length ≤ call.outputLength`), the machine finishes with `out` there
 (`Finishes`). If `out` does not fit, the theorem says nothing about the machine run (Main/Joint.lean:318-319).
 
@@ -135,6 +135,22 @@ nano has no list to put in the empty place. Write a structure with the list and 
 ## Lists: the input and lists that the program builds
 `rd`, `len` and `len'` read both. nano keeps them apart, Lean does not: the first `List UInt8` of a definition is the program's input. **For a list that the program builds write `Bytes`:** `def last (o : Bytes) : UInt64 := rd o (len o - 1)`.
 `Bytes` is `List UInt8` under another name; behind the input either word will do. A definition that gets the input in one place and a built list in another is refused: write it twice. (`Testing/notes/READ_BUILT.md`)
+
+**Taking a list apart** as Lean writes it (`Testing/notes/LISTS.md`):
+
+```
+def sum : List UInt8 → UInt64
+  | [] => 0
+  | b :: t => b.toUInt64 + sum t
+
+def go (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  match x with
+  | [] => o
+  | b :: t => go t (put o b.toUInt64)
+```
+
+In the case `b :: t`, `b` may stand only as `b.toUInt64`, and `t` only as the list in a call of a definition of this kind, this one or an earlier one. From outside, the list in a call is a name: `sum x`, not `sum (f x)`. In front of a `match` the list has its own group: `(x : List UInt8) (o : List UInt8)`, not `(x o : List UInt8)`.
+Not there yet: `e :: r` and `++` as a value, `a :: b :: t` and `10 :: t` as patterns, `map`, `filter`, `foldl`. A definition that does something after its own call (`b.toUInt64 + sum t`) needs 64 bytes of work memory for each byte of the list.
 
 ## Names nano refuses
 * **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.

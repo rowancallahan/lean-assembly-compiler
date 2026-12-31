@@ -142,12 +142,12 @@ theorem aux_cls (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
 
 /-! ## `ite` instances at a pair shape: the `.it` group -/
 
-theorem itRK_lt (a b : Sh) : itRK (iteLtT (.p a b)) = some (.it (.p a b)) := by
+theorem itRK_lt (a b : Sh) : itRK (iteLtT (.p a b)) = some (.it (.p (wSh a) (wSh b))) := by
   unfold itRK
   show (match shOfE (iteLtT (.p a b)).S with
     | some (.p a b) => some (RK.it (.p a b))
     | _ => none) = _
-  rw [show (iteLtT (.p a b)).S = trS (.p a b) from rfl, shOfE_trS]
+  rw [show (iteLtT (.p a b)).S = trS (.p a b) from rfl, shOfE_trS]; rfl
 
 theorem it_has {s : Sh} {t : Thm} (ht : t ∈ iteThms s) : HasT (.it s) t :=
   ⟨.bvar 0, by
@@ -158,6 +158,8 @@ theorem base_or_it {s : Sh} {t : Thm} (ht : t ∈ iteThms s) :
     basePreEqs.contains t = true ∨ ∃ a b, s = .p a b := by
   cases s with
   | p a b => exact .inr ⟨a, b, rfl⟩
+  | b8 => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
+  | big => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
   | _ =>
     left; apply List.contains_iff_mem.mpr
     simp only [basePreEqs, List.mem_flatMap]
@@ -178,13 +180,13 @@ equations that is not a base `ite` equation -/
 theorem aux_stored {sig : String → Option (List Sh × Sh)} {kf : Nat} {D : List RK} {d : Name} {i : Nat}
     {Γ : List Sh} {b : X} {t : Thm}
     (ht : t ∈ auxEqs sig kf d i Γ b)
-    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf d i Γ b → RK.it (.p a c) ∈ D)
+    (hit : ∀ a c, iteLtT (.p a c) ∈ auxEqs sig kf d i Γ b → RK.it (.p (wSh a) (wSh c)) ∈ D)
     (hthm : ∀ u ∈ auxEqs sig kf d i Γ b, ∀ x, thmRK u = some x → ∃ y ∈ D, (HasT x u → HasT y u)) :
     basePreEqs.contains t = true ∨ ∃ x ∈ D, HasT x t := by
   rcases aux_cls sig kf d i Γ b t ht with ⟨s, hts, hlt⟩ | ⟨x, hx, hh⟩
   · rcases base_or_it hts with h | ⟨a, c, rfl⟩
     · exact .inl h
-    · exact .inr ⟨_, hit a c hlt, it_has hts⟩
+    · exact .inr ⟨_, hit a c hlt, it_has ((iteThms_w (.p a c)).symm ▸ hts : t ∈ iteThms (wSh (.p a c)))⟩
   · obtain ⟨y, hy, hyh⟩ := hthm t ht x hx
     exact .inr ⟨y, hy, hyh hh⟩
 

@@ -24,6 +24,8 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
   intro s
   induction s with
   | uw => decide +kernel
+  | b8 => decide +kernel
+  | big => decide +kernel
   | nt => decide +kernel
   | ls => decide +kernel
   | bf => decide +kernel
@@ -33,7 +35,7 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
     simp [inhS, mkTe, Engine.apps, avoidC, hm, iha, ihb, avoidC_trS hF]
 
 theorem avoidC_inhE {L : Name → Bool} (hN : NoPre L) (s : Sh) : avoidC L (inhE (trS s)) = true := by
-  rw [inhE, shOfE_trS]
+  rw [inhE_trS]
   exact avoidC_mono hN (avoidC_inhS_close s)
 
 private theorem thmRK_auxThm {L : Name → Bool} (hN : NoPre L) (name : Name) (Ts : List Sh) (S : Sh) (rhs : Expr)

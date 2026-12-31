@@ -46,7 +46,7 @@ namespace ExprSpec
 namespace Cap
 open NanoMain ParSpec
 
-/-- what a run that does not stop at the capacity gives in addition: a `bpush` or `put` starts from a list below the capacity κC = 2^21, and the
+/-- what a run that does not stop at the capacity gives in addition: a `bpush` or `put` starts from a list below the capacity κC = 2^28, and the
 list that `len` / `len'` measures is shorter than 2^64 -/
 inductive PrimCap : String → List V → Prop
   | push {l v} : l.length < κC → PrimCap "bpush" [.b l, v]

@@ -115,6 +115,18 @@ theorem toOption_some {r : Except Stop (List UInt8)} {y : List UInt8} (h : r.toO
 /-- the parser stage, discharged (F) -/
 theorem parStage : ParStage := fun _ hW hts => ParInv.parserSound hW hts
 
+/-- the tokens of an accepted text are what the lexer and the desugaring give -/
+theorem lexes_of {x : List UInt8} (hx : x.length ≤ 2 ^ 20) (h : mC x ≠ []) : DsSpec.LexesD x (C.t10 (C.s10 x)) := by
+  obtain ⟨-, hm⟩ := mC_ne h
+  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => h (by rw [hm, e, g41_nil])
+  have hu0 : C.u10 (C.y16 (C.t10 (C.s10 x))) ≠ [] := fun e => hy0 (by rw [e]; exact o41_nil)
+  have hy : C.y16 (C.t10 (C.s10 x)) ≠ [] := by rw [← u10_ne _ hu0]; exact hu0
+  have h0 : C.t10 (C.s10 x) ≠ [] := fun h0 => by
+    obtain ⟨p, hp, -⟩ := parStage _ ⟨[], by rw [h0]; exact ParSpec.TokG.nil⟩ (by simp [h0]) hy
+    rw [h0] at hp; simp [ParsesProgram, refParse_nil] at hp
+  have hL := LexSpec.s10_sound x (by omega) _ rfl (fun e => h0 (by rw [e]; exact t10_nil))
+  exact ⟨_, hL, DsSpec.t10_sound _ (LexSpec.s10_len x hx) (lexesN_tokWF hL) h0⟩
+
 /-- **an accepted text**: its tokens, its program p, and the program p' with frees that the ownership stage makes of p and Gen gets; `HB`: the bounds of the parser's programs -/
 theorem compiler_correctG (HB : ∀ (ts : List UInt64) (p : List DefA), ParsesProgram ts p → ts.length < 2 ^ 24 → OwnWF.Bnd p ∧ ∀ d ∈ p, Templates.DB d)
     (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : mC x ≠ []) :
@@ -143,11 +155,11 @@ theorem compiler_correctG (HB : ∀ (ts : List UInt64) (p : List DefA), ParsesPr
     exact ⟨_, p, p1, ⟨_, hL, hd⟩, hp, hn, hpo, h1, by unfold gOf; rw [hpo]; exact gP_eq e1 h1, eo, hm.trans (congrArg (C.g41 x) eo)⟩
 
 /-- **`memoryNeeded` is finite and bounded**: for the program that Gen gets, C's explicit work bound is
-at most D's uniform work bound `gen_R` + 30 bytes -/
+at most D's uniform work bound `gen_R` + 38 bytes -/
 theorem spaceC_le {x : List UInt8} {p : List DefA} (hpo : gOf x = some p)
     (hp : GenP p) (hL : LinearK p) (inp : List UInt8) (hin : inp.length ≤ 2 ^ 20) :
-    spaceC x inp ≤ Classical.choose (gen_R hp hL OvOK.none inp hin) + 30 := by
-  have hR := Classical.choose_spec (gen_R hp hL OvOK.none inp hin)
+    spaceC x inp ≤ Classical.choose (gen_R hp (OvOK.none hp hL) inp hin) + 38 := by
+  have hR := Classical.choose_spec (gen_R hp (OvOK.none hp hL) inp hin)
   have := Msp_le hp inp _ fun T base len h8 h32 hle => by
     obtain ⟨h1, h2⟩ := hR T base len h8 h32 hle
     exact ⟨fun y hy => by obtain ⟨a, l, H', e, -⟩ := h1 y hy; exact ⟨_, _, e⟩, h2⟩

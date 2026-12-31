@@ -40,18 +40,19 @@ theorem one_mo {S : Env → Nat → Hp → Option (UInt64 × Hp)} (h : ∀ env, 
   simp only [one, Option.map_eq_some_iff] at hr ⊢
   obtain ⟨a, ha, e⟩ := hr; exact ⟨a, h env _ _ _ _ ha hs hs', e⟩
 
-theorem takeS_mo (hb κ : Nat) : Mo (takeS hb κ) := by
+theorem takeS_mo (hb i : Nat) : Mo (takeS hb i) := by
   intro sp sp' H r h hs hs'
-  unfold takeS at h ⊢
-  obtain ⟨d, h1, h2⟩ := Option.bind_eq_some_iff.1 h
-  rw [h1, Option.bind_some]
-  split at h2
-  · rename_i hd; rw [ite_eq_left hd]; split at h2
-    · rename_i hc; rw [ite_eq_left (by omega)]; exact h2
-    · cases h2
-  · rename_i hd; rw [ite_eq_right hd]; split at h2
-    · rename_i hc; rw [ite_eq_left (by omega)]; exact h2
-    · cases h2
+  unfold takeS at h ⊢; split at h
+  · rename_i hD; rw [ite_eq_left hD]
+    obtain ⟨d, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    rw [h1, Option.bind_some]; split at h2
+    · rename_i hd; rw [ite_eq_left hd]; unfold newS at h2 ⊢; split at h2
+      · rename_i hc; rw [ite_eq_left (by omega)]; exact h2
+      · cases h2
+    · rename_i hd; rw [ite_eq_right hd]; split at h2
+      · rename_i hc; rw [ite_eq_left (by omega)]; exact h2
+      · cases h2
+  · cases h
 
 theorem ifS_mo {c : Nat} {SP ST SE : SemW} (hp : ∀ env, Mo (SP env)) (ht : ∀ env, Mo (ST env))
     (he : ∀ env, Mo (SE env)) (env : Env) : Mo (ifS c SP ST SE env) := by
@@ -91,13 +92,20 @@ theorem fin1S_mo {SP : SemW} {F : UInt64 → Nat → Hp → Option (UInt64 × Hp
   obtain ⟨r1, h1, h2⟩ := h
   refine ⟨r1, hp env _ _ _ _ h1 hs hs', ?_⟩
   split at h2 <;> simp_all [hF _ (sp - 8) (sp' - 8)]
+theorem Ind2.mo {F : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)} (h : Ind2 F) (a b : UInt64) : Mo (F a b) := fun sp sp' H _ e _ _ => (h a b sp' sp H).trans e
+
 theorem fin2S_mo {SP : SemW} {F : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)} (hp : ∀ env, Mo (SP env))
-    (hF : Ind2 F) (env : Env) : Mo (fin2S SP F env) := by
+    (hF : ∀ a b, Mo (F a b)) (env : Env) : Mo (fin2S SP F env) := by
   intro sp sp' H r h hs hs'
   simp only [fin2S, Option.bind_eq_some_iff] at h ⊢
   obtain ⟨r1, h1, h2⟩ := h
   refine ⟨r1, hp env _ _ _ _ h1 hs hs', ?_⟩
-  split at h2 <;> simp_all [hF _ _ (sp - 16) (sp' - 16)]
+  obtain ⟨l, H1⟩ := r1
+  match l, h2 with
+  | [a, b], h2 =>
+    obtain ⟨x, hx, e⟩ := Option.map_eq_some_iff.1 h2
+    exact Option.map_eq_some_iff.2 ⟨x, hF a b _ _ _ _ hx (by omega) (by omega), e⟩
+  | [], h2 | [_], h2 | _ :: _ :: _ :: _, h2 => cases h2
 theorem fin3S_mo {SP : SemW} {F : UInt64 → UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp)} (hp : ∀ env, Mo (SP env))
     (hF : Ind3 F) (env : Env) : Mo (fin3S SP F env) := by
   intro sp sp' H r h hs hs'
@@ -165,7 +173,27 @@ theorem loopS_mo {p : Nat} {SZ SS : SemT} (hz : ∀ env, Mo (SZ env)) (hs : ∀ 
 theorem rdF1_ind (c i) : Ind1 (rdF1 c i) := fun _ _ _ _ => rfl
 theorem bsizeF_ind (hb) : Ind1 (bsizeF hb) := fun _ _ _ _ => rfl
 theorem bgetF_ind (hb) : Ind2 (bgetF hb) := fun _ _ _ _ _ => rfl
-theorem bpushF_ind (hb) : Ind2 (bpushF hb) := fun _ _ _ _ _ => rfl
+/-- a push needs room only where the list moves -/
+theorem bpushF_mo (hb : Nat) (a v : UInt64) : Mo (bpushF hb a v) := by
+  intro sp sp' H r h hs hs'
+  simp only [bpushF, Option.bind_eq_some_iff] at h ⊢
+  obtain ⟨lc, h1, h⟩ := h
+  refine ⟨lc, h1, ?_⟩
+  split at h
+  · rename_i c; rw [ite_eq_left c]; exact h
+  · rename_i c; rw [ite_eq_right c]; split at h
+    · cases h
+    · rename_i c2; rw [ite_eq_right c2]
+      obtain ⟨x, hx, e⟩ := Option.map_eq_some_iff.1 h
+      refine Option.map_eq_some_iff.2 ⟨x, ?_, e⟩
+      simp only [growS, Option.bind_eq_some_iff] at hx ⊢
+      obtain ⟨i, h2, hx⟩ := hx
+      refine ⟨i, h2, ?_⟩
+      split at hx
+      · rename_i c3; rw [ite_eq_left c3]
+        obtain ⟨t, ht, hx⟩ := Option.bind_eq_some_iff.1 hx
+        exact Option.bind_eq_some_iff.2 ⟨t, takeS_mo hb _ _ _ _ _ ht hs hs', hx⟩
+      · cases hx
 theorem bsetF_ind (hb) : Ind3 (bsetF hb) := fun _ _ _ _ _ _ => rfl
 theorem aluF2_ind (op) : Ind2 (aluF2 op) := fun _ _ _ _ _ => rfl
 
@@ -174,7 +202,7 @@ mutual
 theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.Nd) (env : Env), Mo (sv K e env)
   | .const _, env => by simp only [sv]; exact leafS_mo _ env
   | .loc s w, env => by simp only [sv]; exact localS_mo w s env
-  | .bin op a b, env => by simp only [sv]; exact fin2S_mo (pairS_mo (sv_mo K hfs a) (rightS_mo b (sv_mo K hfs b))) (aluF2_ind op) env
+  | .bin op a b, env => by simp only [sv]; exact fin2S_mo (pairS_mo (sv_mo K hfs a) (rightS_mo b (sv_mo K hfs b))) (aluF2_ind op).mo env
   | .ite c a b t e, env => by
     simp only [sv]; cases hsig : sigS c a b with
     | some q => obtain ⟨s, s'⟩ := q; exact ifS_mo (pairS_mo (localS_mo 1 _) (rightS_mo _ (localS_mo 1 _))) (sv_mo K hfs t) (sv_mo K hfs e) env
@@ -188,7 +216,7 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
     split
     · exact leafS_mo _ env
     · split
-      · exact one_mo (fun _ => takeS_mo K.hb K.κ) env
+      · exact one_mo (fun _ => takeS_mo K.hb iniSize) env
       · split
         · refine fin1S_mo (svL_mo K hfs as) ?_ env
           unfold primF1; split
@@ -198,8 +226,8 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
           · exact fin3S_mo (svL_mo K hfs as) (bsetF_ind _) env
           · refine fin2S_mo (svL_mo K hfs as) ?_ env
             unfold primF2; split
-            · exact bgetF_ind _
-            · exact bpushF_ind _
+            · exact (bgetF_ind _).mo
+            · exact bpushF_mo _
   | .loop z s, env => by simp only [sv]; exact loopS_mo (st_mo K hfs z) (st_mo K hfs s) env
   | .cont _, env => fun _ _ _ _ h => by simp [sv] at h
 theorem st_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.Nd) (env : Env), Mo (st K e env)
@@ -671,12 +699,12 @@ theorem letv_ex {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} (hW : RsX c
 theorem ex_some {α : Type} {S : Nat → Hp → Option α} {H : Hp} (h : ∀ sp, S sp H ≠ none) : Ex S H :=
   ⟨0, fun sp _ _ => Option.ne_none_iff_exists'.1 (h sp)⟩
 
-theorem take_ex {hb κ : Nat} {H : Hp} {σ : AH} (hA : AHeap hb κ H σ) (env : Env) : Ex (one (fun _ => takeS hb κ) env) H :=
-  ⟨8 * (κ + 2) + 8, fun sp a b => by obtain ⟨r, h⟩ := hA.room (sp := sp) (by omega) b; exact ⟨([r.1], r.2), by simp only [one, h, Option.map_some]⟩⟩
+theorem take_ex {hb κ i : Nat} (hi : i < nSizes) {H : Hp} {σ : AH} (hA : AHeap hb κ H σ) (env : Env) : Ex (one (fun _ => takeS hb i) env) H :=
+  ⟨8 * (capOf i + 2) + 8, fun sp a b => by obtain ⟨r, h⟩ := hA.room (sp := sp) hi (by omega) b; exact ⟨([r.1], r.2), by simp only [one, h, Option.map_some]⟩⟩
 
 /-- a PRIM's existence on `primS` -/
 theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hFM : ∀ i args, Mo (K.fs i args)) (_ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
+    (hFM : ∀ i args, Mo (K.fs i args)) (_ : IniOk K.κ) (p : Nat) (as : List ParSpec.Nd)
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n ∧ NodeEx cx K oc D G n) :
     CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ H rv, TyG D G True Γ none (.prim p as) ks →
     OwnSpec.chk oc (.prim p as) F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 →
@@ -734,11 +762,10 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
         rcases Nat.lt_or_ge l.length cx.κ with h | h
         · rw [hX.κ]; exact h
         · exfalso; simp [primF, prim, push, Nat.not_lt.2 h] at hev
-      obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
-      exact ex_some fun sp' => by
-        simp (config := { decide := true }) only [hu, primF2, ite_false]
-        rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact take_ex hA _
+      refine ⟨8 * (2 * l.length + 2) + 24, fun sp' q1 q2 => ?_⟩
+      obtain ⟨r2, hp⟩ := hA1.push_room (v := xw) (sp := sp' - 16) hσ hlt (by omega) (by omega)
+      exact ⟨([r2.1], r2.2), by simp (config := { decide := true }) only [hu, primF2, ite_false, hp, Option.map_some]⟩
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact take_ex ini_lt hA _
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a] => (primF1 K 6 a (sp' - 8) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
@@ -820,14 +847,13 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
         rcases Nat.lt_or_ge l.length cx.κ with h | h
         · rw [hX.κ]; exact h
         · exfalso; simp [primF, prim, push, Nat.not_lt.2 h] at hev
-      obtain ⟨H2, hp, -⟩ := bpush_at (bufAt_of hA1 hσ) hlt xw 0
-      exact ex_some fun sp' => by
-        simp (config := { decide := true }) only [hu, primF2, ite_false]
-        rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
+      refine ⟨8 * (2 * l.length + 2) + 24, fun sp' q1 q2 => ?_⟩
+      obtain ⟨r2, hp⟩ := hA1.push_room (v := xw) (sp := sp' - 16) hσ hlt (by omega) (by omega)
+      exact ⟨([r2.1], r2.2), by simp (config := { decide := true }) only [hu, primF2, ite_false, hp, Option.map_some]⟩
 
 
 theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
+    (hFM : ∀ i args, Mo (K.fs i args)) (hκ : IniOk K.κ) (p : Nat) (as : List ParSpec.Nd)
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n ∧ NodeEx cx K oc D G n) : NodeEx cx K oc D G (.prim p as) := by
   intro hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
   have h0 := ex_prim0 cx K oc D hW hX hFM hκ p as hN hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
@@ -887,7 +913,7 @@ theorem ex_call (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX c
 mutual
 /-- **value mode, every node**: `evF` succeeding ⇒ E's `sv` succeeds given enough room -/
 theorem ex_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) :
+    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : IniOk K.κ) :
     ∀ e : ParSpec.Nd, NodeEx cx K oc D G e
   | .const c => ex_nconst cx K oc D c
   | .loc s w => ex_loc cx K oc D s w
@@ -905,7 +931,7 @@ theorem ex_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
   | .loop z s => fun _ _ Γ ks F F' es env ew σ H v _ hc => by simp [OwnSpec.chk] at hc
   | .cont e => fun _ _ Γ ks F F' es env ew σ H v hT => by cases hT
 theorem exs_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) :
+    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : IniOk K.κ) :
     ∀ cs : List ParSpec.Nd, ∀ n ∈ flat oc.ids cs, NodeOK cx K oc D G n ∧ NodeEx cx K oc D G n
   | [] => fun _ h => by simp [flat] at h
   | c :: cs => mem_flat (fun d e n hn => by subst e; exact exs_all cx K oc D hRs hW hX hCR hCE hFM hκ d n hn) (fun _ d e n hn => by subst e; exact exs_all cx K oc D hRs hW hX hCR hCE hFM hκ d n hn)
@@ -1044,7 +1070,7 @@ theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX c
 
 /-- **tail mode, every node** -/
 theorem tex_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) :
+    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : IniOk K.κ) :
     ∀ e : ParSpec.Nd, TailEx cx K oc D G e
   | .ite c a b t e => tex_ite cx K oc D hW hFM c a b t e (node_all cx K oc D hRs hW hX hCR a)
       (node_all cx K oc D hRs hW hX hCR b) (ex_all cx K oc D hRs hW hX hCR hCE hFM hκ a)
@@ -1070,7 +1096,7 @@ theorem tex_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
 /- [MainConv5] the converse bridge — existence for the fuel loop. -/
 theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsX cx K oc D)
     (hX : CtxR cx K) (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args))
-    (hκ : K.κ < 2 ^ 40) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
+    (hκ : IniOk K.κ) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
     {sk : List Kd} {m : Nat} {ks : List Kd} {z s : ParSpec.Nd} {z0 s0 : List Bool × List Nat}
     (hlen : oc.K.length = 1 + sk.length + m) (hp : K.p = 1 + sk.length) (hnpw : oc.npw = 1 + sk.length)
     (tz : TyG D G True (some Kd.w :: sk.map some ++ List.replicate m none) none z ks)
@@ -1191,7 +1217,7 @@ theorem defS_ex {p nl : Nat} {Sb : SemW} {args : List UInt64} {H : Hp} (h : Ex (
   exact hN _ (by omega) (by omega)
 
 theorem def_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40)
+    (hCR : CallR cx K oc D G) (hCE : CallEx cx K oc D G) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : IniOk K.κ)
     (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (d : ParSpec.DefA) (sg : Sig) (R : List Nat)
     (hTy : TyGDef D G True d sg) {ids0 : List Bool} (ps0 rs0 : List (List Nat)) (hpl : ps0.length = rs0.length)
     (hdo : OwnSpec.defOk ids0 ps0 rs0 oc.K d = some R)
@@ -1312,9 +1338,9 @@ abbrev OvEx (ov : Nat → Option HandRun) (κ : Nat) := OvP (fun hb g sg Pk _ f 
 /-- **every def meets its contract** (by induction over the program, O's walk accumulating parameter / result kinds) -/
 theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40)
-    (hv : OvR P.ov P.κ inp ds) (hve : OvEx P.ov P.κ inp ds) :
-    ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧
+    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : IniOk P.κ)
+    (hv : OvR P.ov P.κ inp sigs Ks ds) (hve : OvEx P.ov P.κ inp sigs Ks ds) :
+    ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧ modesTo Ks ds n = some (ps, rs) ∧
       OwnSpec.progI ((ds.take n).map OwnSpec.isId) ps rs (Ks.drop n) (ds.drop n) = true ∧
       ∀ i, i < n → ∃ R, rs[i]? = some R ∧ (∀ x ∈ R, x ≤ 1) ∧ R.length = (dA ds i).nres ∧
         ps[i]? = some ((Ks.getD i []).take (dA ds i).npw) ∧
@@ -1326,10 +1352,10 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   simp only [List.nil_append] at hC
   intro n
   induction n with
-  | zero => intro _; exact ⟨[], [], rfl, rfl, hO, fun i hi => absurd hi (by omega)⟩
+  | zero => intro _; exact ⟨[], [], rfl, rfl, rfl, hO, fun i hi => absurd hi (by omega)⟩
   | succ n ih =>
     intro hn
-    obtain ⟨ps, rs, hl1, hl2, hpo, hall⟩ := ih (by omega)
+    obtain ⟨ps, rs, hl1, hl2, hst, hpo, hall⟩ := ih (by omega)
     have hdn : ds.drop n = ds[n] :: ds.drop (n + 1) := List.drop_eq_getElem_cons (by omega)
     rw [hdn] at hpo
     obtain ⟨K, Ks', hK⟩ : ∃ K Ks', Ks.drop n = K :: Ks' := by
@@ -1444,7 +1470,7 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           · split
             · exact hgm a
             · exact dflt_mo a
-        have hX : CtxR (cxf f) (Kg g) := ⟨rfl, by simp [Kg, cxf, scW, hc29], by simp [Kg, cxf, scW, hinp], hil⟩
+        have hX : CtxR (cxf f) (Kg g) := ⟨rfl, by simp [Kg, cxf, scW, hc29], by simp [Kg, cxf, scW, hinp], hil, by simpa [Kg, scW] using hκ⟩
         have hC' : CtxOK (cxf f) (sigs.take (n + 1)) := hDt ▸ ctx_snoc (ctxOK_take hC n) hf
         have hDR := def_ok (cxf f) (Kg g) oc (sigs.take (n + 1)) hRs (hW f g) hX hCR hC' hK2' ds[n] sigs[n] R ps rs hpl
           (TyGDef.tru ⟨t1, t2, t3, t4⟩ hgn) hd rfl (by simp only [Kg, scW, hda])
@@ -1464,7 +1490,8 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
         | succ j ih =>
           rw [defMeanRF, semAtD_succ]
           exact step hgn _ _ (defMeanRF_ok (ctxOK_take hC n) hT1 j) (semAtD_mo P ds n j) ih.1 ih.2
-      refine ⟨ps ++ [K.take ds[n].npw], rs ++ [R], by simp [hl1], by simp [hl2], ?_, fun i hi => ?_⟩
+      refine ⟨ps ++ [K.take ds[n].npw], rs ++ [R], by simp [hl1], by simp [hl2], ?_, ?_, fun i hi => ?_⟩
+      · simp only [modesTo, hst, Option.bind_some]; rw [hKn, hda, hd]; rfl
       · have e1 : Ks.drop (n + 1) = Ks' := by
           have := congrArg List.tail hK; simpa [List.tail_drop] using this
         rw [e1, List.take_succ_eq_append_getElem (show n < ds.length by omega), List.map_append]; exact hpo
@@ -1484,8 +1511,9 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           cases ho : P.ov i with
           | some g =>
             rw [semAt_ov P ds ho]
-            exact ⟨(hv i g ho).2 P.hb _ G _ _ R _ (by rw [hda]; exact ⟨TyGDef.tru ⟨t1, t2, t3, t4⟩ hgi, ⟨_, ps, rs, K, hpl, hd, hK2 K hKmem, rfl⟩, _, rfl⟩),
-              (hve i g ho).2 P.hb _ G _ _ R _ (by rw [hda]; exact ⟨TyGDef.tru ⟨t1, t2, t3, t4⟩ hgi, ⟨_, ps, rs, K, hpl, hd, hK2 K hKmem, rfl⟩, _, rfl⟩)⟩
+            have hres : resultsOf Ks ds i = some R := by simp only [resultsOf, hst, Option.bind_some]; rw [hKn, hda]; exact hd
+            have := And.intro ((hv i g ho).2 P.hb R _ hres hmg) ((hve i g ho).2 P.hb R _ hres hmg)
+            rwa [show sigs.getD i ([], []) = sigs[i] by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hsn], hKn, hda] at this
           | none =>
           refine ⟨fun σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs => ?_, fun σ args ws H res a1 a2 a3 a4 a5 hf => ?_⟩
           · rw [semAt_eq P ds ho, hda] at hs
@@ -1503,8 +1531,8 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
 given enough room, and its result is what `SemF` returns -/
 theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40)
-    (hv : OvR P.ov P.κ inp ds) (hve : OvEx P.ov P.κ inp ds) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (y : List UInt8) (hS : SemF P.κ ds inp = .ok y) :
+    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : IniOk P.κ)
+    (hv : OvR P.ov P.κ inp sigs Ks ds) (hve : OvEx P.ov P.κ inp sigs Ks ds) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (y : List UInt8) (hS : SemF P.κ ds inp = .ok y) :
     ∃ N, ∀ sp, H.top + N ≤ sp → sp < 2 ^ 62 → ∃ a l H', semAt P ds (ds.length - 1) [] sp H = some ([a], H') ∧
       BufAt P.hb P.κ H' a l ∧ y = l.map UInt64.toUInt8 := by
   obtain ⟨hsl, hts, hlast, hgm⟩ := id hTy
@@ -1513,7 +1541,7 @@ theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (K
   have hk : ds.length - 1 < ds.length := by omega
   have hsk : sigs[ds.length - 1]? = some ([], [.b]) := by
     rw [List.getLast?_eq_getElem?] at hlast; rw [← hsl]; exact hlast
-  obtain ⟨ps, rs, -, -, -, hall⟩ := prog_both P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hv hve ds.length (Nat.le_refl _)
+  obtain ⟨ps, rs, -, -, -, -, hall⟩ := prog_both P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hv hve ds.length (Nat.le_refl _)
   obtain ⟨R, -, -, -, -, f, hf, hgg⟩ := hall (ds.length - 1) hk; obtain ⟨-, hDE⟩ := hgg hgm
   have hsg : sigs.getD (ds.length - 1) ([], []) = ([], [.b]) := by simp [List.getD_eq_getElem?_getD, hsk]
   rw [hsg] at hDE
@@ -1536,7 +1564,7 @@ theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (K
   obtain ⟨N, hN⟩ := hDE _ [] [] H res hA0 hA0.top.1 hA0.top.2 rfl hAr hres
   refine ⟨N, fun sp h1 h2 => ?_⟩
   obtain ⟨⟨vs, H'⟩, hs⟩ := hN sp h1 h2
-  obtain ⟨a, l, rfl, hb, hS'⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hv sp H vs H' hA0 hs
+  obtain ⟨a, l, rfl, hb, hS'⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hv sp H vs H' hA0 hs
   rw [hS] at hS'
   exact ⟨a, l, H', hs, hb, by cases hS'; rfl⟩
 
@@ -1641,8 +1669,8 @@ the def table) makes main's E semantics succeed with `SemF`'s result, from the e
 top at the block's end rounded down to 8 -/
 theorem main_room (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hil : inp.length < 2 ^ 64) (κ : Nat) (hκ : κ < 2 ^ 40) (y : List UInt8) (hS : SemF κ ds inp = .ok y)
-    (ov : Nat → Option HandRun) (hv : OvR ov κ inp ds) (hve : OvEx ov κ inp ds) :
+    (hil : inp.length < 2 ^ 64) (κ : Nat) (hκ : IniOk κ) (y : List UInt8) (hS : SemF κ ds inp = .ok y)
+    (ov : Nat → Option HandRun) (hv : OvR ov κ inp sigs Ks ds) (hve : OvEx ov κ inp sigs Ks ds) :
     ∃ R, ∀ (P : Templates.PC) (base len : Nat), P.κ = κ → P.hb = base + 16 → P.c29 = UInt64.ofNat inp.length →
       P.inp = inpW inp → P.ov = ov → base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       ∃ a l H', semAt P ds (ds.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
@@ -1655,9 +1683,9 @@ theorem main_room (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Na
   obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b hb0 => by
     by_cases h8 : b % 8 = 0
     · obtain ⟨N, hN⟩ := main_ex (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ hv hve (startH (b + 16))
-        (AHeap.start (hb := b + 16) (by omega) (by omega) hκ (by omega)) y hS
-      refine ⟨N + 32, fun len _ h2 h3 => hN _ ?_ ?_⟩
-      · show b + 16 + 8 + N ≤ (b + len) / 8 * 8; omega
+        (AHeap.start (hb := b + 16) (by omega) (by unfold nSizes; omega) (by omega)) y hS
+      refine ⟨N + 256, fun len _ h2 h3 => hN _ ?_ ?_⟩
+      · show b + 16 + 8 * nSizes + 8 + N ≤ (b + len) / 8 * 8; unfold nSizes; omega
       · omega
     · exact ⟨0, fun len h1 => absurd h1 h8⟩)
   refine ⟨R, fun P base len e1 e2 e3 e4 e5 h8 h2 h3 => ?_⟩

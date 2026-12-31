@@ -58,7 +58,7 @@ theorem splitL {w : List UInt64} {l : List Tok} (h : TokL w l) (hw : w ≠ []) :
   cases h with
   | nil => exact absurd rfl hw
   | @kw r ts k h5 h14 hok h0 =>
-    exact ⟨[k], .k k.toNat, r, ts, by simp [splitTok, h5, h14], rfl, h0, fun _ _ h => .kw k h5 h14 (by simp [okTagM, hok]) h, fun c _ _ => by simp,
+    exact ⟨[k], .k k.toNat, r, ts, by simp [splitTok, h5, h14], rfl, h0, fun _ _ h => .kw k h5 h14 (okTagB_M hok) h, fun c _ _ => by simp,
       fun c _ _ e => by simp at e; rw [e], by intro e; injection e with e; rw [e] at hok; exact absurd hok (by decide)⟩
   | @num r ts bs h8 hb h0 =>
     refine ⟨5 :: bs, _, r, ts, ?_, rfl, h0, fun _ _ h => .num bs h8 hb h, fun c c5 _ => ?_, fun c c5 _ e => ?_, by simp⟩

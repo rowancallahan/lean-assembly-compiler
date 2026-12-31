@@ -10,6 +10,7 @@ theorem erase_ne_loop {b : Na} (h : ∀ z s, b ≠ .loop z s) : ∀ z s, b.erase
   cases b with
   | loop => exact h _ _ rfl
   | blt p as => unfold Na.erase bltNd at h'; (repeat' split at h') <;> cases h'
+  | con b e => cases b <;> simp [Na.erase, ParSpec.hide] at h'
   | _ => simp [Na.erase] at h'
 
 /-! ## parser side: the ids of the `.call` nodes of an `Nd` -/
@@ -363,7 +364,7 @@ theorem Cn_c (n : String) (ls : List Nat) (hn : n ∈ FL) : Cn defs sf L nc (.c 
   subst hm; exact Or.inl hn
 
 theorem Cn_shTy : ∀ s : Sh, Cn defs sf L nc (shTy s)
-  | .uw | .bf | .ls | .nt => by
+  | .uw | .b8 | .big | .bf | .ls | .nt => by
     intro m hm; simp [shTy, U, consts] at hm; rcases hm with rfl | rfl | rfl <;> simp [FL]
   | .p a b => by
     simp only [shTy]
@@ -502,6 +503,9 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
       · intro m hm; simp [consts] at hm
       · exact Cn_mono (na y hy)
           (by intro i hi; simp [Na.erase, Na.eraseL, callIds, callIdsL, hi]) (by simp_all [noCont, noContL])
+  con := by
+    intro bs exp b e x _ ne
+    exact Cn_mono ne (by intro i hi; cases b <;> simpa [Na.erase, hide, callIds, callIdsL] using hi) (by simp [noCont])
   nil := ⟨fun _ _ => Cn_app (Cn_c _ _ (by simp [FL])) (Cn_c _ _ (by simp [FL])), fun _ _ => Cn_c _ _ (by simp [FL])⟩
   prim := by
     intro bs exp p as xs _ _ na
@@ -810,7 +814,7 @@ theorem emitXs_calls {src : List UInt8} {o : List (String × X × X)} (h : emitX
     ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∀ m ∈ callNames v,
       Earlier o j m ∨ (m = n ∧ ∃ P R f zx sx, v = lamX P (apps (.c "Nat.casesOn" [1]) [R, f, zx, .lam (.c "Nat" []) sx]) ∧
         ∀ m' ∈ callNames zx, Earlier o j m') := by
-  obtain ⟨-, -, toks, ds, as, -, -, -, hpd, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  obtain ⟨-, -, toks, ds, as, -, -, -, ⟨ds0, hpd, -⟩, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
   refine emitAll_calls he ?_
   intro da hda
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda
@@ -888,7 +892,7 @@ theorem emitXs_hdef {src : List UInt8} {o : List (String × X × X)} (h : emitXs
 /-- **ALT-C's `hFL`**: every `fragC` constant of an emitted term is an emitter constant -/
 theorem emitXs_FL {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
-  obtain ⟨-, -, toks, ds, as, -, -, -, hpd, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  obtain ⟨-, -, toks, ds, as, -, -, -, ⟨ds0, hpd, -⟩, -, he, -⟩ := Bridge.Gen.XshProg.emitXs_inv h
   refine emitAll_FL he ?_ (emitXs_hdef h)
   intro da hda
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hda

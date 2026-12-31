@@ -6,7 +6,7 @@ import copy, os, random, re, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); sys.dont_write_bytecode = True; import funs as F
 O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 60; SEED = sys.argv[3] if len(sys.argv) > 3 else "1"; os.makedirs(O + "/why", exist_ok=True); R = random.Random(SEED)
 V = f"{H}/../v2self"; PRE = open(f"{H}/../../../Nano/Main/Prelude.lean").read()
-if not os.path.exists(f"{O}/nanorun"): subprocess.run(["cc", "-O2", f"{V}/run/nanorun.c", "-o", f"{O}/nanorun"], check=True)
+subprocess.run(["cc", "-O2", f"{V}/run/nanorun.c", "-o", f"{O}/nanorun"], check=True)
 class Refused(Exception): """nano refuses our text"""
 def why(p): return re.sub(r"`[^`]*`", "..", subprocess.run(["bash", f"{H}/../why/why.sh", f"{O}/why", p], capture_output=True, text=True).stdout.strip())
 def nano(blob, i, o, mb):

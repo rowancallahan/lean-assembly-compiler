@@ -186,10 +186,10 @@ structure Laws : Prop where
   blk_pos : 0 < T.blockLen
   /-- every J instruction is `blockLen` machine words -/
   enc_len : ∀ j, (T.enc j).length = T.blockLen
-  /-- the calling convention's registers, as J registers (a0..a3 = x10..x13, ra = x1, sp = x2) -/
+  /-- the calling convention's registers, as J registers (a0..a4 = x10..x14, ra = x1, sp = x2) -/
   reg_map : T.reg 1 = T.M.mapping.returnAddress ∧ T.reg 2 = T.M.mapping.workTop ∧
     T.reg 10 = T.M.mapping.inputAddress ∧ T.reg 11 = T.M.mapping.inputLength ∧
-    T.reg 12 = T.M.mapping.workAddress ∧ T.reg 13 = T.M.mapping.outputAddress ∧
+    T.reg 12 = T.M.mapping.workAddress ∧ T.reg 13 = T.M.mapping.outputAddress ∧ T.reg 14 = T.M.mapping.outputRoom ∧
     T.M.mapping.status = T.reg 10 ∧ T.M.mapping.outputLength = T.reg 11
   /-- every kept register is a J register Gen keeps (`keepR`, or s0 = x8), or one no block touches -/
   kept_map : ∀ r ∈ T.M.mapping.kept, (∃ j, 0 < j ∧ j < 32 ∧ T.reg j = r ∧ (Templates.keepR j = true ∨ j = 8)) ∨

@@ -1060,9 +1060,9 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hedZ : (z0 ++ z1).eraseDups.length = (z0 ++ z1).length := by rw [eraseDups_of_nodup hndZ]
     have hedS : (nb :: (s0 ++ s1)).eraseDups.length = (s0 ++ s1).length + 1 := by rw [eraseDups_of_nodup hndS]; rfl
     have htz0 : tyOk (trRes res) tz = true := tyOk_of htz ((nobot f).1 _ _ _ _ hZ) hzi (pend_of hptz hZ) hzs
-    obtain ⟨xj, hxj⟩ := join_s_of htsx hsi hss
+    have hxj := join_s_of htsx hsi hss
     simp only [hpatZ0, hpatZ, Option.bind_some, hedZ, bne_self_eq_false, henvZ, hZ, htz0, Bool.not_true, ht4, hpatS0, hpatS, hedS,
-      henvS, hS, hxj, Bool.false_eq_true, ite_false]
+      henvS, hS, hxj, ne_eq, not_true_eq_false, Bool.false_eq_true, ite_false]
     have hw20 : (trRes res).width < 2 ^ 20 := by have := hcap2; rw [hcur7] at this; simpa [cw] using this
     have hn20 : S7.nx < 2 ^ 20 := by simpa using hcap1
     rw [hcur7, loopNode_toNd hzi hsi]

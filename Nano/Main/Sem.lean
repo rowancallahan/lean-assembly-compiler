@@ -86,6 +86,51 @@ theorem scopeLine_len (k : Nat) (r n e : List UInt8) (h : LexSpec.scopeLine k r 
     have := dw_len (p := (· == 32)) ((r.dropWhile (· == 32)).dropWhile LexSpec.isW)
     omega
 
+theorem chr_len {q : UInt8} {l r : List UInt8} {b : UInt8} (h : LexSpec.chr q l = some (b, r)) : r.length < l.length := by
+  unfold LexSpec.chr at h
+  split at h
+  · split at h
+    · injection h with h; injection h with _ h; subst h; simp; omega
+    · cases h
+  · repeat' (split at h)
+    all_goals first | (cases h; done) | (injection h with h; injection h with _ h; subst h; simp; omega)
+  · split at h
+    · injection h with h; injection h with _ h; subst h; simp
+    · cases h
+  · cases h
+/-- a text of n bytes is 2 n + 1 words -/
+theorem text_len : ∀ (f : Nat) (l : List UInt8) (w : List UInt64) (r : List UInt8), LexSpec.text f l = some (w, r) → w.length + 2 * r.length ≤ 2 * l.length ∧ r.length < l.length
+  | 0, _, _, _, h => by simp [LexSpec.text] at h
+  | f + 1, l, w, r, h => by
+    unfold LexSpec.text at h
+    by_cases i1 : l.head? = some 34
+    · rw [ite_eq_left i1] at h; cases h; cases l <;> simp at i1 ⊢; omega
+    rw [ite_eq_right i1] at h
+    obtain ⟨⟨b, r1⟩, hc, h⟩ := Option.bind_eq_some_iff.1 h
+    have := chr_len hc
+    simp only at h
+    by_cases i2 : b = 0
+    · rw [ite_eq_left i2] at h; cases h
+    rw [ite_eq_right i2] at h
+    obtain ⟨⟨w1, r2⟩, h1, he⟩ := Option.map_eq_some_iff.1 h
+    cases he; have := text_len f _ _ _ h1; simp; omega
+/-- a character constant is 13 words and at least 9 bytes -/
+theorem charNum_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpec.charNum l = some (e, r)) : e.length = 13 ∧ r.length + 7 ≤ l.length := by
+  unfold LexSpec.charNum at h
+  obtain ⟨⟨b, r1⟩, hc, h⟩ := Option.bind_eq_some_iff.1 h
+  have hl := chr_len hc
+  simp only at h
+  generalize hs' : (if LexSpec.TONAT.isPrefixOf r1.tail = true then LexSpec.TONAT else LexSpec.TOU64) = s at h
+  have hs6 : 6 ≤ s.length := by rw [← hs']; split <;> decide
+  split at h
+  · rename_i hs
+    have hp := (List.isPrefixOf_iff_prefix.1 hs.2.1).length_le
+    injection h with h; injection h with h1 h2; subst h1 h2
+    refine ⟨rfl, ?_⟩
+    have : r1.tail.length = r1.length - 1 := by simp
+    simp only [List.length_drop]; omega
+  · cases h
+
 /-- a step writes at most 9 words per byte it reads, and it reads one -/
 theorem step_len' (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpec.step l = some (e, r)) :
     (e.length + 9 * r.length ≤ 9 * l.length) ∧ (r.length < l.length) := by
@@ -117,6 +162,11 @@ theorem step_len' (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSp
       have he' : e = [] ∧ r = t := by split at he <;> simp_all
       obtain ⟨rfl, rfl⟩ := he'
       have := attrEnd_len _ _ _ _ hb; simp; omega
+    split at h
+    · obtain ⟨⟨w, t⟩, hw, he⟩ := Option.map_eq_some_iff.1 h
+      cases he; have := text_len _ _ _ _ hw; simp; omega
+    split at h
+    · have := charNum_len _ _ _ h; simp; omega
     split at h
     · rename_i s k hf
       cases h

@@ -42,9 +42,9 @@ theorem pd_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
   simp only [Prod.mk.injEq] at he0
   obtain ⟨-, rfl, rfl⟩ := he0
   -- the renamed def's form gives `noNC`
-  obtain ⟨ps1, res1, b1, hty1, hv1, hb1⟩ := Gen.ShapeB.Form_ren hD (Gen.ShapeB.emitXs_form h _ h0)
+  obtain ⟨ps1, res1, b1, hcl1, hty1, hv1, hb1⟩ := Gen.ShapeB.Form_ren hD (Gen.ShapeB.emitXs_form h _ h0)
   simp only at hty1 hv1
-  rw [hty1, Gen.ShapeB.sigTy_piX'] at hs
+  rw [hty1, Gen.ShapeB.sigTy_piX' _ _ hcl1] at hs
   simp only [Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
   have hbb : b = b1 := by
     rw [hv1] at hb
@@ -54,12 +54,12 @@ theorem pd_scope {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
   subst hbb
   refine ⟨noLoop_noNC hl hb1, ?_⟩
   -- scoping from the original def
-  obtain ⟨ps0, res0, b0, hty0, hv0, -⟩ := Gen.ShapeB.emitXs_form h _ h0
+  obtain ⟨ps0, res0, b0, hcl0, hty0, hv0, -⟩ := Gen.ShapeB.emitXs_form h _ h0
   simp only at hty0 hv0
-  have hs0 : sigTy ty0 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0
+  have hs0 : sigTy ty0 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0 hcl0
   have hs0' : sigTy (renX (renDom o) ty0) = some (ps0, res0) := by
-    rw [hty0, Gen.ShapeB.renX_piX' hD, renX_shTy hD]; exact Gen.ShapeB.sigTy_piX' res0 ps0
-  rw [hty1, Gen.ShapeB.sigTy_piX'] at hs0'
+    rw [hty0, Gen.ShapeB.renX_piX' hD, renX_shTy hD]; exact Gen.ShapeB.sigTy_piX' res0 ps0 hcl0
+  rw [hty1, Gen.ShapeB.sigTy_piX' _ _ hcl1] at hs0'
   simp only [Option.some.injEq, Prod.mk.injEq] at hs0'; obtain ⟨hp, -⟩ := hs0'; subst hp
   have hb0' : strip ps1.length v0 = some b0 := by
     rw [hv0]; simpa using Gen.ShapeB.strip_lamX' b0 (ps1.map shTy)

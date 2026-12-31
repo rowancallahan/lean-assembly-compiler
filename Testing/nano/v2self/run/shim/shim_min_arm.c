@@ -1,7 +1,7 @@
 /* shim_min_arm: freestanding AArch64 Linux shim, no libc.  Usage: shim_min_arm CODE.bin IN OUT
    Build: aarch64-linux-gnu-gcc -O2 -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector shim_min_arm.c -o shim_min_arm
    Same contract and exit codes as shim_arm.c (0 ok, 1 code reported -1/-2, 2 setup, 3 write failed). Linux only. UNPROVEN GLUE. */
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 2 << 20, WORK = 1 << 30, GUARD = 65536 };
+enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30, GUARD = 65536 };
 
 static long sys(long n, long a, long b, long c, long d, long e, long f) {
     register long x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c;
@@ -49,13 +49,13 @@ __attribute__((noreturn, used)) void cmain(long *sp) {
     for (unsigned long p = (unsigned long)code & -il; p < (unsigned long)code + CODE; p += il) __asm__ volatile("ic ivau, %0" :: "r"(p) : "memory");
     __asm__ volatile("dsb ish\n isb" ::: "memory");
 
-    /* x0 input, x1 length, x2 work base, x3 output, x4 = sp = work top, x30 return; contract keeps x19..x29, sp */
+    /* x0 input, x1 length, x2 work base, x3 output, x14 its length, x4 = sp = work top, x30 return; contract keeps x19..x29, sp */
     register long x0 __asm__("x0") = (long)in, x1 __asm__("x1") = in_len;
-    register long x2 __asm__("x2") = (long)work, x3 __asm__("x3") = (long)out;
+    register long x2 __asm__("x2") = (long)work, x3 __asm__("x3") = (long)out, x14 __asm__("x14") = OUT;
     register long x4 __asm__("x4") = (long)work + WORK;
     __asm__ volatile("mov x19, sp\n mov sp, %[top]\n blr %[code]\n mov sp, x19"
-        : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4) : [top] "r"(x4), [code] "r"(code)
-        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x30",
+        : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4), "+r"(x14) : [top] "r"(x4), [code] "r"(code)
+        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x15", "x16", "x17", "x18", "x19", "x30",
           "cc", "memory");
 
     long status = x0, len = x1;              /* copy out: explicit register variables are only valid in the asm */

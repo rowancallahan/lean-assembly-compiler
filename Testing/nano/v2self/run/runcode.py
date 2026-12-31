@@ -27,6 +27,12 @@ def verdict(st, code, what):
     if st == 1 and not code: return None
     raise Crash(f"the compiler stopped with status {st}, {len(code)} bytes: {what}")
 def compiled(cmd, src, timeout=600): return verdict(*run(cmd, src, timeout), cmd)
+def ga_stopped(good, ga):
+    """the code of the unproved generator GenArm ends with status -1 or -2 and no output where nano's proved code goes on: GenArm gives every list one block of 16 MB"""
+    return good[0] in (0, 1) and ga[0] in (-1, -2) and ga[1] == b""
+def ga_few(stopped, accepted):
+    """so that such stops cannot hide everything: at most one, or 5 % of the accepted programs"""
+    assert stopped <= max(1, accepted // 20), f"GenArm's code stopped in {stopped} of {accepted} accepted programs"
 def output(cmd, inp, timeout=600):
     st, o = run(cmd, inp, timeout)
     if st not in (0, 1): raise Crash(f"the program stopped with status {st}: {cmd}")

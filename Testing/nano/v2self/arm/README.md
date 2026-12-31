@@ -84,7 +84,7 @@ empty output.
 Registers (RV → A64): x0 → none (read from x17 after `movz x17, #0`), x1 (ra) → x30, x2 (RV sp) → x4, x10..x13 → x0..x3,
 x28 → x12, x29 → x13, x30 → x10, x31 → x11, x5..x8, x14, x15 → the same number. Scratch: x16, x17.
 Never touched: sp, x18, x19..x29.
-Convention (mirrors RV): x0 input, x1 length, x2 work base, x3 output, **x4 = work top** (RV sp), return via x30;
+Convention (mirrors RV): x0 input, x1 length, x2 work base, x3 output, x14 its length, **x4 = work top** (RV sp), return via x30;
 status in x0, length in x1. `../run/shim/shim_arm.c` passes the work top in x4, and also still sets sp to it.
 Emitted instructions follow `NANO_V2_ARM.md` §0-min, the set the proof will cover:
 * movz/movk, add/sub (imm, reg), subs (Rd = x16), and/orr/eor, lslv/lsrv, madd, b.cond, cbz, b, bl, br, ldr/str

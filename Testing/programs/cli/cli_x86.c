@@ -26,8 +26,8 @@ static int find(const char *path) {
     for (int k = 0; k < TOOLS; k++) if (!strcmp(s ? s + 1 : path, tools[k].name)) return k;
     return -1;
 }
-enum { CODE = 15 << 20, IN = 1 << 20, OUT = 15 << 20 };
-static const unsigned long WORK = 0xC0000000UL - 0x88000000UL;
+enum { CODE = 15 << 20, IN = 1 << 20, OUT = 108 << 20 };   /* OUT: an eighth of WORK, the most a program can put out */
+static const unsigned long WORK = 0xC0000000UL - 0x8A000000UL;
 static unsigned char *at(unsigned long a, unsigned long n, int prot) {
     void *p = mmap((void *)a, n, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0);
     return p == (void *)a ? p : 0;
@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
     if (k < 0) { fprintf(stderr, "usage: nanobox TOOL [ARGUMENT ..]; the tools:"); for (k = 0; k < TOOLS; k++) fprintf(stderr, " %s", tools[k].name); fprintf(stderr, "\n"); return 2; }
     const int STDIN = tools[k].in, EMPTY = tools[k].empty, FILES = tools[k].files, STATUS = tools[k].status, COUNT = tools[k].count, NAMES = tools[k].names;
     unsigned char *code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC), *in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
-    unsigned char *out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE), *work = at(0x88000000UL, WORK, PROT_READ | PROT_WRITE);
+    unsigned char *out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE), *work = at(0x8A000000UL, WORK, PROT_READ | PROT_WRITE);
     if (!code || !in || !out || !work) return die("cannot map the blocks");
     long n = 0;
     char *only[] = {argv[0], "-"};
@@ -70,12 +70,12 @@ int main(int argc, char **argv) {
     if (STDIN) n += fread(in + n, 1, IN + 1 - n, stdin);
     if (n > IN) return die("input over 1 MiB");
     memcpy(code, tools[k].blob, tools[k].end - tools[k].blob);
-    register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out;
+    register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out, r9 __asm__("r9") = OUT;
     long top = (long)work + WORK, entry = (long)code;
     __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n"
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
-        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
+        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
     if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
     const int FIRST = STATUS == 1, code1 = !STATUS ? rsi ? 0 : EMPTY : rsi < 1 ? 0 : out[FIRST ? 0 : rsi - 1];
     const long extra = STATUS == 3 ? 2 : !!STATUS;

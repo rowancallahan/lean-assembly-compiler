@@ -44,6 +44,8 @@ theorem gh_prim {tl} {st k st' g1} (h : stepF (.prim tl) st = some (k, st')) (he
     simp [Callee.need1] at hp
     obtain rfl | rfl | rfl : t = 39 ∨ t = 40 ∨ t = 41 := by omega
     all_goals decide
+  · refine ⟨_, ⟨fun hp => ?_, rfl⟩, rfl, rfl, id⟩
+    simp [Callee.need1] at hp; omega
 
 theorem fr_len (j : Nat) (l : List RN) : (ParSpec.fr j l).length = l.length := ParSpec.fr_length j l
 
@@ -199,6 +201,8 @@ theorem gh_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (hi : 
   | armsStart => exact gh_armsStart h he
   | armBind stp i => exact gh_armBind h he
   | armCnt stp i => exact gh_armCnt h he
+  | mkBin op =>
+    obtain ⟨rfl, y, x, r, e, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> (simp [effL, effF, St.g, e] at he ⊢; subst he; simp [Frame.final, G.le])
   | _ => clear hi; ghost_auto
 
 enum_family gh from gh_all

@@ -1,0 +1,569 @@
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Expr/ExprSpec.lean b/Nano/Expr/ExprSpec.lean
+--- a/Nano/Expr/ExprSpec.lean	2026-12-31 01:41:33.187342463 +0000
++++ b/Nano/Expr/ExprSpec.lean	2026-12-31 02:23:14.711475219 +0000
+@@ -30,10 +30,10 @@
+ def U : X := .c "UInt64" []
+ 
+ def shTy : Sh → X
+-  | .uw => U | .b8 | .big | .w32 | .huge => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
++  | .uw => U | .b8 | .big | .w32 | .huge | .ix => U | .arr _ => .c "Buf" [] | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
+ /-- a byte is the `UInt64` that holds it -/
+-def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .w32 => .uw | .huge => .uw | .p a b => .p (wSh a) (wSh b) | s => s
++def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .w32 => .uw | .huge => .uw | .ix => .uw | .arr _ => .bf | .p a b => .p (wSh a) (wSh b) | s => s
+ def wPs : Ps → Ps | .sh s => .sh (wSh s) | p => p
+ def DefI.words (d : DefI) : DefI := { d with params := d.params.map wPs, res := wSh d.res }
+ def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
+@@ -113,7 +113,7 @@
+   | [] => []
+ def sideNils : List Tok → List Bool
+   | .k 30 :: .k 31 :: r => true :: sideNils r
+-  | .k 43 :: r => false :: sideNils r
++  | .k 43 :: r | .k 141 :: r | .k 146 :: r => false :: sideNils r
+   | _ :: r => sideNils r
+   | [] => []
+ 
+@@ -146,6 +146,7 @@
+   | .pair [.pair [.pair [a]]], st => do let (a', st) ← annot a st; pure (.con true a', st)   -- the conversions, `ParSpec.mark`
+   | .pair [.bin op a b], st => do let (e, st) ← annot (.bin op a b) st; pure (.con false e, st)
+   | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
++  | .pair [.prim 7 as], st => do let (as', st) ← annotL as st; pure (.con false (.prim 7 as'), st)   -- `a[0]!`
+   | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
+   | .loc s w, st => some (.loc s w, st)
+   | .bin op a b, st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.bin op a' b', st)
+@@ -330,6 +331,8 @@
+     | (n, p :: ps') => do
+       let ix ← if n = 0 then some (.bv 0) else inpX bs
+       let (x, sx) ← emit cx bs (some (psSh p)) a
++      -- a `Nat` below 2^64 (`a.size`, `w.toNat`) for a `Nat` parameter: the word that holds it, made a `Nat`
++      if psSh p = .nt ∧ sx = some .uw then some (List.replicate n ix ++ .app (.c "UInt64.toNat" []) x :: (← args cx bs ps' as)) else
+       if sx ≠ some (psSh p) then none else
+       some (List.replicate n ix ++ x :: (← args cx bs ps' as))
+     | (_, []) => none
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/AscSpec.lean b/Nano/Lexer/AscSpec.lean
+--- a/Nano/Lexer/AscSpec.lean	2026-12-31 01:41:33.186802921 +0000
++++ b/Nano/Lexer/AscSpec.lean	2026-12-31 02:21:25.903017377 +0000
+@@ -33,6 +33,9 @@
+ /-- `def @32 ( a : UInt32 ) : UInt32 := a` -/
+ def IDDEFW : List UInt64 := [1, 14, 1, 64, 1, 51, 1, 50, 0, 6, 14, 1, 97, 0, 8, 96, 7, 8, 96, 9, 14, 1, 97, 0]
+ 
++/-- `@a`, `@w`, `@y`, `@z`: the identities of `Array UInt64`, `Array UInt32`, `Array UInt8`, `ByteArray` -/
++def arrI : List (List UInt64 × List UInt64) := [([97, 3], [14, 1, 64, 1, 97, 0]), ([97, 96], [14, 1, 64, 1, 119, 0]), ([97, 38], [14, 1, 64, 1, 121, 0]), ([98], [14, 1, 64, 1, 122, 0])]
++def arrDef (t i : List UInt64) : List UInt64 := [1] ++ i ++ [6, 14, 1, 97, 0, 8] ++ t ++ [7, 8] ++ t ++ [9, 14, 1, 97, 0]
+ /-- a token that starts with `x`, then `: UInt64` or `: Nat`, then the token `z`: the first token, the identity of the type and the tokens after `z` -/
+ def ascHead (x z : UInt64) (r : List UInt64) : Option (List UInt64 × List UInt64 × List UInt64) :=
+   match splitTok r with
+@@ -40,7 +43,8 @@
+     if n.head? = some x ∧ r1.take 3 = [8, 3, z] then some (n, IDN, r1.drop 3)
+     else if n.head? = some x ∧ r1.take 3 = [8, 38, z] then some (n, IDB, r1.drop 3)
+     else if n.head? = some x ∧ r1.take 3 = [8, 96, z] then some (n, IDW, r1.drop 3)
+-    else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3) else none
++    else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3)
++    else if n.head? = some x then (arrI.find? fun (t, _) => ([8] ++ t ++ [z]).isPrefixOf r1).map fun (t, i) => (n, i, r1.drop (t.length + 2)) else none
+   | none => none
+ 
+ /-- an ascription after the token `a`: `let` name `: UInt64 :=`, or `(` number `: UInt64 )`; the same with `Nat` -/
+@@ -77,10 +81,11 @@
+   let c := noAsc IDB (ts.length + 1) ts
+   let w := noAsc IDW (ts.length + 1) ts
+   let b := noAsc IDK (ts.length + 1) ts
+-  if a && b && c && w then some ts
++  let ar := arrI.filter fun (_, i) => !noAsc i (ts.length + 1) ts
++  if a && b && c && w && ar.isEmpty then some ts
+   else
+     let p := if DotSpec.OPT.isPrefixOf ts then DotSpec.OPT else []
+-    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB) ++ (if w then [] else IDDEFW)
++    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB) ++ (if w then [] else IDDEFW) ++ ar.flatMap fun (t, i) => arrDef t i
+     (asc (ts.length + 1) (ts.drop p.length) []).bind fun o => if (q ++ o).length < 2 ^ 24 then some (q ++ o) else none
+ 
+ end AscSpec
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/BldSpec.lean b/Nano/Lexer/BldSpec.lean
+--- a/Nano/Lexer/BldSpec.lean	2026-12-31 01:42:19.489625446 +0000
++++ b/Nano/Lexer/BldSpec.lean	2026-12-31 02:16:22.150464694 +0000
+@@ -308,6 +308,8 @@
+ 
+ /-- `.toUInt64` -/
+ def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
++/-- the array words `%[c` (`SmlSpec`) and their marks -/
++def arrM : List (UInt64 × UInt64) := [(103, 135), (115, 136), (112, 137), (122, 138), (110, 139), (100, 140), (101, 141), (113, 142), (114, 143), (118, 144), (98, 145), (69, 146), (71, 147), (116, 148), (119, 149), (83, 150)]
+ def TOU32 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 51, 1, 50, 0]
+ /-- `%64`, `%32`: the user's `( e ).toUInt64`, `( e ).toUInt32` (`PrjSpec`) -/
+ def M64 : W := [14, 1, 37, 1, 54, 1, 52, 0]
+@@ -321,5 +323,5 @@
+     | some (a, r) => (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length ∧ RES.contains (a.take (a.length - 17) ++ [0]) = false then [6, 130] ++ a.take (a.length - 17) ++ [0, 7]
+       else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 133] ++ a.take (a.length - 19) ++ [0, 7]
+       else if a.head? = some 14 ∧ TOU32.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 132] ++ a.take (a.length - 19) ++ [0, 7]
+-      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else a) ++ dot8 f r
++      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else match a with | [14, 1, 37, 1, 91, 1, c, 0] => (match arrM.lookup c with | some k => [k] | none => a) | _ => a) ++ dot8 f r
+ end BldSpec
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/FunSpec.lean b/Nano/Lexer/FunSpec.lean
+--- a/Nano/Lexer/FunSpec.lean	2026-12-31 01:41:33.186548423 +0000
++++ b/Nano/Lexer/FunSpec.lean	2026-12-31 02:21:25.893122342 +0000
+@@ -21,7 +21,7 @@
+ open DsSpec
+ 
+ /-- a word of a type: `UInt64` `(` `)` `×` `→` `Nat` `Buf` `List` `UInt8` -/
+-def isTy (k : UInt64) : Bool := k == 3 || k == 4 || k == 6 || k == 7 || k == 16 || k == 17 || k == 35 || k == 36 || k == 37 || k == 38 || k == 96
++def isTy (k : UInt64) : Bool := k == 3 || k == 4 || k == 6 || k == 7 || k == 16 || k == 17 || k == 35 || k == 36 || k == 37 || k == 38 || k == 96 || k == 97 || k == 98
+ 
+ /-- the words after a type -/
+ def aft (r : List UInt64) : List UInt64 := r.dropWhile isTy
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/LaySpec.lean b/Nano/Lexer/LaySpec.lean
+--- a/Nano/Lexer/LaySpec.lean	2026-12-31 01:41:33.120966050 +0000
++++ b/Nano/Lexer/LaySpec.lean	2026-12-31 02:24:29.725946210 +0000
+@@ -307,7 +307,7 @@
+   else if w = [119, 105, 116, 104] then withTok s c
+   else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
+   else if w = [85, 73, 110, 116, 56] then tok s true true c
+-  else if w = [79, 112, 116, 105, 111, 110] then { nameTok s c with pk := 4 }
++  else if w = [79, 112, 116, 105, 111, 110] ∨ w = [65, 114, 114, 97, 121] then { nameTok s c with pk := 4 }
+   else nameTok s c
+ 
+ /-- the scan from byte `i`: accepted, and the offsets of the NL body starts from `i` on -/
+@@ -365,6 +365,9 @@
+       else if closeW x i != 0 then
+         go f x (i + closeW x i) { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }
+       else if c == 44 then go f x (i + 1) (comma s)
++      else if c == 91 && s.adj && s.pk == 1 then go f x (i + 1) (opTok s 0 (s.col + 1))  -- an index `a[i]!`: it must touch the array
++      else if c == 35 && byte x (i + 1) == 91 then con (nlR s false).isSome i (go f x (i + 2) (tok (nl s false) true false (s.col + 2)))
++      else if c == 93 && byte x (i + 1) == 33 then go f x (i + 2) (tok s false true (s.col + 2))
+       else if c == 91 then con (nlR s false).isSome i (go f x (i + 1) (tok (nl s false) true false (s.col + 1)))
+       else if c == 93 then go f x (i + 1) (tok s false true (s.col + 1))
+       else if c == 59 then
+@@ -375,6 +378,7 @@
+       else if c == 46 then go f x (i + 1) (dotTok s (afterDot (x.getD (i + 1) 0) (x.getD (i + 2) 0)) (i != 0 && byte x (i - 1) == 32) (i != 0 && LexSpec.isW (x.getD (i - 1) 0)))
+       else if LexSpec.isW (x.getD i 0) then
+         let j := wordEnd x.length x i
++        let j := if byte x j == 33 && LexSpec.bang.contains ((x.drop i).take (j - i)) then j + 1 else j
+         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))
+       else go f x (i + 1) (opTok s 0 (s.col + cw c))
+     else (s.ok, [])
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Lex2Spec.lean b/Nano/Lexer/Lex2Spec.lean
+--- a/Nano/Lexer/Lex2Spec.lean	2026-12-31 01:41:33.186416026 +0000
++++ b/Nano/Lexer/Lex2Spec.lean	2026-12-31 02:22:04.606232016 +0000
+@@ -37,7 +37,7 @@
+    ([58, 61], 9), ([58, 58], 86), ([43, 43], 87), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
+    ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
+    ([226, 137, 165], 77), ([226, 137, 164], 78), ([226, 137, 160], 79), ([226, 136, 167], 80), ([226, 136, 168], 81), ([194, 172], 82), ([61, 126], 84),
+-   ([64, 38], 67), ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
++   ([64, 38], 67), ([35, 91], 162), ([93, 33, 61], 166), ([93, 33, 33], 167), ([93, 33], 163), ([93, 63], 164), ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
+    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55), ([61], 83), ([123], 100), ([125], 101),
+    ([226, 159, 168], 102), ([226, 159, 169], 103), ([32, 46], 108)]
+ 
+@@ -57,6 +57,8 @@
+    ([76, 105, 115, 116], 37),
+    ([85, 73, 110, 116, 56], 38),
+    ([85, 73, 110, 116, 51, 50], 96),
++   ([65, 114, 114, 97, 121], 97),
++   ([66, 121, 116, 101, 65, 114, 114, 97, 121], 98),
+    ([108, 101, 110, 39], 39),
+    ([114, 100], 40),
+    ([108, 101, 110], 41),
+@@ -260,6 +262,12 @@
+ 3 bytes or with a digit may stand right before `%`.  Testing/nano/v2self/fuzz/wordtok.py checks this against Lean's own table -/
+ def pctW (w : List UInt8) : Bool := decide (3 < w.length) && !w.any isD
+ 
++/-- words behind which a `[` is a list also without a space: `if` `then` `else` `match` `with` -/
++def noIdx : List (List UInt8) := [[105, 102], [116, 104, 101, 110], [101, 108, 115, 101], [109, 97, 116, 99, 104], [119, 105, 116, 104]]
++/-- `get` and `set` may end with a `!` -/
++def bang : List (List UInt8) := [[103, 101, 116], [115, 101, 116]]
++/-- a `[` that touches the token in front is an index, 165 -/
++def idx (l : List UInt8) : List UInt64 × List UInt8 := if l.head? = some 91 then ([165], l.tail) else ([], l)
+ /-- one lexing step: emitted words and the rest of the input -/
+ def step : List UInt8 → Option (List UInt64 × List UInt8)
+   | [] => none
+@@ -277,12 +285,14 @@
+         if declNext 1 t then some ([], t) else none
+     else if c == 34 then (text r.length r).map fun (w, t) => (88 :: w, t)
+     else if c == 39 then charNum r
++    else if (c == 41 || c == 93) && r.head? == some 91 then some ([if c = 41 then 7 else 31, 165], r.tail)
+     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
+       | some (s, k) => some ([k], (c :: r).drop s.length)
+       | none =>
+         let w := (c :: r).takeWhile isW
+         let rest := (c :: r).dropWhile isW
+         if isD c then
++          if rest.head? = some 91 then none else
+           (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest)
+            else if numLit w then some (5 :: le8 (numV w), rest) else none)
+         else if isW c then
+@@ -291,10 +301,13 @@
+           | some k => (scopeLine k rest).map fun (n, e) => (scopeTok (k != 2) n, e)
+           | none =>
+             if dropKw.contains w then (if declNext 0 rest then some ([], rest) else none)
++            else if rest.head? == some 33 && bang.contains w && ((rest.tail.head?.map fun b => !isW b && b != 33 && b != 63 && b != 61 && b != 91).getD true) then
++              some (14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [1, 33, 0], rest.tail)
+             else if rest.head? == some 33 || (rest.head? == some 37 && pctW w) then none   -- `a!` is one name in Lean (`!` may end a name)
+-            else some ((match kwTable.lookup w with
++            else let (ix, rest) := if noIdx.contains w then ([], rest) else idx rest
++              some ((match kwTable.lookup w with
+                    | some k => [k]
+-                   | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]), rest)
++                   | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]) ++ ix, rest)
+         else none
+ 
+ inductive Lexes : List UInt8 → List UInt64 → Prop
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/PrjSpec.lean b/Nano/Lexer/PrjSpec.lean
+--- a/Nano/Lexer/PrjSpec.lean	2026-12-31 01:41:33.186714109 +0000
++++ b/Nano/Lexer/PrjSpec.lean	2026-12-31 02:21:25.899769459 +0000
+@@ -55,7 +55,7 @@
+ 
+ /-- a field's type: one word or name, or two: `List UInt8`, `Option T` -/
+ def fty (ts : W) : Option (W × W) :=
+-  (splitTok ts).bind fun (a, r) => if a = [37] ∨ a = [121] then (splitTok r).map fun (b, r1) => (a ++ b, r1) else some (a, r)
++  (splitTok ts).bind fun (a, r) => if a = [37] ∨ a = [121] ∨ a = [97] then (splitTok r).map fun (b, r1) => (a ++ b, r1) else some (a, r)
+ /-- the fields `x : U` of a declaration: their words, their defs, the rest -/
+ def flds (T : W) : Nat → W → W × W × W
+   | 0, ts => ([], [], ts)
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/SmlSpec.lean b/Nano/Lexer/SmlSpec.lean
+--- a/Nano/Lexer/SmlSpec.lean	2026-12-31 01:41:33.186608284 +0000
++++ b/Nano/Lexer/SmlSpec.lean	2026-12-31 02:22:36.188478555 +0000
+@@ -141,6 +141,84 @@
+       | none => (mm f a r).map (a :: ·)
+     else (mm f a r).map (a :: ·)
+ 
++/-! 7.  ARRAYS: methods and `a[i]!` become words in front of their arguments (`M c`; `BldSpec.dot8` makes the parser's marks of them); only in a text that has an array in it. -/
++def M (c : UInt64) : W := [14, 1, 37, 1, 91, 1, c, 0]
++/-- `get!` `getD` `set!` `setIfInBounds` `push`: with arguments; `size` `toNat` `toList` `toByteArray` `toArray` `data`: without -/
++def meth : List (W × UInt64 × Bool) :=
++  [([14, 1, 103, 1, 101, 1, 116, 1, 33, 0], 71, true), ([14, 1, 103, 1, 101, 1, 116, 1, 68, 0], 100, true), ([14, 1, 115, 1, 101, 1, 116, 1, 33, 0], 115, true),
++   ([14, 1, 115, 1, 101, 1, 116, 1, 73, 1, 102, 1, 73, 1, 110, 1, 66, 1, 111, 1, 117, 1, 110, 1, 100, 1, 115, 0], 83, true), ([14, 1, 112, 1, 117, 1, 115, 1, 104, 0], 112, true),
++   ([14, 1, 115, 1, 105, 1, 122, 1, 101, 0], 122, false), ([14, 1, 116, 1, 111, 1, 78, 1, 97, 1, 116, 0], 110, false), ([14, 1, 116, 1, 111, 1, 76, 1, 105, 1, 115, 1, 116, 0], 85, false),
++   ([14, 1, 116, 1, 111, 1, 66, 1, 121, 1, 116, 1, 101, 1, 65, 1, 114, 1, 114, 1, 97, 1, 121, 0], 98, false), ([14, 1, 116, 1, 111, 1, 65, 1, 114, 1, 114, 1, 97, 1, 121, 0], 116, false),
++   ([14, 1, 100, 1, 97, 1, 116, 1, 97, 0], 119, false)]
++/-- the text has this name of its own: not behind a dot, or as `def A.size` -/
++def ownN (n : W) : W → List W → Bool
++  | _, [] => false
++  | p, a :: r => (a == n && p != [55]) || (match a, r with | [1], _ :: [55] :: b :: _ => b == n | _, _ => false) || ownN n a r
++/-- the parts of `ts` between the commas outside parentheses -/
++def commas : List W → Nat → List W → List (List W)
++  | [], _, c => [c.reverse]
++  | a :: r, d, c => if a = [15] ∧ d = 0 then c.reverse :: commas r 0 [] else commas r (if a = [6] ∨ a = [30] then d + 1 else if a = [7] ∨ a = [31] then d - 1 else d) (a :: c)
++/-- `#[a, b]`: `( %q ( %q %e ( a ) ) ( b ) )` -/
++def lit (es : List (List W)) : List W := es.foldl (fun o e => [[6], M 113] ++ o ++ [[6]] ++ e ++ [[7], [7]]) [[6], M 101, [7]]
++def EMPTYN : List W := [[14, 1, 101, 1, 109, 1, 112, 1, 116, 1, 121, 0]]
++def REPLN : W := [14, 1, 114, 1, 101, 1, 112, 1, 108, 1, 105, 1, 99, 1, 97, 1, 116, 1, 101, 0]
++def HB (c : UInt64) : W := M c
++mutual
++/-- up to a closing bracket that is not opened here -/
++def pst (own : List W) : Nat → List W → Option (List W × List W)
++  | 0, _ => none
++  | _ + 1, [] => some ([], [])
++  | f + 1, a :: r =>
++    if a = [7] ∨ a = [31] ∨ a = [163] ∨ a = [164] then some ([], a :: r)
++    else if a = [6] then (pst own f r).bind fun (w, r1) => match r1 with
++      | [7] :: r2 => post own f ([[6]] ++ w ++ [[7]]) r2
++      | _ => none
++    else if a = [30] then (pst own f r).bind fun (w, r1) => match r1 with
++      | [31] :: r2 => (pst own f r2).map fun (o, r3) => ([[30]] ++ w ++ [[31]] ++ o, r3)
++      | _ => none
++    else if a = [162] then (pst own f r).bind fun (w, r1) => match r1 with
++      | [31] :: r2 => if w ≠ [] ∧ (commas w 0 []).contains [] then none else post own f (if w = [] then [[6], M 101, [7]] else lit (commas w 0 [])) r2
++      | _ => none
++    else if a = [97] ∨ a = [98] then match r with
++      | [55] :: n :: r1 => if n = REPLN ∧ a = [97] then (pst own f r1).map fun (o, r2) => (M 114 :: o, r2)
++          else if n ∈ EMPTYN then post own f [[6], M (if a = [97] then 101 else 69), [7]] r1 else none
++      | _ => (pst own f r).map fun (o, r2) => (a :: o, r2)
++    else if isNm a then post own f [a] r
++    else if a = [165] then none
++    else (pst own f r).map fun (o, r1) => (a :: o, r1)
++/-- behind the operand `p` -/
++def post (own : List W) : Nat → List W → List W → Option (List W × List W)
++  | 0, _, _ => none
++  | f + 1, p, ts => match ts with
++    | [55] :: n :: r => match meth.lookup n with
++      | some (c, args) => if own.contains n then post own f (p ++ [[55], n]) r
++          else if args then (pst own f r).map fun (o, r1) => (M c :: p ++ o, r1)
++          else post own f (if c = 85 then [[6], M 85, [6], M 118] ++ p ++ [[7], [7]] else if c = 98 ∨ c = 116 then [[6], M c, [6], M 67] ++ p ++ [[7], [7]] else [[6], M c] ++ p ++ [[7]]) r
++      | none => post own f (p ++ [[55], n]) r
++    | [165] :: r => (pst own f r).bind fun (w, r1) => match r1 with
++      | [163] :: r2 => if w = [] then none else post own f ([[6], M 103] ++ p ++ [[6]] ++ w ++ [[7], [7]]) r2
++      | _ => none
++    | _ => (pst own f ts).map fun (o, r) => (p ++ o, r)
++end
++def num1 (k : UInt64) : W := [5, k, 0, 0, 0, 0, 0, 0, 0]
++/-- the loops behind `Array.replicate`, `toList`, `toByteArray` and `toArray` -/
++def aHelp : List (List W × List W) :=
++  let a : W := [14, 1, 97, 0]; let i : W := [14, 1, 105, 0]; let o : W := [14, 1, 111, 0]; let n : W := [14, 1, 110, 0]
++  let R := M 82; let T := M 84; let U' := M 85; let B := M 66; let C := M 67
++  let step := [[18], num1 0, [15], a, [15], i, [15], o, [19], o, [18], n, [10], num1 1, [15], a, [15], i, [15], o, [19]]
++  [([M 114], [[1], R, [8], [35], [17], [3], [17], [36], [17], [36], [18], num1 0, [15], a, [15], o, [19], o, [18], n, [10], num1 1, [15], a, [15], o, [19], R, n, a, [6], [47], o, a, [7],
++      [1], M 81, [6], n, [8], [35], [7], [6], a, [8], [3], [7], [8], [36], [9], R, n, a, [43]]),
++   ([U'], [[1], T, [8], [35], [17], [36], [17], [3], [17], [4], [17], [37], [38]] ++ step ++ [T, n, a, [6], i, [10], num1 1, [7], [6], [42], o, [6], [45], a, i, [7], [7],
++      [1], U', [6], a, [8], [36], [7], [8], [37], [38], [9], T, [6], M 110, [6], [44], a, [7], [7], a, num1 0, [30], [31]]),
++   ([C], [[1], B, [8], [35], [17], [37], [38], [17], [3], [17], [36], [17], [36]] ++ step ++ [B, n, a, [6], i, [10], num1 1, [7], [6], [47], o, [6], [40], a, i, [7], [7],
++      [1], C, [6], a, [8], [37], [38], [7], [8], [36], [9], B, [6], [39], a, [7], a, num1 0, [43]])]
++def arrs (t : List W) : Option (List W) :=
++  if t.any (fun a => a = [166] ∨ a = [167]) then none else
++  if !t.any fun a => ([[97], [98], [162], [163], [164], [165], [14, 1, 116, 1, 111, 1, 66, 1, 121, 1, 116, 1, 101, 1, 65, 1, 114, 1, 114, 1, 97, 1, 121, 0], [14, 1, 116, 1, 111, 1, 65, 1, 114, 1, 114, 1, 97, 1, 121, 0]] : List W).contains a then some t else
++  let own := (meth.map (·.1)).filter fun n => ownN n [] t
++  (pst own (4 * t.length + 4) t).bind fun (o, r) => if r ≠ [] then none else
++    some ((aHelp.filter fun h => o.any fun a => h.1.contains a).flatMap (·.2) ++ o)
++
+ /-! 6.  TUPLE TYPES with an enum, a structure, `Bool` or `Option` in them.  If the text has one, every tuple type `A × B` of it becomes a hidden structure
+ `structure %p where %y : A  %z : B`, declared in front of the declaration that uses it first (`A × B × C` is `A × (B × C)`; the same type is the same structure).
+ `TypSpec` reads `(x, y)` and `let (x, y) := ..` for such a type as Lean does for the pair; the parser gets the pair. -/
+@@ -164,7 +242,8 @@
+       | [7] :: r => some (if t'.length = t.length ∧ (A.head?.any fun a => T0.isPrefixOf a) = false then [[6]] ++ A ++ [[7]] else A, t', r)
+       | _ => none
+     | [37] :: [38] :: r => some ([[37], [38]], t, r)
+-    | a :: r => if a = OP then (ty f false t r).map fun (A, t, r) => (OP :: A, t, r) else if isNm a ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a then some ([a], t, r) else none
++    | [97] :: k :: r => some ([[97], k], t, r)
++    | a :: r => if a = OP then (ty f false t r).map fun (A, t, r) => (OP :: A, t, r) else if isNm a ∨ ([[3], [4], [35], [36], [38], [96], [113], [98]] : List W).contains a then some ([a], t, r) else none
+     | [] => none
+ /-- the table's structures from number `i` on -/
+ def strs (t : Tab) (i : Nat) : List W := ((t.zipIdx).drop i).flatMap fun ((A, B), k) => [[105], tn k, [106], FA, [8]] ++ A ++ [FB, [8]] ++ B
+@@ -196,5 +275,5 @@
+     let (d, r') := r.span (!DECL.contains ·)
+     let d := if a = [1] then defn d else d
+     (mm (2 * d.length + 2) [] d).bind fun d => (body (d.length + 1) d).bind fun d => (go f r').map fun o => a :: d ++ o
+-def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (amp t).bind fun t => let t := if nomT t then tups (t.length + 1) [] t else t; (go (t.length + 1) t).map List.flatten
++def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (arrs t).bind fun t => (amp t).bind fun t => let t := if nomT t then tups (t.length + 1) [] t else t; (go (t.length + 1) t).map List.flatten
+ end SmlSpec
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/TypSpec.lean b/Nano/Lexer/TypSpec.lean
+--- a/Nano/Lexer/TypSpec.lean	2026-12-31 01:42:19.490063893 +0000
++++ b/Nano/Lexer/TypSpec.lean	2026-12-31 02:21:25.906634765 +0000
+@@ -102,7 +102,9 @@
+   | a :: r => a ++ [k] ++ sep k r
+ 
+ /-- the plain types are one type for this stage -/
+-def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 ∨ c = 4 then 1 else c
++def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 ∨ c = 4 ∨ 1000000 ≤ c then 1 else c
++/-- the array types: the codes from 1000000 on -/
++def arrT : List (W × W) := AscSpec.arrI
+ /-- the `let`s that split `cur` into the fields: the first, then the rest -/
+ def splits : Nat → W → List Fld → W
+   | _, _, [] => []
+@@ -115,11 +117,11 @@
+ /-- the value of constructor `i` of an enum -/
+ def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
+ /-- the type words, the value of variable `n` and the splitting of variable `n`, for a type code -/
+-def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if c = 2 then [36] else if c = 3 then [37, 38] else if c = 4 then [35] else [3]
++def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if 1000000 ≤ c then ((arrT[c - 1000000]?).map (·.1)).getD [] else if c = 2 then [36] else if c = 3 then [37, 38] else if c = 4 then [35] else [3]
+ def valW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.val | none => n
+ /-- a value of type `c` whose numbers are all 0, from the type's words: `( @ ( 0 ) )` for `UInt64`, `( & ( 0 ) )` for `Nat`, `,` for `×`.  EACH 0 HAS ITS DECLARED TYPE: without a type at the `let` the parser takes a field's
+ type from this value.  `Buf` and `List UInt8` have no such value: nothing stands there, and the parser refuses the program -/
+-def zeroW (ss : List S) (c : Nat) : W := (tyW ss c).flatMap fun w =>
++def zeroW (ss : List S) (c : Nat) : W := if (tyW ss c).any (fun w => w == 97 || w == 98) then [] else (tyW ss c).flatMap fun w =>
+   if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []
+ def splitW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.split | none => []
+ 
+@@ -335,7 +337,7 @@
+ def isOp (k : UInt64) : Bool := (10 ≤ k && k ≤ 12) || k == 22 || k == 24 || k == 25 || (26 ≤ k && k ≤ 29)
+ /-- how many arguments a primitive has -/
+ def prim (k : UInt64) : Option Nat :=
+-  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133 then some 1 else if k = 46 then some 3
++  if k = 43 ∨ k = 141 ∨ k = 146 then some 0 else if k ∈ [138, 139, 144, 145, 148, 149] then some 1 else if k = 136 ∨ k = 140 ∨ k = 150 then some 3 else if k ∈ [135, 137, 142, 143, 147] then some 2 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133 then some 1 else if k = 46 then some 3
+   else if (40 ≤ k ∧ k ≤ 47) ∨ k = 134 then some 2 else none
+ 
+ /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/
+@@ -360,7 +362,7 @@
+ def wrap (ss : List S) (l : Nat) (c : Nat) : Bool := c == 4 || (l == 1 && (norm c == 1 || isE ss c))
+ /-- the words before a value of a field of type `c` -/
+ def opn (c : Nat) (b : Bool) : W :=
+-  if b then (if c = 2 then [6] ++ BID ++ [6] else if c = 3 then [6] ++ LID ++ [6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 15] else if c = 4 then [6] ++ NID ++ [6] else [6] ++ UID ++ [6]) else []
++  if b then (if 1000000 ≤ c then [6] ++ ((arrT[c - 1000000]?).map (·.2)).getD [] ++ [6] else if c = 2 then [6] ++ BID ++ [6] else if c = 3 then [6] ++ LID ++ [6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 15] else if c = 4 then [6] ++ NID ++ [6] else [6] ++ UID ++ [6]) else []
+ def shut (b : Bool) : W := if b then [7, 7] else []
+ 
+ /-- the identity on the type `c`, `@:T`, for `Option T` `@: T`; its def is written where the type is declared (`top`) -/
+@@ -542,7 +544,7 @@
+   | _, [] => ([], [])
+   | d, k :: r =>
+     if k = 7 ∧ d = 0 then ([], k :: r)
+-    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) ∨ k = 96 then
++    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) ∨ k = 96 ∨ k = 97 ∨ k = 98 then
+       let (w, r') := plainTy (if k = 6 then d + 1 else if k = 7 then d - 1 else d) r
+       (k :: w, r')
+     else ([], k :: r)
+@@ -617,6 +619,10 @@
+   | 36 :: r => some (2, r)
+   | 37 :: 38 :: r => some (3, r)
+   | 4 :: r => some (3, r)
++  | 98 :: r => some (1000003, r)
++  | 97 :: 3 :: r => some (1000000, r)
++  | 97 :: 96 :: r => some (1000001, r)
++  | 97 :: 38 :: r => some (1000002, r)
+   | ts => named ss ts
+ 
+ /-- the fields `x : T` of a declaration.  A field may not have the name of an earlier
+@@ -727,7 +733,7 @@
+   let r := if DotSpec.OPT.isPrefixOf ts then ts.drop DotSpec.OPT.length else ts
+   ((top (r.length + 1) s0 [] r).map ((if s0 = [] then [] else tdef s0 5 r) ++ ·)).bind fun o =>
+     let has (n : W) (d : W) : W := if occurs n (o.length + 1) o then d else []
+-    let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ (if occurs NID (ts.length + 1) ts then [] else has NID AscSpec.IDDEFK) ++ has BID BDEF ++ has LID LDEF ++ o
++    let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ (if occurs NID (ts.length + 1) ts then [] else has NID AscSpec.IDDEFK) ++ has BID BDEF ++ has LID LDEF ++ (arrT.flatMap fun (t, i) => if occurs i (ts.length + 1) ts then [] else has i (AscSpec.arrDef t i)) ++ o
+     if o'.length < 2 ^ 24 then some o' else none
+ 
+ end TypSpec
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/NumSpec.lean b/Nano/Parser/NumSpec.lean
+--- a/Nano/Parser/NumSpec.lean	2026-12-31 01:41:33.123126916 +0000
++++ b/Nano/Parser/NumSpec.lean	2026-12-31 02:23:58.834697027 +0000
+@@ -55,6 +55,8 @@
+   | .bin op a b => isShift op || ev a || ev b
+   | .ite _ a b t e => ev a || ev b || ev t || ev e
+   | .letE .. => true
++  | .pair [.pair [.pair [.pair [.prim 7 _]]]] => true
++  | .pair [.pair [.pair [a]]] => ev a
+   | .pair cs | .call _ cs | .prim _ cs => evs cs
+   | .loop z s => ev z || ev s
+   | .cont e => ev e
+diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/ParSpec.lean b/Nano/Parser/ParSpec.lean
+--- a/Nano/Parser/ParSpec.lean	2026-12-31 01:42:19.490362384 +0000
++++ b/Nano/Parser/ParSpec.lean	2026-12-31 02:29:05.722631560 +0000
+@@ -32,7 +32,7 @@
+ def okTag (t : Nat) : Bool :=
+   (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
+ /-- the parser also takes 21, a `def` whose first list is written `Bytes` (`BytSpec`), and the conversions 129, 130, 131 (`mark`); no word of a source text gives them -/
+-def okTagM (t : Nat) : Bool := okTag t || t == 21 || t == 96 || (129 ≤ t && t ≤ 134)
++def okTagM (t : Nat) : Bool := okTag t || t == 21 || t == 96 || (129 ≤ t && t ≤ 150) || t == 97 || t == 98
+ 
+ def idn : List Nat → Option (List Nat × List Nat)
+   | 0 :: r => some ([], r)
+@@ -56,9 +56,17 @@
+ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.map UInt64.toNat)
+ 
+ /-! ## shapes, types, resolved nodes -/
++/-- the elements of an array: a type, `ba` those of a `ByteArray`, and of `#[..]` before its type is known: `no` none, `lt`, `bg`, `hg` numbers below 256, below 2^32, larger -/
++inductive El | uw | w32 | b8 | ba | no | lt | bg | hg deriving DecidableEq, Repr
++def El.real : El → Bool | .uw | .w32 | .b8 | .ba => true | _ => false
++/-- numbers `j` can be elements of an array of `k` -/
++def El.fit : El → El → Bool
++  | k, j => k == j || (match k, j with
++    | .uw, .no | .uw, .lt | .uw, .bg | .uw, .hg | .w32, .no | .w32, .lt | .w32, .bg | .b8, .no | .b8, .lt | .lt, .no | .bg, .no | .bg, .lt | .hg, .no | .hg, .lt | .hg, .bg => true
++    | _, _ => false)
+ /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`), `b8` UInt8 (the word that holds it, below 256); `big`: no type that
+-a text can write, but a plain number from 256 on, which is no `UInt8`; `w32` UInt32, below 2^32; `huge`: a number from 2^32 on -/
+-inductive Sh | uw | bf | ls | nt | b8 | big | w32 | huge | p (a b : Sh) deriving DecidableEq, Repr
++a text can write, but a plain number from 256 on, which is no `UInt8`; `w32` UInt32, below 2^32; `huge`: a number from 2^32 on; `arr` an array; `ix`: a `Nat` that is known to be below 2^64 (`w.toNat`, `a.size`) -/
++inductive Sh | ix | arr (k : El) | uw | bf | ls | nt | b8 | big | w32 | huge | p (a b : Sh) deriving DecidableEq, Repr
+ def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
+ 
+ /-- binding / parameter kinds -/
+@@ -83,13 +91,22 @@
+   | .s .huge, .s .uw | .s .uw, .s .huge => some (.s .uw)
+   | .s .huge, .s .nt | .s .nt, .s .huge => some (.s .nt)
+   | .lit, .s .huge | .s .huge, .lit | .s .big, .s .huge | .s .huge, .s .big => some (.s .huge)
++  | .s (.arr j), .s (.arr k) => if j.fit k then some (.s (.arr j)) else if k.fit j then some (.s (.arr k)) else none
++  | .lit, .s .ix | .s .ix, .lit | .s .big, .s .ix | .s .ix, .s .big | .s .huge, .s .ix | .s .ix, .s .huge => some (.s .ix)
+   | a, b => if a = b then some a else none
++/-- a value of shape `t` can stand where `s` is asked for: the same, or `#[..]` for a type of array, in a tuple too -/
++def Sh.fit : Sh → Sh → Bool
++  | .arr k, .arr j => k.fit j
++  | .p a b, .p c d => a.fit c && b.fit d
++  | s, t => s == t
++/-- no `#[..]` without a type in it -/
++def Sh.real : Sh → Bool | .arr k => k.real | .p a b => a.real && b.real | _ => true
+ /-- a plain number -/
+ def numTy (v : Nat) : Ty := if v < 256 then .lit else if v < 2 ^ 32 then .s .big else .s .huge
+ /-- a UInt64 operand -/
+ def isU : Ty → Bool | .s .uw => true | .lit => true | .s .big => true | .s .huge => true | _ => false
+ /-- an operand of a comparison: a UInt64 or a Nat -/
+-def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | .s .w32 => true | t => isU t
++def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | .s .w32 => true | .s .ix => true | t => isU t
+ /-- the shape of a tuple field of this type (a plain number: only where the tuple's type is known, `NumSpec`) -/
+ def tyShape : Ty → Option Sh
+   | .s .big | .s .huge => some .uw
+@@ -98,7 +115,7 @@
+   | _ => none
+ 
+ /-- the shape a `let` gives its variable: a plain number is a Nat, for good (Lean decides at the `let`) -/
+-def tyLet : Ty → Option Sh | .lit => some .nt | .s .big | .s .huge => some .nt | t => tyShape t
++def tyLet : Ty → Option Sh | .lit => some .nt | .s .big | .s .huge => some .nt | t => (tyShape t).filter Sh.real
+ 
+ inductive Nd
+   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
+@@ -147,10 +164,48 @@
+ outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
+ def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]
+ def mark (c : Nat) (a : Nd) (t : Ty) : Option (Nd × Ty) :=
+-  if c = 129 ∧ t = .s .uw then some (hide a, .s .b8) else if c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (.pair [.bin 4 a (.const 255)], .s .b8)
++  if t = .s .ix ∧ c = 133 then some (hide a, .s .uw) else if t = .s .ix ∧ c = 132 then some (.pair [.bin 4 a (.const 4294967295)], .s .w32) else if t = .s .ix ∧ c = 130 then some (.pair [.bin 4 a (.const 255)], .s .b8)
++  else if c = 129 ∧ t = .s .uw then some (hide a, .s .b8) else if c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (.pair [.bin 4 a (.const 255)], .s .b8)
+   else if (c = 131 ∧ t = .s .b8) ∨ (c = 133 ∧ (t = .s .b8 ∨ t = .s .w32)) then some (hide a, .s .uw)
+   else if c = 132 ∧ t = .s .uw then some (.pair [.bin 4 a (.const 4294967295)], .s .w32) else if c = 132 ∧ t = .s .b8 then some (hide a, .s .w32) else none
+ 
++/-- the type of an element; the kind of array that a value of this type is an element of -/
++def elTy : El → Ty | .uw => .s .uw | .w32 => .s .w32 | .b8 | .ba => .s .b8 | _ => .bot
++def elOf : Ty → Option El | .s .uw => some .uw | .s .w32 => some .w32 | .s .b8 => some .b8 | .lit => some .lt | .s .big => some .bg | .s .huge => some .hg | _ => none
++/-- an index: a `Nat` -/
++def isIx : Ty → Bool | .s .ix | .lit | .s .big | .s .huge => true | _ => false
++/-- a value of type `t` can be stored in an array of `k` -/
++def stores (k : El) (t : Ty) : Bool := k.real && ((elOf t).any fun j => (if k = .ba then El.b8 else k).fit j)
++/-- a name or `w.toNat` of a name -/
++def plainIx : Nd → Bool | .loc _ _ => true | .pair [.pair [.pair [.loc _ _]]] => true | _ => false
++def simpIx : Nd → Bool | .const _ => true | n => plainIx n
++/-- how many operands an array mark has -/
++def arrN (t : Nat) : Nat := if t = 141 ∨ t = 146 then 0 else if t = 136 ∨ t = 140 ∨ t = 150 then 3 else if t ∈ [135, 137, 142, 143, 147] then 2 else 1
++/-- **an array mark on its operands**.  `a[i]!` (135) is hidden by a tuple of four (`NumSpec.ev`): Lean finds its type late; with an index that is a name, or `i.toNat`, of three.
++`rp`: the def behind `Array.replicate` -/
++def arrOp (t : Nat) (rp : Option Nat) : List (Nd × Ty) → Option (Nd × Ty)
++  | [] => if t = 141 then some (.prim 5 [], .s (.arr .no)) else if t = 146 then some (.prim 5 [], .s (.arr .ba)) else none
++  | [(a, .s (.arr k))] =>
++    if t = 138 then some (hide (.prim 6 [a]), .s .ix) else if t = 144 ∧ (k = .b8 ∨ k = .ba) then some (a, .s .bf) else if t = 149 ∧ k = .ba then some (a, .s (.arr .b8)) else none
++  | [(a, ta)] => if t = 139 ∧ (ta = .s .uw ∨ ta = .s .w32 ∨ ta = .s .b8) then some (hide a, .s .ix) else if t = 145 ∧ ta = .s .bf then some (a, .s (.arr .ba)) else if t = 148 ∧ ta = .s .bf then some (a, .s (.arr .b8)) else none
++  | [(a, .s (.arr k)), (i, ti)] =>
++    if t = 135 ∧ k.real ∧ isIx ti then some (if plainIx i then hide (.prim 7 [a, i]) else hide (.pair [.prim 7 [a, i]]), elTy k)
++    else if t = 147 ∧ k = .ba ∧ isIx ti then some (hide (.prim 7 [a, i]), .s .b8)
++    else if t = 137 ∧ stores k ti then some (.prim 9 [a, i], .s (.arr k))
++    else if t = 142 ∨ (t = 137 ∧ k.real = false) then (elOf ti).bind fun j => if k.fit j then some (.prim 9 [a, hide i], .s (.arr k)) else if j.fit k then some (.prim 9 [a, hide i], .s (.arr j)) else none
++    else none
++  | [(n, tn), (v, tv)] => if t = 143 ∧ isIx tn then (elOf tv).bind fun j => rp.map fun d => (.call d [n, hide v], .s (.arr j)) else none
++  | [(a, .s (.arr k)), (i, ti), (v, tv)] =>
++    if (t = 136 ∨ (t = 150 ∧ k ≠ .ba)) ∧ isIx ti ∧ stores k tv then some (.prim 8 [a, i, v], .s (.arr k))
++    else if (t = 136 ∨ t = 150) ∧ k.real = false ∧ isIx ti then (elOf tv).bind fun j => if k.fit j then some (.prim 8 [a, i, hide v], .s (.arr k)) else if j.fit k then some (.prim 8 [a, i, hide v], .s (.arr j)) else none
++    else if t = 140 ∧ k.real ∧ k ≠ .ba ∧ isIx ti ∧ stores k tv then
++      match v, a with
++      | .const 0, _ => some (hide (.prim 7 [a, i]), elTy k)
++      | _, .loc _ _ => if simpIx i then some (.pair [.pair [.pair [.ite 2 i (.prim 6 [a]) (.prim 7 [a, i]) v]]], elTy k) else none
++      | _, _ => none
++    else none
++  | _ => none
++
+ abbrev Res := Option (Nd × Ty × List Tok × Nat)
+ 
+ def opInfo : Nat → Option (Nat × Nat)
+@@ -178,7 +233,8 @@
+   | .sh .w32, .s .big | .sh .w32, .lit | .sh .huge, .lit | .sh .huge, .s .big => true
+   | .fuel, .s .big => true
+   | .inp, .inp => true
+-  | .sh s, .s t => s == t
++  | .fuel, .s .ix | .sh .nt, .s .ix => true
++  | .sh s, .s t => s.fit t
+   | .sh .uw, .lit => true
+   | .sh .nt, .lit => true
+   | .sh .b8, .lit => true
+@@ -278,7 +334,13 @@
+   | 0, _, _, _, _ => none
+   | f + 1, cx, tl, .k t :: r, nx =>
+     if 128 < t ∧ t < 134 then (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) => (mark t a ta).map fun (n, t') => (n, t', r1, nx1) else
+-    if t = 134 then ((pArgs f cx [.sh .ls, .sh .uw] r nx).or (pArgs f cx [.sh .ls, .sh .w32] r nx)).map fun (as, r1, nx1) => (.prim 4 (as.map (·.1)), .s .ls, r1, nx1) else
++    if 134 < t ∧ t < 151 then
++      let rp := cx.defs.findIdx? fun d => d.name == [37, 91, 81]
++      let fin (as : List (Nd × Ty)) (r : List Tok) (nx : Nat) : Res := (arrOp t rp as).map fun (n, t') => (n, t', r, nx)
++      if arrN t = 0 then fin [] r nx else (pAtom f cx false r nx).bind fun (a, ta, r, nx) => if arrN t = 1 then fin [(a, ta)] r nx else
++      (pAtom f cx false r nx).bind fun (b, tb, r, nx) => if arrN t = 2 then fin [(a, ta), (b, tb)] r nx else
++      (pAtom f cx false r nx).bind fun (c, tc, r, nx) => fin [(a, ta), (b, tb), (c, tc)] r nx
++    else if t = 134 then ((pArgs f cx [.sh .ls, .sh .uw] r nx).or ((pArgs f cx [.sh .ls, .sh .w32] r nx).or (pArgs f cx [.sh .ls, .sh .ix] r nx))).map fun (as, r1, nx1) => (.prim 4 (as.map (·.1)), .s .ls, r1, nx1) else
+     match primSig t with
+     | some (pid, ps, rs) =>
+       match pArgs f cx ps r nx with
+@@ -389,6 +451,10 @@
+   | _ + 1, .k 36 :: r => some (.sh .bf, r)
+   | _ + 1, .k 38 :: r => some (.sh .b8, r)
+   | _ + 1, .k 96 :: r => some (.sh .w32, r)
++  | _ + 1, .k 98 :: r => some (.sh (.arr .ba), r)
++  | _ + 1, .k 97 :: .k 3 :: r => some (.sh (.arr .uw), r)
++  | _ + 1, .k 97 :: .k 96 :: r => some (.sh (.arr .w32), r)
++  | _ + 1, .k 97 :: .k 38 :: r => some (.sh (.arr .b8), r)
+   | _ + 1, .k 35 :: r => some (.sh .nt, r)
+   | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
+   | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
+@@ -490,7 +556,7 @@
+   | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
+   | _, _ => none
+ 
+-def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s .big => res == .uw || res == .nt || res == .big || res == .w32 || res == .huge | .s .huge => res == .uw || res == .nt || res == .huge | .s s => s == res | .lit => res == .uw || res == .nt || res == .b8 || res == .big || res == .w32 || res == .huge | _ => false
++def tyOk (res : Sh) (t : Ty) : Bool := match t with  | .s .big => res == .uw || res == .nt || res == .big || res == .w32 || res == .huge | .s .huge => res == .uw || res == .nt || res == .huge | .s s => res.fit s | .lit => res == .uw || res == .nt || res == .b8 || res == .big || res == .w32 || res == .huge | _ => false
+ 
+ /-- the two tokens that start a def pass the check of the first token -/
+ theorem defTok_ok (u : Bool) : (((if u then 21 else 1 : Nat) != 1) && !u) = false := by cases u <;> rfl

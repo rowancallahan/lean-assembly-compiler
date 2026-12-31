@@ -64,6 +64,12 @@ def evs : List Nd → Bool
   | c :: cs => ev c || evs cs
 end
 
+/-- what the fields of a tuple are asked for: `x`; one field is a list's `rd`, `len`, `len'` (`ParSpec.bltNd`, its 255 has a type) or a conversion (`ParSpec.mark`), whose operand Lean reads without a type from outside -/
+def one (x : T) : List Nd → T
+  | [.const _] => .u
+  | [_] => .num
+  | _ => x
+
 mutual
 /-- the type of an expression where the surroundings ask for `x`; `none`: rejected -/
 def ty (x : T) : Nd → Option T
@@ -84,7 +90,7 @@ def ty (x : T) : Nd → Option T
   | .letE _ _ v b => do
     let p ← ty .num v
     if x = .num ∨ p = .ar then none else ty x b
-  | .pair cs => if tys (if cs.length = 1 then .u else x) cs then some .u else none  -- one field: `rd`, `len`, `len'` of a built list (`ParSpec.bltNd`)
+  | .pair cs => if tys (one x cs) cs then some .u else none
   | .call _ as => if tys .u as then some .u else none
   | .prim _ as => if tys .u as then some .u else none
   | .loop z s => (ty .u z).bind fun _ => (ty .u s).map fun _ => .u
