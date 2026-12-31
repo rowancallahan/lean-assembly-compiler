@@ -38,7 +38,7 @@ theorem of_ok {W : List UInt64} {n : Nat} (h : Ok W n) : Sc s0 (W.length + 1) W 
 theorem len_ok {W : List UInt64} {n : Nat} (h : Ok W n) (hn : Nat.blt n (2 ^ 24) = true) : W.length < 2 ^ 24 := h.2.2 ▸ Nat.le_of_ble_eq_true hn
 theorem bal_ok {W : List UInt64} (h : Sc s0 (W.length + 1) W) (hl : W.length < 2 ^ 24) : LexSpec.bal W = true := h.ba 0 16777216 hl
 
-theorem bare_ok {W : List UInt64} (h : Sc s0 (W.length + 1) W) : BldSpec.anyBare (W.length + 1) W = false := anyBare_no _ _ _ _ _ _ h.bb (Nat.lt_succ_self _)
+theorem bare_ok {W : List UInt64} (h : Sc s0 (W.length + 1) W) : BldSpec.anyBare (W.length + 1) W = false := anyBare_no _ _ _ _ _ h.bb (Nat.lt_succ_self _)
 
 open Lean Meta Elab Command in
 /-- for every def k of C, from the last one on: `one_k : One w_k` and `ok_k : Ok W_k n`, n the number of words.  Each proof is `rfl` for the kernel alone; the last theorem is `ok0` -/

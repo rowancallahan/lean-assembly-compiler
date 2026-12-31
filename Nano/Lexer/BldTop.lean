@@ -1,5 +1,6 @@
 /- Nano/Lexer/BldTop: **the building stage meets its specification** (`t430_sound`). -/
 import Nano.Lexer.BldSound8
+import Nano.Lexer.ElmSound
 namespace BldSpec
 open C DsSpec FunSpec CtrSpec LstSpec
 
@@ -12,15 +13,15 @@ theorem t430_sound (t : Buf) (L : t.length < 16777216) (h : t430 t ≠ []) : bld
   have AB := t423_eq L 16777216 (t.length + 1) 0 (by simp; omega) (by simp) (by simp)
   rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero] at AB
   rw [← HS, ← AB]
-  by_cases c : ((if (t402 16777216 t 0 (bsize t) == 1) = true then 1 else t423 16777216 t 0) == 1) = true
+  by_cases c : ((if (t402 16777216 t 0 (bsize t) == 1) = true then 1 else t423 16777216 t 0 0 0 0) == 1) = true
   case neg =>
-    rw [ite_eq_right c, ite_eq_left (show (t402 16777216 t 0 (bsize t) == 1) = false ∧ (t423 16777216 t 0 == 1) = false by
+    rw [ite_eq_right c, ite_eq_left (show (t402 16777216 t 0 (bsize t) == 1) = false ∧ (t423 16777216 t 0 0 0 0 == 1) = false by
       by_cases q : t402 16777216 t 0 (bsize t) = 1
       · exact absurd (by rw [ite_eq_left (bT q)]; rfl) c
       · rw [ite_eq_right (bN q)] at c; exact ⟨bF q, Bool.eq_false_iff.2 c⟩)]
     exact ⟨rfl, L⟩
   rw [ite_eq_left c] at h ⊢
-  rw [ite_eq_right (show ¬ ((t402 16777216 t 0 (bsize t) == 1) = false ∧ (t423 16777216 t 0 == 1) = false) by
+  rw [ite_eq_right (show ¬ ((t402 16777216 t 0 (bsize t) == 1) = false ∧ (t423 16777216 t 0 0 0 0 == 1) = false) by
     rintro ⟨x, y⟩; rw [x, ite_eq_right (by decide), y] at c; exact absurd c (by decide))]
   dsimp only at h ⊢
   have T : Tab (t26 (t26 (t26 bnew 0) 0) 0) [] := ⟨by simp [bpush, bnew], by simp [bpush, bnew], fun d hd => absurd hd (by simp)⟩
@@ -80,6 +81,27 @@ theorem t430_sound (t : Buf) (L : t.length < 16777216) (h : t430 t ≠ []) : bld
   have := pre_len o
   have l1 : (slice o 0 p.toNat).length = p.toNat := by rw [slice_len (by omega) p1]; omega
   exact ⟨rfl, by rw [List.length_append, List.length_append, l1, List.length_drop]; omega⟩
+
+/-- **the two list stages that build, together** -/
+theorem t449_sound (t : Buf) (L : t.length < 16777216) (h : t449 t ≠ []) : (elms t).bind bld = some (t449 t) ∧ (t449 t).length < 16777216 := by
+  unfold t449 at h ⊢
+  have bs : (bsize t).toNat = t.length := bsize_toNat L
+  have HS := t402_eq L (e := bsize t) (by omega) 16777216 (t.length + 1) 0 (by simp; omega) (by simp) (by simp)
+  rw [bs, Nat.sub_self, show (0 : UInt64).toNat = 0 from rfl, List.drop_zero] at HS
+  have AB := t423_eq L 16777216 (t.length + 1) 0 (by simp; omega) (by simp) (by simp)
+  rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero] at AB
+  by_cases c : t402 16777216 t 0 (bsize t) = 1
+  · rw [ite_eq_left (bT c)] at h ⊢
+    have e := t446_sound t L (by intro e; rw [e] at h; exact h (by decide))
+    rw [e.1, Option.bind_some]; exact t430_sound _ e.2 h
+  rw [ite_eq_right (bN c)] at h ⊢
+  rw [bF c] at HS
+  rw [show elms t = some t by unfold elms; rw [ite_eq_left HS.symm], Option.bind_some]
+  by_cases d : t423 16777216 t 0 0 0 0 = 1
+  · rw [ite_eq_left (bT d)] at h ⊢; exact t430_sound _ L h
+  · rw [ite_eq_right (bN d)] at h ⊢
+    rw [bF d] at AB
+    exact ⟨by unfold bld; rw [ite_eq_left ⟨HS.symm, AB.symm⟩], L⟩
 
 end BldSpec
 
