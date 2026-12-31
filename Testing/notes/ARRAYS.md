@@ -1,6 +1,6 @@
 # Arrays, as Lean writes them: the plan
 
-The owner decided on 2026-12-31: arrays before trees. Nothing is built yet. **P** proved in `Testing/nano/arrays/facts.lean`, **M** measured, **E** estimate.
+The owner decided on 2026-12-31: arrays before trees. **Built so far: the rules of step 1, as a trial (section 7); no compiler code, no proof.** **P** proved in `Testing/nano/arrays/facts.lean`, **M** measured, **E** estimate.
 
 **In short:** nano's `Buf` already is an array: in place, one owner, any length, reads outside give 0. So no new machine code is needed for the first version, and no change in `Spec/`. New are the types, the notation, `UInt32`, and a copy where a program keeps the old array.
 
@@ -60,7 +60,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 | `ByteArray`, `Array UInt32`, `H[e.toNat]!`, `X.get! e.toNat`, `H.set! jc h` with `let jc := (j + K).toNat` | 3 |
 | `UInt32` | 2 |
 | `let fx := fb < fa`, then `if fx then` (only `let fx : Bool :=` works) | 1 |
-| result `Array UInt32 × ByteArray × Bool`, value `(H, tb, true)` | 1 |
+| result `Array UInt32 × ByteArray × Bool`, value `(H, tb, true)`: **today no enum, structure or `Bool` may stand in a tuple type** | 1b |
 | head `(fuel : Nat) → (i k .. : UInt32) → (H F : Array UInt32) → ..` | 1 |
 | parameters in front of the `:` together with equations, `bandCellsJ X W K .. f (i + 1)` | 1 |
 | `(X W : @& ByteArray)`; `@[inline]` works already | 1 |
@@ -73,13 +73,31 @@ Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
 | | | compiler bytes (E) |
 |---|---|--:|
 | 1 | the small forms marked 1 above; useful without arrays | 6,000 |
+| 1b | enums, `Bool` and structures inside a tuple type (types stage) | 4,000 |
 | 2 | `UInt32`; rules and proofs of UInt8 with a second width | 4,000 |
 | 3 | `Array` of `UInt64`, `UInt32`, `UInt8` and `ByteArray`: `#[..]`, `size`, `[ ]!`, `getD`, `get!`, `set!`, `setIfInBounds`, `push`, `replicate`, `toByteArray`, `toList`. **Then the target runs** | 10,000 |
 | 4 | a copy instead of a refusal | 4,000 |
 | 5 | `extract`, `append`, `++` | 3,000 |
 | 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
 
-* **Size:** 865,080 bytes now, about 898,000 after all steps (E). MEMORY-SHARE's room check gives about 138,000 back, and comes first. The limit is 1,048,576.
+* **Size:** 865,080 bytes now, about 902,000 after all steps (E). MEMORY-SHARE's room check gives about 138,000 back, and comes first. The limit is 1,048,576.
 * **Each step:** rules, then random programs against Lean, planted mistakes, then compiler and proofs, and the proof tool's rule with it.
 * **Planted mistakes to begin with:** a read outside gives the last element; `set!` outside appends; `push` on an old name; a `Nat` index that wraps round; `Array UInt32` without the cut; `bget` accepted on an `Array`.
 * **Border with ATTACKS (`for`, `let mut`):** I give the type, the size and the read; `for x in a` is their loop over `0 .. a.size` with `let x := a[i]`. Lean runs over the array as it was at the start, so if the body writes to `a`, the loop needs a copy (step 4) or is refused before.
+
+## 7. Step 1: the rules
+`Testing/nano/arrays/small.patch` (on the UInt8 state): one new stage, `Nano/Lexer/SmlSpec.lean`, right behind the frame. It writes each small form as one that nano reads already.
+
+| Lean | becomes |
+|---|---|
+| `(x : @& T)` | `(x : T)` |
+| `def f (a : A) : (n : Nat) → (b c : B) → R \| 0, b, c => ..` | `def f : A → Nat → B → B → R \| a, 0, b, c => ..` |
+| `let (a, b, c) := E; ..` | `let (a, %u) := E; let (b, c) := %u; ..` |
+| `let c := a < b; .. if c then ..` | `let c : Bool := a < b; ..` |
+| `min k (max a b)` | `(let %n := max a b; min k %n)` |
+
+* **`let c := a < b` is a proposition in Lean, not a `Bool`.** `c == true` is an error there. So `c` may stand only in `if c then`; everything else is refused.
+* **Tests (M):** `small.py`, 1,500 random programs and 90 by hand against Lean: 0 wrong. Four fifths of the right programs are taken.
+* **The band step** with every line in its place, only types and array notation replaced (`band_step1.lean`): taken, and equal to Lean on 12 inputs, by the rules.
+* **Still refused:** `min d (c + 1)` inside a larger sum or a condition: the number rule distrusts the `let` that stands there now. Way out: bind it with `let` first. Also a pattern name that hides a parameter in front of the `:`.
+* Not done: planted mistakes for these rules, compiler code, proof, `why`.
