@@ -1,0 +1,66 @@
+# Lean 4.37 branch: the ARM proof (Arm/apc) on nano's own build, until Main/lakefile-arm.toml works again with con-leche's
+# version for 4.37.  Use: lake -f lakefile-arm.toml --packages=lake-packages-arm.json build Blocks
+name = "proven"
+defaultTargets = ["Spec", "NanoBase", "NanoSelf", "NanoLib"]  # everything live; Legacy is not built
+
+# Module names follow the folders; no lib root files (globs only).
+[[lean_lib]]
+name = "Spec"
+moreLeanArgs = ["--tstack=400000", "--threads=2"]
+# Spec/ARM/* import the ARM models, which this project does not have: Arm/apc builds Spec.ARM.DeepMind; Spec/ARM/Sail.lean is
+# intentionally not built until the Sail ARM definitions are updated (owner, 2026-12-04; model: Testing/notes/ARCHIVE.md)
+globs = ["Spec.Alloc", "Spec.ArrCode", "Spec.Code", "Spec.Encode", "Spec.Implements1", "Spec.Loader", "Spec.Machines", "Spec.Riscv", "Spec.RiscvMachine", "Spec.Top", "Spec.Tree", "Spec.Ty"]
+
+# the self-hosted nano compiler C (Nano/{Lexer,Parser,Ownership,Codegen,Run,SelfHost,Main,Tests}: source and proof together per stage, Main/REVIEW.lean): THE compiler of this repo
+[[lean_lib]]
+name = "NanoSelf"
+moreLeanArgs = ["--tstack=400000", "--threads=2"]
+globs = ["Nano.Lexer.+", "Nano.Parser.+", "Nano.Ownership.+", "Nano.Codegen.+", "Nano.Run.+", "Nano.SelfHost.+", "Nano.Main.+", "Nano.Tests.+"]
+
+# support it builds on (moved 2026-11-20 from Compiler/, Riscv/, Nano/V2/; module = path): memory/Hoare logic, Opt,
+# the RISC-V step lemmas, the nano V2 language/semantics/encoder
+[[lean_lib]]
+name = "NanoBase"
+moreLeanArgs = ["--tstack=400000", "--threads=2"]
+globs = ["Nano.Base.+"]
+
+# the nano math library: Nano/Lib/Math.lean (nano source a program prepends; no prelude or statement change) and
+# Nano/Lib/MathProof.lean (each def = Lean's own definition). Imports only Lean core. Testing/notes/PRELUDE_MATH.md
+[[lean_lib]]
+name = "NanoLib"
+moreLeanArgs = ["--tstack=400000", "--threads=2"]
+globs = ["Nano.Lib.+"]
+
+[[require]]
+name = "Lean_RV64D"
+path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2026-12-02; Sail 8fa3dcdcc, sail-riscv b7d1357)
+
+# Lean 4.37 branch: without con-leche, whose old version is for Lean 4.35 (Testing/notes/conleche/PLAN.md, step 1).  So the libs
+# BridgeRV and JointRV (the RISC-V headline) are missing here; they come back with con-leche's version for 4.37.
+
+# all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
+[[lean_lib]]
+name = "Nano"
+moreLeanArgs = ["--tstack=400000", "--threads=2"]
+globs = ["Nano.+"]
+
+# Legacy/ (earlier compilers and chains, never built) was removed by the cruft sweep (Testing/notes/CRUFT_SWEEP.md);
+# git history keeps it.
+
+[[require]]
+name = "arm64"
+path = "../deps/code-verification/arm64-semantics/Arm64"
+
+[[lean_lib]]
+name = "ArmSpec"
+globs = ["Spec.ARM.DeepMind"]
+
+[[lean_lib]]
+name = "Apc"
+srcDir = "Arm/apc"
+globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]
+
+[[lean_lib]]
+name = "Blocks"   # no --tstack: Blocks.A64DM hits a kernel "deep recursion" error with it
+srcDir = "Arm/apc"
+globs = ["Blocks.+"]
