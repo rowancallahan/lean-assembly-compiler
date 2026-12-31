@@ -380,7 +380,7 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 $F/planted.py "$O/free"     # thirteen mistakes in the stage: each noticed, none gives a wrong value
   python3 Testing/nano/memory/grow/test.py "$O/free/grow"; python3 Testing/nano/memory/grow/grow_planted.py "$O/free"     # lists that grow: values of Lean on three targets, every amount of memory; mistakes in the routine
 }
-s_room() {  # one room check per def (Testing/notes/PLAN_ROOM.md): random and extreme programs against a model of the rules, with exactly the memory needed and 8 bytes less; ten planted mistakes
+s_room() {  # one room check per def (Testing/notes/PLAN_ROOM.md): random and extreme programs against a model of the rules, with exactly the memory needed and 8 bytes less; nine planted mistakes
   mkdir -p "$W/room"; SEED="$SEED" N="${NR:-40}" python3 Testing/nano/memory/room/test.py "$W/room/t"
   T=x86 python3 Testing/nano/memory/room/plant.py "$W/room/p"
 }

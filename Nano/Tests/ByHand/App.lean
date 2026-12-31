@@ -94,10 +94,10 @@ def run : HandRun where
       · exact mapX _ (go_mo hb _ _ _ _ _ _ _ _ h1 h2) h
       · rfl
   keep hb ws sp H r h := by
-    simp only at h; split at h
+    split at h
     · cases h
     split at h
-    · obtain ⟨t, h, rfl⟩ := ok_map h; exact (go_keep h : Kept sp H t.2)
+    · obtain ⟨t, h1, h2⟩ := ok_map h; cases h2; exact (go_keep h1 : Kept sp H t.2)
     · cases h
 
 /-! ## 4. the code does that -/
