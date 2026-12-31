@@ -9,3 +9,4 @@ bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
 cd "$O"; export MORE=$K/.lake/build/lib/lean:$L
 { printf 'import Kraken.X64.Semantics\nimport BoxTables\nnamespace Box.X64\n'; cat "$D"/kraken/{Memory,X64,Run,X64Runs}.lean; echo "end Box.X64"; } > X64.lean
 cp "$H"/{Rep,Any,Ring3,Crossing,Always}.lean .; for f in X64 Rep Any Ring3 Crossing Always; do bash "$H/../one.sh" $f; done; LEAN_PATH=.:$MORE lean --run "$H/../there.lean" Rep Any Ring3 Crossing Always
+LEAN_PATH=.:$MORE "$H/../pins/pins.sh" ring3

@@ -1,0 +1,204 @@
+Sand.machine_never
+∀ [P : Sand.Progs] [B : Sand.Boots] {c : Asm.Cpu},
+  c.reg 12 = Sand.Boots.add →
+    c.reg 6 = Sand.Boots.boot →
+      c.reg 14 = Sand.Boots.gate →
+        c.reg 13 = Sand.Boots.system →
+          c.reg 7 = Sand.Boots.copy →
+            Base.slice c.mem Sand.Code.BLOCKS 16 = Sand.BLOCK_GUID →
+              (∀ (k : Nat), k < 6 → Asm.ld8 c.mem (Sand.Code.TABLE + 8 * k) = Sand.Progs.at' k) →
+                Sand.Boxed Sand.Boots.firm → ∀ (d : Sand.Disks) (n : Nat), Sand.Begins (fun l c' => Sand.Over l c' ∨ l = Sand.behind Sand.Code.loop ∧ Sand.Safe (Sand.Kept d) n d l c') Sand.prog c
+
+Sand.machine_typed
+∀ [P : Sand.Progs] [B : Sand.Boots] {c : Asm.Cpu},
+  c.reg 12 = Sand.Boots.add →
+    c.reg 6 = Sand.Boots.boot →
+      c.reg 14 = Sand.Boots.gate →
+        c.reg 13 = Sand.Boots.system →
+          c.reg 7 = Sand.Boots.copy →
+            Base.slice c.mem Sand.Code.BLOCKS 16 = Sand.BLOCK_GUID →
+              (∀ (k : Nat), k < 6 → Asm.ld8 c.mem (Sand.Code.TABLE + 8 * k) = Sand.Progs.at' k) →
+                Sand.Boxed Sand.Boots.firm →
+                  ∀ (d : Sand.Disks) (n : Nat),
+                    Sand.Begins (fun l c' => Sand.Over l c' ∨ l = Sand.behind Sand.Code.loop ∧ ∃ s, Sys.Start s ∧ s.disk = d ∧ Sand.Rule s d c' ∧ Sand.Each s n d l c') Sand.prog c
+
+Sand.machine_blind
+∀ [P : Sand.Progs] [F : Sand.Firm] {s t u : Sys.State} {d e : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Start s →
+    Sand.Boxed F →
+      Sys.Rounds s t →
+        Sys.phase t = 17 →
+          Sys.Through t u →
+            Sys.running (Sys.phase u) →
+              Sand.Head s d c u o r p →
+                Sand.Agree (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) d e → ∀ (n : Nat), Sand.Kin s (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) n d e (Sand.behind Sand.Code.loop) c
+
+Sys.command_reads
+∀ {b s : Sys.State} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)},
+  Sys.Entered b s k w ws →
+    ∃ E L,
+      (∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧
+        ∀ (u : Sys.State),
+          Sys.Command s u →
+            u = s ∨ Sys.phase u ≠ 3 →
+              Sys.Good E False L b.disk (Sys.n8 s.mem (Sys.CEL + 72)) u ∧
+                ((¬Sys.running (Sys.phase u) ∧ Sys.Asks4 u.next (Sandbox.may (Sys.shared s k).read) (Sys.m u.next) ∧ ∀ (e q : Nat), u.disk e q = s.disk e q) ∨
+                  Sys.Runs E L k b.disk (Sys.n8 s.mem (Sys.CEL + 72)) u ∧
+                    Sys.running (Sys.phase u) ∧ ∃ v, Sys.Rounds b v ∧ Sys.phase v = 17 ∧ Sys.typed v.next = k ∧ (∀ (e q : Nat), v.disk e q = s.disk e q) ∧ Sys.Through v u)
+
+Sand.command_asked
+∀ [P : Sand.Progs] [F : Sand.Firm] {b s u : Sys.State} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)} {d : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Entered b s k w ws →
+    Sys.Command s u →
+      u = s ∨ Sys.phase u ≠ 3 →
+        Sand.Head b d c u o r p →
+          Base.nat4 r 12 = 4 ∨ Base.nat4 r 12 = 15 → Base.nat4 r 0 = Sys.n8 s.mem (Sys.CEL + 72) % 4294967296 ∧ Sandbox.may (Sys.shared s k).read (Base.nat4 r 4 + 4294967296 * Base.nat4 r 8)
+
+Sand.machine_blind_line
+∀ [P : Sand.Progs] [F : Sand.Firm] {b s u : Sys.State} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)} {d e : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Entered b s k w ws →
+    Sand.Boxed F →
+      Sys.Command s u →
+        u = s ∨ Sys.phase u ≠ 3 →
+          Sand.Head b d c u o r p →
+            Sand.Agree (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) d e → ∀ (n : Nat), Sand.Kin b (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) n d e (Sand.behind Sand.Code.loop) c
+
+Sand.command_writes
+∀ [P : Sand.Progs] [F : Sand.Firm] {b s u : Sys.State} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)} {d : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Entered b s k w ws → Sys.Command s u → u = s ∨ Sys.phase u ≠ 3 → Sand.Head b d c u o r p → (¬Sys.running (Sys.phase u) → d = s.disk) ∧ Sand.Within b.disk k s.disk d
+
+Sys.never_cut
+∀ {s t u : Sys.State}, Sys.Rounds s t → Sys.Start s → Sys.Dark s.mem (Sys.Sent s) t u → ∀ (e c : Nat), u.disk e c = s.disk e c ∨ Sys.Allowed (s.disk e 0) (s.disk e 1) c
+
+Sys.limits_hold
+∀ {D D' : Nat → Nat → List UInt8}, Sys.Lives D D' → ∀ (e c : Nat), D' e c = D e c ∨ Sys.Allowed (D e 0) (D e 1) c
+
+Sandbox.never_beyond_the_limits
+∀ (l : List (Sandbox.Rights × Sandbox.Program × Nat)) (w : Sandbox.World),
+  Sandbox.Safe w → ∀ (b : Nat), ¬Sandbox.may w.limit.write b → (List.foldl (fun w c => Sandbox.command w c.fst c.snd.fst c.snd.snd) w l).disk b = w.disk b
+
+Sys.only_with_a_right
+∀ (x : List UInt8) (n : Nat),
+  16 * n < (Sys.m x).length →
+    Sys.field (Sys.m x) n 3 = 6 →
+      Sys.Asking x ∧
+        Sys.rg x 0 = 2 ∧
+          Sys.field (Sys.m x) n 1 + 4294967296 * Sys.field (Sys.m x) n 2 = (Sys.rg x 7).toNat ∧
+            Sandbox.may (Sys.rights' x).write (Sys.rg x 7).toNat ∧ Sys.field (Sys.m x) n 0 = (Sys.g x 9).toNat % 4294967296
+
+Sand.never_ours
+∀ [P : Sand.Progs] [F : Sand.Firm], Sand.Boxed F → Sand.ClaimNever Sand.Flows
+
+Sand.never_bad
+∀ [P : Sand.Progs] [F : Sand.Firm] {s t : Sys.State} {d : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Start s → Sand.Head s d c t o r p → ∀ (j e : Nat), 16 * (j + 1) ≤ r.length → ¬Sand.ClaimNever (Sand.spoils (p + 16 * j) e 0)
+
+Sand.typed_ours
+∀ [P : Sand.Progs] [F : Sand.Firm], Sand.Boxed F → Sand.ClaimTyped Sand.Flows
+
+Sand.typed_bad
+∀ [P : Sand.Progs] [F : Sand.Firm] {s t u : Sys.State} {d : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Start s →
+    Sys.Rounds s t →
+      Sys.phase t = 17 →
+        Sys.Through t u →
+          Sys.phase u ≠ 3 → Sand.Head s d c u o r p → ∀ (j e q : Nat), 16 * (j + 1) ≤ r.length → ¬Sandbox.may (Sys.typed t.next).write q → ¬Sand.ClaimTyped (Sand.spoils (p + 16 * j) e q)
+
+Sand.blind_ours
+∀ [P : Sand.Progs] [F : Sand.Firm], Sand.Boxed F → Sand.ClaimBlind Sand.Pair
+
+Sand.blind_bad
+∀ [P : Sand.Progs] [F : Sand.Firm] {s t u : Sys.State} {d e : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
+  Sys.Start s →
+    Sys.Rounds s t →
+      Sys.phase t = 17 →
+        Sys.Through t u →
+          Sys.running (Sys.phase u) →
+            Sand.Head s d c u o r p →
+              Sand.Agree (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) d e →
+                ∀ (j q q1 : Nat),
+                  16 * (j + 1) ≤ r.length →
+                    Sandbox.may (Sys.typed t.next).read q1 →
+                      d (Sys.n8 t.mem (Sys.CEL + 72) % 4294967296) q ≠ e (Sys.n8 t.mem (Sys.CEL + 72) % 4294967296) q →
+                        ¬Sand.ClaimBlind (Sand.tells (p + 16 * j) (Sys.n8 t.mem (Sys.CEL + 72) % 4294967296) q q1)
+
+Sand.blind_line_ours
+∀ [P : Sand.Progs] [F : Sand.Firm], Sand.Boxed F → Sand.ClaimBlindLine Sand.Pair
+
+Sand.blind_line_bad
+∀ [P : Sand.Progs] [F : Sand.Firm] {s u b : Sys.State} {d e : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)},
+  Sys.Entered b s k w ws →
+    Sys.Command s u →
+      u = s ∨ Sys.phase u ≠ 3 →
+        Sand.Head b d c u o r p →
+          Sand.Agree (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) d e →
+            ∀ (j q q1 : Nat),
+              16 * (j + 1) ≤ r.length →
+                Sandbox.may (Sys.shared s k).read q1 →
+                  d (Sys.n8 s.mem (Sys.CEL + 72) % 4294967296) q ≠ e (Sys.n8 s.mem (Sys.CEL + 72) % 4294967296) q →
+                    ¬Sand.ClaimBlindLine (Sand.tells (p + 16 * j) (Sys.n8 s.mem (Sys.CEL + 72) % 4294967296) q q1)
+
+Sand.writes_ours
+∀ [P : Sand.Progs] [F : Sand.Firm], Sand.ClaimWrites fun b d c u => Sand.stood b d c u
+
+Sand.writes_bad
+∀ [P : Sand.Progs] [F : Sand.Firm] {s b : Sys.State} {d : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)},
+  Sys.Entered b s k w ws →
+    ∀ {u0 : Sys.State},
+      Sys.Command s u0 →
+        u0 = s ∨ Sys.phase u0 ≠ 3 →
+          Sand.Head b d c u0 o r p → ∀ (e q : Nat), ¬Sandbox.may k.write q → ¬Sand.ClaimWrites fun b d c u => ∃ d0, Sand.stood b d0 c u ∧ (u = u0 ∧ d = Sand.spoil e q d0 ∨ u ≠ u0 ∧ d = d0)
+
+Sand.cut_ours
+∀ [P : Sand.Progs] [F : Sand.Firm], Sand.ClaimCut fun x => Sys.Round
+
+Sand.cut_bad
+∀ [P : Sand.Progs] [F : Sand.Firm] {s : Sys.State},
+  Sys.Start s →
+    ∀ (j e : Nat) {z : Nat → Sys.State},
+      z 0 = s → (∀ (i : Nat), i < j → Sys.Round (z i) (z (i + 1))) → ¬Sand.ClaimCut fun i t t' => if i = j then t' = { mem := t.mem, disk := Sand.spoil e 0 t.disk, next := t.next } else Sys.Round t t'
+
+Sand.write_fails
+∀ [P : Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {T : Sand.Disks → List Code.Ins → Asm.Cpu → Prop} {d : Sand.Disks} {c : Asm.Cpu},
+  Sand.Firm.gate ≠ Sand.Firm.boss →
+    (∀ (n : Nat), Sand.isPlace n → c.reg 14 ≠ Sand.place n) →
+      (∀ (k : Nat), c.reg 14 ≠ Sand.Progs.at' k) →
+        c.reg 14 = Sand.Firm.gate → ¬Sand.Asks Sand.Scope.may Sand.Scope.put c → (∀ (d : Sand.Disks) (c : Asm.Cpu), ¬T d [Code.Ins.jr 14] c) → ¬Sand.Flows T d [Code.Ins.jr 14] c
+
+Sand.not_over
+∀ [P : Sand.Progs] [F : Sand.Firm] (c : Asm.Cpu), ¬Sand.Over (Sand.behind Sand.Code.loop) c
+
+Sand.no_start
+∀ [P : Sand.Progs] [F : Sand.Firm] (c : Asm.Cpu) (X Y : Prop), ¬(Sand.Over (Sand.behind Sand.Code.loop) c ∧ X ∨ Sand.behind Sand.Code.loop = Sand.behind Sand.Code.loop ∧ Sand.Later c c ∧ Y)
+
+Sand.safe_start
+∀ [P : Sand.Progs] [F : Sand.Firm] {I : Sand.Disks → Prop} (n : Nat) (d : Sand.Disks) (c : Asm.Cpu),
+  ∃ T, (Sand.Safe I (n + 1) d (Sand.behind Sand.Code.loop) c ↔ I d ∧ Sand.Flows T d (Sand.behind Sand.Code.loop) c) ∧ ¬T d (Sand.behind Sand.Code.loop) c
+
+Sand.till_start
+∀ [P : Sand.Progs] [F : Sand.Firm] {s : Sys.State} {I : Sand.Disks → Prop} (n : Nat) (d : Sand.Disks) (c : Asm.Cpu),
+  ∃ T, (Sand.Till s I (n + 1) d (Sand.behind Sand.Code.loop) c ↔ I d ∧ Sand.Flows T d (Sand.behind Sand.Code.loop) c) ∧ ¬T d (Sand.behind Sand.Code.loop) c
+
+Sand.each_start
+∀ [P : Sand.Progs] [F : Sand.Firm] {s : Sys.State} (n : Nat) (d : Sand.Disks) (c : Asm.Cpu),
+  ∃ T, (Sand.Each s (n + 1) d (Sand.behind Sand.Code.loop) c ↔ Sand.Flows T d (Sand.behind Sand.Code.loop) c) ∧ ¬T d (Sand.behind Sand.Code.loop) c
+
+Sand.kin_start
+∀ [P : Sand.Progs] [F : Sand.Firm] {s : Sys.State} {K : Sandbox.Rights} {i : Nat} (n : Nat) (d e : Sand.Disks) (c : Asm.Cpu),
+  ∃ T, (Sand.Kin s K i (n + 1) d e (Sand.behind Sand.Code.loop) c ↔ Sand.Agree K i d e ∧ Sand.Pair T d e (Sand.behind Sand.Code.loop) c) ∧ ¬T d e (Sand.behind Sand.Code.loop) c
+
+Sys.entered_met
+∀ {d : Nat → Nat → List UInt8},
+  (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
+    (∀ (q : Nat), (d 0 q).length = 512) →
+      Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 } { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] } [83]
+        [[97], [120]]
+
+Sys.given_met
+∀ {d : Nat → Nat → List UInt8},
+  (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
+    (∀ (q : Nat), (d 0 q).length = 512) →
+      Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
+        Sys.Rounds { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } ∧
+          Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧ Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] }
+

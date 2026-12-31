@@ -15,3 +15,4 @@ R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Too
 for f in $names; do [ $f = Tools ] || put $f.lean < "$L/$f.lean"; done; for f in Part Sand86 Met86 Two86 Line86 Loaded86 Good86 Claims86 Press86; do put $f.lean < "$H/$f.lean"; done; python3 "$H/sand86.py" "$O"; put one.sh < "$H/../one.sh"
 { sed "1s/.*/all: $(printf '%s.olean ' $mine)/" "$L/Makefile"; for f in $mine; do echo "$f.olean: $f.lean one.sh $(for i in $(sed -n 's/^import //p' "$O/$f.lean"); do case " $names $mine " in *" $i "*) echo "$i.olean";; esac; done | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$f"; done; } | put Makefile
 make -s -C "$O" -j${JOBS:-4} ${ONLY:-all}
+[ -n "${ONLY:-}" ] || (cd "$O" && LEAN_PATH=.:$MORE "$H/../pins/pins.sh" sand86)

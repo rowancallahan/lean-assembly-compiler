@@ -33,3 +33,4 @@ twice=$( (printf '%s\n' $names; ls code/*.lean | xargs -n1 basename | sed 's/\.l
 put one.sh < one.sh
 make -s -C "$O" -j4
 LEAN_PATH=$O lean --run there.lean $names
+LEAN_PATH=$O ./pins/pins.sh check

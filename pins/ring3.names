@@ -1,0 +1,15 @@
+Any Box.X64.any_safe
+Any Box.X64.any_blind
+Any Box.X64.kraken_keeps
+Any Box.X64.keeps_fails
+Ring3 Box.X64.obeys
+Ring3 Box.X64.twins
+Crossing Box.X64.crossed_obeys
+Crossing Box.X64.held_start
+Crossing Box.X64.held_still
+Crossing Box.X64.held_on
+Crossing Box.X64.does_ring9
+Always Box.X64.boxed
+Always Box.X64.boxed_kraken
+Always Box.X64.machine_always
+Always Box.X64.machine_typed9

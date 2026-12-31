@@ -77,7 +77,7 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
 2: the disk reports an error, or the block did not get there; for 5 also: nobody can tell this disk to flush. After a read that failed the 512 bytes are zeros. The machine goes on. An error while the system itself reads (the start, a program's file) stops it, with `STOP: the disk does not answer`. On USB one error of a write is enough for that: the firmware's driver does not get to the disk again afterwards (tried).
 **Flush does not rely on the firmware's function for it.** In EDK2 the drivers for SATA, USB and SCSI answer "done" there and send nothing (found by the session for files). So `base.lean` sends the order itself, through the driver below: FLUSH CACHE EXT for ATA, SYNCHRONIZE CACHE for SCSI and USB; for NVMe and virtio the firmware's function sends it. Seen in QEMU for all five, from what the emulated disk got; on a disk of another kind: 2. Whether a real disk tells the truth is not known to us. **On a disk in the old IDE mode (not AHCI) nothing is written, and 2 is the answer to 2 and 5:** the firmware's driver there looks at the error too early, and a write that failed was answered 0 (seen once on QEMU's `pc`). By its source the same can happen to a read: then the 512 bytes may be zeros, with answer 0. The system says so once, at the start from such a disk. Zeros in place of block 0 or 1 are no mark and no table: then it does not start.
 
-At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
+At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. rax has that end, too, for no reason; all other registers are 0. All these addresses are the same for every program and no secret. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
 Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.
 
 **Programs made by gcc, clang or rustc:** `guest/README.md`: a start piece, a header for these requests, and one script from a `.c` or `.rs` file to a file that runs here.
@@ -303,8 +303,13 @@ A partition whose kind is 0 in the table is an empty entry, whatever its numbers
 
 **`Obey` is tested as it is written** (`sandbox/obey.py`): QEMU stops before each record, and all 288 MiB and all blocks of two disks are compared with what the record may change. The gates, segments and task state in BOSS are compared, too, but for three marks that a processor writes there (`busy`, `accessed`). Every third read for a program is made to fail. Lean runs nano's programs once more on the same inputs, and must give the same outputs. A disk in `Obey` is a whole disk: the firmware offers each partition as one more, which `sys` leaves alone. **`Twin`** (`sandbox/twin.py`): one run is recorded and played twice, with the same clock, keys and interrupts, once with other bytes in the blocks that the command may not read. Before each record the registers and all of our memory, also that of the base with its buffer, must be the same in both: that is what `Pair` assumes, too. No read fails in this test.
 
+### Do the statements stay what they are?
+Lean checks proofs. It does not notice when a main theorem is made to say less and is then proved (`.. or True`). So `pins/` has, for each main theorem of `check.sh`, `code/ring3.sh`, `sand86.sh`, `change.sh` and `carry.sh`, its statement as Lean prints it (`*.says`, to read), and a hash of every definition below it, down to Lean's own library (`*.defs`; nano's and Kraken's are in there, too). The five scripts compare at their end and stop at a difference. A wanted change: `PINS=new` before the script; then the new text shows in git. `pins/faults.sh`: 11 of 11, among them `or True`, a definition two steps below, a missing theorem, an axiom in its place, and `given_met` with `or True`. What this does not do: say whether the statements are the right ones; for that somebody must read them. The hash has 64 bits and is against mistakes, not against forgers.
+
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `PREP`, that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Assumed of the firmware: it leaves our page tables, BOSS and the switches of the processor alone, but for cr4 and XCR0, which are looked at. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
+
+**An attacker** (another session, with its own programs; branch `keep_round1_attack5`, `sandbox/attack/`) tried the state d1e791329 in QEMU without KVM: about 40 directed probes, all 256 `int n`, 95 loads of segment registers, 3200 random or changed programs, 7 ways to end with full memory before the next program looks at it, a read error, 300 typed lines, 18 broken FAT32 volumes, 20 power cuts read back with mtools and fsck.fat. No way out of ring 3, no block changed that was not allowed, nothing leaked. The machine code is the same since then. QEMU without KVM shows nothing of caches, timing or devices.
 
 Only suspected, not tried: an interrupt may save an instruction pointer that is no good address, and then `iretq` faults in ring 0; that would be a STOP. And as a guest of VMware: its port for guests answers ring 3 also where we forbid ports.
 
@@ -314,7 +319,7 @@ Only suspected, not tried: an interrupt may save an instruction pointer that is 
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: what the second reader finds; and the owner's four decisions about time.
+Next: what the third reader finds; workspaces in no partition; and the owner's four decisions about time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
@@ -323,5 +328,6 @@ Next: what the second reader finds; and the owner's four decisions about time.
     sandbox/demo.py OUT ../nano FILES    # the power cut above; FILES: `.`, after nano/build.sh, files/nano/build.sh and files/process/build.sh for OUT
     sandbox/swap.py OUT                  # another USB stick, at the prompt and while a program writes; 4 minutes
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
+    pins/faults.sh LEAN WORK            # a main theorem that says less must stop the scripts; 1 minute
     code/at_faults.sh WORK ../nano      # a wrong commit of nano or Kraken must stop each script
     ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano; code/sand86.sh OUT LEAN ../nano      # the proofs; the last two need Kraken, the last one half an hour the first time

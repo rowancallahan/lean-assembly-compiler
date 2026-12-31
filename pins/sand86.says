@@ -1,0 +1,399 @@
+Sand.Bytes.kraken_never
+∀ [P : Sand.Progs] [B : Sand.Boots] [S : Sand.Scope] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {s : Proven.Top.X86KState},
+  Sand.Bytes.Loaded src comp s →
+    ∀ (d : Sand.Disks) (n : Nat) (p : Nat → Sand.Bytes.Real), p 0 = { cpu := s, disks := d } → Sand.Bytes.Path n p → ∀ (k : Nat), k ≤ n → Sand.Bytes.Alive True (p k) ∧ Sand.Kept d (p k).disks
+
+Sand.Bytes.kraken_typed
+∀ [P : Sand.Progs] [B : Sand.Boots] [S : Sand.Scope] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8},
+  Sand.Bytes.Programs P src comp C →
+    Sand.Bytes.Away C →
+      Sand.Boxed Sand.Boots.firm →
+        ∀ {s0 t : Sys.State},
+          Sys.Start s0 →
+            ∀ {n : Nat} {p : Nat → Sand.Bytes.Real} {c : Asm.Cpu},
+              Sand.Turn s0 t (p 0).disks c →
+                Sys.phase t = 17 →
+                  Sand.Bytes.Is (p 0).cpu (Sand.behind Sand.Code.loop) c →
+                    (p 0).cpu.code = C →
+                      Sand.Bytes.Path n p →
+                        Sand.Bytes.Until n p (fun r => Sand.Within s0.disk (Sys.typed t.next) (p 0).disks r.disks) fun r =>
+                          Sand.Bytes.Ended s0 r ∧ Sand.Within s0.disk (Sys.typed t.next) (p 0).disks r.disks
+
+Sand.Bytes.kraken_blind
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8},
+  Sand.Bytes.Programs P src comp C →
+    Sand.Bytes.Away C →
+      Sand.Boxed Sand.Boots.firm →
+        ∀ {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop},
+          Sand.Bytes.Twins N →
+            ∀ {s t u : Sys.State} {c : Asm.Cpu} {o w : List UInt8} {a : Nat},
+              Sys.Start s →
+                Sys.Rounds s t →
+                  Sys.phase t = 17 →
+                    Sys.Through t u →
+                      Sys.running (Sys.phase u) →
+                        ∀ {p q : Nat → Sand.Bytes.Real},
+                          Sand.Head s (p 0).disks c u o w a →
+                            Sand.Bytes.Is (p 0).cpu (Sand.behind Sand.Code.loop) c →
+                              (p 0).cpu.code = C →
+                                ∀ (n : Nat),
+                                  (∀ (k : Nat), k < n → N k (p k) (p (k + 1))) →
+                                    (∀ (k : Nat), k < n → N k (q k) (q (k + 1))) →
+                                      Sand.Bytes.Alike (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) (p 0) (q 0) →
+                                        ∃ m, (m = n ∨ m ≤ n ∧ Sand.Bytes.Ended s (p m)) ∧ ∀ (k : Nat), k ≤ m → Sand.Bytes.Alike (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) (p k) (q k)
+
+Sand.Bytes.kraken_typed_line
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8} {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8}
+  {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat},
+  Sand.Bytes.Programs P src comp C →
+    Sand.Bytes.Away C →
+      Sand.Boxed Sand.Boots.firm →
+        Sys.Entered b s k name ws →
+          Sys.Command s u →
+            u = s ∨ Sys.phase u ≠ 3 →
+              ∀ {n : Nat} {p : Nat → Sand.Bytes.Real},
+                Sand.Head b (p 0).disks c u o w a →
+                  Sand.Bytes.Is (p 0).cpu (Sand.behind Sand.Code.loop) c →
+                    (p 0).cpu.code = C → Sand.Bytes.Path n p → Sand.Bytes.Until n p (fun r => Sand.Within b.disk k s.disk r.disks) fun r => Sand.Bytes.Ended b r ∧ Sand.Within b.disk k s.disk r.disks
+
+Sand.Bytes.kraken_blind_line
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8} {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8}
+  {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat},
+  Sand.Bytes.Programs P src comp C →
+    Sand.Bytes.Away C →
+      Sand.Boxed Sand.Boots.firm →
+        ∀ {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop},
+          Sand.Bytes.Twins N →
+            Sys.Entered b s k name ws →
+              Sys.Command s u →
+                u = s ∨ Sys.phase u ≠ 3 →
+                  ∀ {p q : Nat → Sand.Bytes.Real},
+                    Sand.Head b (p 0).disks c u o w a →
+                      Sand.Bytes.Is (p 0).cpu (Sand.behind Sand.Code.loop) c →
+                        (p 0).cpu.code = C →
+                          ∀ (n : Nat),
+                            (∀ (j : Nat), j < n → N j (p j) (p (j + 1))) →
+                              (∀ (j : Nat), j < n → N j (q j) (q (j + 1))) →
+                                Sand.Bytes.Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p 0) (q 0) →
+                                  ∃ m, (m = n ∨ m ≤ n ∧ Sand.Bytes.Ended b (p m)) ∧ ∀ (j : Nat), j ≤ m → Sand.Bytes.Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p j) (q j)
+
+Sand.Bytes.line_not_ended
+∀ [P : Sand.Progs] [B : Sand.Boots] {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8} {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat},
+  Sys.Entered b s k name ws → u = s ∨ Sys.phase u ≠ 3 → ∀ {r : Sand.Bytes.Real} {d : Sand.Disks}, Sand.Head b d c u o w a → Sand.Bytes.Is r.cpu (Sand.behind Sand.Code.loop) c → ¬Sand.Bytes.Ended b r
+
+Sand.Bytes.typed_line_fails
+∀ [P : Sand.Progs] [B : Sand.Boots] {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8} {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat},
+  Sys.Entered b s k name ws →
+    u = s ∨ Sys.phase u ≠ 3 →
+      ∀ {n j : Nat} {p : Nat → Sand.Bytes.Real},
+        Sand.Head b (p 0).disks c u o w a →
+          Sand.Bytes.Is (p 0).cpu (Sand.behind Sand.Code.loop) c →
+            j ≤ n →
+              ¬Sand.Within b.disk k s.disk (p j).disks →
+                (∀ (i : Nat), 0 < i → i < j → ¬Sand.Bytes.Ended b (p i)) →
+                  ¬Sand.Bytes.Until n p (fun r => Sand.Within b.disk k s.disk r.disks) fun r => Sand.Bytes.Ended b r ∧ Sand.Within b.disk k s.disk r.disks
+
+Sand.Bytes.blind_line_fails
+∀ [P : Sand.Progs] [B : Sand.Boots] {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8} {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat},
+  Sys.Entered b s k name ws →
+    u = s ∨ Sys.phase u ≠ 3 →
+      ∀ {n j : Nat} {p q : Nat → Sand.Bytes.Real},
+        Sand.Head b (p 0).disks c u o w a →
+          Sand.Bytes.Is (p 0).cpu (Sand.behind Sand.Code.loop) c →
+            j ≤ n →
+              ¬Sand.Bytes.Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p j) (q j) →
+                (∀ (i : Nat), 0 < i → i < j → ¬Sand.Bytes.Ended b (p i)) →
+                  ¬∃ m, (m = n ∨ m ≤ n ∧ Sand.Bytes.Ended b (p m)) ∧ ∀ (i : Nat), i ≤ m → Sand.Bytes.Alike (Sys.shared s k) (Sys.n8 s.mem (Sys.CEL + 72)) (p i) (q i)
+
+Sand.Bytes.gate_met
+∀ [P : Sand.Progs] [B : Sand.Boots], Sand.Bytes.Fair B → ∀ {r : Sand.Bytes.Real}, Sand.Bytes.Room r.cpu → ∃ r', Sand.Bytes.Gate r r'
+
+Sand.Bytes.ring_met
+∀ [P : Sand.Progs] [B : Sand.Boots] {s : Proven.Top.X86KState}, Sand.Bytes.Room s → (∀ (a b : Nat) (m : Sys.Mem), Sand.Boots.ring a b m m) → ∃ s', Sand.Bytes.Begun s s' ∧ Sand.Bytes.Enter s s'
+
+Sand.Bytes.gate_writes
+∀ [P : Sand.Progs] [B : Sand.Boots] {s : Proven.Top.X86KState},
+  Sand.Bytes.Room s →
+    ∀ {i a o : Nat} {q : UInt64} {h : Sand.Disks},
+      Sand.Bytes.Named B i →
+        Sand.Calls i q (Sand.Bytes.cpuOf s) →
+          (Sand.Bytes.cpuOf s).reg 0 = Sand.Firm.write i →
+            (Sand.Bytes.cpuOf s).reg 15 = Sand.place 209 →
+              a ≠ i →
+                ¬Sand.Boots.firm.whole a →
+                  (∀ (b : Nat), h a b = h i (b + o)) →
+                    ∃ r' h',
+                      Sand.Bytes.Gate { cpu := s, disks := Sand.Bytes.seen h } r' ∧
+                        r'.disks = Sand.Bytes.seen h' ∧ X86K.rg r'.cpu.core.data 0 = 0 ∧ h' i q.toNat = Base.slice (Sand.Bytes.memOf s) Sand.Code.BUF 512 ∧ ∀ (b : Nat), h' a b = h' i (b + o)
+
+Sand.Bytes.loaded_met
+∀ (comp : Nat → Proven.Top.Alloc.CompiledA) {src : Nat → List UInt8} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) → Sand.Bytes.Loaded src comp (Sand.Bytes.startOf comp s0)
+
+Sand.Bytes.it_runs
+∀ (comp : Nat → Proven.Top.Alloc.CompiledA) {src : Nat → List UInt8} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) → ∀ (d : Sand.Disks) (n : Nat), ∃ p, p 0 = { cpu := Sand.Bytes.startOf comp s0, disks := d } ∧ Sand.Bytes.Path n p
+
+Sand.Bytes.gate_from
+∀ [P : Sand.Progs] [B : Sand.Boots] {s s' : Proven.Top.X86KState} {d : Sand.Disks},
+  Sand.Bytes.Comes s s' →
+    ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+      (∀ (j : Nat), j ∈ [0, 4, 5, 7, 8, 9, 10, 12] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
+        (∀ (n : Nat), n < 256 → (Sand.Bytes.cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 20480) →
+          (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
+            (∀ (i : Nat) (q : UInt64),
+                Sand.Calls i q (Sand.Bytes.cpuOf s) →
+                  (Sand.Bytes.cpuOf s).reg 0 = B.w8 (Sand.Boots.block i + 24) →
+                    (∀ (a : Nat), a < Sand.Code.BUF ∨ Sand.Code.BUF + 512 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                      ((Sand.Bytes.cpuOf s').reg 0 = 0 → ∀ (j : Nat), j < 512 → (Sand.Bytes.cpuOf s').mem (Sand.Code.BUF + j) = (d i q.toNat).getD j 0)) →
+              (∀ (x : Nat),
+                  (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
+                    (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat x + Sand.Boots.add → Sand.Room x 8 → ∀ (a : Nat), a < x ∨ x + 8 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
+                ((Sand.Bytes.cpuOf s).reg 0 = B.fn 96 → ∀ (a : Nat), a < Sand.Code.V + 96 ∨ Sand.Code.V + 104 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
+                  ((Sand.Bytes.cpuOf s).reg 0 = B.w8 (B.keys + 8) → ∀ (a : Nat), a < Sand.Code.V + 104 ∨ Sand.Code.V + 108 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
+                    ((Sand.Bytes.cpuOf s).reg 0 = B.fn 40 →
+                        (∀ (a : Nat), a < Sand.Code.V + 144 ∨ Sand.Code.V + 152 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                          ((Sand.Bytes.cpuOf s').reg 0 = 0 → Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.room)) →
+                      ((Sand.Bytes.cpuOf s).reg 0 = B.fn 312 →
+                          (∀ (a : Nat), a < Sand.Code.V + 136 ∨ Sand.Code.V + 152 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                            ((Sand.Bytes.cpuOf s').reg 0 = 0 →
+                              Sand.Boots.devs < 18446744073709551616 ∧
+                                Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 136) = UInt64.ofNat Sand.Boots.devs ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.list)) →
+                        (∀ (i : Nat),
+                            i < Sand.Boots.devs →
+                              (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
+                                (Sand.Bytes.cpuOf s).reg 1 = B.w8 (Sand.Boots.list + UInt64.ofNat (8 * i)) →
+                                  (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat (Sand.Code.V + 160) + Sand.Boots.add →
+                                    (∀ (a : Nat), a < Sand.Code.V + 160 ∨ Sand.Code.V + 168 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                                      ((Sand.Bytes.cpuOf s').reg 0 = 0 → Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 160) = Sand.Boots.block i)) →
+                          Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d }
+
+Sand.Bytes.gate_reads
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks) {i : Nat} {q : UInt64},
+          Sand.Calls i q (Sand.Bytes.cpuOf s) →
+            (Sand.Bytes.cpuOf s).reg 0 = Sand.Firm.read i →
+              ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+                ∃ s',
+                  Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧
+                    (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ ∀ (j : Nat), j < 512 → (Sand.Bytes.cpuOf s').mem (Sand.Code.BUF + j) = (d i q.toNat).getD j 0
+
+Sand.Bytes.gate_rooms
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks),
+          ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+            (Sand.Bytes.cpuOf s).reg 0 = B.fn 40 →
+              ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.room
+
+Sand.Bytes.gate_devs
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks),
+          ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+            (Sand.Bytes.cpuOf s).reg 0 = B.fn 312 →
+              ∃ s',
+                Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧
+                  (Sand.Bytes.cpuOf s').reg 0 = 0 ∧
+                    Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 136) = UInt64.ofNat Sand.Boots.devs ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.list
+
+Sand.Bytes.gate_opens
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks),
+          ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+            ∀ {i : Nat},
+              i < Sand.Boots.devs →
+                (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
+                  (Sand.Bytes.cpuOf s).reg 1 = B.w8 (Sand.Boots.list + UInt64.ofNat (8 * i)) →
+                    (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat (Sand.Code.V + 160) + Sand.Boots.add →
+                      ∃ s',
+                        Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧
+                          (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 160) = Sand.Boots.block i
+
+Sand.Bytes.gate_places
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks),
+          ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+            ∀ (v : UInt64) {x : Nat},
+              Sand.Room x 8 →
+                (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
+                  (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat x + Sand.Boots.add →
+                    ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem x = v
+
+Sand.Bytes.gate_events
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks),
+          ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+            ∀ (v : UInt64),
+              (Sand.Bytes.cpuOf s).reg 0 = B.fn 96 →
+                ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 96) = v
+
+Sand.Bytes.gate_keys
+∀ [P : Sand.Progs] [B : Sand.Boots],
+  Sand.Bytes.Apart B →
+    ∀ {s : Proven.Top.X86KState},
+      Sand.Bytes.Room s →
+        ∀ (d : Sand.Disks),
+          ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+            ∀ (k : List UInt8),
+              k.length = 4 →
+                (Sand.Bytes.cpuOf s).reg 0 = B.w8 (B.keys + 8) →
+                  ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ Base.slice (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 104) 4 = k
+
+Sand.Bytes.gate_says
+∀ [P : Sand.Progs] [B : Sand.Boots] {s : Proven.Top.X86KState},
+  Sand.Bytes.Room s →
+    ∀ (d : Sand.Disks) (z : UInt64),
+      (∀ (j : Nat), j ∈ [0, 1, 3, 6] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
+        (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 24)) →
+          (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
+            ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = z ∧ (Sand.Bytes.cpuOf s').mem = (Sand.Bytes.cpuOf s).mem
+
+Sand.Bytes.enter_any
+∀ [P : Sand.Progs] [B : Sand.Boots] {s : Proven.Top.X86KState},
+  Sand.Bytes.Room s →
+    ∀ {a b : Nat} {m9 : Sys.Mem},
+      Sand.Bytes.Question a b (Sand.Bytes.cpuOf s) →
+        Sand.Boots.ring a b (Sand.view (Sand.Bytes.memOf s)) m9 →
+          (∀ (i : Nat), 301989888 ≤ i → m9 i = Sand.view (Sand.Bytes.memOf s) i) → ∃ s', Sand.Bytes.Enter s s' ∧ Sand.view (Sand.Bytes.memOf s') = m9
+
+Sand.Bytes.small_apart
+Sand.Bytes.Apart Sand.Bytes.small
+
+Sand.Bytes.never_ours
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}, Sand.Bytes.ClaimNever src comp Sand.Bytes.ours
+
+Sand.Bytes.never_bad
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {s : Proven.Top.X86KState},
+  Sand.Bytes.Loaded src comp s → ∀ (d : Sand.Disks) (j e : Nat), (∃ p, p 0 = { cpu := s, disks := d } ∧ Sand.Bytes.Path j p) → ¬Sand.Bytes.ClaimNever src comp (Sand.Bytes.ours.writes j e 0)
+
+Sand.Bytes.small_never_bad
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) → ∀ (d : Sand.Disks) (j e : Nat), ¬Sand.Bytes.ClaimNever src comp (Sand.Bytes.ours.writes j e 0)
+
+Sand.Bytes.typed_ours
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8},
+  Sand.Bytes.Programs P src comp C → Sand.Bytes.Away C → Sand.Boxed Sand.Boots.firm → Sand.Bytes.ClaimTyped C Sand.Bytes.ours
+
+Sand.Bytes.typed_bad
+∀ [P : Sand.Progs] [B : Sand.Boots] {C : UInt64 → Option UInt8} {s0 t : Sys.State} {r : Sand.Bytes.Real} {c : Asm.Cpu},
+  Sys.Start s0 →
+    Sand.Turn s0 t r.disks c →
+      Sys.phase t = 17 →
+        Sand.Bytes.Is r.cpu (Sand.behind Sand.Code.loop) c → r.cpu.code = C → ∀ (j e q : Nat), ¬Sandbox.may (Sys.typed t.next).write q → ¬Sand.Bytes.ClaimTyped C (Sand.Bytes.still.writes j e q)
+
+Sand.Bytes.typed_line_ours
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8},
+  Sand.Bytes.Programs P src comp C → Sand.Bytes.Away C → Sand.Boxed Sand.Boots.firm → Sand.Bytes.ClaimTypedLine C Sand.Bytes.ours
+
+Sand.Bytes.typed_line_bad
+∀ [P : Sand.Progs] [B : Sand.Boots] {C : UInt64 → Option UInt8} {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8} {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat}
+  {r : Sand.Bytes.Real},
+  Sys.Entered b s k name ws →
+    Sys.Command s u →
+      u = s ∨ Sys.phase u ≠ 3 →
+        Sand.Head b r.disks c u o w a →
+          Sand.Bytes.Is r.cpu (Sand.behind Sand.Code.loop) c → r.cpu.code = C → ∀ (j e q : Nat), ¬Sandbox.may k.write q → ¬Sand.Bytes.ClaimTypedLine C (Sand.Bytes.still.writes j e q)
+
+Sand.Bytes.blind_ours
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8},
+  Sand.Bytes.Programs P src comp C → Sand.Bytes.Away C → Sand.Boxed Sand.Boots.firm → ∀ {N : Sand.Bytes.Machine}, Sand.Bytes.Twins N → Sand.Bytes.ClaimBlind C N
+
+Sand.Bytes.blind_line_ours
+∀ [P : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {C : UInt64 → Option UInt8},
+  Sand.Bytes.Programs P src comp C → Sand.Bytes.Away C → Sand.Boxed Sand.Boots.firm → ∀ {N : Sand.Bytes.Machine}, Sand.Bytes.Twins N → Sand.Bytes.ClaimBlindLine C N
+
+Sand.Bytes.blind_bad
+∀ [P : Sand.Progs] [B : Sand.Boots] {C : UInt64 → Option UInt8} {s t u : Sys.State} {c : Asm.Cpu} {o w : List UInt8} {a : Nat} {r : Sand.Bytes.Real},
+  Sys.Start s →
+    Sys.Rounds s t →
+      Sys.phase t = 17 →
+        Sys.Through t u →
+          Sys.running (Sys.phase u) →
+            Sand.Head s r.disks c u o w a →
+              Sand.Bytes.Is r.cpu (Sand.behind Sand.Code.loop) c →
+                r.cpu.code = C →
+                  ∀ (j q : Nat),
+                    ¬Sandbox.may (Sys.typed t.next).read q →
+                      ¬Sand.Bytes.ClaimBlind C (Sand.Bytes.peeks j (Sys.n8 t.mem (Sys.CEL + 72) % 4294967296) q (r.disks (Sys.n8 t.mem (Sys.CEL + 72) % 4294967296) q))
+
+Sand.Bytes.blind_line_bad
+∀ [P : Sand.Progs] [B : Sand.Boots] {C : UInt64 → Option UInt8} {b s u : Sys.State} {k : Sandbox.Rights} {name : List UInt8} {ws : List (List UInt8)} {c : Asm.Cpu} {o w : List UInt8} {a : Nat}
+  {r : Sand.Bytes.Real},
+  Sys.Entered b s k name ws →
+    Sys.Command s u →
+      u = s ∨ Sys.phase u ≠ 3 →
+        Sand.Head b r.disks c u o w a →
+          Sand.Bytes.Is r.cpu (Sand.behind Sand.Code.loop) c →
+            r.cpu.code = C →
+              ∀ (j q : Nat),
+                ¬Sandbox.may (Sys.shared s k).read q →
+                  ¬Sand.Bytes.ClaimBlindLine C (Sand.Bytes.peeks j (Sys.n8 s.mem (Sys.CEL + 72) % 4294967296) q (r.disks (Sys.n8 s.mem (Sys.CEL + 72) % 4294967296) q))
+
+Sand.Bytes.enter_met
+∀ {comp : Nat → Proven.Top.Alloc.CompiledA} {src : Nat → List UInt8} {d : Sand.Disks} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) →
+        (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
+          (∀ (q : Nat), (d 0 q).length = 512) →
+            Sand.Bytes.Programs Sand.Bytes.six src comp (Sand.Bytes.codeOf comp) ∧
+              Sand.Bytes.Away (Sand.Bytes.codeOf comp) ∧
+                Sand.Boxed Sand.Boots.firm ∧
+                  Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
+                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] } [83] [[97], [120]] ∧
+                    Sand.Head { mem := Sys.M0, disk := d, next := Sys.x0 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) { mem := Sys.M25, disk := d, next := Sys.x25 } []
+                        (Sand.Bytes.out Sys.x25) Sand.Code.REC ∧
+                      Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) ∧
+                        (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0).code = Sand.Bytes.codeOf comp
+
+Sand.Bytes.typed_met
+∀ {comp : Nat → Proven.Top.Alloc.CompiledA} {src : Nat → List UInt8} {d : Sand.Disks} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) →
+        (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
+          (∀ (q : Nat), (d 0 q).length = 512) →
+            Sand.Bytes.Programs Sand.Bytes.six src comp (Sand.Bytes.codeOf comp) ∧
+              Sand.Bytes.Away (Sand.Bytes.codeOf comp) ∧
+                Sand.Boxed Sand.Boots.firm ∧
+                  Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
+                    Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
+                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] } ∧
+                        Sand.Turn { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
+                          Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
+                            (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0).code = Sand.Bytes.codeOf comp
+
+Sand.Bytes.small_line_bad
+∀ {comp : Nat → Proven.Top.Alloc.CompiledA} {src : Nat → List UInt8} {d : Sand.Disks} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) →
+        (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
+          (∀ (q : Nat), (d 0 q).length = 512) →
+            ∀ (j : Nat),
+              ¬Sand.Bytes.ClaimTypedLine (Sand.Bytes.codeOf comp) (Sand.Bytes.still.writes j 0 0) ∧
+                ¬Sand.Bytes.ClaimBlindLine (Sand.Bytes.codeOf comp) (Sand.Bytes.peeks j 0 2999 (d 0 2999)) ∧ ¬Sand.Bytes.ClaimTyped (Sand.Bytes.codeOf comp) (Sand.Bytes.still.writes j 0 0)
+

@@ -1,0 +1,117 @@
+Box.X64.any_safe
+∀ {U : Type u_1} {X : Type u_2} {p : Box.Places},
+  Box.X64.Room p →
+    p.Good →
+      ∀ {P : Box.X64.Processor U X},
+        Box.X64.Keeps P →
+          ∀ {x : Nat → X} {n : Nat} {s t : Box.X64.Around U}, Box.Loaded p s.real → Box.X64.many P p.tables x n s = Option.some t → ∀ (q : Nat), ¬Box.X64.Writable p q → t.real q = s.real q
+
+Box.X64.any_blind
+∀ {U : Type u_1} {X : Type u_2} {p : Box.Places},
+  Box.X64.Room p →
+    p.Good →
+      ∀ {P : Box.X64.Processor U X},
+        Box.X64.Keeps P →
+          ∀ {x : Nat → X} {n : Nat} {s t q : Box.X64.Around U},
+            Box.X64.Akin p s t → Box.X64.many P p.tables x n s = Option.some q → ∃ q', Box.X64.many P p.tables x n t = Option.some q' ∧ Box.X64.Akin p q q'
+
+Box.X64.kraken_keeps
+∀ (fetch : Box.X64.Fetch), Box.X64.Keeps (Box.X64.kraken fetch)
+
+Box.X64.keeps_fails
+∀ {U : Type u_1} {X : Type u_2} (u : U) (x : X), ¬Box.X64.Keeps fun x x_1 u m => Option.some (u, Std.ExtHashMap.insert m 0 7)
+
+Box.X64.obeys
+∀ {U : Type u_1} {X : Type u_2} {P : Box.X64.Processor U X},
+  Box.X64.Keeps P → ∀ {j c' : Nat}, j < 4 → ∀ {x : Nat → X} {n : Nat} {p q : Box.X64.Around U} {s t : Sys.State}, Box.X64.Passes P j x n p q s t → Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) c' s t
+
+Box.X64.twins
+∀ {U : Type u_1} {X : Type u_2} {P : Box.X64.Processor U X},
+  Box.X64.Keeps P →
+    ∀ {j c' : Nat},
+      j < 4 →
+        ∀ {x : Nat → X} {n : Nat} {p p' q q' : Box.X64.Around U} {s s' t t' : Sys.State} (load : (Nat → UInt8) → U) (save : U → Nat → UInt8),
+          Box.X64.Passes P j x n p q s t →
+            Box.X64.Passes P j x n p' q' s' t' →
+              (p.user = load fun i => s.mem (Sys.PRC j + i)) →
+                (p'.user = load fun i => s'.mem (Sys.PRC j + i)) →
+                  (∀ (i : Nat), i < 1024 → t.mem (Sys.PRC j + i) = save q.user i) → (∀ (i : Nat), i < 1024 → t'.mem (Sys.PRC j + i) = save q'.user i) → Sys.Twin 9 (Sys.PRC j) (Sys.TAB j) c' s s' t t'
+
+Box.X64.crossed_obeys
+∀ {j c' : Nat},
+  j < 4 → ∀ {fetch : Box.X64.Fetch} {c : Nat → Box.X64.Choice} {n : Nat} {p q : Box.X64.Sys} {s t : Sys.State}, Box.X64.Crossed j fetch c n p q s t → Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) c' s t
+
+Box.X64.held_start
+∀ {j : Nat} {fetch : Box.X64.Fetch} {R : Nat} {p : Box.X64.Sys} {m : Sys.Mem},
+  p.cpu = Box.X64.cpuOf m (Sys.PRC j) → p.pc = Box.X64.pcOf m (Sys.PRC j) → (∀ (i : Nat), i < 67108864 → m (Sys.MEM j + i) = p.real (R + (Sys.MEM j + i))) → Box.X64.Held j fetch R p False m
+
+Box.X64.held_still
+∀ {j : Nat} {fetch : Box.X64.Fetch} {R : Nat} {p : Box.X64.Sys} {asks : Prop} [inst : Decidable asks] {m m' : Sys.Mem},
+  Box.X64.Held j fetch R p asks m → Box.X64.Still j m m' → Box.X64.Held j fetch R p asks m'
+
+Box.X64.held_on
+∀ {j : Nat},
+  j < 4 →
+    ∀ {fetch : Box.X64.Fetch} {c' : Nat → Box.X64.Choice} {k : Nat} {p p' q' : Box.X64.Sys} {s t : Sys.State},
+      Box.Loaded (Sys.pl (Sys.real s.mem) (Sys.n8 s.mem (Sys.CEL + 56)) j) p.real →
+        Box.X64.Held j fetch (Sys.real s.mem) p False s.mem →
+          Box.X64.Crossed j fetch c' k p' q' s t → Sys.Right s.mem j → Box.X64.Held j fetch (Sys.real s.mem) p (Box.X64.why t.mem (Sys.PRC j) = 128) t.mem
+
+Box.X64.does_ring9
+∀ [inst : Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {fetch : Box.X64.Fetch},
+  Box.X64.Means F fetch →
+    ∀ {j : Nat},
+      j < 4 →
+        ∀ {r : List UInt8} {p : Nat} {d : Sand.Disks} {c : Asm.Cpu},
+          Sand.At r p c →
+            Sand.Home c.mem →
+              Base.nat4 r 12 = 9 →
+                Base.nat4 r 0 = Sys.PRC j →
+                  Base.nat4 r 4 = Sys.TAB j →
+                    Sys.Right (Sand.view c.mem) j →
+                      Sand.Flows
+                        (fun d' l c' =>
+                          l = Sand.behind Sand.Code.stop ∧ d' = d ∧ Sand.Home c'.mem ∨
+                            l = Sand.behind Sand.Code.loop ∧
+                              Sand.At (List.drop 16 r) (p + 16) c' ∧
+                                Sand.Home c'.mem ∧
+                                  d' = d ∧
+                                    (∃ f n p q,
+                                        ∀ (x : List UInt8), Box.X64.Crossed j fetch f n p q { mem := Sand.view c.mem, disk := d, next := x } { mem := Sand.view c'.mem, disk := d, next := x }) ∧
+                                      ∀ (x : List UInt8),
+                                        Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) { mem := Sand.view c.mem, disk := d, next := x } { mem := Sand.view c'.mem, disk := d', next := x })
+                        d (Sand.behind Sand.Code.loop) c
+
+Box.X64.boxed
+∀ {U : Type u_1} {X : Type u_2} {R : Box.X64.Processor U X} {F : Sand.Firm}, Box.X64.Keeps R → Box.X64.MeansAny F R → Sand.Boxed F
+
+Box.X64.boxed_kraken
+∀ {F : Sand.Firm} {fetch : Box.X64.Fetch}, Box.X64.Means F fetch → Sand.Boxed F
+
+Box.X64.machine_always
+∀ {U : Type u_1} {X : Type u_2} {R : Box.X64.Processor U X} [P : Sand.Progs] [B : Sand.Boots] {c : Asm.Cpu},
+  c.reg 12 = Sand.Boots.add →
+    c.reg 6 = Sand.Boots.boot →
+      c.reg 14 = Sand.Boots.gate →
+        c.reg 13 = Sand.Boots.system →
+          c.reg 7 = Sand.Boots.copy →
+            Base.slice c.mem Sand.Code.BLOCKS 16 = Sand.BLOCK_GUID →
+              (∀ (k : Nat), k < 6 → Asm.ld8 c.mem (Sand.Code.TABLE + 8 * k) = Sand.Progs.at' k) →
+                Box.X64.Keeps R →
+                  Box.X64.MeansAny Sand.Boots.firm R →
+                    ∀ (d : Sand.Disks) (n : Nat), Sand.Begins (fun l c' => Sand.Over l c' ∨ l = Sand.behind Sand.Code.loop ∧ Sand.Safe (Sand.Kept d) n d l c') Sand.prog c
+
+Box.X64.machine_typed9
+∀ {U : Type u_1} {X : Type u_2} {R : Box.X64.Processor U X} [P : Sand.Progs] [B : Sand.Boots] {c : Asm.Cpu},
+  c.reg 12 = Sand.Boots.add →
+    c.reg 6 = Sand.Boots.boot →
+      c.reg 14 = Sand.Boots.gate →
+        c.reg 13 = Sand.Boots.system →
+          c.reg 7 = Sand.Boots.copy →
+            Base.slice c.mem Sand.Code.BLOCKS 16 = Sand.BLOCK_GUID →
+              (∀ (k : Nat), k < 6 → Asm.ld8 c.mem (Sand.Code.TABLE + 8 * k) = Sand.Progs.at' k) →
+                Box.X64.Keeps R →
+                  Box.X64.MeansAny Sand.Boots.firm R →
+                    ∀ (d : Sand.Disks) (n : Nat),
+                      Sand.Begins (fun l c' => Sand.Over l c' ∨ l = Sand.behind Sand.Code.loop ∧ ∃ s, Sys.Start s ∧ s.disk = d ∧ Sand.Rule s d c' ∧ Sand.Each s n d l c') Sand.prog c
+
