@@ -112,19 +112,23 @@ theorem lastArg_apps_append (f : Expr) (l : List Expr) (x : Expr) :
   | nil => rfl
   | cons a l ih => exact ih (.app f a)
 
-theorem shOfE_trS : ∀ (s : Sh), shOfE (trS s) = some s := by
+theorem shOfE_trS : ∀ (s : Sh), shOfE (trS s) = some (wSh s) := by
   intro s
   induction s with
   | uw => decide +kernel
+  | b8 => decide +kernel
+  | big => decide +kernel
   | nt => decide +kernel
   | ls => decide +kernel
   | bf => decide +kernel
   | p a b iha ihb =>
     simp only [trS, shTy] at *
     have : trName "Prod" = Real.NanoDen.nm "Prod" := by decide +kernel
-    simp [ExprSpec.apps, Real.tr, shOfE, this, iha, ihb]
+    simp [ExprSpec.apps, Real.tr, shOfE, this, iha, ihb, wSh]
 
 /-! ## records: `itRK`, the table, the dedup fold -/
+
+theorem inhE_trS (s : Sh) : inhE (trS s) = inhS s := by simp [inhE, shOfE_trS, inhS_w]
 
 theorem itRK_it {t : Thm} {r : RK} (h : itRK t = some r) : ∃ s, r = .it s := by
   unfold itRK at h

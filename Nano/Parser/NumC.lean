@@ -223,7 +223,7 @@ def k8 (x t : Buf) (tt c v w : UInt64) : Buf × (UInt64 × (UInt64 × (UInt64 ×
      else k4 (u27 t tt 0 v 0) (tt + 1) 1 2 0 (c + 2) 0 w)
   else if g == 4 then k4 (u27 t tt 6 v 0) (tt + 1) 1 3 0 (c + 2) 0 w
   else if g == 5 then (if v == 0 then k5 t tt c 5 w else k4 t tt 9 v 0 (c + 3) 0 c)
-  else if g == 6 then k6 t tt (c + 2) w (bget x (c + 1)) (if bget x (c + 1) == 1 then 3 else v)
+  else if g == 6 then k6 t tt (c + 2) w (bget x (c + 1)) (if bget x (c + 1) == 1 then (if bget x (c + 2) == 1 then 3 else 0) else v)
   else if g == 8 then k6 t tt (c + 3) w (bget x (c + 2)) 3
   else if g == 9 then k6 t tt (c + 2) w (g33 (bget x (c + 1))) 3
   else if g == 10 then k6 t tt (c + 1) w 2 3

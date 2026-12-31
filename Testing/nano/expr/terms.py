@@ -84,9 +84,9 @@ if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one f
         if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
     sys.exit(0)
 # a program with a `structure`, an `inductive` or `Bool`: nano's term has pairs and numbers where Lean's has the structure, the constructor, the truth value, so the terms
-# cannot be compared here; structures: Testing/nano/structnative/prove.py proves that nano's text computes Lean's `m`; enums and `Bool`: values (enumnative/run.sh)
-ST = {(s, n) for s, n, t in P if re.search(rb"(?m)^\s*(structure|inductive)\b|\bBool\b", re.sub(rb"--.*", b"", t))}; P = [p for p in P if p[:2] not in ST]
-print("not compared (structures, enums, Bool):", *sorted("/".join(x) for x in ST))
+# cannot be compared here (the same for a `UInt8` outside `List UInt8`: nano's term has the word that holds it; values: lists/uint8); structures: Testing/nano/structnative/prove.py proves that nano's text computes Lean's `m`; enums and `Bool`: values (enumnative/run.sh)
+ST = {(s, n) for s, n, t in P if re.search(rb"(?m)^\s*(structure|inductive)\b|\bBool\b|(?<!List )\bUInt8\b", re.sub(rb"--.*", b"", t))}; P = [p for p in P if p[:2] not in ST]
+print(f"not compared: {len(ST)} programs of {len(ST) + len(P)} (structures, enums, Bool, UInt8):", *sorted("/".join(x) for x in ST))
 sys.path.insert(0, f"{V}/numrule"); import refused as RF
 REF = RF.load(); Q = []; here = set()
 for s, n, t in P:

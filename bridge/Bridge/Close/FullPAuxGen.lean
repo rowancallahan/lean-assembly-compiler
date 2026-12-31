@@ -75,7 +75,7 @@ theorem le_foldl_max {α : Type} (f : α → Nat) : ∀ (l : List α) (m : Nat),
 
 theorem fuelOf_le {L : List Thm} {t : Thm} (ht : t ∈ L) {s : Sh} (hs : trS s ∈ t.Ts) : 3 * pc s + 4 ≤ fuelOf L := by
   have h := (le_foldl_max needT (L.flatMap (·.Ts)) 0).2 (trS s) (List.mem_flatMap.mpr ⟨t, ht, hs⟩)
-  have e : needT (trS s) = 3 * pc s + 4 := by simp [needT, shOfE_trS]
+  have e : needT (trS s) = 3 * pc s + 4 := by simp [needT, shOfE_trS, pc_w]
   rw [e] at h; exact h
 
 theorem isAux_of_eq {name : Name} (h : Gen.auxName? (name.str "eq") = some name) : isAuxName name = true := by

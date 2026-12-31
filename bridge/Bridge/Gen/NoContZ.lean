@@ -81,6 +81,12 @@ theorem pAll (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
     exact nl hs (by simp [ncN, ha, nb hs])
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl hs ha
+    exact nl hs (by unfold byteOp; (repeat' split) <;> simp [ncN, ncNL, ha, nb hs])
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na hs
+    unfold ParSpec.mark at hm; (repeat' split at hm) <;> first | (cases hm; done) | (cases hm; simp [ncN, ncNL, ParSpec.hide, na hs])
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
@@ -186,6 +192,12 @@ theorem no0_all (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl hs ha
     exact nl (hs.mono (mB hb)) (by simp [no0, ha, nb hs])
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ nb nl hs ha
+    exact nl (hs.mono (mB hb)) (by unfold byteOp; (repeat' split) <;> simp [no0, no0L, ha, nb hs])
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na hs
+    unfold ParSpec.mark at hm; (repeat' split at hm) <;> first | (cases hm; done) | (cases hm; simp [no0, no0L, ParSpec.hide, na hs])
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs; simp only [no0]; exact no0_args (ng hs)
   case A.blt =>
@@ -251,6 +263,7 @@ theorem noCont_erase : ∀ b : Na, noCont b = ncN b.erase
   | .call _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
   | .prim _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
   | .blt _ as => by simp only [noCont, Na.erase, bltNd, noContL_erase as]; (repeat' split) <;> simp [ncN, ncNL]
+  | .con b e => by cases b <;> simp [noCont, Na.erase, hide, ncN, ncNL, noCont_erase e]
   | .loop z s => by simp [noCont, Na.erase, ncN, noCont_erase z, noCont_erase s]
   | .cont _ => rfl
 theorem noContL_erase : ∀ bs : List Na, noContL bs = ncNL (Na.eraseL bs)
@@ -306,6 +319,11 @@ theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
       unfold bltNd; (repeat' split) <;> simp [NanoMain.callsLt, NanoMain.callsLtL]
     have e2 : no0 (bltNd p (Na.eraseL as)) = no0L (Na.eraseL as) := by unfold bltNd; (repeat' split) <;> simp [no0, no0L]
     simpa [ncs] using ncsL_of hnm as h (e1 ▸ h') (e2 ▸ h0)
+  | .con b e, h, h', h0 => by
+    simp only [noCont] at h
+    have h1 : NanoMain.callsLt k e.erase = true := by cases b <;> simpa [Na.erase, hide, NanoMain.callsLt, NanoMain.callsLtL] using h'
+    have h2 : no0 e.erase = true := by cases b <;> simpa [Na.erase, hide, no0, no0L] using h0
+    simpa [ncs] using ncs_of hnm e h h1 h2
   | .loop z s, h, h', h0 => by
     simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
     simp [ncs, ncs_of hnm z h.1 h'.1 h0.1, ncs_of hnm s h.2 h'.2 h0.2]
@@ -355,9 +373,9 @@ theorem emitAll_noContZ {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : 
 
 /-- the top-level table: def `j`'s annotated body is a `D` line of `emitDef`; when it is a loop, its zero arm has no
 CONTINUE and no self-call (`ncs` in the def's own `Cx`) -/
-theorem emitAll_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {st : Sd}
+theorem emitAll_ncs {toks : List Tok} {ds ds0 : List DefI} {as : List DefA} {st : Sd}
     {o : List (String × X × X)}
-    (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as))
+    (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds0, as))
     (he' : emitAll ds 0 as st = some o) (hnd : (o.map (·.1)).Nodup) :
     ∀ j, j < as.length → ∃ di ty v b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
       emitDef ds di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧

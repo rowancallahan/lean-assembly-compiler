@@ -67,6 +67,7 @@ def flds (T : W) : Nat → W → W × W × W
 
 /-- `toUInt8` -/
 def U8 : W := [14, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0]
+def U64 : W := [14, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
 /-- the rewrite of a text `tx` -/
 def go (tx : W) : Nat → W → Option W
   | 0, _ => none
@@ -75,7 +76,7 @@ def go (tx : W) : Nat → W → Option W
       if a = [7] ∧ r.head? = some 55 then (name r.tail).bind fun (_, r1) => (go tx f r1).map ([7, 7] ++ ·)
       else if a = [6] then
         match close (r.length + 1) r 0 with
-        | some (55 :: r1) => (name r1).bind fun (x, _) => if x = U8 then (go tx f r).map ([6, 14, 1, 37, 1, 99, 0, 6] ++ ·) else (guess tx r).bind fun T => (go tx f r).map ([6] ++ pn T x ++ [6] ++ ·)
+        | some (55 :: r1) => (name r1).bind fun (x, _) => if x = U8 then (go tx f r).map ([6, 14, 1, 37, 1, 99, 0, 6] ++ ·) else if x = U64 then (go tx f r).map ([6, 14, 1, 37, 1, 100, 0, 6] ++ ·) else (guess tx r).bind fun T => (go tx f r).map ([6] ++ pn T x ++ [6] ++ ·)
         | _ => (go tx f r).map (6 :: ·)
       else if a = [STR] then
         match name r with

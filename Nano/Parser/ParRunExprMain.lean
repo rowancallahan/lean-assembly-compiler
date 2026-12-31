@@ -66,6 +66,14 @@ theorem opInfo_opNext {t : Nat} {op p : Nat} {r : List Tok} (h : opInfo t = some
   unfold opInfo at h
   split at h <;> simp_all [opNext]
 
+theorem binTy_SP {dl op : Nat} {a b e : Nd} {ta tb t : Ty} (h : binTy op a ta b tb = some (e, t)) (ha : a.SP dl) : e.SP dl := by
+  unfold binTy at h
+  split at h
+  · cases h; simpa [Nd.SP] using ha
+  split at h
+  · cases h; unfold byteOp; simp only; split <;> simpa [Nd.SP] using ha
+  · cases h
+
 theorem pLoop_SP {dl : Nat} : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx = some r → a.SP dl → r.1.SP dl := by
   intro f
   induction f with
@@ -80,10 +88,8 @@ theorem pLoop_SP {dl : Nat} : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx =
       | (simp at h; done)
       | exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
       | (obtain ⟨⟨b, tb, r', nx'⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
-         simp only at h
-         split at h
-         · exact ih _ _ _ _ _ _ _ h (by simpa [Nd.SP] using ha)
-         · simp at h)
+         obtain ⟨⟨e, te⟩, hb, h⟩ := Option.bind_eq_some_iff.mp h
+         exact ih _ _ _ _ _ _ _ h (binTy_SP hb ha))
 
 /-- `expr 0 md` at a token that is neither `if` nor `let`: the primary, then the operator loop at precedence 0 -/
 theorem expr_other {n : Nat} (hP : ∀ n' < n, PrimSpec n') (hL : ∀ n' < n, LoopSpec n') {md ks st fin cx} (hmd : md < 2)
@@ -194,20 +200,94 @@ theorem iteNode_toNd {c : Nat} {sh : Option Sh} {p : Bool} {a b t e : RN}
 
 theorem bm_eq (tl : Bool) : (bm tl == 1) = tl := by cases tl <;> rfl
 
-theorem joinS_some {a b w : Option Sh} (h : joinS a b = some w) :
-    (a = b ∧ w = a) ∨ (a = none ∧ w = b ∧ (b = some .uw ∨ b = some .nt)) ∨ (b = none ∧ w = a ∧ (a = some .uw ∨ a = some .nt)) := by
+theorem joinS_some {a b w : Option Sh} (h : joinS a b = some w) : (a = b ∧ w = a) ∨ (numJ a b = true ∧ w = b) ∨ (numJ b a = true ∧ w = a) := by
   unfold joinS at h
   split at h
   · cases h; exact .inl ⟨‹_›, rfl⟩
-  · split at h
-    · split at h
-      · cases h; exact .inr (.inl ⟨‹_›, rfl, ‹_›⟩)
-      · cases h
-    · split at h
-      · split at h
-        · cases h; exact .inr (.inr ⟨‹_›, rfl, ‹_›⟩)
-        · cases h
-      · cases h
+  split at h
+  · cases h; exact .inr (.inl ⟨‹_›, rfl⟩)
+  split at h
+  · cases h; exact .inr (.inr ⟨‹_›, rfl⟩)
+  · cases h
+
+/-- what the type says of the shape (`p`: a CONTINUE inside) -/
+def ShT (p : Bool) (sh : Option Sh) : Ty → Prop
+  | .s s => sh = some s ∨ (s = .big ∧ p = true ∧ (sh = some .uw ∨ sh = some .nt))
+  | .lit => sh = none ∨ (p = true ∧ (sh = some .uw ∨ sh = some .nt ∨ sh = some .b8 ∨ sh = some .big))
+  | .inp => False
+  | .bot => p = true
+
+theorem TyRel.shT {v : RN} {t : Ty} (h : TyRel v t) (hi : t ≠ .inp) : ShT v.pend v.sh t := by
+  cases t with
+  | s s => exact h.1
+  | lit => exact h.2.2
+  | inp => exact absurd rfl hi
+  | bot => exact h
+
+/-- a shape that is no number's joins only itself -/
+theorem joinS_other {s : Sh} {b w : Option Sh} (hs : s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) (h : joinS (some s) b = some w ∨ joinS b (some s) = some w) :
+    b = some s ∧ w = some s := by
+  have n1 : ∀ b, numJ (some s) b = false := fun b => by simp [numJ, hs]
+  have n2 : ∀ b, numJ b (some s) = false := fun b => by unfold numJ; split <;> (try split) <;> simp [hs]
+  rcases h with h | h <;> rcases joinS_some h with ⟨h1, h2⟩ | ⟨h1, -⟩ | ⟨h1, -⟩
+  · exact ⟨h1.symm, h2⟩
+  · rw [n1] at h1; cases h1
+  · rw [n2] at h1; cases h1
+  · exact ⟨h1, h2.trans h1⟩
+  · rw [n2] at h1; cases h1
+  · rw [n1] at h1; cases h1
+
+theorem Sh.num_or (s : Sh) : s = .uw ∨ s = .nt ∨ s = .b8 ∨ s = .big ∨ (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) := by
+  cases s <;> simp
+
+/-- the join of the shapes is that of the types -/
+theorem ShT.join {p q : Bool} {a b w : Option Sh} {ta tb : Ty} (ha : ShT p a ta) (hb : ShT q b tb) (h : joinS a b = some w) :
+    ∃ t, ta.join tb = some t ∧ ShT (p || q) w t := by
+  have other : ∀ {s : Sh} {p : Bool} {c : Option Sh} {t : Ty}, (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) → ShT p c t → c = some s → t = .s s ∨ t = .bot := by
+    intro s p c t hs h e; subst e
+    cases t with
+    | s s' => rcases h with h | ⟨-, -, h | h⟩; cases h; exact .inl rfl; cases h; simp at hs; cases h; simp at hs
+    | lit => rcases h with h | ⟨-, h⟩; cases h; simp [hs] at h
+    | inp => exact h.elim
+    | bot => exact .inr rfl
+  by_cases ho : ∃ s : Sh, (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) ∧ (a = some s ∨ b = some s)
+  · obtain ⟨s, hs, hab⟩ := ho
+    have : a = some s ∧ b = some s ∧ w = some s := by
+      rcases hab with rfl | rfl
+      · have := joinS_other hs (.inl h); exact ⟨rfl, this⟩
+      · have := joinS_other hs (.inr h); exact ⟨this.1, rfl, this.2⟩
+    obtain ⟨rfl, rfl, rfl⟩ := this
+    rcases other hs ha rfl with rfl | rfl <;> rcases other hs hb rfl with rfl | rfl
+    · exact ⟨.s s, by cases s <;> simp [Ty.join], .inl rfl⟩
+    · exact ⟨.s s, by cases s <;> rfl, .inl rfl⟩
+    · exact ⟨.s s, by cases s <;> rfl, .inl rfl⟩
+    · exact ⟨.bot, rfl, by simp only [ShT] at ha ⊢; simp [ha]⟩
+  · have fin : ∀ {c : Option Sh}, (∀ s, c = some s → s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big → False) → c = none ∨ c = some .uw ∨ c = some .nt ∨ c = some .b8 ∨ c = some .big := by
+      intro c hc; cases c with
+      | none => exact .inl rfl
+      | some s => rcases Sh.num_or s with rfl | rfl | rfl | rfl | h <;> simp; exact (hc s rfl h).elim
+    have fa := fin (c := a) (fun s e h => ho ⟨s, h, .inl e⟩)
+    have fb := fin (c := b) (fun s e h => ho ⟨s, h, .inr e⟩)
+    have ft : ∀ {p : Bool} {c : Option Sh} {t : Ty}, (c = none ∨ c = some .uw ∨ c = some .nt ∨ c = some .b8 ∨ c = some .big) → ShT p c t →
+        t = .bot ∨ t = .lit ∨ t = .s .uw ∨ t = .s .nt ∨ t = .s .b8 ∨ t = .s .big := by
+      intro p c t hc h
+      cases t with
+      | bot => simp
+      | lit => simp
+      | inp => exact h.elim
+      | s s => rcases h with h | ⟨rfl, -⟩
+               · subst h; simp at hc; rcases hc with rfl | rfl | rfl | rfl <;> simp
+               · simp
+    have ga := ft fa ha; have gb := ft fb hb
+    clear fin ft other ho
+    rcases fa with rfl | rfl | rfl | rfl | rfl <;> rcases fb with rfl | rfl | rfl | rfl | rfl <;>
+      simp only [joinS, numJ, reduceCtorEq, ite_true, ite_false, Option.some.injEq, decide_true, decide_false, Bool.or_false, Bool.or_true, Bool.false_or, Bool.true_or,
+        Bool.false_eq_true] at h <;>
+      first
+      | (cases h; done)
+      | (subst h
+         rcases ga with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [ShT] at ha <;> rcases gb with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [ShT] at hb <;>
+           exact ⟨_, rfl, by simp_all [ShT]⟩)
 
 /-- the join of the branch types, when neither branch is the input and the branch shapes agree -/
 theorem join_rel {a b t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e te) (hti : tt ≠ .inp) (hei : te ≠ .inp)
@@ -216,79 +296,38 @@ theorem join_rel {a b t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e t
   have ni : (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]).isInp = false := by simp [RN.isInp, RN.tag]
   have n1 : (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]).tag ≠ 1 := by simp [RN.tag]
   have n6 : (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]).tag ≠ 6 := by simp [RN.tag]
-  have sh : ∀ {s : Sh}, w = some s → TyRel (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]) (.s s) := fun h => ⟨h, fun h => (by rw [ni] at h; cases h), n1⟩
-  have js := joinS_some hsh
-  cases tt with
-  | inp => exact absurd rfl hti
-  | bot =>
-    have hp : t.pend = true := htt
-    refine ⟨te, by cases te <;> first | rfl | exact absurd rfl hei, ?_⟩
-    cases te with
-    | s s => refine sh ?_; have := hte.1; rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> simp_all
-    | lit =>
-      refine ⟨ni, n6, ?_⟩
-      have h0 := hte.2.2
-      show w = none ∨ ((t.pend || e.pend) = true ∧ (w = some .uw ∨ w = some .nt))
-      rw [hp]
-      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨-, h0 | h0⟩ <;> simp_all
-    | inp => exact absurd rfl hei
-    | bot => simp [TyRel, RN.pend]; exact Or.inr hte
-  | lit =>
-    have h0 := htt.2.2
-    cases te with
-    | s s =>
-      have h5 := hte.1
-      have hs : (s = .uw ∨ s = .nt) ∧ w = some s := by
-        rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨-, h0 | h0⟩ <;> simp_all
-      obtain ⟨rfl | rfl, h6⟩ := hs
-      · exact ⟨_, rfl, sh h6⟩
-      · exact ⟨_, rfl, sh h6⟩
-    | lit =>
-      refine ⟨.lit, rfl, ni, n6, ?_⟩
-      have h5 := hte.2.2
-      show w = none ∨ ((t.pend || e.pend) = true ∧ (w = some .uw ∨ w = some .nt))
-      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨h4, h0 | h0⟩ <;> rcases h5 with h5 | ⟨h6, h5 | h5⟩ <;> simp_all
-    | inp => exact absurd rfl hei
-    | bot =>
-      refine ⟨.lit, rfl, ni, n6, ?_⟩
-      have hp : e.pend = true := hte
-      show w = none ∨ ((t.pend || e.pend) = true ∧ (w = some .uw ∨ w = some .nt))
-      rw [hp]
-      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨-, h0 | h0⟩ <;> simp_all
-  | s s =>
-    have h0 := htt.1
-    cases te with
-    | s s' =>
-      have h5 := hte.1
-      have hs : s = s' ∧ w = some s := by
-        rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> simp_all
-      obtain ⟨rfl, h6⟩ := hs
-      exact ⟨.s s, by simp [Ty.join], sh h6⟩
-    | lit =>
-      have h5 := hte.2.2
-      have hs : (s = .uw ∨ s = .nt) ∧ w = some s := by
-        rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h5 with h5 | ⟨-, h5 | h5⟩ <;> simp_all
-      obtain ⟨rfl | rfl, h6⟩ := hs
-      · exact ⟨_, rfl, sh h6⟩
-      · exact ⟨_, rfl, sh h6⟩
-    | inp => exact absurd rfl hei
-    | bot =>
-      refine ⟨.s s, by cases s <;> rfl, sh ?_⟩
-      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> simp_all
+  obtain ⟨ty, hj, h⟩ := (htt.shT hti).join (hte.shT hei) hsh
+  refine ⟨ty, hj, ?_⟩
+  cases ty with
+  | s s => exact ⟨h, fun h => (by rw [ni] at h; cases h), fun h => absurd h n1⟩
+  | lit => exact ⟨ni, n6, h⟩
+  | inp => exact h.elim
+  | bot => exact h
 
-/-- the operands of a comparison: both UInt64 or both Nat -/
+/-- the operands of a comparison: two numbers of one type -/
 theorem cmp_rel {a b : RN} {ta tb : Ty} (hta : TyRel a ta) (htb : TyRel b tb) (hna : ta ≠ .bot) (hnb : tb ≠ .bot) (hpa : a.pend = false) (hpb : b.pend = false)
-    {c1 : Option Sh} (hj : joinS a.sh b.sh = some c1) (h1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt) :
+    {c1 : Option Sh} (hj : joinS a.sh b.sh = some c1) (h1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big) :
     isNum ta = true ∧ (isNum tb && (ta.join tb).isSome) = true := by
   have ea := hta.shE hna hpa
   have eb := htb.shE hnb hpb
   rw [ea, eb] at hj
   clear ea eb hta htb hpa hpb
-  rcases ta with (_|_|_|_|⟨x,y⟩) | _ | _ | _ <;> rcases tb with (_|_|_|_|⟨z,w⟩) | _ | _ | _ <;> simp [tyS, joinS] at hj hna hnb <;>
-    (try subst hj) <;> first | exact ⟨rfl, rfl⟩ | (simp at h1; done) | (rename_i h; obtain ⟨-, rfl⟩ := h; simp at h1) | (obtain ⟨-, h⟩ := hj; subst h; simp at h1) | (simp_all; done)
+  have key : ∀ {t : Ty} {s : Sh}, tyS t = some s → (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) → (joinS (tyS ta) (tyS tb) = some (some s)) → False := by
+    intro t s _ hs h; rw [hj] at h; cases h; simp [hs] at h1
+  have num : ∀ {t : Ty}, t ≠ .bot → (∀ s, tyS t = some s → ¬(s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big)) → t = .lit ∨ t = .s .uw ∨ t = .s .nt ∨ t = .s .b8 ∨ t = .s .big := by
+    intro t hb h
+    cases t with
+    | bot => exact absurd rfl hb
+    | lit => simp
+    | inp => exact absurd (by simp) (h _ rfl)
+    | s s => rcases Sh.num_or s with rfl | rfl | rfl | rfl | h' <;> simp; exact (h s rfl h').elim
+  have na := num hna (fun s e hs => by rw [e] at hj; have := joinS_other hs (.inl hj); rw [this.2] at h1; simp [hs] at h1)
+  have nb := num hnb (fun s e hs => by rw [e] at hj; have := joinS_other hs (.inr hj); rw [this.2] at h1; simp [hs] at h1)
+  clear key num
+  rcases na with rfl | rfl | rfl | rfl | rfl <;> rcases nb with rfl | rfl | rfl | rfl | rfl <;> first | exact ⟨rfl, rfl⟩ | (simp [tyS, joinS, numJ] at hj; done)
 
 theorem ShNN.join {a b w : Option Sh} (ha : ShNN a) (hb : ShNN b) (h : joinS a b = some w) : ShNN w := by
-  rcases joinS_some h with ⟨_, rfl⟩ | ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ <;> assumption
+  rcases joinS_some h with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> assumption
 
 theorem binLoop_stop0 {ks st fin n} (h : StarN (n + 1) (.binLoop 0 :: ks, st) ([], fin)) (hs : Stop 0 st.toks) :
     StarN n (ks, st) ([], fin) := by
@@ -495,6 +534,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
   | self ht' => rw [ht] at ht'; cases ht'
   | call ht' => rw [ht] at ht'; cases ht'
   | primTok ht' h1 h2 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
+  | mark ht' h1 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
 
 
 theorem findB_push (bs : List Bd) (bd : Bd) (y : List Nat) :
@@ -550,27 +590,31 @@ theorem letNode_toNd {s w : Nat} {sh : Option Sh} {p : Bool} {v b : RN} (hv : v.
 
 /-- a tuple's or a field's ParSpec shape is its machine shape (a plain number: UInt64) -/
 theorem fld_shape {v : RN} {tv : Ty} (hrel : TyRel v tv)
-    (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyShape tv = some (v.sh.getD .uw) := by
+    (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyShape tv = some (uwS v.sh) := by
   have e := hrel.shE hb hp
   rw [e]
   cases tv with
-  | s s => rfl
+  | s s => cases s <;> rfl
   | lit => rfl
   | inp => rw [hrel.1] at hi; cases hi
   | bot => exact absurd rfl hb
 
 /-- the variable of a `let` has the value's machine shape (a plain number: Nat) -/
 theorem let_shape {v : RN} {tv : Ty} (hrel : TyRel v tv)
-    (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyLet tv = some (v.sh.getD .nt) := by
+    (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyLet tv = some (ntS v.sh) := by
   have e := hrel.shE hb hp
   rw [e]
   cases tv with
-  | s s => rfl
+  | s s => cases s <;> rfl
   | lit => rfl
   | inp => rw [hrel.1] at hi; cases hi
   | bot => exact absurd rfl hb
 
 theorem cw_getD (o : Option Sh) : cw o = (o.getD .nt).width := by cases o <;> rfl
+
+theorem cw_ntS (o : Option Sh) : cw o = (ntS o).width := by unfold ntS; split <;> rfl
+theorem ntS_nnt {o : Option Sh} (h : ShNN o) : (ntS o).nnt = true := by unfold ntS; split <;> first | rfl | exact h _ rfl
+theorem uwS_nnt {o : Option Sh} (h : ShNN o) : (uwS o).nnt = true := by unfold uwS; split <;> first | rfl | exact h _ rfl
 
 theorem ShNN.getD {o : Option Sh} (h : ShNN o) {d : Sh} (hd : d.nnt = true) : (o.getD d).nnt = true := by
   cases o with
@@ -582,7 +626,7 @@ theorem body_rel {t a w : Nat} {sh : Option Sh} {p : Bool} {kids : List RN} {b :
     TyRel (RN.mk t a w sh p kids) tb := by
   subst hsh hp
   cases tb with
-  | s s => exact ⟨hrel.1, by simp [RN.isInp, RN.tag, ht.2.1], by simp [RN.tag, ht.1]⟩
+  | s s => exact ⟨hrel.1, by simp [RN.isInp, RN.tag, ht.2.1], fun h => absurd h ht.1⟩
   | lit => exact ⟨by simp [RN.isInp, RN.tag, ht.2.1], by simp [RN.tag, ht.2.2], hrel.2.2⟩
   | inp => exact absurd rfl hi
   | bot => exact hrel
@@ -628,11 +672,11 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       rw [hpV.vals] at hv4; injection hv4 with hv4 hrest; subst hv4 hrest
       simp only [List.cons_append, List.nil_append] at h4
       -- the body, in the extended context
-      have hcB : CxRel { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, some (v.sh.getD .nt), false⟩] }
-          { cx with env := (x, stV.nx, .sh (v.sh.getD .nt)) :: cx.env } :=
+      have hcB : CxRel { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, some (ntS v.sh), false⟩] }
+          { cx with env := (x, stV.nx, .sh (ntS v.sh)) :: cx.env } :=
         CxRel.push (CxRel.transport (st' := stV) hc (by rw [hpV.binds]) (by rw [hpV.defs]) (by rw [hpV.cur]) (by rw [hpV.arm])) rfl rfl rfl rfl
-      have hnB : CxNN { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, some (v.sh.getD .nt), false⟩] } :=
-        CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) (fun s h => by cases h; exact hnvV.getD rfl) rfl rfl rfl
+      have hnB : CxNN { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, some (ntS v.sh), false⟩] } :=
+        CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) (fun s h => by cases h; exact ntS_nnt hnvV) rfl rfl rfl
       obtain ⟨b, stB, nB, hnB', hpB, hltB, hB, hstopB, hnvB, hspB⟩ :=
         hE nV (by omega) (bm (md == 1)) _ _ fin _ (by cases md == 1 <;> simp [bm]) h4 hcB hnB
       match nB, hB with
@@ -686,8 +730,8 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
       have hshape := let_shape htv hvb hnv (pend_of hptv pV)
       rw [ht, pExpr_let, pV]; simp only [Option.bind_some, hshape, hr2]
-      rw [cw_getD] at pB
-      rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, cw_getD]
+      rw [cw_ntS] at pB
+      rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, cw_ntS]
       simp [hstL]
     · simp at hx
   | ifs _ ht' => rw [ht] at ht'; cases ht'
@@ -696,6 +740,7 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
   | self ht' => rw [ht] at ht'; cases ht'
   | call ht' => rw [ht] at ht'; cases ht'
   | primTok ht' h1 h2 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
+  | mark ht' h1 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
 
 
 theorem pExpr_letpair {f cx tl x y r nx} :
@@ -830,7 +875,7 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
     have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
     have hshape := fld_shape htv hvb hnv (pend_of hptv pV)
-    rw [hsv, Option.getD_some] at hshape
+    rw [hsv] at hshape; simp only [uwS] at hshape
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
     rw [hsv] at pB; simp only [cw, Sh.width] at pB
     simp only [Nat.add_assoc]
@@ -842,6 +887,7 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
   | self ht' => rw [ht] at ht'; cases ht'
   | call ht' => rw [ht] at ht'; cases ht'
   | primTok ht' h1 h2 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
+  | mark ht' h1 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
 
 
 /-- a run through `let` reaches one of the two let forms -/
@@ -885,6 +931,7 @@ theorem let_forms {n md ks st fin r} (h : StarN n (.expr 0 md :: ks, st) ([], fi
   | self ht' => rw [ht] at ht'; cases ht'
   | call ht' => rw [ht] at ht'; cases ht'
   | primTok ht' h1 h2 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
+  | mark ht' h1 => rw [ht] at ht'; injection ht' with ht'; injection ht' with ht'; omega
 
 theorem expr_sound {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSpec n') (hP : ∀ n' < n, PrimSpec n')
     (hL : ∀ n' < n, LoopSpec n') : ExprSpec n := by

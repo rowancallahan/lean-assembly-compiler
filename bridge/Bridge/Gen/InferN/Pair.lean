@@ -8,7 +8,7 @@ set_option maxRecDepth 100000 in
 theorem inf_trS {ph : List (Name × Head)} {Γ : List Expr} :
     ∀ s : Sh, flatSh s = true → ∃ T, Inf (fragTab ph) fragEqs Γ (trS s) T ∧
       (T == Expr.sort AddOne.L1 || fragEqs.contains (T, Expr.sort AddOne.L1)) = true
-  | .uw, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
+  | .uw, _ | .b8, _ | .big, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
   | .nt, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
   | .bf, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩
   | .ls, _ => ⟨.sort AddOne.L1, .of (k := 10) rfl, rfl⟩

@@ -16,7 +16,7 @@ partial def nd : Nd → String
   | .loop z s => s!"(.loop {nd z} {nd s})"
   | .cont e => s!"(.cont {nd e})"
 def shS : Sh → String
-  | .uw => ".uw" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
+  | .uw => ".uw" | .b8 => ".b8" | .big => ".big" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
 def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
 def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}, {d.cj}⟩"
 def daS (d : DefA) : String :=

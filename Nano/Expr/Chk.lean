@@ -40,10 +40,18 @@ def chkText (t : List UInt8) (e : List (String × X × X)) : Bool :=
       | some toks => match pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with
         | none => false
         | some (ds, as) =>
-          (match ds.getLast? with | some d => isMain d | none => false) && NumSpec.numOkP as &&
-          emitAll ds 0 as (sideLets toks, sideNils toks) == some e &&
+          (match (ds.map DefI.words).getLast? with | some d => isMain d | none => false) && NumSpec.numOkP as &&
+          emitAll (ds.map DefI.words) 0 as (sideLets toks, sideNils toks) == some e &&
           decide (e.map (·.1)).Nodup && namesB e &&
-          (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)
+          ((ds.map DefI.words)[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)
+
+/-- the header with words for bytes is the main def's only if the header itself is -/
+theorem isMain_words {d : DefI} (h : isMain (DefI.words d) = true) : isMain d = true := by
+  simp only [isMain, DefI.words, Bool.and_eq_true, beq_iff_eq] at h ⊢
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  refine ⟨⟨h1, ?_⟩, h3⟩
+  obtain ⟨p, e, hp⟩ := List.map_eq_singleton_iff.1 h2
+  rw [e]; cases p <;> simp [wPs] at hp ⊢
 
 theorem chk_sound {t : List UInt8} {e : List (String × X × X)} (h : chkText t e = true) : InSlice e t := by
   unfold chkText at h
@@ -65,12 +73,12 @@ theorem chk_sound {t : List UInt8} {e : List (String × X × X)} (h : chkText t 
     unfold ParsesProgram refParse
     rw [htok]; simp only [Option.bind_some]; rw [hpd]; simp only [Option.bind_some]
     split
-    · rename_i d hd; rw [hd] at hmain; simp at hmain; simp [hmain]
-    · rename_i hd; rw [hd] at hmain; simp at hmain
+    · rename_i d hd; rw [List.getLast?_map, hd] at hmain; simp only [Option.map_some] at hmain; simp [isMain_words hmain]
+    · rename_i hd; rw [List.getLast?_map, hd] at hmain; simp at hmain
   have hp : pOf t = some as := pOf_eq ⟨t0, lexN_sound hlex, hds⟩ hpar hnum
-  rcases hdm : ds[as.length - 1]? with _ | dm <;> rw [hdm] at hsig <;> simp at hsig
+  rcases hdm : (ds.map DefI.words)[as.length - 1]? with _ | dm <;> rw [hdm] at hsig <;> simp at hsig
   obtain ⟨h1, h2, h3⟩ := hsig
-  exact ⟨as, ds, _, dm, hp, he, hnd, namesB_ok hnm, hdm, h1, h2, h3⟩
+  exact ⟨as, ds.map DefI.words, _, dm, hp, he, hnd, namesB_ok hnm, hdm, h1, h2, h3⟩
 
 /-- the decoder's text, as bytes -/
 def decText (e : List (String × X × X)) : List UInt8 := ((decProg e).getD "").toUTF8.toList

@@ -30,8 +30,12 @@ def apps (f : X) : List X → X := List.foldl X.app f
 def U : X := .c "UInt64" []
 
 def shTy : Sh → X
-  | .uw => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+  | .uw => U | .b8 | .big => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
+/-- a byte is the `UInt64` that holds it -/
+def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .p a b => .p (wSh a) (wSh b) | s => s
+def wPs : Ps → Ps | .sh s => .sh (wSh s) | p => p
+def DefI.words (d : DefI) : DefI := { d with params := d.params.map wPs, res := wSh d.res }
 def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
 
 def lit (s : Sh) (k : Nat) : X :=
@@ -117,7 +121,7 @@ def sideNils : List Tok → List Bool
 inductive Na
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Na) | ite (cmp : Nat) (a b t e : Na)
   | letE (pr : Bool) (slot w : Nat) (v b : Na) | pair (cs : List Na) | call (id : Nat) (args : List Na)
-  | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
+  | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | con (h : Bool) (e : Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
 
 mutual
 def Na.erase : Na → Nd
@@ -125,6 +129,7 @@ def Na.erase : Na → Nd
   | .ite c a b t e => .ite c a.erase b.erase t.erase e.erase | .letE _ s w v b => .letE s w v.erase b.erase
   | .pair cs => .pair (Na.eraseL cs) | .call i as => .call i (Na.eraseL as) | .prim p as => .prim p (Na.eraseL as)
   | .blt p as => bltNd p (Na.eraseL as)
+  | .con h e => if h then hide e.erase else .pair [e.erase]
   | .nil _ => .prim 5 [] | .loop z s => .loop z.erase s.erase | .cont e => .cont e.erase
 def Na.eraseL : List Na → List Nd
   | [] => [] | a :: as => a.erase :: Na.eraseL as
@@ -138,6 +143,8 @@ mutual
 def annot : Nd → Sd → Option (Na × Sd)
   | .const v, st => some (.const v, st)
   | .bin 4 (.prim 7 as) (.pair [.const 255]), st => do let (as', st) ← annotL as st; pure (.blt 2 as', st)
+  | .pair [.pair [.pair [a]]], st => do let (a', st) ← annot a st; pure (.con true a', st)   -- the conversions, `ParSpec.mark`
+  | .pair [.bin op a b], st => do let (e, st) ← annot (.bin op a b) st; pure (.con false e, st)
   | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
   | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
   | .loc s w, st => some (.loc s w, st)
@@ -295,6 +302,9 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     if p = 0 ∨ 3 < p then none else
     let (n, ps, r) := primInfo p
     some (apps (.c n []) (← args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as), some r)
+  | .con _ e => do   -- a conversion between UInt8 and UInt64: a byte is the word that holds it
+    let (x, s) ← emit cx bs (some .uw) e
+    if s = some .uw then some (x, some .uw) else none
   | .loop _ _ => none
   | .cont e => do
     if exp ≠ some cx.res ∨ cx.loop = false then none else
@@ -419,6 +429,7 @@ def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   let some ts := DsSpec.ds ws | throw "desugar"
   let some toks := tokens ts | throw "tokens"
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
+  let ds := ds.map ExprSpec.DefI.words
   unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
   if !NumSpec.numOkP as then throw "num"
   let some o := emitAll ds 0 as (sideLets toks, sideNils toks) | throw "emit"

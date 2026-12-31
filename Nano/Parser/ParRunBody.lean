@@ -6,28 +6,69 @@ import Nano.Parser.ParRunSelf
 namespace ParRun
 open ParSpec
 
+theorem numJ_inv {a : Option Sh} {s : Sh} (h : numJ a (some s) = true) :
+    (a = none ∧ (s = .uw ∨ s = .nt ∨ s = .b8 ∨ s = .big)) ∨ (a = some .big ∧ (s = .uw ∨ s = .nt)) := by
+  unfold numJ at h
+  split at h
+  · rename_i e; refine .inl ⟨e, ?_⟩; simpa [or_assoc] using h
+  · split at h
+    · rename_i e; refine .inr ⟨e, ?_⟩; simpa using h
+    · cases h
+
+/-- what a shape that fits `s` can be -/
+theorem joinS_fit {a : Option Sh} {s : Sh} (h : joinS a (some s) = some (some s)) :
+    a = some s ∨ (a = none ∧ (s = .uw ∨ s = .nt ∨ s = .b8 ∨ s = .big)) ∨ (a = some .big ∧ (s = .uw ∨ s = .nt)) := by
+  rcases joinS_some h with ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, h⟩
+  · exact .inl h
+  · exact .inr (numJ_inv h)
+  · exact .inl h.symm
+
 theorem tyOk_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hb : t ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false)
     (hs : joinS v.sh (some s) = some (some s)) : tyOk s t = true := by
-  have js := joinS_some hs
+  have js := joinS_fit hs
   rw [h.shE hb hp] at js
   cases t with
-  | s s' => simp [tyS] at js; simp [tyOk, js.1]
-  | lit => simp [tyS] at js; rcases js with rfl | rfl <;> rfl
+  | s s' =>
+    rcases js with h | ⟨h, -⟩ | ⟨h, h2⟩
+    · cases h; cases s <;> simp [tyOk]
+    · cases h
+    · cases h; rcases h2 with rfl | rfl <;> rfl
+  | lit =>
+    rcases js with h | ⟨-, h2⟩ | ⟨h, -⟩
+    · cases h
+    · rcases h2 with rfl | rfl | rfl | rfl <;> rfl
+    · cases h
   | inp => rw [h.1] at hi; cases hi
   | bot => exact absurd rfl hb
 
+theorem Ty.join_self (s : Sh) : (Ty.s s).join (.s s) = some (.s s) := by cases s <;> simp [Ty.join]
+
 theorem join_s_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hi : v.isInp = false) (hs : joinS v.sh (some s) = some (some s)) :
-    ∃ x, t.join (.s s) = some (.s x) := by
-  have js := joinS_some hs
+    t.join (.s s) = some (.s s) := by
+  have js := joinS_fit hs
   cases t with
-  | s s' => rw [h.1] at js; simp at js; exact ⟨s, by simp [Ty.join, js.1]⟩
+  | s s' =>
+    rcases h.1 with e | ⟨rfl, -, e⟩
+    · rw [e] at js
+      rcases js with h | ⟨h, -⟩ | ⟨h, h2⟩
+      · cases h; exact Ty.join_self _
+      · cases h
+      · cases h; rcases h2 with rfl | rfl <;> rfl
+    · rcases e with e | e <;> rw [e] at js <;> rcases js with h | ⟨h, -⟩ | ⟨h, -⟩ <;> cases h <;> rfl
   | lit =>
-    rcases h.2.2 with h | ⟨_, h | h⟩ <;> rw [h] at js <;> simp at js
-    · rcases js with rfl | rfl <;> exact ⟨_, rfl⟩
-    · rw [← js.1]; exact ⟨_, rfl⟩
-    · rw [← js.1]; exact ⟨_, rfl⟩
+    have : s = .uw ∨ s = .nt ∨ s = .b8 ∨ s = .big := by
+      rcases h.2.2 with e | ⟨-, e⟩
+      · rw [e] at js; rcases js with h | ⟨-, h⟩ | ⟨h, -⟩
+        · cases h
+        · exact h
+        · cases h
+      · rcases js with h | ⟨-, h⟩ | ⟨-, h⟩
+        · rw [h] at e; simpa using e
+        · exact h
+        · rcases h with h | h <;> simp [h]
+    rcases this with rfl | rfl | rfl | rfl <;> rfl
   | inp => rw [h.1] at hi; cases hi
-  | bot => exact ⟨s, rfl⟩
+  | bot => rfl
 
 /-- G's `CxRel` does not look at the current row or the tokens while the arm flag is off -/
 theorem CxRel.cur_change {st : St} {cx : Cx} (h : CxRel st cx) (harm : st.arm = false) (c : DefR) (r : List Tok) :

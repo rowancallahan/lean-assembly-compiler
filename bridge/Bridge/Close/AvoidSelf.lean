@@ -25,7 +25,7 @@ theorem renX_piX' (D : List String) (r : X) : ∀ ts : List X,
     simp only [Gen.genDef.piX', List.foldr_cons, List.map_cons, renX] at *; rw [ih]
 
 theorem consts_shTy : ∀ s : Sh, "Nat.casesOn" ∉ consts (shTy s)
-  | .uw => by simp [shTy, U, consts]
+  | .uw | .b8 | .big => by simp [shTy, U, consts]
   | .bf | .nt => by simp [shTy, consts]
   | .ls => by simp [shTy, consts]
   | .p a b => by simp [shTy, ExprSpec.apps, consts, consts_shTy a, consts_shTy b]
@@ -78,7 +78,7 @@ theorem hself_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitX
       have g2 : (o.map (·.1))[j] = n := by
         simp only [List.getElem_map]; rw [(List.getElem?_eq_some_iff.mp hj).2]
       rw [g1] at a1; rw [g2] at a2; omega
-  · obtain ⟨ps', res', b', hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
+  · obtain ⟨ps', res', b', hcl, hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
     simp only at hty hval
     have hNC : "Nat.casesOn" ∈ consts v := by
       rw [hv]; refine consts_lamX_loop P _ ?_
@@ -97,7 +97,7 @@ theorem hself_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitX
           rw [e'] at this; simp [reserved] at this
       rw [hty, renX_piX', List.map_map] at hs
       rw [show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD), renX_shTy hD,
-        Gen.ShapeB.sigTy_piX'] at hs
+        Gen.ShapeB.sigTy_piX' _ _ hcl] at hs
       cases hs
       rw [hval, renX_lamX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD)] at hb
       have := Gen.ShapeB.strip_lamX'
@@ -147,11 +147,11 @@ theorem hz_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs s
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
   simp only at hs hb ⊢
   rw [Gen.renN_renS (List.mem_map_of_mem hmem)]
-  obtain ⟨ps', res', b', hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
+  obtain ⟨ps', res', b', hcl, hty, hval, hb'⟩ := Gen.ShapeB.emitXs_form h _ hmem
   simp only at hty hval
   have hD := renDom_res hres
   rw [hty, renX_piX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD), renX_shTy hD,
-    Gen.ShapeB.sigTy_piX'] at hs
+    Gen.ShapeB.sigTy_piX' _ _ hcl] at hs
   cases hs
   rw [hval, renX_lamX', List.map_map, show (renX (renDom o) ∘ shTy) = shTy from funext (renX_shTy hD)] at hb
   have hst := Gen.ShapeB.strip_lamX' (renX (renDom o) b') (ps.map shTy)

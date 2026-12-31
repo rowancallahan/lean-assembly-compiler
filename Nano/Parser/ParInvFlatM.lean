@@ -143,7 +143,7 @@ theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
   rw [hkd]
   generalize hz : bget h (d3 + bget h 8 - 1) = z
   generalize hX : (if bget h (d7 + 8 * bget h 12 + 3) < 5 then (1 : UInt64)
-    else bget h (d6 + d8 + 3 * (bget h (d7 + 8 * bget h 12 + 3) - 5) + 2)) = X
+    else if 16383 < bget h (d7 + 8 * bget h 12 + 3) then 1 else bget h (d6 + d8 + 3 * (bget h (d7 + 8 * bget h 12 + 3) - 5) + 2)) = X
   have L : 31 < h.length := by omega
   have g31 : bget (bset h 31 X) 31 = X := bget_bset_same _ _ _ L
   have g12 : bget (bset h 31 X ++ [20]) 12 = bget h 12 := by

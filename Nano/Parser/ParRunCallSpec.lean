@@ -85,7 +85,8 @@ theorem operand_idx {α : Type} (l base : List α) (idx : Nat) (h : idx < l.leng
 
 /-! ## prims -/
 theorem primPar_ne_nt (p i : Nat) : primPar p i ≠ .nt := by
-  unfold primPar; split <;> (try split) <;> simp
+  unfold primPar; repeat' split
+  all_goals simp
 
 theorem toNd_prim1 (p b : Nat) (sh : Option Sh) (pe : Bool) (kids : List RN) (hp : p < 4) :
     (RN.mk 9 p b sh pe kids).toNd = .prim p (RN.toNdL kids.tail) := by

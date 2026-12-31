@@ -102,8 +102,10 @@ theorem noFun : FunSpec.chk (SrcGen.W0.length + 1) SrcGen.W0 0 1 = 1 := all.fu
 /-- C's numerals mean what Lean's mean (NumSpec on its AST): checked in generated parts of 64 defs (Cert/Num*.lean,
 gen_cert.py), which grow with C by themselves -/
 theorem num : NumSpec.numOkP Cert.PC.all = true := Cert.num_ok
-/-- C's own text has no `let x : UInt64 :=` and no `let x : Nat :=` -/
-theorem noAsc : AscSpec.noAsc AscSpec.IDN (SrcGen.W0.length + 1) SrcGen.W0 = true ∧ AscSpec.noAsc AscSpec.IDK (SrcGen.W0.length + 1) SrcGen.W0 = true := ⟨all.a1, all.a2⟩
+/-- C's own text has no `let x : UInt64 :=`, no `let x : Nat :=` and no `let x : UInt8 :=` -/
+theorem noAsc : AscSpec.noAsc AscSpec.IDN (SrcGen.W0.length + 1) SrcGen.W0 = true ∧ AscSpec.noAsc AscSpec.IDK (SrcGen.W0.length + 1) SrcGen.W0 = true ∧ AscSpec.noAsc AscSpec.IDB (SrcGen.W0.length + 1) SrcGen.W0 = true := ⟨all.a1, all.a2, all.a3⟩
+/-- C's own text has no conversion -/
+theorem noDot8 : BldSpec.dot8 (SrcGen.W0.length + 1) SrcGen.W0 = SrcGen.W0 := all.d8
 /-- C's own text has a `;` for every `let` -/
 theorem bal : LexSpec.bal SrcGen.W0 = true := bal_ok all len
 /-- no def of C is named like a root name of Lean (NameSpec): every def name is one character or has a digit or `_` second, `NameSpec.short`, which no root name is -/

@@ -7,7 +7,7 @@ namespace NanoMain
 open ParSpec
 
 def _root_.ParSpec.Sh.kinds : Sh → List Kd
-  | .uw => [.w] | .bf => [.b] | .ls => [.b] | .nt => [.w] | .p a b => a.kinds ++ b.kinds
+  | .uw => [.w] | .bf => [.b] | .ls => [.b] | .nt => [.w] | .b8 => [.w] | .big => [.w] | .p a b => a.kinds ++ b.kinds
 def _root_.ParSpec.Ps.kinds : Ps → List Kd | .inp => [] | .fuel => [.w] | .sh s => s.kinds
 /-- `ty` describes values of kinds `ks` (`bot`: a CONTINUE, any) -/
 def _root_.ParSpec.Ty.fits : Ty → List Kd → Prop
@@ -30,24 +30,15 @@ def DT (cx : Cx) : List Sig :=
   cx.defs.map sigOf ++ (match cx.self with | some (_, sps) => [(Kd.w :: sps.flatMap Ps.kinds, cx.sres.kinds)] | none => [])
 
 theorem _root_.ParSpec.Sh.kinds_length : ∀ s : Sh, s.kinds.length = s.width
-  | .uw => rfl | .bf => rfl | .ls => rfl | .nt => rfl
+  | .uw => rfl | .bf => rfl | .ls => rfl | .nt => rfl | .b8 => rfl | .big => rfl
   | .p a b => by simp [Sh.kinds, Sh.width, a.kinds_length, b.kinds_length]
 
 theorem _root_.ParSpec.Ps.kinds_length : ∀ p : Ps, p.kinds.length = p.width
   | .inp => rfl | .fuel => rfl | .sh s => s.kinds_length
 
-theorem tyMatch_fits : ∀ (p : Ps) (t : Ty), tyMatch p t = true → t.fits p.kinds
-  | .inp, .inp, _ => rfl
-  | .sh s, .s t, h => by simp [tyMatch] at h; subst h; rfl
-  | .sh .uw, .lit, _ => rfl
-  | .sh .nt, .lit, _ => rfl
-  | .fuel, .s .nt, _ => rfl
-  | .fuel, .lit, _ => rfl
-  | .inp, .s _, h | .inp, .lit, h | .inp, .bot, h => by simp [tyMatch] at h
-  | .fuel, .inp, h | .fuel, .bot, h => by simp [tyMatch] at h
-  | .fuel, .s .uw, h | .fuel, .s .bf, h | .fuel, .s .ls, h | .fuel, .s (.p _ _), h => by simp [tyMatch] at h
-  | .sh _, .inp, h | .sh _, .bot, h => by simp [tyMatch] at h
-  | .sh .bf, .lit, h | .sh .ls, .lit, h | .sh (.p _ _), .lit, h => by simp [tyMatch] at h
+theorem tyMatch_fits (p : Ps) (t : Ty) (h : tyMatch p t = true) : t.fits p.kinds := by
+  unfold tyMatch at h
+  split at h <;> first | rfl | (simp at h; done) | (simp at h; subst h; rfl)
 
 theorem primSig_ok : ∀ t pid ps rs, primSig t = some (pid, ps, rs) → primK pid (ps.flatMap Ps.kinds) = some rs.kinds := by
   intro t pid ps rs h
@@ -192,15 +183,12 @@ theorem setK_append (Γ : List (Option Kd)) (s : Nat) (a b : List Kd) (h : s + a
   rw [e1, e2]; simp only [List.length_append, List.map_append, List.append_assoc, Nat.add_assoc]
 
 theorem tyShape_fits {t : Ty} {s : Sh} (h : tyShape t = some s) : t.fits s.kinds := by
-  cases t with
-  | s s' => simp [tyShape] at h; subst h; rfl
-  | lit => simp [tyShape] at h; subst h; rfl
-  | inp => simp [tyShape] at h
-  | bot => simp [tyShape] at h
+  unfold tyShape at h; split at h <;> cases h <;> rfl
 
 theorem tyLet_fits {t : Ty} {s : Sh} (h : tyLet t = some s) : t.fits s.kinds := by
   unfold tyLet at h
   split at h
+  · cases h; rfl
   · cases h; rfl
   · exact tyShape_fits h
 
@@ -213,7 +201,7 @@ theorem isNum_fits {t : Ty} (h : isNum t = true) : t.fits [.w] := by
 
 theorem isU_fits {t : Ty} (h : isU t = true) : t.fits [.w] := by
   cases t with
-  | s s' => cases s' <;> simp [isU] at h; rfl
+  | s s' => cases s' <;> simp [isU] at h <;> rfl
   | lit => rfl
   | inp => simp [isU] at h
   | bot => simp [isU] at h
@@ -225,10 +213,7 @@ theorem join_fits {a b t : Ty} {ks : List Kd} (h : a.join b = some t) (hk : t.fi
   · cases h
   · cases h; exact ⟨trivial, hk⟩
   · cases h; exact ⟨hk, trivial⟩
-  · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
-  · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
-  · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
-  · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
+  iterate 12 (· cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds])
   · split at h
     · cases h; subst_vars; exact ⟨hk, hk⟩
     · cases h
@@ -333,6 +318,38 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     have hbin : ∀ S, TyN (DT cx) Γ S (.bin op a b) [.w] :=
       fun S => .bin hrng (ha0 hO _ (isU_fits hu)) (t2 Γ hΓ (by omega) none _ (sok_false _ _) (isU_fits hub))
     exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hj _ _ ⟨m2, t2⟩ ⟨m3, t3⟩
+    have hrng := opInfo_rng hop
+    have hO : Opf (Tok.k t :: r) := ⟨t, r, rfl, by simp [hop]⟩
+    refine ⟨by omega, fun Γ Q hΓ hl ha ha0 S ks hS hk => ?_⟩
+    obtain ⟨fa, fb⟩ := join_fits (ks := [.w]) hj rfl
+    have hbin : ∀ S, TyN (DT cx) Γ S (byteOp op a b) [.w] := by
+      intro S
+      have a0 := ha0 hO _ fa
+      have b0 : TyN (DT cx) Γ none (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b) [.w] := by
+        have b1 := t2 Γ hΓ (by omega) none _ (sok_false _ _) fb
+        split
+        · exact .bin (by decide) b1 .const
+        · exact b1
+      unfold byteOp; simp only
+      split
+      · exact .bin (by decide) (.bin hrng a0 b0) .const
+      · exact .bin hrng a0 b0
+    exact t3 Γ Q (hΓ.mono m2) hl (fun S ks _ hk => by cases hk; exact hbin S) (fun _ ks hk => by cases hk; exact hbin none) S ks hS hk
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm ⟨m1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
+    have h1 : ∀ {S e}, TyN (DT cx) Γ none e [.w] → TyN (DT cx) Γ S (.pair [e]) [.w] := fun x => .pair (.cons x .nil (by simp))
+    have hh : ta.fits [.w] → ∀ S, TyN (DT cx) Γ S (hide a) [.w] := fun f S => h1 (h1 (h1 (t1 Γ hΓ hl none _ (sok_false _ _) f)))
+    unfold mark at hm
+    split at hm
+    · rename_i c; cases hm; cases hk; exact hh (by rw [c.2]; rfl) S
+    split at hm
+    · rename_i c; cases hm; cases hk; exact h1 (.bin (by decide) (t1 Γ hΓ hl none _ (sok_false _ _) (by rw [c.2]; rfl)) .const)
+    split at hm
+    · rename_i c; cases hm; cases hk; exact hh (by rw [c.2]; rfl) S
+    · cases hm
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
@@ -386,7 +403,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
     | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
   case T.num =>
-    intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .const⟩
+    intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by unfold numTy at hk; split at hk <;> cases hk <;> exact .const⟩
   case T.lnil =>
     intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
   case T.bnew =>
@@ -580,18 +597,11 @@ theorem TyL.weak {D E : List Sig} : ∀ {Γ cs ks}, TyL D Γ cs ks → TyL (D ++
 end
 
 theorem tyOk_fits {res : Sh} {t : Ty} (h : tyOk res t = true) : t.fits res.kinds := by
-  cases t with
-  | s s => simp [tyOk] at h; subst h; rfl
-  | lit => simp [tyOk] at h; rcases h with rfl | rfl <;> rfl
-  | inp => simp [tyOk] at h
-  | bot => simp [tyOk] at h
-
-theorem join_s {a : Ty} {res x : Sh} (h : a.join (.s res) = some (.s x)) : x = res := by
-  cases a with
-  | bot => simp [Ty.join] at h; exact h.symm
-  | lit => unfold Ty.join at h; split at h <;> simp_all
-  | s a => unfold Ty.join at h; split at h <;> simp_all
-  | inp => unfold Ty.join at h; split at h <;> simp_all
+  unfold tyOk at h
+  split at h <;> simp at h
+  · rcases h with (rfl | rfl) | rfl <;> rfl
+  · subst h; rfl
+  · rcases h with ((rfl | rfl) | rfl) | rfl <;> rfl
 
 theorem foldl_add (l : List Nat) (a : Nat) : l.foldl (· + ·) a = a + l.sum := by
   induction l generalizing a with
@@ -611,7 +621,7 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have hF := stateKinds_nf hpd_u (revSt.reverse.eraseIdx j)
     rw [← hps] at hF
-    have hx := join_s hts; subst hx
+    obtain ⟨hx, hts⟩ := hts; subst hx
     rw [width_sum] at hnpw
     subst hnpw
     generalize hL : ps.flatMap Ps.kinds = L at *
