@@ -53,6 +53,7 @@ def one(k_t):
     k, t = k_t; f = f"{O}/f{k}"; tail = "".join(f"\n#eval m {i}" for i in ([], [3, 4], [255, 7, 9])); r = {"t": t, "why": None}
     try: u = G.forms(t)
     except G.No as e: r["why"] = "stage: " + re.sub(r"line \d+: |`[^`]*`", "", str(e)); u = None
+    except (KeyError, IndexError): assert PLANTED[0], t; r["why"] = "planted: it stops"; u = None
     open(f + "a.lean", "w").write(T.PRE + "\n" + t + tail); la = T.lean(f + "a.lean"); r["lean"] = "error" not in la; r["la"] = la
     if u is None: return r
     open(f + ".nano", "w").write(u); os.path.exists(f + ".rv") and os.remove(f + ".rv"); subprocess.run([f"{O}/nanorun", f"{T.V}/B2.bin", f + ".nano", f + ".rv", "600"], capture_output=True)
@@ -60,7 +61,9 @@ def one(k_t):
     open(f + "b.lean", "w").write(T.PRE + "\n" + u + tail); r["lb"] = T.lean(f + "b.lean"); w = [bytes(map(int, re.findall(r"\d+", l))) for l in la.split("\n") if l.startswith("[")]; r["ok"] = la == r["lb"]; r["u"] = u
     for i, x in zip(([], [3, 4], [255, 7, 9]), w): open(f + ".i", "wb").write(bytes(i)); subprocess.run([f"{O}/nanorun", f + ".rv", f + ".i", f + ".o", "600"], capture_output=True); r["ok"] &= open(f + ".o", "rb").read() == x
     r["ok"] &= len(w) == 3; return r
+PLANTED = [False]
 def both(P, stop=False):
+    PLANTED[0] = stop  # only a planted mistake may stop
     bad = ok = 0; lost = {}; right = 0
     with ThreadPoolExecutor(4) as p:
         for r in p.map(one, enumerate(P)):

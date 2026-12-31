@@ -1,6 +1,6 @@
-# Small forms that every Lean file has: `abbrev`, `/-- .. -/` in front of a field, `deriving`, and names with dots
+# Small forms that every Lean file has: `abbrev`, `/-- .. -/` in front of a field, `deriving`, names with dots, equations by number
 
-2026-12-31. Rules and a prototype (`forms.py` for 1 to 3 and `names.py` for 4, in `Testing/nano/funs`); the compiler is not changed. Gaps 6, 7 and 12 of `login/gaps/AES_GAPS.md` (branch `keep_round1_aes`). All statements about Lean were tried with Lean 4.35.0-rc3.
+2026-12-31. Rules and a prototype (`forms.py` for 1 to 3 `names.py` for 4, `numbers_.py` for 5, in `Testing/nano/funs`); the compiler is not changed. Gaps 6, 7, 12 and half of 11 of `login/gaps/AES_GAPS.md` (branch `keep_round1_aes`). All statements about Lean were tried with Lean 4.35.0-rc3.
 
 They only take text away, replace a name, or turn `x.f a` into a call. nano's own rules (layout, names, types) still judge the result.
 
@@ -40,3 +40,20 @@ They only take text away, replace a name, or turn `x.f a` into a call. nano's ow
 **Refused:** `open`, `_root_.`, theorems, names of Lean's own (`def Nat.f`), `A.k` beside `A_k` (only in the prototype: in the compiler the new names begin with `%{`), `x.f` as a function if `x` is not its first argument.
 
 **Tested, not proved:** `namestest.py`, random programs in which few short names stand for many defs, and `names.txt`: 952 programs in four runs, 523 accepted, **0 wrong**, 363 refused by both, 66 refused only here. 5 planted mistakes found; four other rules are not planted, since nano's types refuse a wrong result anyway (listed in the file). lean-aes: its cipher (66 lines) without namespaces gives the same values in Lean on 3 inputs; `Basic.lean` without its theorems goes through this stage and then through 1 to 3.
+
+## 5. Equations by number: `| 0 => A | 1 => B | j + 2 => .. f (j + 1) ..`
+Gap 11, prototype `numbers_.py`. It becomes
+
+    | 0, a => A
+    | n + 1, a => if n == 0 then B else .. f n ..
+
+* `j + 1` is the counter `n` itself, so the recursion has nano's form and no arithmetic is needed. This is all that lean-aes' `rconByte` uses. The stage works for any `j + k`, the equations in any order, and numbers in front of `n + 1`.
+* The equations may use different names; they all get common new ones.
+* **Refused, as in Lean:** a number without an equation; an equation that can never be reached (a number twice, or behind a `+` that takes it).
+* **Refused, though Lean accepts it:** `j` itself, or `j + 3` where the counter is `j + 1`: this needs `-` and `+` on `Nat` (ATTACKS builds them); a call two steps down (`f j`); patterns that are no names in the other columns; two equations with `+`; `| 0 | 1 => ..`.
+* A def with one `Nat` and nothing else (`rconByte : Nat → Byte`) is still refused by nano's own head rule. The other half of gap 11.
+
+**Tested, not proved:** `numberstest.py`, random equations and `numbers.txt`: 630 programs in three runs, 301 accepted, **0 wrong**, 226 refused by both, 103 refused only here. 7 planted mistakes found; the rule about a `match` inside is not planted (without it nano refuses the result).
+
+## Not in any of these stages
+Not run: ARM, `UInt8` as a type, the compiler with lists. The four prototypes are separate scripts; only `names.py` and `forms.py` were run one after the other on a real file.
