@@ -267,8 +267,8 @@ theorem t168_ok (L : t.length < 16777216) {i j : UInt64} {w x : W} (hi : NameAt 
   simp only [List.tail_cons, hp, List.headD_cons, E3, List.cons_append, List.drop_succ_cons, List.drop_zero, List.dropLast_concat, bpush, List.append_assoc]
   rw [ident_last j7]; simp
 
-theorem t260_1 (o : W) : t260 6 281479808818182 o = o ++ [6, 14, 1, 36, 0, 8] := by simp [t260, bpush]; decide
-theorem t260_2 (o : W) : t260 6 1618554667670537 o = o ++ [9, 14, 1, 36, 1, 46] := by simp [t260, bpush]; decide
+theorem t260_1 (o : W) : t260 6 281479808818182 o = o ++ [6, 14, 1, 36, 0, 8] := by simp [t260, bpush]
+theorem t260_2 (o : W) : t260 6 1618554667670537 o = o ++ [9, 14, 1, 36, 1, 46] := by simp [t260, bpush]
 theorem ident_last' {l m r : W} (h : identTok l = some (m, r)) (w : W) : m.dropLast ++ 0 :: w = m ++ w := by
   have := ident_last h; conv => rhs; rw [← this]
   simp

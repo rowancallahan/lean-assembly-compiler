@@ -2982,7 +2982,7 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
           have l8 : le8 (b.toUInt64).toNat = [b.toUInt64, 0, 0, 0, 0, 0, 0, 0] := by
             have : ∀ v : BitVec 8, le8 ((UInt8.ofBitVec v).toUInt64).toNat = [(UInt8.ofBitVec v).toUInt64, 0, 0, 0, 0, 0, 0, 0] := by decide
             exact this b.toBitVec
-          rw [ht', q0_eq, q0_eq, q0_eq, s8_eq, q0_eq, q0_eq, t2, l8, k0 _ t4]; simp; decide
+          rw [ht', q0_eq, q0_eq, q0_eq, s8_eq, q0_eq, q0_eq, t2, l8, k0 _ t4]; simp <;> decide
         · obtain ⟨h0, h5, h14, h90, h91, h256⟩ := op_props e he
           obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10⟩ := op_props2 e he
           simp [s23, hke, h0, h5, h14, h90, h91, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10] at h

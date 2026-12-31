@@ -70,12 +70,12 @@ theorem t219_ok (Wd : World t ss P u) {w : UInt64} {c : Nat} (h : ExR P c w) (b 
     · exact h.eq_iff Wd (.inl (.inr (.inr (.inl ⟨rfl, rfl⟩))))
   simp only [t219, beq_self_eq_true, ite_true, beq_iff_eq, e2, e3, h.n4 Wd, opn]
   split
-  · simp [t260, bpush, BID]; decide
+  · simp [t260, bpush, BID]
   · split
-    · simp [t314, t260, bpush, LID]; decide
+    · simp [t314, t260, bpush, LID]
     · split
-      · simp [t260, bpush, NID, AscSpec.IDK]; decide
-      · simp [t260, bpush, UID, AscSpec.IDN]; decide
+      · simp [t260, bpush, NID, AscSpec.IDK]
+      · simp [t260, bpush, UID, AscSpec.IDN]
 theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
   simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
 /-- **an operand `w` of type `t`**; an argument of `P.mk` is a field's value (`opnd`'s `fin`) -/

@@ -591,7 +591,7 @@ theorem join_s {a : Ty} {res x : Sh} (h : a.join (.s res) = some (.s x)) : x = r
   | bot => simp [Ty.join] at h; exact h.symm
   | lit => unfold Ty.join at h; split at h <;> simp_all
   | s a => unfold Ty.join at h; split at h <;> simp_all
-  | inp => unfold Ty.join at h; split at h <;> simp_all
+  | inp => simp [Ty.join] at h
 
 theorem foldl_add (l : List Nat) (a : Nat) : l.foldl (· + ·) a = a + l.sum := by
   induction l generalizing a with

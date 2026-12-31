@@ -1,25 +1,31 @@
-{"version": "1.3.0",
- "packagesDir": "bridge/.lake/packages",
- "packages":
- [{"url": "https://github.com/dwijayuda/con-leche",
+{
+ "version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages": [
+  {
+   "url": "https://github.com/dwijayuda/con-leche",
    "type": "git",
    "subDir": null,
    "scope": "",
    "rev": "3b37939f0d9d37bfd86299dc92d9a97fbacba29e",
-   "name": "«con-leche»",
+   "name": "\u00abcon-leche\u00bb",
    "manifestFile": "lake-manifest.json",
    "inputRev": "3b37939f0d9d37bfd86299dc92d9a97fbacba29e",
    "inherited": false,
-   "configFile": "lakefile.toml"},
-  {"type": "path",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
    "scope": "",
    "name": "Lean_RV64D",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "../deps/sail-riscv-lean-435",
    "copy": false,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/rems-project/lean-sail",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/rems-project/lean-sail",
    "type": "git",
    "subDir": null,
    "scope": "",
@@ -28,7 +34,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "v10",
    "inherited": true,
-   "configFile": "lakefile.toml"}],
+   "configFile": "lakefile.toml"
+  }
+ ],
  "name": "proven",
  "lakeDir": ".lake",
- "fixedToolchain": false}
+ "fixedToolchain": false
+}
