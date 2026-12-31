@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import CallSave
+import CallLines
 import Moves
 import Prompt
 /-! # What nano/next/call.lean asks for, and what it hears
@@ -96,7 +97,7 @@ structure Ask.Good (a : Ask) : Prop where
   allowed : ∀ c ∈ a.l, Allowed c
   state : a.st.length ≤ 0xF0000
   body : a.b.length ≤ 0x100000
-  run : ∀ p n, a.w = .run p n → n.toNat ≤ 0x100000
+  run : ∀ p n, a.w = .run p n → n.toNat ≤ 0x100000 ∧ p.toNat < 2 ^ 32
 /-- the places of `call` are as they were, but not the `n` bytes from `t` on -/
 def Kept (t n : Nat) (M M' : Mem) : Prop := ∀ i, 0x300000 ≤ i → i < 0xA00000 → i < t ∨ t + n ≤ i → M' i = M i
 def lastOf (t : Text) : UInt8 := t.getLast?.getD 0
@@ -130,9 +131,11 @@ inductive End where | much | done (status : UInt8) (left : Nat) (out said : Text
 def endBytes (T : Text) (st lf : UInt64) (out said : Nat) : Text :=
   let b := le4 out ++ (le4 T.length ++ T)
   answer (tell 0 8 st lf rOW (len b + UInt64.ofNat said) (cp mSG (rOW + len b) (UInt64.ofNat said) (cp bODY rOW (len b) []))) b
-/-- **`call` is started with `x`, on the memory `M`; whatever comes, it comes to an end `E` with `R g E`.** `T`: the words of the pipeline. `g`: was a disk taken out? -/
+/-- **program `p` is named in the words `T`**: `T` has a 21, which begins a tool, and then the name of this program. The words come from `shell`, which has them from what was typed -/
+def Own (T : Text) (p : Nat) : Prop := ∃ a n r, T = a ++ 21 :: (n ++ 15 :: r) ∧ n ∈ Prompt.toolNames [] ∧ p = progOf n
+/-- **`call` is started with `x`, on the memory `M`; whatever comes, it comes to an end `E` with `R g E`.** `T`: the words of the pipeline. `g`: was a disk taken out? And it runs only programs that `T` names, whatever the files and the tools give -/
 inductive Goes (D : Disk) (P : Nat → Text → Option Text) (T : Text) (R : Bool → End → Prop) : Bool → Text → Mem → Prop
   | much {g x M} (a : Ask) : m x = a.bytes → a.w = .much → a.Good → R g .much → Goes D P T R g x M
   | over {g x M} (st : UInt8) (lf : UInt64) (out said : Text) : m x = endBytes T st.toUInt64 lf out.length said.length → lf.toNat < 2 ^ 32 → out.length ≤ 900000 → said.length ≤ 900000 → slice M rES.toNat out.length = out → slice M mSG.toNat said.length = said → R g (.done st lf.toNat out said) → Goes D P T R g x M
-  | step {g x M} (a : Ask) : m x = a.bytes → a.w ≠ .much → a.Good → (∃ ev see M' g', Hears D P a.w (a.mem M) ev see M' g') → (∀ ev see M' g', Hears D P a.w (a.mem M) ev see M' g' → Goes D P T R (g || g') (ev ++ (a.st ++ see)) M') → Goes D P T R g x M
+  | step {g x M} (a : Ask) : m x = a.bytes → a.w ≠ .much → a.Good → (∀ p n, a.w = .run p n → Own T p.toNat) → (∃ ev see M' g', Hears D P a.w (a.mem M) ev see M' g') → (∀ ev see M' g', Hears D P a.w (a.mem M) ev see M' g' → Goes D P T R (g || g') (ev ++ (a.st ++ see)) M') → Goes D P T R g x M
 end Call

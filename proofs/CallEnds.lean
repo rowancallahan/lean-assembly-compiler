@@ -57,7 +57,7 @@ theorem last_ok {D P T R g x M} {e y : UInt64} (hx : Seg x wORDS e T) (hy : ¬ y
   · rw [pay_ok (by exact q)] at hm
     have q' : out.length ≤ s.lf.toNat := by rw [← ho]; rw [UInt64.lt_iff_toNat_lt] at q; omega
     have l1 : (s.lf - s.ne).toNat = s.lf.toNat - out.length := by rw [sub_nat (by omega), ho]
-    refine go_on hx (F 8 (s.lf - s.ne) (by decide) (by rw [l1]; have := f.small.lf; omega)) (h.same rfl rfl) hj (fun a => absurd rfl a) (fun a => absurd a (by decide)) hm (show (8 : UInt64) ≠ 9 by decide) ?_
+    refine go_on hx (F 8 (s.lf - s.ne) (by decide) (by rw [l1]; have := f.small.lf; omega)) (h.same rfl rfl) hj (fun a => absurd rfl a) (fun a => absurd a (by decide)) (fun a => absurd rfl a) hm (show (8 : UInt64) ≠ 9 by decide) ?_
     intro k' b n' z M' g' he hn x' e' c1 c2 c3
     obtain ⟨rfl, rfl, K⟩ := next_only he
     rw [show cost 8 (4 : UInt8).toUInt64 (UInt64.ofNat n') (s.ne + 1) = 0 from rfl, pay_0] at c3
@@ -81,7 +81,7 @@ theorem more_ok {D P T R g x M} {e y : UInt64} (hx : Seg x wORDS e T) (hy : y < 
     have q' : out.length ≤ s.lf.toNat := by rw [← ho]; rw [UInt64.lt_iff_toNat_lt] at q; omega
     have l1 : (s.lf - s.ne).toNat = s.lf.toNat - out.length := by rw [sub_nat (by omega), ho]
     have l2 : (s.lf - s.ne).toNat < 2 ^ 32 := by rw [l1]; have := f.small.lf; omega
-    refine go_on hx (s := { s with ph := 0, a := y - wORDS, ni := s.ne + 1, lf := s.lf - s.ne, o := cp rES iNP s.ne s.o }) (F' (F 0 (s.lf - s.ne) (by decide) l2)) (G.same rfl rfl) (by omega) (fun a => absurd rfl a) (fun a => absurd a (by decide)) hm (show (0 : UInt64) ≠ 9 by decide) ?_
+    refine go_on hx (s := { s with ph := 0, a := y - wORDS, ni := s.ne + 1, lf := s.lf - s.ne, o := cp rES iNP s.ne s.o }) (F' (F 0 (s.lf - s.ne) (by decide) l2)) (G.same rfl rfl) (by omega) (fun a => absurd rfl a) (fun a => absurd a (by decide)) (fun a => absurd rfl a) hm (show (0 : UInt64) ≠ 9 by decide) ?_
     intro k' b n' z M' g' he hn x' e' c1 c2 c3
     obtain ⟨rfl, rfl, K⟩ := next_only he
     have co : (cost 0 (4 : UInt8).toUInt64 (UInt64.ofNat n') (s.ne + 1)).toNat = Shell.look + out.length := by

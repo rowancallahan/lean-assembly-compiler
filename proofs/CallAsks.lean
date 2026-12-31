@@ -113,7 +113,7 @@ theorem file_ok {D P T R x M} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (f : F
     rw [k i a b z]; exact Base.write_off _ _ _ _ (by show ¬(0x1310000 ≤ i ∧ _); omega)
   have SL : p.length ≤ 254 → slice (write N pTH.toNat (p.take c.toNat)) pTH.toNat p.length = p := fun z => by
     rw [hc.2.2 z, List.take_length]; exact Base.slice_write _ _ _
-  refine go_on hx (F s.lf f.small.lf _ _) G1 (by omega) (fun _ a => absurd rfl a) (fun _ => by have := ht.2; omega) hm h9 ?_
+  refine go_on hx (F s.lf f.small.lf _ _) G1 (by omega) (fun _ a => absurd rfl a) (fun _ => by have := ht.2; omega) (fun _ a => absurd rfl a) hm h9 ?_
   intro k' b n' z M' g' he hn' x' e' c1 c2 c3
   rw [W] at he
   have he := file_only he hn'; rw [lb] at he

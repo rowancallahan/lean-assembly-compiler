@@ -39,6 +39,8 @@ theorem Job.Ok.knows {J : Job} (k : J.Ok) {x : List UInt8} {e : UInt64} (hx : Se
   have q := hx.skip a (by rw [ha, k.tape]; simp)
   rw [ha, k.tape, List.drop_left] at q
   exact about_eq k.known k.big q k.stops
+/-- its program is named in the words -/
+theorem Job.Ok.own {J : Job} (k : J.Ok) : Own J.T (progOf J.n) := ⟨J.pre, J.n, codeW J.args ++ J.r, by rw [k.tape, codeW_cons, List.append_assoc, List.cons_append], k.known, rfl⟩
 theorem Same.other {T n : Text} {a y : Nat} {said : Text} {s : C} (S : Same T n a y said s) {ph cu : UInt64} (o b : Text) (h1 : ph.toNat < 2 ^ 32) (h2 : cu.toNat < 2 ^ 32) : Same T n a y said { s with ph := ph, cu := cu, o := o, b := b } :=
   ⟨⟨⟨h1, S.fits.small.lf, S.fits.small.a, S.fits.small.ni, S.fits.small.ne, S.fits.small.ng, S.fits.small.g0, h2, S.fits.small.mi, S.fits.small.th, S.fits.small.co, S.fits.small.st⟩, S.fits.words, S.fits.own⟩, S.at_, S.ends, S.g0, S.low⟩
 theorem pot_of {J : Job} {s : C} (S : Same J.T J.n J.pre.length J.y J.said s) : Pot J.said.length s.lf.toNat J.y := by
@@ -58,7 +60,7 @@ theorem plain_ok {D P R} (hP : Right P prog) {J : Job} (k : J.Ok) {x : List UInt
   have S4 := S.same.other (ph := 4) (cu := s.cu) [] [] (by decide) S.same.fits.small.cu
   have Q : front (placeOf J.n).toUInt64 J.args v.toNat ++ slice M iNP.toNat v.toNat = front (placeOf J.n).toUInt64 J.args 0 ++ i := by rw [ff, hv, si]
   have L := size_args k S.same.fits.words
-  refine runs_ok hx S.same.fits (Made.none M s S.o S.b) (by decide) hP A.words k.big L (by decide) (by omega) (by rw [S.b]; decide) (.inr (.inl rfl)) hm ?_ ?_
+  refine runs_ok hx S.same.fits (Made.none M s S.o S.b) (by decide) hP A.words k.big L (by decide) (by omega) (by rw [S.b]; decide) (by rw [pg]; have := prog_small _ k.known; omega) (by rw [pg]; exact k.own) (.inr (.inl rfl)) hm ?_ ?_
   · rw [Q, pg]; intro x' e' M' h1 h2 h3 h4 h5 h6
     have A' := k.knows h2 S.same.at_
     obtain ⟨s', N, e1, e2, e3⟩ := gives_4 S4 rfl rfl rfl (S.said.kept (s' := { s with ph := 4, o := [], b := [] }) h4 (by have := S.same.low; unfold Pot at this; omega) (.inr (by decide)) rfl) (pot_of S4) pl (by rw [A'.kind]; exact kg) A'.place G.1 h1 h5 h3 0

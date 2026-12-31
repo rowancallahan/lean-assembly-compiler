@@ -17,7 +17,7 @@ def Runs (h : UInt64) : Prop := h = 2 ∨ h = 4 ∨ h = 6 ∨ h = 14 ∨ h = 24 
 /-- the programs give what `prog` says -/
 def Right (P : Nat → Text → Option Text) (prog : Nat → Text → Text) : Prop := ∀ p x, x.length ≤ 0x100000 → P p x = some (prog p x)
 /-- **a program runs** on the `n` bytes `q` that lie at 0 then: it gives something, or that is too long -/
-theorem run_ok {D P T R x M prog} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (f : Fits s T) {j N} (hM : Made j M s N) (hj : j ≤ 16) (hP : Right P prog) {p n : UInt64} {q : Text} (hq : slice N 0 n.toNat = q) (hn : n.toNat ≤ 0x100000) (hh : Runs s.ph)
+theorem run_ok {D P T R x M prog} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (f : Fits s T) {j N} (hM : Made j M s N) (hj : j ≤ 16) (hP : Right P prog) {p n : UInt64} {q : Text} (hq : slice N 0 n.toNat = q) (hn : n.toNat ≤ 0x100000) (pp : p.toNat < 2 ^ 32) (own : Own T p.toNat) (hh : Runs s.ph)
     (hm : m x = out x e 2 p n s)
     (got : ∀ x' e' M', (prog p.toNat q).length ≤ 900001 → Seg x' wORDS e' T → Seg x' (e' + l4 x' 60) (len x') ((prog p.toNat q).take 64) → Kept 0 0 N M' → slice M' rAW.toNat (prog p.toNat q).length = prog p.toNat q →
       m x' = event x' e' 1 (UInt64.ofNat (prog p.toNat q).length) (lastOf (prog p.toNat q)).toUInt64 s.ph (about x' (wORDS + s.a) e') s.bare → Goes D P T R false x' M')
@@ -26,7 +26,7 @@ theorem run_ok {D P T R x M prog} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (f
   have W : what s.ph 2 p n = .run p n := by unfold what; rw [if_neg (by simpa using h9)]; rfl
   have pq : P p.toNat q = some (prog p.toNat q) := hP _ _ (by rw [← hq, Base.slice_len]; exact hn)
   have c0 : ∀ k n v, cost s.ph k n v = 0 := by intro k n v; rcases hh with h | h | h | h | h | h <;> rw [h] <;> rfl
-  refine go_on hx f hM hj (fun _ _ => hn) (fun a => absurd a (by decide)) hm h9 ?_
+  refine go_on hx f hM hj (fun _ _ => ⟨hn, pp⟩) (fun a => absurd a (by decide)) (fun _ _ => own) hm h9 ?_
   intro k' b n' z M' g' he hn' x' e' c1 c2 c3
   rw [W] at he; rw [c0, pay_0] at c3
   rcases run_only he hn' with ⟨rfl, rfl, K, o, h1, h2, h3, rfl, rfl, rfl⟩ | ⟨rfl, rfl, K, h1⟩
@@ -55,7 +55,7 @@ theorem slice_low (N : Mem) (a : Text) (r n : Nat) (h : a.length ≤ r) (h' : a.
   · have := Base.slice_write (write N 0 a) a.length (slice (write N 0 a) r n)
     rw [Base.slice_len] at this; rw [this]; exact Base.slice_other _ _ _ _ _ (.inr (by omega))
 /-- **a program runs on words and on `n` bytes from `r` on** -/
-theorem runs_ok {D P T R x M prog} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (f : Fits s T) {j N} (hM : Made j M s N) (hj : j ≤ 14) (hP : Right P prog) {p i i' r n h w : UInt64} {ws : List Text} (hw : Seg x i i' (codeW ws)) (hb : ∀ u ∈ ws, Big u) (hs : Shell.size ws ≤ 60000) (hr : 0x300000 ≤ r.toNat ∧ r.toNat ≤ 0x800000) (hn : n.toNat ≤ 920000) (sb : s.b.length ≤ 0x80000) (hh : Runs h)
+theorem runs_ok {D P T R x M prog} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (f : Fits s T) {j N} (hM : Made j M s N) (hj : j ≤ 14) (hP : Right P prog) {p i i' r n h w : UInt64} {ws : List Text} (hw : Seg x i i' (codeW ws)) (hb : ∀ u ∈ ws, Big u) (hs : Shell.size ws ≤ 60000) (hr : 0x300000 ≤ r.toNat ∧ r.toNat ≤ 0x800000) (hn : n.toNat ≤ 920000) (sb : s.b.length ≤ 0x80000) (pp : p.toNat < 2 ^ 32) (own : Own T p.toNat) (hh : Runs h)
     (hm : m x = runs x e p i i' r n h w s)
     (got : ∀ x' e' M', (prog p.toNat (front w ws n.toNat ++ slice N r.toNat n.toNat)).length ≤ 900001 → Seg x' wORDS e' T → Seg x' (e' + l4 x' 60) (len x') ((prog p.toNat (front w ws n.toNat ++ slice N r.toNat n.toNat)).take 64) → Kept 0 0 N M' → slice M' rAW.toNat (prog p.toNat (front w ws n.toNat ++ slice N r.toNat n.toNat)).length = prog p.toNat (front w ws n.toNat ++ slice N r.toNat n.toNat) →
       m x' = event x' e' 1 (UInt64.ofNat (prog p.toNat (front w ws n.toNat ++ slice N r.toNat n.toNat)).length) (lastOf (prog p.toNat (front w ws n.toNat ++ slice N r.toNat n.toNat))).toUInt64 h (about x' (wORDS + s.a) e') { s with ph := h, o := [], b := [] } → Goes D P T R false x' M')
@@ -74,7 +74,7 @@ theorem runs_ok {D P T R x M prog} {e : UInt64} (hx : Seg x wORDS e T) {s : C} (
     rw [k i a b c, Base.write_off _ _ _ _ (by rw [Base.slice_len]; omega), Base.write_off _ _ _ _ (by show ¬(0 ≤ i ∧ i < 0 + _); omega)]
   have h32 : h.toNat < 2 ^ 32 := by rcases hh with h | h | h | h | h | h <;> rw [h] <;> decide
   refine run_ok hx (s := { s with ph := h, o := cp r (len (s.b ++ q) - len s.b) n (cp (bODY + len s.b) 0 (len (s.b ++ q) - len s.b) s.o), b := s.b ++ q }) (f.other _ _ h32 f.small.lf f.small.cu) G2 (by omega) hP
-    (q := q ++ slice N r.toNat n.toNat) (by rw [ln]; exact slice_low N q _ _ (by omega) (by omega)) (by rw [ln]; omega) hh hm ?_ ?_
+    (q := q ++ slice N r.toNat n.toNat) (by rw [ln]; exact slice_low N q _ _ (by omega) (by omega)) (by rw [ln]; omega) pp own hh hm ?_ ?_
   · intro x' e' M' a1 a2 a3 a4 a5 a6; exact got x' e' M' a1 a2 a3 (K a4) a5 a6
   · intro x' e' M' k l a1 a2 a3 a4; exact much x' e' M' k l a1 a2 (K a3) a4
 end Call

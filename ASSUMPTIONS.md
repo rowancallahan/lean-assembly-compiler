@@ -107,6 +107,7 @@ A conclusion that is true of every outcome says nothing. `proofs/Bites.lean` (in
 | the 34 commands | each one once, on a small disk, computed by the kernel: any other output than this one (`commands_say`, `commands_bite`) |
 | `file_never_runs` (the draft of the shell) | `cat` ran and nobody typed it; `rm` ran (`never_bites`) |
 | `shell_eq` (the next image) | a program that asks for the tape and then says that it is over, and ran nothing (`shell_bites`) |
+| `call_meets` (the next image) | for three pipelines, on a disk without files: every end but the one that is computed: another output, status or message, or one unit of work more or less; and with one unit too little to spend, every end but "too much" (`call_bites`). A program that no tool of the pipeline names (`own_bites`) |
 
 "Or it has stopped": in none of these theorems is there a stopped state that need not be reached. `never_written` has two cases, and both speak of the state `r` that the run has come to. `shell_eq` speaks of answers that may come; that they do come is `talks`: `Leads` gives a run of `shell` up to its end, and `shell_runs` has one for a disk with two files and a line with `for`, `;` and `|`, in which the three pipelines run that the specification names. Not in the table: `disk_shows` and `find_shows`, the disk. They are equations with `spec/Volumes.lean`, but no disk was put in and computed.
 
