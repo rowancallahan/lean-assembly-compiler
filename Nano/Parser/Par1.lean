@@ -340,14 +340,20 @@ def v101 (h : Buf) (a b : UInt64) : Buf :=
       else
         bset h 0 0
 
-def v103 (h : Buf) (a b : UInt64) : Buf :=
-  if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) < 2 then
-    if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3)) < 2 then
-      v5 h (3) (a) (0) (1) (0) (2)
-    else
-      bset h 0 0
+/-- operator `a` between two Nats (`ParSpec.natNd`): `+ - *` are the prims 11 12 13, `/ %` the operators of UInt64 in a pair with one field; no other -/
+def v400 (h : Buf) (a : UInt64) : Buf :=
+  if a < 4 then v5 h 9 (a + 10) 0 4 0 2
+  else if a < 9 then bset h 0 0
   else
-    bset h 0 0
+    let h := v5 h 3 a 0 1 0 2;
+    v5 h 6 1 0 4 0 1
+
+def v103 (h : Buf) (a b : UInt64) : Buf :=
+  let x := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3);
+  let y := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3);
+  if (if y < 2 then x else 9) < 2 then v5 h (3) (a) (0) (1) (0) (2)
+  else if v216 x y == 5 then v400 h a
+  else bset h 0 0
 
 def v104b (h : Buf) (a b : UInt64) : Buf :=
   if (bget h (d11 + (bget h 3) + 0)) == 32 then

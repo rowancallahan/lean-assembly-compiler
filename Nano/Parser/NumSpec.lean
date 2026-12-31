@@ -90,7 +90,7 @@ def ty (x : T) : Nd → Option T
       let q ← ty .num b
       let t ← (join (ev b) p q).map opT
       some (fit x t)
-    else if tys .u [a] then some .u else none
+    else if tys .u [a, b] then some .u else none
   | .pair cs => if tys (if cs.length = 1 then .u else x) cs then some .u else none  -- one field: `rd`, `len`, `len'` of a built list (`ParSpec.bltNd`)
   | .call _ as => if tys .u as then some .u else none
   | .prim q [a, b] => if q < 11 then (if tys .u [a, b] then some .u else none) else do   -- `+ - *` on Nats
