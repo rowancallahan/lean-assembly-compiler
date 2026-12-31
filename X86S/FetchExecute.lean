@@ -259,8 +259,7 @@ def vmx_trap_exit (reason : (BitVec 32)) (tf_at_start : Bool) : SailM Unit := do
     if ((dbp != 0x0#4) : Bool)
     then 0x0000000000001000#64
     else (zeros (n := 64))
-  writeReg vmcs { (← readReg vmcs) with guest_pending_dbg_exc := (bs ||| (enabled_bp ||| (zero_extend
-          (m := 64) dbp))) }
+  writeReg vmcs { (← readReg vmcs) with guest_pending_dbg_exc := (bs ||| (enabled_bp ||| (zero_extend (m := 64) dbp))) }
   writeReg vmcs { (← readReg vmcs) with exit_instr_length := 0x00000000#32 }
   writeReg ss_shadow (← do
     match (← readReg ss_shadow) with
@@ -341,8 +340,7 @@ def step (_ : Unit) : SailM Unit := SailME.run do
                                    (← readReg vmcs).pin_based_controls 3) == 1#1))) : Bool)
                         then
                           (do
-                            writeReg vmcs { (← readReg vmcs) with exit_instr_length := (zeros
-                                (n := 32)) }
+                            writeReg vmcs { (← readReg vmcs) with exit_instr_length := (zeros (n := 32)) }
                             writeReg vmcs { (← readReg vmcs) with exit_interruption_info := 0x80000202#32 }
                             (complete_vm_exit VMEXIT_EXCEPTION_NMI 0x0000000000000202#64))
                         else
@@ -352,8 +350,7 @@ def step (_ : Unit) : SailM Unit := SailME.run do
                             then
                               (do
                                 writeReg vmcs { (← readReg vmcs) with exit_instr_length := 0x00000000#32 }
-                                writeReg vmcs { (← readReg vmcs) with exit_interruption_info := (0x80000000#32 ||| (to_bits
-                                      (l := 32) vec)) }
+                                writeReg vmcs { (← readReg vmcs) with exit_interruption_info := (0x80000000#32 ||| (to_bits (l := 32) vec)) }
                                 (complete_vm_exit VMEXIT_EXTERNAL_INT (zeros (n := 64))))
                             else
                               (do

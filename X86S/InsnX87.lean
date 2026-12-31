@@ -466,7 +466,7 @@ def x87_load_image (m : MemRef) (pfx : Prefixes) (regs : Bool) : SailM Unit := d
         let addr ← do (x87_field_addr m asz (stride *i i) stride Seg_Read)
         let field ← (( do
           if ((stride == 2) : Bool)
-          then
+          then do
             (pure (zero_extend (m := 32)
                 (← do
                   (read_mem_data (n := 16) addr))))
@@ -478,7 +478,7 @@ def x87_load_image (m : MemRef) (pfx : Prefixes) (regs : Bool) : SailM Unit := d
         then writeReg x87_tw (Sail.BitVec.extractLsb field 15 0)
         else (pure ())
         if ((stride == 2) : Bool)
-        then
+        then do
           (pure (Sail.BitVec.updateSubrange env ((16 *i i) +i 15) (16 *i i)
               (Sail.BitVec.extractLsb field 15 0)))
         else (pure (Sail.BitVec.updateSubrange env ((32 *i i) +i 31) (32 *i i) field))
@@ -1051,7 +1051,7 @@ def x87_undefined (opcode : (BitVec 8)) (modrm : (BitVec 8)) : SailM Bool := do
   let reg : Nat := (BitVec.toNatInt (Sail.BitVec.extractLsb modrm 5 3))
   let m : Nat := (BitVec.toNatInt modrm)
   if (((Sail.BitVec.extractLsb modrm 7 6) != 0b11#2) : Bool)
-  then
+  then do
     (pure (((opcode == 0xD9#8) && (reg == 1)) || (((opcode == 0xDB#8) && ((reg == 4) || (reg == 6))) || (((opcode == 0xDD#8) && (reg == 5)) || ((! (← readReg has_sse3)) && ((reg == 1) && ((opcode == 0xDB#8) || ((opcode == 0xDD#8) || (opcode == 0xDF#8)))))))))
   else
     (match opcode with

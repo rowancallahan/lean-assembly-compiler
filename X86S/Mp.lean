@@ -177,8 +177,7 @@ def x86_startup_ipi (vector : (BitVec 8)) : SailM Bool := do
         (do
           (write_segreg CS (vector +++ 0x00#8))
           writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-            { (GetElem?.getElem! (← readReg SegCache) CS) with seg_base := (zero_extend (m := 64)
-                (vector +++ 0x000#12)) })
+            { (GetElem?.getElem! (← readReg SegCache) CS) with seg_base := (zero_extend (m := 64) (vector +++ 0x000#12)) })
           writeReg RIP (zeros (n := 64))
           writeReg system_state SysRunning
           (pure true)))

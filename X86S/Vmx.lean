@@ -571,7 +571,7 @@ def check_vmentry_guest_segments (ia32e : Bool) (unrestricted : Bool) (vm86 : Bo
                                                                                                          unrestricted)) : Bool)
                                                                                                   then
                                                                                                     SailME.throw (false : Bool)
-                                                                                                  else
+                                                                                                  else do
                                                                                                     (pure ()))))))))))))))
                                               let tr_type := (Sail.BitVec.extractLsb tr_ar 3 0)
                                               if ((! ((tr_type == 0xB#4) || ((! ia32e) && (tr_type == 0x3#4)))) : Bool)
@@ -808,7 +808,7 @@ def check_vmentry_guest_state (_ : Unit) : SailM Bool := SailME.run do
                                                                                     (do
                                                                                       if (((BitVec.access
                                                                                              intr 2) == 1#1) : Bool)
-                                                                                      then
+                                                                                      then do
                                                                                         (pure false)
                                                                                       else
                                                                                         (do
@@ -816,7 +816,7 @@ def check_vmentry_guest_state (_ : Unit) : SailM Bool := SailME.run do
                                                                                             (pure (← readReg vmcs).guest_pending_dbg_exc)
                                                                                           if (((pend &&& 0xFFFFFFFFFFFFAFF0#64) != (zeros
                                                                                                  (n := 64))) : Bool)
-                                                                                          then
+                                                                                          then do
                                                                                             (pure false)
                                                                                           else
                                                                                             (do
@@ -825,7 +825,7 @@ def check_vmentry_guest_state (_ : Unit) : SailM Bool := SailME.run do
                                                                                                 (do
                                                                                                   let debugctl ← (( do
                                                                                                     if (load_debug : Bool)
-                                                                                                    then
+                                                                                                    then do
                                                                                                       (pure (← readReg vmcs).guest_debugctl)
                                                                                                     else
                                                                                                       readReg IA32_DEBUGCTL
@@ -848,9 +848,9 @@ def check_vmentry_guest_state (_ : Unit) : SailM Bool := SailME.run do
                                                                                                        single_step) : Bool)
                                                                                                   then
                                                                                                     SailME.throw (false : Bool)
-                                                                                                  else
+                                                                                                  else do
                                                                                                     (pure ()))
-                                                                                              else
+                                                                                              else do
                                                                                                 (pure ())
                                                                                               (pure true))))))))))))))))))))))))
 
@@ -994,7 +994,7 @@ def check_vmentry_host_state (_ : Unit) : SailM Bool := SailME.run do
                                                                                                        (← readReg vmcs).host_rip))) : Bool)
                                                                                               then
                                                                                                 SailME.throw (false : Bool)
-                                                                                              else
+                                                                                              else do
                                                                                                 (pure ())))
                                                                                       else
                                                                                         (do
@@ -1019,7 +1019,7 @@ def check_vmentry_host_state (_ : Unit) : SailM Bool := SailME.run do
                                                                                                          (n := ((63 -i 32) +i 1)))) : Bool)
                                                                                                   then
                                                                                                     SailME.throw (false : Bool)
-                                                                                                  else
+                                                                                                  else do
                                                                                                     (pure ()))))
                                                                                       (pure true))))))))))))))))))))))
 
@@ -1108,19 +1108,15 @@ def vm_exit_load_host (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :
       let usable ← do (pure (is_nonzero (← (read_segreg seg))))
       let access ← do (pure (blend (← (undefined_bitvector 16)) 0xC093#16 usable))
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
-        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_base := ← (pure (blend
-              (← (undefined_bitvector 64)) 0x0000000000000000#64 usable)) })
+        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_base := ← (pure (blend (← (undefined_bitvector 64)) 0x0000000000000000#64 usable)) })
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
-        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_limit := ← (pure (blend
-              (← (undefined_bitvector 32)) 0xFFFFFFFF#32 usable)) })
+        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_limit := ← (pure (blend (← (undefined_bitvector 32)) 0xFFFFFFFF#32 usable)) })
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
-        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_type := (Sail.BitVec.extractLsb
-            access 3 0) })
+        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_type := (Sail.BitVec.extractLsb access 3 0) })
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
         { (GetElem?.getElem! (← readReg SegCache) seg) with seg_s := (BitVec.access access 4) })
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
-        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_dpl := (BitVec.toNatInt
-            (Sail.BitVec.extractLsb access 6 5)) })
+        { (GetElem?.getElem! (← readReg SegCache) seg) with seg_dpl := (BitVec.toNatInt (Sail.BitVec.extractLsb access 6 5)) })
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
         { (GetElem?.getElem! (← readReg SegCache) seg) with seg_present := usable })
       writeReg SegCache (vectorUpdate (← readReg SegCache) seg
@@ -1131,11 +1127,9 @@ def vm_exit_load_host (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :
         { (GetElem?.getElem! (← readReg SegCache) seg) with seg_l := (BitVec.access access 13) })
   (pure loop_vars)
   writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-    { (GetElem?.getElem! (← readReg SegCache) FS) with seg_base := ← (vmx_host_fs_gs_base
-        (← readReg vmcs).host_fs_selector (← readReg vmcs).host_fs_base) })
+    { (GetElem?.getElem! (← readReg SegCache) FS) with seg_base := ← (vmx_host_fs_gs_base (← readReg vmcs).host_fs_selector (← readReg vmcs).host_fs_base) })
   writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-    { (GetElem?.getElem! (← readReg SegCache) GS) with seg_base := ← (vmx_host_fs_gs_base
-        (← readReg vmcs).host_gs_selector (← readReg vmcs).host_gs_base) })
+    { (GetElem?.getElem! (← readReg SegCache) GS) with seg_base := ← (vmx_host_fs_gs_base (← readReg vmcs).host_gs_selector (← readReg vmcs).host_gs_base) })
   writeReg SegCache (vectorUpdate (← readReg SegCache) SS
     { (GetElem?.getElem! (← readReg SegCache) SS) with seg_dpl := 0 })
   writeReg SegCache (vectorUpdate (← readReg SegCache) SS
@@ -1143,11 +1137,9 @@ def vm_exit_load_host (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :
   writeReg SegCache (vectorUpdate (← readReg SegCache) CS
     { (GetElem?.getElem! (← readReg SegCache) CS) with seg_type := 0xB#4 })
   writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-    { (GetElem?.getElem! (← readReg SegCache) CS) with seg_l := ← (pure (BitVec.access
-          (← readReg vmcs).exit_controls 9)) })
+    { (GetElem?.getElem! (← readReg SegCache) CS) with seg_l := ← (pure (BitVec.access (← readReg vmcs).exit_controls 9)) })
   writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-    { (GetElem?.getElem! (← readReg SegCache) CS) with seg_db := ← (pure (Complement.complement
-          (BitVec.access (← readReg vmcs).exit_controls 9))) })
+    { (GetElem?.getElem! (← readReg SegCache) CS) with seg_db := ← (pure (Complement.complement (BitVec.access (← readReg vmcs).exit_controls 9))) })
   writeReg TR (← readReg vmcs).host_tr_selector
   writeReg TR_base (← readReg vmcs).host_tr_base
   writeReg TR_limit 0x00000067#32
@@ -1292,161 +1284,114 @@ def vm_entry (is_launch : Bool) : SailM Unit := SailME.run do
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
                         { (GetElem?.getElem! (← readReg SegCache) ES) with seg_limit := ← (pure (← readReg vmcs).guest_es_limit) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_type := ← (pure (Sail.BitVec.extractLsb
-                              (← readReg vmcs).guest_es_access 3 0)) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_type := ← (pure (Sail.BitVec.extractLsb (← readReg vmcs).guest_es_access 3 0)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_s := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_es_access 4)) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_s := ← (pure (BitVec.access (← readReg vmcs).guest_es_access 4)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_dpl := ← (pure (BitVec.toNatInt
-                              (Sail.BitVec.extractLsb (← readReg vmcs).guest_es_access 6 5))) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_dpl := ← (pure (BitVec.toNatInt (Sail.BitVec.extractLsb (← readReg vmcs).guest_es_access 6 5))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_present := ← (pure ((BitVec.access
-                                (← readReg vmcs).guest_es_access 7) &&& (Complement.complement
-                                (BitVec.access (← readReg vmcs).guest_es_access 16)))) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_present := ← (pure ((BitVec.access (← readReg vmcs).guest_es_access 7) &&& (Complement.complement (BitVec.access (← readReg vmcs).guest_es_access 16)))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_db := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_es_access 14)) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_db := ← (pure (BitVec.access (← readReg vmcs).guest_es_access 14)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_g := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_es_access 15)) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_g := ← (pure (BitVec.access (← readReg vmcs).guest_es_access 15)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) ES
-                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_l := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_es_access 13)) })
+                        { (GetElem?.getElem! (← readReg SegCache) ES) with seg_l := ← (pure (BitVec.access (← readReg vmcs).guest_es_access 13)) })
                       (write_segreg CS (← readReg vmcs).guest_cs_selector)
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
                         { (GetElem?.getElem! (← readReg SegCache) CS) with seg_base := ← (pure (← readReg vmcs).guest_cs_base) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
                         { (GetElem?.getElem! (← readReg SegCache) CS) with seg_limit := ← (pure (← readReg vmcs).guest_cs_limit) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_type := ← (pure (Sail.BitVec.extractLsb
-                              (← readReg vmcs).guest_cs_access 3 0)) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_type := ← (pure (Sail.BitVec.extractLsb (← readReg vmcs).guest_cs_access 3 0)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_s := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_cs_access 4)) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_s := ← (pure (BitVec.access (← readReg vmcs).guest_cs_access 4)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_dpl := ← (pure (BitVec.toNatInt
-                              (Sail.BitVec.extractLsb (← readReg vmcs).guest_cs_access 6 5))) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_dpl := ← (pure (BitVec.toNatInt (Sail.BitVec.extractLsb (← readReg vmcs).guest_cs_access 6 5))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_present := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_cs_access 7)) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_present := ← (pure (BitVec.access (← readReg vmcs).guest_cs_access 7)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_db := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_cs_access 14)) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_db := ← (pure (BitVec.access (← readReg vmcs).guest_cs_access 14)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_g := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_cs_access 15)) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_g := ← (pure (BitVec.access (← readReg vmcs).guest_cs_access 15)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) CS
-                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_l := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_cs_access 13)) })
+                        { (GetElem?.getElem! (← readReg SegCache) CS) with seg_l := ← (pure (BitVec.access (← readReg vmcs).guest_cs_access 13)) })
                       (write_segreg SS (← readReg vmcs).guest_ss_selector)
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
                         { (GetElem?.getElem! (← readReg SegCache) SS) with seg_base := ← (pure (← readReg vmcs).guest_ss_base) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
                         { (GetElem?.getElem! (← readReg SegCache) SS) with seg_limit := ← (pure (← readReg vmcs).guest_ss_limit) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_type := ← (pure (Sail.BitVec.extractLsb
-                              (← readReg vmcs).guest_ss_access 3 0)) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_type := ← (pure (Sail.BitVec.extractLsb (← readReg vmcs).guest_ss_access 3 0)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_s := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ss_access 4)) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_s := ← (pure (BitVec.access (← readReg vmcs).guest_ss_access 4)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_dpl := ← (pure (BitVec.toNatInt
-                              (Sail.BitVec.extractLsb (← readReg vmcs).guest_ss_access 6 5))) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_dpl := ← (pure (BitVec.toNatInt (Sail.BitVec.extractLsb (← readReg vmcs).guest_ss_access 6 5))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_present := ← (pure ((BitVec.access
-                                (← readReg vmcs).guest_ss_access 7) &&& (Complement.complement
-                                (BitVec.access (← readReg vmcs).guest_ss_access 16)))) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_present := ← (pure ((BitVec.access (← readReg vmcs).guest_ss_access 7) &&& (Complement.complement (BitVec.access (← readReg vmcs).guest_ss_access 16)))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_db := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ss_access 14)) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_db := ← (pure (BitVec.access (← readReg vmcs).guest_ss_access 14)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_g := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ss_access 15)) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_g := ← (pure (BitVec.access (← readReg vmcs).guest_ss_access 15)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) SS
-                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_l := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ss_access 13)) })
+                        { (GetElem?.getElem! (← readReg SegCache) SS) with seg_l := ← (pure (BitVec.access (← readReg vmcs).guest_ss_access 13)) })
                       (write_segreg DS (← readReg vmcs).guest_ds_selector)
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
                         { (GetElem?.getElem! (← readReg SegCache) DS) with seg_base := ← (pure (← readReg vmcs).guest_ds_base) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
                         { (GetElem?.getElem! (← readReg SegCache) DS) with seg_limit := ← (pure (← readReg vmcs).guest_ds_limit) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_type := ← (pure (Sail.BitVec.extractLsb
-                              (← readReg vmcs).guest_ds_access 3 0)) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_type := ← (pure (Sail.BitVec.extractLsb (← readReg vmcs).guest_ds_access 3 0)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_s := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ds_access 4)) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_s := ← (pure (BitVec.access (← readReg vmcs).guest_ds_access 4)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_dpl := ← (pure (BitVec.toNatInt
-                              (Sail.BitVec.extractLsb (← readReg vmcs).guest_ds_access 6 5))) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_dpl := ← (pure (BitVec.toNatInt (Sail.BitVec.extractLsb (← readReg vmcs).guest_ds_access 6 5))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_present := ← (pure ((BitVec.access
-                                (← readReg vmcs).guest_ds_access 7) &&& (Complement.complement
-                                (BitVec.access (← readReg vmcs).guest_ds_access 16)))) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_present := ← (pure ((BitVec.access (← readReg vmcs).guest_ds_access 7) &&& (Complement.complement (BitVec.access (← readReg vmcs).guest_ds_access 16)))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_db := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ds_access 14)) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_db := ← (pure (BitVec.access (← readReg vmcs).guest_ds_access 14)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_g := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ds_access 15)) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_g := ← (pure (BitVec.access (← readReg vmcs).guest_ds_access 15)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) DS
-                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_l := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_ds_access 13)) })
+                        { (GetElem?.getElem! (← readReg SegCache) DS) with seg_l := ← (pure (BitVec.access (← readReg vmcs).guest_ds_access 13)) })
                       (write_segreg FS (← readReg vmcs).guest_fs_selector)
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
                         { (GetElem?.getElem! (← readReg SegCache) FS) with seg_base := ← (pure (← readReg vmcs).guest_fs_base) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
                         { (GetElem?.getElem! (← readReg SegCache) FS) with seg_limit := ← (pure (← readReg vmcs).guest_fs_limit) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_type := ← (pure (Sail.BitVec.extractLsb
-                              (← readReg vmcs).guest_fs_access 3 0)) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_type := ← (pure (Sail.BitVec.extractLsb (← readReg vmcs).guest_fs_access 3 0)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_s := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_fs_access 4)) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_s := ← (pure (BitVec.access (← readReg vmcs).guest_fs_access 4)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_dpl := ← (pure (BitVec.toNatInt
-                              (Sail.BitVec.extractLsb (← readReg vmcs).guest_fs_access 6 5))) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_dpl := ← (pure (BitVec.toNatInt (Sail.BitVec.extractLsb (← readReg vmcs).guest_fs_access 6 5))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_present := ← (pure ((BitVec.access
-                                (← readReg vmcs).guest_fs_access 7) &&& (Complement.complement
-                                (BitVec.access (← readReg vmcs).guest_fs_access 16)))) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_present := ← (pure ((BitVec.access (← readReg vmcs).guest_fs_access 7) &&& (Complement.complement (BitVec.access (← readReg vmcs).guest_fs_access 16)))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_db := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_fs_access 14)) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_db := ← (pure (BitVec.access (← readReg vmcs).guest_fs_access 14)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_g := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_fs_access 15)) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_g := ← (pure (BitVec.access (← readReg vmcs).guest_fs_access 15)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) FS
-                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_l := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_fs_access 13)) })
+                        { (GetElem?.getElem! (← readReg SegCache) FS) with seg_l := ← (pure (BitVec.access (← readReg vmcs).guest_fs_access 13)) })
                       (write_segreg GS (← readReg vmcs).guest_gs_selector)
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
                         { (GetElem?.getElem! (← readReg SegCache) GS) with seg_base := ← (pure (← readReg vmcs).guest_gs_base) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
                         { (GetElem?.getElem! (← readReg SegCache) GS) with seg_limit := ← (pure (← readReg vmcs).guest_gs_limit) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_type := ← (pure (Sail.BitVec.extractLsb
-                              (← readReg vmcs).guest_gs_access 3 0)) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_type := ← (pure (Sail.BitVec.extractLsb (← readReg vmcs).guest_gs_access 3 0)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_s := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_gs_access 4)) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_s := ← (pure (BitVec.access (← readReg vmcs).guest_gs_access 4)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_dpl := ← (pure (BitVec.toNatInt
-                              (Sail.BitVec.extractLsb (← readReg vmcs).guest_gs_access 6 5))) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_dpl := ← (pure (BitVec.toNatInt (Sail.BitVec.extractLsb (← readReg vmcs).guest_gs_access 6 5))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_present := ← (pure ((BitVec.access
-                                (← readReg vmcs).guest_gs_access 7) &&& (Complement.complement
-                                (BitVec.access (← readReg vmcs).guest_gs_access 16)))) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_present := ← (pure ((BitVec.access (← readReg vmcs).guest_gs_access 7) &&& (Complement.complement (BitVec.access (← readReg vmcs).guest_gs_access 16)))) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_db := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_gs_access 14)) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_db := ← (pure (BitVec.access (← readReg vmcs).guest_gs_access 14)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_g := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_gs_access 15)) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_g := ← (pure (BitVec.access (← readReg vmcs).guest_gs_access 15)) })
                       writeReg SegCache (vectorUpdate (← readReg SegCache) GS
-                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_l := ← (pure (BitVec.access
-                              (← readReg vmcs).guest_gs_access 13)) })
+                        { (GetElem?.getElem! (← readReg SegCache) GS) with seg_l := ← (pure (BitVec.access (← readReg vmcs).guest_gs_access 13)) })
                       writeReg LDTR (← readReg vmcs).guest_ldtr_selector
                       writeReg LDTR_base (← readReg vmcs).guest_ldtr_base
                       writeReg LDTR_limit (← readReg vmcs).guest_ldtr_limit
@@ -1482,7 +1427,7 @@ def vm_entry (is_launch : Bool) : SailM Unit := SailME.run do
                       writeReg cur_cpl (← do
                         if (((← readReg cur_mode) == Virtual8086Mode) : Bool)
                         then (pure 3)
-                        else
+                        else do
                           (pure (BitVec.toNatInt
                               (Sail.BitVec.extractLsb (← readReg vmcs).guest_cs_selector 1 0))))
                       writeReg sti_shadow (← do
@@ -1689,8 +1634,7 @@ def complete_vm_exit (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :=
             let () := loop_vars
             loop_vars ← do
               let e ← (( do (undefined_bitvector 64) ) : SailM qword )
-              writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-                    (← readReg vmcs).guest_pdpte i e)) }
+              writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte i e)) }
           (pure loop_vars)))
   else (pure ())
   if (((BitVec.access (← readReg vmcs).exit_controls 2) == 1#1) : Bool)
@@ -1705,12 +1649,10 @@ def complete_vm_exit (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :=
   if (((BitVec.access (← readReg vmcs).exit_controls 20) == 1#1) : Bool)
   then writeReg vmcs { (← readReg vmcs) with guest_efer := ← readReg EFER }
   else (pure ())
-  writeReg vmcs { (← readReg vmcs) with guest_sysenter_cs := ← (pure (Sail.BitVec.extractLsb
-        (← readReg IA32_SYSENTER_CS) 31 0)) }
+  writeReg vmcs { (← readReg vmcs) with guest_sysenter_cs := ← (pure (Sail.BitVec.extractLsb (← readReg IA32_SYSENTER_CS) 31 0)) }
   writeReg vmcs { (← readReg vmcs) with guest_sysenter_esp := ← readReg IA32_SYSENTER_ESP }
   writeReg vmcs { (← readReg vmcs) with guest_sysenter_eip := ← readReg IA32_SYSENTER_EIP }
-  writeReg vmcs { (← readReg vmcs) with entry_controls := ← (pure (BitVec.update
-        (← readReg vmcs).entry_controls 9 (BitVec.access (← readReg EFER) 10))) }
+  writeReg vmcs { (← readReg vmcs) with entry_controls := ← (pure (BitVec.update (← readReg vmcs).entry_controls 9 (BitVec.access (← readReg EFER) 10))) }
   writeReg vmcs { (← readReg vmcs) with guest_rip := ← readReg RIP }
   writeReg vmcs { (← readReg vmcs) with guest_rsp := ← (read_gpr (os := 64) RSP) }
   writeReg vmcs { (← readReg vmcs) with guest_rflags := ← (read_rflags ()) }
@@ -1720,30 +1662,18 @@ def complete_vm_exit (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :=
   writeReg vmcs { (← readReg vmcs) with guest_ds_selector := ← (read_segreg DS) }
   writeReg vmcs { (← readReg vmcs) with guest_fs_selector := ← (read_segreg FS) }
   writeReg vmcs { (← readReg vmcs) with guest_gs_selector := ← (read_segreg GS) }
-  writeReg vmcs { (← readReg vmcs) with guest_es_base := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) ES).seg_base) }
-  writeReg vmcs { (← readReg vmcs) with guest_cs_base := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) CS).seg_base) }
-  writeReg vmcs { (← readReg vmcs) with guest_ss_base := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) SS).seg_base) }
-  writeReg vmcs { (← readReg vmcs) with guest_ds_base := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) DS).seg_base) }
-  writeReg vmcs { (← readReg vmcs) with guest_fs_base := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) FS).seg_base) }
-  writeReg vmcs { (← readReg vmcs) with guest_gs_base := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) GS).seg_base) }
-  writeReg vmcs { (← readReg vmcs) with guest_es_limit := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) ES).seg_limit) }
-  writeReg vmcs { (← readReg vmcs) with guest_cs_limit := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) CS).seg_limit) }
-  writeReg vmcs { (← readReg vmcs) with guest_ss_limit := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) SS).seg_limit) }
-  writeReg vmcs { (← readReg vmcs) with guest_ds_limit := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) DS).seg_limit) }
-  writeReg vmcs { (← readReg vmcs) with guest_fs_limit := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) FS).seg_limit) }
-  writeReg vmcs { (← readReg vmcs) with guest_gs_limit := ← (pure (GetElem?.getElem!
-        (← readReg SegCache) GS).seg_limit) }
+  writeReg vmcs { (← readReg vmcs) with guest_es_base := ← (pure (GetElem?.getElem! (← readReg SegCache) ES).seg_base) }
+  writeReg vmcs { (← readReg vmcs) with guest_cs_base := ← (pure (GetElem?.getElem! (← readReg SegCache) CS).seg_base) }
+  writeReg vmcs { (← readReg vmcs) with guest_ss_base := ← (pure (GetElem?.getElem! (← readReg SegCache) SS).seg_base) }
+  writeReg vmcs { (← readReg vmcs) with guest_ds_base := ← (pure (GetElem?.getElem! (← readReg SegCache) DS).seg_base) }
+  writeReg vmcs { (← readReg vmcs) with guest_fs_base := ← (pure (GetElem?.getElem! (← readReg SegCache) FS).seg_base) }
+  writeReg vmcs { (← readReg vmcs) with guest_gs_base := ← (pure (GetElem?.getElem! (← readReg SegCache) GS).seg_base) }
+  writeReg vmcs { (← readReg vmcs) with guest_es_limit := ← (pure (GetElem?.getElem! (← readReg SegCache) ES).seg_limit) }
+  writeReg vmcs { (← readReg vmcs) with guest_cs_limit := ← (pure (GetElem?.getElem! (← readReg SegCache) CS).seg_limit) }
+  writeReg vmcs { (← readReg vmcs) with guest_ss_limit := ← (pure (GetElem?.getElem! (← readReg SegCache) SS).seg_limit) }
+  writeReg vmcs { (← readReg vmcs) with guest_ds_limit := ← (pure (GetElem?.getElem! (← readReg SegCache) DS).seg_limit) }
+  writeReg vmcs { (← readReg vmcs) with guest_fs_limit := ← (pure (GetElem?.getElem! (← readReg SegCache) FS).seg_limit) }
+  writeReg vmcs { (← readReg vmcs) with guest_gs_limit := ← (pure (GetElem?.getElem! (← readReg SegCache) GS).seg_limit) }
   writeReg vmcs { (← readReg vmcs) with guest_es_access := ← (encode_seg_access ES) }
   writeReg vmcs { (← readReg vmcs) with guest_cs_access := ← (encode_seg_access CS) }
   writeReg vmcs { (← readReg vmcs) with guest_ss_access := ← (encode_seg_access SS) }
@@ -1751,16 +1681,13 @@ def complete_vm_exit (reason : (BitVec 32)) (qual : (BitVec 64)) : SailM Unit :=
   writeReg vmcs { (← readReg vmcs) with guest_fs_access := ← (encode_seg_access FS) }
   writeReg vmcs { (← readReg vmcs) with guest_gs_access := ← (encode_seg_access GS) }
   writeReg vmcs { (← readReg vmcs) with guest_gdtr_base := ← readReg GDTR_base }
-  writeReg vmcs { (← readReg vmcs) with guest_gdtr_limit := ← (pure (zero_extend (m := 32)
-        (← readReg GDTR_limit))) }
+  writeReg vmcs { (← readReg vmcs) with guest_gdtr_limit := ← (pure (zero_extend (m := 32) (← readReg GDTR_limit))) }
   writeReg vmcs { (← readReg vmcs) with guest_idtr_base := ← readReg IDTR_base }
-  writeReg vmcs { (← readReg vmcs) with guest_idtr_limit := ← (pure (zero_extend (m := 32)
-        (← readReg IDTR_limit))) }
+  writeReg vmcs { (← readReg vmcs) with guest_idtr_limit := ← (pure (zero_extend (m := 32) (← readReg IDTR_limit))) }
   writeReg vmcs { (← readReg vmcs) with guest_tr_selector := ← readReg TR }
   writeReg vmcs { (← readReg vmcs) with guest_tr_base := ← readReg TR_base }
   writeReg vmcs { (← readReg vmcs) with guest_tr_limit := ← readReg TR_limit }
-  writeReg vmcs { (← readReg vmcs) with guest_tr_access := ← (pure (Sail.BitVec.updateSubrange
-        (← readReg vmcs).guest_tr_access 3 0 (← readReg TR_type))) }
+  writeReg vmcs { (← readReg vmcs) with guest_tr_access := ← (pure (Sail.BitVec.updateSubrange (← readReg vmcs).guest_tr_access 3 0 (← readReg TR_type))) }
   writeReg vmcs { (← readReg vmcs) with guest_ldtr_selector := ← readReg LDTR }
   writeReg vmcs { (← readReg vmcs) with guest_ldtr_base := ← readReg LDTR_base }
   writeReg vmcs { (← readReg vmcs) with guest_ldtr_limit := ← readReg LDTR_limit }
@@ -1793,8 +1720,7 @@ def vmx_exit_cpuid (_ : Unit) : SailM Unit := do
   if ((← readReg in_vmx_non_root) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_CPUID, 0x0000000000000000#64))))
   else (pure ())
 
@@ -1802,8 +1728,7 @@ def vmx_exit_invd (_ : Unit) : SailM Unit := do
   if ((← readReg in_vmx_non_root) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_INVD, 0x0000000000000000#64))))
   else (pure ())
 
@@ -1811,8 +1736,7 @@ def vmx_exit_xsetbv (_ : Unit) : SailM Unit := do
   if ((← readReg in_vmx_non_root) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_XSETBV, 0x0000000000000000#64))))
   else (pure ())
 
@@ -1820,8 +1744,7 @@ def vmx_exit_vmx_insn (reason : (BitVec 32)) : SailM Unit := do
   if ((← readReg in_vmx_non_root) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (reason, 0x0000000000000000#64))))
   else (pure ())
 
@@ -1829,8 +1752,7 @@ def vmx_exit_if_hlt (_ : Unit) : SailM Unit := do
   if (((← readReg in_vmx_non_root) && ((BitVec.access (← readReg vmcs).primary_proc_controls 7) == 1#1)) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_HLT, 0x0000000000000000#64))))
   else (pure ())
 
@@ -1838,8 +1760,7 @@ def vmx_exit_if_invlpg (linear_addr : (BitVec 64)) : SailM Unit := do
   if (((← readReg in_vmx_non_root) && ((BitVec.access (← readReg vmcs).primary_proc_controls 9) == 1#1)) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_INVLPG, linear_addr))))
   else (pure ())
 
@@ -1991,8 +1912,7 @@ def vmx_exit_descriptor (reason : (BitVec 32)) (modrm : (BitVec 8)) (pfx : Prefi
   let info : dword :=
     (Sail.BitVec.updateSubrange info 17 15 (to_bits (l := 3) (resolve_seg pfx seg)))
   writeReg vmcs { (← readReg vmcs) with exit_instr_info := info }
-  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-        ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
   sailThrow ((VMExit (reason, disp)))
 
 def vmx_exit_if_rdpmc (_ : Unit) : SailM Unit := do
@@ -2000,8 +1920,7 @@ def vmx_exit_if_rdpmc (_ : Unit) : SailM Unit := do
            (pure (((← readReg cur_cpl) == 0) || ((BitVec.access (← readReg CR4) 8) == 1#1)))))) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_RDPMC, (zeros (n := 64))))))
   else (pure ())
 
@@ -2015,8 +1934,7 @@ def vmx_exit_if_rdtsc (_ : Unit) : SailM Unit := do
   if (((← readReg in_vmx_non_root) && ((BitVec.access (← readReg vmcs).primary_proc_controls 12) == 1#1)) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_RDTSC, 0x0000000000000000#64))))
   else (pure ())
 
@@ -2070,8 +1988,7 @@ def vmx_exit_if_rdmsr (_ : Unit) : SailM Unit := do
       if (should_exit : Bool)
       then
         (do
-          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
           sailThrow ((VMExit (VMEXIT_RDMSR, 0x0000000000000000#64))))
       else (pure ()))
   else (pure ())
@@ -2087,8 +2004,7 @@ def vmx_exit_if_wrmsr (_ : Unit) : SailM Unit := do
       if (should_exit : Bool)
       then
         (do
-          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
           sailThrow ((VMExit (VMEXIT_WRMSR, 0x0000000000000000#64))))
       else (pure ()))
   else (pure ())
@@ -2097,8 +2013,7 @@ def vmx_exit_if_dr_access (_ : Unit) : SailM Unit := do
   if (((← readReg in_vmx_non_root) && ((BitVec.access (← readReg vmcs).primary_proc_controls 23) == 1#1)) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_DR_ACCESS, 0x0000000000000000#64))))
   else (pure ())
 
@@ -2193,8 +2108,7 @@ def check_io_access (port : (BitVec 16)) (size : Nat) (is_in : Bool) (form : IOF
         else 0x0000000000000000#64
       let qual : qword :=
         (size_enc ||| (dir_bit ||| (form_bits ||| (shiftl (zero_extend (m := 64) port) 16))))
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_IO_INSTRUCTION, qual))))
   else (pure ())
 
@@ -2202,8 +2116,7 @@ def vmx_exit_if_pause (_ : Unit) : SailM Unit := do
   if (((← readReg in_vmx_non_root) && ((BitVec.access (← readReg vmcs).primary_proc_controls 30) == 1#1)) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_PAUSE, 0x0000000000000000#64))))
   else (pure ())
 
@@ -2215,8 +2128,7 @@ def vmx_exit_if_wbinvd (_ : Unit) : SailM Unit := do
                (← readReg vmcs).secondary_proc_controls 6) == 1#1)) : Bool)
       then
         (do
-          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
           sailThrow ((VMExit (VMEXIT_WBINVD, 0x0000000000000000#64))))
       else (pure ()))
   else (pure ())
@@ -2236,8 +2148,7 @@ def vmx_exit_if_rdtscp (_ : Unit) : SailM Unit := do
   if (((← readReg in_vmx_non_root) && ((BitVec.access (← readReg vmcs).primary_proc_controls 12) == 1#1)) : Bool)
   then
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-            ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
       sailThrow ((VMExit (VMEXIT_RDTSCP, 0x0000000000000000#64))))
   else (pure ())
 
@@ -2269,8 +2180,7 @@ def vmx_prepare_cr_write (cr_idx : Nat) (reg : Nat) (source : (BitVec 64)) : Sai
           let qual : qword :=
             (zero_extend (m := 64)
               ((to_bits (l := 4) reg) +++ (0x0#4 +++ (to_bits (l := 4) cr_idx))))
-          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
           sailThrow ((VMExit (VMEXIT_CR_ACCESS, qual))))
       else (pure ())
       let value := ((source &&& (Complement.complement owned)) ||| (actual &&& owned))
@@ -2330,7 +2240,7 @@ def vmx_cr_read_shadow (cr_idx : Nat) : SailM (Option (BitVec 64)) := do
       | 8 =>
         (do
           if ((← (vmx_tpr_shadow ())) : Bool)
-          then
+          then do
             (pure (some (zero_extend (m := 64) (Sail.BitVec.extractLsb (← (read_vtpr ())) 7 4))))
           else (pure none))
       | _ => (pure none))

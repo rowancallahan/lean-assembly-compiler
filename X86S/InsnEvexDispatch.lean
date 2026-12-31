@@ -82,21 +82,7 @@ def decode_evex_with_p0 (p0 : (BitVec 8)) : SailM (Prefixes × Nat) := do
   let legacy ← (( do (pure (bne (← readReg cur_mode) LongMode)) ) : SailM Bool )
   let mmm : Nat := (BitVec.toNatInt (Sail.BitVec.extractLsb p0 2 0))
   let pfx ← do
-    (pure { (default_prefixes ()) with evex_present := true, has_rex := true, rex_r := (Complement.complement
-          (BitVec.access p0 7)), rex_x := (Complement.complement (BitVec.access p0 6)), rex_b := if (legacy : Bool)
-        then 0#1
-        else (Complement.complement (BitVec.access p0 5)), evex_rr := if (legacy : Bool)
-        then 0#1
-        else (Complement.complement (BitVec.access p0 4)), rex_w := ((BitVec.access p1 7) == 1#1), vex_w := ((BitVec.access
-            p1 7) == 1#1), evex_vvvvv := ← if ((legacy && ((← readReg vendor) == Vendor_AMD)) : Bool)
-        then (pure (BitVec.toNatInt (Complement.complement (Sail.BitVec.extractLsb p1 6 3))))
-        else
-          (pure (BitVec.toNatInt
-              (Complement.complement ((BitVec.access p2 3) +++ (Sail.BitVec.extractLsb p1 6 3))))), has_opsize := ((Sail.BitVec.extractLsb
-            p1 1 0) == 0b01#2), has_rep := ((Sail.BitVec.extractLsb p1 1 0) == 0b10#2), has_repne := ((Sail.BitVec.extractLsb
-            p1 1 0) == 0b11#2), evex_z := (BitVec.access p2 7), evex_ll := (BitVec.toNatInt
-          (Sail.BitVec.extractLsb p2 6 5)), evex_b := ((BitVec.access p2 4) == 1#1), evex_aaa := (BitVec.toNatInt
-          (Sail.BitVec.extractLsb p2 2 0)), vex_present := true })
+    (pure { (default_prefixes ()) with evex_present := true, has_rex := true, rex_r := (Complement.complement (BitVec.access p0 7)), rex_x := (Complement.complement (BitVec.access p0 6)), rex_b := if (legacy : Bool) then 0#1 else (Complement.complement (BitVec.access p0 5)), evex_rr := if (legacy : Bool) then 0#1 else (Complement.complement (BitVec.access p0 4)), rex_w := ((BitVec.access p1 7) == 1#1), vex_w := ((BitVec.access p1 7) == 1#1), evex_vvvvv := ← if ((legacy && ((← readReg vendor) == Vendor_AMD)) : Bool) then (pure (BitVec.toNatInt (Complement.complement (Sail.BitVec.extractLsb p1 6 3)))) else do (pure (BitVec.toNatInt (Complement.complement ((BitVec.access p2 3) +++ (Sail.BitVec.extractLsb p1 6 3))))), has_opsize := ((Sail.BitVec.extractLsb p1 1 0) == 0b01#2), has_rep := ((Sail.BitVec.extractLsb p1 1 0) == 0b10#2), has_repne := ((Sail.BitVec.extractLsb p1 1 0) == 0b11#2), evex_z := (BitVec.access p2 7), evex_ll := (BitVec.toNatInt (Sail.BitVec.extractLsb p2 6 5)), evex_b := ((BitVec.access p2 4) == 1#1), evex_aaa := (BitVec.toNatInt (Sail.BitVec.extractLsb p2 2 0)), vex_present := true })
   (pure (pfx, mmm))
 
 def dispatch_evex_0f (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit := do

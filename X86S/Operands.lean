@@ -246,7 +246,7 @@ def opsize_rel (pfx : Prefixes) : SailM Int := do
 def valid_near_target (target : (BitVec 64)) : SailM Bool := do
   if (((← readReg cur_mode) == LongMode) : Bool)
   then (is_canonical_linear target)
-  else
+  else do
     (pure ((BitVec.toNatInt target) ≤b (BitVec.toNatInt
           (GetElem?.getElem! (← readReg SegCache) CS).seg_limit)))
 

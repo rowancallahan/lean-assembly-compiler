@@ -165,7 +165,7 @@ def decode_vsib_vex (modrm : (BitVec 8)) (pfx : Prefixes) : SailM VSIB := do
 /-- Type quantifiers: mask_idx : Nat, dst : Nat, vl : Nat, iw : Nat, ew : Nat, List.elem vl
   [128, 256] ∧ List.elem iw [32, 64] ∧ List.elem ew [32, 64], 0 ≤ dst ∧ dst ≤ 31, 0 ≤
   mask_idx ∧ mask_idx ≤ 31 -/
-def vex_gather {vl : _} (iw : Nat) (ew : Nat) (dst : Nat) (mask_idx : Nat) (vsib : VSIB) : SailM Unit := do
+def vex_gather {vl : Nat} (iw : Nat) (ew : Nat) (dst : Nat) (mask_idx : Nat) (vsib : VSIB) : SailM Unit := do
   let n :=
     (Int.tdiv vl
       (if ((iw ≥b ew) : Bool)

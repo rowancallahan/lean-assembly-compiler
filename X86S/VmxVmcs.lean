@@ -223,43 +223,35 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x00000800 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_es_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_es_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x00000802 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_cs_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_cs_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x00000804 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_ss_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_ss_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x00000806 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_ds_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_ds_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x00000808 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_fs_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_fs_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x0000080A =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_gs_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_gs_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x0000080C =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_ldtr_selector := (Sail.BitVec.extractLsb value
-          15 0) }
+      writeReg vmcs { (← readReg vmcs) with guest_ldtr_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x0000080E =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_tr_selector := (Sail.BitVec.extractLsb value 15
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_tr_selector := (Sail.BitVec.extractLsb value 15 0) }
       (pure true))
   | 0x00000C00 =>
     (do
@@ -364,23 +356,19 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x0000280A =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-            (← readReg vmcs).guest_pdpte 0 value)) }
+      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 0 value)) }
       (pure true))
   | 0x0000280C =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-            (← readReg vmcs).guest_pdpte 1 value)) }
+      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 1 value)) }
       (pure true))
   | 0x0000280E =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-            (← readReg vmcs).guest_pdpte 2 value)) }
+      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 2 value)) }
       (pure true))
   | 0x00002810 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-            (← readReg vmcs).guest_pdpte 3 value)) }
+      writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 3 value)) }
       (pure true))
   | 0x00002C00 =>
     (do
@@ -396,13 +384,11 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x00004000 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with pin_based_controls := (Sail.BitVec.extractLsb value 31
-          0) }
+      writeReg vmcs { (← readReg vmcs) with pin_based_controls := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004002 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with primary_proc_controls := (Sail.BitVec.extractLsb value
-          31 0) }
+      writeReg vmcs { (← readReg vmcs) with primary_proc_controls := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004004 =>
     (do
@@ -410,13 +396,11 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x00004006 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with page_fault_error_mask := (Sail.BitVec.extractLsb value
-          31 0) }
+      writeReg vmcs { (← readReg vmcs) with page_fault_error_mask := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004008 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with page_fault_error_match := (Sail.BitVec.extractLsb
-          value 31 0) }
+      writeReg vmcs { (← readReg vmcs) with page_fault_error_match := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x0000400A =>
     (do
@@ -428,13 +412,11 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x0000400E =>
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_msr_store_count := (Sail.BitVec.extractLsb value
-          31 0) }
+      writeReg vmcs { (← readReg vmcs) with exit_msr_store_count := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004010 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with exit_msr_load_count := (Sail.BitVec.extractLsb value
-          31 0) }
+      writeReg vmcs { (← readReg vmcs) with exit_msr_load_count := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004012 =>
     (do
@@ -442,23 +424,19 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x00004014 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with entry_msr_load_count := (Sail.BitVec.extractLsb value
-          31 0) }
+      writeReg vmcs { (← readReg vmcs) with entry_msr_load_count := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004016 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with entry_interruption_info := (Sail.BitVec.extractLsb
-          value 31 0) }
+      writeReg vmcs { (← readReg vmcs) with entry_interruption_info := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004018 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with entry_exception_errcode := (Sail.BitVec.extractLsb
-          value 31 0) }
+      writeReg vmcs { (← readReg vmcs) with entry_exception_errcode := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x0000401A =>
     (do
-      writeReg vmcs { (← readReg vmcs) with entry_instr_length := (Sail.BitVec.extractLsb value 31
-          0) }
+      writeReg vmcs { (← readReg vmcs) with entry_instr_length := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x0000401C =>
     (do
@@ -466,8 +444,7 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x0000401E =>
     (do
-      writeReg vmcs { (← readReg vmcs) with secondary_proc_controls := (Sail.BitVec.extractLsb
-          value 31 0) }
+      writeReg vmcs { (← readReg vmcs) with secondary_proc_controls := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004400 => (pure false)
   | 0x00004402 => (pure false)
@@ -543,8 +520,7 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x00004820 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_ldtr_access := (Sail.BitVec.extractLsb value 31
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_ldtr_access := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004822 =>
     (do
@@ -552,13 +528,11 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x00004824 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_interruptibility := (Sail.BitVec.extractLsb
-          value 31 0) }
+      writeReg vmcs { (← readReg vmcs) with guest_interruptibility := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004826 =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_activity_state := (Sail.BitVec.extractLsb value
-          31 0) }
+      writeReg vmcs { (← readReg vmcs) with guest_activity_state := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004828 =>
     (do
@@ -566,8 +540,7 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
       (pure true))
   | 0x0000482A =>
     (do
-      writeReg vmcs { (← readReg vmcs) with guest_sysenter_cs := (Sail.BitVec.extractLsb value 31
-          0) }
+      writeReg vmcs { (← readReg vmcs) with guest_sysenter_cs := (Sail.BitVec.extractLsb value 31 0) }
       (pure true))
   | 0x00004C00 =>
     (do
@@ -908,268 +881,143 @@ def vmcs_serialize (pa : (BitVec 64)) (d : VMCS_data) : SailM Unit := do
 
 def vmcs_deserialize (pa : (BitVec 64)) : SailM Unit := do
   let base : qword := (BitVec.addInt pa 8)
-  writeReg vmcs { (← readReg vmcs) with pin_based_controls := ← (vmcs_get 32 pa
-      (BitVec.addInt base 0)) }
-  writeReg vmcs { (← readReg vmcs) with primary_proc_controls := ← (vmcs_get 32 pa
-      (BitVec.addInt base 4)) }
-  writeReg vmcs { (← readReg vmcs) with secondary_proc_controls := ← (vmcs_get 32 pa
-      (BitVec.addInt base 8)) }
-  writeReg vmcs { (← readReg vmcs) with exception_bitmap := ← (vmcs_get 32 pa
-      (BitVec.addInt base 12)) }
+  writeReg vmcs { (← readReg vmcs) with pin_based_controls := ← (vmcs_get 32 pa (BitVec.addInt base 0)) }
+  writeReg vmcs { (← readReg vmcs) with primary_proc_controls := ← (vmcs_get 32 pa (BitVec.addInt base 4)) }
+  writeReg vmcs { (← readReg vmcs) with secondary_proc_controls := ← (vmcs_get 32 pa (BitVec.addInt base 8)) }
+  writeReg vmcs { (← readReg vmcs) with exception_bitmap := ← (vmcs_get 32 pa (BitVec.addInt base 12)) }
   writeReg vmcs { (← readReg vmcs) with io_bitmap_a := ← (vmcs_get 64 pa (BitVec.addInt base 16)) }
   writeReg vmcs { (← readReg vmcs) with io_bitmap_b := ← (vmcs_get 64 pa (BitVec.addInt base 24)) }
   writeReg vmcs { (← readReg vmcs) with msr_bitmap := ← (vmcs_get 64 pa (BitVec.addInt base 32)) }
   writeReg vmcs { (← readReg vmcs) with tsc_offset := ← (vmcs_get 64 pa (BitVec.addInt base 40)) }
-  writeReg vmcs { (← readReg vmcs) with cr0_guest_host_mask := ← (vmcs_get 64 pa
-      (BitVec.addInt base 48)) }
-  writeReg vmcs { (← readReg vmcs) with cr0_read_shadow := ← (vmcs_get 64 pa
-      (BitVec.addInt base 56)) }
-  writeReg vmcs { (← readReg vmcs) with cr4_guest_host_mask := ← (vmcs_get 64 pa
-      (BitVec.addInt base 64)) }
-  writeReg vmcs { (← readReg vmcs) with cr4_read_shadow := ← (vmcs_get 64 pa
-      (BitVec.addInt base 72)) }
-  writeReg vmcs { (← readReg vmcs) with cr3_target_count := ← (vmcs_get 32 pa
-      (BitVec.addInt base 80)) }
-  writeReg vmcs { (← readReg vmcs) with cr3_target_0 := ← (vmcs_get 64 pa
-      (BitVec.addInt base 84)) }
-  writeReg vmcs { (← readReg vmcs) with cr3_target_1 := ← (vmcs_get 64 pa
-      (BitVec.addInt base 92)) }
-  writeReg vmcs { (← readReg vmcs) with cr3_target_2 := ← (vmcs_get 64 pa
-      (BitVec.addInt base 100)) }
-  writeReg vmcs { (← readReg vmcs) with cr3_target_3 := ← (vmcs_get 64 pa
-      (BitVec.addInt base 108)) }
+  writeReg vmcs { (← readReg vmcs) with cr0_guest_host_mask := ← (vmcs_get 64 pa (BitVec.addInt base 48)) }
+  writeReg vmcs { (← readReg vmcs) with cr0_read_shadow := ← (vmcs_get 64 pa (BitVec.addInt base 56)) }
+  writeReg vmcs { (← readReg vmcs) with cr4_guest_host_mask := ← (vmcs_get 64 pa (BitVec.addInt base 64)) }
+  writeReg vmcs { (← readReg vmcs) with cr4_read_shadow := ← (vmcs_get 64 pa (BitVec.addInt base 72)) }
+  writeReg vmcs { (← readReg vmcs) with cr3_target_count := ← (vmcs_get 32 pa (BitVec.addInt base 80)) }
+  writeReg vmcs { (← readReg vmcs) with cr3_target_0 := ← (vmcs_get 64 pa (BitVec.addInt base 84)) }
+  writeReg vmcs { (← readReg vmcs) with cr3_target_1 := ← (vmcs_get 64 pa (BitVec.addInt base 92)) }
+  writeReg vmcs { (← readReg vmcs) with cr3_target_2 := ← (vmcs_get 64 pa (BitVec.addInt base 100)) }
+  writeReg vmcs { (← readReg vmcs) with cr3_target_3 := ← (vmcs_get 64 pa (BitVec.addInt base 108)) }
   writeReg vmcs { (← readReg vmcs) with vpid := ← (vmcs_get 16 pa (BitVec.addInt base 116)) }
   let exit_base : qword := (BitVec.addInt base 126)
-  writeReg vmcs { (← readReg vmcs) with exit_controls := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_base 0)) }
-  writeReg vmcs { (← readReg vmcs) with exit_msr_store_count := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_base 4)) }
-  writeReg vmcs { (← readReg vmcs) with exit_msr_store_addr := ← (vmcs_get 64 pa
-      (BitVec.addInt exit_base 8)) }
-  writeReg vmcs { (← readReg vmcs) with exit_msr_load_count := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_base 16)) }
-  writeReg vmcs { (← readReg vmcs) with exit_msr_load_addr := ← (vmcs_get 64 pa
-      (BitVec.addInt exit_base 20)) }
+  writeReg vmcs { (← readReg vmcs) with exit_controls := ← (vmcs_get 32 pa (BitVec.addInt exit_base 0)) }
+  writeReg vmcs { (← readReg vmcs) with exit_msr_store_count := ← (vmcs_get 32 pa (BitVec.addInt exit_base 4)) }
+  writeReg vmcs { (← readReg vmcs) with exit_msr_store_addr := ← (vmcs_get 64 pa (BitVec.addInt exit_base 8)) }
+  writeReg vmcs { (← readReg vmcs) with exit_msr_load_count := ← (vmcs_get 32 pa (BitVec.addInt exit_base 16)) }
+  writeReg vmcs { (← readReg vmcs) with exit_msr_load_addr := ← (vmcs_get 64 pa (BitVec.addInt exit_base 20)) }
   let entry_base : qword := (BitVec.addInt base 154)
-  writeReg vmcs { (← readReg vmcs) with entry_controls := ← (vmcs_get 32 pa
-      (BitVec.addInt entry_base 0)) }
-  writeReg vmcs { (← readReg vmcs) with entry_msr_load_count := ← (vmcs_get 32 pa
-      (BitVec.addInt entry_base 4)) }
-  writeReg vmcs { (← readReg vmcs) with entry_msr_load_addr := ← (vmcs_get 64 pa
-      (BitVec.addInt entry_base 8)) }
-  writeReg vmcs { (← readReg vmcs) with entry_interruption_info := ← (vmcs_get 32 pa
-      (BitVec.addInt entry_base 16)) }
-  writeReg vmcs { (← readReg vmcs) with entry_exception_errcode := ← (vmcs_get 32 pa
-      (BitVec.addInt entry_base 20)) }
-  writeReg vmcs { (← readReg vmcs) with entry_instr_length := ← (vmcs_get 32 pa
-      (BitVec.addInt entry_base 24)) }
+  writeReg vmcs { (← readReg vmcs) with entry_controls := ← (vmcs_get 32 pa (BitVec.addInt entry_base 0)) }
+  writeReg vmcs { (← readReg vmcs) with entry_msr_load_count := ← (vmcs_get 32 pa (BitVec.addInt entry_base 4)) }
+  writeReg vmcs { (← readReg vmcs) with entry_msr_load_addr := ← (vmcs_get 64 pa (BitVec.addInt entry_base 8)) }
+  writeReg vmcs { (← readReg vmcs) with entry_interruption_info := ← (vmcs_get 32 pa (BitVec.addInt entry_base 16)) }
+  writeReg vmcs { (← readReg vmcs) with entry_exception_errcode := ← (vmcs_get 32 pa (BitVec.addInt entry_base 20)) }
+  writeReg vmcs { (← readReg vmcs) with entry_instr_length := ← (vmcs_get 32 pa (BitVec.addInt entry_base 24)) }
   let guest_base : qword := (BitVec.addInt base 186)
-  writeReg vmcs { (← readReg vmcs) with guest_cr0 := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 0)) }
-  writeReg vmcs { (← readReg vmcs) with guest_cr3 := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 8)) }
-  writeReg vmcs { (← readReg vmcs) with guest_cr4 := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 16)) }
-  writeReg vmcs { (← readReg vmcs) with guest_dr7 := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 24)) }
-  writeReg vmcs { (← readReg vmcs) with guest_rsp := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 32)) }
-  writeReg vmcs { (← readReg vmcs) with guest_rip := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 40)) }
-  writeReg vmcs { (← readReg vmcs) with guest_rflags := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 48)) }
-  writeReg vmcs { (← readReg vmcs) with guest_es_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 56)) }
-  writeReg vmcs { (← readReg vmcs) with guest_cs_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 58)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ss_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 60)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ds_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 62)) }
-  writeReg vmcs { (← readReg vmcs) with guest_fs_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 64)) }
-  writeReg vmcs { (← readReg vmcs) with guest_gs_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 66)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ldtr_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 68)) }
-  writeReg vmcs { (← readReg vmcs) with guest_tr_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt guest_base 70)) }
-  writeReg vmcs { (← readReg vmcs) with guest_es_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 72)) }
-  writeReg vmcs { (← readReg vmcs) with guest_cs_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 80)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ss_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 88)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ds_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 96)) }
-  writeReg vmcs { (← readReg vmcs) with guest_fs_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 104)) }
-  writeReg vmcs { (← readReg vmcs) with guest_gs_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 112)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ldtr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 120)) }
-  writeReg vmcs { (← readReg vmcs) with guest_tr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 128)) }
-  writeReg vmcs { (← readReg vmcs) with guest_es_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 136)) }
-  writeReg vmcs { (← readReg vmcs) with guest_cs_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 140)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ss_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 144)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ds_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 148)) }
-  writeReg vmcs { (← readReg vmcs) with guest_fs_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 152)) }
-  writeReg vmcs { (← readReg vmcs) with guest_gs_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 156)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ldtr_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 160)) }
-  writeReg vmcs { (← readReg vmcs) with guest_tr_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 164)) }
-  writeReg vmcs { (← readReg vmcs) with guest_es_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 168)) }
-  writeReg vmcs { (← readReg vmcs) with guest_cs_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 172)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ss_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 176)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ds_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 180)) }
-  writeReg vmcs { (← readReg vmcs) with guest_fs_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 184)) }
-  writeReg vmcs { (← readReg vmcs) with guest_gs_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 188)) }
-  writeReg vmcs { (← readReg vmcs) with guest_ldtr_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 192)) }
-  writeReg vmcs { (← readReg vmcs) with guest_tr_access := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 196)) }
-  writeReg vmcs { (← readReg vmcs) with guest_gdtr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 200)) }
-  writeReg vmcs { (← readReg vmcs) with guest_gdtr_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 208)) }
-  writeReg vmcs { (← readReg vmcs) with guest_idtr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 212)) }
-  writeReg vmcs { (← readReg vmcs) with guest_idtr_limit := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 220)) }
-  writeReg vmcs { (← readReg vmcs) with guest_efer := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 224)) }
-  writeReg vmcs { (← readReg vmcs) with guest_debugctl := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 232)) }
-  writeReg vmcs { (← readReg vmcs) with guest_sysenter_cs := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 240)) }
-  writeReg vmcs { (← readReg vmcs) with guest_sysenter_esp := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 244)) }
-  writeReg vmcs { (← readReg vmcs) with guest_sysenter_eip := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 252)) }
-  writeReg vmcs { (← readReg vmcs) with guest_activity_state := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 260)) }
-  writeReg vmcs { (← readReg vmcs) with guest_interruptibility := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 264)) }
-  writeReg vmcs { (← readReg vmcs) with guest_pending_dbg_exc := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 268)) }
-  writeReg vmcs { (← readReg vmcs) with guest_vmcs_link_pointer := ← (vmcs_get 64 pa
-      (BitVec.addInt guest_base 276)) }
-  writeReg vmcs { (← readReg vmcs) with guest_smbase := ← (vmcs_get 32 pa
-      (BitVec.addInt guest_base 284)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cr0 := ← (vmcs_get 64 pa (BitVec.addInt guest_base 0)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cr3 := ← (vmcs_get 64 pa (BitVec.addInt guest_base 8)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cr4 := ← (vmcs_get 64 pa (BitVec.addInt guest_base 16)) }
+  writeReg vmcs { (← readReg vmcs) with guest_dr7 := ← (vmcs_get 64 pa (BitVec.addInt guest_base 24)) }
+  writeReg vmcs { (← readReg vmcs) with guest_rsp := ← (vmcs_get 64 pa (BitVec.addInt guest_base 32)) }
+  writeReg vmcs { (← readReg vmcs) with guest_rip := ← (vmcs_get 64 pa (BitVec.addInt guest_base 40)) }
+  writeReg vmcs { (← readReg vmcs) with guest_rflags := ← (vmcs_get 64 pa (BitVec.addInt guest_base 48)) }
+  writeReg vmcs { (← readReg vmcs) with guest_es_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 56)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cs_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 58)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ss_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 60)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ds_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 62)) }
+  writeReg vmcs { (← readReg vmcs) with guest_fs_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 64)) }
+  writeReg vmcs { (← readReg vmcs) with guest_gs_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 66)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ldtr_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 68)) }
+  writeReg vmcs { (← readReg vmcs) with guest_tr_selector := ← (vmcs_get 16 pa (BitVec.addInt guest_base 70)) }
+  writeReg vmcs { (← readReg vmcs) with guest_es_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 72)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cs_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 80)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ss_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 88)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ds_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 96)) }
+  writeReg vmcs { (← readReg vmcs) with guest_fs_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 104)) }
+  writeReg vmcs { (← readReg vmcs) with guest_gs_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 112)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ldtr_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 120)) }
+  writeReg vmcs { (← readReg vmcs) with guest_tr_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 128)) }
+  writeReg vmcs { (← readReg vmcs) with guest_es_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 136)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cs_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 140)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ss_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 144)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ds_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 148)) }
+  writeReg vmcs { (← readReg vmcs) with guest_fs_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 152)) }
+  writeReg vmcs { (← readReg vmcs) with guest_gs_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 156)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ldtr_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 160)) }
+  writeReg vmcs { (← readReg vmcs) with guest_tr_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 164)) }
+  writeReg vmcs { (← readReg vmcs) with guest_es_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 168)) }
+  writeReg vmcs { (← readReg vmcs) with guest_cs_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 172)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ss_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 176)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ds_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 180)) }
+  writeReg vmcs { (← readReg vmcs) with guest_fs_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 184)) }
+  writeReg vmcs { (← readReg vmcs) with guest_gs_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 188)) }
+  writeReg vmcs { (← readReg vmcs) with guest_ldtr_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 192)) }
+  writeReg vmcs { (← readReg vmcs) with guest_tr_access := ← (vmcs_get 32 pa (BitVec.addInt guest_base 196)) }
+  writeReg vmcs { (← readReg vmcs) with guest_gdtr_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 200)) }
+  writeReg vmcs { (← readReg vmcs) with guest_gdtr_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 208)) }
+  writeReg vmcs { (← readReg vmcs) with guest_idtr_base := ← (vmcs_get 64 pa (BitVec.addInt guest_base 212)) }
+  writeReg vmcs { (← readReg vmcs) with guest_idtr_limit := ← (vmcs_get 32 pa (BitVec.addInt guest_base 220)) }
+  writeReg vmcs { (← readReg vmcs) with guest_efer := ← (vmcs_get 64 pa (BitVec.addInt guest_base 224)) }
+  writeReg vmcs { (← readReg vmcs) with guest_debugctl := ← (vmcs_get 64 pa (BitVec.addInt guest_base 232)) }
+  writeReg vmcs { (← readReg vmcs) with guest_sysenter_cs := ← (vmcs_get 32 pa (BitVec.addInt guest_base 240)) }
+  writeReg vmcs { (← readReg vmcs) with guest_sysenter_esp := ← (vmcs_get 64 pa (BitVec.addInt guest_base 244)) }
+  writeReg vmcs { (← readReg vmcs) with guest_sysenter_eip := ← (vmcs_get 64 pa (BitVec.addInt guest_base 252)) }
+  writeReg vmcs { (← readReg vmcs) with guest_activity_state := ← (vmcs_get 32 pa (BitVec.addInt guest_base 260)) }
+  writeReg vmcs { (← readReg vmcs) with guest_interruptibility := ← (vmcs_get 32 pa (BitVec.addInt guest_base 264)) }
+  writeReg vmcs { (← readReg vmcs) with guest_pending_dbg_exc := ← (vmcs_get 64 pa (BitVec.addInt guest_base 268)) }
+  writeReg vmcs { (← readReg vmcs) with guest_vmcs_link_pointer := ← (vmcs_get 64 pa (BitVec.addInt guest_base 276)) }
+  writeReg vmcs { (← readReg vmcs) with guest_smbase := ← (vmcs_get 32 pa (BitVec.addInt guest_base 284)) }
   let host_base : qword := (BitVec.addInt base 474)
-  writeReg vmcs { (← readReg vmcs) with host_cr0 := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 0)) }
-  writeReg vmcs { (← readReg vmcs) with host_cr3 := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 8)) }
-  writeReg vmcs { (← readReg vmcs) with host_cr4 := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 16)) }
-  writeReg vmcs { (← readReg vmcs) with host_rsp := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 24)) }
-  writeReg vmcs { (← readReg vmcs) with host_rip := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 32)) }
-  writeReg vmcs { (← readReg vmcs) with host_es_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 40)) }
-  writeReg vmcs { (← readReg vmcs) with host_cs_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 42)) }
-  writeReg vmcs { (← readReg vmcs) with host_ss_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 44)) }
-  writeReg vmcs { (← readReg vmcs) with host_ds_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 46)) }
-  writeReg vmcs { (← readReg vmcs) with host_fs_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 48)) }
-  writeReg vmcs { (← readReg vmcs) with host_gs_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 50)) }
-  writeReg vmcs { (← readReg vmcs) with host_tr_selector := ← (vmcs_get 16 pa
-      (BitVec.addInt host_base 52)) }
-  writeReg vmcs { (← readReg vmcs) with host_fs_base := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 54)) }
-  writeReg vmcs { (← readReg vmcs) with host_gs_base := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 62)) }
-  writeReg vmcs { (← readReg vmcs) with host_tr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 70)) }
-  writeReg vmcs { (← readReg vmcs) with host_gdtr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 78)) }
-  writeReg vmcs { (← readReg vmcs) with host_idtr_base := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 86)) }
-  writeReg vmcs { (← readReg vmcs) with host_efer := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 94)) }
-  writeReg vmcs { (← readReg vmcs) with host_sysenter_cs := ← (vmcs_get 32 pa
-      (BitVec.addInt host_base 102)) }
-  writeReg vmcs { (← readReg vmcs) with host_sysenter_esp := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 106)) }
-  writeReg vmcs { (← readReg vmcs) with host_sysenter_eip := ← (vmcs_get 64 pa
-      (BitVec.addInt host_base 114)) }
+  writeReg vmcs { (← readReg vmcs) with host_cr0 := ← (vmcs_get 64 pa (BitVec.addInt host_base 0)) }
+  writeReg vmcs { (← readReg vmcs) with host_cr3 := ← (vmcs_get 64 pa (BitVec.addInt host_base 8)) }
+  writeReg vmcs { (← readReg vmcs) with host_cr4 := ← (vmcs_get 64 pa (BitVec.addInt host_base 16)) }
+  writeReg vmcs { (← readReg vmcs) with host_rsp := ← (vmcs_get 64 pa (BitVec.addInt host_base 24)) }
+  writeReg vmcs { (← readReg vmcs) with host_rip := ← (vmcs_get 64 pa (BitVec.addInt host_base 32)) }
+  writeReg vmcs { (← readReg vmcs) with host_es_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 40)) }
+  writeReg vmcs { (← readReg vmcs) with host_cs_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 42)) }
+  writeReg vmcs { (← readReg vmcs) with host_ss_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 44)) }
+  writeReg vmcs { (← readReg vmcs) with host_ds_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 46)) }
+  writeReg vmcs { (← readReg vmcs) with host_fs_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 48)) }
+  writeReg vmcs { (← readReg vmcs) with host_gs_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 50)) }
+  writeReg vmcs { (← readReg vmcs) with host_tr_selector := ← (vmcs_get 16 pa (BitVec.addInt host_base 52)) }
+  writeReg vmcs { (← readReg vmcs) with host_fs_base := ← (vmcs_get 64 pa (BitVec.addInt host_base 54)) }
+  writeReg vmcs { (← readReg vmcs) with host_gs_base := ← (vmcs_get 64 pa (BitVec.addInt host_base 62)) }
+  writeReg vmcs { (← readReg vmcs) with host_tr_base := ← (vmcs_get 64 pa (BitVec.addInt host_base 70)) }
+  writeReg vmcs { (← readReg vmcs) with host_gdtr_base := ← (vmcs_get 64 pa (BitVec.addInt host_base 78)) }
+  writeReg vmcs { (← readReg vmcs) with host_idtr_base := ← (vmcs_get 64 pa (BitVec.addInt host_base 86)) }
+  writeReg vmcs { (← readReg vmcs) with host_efer := ← (vmcs_get 64 pa (BitVec.addInt host_base 94)) }
+  writeReg vmcs { (← readReg vmcs) with host_sysenter_cs := ← (vmcs_get 32 pa (BitVec.addInt host_base 102)) }
+  writeReg vmcs { (← readReg vmcs) with host_sysenter_esp := ← (vmcs_get 64 pa (BitVec.addInt host_base 106)) }
+  writeReg vmcs { (← readReg vmcs) with host_sysenter_eip := ← (vmcs_get 64 pa (BitVec.addInt host_base 114)) }
   let exit_info_base : qword := (BitVec.addInt base 596)
-  writeReg vmcs { (← readReg vmcs) with exit_reason := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 0)) }
-  writeReg vmcs { (← readReg vmcs) with exit_qualification := ← (vmcs_get 64 pa
-      (BitVec.addInt exit_info_base 4)) }
-  writeReg vmcs { (← readReg vmcs) with exit_interruption_info := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 12)) }
-  writeReg vmcs { (← readReg vmcs) with exit_interruption_errcode := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 16)) }
-  writeReg vmcs { (← readReg vmcs) with idt_vectoring_info := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 20)) }
-  writeReg vmcs { (← readReg vmcs) with idt_vectoring_errcode := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 24)) }
-  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 28)) }
-  writeReg vmcs { (← readReg vmcs) with exit_instr_info := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 32)) }
-  writeReg vmcs { (← readReg vmcs) with guest_linear_address := ← (vmcs_get 64 pa
-      (BitVec.addInt exit_info_base 36)) }
-  writeReg vmcs { (← readReg vmcs) with guest_physical_address := ← (vmcs_get 64 pa
-      (BitVec.addInt exit_info_base 44)) }
-  writeReg vmcs { (← readReg vmcs) with vm_instruction_error := ← (vmcs_get 32 pa
-      (BitVec.addInt exit_info_base 52)) }
-  writeReg vmcs { (← readReg vmcs) with launch_state := ← (vmcs_get 32 pa
-      (BitVec.addInt base 656)) }
-  writeReg vmcs { (← readReg vmcs) with virtual_apic_page_addr := ← (vmcs_get 64 pa
-      (BitVec.addInt base 660)) }
-  writeReg vmcs { (← readReg vmcs) with page_fault_error_mask := ← (vmcs_get 32 pa
-      (BitVec.addInt base 668)) }
-  writeReg vmcs { (← readReg vmcs) with page_fault_error_match := ← (vmcs_get 32 pa
-      (BitVec.addInt base 672)) }
-  writeReg vmcs { (← readReg vmcs) with tpr_threshold := ← (vmcs_get 32 pa
-      (BitVec.addInt base 676)) }
+  writeReg vmcs { (← readReg vmcs) with exit_reason := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 0)) }
+  writeReg vmcs { (← readReg vmcs) with exit_qualification := ← (vmcs_get 64 pa (BitVec.addInt exit_info_base 4)) }
+  writeReg vmcs { (← readReg vmcs) with exit_interruption_info := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 12)) }
+  writeReg vmcs { (← readReg vmcs) with exit_interruption_errcode := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 16)) }
+  writeReg vmcs { (← readReg vmcs) with idt_vectoring_info := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 20)) }
+  writeReg vmcs { (← readReg vmcs) with idt_vectoring_errcode := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 24)) }
+  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 28)) }
+  writeReg vmcs { (← readReg vmcs) with exit_instr_info := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 32)) }
+  writeReg vmcs { (← readReg vmcs) with guest_linear_address := ← (vmcs_get 64 pa (BitVec.addInt exit_info_base 36)) }
+  writeReg vmcs { (← readReg vmcs) with guest_physical_address := ← (vmcs_get 64 pa (BitVec.addInt exit_info_base 44)) }
+  writeReg vmcs { (← readReg vmcs) with vm_instruction_error := ← (vmcs_get 32 pa (BitVec.addInt exit_info_base 52)) }
+  writeReg vmcs { (← readReg vmcs) with launch_state := ← (vmcs_get 32 pa (BitVec.addInt base 656)) }
+  writeReg vmcs { (← readReg vmcs) with virtual_apic_page_addr := ← (vmcs_get 64 pa (BitVec.addInt base 660)) }
+  writeReg vmcs { (← readReg vmcs) with page_fault_error_mask := ← (vmcs_get 32 pa (BitVec.addInt base 668)) }
+  writeReg vmcs { (← readReg vmcs) with page_fault_error_match := ← (vmcs_get 32 pa (BitVec.addInt base 672)) }
+  writeReg vmcs { (← readReg vmcs) with tpr_threshold := ← (vmcs_get 32 pa (BitVec.addInt base 676)) }
   writeReg vmcs { (← readReg vmcs) with guest_pat := ← (vmcs_get 64 pa (BitVec.addInt base 680)) }
   writeReg vmcs { (← readReg vmcs) with host_pat := ← (vmcs_get 64 pa (BitVec.addInt base 688)) }
-  writeReg vmcs { (← readReg vmcs) with ept_pointer := ← (vmcs_get 64 pa
-      (BitVec.addInt base 696)) }
-  writeReg vmcs { (← readReg vmcs) with vm_function_controls := ← (vmcs_get 64 pa
-      (BitVec.addInt base 704)) }
-  writeReg vmcs { (← readReg vmcs) with eptp_list_address := ← (vmcs_get 64 pa
-      (BitVec.addInt base 712)) }
-  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-        (← readReg vmcs).guest_pdpte 0 (← (vmcs_get 64 pa (BitVec.addInt base 720))))) }
-  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-        (← readReg vmcs).guest_pdpte 1 (← (vmcs_get 64 pa (BitVec.addInt base 728))))) }
-  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-        (← readReg vmcs).guest_pdpte 2 (← (vmcs_get 64 pa (BitVec.addInt base 736))))) }
-  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate
-        (← readReg vmcs).guest_pdpte 3 (← (vmcs_get 64 pa (BitVec.addInt base 744))))) }
-  writeReg vmcs { (← readReg vmcs) with executive_vmcs_pointer := ← (vmcs_get 64 pa
-      (BitVec.addInt base 752)) }
-  writeReg vmcs { (← readReg vmcs) with xss_exiting_bitmap := ← (vmcs_get 64 pa
-      (BitVec.addInt base 760)) }
-  writeReg vmcs { (← readReg vmcs) with guest_perf_global_ctrl := ← (vmcs_get 64 pa
-      (BitVec.addInt base 768)) }
-  writeReg vmcs { (← readReg vmcs) with host_perf_global_ctrl := ← (vmcs_get 64 pa
-      (BitVec.addInt base 776)) }
+  writeReg vmcs { (← readReg vmcs) with ept_pointer := ← (vmcs_get 64 pa (BitVec.addInt base 696)) }
+  writeReg vmcs { (← readReg vmcs) with vm_function_controls := ← (vmcs_get 64 pa (BitVec.addInt base 704)) }
+  writeReg vmcs { (← readReg vmcs) with eptp_list_address := ← (vmcs_get 64 pa (BitVec.addInt base 712)) }
+  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 0 (← (vmcs_get 64 pa (BitVec.addInt base 720))))) }
+  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 1 (← (vmcs_get 64 pa (BitVec.addInt base 728))))) }
+  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 2 (← (vmcs_get 64 pa (BitVec.addInt base 736))))) }
+  writeReg vmcs { (← readReg vmcs) with guest_pdpte := ← (pure (vectorUpdate (← readReg vmcs).guest_pdpte 3 (← (vmcs_get 64 pa (BitVec.addInt base 744))))) }
+  writeReg vmcs { (← readReg vmcs) with executive_vmcs_pointer := ← (vmcs_get 64 pa (BitVec.addInt base 752)) }
+  writeReg vmcs { (← readReg vmcs) with xss_exiting_bitmap := ← (vmcs_get 64 pa (BitVec.addInt base 760)) }
+  writeReg vmcs { (← readReg vmcs) with guest_perf_global_ctrl := ← (vmcs_get 64 pa (BitVec.addInt base 768)) }
+  writeReg vmcs { (← readReg vmcs) with host_perf_global_ctrl := ← (vmcs_get 64 pa (BitVec.addInt base 776)) }
 
 def vmcs_slot_find (pa : (BitVec 64)) : SailM (Option Nat) := do
   let r : (Option Nat) := none

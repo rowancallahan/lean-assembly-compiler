@@ -110,7 +110,7 @@ def exec_div {os : _} (src : (BitVec os)) : SailM Unit := do
   let dividend ← do
     if ((os == 8) : Bool)
     then (pure (BitVec.toNatInt (← (read_gpr (os := 16) RAX))))
-    else
+    else do
       (pure (BitVec.toNatInt ((← (read_gpr (os := os) RDX)) +++ (← (read_gpr (os := os) RAX)))))
   let quotient := (Int.tdiv dividend divisor)
   let remainder := (dividend -i (quotient *i divisor))

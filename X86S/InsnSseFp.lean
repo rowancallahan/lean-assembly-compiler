@@ -703,7 +703,7 @@ def dispatch_2byte_sse_fp (op : Nat) (pfx : Prefixes) : SailM Unit := do
                   let arith_op : Nat := (op -i 80)
                   let src_xmm ← (( do
                     if (((arith_op == 10) && (mp == MP_NONE)) : Bool)
-                    then
+                    then do
                       (pure (zero_extend (m := 128) (← (decode_xmm_partial_src (n := 64) src))))
                     else
                       (do
@@ -1143,7 +1143,7 @@ def dpps (a : (BitVec k_vl)) (b : (BitVec k_vl)) (imm : (BitVec 8)) : SailM (Bit
       let sum ← do (fp_add (Sail.BitVec.extractLsb p 63 32) (Sail.BitVec.extractLsb p 127 96))
       let lane ← (( do
         if (((← readReg vendor) == Vendor_Intel) : Bool)
-        then
+        then do
           (pure ((← (fp_add (Sail.BitVec.extractLsb p 127 96) (Sail.BitVec.extractLsb p 63 32))) +++ ((← (fp_add
                     (Sail.BitVec.extractLsb p 95 64) (Sail.BitVec.extractLsb p 31 0))) +++ (sum +++ (← (fp_add
                       (Sail.BitVec.extractLsb p 31 0) (Sail.BitVec.extractLsb p 95 64)))))))

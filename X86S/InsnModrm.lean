@@ -87,7 +87,7 @@ def decode_sib (sib : (BitVec 8)) (modbits : Nat) (pfx : Prefixes) : SailM (BitV
         else
           (do
             if ((((Sail.BitVec.extractLsb sib 2 0) == 0b101#3) && (modbits == 2)) : Bool)
-            then
+            then do
               (pure ((← (read_gpr (os := 64) base_idx)) + (sign_extend (m := 64) (← (fetch 4)))))
             else
               (do
@@ -96,10 +96,10 @@ def decode_sib (sib : (BitVec 8)) (modbits : Nat) (pfx : Prefixes) : SailM (BitV
                 else
                   (do
                     if ((modbits == 1) : Bool)
-                    then
+                    then do
                       (pure ((← (read_gpr (os := 64) base_idx)) + (sign_extend (m := 64)
                             (← (fetch 1)))))
-                    else
+                    else do
                       (pure ((← (read_gpr (os := 64) base_idx)) + (sign_extend (m := 64)
                             (← (fetch 4))))))))) ) : SailM qword )
   let index_val ← (( do
@@ -178,7 +178,7 @@ def decode_sib_evex (sib : (BitVec 8)) (modbits : Nat) (pfx : Prefixes) (disp_n 
         else
           (do
             if ((((Sail.BitVec.extractLsb sib 2 0) == 0b101#3) && (modbits == 2)) : Bool)
-            then
+            then do
               (pure ((← (read_gpr (os := 64) base_idx)) + (sign_extend (m := 64) (← (fetch 4)))))
             else
               (do
@@ -193,7 +193,7 @@ def decode_sib_evex (sib : (BitVec 8)) (modbits : Nat) (pfx : Prefixes) (disp_n 
                         let scaled_disp : qword :=
                           (get_slice_int 64 ((BitVec.toInt d8) *i disp_n) 0)
                         (pure ((← (read_gpr (os := 64) base_idx)) + scaled_disp)))
-                    else
+                    else do
                       (pure ((← (read_gpr (os := 64) base_idx)) + (sign_extend (m := 64)
                             (← (fetch 4))))))))) ) : SailM qword )
   let index_val ← (( do
@@ -245,7 +245,7 @@ def decode_vsib_evex (modrm : (BitVec 8)) (pfx : Prefixes) (disp_n : Nat) : Sail
                 let d8 ← (( do (fetch 1) ) : SailM byte )
                 let scaled_disp : qword := (get_slice_int 64 ((BitVec.toInt d8) *i disp_n) 0)
                 (pure ((← (read_gpr (os := 64) base_idx)) + scaled_disp)))
-            else
+            else do
               (pure ((← (read_gpr (os := 64) base_idx)) + (sign_extend (m := 64) (← (fetch 4)))))))
     ) : SailM qword )
   (pure { vsib_base := base_val
@@ -267,7 +267,7 @@ def modrm_rm_16 (modrm : (BitVec 8)) (pfx : Prefixes) (disp_n : Nat) : SailM RM 
   let modbits : Nat := (BitVec.toNatInt (Sail.BitVec.extractLsb modrm 7 6))
   let rm_raw : Nat := (BitVec.toNatInt (Sail.BitVec.extractLsb modrm 2 0))
   if ((modbits == 3) : Bool)
-  then
+  then do
     (pure (RM_reg
         { gpr_idx := (BitVec.toNatInt (Sail.BitVec.extractLsb modrm 2 0))
           has_rex := false }))
@@ -355,7 +355,7 @@ def modrm_rm_evex (modrm : (BitVec 8)) (pfx : Prefixes) (disp_n : Nat) : SailM R
                     let default_seg : segreg_idx :=
                       (base_default_seg (Sail.BitVec.extractLsb sib 2 0) modbits pfx)
                     (pure ((← (decode_sib_evex sib modbits pfx disp_n)), default_seg)))
-                else
+                else do
                   (pure ((← do
                       if ((modbits == 0) : Bool)
                       then (read_gpr (os := 64) (BitVec.toNatInt (pfx.rex_b +++ rm_raw)))
@@ -369,7 +369,7 @@ def modrm_rm_evex (modrm : (BitVec 8)) (pfx : Prefixes) (disp_n : Nat) : SailM R
                                 (get_slice_int 64 ((BitVec.toInt d8) *i disp_n) 0)
                               (pure ((← (read_gpr (os := 64)
                                       (BitVec.toNatInt (pfx.rex_b +++ rm_raw)))) + scaled_disp)))
-                          else
+                          else do
                             (pure ((← (read_gpr (os := 64)
                                     (BitVec.toNatInt (pfx.rex_b +++ rm_raw)))) + (sign_extend
                                   (m := 64) (← (fetch 4))))))), default_seg)) ) : SailM
@@ -391,7 +391,7 @@ def modrm_rm_adjust_sp (modrm : (BitVec 8)) (pfx : Prefixes) (sp_delta : (BitVec
       let modbits : Nat := (BitVec.toNatInt (Sail.BitVec.extractLsb modrm 7 6))
       let rm_raw : (BitVec 3) := (Sail.BitVec.extractLsb modrm 2 0)
       if ((modbits == 3) : Bool)
-      then
+      then do
         (pure (RM_reg
             { gpr_idx := (BitVec.toNatInt (pfx.rex_b +++ rm_raw))
               has_rex := pfx.has_rex }))
@@ -424,18 +424,18 @@ def modrm_rm_adjust_sp (modrm : (BitVec 8)) (pfx : Prefixes) (sp_delta : (BitVec
                     (pure (((← (decode_sib sib modbits pfx)) + (if (base_sp : Bool)
                         then sp_delta
                         else (zeros (n := 64)))), default_seg)))
-                else
+                else do
                   (pure ((← do
                       if ((modbits == 0) : Bool)
                       then (read_gpr (os := 64) (BitVec.toNatInt (pfx.rex_b +++ rm_raw)))
                       else
                         (do
                           if ((modbits == 1) : Bool)
-                          then
+                          then do
                             (pure ((← (read_gpr (os := 64)
                                     (BitVec.toNatInt (pfx.rex_b +++ rm_raw)))) + (sign_extend
                                   (m := 64) (← (fetch 1)))))
-                          else
+                          else do
                             (pure ((← (read_gpr (os := 64)
                                     (BitVec.toNatInt (pfx.rex_b +++ rm_raw)))) + (sign_extend
                                   (m := 64) (← (fetch 4))))))), default_seg)) ) : SailM

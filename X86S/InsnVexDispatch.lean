@@ -535,7 +535,7 @@ def vex_forms_0f3a (op : (BitVec 8)) (mp : MandatoryPrefix) : SailM (BitVec 16) 
   | (op, .MP_66) =>
     (do
       if (((op == 0x00#8) || (op == 0x01#8)) : Bool)
-      then
+      then do
         (pure (vex_form VEX_L1
             (← do
               if (((← readReg vendor) == Vendor_AMD) : Bool)
@@ -722,7 +722,7 @@ def vex_feature_present (map : Nat) (opcode : (BitVec 8)) (pfx : Prefixes) : Sai
                       | op =>
                         (do
                           if (((224 ≤b op) && (op ≤b 239)) : Bool)
-                          then
+                          then do
                             (pure ((← readReg has_cmpccxadd) && ((← readReg cur_mode) == LongMode)))
                           else
                             (do

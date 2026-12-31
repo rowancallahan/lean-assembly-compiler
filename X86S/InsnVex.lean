@@ -107,25 +107,13 @@ def exec_vfma_scalar (op : PackedTernaryOp) (order : FMAOrder) (is64 : Bool) (ds
 
 def decode_vex2 (byte1 : (BitVec 8)) : (Prefixes × Nat) :=
   let pfx :=
-    { (default_prefixes ()) with vex_present := true, rex_r := (Complement.complement
-        (BitVec.access byte1 7)), vex_vvvv := (15 -i (BitVec.toNatInt
-          (Sail.BitVec.extractLsb byte1 6 3))), vex_l := ((BitVec.access byte1 2) == 1#1), has_opsize := ((Sail.BitVec.extractLsb
-          byte1 1 0) == 0b01#2), has_rep := ((Sail.BitVec.extractLsb byte1 1 0) == 0b10#2), has_repne := ((Sail.BitVec.extractLsb
-          byte1 1 0) == 0b11#2), has_rex := true }
+    { (default_prefixes ()) with vex_present := true, rex_r := (Complement.complement (BitVec.access byte1 7)), vex_vvvv := (15 -i (BitVec.toNatInt (Sail.BitVec.extractLsb byte1 6 3))), vex_l := ((BitVec.access byte1 2) == 1#1), has_opsize := ((Sail.BitVec.extractLsb byte1 1 0) == 0b01#2), has_rep := ((Sail.BitVec.extractLsb byte1 1 0) == 0b10#2), has_repne := ((Sail.BitVec.extractLsb byte1 1 0) == 0b11#2), has_rex := true }
   (pfx, 1)
 
 def decode_vex3 (byte1 : (BitVec 8)) (byte2 : (BitVec 8)) : SailM (Prefixes × Nat) := do
   let mmmmm : Nat := (BitVec.toNatInt (Sail.BitVec.extractLsb byte1 4 0))
   let pfx ← do
-    (pure { (default_prefixes ()) with vex_present := true, rex_r := (Complement.complement
-          (BitVec.access byte1 7)), rex_x := (Complement.complement (BitVec.access byte1 6)), rex_b := ← if ((bne
-             (← readReg cur_mode) LongMode) : Bool)
-        then (pure 0#1)
-        else (pure (Complement.complement (BitVec.access byte1 5))), vex_w := ((BitVec.access byte2
-            7) == 1#1), rex_w := ((BitVec.access byte2 7) == 1#1), vex_vvvv := (15 -i (BitVec.toNatInt
-            (Sail.BitVec.extractLsb byte2 6 3))), vex_l := ((BitVec.access byte2 2) == 1#1), has_opsize := ((Sail.BitVec.extractLsb
-            byte2 1 0) == 0b01#2), has_rep := ((Sail.BitVec.extractLsb byte2 1 0) == 0b10#2), has_repne := ((Sail.BitVec.extractLsb
-            byte2 1 0) == 0b11#2), has_rex := true })
+    (pure { (default_prefixes ()) with vex_present := true, rex_r := (Complement.complement (BitVec.access byte1 7)), rex_x := (Complement.complement (BitVec.access byte1 6)), rex_b := ← if ((bne (← readReg cur_mode) LongMode) : Bool) then (pure 0#1) else (pure (Complement.complement (BitVec.access byte1 5))), vex_w := ((BitVec.access byte2 7) == 1#1), rex_w := ((BitVec.access byte2 7) == 1#1), vex_vvvv := (15 -i (BitVec.toNatInt (Sail.BitVec.extractLsb byte2 6 3))), vex_l := ((BitVec.access byte2 2) == 1#1), has_opsize := ((Sail.BitVec.extractLsb byte2 1 0) == 0b01#2), has_rep := ((Sail.BitVec.extractLsb byte2 1 0) == 0b10#2), has_repne := ((Sail.BitVec.extractLsb byte2 1 0) == 0b11#2), has_rex := true })
   (pure (pfx, mmmmm))
 
 def vex_vl (pfx : Prefixes) : Int :=

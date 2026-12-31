@@ -229,9 +229,7 @@ def access_segment_descriptor (selector : (BitVec 16)) (desc : SegDescCache) : S
 def null_segment (idx : Nat) : SailM Unit := do
   let old ← do (pure (GetElem?.getElem! (← readReg SegCache) idx))
   writeReg SegCache (vectorUpdate (← readReg SegCache) idx
-    { old with seg_present := 0#1, seg_base := ← if ((← readReg cpu_null_selector_keeps_base) : Bool)
-      then (pure old.seg_base)
-      else (pure (zeros (n := 64))) })
+    { old with seg_present := 0#1, seg_base := ← if ((← readReg cpu_null_selector_keeps_base) : Bool) then (pure old.seg_base) else (pure (zeros (n := 64))) })
 
 /-- Type quantifiers: idx : Nat, 0 ≤ idx ∧ idx ≤ 5 -/
 def load_segment_register (idx : Nat) (selector : (BitVec 16)) : SailM Unit := do
@@ -241,8 +239,7 @@ def load_segment_register (idx : Nat) (selector : (BitVec 16)) : SailM Unit := d
     (do
       (write_segreg idx selector)
       writeReg SegCache (vectorUpdate (← readReg SegCache) idx
-        { (GetElem?.getElem! (← readReg SegCache) idx) with seg_base := (shiftl
-            (zero_extend (m := 64) selector) 4) }))
+        { (GetElem?.getElem! (← readReg SegCache) idx) with seg_base := (shiftl (zero_extend (m := 64) selector) 4) }))
   | _ =>
     (do
       if (((idx != CS) && ((Sail.BitVec.extractLsb selector 15 2) == (zeros (n := ((15 -i 2) +i 1))))) : Bool)
@@ -347,9 +344,7 @@ def load_null_segment (idx : Nat) (selector : (BitVec 16)) : SailM Unit := do
   let old_base ← do (pure (GetElem?.getElem! (← readReg SegCache) idx).seg_base)
   (write_segreg idx selector)
   writeReg SegCache (vectorUpdate (← readReg SegCache) idx
-    { (default_seg_desc_cache ()) with seg_present := 0#1, seg_limit := (zeros (n := 32)), seg_base := ← if ((← readReg cpu_null_selector_keeps_base) : Bool)
-      then (pure old_base)
-      else (pure (zeros (n := 64))) })
+    { (default_seg_desc_cache ()) with seg_present := 0#1, seg_limit := (zeros (n := 32)), seg_base := ← if ((← readReg cpu_null_selector_keeps_base) : Bool) then (pure old_base) else (pure (zeros (n := 64))) })
 
 /-- Type quantifiers: idx : Nat, 0 ≤ idx ∧ idx ≤ 5 -/
 def load_data_segment_register (idx : Nat) (selector : (BitVec 16)) : SailM Unit := do
@@ -624,8 +619,8 @@ def validate_privilege_stack (sel : (BitVec 16)) (level : Nat) : SailM SegDescCa
         | .Fault (v, e) =>
           (do
             if ((v == EXN_GP) : Bool)
-            then sailThrow ((Fault (EXN_TS, err)))
-            else sailThrow ((Fault (v, e)))
+            then sailThrow (α := Unit) ((Fault (EXN_TS, err)))
+            else sailThrow (α := Unit) ((Fault (v, e)))
             throw Error.Exit)
         | e => sailThrow (e)) ) : SailM SegDescCache )
   if ((((BitVec.toNatInt (Sail.BitVec.extractLsb sel 1 0)) != level) || (((desc.seg_dpl != level) || ((desc.seg_s == 0#1) || (((BitVec.access

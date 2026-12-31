@@ -182,10 +182,10 @@ def query_descriptor_valid (sel : (BitVec 16)) (hi : (BitVec 32)) (lar : Bool) :
 
 def canonical_cpu_address (base : (BitVec 64)) : SailM Bool := do
   if ((← readReg has_la57) : Bool)
-  then
+  then do
     (pure (((Sail.BitVec.extractLsb base 63 56) == (zeros (n := ((63 -i 56) +i 1)))) || ((Sail.BitVec.extractLsb
             base 63 56) == (ones (n := ((63 -i 56) +i 1))))))
-  else
+  else do
     (pure (((Sail.BitVec.extractLsb base 63 47) == (zeros (n := ((63 -i 47) +i 1)))) || ((Sail.BitVec.extractLsb
             base 63 47) == (ones (n := ((63 -i 47) +i 1))))))
 
@@ -219,7 +219,7 @@ def load_system_descriptor (sel : (BitVec 16)) (task : Bool) : SailM Unit := do
         (parse_seg_descriptor (Sail.BitVec.extractLsb raw 31 0) (Sail.BitVec.extractLsb raw 63 32))
       let valid_type ← (( do
         if (task : Bool)
-        then
+        then do
           (pure ((desc.seg_type == 0x9#4) || (((← readReg cur_mode) == ProtectedMode) && (desc.seg_type == 0x1#4))))
         else (pure (desc.seg_type == 0x2#4)) ) : SailM Bool )
       if (((desc.seg_s == 1#1) || (! valid_type)) : Bool)
@@ -1264,7 +1264,7 @@ def finish_bit_scan {os : _} (reg : GPRRef) (result : (BitVec os)) (zf : (BitVec
   let old ← do (pure (GetElem?.getElem! (← readReg GPR) reg.gpr_idx))
   let kept ← do
     if (((os == 32) && ((← readReg vendor) == Vendor_Intel)) : Bool)
-    then
+    then do
       (pure (blend old (zero_extend (m := 64) (Sail.BitVec.extractLsb old 31 0))
           (← (undefined_bitvector 1))))
     else (pure old)
@@ -1604,7 +1604,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                             let b ← (( do (read_mem_ref (n := 32) second) ) :
                                               SailM dword )
                                             if (((← (opsize pfx)) == 16) : Bool)
-                                            then
+                                            then do
                                               (pure (zero_extend (m := 64)
                                                   (Sail.BitVec.extractLsb b 23 0)))
                                             else (pure (zero_extend (m := 64) b))) ) : SailM qword )
@@ -1654,7 +1654,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                   let msw ← (( do (read_rm_val (os := 16) dest) ) : SailM word )
                                   let owned ← (( do
                                     if ((← readReg in_vmx_non_root) : Bool)
-                                    then
+                                    then do
                                       (pure (Sail.BitVec.extractLsb
                                           (← readReg vmcs).cr0_guest_host_mask 3 0))
                                     else (pure (zeros (n := 4))) ) : SailM (BitVec 4) )
@@ -1674,12 +1674,9 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                         | .RM_mem m =>
                                           (do
                                             let qual : qword := (BitVec.update qual 6 1#1)
-                                            writeReg vmcs { (← readReg vmcs) with guest_linear_address := ← (seg_linear
-                                                m 2) }
+                                            writeReg vmcs { (← readReg vmcs) with guest_linear_address := ← (seg_linear m 2) }
                                             (pure qual)) ) : SailM (BitVec 64) )
-                                      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                                            ((← readReg decode_pos) - (← readReg insn_start)) 31
-                                            0)) }
+                                      writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
                                       sailThrow ((VMExit (VMEXIT_CR_ACCESS, qual))))
                                   else (pure ())
                                   let keep := (owned ||| (Complement.complement requested))
@@ -1706,7 +1703,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                       let linear ← do
                                         if (((← readReg cur_mode) == LongMode) : Bool)
                                         then (pure raw)
-                                        else
+                                        else do
                                           (pure (zero_extend (m := 64)
                                               (Sail.BitVec.extractLsb raw 31 0)))
                                       (vmx_exit_if_invlpg linear)
@@ -1715,11 +1712,9 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                         (do
                                           let pcid ← do (ptc_cur_pcid ())
                                           (ptc_invalidate
-                                            { (← (ptc_sel_linear ())) with sel_pcid := (some pcid), sel_addr := (some
-                                                linear), sel_leaf := (some true) })
+                                            { (← (ptc_sel_linear ())) with sel_pcid := (some pcid), sel_addr := (some linear), sel_leaf := (some true) })
                                           (ptc_invalidate
-                                            { (← (ptc_sel_linear ())) with sel_pcid := (some pcid), sel_globals := false, sel_leaf := (some
-                                                false) })
+                                            { (← (ptc_sel_linear ())) with sel_pcid := (some pcid), sel_globals := false, sel_leaf := (some false) })
                                           (pure (__tlb_flush ())))
                                       else (pure ()))
                                   | .RM_reg _ => (raise_UD ()))
@@ -1754,7 +1749,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                           else (undefined_bitvector 4) ) : SailM (BitVec 4) )
                         (pure (0x00#8 +++ ((Sail.BitVec.extractLsb hi 23 20) +++ (limit_hi +++ ((Sail.BitVec.extractLsb
                                     hi 15 8) +++ 0x00#8))))))
-                    else
+                    else do
                       (pure (parse_seg_descriptor (Sail.BitVec.extractLsb desc 31 0) hi).seg_limit)
                     ) : SailM dword )
                   let ext : qword := (zero_extend (m := 64) result)
@@ -1783,8 +1778,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
               if (((owned &&& (BitVec.access (← readReg vmcs).cr0_read_shadow 3)) == 1#1) : Bool)
               then
                 (do
-                  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                        ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+                  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
                   sailThrow ((VMExit (VMEXIT_CR_ACCESS, 0x0000000000000020#64))))
               else (pure ())
               writeReg CR0 (BitVec.update (← readReg CR0) 3
@@ -1823,8 +1817,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                   let qual : qword :=
                     (zero_extend (m := 64)
                       ((to_bits (l := 4) rm_idx) +++ (0x1#4 +++ (to_bits (l := 4) cr_idx))))
-                  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                        ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+                  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
                   sailThrow ((VMExit (VMEXIT_CR_ACCESS, qual))))
               else (pure ())
               let cr_val ← (( do
@@ -1849,8 +1842,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
               then
                 (do
                   let qual : qword := (zero_extend (m := 64) ((to_bits (l := 4) rm_idx) +++ 0x08#8))
-                  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb
-                        ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
+                  writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)) }
                   sailThrow ((VMExit (VMEXIT_CR_ACCESS, qual))))
               else (pure ())
               let cr_val ← do (vmx_prepare_cr_write cr_idx rm_idx (← (read_system_gpr rm_idx)))
@@ -2308,7 +2300,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                                   let _ ← do
                                                     if (pfx.rex_w : Bool)
                                                     then (read_mem_data (n := 64) addr)
-                                                    else
+                                                    else do
                                                       (pure (zero_extend (m := 64)
                                                           (← (read_mem_data (n := 32) addr))))
                                                   (pure ())))
@@ -2349,7 +2341,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                                           let base ← (( do
                                                             if (pfx.rex_w : Bool)
                                                             then (read_gpr_ref (os := 64) r)
-                                                            else
+                                                            else do
                                                               (pure (zero_extend (m := 64)
                                                                   (← (read_gpr_ref (os := 32) r))))
                                                             ) : SailM qword )

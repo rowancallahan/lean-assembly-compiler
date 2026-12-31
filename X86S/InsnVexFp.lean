@@ -560,14 +560,14 @@ def dispatch_vex_0f_fp (op : Nat) (pfx : Prefixes) : SailM Unit := do
                     else
                       (do
                         if (((mp == MP_F3) && (col != 11)) : Bool)
-                        then
+                        then do
                           (pure (zero_extend (m := 256) (← (decode_scalar_src (eb := 32) src))))
                         else
                           (do
                             if ((mp == MP_F2) : Bool)
-                            then
+                            then do
                               (pure (zero_extend (m := 256) (← (decode_scalar_src (eb := 64) src))))
-                            else
+                            else do
                               (pure (zero_extend (m := 256) (← (decode_vex_src (vl := vl) src))))))
                     ) : SailM ymmword )
                   let _ ← do (__take_fp_flags ())

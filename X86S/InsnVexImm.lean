@@ -468,7 +468,7 @@ def dispatch_vex_0f3a (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit := do
                                                       let rc ← (( do
                                                         if (((BitVec.access imm 2) == 0#1) : Bool)
                                                         then (pure (Sail.BitVec.extractLsb imm 1 0))
-                                                        else
+                                                        else do
                                                           (pure (Sail.BitVec.extractLsb
                                                               (← readReg MXCSR) 14 13)) ) : SailM
                                                         (BitVec 2) )
@@ -696,11 +696,11 @@ def dispatch_vex_0f3a (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit := do
                                                                                 | _ => 8
                                                                               let mask_idx ← (( do
                                                                                 if (((← readReg cur_mode) == LongMode) : Bool)
-                                                                                then
+                                                                                then do
                                                                                   (pure (BitVec.toNatInt
                                                                                       (Sail.BitVec.extractLsb
                                                                                         imm 7 4)))
-                                                                                else
+                                                                                else do
                                                                                   (pure (BitVec.toNatInt
                                                                                       (Sail.BitVec.extractLsb
                                                                                         imm 6 4))) )
@@ -832,7 +832,7 @@ def dispatch_vex_0f3a (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit := do
                                                                                           then
                                                                                             (raise_UD
                                                                                               ())
-                                                                                          else
+                                                                                          else do
                                                                                             (pure ())
                                                                                           let (dst, src, imm) ← do
                                                                                             (vex_fetch_xrm_imm
@@ -853,7 +853,7 @@ def dispatch_vex_0f3a (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit := do
                                                                                           then
                                                                                             (raise_UD
                                                                                               ())
-                                                                                          else
+                                                                                          else do
                                                                                             (pure ())
                                                                                           let (dst, src2) ← do
                                                                                             (fetch_modrm

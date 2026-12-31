@@ -129,8 +129,7 @@ def scan_prefixes (_ : Unit) : SailM (Prefixes × (BitVec 8)) := do
                             if (((64 ≤b bv) && ((bv ≤b 79) && ((← readReg cur_mode) == LongMode))) : Bool)
                             then
                               (let pfx : Prefixes :=
-                                { pfx with has_rex := true, rex_w := ((BitVec.access b 3) == 1#1), rex_r := (BitVec.access
-                                    b 2), rex_x := (BitVec.access b 1), rex_b := (BitVec.access b 0) }
+                                { pfx with has_rex := true, rex_w := ((BitVec.access b 3) == 1#1), rex_r := (BitVec.access b 2), rex_x := (BitVec.access b 1), rex_b := (BitVec.access b 0) }
                               (pure (done, opcode, pfx)))
                             else
                               (let opcode : byte := b

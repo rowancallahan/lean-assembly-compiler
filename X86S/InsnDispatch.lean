@@ -620,17 +620,17 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                       | op =>
                                         (do
                                           if (((op == 82) || (op == 83)) : Bool)
-                                          then
+                                          then do
                                             (pure (rm_forms mp RMF_Any RMF_None RMF_Any RMF_None))
                                           else
                                             (do
                                               if (((84 ≤b op) && (op ≤b 87)) : Bool)
-                                              then
+                                              then do
                                                 (pure (rm_forms mp RMF_Any RMF_Any RMF_None RMF_None))
                                               else
                                                 (do
                                                   if (((88 ≤b op) && (op ≤b 90)) : Bool)
-                                                  then
+                                                  then do
                                                     (pure (rm_forms mp RMF_Any RMF_Any RMF_Any
                                                         RMF_Any))
                                                   else
@@ -642,19 +642,19 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                       | op =>
                                                         (do
                                                           if (((92 ≤b op) && (op ≤b 95)) : Bool)
-                                                          then
+                                                          then do
                                                             (pure (rm_forms mp RMF_Any RMF_Any
                                                                 RMF_Any RMF_Any))
                                                           else
                                                             (do
                                                               if (((96 ≤b op) && (op ≤b 107)) : Bool)
-                                                              then
+                                                              then do
                                                                 (pure (rm_forms mp RMF_Any RMF_Any
                                                                     RMF_None RMF_None))
                                                               else
                                                                 (do
                                                                   if (((op == 108) || (op == 109)) : Bool)
-                                                                  then
+                                                                  then do
                                                                     (pure (rm_forms mp RMF_None
                                                                         RMF_Any RMF_None RMF_None))
                                                                   else
@@ -675,7 +675,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                           if (((op == 113) || (op == 114)) : Bool)
                                                                           then
                                                                             (if (((reg == 2) || ((reg == 4) || (reg == 6))) : Bool)
-                                                                            then
+                                                                            then do
                                                                               (pure (rm_forms mp
                                                                                   RMF_Reg RMF_Reg
                                                                                   RMF_None RMF_None))
@@ -685,7 +685,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                               match op with
                                                                               | 115 =>
                                                                                 (if (((reg == 2) || (reg == 6)) : Bool)
-                                                                                then
+                                                                                then do
                                                                                   (pure (rm_forms mp
                                                                                       RMF_Reg
                                                                                       RMF_Reg
@@ -693,18 +693,18 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                       RMF_None))
                                                                                 else
                                                                                   (if (((reg == 3) || (reg == 7)) : Bool)
-                                                                                  then
+                                                                                  then do
                                                                                     (pure (rm_forms
                                                                                         mp RMF_None
                                                                                         RMF_Reg
                                                                                         RMF_None
                                                                                         RMF_None))
-                                                                                  else
+                                                                                  else do
                                                                                     (pure RMF_None)))
                                                                               | op =>
                                                                                 (do
                                                                                   if (((116 ≤b op) && (op ≤b 118)) : Bool)
-                                                                                  then
+                                                                                  then do
                                                                                     (pure (rm_forms
                                                                                         mp RMF_Any
                                                                                         RMF_Any
@@ -713,7 +713,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                   else
                                                                                     (do
                                                                                       if (((op == 124) || (op == 125)) : Bool)
-                                                                                      then
+                                                                                      then do
                                                                                         (pure (with_feature
                                                                                             (← readReg has_sse3)
                                                                                             (rm_forms
@@ -779,7 +779,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                           | op =>
                                                                                             (do
                                                                                               if (((209 ≤b op) && (op ≤b 213)) : Bool)
-                                                                                              then
+                                                                                              then do
                                                                                                 (pure (rm_forms
                                                                                                     mp
                                                                                                     RMF_Any
@@ -806,7 +806,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                                   | op =>
                                                                                                     (do
                                                                                                       if (((216 ≤b op) && (op ≤b 229)) : Bool)
-                                                                                                      then
+                                                                                                      then do
                                                                                                         (pure (rm_forms
                                                                                                             mp
                                                                                                             RMF_Any
@@ -833,7 +833,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                                           | op =>
                                                                                                             (do
                                                                                                               if (((232 ≤b op) && (op ≤b 239)) : Bool)
-                                                                                                              then
+                                                                                                              then do
                                                                                                                 (pure (rm_forms
                                                                                                                     mp
                                                                                                                     RMF_Any
@@ -854,7 +854,7 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                                                           RMF_Mem)))
                                                                                                                   | op =>
                                                                                                                     (if (((241 ≤b op) && (op ≤b 246)) : Bool)
-                                                                                                                    then
+                                                                                                                    then do
                                                                                                                       (pure (rm_forms
                                                                                                                           mp
                                                                                                                           RMF_Any
@@ -872,14 +872,14 @@ def simd_0f_forms (op : Nat) (mp : MandatoryPrefix) (reg : Nat) : SailM RMForms 
                                                                                                                             RMF_None))
                                                                                                                       | op =>
                                                                                                                         (if (((248 ≤b op) && (op ≤b 254)) : Bool)
-                                                                                                                        then
+                                                                                                                        then do
                                                                                                                           (pure (rm_forms
                                                                                                                               mp
                                                                                                                               RMF_Any
                                                                                                                               RMF_Any
                                                                                                                               RMF_None
                                                                                                                               RMF_None))
-                                                                                                                        else
+                                                                                                                        else do
                                                                                                                           (pure RMF_None))))))))))))))))))))))))))))))))
 
 /-- Type quantifiers: op : Nat, 0 ≤ op ∧ op ≤ 255 -/
@@ -889,7 +889,7 @@ def simd_0f38_forms (op : Nat) (mp : MandatoryPrefix) : SailM RMForms := do
   | op =>
     (do
       if (((op ≤b 11) || ((28 ≤b op) && (op ≤b 30))) : Bool)
-      then
+      then do
         (pure (with_feature (← readReg has_ssse3) (rm_forms mp RMF_Any RMF_Any RMF_None RMF_None)))
       else
         (do
@@ -905,7 +905,7 @@ def simd_0f38_forms (op : Nat) (mp : MandatoryPrefix) : SailM RMForms := do
               | op =>
                 (do
                   if (((200 ≤b op) && (op ≤b 205)) : Bool)
-                  then
+                  then do
                     (pure (with_feature (← readReg has_sha)
                         (rm_forms mp RMF_Any RMF_None RMF_None RMF_None)))
                   else
@@ -1152,7 +1152,7 @@ def dispatch_opcode_2byte (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit :=
                           let pcid : (BitVec 12) := (Sail.BitVec.extractLsb desc 11 0)
                           let top17 ← (( do
                             if ((← readReg has_la57) : Bool)
-                            then
+                            then do
                               (pure (sign_extend (m := 17) (Sail.BitVec.extractLsb desc 127 120)))
                             else (pure (Sail.BitVec.extractLsb desc 127 111)) ) : SailM (BitVec 17)
                             )
@@ -1183,8 +1183,7 @@ def dispatch_opcode_2byte (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit :=
                           match (Sail.BitVec.extractLsb inv_type 1 0) with
                           | 0b00 =>
                             (ptc_invalidate
-                              { sel with sel_pcid := (some pcid), sel_addr := (some
-                                  (Sail.BitVec.extractLsb desc 127 64)) })
+                              { sel with sel_pcid := (some pcid), sel_addr := (some (Sail.BitVec.extractLsb desc 127 64)) })
                           | 0b01 => (ptc_invalidate { sel with sel_pcid := (some pcid) })
                           | _ => (ptc_invalidate sel)
                           (pure (__tlb_flush ())))
@@ -1725,7 +1724,8 @@ def decode_execute (_ : Unit) : SailM Unit := do
           if (((160 ≤b n) && (n ≤b 163)) : Bool)
           then
             (do
-              let _ ← do (fetch (Int.tdiv (← (get_address_size pfx)) 8))
+              let nbytes ← (get_address_size pfx)
+              let _ ← (fetch (Int.tdiv nbytes 8))
               (pure ()))
           else
             (do
@@ -1739,7 +1739,8 @@ def decode_execute (_ : Unit) : SailM Unit := do
                   if (((184 ≤b n) && (n ≤b 191)) : Bool)
                   then
                     (do
-                      let _ ← do (fetch (Int.tdiv (← (opsize pfx)) 8))
+                      let nbytes ← (opsize pfx)
+                      let _ ← (fetch (Int.tdiv nbytes 8))
                       (pure ()))
                   else (pure ()))))
       (raise_UD ()))
@@ -1998,7 +1999,7 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                           let lower ← do (read_memref_val (os := os) m)
                                           let outside ← (( do
                                             if (((← readReg vendor) == Vendor_Intel) : Bool)
-                                            then
+                                            then do
                                               (pure (((BitVec.toInt index) <b (BitVec.toInt lower)) || (← do
                                                     (pure ((BitVec.toInt
                                                           (← (read_memref_val (os := os) upper))) <b (BitVec.toInt
@@ -2352,8 +2353,8 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                               (exec_pop_reg idx os))
                                           else
                                             (do
-                                              let sp ← do
-                                                (read_gpr (os := (← (stack_addr_size ()))) RSP)
+                                              let sas ← (stack_addr_size ())
+                                              let sp ← (read_gpr (os := sas) RSP)
                                               let delta :=
                                                 ((zero_extend (m := 64)
                                                     (BitVec.addInt sp (Int.tdiv os 8))) - (zero_extend

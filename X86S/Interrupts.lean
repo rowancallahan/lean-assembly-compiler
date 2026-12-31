@@ -225,8 +225,8 @@ def deliver_exception_vm86 (vec : Nat) (err_code : (BitVec 32)) (kind : EventKin
         | .Fault (v, e) =>
           (do
             if ((v == EXN_GP) : Bool)
-            then sailThrow ((Fault (EXN_TS, (e ||| ext))))
-            else sailThrow ((Fault (v, e)))
+            then sailThrow (α := Unit) ((Fault (EXN_TS, (e ||| ext))))
+            else sailThrow (α := Unit) ((Fault (v, e)))
             throw Error.Exit)
         | e => sailThrow (e)) ) : SailM SegDescCache )
   if ((((Sail.BitVec.extractLsb ss0 1 0) != 0b00#2) || (((stack_desc.seg_dpl != 0) || ((stack_desc.seg_s == 0#1) || (((BitVec.access
@@ -653,7 +653,7 @@ def deliver_exception_fuel (fuel : Nat) (vec : Nat) (err_code : (BitVec 32)) (ki
         SailM Bool )
       let exits ← (( do
         if ((vec == EXN_PF) : Bool)
-        then
+        then do
           (pure (bit == ((err_code &&& (← readReg vmcs).page_fault_error_mask) == (← readReg vmcs).page_fault_error_match)))
         else (pure bit) ) : SailM Bool )
       if (exits : Bool)
@@ -676,16 +676,13 @@ def deliver_exception_fuel (fuel : Nat) (vec : Nat) (err_code : (BitVec 32)) (ki
                     writeReg DR7 (← readReg db_prev_dr7)
                     readReg db_exit_qual)
                 else (pure (zeros (n := 64)))) ) : SailM qword )
-          writeReg vmcs { (← readReg vmcs) with exit_interruption_info := (0x80000000#32 ||| ((shiftl
-                  (zero_extend (m := 32) typ) 8) ||| ((to_bits (l := 32) vec) ||| (if (has_ec : Bool)
-                  then 0x00000800#32
-                  else 0x00000000#32)))) }
+          writeReg vmcs { (← readReg vmcs) with exit_interruption_info := (0x80000000#32 ||| ((shiftl (zero_extend (m := 32) typ) 8) ||| ((to_bits (l := 32) vec) ||| (if (has_ec : Bool) then 0x00000800#32 else 0x00000000#32)))) }
           if (has_ec : Bool)
           then writeReg vmcs { (← readReg vmcs) with exit_interruption_errcode := err_code }
           else (pure ())
           writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← if ((typ == 0b011#3) : Bool)
             then (pure (zeros (n := ((31 -i 0) +i 1))))
-            else
+            else do
               (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31
                   0)) }
           sailThrow ((VMExit (VMEXIT_EXCEPTION_NMI, qual))))
@@ -752,7 +749,7 @@ def deliver_exception_fuel (fuel : Nat) (vec : Nat) (err_code : (BitVec 32)) (ki
       writeReg vectoring_len (← do
         if (injected : Bool)
         then (pure (← readReg vmcs).entry_instr_length)
-        else
+        else do
           (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31 0)))
       let saved_cpl ← do readReg cur_cpl
       let icebp ← do

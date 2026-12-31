@@ -75,7 +75,7 @@ open ALUOp
 /-- Type quantifiers: k_idx : Nat, dst : Nat, vl : Nat, iw : Nat, ew : Nat, List.elem vl
   [128, 256, 512] ∧ List.elem iw [32, 64] ∧ List.elem ew [32, 64], 0 ≤ dst ∧ dst ≤ 31, 0
   ≤ k_idx ∧ k_idx ≤ 7 -/
-def exec_gather {vl : _} (iw : Nat) (ew : Nat) (dst : Nat) (vsib : VSIB) (k_idx : Nat) : SailM Unit := do
+def exec_gather {vl : Nat} (iw : Nat) (ew : Nat) (dst : Nat) (vsib : VSIB) (k_idx : Nat) : SailM Unit := do
   let indices ← (( do (pure (GetElem?.getElem! (← readReg ZMM) vsib.vsib_vidx)) ) : SailM
     (BitVec 512) )
   let n :=
@@ -130,7 +130,7 @@ def exec_gather {vl : _} (iw : Nat) (ew : Nat) (dst : Nat) (vsib : VSIB) (k_idx 
 /-- Type quantifiers: k_idx : Nat, src : Nat, vl : Nat, iw : Nat, ew : Nat, List.elem vl
   [128, 256, 512] ∧ List.elem iw [32, 64] ∧ List.elem ew [32, 64], 0 ≤ src ∧ src ≤ 31, 0
   ≤ k_idx ∧ k_idx ≤ 7 -/
-def exec_scatter {vl : _} (iw : Nat) (ew : Nat) (src : Nat) (vsib : VSIB) (k_idx : Nat) : SailM Unit := do
+def exec_scatter {vl : Nat} (iw : Nat) (ew : Nat) (src : Nat) (vsib : VSIB) (k_idx : Nat) : SailM Unit := do
   let data ← (( do (pure (GetElem?.getElem! (← readReg ZMM) src)) ) : SailM (BitVec 512) )
   let indices ← (( do (pure (GetElem?.getElem! (← readReg ZMM) vsib.vsib_vidx)) ) : SailM
     (BitVec 512) )

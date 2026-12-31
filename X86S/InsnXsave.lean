@@ -249,13 +249,13 @@ def xsave_x87 (base : LegacyArea) (w : Bool) (fx : Bool) : SailM Unit := do
   let mode16 ← do (pure ((bne (← readReg cur_mode) LongMode) && ((← (get_cs_db ())) == 0#1)))
   let fip32 ← (( do
     if (mode16 : Bool)
-    then
+    then do
       (pure ((← do
             (undefined_bitvector 16)) +++ (Sail.BitVec.extractLsb fip 15 0)))
     else (pure (Sail.BitVec.extractLsb fip 31 0)) ) : SailM dword )
   let fdp32 ← (( do
     if (mode16 : Bool)
-    then
+    then do
       (pure ((← do
             (undefined_bitvector 16)) +++ (Sail.BitVec.extractLsb fdp 15 0)))
     else (pure (Sail.BitVec.extractLsb fdp 31 0)) ) : SailM dword )

@@ -397,8 +397,7 @@ def exec_invvpid (pfx : Prefixes) : SailM Unit := do
           match (Sail.BitVec.extractLsb kind 1 0) with
           | 0b00 =>
             (ptc_invalidate
-              { (ptc_sel_all ()) with sel_vpid := (some vpid), sel_addr := (some
-                  (Sail.BitVec.extractLsb desc 127 64)) })
+              { (ptc_sel_all ()) with sel_vpid := (some vpid), sel_addr := (some (Sail.BitVec.extractLsb desc 127 64)) })
           | 0b01 => (ptc_invalidate { (ptc_sel_all ()) with sel_vpid := (some vpid) })
           | 0b10 => (ptc_invalidate { (ptc_sel_all ()) with sel_not_vpid0 := true })
           | _ =>

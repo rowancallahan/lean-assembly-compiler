@@ -219,7 +219,7 @@ def redirect_vm86_interrupt (vec : Nat) (return_ip : (BitVec 64)) : SailM Bool :
                   SailME Bool word )
                 let flags ← (( do
                   if (((← readReg IOPL) != 0b11#2) : Bool)
-                  then
+                  then do
                     (pure (Sail.BitVec.updateSubrange (BitVec.update flags0 9 (← readReg VIF)) 13
                         12 0b11#2))
                   else (pure flags0) ) : SailME Bool word )

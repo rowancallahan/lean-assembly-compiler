@@ -78,7 +78,7 @@ def read_gpr {os : _} (idx : Nat) : SailM (BitVec os) := do
 def gpr32_result (v : (BitVec 32)) : SailM (BitVec 64) := do
   if (((← readReg cur_mode) == LongMode) : Bool)
   then (pure (zero_extend (m := 64) v))
-  else
+  else do
     (pure ((← do
           (undefined_bitvector 32)) +++ v))
 
@@ -264,16 +264,14 @@ def ptc_sel_linear (_ : Unit) : SailM ptc_sel := do
     if ((← readReg ept_active) : Bool)
     then (pure (some (← (ptc_cur_ep4ta ()))))
     else (pure none) ) : SailM (Option qword) )
-  (pure { (ptc_sel_all ()) with sel_vpid := ← (pure (some (← (ptc_cur_vpid ())))), sel_combined := ← (pure (some
-          (← readReg ept_active))), sel_ep4ta := ep4ta })
+  (pure { (ptc_sel_all ()) with sel_vpid := ← (pure (some (← (ptc_cur_vpid ())))), sel_combined := ← (pure (some (← readReg ept_active))), sel_ep4ta := ep4ta })
 
 /-- Type quantifiers: k_a : Type -/
 def page_fault (linear : (BitVec 64)) (err : (BitVec 32)) : SailM k_a := do
   if ((! (← readReg ptc_speculating)) : Bool)
   then
     (ptc_invalidate
-      { (← (ptc_sel_linear ())) with sel_pcid := ← (pure (some (← (ptc_cur_pcid ())))), sel_globals := false, sel_addr := (some
-          linear) })
+      { (← (ptc_sel_linear ())) with sel_pcid := ← (pure (some (← (ptc_cur_pcid ())))), sel_globals := false, sel_addr := (some linear) })
   else (pure ())
   writeReg pf_prev_cr2 (← readReg CR2)
   writeReg CR2 linear
@@ -295,8 +293,7 @@ def ept_misconfig (gpa : (BitVec 64)) : SailM k_a := do
   if ((! (← readReg ptc_speculating)) : Bool)
   then
     (ptc_invalidate
-      { (ptc_sel_ept ()) with sel_ep4ta := ← (pure (some (← (ptc_cur_ep4ta ())))), sel_addr := (some
-          gpa) })
+      { (ptc_sel_ept ()) with sel_ep4ta := ← (pure (some (← (ptc_cur_ep4ta ())))), sel_addr := (some gpa) })
   else (pure ())
   writeReg vmcs { (← readReg vmcs) with guest_physical_address := gpa }
   writeReg vmcs { (← readReg vmcs) with exit_instr_length := 0x00000000#32 }
@@ -320,8 +317,7 @@ def ept_violation (gpa : (BitVec 64)) (qual : (BitVec 64)) : SailM k_a := do
   if ((! (← readReg ptc_speculating)) : Bool)
   then
     (ptc_invalidate
-      { (ptc_sel_ept ()) with sel_ep4ta := ← (pure (some (← (ptc_cur_ep4ta ())))), sel_addr := (some
-          gpa) })
+      { (ptc_sel_ept ()) with sel_ep4ta := ← (pure (some (← (ptc_cur_ep4ta ())))), sel_addr := (some gpa) })
   else (pure ())
   writeReg vmcs { (← readReg vmcs) with guest_physical_address := gpa }
   writeReg vmcs { (← readReg vmcs) with exit_instr_length := 0x00000000#32 }
@@ -456,7 +452,7 @@ def ptc_usable (e : ptc_entry) (kind : PTCKind) (addr : (BitVec 64)) (write : Bo
   let context ← (( do
     if ((kind == PTC_EPT) : Bool)
     then (pure ((e.ptc_kind == PTC_EPT) && (e.ptc_ep4ta == (← (ptc_cur_ep4ta ())))))
-    else
+    else do
       (pure ((bne e.ptc_kind PTC_EPT) && (((e.ptc_kind == kind) || e.ptc_leaf) && ((e.ptc_vpid == (← (ptc_cur_vpid
                     ()))) && ((e.ptc_combined == (← readReg ept_active)) && (((! (← readReg ept_active)) || (e.ptc_ep4ta == (← (ptc_cur_ep4ta
                           ())))) && (e.ptc_global || (e.ptc_pcid == (← (ptc_cur_pcid ()))))))))))
@@ -511,7 +507,7 @@ def mem_write_event {n : _} (acc : x86_mem_acc) (addr : (BitVec 64)) (data : (Bi
       size := nbytes
       num_tag := 0 }
   match (← (sail_mem_write req (to_bytes_le (n := nbytes) data) #v[])) with
-  | .Ok () => (pure ())
+  | .Ok _ => (pure ())
   | .Err () => assert false "memory write aborted"
 
 /-- Type quantifiers: n : Nat, n > 0 -/
@@ -902,10 +898,10 @@ def read_mem_linear {n : _} (addr : (BitVec 64)) (access : PTAccess) : SailM (Bi
 
 def is_canonical_linear (addr : (BitVec 64)) : SailM Bool := do
   if (((BitVec.access (← readReg CR4) 12) == 1#1) : Bool)
-  then
+  then do
     (pure (((Sail.BitVec.extractLsb addr 63 56) == (zeros (n := ((63 -i 56) +i 1)))) || ((Sail.BitVec.extractLsb
             addr 63 56) == (ones (n := ((63 -i 56) +i 1))))))
-  else
+  else do
     (pure (((Sail.BitVec.extractLsb addr 63 47) == (zeros (n := ((63 -i 47) +i 1)))) || ((Sail.BitVec.extractLsb
             addr 63 47) == (ones (n := ((63 -i 47) +i 1))))))
 
@@ -1364,7 +1360,7 @@ def x87_save_env16 (_ : Unit) : SailM (BitVec 112) := do
       (pure ((Sail.BitVec.extractLsb dp 19 16) +++ (0x000#12 +++ ((Sail.BitVec.extractLsb dp 15 0) +++ ((Sail.BitVec.extractLsb
                   ip 19 16) +++ (0#1 +++ ((← readReg x87_fop) +++ ((Sail.BitVec.extractLsb ip 15 0) +++ ((← (x87_tag_word
                             ())) +++ ((← readReg x87_sw) +++ (← readReg x87_cw))))))))))))
-  else
+  else do
     (pure ((← (x87_saved_selector (← readReg x87_fds))) +++ ((Sail.BitVec.extractLsb
             (← readReg x87_fdp) 15 0) +++ ((← (x87_saved_selector (← readReg x87_fcs))) +++ ((Sail.BitVec.extractLsb
                 (← readReg x87_fip) 15 0) +++ ((← (x87_tag_word ())) +++ ((← readReg x87_sw) +++ (← readReg x87_cw))))))))

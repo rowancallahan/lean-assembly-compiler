@@ -333,5 +333,3 @@ end X86S.Functions
 open X86S
 open X86S.Functions
 
-def main (_ : List String) : IO UInt32 := do
-  main_of_sail_main default (sail_model_init >=> (λ() ↦ (pure (sail_main ()) : SailM Unit)))

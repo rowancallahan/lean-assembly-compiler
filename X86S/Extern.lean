@@ -61,6 +61,182 @@ open CmpOp
 open AesRound
 open ALUOp
 
+/- STUBS: decimal arithmetic, unknown functions -/
+deriving instance Inhabited for fp80
+deriving instance Inhabited for fpr16
+deriving instance Inhabited for fpr32
+deriving instance Inhabited for fpr64
+deriving instance Inhabited for fprcmp
+deriving instance Inhabited for fxr16
+deriving instance Inhabited for fxr160
+deriving instance Inhabited for fxr32
+deriving instance Inhabited for fxr64
+deriving instance Inhabited for fxr80
+deriving instance Inhabited for fxr84
+deriving instance Inhabited for fxrcmp
+opaque __f80_abs : fp80 → fp80
+opaque __f80_chs : fp80 → fp80
+opaque __fpe_f16_add : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_compare : (BitVec 32) → (BitVec 16) → (BitVec 16) → fprcmp
+opaque __fpe_f16_div : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_fmadd : (BitVec 32) → (BitVec 16) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_fmsub : (BitVec 32) → (BitVec 16) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_fnmadd : (BitVec 32) → (BitVec 16) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_fnmsub : (BitVec 32) → (BitVec 16) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_getexp : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_getmant : (BitVec 32) → (BitVec 16) → (BitVec 8) → fpr16
+opaque __fpe_f16_max : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_min : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_mul : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_rcp : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_reduce : (BitVec 32) → (BitVec 16) → (BitVec 8) → fpr16
+opaque __fpe_f16_rndscale : (BitVec 32) → (BitVec 16) → (BitVec 8) → fpr16
+opaque __fpe_f16_rsqrt : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_scalef : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_sqrt : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_sub : (BitVec 32) → (BitVec 16) → (BitVec 16) → fpr16
+opaque __fpe_f16_to_f32 : (BitVec 32) → (BitVec 16) → fpr32
+opaque __fpe_f16_to_f64 : (BitVec 32) → (BitVec 16) → fpr64
+opaque __fpe_f16_to_int16 : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_to_int16_trunc : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_to_int32 : (BitVec 32) → (BitVec 16) → fpr32
+opaque __fpe_f16_to_int32_trunc : (BitVec 32) → (BitVec 16) → fpr32
+opaque __fpe_f16_to_int64 : (BitVec 32) → (BitVec 16) → fpr64
+opaque __fpe_f16_to_int64_trunc : (BitVec 32) → (BitVec 16) → fpr64
+opaque __fpe_f16_to_uint16 : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_to_uint16_trunc : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_f16_to_uint32 : (BitVec 32) → (BitVec 16) → fpr32
+opaque __fpe_f16_to_uint32_trunc : (BitVec 32) → (BitVec 16) → fpr32
+opaque __fpe_f16_to_uint64 : (BitVec 32) → (BitVec 16) → fpr64
+opaque __fpe_f16_to_uint64_trunc : (BitVec 32) → (BitVec 16) → fpr64
+opaque __fpe_f32_add : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_compare : (BitVec 32) → (BitVec 32) → (BitVec 32) → fprcmp
+opaque __fpe_f32_div : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_exp2 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_fixupimm : (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 8) → fpr32
+opaque __fpe_f32_fmadd : (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_fmsub : (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_fnmadd : (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_fnmsub : (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_getexp : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_getmant : (BitVec 32) → (BitVec 32) → (BitVec 8) → fpr32
+opaque __fpe_f32_max : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_min : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_mul : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_rcp : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_rcp14 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_rcp28 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_reduce : (BitVec 32) → (BitVec 32) → (BitVec 8) → fpr32
+opaque __fpe_f32_rndscale : (BitVec 32) → (BitVec 32) → (BitVec 8) → fpr32
+opaque __fpe_f32_round : (BitVec 32) → (BitVec 32) → (BitVec 8) → fpr32
+opaque __fpe_f32_rsqrt : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_rsqrt14 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_rsqrt28 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_scalef : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_sqrt : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_sub : (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_to_f16 : (BitVec 32) → (BitVec 32) → fpr16
+opaque __fpe_f32_to_f64 : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_f32_to_int32 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_to_int32_trunc : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_to_int64 : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_f32_to_int64_trunc : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_f32_to_uint32 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_to_uint32_trunc : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_f32_to_uint64 : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_f32_to_uint64_trunc : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_f64_add : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_compare : (BitVec 32) → (BitVec 64) → (BitVec 64) → fprcmp
+opaque __fpe_f64_div : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_exp2 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_fixupimm : (BitVec 32) → (BitVec 64) → (BitVec 64) → (BitVec 64) → (BitVec 8) → fpr64
+opaque __fpe_f64_fmadd : (BitVec 32) → (BitVec 64) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_fmsub : (BitVec 32) → (BitVec 64) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_fnmadd : (BitVec 32) → (BitVec 64) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_fnmsub : (BitVec 32) → (BitVec 64) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_getexp : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_getmant : (BitVec 32) → (BitVec 64) → (BitVec 8) → fpr64
+opaque __fpe_f64_max : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_min : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_mul : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_rcp14 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_rcp28 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_reduce : (BitVec 32) → (BitVec 64) → (BitVec 8) → fpr64
+opaque __fpe_f64_rndscale : (BitVec 32) → (BitVec 64) → (BitVec 8) → fpr64
+opaque __fpe_f64_round : (BitVec 32) → (BitVec 64) → (BitVec 8) → fpr64
+opaque __fpe_f64_rsqrt14 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_rsqrt28 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_scalef : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_sqrt : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_sub : (BitVec 32) → (BitVec 64) → (BitVec 64) → fpr64
+opaque __fpe_f64_to_f16 : (BitVec 32) → (BitVec 64) → fpr16
+opaque __fpe_f64_to_f32 : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_f64_to_int32 : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_f64_to_int32_trunc : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_f64_to_int64 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_to_int64_trunc : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_to_uint32 : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_f64_to_uint32_trunc : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_f64_to_uint64 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_f64_to_uint64_trunc : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_int16_to_f16 : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_int32_to_f16 : (BitVec 32) → (BitVec 32) → fpr16
+opaque __fpe_int32_to_f32 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_int32_to_f64 : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_int64_to_f16 : (BitVec 32) → (BitVec 64) → fpr16
+opaque __fpe_int64_to_f32 : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_int64_to_f64 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_uint16_to_f16 : (BitVec 32) → (BitVec 16) → fpr16
+opaque __fpe_uint32_to_f16 : (BitVec 32) → (BitVec 32) → fpr16
+opaque __fpe_uint32_to_f32 : (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpe_uint32_to_f64 : (BitVec 32) → (BitVec 32) → fpr64
+opaque __fpe_uint64_to_f16 : (BitVec 32) → (BitVec 64) → fpr16
+opaque __fpe_uint64_to_f32 : (BitVec 32) → (BitVec 64) → fpr32
+opaque __fpe_uint64_to_f64 : (BitVec 32) → (BitVec 64) → fpr64
+opaque __fpe_vdpbf16ps_elem : (BitVec 32) → (BitVec 32) → (BitVec 32) → (BitVec 32) → fpr32
+opaque __fpx_f80_2xm1 : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_add : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_atan2 : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_compare : (BitVec 16) → fp80 → fp80 → fxrcmp
+opaque __fpx_f80_cos : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_div : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_extract_exponent : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_extract_significand : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_from_bcd : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_from_f32 : (BitVec 16) → (BitVec 32) → fxr80
+opaque __fpx_f80_from_f64 : (BitVec 16) → (BitVec 64) → fxr80
+opaque __fpx_f80_from_int16 : (BitVec 16) → (BitVec 16) → fxr80
+opaque __fpx_f80_from_int32 : (BitVec 16) → (BitVec 32) → fxr80
+opaque __fpx_f80_from_int64 : (BitVec 16) → (BitVec 64) → fxr80
+opaque __fpx_f80_ln_2 : (BitVec 16) → fxr80
+opaque __fpx_f80_log10_2 : (BitVec 16) → fxr80
+opaque __fpx_f80_log2_10 : (BitVec 16) → fxr80
+opaque __fpx_f80_log2_e : (BitVec 16) → fxr80
+opaque __fpx_f80_mul : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_one : (BitVec 16) → fxr80
+opaque __fpx_f80_pi : (BitVec 16) → fxr80
+opaque __fpx_f80_prem : (BitVec 16) → fp80 → fp80 → fxr84
+opaque __fpx_f80_prem1 : (BitVec 16) → fp80 → fp80 → fxr84
+opaque __fpx_f80_round : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_scale : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_sin : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_sincos : (BitVec 16) → fp80 → fxr160
+opaque __fpx_f80_sqrt : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_sub : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_tan : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_to_bcd : (BitVec 16) → fp80 → fxr80
+opaque __fpx_f80_to_f32 : (BitVec 16) → fp80 → fxr32
+opaque __fpx_f80_to_f64 : (BitVec 16) → fp80 → fxr64
+opaque __fpx_f80_to_int16 : (BitVec 16) → fp80 → fxr16
+opaque __fpx_f80_to_int16_trunc : (BitVec 16) → fp80 → fxr16
+opaque __fpx_f80_to_int32 : (BitVec 16) → fp80 → fxr32
+opaque __fpx_f80_to_int32_trunc : (BitVec 16) → fp80 → fxr32
+opaque __fpx_f80_to_int64 : (BitVec 16) → fp80 → fxr64
+opaque __fpx_f80_to_int64_trunc : (BitVec 16) → fp80 → fxr64
+opaque __fpx_f80_yl2x : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_yl2xp1 : (BitVec 16) → fp80 → fp80 → fxr80
+opaque __fpx_f80_zero : (BitVec 16) → fxr80
+
 def __tlb_lookup (x_0 : (BitVec 64)) (x_1 : (BitVec 4)) : (Option (BitVec 64)) :=
   none
 
