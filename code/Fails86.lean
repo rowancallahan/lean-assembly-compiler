@@ -80,7 +80,7 @@ theorem cuts_fail_next (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.C
   rintro ⟨_, w, w1, w2, _⟩; rw [coming_one w1 next, List.nil_append] at w2; exact third (w2 _ stop0)
 /-- **`enter_machine` can fail** in the same way, if the process has not come to its end at once: the place `d' l' c'` of the machine is none that its conclusion allows, if the disk is another one than at Enter, or if the record that comes next is `bad0` -/
 theorem enter_fails {s : Sys.State} {e : Nat} {comp : Proven.Top.Alloc.CompiledA} {d' : Sand.Disks} {l' : List Code.Ins} {c' : Asm.Cpu} (told : s.disk e = disk0) (e0 : e = 0)
-    (bad : (d' ≠ s.disk) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (Coming e c' bad0) ∧ (∀ (u : Sys.State), Fits u d' c' → Sys.phase u ≠ 3) ∧ (∀ (z : Sys.State) (E : Carry.Env) (K : X86KState), Fits z d' c' → Carry.Handed E comp (s.disk e) part0 .save words0 K → ¬ EndsAtOnce fetch E.stop K z) ∧ (¬ Sand.Over (Sand.behind Sand.Code.loop)))) :
+    (bad : (d' ≠ s.disk) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (Coming e c' bad0) ∧ (∀ (u : Sys.State), Fits u d' c' → Sys.phase u ≠ 3) ∧ (∀ (z : Sys.State) (E : Carry.Env) (K : X86KState), Fits z d' c' → Carry.Handed E comp (s.disk e) part0 .save words0 K → ¬ EndsAtOnce fetch E.stop K z) ∧ (¬ Sand.Over (Sand.behind Sand.Code.loop) c'))) :
     ¬ Entered fetch s e comp part0 .save words0 d' l' c' := by
   subst e0
   rintro (⟨o, dd⟩ | ⟨_, dd, _, _, _, u, _, _, _, _, _, f, p, _⟩ | ⟨_, dd, z, E, K, f, hd, _, r⟩)
@@ -96,6 +96,6 @@ theorem enter_fails {s : Sys.State} {e : Nat} {comp : Proven.Top.Alloc.CompiledA
       · exact no z E K f hd r.1
       · have := r 1; rw [told] at this; rename_i lp _ _ _; exact cuts_fail_next 0 _ _ _ next (by simpa using this)
 /-- the head of the loop is not a place where the machine has stopped -/
-theorem loop_goes : ¬ Sand.Over (Sand.behind Sand.Code.loop) := by unfold Sand.Over; decide +kernel
+theorem loop_goes (c : Asm.Cpu) : ¬ Sand.Over (Sand.behind Sand.Code.loop) c := fun h => absurd h.1 (by decide +kernel)
 end
 end Joined

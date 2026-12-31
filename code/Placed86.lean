@@ -185,7 +185,7 @@ theorem flows_on {T T' : Sand.Disks → List Code.Ins → Asm.Cpu → Prop} {d :
 /-- **a whole round of `sys`, record after record, by the machine code of the base**: it is a `Log`, and the next round begins; or the machine has stopped, and the disks are as at the begin of the round, for it is none in which `sys` writes -/
 theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.Start b) (R : Sys.Rounds b t) (f : Sys.phase t ≠ 8 ∧ Sys.phase t ≠ 12) (n : Nat) :
     ∀ (d : Sand.Disks) (c : Asm.Cpu) (o r : List UInt8) (p : Nat) (l : List Order), r.length < n → Sys.Log (Nine fetch) e o t ⟨Sand.view c.mem, d, t.next⟩ l → Sys.m t.next = o ++ r → o.length % 16 = 0 → Sand.At r p c → Sand.Home c.mem →
-      Sand.Flows (fun d' l' c' => ((Sand.Over l') ∧ (d' = t.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (∃ (u : Sys.State) (l : List Order), (Fits u d' c') ∧ (Sys.Log (Nine fetch) e (Sys.m t.next) t u l)))) d (Sand.behind Sand.Code.loop) c := by
+      Sand.Flows (fun d' l' c' => ((Sand.Over l' c') ∧ (d' = t.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (∃ (u : Sys.State) (l : List Order), (Fits u d' c') ∧ (Sys.Log (Nine fetch) e (Sys.m t.next) t u l)))) d (Sand.behind Sand.Code.loop) c := by
   induction n with
   | zero => intro d c o r p l h; omega
   | succ n ih =>
@@ -195,7 +195,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
     · have even' : r.length % 16 = 0 := by
         obtain ⟨l, h, _⟩ := Sys.m_made t.next; have := congrArg List.length (h.symm.trans whole); rw [Sys.records_length, List.length_append] at this; omega
       have r0 : r = [] := List.eq_nil_of_length_eq_zero (by omega)
-      subst r0; exact .code (Sand.does_other A (by decide)) fun l c1 u => .now (.inl ⟨.inl u, dt⟩)
+      subst r0; exact .code (Sand.does_other A (by decide)) fun l c1 u => .now (.inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, dt⟩)
     · have l16 : 16 ≤ r.length := by omega
       have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
       have rely := Sys.orders B.2.2.2 (show Sys.Real b = Sys.n8 b.mem 0x1300018 from rfl) B.2.2.1 (Sys.always R B) (show Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) by rw [whole, List.take_append_drop]) even lc (Sys.log_exec lg)
@@ -210,7 +210,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
         rw [hw] at lg; exact .now (.inr ⟨rfl, ⟨Sand.view c'.mem, d', y⟩, _, ⟨rfl, rfl, A', H'⟩, lg⟩)
 /-- the same from the head of the loop at the begin of a round -/
 theorem whole_round (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.Start b) (R : Sys.Rounds b t) (f : Sys.phase t ≠ 8 ∧ Sys.phase t ≠ 12) {d : Sand.Disks} {c : Asm.Cpu} (fits : Fits t d c) :
-    Sand.Flows (fun d' l' c' => ((Sand.Over l') ∧ (d' = t.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (∃ (u : Sys.State) (l : List Order), (Fits u d' c') ∧ (Sys.Log (Nine fetch) e (Sys.m t.next) t u l)))) d (Sand.behind Sand.Code.loop) c := by
+    Sand.Flows (fun d' l' c' => ((Sand.Over l' c') ∧ (d' = t.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (∃ (u : Sys.State) (l : List Order), (Fits u d' c') ∧ (Sys.Log (Nine fetch) e (Sys.m t.next) t u l)))) d (Sand.behind Sand.Code.loop) c := by
   have self : (⟨Sand.view c.mem, d, t.next⟩ : Sys.State) = t := by rw [← fits.mem, ← fits.disk]
   have lg0 : Sys.Log (Nine fetch) e [] t ⟨Sand.view c.mem, d, t.next⟩ [] := by rw [self]; exact .nil _
   have whole : Sys.m t.next = [] ++ Sys.m t.next := (List.nil_append _).symm
@@ -225,7 +225,7 @@ theorem seeks_rounds {b v t : Sys.State} {n : Nat} (R : Sys.Rounds b v) (h : Sys
 /-- **the search for the program file, by the machine code of the base**: `lim` says that it ends -/
 theorem seek_code (means : Box.X64.Means F fetch) {b v : Sys.State} (B : Sys.Start b) (R : Sys.Rounds b v) (lim : ∀ (n : Nat) (t : Sys.State), Sys.Seeks n v t → (Sys.phase t = 5 ∨ Sys.phase t = 7) → n ≤ 3877) (k : Nat) :
     ∀ (n : Nat) (t : Sys.State) (d : Sand.Disks) (c : Asm.Cpu), 3877 < n + k → Sys.Seeks n v t → Fits t d c →
-      Sand.Flows (fun d' l' c' => ((Sand.Over l') ∧ (∃ (n : Nat) (u : Sys.State), (Sys.Seeks n v u) ∧ (d' = u.disk))) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (∃ (n : Nat) (u : Sys.State), (Sys.Seeks n v u) ∧ (Fits u d' c') ∧ (¬ (Sys.phase u = 5 ∨ Sys.phase u = 7))))) d (Sand.behind Sand.Code.loop) c := by
+      Sand.Flows (fun d' l' c' => ((Sand.Over l' c') ∧ (∃ (n : Nat) (u : Sys.State), (Sys.Seeks n v u) ∧ (d' = u.disk))) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (∃ (n : Nat) (u : Sys.State), (Sys.Seeks n v u) ∧ (Fits u d' c') ∧ (¬ (Sys.phase u = 5 ∨ Sys.phase u = 7))))) d (Sand.behind Sand.Code.loop) c := by
   induction k with
   | zero =>
     intro n t d c hn h f; exact .now (.inr ⟨rfl, n, t, h, f, fun p => by have := lim n t h p; omega⟩)
@@ -247,7 +247,7 @@ theorem typed_machine (some_state : X86KState) {fetch : Fetch} {b s t u v t9 : S
     (hd : Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) (full : ∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) (range : p.count < 2 ^ 32)
     (r1 : Sys.Round s t) (r2 : Sys.Round t u) (r3 : Sys.Round u v) (e : Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = .runs ⟨[p], [p]⟩ w words) (file : Fat.file (Sys.part1 s) [Sandbox.entry w] = some f) (built : Built f cmd comp)
     {n0' : Nat} (h : Sys.Seeks n0' v t9) (p9 : Sys.phase t9 = 9) (small : p.first + p.count ≤ 2 ^ 64) (means : Box.X64.Means F fetch) (reads : Flat.Reads fetch (codeOf cmd comp)) (ints : Ints fetch) {c : Asm.Cpu} (fits : Fits t9 t9.disk c) :
-    Sand.Flows (fun d' l' c' => ((Sand.Over l') ∧ (d' = s.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (d' = s.disk) ∧ (∃ (z : Sys.State) (E : Carry.Env) (K : X86KState), (Fits z d' c') ∧ (Carry.Handed E comp (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words K) ∧ (K.code = codeOf cmd comp) ∧ (((EndsAtOnce fetch E.stop K z) ∧ (∀ (x : UInt64), FirstEnd fetch E.stop K z x → Finished (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) (d' (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words x)) ∨ (∀ (n : Nat), Cuts (fun L => ∀ (x : Nat → List UInt8), Files.Stop (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) L x →
+    Sand.Flows (fun d' l' c' => ((Sand.Over l' c') ∧ (d' = s.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (d' = s.disk) ∧ (∃ (z : Sys.State) (E : Carry.Env) (K : X86KState), (Fits z d' c') ∧ (Carry.Handed E comp (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words K) ∧ (K.code = codeOf cmd comp) ∧ (((EndsAtOnce fetch E.stop K z) ∧ (∀ (x : UInt64), FirstEnd fetch E.stop K z x → Finished (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) (d' (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words x)) ∨ (∀ (n : Nat), Cuts (fun L => ∀ (x : Nat → List UInt8), Files.Stop (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) L x →
       Kept (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) x p cmd words) (Sys.n8 s.mem (Sys.CEL + 72)) (Ended' fetch E.stop (Settled fetch E.stop (Sys.n8 s.mem (Sys.CEL + 72)) (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words)) n [] d' (Sand.behind Sand.Code.loop) c'))))) t9.disk (Sand.behind Sand.Code.loop) c := by
   obtain ⟨⟨L, G⟩, _, _, _, _, dk9, _⟩ := Sys.typed_starts B r ph key n0 n2 no0 big (fun e => by rw [Nat.mod_eq_of_lt hd]; exact full e) r1 r2 r3 e h
   have R9 : Sys.Rounds b t9 := seeks_rounds (.more (.more (.more r r1) r2) r3) h
@@ -269,7 +269,7 @@ theorem typed_machine (some_state : X86KState) {fetch : Fetch} {b s t u v t9 : S
     rw [dz] at this; rw [← fz.disk, dz]; exact this
 /-- **where a line may lead** (`enter_machine`): `d'`, `l'`, `c'`: the disks, the place in the code of the base, the processor; `e`: our disk. The machine has stopped before the next round, and nothing was written; or the prompt is back, nothing was written, and it came back in the first round of the search, where the rights are looked at, or after more than 3877 rounds; or the program runs, and the disk is as at Enter: and then either the process has come to its end in its first run, and what register 8 says is true on the disk (`Finished`), or a power cut at any later moment leaves the old tree or the new one, and when the process has come to its end, what register 8 says is true (`Settled`) -/
 def Entered (fetch : Fetch) (s : Sys.State) (e : Nat) (comp : Proven.Top.Alloc.CompiledA) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (d' : Sand.Disks) (l' : List Code.Ins) (c' : Asm.Cpu) : Prop :=
-  ((Sand.Over l') ∧ (d' = s.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (d' = s.disk) ∧ (∃ (t1 t2 v u : Sys.State) (n : Nat), (Sys.Round s t1) ∧ (Sys.Round t1 t2) ∧ (Sys.Round t2 v) ∧ (Sys.Seeks n v u) ∧ (Fits u d' c') ∧ (Sys.phase u = 3) ∧ ((n = 1) ∨ (3877 < n)))) ∨
+  ((Sand.Over l' c') ∧ (d' = s.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (d' = s.disk) ∧ (∃ (t1 t2 v u : Sys.State) (n : Nat), (Sys.Round s t1) ∧ (Sys.Round t1 t2) ∧ (Sys.Round t2 v) ∧ (Sys.Seeks n v u) ∧ (Fits u d' c') ∧ (Sys.phase u = 3) ∧ ((n = 1) ∨ (3877 < n)))) ∨
       ((l' = Sand.behind Sand.Code.loop) ∧ (d' = s.disk) ∧ (∃ (z : Sys.State) (E : Carry.Env) (K : X86KState), (Fits z d' c') ∧ (Carry.Handed E comp (s.disk e) p cmd words K) ∧ (K.code = codeOf cmd comp) ∧ (((EndsAtOnce fetch E.stop K z) ∧ (∀ (x : UInt64), FirstEnd fetch E.stop K z x → Finished (s.disk e) (d' e) p cmd words x)) ∨ (∀ (n : Nat), Cuts (fun L => ∀ (x : Nat → List UInt8), Files.Stop (s.disk e) L x →
       Kept (s.disk e) x p cmd words) e (Ended' fetch E.stop (Settled fetch E.stop e (s.disk e) p cmd words)) n [] d' (Sand.behind Sand.Code.loop) c'))))
 /-- **From Enter on, all by the machine code of the base** (`Head`, `proofs/March.lean`, is what the machine keeps from its first instruction on). The machine stands at the head of the loop, `sys` waits for a key, and it is Enter; the line is as in `typed_files`, and the file is one that may be started (`Sandbox.program`, spec/Program.lean). Then the machine has stopped before the program ran, and nothing was written; or the prompt is back, nothing was written, and it came back in the first round of the search, where the rights are compared with the limits, or more than 3877 rounds were needed to find the file; or the program runs, and all that `typed_machine` says holds -/

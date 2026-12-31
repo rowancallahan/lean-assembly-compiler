@@ -131,7 +131,7 @@ inductive Wants (c : Cpu) : Prop
 /-- **what comes of it**: assumed of the firmware. No call here writes to a disk -/
 structure Gives (c c' : Cpu) : Prop where
   /-- CopyMem, from its own memory into ours -/
-  look : ∀ (a n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat a + B.add → c.reg 8 = UInt64.ofNat n → B.Fixed (c.reg 2) n → Shelf a n → c'.mem = Base.write c.mem a (B.rd (c.reg 2) n)
+  look : ¬ Flushing c → ∀ (a n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat a + B.add → c.reg 8 = UInt64.ofNat n → B.Fixed (c.reg 2) n → Shelf a n → c'.mem = Base.write c.mem a (B.rd (c.reg 2) n)
   /-- the same; what comes is not said -/
   peek : ∀ (x n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat x + B.add → c.reg 8 = UInt64.ofNat n → Room x n → ∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a
   /-- SetWatchdogTimer; ClearScreen; Stall; SetMem and CopyMem to BOSS, of which a piece can be seen here (`Mem` in proofs/Disks.lean): it becomes 0, and the copy of ring.S lies before it; `note` of ring.S -/
@@ -196,17 +196,32 @@ def L5 : List (Nat × UInt64) := (2159018096, B.boss) :: L4
 macro "lists" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic| simp only [L0, L1, L2, L3, L4, L5, List.cons_append, List.nil_append] $[$loc]?)
 /-- number `k` is `v`, from the list -/
 macro "known" h:term : tactic => `(tactic| exact Old.at' $h (by lists; simp only [List.mem_cons, true_or, or_true]))
+/-- the four numbers of `Speaks` are there from L4 on -/
+theorem Old.speaks {m0 m : Mem} {K : List (Nat × UInt64)} (h : Old m0 m K) (h1 : (2159018000, B.add) ∈ K) (h2 : (2159018016, B.gate) ∈ K) (h3 : (2159018072, B.text) ∈ K) (h4 : (2159018064, B.w8 (B.text + 8)) ∈ K) : Speaks m := by
+  have e1 : ld8 m 2159018000 = B.add := Old.at' h h1
+  have e2 : ld8 m 2159018016 = B.gate := Old.at' h h2
+  have e3 : ld8 m 2159018072 = B.text := Old.at' h h3
+  have e4 : ld8 m 2159018064 = B.w8 (B.text + 8) := Old.at' h h4
+  constructor
+  · nums; exact e1
+  · nums; exact e2
+  · nums; exact e3
+  · nums; exact e4
+macro "speaks" h:term : tactic => `(tactic| exact Old.speaks $h (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]))
 /-- other numbers than those that change -/
 macro "away" : tactic => `(tactic| (lists; simp))
 variable {T : List Ins → Cpu → Prop} {m0 : Mem}
+/-- the firmware's answer to a call that is none of record 14 -/
+structure Gave (c c' : Cpu) : Prop extends Gives c c' where
+  outside : ¬ Flushing c
 /-- a call that leaves the memory alone, or a copy, with the numbers before and after -/
 theorem to_call {l : List Ins} {c : Cpu} (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (W : Cpu → Prop) (w : ∀ (c : Cpu), W c → Wants c) (L : Leads (fun l c2 => (l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place n) ∧ (W c2) ∧ (Old m0 c2.mem K)) l c)
-    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gives c2 c3 → Begins T (behind n) c3) : Begins T l c := by
-  refine .code L ?_; rintro l c2 ⟨rfl, g, g', q, o⟩; exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o R
+    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gave c2 c3 → Begins T (behind n) c3) (no : ∀ q ∈ Sites, place n ≠ place q.1 := by decide +kernel) : Begins T l c := by
+  refine .code L ?_; rintro l c2 ⟨rfl, g, g', q, o⟩; exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o ⟨R, not_flushing g' no⟩
 /-- what a copy asks for -/
 def Looks (a n : Nat) (p : UInt64) (c : Cpu) : Prop := (c.reg 0 = B.copy) ∧ (c.reg 1 = UInt64.ofNat a + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (c.reg 2 = p)
 theorem Looks.wants {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) (c : Cpu) (h : Looks a n p c) : Wants c := .look a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s
-theorem Looks.gives {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) {c c' : Cpu} (h : Looks a n p c) (R : Gives c c') : c'.mem = write c.mem a (B.rd p n) := by have e := R.look a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s; rw [h.2.2.2] at e; exact e
+theorem Looks.gives {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) {c c' : Cpu} (h : Looks a n p c) (R : Gave c c') : c'.mem = write c.mem a (B.rd p n) := by have e := R.look R.outside a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s; rw [h.2.2.2] at e; exact e
 /-- after a copy: the old numbers, and one from the piece -/
 theorem Old.copied {m m' : Mem} {K : List (Nat × UInt64)} {a n : Nat} {p : UInt64} (h : Old m0 m K) (e : m' = write m a (B.rd p n)) (f : Free a n) (w : ∀ q ∈ K, q.1 + 8 ≤ a ∨ a + n ≤ q.1) : Old m0 m' K :=
   h.off (fun x hx => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)) f w
@@ -242,11 +257,11 @@ theorem b102 {c : Cpu} (h : Old m0 c.mem L1) (next : ∀ (c' : Cpu), Old m0 c'.m
   · have e := q.gives f s R; have o3 := o.copied e (by unfold Free; decide) (by away)
     exact next c3 ((o3.also (ld_of e 48 (by decide))).also (ld_of e 64 (by decide)))
 /-- the same, for a piece that may also stop the machine -/
-theorem to_call' {l : List Ins} {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (W : Cpu → Prop) (w : ∀ (c : Cpu), W c → Wants c) (L : Leads (fun l c2 => (l = behind Code.stop) ∨ ((l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place n) ∧ (W c2) ∧ (Old m0 c2.mem K))) l c)
-    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gives c2 c3 → Begins T (behind n) c3) : Begins T l c := by
-  refine .code L ?_; rintro l c2 (rfl | ⟨rfl, g, g', q, o⟩)
-  · exact .now (stop c2)
-  · exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o R
+theorem to_call' {l : List Ins} {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (W : Cpu → Prop) (w : ∀ (c : Cpu), W c → Wants c) (L : Leads (fun l c2 => ((l = behind Code.stop) ∧ (Speaks c2.mem)) ∨ ((l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place n) ∧ (W c2) ∧ (Old m0 c2.mem K))) l c)
+    (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gave c2 c3 → Begins T (behind n) c3) (no : ∀ q ∈ Sites, place n ≠ place q.1 := by decide +kernel) : Begins T l c := by
+  refine .code L ?_; rintro l c2 (⟨rfl, sp⟩ | ⟨rfl, g, g', q, o⟩)
+  · exact .now (stop c2 sp)
+  · exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o ⟨R, not_flushing g' no⟩
 macro "free" : tactic => `(tactic| (unfold Free; decide))
 theorem b103 {c : Cpu} (h : Old m0 c.mem ([(2159026240, B.text), (2159026224, B.keys)] ++ L1)) (next : ∀ (c' : Cpu), Old m0 c'.mem ((2159026440, B.w8 (B.keys + 8)) :: L2) → Begins T (behind 103) c') : Begins T (behind 102) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h
@@ -292,14 +307,14 @@ theorem b120 {c : Cpu} (h : Old m0 c.mem L4) (next : ∀ (c' : Cpu), Old m0 c'.m
     exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, ld_same _ _ _⟩, h.off (x := 2159018128) (n := 8) (fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)) (by free) (by away)⟩
   · obtain ⟨m3, e⟩ := R.room q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2.1 q.2.2.2.2.2
     exact next c3 (o.but (x := 2159018128) (n := 8) (fun a ha hb => m3 a (by nums; omega) hb) (by free) (by away) (by away)) e
-theorem b126 {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (h : Old m0 c.mem L4) (rm : c.reg 0 = 0 → ld8 c.mem 2159018128 = B.room) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 126) c') : Begins T (behind 120) c := by
+theorem b126 {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (h : Old m0 c.mem L4) (rm : c.reg 0 = 0 → ld8 c.mem 2159018128 = B.room) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 126) c') : Begins T (behind 120) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h
   have fn : ld8 c.mem 2159022440 = B.fn 360 := by known h
   refine to_call' (m0 := m0) stop 126 (by decide +kernel) L5 (fun c => (c.reg 0 = B.fn 360) ∧ (c.reg 1 = B.boss) ∧ (c.reg 2 = 0x200000) ∧ (c.reg 8 = 0)) (fun _ q => .zero q.1 q.2.1 q.2.2.1 q.2.2.2) ?_ fun c2 c3 q o R => ?_
   · rcases Classical.em (c.reg 0 = 0) with z | z
     · have rm := rm z; rw [open_120]; apply does; unfold first_120; walk [z, gt, fn, rm]
       exact .now (.inr ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, h.put _ _ (by free) (by away)⟩)
-    · rw [open_120]; apply does; unfold first_120; walk [z]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
+    · rw [open_120]; apply does; unfold first_120; walk [z]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, by speaks h⟩)⟩
   · exact next c3 (o.but (x := 2155872256) (n := 0) (fun a _ hb => R.zero q.1 q.2.1 q.2.2.1 q.2.2.2 a hb) (by free) (by away) (by away))
 theorem b121 {c : Cpu} (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 121) c') : Begins T (behind 126) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h
@@ -316,28 +331,28 @@ theorem b127 {c : Cpu} (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.m
   · rw [open_121]; apply does; unfold first_121; walk [gt, bo]; exact .now ⟨rfl, rfl, rfl, rfl, h⟩
   · exact next c3 (by rw [R.note q]; exact o)
 /-- the clock is read: `begin` of ring.S -/
-theorem to_clock {l : List Ins} {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (L : Leads (fun l c2 => (l = behind Code.stop) ∨ ((l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.boss + 16) ∧ (c2.reg 15 = place n) ∧ (Old m0 c2.mem K))) l c)
+theorem to_clock {l : List Ins} {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (L : Leads (fun l c2 => ((l = behind Code.stop) ∧ (Speaks c2.mem)) ∨ ((l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.boss + 16) ∧ (c2.reg 15 = place n) ∧ (Old m0 c2.mem K))) l c)
     (next : ∀ (c' : Cpu), Old m0 c'.mem K → Begins T (behind n) c') : Begins T l c := by
-  refine .code L ?_; rintro l c2 (rfl | ⟨rfl, g, g', o⟩)
-  · exact .now (stop c2)
+  refine .code L ?_; rintro l c2 (⟨rfl, sp⟩ | ⟨rfl, g, g', o⟩)
+  · exact .now (stop c2 sp)
   · exact .clock g g' hp fun c3 e => next c3 (by rw [e]; exact o)
-theorem b122 {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 122) c') : Begins T (behind 127) c := by
+theorem b122 {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 122) c') : Begins T (behind 127) c := by
   have bo : ld8 c.mem 2159018096 = B.boss := by known h
   refine to_clock stop 122 (by decide +kernel) L5 ?_ next
   rw [open_127]; apply does; unfold first_127; walk [bo]; exact .now (.inr ⟨rfl, rfl, rfl, h⟩)
-theorem b123 {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 123) c') : Begins T (behind 122) c := by
+theorem b123 {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 123) c') : Begins T (behind 122) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known h
   have fn : ld8 c.mem 2159022328 = B.fn 248 := by known h
   refine to_call' (m0 := m0) stop 123 (by decide +kernel) L5 (fun c => (c.reg 0 = B.fn 248) ∧ (c.reg 1 = 50000)) (fun _ q => .stall q.1 q.2) ?_ fun c2 c3 q o R => ?_
   · rcases Classical.em (c.reg 0 = 0) with z | z
-    · rw [open_122]; apply does; unfold first_122; walk [z]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
+    · rw [open_122]; apply does; unfold first_122; walk [z]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, by speaks h⟩)⟩
     · rw [open_122]; apply does; unfold first_122; walk [z, gt, fn]
       exact .now (.inr ⟨rfl, rfl, rfl, ⟨rfl, rfl⟩, h.off (x := 2159018136) (n := 8) (fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)) (by free) (by away)⟩)
   · exact next c3 (by rw [R.stall q.1 q.2]; exact o)
-theorem b124 {c : Cpu} (stop : ∀ (c : Cpu), T (behind Code.stop) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 124) c') : Begins T (behind 123) c := by
+theorem b124 {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 124) c') : Begins T (behind 123) c := by
   have bo : ld8 c.mem 2159018096 = B.boss := by known h
   refine to_clock stop 124 (by decide +kernel) L5 ?_ next
   rcases Classical.em (c.reg 0 = 0) with z | z
   · rw [open_123]; apply does; unfold first_123; walk [z, bo]; exact .now (.inr ⟨rfl, rfl, rfl, h⟩)
-  · rw [open_123]; apply does; unfold first_123; walk [z]; exact ⟨by decide +kernel, .now (.inl rfl)⟩
+  · rw [open_123]; apply does; unfold first_123; walk [z]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, by speaks h⟩)⟩
 end Sand

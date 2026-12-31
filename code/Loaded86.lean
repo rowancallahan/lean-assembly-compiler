@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Met86
 /-! # A start as in `Loaded`
-`kraken_never` speaks of a machine that is `Loaded`. If there were none, it would say nothing. Here is one: a small firmware (`small`) with one whole disk and a partition on it, and a state of Kraken at the first instruction of the base, with its bytes, tables and memory (`loaded_met`). The firmware is one that `gate_met` and `gate_writes` speak of (`small_fair`, `small_named`). Not shown: that from this start there are runs of every length; for that the condition of `gate_met` about record 14 must be proved first.
+`kraken_never` speaks of a machine that is `Loaded`. If there were none, it would say nothing. Here is one: a small firmware (`small`) with one whole disk and a partition on it, and a state of Kraken at the first instruction of the base, with its bytes, tables and memory (`loaded_met`). The firmware is one that `gate_met` and `gate_writes` speak of (`small_fair`, `small_named`). From this start there are runs of every length (`it_runs`). Not shown: that one of them comes to the prompt.
 What stays open, as for the trusted screen (code/Meets.lean): that nano's compiler, as a function in Lean, gives six programs of at most 1 MiB for these texts, and that they mean what our functions say (`made`, `sem`). -/
 set_option autoImplicit false
 namespace Sand.Bytes
@@ -162,6 +162,42 @@ theorem loaded_met {src : Nat → List UInt8} (s0 : X86KState) (made : ∀ k < 6
     exact w
 /-- **so `kraken_never` speaks of something**: its promise holds for each run from this start, for all disks -/
 theorem small_never {src : Nat → List UInt8} (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000)
-    (d : Disks) (n : Nat) (p : Nat → Real) (e0 : p 0 = ⟨startOf comp s0, d⟩) (hp : Path n p) : Until n p (fun r => (Alive (S := allowed d) True r) ∧ (Kept d r.disks)) (fun r => (Stopped r) ∧ (Kept d r.disks)) := kraken_never (loaded_met comp s0 made sem fit) d n p e0 hp
+    (d : Disks) (n : Nat) (p : Nat → Real) (e0 : p 0 = ⟨startOf comp s0, d⟩) (hp : Path n p) (k : Nat) (hk : k ≤ n) : (Alive (S := allowed d) True (p k)) ∧ (Kept d (p k).disks) := kraken_never (loaded_met comp s0 made sem fit) d n p e0 hp k hk
+/-- a step keeps the base's bytes, and the memory that is there -/
+theorem next_room {r r' : Real} (e : Next r r') (R : Room r.cpu) : Room r'.cpu := by
+  cases e with
+  | @instr s s' _ e =>
+    obtain ⟨_, _, _, c, _, d⟩ := (Part.Of.step (rest := fun _ => none) (S := s) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ h => h, fun _ => by simp⟩ e)
+    exact ⟨fun x hx i hi => by rw [c]; exact R.base x hx i hi, fun y hy => by rw [d]; exact R.own y hy⟩
+  | gate _ G => exact G.comes.room R
+  | enter _ E => exact E.comes.room R
+  | begun _ E => exact E.comes.room R
+/-- the same run up to `n`, and then `r` -/
+def longer (n : Nat) (p : Nat → Real) (r : Real) (k : Nat) : Real := if k ≤ n then p k else r
+theorem Path.longer {n : Nat} {p : Nat → Real} {r : Real} (h : Path n p) (e : Next (p n) r) : Path (n + 1) (longer n p r) := fun k hk => by
+  unfold Bytes.longer; rw [if_pos (by omega)]; by_cases q : k < n
+  · rw [if_pos (by omega)]; exact h k q
+  · obtain rfl : k = n := by omega
+    rw [if_neg (by omega)]; exact e
+/-- **and it runs**: for each number `n` there is a run of `n` steps from this start -/
+theorem it_runs {src : Nat → List UInt8} (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000)
+    (d : Disks) (n : Nat) : ∃ (p : Nat → Real), (p 0 = ⟨startOf comp s0, d⟩) ∧ (Path n p) := by
+  suffices h : ∃ (p : Nat → Real), (p 0 = ⟨startOf comp s0, d⟩) ∧ (Path n p) ∧ (Room (p n).cpu) by
+    obtain ⟨p, a, b, _⟩ := h; exact ⟨p, a, b⟩
+  induction n with
+  | zero => exact ⟨fun _ => ⟨startOf comp s0, d⟩, rfl, fun _ h => absurd h (Nat.not_lt_zero _), (loaded_met comp s0 made sem fit).room⟩
+  | succ n ih =>
+    obtain ⟨p, p0, hp, R⟩ := ih
+    have al := (small_never comp s0 made sem fit d n p p0 hp n (Nat.le_refl _)).1
+    have step : ∃ r, Next (p n) r := by
+      generalize p n = r at al R; obtain ⟨s, e⟩ := r
+      rcases al with ⟨s', x⟩ | ⟨x, _⟩ | ⟨x, _⟩ | x
+      · exact ⟨_, .instr x⟩
+      · obtain ⟨r', G⟩ := gate_met small_fair R; exact ⟨r', .gate x G⟩
+      · obtain ⟨s', _, E⟩ := ring_met R (fun _ _ _ => rfl); exact ⟨_, .enter x E⟩
+      · obtain ⟨s', E, _⟩ := ring_met R (fun _ _ _ => rfl); exact ⟨_, .begun x E⟩
+    obtain ⟨r, x⟩ := step
+    have e1 : longer n p r (n + 1) = r := by unfold Bytes.longer; rw [if_neg (by omega)]
+    exact ⟨longer n p r, by unfold Bytes.longer; rw [if_pos (Nat.zero_le _)]; exact p0, hp.longer x, by rw [e1]; exact next_room x R⟩
 end
 end Sand.Bytes

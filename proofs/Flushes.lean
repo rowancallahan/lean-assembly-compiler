@@ -105,7 +105,7 @@ theorem out_sad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n
 theorem out_glad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.glad) c1 := by
   refine Leads.mono (T := Asked r p m d d) ?_ fun _ _ h => .inl h
   rw [at_glad]; apply does; walk []; exact tell14 T (by exact h)
-theorem out_stop : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl ⟨rfl, rfl⟩))
+theorem out_stop (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl ⟨rfl, rfl, h.home T.home⟩))
 theorem out_exit {x : Nat} (hx : x ∈ ex) (g : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Z c1.mem) : Leads (Out r p m d c n ex Y Z) (behind x) c1 := .now (.inr (.inr ⟨x, hx, rfl, g, h, z⟩))
 theorem out_call {k : Nat} (g : c1.reg 14 = F.gate) (g' : c1.reg 15 = place k) (h : Inv c c1.mem) (q : Command k c1.mem) (y : Y c1.mem) : Leads (Out r p m d c (some k) ex Y Z) (.jr 14 :: (.lab k :: behind k)) c1 := .now (.inr (.inl ⟨k, rfl, rfl, g, g', h, q, y⟩))
 end
@@ -134,7 +134,7 @@ macro "inv" h:term : tactic => `(tactic| repeat first | exact $h | refine Inv.wo
 /-- the ends of a piece, after `walk`, but those at another piece; `leads`: these, too -/
 macro "ends" T:term "," h:term : tactic => `(tactic| repeat' first
   | exact trivial | (apply And.intro) | (intro _) | (show isPlace _; decide +kernel)
-  | (refine out_sad $T ?_; (try dsimp only); inv $h; done) | (refine out_glad $T ?_; (try dsimp only); inv $h; done) | exact out_stop
+  | (refine out_sad $T ?_; (try dsimp only); inv $h; done) | (refine out_glad $T ?_; (try dsimp only); inv $h; done) | (refine out_stop $T ?_; (try dsimp only); inv $h; done)
   | (refine out_call rfl rfl ?_ ?_ trivial; rotate_left; apply other; decide; (try dsimp only); inv $h; done))
 macro "leads" h:term "," g:term "," z:term : tactic => `(tactic| all_goals (refine out_exit (by decide) $g ?_ $z; (try dsimp only); inv $h))
 theorem ok_217 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 217) c1 := by
@@ -413,7 +413,7 @@ theorem ok_240 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu) (x : Nat), c1.reg
       rw [UInt64.toNat_add, UInt64.toNat_shiftLeft, a]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow]; omega
     rw [from_240]; apply does; unfold part_240 Code.handle Code.real X
     rcases Classical.em (F.disks ≤ nat4 r 0) with lt | lt
-    · walk [h3, h2, ge, g11, g8, many, cm, lt]; exact ⟨fun _ _ => ⟨by decide +kernel, out_stop⟩, by omega⟩
+    · walk [h3, h2, ge, g11, g8, many, cm, lt]; exact ⟨fun _ _ => ⟨by decide +kernel, out_stop T h4⟩, by omega⟩
     have e8 := e8 (by omega)
     generalize hz : (2159083520 : UInt64) + c.reg 8 <<< 3 = z at e8
     walk [h3, h2, ge, g11, g8, nh, many, cm, lt, hz, e8, g]
@@ -436,8 +436,8 @@ theorem flush_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flows
 /-- **record 14, from the head of the loop on**: it does what `Obey` says, or the machine stops -/
 theorem does_flush (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
-  refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.flush) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 14 Code.flush (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
-  intro l c1 u; rcases u with u | ⟨rfl, g⟩
-  · exact .now (.inl ⟨u, rfl⟩)
+  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem)) ∨ ((l = behind Code.flush) ∧ (Got r p c.mem c1))) (reads h (fun _ _ e => .now (.inl ⟨rfl, e⟩)) fun c1 lr g => picks 14 Code.flush (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
+  intro l c1 u; rcases u with ⟨u, e⟩ | ⟨rfl, g⟩
+  · exact .now (.inl ⟨u, rfl, by rw [e]; exact H⟩)
   · exact flush_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k
 end Sand

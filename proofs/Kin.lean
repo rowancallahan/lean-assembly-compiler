@@ -81,7 +81,7 @@ def Agree (K : Sandbox.Rights) (i : Nat) (d e : Disks) : Prop := ∀ (q : Nat), 
 /-- after each of the next `n` records, up to the prompt or a stop: both machines stand at the same instruction with the same registers and the same memory (that is what `Pair` says of `l` and `c`), and the blocks that `K` allows to read are still the same -/
 def Kin [Progs] [Firm] (s : Sys.State) (K : Sandbox.Rights) (i : Nat) : Nat → Disks → Disks → List Ins → Cpu → Prop
   | 0, d, e, _, _ => Agree K i d e
-  | n + 1, d, e, l, c => (Agree K i d e) ∧ (Pair (fun d' e' l' c' => ((Over l') ∧ (Agree K i d' e')) ∨ ((l' = behind Code.loop) ∧ (((Agree K i d' e') ∧ (Prompt s d' c')) ∨ (Kin s K i n d' e' l' c')))) d e l c)
+  | n + 1, d, e, l, c => (Agree K i d e) ∧ (Pair (fun d' e' l' c' => ((Over l' c') ∧ (Agree K i d' e')) ∨ ((l' = behind Code.loop) ∧ (((Agree K i d' e') ∧ (Prompt s d' c')) ∨ (Kin s K i n d' e' l' c')))) d e l c)
 theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) (n : Nat) :
     ∀ (d e : Disks) (c : Cpu) (t : Sys.State) (o r : List UInt8) (p : Nat), Sys.Runs E L K D o' t → Sys.running (Sys.phase t) → Head s d c t o r p → Agree K o' d e → Kin s K o' n d e (behind Code.loop) c := by
   induction n with

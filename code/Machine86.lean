@@ -32,7 +32,7 @@ theorem coming_one {c : Asm.Cpu} {w w' : List Order} (h : Coming e c w) (h' : Co
 def Cuts (I : List Order → Prop) (e : Nat) (End : Sand.Disks → Asm.Cpu → Sand.Disks → Asm.Cpu → Prop) : Nat → List Order → Sand.Disks → List Code.Ins → Asm.Cpu → Prop
   | 0, L, _, _, _ => I L
   | n + 1, L, d, l, c => (I L) ∧ (∃ (w : List Order), (Coming e c w) ∧ (I (L ++ w)) ∧
-      (Sand.Flows (fun d' l' c' => (Sand.Over l') ∨ ((l' = Sand.behind Sand.Code.loop) ∧ ((End d c d' c') ∨ (Cuts I e End n (L ++ w) d' l' c')))) d l c))
+      (Sand.Flows (fun d' l' c' => (Sand.Over l' c') ∨ ((l' = Sand.behind Sand.Code.loop) ∧ ((End d c d' c') ∨ (Cuts I e End n (L ++ w) d' l' c')))) d l c))
 /-! ## One record -/
 omit P F in
 /-- a number in the memory of `sys`, as the base and as `sys` read it -/
@@ -44,7 +44,7 @@ theorem cell_view (m : Nat → UInt8) (a : Nat) : Sys.n8 (Sand.view m) a = (Asm.
 omit P F in
 theorem ctx_one {i j : Nat} (h : Sys.PRC i = Sys.PRC j) : i = j := by unfold Sys.PRC at h; omega
 /-- the machine has stopped in this record, and the disks are as before it; or the record is done: the next one, and `Obeys`; or `sys` has run, and its records come next -/
-def Went (fetch : Fetch) (r : List UInt8) (p : Nat) (m : Nat → UInt8) (d : Sand.Disks) (x : List UInt8) (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu) : Prop := ((Sand.Over l) ∧ (d' = d)) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.Home c'.mem) ∧
+def Went (fetch : Fetch) (r : List UInt8) (p : Nat) (m : Nat → UInt8) (d : Sand.Disks) (x : List UInt8) (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu) : Prop := ((Sand.Over l c') ∧ (d' = d)) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.Home c'.mem) ∧
   (((Sand.At (r.drop 16) (p + 16) c') ∧ (Sys.Obeys (Nine fetch) (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view m, d, x⟩ ⟨Sand.view c'.mem, d', x⟩)) ∨
     ((r.drop 16 = []) ∧ (∃ (y : List UInt8), (Sand.At (Sys.m y) Sand.Code.REC c') ∧ (Sys.Obeys (Nine fetch) (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view m, d, x⟩ ⟨Sand.view c'.mem, d', y⟩)))))
 /-- `Obey` is all that is wanted, but of the records 6 and 9 -/
@@ -66,8 +66,8 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
   obtain ⟨o11, o13, o3, o9⟩ := rely
   have asked : nat4 r 12 ≠ 9 → ∀ (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
     rcases u with u | u | ⟨u, A', H', g, g6⟩
-    · exact .inl ⟨.inl u.1, u.2⟩
-    · exact .inl ⟨.inr u.1, u.2⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
+    · exact .inl ⟨⟨.inr u.1, u.2.2.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', g _, fun z y => ?_, fun z => absurd z n9, fun z => (g6 z).2 _ _⟩⟩
       refine ((g6 z).1 ?_).trans ?_
       · have y : Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 := y
@@ -77,12 +77,12 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
   rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
   · refine .code (Sand.does_record A (by rw [hk]; rcases q with q | q | q <;> simp [q]; exact o11 q)) fun l c1 u => .now ?_
     rcases u with u | ⟨u, A', O', g⟩
-    · exact .inl ⟨.inl u, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 3) with q3 | q3
   · refine .code (Sand.does_these A (.inr (.inr (.inl (hk.trans q3))))) fun l c1 u => .now ?_
     rcases u with (u | ⟨u, A', O', g⟩) | ⟨u, a0, A', O', g⟩
-    · exact .inl ⟨.inl u, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
@@ -99,10 +99,10 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
   · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9
     refine (does_ring9 means hj A H (hk.trans q9) ea eb R).mono ?_
     rintro d' l c' (u | ⟨u, A', H', rfl, ⟨f, n, z, q, w⟩, g⟩)
-    · exact .inl ⟨.inl u.1, u.2⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', by rw [ea, eb, hk, q9]; exact g _, fun z => by omega, fun _ a0 => ?_, fun z => by omega⟩⟩
       obtain rfl := ctx_one (ea.symm.trans a0); exact ⟨f, n, z, q, w _⟩
-  · exact .code (Sand.does_other A (by rw [hk]; exact Sand.no_kind k (by omega))) fun l c1 u => .now (.inl ⟨.inl u, rfl⟩)
+  · exact .code (Sand.does_other A (by rw [hk]; exact Sand.no_kind k (by omega))) fun l c1 u => .now (.inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩)
 /-! ## All of them -/
 variable {b : Sys.State} {X : Sys.Mem → Prop} {L0 Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8}
 /-- the base is at the head of its loop, a round of `sys` begins, and `t` is the state of the machine: its memory, its disks, and what `sys` gets in this round -/
@@ -155,7 +155,7 @@ theorem cuts {stop : UInt64} {S : Sand.Disks → Asm.Cpu → Sand.Disks → Asm.
     · have even' : r.length % 16 = 0 := by
         obtain ⟨l, h, _⟩ := Sys.m_made t.next; have := congrArg List.length (h.symm.trans M.whole); rw [Sys.records_length, List.length_append] at this; have := M.even; omega
       have r0 : r = [] := List.eq_nil_of_length_eq_zero (by omega)
-      subst r0; exact .code (Sand.does_other M.at' (by decide)) fun l c1 u => .now (.inl (.inl u))
+      subst r0; exact .code (Sand.does_other M.at' (by decide)) fun l c1 u => .now (.inl ⟨.inl u.1, (M.home.own u.2).speaks⟩)
     · have l16 : 16 ≤ r.length := by omega
       have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
       refine (went (x := t.next) means M.at' M.home l16 (M.rely hX l16)).mono ?_

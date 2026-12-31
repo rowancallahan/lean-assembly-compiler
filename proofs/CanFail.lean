@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Kin
 /-! # The promises can be broken
-A theorem that ends with `or it has stopped` may be true of every run, if that second part says too little: `kraken_never` was like that up to e284b6283. So here stands for each promise a bad outcome, and that the promise is false for it. (For the runs on Kraken: `Until.fails` in code/Sand86.lean.)
+A theorem that ends with `or it has stopped` may be true of every run, if that second part says too little: `kraken_never` was like that up to e284b6283. So here stands for each promise a bad outcome, and that the promise is false for it. (For the runs on Kraken: `Until.fails` in code/Sand86.lean. `kraken_never` has no such second part any more: what comes after a stop is in proofs/Stops.lean.)
 What this does not show: that the assumptions of the theorems can be met. -/
 set_option autoImplicit false
 namespace Sand
