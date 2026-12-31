@@ -6,9 +6,11 @@ A design with a first version that runs. No part of the sandbox uses it yet; `sa
 | file | |
 |---|---|
 | `Level.lean` | what the processor does at `iretq` and at a trap; needs no other file; to be checked by hand against the manual |
-| `Claims.lean` | the five statements, and their proofs for our tables |
+| `Down.lean` | the five statements, and their proofs for our tables |
 | `Example.lean` | tables and a processor that meet the assumptions; for each statement tables with one mistake, for which it is false |
 | `check.sh` | checks these three; the main statements are pinned in `pins/level.says` |
+| `Tool.lean`, `real.lean`, `real.sh` | the tables that nano's `boxtables` and `boxgates` make are `Good`, once our code has set the marks; and one run of the two compiled programs, TEST |
+| `Runs.lean`, `runs.sh` | `Own` proved for the instructions that Kraken knows |
 | `min.S` | the smallest way down and up, as machine code; TEST |
 | `run.py`, `compare.lean`, `load.S` | runs `min.S` in QEMU on 9377 cases and compares each result with `Level.lean`; TEST |
 | `faults.py` | mistakes planted in `Level.lean`; the comparison must notice them; TEST |
@@ -55,7 +57,7 @@ So: **10 kinds of instructions and one rule**; only three kinds and the rule are
 **What a trap needs besides:** the NMI, the double fault and (if cr4 lets it in) the machine check can come in ring 0, too; they get a stack of their own (IST, a number in the gate) and stop the machine. The list of ports in the task state begins behind its end: so there is no port for ring 3. The timer is the processor's own (local APIC): programmed and answered by plain `mov`, no `in` or `out`.
 
 ## 2. The semantics
-`Level.lean`, about 180 lines: page tables, segments, `iretq`, the trap, and what is assumed of any other instruction in ring 3 (`Own`). Three answers: a new state, a fault, or `unsaid`: 32-bit code, trap gates, gates to other rings than 0, lines not yet marked as used, addresses that are none. A theorem must show that `unsaid` does not come with our tables.
+`Level.lean`, about 190 lines: page tables, segments, `iretq`, the trap, and what is assumed of any other instruction in ring 3 (`Own`). Three answers: a new state, a fault, or `unsaid`: 32-bit code, trap gates, gates to other rings than 0, lines not yet marked as used, addresses that are none. A theorem must show that `unsaid` does not come with our tables.
 
 **Compared with QEMU 8.2** (no KVM), a test. `min.S` runs 9377 cases with one set of tables, in which good and odd segments and gates stand side by side; `compare.lean` reads the very bytes of these tables from QEMU's memory and must foresee number, code, all five numbers on the stack, our stack pointer and our flags. **9124 the same, 27 different in one known bit, no other different, 226 `unsaid`.** 7744 pairs of segments; every flag but TF; each of the 256 gates, from each ring; real faults, three of them through bad gates; 132 pieces of ring 3 code that want out, each with interrupts off and on.
 
@@ -71,12 +73,29 @@ What else the runs showed:
 
 Left out of the comparison: the flag RF in the numbers on the stack; TF.
 
+### What the processor writes by itself
+**A gap in my first version, found by the coordinator:** the marks in the page tables. With them, `Own.writes` was false of a real processor. The list, from memory, to be looked up in the manual:
+
+| | what it writes | here |
+|---|---|---|
+| page tables | "accessed", bit 5, in each entry it uses; "dirty", bit 6, in the last one at a write (3A, 5.8) | `quiet` in `Level.lean`; `Good` asks that both are 1 before: then it writes nothing |
+| segments | "accessed", bit 40, when a line is loaded (3A, 3.4.5.1) | `marked`; `Good` asks that they are 1 |
+| task state | "busy", at `ltr` (3A, 8.2.2) | once, at the start; `Good` says nothing of this line |
+| our stack | five or six numbers at each trap (3A, 7.14.2) | `trap`; statement 3 names the 48 bytes |
+| shadow stack, and marks on it | if CET is on in cr4 | cr4 is a constant: off |
+| lists for debugging and tracing: BTS, PEBS, Processor Trace; the table of hardware feedback; user interrupts | where some MSR points, if it is switched on; user interrupts by cr4 | cr4: off. **The MSRs: we trust that the firmware has left them off** (section 4) |
+| state saved for SMM, for virtual machines, for SGX | memory of the firmware or the hypervisor | outside (section 4) |
+
+QEMU, seen by `run.py`: without the marks it writes just these: bit 5 where it has read, bits 5 and 6 where it has written, nothing in entries that nobody used, and "busy". With the marks it writes nothing into the page tables, and all 9377 results are the same, byte for byte.
+
+**Bits that must be 0** (3A, 5.5.4): the processor raises a fault, `walk` does not know them. Our tables have none: `quiet` asks for it, too, up to the number of address bits of this processor (`phys`).
+
 ## 3. The theorems
-In `Claims.lean`, each a definition with the tables `G` as a parameter. All five are proved for tables that are `Good`.
+In `Down.lean`, each a definition with the tables `G` as a parameter. All five are proved for tables that are `Good`.
 
 | | says | rests on |
 |---|---|---|
-| 1 `ClaimUp` | at each moment of any run: ring 3, or just landed at one of our 256 addresses, in ring 0, interrupts off, on our stack; no register of rights has changed | `Good`, `Own.ring`, `Own.rights`, `Own.writes` |
+| 1 `ClaimUp` | at each moment of any run: ring 3, or just landed at one of our 256 addresses, in ring 0, interrupts off, on our stack; no register of rights has changed, nor a byte of our code at these addresses | `Good`, `Own.ring`, `Own.rights`, `Own.writes` |
 | 2 `ClaimLands` | the way up is always open, for every number; `int n` gets through with 128 only, else fault 13 | `Good` |
 | 3 `ClaimWrites` | in any run no byte changes but where the page tables let ring 3 write, and 48 bytes of our stack | `Good`, `Own.rights`, `Own.writes` |
 | 4 `ClaimBlind` | two machines that differ only in what ring 3 may not read are so again after any number of instructions | `Good`, all of `Own` |
@@ -96,14 +115,23 @@ A run is one stay in ring 3: it ends with the first trap. What our code does bet
 
 For the fourth it is not one number but three, all in the page tables. While proving it I found that `Own` had said nothing of the bytes that an instruction *writes*: they, too, may depend only on what the program sees. It says so now.
 
-Not proved: that the bytes from nano's `boxgates` and `boxtables` meet `Good`; that Kraken's instructions meet `Own` (for memory alone `kraken_keeps` in `code/Any.lean` says it). `Own` is an assumption for all other instructions, and it is a strong one: that no instruction of ring 3 gets out, whatever it is, except by a trap.
+**`Own` is an assumption about the processor, and a strong one**: that no instruction of ring 3 gets out, whatever it is, except by a trap. A foreign program can run far more than Kraken knows, so for foreign code it stays an assumption. It is proved only for these (`Runs.lean`):
+* every instruction that Kraken knows, also one with `rep` left half done: `kraken_own`;
+* the division `div rbx`, as an example of one that Kraken does not know: `division_own`; `runs` shows that it does run in this machine;
+* any other that somebody writes down and for which `Keeps` is proved: `keeps_own`.
+
+**Not** covered: `popfq`, `pushfq`, `mov` to a segment, far jumps and `iretq` in ring 3, `int`, `syscall`, `in` and `out`, x87, `cpuid`, `rdtsc`, everything privileged, and all that Intel or AMD will add. For some of them the runs in QEMU are a test. In that model an instruction that faults changes nothing; the fault itself is `Step.other`.
+
+**nano's tables** (`Tool.lean`): `tool_good`: what `boxtables` and `boxgates` make is `Good`, for all places that they accept, **if our code then sets the marks**: 0x60 in each entry of the page tables that is not 0, bit 40 in the lines 1 to 4 of the segments. `tool_bare`: without that it is not, for no places. A finding: neither program sets one of the marks. nano is not changed; a short loop in our code before `mov cr3` is enough. (The sandbox of today does it the other way: it sets the marks back to 0 after each run, see `SANDBOX.md`.)
+
+**A second gap, found by me:** `Good` did not say that the 256 pieces of our code lie in our memory. In a page that ring 3 can write they would be the program's code in ring 0. Now it does, and statement 1 says that they do not change.
 
 In the end this replaces `Crossed`, the assumption about the whole of `ring.S`, by: `Level.lean` is right about `iretq` and the trap; one line each for the ten instructions; `Own`.
 
 ## 4. What stays outside
 * **Processor flaws**: Meltdown, L1TF, MDS, Spectre, Zenbleed, Reptar, Downfall, `iretq` to a bad stack (espfix; no 16-bit segment here). Rowhammer.
 * **Time**: how long something takes, and what caches keep. `cpuid`, `rdrand`, `rdseed`, `rdpid` work in ring 3 and tell it something of the machine.
-* **The firmware**: SMM runs beside everything and sees all memory. What it has left in registers that we do not set: MTRR, PAT, other MSRs, debug and trace units.
+* **The firmware**: SMM runs beside everything and sees all memory. What it has left in registers that we do not set: MTRR, PAT, other MSRs, debug and trace units; the last could even write into our memory.
 * **Other processors**: they must be asleep; nothing here speaks of them.
 * **Devices that write into memory by themselves**: a disk controller told a wrong address writes anywhere. Without an IOMMU our driver must be proved.
 * **The TLB**: `Level.lean` looks at the tables in memory each time. True only if every change of tables is followed by `mov cr3`.
@@ -116,8 +144,7 @@ My own time, from what such steps have taken here; the time that the owner needs
 | step | time |
 |---|---|
 | look up each place in the manual (needs access) | about 1 hour |
-| the bytes of `boxgates` and `boxtables` meet `Good`; Kraken's instructions meet `Own` | 2 to 4 hours |
-| the ten instructions as rules; the code of `min.S` without the tests proved on Kraken and `Level.lean` together | 1 to 2 days; the uncertain one: Kraken's memory is flat, here it goes through page tables |
+| the ten instructions as rules; the code of `min.S` without the tests, and the loop that sets the marks, proved on Kraken and `Level.lean` together | 1 to 2 days; the uncertain one: Kraken's memory is flat, here it goes through page tables |
 | the sandbox without the firmware: our own keyboard, screen, disk, timer | not estimated; without it this set cannot be used |
 
 If the firmware has to stay for now, the set grows by `sgdt`, `sidt`, `str`, and reading cr0, cr3, cr4, cs, ss; the rules and the theorems stay the same.
