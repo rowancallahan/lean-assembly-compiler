@@ -166,7 +166,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 
 **What Lean does that one would not guess:** `9 - a[0]!` is an error, `9 - a[i.toNat]!` is not. With a number, or something computed, as the index Lean finds the type of the read late, and the 9 has become a `Nat`. The number rule has this for shifts already (`NumSpec.ev`); now for such reads too.
 
-**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. `fuzz.py`: 390 random programs that mix the four kinds, 0 wrong, about three quarters of the right ones taken; the rest is conversions of bare numbers and arrays used twice. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
+**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. `fuzz.py`: 390 random programs that mix the four kinds, 0 wrong, 88 of the 130 right ones taken; the rest is mostly conversions of bare numbers and arrays used twice. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
 
 **Refused, valid in Lean:** `Nat` arithmetic in an index; `a[i]?`; keeping the old array (step 4); arrays of arrays; `a == b`; `a.getD i d` with `d` not 0 and a computed `i`; `l.toByteArray` for a list that is not the input; a user's own def with the name `Array`.
 
