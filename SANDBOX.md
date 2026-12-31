@@ -5,7 +5,7 @@ Separate from the trusted screen, where a file never runs: nothing of that one i
 ## On one page
 **What is promised.** You type which blocks of the disk a program may read and which it may write, and start it. The program may be any machine code, also a hostile one. Then:
 1. every block that it may not write is as it was;
-2. it learns nothing about blocks that it may not read, but for its own file, and the first block and length of the spaces that it was given;
+2. it learns nothing about blocks that it may not read, but for the names and contents of the files on partition 1, where the programs lie, and the first block and length of the spaces that it was given;
 3. when the prompt is back, nothing of it is left in the memory of the system and of the programs. The firmware may keep copies of blocks, which no program can reach. What it was allowed to write on the disk stays.
 
 And nothing that you type goes beyond the limits that stand on the disk itself.
@@ -16,7 +16,7 @@ And nothing that you type goes beyond the limits that stand on the disk itself.
 
 **What is only tested, in QEMU.** Those assumptions: before each step the disks and all memory of `sys` and of the programs are compared with what the proof expects, and the gates out of ring 3, but not the memory of the small part itself or of the firmware. Programs that try to get out; random requests; disks that report errors; and mistakes planted by us, which the tests must notice.
 
-**What is not promised.** Nothing about time: a program may guess something from how long things take. Nothing about a real computer: it has never run on one. An alarm of the hardware (NMI, machine check) stops or resets the machine; while the firmware works, its own handler decides.
+**What is not promised.** That nothing starts later that a program has written: see "What starts at the next boot". Nothing about time: a program may guess something from how long things take. Nothing about a real computer: it has never run on one. An alarm of the hardware (NMI, machine check) stops or resets the machine; while the firmware works, its own handler decides.
 
 ## What has to be believed
 The whole list, for the three promises above. "Tested" means: in QEMU, an imitation of a computer, never on a real one; and a test shows that something goes well, not that it always does.
@@ -54,7 +54,7 @@ You type `r:2 w:3 NAME WORDS`: NAME, a file on partition 1, runs in ring 3 with 
 ## The target
 For every list of bytes as code, every input, rights r typed at the start, any end (finished, time, a key, a mistake):
 1. each block that r does not allow to write is unchanged;
-2. nothing that the program learns depends on a block that r does not allow to read (its own file and its rights it knows);
+2. nothing that the program learns depends on a block that r does not allow to read (its own file and its rights it knows; and nothing is promised for the files on partition 1, see `shared`);
 3. afterwards the system is in its start state again: so the same holds for the next program, for ever.
 
 This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`); for the machine all three points are, with what stands under "Proved" as assumptions.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
@@ -115,6 +115,24 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 | Meltdown, L1TF, MDS | BOSS is made zero at the start and holds only the registers of the process that runs, no block of the disk; `verw` before ring 3. The rest is assumed |
 | Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
 | NMI, machine check | in ring 3 both stop the machine, with `STOP`. While the base runs, under our page tables, there is no gate at all (`entry.S` loads an empty table): both are a certain reset, and never a jump through our data. While the firmware works, its own handler has them. Nothing is written by them, and a write that was cut off is covered by `never_cut` |
+
+## What starts at the next boot
+**The gap.** A program with `w:3` may write anything on partition 3, also a FAT32 volume with a file `\EFI\BOOT\BOOTX64.EFI`. Which file is started when the computer is switched on is decided by the firmware, not by us. Found by the second reader and tried in QEMU: with a healthy partition 1 our system starts. If the firmware cannot read our file there, it starts the one on partition 3, in ring 0, with all rights. Another firmware may choose otherwise from the beginning, and in another computer the same stick is an unknown stick. That partition 3 has the kind 0xDA ("no file system") in the table does not help: this firmware does not ask for it. No theorem is broken: block 0 and partition 1 stay as they were, and that is all that they say.
+
+**Until it is closed:** start the stick only in a computer of your own, whose firmware is told to start partition 1; if anything else than our system appears, switch off.
+
+**What should be promised:** at no start is anything run that a program in the sandbox has written. The ways to it, none of them built or tried:
+
+| way | what it stops | what it costs |
+|---|---|---|
+| **1. Encrypt all that a program can write** (LOGIN.md) | On the disk lies only what AES makes of it, and no program sees that. No firmware can find a volume there that a program has planned. It holds in every computer | Nothing beside the log-on. But only if a program can write nowhere else: with a partition for exchange that is not encrypted, the gap is back. And the key must stay secret |
+| **2. Workspaces that are in no partition**: the table in block 0 names only partition 1; the limits in block 1 name the workspaces, and one types block numbers | A firmware looks for volumes in the whole disk and in the partitions of the table, and block 0 cannot be written. Also for other kinds of volume than FAT | A change in `disk.py` and in the tests, none in the machine code. One types `w:86016-88063`, not `w:3`. Another computer does not see the workspace by itself, and may call the space free. To be tried: the file commands with block numbers; and leave out the last blocks of the disk, where a second partition table (GPT) could stand |
+| 3. The first block of each workspace is not writable and is no FAT boot block | FAT only; other volumes (CD, ext) begin elsewhere | The file commands and their proofs: their volume begins one block later. `w:3` for a whole partition goes no more. More work than 2, and it stops less |
+| 4. Secure Boot with a key of one's own, and no other key | Any file without our signature, wherever it lies | Set up by hand in each computer; our own file must be signed each time it changes. In a computer with the usual keys, a program can write an old loader that is signed by others. Does not help in other computers |
+
+**Proposed:** 2 now, as it needs no new machine code; 1 when the log-on comes, and then no `w:` outside of the encrypted part; 4 is good beside them on a computer of one's own, but not alone.
+
+**What could be proved then.** For 2: `sys` looks at the start whether each `w:` of the limits lies outside of all partitions, else it stops; then a theorem says that no block of any partition ever changes. Believed would be: a firmware starts only files from volumes in the whole disk or in a partition of block 0. For 1: a theorem says that each block that a program writes goes to the disk as AES output; believed would be that nobody without the key can plan what comes out.
 
 ## Time
 **Nothing here is a theorem, and nothing of it was measured.** "It learns nothing" is about what the processor and the base give to a program, not about how long things take. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
