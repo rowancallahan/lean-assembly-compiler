@@ -13,7 +13,10 @@ def one(p):
         if old:
             t = open(f"{d}/{file}").read(); assert t.count(old) == 1, (p, t.count(old)); open(f"{d}/{file}", "w").write(t.replace(old, new))
         if file[:7] == "proofs/":
-            r = subprocess.run([f"{d}/fuzz.py", "--spec", N, "1", tool], capture_output=True, text=True); assert r.returncode in (0, 1) and ("DIFFERENT" in r.stdout) == r.returncode, (p, r.stdout, r.stderr); return r.returncode == 1
+            r = subprocess.Popen([f"{d}/fuzz.py", "--spec", N, "1", tool], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+            try: r.stdout, r.stderr = r.communicate(timeout=1200)
+            except subprocess.TimeoutExpired: os.killpg(r.pid, 9); r.wait(); return True  # the wrong specification runs for ever: that is noticed
+            assert r.returncode in (0, 1) and ("DIFFERENT" in r.stdout) == r.returncode, (p, r.stdout, r.stderr); return r.returncode == 1
         b = subprocess.run([f"{d}/build.sh", f"{d}/out", tool], capture_output=True, text=True); assert b.returncode == 0, (p, b.stdout, b.stderr)
         r = subprocess.run([f"{d}/fuzz.py", f"{d}/out", N, "1", tool], capture_output=True, text=True); assert r.returncode in (0, 1), r.stderr
         found = "DIFFERENT" in r.stdout or f"/out/{tool}', " in r.stderr and "TimeoutExpired" in r.stderr; assert found or r.returncode == 0, (r.stdout, r.stderr); return found
