@@ -16,6 +16,8 @@ def m (x : List UInt8) : List UInt8 :=
   let s := AES.cipher (roundKey (expand (rd x 2))) ⟨c, c, c, c ^^^ c⟩
   put (put (put (put [] s.c0.b0.toUInt64) s.c1.b1.toUInt64) s.c2.b2.toUInt64) s.c3.b3.toUInt64
 """
+import names
+flat = names.names(text); f = f"{T.O}/flat.lean"; open(f, "w").write(T.PRE + "namespace User\n" + text + "end User\n" + flat + "".join(f"#eval (User.m {i} == m {i} : Bool)\n" for i in ([], [1, 2, 3], [255, 128, 77]))); r = T.lean(f).split(); assert r == ["true"] * 3, r; assert "." not in re.sub(r"\.[a-z]\w*", "", flat); print("names.py: lean-aes' text without namespaces gives the same values in Lean")
 s = F.Stage(text).run(); open(f"{T.O}/aes.nano", "w").write(F.text(s)); r, n = T.check("aes", text, False); print("BAD " + r if r else f"ok: {len(text.splitlines())} lines, {n} defs without functions as values; Lean proves m = m; expand is called {F.text(s).count('expand')-1} time")
 try: print("nano:", "accepted" if T.nano(f"{T.V}/B2.bin", f"{T.O}/aes.nano", f"{T.O}/aes.rv", "800") else "")
 except T.Refused as e: print("nano refuses it:", e)
