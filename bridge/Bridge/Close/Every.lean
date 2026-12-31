@@ -150,7 +150,7 @@ theorem prog_ok {src : List UInt8} {o : List (String × X × X)} (h : emitXs src
 /-- what `close_prog` gives for an accepted source: a model of the prelude and the records with the prelude's values, in which each
 def has the value of its body, and main at the input has the value of the output -/
 theorem built (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {pre : Array Declaration}
-    (hpre : PreludeOk pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf pre.toList)) :
+    (hpre : preludeOkB pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf pre.toList)) :
     ∃ kf, Gen.progOkB kf (renameProg o) = true ∧ ∃ M' : Model V (envClose (envOf pre) kf (renameProg o)), CvalParams M' ∧
       (∀ n, closeName n = false → ∀ ci, (envClose (envOf pre) kf (renameProg o)).find? n = some ci → ∀ (φ : LevelParam → Nat) (us : List Level),
         us.length = ci.toConstantVal.levelParams.length → M n (us.map (Level.eval φ)) = M'.cval n (Level.substFn φ ci.toConstantVal.levelParams us)) ∧
@@ -168,7 +168,7 @@ theorem built (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String ×
       ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
         Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL b) Y →
         Denotes M'.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL b') Y → b = b' := by
-  simp only [PreludeOk, Bool.and_eq_true, List.all_eq_true] at hpre
+  simp only [preludeOkB, Bool.and_eq_true, List.all_eq_true] at hpre
   obtain ⟨⟨hok, -⟩, hav⟩ := hpre
   have henv : envOk (envOf pre) = true := by have := hok; simp only [PreOk, Bool.and_eq_true] at this; exact this.1.2
   obtain ⟨K, kf, hE⟩ := progCkE_emitXs h
@@ -221,7 +221,7 @@ theorem main_mem {src : List UInt8} {o : List (String × X × X)} (h : emitXs sr
 Then (1) for every run of `o` from the input `inp` to the output `out`, `M` gives `m inp` and `out` the same value; and (2) `M` gives
 different values to different byte lists (one of them shorter than 2^64). -/
 theorem every_model (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {pre : Array Declaration}
-    (hpre : PreludeOk pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf (pre.toList ++ progDecls o)))
+    (hpre : preludeOkB pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf (pre.toList ++ progDecls o)))
     (φ : LevelParam → Nat) (σ : Nat → V) (ρ : BVarIdx → V) :
     (∀ inp out : List UInt8, Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
       Expr.eval M φ σ ρ (.app (.const (nm "m") []) (encL inp)) = Expr.eval M φ σ ρ (encL out)) ∧
@@ -379,7 +379,7 @@ open Classical in
 /-- **THERE IS ONE**: every model of the prelude becomes a model of the prelude and the program's defs, and keeps its values at every
 name outside the program (`closeName`) -/
 theorem some_model (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {pre : Array Declaration}
-    (hpre : PreludeOk pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf pre.toList)) :
+    (hpre : preludeOkB pre = true) {M : Name → List Nat → V} (hM : IsModel V M (· ∈ constantsOf pre.toList)) :
     ∃ M1 : Name → List Nat → V, (∀ n, closeName n = false → M1 n = M n) ∧ IsModel V M1 (· ∈ constantsOf (pre.toList ++ progDecls o)) := by
   obtain ⟨kf, hprog, M', hP, hpr, hlp, hδ, hty, -⟩ := built V h hpre hM
   let M1 : Name → List Nat → V := fun n vals => if closeName n then M'.cval n (fun _ => 0) else M n vals
@@ -394,7 +394,7 @@ theorem some_model (V : Type w) [SetTheory V] {src : List UInt8} {o : List (Stri
   refine ⟨M1, h1, fun c hc => ?_⟩
   have hc : c ∈ constantsOf (pre.toList ++ progDecls o) := hc
   rw [constantsOf_prog h hprog] at hc
-  simp only [PreludeOk, Bool.and_eq_true, List.all_eq_true] at hpre
+  simp only [preludeOkB, Bool.and_eq_true, List.all_eq_true] at hpre
   rcases List.mem_append.1 hc with hc | hc
   · exact modelOf_avoid h1 (hpre.2 c hc) (hM c hc)
   · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hc

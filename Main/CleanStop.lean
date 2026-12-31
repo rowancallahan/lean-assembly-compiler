@@ -13,7 +13,7 @@ import Nano.Main.CleanStop
 import Nano.Main.NeverFull
 
 namespace Joint
-open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
+open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
 
 universe w
 
@@ -82,22 +82,20 @@ The model, its trust boundary and its uniqueness of outputs are those of `nano_t
 theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) (H : CompileOutcome machine ld compile)
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
-    ∃ S : EmittedModel V envPre o,
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
+    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
+    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
           (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input)) →
         ((call.workLength < memoryNeeded compiled input) ∧
           (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
         ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
-        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
+        (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (out.length ≤ call.workLength / 8) ∧
           (((call.outputLength < out.length) ∧ (∃ finishState, StopsWith machine roomStatus startState call finishState)) ∨
             ((out.length ≤ call.outputLength) ∧ (∃ finishState, EndsWith machine startState call out finishState)))) := by
   obtain ⟨hemit, hpre⟩ := h
-  obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
-  obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
-  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled input s call hr => ?_⟩
+  refine ⟨model_exists V hemit hpre, fun compiled input s call hr => ?_⟩
   have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hr.2.1.inputSmall (by decide)
   obtain ⟨hroom, hrun⟩ := H src compiled input s call hr
   by_cases hm : call.workLength < memoryNeeded compiled input
@@ -109,7 +107,7 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
     · exact .inr (.inl ⟨fun hn => hn p hp hs, hcap hs⟩)
     · exact absurd hs (sem_not_stuck hp κC input)
   · have hev : Ev (progOf o) [.l input] mainX (.l out) := eval_emit he hnd hin hdm hmn hmp hmr hs
-    exact .inr (.inr ⟨out, denotesMainV_of (hden input out hev) (henc out), (hok out hs).1,
+    exact .inr (.inr ⟨out, fun _ hM => (Close.every_model V hemit hpre.ok hM _ _ _).1 input out hev, (hok out hs).1,
       (Nat.lt_or_ge call.outputLength out.length).imp (fun q => ⟨q, (hok out hs).2.2 q⟩) (fun q => ⟨q, (hok out hs).2.1 q⟩)⟩)
 
 /-- **THE RIGHT ANSWER OR A VISIBLE STOP.** Every correctly started run returns to the caller, and either ends with the output that main denotes and status 0 or 1,
@@ -117,18 +115,18 @@ or stops cleanly with no output: with status −3 if the output is longer than i
 theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) (H : CompileOutcome machine ld compile)
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
-    ∃ S : EmittedModel V envPre o,
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
+    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
+    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
           (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input)) →
         ∃ finishState,
-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith machine startState call out finishState)) ∨
-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (call.outputLength < out.length) ∧ (StopsWith machine roomStatus startState call finishState)) ∨
+          (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith machine startState call out finishState)) ∨
+          (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (call.outputLength < out.length) ∧ (StopsWith machine roomStatus startState call finishState)) ∨
           (StopsWith machine capStatus startState call finishState) ∨
           (StopsWith machine oomFlag startState call finishState) := by
-  obtain ⟨S, hS⟩ := nano_outcome V machine ld compile H src o pre envPre h
+  obtain ⟨S, hS⟩ := nano_outcome V machine ld compile H src o pre h
   refine ⟨S, fun compiled input s call hr => ?_⟩
   rcases hS compiled input s call hr with ⟨-, f, hf⟩ | ⟨-, f, hf⟩ | ⟨out, hd, -, ⟨hl, f, hf⟩ | ⟨hl, f, hf⟩⟩
   · exact ⟨f, .inr (.inr (.inr hf))⟩
@@ -142,18 +140,18 @@ theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
 theorem nano_outcome_nf (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) (H : CompileOutcome machine ld compile) (hN : NeverFull machine ld compile)
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
-    ∃ S : EmittedModel V envPre o,
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
+    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
+    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
           (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input)) →
         ((call.workLength < memoryNeeded compiled input) ∧
           (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
-        (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
+        (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (out.length ≤ call.workLength / 8) ∧
           (((call.outputLength < out.length) ∧ (∃ finishState, StopsWith machine roomStatus startState call finishState)) ∨
             ((out.length ≤ call.outputLength) ∧ (∃ finishState, EndsWith machine startState call out finishState)))) := by
-  obtain ⟨S, hS⟩ := nano_outcome V machine ld compile H src o pre envPre h
+  obtain ⟨S, hS⟩ := nano_outcome V machine ld compile H src o pre h
   refine ⟨S, fun compiled input s call hr => ?_⟩
   by_cases hm : call.workLength < memoryNeeded compiled input
   · exact .inl ⟨hm, nano_stop_memory machine ld compile H src compiled input s call ⟨hr.1, hr.2.1, hr.2.2, hm⟩⟩
@@ -166,17 +164,17 @@ theorem nano_outcome_nf (V : Type w) [SetTheory V] (machine : Machine)
 theorem nano_outcome_full_nf (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) (H : CompileOutcome machine ld compile) (hN : NeverFull machine ld compile)
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
-    ∃ S : EmittedModel V envPre o,
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
+    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
+    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
           (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input)) →
         ∃ finishState,
-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith machine startState call out finishState)) ∨
-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (call.outputLength < out.length) ∧ (StopsWith machine roomStatus startState call finishState)) ∨
+          (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith machine startState call out finishState)) ∨
+          (∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧ (call.outputLength < out.length) ∧ (StopsWith machine roomStatus startState call finishState)) ∨
           (StopsWith machine oomFlag startState call finishState) := by
-  obtain ⟨S, hS⟩ := nano_outcome_nf V machine ld compile H hN src o pre envPre h
+  obtain ⟨S, hS⟩ := nano_outcome_nf V machine ld compile H hN src o pre h
   refine ⟨S, fun compiled input s call hr => ?_⟩
   rcases hS compiled input s call hr with ⟨-, f, hf⟩ | ⟨out, hd, -, ⟨hl, f, hf⟩ | ⟨hl, f, hf⟩⟩
   · exact ⟨f, .inr (.inr hf)⟩

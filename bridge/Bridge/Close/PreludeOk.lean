@@ -30,7 +30,7 @@ def constAvoids (c : ConstantInfo) : Bool := !closeName c.name && avoids c.toCon
 /-- the constants that a stored value, a type or a byte list may mention -/
 def useCs : List Name := preCs ++ fixedN ++ [nm2 "List" "cons", nm2 "List" "nil", nm2 "UInt8" "ofNat", natZeroName, natSuccName]
 /-- **the whole check of the prelude** -/
-def PreludeOk (pre : Array Declaration) : Bool :=
+def preludeOkB (pre : Array Declaration) : Bool :=
   PreOk pre && useCs.all (fun n => ((envOf pre).find? n).isSome) && (constantsOf pre.toList).all constAvoids
 
 end Bridge.Close
