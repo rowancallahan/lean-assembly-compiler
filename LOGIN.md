@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # A log-on, and an encrypted disk
-A plan. Nothing of it is built or proved. It is an example of how such a system is divided and proved; the cipher is the usual one, the way from password to key is not yet safe (see "What cannot be proved").
+A plan. Of it only the cipher is built and proved (branch `keep_round1_aes`, `login/`). It is an example of how such a system is divided and proved; the cipher is the usual one, the way from password to key is not yet safe (see "What cannot be proved").
 
 ## The stick
 | part | what is there | who can read it |
@@ -28,6 +28,8 @@ Each phase of `sys` belongs to exactly one state: a function `login : Sys.State 
 **Where the key is.** At one place in the memory of the system, never in a cell that `sys` looks at. `sys` only orders: copy the key and a block to the new program `seal`, run it, copy the result. `seal` answers one byte (accepted or not) and moves bytes. So `sys` cannot decide anything by the key, and that is the core of theorem C. If a read fails, nothing is decrypted: the program gets zeros and the answer 2, as today.
 
 ## The theorems
+**Two words.** A line is *accepted* if `accepts header line = true`. The *right password* is the one that the header was made with. The right password is always accepted (B, a theorem). That nothing else is accepted is no theorem: it is an assumption about AES, and the only difference between the two words. All theorems speak of *accepted*.
+
 All on Kraken's model for the machine code of the base, with the assumptions of `SANDBOX.md`.
 * **A, the gate.** In each run from the first instruction, whatever is typed and whatever the firmware answers: up to an Enter with a line and a header for which `accepts header line = true`, each read that the firmware is asked for is one of the table's lines Starting and Locked, no block is written, and no program runs in ring 3. After `lock` the same holds again.
 * **B, the way in.** If the header was made with this line (`make salt line key`), `accepts` is true, and the key that comes out is `key`. For each password of 1 to 32 letters, each salt, each key. It follows from the round trip of the cipher.
@@ -35,10 +37,14 @@ All on Kraken's model for the machine code of the base, with the assumptions of 
 * **D, only encrypted.** Each block that is written is `encrypt key n p`, with `n` the number of the block and `p` 512 bytes that the program gave. And reading it back gives `p`. A power cut leaves each block old or new as before, so the promises of `FILES.md` stay: each block is encrypted by itself.
 * Under them: the program `seal` computes the AES-256 of FIPS-197 and XTS of IEEE 1619 as we write them down in Lean; decrypting undoes encrypting. Tested against the examples in the standards, and `openssl`.
 
-C needs one new belief: the firmware answers the same whatever bytes *lie in* a block that it reads or writes. Until now it was needed only for blocks that nobody reads.
+### What has to be believed beyond `SANDBOX.md`
+| | what is believed | if it is wrong | what tests it |
+|---|---|---|---|
+| 11 | **The firmware answers the same whatever bytes lie in a block** that it reads or writes: its answers depend on which block is asked for, not on the content. Until now this was needed only for blocks that nobody reads | a program could learn something about the key, or about encrypted bytes | to come: `twin.py` with two keys |
+| 12 | **AES behaves like a random choice** | another line than the right password is accepted; or the encryption hides nothing | nothing of ours |
 
 ## What cannot be proved
-1. **That only one password opens it.** Proved is: only a line that `accepts`. Another line could make the same 384 zeros. There are about 2^210 lines that one can type; if AES behaves like a random choice, the chance that any of them fits is below 2^-300 (with the usual 16 bytes in place of 384, about 2^82 others would fit). "Behaves like a random choice" is believed, for all of cryptography; nobody has a proof.
+1. **That only the right password is accepted.** Another line could make the same 384 zeros. There are about 2^210 lines that one can type; if AES behaves like a random choice, the chance that any of them fits is below 2^-300 (with the usual 16 bytes in place of 384, about 2^82 others would fit). "Behaves like a random choice" is believed, for all of cryptography; nobody has a proof.
 2. **That the encryption hides anything.** Believed since 2001, not proved. The theorems say that it is *this* cipher, and that it is used.
 3. **That nobody guesses.** Who has the stick needs neither our screen nor our program: he tries passwords on his own computers. In the first, simple form (the letters, filled up with zeros, are the AES key) one processor core tries roughly ten million a second: eight random small letters last some hours. PBKDF2 with 600000 rounds makes that about a million times slower. The gate (A) protects only against somebody who sits at *our* running system.
 4. **That the boot part is ours.** Somebody can take the stick, put in a `sandbox.efi` that writes down the password, and give it back. Only Secure Boot or a stick that one keeps helps.
@@ -52,6 +58,8 @@ C needs one new belief: the firmware answers the same whatever bytes *lie in* a 
 * The proofs that go through all phases must be done again for the new ones (`Rounds`, `Guarded`, `Blind`, `Kin`, `Starts`); C is new work: `Same` becomes "the same but for the key, and the places where encrypted bytes lie".
 
 ## Decisions for the owner
+The first version is planned with these recommendations; you can change each of them.
+
 | | question | recommendation |
 |---|---|---|
 | 1 | Where are the programs? | First on the boot part, as now: small change, but everybody can see and exchange them. Later in partition 2 |
