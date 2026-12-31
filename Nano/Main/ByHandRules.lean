@@ -2,37 +2,46 @@
 reads (`hread`), writes (`hput`) and the allocator (`takeS`, `giveS`: AllocOk.lean); there is one rule for each of them. -/
 import Nano.Main.ByHand
 import Nano.Run.HandRules
+import Nano.Run.Open
 namespace NanoMain
 open ParSpec Templates
 
 /-- a write into the heap: none outside of it -/
 def hput (hb : Nat) (H : Hp) (a : Nat) (v : UInt64) : Option Hp := if hb ≤ a ∧ a < H.top then some ⟨H.top, fun c => if c = a then some v else H.m c⟩ else none
 
+theorem hput_top {hb a : Nat} {v : UInt64} {H H' : Hp} (h : hput hb H a v = some H') : H'.top = H.top := by unfold hput at h; split at h <;> cases h; rfl
+/-- `f` leaves the top of the lists where it is: new memory comes from the allocator only -/
+def Still {α : Type} (f : Nat → α → Hp → Except Fail (List UInt64 × Hp)) : Prop := ∀ hb xs H r, f hb xs H = .ok r → r.2.top = H.top
+
 /-- a routine that needs no stack beside its arguments -/
-def noStack (f : Nat → List UInt64 → Hp → Except Fail (List UInt64 × Hp)) : HandRun where
+def noStack (f : Nat → List UInt64 → Hp → Except Fail (List UInt64 × Hp)) (still : Still f) : HandRun where
   run hb xs sp H := if sp < H.top then .error .room else f hb xs H
   low hb xs sp H h := ite_eq_left h
   mo hb xs sp sp' H h1 h2 h3 := by
     by_cases h : sp < H.top
     · exact absurd (ite_eq_left h) h3
     · simp only; rw [ite_eq_right h, ite_eq_right (by omega)]
+  keep hb xs sp H r h := by
+    split at h
+    · cases h
+    · exact .inl (Nat.le_of_eq (still _ _ _ _ h))
 
 /-- .. does what the def says, if it does so when the stack does not lie in the heap -/
-theorem noStack_does {f : Nat → List UInt64 → Hp → Except Fail (List UInt64 × Hp)} {hb : Nat} {Pk : List Kd} {P R : List Nat} {m : List W → Except Stop (List W)}
+theorem noStack_does {f : Nat → List UInt64 → Hp → Except Fail (List UInt64 × Hp)} {still : Still f} {hb : Nat} {Pk : List Kd} {P R : List Nat} {m : List W → Except Stop (List W)}
     (h : ∀ σ args ws H, AHeap hb κC H σ → H.top % 8 = 0 → hb ≤ H.top → kOf args = Pk → ArgsR σ P args ws →
       (∃ res rs H' σ', m args = .ok res ∧ f hb ws H = .ok (rs, H') ∧ Left hb P R σ args ws res rs H' σ') ∨ (m args = .error .cap ∧ f hb ws H = .error .cap)) :
-    Does hb Pk P R m ((noStack f).run hb) := by
+    Does hb Pk P R m ((noStack f still).run hb) := by
   intro σ args ws H a1 a2 a3 a4 a5
   refine ⟨0, fun sp => ?_⟩
   by_cases hs : sp < H.top
   · exact .inl ⟨ite_eq_left hs, .inl hs⟩
-  · have e : (noStack f).run hb ws sp H = f hb ws H := ite_eq_right hs
+  · have e : (noStack f still).run hb ws sp H = f hb ws H := ite_eq_right hs
     rw [e]; exact .inr (h σ args ws H a1 a2 a3 a4 a5)
 
 /-- .. and does the same wherever the heap lies -/
-theorem noStack_place {f : Nat → List UInt64 → Hp → Except Fail (List UInt64 × Hp)} {δ hb : Nat} {ps rs : List Kd}
+theorem noStack_place {f : Nat → List UInt64 → Hp → Except Fail (List UInt64 × Hp)} {still : Still f} {δ hb : Nat} {ps rs : List Kd}
     (h : ∀ args args' H H', LR δ ps args args' → HR δ hb H H' → Bnd hb H → OutR (LR δ rs) δ hb H (f hb args H) (f (hb + δ) args' H')) :
-    SimD δ hb ps rs ((noStack f).run hb) ((noStack f).run (hb + δ)) := by
+    SimD δ hb ps rs ((noStack f still).run hb) ((noStack f still).run (hb + δ)) := by
   intro args args' sp sp' H H' h1 h2 h3 h4
   have := room_iff (c := 0) h2.1 h4
   simp only [noStack]
@@ -94,7 +103,7 @@ theorem LR.words {δ : Nat} : ∀ {n : Nat} {l l' : List UInt64}, LR δ (List.re
 /-! ## a routine with a block of its own -/
 
 /-- a routine that takes a block `t` at its start; `f` = the rest, which needs no stack -/
-def withBlock (f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)) : HandRun where
+def withBlock (f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)) (still : Still fun hb (x : List UInt64 × UInt64) => f hb x.1 x.2) : HandRun where
   run hb xs sp H := if sp < H.top then .error .room else (takeF hb iniSize sp H).bind fun r => f hb xs r.1 r.2
   low hb xs sp H h := ite_eq_left h
   mo hb xs sp sp' H h1 h2 h3 := by
@@ -102,6 +111,11 @@ def withBlock (f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List U
     · exact absurd (ite_eq_left h) h3
     · simp only at h3 ⊢; rw [ite_eq_right h] at h3 ⊢; rw [ite_eq_right (by omega)]
       rw [takeF_mo hb iniSize sp sp' H h1 h2 fun e => h3 (by rw [e]; rfl)]
+  keep hb xs sp H r h := by
+    split at h
+    · cases h
+    · obtain ⟨t, h1, h2⟩ := ok_bind h
+      exact (keep_take h1).trans (.inl (Nat.le_of_eq (still hb (xs, t.1) t.2 r h2))) (Nat.le_refl _)
 
 theorem takeF_err {hb sp : Nat} {H : Hp} {fl : Fail} (h : takeF hb iniSize sp H = .error fl) : fl = .stuck ∨ fl = .room := by
   cases fl with
@@ -111,21 +125,21 @@ theorem takeF_err {hb sp : Nat} {H : Hp} {fl : Fail} (h : takeF hb iniSize sp H 
 
 /-- .. does what the def says, if `f` does so with an empty list `t` that nobody else has.  What it leaves (`Left`) speaks of the lists before `t` was taken: `t` must
 have been given back or be the result -/
-theorem withBlock_does {f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)} {hb : Nat} {Pk : List Kd} {P R : List Nat} {m : List W → Except Stop (List W)}
+theorem withBlock_does {f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)} {still : Still fun hb (x : List UInt64 × UInt64) => f hb x.1 x.2} {hb : Nat} {Pk : List Kd} {P R : List Nat} {m : List W → Except Stop (List W)}
     (h : ∀ σ args ws t H, σ t.toNat = none → AHeap hb κC H (NanoMain.upd σ t.toNat []) → kOf args = Pk → ArgsR σ P args ws →
       (∃ res rs H' σ', m args = .ok res ∧ f hb ws t H = .ok (rs, H') ∧ Left hb P R σ args ws res rs H' σ') ∨ (m args = .error .cap ∧ f hb ws t H = .error .cap)) :
-    Does hb Pk P R m ((withBlock f).run hb) := by
+    Does hb Pk P R m ((withBlock f still).run hb) := by
   intro σ args ws H a1 a2 a3 a4 a5
-  refine ⟨8 * (capOf iniSize + 2) + 8, fun sp => ?_⟩
+  refine ⟨2000 + 8 * (capOf iniSize + 2), fun sp => ?_⟩
   by_cases hs : sp < H.top
   · exact .inl ⟨ite_eq_left hs, .inl (by omega)⟩
-  · have e : (withBlock f).run hb ws sp H = (takeF hb iniSize sp H).bind fun r => f hb ws r.1 r.2 := ite_eq_right hs
+  · have e : (withBlock f still).run hb ws sp H = (takeF hb iniSize sp H).bind fun r => f hb ws r.1 r.2 := ite_eq_right hs
     rw [e]
     cases ht : takeF hb iniSize sp H with
     | error fl =>
       cases a1.take_fail ini_lt ht
       refine .inl ⟨rfl, ?_⟩
-      by_cases q1 : sp < H.top + (8 * (capOf iniSize + 2) + 8)
+      by_cases q1 : sp < H.top + (2000 + 8 * (capOf iniSize + 2))
       · exact .inl q1
       by_cases q2 : 2 ^ 62 ≤ sp
       · exact .inr q2
@@ -136,9 +150,9 @@ theorem withBlock_does {f : Nat → List UInt64 → UInt64 → Hp → Except Fai
       obtain ⟨n1, n2⟩ := a1.take ini_lt ini_C hr
       exact .inr (h σ args ws r.1 r.2 n1 n2 a4 a5)
 
-theorem withBlock_place {f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)} {δ hb : Nat} {ps rs : List Kd} (hδ : δ ≤ 2 ^ 32)
+theorem withBlock_place {f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)} {still : Still fun hb (x : List UInt64 × UInt64) => f hb x.1 x.2} {δ hb : Nat} {ps rs : List Kd} (hδ : δ ≤ 2 ^ 32)
     (h : ∀ args args' t t' H H', LR δ ps args args' → t'.toNat = t.toNat + δ → HR δ hb H H' → Bnd hb H → OutR (LR δ rs) δ hb H (f hb args t H) (f (hb + δ) args' t' H')) :
-    SimD δ hb ps rs ((withBlock f).run hb) ((withBlock f).run (hb + δ)) := by
+    SimD δ hb ps rs ((withBlock f still).run hb) ((withBlock f still).run (hb + δ)) := by
   intro args args' sp sp' H H' h1 h2 h3 h4
   have := room_iff (c := 0) h2.1 h4
   simp only [withBlock]

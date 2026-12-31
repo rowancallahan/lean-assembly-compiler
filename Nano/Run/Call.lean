@@ -184,8 +184,11 @@ theorem s_bgeu_t {a b off} (h : C[pc]? = some (.bgeu a b off)) (hc : (s.x b).toN
     step C (pc, s) = some (((pc : Int) + off).toNat, s) := by simp [step, h, hc]
 end
 
-/-! ## the push template (`g21`/`g22`): t6 -= 8; if t6 ≥ t5 skip; jal OOM; [t6] := r -/
-def push (r : Nat) (oom : Int) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .jal 0 oom, .sd r 31 0]
+/-! ## the push (`g21`): t6 -= 8; [t6] := r.  It does not ask for room: the start of the def did (Nano/Run/Open.lean) -/
+def push (r : Nat) : List J := [.addi 31 31 (-8), .sd r 31 0]
+/-- the push that asks (`g84`), at word `q`: t6 -= 8; if t6 ≥ t5 skip; jal to the stub `tgt`; [t6] := r.  Only the routine that takes a block has it -/
+def pushR (tgt q r : Nat) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .jal 0 ((tgt : Int) - ((q : Int) + 2)), .sd r 31 0]
+theorem pushR_len (tgt q r : Nat) : (pushR tgt q r).length = 4 := rfl
 
 theorem upd_same {α} (f : Nat → α) (k v) : upd f k v k = v := by simp [upd]
 theorem upd_other {α} (f : Nat → α) {k i} (v : α) (h : i ≠ k) : upd f k v i = f i := by simp [upd, h]
@@ -215,25 +218,16 @@ theorem run_add {C} : ∀ {k l a b}, run C k a = some b → run C (k + l) a = ru
 
 theorem At.at {C pos l} (h : At C pos l) (i) (hi : i < l.length) : C[pos + i]? = l[i]? := h i hi
 
-/-- push of register `r` (≠ 31, ≠ 0): needs t6 − 8 ≥ t5 (no out-of-memory) and t6 ≥ 8 -/
-theorem push_run {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0 : r ≠ 0)
-    (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) :
-    run C 3 (pc, s) = some (pc + 4, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)),
-                                     upd s.m ((s.x 31).toNat - 8) (s.x r), s.b, s.ly⟩) := by
+/-- push of register `r` (≠ 31, ≠ 0): needs t6 ≥ 8 -/
+theorem push_run {C pc s r} (hC : At C pc (push r)) (hr : r ≠ 31) (hh : 8 ≤ (s.x 31).toNat) :
+    run C 2 (pc, s) = some (pc + 2, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x r), s.b, s.ly⟩) := by
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
-  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by
-    simp; omega
+  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
   have e0 : ea (UInt64.ofNat ((s.x 31).toNat - 8)) 0 = (s.x 31).toNat - 8 := by simp [ea, t6']
   have h0 := hC.at 0 (by simp [push]); have h1 := hC.at 1 (by simp [push])
-  have h2 := hC.at 2 (by simp [push]); have h3 := hC.at 3 (by simp [push])
-  simp only [push, Nat.add_zero] at h0 h1 h2 h3
-  simp at h0 h1 h2 h3
-  have c1 : (s.x 30).toNat ≤ (UInt64.ofNat ((s.x 31).toNat - 8)).toNat := by rw [t6']; omega
-  have md : ((s.x 31).toNat - 8) % 18446744073709551616 = (s.x 31).toNat - 8 := by omega
-  have c2 : (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
-  have p3 : pc + 1 + 1 + 1 = pc + 3 := by omega
-  simp [run, step, h0, h1, h3, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), md, c2, show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega]
+  simp [push] at h0 h1
+  simp [run, step, h0, h1, e, wr, upd_same]
   rw [e0, upd_other _ _ hr]
 
 /-! ## the epilogue's result copy (`g29`): for j < q − 1, t1 := [t6 + 8(q−1−j)]; [s0 + 8p + 16 − 8(j+1)] := t1;

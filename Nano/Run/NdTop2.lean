@@ -94,10 +94,10 @@ theorem wchain {X : Buf} {ds : List DefA} :
       k + r.length = ds.length →
       SerAt X i (r.flatMap DefA.ser) → X.length = i + (r.flatMap DefA.ser).length → (∀ d ∈ r, DB d) →
       ∀ j, j < hs.length → ∃ i0, SerAt X i0 (dA ds (k + j)).ser ∧
-        W X (dD ds (k + j + 1)) (dA ds (k + j)).npw.toUInt64 (dA ds (k + j)).nres.toUInt64 true (i0 + 6)
-          (dA ds (k + j)).nres.toUInt64 (i0 + 6 + (dA ds (k + j)).body.ser.length)
+        ∃ m, ¬ 250 < m ∧ W X (dD ds (k + j + 1)) (dA ds (k + j)).npw.toUInt64 (dA ds (k + j)).nres.toUInt64 true (i0 + 6)
+          (dA ds (k + j)).nres.toUInt64 m (i0 + 6 + (dA ds (k + j)).body.ser.length)
   | _, _, _, _, _, .nil, _, _, _, _, _, _, _, _, j, hj => absurd hj (by simp)
-  | D, i, _, _, _, .cons (i1 := i1) t20 hW t21 hr, k, r, hdr, hD, hkl, sa, hX, hdb, j, hj => by
+  | D, i, _, _, _, .cons (i1 := i1) (m := m) t20 hW hm t21 hr, k, r, hdr, hD, hkl, sa, hX, hdb, j, hj => by
     rcases r with _ | ⟨d, r⟩
     · exfalso; simp at hX
       have : tg X i = 0 := by simp [tg, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : X.length ≤ i)]
@@ -121,7 +121,7 @@ theorem wchain {X : Buf} {ds : List DefA} :
     have e1 : i1 = i + 6 + d.body.ser.length := sk_det (w_sk hW) (ser_sk d.body (i + 6) dnb sbody)
     have hD1 : D ++ [(d.npw.toUInt64, d.nres.toUInt64)] = dD ds (k + 1) := by rw [hD, dD_succ ds k hkd, hd]
     rcases j with _ | j
-    · refine ⟨i, by rw [Nat.add_zero, hd]; exact saD', ?_⟩
+    · refine ⟨i, by rw [Nat.add_zero, hd]; exact saD', m, hm, ?_⟩
       simp only [Nat.add_zero]; rw [hd, ← hD1, ← e1]; exact hW
     · have := wchain hr (k + 1) r (drop_succ_of hdr) (by rw [t2, t5]; exact hD1) (by simp at hkl; omega)
         (by rw [e1]; simp only [DefA.ser, List.length_append, List.length_cons, List.length_nil] at saR
@@ -178,7 +178,7 @@ theorem gen_top (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length <
           (g34 bnew g_999).length + (defsJ (pcOf 268435456 hb c29 inp T) ds 0 j).length) ∧
         (∀ k, k < hs.length → ScV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body →
           OkV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ∧
-          wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres)) := by
+          wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ≤ 250)) := by
   obtain ⟨_, hs, T, o, D, hD, hW, hne, l2, l5, hg, hol0, hc18⟩ := gen41_full c (serialize ds) hXl h
   refine ⟨hs, T, o, hD, hne, hg, l2, l5, hol0, hc18, fun hol => ?_⟩
   have cw := chainW (P := pcOf 268435456 hb c29 inp T) (ds := ds) (u := g_999) (Tf := T) (fun j => rfl) hD rfl ds
@@ -186,12 +186,12 @@ theorem gen_top (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length <
   simp only [bnew, List.length_nil, Nat.zero_add] at cw
   have perK : ∀ k, k < hs.length → ScV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body →
       OkV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ∧
-      wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres := by
+      wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ≤ 250 := by
     intro k hk hsc
     have wc := wchain (ds := ds) hW 0 ds (by simp) (by simp [dD]) (by simp) (SerAt_serialize ds)
       (by simp [serialize]; omega) hdb k hk
     simp only [Nat.zero_add] at wc
-    obtain ⟨i0, sa0, hWk⟩ := wc
+    obtain ⟨i0, sa0, m, hm, hWk⟩ := wc
     obtain ⟨_, dnp, dns, _, dnr, dnb⟩ := DB_dA hdb k
     obtain ⟨p251, -, q251, -⟩ := by simpa using cw.2.2.2 k hk
     have hK : WK (scAt (pcOf 268435456 hb c29 inp T) ds k) (dD ds (k + 1)) (dA ds k).npw.toUInt64
@@ -209,11 +209,13 @@ theorem gen_top (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length <
     have sb : SerAt (serialize ds) (i0 + 6) (dA ds k).body.ser := by
       obtain ⟨sa1, _⟩ := sa0.app; obtain ⟨_, sb⟩ := sa1.app; simpa using sb
     have bl := body_ser_lt ds hXl k
-    obtain ⟨_, wdv, ew⟩ := wV hK (dA ds k).body true (i0 + 6) _ _ dnb hsc sb hWk bl
+    obtain ⟨_, wdv, ew⟩ := wV hK (dA ds k).body true (i0 + 6) _ _ dnb hsc sb ⟨_, hWk⟩ bl
     have lw := wd_lt hK (dA ds k).body dnb bl
     have ewd : wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres :=
       ofNat_inj' (by simpa [Nat.toUInt64] using ew) (by omega) (by omega)
-    exact ⟨okV_of _ _ wdv hsc, ewd⟩
+    have dp := (dV hK (dA ds k).body true (i0 + 6) _ _ _ dnb sb hWk bl).2.2.2.1
+    rw [UInt64.lt_iff_toNat_lt] at hm
+    exact ⟨okV_of _ _ wdv hsc, ewd, by have : (250 : UInt64).toNat = 250 := rfl; omega⟩
   refine ⟨cw.1, by simpa using cw.2.2.1, by simpa using cw.2.2.2, cw.2.1, perK⟩
 
 end Templates

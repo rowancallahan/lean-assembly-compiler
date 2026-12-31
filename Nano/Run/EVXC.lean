@@ -33,7 +33,7 @@ def argEnv (p : Nat) (args : List UInt64) : Env := fun k => if k < p then args.g
 
 /-- the def semantics: the prologue's room check, then the body in the new frame -/
 def defS (p nl : Nat) (Sb : SemW) : List UInt64 → Nat → Hp → Option (List UInt64 × Hp) :=
-  fun args sp H => if H.top + 16 + 8 * (nl - p) ≤ sp then Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H else none
+  fun args sp H => if H.top + 16 + 8 * (nl - p) + 2000 ≤ sp then Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H else none
 
 theorem slotAddr_param {p S0 k : Nat} (hk : k < p) : slotAddr p S0 k = S0 + 16 + 8 * (p - 1 - k) := by
   unfold slotAddr slotOff; rw [ite_eq_left hk]; omega

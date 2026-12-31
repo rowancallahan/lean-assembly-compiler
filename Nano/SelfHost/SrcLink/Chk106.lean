@@ -5,10 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex781 : lexAll (x781.length + 1) x781 = some w781 := by decide +kernel
-theorem tok781 : tokens w781 = some S781 := by decide +kernel
-theorem nl781 : x781.getLast? = some 10 := by decide +kernel
-theorem chk781 : chkDef (pDef F D781 T781) di781 d781 T782 = true := by decide +kernel
 theorem lex782 : lexAll (x782.length + 1) x782 = some w782 := by decide +kernel
 theorem tok782 : tokens w782 = some S782 := by decide +kernel
 theorem nl782 : x782.getLast? = some 10 := by decide +kernel
@@ -25,21 +21,5 @@ theorem lex785 : lexAll (x785.length + 1) x785 = some w785 := by decide +kernel
 theorem tok785 : tokens w785 = some S785 := by decide +kernel
 theorem nl785 : x785.getLast? = some 10 := by decide +kernel
 theorem chk785 : chkDef (pDef F D785 T785) di785 d785 T786 = true := by decide +kernel
-theorem lex786 : lexAll (x786.length + 1) x786 = some w786 := by decide +kernel
-theorem tok786 : tokens w786 = some S786 := by decide +kernel
-theorem nl786 : x786.getLast? = some 10 := by decide +kernel
-theorem chk786 : chkDef (pDef F D786 T786) di786 d786 T787 = true := by decide +kernel
-theorem lex787 : lexAll (x787.length + 1) x787 = some w787 := by decide +kernel
-theorem tok787 : tokens w787 = some S787 := by decide +kernel
-theorem nl787 : x787.getLast? = some 10 := by decide +kernel
-theorem chk787 : chkDef (pDef F D787 T787) di787 d787 T788 = true := by decide +kernel
-theorem lex788 : lexAll (x788.length + 1) x788 = some w788 := by decide +kernel
-theorem tok788 : tokens w788 = some S788 := by decide +kernel
-theorem nl788 : x788.getLast? = some 10 := by decide +kernel
-theorem chk788 : chkDef (pDef F D788 T788) di788 d788 T789 = true := by decide +kernel
-theorem lex789 : lexAll (x789.length + 1) x789 = some w789 := by decide +kernel
-theorem tok789 : tokens w789 = some S789 := by decide +kernel
-theorem nl789 : x789.getLast? = some 10 := by decide +kernel
-theorem chk789 : chkDef (pDef F D789 T789) di789 d789 T790 = true := by decide +kernel
 
 end SrcGen

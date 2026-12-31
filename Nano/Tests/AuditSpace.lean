@@ -1,5 +1,5 @@
 /- Nano/Tests/AuditSpace: audit gap A2 — a CONCRETE memory bound.  For ParSpec's `ex1` (MainWitness.x2) on
-input `[5]`, C's work bound `spaceC` (= `memoryNeeded` of `compileC`) is at most 368 bytes, far below RAM (2^31).
+input `[5]`, C's work bound `spaceC` (= `memoryNeeded` of `compileC`) is at most 2352 bytes, far below RAM (2^31).
 The run of main with that much room is evaluated in the kernel at one position (2^31, empty output buffer); `shiftInv`
 moves it to every admissible position, `semAtF_pcT` to every output buffer. -/
 import Nano.SelfHost.Bridge.MainShift4
@@ -132,31 +132,31 @@ def notRoom : Except Fail (List UInt64 × Hp) → Bool
   | .error .room => false
   | _ => true
 
-/-- kernel run: with 344 usable bytes at position 2^31, main on `[5]` does not run out of room -/
-theorem run2 : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 344) = true := by
+/-- kernel run: with 2328 usable bytes at position 2^31, main on `[5]` does not run out of room -/
+theorem run2 : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 2328) = true := by
   unfold RSV; rw [← tab_eq _ _ (fun _ => rfl) (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
 
-theorem good2 : GoodU (fun _ => none) p2 [5] 344 := by
+theorem good2 : GoodU (fun _ => none) p2 [5] 2328 := by
   intro T hb h8 h31 h32 hr
-  have hr' : RSV (fun _ => none) p2 [5] [] hb 344 = .error .room := by
+  have hr' : RSV (fun _ => none) p2 [5] [] hb 2328 = .error .room := by
     unfold RSV at hr ⊢; rw [SimW.semAtF_pcT κC hb _ _ [] T _ p2]; exact hr
-  have := (shiftInv (OvShT.none (genp hp2)) [5] (by decide) [] hb (2 ^ 31) 344 h8 (by decide) h31
+  have := (shiftInv (OvShT.none (genp hp2)) [5] (by decide) [] hb (2 ^ 31) 2328 h8 (by decide) h31
     (Nat.le_refl _) h32 (by decide)).1 hr'
   have r := run2; rw [this] at r; cases r
 
-/-- kernel run: with 343 usable bytes main on `[5]` DOES run out of room -/
-theorem run2' : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 343) = false := by
+/-- kernel run: with 2327 usable bytes main on `[5]` DOES run out of room -/
+theorem run2' : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 2327) = false := by
   unfold RSV; rw [← tab_eq _ _ (fun _ => rfl) (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
 
-/-- **audit A2, exact**: `memoryNeeded` for ex1 on input `[5]` is exactly 368 bytes (48 for one new list with room for
-4 numbers, plus the heads of the 27 lists of free blocks, headers, frames and the 16-byte reserve and the 8 bytes for the length of the output block) -/
-theorem spaceC_ex1_eq : spaceC Witness.x2 [5] = 368 := by
-  have hr : RSV (fun _ => none) p2 [5] [] (2 ^ 31) 343 = .error .room := by
-    have := run2'; revert this; cases RSV (fun _ => none) p2 [5] [] (2 ^ 31) 343 with
+/-- **audit A2, exact**: `memoryNeeded` for ex1 on input `[5]` is exactly 2352 bytes (48 for one new list with room for
+4 numbers, plus the heads of the 27 lists of free blocks, headers, frames and the 16-byte reserve, the 2,000 bytes asked for at the start of a def and the 8 bytes for the length of the output block) -/
+theorem spaceC_ex1_eq : spaceC Witness.x2 [5] = 2352 := by
+  have hr : RSV (fun _ => none) p2 [5] [] (2 ^ 31) 2327 = .error .room := by
+    have := run2'; revert this; cases RSV (fun _ => none) p2 [5] [] (2 ^ 31) 2327 with
     | error f => cases f <;> simp [notRoom]
     | ok _ => simp [notRoom]
   have hlt := room_lt (by decide) (Nat.le_refl _) (by decide) hr
-  have h := lfind_le (GoodU (fun _ => none) p2 [5]) (2 ^ 32) 0 344 (Nat.zero_le _) (by decide) good2
+  have h := lfind_le (GoodU (fun _ => none) p2 [5]) (2 ^ 32) 0 2328 (Nat.zero_le _) (by decide) good2
   unfold spaceC; rw [gOf2]; simp only [Msp]; unfold MspV; unfold thr at *; omega
 
 end NanoMain.AuditSpace

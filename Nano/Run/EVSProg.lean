@@ -12,7 +12,7 @@ theorem At.len {C : List J} {pos : Nat} {l : List J} (h : At C pos l) (hl : l �
   · omega
   · rw [List.getElem?_eq_none q, List.getElem?_eq_getElem (by omega)] at this; simp at this
 
-theorem defT_ne (S : SC) (e : Nd) (f q : Nat) : defT S e f q ≠ [] := by simp [defT, proA, pushA, push]
+theorem defT_ne (S : SC) (e : Nd) (f q : Nat) : defT S e f q ≠ [] := by simp [defT, proA, push]
 
 /-- the per-def facts of the safe program theorem -/
 structure DefOKS (P : PC) (ds : List DefA) (C : List J) (k : Nat) : Prop where
@@ -20,5 +20,6 @@ structure DefOKS (P : PC) (ds : List DefA) (C : List J) (k : Nat) : Prop where
   op : OpV (dA ds k).body
   nl : (dA ds k).nslots < 251
   q : (dA ds k).nres < 251
+  dp : Dp (scAt P ds k) (dA ds k).body ≤ 250
 
 end Templates

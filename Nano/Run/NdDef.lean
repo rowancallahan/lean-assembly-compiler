@@ -5,8 +5,8 @@ import Nano.Run.NdCGm
 namespace Templates
 open CallProbe C GenRef ParSpec
 
-/-- the def template at word f: prologue (r = nl − p local words), body at f + 6, epilogue -/
-def defT (S : SC) (e : Nd) (f q : Nat) : List J := proA 1 f (S.nl - S.p) ++ tm S e (f + 6) ++ epi S.p q
+/-- the def template at word f: prologue (r = nl − p local words), body at f + 7, epilogue -/
+def defT (S : SC) (e : Nd) (f q : Nat) : List J := proA 1 f (S.nl - S.p) ++ tm S e (f + 7) ++ epi S.p q
 
 /-- patching the exit placeholders: every listed word becomes the jump to H, nothing else changes -/
 theorem patchR_get (H : UInt64) : ∀ (L : List UInt64) (o : Buf) (j : Nat), (∀ e ∈ L, e.toNat < o.length) →
@@ -92,9 +92,9 @@ theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : N
     unfold proW; rw [ensp]
     exact pro_exact o _ (by omega) (by omega)
   rw [epro] at hcg hlen ⊢
-  have lp : (proA 1 o.length (S.nl - S.p)).length = 6 := rfl
+  have lp : (proA 1 o.length (S.nl - S.p)).length = 7 := rfl
   simp only [List.length_append, List.length_map, lp] at hcg hlen
-  obtain ⟨e1, m, _, hop⟩ := cgV hS e 1 (i + 6) (o.length + 6) c i1 E nb sa hcg (Nat.le_refl 1) (by omega)
+  obtain ⟨e1, m, _, hop⟩ := cgV hS e 1 (i + 6) (o.length + 7) c i1 E nb sa hcg (Nat.le_refl 1) (by omega)
   have hm := m.patch (o0 := o ++ (proA 1 o.length (S.nl - S.p)).map encG) (by simp [lp]) (by omega)
   refine ⟨by rw [e1], ?_, hop⟩
   rw [hm]
