@@ -194,10 +194,12 @@ def writeMsr (n x : Nat) (s : State U) : Answer U :=
 def loadTask (x : Nat) (s : State U) : Answer U :=
   let sel := x % 65536; let a := s.rights.gdt + sel / 8 * 8; let d := s.read a; let e := s.read (a + 8)
   if sel / 4 = 0 then .fault 13 0
-  else if bit 2 sel ∨ s.rights.gdtLast < sel / 8 * 8 + 15 then .fault 13 (about sel)
+  else if bit 2 sel then .fault 13 (about sel)
+  else if s.rights.gdtLast < sel / 8 * 8 + 15 then (if sel / 8 * 8 + 7 ≤ s.rights.gdtLast ∧ !present d then .unsaid else .fault 13 (about sel))      -- cut off by the end, and not present: Intel 13, AMD 11
   else if !s.there a 16 then .unsaid
-  else if bits 40 5 d ≠ 9 ∨ bits 40 5 e ≠ 0 then .fault 13 (about sel)
-  else if !present d then .fault 11 (about sel)
+  else if bits 40 5 d ≠ 9 then .fault 13 (about sel)
+  else if !present d then (if bits 40 5 e ≠ 0 then .unsaid else .fault 11 (about sel))
+  else if bits 40 5 e ≠ 0 then .fault 13 (about sel)
   else if bit 55 d ∨ !canonical (baseOf d + bits 0 32 e * 2 ^ 32) then .unsaid
   else .goes { s.write a (bytes (d + 2 ^ 41)) with rights := { s.rights with tss := baseOf d + bits 0 32 e * 2 ^ 32, tssLast := bits 0 16 d + bits 48 4 d * 2 ^ 16 } }
 /-- `lldt`: only "there is none" -/

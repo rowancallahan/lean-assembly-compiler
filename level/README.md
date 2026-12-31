@@ -18,6 +18,7 @@ A design with a first version that runs. No part of the sandbox uses it yet; `sa
 | `Once.lean`, `Begin.lean` | the whole start, from the firmware into ring 3; and a machine for which all of it holds |
 | `runs.sh` | checks the last five lines |
 | `trip.S`, `trip.py`, `values.lean` | the bytes of `way.S` in QEMU, from the firmware on; an NMI; wrong values for the registers of the start; TEST |
+| `BETWEEN.md` | the plan for the code between up and down |
 | `BYHAND.md` | each instruction, to be checked with the manual |
 | `min.S` | the smallest way down and up, as machine code; TEST |
 | `run.py`, `compare.lean`, `load.S` | runs `min.S` in QEMU on 10849 cases and compares each result with `Level.lean`; TEST |
@@ -58,6 +59,7 @@ So: **10 kinds of instructions and one rule**; only three kinds and the rule are
 **Not needed:** `swapgs`: our code uses no gs. `invlpg`: tables change only for a program that does not run, and `mov cr3` comes after it.
 
 **Put off.** The coordinator has decided for now: neither SSE nor SMEP, SMAP, UMIP at first; the owner may change it
+* **AVX for ring 0 cannot be put off** (found while planning `BETWEEN.md`): nano's compiled programs, `sys` among them, divide with `vmovq`; with the cr0 and cr4 above each one is a fault. See there.
 * **SSE for programs**: `fxsave`, `fxrstor`, bit 9 of cr4, not EM; and on AMD the place of the last x87 instruction must be cleared. 2 more kinds. Without it, C programs must be compiled with `-mno-sse`; the others are stopped at their first such instruction.
 * **SMEP, SMAP, UMIP**: a second lock, if our ring 0 code is proved. They need `cpuid`: an old processor does not know them, and setting them is a fault there. Without UMIP ring 3 can read where our tables lie: an address, no secret, but it should be the same at each start.
 * **Processor flaws**: `verw`, `lfence`, and BOSS alone in the tables of a program (Meltdown). The last costs no new instruction, only a second `mov cr3` on the way up, and I would keep it.
@@ -87,7 +89,7 @@ What else the runs showed:
 * Two places where QEMU does something else than the manual: `iretq` with a stack segment that is not present (11 instead of 12), and with a code segment that has L and D. And one that may differ between processors, too: `iretq` to an address that is none. sail-x86 agrees with the manual in all three. They are `unsaid`; so our code must look at the address before `iretq`.
 * **A mistake in my first statement:** "the code segment stays the same in ring 3" is not true of the processor. A program can change to any code segment that the table offers (`iretq` in ring 3 did it). It is true if the table offers only one: `Offers`.
 * `faults.py` first missed two of 19. Behind the end of the table of segments lay zeros; now good lines lie there. And a `Level.lean` that says nothing at all passed; now the numbers of `unsaid` and of EXT must be the known ones. Since then all: 24 of 24.
-* **The start** (`trip.py`): 29 values for cr0, cr4, EFER, `ltr`, dr7. For 19 QEMU does what `Level.lean` says. **For 10 wrong values `Level.lean` says fault, as I remember the manual, and QEMU lets them pass**: cr0 without paging or protection, or NW alone, cr4 without PAE, bits above 31, EFER without LME, `ltr` with 0. So these rules rest on memory only. They are stricter than QEMU, and none of these values is ours.
+* **The start** (`trip.py`): 28 values for cr0, cr4, EFER, `ltr`, dr7. For 18 QEMU does what `Level.lean` says. **For 10 wrong values `Level.lean` says fault, as I remember the manual, and QEMU lets them pass**: cr0 without paging or protection, or NW alone, cr4 without PAE, bits above 31, EFER without LME, `ltr` with 0. The coordinator has compared all ten with sail-x86, **by reading**: there each is fault 13 with code 0, too. So these rules rest on two sources, but on no test; the places in the manual are still to be looked up. None of these values is ours. Two corners of `ltr` with a line that is not present, where Intel and AMD or the two sources differ, are `unsaid`.
 
 Left out of the comparison: the flag RF in the numbers on the stack; TF.
 
