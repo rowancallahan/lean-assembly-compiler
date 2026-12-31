@@ -5,7 +5,7 @@ def unhex (s : String) : Text := go s.toList where
   go | a :: b :: t => (16 * d a + d b).toUInt8 :: go t | _ => []
   d (c : Char) : Nat := if c.isDigit then c.toNat - 48 else c.toNat - 87
 def Row.bytes (n : Nat) (r : Row) : Text :=
-  let l : UInt8 := match r.bar with | .typed => 3 | .output => 4 | .message => 5 | .more => 6
+  let l : UInt8 := match r.bar with | .typed => 3 | .output => 4 | .message => 5 | .more => 6 | .ran => 7 | .goesOn => 8
   let c := [0, l] ++ r.cells.flatMap fun c => [c.letter, if c.dim then 2 else 1]
   c ++ if r.broken then [43, 2] else List.replicate (2 * n + 4 - c.length) 0
 def view (s : Screen) (ls : List Line) : Nat :=

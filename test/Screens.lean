@@ -7,7 +7,7 @@ def unhex (s : String) : Text := go s.toList where
 def bytes (n : Nat) (l : UInt8) (r : Row) : Text :=
   let c := [0, l] ++ r.cells.flatMap fun c => [c.letter, if c.dim then 2 else 1]
   c ++ if r.broken then [43, 2] else List.replicate (2 * n + 4 - c.length) 0
-def look : Prompt.Line → UInt8 | .ran _ => 7 | .open' _ => 8 | .old l => match l.bar with | .typed => 3 | .output => 4 | .message => 5 | .more => 6
+def look : Prompt.Line → UInt8 | .ran _ => 7 | .open' _ => 8 | .old l => match l.bar with | .typed => 3 | .output => 4 | .message => 5 | .more => 6 | .ran => 7 | .goesOn => 8
 def view (s : Screen) (ls : List Prompt.Line) : Nat :=
   let b := ls.flatMap fun l => (l.rows s).map (bytes s.cols (look l))
   (b.drop (b.length - s.rows)).foldl (fun a r => r.foldl (fun a x => (a * 256 + x.toNat) % (2 ^ 61 - 1)) a) 0

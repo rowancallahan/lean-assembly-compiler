@@ -45,6 +45,8 @@ def fixed():      # each limit, and one more
     big = lambda v, n: [f"{v}=" + '"' + "$x" * 80 + '"', f"{v}=" + '"' + "b" * (n % 190) + f"${v}" + "$x" * (n // 190 - 80) + '"']      # a value of n letters
     yield T("x=" + "a" * 190, *big("y", 19997), 'echo "$y$y$y"cc', 'echo "$?"', 'echo "$y$y$y"ccc', 'echo "$?"', *big("z", 19981), 'for f in a "$y" "$y"; do for g in b "$z"; do echo "$g" | wc -c; done; done', 'for f in a "$y" "$y"; do for g in b "$z"a; do echo "$g" | wc -c; done; done', 'false; for g in; do true; done; echo "$?"')
     yield T("x=" + "a" * 190, *big("y", 29000), *big("z", 29000), *big("w", 1797), 'v="$w"a', 'echo "$v" | wc -c')      # the variables: 2 bytes more for each
+    one = [chr(c) for c in range(65, 91)] + [str(i) for i in range(10)]
+    yield 45, 16, {**F, "/": b"".join(b"0 %s\n" % n.encode() for n in one)}, sh("echo" + " *" * 95, "true" + " *" * 95)      # thousands of words of one letter: the line that says what ran has more words than its loop had rounds
     for n in (249, 250, 251): yield 90, 40, {**F, "/": b"".join(b"0 F%d\n" % i for i in range(n))}, sh("echo * | wc", 'echo "$?"', "printf a * | wc", 'echo "$?"', 'grep x *; echo "$?"', 'cmp *', 'cat * | wc -c', 'grep -e a nix -n B.TXT; echo "$?"', 'sed -e p nix -n B.TXT', 'cat -- -n', 'cat /-n')      # so many words
     yield T("if false; then if true; then echo a; else echo b; fi; echo c; else if false; then echo d; else echo e; fi; fi", "true || if true; then echo f; else echo g; fi; echo h", 'x="' + "ab" * 50 + '"', *[f'printf "%s." "$x$x$x$x$x$x$x$x$x"{"c" * n} | wc -c' for n in (95, 96)])
     yield 60, 20, {**F, "A.TXT": ln(900000), "B.TXT": ln(9)}, sh(*[f"cat {w}; echo \"$?\"" for w in ("nix A.TXT B.TXT", "nix A.TXT", "A.TXT B.TXT")])

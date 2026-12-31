@@ -172,7 +172,7 @@ def first (x : List UInt8) (a d : UInt64) : Bytes := if rd x 11 &&& 1 == 1 then 
 def shown (x : List UInt8) (t w a d g z v : UInt64) : List UInt8 :=
   let c := rd x 8
   let i := v + 8 + l4 x (v + 4)
-  let s := ran (len' x) x (v + 8) i 0 0 []
+  let s := ran 262144 x (v + 8) i 0 0 []      -- each word takes one round more than it has bytes, and there are up to 60000 bytes
   let s := if t == 0 then s else dec 3 x t (puts s "   status ")
   let u := rowB x c 7 0 s []
   let y := says (len' x) x c i (len x) []
