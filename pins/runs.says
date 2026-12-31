@@ -1,0 +1,19 @@
+Level.keeps_own
+∀ {U W : Type} {X : Type u_1} (h : Level.Shape U W) {P : Box.X64.Processor W X}, Box.X64.Keeps P → Level.Own (Level.lift h P)
+
+Level.kraken_own
+∀ (fetch : Box.X64.Fetch), Level.Own (Level.lift Level.shape (Box.X64.kraken fetch))
+
+Level.division_own
+∀ (fetch : Box.X64.Fetch), Level.Own (Level.lift Level.shape (Box.X64.either (Box.X64.kraken fetch) Box.X64.divides))
+
+Level.runs
+∀ {X : Type u_1} (x : X) (s : Level.State MachineData),
+  s.at'.rip + 3 < 2 ^ 64 →
+    (∀ (i : Nat), i < 3 → Level.sees (Level.translate s.mem s.rights.cr3) s.mem (s.at'.rip + i) = [72, 247, 243][i]?) →
+      s.others.regs.rax = 7 →
+        s.others.regs.rdx = 0 →
+          s.others.regs.rbx = 2 →
+            have t := Level.lift Level.shape Box.X64.divides x s;
+            t.others.regs.rax = 3 ∧ t.others.regs.rdx = 1 ∧ t.at'.rip = s.at'.rip + 3
+
