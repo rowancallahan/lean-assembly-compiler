@@ -16,7 +16,7 @@ def region(a, n):
 def ld(a, n): b, o = region(a, n); return int.from_bytes(b[o:o+n], "little")
 def st(a, n, v): b, o = region(a, n); b[o:o+n] = (v & ((1 << 8*n) - 1)).to_bytes(n, "little")
 x = [0] * 32
-x[1] = RET; x[2] = WORK + WK; x[10] = INP; x[11] = len(inp); x[12] = WORK; x[13] = OUT
+x[1] = RET; x[2] = WORK + WK; x[10] = INP; x[11] = len(inp); x[12] = WORK; x[13] = OUT; x[14] = len(out)
 import os
 TR = [int(v) for v in os.environ['TR'].split(',')] + [0] if 'TR' in os.environ else None
 STOP = int(os.environ['STOP']) if 'STOP' in os.environ else None

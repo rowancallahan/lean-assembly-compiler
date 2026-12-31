@@ -34,17 +34,17 @@ int main(int argc, char **argv) {
     unsigned char *out = mmap(0, OUT + 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (out == MAP_FAILED || mprotect(out + OUT, 65536, PROT_NONE)) return fprintf(stderr, "shim_arm: no output block\n"), 2;
 
-    /* x0 input, x1 its length, x2 work base, x3 output, x4 = sp = work top, x30 = return; our sp waits in x19.
+    /* x0 input, x1 its length, x2 work base, x3 output, x14 its length, x4 = sp = work top, x30 = return; our sp waits in x19.
        (rv2arm code reads the work top from x4 and never uses sp; sp is still set, for code that reads it.)
        The proved contract keeps only x19..x29 and sp (armMapping.kept), so x0..x18, x30 and the flags (NZCV, set by `subs`)
        are clobbered. x18 is listed on Linux; macOS reserves it and forbids listing it, and the generators never write it
        (by construction, not by proof). */
     register long x0 __asm__("x0") = (long)in, x1 __asm__("x1") = in_len;
-    register long x2 __asm__("x2") = (long)work, x3 __asm__("x3") = (long)out;
+    register long x2 __asm__("x2") = (long)work, x3 __asm__("x3") = (long)out, x14 __asm__("x14") = OUT;
     register long x4 __asm__("x4") = (long)work + WORK;
     __asm__ volatile("mov x19, sp\n mov sp, %[top]\n blr %[code]\n mov sp, x19"
-        : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4) : [top] "r"(x4), [code] "r"(code)
-        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", X18 "x19", "x30", "cc", "memory");
+        : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4), "+r"(x14) : [top] "r"(x4), [code] "r"(code)
+        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x15", "x16", "x17", X18 "x19", "x30", "cc", "memory");
 
     long status = x0, len = x1;   /* copy out at once: explicit register variables are only defined as asm operands */
     fprintf(stderr, "shim_arm: status %ld, %ld output bytes\n", status, len);

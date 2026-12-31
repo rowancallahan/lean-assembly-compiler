@@ -1,5 +1,5 @@
 /- Nano/Tests/AuditSpace: audit gap A2 — a CONCRETE memory bound.  For ParSpec's `ex1` (MainWitness.x2) on
-input `[5]`, C's work bound `spaceC` (= `memoryNeeded` of `compileC`) is at most 360 bytes, far below RAM (2^31).
+input `[5]`, C's work bound `spaceC` (= `memoryNeeded` of `compileC`) is at most 368 bytes, far below RAM (2^31).
 The run of main with that much room is evaluated in the kernel at one position (2^31, empty output buffer); `shiftInv`
 moves it to every admissible position, `semAtF_pcT` to every output buffer. -/
 import Nano.SelfHost.Bridge.MainShift4
@@ -148,9 +148,9 @@ theorem good2 : GoodU (fun _ => none) p2 [5] 344 := by
 theorem run2' : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 343) = false := by
   unfold RSV; rw [← tab_eq _ _ (fun _ => rfl) (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
 
-/-- **audit A2, exact**: `memoryNeeded` for ex1 on input `[5]` is exactly 360 bytes (48 for one new list with room for
-4 numbers, plus the heads of the 27 lists of free blocks, headers, frames and the 16-byte reserve) -/
-theorem spaceC_ex1_eq : spaceC Witness.x2 [5] = 360 := by
+/-- **audit A2, exact**: `memoryNeeded` for ex1 on input `[5]` is exactly 368 bytes (48 for one new list with room for
+4 numbers, plus the heads of the 27 lists of free blocks, headers, frames and the 16-byte reserve and the 8 bytes for the length of the output block) -/
+theorem spaceC_ex1_eq : spaceC Witness.x2 [5] = 368 := by
   have hr : RSV (fun _ => none) p2 [5] [] (2 ^ 31) 343 = .error .room := by
     have := run2'; revert this; cases RSV (fun _ => none) p2 [5] [] (2 ^ 31) 343 with
     | error f => cases f <;> simp [notRoom]

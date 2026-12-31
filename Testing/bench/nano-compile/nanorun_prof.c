@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     x[1] = sentinel;
     x[2] = BASE + work_off + work_len;              /* sp = work top */
     x[10] = BASE + in_off; x[11] = in_len;
-    x[12] = BASE + work_off; x[13] = BASE + out_off;
+    x[12] = BASE + work_off; x[13] = BASE + out_off; x[14] = OUT_CAP;
     uint64_t pc = BASE + CODE_OFF, steps = 0;
     const char *prof_path = getenv("NANORUN_PROF");
     if (prof_path) { prof = calloc(code_len / 4, sizeof *prof); assert(prof && "out of host memory"); }

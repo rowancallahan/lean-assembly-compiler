@@ -57,12 +57,12 @@ int main(int argc, char **argv) {
     if (STDIN) n += fread(in + n, 1, IN + 1 - n, stdin);
     if (n > IN) return die("input over 1 MiB");
     memcpy(code, tools[k].blob, tools[k].end - tools[k].blob);
-    register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out;
+    register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out, r9 __asm__("r9") = OUT;
     long top = (long)work + WORK, entry = (long)code;
     __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n"
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
-        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
+        : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
     if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
     if (STATUS && rsi < 1) return die("no status byte");
     if (fwrite(out + STATUS, 1, rsi - STATUS, stdout) != (size_t)(rsi - STATUS) || fclose(stdout)) return die("write failed");
