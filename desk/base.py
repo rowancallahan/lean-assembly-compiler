@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """base.py: the text of this base, from start/base.lean: three programs, more room for what lies where the font was, and one thing new: the wait is for a key or for the clock (a timer of the firmware each half second, then GetTime)"""
-import os
+import os, sys
 b = open(os.path.dirname(os.path.abspath(__file__)) + "/../start/base.lean").read()
 def ed(x, y, n=1):
     global b; assert b.count(x) == n, (b.count(x), x); b = b.replace(x, y)
@@ -18,4 +18,9 @@ ed("  -- wait for a key; 0 if there is none in the end\n", "  -- wait for a key 
 ed("real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 209, real 2 (V + 104),", "real 2 (V + 256), real 8 (V + 272), [.num 1 2, .ld 0 11 (0x1000 + 96)], gate 209, good, [.ld 0 11 272, .cmpi 0 0, .jcc unequal 216], real 2 (V + 104),")
 ed(".num 3 (W + 0x1200018), .st 3 0 1, .jmp loop],", """.num 3 (W + 0x1200018), .st 3 0 1, .num 0 0, .st 3 8 0, .jmp loop],
   [.lab 216], real 1 (V + 288), [.num 2 0, .ld 0 11 280], gate 217, [.ld 1 11 288, .ld 2 11 296, .cmpi 0 0, .jcc equal 218, .num 1 0, .num 2 0, .lab 218, .num 3 (W + 0x1200018), .st 3 16 1, .st 3 24 2, .num 0 1, .st 3 8 0, .jmp loop],""")
-if __name__ == "__main__": print(b, end="")
+# two bases with a mistake, for bad.sh: `first` waits before it has drawn anything; `late` throws away what the clock says
+BAD = os.environ.get("BAD", ""); assert BAD in ("", "first", "late")
+FIRST = (".num 0 (2 + 384 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296)", ".num 0 0, .st 3 0 0, .num 0 (5 * 4294967296)")
+LATE = (".num 3 (W + 0x1200018), .st 3 16 1, .st 3 24 2, .num 0 1, .st 3 8 0", ".num 3 (W + 0x1200018), .num 1 0, .st 3 0 1, .num 0 0, .st 3 8 0")
+if BAD: ed(*{"first": FIRST, "late": LATE}[BAD])
+if __name__ == "__main__": assert not BAD; print(b, end="")

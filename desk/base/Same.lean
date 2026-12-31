@@ -84,7 +84,9 @@ theorem obey_same (hS : Means P) {M s} (L : Twin F M s) (r : List UInt8) : match
 def event : Happen → Desk.Event
   | .key x => .key (letter x).toNat
   | .tick t => .tick (t.getD (List.replicate 16 0))
-theorem hear_same {M s} (L : Twin F M s) (e : Happen) : Twin F (Desk.hear M (event e)) (heard s e) := by
+/-- what this base makes of it: the same. (In the bases with a mistake, base/bad, something else stands here) -/
+def made : Happen → Desk.Event := event
+theorem hear_same {M s} (L : Twin F M s) (e : Happen) : Twin F (Desk.hear M (made e)) (heard s e) := by
   cases e with
   | key x =>
     refine ⟨?_, L.screen⟩; show Base.write M.mem (Base.CELLS + 24) (Desk.le8 (letter x).toNat ++ Desk.le8 0) = Base.write (Base.write s.mem (Base.CELLS + 24) (Base.word (letter x))) (Base.CELLS + 32) (Base.word 0)
@@ -98,4 +100,8 @@ theorem letter_small (x : Option UInt64) : (letter x).toNat < 65536 := by
   cases x with
   | none => decide
   | some x => unfold letter; dsimp only; rw [UInt64.toNat_shiftRight, UInt64.toNat_shiftLeft]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.reducePow]; omega
+theorem made_ok (e : Happen) (h : ∀ t, e = .tick (some t) → t.length = 16) : (made e).Ok := by
+  cases e with
+  | key x => exact letter_small x
+  | tick t => cases t with | none => exact List.length_replicate | some t => exact h t rfl
 end Asm

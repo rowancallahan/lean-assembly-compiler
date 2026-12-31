@@ -59,12 +59,13 @@ OWN = NAMES + ["BaseCode"] + ["Part", "Sem86", "Bytes", "Calls86", "System", "Im
 for n in NAMES:
     t = ed(ROUND if n == "Round" else read(n), *EDITS.get(n, [])); t = t[:t.index(CUT[n])] + "end Asm\n" if n in CUT else t
     t = re.sub(r"(=|≠|sem|program|rcd 3|rcd_nat 3|cmpi \d) 15\b", r"\1 2", t).replace("0x11000", "0x101000"); put(f"{O}/B{n}.lean", mine(t))
+WAIT, SAME, RIGHT = (open(f"{H}/base/{n}.lean").read() for n in ("Wait", "Same", "Right"))
 for f in os.listdir(H + "/base"):
   if f.endswith(".lean"): put(f"{O}/{f}", mine(open(f"{H}/base/{f}").read()))
 if sys.argv[2:] == ["x86"]:
     code = lambda n: open(f"{H}/../code/{n}.lean").read()
     A3 = "rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; "
-    SYSTEM = [("import Shelf\nimport Ready\n", "import Ready\nimport Right\n"), ("open Proven.Top X86K Code Asm Base Shelf\n", "open Proven.Top X86K Code Asm Base\n"),
+    SYSTEM = [("import Shelf\nimport Ready\n", "import Ready\nimport Claim\n"), ("open Proven.Top X86K Code Asm Base Shelf\n", "open Proven.Top X86K Code Asm Base\n"),
         ("  | wait a b h1 h2 h3 h4 h5 h6 h7 => " + A3 + "rw [m] at h5; rw [r8] at h6; exact .wait a b h1 h2 h3 h4 h5 h6 h7\n", "  | wait a b h1 h2 h3 h4 h5 h0 h6 h7 => " + A3 + "rw [m] at h5 h0; rw [r8] at h6; exact .wait a b h1 h2 h3 h4 h5 h0 h6 h7\n"
          "  | make a h1 h2 h3 h4 h5 h6 h7 => " + A3 + "rw [r8] at h4; rw [r9] at h5; rw [r10] at h6; exact .make a h1 h2 h3 h4 h5 h6 h7\n  | every h1 h2 h3 h4 => " + A3 + "rw [r8] at h4; exact .every h1 h2 h3 h4\n  | now a h1 h2 h3 h4 => " + A3 + "exact .now a h1 h2 h3 h4\n"),
         ("obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h", "obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h"), ("at h2 h3 h4 h5 h6 h7 h8 h9 h10\n", "at h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14\n"), ("h7, h8, h9, fun y z => h10 y (q z)⟩", "h7, h8, h9, h10, h11, h12, fun y z => h13 y (q z), fun y z => h14 y (q z)⟩")]
@@ -72,5 +73,23 @@ if sys.argv[2:] == ["x86"]:
     g = ed(code("Image"), ("small : font.length ≤ 65536", "small : font.length ≤ 1048576"), ("g6 : PROGRAMS - START = 81920", f"g6 : PROGRAMS - START = {0x3000 + 0x101000}"), ("g7 : PROGRAMS = 2147565568", f"g7 : PROGRAMS = {0x80003000 + 0x101000}")); g = g[:g.index("/-- **all that is assumed, in one list.**")]
     for n, u in ("Part", code("Part")), ("Sem86", code("Sem86")), ("Bytes", code("Bytes")), ("Calls86", code("Calls86")), ("System", s), ("Image", g):
         put(f"{O}/B{n}.lean", mine(u.replace("0x11000", "0x101000") + ("end Bytes\n" if n in ("System", "Image") else "")))
-    put(O + "/OnX86.lean", mine(open(H + "/base/x86/OnX86.lean").read()))
+    for n in ["Assumed86", "Wrong86" if base.BAD else "OnX86", "OneAnswer"]: put(f"{O}/{n}.lean", mine(open(H + (f"/base/bad/{base.BAD}86.lean" if n == "Wrong86" else f"/base/x86/{n}.lean")).read()))
+if base.BAD:      # the same files for a base with a mistake; what is changed in them is only this
+    def again(f, *rs): t = ed(open(f"{O}/{f}.lean").read(), *rs); put(f"{O}/{f}.lean", t)
+    W = base.FIRST if base.BAD == "first" else base.LATE; own = lambda t: t.replace("(W + ", "(Code.W + ")
+    if base.BAD == "first":
+        again("BReady", W, ("1649267441666", "0"), ("12884901888", "21474836480"), ("rcd 3 2 384 0", "rcd 5 0 0 0")); names = ["Right"]
+    else:
+        again("Wait", (own(W[0]), own(W[1])), ("  | .tick t => { s with mem := write (write s.mem (CELLS + 40) (t.getD (List.replicate 16 0))) (CELLS + 32) (word 1) }", "  | .tick _ => { s with mem := write (write s.mem (CELLS + 24) (word 0)) (CELLS + 32) (word 0) }"),
+            (WAIT[WAIT.index("        have l16"):WAIT.index("      rw [at_217]")], """        have T3 := T2.move (c' := ⟨q, z, write c2.mem (Code.W + (CELLS + 24)) (word 0)⟩) (CELLS + 24) _ (by rw [word_len]; decide) rfl
+        exact ⟨by decide +kernel, k _ (T3.move (CELLS + 32) (word 0) (by rw [word_len]; decide) rfl)⟩
+"""))
+        again("Same", ("def made : Happen → Desk.Event := event\n", "def made : Happen → Desk.Event | .key x => event (.key x) | .tick _ => .key 0\n"), ("  | tick t => cases t with | none => exact List.length_replicate | some t => exact h t rfl\n", "  | tick t => exact (by decide : (0 : Nat) < 65536)\n"),
+            (SAME[SAME.index("    refine ⟨?_, L.screen⟩; show Base.write M.mem (Base.CELLS + 32)"):SAME.index("theorem letter_small")], """    refine ⟨?_, L.screen⟩; show Base.write M.mem (Base.CELLS + 24) (Desk.le8 0 ++ Desk.le8 0) = Base.write (Base.write s.mem (Base.CELLS + 24) (Base.word 0)) (Base.CELLS + 32) (Base.word 0)
+    have := write_append s.mem (Base.CELLS + 24) (Base.word 0) (Base.word 0)
+    rw [L.mem, le8_same 0 (by decide)]; exact this.symm
+"""))
+        again("Right", (RIGHT[RIGHT.index("/-- **the claim is true of our base."):RIGHT.index("end Asm")], "")); names = []
+    for n in names: os.remove(f"{O}/{n}.lean")
+    put(f"{O}/Wrong.lean", mine(open(f"{H}/base/bad/{base.BAD}.lean").read()))
 put(O + "/BBaseCode.lean", re.sub(r"(?s)/-- base.lean CODEDIR.*", "", base.b))
