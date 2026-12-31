@@ -15,7 +15,8 @@ class SilentCancel : Prop where
 
 theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
     (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 4 = 0)
-    (menv : u.regs.get? .menvcfg = some 0#64) (senv : u.regs.get? .senvcfg = some 0#64) :
+    (menv : u.regs.get? .menvcfg = some 0#64) (sv : BitVec 64)
+    (senv : u.regs.get? .senvcfg = some sv) (lpe : _get_SEnvcfg_LPE sv = 0#1) :
     ∃ t, execute (.Make_instruction_M (.MRET ())) u = .ok (.Retire_Success ()) t ∧
       t.mem = u.mem ∧ t.regs.get? .cur_privilege = some .User ∧ t.regs.get? .nextPC = some e ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1) ∧
@@ -27,9 +28,17 @@ theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
       (_get_Mstatus_MPIE m)) 7 7 1#1) = 0#2 := by
     rw [mpp_kept _ 7 7 _ (by decide), mpp_kept _ 3 3 _ (by decide), mpp]
   have user : privLevel_bits_forwards (0#2, 0#1) = (pure Privilege.User : SailM Privilege) := by rfl
+  have lp : _get_SEnvcfg_LPE (_update_SEnvcfg_SSE sv 0#1) = 0#1 := by
+    rw [← lpe]
+    simp only [_get_SEnvcfg_LPE, _update_SEnvcfg_SSE]
+    apply BitVec.eq_of_getLsbD_eq; intro i hi
+    have : i = 0 := by omega
+    subst this
+    (simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange]) <;>
+      (try simp (discharger := decide) [upd_elem, upd_bit])
   refine ⟨?t, ?run, ?facts⟩
   case run =>
-    sail_eval [*, pp, user, hartSupports, Functions.not]
+    sail_eval [*, pp, user, lp, hartSupports, Functions.not]
     all_goals rfl
   case facts =>
     refine ⟨rfl, ?_, ?_, ?_, ?_⟩

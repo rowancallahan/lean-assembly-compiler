@@ -84,7 +84,7 @@ theorem exec_csrw_satp {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.r
 theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .senvcfg = some v)
     (menv : ∃ v, u.regs.get? .menvcfg = some v) :
-    ∃ x, _get_SEnvcfg_SSE x = 0#1 ∧ execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
+    ∃ x, (_get_SEnvcfg_SSE x = 0#1 ∧ _get_SEnvcfg_LPE x = 0#1) ∧ execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .senvcfg x } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
@@ -93,12 +93,15 @@ theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
   refine ⟨?x, ?sse, ?run⟩
   case run => csr_run
   case sse =>
-    unfold _get_SEnvcfg_SSE _update_SEnvcfg_PMM _update_SEnvcfg_CBIE _update_SEnvcfg_CBCFE
-      _update_SEnvcfg_CBZE _update_SEnvcfg_SSE _update_SEnvcfg_LPE _update_SEnvcfg_FIOM
-    apply BitVec.eq_of_getLsbD_eq; intro i hi
-    have : i = 0 := by omega
-    subst this
-    simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange, Sail.BitVec.updateSubrange']
+    refine ⟨?_, ?_⟩
+    all_goals
+      simp only [_get_SEnvcfg_SSE, _get_SEnvcfg_LPE, _update_SEnvcfg_PMM, _update_SEnvcfg_CBIE,
+        _update_SEnvcfg_CBCFE, _update_SEnvcfg_CBZE, _update_SEnvcfg_SSE, _update_SEnvcfg_LPE,
+        _update_SEnvcfg_FIOM]
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      have : i = 0 := by omega
+      subst this
+      simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange, Sail.BitVec.updateSubrange']
 
 theorem exec_csrw_mepc {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : (xval u.regs r.toFin).toNat % 4 = 0)
     (old : ∃ v, u.regs.get? .mepc = some v) :

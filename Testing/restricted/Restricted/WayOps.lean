@@ -120,7 +120,8 @@ theorem nominal {t : St} {b : BitVec 2} (h : t.regs.get? .misa = some 0x80000000
 
 theorem exec_cli {u : St} {m} (h : Mach u m)
     (mpp : _get_Mstatus_MPP (m &&& 18446744073709551607#64) ≠ 2#2) :
-    ∃ x, execute (.Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) u =
+    ∃ x, (_get_Mstatus_MIE x = 0#1 ∧ _get_Mstatus_MPRV x = 0#1 ∧ _get_Mstatus_SXL x = 2#2) ∧
+      execute (.Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) u =
       .ok (.Retire_Success ()) { u with regs := u.regs.insert .mstatus x } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
@@ -130,13 +131,33 @@ theorem exec_cli {u : St} {m} (h : Mach u m)
       show x.extractLsb' 0 64 = x
       exact BitVec.extractLsb'_eq_self
   have mp : ¬ _get_Mstatus_MPP (Mk_Mstatus (m &&& 18446744073709551607#64)) = 2#2 := mpp
-  refine ⟨?x, ?run⟩
+  have m1 := h.mprv; have m2 := h.sxl
+  refine ⟨?x, ?z, ?run⟩
   case run =>
     unfold reg
     sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits,
         LeanRV64D.Functions.have_nominal_privLevel]
       [*, mp, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not]
     all_goals rfl
+  case z =>
+    have r1 : m.getLsbD 17 = false := by
+      have := congrArg (fun z => z.getLsbD 0) m1
+      simpa [_get_Mstatus_MPRV, Sail.BitVec.extractLsb] using this
+    refine ⟨?_, ?_, ?_⟩
+    all_goals
+      simp only [_get_Mstatus_MPP, _get_Mstatus_MPRV, _get_Mstatus_MIE, _get_Mstatus_FS, _get_Mstatus_VS,
+        _get_Mstatus_SXL, _update_Mstatus_SD, _update_Mstatus_SIE, _update_Mstatus_MIE,
+        _update_Mstatus_SPIE, _update_Mstatus_MPIE, _update_Mstatus_SPP, _update_Mstatus_MPP,
+        _update_Mstatus_VS, _update_Mstatus_FS, _update_Mstatus_XS, _update_Mstatus_MPRV,
+        _update_Mstatus_SUM, _update_Mstatus_MXR, _update_Mstatus_TVM, _update_Mstatus_TW,
+        _update_Mstatus_TSR, _update_Mstatus_SPELP, _update_Mstatus_MPELP, Mk_Mstatus] at m2 ⊢
+      try rw [← m2]
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      have : i = 0 ∨ i = 1 := by omega
+      rcases this with rfl | rfl <;>
+        (simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange] at hi ⊢) <;>
+        (try simp (discharger := decide) [upd_elem, upd_bit, r1]) <;>
+        (try (rw [← BitVec.getLsbD_eq_getElem]; exact r1))
 
 theorem exec_jalr {u : St} {m} (h : Mach u m) (rs1 : BitVec 5) (t : BitVec 64)
     (ht : xval u.regs rs1.toFin = t) (al : t.toNat % 4 = 0)
