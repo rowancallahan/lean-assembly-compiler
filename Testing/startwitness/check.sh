@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testing/startwitness/check.sh [rv] [x86] [arm] (default: all): elaborate the start witnesses (not part of any lake build)
+# Testing/startwitness/check.sh [rv] [x86] [arm] [rvend] (default: rv x86 arm): elaborate the start witnesses (not part of any lake build)
 # and show their axioms.  Each machine needs its model next to the repository (../deps), as for its headline theorem.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); G=$(cd "$H/../.." && pwd)
@@ -21,6 +21,7 @@ for m in "${@:-rv x86 arm}"; do
   for n in $m; do
     case $n in
       rv) run . "" "Spec.Loader Spec.RiscvMachine" Riscv ;;
+      rvend) run . "" "Spec.Loader JointCloseRV Nano.Tests.AuditWitness" Riscv EndRv ;;  # builds the RISC-V headline (long the first time)
       x86) run Main "-f lakefile-x86.toml --packages=lake-packages-x86.json" "Spec.Loader Spec.X86.Kraken X86K.M1Top" X86 EndX86 ;;
       arm) run Arm/apc "" "Spec.Loader Spec.ARM.DeepMind" Arm ;;
       *) echo "unknown machine $n"; exit 2 ;;
