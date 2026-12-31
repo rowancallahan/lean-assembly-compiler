@@ -126,7 +126,11 @@ elab "keeps_step" : tactic => withMainContext do
   let g ← getMainGoal
   let some (t, x) ← goalComp g
     | -- not a `K` goal: introduce, or a `Post` obligation
-      evalTactic (← `(tactic| first | post | intro _))
+      let ty ← whnfR (← g.getType)
+      if (ty.find? (·.isConstOf ``Restricted.Scope.on)).isSome then
+        evalTactic (← `(tactic| first | assumption | (intro _; decide)))
+      else if ty.isForall then evalTactic (← `(tactic| intro _))
+      else evalTactic (← `(tactic| post))
       return
   let setComp (x' : Expr) : TacticM Unit := do
     let args := t.getAppArgs

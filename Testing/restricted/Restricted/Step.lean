@@ -273,6 +273,9 @@ theorem elp_spec {p : Privilege} {s t : St} {u : Unit}
 theorem still_and {x y : SailM Bool} (hx : Still x) (hy : Still y) : Still (x <&&> y) := by
   have e : (x <&&> y) = x >>= fun b => if b = true then y else pure b := by
     simp [andM, ToBool.toBool]
+    congr 1
+    funext b
+    cases b <;> rfl
   rw [e]
   refine still_bind hx (fun b => ?_)
   split
@@ -281,8 +284,8 @@ theorem still_and {x y : SailM Bool} (hx : Still x) (hy : Still y) : Still (x <&
 
 theorem still_ext_S : Still (currentlyEnabled .Ext_S) := by
   unfold currentlyEnabled
-  refine still_and (still_pure _) (still_and
-    (still_bind (still_read _) (fun _ => still_pure _)) ?_)
+  refine still_and (still_pure _) (still_bind (still_read _) (fun _ =>
+    still_and (still_pure _) ?_))
   unfold currentlyEnabled
   exact still_pure _
 
@@ -333,7 +336,7 @@ theorem trap_spec {p : Privilege} {c : TrapCause} {pc x : BitVec 64}
       (f7.trans (f8.trans f9))))))
     have f' : Frame s9 t := Frame.of_regs r
     refine ⟨f1.trans (f.trans f'), Or.inl ⟨?_, v, c', ?_, hc, hv⟩⟩
-    · rw [r]; exact v9
+    · rw [r.1]; exact v9
     · rw [← tm, ← f.regs .mtvec (by simp [rightsRegs]), ← f'.regs .mtvec (by simp [rightsRegs])]
       exact hm
   case Supervisor =>
@@ -380,7 +383,7 @@ theorem trap_spec {p : Privilege} {c : TrapCause} {pc x : BitVec 64}
       (f9.trans (f10.trans f11))))))
     have f' : Frame s11 t := Frame.of_regs r
     refine ⟨f1.trans (g2.trans (f.trans f')), Or.inr ⟨?_, v, c', ?_, hc, hv⟩⟩
-    · rw [r]; exact v11
+    · rw [r.1]; exact v11
     · rw [← ts, ← g2.regs .stvec (by simp [rightsRegs]), ← f.regs .stvec (by simp [rightsRegs]),
         ← f'.regs .stvec (by simp [rightsRegs])]
       exact hm

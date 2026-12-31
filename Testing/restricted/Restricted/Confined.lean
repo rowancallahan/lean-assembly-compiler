@@ -87,11 +87,37 @@ theorem closed_confined (s : St) (c : s.regs.get? .pmpcfg_n = some closedCfg)
   by_cases h0 : i = 0
   case neg => exact absurd g (closed_others i hi64 h0)
   subst h0
+  have c0 : closedCfg[0]! = 0x1F#8 := by decide
+  have a0 : closedAdr[0]! = 0x200001FF#64 := by decide
   have addr : pa = 0x200001FF#64 := by
-    sorry
+    unfold pmpReadAddrReg at hpa
+    simp only [bind, EStateM.bind, pure, EStateM.pure, LeanRV64D.readReg, PreSail.readReg, get,
+      getThe, MonadStateOf.get, EStateM.get, c, a, c0, a0] at hpa
+    have bit : BitVec.access (_get_Pmpcfg_ent_A 0x1F#8) 1 = 1#1 := by decide
+    have grain : (sys_pmp_grain ≥b 2) = false := by decide
+    simp only [bit, grain, Bool.false_eq_true, ite_false, EStateM.pure] at hpa
+    cases hpa
+    rfl
   subst addr
-  sorry
-
+  have napot : pmpAddrMatchType_encdec_backwards (_get_Pmpcfg_ent_A 0x1F#8)
+      = PmpAddrMatchType.NAPOT := by rfl
+  have from_ : (BitVec.toNatInt (0x200001FF#64 &&& ~~~(0x200001FF#64 ^^^
+      BitVec.addInt (0x200001FF#64) 1)) * 4).toNat = 0x80000000 := by decide
+  have to_ : ((BitVec.toNatInt (0x200001FF#64 &&& ~~~(0x200001FF#64 ^^^
+      BitVec.addInt (0x200001FF#64) 1)) + BitVec.toNatInt (0x200001FF#64 ^^^
+      BitVec.addInt (0x200001FF#64) 1) + 1) * 4).toNat = 0x80001000 := by decide
+  unfold pmpMatchAddr at hm
+  simp only [c0, napot, from_, to_, pure, EStateM.pure] at hm
+  have nat : ∀ v : BitVec 64, (BitVec.toNatInt v).toNat = v.toNat := fun _ => rfl
+  simp only [nat, EStateM.Result.ok.injEq, and_true] at hm
+  unfold pmpRangeMatch at hm
+  split at hm
+  · cases hm
+  split at hm
+  case isFalse => cases hm
+  case isTrue inside =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at inside
+    omega
 /-- The state of `run_store_open` meets every hypothesis of `user_step_confined`, its step writes a
 byte that was not there, and the theorem applies to it. -/
 theorem confined_witness [QuietHooks] [QuietMemory] :
