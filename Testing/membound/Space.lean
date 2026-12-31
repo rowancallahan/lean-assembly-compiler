@@ -65,7 +65,7 @@ theorem call_ok {pa : Nat} {SA : SemWX} {Sd : SemDX} {env : Env} {sp : Nat} {H H
   unfold callF; rw [h1]; simp only [Except.bind]; rw [h2]
 
 theorem def_ok {p nl : Nat} {Sb : SemWX} {args : List UInt64} {sp : Nat} {H : Hp} {r : List UInt64 × Hp}
-    (h : H.top + 16 + 8 * (nl - p) ≤ sp) (hb : Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H = .ok r) :
+    (h : H.top + 16 + 8 * (nl - p) + 2000 ≤ sp) (hb : Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H = .ok r) :
     defSF p nl Sb args sp H = .ok r := by
   unfold defSF; rw [ite_eq_left h]; exact hb
 
@@ -236,7 +236,7 @@ theorem upper_pure : Pure upperVal := by
 def pushStep (val : Nd) : Nd := .cont (.pair [.bin 1 (.loc 1 1) (.const 1), .prim 4 [.loc 2 1, val]])
 
 theorem push_loop (val : Nd) (hv : Pure val) (K : SC) (fs : Nat → SemDX) (hb N sp : Nat) (hK : K.hb = hb)
-    (h8 : hb % 8 = 0) (hN : N ≤ 2 ^ 20) (hsp : hb + 520 + 40 * N ≤ sp) (big : sp < 2 ^ 62) (env : Env) (H : Hp)
+    (h8 : hb % 8 = 0) (hN : N ≤ 2 ^ 20) (hsp : hb + 2520 + 40 * N ≤ sp) (big : sp < 2 ^ 62) (env : Env) (H : Hp)
     (a : UInt64) (g : Grows hb H a 0 0) (e0 : env 0 = UInt64.ofNat N) (e2 : env 2 = a) :
     ∃ vs H', loopGoF 3 (stF K fs (.loc 2 1)) (stF K fs (pushStep val)) sp N env H = .ok (vs, H') ∧
       ∃ a i, Grows hb H' a N i := by
@@ -284,11 +284,11 @@ theorem push_loop (val : Nd) (hv : Pure val) (K : SC) (fs : Nat → SemDX) (hb N
     (fun st => by unfold setW decE; rw [ite_eq_right (by omega)]; rfl)
 
 theorem push_run (val : Nd) (hv : Pure val) (inp : List UInt8) (hin : inp.length ≤ 2 ^ 20) (T : Buf) (hb : Nat)
-    (h8 : hb % 8 = 0) (h32 : hb + (600 + 40 * inp.length) ≤ 2 ^ 32) :
-    ∃ r, RSV (fun _ => none) (pushProg val) inp T hb (600 + 40 * inp.length) = .ok r := by
+    (h8 : hb % 8 = 0) (h32 : hb + (2600 + 40 * inp.length) ≤ 2 ^ 32) :
+    ∃ r, RSV (fun _ => none) (pushProg val) inp T hb (2600 + 40 * inp.length) = .ok r := by
   unfold RSV
   let P := pcOf κC hb (UInt64.ofNat inp.length) (inpW inp) T (fun _ => none)
-  let sp := hb + (600 + 40 * inp.length)
+  let sp := hb + (2600 + 40 * inp.length)
   have big : sp < 2 ^ 62 := by omega
   show ∃ r, semAtF P (pushProg val) 1 [] sp (startH hb) = .ok r
   rw [semAtF_eq P _ rfl, show depthUD (dA (pushProg val) 1) [] = 0 from rfl, semAtDF]
@@ -370,10 +370,10 @@ theorem sum_loop (K : SC) (fs : Nat → SemDX) (sp : Nat) (H : Hp) (hsp : H.top 
   exact ⟨v, e⟩
 
 theorem sum_run (inp : List UInt8) (hin : inp.length ≤ 2 ^ 20) (T : Buf) (hb : Nat) (h8 : hb % 8 = 0)
-    (h32 : hb + 600 ≤ 2 ^ 32) : ∃ r, RSV (fun _ => none) sumProg inp T hb 600 = .ok r := by
+    (h32 : hb + 2600 ≤ 2 ^ 32) : ∃ r, RSV (fun _ => none) sumProg inp T hb 2600 = .ok r := by
   unfold RSV
   let P := pcOf κC hb (UInt64.ofNat inp.length) (inpW inp) T (fun _ => none)
-  let sp := hb + 600
+  let sp := hb + 2600
   have big : sp < 2 ^ 62 := by omega
   show ∃ r, semAtF P sumProg 1 [] sp (startH hb) = .ok r
   rw [semAtF_eq P _ rfl, show depthUD (dA sumProg 1) [] = 0 from rfl, semAtDF]
@@ -439,10 +439,10 @@ theorem ex1_gOf : gOf Witness.x2 = some Ex1.P :=
     ⟨[[0, 0], []], by decide +kernel, by decide⟩
 
 theorem ex1_run (inp : List UInt8) (T : Buf) (hb : Nat) (h8 : hb % 8 = 0)
-    (h32 : hb + 600 ≤ 2 ^ 32) : ∃ r, RSV (fun _ => none) Ex1.P inp T hb 600 = .ok r := by
+    (h32 : hb + 2600 ≤ 2 ^ 32) : ∃ r, RSV (fun _ => none) Ex1.P inp T hb 2600 = .ok r := by
   unfold RSV
   let P := pcOf κC hb (UInt64.ofNat inp.length) (inpW inp) T (fun _ => none)
-  let sp := hb + 600
+  let sp := hb + 2600
   have big : sp < 2 ^ 62 := by omega
   show ∃ r, semAtF P Ex1.P 1 [] sp (startH hb) = .ok r
   rw [semAtF_eq P _ rfl, show depthUD (dA Ex1.P 1) [] = 0 from rfl, semAtDF]
@@ -499,23 +499,37 @@ theorem ex1_run (inp : List UInt8) (T : Buf) (hb : Nat) (h8 : hb % 8 = 0)
 
 /-! ## the four bounds -/
 
-theorem ex1_space (inp : List UInt8) : spaceC Witness.x2 inp ≤ 631 :=
-  space_le ex1_gOf inp 600 (by omega) fun T hb h8 _ h32 => ex1_run inp T hb h8 h32
+theorem ex1_space (inp : List UInt8) : spaceC Witness.x2 inp ≤ 2631 :=
+  space_le ex1_gOf inp 2600 (by omega) fun T hb h8 _ h32 => ex1_run inp T hb h8 h32
 
-theorem sum_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC sumText inp ≤ 631 :=
-  space_le sum_gOf inp 600 (by omega) fun T hb h8 _ h32 => sum_run inp h T hb h8 h32
+theorem sum_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC sumText inp ≤ 2631 :=
+  space_le sum_gOf inp 2600 (by omega) fun T hb h8 _ h32 => sum_run inp h T hb h8 h32
 
-theorem copy_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC copyText inp ≤ 631 + 40 * inp.length := by
+theorem copy_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC copyText inp ≤ 2631 + 40 * inp.length := by
   have h' : inp.length ≤ 2 ^ 20 := h
-  have := space_le copy_gOf inp (600 + 40 * inp.length) (by omega)
+  have := space_le copy_gOf inp (2600 + 40 * inp.length) (by omega)
     fun T hb h8 _ h32 => push_run copyVal copy_pure inp h' T hb h8 h32
   omega
 
-theorem upper_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC upperText inp ≤ 631 + 40 * inp.length := by
+theorem upper_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC upperText inp ≤ 2631 + 40 * inp.length := by
   have h' : inp.length ≤ 2 ^ 20 := h
-  have := space_le upper_gOf inp (600 + 40 * inp.length) (by omega)
+  have := space_le upper_gOf inp (2600 + 40 * inp.length) (by omega)
     fun T hb h8 _ h32 => push_run upperVal upper_pure inp h' T hb h8 h32
   omega
+
+/-! ## the same in round numbers, which a change of the code generator's constants need not move -/
+
+/-- the bound of the clause: 64 KiB and 64 bytes for each input byte -/
+def room (n : Nat) : Nat := 65536 + 64 * n
+
+theorem ex1_room (inp : List UInt8) : spaceC Witness.x2 inp ≤ room inp.length :=
+  Nat.le_trans (ex1_space inp) (by unfold room; omega)
+theorem sum_room (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC sumText inp ≤ room inp.length :=
+  Nat.le_trans (sum_space inp h) (by unfold room; omega)
+theorem copy_room (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC copyText inp ≤ room inp.length :=
+  Nat.le_trans (copy_space inp h) (by unfold room; omega)
+theorem upper_room (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC upperText inp ≤ room inp.length :=
+  Nat.le_trans (upper_space inp h) (by unfold room; omega)
 
 #print axioms ex1_space
 #print axioms sum_space

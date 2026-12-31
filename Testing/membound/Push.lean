@@ -54,7 +54,7 @@ theorem startH_m (hb a : Nat) : (startH hb).m a = if a = hb + 216 then some (UIn
     if hb ≤ a ∧ a < hb + 216 ∧ (a - hb) % 8 = 0 then some 0 else none := rfl
 
 /-- **a new list**: the first block of size 0 -/
-theorem take_new {hb sp : Nat} (h8 : hb % 8 = 0) (hs : hb + 280 ≤ sp) (big : sp < 2 ^ 62) :
+theorem take_new {hb sp : Nat} (h8 : hb % 8 = 0) (hs : hb + 2272 ≤ sp) (big : sp < 2 ^ 62) :
     ∃ a H, takeF hb iniSize sp (startH hb) = .ok (a, H) ∧ Grows hb H a 0 0 := by
   have top0 : (startH hb).top = hb + 224 := rfl
   have hd : DownOk hb (startH hb) := by
@@ -127,7 +127,7 @@ theorem put_grows {hb : Nat} {H : Hp} {a : UInt64} {n i : Nat} (g : Grows hb H a
 
 /-- **a full list moves to a block of the next size** (the old one is given back), and the number is written -/
 theorem move_grows {hb sp : Nat} {H : Hp} {a : UInt64} {n i : Nat} (g : Grows hb H a n i) (full : n = capOf i)
-    (next : i + 1 < nSizes) (h8 : hb % 8 = 0) (hs : topAt hb (i + 1) + 8 ≤ sp) (big : sp < 2 ^ 62) (v : UInt64) :
+    (next : i + 1 < nSizes) (h8 : hb % 8 = 0) (hs : topAt hb (i + 1) + 2000 ≤ sp) (big : sp < 2 ^ 62) (v : UInt64) :
     ∃ a' H', growF hb a (capOf i) sp H = .ok (a', H') ∧ Grows hb (putS a' (UInt64.ofNat n) v H').2 a' (n + 1) (i + 1) := by
   have lo := g.low
   have h2 := g.addr
@@ -250,7 +250,7 @@ theorem topAt_le {hb i n : Nat} (h : i = 0 ∨ capOf i < 2 * n) : topAt hb i ≤
 
 /-- **a push**: with the stack `40 (n + 1) + 296` above the heap's base it cannot run out of room -/
 theorem push {hb sp : Nat} {H : Hp} {a : UInt64} {n i : Nat} (g : Grows hb H a n i) (h8 : hb % 8 = 0)
-    (few : n < 2 ^ 24) (hs : hb + 296 + 40 * (n + 1) ≤ sp) (big : sp < 2 ^ 62) (v : UInt64) :
+    (few : n < 2 ^ 24) (hs : hb + 2288 + 40 * (n + 1) ≤ sp) (big : sp < 2 ^ 62) (v : UInt64) :
     ∃ a' H' i', bpushFF hb a v sp H = .ok (a', H') ∧ Grows hb H' a' (n + 1) i' := by
   have htop := g.top
   have le := topAt_le (hb := hb) g.small
@@ -283,7 +283,7 @@ theorem push {hb sp : Nat} {H : Hp} {a : UInt64} {n i : Nat} (g : Grows hb H a n
       have := capOf_mono (show i < nSizes - 1 by unfold nSizes at next ⊢; omega)
       unfold maxRoom; omega
     rw [ite_eq_right h, ite_eq_right notMax]
-    have room : topAt hb (i + 1) + 8 ≤ sp := by
+    have room : topAt hb (i + 1) + 2000 ≤ sp := by
       have := topAt_le (hb := hb) (i := i + 1) (n := n + 1) (.inr (by rw [capOf_succ]; omega))
       omega
     obtain ⟨a', H', e, g'⟩ := move_grows g full next h8 room big v

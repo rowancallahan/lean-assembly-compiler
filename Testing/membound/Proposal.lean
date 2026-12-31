@@ -1,92 +1,66 @@
-/- Testing/membound/Proposal: PROPOSAL for a clause that bounds `memoryNeeded`.  Nothing in Spec/ changes.
+/- Testing/membound/Proposal: nano's `compileC` satisfies the clause of Clause.lean.  No hypothesis.
 
-Step 1 (`named_bounded` below): the clause for named programs: the compiler ACCEPTS each and reports at most its bound.
-A compiler that rejects them, or reports absurd memory needs, fails it.  The list can grow later.  For `compileC` the
-bounds are proved without hypotheses (`named_need`); acceptance needs the four `hy` of End.lean, which are TESTED
-(Parser.lean), NOT PROVED.
-
-Step 2 (not proved): a clause for every program.  `memoryNeeded` at most
-    1024 * text length + frame * depth + Σ over every list the SOURCE run builds (40 * its length + 64)
-`depth` = the deepest chain of calls in the source run.  40 and 64 are what `Push.topAt_le` gives for one list; 1024 and
-`frame` are guesses until the proof fixes them.
-
-What the proof takes:
- 1. `usage`: an evaluator like `Sem` that also returns (elements of all lists built, their number, call depth).
- 2. A heap invariant for any number of lists: top ≤ base + Σ over size classes (blocks ever taken * block size).
-    `Push.Grows` is the case of one list.
- 3. A simulation of `semAtF` by `usage`, by induction over the program as in `Run/`: stack ≤ frame * depth, and each
-    source list costs at most its blocks.  This replaces the existential bound `unif_fin` in SelfHost/Bridge/MainConv.
- 4. `frame` computed from the program text.
-This version does not need the compiler to free anything.
-
-Step 3 (stronger): replace Σ by `most lists alive at once * (40 * longest + 64)`.  A loop that builds and drops a list in
-every round is linear in step 2's bound times the rounds; here it is constant.  It needs, in addition, a theorem that the
-ownership stage frees every list that is dead in the source.  I have not checked that this is true. -/
+NOT PART OF THE PROPOSAL, a note: a clause for EVERY program (rather than named ones) could read
+`memoryNeeded ≤ c * text length + frame * call depth + Σ over every list the source run builds (40 * length + 64)`.
+It needs an evaluator that counts those and a simulation of the heap semantics by it; neither is written. -/
+import Clause
 import End
 
 set_option autoImplicit false
 namespace MemBound
 open Proven.Top Proven.Top.Alloc NanoMain
 
-structure Named where
-  text : List UInt8
-  bound : Nat → Nat
+/-! the bytes of the clause's texts are the texts that the proofs are about -/
+theorem copy_text : copyProgram.text.toUTF8.toList = copyText := rfl
+theorem upper_text : upperProgram.text.toUTF8.toList = upperText := rfl
+theorem sum_text : sumProgram.text.toUTF8.toList = sumText := rfl
+theorem first_text : firstPlusSixProgram.text.toUTF8.toList = Witness.x2 := rfl
 
-def named : List Named :=
-  [⟨copyText, fun n => 631 + 40 * n⟩, ⟨upperText, fun n => 631 + 40 * n⟩, ⟨sumText, fun _ => 631⟩,
-   ⟨Witness.x2, fun _ => 631⟩]
+/-! the clause's plain meanings are the meanings that were proved -/
+theorem up_byte (b : UInt8) : up b = if 97 ≤ b ∧ b ≤ 122 then b - 32 else b := by
+  have : ∀ k : Fin 256, up (UInt8.ofNat k.val)
+      = if 97 ≤ UInt8.ofNat k.val ∧ UInt8.ofNat k.val ≤ 122 then UInt8.ofNat k.val - 32 else UInt8.ofNat k.val := by
+    decide +kernel
+  have h := this ⟨b.toNat, b.toNat_lt⟩
+  simpa using h
 
-/-- the memory half of the clause; alone it holds of a compiler that accepts nothing -/
-def NeedBounded (compile : SrcC → Option CompiledA) : Prop :=
-  ∀ p ∈ named, ∀ compiled, compile ⟨p.text⟩ = some compiled → ∀ input : List UInt8, input.length ≤ maxInput →
-    memoryNeeded compiled input ≤ p.bound input.length
+theorem total_byte : ∀ (l : List UInt8) (a : UInt64),
+    (l.foldl (fun a b => a + b.toUInt64) a).toUInt8 = l.foldl (· + ·) a.toUInt8
+  | [], a => rfl
+  | b :: l, a => by
+    rw [List.foldl_cons, List.foldl_cons, total_byte l, UInt64.toUInt8_add, UInt8.toUInt8_toUInt64]
 
-theorem named_need : NeedBounded compileC := by
-  intro p hp compiled hc input h
-  unfold compileC at hc
-  split at hc
-  · cases hc
-    have need : memoryNeeded ⟨mC p.text, 1, fun inp => [.alloc (spaceC p.text inp)]⟩ input = spaceC p.text input := by
-      simp [memoryNeeded, peak, inUse]
-    rw [need]
-    simp only [named, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl
-    · exact copy_space input h
-    · exact upper_space input h
-    · exact sum_space input h
-    · exact ex1_space input
-  · cases hc
+theorem first_byte (x : List UInt8) : Ex1.m x = [x.headD 0 + 6] := by
+  have h : x.headD 0 = x.getD 0 0 := by cases x <;> rfl
+  show [(Ex1.a (rd x 0) 2).toUInt8] = _
+  rw [h]; unfold Ex1.a rd
+  rw [UInt64.toUInt8_add, show ((0 : UInt64).toNat) = 0 from rfl, UInt8.toUInt8_toUInt64]; rfl
 
-/-- the clause for named programs -/
-def Bounded (compile : SrcC → Option CompiledA) : Prop :=
-  (∀ p ∈ named, (compile ⟨p.text⟩).isSome) ∧ NeedBounded compile
+theorem serves_of (p : NamedProgram) (bytes : List UInt8) (answer : List UInt8 → List UInt8) (bound : Nat → Nat)
+    (text : p.text.toUTF8.toList = bytes) (same : ∀ x, answer x = p.meaning x)
+    (mean : ∀ x, x.length ≤ maxInput → srcRun ⟨bytes⟩ x = some (answer x))
+    (runs : Runs1G bytes answer bound) (fits : ∀ n, bound n ≤ memoryRoom n) :
+    (∀ input, input.length ≤ maxInput → Program.run (SrcC.mk p.text.toUTF8.toList) input = some (p.meaning input)) ∧
+    ∃ compiled, compileC (SrcC.mk p.text.toUTF8.toList) = some compiled ∧
+      ∀ input, input.length ≤ maxInput → memoryNeeded compiled input ≤ memoryRoom input.length := by
+  obtain ⟨c, hc, h⟩ := runs
+  rw [text]
+  refine ⟨fun x hx => ?_, c, hc, fun x hx => Nat.le_trans (h x hx).1 (fits _)⟩
+  show srcRun ⟨bytes⟩ x = _
+  rw [mean x hx, same]
 
-/-- under the four parser runs `hy`: tested by Parser.lean, not proved -/
-theorem named_bounded (hc : C.y16 (C.s10 copyText) = ParSpec.serialize (pushProg copyVal))
-    (hu : C.y16 (C.s10 upperText) = ParSpec.serialize (pushProg upperVal))
-    (hs : C.y16 (C.s10 sumText) = ParSpec.serialize sumProg) (h1 : C.y16 (C.s10 Witness.x2) = Witness.a2) :
-    Bounded compileC := by
-  refine ⟨fun p hp => ?_, named_need⟩
-  have some_of : ∀ {t a b}, Runs1G t a b → (compileC ⟨t⟩).isSome := fun ⟨c, h, _⟩ => by rw [h]; rfl
+theorem compileC_serves : CompileServes compileC SrcC.mk := by
+  intro p hp
   simp only [named, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl
-  · exact some_of (copy_runs1G hc)
-  · exact some_of (upper_runs1G hu)
-  · exact some_of (sum_runs1G hs)
-  · exact some_of (ex1_runs1G h1)
+  · exact serves_of _ _ _ _ copy_text (fun _ => rfl) copy_mean copy_runs1G (fun n => by unfold memoryRoom; omega)
+  · exact serves_of _ _ _ _ upper_text (fun x => List.map_congr_left fun b _ => up_byte b) upper_mean upper_runs1G
+      (fun n => by unfold memoryRoom; omega)
+  · exact serves_of _ _ _ _ sum_text (fun x => by
+      show [(total x).toUInt8] = [x.foldl (· + ·) 0]
+      unfold total; rw [total_byte]; rfl) sum_mean sum_runs1G (fun n => by unfold memoryRoom; omega)
+  · exact serves_of _ _ _ _ first_text first_byte (fun x _ => NanoMain.Ex1.cert x) ex1_runs1G
+      (fun n => by unfold memoryRoom; omega)
 
-/-- what one source run does with memory; `usage` (step 2, item 1) is not written -/
-structure Usage where
-  elements : Nat
-  lists : Nat
-  depth : Nat
-
-/-- step 2's clause, for a given `usage` and frame size -/
-def UsageBounded (usage : SrcC → List UInt8 → Usage) (frame : SrcC → Nat) (compile : SrcC → Option CompiledA) : Prop :=
-  ∀ src compiled input, compile src = some compiled → input.length ≤ maxInput → (Program.run src input).isSome →
-    let u := usage src input
-    memoryNeeded compiled input ≤ 1024 * src.text.length + frame src * u.depth + 40 * u.elements + 64 * u.lists
-
-#print axioms named_need
-#print axioms named_bounded
+#print axioms compileC_serves
 end MemBound

@@ -1,5 +1,5 @@
 /- Testing/membound/Planted: a PLANTED MISTAKE that has to fail.  With the slope of `copy_space` ten times too small
-(`631 + 4 * n` for `631 + 40 * n`) the statement is FALSE, and this file proves that it is. -/
+(`2631 + 4 * n` for `2631 + 40 * n`) the statement is FALSE, and this file proves that it is. -/
 import Space
 
 set_option autoImplicit false
@@ -76,14 +76,14 @@ theorem step_inr (K : SC) (fs : Nat → SemDX) (val : Nd) (env : Env) (sp : Nat)
   | error f => rw [h] at e; cases e
   | ok r => rw [h] at e; cases e
 
-/-- `copy` on 128 bytes does not end in 1200 bytes: the list alone needs more -/
-theorem copy_too_small (inp : List UInt8) (hlen : inp.length = 128) (T : Buf) (hb : Nat) (h8 : hb % 8 = 0)
-    (h32 : hb + 5720 ≤ 2 ^ 32) (r : List UInt64 × Hp)
-    (e : RSV (fun _ => none) (pushProg copyVal) inp T hb 1200 = .ok r) : False := by
+/-- `copy` on 1024 bytes does not end in 6800 bytes: the list alone needs more -/
+theorem copy_too_small (inp : List UInt8) (hlen : inp.length = 1024) (T : Buf) (hb : Nat) (h8 : hb % 8 = 0)
+    (h32 : hb + 43560 ≤ 2 ^ 32) (r : List UInt64 × Hp)
+    (e : RSV (fun _ => none) (pushProg copyVal) inp T hb 6800 = .ok r) : False := by
   unfold RSV at e
   revert e
   let P := pcOf κC hb (UInt64.ofNat inp.length) (inpW inp) T (fun _ => none)
-  let sp := hb + 1200
+  let sp := hb + 6800
   have big : sp < 2 ^ 62 := by omega
   show semAtF P (pushProg copyVal) 1 [] sp (startH hb) = .ok r → False
   intro e
@@ -97,7 +97,7 @@ theorem copy_too_small (inp : List UInt8) (hlen : inp.length = 128) (T : Buf) (h
       = semAtF P (pushProg copyVal) 0 [UInt64.ofNat inp.length, 0, a] (sp - 16 - 8 * 3) H0 := by
     rw [semAtF_eq P _ rfl, show depthUD (dA (pushProg copyVal) 1) [] = 0 from rfl, semAtDF, body, np, ns, svF]
     unfold defSF
-    rw [ite_eq_left (show (startH hb).top + 16 + 8 * (0 - 0) ≤ sp by rw [start_top]; omega)]
+    rw [ite_eq_left (show (startH hb).top + 16 + 8 * (0 - 0) + 2000 ≤ sp by rw [start_top]; omega)]
     have args : ∀ (K : SC) (fs : Nat → SemDX), K.hb = hb → K.c29 = UInt64.ofNat inp.length →
         svLF K fs [.prim 1 [], .const 0, .prim 5 []] (argEnv 0 []) (sp - 16 - 8 * (0 - 0)) (startH hb)
           = .ok ([UInt64.ofNat inp.length, 0, a], H0) := by
@@ -115,9 +115,9 @@ theorem copy_too_small (inp : List UInt8) (hlen : inp.length = 128) (T : Buf) (h
     rfl
   rw [main] at e
   -- the same call with a large stack gives the same result
-  have mo : semAtF P (pushProg copyVal) 0 [UInt64.ofNat inp.length, 0, a] (hb + 5720) H0 = .ok r := by
+  have mo : semAtF P (pushProg copyVal) 0 [UInt64.ofNat inp.length, 0, a] (hb + 43560) H0 = .ok r := by
     rw [← e]
-    exact semAtF_mo P _ 0 _ (sp - 16 - 8 * 3) (hb + 5720) H0 (by omega) (by omega) (by rw [e]; intro c; cases c)
+    exact semAtF_mo P _ 0 _ (sp - 16 - 8 * 3) (hb + 43560) H0 (by omega) (by omega) (by rw [e]; intro c; cases c)
   have hl : (UInt64.ofNat inp.length).toNat = inp.length := toNat_of (by omega)
   have cbody : (dA (pushProg copyVal) 0).body = .loop (.loc 2 1) (pushStep copyVal) := rfl
   have cnp : (dA (pushProg copyVal) 0).npw = 3 := rfl
@@ -125,48 +125,48 @@ theorem copy_too_small (inp : List UInt8) (hlen : inp.length = 128) (T : Buf) (h
   rw [semAtF_eq P _ rfl, show depthUD (dA (pushProg copyVal) 0) [UInt64.ofNat inp.length, 0, a]
       = inp.length + 1 from by show (UInt64.ofNat inp.length).toNat + 1 = _; rw [hl], semAtDF, cbody, cnp, cns, svF] at e mo
   unfold defSF at e mo
-  rw [ite_eq_left (show H0.top + 16 + 8 * (3 - 3) ≤ sp - 16 - 8 * 3 by omega)] at e
-  rw [ite_eq_left (show H0.top + 16 + 8 * (3 - 3) ≤ hb + 5720 by omega)] at mo
+  rw [ite_eq_left (show H0.top + 16 + 8 * (3 - 3) + 2000 ≤ sp - 16 - 8 * 3 by omega)] at e
+  rw [ite_eq_left (show H0.top + 16 + 8 * (3 - 3) + 2000 ≤ hb + 43560 by omega)] at mo
   unfold loopF at e mo
   rw [show argEnv 3 [UInt64.ofNat inp.length, 0, a] 0 = UInt64.ofNat inp.length from rfl, hl] at e mo
-  -- with the small stack the loop ends below it; with the large one it ends with the list of 128
+  -- with the small stack the loop ends below it; with the large one it ends with the list of 1024
   have low := loop_below _ _ _ _ (fun env H vs H' h => step_inr _ _ _ _ _ _ _ _ h) _ _ _ _ _ e
   obtain ⟨vs, H', ok, a', i, g⟩ := push_loop copyVal copy_pure
     (scW P (pushProg copyVal) 0 (fun n => if _h : n < 0 then semAt P (pushProg copyVal) n else dflt)
       (semAtD P (pushProg copyVal) 0 inp.length))
     (fun n => if _h : n < 0 then semAtF P (pushProg copyVal) n else if n = 0 then
-      semAtDF P (pushProg copyVal) 0 inp.length else dfltF) hb inp.length (hb + 5720 - 16 - 8 * (3 - 3)) rfl h8 (by omega)
+      semAtDF P (pushProg copyVal) 0 inp.length else dfltF) hb inp.length (hb + 43560 - 16 - 8 * (3 - 3)) rfl h8 (by omega)
     (by omega) (by omega) (argEnv 3 [UInt64.ofNat inp.length, 0, a]) H0 a g0 rfl rfl
   have eq : (Except.ok (vs, H') : Except Fail _) = Except.ok r := ok.symm.trans mo
   cases eq
   have room := g.room
   have top := g.top
-  have i5 : 5 ≤ i := by
+  have i5 : 8 ≤ i := by
     refine Nat.le_of_not_lt fun c => ?_
-    have : 2 ^ i ≤ 2 ^ 4 := Nat.pow_le_pow_right (by omega) (by omega)
+    have : 2 ^ i ≤ 2 ^ 7 := Nat.pow_le_pow_right (by omega) (by omega)
     rw [cap_eq] at room; omega
-  have : 2 ^ 5 ≤ 2 ^ i := Nat.pow_le_pow_right (by omega) i5
+  have : 2 ^ 8 ≤ 2 ^ i := Nat.pow_le_pow_right (by omega) i5
   dsimp only at low
   rw [top] at low
   unfold topAt at low
   omega
 
 /-- **the planted mistake fails** -/
-theorem planted_copy : ¬ ∀ inp : List UInt8, inp.length ≤ Proven.Top.maxInput → spaceC copyText inp ≤ 631 + 4 * inp.length := by
+theorem planted_copy : ¬ ∀ inp : List UInt8, inp.length ≤ Proven.Top.maxInput → spaceC copyText inp ≤ 2631 + 4 * inp.length := by
   intro h
-  let inp := List.replicate 128 (0 : UInt8)
-  have len : inp.length = 128 := by simp [inp]
+  let inp := List.replicate 1024 (0 : UInt8)
+  have len : inp.length = 1024 := List.length_replicate
   have small := h inp (by show inp.length ≤ 2 ^ 20; omega)
-  have big : 1200 < thr (fun _ => none) (pushProg copyVal) inp := by
+  have big : 6800 < thr (fun _ => none) (pushProg copyVal) inp := by
     refine Nat.lt_of_not_le fun le => ?_
-    have nr := no_room (T := []) (hb := 2 ^ 31) (u := 1200) (by decide) (Nat.le_refl _) (by omega) le
+    have nr := no_room (T := []) (hb := 2 ^ 31) (u := 6800) (by decide) (Nat.le_refl _) (by omega) le
     have big := push_run copyVal copy_pure inp (by omega) [] (2 ^ 31) (by decide) (by omega)
     obtain ⟨r, hr⟩ := big
     refine copy_too_small inp len [] (2 ^ 31) (by decide) (by omega) r ?_
     rw [← hr]; symm
     unfold RSV at nr ⊢
-    exact semAtF_mo _ _ _ _ (2 ^ 31 + 1200) (2 ^ 31 + (600 + 40 * inp.length)) _ (by omega) (by omega) nr
-  have large : 1200 < spaceC copyText inp := by
+    exact semAtF_mo _ _ _ _ (2 ^ 31 + 6800) (2 ^ 31 + (2600 + 40 * inp.length)) _ (by omega) (by omega) nr
+  have large : 6800 < spaceC copyText inp := by
     unfold spaceC; rw [copy_gOf]; simp only [Msp]; unfold MspV; omega
   omega
 

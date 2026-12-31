@@ -1,9 +1,9 @@
 /- Testing/membound/End: for the four texts, on a RISC-V machine with 1 GiB of work memory, the program nano compiles
 ends with the right answer, for EVERY input up to `maxInput`.  `StartWitness` (Testing/startwitness) builds the start
-state; `memoryNeeded` is bounded by Testing/membound/Space; the meaning is Testing/membound/Mean.
-One hypothesis is left per text, `hy`: the run of nano's parser on that text, which the kernel does not finish
-(Nano/Tests/MainWitness.lean).  `hy` is TESTED by `Parser.lean` in this directory, NOT PROVED. -/
+state; `memoryNeeded` is bounded by Testing/membound/Space; the meaning is Testing/membound/Mean; the parser's run is
+proved in Testing/membound/Parse.  No hypothesis is left. -/
 import Mean
+import Parse
 import Riscv
 import Nano.Main.RvTop
 import Nano.Tests.MainWitness
@@ -63,10 +63,10 @@ theorem code_of {x : List UInt8} {a : List UInt64} (hy : C.y16 (C.s10 x) = a) (h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem copy_runs1G (hy : C.y16 (C.s10 copyText) = serialize (pushProg copyVal)) :
-    Runs1G copyText (fun inp => inp) (fun n => 631 + 40 * n) := by
+theorem copy_runs1G :
+    Runs1G copyText (fun inp => inp) (fun n => 2631 + 40 * n) := by
   have code : mC copyText = C.g41 copyText (serialize (pushProg copyVal)) :=
-    code_of hy (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    code_of copy_parses (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   have len : (C.g41 copyText (serialize (pushProg copyVal))).length ≠ 0 ∧
       (C.g41 copyText (serialize (pushProg copyVal))).length ≤ 2 ^ 20 := by decide +kernel
   refine runs1G_of _ _ _ (by rw [code]; exact fun e => len.1 (by rw [e]; rfl)) (by rw [code]; exact len.2)
@@ -76,10 +76,10 @@ theorem copy_runs1G (hy : C.y16 (C.s10 copyText) = serialize (pushProg copyVal))
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem upper_runs1G (hy : C.y16 (C.s10 upperText) = serialize (pushProg upperVal)) :
-    Runs1G upperText (fun inp => inp.map up) (fun n => 631 + 40 * n) := by
+theorem upper_runs1G :
+    Runs1G upperText (fun inp => inp.map up) (fun n => 2631 + 40 * n) := by
   have code : mC upperText = C.g41 upperText (serialize (pushProg upperVal)) :=
-    code_of hy (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    code_of upper_parses (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   have len : (C.g41 upperText (serialize (pushProg upperVal))).length ≠ 0 ∧
       (C.g41 upperText (serialize (pushProg upperVal))).length ≤ 2 ^ 20 := by decide +kernel
   refine runs1G_of _ _ _ (by rw [code]; exact fun e => len.1 (by rw [e]; rfl)) (by rw [code]; exact len.2)
@@ -89,10 +89,10 @@ theorem upper_runs1G (hy : C.y16 (C.s10 upperText) = serialize (pushProg upperVa
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem sum_runs1G (hy : C.y16 (C.s10 sumText) = serialize sumProg) :
-    Runs1G sumText (fun inp => [(total inp).toUInt8]) (fun _ => 631) := by
+theorem sum_runs1G :
+    Runs1G sumText (fun inp => [(total inp).toUInt8]) (fun _ => 2631) := by
   have code : mC sumText = C.g41 sumText (serialize sumProg) :=
-    code_of hy (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    code_of sum_parses (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   have len : (C.g41 sumText (serialize sumProg)).length ≠ 0 ∧
       (C.g41 sumText (serialize sumProg)).length ≤ 2 ^ 20 := by decide +kernel
   exact runs1G_of _ _ _ (by rw [code]; exact fun e => len.1 (by rw [e]; rfl)) (by rw [code]; exact len.2)
@@ -101,10 +101,10 @@ theorem sum_runs1G (hy : C.y16 (C.s10 sumText) = serialize sumProg) :
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem ex1_runs1G (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
-    Runs1G Witness.x2 NanoMain.Ex1.m (fun _ => 631) := by
+theorem ex1_runs1G :
+    Runs1G Witness.x2 NanoMain.Ex1.m (fun _ => 2631) := by
   have code : mC Witness.x2 = C.g41 Witness.x2 Witness.a2 :=
-    code_of hy (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    code_of ex1_parses (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   have len : (C.g41 Witness.x2 Witness.a2).length ≠ 0 ∧ (C.g41 Witness.x2 Witness.a2).length ≤ 2 ^ 20 := by
     decide +kernel
   exact runs1G_of _ _ _ (by rw [code]; exact fun e => len.1 (by rw [e]; rfl)) (by rw [code]; exact len.2)
