@@ -21,7 +21,7 @@ def tweak (k : Bytes) (n : Nat) : State := AES.encrypt (key k 32) (number n)
 def pieces (f : State → State) : Nat → State → Bytes → Bytes
   | 0, _, _ => []
   | m + 1, t, p => (f (block p 0 ^^^ t) ^^^ t).toList ++ pieces f m (double t) (p.drop 16)
-/-- block n of the disk is encrypted; and back -/
+/-- block n of the disk is encrypted; and back. If the length is no multiple of 16, the bytes behind the last whole 16 are left out, without a word: the theorems below ask for a multiple of 16, and `seal.lean` for one of 64, else it gives nothing and the base stops -/
 def encrypt (k : Bytes) (n : Nat) (p : Bytes) : Bytes := pieces (AES.encrypt (key k 0)) (p.length / 16) (tweak k n) p
 def decrypt (k : Bytes) (n : Nat) (c : Bytes) : Bytes := pieces (AES.decrypt (key k 0)) (c.length / 16) (tweak k n) c
 /-! ## Decrypting undoes encrypting -/
