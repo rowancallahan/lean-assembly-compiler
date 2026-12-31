@@ -159,7 +159,7 @@ theorem outcome_of_masked {ldM : ∀ ret b, (masked M ret b).State → Call → 
   obtain ⟨c1, c2, c3⟩ := (b q p hp).2 out e
   exact ⟨c1, fun q => (c2 q).imp fun _ q => ends_unmasked rfl q, fun q => (c3 q).imp fun _ q => stops_unmasked rfl q⟩
 
-/-! ## the output does not fit (Spec's `CompileReports`) -/
+/-! ## too little work memory, or the output does not fit (Spec's `CompileReports`) -/
 theorem sem_of_computes {x : List UInt8} {α β : Type} {f : α → β} {eI : α → List UInt8} {eO : β → List UInt8} (h : Computes (⟨x⟩ : SrcC) f eI eO) (a : α) :
     ∃ p, pOf x = some p ∧ Sem κC p (eI a) = .ok (eO (f a)) := by
   have h := h a
@@ -171,17 +171,17 @@ theorem sem_of_computes {x : List UInt8} {α β : Type} {f : α → β} {eI : α
 
 theorem reports_run (H : CompileOutcome M ld compile) {program : SrcC} {compiled : CompiledA} {α β : Type} {f : α → β} {eI : α → List UInt8} {eO : β → List UInt8} (a : α)
     {s : M.State} {call : Call} (h1 : compile program = some compiled) (h2 : Computes program f eI eO) (sc : StartCorrect M s call compiled.code (eI a)) (hl : ld s call compiled.code (eI a))
-    (long : call.outputLength < (eO (f a)).length) :
+    (bad : (call.workLength < memoryNeeded compiled (eI a)) ∨ (call.outputLength < (eO (f a)).length)) :
     ∃ t, StopsWith M (if call.workLength < memoryNeeded compiled (eI a) then oomFlag else outputFlag) s call t := by
   obtain ⟨p, hp, hS⟩ := sem_of_computes (x := program.text) h2 a
   obtain ⟨r1, r2⟩ := H program.text compiled (eI a) s call ⟨h1, sc, hl⟩
   by_cases hm : call.workLength < memoryNeeded compiled (eI a)
   · rw [ite_eq_left hm]; exact r1 hm
-  · rw [ite_eq_right hm]; exact ((r2 (Nat.le_of_not_lt hm) p hp).2 _ hS).2.2 long
+  · rw [ite_eq_right hm]; exact ((r2 (Nat.le_of_not_lt hm) p hp).2 _ hS).2.2 (bad.resolve_left hm)
 
 theorem reports_of_outcome (H : CompileOutcome M (fun _ _ _ _ => True) compile) : CompileReports M compile :=
-  fun _ _ _ _ _ a _ _ h1 h2 sc long => reports_run H a h1 h2 sc trivial long
+  fun _ _ _ _ _ a _ _ h1 h2 sc bad => reports_run H a h1 h2 sc trivial bad
 theorem reports_loaded_of_outcome {X W : M.State → Nat → Prop} (H : CompileOutcome M (fun s call code _ => LoaderMaps X W s call code) compile) : CompileReportsLoaded M X W compile :=
-  fun _ _ _ _ _ a _ _ h1 h2 sc hl long => reports_run H a h1 h2 sc hl long
+  fun _ _ _ _ _ a _ _ h1 h2 sc hl bad => reports_run H a h1 h2 sc hl bad
 
 end NanoMain

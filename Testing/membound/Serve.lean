@@ -209,7 +209,7 @@ theorem ends_long_gen {machine : Machine} {X W : machine.State → Nat → Prop}
   have long : call.outputLength < input.length := by have := List.length_pos_iff.2 ne; omega
   obtain ⟨finish, run, st, ol, fr, -⟩ := reports (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
     ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
-    (fun a => named_mean _ hp a.val a.property) hs hl long
+    (fun a => named_mean _ hp a.val a.property) hs hl (.inr long)
   rw [ite_eq_right (by show ¬ call.workLength < memoryNeeded _ input; rw [need, hw]; exact Nat.not_lt.2 (named_space _ hp input h))] at st
   exact ⟨s, finish, call, hs, hl, long, run, st, ol, fr⟩
 
@@ -224,6 +224,56 @@ theorem says_other_refused {machine : Machine} {X W : machine.State → Nat → 
   intro h
   obtain ⟨compiled, hc, s, f, call, hs, hl, long, run, st, -⟩ := e [0] (by simp) (by show 1 ≤ 2 ^ 20; omega)
   obtain ⟨f', run', st'⟩ := h compiled [0] s call hc hs hl long
+  exact other (by rw [← st', ← st, run'.unique run])
+
+/-! ## too little work memory, the output would fit -/
+
+/-- the copy program on every input, with an output block that the answer fits exactly and no work memory: a correct and loaded start exists, and the code returns, reports `oomFlag`
+and length 0, and changes no memory outside the work block: the output block is left alone -/
+def EndsSmall (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) : Prop :=
+  ∀ input : List UInt8, input.length ≤ maxInput →
+    ∃ compiled, compile ⟨copyProgram.text.toUTF8.toList⟩ = some compiled ∧
+    ∃ (s finish : machine.State) (call : Call), StartCorrect machine s call compiled.code input ∧ LoaderMaps X W s call compiled.code ∧ call.outputLength = input.length ∧
+      call.workLength = 0 ∧ RunsTo machine call.returnAddress s finish ∧ (machine.observe finish).register machine.mapping.status = oomFlag ∧
+      (machine.observe finish).register machine.mapping.outputLength = 0 ∧
+      ∀ address, Outside address (call.workAddress, call.workLength) → (machine.observe finish).memory address = (machine.observe s).memory address
+
+theorem ends_small_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen : List UInt8 → List UInt8}
+    (reports : CompileReportsLoaded machine X W (compileGen gen))
+    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ maxInput →
+      StartWitness.Fits (2 ^ 30) code input outputLength workLength →
+      ∃ (s : machine.State) (call : Call), StartCorrect machine s call code input ∧ LoaderMaps X W s call code ∧
+        call.outputLength = outputLength ∧ call.workLength = workLength)
+    (g : Gives gen) : EndsSmall machine X W (compileGen gen) := by
+  intro input h
+  have hp : copyProgram ∈ named := List.mem_cons_self ..
+  have compiles := compiled_of g _ hp
+  refine ⟨_, compiles, ?_⟩
+  have len := (g _ hp).2
+  have m : maxInput = 2 ^ 20 := rfl
+  have fit : StartWitness.Fits (2 ^ 30) (gen copyProgram.text.toUTF8.toList) input input.length 0 := by unfold StartWitness.Fits; omega
+  obtain ⟨s, call, hs, hl, ho, hw⟩ := start _ input _ _ h fit
+  have need : memoryNeeded ⟨gen copyProgram.text.toUTF8.toList, 1, fun inp => [.alloc (spaceC copyProgram.text.toUTF8.toList inp)]⟩ input
+      = spaceC copyProgram.text.toUTF8.toList input := by simp [memoryNeeded, peak, inUse]
+  have pos : 0 < spaceC copyProgram.text.toUTF8.toList input := by rw [copy_text]; unfold spaceC; rw [copy_gOf]; simp only; omega
+  have little : call.workLength < memoryNeeded ⟨gen copyProgram.text.toUTF8.toList, 1, fun inp => [.alloc (spaceC copyProgram.text.toUTF8.toList inp)]⟩ input := by rw [need, hw]; exact pos
+  obtain ⟨finish, run, st, ol, fr, -⟩ := reports (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
+    ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
+    (fun a => named_mean _ hp a.val a.property) hs hl (.inl little)
+  rw [ite_eq_left little] at st
+  exact ⟨s, finish, call, hs, hl, ho, hw, run, st, ol, fr⟩
+
+/-- PLANTED: that the code answers a lack of work memory with some other status is false -/
+def SmallSaysOther (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) (flag : UInt64) : Prop :=
+  ∀ (compiled : CompiledA) (input : List UInt8) (s : machine.State) (call : Call), compile ⟨copyProgram.text.toUTF8.toList⟩ = some compiled →
+    StartCorrect machine s call compiled.code input → LoaderMaps X W s call compiled.code → call.workLength = 0 →
+    ∃ finish, RunsTo machine call.returnAddress s finish ∧ (machine.observe finish).register machine.mapping.status = flag
+
+theorem small_other_refused {machine : Machine} {X W : machine.State → Nat → Prop} {compile : SrcC → Option CompiledA} (e : EndsSmall machine X W compile) {flag : UInt64}
+    (other : flag ≠ oomFlag) : ¬ SmallSaysOther machine X W compile flag := by
+  intro h
+  obtain ⟨compiled, hc, s, f, call, hs, hl, -, hw, run, st, -⟩ := e [0] (by show 1 ≤ 2 ^ 20; omega)
+  obtain ⟨f', run', st'⟩ := h compiled [0] s call hc hs hl hw
   exact other (by rw [← st', ← st, run'.unique run])
 
 /-! ## the planted mistake: a wrong meaning beside a text is refused -/
@@ -250,4 +300,6 @@ theorem wrong_refused (compile : SrcC → Option CompiledA) : Refused compile :=
 #print axioms wrong_refused
 #print axioms ends_long_gen
 #print axioms says_other_refused
+#print axioms ends_small_gen
+#print axioms small_other_refused
 end MemBound

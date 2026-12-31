@@ -149,15 +149,15 @@ def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → O
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
-/-- The output does not fit its block: the code returns, reports this (or that it is out of memory) and length 0, and changes
-no memory outside the work block. -/
+/-- The work memory is too small or the output does not fit its block: the code returns, reports which (out of memory first)
+and length 0, and changes no memory outside the work block. -/
 def CompileReports {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
     compile program = some compiled →
     Computes program f encodeInput encodeOutput →
     StartCorrect machine startState call compiled.code (encodeInput argument) →
-    call.outputLength < (encodeOutput (f argument)).length →
+    (call.workLength < memoryNeeded compiled (encodeInput argument) ∨ call.outputLength < (encodeOutput (f argument)).length) →
     ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (machine.observe finishState).register machine.mapping.status =
         (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧

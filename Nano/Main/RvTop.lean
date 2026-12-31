@@ -54,7 +54,7 @@ theorem C_outcomeO : CompileOutcome riscv (fun _ _ _ _ => True) compileC :=
   outcome_of_masked (ldM := fun _ _ _ _ _ _ => True) (by decide) (fun _ _ _ => trivial) fun ret b =>
     C_outcome_g (laws_toG (rvMaskedLaws ret b)) masked_stops mC (genOK_toG (T := rvMasked ret b) rv_gen) (Nat.le_refl (2 ^ 31))
 
-/-- **output that does not fit its block is reported, and the block is left alone** (Spec's `CompileReports`) -/
+/-- **too little work memory, or output that does not fit its block: reported, and the block is left alone** (Spec's `CompileReports`) -/
 theorem C_reportsO : CompileReports riscv compileC := reports_of_outcome C_outcomeO
 
 /-- **with enough work memory no list is ever full** (RISC-V: the generic `never_full_g`) -/

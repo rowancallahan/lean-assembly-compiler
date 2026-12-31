@@ -63,7 +63,7 @@ def CompileReportsLoaded {P : Type} [Program P] (machine : Machine) (X W : machi
     Computes program f encodeInput encodeOutput →
     StartCorrect machine startState call compiled.code (encodeInput argument) →
     LoaderMaps X W startState call compiled.code →
-    call.outputLength < (encodeOutput (f argument)).length →
+    (call.workLength < memoryNeeded compiled (encodeInput argument) ∨ call.outputLength < (encodeOutput (f argument)).length) →
     ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (machine.observe finishState).register machine.mapping.status =
         (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧
