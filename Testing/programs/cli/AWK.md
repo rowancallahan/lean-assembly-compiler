@@ -89,7 +89,7 @@ Nothing blocks. Green is enough, if strings are copied between two fixed buffers
 Limits that follow: program, files and output as for the other tools (1 MiB in, about 1.4 MB out); all living strings together about 2 million characters, then a clean stop.
 
 ## Steps, each pushed and reported
-1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): 9954 runs without a difference, 65 % with output; in 3 % one of the three real ones says something else, in 0.4 % no two agree (nothing is compared then), in 2 % this one stops because of a number. A sixth of the random programs is damaged on purpose. 23 mistakes planted in the specification, all found (`plants.txt`). `awk_corners.txt`: 146 small programs about corners. No program yet, so nothing is proved.
+1. **Done.** Spec and parser. The spec is run against the real awks before any proof (`fuzz.py --spec 1000 1 awk`): of 3000 runs, measured again on 2026-12-31, 2660 are equal to at least two of the three real ones, 274 are refused by all, and 66 were **not compared**: 42 stop here because of a number, in 20 no two real ones agree, 4 damaged programs are refused only here. The program itself, 3000 runs: 2671 equal, 256 refused by all, 73 not compared. In 6 % one of the three real ones says something else. A sixth of the random programs is damaged on purpose. 23 mistakes planted in the specification, all found (`plants.txt`). `awk_corners.txt`: 146 small programs about corners. No program yet, so nothing is proved.
 2. **Done.** The program without patterns, arrays and `printf`, and its proof. The parts:
 
    | | program | proof |

@@ -38,7 +38,7 @@ As built for the trial. Input: the arguments, a byte (1 if the input has ended),
 
 ## The trial
 
-`Testing/programs/cli/steps/`: `wc`, `tr` and `expand` as steps, 20 to 40 lines each on top of the old tool, and a caller of 80 lines of C. `steps.py` checks them:
+`Testing/programs/cli/steps/`: `wc`, `tr` and `expand` as steps, 20 to 40 lines each on top of the old tool, and a caller of 64 lines of C. `steps.py` checks them:
 
 * 500 inputs each, cut at random, also into pieces of 0 and 1 bytes: equal to the whole tool and to the real one.
 * The claim, written down in `Claim.lean`, holds for 100 random cases each, run in Lean. **Tested, not proved.**
