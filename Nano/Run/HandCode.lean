@@ -261,8 +261,8 @@ theorem hand_code {c : List UInt8} (hP : GenP ds) (hXl : (serialize ds).length <
     hopv hbd hpk'
   subst hPd
   have hm := mainRuns_of (S := S) hTy hO hK2 (hvR x) hx11 hxl fun KL => hrun KL hpar
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := norm_code h18 A0 ⟨_, AS⟩ lC (fun j hj => (hgood j hj).1) hm
-  exact ⟨C.map SimW.norm, _, S, _, n1, n2, n3, n4, n5, n6, n7⟩
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := norm_code h18 A0 ⟨_, AS⟩ lC (At.dt AS 38 5 (by rw [startJ_len]; omega)) (fun j hj => (hgood j hj).1) hm
+  exact ⟨C.map SimW.norm, _, S, _, n1, n2, n3, n4, n5, n6, n7, n8⟩
 end
 
 end Templates

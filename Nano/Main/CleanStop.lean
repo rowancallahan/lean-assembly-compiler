@@ -93,12 +93,13 @@ theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
     (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ wl / 8 := by
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
+  have h24 : 248 ≤ Msp p x := Msp_ge (ov := fun _ => none) p x
   have e : (wb + wl) / 8 * 8 - 8 = wb + 16 + (wl / 8 * 8 - 24) := by omega
   obtain ⟨a, l, H', hs, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8)
     (startH (wb + 16)) (.start (by omega) (by unfold nSizes; omega) (by omega))
   · rw [hSem] at hS; cases hS
     have T := semAtF_lo (pcOf κC (wb + 16) (UInt64.ofNat x.length) (inpW x) [] (fun _ => none)) p ((wb + wl) / 8 * 8 - 8) (fun _ _ q => by cases q) (p.length - 1) []
-      ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) (Nat.le_refl _) (by have h24 : 248 ≤ Msp p x := Msp_ge (ov := fun _ => none) p x; show wb + 16 + 8 * nSizes + 8 ≤ _; unfold nSizes; omega)
+      ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) (Nat.le_refl _) (by show wb + 16 + 8 * nSizes + 8 ≤ _; unfold nSizes; omega)
     rw [hs] at T
     have T : H'.top ≤ (wb + wl) / 8 * 8 - 8 := T
     obtain ⟨b1, -, b3, -, b5, -⟩ := hB.at.2

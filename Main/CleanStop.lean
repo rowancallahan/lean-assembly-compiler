@@ -5,7 +5,7 @@ enough work memory. The theorems here speak of the others:
 * `nano_stop_capacity`: at the capacity, a clean stop with status −2;
 * `nano_stop_memory`: with too little work memory, a clean stop with status −1;
 * `nano_outcome`: every correctly started run stops cleanly or ends with the output that main denotes;
-* `nano_outcome_full`: the same with an output block of at least an eighth of the work block, where no case is left open.
+* `nano_outcome_full`: the same as one list of ends, each with its state; an output longer than its block is a clean stop with status −3.
 `StopsWith`, `EndsWith` and `CompileOutcome` are defined in Nano/Main/CleanStop.lean (a proposal: outside Spec/). `ld` is
 the machine's loader contract. Per target: Main/JointCloseRV.lean, JointCloseDM.lean, JointCloseX86.lean. -/
 import Joint
@@ -31,7 +31,7 @@ theorem end_unique {machine : Machine} {startState end1 end2 : machine.State} (h
     | stop => unfold Halted at n2; rw [n2] at hs; cases hs
     | step hs' h2' => rw [hs] at hs'; cases hs'; exact ih n1 h2'
 
-/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so neither −1 nor −2 -/
+/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −1, −2 and −3 -/
 theorem endsWith_finishes {machine : Machine} {startState finishState : machine.State} {call : Call} {out : List UInt8}
     (h : EndsWith machine startState call out finishState) :
     (Finishes machine startState call out finishState) ∧
