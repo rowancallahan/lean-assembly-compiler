@@ -315,7 +315,7 @@ def follow (x : List UInt8) (e v h : UInt64) (g : Buf) (s : C) : List UInt8 :=
     let w := kIND g
     if s.cu != 0 && k < tO g then file x e k (rES + (if 900000 < s.ne then 0 else s.ne)) (if w == 76 then 1 else 2) 7 s else
     if s.mi != 0 then (if w == 68 then none' x e 2 s else ready x e { s with st := 2 }) else
-    if w == 68 && s.ne < 900001 then runs x e 21 k k rES s.ne 34 0 { s with st := 0 } else ready x e { s with st := 0 }
+    if w == 68 && s.ne < 900001 then runs x e 21 e e rES s.ne 34 0 { s with st := 0 } else ready x e { s with st := 0 }
   else if k < lST g then file x e k (if h == 5 then cOL else place (kIND g) s.co s.th) 0 h s else
   if h == 3 then collected x e v g s else if kIND g == 119 then counts x e g s else ready x e { s with st := if s.mi == 0 then 0 else bAD g }
 -- it is not there, k is 2, or too long, 3
