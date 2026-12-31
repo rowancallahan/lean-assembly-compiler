@@ -30,10 +30,10 @@ A nano value of a type with constructors is flat: the constructor's number and a
 **Planted mistakes:** 14, one at a time (`planted.py`); running.
 
 ## Refused although Lean takes it
-- in `deep`, 41 of 14,301: alternatives of one row that give different tests under different names; a single row that is only `_, _` with types that nano cannot leave unread
+- in `deep`, 41 of 14,301. Two kinds seen: alternatives of one row that do not have the same names although the arm uses none of them (`| .l .z, _ | .q _ y, .red => 10`); equations with `_, _` as the only row on a type with fields and another type (both parameters become `_`, `def f (_ : B) (_ : C)`)
 - `(a, b)` as the value of a `match` with constructor patterns; `(some a : Option A)`; `c@(.n x)`
 - a `match` inside the `let` value of equations; a `match` without `( )` in an arm that is not the last (Lean decides by the column)
-- a plain number left of a shift, `1 + (h <<< 3)`: Lean refuses many of these, nano all
+- a plain number left of a shift, `1 + (h <<< 3)`: the number rule of nano, as before
 - of the 59 gaps in `pairs` most are today's refusals: with an old `match`, or with a plain def, nano refuses the same programs (`max`, `|>`, `let c := a < b` together with a second def or a `match`)
 
 ## Places (each def has 250)
