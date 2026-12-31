@@ -1,14 +1,14 @@
 Level.up_ours
-∀ {U : Type} {o : Level.Ours} {P : Nat → Level.State U → Level.State U}, Level.Own P → Level.ClaimUp (Level.Good o) o P
+∀ {U : Type} {o : Level.Ours} {X : Type u_1} {P : X → Level.State U → Level.State U}, Level.Own P → Level.ClaimUp (Level.Good o) o P
 
 Level.lands_ours
 ∀ {U : Type} {o : Level.Ours}, Level.ClaimLands (Level.Good o) o
 
 Level.writes_ours
-∀ {U : Type} {o : Level.Ours} {P : Nat → Level.State U → Level.State U}, Level.Own P → Level.ClaimWrites (Level.Good o) o P
+∀ {U : Type} {o : Level.Ours} {X : Type u_1} {P : X → Level.State U → Level.State U}, Level.Own P → Level.ClaimWrites (Level.Good o) o P
 
 Level.blind_ours
-∀ {U : Type} {o : Level.Ours} {P : Nat → Level.State U → Level.State U}, Level.Own P → Level.ClaimBlind (Level.Good o) P
+∀ {U : Type} {o : Level.Ours} {X : Type u_1} {P : X → Level.State U → Level.State U}, Level.Own P → Level.ClaimBlind (Level.Good o) P
 
 Level.back_ours
 ∀ {U : Type} {o : Level.Ours}, Level.ClaimBack (Level.Good o)

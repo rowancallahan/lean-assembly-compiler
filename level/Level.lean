@@ -18,7 +18,8 @@ def canonical (a : Nat) : Bool := a < 2 ^ 47 ∨ (2 ^ 64 - 2 ^ 47 ≤ a ∧ a < 
 structure Page where
   (place : Nat) (user write exec : Bool)
 deriving DecidableEq
-/-- four levels of page tables (3A, 5.5): each entry must be present; what one of them forbids is forbidden -/
+/-- four levels of page tables (3A, 5.5): each entry must be present; what one of them forbids is forbidden.
+**Two things that the processor does here are not in this function.** (1) It writes: bit 5 ("accessed") becomes 1 in each entry that it uses, and bit 6 ("dirty") in the last one at a write (3A, 5.8). It writes nothing if they are 1 already. (2) It is a fault if a bit is 1 that must be 0 (3A, 5.5.4). `quiet` says of an entry that neither can happen, and `closed` (Down.lean) asks it of every entry of our tables -/
 def walk (m : Mem) : Nat → Nat → Nat → Page → Option Page
   | 0, _, _, _ => none
   | l + 1, t, a, p =>
@@ -28,6 +29,9 @@ def walk (m : Mem) : Nat → Nat → Nat → Page → Option Page
     if !bit 0 e then none
     else if l = 0 ∨ (bit 7 e ∧ l ≤ 2) then some { q with place := bits 0 52 e / size * size + a % size }
     else walk m l (bits 12 40 e * 4096) a q
+/-- an entry `e` of a table of level `l` (3 is the first, 0 the last one; `last`: it leads to a page) for which the processor has nothing to write and no fault to raise: it is marked as used, and if its page can be written, as written; no address goes over the `phys` bits that this processor has; and the bits that must be 0 are: bit 7 in the first level, and between 12 and the page in a page of 2 MiB or 1 GiB. (Pages of 1 GiB are not known to every processor, "not executable" only if EFER says so) -/
+def quiet (phys l : Nat) (last write : Bool) (e : Nat) : Bool :=
+  bit 5 e && (!last || !write || bit 6 e) && decide (bits 0 52 e < 2 ^ phys) && !(decide (l = 3) && bit 7 e) && (!last || decide (l = 0) || decide (bits 13 (9 * l - 1) e = 0))
 def translate (m : Mem) (cr3 a : Nat) : Option Page := if canonical a then walk m 4 (bits 12 40 cr3 * 4096) a ⟨0, true, true, true⟩ else none
 /-! ## The state -/
 /-- the registers that decide what may be done. No rule of this file changes them; each is loaded by an instruction that is a fault in ring 3 (3A, 6.9) -/
@@ -170,19 +174,19 @@ def Offers (s : State U) (c d : Nat) : Prop := ∀ (sel : Nat), named s sel = tr
 /-- two machines that ring 3 cannot tell apart: the same registers and page tables, and the same bytes where it may read -/
 def Alike (s t : State U) : Prop := (t.at' = s.at') ∧ (t.others = s.others) ∧ (t.rights = s.rights) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) ∧
   (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → t.mem p.place = s.mem p.place)
-/-- **all that is assumed of an instruction in ring 3**, whatever it is: it stays there, with our two segments if there are no others; IF and IOPL stay; the registers of `Rights` stay; a byte of real memory changes only where the page tables let ring 3 write; and what comes out, in registers and in bytes, depends on nothing but the program's registers, the bytes that the page tables let it read, and `x`, what comes from outside (the kind of the processor, random numbers).
+/-- **all that is assumed of an instruction in ring 3**, whatever it is: it stays there, with our two segments if there are no others; IF and IOPL stay; the registers of `Rights` stay; a byte of real memory changes only where the page tables let ring 3 write (true of a processor only if it has no marks to write into the tables: `quiet`); and what comes out, in registers and in bytes, depends on nothing but the program's registers, the bytes that the page tables let it read, and `x`, what comes from outside (the kind of the processor, random numbers).
 Instructions that would do more are faults in ring 3 (3A, 6.9), or lead through the tables (far jumps, 6.8), or are switched off (`syscall`, `sysenter`): see README.md for the switches -/
-structure Own (P : Nat → State U → State U) : Prop where
-  ring : ∀ (x : Nat) (s : State U), s.ring = 3 → (P x s).ring = 3
-  segments : ∀ (x : Nat) (s : State U), s.ring = 3 → Offers s s.at'.cs s.at'.ss → ((P x s).at'.cs = s.at'.cs) ∧ ((P x s).at'.ss = s.at'.ss)
-  flags : ∀ (x : Nat) (s : State U), s.ring = 3 → held (P x s).at'.flags = held s.at'.flags
-  rights : ∀ (x : Nat) (s : State U), s.ring = 3 → (P x s).rights = s.rights
-  writes : ∀ (x : Nat) (s : State U), s.ring = 3 → ∀ (q : Nat), (¬ ∃ a, (may s.mem s.rights.cr3 .write a) ∧ (∃ p, (translate s.mem s.rights.cr3 a = some p) ∧ (p.place = q))) → (P x s).mem q = s.mem q
-  reads : ∀ (x : Nat) (s t : State U), s.ring = 3 → Alike s t →
+structure Own {X : Type _} (P : X → State U → State U) : Prop where
+  ring : ∀ (x : X) (s : State U), s.ring = 3 → (P x s).ring = 3
+  segments : ∀ (x : X) (s : State U), s.ring = 3 → Offers s s.at'.cs s.at'.ss → ((P x s).at'.cs = s.at'.cs) ∧ ((P x s).at'.ss = s.at'.ss)
+  flags : ∀ (x : X) (s : State U), s.ring = 3 → held (P x s).at'.flags = held s.at'.flags
+  rights : ∀ (x : X) (s : State U), s.ring = 3 → (P x s).rights = s.rights
+  writes : ∀ (x : X) (s : State U), s.ring = 3 → ∀ (q : Nat), (¬ ∃ a, (may s.mem s.rights.cr3 .write a) ∧ (∃ p, (translate s.mem s.rights.cr3 a = some p) ∧ (p.place = q))) → (P x s).mem q = s.mem q
+  reads : ∀ (x : X) (s t : State U), s.ring = 3 → Alike s t →
     ((P x t).at' = (P x s).at') ∧ ((P x t).others = (P x s).others) ∧ (∀ (a : Nat) (p : Page), translate s.mem s.rights.cr3 a = some p → p.user = true → (P x t).mem p.place = (P x s).mem p.place)
 /-- one step of the machine in ring 3: an instruction of the program, or a trap with any number, if the gates let it in; a trap whose delivery fails is general protection, and so on -/
-inductive Step (P : Nat → State U → State U) : State U → State U → Prop
-  | own {s : State U} (x : Nat) : s.ring = 3 → Step P s (P x s)
+inductive Step {X : Type _} (P : X → State U → State U) : State U → State U → Prop
+  | own {s : State U} (x : X) : s.ring = 3 → Step P s (P x s)
   | asked {s t : State U} (n : Nat) : s.ring = 3 → n < 256 → trap s .asked n (s.at'.rip + 2) none = .goes t → Step P s t
   | other {s t : State U} (n : Nat) (code : Option Nat) : s.ring = 3 → n < 256 → trap s .other n s.at'.rip code = .goes t → Step P s t
 end Level

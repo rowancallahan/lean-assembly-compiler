@@ -1,27 +1,31 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Level
 /-! # The step into ring 3 and back: what is proved
-Five statements, each a definition with the tables `G` as a parameter; for our tables (`Good`) all five are proved (`.._ours`). That there are such tables, and that each statement is false for tables with one mistake, is in Example.lean. -/
+Five statements, each a definition with the tables `G` as a parameter; for our tables (`Good`) all five are proved (`.._ours`). That there are such tables, and that each statement is false for tables with one mistake, is in Example.lean; that nano's programs make such tables, but for a few marks, is in Tool.lean. -/
 set_option autoImplicit false
 namespace Level
 variable {U : Type}
 /-! ## Our tables -/
-/-- where our things lie. As the processor names them: the 256 pieces of 16 bytes at which the gates point, and the end of the stack for the way up. In real memory: `lo` to `hi`, all that is ours and that ring 3 must not see; in it `tlo` to `thi`, the page tables; the tables of segments and gates, the task state, and the 48 bytes of the stack -/
+/-- where our things lie. As the processor names them: the 256 pieces of 16 bytes at which the gates point, and the end of the stack for the way up. In real memory: `lo` to `hi`, and the page tables, `tlo` to `thi`: both are ours, and ring 3 must not see them; between `lo` and `hi` the tables of segments and gates, the task state, and the 48 bytes of the stack. `phys`: how many bits a real address has on this processor -/
 structure Ours where
-  (stubs stack lo hi tlo thi gdtAt idtAt tssAt stackAt : Nat)
+  (stubs stack lo hi tlo thi gdtAt idtAt tssAt stackAt phys : Nat)
 /-- `size` bytes from the address `a` on are the bytes from `b` on in real memory, one after the other -/
 def Flat (s : State U) (a size b : Nat) : Prop := ∀ (i : Nat), i < size → (translate s.mem s.rights.cr3 (a + i)).map (·.place) = some (b + i)
-/-- the page tables from `t` on, all of them, lie between `tlo` and `thi`; and no page that ring 3 may see has a byte between `lo` and `hi` -/
-def closed (o : Ours) (m : Mem) : Nat → Nat → Page → Bool
+/-- `size` bytes from `a` on are none of ours -/
+def Ours.free (o : Ours) (a size : Nat) : Bool := decide (a + size ≤ o.lo ∨ o.hi ≤ a) && decide (a + size ≤ o.tlo ∨ o.thi ≤ a)
+/-- the page tables from `t` on, all of them, lie between `tlo` and `thi`; each page that ring 3 may see is `free`; and for no entry has the processor something to write (`quiet`) -/
+def closed (phys tlo thi : Nat) (free : Nat → Nat → Bool) (m : Mem) : Nat → Nat → Page → Bool
   | 0, _, _ => true
-  | l + 1, t, p => (o.tlo ≤ t ∧ t + 4096 ≤ o.thi) && (List.range 512).all fun i =>
+  | l + 1, t, p => (tlo ≤ t ∧ t + 4096 ≤ thi) && (List.range 512).all fun i =>
     let e := word m (t + i * 8)
     let q : Page := ⟨0, p.user && bit 2 e, p.write && bit 1 e, p.exec && !bit 63 e⟩
     let size := 2 ^ (12 + 9 * l)
-    !bit 0 e || (if l = 0 ∨ (bit 7 e ∧ l ≤ 2) then !q.user || (decide (bits 0 52 e / size * size + size ≤ o.lo) || decide (o.hi ≤ bits 0 52 e / size * size)) else closed o m l (bits 12 40 e * 4096) q)
-/-- **the tables as our code has made them.** Gate `n` leads to piece `n`, only 128 is open to ring 3; the segments 8, 0x18, 0x20 are code of ring 0, data and code of ring 3; the task state has our stack; all of it lies where ring 3 sees nothing. (nano's `boxgates` and `boxtables` make such tables; that their bytes meet this is not proved yet) -/
+    let place := bits 0 52 e / size * size
+    !bit 0 e || (if l = 0 ∨ (bit 7 e ∧ l ≤ 2) then quiet phys l true q.write e && (!q.user || free place size)
+      else quiet phys l false q.write e && closed phys tlo thi free m l (bits 12 40 e * 4096) q)
+/-- **the tables as our code has made them.** Gate `n` leads to piece `n`, only 128 is open to ring 3; the segments 8, 0x18, 0x20 are code of ring 0, data and code of ring 3; the task state has our stack; all of it lies where ring 3 sees nothing. (nano's `boxgates` and `boxtables` make such tables, but for the marks that the processor would write: Tool.lean) -/
 structure Good (o : Ours) (s : State U) : Prop where
-  closed : closed o s.mem 4 (bits 12 40 s.rights.cr3 * 4096) ⟨0, true, true, true⟩ = true
+  closed : closed o.phys o.tlo o.thi o.free s.mem 4 (bits 12 40 s.rights.cr3 * 4096) ⟨0, true, true, true⟩ = true
   gdt : Flat s s.rights.gdt 56 o.gdtAt
   idt : Flat s s.rights.idt 4096 o.idtAt
   tss : Flat s s.rights.tss 104 o.tssAt
@@ -33,28 +37,28 @@ structure Good (o : Ours) (s : State U) : Prop where
   task : s.read (s.rights.tss + 4) = o.stack
   ends : (s.rights.gdtLast = 55) ∧ (s.rights.idtLast = 4095) ∧ (s.rights.tssLast = 103)
   round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack ≤ 2 ^ 64) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
-  inside : (o.lo ≤ o.tlo) ∧ (o.thi ≤ o.hi) ∧ (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi)
+  inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi)
   apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt)
 /-! ## The statements -/
 /-- the machine is in our code: ring 0, at the piece for some number, interrupts off, on our stack -/
 def Landed (o : Ours) (t : State U) : Prop := (t.at'.cs = 8) ∧ (∃ n, (n < 256) ∧ (t.at'.rip = o.stubs + 16 * n)) ∧ (bit 9 t.at'.flags = false) ∧ (t.at'.rsp = o.stack - 40 ∨ t.at'.rsp = o.stack - 48)
 /-- a run of `n` steps that began in ring 3 and has not been in ring 0 before its end -/
-def Run (P : Nat → State U → State U) (n : Nat) (f : Nat → State U) : Prop := ∀ (k : Nat), k < n → ((f k).ring = 3) ∧ (Step P (f k) (f (k + 1)))
+def Run {X : Type _} (P : X → State U → State U) (n : Nat) (f : Nat → State U) : Prop := ∀ (k : Nat), k < n → ((f k).ring = 3) ∧ (Step P (f k) (f (k + 1)))
 /-- **1. Ring 3 stays ring 3 until a trap, and a trap lands only at our addresses.** At each moment of any run no register of `Rights` has changed, and the machine is in ring 3 or has just landed in our code -/
-def ClaimUp (G : State U → Prop) (o : Ours) (P : Nat → State U → State U) : Prop := ∀ (n : Nat) (f : Nat → State U), G (f 0) → (f 0).ring = 3 → Run P n f → ((f n).rights = (f 0).rights) ∧ (((f n).ring = 3) ∨ (Landed o (f n)))
+def ClaimUp {X : Type _} (G : State U → Prop) (o : Ours) (P : X → State U → State U) : Prop := ∀ (n : Nat) (f : Nat → State U), G (f 0) → (f 0).ring = 3 → Run P n f → ((f n).rights = (f 0).rights) ∧ (((f n).ring = 3) ∨ (Landed o (f n)))
 /-- **2. The way up is always open**: whatever the reason, the processor finds its way to our code; and `int n` does so with 128 only: with any other number it is the fault 13 -/
 def ClaimLands (G : State U → Prop) (o : Ours) : Prop := ∀ (s : State U) (n rip : Nat), G s → s.ring = 3 → n < 256 →
   (∀ (code : Option Nat), ∃ t, (trap s .other n rip code = .goes t) ∧ (Landed o t)) ∧ (if n = 128 then ∃ t, (trap s .asked n rip none = .goes t) ∧ (Landed o t) else trap s .asked n rip none = .fault 13 (8 * n + 2))
 /-- the byte `q` of real memory is one that ring 3 may write, or one of the 48 of our stack -/
 def Open (o : Ours) (s : State U) (q : Nat) : Prop := ∃ a p, (translate s.mem s.rights.cr3 a = some p) ∧ (p.place = q) ∧ (((p.user = true) ∧ (p.write = true)) ∨ (o.stack - 48 ≤ a ∧ a < o.stack))
 /-- **3. No byte outside of its pages changes**, in any run: only what the page tables let ring 3 write, as they were at the start, and 48 bytes of our stack -/
-def ClaimWrites (G : State U → Prop) (o : Ours) (P : Nat → State U → State U) : Prop := ∀ (n : Nat) (f : Nat → State U), G (f 0) → (f 0).ring = 3 → Run P n f → ∀ (q : Nat), ¬ Open o (f 0) q → (f n).mem q = (f 0).mem q
+def ClaimWrites {X : Type _} (G : State U → Prop) (o : Ours) (P : X → State U → State U) : Prop := ∀ (n : Nat) (f : Nat → State U), G (f 0) → (f 0).ring = 3 → Run P n f → ∀ (q : Nat), ¬ Open o (f 0) q → (f n).mem q = (f 0).mem q
 /-- `n` instructions of ring 3; `x`: what each of them gets from outside -/
-def own (P : Nat → State U → State U) (x : Nat → Nat) : Nat → State U → State U
+def own {X : Type _} (P : X → State U → State U) (x : Nat → X) : Nat → State U → State U
   | 0, s => s
   | n + 1, s => P (x n) (own P x n s)
 /-- **4. It can read nothing outside of them**: two machines that differ only in bytes that ring 3 may not read are, after the same number of instructions with the same `x` from outside, again two such machines -/
-def ClaimBlind (G : State U → Prop) (P : Nat → State U → State U) : Prop := ∀ (n : Nat) (x : Nat → Nat) (s t : State U), G s → G t → s.ring = 3 → Alike s t → Alike (own P x n s) (own P x n t)
+def ClaimBlind {X : Type _} (G : State U → Prop) (P : X → State U → State U) : Prop := ∀ (n : Nat) (x : Nat → X) (s t : State U), G s → G t → s.ring = 3 → Alike s t → Alike (own P x n s) (own P x n t)
 /-- **5. There and back**: a trap out of ring 3 and then `iretq`: the program is where it was, with the same flags, stack pointer and segments, but goes on at `rip`, the address that the trap was given; and all else is the same. (The flags are such that `iretq` can load, and there was no error code on the stack) -/
 def ClaimBack (G : State U → Prop) : Prop := ∀ (s : State U) (n rip : Nat), G s → s.at'.cs = 0x23 → s.at'.ss = 0x1B → s.at'.rsp < 2 ^ 64 → loaded s.at'.flags = s.at'.flags → plain { s.at' with rip := rip } = true → n < 256 →
   ∃ t u, (trap s .other n rip none = .goes t) ∧ (iretq t = .goes u) ∧ (u.at' = { s.at' with rip := rip }) ∧ (u.others = s.others) ∧ (u.rights = s.rights)
@@ -70,9 +74,9 @@ theorem word_bytes {m : Mem} {a v : Nat} (hv : v < 2 ^ 64) (h : ∀ (i : Nat), i
   rw [h 0 (by omega), h 1 (by omega), h 2 (by omega), h 3 (by omega), h 4 (by omega), h 5 (by omega), h 6 (by omega), h 7 (by omega)]
   simp only [UInt8.toNat_ofNat', Nat.reducePow]; omega
 /-! ## The page tables -/
-/-- what the walk finds depends only on the bytes from `tlo` to `thi`; and what ring 3 may see lies outside of `lo` to `hi` -/
-theorem walk_closed {o : Ours} {m m' : Mem} (a : Nat) (same : ∀ (q : Nat), o.tlo ≤ q → q < o.thi → m' q = m q) : ∀ (l t : Nat) (p : Page), closed o m l t p = true →
-    (walk m' l t a p = walk m l t a p) ∧ (∀ (r : Page), walk m l t a p = some r → r.user = true → r.place < o.lo ∨ o.hi ≤ r.place) := by
+/-- what the walk finds depends only on the bytes from `tlo` to `thi`; and what ring 3 may see is `free` -/
+theorem walk_closed {phys tlo thi : Nat} {free : Nat → Nat → Bool} {m m' : Mem} (a : Nat) (same : ∀ (q : Nat), tlo ≤ q → q < thi → m' q = m q) : ∀ (l t : Nat) (p : Page), closed phys tlo thi free m l t p = true →
+    (walk m' l t a p = walk m l t a p) ∧ (∀ (r : Page), walk m l t a p = some r → r.user = true → ∃ a size, (free a size = true) ∧ (a ≤ r.place) ∧ (r.place < a + size)) := by
   intro l; induction l with
   | zero => intro t p _; exact ⟨rfl, fun r h => by cases h⟩
   | succ l ih =>
@@ -86,16 +90,16 @@ theorem walk_closed {o : Ours} {m m' : Mem} (a : Nat) (same : ∀ (q : Nat), o.t
       split
       · rename_i c; rw [ite_eq_left c] at h; refine ⟨rfl, fun r hr u => ?_⟩
         have hr := Option.some.inj hr; subst hr; dsimp only at u ⊢; rw [u] at h
-        simp only [Bool.not_true, Bool.false_or, Bool.or_eq_true, decide_eq_true_eq] at h
-        have := Nat.mod_lt a (Nat.two_pow_pos (12 + 9 * l)); omega
-      · rename_i c; rw [ite_eq_right c] at h; exact ih _ _ h
+        simp only [Bool.not_true, Bool.false_or, Bool.and_eq_true] at h; obtain ⟨_, h⟩ := h
+        have := Nat.mod_lt a (Nat.two_pow_pos (12 + 9 * l)); exact ⟨_, _, h, by omega, by omega⟩
+      · rename_i c; rw [ite_eq_right c, Bool.and_eq_true] at h; exact ih _ _ h.2
     · simp only [Bool.not_eq_true] at p0; simp only [p0, Bool.not_false, ite_true]; exact ⟨trivial, fun r h => by cases h⟩
-theorem translate_closed {o : Ours} {m m' : Mem} {cr3 : Nat} (h : closed o m 4 (bits 12 40 cr3 * 4096) ⟨0, true, true, true⟩ = true) (same : ∀ (q : Nat), o.tlo ≤ q → q < o.thi → m' q = m q) (a : Nat) :
-    (translate m' cr3 a = translate m cr3 a) ∧ (∀ (r : Page), translate m cr3 a = some r → r.user = true → r.place < o.lo ∨ o.hi ≤ r.place) := by
+theorem translate_closed {phys tlo thi : Nat} {free : Nat → Nat → Bool} {m m' : Mem} {cr3 : Nat} (h : closed phys tlo thi free m 4 (bits 12 40 cr3 * 4096) ⟨0, true, true, true⟩ = true) (same : ∀ (q : Nat), tlo ≤ q → q < thi → m' q = m q) (a : Nat) :
+    (translate m' cr3 a = translate m cr3 a) ∧ (∀ (r : Page), translate m cr3 a = some r → r.user = true → ∃ a size, (free a size = true) ∧ (a ≤ r.place) ∧ (r.place < a + size)) := by
   unfold translate; split
   · exact walk_closed a same 4 _ _ h
   · exact ⟨rfl, fun r h => by cases h⟩
-theorem closed_same {o : Ours} {m m' : Mem} (same : ∀ (q : Nat), o.tlo ≤ q → q < o.thi → m' q = m q) : ∀ (l t : Nat) (p : Page), closed o m l t p = true → closed o m' l t p = true := by
+theorem closed_same {phys tlo thi : Nat} {free : Nat → Nat → Bool} {m m' : Mem} (same : ∀ (q : Nat), tlo ≤ q → q < thi → m' q = m q) : ∀ (l t : Nat) (p : Page), closed phys tlo thi free m l t p = true → closed phys tlo thi free m' l t p = true := by
   intro l; induction l with
   | zero => intro t p _; rfl
   | succ l ih =>
@@ -105,7 +109,7 @@ theorem closed_same {o : Ours} {m m' : Mem} (same : ∀ (q : Nat), o.tlo ≤ q �
     generalize word m (t + i * 8) = e at h ⊢; simp only [Bool.or_eq_true] at h ⊢
     refine h.imp id fun h => ?_; split
     · rename_i c; rw [ite_eq_left c] at h; exact h
-    · rename_i c; rw [ite_eq_right c] at h; exact ih _ _ h
+    · rename_i c; rw [ite_eq_right c, Bool.and_eq_true] at h; rw [Bool.and_eq_true]; exact ⟨h.1, ih _ _ h.2⟩
 /-! ## Bytes that lie one after the other -/
 theorem Flat.there {s : State U} {a size b : Nat} (h : Flat s a size b) {k n : Nat} (l : k + n ≤ size) : s.there (a + k) n = true := by
   unfold State.there; refine List.all_eq_true.2 fun i hi => ?_; have hi := List.mem_range.1 hi
@@ -143,22 +147,22 @@ theorem Flat.write {s : State U} {a b : Nat} {l : List UInt8} (h : Flat s a l.le
   · rename_i c; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
   · rfl
 /-! ## Our tables stay -/
-variable {o : Ours}
-/-- if nothing between `lo` and `hi` has changed, nor a register of `Rights`, the tables are as good as before -/
-theorem Good.keep {s t : State U} (G : Good o s) (r : t.rights = s.rights) (same : ∀ (q : Nat), o.lo ≤ q → q < o.hi → t.mem q = s.mem q) : (Good o t) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) := by
-  obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := G.inside
-  have tab : ∀ (q : Nat), o.tlo ≤ q → q < o.thi → t.mem q = s.mem q := fun q h1 h2 => same q (by omega) (by omega)
+variable {o : Ours} {X : Type _}
+/-- if nothing of ours has changed, nor a register of `Rights`, the tables are as good as before -/
+theorem Good.keep {s t : State U} (G : Good o s) (r : t.rights = s.rights) (same : ∀ (q : Nat), ((o.lo ≤ q ∧ q < o.hi) ∨ (o.tlo ≤ q ∧ q < o.thi)) → t.mem q = s.mem q) : (Good o t) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a) := by
+  obtain ⟨i3, i4, i5, i6, i7, i8, i9, i10⟩ := G.inside
+  have tab : ∀ (q : Nat), o.tlo ≤ q → q < o.thi → t.mem q = s.mem q := fun q h1 h2 => same q (.inr ⟨h1, h2⟩)
   have e : ∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a := fun a => by rw [r]; exact (translate_closed G.closed tab a).1
   have rd : ∀ {a size b : Nat}, Flat s a size b → o.lo ≤ b → b + size ≤ o.hi → ∀ {k : Nat}, k + 8 ≤ size → t.read (a + k) = s.read (a + k) := fun F h1 h2 k l => by
-    rw [F.read l, (F.keep e).read l]; exact word_congr fun i hi => same _ (by omega) (by omega)
+    rw [F.read l, (F.keep e).read l]; exact word_congr fun i hi => same _ (.inl ⟨by omega, by omega⟩)
   have ln : ∀ {sel : Nat}, sel / 8 * 8 + 8 ≤ 56 → line t sel = line s sel := fun h => by unfold line; rw [r]; exact rd G.gdt i3 i4 h
   refine ⟨⟨by rw [r]; exact closed_same tab _ _ _ G.closed, by rw [r]; exact G.gdt.keep e, by rw [r]; exact G.idt.keep e, by rw [r]; exact G.tss.keep e, G.stack.keep e, fun n hn => ?_, by rw [ln (by decide)]; exact G.code, by rw [ln (by decide)]; exact G.data3, by rw [ln (by decide)]; exact G.code3,
     by rw [r, rd G.tss i7 i8 (by decide)]; exact G.task, by rw [r]; exact G.ends, G.round, G.inside, G.apart⟩, e⟩
   rw [← G.gates n hn]; unfold gate; rw [r, rd G.idt i5 i6 (k := 16 * n) (by omega), Nat.add_assoc, rd G.idt i5 i6 (k := 16 * n + 8) (by omega)]
-/-- an instruction of ring 3 changes nothing between `lo` and `hi` -/
-theorem Good.own {P : Nat → State U → State U} (k : Own P) {s : State U} (G : Good o s) (r : s.ring = 3) (x : Nat) : (Good o (P x s)) ∧ (∀ (a : Nat), translate (P x s).mem (P x s).rights.cr3 a = translate s.mem s.rights.cr3 a) :=
-  G.keep (k.rights x s r) fun q h1 h2 => k.writes x s r q fun ⟨a, ⟨p, h, u, _⟩, p', h', e⟩ => by
-    cases h.symm.trans h'; have := (translate_closed G.closed (m' := s.mem) (fun _ _ _ => rfl) a).2 p h u; omega
+/-- an instruction of ring 3 changes nothing that is ours -/
+theorem Good.own {P : X → State U → State U} (k : Own P) {s : State U} (G : Good o s) (r : s.ring = 3) (x : X) : (Good o (P x s)) ∧ (∀ (a : Nat), translate (P x s).mem (P x s).rights.cr3 a = translate s.mem s.rights.cr3 a) :=
+  G.keep (k.rights x s r) fun q h => k.writes x s r q fun ⟨a, ⟨p, w, u, _⟩, p', w', e⟩ => by
+    cases w.symm.trans w'; have := (translate_closed G.closed (m' := s.mem) (fun _ _ _ => rfl) a).2 p w u; obtain ⟨b, size, f, _, _⟩ := this; unfold Ours.free at f; rw [Bool.and_eq_true] at f; have f1 := of_decide_eq_true f.1; have f2 := of_decide_eq_true f.2; omega
 /-! ## The way up -/
 /-- the bytes that a trap puts on our stack -/
 def pushed (s : State U) (rip : Nat) (code : Option Nat) : List UInt8 := ([s.at'.ss, s.at'.rsp, s.at'.flags, s.at'.cs, rip] ++ code.toList).reverse.flatMap bytes
@@ -190,7 +194,7 @@ theorem trap_refused {s : State U} (G : Good o s) (r : s.ring = 3) {n : Nat} (ri
   obtain ⟨_, e2, _⟩ := G.ends; have t1 : s.there (s.rights.idt + 16 * n) 16 = true := G.idt.there (by omega)
   unfold trap; simp only [G.gates n hn, e2, t1, r, ite_eq_right h]; rw [ite_eq_right (by omega)]; simp
 /-- one step: an instruction, or a trap that lands -/
-theorem step_ours {P : Nat → State U → State U} (k : Own P) {s t : State U} (G : Good o s) (r : s.ring = 3) (h : Step P s t) :
+theorem step_ours {P : X → State U → State U} (k : Own P) {s t : State U} (G : Good o s) (r : s.ring = 3) (h : Step P s t) :
     (t.rights = s.rights) ∧ (((t.ring = 3) ∧ (Good o t) ∧ (∀ (a : Nat), translate t.mem t.rights.cr3 a = translate s.mem s.rights.cr3 a)) ∨ (Landed o t)) ∧ (∀ (q : Nat), ¬ Open o s q → t.mem q = s.mem q) := by
   have up : ∀ {why : Cause} {n rip : Nat} {code : Option Nat}, n < 256 → (why = .asked → n = 128) → trap s why n rip code = .goes t → (code.toList.length ≤ 1) → (t.rights = s.rights) ∧ (Landed o t) ∧ (∀ (q : Nat), ¬ Open o s q → t.mem q = s.mem q) := fun {why n rip code} hn a e l => by
     obtain ⟨t', e', L, R⟩ := trap_lands G r why n rip code hn a; cases e'.symm.trans e; refine ⟨R, L, fun q no => ?_⟩
@@ -211,7 +215,7 @@ theorem step_ours {P : Nat → State U → State U} (k : Own P) {s t : State U} 
     · rw [trap_refused G r _ hn e] at h; cases h
   | other n code _ hn h => obtain ⟨a, b, c⟩ := up hn (fun e => by cases e) h (by cases code <;> simp); exact ⟨a, .inr b, c⟩
 /-- and any number of them -/
-theorem run_ours {P : Nat → State U → State U} (k : Own P) (f : Nat → State U) (G : Good o (f 0)) (r : (f 0).ring = 3) : ∀ (n : Nat), Run P n f →
+theorem run_ours {P : X → State U → State U} (k : Own P) (f : Nat → State U) (G : Good o (f 0)) (r : (f 0).ring = 3) : ∀ (n : Nat), Run P n f →
     ((f n).rights = (f 0).rights) ∧ ((((f n).ring = 3) ∧ (Good o (f n)) ∧ (∀ (a : Nat), translate (f n).mem (f n).rights.cr3 a = translate (f 0).mem (f 0).rights.cr3 a)) ∨ (Landed o (f n))) ∧ (∀ (q : Nat), ¬ Open o (f 0) q → (f n).mem q = (f 0).mem q) := by
   intro n; induction n with
   | zero => exact fun _ => ⟨rfl, .inl ⟨r, G, fun _ => rfl⟩, fun _ _ => rfl⟩
@@ -222,15 +226,15 @@ theorem run_ours {P : Nat → State U → State U} (k : Own P) (f : Nat → Stat
       refine ⟨a'.trans a, b'.imp (fun ⟨x, y, z⟩ => ⟨x, y, fun q => (z q).trans (e q)⟩) id, fun q no => (c' q fun ⟨x, p, h, g⟩ => no ⟨x, p, (e x).symm.trans h, g⟩).trans (c q no)⟩
     · have := L.1; unfold State.ring at r'; rw [this] at r'; cases r'
 /-! ## Proved for our tables -/
-theorem up_ours {P : Nat → State U → State U} (k : Own P) : ClaimUp (Good o) o P := fun n f G r R => by obtain ⟨a, b, _⟩ := run_ours k f G r n R; exact ⟨a, b.imp (·.1) id⟩
+theorem up_ours {P : X → State U → State U} (k : Own P) : ClaimUp (Good o) o P := fun n f G r R => by obtain ⟨a, b, _⟩ := run_ours k f G r n R; exact ⟨a, b.imp (·.1) id⟩
 theorem lands_ours : ClaimLands (U := U) (Good o) o := fun s n rip G r hn => by
   refine ⟨fun code => ?_, ?_⟩
   · obtain ⟨t, a, b, _⟩ := trap_lands G r .other n rip code hn (fun e => by cases e); exact ⟨t, a, b⟩
   · split
     · rename_i e; obtain ⟨t, a, b, _⟩ := trap_lands G r .asked n rip none hn fun _ => e; exact ⟨t, a, b⟩
     · rename_i e; exact trap_refused G r rip hn e
-theorem writes_ours {P : Nat → State U → State U} (k : Own P) : ClaimWrites (Good o) o P := fun n f G r R => (run_ours k f G r n R).2.2
-theorem blind_ours {P : Nat → State U → State U} (k : Own P) : ClaimBlind (Good o) P := fun n x s t Gs Gt r A => by
+theorem writes_ours {P : X → State U → State U} (k : Own P) : ClaimWrites (Good o) o P := fun n f G r R => (run_ours k f G r n R).2.2
+theorem blind_ours {P : X → State U → State U} (k : Own P) : ClaimBlind (Good o) P := fun n x s t Gs Gt r A => by
   suffices h : (Alike (own P x n s) (own P x n t)) ∧ (Good o (own P x n s)) ∧ (Good o (own P x n t)) ∧ ((own P x n s).ring = 3) from h.1
   induction n with
   | zero => exact ⟨A, Gs, Gt, r⟩
@@ -241,7 +245,7 @@ theorem blind_ours {P : Nat → State U → State U} (k : Own P) : ClaimBlind (G
 theorem back_ours : ClaimBack (U := U) (Good o) := fun s n rip G hc hs hr hf hp hn => by
   have r : s.ring = 3 := by unfold State.ring; rw [hc]
   refine ⟨_, { s.write (o.stack - 40) (pushed s rip none) with at' := { s.at' with rip := rip } }, trap_good G r .other n rip none hn (fun e => by cases e), ?_, rfl, rfl, rfl⟩
-  obtain ⟨k1, k2, k3, _⟩ := G.round; obtain ⟨e1, _, _⟩ := G.ends; obtain ⟨i1, i2, i3, i4, _, _, _, _, i9, i10⟩ := G.inside; obtain ⟨p1, p2⟩ := G.apart
+  obtain ⟨k1, k2, k3, _⟩ := G.round; obtain ⟨e1, _, _⟩ := G.ends; obtain ⟨i3, i4, _, _, _, _, i9, i10⟩ := G.inside; obtain ⟨p1, p2⟩ := G.apart
   have fl : s.at'.flags < 2 ^ 64 := by
     rw [← hf]; unfold loaded; exact Nat.or_lt_two_pow (Nat.lt_of_le_of_lt Nat.and_le_right (by decide)) (by decide)
   have ri : rip < 2 ^ 64 := by unfold plain canonical at hp; simp at hp; omega
