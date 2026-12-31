@@ -119,7 +119,7 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 ## Time
 **Nothing here is a theorem, and nothing of it was measured.** "It learns nothing" is about what the processor and the base give to a program, not about how long things take. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
 
-**What helps already, and is proved.** While a command runs, the base never reads a block that it may not read. So the bytes of such a block are not in our memory at all, and the base's own way cannot depend on them: two machines that differ only there are in the same state after each step (`kraken_blind_line`), so they also make the same number of steps. What is left is below the instructions: the caches, the branch predictor, the firmware, the disk.
+**What helps already, and is proved.** While a command runs, the base never reads a block that the typed rights do not allow, but for blocks 0 and 1 and partition 1. So the bytes of such a block are not in our memory at all, and the base's own way cannot depend on them: two machines that differ only there are in the same state after each step (`kraken_blind_line`), so they also make the same number of steps. What is left is below the instructions: the caches, the branch predictor, the firmware, the disk.
 
 **Whom this is about.** Two cases, for within one command a parent has all rights of its child.
 1. A program that may read a secret starts a hostile child with fewer rights. The secret then lies in the memory, and its traces may lie in the caches, while the child runs.
@@ -131,7 +131,7 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 |---|---|
 | `rdtsc`, `rdtscp`, `rdpmc` | taken away: in ring 3 they are faults (cr4.TSD on, cr4.PCE off); tested in QEMU, the programs `clock` and `pmc` |
 | counting its own loops | left. Alone it is no clock: only one program runs at a time, so it needs an event from outside to compare with |
-| the interrupts of the firmware's timer | left, and they are that event. ring.S sets `ds`, `es`, `fs` and `gs` anew each time a program goes on. So a program can put 0 into `gs`, count, and see when it has changed. This follows from the text of ring.S and was not tried. ring.S is not to blame: the processor itself clears such values on the way back to ring 3, and a clock was built from that: Zhang and others, "SegScope" (HPCA 2024) |
+| the interrupts of the firmware's timer | left, and they are that event. ring.S sets `ds`, `es`, `fs` and `gs` anew each time a program goes on. So a program can put 0 into `gs`, count, and see when it has changed. This follows from the text of ring.S and was not tried. ring.S is not to blame: the processor itself clears some values there (1 to 3) on the way back to ring 3, and a clock was built from that: Zhang and others, "SegScope" (HPCA 2024) |
 | its own requests | left: how many loops fit between two ticks tells how long an answer took, but only roughly |
 | the end after 10 seconds | left: how far a program came until then can be seen on the screen |
 | other instructions that show the time, such as `rdpru` (AMD), `tpause`, `umwait` (Intel) | open: whether cr4.TSD stops them has to be looked up for the processor that is chosen |
