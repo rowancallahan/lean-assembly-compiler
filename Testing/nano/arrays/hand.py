@@ -27,17 +27,19 @@ X={"num - get0":F("9 - a[0]!"),"num + get0":F("9 + a[0]!"),"num == get0":F("if 9
 "let untyped":A("let b := #[1, 300]\n  b.push v"),"let untyped v":A("let b := #[v]\n  b.push 4"),"let untyped 0":A("let b := #[]\n  b.push v"),"let repl":A("let b := Array.replicate 3 0\n  b.push v"),"let repl v":A("let b := Array.replicate 3 v\n  b.push v"),"big in 32":A("#[4294967296]","32"),"big in 8":A("#[300]","8"),"big push":A("a.push 300","8"),"late elem":A("#[3 + (v >>> 1)]"),"late push":A("a.push (3 + (v >>> 1))"),"late repl":A("Array.replicate 3 (3 + (v >>> 1))"),"late set":A("a.set! 0 (3 + (v >>> 1))"),"late idx":F("a[(3 + (i >>> 1)).toNat]!"),"late getD":F("a.getD 0 (3 + (v >>> 1))"),"set late idx":A("a.set! (3 + (i >>> 1)).toNat v"),
 "keep old":A("let b := a.push 1\n  a.push b[0]!"),"no args":A("a.push"),"many args":A("a.push 1 2"),"toNat arith":F("if i.toNat + 1 < a.size then 1 else 2"),"size arith":F("(a.size - 1).toUInt64"),"toNat of num":F("a[(1).toNat]!"),"nested arr":"def f (a : Array (Array UInt64)) : UInt64 := a[0]![0]!\n"+M+"put [] (f #[#[3]])\n","min":F("min a[0]! v"),"min 2":F("min v a[0]!"),"neg":F("-a[0]!"),"shift":F("1 + a[i.toNat]! >>> 3"),"arg":F("UInt64.add a[0]! a[1]!"),"match get":F("match a[0]! with\n  | 7 => 1\n  | _ => 2"),"own push":"structure P where\n  push : UInt64\n  n : UInt64\ndef f (p : P) (a : Array UInt64) : UInt64 := p.push + a[0]!\n"+M+"put [] (f ⟨3, 4⟩ #[1])\n","def push":"def push (a : UInt64) : UInt64 := a\n"+A("a.push 3"),"name Array":"def Array (a : UInt64) : UInt64 := a\n"+M+"put [] (Array 3)\n","newline idx":F("a\n  [0]!"),"num idx":F("3[0]!"),"fn[..]":F("f[0]!"),"eq":F("if a == a then 1 else 2"),"toList 64":M+"let a : Array UInt64 := #[1]\n  bget a.toList 0 |>.toUInt8 |> fun b => [b]\n"}
 def bandInputs(n,seed):
-    """n reads and their windows with a few changes, and two windows that lie outside: there the result is `false`"""
+    """like real calls (a read and its window with a few changes), and every edge: empty and one-letter strings, K = 0, more rows than the read has, a window far away, a small bound"""
     r=random.Random(seed); I=[]
     for k in range(n):
-        l=r.randint(3,9); a=[r.randrange(4) for _ in range(l)]; w=a[:]
-        for _ in range(r.randrange(3)): w[r.randrange(len(w))]=r.randrange(4)
-        w=[r.randrange(4) for _ in range(r.randrange(4))]+w+[r.randrange(4)]*r.randrange(3); I.append([l,len(w),r.randrange(8)]+a+w)
-    return I+[[6,8,200]+[1,2,3,0,1,2]+[0,3]*4,[4,4,40]+[0,1,2,3]*2]
+        a=[r.randrange(4) for _ in range(r.choice([0,1,2,5,8,12]))]; w=a[:]
+        for _ in range(r.randrange(3)):
+            if w: w[r.randrange(len(w))]=r.randrange(4)
+        w=([r.randrange(4) for _ in range(r.randrange(4))]+w+[r.randrange(4)]*r.randrange(3))[:r.choice([0,1,99,99,99])]
+        K=r.choice([0,1,2,5,7,9]); I.append([len(a),len(w),r.choice([0,1,2,3,4,6,40,255]),K,r.choice([0,1,5,20,60,255]),r.choice([len(a)]*3+[0,1,len(a)+3])]+a+w)
+    return I
 if __name__=="__main__":
     CHK,W=os.path.abspath(sys.argv[1]),os.path.abspath(sys.argv[2]); n=[*P,*X]; T=[*P.values(),*X.values()]; N=both.nano(CHK,W,T); L=both.lean(W,T); bad=gap=0
     for i,(k,(a,u),(b,v)) in enumerate(zip(n,N,L)):
         s="WRONG" if a is not None and a!=b else "same" if a is not None else "gap" if b is not None else "both refuse"; bad+=s=="WRONG" or i<len(P) and s!="same"; gap+=s=="gap"
         if s=="WRONG" or i<len(P) and s!="same" or "-v" in sys.argv: print(f"{k:15}",s,"" if s in("same","both refuse") else (i,u[:40],(a or "")[:40],(b or "")[:40],v[:80]))
-    both.INP=bandInputs(12,5); t=[open(H+"/band_target.lean").read()]; (a,u),=both.nano(CHK,W+"/b",t); (b,e),=both.lean(W+"/b",t); ok=a is not None and a==b; bad+=not ok
-    print(f"arrays: {len(P)} programs that must be taken, {len(X)} others, {gap} valid ones refused; bandCellsJ on {len(both.INP)} inputs",u if a is None else "equal" if ok else "DIFFERENT","; bad",bad); sys.exit(1 if bad else 0)
+    both.INP=bandInputs(300,5); t=[open(H+"/band_target.lean").read()]; (a,u),=both.nano(CHK,W+"/b",t); (b,e),=both.lean(W+"/b",t); ok=a is not None and a==b; bad+=not ok
+    ends=[l.split()[4*100] for l in (a or "").split(";") if l]; print(f"arrays: {len(P)} programs that must be taken, {len(X)} others, {gap} valid ones refused; bandCellsJ on {len(both.INP)} inputs ({ends.count('1')} end in true, {ends.count('0')} in false)",u if a is None else "equal" if ok else "DIFFERENT","; bad",bad); sys.exit(1 if bad else 0)

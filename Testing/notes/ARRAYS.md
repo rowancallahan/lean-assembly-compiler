@@ -155,7 +155,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 ## 10. Step 3: arrays, the rules
 `Testing/nano/arrays/arrays.patch`, on top of `uint32.patch`.
 
-**The first target goes through unchanged:** `rowStart` and `bandCellsJ`, 51 lines with their own types (`band_target.lean`), equal to Lean on 14 inputs, by the rules, not by machine code.
+**The first target goes through unchanged:** `rowStart` and `bandCellsJ`, 51 lines with their own types (`band_target.lean`), equal to Lean on 300 inputs, by the rules, not by machine code. The inputs have every edge: empty and one-letter strings, K = 0, more rows than the read has, a window far away, both ends (54 `true`, 246 `false`).
 
 **How it works.**
 * **Lexer and layout.** `#[`, `]!`, `get!`, `set!` are tokens. A `[` that touches the name or `)` in front is an index; with a space it is a list, as in Lean. `a[i]!=b` is refused (Lean reads `a[i] != b`).
@@ -192,3 +192,21 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * **Where:** in the types stage, which knows the fields; it writes the words above for each structure type that stands in an array. The parser needs one more element kind per such type, so that two structures of the same width stay apart. **This is the part to settle first.**
 * **The Lean term** has the flat `List UInt64`. The proof tool needs, for each structure, that the flat list is the user's array: one lemma for `get`, `set` and `push` with `w` as a variable, then used for each type.
 * **Cost (E):** a read is a comparison, a multiplication and `w` loads; `a.size` of a type with `w` not a power of two is a division (about 20 to 40 cycles), so nano should carry the bound `bsize a` instead where it can.
+
+## 12. `UInt64.toNat` in nano's Lean terms
+**Why:** `loop a.size a` hands over a `Nat` that is a word. nano's terms can make a `Nat` only from a number and from `len' x`. For `a[i.toNat]!` nothing new is needed: the term has `bget a i`.
+
+**What must be believed: nothing about nano, one word more in the meaning of terms.** The final theorem over real Lean (`JointLean`) speaks of Lean's own `UInt64.toNat`, a constant of Lean's library and not one of nano's. The step in between (`Joint`) gives the terms a meaning by a small evaluator; it gets one line.
+
+| place | change |
+|---|---|
+| `Nano/Expr/Eval.lean`, `prim` | **one line**: `"UInt64.toNat", [.w i] => .n i.toNat`. The definition is in `headline_defs.txt` (4,475 lines, pinned by hash), so its line there and those that use it change: **the owner sees this** |
+| `ExprSpec.lean`, `args` | a word for a `Nat` parameter becomes `UInt64.toNat w`; `primNames` gets the name |
+| `ExprSpec.reserved` | nothing: a name with a dot is refused already |
+| `EvDet`, `Correct`, `EmitInduct`, `EmitSome`, `AcceptP`, `NoCapIff` | one more case |
+| the bridge | a head and its stored equation, as `GenLenN.lean` has them for `len'` (about 130 lines). nano's own prelude there uses `UInt64.toNat` already inside `bget` and `bset` (`Gen/BufPrelude.lean`) |
+| `TERM_CHECK.md`, `terms.py`, `gen_emitstr.py` | the new word in the text form of the terms |
+| the compiler | nothing: a `Nat` below 2^64 is its word already |
+| `Spec/`, `headline_statements.txt` | nothing |
+
+**Without it:** only `a.size` and `w.toNat` as fuel or as an argument of type `Nat` stay refused. The target does not need it. So steps 3 and 3b can be finished first.
