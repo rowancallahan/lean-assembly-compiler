@@ -11,10 +11,12 @@ def grants (c : BitVec 8) : Prop :=
   _get_Pmpcfg_ent_R c = 1#1 ∨ _get_Pmpcfg_ent_W c = 1#1 ∨ _get_Pmpcfg_ent_X c = 1#1
 
 /-- Every PMP entry that grants something matches inside `[lo, hi)` only: "one region is open and
-all else is closed". Said with the model's own address decoding and matching. -/
+all else is closed". Said with the model's own address decoding and matching; `prev` is the address
+register below, as the model reads it, and 0 for entry 0 (a `TOR` entry starts there). -/
 def Confined (lo hi : Nat) (s : St) : Prop :=
   ∀ (i : Nat) (a w prev pa : BitVec 64) (cfg : Vector (BitVec 8) 64), i < 64 →
     s.regs.get? .pmpcfg_n = some cfg → pmpReadAddrReg i s = .ok pa s →
+    (if i = 0 then prev = 0#64 else pmpReadAddrReg (i - 1) s = .ok prev s) →
     pmpMatchAddr (.Physaddr a) w cfg[i]! pa prev s = .ok .PMP_Match s → grants cfg[i]! →
     lo ≤ a.toNat ∧ a.toNat + w.toNat ≤ hi
 
@@ -241,9 +243,24 @@ theorem pmp_spec {lo hi : Nat} {a : BitVec 64} {w : Nat} {acc : MemoryAccessType
         dsimp only at h
         split at h
         all_goals
+          rename_i pos
           first
-            | (obtain ⟨prev, _, h⟩ := exc_lift (frozen_addr _) h)
-            | (rw [pure_bind] at h)
+            | (obtain ⟨prev, hprev, h⟩ := exc_lift (frozen_addr _) h
+               have below' : if i.toNat = 0 then prev = 0#64
+                   else pmpReadAddrReg (i.toNat - 1) s = .ok prev s := by
+                 have pos : 0 < i := by simpa using pos
+                 rw [if_neg (by omega)]
+                 have e : (i -i 1).toNat = i.toNat - 1 := by
+                   show (i - 1).toNat = i.toNat - 1
+                   omega
+                 rw [e] at hprev
+                 exact hprev)
+            | (rw [pure_bind] at h
+               have below' : if i.toNat = 0 then (zeros (n := 64)) = 0#64
+                   else pmpReadAddrReg (i.toNat - 1) s = .ok (zeros (n := 64)) s := by
+                 have pos : i ≤ 0 := by simpa using pos
+                 rw [if_pos (by omega)]
+                 rfl)
           obtain ⟨cfg, hcfg, h⟩ := exc_lift (frozen_read _) h
           rw [pure_bind] at h
           obtain ⟨pa, hpa, h⟩ := exc_lift (frozen_addr _) h
@@ -267,7 +284,8 @@ theorem pmp_spec {lo hi : Nat} {a : BitVec 64} {w : Nat} {acc : MemoryAccessType
             · simp only [ite_true, pure_bind] at h
               cases h
               refine ⟨rfl, fun e q _ => ?_⟩
-              have found := conf _ a (to_bits w) _ pa cfg hi64 (read_get hcfg) hpa hm (rwx_grants hok)
+              have found := conf _ a (to_bits w) _ pa cfg hi64 (read_get hcfg) hpa below' hm
+                (rwx_grants hok)
               exact ⟨found.1, by rw [← width]; exact found.2⟩) loop
   -- the loop ran to its end: below Machine that is a fault
   · obtain ⟨rfl, _⟩ := L

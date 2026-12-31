@@ -67,8 +67,13 @@ theorem steady_match (a : physaddr) (w c pa prev) : Steady (pmpMatchAddr a w c p
 theorem Confined.move {lo hi : Nat} {s s' : St} (h : Confined lo hi s)
     (c : s'.regs.get? .pmpcfg_n = s.regs.get? .pmpcfg_n)
     (a : s'.regs.get? .pmpaddr_n = s.regs.get? .pmpaddr_n) : Confined lo hi s' := by
-  intro i x w prev pa cfg hi64 hcfg hpa hm g
-  exact h i x w prev pa cfg hi64 (c ▸ hcfg) (addr_same c a hpa) (steady_match _ _ _ _ _ _ _ _ hm) g
+  intro i x w prev pa cfg hi64 hcfg hpa below hm g
+  have below' : if i = 0 then prev = 0#64 else pmpReadAddrReg (i - 1) s = .ok prev s := by
+    by_cases z : i = 0
+    · rw [if_pos z] at below ⊢; exact below
+    · rw [if_neg z] at below ⊢; exact addr_same c a below
+  exact h i x w prev pa cfg hi64 (c ▸ hcfg) (addr_same c a hpa) below'
+    (steady_match _ _ _ _ _ _ _ _ hm) g
 
 /-- A step begun in User mode, with MPRV off and every granting PMP entry inside `[lo, hi)`,
 changes no byte outside `[lo, hi)`. It covers instruction stores, atomics, vector stores,
@@ -97,7 +102,7 @@ theorem closed_others : ∀ i < 64, i ≠ 0 → ¬ grants closedCfg[i]! := by
 
 theorem closed_confined (s : St) (c : s.regs.get? .pmpcfg_n = some closedCfg)
     (a : s.regs.get? .pmpaddr_n = some closedAdr) : Confined 0x80000000 0x80001000 s := by
-  intro i x w prev pa cfg hi64 hcfg hpa hm g
+  intro i x w prev pa cfg hi64 hcfg hpa _ hm g
   rw [c] at hcfg
   cases hcfg
   by_cases h0 : i = 0
