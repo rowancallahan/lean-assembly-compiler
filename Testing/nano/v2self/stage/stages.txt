@@ -333,7 +333,6 @@ e18137155a93 fun_probe/p93 match
 f47cec5d6a5c fun_probe/p96 fun
 b37807fed557 fun_probe/p97 match
 572388f094eb fun_probe/p98 parser
-c9f23098f846 hand-probes/asc10 parser
 f49217cb6c6a hand-probes/asc13 parser
 bb424d348336 hand-probes/asc14 parser
 45f1b7c4568b hand-probes/asc20 parser
@@ -2465,7 +2464,7 @@ b5ab24da10fd op_probe/p661 types
 985f9e4c6247 op_probe/p666 value
 65d6715fcbeb op_probe/p667 value
 941e2112fe67 op_probe/p668 types
-4348ba22c212 op_probe/p669 building
+4348ba22c212 op_probe/p669 types
 0643e12a98ee op_probe/p670 types
 47f0b1f6fbe6 op_probe/p671 hole
 52a2c9dddb88 op_probe/p672 hole
@@ -2949,7 +2948,6 @@ c08eb248606e strictgaps/as23 lexer
 590466becb7e strictgaps/as24 parser
 d323959d37ee strictgaps/as27 value
 dfc8c3fc1358 strictgaps/as28 value
-2976773acd24 strictgaps/as29 parser
 c802fc0696f0 strictgaps/as31 parser
 e5d4b32f0b9c strictgaps/av_a03_1 parser
 7f8a02922c92 strictgaps/av_a04_1 parser
