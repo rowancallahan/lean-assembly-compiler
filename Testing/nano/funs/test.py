@@ -63,6 +63,7 @@ class Gen:
     def prog(s):
         s.defs = [("Word.map", [F1, "Word"], "Word", False)]; out = [W]; q = lambda t: f"({t})" if t in FT else t
         for i in range(R.randint(2, 5)):
+            if R.random() < .35: c = R.choice(["Add", "XorOp", "BEq"]); out.append(f"instance : {c} Word := ⟨fun x y => {'x.a == y.b' if c == 'BEq' else f'⟨x.b + {i}, y.a * x.a⟩'}⟩\n")  # from here on the operator means something else
             t = R.choice([U, U, "Word"]); loop = R.random() < .5; ts = [R.choice([U, U, "Word", "Buf", F1, F1, F2, FW, FF]) for _ in range(R.randint(1, 3))]; ns = R.sample(["a", "b", "k", "x", "y", "c"], len(ts)); n = f"{'loop' if loop else 'f'}{i}"; env = dict(zip(ns, ts))
             if loop:
                 k = R.randint(0, len(ts) - 1) if R.random() < .4 else 0; fx = list(zip(ns, ts))[:k]; r = list(zip(ns, ts))[k:]; r.append(("s", t)); env["s"] = t  # some parameters in front of the colon
@@ -97,18 +98,20 @@ def check(what, t, code=True):
             open(p + ".i", "wb").write(bytes(i)); g = nano(p + ".rv", p + ".i", p + ".o", "800")
             if g != w: return f"machine code on {i}: {g} for {w}", 0
     return None, len(s.order)
-PLANTS = [("(\"fun\", repr(a), repr(ty),", "(\"fun\", repr(a),"),  # one copy for two types
+PLANTS = [("(\"fun\", repr(a), repr(ty), s", "(\"fun\", repr(a), s"),  # one copy for two types
     ("return f\"{base.replace(chr(39), '')}'{s.k}\"", "return base.replace(chr(39), '') if base in 'abkxyc' else f\"{base.replace(chr(39), '')}'{s.k}\""),  # names are not made new
     ("q = s.new(\"c\"); pre.append((q, e, t)); return (\"v\", q), t", "return e, t"),  # computed again at each use
     ("c = (\"call\", (\"v\", n), [a, b])", "c = (\"call\", (\"v\", n), [b, a])"),  # operands the wrong way round
-    ("if n is None:  # deriving", "if n is None or c == \"BEq\":  # deriving"),  # the user's own == is not asked
+    ("if k < s.at and (d, u) == (c, t)]", "if (d, u) == (c, t)]"),  # the last instance of all
+    ("return s.need(L[-1]) if make else L[-1]", "return s.need(L[0]) if make else L[0]"),  # the first instance
+    ("repr(ty), s.at, tuple", "repr(ty), tuple"),  # one copy of a `fun` for two places
     ("key = (n, repr([(f[1], [t for _, t in f[2]]) for f in fs]))", "key = (n, repr([[t for _, t in f[2]] for f in fs]))"),  # one copy for two functions
     ("return s.typed((\"call\", (\"v\", head), [c for c, _ in caught] + ", "return s.typed((\"call\", (\"v\", head), [c for c, _ in caught][::-1] + ")]  # caught values in the wrong order
 if __name__ == "__main__":
     bad = 0; made = 0; t0 = 0
     for k, what, t in cases():
         try: r, n = check(what, t); assert k == "ok", what
-        except F.No as e: r = None if k == "no" else f"refused: {e}"; n = 0; assert r or what.startswith("no instance") or "error" not in lean((open(f"{O}/n.lean", "w").write(PRE + F.LIB + t), f"{O}/n.lean")[1]), what; print(f"{'BAD' if r else 'refused, as it should be:'} {what}: {e}")
+        except F.No as e: r = None if k == "no" else f"refused: {e}"; n = 0; assert r or what.startswith(("no instance", "an instance behind")) or "error" not in lean((open(f"{O}/n.lean", "w").write(PRE + F.LIB + t), f"{O}/n.lean")[1]), what; print(f"{'BAD' if r else 'refused, as it should be:'} {what}: {e}")
         else: print(f"{'ok ' if not r else 'BAD'} {what}{': ' + r if r else f', {n} defs'}", flush=True)
         if "def tick" in t and not r: a, b = ticks(t); print(f"    tick: {a} times in Lean, {b} times in ours"); bad += a != b
         bad += bool(r)
@@ -130,4 +133,5 @@ if __name__ == "__main__":
             except (AssertionError, KeyError, ValueError) as e: hit = f"stops: {type(e).__name__}"
             if hit: break
         print(("found   " if hit else "MISSED  ") + a[:90], "|", (hit or "")[:60].split("\n")[0], flush=True); bad += not hit
+    f = f"{O}/maps.lean"; open(f, "w").write(PRE + F.LIB + open(f"{H}/maps.lean").read()); r = lean(f); k = "error" not in r and "sorry" not in r and r.count("depends on axioms") == 2; bad += not k; print("proved: nano's map and foldl are Lean's" if k else "BAD maps.lean: " + r[:500])
     print("all good" if not bad else f"{bad} BAD"); sys.exit(bad > 0)

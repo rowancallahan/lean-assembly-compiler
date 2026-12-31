@@ -18,16 +18,18 @@ For the owner, 2026-12-31. A plan and a prototype; the compiler is not changed. 
 5. **Names.** New names must be ones that no text can contain (as `##` today), and every bound name is made new: `let k := 5` after `fun y => y + k` must not change the function.
 6. **Lists.** A caught list is one more parameter, lent to the loop, as `z : Buf` in `sed` today. nano's own rules decide afterwards: a function that gives a caught list away is refused, except in its last use. The refusal must name the user's text, not the copy.
 
+7. **`why`** should say when a `fun` hides an expensive call: rule 3 makes `fun i => roundKey (keyExpansion key) i` slow, and that is easy to overlook.
+
 **Stays refused:** a function in a structure or a list, one that is returned, one chosen by `if` at run time. In nearly all such programs a function that you write out for each case does it.
 
-**`map` and `foldl` of lists** are defs of nano's own, with a loop count (`Buf.map` in the prototype), copied like the user's. That they equal Lean's `List.map` and `List.foldl` is one theorem for all programs. Not proved yet.
+**`map` and `foldl` of lists** are defs of nano's own, with a loop count (`Buf.map` in the prototype), copied like the user's. That they equal Lean's `List.map` and `List.foldl` is one theorem for all programs, **proved** in `maps.lean` for lists up to the loop count.
 
 ## 2. What Lean sees
 
 * Lean's term keeps the user's `rounds` and the `fun`. nano's term has the copies. **So the headline would speak about the program after the stage**, as it does today for `fun` in a definition (FE_FUN.md), but here the two are not the same term.
 * What closes the gap is one small theorem for each copy: `rounds_9 n c r s = rounds (roundKey c) n r s`, by induction over the count, all with the same few lines of tactics; then `m` without functions `= m`. The prototype writes them, and Lean accepted them for all 184 programs of the last run (M, below). The archive's `frontx_hof` did the same inside Lean, with about 20 functions of the Lean book and of Lean itself.
 * Copies of defs that do not loop, and all operators, are equal by definition (`rfl`).
-* Decision for you: is a theorem for each program, made by the proof tool (TRIAL_PROOFGEN.md), enough, or shall one theorem about the stage say it for all? The second needs a meaning for programs with functions. That is much more work.
+* **Decided** (coordinator, 2026-12-31): a theorem for each program, made by the proof tool (TRIAL_PROOFGEN.md), is enough, as for the other stages. The rules are written so that one theorem for the stage stays possible.
 
 ## 3. Operators of your own types
 
@@ -36,7 +38,10 @@ For the owner, 2026-12-31. A plan and a prototype; the compiler is not changed. 
 * The instance becomes a def. nano knows the type of the left side after its types stage, looks up class and type, and writes a call. The type of `0` and of `⟨..⟩` comes from the place where it stands.
 * Table: `+ - * ^^^ &&& |||` are `Add Sub Mul XorOp AndOp OrOp`; `==` and `!=` are `BEq`; `0` is `Zero`. `deriving BEq` compares field by field; the user's own `BEq` may do something else, and then that one counts.
 * Lean's term is `HXor.hXor Word Word Word (instHXorOfXorOp instXorOpWord) a b`, equal to the call by definition.
-* A second instance for the same type and class, instances with parameters, and classes of the user's own: refused at first.
+* **Which instance (M, all tried in Lean):** the last one that stands *before the operator*. So the same `x + y` can mean different things in two defs, and the same `fun` text needs two copies. A def keeps its meaning when it is called behind a later instance. An instance cannot use itself.
+* `deriving BEq` and `deriving instance BEq for W` count as instances at their place. `DecidableEq` gives `==` too, but every `BEq` wins over it, wherever it stands.
+* **Refused, because it would silently win over these rules:** an instance of `HAdd`, `HXor`, .. or `OfNat`; one for a type that is not the user's (`Add UInt64` would change every `+`); a priority. Also instances with parameters, and classes of the user's own.
+* Lean's names for the proof tool: `instAddW`, then `instAddW_1`; inside of `namespace W` only `instAdd`. nano refuses `inst` and a capital letter as a name, so ours are called differently.
 
 ## 4. How much it helps (C)
 
@@ -52,12 +57,12 @@ Alone they free nothing new. In the best order, `fun` for `map` comes fourth (sv
 
 ## 5. The prototype
 
-`funs.py` (372 lines) reads a small part of Lean; `test.py` checks. Nobody has to trust either.
+`funs.py` (419 lines) reads a small part of Lean; `test.py` checks. Nobody has to trust either.
 
-* 11 programs written by hand, and 200 random ones with few names, so that they hide each other: 184 went through (2,282 defs, 0 differences), 16 were refused by nano: mostly a list that is used again after it was given away, some because nano wants the type of a number written.
-* 6 programs that must be refused. 7 planted mistakes in the rules, each noticed.
-* **Found by it:** the same `fun x => x` at two types needs two copies (rule 2 did not say so at first). nano refuses `c.a` if `c` is a constant.
-* In 2 of 300 earlier programs Lean's proof ran too deep, over a loop count of 65536; the values were equal.
-* **Not covered:** polymorphic functions (`α`), functions with more than numbers and structures in them, the messages, real text of the two projects or of lean-aes.
+* 19 programs written by hand, most of them nasty (hidden names, several instances, evaluation), and 200 random ones, which also bring in new instances between the defs: 191 went through (2,350 defs), 9 were refused by nano, mostly for a list that is used again after it was given away. No difference between Lean and nano's machine code (RISC-V). Lean proved all but one equal; there its proof ran too deep over a loop count of 65536.
+* 11 programs that must be refused. 9 planted mistakes in the rules, each noticed.
+* **Real text:** `aes.py` takes `cipher` of lean-aes (Keith Adler, MIT) from the branch `keep_round1_aes` as it stands, with `cipherRounds`, `mapCols`, `Word.map` and the operators: 20 defs without functions as values, proved equal by Lean; the caught key words are computed once. nano refuses the result today because of `UInt8` in structures. A formula stands for the S-box and a short def for the key expansion, because tables and lists of words are not in the prototype.
+* **Found by it:** the same `fun x => x` at two types needs two copies, and so does the same `fun` in front of and behind an instance. nano refuses `c.a` if `c` is a constant.
+* **Not covered:** polymorphic functions (`α`), functions with more than numbers, lists and structures in them, the messages, the text of lean-svg and lean-align.
 
 **In the compiler (E):** after the types stage, 20 to 35 KB of code for functions (FE_FUN took 24 for less), about 8 KB for operators. Operators first: small, no question about terms, and `s.map sbox ^^^ rk r` needs both.

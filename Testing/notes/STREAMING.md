@@ -48,6 +48,8 @@ As built for the trial. Input: the arguments, a byte (1 if the input has ended),
 * 9 planted mistakes are noticed, for example a state that forgets that we are inside a word.
 * 1 MB in seconds, whole and in steps: `wc` 0.022 and 0.037 (one pass more, for "inside a word"), `tr a-z A-Z` 0.20 and 0.20, `expand` 0.016 and 0.013.
 
+**What is not proved:** the C loop; a step that stops and gets half its piece (the claim has no stops); that the machine-code calls, one after another, do what the steps do one after another (each single call is covered by the compiler's theorem); `expand`; when output appears.
+
 ## What exists
 
 * **`keys`** is such a step: state and scan codes in, characters and new state out, for any number of codes. `typed` in its specification is a fold, so the law for cuts follows; it is not stated.

@@ -8,7 +8,7 @@ import re, sys
 class No(Exception): """the program is refused, with the reason"""
 def no(s): raise No(s)
 # ---- reading. A tree is a tuple: ('v', name) ('n', number) ('call', head, args) ('fun', names, body) ('let', name, type, value, body) ('if', c, a, b) ('op', sign, a, b) ('get', e, field) ('mk', items) ('ty', e, type) ('dot', name, args)
-TOK = re.compile(r"\s+|--[^\n]*|(0x[0-9a-fA-F]+|\d+|[A-Za-z_α-ωΑ-Ω][\w']*(?:\.[A-Za-z_]\w*)*|\.[A-Za-z_]\w*|:=|=>|->|→|\^\^\^|&&&|\|\|\||<<<|>>>|==|!=|<=|>=|≤|≥|≠|&&|\|\||[-+*/%<>(){}⟨⟩,:;|·!=\[\]])")
+TOK = re.compile(r"\s+|/-.*?-/|--[^\n]*|(0x[0-9a-fA-F]+|\d+|[A-Za-z_α-ωΑ-Ω][\w']*(?:\.[A-Za-z_]\w*)*|\.[A-Za-z_]\w*|:=|=>|->|→|\^\^\^|&&&|\|\|\||<<<|>>>|==|!=|<=|>=|≤|≥|≠|&&|\|\||[-+*/%<>(){}⟨⟩,:;|·!=\[\]])", re.S)
 def tokens(s):
     out = []; i = 0; line = 0
     while i < len(s):
@@ -16,16 +16,23 @@ def tokens(s):
         if m[1]: k = s.rfind("\n", 0, i) + 1; out.append((m[1], s.count("\n", 0, i), i - k))
         i = m.end()
     return out + [("", -1, 0)]
-PREC = {"||": 30, "&&": 35, "==": 50, "!=": 50, "<": 50, ">": 50, "≤": 50, "≥": 50, "<=": 50, ">=": 50, "|||": 55, "^^^": 58, "&&&": 60, "+": 65, "-": 65, "*": 70, "/": 70, "%": 70, "<<<": 75, ">>>": 75}
-KEY = {"def", "structure", "instance", "where", "let", "fun", "if", "then", "else", "deriving"}
+PREC = {"||": 30, "&&": 35, "==": 50, "!=": 50, "=": 50, "<": 50, ">": 50, "≤": 50, "≥": 50, "<=": 50, ">=": 50, "|||": 55, "^^^": 58, "&&&": 60, "+": 65, "-": 65, "*": 70, "/": 70, "%": 70, "<<<": 75, ">>>": 75}
+KEY = {"namespace", "end", "abbrev", "def", "structure", "instance", "where", "let", "fun", "if", "then", "else", "deriving"}
 class Read:
-    def __init__(s, text): s.t = tokens(text); s.i = 0; s.fresh = 0
+    def __init__(s, text): s.t = tokens(text); s.i = 0; s.fresh = 0; s.ns = []; s.abbr = {}; s.known = set(); s.names = set()
+    def full(s, n):
+        """the type that n means here: innermost namespace first"""
+        for k in range(len(s.ns), -1, -1):
+            q = ".".join(s.ns[:k] + [n])
+            if q in s.abbr: return s.abbr[q]
+            if q in s.known: return q
+        assert n in BASE, f"type {n}"; return n
     def p(s, k=0): return s.t[s.i + k][0]
     def eat(s, x=None): w = s.p(); assert x is None or w == x, (x, s.t[s.i:s.i + 6]); s.i += 1; return w
     def name(s): w = s.eat(); assert re.match(r"[^\W\d]", w) and w not in KEY, w; return w
     def type(s):
         if s.p() == "(": s.eat(); a = s.type(); s.eat(")")
-        else: a = s.name(); a = "List UInt8" if a == "List" and s.eat("UInt8") else a
+        else: a = s.name(); a = "List UInt8" if a == "List" and s.eat("UInt8") else s.full(a)
         if s.p() in ("→", "->"): s.eat(); b = s.type(); return ("→", [a] + b[1], b[2]) if isinstance(b, tuple) else ("→", [a], b)
         return a
     def binders(s):
@@ -76,25 +83,39 @@ class Read:
         while s.p().startswith("."): e = ("get", e, s.eat()[1:])
         return e
     def program(s):
-        P = {"structs": {}, "defs": {}, "inst": {}}
+        P = {"structs": {}, "defs": {}, "inst": []}
         while s.p():
             w = s.eat()
-            if w == "structure":
-                n = s.name(); s.eat("where"); f = []
+            here = lambda n: ".".join(s.ns + [n])
+            if w == "namespace": s.ns += s.name().split(".")
+            elif w == "end": n = s.name().split("."); assert s.ns[-len(n):] == n; del s.ns[-len(n):]
+            elif w == "abbrev": n = here(s.name()); s.eat(":="); s.abbr[n] = s.type()
+            elif w == "structure":
+                n = here(s.name()); s.eat("where"); f = []
                 while s.p() and s.p() not in KEY:
                     ns = [s.name()]
                     while s.p() != ":": ns.append(s.name())
                     s.eat(); ty = s.type(); f += [(x, ty) for x in ns]
-                b = s.p() == "deriving" and s.eat() and s.eat("BEq"); P["structs"][n] = f; P["inst"].update({("BEq", n): None} if b else {})
+                P["structs"][n] = f; s.known.add(n)
+                if s.p() == "deriving": s.eat(); s.derive(P, n)
+            elif w == "deriving":  # deriving instance BEq for W
+                s.eat("instance"); c = s.name(); assert s.eat() == "for"; s.one(P, c, s.type())
             elif w == "instance":
-                s.eat(":"); c = s.name(); t = s.type(); n = f"inst{c}{t}"
+                if s.p() == "(": no("an instance with a priority or with parameters")
+                own = s.name() if s.p() != ":" else None
+                s.eat(":"); c = s.name(); c in METHOD or no(f"an instance of {c}")  # HAdd, OfNat, .. would win over Add and Zero
+                t = s.type(); t in P["structs"] or no(f"an instance for {t}: it would change what the operators mean there")
+                k = len(P["inst"]); n = f"inst{c}{t}'{k}"  # Lean: instAddW, instAddW_1
                 if s.p() == ":=": s.eat(); s.eat("⟨"); body = s.expr(); s.eat("⟩")
-                else: s.eat("where"); f = s.name(); assert f == METHOD[c], f; bs = []; [bs.append(s.name()) for _ in iter(lambda: s.p() == ":=", True)]; s.eat(); body = s.expr(); body = ("fun", bs, body) if bs else body
-                P["inst"][c, t] = n; k = 0 if c == "Zero" else 2; r = "Bool" if c == "BEq" else t
-                if k: assert body[0] in ("fun", "v"); ns = body[1] if body[0] == "fun" else ["x", "y"]; body = body[2] if body[0] == "fun" else ("call", body, [("v", "x"), ("v", "y")]); assert len(ns) == 2
-                P["defs"][n] = {"params": [(q, t) for q in ns] if k else [], "ret": r, "body": body, "inst": c}
+                else:
+                    s.eat("where"); f = s.name(); assert f == METHOD[c], f; bs = []
+                    while s.p() != ":=": bs.append(s.name())
+                    s.eat(); body = s.expr(); body = ("fun", bs, body) if bs else body
+                r = "Bool" if c == "BEq" else t; zero = c == "Zero"
+                if not zero: assert body[0] in ("fun", "v"); ns = body[1] if body[0] == "fun" else ["x", "y"]; body = body[2] if body[0] == "fun" else ("call", body, [("v", "x"), ("v", "y")]); assert len(ns) == 2
+                P["defs"][n] = {"params": [] if zero else [(q, t) for q in ns], "ret": r, "body": body, "inst": c, "at": k, "ns": s.ns[:], "lean": s.auto(c, t, own)}; P["inst"].append((c, t, n))
             else:
-                assert w == "def", (w, s.t[s.i - 2:s.i + 3]); n = s.name(); assert n not in P["defs"]; ps = s.binders(); s.eat(":"); ty = s.type()
+                assert w == "def", (w, s.t[s.i - 2:s.i + 3]); n = here(s.name()); assert n not in P["defs"]; ps = s.binders(); s.eat(":"); ty = s.type()
                 if s.p() == ":=": s.eat(); d = {"params": ps, "ret": ty, "body": s.expr()}
                 else:  # the loop: | 0, .. => e | n + 1, .. => e
                     a = ty[1]; assert a[0] == "Nat"; rows = []
@@ -104,8 +125,23 @@ class Read:
                         while s.p() == ",": s.eat(); ns.append(s.eat())
                         s.eat("=>"); rows.append((ns, s.expr())); assert len(ns) == len(a)
                     d = {"params": ps, "loop": rows, "cols": a, "ret": ty[2]}
-                P["defs"][n] = d
+                d["at"] = len(P["inst"]); d["ns"] = s.ns[:]; P["defs"][n] = d
         return P
+    def auto(s, c, t, own):
+        """the name that Lean gives to an instance; only the lemmas need it"""
+        n = ".".join(s.ns + [own or f"inst{c}{'' if t == '.'.join(s.ns) else t.split('.')[-1]}"]); k = 0
+        while n + (f"_{k}" if k else "") in s.names: k += 1
+        n += f"_{k}" if k else ""; s.names.add(n); return n
+    def derive(s, P, t):
+        while True:
+            s.one(P, s.name(), t)
+            if s.p() != ",": return
+            s.eat()
+    def one(s, P, c, t):
+        """what Lean derives; DecidableEq gives `==` too, but every BEq comes before it"""
+        assert c in ("BEq", "DecidableEq", "Repr", "Inhabited"), c
+        if c in ("BEq", "DecidableEq"): k = len(P["inst"]); n = f"inst{c}{t}'{k}"; P["defs"][n] = {"params": [("x", t), ("y", t)], "ret": "Bool", "fields": t, "inst": c, "at": k, "ns": s.ns[:], "lean": s.auto(c, t, None)}; P["inst"].append((c, t, n))
+BASE = {"UInt64", "UInt8", "Nat", "Bool", "Buf"}; TO = {("UInt64", "toUInt8"): "UInt8", ("UInt8", "toUInt64"): "UInt64", ("Nat", "toUInt64"): "UInt64", ("Nat", "toUInt8"): "UInt8"}
 METHOD = {"Add": "add", "Sub": "sub", "Mul": "mul", "XorOp": "xor", "AndOp": "and", "OrOp": "or", "BEq": "beq", "Zero": "zero"}
 CLASS = {"+": "Add", "-": "Sub", "*": "Mul", "^^^": "XorOp", "&&&": "AndOp", "|||": "OrOp", "==": "BEq", "!=": "BEq"}
 PRE = {"rd": (["List UInt8", "UInt64"], "UInt64"), "len": (["List UInt8"], "UInt64"), "len'": (["List UInt8"], "Nat"), "put": (["List UInt8", "UInt64"], "List UInt8"), "bget": (["Buf", "UInt64"], "UInt64"), "bset": (["Buf", "UInt64", "UInt64"], "Buf"), "bpush": (["Buf", "UInt64"], "Buf"), "bsize": (["Buf"], "UInt64"), "bnew": ([], "Buf"), "[]": ([], "List UInt8")}
@@ -122,15 +158,21 @@ isf = lambda t: isinstance(t, tuple)
 class Stage:
     """One pass over the defs that `m` needs. A value of a function type is (head, caught): head a def of the output, caught a list of (expression, type); its first parameters are the caught ones."""
     def __init__(s, text):
-        s.P = Read(text).program(); lib = Read(LIB).program()["defs"]
-        s.D = {**lib, **s.P["defs"]}; s.out = {}; s.order = []; s.busy = []; s.k = 0; s.nm = {}; s.lem = []; s.given = {}
+        s.P = Read(text).program(); lib = Read(LIB).program()["defs"]; assert not set(lib) & set(s.P["defs"])
+        s.D = {**lib, **s.P["defs"]}; s.out = {}; s.order = []; s.busy = []; s.k = 0; s.nm = {}; s.lem = []; s.given = {}; s.at = 10 ** 9; s.ns = []
+    def res(s, n):
+        """the def that n means in the namespace of the def under work"""
+        for k in range(len(s.ns), -1, -1):
+            q = ".".join(s.ns[:k] + [n])
+            if q in s.D: return q
+        return n
     def new(s, base): s.k += 1; return f"{base.replace(chr(39), '')}'{s.k}"  # a name with ' that no other name of the program has: checked in `run`
     def typed(s, e, t, want): assert want is None or t == want, (e, t, want); return e, t
     # -- expressions: env: name -> (new name, type) or ('F', head, caught, type); returns (tree, type); pre: the lets that must stand in front (caught values, computed once)
     def ex(s, e, env, want=None):
         k = e[0]
         if k == "n":
-            if want in s.P["structs"]: assert e[1] == 0; (("Zero", want) in s.P["inst"]) or no(f"no instance Zero {want}"); return s.ex(s.D[s.P["inst"]["Zero", want]]["body"], {}, want)  # its value itself: nano refuses `c.a` for a constant c
+            if want in s.P["structs"]: assert e[1] == 0; n = s.inst("Zero", want, False); d = s.D[n]; old = s.at, s.ns; s.at, s.ns = d["at"], d["ns"]; r = s.ex(d["body"], {}, want); s.at, s.ns = old; return r  # its value itself: nano refuses `c.a` for a constant c
             return e, want or "UInt64"
         if k == "ty": return s.ex(e[1], env, e[2])
         if k == "if": c = s.cond(e[1], env); a, t = s.ex(e[2], env, want); b, t = s.ex(e[3], env, t); return ("if", c, a, b), t
@@ -138,7 +180,7 @@ class Stage:
         if k == "mk":
             f = s.P["structs"].get(want) or no(f"⟨ ⟩ without a known type"); assert len(f) == len(e[1]); return ("mk", [s.ex(x, env, t)[0] for x, (_, t) in zip(e[1], f)], want), want
         if k == "op":
-            if e[1] in ("&&", "||", "<", ">", "≤", "≥", "<=", ">="): return s.cond(e, env), "Bool"
+            if e[1] in ("&&", "||", "=", "<", ">", "≤", "≥", "<=", ">="): return s.cond(e, env), "Bool"
             t = want if want and e[1] not in ("==", "!=") else s.ex(e[3] if e[2][0] == "n" else e[2], env)[1]; a, _ = s.ex(e[2], env, t); b, _ = s.ex(e[3], env, "UInt64" if e[1] in ("<<<", ">>>") else t)
             if t in s.P["structs"]:
                 n = s.inst(CLASS.get(e[1]) or no(f"no class for {e[1]}"), t); c = ("call", ("v", n), [a, b])
@@ -153,6 +195,7 @@ class Stage:
         if k == "v": return s.call(e, [], env, want)
         if k == "dot" or k == "get":
             g, args = (e[1], e[2]) if k == "dot" else (e, []); r, t = s.ex(g[1], env); f = dict(s.P["structs"].get(t, []))
+            if (t, g[2]) in TO and not args: return s.typed(("get", r, g[2]), TO[t, g[2]], want)
             if g[2] in f and not args: return s.typed(("get", r, g[2]), f[g[2]], want)
             n = f"{t}.{g[2]}"; d = s.D.get(n) or no(f"{n} is not known"); at = [x for _, x in d["params"]].index(t); return s.call(("v", n), args[:at] + [("done", r, t)] + args[at:], env, want)
         if k == "done": return s.typed(e[1], e[2], want)
@@ -187,7 +230,7 @@ class Stage:
         if isf(ty): return ty
         if a[0] == "ty": return a[2] if isf(a[2]) else None
         if a[0] == "fun": no("`let f := fun ..` needs a written type")
-        h, n = (a[1], len(a[2])) if a[0] == "call" else (a, 0)
+        h, n = (a[1], len(a[2])) if a[0] == "call" else (a, 0); h = ("v", s.res(h[1])) if h[0] == "v" and h[1] not in env else h
         if h[0] == "v" and h[1] in env and env[h[1]][0] == "F": t = env[h[1]][3]; return ("→", t[1][n:], t[2]) if n < len(t[1]) else None
         if h[0] == "v" and h[1] in s.D and h[1] not in env: p = s.pars(h[1]); r = s.D[h[1]]["ret"]; return ("→", p[n:], r) if n < len(p) else None
     def pars(s, n): d = s.D[n]; return [t for _, t in d["params"]] + d.get("cols", [])
@@ -195,7 +238,7 @@ class Stage:
     def fn(s, a, ty, env, pre):
         if a[0] == "ty": assert a[2] == ty; a = a[1]
         if a[0] == "if": no("which function is given is chosen at run time")
-        h, args = (a[1], a[2]) if a[0] == "call" else (a, [])
+        h, args = (a[1], a[2]) if a[0] == "call" else (a, []); h = ("v", s.res(h[1])) if h[0] == "v" and h[1] not in env else h
         if h[0] == "v" and h[1] in env and env[h[1]][0] == "F":
             v = env[h[1]]
             if not args: assert v[3] == ty, (v[3], ty); return v
@@ -222,7 +265,7 @@ class Stage:
                 if env[n][0] == "F":
                     _, h1, c1, t1 = env[n]; K.append(h1); q = [(s.new("c"), t) for _, t in c1]; P += q; caught += c1; env2[n] = ("F", h1, [(("v", x), t) for x, t in q], t1)
                 else: q = s.new(n); P.append((q, env[n][1])); caught.append((("v", env[n][0]), env[n][1])); env2[n] = (q, env[n][1])
-            B = [(s.new(n), t) for n, t in zip(a[1], ty[1])]; env2.update({n: b for n, b in zip(a[1], B)}); key = ("fun", repr(a), repr(ty), tuple(sorted((n, repr(env[n][1]) if env[n][0] != "F" else env[n][1]) for n in free)))
+            B = [(s.new(n), t) for n, t in zip(a[1], ty[1])]; env2.update({n: b for n, b in zip(a[1], B)}); key = ("fun", repr(a), repr(ty), s.at, tuple(s.ns), tuple(sorted((n, repr(env[n][1]) if env[n][0] != "F" else env[n][1]) for n in free)))
             if key in s.nm: return ("F", s.nm[key], caught, ty)
             name = s.new("fun"); s.nm[key] = name; body, _ = s.ex(a[2], env2, ty[2]); s.emit(name, {"params": P + B, "ret": ty[2], "body": body}, (None, len(P), None)); return ("F", name, caught, ty)
         no("a function that is itself computed" if a[0] in ("call", "let") else f"no function: {a[0]}")
@@ -247,7 +290,7 @@ class Stage:
             elif k == "if": [go(x, b) for x in e[1:]]
         go(e, frozenset(bound)); return out
     def call(s, h, args, env, want):
-        assert h[0] == "v", h; n = h[1]
+        assert h[0] == "v", h; n = h[1] if h[1] in env else s.res(h[1])
         if n in env:
             v = env[n]; assert v[0] == "F", f"{n} is no function"; _, head, caught, ty = v
             if len(args) < len(ty[1]): no(f"{n} gets too few arguments: the result would be a function")
@@ -267,14 +310,10 @@ class Stage:
         for q, x, t in reversed(pre): e = ("let", q, t, x, e)
         return s.typed(e, r, want)
     # -- defs
-    def inst(s, c, t):
-        if (c, t) not in s.P["inst"]: no(f"no instance {c} {t}")
-        n = s.P["inst"][c, t]
-        if n is None:  # deriving BEq: field by field
-            n = f"instBEq{t}"; f = s.P["structs"][t]; s.P["inst"][c, t] = n; b = None
-            for x, ft in f: q = ("op", "==", ("get", ("v", "x"), x), ("get", ("v", "y"), x)); b = q if b is None else ("op", "&&", b, q)
-            s.D[n] = {"params": [("x", t), ("y", t)], "ret": "Bool", "body": b, "inst": "derived"}
-        return s.need(n)
+    def inst(s, c, t, make=True):
+        """Lean takes the last instance that stands before the place where the operator is written"""
+        L = [n for k, (d, u, n) in enumerate(s.P["inst"]) if k < s.at and (d, u) == (c, t)] or [n for k, (d, u, n) in enumerate(s.P["inst"]) if k < s.at and c == "BEq" and (d, u) == ("DecidableEq", t)] or no(f"no instance {c} {t} here")
+        return s.need(L[-1]) if make else L[-1]
     def need(s, n):
         if n not in s.out and n not in s.busy: s.make(n, n, [])
         return n
@@ -286,7 +325,12 @@ class Stage:
         if s.k > 5000: no("too many copies")
         s.nm[key] = name = s.new(n); s.make(n, name, fs); return name
     def make(s, n, name, fs):
-        d = s.D[n]; s.busy.append((n, name) if fs else n); T = s.pars(n); it = iter(fs); sig = [("F", f[1], [t for _, t in f[2]]) if isf(t) else ("v", t) for t in T for f in [next(it) if isf(t) else None]]
+        d = s.D[n]; old = s.at, s.ns; s.at, s.ns = d["at"], d["ns"]
+        if "fields" in d and "body" not in d:  # derived: field by field
+            b = None
+            for x, _ in s.P["structs"][d["fields"]]: q = ("op", "==", ("get", ("v", "x"), x), ("get", ("v", "y"), x)); b = q if b is None else ("op", "&&", b, q)
+            d["body"] = b
+        s.busy.append((n, name) if fs else n); T = s.pars(n); it = iter(fs); sig = [("F", f[1], [t for _, t in f[2]]) if isf(t) else ("v", t) for t in T for f in [next(it) if isf(t) else None]]
         def bind(names, types, sig):
             P = []; env = {}
             for x, t, g in zip(names, types, sig):
@@ -299,7 +343,7 @@ class Stage:
             for ns, body in d["loop"]: Q, e1 = bind(ns, T[k:], sig[k:]); rows.append((Q[0] + sum(P + Q[1:], []), s.ex(body, {**e0, **e1}, d["ret"])[0]))
             new = {"rows": rows, "ret": d["ret"]}; sig = [sig[k]] + sig[:k] + sig[k + 1:]
         else: new = {"params": sum(P, []), "ret": d["ret"], "body": s.ex(d["body"], e0, d["ret"])[0]}
-        s.busy.pop(); s.emit(name, new, (n, sig, k))
+        s.busy.pop(); s.at, s.ns = old; s.emit(name, new, (n, sig, k))
     def emit(s, name, d, of): s.out[name] = d; s.order.append(name); s.lem.append((name, of)) if of else None
     def run(s, text=None):
         assert "m" in s.D; s.need("m"); return s
@@ -331,21 +375,23 @@ def show(e, nano=True, low=False):
     if k == "get": return f"{g(e[1])}.{e[2]}"
     if k == "mk": return "(" * LEAN[0] + "{ " + ", ".join(f"{f} := {show(x, nano)}" for f, x in zip(FIELDS[e[2]], e[1])) + " }" + (f" : {e[2]})" if LEAN[0] else "")
     if k == "if": return w(f"if {show(e[1], nano)} then {show(e[2], nano)} else {show(e[3], nano)}")
-    if k == "let": return w(f"let {N(e[1])}{' : ' + e[2] if e[3][0] in ('mk', 'n', 'if') or e[2] in ('UInt64', 'Bool') else ''} := {show(e[3], nano)}; {show(e[4], nano)}")
+    if k == "let": return w(f"let {N(e[1])}{' : ' + tn(e[2]) if e[3][0] in ('mk', 'n', 'if') or e[2] in ('UInt64', 'Bool') else ''} := {show(e[3], nano)}; {show(e[4], nano)}")
     assert 0, k
+tn = lambda t: t if LEAN[0] else t.replace(".", "_")
 def name(n): return re.sub('^inst', 'on', n).replace('.', '_').replace("'", '_')  # nano refuses names such as instAddWord: Lean makes them
 def text(s, structs=True):
     """the program without functions as values"""
     out = []; LEAN[:] = [not structs]; FIELDS.update({n: [x for x, _ in f] for n, f in s.P["structs"].items()})
     if structs:
-        for n, f in s.P["structs"].items(): out.append(f"structure {n} where\n" + "".join(f"  {x} : {t}\n" for x, t in f))
+        for n, f in s.P["structs"].items(): out.append(f"structure {tn(n)} where\n" + "".join(f"  {x} : {tn(t)}\n" for x, t in f))
     for n in s.order:
         d = s.out[n]
         if "rows" in d:
-            out.append(f"def {name(n)} : {' → '.join(t for _, t in d['rows'][0][0])} → {d['ret']}\n")
+            out.append(f"def {name(n)} : {' → '.join(tn(t) for _, t in d['rows'][0][0])} → {tn(d['ret'])}\n")
             for k, (Q, b) in enumerate(d["rows"]): out.append(f"  | {'0' if k == 0 else name(Q[0][0]) + ' + 1'}{''.join(', ' + name(x) for x, _ in Q[1:])} => {show(flat(b))}\n")
-        else: out.append(f"def {name(n)}{''.join(f' ({name(x)} : {t})' for x, t in d['params'])} : {d['ret']} := {show(flat(d['body']))}\n")
+        else: out.append(f"def {name(n)}{''.join(f' ({name(x)} : {tn(t)})' for x, t in d['params'])} : {tn(d['ret'])} := {show(flat(d['body']))}\n")
     r = "".join(out); assert len(set(map(name, s.order))) == len(s.order); return r
+HEAD = {**{c: f"@H{h}.h{h} _ _ _ (@{i} _ {{}})" for c, h, i in (("Add", "Add", "instHAdd"), ("Sub", "Sub", "instHSub"), ("Mul", "Mul", "instHMul"), ("XorOp", "Xor", "instHXorOfXorOp"), ("AndOp", "And", "instHAndOfAndOp"), ("OrOp", "Or", "instHOrOfOrOp"))}, "BEq": "@BEq.beq _ {}", "DecidableEq": "@BEq.beq _ (@instBEqOfDecidableEq _ {})"}
 def lemmas(s):
     """for Lean, behind the user's program and `namespace Out` with ours: each new def is what the user wrote, at the functions that were given"""
     out = ["attribute [irreducible] " + " ".join(f"_root_.{n}" for n, d in s.D.items() if "loop" in d) + "\n"]; done = []
@@ -358,10 +404,11 @@ def lemmas(s):
             if g[0] == "v": P.append((f"a{i}", g[1])); left.append(f"a{i}"); right.append(f"a{i}")
             else: q = [(f"a{i}_{j}", t) for j, t in enumerate(g[2])]; P += q; left += [x for x, _ in q]; right.append("(" + " ".join([name(g[1])] + [x for x, _ in q]) + ")")
         if loop: right.insert(k, right.pop(0))
-        user = f"_root_.{n}" if d.get("inst") is None else {"Zero": f"(0 : {d['ret']})"}.get(d["inst"]) or {v: o for o, v in CLASS.items() if o != "!="}.get(d["inst"], "=="); w = name(nm)
-        R = " ".join([user] + right) if d.get("inst") is None or not right else f"({right[0]} {user} {right[1]})"; L = " ".join([w] + left); B = "".join(f" ({x} : {t})" for x, t in P); S = ", ".join(done); U = f", _root_.{n}" if d.get("inst") is None else ""
+        c = d.get("inst"); w = name(nm); user = f"_root_.{n}" if c is None else HEAD[c].format(f"_root_.{d['lean']}")
+        R = " ".join([user] + right); L = " ".join([w] + left); B = "".join(f" ({x} : {t})" for x, t in P); S = ", ".join(done); U = f", _root_.{n}" if c is None else ""
         rest = " ".join(x for x, _ in P[1:]); h = f"theorem {w}_eq{B} : {L} = {R} := by\n"
         if loop: out.append(h + f"  induction a0 generalizing {rest} with\n  | zero => first | (simp only [{w}{U}{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}{', ' * bool(S)}{S}]; rfl) | rfl\n  | succ n ih => first | (simp only [{w}{U}, ih{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}, ih{', ' * bool(S)}{S}]; rfl)\n")
+        elif c == "DecidableEq": out.append(h + f"  simp only [{w}]; rw [Bool.eq_iff_iff]; cases a0; cases a1; simp{' [' + S + ']' if S else ''}\n")
         else: out.append(h + f"  first | (simp only [{w}{', ' * bool(S)}{S}]; rfl) | rfl | (simp only [{w}{U}{', ' * bool(S)}{S}]; done) | (simp only [{w}{U}{', ' * bool(S)}{S}]; rfl)\n")
         done.append(w + "_eq"); out.append(f"attribute [irreducible] {w}\n" if loop else "")  # so that no `rfl` runs a loop
         for j in s.given.get(nm, ()):  # given with j caught values
