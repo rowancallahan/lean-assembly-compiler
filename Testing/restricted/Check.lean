@@ -1,3 +1,5 @@
+import Restricted.WayJoin
+import Restricted.WayWitness
 import Restricted.Planted
 import Restricted.Run
 import Restricted.Mret
@@ -45,3 +47,7 @@ open Restricted
 #print axioms box_witness
 #print axioms user_step_devices
 #print axioms planted_no_away
+#print axioms down_ok
+#print axioms down_witness
+#print axioms up_run
+#print axioms box_trip

@@ -194,7 +194,12 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       t.regs.get? .mscratch = some P ∧ t.regs.get? .satp = some 0#64 ∧
       t.regs.get? .senvcfg = some sv ∧
       t.regs.get? .mtimecmp = some (a.mtime + a.x 13) ∧
-      t.mem = saveOurs a.mem P a.x := by
+      t.mem = saveOurs a.mem P a.x ∧
+      (t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg) ∧
+        t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi) ∧
+        t.regs.get? .menvcfg = some 0#64 ∧ t.regs.get? .mseccfg = some 0#64 ∧
+        t.regs.get? .misa = some 0x800000000014112F#64 ∧
+        t.regs.get? .htif_tohost_base = some none) := by
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have len := length_box
   have lo4 := four m.lo4
@@ -293,7 +298,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       t.regs.get? q = some val :=
     fun q a1 a2 a3 a4 a5 a6 a7 val e => (keep q a1 a2 a3 a4 a5 a6 a7).trans e
   have get : ∀ q val, q ∈ [Register.mtvec, .medeleg, .mideleg, .mscratch, .satp, .senvcfg,
-      .mtimecmp, .pmpcfg_n, .pmpaddr_n, .htif_tohost_base] → s8.regs.get? q = some val →
+      .mtimecmp, .pmpcfg_n, .pmpaddr_n, .htif_tohost_base, .menvcfg, .mseccfg, .misa] → s8.regs.get? q = some val →
       t.regs.get? q = some val := by
     intro q val h e
     refine kept q ?_ ?_ ?_ ?_ ?_ ?_ ?_ val e <;>
@@ -309,7 +314,9 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
     get _ _ (by simp) (by rw [body.mideleg, n8]),
     get _ _ (by simp) (by rw [body.mscratch, n8, m.a0]),
     get _ _ (by simp) (by rw [body.satp, n8]), senv,
-    get _ _ (by simp) (by rw [body.mtimecmp, n8]), mem⟩
+    get _ _ (by simp) (by rw [body.mtimecmp, n8]), mem,
+    ⟨cfg, pa, get _ _ (by simp) body.menvcfg, get _ _ (by simp) body.mach.mseccfg,
+      get _ _ (by simp) body.mach.misa, htif⟩⟩
   · exact run1'.append (run2.append (run3.append (run4.append (run5.append (run6.append
       (run7.append (run8.append (.cons one (.nil _)))))))))
   · intro x hx
