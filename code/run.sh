@@ -5,7 +5,7 @@
 # For step.lean, drive.lean, change.lean and parse.lean the tool's check that nano reads the text as this program would need more than 15 GB; TextReads.lean does it in smaller steps (6 GB and 8 minutes each).
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport
-[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD
+[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD || { echo "WRONG COMMIT, or changed files, in $G" >&2; exit 1; }
 P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain") D=$O/code; mkdir -p "$D"; [ -f "$G/.lake/build/lib/lean/ProofGen.olean" ] || (cd "$G" && lake build ProofGen NoStop Nano.Main.TopOn > "$D/build.log" 2>&1)
 export LEAN_PATH=$D:$G/.lake/build/lib/lean:$P/lib/lean
 R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"; { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } > "$D/Tools.lean"      # the same definitions, but nano's own copy of its prelude

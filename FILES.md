@@ -114,6 +114,8 @@ That is `files/process/rounds.lean`: 299 instructions in the base's own language
 
 *A mistake that was here until commit 4892b68a1:* `joined`, `machine_files` and `enter_machine` had the words "or `rounds.lean` had come to its end before" in a form that is always true (there is some state at the end, not: this process is there). So they promised nothing about a power cut. Found by an independent reader in a theorem of the base, then looked for here. Now the end is a place that the process itself comes to.
 
+*A second one, until the commit after 19e050d05:* `enter_machine` and `typed_machine` did not say that a command *runs* in the state they end with. So their conclusion could already hold at Enter itself, where nothing has happened yet; the proofs did show more, the text did not say it. Found after a reader found the same in two theorems of the base. Now the third case of `Entered` has `Running`, the second an empty line, and `enter_not_yet` and `not_yet` (`code/Placed86.lean`) show that neither ends where it starts. The other theorems of this file were looked through for it: those with an end (`Cuts`) look for it only behind a record, and `typed86` ends at another place in the program than it starts.
+
 ### The chain from the key to the disk, a line per theorem
 
 What happens when `r:3 w:3 save a.txt words` is typed. Each line is proved, and says what the next one needs. "Joined": it is used inside `enter_machine`; the others stand for themselves.

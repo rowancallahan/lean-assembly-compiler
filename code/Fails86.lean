@@ -83,7 +83,7 @@ theorem enter_fails {s : Sys.State} {e : Nat} {comp : Proven.Top.Alloc.CompiledA
     (bad : (d' ≠ s.disk) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (Coming e c' bad0) ∧ (∀ (u : Sys.State), Fits u d' c' → Sys.phase u ≠ 3) ∧ (∀ (z : Sys.State) (E : Carry.Env) (K : X86KState), Fits z d' c' → Carry.Handed E comp (s.disk e) part0 .save words0 K → ¬ EndsAtOnce fetch E.stop K z) ∧ (¬ Sand.Over (Sand.behind Sand.Code.loop) c'))) :
     ¬ Entered fetch s e comp part0 .save words0 d' l' c' := by
   subst e0
-  rintro (⟨o, dd⟩ | ⟨_, dd, _, _, _, u, _, _, _, _, _, f, p, _⟩ | ⟨_, dd, z, E, K, f, hd, _, r⟩)
+  rintro (⟨o, dd⟩ | ⟨_, dd, _, _, _, u, _, _, _, _, _, f, p, _⟩ | ⟨_, dd, z, E, K, f, _, hd, _, r⟩)
   · rcases bad with b | ⟨rfl, _, _, _, no⟩
     · exact b dd
     · exact no o
