@@ -11,8 +11,8 @@ is the forward bridge (`NodeOK`); the failing step is checked per node. -/
 namespace NanoMain
 open Templates
 
-/-- an E failure is a room failure, or a capacity stop matching `SemF`'s -/
-def FailOK {α : Type} (f : Fail) (r : Except Stop α) : Prop := f = .room ∨ (f = .cap ∧ r = .error .cap)
+/-- an E failure is a room failure, or a stop that `SemF` has, too -/
+def FailOK {α : Type} (f : Fail) (r : Except Stop α) : Prop := f = .room ∨ ∃ xk : EStop, f = xk.f ∧ r = .error xk.s
 
 theorem bind_err {α β : Type} {x : Except Fail α} {g : α → Except Fail β} {f : Fail} (h : x.bind g = .error f) :
     x = .error f ∨ ∃ r, x = .ok r ∧ g r = .error f := by
@@ -90,19 +90,19 @@ theorem operands_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.f
     (hca : OwnSpec.chk oc a F = some a0) (hcb : OwnSpec.chk oc b a0.1 = some b0)
     (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hhb : K.hb ≤ H.top) (hr : R2 oc.K F)
     (h : pairF 1 (svF K fsX a) (rightF b (svF K fsX b)) ew sp H = .error f) :
-    f = .room ∨ (f = .cap ∧ (val (evF cx a env) = .error .cap ∨
-      ∃ va, val (evF cx a env) = .ok va ∧ val (evF cx b env) = .error .cap)) := by
+    f = .room ∨ ∃ xk : EStop, f = xk.f ∧ (val (evF cx a env) = .error xk.s ∨
+      ∃ va, val (evF cx a env) = .ok va ∧ val (evF cx b env) = .error xk.s) := by
   rcases pairF_fail h with h1 | ⟨r1, h1, h2⟩
-  · rcases hFa hC hK2 Γ _ F _ _ env ew σ sp H f ta hca hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+  · rcases hFa hC hK2 Γ _ F _ _ env ew σ sp H f ta hca hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, .inl (by rw [he]; rfl)⟩
+    · exact .inr ⟨xk, rfl, .inl (by rw [he]; rfl)⟩
   · have h1' : sv K a ew sp H = some r1 := by rw [← svF_eq K fsX hf, h1]; rfl
     obtain ⟨σ1, v1, eva, hA1, -, hE1, -, -, h81, hb1, -, -⟩ :=
       hNa hC hK2 Γ _ F _ _ env ew σ sp H r1.1 r1.2 ta hca hE hA h8 hhb hr h1'
     rcases hFb hC hK2 Γ _ _ _ _ env ew σ1 _ r1.2 f tb hcb hE1 hA1 h81 hb1
-        (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1) (rightF_fail h2) with h | ⟨rfl, he⟩
+        (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1) (rightF_fail h2) with h | ⟨xk, rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, .inr ⟨v1, by rw [eva]; rfl, by rw [he]; rfl⟩⟩
+    · exact .inr ⟨xk, rfl, .inr ⟨v1, by rw [eva]; rfl, by rw [he]; rfl⟩⟩
 
 theorem fail_bin (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (op : Nat) (a b : ParSpec.Nd) (hNa : NodeOK cx K oc D G a) (hNb : NodeOK cx K oc D G b)
@@ -114,10 +114,10 @@ theorem fail_bin (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     obtain ⟨a0, hca, b0, hcb, y, hy, -⟩ := hc
     simp only [svF, fin2F] at h
     rcases bind_err h with h1 | ⟨r, h1, h2⟩
-    · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr h1 with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
+    · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr h1 with h | ⟨xk, rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [evF, ea, bind, Except.bind]⟩
-      · exact .inr ⟨rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, ea, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
     · have h1' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, h1]; rfl
       obtain ⟨σ2, x1, x2, -, -, hu, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr h1'
       rw [hu] at h2
@@ -167,10 +167,10 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     | none =>
     simp only [svF, hsig, ifF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
-    · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
+    · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨xk, rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [evF, ea, bind, Except.bind]⟩
-      · exact .inr ⟨rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, ea, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
     · have hp' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
@@ -214,9 +214,9 @@ theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       obtain ⟨b0, hcb, htr2⟩ := Option.bind_eq_some_iff.1 hc
       simp only [svF, letF] at h
       rcases bind_err h with h1 | ⟨r1, hs1, h2⟩
-      · rcases hd_fail hFv hC hK2 hv htv hcv hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases hd_fail hFv hC hK2 hv htv hcv hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, val, bind, Except.bind]⟩
       · have hs1' : letV K.hb (frV w v) (sv K v) ew sp H = some r1 := by rw [← letVF_eq K fsX hf, hs1]; rfl
         obtain ⟨σ1, x, evx, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1⟩ :=
           hd_ok hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv htv hcv hE hA h8 hhb hr hs1'
@@ -261,24 +261,24 @@ theorem lst_fail2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       obtain ⟨x, hcn, hl⟩ := Option.bind_eq_some_iff.1 hl
       simp only [svLF] at h
       rcases pairF_fail h with h1 | ⟨r1, h1, h2⟩
-      · rcases hn tn hcn hE hA h8 hb hr h1 with h | ⟨rfl, he⟩
+      · rcases hn tn hcn hE hA h8 hb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evFL, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evFL, he, bind, Except.bind]⟩
       · have h1' : sv K n ew sp H = some (r1.1, r1.2) := by rw [← svF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v1, -, -, evn, hA1, -, hE1, -, -, h81, hb1, -, -⟩ := (lst_ok2 cx K oc D hC hK2 hW).2 n (fun m hm => (hN m hm).1)
           tn hcn hE hA h8 hb hr h1'
-        rcases ih tr hl hE1 hA1 h81 hb1 (hr.keep (item_keep hK2 hW tn hcn).1) h2 with h | ⟨rfl, he⟩
+        rcases ih tr hl hE1 hA1 h81 hb1 (hr.keep (item_keep hK2 hW tn hcn).1) h2 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evFL, evn, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evFL, evn, he, bind, Except.bind]⟩
   · intro cs ih Γ ks ds F F1 es0 esA env ew σ sp H f hT hl hE hA h8 hb hr h
     cases hT with
     | pair tl =>
       rw [OwnSpec.lstA_pair] at hl
       obtain ⟨x, hx, -⟩ := Option.bind_eq_some_iff.1 hl
       rw [svF] at h
-      rcases ih tl hx hE hA h8 hb hr h with h | ⟨rfl, he⟩
+      rcases ih tl hx hE hA h8 hb hr h with h | ⟨xk, rfl, he⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, he, val, bind, Except.bind]⟩
   · intro i as hi hN ih Γ ks ds F F1 es0 esA env ew σ sp H f hT hl hE hA h8 hb hr h
     cases hT with
     | call tl hd hgi =>
@@ -286,16 +286,16 @@ theorem lst_fail2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       obtain ⟨x, hx, -⟩ := Option.bind_eq_some_iff.1 hl
       rw [svF] at h
       rcases bind_err h with h | ⟨r1, -, h⟩
-      · rcases ih tl hx hE hA h8 hb hr h with h | ⟨rfl, he⟩
+      · rcases ih tl hx hE hA h8 hb hr h with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, val, bind, Except.bind]⟩
       · exact .inl (hW.room _ (by simp only [OwnSpec.idc, Bool.and_eq_true] at hi; exact hi.2) _ _ _ _ h)
   · intro n hp hi hN Γ ks ds F F1 es0 esA env ew σ sp H f tn hl hE hA h8 hb hr h
     rw [OwnSpec.lstA_cons _ hp hi] at hl
     obtain ⟨x, hcn, -⟩ := Option.bind_eq_some_iff.1 hl
-    rcases hN.2 hC hK2 Γ _ F _ _ env ew σ sp H f tn hcn hE hA h8 hb hr h with h | ⟨rfl, he⟩
+    rcases hN.2 hC hK2 Γ _ F _ _ env ew σ sp H f tn hcn hE hA h8 hb hr h with h | ⟨xk, rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, by simp only [he]; rfl⟩
+    · exact .inr ⟨xk, rfl, by simp only [he]; rfl⟩
 
 theorem lst_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsF cx K fsX oc D) :
@@ -311,9 +311,9 @@ theorem fail_pair (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     simp only [OwnSpec.chk, Option.bind_eq_some_iff] at hc
     obtain ⟨⟨x1, x2⟩, hl, -⟩ := hc
     simp only [svF] at h
-    rcases lst_fail cx K fsX hf oc D hC hK2 hW cs hN tl hl hE hA h8 hhb hr h with h | ⟨rfl, he⟩
+    rcases lst_fail cx K fsX hf oc D hC hK2 hW cs hN tl hl hE hA h8 hhb hr h with h | ⟨xk, rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+    · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
 
 /-- the value of a `let` (`letv_ok`) -/
 theorem letv_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n = oD (fsX n)) {oc : OwnSpec.Cx} {D : List Sig}
@@ -326,9 +326,9 @@ theorem letv_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n 
     cases hT with
     | pair tl =>
       simp only [svF] at h
-      rcases lst_fail cx K fsX hf oc D hC hK2 hW cs (h2 cs rfl) tl hc hE hA h8 hhb hr h with h | ⟨rfl, he⟩
+      rcases lst_fail cx K fsX hf oc D hC hK2 hW cs (h2 cs rfl) tl hc hE hA h8 hhb hr h with h | ⟨xk, rfl, he⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
   | _ => exact h1
 
 /- [MainConvF3] the failure kinds forward — prims (only a full buffer's push gives `cap`, never `stuck`)
@@ -354,17 +354,39 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
     obtain ⟨-, hfc, hfb⟩ := fin_some (OwnSpec.finP_fin hfn)
     have hNO : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n := fun n h => (hN n h).1
     have hNF := hN
+    by_cases h10 : 10 < p
+    · -- `+ - *` on Nats
+      obtain ⟨hp3, rfl, rfl⟩ := nat_kinds h10 hpk
+      rw [primSF_nat K h10] at h
+      unfold fin2F at h
+      rcases bind_err h with h1 | ⟨r1, h1, h2⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
+        · exact .inl h
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
+      · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
+        obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
+          lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
+        simp only [List.nil_append] at hesA; subst hesA
+        obtain ⟨a, b, hu, rfl, rfl⟩ := nat_args hp3 hR1 hE1 (hk v' evl') hok hfc
+        rw [hu] at h2; simp only at h2
+        cases hw : natW p a b with
+        | some w => rw [hw] at h2; cases h2
+        | none => rw [hw] at h2; cases h2; exact .inr ⟨.big, rfl, by simp [evF, evl', primF_nat cx hp3, hw, bind, Except.bind, EStop.s]⟩
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    rotate_left 9
+    · exact absurd (by decide) h10
+    · exact absurd (by decide) h10
+    · exact absurd (by decide) h10
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, leafF] at h
       split at h
       · cases h
       · cases h; exact .inl rfl
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -381,9 +403,9 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       · cases h; exact .inl rfl
     · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -407,16 +429,16 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           · omega
         · rw [hA1.push_cap hσ hge] at h2
           cases h2
-          refine .inr ⟨rfl, ?_⟩
+          refine .inr ⟨.cap, rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
           simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF] at h
       exact .inl (hA.take_fail ini_lt (map_err h))
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -435,9 +457,9 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         rw [hu] at h2; simp (config := { decide := true }) [primF1, bsize_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
     · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -459,9 +481,9 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         rw [hu] at h2; simp (config := { decide := true }) [primF2F, bget_at (bufAt_of hA1 hσ), ofO] at h2; try cases h2
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin3F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -484,9 +506,9 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
         simp [ofO] at h2; try cases h2
     · simp (config := { decide := true }) only [primSF, ite_false, fin2F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -510,7 +532,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           · omega
         · rw [hA1.push_cap hσ hge] at h2
           cases h2
-          refine .inr ⟨rfl, ?_⟩
+          refine .inr ⟨.cap, rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
           simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
 
@@ -543,9 +565,9 @@ theorem fail_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       obtain ⟨⟨yF, yE⟩, hfn, -⟩ := Option.map_eq_some_iff.1 h'
       simp only [svF, callF] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
-      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hN tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hN tl hl hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
       · have hNO : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n := fun n h => (hN n h).1
         have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
@@ -556,9 +578,9 @@ theorem fail_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         simp only at hlP hfc hfb
         obtain ⟨hArgs, -, -⟩ := fin_args hR1 hE1 hr1 hS1 hM1 hfc hfb hlP (fun i e he => by simpa using hok i e he)
         obtain ⟨f, hfd, hDF⟩ := hCF i P R hP hRr
-        rcases hDF (hgi trivial) _ hd σ1 v' r1.1 _ r1.2 fl hA1 h81 hb1 ((evFL_ok hC tl env hE.ty).2 v' evl') hArgs h2 with h | ⟨rfl, he⟩
+        rcases hDF (hgi trivial) _ hd σ1 v' r1.1 _ r1.2 fl hA1 h81 hb1 ((evFL_ok hC tl env hE.ty).2 v' evl') hArgs h2 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, evl', hfd, he, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, evl', hfd, he, bind, Except.bind]⟩
     · split at hc
       · rename_i hsR; rw [hW.x.w.1] at hsR; cases hsR
       · cases hc
@@ -612,9 +634,9 @@ theorem tfail_cont {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n
     have h' := map_err h
     rw [OwnSpec.chk_cont] at hc
     obtain ⟨⟨x1, x2⟩, hl, -⟩ := Option.bind_eq_some_iff.1 hc
-    rcases (lst_fail2 cx K fsX hf oc D hC hK2 hW).2 e (fun n _ => hAll n) te hl hE hA h8 hhb hr h' with h | ⟨rfl, he⟩
+    rcases (lst_fail2 cx K fsX hf oc D hC hK2 hW).2 e (fun n _ => hAll n) te hl hE hA h8 hhb hr h' with h | ⟨xk, rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
+    · exact .inr ⟨xk, rfl, by simp [evF, he, bind, Except.bind]⟩
 
 theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (c : Nat) (a b t e : ParSpec.Nd) (hNa : NodeOK cx K oc D G a) (hNb : NodeOK cx K oc D G b)
@@ -660,10 +682,10 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     | none =>
     simp only [stF, hsig, ifTF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
-    · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
+    · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨xk, rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [evF, ea, bind, Except.bind]⟩
-      · exact .inr ⟨rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, ea, bind, Except.bind]⟩
+      · exact .inr ⟨xk, rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
     · have hp' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
@@ -696,9 +718,9 @@ theorem tfail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       obtain ⟨b0, hcb, htr2⟩ := Option.bind_eq_some_iff.1 hc
       simp only [stF, letTF] at h
       rcases bind_err h with h1 | ⟨r1, hs1, h2⟩
-      · rcases hd_fail hFv hC hK2 hv htv hcv hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases hd_fail hFv hC hK2 hv htv hcv hE hA h8 hhb hr h1 with h | ⟨xk, rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
+        · exact .inr ⟨xk, rfl, by simp [evF, he, val, bind, Except.bind]⟩
       · have hs1' : letV K.hb (frV w v) (sv K v) ew sp H = some r1 := by rw [← letVF_eq K fsX hf, hs1]; rfl
         obtain ⟨σ1, x, evx, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1⟩ :=
           hd_ok hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv htv hcv hE hA h8 hhb hr hs1'
@@ -767,9 +789,9 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     simp only [loopRun]
     rcases bind_err h with h1 | ⟨r, h1, h2⟩
     · rcases fail_all cx K fsX hf oc D hRs hW hX hCR hCF z hC hK2 _ ks _ _ _ env ew σ sp H f tz hz0 hI.E hI.A hI.t8
-        hI.tb hr0 (map_err h1) with h | ⟨rfl, he⟩
+        hI.tb hr0 (map_err h1) with h | ⟨xk, rfl, he⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by rw [he]; rfl⟩
+      · exact .inr ⟨xk, rfl, by rw [he]; rfl⟩
     · simp only [exitF] at h1
       cases hz' : svF K fsX z ew sp H with
       | error x => rw [hz'] at h1; cases h1
@@ -794,9 +816,9 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     simp only [ite_eq_right hnz] at h
     rcases bind_err h with h1 | ⟨r1, hssF, h2⟩
     · rcases tfail_all cx K fsX hf oc D hRs hW hX hCR hCF s hC hK2 _ sk ks _ _ _ _ _ σ sp H f ts hs0 hE1 hI.A hI.t8 hI.tb
-        hr0 h1 with h | ⟨rfl, he⟩
+        hr0 h1 with h | ⟨xk, rfl, he⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by rw [he]⟩
+      · exact .inr ⟨xk, rfl, by rw [he]⟩
     have hss : st K s (decE ew) sp H = some r1 := by rw [← stF_eq K fsX hf, hssF]; rfl
     obtain ⟨σ2, out, evs, hA2, hE2, hCh2, hM2, h82, hb2, hout⟩ :=
       tail_all cx K oc D hRs hW hX hCR s hC hK2 _ sk ks _ _ _ _ _ σ sp H r1.1 r1.2 ts hs0 hE1 hI.A hI.t8 hI.tb hr0 hss
@@ -1201,7 +1223,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
               rw [defMeanRF_noself_any hT1 inp P.κ _ (by rw [hms]; exact hcl) 0 (fun _ => .error .cap)]
               rw [bodyX_noself P ds n (by rw [hda]; exact hcl) dfltF capF] at hx
               exact stepF hgn _ capF (resp_cap _) (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [oD, capF, toO] at h)
-                (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [capF] at h; subst h; exact .inr ⟨rfl, rfl⟩)
+                (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [capF] at h; subst h; exact .inr ⟨.cap, rfl, rfl⟩)
                 σ args ws sp H fl a1 a2 a3 a4 a5 hx
         | succ j ih =>
           intro σ args ws sp H fl a1 a2 a3 a4 a5 hdj hx
@@ -1239,7 +1261,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
                 exact ih σ' a' w' sp' H0 fl' b1 b2 b3 b4 b5 hle hs
               · rw [gE_out hle] at hs
                 simp only [capF, Except.error.injEq] at hs; subst hs
-                rw [gS_out (by rw [hdm']; exact hle)]; exact .inr ⟨rfl, rfl⟩
+                rw [gS_out (by rw [hdm']; exact hle)]; exact .inr ⟨.cap, rfl, rfl⟩
           | _ =>
             all_goals
               have hcl : callsLt n ds[n].body = true := by
@@ -1247,7 +1269,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
               rw [defMeanRF_noself_any hT1 inp P.κ _ (by rw [hms]; exact hcl) (j + 1) (fun _ => .error .cap)]
               rw [bodyX_noself P ds n (by rw [hda]; exact hcl) _ capF] at hx
               exact stepF hgn _ capF (resp_cap _) (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [oD, capF, toO] at h)
-                (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [capF] at h; subst h; exact .inr ⟨rfl, rfl⟩)
+                (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [capF] at h; subst h; exact .inr ⟨.cap, rfl, rfl⟩)
                 σ args ws sp H fl a1 a2 a3 a4 a5 hx
       clear stepR stepF callee hCR hRs hW hW0 hK2' hX hp'
       clear_value oc low cxf

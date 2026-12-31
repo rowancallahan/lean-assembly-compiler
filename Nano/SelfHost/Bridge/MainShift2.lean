@@ -48,6 +48,15 @@ theorem alu_sh (op : Nat) : Sim2 δ hb .w .w .w (fun a b sp H => ofO .stuck (Tem
   simp only [WR] at ha hb'; subst ha hb'
   exact ⟨rfl, hH, hB, Nat.le_refl _⟩
 
+theorem nat_sh (pn : Nat) : Sim2 δ hb .w .w .w (fun a b _ H => ofO .big ((natW pn a b).map (·, H))) (fun a b _ H => ofO .big ((natW pn a b).map (·, H))) := by
+  intro a a' b b' sp sp' H H' ha hb' hH hB hS
+  simp only [WR] at ha hb'; subst ha hb'
+  dsimp only
+  generalize natW pn _ _ = o
+  cases o with
+  | none => exact rfl
+  | some w => exact ⟨rfl, hH, hB, Nat.le_refl _⟩
+
 theorem bget_sh (hδ : δ ≤ 2 ^ 32) : Sim2 δ hb .b .w .w (fun a b sp H => ofO .stuck (bgetF hb a b sp H))
     (fun a b sp H => ofO .stuck (bgetF (hb + δ) a b sp H)) := by
   intro a a' i i' sp sp' H H' ha hi hH hB hS

@@ -1774,6 +1774,49 @@ def NodeOKS (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (G : Nat → Pr
       EnvI σ' oc.K F' Γ env ew ∧ Ch σ σ' Γ F F' env ew ∧ Mono F F' ∧ H'.top % 8 = 0 ∧ K.hb ≤ H'.top ∧
       Src σ Γ F F' env ew es rv vs ∧ (∀ x ∈ es, x ≤ 1 ∨ 4 ≤ x)
 
+theorem kOf_ww {v : List W} (h : kOf v = [.w, .w]) : ∃ a b, v = [.w a, .w b] := by
+  match v, h with | [.w a, .w b], _ => exact ⟨a, b, rfl⟩
+
+/-- `+ - *` on Nats: their kinds -/
+theorem nat_kinds {p : Nat} {ps ks : List Kd} (h10 : 10 < p) (h : primK p ps = some ks) : (p = 11 ∨ p = 12 ∨ p = 13) ∧ ps = [.w, .w] ∧ ks = [.w] := by
+  rcases kinds_cases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    first | exact absurd h10 (by decide) | (simp only [primK, Option.some.injEq] at h; exact ⟨by decide, rfl, h.symm⟩)
+
+/-- **the meaning of `+ - *` on Nats is what the code computes** (`natW`): the exact value, or the stop -/
+theorem primF_nat (cx : Ctx) {p : Nat} (hp : p = 11 ∨ p = 12 ∨ p = 13) (a b : UInt64) :
+    primF cx p [.w a, .w b] = match natW p a b with | some w => .ok [.w w] | none => .error .big := by
+  rcases hp with rfl | rfl | rfl <;> simp (config := { decide := true }) only [primF, prim, natW, ite_true, ite_false] <;> (try split) <;> rfl
+
+/-- the two operands of `+ - *` on Nats, from `lst_ok`: words, and the owners stay as they are -/
+theorem nat_args {σ : AH} {Kk : List Nat} {F yF : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env} {es : List Nat} {v : List W} {ua : List UInt64}
+    {p : Nat} (hp : p = 11 ∨ p = 12 ∨ p = 13) (hR : ResI σ Kk F Γ env ew es v ua) (hE : EnvI σ Kk F Γ env ew) (kv : kOf v = [.w, .w])
+    (hok : ∀ i e, es[i]? = some e → ∃ G, OwnSpec.ok1 G e (OwnSpec.dest (some (OwnSpec.dsP p)) (([] : List Nat).length + i)) = true)
+    (hfc : OwnSpec.finC (some (OwnSpec.dsP p)) F 0 es = some yF) : ∃ a b, (ua = [a, b]) ∧ (v = [.w a, .w b]) ∧ (yF = F) := by
+  have hds : OwnSpec.dsP p = [0, 0] := by rcases hp with rfl | rfl | rfl <;> rfl
+  rw [hds] at hok hfc
+  have ln := hR.len
+  obtain ⟨x, y, rfl⟩ := kOf_ww kv
+  obtain ⟨a, b, rfl⟩ := len2 (show ua.length = 2 by simp at ln; omega)
+  obtain ⟨e0, e1, rfl⟩ := len2 (show es.length = 2 by simp at ln; omega)
+  obtain ⟨G, hG⟩ := hok 0 e0 rfl
+  obtain ⟨G1, hG1⟩ := hok 1 e1 rfl
+  simp only [OwnSpec.dest, List.length_nil, Nat.zero_add] at hG hG1
+  simp at hG hG1
+  have hx := W.w.inj (arg_word hR hE (i := 0) rfl rfl rfl hG)
+  have hy := W.w.inj (arg_word hR hE (i := 1) rfl rfl rfl hG1)
+  subst hx hy
+  exact ⟨x, y, rfl, rfl, finC_none1 _ _ _ _ (fun j hi => by
+    simp at hi; rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl <;> simp [OwnSpec.dest]) hfc⟩
+
+/-- the walk of Gen's prim table for them -/
+theorem primS_nat (K : SC) {p : Nat} (h10 : 10 < p) (SA : SemW) : primS K p SA = fin2S SA (fun a b _ H => (natW p a b).map (·, H)) := by
+  unfold primS primF2
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h10]
+theorem primSF_nat (K : SC) {p : Nat} (h10 : 10 < p) (SA : SemWX) : primSF K p SA = fin2F SA (fun a b _ H => ofO .big ((natW p a b).map (·, H))) := by
+  unfold primSF primF2F
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h10]
+
 /-- a PRIM's bridge on `primS` -/
 theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K) (p : Nat)
     (as : List ParSpec.Nd) (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n) :
@@ -1787,8 +1830,31 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     obtain ⟨-, hk⟩ := evFL_ok hC tl env hE.ty
     obtain ⟨-, hfc, hfb⟩ := fin_some (OwnSpec.finP_fin hf)
+    by_cases h10 : 10 < p
+    · -- `+ - *` on Nats
+      obtain ⟨hp3, rfl, rfl⟩ := nat_kinds h10 hpk
+      rw [primS_nat K h10] at hs
+      unfold fin2S at hs
+      obtain ⟨⟨ua, H1⟩, hsl, hrest⟩ := Option.bind_eq_some_iff.1 hs
+      obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
+        lst_ok cx K oc D hC hK2 hW as hN tl hl hE hA h8 hhb hr hsl
+      simp only [List.nil_append] at hesA; subst hesA
+      obtain ⟨a, b, rfl, rfl, rfl⟩ := nat_args hp3 hR1 hE1 (hk v evl) hok hfc
+      cases hw : natW p a b with
+      | none => simp [hw] at hrest
+      | some w' =>
+      simp only [hw, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrest
+      obtain ⟨rfl, rfl⟩ := hrest
+      have rk0 : OwnSpec.rk p = 0 := by rcases hp3 with rfl | rfl | rfl <;> rfl
+      refine ⟨σ1, [.w w'], by simp [evF, evl, primF_nat cx hp3, hw, bind, Except.bind, pure, Except.pure],
+        hA1, ?_, hE1, hCh1, hM1, h81, hb1, by simp [Src, rk0], by simp [rk0]⟩
+      simp [ResI, VR, rk0]
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    rotate_left 9
+    · exact absurd (by decide) h10
+    · exact absurd (by decide) h10
+    · exact absurd (by decide) h10
     · -- 1
       have h0 : as = [] := hnil (by decide)
       subst h0

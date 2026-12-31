@@ -227,6 +227,8 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
           · refine fin2S_mo (svL_mo K hfs as) ?_ env
             unfold primF2; split
             · exact (bgetF_ind _).mo
+            split
+            · exact fun _ _ _ _ _ _ h _ _ => h
             · exact bpushF_mo _
   | .loop z s, env => by simp only [sv]; exact loopS_mo (st_mo K hfs z) (st_mo K hfs s) env
   | .cont _, env => fun _ _ _ _ h => by simp [sv] at h
@@ -725,8 +727,26 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
     have hNO : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D G n := fun n h => (hN n h).1
     have LE := lst_ex cx K oc D hC hK2 hW hFM as hN tl hl hE hA h8 hhb hr el
     have kv := hk va el
+    by_cases h10 : 10 < p
+    · -- `+ - *` on Nats
+      obtain ⟨hp3, rfl, rfl⟩ := nat_kinds h10 hpk
+      rw [primS_nat K h10]
+      refine ex_of_eq (fun sp => by rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
+        | [a, b] => ((natW p a b).map (·, H')).map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
+      obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
+        lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr (show svL K as ew sp H = some (r1.1, r1.2) from h1)
+      rw [el] at evl'; cases evl'
+      simp only [List.nil_append] at hesA; subst hesA
+      obtain ⟨a, b, hu, rfl, rfl⟩ := nat_args hp3 hR1 hE1 kv hok hfc
+      cases hw : natW p a b with
+      | none => simp [primF_nat cx hp3, hw] at hev
+      | some w => exact ex_some fun sp' => by simp [hu, hw]
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    rotate_left 9
+    · exact absurd (by decide) h10
+    · exact absurd (by decide) h10
+    · exact absurd (by decide) h10
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact leafS_ex _ _ H
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with

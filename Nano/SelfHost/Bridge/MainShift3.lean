@@ -181,6 +181,9 @@ theorem sv_sh : ∀ {Γ S e ks}, TyG D G True Γ S e ks →
       exact fin3F_sim (svL_sh tl) (bset_sh hδ8 hδ)
     · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
+    all_goals
+      simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF2F]
+      exact fin2F_sim (svL_sh tl) (nat_sh _)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
 theorem svH_sh : ∀ {Γ v vs}, TyGH D G True Γ v vs → ∀ {w}, vs.length = w →
     Sim δ K.hb (ER δ Γ) (LR δ vs) (letVF K.hb (frV w v) (svF K fsX v)) (letVF (K.hb + δ) (frV w v) (svF { K with hb := K.hb + δ } fsX' v))
