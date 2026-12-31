@@ -1,16 +1,20 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import CallOne
+import CallTen
 /-! # `call` meets its specification, for the tools that are done; and this can fail
-A group of tools comes in with one line in `ready_` and one in `ready_ok`. -/
+A group of tools comes in with its names in `finished` and one line in `finished_ok`. -/
 namespace Call
 open Base (Mem slice write)
 open Script (le4 eventB codeW)
 /-- the tools of which it is proved -/
-def finished : List Text := onlyWords ++ Prompt.onlyInput ++ six
+def finished : List Text := onlyWords ++ Prompt.onlyInput ++ (six ++ ten ++ [txt "cat"])
 theorem finished_ok {D : Disk} {P : Nat → Text → Option Text} (hP : Right P prog) (short : ∀ p, 254 < p.length → D p = none) : ∀ n ∈ finished, ToolOk D P n := by
   intro n h; rcases List.mem_append.1 h with h | h
   · exact only_tool hP n h
-  · exact one_tools hP short n h
+  · rcases List.mem_append.1 h with h | h
+    · rcases List.mem_append.1 h with h | h
+      · exact one_tools hP short n h
+      · exact ten_tools hP short n h
+    · rw [List.mem_singleton.1 h]; exact cat_tool hP short
 /-- **`call` meets its specification**, for every pipeline of the tools in `finished`, with any words, each also with `< FILE`; for any disk, and whatever comes -/
 theorem call_all {D : Disk} {P : Nat → Text → Option Text} (hP : Right P prog) (short : ∀ p, 254 < p.length → D p = none) {l : List (List Text × Option Text)} (hl : l ≠ []) (ok : ∀ t ∈ l, OkT t) (only : ∀ t ∈ l, ∃ n ∈ finished, t.1.head? = some n) (hT : (code l).length ≤ 60000) {left : Nat} (lf : left ≤ Shell.mostWork) (b0 : UInt8) (M : Mem) :
     Goes D P (code l) (Right' D l left) false (eventB 5 b0 left ++ code l) M :=
@@ -34,8 +38,10 @@ theorem all_end {l : List (List Text × Option Text)} (fine : l ≠ [] ∧ (∀ 
   simp only [Prod.mk.injEq] at h; unfold Right' at h1; simp only [Bool.false_eq_true, if_false] at h1; rw [h.1, h.2.1, h.2.2.1, h.2.2.2] at h1
   refine ne ?_; by_cases q : w ≤ left <;> simpa [q] using h1
 def g1 : List (List Text × Option Text) := [([txt "nl", txt "/A", txt "NIX", txt "/B"], none)]
+def g3 : List (List Text × Option Text) := [([txt "head", txt "-n", txt "1", txt "/A", txt "NIX", txt "/B"], none), ([txt "cat"], none)]
+def g4 : List (List Text × Option Text) := [([txt "sha256sum"], some (txt "/B"))]
 def g2 : List (List Text × Option Text) := [([txt "uniq", txt "/A"], none), ([txt "expand", txt "-t", txt "x"], none)]
-theorem fine_g : ∀ l ∈ [g1, g2], l ≠ [] ∧ (∀ t ∈ l, (∃ n ∈ finished, t.1.head? = some n) ∧ (∀ w ∈ t.1, ∀ b ∈ w, 32 ≤ b) ∧ ∀ f ∈ t.2, ∀ b ∈ f, 32 ≤ b) ∧ (code l).length ≤ 60000 := by decide +kernel
+theorem fine_g : ∀ l ∈ [g1, g2, g3, g4], l ≠ [] ∧ (∀ t ∈ l, (∃ n ∈ finished, t.1.head? = some n) ∧ (∀ w ∈ t.1, ∀ b ∈ w, 32 ≤ b) ∧ ∀ f ∈ t.2, ∀ b ∈ f, 32 ≤ b) ∧ (code l).length ≤ 60000 := by decide +kernel
 /-- **`nl /A NIX /B`: every end but one is refuted**: the two files without the newline at their end, the message, the status 1, the work to the last unit; with one unit too little, every end but "too much" -/
 theorem one_bites (M : Mem) :
     (∀ E, E ≠ .done 1 (2 ^ 26 - 262261) (txt "     1\ta\n     2\ta\n     3\tb\n     4\tb\n     5\tc\n") (txt "NIX: not there, there twice, damaged or slow; several disks: 1:/PATH\n") → ¬ Goes D2 P0 (code g1) (fun g e => g = false ∧ e = E) false (eventB 5 0 (2 ^ 26) ++ code g1) M) ∧
@@ -44,4 +50,11 @@ theorem one_bites (M : Mem) :
   have g : (let g := Shell.pipe (Prompt.world D2 helpText) none g1; (g.status, g.output, g.said, g.work)) = (1, txt "     1\ta\n     2\ta\n     3\tb\n     4\tb\n     5\tc\n", txt "NIX: not there, there twice, damaged or slow; several disks: 1:/PATH\n", 262261) ∧
     (let g := Shell.pipe (Prompt.world D2 helpText) none g2; (g.status, g.output, g.said, g.work)) = (1, [], [], 196661) := by decide +kernel
   exact ⟨fun E ne => all_end (fine_g _ (by simp)) (by decide) M g.1 E (by rw [if_pos (by decide)]; exact ne), fun E ne => all_end (fine_g _ (by simp)) (by decide) M g.1 E (by rw [if_neg (by decide)]; exact ne), fun E ne => all_end (fine_g _ (by simp)) (by decide) M g.2 E (by rw [if_pos (by decide)]; exact ne)⟩
+/-- **`head -n 1 /A NIX /B | cat` and `sha256sum < /B`**: the titles, the empty line between them, the name `-`; no other end -/
+theorem ten_bites (M : Mem) :
+    (∀ E, E ≠ .done 0 (2 ^ 26 - 327833) (txt "==> /A <==\na\n\n==> /B <==\nb\n") (txt "NIX: not there, there twice, damaged or slow; several disks: 1:/PATH\n") → ¬ Goes D2 P0 (code g3) (fun g e => g = false ∧ e = E) false (eventB 5 0 (2 ^ 26) ++ code g3) M) ∧
+    (∀ E, E ≠ .done 0 (2 ^ 26 - 131167) (txt "6c516cfc306e53636a409aa84780db9730490c6b3928ccab0f183a8fbc39124e  -\n") [] → ¬ Goes D2 P0 (code g4) (fun g e => g = false ∧ e = E) false (eventB 5 0 (2 ^ 26) ++ code g4) M) := by
+  have g : (let g := Shell.pipe (Prompt.world D2 helpText) none g3; (g.status, g.output, g.said, g.work)) = (0, txt "==> /A <==\na\n\n==> /B <==\nb\n", txt "NIX: not there, there twice, damaged or slow; several disks: 1:/PATH\n", 327833) ∧
+    (let g := Shell.pipe (Prompt.world D2 helpText) none g4; (g.status, g.output, g.said, g.work)) = (0, txt "6c516cfc306e53636a409aa84780db9730490c6b3928ccab0f183a8fbc39124e  -\n", [], 131167) := by decide +kernel
+  exact ⟨fun E ne => all_end (fine_g _ (by simp)) (by decide) M g.1 E (by rw [if_pos (by decide)]; exact ne), fun E ne => all_end (fine_g _ (by simp)) (by decide) M g.2 E (by rw [if_pos (by decide)]; exact ne)⟩
 end Call

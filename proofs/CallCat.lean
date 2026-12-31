@@ -72,7 +72,7 @@ theorem cat_tool {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pro
     rw [if_neg m0] at hm
     have jo : Joined (letter J.n) := .inr (.inl c99)
     have cc : ∀ l, coll (letter J.n) l = coll 98 l := fun l => by rw [c99]; unfold coll adding; simp only [show ((99 : UInt64) = 108 ∨ (99 : UInt64) = 97) = False from eq_false (by decide), show ((98 : UInt64) = 108 ∨ (98 : UInt64) = 97) = False from eq_false (by decide)]
-    obtain ⟨f1, f2, f3, f4⟩ := S.fresh
+    obtain ⟨f1, f2, f3, f4, -⟩ := S.fresh
     obtain ⟨nm, rest, hr⟩ := List.exists_cons_of_ne_nil c3
     have ht : target 3 (letter J.n) s = place 99 0 0 := by unfold target; rw [if_neg (by decide), c99, f2, f3]
     have l32 := S.same.fits.small.lf

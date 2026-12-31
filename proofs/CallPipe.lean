@@ -165,7 +165,7 @@ theorem pipe_ok {D : Disk} {P : Nat → Text → Option Text} {R : Bool → End 
       have JO : Job.Ok ⟨T, pre, n, args, fileCode none ++ code l, pre.length + (1 + Shell.size (n :: args) + (fileCode none).length), said, inp⟩ :=
         ⟨by rw [tp, code_cons], file_stops none l, kn, big, ⟨by show pre.length + 1 + Shell.size (n :: args) ≤ pre.length + (1 + Shell.size (n :: args) + (fileCode none).length); omega, by show pre.length + (1 + Shell.size (n :: args) + (fileCode none).length) ≤ T.length; omega⟩, sm⟩
       have hg : first (Prompt.world D helpText) inp (n :: args) none = (Prompt.tool D helpText (n :: args) inp, 0) := rfl
-      refine tk R _ x e M s0 JO rfl G hx ⟨S0, so, sb, ⟨hs.ng, hs.at_⟩, si, rfl, rfl, rfl, rfl⟩ hm ?_ ?_
+      refine tk R _ x e M s0 JO rfl G hx ⟨S0, so, sb, ⟨hs.ng, hs.at_⟩, si, rfl, rfl, rfl, rfl, rfl⟩ hm ?_ ?_
       · intro z; refine mt.much ?_; rw [pipe_cons, hg]; have z : s.lf.toNat < (Prompt.tool D helpText (n :: args) inp).work := z; dsimp only; split <;> dsimp only <;> omega
       · intro z x' e' M' s' j N a1 a2 a3 a4
         have z : (Prompt.tool D helpText (n :: args) inp).work ≤ s.lf.toNat := z
@@ -212,7 +212,7 @@ theorem pipe_ok {D : Disk} {P : Nat → Text → Option Text} {R : Bool → End 
           exact ⟨⟨F.small.ph, F.small.lf, F.small.a, by show (UInt64.ofNat f'.length + 1).toNat < _; omega, F.small.ne, F.small.ng, F.small.g0, F.small.cu, F.small.mi, F.small.th, F.small.co, F.small.st⟩, F.words, F.own⟩
         have S1 : Same T n pre.length (pre.length + (1 + Shell.size (n :: args) + (fileCode (some fn)).length)) said { s0 with ph := 1, lf := lf, cu := z + 1, o := [], b := [], ni := UInt64.ofNat f'.length + 1 } :=
           ⟨F1, S0.at_, S0.ends, S0.g0, ⟨by have := pot.1; show _ + 80 * lf.toNat ≤ _; omega, pot.2⟩⟩
-        refine tk R _ x' e' M' _ (J0 f' h') rfl G a1 ⟨S1, rfl, rfl, s0'.kept a4 (by omega) (.inr (by show 0x300000 + _ ≤ 0x800000; omega)) rfl, ⟨n1, a5⟩, rfl, rfl, rfl, rfl⟩ a7 ?_ ?_
+        refine tk R _ x' e' M' _ (J0 f' h') rfl G a1 ⟨S1, rfl, rfl, s0'.kept a4 (by omega) (.inr (by show 0x300000 + _ ≤ 0x800000; omega)) rfl, ⟨n1, a5⟩, rfl, rfl, rfl, rfl, rfl⟩ a7 ?_ ?_
         · intro q; have q : lf.toNat < (Prompt.tool D helpText (n :: args) (some f')).work := q
           refine wk _ _ (g1 f' h h') ?_; unfold Shell.reading; omega
         · intro q x'' e'' M'' s'' j N b1 b2 b3 b4

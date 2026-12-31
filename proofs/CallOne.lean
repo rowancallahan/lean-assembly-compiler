@@ -190,7 +190,7 @@ theorem one_tool {D : Disk} {P : Nat → Text → Option Text} (hP : Right P pro
     · rw [if_neg q, if_neg q2] at W
       intro x e M s' hx S2 e1 _ _ _ _ _ hm
       rw [three] at hm
-      obtain ⟨f1, f2, f3, f4⟩ := S2.fresh
+      obtain ⟨f1, f2, f3, f4, -⟩ := S2.fresh
       obtain ⟨nm, rest, hr⟩ := List.exists_cons_of_ne_nil c3
       have ht : target 3 (letter J.n) s' = cOL := UInt64.toNat_inj.1 (by rw [show target 3 (letter J.n) s' = place (letter J.n) s'.co s'.th from rfl, place_joined jo, f3]; rfl)
       have l32 := S.same.fits.small.lf
