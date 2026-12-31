@@ -99,7 +99,7 @@ theorem t322_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
   obtain ⟨-, ⟨b0, rfl⟩ | ⟨b', m'', b3, -, rfl, -⟩⟩ := name_cases ht h2
   · by_cases a : b = 37 <;> simp [b0, a]
   · by_cases a : b = 37 <;> simp [b3, a]
-theorem nc_le (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isM ss c = true) : nc ss c ≤ 255 := by
+theorem nc_le (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isM ss c = true) : nc ss c ≤ 244 := by
   obtain ⟨_, _, _, _, _, _, _, _, n, _, _, _, _, _, _, h62, _⟩ := h.ctr Wd he; omega
 
 /-! ### a constructor's name -/
@@ -384,7 +384,7 @@ theorem bits_add {m : UInt64} {l : List Nat} {N k : Nat} (h : (∀ k, m.toNat.te
     · exact hk
     · exact h.2 j hj
 
-theorem lt63 {N : Nat} (hN : N ≤ 255) : UInt64.ofNat N < 63 ↔ N ≤ 62 := by
+theorem lt63 {N : Nat} (hN : N ≤ 244) : UInt64.ofNat N < 63 ↔ N ≤ 62 := by
   rw [UInt64.lt_iff_toNat_lt]; simp only [UInt64.toNat_ofNat', UInt64.reduceToNat]; omega
 /-- the constructors `l` of a type with more than 62 are the first ones, and there is none twice -/
 theorem firsts {l : List Nat} {N : Nat} (h1 : ∀ k ∈ l, k < N) (h2 : ∀ k, l.contains k = decide (k < l.length)) : l.length ≤ N := by
@@ -392,7 +392,7 @@ theorem firsts {l : List Nat} {N : Nat} (h1 : ∀ k ∈ l, k < N) (h2 : ∀ k, l
   · omega
   have : l.contains (l.length - 1) = true := by rw [h2]; simp; omega
   have := h1 _ (by simpa using this); omega
-theorem mask_full {m : UInt64} {l : List Nat} {N : Nat} (h : MaskR m l N) (hN : N ≤ 255) : m = i26 (UInt64.ofNat N) ↔ (List.range N).all l.contains = true := by
+theorem mask_full {m : UInt64} {l : List Nat} {N : Nat} (h : MaskR m l N) (hN : N ≤ 244) : m = i26 (UInt64.ofNat N) ↔ (List.range N).all l.contains = true := by
   obtain ⟨h1, h2⟩ := h
   unfold i26
   by_cases c : N ≤ 62
@@ -404,7 +404,7 @@ theorem mask_full {m : UInt64} {l : List Nat} {N : Nat} (h : MaskR m l N) (hN : 
   · intro e k hk; rw [h2.2, e]; simpa using hk
   · intro e; have := e (N - 1) (by simp; omega); rw [h2.2] at this; simp at this; omega
 /-- the arm of `k` may come behind `m` -/
-theorem mask_bit {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 255) : i24 (UInt64.ofNat N) (UInt64.ofNat k) m = 0 ↔ ¬ (l.contains k = true ∨ (62 < N ∧ k ≠ l.length)) := by
+theorem mask_bit {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 244) : i24 (UInt64.ofNat N) (UInt64.ofNat k) m = 0 ↔ ¬ (l.contains k = true ∨ (62 < N ∧ k ≠ l.length)) := by
   obtain ⟨h1, h2⟩ := h
   unfold i24
   by_cases c : N ≤ 62
@@ -414,7 +414,7 @@ theorem mask_bit {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk :
   have e : (UInt64.ofNat k == m) = decide (k = l.length) := by
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, h2.1]; simp; omega
   rw [e, h2.2]; by_cases a : k = l.length <;> simp [a]; omega
-theorem mask_add {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 255) (hs : ¬ (l.contains k = true ∨ (62 < N ∧ k ≠ l.length))) :
+theorem mask_add {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 244) (hs : ¬ (l.contains k = true ∨ (62 < N ∧ k ≠ l.length))) :
     MaskR (i25 (UInt64.ofNat N) (UInt64.ofNat k) m) (k :: l) N := by
   obtain ⟨h1, h2⟩ := h
   unfold i25
@@ -474,8 +474,8 @@ theorem ar_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UI
   simp only [arity, r, UInt64.reduceToNat]; omega
 /-- the constructors `l` of the type `c` stand from `i` up to `then` -/
 inductive ArmAt (t u : Buf) (h c : UInt64) : UInt64 → List Nat → Prop
-  | one {i k} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 255 → bget t (t382 t i) = 33 → i.toNat + 1 < (t382 t i).toNat → (t382 t i).toNat < t.length → ArmAt t u h c i [k]
-  | more {i k l} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 255 → bget t (t382 t i) = 18 → i.toNat + 1 < (t382 t i).toNat → (t382 t i + 1).toNat = (t382 t i).toNat + 1 → l ≠ [] →
+  | one {i k} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 244 → bget t (t382 t i) = 33 → i.toNat + 1 < (t382 t i).toNat → (t382 t i).toNat < t.length → ArmAt t u h c i [k]
+  | more {i k l} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 244 → bget t (t382 t i) = 18 → i.toNat + 1 < (t382 t i).toNat → (t382 t i + 1).toNat = (t382 t i).toNat + 1 → l ≠ [] →
       ArmAt t u h c (t382 t i + 1) l → ArmAt t u h c i (k :: l)
 theorem ArmAt.len {h c i l} (H : ArmAt t u h c i l) : i.toNat + l.length < t.length ∧ l ≠ [] := by
   induction H with

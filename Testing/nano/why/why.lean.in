@@ -565,7 +565,7 @@ def e66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 16 then «`_` cannot stand here»(o)
   else if v == 17 then «this type after `let` is not supported»(o)
   else if v == 18 then «two names collide here»(o)
-  else if v == 19 then «this type is not supported, or a field or constructor does not fit it, or it has more than 255 constructors»(o)
+  else if v == 19 then «this type is not supported, or a field or constructor does not fit it, or it has more than 244 constructors»(o)
   else if v == 21 then «nano cannot see the type of a number here: write its type, as in `(8 : UInt64)`»(o)
   else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
   else if h == 1 then «the head of this definition does not fit nano: names, types or the order of the arguments»(o)

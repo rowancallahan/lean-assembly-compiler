@@ -28,5 +28,6 @@ run dnatural python3 "$H/natural.py" "$CH" "$O/dnatural"
 for d in facts natural attack wordtok sums grid; do run "binary-$d" python3 "$H/../enumnative/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
 run many python3 "$H/many.py" Testing/nano/v2self/B2.bin "$O/nanorun" "$O/many"   # 60 matches of each kind and 60 structures in 896 MB
 run front python3 Testing/scripts/front.py "$O/nanorun" Testing/nano/v2self/B2.bin "$O/attack" "$O/natural"   # the same verdict with unrelated declarations in front
+run copy python3 "$H/../structnative/copy.py" "$CH" "$O/copy" "$O/nanorun" Testing/nano/v2self/B2.bin   # `let q := p` and `match p` of a variable
 run plant python3 "$H/plant.py" "$O"
 echo "optionnative: OK"

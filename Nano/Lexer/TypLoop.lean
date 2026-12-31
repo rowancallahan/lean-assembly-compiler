@@ -199,7 +199,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         simp only [expr, c0, ite_true]
       rw [ES, EX]
       by_cases hend : bget t i = 6 → i.toNat + 1 < t.length
-      · exact rest hf (t224_ok ht hu' Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hpa hw h)
+      · exact rest hf (t224_ok ht (by omega) (by omega) Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hpa hw h)
       · -- the text ends after `(`
         have q6 : bget t i = 6 := by
           rcases Classical.em (bget t i = 6) with h | h

@@ -379,6 +379,17 @@ def keep (s : S) (p : W) (i j : Nat) : W := ((s.flds.drop i).take (j - i)).flatM
 /-- the values of the fields from `i` on, a `,` before each -/
 def tail (s : S) (p : W) (i : Nat) : W := (s.flds.drop i).flatMap fun f => [15] ++ sub p f.val
 
+/-- the fields of a structure, or those of all constructors of a sum (without the constructor's number) -/
+def flds (ss : List S) (c : Nat) : List Fld := match row ss c with | some s => if s.ctrs = [] then s.flds else s.flds.tail | none => []
+/-- the `let`s of `let x := y ;` with a variable `y` of a structure or a sum `c`: one for the constructor's number, `let x.c := y.c ;`, one for each field, and those that split a field `x.f`.
+(As with any other value, `x` could be bound to the tuple of the fields and then split; but that takes a new place for the rest of the tuple after every field) -/
+def copy (ss : List S) (c : Nat) (x y : W) : W :=
+  (if isM ss c then match row ss c with | some s => [2] ++ sub x (dot s.name) ++ [9] ++ sub y (dot s.name) ++ [13] | none => [] else []) ++
+  (flds ss c).flatMap fun f => [2] ++ sub x (dot f.name) ++ [9] ++ sub y f.val ++ [13] ++ sub x (splitW ss f.ty (dot f.name))
+/-- `y ;` with a variable `y` of such a type: its name, its type, the rest -/
+def whole (ss : List S) (env : List (W × Nat)) (ts : W) : Option (W × Nat × W) := (name ts).bind fun (y, r) => match r with
+  | 13 :: r1 => if (pieces y.tail).length ≠ 1 then none else (env.lookup y).bind fun c => if c < 5 ∨ isE ss c = true then none else some (y, c, r1)
+  | _ => none
 /-- `x :=` where field `x` of type `c` must come -/
 def fldEq (ss : List S) (c : Nat) (r : W) : Option (Nat × Fld × W) :=
   (name r).bind fun (x, r1) => match r1 with
@@ -402,7 +413,9 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
       | _ => none
     | _ => (name r).bind fun (x, r1) => if !okVar ss x then none else
       match r1 with
-      | 9 :: r2 => some ([2] ++ x ++ [9], push s (.letv x (if x = MUW ∧ (opens r2).head? ≠ some 14 then 2 else 0)) 0 1, r2)
+      | 9 :: r2 => match whole ss s.env r2 with
+        | some (y, c, r3) => some (copy ss c x y, after s [(x, c)], r3)
+        | none => some ([2] ++ x ++ [9], push s (.letv x (if x = MUW ∧ (opens r2).head? ≠ some 14 then 2 else 0)) 0 1, r2)
       | 8 :: r2 => (named ss r2).bind fun (c, r3) => match r3 with
         | 9 :: r4 => if isE ss c then some ([2] ++ x ++ [9] ++ UID ++ [6], push s (.letv x 1) c 0, r4)
           else if (opens r4).head? = some 2 then some ([2] ++ x ++ [9] ++ tid ss c ++ [6], push s (.letv x 1) c 0, r4)
@@ -668,7 +681,7 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => (ctrF ss (r1.length + 1) r1).bind fun (cs, r2) =>
-        if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 255 < cs.length ∨ ctrsOk (cs.map (·.1)) = false then none else
+        if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 244 < cs.length ∨ ctrsOk (cs.map (·.1)) = false then none else
         let s := if cs.all (·.2.isEmpty) then mkE n (cs.map (·.1)) (w != WHE) else mkM ss n cs
         (top f (addT ss s) ds r2).map (defT ss s r2 ++ ·)
       | [] => none

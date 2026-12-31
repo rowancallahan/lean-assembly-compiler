@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypLet: `let` where an operand must come (`t215`), types (`t231` to `t233`). -/
-import Nano.Lexer.TypPar
+import Nano.Lexer.TypCopy
 namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
@@ -402,15 +402,12 @@ theorem t385_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c
       simp only [c0, ite_false]
       show bpush _ 0 = _
       rw [N]; simp only [tid, hO, bpush, show ¬ cn = 5 by omega, ite_true, ite_false]; cases row ss (cn - 1) <;> simp
-theorem kd_e {c : Nat} : 2 < kd ss c ↔ isE ss c = true := by
-  cases h : isM ss c with
-  | true => rw [kd_gt h]; revert h; unfold isM isSum isE; cases row ss c <;> simp; intro h; simp [h]
-  | false => rw [kd0.2 h]; revert h; unfold isM isE; cases row ss c <;> simp; intro h; simp [h]
 /-- `t215` -/
-theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
+theorem t215_ok (ht : Txt t) (hu3 : u.length < 33553000) (h4 : 4 ≤ u.length) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hc0 : s.c = 0)
     {i : UInt64} (h2 : bget t i = 2) (hia : inArgs s = false) (hl : ¬ 1 < s.l) (o : W) :
     StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t215 t u r i o) := by
   have L := ht.1
+  have hu : u.length < 33554000 := by omega
   obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, S, hh, -⟩ := H.look hu
   have r5 := A.rd (by omega) 5 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5
@@ -526,7 +523,22 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           by_cases k9 : bget t x = 9
           · obtain ⟨x1, x2, x3⟩ := word_at k9 (by decide) L
             rw [x3]
-            simp only [k9, show ¬ ((9 : UInt64) = 8) by decide, ite_false, show ¬ ((0 : UInt64) = 10) by decide, ite_true]
+            have I := i28_ok (ds := ds) ht (by omega) Wd S hh (i := x + 1)
+            simp only
+            cases ew : whole ss s.env (t.drop (x + 1).toNat) with
+            | some q' =>
+              obtain ⟨y, c, r3⟩ := q'
+              rw [ew] at I; simp only at I; obtain ⟨Tc, c5, cE, Ny, rfl, j1, j2⟩ := I
+              have v0 : 0 < i28 t u h (x + 1) := by
+                have := (Tc.pos Wd).2.1; rw [UInt64.lt_iff_toNat_lt]; show 0 < _; omega
+              simp only [k9, ite_true, v0]
+              generalize i28 t u h (x + 1) = v at Tc v0 ⊢
+              have C := lets_ok ht (by omega) Wd (x := i + 2) (y := x + 2) Tc c5 cE ⟨m, _, rfl, hm⟩ (by rw [show x + 2 = x + 1 + 1 by grind]; exact Ny) o
+              refine .inr ⟨C, _, ?_, by omega, j2, rfl⟩
+              exact let_ok hu3 H (by rw [← inArgs_top]; exact hia) hc0 Wd (w := [_, _, _, _]) (env := [(_, c)]) (t205_eq _ _ _ _ _) (Nat.le_of_ble_eq_true rfl) (by rw [t205_eq]; exact scope_cons hu h4 S Nx Cx Tc) (by show (UInt64.ofNat u.length).toNat < _; simp; omega) _
+            | none =>
+            rw [ew] at I; simp only at I
+            simp only [k9, I, show ¬ ((0 : UInt64) < 0) by decide, show ¬ ((9 : UInt64) = 8) by decide, ite_false, show ¬ ((0 : UInt64) = 10) by decide, ite_true]
             have O4 := t324_ok (t := t) L (k := 14) (by decide) (by decide) 16777216 (x + 1) (by omega)
             generalize t324 16777216 t (x + 1) = x4 at O4 ⊢
             have B : (if bget t (i + 1 + 2) = 36 then if x = i + 1 + 4 then if bget t x4 = 14 then (0 : UInt64) else 2 else 0 else 0) =
@@ -598,8 +610,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
             · rename_i r2 e; exact absurd e (word_no k8)
             · simp only [k8, ite_false, show ¬ ((0 : UInt64) = 10) by decide, k9]; exact t209_rej _ _ _ _ _ _ _ _
         · simp only [ox, Bool.false_eq_true, ite_false, ite_true]; exact step_rej (rej0 _)
-    · simp only [name_no h14, Option.bind_none]
-      split
-      · exact rej0 _
-      · exact rej0 _
+    · rw [name_no h14, Option.bind_none]
+      refine iteInduction (motive := fun p => StepOk t ss P ds u o i none p) (fun _ => rej0 _) (fun _ => ?_)
+      simp only [h14, ite_false]; exact rej0 _
 end TypSound

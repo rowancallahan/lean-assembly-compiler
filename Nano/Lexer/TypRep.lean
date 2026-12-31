@@ -41,7 +41,6 @@ def FldR (t : Buf) (ss : List S) (P : List UInt64) (f : Fld) (x p : UInt64) : Pr
 def ParR (P : List UInt64) (c : Nat) (_ p : UInt64) : Prop := TyR P c p
 
 /-- fields (without the number of a sum's constructor) and templates of a type; the plain types have none and the variable itself -/
-def flds (ss : List S) (c : Nat) : List Fld := match row ss c with | some s => if s.ctrs = [] then s.flds else s.flds.tail | none => []
 def valT (ss : List S) (c : Nat) : W := match row ss c with | some s => s.val | none => [H, 0]
 def splT (ss : List S) (c : Nat) : W := match row ss c with | some s => s.split | none => []
 /-- the row `p` of the type `c`, with its fields and templates -/
@@ -58,7 +57,7 @@ def cends : Nat → List W → List Nat → List (W × Nat)
 def knd (s : S) : UInt64 := if s.ctrs = [] then 0 else if s.flds = [] then (if s.eq then 4 else 3) else if s.opt then 2 else 1
 /-- what the row `p` says about constructors.  The type template of an enum is the one of the plain types, at 1; that of another type does not stand before 24 -/
 def EnR (t u : Buf) (p : UInt64) (s : S) : Prop := ∃ a a0 f e : UInt64,
-  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 255 ∧
+  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 244 ∧
   (if s.flds = [] then s.ctrs ≠ [] ∧ a0 = 1 else 24 ≤ a0.toNat) ∧ (s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) ∧ (s.eq = true → s.flds = []) ∧ (s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
 /-- the rows of the plain types and of the structures -/
 structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
@@ -78,6 +77,8 @@ structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
   /-- the type's words are not longer than a value's -/
   tl : ∀ (k : Nat) s, ss[k]? = some s → s.type.length ≤ s.val.length
   sum : ∀ (k : Nat) s, ss[k]? = some s → (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length
+  /-- the splitting contains the fields' names and splittings -/
+  spl : ∀ (k : Nat) s, ss[k]? = some s → ((flds ss (k + 5)).map fun f => f.name.length + (splitW ss f.ty (TypSpec.dot f.name)).length).sum ≤ s.split.length
 
 /-! ### the scope: a list of names from the row `h` on -/
 inductive Chain (t u : Buf) : UInt64 → List (W × UInt64) → Prop
@@ -119,7 +120,7 @@ theorem World.app (H : World t ss P u) (w : W) : World t ss P (u ++ w) :=
     have := H.base.lt; simp only [List.length_cons] at this
     rw [BufL.bget_eq_getD, BufL.bget_eq_getD]; simp only [UInt64.toNat_zero, List.getD_eq_getElem?_getD]; rw [List.getElem?_append_left (by omega)]
   ⟨by rw [e]; exact H.base.app w, by rw [e]; exact H.flag, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w,
-    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.op k p s h1 h2 h3).imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.tl, H.sum⟩
+    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.op k p s h1 h2 h3).imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.tl, H.sum, H.spl⟩
 theorem Chain.app {h l} (H : Chain t u h l) (w : W) : Chain t (u ++ w) h l := by
   induction H with
   | nil => exact .nil

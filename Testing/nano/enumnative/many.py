@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""many.py CHECK OUT [NANORUN B2.bin [SEED]] : types with 1 to 256 constructors and `match` on them, on both sides of the borders (62: above it the arms stand in the order of the declaration; 255: the most).  UNPROVEN test glue.
+"""many.py CHECK OUT [NANORUN B2.bin [SEED]] : types with 1 to 256 constructors and `match` on them, on both sides of the borders (62: above it the arms stand in the order of the declaration; 244: the most; Lean refuses a constructor with fields whose number is above 244).  UNPROVEN test glue.
 Every program gives the value of its match for EVERY constructor.  What nano must accept is computed here from the arms; an accepted one must have Lean's values, in the front end and in the compiler."""
 import os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/../texts"); import texts, both
@@ -30,17 +30,17 @@ def good(n, arms, ar):
             seen.append(i)
         full = len(seen) == n
     return full
-def add(n, kind, arms): T.append(("+" if n <= 255 and good(n, arms, decl(n, kind)[1]) else "-") + prog(n, kind, arms))
+def add(n, kind, arms): T.append(("+" if n <= 244 and good(n, arms, decl(n, kind)[1]) else "-") + prog(n, kind, arms))
 def cut(l, ar):   # some neighbours without fields in one arm
     o = []
     while l:
         k = r.choice([1, 1, 1, 2, 5]); k = next((j for j in range(k) if ar[l[j:j + 1][0] if j < len(l) else 0]), k) or 1; o.append(l[:k]); l = l[k:]
     return o
 Q = os.environ.get("QUICK") == "1"   # only the order rule with 63 constructors: for ../optionnative/plant.py
-for n in (63,) if Q else (2, 61, 62, 63, 64, 65, 66, 100, 127, 128, 129, 254, 255, 256, 300):
+for n in (63,) if Q else (2, 61, 62, 63, 64, 65, 66, 100, 127, 128, 129, 243, 244, 245, 246, 255, 256, 300):
     for kind in ("enum",) if Q else ("enum", "eq", "sum"):
         A = [[i] for i in range(n)]; add(n, kind, A)
-        if n not in (62, 63, 100, 255): continue
+        if n not in (62, 63, 100, 244): continue
         add(n, kind, cut(list(range(n)), decl(n, kind)[1]))
         i = r.randrange(n - 1); add(n, kind, A[:i] + [A[i + 1], A[i]] + A[i + 2:])       # two in the other order
         if kind == "eq": continue

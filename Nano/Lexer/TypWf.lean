@@ -91,7 +91,9 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isM ss c = false → s.fld
         split at H
         · cases H
         split at H
-        · exact L H
+        · split at H
+          · cases e1 H; exact ⟨h.1, h.2⟩
+          · exact L H
         · simp only [Option.bind_eq_some_iff, Prod.exists] at H
           obtain ⟨c, r3, -, H⟩ := H
           split at H

@@ -102,6 +102,10 @@ theorem Scope.newG {ss' : List S} {P' : List UInt64} {ds' : List D} {h x p y z :
   cases L
   exact ⟨[], (n, p) :: g, .cons (by omega) le (At.left (b := [y, z]) A) N C, .nil, G' g G K⟩
 
+theorem Rows.mem {α} {R : α → UInt64 → UInt64 → Prop} {a b : UInt64} {l : List α} (H : Rows R u a b l) : ∀ f ∈ l, ∃ x p, R f x p := by
+  induction H with
+  | nil => simp
+  | cons _ h _ ih => intro f hf; rcases List.mem_cons.1 hf with rfl | hf; exact ⟨_, _, h⟩; exact ih f hf
 /-! ### the row of a new type -/
 /-- the last one, or an old one -/
 theorem snoc_at {α : Type} {l : List α} {y z : α} {k : Nat} (hk : (l ++ [y])[k]? = some z) : (k < l.length ∧ l[k]? = some z) ∨ (k = l.length ∧ z = y) := by
@@ -118,10 +122,11 @@ theorem newT (Wd : World t ss P u) {h x p fa b p0 p1 p2 p3 c0 c1 : UInt64} (Sc :
     (ha : 10 ≤ fa.toNat) (R : Rows (FldR t ss P) (u ++ w) fa b (if s.ctrs = [] then s.flds else s.flds.tail))
     (T0 : At (u ++ w) p0.toNat s.type) (T1 : At (u ++ w) p1.toNat s.val) (T2 : At (u ++ w) p2.toNat s.split)
     (e1 : p1.toNat = p0.toNat + s.type.length) (e2 : p2.toNat = p1.toNat + s.val.length) (e3 : p3.toNat = p2.toNat + s.split.length) (e4 : p3.toNat < 16777216)
-    (hc0 : 10 ≤ c0.toNat) (C : Rows (CtrR t) (u ++ w) c0 c1 (cends fa.toNat s.ctrs s.ars)) (h62 : s.ctrs.length ≤ 255)
+    (hc0 : 10 ≤ c0.toNat) (C : Rows (CtrR t) (u ++ w) c0 c1 (cends fa.toNat s.ctrs s.ars)) (h62 : s.ctrs.length ≤ 244)
     (k1 : if s.flds = [] then s.ctrs ≠ [] ∧ p0 = 1 else 24 ≤ p0.toNat) (k2 : s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) (k3 : s.eq = true → s.flds = []) (k4 : s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
     (op : s.opt = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if s.opt then 1 else 0)
-    (th : ∀ w ∈ s.type, w ≠ 256) (tl : s.type.length ≤ s.val.length) (sum : (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length) :
+    (th : ∀ w ∈ s.type, w ≠ 256) (tl : s.type.length ≤ s.val.length) (sum : (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length)
+    (spl : ((if s.ctrs = [] then s.flds else s.flds.tail).map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length).sum ≤ s.split.length) :
     World t (ss ++ [s]) (P ++ [p]) (u ++ w) ∧ Scope t (ss ++ [s]) (P ++ [p]) ds (u ++ w) p [] := by
   have Wd' : World t ss P (u ++ w) := Wd.app w
   have hl := Wd.len
@@ -130,7 +135,7 @@ theorem newT (Wd : World t ss P u) {h x p fa b p0 p1 p2 p3 c0 c1 : UInt64} (Sc :
   have b0 : bget (u ++ w) 0 = bget u 0 := by
     rw [BufL.bget_eq_getD, BufL.bget_eq_getD]; simp only [UInt64.toNat_zero, List.getD_eq_getElem?_getD]; rw [List.getElem?_append_left (by omega)]
   have e0 : row (ss ++ [s]) (P.length + 5) = some s := by rw [hl]; exact row_new
-  refine ⟨⟨Wd'.base, fun _ => ?_, by simp [hl], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨Wd'.base, fun _ => ?_, by simp [hl], ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [b0]
     by_cases h0 : ss = []
     · rw [fl h0]; subst h0; simp [isO, row]
@@ -190,6 +195,16 @@ theorem newT (Wd : World t ss P u) {h x p fa b p0 p1 p2 p3 c0 c1 : UInt64} (Sc :
     rcases snoc_at hk with ⟨-, h⟩ | ⟨-, rfl⟩
     · exact Wd.sum _ _ h
     · exact sum
+  · intro k s' hk
+    have same : ∀ {l : List Fld}, (∀ f ∈ l, f.ty < ss.length + 5) → (l.map fun f => f.name.length + (splitW (ss ++ [s]) f.ty (dot f.name)).length) = l.map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length :=
+      fun h => List.map_congr_left fun f hf => by unfold splitW; rw [row_old (h f hf)]
+    rcases snoc_at hk with ⟨h0, h⟩ | ⟨rfl, rfl⟩
+    · have e : flds (ss ++ [s]) (k + 5) = flds ss (k + 5) := by unfold flds; rw [row_old (by omega)]
+      have hq : P[k]? = some P[k] := List.getElem?_eq_getElem (by omega)
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, -, -, R1, -⟩ := Wd.row k _ hq
+      rw [e, same fun f hf => by obtain ⟨_, _, h⟩ := R1.mem f hf; exact h.2.2.1.old hl]; exact Wd.spl _ _ h
+    · have e : flds (ss ++ [s']) (ss.length + 5) = if s'.ctrs = [] then s'.flds else s'.flds.tail := by unfold flds; rw [row_new]
+      rw [e, same fun f hf => by obtain ⟨_, _, h⟩ := R.mem f hf; exact h.2.2.1.old hl]; exact spl
   · have le := Sc.le (by omega)
     have A4 : At (u ++ w) p.toNat [h, x, 2, p] := At.left (b := [fa, b, p0, p1, p2, p3, c0, c1, knd s]) A
     exact (Sc.app w).newG (y := 2) (z := p) (by omega) N A4 fun g G K => ⟨Glob.newS (s := s) hl G hd A4, K.newS (At.left (b := [p]) A4)⟩
@@ -227,11 +242,20 @@ theorem Rows.move {α} {R : α → UInt64 → UInt64 → Prop} {z v : Buf} {a b 
 def mkT (ss : List S) (n : W) (fs : List (W × Nat)) (cs : List W) (ar : List Nat) (op : Bool) : S := { mkS ss n fs with ctrs := cs, ars := ar, opt := op }
 
 /-! ### the templates of a structure -/
+theorem sub_sum {a b : List Nat} (h : a.Sublist b) : a.sum ≤ b.sum := by
+  induction h with
+  | slnil => simp
+  | cons _ _ ih => simp only [List.sum_cons]; omega
+  | cons_cons _ _ ih => simp only [List.sum_cons]; omega
+/-- the splitting names every field -/
+theorem splits_ge : ∀ (l : List Fld) (j : Nat) (cur : W), (l.map fun f => f.name.length).sum ≤ (splits j cur l).length
+  | [], _, _ => by simp
+  | [a], _, _ => by unfold splits; simp [dot]; omega
+  | [a, b], _, _ => by unfold splits; simp [dot]; omega
+  | a :: b :: c :: l, j, cur => by
+    have := splits_ge (b :: c :: l) (j + 1) (rest j)
+    unfold splits; simp only [List.map_cons, List.sum_cons, List.length_append, dot, List.length_cons, List.length_drop] at this ⊢; omega
 theorem dot_ge (n : W) : 2 ≤ (dot n).length := by unfold dot; simp
-theorem Rows.mem {α} {R : α → UInt64 → UInt64 → Prop} {a b : UInt64} {l : List α} (H : Rows R u a b l) : ∀ f ∈ l, ∃ x p, R f x p := by
-  induction H with
-  | nil => simp
-  | cons _ h _ ih => intro f hf; rcases List.mem_cons.1 hf with rfl | hf; exact ⟨_, _, h⟩; exact ih f hf
 /-- the words of a type are not more than those of a value of it -/
 theorem tyW_val (Wd : World t ss P u) (c : Nat) (n : W) : (tyW ss c).length ≤ (valW ss c (dot n)).length := by
   have h := dot_ge n
@@ -250,7 +274,7 @@ theorem tyW_val (Wd : World t ss P u) (c : Nat) (n : W) : (tyW ss c).length ≤ 
 theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a k : UInt64} {n : W} {fs : List (W × Nat)} {cs : List W} {ar : List Nat} {op : Bool} {z : Buf} (Sc : Scope t ss P ds u h []) (x0 : x ≠ 0) (N : Nm t x n)
     (hd : ds.find? (fun d => d.name == n) = none) (h47 : 60 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (FldR t ss P) u a (bsize u) (fs.map (mkF ss))) (hu : u.length < 33554432) (hf : fs ≠ [])
     (hco : cost (fs.map (mkF ss)) ≤ 2 * t.length) (hk : k = knd (mkT ss n fs cs ar op)) (hz : z.length ≤ 600) (C : if cs = [] then z = [] else 2 ≤ z.length ∧ Rows (CtrR t) z 2 (bsize z) (cends (a.toNat + 2) cs ar))
-    (h62 : cs.length ≤ 255) (k2 : cs ≠ [] → fs.length = ar.sum + 1) (k4 : op = true → cs ≠ []) (hop : op = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if op then 1 else 0) :
+    (h62 : cs.length ≤ 244) (k2 : cs ≠ [] → fs.length = ar.sum + 1) (k4 : op = true → cs ≠ []) (hop : op = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if op then 1 else 0) :
     (t252 t h x a (bsize u) k z u).length < 2 ^ 62 ∧ u.length + 13 ≤ (t252 t h x a (bsize u) k z u).length ∧ (∃ w, t252 t h x a (bsize u) k z u = u ++ w) ∧ ((t252 t h x a (bsize u) k z u).length ≤ 16777216 →
       World t (ss ++ [mkT ss n fs cs ar op]) (P ++ [bsize (t252 t h x a (bsize u) k z u) - 13]) (t252 t h x a (bsize u) k z u) ∧
       Scope t (ss ++ [mkT ss n fs cs ar op]) (P ++ [bsize (t252 t h x a (bsize u) k z u) - 13]) ds (t252 t h x a (bsize u) k z u) (bsize (t252 t h x a (bsize u) k z u) - 13) []) := by
@@ -329,7 +353,7 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a k : UInt64} {n : W} {f
       simp only [h, ite_false]; rw [toU (by simp; omega)]; rfl
   have lxy : w.length = w1.length + w2.length + (X ++ Y).length := by rw [lw, List.length_append]; omega
   refine newT (s := mkT ss n fs cs ar op) (fa := fa) (b := bsize u) (p0 := bsize u) (p1 := bsize (u ++ w1)) (p2 := bsize (u ++ (w1 ++ w2))) (p3 := bsize (u ++ w)) (c0 := bsize (u ++ w)) (c1 := bsize (u ++ (w ++ zc))) Wd Sc x0 N hd h47 (by omega) ?_ ?_ ?_ ?_ ?_ ?_
-    (by rw [s1, su, m1]) (by rw [s1, s2, m2]; omega) (by rw [s2, sr, m3]; omega) (by omega) (by omega) ?_ h62 ?_ ?_ ?_ ?_ hop fl ?_ ?_ ?_
+    (by rw [s1, su, m1]) (by rw [s1, s2, m2]; omega) (by rw [s2, sr, m3]; omega) (by omega) (by omega) ?_ h62 ?_ ?_ ?_ ?_ hop fl ?_ ?_ ?_ ?_
   · rw [← hk, hrow, s0]; exact ⟨u ++ (w ++ zc), [], by simp only [List.append_assoc, List.append_nil], by simp only [List.length_append]⟩
   · rw [fa2]; split <;> omega
   · rw [hfl]; have R' := R.app (w ++ (zc ++ row0))
@@ -407,4 +431,18 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a k : UInt64} {n : W} {f
         | nil => simp [sep]
         | cons z l => have := ih (by simp); simp only [List.map_cons, List.sum_cons, sep, List.length_append, List.length_singleton] at this ⊢; omega
     rw [sepl fl' fl0]; simp
+  · have a1 := splits_ge (fs.map (mkF ss)) 0 [H, 0]
+    have a2 : ((fs.map (mkF ss)).map fun f => (splitW ss f.ty (dot f.name)).length).sum = ((fs.map fun (x, c) => splitW ss c (dot x)).flatten).length := by
+      rw [List.length_flatten, List.map_map, List.map_map]; rfl
+    have a3 : (mkT ss n fs cs ar op).split.length = (splits 0 [H, 0] (fs.map (mkF ss))).length + ((fs.map fun (x, c) => splitW ss c (dot x)).flatten).length := List.length_append
+    have a4 : (((fs.map (mkF ss))).map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length).sum = ((fs.map (mkF ss)).map fun f => f.name.length).sum + ((fs.map (mkF ss)).map fun f => (splitW ss f.ty (dot f.name)).length).sum := by
+      generalize fs.map (mkF ss) = l; induction l with
+      | nil => rfl
+      | cons f l ih => simp only [List.map_cons, List.sum_cons, ih]; omega
+    have a5 : ((if (mkT ss n fs cs ar op).ctrs = [] then (mkT ss n fs cs ar op).flds else (mkT ss n fs cs ar op).flds.tail).map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length).sum ≤
+        ((fs.map (mkF ss)).map fun f => f.name.length + (splitW ss f.ty (dot f.name)).length).sum := by
+      split
+      · exact Nat.le_refl _
+      · exact sub_sum ((List.tail_sublist _).map _)
+    omega
 end TypSound

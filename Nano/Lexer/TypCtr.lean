@@ -235,7 +235,7 @@ theorem t310_ok (ht : Txt t) {h : UInt64} (hh : h.toNat < 33554432) : ∀ (n : N
 
 /-- `t321`: the tables with a new enum -/
 theorem t321_ok (Wd : World t ss P u) {h x k : UInt64} {n : W} {cs : List W} {q : Bool} {z : Buf} (Sc : Scope t ss P ds u h []) (x0 : x ≠ 0) (N : Nm t x n) (hd : ds.find? (fun d => d.name == n) = none)
-    (h47 : 60 ≤ u.length) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 255) (hk : k = if q then 4 else 3) (hz : 2 ≤ z.length ∧ z.length ≤ 600) (C : Rows (CtrR t) z 2 (bsize z) (cends u.length cs []))
+    (h47 : 60 ≤ u.length) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 244) (hk : k = if q then 4 else 3) (hz : 2 ≤ z.length ∧ z.length ≤ 600) (C : Rows (CtrR t) z 2 (bsize z) (cends u.length cs []))
     (fl : ss = [] → bget u 0 = 0) :
     (t321 h x k z u).length = u.length + z.length + 11 ∧ (∃ w, t321 h x k z u = u ++ w) ∧
       World t (ss ++ [mkE n cs q]) (P ++ [bsize (t321 h x k z u) - 13]) (t321 h x k z u) ∧ Scope t (ss ++ [mkE n cs q]) (P ++ [bsize (t321 h x k z u) - 13]) ds (t321 h x k z u) (bsize (t321 h x k z u) - 13) [] := by
@@ -260,7 +260,7 @@ theorem t321_ok (Wd : World t ss P u) {h x k : UInt64} {n : W} {cs : List W} {q 
   generalize bget (u ++ (zc ++ [h, x, 2, bsize (u ++ zc), bsize u, bsize u, 1, 2, 4, 4, bsize u, bsize (u ++ zc), k])) 0 = g0 at B
   have e : ∀ (a b c : List UInt64), At (u ++ (zc ++ [h, x, 2, bsize (u ++ zc), bsize u, bsize u, 1, 2, 4, 4, bsize u, bsize (u ++ zc), k])) 0 (a ++ b ++ c) → At (u ++ (zc ++ [h, x, 2, bsize (u ++ zc), bsize u, bsize u, 1, 2, 4, 4, bsize u, bsize (u ++ zc), k])) a.length b := fun a b c h => by simpa using h.left.right
   refine newT (s := mkE n cs q) (fa := bsize u) (b := bsize u) (p0 := 1) (p1 := 2) (p2 := 4) (p3 := 4) (c0 := bsize u) (c1 := bsize (u ++ zc)) Wd Sc x0 N hd h47 (by omega) ?_ (by omega) ?_ (e [g0] [3] _ B) (e [g0, 3] [256, 0] _ B) (e [g0, 3, 256, 0] [] _ B)
-    rfl rfl rfl (by decide) (by omega) ?_ h62 ⟨h0, rfl⟩ (fun _ => rfl) (fun _ => rfl) (fun h => by cases h) (fun h => by cases h) (fun h => by rw [fl h]; rfl) ?_ (by simp [mkE]) ?_
+    rfl rfl rfl (by decide) (by omega) ?_ h62 ⟨h0, rfl⟩ (fun _ => rfl) (fun _ => rfl) (fun h => by cases h) (fun h => by cases h) (fun h => by rw [fl h]; rfl) ?_ (by simp [mkE]) ?_ (by simp only [mkE, h0, ite_false]; exact Nat.zero_le _)
   · rw [← K, s1]; exact ⟨u ++ zc, [], by simp, by simp⟩
   · simp only [mkE, h0, ite_false]; exact .nil
   · rw [su]

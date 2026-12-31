@@ -47,5 +47,5 @@ enum in front of the program and replaces the k-th text by the k-th constructor.
 * **A program:** about 8 bytes of RISC-V code per character of a long text and 14 on x86-64 (905 characters: 7.5 KB and 12.4 KB); a short text about 165 and 290 bytes.
 
 ## Later
-* **More than 126 texts:** two bytes in the hidden names; an enum can have 255 constructors.
+* **More than 126 texts:** two bytes in the hidden names; an enum can have 244 constructors.
 * **Texts inside the code bytes,** about one byte per character: OWNER_REVIEW.md, section 4, item 8.

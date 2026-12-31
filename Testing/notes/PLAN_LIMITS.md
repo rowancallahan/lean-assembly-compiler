@@ -3,7 +3,7 @@
 Compiler of 5d84c48b, 796,516 bytes. **M** measured, **E** estimate.
 
 **Sections 1 and 2 are built** (+880 bytes in the compiler). What came out differently from the plan:
-* **Constructors: 255 at most.** The proof of the zeros of a constructor (`t314_ok`) goes through its numbers one by one; 255 is one byte. Up to 62 any order of the cases, above it the order of the declaration.
+* **Constructors: 244 at most.** Lean refuses a constructor with fields whose number is above 244 ("tag .. is too big"); `many.py` found that nano took it. The same limit for types without fields, where Lean has none: one rule. Up to 62 any order of the cases, above it the order of the declaration.
 * **Texts: 126,** as many as one byte names; two bytes were not needed for the tools that asked.
 * **One text: 32,672 bytes** (M; 1,021 calls inside each other, the parser's limit). **All together: about 100,000** (M: 126 of 800, 4 of 26,176; 3,276 blocks of 32 bytes and texts: what the parser's store holds).
 * **Not solved: many fields.** Section 4.

@@ -4,13 +4,6 @@ namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
-/-- the innermost part is an argument list -/
-def topArg : List Fr → Bool | f :: _ => isArg f.k | [] => false
-theorem inArgs_top (s : St) : inArgs s = topArg s.stk := by
-  obtain ⟨env, stk, e, c, l⟩ := s
-  rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
-  · rfl
-  · cases k <;> rfl
 
 /-- `t319`: 0 only outside of every arm -/
 theorem t319_ok (hu : u.length < 33554000) : ∀ (n : Nat) {r : UInt64} {env e l stk}, Stk t ss P ds u r env e l stk → t319 n u r = 1 ∨ inArm stk = false

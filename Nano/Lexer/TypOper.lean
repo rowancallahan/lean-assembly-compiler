@@ -5,27 +5,6 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 /-! ### a new name in the scope -/
-theorem at_len {p : Nat} {ws : W} (h : At u p ws) (h0 : ws ≠ []) : p + ws.length ≤ u.length := by
-  have := h.lt; have := List.length_pos_iff.2 h0; omega
-theorem Scope.le {h env} (S : Scope t ss P ds u h env) (hu : 4 ≤ u.length) : h.toNat + 4 ≤ u.length := by
-  obtain ⟨l, g, C, L, G, -⟩ := S
-  rcases l with _ | ⟨⟨n, q⟩, l⟩
-  · rcases g with _ | ⟨⟨n, q⟩, g⟩
-    · cases C; simpa using hu
-    · cases C with | cons c1 c2 c3 c4 c5 =>
-      have := (G n).1 h (by simp)
-      rcases this with ⟨d, _, _, _, _, _, _, _, A, _⟩ | ⟨c, _, _, _, _, _, _, _, A⟩
-      · have := at_len A (by simp); simp at this; omega
-      · have := at_len A (by simp); simp at this; omega
-  · cases C with | cons c1 c2 c3 c4 c5 =>
-    cases L with | cons A _ _ _ => have := at_len A (by simp); simp at this; omega
-theorem scope_cons (hu : u.length < 33554000) (h4 : 4 ≤ u.length) {h x p : UInt64} {n : W} {c : Nat} {env} (S : Scope t ss P ds u h env) (Nx : Nm t x n) (hc : codeOf ss n = none) (T : TyR P c p) :
-    Scope t ss P ds (u ++ [h, x, 0, p]) (UInt64.ofNat u.length) ((n, c) :: env) := by
-  have le := S.le h4
-  have z : (UInt64.ofNat u.length).toNat = u.length := by simp; omega
-  obtain ⟨l, g, C, L, G⟩ := S.app [h, x, 0, p]
-  refine ⟨(n, _) :: l, g, ?_, .cons (at_last z) T hc L, G⟩
-  exact .cons (by omega) (by omega) (At.left (b := [0, p]) (at_last z)) Nx C
 
 /-! ### the part around the innermost one -/
 theorem Stk.pop {r : UInt64} {s : St} {f : Fr} {fs : List Fr} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hs : s.stk = f :: fs) (hb : f.k ≠ .body) :
@@ -37,12 +16,6 @@ theorem Stk.pop {r : UInt64} {s : St} {f : Fr} {fs : List Fr} (H : Stk t ss P ds
   | body _ _ _ _ h => exact absurd h hb
   | part A K _ _ E N _ _ H' => exact ⟨_, _, _, _, _, _, _, _, _, A, K, E, N, H'⟩
 
-/-- `t210` on a longer buffer -/
-theorem goes_lift {w : W} (hw : w.length ≤ 10) (hu : (u ++ w).length < 33554000) {r env e l stk} (H : Stk t ss P ds (u ++ w) r env e l stk) {h ex cu i : UInt64} {s : St}
-    (G : Goes t ss P ds (u ++ w) (t210 (u ++ w) r h ex cu i) s i) : Goes t ss P ds u (t210 (u ++ w) r h ex cu i) s i := by
-  obtain ⟨q, g, a, b, p, h0, e0, c0, i0, A, -⟩ := H.top
-  refine ⟨?_, G.2⟩
-  rw [t210_eq hu A]; exact ⟨w ++ [q, g, a, b, p, h, ex, lb l, cu, i], by simp, by simp; omega⟩
 theorem rej_lift {w : W} (hw : w.length ≤ 10) (hu : (u ++ w).length < 33554000) {r env e l stk} (H : Stk t ss P ds (u ++ w) r env e l stk) (h ex cu : UInt64) :
     Rej u (t210 (u ++ w) r h ex cu 0) := by
   obtain ⟨q, g, a, b, p, h0, e0, c0, i0, A, -⟩ := H.top
@@ -301,25 +274,6 @@ theorem close_id {s : St} (h : noEls s.stk = true) : close s.stk s = some s := b
   rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
   · rfl
   · cases k <;> first | rfl | cases h
-/-- `t210` in the part around, after a new name -/
-theorem let_ok (hu : u.length < 33553000) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hr : topArg s.stk = false) (hcz : s.c = 0) (Wd : World t ss P u)
-    {q : Buf} {w : W} (hq : q = u ++ w) (hw : w.length ≤ 10) {env : List (W × Nat)} {h : UInt64} (S : Scope t ss P ds q h (env ++ s.env)) (hh : h.toNat < 33554432) (i : UInt64) :
-    Goes t ss P ds u (t210 q r h (if bget u (r + 6) = 0 then 10 else bget u (r + 6)) 0 i) (after s env) i := by
-  subst hq
-  obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -, -, he⟩ := H.top
-  have r6 := A.rd (by omega) 6 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r6
-  have ln : (u ++ w).length < 33554000 := by simp; omega
-  have E : after s env = ⟨env ++ s.env, s.stk, if s.e = 0 then 1 else s.e, 0, s.l⟩ := by simp [after, hcz]
-  rw [E]
-  refine goes_lift hw ln (H.app w) (goes_same ln (H.app w) S hh (e' := if s.e = 0 then 1 else s.e) (c' := 0) ?_ (.inl ⟨rfl, rfl⟩) i ?_ ?_)
-  · rw [r6]
-    by_cases h0 : s.e = 0
-    · simp only [(he.zero Wd).2 h0, h0, ite_true]; exact .inr (.inl (.inl ⟨rfl, rfl⟩))
-    · have : ¬ ex' = 0 := fun h => h0 ((he.zero Wd).1 h)
-      simp only [this, h0, ite_false]; exact he
-  · intro f fs _ h; refine ⟨by simp; omega, ?_⟩
-    rw [show (env ++ s.env).length - f.n = env.length + (s.env.length - f.n) by simp; omega, ← List.drop_drop, List.drop_left]
-  · intro f fs h h2; rw [h] at hr; simp only [topArg] at hr; rw [hr] at h2; cases h2
 
 /-- **a step after an operand** of type `s.c ≠ 0`, at a word that is no operator, in a part that is no `else` -/
 theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hw : Wf s) (hc0 : s.c ≠ 0)
