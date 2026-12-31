@@ -108,15 +108,17 @@ Each one builds and is a commit of its own.
 * **How:** `Bridge/Sem.lean` keeps our relation `Denotes` as a thin layer and proves that it is con-leche's `eval` (`Denotes.eval`), and that every con-leche model of a stream that passes the Bool `envOk` is a model for the bridge, with the same values (`Model.of`). So most files changed by a few lines only. Nothing imports the old checker any more.
 * **`close_prog` now starts from any model of the prelude** instead of "con-leche accepts it", and says that the prelude's values stay.
 * **One argument is new** (`Loop.lean`: `tele_pt`, `out_same`): a function outside its domain is empty, but the proof point if the function is the proof point. The loops need that both sides agree there too.
-* **In every model, and there is one** (`Close/Every.lean`, `Close/Order.lean`; only con-leche's own `IsModel` and `Expr.eval` in the statements, no fuel, no `Denotes`). `src` is accepted with the defs `o`, `pre` passes `PreludeOk`:
+* **In every model, and there is one** (`Close/Every.lean`, `Close/Order.lean`; only con-leche's own `IsModel` and `Expr.eval` in the statements, no fuel, no `Denotes`). `src` is accepted with the defs `o`, `pre` passes `preludeOkB`:
   * `every_model`: in ANY model of `pre ++ progDecls o`, every run of `o` from `inp` to `out` gives `eval (m inp) = eval (out)`, and different byte lists have different values (one of them shorter than 2^64);
   * `some_model`: ANY model of `pre` becomes a model of `pre ++ progDecls o`, unchanged at every name outside the program.
   * Why it holds: a def has the value of its body, and the stored body mentions only the prelude and EARLIER defs (`genVal_order`, proved for every accepted program).
   * `progDecls` has the STORED value of a loop, a `Nat.rec`, not the source's `Nat.casesOn` with a self-call, as before.
-* **`PreludeOk`** (a Bool: `PreOk`, the names that are used exist, and no constant of the prelude mentions a name of the program's kind) **holds on the export of `NanoPrelude.lean`** with the new instance name (a test by evaluation, `PreOk437.lean`, 10 s); it is false for two damaged exports. The test was needed: a first version was false on the real prelude, because Lean's library contains texts, and then the theorems say nothing.
+* **`preludeOkB`** (a Bool: `PreOk`, the names that are used exist, and no constant of the prelude mentions a name of the program's kind) **holds on the export of `NanoPrelude.lean`** with the new instance name (a test by evaluation, `PreOk437.lean`, 10 s); it is false for two damaged exports. The test was needed: a first version was false on the real prelude, because Lean's library contains texts, and then the theorems say nothing.
   The new name is a patch of its own (`instance_name437.patch`): with it three bridge files stop, as they should, because the name must also be in `ExprSpec.reserved`, so in the new names table.
 * **Gone:** the test route with one prelude and proof per program (`Gen/KDs`, `Gen/KDec`), the old `ModelExists2`, `Close/Prelude`, `Close/Inst`. `Testing/denotes_real/kdec`, `CloseE2E.lean`, `PreRoots.lean`, `check_prelude.sh` and parts of `Main/` still name them: step 5 and 7.
 * **Open:** `UInt8` (merge), the names table with the instance name, then the statements in `Main/`.
+
+**Step 5, a draft:** the new statements stand in `Main/` of the patch; old and new side by side: `STATEMENT.md`. Not approved yet, `UInt8` and x86-64 are missing.
 
 **Base:** the version with `UInt8` (e82e9bbe4), once it is green. It changes 44 bridge files, but only 285 lines, all but a few in the part that is reused.
 **Who waits:** steps 1 to 3 disturb nobody. From step 4 on, nobody else should change `bridge/` or `Main/`. Until step 7 is merged, the others go on with the old version; their changes to `Nano/` come over by a normal merge.
