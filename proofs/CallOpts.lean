@@ -38,9 +38,9 @@ theorem Letters.among {t j w F W} (h : Letters t j w F W) (b : UInt8) : (among (
   exact ⟨among_eq F _ h1 h2 h.fl (by have := h1.fuel; simp at this; omega), among_eq W _ h3 h4 h.wl (by have := h3.fuel; simp at this; omega)⟩
 theorem codeW_pos (w : Text) (ws : List Text) : codeW (w :: ws) ≠ [] := by rw [codeW_cons]; simp
 /-- the rest `cs` of a word with options is at `i` -/
-def Inside (t : Text) (j w : UInt64) (F W cs : Text) (as : List Text) : Prop := ∀ (n : Nat) {x : List UInt8} {i z r : UInt64}, Big cs → (∀ a ∈ as, Big a) → Seg x i z (cs ++ 15 :: codeW as) → 2 * cs.length + 2 * (codeW as).length + 2 ≤ n → Found x z r (opts n x t i z j w 1 r) (options F W cs as)
+def Inside (t : Text) (j w : UInt64) (F W cs : Text) (as : List Text) : Prop := ∀ (n : Nat) {x : List UInt8} {i z r : UInt64}, Big cs → (∀ a ∈ as, Big a) → Seg x i z (cs ++ 15 :: codeW as) → cs.length + (codeW as).length + 2 ≤ n → Found x z r (opts n x t i z j w 1 r) (options F W cs as)
 /-- a word begins at `i` -/
-def Begins (t : Text) (j w : UInt64) (F W : Text) (as : List Text) : Prop := ∀ (n : Nat) {x : List UInt8} {i z r : UInt64}, (∀ a ∈ as, Big a) → Seg x i z (codeW as) → 2 * (codeW as).length + 1 ≤ n → Found x z r (opts n x t i z j w 0 r) (options F W [] as)
+def Begins (t : Text) (j w : UInt64) (F W : Text) (as : List Text) : Prop := ∀ (n : Nat) {x : List UInt8} {i z r : UInt64}, (∀ a ∈ as, Big a) → Seg x i z (codeW as) → (codeW as).length + 1 ≤ n → Found x z r (opts n x t i z j w 0 r) (options F W [] as)
 theorem Begins.inside {t j w F W as} (h : Begins t j w F W as) : Inside t j w F W [] as := by
   intro n x i z r _ ha hs hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
   obtain ⟨-, h2, h3, -⟩ := Seg.cons (show Seg x i z (15 :: codeW as) from hs)
@@ -136,4 +136,20 @@ theorem opts_eq {t : Text} {j w : UInt64} {F W : Text} (L : Letters t j w F W) (
           · simp [eqn, z]
       rw [opts, k]; dsimp only; rw [q]; simp only [Bool.false_eq_true, if_false]; exact ⟨hs, rfl⟩
     exact ⟨this.inside, fun _ => this⟩
+/-- the other words are the last ones -/
+theorem options_suffix (F W cs : Text) (as : List Text) : ∀ l ops, options F W cs as = some (l, ops) → ops <:+ as := by
+  have ad : ∀ {o : UInt8 × Text} {s : Option (List (UInt8 × Text) × List Text)} {l ops}, _root_.add o s = some (l, ops) → ∃ l', s = some (l', ops) := fun {o s l ops} h => by
+    cases s with | none => simp [_root_.add] at h | some p => obtain ⟨p1, p2⟩ := p; simp [_root_.add] at h; exact ⟨p1, by rw [h.2]⟩
+  induction cs, as using options.induct F W with
+  | case1 c cs as hc ih => intro l ops h; rw [options_cons, if_pos hc] at h; obtain ⟨l', h⟩ := ad h; exact ih _ _ h
+  | case2 c cs as hc hw hne ih => intro l ops h; rw [options_cons, if_neg hc, if_pos hw, if_pos hne] at h; obtain ⟨l', h⟩ := ad h; exact ih _ _ h
+  | case3 c cs hc hw hne => intro l ops h; rw [options_cons, if_neg hc, if_pos hw, if_neg hne] at h; simp at h
+  | case4 c cs hc hw hne a as ih => intro l ops h; rw [options_cons, if_neg hc, if_pos hw, if_neg hne] at h; obtain ⟨l', h⟩ := ad h; exact (ih _ _ h).trans (List.suffix_cons _ _)
+  | case5 c cs as hc hw => intro l ops h; rw [options_cons, if_neg hc, if_neg hw] at h; simp at h
+  | case6 => intro l ops h; rw [options.eq_def] at h; simp at h; rw [← h.2]; exact List.suffix_refl _
+  | case7 as => intro l ops h; rw [options.eq_def] at h; simp at h; rw [← h.2]; exact List.suffix_cons _ _
+  | case8 c cs as hne ih => intro l ops h; rw [options] at h; exact (ih _ _ h).trans (List.suffix_cons _ _); exact hne
+  | case9 a as h1 h2 =>
+    intro l ops h; have k : options F W [] (a :: as) = some ([], a :: as) := by rw [options.eq_def]; split <;> simp_all
+    rw [k] at h; simp at h; rw [← h.2]; exact List.suffix_refl _
 end Call

@@ -11,7 +11,7 @@ theorem not15 {b : UInt8} (h : ok b) : (b.toUInt64 == 15) = false ∧ (b.toUInt6
   have e : ∀ c : UInt8, ¬ ok c → b ≠ c := fun c hc q => hc (q ▸ h)
   have a := e 15 (by unfold Script.big; decide); have b' := e 11 (by unfold Script.big; decide); have c := e 21 (by unfold Script.big; decide)
   refine ⟨?_, ?_, ?_⟩ <;> simp [eqn, a, b', c]
-theorem ending_eq (w : Text) : ∀ (n : Nat) {x : List UInt8} {i e : UInt64} {r : Text}, Seg x i e (w ++ 15 :: r) → Big w → w.length < n → Seg x i (ending n x i) w ∧ Seg x (ending n x i + 1) e r ∧ rd x (ending n x i) = 15 := by
+theorem ending_eq (w : Text) : ∀ (n : Nat) {x : List UInt8} {i e : UInt64} {r : Text}, Seg x i e (w ++ 15 :: r) → 15 ∉ w → w.length < n → Seg x i (ending n x i) w ∧ Seg x (ending n x i + 1) e r ∧ rd x (ending n x i) = 15 := by
   induction w with
   | nil => intro n x i e r h _ hn
            obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn); obtain ⟨h1, h2, h3, -⟩ := Seg.cons h
@@ -19,14 +19,17 @@ theorem ending_eq (w : Text) : ∀ (n : Nat) {x : List UInt8} {i e : UInt64} {r 
   | cons b w ih =>
     intro n x i e r h hw hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.lt_of_le_of_lt (Nat.zero_le _) hn))
     obtain ⟨h1, h2, h3, h4⟩ := Seg.cons h
-    rw [ending, h2, (not15 (hw b (by simp))).1]; simp only [Bool.false_eq_true, if_false]
-    obtain ⟨k1, k2, k3⟩ := ih n h3 (fun c hc => hw c (by simp [hc])) (by simpa using hn)
+    simp only [List.mem_cons, not_or] at hw
+    rw [ending, h2, if_neg (by simp [eqn, Ne.symm hw.1])]
+    obtain ⟨k1, k2, k3⟩ := ih n h3 hw.2 (by simpa using hn)
     exact ⟨Seg.join (a := [b]) ⟨h.1, by rw [h.2.1, h3.2.1]; simp, by simp [h4], by have := h3.le; omega⟩ k1, k2, k3⟩
 theorem seg_len {x : List UInt8} {i e : UInt64} {l : Text} (h : Seg x i e l) : l.length ≤ len' x := h.fuel
-theorem past_eq {x : List UInt8} {i e : UInt64} {w r : Text} (h : Seg x i e (w ++ 15 :: r)) (hw : Big w) : Seg x i (past x i - 1) w ∧ Seg x (past x i) e r ∧ rd x (past x i - 1) = 15 := by
+theorem Big.not15 {w : Text} (h : Big w) : (15 : UInt8) ∉ w := fun q => absurd (h 15 q) (by unfold Script.big; decide)
+theorem past_any {x : List UInt8} {i e : UInt64} {w r : Text} (h : Seg x i e (w ++ 15 :: r)) (hw : 15 ∉ w) : Seg x i (past x i - 1) w ∧ Seg x (past x i) e r ∧ rd x (past x i - 1) = 15 := by
   have := seg_len h; simp at this
   obtain ⟨a, b, c⟩ := ending_eq w (len' x) h hw (by omega)
   unfold past; rw [UInt64.add_sub_cancel]; exact ⟨a, b, c⟩
+theorem past_eq {x : List UInt8} {i e : UInt64} {w r : Text} (h : Seg x i e (w ++ 15 :: r)) (hw : Big w) : Seg x i (past x i - 1) w ∧ Seg x (past x i) e r ∧ rd x (past x i - 1) = 15 := past_any h hw.not15
 theorem codeW_cons (w : Text) (ws : List Text) : codeW (w :: ws) = w ++ 15 :: codeW ws := by simp [codeW]
 theorem codeW_app (a b : List Text) : codeW (a ++ b) = codeW a ++ codeW b := by simp [codeW]
 theorem codeW_len (ws : List Text) : (codeW ws).length = Shell.size ws := by induction ws with | nil => rfl | cons w ws ih => rw [codeW_cons, List.length_append, List.length_cons, ih]; simp [Shell.size]; omega
