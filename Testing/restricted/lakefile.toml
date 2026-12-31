@@ -1,0 +1,13 @@
+# Proofs about the restricted level. Own package: nothing outside of this folder changes.
+name = "restricted"
+defaultTargets = ["Restricted"]
+moreLeanArgs = ["--tstack=400000"]
+packagesDir = "../../bridge/.lake/packages"
+
+[[require]]
+name = "Lean_RV64D"
+path = "../../../deps/sail-riscv-lean-435"
+
+[[lean_lib]]
+name = "Restricted"
+globs = ["Restricted.+"]
