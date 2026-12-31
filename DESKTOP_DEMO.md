@@ -4,6 +4,8 @@ One process that shows a few tiny programs side by side: a clock, a picture view
 
 ![five panes, from QEMU, not edited](desk/pictures/desk.png)
 
+**Its promise is not that of the trusted screen.** There nothing is ever written over. Here everything is: *at each wait the screen shows the picture of the present state, all of it, and nothing of what was there before.* What a program showed a moment ago can be gone. Whether that is wanted is for the owner to decide; until then this is a trial in QEMU.
+
 ## The core
 Two pure functions in nano's part of Lean, each a program of its own:
 
@@ -21,7 +23,9 @@ A side of a rectangle is halved, the second half gets the odd pixel. The manager
 | Ctrl-V, Ctrl-S | split the pane: side by side, or one below the other. The new one is the list of files. Not if a half would be under 40 pixels, or with 16 panes |
 | Ctrl-W | close the pane; its neighbour gets the room. The last one becomes the list |
 | Ctrl-X | swap with the next pane; the focus goes with it |
-| all others | to the pane with the focus. List: `j` `k` Enter. Text: `j` `k`, space, `b`. Picture: `+` `-`. In each: `q` back to the list |
+| all others | to the pane with the focus. List: `j` `k` Enter. Text: `j` `k`, space, `b`; `h` `l` to the left and right. Picture: `+` `-`. In each: `q` back to the list |
+
+A line that is cut ends with a red `>`, and one that is moved to the left begins with a red `<`; in lists and titles, too.
 
 Arrow keys come from the firmware in another way, which the base does not pass on.
 
@@ -49,8 +53,10 @@ Measured on 2026-12-31 with a first version of `paint`, 100 lines of 1280 pixels
 **Believed, not proved:** `obey` in `desk/proofs/Machine.lean`, what the base does with a record: `proofs/Base.lean` has a proof for the base that this one is made from, not for the changed one. How the base leaves the memory at the start (`Booted`). The firmware, its clock and timer. That the files in the image meet the conditions of the theorems (`Setup`, the letters of the clock differ) is computed by `desk/test/Table.lean`, not proved.
 **Not said by any theorem:** that the viewers show the right letters and colours of a file (they are the program's own words, `inner` in `desk/proofs/Rows.lean`); how fast the clock goes.
 
+Two more: `cut_is_marked` (`Marks.lean`): letters that do not fit are never left out without the red mark; false for the first version, whose lines just ended. `clock_keeps_lines`: a clock draws the same in all lines but its own, whatever the time, so `quiet` holds; false for one whose text reaches a line further down.
+
 ## Tests
-`desk/test/fuzz.py`: random sessions, two of three nasty (screens of a few pixels, splitting until it is refused, closing the last pane, very long names, empty files): `step` in machine code against the specification, `paint` and `desk` against their Lean text. `faults.sh`: 14 planted mistakes, all noticed. `qemu.py`: random keys in QEMU, each pixel of the screen compared with the Lean text.
+`desk/test/fuzz.py`: random sessions, two of three nasty (screens of a few pixels, splitting until it is refused, closing the last pane, very long names, empty files): `step` in machine code against the specification, `paint` and `desk` against their Lean text. `faults.sh`: 16 planted mistakes, all noticed. `qemu.py`: random keys in QEMU, each pixel of the screen compared with the Lean text.
 
 ## How to run it
     desk/build.sh OUT ../nano                  # OUT/desk.efi: EFI/BOOT/BOOTX64.EFI on a FAT32 stick

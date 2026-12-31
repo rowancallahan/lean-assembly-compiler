@@ -9,7 +9,7 @@ theorem out_len {F s} (ok : State.Ok F s) : (out s).length = 32 + 4 * s.tree.nod
 theorem key_small {F : Files} (good : F.Good) (p : Pane) (k : Nat) (h : p.what < F.count ∧ (p.pos < 65535 ∧ (F.kind p.what = 0 → p.pos + 1 < F.count))) :
     (p.key F k).what < F.count ∧ ((p.key F k).pos < 65535 ∧ (F.kind (p.key F k).what = 0 → (p.key F k).pos + 1 < F.count)) := by
   obtain ⟨g1, g2, g3, g4⟩ := good; obtain ⟨h1, h2, h3⟩ := h; have l := g4 p.what
-  unfold Pane.key; by_cases c0 : F.kind p.what = 0
+  unfold Pane.key Pane.move; by_cases c0 : F.kind p.what = 0
   · have := h3 c0; simp only [if_pos c0]; (repeat' split) <;> (try dsimp only) <;> refine ⟨by omega, by omega, fun _ => by omega⟩
   · have : p.what ≠ 0 := fun h => c0 (by rw [h, g1])
     simp only [if_neg c0]; (repeat' split) <;> (try dsimp only) <;> refine ⟨by omega, by omega, fun h => ?_⟩ <;> first | omega | exact absurd h c0
@@ -189,7 +189,7 @@ namespace Desk
 def good (x : List UInt8) : Bool :=
   let F := filesOf x
   (decide (512 ≤ x.length) && decide (288 ≤ four x 516)) && ((decide (F.kind 0 = 0) && (decide (2 ≤ F.count) && decide (F.count ≤ 256))) &&
-    (List.range F.count).all fun i => decide (F.lines i ≤ 65535) && (F.kind i != 3 || decide (288 ≤ four x (four x 516 + 20 * i + 12))))
+    (List.range F.count).all fun i => decide (F.lines i ≤ 4095) && (F.kind i != 3 || decide (288 ≤ four x (four x 516 + 20 * i + 12))))
 theorem good_is (x : List UInt8) (h : good x = true) : 512 ≤ x.length ∧ ((filesOf x).Good ∧ (288 ≤ four x 516 ∧ ∀ i, (filesOf x).kind i = 3 → 288 ≤ four x (four x 516 + 20 * i + 12))) := by
   simp only [good, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true, bne_iff_ne, ne_eq] at h
   obtain ⟨⟨h1, h2⟩, ⟨h3, h4, h5⟩, h6⟩ := h

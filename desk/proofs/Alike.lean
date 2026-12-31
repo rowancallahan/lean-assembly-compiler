@@ -39,20 +39,23 @@ theorem files_alike (F : Fit x) : filesOf x = filesOf y := by
     · rfl
   have c : (filesOf x).count = (filesOf y).count := e0
   generalize filesOf x = f at *; generalize filesOf y = g at *; obtain ⟨_, _, _⟩ := f; obtain ⟨_, _, _⟩ := g; dsimp only at k l c; subst k l c; rfl
+theorem mark_alike (c i s : Nat) (hc : c < 256) (hs : s < 65536) (hi : i < 65536) : Paint.ink x (u 528) (u c) (u i) (u s) = Paint.ink y (u 528) (u c) (u i) (u s) := by
+  rw [ink_eq x 528 _ _ _ (by decide) hc hi hs, ink_eq y 528 _ _ _ (by decide) hc hi hs, font_alike A (by decide)]
 /-- letters -/
-theorem letters_alike (a b s i : Nat) (c : UInt64) (ha : 512 ≤ a) (ha' : a < 4294967296) (hs : s < 65536) (hi : i < 65536) : Paint.pix x 1 (u a) (u b) (u s) c (u i) = Paint.pix y 1 (u a) (u b) (u s) c (u i) := by
+theorem letters_alike (k : UInt64) (hk : k = 1 ∨ k = 5) (a b s i e : Nat) (c : UInt64) (ha : 512 ≤ a) (ha' : a < 2 ^ 40) (hs : s < 65536) (hi : i < 65536) : Paint.pix x k (u a) (u b) (u s) c (u e) (u i) = Paint.pix y k (u a) (u b) (u s) c (u e) (u i) := by
   have w := at_lt x 528
-  unfold Paint.pix; simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]
-  rw [show (528 : UInt64) = u 528 from rfl, ← rd_alike A (p := 528) (by decide) (by decide), rd_u x (by decide), u_div (sb (by omega)) (sb (by omega)), u_add, u_mod (sb (by omega)) (sb (by omega))]
+  have kk : (k == 1 || k == 5) = true := by rcases hk with rfl | rfl <;> rfl
+  unfold Paint.pix; simp only [kk, if_true]
+  rw [show (528 : UInt64) = u 528 from rfl, ← rd_alike A (p := 528) (by decide) (by decide), rd_u x (by decide), u_div (sb (show i < 2 ^ 62 by omega)) (sb (by omega)), u_mod (sb (show i < 2 ^ 62 by omega)) (sb (by omega)), u_add]
   have d : i / at' x 528 ≤ i := Nat.div_le_self ..; have m : i % at' x 528 ≤ i := Nat.mod_le ..
   generalize i / at' x 528 = z at *; generalize i % at' x 528 = z' at *
-  rw [← rd_alike A (p := a + z) (by omega) (by omega), rd_u x (p := a + z) (sb (by omega)), ink_eq x 528 _ _ _ (by decide) (at_lt ..) (by omega) (by omega), ink_eq y 528 _ _ _ (by decide) (at_lt ..) (by omega) (by omega), font_alike A (by decide)]
-theorem title_alike (F : Fit x) (p : Pane) (hp : p.what < four x 520) (a b : Nat) (ha : a < 65536) (hb : b < 65536) : title x p a b = title y p a b := by
+  rw [← rd_alike A (p := a + z) (by omega) (by omega), rd_u x (p := a + z) (sb (by omega)), show (60 : UInt64) = u 60 from rfl, show (62 : UInt64) = u 62 from rfl, mark_alike A _ _ _ (by decide) hs hi, mark_alike A _ _ _ (by decide) hs (by omega), mark_alike A _ _ _ (at_lt ..) hs (by omega)]
+theorem title_alike (F : Fit x) (p : Pane) (hp : p.what < four x 520) (w a b : Nat) (ha : a < 65536) (hb : b < 65536) : title x p w a b = title y p w a b := by
   have h := F.table; have c := F.count; have t := four_lt x 516; have n := F.name _ hp; have nl := four_lt x (four x 516 + 20 * p.what + 4)
   unfold title; dsimp only; rw [ent_eq x _ (by omega), ent_eq y _ (by omega), ← four_alike A (p := 516) (by decide), show (4 : UInt64) = u 4 from rfl, show (8 : UInt64) = u 8 from rfl, u_add, u_add,
     l4_u x (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega), u_add]
-  exact letters_alike A _ _ _ _ _ n nl hb ha
-theorem names_alike (F : Fit x) (s h a b : Nat) (hs : s < 65536) (hh : h < 65536) (ha : a < 65536) (hb : b < 65536) : namesAt x (u s) (u h) (u b) (u a) = namesAt y (u s) (u h) (u b) (u a) := by
+  exact letters_alike A 1 (.inl rfl) _ _ _ _ _ _ n (by omega) hb ha
+theorem names_alike (F : Fit x) (s w h a b : Nat) (hs : s < 65536) (hh : h < 65536) (ha : a < 65536) (hb : b < 65536) : namesAt x (u s) (u w) (u h) (u b) (u a) = namesAt y (u s) (u w) (u h) (u b) (u a) := by
   have tb := F.table; have c := F.count; have t := four_lt x 516; have g := at_lt x 529
   unfold namesAt; dsimp only
   rw [show (529 : UInt64) = u 529 from rfl, ← rd_alike A (p := 529) (by decide) (by decide), rd_u x (by decide), show (1 : UInt64) = u 1 from rfl, show (0 : UInt64) = u 0 from rfl, u_div (sb (by omega)) (sb (by omega)), u_div (sb (by omega)) (sb (by omega)), u_mod (sb (by omega)) (sb (by omega)), u_add]
@@ -69,21 +72,21 @@ theorem names_alike (F : Fit x) (s h a b : Nat) (hs : s < 65536) (hh : h < 65536
     have nl := four_lt x (four x 516 + 20 * j + 4)
     rw [ent_eq x _ (by omega), ent_eq y _ (by omega), ← four_alike A (p := 516) (by decide), show (4 : UInt64) = u 4 from rfl, show (8 : UInt64) = u 8 from rfl, u_add, u_add,
       l4_u x (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega), u_add]
-    exact letters_alike A _ _ _ _ _ (F.name j q) nl (by omega) ha
+    exact letters_alike A 1 (.inl rfl) _ _ _ _ _ _ (F.name j q) (by omega) (by omega) ha
   · rfl
-theorem text_alike (d s a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296) (line : ∀ j < four x d, 512 ≤ four x (d + 4 + 4 * j)) (hs : s < 65536) (ha : a < 65536) (hb : b < 65536) : textAt x (u d) (u s) (u b) (u a) = textAt y (u d) (u s) (u b) (u a) := by
+theorem text_alike (d s w a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296) (line : ∀ j < four x d, 512 ≤ four x (d + 4 + 4 * j)) (hs : s < 65536) (ha : a < 65536) (hb : b < 65536) : textAt x (u d) (u s) (u w) (u b) (u a) = textAt y (u d) (u s) (u w) (u b) (u a) := by
   have g := at_lt x 529
   unfold textAt; dsimp only
-  rw [show (529 : UInt64) = u 529 from rfl, ← rd_alike A (p := 529) (by decide) (by decide), rd_u x (by decide), u_div (sb (by omega)) (sb (by omega)), u_mod (sb (by omega)) (sb (by omega)), u_add]
+  rw [show (529 : UInt64) = u 529 from rfl, ← rd_alike A (p := 529) (by decide) (by decide), rd_u x (by decide), show (4096 : UInt64) = u 4096 from rfl, show (40 : UInt64) = u 40 from rfl, u_div (sb (show b < 2 ^ 62 by omega)) (sb (show at' x 529 < 2 ^ 62 by omega)), u_div (sb (show s < 2 ^ 62 by omega)) (by decide), u_mod (sb (show b < 2 ^ 62 by omega)) (sb (show at' x 529 < 2 ^ 62 by omega)), u_mod (sb (show s < 2 ^ 62 by omega)) (by decide), u_add, u_mul]
   have d2 : b / at' x 529 ≤ b := Nat.div_le_self ..; have d3 : b % at' x 529 ≤ b := Nat.mod_le ..
   generalize b / at' x 529 = b1 at *; generalize b % at' x 529 = b2 at *
   rw [l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A hd]; have q := four_lt x d
-  simp only [u_lt (sb (show s + b1 < 2 ^ 62 by omega)) (sb (show four x d < 2 ^ 62 by omega))]; split
+  simp only [u_lt (sb (show s % 4096 + b1 < 2 ^ 62 by omega)) (sb (show four x d < 2 ^ 62 by omega))]; split
   · next j =>
-    have l1 := line _ j; have l2 := four_lt x (d + 4 + 4 * (s + b1))
+    have l1 := line _ j; have l2 := four_lt x (d + 4 + 4 * (s % 4096 + b1))
     rw [show (4 : UInt64) = u 4 from rfl, show (8 : UInt64) = u 8 from rfl, u_mul, u_add, u_add, u_add, u_add, l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega)]
     -- the end of a line is any number here
-    rw [← nat_u (u (four x (d + 8 + 4 * (s + b1))) - 1)]; exact letters_alike A _ _ _ _ _ l1 l2 (by omega) ha
+    rw [u_add]; rw [← nat_u (u (four x (d + 8 + 4 * (s % 4096 + b1))) - 1)]; exact letters_alike A _ (by split; exact .inl rfl; exact .inr rfl) _ _ _ _ _ _ (by omega) (by omega) (by omega) ha
   · rfl
 theorem past_alike : ∀ n p, 512 ≤ p → p + n < 2 ^ 40 → n ≤ 5 → ∃ q, Paint.past n x (u p) = u q ∧ (Paint.past n y (u p) = u q ∧ (p ≤ q ∧ q ≤ p + n)) := by
   intro n; induction n with
@@ -115,7 +118,7 @@ theorem picture_alike (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296
     have zz : z.toNat < c := by have := UInt64.lt_iff_toNat_lt.1 k; rwa [u_nat (sb (by omega))] at this
     rw [← nat_u z, show (5 : UInt64) = u 5 from rfl, u_mul, u_mul, u_add, u_add]; generalize z.toNat = z at *
     have mm : 3 * n * z ≤ 300000 * 100000 := Nat.mul_le_mul (by omega) (by omega)
-    unfold Paint.pix; simp only [show ((2 : UInt64) == 1) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, if_false, if_true]; split
+    unfold Paint.pix; simp only [show ((2 : UInt64) == 1 || (2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, if_false, if_true]; split
     · rfl
     · split
       · next j =>
@@ -133,11 +136,11 @@ theorem inner_alike (F : Fit x) (p : Pane) (hp : p.what < four x 520) (pp : p.po
   generalize four x (four x 516 + 20 * p.what) = k at *; generalize four x (four x 516 + 20 * p.what + 12) = d at *
   simp only [show (0 : UInt64) = u 0 from rfl, show (1 : UInt64) = u 1 from rfl, show (2 : UInt64) = u 2 from rfl, u_beq (sb (show k < 2 ^ 62 by omega)) (show 0 < BIG by decide), u_beq (sb (show k < 2 ^ 62 by omega)) (show 1 < BIG by decide), u_beq (sb (show k < 2 ^ 62 by omega)) (show 2 < BIG by decide), decide_eq_true_eq]
   by_cases c0 : k = 0
-  · rw [if_pos c0, if_pos c0]; exact names_alike A F _ _ _ _ (by omega) hh ha hb
+  · rw [if_pos c0, if_pos c0]; exact names_alike A F _ _ _ _ _ (by omega) hh ha hb
   rw [if_neg c0, if_neg c0, if_neg no, if_neg no]
   by_cases c2 : k = 2
   · rw [if_pos c2, if_pos c2]; exact picture_alike A d _ _ _ _ _ (F2 c0 no) d0
-  · rw [if_neg c2, if_neg c2]; exact text_alike A d _ _ _ (F2 c0 no) d0 (F3 c0 no c2) (by omega) ha hb
+  · rw [if_neg c2, if_neg c2]; exact text_alike A d _ _ _ _ (F2 c0 no) d0 (F3 c0 no c2) (by omega) ha hb
 end
 /-- the lines in which a clock has its digits, in a pane whose rectangle begins at line `y` and has `h` lines: the first one, and the first one behind them -/
 def digitLines (g high y h : Nat) : Nat × Nat := let H := h - (g + 4) - 2; let t := middle (3 * high) H; if h < g + 4 + 2 then (0, 0) else (y + (g + 4) + t, y + (g + 4) + t + min (3 * high) H)
@@ -157,7 +160,7 @@ theorem quiet (x y : List UInt8) (A : Alike x y) (F : Fit x) (w h : Nat) (hw : w
   generalize (s.tree.rects ⟨0, 0, w, h⟩)[i] = r at *
   have ph := ok.small _ (getD_mem s.tree.panes i (by rw [R] at hi; exact hi))
   unfold draws window; try dsimp only
-  rw [← A 529 (by decide), ← title_alike A F _ ph.1 _ _ (by omega) (by omega)]
+  rw [← A 529 (by decide), ← title_alike A F _ ph.1 _ _ _ (by omega) (by omega)]
   split; rfl
   split; rfl
   split; rfl
@@ -182,7 +185,7 @@ theorem shown_alike (x y : List UInt8) (A : Alike x y) (F : Fit x) (w h : Nat) (
     simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]; rw [has_iff] at has
     generalize (s.tree.rects ⟨0, 0, w, h⟩)[i] = r at *
     have ph := ok.small _ (getD_mem s.tree.panes i (by rw [R] at hi; exact hi))
-    unfold draws window; (try dsimp only); rw [← A 529 (by decide), ← title_alike A F _ ph.1 _ _ (by omega) (by omega)]
+    unfold draws window; (try dsimp only); rw [← A 529 (by decide), ← title_alike A F _ ph.1 _ _ _ (by omega) (by omega)]
     split; rfl
     split; rfl
     split; rfl

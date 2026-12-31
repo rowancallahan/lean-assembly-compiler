@@ -36,11 +36,11 @@ def lines(f): return [len(b.split(b"\n")) - (b.split(b"\n")[-1] == b"") if k == 
 CTRL = [9, 22, 19, 23, 24]
 def events(nasty):
     m = R.randrange(4) if nasty else 9; e = []
-    if R.random() < .1: return [(0, 9)] * 2 + [(0, R.choice([106] * 12 + [107, 32, 98])) for _ in range(R.randrange(15, 60))]      # up and down in a text
+    if R.random() < .1: u = R.choice([[106] * 12 + [107, 32, 98, 108], [108] * 12 + [104, 106]]); return [(0, 9)] * 2 + [(0, R.choice(u)) for _ in range(R.randrange(15, 60))]      # up and down in a text
     if R.random() < .1: return [(0, R.choice([22, 19, 22, 19, 9, 24])) for _ in range(R.randrange(40, 90))] + [(0, R.choice([23, 23, 9])) for _ in range(R.randrange(30))]      # to 16 panes, if the screen is large
     for _ in range(R.randrange(5, 60)):
         if R.random() < .1: e.append((1, bytes(R.choice([R.randrange(256), 0, 23, 59]) for _ in range(16)) if nasty else struct.pack("<H5B9x", 2026, R.randrange(1, 13), R.randrange(1, 32), R.randrange(24), R.randrange(60), R.randrange(60))))
-        else: e.append((0, R.choice([22, 19, 22, 19, 9]) if m == 0 else R.choice([23, 23, 22]) if m == 1 else R.choice(CTRL) if m == 2 else R.choice([0, 65535, 256 + 9, 27, 13, 106]) if m == 3 and R.random() < .3 else R.choice(CTRL + [ord(c) for c in "jjjjk  b+-q"] + [13, 13])))
+        else: e.append((0, R.choice([22, 19, 22, 19, 9]) if m == 0 else R.choice([23, 23, 22]) if m == 1 else R.choice(CTRL) if m == 2 else R.choice([0, 65535, 256 + 9, 27, 13, 106]) if m == 3 and R.random() < .3 else R.choice(CTRL + [ord(c) for c in "jjjjk  bhll+-q"] + [13, 13])))
     return e
 def ask(prog, reqs):      # machine code
     p = subprocess.run([T + "/run86", f"{O}/w/{prog}.x86"], input=b"".join(struct.pack("<I", len(r)) + r for r in reqs), stdout=subprocess.PIPE, check=True).stdout; o = []; i = 0

@@ -15,7 +15,9 @@ step|if f + 1 < c then f else f - 1|if f + 2 < c then f else f - 1
 step|if q == t then cpy 124 x (p + 4) q o|if q == t then cpy 124 x (p + 8) q o
 step|else swap x 0 (spot 31 x 160 0) t e|else swap x 0 t (spot 31 x 160 0) e
 step|k == 106 && s + 2 < l4 x 520|k == 106 && s + 1 < l4 x 520
-step|if s < 20 then 0 else s - 20|if s < 19 then 0 else s - 20
+step|if t < 20 then s - t|if t < 19 then s - t
+step|s < 57344|s < 61440
+paint|if a + e / w < b &&|if a + e / w + 1 < b &&
 paint|row n x t q (w - w / 2) h y|row n x t q (w / 2) h y
 paint|if y < h / 2 then row|if y ≤ h / 2 then row
 paint|if q < b then ink x 528|if q ≤ b then ink x 528

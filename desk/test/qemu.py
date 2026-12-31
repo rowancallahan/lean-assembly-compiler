@@ -20,7 +20,7 @@ def times():
     now = datetime.datetime.now(datetime.timezone.utc)
     for back in range(6): d = now - datetime.timedelta(seconds=back); yield struct.pack("<H5B9x", d.year, d.month, d.day, d.hour, d.minute, d.second)
 def main():
-    ks = [R.choice([9, 9, 22, 22, 19, 19, 23, 24, 13, 13, 13] + [ord(c) for c in "jjjjk  b++-q"]) for _ in range(n)]; st = [bytes(32) + bytes([1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0]) + bytes(108)] + states(ks)
+    ks = [R.choice([9, 9, 22, 22, 19, 19, 23, 24, 13, 13, 13] + [ord(c) for c in "jjjjk  bhll++-q"]) for _ in range(n)]; st = [bytes(32) + bytes([1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0]) + bytes(108)] + states(ks)
     img = f"{O}/q{seed}.img"; disk(img, O + "/desk.efi"); m = VM(O, ["-drive", f"format=raw,file={img}"]); i = seen = 0; ticks = set(); t0 = time.time()
     try:
         while True:

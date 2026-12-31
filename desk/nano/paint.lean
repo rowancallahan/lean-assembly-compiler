@@ -6,7 +6,7 @@
 -- lib: tree
 /- ---- letters. f: where the font stands: width, height, then 95 letters, a byte for each pixel -/
 def ink (x : List UInt8) (f c i y : UInt64) : UInt64 := if 32 ≤ c && c < 127 then rd x (f + 2 + ((c - 32) * rd x (f + 1) + y) * rd x f + i) else 0
-/- ---- what a line of a pane is. k: 0 nothing; 1 letters from a to b, line s of them, c their colour: 1 for each of blue, 256, 65536; 2 a picture: a its line, b its width, s how large a pixel, c where it begins; 3 the time and 4 the date, a: line s of them, c where they begin -/
+/- ---- what a line of a pane is. k: 0 nothing; 1 letters from a to b, line s of them, c their colour: 1 for each of blue, 256, 65536; 5 the same, moved to the left: a red < stands in front. If they do not fit into the e pixels of the line, a red > stands where they are cut; 2 a picture: a its line, b its width, s how large a pixel, c where it begins; 3 the time and 4 the date, a: line s of them, c where they begin -/
 def digit (n : UInt64) : UInt64 := 48 + n % 10
 -- letter j of the time, 8 of them; before the first tick the month is 0
 def tim (x : List UInt8) (j : UInt64) : UInt64 :=
@@ -22,10 +22,12 @@ def dat (x : List UInt8) (j : UInt64) : UInt64 :=
   let n := if j < 7 then rd x 130 else rd x 131;
   if j == 5 || j == 8 then digit (n / 10) else digit n
 -- the colour of pixel i in it: the panes. What they say is a number, and only its low 24 bits are used
-def pix (x : List UInt8) (k a b s c i : UInt64) : UInt64 :=
-  if k == 1 then
+def pix (x : List UInt8) (k a b s c e i : UInt64) : UInt64 :=
+  if k == 1 || k == 5 then
     let w := rd x 528;
     let q := a + i / w;
+    if k == 5 && i < w then ink x 528 60 i s * 65536 else
+    if a + e / w < b && e / w ≤ i / w + 1 then (if i / w + 1 == e / w || e < w then ink x 528 62 (i % w) s * 65536 else 0) else
     if q < b then ink x 528 (rd x q) (i % w) s * c else 0
   else if i < c then 0
   else if k == 2 then
@@ -48,7 +50,7 @@ def fill : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt
   | n + 1, x, c, e, o => if 0 < e then fill n x c (e - 1) (dot x c o) else o
 def span : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, k, a, b, s, c, i, e, o => o
-  | n + 1, x, k, a, b, s, c, i, e, o => if i < e then span n x k a b s c (i + 1) e (dot x (pix x k a b s c i) o) else o
+  | n + 1, x, k, a, b, s, c, i, e, o => if i < e then span n x k a b s c (i + 1) e (dot x (pix x k a b s c e i) o) else o
 /- ---- the panes: line y of h, w pixels wide -/
 -- behind the number at p; the number
 def past : Nat → List UInt8 → UInt64 → UInt64
@@ -72,8 +74,8 @@ def clock (x : List UInt8) (w h y : UInt64) (o : List UInt8) : List UInt8 :=
   if t ≤ y && y < t + 3 * g then span 65536 x 4 a 0 (y - t - 2 * g) (mid x (10 * rd x a) w) 0 w o else fill 65536 x 0 w o
 def text (x : List UInt8) (d s w y : UInt64) (o : List UInt8) : List UInt8 :=
   let g := rd x 529;
-  let j := s + y / g;
-  if j < l4 x d then span 65536 x 1 (l4 x (d + 4 + 4 * j)) (l4 x (d + 8 + 4 * j) - 1) (y % g) 65793 0 w o else fill 65536 x 0 w o
+  let j := s % 4096 + y / g;
+  if j < l4 x d then span 65536 x (if s < 4096 then 1 else 5) (l4 x (d + 4 + 4 * j) + s / 4096 * 40) (l4 x (d + 8 + 4 * j) - 1) (y % g) 65793 0 w o else fill 65536 x 0 w o
 def names (x : List UInt8) (s w h y : UInt64) (o : List UInt8) : List UInt8 :=
   let g := rd x 529;
   let c := h / g;

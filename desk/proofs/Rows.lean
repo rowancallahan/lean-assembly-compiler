@@ -19,7 +19,7 @@ theorem fill_eq (x : List UInt8) (c : Colour) : ∀ n e o, e ≤ n → e < BIG �
       rw [List.range'_succ, List.flatMap_cons, Nat.add_sub_cancel, k m (0 + 1)]
     · rw [if_neg c', show e = 0 by omega]; simp
 theorem span_eq (x : List UInt8) (k a b s c : UInt64) : ∀ n i e o, i ≤ e → e - i ≤ n → e < BIG →
-    Paint.span n x k a b s c (u i) (u e) o = o ++ (List.range' i (e - i)).flatMap fun j => dots x (Paint.pix x k a b s c (u j)) := by
+    Paint.span n x k a b s c (u i) (u e) o = o ++ (List.range' i (e - i)).flatMap fun j => dots x (Paint.pix x k a b s c (u e) (u j)) := by
   intro n; induction n with
   | zero => intro i e o h1 h2 _; rw [Paint.span, show e - i = 0 by omega]; simp
   | succ n ih =>
@@ -37,7 +37,7 @@ theorem drawn_add (x : List UInt8) (n m : Nat) (f : Nat → Colour) : drawn x (n
 theorem drawn_split (x : List UInt8) (n m w : Nat) (f : Nat → Colour) (h : n + m = w) : drawn x w f = drawn x n f ++ drawn x m fun a => f (n + a) := by subst h; exact drawn_add x n m f
 /-- a line that is letters, a line of a picture, .., or nothing -/
 theorem line_eq (x : List UInt8) (C : Prop) [Decidable C] (k a b s c : UInt64) (w : Nat) (hw : w < 65536) (o : List UInt8) :
-    (if C then Paint.span 65536 x k a b s c 0 (u w) o else Paint.fill 65536 x 0 (u w) o) = o ++ drawn x w fun i => if C then Paint.pix x k a b s c (u i) else 0 := by
+    (if C then Paint.span 65536 x k a b s c 0 (u w) o else Paint.fill 65536 x 0 (u w) o) = o ++ drawn x w fun i => if C then Paint.pix x k a b s c (u w) (u i) else 0 := by
   split
   · next h => rw [show (0 : UInt64) = u 0 from rfl, span_eq x k a b s c 65536 0 w o (Nat.zero_le _) (by omega) (by unfold BIG; omega), Nat.sub_zero]; simp only [drawn, if_pos h]
   · next h => rw [fill_eq x 0 65536 w o (by omega) (by unfold BIG; omega)]; simp only [drawn, if_neg h]
@@ -45,22 +45,22 @@ theorem line_eq (x : List UInt8) (C : Prop) [Decidable C] (k a b s c : UInt64) (
 /-! ## The panes: what each draws. These are the program's own words, without its loops; for the clock, Clock.lean says it in plain ones -/
 def pictureAt (x : List UInt8) (d s w h y i : UInt64) : Colour :=
   let p := Paint.past 5 x (d + 3) + 1; let b := Paint.num 5 x (d + 3) 0; let c := Paint.num 5 x p 0; let t := mid x (c * s) h
-  if (rd x d == 80 && rd x (d + 1) == 54 && t ≤ y && (y - t) / s < c) = true then Paint.pix x 2 (Paint.past 5 x p + 5 + 3 * b * ((y - t) / s)) b s (mid x (b * s) w) i else 0
+  if (rd x d == 80 && rd x (d + 1) == 54 && t ≤ y && (y - t) / s < c) = true then Paint.pix x 2 (Paint.past 5 x p + 5 + 3 * b * ((y - t) / s)) b s (mid x (b * s) w) w i else 0
 def clockAt (x : List UInt8) (w h y i : UInt64) : Colour :=
   let a := l4 x 512; let g := rd x (a + 1); let t := mid x (3 * g) h
-  if (t ≤ y && y < t + 2 * g) = true then Paint.pix x 3 a 0 ((y - t) / 2) (mid x (16 * rd x a) w) i else if (t ≤ y && y < t + 3 * g) = true then Paint.pix x 4 a 0 (y - t - 2 * g) (mid x (10 * rd x a) w) i else 0
-def textAt (x : List UInt8) (d s y i : UInt64) : Colour :=
-  let g := rd x 529; let j := s + y / g
-  if j < l4 x d then Paint.pix x 1 (l4 x (d + 4 + 4 * j)) (l4 x (d + 8 + 4 * j) - 1) (y % g) 65793 i else 0
-def namesAt (x : List UInt8) (s h y i : UInt64) : Colour :=
+  if (t ≤ y && y < t + 2 * g) = true then Paint.pix x 3 a 0 ((y - t) / 2) (mid x (16 * rd x a) w) w i else if (t ≤ y && y < t + 3 * g) = true then Paint.pix x 4 a 0 (y - t - 2 * g) (mid x (10 * rd x a) w) w i else 0
+def textAt (x : List UInt8) (d s w y i : UInt64) : Colour :=
+  let g := rd x 529; let j := s % 4096 + y / g
+  if j < l4 x d then Paint.pix x (if s < 4096 then 1 else 5) (l4 x (d + 4 + 4 * j) + s / 4096 * 40) (l4 x (d + 8 + 4 * j) - 1) (y % g) 65793 w i else 0
+def namesAt (x : List UInt8) (s w h y i : UInt64) : Colour :=
   let g := rd x 529; let c := h / g; let j := y / g + (if s < c then 0 else s + 1 - c) + 1; let q := ent x j
-  if j < l4 x 520 then Paint.pix x 1 (l4 x (q + 4)) (l4 x (q + 4) + l4 x (q + 8)) (y % g) (if j == s + 1 then 65792 else 65793) i else 0
+  if j < l4 x 520 then Paint.pix x 1 (l4 x (q + 4)) (l4 x (q + 4) + l4 x (q + 8)) (y % g) (if j == s + 1 then 65792 else 65793) w i else 0
 /-- what a pane draws in its room -/
 def inner (x : List UInt8) (p : Pane) : Drawing := fun w h a b =>
   let q := ent x (u p.what); let k := l4 x q
-  if (k == 0) = true then namesAt x (u p.pos) (u h) (u b) (u a) else if (k == 1) = true then clockAt x (u w) (u h) (u b) (u a) else
-  if (k == 2) = true then pictureAt x (l4 x (q + 12)) (u (p.pos + 1)) (u w) (u h) (u b) (u a) else textAt x (l4 x (q + 12)) (u p.pos) (u b) (u a)
-def title (x : List UInt8) (p : Pane) (a b : Nat) : Colour := let q := ent x (u p.what); Paint.pix x 1 (l4 x (q + 4)) (l4 x (q + 4) + l4 x (q + 8)) (u b) 65793 (u a)
+  if (k == 0) = true then namesAt x (u p.pos) (u w) (u h) (u b) (u a) else if (k == 1) = true then clockAt x (u w) (u h) (u b) (u a) else
+  if (k == 2) = true then pictureAt x (l4 x (q + 12)) (u (p.pos + 1)) (u w) (u h) (u b) (u a) else textAt x (l4 x (q + 12)) (u p.pos) (u w) (u b) (u a)
+def title (x : List UInt8) (p : Pane) (w a b : Nat) : Colour := let q := ent x (u p.what); Paint.pix x 1 (l4 x (q + 4)) (l4 x (q + 4) + l4 x (q + 8)) (u b) 65793 (u w) (u a)
 /-- pane `i` of a state, with its frame -/
 def draws (x : List UInt8) (s : State) (i : Nat) : Drawing :=
   let p := s.tree.panes.getD i list; window (at' x 529) (if i = s.focus then bright else dim) (title x p) (inner x p)
@@ -70,7 +70,7 @@ theorem clock_eq (x : List UInt8) (w : Nat) (hw : w < 65536) (h y : UInt64) (o :
   · rw [show (0 : UInt64) = u 0 from rfl, span_eq x _ _ _ _ _ 65536 0 w o (Nat.zero_le _) (by omega) (by unfold BIG; omega), Nat.sub_zero]; rfl
   · exact line_eq x _ _ _ _ _ _ w hw o
 theorem inside_eq (x : List UInt8) (c : Colour) (q : Nat) (p : Pane) (w h y : Nat) (o : List UInt8) (hq : q < 1000) (hp : slice x q 4 = node 0 p.what p.pos) (pw : p.what < 256) (pp : p.pos < 65536) (hw : w < 65536) (hh : h < 65536) (hy : y < h) :
-    Paint.inside x c (u q) (u w) (u h) (u y) o = o ++ drawn x w fun a => if y < at' x 529 then title x p a y else if y < at' x 529 + 2 then c else inner x p w (h - at' x 529 - 2) a (y - at' x 529 - 2) := by
+    Paint.inside x c (u q) (u w) (u h) (u y) o = o ++ drawn x w fun a => if y < at' x 529 then title x p w a y else if y < at' x 529 + 2 then c else inner x p w (h - at' x 529 - 2) a (y - at' x 529 - 2) := by
   have a := node_at (show At x q (node 0 p.what p.pos) from hp) (by decide) pw pp; have hg := at_lt x 529
   have B : ∀ n, n < 200000 → n < BIG := fun n h => by unfold BIG; omega
   unfold Paint.inside; simp only [show (1 : UInt64) = u 1 from rfl, show (2 : UInt64) = u 2 from rfl, u_add]
@@ -103,7 +103,7 @@ theorem leaf_eq (x : List UInt8) (c : Colour) (q : Nat) (p : Pane) (w h y : Nat)
     obtain ⟨m, rfl⟩ : ∃ m, w = 2 + m + 2 := ⟨w - 4, by omega⟩
     rw [drawn_add, drawn_add, show 2 + m + 2 - 4 = m by omega]; simp only [← List.append_assoc]
     have e1 : ∀ k, (∀ a, a < 2 → (2 + m + 2 < 5 ∨ (y < 2 ∨ h ≤ y + 2)) ∨ (k + a < 2 ∨ 2 + m + 2 ≤ k + a + 2)) → (List.range' 0 2).flatMap (fun _ => dots x c) = drawn x 2 fun a => if (2 + m + 2 < 5 ∨ (y < 2 ∨ h ≤ y + 2)) ∨ (k + a < 2 ∨ 2 + m + 2 ≤ k + a + 2) then c
-        else if y - 2 < at' x 529 then title x p (k + a - 2) (y - 2) else if y - 2 < at' x 529 + 2 then c else inner x p m (h - 4 - at' x 529 - 2) (k + a - 2) (y - 2 - at' x 529 - 2) := fun k hk => drawn_congr (g := fun _ => _) fun a ha => (if_pos (hk a ha)).symm
+        else if y - 2 < at' x 529 then title x p m (k + a - 2) (y - 2) else if y - 2 < at' x 529 + 2 then c else inner x p m (h - 4 - at' x 529 - 2) (k + a - 2) (y - 2 - at' x 529 - 2) := fun k hk => drawn_congr (g := fun _ => _) fun a ha => (if_pos (hk a ha)).symm
     have e2 := e1 0 (fun a ha => by omega); simp only [Nat.zero_add] at e2
     rw [← e1 (2 + m) (fun a ha => by omega), ← e2]; congr 2
     refine drawn_congr fun a ha => ?_

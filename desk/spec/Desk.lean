@@ -2,7 +2,7 @@
 /-! # The window manager as it is meant: read this first
 Nothing here is compiled for the machine. That the programs in desk/nano do this is proved in desk/proofs. -/
 namespace Desk
-/-- what a pane shows: the number of a file, 0 for the list of files; and where in it: the line on top, the line chosen, or how large a picture is -/
+/-- what a pane shows: the number of a file, 0 for the list of files; and where in it: the line on top and how far to the right (`move`), the line chosen, or how large a picture is -/
 structure Pane where
   what : Nat
   pos : Nat
@@ -61,13 +61,18 @@ def Tree.rects : Tree → Rect → List Rect
   | .above l q, r => l.rects ⟨r.x, r.y, r.w, r.h / 2⟩ ++ q.rects ⟨r.x, r.y + r.h / 2, r.w, r.h - r.h / 2⟩
 
 /-! ## Events -/
+/-- in a text: `side` times 40 letters to the right, and the line `top` on top -/
+def Pane.move (p : Pane) (side top : Nat) : Pane := ⟨p.what, side * 4096 + top⟩
 /-- a pane gets a key -/
 def Pane.key (F : Files) (p : Pane) (k : Nat) : Pane :=
   if F.kind p.what = 0 then      -- the list: j, k, Enter
     if k = 13 then ⟨p.pos + 1, 0⟩ else ⟨0, if k = 106 ∧ p.pos + 2 < F.count then p.pos + 1 else if k = 107 then p.pos - 1 else p.pos⟩
   else if k = 113 then ⟨0, p.what - 1⟩      -- q
   else if F.kind p.what = 2 then ⟨p.what, if k = 43 ∧ p.pos < 7 then p.pos + 1 else if k = 45 then p.pos - 1 else p.pos⟩      -- + -
-  else if F.kind p.what = 3 then ⟨p.what, if k = 106 ∧ p.pos + 1 < F.lines p.what then p.pos + 1 else if k = 107 then p.pos - 1 else if k = 32 ∧ p.pos + 20 < F.lines p.what then p.pos + 20 else if k = 98 then p.pos - 20 else p.pos⟩      -- j k space b
+  else if F.kind p.what = 3 then      -- a text: j k space b, and h l to the left and to the right
+    let top := p.pos % 4096; let side := p.pos / 4096
+    if k = 106 ∧ top + 1 < F.lines p.what then p.move side (top + 1) else if k = 107 then p.move side (top - 1) else if k = 32 ∧ top + 20 < F.lines p.what then p.move side (top + 20) else if k = 98 then p.move side (top - 20)
+    else if k = 108 ∧ side < 14 then p.move (side + 1) top else if k = 104 then p.move (side - 1) top else p
   else p
 /-- the manager's keys: Tab, Ctrl-V, Ctrl-S, Ctrl-W, Ctrl-X; all others go to the pane with the focus. The screen has `w` x `h` pixels -/
 def next (F : Files) (w h : Nat) (s : State) : Event → State
@@ -96,9 +101,9 @@ def picture (draw : Nat → Drawing) (rs : List Rect) (a b : Nat) : Colour :=
   | none => 0
 
 /-- a pane with its frame, 2 pixels of the colour `c` around it, and its title, `g` lines with 2 lines of frame below: `inner` draws in what is left. Too small for that: only frame -/
-def window (g : Nat) (c : Colour) (title : Nat → Nat → Colour) (inner : Drawing) : Drawing := fun w h a b =>
+def window (g : Nat) (c : Colour) (title : Nat → Nat → Nat → Colour) (inner : Drawing) : Drawing := fun w h a b =>
   if (w < 5 ∨ (b < 2 ∨ h ≤ b + 2)) ∨ (a < 2 ∨ w ≤ a + 2) then c
-  else if b - 2 < g then title (a - 2) (b - 2) else if b - 2 < g + 2 then c else inner (w - 4) (h - 4 - g - 2) (a - 2) (b - 2 - g - 2)
+  else if b - 2 < g then title (w - 4) (a - 2) (b - 2) else if b - 2 < g + 2 then c else inner (w - 4) (h - 4 - g - 2) (a - 2) (b - 2 - g - 2)
 def bright : Colour := 0x40A0FF
 def dim : Colour := 0x303840
 
@@ -135,12 +140,12 @@ def Tree.bytes : Tree → List UInt8
   | .above l r => node 2 0 0 ++ l.bytes ++ r.bytes
 def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
 def State.bytes (s : State) : List UInt8 := pad 160 (s.time ++ s.focus.toUInt8 :: List.replicate 15 0 ++ s.tree.bytes)
-/-- what the table of files must be like: the first entry is the list itself, and there is one more; at most 65535 lines in a file -/
+/-- what the table of files must be like: the first entry is the list itself, and there is one more; at most 4095 lines in a file -/
 structure Files.Good (F : Files) : Prop where
   first : F.kind 0 = 0
   some : 2 ≤ F.count
   few : F.count ≤ 256
-  short : ∀ i, F.lines i ≤ 65535
+  short : ∀ i, F.lines i ≤ 4095
 /-- what every state that can be reached is like -/
 structure State.Ok (F : Files) (s : State) : Prop where
   time : s.time.length = 16

@@ -38,9 +38,12 @@ def swap (x : List UInt8) (g a b e : UInt64) : List UInt8 :=
 def list (x : List UInt8) (s k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 13 then node x 0 (s + 1) 0 o else
   node x 0 0 (if k == 106 && s + 2 < l4 x 520 then s + 1 else if k == 107 && 0 < s then s - 1 else s) o
+-- s: the line on top, and 4096 for each 40 letters to the right
 def text (x : List UInt8) (w s k : UInt64) (o : List UInt8) : List UInt8 :=
   let n := l4 x (l4 x (ent x w + 12));
-  node x 0 w (if k == 106 && s + 1 < n then s + 1 else if k == 107 && 0 < s then s - 1 else if k == 32 && s + 20 < n then s + 20 else if k == 98 then (if s < 20 then 0 else s - 20) else s) o
+  let t := s % 4096;
+  node x 0 w (if k == 106 && t + 1 < n then s + 1 else if k == 107 && 0 < t then s - 1 else if k == 32 && t + 20 < n then s + 20 else if k == 98 then (if t < 20 then s - t else s - 20) else
+    if k == 108 && s < 57344 then s + 4096 else if k == 104 && 4096 ≤ s then s - 4096 else s) o
 def pane (x : List UInt8) (t k : UInt64) (o : List UInt8) : List UInt8 :=
   let w := rd x (t + 1);
   let s := l2 x (t + 2);

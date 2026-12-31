@@ -85,25 +85,37 @@ theorem pane_eq (x : List UInt8) (t k : Nat) (p : Pane) (o : List UInt8) (good :
     · rw [if_neg (by omega), if_neg d2, N _ _ (by omega) (by omega)]
   simp only [if_neg c2]
   by_cases c3 : F.kind p.what = 3
-  · simp only [if_pos c3, Step.text, k2 c3, show (32 : UInt64) = u 32 from rfl, show (98 : UInt64) = u 98 from rfl, show (20 : UInt64) = u 20 from rfl, show (106 : UInt64) = u 106 from rfl, show (107 : UInt64) = u 107 from rfl, show (0 : UInt64) = u 0 from rfl, show (1 : UInt64) = u 1 from rfl, u_add,
-      u_beq (B k (by omega)) (show 32 < BIG by decide), u_beq (B k (by omega)) (show 98 < BIG by decide), u_beq (B k (by omega)) (show 106 < BIG by decide), u_beq (B k (by omega)) (show 107 < BIG by decide),
-      u_lt (B (p.pos + 1) (by omega)) (B (F.lines p.what) (by omega)), u_lt (B (p.pos + 20) (by omega)) (B (F.lines p.what) (by omega)), u_lt (show 0 < BIG by decide) (B p.pos (by omega)), u_lt (B p.pos (by omega)) (show 20 < BIG by decide), Bool.and_eq_true, decide_eq_true_eq]
-    by_cases d1 : k = 106 ∧ p.pos + 1 < F.lines p.what
-    · rw [if_pos d1, if_pos d1, N _ _ (by omega) (by omega)]
+  · rw [if_pos c3, if_pos c3]; unfold Step.text; dsimp only; rw [k2 c3, show (4096 : UInt64) = u 4096 from rfl, u_mod (B p.pos (by omega)) (by decide)]
+    generalize hT : p.pos % 4096 = T; generalize hS : p.pos / 4096 = Z
+    have hp : p.pos = Z * 4096 + T := by omega
+    simp only [show (32 : UInt64) = u 32 from rfl, show (98 : UInt64) = u 98 from rfl, show (20 : UInt64) = u 20 from rfl, show (106 : UInt64) = u 106 from rfl, show (107 : UInt64) = u 107 from rfl, show (108 : UInt64) = u 108 from rfl, show (104 : UInt64) = u 104 from rfl, show (57344 : UInt64) = u 57344 from rfl, show (0 : UInt64) = u 0 from rfl, show (1 : UInt64) = u 1 from rfl, u_add,
+      u_beq (B k (by omega)) (show 32 < BIG by decide), u_beq (B k (by omega)) (show 98 < BIG by decide), u_beq (B k (by omega)) (show 106 < BIG by decide), u_beq (B k (by omega)) (show 107 < BIG by decide), u_beq (B k (by omega)) (show 108 < BIG by decide), u_beq (B k (by omega)) (show 104 < BIG by decide),
+      u_lt (B (T + 1) (by omega)) (B (F.lines p.what) (by omega)), u_lt (B (T + 20) (by omega)) (B (F.lines p.what) (by omega)), u_lt (show 0 < BIG by decide) (B T (by omega)), u_lt (B T (by omega)) (show 20 < BIG by decide), u_lt (B p.pos (by omega)) (show 57344 < BIG by decide), u_le (show 4096 < BIG by decide) (B p.pos (by omega)), Bool.and_eq_true, decide_eq_true_eq]
+    unfold Pane.move
+    by_cases d1 : k = 106 ∧ T + 1 < F.lines p.what
+    · rw [if_pos d1, if_pos d1, N _ _ (by omega) (by omega)]; dsimp only; rw [hp, Nat.add_assoc]
     rw [if_neg d1, if_neg d1]
     by_cases d2 : k = 107
-    · by_cases d3 : 0 < p.pos
-      · rw [if_pos ⟨d2, d3⟩, if_pos d2, u_sub (B _ (by omega)) (by omega), N _ _ (by omega) (by omega)]
-      · rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos d2, N _ _ (by omega) (by omega), show p.pos - 1 = p.pos by omega]
+    · by_cases d3 : 0 < T
+      · rw [if_pos ⟨d2, d3⟩, if_pos d2, u_sub (B _ (by omega)) (by omega), N _ _ (by omega) (by omega)]; dsimp only; rw [show p.pos - 1 = Z * 4096 + (T - 1) by omega]
+      · rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos d2, N _ _ (by omega) (by omega)]; dsimp only; rw [show Z * 4096 + (T - 1) = p.pos by omega]
     rw [if_neg (by omega), if_neg d2]
-    by_cases d4 : k = 32 ∧ p.pos + 20 < F.lines p.what
-    · rw [if_pos d4, if_pos d4, N _ _ (by omega) (by omega)]
+    by_cases d4 : k = 32 ∧ T + 20 < F.lines p.what
+    · rw [if_pos d4, if_pos d4, N _ _ (by omega) (by omega)]; dsimp only; rw [hp, Nat.add_assoc]
     rw [if_neg d4, if_neg d4]
     by_cases d5 : k = 98
-    · rw [if_pos d5, if_pos d5]; by_cases d6 : p.pos < 20
-      · rw [if_pos d6, N _ _ (by omega) (by omega), show p.pos - 20 = 0 by omega]
-      · rw [if_neg d6, u_sub (B _ (by omega)) (by omega), N _ _ (by omega) (by omega)]
-    · rw [if_neg d5, if_neg d5, N _ _ (by omega) (by omega)]
+    · rw [if_pos d5, if_pos d5]; by_cases d6 : T < 20
+      · rw [if_pos d6, u_sub (B _ (by omega)) (by omega), N _ _ (by omega) (by omega)]; dsimp only; rw [show p.pos - T = Z * 4096 + (T - 20) by omega]
+      · rw [if_neg d6, u_sub (B _ (by omega)) (by omega), N _ _ (by omega) (by omega)]; dsimp only; rw [show p.pos - 20 = Z * 4096 + (T - 20) by omega]
+    rw [if_neg d5, if_neg d5]
+    by_cases d7 : k = 108 ∧ p.pos < 57344
+    · rw [if_pos d7, if_pos (by omega), N _ _ (by omega) (by omega)]; dsimp only; rw [show p.pos + 4096 = (Z + 1) * 4096 + T by omega]
+    rw [if_neg d7, if_neg (show ¬(k = 108 ∧ Z < 14) by omega)]
+    by_cases d8 : k = 104
+    · by_cases d9 : 4096 ≤ p.pos
+      · rw [if_pos ⟨d8, d9⟩, if_pos d8, u_sub (B _ (by omega)) (by omega), N _ _ (by omega) (by omega)]; dsimp only; rw [show p.pos - 4096 = (Z - 1) * 4096 + T by omega]
+      · rw [if_neg (by omega), if_pos d8, N _ _ (by omega) (by omega)]; dsimp only; rw [show (Z - 1) * 4096 + T = p.pos by omega]
+    · rw [if_neg (by omega), if_neg d8, N _ _ (by omega) (by omega)]
   · rw [if_neg c3, if_neg c3, N _ _ (by omega) (by omega)]
 
 theorem five (x : List UInt8) (p a m r : Nat) : slice x p (a + 4 + m + 4 + r) = slice x p a ++ slice x (p + a) 4 ++ slice x (p + a + 4) m ++ slice x (p + a + 4 + m) 4 ++ slice x (p + a + 4 + m + 4) r := by

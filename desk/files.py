@@ -11,7 +11,7 @@ def pack(small, large, files):      # files: name, kind, bytes; the first one is
     for i, (name, kind, b) in enumerate(files):
         assert all(32 <= c < 127 for c in name); n = BEGIN + len(o); o += name; d = BEGIN + len(o)
         if kind == 3:      # a text: how many lines, where each begins, and where one more would
-            l = b.split(b"\n"); l = l[:-1] if l[-1] == b"" else l; assert len(l) < 65536 and all(32 <= c < 127 for s in l for c in s); a = d + 4 * len(l) + 8; o += struct.pack("<I", len(l))
+            l = b.split(b"\n"); l = l[:-1] if l[-1] == b"" else l; assert len(l) < 4096 and all(32 <= c < 127 for s in l for c in s); a = d + 4 * len(l) + 8; o += struct.pack("<I", len(l))
             for s in l: o += struct.pack("<I", a); a += len(s) + 1
             o += struct.pack("<I", a) + b"".join(s + b"\n" for s in l)
         else: o += b
@@ -36,7 +36,7 @@ One process, started by the firmware; the programs are built in.
 
   j k       down, up       q  back to the list
   Enter     open           space b  a page
-  + -       a picture larger, smaller
+  h l       left, right    + -  a picture larger, smaller
 
 A pane is a function: place -> colour. Only the manager puts
 pixels, and it knows where the pane ends.
