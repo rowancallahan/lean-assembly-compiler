@@ -1,4 +1,5 @@
 import Restricted.WayAgain
+import Restricted.WayTwice
 import Restricted.WayPlanted
 import Restricted.WayLand
 import Restricted.WayJoin
@@ -60,3 +61,5 @@ open Restricted
 #print axioms planted_no_alarm
 #print axioms next_trip
 #print axioms flush_all
+#print axioms timer_step
+#print axioms two_trips

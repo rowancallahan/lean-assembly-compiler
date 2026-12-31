@@ -1,6 +1,7 @@
 /- One whole trip: down, any number of User steps, the trap, and up to our caller. -/
 import Restricted.WayUp
 import Restricted.WayLand
+import Restricted.WayTimer
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 set_option maxRecDepth 1000000
@@ -122,6 +123,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
       (∀ j, xval t.regs j = v j) ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_FS m' = 0#2 ∧
         _get_Mstatus_VS m' = 0#2) ∧
+      (a.x 13 = 0#64 → ∃ w, StepTo t w ∧ w.regs.get? .cur_privilege = some .Machine) ∧
       ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
         ∃ z a', Steps 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
@@ -137,8 +139,29 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
           (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
             a'.mem[x]? = t.mem[x]?) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    ⟨mt, mstat, sxlt, fs, vs⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif⟩ := down_ok m
-  refine ⟨t, down, box, pc, regs, ⟨mt, mstat, fs, vs⟩, fun k u w run one left => ?_⟩
+    ⟨mt, mstat, sxlt, fs, vs⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
+    down_ok m
+  have timer : a.x 13 = 0#64 →
+      ∃ w, StepTo t w ∧ w.regs.get? .cur_privilege = some .Machine := by
+    intro z
+    have due : ip.getLsbD 7 = true := bit7 ip (by
+      rw [mtip, z, BitVec.add_zero]
+      simp [zopz0zIzJ_u, bool_to_bit]
+      rfl)
+    have al := m.base.align
+    have top := m.base.top
+    have len := length_box
+    have held : ∀ r ∈ [Register.minstret, .sig_meip, .sig_seip, .nextPC, .mepc, .mtval],
+        ∃ x, t.regs.get? r = some x := fun r h =>
+      Option.ne_none_iff_exists'.1 (here r (List.mem_append_left _ (by
+        revert h; simp; grind)))
+    obtain ⟨w, step, mach⟩ := timer_step t ip mi mt pc0 (BitVec.ofNat 64 (B + 4 * 78)) due
+      (bit7 mi mtie) box.user hart misa mstat mideleg hip hmi (held _ (by simp))
+      (held _ (by simp)) mci mic (held _ (by simp)) elpt (Option.ne_none_iff_exists'.1 hcau)
+      (held _ (by simp)) (held _ (by simp)) (held _ (by simp)) pc tvec
+      (fun c => tvec_direct c (by omega) (by omega))
+    exact ⟨w, ⟨0, false, false, step⟩, mach⟩
+  refine ⟨t, down, box, pc, regs, ⟨mt, mstat, fs, vs⟩, timer, fun k u w run one left => ?_⟩
   have rights : Rights t u := UserRun.rights run
   have stay := run.confined box.noMPRV box.region
   have before := run.present
@@ -190,6 +213,8 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
   obtain ⟨mtval, hmtval⟩ := held .mtval (by simp)
   obtain ⟨mtime, hmtime⟩ := held .mtime (by simp)
   obtain ⟨tlb, htlb⟩ := held .tlb (by simp)
+  obtain ⟨mip, hmip⟩ := held .mip (by simp)
+  obtain ⟨mie, hmie⟩ := held .mie (by simp)
   have xs : Proven.xpresent w.regs := fun r h => by
     obtain ⟨x, e⟩ := held r (List.mem_append_right _ h)
     rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
@@ -198,7 +223,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
       mscratch := P, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64,
       satp := 0#64, senvcfg := sv, mepc := mepc, mcause := cause, mtval := mtval,
       mtime := mtime, mtimecmp := a.mtime + a.x 13, cfg := openCfg8 a.cfg,
-      pa := openPa a.pa lo hi, tlb := tlb }
+      pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie }
   have rep : Rep w a' := by
     refine ⟨⟨⟨off.1.1, off.2, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0, sxl,
       get _ (by simp [rightsRegs]) _ mci, get _ (by simp [rightsRegs]) _ mic,
@@ -210,7 +235,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
       get _ (by simp [rightsRegs]) _ medeleg, get _ (by simp [rightsRegs]) _ mideleg,
       get _ (by simp [rightsRegs]) _ satp, get _ (by simp [rightsRegs]) _ senv, hmepc, hcause,
       hmtval, hmtime, cmpw, get _ (by simp [rightsRegs]) _ cfg,
-      get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, htlb,
+      get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, htlb, hmip, hmie,
       held .mcounteren (by simp), held .nextPC (by simp)⟩, hpc⟩
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have lo4 := four m.lo4

@@ -29,6 +29,8 @@ open Proven (xval xset storeBytes le8)
   cfg : Vector (BitVec 8) 64
   pa : Vector (BitVec 64) 64
   tlb : RegisterType Register.tlb
+  mip : BitVec 64
+  mie : BitVec 64
 
 /-- Everything but the program counter. -/
 structure Body (u : St) (a : A) : Prop where
@@ -50,6 +52,8 @@ structure Body (u : St) (a : A) : Prop where
   pa : u.regs.get? .pmpaddr_n = some a.pa
   menvcfg : u.regs.get? .menvcfg = some 0#64
   tlb : u.regs.get? .tlb = some a.tlb
+  mip : u.regs.get? .mip = some a.mip
+  mie : u.regs.get? .mie = some a.mie
   mcounteren : ∃ v, u.regs.get? .mcounteren = some v
   nextPC : ∃ v, u.regs.get? .nextPC = some v
 
@@ -75,7 +79,7 @@ macro "keep" h:ident : tactic => `(tactic| first
   | exact ($h).mscratch | exact ($h).mtvec | exact ($h).medeleg | exact ($h).mideleg
   | exact ($h).satp | exact ($h).senvcfg | exact ($h).mepc | exact ($h).mcause
   | exact ($h).mtval | exact ($h).mtime | exact ($h).mtimecmp | exact ($h).cfg | exact ($h).pa
-  | exact ($h).menvcfg | exact ($h).tlb | exact ($h).mcounteren | exact ($h).nextPC
+  | exact ($h).menvcfg | exact ($h).tlb | exact ($h).mip | exact ($h).mie | exact ($h).mcounteren | exact ($h).nextPC
   | exact ($h).mach.priv | exact ($h).mach.hart | exact ($h).mach.misa | exact ($h).mach.mstatus
   | exact ($h).mach.mcountinhibit | exact ($h).mach.minstretcfg | exact ($h).mach.minstret
   | exact ($h).mach.mideleg | exact ($h).mach.mip | exact ($h).mach.mie
@@ -87,16 +91,15 @@ theorem still {m m' : Proven.Regs} {q : Register} (e : m'.get? q = m.get? q)
 
 /-- A write of a register that the record does not hold. -/
 theorem Body.put {u a} (h : Body u a) (r : Register) (v : RegisterType r)
-    (hr : r = .PC ∨ r = .nextPC ∨ r = .minstret ∨ r = .minstret_increment ∨ r = .mip ∨
-      r = .mie ∨ r = .mcounteren) :
+    (hr : r = .PC ∨ r = .nextPC ∨ r = .minstret ∨ r = .minstret_increment ∨ r = .mcounteren) :
     Body { u with regs := u.regs.insert r v } a := by
   have xs : Proven.xpresent (u.regs.insert r v) := Proven.xpresent_insert h.mach.xs
   have x : ∀ i, xval (u.regs.insert r v) i = a.x i := fun i => by
-    rw [Proven.xval_insert_other (by rcases hr with h | h | h | h | h | h | h <;> subst h <;> decide)]
+    rw [Proven.xval_insert_other (by rcases hr with h | h | h | h | h <;> subst h <;> decide)]
     exact h.x i
-  rcases hr with e | e | e | e | e | e | e <;> subst e <;>
+  rcases hr with e | e | e | e | e <;> subst e <;>
     refine ⟨⟨?_, ?_, ?_, ?_, h.mach.mie0, h.mach.mprv, h.mach.sxl, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
       | (simp [Std.ExtDHashMap.get?_insert]; done)
       | exact still (get_put _ _ _ _ (by decide)) h.nextPC
@@ -117,7 +120,7 @@ theorem Body.gpr {u a} (h : Body u a) (i : Fin 32) (v : BitVec 64) :
   have x : ∀ j, xval (xset u.regs i v) j = upd a.x i v j := fun j => by
     rw [Proven.xval_xset]; unfold upd; rw [h.x j]
   refine ⟨⟨?_, ?_, ?_, ?_, h.mach.mie0, h.mach.mprv, h.mach.sxl, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals
     first
       | exact still (get_xset _ _ _ _ (by decide)) h.nextPC
@@ -145,7 +148,7 @@ theorem Body.store {u a} (h : Body u a) (m : Std.ExtHashMap Nat (BitVec 8)) :
     h.mach.mie, h.mach.sig_meip, h.mach.sig_seip, h.mach.elp, h.mach.mseccfg, h.mach.htif,
     h.mach.pma, h.mach.xs⟩, h.x, rfl, h.mscratch, h.mtvec, h.medeleg, h.mideleg, h.satp,
     h.senvcfg, h.mepc, h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb,
-    h.mcounteren, h.nextPC⟩
+    h.mip, h.mie, h.mcounteren, h.nextPC⟩
 
 /- One lemma for each register of the record. -/
 set_option hygiene false in
@@ -154,7 +157,7 @@ macro "write1" q:ident : tactic => `(tactic| (
   have x : ∀ i, xval (u.regs.insert $q v) i = a.x i := fun i => by
     rw [Proven.xval_insert_other (by decide)]; exact h.x i
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, xs⟩,
-    x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
   first
     | assumption | exact h.mach.mie0 | exact h.mach.mprv | exact h.mach.sxl
     | (simp [Std.ExtDHashMap.get?_insert]; done)
@@ -171,6 +174,14 @@ macro "write1" q:ident : tactic => `(tactic| (
 
 theorem Body.w_tlb {u a} (h : Body u a) (v : RegisterType Register.tlb) :
     Body { u with regs := u.regs.insert .tlb v } { a with tlb := v } := by write1 Register.tlb
+theorem Body.w_mip {u a} (h : Body u a) (v : BitVec 64) :
+    Body { u with regs := u.regs.insert .mip v } { a with mip := v } := by
+  have mi : (u.regs.insert .mip v).get? .mip = some v := by simp [Std.ExtDHashMap.get?_insert]
+  write1 Register.mip
+theorem Body.w_mie {u a} (h : Body u a) (v : BitVec 64) :
+    Body { u with regs := u.regs.insert .mie v } { a with mie := v } := by
+  have mi : (u.regs.insert .mie v).get? .mie = some v := by simp [Std.ExtDHashMap.get?_insert]
+  write1 Register.mie
 theorem Body.w_mscratch {u a} (h : Body u a) (v : BitVec 64) :
     Body { u with regs := u.regs.insert .mscratch v } { a with mscratch := v } := by write1 Register.mscratch
 theorem Body.w_mtvec {u a} (h : Body u a) (v : BitVec 64) :
@@ -256,7 +267,7 @@ abbrev A.set (a : A) (rd : BitVec 5) (v : BitVec 64) : A :=
 
 theorem A.pc_body {u : St} {a : A} {p : BitVec 64} (h : Body u a) : Body u { a with pc := p } :=
   ⟨h.mach, h.x, h.mem, h.mscratch, h.mtvec, h.medeleg, h.mideleg, h.satp, h.senvcfg, h.mepc,
-    h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb, h.mcounteren, h.nextPC⟩
+    h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb, h.mip, h.mie, h.mcounteren, h.nextPC⟩
 
 section
 variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}

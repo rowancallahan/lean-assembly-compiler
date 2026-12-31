@@ -130,12 +130,22 @@ theorem exec_csrw_mcounteren {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xv
 theorem exec_csrw_mie {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 128#64)
     (old : ∃ v, u.regs.get? .mie = some v) :
     ∃ x, execute (csrw 0x304#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .mie x } := by
+      { u with regs := u.regs.insert .mie x } ∧ _get_Minterrupts_MTI x = 1#1 := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run⟩
+  refine ⟨?x, ?run, ?mti⟩
   case run => csr_run
+  case mti =>
+    simp only [_get_Minterrupts_MTI, _update_Minterrupts_SSI, _update_Minterrupts_STI,
+      _update_Minterrupts_SEI, _update_Minterrupts_MSI, _update_Minterrupts_MTI,
+      _update_Minterrupts_MEI, _update_Minterrupts_LCOFI, Sail.BitVec.updateSubrange,
+      Sail.BitVec.updateSubrange', Sail.BitVec.extractLsb]
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have : i = 0 := by omega
+    subst this
+    simp [BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_extractLsb']
 
 /-- What the program's `mstatus` needs: M-mode fields clear, `SXL` as before. -/
 structure Zeroed (old x : BitVec 64) : Prop where

@@ -240,13 +240,25 @@ theorem exec_ld_mtime {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : Bit
       matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]
   all_goals (simp only [Proven.upd_full64, BitVec.setWidth_eq, Proven.extend_false64]; rfl)
 
+theorem mti_set (v : BitVec 64) (b : BitVec 1) :
+    _get_Minterrupts_MTI (Sail.BitVec.updateSubrange v 7 7 b) = b := by
+  unfold _get_Minterrupts_MTI Sail.BitVec.updateSubrange Sail.BitVec.updateSubrange'
+    Sail.BitVec.extractLsb
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have : i = 0 := by omega
+  subst this
+  simp [BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_extractLsb']
+
 theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitVec 5)
     (ha : xval u.regs r1.toFin + imm.signExtend 64 = 0x2004000#64)
     (pm : PmpFree u 0x2004000#64 8 (.Store .Data))
     (old : ∃ v, u.regs.get? .mtimecmp = some v) (now : ∃ v, u.regs.get? .mtime = some v)
     (menv : u.regs.get? .menvcfg = some 0#64) :
     ∃ x, execute (.Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) u = .ok (.Retire_Success ())
-      { u with regs := (u.regs.insert .mtimecmp (xval u.regs r2.toFin)).insert .mip x } := by
+      { u with regs := (u.regs.insert .mtimecmp (xval u.regs r2.toFin)).insert .mip x } ∧
+      ∀ t, u.regs.get? .mtime = some t → _get_Minterrupts_MTI x
+        = bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t) := by
   have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = 0x2004000#64 := ha
   have al : (0x2004000#64 : BitVec 64).toNat % 8 = 0 := by decide
   have av := Proven.aligned_v8 al; have ap := Proven.aligned_p8 al
@@ -290,7 +302,7 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
       (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))
   · have c : (ip != Sail.BitVec.updateSubrange ip 7 7 (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))) = false := bne_eq_false_iff_eq.mpr same
     clear same
-    refine ⟨?x, ?run⟩
+    refine ⟨?x, ?run, ?mti⟩
     case run =>
       unfold reg
       sail_eval frozen[LeanRV64D.Functions.pmpCheck,
@@ -299,9 +311,13 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
         [*, addr, Proven.rX_bits_ok, Proven.wX_bits_ok, av, ap, pg, pg', pm', pm u rfl rfl, ram, hartSupports,
           matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not, ext63, g1, g2, g3, g4, g5, g6, k1, k2, k3, c]
       all_goals (simp only [BitVec.setWidth_eq, Proven.zero_extend_64]; rfl)
+    case mti =>
+      intro t' ht'
+      cases ht.symm.trans ht'
+      exact mti_set _ _
   · have c : (ip != Sail.BitVec.updateSubrange ip 7 7 (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))) = true := bne_iff_ne.mpr same
     clear same
-    refine ⟨?x2, ?run2⟩
+    refine ⟨?x2, ?run2, ?mti2⟩
     case run2 =>
       unfold reg
       sail_eval frozen[LeanRV64D.Functions.pmpCheck,
@@ -310,5 +326,9 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
         [*, addr, Proven.rX_bits_ok, Proven.wX_bits_ok, av, ap, pg, pg', pm', pm u rfl rfl, ram, hartSupports,
           matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not, ext63, g1, g2, g3, g4, g5, g6, k1, k2, k3, c]
       all_goals (simp only [BitVec.setWidth_eq, Proven.zero_extend_64]; rfl)
+    case mti2 =>
+      intro t' ht'
+      cases ht.symm.trans ht'
+      exact mti_set _ _
 
 end Restricted

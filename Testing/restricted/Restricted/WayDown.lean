@@ -580,7 +580,8 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 33))
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) :
-    ∃ s' sv ms, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧ Steps 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
+    ∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧
+    _get_Minterrupts_MTI mi = 1#1 ∧ Steps 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 33) } := by
     rw [e0, ← hp0]
@@ -636,24 +637,25 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 37)) rfl]
     try rfl
-  obtain ⟨s6, t6, r6⟩ := run_mie r5
+  obtain ⟨s6, mi, qi, t6, r6⟩ := run_mie r5
     (fetch_at (a := A5) (k := 38) base (by rw [n5]; exact code) (by decide)
       (by rw [n5]) (by rw [n5]; exact g) apart (by rfl))
     (fun u h => dec_30429073 u _ h) rfl 5#5 (by rw [n5]; simp [upd]) rfl
   obtain ⟨A6, e6, r6⟩ := name r6
-  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
     rw [e6, n5]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 38)) rfl]
     try rfl
   rw [n2] at qm
-  exact ⟨s6, sv, ms, qs, qm, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.nil _))))))), rep_congr r6 n6⟩
+  exact ⟨s6, sv, ms, mi, qs, qm, qi, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.cons t6 (.nil _))))))), rep_congr r6 n6⟩
 
 theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 39))
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
     (away : (4 * e.toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * b.toNat)) :
-    ∃ s', Steps 5 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13 } := by
+    ∃ s' ip, _get_Minterrupts_MTI ip = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime) ∧
+    Steps 5 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 39) } := by
     rw [e0, ← hp0]
@@ -696,16 +698,17 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 42)) rfl]
     try rfl
-  obtain ⟨s5, t5, r5⟩ := run_sd_mtimecmp r4
+  obtain ⟨s5, ip, qp, t5, r5⟩ := run_sd_mtimecmp r4
     (fetch_at (a := A4) (k := 43) base (by rw [n4]; exact code) (by decide)
       (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
     (fun u h => dec_0062b023 u _ h) rfl (by rw [n4]; exact g) 0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13 } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 43)) rfl]
     try rfl
-  exact ⟨s5, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.nil _)))))), rep_congr r5 n5⟩
+  rw [n4] at qp
+  exact ⟨s5, ip, qp, (.cons t1 (.cons t2 (.cons t3 (.cons t4 (.cons t5 (.nil _)))))), rep_congr r5 n5⟩
 
 
 theorem spot0 {b e P : BitVec 64} (h : Spot b e (P + BitVec.ofNat 64 (8 * 0))) : Spot b e P := by

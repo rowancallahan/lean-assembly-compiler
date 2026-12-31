@@ -151,16 +151,22 @@ theorem run_sd_mtimecmp (imm : BitVec 12) (r2 r1 : BitVec 5)
     (hx : a.x r1.toFin + imm.signExtend 64 = 0x2004000#64)
     (away : 0x2004008 ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ 0x2004000)
     (hi : i = .Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) :
-    ∃ s', StepTo s s' ∧ Rep s' { a.next with mtimecmp := a.x r2.toFin } := by
-  refine run1 r c dec plain (fun u h _ hnpc => ?_)
-  obtain ⟨x, ex⟩ := exec_sd_mtimecmp h.mach imm r2 r1 (by rw [h.x]; exact hx)
-    (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa) ⟨_, h.mtimecmp⟩ ⟨_, h.mtime⟩
-    h.menvcfg
-  rw [h.x] at ex
-  rw [hi]
-  refine ⟨_, ex, A.pc_body ((h.w_mtimecmp _).put .mip x (by simp)), ?_, ?_⟩
-  · simp [Std.ExtDHashMap.get?_insert, hnpc]
-  · simp [Std.ExtDHashMap.get?_insert]
+    ∃ s' x, _get_Minterrupts_MTI x = bool_to_bit (zopz0zIzJ_u (a.x r2.toFin) a.mtime) ∧
+      StepTo s s' ∧ Rep s' { a.next with mtimecmp := a.x r2.toFin, mip := x } := by
+  have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
+    (by simp)
+  have np : (next s a.pc).regs.get? .nextPC = some (BitVec.addInt a.pc 4) := by
+    unfold next; simp [Std.ExtDHashMap.get?_insert]
+  obtain ⟨x, ex, px⟩ := exec_sd_mtimecmp h0.mach imm r2 r1 (by rw [h0.x]; exact hx)
+    (gate_free g _ 8 _ (by decide) (by simp; omega) _ h0.cfg h0.pa) ⟨_, h0.mtimecmp⟩
+    ⟨_, h0.mtime⟩ h0.menvcfg
+  have p := px a.mtime h0.mtime
+  rw [h0.x] at ex p
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with mtimecmp := a.x r2.toFin, mip := x }) r c dec
+    plain ⟨_, by rw [hi]; exact ex, A.pc_body ((h0.w_mtimecmp _).w_mip x),
+      by simp [Std.ExtDHashMap.get?_insert, np], by
+        unfold next; simp [Std.ExtDHashMap.get?_insert]⟩
+  exact ⟨s', x, p, st, rp⟩
 
 end
 
@@ -242,11 +248,17 @@ theorem run_mcounteren (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw
     (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
 
 theorem run_mie (rs : BitVec 5) (hv : a.x rs.toFin = 128#64) (hi : i = csrw 0x304#12 rs) :
-    ∃ s', StepTo s s' ∧ Rep s' a.next := by
-  refine run1 r c dec plain (fun u h _ hnpc => ?_)
-  obtain ⟨v, ex⟩ := exec_csrw_mie h.mach rs (by rw [h.x]; exact hv) h.mach.mie
-  exact ⟨_, by rw [hi]; exact ex, A.pc_body (h.put .mie v (by simp)),
-    (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
+    ∃ s' y, _get_Minterrupts_MTI y = 1#1 ∧ StepTo s s' ∧ Rep s' { a.next with mie := y } := by
+  have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
+    (by simp)
+  have np : (next s a.pc).regs.get? .nextPC = some (BitVec.addInt a.pc 4) := by
+    unfold next; simp [Std.ExtDHashMap.get?_insert]
+  obtain ⟨y, ex, p⟩ := exec_csrw_mie h0.mach rs (by rw [h0.x]; exact hv) h0.mach.mie
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with mie := y }) r c dec plain
+    ⟨_, by rw [hi]; exact ex, A.pc_body (h0.w_mie y),
+      by simp [Std.ExtDHashMap.get?_insert, np], by
+        unfold next; simp [Std.ExtDHashMap.get?_insert]⟩
+  exact ⟨s', y, p, st, rp⟩
 
 end
 

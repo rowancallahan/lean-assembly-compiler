@@ -4,7 +4,7 @@ record is renamed and said again relative to the record the block started from. 
 import re
 words = re.findall(r'^  0x([0-9a-f]{8})#32', open('Restricted/BoxCode.lean').read(), re.M)
 FIELDS = ['pc', 'x', 'mem', 'mscratch', 'mtvec', 'medeleg', 'mideleg', 'satp', 'mepc', 'mtimecmp',
-          'cfg', 'pa', 'senvcfg', 'm', 'tlb']
+          'cfg', 'pa', 'senvcfg', 'm', 'tlb', 'mip', 'mie']
 
 class Block:
     """`k0`: first word. `vals`: the fields changed so far, as Lean text over `a`."""
@@ -321,11 +321,11 @@ B.step('run_reg', '.satp (0#64)\n      { A1.next with satp := 0#64 } rfl (by dec
 B.step('run_mstatus', '0#5 r2.x0 rfl', {'m': 'ms'}, binder='ms, qm')
 B.step('run_mcounteren', '0#5 r3.x0 rfl', {})
 B.step('run_gpr', '5#5 (128#64) (fun u h _ => by\n      have q := exec_addi h.mach 128#12 0#5 5#5\n      have z : xval u.regs (0#5).toFin + sign_extend (m := 64) (128#12) = 128#64 := by rfl\n      rw [z] at q; exact q)', {'x': U('a.x', 5, '128#64')})
-B.step('run_mie', '5#5 (by rw [n5]; simp [upd]) rfl', {})
-body = B.done().replace("exact ⟨s6, ", "rw [n2] at qm\n  exact ⟨s6, sv, ms, qs, qm, ").replace('n2]; simp only', 'n2]; simp only')
+B.step('run_mie', '5#5 (by rw [n5]; simp [upd]) rfl', {'mie': 'mi'}, binder='mi, qi')
+body = B.done().replace("exact ⟨s6, ", "rw [n2] at qm\n  exact ⟨s6, sv, ms, mi, qs, qm, qi, ").replace('n2]; simp only', 'n2]; simp only')
 body = body.replace('run_mstatus r2', 'run_mstatus r2')
 out.append(head('down_switch', 33, '',
-    "∃ s' sv ms, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧ Steps 6 s s' ∧ Rep s' " + B.rec(39)) + body)
+    "∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧\n    _get_Minterrupts_MTI mi = 1#1 ∧ Steps 6 s s' ∧ Rep s' " + B.rec(39)) + body)
 
 # 39..43: the timer
 away = ('\n    (away : (4 * e.toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * b.toNat))')
@@ -336,9 +336,9 @@ B.step('run_ld_mtime', '4088#12 5#5 6#5 (by rw [n1]; simp [upd, sign_extend, Sai
 n = B.n
 B.step('run_gpr', '6#5 (a.mtime + a.x 13) (fun u h _ => by\n      have q := exec_add h.mach 13#5 6#5 6#5\n      have z : A%d.x (6#5).toFin + A%d.x (13#5).toFin = a.mtime + a.x 13 := by rw [n%d]; rfl\n      rw [h.x, h.x, z] at q; exact q)' % (n, n, n), {'x': U(B.cur('x'), 6, 'a.mtime + a.x 13')})
 B.step('run_gpr', '5#5 (0x2004000#64) (fun u h _ => exec_lui h.mach 0x2004#20 5#5)', {'x': U(B.cur('x'), 5, '0x2004000#64')})
-B.step('run_sd_mtimecmp', '0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl', {'mtimecmp': 'a.mtime + a.x 13'}, gated=True)
+B.step('run_sd_mtimecmp', '0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl', {'mtimecmp': 'a.mtime + a.x 13', 'mip': 'ip'}, gated=True, binder='ip, qp')
 out.append(head('down_timer', 39, away,
-    "∃ s', Steps 5 s s' ∧ Rep s' " + B.rec(44)) + B.done())
+    "∃ s' ip, _get_Minterrupts_MTI ip = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime) ∧\n    Steps 5 s s' ∧ Rep s' " + B.rec(44)) + B.done().replace('exact ⟨s5, ', 'rw [n4] at qp\n  exact ⟨s5, ip, qp, '))
 
 # 44..45: where the program goes on
 B = Block(44)
