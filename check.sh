@@ -29,7 +29,7 @@ sed '/^def main/,$d' files/process/rounds.lean | put RoundsCode.lean      # the 
 names="ProgramChange ProgramWanted RoundsCode SandCode BoxTables BoxGates ProgramSys ProgramWords Chains PageWalk BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse"; for f in spec/*.lean files/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 # a name stands for one file only, also those of code/, which are not checked here
 twice=$( (printf '%s\n' $names; ls code/*.lean | xargs -n1 basename | sed 's/\.lean$//') | sort | uniq -d); [ -z "$twice" ] || { echo "FAIL: two files with the name" $twice; exit 1; }
-{ echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
+{ echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n '/^import Lean$/d; s/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4
 LEAN_PATH=$O lean --run there.lean $names
