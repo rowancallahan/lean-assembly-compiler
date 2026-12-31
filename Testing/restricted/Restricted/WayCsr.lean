@@ -168,4 +168,105 @@ theorem exec_csrw_pmpaddr1 {u : St} {m} (h : Mach u m) (r : BitVec 5)
   all_goals exact congrArg (fun z => EStateM.Result.ok (ExecutionResult.Retire_Success ())
     { u with regs := u.regs.insert .pmpaddr_n (vectorUpdate v 1 z) }) (w _ _)
 
+theorem cfg_byte0 (c : BitVec 8) (h : pmpLocked c = false) (t : St) :
+    pmpWriteCfg c 0#8 t = .ok 0#8 t := by
+  unfold pmpWriteCfg; rw [h]; rfl
+
+theorem cfg_byteF (c : BitVec 8) (h : pmpLocked c = false) (t : St) :
+    pmpWriteCfg c 15#8 t = .ok 15#8 t := by
+  unfold pmpWriteCfg; rw [h]; rfl
+
+theorem get_upd (c : Vector (BitVec 8) 64) (i j : Nat) (x : BitVec 8) (ne : j ≠ i) :
+    (vectorUpdate c j x)[i]! = c[i]! := by
+  unfold vectorUpdate
+  by_cases h : i < 64
+  · rw [getElem!_pos _ i h, getElem!_pos _ i h]; exact Vector.getElem_set!_ne h ne
+  · rw [getElem!_neg _ i h, getElem!_neg _ i h]
+
+theorem get_int (c : Vector (BitVec 8) 64) (i : Int) : c[i]! = c[i.toNat]! := by rfl
+
+/-- Eight PMP configuration bytes from `n` on, as one `csrw pmpcfg` leaves them. -/
+def set8 (c : Vector (BitVec 8) 64) (n : Nat) (a b : BitVec 8) : Vector (BitVec 8) 64 :=
+  vectorUpdate (vectorUpdate (vectorUpdate (vectorUpdate (vectorUpdate (vectorUpdate (vectorUpdate
+    (vectorUpdate c (n+0) a) (n+1) b) (n+2) 0#8) (n+3) 0#8) (n+4) 0#8) (n+5) 0#8) (n+6) 0#8)
+    (n+7) 0#8
+
+theorem exec_csrw_pmpcfg0 {u : St} {m} (h : Mach u m) (r : BitVec 5)
+    (c : Vector (BitVec 8) 64) (hc : u.regs.get? .pmpcfg_n = some c)
+    (free : ∀ i < 16, pmpLocked c[i]! = false) (hz : xval u.regs r.toFin = 0#64) :
+    execute (csrw 0x3a0#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .pmpcfg_n (set8 c 0 0#8 0#8) } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  have f0 := free 0 (by decide); have f1 := free 1 (by decide)
+  have f2 := free 2 (by decide); have f3 := free 3 (by decide)
+  have f4 := free 4 (by decide); have f5 := free 5 (by decide)
+  have f6 := free 6 (by decide); have f7 := free 7 (by decide)
+  have b0 : ∀ t, pmpWriteCfg c[0]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f0
+  have b1 : ∀ t, pmpWriteCfg c[1]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f1
+  have b2 : ∀ t, pmpWriteCfg c[2]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f2
+  have b3 : ∀ t, pmpWriteCfg c[3]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f3
+  have b4 : ∀ t, pmpWriteCfg c[4]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f4
+  have b5 : ∀ t, pmpWriteCfg c[5]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f5
+  have b6 : ∀ t, pmpWriteCfg c[6]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f6
+  have b7 : ∀ t, pmpWriteCfg c[7]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f7
+  unfold csrw
+  sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits, LeanRV64D.Functions.architecture,
+      LeanRV64D.Functions.pmpWriteCfg]
+    [*, csrw_access, zreg_is, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not,
+        Proven.xset, get_int, b0, b1, b2, b3, b4, b5, b6, b7, get_upd]
+  all_goals (simp only [Proven.insert_insert_same]; rfl)
+
+theorem exec_csrw_pmpcfg0_on {u : St} {m} (h : Mach u m) (r : BitVec 5)
+    (c : Vector (BitVec 8) 64) (hc : u.regs.get? .pmpcfg_n = some c)
+    (free : ∀ i < 16, pmpLocked c[i]! = false) (hz : xval u.regs r.toFin = 0x0F00#64) :
+    execute (csrw 0x3a0#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .pmpcfg_n (set8 c 0 0#8 15#8) } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  have f0 := free 0 (by decide); have f1 := free 1 (by decide)
+  have f2 := free 2 (by decide); have f3 := free 3 (by decide)
+  have f4 := free 4 (by decide); have f5 := free 5 (by decide)
+  have f6 := free 6 (by decide); have f7 := free 7 (by decide)
+  have b0 : ∀ t, pmpWriteCfg c[0]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f0
+  have b1 : ∀ t, pmpWriteCfg c[1]! 15#8 t = .ok 15#8 t := cfg_byteF _ f1
+  have b2 : ∀ t, pmpWriteCfg c[2]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f2
+  have b3 : ∀ t, pmpWriteCfg c[3]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f3
+  have b4 : ∀ t, pmpWriteCfg c[4]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f4
+  have b5 : ∀ t, pmpWriteCfg c[5]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f5
+  have b6 : ∀ t, pmpWriteCfg c[6]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f6
+  have b7 : ∀ t, pmpWriteCfg c[7]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f7
+  unfold csrw
+  sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits, LeanRV64D.Functions.architecture,
+      LeanRV64D.Functions.pmpWriteCfg]
+    [*, csrw_access, zreg_is, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not,
+        Proven.xset, get_int, b0, b1, b2, b3, b4, b5, b6, b7, get_upd]
+  all_goals (simp only [Proven.insert_insert_same]; rfl)
+
+theorem exec_csrw_pmpcfg2 {u : St} {m} (h : Mach u m) (r : BitVec 5)
+    (c : Vector (BitVec 8) 64) (hc : u.regs.get? .pmpcfg_n = some c)
+    (free : ∀ i < 16, pmpLocked c[i]! = false) (hz : xval u.regs r.toFin = 0#64) :
+    execute (csrw 0x3a2#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .pmpcfg_n (set8 c 8 0#8 0#8) } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  have f0 := free 8 (by decide); have f1 := free 9 (by decide)
+  have f2 := free 10 (by decide); have f3 := free 11 (by decide)
+  have f4 := free 12 (by decide); have f5 := free 13 (by decide)
+  have f6 := free 14 (by decide); have f7 := free 15 (by decide)
+  have b0 : ∀ t, pmpWriteCfg c[8]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f0
+  have b1 : ∀ t, pmpWriteCfg c[9]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f1
+  have b2 : ∀ t, pmpWriteCfg c[10]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f2
+  have b3 : ∀ t, pmpWriteCfg c[11]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f3
+  have b4 : ∀ t, pmpWriteCfg c[12]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f4
+  have b5 : ∀ t, pmpWriteCfg c[13]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f5
+  have b6 : ∀ t, pmpWriteCfg c[14]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f6
+  have b7 : ∀ t, pmpWriteCfg c[15]! 0#8 t = .ok 0#8 t := cfg_byte0 _ f7
+  unfold csrw
+  sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits, LeanRV64D.Functions.architecture,
+      LeanRV64D.Functions.pmpWriteCfg]
+    [*, csrw_access, zreg_is, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not,
+        Proven.xset, get_int, b0, b1, b2, b3, b4, b5, b6, b7, get_upd]
+  all_goals (simp only [Proven.insert_insert_same]; rfl)
+
 end Restricted
