@@ -1,0 +1,38 @@
+/- Testing/membound/OnRv: nano's RISC-V compiler `compileC` satisfies the clause, and the four programs end with their
+answer on the RISC-V model with `memoryRoom` of work memory.  No hypothesis. -/
+import Serve
+import Riscv
+import Nano.Main.RvTop
+
+set_option autoImplicit false
+namespace MemBound
+open Proven.Top Proven.Top.Alloc NanoMain
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+theorem rv_bytes : ∀ q ∈ fronts, (C.g41 q.1 q.2).length ≠ 0 ∧ (C.g41 q.1 q.2).length ≤ 2 ^ 20 := by
+  intro q hq
+  simp only [fronts, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl <;> decide +kernel
+
+theorem rv_gives : Gives mC := gives_of C.g41 rv_bytes
+
+theorem compileC_eq : compileC = compileGen mC := rfl
+
+theorem compileC_serves : CompileServes compileC SrcC.mk := by rw [compileC_eq]; exact serves_gen rv_gives
+
+theorem compileC_ends : Ends riscv (fun _ _ => True) (fun _ _ => True) compileC := by
+  rw [compileC_eq]
+  refine ends_gen ?_ (fun code input ol wl small fit => ?_) rv_gives
+  · intro α β program compiled f eI eO a s call h1 h2 h3 _ h4 h5
+    exact C_correctLO program compiled f eI eO a s call h1 h2 h3 h4 h5
+  · have m : StartWitness.Fits (2 ^ 31) code input ol wl := by unfold StartWitness.Fits at fit ⊢; omega
+    obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
+    exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
+
+theorem compileC_wrong_refused : Refused compileC := wrong_refused _
+
+#print axioms compileC_serves
+#print axioms compileC_ends
+#print axioms compileC_wrong_refused
+end MemBound

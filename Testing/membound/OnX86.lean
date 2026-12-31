@@ -1,0 +1,58 @@
+/- Testing/membound/OnX86: the same for nano's x86-64 compiler `compileNanoX86` on Kraken's model.  No hypothesis.  Kept
+apart from the rest: Kraken is about to be updated. -/
+import Serve
+import X86
+import X86K.XRelease
+import SparseX86
+
+set_option autoImplicit false
+namespace MemBound
+open Proven.Top Proven.Top.Alloc NanoMain X86K
+
+/-- the translator's output length, from a run of the sparse translator (SparseX86.lean): on the list form the kernel runs
+out of memory -/
+theorem e126_length (x : List UInt8) (a : List UInt64) (n : Nat)
+    (gen : (C.e72 16777216 (C.e70 a C.g_999) 0 == 0) = false)
+    (len : (CS.e124 (CS.ofList (C.e70 a C.g_999))).n = n) (small : n ≤ 2 ^ 20) : (C.e126 x a).length = n := by
+  have w : C.e124 (C.e70 a C.g_999) = CS.abs (CS.e124 (CS.ofList (C.e70 a C.g_999))) := by
+    rw [← CS.e124_abs, CS.abs_ofList]
+  have wl : (C.e124 (C.e70 a C.g_999)).length = n := by rw [w, CS.abs_length, len]
+  unfold C.e126
+  simp only [gen, Bool.false_eq_true, ite_false]
+  have out := e131_gen x (C.e124 (C.e70 a C.g_999)) (by omega) 1073741824 0 [] (by omega) (by omega)
+  rw [show (0 : Nat).toUInt64 = 0 from rfl] at out
+  rw [out, List.nil_append, List.drop_zero]
+  unfold bs
+  rw [List.length_map, wl]
+
+theorem e126_ok (x : List UInt8) (a : List UInt64) (n : Nat)
+    (gen : (C.e72 16777216 (C.e70 a C.g_999) 0 == 0) = false)
+    (len : (CS.e124 (CS.ofList (C.e70 a C.g_999))).n = n) (small : n ≤ 2 ^ 20) (pos : n ≠ 0) :
+    (C.e126 x a).length ≠ 0 ∧ (C.e126 x a).length ≤ 2 ^ 20 := by
+  rw [e126_length x a n gen len small]; exact ⟨pos, small⟩
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 40000000 in
+theorem x86_bytes : ∀ q ∈ fronts, (C.e126 q.1 q.2).length ≠ 0 ∧ (C.e126 q.1 q.2).length ≤ 2 ^ 20 := by
+  intro q hq
+  simp only [fronts, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl
+  · exact e126_ok _ _ 1637 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
+  · exact e126_ok _ _ 2026 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
+  · exact e126_ok _ _ 1694 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
+  · exact e126_ok _ _ 1548 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
+
+theorem x86_gives : Gives genNanoX86 := gives_of C.e126 x86_bytes
+
+theorem compileNanoX86_serves : CompileServes compileNanoX86 SrcC.mk := serves_gen x86_gives
+
+theorem compileNanoX86_ends : Ends x86K X86Executable X86Writable compileNanoX86 :=
+  ends_gen C_correct_release_x86K
+    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
+
+theorem compileNanoX86_wrong_refused : Refused compileNanoX86 := wrong_refused _
+
+#print axioms compileNanoX86_serves
+#print axioms compileNanoX86_ends
+#print axioms compileNanoX86_wrong_refused
+end MemBound
