@@ -1,7 +1,9 @@
 /- Testing/membound/Proposal: PROPOSAL for a clause that bounds `memoryNeeded`.  Nothing in Spec/ changes.
 
-Step 1 (holds today, `named_bounded` below): the clause for named programs.  A compiler that reports absurd memory
-needs for them is rejected.  The list can grow later.
+Step 1 (`named_bounded` below): the clause for named programs: the compiler ACCEPTS each and reports at most its bound.
+A compiler that rejects them, or reports absurd memory needs, fails it.  The list can grow later.  For `compileC` the
+bounds are proved without hypotheses (`named_need`); acceptance needs the four `hy` of End.lean, which are TESTED
+(Parser.lean), NOT PROVED.
 
 Step 2 (not proved): a clause for every program.  `memoryNeeded` at most
     1024 * text length + frame * depth + Σ over every list the SOURCE run builds (40 * its length + 64)
@@ -20,7 +22,7 @@ This version does not need the compiler to free anything.
 Step 3 (stronger): replace Σ by `most lists alive at once * (40 * longest + 64)`.  A loop that builds and drops a list in
 every round is linear in step 2's bound times the rounds; here it is constant.  It needs, in addition, a theorem that the
 ownership stage frees every list that is dead in the source.  I have not checked that this is true. -/
-import Space
+import End
 
 set_option autoImplicit false
 namespace MemBound
@@ -34,12 +36,12 @@ def named : List Named :=
   [⟨copyText, fun n => 631 + 40 * n⟩, ⟨upperText, fun n => 631 + 40 * n⟩, ⟨sumText, fun _ => 631⟩,
    ⟨Witness.x2, fun _ => 631⟩]
 
-/-- the clause for named programs.  (That `compile` accepts them is a separate demand: End.lean, under `hy`.) -/
-def Bounded (compile : SrcC → Option CompiledA) : Prop :=
+/-- the memory half of the clause; alone it holds of a compiler that accepts nothing -/
+def NeedBounded (compile : SrcC → Option CompiledA) : Prop :=
   ∀ p ∈ named, ∀ compiled, compile ⟨p.text⟩ = some compiled → ∀ input : List UInt8, input.length ≤ maxInput →
     memoryNeeded compiled input ≤ p.bound input.length
 
-theorem named_bounded : Bounded compileC := by
+theorem named_need : NeedBounded compileC := by
   intro p hp compiled hc input h
   unfold compileC at hc
   split at hc
@@ -55,6 +57,24 @@ theorem named_bounded : Bounded compileC := by
     · exact ex1_space input
   · cases hc
 
+/-- the clause for named programs -/
+def Bounded (compile : SrcC → Option CompiledA) : Prop :=
+  (∀ p ∈ named, (compile ⟨p.text⟩).isSome) ∧ NeedBounded compile
+
+/-- under the four parser runs `hy`: tested by Parser.lean, not proved -/
+theorem named_bounded (hc : C.y16 (C.s10 copyText) = ParSpec.serialize (pushProg copyVal))
+    (hu : C.y16 (C.s10 upperText) = ParSpec.serialize (pushProg upperVal))
+    (hs : C.y16 (C.s10 sumText) = ParSpec.serialize sumProg) (h1 : C.y16 (C.s10 Witness.x2) = Witness.a2) :
+    Bounded compileC := by
+  refine ⟨fun p hp => ?_, named_need⟩
+  have some_of : ∀ {t a b}, Runs1G t a b → (compileC ⟨t⟩).isSome := fun ⟨c, h, _⟩ => by rw [h]; rfl
+  simp only [named, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl
+  · exact some_of (copy_runs1G hc)
+  · exact some_of (upper_runs1G hu)
+  · exact some_of (sum_runs1G hs)
+  · exact some_of (ex1_runs1G h1)
+
 /-- what one source run does with memory; `usage` (step 2, item 1) is not written -/
 structure Usage where
   elements : Nat
@@ -67,5 +87,6 @@ def UsageBounded (usage : SrcC → List UInt8 → Usage) (frame : SrcC → Nat) 
     let u := usage src input
     memoryNeeded compiled input ≤ 1024 * src.text.length + frame src * u.depth + 40 * u.elements + 64 * u.lists
 
+#print axioms named_need
 #print axioms named_bounded
 end MemBound

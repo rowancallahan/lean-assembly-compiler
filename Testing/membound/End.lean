@@ -2,7 +2,7 @@
 ends with the right answer, for EVERY input up to `maxInput`.  `StartWitness` (Testing/startwitness) builds the start
 state; `memoryNeeded` is bounded by Testing/membound/Space; the meaning is Testing/membound/Mean.
 One hypothesis is left per text, `hy`: the run of nano's parser on that text, which the kernel does not finish
-(Nano/Tests/MainWitness.lean); it is checked natively by `Parser.lean` in this directory. -/
+(Nano/Tests/MainWitness.lean).  `hy` is TESTED by `Parser.lean` in this directory, NOT PROVED. -/
 import Mean
 import Riscv
 import Nano.Main.RvTop

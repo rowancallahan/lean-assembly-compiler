@@ -6,7 +6,7 @@ H=$(cd "$(dirname "$0")" && pwd); G=$(cd "$H/../.." && pwd); O=$(mktemp -d); cd 
 lake build Spec.Loader Spec.RiscvMachine Nano.Main.RvTop Nano.Tests.MainCert Nano.Tests.MainWitness Nano.Main.ParCapBnd \
   > "$O/build.log" || { cat "$O/build.log"; exit 1; }
 S="$H/../startwitness"
-for f in "$S/Common" "$S/Riscv" "$H/Push" "$H/Space" "$H/Mean" "$H/End" "$H/Proposal" "$H/Parser"; do
+for f in "$S/Common" "$S/Riscv" "$H/Push" "$H/Space" "$H/Mean" "$H/End" "$H/Proposal" "$H/Planted" "$H/Parser"; do
   n=$(basename "$f")
   lake env bash -c "LEAN_PATH='$O':\$LEAN_PATH lean -R '$(dirname "$f")' -o '$O/$n.olean' '$f.lean'" > "$O/$n.log" || { cat "$O/$n.log"; exit 1; }
   if grep -q "sorry" "$O/$n.log"; then cat "$O/$n.log"; echo "FAIL: sorry"; exit 1; fi

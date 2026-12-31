@@ -14,6 +14,11 @@ Texts (`Space.lean`): `copyText`, `upperText` (ASCII upper case), `sumText` (byt
 
 No hypothesis; the standard three axioms. The bounds are upper bounds, not the exact need.
 
+`spaceC` is 0 for a text without a program (`gOf = none`), which would make these empty. `copy_gOf`, `upper_gOf`,
+`sum_gOf`, `ex1_gOf` name each text's program, without hypothesis.
+
+`Planted.lean`: `planted_copy` proves that `copy_space` with slope 4 in place of 40 is false.
+
 `Mean.lean`: `copy_mean`, `upper_mean`, `sum_mean`: `srcRun` of each text is the Lean function, every input.
 
 `End.lean`: `copy_runs1G`, `upper_runs1G`, `sum_runs1G`, `ex1_runs1G` (`Runs1G`): `compileC` accepts the text; for every
@@ -21,10 +26,11 @@ input there is a RISC-V start state with exactly 1 GiB of work memory, and from 
 memory, and the output block holds the answer. Axioms: the standard three and the Sail model's.
 
 **One hypothesis per text, `hy`:** `C.y16 (C.s10 text) = serialize p` (the run of nano's parser; the kernel does not
-finish it). `Parser.lean` checks the four by evaluation, which is not a proof. Only `End.lean` needs it.
+finish it). **Tested, not proved:** `Parser.lean` evaluates the four. `End.lean` and `named_bounded` need it.
 
-`Proposal.lean`: `Bounded` (named programs; `named_bounded : Bounded compileC` is proved) and, in words and as an
-unproved statement, a clause for every program.
+`Proposal.lean`: `Bounded` (named programs: accepted, and within the bound). `named_need` (the bounds) is proved
+without hypothesis, `named_bounded : Bounded compileC` under the four `hy`. Also, in words and as an unproved statement,
+a clause for every program.
 
 ## The audit's "no upper bound is provable"
 

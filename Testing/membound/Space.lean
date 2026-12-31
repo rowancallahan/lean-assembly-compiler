@@ -82,17 +82,19 @@ theorem start_top (hb : Nat) : (startH hb).top = hb + 224 := rfl
 /-- if every round with `I k` succeeds and reaches `I (k + 1)` for at most `N` rounds, and the last round (fuel 0)
 succeeds, the loop succeeds -/
 theorem loop_ok {p sp : Nat} {SZ SS : SemTX} (I : Nat → Env → Hp → Prop) (N : Nat) (Q : List UInt64 → Hp → Prop)
-    (stop : ∀ k env H, k ≤ N → I k env H → ∃ vs H', SZ env sp H = .ok (.inl vs, H') ∧ Q vs H')
+    (stop : ∀ env H, I N env H → ∃ vs H', SZ env sp H = .ok (.inl vs, H') ∧ Q vs H')
     (step : ∀ k env H, k < N → I k env H → ∃ st H', SS (decE env) sp H = .ok (.inr st, H') ∧
       I (k + 1) (setW (decE env) 1 (p - 1) st) H') :
-    ∀ n k env H, I k env H → env 0 = UInt64.ofNat n → n < 2 ^ 64 → k + n ≤ N →
+    ∀ n k env H, I k env H → env 0 = UInt64.ofNat n → n < 2 ^ 64 → k + n = N →
       (∀ st, (setW (decE env) 1 (p - 1) st) 0 = env 0 - 1) →
       ∃ vs H', loopGoF p SZ SS sp n env H = .ok (vs, H') ∧ Q vs H' := by
   intro n
   induction n with
   | zero =>
     intro k env H hI h0 _ hk _
-    obtain ⟨vs, H', e, q⟩ := stop k env H (by omega) hI
+    have kN : k = N := by omega
+    subst kN
+    obtain ⟨vs, H', e, q⟩ := stop env H hI
     refine ⟨vs, H', ?_, q⟩
     unfold loopGoF
     rw [ite_eq_left (by rw [h0]; rfl), e]; rfl
@@ -236,15 +238,16 @@ def pushStep (val : Nd) : Nd := .cont (.pair [.bin 1 (.loc 1 1) (.const 1), .pri
 theorem push_loop (val : Nd) (hv : Pure val) (K : SC) (fs : Nat → SemDX) (hb N sp : Nat) (hK : K.hb = hb)
     (h8 : hb % 8 = 0) (hN : N ≤ 2 ^ 20) (hsp : hb + 520 + 40 * N ≤ sp) (big : sp < 2 ^ 62) (env : Env) (H : Hp)
     (a : UInt64) (g : Grows hb H a 0 0) (e0 : env 0 = UInt64.ofNat N) (e2 : env 2 = a) :
-    ∃ vs H', loopGoF 3 (stF K fs (.loc 2 1)) (stF K fs (pushStep val)) sp N env H = .ok (vs, H') := by
+    ∃ vs H', loopGoF 3 (stF K fs (.loc 2 1)) (stF K fs (pushStep val)) sp N env H = .ok (vs, H') ∧
+      ∃ a i, Grows hb H' a N i := by
   have top : ∀ {H a k i}, Grows hb H a k i → H.top ≤ hb + 288 + 40 * k := by
     intro H a k i g; rw [g.top]; exact topAt_le g.small
-  obtain ⟨vs, H', e, -⟩ := loop_ok (p := 3) (sp := sp) (SZ := stF K fs (.loc 2 1)) (SS := stF K fs (pushStep val))
-    (fun k env H => k ≤ N ∧ ∃ a i, Grows hb H a k i ∧ env 2 = a) N (fun _ _ => True)
+  exact loop_ok (p := 3) (sp := sp) (SZ := stF K fs (.loc 2 1)) (SS := stF K fs (pushStep val))
+    (fun k env H => k ≤ N ∧ ∃ a i, Grows hb H a k i ∧ env 2 = a) N (fun _ H => ∃ a i, Grows hb H a N i)
     (by
-      intro k env H hk ⟨_, a, i, g, _⟩
+      intro env H ⟨_, a, i, g, _⟩
       have := top g
-      refine ⟨[env 2], H, ?_, trivial⟩
+      refine ⟨[env 2], H, ?_, a, i, g⟩
       simp only [stF, svF, exitF]
       rw [loc_ok (by omega)]; rfl)
     (by
@@ -279,7 +282,6 @@ theorem push_loop (val : Nd) (hv : Pure val) (K : SC) (fs : Nat → SemDX) (hb N
       unfold contF; rw [pairs]; rfl)
     N 0 env H ⟨by omega, a, 0, g, e2⟩ e0 (by omega) (by omega)
     (fun st => by unfold setW decE; rw [ite_eq_right (by omega)]; rfl)
-  exact ⟨vs, H', e⟩
 
 theorem push_run (val : Nd) (hv : Pure val) (inp : List UInt8) (hin : inp.length ≤ 2 ^ 20) (T : Buf) (hb : Nat)
     (h8 : hb % 8 = 0) (h32 : hb + (600 + 40 * inp.length) ≤ 2 ^ 32) :
@@ -305,7 +307,7 @@ theorem push_run (val : Nd) (hv : Pure val) (inp : List UInt8) (hin : inp.length
       (fun n => if _h : n < 0 then semAtF P (pushProg val) n else if n = 0 then
         semAtDF P (pushProg val) 0 inp.length else dfltF) hb inp.length (sp - 16 - 8 * 3 - 16 - 8 * (3 - 3)) rfl h8 hin
       (by omega) (by omega) (argEnv 3 [UInt64.ofNat inp.length, 0, a]) H0 a g0 rfl rfl
-    obtain ⟨vs, H', e⟩ := loop
+    obtain ⟨vs, H', e, -⟩ := loop
     refine ⟨(vs, H'), def_ok (by omega) ?_⟩
     show loopGoF 3 _ _ _ (argEnv 3 [UInt64.ofNat inp.length, 0, a] 0).toNat _ H0 = _
     rw [show argEnv 3 [UInt64.ofNat inp.length, 0, a] 0 = UInt64.ofNat inp.length from rfl, hlen]
@@ -335,7 +337,7 @@ theorem sum_loop (K : SC) (fs : Nat → SemDX) (sp : Nat) (H : Hp) (hsp : H.top 
   obtain ⟨vs, H', e, q⟩ := loop_ok (p := 3) (sp := sp) (SZ := stF K fs (.loc 2 1)) (SS := stF K fs sumStep)
     (fun _ _ H' => H' = H) N (fun vs H' => H' = H ∧ ∃ v, vs = [v])
     (by
-      intro k env H' _ h
+      intro env H' h
       subst h
       refine ⟨[env 2], H', ?_, rfl, _, rfl⟩
       simp only [stF, svF, exitF]
