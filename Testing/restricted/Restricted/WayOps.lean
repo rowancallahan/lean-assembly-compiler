@@ -201,4 +201,106 @@ theorem exec_ld {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : BitVec 5)
       matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]
   all_goals (simp only [Proven.upd_full64, BitVec.setWidth_eq, bytes8, Proven.extend_false64]; rfl)
 
+/- The timer: `mtime` and `mtimecmp` are registers of the model, reached by loads and stores. -/
+
+theorem exec_ld_mtime {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : BitVec 5) (t : BitVec 64)
+    (ha : xval u.regs r1.toFin + imm.signExtend 64 = 0x200BFF8#64)
+    (pm : PmpFree u 0x200BFF8#64 8 (.Load .Data)) (ht : u.regs.get? .mtime = some t) :
+    execute (.Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8))) u = .ok (.Retire_Success ())
+      { u with regs := xset u.regs rd.toFin t } := by
+  have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = 0x200BFF8#64 := ha
+  have al : (0x200BFF8#64 : BitVec 64).toNat % 8 = 0 := by decide
+  have av := Proven.aligned_v8 al; have ap := Proven.aligned_p8 al
+  have pg : split_on_page_boundary (bits_of_virtaddr (pm_transform_PA (.Virtaddr 0x200BFF8#64) 0)) 8 u =
+      .ok ((8 : Int), (0 : Int)) u := by
+    rw [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk]; exact Proven.page8 u al
+  have pg' : split_on_page_boundary 0x200BFF8#64 8 u = .ok ((8 : Int), (0 : Int)) u := Proven.page8 u al
+  have pm' : pmpCheck (.Physaddr (BitVec.addInt (bits_of_physaddr (.Physaddr (zero_extend
+      (bits_of_virtaddr (pm_transform_PA (.Virtaddr 0x200BFF8#64) 0))))) 0)) 8 (.Load .Data) .Machine u =
+      .ok none u := by
+    simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
+      Proven.bits_of_physaddr_mk, Proven.addInt_zero]
+    exact pm u rfl rfl
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.htif; have := h.mseccfg
+  have hx := h.xs
+  unfold reg
+  sail_eval frozen[LeanRV64D.Functions.pmpCheck,
+      LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits,
+      LeanRV64D.Functions.split_on_page_boundary]
+    [*, addr, Proven.rX_bits_ok, Proven.wX_bits_ok, av, ap, pg, pg', pm', pm u rfl rfl, ram, hartSupports,
+      matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]
+  all_goals (simp only [Proven.upd_full64, BitVec.setWidth_eq, Proven.extend_false64]; rfl)
+
+theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitVec 5)
+    (ha : xval u.regs r1.toFin + imm.signExtend 64 = 0x2004000#64)
+    (pm : PmpFree u 0x2004000#64 8 (.Store .Data))
+    (old : ∃ v, u.regs.get? .mtimecmp = some v) (now : ∃ v, u.regs.get? .mtime = some v)
+    (menv : u.regs.get? .menvcfg = some 0#64) :
+    ∃ x, execute (.Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) u = .ok (.Retire_Success ())
+      { u with regs := (u.regs.insert .mtimecmp (xval u.regs r2.toFin)).insert .mip x } := by
+  have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = 0x2004000#64 := ha
+  have al : (0x2004000#64 : BitVec 64).toNat % 8 = 0 := by decide
+  have av := Proven.aligned_v8 al; have ap := Proven.aligned_p8 al
+  have pg : split_on_page_boundary (bits_of_virtaddr (pm_transform_PA (.Virtaddr 0x2004000#64) 0)) 8 u =
+      .ok ((8 : Int), (0 : Int)) u := by
+    rw [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk]; exact Proven.page8 u al
+  have pg' : split_on_page_boundary 0x2004000#64 8 u = .ok ((8 : Int), (0 : Int)) u := Proven.page8 u al
+  have pm' : pmpCheck (.Physaddr (BitVec.addInt (bits_of_physaddr (.Physaddr (zero_extend
+      (bits_of_virtaddr (pm_transform_PA (.Virtaddr 0x2004000#64) 0))))) 0)) 8 (.Store .Data) .Machine u =
+      .ok none u := by
+    simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
+      Proven.bits_of_physaddr_mk, Proven.addInt_zero]
+    exact pm u rfl rfl
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.htif; have := h.mseccfg
+  obtain ⟨v, hv⟩ := old; obtain ⟨t, ht⟩ := now
+  obtain ⟨ip, hip⟩ := h.mip; obtain ⟨ie, hie⟩ := h.mie; obtain ⟨dl, hdl⟩ := h.mideleg
+  have hx := h.xs
+  have ext63 : ∀ v : BitVec 64, Sail.BitVec.extractLsb v 63 0 = v :=
+    fun v => BitVec.extractLsb'_eq_self
+  have g1 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .mip = some ip := fun y => by
+    simp [Std.ExtDHashMap.get?_insert, hip]
+  have g2 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .mtime = some t := fun y => by
+    simp [Std.ExtDHashMap.get?_insert, ht]
+  have g3 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .menvcfg = some 0#64 := fun y => by
+    simp [Std.ExtDHashMap.get?_insert, menv]
+  have g4 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .mie = some ie := fun y => by
+    simp [Std.ExtDHashMap.get?_insert, hie]
+  have g5 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .mideleg = some dl := fun y => by
+    simp [Std.ExtDHashMap.get?_insert, hdl]
+  have g6 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .misa = some 0x800000000014112F#64 :=
+    fun y => by simp [Std.ExtDHashMap.get?_insert, h.misa]
+  obtain ⟨sm, hsm⟩ := h.sig_meip; obtain ⟨ss, hss⟩ := h.sig_seip
+  have k1 : ∀ (y : BitVec 64) z, ((u.regs.insert .mtimecmp y).insert .mip z).get? .sig_meip = some sm :=
+    fun y z => by simp [Std.ExtDHashMap.get?_insert, hsm]
+  have k2 : ∀ (y : BitVec 64) z, ((u.regs.insert .mtimecmp y).insert .mip z).get? .sig_seip = some ss :=
+    fun y z => by simp [Std.ExtDHashMap.get?_insert, hss]
+  have k3 : ∀ (y : BitVec 64) z, ((u.regs.insert .mtimecmp y).insert .mip z).get? .mip = some z :=
+    fun y z => by simp [Std.ExtDHashMap.get?_insert]
+  by_cases same : ip = Sail.BitVec.updateSubrange ip 7 7
+      (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))
+  · have c : (ip != Sail.BitVec.updateSubrange ip 7 7 (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))) = false := bne_eq_false_iff_eq.mpr same
+    clear same
+    refine ⟨?x, ?run⟩
+    case run =>
+      unfold reg
+      sail_eval frozen[LeanRV64D.Functions.pmpCheck,
+          LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits,
+          LeanRV64D.Functions.split_on_page_boundary]
+        [*, addr, Proven.rX_bits_ok, Proven.wX_bits_ok, av, ap, pg, pg', pm', pm u rfl rfl, ram, hartSupports,
+          matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not, ext63, g1, g2, g3, g4, g5, g6, k1, k2, k3, c]
+      all_goals (simp only [BitVec.setWidth_eq, Proven.zero_extend_64]; rfl)
+  · have c : (ip != Sail.BitVec.updateSubrange ip 7 7 (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))) = true := bne_iff_ne.mpr same
+    clear same
+    refine ⟨?x2, ?run2⟩
+    case run2 =>
+      unfold reg
+      sail_eval frozen[LeanRV64D.Functions.pmpCheck,
+          LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits,
+          LeanRV64D.Functions.split_on_page_boundary]
+        [*, addr, Proven.rX_bits_ok, Proven.wX_bits_ok, av, ap, pg, pg', pm', pm u rfl rfl, ram, hartSupports,
+          matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not, ext63, g1, g2, g3, g4, g5, g6, k1, k2, k3, c]
+      all_goals (simp only [BitVec.setWidth_eq, Proven.zero_extend_64]; rfl)
+
 end Restricted
