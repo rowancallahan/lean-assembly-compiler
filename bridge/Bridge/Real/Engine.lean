@@ -1,4 +1,4 @@
-/- Bridge.Real.Engine: typing soundness for binder-free terms, against REAL con-leche.
+/- Bridge.Real.Engine: typing soundness for binder-free terms, against con-leche's meaning.
 
 A table of heads (constant name ↦ declared level params, binder domains `Ts`, body `B`, all binder-free and
 scoped) and a syntactic judgment `HasTy`: a head at levels `us` applied to arguments whose types are the
@@ -11,7 +11,7 @@ import Bridge.Real.Tiny
 import Bridge.Real.Scope
 
 namespace Bridge.Real.Engine
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -55,11 +55,14 @@ inductive HasTy (tab : Tab) (eqs : List (Expr × Expr)) : List Expr → Expr →
   | head {Γ : List Expr} {n : Name} {us : List Level} {h : Head} {as : List Expr} :
       tab n = some h → us.length = h.ps.length → ArgsTy tab eqs Γ h.ps us h.Ts as [] →
       HasTy tab eqs Γ (apps (.const n us) as) (substB as.reverse (inst h.ps us h.B))
-  /-- a non-dependent λ, read in regime 1 (binder data `.never`); closed domain, codomain and context -/
-  | lam {Γ : List Expr} {T b S : Expr} {u : Level} : HasTy tab eqs Γ T (.sort u) → EngineLam.wfk 0 T = true → EngineLam.wfk 0 S = true → (∀ U ∈ Γ, EngineLam.wfk 0 U = true) →
-      HasTy tab eqs (T :: Γ) b S → HasTy tab eqs Γ (.lam T b ⟨.never⟩) (.forallE T S ⟨.never⟩)
+  /-- a non-dependent arrow between closed types is a type -/
+  | pi {Γ : List Expr} {T S : Expr} {u v : Level} : HasTy tab eqs Γ T (.sort u) → HasTy tab eqs Γ S (.sort v) → EngineLam.wfk 0 S = true →
+      HasTy tab eqs Γ (.forallE T S) (.sort (.imax u v))
+  /-- a non-dependent λ; closed domain, codomain and context -/
+  | lam {Γ : List Expr} {T b S : Expr} {u v : Level} : HasTy tab eqs Γ T (.sort u) → HasTy tab eqs Γ S (.sort v) → EngineLam.wfk 0 T = true → EngineLam.wfk 0 S = true → (∀ U ∈ Γ, EngineLam.wfk 0 U = true) →
+      HasTy tab eqs (T :: Γ) b S → HasTy tab eqs Γ (.lam T b) (.forallE T S)
   /-- application at a non-dependent arrow -/
-  | app {Γ : List Expr} {f a T S : Expr} : HasTy tab eqs Γ f (.forallE T S ⟨.never⟩) → HasTy tab eqs Γ a T →
+  | app {Γ : List Expr} {f a T S : Expr} : HasTy tab eqs Γ f (.forallE T S) → HasTy tab eqs Γ a T →
       EngineLam.wfk 0 S = true → HasTy tab eqs Γ (.app f a) S
 /-- arguments against a telescope; `done` = earlier arguments, innermost first -/
 inductive ArgsTy (tab : Tab) (eqs : List (Expr × Expr)) :
@@ -73,12 +76,11 @@ end
 /-! ## semantics of heads -/
 
 /-- What a head must satisfy in the model: it denotes its `cval` at the induced assignment, and its `cval` is a
-member of what its stored telescope (with SOME binder data) denotes. -/
+member of what its stored telescope denotes. -/
 structure HeadSem (M : Model V env) (n : Name) (h : Head) : Prop where
   den : ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (us : List Level), us.length = h.ps.length →
     Denotes M.cval env φ ρ (.const n us) (M.cval n (Level.substFn φ h.ps us))
-  mem : ∀ (ψ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ (ms : List BinderMeta) (P : V), ms.length = h.Ts.length ∧
-    Denotes M.cval env ψ ρ (piN (h.Ts.zip ms) h.B) P ∧ M.cval n ψ ∈ˢ P
+  mem : ∀ (ψ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ P : V, Denotes M.cval env ψ ρ (piN h.Ts h.B) P ∧ M.cval n ψ ∈ˢ P
   scT : ∀ i (T : Expr), h.Ts[i]? = some T → sc i T = true
   scB : sc h.Ts.length h.B = true
 
@@ -198,7 +200,7 @@ theorem inst_den {M : Model V env} (hP : CvalParams M) {φ : LevelParam → Nat}
     · intro h; cases h with
       | app h1 h2 => exact .app (ihf.mpr h1) (iha.mpr h2)
   | .lit (.strVal _), hs, _ => by simp [sc] at hs
-  | .fvar _ _, hs, _ | .lam _ _ _, hs, _ | .forallE _ _ _, hs, _ | .letE _ _ _, hs, _ | .proj _ _ _, hs, _ => by
+  | .fvar _ _, hs, _ | .lam _ _, hs, _ | .forallE _ _, hs, _ | .letE _ _ _, hs, _ | .proj _ _ _, hs, _ => by
     simp [sc] at hs
 
 /-! ## soundness -/
@@ -247,14 +249,20 @@ theorem sound {Γ : List Expr} {ρ : BVarIdx → V} (hΓ : GammaOk M φ ρ Γ) :
   | _, _, @HasTy.head _ _ _ n us h as htn hus hargs => by
     have hs := htab n h htn
     obtain ⟨xs, hdl, ht⟩ := soundArgs hΓ hargs [] ρ .nil (fun i T hi => by simpa using hs.scT i T hi)
-    obtain ⟨ms, P, hml, hPd, hPm⟩ := hs.mem (Level.substFn φ h.ps us) ρ
-    obtain ⟨Bv, hB, hBm⟩ := spine_mem hml hPd hPm ht
+    obtain ⟨P, hPd, hPm⟩ := hs.mem (Level.substFn φ h.ps us) ρ
+    obtain ⟨Bv, hB, hBm⟩ := spine_mem hPd hPm ht
     have hd := hdl.reverse
     have hsc : sc as.reverse.length h.B = true := by
       rw [List.length_reverse, hargs.length]; exact hs.scB
     have hB' := (inst_den hP (ρ0 := ρ) hd h.B hsc).mp (by simpa using hB)
     exact ⟨_, Bv, den_apps (hs.den φ ρ us hus) hdl, hB', hBm⟩
-  | _, _, .lam (T := T) (b := b) (S := S) hTy hT hS hG hb => by
+  | _, _, .pi (T := T) (S := S) (u := u) (v := v) hT hS hS0 => by
+    obtain ⟨A, U, dT, dU, hA⟩ := sound hΓ hT
+    obtain ⟨B, W, dS, dW, hB⟩ := sound hΓ hS
+    cases dU; cases dW
+    refine ⟨_, _, .pi dT fun x _ => EngineLam.den_move hS0 (fun _ h => absurd h (Nat.not_lt_zero _)) dS, .sort, ?_⟩
+    simpa [Level.eval] using piV_mem_univ hA fun _ _ => hB
+  | _, _, .lam (T := T) (b := b) (S := S) hTy hSy hT hS hG hb => by
     -- the body at each point of the domain, in the pushed context of closed types
     have hΓx : ∀ A x, Denotes M.cval env φ ρ T A → x ∈ˢ A → GammaOk M φ (push x ρ) (T :: Γ) := by
       intro A x hA hx i U hi
@@ -277,11 +285,10 @@ theorem sound {Γ : List Expr} {ρ : BVarIdx → V} (hΓ : GammaOk M φ ρ Γ) :
       intro x h
       simp only [F, B, h, dite_eq_left]
       exact Classical.choose_spec (Classical.choose_spec (hx x h))
-    have hr : regime φ (⟨.never⟩ : BinderMeta).pw ≠ 0 := by rw [EngineLam.regime_never]; exact Nat.one_ne_zero
-    refine ⟨_, _, .lam dT (fun x h => (hFB x h).1) (fun h0 => absurd h0 hr),
-      .pi dT (fun x h => (hFB x h).2.1) (fun h0 => absurd h0 hr), ?_⟩
-    rw [lamR_pos hr, piR_pos hr]
-    exact graph_mem_piSet (fun x h => (hFB x h).2.2)
+    obtain ⟨BS, W, dS, dW, hBS⟩ := sound hΓ hSy
+    cases dW
+    exact ⟨_, _, .lam dT (fun x h => (hFB x h).1), .pi dT (fun x h => (hFB x h).2.1), lamV_mem (fun x h => (hFB x h).2.2) fun x h =>
+      Denotes_functional (EngineLam.den_move hS (fun _ h => absurd h (Nat.not_lt_zero _)) dS) (hFB x h).2.1 ▸ IsTy_of_mem_univ hBS⟩
   | _, _, .app hf ha hS => by
     obtain ⟨Ff, P, dF, dP, hFm⟩ := sound hΓ hf
     obtain ⟨Xa, A, da, dA, hXa⟩ := sound hΓ ha

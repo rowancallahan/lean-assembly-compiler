@@ -63,8 +63,8 @@ def N (d : Name) : Nat → List Sh → X → Expr
   | _, _, .bv i => .bvar i
   | _, _, .c n ls => .const (trName n) (ls.map trLevel)
   | _, _, .nat k => .lit (.natVal k)
-  | _, _, .lam t b => .lam (tr t) (tr b) ⟨.never⟩
-  | _, _, .pi t b => .forallE (tr t) (tr b) ⟨.never⟩
+  | _, _, .lam t b => .lam (tr t) (tr b)
+  | _, _, .pi t b => .forallE (tr t) (tr b)
   | i, Γ, .lt _ t v _ => apps (.const (kname d i) []) (bvarsE Γ.length ++ [N d (i + 1 + size t) Γ v])
   | i, Γ, .app (.app (.app (.app (.app (.c "Prod.casesOn" ls) A) B) Mo) v) (.lam _ (.lam _ _)) =>
     apps (.const (kname d i) [])

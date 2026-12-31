@@ -15,7 +15,7 @@ import Bridge.Gen.Prog
 import Bridge.GenNames
 
 namespace Bridge.Gen
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps
 open Bridge.Real.NanoDen (encL LU8c u64C nm nm2 IndStored headSem_ind)
 
@@ -86,7 +86,7 @@ def auxValue (t : Thm) : Expr :=
     let env := t.Ts.take (t.Ts.length - 2)
     let PT := Engine.apps (.const (nm "Prod") [.zero, .zero]) [A, B]
     Gen.lamV (env ++ [PT]) (Engine.apps (.const (nm2 "Prod" "casesOn") [.succ .zero, .zero, .zero])
-      [A, B, .lam PT t.S ⟨.never⟩, .bvar 0, .lam A (.lam B (liftE 1 2 t.rhs) ⟨.never⟩) ⟨.never⟩])
+      [A, B, .lam PT t.S, .bvar 0, .lam A (.lam B (liftE 1 2 t.rhs))])
   | none => Gen.lamV t.Ts t.rhs
 
 def progHeadsF (kf : Nat) (o : List (String × X × X)) : List (Name × Head) :=

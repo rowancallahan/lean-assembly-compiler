@@ -7,7 +7,7 @@ monomorphic instances of DENOTES-4's `ite_lt_gen`/`cond_t_gen`/`cond_f_gen` (Tes
 import Bridge.GenRd
 
 namespace Bridge.GenIte
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoLDen

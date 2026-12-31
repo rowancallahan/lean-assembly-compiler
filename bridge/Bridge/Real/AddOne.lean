@@ -13,7 +13,7 @@ import Bridge.Real.Tiny
 import Bridge.Real.Spine
 
 namespace Bridge.Real.AddOne
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Tiny Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Tiny
 
 universe w
 variable {V : Type w} [SetTheory V]
@@ -32,9 +32,7 @@ def L1 : Level := .succ .zero
 def L2 : Level := .succ L1
 def L3 : Level := .succ L2
 
-def nev (Ts : List Expr) : List BinderMeta := Ts.map fun _ => ⟨.never⟩
-/-- a declared telescope as the parser leaves it (binder data `.never`) -/
-def piV (Ts : List Expr) (B : Expr) : Expr := piN (Ts.zip (nev Ts)) B
+abbrev piV := piN
 def apps (f : Expr) : List Expr → Expr
   | [] => f
   | a :: as => apps (.app f a) as
@@ -81,46 +79,6 @@ structure Recs (ds : Array Declaration) (fN e1 e2 e3 : Name) : Prop where
   e2 : ∃ v, Declaration.thmDecl ⟨e2, [], piV [natC] e2B⟩ v ∈ ds
   e3 : ∃ v, Declaration.thmDecl ⟨e3, [], piV [] e3B⟩ v ∈ ds
 
-/-! ## generic wrappers -/
-theorem teleX_tele {env : Env} {M : Model V env} {φ : LevelParam → Nat} :
-    ∀ {ρ ρ' : BVarIdx → V} {Ts : List Expr} {xs : List V} (ms : List BinderMeta), ms.length = Ts.length →
-      TeleX M φ ρ Ts xs ρ' → Tele M φ ρ (Ts.zip ms) ρ'
-  | _, _, [], [], [], _, .nil => .nil
-  | _, _, _ :: _, _ :: _, _ :: _, hl, .cons hA hx ht => .cons hA hx (teleX_tele _ (by simpa using hl) ht)
-
-section
-variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Stores ds env)
-include acc
-
-theorem dspine {n : Name} {ps : List LevelParam} {Ts : List Expr} {B : Expr}
-    (h : ∃ v hh, Declaration.defnDecl ⟨n, ps, piV Ts B⟩ v hh ∈ ds) (hT : ∀ T ∈ Ts, BF T) (hB : BF B)
-    (M : Model V env) (ψ : LevelParam → Nat) (ρ ρ' : BVarIdx → V) (xs : List V)
-    (ht : TeleX M ψ ρ Ts xs ρ') : ∃ Bv, Denotes M.cval env ψ ρ' B Bv ∧ appN (M.cval n ψ) xs ∈ˢ Bv := by
-  obtain ⟨v, hh, hm⟩ := h
-  exact stored_spine V acc hm rfl Ts (nev Ts) B (by simp [nev]) rfl hT hB M ψ ρ ρ' xs ht
-
-theorem dden {n : Name} {ps : List LevelParam} {Ts : List Expr} {B : Expr}
-    (h : ∃ v hh, Declaration.defnDecl ⟨n, ps, piV Ts B⟩ v hh ∈ ds) (hT : ∀ T ∈ Ts, BF T) (hB : BF B)
-    (M : Model V env) (φ : LevelParam → Nat) (ρ : BVarIdx → V) (us : List Level) (hus : us.length = ps.length) :
-    Denotes M.cval env φ ρ (.const n us) (M.cval n (Level.substFn φ ps us)) := by
-  obtain ⟨v, hh, hm⟩ := h
-  exact stored_den V acc hm rfl Ts (nev Ts) B (by simp [nev]) rfl hT hB M φ ρ us hus
-
-/-- transfer from a theorem record, by its declared type -/
-theorem ttransfer {n : Name} {Ts : List Expr} {u : Level} {S a b : Expr}
-    (h : ∃ v, Declaration.thmDecl ⟨n, [], piV Ts (eqE u S a b)⟩ v ∈ ds) (hT : ∀ T ∈ Ts, BF T)
-    (hS : BF S) (ha : BF a) (hb : BF b)
-    (M : Model V env) (φ : LevelParam → Nat) (ρ ρ' : BVarIdx → V) (xs : List V) (ht : TeleX M φ ρ Ts xs ρ')
-    {Sv av bv : V} (dS : Denotes M.cval env φ ρ' S Sv) (da : Denotes M.cval env φ ρ' a av)
-    (db : Denotes M.cval env φ ρ' b bv) (hSu : Sv ∈ˢ univ (Level.eval φ u)) (hav : av ∈ˢ Sv) (hbv : bv ∈ˢ Sv) :
-    av = bv := by
-  obtain ⟨v, hm⟩ := h
-  obtain ⟨c, ms', hf, -, hl', hty⟩ := stored_teleS acc hm rfl Ts (nev Ts) (eqE u S a b) (by simp [nev]) rfl hT
-    (by simp [eqE, BF, hS, ha, hb])
-  exact transferN M hf hty φ ρ (teleX_tele ms' hl' ht) dS da db hSu hav hbv
-end
-
 /-- pointwise denotation of an argument list -/
 inductive DenL {env : Env} (M : Model V env) (φ : LevelParam → Nat) (ρ : BVarIdx → V) : List Expr → List V → Prop
   | nil : DenL M φ ρ [] []
@@ -131,16 +89,5 @@ theorem den_apps {env : Env} {M : Model V env} {φ : LevelParam → Nat} {ρ : B
       DenL M φ ρ as vs → Denotes M.cval env φ ρ (apps f as) (appN F vs)
   | _, _, [], [], hf, .nil => hf
   | f, F, a :: _, v :: _, hf, .cons ha hr => den_apps (f := .app f a) (F := app F v) (.app hf ha) hr
-
-/-! ## the step -/
-
-section
-variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Stores ds env) (hnat : natLitSupported env = true)
-  {fN e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) (M : Model V env) (hP : CvalParams M)
-include acc hnat R hP
-
-
-end
 
 end Bridge.Real.AddOne

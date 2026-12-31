@@ -6,7 +6,7 @@ typed in the telescope's context (the fact `Thm.ok` checks). Discharges `aux_ste
 import Bridge.Close.Step
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 section
 variable {tab : Tab} {eqs : List (Expr × Expr)} {Δ : List Expr}

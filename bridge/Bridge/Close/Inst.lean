@@ -12,7 +12,7 @@ import Bridge.Close.PreludeX
 import Bridge.Real.EngineLam
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V]
@@ -24,7 +24,7 @@ inductive RmL : List Expr → List Expr → Prop
 
 /-- **a `∀` with two different members of its body at one domain point is not a proposition** -/
 theorem regime_of_two {cval : Name → (LevelParam → Nat) → V} {env : Env} {φ : LevelParam → Nat}
-    {ρ : BVarIdx → V} {t b : Expr} {m : BinderMeta} {P A x Bx y₁ y₂ : V}
+    {ρ : BVarIdx → V} {t b : Expr} {P A x Bx y₁ y₂ : V}
     (h : Denotes cval env φ ρ (.forallE t b m) P) (hA : Denotes cval env φ ρ t A) (hx : x ∈ˢ A)
     (hB : Denotes cval env φ (push x ρ) b Bx) (h₁ : y₁ ∈ˢ Bx) (h₂ : y₂ ∈ˢ Bx) (hne : y₁ ≠ y₂) :
     regime φ m.pw ≠ 0 := by

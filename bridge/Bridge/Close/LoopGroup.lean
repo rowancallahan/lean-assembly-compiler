@@ -12,7 +12,7 @@ then the aux records of the succ body `s` (`sAux`), then `n.zero` and `n.succ`. 
 import Bridge.Close.LoopTemp
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 open Bridge.Real.Tiny (natC)

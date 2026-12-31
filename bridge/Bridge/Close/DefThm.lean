@@ -10,7 +10,7 @@ The result keeps CvalParams, natLit, TabOk and EqsOk, with δ for `k`, transport
 import Bridge.Close.CasesStep
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 
 universe w

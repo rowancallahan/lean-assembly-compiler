@@ -8,7 +8,7 @@ import Bridge.Close.Stores
 import Bridge.Real.Scope
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}

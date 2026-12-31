@@ -5,7 +5,7 @@ import Bridge.Close.Mono
 import Bridge.Real.Levels
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -39,7 +39,7 @@ def ecl : Expr → Bool
   | .lit (.natVal _) => true
   | _ => false
 
-theorem regime_ecl {φ φ' : LevelParam → Nat} {m : BinderMeta} (h : (m.pw == .never) = true) :
+theorem regime_ecl {φ φ' : LevelParam → Nat} (h : (m.pw == .never) = true) :
     regime φ m.pw = regime φ' m.pw := by
   have : m.pw = .never := by simpa using h
   rw [this, EngineLam.regime_never, EngineLam.regime_never]

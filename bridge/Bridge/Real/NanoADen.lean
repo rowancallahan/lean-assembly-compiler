@@ -6,7 +6,7 @@ import Bridge.Real.NanoLDen
 import Bridge.Real.NanoA
 
 namespace Bridge.Real.NanoADen
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoRDen (litUC rdC u8ofC)
 open Bridge.Real.NanoLDen

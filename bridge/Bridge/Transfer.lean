@@ -1,34 +1,20 @@
 /- Bridge.Transfer: the n-binder transfer kit (DENOTES_SPIKE.md §2, §7 row 1).
 
-Everything is about an ARBITRARY `Model V env` (what `model_exists` gives).  The one source of facts is
+Everything is about an ARBITRARY `Model V env` (Bridge/Sem.lean).  The one source of facts is
 `Model.mem`: every stored constant is a member of what its type denotes.  So the TYPE of a stored theorem
 denotes an inhabited set; peeling binders keeps it inhabited (`Inhab.pi`), and an inhabited
 `@Eq.{u} S a b` forces `⟦a⟧ = ⟦b⟧` (`Inhab.eq`).  The denotations of `S`, `a`, `b` come out of the type's
 own denotation (inversion), so the caller never has to build them; only the three membership facts that
 `eq_equality` asks for remain (`Real/Engine.lean`'s `sound` produces those).
 
-No regime (`PropWhen`) hypothesis anywhere: `beta` below holds in both regimes, given that the redex
-denotes at all (and every redex inside a stored type does, by `mem`).
-
-STATUS: a root of `BridgeReal` (bridge/lakefile.toml, con-leche pinned there, Lean 4.35.0-rc3); no sorry. -/
-import ConLeche.Denotes
-import ConLeche.SetModel.Ops
+-/
+import Bridge.Sem
 
 namespace Bridge
 open ConLeche ConLeche.SetModel SetTheory
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
-
-/-! ## env lookups -/
-
-theorem find?_name {n : Name} {ci : ConstantInfo} (h : env.find? n = some ci) : ci.name = n := by
-  unfold Env.find? at h
-  simpa using List.find?_some h
-
-theorem find?_mem {n : Name} {ci : ConstantInfo} (h : env.find? n = some ci) : ci ∈ env.consts := by
-  unfold Env.find? at h
-  exact List.mem_of_find?_eq_some h
 
 /-- A stored constant at level arguments `us` denotes `cval n` at the induced assignment. -/
 theorem Denotes_const' {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {ρ : BVarIdx → V}
@@ -46,61 +32,52 @@ theorem app_inv {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam �
   | app hf ha => exact ⟨_, _, hf, ha, rfl⟩
 
 theorem lam_inv {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {ρ : BVarIdx → V}
-    {T b : Expr} {m : BinderMeta} {L : V} (h : Denotes cval env φ ρ (.lam T b m) L) :
+    {T b : Expr} {L : V} (h : Denotes cval env φ ρ (.lam T b) L) :
     ∃ A F, Denotes cval env φ ρ T A ∧ (∀ x, x ∈ˢ A → Denotes cval env φ (push x ρ) b (F x)) ∧
-      (regime φ m.pw = 0 → ∀ x, x ∈ˢ A → F x = pt) ∧ L = lamR (regime φ m.pw) A F := by
+      L = lamV A F := by
   cases h with
-  | lam hA hF hP => exact ⟨_, _, hA, hF, hP, rfl⟩
+  | lam hA hF => exact ⟨_, _, hA, hF, rfl⟩
 
 theorem pi_inv {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {ρ : BVarIdx → V}
-    {T b : Expr} {m : BinderMeta} {P : V} (h : Denotes cval env φ ρ (.forallE T b m) P) :
+    {T b : Expr} {P : V} (h : Denotes cval env φ ρ (.forallE T b) P) :
     ∃ A B, Denotes cval env φ ρ T A ∧ (∀ x, x ∈ˢ A → Denotes cval env φ (push x ρ) b (B x)) ∧
-      (regime φ m.pw = 0 → ∀ x, x ∈ˢ A → B x ∈ˢ univ 0) ∧ P = piR (regime φ m.pw) A B := by
+      P = piV A B := by
   cases h with
-  | pi hA hB hP => exact ⟨_, _, hA, hB, hP, rfl⟩
+  | pi hA hB => exact ⟨_, _, hA, hB, rfl⟩
 
-/-! ## beta in both regimes -/
+/-! ## beta -/
 
-/-- Application of a denoted `λ` to a member of its domain, in EITHER regime: in regime `0` both sides
-are `pt` (the `lam` rule's own side condition). -/
-theorem app_lam_any {r : Nat} {A x : V} {F : V → V} (hP : r = 0 → ∀ x, x ∈ˢ A → F x = pt)
-    (hx : x ∈ˢ A) : app (lamR r A F) x = F x := by
-  by_cases hr : r = 0
-  · subst hr; rw [lamR_zero, app_pt, hP rfl x hx]
-  · exact app_lamR_pos hr hx
-
-/-- **Beta, regime-free.**  If the redex `(λ T. b) v` denotes `R`, and `⟦v⟧ ∈ ⟦T⟧`, then `b` denotes
-`R` at `push ⟦v⟧ ρ`.  (A nano `let` emitted as a redex; DENOTES_SPIKE.md §2.) -/
+/-- **Beta.**  If the redex `(λ T. b) v` denotes `R`, and `⟦v⟧ ∈ ⟦T⟧`, then `b` denotes
+`R` at `push ⟦v⟧ ρ`.  -/
 theorem beta {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {ρ : BVarIdx → V}
-    {T b v : Expr} {m : BinderMeta} {A X R : V}
-    (hR : Denotes cval env φ ρ (.app (.lam T b m) v) R) (hA : Denotes cval env φ ρ T A)
+    {T b v : Expr} {A X R : V}
+    (hR : Denotes cval env φ ρ (.app (.lam T b) v) R) (hA : Denotes cval env φ ρ T A)
     (hv : Denotes cval env φ ρ v X) (hX : X ∈ˢ A) : Denotes cval env φ (push X ρ) b R := by
   obtain ⟨L, X', hL, hv', rfl⟩ := app_inv hR
   obtain rfl := Denotes_functional hv hv'
-  obtain ⟨A', F, hA', hF, hP, rfl⟩ := lam_inv hL
+  obtain ⟨A', F, hA', hF, rfl⟩ := lam_inv hL
   obtain rfl := Denotes_functional hA hA'
-  rw [app_lam_any hP hX]; exact hF X hX
+  rw [app_lamV hX]; exact hF X hX
 
 /-! ## typing steps (set level) -/
 
 /-- **Application typing.**  `F` in what a `∀ T. B` denotes, `X ∈ ⟦T⟧`: `app F X` is in what `B` denotes
-at `push X ρ`.  Both regimes (the `pi` rule carries the regime-0 side condition). -/
+at `push X ρ`. -/
 theorem mem_app {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {ρ : BVarIdx → V}
-    {T B : Expr} {m : BinderMeta} {P F A X : V}
-    (hP : Denotes cval env φ ρ (.forallE T B m) P) (hF : F ∈ˢ P) (hA : Denotes cval env φ ρ T A)
+    {T B : Expr} {P F A X : V}
+    (hP : Denotes cval env φ ρ (.forallE T B) P) (hF : F ∈ˢ P) (hA : Denotes cval env φ ρ T A)
     (hX : X ∈ˢ A) : ∃ Bx, Denotes cval env φ (push X ρ) B Bx ∧ app F X ∈ˢ Bx := by
-  obtain ⟨A', Bf, hA', hB, h0, rfl⟩ := pi_inv hP
+  obtain ⟨A', Bf, hA', hB, rfl⟩ := pi_inv hP
   obtain rfl := Denotes_functional hA hA'
-  refine ⟨Bf X, hB X hX, app_mem_piR hF hX ?_⟩
-  intro hr x hx; rw [← univ_zero]; exact h0 hr x hx
+  exact ⟨Bf X, hB X hX, app_mem_piV hF hX⟩
 
 /-- A stored constant used at levels `us` is a member of what its stored type denotes at the induced
 level assignment. -/
 theorem const_mem (M : Model V env) {n : Name} {ci : ConstantInfo} (h : env.find? n = some ci)
     (φ : LevelParam → Nat) (ρ : BVarIdx → V) :
     ∃ T, Denotes M.cval env φ ρ ci.toConstantVal.type T ∧ M.cval n φ ∈ˢ T := by
-  obtain ⟨T, hT, hm⟩ := M.mem ci (find?_mem h) φ ρ
-  have hn : ci.name = n := find?_name h
+  obtain ⟨T, hT, hm⟩ := M.mem ci (find_mem h) φ ρ
+  have hn : ci.name = n := find_name h
   exact ⟨T, hT, by rw [← hn]; exact hm⟩
 
 /-! ## transfer, n binders -/
@@ -116,8 +93,8 @@ theorem inhab_const (M : Model V env) {n : Name} {ci : ConstantInfo} (h : env.fi
   exact ⟨T, hT, _, hm⟩
 
 /-- Peel one binder: inhabited `∀ T. B` ⇒ `B` inhabited at `push x ρ` for every `x ∈ ⟦T⟧`. -/
-theorem Inhab.pi {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {T B : Expr} {m : BinderMeta}
-    {A x : V} (h : Inhab M φ ρ (.forallE T B m)) (hA : Denotes M.cval env φ ρ T A) (hx : x ∈ˢ A) :
+theorem Inhab.pi {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {T B : Expr}
+    {A x : V} (h : Inhab M φ ρ (.forallE T B)) (hA : Denotes M.cval env φ ρ T A) (hx : x ∈ˢ A) :
     Inhab M φ (push x ρ) B := by
   obtain ⟨P, hP, y, hy⟩ := h
   obtain ⟨Bx, hB, hm⟩ := mem_app hP hy hA hx
@@ -152,28 +129,28 @@ theorem Inhab.eq' {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → 
   exact k hSu hav hbv
 
 /-- A telescope of binders `∀ (x₁ : T₁) … (xₙ : Tₙ), b` (types may mention earlier binders). -/
-def piN : List (Expr × BinderMeta) → Expr → Expr
+def piN : List Expr → Expr → Expr
   | [], b => b
-  | (T, m) :: Ts, b => .forallE T (piN Ts b) m
+  | T :: Ts, b => .forallE T (piN Ts b)
 
 /-- `Tele M φ ρ Ts ρ'`: `ρ'` extends `ρ` by one member of each binder type, in order (dependent). -/
 inductive Tele (M : Model V env) (φ : LevelParam → Nat) :
-    (BVarIdx → V) → List (Expr × BinderMeta) → (BVarIdx → V) → Prop
+    (BVarIdx → V) → List Expr → (BVarIdx → V) → Prop
   | nil {ρ} : Tele M φ ρ [] ρ
-  | cons {ρ ρ' T m Ts A x} : Denotes M.cval env φ ρ T A → x ∈ˢ A → Tele M φ (push x ρ) Ts ρ' →
-      Tele M φ ρ ((T, m) :: Ts) ρ'
+  | cons {ρ ρ' T Ts A x} : Denotes M.cval env φ ρ T A → x ∈ˢ A → Tele M φ (push x ρ) Ts ρ' →
+      Tele M φ ρ (T :: Ts) ρ'
 
 theorem Inhab.piN {M : Model V env} {φ : LevelParam → Nat} :
-    ∀ {ρ ρ' : BVarIdx → V} {Ts : List (Expr × BinderMeta)} {b : Expr},
+    ∀ {ρ ρ' : BVarIdx → V} {Ts : List Expr} {b : Expr},
       Inhab M φ ρ (Bridge.piN Ts b) → Tele M φ ρ Ts ρ' → Inhab M φ ρ' b
   | _, _, [], _, h, .nil => h
-  | _, _, (_, _) :: _, _, h, .cons hA hx ht => Inhab.piN (Inhab.pi h hA hx) ht
+  | _, _, _ :: _, _, h, .cons hA hx ht => Inhab.piN (Inhab.pi h hA hx) ht
 
 /-- **Transfer, n binders.**  A stored theorem `thm : ∀ (x₁ : T₁) … (xₙ : Tₙ), @Eq.{u} S a b` (closed, so
 any `ρ` will do as the start): at every telescope instance `ρ'`, `⟦a⟧ρ' = ⟦b⟧ρ'`, given the membership
 facts.  Usage: `transferN M hfind hty φ ρ ht hS ha hb hSu hav hbv`. -/
 theorem transferN (M : Model V env) {n : Name} {ci : ConstantInfo} (h : env.find? n = some ci)
-    {Ts : List (Expr × BinderMeta)} {u : Level} {S a b : Expr}
+    {Ts : List Expr} {u : Level} {S a b : Expr}
     (hty : ci.toConstantVal.type = piN Ts (eqE u S a b))
     (φ : LevelParam → Nat) (ρ : BVarIdx → V) {ρ' : BVarIdx → V} (ht : Tele M φ ρ Ts ρ')
     {Sv av bv : V} (hS : Denotes M.cval env φ ρ' S Sv)
@@ -184,8 +161,8 @@ theorem transferN (M : Model V env) {n : Name} {ci : ConstantInfo} (h : env.find
   exact (h0.piN ht).eq' hS ha hb hSu hav hbv
 
 /-- Telescope of one binder (most common shapes, to avoid writing `Tele.cons … .nil`). -/
-theorem tele1 {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {T : Expr} {m : BinderMeta}
-    {A x : V} (hA : Denotes M.cval env φ ρ T A) (hx : x ∈ˢ A) : Tele M φ ρ [(T, m)] (push x ρ) :=
+theorem tele1 {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx → V} {T : Expr}
+    {A x : V} (hA : Denotes M.cval env φ ρ T A) (hx : x ∈ˢ A) : Tele M φ ρ [T] (push x ρ) :=
   .cons hA hx .nil
 
 end Bridge

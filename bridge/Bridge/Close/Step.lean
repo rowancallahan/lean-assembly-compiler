@@ -9,7 +9,7 @@ stored value denotes `k`'s `cval`. No checker run. The equation's truth is `aux_
 import Bridge.Close.Phi
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}

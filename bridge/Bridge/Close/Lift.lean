@@ -3,7 +3,7 @@ the pair binder): it is `e`'s denotation, with the inserted slot ignored. -/
 import Bridge.Close.PCases
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V]

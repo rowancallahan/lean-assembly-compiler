@@ -4,9 +4,7 @@
   `substD as d e` (substitute closed terms for the free variables at depth `≥ d`, under binders), `den_move` (a
   scoped term denotes the same under environments agreeing below its scope);
 * `den_substD`: substitution commutes with denotation;
-* `beta_den`: **β in either regime**: if the redex `(λ x : T. b) a` denotes `X` and `a` lies in `⟦T⟧`, then `b[a]`
-  denotes `X`.  The λ's binder data is whatever the checker stored: in regime 0 the λ is `pt`, `app pt _ = pt`, and
-  `Denotes.lam`'s own premise makes the body `pt` on the domain. -/
+* `beta_den`: if the redex `(λ x : T. b) a` denotes `X` and `a` lies in `⟦T⟧`, then `b[a]` denotes `X`. -/
 import Bridge.Real.Engine2
 import Bridge.Real.Scope
 
@@ -42,24 +40,24 @@ theorem den_substD {as : List Expr} :
     simp only [wfk, Bool.and_eq_true] at hw
     cases h with
     | app hf hx => exact .app (den_substD hw.1 he ha hf) (den_substD hw.2 he ha hx)
-  | .lam t b m, d, ρ, ρ', _, hw, he, ha, h => by
+  | .lam t b, d, ρ, ρ', _, hw, he, ha, h => by
     simp only [wfk, Bool.and_eq_true] at hw
     cases h with
-    | lam hA hF hP =>
+    | lam hA hF =>
       refine .lam (den_substD hw.1 he ha hA) (fun x hx => den_substD (d := d + 1) (by
-        rw [Nat.add_right_comm]; exact hw.2) ?_ ?_ (hF x hx)) hP
+        rw [Nat.add_right_comm]; exact hw.2) ?_ ?_ (hF x hx))
       · intro i hi
         cases i with
         | zero => rfl
         | succ i => exact he i (by omega)
       · intro j a hj ρ''
         rw [show d + 1 + j = (d + j) + 1 by omega]; exact ha j a hj ρ''
-  | .forallE t b m, d, ρ, ρ', _, hw, he, ha, h => by
+  | .forallE t b, d, ρ, ρ', _, hw, he, ha, h => by
     simp only [wfk, Bool.and_eq_true] at hw
     cases h with
-    | pi hA hB hP =>
+    | pi hA hB =>
       refine .pi (den_substD hw.1 he ha hA) (fun x hx => den_substD (d := d + 1) (by
-        rw [Nat.add_right_comm]; exact hw.2) ?_ ?_ (hB x hx)) hP
+        rw [Nat.add_right_comm]; exact hw.2) ?_ ?_ (hB x hx))
       · intro i hi
         cases i with
         | zero => rfl
@@ -69,32 +67,24 @@ theorem den_substD {as : List Expr} :
   | .proj s i e, d, ρ, ρ', _, hw, he, ha, h => by
     simp only [wfk] at hw
     cases h with
-    | proj_table ht h => exact .proj_table ht (den_substD hw he ha h)
-    | proj_fst ht h => exact .proj_fst ht (den_substD hw he ha h)
-    | proj_snd ht h => exact .proj_snd ht (den_substD hw he ha h)
+    | proj h => exact .proj (den_substD hw he ha h)
   | .lit (.strVal _), _, _, _, _, hw, _, _, _ => by simp [wfk] at hw
   | .fvar _ _, _, _, _, _, hw, _, _, _ => by simp [wfk] at hw
   | .letE _ _ _, _, _, _, _, hw, _, _, _ => by simp [wfk] at hw
 
-/-- **β in either regime**: a redex whose argument lies in the binder's domain denotes what the body does at the
-argument's value, whatever binder data the λ carries -/
-theorem beta_den {ρ : BVarIdx → V} {T b a : Expr} {m : BinderMeta} {X Xa AT : V}
+/-- **β**: a redex whose argument lies in the binder's domain denotes what the body does at the argument's value -/
+theorem beta_den {ρ : BVarIdx → V} {T b a : Expr} {X Xa AT : V}
     (hb : wfk 1 b = true) (ha0 : wfk 0 a = true)
-    (h : Denotes cval env φ ρ (.app (.lam T b m) a) X) (hT : Denotes cval env φ ρ T AT)
+    (h : Denotes cval env φ ρ (.app (.lam T b) a) X) (hT : Denotes cval env φ ρ T AT)
     (ha : Denotes cval env φ ρ a Xa) (hm : Xa ∈ˢ AT) :
     Denotes cval env φ ρ (substD [a] 0 b) X := by
   cases h with
   | app hf hx =>
     obtain rfl := Denotes_functional ha hx
     cases hf with
-    | lam hA hF hP =>
+    | lam hA hF =>
       obtain rfl := Denotes_functional hT hA
-      rename_i F
-      have hval : app (lamR (regime φ m.pw) AT F) Xa = F Xa := by
-        by_cases hr : regime φ m.pw = 0
-        · rw [hr, lamR_zero, app_pt, hP hr Xa hm]
-        · rw [lamR_pos hr, app_graph hm]
-      rw [hval]
+      rw [app_lamV hm]
       refine den_substD (as := [a]) (d := 0) (by simpa using hb) (fun _ h => absurd h (Nat.not_lt_zero _)) ?_ (hF Xa hm)
       intro j a' hj ρ''
       cases j with
@@ -102,15 +92,6 @@ theorem beta_den {ρ : BVarIdx → V} {T b a : Expr} {m : BinderMeta} {X Xa AT :
         simp at hj; subst hj
         exact den_move (k := 0) ha0 (fun _ h => absurd h (Nat.not_lt_zero _)) ha
       | succ j => simp at hj
-/-- every binder of `e` is read in regime 1 at `φ` -/
-def Reg1 (φ : LevelParam → Nat) : Expr → Prop
-  | .app f a => Reg1 φ f ∧ Reg1 φ a
-  | .lam t b m => Reg1 φ t ∧ Reg1 φ b ∧ regime φ m.pw ≠ 0
-  | .forallE t b m => Reg1 φ t ∧ Reg1 φ b ∧ regime φ m.pw ≠ 0
-  | .proj _ _ e => Reg1 φ e
-  | _ => True
-
-
 end
 
 end Bridge.Real.EngineLam

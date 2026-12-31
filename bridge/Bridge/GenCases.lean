@@ -3,7 +3,7 @@ import Bridge.GenR
 import Bridge.Real.NanoF
 
 namespace Bridge.GenCases
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR
 open Bridge.Real.NanoDen (encL LU8c u64C nm nm2)
 

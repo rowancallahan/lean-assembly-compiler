@@ -2,7 +2,7 @@
 A structural map: dotted names to hierarchical names, level numerals to `succ^k zero`, binders with the parser's
 placeholder datum `.never` (data binders: regime 1), a `let` to the β-redex con-leche's `Denotes` reads, `nat k`
 to a literal. -/
-import ConLeche.MainTheorem
+import Bridge.Sem
 import Nano.Expr.ExprSpec
 
 namespace Bridge.Real
@@ -39,9 +39,9 @@ def tr : ExprSpec.X → Expr
   | .bv i => .bvar i
   | .c n ls => .const (trName n) (ls.map trLevel)
   | .app f a => .app (tr f) (tr a)
-  | .lam t b => .lam (tr t) (tr b) ⟨.never⟩
-  | .pi t b => .forallE (tr t) (tr b) ⟨.never⟩
-  | .lt _ t v b => .app (.lam (tr t) (tr b) ⟨.never⟩) (tr v)
+  | .lam t b => .lam (tr t) (tr b)
+  | .pi t b => .forallE (tr t) (tr b)
+  | .lt _ t v b => .app (.lam (tr t) (tr b)) (tr v)
   | .nat k => .lit (.natVal k)
 
 end Bridge.Real

@@ -5,11 +5,10 @@ constant `c`, which is not a projection table, keeps every old `Denotes` derivat
 The new obligation is only `mem` at `c`: some `X φ` in what `c`'s type denotes. This works for definitions
 (`X` = the value's denotation, giving a δ-faithful model) and for theorems (`X` = the proof point of a true
 statement). `cval c = X` is returned, so a caller can carry δ-faithfulness. -/
-import ConLeche.Denotes
-import Bridge.ModelExists2
+import Bridge.Sem
 
 namespace Bridge.Close
-open ConLeche SetTheory Bridge.ModelExists2
+open ConLeche SetTheory
 
 universe w
 variable {V : Type w} [SetTheory V]
@@ -116,7 +115,7 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
 end Bridge.Close
 
 namespace Bridge.Close
-open ConLeche SetTheory Bridge.ModelExists2
+open ConLeche SetTheory
 variable {V : Type w} [SetTheory V]
 
 theorem Model.extend_cval {env : Env} (M : Model V env) (c : ConstantInfo) hfresh hnp hF hE X hX :

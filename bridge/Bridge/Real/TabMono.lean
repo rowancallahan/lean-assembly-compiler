@@ -17,7 +17,8 @@ theorem hasTy_mono2 : ∀ {Γ : List Expr} {e T : Expr}, HasTy tab eqs Γ e T �
   | _, _, _, .bvar hi => .bvar hi
   | _, _, _, .lit => .lit
   | _, _, _, .head htn hus ha => .head (h _ _ htn) hus (argsTy_mono2 ha)
-  | _, _, _, .lam h1 h2 h3 h4 h5 => .lam (hasTy_mono2 h1) h2 h3 h4 (hasTy_mono2 h5)
+  | _, _, _, .pi h1 h2 h3 => .pi (hasTy_mono2 h1) (hasTy_mono2 h2) h3
+  | _, _, _, .lam h1 h1' h2 h3 h4 h5 => .lam (hasTy_mono2 h1) (hasTy_mono2 h1') h2 h3 h4 (hasTy_mono2 h5)
   | _, _, _, .app h1 h2 h3 => .app (hasTy_mono2 h1) (hasTy_mono2 h2) h3
 theorem argsTy_mono2 : ∀ {Γ : List Expr} {ps : List Name} {us : List Level} {Ts as done : List Expr},
     ArgsTy tab eqs Γ ps us Ts as done → ArgsTy tab' eqs' Γ ps us Ts as done

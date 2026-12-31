@@ -8,7 +8,7 @@ import Bridge.Real.Tr
 import Bridge.Real.NanoTiny
 
 namespace Bridge.Real.NanoDen
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.Tiny (natC natV)
 
 universe w
@@ -56,11 +56,10 @@ def tabL : List (Name × Head) :=
   [(natName, natHead), (natZeroName, zeroHead), (natSuccName, succHead)] ++ defHeads ++ indHeads
 def tab : Tab := fun n => tabL.lookup n
 
-/-- **Hypothesis `IndStored`**: each listed inductive member is stored with its declared type (binder data aside).
-con-leche's `checkDecls_consts` gives exactly this for defs/theorems but excludes inductive blocks. -/
+/-- each listed inductive member is stored with its declared type -/
 def IndStored (env : Env) (hs : List (Name × Head)) : Prop :=
   ∀ p ∈ hs, ∃ ci, env.find? p.1 = some ci ∧ ci.toConstantVal.levelParams = p.2.ps ∧
-    ∃ ms : List BinderMeta, ms.length = p.2.Ts.length ∧ ci.toConstantVal.type = piN (p.2.Ts.zip ms) p.2.B
+    ci.toConstantVal.type = piN p.2.Ts p.2.B
 
 def mEq : Thm := ⟨nm "m_eq", [LU8c], L1, LU8c, .app (.const (nm "m") []) (.bvar 0), putC nilC oneC⟩
 def putOne : Thm := ⟨nm "put_one", [], L1, LU8c, putC nilC oneC, consC (.app (.const (nm2 "UInt8" "ofNat") [])
@@ -77,15 +76,15 @@ def recsOk (ds : Array Declaration) : Bool :=
 
 theorem headSem_ind {env : Env} (M : Model V env) {n : Name} {h : Head}
     (hst : ∃ ci, env.find? n = some ci ∧ ci.toConstantVal.levelParams = h.ps ∧
-      ∃ ms : List BinderMeta, ms.length = h.Ts.length ∧ ci.toConstantVal.type = piN (h.Ts.zip ms) h.B)
+      ci.toConstantVal.type = piN h.Ts h.B)
     (hh : headSc h = true) : HeadSem M n h := by
-  obtain ⟨ci, hf, hl, ms, hml, hty⟩ := hst
+  obtain ⟨ci, hf, hl, hty⟩ := hst
   refine ⟨fun φ ρ us hus => ?_, fun ψ ρ => ?_, headSc_T hh, headSc_B hh⟩
   · have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := us) hf (by rw [hl]; exact hus)
     rwa [hl] at this
   · obtain ⟨P, hP, hm⟩ := const_mem M hf ψ ρ
     rw [hty] at hP
-    exact ⟨ms, P, hml, hP, hm⟩
+    exact ⟨P, hP, hm⟩
 
 theorem any_def {ds : Array Declaration} {cv : ConstantVal}
     (h : (ds.any fun | .defnDecl cv' _ _ => cv' == cv | _ => false) = true) :

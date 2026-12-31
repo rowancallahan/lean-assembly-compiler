@@ -12,7 +12,7 @@ import Bridge.Gen.Gen
 import Bridge.GenNorm
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -69,7 +69,7 @@ theorem inhab_piV {M : Model V env} {φ : LevelParam → Nat} {b : Expr} :
       simp only [B, hx, dite_true]; exact (Classical.choose_spec (ih x hx)).1
     have hF : ∀ x, x ∈ˢ A → F x ∈ˢ B x := fun x hx => by
       simp only [F, B, hx, dite_true]; exact Classical.choose_spec (Classical.choose_spec (ih x hx)).2
-    refine ⟨_, Denotes.pi (m := ⟨.never⟩) (hA ρ) hB ?_, _, lamR_mem (v := regime φ (⟨.never⟩ : BinderMeta).pw) hF⟩
+    refine ⟨_, Denotes.pi (m :=) (hA ρ) hB ?_, _, lamR_mem (v := regime φ (⟨.never⟩ : BinderMeta).pw) hF⟩
     rw [EngineLam.regime_never]; intro h; cases h
 
 /-- **an aux equation is true** where the aux def is valued by its stored value `λ Ts. rhs` -/

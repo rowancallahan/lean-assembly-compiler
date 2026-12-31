@@ -8,7 +8,7 @@ import Bridge.Close.PairAt
 import Bridge.Close.StepB
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 
 universe w
@@ -52,8 +52,8 @@ theorem lamV_mem {M : Model V env} {φ : LevelParam → Nat} {body S : Expr} {SV
         Denotes M.cval env φ (push x ρ) (piV Ts S) (G x) ∧ F x ∈ˢ G x := fun x h => by
       simp only [F, G, h, dite_true]; exact Classical.choose_spec (Classical.choose_spec (ih x h))
     have hr : regime φ (⟨.never⟩ : BinderMeta).pw ≠ 0 := by rw [EngineLam.regime_never]; exact Nat.one_ne_zero
-    refine ⟨_, _, Denotes.lam (m := ⟨.never⟩) (hA ρ) (fun x h => (hFG x h).1) (fun h0 => absurd h0 hr),
-      Denotes.pi (m := ⟨.never⟩) (hA ρ) (fun x h => (hFG x h).2.1) (fun h0 => absurd h0 hr), ?_⟩
+    refine ⟨_, _, Denotes.lam (m :=) (hA ρ) (fun x h => (hFG x h).1) (fun h0 => absurd h0 hr),
+      Denotes.pi (m :=) (hA ρ) (fun x h => (hFG x h).2.1) (fun h0 => absurd h0 hr), ?_⟩
     exact lamR_mem (fun x h => (hFG x h).2.2)
 
 theorem MemL.append {M : Model V env} {φ : LevelParam → Nat} :
@@ -94,7 +94,7 @@ def mkTe (A B a b : Expr) : Expr := Engine.apps (.const (nm2 "Prod" "mk") zz) [A
 /-- the body of the generator's casesOn aux value (`Gen.auxValue`) -/
 def caseBody (A B S rhs : Expr) : Expr :=
   Engine.apps (.const (nm2 "Prod" "casesOn") pcL)
-    [A, B, .lam (PTe A B) S ⟨.never⟩, .bvar 0, .lam A (.lam B (Gen.liftE 1 2 rhs) ⟨.never⟩) ⟨.never⟩]
+    [A, B, .lam (PTe A B) S, .bvar 0, .lam A (.lam B (Gen.liftE 1 2 rhs))]
 
 /-- **the casesOn aux body's denotation** -/
 theorem caseBody_den {M : Model V env} (hprH : HeadSem M (nm "Prod") GenIte.prodHead) {cC : ConstantInfo}
@@ -112,15 +112,15 @@ theorem caseBody_den {M : Model V env} (hprH : HeadSem M (nm "Prod") GenIte.prod
     rwa [hlpC] at this
   have dPT : ∀ ρ, Denotes M.cval env φ ρ (PTe A B) (PAB M φ AV BV) := fun ρ =>
     .app (.app (dPr hprH φ ρ) (dA ρ)) (dB ρ)
-  have dMot : Denotes M.cval env φ (push p E0) (.lam (PTe A B) S ⟨.never⟩) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
-    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m := ⟨.never⟩) (F := fun _ => SV)
+  have dMot : Denotes M.cval env φ (push p E0) (.lam (PTe A B) S) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
+    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m :=) (F := fun _ => SV)
       (dPT _) (fun x _ => dS _) (fun h0 => by rw [hr] at h0; cases h0)
     rwa [hr] at this
-  have dF : Denotes M.cval env φ (push p E0) (.lam A (.lam B (Gen.liftE 1 2 rhs) ⟨.never⟩) ⟨.never⟩)
+  have dF : Denotes M.cval env φ (push p E0) (.lam A (.lam B (Gen.liftE 1 2 rhs)))
       (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))) := by
-    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m := ⟨.never⟩)
+    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m :=)
       (F := fun x => lamR 1 BV (fun y => R x y)) (dA _) (fun x hx => by
-        have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x (push p E0)) (m := ⟨.never⟩)
+        have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x (push p E0)) (m :=)
           (F := fun y => R x y) (dB _) (fun y hy => by
             have := den_liftE (c := 2) (x := p) hlf (dR x hx y hy)
             rwa [insAt2] at this) (fun h0 => by rw [hr] at h0; cases h0)

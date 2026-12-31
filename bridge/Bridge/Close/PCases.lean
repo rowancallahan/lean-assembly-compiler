@@ -5,7 +5,7 @@ unit, and for `mk` a witness motive with values in `univ 0` is used. -/
 import Bridge.Close.Inst
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 
 universe w
@@ -25,7 +25,7 @@ def pcBody : Expr := .app (.bvar 2) (.bvar 1)
 def pcasesTyD : Expr :=
   pi (.sort (.succ pu)) (pi (.sort (.succ pv)) (pi pcTm (pi (prodE 2 1) (pi pcTk pcBody))))
 
-theorem rm_fa {e t b : Expr} (h : e.resetMeta = .forallE t b ⟨.never⟩) :
+theorem rm_fa {e t b : Expr} (h : e.resetMeta = .forallE t b) :
     ∃ t' b' m, e = .forallE t' b' m ∧ t'.resetMeta = t ∧ b'.resetMeta = b := by
   cases e <;> simp only [Expr.resetMeta, reduceCtorEq] at h
   case forallE t' b' m =>
@@ -145,7 +145,7 @@ theorem pcases_typed (M : Model V env) {c : ConstantInfo} (hf : env.find? (nm2 "
 end Bridge.Close
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 variable {V : Type w} [SetTheory V] {env : Env}
 

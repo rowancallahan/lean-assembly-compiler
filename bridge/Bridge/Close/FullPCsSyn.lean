@@ -51,14 +51,14 @@ theorem GP_liftE_cs (d : Nat) : ∀ (e : Expr) (c : Nat), GP e → GP (Gen.liftE
   | .lam t b m, c, h => by
     have hm : m.pw = .never := by
       have := h.1; simp only [ecl, Bool.and_eq_true] at this; simpa using this.2
-    have hm' : m = ⟨.never⟩ := by cases m; simp_all
+    have hm' : m = := by cases m; simp_all
     subst hm'
     rw [GP_lam] at h; simp only [Gen.liftE]; rw [GP_lam]
     exact ⟨GP_liftE_cs d t c h.1, GP_liftE_cs d b (c + 1) h.2⟩
   | .forallE t b m, c, h => by
     have hm : m.pw = .never := by
       have := h.1; simp only [ecl, Bool.and_eq_true] at this; simpa using this.2
-    have hm' : m = ⟨.never⟩ := by cases m; simp_all
+    have hm' : m = := by cases m; simp_all
     subst hm'
     rw [GP_pi] at h; simp only [Gen.liftE]; rw [GP_pi]
     exact ⟨GP_liftE_cs d t c h.1, GP_liftE_cs d b (c + 1) h.2⟩

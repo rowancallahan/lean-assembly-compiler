@@ -2,13 +2,13 @@
 
 `Denotes.const` reads `cval n (substFn φ ps us)` with `ps` the constant's OWN stored level parameters.  Two
 occurrences of the same constant (inside different heads' types, or in the program) are read at different
-assignments; `CvalParams` (model_exists', Bridge.ModelExists2) makes `cval n` depend only on `ps`, so the two
+assignments; `CvalParams` (Bridge.Sem) makes `cval n` depend only on `ps`, so the two
 agree as soon as their level arguments EVALUATE to the same numbers (`const_agree`). -/
-import Bridge.ModelExists2
+import Bridge.Sem
 import Bridge.Transfer
 
 namespace Bridge.Real
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}

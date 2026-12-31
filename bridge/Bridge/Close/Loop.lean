@@ -30,7 +30,7 @@ import Bridge.Close.PDef
 import Bridge.Gen.Prog
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 open Bridge.Real.Tiny (natC succC)
 open ParSpec (mv mv_mem mv_length mv_map)
@@ -331,14 +331,14 @@ theorem piV_den {M : Model V env} {φ : LevelParam → Nat} {S : Expr} {SV : V} 
   | T :: Ts, hT => by
     obtain ⟨A, hA⟩ := hT T List.mem_cons_self
     obtain ⟨P', hP'⟩ := piV_den hS Ts (fun T' h => hT T' (List.mem_cons_of_mem _ h))
-    exact ⟨_, fun ρ => Denotes.pi (m := ⟨.never⟩) (hA ρ) (B := fun _ => P') (fun x _ => hP' _)
+    exact ⟨_, fun ρ => Denotes.pi (m :=) (hA ρ) (B := fun _ => P') (fun x _ => hP' _)
       (by rw [EngineLam.regime_never]; intro h; cases h)⟩
 
 /-- the denotation of a closed `∀ T Ts, S` -/
 theorem piV_cons {M : Model V env} {φ : LevelParam → Nat} {S T : Expr} {Ts : List Expr} {A P PT : V}
     (hA : ∀ ρ, Denotes M.cval env φ ρ T A) (hP : ∀ ρ, Denotes M.cval env φ ρ (piV Ts S) P)
     (hPT : ∀ ρ, Denotes M.cval env φ ρ (piV (T :: Ts) S) PT) : PT = piR 1 A (fun _ => P) := by
-  have := Denotes.pi (m := ⟨.never⟩) (hA (fun _ => empty)) (B := fun _ => P) (fun x _ => hP _)
+  have := Denotes.pi (m :=) (hA (fun _ => empty)) (B := fun _ => P) (fun x _ => hP _)
     (by rw [EngineLam.regime_never]; intro h; cases h)
   rw [EngineLam.regime_never] at this
   exact Denotes_functional (hPT _) this
@@ -516,7 +516,7 @@ theorem loop_head {M : Model V env} {φ : LevelParam → Nat} {NV Z0 SU : V} {ru
     exact piR_congr fun x hx => Denotes_functional (hB2 x hx) (h.hPi _)
   rw [ePs] at hsm
   have dMv : ∀ ρ, Denotes M.cval env φ ρ (lam natC (piV Rs R)) (lamR 1 NV (fun _ => P)) := fun ρ => by
-    have := Denotes.lam (m := ⟨.never⟩) (hN.dN ρ) (F := fun _ => P) (fun x _ => h.hPi (push x ρ))
+    have := Denotes.lam (m :=) (hN.dN ρ) (F := fun _ => P) (fun x _ => h.hPi (push x ρ))
       (by rw [EngineLam.regime_never]; intro h0; cases h0)
     rwa [EngineLam.regime_never] at this
   have dRc : ∀ ρ, Denotes M.cval env φ ρ (.const (nm2 "Nat" "rec") [L1])
@@ -717,7 +717,7 @@ theorem den_remapH (self : Option (String × Nat × Nat × Nat)) (f : Nat → X)
   | .lam t b, true, d, ρ, ρ', Y, hr, hu, h => fun _ _ _ _ _ _ hm => by simp [callArgs] at hm
   | .lam t b, false, d, ρ, ρ', Y, hr, hu, h => by
     simp only [NoFuel.mentions, Bool.or_eq_false_iff] at hu
-    have h' : Denotes cval env φ ρ (.lam (tr t) (tr b) ⟨.never⟩) Y := h
+    have h' : Denotes cval env φ ρ (.lam (tr t) (tr b)) Y := h
     obtain ⟨A, F, hA, hF, hP, rfl⟩ := Bridge.lam_inv h'
     simp only [RemD, remapH, tr]
     exact .lam (den_remapH self f g u hf t false d ρ ρ' _ hr hu.1 hA)
@@ -725,7 +725,7 @@ theorem den_remapH (self : Option (String × Nat × Nat × Nat)) (f : Nat → X)
   | .pi t b, true, d, ρ, ρ', Y, hr, hu, h => fun _ _ _ _ _ _ hm => by simp [callArgs] at hm
   | .pi t b, false, d, ρ, ρ', Y, hr, hu, h => by
     simp only [NoFuel.mentions, Bool.or_eq_false_iff] at hu
-    have h' : Denotes cval env φ ρ (.forallE (tr t) (tr b) ⟨.never⟩) Y := h
+    have h' : Denotes cval env φ ρ (.forallE (tr t) (tr b)) Y := h
     obtain ⟨A, B, hA, hB, hP, rfl⟩ := Bridge.pi_inv h'
     simp only [RemD, remapH, tr]
     exact .pi (den_remapH self f g u hf t false d ρ ρ' _ hr hu.1 hA)
@@ -733,7 +733,7 @@ theorem den_remapH (self : Option (String × Nat × Nat × Nat)) (f : Nat → X)
   | .lt nd t v b, true, d, ρ, ρ', Y, hr, hu, h => fun _ _ _ _ _ _ hm => by simp [callArgs] at hm
   | .lt nd t v b, false, d, ρ, ρ', Y, hr, hu, h => by
     simp only [NoFuel.mentions, Bool.or_eq_false_iff] at hu
-    have h' : Denotes cval env φ ρ (.app (.lam (tr t) (tr b) ⟨.never⟩) (tr v)) Y := h
+    have h' : Denotes cval env φ ρ (.app (.lam (tr t) (tr b)) (tr v)) Y := h
     obtain ⟨Fv, Xv, hL, hX, rfl⟩ := app_inv h'
     obtain ⟨A, F, hA, hF, hP, rfl⟩ := Bridge.lam_inv hL
     simp only [RemD, remapH, tr]
@@ -844,7 +844,7 @@ theorem piV_den1 {M : Model V env} {φ : LevelParam → Nat} {S : Expr} {SV : V}
     obtain ⟨A, hA, hAU⟩ := hT T List.mem_cons_self
     obtain ⟨P', hP', hPU'⟩ := piV_den1 hS hSU Ts (fun T' h => hT T' (List.mem_cons_of_mem _ h))
     refine ⟨piR 1 A (fun _ => P'), fun ρ => ?_, ?_⟩
-    · have := Denotes.pi (m := ⟨.never⟩) (hA ρ) (B := fun _ => P') (fun x _ => hP' _)
+    · have := Denotes.pi (m :=) (hA ρ) (B := fun _ => P') (fun x _ => hP' _)
         (by rw [EngineLam.regime_never]; intro h; cases h)
       rwa [EngineLam.regime_never] at this
     · have := ConLeche.Semantics.piR_mem_univ (u := 1) (v := 1) hAU (B := fun _ => P') (fun _ _ => hPU')

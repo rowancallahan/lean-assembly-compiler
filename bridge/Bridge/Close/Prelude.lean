@@ -11,9 +11,7 @@ f5f477aa0732be0b…, keep_round1_rc3: tinyg-v4 @840de28 + the A3/A4 `^^^` `/` `%
 It is checked once, with pins `closePins` in mode `.verified`. That single check is the hypothesis `PreludeOk.acc`, and the
 prelude-only Bool `PreOk` is computed on the same stream. -/
 import Bridge.Close.PreludeX
-import ConLeche.Frontend.ExportC
-import ConLeche.Frontend.Prelude
-import ConLeche.Frontend.Prepare
+import Bridge.Sem
 
 namespace Bridge.Close
 open ConLeche ConLeche.Frontend

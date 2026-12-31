@@ -25,7 +25,7 @@ import Bridge.Real.NanoLDen
 import Bridge.Real.NanoADen
 
 namespace Bridge.GenMain
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.GenIte (hty_flat hG2)
 open Bridge.GenBuf (LU64C encBuf henc_buf)

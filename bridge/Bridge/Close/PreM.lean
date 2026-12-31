@@ -5,7 +5,7 @@ import Bridge.Close.Kinds
 import Bridge.Gen.Frag
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Gen
 open Bridge.Real.NanoDen (nm nm2 IndStored headSem_ind)
 

@@ -8,7 +8,7 @@ loop's `n.zero`/`n.succ` equation.  `ev_R`: every evaluation satisfies `R`, give
 import Bridge.GenNorm
 
 namespace Bridge.GenR
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (encL LU8c u64C nm nm2)
 open Bridge.Real.NanoLDen (litC u64ofC)

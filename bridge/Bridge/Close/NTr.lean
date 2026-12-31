@@ -13,7 +13,7 @@ nodes are congruence.
 import Bridge.Close.Ite
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
@@ -189,7 +189,7 @@ theorem den_drop {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam �
     | app hf ha => exact .app (den_drop f k ρ ρ' _ hu.1 h1 h2 hf) (den_drop a k ρ ρ' _ hu.2 h1 h2 ha)
   | .lam t b, k, ρ, ρ', Y, hu, h1, h2, h => by
     simp only [X.uses, Bool.or_eq_false_iff] at hu
-    have h : Denotes cval env φ ρ (.lam (tr t) (tr b) ⟨.never⟩) Y := h
+    have h : Denotes cval env φ ρ (.lam (tr t) (tr b)) Y := h
     cases h with
     | lam hA hF hP =>
       refine .lam (den_drop t k ρ ρ' _ hu.1 h1 h2 hA)
@@ -202,7 +202,7 @@ theorem den_drop {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam �
         | succ j => exact h2 j (by omega)
   | .pi t b, k, ρ, ρ', Y, hu, h1, h2, h => by
     simp only [X.uses, Bool.or_eq_false_iff] at hu
-    have h : Denotes cval env φ ρ (.forallE (tr t) (tr b) ⟨.never⟩) Y := h
+    have h : Denotes cval env φ ρ (.forallE (tr t) (tr b)) Y := h
     cases h with
     | pi hA hB hP =>
       refine .pi (den_drop t k ρ ρ' _ hu.1 h1 h2 hA)
@@ -215,7 +215,7 @@ theorem den_drop {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam �
         | succ j => exact h2 j (by omega)
   | .lt nd t v b, k, ρ, ρ', Y, hu, h1, h2, h => by
     simp only [X.uses, Bool.or_eq_false_iff] at hu
-    have h : Denotes cval env φ ρ (.app (.lam (tr t) (tr b) ⟨.never⟩) (tr v)) Y := h
+    have h : Denotes cval env φ ρ (.app (.lam (tr t) (tr b)) (tr v)) Y := h
     cases h with
     | app hL hv =>
       cases hL with
@@ -422,14 +422,14 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
           have hG : ∀ x (h : x ∈ˢ TV), Denotes M.cval env φ (push x ρ) (tr b) (G x) := fun x h => by
             simp only [G, h, dite_true]; exact Classical.choose_spec (hex x h)
           have hr : regime φ (⟨.never⟩ : BinderMeta).pw = 1 := EngineLam.regime_never φ
-          have dL : Denotes M.cval env φ ρ (.lam (trS sv) (tr b) ⟨.never⟩) (lamR 1 TV G) := by
-            have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m := ⟨.never⟩) (F := G)
+          have dL : Denotes M.cval env φ ρ (.lam (trS sv) (tr b)) (lamR 1 TV G) := by
+            have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m :=) (F := G)
               dTV hG (fun h0 => by rw [hr] at h0; cases h0)
             rwa [hr] at this
           have e1 : app (lamR 1 TV G) Xv' = G Xv' := app_lamR_pos Nat.one_ne_zero hXv
           have e2 : G Xv' = appN (M.cval (kname d i) φ) (envList ρ Γ.length ++ [Xv']) :=
             Denotes_functional (hG Xv' hXv) tB
-          have first : Denotes M.cval env φ ρ (.app (.lam (tr (shTy sv)) (tr b) ⟨.never⟩) (tr v))
+          have first : Denotes M.cval env φ ρ (.app (.lam (tr (shTy sv)) (tr b)) (tr v))
               (appN (M.cval (kname d i) φ) (envList ρ Γ.length ++ [Xv'])) := by
             rw [← e2, ← e1]; exact .app dL tV
           refine ⟨first, ?_⟩
@@ -610,15 +610,15 @@ theorem ntr2 {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env =
             have dC : Denotes M.cval env φ ρ (.const (nm2 "Prod" "casesOn") pcL) (CsV M φ) := by
               have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := pcL) hfC (by rw [hlpC]; rfl)
               rwa [hlpC] at this
-            have dMo : Denotes M.cval env φ ρ (.lam (trS (.p l r)) (trS sb) ⟨.never⟩) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
-              have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m := ⟨.never⟩) (F := fun _ => SV)
+            have dMo : Denotes M.cval env φ ρ (.lam (trS (.p l r)) (trS sb)) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
+              have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m :=) (F := fun _ => SV)
                 (dPT ρ) (fun x _ => dSV _) (fun h0 => by rw [hr] at h0; cases h0)
               rwa [hr] at this
-            have dFo : Denotes M.cval env φ ρ (.lam (trS l) (.lam (trS r) (tr b) ⟨.never⟩) ⟨.never⟩)
+            have dFo : Denotes M.cval env φ ρ (.lam (trS l) (.lam (trS r) (tr b)))
                 (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))) := by
-              have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m := ⟨.never⟩)
+              have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (m :=)
                 (F := fun x => lamR 1 BV (fun y => R x y)) dAV (fun x hx => by
-                  have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x ρ) (m := ⟨.never⟩)
+                  have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x ρ) (m :=)
                     (F := fun y => R x y) (closed_trS dBV _) (fun y hy =>
                       (ntr2 hP hnat htab heqs acc hthms hprH hfC hlpC sig kf K φ d b _ (r :: l :: Γ) (push y (push x ρ)) hokb hdb
                         (hΓ2 x hx y hy) _ (hR x hx y hy)).1) (fun h0 => by rw [hr] at h0; cases h0)

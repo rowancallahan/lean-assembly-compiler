@@ -7,7 +7,7 @@ import Bridge.GenLenN
 import Bridge.GenIte
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 open Bridge.Real.NanoLDen (boolTy boolC)
 
