@@ -39,19 +39,22 @@ for op in range(256):
     length = off1 - off0
     text = first.split("\t", 2)[-1].strip() if "\t" in first else first
     skip = len(PFX) + len(LEAD)
-    consumed = buf[skip:skip + length]        # opcode + whatever operand bytes it took
-    modrm_byte = consumed[1] if length >= 2 else None
+    consumed = buf[skip:max(length, skip + 1)]        # opcode + whatever operand bytes it took (length counts from buf[0]); at least the opcode byte itself
+    modrm_byte = consumed[1] if len(consumed) >= 2 else None
     if MAP == "" and PREFIX == "" and op in NO_MODRM_ONE_BYTE_OPERAND:
         modrm_byte = None       # a known one-byte-operand opcode (imm8/rel8/int): the "CC" byte is data, not ModRM
+    # Only operand bytes (after the opcode byte itself) may be zeroed: the opcode byte is `op`, which can itself
+    # be 0xCC (one case per map) - a blind .replace(b"\xcc", b"\x00") on the whole probe would corrupt that case.
     if modrm_byte is not None and "[" not in text and length <= 4 and (modrm_byte & 0xC0) == 0xC0:
         # looks like a ModRM form (0xCC decoded as mod=11 register-register); rebuild with a memory operand
         reg_bits = modrm_byte & 0x38
         new_modrm = 0x40 | reg_bits | 0x00     # mod=01 (disp8), rm=000 (rax)
-        probe = PFX + LEAD + bytes([op, new_modrm, 0x00]) + consumed[2:]      # keep any trailing imm bytes as 0xCC->0x00 later
-        probe = probe.replace(b"\xcc", b"\x00")
+        tail = bytes(b if b != 0xCC else 0x00 for b in consumed[2:])      # any trailing imm bytes, zeroed
+        probe = PFX + LEAD + bytes([op, new_modrm, 0x00]) + tail
     else:
         # no ModRM (immediate-only, or no operand, or unusual - e.g. a jump/call rel, or a prefix byte itself)
-        probe = (PFX + LEAD + consumed).replace(b"\xcc", b"\x00")
+        tail = bytes(b if b != 0xCC else 0x00 for b in consumed[1:])      # operand bytes only, never the opcode byte
+        probe = PFX + LEAD + bytes([op]) + tail
     result[f"{op:02x}"] = {"len": length, "disasm": text, "probe_hex": probe.hex()}
 
 print(json.dumps(result))

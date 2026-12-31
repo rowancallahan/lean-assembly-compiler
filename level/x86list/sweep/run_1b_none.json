@@ -203,7 +203,7 @@
  "c9": "stopped: it read what it may not read\n",
  "ca": "stopped: it read what it may not read\n",
  "cb": "stopped: it read what it may not read\n",
- "cc": "stopped: it read what it may not read\n",
+ "cc": "stopped: a forbidden instruction or address\n",
  "cd": "stopped: a forbidden instruction or address\n",
  "ce": "stopped: no such instruction\n",
  "cf": "stopped: it read what it may not read\n",
