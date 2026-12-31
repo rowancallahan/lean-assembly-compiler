@@ -1,7 +1,7 @@
 div0           SAME         nano [(0, '0007')]
 shift64        SAME         nano [(0, '070e')]
 shift64b       nano refuses nano -
-subwrap        nano refuses nano -
+subwrap        SAME         nano [(0, '01fe')]
 biglit         nano refuses nano -
 biglit2        nano refuses nano -
 pastend        SAME         nano [(0, '01'), (0, '01')]
@@ -72,7 +72,7 @@ strlit         both refuse  nano -  Lean: : invalid escape sequence
 strnul         nano refuses nano -
 put2           nano refuses nano -
 put3           nano refuses nano -
-copyin         nano refuses nano -
+copyin         SAME         nano [(0, '0506')]
 wrapix         SAME         nano [(0, '00')]
 bufset         nano refuses nano -
 readbuilt      SAME         nano [(0, "'.'")]

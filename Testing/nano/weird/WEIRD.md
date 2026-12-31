@@ -1,3 +1,26 @@
+# Round three: around the statuses and the edges
+
+State: `keep_round1_weird2` with the gate candidate d65598eb merged in, 2026-12-31. No wrong compilation: wherever nano and Lean both answered, they agreed. `run.sh` runs all of this (`programs3.txt`, `status3.sh`). The strangest first. Eight, not ten.
+
+| | What nano does | What Lean says | What the theorem says | Why it surprises | Run |
+|---|---|---|---|---|---|
+| S1 | A text it refuses (junk, a byte order mark, a name such as `α`) gives **status 1, "ok, empty output"**, 0 bytes, and the runner exits 0. No message | junk and the mark: errors. `α`: fine, 2 | nothing: `compileC` is `none`, so no theorem about the program applies. The compiler itself is a program whose output is empty, and empty output is status 1 | a syntax error looks like success. A build script sees exit 0. An editor that adds a mark breaks the program without a word | `e_junk`, `c_bom`, `u_greek`; `status3.sh` |
+| S2 | A lone carriage return inside a `--` comment does **not** end it: in `-- set the answer:⟨CR⟩  put [] 2` and `put [] 1` on the next line, the answer is 1 | the same, 1 | holds: the meaning is Lean's | many editors show `put [] 2` on its own line, as code. A reviewer reads an answer of 2 | `c_cr_hides` |
+| S3 | **Status -2 ("buffer capacity reached") cannot be seen.** The capacity is 2^28 elements of 8 bytes: 2 GiB, which is all the RAM of the RISC-V model and more than that of ARM and x86-64 (1 GiB). Memory runs out first: -1 | Lean has no capacity | `nano_theorem` assumes `NoCap`; `CompileOutcome` promises -2 | a status, a hypothesis and a clause for a case that no run on these machines reaches. (An argument from the sizes, not a Lean proof) | `status3.sh`: 300 MB of output, status -1 |
+| S4 | A function that builds a list and takes no input is refused: `g : Nat → List UInt8 → List UInt8`. Nano takes a definition's first `List UInt8` for the program's input; the built one has to be called `Bytes` | accepts, `[65, 65, 65]` | nothing (refused) | two names for one type mean two things, and the refusal is silent (S1) | `own_list` |
+| S5 | A definition **after `m`**, even unused, makes the whole text refused | accepts; `m []` is 1 | nothing (refused) | adding a harmless line at the end loses the program, silently | `after_m` |
+| S6 | When the output does not fit its block, nano answers -3 and leaves the block alone | no notion of a block | the frozen `Spec` promises **nothing** then, not even that lack of memory is reported: `CompileCorrect` and `CompileRuns` both assume that the output fits. -2 and -3 are only in `CompileOutcome`, outside `Spec` | the caller cannot know the length before the run, so cannot know whether any promise of `Spec` applies to it | `status3.sh`: block 999 for 1000 bytes |
+| S7 | Too little memory **and** too little room: only -1. With more memory, the same call then says -3. The length register holds 0 both times | | `CompileOutcome`: -1 whatever the program would do; -3 only with enough memory | two complaints come one run at a time, -3 comes after the whole work is done, and neither says how much would be enough | `status3.sh`: block 10, then 1 and 512 MB |
+| S8 | `-1 % 251` compiles (`-1` is 2^64-1) and `18446744073709551616 + 5` is refused | `'D'` for the first, 5 for the second (the literal wraps) | holds for the first | a minus sign on an unsigned number goes through, a too large number does not | `n_neg`, `n_2p64` |
+
+Proposals. S1: **repair in nano**, a status of its own for "refused". S2: **a refusal in nano** of a carriage return that no line feed follows (Lean refuses it outside comments). S3: allow, or drop -2 and say why. S4, S5: allow, with a message. S6: **repair in the specification**, move the clean stops into it. S7: allow; a length for -3 would help the caller.
+
+Also: the shipped runner calls -3 "unknown status" (`Testing/nano/v2self/run/nanorun.c`): repair.
+
+Tried and found nothing strange: an input of exactly 2^20 bytes; an output of exactly the block's length; the empty text and texts of blanks and comments (refused, as in Lean, which has no `m`); CRLF line ends and changed comments (the same code bytes); tabs, no-break spaces, form feeds, NUL and zero-width spaces (refused, Lean too); names that differ by case or a prime; `007`, `0x10`, `0b11`, `0o17`, `1_000`, `(300 : UInt64)`.
+
+---
+
 # Round two: the ten best
 
 `run.sh` (about 50 seconds) shows these too; `Broken.lean` needs a built `Spec`.

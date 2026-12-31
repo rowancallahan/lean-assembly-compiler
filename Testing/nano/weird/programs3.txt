@@ -1,0 +1,23 @@
+=== e_junk* | 010203
+hello world
+=== c_bom* | 010203
+\xef\xbb\xbfdef m (x : List UInt8) : List UInt8 := put [] 1
+=== u_greek* | 010203
+def \xce\xb1 (x : UInt64) : UInt64 := x + 1
+def m (x : List UInt8) : List UInt8 := put [] (\xce\xb1 1)
+=== c_cr_hides* | 010203
+def m (x : List UInt8) : List UInt8 := 
+  -- set the answer:\x0d  put [] 2
+  put [] 1
+=== own_list* | 010203
+def g : Nat \xe2\x86\x92 List UInt8 \xe2\x86\x92 List UInt8
+  | 0, o => o
+  | n + 1, o => g n (put o 65)
+def m (x : List UInt8) : List UInt8 := g (len' x) []
+=== after_m* | 010203
+def m (x : List UInt8) : List UInt8 := put [] 1
+def unused : UInt64 := 1
+=== n_neg* | 010203
+def m (x : List UInt8) : List UInt8 := put [] (-1 % 251)
+=== n_2p64* | 010203
+def m (x : List UInt8) : List UInt8 := put [] (18446744073709551616 + 5)

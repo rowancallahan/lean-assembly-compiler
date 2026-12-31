@@ -8,6 +8,10 @@ python3 "$H/weird.py" "$H/programs.txt" "$T" > "$T/got.txt"; diff "$H/expected.t
 mkdir "$T/two"; cp "$T/nr" "$T/two/"
 python3 "$H/weird.py" "$H/programs2.txt" "$T/two" > "$T/got2.txt"; diff "$H/expected2.txt" "$T/got2.txt"; echo "programs, round two: $(wc -l < "$T/got2.txt") as expected, $(grep -c 'DIFFERENT\|LEAN REFUSES' "$T/got2.txt" || true) where nano and Lean differ"
 if [ "$(uname -m)" = x86_64 ]; then python3 "$H/both.py" "$T/two"; else echo "two machines: not checked (needs an x86-64 host)"; fi
+# round three: refused texts, a comment that hides a line, and the status register
+mkdir "$T/three"; cp "$T/nr" "$T/three/"
+python3 "$H/weird.py" "$H/programs3.txt" "$T/three" > "$T/got3.txt"; diff "$H/expected3.txt" "$T/got3.txt"; echo "programs, round three: $(wc -l < "$T/got3.txt") as expected"
+bash "$H/status3.sh" "$T/three"
 # without the runner's own check of the input length, and with a picture of the memory
 sed -e 's/^.*in_len <= (1ull << 20).*$//' -e '/^static/!s/write_output(argv/{FILE*q=fopen("work","wb");fwrite(mem,1,1<<24,q);fclose(q);} write_output(argv/' "$R/run/nanorun.c" > "$T/open.c"; cc -O2 -I "$R/run" "$T/open.c" -o "$T/open"; cd "$T"
 for p in cat leak; do ./nr "$R/B2.bin" "$H/$p.lean" $p.bin 1024 2> /dev/null; done
