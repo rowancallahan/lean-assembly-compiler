@@ -138,3 +138,15 @@ Testing/programs/drivers/screen_model.py | tool | the model of the screen for fu
 Testing/programs/drivers/box_model.py | tool | the page walk and the end of a run in the box for fuzz.py, no verdict
 Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, six minutes with --all
 Testing/programs/drivers/fonts/draw.py | tool | draws the committed letters from the font, by hand; needs Pillow
+Testing/nano/arrays/facts.lean | tool | lemmas for the plan ARRAYS.md: Lean's arrays against `Buf`, all proved by Lean when run; goes into a gate step with step 3
+Testing/nano/arrays/small.py | tool | step 1 of ARRAYS.md, the small forms: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/band_step1.lean | part | the first target of ARRAYS.md, read by hand so far; goes into a gate step with step 3
+Testing/nano/arrays/tuples.py | tool | step 1b of ARRAYS.md, Bool and enums in tuples: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/smallplant.py | tool | planted mistakes for steps 1 and 1b of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/fuzz.py | tool | step 2 of ARRAYS.md, UInt32: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/plant.py | tool | step 2 of ARRAYS.md, UInt32: planted mistakes for rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/facts.lean | tool | step 2 of ARRAYS.md, UInt32: the meaning of the operators, proved; run by hand so far; goes into a gate step with them
+Testing/nano/arrays/hand.py | tool | step 3 of ARRAYS.md, arrays by hand and the target: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/band_target.lean | part | the first target of ARRAYS.md, unchanged text, read by hand.py; goes into a gate step with step 3
+Testing/nano/arrays/fuzz.py | tool | step 3 of ARRAYS.md, random array programs: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/arrplant.py | tool | planted mistakes for step 3 of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them

@@ -14,7 +14,8 @@ O = Path(sys.argv[1]).resolve(); O.mkdir(parents=True, exist_ok=True); D = sys.a
 KINDS = collections.Counter()
 
 def native(code, data):
-    p = subprocess.run([O / "sx", O / code], input=data, capture_output=True, timeout=600)
+    env = {k: x for k, x in os.environ.items() if code == "B2.x86" or k != "NANO_ACCEPTED"}      # only the compiler accepts programs: `why` has an output for the refused ones
+    p = subprocess.run([O / "sx", O / code], input=data, capture_output=True, timeout=600, env=env)
     m = re.search(rb"status (-?\d+), (\d+) output", p.stderr); assert m, (code, p.stderr[-200:])
     return int(m[1]), p.stdout
 
