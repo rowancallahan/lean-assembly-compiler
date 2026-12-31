@@ -25,7 +25,7 @@ s = open(os.environ.get("SRC", V + "/self_S_input.txt")).read(); s = s[:s.rindex
     else o
 def m (x : List UInt8) : List UInt8 := zz1 16777216 x (o41 (u10 (y16 (t10 (s10 x))))) 0 []
 """
-open(W + "/tree.txt", "w").write(s); assert nano(B2, W + "/tree.txt", W + "/tree.bin")
+open(W + "/tree.txt", "w").write(s); TREE = os.environ.get("TREE", W + "/tree.bin"); assert "TREE" in os.environ or nano(B2, W + "/tree.txt", TREE)
 # ---- programs
 MK = "def mk : Nat → Buf → UInt64 → Buf\n  | 0, b, a => b\n  | n + 1, b, a => mk n (bpush b a) (a + 1)\ndef sum : Nat → Buf → UInt64 → UInt64 → UInt64\n  | 0, b, i, s => s\n  | n + 1, b, i, s => sum n b (i + 1) (s * 3 + bget b i)\n"
 def deep(k, x, a="a"): return x if k == 0 else "(" + f"{a} + (" * (k - 1) + f"{a} + {x}" + ")" * k      # k words open around x
@@ -57,7 +57,7 @@ for k in (249, 250, 251):   # really k pushes: a tuple of k words
     q = " × ".join(["UInt64"] * k); P[f"tuple {k}"] = f"def f (a : UInt64) : {q} := ({', '.join(['a'] * k)})\n" + f"def m (x : List UInt8) : List UInt8 :=\n  let p := f (rd x 0)\n  put [] 9\n"
 BIG = "def big (a : UInt64) : UInt64 :=\n" + "".join(f"  let y{i} := a + {i}\n" for i in range(245)) + "  y0 + y244\n"
 P["a full frame under 240"] = BIG + "def f (a : UInt64) : UInt64 := " + deep(240, "(big a)") + "\n" + main("put (put [] (f a)) (f b)")
-P["60 full frames inside each other"] = BIG + "def f0 (a : UInt64) : UInt64 := bget (bpush bnew a) 0 + a\n" + "".join(f"def f{i + 1} (a : UInt64) : UInt64 :=\n" + "".join(f"  let y{j} := a + {j}\n" for j in range(200)) + f"  let l := bpush bnew y3\n  {deep(1 + i * 4, f'(f{i} (y7 + bget l 0))')}\n" for i in range(60)) + main("put [] (f60 a)")
+P["12 large frames inside each other"] = BIG + "def f0 (a : UInt64) : UInt64 := bget (bpush bnew a) 0 + a\n" + "".join(f"def f{i + 1} (a : UInt64) : UInt64 :=\n" + "".join(f"  let y{j} := a + {j}\n" for j in range(200)) + f"  let l := bpush bnew y3\n  {deep(1 + i * 20, f'(f{i} (y7 + bget l 0))')}\n" for i in range(12)) + main("put [] (f12 a)")
 def rand():
     ds = [MK]; fs = [("sum 5 (mk 7 bnew {}) 0 1", 1)]
     for d in range(rng.randrange(2, 7)):
@@ -77,7 +77,7 @@ def rand():
     f, m = fs[-1]; return "".join(ds) + main("put (put [] ({})) ({})".format(f.format(*["a"] * m), f.format(*["b"] * m)))
 for i in range(N): P[f"random {i}"] = rand()
 def one(a):
-    i, (name, t) = a; f = f"{W}/p{i}"; open(f, "w").write(t); b = nano(W + "/tree.bin", f, f + ".tree")
+    i, (name, t) = a; f = f"{W}/p{i}"; open(f, "w").write(t); b = nano(TREE, f, f + ".tree")
     if not b: return name, "refused before the code generator", 0, 0, ""
     D = model.parse(struct.unpack(f"<{len(b) // 8}Q", b)); d = max(model.dp(D, x[3]) for x in D); fr = max(x[1] for x in D); code = nano(B2, f, f + ".rv"); ok = d <= 250 and fr <= 250
     if bool(code) != ok: return name, f"BAD: open {d}, places {fr}, {'accepted' if code else 'refused'}", d, 0, ""

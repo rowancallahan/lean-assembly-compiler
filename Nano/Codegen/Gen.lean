@@ -193,11 +193,11 @@ def g34b (o : Buf) : Buf :=
 /-- the routine that takes a block (word 25: with room for 4 numbers; word 29: a5 = the head of its size, t2 = its room): the first free one, else new memory; its address is
 pushed and in t0 -/
 def g34c (o : Buf) : Buf :=
-  let o1 := g83 (g83 (g83 (g83 (g34h o) (g11 5 15 0)) (g4 0 5 0 24)) (g1 0 0 5 5 14)) (g11 6 5 0);
-  let o2 := g83 (g83 (g83 (g83 o1 (g12 6 15 0)) (g12 0 5 0)) (g13 0 0 13)) (g2 g_19 1 6 7 3);
-  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g10 6 6 16)) (g1 0 0 6 6 30)) (g10 5 6 2000)) (g4 7 31 5 8)) (g13 0 41 1);
-  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0);
-  g83 (g84 (g83 (g83 o4 (g1 32 0 6 6 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
+  let o1 := g83 (g83 (g83 (g83 (g34h o) (g11 5 15 0)) (g4 0 5 0 28)) (g1 0 0 5 5 14)) (g11 6 5 0);
+  let o2 := g83 (g83 (g83 (g83 o1 (g12 6 15 0)) (g12 0 5 0)) (g13 0 0 13)) (g13 0 0 0);
+  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g2 g_19 1 6 7 3)) (g10 6 6 2016)) (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 41 1);
+  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 (g_0 - 2000));
+  g83 (g84 (g83 (g83 o4 (g1 32 0 6 30 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
 
 /-- one number from the block x14 to the block x15, `d` bytes behind their starts -/
 def g34f (o : Buf) (d : UInt64) : Buf := g83 (g83 o (g11 11 14 d)) (g12 11 15 d)
