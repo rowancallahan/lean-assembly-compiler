@@ -94,17 +94,21 @@ theorem u_pos (r c : Nat) (_hr : r < 251) (_hc : c < 2048) : (r.toUInt64 <<< 3) 
   apply UInt64.toNat.inj; rw [iu_toNat]
   simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.toUInt64]; omega
 
-/-- the prologue as g38 emits it (`proW` with ns − p = r): `addi t6 t6 −(8r + 16)`, `bgeu t6 t5 +8`, `jal` to the stub, the two stores, s0 -/
+/-- the prologue as g38 emits it (`proW` with ns − p = r): `addi t6 t6 −(8r + 16)`, `addi t0 t5 2000`, `bgeu t6 t0 +8`, `jal` to the stub, the two stores, s0 -/
 theorem pro_exact (o : Buf) (r : Nat) (hr : r < 251) (ho : o.length + 6 < 2 ^ 32) :
-    g83 (g83 (g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - ((r.toUInt64 <<< 3) + 16)))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+    g83 (g83 (g83 (g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - ((r.toUInt64 <<< 3) + 16)))) (g10 5 30 2000)) (g4 7 31 5 8)) (g13 0 (bsize o + 3) 1))
       (g12 1 31 ((r.toUInt64 <<< 3) + 8))) (g12 8 31 (r.toUInt64 <<< 3))) (g10 8 31 (r.toUInt64 <<< 3)) = o ++ (proA 1 o.length r).map encG := by
-  have ju := jal_off o.length (by omega)
-  have jw : g13 0 (bsize o + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((o.length : Int) + 2))) := by
-    simp only [g13, encG, ← ju]; rfl
+  have ju := jal_off (o.length + 1) (by omega)
+  have jw : g13 0 (bsize o + 3) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((o.length : Int) + 3))) := by
+    have e : ((o.length + 1 : Nat) : Int) + 2 = (o.length : Int) + 3 := by omega
+    have e' : UInt64.ofNat (o.length + 1) + 2 = bsize o + 3 := by
+      rw [UInt64.ofNat_add, UInt64.add_assoc]; rfl
+    rw [e, e'] at ju; simp only [g13, encG, ← ju]; rfl
   have p8 : (r.toUInt64 <<< 3) + 8 = iu (8 * (r : Int) + 8) := u_pos r 8 hr (by omega)
   have p0 : r.toUInt64 <<< 3 = iu (8 * (r : Int)) := by have := u_pos r 0 hr (by omega); simpa using this
   have i8 : iu 8 = 8 := by decide
+  have i2 : iu 2000 = 2000 := by decide
   rw [u_neg16 r hr, p8, p0, jw]
-  simp [proA, encG, g83, bpush, i8]
+  simp [proA, encG, g83, bpush, i8, i2]
 
 end CallProbe

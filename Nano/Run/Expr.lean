@@ -1,28 +1,28 @@
 /- Gen's expression templates on the abstract machine `CallProbe.J` (Nano/Run/Call.lean).
-Templates exactly as Nano/Codegen/Gen.lean emits them (g21/g22 push, g23 li, g25 LOCAL, g30/g31 BIN, g32 prims).
+Templates exactly as Nano/Codegen/Gen.lean emits them (g21 push, g23 li, g25 LOCAL, g30/g31 BIN, g32 prims).
 Every lemma is stated for an ARBITRARY live stack prefix: cells at or above the pre-op sp are untouched (except the result
-cell), registers outside the written set are unchanged (s0 = x8, the heap top t5 = x30 included), and the push-type
-templates take the capacity exit when t6 − 8 < t5. -/
+cell), registers outside the written set are unchanged (s0 = x8, the heap top t5 = x30 included). -/
 import Nano.Run.Call
 namespace CallProbe
 
 theorem upd_ne {α} (f : Nat → α) {k i : Nat} (v : α) (h : i ≠ k) : upd f k v i = f i := upd_other f v h
 
-/-- push to the capacity exit: t6 − 8 < t5 ⇒ the third instruction (`jal x0 oom`) transfers to the stub -/
-theorem push_oom {C pc s r oom} (hC : At C pc (push r oom)) (h8 : 8 ≤ (s.x 31).toNat)
+/-- the push that asks, without room: t6 − 8 < t5 ⇒ the third instruction (`jal x0 oom`) transfers to the stub -/
+theorem pushR_oom {C pc s tgt r} (hC : At C pc (pushR tgt pc r)) (h8 : 8 ≤ (s.x 31).toNat)
     (hh : (s.x 31).toNat < (s.x 30).toNat + 8) :
-    run C 3 (pc, s) = some (((pc : Int) + 2 + oom).toNat, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), s.m, s.b, s.ly⟩) := by
+    run C 3 (pc, s) = some (tgt, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), s.m, s.b, s.ly⟩) := by
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
   have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by
     simp; omega
-  have h0 := hC.at 0 (by simp [push]); have h1 := hC.at 1 (by simp [push]); have h2 := hC.at 2 (by simp [push])
-  simp only [push, Nat.add_zero] at h0 h1 h2
+  have h0 := hC.at 0 (by simp [pushR]); have h1 := hC.at 1 (by simp [pushR]); have h2 := hC.at 2 (by simp [pushR])
+  simp only [pushR, Nat.add_zero] at h0 h1 h2
   simp at h0 h1 h2
   have c1 : ¬ (s.x 30).toNat ≤ (UInt64.ofNat ((s.x 31).toNat - 8)).toNat := by rw [t6']; omega
   have c2 : ¬ (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
   simp [run, step, h0, h1, h2, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), c2, t6',
     show pc + 1 + 1 = pc + 2 by omega]
+  omega
 
 /-! ## li (g23): the value in 11-bit pieces, top piece first: `addi d x0 top`, then `slli d d 11; addi d d piece` for each further piece;
 `liN v` further pieces (0 to 5), the fewest that hold `v` -/
@@ -101,13 +101,8 @@ theorem li_run {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) (
   simp only [run, li_first s hd hx0 hC, Option.bind_some, r, upd_upd, UInt64.ofNat_toNat,
     show pc + 1 + 2 * liN v.toNat = pc + (2 * liN v.toNat + 1) by omega]
 
-/-- push at an absolute position: the capacity stub is word `tgt` -/
-def pushA (tgt q r : Nat) : List J := push r ((tgt : Int) - ((q : Int) + 2))
-
-theorem pushA_len (tgt q r : Nat) : (pushA tgt q r).length = 4 := rfl
-
 /-- CONST v (g21 (g23 o 5 v)) -/
-def constT (tgt q : Nat) (v : UInt64) : List J := liT 5 v ++ pushA tgt (q + (liT 5 v).length) 5
+def constT (v : UInt64) : List J := liT 5 v ++ push 5
 
 /-! ## BIN: both operands to t0, t1 (g30, or g72 for a leaf), then g31: t0 := t0 op t1, stored at the stack top -/
 /-- A4: a guarded op (the table's `guard` column: op 9, `divu`) is followed by the zero guard
@@ -129,7 +124,7 @@ theorem binO_ne {op : Nat} (h : op ≠ 9) : binO op = [.alu op 5 5 6, .sd 5 31 0
 theorem binO_9 : binO 9 = [.alu 9 5 5 6, .alu 9 6 6 6, .alu 7 6 6 6, .alu 1 5 5 6, .sd 5 31 0] := rfl
 
 /-- ISIZE / LEN (g32 p = 1, 3): push t4 (the input length), through t0 as every push -/
-def lenT (tgt q : Nat) : List J := .addi 5 29 0 :: pushA tgt (q + 1) 5
+def lenT : List J := .addi 5 29 0 :: push 5
 
 /-! ## BSIZE (g32 p = 6): top := header length word of the buffer on top -/
 def bsizeT : List J := [.ld 5 5 0, .sd 5 31 0]
@@ -218,18 +213,18 @@ theorem bget_runK {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 = 0) (hlt : 
     intro r h5' h6' h7' h14' h31'
     simp [upd, h5', h6', h7', h14', h31']
 
-/-! ## LOCAL (g25 + g24): for each word, `ld t0, off(s0)` then the checked push.  Slot k < p (an argument slot) at
+/-! ## LOCAL (g25 + g24): for each word, `ld t0, off(s0)` then the push.  Slot k < p (an argument slot) at
 s0 + 16 + 8(p−1−k), slot k ≥ p at s0 − 8(k−p+1). -/
 def offOf (p k : Nat) : Int := if k < p then ((8 * (p - 1 - k) + 16 : Nat) : Int) else -((8 * (k - p + 1) : Nat) : Int)
 def slotAddr (p k s0 : Nat) : Nat := if k < p then s0 + 16 + 8 * (p - 1 - k) else s0 - 8 * (k - p + 1)
 
-def localT (tgt p : Nat) : Nat → Nat → Nat → List J
-  | _, _, 0 => []
-  | k, q, w + 1 => [.ld 5 8 (offOf p k)] ++ pushA tgt (q + 1) 5 ++ localT tgt p (k + 1) (q + 5) w
+def localT (p : Nat) : Nat → Nat → List J
+  | _, 0 => []
+  | k, w + 1 => [.ld 5 8 (offOf p k)] ++ push 5 ++ localT p (k + 1) w
 
-theorem localT_len (tgt p : Nat) : ∀ w k q, (localT tgt p k q w).length = 5 * w
-  | 0, _, _ => rfl
-  | w + 1, k, q => by simp [localT, pushA, push, localT_len tgt p w]; omega
+theorem localT_len (p : Nat) : ∀ w k, (localT p k w).length = 3 * w
+  | 0, _ => rfl
+  | w + 1, k => by simp [localT, push, localT_len p w]; omega
 
 theorem ea_slot (p k s0 : Nat) (hs : s0 < 2 ^ 62) (u : UInt64)
     (hu : u.toNat = s0) : ea u (offOf p k) = slotAddr p k s0 := by

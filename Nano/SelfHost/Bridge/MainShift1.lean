@@ -253,8 +253,8 @@ theorem defSF_sim {p nl : Nat} {ps rs : List Kd} {RE0 : Env → Env → Prop} {S
     SimD δ hb ps rs (defSF p nl Sb) (defSF p nl Sb') := by
   intro args args' sp sp' H H' ha hH hBd hS
   simp only [defSF]
-  have := room_iff (c := 16 + 8 * (nl - p)) hH.1 hS
-  by_cases h : H.top + 16 + 8 * (nl - p) ≤ sp
+  have := room_iff (c := 2016 + 8 * (nl - p)) hH.1 hS
+  by_cases h : H.top + 16 + 8 * (nl - p) + 2000 ≤ sp
   · rw [ite_eq_left h, ite_eq_left (by have := this.1 (by omega); omega)]
     have e1 : sp - 16 - 8 * (nl - p) = sp - (16 + 8 * (nl - p)) := by omega
     have e2 : sp' - 16 - 8 * (nl - p) = sp' - (16 + 8 * (nl - p)) := by omega

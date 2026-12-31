@@ -305,7 +305,7 @@ theorem take_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Ro
     · cases ht
 
 /-- only a lack of room stops `takeS` -/
-theorem take_room (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (h1 : H.top + 8 * (capOf i + 2) + 8 ≤ sp) (h2 : sp < 2 ^ 62) :
+theorem take_room (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (h1 : H.top + 8 * (capOf i + 2) + 2000 ≤ sp) (h2 : sp < 2 ^ 62) :
     ∃ r, takeS hb i sp H = some r := by
   have hlow := h.low; have hhi := h.hi
   have d1 := h.downOk
@@ -390,7 +390,7 @@ theorem take (h : AHeap hb κ H σ) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk 
 theorem give (h : AHeap hb κ H σ) {b : UInt64} (hσ : (σ b.toNat).isSome) : ∃ H', giveS hb b H = some H' ∧ AHeap hb κ H' (rel σ b.toNat) := by
   obtain ⟨_, h⟩ := h; obtain ⟨H', _, h1, -, -, h2⟩ := give_ok h hσ; exact ⟨H', h1, _, h2⟩
 
-theorem room (h : AHeap hb κ H σ) {i sp : Nat} (hi : i < nSizes) (h1 : H.top + 8 * (capOf i + 2) + 8 ≤ sp) (h2 : sp < 2 ^ 62) : ∃ r, takeS hb i sp H = some r := by
+theorem room (h : AHeap hb κ H σ) {i sp : Nat} (hi : i < nSizes) (h1 : H.top + 8 * (capOf i + 2) + 2000 ≤ sp) (h2 : sp < 2 ^ 62) : ∃ r, takeS hb i sp H = some r := by
   obtain ⟨_, h⟩ := h; exact take_room h hi h1 h2
 
 /-- the lists are never found broken: `bnew` stops for lack of room only -/

@@ -7111,6 +7111,9 @@ def g20 (r o : Buf) (p : UInt64) : Buf × Buf :=
 
 /-- push t0 on the expression stack -/
 def g21 (o : Buf) : Buf :=
+  g83 (g83 o (g10 31 31 g_908)) (g12 5 31 0)
+/-- the same with the question for room: only in the routine that takes a block -/
+def g84 (o : Buf) : Buf :=
   let h := bsize o;
   g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 5 31 0)
 /-- li's pieces after the first: `slli d d 11; addi d d piece` for the 11-bit pieces of v below bit b, top first -/
@@ -7223,9 +7226,9 @@ pushed and in t0 -/
 def g34c (o : Buf) : Buf :=
   let o1 := g83 (g83 (g83 (g83 (g34h o) (g11 5 15 0)) (g4 0 5 0 28)) (g1 0 0 5 5 14)) (g11 6 5 0);
   let o2 := g83 (g83 (g83 (g83 o1 (g12 6 15 0)) (g12 0 5 0)) (g13 0 0 13)) (g13 0 0 0);
-  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g2 g_19 1 6 7 3)) (g10 6 6 16)) (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 41 1);
-  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0);
-  g83 (g21 (g83 (g83 o4 (g1 32 0 6 6 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
+  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g2 g_19 1 6 7 3)) (g10 6 6 2016)) (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 41 1);
+  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 (g_0 - 2000));
+  g83 (g84 (g83 (g83 o4 (g1 32 0 6 30 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
 
 /-- one number from the block x14 to the block x15, `d` bytes behind their starts -/
 def g34f (o : Buf) (d : UInt64) : Buf := g83 (g83 o (g11 11 14 d)) (g12 11 15 d)
@@ -7320,8 +7323,7 @@ def g78 (x r o k : Buf) (n c : UInt64) : Buf × (Buf × Buf) :=
   let (b, y) := g75 256 x r i c 240;
   let (j, a) := y;
   let d := (240 - b) <<< 3;
-  let h := bsize o;
-  let o1 := (if d == 0 then o else g83 (g83 (g83 o (g10 31 31 (g_0 - d))) (g4 7 31 30 8)) (g13 0 (h + 2) 1));
+  let o1 := (if d == 0 then o else g83 o (g10 31 31 (g_0 - d)));
   (g15 (g15 r 0 j) 6 (n + a), (g77 256 x p i d o1, g27 256 k n a))
 
 /-- A2' (signed compare): 1 when the IF at word i is `IF 4 2 (BIN 3 1 (LOCAL 2 s 1) (CONST 1 2^63)) (BIN 3 1 (LOCAL 2 s' 1) (CONST 1 2^63))`,
@@ -7505,7 +7507,7 @@ def g38 (x r o k t : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let r1 := g15 (g15 (g15 (g15 (g15 r 0 (i + 6)) 1 p) 7 s) 2 q) 6 2;
   let h := bsize o;
   let j := (s - p) <<< 3;
-  let o1 := g83 (g83 (g83 o (g10 31 31 (g_0 - (j + 16)))) (g4 7 31 30 8)) (g13 0 (h + 2) 1);
+  let o1 := g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - (j + 16)))) (g10 5 30 2000)) (g4 7 31 5 8)) (g13 0 (h + 3) 1);
   let o2 := g83 (g83 (g83 o1 (g12 1 31 (j + 8))) (g12 8 31 j)) (g10 8 31 j);
   (r1, (o2, (g18 (g18 k 0 12 0 0) 1 1 0 0, g83 t h)))
 
@@ -7566,31 +7568,35 @@ CONTINUE (e = npw − 1; counts as nres), def body = nres; a LOOP only as the de
 the epilogue, its head is r[3]).  State `s`: [0] cursor, [1] error, [2] npw, [3] nres,
 [4] frames, [5] done; frames of 4 words (tag, children left, width so far, aux) from word 8.  `d`: npw, nres per def. -/
 /-- field j of the top frame -/
-def g44 (s : Buf) (j : UInt64) : UInt64 := bget s (8 + 4 * (bget s 4 - 1) + j)
+def g44 (s : Buf) (j : UInt64) : UInt64 := bget s (8 + 5 * (bget s 4 - 1) + j)
 /-- set field j of the top frame -/
-def g46 (s : Buf) (j v : UInt64) : Buf := bset s (8 + 4 * (bget s 4 - 1) + j) v
+def g46 (s : Buf) (j v : UInt64) : Buf := bset s (8 + 5 * (bget s 4 - 1) + j) v
 /-- push a frame -/
 def g47 (s : Buf) (a b c e : UInt64) : Buf :=
   let n := bget s 4;
-  let y := 8 + 4 * n;
-  bset (g17 (g17 (g17 (g17 s y a) (y + 1) b) (y + 2) c) (y + 3) e) 4 (n + 1)
+  let y := 8 + 5 * n;
+  bset (g17 (g17 (g17 (g17 (g17 s y a) (y + 1) b) (y + 2) c) (y + 3) e) (y + 4) 0) 4 (n + 1)
 /-- the error flag -/
 def g48 (s : Buf) : Buf := bset s 1 1
-/-- deliver a child of width `c` to the top frame -/
-def g49 (s : Buf) (c : UInt64) : Buf :=
+/-- the larger one -/
+def g85 (a b : UInt64) : UInt64 := if a < b then b else a
+/-- deliver a child of width `c` that had at most `d` words open to the top frame -/
+def g49 (s : Buf) (c d : UInt64) : Buf :=
   let t := g44 s 0;
   let r := g44 s 1;
   let a := g44 s 2;
   let e := g44 s 3;
   let q := bget s 3;
-  let s1 := g46 s 1 (r - 1);
+  let b := (if t == 4 then (if r == 3 then g_1 else g_0) else if t == 5 then g_0 else if t == 10 then g_0 else a);
+  let m := g44 s 4;
+  let s1 := g46 (g46 s 1 (r - 1)) 4 (g85 m (b + d));
   let z := (if t == 3 then (if c == 1 then g_0 else g_1)
     else if t == 4 then (if 2 < r then (if c == 1 then g_0 else g_1) else if r == 2 then g_0 else if c == a then g_0 else g_1)
     else if t == 5 then (if r == 2 then (if c == e then g_0 else g_1) else g_0)
     else if t == 9 then (if c == 1 then g_0 else g_1)
     else if t == 10 then (if c == q then g_0 else g_1)
     else if t < 12 then g_0 else if t == 100 then g_0 else g_1);
-  let v := (if t == 6 then a + c else if t == 8 then a + c else c);
+  let v := (if t == 6 then a + c else if t == 8 then a + c else if t == 9 then a + c else if t == 3 then a + c else c);
   if z == 1 then g48 s1 else g46 s1 2 v
 /-- pop the completed top frame and deliver its width (`u`, `v` = npw, nres of a CALL's callee); the ROOT frame checks nres and the ENDDEF -/
 def g50 (x s : Buf) (u v : UInt64) : Buf :=
@@ -7599,12 +7605,13 @@ def g50 (x s : Buf) (u v : UInt64) : Buf :=
   let e := g44 s 3;
   let p := bget s 2;
   let q := bget s 3;
+  let m := g44 s 4;
   let s1 := bset s 4 (bget s 4 - 1);
   let i := bget s1 0;
-  if t == 100 then (if a == q then (if bget x i == 21 then bset s1 0 (i + 1) else g48 s1) else g48 s1) else
+  if t == 100 then (if 250 < m then g48 s1 else if a == q then (if bget x i == 21 then bset s1 0 (i + 1) else g48 s1) else g48 s1) else
   let w := (if t == 3 then g_1 else if t == 8 then v else if t == 9 then g_1 else if t == 10 then q else if t == 11 then q else a);
   let z := (if t == 8 then (if a == u then g_0 else g_1) else if t == 11 then (if a + 1 == p then g_0 else g_1) else g_0);
-  if z == 1 then g48 s1 else g49 s1 w
+  if z == 1 then g48 s1 else g49 s1 w (g85 m w)
 /-- one step of the width pre-pass -/
 def g51 (x d s : Buf) : Buf × Buf :=
   let i := bget s 0;
@@ -7621,8 +7628,8 @@ def g51 (x d s : Buf) : Buf × Buf :=
       if c == 20 then (g83 (g83 d p) q, g47 (bset (bset (bset s 0 (i + 6)) 2 p) 3 q) 100 1 0 0) else (d, g48 s)
     else (d, bset s 5 1)
   else if g44 s 1 == 0 then (d, g50 x s u v)
-  else if c == 1 then (d, g49 (bset s 0 (i + 2)) 1)
-  else if c == 2 then (d, g49 (bset s 0 (i + 3)) p)
+  else if c == 1 then (d, g49 (bset s 0 (i + 2)) 1 1)
+  else if c == 2 then (d, g49 (bset s 0 (i + 3)) p p)
   else if c == 3 then (d, g47 (bset s 0 (i + 2)) 3 2 0 0)
   else if c == 4 then (d, g47 (bset s 0 (i + 2)) 4 4 0 0)
   else if c == 5 then (d, g47 (bset s 0 (i + 3)) 5 2 0 p)

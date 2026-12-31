@@ -55,7 +55,7 @@ if __name__ == '__main__':
         for t in T: g = sh(*SHIM[t], f'{W}/long.{t}', input=x); assert g == want, ('WRONG OUTPUT', t, n, len(g))
     QUICK or print(f'grow: long: outputs of 0 to {n} bytes through the shims, right on {", ".join(T)}', flush=True)
     # every amount of memory
-    LEAST = (('one', n4(0), 512), ('one', n4(5), 544), ('one', n4(33), 1464), ('places', b'\2abcdefghi', 5632), ('given', b'\1\2\xc8\3\xff\4\5\x90\6', 2808), ('rounds', bytes(20), 1560))   # a block that is lost or too large shows here
+    LEAST = (('one', n4(0), 2504), ('one', n4(5), 2536), ('one', n4(33), 3456), ('places', b'\2abcdefghi', 7624), ('given', b'\1\2\xc8\3\xff\4\5\x90\6', 4800), ('rounds', bytes(20), 3552))   # a block that is lost or too large shows here
     for p, x, least in LEAST:
         want, = lean(p, [x])
         for t in T:

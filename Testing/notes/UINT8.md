@@ -1,5 +1,5 @@
 # `UInt8` as a type (step 3a of the lists)
-**State:** in the compiler, 865,788 bytes (with the check of the output block); it compiles itself. Built: certificates, source link, bridge, `Joint`, `JointLean`, `JointAccept`, `CleanStop`. Not built here: the RISC-V, ARM and x86-64 packages. The gate has not run. **Tested, not proved per program:** the proof tool has no rule for `UInt8` yet, and the step `terms` lists such programs as not compared. The step does not count as finished before the proof tool gives a theorem about the user's own def.
+**State:** in the compiler, 718,448 bytes (with one room check per def); it compiles itself. Built: certificates, source link, bridge, `Joint`, `JointLean`, `JointAccept`, `CleanStop`. Not built here: the RISC-V, ARM and x86-64 packages. The gate has not run. **Tested, not proved per program:** the proof tool has no rule for `UInt8` yet, and the step `terms` lists such programs as not compared. The step does not count as finished before the proof tool gives a theorem about the user's own def.
 
 ## What `UInt8` means in Lean (checked for all 65,536 pairs, `facts.lean`)
 | | as `UInt64` |
@@ -49,3 +49,7 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 
 ## Another way, not taken
 A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `Testing/nano/lists/uint8/A.patch` in commit 1a17e76d2.
+
+### Merged with the room check, and a caution about the byte fields
+* This version is e82e9bbe4 (`UInt8`, lists step 2) merged with d65598eb9 (one room check per def). The compiler has 718,448 bytes, before the merge 865,788.
+* **Byte fields (`structure P where b : UInt8`) are NOT in this version, but their commits are in the history of keep_round1_lists.** They stand complete in 114af6129. git therefore says "already up to date" when 114af6129 is merged here: do not trust it. To bring them back, revert the commit that took them out (its message says "Byte fields taken out"), then generate everything anew.

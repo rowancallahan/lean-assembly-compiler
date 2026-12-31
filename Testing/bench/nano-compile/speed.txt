@@ -39,3 +39,10 @@ kernels (23) | 268161308
 types.lean | 42840543
 sums.lean | 44635257
 self_S, per 1000 bytes | 11368948
+
+## UInt8 and lists step 2 merged with one room check per def (e82e9bbe4 with d65598eb9): rv2arm.lean -7.1 % against UInt8 alone, +4.4 % against the room check alone, +1.0 % against c472249e (growing lists and texts)
+rv2arm.lean | 104060584
+kernels (23) | 253861959
+types.lean | 39810283
+sums.lean | 41506082
+self_S, per 1000 bytes | 10528898
