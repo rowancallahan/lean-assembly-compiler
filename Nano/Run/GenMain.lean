@@ -54,17 +54,8 @@ theorem par_sc {p : List DefA} (hP : NanoMain.GenP p) (P : PC) (k : Nat) (hk : k
     simp [scAt, scW, this])
   exact ⟨a, b⟩
 
-/-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
-from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
-J steps to its return `pr` with `y` at a3, or, if `y` is longer than a4 says, to the stop behind it (`exitT (-3)` at `pr + 1`); if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
-def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
-  ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 + 8 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
-    2048 ≤ (s0.x 12).toNat →
-    (s0.x 12).toNat + 240 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
-    (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
-    ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 + 8 ≤ (s0.x 10).toNat) →
-    KL.lo ≤ (s0.x 12).toNat → E0 + 8 ≤ KL.hi → s0.b = KL.base →
-    (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
+/-- the end of a run from `s0` with the layout `KL` and main's stack from `E0` down: see `MainRuns` -/
+def MainRun (KL : SimW.LayW) (E0 : Nat) (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
     (∀ vs H', semAt (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
     ∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧
       (y.length ≤ (s0.x 14).toNat → (s0.x 13).toNat + y.length < 2 ^ 64 →
@@ -75,8 +66,19 @@ def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p 
          (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64)) ∧
       ((s0.x 14).toNat < y.length → StopAt KL C s0 (pr + 1))) ∧
     (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
-     ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
-       s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)
+     StopAt KL C s0 (stubW fk))
+
+/-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
+from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
+J steps to its return `pr` with `y` at a3, or, if `y` is longer than a4 says, to the stop behind it (`exitT (-3)` at `pr + 1`); if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
+def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
+  ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 + 8 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
+    2048 ≤ (s0.x 12).toNat →
+    (s0.x 12).toNat + 240 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
+    (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
+    ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 + 8 ≤ (s0.x 10).toNat) →
+    KL.lo ≤ (s0.x 12).toNat → E0 + 8 ≤ KL.hi → s0.b = KL.base →
+    (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) → MainRun KL E0 ov C pr T p s0 x
 
 /-- from the run of a program whose defs do what `semAt` says (`prog_runS`) to main's meaning -/
 theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {S : Nat} {T : Buf} {s0 : St} {x : List UInt8} {sigs : List NanoMain.Sig} {G : Nat → Prop} {Ks : List (List Nat)}

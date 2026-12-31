@@ -16,18 +16,18 @@ theorem not_full {p : List DefA} (hP : GenP p) (hL : LinearK p) {x : List UInt8}
   intro hSem
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
-  have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain ⟨a, l, H', -, -, hS⟩ | hr | ⟨hr, -⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8)
+  have e : (wb + wl) / 8 * 8 - 8 = wb + 16 + (wl / 8 * 8 - 24) := by omega
+  obtain ⟨a, l, H', -, -, hS⟩ | hr | ⟨hr, -⟩ := gen_all hP (OvOK.none hP hL) x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8)
     (startH (wb + 16)) (.start (by omega) (by unfold nSizes; omega) (by omega))
   · rw [hSem] at hS; cases hS
-  · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hr
+  · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 24) = .error .room := by unfold RSV; rw [← e]; exact hr
     have := room_lt (by omega) (by omega) (by omega) hr'
     have hle : Msp p x ≤ wl := Nat.le_trans hlM hmem
     unfold Msp MspV at hle; omega
-  · have T := semAtF_lo (pcOf κC (wb + 16) (UInt64.ofNat x.length) (inpW x) [] (fun _ => none)) p ((wb + wl) / 8 * 8) (fun _ _ q => by cases q) (p.length - 1) []
-      ((wb + wl) / 8 * 8) (startH (wb + 16)) (Nat.le_refl _) (by have h24 : 240 ≤ Msp p x := Msp_ge (ov := fun _ => none) p x; show wb + 16 + 8 * nSizes + 8 ≤ _; unfold nSizes; omega)
+  · have T := semAtF_lo (pcOf κC (wb + 16) (UInt64.ofNat x.length) (inpW x) [] (fun _ => none)) p ((wb + wl) / 8 * 8 - 8) (fun _ _ q => by cases q) (p.length - 1) []
+      ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) (Nat.le_refl _) (by have h24 : 248 ≤ Msp p x := Msp_ge (ov := fun _ => none) p x; show wb + 16 + 8 * nSizes + 8 ≤ _; unfold nSizes; omega)
     rw [hr] at T
-    have T : wb + 16 + 16 + 8 * maxRoom ≤ (wb + wl) / 8 * 8 := T rfl
+    have T : wb + 16 + 16 + 8 * maxRoom ≤ (wb + wl) / 8 * 8 - 8 := T rfl
     have : maxRoom = 268435456 := by decide
     omega
 

@@ -218,7 +218,7 @@ theorem rvSteps : rvTarget.StepLaws where
 theorem rvLaws : rvTarget.Laws where
   blk_pos := by decide
   enc_len _ := rfl
-  reg_map := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  reg_map := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   kept_map r hr := by
     left; refine ⟨r, ?_, ?_, rfl, ?_⟩ <;>
       simp [rvTarget, riscv, riscvMapping] at hr <;> rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide

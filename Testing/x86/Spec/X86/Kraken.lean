@@ -34,7 +34,7 @@ def x86Reg (n : Nat) : Reg64 :=
   | 0 => .rax | 1 => .rcx | 2 => .rdx | 3 => .rbx | 4 => .rsp | 5 => .rbp | 6 => .rsi | 7 => .rdi
   | 8 => .r8 | 9 => .r9 | 10 => .r10 | 11 => .r11 | 12 => .r12 | 13 => .r13 | 14 => .r14 | _ => .r15
 
-/-- x86-64: link r15, input rdi/rsi, work rdx, work top rsp (nano's stack pointer), output r8; result rdi (status) and
+/-- x86-64: link r15, input rdi/rsi, work rdx, work top rsp (nano's stack pointer), output r8, length of the output block r9; result rdi (status) and
 rsi (output length); kept: rbx, rsp.  (Nano's J code keeps 16 registers live, so every GPR holds one: the other SysV
 callee-saved registers rbp, r12–r14 are J registers the code writes, and the host's trampoline saves them.) -/
 def x86Mapping : RegisterMapping where
@@ -44,6 +44,7 @@ def x86Mapping : RegisterMapping where
   workAddress := 2
   workTop := 4
   outputAddress := 8
+  outputRoom := 9
   status := 7
   outputLength := 6
   kept := [3, 4]

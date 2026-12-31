@@ -53,98 +53,96 @@ def stopImm : Fail → Int
   | .cap => -2
   | _ => -1
 
+/-- **from the first word of a stop back to the caller**: `b` is the word at which `exitT imm` begins -/
+theorem stop_on (L : T.Laws) {I : Img} {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
+    (hld : T.loader s call I.code x) {Cj : List J} (hv : T.valid Cj I) (hsz : 16 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8 - call.workAddress.toNat)
+    {b : Nat} {imm : Int} (hi1 : -2048 ≤ imm) (hi2 : imm < 2048) (hb : At Cj b (exitT imm))
+    (h : StopAt (callLay T s call x.length 0) Cj (jOfG T s (T.M.observe s).programCounter.toNat I.ly) b) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (imm) ∧
+      (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
+      (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  have wa : call.workAddress.toNat % 8 = 0 := sc.workAligned
+  obtain ⟨j1, -, -, -, j12, -⟩ := jregs L sc (T.M.observe s).programCounter.toNat I.ly
+  obtain ⟨s2, h2, m12, m8, z2, k2, -⟩ := h
+  obtain ⟨hl, hR0⟩ := enter L sc hld (callLay T s call x.length 0) rfl rfl rfl (by simp [callLay]; omega) rfl rfl rfl (Nat.zero_le _) hv
+  have c := fun i (h : i < 5) => At.at hb i h
+  have t0 : Cj[b]? = some (.addi 10 0 imm) := (c 0 (by omega)).trans rfl
+  have t1 : Cj[b + 1]? = some (.addi 11 0 0) := (c 1 (by omega)).trans rfl
+  have t2 : Cj[b + 2]? = some (.ld 1 12 0) := (c 2 (by omega)).trans rfl
+  have t3 : Cj[b + 3]? = some (.ld 8 12 8) := (c 3 (by omega)).trans rfl
+  have t4 : Cj[b + 4]? = some (.jalr 0 1) := (c 4 (by omega)).trans rfl
+  obtain ⟨v1, v2, v3⟩ := L.vis_err Cj I b imm hv t0 t1
+  have v5 : I.vis (b + 4) := L.vis_ret Cj I _ hv t4
+  obtain ⟨s', r1, R1⟩ := gsim L hl h2 (L.entry Cj I hv).1 v1 hR0
+  have k12 := k2 12 (by decide)
+  obtain ⟨s5, st5, r5, R5, f1, f8, f10, f11, fo⟩ := stub_run L hl R1 hi1 hi2 v1 v2 v3 v5 t0 t1 t2 t3 z2
+    (by rw [k12, j12]; simp only [wok, callLay]; omega) (by rw [k12, j12]; simp only [wok, callLay]; omega)
+  have hra : (st5.x 1).toNat % 4 = 0 := by rw [f1, k12, m12, j1]; exact sc.returnAligned
+  obtain ⟨s6, r6, pc6, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R5 v5 (L.live_ret Cj I _ hv t4) t4 hra
+    (fun j hj => by
+      have : j ≠ 1 ∧ j ≠ 8 ∧ j ≠ 10 ∧ j ≠ 11 := by simp [keepR] at hj; omega
+      rw [fo j this.1 this.2.1 this.2.2.1 this.2.2.2]; exact k2 j hj)
+    (by rw [f8, k12]; exact m8) rfl call.workAddress.toNat (call.workAddress.toNat + call.workLength) (Nat.le_refl _) (by simp [callLay]; omega)
+    [] rfl (fun i hi => absurd hi (by simp))
+  refine ⟨s6, Runs.trans r1 (Runs.trans r5 r6), by rw [pc6, f1, k12, m12, j1], by rw [status_reg L, q10, f10],
+    by rw [outLen_reg L, q11, f11], fun a hw => ?_, kept, cfg⟩
+  have := frame a.toNat a.toNat_lt (by simp [callLay]; omega) hw
+  rwa [UInt64.ofNat_toNat] at this
+
 /-- **a stop, on any target**: if main's kinded semantics fails with `room` or `cap` in the work block, the run returns
 to the caller with that stop's status and output length 0, memory changed only in the work block, the kept registers,
 configured -/
 theorem host_stop (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
-    (h16 : call.workAddress.toNat + 240 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
+    (h16 : call.workAddress.toNat + 248 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     {fk : Fail} (hk : fk ≠ .stuck)
     (hS : ∀ Tb, semAtF (pcOf 268435456 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
+      (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8)
       (startH (call.workAddress.toNat + 16)) = .error fk) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (stopImm fk) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
-  obtain ⟨a1, a2, b1, b2, c1, c2, d1, d2, e1, e2, e3, f1, f2, g1, r32⟩ := blocks_of L sc
-  have r0 := L.ram.1
-  have ilen := sc.inputLength
-  have xs : x.length ≤ 2 ^ 20 := sc.inputSmall
-  let base := (T.M.observe s).programCounter.toNat
-  let s0 := jOfG T s base I.ly
-  obtain ⟨j1, j2, j10, j11, j12, j13, j0, jb⟩ := jregs L sc base I.ly
-  have hx11 : s0.x 11 = UInt64.ofNat x.length := j11
-  have hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64 := by
-    intro i hi
-    obtain ⟨-, hr⟩ := read_some sc.inputLoaded
-    show lbm (wordM T.M s) _ = _
-    rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, -, -, -, hrun⟩ := hC s0 x hx11 (by omega) hxm
-  let wb := call.workAddress.toNat
-  let E0 := (wb + call.workLength) / 8 * 8
-  have x12 : (s0.x 12).toNat = wb := by rw [j12]
-  have x10 : (s0.x 10).toNat = call.inputAddress.toNat := by rw [j10]
-  have x11' : (s0.x 11).toNat = x.length := by rw [j11]; simp; omega
-  have hE0 : ((s0.x 2 >>> 3) <<< 3).toNat = E0 := by
-    rw [j2]
-    have : (call.workAddress + call.workLength.toUInt64).toNat = wb + call.workLength := by
-      simp only [UInt64.toNat_add, UInt64.toNat_ofNat', Nat.toUInt64]
-      rw [Nat.mod_eq_of_lt (show call.workLength < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
-    simp only [UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight, this]
-    simp [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, E0]; omega
-  let KL : LayW := ⟨base, wb, E0, call.inputAddress.toNat, x.length, call.outputAddress.toNat,
-    0, T.m0 s⟩
-  have hb4 : 4 * Cj.length ≤ 2 ^ 20 := by omega
-  obtain ⟨s2, h2, m12, m8, z2, k2, -⟩ := (hrun KL E0 hE0 j0 (by rw [x12]; exact sc.workAligned) (by rw [x12]; omega)
-    (by rw [x12]; omega) (by omega) (fun n off h => by
-      have hn := (List.getElem?_eq_some_iff.1 h).1
-      have := L.off_le Cj I n off hv h
-      have e : s0.lo (n + 1) = I.off (n + 1) := rfl
-      rw [jb, e]; omega) (by rw [x10, x11']; omega)
-    (by rw [x10, x11', x12]; omega) (by rw [x12]; exact Nat.le_refl _) (Nat.le_refl _) jb
-    (fun i hi => by rw [x11'] at hi; rw [x10]; exact Or.inr (Or.inl ⟨by simp [KL], by simp [KL]; omega⟩))).2
-    fk hk (by rw [x12, hx11]; exact hS Tb)
-  obtain ⟨hl, hR0⟩ := enter L sc hld KL rfl rfl rfl (by simp [KL, E0]; omega) rfl rfl rfl (Nat.zero_le _) hv
-  have cs : ∀ i, i < 11 → Cj[i]? = (stubJ S0)[i]? := fun i hi => by
-    have := hst i (by rw [stubJ_len]; unfold stubN; omega); rwa [Nat.zero_add] at this
-  obtain ⟨t0, t1, t2, t3, t4⟩ : Cj[stubW fk]? = some (.addi 10 0 (stopImm fk)) ∧
-      Cj[stubW fk + 1]? = some (.addi 11 0 0) ∧ Cj[stubW fk + 2]? = some (.ld 1 12 0) ∧
-      Cj[stubW fk + 3]? = some (.ld 8 12 8) ∧ Cj[stubW fk + 4]? = some (.jalr 0 1) := by
-    cases fk with
-    | stuck => exact absurd rfl hk
-    | room => exact ⟨cs 1 (by omega), cs 2 (by omega), cs 3 (by omega), cs 4 (by omega), cs 5 (by omega)⟩
-    | cap => exact ⟨cs 6 (by omega), cs 7 (by omega), cs 8 (by omega), cs 9 (by omega), cs 10 (by omega)⟩
-  have hi : -2048 ≤ stopImm fk ∧ stopImm fk < 2048 := by cases fk <;> decide
-  obtain ⟨v1, v2, v3⟩ := L.vis_err Cj I (stubW fk) (stopImm fk) hv t0 t1
-  have v5 : I.vis (stubW fk + 4) := L.vis_ret Cj I _ hv t4
-  obtain ⟨s', r1, R1⟩ := gsim L hl h2 (L.entry Cj I hv).1 v1 hR0
-  have k12 : s2.x 12 = s0.x 12 := k2 12 (by decide)
-  have wa : wb % 8 = 0 := sc.workAligned
-  obtain ⟨s5, st5, r5, R5, f1, f8, f10, f11, fo⟩ := stub_run L hl R1 hi.1 hi.2 v1 v2 v3 v5 t0 t1 t2 t3 z2
-    (by rw [k12, x12]; simp only [wok, KL, E0]; omega) (by rw [k12, x12]; simp only [wok, KL, E0]; omega)
-  have hra : (st5.x 1).toNat % 4 = 0 := by rw [f1, k12, m12, j1]; exact sc.returnAligned
-  obtain ⟨s6, r6, pc6, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R5 v5 (L.live_ret Cj I _ hv t4) t4 hra
-    (fun j hj => by
-      have : j ≠ 1 ∧ j ≠ 8 ∧ j ≠ 10 ∧ j ≠ 11 := by simp [keepR] at hj; omega
-      rw [fo j this.1 this.2.1 this.2.2.1 this.2.2.2]; exact k2 j hj)
-    (by rw [f8, k12]; exact m8) rfl wb (wb + call.workLength) (Nat.le_refl _) (by simp [KL, E0]; omega)
-    [] rfl (fun i hi => absurd hi (by simp))
-  have hst' := status_reg L
-  refine ⟨s6, Runs.trans r1 (Runs.trans r5 r6), by rw [pc6, f1, k12, m12, j1], by rw [hst', q10, f10],
-    by rw [outLen_reg L, q11, f11], fun a hw => ?_, kept, cfg⟩
-  have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw
-  rwa [UInt64.ofNat_toNat] at this
+  obtain ⟨Cj, pr, S0, Tb, hv, -, hst, -, -, -, hrun⟩ := host_run L I hC sc
+  obtain ⟨-, -, -, j11, j12, -⟩ := jregs L sc (T.M.observe s).programCounter.toNat I.ly
+  refine stop_on L sc hld hv (by omega) (by cases fk <;> decide) (by cases fk <;> decide) ?_ ((hrun h16 0).2 fk hk (by rw [j12, j11]; exact hS Tb))
+  cases fk with
+  | stuck => exact absurd rfl hk
+  | room => exact At.dt hst 1 5 (by rw [stubJ_len]; unfold stubN; omega)
+  | cap => exact At.dt hst 6 5 (by rw [stubJ_len]; unfold stubN; omega)
 
-/-- **tiny work block, on any target**: fewer than 240 usable bytes: the start code's own check returns to the caller
+/-- **an output that is longer than the output block, on any target**: the run returns to the caller with status −3 and output length 0; the output block is not touched -/
+theorem host_full (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
+    {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
+    (hld : T.loader s call I.code x)
+    (h16 : call.workAddress.toNat + 248 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
+    (y : List UInt8) (hSem : NanoMain.SemF NanoMain.κC p x = .ok y) (hy : call.outputLength < y.length)
+    (hS : ∀ Tb, ∃ vs H', semAt (pcOf 268435456 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
+      (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8)
+      (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
+      (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  obtain ⟨Cj, pr, S0, Tb, hv, -, -, -, hex, -, hrun⟩ := host_run L I hC sc
+  obtain ⟨-, -, -, j11, j12, -, j14, -⟩ := jregs L sc (T.M.observe s).programCounter.toNat I.ly
+  obtain ⟨vs, H', hSd⟩ := hS Tb
+  obtain ⟨y', hSem', -, hlong⟩ := (hrun h16 0).1 vs H' (by rw [j12, j11]; exact hSd)
+  rw [hSem] at hSem'; cases hSem'
+  have b2 := (blocks_of L sc).outHi; have r32 := L.ram.2
+  exact stop_on L sc hld hv (by omega) (by decide) (by decide) hex (hlong (by rw [j14]; simp; omega))
+
+/-- **tiny work block, on any target**: fewer than 248 usable bytes: the start code's own check returns to the caller
 with status = −1 and output length 0, memory changed only in the work block, the kept registers, configured -/
 theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
-    (hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 240) :
+    (hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 248) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = oomFlag ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
@@ -152,67 +150,46 @@ theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
   obtain ⟨a1, a2, b1, b2, c1, c2, d1, d2, e1, e2, e3, f1, f2, g1, r32⟩ := blocks_of L sc
   have r0 := L.ram.1
-  have ilen := sc.inputLength
-  have xs : x.length ≤ 2 ^ 20 := sc.inputSmall
   let base := (T.M.observe s).programCounter.toNat
   let s0 := jOfG T s base I.ly
-  obtain ⟨j1, j2, j10, j11, j12, j13, j0, jb⟩ := jregs L sc base I.ly
-  have hx11 : s0.x 11 = UInt64.ofNat x.length := j11
-  have hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64 := by
-    intro i hi
-    obtain ⟨-, hr⟩ := read_some sc.inputLoaded
-    show lbm (wordM T.M s) _ = _
-    rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
-    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, hss, h32, -, -⟩ := hC s0 x hx11 (by omega) hxm
+  obtain ⟨j1, j2, j10, j11, j12, j13, j14, j0, jb⟩ := jregs L sc base I.ly
+  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, hss, -, hE0, -⟩ := host_run L I hC sc
   let wb := call.workAddress.toNat
   have wa : wb % 8 = 0 := sc.workAligned
   let E0 := (wb + call.workLength) / 8 * 8
   have x12 : (s0.x 12).toNat = wb := by rw [j12]
-  have hE0 : ((s0.x 2 >>> 3) <<< 3).toNat = E0 := by
-    rw [j2]
-    have : (call.workAddress + call.workLength.toUInt64).toNat = wb + call.workLength := by
-      simp only [UInt64.toNat_add, UInt64.toNat_ofNat', Nat.toUInt64]
-      rw [Nat.mod_eq_of_lt (show call.workLength < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
-    simp only [UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight, this]
-    simp [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, E0]; omega
-  let KL : LayW := ⟨base, wb, E0, call.inputAddress.toNat, x.length, call.outputAddress.toNat,
-    0, T.m0 s⟩
-  obtain ⟨hl, hR0⟩ := enter L sc hld KL rfl rfl rfl (by simp [KL, E0]; omega) rfl rfl rfl (Nat.zero_le _) hv
+  change ((s0.x 2 >>> 3) <<< 3).toNat = E0 at hE0
+  let KL := callLay T s call x.length 0
+  obtain ⟨hl, hR0⟩ := enter L sc hld KL rfl rfl rfl (by simp [KL, callLay]; omega) rfl rfl rfl (Nat.zero_le _) hv
+  have hE : E0 = (call.workAddress.toNat + call.workLength) / 8 * 8 := rfl
+  have hwb : wb = call.workAddress.toNat := rfl
+  have r31 : E0 ≤ 2 ^ 32 := by omega
   -- the start code's size check
   have hsw := hss
   have q0 : Cj[0]? = some (.jal 0 (S0 : Int)) := by have := hst 0 (by simp [stubJ]); simpa [stubJ] using this
   have c0 := At.at hsw 0 (by simp [startPre]); have c1 := At.at hsw 1 (by simp [startPre])
   have c2 := At.at hsw 2 (by simp [startPre]); have c3 := At.at hsw 3 (by simp [startPre])
   have c4 := At.at hsw 4 (by simp [startPre]); have c5 := At.at hsw 5 (by simp [startPre])
-  have c6 := At.at hsw 6 (by simp [startPre])
-  simp only [startPre, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c4 c5 c6
-  have l12 : (s0.x 12).toNat + 240 < 2 ^ 64 := by rw [x12]; omega
-  have e12 : CallProbe.ea (s0.x 12) 240 = (s0.x 12).toNat + 240 := by simp [CallProbe.ea]; omega
-  let sa : CallProbe.St := CallProbe.wr s0 30 (UInt64.ofNat ((s0.x 12).toNat + 240))
-  let sb : CallProbe.St := CallProbe.wr sa 31 (sa.x 2 >>> (3 : Nat).toUInt64)
-  let sc' : CallProbe.St := CallProbe.wr sb 31 (sb.x 31 <<< (3 : Nat).toUInt64)
-  have scx : ∀ j, j ≠ 30 → j ≠ 31 → sc'.x j = s0.x j := by
-    intro j h1 h2; simp [sc', sb, sa, CallProbe.wr, CallProbe.upd, h1, h2]
-  have sc30 : (sc'.x 30).toNat = wb + 240 := by
-    simp [sc', sb, sa, CallProbe.wr, CallProbe.upd]; rw [x12]; omega
-  have sc31 : (sc'.x 31).toNat = E0 := by
-    rw [← hE0]; simp [sc', sb, sa, CallProbe.wr, CallProbe.upd]
-  have hrun : CallProbe.run Cj 5 (0, s0) = some (S0 + 4, sc') := by
-    have : ¬ (sc'.x 30).toNat ≤ (sc'.x 31).toNat := by rw [sc30, sc31]; omega
-    simp [CallProbe.run, CallProbe.step, q0, c0, c1, c2, c3, e12, sa, sb, sc', CallProbe.wr, CallProbe.upd] at this ⊢
-    exact fun hh => absurd hh (Nat.not_le.mpr this)
-  have hsx : SStarX KL Cj (0, s0) (S0 + 4, sc') := SafeRun.sstar_of_run hrun (fun j hj c hc => by
-    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4) with rfl | rfl | rfl | rfl | rfl
-    · simp [CallProbe.run] at hc; subst hc; simp [SafeX, q0]; omega
-    all_goals simp [CallProbe.run, CallProbe.step, q0, c0, c1, c2, e12, CallProbe.wr, CallProbe.upd] at hc
-    all_goals subst hc
-    all_goals simp [SafeX, c0, c1, c2, c3]
-    all_goals omega)
-  obtain ⟨v4, v5, v6⟩ := L.vis_err Cj I (S0 + 4) (-1) hv c4 c5
+  have c6 := At.at hsw 6 (by simp [startPre]); have c7 := At.at hsw 7 (by simp [startPre])
+  simp only [startPre, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c4 c5 c6 c7
+  have hS0 := At.len hss (by simp [startPre])
+  rw [show startPre.length = 8 from rfl] at hS0
+  let sc' : CallProbe.St := Templates.put (Templates.put (Templates.put (Templates.put s0 30 (UInt64.ofNat ((s0.x 12).toNat + 240))) 31 (s0.x 2 >>> (3 : Nat).toUInt64)) 31 ((s0.x 2 >>> 3) <<< 3)) 31 (UInt64.ofNat (E0 - 8))
+  have scx : ∀ j, j ≠ 30 → j ≠ 31 → sc'.x j = s0.x j := by intro j h1 h2; simp [sc', h1, h2]
+  have hsx : SStarX KL Cj (0, s0) (S0 + 5, sc') := by
+    refine SStarX.jmp q0 S0 (by omega) ⟨by omega, hc18⟩ ?_
+    refine SStarX.addi c0 ((s0.x 12).toNat + 240) (by omega) (by omega) (by decide) ?_
+    refine .head (by simp [SafeX, c1]) (by simp only [CallProbe.step, c1]; rfl) ?_
+    refine SStarX.slli c2 (by decide) ?_
+    refine SStarX.addi c3 (E0 - 8) (by show (((s0.x 2 >>> 3) <<< 3).toNat : Int) + (-8) = _; omega) (by omega) (by decide) ?_
+    refine SStarX.bgeu (off := 4) c4 (by decide) (fun q => ?_) (fun _ => ?_)
+    · exfalso; simp [CallProbe.wr, CallProbe.upd, Templates.put] at q; omega
+    · have e : ∀ s1 : CallProbe.St, s1 = sc' → SStarX KL Cj (S0 + 5, s1) (S0 + 5, sc') := fun _ h => h ▸ .refl _
+      exact e _ (by simp [sc', CallProbe.wr, Templates.put, CallProbe.upd])
+  obtain ⟨v4, v5, v6⟩ := L.vis_err Cj I (S0 + 5) (-1) hv c5 c6
   obtain ⟨s1, r1, R1⟩ := gsim L hl hsx (L.entry Cj I hv).1 v4 hR0
-  obtain ⟨s2, r2, R2⟩ := L.addi_ok hl R1 v4 v5 c4 (.inl rfl) (by omega) (by omega)
-  obtain ⟨s3, r3, R3⟩ := L.addi_ok hl R2 v5 v6 c5 (.inr rfl) (by omega) (by omega)
+  obtain ⟨s2, r2, R2⟩ := L.addi_ok hl R1 v4 v5 c5 (.inl rfl) (by omega) (by omega)
+  obtain ⟨s3, r3, R3⟩ := L.addi_ok hl R2 v5 v6 c6 (.inr rfl) (by omega) (by omega)
   generalize hs2 : CallProbe.wr (CallProbe.wr sc' 10 (sc'.x 0 + UInt64.ofInt (-1))) 11
     ((CallProbe.wr sc' 10 (sc'.x 0 + UInt64.ofInt (-1))).x 0 + UInt64.ofInt 0) = st2 at R3
   have x2 : ∀ j, j ≠ 10 → j ≠ 11 → j ≠ 30 → j ≠ 31 → st2.x j = s0.x j := by
@@ -222,17 +199,17 @@ theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
   have x211 : st2.x 11 = 0 := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]; decide
   have r21 : st2.x 1 = s0.x 1 := x2 1 (by decide) (by decide) (by decide) (by decide)
   have hra : (st2.x 1).toNat % 4 = 0 := by rw [r21, j1]; exact sc.returnAligned
-  obtain ⟨s4, r4, pc4, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R3 (pr := S0 + 4 + 1 + 1) v6 (L.live_ret Cj I _ hv c6)
-    (by rw [show S0 + 4 + 1 + 1 = S0 + 6 by omega]; exact c6) hra
+  obtain ⟨s4, r4, pc4, q10, q11, kept, -, frame, cfg⟩ := fin_on L hl R3 (pr := S0 + 5 + 1 + 1) v6 (L.live_ret Cj I _ hv c7)
+    (by rw [show S0 + 5 + 1 + 1 = S0 + 7 by omega]; exact c7) hra
     (fun j hj => by
       have : j ≠ 10 ∧ j ≠ 11 ∧ j ≠ 30 ∧ j ≠ 31 := by simp [keepR] at hj; omega
       exact x2 j this.1 this.2.1 this.2.2.1 this.2.2.2)
     (x2 8 (by decide) (by decide) (by decide) (by decide)) rfl wb (wb + call.workLength) (Nat.le_refl _)
-    (by simp [KL, E0]; omega) [] rfl (fun i hi => absurd hi (by simp))
+    (by simp [KL, callLay]; omega) [] rfl (fun i hi => absurd hi (by simp))
   have hst' := status_reg L
   refine ⟨s4, Runs.trans r1 (Runs.trans r2 (Runs.trans r3 r4)), by rw [pc4, r21, j1],
     by rw [hst', q10, x210]; exact oomFlag_eq, by rw [outLen_reg L, q11, x211], fun a hw => ?_, kept, cfg⟩
-  have := frame a.toNat a.toNat_lt (by simp [KL]; omega) hw
+  have := frame a.toNat a.toNat_lt (by simp [KL, callLay]; omega) hw
   rwa [UInt64.ofNat_toNat] at this
 
 end JT

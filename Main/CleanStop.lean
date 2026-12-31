@@ -76,9 +76,8 @@ theorem nano_stop_memory (machine : Machine) (ld : machine.State → Call → Li
 program such that every correctly started run does one of three things:
 * it has too little work memory, and stops cleanly with status −1;
 * it hits the buffer capacity, and stops cleanly with status −2;
-* there is an output `out` of at most `workLength / 8` bytes (a list has 8 bytes for a number) that main denotes at the input, and, if `out` fits the output block,
-  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`).
-Open case: an `out` longer than the output block. The code is not told the block's length and writes past its end.
+* there is an output `out` of at most `workLength / 8` bytes (a list has 8 bytes for a number) that main denotes at the input. If `out` fits the output block,
+  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −3: the output block is as before.
 The model, its trust boundary and its uniqueness of outputs are those of `nano_theorem`. -/
 theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
@@ -93,7 +92,8 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
           (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
         ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
         (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
-          ((out.length ≤ call.outputLength) → (∃ finishState, EndsWith machine startState call out finishState))) := by
+          (((call.outputLength < out.length) ∧ (∃ finishState, StopsWith machine roomStatus startState call finishState)) ∨
+            ((out.length ≤ call.outputLength) ∧ (∃ finishState, EndsWith machine startState call out finishState)))) := by
   obtain ⟨hemit, hpre⟩ := h
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
@@ -109,11 +109,11 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
     · exact .inr (.inl ⟨fun hn => hn p hp hs, hcap hs⟩)
     · exact absurd hs (sem_not_stuck hp κC input)
   · have hev : Ev (progOf o) [.l input] mainX (.l out) := eval_emit he hnd hin hdm hmn hmp hmr hs
-    exact .inr (.inr ⟨out, denotesMainV_of (hden input out hev) (henc out), hok out hs⟩)
+    exact .inr (.inr ⟨out, denotesMainV_of (hden input out hev) (henc out), (hok out hs).1,
+      (Nat.lt_or_ge call.outputLength out.length).imp (fun q => ⟨q, (hok out hs).2.2 q⟩) (fun q => ⟨q, (hok out hs).2.1 q⟩)⟩)
 
-/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** As `nano_outcome`, for an output block of at least an eighth of the work block: every
-correctly started run returns to the caller, and either ends with the output that main denotes and status 0 or 1, or
-stops cleanly with status −2 or −1 and no output. No case is left open. -/
+/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** Every correctly started run returns to the caller, and either ends with the output that main denotes and status 0 or 1,
+or stops cleanly with no output: with status −3 if the output is longer than its block, else with status −2 or −1. No case is left open. -/
 theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) (H : CompileOutcome machine ld compile)
@@ -122,19 +122,19 @@ theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
-          (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input) ∧
-          (call.workLength / 8 ≤ call.outputLength)) →
+          (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input)) →
         ∃ finishState,
-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (EndsWith machine startState call out finishState)) ∨
+          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith machine startState call out finishState)) ∨
+          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (call.outputLength < out.length) ∧ (StopsWith machine roomStatus startState call finishState)) ∨
           (StopsWith machine capStatus startState call finishState) ∨
           (StopsWith machine oomFlag startState call finishState) := by
   obtain ⟨S, hS⟩ := nano_outcome V machine ld compile H src o pre envPre h
-  refine ⟨S, fun compiled input s call ⟨hc, hst, hld, hout⟩ => ?_⟩
-  rcases hS compiled input s call ⟨hc, hst, hld⟩ with ⟨-, f, hf⟩ | ⟨-, f, hf⟩ | ⟨out, hd, hl, hf⟩
-  · exact ⟨f, .inr (.inr hf)⟩
-  · exact ⟨f, .inr (.inl hf)⟩
-  · obtain ⟨f, hf⟩ := hf (Nat.le_trans hl hout)
-    exact ⟨f, .inl ⟨out, hd, hf⟩⟩
+  refine ⟨S, fun compiled input s call hr => ?_⟩
+  rcases hS compiled input s call hr with ⟨-, f, hf⟩ | ⟨-, f, hf⟩ | ⟨out, hd, -, ⟨hl, f, hf⟩ | ⟨hl, f, hf⟩⟩
+  · exact ⟨f, .inr (.inr (.inr hf))⟩
+  · exact ⟨f, .inr (.inr (.inl hf))⟩
+  · exact ⟨f, .inr (.inl ⟨out, hd, hl, hf⟩)⟩
+  · exact ⟨f, .inl ⟨out, hd, hl, hf⟩⟩
 
 /-! ## Machines whose memory is too small for a full list (`NeverFull`, Nano/Main/NeverFull.lean: a full list has 2 GiB) -/
 
@@ -151,7 +151,8 @@ theorem nano_outcome_nf (V : Type w) [SetTheory V] (machine : Machine)
         ((call.workLength < memoryNeeded compiled input) ∧
           (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
         (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.workLength / 8) ∧
-          ((out.length ≤ call.outputLength) → (∃ finishState, EndsWith machine startState call out finishState))) := by
+          (((call.outputLength < out.length) ∧ (∃ finishState, StopsWith machine roomStatus startState call finishState)) ∨
+            ((out.length ≤ call.outputLength) ∧ (∃ finishState, EndsWith machine startState call out finishState)))) := by
   obtain ⟨S, hS⟩ := nano_outcome V machine ld compile H src o pre envPre h
   refine ⟨S, fun compiled input s call hr => ?_⟩
   by_cases hm : call.workLength < memoryNeeded compiled input
@@ -170,16 +171,16 @@ theorem nano_outcome_full_nf (V : Type w) [SetTheory V] (machine : Machine)
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧
-          (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input) ∧
-          (call.workLength / 8 ≤ call.outputLength)) →
+          (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input)) →
         ∃ finishState,
-          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (EndsWith machine startState call out finishState)) ∨
+          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (out.length ≤ call.outputLength) ∧ (EndsWith machine startState call out finishState)) ∨
+          (∃ out : List UInt8, (S.MainDenotes input out) ∧ (call.outputLength < out.length) ∧ (StopsWith machine roomStatus startState call finishState)) ∨
           (StopsWith machine oomFlag startState call finishState) := by
   obtain ⟨S, hS⟩ := nano_outcome_nf V machine ld compile H hN src o pre envPre h
-  refine ⟨S, fun compiled input s call ⟨hc, hst, hld, hout⟩ => ?_⟩
-  rcases hS compiled input s call ⟨hc, hst, hld⟩ with ⟨-, f, hf⟩ | ⟨out, hd, hl, hf⟩
-  · exact ⟨f, .inr hf⟩
-  · obtain ⟨f, hf⟩ := hf (Nat.le_trans hl hout)
-    exact ⟨f, .inl ⟨out, hd, hf⟩⟩
+  refine ⟨S, fun compiled input s call hr => ?_⟩
+  rcases hS compiled input s call hr with ⟨-, f, hf⟩ | ⟨out, hd, -, ⟨hl, f, hf⟩ | ⟨hl, f, hf⟩⟩
+  · exact ⟨f, .inr (.inr hf)⟩
+  · exact ⟨f, .inr (.inl ⟨out, hd, hl, hf⟩)⟩
+  · exact ⟨f, .inl ⟨out, hd, hl, hf⟩⟩
 
 end Joint
