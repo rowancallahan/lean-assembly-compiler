@@ -11,7 +11,9 @@ import sys,os,re,random,subprocess,collections
 from concurrent.futures import ThreadPoolExecutor
 D=os.path.abspath(sys.argv[1]); SEED=int(sys.argv[2]) if len(sys.argv)>2 else 20261227; N=int(sys.argv[3]) if len(sys.argv)>3 else 200
 R=os.getcwd(); V='Testing/nano/v2self'; IN=[b'',b'\0',b'\1\2',b'\2ab']; PRE=open('Nano/Main/Prelude.lean').read()
-def sh(c,i=None,**k): return subprocess.run(c,input=i,capture_output=True,**k)
+def sh(c,i=None,**k):   # the compiler without its final check accepts what nano refuses: not to be recorded as accepted (run/accepted.h)
+    if str(c[-1]).endswith('B2_nocheck.bin'): k['env']={x:y for x,y in os.environ.items() if x!='NANO_ACCEPTED'}
+    return subprocess.run(c,input=i,capture_output=True,**k)
 RV=['qemu-riscv64',D+'/shim_rv']; TG={'rv':(RV,'B2.bin'),'arm':(['qemu-aarch64',D+'/shim_arm'],'GA_arm.bin'),'x86':([D+'/shim_x86'],'N_x86.bin')}
 TG={k:(s,D+'/'+b) for k,(s,b) in TG.items() if os.path.exists(D+'/'+b)}; assert 'rv' in TG
 def cc(run,comp,s): return sh(run+[comp],s.encode()).stdout

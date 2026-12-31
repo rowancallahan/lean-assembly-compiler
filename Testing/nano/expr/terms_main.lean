@@ -284,7 +284,7 @@ def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (stL :
         let raw ← instantiateMVars (← rhsOf n)   -- raw too: a matched value that no arm uses is not in the normal form
         return (s, (ofExpr ren raw).toOption, (ofExpr ren (← norm raw)).toOption)
     if (← terms st.env ren).toOption == (← terms st'.env ren').toOption then IO.println s!"U {i} -"
-  -- for a def that needs a proof: the program again, after PRELUDE + terms_lemmas.lean (`stL`), made at most once
+  -- for a def that needs a proof: the program again, after PRELUDE + terms_lemmas.lean + terms_lists.lean (`stL`), made at most once
   let lemEnv ← IO.mkRef (none : Option Environment)
   let withLemmas (x : MetaM Unit) : IO Unit := do
     if (← lemEnv.get).isNone then lemEnv.set (some (← elabText ls stL).env)
@@ -349,8 +349,10 @@ unsafe def termsMain (args : List String) : IO Unit := do
   let env ← importModules #[{ module := `Init }] {} 0 (loadExts := true)
   let st0 ← elabText (← IO.FS.readFile pre) (Elab.Command.mkState env {} {})
   if st0.messages.hasErrors then throw (IO.userError "the prelude has errors")
-  let stL ← elabText (← IO.FS.readFile lem) st0
-  if stL.messages.hasErrors then throw (IO.userError "terms_lemmas.lean has errors")
+  let mut stL := st0
+  for f in [(lem : System.FilePath), (lem : System.FilePath).withFileName "terms_lists.lean"] do      -- each file is checked: `elabText` forgets the messages before it
+    stL ← elabText (← IO.FS.readFile f) stL
+    if stL.messages.hasErrors then throw (IO.userError s!"{f} has errors")
   let rk := (rest.findSome? fun a => if a.startsWith "rules=" then (a.drop 6).toString.toNat? else none).getD 0
   for (l, i) in ((← IO.FS.lines list).toList.filter (· ≠ "")).zipIdx do
     let fs := l.splitOn "\t"
