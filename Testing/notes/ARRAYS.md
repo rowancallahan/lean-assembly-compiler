@@ -1,0 +1,83 @@
+# Arrays, as Lean writes them: the plan
+
+The owner decided on 2026-12-31: arrays before trees. Nothing is built yet. **P** proved in `Testing/nano/arrays/facts.lean`, **M** measured, **E** estimate.
+
+**In short:** nano's `Buf` already is an array: in place, one owner, any length, reads outside give 0. So no new machine code is needed for the first version, and no change in `Spec/`. New are the types, the notation, `UInt32`, and a copy where a program keeps the old array.
+
+## 1. What the user writes, and what nano has
+`L a` is the list that stands for the array `a`. Each line is proved for all arguments, inside and outside the bounds.
+
+| Lean | outside the bounds, in Lean | nano | |
+|---|---|---|---|
+| `a[i.toNat]!` | the default, 0; also writes a message to stderr | `bget a i` | equal (P); nano writes no message |
+| `a.getD i.toNat 0` | 0 | `bget a i` | equal (P) |
+| `a.getD i.toNat d` | `d` | `if i < bsize a then bget a i else d` | equal below 2^64 elements (P) |
+| `a[i.toNat]` with a proof | does not occur | `bget a i` | equal (P); see below |
+| `a.set! i.toNat v`, `setIfInBounds` | unchanged; `set!` also writes a message | `bset a i v` | equal (P) |
+| `a.push v`, `#[]`, `#[v, w]` | | `bpush`, `bnew` | equal (P) |
+| `a.size.toUInt64` | | `bsize a` | equal (P) |
+| `Array.replicate n v` | | a loop of `bpush` | equal (P) |
+| `ByteArray`: `get!`, `push`, `size`, `++`, `extract`, `l.toByteArray` | 0 for `get!` | `rd`, `put`, `len`, copies | equal (P) |
+| `ByteArray.set!` | unchanged | new for byte lists; the machine code is `bset`'s | equal (P) |
+
+* **The trap: an index in `Nat` does not wrap round.** `a[i.toNat + 1]!` is not `bget a (i + 1)`: for `i = 2^64 - 1` Lean gives 0 and the word sum gives element 0 (P: `trap`). So an index is one word with `.toNat` behind it, or a `Nat` variable that nano has already. Sums of `Nat` in an index are refused at first.
+* **`a[i]` with a proof.** The read itself is safe. But nano must not accept a text that Lean refuses, so it must see that Lean finds the proof. First form: directly under `if h : i.toNat < a.size then`, with the same `a` and `i`. Not in the first version.
+* **`a[i]` with `i : UInt64`** is refused by Lean itself (M).
+* `Array Int` waits for `Int`; `Array Nat` waits for `Nat` as a value.
+
+## 2. Spelling or new?
+**Types are new, everything behind them is not.** `Array UInt64`, `Buf` (a `List UInt64`) and `ByteArray` are three types for Lean; `bget a 0` on an `Array` is an error there. So nano must keep them apart, although all are the same words in memory. That is what UInt8 did: a new kind in the parser, and in nano's Lean term the old one.
+
+* `Sh.arr e` with the element kind `e` (`UInt64`, `UInt32`, `UInt8`) and `Sh.ba` for `ByteArray`. The operations become `bget`, `bset`, `bpush`, `bsize` nodes, hidden in a tuple of one, as `rd` on a built list is today.
+* **`UInt32`** is needed by the first target. It is UInt8 once more: `&&& 4294967295` after `+ - * <<<`, shift amounts mod 32.
+* **Memory: 8 bytes per element, for `ByteArray` too** (M: byte list and `Buf` with 10^6 elements need the same memory, between 16 and 20 MB while growing). Lean takes 1 byte. Packing needs new load and store routines on three targets and their proofs: **later**, and only if a program needs it. With `Bytes` as the form, input and output work at once.
+* **The Lean term** has `List UInt64` where the user has `Array`. So `nano_theorem` speaks of the lists. That they are the user's arrays rests on rules and tests, **until the proof tool gives its theorem per program**: it keeps `a.toList` for `a` and moves it inwards with the lemmas of `facts.lean`. That rule belongs to every step.
+
+## 3. In place, and a copy when the old array is kept
+Lean writes in place if nobody else has the array. nano's ownership check proves that at compile time, and today refuses the rest. **Decided: a copy, never a refusal for sharing.**
+
+* Where: exactly where the check says "was given away and is used again". The value that is given away first becomes `copy a`; the later use keeps `a`. The copying loop exists (`%k`, step 2 of the lists) and is proved once.
+* Cost (M): about 40 instructions per element for the loop. Lean copies there too, faster.
+* This is a pass in front of ownership. It cannot make a wrong value: a copy equals its original, and the ownership check still runs behind it, as before.
+* `why` should say where a copy was put in: it changes the speed, not the answer.
+* It helps `Buf`, lists and arrays in structures at once. To agree with MEMORY-SHARE, who has that part of the compiler.
+
+## 4. Arrays inside other things (M, with `Buf` on the UInt8 compiler)
+| works today | refused today |
+|---|---|
+| field of a structure, `{ p with a := .. }` | `Bool` in a pair or triple |
+| a pair of arrays; array, byte list and number together | `let (a, b, c) := f x` (two steps work) |
+| two arrays carried and written in a loop, unchanged in one arm | `none` for an `Option` that holds an array |
+| several read-only byte lists beside the input | arrays of arrays, arrays of structures: not in this plan |
+
+## 5. First target: `bandCellsJ` of lean-align (624064e, `TierHeur.lean`:463 to 502)
+**What stops it today** (M: each form tried alone). Only the first line is arrays.
+
+| form in the text | step |
+|---|---|
+| `ByteArray`, `Array UInt32`, `H[e.toNat]!`, `X.get! e.toNat`, `H.set! jc h` with `let jc := (j + K).toNat` | 3 |
+| `UInt32` | 2 |
+| `let fx := fb < fa`, then `if fx then` (only `let fx : Bool :=` works) | 1 |
+| result `Array UInt32 × ByteArray × Bool`, value `(H, tb, true)` | 1 |
+| head `(fuel : Nat) → (i k .. : UInt32) → (H F : Array UInt32) → ..` | 1 |
+| parameters in front of the `:` together with equations, `bandCellsJ X W K .. f (i + 1)` | 1 |
+| `(X W : @& ByteArray)`; `@[inline]` works already | 1 |
+| `min K (max a b)`: a method inside another one | 1 |
+
+**Goal: no changed line in these 40 and in `rowStart`.** Test: Lean's result on random cases, and `Testing/targets/band.nano` as the version to compare the cost with.
+Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
+
+## 6. Steps
+| | | compiler bytes (E) |
+|---|---|--:|
+| 1 | the small forms marked 1 above; useful without arrays | 6,000 |
+| 2 | `UInt32`; rules and proofs of UInt8 with a second width | 4,000 |
+| 3 | `Array` of `UInt64`, `UInt32`, `UInt8` and `ByteArray`: `#[..]`, `size`, `[ ]!`, `getD`, `get!`, `set!`, `setIfInBounds`, `push`, `replicate`, `toByteArray`, `toList`. **Then the target runs** | 10,000 |
+| 4 | a copy instead of a refusal | 4,000 |
+| 5 | `extract`, `append`, `++` | 3,000 |
+| 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
+
+* **Size:** 865,080 bytes now, about 898,000 after all steps (E). MEMORY-SHARE's room check gives about 138,000 back. The limit is 1,048,576.
+* **Each step:** rules, then random programs against Lean, planted mistakes, then compiler and proofs, and the proof tool's rule with it.
+* **Planted mistakes to begin with:** a read outside gives the last element; `set!` outside appends; `push` on an old name; a `Nat` index that wraps round; `Array UInt32` without the cut; `bget` accepted on an `Array`.
+* **Border with ATTACKS (`for`, `let mut`):** I give the type, the size and the read; `for x in a` is their loop over `0 .. a.size` with `let x := a[i]`. Lean runs over the array as it was at the start, so if the body writes to `a`, the loop needs a copy (step 4) or is refused before.

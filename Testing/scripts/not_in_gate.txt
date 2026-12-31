@@ -138,3 +138,4 @@ Testing/programs/drivers/screen_model.py | tool | the model of the screen for fu
 Testing/programs/drivers/box_model.py | tool | the page walk and the end of a run in the box for fuzz.py, no verdict
 Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, six minutes with --all
 Testing/programs/drivers/fonts/draw.py | tool | draws the committed letters from the font, by hand; needs Pillow
+Testing/nano/arrays/facts.lean | tool | lemmas for the plan ARRAYS.md: Lean's arrays against `Buf`, all proved by Lean when run; goes into a gate step with step 3
