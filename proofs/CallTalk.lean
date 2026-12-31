@@ -124,15 +124,15 @@ theorem hears_some (D : Disk) (P : Nat → Text → Option Text) (w : What) (M :
     · obtain ⟨o, h1, h2⟩ := h
       exact ⟨_, _, _, _, .ran (M' := write M rAW.toNat o) h1 h2 (fun i h _ _ => Base.write_off _ _ _ _ (by show ¬(0x200000 ≤ i ∧ i < 0x200000 + _); omega)) (Base.slice_write _ _ _)⟩
     · exact ⟨_, _, _, _, .failed 0 0 (fun o q => Nat.lt_of_not_le fun z => h ⟨o, q, z⟩) (k0 _ _) (by decide)⟩
-/-- **the end**: `shell` hears that it was too much, or gets the status and the work that is left; and what `step` shows: the output, at `iNP`, the words, and the messages -/
+/-- **the end**: `shell` hears that it was too much, or gets the status and the work that is left; and what `step` shows: the output, at `rES`, the words, and the messages -/
 inductive End where | much | done (status : UInt8) (left : Nat) (out said : Text)
 /-- the last answer: event 8 for `step`; at `rOW` it finds the words `T` of the pipeline and the messages -/
 def endBytes (T : Text) (st lf : UInt64) (out said : Nat) : Text :=
-  let b := le4 T.length ++ (le4 out ++ T)
+  let b := le4 out ++ (le4 T.length ++ T)
   answer (tell 0 8 st lf rOW (len b + UInt64.ofNat said) (cp mSG (rOW + len b) (UInt64.ofNat said) (cp bODY rOW (len b) []))) b
 /-- **`call` is started with `x`, on the memory `M`; whatever comes, it comes to an end `E` with `R g E`.** `T`: the words of the pipeline. `g`: was a disk taken out? -/
 inductive Goes (D : Disk) (P : Nat → Text → Option Text) (T : Text) (R : Bool → End → Prop) : Bool → Text → Mem → Prop
   | much {g x M} (a : Ask) : m x = a.bytes → a.w = .much → a.Good → R g .much → Goes D P T R g x M
-  | over {g x M} (st : UInt8) (lf : UInt64) (out said : Text) : m x = endBytes T st.toUInt64 lf out.length said.length → lf.toNat < 2 ^ 32 → out.length ≤ 900000 → said.length ≤ 900000 → slice M iNP.toNat out.length = out → slice M mSG.toNat said.length = said → R g (.done st lf.toNat out said) → Goes D P T R g x M
+  | over {g x M} (st : UInt8) (lf : UInt64) (out said : Text) : m x = endBytes T st.toUInt64 lf out.length said.length → lf.toNat < 2 ^ 32 → out.length ≤ 900000 → said.length ≤ 900000 → slice M rES.toNat out.length = out → slice M mSG.toNat said.length = said → R g (.done st lf.toNat out said) → Goes D P T R g x M
   | step {g x M} (a : Ask) : m x = a.bytes → a.w ≠ .much → a.Good → (∃ ev see M' g', Hears D P a.w (a.mem M) ev see M' g') → (∀ ev see M' g', Hears D P a.w (a.mem M) ev see M' g' → Goes D P T R (g || g') (ev ++ (a.st ++ see)) M') → Goes D P T R g x M
 end Call
