@@ -276,3 +276,85 @@
 2181	1247	t12	if (q &&& 3) == 2 then	false	none	0 differ, all right in Lean
 2185	1249	t12	if bget t (e + 9) == 19 then	false	none	0 differ, all right in Lean
 2189	1254	t12	if q == 0 then	false	none	0 differ, all right in Lean
+2191	1258	t12	if q == 0 then	false	none	0 differ, all right in Lean
+2195	1260	t12	if bget t i == 7 then	false	none	0 differ, all right in Lean
+2197	1260	t12	if d == 0 then	false	none	0 differ, all right in Lean
+2199	1261	t12	if bget t i == 1 then	false	none	0 differ, all right in Lean
+2208	1271	t22	if bget t j == 9 then	true	none	0 differ, all right in Lean
+2209	1271	t22	if bget t j == 9 then	false	none	0 differ, all right in Lean
+2210	1271	t22	if bget t (j + 1) == 30 then	true	none	0 differ, all right in Lean
+2211	1271	t22	if bget t (j + 1) == 30 then	false	none	0 differ, all right in Lean
+2212	1271	t22	if bget t (j + 2) == 31 then	true	none	0 differ, all right in Lean
+2213	1271	t22	if bget t (j + 2) == 31 then	false	none	0 differ, all right in Lean
+2214	1272	t22	if bget t (j + 1) == 6 then	true	none	0 differ, all right in Lean
+2215	1272	t22	if bget t (j + 1) == 6 then	false	none	0 differ, all right in Lean
+2216	1272	t22	if bget t (j + 2) == 30 then	true	none	0 differ, all right in Lean
+2217	1272	t22	if bget t (j + 2) == 30 then	false	none	0 differ, all right in Lean
+2218	1272	t22	if bget t (j + 3) == 31 then	true	none	0 differ, all right in Lean
+2219	1272	t22	if bget t (j + 3) == 31 then	false	none	0 differ, all right in Lean
+2220	1272	t22	if bget t (j + 4) == 7 then	true	none	0 differ, all right in Lean
+2223	1277	t21	if i < bsize t then	false	none	0 differ, all right in Lean
+2226	1278	t21	if bget t i == 2 then	true	none	0 differ, all right in Lean
+2227	1278	t21	if bget t i == 2 then	false	none	0 differ, all right in Lean
+2228	1279	t21	if t0 t i < bsize t then	true	none	0 differ, all right in Lean
+2229	1279	t21	if t0 t i < bsize t then	false	none	0 differ, all right in Lean
+2230	1279	t21	if bget t (t0 t i) == 14 then	true	none	0 differ, all right in Lean
+2231	1279	t21	if bget t (t0 t i) == 14 then	false	none	0 differ, all right in Lean
+2235	1286	t20	if t21 16777216 t 0 == 0 then	false	none	0 differ, all right in Lean
+2239	1288	t20	if t11 16777216 t 0 == 1 then	false	none	0 differ, all right in Lean
+2244	1291	t20	if t11 16777216 o 0 == 1 then	true	wrong	'inductive K where\n  | no | one (x : UInt64) | two (x y : UInt64)\ndef k (c : K) : UInt64 := match c with | .no => 0 | .one x => x | .two x match => x + 1\ndef g (a b : UInt64) : UInt64 := k (.one a) + k (K.two a b) + k .no\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2252	1296	t19	if bget t i < 52 then	true	none	0 differ, all right in Lean
+2256	1300	t17	if b < bsize t then	true	none	0 differ, all right in Lean
+2261	1302	t18	if d < bsize s then	false	none	0 differ, all right in Lean
+2280	1316	t16	if ph == 1 then	true	none	0 differ, all right in Lean
+2288	1319	t16	if 0 < d then	true	none	0 differ, all right in Lean
+2290	1321	t16	if 0 < a then	true	none	0 differ, all right in Lean
+2298	1327	t16	if bget s (d - 1) == 0 then	true	none	0 differ, all right in Lean
+2300	1328	t16	if ph == 1 then	true	none	3 differ, all right in Lean
+2329	1345	t31	if k == 39 then	false	none	0 differ, all right in Lean
+2333	1347	t31	if k == 41 then	false	none	0 differ, all right in Lean
+2337	1349	t31	if k == 43 then	false	none	0 differ, all right in Lean
+2343	1352	t31	if k == 46 then	false	none	0 differ, all right in Lean
+2345	1353	t31	if k == 47 then	false	none	0 differ, all right in Lean
+2359	1360	t31	if k == 26 then	false	right	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := f <| a &&& b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2365	1363	t31	if k == 29 then	false	none	0 differ, all right in Lean
+2376	1369	t31	if k == 9 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := if (a < b |> f) then 1 else 2\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2378	1370	t31	if k == 19 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := if (a < b |> f) then 1 else 2\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2380	1371	t31	if k == 32 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := if (a < b |> f) then 1 else 2\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2381	1371	t31	if k == 32 then	false	none	0 differ, all right in Lean
+2382	1372	t31	if k == 2 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := if (a < b |> f) then 1 else 2\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2383	1372	t31	if k == 2 then	false	none	0 differ, all right in Lean
+2384	1373	t31	if k == 33 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := if (a < b |> f) then 1 else 2\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2391	1392	t37	if q == 4 then	false	none	0 differ, all right in Lean
+2394	1392	t37	if c == 0 then	true	none	0 differ, all right in Lean
+2396	1392	t37	if q == 1 then	true	none	0 differ, all right in Lean
+2398	1392	t37	if q == 2 then	true	none	0 differ, all right in Lean
+2413	1409	t34	if q == 3 then	false	wrong	'def g (a b : UInt64) : UInt64 := match a with\n  | 1 | 2 | 3 => b\n  | 0 =>\n    let c := b + 1\n    c |> * 2\n  | c => c - b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2415	1409	t34	if q == 4 then	false	wrong	'/-- a -/\n@[inline] def f (x : UInt64) : UInt64 := x\n/-- -- b -/\n -/ def h (x : UInt64) : UInt64 :=\n  f x\ndef g (a b : UInt64) : UInt64 := h |> a + b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2417	1410	t34	if q == 5 then	false	none	0 differ, all right in Lean
+2423	1416	t34	if p == 0 then	false	none	0 differ, all right in Lean
+2432	1423	t34	if c == 0 then	true	none	0 differ, all right in Lean
+2436	1427	t34	if q == 1 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef g (a b : UInt64) : UInt64 := let c := a |> |> f\n  let d := f <| c + b\n  (if a == b then c else d |> f) + d\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2438	1430	t34	if q == 2 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef g (a b : UInt64) : UInt64 := let c := a |> |> f\n  let d := f <| c + b\n  (if a == b then c else d |> f) + d\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2442	1436	t34	if t37 c q == 1 then	true	wrong	'def g (a b : UInt64) : UInt64 := match a with\n  | 1 | 2 | 3 => b\n  |> | 0 =>\n    let c := b + 1\n    c * 2\n  | c => c - b\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2444	1441	t34	if c == 0 then	true	none	0 differ, all right in Lean
+2450	1443	t34	if k == 7 then	true	wrong	'def f (x : UInt64) : UInt64 := x * 3 + 1\ndef h (x : UInt64) : Bool := x < 9\ndef e (x y : UInt64) : UInt64 := x - y\ndef g (a b : UInt64) : UInt64 := if (a < b |> f) then 1 else 2\ndef m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n'
+2452	1449	t34	if p == 0 then	true	none	0 differ, all right in Lean
+2454	1449	t34	if t37 c q == 1 then	true	none	0 differ, all right in Lean
+2477	1463	t24	if 1 < n then	false	none	0 differ, all right in Lean
+2528	1474	t25	if j == 5 then	true	none	0 differ, all right in Lean
+2530	1474	t25	if k == 64 then	true	none	0 differ, all right in Lean
+2532	1474	t25	if k == 65 then	true	none	0 differ, all right in Lean
+2534	1474	t25	if k == 7 then	true	none	0 differ, all right in Lean
+2536	1474	t25	if k == 33 then	true	none	0 differ, all right in Lean
+2538	1475	t25	if k == 7 then	true	none	0 differ, all right in Lean
+2540	1475	t25	if k == 33 then	true	none	0 differ, all right in Lean
+2575	1502	t27	if t23 16777216 t (t0 t i) 0 0 0 0 0 0 == 1 then	false	none	0 differ, all right in Lean
+2577	1503	t27	if 60 < bget t i then	false	none	0 differ, all right in Lean
+2578	1503	t27	if bget t i < 67 then	true	none	0 differ, all right in Lean
+2579	1503	t27	if bget t i < 67 then	false	none	0 differ, all right in Lean
+2629	1559	t71	if 60 < k then	false	none	0 differ, all right in Lean
+2631	1559	t71	if k < 67 then	false	none	0 differ, all right in Lean
+2642	1569	t71	if t25 1 k == 1 then	true	none	0 differ, all right in Lean
+2654	1577	t71	if t25 5 k == 1 then	true	none	0 differ, all right in Lean
+2664	1584	t71	if t25 5 k == 1 then	true	none	0 differ, all right in Lean
