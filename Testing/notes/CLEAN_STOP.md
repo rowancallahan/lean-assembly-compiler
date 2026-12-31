@@ -77,7 +77,9 @@ Until then the code was not told the length of the output block and wrote past i
 2. Every status other than 0 and 1 means: there is no output. `Finishes` says only "not -1"; that success is 0 or 1 is in `EndsWith`.
 3. The guarantee holds for the true length. With a larger number in the register, the code writes past the end (`run_cleanstop.py` shows it); with a smaller one it stops although there is room.
 4. An output has at most `workLength / 8` bytes (`NanoMain.out_le`), so an output block of an eighth of the work block never gives -3. This is no longer needed for safety.
-5. Give at least 8 bytes more work memory than before if you give the exact least amount.
+5. Build every caller again. One that does not set the register breaks the contract unseen: what happens to lie in it counts as the length. A small number stops with -3 although there is
+   room; a large one gives no protection, the code runs past the block as before.
+6. Give at least 8 bytes more work memory than before if you give the exact least amount.
 
 **What the theorem says and what the tests add.** The theorem speaks of the memory at the end of the run. That nothing is written past the block on the way follows from the code (it compares before the first copy) and is
 tested: `stop_host.c` puts an inaccessible page right behind the block. `run_cleanstop.py`, on RISC-V, ARM (both ways) and x86-64: outputs of 0 to 2^21 + 1 bytes, blocks of 0, 1, half, 8 less, one less, exactly,
