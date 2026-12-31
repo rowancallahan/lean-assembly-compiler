@@ -107,19 +107,19 @@ theorem wrong_cmp {args : List Text} (h : Fine args [] []) (short : (block args 
 structure Pair (n : Text) (t : Tool) : Prop where
   tool : toolFor n = some t
   place : placeOf n = 102 ∨ placeOf n = 108
-  gives : ∀ (args : List Text) (f g : Text), args.length ≤ 250 → (∀ a ∈ args, Big a) → Shell.size args ≤ 60000 → f.length + g.length ≤ 900000 → (flagsOf n = [] ∧ valuesOf n = [] → args = []) → Gives n t (front 0 args 0 ++ framed [f, g]) args [f, g] []
+  gives : ∀ (args : List Text) (f g : Text), args.length ≤ 252 → (∀ a ∈ args, Big a) → Shell.size args ≤ 60000 → f.length + g.length ≤ 900000 → (flagsOf n = [] ∧ valuesOf n = [] → args = []) → Gives n t (front 0 args 0 ++ framed [f, g]) args [f, g] []
   wrong : ∀ args : List Text, args.length ≤ 250 → (∀ a ∈ args, Big a) → Shell.size args ≤ 60000 → options (flagsOf n) (valuesOf n) [] args = none → Gives n t (front (placeOf n).toUInt64 args 0 ++ []) args [] []
 theorem framed_len (l : List Text) : (framed l).length = (l.map List.length).sum + 4 * l.length := by
   induction l with
   | nil => rfl
   | cons f l ih => rw [show framed (f :: l) = (size4 f.length ++ f) ++ framed l from rfl, List.length_append, ih, List.length_append, show (size4 f.length).length = 4 from rfl]; simp only [List.length_cons, List.map_cons, List.sum_cons]; omega
 theorem front_framed (args fs : List Text) : front 0 args 0 ++ framed fs = block args fs [] := by unfold front block framed; rw [if_neg (by decide), if_neg (by decide)]; simp
-theorem fine_two {args : List Text} {f g : Text} (h1 : args.length ≤ 250) (h2 : ∀ a ∈ args, Big a) (h3 : Shell.size args ≤ 60000) (h4 : f.length + g.length ≤ 900000) : Fine args [f, g] [] := by
+theorem fine_two {args : List Text} {f g : Text} (h1 : args.length ≤ 252) (h2 : ∀ a ∈ args, Big a) (h3 : Shell.size args ≤ 60000) (h4 : f.length + g.length ≤ 900000) : Fine args [f, g] [] := by
   refine fine_of h1 h2 ?_; have := framed_len [f, g]; unfold framed at this; rw [this]; simp; omega
 theorem pair_head {n : Text} {t : Tool} {p : Nat} {m : Text → Text} (h1 : toolFor n = some t) (h2 : placeOf n = 102 ∧ progOf n = p) (h3 : prog p = m) (h4 : ∀ args f g, (flagsOf n = [] ∧ valuesOf n = [] → args = []) → Fine args [f, g] [] → m (block args [f, g] []) = (t args [f, g] []).1 :: (t args [f, g] []).2)
     (h5 : ∀ args, Fine args [] [] → (block args [] []).length ≤ 1000000 → options (flagsOf n) (valuesOf n) [] args = none → m (block args [] []) = (t args [] []).1 :: (t args [] []).2) : Pair n t :=
   ⟨h1, .inl h2.1, fun args f g a b c d e => gives_head h2.1 (by rw [h2.2, h3, front_framed]; exact h4 args f g e (fine_two a b c d)),
-    fun args a b c e => gives_head h2.1 (by rw [h2.2, h3, h2.1, front_block (by decide) (by decide)]; exact h5 args (fine_of a b (by simp; omega)) (by simp only [block, List.length_cons, List.length_append, words_len, List.flatMap_nil, List.length_nil]; omega) e)⟩
+    fun args a b c e => gives_head h2.1 (by rw [h2.2, h3, h2.1, front_block (by decide) (by decide)]; exact h5 args (fine_of (by omega) b (by simp; omega)) (by simp only [block, List.length_cons, List.length_append, words_len, List.flatMap_nil, List.length_nil]; omega) e)⟩
 theorem pair_cmp : Pair (txt "cmp") Cmp.spec := pair_head (keys_are 16 _ (spot 15 "cmp" 102 20 16 rfl).2 rfl) (p := 20) (spot 15 "cmp" 102 20 16 rfl).1 rfl (fun args f g e h => by have := e ⟨by rfl, by rfl⟩; subst this; exact Tool.cmp.cmp_correct _ h) (fun args h s ho => by obtain ⟨a, b⟩ := wrong_cmp h s ho; exact a.trans (by rw [b]))
 theorem pair_comm : Pair (txt "comm") More.comm.spec := pair_head (keys_are 1 _ (spot 1 "comm" 102 42 1 rfl).2 rfl) (p := 42) (spot 1 "comm" 102 42 1 rfl).1 rfl (fun args f g _ h => More.comm.comm_correct args [f, g] [] rfl ⟨h.count, h.zero, h.size⟩) (fun args h _ ho => by obtain ⟨a, b⟩ := wrong_comm h ho; exact a.trans (by rw [b]))
 theorem pair_join : Pair (txt "join") More.join.spec := pair_head (keys_are 4 _ (spot 4 "join" 102 44 4 rfl).2 rfl) (p := 44) (spot 4 "join" 102 44 4 rfl).1 rfl (fun args f g _ h => More.join.join_correct args [f, g] [] rfl ⟨h.count, h.zero, h.size⟩) (fun args h _ ho => by obtain ⟨a, b⟩ := wrong_join h ((options_mem (fun _ => Iff.rfl) (fun c => by rw [show valuesOf (txt "join") = [116, 97, 118] from rfl]; simp only [List.mem_cons, List.not_mem_nil, or_false]; exact or_left_comm) _ _).trans ho); exact a.trans (by rw [b]))
@@ -132,5 +132,5 @@ theorem pair_diff : Pair (txt "diff") (fun args files inp => Operands.fromEnd (M
     unfold Gives; rw [s.1.1, s.1.2, front_framed]
     exact ⟨by show More.diff.m (More.diff.block args [f, g] []) ≠ []; rw [e]; simp, rfl⟩
   · unfold Gives; rw [s.1.1, s.1.2, front_block (by decide) (by decide)]
-    exact ⟨by show More.diff.m (block args [] []) ≠ []; rw [wrong_diff (fine_of a b (by simp; omega)) ((options_mem (fun c => by rw [show flagsOf (txt "diff") = [97, 100, 117, 113] from rfl]; simp only [List.mem_cons, List.not_mem_nil, or_false]; exact or_congr Iff.rfl (or_congr Iff.rfl or_comm)) (fun _ => Iff.rfl) _ _).trans ho)]; simp, rfl⟩
+    exact ⟨by show More.diff.m (block args [] []) ≠ []; rw [wrong_diff (fine_of (by omega) b (by simp; omega)) ((options_mem (fun c => by rw [show flagsOf (txt "diff") = [97, 100, 117, 113] from rfl]; simp only [List.mem_cons, List.not_mem_nil, or_false]; exact or_congr Iff.rfl (or_congr Iff.rfl or_comm)) (fun _ => Iff.rfl) _ _).trans ho)]; simp, rfl⟩
 end Call

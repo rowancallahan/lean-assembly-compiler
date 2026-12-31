@@ -18,7 +18,7 @@ def decode (p : UInt8) (o : Text) : UInt8 × Text := if p = 102 then Operands.fr
 theorem decode_head (s : UInt8) (o : Text) : decode 102 (s :: o) = (s, o) := rfl
 theorem decode_end (s : UInt8) (o : Text) : decode 108 (o ++ [s]) = (s, o) := by unfold decode Operands.fromEnd; simp
 /-- the words of a tool are no more than 250, and all together are short -/
-theorem fine_of {args files : List (List UInt8)} {inp : List UInt8} (h1 : args.length ≤ 250) (h2 : ∀ a ∈ args, Big a) (h3 : Shell.size args + (files.flatMap fun f => size4 f.length ++ f).length + inp.length < 2 ^ 31) : Fine args files inp :=
+theorem fine_of {args files : List (List UInt8)} {inp : List UInt8} (h1 : args.length ≤ 252) (h2 : ∀ a ∈ args, Big a) (h3 : Shell.size args + (files.flatMap fun f => size4 f.length ++ f).length + inp.length < 2 ^ 31) : Fine args files inp :=
   ⟨by omega, fun a h => no_zero (h2 a h), by unfold block; simp only [List.length_cons, List.length_append, words_len]; omega⟩
 theorem front_block {w : UInt64} (h : w ≠ 110) (h' : w ≠ 4) (args : List Text) (inp : Text) (n : Nat) : front w args n ++ inp = block args [] inp := by unfold front block; rw [if_neg h, if_neg h']; simp
 /-- what the tools of the shell are called there -/
@@ -42,7 +42,7 @@ structure Only (n : Text) (t : Tool) : Prop where
   place : placeOf n = 102 ∨ placeOf n = 110
   gives : ∀ (args : List Text) (inp : Text), args.length ≤ 250 → (∀ a ∈ args, Big a) → Shell.size args ≤ 60000 → inp.length ≤ 900000 → (placeOf n = 110 → inp = []) → Gives n t (front (placeOf n).toUInt64 args 0 ++ inp) args [] inp
 theorem only_of {n : Text} {t : Tool} {p : Nat} {m : Text → Text} (h1 : toolFor n = some t) (h2 : placeOf n = 102 ∧ progOf n = p) (h3 : prog p = m) (h4 : ∀ args inp, Fine args [] inp → m (block args [] inp) = (t args [] inp).1 :: (t args [] inp).2) : Only n t :=
-  ⟨h1, .inl h2.1, fun args inp a b c d _ => gives_head h2.1 (by rw [h2.2, h3, h2.1, front_block (by decide) (by decide)]; exact h4 args inp (fine_of a b (by simp; omega)))⟩
+  ⟨h1, .inl h2.1, fun args inp a b c d _ => gives_head h2.1 (by rw [h2.2, h3, h2.1, front_block (by decide) (by decide)]; exact h4 args inp (fine_of (by omega) b (by simp; omega)))⟩
 theorem only_basename : Only (txt "basename") Tool.basename.spec := only_of (keys_are 12 _ ((spot 12 "basename" 102 23 12 rfl).2) rfl) (p := 23) (spot 12 "basename" 102 23 12 rfl).1 rfl fun a i h => Tool.basename.basename_correct a [] i rfl h
 theorem only_cal : Only (txt "cal") Tool.cal.spec := only_of (keys_are 13 _ ((spot 13 "cal" 102 24 13 rfl).2) rfl) (p := 24) (spot 13 "cal" 102 24 13 rfl).1 rfl fun a i h => Tool.cal.cal_correct a [] i rfl h
 theorem only_dirname : Only (txt "dirname") Tool.dirname.spec := only_of (keys_are 19 _ ((spot 18 "dirname" 102 25 19 rfl).2) rfl) (p := 25) (spot 18 "dirname" 102 25 19 rfl).1 rfl fun a i h => Tool.dirname.dirname_correct a [] i rfl h
@@ -83,7 +83,7 @@ theorem only_echo : Only (txt "echo") (fun args _ _ => (0, Tool.echo.join args +
 theorem only_tsort : Only (txt "tsort") (fun args files inp => Operands.fromHead (More.tsort.m (More.tsort.block args files inp))) := by
   refine ⟨keys_are 10 _ ((spot 10 "tsort" 102 50 10 rfl).2) rfl, .inl (spot 10 "tsort" 102 50 10 rfl).1.1, fun args inp a b c d _ => ?_⟩
   have q : placeOf (txt "tsort") = 102 ∧ progOf (txt "tsort") = 50 := (spot 10 "tsort" 102 50 10 rfl).1
-  have f : Fine args [] inp := fine_of a b (by simp; omega)
+  have f : Fine args [] inp := fine_of (by omega) b (by simp; omega)
   have h := More.tsort.tsort_correct args inp ⟨f.count, f.zero, f.size⟩
   unfold Gives; rw [q.1, q.2, front_block (by decide) (by decide)]
   refine ⟨?_, rfl⟩
