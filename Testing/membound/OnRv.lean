@@ -30,13 +30,9 @@ theorem compileC_ends : Ends riscv (fun _ _ => True) (fun _ _ => True) compileC 
     obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
     exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
-/-- MainWitness's five witnesses asked for the parser's run; for `x2` it is `ex1_parses` -/
-theorem ex1_accepted : mC Witness.x2 ≠ [] := Witness.w2.2.2 ex1_parses
-
 theorem compileC_wrong_refused : Refused compileC := wrong_refused _
 
 #print axioms compileC_serves
 #print axioms compileC_ends
-#print axioms ex1_accepted
 #print axioms compileC_wrong_refused
 end MemBound

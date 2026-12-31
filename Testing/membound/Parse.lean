@@ -26,9 +26,33 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
 theorem ex1_parses : C.y16 (C.s10 Witness.x2) = Witness.a2 := y16_of (by decide +kernel)
 
+/-! MainWitness's other witnesses asked for the parser's run too -/
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+theorem w1_parses : C.y16 Witness.t1 = Witness.a1 := y16_of (by decide +kernel)
+theorem w1_accepted : mC Witness.x1 ≠ [] := Witness.w1.2.2 w1_parses
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+theorem w3_parses : C.y16 (C.s10 Witness.x3) = Witness.a3 := y16_of (by decide +kernel)
+theorem w3_accepted : mC Witness.x3 ≠ [] := Witness.w3.2.2 w3_parses
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+theorem w4_parses : C.y16 (C.s10 Witness.x4) = Witness.a4 := y16_of (by decide +kernel)
+theorem w4_accepted : mC Witness.x4 ≠ [] := Witness.w4.2.2 w4_parses
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+theorem w5_parses : C.y16 (C.t10 (C.s10 Witness.x5)) = Witness.a5 := y16_of (by decide +kernel)
+theorem w5_accepted : mC Witness.x5 ≠ [] := Witness.w5.2.2 w5_parses
+theorem w2_accepted : mC Witness.x2 ≠ [] := Witness.w2.2.2 ex1_parses
+
 #print axioms CS.v99_abs
 #print axioms copy_parses
 #print axioms upper_parses
 #print axioms sum_parses
 #print axioms ex1_parses
+#print axioms w1_accepted
+#print axioms w2_accepted
+#print axioms w3_accepted
+#print axioms w4_accepted
+#print axioms w5_accepted
 end MemBound

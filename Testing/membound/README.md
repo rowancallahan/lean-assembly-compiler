@@ -27,7 +27,7 @@ text's program.
 | `OnRv.lean`, `OnArm.lean`, `OnX86.lean` | for each compiler: `..._serves`, `..._ends` (start state with `memoryRoom` of work memory, ends with the answer), `..._wrong_refused` | standard three; `compileC_ends` also Sail's |
 | `Planted.lean` | `copy_space` with slope 4 in place of 40 is false | standard three |
 
-No hypothesis is left anywhere. MainWitness's `x2` witness asked for the parser's run: `ex1_accepted` (`OnRv.lean`).
+No hypothesis is left anywhere. MainWitness's five witnesses asked for the parser's run: `w1_accepted` … `w5_accepted` (`Parse.lean`).
 
 `OnX86.lean` and `SparseX86.lean` are on their own: Kraken is about to be updated.
 
