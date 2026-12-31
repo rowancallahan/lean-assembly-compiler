@@ -17,3 +17,26 @@ Level.runs
             have t := Level.lift Level.shape Box.X64.divides x s;
             t.others.regs.rax = 3 ∧ t.others.regs.rdx = 1 ∧ t.at'.rip = s.at'.rip + 3
 
+Level.instr_both
+∀ [inst : Labels] (i : Instr) {K : BitVec 64 → Prop} {F D : DataMem} {s : MachineData} (p : Std.Rco Int64) (n : Int64),
+  Level.Twin K F s.dmem D →
+    Level.Both K F (i.interp s p (fun t => Effects.done { data := t, pc := n }) fun a t => Effects.done { data := t, pc := a })
+      (i.interp { regs := s.regs, zmms := s.zmms, status := s.status, df := s.df, dmem := D } p (fun t => Effects.done { data := t, pc := n }) fun a t => Effects.done { data := t, pc := a })
+
+Level.flat_step
+∀ {lo hi : Nat} {fetch : Box.X64.Fetch},
+  Level.Steady fetch →
+    ∀ {c : Box.X64.Choice × Bool} {k k' : (MachineData × Int64) × DataMem} {s : Level.State MachineData},
+      Level.Ident (Level.translate s.mem s.rights.cr3) lo hi →
+        Level.Agree lo hi k s → Level.flat lo hi fetch c k = Option.some k' → ∃ t, Level.step0 fetch c s = Option.some t ∧ Level.Agree lo hi k' t ∧ Level.Kept lo hi s t
+
+Level.flat_steps
+∀ {lo hi : Nat} {fetch : Box.X64.Fetch},
+  Level.Steady fetch →
+    ∀ {c : Nat → Box.X64.Choice × Bool} {k : (MachineData × Int64) × DataMem} {s : Level.State MachineData},
+      Level.Ident (Level.translate s.mem s.rights.cr3) lo hi →
+        Level.Agree lo hi k s →
+          (∀ (m : Level.Mem), (∀ (q : Nat), ¬(lo ≤ q ∧ q < hi) → m q = s.mem q) → Level.translate m s.rights.cr3 = Level.translate s.mem s.rights.cr3) →
+            ∀ {n : Nat} {k' : (MachineData × Int64) × DataMem},
+              Level.flats lo hi fetch c n k = Option.some k' → ∃ t, Level.steps0 fetch c n s = Option.some t ∧ Level.Agree lo hi k' t ∧ Level.Kept lo hi s t
+
