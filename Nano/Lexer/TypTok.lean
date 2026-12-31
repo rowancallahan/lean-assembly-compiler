@@ -51,7 +51,6 @@ theorem Fg.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTagB k
 
 theorem fg_uid : Fg UID := .id ⟨[64], by decide, by decide, rfl⟩
 theorem fg_nid : Fg NID := .id ⟨[38], by decide, by decide, rfl⟩
-theorem fg_idb : Fg AscSpec.IDB := .id ⟨[64, 56], by decide, by decide, rfl⟩
 theorem fg_bid : Fg BID := .id ⟨[64, 98], by decide, by decide, rfl⟩
 theorem fg_lid : Fg LID := .id ⟨[64, 108], by decide, by decide, rfl⟩
 theorem fg_num0 : Fg [5, 0, 0, 0, 0, 0, 0, 0, 0] := fun r t hr => ⟨[.num _], by simpa using TokG.num [0, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) hr, by simp⟩
@@ -65,8 +64,6 @@ theorem opn_fg (c : Nat) (b : Bool) : Fg (opn c b) := by
   · exact ((Fg.kws [6] (by decide)).app fg_lid).app ((Fg.kws [6] (by decide)).app (fg_num0.app (.kws [15] (by decide))))
   split
   · exact ((Fg.kws [6] (by decide)).app fg_nid).app (.kws [6] (by decide))
-  split
-  · exact ((Fg.kws [6] (by decide)).app fg_idb).app (.kws [6] (by decide))
   · exact ((Fg.kws [6] (by decide)).app fg_uid).app (.kws [6] (by decide))
 theorem shut_fg (b : Bool) : Fg (shut b) := by
   cases b
@@ -176,9 +173,7 @@ theorem tyW_fg (h : TOk ss) (c : Nat) : Fg (tyW ss c) := by
     · exact .kws _ (by decide)
     · split
       · exact .kws _ (by decide)
-      · split
-        · exact .kws _ (by decide)
-        · split <;> exact .kws _ (by decide)
+      · split <;> exact .kws _ (by decide)
 theorem valW_fg (h : TOk ss) (c : Nat) {n : W} (hn : IdG n) : Fg (valW ss c n) := by
   unfold valW; split
   · rename_i s e; exact (h.row e).val n hn
@@ -343,7 +338,6 @@ theorem zeroW_fg (c : Nat) : Fg (zeroW ss c) := by
   (repeat' split)
   · exact ctrW_fg 0
   · exact ((((Fg.kws [6] (by decide)).app fg_nid).app (.kws [6] (by decide))).app fg_num0).app (.kws [7, 7] (by decide))
-  · exact ((((Fg.kws [6] (by decide)).app fg_idb).app (.kws [6] (by decide))).app fg_num0).app (.kws [7, 7] (by decide))
   all_goals exact .kws _ (by decide)
 theorem zeros_fg (T : TOk ss) (l : List Nat) : Fg (l.flatMap fun t => [15] ++ zeroW ss t) := by
   rw [List.flatMap_def]; refine .flat _ fun a ha => ?_
@@ -1049,7 +1043,6 @@ theorem fldTy_g {ts r : W} {c : Nat} (g1 : TokQ ts) (h1 : fldTy ss ts = some (c,
   · cases h1; exact g_tail g1 (by decide)
   · cases h1; exact g_tail (g_tail g1 (by decide)) (by decide)
   · cases h1; exact g_tail g1 (by decide)
-  · cases h1; exact g_tail g1 (by decide)
   · exact named_g g1 h1
 theorem two_g : ∀ (f : Nat) {ts r : W} {l : List W}, TokQ ts → two ss f ts = some (l, r) → TokQ r ∧ ∀ x ∈ l, IdG x
   | 0, _, _, _, _, h => by cases h
@@ -1263,7 +1256,7 @@ theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss →
       obtain ⟨T1, T2⟩ := addT_ok T hs
       have g := top_g f T2 hr h1
       unfold defT; dsimp only; rw [List.append_assoc]
-      have g2 : TopT ((if isO ss 6 = true then tdef (addT ss s) (ss.length + 6 + 1) r2 else []) ++ o') := by
+      have g2 : TopT ((if isO ss 5 = true then tdef (addT ss s) (ss.length + 5 + 1) r2 else []) ++ o') := by
         split
         · exact tdef_top T2 _ _ g
         · exact g
@@ -1409,7 +1402,7 @@ theorem tyDs_tokWF {ts o : W} (ht : TokQ ts) (hl : ts.length < 2 ^ 24) (h : tyDs
         have hr : TokQ (ts.drop DotSpec.OPT.length) := by
           obtain ⟨r, rfl⟩ := List.isPrefixOf_iff_prefix.1 hp
           rw [List.drop_left]; exact opt_g ht
-        rw [ite_eq_right (by simp)]; exact tdef_top T0 6 _ (top_g _ T0 hr h2)
+        rw [ite_eq_right (by simp)]; exact tdef_top T0 5 _ (top_g _ T0 hr h2)
       · simp only [Bool.eq_false_iff.2 hp, Bool.false_eq_true, ite_false] at h2 ⊢
         exact top_g _ (fun s hs => by cases hs) ht h2
     simp only at h
@@ -1437,16 +1430,11 @@ theorem tyDs_tokWF {ts o : W} (ht : TokQ ts) (hl : ts.length < 2 ^ 24) (h : tyDs
       · exact g
       · exact TopT.decl (m := [38]) (g := [6] ++ ([14, 1, 97, 0] ++ ([8, 35, 7, 8, 35, 9] ++ [14, 1, 97, 0]))) (by decide) (by decide) defNm_nat
           ((Fg.kws [6] (by decide)).app (ia.app ((Fg.kws [8, 35, 7, 8, 35, 9] (by decide)).app ia))) g
-    have GE : ∀ {o : W} (x : Bool), TopT o → TopT ((if x = true then AscSpec.IDDEFB else []) ++ o) := fun {o} x g => by
-      cases x
-      · exact g
-      · exact TopT.decl (m := [64, 56]) (g := [6] ++ ([14, 1, 97, 0] ++ ([8, 38, 7, 8, 38, 9] ++ [14, 1, 97, 0]))) (by decide) (by decide) (by unfold DefNm; decide +kernel)
-          ((Fg.kws [6] (by decide)).app (ia.app ((Fg.kws [8, 38, 7, 8, 38, 9] (by decide)).app ia))) g
     have none : ∀ (x y : Bool) (d : W), (if x = true then [] else (if y = true then d else [])) = if (!x && y) = true then d else [] := by
       intro x y d; cases x <;> cases y <;> rfl
     simp only [none] at h
     have G := GU (!occurs UID (ts.length + 1) ts && occurs UID (o1.length + 1) o1) (GN (!occurs NID (ts.length + 1) ts && occurs NID (o1.length + 1) o1)
-      (GE (!occurs AscSpec.IDB (ts.length + 1) ts && occurs AscSpec.IDB (o1.length + 1) o1) (GB (occurs BID (o1.length + 1) o1) (GL (occurs LID (o1.length + 1) o1) g))))
+      (GB (occurs BID (o1.length + 1) o1) (GL (occurs LID (o1.length + 1) o1) g)))
     simp only [← List.append_assoc] at h G
     revert h G
     generalize (_ ++ o1 : W) = q

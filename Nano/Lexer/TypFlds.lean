@@ -32,7 +32,7 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
     (r0 : (t278 t u h i).1 ≠ 0) : ∃ cn, TyR P cn (t278 t u h i).2 ∧ i.toNat < (t278 t u h i).1.toNat ∧ (t278 t u h i).1.toNat ≤ t.length ∧
       fldTy ss (t.drop i.toNat) = some (cn, t.drop (t278 t u h i).1.toNat) := by
   have L := ht.1
-  simp only [t278, show k0 + 10 = 10 from rfl, show k0 + 27 = 27 from rfl, show k0 + 37 = 37 from rfl, show k0 + 47 = 47 from rfl, show k0 + 60 = 60 from rfl, beq_iff_eq] at r0 ⊢
+  simp only [t278, show k0 + 10 = 10 from rfl, show k0 + 27 = 27 from rfl, show k0 + 37 = 37 from rfl, show k0 + 47 = 47 from rfl, beq_iff_eq] at r0 ⊢
   by_cases k14 : bget t i = 14 ∨ bget t i = 121
   · have kk : (if bget t i = 14 then 1 else if bget t i = 121 then 1 else 0) = 1 := by rcases k14 with h | h <;> simp [h]
     simp only [kk, ite_true] at r0 ⊢
@@ -52,7 +52,7 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
   by_cases k35 : bget t i = 35
   · obtain ⟨z1, z2, z3⟩ := word_at k35 (by decide) L
     simp only [k35, ite_true]
-    exact ⟨4, .inl (.inr (.inr (.inr (.inl ⟨rfl, rfl⟩)))), by omega, by omega, by rw [z3]; rfl⟩
+    exact ⟨4, .inl (.inr (.inr (.inr ⟨rfl, rfl⟩))), by omega, by omega, by rw [z3]; rfl⟩
   simp only [k35, ite_false] at r0 ⊢
   by_cases k36 : bget t i = 36
   · obtain ⟨z1, z2, z3⟩ := word_at k36 (by decide) L
@@ -75,11 +75,6 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
     simp only [k4, ite_true]
     exact ⟨3, .inl (.inr (.inr (.inl ⟨rfl, rfl⟩))), by omega, by omega, by rw [z3]; rfl⟩
   simp only [k4, ite_false] at r0 ⊢
-  by_cases k38 : bget t i = 38
-  · obtain ⟨z1, z2, z3⟩ := word_at k38 (by decide) L
-    simp only [k38, ite_true]
-    exact ⟨5, .inl (.inr (.inr (.inr (.inr ⟨rfl, rfl⟩)))), by omega, by omega, by rw [z3]; rfl⟩
-  simp only [k38, ite_false] at r0 ⊢
   by_cases k3 : bget t i = 3
   · obtain ⟨z1, z2, z3⟩ := word_at k3 (by decide) L
     simp only [k3, ite_true]

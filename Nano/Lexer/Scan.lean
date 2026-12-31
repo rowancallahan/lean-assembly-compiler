@@ -142,62 +142,132 @@ def noBare : Nat → Bool → List (List UInt64) → List UInt64 → List UInt64
 theorem beg_hd (a : List UInt64) : [9, 33, 34, 19, 13].contains (if a.length = 1 then a.headD 0 else 0) = beg a := by
   rcases a with _ | ⟨x, _ | ⟨y, l⟩⟩ <;> simp [beg, List.contains, List.elem]
   · cases h9 : x == 9 <;> cases h33 : x == 33 <;> cases h34 : x == 34 <;> cases h19 : x == 19 <;> cases h13 : x == 13 <;> simp
-/-- what `bare1` knows is known to `noBare`: its input is in `l`, or it has none -/
-theorem bare1_no : ∀ (f n : Nat) (b : Bool) (l : List (List UInt64)) (p ts x : List UInt64) (p' : UInt64), noBare n b l p ts = true → ts.length < n → (x = [] ∨ x = [4] ∨ x ∈ l) → [9, 33, 34, 19, 13].contains p' = beg p →
-    BldSpec.bare1 f x p' ts = false
-  | 0, _, _, _, _, _, _, _, _, _, _, _ => rfl
-  | f + 1, n, b, l, p, ts, x, p', h, hn, hx, hp => by
-    unfold BldSpec.bare1
-    split
-    case h_2 => rfl
-    rename_i a r hs
+theorem bare_nil : ∀ (f : Nat) (p : UInt64) (w : List UInt64), BldSpec.bare [] f p w = false
+  | 0, _, _ => rfl
+  | f + 1, p, w => by unfold BldSpec.bare; split <;> simp [bare_nil f]
+
+theorem bare_def : ∀ (f : Nat) (ts : List UInt64) (d : Nat) (w r : List UInt64), CtrSpec.upto 1 f ts d = some (w, r) → ∀ (n : Nat) (b : Bool) (l : List (List UInt64)) (p : List UInt64),
+    noBare n b l p ts = true → ts.length < n →
+    (∃ n' b' l' p', noBare n' b' l' p' r = true ∧ r.length < n') ∧
+    (∀ x ∈ l, ∀ g p', [9, 33, 34, 19, 13].contains p' = beg p → BldSpec.bare x g p' w = false) ∧
+    (b = true → ∀ g, BldSpec.inp g w = []) ∧
+    (b = false → beg p = false → ∀ g g' p', [9, 33, 34, 19, 13].contains p' = beg p → BldSpec.bare (BldSpec.inp g w) g' p' w = false)
+  | 0, _, _, _, _, h, _, _, _, _, _, _ => by simp [CtrSpec.upto] at h
+  | f + 1, [], d, w, r, h, n, b, l, p, hn, hl => by
+    simp only [CtrSpec.upto, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    have bn : ∀ x g p', BldSpec.bare x g p' [] = false := by intro x g p'; cases g <;> simp [BldSpec.bare, splitTok]
+    refine ⟨⟨n, b, l, p, hn, hl⟩, fun x _ g p' _ => bn _ _ _, fun _ g => ?_, fun _ _ g g' p' _ => bn _ _ _⟩
+    cases g <;> simp [BldSpec.inp, splitTok]
+  | f + 1, k :: t, d, w, r, h, n, b, l, p, hn, hl => by
+    have h0 := h
+    simp only [CtrSpec.upto, Option.bind_eq_some_iff, Prod.exists] at h
+    obtain ⟨a, e, hs, h⟩ := h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+      have bn : ∀ x g p', BldSpec.bare x g p' [] = false := by intro x g p'; cases g <;> simp [BldSpec.bare, splitTok]
+      refine ⟨⟨n, b, l, p, hn, hl⟩, fun x _ g p' _ => bn _ _ _, fun _ g => ?_, fun _ _ g g' p' _ => bn _ _ _⟩
+      cases g <;> simp [BldSpec.inp, splitTok]
+    rename_i h1
+    have h1 : a ≠ [1] := fun e => h1 (.inl e)
+    simp only [Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+    obtain ⟨w1, r1, hu, rfl, rfl⟩ := h
     obtain ⟨n, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-    unfold noBare at h; rw [hs] at h; simp only [Bool.and_eq_true] at h
-    obtain ⟨ht, h⟩ := h
-    have hr : r.length < n := by have := splitTok_len hs; have h2 := splitTok_app hs; rw [h2] at hn; simp at hn; omega
-    have IH := fun x p' hx hp => bare1_no f n _ _ _ _ x p' h hr hx hp
-    by_cases c : a.head? = some 14
-    case neg =>
-      rw [ite_eq_right c]
-      by_cases c1 : a = [1]
-      · rw [ite_eq_left c1]; exact IH _ _ (.inl rfl) (by rw [c1]; rfl)
-      · rw [ite_eq_right c1]; refine IH _ _ ?_ (beg_hd a)
-        rcases hx with h | h | h
-        · exact .inl h
-        · exact .inr (.inl h)
-        · refine .inr (.inr ?_); unfold bdL; rw [ite_eq_right c1]; split <;> simp [h]
-    have c1 : a ≠ [1] := by rintro rfl; simp at c
-    have b0 : [9, 33, 34, 19, 13].contains (0 : UInt64) = beg a := by
-      rw [show beg a = false by rcases a with _ | ⟨y, l⟩ <;> simp_all [beg]]; rfl
-    rw [ite_eq_left c]
-    by_cases x0 : x = []
-    · rw [ite_eq_left x0]; refine IH _ _ ?_ b0
-      unfold BldSpec.inp1; split
-      · rename_i q; refine .inr (.inr ?_); unfold bdL; rw [ite_eq_right c1, ite_eq_left]
-        · simp
-        · unfold lst; rw [c]
-          rcases r with _ | ⟨r1, _ | ⟨r2, _ | ⟨r3, r⟩⟩⟩ <;> simp_all
-      · split <;> simp
-    rw [ite_eq_right x0, IH x 0 ?_ b0, Bool.or_false]
-    · by_cases e : a = x
-      · subst e
-        have hl : a ∈ l := by rcases hx with h | h | h; exact absurd h x0; rw [h] at c; simp at c; exact h
-        unfold bdT at ht; rw [show (a == [1]) = false by simpa using c1, Bool.false_or] at ht; simp only [Bool.and_eq_true, Bool.not_eq_true'] at ht
-        have := ht.2; rw [show l.contains a = true by simpa using hl, Bool.and_true] at this
-        rw [hp]; simp only [beq_self_eq_true, Bool.true_and]
-        rw [show (r == [] || [34, 18, 13, 1].contains (r.headD 0)) = fin r by
-          rcases r with _ | ⟨y, r⟩
+    have hlt : e.length < (k :: t).length := by have := splitTok_len hs; have h2 := splitTok_app hs; rw [h2]; simp; omega
+    unfold noBare at hn; rw [hs] at hn; simp only [Bool.and_eq_true] at hn
+    obtain ⟨ht, hn⟩ := hn
+    obtain ⟨i1, i2, i3, i4⟩ := bare_def f e _ w1 r1 hu n _ _ _ hn (by omega)
+    have hs' := BldSpec.tok_loc hs w1
+    have he : e = w1 ++ r1 := LstSpec.up_app _ _ _ _ _ _ hu
+    have hr : r1 = [] ∨ r1.head? = some 1 := by
+      by_cases c : r1 = []
+      · exact .inl c
+      · exact .inr (by simpa using BldSpec.upto_end hu c)
+    have hfin : (w1 == [] || [34, 18, 13].contains (w1.headD 0)) = true → fin e = true := by
+      intro hw
+      rcases w1 with _ | ⟨y, w1⟩
+      · rw [he]; rcases hr with rfl | hr
+        · rfl
+        · rcases r1 with _ | ⟨z, r1⟩ <;> simp_all [fin]
+      · rw [he]; simp [List.contains, List.elem] at hw; simp [fin]
+        cases h34 : y == 34 <;> cases h18 : y == 18 <;> cases h13 : y == 13 <;> simp_all
+    have hlst : w1.take 3 = [8, 37, 38] → e.take 3 = [8, 37, 38] := by
+      intro h; rw [he]
+      rcases w1 with _ | ⟨y1, _ | ⟨y2, _ | ⟨y3, w1⟩⟩⟩ <;> simp_all
+    unfold bdT at ht; rw [show (a == [1]) = false by simpa using h1, Bool.false_or] at ht; simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff] at ht
+    unfold bdB bdL at *; simp only [h1, ite_false] at *
+    refine ⟨i1, ?_, ?_, ?_⟩
+    · intro x hx g p' hp
+      cases g with
+      | zero => rfl
+      | succ g =>
+        unfold BldSpec.bare; rw [hs']; simp only [Bool.or_eq_false_iff]
+        refine ⟨?_, i2 x (by split <;> simp [hx]) g _ (beg_hd a)⟩
+        by_cases c : a = x
+        · subst c
+          rw [hp]
+          cases hw : (w1 == [] || [34, 18, 13].contains (w1.headD 0))
+          · simp
+          · have hc : l.contains a = true := by simpa using hx
+            rw [hfin hw, hc] at ht; simp at ht; simp [ht.2]
+        · simp [c]
+    · intro hb g
+      cases g with
+      | zero => rfl
+      | succ g =>
+        unfold BldSpec.inp; rw [hs']; simp only
+        by_cases c : a.head? = some 14 ∧ w1.take 3 = [8, 37, 38]
+        · have : lst a e = true := by simp [lst, c.1, hlst c.2]
+          simp [this, hb] at ht
+        · rw [ite_eq_right c]; split
           · rfl
-          · simp only [fin, List.contains, List.elem, List.headD_cons]
-            cases h34 : y == 34 <;> cases h18 : y == 18 <;> cases h13 : y == 13 <;> cases h1 : y == 1 <;> simp]
-        exact this
-      · simp [e]
-    · rcases hx with h | h | h
-      · exact .inl h
-      · exact .inr (.inl h)
-      · refine .inr (.inr ?_); unfold bdL; rw [ite_eq_right c1]; split <;> simp [h]
-theorem anyBare_no (f n : Nat) (b : Bool) (l : List (List UInt64)) (ts : List UInt64) (h : noBare n b l [] ts = true) (hn : ts.length < n) : BldSpec.anyBare f ts = false :=
-  bare1_no f n b l [] ts [] 0 h hn (.inl rfl) rfl
+          · exact i3 (by simp [hb]) g
+    · intro hb hp g g' p' hp'
+      cases g with
+      | zero => exact bare_nil _ _ _
+      | succ g =>
+        cases g' with
+        | zero => rfl
+        | succ g' =>
+          have first : ∀ x, BldSpec.bare x g' (if a.length = 1 then a.headD 0 else 0) w1 = false → BldSpec.bare x (g' + 1) p' (a ++ w1) = false := by
+            intro x hx; unfold BldSpec.bare; rw [hs']; simp only [hp', hp, Bool.and_false, Bool.false_and, Bool.false_or]; exact hx
+          apply first
+          unfold BldSpec.inp; rw [hs']; simp only
+          by_cases c : a.head? = some 14 ∧ w1.take 3 = [8, 37, 38]
+          · rw [ite_eq_left c]
+            have : lst a e = true := by simp [lst, c.1, hlst c.2]
+            exact i2 a (by simp [this]) g' _ (beg_hd a)
+          · rw [ite_eq_right c]; split
+            · exact bare_nil _ _ _
+            · cases hq : beg a
+              · exact i4 (by simp [hb, hq]) hq g g' _ (beg_hd a)
+              · rw [i3 (by simp [hq]) g]; exact bare_nil _ _ _
+
+theorem anyBare_no : ∀ (f n : Nat) (b : Bool) (l : List (List UInt64)) (p ts : List UInt64), noBare n b l p ts = true → ts.length < n → BldSpec.anyBare f ts = false
+  | 0, _, _, _, _, _, _, _ => rfl
+  | f + 1, n, b, l, p, ts, h, hn => by
+    unfold BldSpec.anyBare
+    split
+    · rfl
+    by_cases c : ts.head? = some 1
+    · rcases ts with _ | ⟨x, t⟩
+      · cases c
+      simp only [List.head?_cons, Option.some.injEq] at c; subst c
+      simp only [List.head?_cons, ite_true, List.tail_cons, BEq.rfl, Bool.true_and]
+      obtain ⟨n, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+      unfold noBare at h
+      rw [show splitTok (1 :: t) = some ([1], t) from rfl] at h; simp only [Bool.and_eq_true] at h
+      split
+      · rename_i d r hu
+        obtain ⟨⟨n', b', l', p', h1, h2⟩, -, -, h4⟩ := bare_def _ _ _ _ _ hu n _ _ _ h.2 (by simpa using hn)
+        rw [h4 rfl rfl _ _ _ rfl, anyBare_no f n' b' l' p' r h1 h2]; rfl
+      · rfl
+    · have c' : (ts.head? == some 1) = false := by simpa using c
+      rw [ite_eq_right c]
+      split
+      · rename_i d r hu
+        obtain ⟨⟨n', b', l', p', h1, h2⟩, -⟩ := bare_def _ _ _ _ _ hu n _ _ _ h hn
+        rw [c', anyBare_no f n' b' l' p' r h1 h2]; rfl
+      · rfl
 
 /-! ## the scanner -/
 /-- `a`: `noSwap`'s flag, `z`: where `FunSpec.chk` is, `p`: the token before (`noOp`), `s`, `t`: `noVal`'s stack and state, `m`, `n`: the `let`s and the `;` (`LexSpec.bal`), `b`, `l`: `noBare`'s -/

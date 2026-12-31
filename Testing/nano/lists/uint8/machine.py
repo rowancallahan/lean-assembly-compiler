@@ -7,10 +7,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path.remove(H); sys.path[:0]
 import bin                                                                # it wants the `fuzz` of its own folder
 q = importlib.util.spec_from_file_location("u8fuzz", H + "/fuzz.py"); u8 = importlib.util.module_from_spec(q); q.loader.exec_module(u8)
 N, SEED = int(sys.argv[3]), int(sys.argv[4]); bin.both.INP = u8.both.INP
-if os.environ.get("FIELDS"):   # the programs of fields/fields.py
-    q = importlib.util.spec_from_file_location("u8fields", H + "/fields/fields.py"); fl = importlib.util.module_from_spec(q); q.loader.exec_module(fl); fl.R.seed(SEED)
-    T = {"hand": fl.must + fl.other, "fuzz": [fl.prog() for _ in range(N)]}
-else: T = {"hand": [p + "\n" for p in u8.HAND.values()], "fuzz": u8.programs(N, SEED)}
+T = {"hand": [p + "\n" for p in u8.HAND.values()], "fuzz": u8.programs(N, SEED)}
 for k, t in T.items():
     bin.small(k, t)
     for i, (a, _) in enumerate(bin.both.nano(CHK, bin.W + "/rules", t)):

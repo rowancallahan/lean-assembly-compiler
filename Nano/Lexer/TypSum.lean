@@ -51,8 +51,8 @@ theorem cends_at {b : Nat} {cs : List W} {ar : List Nat} {k : Nat} {c : W} (h : 
       rw [ih h]; cases ar with
       | nil => simp
       | cons a ar => simp only [List.headD_cons, List.tail_cons, List.take_succ_cons, List.sum_cons]; congr 2; omega
-theorem isM_lt {c : Nat} (h : isM ss c = true) : 6 ≤ c := by
-  rcases Nat.lt_or_ge c 6 with h' | h'
+theorem isM_lt {c : Nat} (h : isM ss c = true) : 5 ≤ c := by
+  rcases Nat.lt_or_ge c 5 with h' | h'
   · simp [isM, row, h'] at h
   · exact h'
 /-- what stands in the row of a type with constructors -/
@@ -106,7 +106,7 @@ theorem t315_ok {k : Nat} (hk : k ≤ 62) (o : W) : t315 (UInt64.ofNat k) o = o 
   simp [t315, this, t314_ok hk, ctrW, bpush, UID]
 theorem t373_ok (hu : u.length < 33554432) : ∀ (ws : W) (n : Nat) (a b : UInt64) (o : W), ws.length < n → At u a.toNat ws → b.toNat = a.toNat + ws.length →
     t373 n u a b o = o ++ ws.flatMap fun w =>
-      if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 38 then [6] ++ AscSpec.IDB ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 37 then [37] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []
+      if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []
   | [], n + 1, a, b, o, _, _, hb => by
     have : ¬ a < b := by rw [UInt64.lt_iff_toNat_lt]; simp at hb; omega
     simp [t373, this]
@@ -120,10 +120,7 @@ theorem t373_ok (hu : u.length < 33554432) : ∀ (ws : W) (n : Nat) (a b : UInt6
     have k : t26 (t26 (t314 0 (t219 47 1 o)) 7) 7 = o ++ ([6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7]) := by
       have e : t219 47 1 o = o ++ ([6] ++ AscSpec.IDK ++ [6]) := by simp [t219, t260, bpush]; decide
       rw [e, show t314 0 _ = _ from t314_ok (k := 0) (by omega) _]; simp [bpush]
-    have k8 : t26 (t26 (t314 0 (t219 60 1 o)) 7) 7 = o ++ ([6] ++ AscSpec.IDB ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7]) := by
-      have e : t219 60 1 o = o ++ ([6] ++ AscSpec.IDB ++ [6]) := by simp [t219, t260, bpush]; decide
-      rw [e, show t314 0 _ = _ from t314_ok (k := 0) (by omega) _]; simp [bpush]
-    simp only [t373, ab, ite_true, w0, beq_iff_eq, z, k, k8, t373_ok hu ws n (a + 1) b _ (by omega) (by rw [a1]; exact At.right (a := [w]) A) (by omega), List.flatMap_cons]
+    simp only [t373, ab, ite_true, w0, beq_iff_eq, z, k, t373_ok hu ws n (a + 1) b _ (by omega) (by rw [a1]; exact At.right (a := [w]) A) (by omega), List.flatMap_cons]
     (repeat' split) <;> simp [bpush]
 theorem t374_ok (hu : u.length < 33554432) (Wd : World t ss P u) : ∀ (l : List Fld) (n : Nat) (a b : UInt64) (o : W), l.length < n → Rows (FldR t ss P) u a b l →
     t374 n u a b o = o ++ (l.map (·.ty)).flatMap fun c => [15] ++ zeroW ss c

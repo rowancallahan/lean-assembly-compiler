@@ -4,23 +4,23 @@ namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
-theorem zeroW_len (c : Nat) : (zeroW ss c).length ≤ 19 * (tyW ss c).length := by
+theorem zeroW_len (c : Nat) : (zeroW ss c).length ≤ 17 * (tyW ss c).length := by
   unfold zeroW; induction tyW ss c with
   | nil => simp
   | cons w T ih =>
     rw [List.flatMap_cons, List.length_append, List.length_cons]
-    have : ∀ x : W, x.length ≤ 19 → x.length + (T.flatMap fun w => if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 38 then [6] ++ AscSpec.IDB ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 37 then [37] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []).length ≤ 19 * (T.length + 1) := fun x h => by omega
-    refine this _ ?_; (repeat' split) <;> simp [ctrW_len, LexSpec.le8, AscSpec.IDK, AscSpec.IDB]
+    have : ∀ x : W, x.length ≤ 17 → x.length + (T.flatMap fun w => if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []).length ≤ 17 * (T.length + 1) := fun x h => by omega
+    refine this _ ?_; (repeat' split) <;> simp [ctrW_len, LexSpec.le8, AscSpec.IDK]
 theorem id_len {l m r : W} (h : identTok l = some (m, r)) : l.length = m.length + r.length := by
   have := splitTok_app (l := 14 :: l) (a := 14 :: m) (r := r) (by simp [splitTok, h])
   have := congrArg List.length this; simp at this; omega
 theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss := by
-  have T : ∀ c s, TypSpec.row ss c = some s → ∃ p, TyR P c p ∧ ss[c - 6]? = some s := by
+  have T : ∀ c s, TypSpec.row ss c = some s → ∃ p, TyR P c p ∧ ss[c - 5]? = some s := by
     intro c s h
     unfold TypSpec.row at h; split at h
     · cases h
-    · have : c - 6 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h).1
-      exact ⟨P[c - 6], .inr ⟨by omega, List.getElem?_eq_getElem this⟩, h⟩
+    · have : c - 5 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h).1
+      exact ⟨P[c - 5], .inr ⟨by omega, List.getElem?_eq_getElem this⟩, h⟩
   constructor
   · intro c
     cases e : TypSpec.row ss c with
@@ -35,7 +35,7 @@ theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss :
     simp only [valT, splT, e] at S3 S4
     exact ⟨by omega, by omega, by omega⟩
   · intro c
-    have K : ((flds ss c).map fun f => (zeroW ss f.ty).length + 1).sum ≤ 20 * ((flds ss c).map fun f => f.val.length + 1).sum ∧ ((flds ss c).map fun f => f.val.length + 1).sum ≤ 16777216 := by
+    have K : ((flds ss c).map fun f => (zeroW ss f.ty).length + 1).sum ≤ 18 * ((flds ss c).map fun f => f.val.length + 1).sum ∧ ((flds ss c).map fun f => f.val.length + 1).sum ≤ 16777216 := by
       cases e : TypSpec.row ss c with
       | none => simp [flds, e]
       | some s =>
@@ -44,7 +44,7 @@ theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss :
         have q := Wd.sum _ _ h2
         simp only [valT, splT, e] at S3 S4
         constructor
-        · have M : ∀ f ∈ flds ss c, (zeroW ss f.ty).length ≤ 20 * f.val.length := fun f hf => by
+        · have M : ∀ f ∈ flds ss c, (zeroW ss f.ty).length ≤ 18 * f.val.length := fun f hf => by
             obtain ⟨x, p, -, -, -, hv⟩ := R.mem f hf
             rw [hv]; have := zeroW_len (ss := ss) f.ty; have := tyW_val Wd f.ty f.name; omega
           clear R e h
@@ -60,16 +60,16 @@ theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss :
     omega
   · intro c s e
     obtain ⟨p, h, h2⟩ := T c s e
-    have hk : P[c - 6]? = some p := by
+    have hk : P[c - 5]? = some p := by
       rcases h with h | ⟨h1, h3⟩
-      · have : c < 6 := by rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> decide
+      · have : c < 5 := by rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> decide
         unfold TypSpec.row at e; rw [ite_eq_left this] at e; cases e
       · exact h3
     obtain ⟨_, x, -, -, m, r, h4, h5, -⟩ := Wd.nam _ _ _ hk h2
     rw [h4]; have := id_len h5; simp only [List.length_drop] at this; simp only [List.length_cons]; omega
 
 /-- what is known at a declaration: `u` has the rows of the types `ss` and the defs `ds`, unless it is too long -/
-def Inv (t : Buf) (ss : List S) (ds : List D) (h : UInt64) (u : Buf) : Prop := 73 ≤ u.length ∧ u.length < 2 ^ 62 ∧
+def Inv (t : Buf) (ss : List S) (ds : List D) (h : UInt64) (u : Buf) : Prop := 60 ≤ u.length ∧ u.length < 2 ^ 62 ∧
   (u.length ≤ 16777216 → ∃ P, World t ss P u ∧ Scope t ss P ds u h [] ∧ h.toNat < 33554432 ∧ (ss = [] → bget u 0 = 0))
 /-- **the declarations**: from `i` on `t253` writes what `top` says, or nothing -/
 theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (ds : List D) (h i : UInt64) (u o : Buf), Inv t ss ds h u → OptOk t ss → i.toNat ≤ t.length → t.length - i.toNat < F →

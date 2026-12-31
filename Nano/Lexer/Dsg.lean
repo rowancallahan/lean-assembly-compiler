@@ -1348,7 +1348,7 @@ def t362 (t : Buf) (i : UInt64) (o : Buf) : UInt64 × Buf :=
   let k := bget t i;
   let e := t0 t i;
   if k == 14 then (if e == 0 then 0 else if t360 t i e == 1 then 0 else e, t6 16777216 t i e o)
-  else if k == 3 then (e, t26 o 3) else if k == 38 then (e, t26 o 38) else if k == 113 then (e, t330 o) else (0, o)
+  else if k == 3 then (e, t26 o 3) else if k == 113 then (e, t330 o) else (0, o)
 -- the same, also after `Option`
 def t363 (t : Buf) (i : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t i == 14 then t360 t i (t0 t i) else 0) == 1 then t362 t (t0 t i) (t26 o 121) else t362 t i o
@@ -2273,24 +2273,18 @@ def t422 (t : Buf) (r : UInt64) (s0 o : Buf) : UInt64 × (Buf × Buf) :=
       let s1 := t6 16777216 t 0 r s;
       let o1 := t421 16777216 t s1 b (t6 16777216 t a b (t26 (t26 (t6 16777216 t r a o) 4) 17));
       (if bsize o1 == 0 then 0 else 1, (s1, o1))
--- `BldSpec.bare1` from i on, the input's name at [x, y) (y = 0: none yet; 1, 1: the def has none), p the word before
-def t423 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, t, x, y, p, i => 0
-  | n + 1, t, x, y, p, i =>
-    let j := t147 t i;
-    let k := bget t j;
-    let q := bget t i;
-    if j == 0 then 0
-    else if q == 14 then
-      if y == 0 then
-        let c := if k == 8 then bget t (j + 1) else 0;
-        let d := if c == 37 then (if bget t (j + 2) == 38 then 1 else 0) else if c == 4 then 2 else 0;
-        t423 n t (if d == 1 then i else if d == 2 then 1 else 0) (if d == 1 then j else if d == 2 then 1 else 0) 0 j
-      else if (if (if p == 9 then k1 else if p == 33 then 1 else if p == 34 then 1 else if p == 19 then 1 else if p == 13 then 1 else 0) == 1 then
-          (if t150 t i j x y == 1 then (if j == bsize t then 1 else if k == 34 then 1 else if k == 18 then 1 else if k == 13 then 1 else if k == 1 then 1 else 0) else 0) else 0) == 1 then 1
-      else t423 n t x y 0 j
-    else if q == 1 then t423 n t 0 0 0 j
-    else t423 n t x y (if j == i + 1 then q else 0) j
+-- `BldSpec.anyBare` from i on
+def t423 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if i < bsize t then
+      let a := if bget t i == 1 then i + 1 else i;
+      let e := t140 16777216 t a 1 0;
+      if e == 0 then 0
+      else
+        let x := t417 16777216 t a e;
+        if (if bget t i == 1 then t418 16777216 (t6 16777216 t a e bnew) (x - a) ((if x == 0 then a else t0 t x) - a) 0 0 else 0) == 1 then 1 else t423 n t e
+    else 0
 -- `BldSpec.go`
 def t424 : Nat → Buf → UInt64 → Buf → Buf → Buf
   | 0, t, i, s, o => bnew
@@ -2332,7 +2326,7 @@ def t433 (o p : Buf) : Buf :=
   let p3 := if j == 1 then t427 106 108 37 p2 else p2;
   if t428 16777216 o 0 101 == 1 then t26 (t26 (t26 (t26 (t26 (t26 (t280 101 (t26 p3 1)) 8) 37) 38) 9) 30) 31 else p3
 def t430 (t : Buf) : Buf :=
-  if (if t402 16777216 t 0 (bsize t) == 1 then 1 else t423 16777216 t 0 0 0 0) == 1 then
+  if (if t402 16777216 t 0 (bsize t) == 1 then 1 else t423 16777216 t 0) == 1 then
     let o := t424 16777216 t 0 (t26 (t26 (t26 bnew 0) 0) 0) bnew;
     if (if bsize o < 16776000 then bsize o else 0) == 0 then bnew
     else if t402 16777216 o 0 (bsize o) == 1 then bnew
@@ -2391,9 +2385,6 @@ def t446 (t : Buf) : Buf :=
     let (r, o) := t445 16777216 t 0 0 0 0 bnew;
     if r == bsize t then (if bsize o < 16777216 then o else bnew) else bnew
   else t
--- `BldSpec.elms`, then `BldSpec.bld`; a text that has nothing for them is looked at once
-def t449 (t : Buf) : Buf :=
-  if t402 16777216 t 0 (bsize t) == 1 then t430 (t446 t) else if t423 16777216 t 0 0 0 0 == 1 then t430 t else t
 -- the name [i, j) has a dot m words before its end: behind it; else 0
 def t447 (t : Buf) (i j m : UInt64) : UInt64 :=
   if (if bget t i == 14 then (if i + m + 1 < j then (if bget t (j - m) == 1 then bget t (j - m + 1) else 0) else 0) else 0) == 46 then (if t437 t (i + 1) (j - m) == 1 then 0 else j - m + 2) else 0
@@ -2404,7 +2395,6 @@ def t448 : Nat → Buf → UInt64 → Buf → Buf
     let j := t147 t i;
     let k := t400 t i;
     if j == 0 then o
-    else if j == i + 1 then t448 n t j (t26 o (bget t i))
     else if k - 98 < 3 then t448 n t j (t26 o (k + 31))
     else
       let a := t447 t i j 17;
@@ -2412,11 +2402,11 @@ def t448 : Nat → Buf → UInt64 → Buf → Buf
       let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if (if b == 0 then 0 else t284 8 t b 3762322555740188532) == 1 then k1 + 18 else 0;
       t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - c) (t26 (t26 o 6) (if c == 17 then 130 else 131))) 0) 7)
 
--- the scope frame, the operator forms `t97`, the list stages `t309` and `t449`, then `t128` (`DsSpec.dsM`)
+-- the scope frame, the operator forms `t97`, the list stages `t309`, `t446` and `t430`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t449 (t309 (t97 (t352 t))))
-    else if t19 16777216 t 0 == 2 then t128 (t449 (t309 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew)))))
+    if t19 16777216 t 0 == 1 then t128 (t430 (t446 (t309 (t97 (t352 t)))))
+    else if t19 16777216 t 0 == 2 then t128 (t430 (t446 (t309 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew))))))
     else bnew
   else bnew
 

@@ -31,7 +31,7 @@ It is the same gap as for `::` and `++`: there, too, the rules and not the theor
 ## Refused, valid in Lean
 * a number from 256 on as a byte (`b + 300`, `def k : UInt8 := 300`); `3 <<< b`; `(3).toUInt8`; a shift behind a number in a `++`;
 * `let y := 3; y + b`: a `let` with a number alone is a `Nat` for good, for `UInt64` too;
-* a byte in an `Option`;
+* a byte as a field of a structure, an enum or an `Option`: the owner agreed (2026-12-30); a small step of its own, after the gate of this one;
 * `b.toNat`, `min`, `max`, `~~~`: left out.
 
 ## Types that Lean finds late
@@ -49,20 +49,3 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 
 ## Another way, not taken
 A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `Testing/nano/lists/uint8/A.patch` in commit 1a17e76d2.
-
-## A byte as a field
-* In the compiler; the front stages are proved again. Full build and gate: see the commit messages, not run when this was written.
-* The types stage has one more type code (5; structures count from 6 on; in the compiler's table the row 60). A value of a byte field is written as `( @8 ( e ) )`, like the value of a `Nat` field, so that a plain number in it is a byte at once.
-* For structures, `{ p with .. }`, `⟨ .. ⟩`, `P.mk`, and constructors with fields. In memory such a field is a word below 256.
-* Not yet: `Option UInt8`.
-* Tests against Lean: `fields.py` (rules), `FIELDS=1 machine.py` (machine code). No wrong result.
-* **The proof found a mistake that no test had shown:** a byte variable as an argument of a constructor was written without its type.
-
-### State of the byte fields (2026-12-31, resting)
-* Done: rules, compiler code, proofs of the front stages, everything generated anew, fixed point (869,028 bytes), and the ARM compiler reproduces itself. The scans of the building stage are one pass (LISTS.md).
-* The Main package builds: certificates, source link, bridge, `Joint`, `JointLean`, `JointAccept`, `JointTypes`, `CleanStop`. `Tests/SelfInWitness` belongs to the RISC-V package and was not built. `structnative/Flat.lean` was changed (the name of a `UInt8` field) and not run.
-* Not run on this version: `selfhost_gate`, `stages`, `lists`, `readbuilt`, `why`, `own`, `terms`, `regress`, and the x86-64, ARM and RISC-V packages.
-* `FIELDS=1 machine.py` ran (1,200 random programs, 0 wrong) before the repair in `t220` (a byte variable as an argument of a constructor): run it again.
-* `fields.py` and `FIELDS=1 machine.py` are in no gate step: put them into `lists/run.sh`. No planted mistake for the fields yet. `speed.txt` has no entry for this version.
-* A value of a byte field costs one call of `@8`, also where it is no plain number. A mark of the parser would cost nothing: not tried.
-* After that: `Option UInt8`; the same for `UInt32`, with the small forms.

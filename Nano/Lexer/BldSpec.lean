@@ -246,20 +246,12 @@ where
     | 0, _ => none
     | f + 1, b => if b.head? ≠ some 18 then none else (upto 19 (b.length + 1) b 0).bind fun (p, r) => if r.head? ≠ some 19 ∨ has r.length (b.length + 1) b then none else
       (tr cx (8 * r.length + 16) 0 0 O [] r.tail).bind fun (w, r1) => if r1 = [] then some (p ++ [15] ++ O ++ [19] ++ w) else (arms cx f r1).map (p ++ [15] ++ O ++ [19] ++ w ++ ·)
-/-- behind the name `a` comes `r`: `a` is the input (type `List UInt8`); `[4]`, no name: the def has a `Bytes` first and so no input; `[]`: none of the two -/
-def inp1 (a r : W) : W := if r.headD 0 = 8 ∧ r.getD 1 0 = 37 ∧ r.getD 2 0 = 38 then a else if r.headD 0 = 8 ∧ r.getD 1 0 = 4 then [4] else []
-/-- a def has a list that must be copied, in one pass: `x` the input of the def so far, `p` the word before -/
-def bare1 : Nat → W → UInt64 → W → Bool
-  | 0, _, _, _ => false
-  | f + 1, x, p, ts => match splitTok ts with
-    | some (a, r) =>
-      if a.head? = some 14 then
-        if x = [] then bare1 f (inp1 a r) 0 r
-        else (a == x && [9, 33, 34, 19, 13].contains p && (r == [] || [34, 18, 13, 1].contains (r.headD 0))) || bare1 f x 0 r
-      else if a = [1] then bare1 f [] 0 r
-      else bare1 f x (if a.length = 1 then a.headD 0 else 0) r
+/-- a def has a list that must be copied -/
+def anyBare : Nat → W → Bool
+  | 0, _ => false
+  | f + 1, ts => if ts = [] then false else match (if ts.head? = some 1 then upto 1 (ts.length + 1) ts.tail 0 else upto 1 (ts.length + 1) ts 0) with
+    | some (d, r) => (ts.head? == some 1 && bare (inp (d.length + 1) d) (d.length + 1) 0 d) || anyBare f r
     | none => false
-def anyBare (f : Nat) (ts : W) : Bool := bare1 f [] 0 ts
 /-- one declaration after the other -/
 def go : Nat → Defs → W → Option W
   | 0, _, _ => none

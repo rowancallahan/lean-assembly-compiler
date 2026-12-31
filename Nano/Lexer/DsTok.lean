@@ -1093,7 +1093,7 @@ theorem fldN_tok {nm : List UInt64} (hb : ∀ b ∈ nm, b.toNat < 256) {k : Nat}
   have := TokLQ.id (b := true) (o := true) (c := true) (nm ++ [64, 48 + UInt64.ofNat k]) (by simp) (nmB_at B (by simp)) h
   simpa [DotSpec.fldN, dl] using this
 theorem cty_tok {ts w r : List UInt64} (ht : TokLO ts) (h : DotSpec.cty ts = some (w, r)) : TokLO r ∧ ∀ r', TokLO r' → TokLO (w ++ r') := by
-  have one : ∀ {ts w r : List UInt64}, TokLO ts → ((splitTok ts).bind fun (a, r) => if a = [3] ∨ a = [38] ∨ (a.head? = some 14 ∧ a ≠ DotSpec.OPTW) then some (a, r) else if a = [113] then some (DotSpec.bool 113, r) else none) = some (w, r) →
+  have one : ∀ {ts w r : List UInt64}, TokLO ts → ((splitTok ts).bind fun (a, r) => if a = [3] ∨ (a.head? = some 14 ∧ a ≠ DotSpec.OPTW) then some (a, r) else if a = [113] then some (DotSpec.bool 113, r) else none) = some (w, r) →
       TokLO r ∧ ∀ r', TokLO r' → TokLO (w ++ r') := by
     intro ts w r ht h
     obtain ⟨⟨a, r0⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h

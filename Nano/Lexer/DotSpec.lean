@@ -56,7 +56,7 @@ def opt (a : List UInt64) : List UInt64 :=
 /-- a field's type in a constructor: one word or name, or `Option` and one -/
 def cty (ts : List UInt64) : Option (List UInt64 × List UInt64) :=
   let one (ts : List UInt64) := (splitTok ts).bind fun (a, r) =>
-    if a = [3] ∨ a = [38] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, r) else if a = [113] then some (bool 113, r) else none
+    if a = [3] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, r) else if a = [113] then some (bool 113, r) else none
   match splitTok ts with
   | some (a, r) => if a = OPTW then (one r).map fun (w, r') => (121 :: w, r') else one ts
   | none => none

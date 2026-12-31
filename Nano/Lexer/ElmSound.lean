@@ -389,15 +389,6 @@ theorem t448_eq (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : Bu
     have m1 : t400 t i - 98 < 3 ↔ (t400 t i = 98 ∨ t400 t i = 99 ∨ t400 t i = 100) := by
       have := (t400 t i).toNat_lt; simp only [← UInt64.toNat_inj, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]; omega
     dsimp only
-    by_cases one : t147 t i = i + 1
-    · -- a token of one word: neither a mark nor a name with a dot, both are longer
-      have ei := add1 (p := i) (by omega)
-      have l1 : A.length = 1 := by rw [lA, one]; omega
-      have hA : A = [bget t i] := by have := a.hd; rcases A with _ | ⟨x, _ | ⟨y, l⟩⟩ <;> simp_all
-      rw [ite_eq_left (bT one), IH, ite_eq_right (by rintro ⟨-, -, q, -⟩; omega), ite_eq_right (by rintro ⟨-, -, q, -⟩; omega),
-        ite_eq_right (by rw [hA]; simp [B, nm]), ite_eq_right (by rw [hA]; simp [C, nm]), ite_eq_right (by rw [hA]; simp [D, nm]), hA]
-      simp [t26, bpush]
-    rw [ite_eq_right (bN one)]
     -- the three marks are no names with a dot
     have nd : ∀ c : UInt64, A = nm c → ¬ (A.head? = some 14 ∧ TOU8.isSuffixOf A = true ∧ 18 < A.length ∧ RES.contains (A.take (A.length - 17) ++ [0]) = false) ∧ ¬ (A.head? = some 14 ∧ TOU64.isSuffixOf A = true ∧ 20 < A.length ∧ RES.contains (A.take (A.length - 19) ++ [0]) = false) := fun c h => by
       rw [h]; constructor <;> (rintro ⟨-, -, q, -⟩; exact absurd q (by simp [nm]))

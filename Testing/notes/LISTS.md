@@ -190,8 +190,7 @@ Lean's source is a compiler and proofs, not programs on bytes, and the count is 
 | `UInt8`: `t446` runs `t402` a second time | 0.8 % |
 | `UInt8`: `t448`, the conversions, copies every word | 2.5 % |
 
-* **Repaired after 40504e849** (`BldSpec.bare1`, `C.t423`, `C.t449`; proved again: `bare1_eq`, `t449_sound`, `Scan.bare1_no`): one pass over the text in place of three, `t402` once in place of twice, `t448` copies a token of one word at once. rv2arm.lean 112,064,797 to 108,347,851 instructions (-3.3 %), types.lean and sums.lean -1.8 %, the compiler 2,008 bytes larger, the same machine code for all three.
-* **The estimate before was wrong:** it said that the copying was the cost. Leaving the copying out alone gives 1.0 %; walking over the words is what costs.
+* `t423` copies the body of every def and looks at each of its words, also when the def has no `List UInt8` parameter; then the answer is always no. **Repair:** go to the next def at once in that case. `t448`: copy a token that is no name without looking further. Both come with the step "a byte as a field", which makes everything anew anyway.
 * **In general:** each stage first asks whether the text has something for it, 1 to 3 % each. Small forms, arrays, `Nat` and functions as arguments bring more of them. One pass that notes everything that occurs in a text, read by all stages, would stop that. Not planned yet.
 
 ## Two wishes of TOOLS (functions as arguments), tested 2026-12-31 against the rules with `UInt8`

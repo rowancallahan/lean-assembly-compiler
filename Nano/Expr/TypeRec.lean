@@ -16,7 +16,7 @@ inductive Encoding
 
 /-- a field's type as written: `UInt64`, `Nat`, `Buf`, `List UInt8`, `Bytes`, the name of a type declared before, or `Option` of a type -/
 inductive FieldTy
-  | u64 | u8
+  | u64
   | buf
   | list
   | bytes
@@ -67,7 +67,7 @@ def wd (n : List UInt64) : W := 14 :: n.flatMap (fun c => [1, c]) ++ [0]
 def chars : W → List UInt64
   | 1 :: c :: r => c :: chars r
   | _ => []
-def FieldTy.words : FieldTy → W | .u64 => [3] | .u8 => [38] | .buf => [36] | .list => [37, 38] | .bytes => [4] | .nat => [35] | .named n => wd n | .option t => OPW :: t.words
+def FieldTy.words : FieldTy → W | .u64 => [3] | .buf => [36] | .list => [37, 38] | .bytes => [4] | .nat => [35] | .named n => wd n | .option t => OPW :: t.words
 def fieldW (f : List UInt64 × FieldTy) : W := wd f.1 ++ [8] ++ f.2.words
 def groupW (g : Group) : W := [6] ++ g.fields.flatMap (fun x => wd x.1 ++ wd x.2) ++ [8] ++ g.type.words ++ [7]
 def ctorW (c : List UInt64 × List Group) : W := wd c.1 ++ c.2.flatMap groupW
@@ -105,13 +105,12 @@ def pairs : List Sh → Sh
   | [] => .uw
   | [a] => a
   | a :: l => .p a (pairs l)
-/-- the type code `c` of the types stage: 1 is `UInt64`, 2 `Buf`, 3 `List UInt8`, 4 `Nat`, 5 `UInt8`, `k + 6` is row `k` -/
+/-- the type code `c` of the types stage: 1 is `UInt64`, 2 `Buf`, 3 `List UInt8`, 4 `Nat`, `k + 5` is row `k` -/
 def fieldSh (rs : List Rec) (c : Nat) : Sh :=
-  if c = 2 then .bf else if c = 3 then .ls else if c = 4 then .nt else if c = 5 then .b8 else if c < 6 then .uw else match rs[c - 6]? with | some r => r.stands | none => .uw
+  if c = 2 then .bf else if c = 3 then .ls else if c = 4 then .nt else if c < 5 then .uw else match rs[c - 5]? with | some r => r.stands | none => .uw
 /-- a field's type as written -/
 def fieldTy : W → FieldTy
   | 3 :: _ => .u64
-  | 38 :: _ => .u8
   | 36 :: _ => .buf
   | 37 :: _ => .list
   | 4 :: _ => .bytes
@@ -216,8 +215,8 @@ def tk (w : UInt64) : Tok := .k w.toNat
 /-- the parser reads the words `w` as the shape `sh` -/
 def Reads (w : W) (sh : Sh) : Prop := ∀ f rest, w.length < f → pTyAtom f (w.map tk ++ rest) = some (.sh sh, rest)
 
-/-- the defs that the types stage puts in front of a program that needs them: the identity on `UInt64`, `Nat`, `UInt8`, `Buf` and `List UInt8` -/
-def Helpers (p : W) : Prop := ∃ a d f b c : Bool, p = (if a then AscSpec.IDDEF else []) ++ (if d then AscSpec.IDDEFK else []) ++ (if f then AscSpec.IDDEFB else []) ++ (if b then BDEF else []) ++ (if c then LDEF else [])
+/-- the defs that the types stage puts in front of a program that needs them: the identity on `UInt64`, on `Buf` and on `List UInt8` -/
+def Helpers (p : W) : Prop := ∃ a d b c : Bool, p = (if a then AscSpec.IDDEF else []) ++ (if d then AscSpec.IDDEFK else []) ++ (if b then BDEF else []) ++ (if c then LDEF else [])
 
 /-- **what the records `rs` say about the program `src`**, from the words the types stage reads on; that the lexer and the earlier stages leave
 the declarations of the text alone is tested, not proved -/
