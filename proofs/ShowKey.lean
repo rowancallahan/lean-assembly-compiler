@@ -18,7 +18,7 @@ theorem same_eq (h : Here x k b n t see d g v) (f : UInt64) : same x f = St.head
   unfold same; exact top_eq h { t with sign := f.toUInt8, stat := 0, left := 0 } rfl rfl (by rw [h.page, u8]) rfl h.last h.top rfl rfl
 theorem line_eq (h : Here x k b n t see d g v) : line x 28 d = t.line := by unfold line; rw [cut_at h.line]; rfl
 /-- the rows of the screen move up -/
-theorem rows_eq (h : Here x k b n t see d g v) (f : Fit t) {r : Text} (hr : r.length ≤ 2 ^ 21) (o : Text) : rows x g (rd x 9 * (2 * rd x 8 + 4)) r o = o ++ last t.size (t.grid ++ r) := by
+theorem rows_eq (h : Here x k b n t see d g v) (f : Fit t) {r : Text} (hr : r.length ≤ 2 ^ 30) (o : Text) : rows x g (rd x 9 * (2 * rd x 8 + 4)) r o = o ++ last t.size (t.grid ++ r) := by
   have zz := h.zz; have gl := f.grid; have z6 := f.z; have vv := h.vv
   have ln := Parse.len_eq (x := r) (by omega)
   generalize rd x 9 * (2 * rd x 8 + 4) = z at zz vv ⊢
@@ -41,7 +41,7 @@ theorem cursor_eq (y : List UInt8) (c : UInt64) (h0 : 0 < c.toNat) (hc : c.toNat
   rw [rowB_row, row_is, Step.row_typing c 3 .typed [] (Seg.all l (by omega)) h0 hc rfl (by omega)]
   unfold cursor linesB; simp only [List.nil_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]; congr 1
 /-- **a key is wanted, and the picture is drawn**: `t'`: the state with the new numbers and the new line `l`; `r`: new rows -/
-theorem show_eq (h : Here x k b n t see d g v) (f : Fit t) {l r : Text} (tl : Typed l) (hl : l.length ≤ 200) (hr : r.length ≤ 2 ^ 21) (t' : St) (c : t'.cols = t.cols) (rw' : t'.rows = t.rows) (e1 : t'.line = l) (e2 : t'.msgs = []) (e3 : t'.grid = last t.size (t.grid ++ r)) :
+theorem show_eq (h : Here x k b n t see d g v) (f : Fit t) {l r : Text} (tl : Typed l) (hl : l.length ≤ 200) (hr : r.length ≤ 2 ^ 30) (t' : St) (c : t'.cols = t.cols) (rw' : t'.rows = t.rows) (e1 : t'.line = l) (e2 : t'.msgs = []) (e3 : t'.grid = last t.size (t.grid ++ r)) :
     show1 x g (rd x 9 * (2 * rd x 8 + 4)) l r t'.head = (Ask.key t' (cursor t.cols.toNat l)).bytes := by
   have hb : t'.bytes = t'.head ++ (l ++ 0 :: (le4 0 ++ last t.size (t.grid ++ r))) := by unfold St.bytes St.tail; rw [e1, e2, e3]; rfl
   have sz : t'.size = t.size := by unfold St.size; rw [c, rw']
@@ -63,7 +63,7 @@ theorem show_eq (h : Here x k b n t see d g v) (f : Fit t) {l r : Text} (tl : Ty
 def St.next (t : St) (sign : UInt8) (l r : Text) : St := { t with sign := sign, stat := 0, left := 0, line := l, msgs := [], grid := Step.last t.size (t.grid ++ r) }
 theorem next_fit (f : Fit t) {l : Text} (tl : Typed l ∧ l.length ≤ 200) (s : UInt8) (r : Text) : Fit (t.next s l r) :=
   ⟨f.c0, f.c1, f.r0, f.z, f.last, f.top, (show 0 < 256 by decide), (show 0 < 2 ^ 32 by decide), tl, Nat.zero_le _, by show (Step.last t.size _).length = t.size; exact Step.last_len _ _ (by rw [List.length_append, f.grid]; omega)⟩
-theorem show_same (h : Here x k b n t see d g v) (f : Fit t) {l r : Text} (tl : Typed l ∧ l.length ≤ 200) (hr : r.length ≤ 2 ^ 21) (s : UInt64) :
+theorem show_same (h : Here x k b n t see d g v) (f : Fit t) {l r : Text} (tl : Typed l ∧ l.length ≤ 200) (hr : r.length ≤ 2 ^ 30) (s : UInt64) :
     show1 x g (rd x 9 * (2 * rd x 8 + 4)) l r (same x s) = (Ask.key (t.next s.toUInt8 l r) (cursor t.cols.toNat l)).bytes := by
   rw [same_eq h]; exact show_eq h f tl.1 tl.2 hr (t.next s.toUInt8 l r) rfl rfl rfl rfl rfl
 /-- what it answers to a key -/
@@ -111,7 +111,7 @@ theorem key_eq (h : Here x k b n t [] d g v) (f : Fit t) (c : UInt8) : key x c.t
   rw [if_neg k13, if_neg k13]
   by_cases k3 : c = 3 ∧ (t.sign ≠ 0 ∨ t.line ≠ [])
   · rw [if_pos (by simpa using k3), if_pos k3]
-    have lr : (linesB t.cols.toNat [.old (.typed t.line), .old (.message (txt "forgotten"))]).length ≤ 2 ^ 21 := by
+    have lr : (linesB t.cols.toNat [.old (.typed t.line), .old (.message (txt "forgotten"))]).length ≤ 2 ^ 30 := by
       have a := Step.line_bytes t.cols.toNat c0 c1 (.typed t.line); have b := Step.line_bytes t.cols.toNat c0 c1 (.message (txt "forgotten"))
       have u := Step.draw_short t.line 0; have w := Step.draw_short (txt "forgotten") 0
       have e : linesB t.cols.toNat [.old (.typed t.line), .old (.message (txt "forgotten"))] = Step.rowsBytes t.cols.toNat [.typed t.line] ++ Step.rowsBytes t.cols.toNat [.message (txt "forgotten")] := by
