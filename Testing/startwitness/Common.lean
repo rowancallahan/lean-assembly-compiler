@@ -97,52 +97,75 @@ def startMem (pc : UInt64) (call : Call) (code input : List UInt8) : Mem :=
   write (write (write (write ∅ pc.toNat code) call.inputAddress.toNat input)
     call.outputAddress.toNat (List.replicate call.outputLength 0)) call.workAddress.toNat (List.replicate call.workLength 0)
 
-/-- what the four reads and the absence need of `startMem`, from `Room` alone -/
-structure MemOk (m : Mem) (pc : UInt64) (call : Call) (code input : List UInt8) : Prop where
-  code : ∀ i (h : i < code.length), m[pc.toNat + i]? = some code[i].toBitVec
-  input : ∀ i (h : i < input.length), m[call.inputAddress.toNat + i]? = some input[i].toBitVec
-  output : ∀ i, i < call.outputLength → (m[call.outputAddress.toNat + i]?).isSome
-  work : ∀ i, i < call.workLength → (m[call.workAddress.toNat + i]?).isSome
-  returnAbsent : m[call.returnAddress.toNat]? = none
+/-- what `StartCorrect` needs of the memory the machine shows -/
+structure MemOk (mem : UInt64 → Option UInt8) (pc : UInt64) (call : Call) (code input : List UInt8) : Prop where
+  code : ∀ i (h : i < code.length), mem (pc + i.toUInt64) = some code[i]
+  input : ∀ i (h : i < input.length), mem (call.inputAddress + i.toUInt64) = some input[i]
+  output : ∀ i, i < call.outputLength → (mem (call.outputAddress + i.toUInt64)).isSome
+  work : ∀ i, i < call.workLength → (mem (call.workAddress + i.toUInt64)).isSome
+  returnAbsent : mem call.returnAddress = none
 
-theorem startMem_ok {machine : Machine} {pc : UInt64} {call : Call} {code input : List UInt8}
-    (r : Room machine pc call code input) : MemOk (startMem pc call code input) pc call code input := by
+/-- the blocks of `Room` are apart, spelled out for `omega` -/
+theorem apart_all {machine : Machine} {pc : UInt64} {call : Call} {code input : List UInt8}
+    (r : Room machine pc call code input) :
+    (Apart (call.inputAddress, call.inputLength) (call.outputAddress, call.outputLength) ∧
+      Apart (call.inputAddress, call.inputLength) (call.workAddress, call.workLength) ∧
+      Apart (call.inputAddress, call.inputLength) (pc, code.length)) ∧
+    (Apart (call.outputAddress, call.outputLength) (call.workAddress, call.workLength) ∧
+      Apart (call.outputAddress, call.outputLength) (pc, code.length)) ∧
+    Apart (call.workAddress, call.workLength) (pc, code.length) := by
   have d := r.disjoint
   simp only [Call.blocks, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-    Apart, List.Pairwise.nil, and_true] at d
-  obtain ⟨⟨dio, diw, dic⟩, ⟨dow, doc⟩, dwc, -⟩ := d
+    List.Pairwise.nil, and_true] at d
+  exact ⟨d.1, d.2.1, d.2.2.1⟩
+
+/-- the map `startMem` shows such a memory -/
+theorem startMem_ok {machine : Machine} {pc : UInt64} {call : Call} {code input : List UInt8}
+    {mem : UInt64 → Option UInt8} (r : Room machine pc call code input) (top : machine.ramEnd ≤ 2 ^ 63)
+    (hmem : ∀ a : UInt64, mem a = ((startMem pc call code input)[a.toNat]?).map UInt8.ofBitVec) :
+    MemOk mem pc call code input := by
+  obtain ⟨⟨dio, diw, dic⟩, ⟨dow, doc⟩, dwc⟩ := apart_all r
+  have inc := r.inRam (pc, code.length) (by simp [Call.blocks])
+  have ini := r.inRam (call.inputAddress, call.inputLength) (by simp [Call.blocks])
+  have ino := r.inRam (call.outputAddress, call.outputLength) (by simp [Call.blocks])
+  have inw := r.inRam (call.workAddress, call.workLength) (by simp [Call.blocks])
   have il := r.inputLength
   have rc := r.returnOutsideCode
-  simp only [Apart] at rc
   obtain ⟨ri, ro, rw'⟩ := r.returnOutsideData
-  simp only [Outside] at ri ro rw'
+  simp only [Apart, Outside] at dio diw dic dow doc dwc rc ri ro rw' inc ini ino inw
   constructor
   · intro i h
+    rw [hmem, add_toNat (by omega)]
     unfold startMem
     rw [write_out _ _ _ _ (by simp; omega), write_out _ _ _ _ (by simp; omega), write_out _ _ _ _ (by omega),
       write_in _ _ _ _ h]
+    simp
   · intro i h
+    rw [hmem, add_toNat (by omega)]
     unfold startMem
     rw [write_out _ _ _ _ (by simp; omega), write_out _ _ _ _ (by simp; omega), write_in _ _ _ _ h]
+    simp
   · intro i h
+    rw [hmem, add_toNat (by omega), Option.isSome_map]
     unfold startMem
     rw [write_out _ _ _ _ (by simp; omega), write_in _ _ _ _ (by simpa using h)]
     rfl
   · intro i h
+    rw [hmem, add_toNat (by omega), Option.isSome_map]
     unfold startMem
     rw [write_in _ _ _ _ (by simpa using h)]
     rfl
-  · unfold startMem
+  · rw [hmem]
+    unfold startMem
     rw [write_out _ _ _ _ (by simp; omega), write_out _ _ _ _ (by simp; omega), write_out _ _ _ _ (by omega),
-      write_out _ _ _ _ (by omega)]
-    exact Std.ExtHashMap.getElem?_empty
+      write_out _ _ _ _ (by omega), Std.ExtHashMap.getElem?_empty]
+    rfl
 
-/-- a state whose memory is `startMem` and whose registers hold what the call asks meets `StartCorrect`.  `top`: the
-highest RAM address; machine-independent. -/
+/-- a state whose memory is `MemOk` and whose registers hold what the call asks meets `StartCorrect` -/
 theorem startCorrect_of {machine : Machine} {s : machine.State} {pc : UInt64} {call : Call} {code input : List UInt8}
-    (r : Room machine pc call code input) (top : machine.ramEnd ≤ 2 ^ 63) (conf : machine.configured s)
+    (r : Room machine pc call code input) (conf : machine.configured s)
     (hpc : (machine.observe s).programCounter = pc)
-    (hmem : ∀ a : UInt64, (machine.observe s).memory a = ((startMem pc call code input)[a.toNat]?).map UInt8.ofBitVec)
+    (ok : MemOk (machine.observe s).memory pc call code input)
     (hra : (machine.observe s).register machine.mapping.returnAddress = call.returnAddress)
     (hia : (machine.observe s).register machine.mapping.inputAddress = call.inputAddress)
     (hil : (machine.observe s).register machine.mapping.inputLength = input.length.toUInt64)
@@ -150,30 +173,11 @@ theorem startCorrect_of {machine : Machine} {s : machine.State} {pc : UInt64} {c
     (hwt : (machine.observe s).register machine.mapping.workTop = call.workAddress + call.workLength.toUInt64)
     (hoa : (machine.observe s).register machine.mapping.outputAddress = call.outputAddress)
     (hor : (machine.observe s).register machine.mapping.outputRoom = call.outputLength.toUInt64) :
-    StartCorrect machine s call code input := by
-  have ok := startMem_ok r
-  have inc := r.inRam (pc, code.length) (by simp [Call.blocks])
-  have ini := r.inRam (call.inputAddress, call.inputLength) (by simp [Call.blocks])
-  have ino := r.inRam (call.outputAddress, call.outputLength) (by simp [Call.blocks])
-  have inw := r.inRam (call.workAddress, call.workLength) (by simp [Call.blocks])
-  have il := r.inputLength
-  simp only at inc ini ino inw
-  have rd : ∀ (a : UInt64) (l : List UInt8), a.toNat + l.length ≤ machine.ramEnd →
-      (∀ i (h : i < l.length), (startMem pc call code input)[a.toNat + i]? = some l[i].toBitVec) →
-      readMemory (machine.observe s) a l.length = some l := by
-    intro a l hl h
-    refine read_of (fun i hi => ?_)
-    rw [hmem, add_toNat (by omega), h i hi]
-    simp
-  have pres : ∀ (a : UInt64) (n : Nat), a.toNat + n ≤ machine.ramEnd →
-      (∀ i, i < n → ((startMem pc call code input)[a.toNat + i]?).isSome) → Present (machine.observe s) a n := by
-    intro a n hn h i hi
-    rw [hmem, add_toNat (by omega), Option.isSome_map]; exact h i hi
-  exact {
-    configured := conf
-    codeLoaded := by rw [hpc]; exact rd pc code inc.2 ok.code
-    inputLoaded := rd _ _ (il ▸ ini.2) ok.input
-    inputLength := il
+    StartCorrect machine s call code input :=
+  { configured := conf
+    codeLoaded := by rw [hpc]; exact read_of ok.code
+    inputLoaded := read_of ok.input
+    inputLength := r.inputLength
     inputSmall := r.inputSmall
     returnRegister := hra
     inputRegister := hia
@@ -187,11 +191,11 @@ theorem startCorrect_of {machine : Machine} {s : machine.State} {pc : UInt64} {c
     workAligned := r.workAligned
     returnOutsideCode := hpc ▸ r.returnOutsideCode
     returnInRam := r.returnInRam
-    returnAbsent := by rw [hmem, ok.returnAbsent]; rfl
+    returnAbsent := ok.returnAbsent
     inRam := hpc ▸ r.inRam
     disjoint := hpc ▸ r.disjoint
-    outputPresent := pres _ _ ino.2 ok.output
-    workPresent := pres _ _ inw.2 ok.work }
+    outputPresent := ok.output
+    workPresent := ok.work }
 
 /-- and nothing less will do: every correct start has `Room` -/
 theorem room_of {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8}

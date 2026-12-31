@@ -1,10 +1,29 @@
 #!/usr/bin/env bash
-# Testing/startwitness/check.sh [Riscv|...]: elaborate the witnesses (not part of the lake build) and show their axioms.
+# Testing/startwitness/check.sh [rv] [x86] [arm] (default: all): elaborate the start witnesses (not part of any lake build)
+# and show their axioms.  Each machine needs its model next to the repository (../deps), as for its headline theorem.
 set -euo pipefail
-H=$(cd "$(dirname "$0")" && pwd); G=$(cd "$H/../.." && pwd); O=$(mktemp -d); cd "$G"
-lake build Spec.Loader Spec.RiscvMachine > "$O/build.log" || { cat "$O/build.log"; exit 1; }
-for f in Common "$@"; do
-  LEAN_PATH="$O:$(lake env printenv LEAN_PATH)" lake env bash -c "LEAN_PATH=$O:\$LEAN_PATH lean -R '$H' -o '$O/$f.olean' '$H/$f.lean'" > "$O/$f.log" || { cat "$O/$f.log"; exit 1; }
-  cat "$O/$f.log"
+H=$(cd "$(dirname "$0")" && pwd); G=$(cd "$H/../.." && pwd)
+run() { # run DIR "LAKE OPTIONS" "TARGETS" FILE...
+  local dir=$1 opt=$2 targets=$3 O; shift 3; O=$(mktemp -d)
+  cd "$G/$dir"
+  lake $opt build $targets > "$O/build.log" || { cat "$O/build.log"; exit 1; }
+  for f in Common "$@"; do
+    lake $opt env bash -c "LEAN_PATH='$O':\$LEAN_PATH lean -R '$H' -o '$O/$f.olean' '$H/$f.lean'" > "$O/$f.log" || { cat "$O/$f.log"; exit 1; }
+    if grep -q "sorry" "$O/$f.log"; then cat "$O/$f.log"; echo "FAIL: sorry"; exit 1; fi
+    # the Sail model has some 150 axioms of its own: count them, list the others
+    python3 -c 'import re,sys
+for n,a in re.findall(r"\x27(\S+)\x27 depends on axioms: \[(.*?)\]", open(sys.argv[1]).read(), re.S):
+    a=[x.strip() for x in a.split(",")]
+    print(n, len(a), "axioms:", a if len(a) < 8 else [x for x in a if x in ("sorryAx","propext","Classical.choice","Quot.sound","Lean.ofReduceBool","Lean.trustCompiler")])' "$O/$f.log"
+  done
+}
+for m in "${@:-rv x86 arm}"; do
+  for n in $m; do
+    case $n in
+      rv) run . "" "Spec.Loader Spec.RiscvMachine" Riscv ;;
+      x86) run Main "-f lakefile-x86.toml --packages=lake-packages-x86.json" "Spec.Loader Spec.X86.Kraken" X86 ;;
+      arm) run Arm/apc "" "Spec.Loader Spec.ARM.DeepMind" Arm ;;
+      *) echo "unknown machine $n"; exit 2 ;;
+    esac
+  done
 done
-if grep -q sorry "$O"/*.log; then echo "FAIL: sorry"; exit 1; fi

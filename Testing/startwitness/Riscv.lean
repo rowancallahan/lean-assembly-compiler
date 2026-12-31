@@ -68,7 +68,8 @@ theorem rv_startCorrect {pc : UInt64} {call : Call} {code input : List UInt8} (r
   have hpc : (riscv.observe (rvState pc call code input)).programCounter = pc := by
     show (riscvObserve (rvState pc call code input)).programCounter = pc
     simp [riscvObserve, rvState, rvRegs, Std.ExtDHashMap.get?_insert]
-  refine ⟨hpc, startCorrect_of r (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) (rv_cfg ..) hpc (fun a => rfl) ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
+  refine ⟨hpc, startCorrect_of r (rv_cfg ..) hpc (startMem_ok r (by show (0x100000000 : Nat) ≤ 2 ^ 63; omega) (fun _ => rfl))
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
   all_goals
     show (riscvObserve (rvState pc call code input)).register _ = _
     simp [riscvObserve, riscvRegister, riscv, riscvMapping, rvState, rvRegs, rvX, Std.ExtDHashMap.get?_insert]
