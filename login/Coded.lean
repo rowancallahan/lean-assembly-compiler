@@ -47,18 +47,18 @@ theorem machine_round_trip (correct : CompileCorrectLoaded machine executable wr
   obtain ⟨f', h'⟩ := machine_seals correct compiled 1 (by decide) hk hn (by rw [show (if (0 : UInt8) = 0 then Xts.encrypt k n p else Xts.decrypt k n p) = Xts.encrypt k n p from rfl, l]; exact hp) (by rw [show (if (0 : UInt8) = 0 then Xts.encrypt k n p else Xts.decrypt k n p) = Xts.encrypt k n p from rfl, l]; exact small) second
   refine ⟨f', ?_⟩
   rw [show (if (1 : UInt8) = 0 then Xts.encrypt k n _ else Xts.decrypt k n (if (0 : UInt8) = 0 then Xts.encrypt k n p else Xts.decrypt k n p)) = p from Xts.decrypt_encrypt k n p (by omega)] at h'; exact h'
-/-- **the machine code opens the header**: its first run gives the key that password and salt make, its second run on that key and the header gives `Header.answer`: a 1 and the disk key exactly if the line is accepted, else a 0 -/
-theorem machine_opens (correct : CompileCorrectLoaded machine executable writable compile) {code : CompiledA} (compiled : compile (SrcC.mk NanoUser.nano.src) = some code) {h line : List UInt8} (hh : h.length = 512) (hl : line.length ≤ 32)
+/-- **the machine code opens the header**: its first run gives the key that password and salt make, its second run on that key and the header gives `Header.answer`: a 1 and the disk key exactly if the line is accepted, else a 0. A line that cannot be a password gets no run: `Header.ask` -/
+theorem machine_opens (correct : CompileCorrectLoaded machine executable writable compile) {code : CompiledA} (compiled : compile (SrcC.mk NanoUser.nano.src) = some code) {h line : List UInt8} (hh : h.length = 512) (hl : Header.Fine line)
     {start : machine.State} {call : Call} (first : Started machine executable writable code (Seal.input 0 (Header.full line ++ Header.salt h) 0 (List.replicate 64 0)) start call) :
     ∃ (d : List UInt8) (finish : machine.State), (Finishes machine start call d finish) ∧ (∀ {start' : machine.State} {call' : Call}, Started machine executable writable code (Seal.input 2 d 0 (Header.body h)) start' call' → ∃ (finish' : machine.State), Finishes machine start' call' (Header.answer h line) finish') := by
-  have ks : (Header.full line ++ Header.salt h).length = 64 := Header.key_length hl (by simp [Header.salt, hh])
+  have ks : (Header.full line ++ Header.salt h).length = 64 := Header.key_length hl.2.1 (by simp [Header.salt, hh])
   have l0 : (Seal.input 0 (Header.full line ++ Header.salt h) 0 (List.replicate 64 0)).length ≤ 2 ^ 20 := by rw [(Seal.at_input 0 ks 0 _).2.2.2.2, List.length_replicate]; decide
   have q := code_computes machine executable writable compile correct code (Seal.input 0 (Header.full line ++ Header.salt h) 0 (List.replicate 64 0)) start call
   rw [Header.first_run hh hl] at q
   obtain ⟨f, r⟩ := q ⟨compiled, seal_fits _ l0, first.started, first.mapped, first.memory, Nat.le_trans (by rw [Header.derive_length]; decide) first.room⟩
   refine ⟨_, f, r, fun {s' c'} second => ?_⟩
   have q := code_computes machine executable writable compile correct code (Seal.input 2 (Header.derive (Header.salt h) line) 0 (Header.body h)) s' c'
-  rw [Header.second_run line hh] at q
+  rw [Header.second_run hh hl] at q
   have b : (Header.body h).length = 448 := by simp [Header.body, hh]
   have l2 : (Seal.input 2 (Header.derive (Header.salt h) line) 0 (Header.body h)).length ≤ 2 ^ 20 := by rw [(Seal.at_input 2 (Header.derive_length _ _) 0 _).2.2.2.2, b]; decide
   refine q ⟨compiled, seal_fits _ l2, second.started, second.mapped, second.memory, Nat.le_trans ?_ second.room⟩

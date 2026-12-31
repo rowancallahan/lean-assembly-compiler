@@ -17,7 +17,7 @@ theorem round_trip86 {code : CompiledA} (compiled : compileNanoX86 (SrcC.mk Nano
       (∀ {start' : x86K.State} {call' : Call}, Started86 code (Seal.input 1 k n c) start' call' → ∃ (finish' : x86K.State), Finishes x86K start' call' p finish') :=
   machine_round_trip C_correct_release_x86K compiled hk hn hp small first
 /-- **the header is opened by the machine code**, in two runs -/
-theorem opens86 {code : CompiledA} (compiled : compileNanoX86 (SrcC.mk NanoUser.nano.src) = some code) {h line : List UInt8} (hh : h.length = 512) (hl : line.length ≤ 32)
+theorem opens86 {code : CompiledA} (compiled : compileNanoX86 (SrcC.mk NanoUser.nano.src) = some code) {h line : List UInt8} (hh : h.length = 512) (hl : Header.Fine line)
     {start : x86K.State} {call : Call} (first : Started86 code (Seal.input 0 (Header.full line ++ Header.salt h) 0 (List.replicate 64 0)) start call) :
     ∃ (d : List UInt8) (finish : x86K.State), (Finishes x86K start call d finish) ∧ (∀ {start' : x86K.State} {call' : Call}, Started86 code (Seal.input 2 d 0 (Header.body h)) start' call' → ∃ (finish' : x86K.State), Finishes x86K start' call' (Header.answer h line) finish') :=
   machine_opens C_correct_release_x86K compiled hh hl first

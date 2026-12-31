@@ -8,15 +8,16 @@
 | `Planes`, `Lanes`, `Rounds`, `Bytes`, `Keys`, `Expand`, `Sealed.lean` | the proof that `seal.lean` does what `Xts.lean` says |
 | `Header.lean` | the header of the disk: how it is made, when a line is accepted; the two runs of the program that open it |
 | `Coded.lean`, `Coded86.lean` | the same for the machine code |
+| `header.py` | makes a header; refuses what cannot be a password; warns below 12 letters. For `disk.py`, when the log-on comes |
 | `build.sh`, `check.sh`, `code.sh`, `test.py`, `host.c` | make it, check the proofs, check them down to the machine code, test it |
 
 **Proved** (`check.sh OUT NANO`):
 * `Seal.seal_is` (`Sealed.lean`): for each key of 64 bytes, each number of a block below 2^64 and each content of up to 512 bytes, a multiple of 64, the program gives exactly `Xts.encrypt`, or `Xts.decrypt`. It is about the text of the program as Lean reads it.
 * `Xts.decrypt_encrypt`: decrypting undoes encrypting, for every key, number and content; and the other way round.
-* `Header.right_opens`: a header made with a password is accepted with that password, and the disk key comes out. For every password, salt and disk key. This is theorem B of `LOGIN.md`.
-* `Header.accepts_iff`: accepted means that the last 384 bytes come out as zeros, and nothing else. **That another password is not accepted is no theorem**: it is an assumption about AES.
-* `Header.first_run`, `second_run`, `answer_first`: two runs of the program on a header of 512 bytes and a line of up to 32 letters answer a 1 and the disk key if the line is accepted, else only a 0. The first run gives the key, which `sys` has to copy into the input of the second.
-* `Header.full_injective`: two different passwords without the letter 0 are two different AES keys.
+* `Header.right_opens`: a header made with a password is accepted with that password, and the disk key comes out. For every password of 1 to 32 letters without the letter 0, every salt and disk key. This is theorem B of `LOGIN.md`.
+* `Header.accepts_iff`: accepted means that the line has 1 to 32 letters, none of them 0, and that the last 384 bytes come out as zeros; nothing else. `Header.refused`: a longer line opens nothing, whatever the header is. It is not cut. **That another password is not accepted is no theorem**: it is an assumption about AES.
+* `Header.first_run`, `second_run`, `answer_first`: two runs of the program on a header of 512 bytes and such a line answer a 1 and the disk key if the line is accepted, else only a 0. The first run gives the key, which `sys` has to copy into the input of the second. **The length is not looked at by the program**: it gets 32 bytes. `sys` has to look before the first run, as `Header.ask` does; `Header.opens` is about both together.
+* `Header.full_injective`: two different passwords are two different AES keys.
 * The definitions give the examples of FIPS 197 (C.3) and the first 32 bytes of vector 10 of IEEE 1619, computed by Lean's kernel.
 
 **The machine code** (`code.sh OUT GREEN`, `Coded.lean` and `Coded86.lean`):
