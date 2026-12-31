@@ -35,12 +35,19 @@ inductive TokG (T : Nat → Bool) (P : List UInt64 → Prop) : List UInt64 → L
   | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : P nm → TokG T P r toks →
       TokG T P (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
 
+/-- the tags of the types stage's output: a source text's, and the conversions 129, 130, 131 (`BldSpec.dot8`) -/
+def okTagB (t : Nat) : Bool := okTag t || (decide (129 ≤ t) && decide (t ≤ 131))
+theorem okTagB_M {t : Nat} (h : okTagB t = true) : okTagM t = true := by
+  unfold okTagB at h; unfold okTagM; simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h ⊢
+  exact h.elim (fun h => .inl (.inl h)) .inr
 /-- what the parser proofs ask for -/
 abbrev TokM := TokG okTagM NmOK
 /-- the same without the marked `def` -/
-abbrev TokL := TokG okTag NmOK
+abbrev TokL := TokG okTagB NmOK
+/-- the tokens of a source text (`DsSpec.ds_id`) -/
+abbrev TokS := TokG okTag NmOK
 /-- what the desugar stages give: no name has a dot -/
-abbrev TokD := TokG okTag NmND
+abbrev TokD := TokG okTagB NmND
 
 theorem TokG.mono {T : Nat → Bool} {P Q : List UInt64 → Prop} (hPQ : ∀ nm, P nm → Q nm) {ts : List UInt64} {toks : List Tok} (h : TokG T P ts toks) : TokG T Q ts toks := by
   induction h with
@@ -49,10 +56,10 @@ theorem TokG.mono {T : Nat → Bool} {P Q : List UInt64 → Prop} (hPQ : ∀ nm,
   | num bs h8 hb _ ih => exact .num bs h8 hb ih
   | id nm hn _ ih => exact .id nm (hPQ nm hn) ih
 
-theorem TokG.toM {P : List UInt64 → Prop} {ts : List UInt64} {toks : List Tok} (h : TokG okTag P ts toks) : TokG okTagM P ts toks := by
+theorem TokG.toM {P : List UInt64 → Prop} {ts : List UInt64} {toks : List Tok} (h : TokG okTagB P ts toks) : TokG okTagM P ts toks := by
   induction h with
   | nil => exact .nil
-  | kw t h5 h14 hok _ ih => exact .kw t h5 h14 (by simp [okTagM, hok]) ih
+  | kw t h5 h14 hok _ ih => exact .kw t h5 h14 (okTagB_M hok) ih
   | num bs h8 hb _ ih => exact .num bs h8 hb ih
   | id nm hn _ ih => exact .id nm hn ih
 

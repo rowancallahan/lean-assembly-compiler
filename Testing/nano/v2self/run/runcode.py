@@ -46,7 +46,8 @@ def nanorun(exe, code, i, o, mb=1024, timeout=600):
     m = re.search(r"a0 = (-?\d+) .*a1 = (\d+) output bytes", p.stderr)
     if not m: raise Crash(f"exit {p.returncode}, no status line: {code} {i}: {p.stderr[-300:]}")
     st = int(m[1]); out = open(o, "rb").read() if os.path.exists(o) else b""; ended = st in (0, 1)
-    if p.returncode != (0 if ended else 1) or (ended and int(m[2]) != len(out)): raise Crash(f"exit {p.returncode}, status {st}, {m[2]} bytes, {len(out)} read: {code} {i}")
+    refused = p.returncode == 4 and st == 1 and not out and os.path.getsize(code) > 500000   # nanorun's own exit code for a compiler's no
+    if not refused and p.returncode != (0 if ended else 1) or (ended and int(m[2]) != len(out)): raise Crash(f"exit {p.returncode}, status {st}, {m[2]} bytes, {len(out)} read: {code} {i}")
     return st, out if ended else b""
 def nanorun_compiled(exe, code, i, o, mb=1024, timeout=600): return verdict(*nanorun(exe, code, i, o, mb, timeout), (code, i))
 def native(exe, src, timeout=600):

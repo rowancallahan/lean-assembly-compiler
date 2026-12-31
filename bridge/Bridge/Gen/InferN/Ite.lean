@@ -26,7 +26,7 @@ theorem sortOk (s : Sh) : (sortOf s == Expr.sort AddOne.L1 || fragEqs.contains (
 set_option maxRecDepth 100000 in
 theorem ite_inf_trS {ph : List (Name × Head)} {Γ' : List Expr} :
     ∀ s : Sh, flatSh s = true → Inf (fragTab ph) fragEqs Γ' (trS s) (sortOf s)
-  | .uw, _ => .of (k := 10) rfl
+  | .uw, _ | .b8, _ | .big, _ => .of (k := 10) rfl
   | .nt, _ => .of (k := 10) rfl
   | .ls, _ => .of (k := 10) rfl
   | .bf, _ => .of (k := 10) rfl

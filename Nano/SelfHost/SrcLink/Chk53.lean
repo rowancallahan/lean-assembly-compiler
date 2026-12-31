@@ -33,13 +33,5 @@ theorem lex413 : lexAll (x413.length + 1) x413 = some w413 := by decide +kernel
 theorem tok413 : tokens w413 = some S413 := by decide +kernel
 theorem nl413 : x413.getLast? = some 10 := by decide +kernel
 theorem chk413 : chkDef (pDef F D413 T413) di413 d413 T414 = true := by decide +kernel
-theorem lex414 : lexAll (x414.length + 1) x414 = some w414 := by decide +kernel
-theorem tok414 : tokens w414 = some S414 := by decide +kernel
-theorem nl414 : x414.getLast? = some 10 := by decide +kernel
-theorem chk414 : chkDef (pDef F D414 T414) di414 d414 T415 = true := by decide +kernel
-theorem lex415 : lexAll (x415.length + 1) x415 = some w415 := by decide +kernel
-theorem tok415 : tokens w415 = some S415 := by decide +kernel
-theorem nl415 : x415.getLast? = some 10 := by decide +kernel
-theorem chk415 : chkDef (pDef F D415 T415) di415 d415 T416 = true := by decide +kernel
 
 end SrcGen

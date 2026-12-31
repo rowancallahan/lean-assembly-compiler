@@ -37,17 +37,18 @@ theorem loopHeadB_of_noNC (res : Sh) {b : X} (h : noNC b = true) : loopHeadB res
 
 /-- the emitter's def form: telescopes over shapes, and a body without `Nat.casesOn` or a literal fuel-loop head -/
 def Form (e : String × X × X) : Prop :=
-  ∃ (ps : List Sh) (res : Sh) (b : X), e.2.1 = Gen.genDef.piX' (ps.map shTy) (shTy res) ∧
+  ∃ (ps : List Sh) (res : Sh) (b : X), (ps.map wSh = ps ∧ wSh res = res) ∧ e.2.1 = Gen.genDef.piX' (ps.map shTy) (shTy res) ∧
     e.2.2 = Gen.genDef.lamX' (ps.map shTy) b ∧
     (noNC b = true ∨ ∃ M i z T s, b = .app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M (shTy res))) (.bv i)) z) (.lam T s))
 
-theorem sigTy_piX' (res : Sh) (ps : List Sh) : sigTy (Gen.genDef.piX' (ps.map shTy) (shTy res)) = some (ps, res) := by
+theorem sigTy_piX' (res : Sh) (ps : List Sh) (h : ps.map wSh = ps ∧ wSh res = res) : sigTy (Gen.genDef.piX' (ps.map shTy) (shTy res)) = some (ps, res) := by
   have := sigTy_piX res (ps.map Ps.sh)
-  simpa [piX_eq, List.map_map, Function.comp_def, psSh] using this
+  have h1 : ps.map (fun p => wSh p) = ps := h.1
+  simpa [piX_eq, List.map_map, Function.comp_def, psSh, h1, h.2] using this
 
 theorem shapeB_of_Form {e : String × X × X} (h : Form e) : shapeB e = true := by
   obtain ⟨n, ty, v⟩ := e
-  obtain ⟨ps, res, b, rfl, rfl, hb⟩ := h
+  obtain ⟨ps, res, b, hcl, rfl, rfl, hb⟩ := h
   have hl : loopHeadB res b = true := by
     rcases hb with hb | ⟨M, i, z, T, s, rfl⟩
     · exact loopHeadB_of_noNC _ hb
@@ -55,12 +56,20 @@ theorem shapeB_of_Form {e : String × X × X} (h : Form e) : shapeB e = true := 
   have := strip_lamX' b (ps.map shTy)
   rw [List.length_map] at this
   unfold shapeB
-  simp [sigTy_piX', this, hl]
+  simp [sigTy_piX' _ _ hcl, this, hl]
 
 variable {sig : String → Option (List Sh × Sh)}
 
+/-- a header without bytes, as shapes -/
+theorem clean_mv {d : DefI} (h : WDef d) : ((mv d.cj d.params).map psSh).map wSh = (mv d.cj d.params).map psSh ∧ wSh d.res = d.res := by
+  have := sigTy_piX d.res (mv d.cj d.params)
+  rw [sigTy_def h] at this
+  simp only [Option.some.injEq, Prod.mk.injEq] at this
+  exact ⟨by rw [List.map_map]; exact this.1.symm, h.2⟩
+
 /-- one def -/
 theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : String)
+    (hcl : WDef di)
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
@@ -92,7 +101,7 @@ theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : Str
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [piX_eq, lamX_eq]
-      exact ⟨_, _, _, rfl, rfl, .inr ⟨_, _, _, _, _, rfl⟩⟩
+      exact ⟨_, _, _, clean_mv hcl, rfl, rfl, .inr ⟨_, _, _, _, _, rfl⟩⟩
     · cases h
   · -- a plain body: `noNC` from `emit_ok`
     simp only [bind, Option.bind] at h
@@ -103,11 +112,11 @@ theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : Str
       obtain ⟨rfl, rfl⟩ := h
       obtain ⟨-, nb, -⟩ := (emit_ok H b _ _ _ _ hb).1
       rw [piX_eq, lamX_eq]
-      exact ⟨_, _, _, rfl, rfl, .inl nb⟩
+      exact ⟨_, _, _, clean_mv hcl, rfl, rfl, .inl nb⟩
     · cases h
 
 /-- the table (the signature hypotheses as in `progOk_emitAll`, without the main) -/
-theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) : ∀ e ∈ o, Form e := by
   obtain ⟨hol, hspec⟩ := emitAll_spec he
@@ -120,7 +129,7 @@ theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
     refine ⟨reserved_res (hres _ hm), ?_⟩
-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
+    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
     intro n hn
     rcases hl : o.lookup n with _ | ⟨ty, v⟩
@@ -131,13 +140,13 @@ theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
   obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
   simp only [Nat.zero_add] at e1
   rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
-  exact emitDef_shapeB _ hD (hD j di e1) hP e3
+  exact emitDef_shapeB _ (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
 
 /-- **`shapeB` for every program the front end accepts** -/
 theorem emitXs_form {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ e ∈ o, Form e := by
-  obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
-  exact emitAll_shapeB he hlen hnd hres
+  obtain ⟨_, _, _, ds, as, _, _, _, ⟨_, _, rfl⟩, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
+  exact emitAll_shapeB (WD_words _) he hlen hnd hres
 
 /-! ## through the renaming (`ProgCkN` checks `ProgCk` on `renameProg o`) -/
 
@@ -162,8 +171,8 @@ theorem renX_lamX' (b : X) : ∀ ss : List Sh,
 
 theorem Form_ren {e : String × X × X} (h : Form e) : Form (renN D e.1, renX D e.2.1, renX D e.2.2) := by
   obtain ⟨n, ty, v⟩ := e
-  obtain ⟨ps, res, b, rfl, rfl, hb⟩ := h
-  refine ⟨ps, res, renX D b, by simp [renX_piX' hD, renX_shTy hD], renX_lamX' hD b ps, ?_⟩
+  obtain ⟨ps, res, b, hcl, rfl, rfl, hb⟩ := h
+  refine ⟨ps, res, renX D b, hcl, by simp [renX_piX' hD, renX_shTy hD], renX_lamX' hD b ps, ?_⟩
   rcases hb with hb | ⟨M, i, z, T, s, rfl⟩
   · exact .inl (noNC_renX b hb)
   · refine .inr ⟨renX D M, i, renX D z, renX D T, renX D s, ?_⟩

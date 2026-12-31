@@ -140,6 +140,8 @@ import Nano.SelfHost.Cert.Defs136
 import Nano.SelfHost.Cert.Defs137
 import Nano.SelfHost.Cert.Defs138
 import Nano.SelfHost.Cert.Defs139
+import Nano.SelfHost.Cert.Defs140
+import Nano.SelfHost.Cert.Defs141
 set_option maxRecDepth 100000
 namespace Cert
 open NanoMain ParSpec
@@ -485,7 +487,7 @@ theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Al
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_336 inp ms hin G)⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_337 inp ms hin G)⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_338 inp ms hin G)⟩,
-   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_339 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, ok_339 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_340 inp ms hin G)⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_341 inp ms hin G)⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_342 inp ms hin G)⟩,
@@ -967,11 +969,26 @@ theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Al
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_818 inp ms hin G)⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_819 inp ms hin G)⟩,
    fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_820 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_821 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_822 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_823 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_824 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_825 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_826 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_827 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_828 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_829 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_830 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_831 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_832 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_833 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_834 inp ms hin G)⟩,
+   fun ms G => ⟨_, rfl, noSelf G (by decide +kernel) (ok_835 inp ms hin G)⟩,
    trivial⟩
 
 /-- **the meaning of C's source text** (ParSpec's parse `PC.all`, `Sem`) is the Lean function `mLean`, up to the buffer capacity -/
 theorem sem_C (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Ref (Sem κC PC.all inp) (Sh.mLean inp) := by
   have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin)
-  have h := sem_of_good (n := 820) (S := Spec820 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
+  have h := sem_of_good (n := 835) (S := Spec835 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
   rwa [Sh.m_map] at h
 end Cert

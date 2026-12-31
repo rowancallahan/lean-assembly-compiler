@@ -28,12 +28,12 @@ theorem Fg.app {a b : W} (ha : Fg a) (hb : Fg b) : Fg (a ++ b) := fun r t h => b
   obtain ⟨tb, h1, h2⟩ := hb r t h
   obtain ⟨ta, h3, h4⟩ := ha _ _ h1
   exact ⟨ta ++ tb, by simpa using h3, by simp [h2, h4]⟩
-theorem Fg.kw (k : UInt64) (h : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true) : Fg [k] := fun r t hr => by
+theorem Fg.kw (k : UInt64) (h : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true) : Fg [k] := fun r t hr => by
   simp at h
   refine ⟨[.k k.toNat], .kw k h.1.1.1 h.1.1.2 h.2 hr, ?_⟩
   simp only [List.mem_singleton, Tok.k.injEq]; intro e; exact h.1.2 (UInt64.toNat_inj.1 e.symm)
-theorem Fg.cons (k : UInt64) (h : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true) {a : W} (ha : Fg a) : Fg (k :: a) := (Fg.kw k h).app ha
-theorem Fg.kws : ∀ (l : W), (l.all fun k => (k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true → Fg l
+theorem Fg.cons (k : UInt64) (h : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true) {a : W} (ha : Fg a) : Fg (k :: a) := (Fg.kw k h).app ha
+theorem Fg.kws : ∀ (l : W), (l.all fun k => (k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true → Fg l
   | [], _ => .nil
   | k :: l, h => by simp only [List.all_cons, Bool.and_eq_true] at h; exact .cons k (by simpa using h.1) (Fg.kws l h.2)
 theorem Fg.id {n : W} (h : IdG n) : Fg n := fun r t hr => by
@@ -41,7 +41,7 @@ theorem Fg.id {n : W} (h : IdG n) : Fg n := fun r t hr => by
 theorem Fg.flat : ∀ (l : List W), (∀ a ∈ l, Fg a) → Fg l.flatten
   | [], _ => .nil
   | a :: l, h => by rw [List.flatten_cons]; exact (h a (by simp)).app (Fg.flat l fun a ha => h a (by simp [ha]))
-theorem Fg.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true) : ∀ (l : List W), (∀ a ∈ l, Fg a) → Fg (TypSpec.sep k l)
+theorem Fg.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true) : ∀ (l : List W), (∀ a ∈ l, Fg a) → Fg (TypSpec.sep k l)
   | [], _ => .nil
   | [a], h => h a (by simp)
   | a :: b :: l, h => by
@@ -97,15 +97,15 @@ theorem flat_byte {m : W} (h : ∀ b ∈ m, b.toNat < 256) : ∀ w ∈ m.flatMap
   · decide
 theorem Tm.app {a b : W} (ha : Tm a) (hb : Tm b) : Tm (a ++ b) := fun n h => by rw [sub_app]; exact (ha n h).app (hb n h)
 theorem Tm.nil : Tm [] := fun _ _ => .nil
-theorem Tm.kws (l : W) (h : (l.all fun k => (k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true) : Tm l := fun n _ => by
+theorem Tm.kws (l : W) (h : (l.all fun k => (k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true) : Tm l := fun n _ => by
   rw [sub_same]
   · exact .kws l h
   · intro w hw; have := List.all_eq_true.1 h w hw; simp only [Bool.and_eq_true] at this
-    have := okTag_le w this.2; omega
+    have := okTagB_le w this.2; omega
 theorem Tm.flat (l : List W) (h : ∀ a ∈ l, Tm a) : Tm l.flatten := fun n hn => by
   rw [sub_flat]; exact .flat _ fun a ha => by obtain ⟨b, hb, rfl⟩ := List.mem_map.1 ha; exact h b hb n hn
-theorem Tm.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true) (l : List W) (h : ∀ a ∈ l, Tm a) : Tm (TypSpec.sep k l) := fun n hn => by
-  rw [sub_sep n k (by intro e; subst e; simp [okTag, H] at hk)]
+theorem Tm.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true) (l : List W) (h : ∀ a ∈ l, Tm a) : Tm (TypSpec.sep k l) := fun n hn => by
+  rw [sub_sep n k (by intro e; subst e; simp [okTagB, okTag, H] at hk)]
   exact .sep k hk _ fun a ha => by obtain ⟨b, hb, rfl⟩ := List.mem_map.1 ha; exact h b hb n hn
 
 /-- the hole, a dot and a name -/
@@ -471,13 +471,19 @@ theorem tail_fg {s : S} (h : SOk s) {p : W} (hp : IdG p) (i : Nat) : Fg (tail s 
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 ha
   exact (Fg.kws _ (by decide)).app (h.flds f (List.mem_of_mem_drop hf) p hp)
 
-theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
+theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true := by
+  by_cases h8 : k = 129 ∨ k = 130 ∨ k = 131
+  · rcases h8 with rfl | rfl | rfl <;> decide
   have : 39 ≤ k ∧ k ≤ 47 := by
     unfold prim at h
     split at h
     · rename_i e; subst e; decide
     split at h
-    · rename_i e; rcases e with rfl | rfl | rfl <;> decide
+    · rename_i e; rcases e with rfl | rfl | rfl | e
+      · decide
+      · decide
+      · decide
+      · exact absurd e h8
     split at h
     · rename_i e; subst e; decide
     split at h
@@ -488,8 +494,8 @@ theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k
   have n5 : k ≠ 5 := by intro e; subst e; simp at a
   have n14 : k ≠ 14 := by intro e; subst e; simp at a
   have n1 : k ≠ 1 := by intro e; subst e; simp at a
-  simp [n5, n14, n1, okTag]; omega
-theorem op_tag {k : UInt64} (h : isOp k = true) : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
+  simp [n5, n14, n1, okTagB, okTag]; omega
+theorem op_tag {k : UInt64} (h : isOp k = true) : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true := by
   simp only [isOp, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, UInt64.le_iff_toNat_le, UInt64.reduceToNat] at h
   have e : ∀ c : UInt64, k = c → k.toNat = c.toNat := fun c e => by rw [e]
   have n5 : k ≠ 5 := by intro e; subst e; revert h; decide
@@ -502,7 +508,7 @@ theorem op_tag {k : UInt64} (h : isOp k = true) : ((k != 5) && (k != 14) && (k !
     · exact .inr (.inr (.inl (e _ h)))
     · exact .inr (.inr (.inr (.inl (e _ h))))
     · exact .inr (.inr (.inr (.inr h)))
-  simp [n5, n14, n1, okTag]; omega
+  simp [n5, n14, n1, okTagB, okTag]; omega
 
 theorem drop8_g : ∀ {r : W}, TokQ r → TokQ (r.dropWhile (· == 8))
   | [], h => h
@@ -858,7 +864,7 @@ theorem plain_g : ∀ (ts : W) (d : Nat), TokQ ts → Fg (plainTy d ts).1 ∧ To
     · exact ⟨.nil, h⟩
     · split
       · rename_i hk
-        have hk' : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
+        have hk' : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true := by
           rcases hk with rfl | rfl | rfl | rfl | rfl | ⟨a, b⟩
           · decide
           · decide
@@ -870,7 +876,7 @@ theorem plain_g : ∀ (ts : W) (d : Nat), TokQ ts → Fg (plainTy d ts).1 ∧ To
             have n5 : k ≠ 5 := by intro e; subst e; simp at a
             have n14 : k ≠ 14 := by intro e; subst e; simp at a
             have n1 : k ≠ 1 := by intro e; subst e; simp at a
-            simp [n5, n14, n1, okTag]; omega
+            simp [n5, n14, n1, okTagB, okTag]; omega
         have g := plain_g r (if k = 6 then d + 1 else if k = 7 then d - 1 else d) (g_tail h (by simp only [Bool.and_eq_true] at hk' ⊢; exact hk'.1.1))
         exact ⟨.cons k hk' g.1, g.2⟩
       · exact ⟨.nil, h⟩
@@ -1326,8 +1332,8 @@ theorem noTy_tok {ts : W} {toks : List Tok} (h : TokT ts toks) : ∀ f, noTy f t
       have l : k.toNat ≤ 99 := by
         have : ¬ (99 : UInt64) < k := of_decide_eq_false h.1.1
         rw [UInt64.lt_iff_toNat_lt] at this; simp only [UInt64.reduceToNat] at this; omega
-      have ok : okTag k.toNat = true := by
-        unfold dsTag at hk; simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hk
+      have ok : okTagB k.toNat = true := by
+        unfold dsTag at hk; rw [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hk
         rcases hk with hk | hk
         · exact hk
         · omega

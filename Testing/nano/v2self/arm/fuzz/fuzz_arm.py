@@ -76,7 +76,7 @@ def norm_rv(res, out):
     m = RV_RE.search(err)
     if not m: return ('CRASH', rc)
     st, n = int(m.group(1)), int(m.group(2))
-    if rc != (0 if st in (0, 1) else 1): return ('CRASH', rc)
+    if rc != (0 if st in (0, 1) else 1) and (rc, st, n) != (4, 1, 0): return ('CRASH', rc)   # 4: refused
     if st not in (0, 1): return ('ST', st)
     data = read(out)
     if len(data) != n: return ('CRASH', 'len')

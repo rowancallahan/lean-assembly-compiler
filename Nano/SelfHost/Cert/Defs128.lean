@@ -8,43 +8,59 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_754 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 754) :
-    Spec754 inp (defMean inp κC ms PC.d754) := by
-  intro a0 a1 a2
-  refine defMean_den (C.g35 a0 a1 a2) PC.b754 ([.b a0, .b a1, .w a2] ++ List.replicate 15 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b754
+theorem ok_759 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 759) :
+    Spec759 inp (defMean inp κC ms PC.d759) := by
+  intro a0
+  refine defMean_den (C.g33 a0) PC.b759 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b759
   den_unfold
   den
 
-theorem ok_755 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 755) :
-    Spec755 inp (defMean inp κC ms PC.d755) := by
-  intro a0 a1 a2
-  refine defMean_den (C.g43 a0 a1 a2) PC.b755 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b755
+theorem ok_760 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 760) :
+    Spec760 inp (defMean inp κC ms PC.d760) := by
+  intro a0
+  refine defMean_den (C.g34a a0) PC.b760 ([.b a0] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b760
   den_unfold
   den
 
-theorem ok_756 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 756) :
-    Spec756 inp (defMean inp κC ms PC.d756) := by
+theorem ok_761 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 761) :
+    Spec761 inp (defMean inp κC ms PC.d761) := by
+  intro a0
+  refine defMean_den (C.g34h a0) PC.b761 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b761
+  den_unfold
+  den
+
+theorem ok_762 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 762) :
+    Spec762 inp (defMean inp κC ms PC.d762) := by
+  intro a0
+  refine defMean_den (C.g34z a0) PC.b762 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b762
+  den_unfold
+  den
+
+theorem ok_763 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 763) :
+    Spec763 inp (defMean inp κC ms PC.d763) := by
+  intro a0
+  refine defMean_den (C.g34b a0) PC.b763 ([.b a0] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b763
+  den_unfold
+  den
+
+theorem ok_764 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 764) :
+    Spec764 inp (defMean inp κC ms PC.d764) := by
+  intro a0
+  refine defMean_den (C.g34c a0) PC.b764 ([.b a0] ++ List.replicate 4 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b764
+  den_unfold
+  den
+
+theorem ok_765 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 765) :
+    Spec765 inp (defMean inp κC ms PC.d765) := by
   intro a0 a1
-  refine defMean_den (C.g71 a0 a1) PC.b756 ([.b a0, .b a1] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b756
-  den_unfold
-  den
-
-theorem ok_757 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 757) :
-    Spec757 inp (defMean inp κC ms PC.d757) := by
-  intro a0 a1 a2 a3
-  refine defMean_den (C.g72 a0 a1 a2 a3) PC.b757 ([.b a0, .b a1, .b a2, .w a3] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b757
-  den_unfold
-  den
-
-theorem ok_758 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 758) :
-    Spec758 inp (defMean inp κC ms PC.d758) := by
-  intro a0 a1 a2
-  refine defMean_den (C.g74 a0 a1 a2) PC.b758 ([.b a0, .b a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b758
+  refine defMean_den (C.g34f a0 a1) PC.b765 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b765
   den_unfold
   den
 

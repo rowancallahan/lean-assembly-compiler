@@ -182,7 +182,7 @@ theorem nok_call {d : Name} {i : Nat} {Γ : List Sh} {n : String} {ls : List Nat
 end
 
 theorem inert_shTy : ∀ s : Sh, inert (shTy s) = true
-  | .uw | .nt | .ls | .bf => by simp [shTy, inert, U]
+  | .uw | .b8 | .big | .nt | .ls | .bf => by simp [shTy, inert, U]
   | .p a b => by simp [shTy, ExprSpec.apps, inert, inert_shTy a, inert_shTy b]
 
 /-! ## subterms, and the decision-term shape -/

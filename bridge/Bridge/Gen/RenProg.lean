@@ -250,7 +250,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil, renX]
     rcases hv : rec Γ v with _ | sv <;> rw [hv] at hx
     · simp at hx
-    rcases sv with _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
+    rcases sv with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
     rw [h _ _ _ hv]
     simp only at hx ⊢
     by_cases hc : A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r
@@ -414,8 +414,9 @@ theorem sigTy_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (x : 
       split at h
       · rename_i s hs
         cases h
-        rw [shOf_eq _ _ hs, renX_shTy hD]
-        exact XshProg.sigTy_shTy s
+        have e := shOf_eq _ _ hs
+        rw [e] at hs
+        rw [e, renX_shTy hD, XshProg.sigTy_shTy, show wSh s = s from Option.some.inj ((XshProg.shOf_shTy s).symm.trans hs)]
       · cases h
 
 section prog

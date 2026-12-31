@@ -28,7 +28,7 @@ theorem xsh_le {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {x : X} 
   | step _ ih => exact xsh_mono ih
 
 theorem flatSh_all : ∀ s : Sh, flatSh s = true
-  | .uw | .nt | .ls | .bf => rfl
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
   | .p a b => by simp [flatSh, flatSh_all a, flatSh_all b]
 
 theorem sc_eapps (k : Nat) : ∀ (as : List Expr) (f : Expr), sc k (Engine.apps f as) = (sc k f && as.all (sc k))
@@ -55,7 +55,7 @@ theorem sc_kapp {n : Nat} (c : Name) (L : List Expr) (hL : ∀ e ∈ L, sc n e =
 
 /-- `N` on a shape's type: constants and applications -/
 theorem sc_N_shTy {Γ : List Sh} {n : Nat} {d : Name} : ∀ (s : Sh) (i : Nat), sc n (N d i Γ (shTy s)) = true
-  | .uw, _ | .nt, _ | .bf, _ => by simp [shTy, U, N, sc]
+  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ => by simp [shTy, U, N, sc]
   | .ls, _ => by simp [shTy, N, sc]
   | .p a b, i => by
     rw [show shTy (.p a b) = ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b] from rfl,
@@ -63,11 +63,11 @@ theorem sc_N_shTy {Γ : List Sh} {n : Nat} {d : Name} : ∀ (s : Sh) (i : Nat), 
     simp [sc_eapps, N, sc, spArgs, size, sc_N_shTy a, sc_N_shTy b]
 
 theorem sc_tr_shTy {n : Nat} : ∀ s : Sh, sc n (tr (shTy s)) = true
-  | .uw | .nt | .bf | .ls => by simp [shTy, U, tr, sc]
+  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [shTy, U, tr, sc]
   | .p a b => by simp [shTy, ExprSpec.apps, tr, sc, sc_tr_shTy a, sc_tr_shTy b]
 
 theorem noNC_shTy : ∀ s : Sh, noNC (shTy s) = true
-  | .uw | .nt | .bf | .ls => by simp [shTy, U, noNC, outside]
+  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [shTy, U, noNC, outside]
   | .p a b => by simp [shTy, ExprSpec.apps, noNC, outside, noNC_shTy a, noNC_shTy b]
 
 /-! ## binder stacks -/
@@ -537,6 +537,7 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
       | cons p ps => rw [hp] at hph; simp only [List.head?_cons, Option.some.injEq] at hph; subst hph; rfl
     refine ⟨call_ok hn (.inl hs) ?_, by simp⟩
     rw [← mv_map, hps]; exact XL_mv d.cj (by simpa [psSh] using XL_cons hfv na)
+  con := fun _ _ _ _ _ _ ne => ⟨ne.1, by simp⟩
   nil := by
     refine ⟨fun _ _ => ⟨nilL_ok sig _, by simp⟩, fun _ _ => ?_⟩
     have hb : VType.primSig "bnew" = some ([], .bf) := rfl

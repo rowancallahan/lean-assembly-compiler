@@ -42,7 +42,7 @@ theorem AN_casesThm (n : Name) (Γ : List Sh) (a b S : Sh) (rhs : Expr) (l : Lis
     AN (casesThm n Γ a b S rhs :: l) = ((auxNameOf? (n.str "eq")).toList) ++ AN l := by
   simp only [AN, List.filterMap_cons, casesThm]; cases auxNameOf? (n.str "eq") <;> rfl
 theorem shN_ne_eq : ∀ s : Sh, shN s ≠ "eq"
-  | .uw | .nt | .ls | .bf => by decide
+  | .uw | .b8 | .big | .nt | .ls | .bf => by decide
   | .p a b => by
     intro h
     have := congrArg String.toList h

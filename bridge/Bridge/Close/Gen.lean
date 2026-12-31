@@ -22,11 +22,15 @@ open Bridge.Real.NanoDen (nm nm2)
 
 /-- an inhabitant of a shape's type (the witnesses `cases_step` asks for) -/
 def inhS : Sh → Expr
-  | .uw => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
+  | .uw | .b8 | .big => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
   | .nt => Real.NanoLDen.litC 0
   | .ls => Real.NanoDen.encL []
   | .bf => .const (nm "bnew") []
   | .p a b => mkTe (trS a) (trS b) (inhS a) (inhS b)
+
+theorem inhS_w : ∀ s : Sh, inhS (wSh s) = inhS s
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .p a b => by simp only [wSh, inhS, trS_w, inhS_w a, inhS_w b]
 
 /-- the shape whose type is `e` -/
 def shOfE : Expr → Option Sh

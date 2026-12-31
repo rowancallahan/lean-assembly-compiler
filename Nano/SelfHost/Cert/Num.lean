@@ -12,6 +12,7 @@ import Nano.SelfHost.Cert.Num9
 import Nano.SelfHost.Cert.Num10
 import Nano.SelfHost.Cert.Num11
 import Nano.SelfHost.Cert.Num12
+import Nano.SelfHost.Cert.Num13
 namespace Cert
 
 theorem all_part {α : Type} {a : Nat} {l : List α} {f : α → Bool} (h1 : ((l.drop a).take 64).all f = true)
@@ -31,11 +32,12 @@ theorem all_parts {α : Type} {l : List α} {f : α → Bool}
     (h9 : ((l.drop 576).take 64).all f = true)
     (h10 : ((l.drop 640).take 64).all f = true)
     (h11 : ((l.drop 704).take 64).all f = true)
-    (h12 : (l.drop 768).all f = true) : l.all f = true :=
-  all_part h0 (all_part h1 (all_part h2 (all_part h3 (all_part h4 (all_part h5 (all_part h6 (all_part h7 (all_part h8 (all_part h9 (all_part h10 (all_part h11 (h12))))))))))))
+    (h12 : ((l.drop 768).take 64).all f = true)
+    (h13 : (l.drop 832).all f = true) : l.all f = true :=
+  all_part h0 (all_part h1 (all_part h2 (all_part h3 (all_part h4 (all_part h5 (all_part h6 (all_part h7 (all_part h8 (all_part h9 (all_part h10 (all_part h11 (all_part h12 (h13)))))))))))))
 
 /-- **C's numerals mean what Lean's mean** (NumSpec, on its AST) -/
 theorem num_ok : NumSpec.numOkP PC.all = true := by
-  rw [NumSpec.numOkP, all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6 num_7 num_8 num_9 num_10 num_11 num_12]; decide +kernel
+  rw [NumSpec.numOkP, all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6 num_7 num_8 num_9 num_10 num_11 num_12 num_13]; decide +kernel
 
 end Cert

@@ -13,19 +13,43 @@ open Bridge.Real.NanoTiny (spine_c)
 
 /-! ## types and binders -/
 
-theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some s
-  | .uw | .nt | .bf | .ls => rfl
-  | .p a b => by simp [shTy, ExprSpec.apps, sigTy.shOf, shOf_shTy a, shOf_shTy b]
+/-- a header without bytes (`ExprSpec.DefI.words`) -/
+def WDef (d : DefI) : Prop := d.params.map wPs = d.params ∧ wSh d.res = d.res
+def WD (ds : List DefI) : Prop := ∀ d ∈ ds, WDef d
+theorem wSh_idem : ∀ s : Sh, wSh (wSh s) = wSh s
+  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
+  | .p a b => by simp only [wSh, wSh_idem a, wSh_idem b]
+theorem wPs_idem (p : Ps) : wPs (wPs p) = wPs p := by cases p <;> simp [wPs, wSh_idem]
+theorem WD_words (ds : List DefI) : WD (ds.map DefI.words) := fun d hd => by
+  obtain ⟨d0, -, rfl⟩ := List.mem_map.1 hd
+  exact ⟨by simp [DefI.words, List.map_map, Function.comp_def, wPs_idem], wSh_idem _⟩
 
-theorem sigTy_shTy : ∀ s : Sh, sigTy (shTy s) = some ([], s)
-  | .uw | .nt | .bf | .ls => rfl
-  | .p a b => by simp [shTy, ExprSpec.apps, sigTy, sigTy.shOf, shOf_shTy a, shOf_shTy b]
+theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some (wSh s)
+  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
+  | .p a b => by simp [shTy, ExprSpec.apps, sigTy.shOf, shOf_shTy a, shOf_shTy b, wSh]
 
-theorem sigTy_piX (r : Sh) : ∀ ps : List Ps, sigTy (piX ps (shTy r)) = some (ps.map psSh, r)
+theorem sigTy_shTy : ∀ s : Sh, sigTy (shTy s) = some ([], wSh s)
+  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
+  | .p a b => by simp [shTy, ExprSpec.apps, sigTy, sigTy.shOf, shOf_shTy a, shOf_shTy b, wSh]
+
+theorem sigTy_piX (r : Sh) : ∀ ps : List Ps, sigTy (piX ps (shTy r)) = some (ps.map fun p => wSh (psSh p), wSh r)
   | [] => sigTy_shTy r
   | p :: ps => by
     show sigTy (.pi (shTy (psSh p)) (piX ps (shTy r))) = _
     simp [sigTy, shOf_shTy, sigTy_piX r ps]
+theorem sigTy_def {d : DefI} (h : WDef d) : sigTy (piX (mv d.cj d.params) (shTy d.res)) = some ((mv d.cj d.params).map psSh, d.res) := by
+  rw [sigTy_piX, h.2]
+  congr 2
+  refine List.map_congr_left fun p hp => ?_
+  have hp := mv_mem.1 hp
+  have e : wPs p = p := by
+    obtain ⟨i, hi⟩ := List.getElem?_of_mem hp
+    have := congrArg (·[i]?) h.1
+    simp only [List.getElem?_map, hi, Option.map_some, Option.some.injEq] at this
+    exact this
+  cases p with
+  | sh s => simpa [wPs, psSh] using e
+  | _ => rfl
 
 theorem ctx_binders : ∀ (s : Nat) (ps : List Ps) (bs : Bs), ctx (binders s ps bs) = (ps.map psSh).reverse ++ ctx bs
   | _, [], bs => by simp [binders]
@@ -83,6 +107,7 @@ theorem emitDef_ty {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
 
 /-- **one def**: its table entry passes `entryOkB` from some fuel on -/
 theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+    (hcl : WDef di)
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
@@ -138,7 +163,7 @@ theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
       have e1 := hkz k (by omega); have e2 := hks k (by omega); have e3 := hkz (k + 1) (by omega)
       have e4 := hks (k + 1) (by omega)
       simp only [List.length_reverse, List.length_map, List.length_cons] at sz ss'
-      simp only [Gen.entryOkB, sigTy_piX, List.length_map, strip_lamX]
+      simp only [Gen.entryOkB, sigTy_def hcl, List.length_map, strip_lamX]
       rw [xsh_apps]
       simp only [xshApp, spine_c]
       have hbl' : (mv di.cj (binders 0 di.params []).reverse).reverse.length = di.params.length := hbl
@@ -157,7 +182,7 @@ theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
       obtain ⟨⟨kb, hkb⟩, nb, sb⟩ := (emit_ok H b _ _ _ _ hb).1
       simp only [Option.getD_some, hctx] at hkb sb
       refine ⟨kb, fun k' hk => ?_⟩
-      simp [Gen.entryOkB, sigTy_piX, strip_lamX, Gen.bodyOkB, hkb k' hk, nb]
+      simp [Gen.entryOkB, sigTy_def hcl, strip_lamX, Gen.bodyOkB, hkb k' hk, nb]
     · cases h
 /-! ## the table -/
 
@@ -231,7 +256,7 @@ theorem fuel_all {o : List (String × X × X)} {P : Nat → String × X × X →
     · exact h2 k' (by omega) e' he'
 
 /-- **GenOkF's syntactic half for an emitted table** -/
-theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) (hmain : sigOf o "m" = some ([.ls], .ls)) :
     ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
@@ -246,7 +271,7 @@ theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
     refine ⟨reserved_res (hres _ hm), ?_⟩
-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
+    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
     intro n hn
     rcases hl : o.lookup n with _ | ⟨ty, v⟩
@@ -258,7 +283,7 @@ theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (St
     obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
     simp only [Nat.zero_add] at e1
     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
-    exact emitDef_ok hD (hD j di e1) hP e3
+    exact emitDef_ok (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
   obtain ⟨K, hK⟩ := fuel_all hent
   have hmn : "m" ∉ resNames := by decide
   have hx : XOK (sigOf o) [.ls] (ExprSpec.apps (.c "m" []) [.bv 0]) .ls :=
@@ -293,7 +318,7 @@ theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok
 theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ (t0 ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA),
       lexN src = some t0 ∧ DsSpec.ds t0 = some ts ∧ tokens ts = some toks ∧
-      pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) ∧ NumSpec.numOkP as = true ∧
+      (∃ ds0, pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds0, as) ∧ ds = ds0.map DefI.words) ∧ NumSpec.numOkP as = true ∧
       emitAll ds 0 as (sideLets toks, sideNils toks) = some o ∧
       (o.map (·.1)).Nodup ∧ (∀ e ∈ o, reserved e.1 = false) ∧ ds.length = as.length ∧
       ∃ dm, ds[as.length - 1]? = some dm ∧ dm.name = [109] ∧ dm.params = [.inp] ∧ dm.res = .ls := by
@@ -307,8 +332,11 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
     simp only at h
   · cases h
-  have hm : ∃ dl, ds.getLast? = some dl ∧ isMain dl = true := by
-    cases hl : ds.getLast? with
+  have hlen0 : ds.length = as.length := by simpa using pDefs_len _ _ _ _ hpd
+  have hpd' := hpd
+  generalize hds : ds.map DefI.words = dw at h
+  have hm : ∃ dl, dw.getLast? = some dl ∧ isMain dl = true := by
+    cases hl : dw.getLast? with
     | none => simp [hl] at h; cases h
     | some dl =>
       cases hmd : isMain dl
@@ -318,7 +346,7 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+    rcases he : emitAll dw 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
     rw [ite_eq_left trivial] at h
@@ -333,7 +361,7 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     rotate_left
     · rw [ite_eq_right hfn] at h; exact absurd h (hthrow _ _ _)
     rw [ite_eq_left hfn] at h
-    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) ds[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
+    by_cases hsig : (Option.map (fun d => (d.name, d.params, d.res)) dw[as.length - 1]? == some ([109], [Ps.inp], Sh.ls)) = true
     rotate_left
     · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
     rw [ite_eq_left hsig] at h
@@ -348,12 +376,12 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     have ho : o' = o := by cases h; rfl
     subst ho
     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
-    have hlen : ds.length = as.length := by simpa using pDefs_len _ _ _ _ hpd
-    refine ⟨ws, ts, toks, ds, as, by first | rfl | assumption, by first | rfl | assumption, by first | rfl | assumption, hpd, hn, he, hnd, ?_, hlen, ?_⟩
+    have hlen : dw.length = as.length := by rw [← hds, List.length_map]; exact hlen0
+    refine ⟨ws, ts, toks, dw, as, by first | rfl | assumption, by first | rfl | assumption, by first | rfl | assumption, ⟨ds, hpd, hds.symm⟩, hn, he, hnd, ?_, hlen, ?_⟩
     · intro e hm
       simp only [List.any_eq_false] at hres
       simpa using hres e.1 (List.mem_map.mpr ⟨e, hm, rfl⟩)
-    · cases hd : ds[as.length - 1]? with
+    · cases hd : dw[as.length - 1]? with
       | none => simp [hd] at hsig
       | some d =>
         simp only [hd, Option.map_some, beq_iff_eq, Option.some.injEq, Prod.mk.injEq] at hsig
@@ -366,11 +394,11 @@ passes NumSpec, emits, distinct non-reserved names) and its table has `m : List 
 makes `progOkB kf o` (every def's `xsh` and `bodyOkB`, no primitive or reserved names, main's `xsh`) and `sigFlatB o` true. -/
 theorem progOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
-  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
-  exact progOk_emitAll he hlen hnd hres hmain
+  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, ⟨ds0, hpd, rfl⟩, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+  exact progOk_emitAll (WD_words _) he hlen hnd hres hmain
 
 /-- a header's signature is in the emitted table -/
-theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     {i : Nat} {d : DefI} (hi : ds[i]? = some d) : sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
   obtain ⟨-, hspec⟩ := emitAll_spec he
@@ -378,7 +406,7 @@ theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String 
   obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
   simp only [Nat.zero_add] at e1
   rw [hi] at e1; cases e1
-  simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_piX]
+  simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
 
 end
 

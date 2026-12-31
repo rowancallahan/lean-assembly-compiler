@@ -11,6 +11,7 @@ open Bridge.Gen.XshOk Bridge.Gen.XshProg
 /-- a strengthening of `emitDef_ann`: a loop-shaped stripped body has both arms annotated -/
 theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List DefI} {di : DefI} {b : Na}
     {ty v : X}
+    (hcl : WDef di)
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
@@ -54,7 +55,7 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
         rw [hctx]; rfl
       rw [hctx'] at hks
       refine ⟨max kz ks, fun k' hk ps res bb h1 h2 ls Mo fi z' T s' hb => ?_⟩
-      rw [sigTy_piX] at h1
+      rw [sigTy_def hcl] at h1
       simp only [Option.some.injEq, Prod.mk.injEq] at h1
       obtain ⟨rfl, rfl⟩ := h1
       rw [List.length_map, strip_lamX] at h2
@@ -72,7 +73,7 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
       obtain ⟨rfl, rfl⟩ := h
       obtain ⟨-, nb, -⟩ := (emit_ok H b _ _ _ _ hb).1
       refine ⟨0, fun k' hk ps res bb h1 h2 ls Mo fi z' T s' hb' => ?_⟩
-      rw [sigTy_piX] at h1
+      rw [sigTy_def hcl] at h1
       simp only [Option.some.injEq, Prod.mk.injEq] at h1
       obtain ⟨rfl, rfl⟩ := h1
       rw [List.length_map, strip_lamX] at h2
@@ -81,7 +82,7 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
       simp [noNC, outside] at nb
     · cases h
 
-theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) :
     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
@@ -97,7 +98,7 @@ theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (Str
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
     refine ⟨reserved_res (hres _ hm), ?_⟩
-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
+    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
     intro n hn
     rcases hl : o.lookup n with _ | ⟨ty, v⟩
@@ -112,7 +113,7 @@ theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (Str
     obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
     simp only [Nat.zero_add] at e1
     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
-    exact lpS_emitDef_ann2 hD (hD j di e1) hP e3
+    exact lpS_emitDef_ann2 (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
   exact fuel_all (P := fun k' e => ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
       ∀ ls Mo fi z T s, bb = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) →
         annOk (sigOf o) k' ps.reverse z = true ∧ annOk (sigOf o) k' (.nt :: ps.reverse) s = true) hent
@@ -121,8 +122,8 @@ theorem lpS_emitXs_ann2 {src : List UInt8} {o : List (String × X × X)} (h : em
     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
       ∀ ls Mo fi z T s, bb = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) →
         annOk (sigOf o) k' ps.reverse z = true ∧ annOk (sigOf o) k' (.nt :: ps.reverse) s = true := by
-  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
-  exact lpS_annTable2 he hlen hnd hres
+  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, ⟨ds0, hpd, rfl⟩, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+  exact lpS_annTable2 (WD_words _) he hlen hnd hres
 
 end Bridge.Gen.Ann
 
@@ -252,8 +253,8 @@ theorem lpCtx_ann {o : List (String × X × X)} (h : ∃ src, emitXs src = .ok o
   have hsig := hc.sig
   have hbody := hc.body
   simp only at hsig hbody
-  obtain ⟨ps0, res0, b0, hty0, -, -⟩ := Gen.ShapeB.emitXs_form hsrc e0 he0
-  have hs0 : sigTy e0.2.1 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0
+  obtain ⟨ps0, res0, b0, hcl, hty0, -, -⟩ := Gen.ShapeB.emitXs_form hsrc e0 he0
+  have hs0 : sigTy e0.2.1 = some (ps0, res0) := by rw [hty0]; exact Gen.ShapeB.sigTy_piX' res0 ps0 hcl
   have hs1 := Gen.RenProg.sigTy_ren (renDom_res hres) _ _ hs0
   rw [hsig] at hs1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs1)

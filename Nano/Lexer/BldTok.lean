@@ -115,7 +115,7 @@ theorem simple_tok {ts w r : W} (ht : TokLG ts) (h : simple ts = some (w, r)) : 
     obtain ⟨r2, hc, h⟩ := Option.map_eq_some_iff.1 h
     cases h
     have s2 := close_suf _ _ _ _ hc
-    exact ⟨sl_fg hr (nm_suf q.2) s2, (s1.trans s2).trans (Suf.one (k := 7) rfl (by decide) (by decide))⟩
+    exact ⟨sl_fg hr (q.2.elim nm_suf nm_suf) s2, (s1.trans s2).trans (Suf.one (k := 7) rfl (by decide) (by decide))⟩
   · cases h
 
 theorem elems_tok : ∀ (f : Nat) (ts w r : W), TokLG ts → elems f ts = some (w, r) → FragG w ∧ Suf ts r
@@ -167,7 +167,7 @@ theorem noCons_tok : ∀ (f : Nat) (ts : W), ts.length < f → TokLG ts → has 
       simp only [has] at h
       rw [ite_eq_right (by omega), e] at h
       simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne] at h
-      exact ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, fun hr => noCons_tok f r (by omega) hr h.2⟩
+      exact ⟨h.1.1.1.1, h.1.1.1.2, fun hr => noCons_tok f r (by omega) hr h.2⟩
     cases ht with
     | nil => exact .nil
     | kw t h5 hf' hk h0 => exact .kw t h5 hf' hk ((IH (a := [t]) (by simp [splitTok, h5, hf'])).2.2 h0)

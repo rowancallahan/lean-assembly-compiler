@@ -23,7 +23,7 @@ roots = ["terms_lemmas"]
 [[lean_lib]]
 name = "Trial"
 srcDir = "../.."
-roots = ["Companion", "ProofLemmas", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
+roots = ["Companion", "ProofLemmas", "ListRules", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
 
 [[lean_lib]]
 name = "NatRules"

@@ -18,7 +18,7 @@ theorem ShapeCode.nt_code {h : Buf} {c : UInt64} (r : ShapeCode h c .nt) : c = 4
 
 /-- v9's width word is `cw` of the decoded shape (code 0 counts 1) -/
 theorem v9_cw {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) :
-    (if w < 5 then 1 else bget h ((d6 + d8) + 3 * (w - 5) + 2)) = (cw o).toUInt64 := by
+    (if w < 5 then 1 else if 16383 < w then 1 else bget h ((d6 + d8) + 3 * (w - 5) + 2)) = (cw o).toUInt64 := by
   cases o with
   | none => simp only [ShOpt] at r; subst r; rfl
   | some s =>
@@ -28,9 +28,12 @@ theorem v9_cw {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) :
     | bf => rfl
     | ls => rfl
     | nt => rfl
-    | pr h5 _ _ _ hw _ _ =>
+    | b8 => rfl
+    | big => rfl
+    | pr h5 h6 _ _ hw _ _ =>
       have : ¬ w < 5 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
-      simp only [this, ite_false, hw, cw, Sh.width]
+      have t2 : ¬ 16383 < w := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
+      simp only [this, t2, ite_false, hw, cw, Sh.width]
 
 theorem tok_cell_num {h : Buf} {p : UInt64} {toks : List Tok} (r : TokAt h p toks) {v : Nat} {rest : List Tok}
     (e : toks = .num v :: rest) : bget h (d11 + p) = 5 := by
@@ -113,7 +116,7 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       obtain ⟨_, a1, a2, a3⟩ := rB.2.2 i hilt
       simp only [c2g 21 (by decide), hi1, hj1, rc 1 (by decide), rc 2 (by decide)] at hs ⊢
       generalize hwv : bget g (d9 + 4 * i.toUInt64 + 2) = wv at hs a2 ⊢
-      replace a2 : ShOpt g (if wv = 0 then 4 else wv) (some ((st.binds[i]'hilt).sh.getD .nt)) := a2.toNt
+      replace a2 : ShOpt g (if wv = 0 then 4 else wv) (some ((st.binds[i]'hilt).sh.getD .nt)) := a2.toNt0
       generalize (if wv = 0 then (4 : UInt64) else wv) = wv at hs a2 ⊢
       have es2 : ShTabAgree g (bset g1 3 P) := fun j a _ => by rw [c2g j (by omega), s21.2 j (by omega) (by omega)]
       have ev9 : v9 (bset g1 3 P) wv = bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64 := by
