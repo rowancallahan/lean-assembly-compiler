@@ -1,9 +1,15 @@
 # Trees: types that contain themselves
 
-A plan for the owner; nothing is built, nothing decided. **M** measured, **C** computed, **E** estimate, **?** not checked.
+A plan; nothing is built. **The owner decided on 2026-12-30 (about 23:45 UTC); see the next section.** **M** measured, **C** computed, **E** estimate, **?** not checked.
 Example: `inductive Expr | num (n : UInt64) | add (a b : Expr)`.
 
 **Recommended first version:** every tree has one owner; reading is lent and free of charge; a second use that keeps the tree gets a copy. It never refuses a program for sharing, frees everything, and needs no counters. Counting comes second, at exactly the places where the copies stand.
+
+## Decided
+1. **Copy first** ("For now, we can make a copy. It just needs to be correct"); counting later.
+2. It may be a little slower than Lean.
+3. How a tree is represented in the middle is ours to choose: one built-in type at first. What counts is the same answer, and if the output bytes are a representation of a tree, it must be the correct one. **So the proof tool's theorem per program, against the user's own `inductive`, belongs to the feature: without it a step is not finished.**
+4. The bytes of section 5 are accepted as the start ("I'm going to go through these and make more clear decisions later"): numbers in the classic representation, lowest byte first, each type in its own width (`UInt8` 1 byte, `UInt64` 8; floats, if they ever come, IEEE 754); a structure is its fields in order without gaps; an enum one byte for the case; a tree that byte, then its fields; a list its length as 8 bytes, then the elements. No feature that writes such bytes by itself is built yet: a program writes them with its own code.
 
 ## 1. Twenty programs
 `Testing/nano/trees/Trees.lean`, all checked by Lean, none needs well-founded recursion (C).
@@ -53,18 +59,17 @@ A call that keeps one number costs 64 bytes (M, lists): 1 GB carries about 16 mi
 A program is still `List UInt8 → List UInt8`. A tree lives only inside, so the headline does not change, and blocks, sizes, copies and counts are free to choose. What must be true: the output is that of the Lean program.
 **The certificate for Lean's kernel:** (a) all user trees become one built-in type (a number, two parts), as structures become pairs today, and the theorem speaks about that version; or (b) the program's own `inductive` goes in: says more, and is the largest new piece (MEMORY_DESIGN.md). I would take (a) first; whether the bridge can do it: **?**
 
-**Bytes, a proposal** (`Testing/nano/trees/Bytes.lean`; change it as you like):
+**Bytes** (`Testing/nano/trees/Bytes.lean`; the start, `MUST_FIX_TYPE_ENCODING.md` stays open):
 
-    def u64 (n : UInt64) : Bytes := [n.toUInt8, (n >>> 8).toUInt8, .., (n >>> 56).toUInt8]      -- the lowest byte first
-    def Pt.enc (p : Pt) : Bytes := u64 p.x ++ u64 p.y                     -- a structure: its fields in order, no gaps
-    def Colour.enc : Colour → Bytes | .red => [0] | .green => [1]         -- an enum: one byte, in the order of the declaration
-    def Expr.enc : Expr → Bytes                                           -- a tree: that byte, then the fields, a part in its place
-      | .num n => 0 :: u64 n
-      | .add a b => 1 :: a.enc ++ b.enc
-    -- a list: its length as u64, then the elements
+    def u8 (n : UInt8) : Bytes := [n]
+    def u64 (n : UInt64) : Bytes := [n.toUInt8, (n >>> 8).toUInt8, .., (n >>> 56).toUInt8]
+    def list (enc : α → Bytes) (l : List α) : Bytes := u64 l.length.toUInt64 ++ l.flatMap enc
+    def Colour.enc : Colour → Bytes | .red => [0] | .green => [1] | .blue => [2]
+    def Tag.enc (t : Tag) : Bytes := u8 t.kind ++ t.colour.enc ++ list u8 t.name ++ u64 t.id
+    def Expr.enc : Expr → Bytes | .num n => 0 :: u64 n | .tag t => 1 :: t.enc | .add a b => 2 :: a.enc ++ b.enc
 
-**Proved** for `Expr`: two different trees never give the same bytes, and the end of a tree can be seen from the bytes (`enc_inj`; Lean's standard axioms only). With this, a later `m : List UInt8 → Expr` could have the headline "the output is `(m input).enc`".
-Open for you: 8 bytes for every number, or fewer for small ones; the lowest byte first, or the highest; a name or version of the type in front.
+**Proved** (`Clear`) for each of these, so for a tree with a structure that holds a byte, an enum and a list: different values never give the same bytes, and the end of a value can be seen from the bytes. Lean's standard axioms `propext` and `Quot.sound`; lists shorter than 2^64.
+Not said yet: what a program does with bytes from outside that are no value. A later `m : List UInt8 → Expr` could have the headline "the output is `(m input).enc`".
 
 ## 6. Steps
 E, by comparison: lists step 1 was 2,393 lines of proof and 28 KB; freeing lists changed about 17,000 lines.
@@ -82,5 +87,5 @@ E, by comparison: lists step 1 was 2,393 lines of proof and 28 KB; freeing lists
 **The biggest risk** is step 2: the meaning gets a new kind of value, and every stage that lists the kinds has to be proved again. Next is the lending of parts in step 4: a list has none.
 **Smaller start:** steps 1 to 3 with "keep all until the end": right answers, enough for one tree per run, not for a loop.
 
-## For the owner to decide
-1. Copy first and count later, or count at once? 2. May a program be slower than in Lean because of copies, if `why` says where? 3. The kernel's view: one built-in type, or the program's own? 4. The bytes of section 5.
+**Before step 2** the one unknown is tried out: can the bridge take the built-in tree type? A day at most.
+Step 1 has begun: `CASES.md`.
