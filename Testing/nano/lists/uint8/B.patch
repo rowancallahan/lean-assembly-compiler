@@ -8547,6 +8547,19 @@ index c3d9637d8..c19c4c6c0 100644
  def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
  def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}, {d.cj}⟩"
  def bl (l : List Bool) : String := s!"[{", ".intercalate (l.map toString)}]"
+diff --git a/Testing/nano/lists/run.sh b/Testing/nano/lists/run.sh
+index 17977ae4a..75d0079a9 100755
+--- a/Testing/nano/lists/run.sh
++++ b/Testing/nano/lists/run.sh
+@@ -25,4 +25,8 @@ python3 "$H/building/pairs.py" "$B/check" "$O/free" "$O/pairs"          # each f
+ if [ "$(uname -m)" = x86_64 ] && command -v qemu-aarch64 aarch64-linux-gnu-gcc > /dev/null; then python3 "$H/building/targets.py" "$O/free" "$O/pairs" 300 "$SEED"; else echo "SKIP targets.py: needs an x86-64 host, qemu-aarch64 and aarch64-linux-gnu-gcc"; fi
+ python3 "$H/building/bldplant.py" "$O/bldplant"
+ python3 "$H/building/people.py" "$B/check" "$O/free" "$O/people" | tail -1
++# 6. UInt8 as a type (uint8/, Testing/notes/UINT8.md): rules against Lean, machine code against Lean, code takes what the rules take, planted mistakes
++python3 "$H/uint8/fuzz.py" "$B/check" "$O/u8" 900 "$SEED" | tail -1
++python3 "$H/uint8/machine.py" "$B/check" "$O/free" "$O/u8m" 600 "$SEED" | tail -1
++python3 "$H/uint8/plant.py" "$R" "$O/u8plant"
+ echo "lists: OK"
 diff --git a/Testing/nano/v2self/B2.sha256 b/Testing/nano/v2self/B2.sha256
 index 5fda16d3e..ab9ecb1ad 100644
 --- a/Testing/nano/v2self/B2.sha256
@@ -8554,6 +8567,22 @@ index 5fda16d3e..ab9ecb1ad 100644
 @@ -1 +1 @@
 -2068fe19160dfa6217f113a47155b6a5ecf9ba8da54e08ac54536018e6a1b491
 +7b8bfa530ca2a76c3790e1da11bcd96218f3439d8c695453a072438ff4c5ff1c
+diff --git a/Testing/nano/v2self/arm/SHA256SUMS b/Testing/nano/v2self/arm/SHA256SUMS
+index f1a4aabce..3969cfb61 100644
+--- a/Testing/nano/v2self/arm/SHA256SUMS
++++ b/Testing/nano/v2self/arm/SHA256SUMS
+@@ -1,3 +1,3 @@
+-65ceb2ee79c67283206c4eff84238a93fa68e16d685c54d63db67cd62dedf6b3  B2_arm.bin
++84c64b346713b2c2d6fa0953856ca0cbe69f8a360c65d6f14b9d44d407aa5cca  B2_arm.bin
+ 2dfc381f3e28871fb4b8e1cd6d34314d37fa5c3b104b5b5cf3fe8b25b4f92970  rv2arm_rv.bin
+ 8335d2d4b30f8cbd0e03b4c6f95f68e5dc680c0f48e9e7585345cd9dbee40ea0  rv2arm_arm.bin
+diff --git a/Testing/nano/v2self/native_arm/SHA256SUMS b/Testing/nano/v2self/native_arm/SHA256SUMS
+index 39e9900eb..ba06d64ad 100644
+--- a/Testing/nano/v2self/native_arm/SHA256SUMS
++++ b/Testing/nano/v2self/native_arm/SHA256SUMS
+@@ -1 +1 @@
+-56fec3b7b589952e8b8a62581b36e24652df81570ad866078a101bcc9ef4275c  GA_arm.bin
++0e1b680a3a6bfd1888da16765cf60213fefb12f9cace6b0893892b17918fba6f  GA_arm.bin
 diff --git a/Testing/nano/v2self/srclink/gen.lean b/Testing/nano/v2self/srclink/gen.lean
 index 8b8bf0b84..d2415d325 100644
 --- a/Testing/nano/v2self/srclink/gen.lean
@@ -8726,6 +8755,65 @@ index 7461967aa..c0170cc1c 100644
    else e66 x t v d i b h (e64 x (e12 t p i))
  
  -- a def with too many places.  t: the words, p: the byte of each, z: the parser's input, g: what e100 says
+diff --git a/Testing/notes/LISTS.md b/Testing/notes/LISTS.md
+index 745c694ef..56e707fa2 100644
+--- a/Testing/notes/LISTS.md
++++ b/Testing/notes/LISTS.md
+@@ -112,7 +112,7 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
+ * The rules against Lean: every program with up to three operations of the forms (125,758 different programs, 36,002 accepted), on the final rules: 0 wrong.
+ * Code against rules, word for word: 2,490 programs, 0 different.
+ * The finished machine code against Lean: 90 cases, 900 random programs (two thirds spoiled) and 16 with structures, enums, `Bool` and `Option`: 230 accepted, 0 wrong values, 0 out of memory, 0 compiled without frees.
+-* The compiler compiles itself to a fixed point: 851,852 bytes on RISC-V, together with the constant texts and the growing lists.
++* The compiler compiles itself to a fixed point: 851,852 bytes on RISC-V at step 2, together with the constant texts and the growing lists.
+ * The compiler run on ARM gives the same bytes for its own source as on RISC-V.
+ * 9 planted mistakes in the rules, each found by the 111 cases and 600 random programs. All this is a gate step now: `Testing/nano/lists/run.sh`, part 5.
+ * The rule test (`check .. own`) runs ownership too: rules and compiler give the same verdict on 1,767 programs (13 refused by ownership).
+@@ -123,8 +123,8 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
+ * Built by Lean: the certificates, the source link, `SrcFacts`, Joint, JointLean, CleanStop, JointAccept; the 16 headline statements are as pinned, with Lean's three axioms. Not run yet for step 2: the gate, the RISC-V, ARM and x86 closes (`JointClose*`).
+ * The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
+ 
+-## Step 3: the plan (no code yet)
+-`UInt8` as a type is in a work tree: [UINT8.md](UINT8.md).
++## Step 3: the plan
++**Step 3a, `UInt8` as a type, is in the compiler:** [UINT8.md](UINT8.md); 865,080 bytes, 13,228 more than step 2.
+ In the main theorem a `UInt8` stands as a `UInt64` below 256. That this is the user's `UInt8` rests on the rules, the tests and, per program, on the proof tool: UINT8.md, "What the main theorem says".
+ 
+ The proof tool (`Testing/trialexport`) proves lists written with their elements (`[a, b]`). It has no theorem yet for list patterns with a result list
+diff --git a/Testing/notes/UINT8.md b/Testing/notes/UINT8.md
+index f1d0e5d2a..61d4c88ab 100644
+--- a/Testing/notes/UINT8.md
++++ b/Testing/notes/UINT8.md
+@@ -1,5 +1,5 @@
+ # `UInt8` as a type (step 3a of the lists)
+-**State:** in a work tree, saved as `Testing/nano/lists/uint8/B.patch`; not part of the build. Proved there: lexer, parser, expression layer, bridge. The compiler compiles itself (865,080 bytes). Not finished: certificates, Joint, ARM, x86-64, the gate.
++**State:** in the compiler, 865,080 bytes; it compiles itself. Built: certificates, source link, bridge, `Joint`, `JointLean`, `JointAccept`, `CleanStop`. Not built yet: the RISC-V, ARM and x86-64 packages. The gate has not run. The proof tool has no rule for it yet.
+ 
+ ## What `UInt8` means in Lean (checked for all 65,536 pairs, `facts.lean`)
+ | | as `UInt64` |
+@@ -48,4 +48,4 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
+ | `plant.py` | 10 planted mistakes, all found by `fuzz.py`. One of them (an element that is a `UInt64` taken without `.toUInt8`) was not found at first: `fuzz.py` had no such program |
+ 
+ ## Another way, not taken
+-A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `A.patch` at 1a17e76d2.
++A stage of its own in front of the parser that knows the type of every name and writes `UInt64`: about 45 KB of compiler instead of 4, and `a * b / c` would need parentheses. Its rules and tests: `Testing/nano/lists/uint8/A.patch` in commit 1a17e76d2.
+diff --git a/Testing/scripts/not_in_gate.txt b/Testing/scripts/not_in_gate.txt
+index 4445ab446..fe1e428f4 100644
+--- a/Testing/scripts/not_in_gate.txt
++++ b/Testing/scripts/not_in_gate.txt
+@@ -31,11 +31,8 @@ Testing/nano/listparam/proto_spec.py | tool | prototype for LIST_PARAM.md, kept
+ Testing/nano/lists/building/bldcode.lean | part | built and run by lists/run.sh
+ Testing/nano/lists/building/ex.py | tool | by hand: every small expression with the forms that build lists, rules against Lean (5 operations: hours); lists/run.sh runs random ones
+ Testing/nano/lists/building/handpairs.py | tool | by hand: list forms with a hand-written memory routine on three targets; needs built modules of Main/ (its header)
+-Testing/nano/lists/uint8/facts.lean | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
+-Testing/nano/lists/uint8/fuzz.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
+-Testing/nano/lists/uint8/machine.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
+-Testing/nano/lists/uint8/plant.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
+-Testing/nano/lists/uint8/small.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
++Testing/nano/lists/uint8/facts.lean | tool | by hand: what each operator on UInt8 means, all pairs of bytes (prints a table)
++Testing/nano/lists/uint8/small.py | tool | by hand: complete small sets of programs with UInt8, rules against Lean (minutes to hours); lists/run.sh runs random ones
+ Testing/nano/memory/byhand/show.lean | tool | prints what an entry of a table of routines needs for a program (MEMORY_INTERFACE.md), no verdict
+ Testing/nano/memory/occurs.lean | tool | counts how often the forms of OWN_SHARE.md could be used, no verdict
+ Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 diff --git a/bridge/Bridge/Close/Avoid.lean b/bridge/Bridge/Close/Avoid.lean
 index cf2eb8119..155370545 100644
 --- a/bridge/Bridge/Close/Avoid.lean
