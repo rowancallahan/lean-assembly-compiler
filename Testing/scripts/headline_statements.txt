@@ -333,19 +333,22 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               (out.length ≤ call.outputLength →
                 ∃ (finishState : Proven.Top.armDM.State), ExprSpec.Finishes Proven.Top.armDM startState call out finishState)
 
-## JointCloseRV.nano_outcome_full_rv 2483005908
+## JointCloseRV.nano_outcome_full_rv 577579203
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration)
   (envPre : ConLeche.Env),
   ExprSpec.emitXs src = Except.ok o ∧ Bridge.Close.PreludeOk pre envPre →
     ∃ (S : Joint.EmittedModel V envPre o),
       ∀ (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Proven.Top.Call),
-        NanoMain.compileC { text := src } = Option.some compiled ∧
-            Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧ call.workLength / 8 ≤ call.outputLength →
+        NanoMain.compileC { text := src } = Option.some compiled ∧ Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input →
           ∃ (finishState : Proven.Top.riscv.State),
-            (∃ (out : List UInt8), S.MainDenotes input out ∧ NanoMain.EndsWith Proven.Top.riscv startState call out finishState) ∨
-              NanoMain.StopsWith Proven.Top.riscv Proven.Top.Alloc.oomFlag startState call finishState
+            (∃ (out : List UInt8),
+                S.MainDenotes input out ∧ out.length ≤ call.outputLength ∧ NanoMain.EndsWith Proven.Top.riscv startState call out finishState) ∨
+              (∃ (out : List UInt8),
+                  S.MainDenotes input out ∧
+                    call.outputLength < out.length ∧ NanoMain.StopsWith Proven.Top.riscv NanoMain.roomStatus startState call finishState) ∨
+                NanoMain.StopsWith Proven.Top.riscv Proven.Top.Alloc.oomFlag startState call finishState
 
-## JointCloseRV.nano_outcome_rv 542207775
+## JointCloseRV.nano_outcome_rv 1114088278
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration)
   (envPre : ConLeche.Env),
   ExprSpec.emitXs src = Except.ok o ∧ Bridge.Close.PreludeOk pre envPre →
@@ -357,8 +360,10 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
             ∃ (out : List UInt8),
               S.MainDenotes input out ∧
                 out.length ≤ call.workLength / 8 ∧
-                  (out.length ≤ call.outputLength →
-                    ∃ (finishState : Proven.Top.riscv.State), NanoMain.EndsWith Proven.Top.riscv startState call out finishState)
+                  ((call.outputLength < out.length ∧
+                      ∃ (finishState : Proven.Top.riscv.State), NanoMain.StopsWith Proven.Top.riscv NanoMain.roomStatus startState call finishState) ∨
+                    out.length ≤ call.outputLength ∧
+                      ∃ (finishState : Proven.Top.riscv.State), NanoMain.EndsWith Proven.Top.riscv startState call out finishState)
 
 ## JointCloseRV.nano_stop_memory_rv 3469803016
 ∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Proven.Top.Call),
