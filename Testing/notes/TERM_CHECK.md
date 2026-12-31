@@ -49,10 +49,11 @@ from an older green, so they accept fewer programs):
   runs both front ends on every text and fails if only the compiler accepts one (`Testing/nano/v2self/numrule/accept.py`).
   Since 2026-12-27 this is a theorem: `ExprSpec.emitXs_of_accept` (ACCEPT.md).
 
-* **9 known differences since lists can be built (step 2 of LISTS.md), the first ones in `terms_baseline.txt`.** They are in three programs of `probeset/narrow` that nano refused before:
-  p189 and p206 give back their input, p266 reads `[1, 2]`. nano copies the input with three hidden defs (`%l`, `%j`, `%e`) that have no Lean def, and writes `[1, 2]` as `put (put [] 1) 2`.
-  **For such programs this check says nothing:** it has no rule for them. The values agree with Lean on test inputs, and `lists/building/rules.py` tests these forms.
-  To do: prove once that the three hidden defs together give back their list, and use it as a rule, as for `@`. The full mode has not been run since step 2; it can find more programs of this kind.
+* **Lists that a program builds** (`::`, `++`, `[a, b]`, a returned input; since step 2 of LISTS.md). nano copies with hidden defs (`%l`, `%j` for the input, `%k`, `%a` for a built list, `%e` for `[]`) and writes `[1, 2]` as
+  `put (put [] 1) 2`. The hidden defs must be exactly the defs `cpI`, `apI`, `cpB`, `apB`, `nilO` of `terms_lemmas.lean`, as for `@`; then two lemmas say what they are: a copy is `o ++ x` (`apI_eq`, `apB_eq`), a `put` is `o ++ [b]` (`put_eq`).
+  Column `proved-lists`. **The proof is for lists shorter than 2^64 bytes:** the index is a `UInt64`, a longer list would be copied wrong. The input has at most 2^20 bytes.
+  Mistakes that must be reported (`LISTS` in terms.py, with SABOTAGE=1): the last byte lost, the first, reversed, one byte more, elements in another order, `[7] ++ x` for `x ++ [7]`.
+  **Not covered:** a def by cases on a list (`| [] => .. | b :: t => ..`). It becomes a loop with other parameters, and no program of this check's sets has one that nano takes; `lists/building/rules.py` compares their values.
 
 ## 2. What the normaliser does, and what is trusted
 
