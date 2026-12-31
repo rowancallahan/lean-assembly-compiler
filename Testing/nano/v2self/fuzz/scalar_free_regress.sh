@@ -13,7 +13,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 cc -O2 "$V/run/nanorun.c" -o "$W/nanorun"
 riscv64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_rv.c" -o "$W/shim_rv"
 QA=$(command -v qemu-aarch64-static || command -v qemu-aarch64); QR=$(command -v qemu-riscv64-static || command -v qemu-riscv64)
-[ -x "$V/arm/shim_arm" ] || aarch64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_arm.c" -o "$V/arm/shim_arm"
+[ "$V/arm/shim_arm" -nt "$V/run/shim/shim_arm.c" ] || aarch64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_arm.c" -o "$V/arm/shim_arm"
 X86=0; if [ "$(uname -m)" = x86_64 ]; then X86=1; cc -O2 "$V/run/shim/shim_x86.c" -o "$W/shim_x86"
   python3 "$V/native_x86/build_jx86.py" > /dev/null
   "$W/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$W/jx86.bin" > /dev/null 2>&1 || true
