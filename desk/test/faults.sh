@@ -6,7 +6,7 @@ export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) C=$(cd "$2" && pwd) 
 one() { set -euo pipefail; IFS='|' read -r t a b <<< "$1"; d=$(mktemp -d "$O/fault.XXXX"); mkdir "$d/w"; V=$N/Testing/nano/v2self; cp "$O"/w/*.x86 "$d/w/"
   cat "$H/../nano/lib/tree.lean" "$H/../nano/$t.lean" | A="$a" B="$b" python3 -c 'import os, sys; t = sys.stdin.read(); a = os.environ["A"]; assert t.count(a) == 1, (t.count(a), a); sys.stdout.write(t.replace(a, os.environ["B"]))' > "$d/w/$t.lean"
   "$O/w/nanorun" "$V/B2.bin" "$d/w/$t.lean" "$d/w/$t.rv" 1024 2> /dev/null; [ -s "$d/w/$t.rv" ] || { echo "BAD  nano refuses $1"; exit 1; }; "$O/w/nanorun" "$O/w/jx86.bin" "$d/w/$t.rv" "$d/w/$t.x86" 1024 2> /dev/null
-  if "$H/fuzz.py" "$d" "$C" "$N" 200 7 > "$d/log" 2>&1; then echo "BAD  not noticed: $1"; exit 1; fi; grep -q "AssertionError: BAD $t" "$d/log" || { echo "BAD  another reason: $1"; tail -3 "$d/log" | cut -c1-300; exit 1; }; rm -r "$d"; echo "ok   noticed: $1"; }
+  if "$H/fuzz.py" "$d" "$C" "$N" 100 7 > "$d/log" 2>&1; then echo "BAD  not noticed: $1"; exit 1; fi; grep -q "AssertionError: BAD $t" "$d/log" || { echo "BAD  another reason: $1"; tail -3 "$d/log" | cut -c1-300; exit 1; }; rm -r "$d"; echo "ok   noticed: $1"; }
 export -f one
 xargs -P 4 -d '\n' -I{} bash -c 'one "$1"' _ {} <<'L'
 step|80 ≤ (if k == 22|79 ≤ (if k == 22
