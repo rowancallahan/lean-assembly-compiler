@@ -146,4 +146,181 @@ theorem start_exists : StartCorrect quitter someStart
 #print axioms empty_input_inside_work
 #print axioms always_gives_up
 #print axioms start_exists
+/-! ## Round four: the lines that are to ENTER Spec
+
+`RunsTo`, `StartReturns` are copied word for word from `Nano/Main/ReturnTo.lean` of commit aa67a710 (WEIRD.md A5; the file
+is not in d65598eb).  `NamedProgram`, `memoryRoom`, `Serves` are the lines of `Testing/membound/Clause.lean` (branch
+keep_round1_membound), except that the list is a parameter here: `CompileServes` is `Serves named`. -/
+
+inductive RunsTo (machine : Machine) (address : UInt64) : machine.State → machine.State → Prop
+  | stop {state} : (machine.observe state).programCounter = address → RunsTo machine address state state
+  | step {state next finish} : (machine.observe state).programCounter ≠ address → machine.step state = some next →
+      RunsTo machine address next finish → RunsTo machine address state finish
+
+structure StartReturns (machine : Machine) (state : machine.State) (call : Call) (code input : List UInt8) :
+    Prop where
+  configured : machine.configured state
+  codeLoaded : readMemory (machine.observe state) (machine.observe state).programCounter code.length = some code
+  inputLoaded : readMemory (machine.observe state) call.inputAddress input.length = some input
+  inputLength : call.inputLength = input.length
+  inputSmall : input.length ≤ maxInput
+  returnRegister : (machine.observe state).register machine.mapping.returnAddress = call.returnAddress
+  inputRegister : (machine.observe state).register machine.mapping.inputAddress = call.inputAddress
+  lengthRegister : (machine.observe state).register machine.mapping.inputLength = input.length.toUInt64
+  workRegister : (machine.observe state).register machine.mapping.workAddress = call.workAddress
+  workTopRegister : (machine.observe state).register machine.mapping.workTop =
+    call.workAddress + call.workLength.toUInt64
+  outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
+  outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
+  codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
+  returnAligned : call.returnAddress.toNat % 4 = 0
+  workAligned : call.workAddress.toNat % 8 = 0
+  returnOutsideCode : Apart (call.returnAddress, 4) ((machine.observe state).programCounter, code.length)
+  returnInRam : machine.ramStart ≤ call.returnAddress.toNat ∧ call.returnAddress.toNat + 4 ≤ machine.ramEnd
+  returnOutside : ∀ block ∈ call.blocks (machine.observe state).programCounter code.length, Outside call.returnAddress block
+  inRam : ∀ block ∈ call.blocks (machine.observe state).programCounter code.length,
+    machine.ramStart ≤ block.1.toNat ∧ block.1.toNat + block.2 ≤ machine.ramEnd
+  disjoint : (call.blocks (machine.observe state).programCounter code.length).Pairwise Apart
+  outputPresent : Present (machine.observe state) call.outputAddress call.outputLength
+  workPresent : Present (machine.observe state) call.workAddress call.workLength
+
+structure NamedProgram where
+  text : String
+  meaning : List UInt8 → List UInt8
+
+def memoryRoom (inputLength : Nat) : Nat := 65536 + 64 * inputLength
+
+def Serves (named : List NamedProgram) {P : Type} [Program P] (compile : P → Option CompiledA) (ofText : List UInt8 → P) : Prop :=
+  ∀ p ∈ named,
+    (∀ input, input.length ≤ maxInput → Program.run (ofText p.text.toUTF8.toList) input = some (p.meaning input)) ∧
+    ∃ compiled, compile (ofText p.text.toUTF8.toList) = some compiled ∧
+      ∀ input, input.length ≤ maxInput → memoryNeeded compiled input ≤ memoryRoom input.length
+
+/-- 10. A caller whose return address is not a multiple of 4 is not spoken of: neither today nor with the new lines. -/
+theorem odd_caller {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8}
+    (odd : call.returnAddress.toNat % 4 ≠ 0) :
+    ¬ StartCorrect machine s call code input ∧ ¬ StartReturns machine s call code input :=
+  ⟨fun h => odd h.returnAligned, fun h => odd h.returnAligned⟩
+
+open Classical in
+/-- what is left of a compiler that knows the texts of the list and refuses every other program -/
+noncomputable def only {P : Type} (named : List NamedProgram) (ofText : List UInt8 → P)
+    (compile : P → Option CompiledA) : P → Option CompiledA :=
+  fun p => if ∃ q ∈ named, p = ofText q.text.toUTF8.toList then compile p else none
+
+/-- 11. Every correct compiler that serves the list can be cut down to the list: still correct, still serving. -/
+theorem only_the_named {P : Type} [Program P] (machine : Machine) (named : List NamedProgram) (ofText : List UInt8 → P)
+    (compile : P → Option CompiledA) (correct : CompileCorrect machine compile) (serves : Serves named compile ofText) :
+    CompileCorrect machine (only named ofText compile) ∧ Serves named (only named ofText compile) ofText := by
+  refine ⟨?_, fun p hp => ⟨(serves p hp).1, ?_⟩⟩
+  · intro α β program compiled f eI eO a s call h
+    have : compile program = some compiled := by
+      unfold only at h; split at h
+      · exact h
+      · cases h
+    exact correct program compiled f eI eO a s call this
+  · obtain ⟨c, hc, hm⟩ := (serves p hp).2
+    exact ⟨c, by unfold only; rw [ite_eq_left ⟨p, hp, rfl⟩]; exact hc, hm⟩
+
+open Classical in
+/-- the named texts as `compile` does them; every OTHER program becomes `junk`, with a claim of more memory than there is -/
+noncomputable def elsewhere {P : Type} (named : List NamedProgram) (ofText : List UInt8 → P) (machine : Machine)
+    (junk : P → List UInt8) (compile : P → Option CompiledA) : P → Option CompiledA :=
+  fun p => if ∃ q ∈ named, p = ofText q.text.toUTF8.toList then compile p
+    else some ⟨junk p, 1, fun _ => [.alloc (machine.ramEnd + 1)]⟩
+
+/-- 12. The list protects only itself: any other program may be compiled into ANY bytes, and both lines hold. -/
+theorem junk_elsewhere {P : Type} [Program P] (machine : Machine) (named : List NamedProgram) (ofText : List UInt8 → P)
+    (junk : P → List UInt8) (compile : P → Option CompiledA) (correct : CompileCorrect machine compile)
+    (serves : Serves named compile ofText) :
+    CompileCorrect machine (elsewhere named ofText machine junk compile) ∧
+      Serves named (elsewhere named ofText machine junk compile) ofText := by
+  refine ⟨?_, fun p hp => ⟨(serves p hp).1, ?_⟩⟩
+  · intro α β program compiled f eI eO a s call h comp sc ld fits
+    unfold elsewhere at h; split at h
+    · exact correct program compiled f eI eO a s call h comp sc ld fits
+    · cases h
+      have := sc.inRam (call.workAddress, call.workLength) (by simp [Call.blocks])
+      simp [memoryNeeded, peak, inUse] at fits this
+      omega
+  · obtain ⟨c, hc, hm⟩ := (serves p hp).2
+    exact ⟨c, by unfold elsewhere; rw [ite_eq_left ⟨p, hp, rfl⟩]; exact hc, hm⟩
+
+/-- 13. The clause alone says nothing about code or language: a made-up "language" and EMPTY code with no memory serve
+any list whose texts differ.  It bites only together with `CompileCorrect` and with `ofText` fixed to nano's reading. -/
+theorem serves_with_no_code (named : List NamedProgram)
+    (distinct : ∀ p ∈ named, ∀ q ∈ named, p.text.toUTF8.toList = q.text.toUTF8.toList → p = q) :
+    ∃ language : Program (List UInt8),
+      @Serves named (List UInt8) language (fun _ => some ⟨[], 1, fun _ => []⟩) id := by
+  refine ⟨⟨fun t x => (named.find? fun p => p.text.toUTF8.toList == t).map (·.meaning x)⟩, fun p hp => ⟨fun x _ => ?_, ?_⟩⟩
+  · show (named.find? fun q => q.text.toUTF8.toList == p.text.toUTF8.toList).map (·.meaning x) = _
+    cases e : named.find? fun q => q.text.toUTF8.toList == p.text.toUTF8.toList with
+    | none => simpa using (List.find?_eq_none.1 e p hp)
+    | some q =>
+      have h1 := List.find?_some e
+      rw [distinct q (List.mem_of_find?_eq_some e) p hp (by simpa using h1)]; rfl
+  · exact ⟨_, rfl, fun x _ => by simp [memoryNeeded, peak]⟩
+
+/-- a start in which the output block begins ONE byte after the return address, and memory is there -/
+def nextDoor : MachineState where
+  programCounter := 0x80000000
+  register n := if n = 1 then 0x80004000 else if n = 10 then 0x80001000 else if n = 11 then 1 else
+    if n = 12 then 0x80002000 else if n = 2 then 0x80002010 else if n = 13 then 0x80004001 else if n = 14 then 8 else 0
+  memory a := if a.toNat < 0x80000000 then none else if 0x80005000 ≤ a.toNat then none else some 0
+
+/-- 14. The output may lie on the caller's next instruction: bytes 1 to 3 at the return address belong to no rule. -/
+theorem output_on_the_caller : StartReturns quitter nextDoor
+    ⟨0x80004000, 0x80001000, 1, 0x80002000, 16, 0x80004001, 8⟩ [0, 0, 0, 0] [0] where
+  configured := trivial
+  codeLoaded := by decide
+  inputLoaded := by decide
+  inputLength := rfl
+  inputSmall := by decide
+  returnRegister := by decide
+  inputRegister := by decide
+  lengthRegister := by decide
+  workRegister := by decide
+  workTopRegister := by decide
+  outputRegister := by decide
+  outputRoomRegister := by decide
+  codeAligned := by decide
+  returnAligned := by decide
+  workAligned := by decide
+  returnOutsideCode := by unfold Apart; decide
+  returnInRam := by decide
+  returnOutside := by
+    simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; rintro b (h | h | h | h) <;> subst h <;>
+      unfold Outside <;> decide
+  inRam := by simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; rintro b (h | h | h | h) <;> subst h <;> decide
+  disjoint := by unfold Call.blocks Apart; decide
+  outputPresent := by unfold Present; decide
+  workPresent := by unfold Present; decide
+
+/-- 15. CANNOT happen: a run that "returns" without taking a step (when there is code). -/
+theorem return_takes_a_step {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8}
+    (h : StartReturns machine s call code input) (some_code : code ≠ []) :
+    (machine.observe s).programCounter ≠ call.returnAddress := by
+  intro e
+  have apart := h.returnOutsideCode
+  have : code.length ≠ 0 := fun c => some_code (List.length_eq_zero_iff.1 c)
+  unfold Apart at apart; rw [e] at apart; simp only at apart; omega
+
+/-- 16. CANNOT happen: two different "first returns" from one state. -/
+theorem returns_once {machine : Machine} {a : UInt64} {s f g : machine.State} (x : RunsTo machine a s f)
+    (y : RunsTo machine a s g) : f = g := by
+  induction x with
+  | stop h => cases y with
+    | stop => rfl
+    | step ne => exact absurd h ne
+  | step ne st _ ih => cases y with
+    | stop h => exact absurd h ne
+    | step _ st' r => rw [st] at st'; cases st'; exact ih r
+
+#print axioms odd_caller
+#print axioms only_the_named
+#print axioms junk_elsewhere
+#print axioms serves_with_no_code
+#print axioms output_on_the_caller
+#print axioms return_takes_a_step
+#print axioms returns_once
 end Weird

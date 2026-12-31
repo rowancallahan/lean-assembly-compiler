@@ -1,3 +1,23 @@
+# Round four: the lines that are to enter Spec
+
+State: branch `keep_round1_weird2`, 2026-12-31. Attacked: A5 (`RunsTo`, `StartReturns` with `returnOutside`) and `CompileServes`. All theorems are in `Broken.lean` (no `sorry`). Strangest first.
+
+| | What gets through | Theorem | Proposal |
+|---|---|---|---|
+| F1 | **A caller whose return address is not a multiple of 4 is outside every theorem, and A5 does not change that.** On x86-64 a `call` leaves any byte address, so about three call sites in four are not covered; on RISC-V with compressed instructions (the usual `rv64gc`) every other one. ARM is not affected | `odd_caller` | **repair in the specification**: ask for the alignment the machine asks for (x86: none; RISC-V with C: 2) |
+| F2 | **The list of named programs protects only itself.** A compiler may turn every other program into any bytes it likes, by claiming they need more memory than the machine has, and `CompileCorrect` and `CompileServes` both hold | `junk_elsewhere` | known (A1); say in the owner's text that `CompileServes` closes it for the listed programs only |
+| F3 | **A compiler that knows four programs and refuses all others** satisfies every line. Every correct compiler can be cut down to it | `only_the_named` | allow, and say it; a longer list only moves the edge |
+| F4 | **`CompileServes` alone is about no code and no language**: a made-up "language" (the text is looked up in the list) and empty code with no memory serve it | `serves_with_no_code` | the line in Spec that uses it has to name nano's `ofText` and to stand together with `CompileCorrect`, never alone |
+| F5 | **The output block may begin 1, 2 or 3 bytes behind the return address.** `returnOutside` speaks of one byte, `returnOutsideCode` of four but only against the code. With A5 memory is there: the caller's next instruction, and the run may write its answer over it | `output_on_the_caller` | **repair**: the four bytes (or the instruction's length) outside every block |
+
+Cannot happen: a return without a step when there is code (`return_takes_a_step`); two different first returns (`returns_once`); a run that never returns (`RunsTo` is finite by construction).
+
+Not proved either way: `CompileCorrectTo` compares memory only at the start and the end, so code may overwrite the caller's memory in between and put it back. The present statements allow the same.
+
+Found on the way: **`Nano/Main/ReturnTo.lean`, the file with the A5 lines, is not in the candidate d65598eb** nor in `keep_round1_lists`. It was added in aa67a710, and the merge ffabd4f1, which has that commit as a parent, does not contain it.
+
+---
+
 # Round three: around the statuses and the edges
 
 State: `keep_round1_weird2` with the gate candidate d65598eb merged in, 2026-12-31. No wrong compilation: wherever nano and Lean both answered, they agreed. `run.sh` runs all of this (`programs3.txt`, `status3.sh`). The strangest first. Eight, not ten.
