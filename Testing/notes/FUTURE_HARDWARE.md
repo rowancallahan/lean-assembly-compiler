@@ -33,6 +33,11 @@ The FPGA maker's place-and-route and bitstream, clock and timing, and memory out
   Still no public code found. PicoRV32 is RV32I, proved with FENCE rd = 0; the out-of-order core has 31 instructions, no byte loads.
   Use for us: Way 2 = our circuit as Verilog, read back by such a compiler, equal to the circuit in Lean. Way 1 = a proved core, if it becomes public and has 64 bits.
 
+* *Sparkle (github.com/Verilean/sparkle, Apache-2.0, Lean 4.35/4.36, very active; README and docs/VED.md read on 2026-12-31): NEAREST TO WAY 2.* A circuit is a Lean function over `Signal`s and becomes SystemVerilog; for the
+  shapes it supports there is a kernel-checked theorem that its intermediate form computes what the Lean declaration computes. Try it before building anything of our own: nano's part could be only the step from an ordinary
+  Lean function on bytes to a Sparkle circuit.
+* *SaltWorks (github.com/jyh/saltworks):* Lean, down to a chip that was made; its own correction of 2026-10-05: the core was not proved before production, and 3 of 31 instructions were wrong.
+
 ## Known obstacles
 * nano emits RV64; the two RISC-V cores in Lean above are RV32.
 * `bv_decide`, the natural tool for facts about gates, brings an axiom of its own; our theorems allow only `propext`, `Classical.choice` and `Quot.sound`.
