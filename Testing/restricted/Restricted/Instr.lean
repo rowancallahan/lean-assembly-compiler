@@ -301,13 +301,28 @@ theorem run_store_open (s : St) (h : Ready s 0xFE113C23#32 0#64 .User closedCfg 
     t.regs.get? .PC = some 0x80000004#64 ∧ t.mem[0x80000FF8]? = some 0#8 := by
   refine ⟨?_, ?w, ?_, ?_, ?_⟩
   case w => runs h
-  all_goals simp [Std.ExtDHashMap.get?_insert, Std.ExtHashMap.getElem?_insert, h.cur_privilege]
+  all_goals simp [Std.ExtDHashMap.get?_insert, Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem_insert, h.cur_privilege]
 
 /-- `sd x1, 8(x2)` with everything open: writes at `0x80001008`, above the code page. -/
 theorem run_store_above (s : St) (h : Ready s 0x00113423#32 0#64) :
     ∃ t, try_step 0 false s = .ok false t ∧ t.mem[0x80001008]? = some 0#8 := by
   refine ⟨?_, ?w, ?_⟩
   case w => runs h
-  all_goals simp [Std.ExtHashMap.getElem?_insert]
+  all_goals simp [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem_insert]
+
+/-- `closedCfg` with one entry wrong: entry 1 grants everything instead of nothing. -/
+def wrongCfg : Vector (BitVec 8) 64 := closedCfg.set 1 0x1F#8
+
+/-- With it, `sd x1, 8(x2)` writes above the page. -/
+theorem run_store_wrong_entry (s : St)
+    (h : Ready s 0x00113423#32 0#64 .User wrongCfg closedAdr) :
+    ∃ t, try_step 0 false s = .ok false t ∧ t.mem[0x80001008]? = some 0#8 := by
+  refine ⟨?_, ?w, ?_⟩
+  case w =>
+    ready_facts h
+    sail_eval [*, ram, wrongCfg, closedCfg, closedAdr, hartSupports, matching_pma_region,
+      matching_pma_region_bits_range, override_PMA, Functions.not]
+    all_goals rfl
+  all_goals simp [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem_insert]
 
 end Restricted

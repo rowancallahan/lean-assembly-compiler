@@ -20,7 +20,6 @@ theorem Start.all {s : St} (u : User s) : @Start Scope.all s :=
 theorem HooksOk.all [QuietHooks] : @HooksOk Scope.all :=
   @HooksOk.of Scope.all _ (fun h => by cases h)
 
-variable [Scope]
 
 /- Reading a run backwards: what must have happened if it ended `.ok`. -/
 
@@ -58,7 +57,7 @@ theorem get_set_eq (s : St) (r : Register) (v : RegisterType r) :
   rw [get_set, dif_pos rfl]
 
 /-- What a proved `K` gives for one successful run. -/
-theorem same_of_K {α} [Post α] {s0 s t : St} {x : SailM α} {a : α} (hk : K s0 x)
+theorem same_of_K [Scope] {α} [Post α] {s0 s t : St} {x : SailM α} {a : α} (hk : K s0 x)
     (hs : Same s0 s) (h : x s = .ok a t) : Same s0 t ∧ Post.P a := by
   have := hk s hs
   rw [h] at this; exact this
@@ -81,39 +80,39 @@ def rightsRegs : List Register :=
    .scounteren, .menvcfg, .senvcfg, .mseccfg, .mscratch, .sscratch, .mstateen0, .mstateen1,
    .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3]
 
-structure Frame (s t : St) : Prop where
+structure Frame [Scope] (s t : St) : Prop where
   regs : ∀ r ∈ rightsRegs, t.regs.get? r = s.regs.get? r
   hart : t.regs.get? .hart_state = s.regs.get? .hart_state
   mstatus : (t.regs.get? .mstatus).map (· &&& trapMask) = (s.regs.get? .mstatus).map (· &&& trapMask)
   mem : MemOk s t
 
-theorem Frame.refl (s : St) : Frame s s := ⟨fun _ _ => rfl, rfl, rfl, .refl s⟩
+theorem Frame.refl [Scope] (s : St) : Frame s s := ⟨fun _ _ => rfl, rfl, rfl, .refl s⟩
 
-theorem Frame.trans {a b c : St} (h : Frame a b) (g : Frame b c) : Frame a c :=
+theorem Frame.trans [Scope] {a b c : St} (h : Frame a b) (g : Frame b c) : Frame a c :=
   ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.hart.trans h.hart, g.mstatus.trans h.mstatus,
     h.mem.trans g.mem⟩
 
-theorem Frame.of_regs {s t : St} (h : t.regs = s.regs ∧ t.mem = s.mem) : Frame s t :=
+theorem Frame.of_regs [Scope] {s t : St} (h : t.regs = s.regs ∧ t.mem = s.mem) : Frame s t :=
   ⟨fun _ _ => by rw [h.1], by rw [h.1], by rw [h.1], .of_eq h.2⟩
 
 theorem trap_and (x : BitVec 64) : x &&& execMask &&& trapMask = x &&& trapMask := by
   have : execMask &&& trapMask = trapMask := by decide
   rw [BitVec.and_assoc, this]
 
-theorem Frame.of_same {s t : St} (h : Same s t) : Frame s t := by
+theorem Frame.of_same [Scope] {s t : St} (h : Same s t) : Frame s t := by
   refine ⟨fun r hr => h.regs r ?_, h.regs _ (by simp [fixedRegs]), ?_, h.mem⟩
   · revert hr; simp [rightsRegs, fixedRegs]; grind
   · have := congrArg (Option.map (· &&& trapMask)) h.mstatus
     simpa [Option.map_map, Function.comp_def, trap_and] using this
 
 /-- Writing a register that holds no rights. -/
-theorem Frame.set (s : St) (r : Register) (v : RegisterType r) (h1 : r ∉ rightsRegs)
+theorem Frame.set [Scope] (s : St) (r : Register) (v : RegisterType r) (h1 : r ∉ rightsRegs)
     (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) : Frame s (set s r v) :=
   ⟨fun q hq => get_set_ne (fun e => h1 (e ▸ hq)), get_set_ne h2, by rw [get_set_ne h3],
     .of_eq rfl⟩
 
 /-- Writing mstatus with only the trap's own bits different. -/
-theorem Frame.mstatus_set (s : St) (v w : BitVec 64) (hv : s.regs.get? .mstatus = some v)
+theorem Frame.mstatus_set [Scope] (s : St) (v w : BitVec 64) (hv : s.regs.get? .mstatus = some v)
     (h : w &&& trapMask = v &&& trapMask) : Frame s (Restricted.set s .mstatus w) := by
   refine ⟨fun q hq => get_set_ne (fun e => ?_), get_set_ne (by decide), ?_, .of_eq rfl⟩
   · subst e; simp [rightsRegs] at hq
@@ -178,7 +177,7 @@ theorem rd_ok {β} {r : Register} {g : RegisterType r → SailM β} {s t : St} {
   exact ⟨a, hv, h2⟩
 
 /-- A write to a register that holds no rights. -/
-theorem wr_ok {β} {r : Register} {v : RegisterType r} {g : PUnit → SailM β} {s t : St} {b : β}
+theorem wr_ok [Scope] {β} {r : Register} {v : RegisterType r} {g : PUnit → SailM β} {s t : St} {b : β}
     (h : ((writeReg r v : SailM _) >>= g) s = .ok b t) (h1 : r ∉ rightsRegs)
     (h2 : r ≠ .hart_state) (h3 : r ≠ .mstatus) :
     ∃ s1, Frame s s1 ∧ s1.regs.get? r = some v ∧ (∀ q, r ≠ q → s1.regs.get? q = s.regs.get? q) ∧
@@ -189,7 +188,7 @@ theorem wr_ok {β} {r : Register} {v : RegisterType r} {g : PUnit → SailM β} 
   exact ⟨_, Frame.set _ _ _ h1 h2 h3, get_set_eq _ _ _, fun q hq => get_set_ne hq, h⟩
 
 /-- A write to mstatus that changes only the trap's own bits. -/
-theorem ms_ok {β} {w v : BitVec 64} {g : PUnit → SailM β} {s t : St} {b : β}
+theorem ms_ok [Scope] {β} {w v : BitVec 64} {g : PUnit → SailM β} {s t : St} {b : β}
     (h : ((writeReg .mstatus w : SailM _) >>= g) s = .ok b t) (hv : s.regs.get? .mstatus = some v)
     (hw : w &&& trapMask = v &&& trapMask) :
     ∃ s1, Frame s s1 ∧ s1.regs.get? .mstatus = some w ∧
@@ -245,7 +244,7 @@ theorem vector_S {c pc : BitVec 64} {s t : St}
     exact ⟨rfl, _, hm, e⟩
 
 /-- Saving the landing pad state writes mstatus SPELP or MPELP, and elp. -/
-theorem elp_spec {p : Privilege} {s t : St} {u : Unit}
+theorem elp_spec [Scope] {p : Privilege} {s t : St} {u : Unit}
     (h : zicfilp_preserve_elp_on_trap p s = .ok u t) :
     Frame s t ∧ t.regs.get? .cur_privilege = s.regs.get? .cur_privilege := by
   unfold zicfilp_preserve_elp_on_trap reset_elp at h
@@ -290,7 +289,7 @@ theorem still_ext_S : Still (currentlyEnabled .Ext_S) := by
   exact still_pure _
 
 /-- The trap: whatever privilege it delegates to, it goes to that level's vector. -/
-theorem trap_spec {p : Privilege} {c : TrapCause} {pc x : BitVec 64}
+theorem trap_spec [Scope] {p : Privilege} {c : TrapCause} {pc x : BitVec 64}
     {info : Option (BitVec 64)} {ext : Option Unit} {s t : St} (hu : User s)
     (h : trap_handler p c pc info ext s = .ok x t) : Frame s t ∧ (ToM s t x ∨ ToS s t x) := by
   unfold trap_handler at h

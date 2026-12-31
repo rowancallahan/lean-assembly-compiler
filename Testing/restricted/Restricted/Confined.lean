@@ -6,24 +6,40 @@ namespace Restricted
 
 /- `Confined` speaks of the PMP registers only, so it holds in any state that has the same ones. -/
 
+/-- The grain is 0 here: an address register reads as it is stored. -/
+theorem read_addr (n : Nat) (s : St) (cfg : Vector (BitVec 8) 64) (adr : Vector (BitVec 64) 64)
+    (c : s.regs.get? .pmpcfg_n = some cfg) (a : s.regs.get? .pmpaddr_n = some adr) :
+    pmpReadAddrReg n s = .ok adr[n]! s := by
+  unfold pmpReadAddrReg
+  have g2 : (sys_pmp_grain ≥b 2) = false := by decide
+  have g1 : (sys_pmp_grain ≥b 1) = false := by decide
+  simp only [bind, EStateM.bind, pure, EStateM.pure, LeanRV64D.readReg, PreSail.readReg, get,
+    getThe, MonadStateOf.get, EStateM.get, c, a, g1, g2, Bool.false_eq_true, ite_false]
+  generalize BitVec.access _ 1 = m
+  have : m = 0#1 ∨ m = 1#1 := by revert m; decide
+  rcases this with rfl | rfl <;> rfl
+
 theorem addr_same {n : Nat} {s s' : St} {v : BitVec 64}
     (c : s'.regs.get? .pmpcfg_n = s.regs.get? .pmpcfg_n)
     (a : s'.regs.get? .pmpaddr_n = s.regs.get? .pmpaddr_n)
     (h : pmpReadAddrReg n s' = .ok v s') : pmpReadAddrReg n s = .ok v s := by
-  unfold pmpReadAddrReg at h ⊢
-  simp only [bind, EStateM.bind, pure, EStateM.pure, LeanRV64D.readReg, PreSail.readReg, get,
-    getThe, MonadStateOf.get, EStateM.get, c, a] at h ⊢
-  cases e1 : s.regs.get? .pmpcfg_n <;> rw [e1] at h <;> simp only [EStateM.pure] at h ⊢
-  · cases h
-  cases e2 : s.regs.get? .pmpaddr_n <;> rw [e2] at h <;> simp only [EStateM.pure] at h ⊢
-  · cases h
-  revert h
-  generalize BitVec.access _ 1 = m
-  have : m = 0#1 ∨ m = 1#1 := by revert m; decide
-  rcases this with rfl | rfl <;> dsimp only <;> intro h <;> split at h <;> rename_i g
-  all_goals first
-    | (rw [if_pos g]; cases h; rfl)
-    | (rw [if_neg g]; cases h; rfl)
+  cases e1 : s.regs.get? .pmpcfg_n with
+  | none =>
+    unfold pmpReadAddrReg at h
+    simp [bind, EStateM.bind, LeanRV64D.readReg, PreSail.readReg, get, getThe,
+      MonadStateOf.get, EStateM.get, c, e1] at h
+    cases h
+  | some cfg =>
+    cases e2 : s.regs.get? .pmpaddr_n with
+    | none =>
+      unfold pmpReadAddrReg at h
+      simp [bind, EStateM.bind, pure, EStateM.pure, LeanRV64D.readReg, PreSail.readReg, get,
+        getThe, MonadStateOf.get, EStateM.get, c, a, e1, e2] at h
+      cases h
+    | some adr =>
+      rw [read_addr n s' cfg adr (c.trans e1) (a.trans e2)] at h
+      cases h
+      exact read_addr n s cfg adr e1 e2
 
 /-- A computation whose successful results do not depend on the state. -/
 def Steady {α} (x : SailM α) : Prop := ∀ s s' r, x s' = .ok r s' → x s = .ok r s
@@ -133,9 +149,8 @@ theorem confined_witness [QuietHooks] [QuietMemory] :
     rw [r.mstatus] at e
     cases e
     decide
-  refine ⟨_, t, r.user, region, run, ?_, byte,
-    user_step_confined _ _ _ _ _ _ _ r.user noMPRV region run⟩
-  simp only [machine, Std.ExtHashMap.getElem?_insert]
-  rfl
+  refine ⟨_, t, r.cur_privilege, region, run, ?_, byte,
+    user_step_confined _ _ _ _ _ _ _ r.cur_privilege noMPRV region run⟩
+  simp [machine, Std.ExtHashMap.getElem?_insert]
 
 end Restricted

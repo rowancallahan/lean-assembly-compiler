@@ -9,7 +9,7 @@ structure Rights (s t : St) : Prop where
   regs : ∀ r ∈ rightsRegs, t.regs.get? r = s.regs.get? r
   mstatus : (t.regs.get? .mstatus).map (· &&& trapMask) = (s.regs.get? .mstatus).map (· &&& trapMask)
 
-theorem Rights.of_frame {s t : St} (h : Frame s t) : Rights s t := ⟨h.regs, h.mstatus⟩
+theorem Rights.of_frame [Scope] {s t : St} (h : Frame s t) : Rights s t := ⟨h.regs, h.mstatus⟩
 
 theorem Rights.refl (s : St) : Rights s s := ⟨fun _ _ => rfl, rfl⟩
 
@@ -194,17 +194,11 @@ noncomputable def handler (sv : Step) : SailM Unit := do
   | .Step_Execute (.Ext_DataAddr_Check_Failure e, _) => (pure (ext_handle_data_check_error e))
   | .Step_Execute (.Ext_XRET_Priv_Failure (), _) => (pure (ext_fail_xret_priv ()))
 
-theorem assert_ok {p : Bool} {m : String} {s t : St} {u : Unit} (h : sail_assert p m s = .ok u t) :
-    t = s := by
-  cases p
-  · cases h
-  · cases h; rfl
-
 /-- An assertion on the hart's state changes nothing. -/
 theorem hart_assert {f : HartState → Bool} {m : String} {s t : St} {u : Unit}
     (h : ((readReg .hart_state : SailM _) >>= fun a => sail_assert (f a) m) s = .ok u t) : t = s := by
   obtain ⟨_, _, h⟩ := rd_ok h
-  exact assert_ok h
+  exact (assert_ok h).2
 
 theorem handler_spec [Scope] [HooksOk] {sv : Step} {s t : St} {r : Unit} (h0 : Start s)
     (good : Post.P sv) (h : handler sv s = .ok r t) : Handled s t := by

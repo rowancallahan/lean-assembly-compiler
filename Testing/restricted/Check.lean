@@ -1,4 +1,6 @@
 import Restricted.Planted
+import Restricted.Run
+import Restricted.Mret
 import Restricted.Many
 open Restricted
 
@@ -23,3 +25,12 @@ open Restricted
 #print axioms run_csrw_mstatus
 #print axioms run_mret
 #print axioms run_store_closed
+#print axioms user_step_confined
+#print axioms many_steps_confined
+#print axioms confined_witness
+#print axioms closed_confined
+#print axioms planted_no_write
+#print axioms planted_no_region
+#print axioms mret_to_user
+#print axioms mret_witness
+#print axioms planted_wrong_entry

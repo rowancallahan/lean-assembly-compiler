@@ -256,7 +256,9 @@ theorem keeps.LeanRV64D.Functions.mem_write_value (a : physaddr) (w : Nat)
 
 theorem keeps.LeanRV64D.Functions.write_pte (a : physaddr) (n : Nat) (pte : BitVec (n * 8))
     (small : Small n) : K s0 (_root_.LeanRV64D.Functions.write_pte a n pte) := by
-  unfold _root_.LeanRV64D.Functions.write_pte; writes
+  unfold _root_.LeanRV64D.Functions.write_pte
+  exact keeps.LeanRV64D.Functions.mem_write_value_priv h0 _ _ _ _ _ _ _ _ _
+    (fun _ h => nomatch h) small
 
 end
 

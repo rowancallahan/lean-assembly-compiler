@@ -47,10 +47,9 @@ theorem planted_no_write : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 0
   intro wrong
   have r := machine_ready 0xFE113C23#32 0#64 .User closedCfg closedAdr
   obtain ⟨t, run, _, _, byte⟩ := run_store_open _ r
-  have h := wrong _ _ _ r.user run 0x80000FF8
+  have h := wrong _ _ _ r.cur_privilege run 0x80000FF8
   rw [byte] at h
-  simp only [machine, Std.ExtHashMap.getElem?_insert] at h
-  cases h
+  simp [machine, Std.ExtHashMap.getElem?_insert] at h
 
 /-- WRONG, statement 3 without the region hypothesis: everything is open here, and the store lands
 above the code page. -/
@@ -59,9 +58,20 @@ theorem planted_no_region : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 
   intro wrong
   have r := machine_ready 0x00113423#32 0#64 .User openCfg openAdr
   obtain ⟨t, run, byte⟩ := run_store_above _ r
-  have h := wrong _ _ _ r.user run 0x80001008 (by omega)
+  have h := wrong _ _ _ r.cur_privilege run 0x80001008 (by omega)
   rw [byte] at h
-  simp only [machine, Std.ExtHashMap.getElem?_insert] at h
-  cases h
+  simp [machine, Std.ExtHashMap.getElem?_insert] at h
+
+/-- WRONG, statement 3 with one PMP entry wrong: entry 1 grants everything. -/
+theorem planted_wrong_entry : ¬ (∀ (s s' : St) (b : Bool), User s →
+    s.regs.get? .pmpcfg_n = some wrongCfg → s.regs.get? .pmpaddr_n = some closedAdr →
+    try_step 0 false s = .ok b s' →
+    ∀ x : Nat, x < 0x80000000 ∨ 0x80001000 ≤ x → s'.mem[x]? = s.mem[x]?) := by
+  intro wrong
+  have r := machine_ready 0x00113423#32 0#64 .User wrongCfg closedAdr
+  obtain ⟨t, run, byte⟩ := run_store_wrong_entry _ r
+  have h := wrong _ _ _ r.cur_privilege r.pmpcfg_n r.pmpaddr_n run 0x80001008 (by omega)
+  rw [byte] at h
+  simp [machine, Std.ExtHashMap.getElem?_insert] at h
 
 end Restricted

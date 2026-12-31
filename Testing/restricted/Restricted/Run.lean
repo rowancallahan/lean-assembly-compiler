@@ -26,6 +26,11 @@ theorem step_keeps [QuietHooks] {lo hi : Nat} {s t : St} (u : User s) (one : Ste
     rw [(fields_always (Option.some.inj ms)).1]
     exact noMPRV m0 hs
 
+theorem UserRun.last {n : Nat} {s t : St} (run : UserRun n s t) : User t := by
+  induction run with
+  | nil u => exact u
+  | cons _ _ _ ih => exact ih
+
 /-- While the machine stays in User mode: nothing outside the region changes, and the hypotheses
 still hold at the end. -/
 theorem UserRun.confined [QuietHooks] [QuietMemory] {lo hi n : Nat} {s t : St}
@@ -50,11 +55,7 @@ theorem many_steps_confined [QuietHooks] [QuietMemory] {lo hi n : Nat} {s s' : S
   rcases many_steps u h with ⟨run, _⟩ | ⟨k, j, t, v, len, run, _, one, trap, after⟩
   · exact Or.inl ⟨run, (run.confined noMPRV region).1⟩
   · obtain ⟨out, m, r⟩ := run.confined noMPRV region
-    have ut : User t := by
-      clear one out m r trap after len
-      induction run with
-      | nil u => exact u
-      | cons _ _ _ ih => exact ih (by assumption)
+    have ut : User t := run.last
     refine Or.inr ⟨k, j, t, v, len, run, one, trap, fun x hx => ?_, after⟩
     obtain ⟨n, w, b, e⟩ := one
     exact (user_step_confined lo hi n w b _ _ ut m r e x hx).trans (out x hx)
