@@ -9,7 +9,7 @@ The owner decided on 2026-12-31: arrays before trees. Nothing is built yet. **P*
 
 | Lean | outside the bounds, in Lean | nano | |
 |---|---|---|---|
-| `a[i.toNat]!` | the default, 0; also writes a message to stderr | `bget a i` | equal (P); nano writes no message |
+| `a[i.toNat]!` | the default, 0; also writes a message to stderr | `bget a i` | equal (P); nano writes no message. With `LEAN_ABORT_ON_PANIC` set, Lean's program ends there; nano gives the default, as Lean's logic does |
 | `a.getD i.toNat 0` | 0 | `bget a i` | equal (P) |
 | `a.getD i.toNat d` | `d` | `if i < bsize a then bget a i else d` | equal below 2^64 elements (P) |
 | `a[i.toNat]` with a proof | does not occur | `bget a i` | equal (P); see below |
@@ -21,6 +21,8 @@ The owner decided on 2026-12-31: arrays before trees. Nothing is built yet. **P*
 | `ByteArray.set!` | unchanged | new for byte lists; the machine code is `bset`'s | equal (P) |
 
 * **The trap: an index in `Nat` does not wrap round.** `a[i.toNat + 1]!` is not `bget a (i + 1)`: for `i = 2^64 - 1` Lean gives 0 and the word sum gives element 0 (P: `trap`). So an index is one word with `.toNat` behind it, or a `Nat` variable that nano has already. Sums of `Nat` in an index are refused at first.
+* **Later: `Nat` in an index (before `for x in a`; lean-svg writes most of its indices so).** Two cases. (a) The index is a sum or product of `Nat`s: a result above 64 bits is outside every array, so it is **held at the largest word**, and the read gives Lean's default; no stop is needed (P: `satGet`; for `+` one comparison, `satAdd`).
+  (b) The `Nat` is used elsewhere too, or a `-`, `/`, `%` stands behind the sum: then the sum is right or **the program stops**, as the owner decided for `Nat`. That needs a stop of its own in nano; today there is none (MUST_FIX_NAT_64BIT.md). It never wraps in either case. So (a) can come first, with step 3 or right after.
 * **`a[i]` with a proof.** The read itself is safe. But nano must not accept a text that Lean refuses, so it must see that Lean finds the proof. First form: directly under `if h : i.toNat < a.size then`, with the same `a` and `i`. Not in the first version.
 * **`a[i]` with `i : UInt64`** is refused by Lean itself (M).
 * `Array Int` waits for `Int`; `Array Nat` waits for `Nat` as a value.
@@ -39,8 +41,8 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * Where: exactly where the check says "was given away and is used again". The value that is given away first becomes `copy a`; the later use keeps `a`. The copying loop exists (`%k`, step 2 of the lists) and is proved once.
 * Cost (M): about 40 instructions per element for the loop. Lean copies there too, faster.
 * This is a pass in front of ownership. It cannot make a wrong value: a copy equals its original, and the ownership check still runs behind it, as before.
-* `why` should say where a copy was put in: it changes the speed, not the answer.
-* It helps `Buf`, lists and arrays in structures at once. To agree with MEMORY-SHARE, who has that part of the compiler.
+* **`why` says line and name of each copy.** In a loop a copy makes a linear program quadratic. The target must run without any: a test for that.
+* It helps `Buf`, lists and arrays in structures at once. I build it; the ownership check itself does not change. If it must, first agree with MEMORY-SHARE.
 
 ## 4. Arrays inside other things (M, with `Buf` on the UInt8 compiler)
 | works today | refused today |
@@ -77,7 +79,7 @@ Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
 | 5 | `extract`, `append`, `++` | 3,000 |
 | 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
 
-* **Size:** 865,080 bytes now, about 898,000 after all steps (E). MEMORY-SHARE's room check gives about 138,000 back. The limit is 1,048,576.
+* **Size:** 865,080 bytes now, about 898,000 after all steps (E). MEMORY-SHARE's room check gives about 138,000 back, and comes first. The limit is 1,048,576.
 * **Each step:** rules, then random programs against Lean, planted mistakes, then compiler and proofs, and the proof tool's rule with it.
 * **Planted mistakes to begin with:** a read outside gives the last element; `set!` outside appends; `push` on an old name; a `Nat` index that wraps round; `Array UInt32` without the cut; `bget` accepted on an `Array`.
 * **Border with ATTACKS (`for`, `let mut`):** I give the type, the size and the read; `for x in a` is their loop over `0 .. a.size` with `let x := a[i]`. Lean runs over the array as it was at the start, so if the body writes to `a`, the loop needs a copy (step 4) or is refused before.

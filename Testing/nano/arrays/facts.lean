@@ -44,6 +44,23 @@ theorem bext (a : ByteArray) (i j : Nat) : B (a.extract i j) = (B a).extract i j
 theorem ofList (l : List UInt8) : B l.toByteArray = l := List.toList_data_toByteArray
 /-- THE TRAP: an index computed in `Nat` does not wrap round, one in `UInt64` does.  So `a[i.toNat + 1]!` is not `bget a (i + 1)` -/
 theorem trap : (#[7] : Array UInt64)[(18446744073709551615 : UInt64).toNat + 1]! = 0 ∧ bget (L #[7]) (18446744073709551615 + 1) = 7 := by decide
+/-- `Nat` as one word, held at the largest word if it does not fit -/
+def sat (n : Nat) : UInt64 := if n < 2 ^ 64 then n.toUInt64 else 18446744073709551615
+/-- an index that is a sum or product in `Nat`: held at the largest word it reads what Lean reads, without a stop.  Not so behind `-`, `/`, `%`: there a held value would be a wrong one -/
+theorem satGet (a : Array UInt64) (n : Nat) (h : a.size < 2 ^ 64) : a[n]! = bget (L a) (sat n) := by
+  by_cases c : n < 2 ^ 64
+  · have e : (sat n).toNat = n := by rw [sat, ite_eq_left c]; exact UInt64.toNat_ofNat_of_lt' (by simpa using c)
+    rw [← get, e]
+  · have e : (sat n).toNat = 2 ^ 64 - 1 := by rw [sat, ite_eq_right c]; rfl
+    rw [← get, e, getElem!_def, getElem!_def, Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega)]
+/-- the sum of two words, held: one comparison -/
+theorem satAdd (a b : UInt64) : sat (a.toNat + b.toNat) = if a + b < a then 18446744073709551615 else a + b := by
+  have ha := a.toNat_lt; have hb := b.toNat_lt
+  have s : (a + b).toNat = (a.toNat + b.toNat) % 2 ^ 64 := UInt64.toNat_add a b
+  have l : (a + b < a) ↔ ¬ a.toNat + b.toNat < 2 ^ 64 := by rw [UInt64.lt_iff_toNat_lt, s]; omega
+  by_cases c : a.toNat + b.toNat < 2 ^ 64
+  · rw [sat, ite_eq_left c, ite_eq_right (fun x => l.1 x c)]; apply UInt64.toNat_inj.1; rw [s, Nat.mod_eq_of_lt c]; exact UInt64.toNat_ofNat_of_lt' (by simpa using c)
+  · rw [sat, ite_eq_right c, ite_eq_left (l.2 c)]
 end ArrFacts
 #print axioms ArrFacts.getD
 #print axioms ArrFacts.bext
