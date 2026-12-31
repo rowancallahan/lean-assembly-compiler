@@ -24,4 +24,18 @@ lake env "$T/leanexport" Joint -- $(printf 'Joint.%s ' $W) > joint.ndjson
 .lake/packages/con-leche/.lake/build/bin/con-leche --verified joint.ndjson > leche.log 2>&1; grep accepted leche.log      # the pinned one; the one in Lean's toolchain is older and declines ConLeche.Rules.Red
 printf '{"export_file_path":"joint.ndjson","use_stdin":false,"permitted_axioms":["propext","Classical.choice","Quot.sound"],"unpermitted_axiom_hard_error":true,"num_threads":1,"nat_extension":true,"string_extension":true}' > nanoda.json
 (ulimit -s 8000000; "$T/nanoda_bin" nanoda.json); echo "ok   nanoda"      # one thread: the others have a stack that is too small
-rm joint.ndjson
+# checkers of other versions, where they are there: NEW, the bin directory of a newer Lean (con-leche, con-ron); AGUA, the checker of leanprover/con-agua. Then each of them has to refuse a damaged proof: the last theorem gets the proof of the one before
+python3 - <<'P'
+import re
+at = last = None      # the last theorem and the value of the one before: read once to find, once to write
+with open("joint.ndjson", "rb") as f:
+    for i, l in enumerate(f):
+        if l.startswith(b'{"thm"') or b'"thm":' in l[:200]: before = last; last = re.search(rb'"value":(\d+)', l)[1]; at = i
+assert at is not None and before != last
+with open("joint.ndjson", "rb") as f, open("bad.ndjson", "wb") as o:
+    for i, l in enumerate(f): o.write(l.replace(b'"value":' + last, b'"value":' + before) if i == at else l)
+P
+other() { n=$1; shift; "$@" joint.ndjson > other.log 2>&1 || { tail -3 other.log; echo "BAD  $n refuses the proof"; exit 1; }; if "$@" bad.ndjson > other.log 2>&1; then echo "BAD  $n accepts a damaged proof"; exit 1; fi; grep -q 'type mismatch in theorem' other.log; echo "ok   $n: the proof accepted, a damaged one refused"; }
+[ -z "${NEW:-}" ] || { other "con-leche ($NEW)" "$NEW/con-leche" --verified; other "con-ron ($NEW)" "$NEW/con-ron" --verified; }
+[ -z "${AGUA:-}" ] || other con-agua "$AGUA" --jobs=2
+rm joint.ndjson bad.ndjson
