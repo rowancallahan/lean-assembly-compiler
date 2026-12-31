@@ -65,7 +65,7 @@ theorem user_step_devices [QuietHooks] [QuietMemory] [QuietDevices] (lo hi n : N
   have start : @Start sc s :=
     @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a) (fun h => by cases h)
       (fun _ => away)
-  exact (@step_spec sc hooks n w b s s' start h).2.1.2 rfl
+  exact (@step_spec sc hooks n w b s s' start h).2.1.2.1 rfl
 
 theorem DevicesOutside.move {lo hi : Nat} {s t : St} (a : DevicesOutside lo hi s)
     (k : DevKept s t) : DevicesOutside lo hi t :=

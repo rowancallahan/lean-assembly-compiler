@@ -19,7 +19,8 @@ theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
     (senv : u.regs.get? .senvcfg = some sv) (lpe : _get_SEnvcfg_LPE sv = 0#1) :
     ∃ t, execute (.Make_instruction_M (.MRET ())) u = .ok (.Retire_Success ()) t ∧
       t.mem = u.mem ∧ t.regs.get? .cur_privilege = some .User ∧ t.regs.get? .nextPC = some e ∧
-      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1) ∧
+      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
+        m' &&& 0x0000000C00006600#64 = m &&& 0x0000000C00006600#64) ∧
       ∀ r, r ≠ .mstatus → r ≠ .cur_privilege → r ≠ .elp → r ≠ .nextPC →
         t.regs.get? r = u.regs.get? r := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -45,9 +46,10 @@ theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
     · simp [Std.ExtDHashMap.get?_insert]
     · simp [Std.ExtDHashMap.get?_insert]
       exact Proven.update0_even e (by omega)
-    · refine ⟨_, by simp [Std.ExtDHashMap.get?_insert] <;> rfl, ?_⟩
-      rw [mprv_kept _ 41 41 _ (by decide)]
-      exact mprv_cleared _
+    · refine ⟨_, by simp [Std.ExtDHashMap.get?_insert] <;> rfl, ?_, ?_⟩
+      · rw [mprv_kept _ 41 41 _ (by decide)]
+        exact mprv_cleared _
+      · simp (discharger := decide) only [upd_other]
     · intro r a b c d
       simp [Std.ExtDHashMap.get?_insert, Ne.symm a, Ne.symm b, Ne.symm c, Ne.symm d]
 

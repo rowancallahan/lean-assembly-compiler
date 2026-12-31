@@ -1,3 +1,4 @@
+import Restricted.WayLand
 import Restricted.WayJoin
 import Restricted.WayWitness
 import Restricted.Planted
@@ -51,3 +52,4 @@ open Restricted
 #print axioms down_witness
 #print axioms up_run
 #print axioms box_trip
+#print axioms step_off

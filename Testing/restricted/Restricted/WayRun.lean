@@ -28,6 +28,7 @@ open Proven (xval xset storeBytes le8)
   mtimecmp : BitVec 64
   cfg : Vector (BitVec 8) 64
   pa : Vector (BitVec 64) 64
+  tlb : RegisterType Register.tlb
 
 /-- Everything but the program counter. -/
 structure Body (u : St) (a : A) : Prop where
@@ -48,7 +49,7 @@ structure Body (u : St) (a : A) : Prop where
   cfg : u.regs.get? .pmpcfg_n = some a.cfg
   pa : u.regs.get? .pmpaddr_n = some a.pa
   menvcfg : u.regs.get? .menvcfg = some 0#64
-  tlb : u.regs.get? .tlb = some (Vector.replicate _ none)
+  tlb : u.regs.get? .tlb = some a.tlb
   mcounteren : ∃ v, u.regs.get? .mcounteren = some v
   nextPC : ∃ v, u.regs.get? .nextPC = some v
 

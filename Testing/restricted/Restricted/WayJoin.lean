@@ -1,5 +1,6 @@
 /- One whole trip: down, any number of User steps, the trap, and up to our caller. -/
 import Restricted.WayUp
+import Restricted.WayLand
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 set_option maxRecDepth 1000000
@@ -8,31 +9,6 @@ set_option maxHeartbeats 0
 namespace Restricted
 open Proven (xval xset storeBytes le8)
 attribute [local irreducible] set8 vectorUpdate pmpKeep openCfg8 openPa
-
-/-- ASSUMED about the state right after the program's trap: what `box_stay` does not say yet.
-The trap went to Machine mode (nothing is delegated), it cleared `MIE`, `MPRV` is still 0, and
-the registers our code reads are still there. -/
-structure Landed (v : St) : Prop where
-  priv : v.regs.get? .cur_privilege = some .Machine
-  hart : v.regs.get? .hart_state = some (.HART_ACTIVE ())
-  mstatus : ∃ m, v.regs.get? .mstatus = some m ∧ _get_Mstatus_MIE m = 0#1 ∧
-    _get_Mstatus_MPRV m = 0#1 ∧ _get_Mstatus_SXL m = 2#2
-  mcountinhibit : v.regs.get? .mcountinhibit = some 0#32
-  minstretcfg : v.regs.get? .minstretcfg = some 0#64
-  elp : v.regs.get? .elp = some 0#1
-  pma : v.regs.get? .pma_regions = some [ram]
-  minstret : ∃ x, v.regs.get? .minstret = some x
-  mip : ∃ x, v.regs.get? .mip = some x
-  mie : ∃ x, v.regs.get? .mie = some x
-  sig_meip : ∃ x, v.regs.get? .sig_meip = some x
-  sig_seip : ∃ x, v.regs.get? .sig_seip = some x
-  mcounteren : ∃ x, v.regs.get? .mcounteren = some x
-  nextPC : ∃ x, v.regs.get? .nextPC = some x
-  mepc : ∃ x, v.regs.get? .mepc = some x
-  mtval : ∃ x, v.regs.get? .mtval = some x
-  mtime : ∃ x, v.regs.get? .mtime = some x
-  tlb : v.regs.get? .tlb = some (Vector.replicate _ none)
-  xs : Proven.xpresent v.regs
 
 /-- A direct trap vector sends every cause to its base. -/
 theorem tvec_direct (c : BitVec 64) {n : Nat} (h : n % 4 = 0) (top : n < 2 ^ 64) :
@@ -128,14 +104,17 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
       | refine Word.other ?_ (by omega))
 
 /-- The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
-ends in a trap whose state is `Landed`, 57 instructions back to the caller: in Machine mode, at the
+leaves User mode (a trap or an
+interrupt), 57 instructions back to the caller: in Machine mode, at the
 caller's return address, with its registers, with the program's registers and the reason in `P`,
 and no byte changed outside the box but in `P`. -/
 theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : St} {a : A}
     {B : Nat} {P lo hi pc0 : BitVec 64} {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) (ra : (a.x 1).toNat % 4 = 0) :
     ∃ t, Steps 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧ t.regs.get? .PC = some pc0 ∧
       (∀ j, xval t.regs j = v j) ∧
-      ∀ k u w, UserRun k t u → StepTo u w → TrapOf t w → Landed w →
+      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_FS m' = 0#2 ∧
+        _get_Mstatus_VS m' = 0#2) ∧
+      ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
         ∃ z a', Steps 57 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
@@ -149,13 +128,20 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
           (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
             a'.mem[x]? = t.mem[x]?) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    cfg, pa, menv, msec, misa, htif⟩ := down_ok m
-  refine ⟨t, down, box, pc, regs, fun k u w run one trap landed => ?_⟩
+    ⟨mt, mstat, sxlt, fs, vs⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif⟩ := down_ok m
+  refine ⟨t, down, box, pc, regs, ⟨mt, mstat, fs, vs⟩, fun k u w run one left => ?_⟩
   have rights : Rights t u := UserRun.rights run
   have stay := run.confined box.noMPRV box.region
+  have before := run.present
   obtain ⟨n1, f, b, e⟩ := one
   have uu : User u := run.last
   have r2 := @step_spec Scope.all HooksOk.all n1 f b u w (Start.all uu) e
+  have medu : u.regs.get? .medeleg = some 0#64 :=
+    (rights.regs _ (by simp [rightsRegs])).trans medeleg
+  have midu : u.regs.get? .mideleg = some 0#64 :=
+    (rights.regs _ (by simp [rightsRegs])).trans mideleg
+  have off := @step_off Scope.all HooksOk.all n1 f b u w (Start.all uu) medu midu e left
+  have present : Present t w := fun r h => r2.2.1.2.2 r (before r h)
   have rights : Rights t w := rights.trans r2.1
   have out : Outside lo.toNat hi.toNat t w := fun x hx =>
     (user_step_confined _ _ n1 f b u w uu stay.2.1 stay.2.2 e x hx).trans (stay.1 x hx)
@@ -168,39 +154,55 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
   have len := length_box
   have top := m.base.top
   have al := m.base.align
+  have held : ∀ r ∈ [Register.minstret, .mip, .mie, .sig_meip, .sig_seip, .mcounteren, .nextPC,
+      .mepc, .mtval, .mtime, .tlb] ++ Proven.xregs, ∃ x, w.regs.get? r = some x :=
+    fun r h => Option.ne_none_iff_exists'.1 (present r (here r h))
   -- the trap went to our vector
   have at_up : ∃ c, w.regs.get? .mcause = some c ∧
       w.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * 78)) := by
-    rcases trap with ⟨_, tv, c, p, h1, h2, h3, h4⟩ | ⟨h, _⟩
-    · rw [tvec] at h1
+    rcases r2.2.2 with stayed | ⟨_, tv, c, p, h1, h2, h3, h4⟩ | ⟨h, _⟩
+    · exact absurd stayed.1 left
+    · rw [((UserRun.rights run).regs _ (by simp [rightsRegs])).trans tvec] at h1
       cases h1
       rw [tvec_direct c (by omega) (by omega)] at h3
       cases h3
       exact ⟨c, h2, h4⟩
-    · cases landed.priv.symm.trans h
+    · cases off.1.1.symm.trans h
   obtain ⟨cause, hcause, hpc⟩ := at_up
-  obtain ⟨ms, hms, mie0, mprv0, sxl⟩ := landed.mstatus
-  obtain ⟨mepc, hmepc⟩ := landed.mepc
-  obtain ⟨mtval, hmtval⟩ := landed.mtval
-  obtain ⟨mtime, hmtime⟩ := landed.mtime
+  obtain ⟨ms, hms, mie0⟩ := off.1.2.1
+  have same : ms &&& trapMask = mt &&& trapMask := by
+    have h := rights.mstatus
+    rw [hms, mstat] at h
+    exact Option.some.inj h
+  have mprv0 : _get_Mstatus_MPRV ms = 0#1 :=
+    (field same 17 17 (by decide)).trans (box.noMPRV mt mstat)
+  have sxl : _get_Mstatus_SXL ms = 2#2 := (field same 35 34 (by decide)).trans sxlt
+  obtain ⟨mepc, hmepc⟩ := held .mepc (by simp)
+  obtain ⟨mtval, hmtval⟩ := held .mtval (by simp)
+  obtain ⟨mtime, hmtime⟩ := held .mtime (by simp)
+  obtain ⟨tlb, htlb⟩ := held .tlb (by simp)
+  have xs : Proven.xpresent w.regs := fun r h => by
+    obtain ⟨x, e⟩ := held r (List.mem_append_right _ h)
+    rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
   let a' : A :=
     { m := ms, pc := BitVec.ofNat 64 (B + 4 * 78), x := xval w.regs, mem := w.mem,
       mscratch := P, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64,
       satp := 0#64, senvcfg := sv, mepc := mepc, mcause := cause, mtval := mtval,
       mtime := mtime, mtimecmp := a.mtime + a.x 13, cfg := openCfg8 a.cfg,
-      pa := openPa a.pa lo hi }
+      pa := openPa a.pa lo hi, tlb := tlb }
   have rep : Rep w a' := by
-    refine ⟨⟨⟨landed.priv, landed.hart, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0,
-      sxl, landed.mcountinhibit, landed.minstretcfg, landed.minstret,
-      ⟨_, get _ (by simp [rightsRegs]) _ mideleg⟩, landed.mip, landed.mie, landed.sig_meip,
-      landed.sig_seip, landed.elp, get _ (by simp [rightsRegs]) _ msec,
-      get _ (by simp [rightsRegs]) _ htif, landed.pma, landed.xs⟩, fun _ => rfl, rfl,
+    refine ⟨⟨⟨off.1.1, off.2, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0, sxl,
+      get _ (by simp [rightsRegs]) _ mci, get _ (by simp [rightsRegs]) _ mic,
+      held .minstret (by simp), ⟨_, get _ (by simp [rightsRegs]) _ mideleg⟩, held .mip (by simp),
+      held .mie (by simp), held .sig_meip (by simp), held .sig_seip (by simp), off.1.2.2,
+      get _ (by simp [rightsRegs]) _ msec, get _ (by simp [rightsRegs]) _ htif,
+      get _ (by simp [rightsRegs]) _ pmar, xs⟩, fun _ => rfl, rfl,
       get _ (by simp [rightsRegs]) _ scratch, get _ (by simp [rightsRegs]) _ tvec,
       get _ (by simp [rightsRegs]) _ medeleg, get _ (by simp [rightsRegs]) _ mideleg,
       get _ (by simp [rightsRegs]) _ satp, get _ (by simp [rightsRegs]) _ senv, hmepc, hcause,
       hmtval, hmtime, cmpw, get _ (by simp [rightsRegs]) _ cfg,
-      get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, landed.tlb,
-      landed.mcounteren, landed.nextPC⟩, hpc⟩
+      get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, htlb,
+      held .mcounteren (by simp), held .nextPC (by simp)⟩, hpc⟩
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have lo4 := four m.lo4
   have hi4 := four m.hi4

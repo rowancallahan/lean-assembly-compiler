@@ -308,7 +308,7 @@ theorem and_read {a c : Bool} {s t : St}
 
 /-- What the tail changes: the program counter takes `nextPC`; counters and rvfi. -/
 theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
-    t.mem = s.mem ∧ ((t = s ∧ ∃ x, s.regs.get? .hart_state = some (.HART_WAITING x)) ∨
+    t.mem = s.mem ∧ Present s t ∧ ((t = s ∧ ∃ x, s.regs.get? .hart_state = some (.HART_WAITING x)) ∨
     (s.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
       t.regs.get? .PC = s.regs.get? .nextPC ∧
       ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data → t.regs.get? q = s.regs.get? q)) := by
@@ -317,11 +317,11 @@ theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
   cases hs with
   | HART_WAITING x =>
     obtain ⟨_, rfl⟩ := pure_ok h
-    exact ⟨rfl, Or.inl ⟨rfl, _, hh⟩⟩
+    exact ⟨rfl, fun _ h => h, Or.inl ⟨rfl, _, hh⟩⟩
   | HART_ACTIVE u =>
-    suffices t.mem = s.mem ∧ t.regs.get? .PC = s.regs.get? .nextPC ∧ ∀ q, q ≠ .PC →
+    suffices t.mem = s.mem ∧ Present s t ∧ t.regs.get? .PC = s.regs.get? .nextPC ∧ ∀ q, q ≠ .PC →
         q ≠ .minstret → q ≠ .rvfi_pc_data → t.regs.get? q = s.regs.get? q from
-      ⟨this.1, Or.inr ⟨hh, this.2⟩⟩
+      ⟨this.1, this.2.1, Or.inr ⟨hh, this.2.2⟩⟩
     unfold tick_pc at h
     simp only [bind_assoc] at h
     obtain ⟨x, hx, h⟩ := rd_ok h
@@ -333,10 +333,11 @@ theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
     simp only [pure_bind, norvfi, Bool.false_eq_true, ite_false] at h
     have pc : ∀ t' : St, t'.mem = s.mem →
         (∀ q, q ≠ .minstret → t'.regs.get? q = (set s .PC x).regs.get? q) →
-        t'.mem = s.mem ∧ t'.regs.get? .PC = s.regs.get? .nextPC ∧
+        Present (set s .PC x) t' →
+        t'.mem = s.mem ∧ Present s t' ∧ t'.regs.get? .PC = s.regs.get? .nextPC ∧
         ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data → t'.regs.get? q = s.regs.get? q := by
-      intro t' mem same
-      refine ⟨mem, by rw [same _ (by decide), get_set_eq, hx], fun q h1 h2 _ => ?_⟩
+      intro t' mem same has
+      refine ⟨mem, fun q h => has q (Present.insert s .PC x q h), by rw [same _ (by decide), get_set_eq, hx], fun q h1 h2 _ => ?_⟩
       rw [same _ h2, get_set_ne h1.symm]
     obtain ⟨c, s2, k, h⟩ := bind_ok h
     have e : s2 = set s .PC x := and_read k
@@ -344,14 +345,14 @@ theorem tail_spec {sv : Step} {s t : St} {b : Bool} (h : tail sv s = .ok b t) :
     cases c <;> simp only [Bool.false_eq_true, ite_false, ite_true, bind_assoc, pure_bind] at h
     case false =>
       obtain ⟨_, rfl⟩ := pure_ok h
-      exact pc _ rfl (fun _ _ => rfl)
+      exact pc _ rfl (fun _ _ => rfl) (fun _ h => h)
     case true =>
       obtain ⟨m, _, h⟩ := rd_ok h
       obtain ⟨_, s4, k, h⟩ := bind_ok (x := writeReg .minstret _) h
       have e := writeReg_ok k
       subst e
       obtain ⟨_, rfl⟩ := pure_ok h
-      exact pc _ rfl (fun q hq => get_set_ne hq.symm)
+      exact pc _ rfl (fun q hq => get_set_ne hq.symm) (Present.insert _ _ _)
 
 theorem first_spec [Scope] [HooksOk] {n : Nat} {w : Bool} {s t : St} {sv : Step} (h0 : Start s)
     (h : first n w s = .ok sv t) :
@@ -421,8 +422,8 @@ theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Star
   obtain ⟨r4, m4, out⟩ := handler_spec h3 good k2
   have tailmem := (tail_spec h).1
   have m5 : MemOk s4 t := by
-    refine ⟨fun a _ => by rw [tailmem], fun _ q hq => ?_⟩
-    rcases (tail_spec h).2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
+    refine ⟨fun a _ => by rw [tailmem], fun _ q hq => ?_, (tail_spec h).2.1⟩
+    rcases (tail_spec h).2.2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
     · rfl
     · refine k q ?_ ?_ ?_
       all_goals rintro rfl; simp [devRegs] at hq
@@ -436,7 +437,7 @@ theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Star
   -- the tail writes only the program counter, a counter and rvfi
   have keep : ∀ q, q ≠ .PC → q ≠ .minstret → q ≠ .rvfi_pc_data →
       t.regs.get? q = s4.regs.get? q := by
-    rcases (tail_spec h).2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
+    rcases (tail_spec h).2.2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
     · exact fun _ _ _ _ => rfl
     · exact k
   have rt : Rights s t := by
@@ -458,7 +459,7 @@ theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Star
         rcases trap with ⟨p, _⟩ | ⟨p, _⟩ <;> cases u3.symm.trans p
       · rw [hart4]; exact a
     have pc : t.regs.get? .PC = s4.regs.get? .nextPC := by
-      rcases (tail_spec h).2 with ⟨_, x, hx⟩ | ⟨_, k, _⟩
+      rcases (tail_spec h).2.2 with ⟨_, x, hx⟩ | ⟨_, k, _⟩
       · cases active.symm.trans hx
       · exact k
     refine Or.inr ?_

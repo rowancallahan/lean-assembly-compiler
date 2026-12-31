@@ -16,7 +16,7 @@ theorem K_writeByte {s0 : St} (a : Nat) (v : BitVec 8)
     refine ⟨rfl, ag.regs, ag.choice, ag.tags, ag.cycles, ag.output, fun x l u => ?_⟩
     change (s.mem.insert a v)[x]? = (t.mem.insert a v)[x]?
     rw [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem?_insert, ag.mem x l u]
-  refine ⟨⟨hs.regs, hs.mstatus, fun x hx => ?_, fun d => hs.mem.2 d⟩, trivial⟩
+  refine ⟨⟨hs.regs, hs.mstatus, fun x hx => ?_, fun d => hs.mem.2.1 d, hs.mem.2.2⟩, trivial⟩
   change (s.mem.insert a v)[x]? = _
   have : a ≠ x := by
     have := h hx.1

@@ -434,6 +434,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 23)) (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8)
     (h11 : a.x 11 = lo) (h12 : a.x 12 = hi) (lo32 : lo.toNat < 0x100000000)
     (hi32 : hi.toNat < 0x100000000) (lt : (lo >>> 2).toNat < (hi >>> 2).toNat)
+    (htlb : a.tlb = Vector.replicate _ none)
     (apart : B + 4 * boxCode.length ≤ 4 * (lo >>> 2).toNat ∨ 4 * (hi >>> 2).toNat ≤ B) :
     ∃ s', Steps 10 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 33), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
   obtain ⟨A0, e0, r0⟩ := name r0
@@ -565,7 +566,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
   obtain ⟨s10, t10, r10⟩ := run_same r9
     (fetch_at (a := A9) (k := 32) base (by rw [n9]; exact code) (by decide)
       (by rw [n9]) (by rw [n9]; exact open_gate a lo hi off lt) apart (by rfl))
-    (fun u h => dec_12000073 u _ h) rfl (fun u h => exec_sfence h.mach h.tlb)
+    (fun u h => dec_12000073 u _ h) rfl (fun u h => exec_sfence h.mach (h.tlb.trans (by rw [n9]; exact congrArg some htlb)))
   obtain ⟨A10, e10, r10⟩ := name r10
   have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e10, n9]; simp only [A.next, A.set]

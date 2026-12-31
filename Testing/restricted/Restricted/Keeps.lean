@@ -21,21 +21,33 @@ def devRegs : List Register :=
   [.mtimecmp, .mip, .sig_meip, .sig_seip, .htif_tohost, .htif_done, .htif_exit_code,
    .htif_cmd_write, .htif_payload_writes, .htif_tohost_base]
 
-/-- Memory outside the window, and the devices when watched, are as before. -/
+/-- No register is lost: what the state held, it still holds. -/
+def Present (s t : St) : Prop := ∀ r, s.regs.get? r ≠ none → t.regs.get? r ≠ none
+
+theorem Present.insert (s : St) (r : Register) (v : RegisterType r) :
+    Present s { s with regs := s.regs.insert r v } := by
+  intro q h
+  change (s.regs.insert r v).get? q ≠ none
+  rw [Std.ExtDHashMap.get?_insert]
+  split
+  · simp
+  · exact h
+
+/-- Memory outside the window, and the devices when watched, are as before; no register is lost. -/
 def MemOk [Scope] (s t : St) : Prop :=
   (∀ a, (Scope.on = true ∧ (a < Scope.lo ∨ Scope.hi ≤ a)) → t.mem[a]? = s.mem[a]?) ∧
-  (Scope.dev = true → ∀ r ∈ devRegs, t.regs.get? r = s.regs.get? r)
+  (Scope.dev = true → ∀ r ∈ devRegs, t.regs.get? r = s.regs.get? r) ∧ Present s t
 
-theorem MemOk.refl [Scope] (s : St) : MemOk s s := ⟨fun _ _ => rfl, fun _ _ _ => rfl⟩
+theorem MemOk.refl [Scope] (s : St) : MemOk s s := ⟨fun _ _ => rfl, fun _ _ _ => rfl, fun _ h => h⟩
 theorem MemOk.trans [Scope] {a b c : St} (h : MemOk a b) (g : MemOk b c) : MemOk a c :=
-  ⟨fun x hx => (g.1 x hx).trans (h.1 x hx), fun d r hr => (g.2 d r hr).trans (h.2 d r hr)⟩
+  ⟨fun x hx => (g.1 x hx).trans (h.1 x hx), fun d r hr => (g.2.1 d r hr).trans (h.2.1 d r hr), fun r x => g.2.2 r (h.2.2 r x)⟩
 theorem MemOk.of_eq [Scope] {s t : St} (m : t.mem = s.mem) (g : t.regs = s.regs) : MemOk s t :=
-  ⟨fun _ _ => by rw [m], fun _ _ _ => by rw [g]⟩
+  ⟨fun _ _ => by rw [m], fun _ _ _ => by rw [g], fun _ h => by rw [g]; exact h⟩
 
 /-- A write to a register that is not a device's. -/
 theorem MemOk.write [Scope] (s : St) (r : Register) (v : RegisterType r)
     (h : Scope.dev = true → r ∉ devRegs) : MemOk s { s with regs := s.regs.insert r v } := by
-  refine ⟨fun _ _ => rfl, fun d q hq => ?_⟩
+  refine ⟨fun _ _ => rfl, fun d q hq => ?_, .insert s r v⟩
   have ne : r ≠ q := fun e => h d (e ▸ hq)
   change (s.regs.insert r v).get? q = _
   rw [Std.ExtDHashMap.get?_insert]
@@ -67,7 +79,7 @@ theorem Agree.insert {lo hi : Nat} {s t : St} (h : Agree lo hi s t) (r : Registe
 
 /-- Registers `execute` run in User mode may not write. -/
 def fixedRegs : List Register :=
-  [.cur_privilege, .hart_state, .mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n,
+  [.pma_regions, .mcountinhibit, .minstretcfg, .cur_privilege, .hart_state, .mtvec, .stvec, .medeleg, .mideleg, .satp, .pmpcfg_n, .pmpaddr_n,
    .misa, .mie, .mcounteren, .scounteren, .menvcfg, .senvcfg, .mseccfg, .mscratch, .sscratch,
    .mstateen0, .mstateen1, .mstateen2, .mstateen3, .sstateen0, .sstateen1, .sstateen2, .sstateen3,
    .mepc, .sepc, .htif_tohost_base]

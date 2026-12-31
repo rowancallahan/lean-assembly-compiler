@@ -289,7 +289,7 @@ n = B.n
 B.step('run_reg', '.pmpcfg_n (%s)\n      { A%d.next with cfg := %s } rfl (by decide) (fun u h => A.pc_body (h.w_cfg _))\n      (fun u h => by\n        have q := exec_csrw_pmpcfg0_on h.mach 5#5 _ h.cfg (by\n          rw [n%d]; intro i hi\n          show pmpLocked (%s)[i]! = false; rw [set8_zero _ i hi]; rfl) (by rw [h.x, n%d]; rfl)\n        rw [n%d] at q; exact q)' % (on, n, on, n, z2, n, n), {'cfg': on}, g=off2, ap=ap0)
 gon = 'open_gate a lo hi off lt'
 n = B.n
-B.step('run_same', '(fun u h => exec_sfence h.mach h.tlb)', {}, g=gon, ap='apart')
+B.step('run_same', '(fun u h => exec_sfence h.mach (h.tlb.trans (by rw [n%d]; exact congrArg some htlb)))' % n, {}, g=gon, ap='apart')
 out.append('''
 /-- The PMP registers as the way down leaves them. -/
 def openCfg8 (c : Vector (BitVec 8) 64) : Vector (BitVec 8) 64 := %s
@@ -304,7 +304,8 @@ theorem open_gate (a : A) (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8
 ''' % (on.replace('a.cfg', 'c'), p1.replace('a.pa', 'pa'), on, p1))
 extra = (' (lo hi : BitVec 64) (off : ∀ i < 16, a.cfg[i]! = 0#8)\n'
          '    (h11 : a.x 11 = lo) (h12 : a.x 12 = hi) (lo32 : lo.toNat < 0x100000000)\n'
-         '    (hi32 : hi.toNat < 0x100000000) (lt : (lo >>> 2).toNat < (hi >>> 2).toNat)')
+         '    (hi32 : hi.toNat < 0x100000000) (lt : (lo >>> 2).toNat < (hi >>> 2).toNat)\n'
+         '    (htlb : a.tlb = Vector.replicate _ none)')
 body = B.done()
 out.append(('theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)\n'
     '    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 23))%s\n'

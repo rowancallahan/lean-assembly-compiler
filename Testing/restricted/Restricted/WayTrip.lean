@@ -23,7 +23,9 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
     (lpe : _get_SEnvcfg_LPE a.senvcfg = 0#1) :
     ∃ t, StepTo s t ∧ t.mem = a.mem ∧ t.regs.get? .cur_privilege = some .User ∧
       t.regs.get? .PC = some a.mepc ∧
-      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1) ∧
+      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
+        m' &&& 0x0000000C00006600#64 = a.m &&& 0x0000000C00006600#64) ∧
+      (∃ x, t.regs.get? .nextPC = some x) ∧ (∃ x, t.regs.get? .minstret = some x) ∧
       ∀ q, q ≠ .mstatus → q ≠ .cur_privilege → q ≠ .elp → q ≠ .nextPC → q ≠ .PC →
         q ≠ .minstret → q ≠ .minstret_increment → t.regs.get? q = s.regs.get? q := by
   have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
@@ -49,11 +51,13 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
   have code : Code s a.pc w := ⟨c.align, c.low, c.top, r.1.mem ▸ c.b0, r.1.mem ▸ c.b1,
     r.1.mem ▸ c.b2, r.1.mem ▸ c.b3, c.pmp s r.1.cfg r.1.pa, c.long⟩
   have step := step_way r.1.mach code r.2 dec (by rfl) ex hh npc mi inc
-  refine ⟨_, ⟨0, false, false, step⟩, mem.trans r.1.mem, ?_, ?_, ?_, ?_⟩
+  refine ⟨_, ⟨0, false, false, step⟩, mem.trans r.1.mem, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp [Std.ExtDHashMap.get?_insert, user]
   · simp [Std.ExtDHashMap.get?_insert]
   · obtain ⟨m', h1, h2⟩ := ms
     exact ⟨m', by simp [Std.ExtDHashMap.get?_insert, h1], h2⟩
+  · exact ⟨a.mepc, by simp [Std.ExtDHashMap.get?_insert, npc]⟩
+  · exact ⟨rv + 1, by simp [Std.ExtDHashMap.get?_insert]⟩
   · intro q a1 a2 a3 a4 a5 a6 a7
     change ((t.regs.insert .PC a.mepc).insert .minstret (rv + 1)).get? q = _
     rw [get_put _ _ _ _ (Ne.symm a6), get_put _ _ _ _ (Ne.symm a5)]
@@ -195,6 +199,12 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       t.regs.get? .senvcfg = some sv ∧
       t.regs.get? .mtimecmp = some (a.mtime + a.x 13) ∧
       t.mem = saveOurs a.mem P a.x ∧
+      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_SXL m' = 2#2 ∧
+        _get_Mstatus_FS m' = 0#2 ∧ _get_Mstatus_VS m' = 0#2) ∧
+      (∀ r ∈ [Register.minstret, .mip, .mie, .sig_meip, .sig_seip, .mcounteren, .nextPC, .mepc,
+        .mtval, .mtime, .tlb] ++ Proven.xregs, t.regs.get? r ≠ none) ∧
+      (t.regs.get? .mcountinhibit = some 0#32 ∧ t.regs.get? .minstretcfg = some 0#64 ∧
+        t.regs.get? .pma_regions = some [ram]) ∧
       (t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg) ∧
         t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi) ∧
         t.regs.get? .menvcfg = some 0#64 ∧ t.regs.get? .mseccfg = some 0#64 ∧
@@ -235,7 +245,8 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
   have x3_13 : x3 13 = a.x 13 := by rw [hx3]; simp [upd]
   obtain ⟨s4, run4, r4⟩ := down_pmp r3 m.base (by rw [n3]; exact code2) (by rw [n3]) lo hi
     (by rw [n3]; exact off16) (by rw [n3]; exact x3_11) (by rw [n3]; exact x3_12)
-    (by have := m.lt; have := m.hi32; omega) m.hi32 lt4 out
+    (by have := m.lt; have := m.hi32; omega) m.hi32 lt4
+    (by rw [n3]; exact Option.some.inj (m.rep.1.tlb.symm.trans m.tlb)) out
   obtain ⟨b4, e4, r4⟩ := name r4
   obtain ⟨x4, hx4⟩ : ∃ x : Fin 32 → BitVec 64, x = upd (upd (upd (upd x3 (11#5).toFin (lo >>> 2))
       (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64) := ⟨_, rfl⟩
@@ -287,7 +298,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
   have n8 : b8 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), m := ms, mem := saveOurs a.mem P a.x, x := v, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0 } := by rw [e8, n7]
   have f := fetch_at (a := b8) (k := 77) m.base (b := lo >>> 2) (e := hi >>> 2)
     (by rw [n8]; exact code2) (by decide) (by rw [n8]) (by rw [n8]; exact gate) out (by rfl)
-  obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv⟩, keep⟩ := run_mret_user r8 f
+  obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv, same⟩, npc4, mi4, keep⟩ := run_mret_user r8 f
     (fun u h => dec_30200073 u _ h) (by rw [n8]; exact zeroed.mpp) (by rw [n8]; exact m.pc04)
     (by rw [n8]; exact sse.2)
   have mem : t.mem = saveOurs a.mem P a.x := by rw [mem, n8]
@@ -298,7 +309,8 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       t.regs.get? q = some val :=
     fun q a1 a2 a3 a4 a5 a6 a7 val e => (keep q a1 a2 a3 a4 a5 a6 a7).trans e
   have get : ∀ q val, q ∈ [Register.mtvec, .medeleg, .mideleg, .mscratch, .satp, .senvcfg,
-      .mtimecmp, .pmpcfg_n, .pmpaddr_n, .htif_tohost_base, .menvcfg, .mseccfg, .misa] → s8.regs.get? q = some val →
+      .mtimecmp, .pmpcfg_n, .pmpaddr_n, .htif_tohost_base, .menvcfg, .mseccfg, .misa,
+      .mcountinhibit, .minstretcfg, .pma_regions] → s8.regs.get? q = some val →
       t.regs.get? q = some val := by
     intro q val h e
     refine kept q ?_ ?_ ?_ ?_ ?_ ?_ ?_ val e <;>
@@ -315,6 +327,9 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
     get _ _ (by simp) (by rw [body.mscratch, n8, m.a0]),
     get _ _ (by simp) (by rw [body.satp, n8]), senv,
     get _ _ (by simp) (by rw [body.mtimecmp, n8]), mem,
+    ⟨m', ms', ?_, ?_, ?_⟩, ?_,
+    ⟨get _ _ (by simp) body.mach.mcountinhibit, get _ _ (by simp) body.mach.minstretcfg,
+      get _ _ (by simp) body.mach.pma⟩,
     ⟨cfg, pa, get _ _ (by simp) body.menvcfg, get _ _ (by simp) body.mach.mseccfg,
       get _ _ (by simp) body.mach.misa, htif⟩⟩
   · exact run1'.append (run2.append (run3.append (run4.append (run5.append (run6.append
@@ -331,5 +346,50 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       refine keep q ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
         (rintro rfl; simp [Proven.xregs] at h)
     rw [xval_same same, body.x j, n8]
+  · exact (field same 35 34 (by decide)).trans r8.1.mach.sxl
+  · exact (field same 14 13 (by decide)).trans (by rw [n8]; exact zeroed.fs)
+  · exact (field same 10 9 (by decide)).trans (by rw [n8]; exact zeroed.vs)
+  · intro r hr
+    have had : ∀ q val, s8.regs.get? q = some val → q ≠ Register.mstatus → q ≠ .cur_privilege →
+        q ≠ .elp → q ≠ .nextPC → q ≠ .PC → q ≠ .minstret → q ≠ .minstret_increment →
+        t.regs.get? q ≠ none := fun q val e a1 a2 a3 a4 a5 a6 a7 => by
+      rw [kept q a1 a2 a3 a4 a5 a6 a7 val e]; simp
+    have some' : ∀ {α : Type} {o : Option α}, (∃ x, o = some x) → o ≠ none := fun ⟨_, h⟩ => by
+      rw [h]; simp
+    rcases List.mem_append.1 hr with h | h
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact some' mi4
+      · obtain ⟨x, e⟩ := body.mach.mip
+        exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide)
+      · obtain ⟨x, e⟩ := body.mach.mie
+        exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide)
+      · obtain ⟨x, e⟩ := body.mach.sig_meip
+        exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide)
+      · obtain ⟨x, e⟩ := body.mach.sig_seip
+        exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide)
+      · obtain ⟨x, e⟩ := body.mcounteren
+        exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide)
+      · exact some' npc4
+      · exact had _ _ body.mepc (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide)
+      · exact had _ _ body.mtval (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide)
+      · exact had _ _ body.mtime (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide)
+      · exact had _ _ body.tlb (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide)
+    · have c : s8.regs.contains r = true := body.mach.xs r h
+      rw [Std.ExtDHashMap.contains_eq_isSome_get?] at c
+      obtain ⟨x, e⟩ := Option.isSome_iff_exists.1 c
+      have x8 : ∀ q ∈ Proven.xregs, q ≠ Register.mstatus ∧ q ≠ .cur_privilege ∧ q ≠ .elp ∧
+          q ≠ .nextPC ∧ q ≠ .PC ∧ q ≠ .minstret ∧ q ≠ .minstret_increment := by decide
+      obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := x8 r h
+      exact had r x e a1 a2 a3 a4 a5 a6 a7
 
 end Restricted

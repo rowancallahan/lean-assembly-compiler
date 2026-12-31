@@ -57,9 +57,11 @@ The words in Lean are compared with the assembler's by `sh boxbytes.sh`.
 * `down_ok` (WayTrip.lean): from `MStart`, 78 instructions end in `BoxStart lo hi`, with the
   program's registers. `down_witness`: a concrete state meets `MStart`.
 * `up_run` (WayUp.lean): the 57 instructions of the way up.
-* `box_trip` (WayJoin.lean): down, any User run, the trap, up. **It ASSUMES `Landed` for the state
-  right after the trap**: Machine mode, mstatus MIE=0, MPRV=0, SXL=2, and a list of registers
-  still there or unchanged. Nothing yet shows that `Landed` can be met.
+* `box_trip` (WayJoin.lean): down, any User run, the step that leaves User mode, up. The caller
+  gets back pc, ra, sp, gp, tp, s0-s11, Machine mode, interrupts still off; `P` holds the program's
+  x1..x31, mepc, mcause, mtval; no byte outside the box changes except in `P`.
+  `mscratch` holds the program's x31. What the state after the trap is, is proved (`step_off`,
+  WayLand.lean), not assumed.
 
 `MStart` (WayTrip.lean) is what the start must be: Machine mode, MIE=0, MPRV=0, all PMP entries
 zero (as after reset), mseccfg=0, menvcfg=0, no `tohost`, TLB empty, one memory-attribute region
@@ -67,7 +69,7 @@ over the low 4 GiB; code, P and the box at or above `0x80000000`, not overlappin
 lo and hi 4-aligned, lo < hi < 4 GiB; the program's next address 4-aligned; no device in the box.
 `box_trip` also wants the caller's return address 4-aligned.
 
-Also assumed: `SilentCancel`, the model's hook `cancel_reservation` (called by `mret`) changes
+Also assumed: `QuietHooks` now also says the four hooks lose no register. And `SilentCancel`, the model's hook `cancel_reservation` (called by `mret`) changes
 nothing. Nothing here proves that the timer ever fires: proved is only that `mtimecmp` is `mtime`
 plus the slice. A second trip needs `pmpcfg0` cleared again, which `up` does not do.
 

@@ -138,7 +138,8 @@ def startA : A :=
   { m := startM, pc := 0x80000000#64, x := xval startRegs, mem := startMem, mscratch := 0#64,
     mtvec := 0#64, medeleg := 0#64, mideleg := 0#64, satp := 0#64, senvcfg := 0#64,
     mepc := 0#64, mcause := 0#64, mtval := 0#64, mtime := 0#64, mtimecmp := 0#64,
-    cfg := Vector.replicate 64 0#8, pa := Vector.replicate 64 0#64 }
+    cfg := Vector.replicate 64 0#8, pa := Vector.replicate 64 0#64,
+    tlb := Vector.replicate _ none }
 
 macro "reg_is" : tactic => `(tactic| (
   show startRegs.get? _ = _
