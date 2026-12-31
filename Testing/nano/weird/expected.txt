@@ -1,0 +1,122 @@
+div0           SAME         nano [(0, '0007')]
+shift64        SAME         nano [(0, '070e')]
+shift64b       nano refuses nano -
+subwrap        nano refuses nano -
+biglit         nano refuses nano -
+biglit2        nano refuses nano -
+pastend        SAME         nano [(0, '01'), (0, '01')]
+empty          SAME         nano [(1, "''"), (1, "''")]
+fuelout        SAME         nano [(0, '010203')]
+prec1          both refuse  nano -  Lean: (lean.synthInstanceFailed): failed to synthesize instance of type class
+prec2          both refuse  nano -  Lean: (lean.synthInstanceFailed): failed to synthesize instance of type class
+prec3          SAME         nano [(0, '01')]
+prec4          SAME         nano [(0, '0d')]
+shadow         SAME         nano [(0, '16')]
+shadowx        SAME         nano [(0, '06')]
+shadowlen      nano refuses nano -
+shadowrd       nano refuses nano -
+badutf8        SAME         nano [(0, '05')]
+crlf           SAME         nano [(0, '05')]
+cr             SAME         nano [(0, '05')]
+tab            both refuse  nano -  Lean: : tabs are not allowed; please configure your editor to expand them
+bom            both refuse  nano -  Lean: : expected token
+nbsp           both refuse  nano -  Lean: : Type mismatch
+nul            SAME         nano [(0, '05')]
+ls             SAME         nano [(0, '05')]
+nested         SAME         nano [(0, '05')]
+cmt1           SAME         nano [(0, '05')]
+cmt2           SAME         nano [(0, '05')]
+cmt3           SAME         nano [(0, '05')]
+twice          both refuse  nano -  Lean: : `m` has already been declared
+ns2            nano refuses nano -
+nsm            nano refuses nano -
+unused         SAME         nano [(0, '01')]
+nota           SAME         nano [(0, '02')]
+noteq          SAME         nano [(0, '01')]
+nlminus        SAME         nano [(0, '04')]
+nlapp          SAME         nano [(0, '06')]
+putbig         SAME         nano [(0, '00')]
+lenput         nano refuses nano -
+bidi           SAME         nano [(0, '05')]
+lookalike      both refuse  nano -  Lean: : expected token
+lit18          SAME         nano [(0, '04')]
+lit19          nano refuses nano -
+lit257         SAME         nano [(0, '06')]
+hexlit         SAME         nano [(0, "'$'")]
+under          SAME         nano [(0, '0f')]
+zeros          SAME         nano [(0, '11')]
+subsub         SAME         nano [(0, 'ff')]
+divmul         SAME         nano [(0, '02')]
+shsh           SAME         nano [(0, '00')]
+xorand         SAME         nano [(0, '0f')]
+eqchain        both refuse  nano -  Lean: : unexpected token '=='; expected 'then'
+ltchain        both refuse  nano -  Lean: : unexpected token '<'; expected 'then'
+ifbool         SAME         nano [(0, '00')]
+fuel0          SAME         nano [(0, "'c'"), (0, "'c'")]
+fuelhuge       SAME         nano [(0, '03')]
+fuelhuge2      nano refuses nano -
+fuelhuge3      SAME         nano [(0, "'*'")]
+predname       SAME         nano [(0, '0a')]
+unusedbad      both refuse  nano -  Lean: (lean.unknownIdentifier): Unknown identifier `g2`
+samearg        SAME         nano [(0, '02')]
+recshadow      SAME         nano [(0, '08')]
+matchord       both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+matchvar       SAME         nano [(0, '06')]
+matchdup       both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+enummiss       both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+enumdot        SAME         nano [(0, '02')]
+enumtypo       both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+mnotlast       nano refuses nano -
+mname          both refuse  nano -  Lean: (lean.unknownIdentifier): Unknown identifier `m`
+strlit         both refuse  nano -  Lean: : invalid escape sequence
+strnul         nano refuses nano -
+put2           nano refuses nano -
+put3           nano refuses nano -
+copyin         nano refuses nano -
+wrapix         SAME         nano [(0, '00')]
+bufset         nano refuses nano -
+readbuilt      SAME         nano [(0, "'.'")]
+rdself         SAME         nano [(0, '06')]
+buf1           SAME         nano [(0, '01')]
+buf2           SAME         nano [(0, '05')]
+buf3           nano refuses nano -
+strz           SAME         nano [(0, "'a--b/-c-/'")]
+struct1        nano refuses nano -
+struct2        SAME         nano [(0, 'f9')]
+structdef      nano refuses nano -
+structdup      both refuse  nano -  Lean: : field `a` has already been specified
+optn           SAME         nano [(0, '05')]
+optvar         SAME         nano [(0, '07')]
+enumvar        SAME         nano [(0, '01')]
+boolvar        SAME         nano [(0, '01')]
+unusedarg      SAME         nano [(0, '01')]
+listsum        SAME         nano [(0, '12')]
+listend        SAME         nano [(0, '05')]
+u8wrap         SAME         nano [(0, '80')]
+neg            SAME         nano [(0, 'ff')]
+litonly        SAME         nano [(0, '02')]
+letlit         nano refuses nano -
+letlit2        nano refuses nano -
+natlen         nano refuses nano -
+natlen2        nano refuses nano -
+natn           nano refuses nano -
+mutual         both refuse  nano -  Lean: (lean.unknownIdentifier): Unknown identifier `g`
+ifthen         nano refuses nano -
+ifparen        SAME         nano [(0, '0b')]
+funarr         SAME         nano [(0, '06')]
+pipe           SAME         nano [(0, '0b')]
+wildcard       SAME         nano [(0, '02')]
+somevar        SAME         nano [(0, '09')]
+constvar       SAME         nano [(0, '01')]
+u8arg          nano refuses nano -
+u8add          nano refuses nano -
+u32            nano refuses nano -
+indent         SAME         nano [(0, '01')]
+semicol        both refuse  nano -  Lean: : unexpected token ';'; expected command
+minusone       SAME         nano [(0, '02')]
+letshadowfn    SAME         nano [(0, '07')]
+paramrd        nano refuses nano -
+namespacem     both refuse  nano -  Lean: (lean.unknownIdentifier): Unknown identifier `m`
+divlit         SAME         nano [(0, '01')]
+ltwrap         SAME         nano [(0, '00')]
+lenwrap        SAME         nano [(0, '00')]
