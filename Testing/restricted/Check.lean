@@ -2,6 +2,7 @@ import Restricted.Planted
 import Restricted.Run
 import Restricted.Mret
 import Restricted.Reading
+import Restricted.Box
 import Restricted.Many
 open Restricted
 
@@ -40,3 +41,5 @@ open Restricted
 #print axioms same_step_witness
 #print axioms read_witness
 #print axioms planted_read
+#print axioms box_stay
+#print axioms box_witness

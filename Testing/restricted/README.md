@@ -6,6 +6,9 @@ Build (first time about 25 min after the model is built), then list the axioms:
 
     cd Testing/restricted && lake build && lake env lean Check.lean
 
+Start here: `Restricted/Box.lean` puts the statements below together for one stay in User mode
+(`BoxStart`, `box_stay`) and lists what has to be believed.
+
 ## Statement 1 (`user_step`, Restricted/Theorem.lean)
 One step (`try_step`) begun in User mode ends with the machine
 * still in User mode, or
