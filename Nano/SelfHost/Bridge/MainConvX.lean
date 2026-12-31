@@ -1273,7 +1273,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
 theorem defSF_exc {p nl : Nat} {Sb : SemWX} {ws : List UInt64} {H : Hp} (h : ExC (Sb (argEnv p ws)) H) :
     ExC (defSF p nl Sb ws) H := by
   obtain ⟨N, hN⟩ := h
-  refine ⟨N + 16 + 8 * (nl - p), fun sp a b => ?_⟩
+  refine ⟨N + 2016 + 8 * (nl - p), fun sp a b => ?_⟩
   simp only [defSF]; rw [ite_eq_left (by omega)]; exact hN _ (by omega) (by omega)
 
 theorem def_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)

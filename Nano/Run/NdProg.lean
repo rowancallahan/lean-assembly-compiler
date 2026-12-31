@@ -32,12 +32,17 @@ def oD (S : SemDX) : SemD := fun args sp H => toO (S args sp H)
 def MoX {α : Type} (S : Nat → Hp → Except Fail α) : Prop :=
   ∀ sp sp' H, sp ≤ sp' → sp' < 2 ^ 62 → S sp H ≠ .error .room → S sp' H = S sp H
 
-/-- **what a routine written by hand does to memory** (`hb` = the heap's base): it runs out of room when the stack already lies in the heap, and more
-room never hurts -/
+/-- **what a def leaves**: the lists did not grow, or 2,000 bytes below the stack are free.  So the next 249 words can be pushed without a question
+(Nano/Run/Open.lean) -/
+def Kept (sp : Nat) (H H' : Hp) : Prop := H'.top ≤ H.top ∨ H'.top + 2000 ≤ sp
+
+/-- **what a routine written by hand does to memory** (`hb` = the heap's base): it runs out of room when the stack already lies in the heap, more
+room never hurts, and new memory leaves 2,000 bytes free -/
 structure HandRun where
   run : Nat → SemDX
   low : ∀ hb xs sp (H : Hp), sp < H.top → run hb xs sp H = .error .room
   mo : ∀ hb xs, MoX (run hb xs)
+  keep : ∀ hb xs sp H r, run hb xs sp H = .ok r → Kept sp H r.2
 
 /-- program-wide constants: κ, heap base, input, def start words, and the defs whose code is written by hand (none, but for `compileWith`) -/
 structure PC where

@@ -38,7 +38,7 @@ theorem shortC : (handJ p' (codesOf B p)).length < 2 ^ 18 := by
   have h0 := l0; have h1 := l1
   have h2 : stubT.length < 1000 := by decide +kernel
   simp only [handJ, e, List.length_append, places_sum, show p'.length = 2 from rfl, List.range'_succ, List.range'_zero, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, tailAt]
-  simp [stubJ, startJ, ByHandSwap.code]
+  simp [stubJ, startJ, exitT, ByHandSwap.code]
   omega
 theorem back : undo (serialize p') = some p' := by exact progEq_eq (by decide +kernel)
 theorem kinds : kindsOf (serialize p) (serialize p') p.length 1 = Ks := by

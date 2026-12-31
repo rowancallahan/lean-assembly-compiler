@@ -1,7 +1,7 @@
 /- Opus box E: the EXACT work bound of C's code (below `MainTop`, which defines `spaceC` with it).  `thr p x`: the
 least number of usable bytes (above the 16-byte reserve) with which main does not run out of room at ANY admissible
 8-aligned work position; `Msp p x` rounds `16 + thr` up to the 8-byte granularity.  Room ⇒ below the bound (no
-hypothesis); below the bound ⇒ room at every position (given `ShiftInv`); `Msp_le`: at most D's work bound + 30. -/
+hypothesis); below the bound ⇒ room at every position (given `ShiftInv`); `Msp_le`: at most D's work bound + 38. -/
 import Nano.Run.RunsShift
 import Nano.Run.SemCases
 namespace NanoMain
@@ -45,7 +45,7 @@ def GoodU (ov : Nat → Option HandRun) (p : List DefA) (x : List UInt8) (u : Na
 noncomputable def thr (ov : Nat → Option HandRun) (p : List DefA) (x : List UInt8) : Nat := lfind (GoodU ov p x) 0 (2 ^ 32)
 
 /-- **the exact work bound** (bytes of the work block): out of memory iff the work length is below it -/
-noncomputable def MspV (ov : Nat → Option HandRun) (p : List DefA) (x : List UInt8) : Nat := (16 + thr ov p x + 7) / 8 * 8
+noncomputable def MspV (ov : Nat → Option HandRun) (p : List DefA) (x : List UInt8) : Nat := (24 + thr ov p x + 7) / 8 * 8
 
 /-- the bound without routines written by hand -/
 noncomputable abbrev Msp := MspV fun _ => none
@@ -81,7 +81,7 @@ theorem lt_room {ov : Nat → Option HandRun} {p : List DefA} (HS : ShiftInv ov 
     unfold RSV at hr' ⊢; rw [SimW.semAtF_pcT κC hb' _ _ T T' ov p]; exact hr'
   exact (HS x hx T hb' hb u h8' h8 h31' h31 h32' h32).1 this
 
-theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 240 ≤ MspV ov p x := by
+theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 248 ≤ MspV ov p x := by
   have : 224 ≤ thr ov p x := Nat.le_of_not_lt fun h =>
     no_room (p := p) (x := x) (T := []) (hb := 2 ^ 31) (u := thr ov p x) (by omega) (by omega) (by omega) (Nat.le_refl _)
       (by unfold RSV; exact semAtF_low _ _ _ _ (by show 2 ^ 31 + thr ov p x < 2 ^ 31 + 8 * nSizes + 8; unfold nSizes; omega))
@@ -90,9 +90,9 @@ theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 
 /-- the semantic case split of `gen_implements` with the exact bound `Msp` -/
 theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv : OvOK ov p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
-    (h16 : wb + 16 ≤ (wb + wl) / 8 * 8) : SimW.SemCases ov p (MspV ov p) x wb wl := by
-  have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
+    (h16 : wb + 24 ≤ (wb + wl) / 8 * 8) : SimW.SemCases ov p (MspV ov p) x wb wl := by
+  have e : (wb + wl) / 8 * 8 - 8 = wb + 16 + (wl / 8 * 8 - 24) := by omega
+  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8) (startH (wb + 16))
     (.start (by omega) (by unfold nSizes; omega) (by omega))
   · obtain ⟨a, l, H', e', -, hS⟩ := hc
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩
@@ -100,20 +100,20 @@ theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv 
     show toO (semAtF _ p _ [] _ _) = _
     rw [show (268435456 : Nat) = κC from rfl, e']; rfl
   · refine Or.inr (Or.inr ⟨fun T => by rw [SimW.semAtF_pcT _ _ _ _ T [] ov]; exact hc, ?_⟩)
-    have hr : RSV ov p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hc
+    have hr : RSV ov p x [] (wb + 16) (wl / 8 * 8 - 24) = .error .room := by unfold RSV; rw [← e]; exact hc
     have := room_lt (by omega) (by omega) (by omega) hr
     unfold MspV; omega
   · exact Or.inr (Or.inl ⟨hS, fun T => by rw [SimW.semAtF_pcT _ _ _ _ T [] ov]; exact hc⟩)
 
-/-- **the exact bound is at most D's work bound + 30**: if every admissible block of at least `R` bytes gives the
-meaning's result (ok or cap, as `gen_R` provides), then `MspV ov p x ≤ R + 30` -/
+/-- **the exact bound is at most D's work bound + 38**: if every admissible block of at least `R` bytes gives the
+meaning's result (ok or cap, as `gen_R` provides), then `MspV ov p x ≤ R + 38` -/
 theorem Msp_le {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (x : List UInt8) (R : Nat)
     (hR : ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       (∀ y, SemF κC p x = .ok y → ∃ vs H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p
         (p.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some (vs, H')) ∧
       (SemF κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap)) :
-    MspV ov p x ≤ R + 30 := by
+    MspV ov p x ≤ R + 38 := by
   have hg : GoodU ov p x ((R + 7) / 8 * 8) := by
     intro T hb h8 h31 h32 hr
     have e : (hb - 16 + ((R + 7) / 8 * 8 + 16)) / 8 * 8 = hb + (R + 7) / 8 * 8 := by omega

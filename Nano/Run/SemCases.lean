@@ -9,15 +9,15 @@ import Nano.Run.NdTop
 namespace SimW
 open Templates CallProbe C GenRef ParSpec
 
-/-- the semantic case split the machine theorem needs, for input `x`, work block `[wb, wb + wl)` (8-aligned base, at
-least 16 usable bytes) and every code-position table `T` -/
+/-- the semantic case split the machine theorem needs, for input `x`, work block `[wb, wb + wl)` (8-aligned base, the
+length of the output block in its topmost word) and every code-position table `T` -/
 def SemCases (ov : Nat → Option HandRun) (p : List DefA) (R : List UInt8 → Nat) (x : List UInt8) (wb wl : Nat) : Prop :=
   (∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧ ∀ T, ∃ vs H', semAt (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8) (startH (wb + 16)) = some (vs, H')) ∨
+      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = some (vs, H')) ∨
   (NanoMain.SemF NanoMain.κC p x = .error .cap ∧ ∀ T, semAtF (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8) (startH (wb + 16)) = .error .cap) ∨
+      (NanoMain.inpW x) T ov) p (p.length - 1) [] ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = .error .cap) ∨
   ((∀ T, semAtF (pcOf 268435456 (wb + 16) (UInt64.ofNat x.length) (NanoMain.inpW x) T ov) p (p.length - 1) []
-      ((wb + wl) / 8 * 8) (startH (wb + 16)) = .error .room) ∧ wl < R x)
+      ((wb + wl) / 8 * 8 - 8) (startH (wb + 16)) = .error .room) ∧ wl < R x)
 
 theorem semAtF_pcT (κ hb : Nat) (c : UInt64) (i : Nat → UInt64) (T T' : Buf) (ov : Nat → Option HandRun) (p : List DefA) (k : Nat) :
     semAtF (pcOf κ hb c i T ov) p k = semAtF (pcOf κ hb c i T' ov) p k :=

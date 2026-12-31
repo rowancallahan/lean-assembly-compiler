@@ -15,7 +15,7 @@ roots = ["terms_lemmas"]
 
 [[lean_lib]]
 name = "Trial"
-roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProof", "Companion", "ProofLemmas", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen", "Oracle"]
+roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProof", "Companion", "ProofLemmas", "ListRules", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen", "Oracle"]
 
 # `Nat` and `Int` as checked words (Testing/notes/NAT_TRIAL.md)
 [[lean_lib]]

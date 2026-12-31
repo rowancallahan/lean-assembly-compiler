@@ -109,10 +109,10 @@ theorem always_gives_up {P : Type} [Program P] :
 def someStart : MachineState where
   programCounter := 0x80000000
   register n := if n = 1 then 0x80004000 else if n = 10 then 0x80001000 else if n = 11 then 1 else
-    if n = 12 then 0x80002000 else if n = 2 then 0x80002010 else if n = 13 then 0x80003000 else 0
+    if n = 12 then 0x80002000 else if n = 2 then 0x80002010 else if n = 13 then 0x80003000 else if n = 14 then 8 else 0
   memory a := if a.toNat < 0x80000000 then none else if 0x80003008 ≤ a.toNat then none else some 0
 
-/-- 9. The conditions of a correct start do not contradict each other: here is one, on the toy machine. NOTHING here says that the real machines' `configured` admits one. -/
+/-- 9. The conditions of a correct start do not contradict each other: here is one, on the toy machine. The real machines: Testing/startwitness. -/
 theorem start_exists : StartCorrect quitter someStart
     ⟨0x80004000, 0x80001000, 1, 0x80002000, 16, 0x80003000, 8⟩ [0, 0, 0, 0] [0] where
   configured := trivial
@@ -126,6 +126,7 @@ theorem start_exists : StartCorrect quitter someStart
   workRegister := by decide
   workTopRegister := by decide
   outputRegister := by decide
+  outputRoomRegister := by decide
   codeAligned := by decide
   returnAligned := by decide
   workAligned := by decide

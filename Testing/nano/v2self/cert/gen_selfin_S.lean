@@ -1,5 +1,5 @@
 /- gen_selfin_S.lean: print `Cert.CapFree.S` for Nano/Tests/SelfInQuiet.lean (the push-free defs of C's source whose
-callees are all in the list). G5 (`callsAll_C`): every callee of def j is earlier, so one forward pass gives the
+callees are all in the list). G5 (`calls_S`): every callee of a def j in the list is earlier, so one forward pass gives the
 largest such list.  usage: lake env lean Testing/nano/v2self/cert/gen_selfin_S.lean -/
 import Nano.Tests.SelfInCapFree
 import Nano.SelfHost.Cert.PC

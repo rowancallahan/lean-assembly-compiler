@@ -8,7 +8,7 @@ open CallProbe SimW SafeRun
 /-- **a def**: prologue (`proA 1 f r`, Gen's g38) ++ body ++ epilogue (`epi p q`) satisfies `DefXS` -/
 theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Prop} {Rb Wb : Nat → Prop} {Sb : SemW}
     (hIG : IGOK hb E0 IG) (hP : At C f (proA 1 f (nl - p)))
-    (hB : EVHwS KL C (f + 6) lb p nl (IGp IG E0 p) hb E0 Rb Wb q Sb) (hE : At C (f + 6 + lb) (epi p q))
+    (hB : EVHwS KL C (f + 7) lb p nl (IGp IG E0 p) hb E0 Rb Wb q Sb) (hE : At C (f + 7 + lb) (epi p q))
     (hpn : p ≤ nl) (hR : ∀ k, Rb k → k < p) (hnl : nl < 251) (hq : 8 * q < 2048) :
     DefXS KL C f p q IG hb E0 (defS p nl Sb) where
   run := fun s args H vs H' ret I0 z0 R0 hl ha hE0 hE62 hx1 hret hlo hhi hbase ha31 A0 hS => by
@@ -20,7 +20,7 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
     have top0 : (s.x 30).toNat = H.top := R0.2.2.2.2.1
     have hbt : hb ≤ H.top := R0.2.1
     have wk : ∀ a, hb ≤ a → a + 8 ≤ E0 → a % 8 = 0 → wok KL a := fun a h1 h2 h3 => ⟨by omega, by omega, h3⟩
-    obtain ⟨s1, hr1, h31, h8, hx, hm1⟩ := pro_srun (K := KL) (s := s) hP (by omega) (by rw [top0]; exact hc) (by omega)
+    obtain ⟨s1, hr1, h31, h8, hx, hm1⟩ := pro_srun (K := KL) (s := s) hP (by omega) (by rw [top0]; omega) (by omega)
       (wk _ (by omega) (by omega) (by omega)) (wk _ (by omega) (by omega) (by omega))
     -- the frame
     let env1 : Env := fun k => s1.m (slotAddr p ((s.x 31).toNat - 16) k)
@@ -30,11 +30,11 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
       intro a h1 h2; rw [hm1, upd_other _ _ h2, upd_other _ _ h1]
     have b1 : s1.b = s.b := hr1.star.b
     have I1 : IGp IG E0 p s1 := by
-      refine ⟨hIG s s1 I0 (hx 28 (by decide) (by decide)) (hx 29 (by decide) (by decide)) b1 hr1.star.w (fun a ha => ?_), ?_⟩
+      refine ⟨hIG s s1 I0 (hx 28 (by decide) (by decide) (by decide)) (hx 29 (by decide) (by decide) (by decide)) b1 hr1.star.w (fun a ha => ?_), ?_⟩
       · apply m1 <;> intro e <;> apply ha <;> have := R0.2.1 <;> omega
       · rw [h8]; omega
-    have z1 : s1.x 0 = 0 := by rw [hx 0 (by decide) (by decide), z0]
-    have R1 : HRel hb s1 H := HRel_stack R0 (hx 30 (by decide) (by decide)) (by rw [h31]; omega)
+    have z1 : s1.x 0 = 0 := by rw [hx 0 (by decide) (by decide) (by decide), z0]
+    have R1 : HRel hb s1 H := HRel_stack R0 (hx 30 (by decide) (by decide) (by decide)) (by rw [h31]; omega)
       (fun a _ h2 => m1 a (by omega) (by omega))
     have L1 : Lay KL hb E0 p s1 :=
       ⟨hlo, hhi, by rw [b1, hbase], by rw [h8]; omega, by rw [h31]; omega, by rw [h8]; omega⟩

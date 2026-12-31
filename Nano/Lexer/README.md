@@ -32,6 +32,7 @@
 | `NameC.lean`, `NameTab.lean` | the code: the def-name check `j10` (called by `t10`) and its table of 21-bit name hashes `j9`, `j5` (generated) |
 | `NameSound.lean`, `NameTabP.lean` | `j10_sound : j10 x = 1 → namesOk x` (one direction: a hash collision, 0.06% of other names, and every name `inst` + capital letter, only rejects); `j9_root` (generated, kernel-evaluated) |
 | `ValSpec.lean`, `ValSound.lean` | `ValSpec.vals`: a comparison that stands as a value becomes `if C then true else false` (trusted, part of `ds`, after the pipelines; Testing/notes/BOOL_DESIGN.md); `t344_sound` |
+| `Scan.lean` | one scanner for all "nothing to rewrite" checks of `ds_id`, def by def; used on the compiler's own text (`Nano/Expr/SrcFacts.lean`) |
 | `ValTok.lean` | `vals_id`: a text whose comparisons all stand in the conditions of `if` (`ValSpec.noVal`, one linear scan) is unchanged by `vals`; used for the compiler's own source (Nano/Expr/SrcVal.lean) |
 | `DotSpec.lean`, `DotSound.lean` | `DotSpec.dots`: `x . y . z` becomes one name with dots, `{ … }` and `⟨ … ⟩` get parentheses around them, `{ p with` its own token (trusted, part of `ds`, right after the frame); `t162_sound` |
 | `PrjSpec.lean`, `PrjSound.lean` | `PrjSpec.prj`: `( f a ) . x` becomes a call of a projection def `@T@x` (trusted, part of `ds`, right after the names with dots); `t273_sound` |

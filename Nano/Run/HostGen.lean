@@ -115,6 +115,7 @@ structure JRegs (st : CallProbe.St) (call : Call) (x : List UInt8) (b : Nat) : P
   inLen : st.x 11 = x.length.toUInt64
   workAddr : st.x 12 = call.workAddress
   outAddr : st.x 13 = call.outputAddress
+  outRoom : st.x 14 = call.outputLength.toUInt64
   zero : st.x 0 = 0
   base : st.b = b
 
@@ -122,23 +123,24 @@ structure JRegs (st : CallProbe.St) (call : Call) (x : List UInt8) (b : Nat) : P
 theorem jregs (L : T.Laws) {s : T.M.State} {call : Call} {code x : List UInt8}
     (sc : StartCorrect T.M s call code x) (b : Nat) (ly : CallProbe.LinkLay) :
     JRegs (jOfG T s b ly) call x b := by
-  obtain ⟨r1, r2, r10, r11, r12, r13, -, -⟩ := L.reg_map
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [jOfG, show (0 : Nat) < 1 ∧ 1 < 32 from by omega, show (0 : Nat) < 2 ∧ 2 < 32 from by omega,
+  obtain ⟨r1, r2, r10, r11, r12, r13, r14, -, -⟩ := L.reg_map
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [jOfG, show (0 : Nat) < 1 ∧ 1 < 32 from by omega, show (0 : Nat) < 2 ∧ 2 < 32 from by omega,
     show (0 : Nat) < 10 ∧ 10 < 32 from by omega, show (0 : Nat) < 11 ∧ 11 < 32 from by omega,
     show (0 : Nat) < 12 ∧ 12 < 32 from by omega, show (0 : Nat) < 13 ∧ 13 < 32 from by omega,
-    r1, r2, r10, r11, r12, r13]
+    show (0 : Nat) < 14 ∧ 14 < 32 from by omega, r1, r2, r10, r11, r12, r13, r14]
   · exact sc.returnRegister
   · exact sc.workTopRegister
   · exact sc.inputRegister
   · exact sc.lengthRegister
   · exact sc.workRegister
   · exact sc.outputRegister
+  · exact sc.outputRoomRegister
   · simp
 
 /-- the status register is J's x10 (from `reg_map`) -/
-theorem status_reg (L : T.Laws) : T.M.mapping.status = T.reg 10 := L.reg_map.2.2.2.2.2.2.1
+theorem status_reg (L : T.Laws) : T.M.mapping.status = T.reg 10 := L.reg_map.2.2.2.2.2.2.2.1
 
 /-- the output-length register is J's x11 (from `reg_map`) -/
-theorem outLen_reg (L : T.Laws) : T.M.mapping.outputLength = T.reg 11 := L.reg_map.2.2.2.2.2.2.2
+theorem outLen_reg (L : T.Laws) : T.M.mapping.outputLength = T.reg 11 := L.reg_map.2.2.2.2.2.2.2.2
 
 end JT

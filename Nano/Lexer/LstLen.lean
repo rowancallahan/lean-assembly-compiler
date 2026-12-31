@@ -23,6 +23,27 @@ theorem up_app (k : UInt64) : ∀ (f : Nat) (ts : W) (d : Nat) (w r : W), upto k
 theorem up_len {k : UInt64} {f : Nat} {ts : W} {d : Nat} {w r : W} (h : upto k f ts d = some (w, r)) : ts.length = w.length + r.length := by
   rw [up_app k f ts d w r h, List.length_append]
 
+theorem ident_ne : ∀ {l w r : W}, identTok l = some (w, r) → 1 ≤ w.length := by
+  intro l w r h
+  unfold identTok at h
+  split at h
+  · cases h; simp
+  · obtain ⟨⟨w1, r1⟩, -, h⟩ := Option.map_eq_some_iff.1 h; cases h; simp
+  · cases h
+theorem name_two {ts a r : W} (h : splitTok ts = some (a, r)) (h14 : a.head? = some 14) : 2 ≤ a.length := by
+  cases ts with
+  | nil => simp [splitTok] at h
+  | cons k l =>
+    simp only [splitTok] at h
+    split at h
+    · split at h
+      · cases h; rename_i k5 _; simp at h14
+      · cases h
+    split at h
+    · obtain ⟨⟨w, r'⟩, h1, h⟩ := Option.map_eq_some_iff.1 h
+      cases h
+      have := ident_ne h1; simp only [List.length_cons]; omega
+    · cases h; rename_i k14; simp at h14; exact absurd h14 k14
 theorem body_len (ds : Defs) (x b t : W) (k : Nat) : ∀ (f : Nat) (q : List Nat) (ts w : W), body ds x b t k f q ts = some w → w.length ≤ 30 * ts.length
   | 0, _, _, _, h => by simp [body] at h
   | f + 1, q, ts, w, h => by
@@ -47,6 +68,11 @@ theorem body_len (ds : Defs) (x b t : W) (k : Nat) : ∀ (f : Nat) (q : List Nat
       · split at h
         · exact K (n := 15) (fun l => by simp [X, I]; omega) (by omega) h
         · split at h
+          · exact K (n := 23) (fun l => by simp [X, I]; omega) (by omega) h
+          split at h
+          · have : 2 ≤ a.length := name_two e (by assumption)
+            exact K (n := 38) (fun l => by simp [N, X, I, ONE]; omega) (by omega) h
+          split at h
           · cases h
           · split at h
             · exact K (n := a.length) (fun l => by simp) (by omega) h

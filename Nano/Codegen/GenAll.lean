@@ -139,20 +139,20 @@ theorem cgo_sk {K : Cx} : ∀ {d i h n c i' E}, CGo K d i h n c i' E → Sks K.X
 end
 
 mutual
-theorem w_sk {X D p q} : ∀ {top i w i'}, W X D p q top i w i' → Sk X i i'
-  | _, _, _, _, .const ht => .const ht
-  | _, _, _, _, .local ht => .local ht
-  | _, _, _, _, .bin ht a b => .bin ht (w_sk a) (w_sk b)
-  | _, _, _, _, .ite ht a b t e => .ite ht (w_sk a) (w_sk b) (w_sk t) (w_sk e)
-  | _, _, _, _, .lett ht a b => .lett ht (w_sk a) (w_sk b)
-  | _, _, _, _, .pair ht a hl => .pair ht (hl ▸ ws_sk a)
-  | _, _, _, _, .call ht _ a hl _ => .call ht (hl ▸ ws_sk a)
-  | _, _, _, _, .prim ht a hl _ => .prim ht (hl ▸ ws_sk a)
-  | _, _, _, _, .loop ht a b => .loop ht (w_sk a) (w_sk b)
-  | _, _, _, _, .cont ht a _ => .cont ht (w_sk a)
-theorem ws_sk {X D p q} : ∀ {i ws i'}, Ws X D p q i ws i' → Sks X i ws.length i'
-  | _, _, _, .nil => .nil
-  | _, _, _, .cons a b => .cons (w_sk a) (ws_sk b)
+theorem w_sk {X D p q} : ∀ {top i w m i'}, W X D p q top i w m i' → Sk X i i'
+  | _, _, _, _, _, .const ht => .const ht
+  | _, _, _, _, _, .local ht => .local ht
+  | _, _, _, _, _, .bin ht a b => .bin ht (w_sk a) (w_sk b)
+  | _, _, _, _, _, .ite ht a b t e => .ite ht (w_sk a) (w_sk b) (w_sk t) (w_sk e)
+  | _, _, _, _, _, .lett ht a b => .lett ht (w_sk a) (w_sk b)
+  | _, _, _, _, _, .pair ht a hl => .pair ht (hl ▸ ws_sk a)
+  | _, _, _, _, _, .call ht _ a hl _ => .call ht (hl ▸ ws_sk a)
+  | _, _, _, _, _, .prim ht a hl _ => .prim ht (hl ▸ ws_sk a)
+  | _, _, _, _, _, .loop ht a b => .loop ht (w_sk a) (w_sk b)
+  | _, _, _, _, _, .cont ht a _ => .cont ht (w_sk a)
+theorem ws_sk {X D p q} : ∀ {i ws ms i'}, Ws X D p q i ws ms i' → Sks X i ws.length i'
+  | _, _, _, _, .nil => .nil
+  | _, _, _, _, .cons a b => .cons (w_sk a) (ws_sk b)
 end
 
 /-- Gen's def chain and the width pass's def chain have the same headers -/
@@ -164,7 +164,7 @@ theorem chains {X u} : ∀ {T i o hs T' i' o'}, DefsC X u T i o hs T' i' o' → 
     intro D hs' D' i'' hW he hle
     cases hW with
     | nil => exact ⟨rfl, rfl⟩
-    | cons h20 _ _ _ =>
+    | cons h20 _ _ _ _ =>
       exfalso; subst he
       have := tg_lt X _ (by rw [h20]; decide); omega
   | cons hD _ ih =>
@@ -174,7 +174,7 @@ theorem chains {X u} : ∀ {T i o hs T' i' o'}, DefsC X u T i o hs T' i' o' → 
     | nil =>
       exfalso
       have := tg_lt X _ (by rw [h20]; decide); omega
-    | cons _ hWb _ hWs =>
+    | cons _ hWb _ _ hWs =>
       have e := sk_det (cg_sk hcg) (w_sk hWb)
       subst e
       obtain ⟨a, b⟩ := ih hWs he hle
@@ -186,7 +186,7 @@ theorem gen41_full (c : List UInt8) (x : Buf) (hX : x.length < 2 ^ 31) (h : g41 
     bget x 0 = 2 ∧ ∃ hs T o D, DefsC x g_999 bnew 1 (g34 bnew g_999) hs T x.length o ∧ WDefs x [] 1 hs D x.length ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g41 c x = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      o.length < 2 ^ 24 ∧ o.length + 33 < 2 ^ 18 := by
+      o.length < 2 ^ 24 ∧ o.length + 43 < 2 ^ 18 := by
   obtain ⟨h0, hw, hs, T, o, hD, hne, h2, h5, he⟩ := gen41_ok c x hX h
   obtain ⟨hs', D, i', hW, hi'⟩ := g53_ok x hX hw
   obtain ⟨e1, e2⟩ := chains hD hW rfl hi'

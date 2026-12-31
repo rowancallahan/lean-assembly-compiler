@@ -486,7 +486,7 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 13 then if d == 10 then 90 else 0
     else if c == 40 then 6
     else if c == 41 then 7
-    else if c == 43 then 10
+    else if c == 43 then if d == 43 then 87 else 10
     else if c == 45 then if d == 45 then 94 else if d == 62 then 99 else 11
     else if c == 42 then 12
     else if c == 123 then 100
@@ -596,7 +596,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   by_cases h41 : c = 41
   · subst h41; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
   by_cases h43 : c = 43
-  · subst h43; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
+  · subst h43; cases d43 : (d == 43) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d43] <;> simp_all (config := {decide := true})
   by_cases h45 : c = 45
   · subst h45
     cases d45 : (d == 45) <;> cases d62 : (d == 62) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d62] <;> simp_all (config := {decide := true}) [isD, isW]
@@ -821,7 +821,7 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     · decide
     · decide
     · revert e; decide
-  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 ∧ k ≠ 86 ∧ k ≠ 108 := by
+  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 ∧ k ≠ 86 ∧ k ≠ 87 ∧ k ≠ 108 := by
     clear this
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide

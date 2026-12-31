@@ -241,14 +241,14 @@ other numeric component occurs in the emitted names).
 > file applies to `nano_theorem`).
 > Then there is a con-leche model `S` of `envPre` extended with `o`'s definitions (renamed into `nanoProg.`, the entry
 > `m` keeps its name) such that for every input (≤ 2^20 bytes, from `StartCorrect`) on which the reference semantics
-> does not hit the 2^28-word buffer cap (`NoCap`), on a correctly started machine with enough work memory, there is a
+> does not hit the 2^28-word buffer cap (`NoCap`; the per-machine theorems do not assume this, it is proved there: `never_full_*`), on a correctly started machine with enough work memory, there is a
 > byte list `out` with
 >   - in `S`, `m` applied to the encoding of the input denotes what the encoding of `out` denotes
 >     (`S.MainDenotes`; `out` is the only byte list shorter than 2^64 with this property, `out_unique`);
 >   - IF `out` fits the output block (`out.length ≤ call.outputLength`): the code compiled from `src` finishes with
 >     `out` there (`Finishes`: the full `CompileCorrect` conclusion: returns, no out-of-memory flag, output and its
->     length, other memory unchanged, kept registers kept, halted). If `out` does not fit, nothing is said about
->     the machine run.
+>     length, other memory unchanged, kept registers kept, halted). If `out` does not fit, the run stops
+>     with status -3 (`nano_outcome_full`, below).
 >
 > **Trusted:** Lean's kernel (checks all proofs; axioms propext, Classical.choice, Quot.sound); the statement's
 > definitions (`Spec/`, `emitXs` with `LaySpec.layOk` and the tables `OpTab` / `CmpTab`, `Sem` (inside `NoCap`),
@@ -262,16 +262,14 @@ other numeric component occurs in the emitted names).
 >
 > **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
 >
-> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; anything about the machine
-> when `out` does not fit the output block (the code is not told the block's length and writes past its end; an output
-> has at most an eighth of the work block's bytes, so a block of that size avoids the case); a return into mapped caller code
+> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; a return into mapped caller code
 > (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
 >
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
-> (`NoCap` fails) returns with status -2, one that lacks work memory returns with status -1; both report output length 0,
-> change only the work block and keep the kept registers. With an output block of at least an eighth of the work block, every correctly
-> started run ends with the output main denotes and status 0 or 1, or stops in one of these two ways
+> (`NoCap` fails; proved impossible on the three machines) returns with status -2, one that lacks work memory returns with status -1, one whose output is longer than its
+> block returns with status -3; all report output length 0, change only the work block and keep the kept registers. Every correctly
+> started run ends with the output main denotes and status 0 or 1, or stops in one of these ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >
 > The older form (hypotheses `chkD o` and `ProgCkN K kf o`, statement `joint_close`) is in

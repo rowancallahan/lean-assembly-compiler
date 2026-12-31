@@ -45,8 +45,12 @@ def run1 (hb : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp
   match ws with
   | [a, i] => ofO .stuck ((hput hb H (a.toNat + 16 + 8 * i.toNat) 7).map fun H' => ([a], H'))
   | _ => .error .stuck
+theorem still1 : Still run1 := by
+  intro hb ws H r h; unfold run1 at h; split at h
+  · obtain ⟨H', h1, rfl⟩ := Option.map_eq_some_iff.1 (ok_ofO h); exact hput_top h1
+  · cases h
 /-- what remains to be proved is `a + 16 + 8 i < H.top` for every i -/
-theorem past_the_end (inp : List UInt8) : ¬ ∀ hb, Does hb [.b, .w] [1, 0] [1] (defMeanX inp κC [] d1) ((noStack run1).run hb) := by
+theorem past_the_end (inp : List UInt8) : ¬ ∀ hb, Does hb [.b, .w] [1, 0] [1] (defMeanX inp κC [] d1) ((noStack run1 still1).run hb) := by
   intro h
   obtain ⟨σ, H, a, hA, ha, -, ht, ea, -⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5], .w 1099511627776] [a, 1099511627776] H hA hA.top.1 hA.top.2 rfl
@@ -65,7 +69,7 @@ theorem past_the_end (inp : List UInt8) : ¬ ∀ hb, Does hb [.b, .w] [1, 0] [1]
       | 0, j' + 2 => simp at h3
       | 1, _ => simp at h1
       | j + 2, _ => simp at h1⟩
-  have e : (noStack run1).run 16 [a, 1099511627776] H.top H = .error .stuck := by
+  have e : (noStack run1 still1).run 16 [a, 1099511627776] H.top H = .error .stuck := by
     simp only [noStack, run1]; rw [ite_eq_right (Nat.lt_irrefl _)]
     have : hput 16 H (a.toNat + 16 + 8 * (1099511627776 : UInt64).toNat) 7 = none := ite_eq_right (by rw [show (1099511627776 : UInt64).toNat = 1099511627776 by decide]; omega)
     rw [this]; rfl
@@ -81,6 +85,11 @@ def run2 (hb : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp
   match ws with
   | [a] => ofO .stuck ((hput hb H (a.toNat + 16) 1).bind fun H1 => (giveS hb a H1).map fun H' => ([a], H'))
   | _ => .error .stuck
+theorem still2 : Still run2 := by
+  intro hb ws H r h; unfold run2 at h; split at h
+  · obtain ⟨H1, h1, h⟩ := Option.bind_eq_some_iff.1 (ok_ofO h); obtain ⟨H', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+    exact (keep_give h2).trans (hput_top h1)
+  · cases h
 theorem args1 {σ : AH} {a : UInt64} {l : List UInt64} (ha : σ a.toNat = some l) : ArgsR σ [1] [.b l] [a] :=
   ⟨rfl, rfl, fun j x u h1 h2 => by
     match j with
@@ -94,7 +103,7 @@ theorem args1 {σ : AH} {a : UInt64} {l : List UInt64} (ha : σ a.toNat = some l
     | 0, j' + 1 => simp at h3
     | j + 1, _ => simp at h2⟩
 /-- what remains to be proved is that the block still holds the list [1]; but its first word, the length, is now the link to the next free block -/
-theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (defMeanX inp κC [] d2) ((noStack run2).run hb) := by
+theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (defMeanX inp κC [] d2) ((noStack run2 still2).run hb) := by
   intro h
   obtain ⟨σ, H, a, hA, ha, h0, ht, ea, hr⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
@@ -102,7 +111,7 @@ theorem use_after_free (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1] (def
   obtain ⟨-, -, -, -, -, -, -, hR, -⟩ := (hA.buf ha).at.2
   rw [hr] at hB hR
   have hT := hread_lt h0.1
-  have e : ∃ H', (noStack run2).run 16 [a] H.top H = .ok ([a], H') ∧ H'.m a.toNat = some 0 := by
+  have e : ∃ H', (noStack run2 still2).run 16 [a] H.top H = .ok ([a], H') ∧ H'.m a.toNat = some 0 := by
     let H1 : Hp := ⟨H.top, fun c => if c = a.toNat + 16 then some 1 else H.m c⟩
     have rd : ∀ c, c ≠ a.toNat + 16 → hread 16 H1 c = hread 16 H c := fun c hc => by simp only [hread, H1, hc, ite_false]
     obtain ⟨H', g1, g2⟩ : ∃ H', giveS 16 a H1 = some H' ∧ H'.m a.toNat = some 0 := by
@@ -134,12 +143,14 @@ def run3 (_ : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp)
   match ws with
   | [a] => .ok ([a, a], H)
   | _ => .error .stuck
+theorem still3 : Still run3 := by
+  intro hb ws H r h; unfold run3 at h; split at h <;> cases h; rfl
 /-- what remains to be proved is `a ≠ a`: a caller that writes to one of the results must not change the other -/
-theorem two_names (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1, 1] (defMeanX inp κC [] d3) ((noStack run3).run hb) := by
+theorem two_names (inp : List UInt8) : ¬ ∀ hb, Does hb [.b] [1] [1, 1] (defMeanX inp κC [] d3) ((noStack run3 still3).run hb) := by
   intro h
   obtain ⟨σ, H, a, hA, ha, -, -, -, -⟩ := one_list
   obtain ⟨N, hN⟩ := h 16 σ [.b [5]] [a] H hA hA.top.1 hA.top.2 rfl (args1 ha)
-  have e : (noStack run3).run 16 [a] H.top H = .ok ([a, a], H) := ite_eq_right (Nat.lt_irrefl _)
+  have e : (noStack run3 still3).run 16 [a] H.top H = .ok ([a, a], H) := ite_eq_right (Nat.lt_irrefl _)
   have mean : defMeanX inp κC [] d3 [.b [5]] = .ok [.b [5], .b [5]] := by
     simp [defMeanX, depthD, d3, defMeanR, defMean, ev, evL, prim, push, val, bind, Except.bind, pure, Except.pure, κC]
   rcases hN H.top with ⟨q, -⟩ | ⟨res, rs, H1, σ', q1, q, L⟩ | ⟨-, q⟩ <;> rw [e] at q <;> cases q

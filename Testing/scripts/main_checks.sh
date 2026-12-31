@@ -50,7 +50,7 @@
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
-#                byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
+#                startwitness: the start conditions can be met on the three models; room: one room check per def; byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
 #   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
 #                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
 #                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
@@ -110,7 +110,7 @@ bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
 join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
 STD="[propext, Classical.choice, Quot.sound]"
 FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
-STOPS="nano_stop_capacity nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86
+STOPS="nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86 (no capacity stop there: no list can be full, Nano/Main/NeverFull.lean)
 
 # 1 headline
 s_joint() {
@@ -214,7 +214,7 @@ s_arm() {
   # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ARM_HEAVY:-"$hc Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
+  local H=${ARM_HEAVY:-"$hc Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
     for m in $H; do
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
@@ -249,15 +249,14 @@ s_x86() {
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointAcceptX86 (covers JointCloseX86): exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
-# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): two modules of the root closure need 11 to 12 GB each as
-# one Lean process: Nano.Expr.SrcFacts 12.2 GB (the kernel checks on C's source text, once for SelfSrc and SelfC, which then
-# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.3 GB. Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): the certificate of C.g56 needs 11.3 GB as
+# one Lean process. (Nano.Expr.SrcFacts needed 12.2; since 2026-12-30 it checks C's text def by def in 1.6 GB.) Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
 # and is in the list too. The other modules measured stay under 5 GB per process. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
-# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SrcFacts, then SelfSrc and SelfC, which import it). Lake has no -j:
+# alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SelfSrc Nano.Main.SelfC"} m
   for m in $H; do
     LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
     LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
@@ -381,6 +380,16 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 $F/planted.py "$O/free"     # thirteen mistakes in the stage: each noticed, none gives a wrong value
   python3 Testing/nano/memory/grow/test.py "$O/free/grow"; python3 Testing/nano/memory/grow/grow_planted.py "$O/free"     # lists that grow: values of Lean on three targets, every amount of memory; mistakes in the routine
 }
+s_room() {  # one room check per def (Testing/notes/PLAN_ROOM.md): random and extreme programs against a model of the rules, with exactly the memory needed and 8 bytes less; nine planted mistakes
+  mkdir -p "$W/room"; SEED="$SEED" N="${NR:-40}" python3 Testing/nano/memory/room/test.py "$W/room/t"
+  T=x86 python3 Testing/nano/memory/room/plant.py "$W/room/p"
+}
+s_startwitness() {  # starts that meet StartCorrect and LoaderMaps exist on the three machine models, exactly if the layout allows it; rvend: a compiled program run from such a start (Testing/startwitness/README.md)
+  local m=""; [ "${ROOT:-0}" != 1 ] || m="rv rvend"; [ "${X86:-0}" != 1 ] || m="$m x86"; [ "${ARM:-0}" != 1 ] || m="$m arm"
+  [ -n "$m" ] || { echo "start witnesses: need the models in ../deps; ROOT=1: RISC-V and its end-to-end run, X86=1, ARM=1"; exit 77; }
+  Testing/startwitness/check.sh $m
+  echo "startwitness:$m: starts exist, no sorry"
+}
 s_byhand() {  # the compiler with routines written by hand (Testing/notes/MEMORY_INTERFACE.md): the empty table is B2.bin, values, a full list, the refusals
   ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies Nano.Run.ArmRA3 > /dev/null )
   mkdir -p "$W/byhand"; cp $V/B2.bin "$W/byhand/"; python3 Testing/nano/memory/byhand/test.py "$W/byhand"
@@ -425,10 +434,10 @@ s_deadarm() {  # a field of every type used as every type in arms that never run
   gcc -O2 -o "$W/nanorun_da" Testing/nano/v2self/run/nanorun.c
   python3 Testing/nano/deadarm/deadarm.py "$W/nanorun_da" $V/B2.bin "$W/deadarm" 0
 }
-s_why() {  # `why`, the program that says the line and the reason of a refusal, vs B2.bin; mistakes planted in accepted programs; two wrong `why`s; x86-64 only, about a minute (Testing/notes/WHY.md)
+s_why() {  # `why`, the program that says the line and the reason of a refusal, vs B2.bin; mistakes planted in accepted programs; four wrong `why`s; x86-64 only, about a minute (Testing/notes/WHY.md)
   [ "$(uname -m)" = x86_64 ] || { echo "why: not on x86-64, not run"; return 0; }
   python3 Testing/nano/why/test.py "$W/why"
-  for p in line owner places; do
+  for p in line owner places open; do
     if PLANT=$p N=100 python3 Testing/nano/why/test.py "$W/why_$p" > "$W/why_$p.out"; then echo "why: the planted mistake $p is not found"; return 1; fi
     grep '^test.py: ' "$W/why_$p.out"; done
 }
@@ -566,7 +575,9 @@ step terms s_terms
 join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
+step startwitness s_startwitness
 step byhand s_byhand
+step room s_room
 step nofallback s_nofallback   # last: it reads what the steps before it have compiled
 stray_warn
 grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review

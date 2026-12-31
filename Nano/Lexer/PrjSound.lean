@@ -1,6 +1,7 @@
 /- Nano/Lexer/PrjSound: the code of the projection stage (`C.t164` to `C.t169`, `C.t270` to `C.t273`) meets `PrjSpec.prj`. -/
 import Nano.Lexer.DotSound
 import Nano.Lexer.TypRead
+import Nano.Lexer.ChrSound
 import Nano.Lexer.PrjSpec
 namespace PrjSpec
 open C DsSpec TypSpec TypSound DotSpec
@@ -235,6 +236,24 @@ theorem t167_ok (L : t.length < 16777216) (i : UInt64) (hi : 0 < i.toNat) : matc
     · simp only [List.length_cons, show ¬ (ps.length + 1 + 1 = 1) by omega, ite_false, ite_true]
       exact ⟨i0, N'⟩
 
+/-- the packed name `toUInt8` -/
+theorem u8_at (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < t.length) (h14 : bget t i = 14) (h0 : t0 t i ≠ 0) :
+    (t284 7 t (i + 1) 15890615721357172 == 1) = true ↔ U8 = slice t i.toNat (t0 t i).toNat := by
+  have a := FunSpec.at_tok t i L hi h0
+  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
+  have ch : (14 : UInt64) :: LstSpec.chars 7 15890615721357172 = U8 := by decide
+  have dr : t.drop i.toNat = 14 :: t.drop (i + 1).toNat := by rw [drop_cons' hi, ← BufL.bget_eq_getD, h14, e1]
+  rw [LstSpec.t284_eq L 7 (i + 1) _ (by omega), List.isPrefixOf_iff_prefix]
+  constructor
+  · rintro ⟨r, hr⟩
+    have : t.drop i.toNat = U8 ++ r := by rw [dr, ← hr, ← ch]; rfl
+    have sp := a.sp; rw [this] at sp
+    have : splitTok (U8 ++ r) = some (U8, r) := by simp [splitTok, identTok, U8]
+    rw [this] at sp; injection sp with sp; injection sp
+  · intro h
+    have : U8 <+: t.drop i.toNat := by rw [h]; unfold slice; exact List.take_prefix _ _
+    rw [dr, ← ch] at this; exact (List.cons_prefix_cons.1 this).2
+
 /-- `t168`: the name `@T@x` -/
 theorem t168_ok (L : t.length < 16777216) {i j : UInt64} {w x : W} (hi : NameAt t i w) (hj : NameAt t j x) (o : W) : t168 t i j o = o ++ pn w x := by
   obtain ⟨-, -, i3, i4, i5, -, m, rfl, i7⟩ := hi
@@ -426,21 +445,36 @@ theorem t169_ok (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : W)
             by_cases x0 : (if bget t (e + 1) = 14 then t0 t (e + 1) else 0) = 0
             · rw [ite_eq_left x0] at h; exact absurd h nb
             rw [ite_eq_right x0] at h ⊢
-            by_cases p0 : t167 t (t0 t i) = 0
-            · rw [ite_eq_left p0] at h; exact absurd h nb
-            rw [ite_eq_right p0] at h ⊢
+            have x14 : bget t (e + 1) = 14 := Classical.byContradiction fun c => x0 (by simp [c])
+            simp only [x14, ite_true] at x0
+            have cU : (t284 7 t (e + 2) 15890615721357172 == 1) = true ↔ U8 = slice t (e + 1).toNat (t0 t (e + 1)).toNat := by
+              have u := u8_at L (i := e + 1) (pos_lt (by rw [x14]; decide)) x14 x0
+              rwa [show e + 1 + 1 = e + 2 by rw [UInt64.add_assoc]; rfl] at u
             cases e3 : name (t.drop (e + 1).toNat) with
-            | none => rw [e3] at N; simp only at N; exfalso; rcases N with N | N <;> simp [N] at x0
+            | none => rw [e3] at N; simp only at N; exfalso; exact N.elim (fun N => N x14) (fun N => x0 N)
             | some wr =>
               obtain ⟨x, r⟩ := wr
               rw [e3] at N; simp only at N; obtain ⟨N, -⟩ := N
+              by_cases hU : t284 7 t (e + 2) 15890615721357172 = 1
+              · have hx : x = U8 := by rw [N.2.2.2.2.2.1]; exact (cU.1 (beq_iff_eq.2 hU)).symm
+                rw [ite_eq_left hU] at h ⊢
+                obtain ⟨r, g1, g2⟩ := ih _ _ (Nat.le_refl _) a2 h
+                refine ⟨[6, 14, 1, 37, 1, 99, 0, 6] ++ r, ?_, ?_⟩
+                · simp only [Option.bind_some, ite_eq_left hx, g1, Option.map_some]
+                · generalize t169 n t (t0 t i) _ = Z at g2 ⊢
+                  rw [g2, LstSpec.t280_eq]; simp only [bpush, List.append_assoc, List.cons_append, List.nil_append]
+              have hx : x ≠ U8 := fun c => hU (beq_iff_eq.1 (cU.2 (by rw [← c]; exact N.2.2.2.2.2.1)))
+              rw [ite_eq_right hU] at h ⊢
+              by_cases p0 : t167 t (t0 t i) = 0
+              · rw [ite_eq_left p0] at h; exact absurd h nb
+              rw [ite_eq_right p0] at h ⊢
               cases e4 : guess t (t.drop (t0 t i).toNat) with
               | none => rw [e4] at G; exact absurd G p0
               | some T =>
                 rw [e4] at G; simp only at G
                 rw [t168_ok L G.2 N] at h ⊢
                 obtain ⟨r, g1, g2⟩ := ih _ _ (Nat.le_refl _) a2 h
-                exact ⟨[6] ++ pn T x ++ [6] ++ r, by simp only [Option.bind_some, g1, Option.map_some], by rw [g2]; simp [bpush]⟩
+                exact ⟨[6] ++ pn T x ++ [6] ++ r, by simp only [Option.bind_some, ite_eq_right hx, g1, Option.map_some], by rw [g2]; simp [bpush]⟩
           · simp only [h55, ite_false] at h ⊢
             have : ∀ r', t.drop e.toNat ≠ 55 :: r' := fun r' h => h55 (head55.1 (by rw [h]; rfl))
             split
@@ -570,6 +604,11 @@ theorem go_len (tx : W) (L : tx.length ≤ 16777216) : ∀ (f : Nat) (ts o : W),
       split at h
       · rename_i r1 hc
         obtain ⟨⟨x, r2⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
+        dsimp only at h
+        split at h
+        · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
+          have := go_len tx L f _ _ (by omega) h3
+          rw [ha] at l1; simp at l1 ⊢; omega
         obtain ⟨T, h4, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
         have := go_len tx L f _ _ (by omega) h3

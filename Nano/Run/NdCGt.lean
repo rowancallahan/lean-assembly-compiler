@@ -24,10 +24,10 @@ theorem cgT_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGT S K t) (IE : 
   simp only [h5, h12] at hT hE hh ⊢
   simp only [List.length_append, List.length_cons, List.length_nil, ifHdS, ifHdM_length] at hh
   have eA := loc1_code hS ns so5 (h := h) (by omega)
-  have hlA : (List.map encG (localT 1 S.p s h 1)).length = 5 := by simp [localT_len]
+  have hlA : (List.map encG (localT S.p s 1)).length = 3 := by simp [localT_len]
   rw [eA, hlA] at hT hE hh ⊢
-  have eB := sB_code hS ns' so12 (h + 5) (localT 1 S.p s' (h + 5) 1)
-  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 2 := by simp [rightT, leafJ]
+  have eB := sB_code hS ns' so12 (h + 3) (localT S.p s' 1)
+  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT S.p s' 1))).length = 2 := by simp [rightT, leafJ]
   rw [eB, hlB] at hT hE hh ⊢
   obtain ⟨saT, saE⟩ := saTE.app
   obtain ⟨e3, mT, oT⟩ := IT hd (d + 3) (i + 16) _ ct i3 Et X nt saT hT (by omega) (by omega) hhd
@@ -35,21 +35,21 @@ theorem cgT_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGT S K t) (IE : 
   obtain ⟨e4, mE, oE⟩ := IE hd (d + 1) _ _ ce i' Ee X ne saE hE (by omega) (by omega) hhd
   have lT : ct.length = lnT S t := by rw [mT.len, tmT_len]
   have lE : ce.length = lnT S e := by rw [mE.len, tmT_len]
-  rw [show h + 5 + 2 + 2 + ct.length + 1 = h + 5 + 2 + 3 + ct.length by omega] at mE
+  rw [show h + 3 + 2 + 2 + ct.length + 1 = h + 3 + 2 + 3 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
   simp only [tmT, sigS, brHd, ite_true, and_self]
-  have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h X)
-    ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) (h + 5) X).at (by simp [localT_len]) rfl)
+  have m1 := Mt.app (Mt.plain (localT S.p s 1) h X)
+    ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT S.p s' 1)) (h + 3) X).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain ([cmpJ 3]) _ X)
-  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 2 + 1) (h + 5 + 2 + 2 + ct.length + 1) ((lnT S t : Int) + 2) (by omega)
+  have m3 := Mt.app m2 (Mt.jal1 (h + 3 + 2 + 1) (h + 3 + 2 + 2 + ct.length + 1) ((lnT S t : Int) + 2) (by omega)
     (by omega) (by omega) _ X)
   have m4 := Mt.app m3 (mT.at (by simp [localT_len, rightT_len]) rfl)
-  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 2 + 2 + ct.length) (h + 5 + 2 + 2 + ct.length + 1 + ce.length)
+  have m5 := Mt.app m4 (Mt.jal1 (h + 3 + 2 + 2 + ct.length) (h + 3 + 2 + 2 + ct.length + 1 + ce.length)
     ((lnT S e : Int) + 1) (by omega) (by omega) (by omega) _ X)
   have m6 := Mt.app m5 (mE.at (by simp [localT_len, rightT_len, tmT_len]; omega) rfl)
-  rw [show h + 7 + 2 = h + 5 + 2 + 2 by omega, show h + 7 + 3 + lnT S t = h + 5 + 2 + 3 + ct.length by omega]
+  rw [show h + 5 + 2 = h + 3 + 2 + 2 by omega, show h + 5 + 3 + lnT S t = h + 3 + 2 + 3 + ct.length by omega]
   simp only [lT, lE] at m6 ⊢
   simpa [List.append_assoc] using m6
 

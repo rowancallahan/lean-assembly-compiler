@@ -5,8 +5,8 @@ Per line i: nano's table = `ExprSpec.emitXs` of the exact bytes; Lean's = the fr
 bytes, in the environment `import Init` + PRELUDE. Compared as `ExprSpec.X` values, per def, type and value.  Output:
   P i nano-rejects WHY | P i lean-rejects MSG | P i ok NDEFS | P i extra NAMES (atomic Lean defs nano has no entry for)
   D i DEF equal | D i DEF KIND nano TERM  lean TERM
-    KIND: type / value (different), proved-let / proved-rules / proved-split (different, but the kernel accepted a proof that they are
-    equal for all arguments), unhandled (outside the fragment), kernel (the normal form is not the def: a tool bug)
+    KIND: type / value (different), proved-let / proved-rules / proved-split / proved-lists (different, but the kernel accepted a proof that they are
+    equal for all arguments; proved-lists: for all arguments with lists shorter than 2^64), unhandled (outside the fragment), kernel (the normal form is not the def: a tool bug)
   U i -: a pair whose two texts are the same to Lean
   R i DEF TRIED PROVED | r i DEF hidden WHAT | N i DEF computed WHAT  (rules=K: changes of a def shown equal by a rule: `ruleMuts`)
   M i DEF SITES CAUGHT | m i DEF missed WHAT             (mutate: every one-place change of Lean's raw term)
@@ -89,10 +89,18 @@ def toExpr (ren : List (Name × String)) : ExprSpec.X → Expr
 the lemmas', the 3 standard ones): `rfl` (lets), or with the rules of terms_lemmas.lean; none: not shown -/
 def proveEq (a b : Expr) (limit := 200000) : MetaM (Option String) := do
   for (how, tac) in [("let", "(intros; with_reducible rfl)"), ("rules", "(intros; term_rules)"),
-      ("split", "(intros; term_split)")] do
+      ("split", "(intros; term_split)"), ("lists", "(intros; term_lists)")] do
+    -- built lists: only if one of the terms has a list written out or a copy; a copy is right for lists shorter than 2^64 (`apI_eq`)
+    let lists := how == "lists"
+    if lists && !(#[a, b].any fun e => (e.find? fun c => c.isConstOf ``List.cons || c.isConstOf `TermCheck.nilO || c.isConstOf `TermCheck.apI || c.isConstOf `TermCheck.apB).isSome) then continue
     let r ← withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := limit * 1000 }) <|
         tryCatchRuntimeEx (handler := fun _ => pure none) do
-        let st ← lambdaTelescope b fun xs t => do mkForallFVars xs (← mkEq (a.beta xs) t)
+        let st ← lambdaTelescope b fun xs t => do
+          let mut p ← mkEq (a.beta xs) t
+          if lists then for x in xs.reverse do
+            if (← inferType x) == mkApp (mkConst ``List [0]) (mkConst ``UInt8) then
+              p ← mkArrow (← mkAppM ``LT.lt #[← mkAppM ``List.length #[x], mkRawNatLit (2 ^ 64)]) p
+          mkForallFVars xs p
         let g ← mkFreshExprMVar st
         let .ok stx := Parser.runParserCategory (← getEnv) `tactic tac | throwError "tactic syntax"
         let (gs, _) ← Elab.runTactic g.mvarId! stx
@@ -276,14 +284,14 @@ def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (stL :
         let raw ← instantiateMVars (← rhsOf n)   -- raw too: a matched value that no arm uses is not in the normal form
         return (s, (ofExpr ren raw).toOption, (ofExpr ren (← norm raw)).toOption)
     if (← terms st.env ren).toOption == (← terms st'.env ren').toOption then IO.println s!"U {i} -"
-  -- for a def that needs a proof: the program again, after PRELUDE + terms_lemmas.lean (`stL`), made at most once
+  -- for a def that needs a proof: the program again, after PRELUDE + terms_lemmas.lean + terms_lists.lean (`stL`), made at most once
   let lemEnv ← IO.mkRef (none : Option Environment)
   let withLemmas (x : MetaM Unit) : IO Unit := do
     if (← lemEnv.get).isNone then lemEnv.set (some (← elabText ls stL).env)
     let some env ← lemEnv.get | return
     match ← inMeta env x with | .ok _ => pure () | .error e => throw (IO.userError e)
-  -- the defs `@` and `&` of ascribed lets (AscSpec): Lean's side is `TermCheck.idU`, `TermCheck.idN` (terms_lemmas.lean)
-  let ids := [(`TermCheck.idU, "@"), (`TermCheck.idN, "&")]
+  -- the defs `@` and `&` of ascribed lets (AscSpec), and those that copy a list (BldSpec): Lean's side is `TermCheck.idU`, .. (terms_lemmas.lean)
+  let ids := [(`TermCheck.idU, "@"), (`TermCheck.idN, "&"), (`TermCheck.cpI, "%l"), (`TermCheck.apI, "%j"), (`TermCheck.cpB, "%k"), (`TermCheck.apB, "%a"), (`TermCheck.nilO, "%e")]
   let ren := ren ++ ids.filter fun d => o.any (·.1 == d.2)
   for (dn, xt, xv) in o do
     if let some (c, _) := ids.find? (·.2 == dn) then
@@ -341,8 +349,10 @@ unsafe def termsMain (args : List String) : IO Unit := do
   let env ← importModules #[{ module := `Init }] {} 0 (loadExts := true)
   let st0 ← elabText (← IO.FS.readFile pre) (Elab.Command.mkState env {} {})
   if st0.messages.hasErrors then throw (IO.userError "the prelude has errors")
-  let stL ← elabText (← IO.FS.readFile lem) st0
-  if stL.messages.hasErrors then throw (IO.userError "terms_lemmas.lean has errors")
+  let mut stL := st0
+  for f in [(lem : System.FilePath), (lem : System.FilePath).withFileName "terms_lists.lean"] do      -- each file is checked: `elabText` forgets the messages before it
+    stL ← elabText (← IO.FS.readFile f) stL
+    if stL.messages.hasErrors then throw (IO.userError s!"{f} has errors")
   let rk := (rest.findSome? fun a => if a.startsWith "rules=" then (a.drop 6).toString.toNat? else none).getD 0
   for (l, i) in ((← IO.FS.lines list).toList.filter (· ≠ "")).zipIdx do
     let fs := l.splitOn "\t"

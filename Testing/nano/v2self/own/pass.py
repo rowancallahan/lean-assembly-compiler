@@ -11,7 +11,9 @@ import sys,os,re,random,subprocess,collections
 from concurrent.futures import ThreadPoolExecutor
 D=os.path.abspath(sys.argv[1]); SEED=int(sys.argv[2]) if len(sys.argv)>2 else 20261227; N=int(sys.argv[3]) if len(sys.argv)>3 else 200
 R=os.getcwd(); V='Testing/nano/v2self'; IN=[b'',b'\0',b'\1\2',b'\2ab']; PRE=open('Nano/Main/Prelude.lean').read()
-def sh(c,i=None,**k): return subprocess.run(c,input=i,capture_output=True,**k)
+def sh(c,i=None,**k):   # the compiler without its final check accepts what nano refuses: not to be recorded as accepted (run/accepted.h)
+    if str(c[-1]).endswith('B2_nocheck.bin'): k['env']={x:y for x,y in os.environ.items() if x!='NANO_ACCEPTED'}
+    return subprocess.run(c,input=i,capture_output=True,**k)
 RV=['qemu-riscv64',D+'/shim_rv']; TG={'rv':(RV,'B2.bin'),'arm':(['qemu-aarch64',D+'/shim_arm'],'GA_arm.bin'),'x86':([D+'/shim_x86'],'N_x86.bin')}
 TG={k:(s,D+'/'+b) for k,(s,b) in TG.items() if os.path.exists(D+'/'+b)}; assert 'rv' in TG
 def cc(run,comp,s): return sh(run+[comp],s.encode()).stdout
@@ -157,8 +159,8 @@ def rnd(targets,L,G,loose=None):   # loose: the compiler without the final check
         return 'accepted, '+('allowed' if G[i] else 'forbidden in a def nobody calls'),i
     with ThreadPoolExecutor(4) as e: return list(e.map(one,range(len(L))))
 # the compiler without the final check (both places of o41 that refuse)
-s=open(f'{V}/self_S_input.txt').read(); a='if q == 1 then y else bnew'; b='if r == 0 then bnew else'; assert s.count(a)==s.count(b)==1
-m=cc(RV,D+'/B2.bin',s.replace(a,'if q == 1 then y else x').replace(b,'if r == 0 then x else')); assert m; open(D+'/B2_nocheck.bin','wb').write(m)
+s=open(f'{V}/self_S_input.txt').read(); a='if q == 1 then y else bnew'; b='if r == 0 then bnew else\n'; assert s.count(a)==s.count(b)==1
+m=cc(RV,D+'/B2.bin',s.replace(a,'if q == 1 then y else x').replace(b,'if r == 0 then x else\n')); assert m; open(D+'/B2_nocheck.bin','wb').write(m)
 bad=fixed(TG); assert not bad,('fixed programs',bad); X=sum(n[:2]=='X_' for n in P)
 print(f'fixed: {len(P)-X} accepted = Lean, {X} aliasing programs refused, on',*TG)
 L=[gen(random.Random(SEED*100000+i)) for i in range(N)]; G=rules(L); res=rnd(TG,L,G,D+'/B2_nocheck.bin'); C=collections.Counter(k for k,_ in res)

@@ -12,7 +12,7 @@ the D1 routine stated as fused block facts in `X86Sem`.
         (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
         ∃ S : EmittedModel V envPre o,
           ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
-            ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+            ((X86K.compileNanoX86 (SrcC.mk src) = some compiled) ∧
               (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
               (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
               (memoryNeeded compiled input ≤ call.workLength)) →

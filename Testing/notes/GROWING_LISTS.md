@@ -98,7 +98,7 @@ Steps 1 and 6 do not depend on the others. The riskiest is 4: the statement "wit
 1. The line in `Spec/Top.lean` (`maxInput`).
 2. The new text of `nano_outcome` and `nano_outcome_full` with `call.workLength / 8` in place of `2 ^ 21`.
 3. Is it all right that neighbours are not joined at first, so that a program may stop although enough memory is free in pieces?
-4. Should the headline lose the assumption `NoCap` once step 5 is proved?
+4. Should the headline lose the assumption `NoCap` once step 5 is proved? **Decided (owner, 2026-12-30): `nano_theorem` keeps it, the theorems for the three machines lose it. Done.**
 
 ## State
 

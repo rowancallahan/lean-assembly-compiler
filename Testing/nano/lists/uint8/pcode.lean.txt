@@ -1,0 +1,11 @@
+/- `pcode LISTFILE`: the parser's code (`C.y16`) against its rules (`ParSpec.refParse`), word for word, on what the desugaring rules give -/
+import Nano.Lexer.DsSpec
+import Nano.Expr.ExprSpec
+import Nano.Parser.Par1
+def main (a : List String) : IO Unit := do
+  for f in (← IO.FS.lines a[0]!) do
+    let b := (← IO.FS.readBinFile f).toList
+    match (ExprSpec.lexN b).bind DsSpec.ds with
+    | none => IO.println s!"{f} before"
+    | some w => let r := (ParSpec.refParse w).map ParSpec.serialize; let c := C.y16 w
+                IO.println s!"{f} {if r == some c then "same" else if r.isNone && c.isEmpty then "both refuse" else if r.isNone then "DIFFERENT code accepts" else if c.isEmpty then "DIFFERENT code refuses" else "DIFFERENT words"}"
