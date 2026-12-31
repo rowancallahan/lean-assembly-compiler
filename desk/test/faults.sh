@@ -30,6 +30,9 @@ paint|rd x 130 ≤ 12|rd x 130 ≤ 13
 paint|if g * (y / g + 1) ≤ h && i < l4 x d|if i < l4 x d
 paint|if 0 < c && a < e then c|if 0 < c then c
 paint|(tim x j) ((i - c) % w / 2)|(tim x j) ((i - c) % w)
+paint|5 + 3 * b * ((y - t) / s)) b s|5 + 3 * c * ((y - t) / s)) b s
+paint|(mid x (b * s) w) 0 w o else fill|(mid x b w) 0 w o else fill
+paint|let j := y / g + (if s < c then 0 else s + 1 - c) + 1|let j := y / g + (if s < c then 0 else s - c) + 1
 desk|(y + h / 2) (h - h / 2)|(y + h / 2) (h / 2)
 desk|l4 x 8 != 160|l4 x 8 != 159
 desk|rd x 529 + 4;|rd x 529 + 5;

@@ -3,7 +3,7 @@
 # build.sh OUTDIR NANO: OUTDIR/desk.efi, the window manager: EFI/BOOT/BOOTX64.EFI on a FAT32 stick. NANO: a worktree at cdec48c6, as for nano/build.sh. Needs lean and x86_64-w64-mingw32-gcc (an assembler and a linker). UNPROVEN GLUE.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd) N=$(cd "$2" && pwd) O=$(mkdir -p "$1/w" && cd "$1" && pwd) V=$(cd "$2" && pwd)/Testing/nano/v2self; W=$O/w
-[ "$(git -C "$N" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ]; git -C "$N" diff --quiet HEAD
+. "$H/commits.sh"; nano_at "$N"
 [ -x "$W/nanorun" ] || cc -O2 "$V/run/nanorun.c" -o "$W/nanorun"
 [ -s "$W/jx86.bin" ] || { python3 "$V/native_x86/build_jx86.py" > /dev/null; "$W/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$W/jx86.bin" 1024 2> "$W/jx86.log"; }
 for t in step paint desk; do s=$W/$t.lean

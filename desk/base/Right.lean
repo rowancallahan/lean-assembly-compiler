@@ -17,6 +17,11 @@ def Pictures (F : Firm) (x : List UInt8) (w : Nat) : List Screen → Prop
   | sc :: t => (∀ Y X, Y < F.high → X < 4 * w → sc (Y * (4 * F.step) + X) = (pictureAfter F x w t.length Y).getD X 0) ∧ Pictures F x w t
 /-- where the machine comes to: it goes on, `n` waits are behind it, and all pictures were right; or STOP, but only if the firmware is not `Able` -/
 def Comes' (F : Firm) (x : List UInt8) (w n : Nat) (W : World) : Prop := (W.code = behind loop ∧ (W.seen.length = n ∧ Pictures F x w W.seen)) ∨ (W.code = behind 215 ∧ ¬F.Able)
+/-- the end does not hold at the start already: there the machine is at the first instruction, not behind a wait and not at STOP. So `Leads` cannot be true by `here` -/
+theorem not_yet {F : Firm} {x : List UInt8} {w n : Nat} {c : Cpu} {s : Screen} : ¬ Comes' F x w n ⟨prog, c, s, []⟩ := by
+  rintro (⟨h, _⟩ | ⟨h, _⟩)
+  · exact absurd (congrArg List.length h) (show prog.length ≠ (behind loop).length by decide +kernel)
+  · exact absurd (congrArg List.length h) (show prog.length ≠ (behind 215).length by decide +kernel)
 theorem seen_len (x : List UInt8) (w h : Nat) (s : Desk.State) (l : Nat) : (Desk.seen x w h s l).length = 4 * w := Desk.drawn_len ..
 /-- **as `Desk.Runs` goes, so goes the machine code** -/
 theorem follows (A : F.Apart) (hS : Means P) {x : List UInt8} {w : Nat} (hw : 4 * w ≤ 4 * F.step) {M0 : Desk.Mach} {r0 : List UInt8}

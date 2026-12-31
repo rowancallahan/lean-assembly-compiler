@@ -79,7 +79,7 @@ theorem date_small (t) : ∀ c ∈ showDate t, c < 256 := by
   unfold showDate digits2; dsimp only; split
   · simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false]; intro c h; omega
   · intro c h; rw [List.eq_of_mem_replicate h]; decide
-theorem mid_eq (x : List UInt8) (a b : Nat) (ha : a < 100000) (hb : b < 100000) : mid x (u a) (u b) = u (middle a b) := by
+theorem mid_eq (x : List UInt8) (a b : Nat) (ha : a < 2 ^ 40) (hb : b < 2 ^ 40) : mid x (u a) (u b) = u (middle a b) := by
   unfold mid middle; simp only [u_lt (show a < BIG by unfold BIG; omega) (show b < BIG by unfold BIG; omega)]; split
   · rw [u_sub (by unfold BIG; omega) (by omega), show (2 : UInt64) = u 2 from rfl, u_div (by unfold BIG; omega) (by decide)]
   · rw [show (b - a) / 2 = 0 by omega]; rfl

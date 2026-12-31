@@ -39,7 +39,7 @@ Its own image, `desk/`, with a base of its own. Nothing in the trusted screen or
 Measured on 2026-12-31, 100 lines of 1280 pixels, native x86-64 in a cloud machine: 15 ms for a text or a picture (20 ms in the first version), 2.5 ms for black.  Estimated from the slower figure: the whole 1280 x 800 in 0.16 s, the lines of a clock in 0.02 s; 1920 x 1080 in 0.33 s. A list in nano ends at 2^21 bytes, so the picture is made in pieces of at most 100 lines.
 
 ## Theorems
-`desk/spec/Desk.lean` says what is meant; read it first. `desk/check.sh OUT ../nano` checks the proofs in `desk/proofs`, in half a minute; no axioms but Lean's three. Each promise comes with a second theorem that shows it false for a mistake.
+`desk/spec/Desk.lean` says what is meant; read it first. `desk/check.sh OUT ../nano` checks the proofs in `desk/proofs`, in a minute; no axioms but Lean's three. `Shown.lean` and `spec/Viewers.lean`: pictures and list. Each promise comes with a second theorem that shows it false for a mistake.
 
 | proved | says | is false for |
 |---|---|---|
@@ -51,23 +51,25 @@ Measured on 2026-12-31, 100 lines of 1280 pixels, native x86-64 in a cloud machi
 | (e) `screen_is` | from the start on, for any keys and ticks: at each wait every line of the screen is the one of `picture state` | a machine that does not draw after a tick (`must_draw`) |
 | (f) `text_shown`, `lines_honest`, `lines_plain` | a text pane draws the bytes of its file from the present line and column on; two lines that differ have different cells; a white letter is a byte of the line, all else is a mark | a dot for each odd byte, as in the first version (`dots_are_not`); marks in white (`white_marks_are_not`) |
 | (g) `looks_differ` | two cells with the same pixels say the same: no mark looks like a letter | a font whose letters are all one block |
-| (h) `only_whole` | no half line at the bottom | the first version (`half_is_not`) |
+| (i) `picture_shown`, `pictures_faithful` | a picture pane draws the pixels of its file: with room for it, pixel (i, j) is a square of z by z in its place, all around is black | rows and columns exchanged (`turned_is_not`); the zoom forgotten (`unzoomed_is_not`) |
+| (j) `list_shown`, `marked_is_opened` | the list draws the names of the files; with room for a line, exactly the file that Enter opens is there in yellow | a list that does not move with the mark (`unmoved_does_not`) |
+| (k) `only_whole` | no half line at the bottom | the first version (`half_is_not`) |
 
-(a) to (d) and (f) to (h) are about the specification; the marks and the proof that they are unambiguous are those of the trusted screen, taken from its files when `check.sh` runs. That the programs do it, as Lean functions: `runs_eq` (`step`), `paint_is` (`paint`), `screen_is` (all three with the records of `desk`). Down to machine code: `on_x86` (`desk/x86.sh`) for each of the three, on Kraken's model of x86-64: the code ends with the output that the Lean function says.
-**The base:** `machine_right` says the same of its machine code, as an abstract machine. **Open:** the last step, to one theorem about the bytes of the image on the model of the processor. What is believed of the firmware, its timer and its clock: DESKTOP_BASE.md. That the files in the image meet the conditions of the theorems (`Setup` with the table of lines of each text, the letters of both fonts differ) is computed by `desk/test/Table.lean`, not proved.
-**Not said by any theorem:** that the picture viewer and the list show the right thing (they are the program's own words, `inner` in `desk/proofs/Rows.lean`); how fast the clock goes.
+(a) to (d) and (f) to (k) are about the specification; the marks and the proof that they are unambiguous are those of the trusted screen, taken from its files when `check.sh` runs. That the programs do it, as Lean functions: `runs_eq` (`step`), `paint_is` (`paint`), `screen_is` (all three with the records of `desk`). Down to machine code: `on_x86` (`desk/x86.sh`) for each of the three, on Kraken's model of x86-64: the code ends with the output that the Lean function says.
+**The whole, on the processor:** `desk_right` says (e) of the bytes of the image on that model, with the base that runs them. **Open** is what it assumes: the firmware with its timer and its clock, `entry.S`, and two things that are only tested or joined by eye: DESKTOP_BASE.md. That the files in the image meet the conditions of the theorems is computed by `desk/test/Table.lean`, not proved.
+**Not said by any theorem:** how fast the clock goes, or that it goes; what a file that is no whole picture looks like; a picture that is too large is cut without a mark.
 
 Two more: `cut_is_marked` (`Marks.lean`): letters that do not fit are never left out without the red mark; false for the first version, whose lines just ended. `clock_keeps_lines`: a clock draws the same in all lines but its own, whatever the time, so `quiet` holds; false for one whose text reaches a line further down.
 
 ## Tests
-`desk/test/fuzz.py`: random sessions, two of three nasty (screens of a few pixels, splitting until it is refused, closing the last pane, very long names, empty files): `step` in machine code against the specification, `paint` and `desk` against their Lean text. `faults.sh`: 24 planted mistakes, all noticed. `qemu.py`: random keys in QEMU, each pixel of the screen compared with the Lean text.
+`desk/test/fuzz.py`: random sessions, two of three nasty (screens of a few pixels, splitting until it is refused, closing the last pane, very long names, empty files): `step` in machine code against the specification, `paint` and `desk` against their Lean text. `faults.sh`: 27 planted mistakes, all noticed. `qemu.py`: random keys in QEMU, each pixel of the screen compared with the Lean text.
 
 ## How to run it
     desk/build.sh OUT ../nano                  # OUT/desk.efi: EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     desk/check.sh CHK ../nano                  # the theorems
     desk/test/fuzz.py OUT CHK ../nano 300      # then desk/test/faults.sh OUT CHK ../nano
     desk/test/qemu.py OUT CHK ../nano 14 SEED
-    desk/base.sh OUT2 CHK ../nano              # the machine code of the base
+    desk/base.sh OUT2 CHK ../nano              # the base; with x86 behind it: its bytes, too
     desk/x86.sh OUT CHK ../nano                # nano's theorem for the code of the three programs; needs Kraken in ../deps/kraken
 
 ## Later

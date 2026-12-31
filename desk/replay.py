@@ -55,11 +55,22 @@ CUT = {"Gates": "def keyCode", "Ready": "/-! ## The start as the model wants it"
 ROUND = "-- SPDX-License-Identifier: GPL-2.0-only\nimport Drawing\nimport Wait\n/-! # One turn of the loop: `round` of ../proofs/Turns.lean -/\nnamespace Asm\nopen Code Base\nvariable {F : Firm} {P : Progs}\n" + piece("Turns", "/-- the world of the model", "theorem runs_more") + piece("Turns", "theorem reg_is", "/-- **one turn of the loop**") + "end Asm\n"
 NEW = "heard s (F.happens t.length)"
 EDITS["Round"] = [("pressedKey s (F.letter t.length)", NEW), ("Good (sc :: t) ∧ ∀ p' c'", "(Good (sc :: t) ∧ (¬F.able → ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, sc :: t⟩)) ∧ ∀ p' c'"), ("obtain ⟨g, k⟩ := key", "obtain ⟨⟨g, st⟩, k⟩ := key"), ("exact key_ok A G.at' G.own g fun", "exact wait_ok A G.at' G.own g st fun")]
-OWN = NAMES + ["BaseCode"] + ["Part", "Sem86", "Bytes", "Calls86"]; mine = lambda t: re.sub(r"(?m)^import (\w+)$", lambda m: "import B" + m[1] if m[1] in OWN else m[0], t)      # their names here: with a B, for desk/proofs has some of the same
+OWN = NAMES + ["BaseCode"] + ["Part", "Sem86", "Bytes", "Calls86", "System", "Image"]; mine = lambda t: re.sub(r"(?m)^import (\w+)$", lambda m: "import B" + m[1] if m[1] in OWN else m[0], t)      # their names here: with a B, for desk/proofs has some of the same
 for n in NAMES:
     t = ed(ROUND if n == "Round" else read(n), *EDITS.get(n, [])); t = t[:t.index(CUT[n])] + "end Asm\n" if n in CUT else t
     t = re.sub(r"(=|≠|sem|program|rcd 3|rcd_nat 3|cmpi \d) 15\b", r"\1 2", t).replace("0x11000", "0x101000"); put(f"{O}/B{n}.lean", mine(t))
-for f in os.listdir(H + "/base"): put(f"{O}/{f}", mine(open(f"{H}/base/{f}").read()))
+for f in os.listdir(H + "/base"):
+  if f.endswith(".lean"): put(f"{O}/{f}", mine(open(f"{H}/base/{f}").read()))
 if sys.argv[2:] == ["x86"]:
-    for n in "Part", "Sem86", "Bytes", "Calls86": put(f"{O}/B{n}.lean", mine(open(f"{H}/../code/{n}.lean").read().replace("0x11000", "0x101000")))
+    code = lambda n: open(f"{H}/../code/{n}.lean").read()
+    A3 = "rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; "
+    SYSTEM = [("import Shelf\nimport Ready\n", "import Ready\nimport Right\n"), ("open Proven.Top X86K Code Asm Base Shelf\n", "open Proven.Top X86K Code Asm Base\n"),
+        ("  | wait a b h1 h2 h3 h4 h5 h6 h7 => " + A3 + "rw [m] at h5; rw [r8] at h6; exact .wait a b h1 h2 h3 h4 h5 h6 h7\n", "  | wait a b h1 h2 h3 h4 h5 h0 h6 h7 => " + A3 + "rw [m] at h5 h0; rw [r8] at h6; exact .wait a b h1 h2 h3 h4 h5 h0 h6 h7\n"
+         "  | make a h1 h2 h3 h4 h5 h6 h7 => " + A3 + "rw [r8] at h4; rw [r9] at h5; rw [r10] at h6; exact .make a h1 h2 h3 h4 h5 h6 h7\n  | every h1 h2 h3 h4 => " + A3 + "rw [r8] at h4; exact .every h1 h2 h3 h4\n  | now a h1 h2 h3 h4 => " + A3 + "exact .now a h1 h2 h3 h4\n"),
+        ("obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h", "obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h"), ("at h2 h3 h4 h5 h6 h7 h8 h9 h10\n", "at h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14\n"), ("h7, h8, h9, fun y z => h10 y (q z)⟩", "h7, h8, h9, h10, h11, h12, fun y z => h13 y (q z), fun y z => h14 y (q z)⟩")]
+    s = ed(code("System"), *SYSTEM); i, j = s.index("/-- each picture that was on the screen when"), s.index("/-- **how the machine is when the base begins**"); s = s[:i] + s[j:s.index("/-- **the screen can be trusted, for the bytes")]
+    g = ed(code("Image"), ("small : font.length ≤ 65536", "small : font.length ≤ 1048576"), ("g6 : PROGRAMS - START = 81920", f"g6 : PROGRAMS - START = {0x3000 + 0x101000}"), ("g7 : PROGRAMS = 2147565568", f"g7 : PROGRAMS = {0x80003000 + 0x101000}")); g = g[:g.index("/-- **all that is assumed, in one list.**")]
+    for n, u in ("Part", code("Part")), ("Sem86", code("Sem86")), ("Bytes", code("Bytes")), ("Calls86", code("Calls86")), ("System", s), ("Image", g):
+        put(f"{O}/B{n}.lean", mine(u.replace("0x11000", "0x101000") + ("end Bytes\n" if n in ("System", "Image") else "")))
+    put(O + "/OnX86.lean", mine(open(H + "/base/x86/OnX86.lean").read()))
 put(O + "/BBaseCode.lean", re.sub(r"(?s)/-- base.lean CODEDIR.*", "", base.b))

@@ -3,7 +3,7 @@
 # check.sh OUTDIR NANO: checks spec/ and proofs/, with the programs of nano/ each in its own namespace behind nano's prelude; fails at the first mistake, a `sorry`, or an axiom beyond Lean's three. NANO: a worktree at cdec48c6. As ../check.sh, whose one.sh it uses.
 set -euo pipefail
 cd "$(dirname "$0")"; N=$(cd "$2" && pwd); O=$(mkdir -p "$1" && cd "$1" && pwd)
-[ "$(git -C "$N" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ]; git -C "$N" diff --quiet HEAD
+. ./commits.sh; nano_at "$N"
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }
 cat "$N/Nano/Main/Prelude.lean" | put Prelude.lean
 { echo "import Prelude"; cat nano/lib/tree.lean; } | put ProgramTree.lean

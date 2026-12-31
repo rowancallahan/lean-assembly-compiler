@@ -4,13 +4,13 @@
 # OUT: made by build.sh, CHK: by check.sh. NANO: a worktree at cdec48c6; its proof tool and its theorem for x86-64 are built if they are not (half an hour). Kraken (MIT) at NANO/../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7: read only. ONLY="step": this one only
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport; K=$G/../../../deps/kraken J=$G/join/x86; export R=$H/../code D=$O/x86; mkdir -p "$D"
-[ "$(git -C "$G" rev-parse HEAD)" = cdec48c6ded4c0fd603a08db4990624773d4cbe3 ] && git -C "$G" diff --quiet HEAD; [ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD
+. "$(dirname "$0")/commits.sh"; nano_at "$G"; kraken_at "$K"
 P=$(lean --print-prefix); export ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain")
 (cd "$G" && lake build ProofGen NoStop Nano.Main.TopOn > "$D/tool.log" 2>&1) || { tail -5 "$D/tool.log"; exit 1; }; (cd "$J" && lake build > "$D/join.log" 2>&1) || { tail -5 "$D/join.log"; exit 1; }
 export LEAN_PATH=$D:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$P/lib/lean
 own() { lean --tstack=400000 -DmaxRecDepth=100000 -o $1.olean $1.lean > $1.log 2>&1 || { tail -20 $1.log; echo "BAD  $1"; exit 1; }; }
-cd "$D"; cp "$R"/{Same,Space,Grow,Keep,Reads}.lean "$L"/Program{Step,Paint,Desk}.lean .; sed 's/^import Prelude$/import Nano.Main.Prelude/' "$L/ProgramTree.lean" > ProgramTree.lean      # the same definitions, over nano's own copy of its prelude
-for f in Same Space Grow Keep Reads ProgramTree ProgramStep ProgramPaint ProgramDesk; do own $f; done
+cd "$D"; cp "$R"/{Same,Space,Grow,Keep,Reads,Sem86}.lean "$L"/Program{Step,Paint,Desk}.lean .; sed 's/^import Prelude$/import Nano.Main.Prelude/' "$L/ProgramTree.lean" > ProgramTree.lean      # the same definitions, over nano's own copy of its prelude
+for f in Same Space Grow Keep Reads Sem86 ProgramTree ProgramStep ProgramPaint ProgramDesk; do own $f; done
 one() { set -euo pipefail; t=$1 N=$2; s=$(date +%s); mkdir -p "$D/$t.d"
   [ "$t" = paint ] && { export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; } || S= T=P
   SECS=1500 "$G/prove.sh" check "$O/w/$t.lean" "$D/$t.d" > "$D/$t.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$t.log" | head -5; echo "BAD  $t"; exit 1; }
@@ -23,6 +23,7 @@ import Same
 import Space
 import Grow
 import Keep
+import Sem86
 import Nano.Expr.Chk
 import X86Join
 same NanoUser $N m
@@ -36,10 +37,14 @@ theorem on_x86 (code : CompiledA) (input : List UInt8) (start : x86K.State) (cal
     (started : StartCorrect x86K start call code.code input) (mapped : LoaderMaps X86Executable X86Writable start call code.code)
     (small : input.length ≤ 2 ^ 20) (out : ($N.m input).length ≤ 2 ^ 21) (memory : 33555255 ≤ call.workLength) (fits : ($N.m input).length ≤ call.outputLength) : ∃ finish, Finishes x86K start call ($N.m input) finish :=
   code_computes x86K X86Executable X86Writable X86K.compileNanoX86 X86K.C_correct_release_x86K code input start call ⟨compiled, ${t}_fits input small out, started, mapped, by rw [Space.gen_space compiled]; exact Nat.le_trans (NanoUser.nano.work_memory input) (Nat.le_trans (by decide) memory), fits⟩
+/-- **its part of \`Bytes.Meant\`** (desk/base/x86/OnX86.lean): what this text means. The base gives 384 MiB of work memory, the code needs less than 34 -/
+theorem means (comp : CompiledA) (made : X86K.compileNanoX86 (SrcC.mk NanoUser.nano.src) = some comp) (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (out : ($N.m x).length ≤ 2 ^ 21) : Bytes.semOf NanoUser.nano.src comp x = some ($N.m x) := by
+  have := Bytes.gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${t}_fits x hx out) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide)); rwa [NanoUser.m.same] at this
 #print axioms on_x86
+#print axioms means
 X
   LEAN_PATH=$LEAN_PATH:$D/$t.d lean --tstack=400000 -DmaxRecDepth=100000 "End_$t.lean" > "$D/$t.out" 2>&1 || { head -c 1500 "$D/$t.out"; echo "BAD  $t"; exit 1; }
-  grep -qx "'on_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$t.out" || { head -c 900 "$D/$t.out"; echo "BAD  $t"; exit 1; }
-  echo "ok   $t: on_x86 [$(($(date +%s) - s)) s]"; }
+  [ "$(grep -cx "'\(on_x86\|means\)' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$t.out")" = 2 ] || { head -c 900 "$D/$t.out"; echo "BAD  $t"; exit 1; }
+  echo "ok   $t: on_x86, means [$(($(date +%s) - s)) s]"; }
 export -f one
 for p in step:Step paint:Paint desk:Loop; do [ -z "${ONLY:-}" ] || [[ " $ONLY " = *" ${p%:*} "* ]] || continue; echo ${p/:/ }; done | xargs -P ${JOBS:-1} -L 1 bash -c 'one "$0" "$1"'
