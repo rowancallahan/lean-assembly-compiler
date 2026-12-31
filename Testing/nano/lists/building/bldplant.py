@@ -4,12 +4,12 @@ import os,re,shutil,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 H=os.path.dirname(os.path.abspath(__file__)); R=os.path.abspath(H+"/../../../.."); W=os.path.abspath(sys.argv[1])
 # not in the list, because a later stage refuses the same programs: nano's own words as an element, `put.toUInt8` (`RES`)
+# nor a `let` that begins with the output itself (`O` for `NIL`): ownership, which the checker runs too, refuses the 18 programs of the 712 where it would matter
 P={  # name: (old, new)
  "shift":("(n && (a == [28] || a == [29]))","false"),
  "match behind ++":("else if p = 2 ∧ a = MATCH then true","else if p = 3 ∧ a = MATCH then true"),
  "open let":("if ¬cp ∧ typed e.length (v.length + 1) v = false then none else",""),
  "let list lost":("(if own then y else NIL)","NIL"),
- "let on the output":("(if own then y else NIL)","(if own then y else O)"),
  "call on the output":("([6] ++ a ++ w ++ [30, 31, 7] ++ w', r2)","([6] ++ a ++ w ++ O ++ [7] ++ w', r2)"),
  "copy":("(if a = cx.inp then API else APP)","APP"),
  "branch":("([32] ++ w ++ [33] ++ w1 ++ [34] ++ w2, r3)\n      else if a = [PUT]","([32] ++ w ++ [33] ++ w2 ++ [34] ++ w1, r3)\n      else if a = [PUT]"),
