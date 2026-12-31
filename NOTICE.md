@@ -14,8 +14,8 @@ A program compiled by nano starts with small functions of ours (`rd`, `len`, `pu
 * `Nano/Lib/Math.lean` (the whole file; a program includes it if it wants to);
 * the defs that the compiler writes in front of a program with constant texts: the word lists `PRE`, `MID` and `LW` in `Nano/Lexer/StrSpec.lean`, and the same words in `Nano/Lexer/Str.lean`;
 * the start code, that is the fixed instructions that nano writes into every program, and the text of the defs that write them:
-  * `Nano/Codegen/Gen.lean`, the defs `g34a`, `g34h`, `g34z`, `g34b`, `g34c`, `g34f`, `g34e`, `g34d` and `g34` (109 instructions in front: two exits, taking and giving back memory) and `g35` (33 instructions: the start and the end of a run);
-  * `Nano/Codegen/GenArm.lean`, the defs `a14` (28 or 29 instructions in front) and `a19` (35 instructions: the start and the end of a run);
+  * `Nano/Codegen/Gen.lean`, the defs `g34a`, `g34h`, `g34z`, `g34b`, `g34c`, `g34f`, `g34e`, `g34d`, `g34` and `g84` (109 instructions in front: two exits, taking and giving back memory) and `g35` (43 instructions: the start and the end of a run);
+  * `Nano/Codegen/GenArm.lean`, the defs `a14` (28 or 29 instructions in front) and `a19` (45 instructions: the start and the end of a run);
   * the same instructions after `Nano/Codegen/JArm.lean` or `Testing/x86/X86K/JX86.lean` translated them for ARM or x86-64. The translators themselves are not part of this.
 
 Everything else, the rest of the compiler included, is under Apache-2.0 only. The files have no SPDX line for this, because several are pinned by hashes.
