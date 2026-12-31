@@ -1,0 +1,13 @@
+name = "X86S"
+defaultTargets = ["X86S"]
+moreLeanArgs = ["--tstack=400000"]
+
+[[lean_lib]]
+name = "X86S"
+leanOptions.weak.linter.style.nameCheck = false
+moreLeancArgs= ["-fbracket-depth=500"]
+
+[[require]]
+name = "Sail"
+git = "https://github.com/rems-project/lean-sail"
+rev = "v6"
