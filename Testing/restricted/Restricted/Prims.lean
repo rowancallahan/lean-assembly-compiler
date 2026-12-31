@@ -8,16 +8,14 @@ namespace Restricted
 section
 variable [Scope]
 
-theorem K_modify {s0 : St} (f : St → St) (h : ∀ s, (f s).regs = s.regs ∧ (f s).mem = s.mem) :
-    K s0 (modify f : SailM PUnit) :=
-  K_state _ (fun s => ⟨h s, trivial⟩)
-
 theorem K_error {s0 : St} {α} [Post α] (e : Error exception) : K s0 (throw e : SailM α) :=
-  K_state _ (fun _ => ⟨rfl, rfl⟩)
+  K_state _ (fun _ => ⟨rfl, rfl⟩) (fun _ _ _ ag => ⟨rfl, ag⟩)
 
 theorem K_choose {s0 : St} (p : Primitive) [Post p.reflect] (h : ∀ a : p.reflect, Post.P a) :
     K s0 (PreSail.choose p : SailM p.reflect) :=
-  K_state _ (fun _ => ⟨⟨rfl, rfl⟩, h _⟩)
+  K_state _ (fun _ => ⟨⟨rfl, rfl⟩, h _⟩) (fun _ s t ag => by
+    simp only [PreSail.choose, ag.choice]
+    exact ⟨rfl, ag⟩)
 
 end
 
@@ -52,10 +50,25 @@ class QuietMemory : Prop where
   cancel_reservation : ∀ u, KeepsMemory (cancel_reservation u)
   random_bits : ∀ u, KeepsMemory (get_16_random_bits u)
 
-def Harmless [Scope] {α} (x : SailM α) : Prop :=
-  ∀ s : St, match x s with | .ok _ t => Same s t | .error _ t => Same s t
+/-- ASSUMPTION, needed only for statements about reading: a hook run from two states that agree
+ends alike. So it does not read memory outside the window (or whatever it reads, it does not show),
+and `get_16_random_bits` gives the same answer in both runs. -/
+class LocalHooks (lo hi : Nat) : Prop where
+  term_write : ∀ {α : Type} (x : α) (s t : St), Agree lo hi s t →
+    Alike lo hi (plat_term_write x s) (plat_term_write x t)
+  load_reservation : ∀ a n (s t : St), Agree lo hi s t →
+    Alike lo hi (load_reservation a n s) (load_reservation a n t)
+  cancel_reservation : ∀ u (s t : St), Agree lo hi s t →
+    Alike lo hi (cancel_reservation u s) (cancel_reservation u t)
+  random_bits : ∀ u (s t : St), Agree lo hi s t →
+    Alike lo hi (get_16_random_bits u s) (get_16_random_bits u t)
 
-/-- What the proofs use: the two assumptions, as far as the scope needs them. -/
+def Harmless [Scope] {α} (x : SailM α) : Prop :=
+  (∀ s : St, match x s with | .ok _ t => Same s t | .error _ t => Same s t) ∧
+  (Scope.par = true → ∀ s t : St, Agree Scope.lo Scope.hi s t →
+    Alike Scope.lo Scope.hi (x s) (x t))
+
+/-- What the proofs use: the assumptions, as far as the scope needs them. -/
 class HooksOk [Scope] : Prop where
   term_write : ∀ {α : Type} (x : α), Harmless (plat_term_write x)
   load_reservation : ∀ a n, Harmless (load_reservation a n)
@@ -63,26 +76,33 @@ class HooksOk [Scope] : Prop where
   random_bits : ∀ u, Harmless (get_16_random_bits u)
 
 theorem harmless_of [Scope] {α} {x : SailM α} (r : KeepsRights x)
-    (m : Scope.on = true → KeepsMemory x) : Harmless x := by
-  intro s
+    (m : Scope.on = true → KeepsMemory x)
+    (p : Scope.par = true → ∀ s t : St, Agree Scope.lo Scope.hi s t →
+      Alike Scope.lo Scope.hi (x s) (x t)) : Harmless x := by
+  refine ⟨fun s => ?_, p⟩
   have r := r s
   have m : ∀ (h : Scope.on = true), _ := fun h => m h s
   cases e : x s <;> rw [e] at r <;> rw [e] at m <;>
     exact ⟨r.1, r.2, fun a ha => by rw [m ha.1]⟩
 
-theorem HooksOk.of [Scope] [QuietHooks] (m : Scope.on = true → QuietMemory) : HooksOk :=
-  ⟨fun x => harmless_of (QuietHooks.term_write x) (fun h => (m h).term_write x),
-   fun a n => harmless_of (QuietHooks.load_reservation a n) (fun h => (m h).load_reservation a n),
-   fun u => harmless_of (QuietHooks.cancel_reservation u) (fun h => (m h).cancel_reservation u),
-   fun u => harmless_of (QuietHooks.random_bits u) (fun h => (m h).random_bits u)⟩
+theorem HooksOk.of [Scope] [QuietHooks] (m : Scope.on = true → QuietMemory)
+    (p : Scope.par = true → LocalHooks Scope.lo Scope.hi) : HooksOk :=
+  ⟨fun x => harmless_of (QuietHooks.term_write x) (fun h => (m h).term_write x)
+     (fun h => (p h).term_write x),
+   fun a n => harmless_of (QuietHooks.load_reservation a n) (fun h => (m h).load_reservation a n)
+     (fun h => (p h).load_reservation a n),
+   fun u => harmless_of (QuietHooks.cancel_reservation u) (fun h => (m h).cancel_reservation u)
+     (fun h => (p h).cancel_reservation u),
+   fun u => harmless_of (QuietHooks.random_bits u) (fun h => (m h).random_bits u)
+     (fun h => (p h).random_bits u)⟩
 
 theorem Same.trans [Scope] {a b c : St} (h : Same a b) (g : Same b c) : Same a c :=
   ⟨fun r hr => (g.regs r hr).trans (h.regs r hr), g.mstatus.trans h.mstatus, h.mem.trans g.mem⟩
 
 theorem K_harmless [Scope] {s0 : St} {α} [Post α] (x : SailM α) (h : Harmless x)
     (hp : ∀ a : α, Post.P a) : K s0 x := by
-  intro s hs
-  have := h s
+  refine ⟨fun s hs => ?_, fun par s t _ ag => h.2 par s t ag⟩
+  have := h.1 s
   split <;> rename_i heq <;> rw [heq] at this
   · exact ⟨hs.trans this, hp _⟩
   · exact hs.trans this
@@ -118,9 +138,10 @@ theorem Start.move [Scope] {s t : St} (h0 : Start s) (u : User t)
     rw [← mprv_mask, ms, mprv_mask]
     exact h0.mprv on m0 hm0
 
-theorem K_still [Scope] {s0 : St} {α} [Post α] (x : SailM α) (h : Still x) (hp : ∀ a : α, Post.P a) :
-    K s0 x := by
-  refine K_state _ (fun s => ?_)
+theorem K_still [Scope] {s0 : St} {α} [Post α] (x : SailM α) (h : Still x) (hp : ∀ a : α, Post.P a)
+    (p : Scope.par = true → ∀ s t, Agree Scope.lo Scope.hi s t →
+      Alike Scope.lo Scope.hi (x s) (x t)) : K s0 x := by
+  refine K_state _ (fun s => ?_) p
   have := h s
   split <;> rename_i heq <;> rw [heq] at this
   · exact ⟨this, hp _⟩
@@ -175,38 +196,31 @@ include h0
 theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.undefined_vector {α} [Post (Vector α n)]
     (a : α) (hp : ∀ v : Vector α n, Post.P v) :
     K s0 (PreSail.undefined_vector n a : SailM (Vector α n)) :=
-  K_still _ (still_pure _) hp
+  K_still _ (still_pure _) hp (fun _ _ _ ag => ⟨rfl, ag⟩)
 
 theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.sail_assert (p : Bool) (m : String) :
     K s0 (PreSail.sail_assert p m : SailM Unit) := by
-  refine K_still _ ?_ (fun _ => trivial)
   unfold _root_.Sail.ConcurrencyInterfaceV1.PreSail.sail_assert; split
-  · exact still_pure _
-  · exact still_throw _
+  · exact KM.pure (m := SailM) trivial
+  · exact K_error _
 
 theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.sailThrow {α} [Post α] (e : exception) :
     K s0 (PreSail.sailThrow e : SailM α) :=
-  K_state _ (fun _ => ⟨rfl, rfl⟩)
+  K_state _ (fun _ => ⟨rfl, rfl⟩) (fun _ _ _ ag => ⟨rfl, ag⟩)
 
 theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.undefined_bitvector (n : Nat) :
     K s0 (PreSail.undefined_bitvector n : SailM (BitVec n)) :=
-  K_state _ (fun _ => ⟨⟨rfl, rfl⟩, trivial⟩)
+  KM.pure (m := SailM) trivial
 
 theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.sail_barrier {α} (a : α) :
     K s0 (PreSail.sail_barrier a : SailM Unit) :=
-  K_still _ (still_pure _) (fun _ => trivial)
+  KM.pure (m := SailM) trivial
 
 theorem keeps.LeanRV64D.Functions.internal_error {α} [Post α] (f : String) (l : Int) (m : String) :
     K s0 (_root_.LeanRV64D.Functions.internal_error f l m : SailM α) := by
   have _ := h0
-  refine K_state _ (fun _ => ?_)
   unfold _root_.LeanRV64D.Functions.internal_error
-  exact ⟨rfl, rfl⟩
-
-theorem keeps.Sail.ConcurrencyInterfaceV1.PreSail.readBytes (n a : Nat) :
-    K s0 (PreSail.readBytes n a : SailM (BitVec (8 * n) × Option Bool)) := by
-  have _ := h0
-  exact K_still _ (still_readBytes n a) (fun _ => ⟨trivial, trivial⟩)
+  exact K_state _ (fun _ => ⟨rfl, rfl⟩) (fun _ _ _ ag => ⟨rfl, ag⟩)
 
 theorem keeps.plat_term_write [HooksOk] {α : Type} (x : α) : K s0 (plat_term_write x) :=
   K_harmless _ (HooksOk.term_write x) (fun _ => trivial)
@@ -235,6 +249,14 @@ theorem bind_ok {α β} {x : SailM α} {f : α → SailM β} {s t : St} {b : β}
   | ok a s1 => rw [hx] at h; exact ⟨a, s1, rfl, h⟩
   | error e s1 => rw [hx] at h; cases h
 
+theorem readReg_ok {r : Register} {s t : St} {a : RegisterType r}
+    (h : (readReg r : SailM _) s = .ok a t) : t = s ∧ s.regs.get? r = some a := by
+  change PreSail.readReg r s = _ at h
+  simp only [PreSail.readReg, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get] at h
+  cases hr : s.regs.get? r with
+  | none => rw [hr] at h; cases h
+  | some v => rw [hr] at h; cases h; exact ⟨rfl, rfl⟩
+
 theorem assert_ok {p : Bool} {m : String} {s t : St} {u : Unit}
     (h : (PreSail.sail_assert p m : SailM Unit) s = .ok u t) : p = true ∧ t = s := by
   cases p
@@ -243,16 +265,15 @@ theorem assert_ok {p : Bool} {m : String} {s t : St} {u : Unit}
 
 theorem K_assert [Scope] {s0 : St} {β} [Post β] (p : Bool) (m : String) (f : Unit → SailM β)
     (hf : p = true → K s0 (f ())) : K s0 ((PreSail.sail_assert p m : SailM Unit) >>= f) := by
-  intro s hs
   cases p
-  · exact hs
-  · exact hf rfl s hs
+  · exact K_error (s0 := s0) (α := β) (.Assertion m)
+  · exact hf rfl
 
 theorem K_assertE [Scope] {s0 : St} {ε β} [Post ε] [Post β] (p : Bool) (m : String)
     (f : Unit → ExceptT ε SailM β) (hf : p = true → K s0 (f ())) :
     K s0 ((liftM (PreSail.sail_assert p m : SailM Unit) : ExceptT ε SailM Unit) >>= f) := by
   cases p
-  · intro s hs; exact hs
+  · exact K_state (s0 := s0) _ (fun _ => ⟨rfl, rfl⟩) (fun _ _ _ ag => ⟨rfl, ag⟩)
   · exact hf rfl
 
 end Restricted

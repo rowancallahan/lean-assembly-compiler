@@ -8,24 +8,6 @@ set_option maxHeartbeats 0
 
 namespace Restricted
 
-/-- Two states a program confined to `[lo, hi)` cannot tell apart: everything is equal except
-memory outside the window. -/
-structure Agree (lo hi : Nat) (s t : St) : Prop where
-  regs : s.regs = t.regs
-  choice : s.choiceState = t.choiceState
-  tags : s.tags = t.tags
-  cycles : s.cycleCount = t.cycleCount
-  output : s.sailOutput = t.sailOutput
-  mem : ∀ x, lo ≤ x → x < hi → s.mem[x]? = t.mem[x]?
-
-/-- Two runs end alike: the same value or the same model error, in states that agree. A trap is a
-value here (`.ok`), with its cause and target in the registers. -/
-def Alike {α} (lo hi : Nat) :
-    EStateM.Result (Error exception) St α → EStateM.Result (Error exception) St α → Prop
-  | .ok a s, .ok b t => a = b ∧ Agree lo hi s t
-  | .error e s, .error f t => e = f ∧ Agree lo hi s t
-  | _, _ => False
-
 /-- THE STATEMENT: one step from two states that agree ends alike. -/
 def SameStep (lo hi : Nat) (s t : St) : Prop := ∀ n w, Alike lo hi (try_step n w s) (try_step n w t)
 

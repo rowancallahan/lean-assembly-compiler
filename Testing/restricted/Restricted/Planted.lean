@@ -36,7 +36,7 @@ theorem planted_mepc_kept : ¬ (∀ (s s' : St) (b : Bool), User s → try_step 
 theorem planted_write_mtvec [Scope] (s0 : St) (v : BitVec 64) (other : s0.regs.get? .mtvec ≠ some v) :
     ¬ K s0 (writeReg .mtvec v : SailM PUnit) := by
   intro k
-  have h := (k s0 (.rfl' s0)).1.regs .mtvec (by simp [fixedRegs])
+  have h := (k.1 s0 (.rfl' s0)).1.regs .mtvec (by simp [fixedRegs])
   change (s0.regs.insert .mtvec v).get? .mtvec = s0.regs.get? .mtvec at h
   simp [Std.ExtDHashMap.get?_insert] at h
   exact other h.symm

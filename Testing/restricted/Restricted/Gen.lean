@@ -30,14 +30,6 @@ def Small (w : Nat) : Prop := w < 2 ^ 64
 section
 variable [Scope]
 
-theorem run_lift_bind {ε α β} (x : SailM α) (g : α → ExceptT ε SailM β) :
-    ExceptT.run ((liftM x : ExceptT ε SailM α) >>= g) = x >>= fun a => ExceptT.run (g a) := by
-  funext s
-  change EStateM.bind (EStateM.map Except.ok x) (ExceptT.bindCont g) s
-    = EStateM.bind x (fun a => ExceptT.run (g a)) s
-  unfold EStateM.bind EStateM.map
-  cases x s <;> rfl
-
 theorem K_liftBind {ε α β} [Post ε] [Post β] {s0 : St} {x : SailM α} {g : α → ExceptT ε SailM β}
     (h : KM.K (m := SailM) s0 (x >>= fun a => ExceptT.run (g a))) :
     K s0 ((liftM x : ExceptT ε SailM α) >>= g) := by
@@ -79,14 +71,8 @@ theorem sew_small {u : Unit} {s t : St} {w : Int} (h : get_sew_bytes u s = .ok w
   rcases this with rfl | rfl | rfl | rfl <;> decide
 
 theorem K_sew [Scope] {s0 : St} {β} [Post β] (g : Int → SailM β) (keep : K s0 (get_sew_bytes ()))
-    (hg : ∀ w : Int, Small w.toNat → K s0 (g w)) : K s0 (get_sew_bytes () >>= g) := by
-  intro s hs
-  have k := keep s hs
-  change match (EStateM.bind (get_sew_bytes ()) g) s with | .ok _ _ => _ | .error _ _ => _
-  unfold EStateM.bind
-  cases h : get_sew_bytes () s with
-  | error er t => rw [h] at k; exact k
-  | ok w t => rw [h] at k; exact hg w (sew_small h) t k.1
+    (hg : ∀ w : Int, Small w.toNat → K s0 (g w)) : K s0 (get_sew_bytes () >>= g) :=
+  bind_fact (fun w => Small w.toNat) keep (fun _ _ _ _ h => sew_small h) (fun w _ q => hg w q)
 
 theorem K_sewE [Scope] {s0 : St} {ε β} [Post ε] [Post β] (g : Int → ExceptT ε SailM β)
     (keep : K s0 (get_sew_bytes ())) (hg : ∀ w : Int, Small w.toNat → K s0 (g w)) :
@@ -245,7 +231,6 @@ elab "keeps_step" : tactic => withMainContext do
   if c == ``SailME.run || c == ``PreSail.PreSailME.run then run (← `(tactic| apply K_run)); return
   if c == ``SailME.throw || c == ``PreSail.PreSailME.throw then
     run (← `(tactic| refine K_throwE _ ?_)); return
-  if c == ``modify then run (← `(tactic| exact K_modify _ (fun _ => ⟨rfl, rfl⟩))); return
   if c == ``MonadExcept.throw || c == ``MonadExceptOf.throw || c == ``EStateM.throw
       || c == ``throwThe then
     run (← `(tactic| (first | exact K_errorE _ | exact K_error _)))
@@ -338,6 +323,12 @@ def byHand : List Name :=
    ``LeanRV64D.Functions.translate_TLB_hit, ``LeanRV64D.Functions.translate_TLB_miss,
    ``LeanRV64D.Functions.translate_and_write_value, ``LeanRV64D.Functions.vmem_write_addr,
    ``LeanRV64D.Functions.vmem_write,
+   -- the way from memory: by hand, in Reads.lean
+   ``LeanRV64D.Functions.read_ram, ``LeanRV64D.Functions.checked_mem_read,
+   ``LeanRV64D.Functions.mem_read_priv_meta, ``LeanRV64D.Functions.mem_read_meta,
+   ``LeanRV64D.Functions.mem_read_priv, ``LeanRV64D.Functions.mem_read,
+   ``LeanRV64D.Functions.read_pte, ``LeanRV64D.Functions.vmem_read_addr,
+   ``LeanRV64D.Functions.vmem_read, ``LeanRV64D.Functions.translate_and_read_value,
    ``LeanRV64D.Functions.set_mtvec, ``LeanRV64D.Functions.set_stvec,
    ``LeanRV64D.Functions.zicfilp_restore_elp_on_xret,
    -- printing; only behind `get_config_print_instr`, which is false

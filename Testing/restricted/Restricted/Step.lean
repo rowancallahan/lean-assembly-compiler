@@ -12,13 +12,13 @@ keeps_closure LeanRV64D.Functions.shouldWakeForInterrupt
 keeps_closure LeanRV64D.Functions.exception_delegatee
 
 /-- The window that is all of memory: nothing about memory is claimed. -/
-@[reducible] def Scope.all : Scope := ⟨false, 0, 0⟩
+@[reducible] def Scope.all : Scope := ⟨false, 0, 0, false, fun h => h⟩
 
 theorem Start.all {s : St} (u : User s) : @Start Scope.all s :=
   @Start.mk Scope.all s u (fun h => by cases h) (fun h => by cases h)
 
 theorem HooksOk.all [QuietHooks] : @HooksOk Scope.all :=
-  @HooksOk.of Scope.all _ (fun h => by cases h)
+  @HooksOk.of Scope.all _ (fun h => by cases h) (fun h => by cases h)
 
 
 /- Reading a run backwards: what must have happened if it ended `.ok`. -/
@@ -31,14 +31,6 @@ def set (s : St) (r : Register) (v : RegisterType r) : St := { s with regs := s.
 theorem writeReg_ok {r : Register} {v : RegisterType r} {s t : St} {u : PUnit}
     (h : (writeReg r v : SailM PUnit) s = .ok u t) : t = set s r v := by
   cases h; rfl
-
-theorem readReg_ok {r : Register} {s t : St} {a : RegisterType r}
-    (h : (readReg r : SailM _) s = .ok a t) : t = s ∧ s.regs.get? r = some a := by
-  change PreSail.readReg r s = _ at h
-  simp only [PreSail.readReg, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get] at h
-  cases hr : s.regs.get? r with
-  | none => rw [hr] at h; cases h
-  | some v => rw [hr] at h; cases h; exact ⟨rfl, rfl⟩
 
 theorem get_set (s : St) (r q : Register) (v : RegisterType r) :
     (set s r v).regs.get? q = if h : r = q then some (h ▸ v) else s.regs.get? q := by
@@ -59,7 +51,7 @@ theorem get_set_eq (s : St) (r : Register) (v : RegisterType r) :
 /-- What a proved `K` gives for one successful run. -/
 theorem same_of_K [Scope] {α} [Post α] {s0 s t : St} {x : SailM α} {a : α} (hk : K s0 x)
     (hs : Same s0 s) (h : x s = .ok a t) : Same s0 t ∧ Post.P a := by
-  have := hk s hs
+  have := hk.1 s hs
   rw [h] at this; exact this
 
 theorem still_of_eq {α} {x : SailM α} {s t : St} {a : α} (hx : Still x) (h : x s = .ok a t) :

@@ -81,8 +81,8 @@ theorem user_step_confined [QuietHooks] [QuietMemory] (lo hi : Nat) (n : Nat) (w
     (noMPRV : ∀ m, s.regs.get? .mstatus = some m → _get_Mstatus_MPRV m = 0#1)
     (region : Confined lo hi s) (h : try_step n w s = .ok b s') :
     ∀ x, x < lo ∨ hi ≤ x → s'.mem[x]? = s.mem[x]? := by
-  let sc : Scope := ⟨true, lo, hi⟩
-  have hooks : @HooksOk sc := @HooksOk.of sc _ (fun _ => inferInstance)
+  let sc : Scope := ⟨true, lo, hi, false, fun _ => rfl⟩
+  have hooks : @HooksOk sc := @HooksOk.of sc _ (fun _ => inferInstance) (fun h => by cases h)
   have start : @Start sc s :=
     @Start.mk sc s hu (fun _ => noMPRV) (fun _ _ c a => region.move c a)
   intro x out
