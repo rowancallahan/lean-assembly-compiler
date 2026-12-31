@@ -40,7 +40,10 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 
 * Where: exactly where the check says "was given away and is used again". The value that is given away first becomes `copy a`; the later use keeps `a`. The copying loop exists (`%k`, step 2 of the lists) and is proved once.
 * Cost (M): about 40 instructions per element for the loop. Lean copies there too, faster.
-* This is a pass in front of ownership. It cannot make a wrong value: a copy equals its original, and the ownership check still runs behind it, as before.
+* This is a pass in front of ownership. **It needs a theorem of its own** (MEMORY-SHARE): the check behind it guards places, not values, so a pass that put another value there would go through. The theorem: the program with copies means the same as without, stops included.
+* Only on the paths where the old value really is used later (one arm of an `if`), and never for a parameter that is only read.
+* **Memory:** a copy in a loop is one more block in each round until it is freed. So the tests also look at the least memory of such a loop, not only at its value.
+* First attacks: the copy and the original written differently afterwards, both in the output, through `if`, calls, pairs and loops.
 * **`why` says line and name of each copy.** In a loop a copy makes a linear program quadratic. The target must run without any: a test for that.
 * It helps `Buf`, lists and arrays in structures at once. I build it; the ownership check itself does not change. If it must, first agree with MEMORY-SHARE.
 
@@ -67,7 +70,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 | `min K (max a b)`: a method inside another one | 1 |
 
 **Goal: no changed line in these 40 and in `rowStart`.** Test: Lean's result on random cases, and `Testing/targets/band.nano` as the version to compare the cost with.
-Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
+**Second target: `encrypt` and `decrypt` of lean-aes, unchanged** (AES_GAPS.md on keep_round1_aes names what stops them). Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
 
 ## 6. Steps
 | | | compiler bytes (E) |
@@ -76,14 +79,31 @@ Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
 | 1b | enums, `Bool` and structures inside a tuple type (types stage) | 4,000 |
 | 2 | `UInt32`; rules and proofs of UInt8 with a second width | 4,000 |
 | 3 | `Array` of `UInt64`, `UInt32`, `UInt8` and `ByteArray`: `#[..]`, `size`, `[ ]!`, `getD`, `get!`, `set!`, `setIfInBounds`, `push`, `replicate`, `toByteArray`, `toList`. **Then the target runs** | 10,000 |
+| 3b | constant tables in the code | 3,000 |
+| 3c | **lists and arrays of structures**: elements side by side, a fixed number of words each; `getD`, `[ ]!`, `push`, `set!`, `match` on such a list. Its section is written with step 3 | not estimated |
 | 4 | a copy instead of a refusal | 4,000 |
 | 5 | `extract`, `append`, `++` | 3,000 |
 | 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
 
-* **Size:** 865,080 bytes now, about 902,000 after all steps (E). MEMORY-SHARE's room check gives about 138,000 back, and comes first. The limit is 1,048,576.
+* **Size:** 865,080 bytes now, about 905,000 after these steps, without 3c (E). MEMORY-SHARE's room check gives about 138,000 back, and comes first. The limit is 1,048,576.
 * **Each step:** rules, then random programs against Lean, planted mistakes, then compiler and proofs, and the proof tool's rule with it.
 * **Planted mistakes to begin with:** a read outside gives the last element; `set!` outside appends; `push` on an old name; a `Nat` index that wraps round; `Array UInt32` without the cut; `bget` accepted on an `Array`.
 * **Border with ATTACKS (`for`, `let mut`):** I give the type, the size and the read; `for x in a` is their loop over `0 .. a.size` with `let x := a[i]`. Lean runs over the array as it was at the start, so if the body writes to `a`, the loop needs a copy (step 4) or is refused before.
+
+## Constant tables
+`def sbox : Array UInt8 := #[99, 124, ..]`, 256 numbers, read as `sbox.getD b.toNat 0` (lean-aes). As a def it would be made anew at every use. Measured with 256 bytes, on RISC-V, without the loop around it:
+
+| | instructions per read | once | code |
+|---|--:|--:|--:|
+| made anew for every read | 12,600 | | 3.2 KB |
+| `match` with 256 cases | 1,050 | | 15.5 KB |
+| **in the code:** 32 words of 8 bytes, found by five `if`s, then a shift | 111 | | 3.4 KB |
+| **a list made once** and lent to everybody who reads it | 20 | 12,800 | 3.3 KB |
+
+* **First: in the code.** `T.getD e d` and `T[e]!`, with `T` a def that is only a written-out table, become a call of a hidden def that nano writes from the numbers. It changes no other def. Outside the table it gives the default.
+* **Then: made once.** Every def that reads the table, and every def that calls such a one, gets one more parameter. Five times faster, but it changes many heads, so it is a step of its own.
+* A table that is used otherwise (`sbox.size`, handed to a def) is an ordinary value and is made there.
+* Sizes: a table of 8,192 numbers as a tree costs 30 KB and more; for such ones only the list made once makes sense.
 
 ## 7. Step 1: the rules
 `Testing/nano/arrays/small.patch` (on the UInt8 state): one new stage, `Nano/Lexer/SmlSpec.lean`, right behind the frame. It writes each small form as one that nano reads already.
@@ -94,7 +114,7 @@ Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
 | `def f (a : A) : (n : Nat) → (b c : B) → R \| 0, b, c => ..` | `def f : A → Nat → B → B → R \| a, 0, b, c => ..` |
 | `let (a, b, c) := E; ..` | `let (a, %u) := E; let (b, c) := %u; ..` |
 | `let c := a < b; .. if c then ..` | `let c : Bool := a < b; ..` |
-| `min k (max a b)` | `(let %n := max a b; min k %n)` |
+| `min k (max a b)` | `(let %h := max a b; min k %h)` |
 
 * **`let c := a < b` is a proposition in Lean, not a `Bool`.** `c == true` is an error there. So `c` may stand only in `if c then`; everything else is refused.
 * **Tests (M):** `small.py`, 1,500 random programs and 90 by hand against Lean: 0 wrong. Four fifths of the right programs are taken.

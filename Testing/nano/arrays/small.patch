@@ -32,8 +32,8 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Le
  
 diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/SmlSpec.lean b/Nano/Lexer/SmlSpec.lean
 --- a/Nano/Lexer/SmlSpec.lean	1970-01-01 00:00:00.000000000 +0000
-+++ b/Nano/Lexer/SmlSpec.lean	2026-12-31 01:06:42.457846433 +0000
-@@ -0,0 +1,149 @@
++++ b/Nano/Lexer/SmlSpec.lean	2026-12-31 01:11:32.408123802 +0000
+@@ -0,0 +1,150 @@
 +/- Nano/Lexer/SmlSpec: SMALL FORMS (Testing/notes/ARRAYS.md, step 1), the first stage behind the frame: four spellings of Lean become forms that nano reads already.
 +1. `(x : @& T)`  is `(x : T)`: `@&` says how compiled Lean passes the argument, not what the program means.
 +2. `def f (a b : A) : (n : Nat) → (c d : C) → R | P => S ..`  is `def f : A → A → Nat → C → C → R | a, b, P => S ..`; the groups in front of the `:` are moved only for a
@@ -41,7 +41,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Sm
 +3. `let (a, b, c) := E; S`  is  `let (a, %u) := E; let (b, c) := %u; S`.
 +4. `let c := E; S`, `E` a comparison: in Lean `c` is a PROPOSITION, not a `Bool`.  It is `let c : Bool := E; S` if `c` stands in `S` only as `if c then`; else the text is refused,
 +   since a proposition can do less than a `Bool` (`c == true` is an error in Lean).
-+5. `min k (E)`  is  `(let %n := E; min k %n)`, the same for the first operand (`%m`) and for `max`: `OpSpec` copies its operands and so takes only single words. -/
++5. `min k (E)`  is  `(let %h := E; min k %h)`, the same for the first operand (`%g`) and for `max`: `OpSpec` copies its operands and so takes only single words. -/
 +import Nano.Lexer.FunSpec
 +import Nano.Lexer.OpSpec
 +namespace SmlSpec
@@ -149,8 +149,9 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Sm
 +  | f + 1, a :: r => (body f r).map (a :: ·)
 +
 +/-! 5 -/
-+def M1 : W := [14, 1, 37, 1, 109, 0]
-+def M2 : W := [14, 1, 37, 1, 110, 0]
++/-- `%g`, `%h`; `%n` is the count of a list (`LstSpec`) -/
++def M1 : W := [14, 1, 37, 1, 103, 0]
++def M2 : W := [14, 1, 37, 1, 104, 0]
 +/-- a word behind which a `min` is an argument, not a call -/
 +def argPos (p : W) : Bool := p == [7] || p == [31] || p.head? == some 14 || p.head? == some 5 || (p.length == 1 && 39 ≤ p.headD 0 && p.headD 0 ≤ 47)
 +/-- one operand: a single word, or a value in parentheses (no pair, no type, nothing behind the `)`): its `let` and the word that stands for it -/
