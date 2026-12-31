@@ -87,6 +87,7 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
   workTopRegister : (machine.observe state).register machine.mapping.workTop =
     call.workAddress + call.workLength.toUInt64
   outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
+  outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
   codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
   returnAligned : call.returnAddress.toNat % 4 = 0
   workAligned : call.workAddress.toNat % 8 = 0

@@ -97,8 +97,10 @@ theorem t214_eq (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
 def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : UInt64) : Prop := TyR P c a ∧ isM ss c = false ∧ ∃ q x k v fs fe f y w,
   At u a.toNat [q, x, k, v, fs, fe] ∧ (flds ss c)[i]? = some f ∧ b.toNat = fs.toNat + 2 * i ∧ At u b.toNat [y, w] ∧ TyR P f.ty w ∧
   Rows (FldR t ss P) u (b + 2) fe ((flds ss c).drop (i + 1))
-/-- `m` stands for the constructors `l` of a type with `N`: their bits; for more than 62 how many they are, and they are the first ones -/
-def MaskR (m : UInt64) (l : List Nat) (N : Nat) : Prop := (∀ k ∈ l, k < N) ∧ if N ≤ 62 then ∀ k, m.toNat.testBit k = l.contains k else m.toNat = l.length ∧ ∀ k, l.contains k = decide (k < l.length)
+/-- the number of constructors -/
+def nc (ss : List S) (c : Nat) : Nat := match row ss c with | some s => s.ctrs.length | none => 0
+/-- the bits of `m` are the constructors `l` of a type with `N` -/
+def MaskR (m : UInt64) (l : List Nat) (N : Nat) : Prop := (∀ k, m.toNat.testBit k = l.contains k) ∧ ∀ k ∈ l, k < N
 /-- `fe`: the end of the fields of the constructor before `x` of the sum `c`, whose fields start at `fs` -/
 def CtrE (ss : List S) (P : List UInt64) (c : Nat) (a : UInt64) (x : Nat) (fs fe : UInt64) : Prop := TyR P c a ∧ isSum ss c = true ∧ x ≤ nc ss c ∧ ∃ s, row ss c = some s ∧ fe.toNat = fs.toNat + 2 * (s.ars.take x).sum
 /-- what the row of the part `k` says -/
@@ -111,7 +113,7 @@ def KR (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : K → UInt64 → UI
   | .thn, g, _, _, _ => g = 5
   | .els c, g, a, _, _ => g = 6 ∧ TyR P c a
   | .par, g, _, _, _ => g = 7
-  | .args ps res mk, g, a, b, p => g = 8 ∧ ps ≠ [] ∧ (p = UInt64.ofNat mk ∧ mk ≤ 257) ∧
+  | .args ps res mk, g, a, b, p => g = 8 ∧ ps ≠ [] ∧ (p = UInt64.ofNat mk ∧ mk ≤ 64) ∧
       ∃ q x k v fs fe, At u a.toNat [q, x, k, v, fs] ∧ TyR P res v ∧ Rows (ParR P) u b fe ps ∧ (mk < 2 → At u (a.toNat + 5) [fe]) ∧ (2 ≤ mk → CtrE ss P res a (mk - 1) fs fe)
   | .anon c i, g, a, b, p => g = 9 ∧ p = 0 ∧ CurF t ss P u c i a b
   | .recd c i, g, a, b, p => g = 10 ∧ p = 0 ∧ CurF t ss P u c i a b

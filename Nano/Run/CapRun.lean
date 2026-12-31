@@ -536,7 +536,7 @@ structure CapD (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (f p : Nat) (IG :
 
 theorem defCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : Nat} {IG : St → Prop} {Rb : Nat → Prop} {Sb : SemWX}
     (hIG : IGOK hb E0 IG) (hP : At C f (proA 1 f (nl - p)))
-    (hB : CapW fk tg KL C (f + 6) p nl (IGp IG E0 p) IG hb E0 Rb Sb)
+    (hB : CapW fk tg KL C (f + 7) p nl (IGp IG E0 p) IG hb E0 Rb Sb)
     (hkr : fk ≠ .room) (hpn : p ≤ nl) (hR : ∀ k, Rb k → k < p) (hnl : nl < 251) :
     CapD fk tg KL C f p IG hb E0 (defSF p nl Sb) where
   cap := fun s args H ret I0 z0 R0 hl ha hE0 hE62 hx1 hret hlo hhi hbase ha31 A0 hS => by
@@ -548,7 +548,7 @@ theorem defCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : N
     have top0 : (s.x 30).toNat = H.top := R0.2.2.2.2.1
     have hbt : hb ≤ H.top := R0.2.1
     have wk : ∀ a, hb ≤ a → a + 8 ≤ E0 → a % 8 = 0 → wok KL a := fun a h1 h2 h3 => ⟨by omega, by omega, h3⟩
-    obtain ⟨s1, hr1, h31, h8, hx, hm1⟩ := pro_srun (K := KL) (s := s) hP (by omega) (by rw [top0]; exact hc) (by omega)
+    obtain ⟨s1, hr1, h31, h8, hx, hm1⟩ := pro_srun (K := KL) (s := s) hP (by omega) (by rw [top0]; omega) (by omega)
       (wk _ (by omega) (by omega) (by omega)) (wk _ (by omega) (by omega) (by omega))
     -- the frame
     let env1 : Env := fun k => s1.m (slotAddr p ((s.x 31).toNat - 16) k)
@@ -558,11 +558,11 @@ theorem defCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : N
       intro a h1 h2; rw [hm1, upd_other _ _ h2, upd_other _ _ h1]
     have b1 : s1.b = s.b := hr1.star.b
     have I1 : IGp IG E0 p s1 := by
-      refine ⟨hIG s s1 I0 (hx 28 (by decide) (by decide)) (hx 29 (by decide) (by decide)) b1 hr1.star.w (fun a ha => ?_), ?_⟩
+      refine ⟨hIG s s1 I0 (hx 28 (by decide) (by decide) (by decide)) (hx 29 (by decide) (by decide) (by decide)) b1 hr1.star.w (fun a ha => ?_), ?_⟩
       · apply m1 <;> intro e <;> apply ha <;> have := R0.2.1 <;> omega
       · rw [h8]; omega
-    have z1 : s1.x 0 = 0 := by rw [hx 0 (by decide) (by decide), z0]
-    have R1 : HRel hb s1 H := HRel_stack R0 (hx 30 (by decide) (by decide)) (by rw [h31]; omega)
+    have z1 : s1.x 0 = 0 := by rw [hx 0 (by decide) (by decide) (by decide), z0]
+    have R1 : HRel hb s1 H := HRel_stack R0 (hx 30 (by decide) (by decide) (by decide)) (by rw [h31]; omega)
       (fun a _ h2 => m1 a (by omega) (by omega))
     have L1 : Lay KL hb E0 p s1 :=
       ⟨hlo, hhi, by rw [b1, hbase], by rw [h8]; omega, by rw [h31]; omega, by rw [h8]; omega⟩

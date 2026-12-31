@@ -49,8 +49,8 @@ T = [l for l in (
  "-def a\" (x : UInt64) : UInt64 := x\n" + e('puts [] "a"'), "-def \"T (x : UInt64) : UInt64 := x\n" + e('puts [] "a"'), "-" + e('"p [] "a"'), "-" + e('puts [] "T."1'),
  "+inductive T where\n" + "".join(f"  | c{i}\n" for i in range(60)) + "def g (t : T) : UInt64 := match t with | .c0 => 1 | .c59 => 2 | _ => 3\n" + e('puts (put [] (g .c59)) "ab"'),
  "+def T (a : UInt64) : UInt64 := a + 1\ndef w (a : UInt64) : UInt64 := T a\ndef b (a : UInt64) : UInt64 := w a\ndef i (a : UInt64) : UInt64 := b a\ndef p (a : UInt64) : UInt64 := i a\n" + e('puts (put [] (p 5)) "ab"'),
- # a program has at most 126 texts
- "+" + "".join(f"def a{i} (o : Bytes) : List UInt8 := puts o \"t{i}\"\n" for i in range(126)) + e("a125 []"), "-" + "".join(f"def a{i} (o : Bytes) : List UInt8 := puts o \"t{i}\"\n" for i in range(127)) + e("a126 []"), "-" + "".join(f"def a{i} (o : Bytes) : List UInt8 := puts o \"t{i}\"\n" for i in range(130)) + e("a129 []"),
+ # an enum has at most 62 constructors, so a program has at most 62 texts
+ "+" + "".join(f"def a{i} (o : Bytes) : List UInt8 := puts o \"t{i}\"\n" for i in range(62)) + e("a61 []"), "-" + "".join(f"def a{i} (o : Bytes) : List UInt8 := puts o \"t{i}\"\n" for i in range(63)) + e("a62 []"), "-" + "".join(f"def a{i} (o : Bytes) : List UInt8 := puts o \"t{i}\"\n" for i in range(130)) + e("a129 []"),
  # a conversion that runs into the next word: `toUInt64b` is one word in Lean, not `toUInt64` and an argument `b`
  *["-def g (a b : UInt64) : UInt64 := a + b\n" + e(f"let b := rd x 0; put [] (g 'a'.val.toUInt64{s})") for s in ("b", "'", "_", "1", ".b", "!")], "-def g (n : Nat) (b : UInt64) : UInt64 := if n == 97 then b else 1\n" + e("let b := rd x 0; put [] (g 'a'.toNatb)"),
  # a text as a pattern is a test in Lean; its hidden constructor would be one of the cases

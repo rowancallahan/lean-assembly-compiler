@@ -103,7 +103,7 @@ theorem StepLaws.step_ok {T : GTarget} (h : T.StepLaws) {K : LayW} {C : List J} 
 structure Laws : Prop where
   reg_map : T.reg 1 = T.M.mapping.returnAddress ∧ T.reg 2 = T.M.mapping.workTop ∧
     T.reg 10 = T.M.mapping.inputAddress ∧ T.reg 11 = T.M.mapping.inputLength ∧
-    T.reg 12 = T.M.mapping.workAddress ∧ T.reg 13 = T.M.mapping.outputAddress ∧
+    T.reg 12 = T.M.mapping.workAddress ∧ T.reg 13 = T.M.mapping.outputAddress ∧ T.reg 14 = T.M.mapping.outputRoom ∧
     T.M.mapping.status = T.reg 10 ∧ T.M.mapping.outputLength = T.reg 11
   kept_map : ∀ r ∈ T.M.mapping.kept, (∃ j, 0 < j ∧ j < 32 ∧ T.reg j = r ∧ (Templates.keepR j = true ∨ j = 8)) ∨
     ((∀ j, 0 < j → j < 32 → T.reg j ≠ r) ∧ r ∉ T.scratch)

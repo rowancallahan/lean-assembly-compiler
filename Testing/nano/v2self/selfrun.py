@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run P (words from selfcompile.lean) on QEMU with src.txt as input.  usage: selfrun.py DIR WORK_MB OUT_KB
-Convention: a0 input, a1 length, a2 work base (8-aligned), a3 output, sp = work end.
+Convention: a0 input, a1 length, a2 work base (8-aligned), a3 output, a4 its length, sp = work end.
 The output block has at least an eighth of the work block, the most a program can output, whatever OUT_KB says (Testing/notes/CLEAN_STOP.md).  Writes DIR/O.bin (output bytes), prints a0/a1/instructions-free timing.
 FILL=0xa5: the work memory starts filled with that byte instead of zeros (checks no uninitialised reads)."""
 import os, re, subprocess, sys, time
@@ -18,6 +18,7 @@ _start: lla s0, tab
   ld a2, 16(s0)
   ld a3, 24(s0)
   ld sp, 32(s0)
+  ld a4, 40(s0)
   jal ra, func
   sd sp, 56(s0)
   sd a1, 64(s0)
@@ -36,7 +37,7 @@ tohost: .dword 0
 base:
 .incbin "{D}/in.bin"
 .align 3
-tab: .quad base, {len(x)}, work, outb, work+{WK}, 0, 0, 0, 0, 0
+tab: .quad base, {len(x)}, work, outb, work+{WK}, {OUT}, 0, 0, 0, 0
 .bss
 .align 4
 outb: .space {OUT}

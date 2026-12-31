@@ -28,11 +28,13 @@ step "enums read by nano itself" python3 enumprogs.py "$W/ep" $EN "$J"
 step "types with fields and Option read by nano itself" python3 sumprogs.py "$W/su" $SU "$J"
 step "fuzz" python3 pgfuzz.py "$W/f" 7 $FZ "$J"
 step "loops by match, buffers handed on" python3 newforms.py "$W/nf" 1 $NW "$J"
+step "lists taken apart or built" python3 listprogs.py "$W/li" "$J"   # its line says how many are compiled but NOT PROVED
+step "attack: lists and texts" python3 listattack.py "$W/la" "$J"        # pairs of programs with different values: no theorem
 step "fuzz Nat" python3 ../nattrial/natfuzz.py 1000 $NF "$J"
 step "fuzz Int" python3 ../nattrial/intfuzz.py 2000 $NF "$J"
 if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token changed" python3 sab.py "$W/s" 60
   step "Nat / Int helpers damaged" bash ../nattrial/sab.sh; step "Nat / Int operations on edge values" python3 ../nattrial/ops.py "$J"; fi
 unset PGLIB; step "one command, three targets" ./nanoc.sh nat/Gap.lean "$W/c"
 [ -z "${ONLY:-}" ] || { [ $RAN = 1 ] || { echo "no step has the name $ONLY"; exit 2; }; echo "only: $ONLY"; exit 0; }
-[ $RAN = $([ $M = full ] && echo 21 || echo 17) ] || { echo "$RAN steps ran"; exit 1; }
+[ $RAN = $([ $M = full ] && echo 23 || echo 19) ] || { echo "$RAN steps ran"; exit 1; }
 echo "gate $M: all steps ok, $((SECONDS - T0)) s"

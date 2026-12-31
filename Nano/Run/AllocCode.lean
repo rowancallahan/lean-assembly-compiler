@@ -13,11 +13,11 @@ def sizeT : List J := [.bgeu 7 6 4, .slli 7 7 1, .addi 15 15 8, .jal 0 (-3)]
 def giveT : List J := .ld 6 5 8 :: (headT ++ (sizeT ++ [.ld 6 15 0, .sd 6 5 0, .alu 2 6 5 14, .sd 6 15 0, .jalr 0 1]))
 
 /-- take a block: x14 = the heap's start, x15 = the head for the size, x7 = its room.  The first free block, else new memory; its address is pushed, and in t0
-(word 7 is never reached: a `beq` of this machine jumps 2 or 7 words) -/
+(new memory leaves 2,000 bytes free below the stack: 2016 = 16 + 2000; word 7 is never reached: a `beq` of this machine jumps 2 or 7 words) -/
 def takeT (tgt q : Nat) : List J :=
   [.ld 5 15 0, .beq 5 0 7, .alu 1 5 5 14, .ld 6 5 0, .sd 6 15 0, .sd 0 5 0, .jal 0 13, .jal 0 0,
-   .slli 6 7 3, .addi 6 6 16, .alu 1 6 6 30, .bgeu 31 6 2, .jal 0 ((tgt : Int) - ((q + 12 : Nat) : Int)),
-   .addi 5 30 (-8), .sd 0 5 0, .sd 7 5 8, .addi 30 6 0, .alu 2 6 6 14, .sd 6 30 (-8)] ++ (pushA tgt (q + 19) 5 ++ [.jalr 0 1])
+   .slli 6 7 3, .addi 6 6 2016, .alu 1 6 6 30, .bgeu 31 6 2, .jal 0 ((tgt : Int) - ((q + 12 : Nat) : Int)),
+   .addi 5 30 (-8), .sd 0 5 0, .sd 7 5 8, .addi 30 6 (-2000), .alu 2 6 30 14, .sd 6 30 (-8)] ++ (pushR tgt (q + 19) 5 ++ [.jalr 0 1])
 
 /-- the copy loop: x7 numbers from the block x14 to the block x15, four in each round (a block's room is 4, 8, 16, ..) -/
 def copyT : List J := [.ld 11 14 16, .sd 11 15 16, .ld 11 14 24, .sd 11 15 24, .ld 11 14 32, .sd 11 15 32, .ld 11 14 40, .sd 11 15 40,

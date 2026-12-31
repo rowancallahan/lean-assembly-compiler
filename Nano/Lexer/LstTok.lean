@@ -1,4 +1,4 @@
-/- Nano/Lexer/LstTok: the list stage gives whole tokens, and no `::` is left (`lst_tokWF`). -/
+/- Nano/Lexer/LstTok: the list stage gives whole tokens (`lst_tokWF`). -/
 import Nano.Lexer.DsTok
 import Nano.Lexer.LstTop
 namespace LstSpec
@@ -17,6 +17,7 @@ theorem fg_kws : ∀ (l : W), (∀ k ∈ l, k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toN
 theorem fg_N : FragG N := fun _ h => TokLQ.id [37, 110] (by decide) (by decide) h
 theorem fg_X : FragG X := fun _ h => TokLQ.id [37, 120] (by decide) (by decide) h
 theorem fg_I : FragG I := fun _ h => TokLQ.id [37, 105] (by decide) (by decide) h
+theorem fg_nm (c : UInt64) (h : NmB [37, c]) : FragG [14, 1, 37, 1, c, 0] := fun _ hr => TokLQ.id [37, c] (by simp) h hr
 theorem fg_ZERO : FragG ZERO := fun _ h => TokLQ.num [0, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
 theorem fg_ONE : FragG ONE := fun _ h => TokLQ.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h
 theorem fg_MATCH : FragG MATCH := fun _ h => TokLQ.id [109, 97, 116, 99, 104] (by decide) (by decide) h
@@ -102,6 +103,10 @@ theorem body_tok (ds : Defs) (x b t : W) (k : Nat) : ∀ (f : Nat) (q : List Nat
       · split at h
         · exact K (fun l hl => fg_app (fg_app (fg_app (fg_app (fg_kws _ (by decide)) fg_X) fg_I) k7) hl) h
         · split at h
+          · exact K (fun l hl => fg_app (fg_app (fg_app (fg_app (fg_app (fg_app k6 (fg_nm 98 (by decide))) (fg_kws [6, 40] (by decide))) fg_X) fg_I) (fg_kws [7, 7] (by decide))) hl) h
+          split at h
+          · exact K (fun l hl => fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app (fg_app k6 (fg_nm 114 (by decide))) fg_N) fg_X) k6) fg_I) (fg_kws [10] (by decide))) fg_ONE) (fg_kws [7, 7] (by decide))) hl) h
+          split at h
           · cases h
           · split at h
             · exact K (fun l hl => fg_app ha hl) h
@@ -303,7 +308,7 @@ theorem nameG {ts a r : W} (ht : TokLG ts) (h : splitTok ts = some (a, r)) (h14 
   | kw t h5 hf => simp only [splitTok, h5, hf, ite_false] at h; cases h; simp at h14; exact absurd h14 hf
   | pp t hk => rcases hk with rfl | rfl <;> (simp [splitTok] at h; obtain ⟨rfl, -⟩ := h; simp at h14)
   | op t ho => cases ho
-  | cn => simp [splitTok] at h; obtain ⟨rfl, -⟩ := h; simp at h14
+  | cn t _ hk => rcases hk with rfl | rfl <;> (simp [splitTok] at h; obtain ⟨rfl, -⟩ := h; simp at h14)
   | cm t l u =>
     have n5 : t ≠ 5 := by rintro rfl; exact absurd l (by decide)
     have n14 : t ≠ 14 := by rintro rfl; exact absurd l (by decide)
@@ -393,49 +398,14 @@ theorem go_tok : ∀ (f : Nat) (ds : Defs) (ts w : W), TokLG ts → go f ds ts =
       obtain ⟨w2, h', rfl⟩ := Option.map_eq_some_iff.1 h
       exact fg_app (body_tok _ _ _ _ _ _ _ _ _ ht e4) (go_tok f _ _ _ ((upto_suf _ _ _ _ _ _ e2).tok ht).1 h')
 
-/-- whole tokens without `::` -/
-theorem noCons_tok : ∀ (f : Nat) (ts : W), ts.length < f → TokLG ts → has f ts = false → TokLF ts
-  | 0, _, h, _, _ => by omega
-  | f + 1, ts, hf, ht, h => by
-    have IH : ∀ {a r : W}, splitTok ts = some (a, r) → a ≠ [CONS] ∧ (TokLG r → TokLF r) := by
-      intro a r e
-      unfold has at h; rw [e] at h
-      simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne] at h
-      have := sp e
-      exact ⟨h.1, fun hr => noCons_tok f r (by omega) hr h.2⟩
-    cases ht with
-    | nil => exact .nil
-    | kw t h5 hf' hk h0 => exact .kw t h5 hf' hk ((IH (a := [t]) (by simp [splitTok, h5, hf'])).2 h0)
-    | @num r bs h8 hb h0 =>
-      have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
-      have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
-      exact .num bs h8 hb ((IH (a := 5 :: bs) (by
-        simp only [List.cons_append, splitTok, ite_true, List.length_append, h8]
-        rw [ite_eq_left (by omega)]; simp only [e1, e2])).2 h0)
-    | @id r nm hn hb h0 =>
-      exact .id nm hn hb ((IH (a := 14 :: (nm.flatMap (fun c => [1, c]) ++ [0])) (by
-        simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat, Option.map_some])).2 h0)
-    | pp t hk h0 => exact .pp t hk ((IH (a := [t]) (by rcases hk with rfl | rfl <;> simp [splitTok])).2 h0)
-    | op t ho => cases ho
-    | cm t l u h0 =>
-      have n5 : t ≠ 5 := by rintro rfl; exact absurd l (by decide)
-      have n14 : t ≠ 14 := by rintro rfl; exact absurd l (by decide)
-      exact .cm t l u ((IH (a := [t]) (by simp [splitTok, n5, n14])).2 h0)
-    | fn t hb l u h0 =>
-      have n5 : t ≠ 5 := by rintro rfl; exact absurd l (by decide)
-      have n14 : t ≠ 14 := by rintro rfl; exact absurd l (by decide)
-      exact .fn t hb l u ((IH (a := [t]) (by simp [splitTok, n5, n14])).2 h0)
-    | cn _ h0 => exact absurd rfl (IH (a := [86]) (r := _) (by simp [splitTok]; rfl)).1
-
-/-- **the list stage gives whole tokens, and no `::` is left** -/
-theorem lst_tokWF {ts o : W} (ht : TokLG ts) (h : lst ts = some o) : TokLF o := by
+/-- **the list stage gives whole tokens** -/
+theorem lst_tokWF {ts o : W} (ht : TokLG ts) (h : lst ts = some o) : TokLG o := by
   unfold lst at h
   split at h
-  · rename_i c; cases h; exact noCons_tok _ _ (by omega) ht c
+  · cases h; exact ht
   · obtain ⟨w, e, h⟩ := Option.bind_eq_some_iff.1 h
     split at h
-    · rename_i c; cases h
-      exact noCons_tok _ _ (by omega) (by simpa using go_tok _ _ _ _ ht e [] .nil) c.2
+    · cases h; simpa using go_tok _ _ _ _ ht e [] .nil
     · cases h
 
 end LstSpec

@@ -49,13 +49,13 @@ __attribute__((noreturn, used)) void cmain(long *sp) {
     for (unsigned long p = (unsigned long)code & -il; p < (unsigned long)code + CODE; p += il) __asm__ volatile("ic ivau, %0" :: "r"(p) : "memory");
     __asm__ volatile("dsb ish\n isb" ::: "memory");
 
-    /* x0 input, x1 length, x2 work base, x3 output, x4 = sp = work top, x30 return; contract keeps x19..x29, sp */
+    /* x0 input, x1 length, x2 work base, x3 output, x14 its length, x4 = sp = work top, x30 return; contract keeps x19..x29, sp */
     register long x0 __asm__("x0") = (long)in, x1 __asm__("x1") = in_len;
-    register long x2 __asm__("x2") = (long)work, x3 __asm__("x3") = (long)out;
+    register long x2 __asm__("x2") = (long)work, x3 __asm__("x3") = (long)out, x14 __asm__("x14") = OUT;
     register long x4 __asm__("x4") = (long)work + WORK;
     __asm__ volatile("mov x19, sp\n mov sp, %[top]\n blr %[code]\n mov sp, x19"
-        : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4) : [top] "r"(x4), [code] "r"(code)
-        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x30",
+        : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4), "+r"(x14) : [top] "r"(x4), [code] "r"(code)
+        : "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x15", "x16", "x17", "x18", "x19", "x30",
           "cc", "memory");
 
     long status = x0, len = x1;              /* copy out: explicit register variables are only valid in the asm */

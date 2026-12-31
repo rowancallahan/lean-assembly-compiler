@@ -1,6 +1,6 @@
 /- Nano/Expr/SrcFacts: the kernel-checked facts about C's own source text `SrcGen.X0` (its words `SrcGen.W0`, tokens
 `SrcGen.T0`, AST `Cert.PC.all`) that the desugar and numeral steps need: no `match`, no `let x := []`, no step clause
-first, no `_`, no `with`, no `fun`, fewer than 2^24 words, only plain conditions, no operator form, no structure, a `;` for every `let`, NumSpec-valid numerals, no def named like a root name of Lean.  One module
+first, no `_`, no `with`, no `fun`, fewer than 2^24 words, only plain conditions, no operator form, no structure, no list that is built, a `;` for every `let`, NumSpec-valid numerals, no def named like a root name of Lean.  One module
 for both users (SelfSrc: machine-independent; SelfC: RISC-V), so each check runs once and outside the two modules (Testing/notes/BUILD_SPEED.md).
 ONE THEOREM PER DEF.  `W_k = w_k ++ W_(k+1)` (SrcLink/Chain), `w_k` the words of def k.  `Scan.one` does all checks at once on the words of one def; the kernel runs it with a variable for
 the rest of the text, so nothing walks over more than one def, and the memory does not grow with C (1.6 GB, of which 1.4 GB are the imports; before, 12.4 GB at 773 defs).  The command `src_facts` states the theorems for all defs that it finds: no generated file. -/
@@ -33,10 +33,12 @@ theorem ok_cons (w W : List UInt64) (k n m : Nat) (h : One w) (hw : w = 1 :: w.t
   exact good_def h h1 hG
 
 /-- the state in front of a text -/
-def s0 : Q := ⟨false, 0, [], [0], 0, 0, 0⟩
+def s0 : Q := ⟨false, 0, [], [0], 0, 0, 0, false, []⟩
 theorem of_ok {W : List UInt64} {n : Nat} (h : Ok W n) : Sc s0 (W.length + 1) W := h.1 s0 _ rfl (Nat.lt_succ_self _)
 theorem len_ok {W : List UInt64} {n : Nat} (h : Ok W n) (hn : Nat.blt n (2 ^ 24) = true) : W.length < 2 ^ 24 := h.2.2 ▸ Nat.le_of_ble_eq_true hn
 theorem bal_ok {W : List UInt64} (h : Sc s0 (W.length + 1) W) (hl : W.length < 2 ^ 24) : LexSpec.bal W = true := h.ba 0 16777216 hl
+
+theorem bare_ok {W : List UInt64} (h : Sc s0 (W.length + 1) W) : BldSpec.anyBare (W.length + 1) W = false := anyBare_no _ _ _ _ _ _ h.bb (Nat.lt_succ_self _)
 
 open Lean Meta Elab Command in
 /-- for every def k of C, from the last one on: `one_k : One w_k` and `ok_k : Ok W_k n`, n the number of words.  Each proof is `rfl` for the kernel alone; the last theorem is `ok0` -/
@@ -110,4 +112,6 @@ theorem names : NameSpec.namesOk SrcGen.W0 = true := NameSpec.namesOk_short all.
 theorem noTy : TypSpec.noTy (SrcGen.W0.length + 1) SrcGen.W0 = true := all.ty
 /-- C's own text does not use `Option` -/
 theorem noOpt : DotSpec.hasOpt (SrcGen.W0.length + 1) SrcGen.W0 = false := all.ot
+/-- C's own text builds no list (`BldSpec`) -/
+theorem noBld : BldSpec.has 0 (SrcGen.W0.length + 1) SrcGen.W0 = false ∧ BldSpec.anyBare (SrcGen.W0.length + 1) SrcGen.W0 = false := ⟨all.bh, bare_ok all⟩
 end SrcFacts

@@ -51,12 +51,12 @@ namespace Templates
 open CallProbe
 
 theorem startJ_good (S w : Nat) : ∀ i ∈ startJ S w, GoodX i := by
-  intro i hi; simp only [startJ, List.mem_cons, List.not_mem_nil, or_false] at hi
+  intro i hi; simp only [startJ, exitT, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h |
-    h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
+    h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
 
 theorem stubT_good : ∀ i ∈ stubT, GoodX i := by
-  simp [stubT, giveT, headT, sizeT, takeT, growT, copyT, pushA, push, initT, GoodX, GoodW]
+  simp [stubT, giveT, headT, sizeT, takeT, growT, copyT, pushR, push, initT, GoodX, GoodW]
 
 theorem stubJ_good (S : Nat) : ∀ i ∈ stubJ S, GoodX i := by
   intro i hi; rcases List.mem_cons.1 hi with h | h

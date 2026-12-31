@@ -17,11 +17,17 @@ old = os.getcwd(); os.chdir(H + '/../..'); sys.argv = ['pass.py', D]
 t = open(V + '/own/pass.py').read(); own = {'V': 'Testing/nano/v2self'}; a = t.index("\nM='def m"); exec(compile('import random\n' + t[a:t.index('\ndef fixed(')] + t[t.index("\nRT={'B'"):t.index('\ndef called(')], 'pass.py', 'exec'), own); os.chdir(old)
 P = {f'c{i}': ctr['prog'](random.Random(f'{SEED}/{i}'))[0] for i in range(3 * N)}
 P.update({'o_' + n: s for n, s in own['P'].items()}); P.update({f'b{i}': own['gen'](random.Random(SEED * 100000 + i)) for i in range(N)})
+# lists written with their elements: nano reads `[a, b]` as `put (put [] a) b`
+LIT = ['[65, 66, (rd x 0).toUInt8]', 'if len x < 3 then [10] else put (put [1, 2] 3) (len x)', 'match rd [1, 2] 0 with | 0 => [7] | _ => put [] (len x)']
+P.update({f'l{i}': f'def m (x : List UInt8) : List UInt8 := {b}' for i, b in enumerate(LIT)})
 L = []
 for n, s in P.items(): open(f'{D}/{n}.lean', 'w').write(s if s.endswith('\n') else s + '\n'); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.lean'))
+WRONG = [(f'w{i}', f'{D}/l{i}.lean', f'{D}/w{i}.nano') for i in (0, 1)]      # another element in nano's text: must not be proved
+for i in (0, 1): open(f'{D}/w{i}.nano', 'w').write(P[f'l{i}'].replace('[65, 66', '[65, 67').replace('[1, 2]', '[1, 3]') + '\n')
+w = check(WRONG, jobs=J); assert [x['verdict'] for x in w] == ['different'] * 2, w
 R = check(L, jobs=J); bad = 0; ok = []
-for k in 'cob':
-    q = [x for x in R if x['id'][0] == k]; c = collections.Counter(x['verdict'] for x in q); print({'c': 'counter loops', 'o': 'buffers, fixed', 'b': 'buffers, random'}[k], dict(c)); assert c['proved'] >= len(q) * {'c': 1 / 20, 'o': 1, 'b': 3 / 4}[k], c
+for k in 'cobl':
+    q = [x for x in R if x['id'][0] == k]; c = collections.Counter(x['verdict'] for x in q); print({'c': 'counter loops', 'o': 'buffers, fixed', 'b': 'buffers, random', 'l': 'lists with elements'}[k], dict(c)); assert c['proved'] >= len(q) * {'c': 1 / 20, 'o': 1, 'b': 3 / 4, 'l': 1}[k], c
     ok.append([x['id'] for x in q if x['verdict'] == 'proved'])
 for x in R:
     if x['verdict'] not in ('proved', 'nano_rejects', 'lean_rejects'): bad += 1; print('ORACLE', x['verdict'], x['id'], x['detail'][:300], '\n' + P[x['id']])
@@ -34,7 +40,7 @@ def gen(n):
         return (n, 'BAD', 'B2 accepts the program as written, not the generated text') if os.path.exists(z) and os.path.getsize(z) else (n, 'B2 rejects, also as written', '')
     if e and 'the generated text' not in e and 'kernel refuses' not in e: return n, 'refused: ' + e.split('nano_prove: ', 1)[1][:70], ''
     return n, 'BAD', s[-600:]
-G = ok[0][:N // 10] + ok[1] + ok[2][:N // 10]
+G = ok[0][:N // 10] + ok[1] + ok[2][:N // 10] + ok[3]
 with ThreadPoolExecutor(J) as p: res = list(p.map(gen, G))
 print('generate mode:', dict(collections.Counter(k for _, k, _ in res)))
 assert sum(k.startswith('proved') for _, k, _ in res) * 2 >= len(G)

@@ -18,7 +18,7 @@ open Proven.Top Proven.Top.Alloc ParSpec
 theorem hsrc_C : ∃ ts, DsSpec.LexesD SrcGen.X0 ts ∧ ParsesProgram ts Cert.PC.all ∧ NumSpec.numOkP Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokensS (lexes_tokWF hl) SrcGen.tk0
-  exact ⟨_, ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.noVal SrcFacts.noOp SrcFacts.noFun SrcFacts.noOpt SrcFacts.noAsc SrcFacts.names SrcFacts.noTy SrcFacts.start SrcFacts.noByt SrcFacts.noTxt⟩, hp, SrcFacts.num⟩
+  exact ⟨_, ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.noVal SrcFacts.noOp SrcFacts.noFun SrcFacts.noOpt SrcFacts.noBld SrcFacts.noAsc SrcFacts.names SrcFacts.noTy SrcFacts.start SrcFacts.noByt SrcFacts.noTxt⟩, hp, SrcFacts.num⟩
 
 /-- **C's text means `mC`**: for every input shorter than 2^64 bytes, the meaning of C's source text is `mC inp`,
 except on inputs where the meaning hits Gen's buffer capacity (2^19 words): there, and only there, it has no result. -/

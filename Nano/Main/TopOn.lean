@@ -182,6 +182,27 @@ theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Opti
   · rw [hSem] at hS'; cases hS'
   · omega
 
+/-- the return with status −3 when the work block holds at least `Msp` bytes and the output is longer than its block -/
+theorem code_full (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
+    (hP : GenP p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x y : List UInt8} (sc : StartCorrect T.M s call I.code x) (hld : T.loader s call I.code x) (hSem : SemF κC p x = .ok y) (hy : call.outputLength < y.length)
+    (hmem : max 16 (MspV ov p x) ≤ call.workLength) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
+      (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
+  have r32 := L.ram.2
+  have wa := sc.workAligned
+  have hlM := Nat.le_max_right 16 (MspV ov p x)
+  have h24 := Msp_ge (ov := ov) p x
+  rcases gen_HDM hP hv x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+    (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
+  · rw [hSem] at hS'; cases hS'
+    exact host_full L I hC sc hld (by omega) y hSem hy hS
+  · rw [hSem] at hS'; cases hS'
+  · omega
+
 /-- the out-of-memory return when the work block holds fewer than `Msp` bytes -/
 theorem code_room (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
     (hP : GenP p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
@@ -194,15 +215,15 @@ theorem code_room (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Op
   have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
   have r32 := L.ram.2
   have wa := sc.workAligned
-  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 240
+  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 248
   · exact host_tiny L I hC sc hld hsm
-  · have hl24 : 240 ≤ MspV ov p x := Msp_ge p _
+  · have hl24 : 248 ≤ MspV ov p x := Msp_ge p _
     have hxl := sc.inputSmall
     obtain ⟨s', r, pc, st, rest⟩ := host_stop L I hC sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
-        have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
-            call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
+        have e : (call.workAddress.toNat + call.workLength) / 8 * 8 - 8 =
+            call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 24) := by omega
         have := lt_room (shiftInv hv.shift) hxl (T := Tb) (hb := call.workAddress.toNat + 16)
-          (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold MspV at hlt; omega)
+          (u := call.workLength / 8 * 8 - 24) (by omega) (by omega) (by omega) (by unfold MspV at hlt; omega)
         unfold RSV at this; rw [e]; exact this)
     exact ⟨s', r, pc, st.trans oomFlag_eq, rest⟩
 
@@ -229,6 +250,20 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   obtain ⟨I, hI, hC⟩ := hG.code hE hne hlen
   rw [← hI] at sc hld
   exact code_ok L hwin hC hG.gen (OvOK.none hG.gen hG.lin) sc hld hSem hy hmem
+
+/-- the return with status −3 when the work block holds at least `Msp` bytes and the output is longer than its block -/
+theorem run_full (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
+    {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x y : List UInt8}
+    (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : call.outputLength < y.length)
+    (hmem : max 16 (Msp p x) ≤ call.workLength) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
+      (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  obtain ⟨I, hI, hC⟩ := hG.code hE hne hlen
+  rw [← hI] at sc hld
+  exact code_full L hwin hC hG.gen (OvOK.none hG.gen hG.lin) sc hld hSem hy hmem
 
 /-- the out-of-memory return when the work block holds fewer than `Msp` bytes -/
 theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)

@@ -47,8 +47,15 @@ theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5 r6 r7
   have T := t313_ok ht (by omega) Wd S hh hc hE 16777216 f i m seen (by omega) hf hi M
   have p0 : p = 0 ↔ ty = 0 := hp.zero Wd
-  have N := i23_ok (by omega) Wd hc hE
-  simp only [t318, r5, r6, r7, N, beq_iff_eq, p0]
+  obtain ⟨sr, _, _, ra, rb, n0, -, -, n1, -, -, -, R1, R2, R3, R4, -⟩ := hc.ctr Wd hE
+  have d10 : bget u (cp + 10) = ra := by simpa using At.rdo (k := 10) R1 (by omega) (by simp)
+  have d11 : bget u (cp + 11) = rb := by simpa using At.rdo (k := 11) (At.right (a := [ra]) R1) (by omega) (by simp)
+  have N : (rb - ra) >>> 1 = UInt64.ofNat (nc ss c) := by
+    have := (R3.lt (by omega)).1; rw [cends_len] at this
+    apply UInt64.toNat_inj.1
+    rw [UInt64.toNat_shiftRight, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), this, n1]
+    simp [Nat.shiftRight_eq_div_pow]; omega
+  simp only [t318, r5, r6, r7, d10, d11, N, beq_iff_eq, p0]
   generalize t313 16777216 t u h cp i m = ja at T ⊢
   obtain ⟨j, w⟩ := ja
   simp only at T ⊢
@@ -64,9 +71,8 @@ theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   | some q' =>
     obtain ⟨l, r1⟩ := q'
     rw [ea] at T; obtain ⟨rfl, T2, T3, T4, l', T5, T6⟩ := T
-    have F : w = i26 (UInt64.ofNat (nc ss c)) ↔ full ss c l = true := by
-      obtain ⟨_, _, _, _, _, n0, -⟩ := hc.ctr Wd hE
-      rw [mask_full T4 (nc_le Wd hc hE)]; simp [full, nc, n0]
+    have F : w = (k1 <<< UInt64.ofNat (nc ss c)) - 1 ↔ full ss c l = true := by
+      rw [show k1 = 1 from rfl, mask_full T4 (by omega)]; simp [full, n0, n1]
     have E : new seen l = l' := by simp [new, T5]
     simp only [Option.map_some, F, E]
     by_cases hF : full ss c l = true

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """nano v2 SELF code generator (Nano/Codegen/Gen.lean) on QEMU + the Sail C emulator (words/cases from Testing/asm/emit_nano_v2b.lean).
-Convention: a0 = input, a1 = length, a2 = work base (8-aligned), a3 = output, sp = work end.
+Convention: a0 = input, a1 = length, a2 = work base (8-aligned), a3 = output, a4 = its length, sp = work end.
 Per case (input, status, expected bytes), twice:
 * work WK = 4096 bytes: status 0 ⇒ output bytes = Lean's, a1 = length, a0 = 0; status s ≠ 0 ⇒ a0 = s, a1 = 0;
 * work 8 bytes (too small): a0 = 2^64 - 1 (out of memory).
@@ -30,6 +30,7 @@ _start: lla s0, tab
   ld a3, 24(s0)
   ld sp, 32(s0)
   ld gp, 40(s0)
+  ld a4, 48(s0)
   jal ra, func
   sd gp, 48(s0)
   sd sp, 56(s0)
@@ -56,7 +57,7 @@ for x, s, y, WK in runs:
     R = len(y); L = len(x)
     i0 = off; o0 = i0 + L + G; w0 = (o0 + R + G + 7) // 8 * 8; off = w0 + WK + G
     lay.append((i0, o0, w0))
-    tab.append(f"  .quad base+{i0}, {L}, base+{w0}, base+{o0}, base+{w0 + WK}, {MAGIC}, 0, 0, 0, 0")
+    tab.append(f"  .quad base+{i0}, {L}, base+{w0}, base+{o0}, base+{w0 + WK}, {MAGIC}, {R}, 0, 0, 0")
     data.append(bytes(x) + b"\xAA" * G + b"\x55" * R + b"\xAA" * G + b"\x00" * (w0 - (o0 + R + G)) + b"\x77" * WK + b"\xAA" * G)
 open(p("t.bin"), "wb").write(b"".join(data))
 func = "".join(f"  .word 0x{w:08x}\n" for w in words)

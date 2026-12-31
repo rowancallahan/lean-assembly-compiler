@@ -50,7 +50,7 @@
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
-#                byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
+#                room: one room check per def; byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
 #   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
 #                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
 #                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
@@ -110,7 +110,7 @@ bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
 join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
 STD="[propext, Classical.choice, Quot.sound]"
 FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
-STOPS="nano_stop_capacity nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86
+STOPS="nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86 (no capacity stop there: no list can be full, Nano/Main/NeverFull.lean)
 
 # 1 headline
 s_joint() {
@@ -244,6 +244,7 @@ s_x86() {
   ( cd Main && replay "$L" JointAcceptX86 Joint:Joint.nano_theorem JointCloseX86:JointCloseX86.nano_theorem_x86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
+  PGLIB=$(cd Main && $L env printenv LEAN_PATH) Testing/trialexport/compiled/stages.sh "$W/stages86" x86   # CEx86.lean against the stages of the x86-64 compiler
   wait $ck
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointAcceptX86 (covers JointCloseX86): exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
@@ -304,7 +305,7 @@ s_root() {
 }
 # root modules that `lake env lean` (lean_run.sh, qfuzz.py's semrun_batch.lean) loads: with ../deps present lake env
 # uses the root package's .lake, so build them there first (without deps, lean_run.sh compiles them itself)
-RUNMODS="Nano.Main.Sem Nano.Lexer.DsSpec Nano.Parser.NumSpec Nano.Parser.ParSpec"
+RUNMODS="Nano.Main.Sem Nano.Lexer.DsSpec Nano.Parser.NumSpec Nano.Parser.ParSpec Nano.Main.Compile Nano.Expr.Chk"
 prep_run() { if lake env true > /dev/null 2>&1; then lake build $RUNMODS; fi; }
 # 2 selfhost
 s_selfhost() { prep_run; Testing/scripts/selfhost_gate.sh "$W/gate" | tee "$W/gate.out"; grep -q "SELFHOST GATE PASSED" "$W/gate.out"; }
@@ -379,8 +380,12 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 $F/planted.py "$O/free"     # thirteen mistakes in the stage: each noticed, none gives a wrong value
   python3 Testing/nano/memory/grow/test.py "$O/free/grow"; python3 Testing/nano/memory/grow/grow_planted.py "$O/free"     # lists that grow: values of Lean on three targets, every amount of memory; mistakes in the routine
 }
+s_room() {  # one room check per def (Testing/notes/PLAN_ROOM.md): random and extreme programs against a model of the rules, with exactly the memory needed and 8 bytes less; nine planted mistakes
+  mkdir -p "$W/room"; SEED="$SEED" N="${NR:-40}" python3 Testing/nano/memory/room/test.py "$W/room/t"
+  T=x86 python3 Testing/nano/memory/room/plant.py "$W/room/p"
+}
 s_byhand() {  # the compiler with routines written by hand (Testing/notes/MEMORY_INTERFACE.md): the empty table is B2.bin, values, a full list, the refusals
-  ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies > /dev/null )
+  ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies Nano.Run.ArmRA3 > /dev/null )
   mkdir -p "$W/byhand"; cp $V/B2.bin "$W/byhand/"; python3 Testing/nano/memory/byhand/test.py "$W/byhand"
 }
 s_nofallback() {  # every program that some step's compiler has accepted (run/accepted.h): the check of the ownership stage accepts it WITH its frees
@@ -565,6 +570,7 @@ join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
 step byhand s_byhand
+step room s_room
 step nofallback s_nofallback   # last: it reads what the steps before it have compiled
 stray_warn
 grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review

@@ -57,7 +57,7 @@ theorem isM_lt {c : Nat} (h : isM ss c = true) : 5 ≤ c := by
   · exact h'
 /-- what stands in the row of a type with constructors -/
 theorem TyR.ctr (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hM : isM ss c = true) : ∃ s a b f e, row ss c = some s ∧ s.ctrs ≠ [] ∧ flds ss c = s.flds.tail ∧ nc ss c = s.ctrs.length ∧
-    At u (p.toNat + 4) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (FldR t ss P) u a b s.flds.tail ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 244 ∧
+    At u (p.toNat + 4) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (FldR t ss P) u a b s.flds.tail ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
     s.flds.tail.length = s.ars.sum := by
   obtain ⟨s, -, -, r, a, a0, f, e, h1, -, h3, h4, h5, h6, -, h7, -⟩ := h.en Wd (isM_lt hM)
   have cs : s.ctrs ≠ [] := by simpa [isM, r] using hM
@@ -96,12 +96,12 @@ theorem t372_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : 
     rw [ee, this]; exact D
 
 /-! ### the zeros -/
-theorem t314_ok {k : Nat} (hk : k ≤ 244) (o : W) : t314 (UInt64.ofNat k) o = o ++ 5 :: LexSpec.le8 k := by
+theorem t314_ok {k : Nat} (hk : k ≤ 62) (o : W) : t314 (UInt64.ofNat k) o = o ++ 5 :: LexSpec.le8 k := by
   have e : LexSpec.le8 k = [UInt64.ofNat k, 0, 0, 0, 0, 0, 0, 0] := by
-    have : ∀ k ≤ 244, LexSpec.le8 k = [UInt64.ofNat k, 0, 0, 0, 0, 0, 0, 0] := by decide +kernel
+    have : ∀ k ≤ 62, LexSpec.le8 k = [UInt64.ofNat k, 0, 0, 0, 0, 0, 0, 0] := by decide
     exact this k hk
   rw [e]; simp [t314, t260, bpush]
-theorem t315_ok {k : Nat} (hk : k ≤ 244) (o : W) : t315 (UInt64.ofNat k) o = o ++ ctrW k := by
+theorem t315_ok {k : Nat} (hk : k ≤ 62) (o : W) : t315 (UInt64.ofNat k) o = o ++ ctrW k := by
   have : ∀ o : W, t260 6 211114822736902 o = o ++ ([6] ++ UID ++ [6]) := fun o => by simp [t260, bpush]; decide
   simp [t315, this, t314_ok hk, ctrW, bpush, UID]
 theorem t373_ok (hu : u.length < 33554432) : ∀ (ws : W) (n : Nat) (a b : UInt64) (o : W), ws.length < n → At u a.toNat ws → b.toNat = a.toNat + ws.length →
@@ -186,7 +186,7 @@ theorem Rows.nil_iff {α} {R : α → UInt64 → UInt64 → Prop} {l : List α} 
   have := (H.lt hu).1; rw [← UInt64.toNat_inj]; omega
 theorem t375_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hM : isM ss c = true) {x : Nat} (hx : x < nc ss c) (o : W) :
     t375 u p (UInt64.ofNat x) o = o ++ conA ss c x := by
-  have x62 : x ≤ 244 := by obtain ⟨_, _, _, _, _, _, _, _, n, _, _, _, _, _, _, h62, _⟩ := h.ctr Wd hM; omega
+  have x62 : x ≤ 62 := by obtain ⟨_, _, _, _, _, _, _, _, n, _, _, _, _, _, _, h62, _⟩ := h.ctr Wd hM; omega
   obtain ⟨l0, l1, l2, R0, R1, R2, p0, p1, p2, ar, ll⟩ := ctr_rows hu Wd h hM hx
   have K := kd_gt hM
   simp only [t375, t311_ok hu Wd (.inr h), K]

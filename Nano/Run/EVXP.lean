@@ -5,7 +5,7 @@ import Nano.Run.ExprEV
 namespace Templates
 open CallProbe
 
-/-- one checked push of `V env` (exact room condition: t5 + 8 ≤ t6) -/
+/-- one push of `V env`.  The code does not ask for room; the meaning does, and a run never hears "no": Nano/Run/Open.lean -/
 def leafS (V : Env → UInt64) : SemW := fun env sp H => if H.top + 8 ≤ sp then some ([V env], H) else none
 
 /-- LOCAL k w: w single pushes -/
@@ -13,7 +13,7 @@ def localS (k : Nat) : Nat → SemW
   | 0 => nilS
   | w + 1 => pairS 1 (leafS (fun env => env k)) (localS (k + 1) w)
 
-theorem localT_succ (tgt p k q w : Nat) : localT tgt p k q (w + 1) = localT tgt p k q 1 ++ localT tgt p (k + 1) (q + 5) w := by
+theorem localT_succ (p k w : Nat) : localT p k (w + 1) = localT p k 1 ++ localT p (k + 1) w := by
   simp [localT]
 
 /-! ## operand block + closing fragment -/

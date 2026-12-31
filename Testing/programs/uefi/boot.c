@@ -37,7 +37,7 @@ static u8 *mem; static u64 newcr3; static u8 *tramp;
 /* tramp(input length rcx) -> status rax, length in the second slot. Runs below 2 GiB; its two slots follow the code. */
 extern u8 t0[], t1[];
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"
-  " mov %cr3, %rax\n mov %rax, 2f(%rip)\n mov %rcx, %rsi\n mov %rdx, %cr3\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov %r8, %rsp\n mov $0x82000000, %r8d\n"
+  " mov %cr3, %rax\n mov %rax, 2f(%rip)\n mov %rcx, %rsi\n mov %rdx, %cr3\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov %r8, %rsp\n mov $0x82000000, %r8d\n mov $0xF00000, %r9d\n"      /* r9: OUT, the length of the output block */
   " lea 1f(%rip), %r15\n mov $0x80000000, %eax\n jmp *%rax\n1: mov 2f(%rip), %rax\n mov %rax, %cr3\n mov %rbx, %rsp\n mov %rsi, 3f(%rip)\n mov %rdi, %rax\n"
   " popfq\n pop %r15\n pop %r14\n pop %r13\n pop %r12\n pop %rsi\n pop %rdi\n pop %rbp\n pop %rbx\n ret\n.balign 8\n2: .quad 0\n3: .quad 0\nt1:\n");
 static u64 take(u64 pages, u64 below) { u64 a = below; MUST(S->boot->pages(1, 2, pages, &a) == 0); return a; }   /* AllocateMaxAddress, LoaderData */

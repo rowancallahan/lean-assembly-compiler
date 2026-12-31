@@ -105,7 +105,7 @@ def bM : Nat → UInt64 → List UInt8 → List UInt8
   | n + 1, s, o => if s == 0 then o else bM n (s >>> 8) (o ++ [s.toUInt8])
 /-- what `"w` computes -/
 def wM (o : List UInt8) (a b c d : UInt64) : List UInt8 := bM 8 d (bM 8 c (bM 8 b (bM 8 a o)))
-/-- what the calls `opens f w`, `o`, `blocks f w` compute: `"w` on the numbers `num`, the first block innermost -/
+/-- what the lines `lets f w` compute: `"w` on the numbers `num` -/
 def run : Nat → W → List UInt8 → List UInt8
   | 0, _, o => o
   | f + 1, w, o => if w = [] then o else run f (w.drop 32) (wM o (val (num w).tail) (val (num (w.drop 8)).tail) (val (num (w.drop 16)).tail) (val (num (w.drop 24)).tail))
@@ -153,7 +153,7 @@ theorem num_run (w : W) (o : List UInt8) (h : ∀ c ∈ w, c.toNat < 256 ∧ c �
   have e : (num w).tail = w.take 8 ++ List.replicate (8 - w.length) 0 := by
     simp only [num, List.tail_cons, List.take_append, List.take_replicate]; congr 2; omega
   rw [e]; exact bM_eq 8 _ _ o (fun c hc => h c (List.mem_of_mem_take hc)) (by simp; omega) (by simp; omega)
-/-- **the calls of `arms` write the bytes of the text, and nothing else**; its bytes are not 0 (`LexSpec.text` refuses `\\0`) -/
+/-- **the lines `lets` write the bytes of the text, and nothing else**; its bytes are not 0 (`LexSpec.text` refuses `\\0`) -/
 theorem run_eq : ∀ (f : Nat) (w : W) (o : List UInt8), (∀ c ∈ w, c.toNat < 256 ∧ c ≠ 0) → w.length ≤ f → run f w o = o ++ w.map UInt64.toUInt8
   | 0, w, o, _, hl => by rw [List.eq_nil_of_length_eq_zero (by omega : w.length = 0)]; simp [run]
   | f + 1, w, o, h, hl => by

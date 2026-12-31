@@ -15,8 +15,7 @@ def m (x : List UInt8) : List UInt8 :=
 
 ## What is refused
 * **`String` functions** (`++`, `.length`, `==`, `match` on a text): no such code exists. The only things a program can do with a text are passing it on and `puts`.
-* **More than 126 texts** in one program (their hidden names have one byte). The same text written twice counts twice; `let s := "a"` or a def that writes it counts once.
-* **A text of more than 32,672 bytes** (the parser reads 1,023 calls inside each other, 32 bytes each), and more than about 100,000 bytes in all texts (3,276 pieces of 32 bytes, a text's last piece and one more for each text counted whole).
+* **More than 62 texts** in one program: nano's enums have at most 62 constructors. The same text written twice counts twice; `let s := "a"` or a def that writes it counts once.
 * **Other bytes:** `é`, a line break inside a text, `\u...`, a byte 0 (`"\0"`, `"\x00"`: the packing below fills with 0), `r"a"`, `s!"a"`.
 * **A character without its conversion** (`put o 'a'`): Lean refuses it too.
 * **A program's own `puts`, `String` or `Char`.**
@@ -43,9 +42,9 @@ enum in front of the program and replaces the k-th text by the k-th constructor.
 * `plant.py`: planted mistakes in the rules that texts.py must find.
 
 ## Cost
-* **Compiler:** 15,832 bytes when they came (768,716).
+* **Compiler:** 768,716 bytes, 15,832 more than without texts.
 * **A program:** about 8 bytes of RISC-V code per character of a long text and 14 on x86-64 (905 characters: 7.5 KB and 12.4 KB); a short text about 165 and 290 bytes.
 
 ## Later
-* **More than 126 texts:** two bytes in the hidden names; an enum can have 244 constructors.
+* **More than 62 texts:** raise the limit of the enums (a 64-bit set of the arms seen, in the types stage).
 * **Texts inside the code bytes,** about one byte per character: OWNER_REVIEW.md, section 4, item 8.

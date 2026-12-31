@@ -25,6 +25,23 @@ theorem wdL_cx : ∀ es, wdL { K with T := T', hb := h', c29 := c', inp := i' } 
 end
 
 mutual
+theorem Dp_cx : ∀ e, Dp { K with T := T', hb := h', c29 := c', inp := i' } e = Dp K e
+  | .const _ => rfl
+  | .loc _ _ => rfl
+  | .bin _ a b => by simp only [Dp, Dp_cx a, Dp_cx b]
+  | .ite _ a b t e => by simp only [Dp, Dp_cx a, Dp_cx b, Dp_cx t, Dp_cx e]
+  | .letE _ _ v b => by simp only [Dp, Dp_cx v, Dp_cx b]
+  | .pair cs => by simp only [Dp, DpL_cx cs]
+  | .call _ as => by simp only [Dp, DpL_cx as]
+  | .prim _ as => by simp only [Dp, DpL_cx as]
+  | .loop z s => by simp only [Dp, Dp_cx z, Dp_cx s]
+  | .cont e => by simp only [Dp, Dp_cx e]
+theorem DpL_cx : ∀ es, DpL { K with T := T', hb := h', c29 := c', inp := i' } es = DpL K es
+  | [] => rfl
+  | c :: cs => by simp only [DpL, Dp_cx c, DpL_cx cs, wd_cx]
+end
+
+mutual
 theorem lnV_cx : ∀ e, lnV { K with T := T', hb := h', c29 := c', inp := i' } e = lnV K e
   | .const _ => by first | rfl | simp only [lnV]
   | .loc _ _ => by first | rfl | simp only [lnV]

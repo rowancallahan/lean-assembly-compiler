@@ -16,9 +16,9 @@ def iniSize : Nat := 0
 def DownOk (hb : Nat) (H : Hp) : Prop := hread hb H (H.top - 8) = some (UInt64.ofNat (H.top - hb))
 instance (hb : Nat) (H : Hp) : Decidable (DownOk hb H) := inferInstanceAs (Decidable (_ = _))
 
-/-- a new block of size `i` at the top -/
+/-- a new block of size `i` at the top.  2,000 bytes stay free between the lists and the stack: a def pushes at most 250 words without a question (Nano/Run/Open.lean) -/
 def newS (hb i sp : Nat) (H : Hp) : Option (UInt64 × Hp) :=
-  if H.top + 8 * (capOf i + 2) + 8 ≤ sp ∧ sp < 2 ^ 62 then
+  if H.top + 8 * (capOf i + 2) + 2000 ≤ sp ∧ sp < 2 ^ 62 then
     some (UInt64.ofNat (H.top - 8), ⟨H.top + 8 * (capOf i + 2), fun a =>
       if a = H.top - 8 then some 0 else if a = H.top then some (UInt64.ofNat (capOf i)) else if a = H.top + 8 * (capOf i + 1) then some (UInt64.ofNat (H.top + 8 * (capOf i + 2) - hb))
       else if a < H.top then H.m a else none⟩)

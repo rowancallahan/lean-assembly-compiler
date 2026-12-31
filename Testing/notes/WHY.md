@@ -40,7 +40,7 @@ Memory: `bget (bpush bnew a) 0` frees all that `a` used, so any number of runs f
 | ownership | the list `o` was given away in line M and is used again here | gpl-os (`let q := put o 2; if .. then o else q`) |
 | | `rd` and `len` read a list, `bget` and `bsize` a `Buf` | gpl-os, cli |
 | `List UInt8` or `Bytes` | `f` gets a list that the program built: write `Bytes` for its first `List UInt8` / `f` gets the input: write `List UInt8` for `Bytes` / it gets both: write it twice (`READ_BUILT.md`). Found by trying: the parser takes the program when that def is read the other way, or is there twice | gpl-os, cli |
-| code | `f` needs 251 places for its variables, at most 250: read from the parser's words, no cuts; a constant text over 32,672 bytes, or all together over about 100,000; more than 262,143 instructions (`why.sh`) | cli |
+| code | `f` needs 251 places for its variables, at most 250: read from the parser's words, no cuts; all constant texts together over about 7,900 bytes; more than 262,143 instructions (`why.sh`) | cli |
 | last def | the last definition must be `def m (x : List UInt8) : List UInt8` | |
 
 A refusal that fits no line gets the stage's general text. A reason is a guess from the stage and the word; promise 1 and 2 are not. Tests count how often only the general text comes.

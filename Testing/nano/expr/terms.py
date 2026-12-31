@@ -137,6 +137,13 @@ UN = [("-a", lambda a, b: -a & M64), ("~~~a", lambda a, b: a ^ M64), ("a", lambd
   ("max a b", max), ("max b a", max), ("min a b", min), ("min a 3", lambda a, b: min(a, 3)), ("min a 4", lambda a, b: min(a, 4)), ("if a < b then b else a", max)]
 VS = [0, 1, 2, 3, 4, 7, 8, 9, X63 - 1, X63, X63 + 1, M64 - 1, M64]
 wrap = lambda b: f"def g (a b : UInt64) : UInt64 := {b}\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n".encode()
+# built lists: nano gets the first text, Lean the second (any Lean: nano never sees it); True: the same list, else a mistake that the lemmas on copies and on lists written out must not hide
+HL = "def m (x : List UInt8) : List UInt8 := "
+LISTS = [("x", "x", True), ("x", "x.dropLast", False), ("x", "x.drop 1", False), ("x", "x.reverse", False), ("x", "x ++ [0]", False), ("x", "[]", False),
+  ("[1, 2, 3]", "[1, 2, 3]", True), ("[1, 2, 3]", "[1, 3, 2]", False), ("[1, 2, 3]", "[1, 2]", False), ("[1, 2, 3]", "[1, 2, 3, 0]", False), ("[1, 2, 3]", "[1, 2, 4]", False),
+  ("put [] (rd [1, 2] 0)", "put [] (rd [1, 2] 0)", True), ("put [] (rd [1, 2] 0)", "put [] (rd [2, 1] 0)", False),
+  ("x ++ [7]", "x ++ [7]", True), ("x ++ [7]", "[7] ++ x", False), ("x ++ [7]", "x.dropLast ++ [7]", False), ("(rd x 0).toUInt8 :: x", "(rd x 0).toUInt8 :: x", True), ("(rd x 0).toUInt8 :: x", "(rd x 1).toUInt8 :: x", False),
+  ("if len x == 0 then [] else x", "if len x == 0 then [] else x", True), ("if len x == 0 then [] else x", "if len x == 0 then x else []", False)]
 def pairs():
     for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], [(f"if {c} then 1 else 2", g) for c, g in PROP], MATCH, ASC, UN):
         for i, (x, f) in enumerate(fam):
@@ -156,6 +163,7 @@ if SAB:
     # fast: the pairs of the first 8 forms and of the mask forms, and every third of the others
     PR = [(x, y, e) for k, (x, y, e, key) in enumerate(pairs()) if FULL or key or k % 3 == 0]
     SAME = {f"{x}  /  {y}": (x == y, e) for x, y, e in PR}; P += [("pairs", f"{x}  /  {y}", wrap(x), wrap(y)) for x, y, _ in PR]
+    for x, y, e in LISTS: SAME[f"{x}  /  {y}"] = (x == y, e); P.append(("pairs", f"{x}  /  {y}", (HL + x + "\n").encode(), (HL + y + "\n").encode()))
 else: P = [(s, n, t, None) for s, n, t in P]
 for i, (_, _, t, u) in enumerate(P):
     open(f"{O}/src/{i}", "wb").write(t)
@@ -209,7 +217,7 @@ for i, (s, n, t, u) in enumerate(P):
         elif k == "m": missed.append(f"{s}/{n} {x}")
     if infast(s, n): fast[s]["compared"] += any(k == "P" and x.startswith("ok") for k, x in rows[i]); fast[s]["equal"] += sum(k == "D" and x.split(" ")[1] == "equal" for k, x in rows[i])
     assert done, f"the tool stopped in {s}/{n} (see {O}/err*)"
-cols = ["programs", "nano rejects", "Lean rejects", "compared", "defs", "equal", "(kernel limit)", "proved-let", "proved-rules", "proved-split", "different", "numeral-typing", "unhandled", "kernel", "mutations", "caught", "rule mutations", "harmless"]
+cols = ["programs", "nano rejects", "Lean rejects", "compared", "defs", "equal", "(kernel limit)", "proved-let", "proved-rules", "proved-split", "proved-lists", "different", "numeral-typing", "unhandled", "kernel", "mutations", "caught", "rule mutations", "harmless"]
 C["TOTAL"] = sum(C.values(), collections.Counter())
 print("| set | " + " | ".join(cols) + " |\n|" + "---|" * (len(cols) + 1))
 for s, c in C.items(): print(f"| {s} | " + " | ".join(str(c[k]) for k in cols) + " |")

@@ -46,27 +46,23 @@ def i17 : Nat → UInt64 → UInt64 → Buf → Buf
 def i18 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
   | 0, t, p, o => (p, o)
   | n + 1, t, p, o => if bget t p == 1 then i18 n t (p + 2) (t26 o (bget t (p + 1))) else i18 n t p (t26 o 0)
--- `( "w` for each 32 bytes between p and e
-def i27 : Nat → UInt64 → UInt64 → Buf → Buf
-  | 0, p, e, o => o
-  | n + 1, p, e, o => if p < e then i27 n (p + 64) e (t260 7 4187013561719814 o) else o
--- `a b c d )` for each 32 bytes of the text at p
+-- `let o := "w o a b c d ;` for each 32 bytes of the text at p
 def i19 : Nat → Buf → UInt64 → Buf → Buf
   | 0, t, p, o => o
   | n + 1, t, p, o =>
     if bget t p == 1 then
-      let (p1, o1) := i18 8 t p (t26 o 5);
+      let (p1, o1) := i18 8 t p (t26 (t260 2 111 (t260 7 18506995690914817 (t260 7 252518253379984386 o))) 5);
       let (p2, o2) := i18 8 t p1 (t26 o1 5);
       let (p3, o3) := i18 8 t p2 (t26 o2 5);
       let (p4, o4) := i18 8 t p3 (t26 o3 5);
-      i19 n t p4 (t26 o4 7)
+      i19 n t p4 (t26 o4 13)
     else o
 -- the arms: `| ."k => .. o` for the texts from i on
 def i20 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, k, o => o
   | n + 1, t, i, k, o =>
     if i < bsize t then
-      (if bget t i == 88 then i20 n t (i12 t i) (k + 1) (i19 16777216 t (i + 1) (t260 4 29098510 (i27 16777216 (i + 1) (i12 t i - 1) (t26 (i16 k (t26 (t26 o 18) 108)) 19))))
+      (if bget t i == 88 then i20 n t (i12 t i) (k + 1) (t260 4 29098510 (i19 16777216 t (i + 1) (t26 (i16 k (t26 (t26 o 18) 108)) 19)))
        else i20 n t (i12 t i) k o)
     else o
 -- the program: a text is `( "i "T . "k )`, `String` is `"T`, `puts` is `"p`

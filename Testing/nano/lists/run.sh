@@ -7,8 +7,8 @@ O=$(mkdir -p "$1" && cd "$1" && pwd); SEED=${2:-1}; H=$(cd "$(dirname "$0")" && 
 mkdir -p "$O/pkg"; cp lean-toolchain "$O/pkg/"
 exe() { printf '[[lean_exe]]\nname = "%s"\nsrcDir = "%s"\nroot = "%s"\n' "$1" "$2" "$1"; }
 { printf 'name = "lists"\nmoreLeanArgs = ["--tstack=400000"]\n[[lean_lib]]\nname = "Src"\nsrcDir = "%s"\nroots = ["Nano.Parser.NumSpec"]\nglobs = ["Nano.+", "Spec.+"]\n' "$R"
-  exe check "$R/Testing/nano/v2self/numrule"; exe lstcode "$H"; test -f "$H/lstcode.lean"; } > "$O/pkg/lakefile.toml"
-( cd "$O/pkg" && lake build check lstcode > build.log 2>&1 ) || { tail -20 "$O/pkg/build.log"; exit 1; }
+  exe check "$R/Testing/nano/v2self/numrule"; exe lstcode "$H"; exe bldcode "$H/building"; test -f "$H/lstcode.lean"; } > "$O/pkg/lakefile.toml"
+( cd "$O/pkg" && lake build check lstcode bldcode > build.log 2>&1 ) || { tail -20 "$O/pkg/build.log"; exit 1; }
 B="$O/pkg/.lake/build/bin"
 python3 "$H/both.py" "$B/check" "$O/cases" "$H/cases.txt"
 python3 "$H/fuzz.py" "$B/check" "$O/fuzz" 600 "$SEED" | tail -1
@@ -17,4 +17,12 @@ cat "$O/cases/list" "$O/fuzz/list" > "$O/list"; "$B/lstcode" "$O/list" > "$O/cod
 python3 Testing/nano/memory/free/build.py "$O/free"
 python3 "$H/bin.py" "$O/free" "$O/bin" 300 "$SEED"
 python3 "$H/plant.py" "$O/plant"
+# 5. lists that are BUILT (building/): the same four
+python3 "$H/building/rules.py" "$B/check" "$O/built" 900 "$SEED" | tail -1
+"$B/bldcode" "$O/built/list" > "$O/built.out"; [ "$(grep -c DIFFERENT "$O/built.out" || true)" = 0 ]; [ "$(grep -c 'rewritten$' "$O/built.out")" -gt 300 ]; echo "building, code = rules, word for word: $(wc -l < "$O/built.out") programs"
+python3 "$H/building/machine.py" "$O/free" "$O/built" 600 "$SEED"
+python3 "$H/building/pairs.py" "$B/check" "$O/free" "$O/pairs"          # each form with each older feature
+if [ "$(uname -m)" = x86_64 ] && command -v qemu-aarch64 aarch64-linux-gnu-gcc > /dev/null; then python3 "$H/building/targets.py" "$O/free" "$O/pairs" 300 "$SEED"; else echo "SKIP targets.py: needs an x86-64 host, qemu-aarch64 and aarch64-linux-gnu-gcc"; fi
+python3 "$H/building/bldplant.py" "$O/bldplant"
+python3 "$H/building/people.py" "$B/check" "$O/free" "$O/people" | tail -1
 echo "lists: OK"

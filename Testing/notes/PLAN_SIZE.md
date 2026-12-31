@@ -70,7 +70,6 @@ Proof E: 2 to 3 weeks. The frozen files are not touched.
 If the owner refuses A: far jumps first, B only if speed of building matters.
 
 ## For the owner: one room check per def
-The definitions, old and new: PLAN_ROOM.md (it changes less than the table below says).
 **What changes.** The stack grows down, the lists grow up, in one block. Before every push the code asks "is there room for 8 more bytes?" and stops with status -1 if not. Proposed: a gap of R bytes always stays free between the two, and only two places ask for it: the start of a def, and every place where a list takes memory.
 **Why the lists must ask too** (missing in the first version of this plan): a check at the start of a def alone would be wrong. The def, or one that it calls, can make a list afterwards, and the list would take the room that the def counts on.
 With the gap it is right: after the last check there are R free bytes below the stack, a body never has more than R bytes of open pushes, and after a call the stack is higher again.

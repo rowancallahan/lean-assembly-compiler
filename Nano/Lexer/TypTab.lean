@@ -118,7 +118,7 @@ theorem newT (Wd : World t ss P u) {h x p fa b p0 p1 p2 p3 c0 c1 : UInt64} (Sc :
     (ha : 10 ≤ fa.toNat) (R : Rows (FldR t ss P) (u ++ w) fa b (if s.ctrs = [] then s.flds else s.flds.tail))
     (T0 : At (u ++ w) p0.toNat s.type) (T1 : At (u ++ w) p1.toNat s.val) (T2 : At (u ++ w) p2.toNat s.split)
     (e1 : p1.toNat = p0.toNat + s.type.length) (e2 : p2.toNat = p1.toNat + s.val.length) (e3 : p3.toNat = p2.toNat + s.split.length) (e4 : p3.toNat < 16777216)
-    (hc0 : 10 ≤ c0.toNat) (C : Rows (CtrR t) (u ++ w) c0 c1 (cends fa.toNat s.ctrs s.ars)) (h62 : s.ctrs.length ≤ 244)
+    (hc0 : 10 ≤ c0.toNat) (C : Rows (CtrR t) (u ++ w) c0 c1 (cends fa.toNat s.ctrs s.ars)) (h62 : s.ctrs.length ≤ 62)
     (k1 : if s.flds = [] then s.ctrs ≠ [] ∧ p0 = 1 else 24 ≤ p0.toNat) (k2 : s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) (k3 : s.eq = true → s.flds = []) (k4 : s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
     (op : s.opt = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if s.opt then 1 else 0)
     (th : ∀ w ∈ s.type, w ≠ 256) (tl : s.type.length ≤ s.val.length) (sum : (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length) :
@@ -249,8 +249,8 @@ theorem tyW_val (Wd : World t ss P u) (c : Nat) (n : W) : (tyW ss c).length ≤ 
     · exact Nat.le_trans (Wd.tl _ _ e) (g _)
 theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a k : UInt64} {n : W} {fs : List (W × Nat)} {cs : List W} {ar : List Nat} {op : Bool} {z : Buf} (Sc : Scope t ss P ds u h []) (x0 : x ≠ 0) (N : Nm t x n)
     (hd : ds.find? (fun d => d.name == n) = none) (h47 : 60 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (FldR t ss P) u a (bsize u) (fs.map (mkF ss))) (hu : u.length < 33554432) (hf : fs ≠ [])
-    (hco : cost (fs.map (mkF ss)) ≤ 2 * t.length) (hk : k = knd (mkT ss n fs cs ar op)) (hz : z.length ≤ 600) (C : if cs = [] then z = [] else 2 ≤ z.length ∧ Rows (CtrR t) z 2 (bsize z) (cends (a.toNat + 2) cs ar))
-    (h62 : cs.length ≤ 244) (k2 : cs ≠ [] → fs.length = ar.sum + 1) (k4 : op = true → cs ≠ []) (hop : op = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if op then 1 else 0) :
+    (hco : cost (fs.map (mkF ss)) ≤ 2 * t.length) (hk : k = knd (mkT ss n fs cs ar op)) (hz : z.length ≤ 200) (C : if cs = [] then z = [] else 2 ≤ z.length ∧ Rows (CtrR t) z 2 (bsize z) (cends (a.toNat + 2) cs ar))
+    (h62 : cs.length ≤ 62) (k2 : cs ≠ [] → fs.length = ar.sum + 1) (k4 : op = true → cs ≠ []) (hop : op = true → (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = if op then 1 else 0) :
     (t252 t h x a (bsize u) k z u).length < 2 ^ 62 ∧ u.length + 13 ≤ (t252 t h x a (bsize u) k z u).length ∧ (∃ w, t252 t h x a (bsize u) k z u = u ++ w) ∧ ((t252 t h x a (bsize u) k z u).length ≤ 16777216 →
       World t (ss ++ [mkT ss n fs cs ar op]) (P ++ [bsize (t252 t h x a (bsize u) k z u) - 13]) (t252 t h x a (bsize u) k z u) ∧
       Scope t (ss ++ [mkT ss n fs cs ar op]) (P ++ [bsize (t252 t h x a (bsize u) k z u) - 13]) ds (t252 t h x a (bsize u) k z u) (bsize (t252 t h x a (bsize u) k z u) - 13) []) := by
@@ -280,7 +280,7 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a k : UInt64} {n : W} {f
   have l1 : w1.length ≤ 16777217 * cost fl' + 2 := by rw [← hw1]; simp; omega
   have l2 : w2.length ≤ 16777217 * cost fl' + 2 := by rw [← hw2]; simp; omega
   generalize hzc : z.drop 2 = zc
-  have lz : zc.length ≤ 600 := by rw [← hzc, List.length_drop]; omega
+  have lz : zc.length ≤ 200 := by rw [← hzc, List.length_drop]; omega
   have CP : ∀ o : W, t6 16777216 z 2 (bsize z) o = o ++ zc := fun o => by
     have sz : (bsize z).toNat = z.length := size_nat (by omega)
     rcases Nat.lt_or_ge z.length 2 with h2 | h2

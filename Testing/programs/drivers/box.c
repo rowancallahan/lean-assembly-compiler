@@ -1,6 +1,6 @@
 /* box: runs a program that nobody has proved, in ring 3, with page tables of its own. UNPROVEN GLUE around nano/boxtables (what the program may touch), nano/boxgates (segments, gates and task state: the ways out of ring 3) and nano/boxend (what its end means).
    From the Intel 64 and IA-32 Architectures Software Developer's Manual, volume 3: 3.4.5 and 8.2 (segments), 6.14 (traps), 7.7 (TSS), 4.5 (page tables), 10 (local APIC), 13 (XSAVE).
-   The program is a flat binary for address 0x80000000 and starts as cli_x86.c starts nano's code: rdi input, rsi its length, rdx work, r8 output, rax and rsp the end of work, r15 where to jump at the end.
+   The program is a flat binary for address 0x80000000 and starts as cli_x86.c starts nano's code: rdi input, rsi its length, rdx work, r8 output, r9 its length (OUT), rax and rsp the end of work, r15 where to jump at the end.
    Its only call is `int $0x80`, "I am finished": rdi status (0 to 255), rsi bytes of output. r15 points to this instruction, so code made by nano runs here as it is. */
 enum { WORK = 32, SEGS = 0x8000, TSS = 0x8100, GATES = 0x9000, TABLES = 0x10000, STACK = 0x20000, STUB = 2 * MB - 16 };      /* WORK in pages of 2 MiB; places in the supervisor's page */
 #ifndef BOXMS
@@ -26,8 +26,8 @@ __asm__(".text\n.balign 64\nb0:\n"
   " push %rax\n mov $0x8C000000, %eax\n push %rax\n"      /* for iretq: stack segment and stack: the end of work */
   " push $0x202\n push $0x23\n mov $0x80000000, %eax\n push %rax\n"  /* flags: interrupts on, IOPL 0; code segment of ring 3; the first instruction */
   " mov $7, %eax\n xor %edx, %edx\n xrstor b_x(%rip)\n"      /* x87, SSE and AVX registers as after a reset */
-  " mov %r9, %rsi\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov $0x82000000, %r8d\n mov $0x801ffff0, %r15d\n mov $0x8C000000, %eax\n"      /* the registers with a meaning */
-  " xor %ebx, %ebx\n xor %ecx, %ecx\n xor %ebp, %ebp\n xor %r9d, %r9d\n xor %r10d, %r10d\n xor %r11d, %r11d\n xor %r12d, %r12d\n xor %r13d, %r13d\n xor %r14d, %r14d\n"      /* the others */
+  " mov %r9, %rsi\n mov $0xF00000, %r9d\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov $0x82000000, %r8d\n mov $0x801ffff0, %r15d\n mov $0x8C000000, %eax\n"      /* the registers with a meaning */
+  " xor %ebx, %ebx\n xor %ecx, %ecx\n xor %ebp, %ebp\n xor %r10d, %r10d\n xor %r11d, %r11d\n xor %r12d, %r12d\n xor %r13d, %r13d\n xor %r14d, %r14d\n"      /* the others */
   " iretq\n"                                  /* to ring 3 */
   "b_trap:\n"                                 /* every trap and interrupt comes here, with number and error code on the stack */
   " mov %rdi, b_got+24(%rip)\n mov %rsi, b_got+32(%rip)\n"      /* status and length */

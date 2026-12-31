@@ -99,7 +99,7 @@ theorem t322_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
   obtain ⟨-, ⟨b0, rfl⟩ | ⟨b', m'', b3, -, rfl, -⟩⟩ := name_cases ht h2
   · by_cases a : b = 37 <;> simp [b0, a]
   · by_cases a : b = 37 <;> simp [b3, a]
-theorem nc_le (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isM ss c = true) : nc ss c ≤ 244 := by
+theorem nc_le (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isM ss c = true) : nc ss c ≤ 62 := by
   obtain ⟨_, _, _, _, _, _, _, _, n, _, _, _, _, _, _, h62, _⟩ := h.ctr Wd he; omega
 
 /-! ### a constructor's name -/
@@ -340,11 +340,8 @@ theorem t312_ok (htx : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {
   simpa only [t312, hon, i1, i2, beq_self_eq_true, ite_true, beq_iff_eq, ite_false, i00] using this
 
 /-! ### the bits of the constructors -/
-theorem mask0 (N : Nat) : MaskR 0 [] N := by
-  refine ⟨fun k h => ?_, ?_⟩
-  · cases h
-  · split <;> simp
-theorem bits_full {m : UInt64} {l : List Nat} {N : Nat} (h : (∀ k, m.toNat.testBit k = l.contains k) ∧ ∀ k ∈ l, k < N) (hN : N ≤ 62) : m = (1 <<< UInt64.ofNat N) - 1 ↔ (List.range N).all l.contains = true := by
+theorem mask0 (N : Nat) : MaskR 0 [] N := ⟨fun k => by simp, fun k h => by cases h⟩
+theorem mask_full {m : UInt64} {l : List Nat} {N : Nat} (h : MaskR m l N) (hN : N ≤ 62) : m = (1 <<< UInt64.ofNat N) - 1 ↔ (List.range N).all l.contains = true := by
   have e : ((1 : UInt64) <<< UInt64.ofNat N - 1).toNat = 2 ^ N - 1 := by
     have p : 2 ^ N ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) hN
     have p0 : 0 < 2 ^ N := Nat.two_pow_pos N
@@ -364,13 +361,13 @@ theorem bits_full {m : UInt64} {l : List Nat} {N : Nat} (h : (∀ k, m.toNat.tes
         | false => rfl
         | true => exact absurd (h.2 k (by simpa using c)) hk
       rw [this]; simp [hk]
-theorem bits_bit {m : UInt64} {l : List Nat} {N k : Nat} (h : (∀ k, m.toNat.testBit k = l.contains k) ∧ ∀ k ∈ l, k < N) (hk : k < N) (hN : N ≤ 62) : (m >>> UInt64.ofNat k) &&& 1 = 0 ↔ l.contains k = false := by
+theorem mask_bit {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 62) : (m >>> UInt64.ofNat k) &&& 1 = 0 ↔ l.contains k = false := by
   rw [← h.1 k, ← UInt64.toNat_inj]
   simp only [UInt64.toNat_and, UInt64.toNat_shiftRight, UInt64.toNat_ofNat', UInt64.reduceToNat, Nat.testBit]
   rw [show k % 2 ^ 64 % 64 = k by omega, Nat.and_comm]
   have := Nat.one_and_eq_mod_two (m.toNat >>> k)
   rw [this]; rcases Nat.mod_two_eq_zero_or_one (m.toNat >>> k) with h | h <;> simp [h]
-theorem bits_add {m : UInt64} {l : List Nat} {N k : Nat} (h : (∀ k, m.toNat.testBit k = l.contains k) ∧ ∀ k ∈ l, k < N) (hk : k < N) (hN : N ≤ 62) : (∀ j, (m ||| (1 <<< UInt64.ofNat k)).toNat.testBit j = (k :: l).contains j) ∧ ∀ j ∈ k :: l, j < N := by
+theorem mask_add {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 62) : MaskR (m ||| (1 <<< UInt64.ofNat k)) (k :: l) N := by
   refine ⟨fun j => ?_, fun j hj => ?_⟩
   · have s : ((1 : UInt64) <<< UInt64.ofNat k).toNat = 2 ^ k := by
       have p : 2 ^ k ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
@@ -384,66 +381,7 @@ theorem bits_add {m : UInt64} {l : List Nat} {N k : Nat} (h : (∀ k, m.toNat.te
     · exact hk
     · exact h.2 j hj
 
-theorem lt63 {N : Nat} (hN : N ≤ 244) : UInt64.ofNat N < 63 ↔ N ≤ 62 := by
-  rw [UInt64.lt_iff_toNat_lt]; simp only [UInt64.toNat_ofNat', UInt64.reduceToNat]; omega
-/-- the constructors `l` of a type with more than 62 are the first ones, and there is none twice -/
-theorem firsts {l : List Nat} {N : Nat} (h1 : ∀ k ∈ l, k < N) (h2 : ∀ k, l.contains k = decide (k < l.length)) : l.length ≤ N := by
-  by_cases h : l.length = 0
-  · omega
-  have : l.contains (l.length - 1) = true := by rw [h2]; simp; omega
-  have := h1 _ (by simpa using this); omega
-theorem mask_full {m : UInt64} {l : List Nat} {N : Nat} (h : MaskR m l N) (hN : N ≤ 244) : m = i26 (UInt64.ofNat N) ↔ (List.range N).all l.contains = true := by
-  obtain ⟨h1, h2⟩ := h
-  unfold i26
-  by_cases c : N ≤ 62
-  · rw [if_pos c] at h2; rw [ite_eq_left ((lt63 hN).2 c)]; exact bits_full ⟨h2, h1⟩ c
-  rw [if_neg c] at h2; rw [ite_eq_right (fun x => c ((lt63 hN).1 x)), ← UInt64.toNat_inj, h2.1, List.all_eq_true]
-  have := firsts h1 h2.2
-  rw [show (UInt64.ofNat N).toNat = N by simp; omega]
-  constructor
-  · intro e k hk; rw [h2.2, e]; simpa using hk
-  · intro e; have := e (N - 1) (by simp; omega); rw [h2.2] at this; simp at this; omega
-/-- the arm of `k` may come behind `m` -/
-theorem mask_bit {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 244) : i24 (UInt64.ofNat N) (UInt64.ofNat k) m = 0 ↔ ¬ (l.contains k = true ∨ (62 < N ∧ k ≠ l.length)) := by
-  obtain ⟨h1, h2⟩ := h
-  unfold i24
-  by_cases c : N ≤ 62
-  · rw [if_pos c] at h2; rw [ite_eq_left ((lt63 hN).2 c), bits_bit ⟨h2, h1⟩ hk c]; simp; omega
-  rw [if_neg c] at h2; rw [ite_eq_right (fun x => c ((lt63 hN).1 x))]
-  have := firsts h1 h2.2
-  have e : (UInt64.ofNat k == m) = decide (k = l.length) := by
-    rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, h2.1]; simp; omega
-  rw [e, h2.2]; by_cases a : k = l.length <;> simp [a]; omega
-theorem mask_add {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk : k < N) (hN : N ≤ 244) (hs : ¬ (l.contains k = true ∨ (62 < N ∧ k ≠ l.length))) :
-    MaskR (i25 (UInt64.ofNat N) (UInt64.ofNat k) m) (k :: l) N := by
-  obtain ⟨h1, h2⟩ := h
-  unfold i25
-  by_cases c : N ≤ 62
-  · rw [if_pos c] at h2; rw [ite_eq_left ((lt63 hN).2 c)]
-    have := bits_add ⟨h2, h1⟩ hk c
-    exact ⟨this.2, by rw [if_pos c]; exact this.1⟩
-  rw [if_neg c] at h2; rw [ite_eq_right (fun x => c ((lt63 hN).1 x))]
-  have := firsts h1 h2.2
-  have a : k = l.length := by omega
-  refine ⟨fun j hj => ?_, ?_⟩
-  · rcases List.mem_cons.1 hj with rfl | hj
-    · exact hk
-    · exact h1 j hj
-  rw [if_neg c]
-  refine ⟨by rw [UInt64.toNat_add, h2.1]; simp; omega, fun j => ?_⟩
-  rw [List.contains_cons, h2.2, a, List.length_cons, Bool.eq_iff_iff]; simp; omega
-
 /-! ### the constructors of an arm -/
-/-- `i23`: the number of constructors -/
-theorem i23_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp : UInt64} (hc : TyR P c cp) (hE : isM ss c = true) : i23 u cp = UInt64.ofNat (nc ss c) := by
-  obtain ⟨sr, _, _, ra, rb, n0, -, -, n1, -, -, -, R1, R2, R3, R4, -⟩ := hc.ctr Wd hE
-  have d10 : bget u (cp + 10) = ra := by simpa using At.rdo (k := 10) R1 (by omega) (by simp)
-  have d11 : bget u (cp + 11) = rb := by simpa using At.rdo (k := 11) (At.right (a := [ra]) R1) (by omega) (by simp)
-  have := (R3.lt (by omega)).1; rw [cends_len] at this
-  unfold i23; rw [d10, d11]
-  apply UInt64.toNat_inj.1
-  rw [UInt64.toNat_shiftRight, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), this, n1]
-  simp [Nat.shiftRight_eq_div_pow]; omega
 /-- `t381`: the words 8 from `i` on -/
 theorem t381_ok (L : t.length < 16777216) : ∀ (n : Nat) (i : UInt64), t.length - i.toNat < n → i.toNat ≤ t.length →
     (t381 n t i).toNat = i.toNat + ((t.drop i.toNat).takeWhile (· == 8)).length ∧ t.drop (t381 n t i).toNat = (t.drop i.toNat).dropWhile (· == 8) ∧ (t381 n t i).toNat ≤ t.length
@@ -474,8 +412,8 @@ theorem ar_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UI
   simp only [arity, r, UInt64.reduceToNat]; omega
 /-- the constructors `l` of the type `c` stand from `i` up to `then` -/
 inductive ArmAt (t u : Buf) (h c : UInt64) : UInt64 → List Nat → Prop
-  | one {i k} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 244 → bget t (t382 t i) = 33 → i.toNat + 1 < (t382 t i).toNat → (t382 t i).toNat < t.length → ArmAt t u h c i [k]
-  | more {i k l} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 244 → bget t (t382 t i) = 18 → i.toNat + 1 < (t382 t i).toNat → (t382 t i + 1).toNat = (t382 t i).toNat + 1 → l ≠ [] →
+  | one {i k} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 62 → bget t (t382 t i) = 33 → i.toNat + 1 < (t382 t i).toNat → (t382 t i).toNat < t.length → ArmAt t u h c i [k]
+  | more {i k l} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 62 → bget t (t382 t i) = 18 → i.toNat + 1 < (t382 t i).toNat → (t382 t i + 1).toNat = (t382 t i).toNat + 1 → l ≠ [] →
       ArmAt t u h c (t382 t i + 1) l → ArmAt t u h c i (k :: l)
 theorem ArmAt.len {h c i l} (H : ArmAt t u h c i l) : i.toNat + l.length < t.length ∧ l ≠ [] := by
   induction H with
@@ -493,7 +431,7 @@ theorem t313_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
   | n + 1, f + 1, i, m, seen, hn, hf, hi, M => by
     have L := ht.1
     have N62 := nc_le Wd hc hE
-    simp only [arm, t313, i23_ok hu Wd hc hE]
+    simp only [arm, t313]
     by_cases h14 : bget t i = 14
     rotate_left
     · simp only [name_no h14, Option.bind_none, beq_iff_eq, h14, ite_false, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide]
@@ -520,13 +458,14 @@ theorem t313_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
       have B := mask_bit M T4 N62
       have Q := ar_ok hu Wd hc hE T4 J1 (by have := congrArg List.length J2; rw [List.length_drop] at this; omega)
       simp only [B, Q, ne_eq, not_true_eq_false, false_or, ite_true]
-      by_cases hs : seen.contains k = true ∨ (62 < nc ss c' ∧ ¬ k = seen.length)
-      · simp only [hs, not_true_eq_false, true_or, ite_true, ite_false, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide]
+      cases hs : seen.contains k with
+      | true => simp only [true_or, ite_true, Bool.true_eq_false, ite_false, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide]
+      | false =>
       by_cases ha : ((t.drop (t0 t i).toNat).takeWhile (· == 8)).length = arity ss c' k
       rotate_left
-      · simp only [ha, not_false_eq_true, or_true, ite_true, ite_false, ite_self, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide]
-      simp only [ha, hs, not_false_eq_true, not_true_eq_false, or_false, ite_false, ite_true, ← J2]
-      have M' := mask_add M T4 N62 hs
+      · simp only [ha, not_false_eq_true, or_true, ite_true, ite_false, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide]
+      simp only [ha, not_true_eq_false, or_false, Bool.false_eq_true, ite_false, ite_true, show k1 = 1 from rfl, ← J2]
+      have M' := mask_add M T4 N62
       by_cases k33 : bget t (t382 t i) = 33
       · obtain ⟨x1, x2, x3⟩ := word_at k33 (by decide) L
         rw [x3]; simp only [k33, ite_true]

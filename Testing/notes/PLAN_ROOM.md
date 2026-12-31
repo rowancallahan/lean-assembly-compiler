@@ -1,5 +1,5 @@
 # One room check per def: the definitions, old and new
-Approved by the owner on 2026-12-30 (PLAN_SIZE.md, "For the owner"). Nothing of this is built. It is written against the start code of today; the word numbers come from the change that gives them names.
+Approved by the owner on 2026-12-30 (PLAN_SIZE.md, "For the owner"). **The code is built as a trial** (2026-12-31, on MEMORY-SHARE's d4be48ae, not proved, not regenerated): 707,832 bytes instead of 852,560, and 7 % fewer instructions when it compiles itself; it reproduces itself.
 
 **The rule.** The stack grows down, the lists grow up. After every check, R = 2,000 bytes are free between the two. A def never has more than 250 words (2,000 bytes) pushed at once, so its pushes need no question of their own.
 
@@ -36,7 +36,8 @@ PLAN_SIZE.md said that the question at a push goes out of the meaning. It is bet
 |---|---|---|
 | a push (`g21`, and once for a group in `g78`) | move the stack, compare, jump to the stop, store | move the stack, store |
 | start of a def (`g38`) | move the stack, compare with the top of the lists, jump to the stop | the same with one instruction more: the compared number is 2,000 less |
-| routine that takes a block (`g34c`) | compares the new top | the same with one instruction more |
+| routine that takes a block (`g34c`) | compares the new top | the same with one instruction more; it takes the place of a word that is never run, so no routine moves |
+| a routine written by hand that takes list memory (`ByHand/App.lean`, MEMORY_INTERFACE.md) | asks for its block | must ask for its block and R: the condition on such routines changes too |
 
 ## 4. The proof that a push never needs to ask
 `sp0` is the stack after the check of the running def, `o` the open words, so sp = sp0 - 8 * o.
@@ -64,4 +65,4 @@ On all three machines, each with exactly the reported memory (must finish) and 8
 Planted mistakes: R missing at the start of a def; R missing at a list; R = 1,992; limit 251; `1 +` missing for the second operand; the words of a call's result not counted.
 
 ## 6. What it costs
-About 138,000 bytes less for nano (computed, not built). Up to 2,000 bytes of memory more for every program. All pinned numbers of least memory change.
+144,728 bytes less for nano (measured on the trial; 138,000 were computed). Up to 2,000 bytes of memory more for every program. All pinned numbers of least memory change.
