@@ -90,6 +90,13 @@ Each one builds and is a commit of its own.
 6. **x86-64** on Kraken's version for 4.37.
 7. **Everything else**: `leanchecker`, `lake comparator`, the proof tool, all tests; the old pin is deleted.
 
+**Step 1 is done** on the gate sha de441779a, except for one table (below); the changes are in `lean437.patch`.
+* **Builds on 4.37:** all of `Nano/`, the certificates of the compiler's own source, the RISC-V proof (root package) and the ARM proof (`lakefile-arm.toml`, on nano's own build). Axioms of the 8 review theorems as pinned, `C_correct_native_release_armDM`: the three usual ones. Models and `Spec/` untouched, no compiler option, no sorry. x86-64 not tried.
+* **17 proof files changed**, 38 lines new, 21 gone. Three causes: `simp` closes a goal that a `decide` closed after it (7 files); **a new instance in Lean, `UInt64.instDecidableForall`, decides `∀ c ∈ list` by trying all 2^64 numbers**, so 6 files give the list's instance priority; one loop of 2,049 steps is too deep for the kernel and is two short loops now. The other changes: `BitVec.clz` is defined in another way, a `split`, a `simp`.
+* **Time:** 497 modules that both logs have: 14,804 s on 4.35, 13,219 s on 4.37 (sum over modules; the load of the machine was not the same). **Memory:** `Cert.Defs133` 13.0 GB, `CLean` 10.3, `SrcLink.Chk42` 9.0, `CExpr` 8.8, `SrcFacts` 7.8.
+* **B2.bin** is the same as before, byte for byte, and reproduces itself. **It must not stay so:** nano knows Lean's own names at the top level, and a program may not define them. Lean 4.37 has 20 new ones, 13 that a program can write (`mixHash32`, `getObjTagNat`, ..). With the old table nano takes `def mixHash32 ..`, and Lean 4.37 refuses it.
+  So `names/gen_names.sh` must run with 4.37; that changes the compiler's text, B2 and all certificates. It is best done once, on the version with `UInt8`. Until then the step `generated` fails on this branch (`names:in lean-toolchain`), and it should.
+
 **Base:** the version with `UInt8` (e82e9bbe4), once it is green. It changes 44 bridge files, but only 285 lines, all but a few in the part that is reused.
 **Who waits:** steps 1 to 3 disturb nobody. From step 4 on, nobody else should change `bridge/` or `Main/`. Until step 7 is merged, the others go on with the old version; their changes to `Nano/` come over by a normal merge.
 **The main risk** is step 1: our proofs about the machines on 4.37, and Kraken's new meaning for x86-64. I would do step 1 first.
