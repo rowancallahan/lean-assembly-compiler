@@ -116,11 +116,47 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 | Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
 | NMI, machine check | in ring 3 both stop the machine, with `STOP`. While the base runs, under our page tables, there is no gate at all (`entry.S` loads an empty table): both are a certain reset, and never a jump through our data. While the firmware works, its own handler has them. Nothing is written by them, and a write that was cut off is covered by `never_cut` |
 
-## Time (a plan; nothing of it is a theorem, only the clock is built)
-"Not read" is about what the processor gives to the program, not about how long things take or what is in its caches. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
-* A refusal looks only at the number of the block and the table, never at the block. Keep it so.
-* Clocks that are left: a loop that counts, the time of its own requests, the interrupts.
-* To come: between two programs clear caches, branch predictor and buffers as far as the processor offers it; a slot of fixed length for a program that runs over something secret. See Ge, Yarom, Chothia, Heiser, "Time Protection" (EuroSys 2019). Only one core runs.
+## Time
+**Nothing here is a theorem, and nothing of it was measured.** "It learns nothing" is about what the processor and the base give to a program, not about how long things take. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
+
+**What helps already, and is proved.** While a command runs, the base never reads a block that it may not read. So the bytes of such a block are not in our memory at all, and the base's own way cannot depend on them: two machines that differ only there are in the same state after each step (`kraken_blind_line`), so they also make the same number of steps. What is left is below the instructions: the caches, the branch predictor, the firmware, the disk.
+
+**Whom this is about.** Two cases, for within one command a parent has all rights of its child.
+1. A program that may read a secret starts a hostile child with fewer rights. The secret then lies in the memory, and its traces may lie in the caches, while the child runs.
+2. Two commands, one after the other. The first may read a secret, the second may write or show. What the first left in our memory is gone (`clean`, before each prompt); what it left in the caches, the predictor, the firmware's own buffers and the disk is not.
+
+**Which clocks a program has.**
+
+| clock | state |
+|---|---|
+| `rdtsc`, `rdtscp`, `rdpmc` | taken away: in ring 3 they are faults (cr4.TSD on, cr4.PCE off); tested in QEMU, the programs `clock` and `pmc` |
+| counting its own loops | left. Alone it is no clock: only one program runs at a time, so it needs an event from outside to compare with |
+| the interrupts of the firmware's timer | left, and they are that event. ring.S sets `ds`, `es`, `fs` and `gs` anew each time a program goes on. So a program can put 0 into `gs`, count, and see when it has changed. This follows from the text of ring.S and was not tried. ring.S is not to blame: the processor itself clears such values on the way back to ring 3, and a clock was built from that: Zhang and others, "SegScope" (HPCA 2024) |
+| its own requests | left: how many loops fit between two ticks tells how long an answer took, but only roughly |
+| the end after 10 seconds | left: how far a program came until then can be seen on the screen |
+| other instructions that show the time, such as `rdpru` (AMD), `tpause`, `umwait` (Intel) | open: whether cr4.TSD stops them has to be looked up for the processor that is chosen |
+
+**What takes longer or shorter.**
+
+| what | depends on | a secret? |
+|---|---|---|
+| a refusal | the number that was asked for, and the table of rights; the block is not read | no. Whoever asks may learn its rights; they are no secret |
+| reading or writing a block | the disk: a block that was read a short time ago comes faster | yes, in both cases: which blocks somebody read, not what is in them |
+| a copy, a text, the start of a child | how many bytes, which the program itself has said; and what is in the caches | the caches: yes, in case 1 |
+| looking for the program's file | the directory and the length of the file on partition 1 | no: nothing is promised about partition 1 |
+| the firmware at an interrupt | keyboard, console, its own events | a little: that somebody is typing |
+
+**What is cheap to take away.** Before each prompt, and each time another process goes on: empty the first cache (IA32_FLUSH_CMD) and the branch predictor (IA32_PRED_CMD), where the processor has them; before the prompt all caches, too (`wbinvd`). Nobody waits for that at the prompt. It is not built. It would come into ring.S, which is not proved; a test can show that the instructions are there, hardly that they are enough. `verw` before each way into ring 3 is there already; it empties some small buffers on some processors.
+
+**What is not cheap.** The cache in the disk: no order that we know empties it. The interrupts: without them no Ctrl-C and no end after 10 seconds. A fixed time for each answer would hide how long the disk took, but it must be longer than the slowest answer, and each request would then cost that much. See Ge, Yarom, Chothia, Heiser, "Time Protection" (EuroSys 2019).
+
+**What only the owner can decide.**
+1. Against whom? A program that listens to one that means no harm: the cheap things above help much. Two programs that work together, one that sends by being fast or slow, one that listens: only fixed times help, and never fully. Proposed: the first; the second is not promised.
+2. Is a slow disk worth it: fixed times for requests, always, never, or only for a program that runs under a secret? Proposed: never, for now.
+3. May a program know the time at all? There is no request for it today. Some programs need one.
+4. Which processor? What it can empty, and which clocks it has, differs from model to model.
+
+**What could be proved.** Not how long something takes: no model that we have says it. But this, in a small theorem over an assumption: if the time of a step depends only on the state and on what is hidden in the processor and the disk, and the hidden part was the same at Enter, then the times of two machines that differ only in forbidden blocks are the same. The rest would be to believe that the hidden part is really emptied.
 
 ## Proved
 About the Lean source of `sys.lean` (`./check.sh`):
@@ -211,7 +247,7 @@ Only suspected, not tried: an interrupt may save an instruction pointer that is 
 * `cpuid`, `rdrand`, `rdpid` work in ring 3 and are no requests: "the same run" means: with the same answers of these.
 
 ## Order
-Next: the section Time.
+Next: what the second reader finds; and the owner's four decisions about time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
