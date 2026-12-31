@@ -194,7 +194,7 @@ def on (x : List UInt8) (t e l : UInt64) (s : S) : List UInt8 :=
     let n := len b
     let b := app (len' r) r a (slash (len' r) r a a) b
     let b := if len b == n then put b 47 else b
-    answer (want (len b - n) cOL (cp (bODY + n) pTH (len b - n) (who 53 n rAW 0 (save n)))) b else
+    answer (want (len b - n) cOL (path (bODY + n) (len b - n) (who 53 n rAW 0 (save n)))) b else
   ends x k s
 def goes (x : List UInt8) (t e l : UInt64) (s : S) : List UInt8 := on x t e l (go 536870912 x t e l s)
 -- after the word with a *: the rest of the words

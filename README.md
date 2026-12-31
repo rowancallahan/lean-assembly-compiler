@@ -32,6 +32,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/big.py OUT LEAN ../nano         # the same on screens of 3840 x 2160 and 1920 x 1200
     test/swap.py OUT LEAN 1 1 ../nano-next   # after EFI=1 nano/next/build.sh: a USB stick is taken out or changed at the prompt
     test/gone.py OUT LEAN 1 1 ../nano-next   # after nano/next/build.sh: a disk is taken out at each single read of a command
+    test/longname.py OUT LEAN 1 1 ../nano-next   # the same: file names of up to 40,000 bytes
     test/why.py OUT LEAN 1 1 ../nano-next   # after EFI=1 nano/next/build.sh: what the base refuses at the start, and what it says then
     test/evil.py OUT LEAN                # after start/build.sh: bad disks beside a good one, in QEMU
     test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?

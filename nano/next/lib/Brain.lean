@@ -11,6 +11,8 @@ def exec (p k : UInt64) (o : Bytes) : Bytes := nxt 5 cEL 0 (run p k o)
 def tell (w k l n a v : UInt64) (o : Bytes) : Bytes := nxt 6 cEL 0 (pk eVT (k + l * 256 + n * 4294967296) (ce 45 v (ce 40 a (ce 41 w o))))
 -- the file at the path of n bytes at pTH, at most 900000 bytes of it, is wanted at t. The answer: 1 and its length; 2: not there; 3: too long
 def want (n t : UInt64) (o : Bytes) : Bytes := nxt 22 pTH 256 (ce 14 t (ce 12 n o))
+-- the n bytes at a are a path; one that is longer than 254 is never there, and `drive` does not look at it: it stays where it is, as behind the room at pTH `drive` has its own things
+def path (a n : UInt64) (o : Bytes) : Bytes := cp a pTH (if n < 255 then n else 0) o
 def nulls : Nat → UInt64 → Bytes → Bytes
   | 0, k, o => o
   | n + 1, k, o => if k == 0 then o else nulls n (k - 1) (put o 0)

@@ -184,7 +184,7 @@ def file (x : List UInt8) (e i t w h : UInt64) (s : C) : List UInt8 :=
   let b := if w == 0 || (i < j && rd x (j - 1) == 47) then b else put b 47
   let b := if w == 2 then put b 47 else b
   let l := len b - c
-  out x e 1 t l { s with ph := h, cu := i, o := cp (bODY + c) pTH l s.o, b := b }
+  out x e 1 t l { s with ph := h, cu := i, o := path (bODY + c) l s.o, b := b }
 /- ---- how a tool begins. v: 0, or there is an input, one byte shorter -/
 -- where the next file goes: with 4 bytes in front, for its length, or right behind the one before. If they are too long already, it is only counted
 def place (h c k : UInt64) : UInt64 :=

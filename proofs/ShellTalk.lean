@@ -18,7 +18,7 @@ inductive Ask where
 /-- the records, and the bytes that they copy from -/
 def Ask.bytes : Ask → Text
   | .parse st q => answer (exec 51 (num q) (cp (bODY + num st) 0 (num q) (who 53 (num st) rAW 360003 (save (num st))))) (st ++ q)
-  | .dir st p => answer (want (num p) cOL (cp (bODY + num st) pTH (num p) (who 53 (num st) rAW 0 (save (num st))))) (st ++ p)
+  | .dir st p => answer (want (num p) cOL (Brain.path (bODY + num st) (num p) (who 53 (num st) rAW 0 (save (num st))))) (st ++ p)
   | .glob st q n => answer (exec 52 (num q + n) (cp cOL (num q) n (cp (bODY + num st) 0 (num q) (who 53 (num st) rAW 1 (save (num st)))))) (st ++ q)
   | .sort st n => answer (exec 5 n (cp (rAW + 1) 1 (n - 1) (pk 0 0 (who 53 (num st) rAW 60001 (save (num st)))))) st
   | .pipe st a row left => answer (tell 54 5 0 left (bODY + a) (num row) (ce 32 0 (who 53 (num st) rAW 0 (save (num st))))) st

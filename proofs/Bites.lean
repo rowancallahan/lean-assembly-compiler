@@ -252,7 +252,7 @@ theorem mark_only (a : Ask) (h : mark a.bytes = true) : ∃ st why, a = .over st
   case over st why => exact ⟨st, why, rfl⟩
   all_goals exfalso
   case parse => rw [(mark_at 11 (by simp [exec, who, save, Brain.nxt, Brain.run, ce, pk, cp, rcd_eq]) (by decide)).1] at h; exact absurd h.1 (by decide)
-  case dir => rw [(mark_at 12 (by simp [Brain.want, who, save, Brain.nxt, Brain.run, ce, pk, cp, rcd_eq]) (by decide)).1] at h; exact absurd h.1 (by decide)
+  case dir => rw [(mark_at 12 (by simp [Brain.want, Brain.path, who, save, Brain.nxt, Brain.run, ce, pk, cp, rcd_eq]) (by decide)).1] at h; exact absurd h.1 (by decide)
   case glob => rw [(mark_at 12 (by simp [exec, who, save, Brain.nxt, Brain.run, ce, pk, cp, rcd_eq]) (by decide)).1] at h; exact absurd h.1 (by decide)
   case sort => rw [(mark_at 12 (by simp [exec, who, save, Brain.nxt, Brain.run, ce, pk, cp, rcd_eq]) (by decide)).1] at h; exact absurd h.1 (by decide)
   case pipe => rw [(mark_at 14 (by simp [tell, who, save, Brain.nxt, Brain.run, ce, pk, cp, rcd_eq]) (by decide)).1] at h; exact absurd h.1 (by decide)
