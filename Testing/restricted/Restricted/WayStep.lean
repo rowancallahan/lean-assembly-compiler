@@ -23,6 +23,7 @@ structure Mach (s : St) (m : BitVec 64) : Prop where
   mstatus : s.regs.get? .mstatus = some m
   mie0 : _get_Mstatus_MIE m = 0#1
   mprv : _get_Mstatus_MPRV m = 0#1
+  sxl : _get_Mstatus_SXL m = 2#2
   mcountinhibit : s.regs.get? .mcountinhibit = some 0#32
   minstretcfg : s.regs.get? .minstretcfg = some 0#64
   minstret : ∃ v, s.regs.get? .minstret = some v
@@ -102,7 +103,7 @@ theorem step_way {s t : St} {m pc w i} {n r : BitVec 64} (h : Mach s m) (c : Cod
   have h1 : Mach { s with regs := s.regs.insert .minstret_increment true } m := by
     constructor <;> (try simp [Std.ExtDHashMap.get?_insert]) <;>
       first
-        | exact h.priv | exact h.hart | exact h.misa | exact h.mstatus | exact h.mie0 | exact h.mprv
+        | exact h.priv | exact h.hart | exact h.misa | exact h.mstatus | exact h.mie0 | exact h.mprv | exact h.sxl
         | exact h.mcountinhibit | exact h.minstretcfg | exact h.minstret | exact h.mideleg
         | exact h.mip | exact h.mie | exact h.sig_meip | exact h.sig_seip | exact h.elp
         | exact h.mseccfg | exact h.htif | exact h.pma
