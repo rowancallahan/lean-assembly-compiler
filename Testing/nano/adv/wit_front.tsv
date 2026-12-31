@@ -443,3 +443,21 @@
 3212	2058	t335	if k < 83 then	true	none	0 differ, all right in Lean
 3224	2060	t337	if k < 67 then	true	none	212 differ, all right in Lean
 3227	2063	t338	if k == 14 then	false	none	0 differ, all right in Lean
+3237	2064	t338	if k == 15 then	false	none	0 differ, all right in Lean
+3251	2066	t338	if k == 107 then	false	none	0 differ, all right in Lean
+3255	2067	t339	if 38 < k then	false	none	0 differ, all right in Lean
+3256	2067	t339	if k < 48 then	true	none	0 differ, all right in Lean
+3257	2067	t339	if k < 48 then	false	none	0 differ, all right in Lean
+3264	2072	t341	if i < bsize t then	true	none	0 differ, all right in Lean
+3279	2081	t341	if v == p then	false	none	0 differ, all right in Lean
+3280	2081	t341	if 2 < p then	true	none	0 differ, all right in Lean
+3281	2081	t341	if 2 < p then	false	none	0 differ, all right in Lean
+3284	2082	t341	if p < v then	true	none	0 differ, all right in Lean
+3291	2082	t341	if v < p then	false	none	0 differ, all right in Lean
+3294	2084	t341	if p == 0 then	true	none	0 differ, all right in Lean
+3296	2085	t341	if d == 0 then	true	none	0 differ, all right in Lean
+3309	2096	t343	if (v &&& 7) == 1 then	false	none	0 differ, all right in Lean
+3322	2101	t343	if q == 2 then	true	none	0 differ, all right in Lean
+3323	2101	t343	if q == 2 then	false	none	0 differ, all right in Lean
+3328	2102	t343	if (if c == 7 then k1 else if c == 8 then 1 else 0) == 1 then	true	none	0 differ, all right in Lean
+3334	2104	t343	if c == 1 then	true	none	0 differ, all right in Lean
