@@ -29,3 +29,12 @@ Most of the rest is there only because we go back to the firmware after each ste
 
 ## Other work that waits for the owner's specification
 Several programs that take turns; messages between them; memory asked for while running, by nano's programs too; who may give rights to whom; devices that write into memory by themselves (IOMMU), before any network or USB; drivers outside of the kernel; several processors. seL4 (GPL-2.0-only) is the pattern for the first four, with credit.
+
+## The smallest version for x86-64 (a sketch of 2026-12-31; not built, not tested, to be checked against the manual line by line)
+The owner accepts about a microsecond for each change of program if there are fewer new instructions. Without the firmware between two steps, **7 kinds of instructions and 1 rule** are left:
+* once at the start: `lgdt` (segments), `lidt` (gates), `ltr` (task state: our stack for the way up, no ports), `lldt` with 0, `wrmsr` (`syscall` and `sysenter` off, not-executable pages on), `mov` to cr0 and cr4;
+* each time: `mov` to cr3, `iretq`; and the rule: what the processor does at `int 0x80`, a fault, or an interrupt out of ring 3.
+What falls away: putting back the firmware's tables (`sgdt sidt str`, reading cr0, cr3, cr4); `xsetbv xsave xrstor fninit`, if x87, SSE and AVX are switched off in cr0 and cr4 (a program that uses them is stopped then; with `fxsave` and `fxrstor` SSE and x87 may stay: 2 more); `popfq` (a gate clears all flags that matter but direction, for which there is `cld`; alignment matters only with SMAP); loading ds, es, fs, gs (`iretq` to ring 3 empties those that ring 3 may not have). To look up: whether a base of fs or gs stays behind, debug registers left by the firmware, NMI while the tables change. `verw`, `lfence` and other things against flaws of processors are left out here: they change no result, but leaving them out is a decision of its own.
+If the firmware stays in between: `sgdt sidt`, and reading of cr0, cr3, cr4 and cs, more, all of them only to save and to put back.
+
+To check by hand: 1. the five values before `iretq`: cs = 0x23 and ss = 0x1B (their last two bits, 3, are the level), flags without IOPL; 2. each of the 256 gates leads to our code, and only 0x80 may be called from ring 3; 3. the page tables of a program show it its own memory only, with neither tables, gates, task state nor our stack open to ring 3; 4. the pages of these are not writable for it in any second place.
