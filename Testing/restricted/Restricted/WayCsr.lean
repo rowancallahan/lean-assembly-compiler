@@ -42,66 +42,77 @@ theorem exec_csrw_mscratch {u : St} {m} (h : Mach u m) (r : BitVec 5) :
 
 theorem exec_csrw_mtvec {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : _get_Mtvec_Mode (Mk_Mtvec (xval u.regs r.toFin)) = 0#2)
     (old : ∃ v, u.regs.get? .mtvec = some v) :
-    ∃ x, execute (csrw 0x305#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .mtvec x } := by
+    execute (csrw 0x305#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .mtvec (xval u.regs r.toFin) } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run⟩
-  case run => csr_run
+  csr_eval
+  all_goals rfl
 
 theorem exec_csrw_medeleg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .medeleg = some v) :
-    ∃ x, execute (csrw 0x302#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .medeleg x } := by
+    execute (csrw 0x302#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .medeleg 0#64 } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run⟩
-  case run => csr_run
+  csr_eval
+  all_goals rfl
 
 theorem exec_csrw_mideleg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .mideleg = some v) :
-    ∃ x, execute (csrw 0x303#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .mideleg x } := by
+    execute (csrw 0x303#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .mideleg 0#64 } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run⟩
-  case run => csr_run
+  csr_eval
+  all_goals rfl
 
 theorem exec_csrw_satp {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .satp = some v) :
-    ∃ x, execute (csrw 0x180#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .satp x } := by
+    execute (csrw 0x180#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .satp 0#64 } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   have arch := arch_s h.mstatus h.sxl
-  refine ⟨?x, ?run⟩
-  case run => csr_run
+  csr_eval
+  all_goals rfl
 
 theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .senvcfg = some v)
     (menv : ∃ v, u.regs.get? .menvcfg = some v) :
-    ∃ x, execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
+    ∃ x, _get_SEnvcfg_SSE x = 0#1 ∧ execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .senvcfg x } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   obtain ⟨me, hme⟩ := menv
-  refine ⟨?x, ?run⟩
+  refine ⟨?x, ?sse, ?run⟩
   case run => csr_run
+  case sse =>
+    unfold _get_SEnvcfg_SSE _update_SEnvcfg_PMM _update_SEnvcfg_CBIE _update_SEnvcfg_CBCFE
+      _update_SEnvcfg_CBZE _update_SEnvcfg_SSE _update_SEnvcfg_LPE _update_SEnvcfg_FIOM
+    apply BitVec.eq_of_getLsbD_eq; intro i hi
+    have : i = 0 := by omega
+    subst this
+    simp [Sail.BitVec.extractLsb, Sail.BitVec.updateSubrange, Sail.BitVec.updateSubrange']
 
 theorem exec_csrw_mepc {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : (xval u.regs r.toFin).toNat % 4 = 0)
     (old : ∃ v, u.regs.get? .mepc = some v) :
-    ∃ x, execute (csrw 0x341#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .mepc x } := by
+    execute (csrw 0x341#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .mepc (xval u.regs r.toFin) } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run⟩
-  case run => csr_run
+  have e : legalize_xepc (xval u.regs r.toFin) = xval u.regs r.toFin := by
+    unfold legalize_xepc
+    rw [if_pos (by simp [hartSupports])]
+    exact Proven.update0_even _ (by omega)
+  csr_eval
+  all_goals rfl
 
 theorem exec_csrw_mcounteren {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .mcounteren = some v) :
