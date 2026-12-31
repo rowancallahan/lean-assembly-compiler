@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# runs.sh OUT LEANDIR NANO RING3: Runs.lean: `Own` for the instructions that Kraken knows; Around.lean, Flat.lean: ring 0 on Kraken's flat memory and in our machine. After level/check.sh OUT, check.sh of the main directory (LEANDIR) and code/ring3.sh (which made RING3 = its OUT/ring3, and Kraken).
+# runs.sh OUT NANO SAND86: Kraken's instructions in the machine of Level.lean. Known.lean: `Own` for ring 3. Around.lean, Flat.lean: ring 0, the flat memory and the page tables agree. Forms.lean, Way.lean, Slice.lean, Trip.lean: our own bytes (way.S), up and down.
+# After code/sand86.sh, which made SAND86 = its OUT/sand86: there our proofs stand on nano's compiled prelude, as nano's library for x86-64 needs it; X64, Rep and Any of code/ring3.sh are checked again here for the same reason. Needs `as`. Made in OUT/runs.
 set -euo pipefail
-H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) K=$(cd "$3/../deps/kraken" && pwd) R=$(cd "$4" && pwd); bash "$H/../code/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
-cd "$O"; cp "$H"/{Runs,Around,Flat}.lean .; export MORE=$R:$K/.lake/build/lib/lean:$L; for f in Runs Around Flat; do bash "$H/../one.sh" $f; done; LEAN_PATH=.:$MORE lean --run "$H/../there.lean" Runs Around Flat; LEAN_PATH=.:$MORE "$H/../pins/pins.sh" runs
+H=$(cd "$(dirname "$0")" && pwd) N=$(cd "$2" && pwd) R=$(cd "$3" && pwd) O=$(mkdir -p "$1/runs" && cd "$1/runs" && pwd); K=$(cd "$N/../deps/kraken" && pwd) G=$N/Testing/trialexport D=$N/Testing/programs/drivers
+bash "$H/../code/at.sh" "$N" cdec48c6ded4c0fd603a08db4990624773d4cbe3; bash "$H/../code/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
+cd "$O"; export MORE=$R:$G/join/x86/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean
+{ printf 'import Kraken.X64.Semantics\nimport BoxTables\nnamespace Box.X64\n'; cat "$D"/kraken/{Memory,X64,Run,X64Runs}.lean; echo "end Box.X64"; } > X64.lean
+mine="Level Down Known Around Flat Forms Way Slice Trip"; cp "$H"/../code/{Rep,Any}.lean .; for f in $mine; do cp "$H/$f.lean" .; done
+for f in X64 Rep Any $mine; do bash "$H/../one.sh" $f; done
+export LEAN_PATH=.:$MORE; lean --run "$H/../there.lean" $mine; "$H/way.py" .; "$H/../pins/pins.sh" runs

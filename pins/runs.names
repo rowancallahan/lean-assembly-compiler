@@ -1,7 +1,9 @@
-Runs Level.keeps_own
-Runs Level.kraken_own
-Runs Level.division_own
-Runs Level.runs
+Known Level.keeps_own
+Known Level.kraken_own
+Known Level.division_own
+Known Level.runs
 Around Level.instr_both
 Flat Level.flat_step
 Flat Level.flat_steps
+Trip Level.up_way
+Trip Level.down_way

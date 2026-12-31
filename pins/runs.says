@@ -24,19 +24,64 @@ Level.instr_both
       (i.interp { regs := s.regs, zmms := s.zmms, status := s.status, df := s.df, dmem := D } p (fun t => Effects.done { data := t, pc := n }) fun a t => Effects.done { data := t, pc := a })
 
 Level.flat_step
-∀ {lo hi : Nat} {fetch : Box.X64.Fetch},
+∀ {W : Nat → Bool} {fetch : Box.X64.Fetch},
   Level.Steady fetch →
     ∀ {c : Box.X64.Choice × Bool} {k k' : (MachineData × Int64) × DataMem} {s : Level.State MachineData},
-      Level.Ident (Level.translate s.mem s.rights.cr3) lo hi →
-        Level.Agree lo hi k s → Level.flat lo hi fetch c k = Option.some k' → ∃ t, Level.step0 fetch c s = Option.some t ∧ Level.Agree lo hi k' t ∧ Level.Kept lo hi s t
+      Level.Ident (Level.translate s.mem s.rights.cr3) W →
+        Level.Agree W k s → Level.flat W fetch c k = Option.some k' → ∃ t, Level.step0 fetch c s = Option.some t ∧ Level.Agree W k' t ∧ Level.Kept W s t
 
 Level.flat_steps
-∀ {lo hi : Nat} {fetch : Box.X64.Fetch},
+∀ {W : Nat → Bool} {fetch : Box.X64.Fetch},
   Level.Steady fetch →
     ∀ {c : Nat → Box.X64.Choice × Bool} {k : (MachineData × Int64) × DataMem} {s : Level.State MachineData},
-      Level.Ident (Level.translate s.mem s.rights.cr3) lo hi →
-        Level.Agree lo hi k s →
-          (∀ (m : Level.Mem), (∀ (q : Nat), ¬(lo ≤ q ∧ q < hi) → m q = s.mem q) → Level.translate m s.rights.cr3 = Level.translate s.mem s.rights.cr3) →
-            ∀ {n : Nat} {k' : (MachineData × Int64) × DataMem},
-              Level.flats lo hi fetch c n k = Option.some k' → ∃ t, Level.steps0 fetch c n s = Option.some t ∧ Level.Agree lo hi k' t ∧ Level.Kept lo hi s t
+      Level.Ident (Level.translate s.mem s.rights.cr3) W →
+        Level.Agree W k s →
+          (∀ (m : Level.Mem), (∀ (q : Nat), W q = Bool.false → m q = s.mem q) → Level.translate m s.rights.cr3 = Level.translate s.mem s.rights.cr3) →
+            ∀ {n : Nat} {k' : (MachineData × Int64) × DataMem}, Level.flats W fetch c n k = Option.some k' → ∃ t, Level.steps0 fetch c n s = Option.some t ∧ Level.Agree W k' t ∧ Level.Kept W s t
+
+Level.up_way
+∀ {W : Nat → Bool} {o : Level.Ours} {s : Level.State MachineData},
+  Level.Ready W o s →
+    Level.Good o s →
+      s.ring = 3 →
+        ∀ {why : Level.Cause} {n rip : Nat} {code : Option Nat} {t : Level.State MachineData},
+          n < 256 →
+            code.isSome = Level.coded n →
+              Level.trap s why n rip code = Level.Answer.goes t →
+                (rip < 2 ^ 64 ∧ s.at'.cs < 2 ^ 64 ∧ s.at'.flags < 2 ^ 64 ∧ s.at'.rsp < 2 ^ 64 ∧ s.at'.ss < 2 ^ 64 ∧ ∀ (x : Nat), code = Option.some x → x < 2 ^ 64) →
+                  ∀ (c : Nat → Box.X64.Choice),
+                    ∃ k u,
+                      Level.steps0 (Level.ours' o.stubs).fetch (fun i => (c i, Bool.false)) k t = Option.some u ∧
+                        Level.Stopped o.stack u.mem
+                            (have __src := s.at';
+                            { rip := rip, cs := __src.cs, flags := __src.flags, rsp := __src.rsp, ss := __src.ss })
+                            (X86K.rg s.others) n code ∧
+                          u.at'.rip = o.stubs + 4119 ∧
+                            u.at'.cs = 8 ∧
+                              u.at'.rsp = o.stack - 176 ∧
+                                Level.bit 9 u.at'.flags = Bool.false ∧
+                                  (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg u.others i = X86K.rg s.others i) ∧
+                                    u.others.zmms = s.others.zmms ∧ u.rights = s.rights ∧ ∀ (q : Nat), q < o.stack - 176 ∨ o.stack ≤ q → u.mem q = s.mem q
+
+Level.down_way
+∀ {W : Nat → Bool} {o : Level.Ours} {s : Level.State MachineData},
+  Level.Ready W o s →
+    Level.Good o s →
+      s.at'.cs = 8 →
+        Level.bit 14 s.at'.flags = Bool.false →
+          s.at'.rsp < 2 ^ 64 →
+            s.at'.rip = o.stubs + 4160 →
+              (X86K.rg s.others 7).toNat = o.stack - 176 →
+                ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
+                  Level.Stopped o.stack s.mem f regs n code →
+                    f.cs = 35 →
+                      f.ss = 27 →
+                        Level.plain f = Bool.true →
+                          Level.loaded f.flags = f.flags →
+                            ∀ (c : Nat → Box.X64.Choice),
+                              ∃ k u v,
+                                Level.steps0 (Level.ours' o.stubs).fetch (fun i => (c i, Bool.false)) k s = Option.some u ∧
+                                  u.at'.rip = o.stubs + 4198 ∧
+                                    Level.iretq u = Level.Answer.goes v ∧
+                                      v.at' = f ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧ v.others.zmms = s.others.zmms ∧ v.rights = s.rights ∧ v.mem = s.mem
 
