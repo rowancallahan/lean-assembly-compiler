@@ -14,7 +14,7 @@ def lean(n,src,ins):
     open(n+"_l.lean","wb").write(PRE+b"\n"+src+ev.encode())
     try: r=subprocess.run(["lean",n+"_l.lean"],capture_output=True,text=True,timeout=50,errors="replace")
     except subprocess.TimeoutExpired: return "timeout",[]
-    err=[l for l in r.stdout.split("\n")+r.stderr.split("\n") if "error" in l]; return (err[0].split("error",1)[1][:110] if err else None),[bytes(eval(l[1:])) for l in r.stdout.split("\n") if l.startswith("@[")]
+    err=[l for l in r.stdout.split("\n")+r.stderr.split("\n") if "error" in l]; err=[err[0].split("error",1)[1][:110]] if err else ["Lean crashed: deep recursion"] if "deep recursion" in r.stderr else []; return (err[0] if err else None),[bytes(eval(l[1:])) for l in r.stdout.split("\n") if l.startswith("@[")]
 def one(t):
     n,ins,src=t; return n,ins,nano(n,src,ins),lean(n,src,ins)
 if __name__=="__main__":

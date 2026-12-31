@@ -1,3 +1,33 @@
+# Round two: the ten best
+
+`run.sh` (about 50 seconds) shows these too; `Broken.lean` needs a built `Spec`.
+
+State: branch `keep_round1_weird2`, 2026-12-31. No wrong compilation was found: wherever nano and Lean both gave an answer, it was the same. What is left is below, the most important first. "Spec" = the specification, the part that a reader has to trust.
+
+| | What, in plain words | Shown by | Proposal |
+|---|---|---|---|
+| R1 | **Nobody has shown that the theorems' starting conditions can be met.** Every theorem says "for every machine state that is started correctly". No proof builds one such state for RISC-V, ARM or x86-64; if the conditions contradicted the machine's own, the theorems would be empty. The roadmap already lists this as "to add" | search of all Lean files; `Broken.lean`, `start_exists` (proved, but only on a toy machine: the common conditions do not contradict each other) | **repair in the specification**: one theorem per machine that builds such a state |
+| R2 | **A compiler that always answers "out of memory" passes both theorems**, also the one about what happens when it runs. It only has to claim that every program needs more memory than the machine has | `Broken.lean`, `always_gives_up` (proved, on a toy machine) | **repair in the specification**, with A1 |
+| R3 | **A text that is not a program (syntax error, wrong type) may be compiled into anything.** Both theorems speak only of texts that have a meaning. Nano does refuse such texts, but that is a separate theorem (`Main/JointAccept.lean`, whose wording still waits for approval) | `Broken.lean`, `no_meaning_any_code` (proved) | **repair in the specification**: "what is accepted has a meaning" |
+| R4 | **A value that nobody uses is still computed.** `let k := <long loop>; put [] 1`: Lean answers 1 at once, nano runs the loop (200 million rounds: 33 s against 0.3 s), and if the loop builds a list, nano stops with "out of memory" where Lean answers | `skip_let` | allow, but say it; or nano drops unused `let`s |
+| R5 | **`+ 1` on a new line belongs to the last branch only.** `let v := if c then 10 else 30` and below it `+ 1`, at any column: with `c` true, `v` is 10, not 11. The same after a `match`. Lean reads it so too | `dedent_if`, `dedent_match`, `dedent_let` | **a refusal in nano**: a line starting with an operator that is not indented past the branch it lands in |
+| R6 | **A definition goes on into the next line even at the left margin.** `def k : UInt64 := g 5` and below it `- 1`: `k` is 4. Lean reads it so too | `col0_more`, `col0_more2`, `y_def_eats2` | **a refusal in nano**: no operator at column 0 |
+| R7 | **Lean cannot check some programs that nano runs.** A recursion 3,000,000 deep: Lean's `#eval` crashes, nano answers (and the answer is the right one by arithmetic). The theorem covers it; testing against Lean does not reach it | `deep_crash` | allow |
+| R8 | **An empty input still needs an address.** A caller who passes "no bytes" as (null, 0), or as a pointer into the work memory, is not "started correctly": the theorems say nothing | `Broken.lean`, `null_empty_input`, `empty_input_inside_work` (proved) | **repair in the specification**: ask this only of blocks that have bytes |
+| R9 | **On "out of memory" the specification allows half an answer in the output** and any number in the length register. Nano leaves the output alone and reports length 0, but that statement is outside the frozen specification (`Nano/Main/CleanStop.lean`) | reading `CompileRuns` | **repair in the specification**: move "clean stop" into it |
+| R10 | **The program's `m` may sit in a namespace**: nano compiles `namespace Fz1 … def m … end Fz1`, Lean has no `m` there, only `Fz1.m`. And the namespace name must hold a digit: `Fz1` passes, `Demo` is refused | `ns_main`; by hand | allow and say it, or refuse a namespace around `m` |
+
+One more, small: the proposed x86-64 convention keeps only `rbx` and `rsp`, so the code cannot be called like a C function without a wrapper (it may destroy `rbp`, `r12` to `r14`). Said in the proposed Spec file itself (`Testing/x86/Spec/X86/Kraken.lean`): allow.
+
+## What was tried and gave nothing
+* 361 more odd texts (structures, enums, `Option`, pairs, growing lists, lists taken apart, loops, numbers, comments, names, layout): the same answer as Lean, or a refusal. 145 of them are in `programs2.txt`, run by `run.sh`. A new habit of nano shows only as a refusal: most `Buf` and `List UInt8` programs that reuse a value are refused.
+* 19,000 texts with shuffled line breaks, comments and punctuation; nano accepted 4,900. Lean agreed on all it could answer (the rest: R7, R10).
+* Two machines: the same programs on RISC-V and on x86-64 (about 2,600, the fuzzer's among them). Status and output agreed, and the least work memory on those where it was measured (about 200). Not done: AArch64.
+* RISC-V with garbage in all memory and registers that the start conditions leave free, and work sizes from 0 up, odd ones too: nothing outside the work block and the output changed, kept registers were kept, no unaligned access (172 programs; an interpreter, not the proved model).
+* The clauses of the theorems against each other (length 0, blocks that touch, blocks at the end of memory): no contradiction seen; R8 is what was found.
+
+---
+
 # Weird, but it follows from the theorem
 
 For the owner to judge, one by one: **allowed**, **repair in nano**, or **repair in the specification**. State: green 9782088e, 2026-12-31. `run.sh` (12 seconds) shows them again; `programs.txt` holds 122 odd texts. Nano and Lean never differed: nano gave Lean's answer or refused.

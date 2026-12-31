@@ -1,0 +1,145 @@
+s_order        nano refuses nano -
+s_anon         SAME         nano [(0, "'4'")]
+s_mk           SAME         nano [(0, '0c')]
+s_swapwith     nano refuses nano -
+s_method       nano refuses nano -
+s_fieldfn      SAME         nano [(0, '0a')]
+s_shadowfield  SAME         nano [(0, "'+'")]
+s_punned       nano refuses nano -
+s_punned2      SAME         nano [(0, '\'"\'')]
+s_old          SAME         nano [(0, 'c0')]
+s_nestwith     SAME         nano [(0, "'A'")]
+s_dotdot       SAME         nano [(0, "'{'")]
+s_flat         both refuse  nano -  Lean: (lean.synthInstanceFailed): failed to synthesize instance of type class
+s_listfield2   SAME         nano [(0, '0c')]
+s_listfield3   SAME         nano [(0, "'R'")]
+s_listfield4   nano refuses nano -
+s_listout      SAME         nano [(0, '09')]
+s_buffield     SAME         nano [(0, "'S'")]
+s_buffield_old nano refuses nano -
+s_buf_keep     nano refuses nano -
+s_nat          SAME         nano [(0, '03')]
+s_two_same_fields SAME         nano [(0, '15')]
+s_field_is_struct_name SAME         nano [(0, '01')]
+e_all          SAME         nano [(0, '0d')]
+e_order        SAME         nano [(0, '03')]
+e_missing      both refuse  nano -  Lean: : Missing cases:
+e_var_use      SAME         nano [(0, '07')]
+e_case_wrong   SAME         nano [(0, '02')]
+e_eqd          SAME         nano [(0, '01')]
+e_same_ctor    SAME         nano [(0, '0b')]
+e_ctor_def2    SAME         nano [(0, '03')]
+e_ctor_var     SAME         nano [(0, '02')]
+e_ctor_local   SAME         nano [(0, '03')]
+e_one_var      SAME         nano [(0, '04')]
+b_typo         both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+b_typo2        SAME         nano [(0, '02')]
+b_prop_and     SAME         nano [(0, '02')]
+b_not_eq       SAME         nano [(0, '02')]
+b_ge           SAME         nano [(0, '01')]
+o_dot          SAME         nano [(0, '"\'"')]
+o_nome         SAME         nano [(0, '07')]
+o_typo_some    both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+o_shadow       SAME         nano [(0, '03')]
+o_struct       SAME         nano [(0, '02')]
+o_ret          SAME         nano [(0, '04')]
+p_swap         SAME         nano [(0, "'K'")]
+p_same         both refuse  nano -  Lean: : Invalid pattern variable: Variable name `a` was already used
+p_nest2        SAME         nano [(0, "'{'")]
+p_left         SAME         nano [(0, "'{'")]
+p_match2       SAME         nano [(0, '0c')]
+p_wild         SAME         nano [(0, '02')]
+p_bufs_alias   nano refuses nano -
+g_bset_past    nano refuses nano -
+g_put_old      nano refuses nano -
+g_puts         SAME         nano [(0, "'abcd'")]
+g_puts_empty   SAME         nano [(1, "''")]
+g_puts_esc     SAME         nano [(0, '090d0a225c')]
+l_order        SAME         nano [(0, '11'), (0, '00')]
+l_swaparm      SAME         nano [(0, '11')]
+l_twice        SAME         nano [(0, '04')]
+l_matchform    SAME         nano [(0, '03')]
+l_namex        SAME         nano [(0, '02')]
+l_const_nil    SAME         nano [(0, '01')]
+l_extra        SAME         nano [(0, '1c')]
+l_copy         SAME         nano [(0, '020304'), (1, "''")]
+w_fuel         SAME         nano [(0, '07')]
+w_stepfirst    SAME         nano [(0, '07')]
+w_twice        SAME         nano [(0, '8b')]
+w_nested       SAME         nano [(0, '1e')]
+w_counter_changed SAME         nano [(0, '06')]
+w_param_order  SAME         nano [(0, '15')]
+w_fuel_if      SAME         nano [(0, '05')]
+w_deep         SAME         nano [(0, 'a0')]
+n_addwrap      SAME         nano [(0, '04')]
+n_mulwrap2     SAME         nano [(0, '00')]
+n_subwrap      SAME         nano [(0, '06')]
+n_div0         SAME         nano [(0, '00')]
+n_mod0         SAME         nano [(0, 'ff')]
+n_shl64        SAME         nano [(0, '05')]
+n_shr69        SAME         nano [(0, 'ff')]
+n_shlwrapamt   SAME         nano [(0, '00')]
+n_lt_unsigned2 SAME         nano [(0, '02')]
+n_neg          SAME         nano [(0, 'fb')]
+n_compl        SAME         nano [(0, 'fa')]
+n_neg_prec     SAME         nano [(0, '04')]
+n_sub_neg      SAME         nano [(0, '0f')]
+n_lead0        SAME         nano [(0, '0f')]
+n_under2       SAME         nano [(0, 'ed')]
+n_hexbig       SAME         nano [(0, '04')]
+n_hexover      nano refuses nano -
+n_prec_and_add SAME         nano [(0, '05')]
+n_prec_or_xor  SAME         nano [(0, '05')]
+n_and_eq       SAME         nano [(0, '01')]
+n_const_expr   SAME         nano [(0, '04')]
+n_const_div    SAME         nano [(0, '00')]
+n_ascr         SAME         nano [(0, "'1'")]
+c_doc          SAME         nano [(0, '01')]
+c_docdoc       both refuse  nano -  Lean: : unexpected token '/--'; expected '#guard_msgs', 'abbrev', 'add_decl_doc', 'axiom', 'binder_predicate', 'buil
+c_moddoc       SAME         nano [(0, '01')]
+c_attr         SAME         nano [(0, '01')]
+c_in_string    SAME         nano [(0, "'/-'")]
+c_after_minus  SAME         nano [(0, '05')]
+c_block_glue   both refuse  nano -  Lean: : Type mismatch
+c_line_split   SAME         nano [(0, '05')]
+c_slashdash_eq SAME         nano [(0, '01')]
+nm_prime       SAME         nano [(0, '02')]
+nm_let_vs_def  SAME         nano [(0, '01')]
+nm_let_self    SAME         nano [(0, "'e'")]
+nm_param_vs_def SAME         nano [(0, '03')]
+nm_section     SAME         nano [(0, '01')]
+nm_rd_def      both refuse  nano -  Lean: : `rd` has already been declared
+nm_ns_inner    both refuse  nano -  Lean: (lean.unknownIdentifier): Unknown identifier `g`
+y_cont         SAME         nano [(0, '06')]
+y_cont_less    SAME         nano [(0, '06')]
+y_app_same     both refuse  nano -  Lean: : Type mismatch
+y_app_next     SAME         nano [(0, '05')]
+y_app_eat      both refuse  nano -  Lean: : Function expected at
+y_minus_line   both refuse  nano -  Lean: : unexpected token '#eval'; expected term
+y_zero_col     SAME         nano [(0, '01')]
+y_let_body_left SAME         nano [(0, '01')]
+y_let_less     SAME         nano [(0, '01')]
+y_if_else2     SAME         nano [(0, '01')]
+y_nested_if    SAME         nano [(0, '02')]
+y_match_nest_flat both refuse  nano -  Lean: (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+y_match_nest_flat2 SAME         nano [(0, '01')]
+y_match_let_arm3 SAME         nano [(0, '04')]
+y_let_bar      SAME         nano [(0, '03')]
+y_oneline_defs SAME         nano [(0, '03')]
+y_indented_def SAME         nano [(0, '03')]
+y_def_eats     both refuse  nano -  Lean: : Type mismatch
+y_def_eats2    SAME         nano [(0, '04')]
+dedent_match   SAME         nano [(0, '0a')]
+dedent_if      SAME         nano [(0, '0a')]
+dedent_let     SAME         nano [(0, '0a')]
+col0_more      SAME         nano [(0, '04')]
+col0_more2     SAME         nano [(0, "'P'")]
+ns_main        LEAN REFUSES nano [(0, '01')]  Lean: (lean.unknownIdentifier): Unknown identifier `m`
+big_hex        nano refuses nano -
+big_pat        nano refuses nano -
+lost_put       nano refuses nano -
+seq_puts       SAME         nano [(0, '03')]
+neg_one        SAME         nano [(0, '01')]
+shift_c        SAME         nano [(0, '03')]
+skip_let       DIFFERENT    nano [(-1, "''")]  Lean ['01']
+deep_crash     LEAN REFUSES nano [(0, 'c0')]  Lean: Lean crashed: deep recursion
