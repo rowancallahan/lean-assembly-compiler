@@ -25,33 +25,6 @@ def defC (e : String × X × X) : ConstantInfo :=
 def progDecls (o : List (String × X × X)) : List Declaration := (renameProg o).map fun e =>
   .defnDecl ⟨trName e.1, [], tr (Gen.genDef e.1 e.2.1 e.2.2).1.ty⟩ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (.regular 1)
 
-/-! ## what the prelude must have besides `PreOk` -/
-
-/-- no name of the program's kind (`closeName`) occurs -/
-def avoids : Expr → Bool
-  | .const m _ => !closeName m
-  | .app f a => avoids f && avoids a
-  | .lam t b | .forallE t b => avoids t && avoids b
-  | .letE t v b => avoids t && avoids v && avoids b
-  | .proj _ _ e => avoids e
-  | .lit (.natVal _) => true
-  | .lit _ => false
-  | .bvar _ | .fvar .. | .sort _ => true
-/-- a constant's own terms have no name of the program's kind -/
-def constAvoids (c : ConstantInfo) : Bool := !closeName c.name && avoids c.toConstantVal.type && match c with
-  | .defnInfo _ e _ => avoids e
-  | .recInfo cv mI rP _ rules => (List.range rules.length).all fun i => match rules[i]? with
-    | some rl => match iotaEqOf cv mI rP i rl with
-      | some q => q.binders.all avoids && avoids q.lhs && avoids q.rhs
-      | none => true
-    | none => true
-  | _ => true
-/-- the constants that a stored value, a type or a byte list may mention -/
-def useCs : List Name := preCs ++ fixedN ++ [nm2 "List" "cons", nm2 "List" "nil", nm2 "UInt8" "ofNat", natZeroName, natSuccName]
-/-- **the whole check of the prelude** -/
-def PreludeOk (pre : Array Declaration) : Bool :=
-  PreOk pre && useCs.all (fun n => ((envOf pre).find? n).isSome) && (constantsOf pre.toList).all constAvoids
-
 /-! ## con-leche's `eval` from the relation, for a model that agrees on the names that occur -/
 
 theorem _root_.Bridge.Denotes.eval_of {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} (σ : Nat → V) {M : Name → List Nat → V} {P : Name → Bool}
@@ -348,6 +321,15 @@ theorem eval_avoid {φ : LevelParam → Nat} {σ : Nat → V} : ∀ {e : Expr} (
     Expr.eval M1 φ σ ρ e = Expr.eval M φ σ ρ e := by
   have hz : M1 natZeroName = M natZeroName := hM1 _ (by decide +kernel)
   have hs : M1 natSuccName = M natSuccName := hM1 _ (by decide +kernel)
+  have hn : natLitVal M1 = natLitVal M := by
+    funext k; induction k with
+    | zero => exact congrFun hz []
+    | succ k ih => simp only [natLitVal, hs, ih]
+  have hb : ∀ b, byteLitVal M1 b = byteLitVal M b := fun b => by
+    unfold byteLitVal
+    rw [hn, hM1 _ (show closeName byteArrayMkName = false by decide +kernel), hM1 _ (show closeName arrayMkName = false by decide +kernel),
+      hM1 _ (show closeName uint8Name = false by decide +kernel), hM1 _ (show closeName listNilName = false by decide +kernel),
+      hM1 _ (show closeName listConsName = false by decide +kernel), hM1 _ (show closeName uint8OfNatName = false by decide +kernel)]
   intro e
   induction e with
   | bvar | fvar | sort => intros; rfl
@@ -355,13 +337,11 @@ theorem eval_avoid {φ : LevelParam → Nat} {σ : Nat → V} : ∀ {e : Expr} (
   | lit l =>
     intro ρ h
     cases l with
-    | natVal k =>
-      show natLitVal M1 k = natLitVal M k
-      clear h
-      induction k with
-      | zero => exact congrFun hz []
-      | succ k ih => simp only [natLitVal, hs, ih]
-    | _ => simp [avoids] at h
+    | natVal k => exact congrFun hn k
+    | strVal t =>
+      show strLitVal M1 t = strLitVal M t
+      unfold strLitVal; rw [hb, hM1 _ (show closeName stringOfByteArrayName = false by decide +kernel)]
+    | byteArrayVal b => exact hb b
   | app f a hf ha => intro ρ h; simp only [avoids, Bool.and_eq_true] at h; simp only [Expr.eval, hf ρ h.1, ha ρ h.2]
   | lam t b ht hb | forallE t b ht hb =>
     intro ρ h; simp only [avoids, Bool.and_eq_true] at h

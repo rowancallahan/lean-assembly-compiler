@@ -4,6 +4,7 @@ import Bridge.Close.FullLpSelf
 import Bridge.Close.AvoidSelf
 import Bridge.Close.Orig
 import Bridge.Close.ProgCkEmit
+import Bridge.Close.PreludeOk
 
 namespace Bridge.Close
 open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
@@ -268,9 +269,6 @@ theorem genVal_self {src : List UInt8} {o : List (String × X × X)} (h : emitXs
         · obtain ⟨h1, -, h3⟩ := hfrag_of (Gen.Calls.emitXs_FL h) (Gen.Calls.emitXs_hdef h) _ hm0 m0 hm hf
           rw [renN_of_not (by simpa using h3)] at ec
           rw [ec, hcl] at h1; cases h1
-
-/-- the constants of the prelude that a stored value may mention -/
-def preCs : List Name := ("Nat.rec" :: FL).map trName
 
 /-- **a stored value mentions `preCs` and earlier defs only** -/
 theorem genVal_order {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) {kf : Nat} (hprog : Gen.progOkB kf (renameProg o) = true)
