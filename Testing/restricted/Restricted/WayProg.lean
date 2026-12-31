@@ -1,0 +1,205 @@
+/- Memory, code and PMP facts for the run of box.S, and the run lemmas for loads, stores and
+the writes of two registers. -/
+import Restricted.WayRun
+import Restricted.BoxCode
+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
+
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 0
+
+namespace Restricted
+open Proven (xval xset storeBytes le8)
+
+abbrev Bytes := Std.ExtHashMap Nat (BitVec 8)
+
+/-- `mem` after `sd` of `v` at `a`. -/
+abbrev put8 (m : Bytes) (a : Nat) (v : BitVec 64) : Bytes := storeBytes m a (le8 v)
+
+theorem get_put8 (m : Bytes) (a k : Nat) (v : BitVec 64) :
+    (put8 m a v)[k]? = if a ≤ k ∧ k < a + 8 then some (v.extractLsb' (8 * (k - a)) 8) else m[k]? := by
+  unfold put8
+  rw [Proven.storeBytes_le8]
+  by_cases h : a ≤ k ∧ k < a + 8
+  · rw [if_pos h]
+    obtain ⟨d, rfl⟩ : ∃ d, k = a + d := ⟨k - a, by omega⟩
+    have : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨ d = 5 ∨ d = 6 ∨ d = 7 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem_insert]
+  · rw [if_neg h]
+    have n : ∀ d < 8, ¬ a + d = k := fun d hd e => h (by omega)
+    have n0 : ¬ a = k := by simpa using n 0 (by omega)
+    simp [Std.ExtHashMap.getElem?_insert, n0, n 1 (by omega), n 2 (by omega), n 3 (by omega),
+      n 4 (by omega), n 5 (by omega), n 6 (by omega), n 7 (by omega)]
+
+/-- The 64-bit word `v` is at `a`. -/
+def Word (m : Bytes) (a : Nat) (v : BitVec 64) : Prop :=
+  ∀ i < 8, m[a + i]? = some (v.extractLsb' (8 * i) 8)
+
+theorem Word.same (m : Bytes) (a : Nat) (v : BitVec 64) : Word (put8 m a v) a v := fun i hi => by
+  rw [get_put8, if_pos (by omega)]; simp
+
+theorem Word.other {m : Bytes} {a b : Nat} {v x : BitVec 64} (h : Word m a v)
+    (apart : b + 8 ≤ a ∨ a + 8 ≤ b) : Word (put8 m b x) a v := fun i hi => by
+  rw [get_put8, if_neg (by omega)]; exact h i hi
+
+/-- The words of box.S are at `B`. -/
+def CodeAt (m : Bytes) (B : Nat) : Prop :=
+  ∀ (k : Nat) (h : k < boxCode.length), ∀ i < 4,
+    m[B + 4 * k + i]? = some ((boxCode[k]).extractLsb' (8 * i) 8)
+
+theorem CodeAt.other {m : Bytes} {B a : Nat} {v : BitVec 64} (h : CodeAt m B)
+    (apart : a + 8 ≤ B ∨ B + 4 * boxCode.length ≤ a) : CodeAt (put8 m a v) B := fun k hk i hi => by
+  rw [get_put8, if_neg (by omega)]; exact h k hk i hi
+
+/-- Where our code may lie: in RAM, 4-aligned. -/
+structure Base (B : Nat) : Prop where
+  align : B % 4 = 0
+  low : 0x80000000 ≤ B
+  top : B + 4 * boxCode.length ≤ 0x100000000
+
+theorem length_box : boxCode.length = 135 := by rfl
+
+/-- The PMP is either all off, or has entry 1 open from `4*b` to `4*e` and the rest off. -/
+def Gate (b e : BitVec 64) (cfg : Vector (BitVec 8) 64) (pa : Vector (BitVec 64) 64) : Prop :=
+  (∀ i < 16, cfg[i]! = 0#8) ∨
+  (cfg[1]! = 15#8 ∧ (∀ i < 16, i ≠ 1 → cfg[i]! = 0#8) ∧ pa[0]! = b ∧ pa[1]! = e ∧
+    b.toNat < e.toNat)
+
+/-- An access apart from `[4*b, 4*e)` passes. -/
+theorem gate_free {b e cfg pa} (g : Gate b e cfg pa) (a : BitVec 64) (w : Nat)
+    (acc : MemoryAccessType mem_payload) (hw : w < 2^64)
+    (apart : a.toNat + w ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ a.toNat) (u : St)
+    (hc : u.regs.get? .pmpcfg_n = some cfg) (ha : u.regs.get? .pmpaddr_n = some pa) :
+    PmpFree u a w acc := by
+  rcases g with off | ⟨on, off, hb, he, lt⟩
+  · exact free_off u cfg pa hc ha off a w acc
+  · exact free_on u cfg pa hc ha on off b e hb he lt a w acc hw apart
+
+/-- The `k`th word of box.S can be fetched. -/
+theorem fetch_at {a : A} {B k : Nat} {b e : BitVec 64} (base : Base B) (code : CodeAt a.mem B)
+    (hk : k < boxCode.length) (pc : a.pc = BitVec.ofNat 64 (B + 4 * k))
+    (g : Gate b e a.cfg a.pa) (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
+    (long : isRVC ((boxCode[k]).setWidth 16) = false) : Fetch a boxCode[k] := by
+  have len := length_box
+  have top := base.top
+  have al := base.align
+  have low := base.low
+  have n : a.pc.toNat = B + 4 * k := by
+    rw [pc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  refine ⟨by omega, by omega, by omega, ?_, ?_, ?_, ?_, ?_, long⟩
+  · simpa [n] using code k hk 0 (by omega)
+  · simpa [n] using code k hk 1 (by omega)
+  · simpa [n] using code k hk 2 (by omega)
+  · simpa [n] using code k hk 3 (by omega)
+  · intro u hc ha
+    exact gate_free g a.pc 4 _ (by omega) (by omega) u hc ha
+
+/-- An 8-byte access of ours: aligned, in RAM, apart from the open region. -/
+structure Spot (b e : BitVec 64) (a : BitVec 64) : Prop where
+  align : a.toNat % 8 = 0
+  low : 0x80000000 ≤ a.toNat
+  top : a.toNat + 8 ≤ 0x100000000
+  apart : a.toNat + 8 ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ a.toNat
+
+theorem Spot.data {a : A} {b e x : BitVec 64} {u : St} (p : Spot b e x) (g : Gate b e a.cfg a.pa)
+    (h : Body u a) (acc : MemoryAccessType mem_payload) : Data u x acc :=
+  ⟨p.align, p.low, p.top, gate_free g x 8 acc (by decide) p.apart u h.cfg h.pa⟩
+
+section
+variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+  (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+  {b e : BitVec 64} (g : Gate b e a.cfg a.pa)
+include r c dec plain g
+
+theorem run_sd (imm : BitVec 12) (r2 r1 : BitVec 5) (x : BitVec 64)
+    (hx : a.x r1.toFin + imm.signExtend 64 = x) (p : Spot b e x)
+    (hi : i = .Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) :
+    ∃ s', StepTo s s' ∧ Rep s' { a.next with mem := put8 a.mem x.toNat (a.x r2.toFin) } := by
+  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  have ex := exec_sd h.mach imm r2 r1 x (by rw [h.x]; exact hx) (p.data g h _)
+  rw [h.x, h.mem] at ex
+  rw [hi]
+  exact ⟨_, ex, A.pc_body (h.store _), hnpc, rfl⟩
+
+theorem run_ld (imm : BitVec 12) (r1 rd : BitVec 5) (x v : BitVec 64)
+    (hx : a.x r1.toFin + imm.signExtend 64 = x) (p : Spot b e x) (word : Word a.mem x.toNat v)
+    (hi : i = .Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8))) :
+    ∃ s', StepTo s s' ∧ Rep s' (a.set rd v) := by
+  refine run_gpr r c dec plain rd v (fun u h _ => ?_)
+  rw [hi]
+  have m := h.mem
+  exact exec_ld h.mach imm r1 rd x v (by rw [h.x]; exact hx) (p.data g h _)
+    (by rw [m]; exact word 0 (by decide)) (by rw [m]; exact word 1 (by decide))
+    (by rw [m]; exact word 2 (by decide)) (by rw [m]; exact word 3 (by decide))
+    (by rw [m]; exact word 4 (by decide)) (by rw [m]; exact word 5 (by decide))
+    (by rw [m]; exact word 6 (by decide)) (by rw [m]; exact word 7 (by decide))
+
+theorem run_ld_mtime (imm : BitVec 12) (r1 rd : BitVec 5)
+    (hx : a.x r1.toFin + imm.signExtend 64 = 0x200BFF8#64)
+    (away : 0x200C000 ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ 0x200BFF8)
+    (hi : i = .Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8))) :
+    ∃ s', StepTo s s' ∧ Rep s' (a.set rd a.mtime) := by
+  refine run_gpr r c dec plain rd _ (fun u h _ => ?_)
+  rw [hi]
+  exact exec_ld_mtime h.mach imm r1 rd a.mtime (by rw [h.x]; exact hx)
+    (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa) h.mtime
+
+theorem run_sd_mtimecmp (imm : BitVec 12) (r2 r1 : BitVec 5)
+    (hx : a.x r1.toFin + imm.signExtend 64 = 0x2004000#64)
+    (away : 0x2004008 ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ 0x2004000)
+    (hi : i = .Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) :
+    ∃ s', StepTo s s' ∧ Rep s' { a.next with mtimecmp := a.x r2.toFin } := by
+  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  obtain ⟨x, ex⟩ := exec_sd_mtimecmp h.mach imm r2 r1 (by rw [h.x]; exact hx)
+    (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa) ⟨_, h.mtimecmp⟩ ⟨_, h.mtime⟩
+    h.menvcfg
+  rw [h.x] at ex
+  rw [hi]
+  refine ⟨_, ex, A.pc_body ((h.w_mtimecmp _).put .mip x (by simp)), ?_, ?_⟩
+  · simp [Std.ExtDHashMap.get?_insert, hnpc]
+  · simp [Std.ExtDHashMap.get?_insert]
+
+end
+
+section
+variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+  (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+include r c dec plain
+
+/-- `csrrw t6, mscratch, t6` -/
+theorem run_swap (hi : i = .Make_instruction_C (.CSRReg (0x340#12, reg 31#5, reg 31#5, .CSRRW))) :
+    ∃ s', StepTo s s' ∧
+      Rep s' { a.next with mscratch := a.x 31, x := upd a.x 31 a.mscratch } := by
+  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  have ex := exec_swap h.mach a.mscratch h.mscratch
+  rw [h.x] at ex
+  rw [hi]
+  refine ⟨_, ex, A.pc_body ((h.w_mscratch _).gpr 31 _), ?_, ?_⟩
+  · rw [get_xset _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]; exact hnpc
+  · rw [get_xset _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
+
+theorem run_cli (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2)
+    (hi : i = .Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) :
+    ∃ s' m', StepTo s s' ∧ Rep s' { a.next with m := m' } := by
+  have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
+    (by simp)
+  obtain ⟨m', ⟨q1, q2, q3⟩, ex⟩ := exec_cli p.mach mpp
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := m' }) r c dec plain
+    ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_mstatus m' q1 q2 q3),
+      (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
+      get_put _ _ _ _ (by decide)⟩
+  exact ⟨s', m', st, rp⟩
+
+theorem run_jalr (rs1 : BitVec 5) (t : BitVec 64) (ht : a.x rs1.toFin = t) (al : t.toNat % 4 = 0)
+    (hi : i = .Make_instruction_J (.JALR (0#12, reg rs1, reg 0#5))) :
+    ∃ s', StepTo s s' ∧ Rep s' { a with pc := t } := by
+  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  rw [hi]
+  refine ⟨_, exec_jalr h.mach rs1 t (by rw [h.x]; exact ht) al ⟨_, hnpc⟩,
+    A.pc_body (h.put .nextPC t (by simp)), ?_, ?_⟩
+  · simp [Std.ExtDHashMap.get?_insert]
+  · exact get_put _ _ _ _ (by decide)
+
+end
+
+end Restricted
