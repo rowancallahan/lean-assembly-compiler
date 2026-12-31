@@ -20,12 +20,13 @@ for p in drive swap; do { echo "import Tools"; echo "namespace ${p^}"; cat nano/
 { echo "import Tools"; echo "def puts (o : List UInt8) (s : String) : List UInt8 := o ++ s.toUTF8.data.toList"; echo "namespace Brain"; cat nano/next/lib/{Records,Brain}.lean; echo "end Brain"; } | put ProgramBrain.lean
 { echo "import ProgramBrain"; echo "namespace Script"; echo "open Brain"; cat nano/next/shell.lean; echo "end Script"; } | put ProgramShell.lean
 { echo "namespace NextBase"; python3 nano/next/base.py | sed -n '/^def names/p'; echo "end NextBase"; } | put NextNames.lean      # the order of the programs in the next base
+{ echo "import ProgramBrain"; echo "namespace Show"; echo "open Brain"; cat nano/next/step.lean; echo "end Show"; } | put ProgramShow.lean
 { echo "import ProgramBrain"; echo "namespace Call"; echo "open Brain"; cat nano/next/call.lean; echo "end Call"; } | put ProgramCall.lean
 { echo "import Tools"; echo "namespace Tree"; cat nano/tree.lean; echo "end Tree"; } | put ProgramTree.lean
 for p in hex sha256sum cmp du help; do { echo "import Tools"; echo "namespace Tool.$p"; cat nano/$p.lean; echo "end Tool.$p"; } | put Program${p^}.lean; done
 { echo "import ProgramDir"; echo "set_option maxRecDepth 100000"; echo "namespace Dir.Long"; sed -n '/^\/-! ### Sectors/,/^\/-- `nx` never/p' code/dir_room.txt | sed '$d; s/NanoUser\.\(di\|zer\|zs\|ent\|ens\|wr\|cl\|dry\)\b/Dir.\1/g; s/NanoUser\./Fat./g'; echo "end Dir.Long"; } | put Chains.lean      # no cluster twice: the same proof as in code/, about our functions
 sed '/^def main/,$d; /^\/-- base.lean CODEDIR/d' start/base.lean | put BaseCode.lean      # the machine code of the base, without what writes it to a file
-names="Chains PageWalk BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse ProgramGlob ProgramBrain ProgramShell ProgramCall NextNames"; for t in $MORE; do names+=" More${t^}"; done; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
+names="Chains PageWalk BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse ProgramGlob ProgramBrain ProgramShell ProgramCall ProgramShow NextNames"; for t in $MORE; do names+=" More${t^}"; done; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4

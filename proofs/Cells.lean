@@ -7,7 +7,7 @@ namespace Step
 /-- a cell of the grid: letter and look -/
 abbrev Duo := UInt8 × UInt8
 def _root_.Cell.duo (c : Cell) : Duo := (c.letter, if c.dim then 2 else 1)
-def _root_.Bar.look : Bar → UInt8 | .typed => 3 | .output => 4 | .message => 5 | .more => 6
+def _root_.Bar.look : Bar → UInt8 | .typed => 3 | .output => 4 | .message => 5 | .more => 6 | .ran => 7 | .goesOn => 8
 /-- a row as nano/step.lean writes it: the bar, `n` cells, the mark -/
 def _root_.Row.bytes (n : Nat) (r : Row) : List UInt8 :=
   [0, r.bar.look] ++ (r.cells.map Cell.duo).flatMap (fun d => [d.1, d.2]) ++ if r.broken then [43, 2] else List.replicate (2 * (n - r.cells.length) + 2) 0

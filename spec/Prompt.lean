@@ -67,7 +67,8 @@ def ranText (r : Ran) : Text := (txt " | ").intercalate (r.tools.map fun (ws, f)
 def messages (t : Text) : List Line := ((t.splitOn 10).filter (· ≠ [])).map (.old ∘ .message)
 def Line.rows (s : Screen) : Line → List Row
   | .old l => l.rows s
-  | .ran t | .open' t => fold s.cols .typed (draw 0 t)      -- the bars are drawn when the screen's program has them
+  | .ran t => fold s.cols .ran (draw 0 t)
+  | .open' t => fold s.cols .goesOn (draw 0 t)
 /-- How many rows of an output are shown: all that there is, a page of it otherwise. The line above it, its messages, a line `more` and the next command have room too. -/
 def room (s : Screen) (r : Ran) : Nat := s.rows - (((.ran (ranText r) :: messages r.said).flatMap (Line.rows s)).length + 2)
 def answer (s : Screen) (r : Ran) : List Line := .ran (ranText r) :: (fit s (room s r) (outputLines [] r.output)).map .old ++ messages r.said

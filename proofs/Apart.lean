@@ -27,16 +27,16 @@ theorem finger_eq (s : Screen) (ps : List (Nat × Nat)) (i j : Option Cell) (h :
   unfold finger; generalize 0 = a; induction ps generalizing a with
   | nil => rfl
   | cons p ps ih => simp only [List.foldl_cons]; rw [h p (by simp)]; exact ih (fun q hq => h q (by simp [hq])) _
-theorem apart_of (s : Screen) (ps : List (Nat × Nat)) (hw : 0 < s.w) (hh : 0 < s.h) (hb : ∀ x y, s.font 32 x y = 0) (h1 : ∀ p ∈ ps, p.1 < s.w ∧ p.2 < s.h) (h2 : distinct (inks.map (finger s ps)) = true) : Apart s :=
+theorem apart_of (s : Screen) (ps : List (Nat × Nat)) (hw : 0 < s.w) (hh : 2 < s.h) (hb : ∀ x y, s.font 32 x y = 0) (h1 : ∀ p ∈ ps, p.1 < s.w ∧ p.2 < s.h) (h2 : distinct (inks.map (finger s ps)) = true) : Apart s :=
   ⟨hw, hh, hb, fun i j hi hj h => distinct_inj _ _ h2 i (inks_all i hi) j (inks_all j hj) (finger_eq s ps i j fun p hp => h _ (h1 p hp).1 _ (h1 p hp).2)⟩
 theorem blank_of (w : Nat) (l : List Nat) (x y : Nat) : fontOf w (0 :: l) 32 x y = 0 := by
   show (0 >>> _) % 256 = 0; rw [Nat.zero_shiftRight]
 theorem small_apart (cols rows : Nat) : Apart (small cols rows) :=
-  apart_of _ [(5, 8), (3, 12), (2, 4), (3, 7), (3, 14), (2, 3), (1, 9)] (show 0 < 8 by decide) (show 0 < 18 by decide) (blank_of _ _) (show ∀ p ∈ [(5, 8), (3, 12), (2, 4), (3, 7), (3, 14), (2, 3), (1, 9)], p.1 < 8 ∧ p.2 < 18 by decide)
+  apart_of _ [(5, 8), (3, 12), (2, 4), (3, 7), (3, 14), (2, 3), (1, 9)] (show 0 < 8 by decide) (show 2 < 18 by decide) (blank_of _ _) (show ∀ p ∈ [(5, 8), (3, 12), (2, 4), (3, 7), (3, 14), (2, 3), (1, 9)], p.1 < 8 ∧ p.2 < 18 by decide)
     (show distinct (inks.map (finger (small 1 1) [(5, 8), (3, 12), (2, 4), (3, 7), (3, 14), (2, 3), (1, 9)])) = true by decide +kernel)
 theorem medium_apart (cols rows : Nat) : Apart (medium cols rows) :=
-  apart_of _ [(7, 15), (6, 9), (3, 6), (4, 11), (4, 16), (3, 3), (1, 18)] (show 0 < 11 by decide) (show 0 < 24 by decide) (blank_of _ _) (show ∀ p ∈ [(7, 15), (6, 9), (3, 6), (4, 11), (4, 16), (3, 3), (1, 18)], p.1 < 11 ∧ p.2 < 24 by decide)
+  apart_of _ [(7, 15), (6, 9), (3, 6), (4, 11), (4, 16), (3, 3), (1, 18)] (show 0 < 11 by decide) (show 2 < 24 by decide) (blank_of _ _) (show ∀ p ∈ [(7, 15), (6, 9), (3, 6), (4, 11), (4, 16), (3, 3), (1, 18)], p.1 < 11 ∧ p.2 < 24 by decide)
     (show distinct (inks.map (finger (medium 1 1) [(7, 15), (6, 9), (3, 6), (4, 11), (4, 16), (3, 3), (1, 18)])) = true by decide +kernel)
 theorem large_apart (cols rows : Nat) : Apart (large cols rows) :=
-  apart_of _ [(10, 25), (9, 16), (5, 15), (6, 7), (11, 17), (6, 28)] (show 0 < 17 by decide) (show 0 < 37 by decide) (blank_of _ _) (show ∀ p ∈ [(10, 25), (9, 16), (5, 15), (6, 7), (11, 17), (6, 28)], p.1 < 17 ∧ p.2 < 37 by decide)
+  apart_of _ [(10, 25), (9, 16), (5, 15), (6, 7), (11, 17), (6, 28)] (show 0 < 17 by decide) (show 2 < 37 by decide) (blank_of _ _) (show ∀ p ∈ [(10, 25), (9, 16), (5, 15), (6, 7), (11, 17), (6, 28)], p.1 < 17 ∧ p.2 < 37 by decide)
     (show distinct (inks.map (finger (large 1 1) [(10, 25), (9, 16), (5, 15), (6, 7), (11, 17), (6, 28)])) = true by decide +kernel)

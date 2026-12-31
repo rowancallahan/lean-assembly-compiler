@@ -10,7 +10,7 @@ def ink (s : Screen) (c : Option Cell) (x y : Nat) : Colour := match c with
 /-- What a font must be: a space is empty, and any two of the visible letters, plain or dim, and the empty cell differ in a pixel, after the colours are mixed. -/
 structure Apart (s : Screen) : Prop where
   w : 0 < s.w
-  h : 0 < s.h
+  h : 2 < s.h      -- the gaps in a bar can be seen
   blank : ∀ x y, s.font 32 x y = 0
   apart : ∀ i j : Option Cell, (∀ c, i = some c → Good c) → (∀ c, j = some c → Good c) → (∀ x < s.w, ∀ y < s.h, ink s i x y = ink s j x y) → i = j
 /-- Every pixel of the screen is the same. -/
@@ -373,7 +373,9 @@ theorem lists_eq (l l' : List Cell) (h : ∀ i : Nat, seen l[i]? = seen l'[i]?) 
   simp only [seen] at this; split at this <;> split at this <;> simp_all
 def EntryOk (n : Nat) (e : Option Row) : Prop := ∀ r, e = some r → r.Ok n
 theorem entry_inj (s : Screen) (h : Apart s) (hn : 0 < s.cols) (e e' : Option Row) (h1 : EntryOk s.cols e) (h2 : EntryOk s.cols e') (hp : ∀ x < (s.cols + 2) * s.w, ∀ y < s.h, entry s e x y = entry s e' x y) : e = e' := by
-  have b := hp 0 (Nat.mul_pos (by omega) h.w) 0 h.h
+  have hh := h.h
+  have b := hp 0 (Nat.mul_pos (by omega) h.w) 0 (by omega)
+  have b2 := hp 0 (Nat.mul_pos (by omega) h.w) 2 h.h
   -- the cell in column k + 1
   have cell : ∀ r r' : Row, r.Ok s.cols → r'.Ok s.cols → e = some r → e' = some r' → ∀ k ≤ s.cols, seen (if k = s.cols ∧ r.broken then some ⟨43, true⟩ else r.cells[k]?) = seen (if k = s.cols ∧ r'.broken then some ⟨43, true⟩ else r'.cells[k]?) := by
     intro r r' o o' q q' k hk
@@ -402,7 +404,7 @@ theorem entry_inj (s : Screen) (h : Apart s) (hn : 0 < s.cols) (e e' : Option Ro
     | some r' =>
       have o := h1 r rfl; have o' := h2 r' rfl
       have cell := cell r r' o o' rfl rfl
-      have hbar : r.bar = r'.bar := by simp only [entry, Nat.zero_div, if_true] at b; revert b; cases r.bar <;> cases r'.bar <;> decide
+      have hbar : r.bar = r'.bar := by simp only [entry, Nat.zero_div, if_true] at b b2; revert b b2; cases r.bar <;> cases r'.bar <;> decide
       have hbr : r.broken = r'.broken := by
         have := cell s.cols (Nat.le_refl _)
         rw [List.getElem?_eq_none o.short, List.getElem?_eq_none o'.short] at this

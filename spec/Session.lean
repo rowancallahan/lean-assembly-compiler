@@ -188,6 +188,7 @@ def Line.cells : Line → List Cell
   | .before l b => draw 0 (digits l ++ txt " lines before, " ++ digits b ++ txt " bytes: Ctrl-B")
 /-- The bar at the left edge. -/
 inductive Bar where | typed | output | message | more
+  | ran | goesOn      -- only in Prompt.lean: a line that says what ran; a typed line behind which the script goes on
 deriving DecidableEq
 def Line.bar : Line → Bar
   | .typing _ | .typed _ => .typed | .output _ _ => .output | .message _ => .message | .more _ _ | .before _ _ => .more
@@ -270,12 +271,14 @@ def plain : Colour := (255, 255, 255)
 def dim : Colour := (90, 140, 200)
 /-- `a` of 255 parts of `c`, the rest is `back` -/
 def mix (c : Colour) (a : Nat) : Colour := let f (x y : Nat) := (x * (255 - a) + y * a) / 255; (f back.1 c.1, f back.2.1 c.2.1, f back.2.2 c.2.2)
-/-- Pixel (x, y) of the bar's cell. The bars differ in shape too: broad; thin; broad with fine gaps; broad with large gaps. -/
+/-- Pixel (x, y) of the bar's cell. The bars differ in shape too: broad; thin; broad with fine gaps; broad with large gaps. `ran` is broad and blue, `goesOn` broad and green with fine gaps. -/
 def Bar.pixel (x y : Nat) : Bar → Colour
   | .typed => if x < 5 then (0, 220, 0) else back
   | .output => if x < 2 then (150, 150, 150) else back
   | .message => if x < 5 ∧ y % 4 < 2 then (255, 60, 60) else back
   | .more => if x < 5 ∧ y % 12 < 6 then (240, 200, 0) else back
+  | .ran => if x < 5 then (80, 150, 255) else back
+  | .goesOn => if x < 5 ∧ y % 4 < 2 then (0, 220, 0) else back
 /-- Pixel (x, y) of the screen: the last rows of all lines; the last one, at the bottom, is what is being typed. -/
 def picture (s : Screen) (ls : List Line) (x y : Nat) : Colour :=
   let all := ls.flatMap (Line.rows s)

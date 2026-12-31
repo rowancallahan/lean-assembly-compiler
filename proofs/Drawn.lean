@@ -94,7 +94,21 @@ theorem duos_drawable (n : Nat) (e : Option Row) (h : EntryOk n e) (q : Nat) (hq
 theorem letter_dot {f : List UInt8} {s : Screen} (hf : FontIs f s) (c : Cell) (hc : 32 ≤ c.letter ∧ c.letter < 127) (x y : Nat) (hx : x < s.w) (hy : y < s.h) : Pixels.dotOf f s.w s.h c.duo.1 c.duo.2 x y = ink s (some c) x y := by
   have := hf.same c.letter hc.1 hc.2 x hx y hy
   unfold Pixels.dotOf ink Cell.duo; simp only [this]; cases c.dim <;> rfl
-theorem entry_dot {f : List UInt8} {s : Screen} (hf : FontIs f s) (e : Option Row) (h : EntryOk s.cols e) (q x y : Nat) (hq : q < s.cols + 2) (hx : x < s.w) (hy : y < s.h) (d : Duo) (hd : (duos s.cols e)[q]? = some d) :
+/-- the two bars of Prompt.lean are in no line of Session.lean, and this pixel program does not know them -/
+def OldBar (e : Option Row) : Prop := ∀ r, e = some r → r.bar ≠ .ran ∧ r.bar ≠ .goesOn
+theorem fold_bars (n : Nat) (bar : Bar) (c : List Cell) : ∀ r ∈ fold n bar c, r.bar = bar := by
+  fun_induction fold n bar c with
+  | case1 c h ih => intro r hr; rcases List.mem_cons.1 hr with rfl | hr; rfl; exact ih r hr
+  | case2 c h => intro r hr; rw [List.mem_singleton.1 hr]
+theorem visible_old (s : Screen) (ls : List Line) : ∀ e ∈ visible s ls, OldBar e := by
+  intro e he r er; subst er
+  have he := List.mem_of_mem_drop (by unfold visible at he; exact he)
+  rcases List.mem_append.1 he with he | he
+  · have := (List.mem_replicate.1 he).2; cases this
+  · obtain ⟨r', h1, h2⟩ := List.mem_map.1 he; cases h2
+    unfold flat at h1; obtain ⟨l, -, h3⟩ := List.mem_flatMap.1 h1
+    rw [fold_bars _ _ _ r h3]; cases l <;> exact ⟨by simp [Line.bar], by simp [Line.bar]⟩
+theorem entry_dot {f : List UInt8} {s : Screen} (hf : FontIs f s) (e : Option Row) (h : EntryOk s.cols e) (old : OldBar e) (q x y : Nat) (hq : q < s.cols + 2) (hx : x < s.w) (hy : y < s.h) (d : Duo) (hd : (duos s.cols e)[q]? = some d) :
     Pixels.dotOf f s.w s.h d.1 d.2 x y = entry s e (s.w * q + x) y := by
   have e1 : (s.w * q + x) / s.w = q := by rw [Nat.mul_add_div (by omega), Nat.div_eq_of_lt hx]; rfl
   have e2 : (s.w * q + x) % s.w = x := by rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hx]
@@ -105,7 +119,7 @@ theorem entry_dot {f : List UInt8} {s : Screen} (hf : FontIs f s) (e : Option Ro
     rw [duos_get _ r o q hq] at hd; cases hd
     simp only [entry, e1, e2]
     by_cases q0 : q = 0
-    · subst q0; rw [if_pos rfl, if_pos rfl, Nat.mul_zero, Nat.zero_add]; cases r.bar <;> rfl
+    · subst q0; rw [if_pos rfl, if_pos rfl, Nat.mul_zero, Nat.zero_add]; have := old r rfl; revert this; cases r.bar <;> intro this <;> first | rfl | exact absurd rfl this.1 | exact absurd rfl this.2
     rw [if_neg q0, if_neg q0]
     cases hc : r.cells[q - 1]? with
     | some c =>
@@ -135,7 +149,7 @@ theorem point_shows {f : List UInt8} {s : Screen} (hf : FontIs f s) (h0 : 0 < s.
   have k1 : Y / s.h < s.rows := (Nat.div_lt_iff_lt_mul h2).2 hY
   have k2 : X / s.w < s.cols + 2 := (Nat.div_lt_iff_lt_mul h1).2 hX
   obtain ⟨d, d1, d2, d3⟩ := grid_get s h0 ls (Y / s.h) (X / s.w) k1 k2
-  unfold Pixels.cellsPixel; rw [d2, d3, entry_dot hf _ (visible_ok s h0 ls _ (List.getElem_mem _)) (X / s.w) _ _ k2 (Nat.mod_lt _ h1) (Nat.mod_lt _ h2) d d1, Nat.div_add_mod, ← picture_entry s ls X _ _ (Nat.mod_lt _ h2) k1, Nat.div_add_mod']
+  unfold Pixels.cellsPixel; rw [d2, d3, entry_dot hf _ (visible_ok s h0 ls _ (List.getElem_mem _)) (visible_old s ls _ (List.getElem_mem _)) (X / s.w) _ _ k2 (Nat.mod_lt _ h1) (Nat.mod_lt _ h2) d d1, Nat.div_add_mod, ← picture_entry s ls X _ _ (Nat.mod_lt _ h2) k1, Nat.div_add_mod']
 theorem grid_len (s : Screen) (ls : List Line) : (gridOf s ls).length = s.rows * (2 * (s.cols + 2)) := by unfold gridOf; rw [last_len _ _ (by simp [blank])]; congr 1
 /-- the letters in the cells are ones that the font has -/
 theorem grid_letters (s : Screen) (h0 : 0 < s.cols) (ls : List Line) (i : Nat) (hi : 2 * i + 1 < (gridOf s ls).length) (h : (gridOf s ls).getD (2 * i + 1) 0 = 1 ∨ (gridOf s ls).getD (2 * i + 1) 0 = 2) : 32 ≤ (gridOf s ls).getD (2 * i) 0 ∧ (gridOf s ls).getD (2 * i) 0 < 127 := by
