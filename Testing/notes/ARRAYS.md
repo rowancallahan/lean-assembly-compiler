@@ -80,7 +80,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 | 2 | `UInt32`; rules and proofs of UInt8 with a second width | 4,000 |
 | 3 | `Array` of `UInt64`, `UInt32`, `UInt8` and `ByteArray`: `#[..]`, `size`, `[ ]!`, `getD`, `get!`, `set!`, `setIfInBounds`, `push`, `replicate`, `toByteArray`, `toList`. **Then the target runs** | 10,000 |
 | 3b | constant tables in the code | 3,000 |
-| 3c | **lists and arrays of structures**: elements side by side, a fixed number of words each; `getD`, `[ ]!`, `push`, `set!`, `match` on such a list. Its section is written with step 3 | not estimated |
+| 3c | **lists and arrays of structures**: elements side by side, a fixed number of words each; `getD`, `[ ]!`, `push`, `set!`, `match` on such a list. Section 11 | 8,000 |
 | 4 | a copy instead of a refusal | 4,000 |
 | 5 | `extract`, `append`, `++` | 3,000 |
 | 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
@@ -166,8 +166,29 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 
 **What Lean does that one would not guess:** `9 - a[0]!` is an error, `9 - a[i.toNat]!` is not. With a number, or something computed, as the index Lean finds the type of the read late, and the 9 has become a `Nat`. The number rule has this for shifts already (`NumSpec.ev`); now for such reads too.
 
-**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
+**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. `fuzz.py`: 390 random programs that mix the four kinds, 0 wrong, about three quarters of the right ones taken; the rest is conversions of bare numbers and arrays used twice. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
 
 **Refused, valid in Lean:** `Nat` arithmetic in an index; `a[i]?`; keeping the old array (step 4); arrays of arrays; `a == b`; `a.getD i d` with `d` not 0 and a computed `i`; `l.toByteArray` for a list that is not the input; a user's own def with the name `Array`.
 
-* Not done: random programs, planted mistakes, `extract`, `append`; compiler code, proofs, the bridge, the proof tool, `why`.
+* Not done: the planted mistakes (`arrplant.py` is written, not run), `extract`, `append`; compiler code, proofs, the bridge, the proof tool, `why`.
+
+## 11. Lists and arrays of structures (step 3c, plan)
+**In memory:** an `Array P` is a `Buf`. The elements lie side by side, `w` words each: the fields in order, as nano holds a `P` in registers today (a structure inside a structure is flat; an enum or `Bool` is one word; an `Option` or a type with several constructors is its number and all fields). So `w` is fixed by the type.
+
+| Lean | nano |
+|---|---|
+| `a.size` | `bsize a / w` |
+| `a.push p` | `w` times `bpush` |
+| `a[i.toNat]!` | `if i < bsize a / w then` the `w` words from `i * w` on `else` the default |
+| `a.getD i.toNat d` | the same with `d` |
+| `a.set! i.toNat p` | `if i < bsize a / w then` `w` times `bset` `else a` |
+| `match l with \| [] => .. \| p :: t => ..` | the loop over the index that nano writes for a list of bytes, with steps of `w` |
+
+* **The trap:** `i * w` wraps round. For `w = 3` and `i = 2^64 - 1` the word product is `2^64 - 3`, and for other `i` it falls into the array. So the test is `i < size`, before the product, not `i * w < bsize a`. That is the first planted mistake.
+* **`a[i]!` needs `deriving Inhabited`** on the structure in Lean (M); without it Lean refuses, and so must nano. The default is 0, `false`, the first constructor. `getD`, `push`, `set!` and `match` need nothing.
+* **An array of pairs** `Array (UInt64 × UInt64)` is the same thing, and Lean has its default already.
+* **A field that is an array or a list** makes the element an owner of memory. That is an array of arrays: not in this step.
+* **`Array Bool` and arrays of an enum** are the case `w = 1` with a type check; they can come first.
+* **Where:** in the types stage, which knows the fields; it writes the words above for each structure type that stands in an array. The parser needs one more element kind per such type, so that two structures of the same width stay apart. **This is the part to settle first.**
+* **The Lean term** has the flat `List UInt64`. The proof tool needs, for each structure, that the flat list is the user's array: one lemma for `get`, `set` and `push` with `w` as a variable, then used for each type.
+* **Cost (E):** a read is a comparison, a multiplication and `w` loads; `a.size` of a type with `w` not a power of two is a division (about 20 to 40 cycles), so nano should carry the bound `bsize a` instead where it can.
