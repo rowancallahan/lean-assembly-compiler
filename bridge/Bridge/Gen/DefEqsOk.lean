@@ -38,7 +38,7 @@ theorem sc_substB {σ : List Expr} {m : Nat} (hσ : ∀ a ∈ σ, sc m a = true)
   | .app f a, h => by
     simp only [sc, Bool.and_eq_true] at h
     simp only [substB, sc, sc_substB hσ h.1, sc_substB hσ h.2, Bool.and_self]
-  | .lit (.strVal _), h | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h | .proj _ _ _, h => by
+  | .lit (.strVal _), h | .fvar _ _, h | .lam _ _, h | .forallE _ _, h | .letE _ _ _, h | .proj _ _ _, h => by
     simp [sc] at h
 
 /-! ## typing -/

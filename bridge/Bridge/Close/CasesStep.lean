@@ -30,9 +30,15 @@ theorem den_bvarsE2 {M : Model V env} {φ : LevelParam → Nat} (a b : V) :
     simp only [push] at hb
     rwa [e] at hb
 
+/-- what `∀ Ts, S` denotes is a type -/
+theorem isTy_piV {M : Model V env} {φ : LevelParam → Nat} {S : Expr} {SV : V} (hS : ∀ ρ, Denotes M.cval env φ ρ S SV) (hSt : IsTy SV) :
+    ∀ (Ts : List Expr) {ρ : BVarIdx → V} {P : V}, Denotes M.cval env φ ρ (piV Ts S) P → IsTy P
+  | [], ρ, _, h => Denotes_functional (hS ρ) h ▸ hSt
+  | _ :: _, _, _, h => by obtain ⟨_, _, _, _, rfl⟩ := pi_inv h; exact IsTy_piV
+
 /-- **a λ-telescope whose body is semantically typed lies in its ∀-type** (closed binder types, closed result) -/
 theorem lamV_mem {M : Model V env} {φ : LevelParam → Nat} {body S : Expr} {SV : V}
-    (hS : ∀ ρ, Denotes M.cval env φ ρ S SV) :
+    (hS : ∀ ρ, Denotes M.cval env φ ρ S SV) (hSt : IsTy SV) :
     ∀ (Ts : List Expr) (ρ : BVarIdx → V), (∀ T ∈ Ts, ∃ A, ∀ ρ, Denotes M.cval env φ ρ T A) →
       (∀ xs, MemL M φ Ts xs → ∃ Y, Denotes M.cval env φ (pushAll xs.reverse ρ) body Y ∧ Y ∈ˢ SV) →
       ∃ X P, Denotes M.cval env φ ρ (Gen.lamV Ts body) X ∧ Denotes M.cval env φ ρ (piV Ts S) P ∧ X ∈ˢ P
@@ -41,20 +47,16 @@ theorem lamV_mem {M : Model V env} {φ : LevelParam → Nat} {body S : Expr} {SV
     exact ⟨Y, SV, dY, hS ρ, hY⟩
   | T :: Ts, ρ, hT, hb => by
     obtain ⟨A, hA⟩ := hT T List.mem_cons_self
-    have ih : ∀ x, x ∈ˢ A → ∃ X P, Denotes M.cval env φ (push x ρ) (Gen.lamV Ts body) X ∧
-        Denotes M.cval env φ (push x ρ) (piV Ts S) P ∧ X ∈ˢ P := fun x hx =>
-      lamV_mem hS Ts (push x ρ) (fun T' h => hT T' (List.mem_cons_of_mem _ h))
-        (fun xs h => by have := hb (x :: xs) (.cons hA hx h); rwa [pushAll_cons] at this)
-    classical
-    let F : V → V := fun x => if h : x ∈ˢ A then Classical.choose (ih x h) else empty
-    let G : V → V := fun x => if h : x ∈ˢ A then Classical.choose (Classical.choose_spec (ih x h)) else empty
-    have hFG : ∀ x (h : x ∈ˢ A), Denotes M.cval env φ (push x ρ) (Gen.lamV Ts body) (F x) ∧
-        Denotes M.cval env φ (push x ρ) (piV Ts S) (G x) ∧ F x ∈ˢ G x := fun x h => by
-      simp only [F, G, h, dite_true]; exact Classical.choose_spec (Classical.choose_spec (ih x h))
-    have hr : regime φ (⟨.never⟩ : BinderMeta).pw ≠ 0 := by rw [EngineLam.regime_never]; exact Nat.one_ne_zero
-    refine ⟨_, _, Denotes.lam (m :=) (hA ρ) (fun x h => (hFG x h).1) (fun h0 => absurd h0 hr),
-      Denotes.pi (m :=) (hA ρ) (fun x h => (hFG x h).2.1) (fun h0 => absurd h0 hr), ?_⟩
-    exact lamR_mem (fun x h => (hFG x h).2.2)
+    have ih : ∀ x, ∃ X P, x ∈ˢ A → Denotes M.cval env φ (push x ρ) (Gen.lamV Ts body) X ∧
+        Denotes M.cval env φ (push x ρ) (piV Ts S) P ∧ X ∈ˢ P := fun x => by
+      by_cases hx : x ∈ˢ A
+      · obtain ⟨X, P, h⟩ := lamV_mem hS hSt Ts (push x ρ) (fun T' h => hT T' (List.mem_cons_of_mem _ h))
+          (fun xs h => by have := hb (x :: xs) (.cons hA hx h); rwa [pushAll_cons] at this)
+        exact ⟨X, P, fun _ => h⟩
+      · exact ⟨empty, empty, fun h => absurd h hx⟩
+    have hFG := fun x => (ih x).choose_spec.choose_spec
+    exact ⟨_, _, .lam (hA ρ) fun x h => (hFG x h).1, .pi (hA ρ) fun x h => (hFG x h).2.1,
+      SetModel.lamV_mem (fun x h => (hFG x h).2.2) fun x h => isTy_piV hS hSt Ts (hFG x h).2.1⟩
 
 theorem MemL.append {M : Model V env} {φ : LevelParam → Nat} :
     ∀ {Ts Us : List Expr} {xs ys : List V}, MemL M φ Ts xs → MemL M φ Us ys → MemL M φ (Ts ++ Us) (xs ++ ys)
@@ -104,29 +106,18 @@ theorem caseBody_den {M : Model V env} (hprH : HeadSem M (nm "Prod") GenIte.prod
     (dS : ∀ ρ, Denotes M.cval env φ ρ S SV) (hlf : lf rhs = true) (R : V → V → V)
     (dR : ∀ x, x ∈ˢ AV → ∀ y, y ∈ˢ BV → Denotes M.cval env φ (push y (push x E0)) rhs (R x y)) :
     Denotes M.cval env φ (push p E0) (caseBody A B S rhs)
-      (app (app (app (app (app (CsV M φ) AV) BV) (lamR 1 (PAB M φ AV BV) (fun _ => SV))) p)
-        (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y)))) := by
-  have hr : regime φ (⟨.never⟩ : BinderMeta).pw = 1 := EngineLam.regime_never φ
+      (app (app (app (app (app (CsV M φ) AV) BV) (lamS (PAB M φ AV BV) (fun _ => SV))) p)
+        (lamS AV (fun x => lamS BV (fun y => R x y)))) := by
   have dC : Denotes M.cval env φ (push p E0) (.const (nm2 "Prod" "casesOn") pcL) (CsV M φ) := by
     have := Denotes.const (cval := M.cval) (φ := φ) (ρ := push p E0) (us := pcL) hfC (by rw [hlpC]; rfl)
     rwa [hlpC] at this
   have dPT : ∀ ρ, Denotes M.cval env φ ρ (PTe A B) (PAB M φ AV BV) := fun ρ =>
     .app (.app (dPr hprH φ ρ) (dA ρ)) (dB ρ)
-  have dMot : Denotes M.cval env φ (push p E0) (.lam (PTe A B) S) (lamR 1 (PAB M φ AV BV) (fun _ => SV)) := by
-    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m :=) (F := fun _ => SV)
-      (dPT _) (fun x _ => dS _) (fun h0 => by rw [hr] at h0; cases h0)
-    rwa [hr] at this
   have dF : Denotes M.cval env φ (push p E0) (.lam A (.lam B (Gen.liftE 1 2 rhs)))
-      (lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))) := by
-    have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push p E0) (m :=)
-      (F := fun x => lamR 1 BV (fun y => R x y)) (dA _) (fun x hx => by
-        have := Denotes.lam (cval := M.cval) (env := env) (φ := φ) (ρ := push x (push p E0)) (m :=)
-          (F := fun y => R x y) (dB _) (fun y hy => by
-            have := den_liftE (c := 2) (x := p) hlf (dR x hx y hy)
-            rwa [insAt2] at this) (fun h0 => by rw [hr] at h0; cases h0)
-        rwa [hr] at this) (fun h0 => by rw [hr] at h0; cases h0)
-    rwa [hr] at this
-  exact .app (.app (.app (.app (.app dC (dA _)) (dB _)) dMot) .bvar) dF
+      (lamS AV (fun x => lamS BV (fun y => R x y))) := .lam (dA _) fun x hx => .lam (dB _) fun y hy => by
+    have := den_liftE (c := 2) (x := p) hlf (dR x hx y hy)
+    rwa [insAt2] at this
+  exact .app (.app (.app (.app (.app dC (dA _)) (dB _)) (.lam (dPT _) fun x _ => dS _)) .bvar) dF
 
 theorem const_rho {cval : Name → (LevelParam → Nat) → V} {φ : LevelParam → Nat} {n : Name} {us : List Level}
     {ρ : BVarIdx → V} {X : V} (h : Denotes cval env φ ρ (.const n us) X) (ρ' : BVarIdx → V) :
@@ -138,8 +129,8 @@ theorem cases_eq_true {M : Model V env} (hP : CvalParams M) (hnat : natLitSuppor
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
     (hprH : HeadSem M (nm "Prod") GenIte.prodHead) (hmkH : HeadSem M (nm2 "Prod" "mk") GenIte.prodMkHead)
     {cC cM : ConstantInfo} (hfC : env.find? (nm2 "Prod" "casesOn") = some cC)
-    (hrmC : cC.toConstantVal.type.resetMeta = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
-    (hfM : env.find? (nm "pcases_mk") = some cM) (hrmM : cM.toConstantVal.type.resetMeta = pcasesMkStmt)
+    (hrmC : cC.toConstantVal.type = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
+    (hfM : env.find? (nm "pcases_mk") = some cM) (hrmM : cM.toConstantVal.type = pcasesMkStmt)
     (hEq : ∀ φ ρ, ∃ E, Denotes M.cval env φ ρ (.const eqName [L1]) E)
     (envTs : List Expr) (A B S rhs lhs : Expr) (k : Name) (K : (LevelParam → Nat) → V)
     (hk : ∀ φ ρ, Denotes M.cval env φ ρ (.const k []) (K φ))
@@ -183,9 +174,9 @@ theorem cases_eq_true {M : Model V env} (hP : CvalParams M) (hnat : natLitSuppor
   let R : V → V → V := fun x y => if h : x ∈ˢ AV ∧ y ∈ˢ BV then Classical.choose (hR x h.1 y h.2) else empty
   have hRs : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV), Denotes M.cval env φ (push y (push x E0)) rhs (R x y) ∧ R x y ∈ˢ SV :=
     fun x hx y hy => by simp only [R, hx, hy, and_self, dite_true]; exact Classical.choose_spec (hR x hx y hy)
-  let F : V := lamR 1 AV (fun x => lamR 1 BV (fun y => R x y))
-  have hF : F ∈ˢ piR 1 AV (fun _ => piR 1 BV (fun _ => SV)) :=
-    lamR_mem fun x hx => lamR_mem fun y hy => (hRs x hx y hy).2
+  let F : V := lamS AV (fun x => lamS BV (fun y => R x y))
+  have hF : F ∈ˢ piS AV (fun _ => piS BV (fun _ => SV)) :=
+    SetModel.lamV_mem (fun x hx => SetModel.lamV_mem (fun y hy => (hRs x hx y hy).2) fun _ _ => IsTy_of_mem_univ hSU) fun _ _ => IsTy_piV
   -- the aux def at the constructor
   have hmk := mk_mem hP hprH hmkH φ hAu hBu ha hb
   have hmk' : MemL M φ (envTs ++ [PTe A B]) (xs ++ [MK M φ AV BV a b]) :=
@@ -198,7 +189,7 @@ theorem cases_eq_true {M : Model V env} (hP : CvalParams M) (hnat : natLitSuppor
   have hι := pc_iota_at hP hprH hmkH hfC hrmC hlpC hfM hrmM φ (E := E) (const_rho dE) hAu hBu
     (by simpa [Level.eval, L1] using hSU) ha hb hF
   have hFab : app (app F a) b = R a b := by
-    simp only [F]; rw [app_lamR_pos Nat.one_ne_zero ha, app_lamR_pos Nat.one_ne_zero hb]
+    simp only [F]; rw [SetModel.app_lamV ha, SetModel.app_lamV hb]
   have eY : R a b = Y := Denotes_functional (hRs a ha b hb).1 dY
   have hl : envTs.length = xs.length := hmx.length
   have dL : Denotes M.cval env φ (push b (push a E0)) lhs

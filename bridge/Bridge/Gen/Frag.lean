@@ -1,5 +1,5 @@
 /- Bridge.Gen.Frag: the generator on DENOTES-3's interface (GenNorm), and `GenOkF`, ONE Bool check that discharges
-every hypothesis of `GenMain.general_frag` (incl. `sigFlatB`).
+every hypothesis of `GenMain.general_frag_M` (incl. `sigFlatB`).
 
 Records (`genFrag`): the program defs (ORIGINAL value; fuel loops as the `Nat.rec` translation, `Prog.genDef`), the
 aux defs `k := lamV Ts rhs` of every aux equation, then every equation of `fragThms kf o = thmsG2 ++ allEqs kf o` as
@@ -75,8 +75,8 @@ def auxHead (t : Thm) : Option (Name × Head) := do
 def liftE (d : Nat) : Nat → Expr → Expr
   | c, .bvar i => .bvar (if i < c then i else i + d)
   | c, .app f a => .app (liftE d c f) (liftE d c a)
-  | c, .lam t b m => .lam (liftE d c t) (liftE d (c + 1) b) m
-  | c, .forallE t b m => .forallE (liftE d c t) (liftE d (c + 1) b) m
+  | c, .lam t b => .lam (liftE d c t) (liftE d (c + 1) b)
+  | c, .forallE t b => .forallE (liftE d c t) (liftE d (c + 1) b)
   | _, e => e
 
 /-- the stored value of an aux def: `λ Ts. rhs`, or for a `casesOn` aux `λ env p. Prod.casesOn p (λ a b. rhs)` -/
@@ -135,7 +135,7 @@ def preOkF (ds : Array Declaration) : Bool :=
   (NanoRDen.opEqT :: bufEqT :: GenTabs.thmsAll).all (hasThm ds) && natPin ds && IndHeads.blocksOk ds fragBlocks &&
   eqPin ds && eqHeadOk
 
-/-- **the generator's check for `general_frag`** -/
+/-- **the generator's check for `general_frag_M`** -/
 def GenOkF (K kf : Nat) (o : List (String × X × X)) (ds : Array Declaration) : Bool :=
   preOkF ds && (progHeadsF kf o).all (fun p => hasDefn ds p && headSc p.2 && p.2.ps.isEmpty) &&
   (allEqs kf o).all (hasThm ds) &&
@@ -282,8 +282,8 @@ theorem kbHeads_of {tab : Tab} {thms : List Thm} (h : kbOkB tab thms = true) : G
   exact this
 
 section
-variable {V : Type w} [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
+variable {V : Type w} [SetTheory V] {ds : Array Declaration} {env : Env}
+  (acc : Stores ds env) (hnat : natLitSupported env = true)
   (M : Model V env)
 include acc hnat
 
@@ -291,17 +291,17 @@ theorem fragPreSem (hpre : preOkF ds = true) : ∀ p ∈ fragPre, HeadSem M p.1 
   simp only [preOkF, Bool.and_eq_true, List.all_eq_true] at hpre
   obtain ⟨⟨⟨⟨⟨hd, -⟩, -⟩, hbl⟩, hep⟩, heh⟩ := hpre
   have hind : IndStored env (IndHeads.blockHeads fragBlocks) :=
-    IndHeads.indStored_blocks V acc hbl (by decide +kernel)
+    IndHeads.indStored_blocks acc hbl
   have hindI : ∀ p ∈ IndHeads.blockHeads fragBlocks, HeadSem M p.1 p.2 := fun p hp =>
     headSem_ind M (hind p hp)
       (List.all_eq_true.mp (show (IndHeads.blockHeads fragBlocks).all (fun p => headSc p.2) = true by
         decide +kernel) p hp)
   have hdefs : ∀ p ∈ NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs, HeadSem M p.1 p.2 :=
-    fun p hp => headSem_defn (stores_of_accepted V acc) M (of_hasDefn (hd p hp))
+    fun p hp => headSem_defn acc M (of_hasDefn (hd p hp))
       (List.all_eq_true.mp (show (NanoDen.defHeads ++ NanoLDen.defHeadsL ++ fragPreDefs).all
         (fun p => headSc p.2) = true by decide +kernel) p hp)
   have hEq : HeadSem M (nm "Eq") eqHead :=
-    headSem_ind M (eq_stored V acc hep _ List.mem_cons_self) (by decide +kernel)
+    headSem_ind M (eq_stored acc hep _ List.mem_cons_self) (by decide +kernel)
   have hprod : ∀ p ∈ GenTabs.headsX, (p.1 = nm "Prod" ∨ p.1 = nm2 "Prod" "mk") →
       p ∈ IndHeads.blockHeads fragBlocks := by decide +kernel
   obtain ⟨h1, h2, h3⟩ := headSem_nat M hnat
@@ -333,7 +333,7 @@ theorem tabOk_frag {K kf o} (h : GenOkF K kf o ds = true) : TabOk M (fragTab (pr
     · exact fragPreSem acc hnat M hpre p hp
     · have := List.all_eq_true.mp hph p hp
       simp only [Bool.and_eq_true] at this
-      exact headSem_defn (stores_of_accepted V acc) M (of_hasDefn this.1.1) this.1.2
+      exact headSem_defn acc M (of_hasDefn this.1.1) this.1.2
   intro n hd hn
   exact lookup_sem hs hn
 
@@ -357,7 +357,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
       infer_sound 40 _ _ (by decide +kernel)
     obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht0 h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyA
     have hrec3 := of_hasThm (hpre.1.1.1.1.2 NanoRDen.opEqT List.mem_cons_self)
-    have := etransfer (stores_of_accepted V acc) hP hnat ht0 h0 (Ts := []) hrec3 (by decide) (by decide)
+    have := etransfer acc hP hnat ht0 h0 (Ts := []) hrec3 (by decide) (by decide)
       (infer_sound 40 _ _ (by decide +kernel)) tyA (infer_sound 40 _ _ (by decide +kernel))
       φ ρ .nil dY hX
     rw [← this]; exact dY
@@ -365,7 +365,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
     have tyB : HasTy (fragTab []) [] [] bufC (.sort AddOne.L1) := infer_sound 40 _ _ (by decide +kernel)
     obtain ⟨Y, -, dY, -, -⟩ := sound hP hnat ht h0 (Γ := []) (φ := φ) (ρ := ρ) (fun _ _ h => by simp at h) tyB
     have hrec := of_hasThm (hpre.1.1.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
-    have := etransfer (stores_of_accepted V acc) hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
+    have := etransfer acc hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
       (infer_sound 40 _ _ (by decide +kernel)) tyB (infer_sound 40 _ _ (by decide +kernel))
       φ ρ .nil dY hX
     have e : trS .bf = bufC := by decide +kernel
@@ -377,7 +377,7 @@ theorem eqsOk_frag (hP : CvalParams M) {K kf o} (h : GenOkF K kf o ds = true) : 
     have hrec := of_hasThm (hpre.1.1.1.1.2 bufEqT (List.mem_cons_of_mem _ List.mem_cons_self))
     have e : trS .bf = bufC := by decide +kernel
     have hX' : Denotes M.cval env φ ρ bufC X := e ▸ hX
-    have := etransfer (stores_of_accepted V acc) hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
+    have := etransfer acc hP hnat ht h0 (Ts := []) hrec (by decide) (by decide +kernel)
       (infer_sound 40 _ _ (by decide +kernel)) (infer_sound 40 _ _ (by decide +kernel)) tyL
       φ ρ .nil hX' dY
     show Denotes M.cval env φ ρ GenBuf.LU64C X
@@ -394,26 +394,6 @@ theorem thmsOk_frag {ds : Array Declaration} {K kf o} (h : GenOkF K kf o ds = tr
   rcases List.mem_append.mp ht with ht | ht
   · exact of_hasThm (hpre.1.1.1.1.2 t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))
   · exact of_hasThm (List.all_eq_true.mp hpt t ht)
-
-/-- **generated + accepted + `GenOkF` ⇒ every run of `m` is its con-leche denotation**, for every program in
-DENOTES-3's fragment. No other hypothesis. -/
-theorem general_gen_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
-    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env)
-    {K kf : Nat} (hok : GenOkF K kf o ds = true) :
-    ∃ M : Model V env, CvalParams M ∧
-      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
-        ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
-          Denotes M.cval env φ ρ (encL inp) x ∧
-          ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  obtain ⟨hpre, -, -, -, hprog, hsf, hkb⟩ := genOkF_parts hok
-  have hpin : natPin ds = true := by simp only [preOkF, Bool.and_eq_true] at hpre; exact hpre.1.1.1.2
-  obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpin
-  have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
-  exact GenMain.general_frag V o accepted hpin
-    (fun M hP => ⟨tabOk_frag accepted hnat M hok, eqsOk_frag accepted hnat M hP hok⟩)
-    (thmsOk_frag hok) hsf (progOk_of hprog) (htabG_frag _)
-    (fun p hp => hp) (fun t ht => List.mem_append_left _ ht) (kbHeads_of hkb) (main_of hprog)
 
 end Bridge.Gen
 

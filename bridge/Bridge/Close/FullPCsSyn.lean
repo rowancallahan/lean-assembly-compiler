@@ -22,13 +22,13 @@ theorem wfk_liftE_cs (d : Nat) : ∀ (e : Expr) (c n : Nat), EngineLam.wfk n e =
     simp only [EngineLam.wfk, Bool.and_eq_true] at h
     simp only [Gen.liftE, EngineLam.wfk, Bool.and_eq_true]
     exact ⟨wfk_liftE_cs d f c n h.1, wfk_liftE_cs d a c n h.2⟩
-  | .lam t b m, c, n, h => by
+  | .lam t b, c, n, h => by
     simp only [EngineLam.wfk, Bool.and_eq_true] at h
     simp only [Gen.liftE, EngineLam.wfk, Bool.and_eq_true]
     refine ⟨wfk_liftE_cs d t c n h.1, ?_⟩
     have := wfk_liftE_cs d b (c + 1) (n + 1) h.2
     rwa [show n + 1 + d = n + d + 1 by omega] at this
-  | .forallE t b m, c, n, h => by
+  | .forallE t b, c, n, h => by
     simp only [EngineLam.wfk, Bool.and_eq_true] at h
     simp only [Gen.liftE, EngineLam.wfk, Bool.and_eq_true]
     refine ⟨wfk_liftE_cs d t c n h.1, ?_⟩
@@ -48,18 +48,10 @@ theorem GP_liftE_cs (d : Nat) : ∀ (e : Expr) (c : Nat), GP e → GP (Gen.liftE
   | .app f a, c, h => by
     rw [GP_app] at h; simp only [Gen.liftE]; rw [GP_app]
     exact ⟨GP_liftE_cs d f c h.1, GP_liftE_cs d a c h.2⟩
-  | .lam t b m, c, h => by
-    have hm : m.pw = .never := by
-      have := h.1; simp only [ecl, Bool.and_eq_true] at this; simpa using this.2
-    have hm' : m = := by cases m; simp_all
-    subst hm'
+  | .lam t b, c, h => by
     rw [GP_lam] at h; simp only [Gen.liftE]; rw [GP_lam]
     exact ⟨GP_liftE_cs d t c h.1, GP_liftE_cs d b (c + 1) h.2⟩
-  | .forallE t b m, c, h => by
-    have hm : m.pw = .never := by
-      have := h.1; simp only [ecl, Bool.and_eq_true] at this; simpa using this.2
-    have hm' : m = := by cases m; simp_all
-    subst hm'
+  | .forallE t b, c, h => by
     rw [GP_pi] at h; simp only [Gen.liftE]; rw [GP_pi]
     exact ⟨GP_liftE_cs d t c h.1, GP_liftE_cs d b (c + 1) h.2⟩
   | .sort _, _, h => h

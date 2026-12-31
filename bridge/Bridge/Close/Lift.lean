@@ -35,7 +35,7 @@ theorem push_insAt (c : Nat) (x y : V) (ρ : BVarIdx → V) :
 def lf : Expr → Bool
   | .bvar _ | .sort _ | .const _ _ | .lit (.natVal _) => true
   | .app f a => lf f && lf a
-  | .lam t b _ | .forallE t b _ => lf t && lf b
+  | .lam t b | .forallE t b => lf t && lf b
   | _ => false
 
 theorem lit_move {cval : Name → (LevelParam → Nat) → V} {env : Env} {φ : LevelParam → Nat} :
@@ -72,17 +72,17 @@ theorem den_liftE {cval : Name → (LevelParam → Nat) → V} {env : Env} {φ :
     simp only [lf, Bool.and_eq_true] at hl
     cases h with
     | app hf ha => exact .app (den_liftE hl.1 hf) (den_liftE hl.2 ha)
-  | .lam t b m, c, ρ, x, Y, hl, h => by
+  | .lam t b, c, ρ, x, Y, hl, h => by
     simp only [lf, Bool.and_eq_true] at hl
     cases h with
-    | lam hA hF hP =>
-      refine .lam (den_liftE hl.1 hA) (fun y hy => ?_) hP
+    | lam hA hF =>
+      refine .lam (den_liftE hl.1 hA) (fun y hy => ?_)
       rw [push_insAt]; exact den_liftE hl.2 (hF y hy)
-  | .forallE t b m, c, ρ, x, Y, hl, h => by
+  | .forallE t b, c, ρ, x, Y, hl, h => by
     simp only [lf, Bool.and_eq_true] at hl
     cases h with
-    | pi hA hB hP =>
-      refine .pi (den_liftE hl.1 hA) (fun y hy => ?_) hP
+    | pi hA hB =>
+      refine .pi (den_liftE hl.1 hA) (fun y hy => ?_)
       rw [push_insAt]; exact den_liftE hl.2 (hB y hy)
   | .lit (.strVal _), _, _, _, _, hl, _ | .fvar _ _, _, _, _, _, hl, _ | .letE _ _ _, _, _, _, _, hl, _
   | .proj _ _ _, _, _, _, _, hl, _ => by simp [lf] at hl

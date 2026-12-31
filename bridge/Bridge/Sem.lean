@@ -15,6 +15,22 @@ open ConLeche ConLeche.SetModel SetTheory
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
 
+/-- con-leche's sets of functions and functions (`piV`, `lamV` are telescopes of terms in the bridge) -/
+notation "piS" => SetModel.piV
+notation "lamS" => SetModel.lamV
+
+/-- the fibres need not be types for a product to be inhabited -/
+theorem piS_inhab {A : V} {F B : V → V} (h : ∀ x, x ∈ˢ A → F x ∈ˢ B x) : ∃ y, y ∈ˢ piS A B := ⟨_, lamR_mem (v := propN A B) h⟩
+/-- a function that is not the proof point is empty outside its domain -/
+theorem app_out {A f x : V} {B : V → V} (hf : f ∈ˢ piS A B) (hn : f ≠ pt) (hx : ¬ x ∈ˢ A) : app f x = empty := by
+  rw [← eq_graph_app_of_mem_piSet (mem_piSet_of_mem_piV hf hn)]; exact app_graph_of_not_mem hx
+theorem piS_ext {A f g : V} {B : V → V} (hB : ∀ x, x ∈ˢ A → IsTy (B x)) (hf : f ∈ˢ piS A B) (hg : g ∈ˢ piS A B)
+    (h : ∀ x, x ∈ˢ A → app f x = app g x) : f = g := by
+  rw [← lamV_eta hf hB, ← lamV_eta hg hB]; exact lamV_congr h
+/-- a function is the proof point when all its values are -/
+theorem eq_pt_of_app {A f : V} {B : V → V} (hB : ∀ x, x ∈ˢ A → IsTy (B x)) (hf : f ∈ˢ piS A B) (h : ∀ x, x ∈ˢ A → app f x = pt) : f = pt := by
+  rw [← lamV_eta hf hB]; exact lamV_eq_pt h
+
 /-- `Denotes cval env φ ρ e X`: `e` denotes the set `X`.  No rule for `let`, for free variables and for literals that are not numbers. -/
 inductive Denotes (cval : Name → (LevelParam → Nat) → V) (env : Env) (φ : LevelParam → Nat) : (BVarIdx → V) → Expr → V → Prop
   | bvar {ρ : BVarIdx → V} {i : BVarIdx} : Denotes cval env φ ρ (.bvar i) (ρ i)
@@ -235,25 +251,25 @@ theorem Model.of_value {M : Name → List Nat → V} (h : IsModel V M (· ∈ en
 
 /-- the constants of a stream as an `Env` -/
 def envOf (ds : Array Declaration) : Env := ⟨constantsOf ds.toList, []⟩
-/-- the constants of the definitions and theorems of `ds` are found in `env` as declared -/
-def Stores (ds : Array Declaration) (env : Env) : Prop := ∀ pd ∈ ds, ∀ c ∈ pd.constants, env.find? c.name = some c
+/-- the constants of `ds` are found in `env`, with the level parameters and the type that `ds` declares -/
+def Stores (ds : Array Declaration) (env : Env) : Prop :=
+  ∀ pd ∈ ds, ∀ c ∈ pd.constants, ∃ c', env.find? c.name = some c' ∧ c'.toConstantVal = c.toConstantVal
 
 theorem stores_envOf {ds : Array Declaration} (h : envOk (envOf ds) = true) : Stores ds (envOf ds) := fun pd hd _ hc =>
-  (constOk_of h (List.mem_flatMap.mpr ⟨pd, Array.mem_toList_iff.mpr hd, hc⟩)).2.2.2
+  ⟨_, (constOk_of h (List.mem_flatMap.mpr ⟨pd, Array.mem_toList_iff.mpr hd, hc⟩)).2.2.2, rfl⟩
 
 /-- `pd` is a definition or a theorem with the statement `cv` -/
 def Declares (pd : Declaration) (cv : ConstantVal) : Prop :=
   match pd with | .defnDecl cv' _ _ | .thmDecl cv' _ => cv' = cv | _ => False
 
+theorem Declares.constants {pd : Declaration} {cv : ConstantVal} (h : Declares pd cv) : ∃ c, pd.constants = [c] ∧ c.toConstantVal = cv := by
+  cases pd <;> simp only [Declares] at h <;> subst h
+  · simp only [Declaration.constants]; split <;> exact ⟨_, rfl, rfl⟩
+  · exact ⟨_, rfl, rfl⟩
+
 theorem Stores.find {ds : Array Declaration} (h : Stores ds env) {pd : Declaration} (hd : pd ∈ ds) {cv : ConstantVal}
     (hcv : Declares pd cv) : ∃ c, env.find? cv.name = some c ∧ c.toConstantVal = cv := by
-  have h := h pd hd
-  cases pd <;> simp only [Declares] at hcv <;> subst hcv
-  · rename_i cv v hint
-    simp only [Declaration.constants] at h
-    split at h
-    · exact ⟨_, h _ List.mem_cons_self, rfl⟩
-    · exact ⟨_, h _ List.mem_cons_self, rfl⟩
-  · exact ⟨_, h _ List.mem_cons_self, rfl⟩
+  obtain ⟨c, hc, rfl⟩ := hcv.constants
+  exact h pd hd c (by simp [hc])
 
 end Bridge

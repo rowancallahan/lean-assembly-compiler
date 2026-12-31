@@ -87,14 +87,14 @@ theorem lfree_substB {as : List Expr} (has : ∀ a ∈ as, letFree a = true) :
   | .app f a, h => by
     simp only [letFree, Bool.and_eq_true] at h
     simp [substB, letFree, lfree_substB has f h.1, lfree_substB has a h.2]
-  | .sort _, h | .const _ _, h | .lit _, h | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h
+  | .sort _, h | .const _ _, h | .lit _, h | .fvar _ _, h | .lam _ _, h | .forallE _ _, h | .letE _ _ _, h
   | .proj _ _ _, h => by simpa [substB] using h
 
 theorem lfree_piV : ∀ (Ts : List Expr) (B : Expr), (∀ T ∈ Ts, letFree T = true) → letFree B = true →
     letFree (piV Ts B) = true
   | [], _, _, hB => hB
   | T :: Ts, B, hT, hB => by
-    show letFree (.forallE T (piV Ts B) _) = true
+    show letFree (.forallE T (piV Ts B)) = true
     simp [letFree, hT T List.mem_cons_self, lfree_piV Ts B (fun T' h => hT T' (List.mem_cons_of_mem _ h)) hB]
 
 theorem lfree_eqE {u : Level} {S a b : Expr} (hS : letFree S = true) (ha : letFree a = true) (hb : letFree b = true) :
@@ -199,7 +199,7 @@ theorem lfree_ite (s : Sh) : ∀ t ∈ iteThms s, letFree t.stmt = true := by
   intro t ht
   simp only [iteThms, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
-  simp [Thm.stmt, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, piV, Bridge.piN, nev, Bridge.eqE, letFree, lfree_trS,
+  simp [Thm.stmt, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, piV, Bridge.piN, Bridge.eqE, letFree, lfree_trS,
     iteTC, condTC, ltNC, decNC, natBeqC, deqUC, deqNC, Engine.apps, ltC, decC, bleC, natModC, litC, u64ofC, boolC,
     ofNatNatC, eqBC, beqUC, beqNatC, Bridge.Real.Tiny.natC] <;> decide
 

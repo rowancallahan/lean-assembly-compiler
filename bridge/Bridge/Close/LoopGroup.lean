@@ -24,10 +24,10 @@ variable {V : Type w} [SetTheory V]
 
 /-- the prelude's `Nat.rec` (the Nat pin's) and `nrec_zero` / `nrec_succ` (`Close.preludeX`) -/
 structure LoopPre (env : Env) : Prop where
-  nrec : ∃ cR, env.find? (nm2 "Nat" "rec") = some cR ∧ cR.toConstantVal.type.resetMeta = nrecTyD (nm "u") ∧
+  nrec : ∃ cR, env.find? (nm2 "Nat" "rec") = some cR ∧ cR.toConstantVal.type = nrecTyD (nm "u") ∧
     cR.toConstantVal.levelParams = [nm "u"]
-  zero : ∃ cZ, env.find? (nm "nrec_zero") = some cZ ∧ cZ.toConstantVal.type.resetMeta = nrecZeroStmt
-  succ : ∃ cS, env.find? (nm "nrec_succ") = some cS ∧ cS.toConstantVal.type.resetMeta = nrecSuccStmt
+  zero : ∃ cZ, env.find? (nm "nrec_zero") = some cZ ∧ cZ.toConstantVal.type = nrecZeroStmt
+  succ : ∃ cS, env.find? (nm "nrec_succ") = some cS ∧ cS.toConstantVal.type = nrecSuccStmt
 
 theorem LoopPre.extG {env : Env} (h : LoopPre env) {g : List Ent} (hfr : ∀ n ∈ gNames g, env.find? n = none) :
     LoopPre (extG env g) := by

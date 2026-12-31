@@ -47,12 +47,12 @@ theorem auxNameOf_eq {n k : Name} (h : auxNameOf? n = some k) : (n = k.str "eq")
 /-- the constants of a term (those `avoidC` looks at) -/
 def cnsts : Expr → List Name
   | .const n _ => [n]
-  | .app f a | .lam f a _ | .forallE f a _ => cnsts f ++ cnsts a
+  | .app f a | .lam f a | .forallE f a => cnsts f ++ cnsts a
   | _ => []
 
 theorem avoidC_iff {L : Name → Bool} : ∀ {e : Expr}, avoidC L e = true ↔ ∀ n ∈ cnsts e, L n = false
   | .const n _ => by simp [avoidC, cnsts]
-  | .app f a | .lam f a _ | .forallE f a _ => by
+  | .app f a | .lam f a | .forallE f a => by
     simp only [avoidC, Bool.and_eq_true, cnsts, List.mem_append, avoidC_iff (e := f), avoidC_iff (e := a)]
     exact ⟨fun h n hn => hn.elim (h.1 n) (h.2 n), fun h => ⟨fun n hn => h n (.inl hn), fun n hn => h n (.inr hn)⟩⟩
   | .bvar _ | .fvar _ _ | .sort _ | .letE .. | .lit _ | .proj .. => by simp [avoidC, cnsts]
@@ -61,8 +61,8 @@ theorem avoidC_iff {L : Name → Bool} : ∀ {e : Expr}, avoidC L e = true ↔ �
 def allCE (P : Name → Bool) : Expr → Bool
   | .const m _ => P m
   | .app f a => allCE P f && allCE P a
-  | .lam t b _ => allCE P t && allCE P b
-  | .forallE t b _ => allCE P t && allCE P b
+  | .lam t b => allCE P t && allCE P b
+  | .forallE t b => allCE P t && allCE P b
   | .proj _ _ e => allCE P e
   | .lit (.strVal _) => false
   | .letE _ _ _ => false
@@ -77,14 +77,14 @@ theorem noC_of_allC' {P : Name → Bool} {n : Name} (hn : P n = true) :
   | .app f a, h => by
     simp only [allCE, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn f h.1, noC_of_allC' hn a h.2⟩
-  | .lam t b _, h => by
+  | .lam t b, h => by
     simp only [allCE, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn t h.1, noC_of_allC' hn b h.2⟩
-  | .forallE t b _, h => by
+  | .forallE t b, h => by
     simp only [allCE, Bool.and_eq_true] at h
     simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC' hn t h.1, noC_of_allC' hn b h.2⟩
   | .proj _ _ e, h => by simp only [allCE] at h; simp only [noC]; exact noC_of_allC' hn e h
-  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ => by simp [noC]
+  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ | .lit (.byteArrayVal _), _ => by simp [noC]
   | .lit (.strVal _), h => by simp [allCE] at h
   | .letE _ _ _, h => by simp [allCE] at h
 

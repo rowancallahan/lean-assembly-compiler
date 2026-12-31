@@ -319,7 +319,7 @@ theorem df_append {α : Type} {reads keys : α → List Name} :
 
 theorem avoidC_of_cnsts {L : Name → Bool} : ∀ {e : Expr}, (∀ n ∈ cnsts e, L n = false) → avoidC L e = true
   | .const n _, h => by simp [avoidC, h n (by simp [cnsts])]
-  | .app f a, h | .lam f a _, h | .forallE f a _, h => by
+  | .app f a, h | .lam f a, h | .forallE f a, h => by
     simp only [cnsts, List.mem_append] at h
     simp only [avoidC, Bool.and_eq_true]
     exact ⟨avoidC_of_cnsts fun n hn => h n (.inl hn), avoidC_of_cnsts fun n hn => h n (.inr hn)⟩
@@ -386,7 +386,7 @@ positions in `[i, i + size x)` (`N_cnsts`). An engine-typed term has a table hea
 theorem cnsts_of_avoidC {L : Name → Bool} : ∀ {e : Expr}, avoidC L e = true → ∀ n ∈ cnsts e, L n = false
   | .const m _, h, n, hn => by
     simp only [cnsts, List.mem_singleton] at hn; subst hn; simpa [avoidC] using h
-  | .app f a, h, n, hn | .lam f a _, h, n, hn | .forallE f a _, h, n, hn => by
+  | .app f a, h, n, hn | .lam f a, h, n, hn | .forallE f a, h, n, hn => by
     simp only [avoidC, Bool.and_eq_true] at h
     simp only [cnsts, List.mem_append] at hn
     exact hn.elim (cnsts_of_avoidC h.1 n) (cnsts_of_avoidC h.2 n)

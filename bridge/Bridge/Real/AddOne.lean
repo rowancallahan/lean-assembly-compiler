@@ -32,7 +32,7 @@ def L1 : Level := .succ .zero
 def L2 : Level := .succ L1
 def L3 : Level := .succ L2
 
-abbrev piV := piN
+abbrev piV (Ts : List Expr) (B : Expr) : Expr := piN Ts B
 def apps (f : Expr) : List Expr → Expr
   | [] => f
   | a :: as => apps (.app f a) as

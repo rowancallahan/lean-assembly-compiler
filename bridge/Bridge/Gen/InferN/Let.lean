@@ -12,7 +12,7 @@ theorem substB_sc0 (d : List Expr) : ∀ {e : Expr}, sc 0 e = true → substB d 
   | .app f a, h => by
     simp only [sc, Bool.and_eq_true] at h
     simp only [substB, substB_sc0 d h.1, substB_sc0 d h.2]
-  | .sort _, _ | .const _ _, _ | .lit _, _ | .fvar _ _, _ | .lam _ _ _, _ | .forallE _ _ _, _
+  | .sort _, _ | .const _ _, _ | .lit _, _ | .fvar _ _, _ | .lam _ _, _ | .forallE _ _, _
   | .letE _ _ _, _ | .proj _ _ _, _ => rfl
 
 section

@@ -43,31 +43,6 @@ theorem find_extL_ne : ∀ (L : List (List Ent)) (env : Env) {m : Name}, m ∉ r
     show (extL (extG env g) gs).find? m = _
     rw [find_extL_ne gs _ h.2, find_extG_ne h.1]
 
-theorem findProj_extG : ∀ (g : List Ent) (env : Env), (∀ m ∈ gNames g, env.find? m = none) → (gNames g).Nodup →
-    ∀ T i, (extG env g).findProj? T i = env.findProj? T i
-  | [], _, _, _, _, _ => rfl
-  | e :: es, env, hfr, hnd, T, i => by
-    simp only [gNames, List.map_cons] at hfr hnd
-    obtain ⟨hn, hnd'⟩ := List.nodup_cons.mp hnd
-    have hfe : env.find? e.ci.name = none := by rw [Ent.ci_name]; exact hfr _ List.mem_cons_self
-    show (extG (ext env e.ci) es).findProj? T i = _
-    rw [findProj_extG es _ (fun m hm => by
-      rw [find_ext_ne (by rw [Ent.ci_name]; exact fun h => hn (h ▸ hm))]
-      exact hfr m (List.mem_cons_of_mem _ hm)) hnd' T i]
-    exact findProj_ext hfe (by cases e <;> exact fun _ h => nomatch h) T i
-
-theorem findProj_extL : ∀ (L : List (List Ent)) (env : Env), (∀ m ∈ recNames L, env.find? m = none) →
-    (recNames L).Nodup → ∀ T i, (extL env L).findProj? T i = env.findProj? T i
-  | [], _, _, _, _, _ => rfl
-  | g :: gs, env, hfr, hnd, T, i => by
-    simp only [recNames, List.flatMap_cons] at hfr hnd
-    obtain ⟨hg, hgs, hdis⟩ := List.nodup_append.mp hnd
-    show (extL (extG env g) gs).findProj? T i = _
-    rw [findProj_extL gs _ (fun m hm => by
-      rw [find_extG_ne (fun h => hdis _ h _ hm rfl)]
-      exact hfr m (List.mem_append_right _ hm)) hgs T i]
-    exact findProj_extG g env (fun m hm => hfr m (List.mem_append_left _ hm)) hg T i
-
 theorem mem_recDs {x : Declaration} : ∀ {L : List (List Ent)} {ds : Array Declaration}, x ∈ ds → x ∈ recDs ds L
   | [], _, h => h
   | g :: gs, ds, h => by
@@ -108,23 +83,20 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     (hnoN : noC (trName nS) (tr (sRemap nS cj rest.length s)) = true)
     (hnoR : noCs (fun m => (recNames (Ls.map RK.toG)).contains m) (tr (sRemap nS cj rest.length s)) = true) :
     SuccTyped M nS cj rest res s := by
-  refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) (isu := isu) hcj hws hms (fun φ NV P RV ih hN hPi hR hih => ?_)
+  refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) (isu := isu) hcj hws hms (fun φ NV P RV ih hN hPi hR hRt hih => ?_)
   let R := Ls.map RK.toG
   let T := piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)
   let ρ0 : BVarIdx → V := fun _ => empty
   obtain ⟨hk_notin, hndR⟩ := List.nodup_cons.mp hnd
   -- the loop name, valued by `ih` with one more argument that it ignores
-  obtain ⟨PF, F, dPF, hXm, hFi⟩ := ins_exists hR hN cj (rest.map trS) P ih (by simpa using hcj) (hcl φ) hPi hih
+  obtain ⟨PF, F, dPF, hXm, hFi⟩ := ins_exists hR hRt hN cj (rest.map trS) P ih (by simpa using hcj) (hcl φ) hPi hih
   have dT : Denotes M.cval env φ ρ0 T PF := by
     show Denotes M.cval env φ ρ0 (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) PF
     rw [← mv_map]; exact dPF ρ0
   obtain ⟨M1, hP1, hnat1, htab1, heqs1, hcv1, htr1, hk1, hback1⟩ := val_step hb.hP hb.hnat htab hb.heqs (trName nS)
     T v hint hfn hnF hnE hwT heT hnoC F ⟨_, den_phi hb.hP dT heT, hXm⟩
   have hst1 : Stores (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint)) (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) :=
-    stores_ext hst (c := .defnInfo ⟨trName nS, [], T⟩ v hint) hfn (pd := .defnDecl ⟨trName nS, [], T⟩ v hint)
-      (fun cv hcv => by
-        simp only [Cached.Declaration.Declares] at hcv; subst hcv
-        exact ⟨rfl, rfl, annotOf_self hlT⟩)
+    stores_ext hst (c := .defnInfo ⟨trName nS, [], T⟩ v hint) hfn (pd := .defnDecl ⟨trName nS, [], T⟩ v hint) rfl
   have hne : ∀ m ∈ recNames R, m ≠ trName nS := fun m hm e => hk_notin (e ▸ hm)
   have hfr1 : ∀ m ∈ recNames R, (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)).find? m = none := fun m hm => by
     rw [find_ext_ne (c := .defnInfo ⟨trName nS, [], T⟩ v hint) (hne m hm)]; exact hfr m hm
@@ -211,7 +183,7 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     fun xs hm => MemL.fwd (fun ρ e x h => htr' φ ρ e x (htr1 φ ρ e x h)) hm, fun ρ Y h => ?_⟩
   refine hback1 φ ρ _ _ hnoN (den_restrict (fun m => (recNames R).contains m)
     (fun m hm => find_extL_ne R _ (by simpa using hm)) (fun m hm => hsame' m (by simpa using hm))
-    (findProj_extL R _ hfr1 hndR) hzs.1 hzs.2 h hnoR)
+    hzs.1 hzs.2 h hnoR)
 
 /-! ## the two steps as `StepOut` (the fold's interface) -/
 

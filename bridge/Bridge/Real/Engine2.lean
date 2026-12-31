@@ -15,7 +15,7 @@ variable {V : Type w} [SetTheory V] {env : Env}
 
 /-! ## heads -/
 
-abbrev piV := piN
+abbrev piV (Ts : List Expr) (B : Expr) : Expr := piN Ts B
 
 /-- scoped-ness of a head's declared telescope (decidable) -/
 def headSc (h : Head) : Bool :=

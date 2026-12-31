@@ -78,9 +78,10 @@ theorem pdef_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
   refine defthm_step hP hnat htab heqs n en T v stmt hint hfn hfe hne hnF hnE heF heE hw hwT hwS he heT heS hnoC
     ?_ ?_
   · -- (d): the original value is typed
-    obtain ⟨SV, -, dS0, -, -⟩ := sound hP hnat htab heqs (Γ := []) (φ := fun _ => 0) (ρ := fun _ => empty)
+    obtain ⟨SV, _, dS0, dU0, hSU0⟩ := sound hP hnat htab heqs (Γ := []) (φ := fun _ => 0) (ρ := fun _ => empty)
       (fun _ _ h => by simp at h) (tyOk_sound hres)
-    refine lamV_mem (closed_trS dS0) (ps.map trS) _ (closed_shapes hP hnat htab heqs _ ps hT) (fun xs hm => ?_)
+    cases dU0
+    refine lamV_mem (closed_trS dS0) (IsTy_of_mem_univ hSU0) (ps.map trS) _ (closed_shapes hP hnat htab heqs _ ps hT) (fun xs hm => ?_)
     obtain ⟨Y, SV', -, dtr, dSV', hY⟩ := hbody hP hnat htab heqs acc hfC hlpC hdel _ _ xs hm
     rw [Denotes_functional dSV' (closed_trS dS0 _)] at hY
     exact ⟨Y, dtr, hY⟩

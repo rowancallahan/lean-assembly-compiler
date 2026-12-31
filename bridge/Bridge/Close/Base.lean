@@ -19,8 +19,8 @@ structure Base (eqs : List (Expr × Expr)) {env : Env} (M : Model V env) : Prop 
   hnat : natLitSupported env = true
   heqs : EqsOk M eqs
   fC : ∃ cC : ConstantInfo, env.find? (nm2 "Prod" "casesOn") = some cC ∧
-    cC.toConstantVal.type.resetMeta = pcasesTyD ∧ cC.toConstantVal.levelParams = pcN
-  fM : ∃ cM : ConstantInfo, env.find? (nm "pcases_mk") = some cM ∧ cM.toConstantVal.type.resetMeta = pcasesMkStmt
+    cC.toConstantVal.type = pcasesTyD ∧ cC.toConstantVal.levelParams = pcN
+  fM : ∃ cM : ConstantInfo, env.find? (nm "pcases_mk") = some cM ∧ cM.toConstantVal.type = pcasesMkStmt
   hEq : ∀ φ ρ, ∃ E, Denotes M.cval env φ ρ (.const eqName [L1]) E
   gen : GenStored env
 

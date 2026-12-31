@@ -17,6 +17,6 @@ theorem blockHas_stored {ds : Array Declaration} {env : Env} (hst : Stores ds en
   | .indDecl b _, hp =>
     obtain ⟨c, hc, e⟩ := List.any_eq_true.mp (List.all_eq_true.mp hp cv hcv)
     obtain rfl : c.toConstantVal = cv := by simpa using e
-    exact ⟨c, hst _ hd c hc, rfl⟩
+    exact hst _ hd c hc
 
 end Bridge.Real.Ind

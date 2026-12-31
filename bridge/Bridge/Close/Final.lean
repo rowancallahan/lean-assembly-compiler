@@ -1,15 +1,14 @@
-/- Bridge.Close.Final (CLOSE-B): **the general theorem with ONE prelude acceptance and no per-program checker run.**
+/- Bridge.Close.Final: **the general theorem: any model of the prelude, extended by the program.**
 
-Hypotheses: con-leche accepts the fixed prelude stream `pre` (once, `acc`), and the Bool checks `PreOk pre` and
-`ProgCk K kf o` hold. The env is the prelude's, extended checker-free by the program's records (`envClose`).
-Conclusion: there is a model `M` of that env such that
+Given: a model `M0` of a stream `pre` that passes the Bool check `PreOk`, and a program `o` that passes `ProgCk K kf o`.  The env is the
+prelude's, extended by the program's records (`envClose`); no checker runs on the program.  Result: a model `M` of that env such that
+* `M` has `M0`'s values at the prelude's constants;
 * (δ) every program def `n` of `o` has `Denotes (tr v) (M.cval n)` where `v := (Gen.genDef …).val` is the value the
   generator EMITS: the source value itself for a plain def, and for a fuel loop its `Nat.rec` translation (not the
   source's `Nat.casesOn` + self-call; no Lean theorem relates the two beyond the equations `n.zero`/`n.succ`);
 * every byte list's encoding `encL bs` denotes in `M`;
-* every run of `m` is the con-leche denotation of `tr mainX` at the input. -/
+* every run of `m` is the denotation of `tr mainX` at the input. -/
 import Bridge.Close.Lists
-import Bridge.Close.Prelude
 import Bridge.Close.Names
 import Bridge.Close.Sep
 import Bridge.Gen.Local
@@ -33,65 +32,59 @@ theorem lookup_name {n : Name} {h : Head} : ∀ {L : List (Name × Head)}, L.loo
     · obtain ⟨q, hq, e⟩ := lookup_name hl; exact ⟨q, List.mem_cons_of_mem _ hq, e⟩
 
 theorem thm_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {stmt : Expr}
-    (h : preThmB pre n stmt = true) : ∃ c, env.find? n = some c ∧ c.toConstantVal.type.resetMeta = stmt := by
+    (h : preThmB pre n stmt = true) : ∃ c, env.find? n = some c ∧ c.toConstantVal.type = stmt := by
   obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
   match d, hd, hp with
   | .thmDecl cv v, hd, hp =>
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨c, hf, -, han⟩ := hst _ hd cv rfl
-    exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
+    obtain ⟨c, hf, e⟩ := hst.find hd (cv := cv) rfl
+    exact ⟨c, hp.1 ▸ hf, by rw [e, hp.2]⟩
 
 theorem def0_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {T : Expr}
     (h : preDef0B pre n T = true) :
-    ∃ c, env.find? n = some c ∧ c.toConstantVal.levelParams = [] ∧ c.toConstantVal.type.resetMeta = T := by
+    ∃ c, env.find? n = some c ∧ c.toConstantVal.levelParams = [] ∧ c.toConstantVal.type = T := by
   obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
   match d, hd, hp with
   | .defnDecl cv v hint, hd, hp =>
     simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hp
-    obtain ⟨c, hf, hlp, han⟩ := hst _ hd cv rfl
-    exact ⟨c, hp.1.1 ▸ hf, hlp.trans hp.1.2, by rw [han, hp.2]⟩
+    obtain ⟨c, hf, e⟩ := hst.find hd (cv := cv) rfl
+    exact ⟨c, hp.1.1 ▸ hf, by rw [e, hp.1.2], by rw [e, hp.2]⟩
 
 theorem thm0_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) {n : Name} {stmt : Expr}
     (h : preThm0B pre n stmt = true) :
-    ∃ c, env.find? n = some c ∧ c.toConstantVal.levelParams = [] ∧ c.toConstantVal.type.resetMeta = stmt := by
+    ∃ c, env.find? n = some c ∧ c.toConstantVal.levelParams = [] ∧ c.toConstantVal.type = stmt := by
   obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp h
   match d, hd, hp with
   | .thmDecl cv v, hd, hp =>
     simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hp
-    obtain ⟨c, hf, hlp, han⟩ := hst _ hd cv rfl
-    exact ⟨c, hp.1.1 ▸ hf, hlp.trans hp.1.2, by rw [han, hp.2]⟩
+    obtain ⟨c, hf, e⟩ := hst.find hd (cv := cv) rfl
+    exact ⟨c, hp.1.1 ▸ hf, by rw [e, hp.1.2], by rw [e, hp.2]⟩
 
-/-- the pinned Nat block installs `Nat.rec` at its pinned type -/
-theorem natRec_of_accepted (V : Type w) [SetTheory V] {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env) {block : List ConstantInfo} {nP : Nat}
-    (hmem : Declaration.indDecl block nP ∈ ds) (hpin : basisPinHit block = some .natK) :
-    ∃ cR, env.find? (nm2 "Nat" "rec") = some cR ∧ cR.toConstantVal.type.resetMeta = nrecTyD (nm "u") ∧
+/-- `Nat.rec` is stored at the type the loops read -/
+theorem natRec_stored {pre : Array Declaration} {env : Env} (hst : Stores pre env) (h : preNatRecB pre = true) :
+    ∃ cR, env.find? (nm2 "Nat" "rec") = some cR ∧ cR.toConstantVal.type = nrecTyD (nm "u") ∧
       cR.toConstantVal.levelParams = [nm "u"] := by
-  have h := NatLit.checkDecls_step_mem V accepted hmem natRecA (NatLit.natPin_step hpin natRecA (by
-    show natRecA ∈ [natA, natZeroA, natSuccA, natRecA]; simp))
-  have e := Cached.find?_of_mem_nodup h.2 h.1
-  rw [show natRecA.name = nm2 "Nat" "rec" by decide +kernel] at e
-  exact ⟨natRecA, e, by decide +kernel, by decide +kernel⟩
+  obtain ⟨c, hf, e⟩ := Ind.blockHas_stored hst h _ List.mem_cons_self
+  exact ⟨c, hf, by rw [e], by rw [e]⟩
 
 theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
-    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
-    (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
+    {pre : Array Declaration} (M0 : Model V (envOf pre)) (hP0 : CvalParams M0) (hpreOk : PreOk pre = true)
     {K kf : Nat} (hok : ProgCk K kf o = true) :
-    ∃ M : Model V (envClose envPre kf o), CvalParams M ∧
+    ∃ M : Model V (envClose (envOf pre) kf o), CvalParams M ∧ (∀ n, n ∉ recNames (groupsOf kf o) → M.cval n = M0.cval n) ∧
       (∀ e ∈ o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (envClose envPre kf o) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (M.cval (trName e.1) φ)) ∧
+        Denotes M.cval (envClose (envOf pre) kf o) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val) (M.cval (trName e.1) φ)) ∧
       (∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
         ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
-          Denotes M.cval (envClose envPre kf o) φ ρ (encL inp) x ∧
-          ∀ Y, Denotes M.cval (envClose envPre kf o) φ ρ (encL out) Y →
-            Denotes M.cval (envClose envPre kf o) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
+          Denotes M.cval (envClose (envOf pre) kf o) φ ρ (encL inp) x ∧
+          ∀ Y, Denotes M.cval (envClose (envOf pre) kf o) φ ρ (encL out) Y →
+            Denotes M.cval (envClose (envOf pre) kf o) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
       (∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
-        Denotes M.cval (envClose envPre kf o) φ ρ (encL bs) Y) ∧
+        Denotes M.cval (envClose (envOf pre) kf o) φ ρ (encL bs) Y) ∧
       ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
-        Denotes M.cval (envClose envPre kf o) φ ρ (encL b) Y → Denotes M.cval (envClose envPre kf o) φ ρ (encL b') Y →
+        Denotes M.cval (envClose (envOf pre) kf o) φ ρ (encL b) Y → Denotes M.cval (envClose (envOf pre) kf o) φ ρ (encL b') Y →
         b = b' := by
   simp only [PreOk, Bool.and_eq_true, and_assoc] at hpreOk
-  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hbsep, hskel⟩ := hpreOk
+  obtain ⟨hpre, hcas, hdq, hbase, hdecB, hgen, hideq, hnz0, hns0, hbsep, hskel, henv, hrecB⟩ := hpreOk
   simp only [ProgCk, ProgCk0, Bool.and_eq_true, and_assoc] at hok
   obtain ⟨hdn, hnd, hall, hshape, hthok, hprog, hsf, hkb⟩ := hok
   have hfr : (recNames (groupsOf kf o)).all closeName = true := close_rec hdn
@@ -108,13 +101,12 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
   have hnd' := of_decide_eq_true hnd
   have hpre' := hpre
   simp only [preOkM, Bool.and_eq_true, List.all_eq_true] at hpre'
-  obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpre'.1.1.1.2
-  have hnat : natLitSupported envPre = true := NatLit.natLit_of_accepted V acc hb hpin'
-  obtain ⟨M0, hP0⟩ := model_exists' V pins pre envPre acc
-  have hst0 := stores_of_accepted V acc
-  have hfresh : ∀ n ∈ recNames (groupsOf kf o), envPre.find? n = none := fun n hn =>
-    find_none_of_skel acc (by
-      cases hc : ((Cached.streamSkels pre.toList).map Cached.skelName).contains n with
+  have hnat : natLitSupported (envOf pre) = true := by
+    simp only [preOkM, Bool.and_eq_true] at hpre; exact hpre.1.1.1.2
+  have hst0 : Stores pre (envOf pre) := stores_envOf henv
+  have hfresh : ∀ n ∈ recNames (groupsOf kf o), (envOf pre).find? n = none := fun n hn =>
+    find_none_of_names (by
+      cases hc : ((constantsOf pre.toList).map (·.name)).contains n with
       | false => rfl
       | true =>
         have h1 := List.all_eq_true.mp hskel n (List.contains_iff_mem.mp hc)
@@ -122,32 +114,31 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
         rw [h2] at h1; cases h1)
   -- the prelude's stored `Prod.casesOn` and `pcases_mk`
   simp only [preCasesB, Bool.and_eq_true] at hcas
-  have fC : ∃ cC : ConstantInfo, envPre.find? (nm2 "Prod" "casesOn") = some cC ∧
-      cC.toConstantVal.type.resetMeta = pcasesTyD ∧ cC.toConstantVal.levelParams = pcN := by
+  have fC : ∃ cC : ConstantInfo, (envOf pre).find? (nm2 "Prod" "casesOn") = some cC ∧
+      cC.toConstantVal.type = pcasesTyD ∧ cC.toConstantVal.levelParams = pcN := by
     obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp hcas.1
     match d, hd, hp with
     | .defnDecl cv v hint, hd, hp =>
       simp only [Bool.and_eq_true, beq_iff_eq] at hp
-      obtain ⟨c, hf, hlp, han⟩ := hst0 _ hd cv rfl
-      refine ⟨c, hp.1.1 ▸ hf, ?_, hlp.trans hp.1.2⟩
-      rw [han, hp.2]
-  have fM : ∃ cM : ConstantInfo, envPre.find? (nm "pcases_mk") = some cM ∧
-      cM.toConstantVal.type.resetMeta = pcasesMkStmt := by
+      obtain ⟨c, hf, e⟩ := hst0.find hd (cv := cv) rfl
+      exact ⟨c, hp.1.1 ▸ hf, by rw [e, hp.2], by rw [e, hp.1.2]⟩
+  have fM : ∃ cM : ConstantInfo, (envOf pre).find? (nm "pcases_mk") = some cM ∧
+      cM.toConstantVal.type = pcasesMkStmt := by
     obtain ⟨d, hd, hp⟩ := Array.any_eq_true'.mp hcas.2
     match d, hd, hp with
     | .thmDecl cv v, hd, hp =>
       simp only [Bool.and_eq_true, beq_iff_eq] at hp
-      obtain ⟨c, hf, -, han⟩ := hst0 _ hd cv rfl
-      exact ⟨c, hp.1 ▸ hf, by rw [han, hp.2]⟩
+      obtain ⟨c, hf, e⟩ := hst0.find hd (cv := cv) rfl
+      exact ⟨c, hp.1 ▸ hf, by rw [e, hp.2]⟩
   have hEqS : HeadSem M0 (nm "Eq") Gen.eqHead :=
-    fragPreSemM acc hnat M0 hpre (nm "Eq", Gen.eqHead) (by decide +kernel) (by decide)
-  have G : GenStored envPre := by
+    fragPreSemM hst0 hnat M0 hpre (nm "Eq", Gen.eqHead) (by decide +kernel) (by decide)
+  have G : GenStored (envOf pre) := by
     simp only [preGenB, Bool.and_eq_true] at hgen
     obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hgen
     exact ⟨thm_stored hst0 h1, thm_stored hst0 h2, thm_stored hst0 h3, thm_stored hst0 h4, thm_stored hst0 h5,
       thm_stored hst0 h6⟩
   have hB0 : BB Gen.fragEqs (groupsOf kf o) M0 :=
-    ⟨⟨hP0, hnat, eqsOk_preM acc hnat M0 hP0 hpre, fC, fM, fun φ ρ => ⟨_, hEqS.den φ ρ [L1] (by decide)⟩, G⟩,
+    ⟨⟨hP0, hnat, eqsOk_preM hst0 hnat M0 hP0 hpre, fC, fM, fun φ ρ => ⟨_, hEqS.den φ ρ [L1] (by decide)⟩, G⟩,
       fun g hg p hp hf => absurd (hfresh p.1 (by
         obtain ⟨e, he, hep⟩ := List.mem_filterMap.mp hp
         refine List.mem_flatMap.mpr ⟨g, hg, List.mem_map.mpr ⟨e, he, ?_⟩⟩
@@ -156,7 +147,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
         | t n s pf => simp at hep)) hf⟩
   -- the deq heads
   have hDec : HeadSem M0 (nm "Decidable") decHead := by
-    have hind := IndHeads.indStored_blocks V acc hdecB (by decide +kernel)
+    have hind := IndHeads.indStored_blocks hst0 hdecB
     exact Real.NanoDen.headSem_ind M0 (hind _ List.mem_cons_self) (by decide +kernel)
   have hdeqS : ∀ p ∈ deqHeads, HeadSem M0 p.1 p.2 := by
     intro p hp
@@ -167,7 +158,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
       obtain ⟨⟨hI, hT⟩, hDE⟩ := hideq
       exact ideq_headSem hP0 hnat (def0_stored hst0 hI) (thm0_stored hst0 hT)
         (headSem_defn hst0 M0 (Gen.of_hasDefn hDE) (by decide +kernel)) hDec
-        (fragPreSemM acc hnat M0 hpre (nm "Bool", boolHead) (by decide +kernel) (by decide)) hEqS
+        (fragPreSemM hst0 hnat M0 hpre (nm "Bool", boolHead) (by decide +kernel) (by decide)) hEqS
   -- the table before any record: the prelude's heads
   have htab0 : TabOk M0 (tabB (closeTab (Gen.progHeadsF kf o)) (groupsOf kf o)) := by
     intro n hd hn
@@ -181,7 +172,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
       | some h' =>
         rw [Gen.lookup_append_some _ hl] at hn; cases hn
         exact Gen.lookup_sem (P := fun n h => n ≠ nm "m" → HeadSem M0 n h)
-          (fun p hp hm' => fragPreSemM acc hnat M0 hpre p hp hm') hl hm
+          (fun p hp hm' => fragPreSemM hst0 hnat M0 hpre p hp hm') hl hm
       | none =>
         rw [Gen.lookup_append_none _ hl] at hn
         cases hl2 : deqHeads.lookup n with
@@ -195,10 +186,10 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           rw [e] at this
           exact absurd this hc
   have hku := keyUniq_of hnd'
-  have hLP0 : LoopPre envPre := ⟨natRec_of_accepted V acc hb hpin', thm_stored hst0 hnz0, thm_stored hst0 hns0⟩
+  have hLP0 : LoopPre (envOf pre) := ⟨natRec_stored hst0 hrecB, thm_stored hst0 hnz0, thm_stored hst0 hns0⟩
   have hdeq0 : ∀ t ∈ deqThms, ∃ v, Declaration.thmDecl ⟨t.n, [], t.stmt⟩ v ∈ pre := fun t ht =>
     Gen.of_hasThm (List.all_eq_true.mp hdq t ht)
-  obtain ⟨M', hst', ⟨hB', -⟩, htab', -, -, hδ⟩ := rec_fold (closeTab (Gen.progHeadsF kf o))
+  obtain ⟨M', hst', ⟨hB', -⟩, htab', hkeep, -, hδ⟩ := rec_fold (closeTab (Gen.progHeadsF kf o))
     (fun {env} M => BB Gen.fragEqs (groupsOf kf o) M ∧ LoopPre env) (groupsOf kf o) pre
     (fun g gs hsuf ds env M hst hsub hB htab hfr => by
       obtain ⟨hB, hLP⟩ := hB
@@ -262,7 +253,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     exact Gen.lookup_append_some _ this
   -- every byte list's encoding denotes (typed at the final table)
   have henc : ∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
-      Denotes M'.cval (envClose envPre kf o) φ ρ (encL bs) Y := fun bs φ ρ => by
+      Denotes M'.cval (envClose (envOf pre) kf o) φ ρ (encL bs) Y := fun bs φ ρ => by
     have hty := TabMono.hasTy_mono2 (tab := NanoLDen.tab) (tab' := closeTab (Gen.progHeadsF kf o))
       (eqs := NanoLDen.eqs) (eqs' := Gen.fragEqs)
       (fun n hd h => htabG n hd (by simp [GenTabs.tabG, h]))
@@ -272,8 +263,8 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     exact ⟨Y, dY⟩
   -- distinct byte lists' encodings denote distinct sets (`Close.Sep`, from the stored `bool_sep`)
   have hsep : ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
-      Denotes M'.cval (envClose envPre kf o) φ ρ (encL b) Y →
-      Denotes M'.cval (envClose envPre kf o) φ ρ (encL b') Y → b = b' := by
+      Denotes M'.cval (envClose (envOf pre) kf o) φ ρ (encL b) Y →
+      Denotes M'.cval (envClose (envOf pre) kf o) φ ρ (encL b') Y → b = b' := by
     intro b b' hb φ ρ Y d d'
     have hpre_lk : ∀ {n : Name} {h : Head}, (Gen.fragPre ++ deqHeads).lookup n = some h →
         ∀ ph, closeTab ph n = some h := fun hl ph => by
@@ -293,7 +284,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
         · obtain ⟨h, hh⟩ := Option.isSome_iff_exists.mp (List.all_eq_true.mp (List.all_eq_true.mp hcs t ht) n hn)
           rw [hpre_lk hh, hpre_lk hh]
     obtain ⟨c, fc0, tc⟩ := thm_stored hst0 hbsep
-    have fc : (envClose envPre kf o).find? (nm "bool_sep") = some c := by
+    have fc : (envClose (envOf pre) kf o).find? (nm "bool_sep") = some c := by
       rw [envClose, find_extL_ne _ _ (fun hm => by
         have := List.all_eq_true.mp hfr _ hm
         rw [show closeName (nm "bool_sep") = false by decide +kernel] at this; cases this)]
@@ -301,7 +292,7 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
     exact encL_sep hB'.1.hP hB'.1.hnat hst' htab' hB'.1.heqs hthms' htabG
       (fun t ht => List.mem_append_left _ (List.mem_append_left _ ht)) (fun p hp => List.mem_append_left _ hp)
       (hpre_lk (by decide +kernel) _) (fun t ht => List.mem_append_right _ ht) fc tc φ ρ hb d d'
-  refine ⟨M', hB'.1.hP, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
+  refine ⟨M', hB'.1.hP, hkeep, fun e he φ ρ => ?_, GenMain.general_frag_M o hst' hB'.1.hP hB'.1.hnat htab' hB'.1.heqs
     hthms hsf (Gen.progOk_of hprog) htabG (fun p hp => hp) (fun t ht => List.mem_append_left _ ht)
     (Gen.kbHeads_of hkb) (Gen.main_of hprog), henc, hsep⟩
   obtain ⟨g, hg, hge⟩ := List.any_eq_true.mp (orig_rec hprog hshape e he)
@@ -317,37 +308,30 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
 /-- **the general theorem with the program in `nanoProg`**: as `close_frag`, for the renamed program
 `renameProg o`, and the run of `o`'s `m` is the run of the renamed `m` (`ev_ren`) -/
 theorem close_prog (V : Type w) [SetTheory V] (o : List (String × X × X))
-    {pins : List NatOpPinSet} {pre : Array Declaration} {envPre : Env}
-    (acc : Cached.checkDecls .verified pins pre = .ok envPre) (hpreOk : PreOk pre = true)
+    {pre : Array Declaration} (M0 : Model V (envOf pre)) (hP0 : CvalParams M0) (hpreOk : PreOk pre = true)
     {K kf : Nat} (hok : ProgCkN K kf o = true) :
-    ∃ M : Model V (envClose envPre kf (renameProg o)), CvalParams M ∧
+    ∃ M : Model V (envClose (envOf pre) kf (renameProg o)), CvalParams M ∧
+      (∀ n, n ∉ recNames (groupsOf kf (renameProg o)) → M.cval n = M0.cval n) ∧
       (∀ e ∈ renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
-        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)
+        Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (tr (Gen.genDef e.1 e.2.1 e.2.2).1.val)
           (M.cval (trName e.1) φ)) ∧
       (∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
         ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
-          Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL inp) x ∧
-          ∀ Y, Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL out) Y →
-            Denotes M.cval (envClose envPre kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
+          Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL inp) x ∧
+          ∀ Y, Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL out) Y →
+            Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ (push x ρ) (tr NanoTiny.mainX) Y) ∧
       (∀ (bs : List UInt8) (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ Y,
-        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL bs) Y) ∧
+        Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL bs) Y) ∧
       ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
-        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL b) Y →
-        Denotes M.cval (envClose envPre kf (renameProg o)) φ ρ (encL b') Y → b = b' := by
+        Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL b) Y →
+        Denotes M.cval (envClose (envOf pre) kf (renameProg o)) φ ρ (encL b') Y → b = b' := by
   simp only [ProgCkN, Bool.and_eq_true, List.all_eq_true] at hok
   obtain ⟨hb, hok⟩ := hok
   have hok' : ProgCk K kf (renameProg o) = true := by
     simp only [ProgCk, Bool.and_eq_true]; exact ⟨renamed_names o, hok⟩
-  obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := close_frag V (renameProg o) acc hpreOk hok'
-  refine ⟨M, hP, hδ, fun inp out hev => hden inp out ?_, henc, hsep⟩
+  obtain ⟨M, hP, hkeep, hδ, hden, henc, hsep⟩ := close_frag V (renameProg o) M0 hP0 hpreOk hok'
+  refine ⟨M, hP, hkeep, hδ, fun inp out hev => hden inp out ?_, henc, hsep⟩
   have := ev_ren o (fun n hn h => absurd h (by simpa using hb n hn)) hev
   rwa [show NanoTiny.mainX = .app (.c "m" []) (.bv 0) from rfl, renX_mainX] at this
-
-/-- **the one prelude fact**: con-leche (`.verified`, `closePins`) accepts the prelude declaration list `pre` as
-`envPre`, and `pre` contains what the theorem needs (`PreOk`). Any such list will do. The concrete one is
-`closePre` of Testing/denotes_real/tinyg.ndjson (Close/Prelude.lean), and check_prelude.sh checks this fact on it once. -/
-structure PreludeOk (pre : Array Declaration) (envPre : Env) : Prop where
-  acc : Cached.checkDecls .verified closePins pre = .ok envPre
-  ok : PreOk pre = true
 
 end Bridge.Close

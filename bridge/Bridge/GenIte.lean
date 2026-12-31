@@ -30,7 +30,7 @@ def prodMkHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), 
 def lu1 : Name := nm "u_1"
 
 def headsEq : List (Name × Head) :=
-  [(nm "Eq", ⟨[lu], [.sort pu, .bvar 0, .bvar 1], .sort .zero⟩),
+  [(nm "Eq", ⟨[nm "u_1"], [.sort (.param (nm "u_1")), .bvar 0, .bvar 1], .sort .zero⟩),
    (nm "DecidableEq", ⟨[lu], [.sort pu], .sort (.max (.succ .zero) pu)⟩),
    (nm2 "BEq" "beq", ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩),
    (nm "instBEqOfDecidableEq", ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],

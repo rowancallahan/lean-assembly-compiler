@@ -6,8 +6,6 @@
   `NanoLDen.tabL`, `NanoLDen.thmsP`, `NanoLDen.eqs`).
 Such checks are evaluated by `#eval` on the parsed stream (not kernel-reduced: DENOTES_GENERAL §4, risk 1). -/
 import Bridge.Real.NanoDen
-import Bridge.Real.NatPin
-import Bridge.Real.NatLit
 import Bridge.Real.NanoRDen
 import Bridge.Real.IndHeads
 import Bridge.Real.NanoLDen
@@ -19,6 +17,9 @@ open Bridge.Real.NanoDen
 
 universe w
 variable {V : Type w} [SetTheory V]
+
+/-- the stream has con-leche's `Nat` -/
+def natPin (ds : Array Declaration) : Bool := natLitSupported (envOf ds)
 
 def hasDefn (ds : Array Declaration) (p : Name × Head) : Bool :=
   ds.any fun | .defnDecl cv _ _ => cv == ⟨p.1, p.2.ps, piV p.2.Ts p.2.B⟩ | _ => false
@@ -73,15 +74,5 @@ theorem lookup_sem {P : Name → Head → Prop} {n : Name} {h : Head} :
     split at hl
     · rename_i hb; cases hl; rw [beq_iff_eq] at hb; rw [hb]; exact hL p List.mem_cons_self
     · exact lookup_sem (fun q hq => hL q (List.mem_cons_of_mem _ hq)) hl
-
-section
-variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Cached.checkDecls .verified pins ds = .ok env) (hnat : natLitSupported env = true)
-  (M : Model V env)
-include acc hnat
-
-
-end
-
 
 end Bridge.Gen
