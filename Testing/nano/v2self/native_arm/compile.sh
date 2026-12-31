@@ -6,7 +6,7 @@ set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 [ $# -eq 1 ] || { echo "usage: compile.sh prog.lean > prog.a64" >&2; exit 2; }
 S=$D/shim_arm
-if [ ! -x "$S" ]; then
+if [ ! "$S" -nt "$D/../run/shim/shim_arm.c" ]; then   # missing, or older than its source
   case $(uname -m) in
     arm64|aarch64) cc -O2 "$D/../run/shim/shim_arm.c" -o "$S" ;;
     *) aarch64-linux-gnu-gcc -O2 -static "$D/../run/shim/shim_arm.c" -o "$S" ;;

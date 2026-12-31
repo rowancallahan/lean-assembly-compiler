@@ -4,7 +4,7 @@
 set -euo pipefail
 E=$(mktemp); trap 'rm -f "$E"' EXIT
 if [ "$("$1/sx" "$1/B2.x86" < "$2" 2> /dev/null | head -c 1 | wc -c)" = 1 ]; then echo accepted; exit 0; fi
-r=0; w=$("$1/sx" "$1/why.x86" < "$2" 2> "$E") || r=$?
+r=0; w=$(env -u NANO_ACCEPTED "$1/sx" "$1/why.x86" < "$2" 2> "$E") || r=$?
 if [ $r = 0 ]; then
   if [ "$w" = accepted ]; then echo 'the code of this program is longer than 262,143 instructions, the most that nano writes: it must be divided'; else echo "$w"; fi
   exit 0
