@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# faults.sh OUT CHK NANO: planted mistakes in the programs must be noticed by fuzz.py. The Lean text that `paint` and `desk` are compared with stays the right one. UNPROVEN test glue.
+set -euo pipefail
+export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) C=$(cd "$2" && pwd) N=$(cd "$3" && pwd)
+one() { set -euo pipefail; IFS='|' read -r t a b <<< "$1"; d=$(mktemp -d "$O/fault.XXXX"); mkdir "$d/w"; V=$N/Testing/nano/v2self; cp "$O"/w/*.x86 "$d/w/"
+  cat "$H/../nano/lib/tree.lean" "$H/../nano/$t.lean" | A="$a" B="$b" python3 -c 'import os, sys; t = sys.stdin.read(); a = os.environ["A"]; assert t.count(a) == 1, (t.count(a), a); sys.stdout.write(t.replace(a, os.environ["B"]))' > "$d/w/$t.lean"
+  "$O/w/nanorun" "$V/B2.bin" "$d/w/$t.lean" "$d/w/$t.rv" 1024 2> /dev/null; [ -s "$d/w/$t.rv" ] || { echo "BAD  nano refuses $1"; exit 1; }; "$O/w/nanorun" "$O/w/jx86.bin" "$d/w/$t.rv" "$d/w/$t.x86" 1024 2> /dev/null
+  if "$H/fuzz.py" "$d" "$C" "$N" 200 7 > "$d/log" 2>&1; then echo "BAD  not noticed: $1"; exit 1; fi; grep -q "AssertionError: BAD $t" "$d/log" || { echo "BAD  another reason: $1"; tail -3 "$d/log" | cut -c1-300; exit 1; }; rm -r "$d"; echo "ok   noticed: $1"; }
+export -f one
+xargs -P 4 -d '\n' -I{} bash -c 'one "$1"' _ {} <<'L'
+step|80 ≤ (if k == 22|79 ≤ (if k == 22
+step|if c < 16 &&|if c < 17 &&
+step|if f + 1 < c then f else f - 1|if f + 2 < c then f else f - 1
+step|if q == t then cpy 124 x (p + 4) q o|if q == t then cpy 124 x (p + 8) q o
+step|else swap x 0 (spot 31 x 160 0) t e|else swap x 0 t (spot 31 x 160 0) e
+step|k == 106 && s + 2 < l4 x 520|k == 106 && s + 1 < l4 x 520
+step|if s < 20 then 0 else s - 20|if s < 19 then 0 else s - 20
+paint|row n x t q (w - w / 2) h y|row n x t q (w / 2) h y
+paint|if y < h / 2 then row|if y ≤ h / 2 then row
+paint|if q < b then ink x 528|if q ≤ b then ink x 528
+paint|(tim x j) ((i - c) % w / 2)|(tim x j) ((i - c) % w)
+desk|(y + h / 2) (h - h / 2)|(y + h / 2) (h / 2)
+desk|l4 x 8 != 160|l4 x 8 != 159
+desk|rd x 529 + 4;|rd x 529 + 5;
+L

@@ -1,0 +1,112 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! # The window manager as it is meant: read this first
+Nothing here is compiled for the machine. That the programs in desk/nano do this is proved in desk/proofs. -/
+namespace Desk
+/-- what a pane shows: the number of a file, 0 for the list of files; and where in it: the line on top, the line chosen, or how large a picture is -/
+structure Pane where
+  what : Nat
+  pos : Nat
+  deriving DecidableEq
+/-- the layout -/
+inductive Tree where
+  | pane (p : Pane)
+  | beside (l r : Tree)
+  | above (l r : Tree)
+  deriving DecidableEq
+/-- the time of the last tick, 16 bytes as the firmware gives them; which pane has the focus, counted from the left and from above; the layout -/
+structure State where
+  time : List UInt8
+  focus : Nat
+  tree : Tree
+inductive Event where
+  | key (k : Nat)
+  | tick (time : List UInt8)
+/-- what is known of the files: how many, with the list; of each one the kind (0 list, 1 clock, 2 picture, 3 text) and how many lines -/
+structure Files where
+  count : Nat
+  kind : Nat → Nat
+  lines : Nat → Nat
+def list : Pane := ⟨0, 0⟩
+
+/-! ## The layout -/
+namespace Tree
+/-- the panes, in their order -/
+def panes : Tree → List Pane
+  | pane p => [p]
+  | beside l r | above l r => l.panes ++ r.panes
+def count (t : Tree) : Nat := t.panes.length
+/-- pane `i` becomes what `f` says -/
+def change (f : Pane → Tree) : Tree → Nat → Tree
+  | pane p, _ => f p
+  | beside l r, i => if i < l.count then beside (l.change f i) r else beside l (r.change f (i - l.count))
+  | above l r, i => if i < l.count then above (l.change f i) r else above l (r.change f (i - l.count))
+/-- without pane `i`: its neighbour gets the room -/
+def close : Tree → Nat → Tree
+  | pane _, _ => pane list
+  | beside l r, i => if l.count = 1 ∧ i = 0 then r else if r.count = 1 ∧ i = l.count then l else if i < l.count then beside (l.close i) r else beside l (r.close (i - l.count))
+  | above l r, i => if l.count = 1 ∧ i = 0 then r else if r.count = 1 ∧ i = l.count then l else if i < l.count then above (l.close i) r else above l (r.close (i - l.count))
+def swap (t : Tree) (i j : Nat) : Tree :=
+  let p := t.panes.getD i list; let q := t.panes.getD j list
+  (t.change (fun _ => pane q) i).change (fun _ => pane p) j
+end Tree
+structure Rect where
+  (x y w h : Nat)
+  deriving DecidableEq
+/-- does pixel (`a`, `b`) lie in it? -/
+def Rect.has (r : Rect) (a b : Nat) : Bool := (r.x ≤ a && a < r.x + r.w) && (r.y ≤ b && b < r.y + r.h)
+/-- the rectangle of each pane, in their order, if the layout has the room `r` -/
+def Tree.rects : Tree → Rect → List Rect
+  | .pane _, r => [r]
+  | .beside l q, r => l.rects ⟨r.x, r.y, r.w / 2, r.h⟩ ++ q.rects ⟨r.x + r.w / 2, r.y, r.w - r.w / 2, r.h⟩
+  | .above l q, r => l.rects ⟨r.x, r.y, r.w, r.h / 2⟩ ++ q.rects ⟨r.x, r.y + r.h / 2, r.w, r.h - r.h / 2⟩
+
+/-! ## Events -/
+/-- a pane gets a key -/
+def Pane.key (F : Files) (p : Pane) (k : Nat) : Pane :=
+  if F.kind p.what = 0 then      -- the list: j, k, Enter
+    if k = 13 then ⟨p.pos + 1, 0⟩ else ⟨0, if k = 106 ∧ p.pos + 2 < F.count then p.pos + 1 else if k = 107 then p.pos - 1 else p.pos⟩
+  else if k = 113 then ⟨0, p.what - 1⟩      -- q
+  else if F.kind p.what = 2 then ⟨p.what, if k = 43 ∧ p.pos < 7 then p.pos + 1 else if k = 45 then p.pos - 1 else p.pos⟩      -- + -
+  else if F.kind p.what = 3 then ⟨p.what, if k = 106 ∧ p.pos + 1 < F.lines p.what then p.pos + 1 else if k = 107 then p.pos - 1 else if k = 32 ∧ p.pos + 20 < F.lines p.what then p.pos + 20 else if k = 98 then p.pos - 20 else p.pos⟩      -- j k space b
+  else p
+/-- the manager's keys: Tab, Ctrl-V, Ctrl-S, Ctrl-W, Ctrl-X; all others go to the pane with the focus. The screen has `w` x `h` pixels -/
+def next (F : Files) (w h : Nat) (s : State) : Event → State
+  | .tick t => { s with time := t }
+  | .key k =>
+    let n := s.tree.count
+    let r := (s.tree.rects ⟨0, 0, w, h⟩).getD s.focus ⟨0, 0, 0, 0⟩
+    if k = 9 then { s with focus := if s.focus + 1 < n then s.focus + 1 else 0 }
+    else if k = 22 then if n < 16 ∧ 80 ≤ r.w then { s with focus := s.focus + 1, tree := s.tree.change (fun p => .beside (.pane p) (.pane list)) s.focus } else s
+    else if k = 19 then if n < 16 ∧ 80 ≤ r.h then { s with focus := s.focus + 1, tree := s.tree.change (fun p => .above (.pane p) (.pane list)) s.focus } else s
+    else if k = 23 then { s with focus := if s.focus + 1 < n then s.focus else s.focus - 1, tree := s.tree.close s.focus }
+    else if k = 24 then if n = 1 then s else let j := if s.focus + 1 < n then s.focus + 1 else 0; { s with focus := j, tree := s.tree.swap s.focus j }
+    else { s with tree := s.tree.change (fun p => .pane (p.key F k)) s.focus }
+/-- after many events, the first one first -/
+def after (F : Files) (w h : Nat) (s : State) (es : List Event) : State := es.foldl (next F w h) s
+
+/-! ## The picture -/
+/-- a colour: red * 65536 + green * 256 + blue; what is above is not used -/
+abbrev Colour := UInt64
+/-- pixel (`a`, `b`) of a pane of `w` x `h` pixels. Every function of this kind can be a pane -/
+abbrev Drawing := Nat → Nat → Nat → Nat → Colour
+/-- the picture of a layout: `draw i` is what pane `i` draws, in its own rectangle, from its own corner on -/
+def picture (draw : Nat → Drawing) (rs : List Rect) (a b : Nat) : Colour :=
+  match rs.findIdx? (·.has a b) with
+  | some i => let r := rs.getD i ⟨0, 0, 0, 0⟩; draw i r.w r.h (a - r.x) (b - r.y)
+  | none => 0
+
+/-! ## The bytes of a state -/
+def node (k w s : Nat) : List UInt8 := [k.toUInt8, w.toUInt8, s.toUInt8, (s / 256).toUInt8]
+def Tree.bytes : Tree → List UInt8
+  | .pane p => node 0 p.what p.pos
+  | .beside l r => node 1 0 0 ++ l.bytes ++ r.bytes
+  | .above l r => node 2 0 0 ++ l.bytes ++ r.bytes
+def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
+def State.bytes (s : State) : List UInt8 := pad 160 (s.time ++ s.focus.toUInt8 :: List.replicate 15 0 ++ s.tree.bytes)
+/-- what every state that can be reached is like -/
+structure State.Ok (F : Files) (s : State) : Prop where
+  time : s.time.length = 16
+  focus : s.focus < s.tree.count
+  few : s.tree.count ≤ 16
+  small : ∀ p ∈ s.tree.panes, p.what < F.count ∧ p.pos < 65535
+end Desk
