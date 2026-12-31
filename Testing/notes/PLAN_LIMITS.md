@@ -71,5 +71,46 @@ So "read only the fields a case names" saves one place per name, and "cases shar
 A and B are rewriting only: parser, ownership and back ends stay as they are. C helps every program with structures: no copies, so less code and faster; the back ends stay too, but the parser's proof and the kernel certificate change.
 **Recommended:** A first (the smallest change; it also makes every `match` on a variable cheaper), then B if 19 is not enough. C only if structures shall become cheaper everywhere; I would first read what `Expr` needs. To check before A: ownership when the variable has a `Buf` field and is used again behind the `match`.
 
+**Decided** (2026-12-31): C, approved by the owner, after the room check. A is built and proved (18 constructors instead of 13, 3,956 bytes; I had estimated 19 and 300), but stays out: commit 2a76f6a1d.
+
+## 5. All limits that a big program meets
+Asked for because pieces of lean-svg and lean-align shall compile (TARGETS.md on keep_round1_targets). Plan only.
+
+**M: places a def has now, and would have if places were given back** (largest def of each program, counted in the parser's tree; before the ownership stage adds places for lists without a name):
+
+| program | bytes, defs | now | arms of an `if` share places | also given back after their scope |
+|---|--:|--:|--:|--:|
+| nano itself | 305,885; 785 | 78 | 59 | 59 |
+| awk | 71,402; 234 | 116 | 111 | 111 |
+| sed | 49,251; 113 | 90 | 66 | 66 |
+| grep | 28,047; 66 | 90 | 42 | 42 |
+| diff, patch, band step, PNG writer | up to 14,515 | 35, 46, 32, 13 | 35, 39, 32, 13 | the same |
+
+The second step wins nothing here, sharing between arms wins from nothing to a half. These programs were written with the limit in mind. How much svg's defs with 522, 1,121 and 1,350 names would win is **not known**: what counts is how many names are in scope at one moment, and that number has not been measured. Measure it before building anything here.
+
+| limit | where | way to raise it | bytes | proof, trusted text | speed |
+|---|---|---|--:|---|---|
+| **250 places in a def** | `g38` (`s < 251`, `q < 251`): a load reaches 2,048 bytes to each side of the frame pointer, and only one side is used for `let`s | a. C (section 4): structures are not copied | some 100 | decided | faster |
+| | | b. arms share places: `pExpr` gives the `else` the same first place as the `then` | under 100 | 2 lines of `ParSpec`, trusted; proofs of the parser and of ownership (a place then has two writers); 1 to 2 weeks | same |
+| | | **c. the frame pointer stands in the middle: about 500 places, each still one instruction** | 100 to 300 | no trusted text. `g24`, `g29`, `g38` and their proofs (`GenRef`, `NdCG*`, `TmGood`); ARM reaches only 256 bytes downwards in one instruction, so its translator must be read first; 1 to 2 weeks | RISC-V and x86-64 same; ARM perhaps slower |
+| | | d. two instructions for far places: no limit | 500 | every lemma about a load or store gets two cases; 3 weeks | slower for far places only |
+| 250 words pushed at once | new with the room check (PLAN_ROOM.md) | a larger R: 4,000 bytes for 500 words | 0 | a number; the headlines keep their words | same; R bytes more memory |
+| **2,048 defs** | parser's table, `d2`; `gen_layout.py` writes it from one number, up to 4,096 | set it to 4,096 | about 0 | the proofs read the number from the layout; probably only a rebuild. 200 KB more work memory | the time grows with the square of the defs: 2,047 take 5.4 s, twice as many 21 s |
+| 8,192 parameter codes, all defs together | the same table, 4 for each def | grows with it | 0 | the same | |
+| 4,096 pieces of open work, 4,096 finished ones, 16,384 nodes, 1,024 names in scope, 8,192 tuple types | parser's tables; M: the largest def above has 1,127 nodes | the same script, other numbers | about 0 | a rebuild, if the proofs use the layout's names for them too (not checked) | same |
+| **1 MiB of code** | `jal` reaches 1 MiB: `g14`, `g42`, `JArmTop`, `JX86` | the room check first: a sixth less code. Then far jumps with a stop on the way (PLAN_SIZE.md, (ii)): 2 MiB | 0 to 1,000 | 2 to 3 weeks | one jump more per far call |
+| **1 MiB of input, and of program text** | `Spec.maxInput = 2 ^ 20` | **frozen: the owner decides.** One number in `Spec/Top.lean` for both, because the compiler is itself a program with an input | 0 | about 20 files name the bound (M). The words in the lexer's list and the time of the rewriting stages have to be looked at again | not known; some deep forms take minutes at 512 KB |
+| 126 texts, 100,000 bytes of text together | names of one byte; the parser's nodes | names of two bytes; section 2 | 300 | 100 lines | same |
+| 244 constructors | Lean's own limit | none | | | |
+
+**Order I recommend**
+1. LIMITS (sections 1 and 2) and the room check, as decided.
+2. C.
+3. Count the names in scope for the 8 large defs. Up to about 500: way c, no trusted text changes. If the arms make the number large: way b. Both together only if needed. Way d last.
+4. 4,096 defs, only when a program needs it: cheap at any time.
+5. Far jumps, when a program or nano itself passes about 900,000 bytes after the room check.
+6. The input: a question for the owner when a target needs it. svg's text (1,058 KB with its tables) is just above 1 MiB, but the whole program needs files as well and cannot run anyway.
+All sizes and times in this section are estimates unless marked M.
+
 ## Order
-1 and 2 are built. Then 4 (A, perhaps B), then 3 (a to c), then the count for the shared arms.
+1 and 2 are built. Then the room check, C (section 4), and section 5 as written there. Section 3 when a program needs it.
