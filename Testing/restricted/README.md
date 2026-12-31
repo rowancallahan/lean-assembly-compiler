@@ -49,6 +49,10 @@ until the first step that leaves User mode, that step included.
 * Only steps that end `.ok`. Not covered: the model's errors `User` (`internal_error`,
   unimplemented), `Assertion`, `Unreachable` (missing register), `OutOfMemoryRange`, `Exit`.
   See ERRORS.md.
+* Stores to devices that the model keeps in registers (CLINT: `mtimecmp`, the MSI bit of `mip`;
+  HTIF: the `htif_*` registers) are not covered by any statement: nothing here says that a User
+  program cannot set the timer or end the machine. They pass the same PMP check, so a region that
+  does not touch their addresses should block them; that is not proved.
 * `QuietHooks` is assumed: the model declares `plat_term_write`, `load_reservation`,
   `cancel_reservation`, `get_16_random_bits` as bare axioms, which could do anything. Assumed only:
   they change none of the registers above, nor mstatus but FS, VS, SD.
