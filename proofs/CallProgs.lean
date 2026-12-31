@@ -34,6 +34,8 @@ theorem keys_are (k : Nat) (n : Text) (h : ∀ m ∈ ((Prompt.all []).map (·.1)
 /-- what the program of the tool `n` gives on this input: its status and its output, as `t` says -/
 def Gives (n : Text) (t : Tool) (x : Text) (args files : List Text) (inp : Text) : Prop := prog (progOf n) x ≠ [] ∧ decode (placeOf n) (prog (progOf n) x) = t args files inp
 theorem gives_head {n : Text} {t : Tool} {x : Text} {args files : List Text} {inp : Text} (hp : placeOf n = 102) (h : prog (progOf n) x = (t args files inp).1 :: (t args files inp).2) : Gives n t x args files inp := ⟨by rw [h]; simp, by rw [h, hp]; rfl⟩
+/-- the tools that take only words -/
+def onlyWords : List Text := [txt "basename", txt "cal", txt "dirname", txt "echo", txt "expr", txt "false", txt "help", txt "printf", txt "test", txt "true"]
 /-- **the tool `n` is what the specification calls `t`, and its program gives what `t` says**: for up to 250 words, and an input -/
 structure Only (n : Text) (t : Tool) : Prop where
   tool : toolFor n = some t
