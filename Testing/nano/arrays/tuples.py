@@ -38,6 +38,18 @@ HAND={ # by hand
 "Bool as number":"def f (a : UInt64) : UInt64 × Bool := (a, 1)\ndef m (x : List UInt8) : List UInt8 := let (p, q) := f (rd x 0); put [] (if q then p else 77)\n",
 "buf bool triple swapped":"def f (b : Buf) (a : UInt64) : Buf × Bool × UInt64 := (b, a, true)\ndef m (x : List UInt8) : List UInt8 := let (b, q, a) := f bnew (rd x 0); put [] (if q then a else 1)\n",
 }
+TM="\ndef m (x : List UInt8) : List UInt8 := let (p, q) := f (rd x 0); "
+# a number, a `Bool` and an enum are the same word for the parser: only the types stage tells them apart
+HAND|={"number as first Bool":"def f (a : UInt64) : Bool × UInt64 := (1, a)"+TM+"put [] (if p then q else 9)\n",
+"variable as first Bool":"def f (a : UInt64) : Bool × UInt64 := (a, a)"+TM+"put [] (if p then q else 9)\n",
+"number as first enum":EN+"def f (a : UInt64) : C × UInt64 := (a, a)"+TM+"put [] (match p with | .r => q | .g => 7 | .b => 8)\n",
+"enum as first number":EN+"def f (a : UInt64) : UInt64 × C := (C.g, .r)"+TM+"put [] (match q with | .r => p | .g => 7 | .b => 8)\n",
+"Bool read as number":"def f (a : UInt64) : UInt64 × Bool := (a, true)"+TM+"put [] (q + 1)\n",
+"Bool returned as number":"def f (a : UInt64) : UInt64 × Bool := (a, true)"+TM+"put [] q\n",
+"number read as Bool":"def f (a : UInt64) : UInt64 × Bool := (a, true)"+TM+"put [] (if p then 1 else 2)\n",
+"number read as Bool, first":"def f (a : UInt64) : Bool × UInt64 := (true, a)"+TM+"put [] (if q then 1 else 2)\n",
+"number matched as enum":EN+"def f (a : UInt64) : UInt64 × C := (a, .r)"+TM+"put [] (match p with | .r => 1 | .g => 7 | .b => 8)\n",
+"two enums swapped":EN+"def f (a : UInt64) : Bool × C := (true, .g)"+TM+"put [] (match p with | .r => 1 | .g => 7 | .b => 8)\n"}
 R=random.Random(0)
 def ty(k):
     if k==0 or R.random()<.35: return R.choice(["UInt64","UInt64","Bool","Bool","C","P","Option UInt64","Buf"])

@@ -121,12 +121,13 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * **The band step** with every line in its place, only types and array notation replaced (`band_step1.lean`): taken, and equal to Lean on 14 inputs, by the rules. Its result has its `Bool` (step 1b).
 * **Still refused:** `min d (c + 1)` inside a larger sum or a condition: the number rule distrusts the `let` that stands there now. Way out: bind it with `let` first. Also a pattern name that hides a parameter in front of the `:`.
 * **Older programs:** 8,622 under the rules before and after: none refused that was taken, 2,848 with the same words, 4 newly taken and equal to Lean.
+* **Planted mistakes** (`smallplant.py`, steps 1 and 1b): 15, each noticed.
 * Not done: compiler code, proof, `why`.
 
 ## 8. Step 1b: `Bool`, enums, `Option` and structures in a tuple type
 * A text with such a tuple type gets a hidden structure for each of its tuple types: `UInt64 × Bool` is `structure %p where %y : UInt64  %z : Bool`. `A × B × C` is `A × (B × C)`, and `(A × B) × C` is another type, as in Lean. No new row in the parser: it sees the pairs that it sees for any structure.
 * The types stage then reads `(x, y, z)` and `let (x, y) := t` for these structures. A structure of the user is not a tuple: `let (x, y) := p` and `(1, true)` for it are refused, as in Lean.
 * A text without such a type is not touched.
-* **Tests (M):** `tuples.py`, 2,000 random programs, as many spoiled ones and 30 by hand: 0 wrong, 99 of 100 right ones taken.
+* **Tests (M):** `tuples.py`, 2,000 random programs, as many spoiled ones and 40 by hand: 0 wrong, 99 of 100 right ones taken.
 * **Still refused, as before this step:** a tuple with both `Buf` and `List UInt8` in it; `let r : (A × B) × C := ..` with plain types only; an `( )` around a single type in a tuple.
 * Not done: compiler code, proof, `why`.
