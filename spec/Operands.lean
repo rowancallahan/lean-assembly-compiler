@@ -102,8 +102,8 @@ def ofPair (r : UInt8 × Text) (work : Nat) : Shell.Gave := ⟨r.1, r.2, [], wor
 def tooMany : Shell.Gave := no "more than 250 words for one tool"
 /-- one run of a tool, on words alone or on an input -/
 def gets (args : List Text) (r : UInt8 × Text) : Shell.Gave := if mostWords < args.length then tooMany else ofPair r 0
-/-- does the tool get all its words, also those that are files? -/
-def How.gets : How → Bool | .given _ | .two _ | .patch | .before => true | _ => false
+/-- are all its words counted, also those that are files? Where exactly two files are wanted, another number is said first -/
+def How.gets : How → Bool | .given _ | .patch | .before => true | _ => false
 /-- **A tool with the words behind its name.** `n` is its name, `t` is nano's tool, `file` what is in the files, `inp` what comes through `|` or `<`. All that goes into one run of a tool together has at most `limit` bytes. A message for each file that is not there; the screen gives a message a red bar, and no byte of a file or of a name can ask for that. -/
 def gave (n : Text) (t : Tool) (k : Takes) (file : Text → Except Text Text) (args : List Text) (inp : Option Text) : Shell.Gave :=
   match options k.flags k.values [] args with
