@@ -311,12 +311,12 @@ def allWords (W : World) (s : State) (n : Nat) : List Simple → Except (Text ×
 def pipe (W : World) : Option Text → List (List Text × Option Text) → Gave
   | inp, [] => ⟨0, inp.getD [], [], 0⟩
   | inp, (ws, f) :: l =>
-    let (g, i) := match f with      -- and what its input counts
-      | none => (W.tool ws inp, (inp.getD []).length)
+    let (g, i) := match f with      -- and what the file counts. What comes through `|` counts, too, if there is one
+      | none => (W.tool ws inp, 0)
       | some f => match W.file f with
         | .ok i => (W.tool ws (some i), reading i + i.length)
         | .error why => (⟨1, [], f ++ why ++ [10], 0⟩, look)
-    let k := look + i + g.work + g.output.length
+    let k := look + (inp.getD []).length + i + g.work + g.output.length
     if l.isEmpty then { g with work := k } else let r := pipe W (some g.output) l; ⟨r.status, r.output, g.said ++ r.said, k + r.work⟩
 def takenOut : Text := txt ": this disk was taken out or changed; restart to read it"
 /-- **What pipeline number `k` gives.** If a disk went away under it, then nothing but this message, so that no output is made of two disks, or of a part of one -/
