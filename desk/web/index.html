@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>nano window manager</title>
+<meta name="claude:search" content="A tiling window manager to try in the browser: panes with a clock, a picture, text files and a list of files, driven by keys or buttons. It is written in Lean, compiled by the nano compiler to RISC-V machine code and run by a small interpreter in the page. People can add a text file of their own.">
+<style>
+:root{color-scheme:dark;--bg:#0b0e13;--ink:#eef1f5;--dim:#a3adba;--line:#2b333e;--hot:#4aa3ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:16px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.1;margin:0 0 4px}h2{font-size:20px;margin:28px 0 8px}
+p{margin:0 0 12px;max-width:70ch;color:var(--dim)}
+#screen{display:block;width:100%;height:auto;image-rendering:auto;background:#000;border:1px solid var(--line);outline:none}
+#screen:focus{border-color:var(--hot)}
+#state{min-height:24px;font-size:14px;color:var(--dim);margin:8px 0;font-variant-numeric:tabular-nums}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+button,select,input,textarea{font:inherit;color:var(--ink);background:#161b23;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 10px}
+button{cursor:pointer;line-height:1.15}button small{display:block;color:var(--dim);font-size:13px}button:hover{border-color:var(--hot)}:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+textarea{width:100%;min-height:130px;font:14px/1.45 ui-monospace,monospace}.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}li{margin:0 0 6px;max-width:70ch}ul{padding-left:20px;margin:0}label{color:var(--dim)}
+</style></head><body><main>
+<h1>nano window manager</h1>
+<p>The machine code nano makes from Lean, run here by a small RISC-V interpreter. Click the screen and use the keys, or the buttons below it.</p>
+<canvas id="screen" tabindex="0" aria-label="Screen of the window manager"></canvas>
+<div id="state" role="status">Starting…</div>
+<div id="keys"></div>
+<h2>Try to fool it</h2>
+<p>Add a text file of your own, with tabs, odd letters or terminal codes, and see how it is shown. Move to a pane with a list (<b>q</b>), go to its name and press Enter. The file <b>marks.bin</b> holds such things already. Files stay in this page.</p>
+<div class="row"><input id="name" value="mine.txt" maxlength="60" aria-label="Name of the file"><button id="add">Add this text</button><button id="pick">Add a file…</button><input type="file" id="file" hidden></div>
+<textarea id="text" aria-label="Text of the file" spellcheck="false"></textarea>
+<h2>What this shows, and what not</h2>
+<ul><li>The three programs (next state, picture, what to do next) are the same Lean texts as on the bare machine; there they run as x86 code, here as nano's RISC-V code.</li>
+<li>Not proved: the interpreter and the few lines that replace the firmware (keys, clock, screen). The proofs are about the version that starts on a PC.</li>
+<li>A redraw takes about half a second here, because each instruction is interpreted. The clock shows UTC.</li>
+<li>Known and still open: a picture can imitate a clock or a frame, and a narrow pane cuts the clock without a mark.</li></ul>
+<div class="row"><label for="size">Screen</label><select id="size"><option value="960,600">960 × 600</option><option value="400,560">400 × 560</option><option value="640,400">640 × 400</option><option value="1280,800">1280 × 800</option><option value="162,162">162 × 162</option></select></div>
+</main><script>{
+const $ = i => document.getElementById(i), c = $("screen"), g = c.getContext("2d"), w = new Worker("worker.js");
+const KEYS = [["Tab", 9, "next pane"], ["Ctrl-V", 22, "split beside"], ["Ctrl-S", 19, "split below"], ["Ctrl-W", 23, "close pane"], ["Ctrl-X", 24, "swap"], ["Enter", 13, "open"], ["q", 113, "to the list"], ["j", 106, "down"], ["k", 107, "up"], ["Space", 32, "page down"], ["b", 98, "page up"], ["h", 104, "left"], ["l", 108, "right"], ["+", 43, "larger"], ["-", 45, "smaller"]];
+let up = false;
+const say = t => $("state").textContent = t, key = k => { if (up) { say("Drawing…"); w.postMessage({ key: k }); } };
+const start = own => { const [W, H] = $("size").value.split(",").map(Number); up = false; c.width = W; c.height = H; c.style.maxWidth = Math.max(W, 480) + "px"; say("Starting…"); w.postMessage({ size: [W, H], own }); };
+w.onmessage = ({ data: d }) => { if (d.c) g.putImageData(new ImageData(d.c, c.width, d.n), 0, d.y); else if (d.error) say("Stopped: " + d.error); else { up = true; if (!d.clock) say(`${(d.steps / 1e6).toFixed(0)} million instructions in ${Math.round(d.ms)} ms`); } };
+w.onerror = e => say("The page cannot run: " + (e.message || "the worker did not start"));
+$("keys").innerHTML = KEYS.map(([n, k, t]) => `<button data-k="${k}">${n}<small>${t}</small></button>`).join("");
+$("keys").onclick = e => { const b = e.target.closest("button"); if (b) key(+b.dataset.k); };
+const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 106, ArrowUp: 107, ArrowLeft: 104, ArrowRight: 108 };
+c.onkeydown = e => { const n = e.key.length === 1 ? e.key.charCodeAt(0) : 0, k = e.ctrlKey || e.altKey ? ({ v: 22, s: 19, w: 23, x: 24 })[e.key.toLowerCase()] : codes[e.key] || (n > 31 && n < 127 ? n : 0); if (k && !e.metaKey && !(e.key === "Tab" && e.shiftKey)) { e.preventDefault(); key(k); } };
+c.onclick = () => c.focus();
+const add = (name, text) => start({ name: name.replace(/[^ -~]/g, "?").slice(0, 60) || "mine.txt", text });
+$("text").value = "one\ttab\n   \nspaces at the end   \n\u001b[2Jclear the screen?\nK\u00e4se \u2192 \u202egnp.exe\n";
+$("add").onclick = () => add($("name").value, new TextEncoder().encode($("text").value));
+$("pick").onclick = () => $("file").click();
+$("file").onchange = async e => { const f = e.target.files[0]; if (f) add(f.name, new Uint8Array(await f.arrayBuffer())); e.target.value = ""; };
+$("size").onchange = () => start();
+setInterval(() => up && w.postMessage({ time: new Date() }), 1000);
+if (innerWidth < 600) $("size").value = "400,560";
+start(); c.focus({ preventScroll: true });
+}</script></body></html>
