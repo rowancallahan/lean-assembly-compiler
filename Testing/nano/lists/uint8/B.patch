@@ -82,8 +82,51 @@ index 7232e8325..835f218b5 100644
    · rename_i e; cases e
      simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq, Prod.mk.injEq] at h
      obtain ⟨⟨cs', s1⟩, h1, rfl, rfl⟩ := h
+diff --git a/Nano/Expr/Chk.lean b/Nano/Expr/Chk.lean
+index 4bbf25e07..de395057b 100644
+--- a/Nano/Expr/Chk.lean
++++ b/Nano/Expr/Chk.lean
+@@ -40,10 +40,18 @@ def chkText (t : List UInt8) (e : List (String × X × X)) : Bool :=
+       | some toks => match pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with
+         | none => false
+         | some (ds, as) =>
+-          (match ds.getLast? with | some d => isMain d | none => false) && NumSpec.numOkP as &&
+-          emitAll ds 0 as (sideLets toks, sideNils toks) == some e &&
++          (match (ds.map DefI.words).getLast? with | some d => isMain d | none => false) && NumSpec.numOkP as &&
++          emitAll (ds.map DefI.words) 0 as (sideLets toks, sideNils toks) == some e &&
+           decide (e.map (·.1)).Nodup && namesB e &&
+-          (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)
++          ((ds.map DefI.words)[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)
++
++/-- the header with words for bytes is the main def's only if the header itself is -/
++theorem isMain_words {d : DefI} (h : isMain (DefI.words d) = true) : isMain d = true := by
++  simp only [isMain, DefI.words, Bool.and_eq_true, beq_iff_eq] at h ⊢
++  obtain ⟨⟨h1, h2⟩, h3⟩ := h
++  refine ⟨⟨h1, ?_⟩, h3⟩
++  obtain ⟨p, e, hp⟩ := List.map_eq_singleton_iff.1 h2
++  rw [e]; cases p <;> simp [wPs] at hp ⊢
+ 
+ theorem chk_sound {t : List UInt8} {e : List (String × X × X)} (h : chkText t e = true) : InSlice e t := by
+   unfold chkText at h
+@@ -65,12 +73,12 @@ theorem chk_sound {t : List UInt8} {e : List (String × X × X)} (h : chkText t
+     unfold ParsesProgram refParse
+     rw [htok]; simp only [Option.bind_some]; rw [hpd]; simp only [Option.bind_some]
+     split
+-    · rename_i d hd; rw [hd] at hmain; simp at hmain; simp [hmain]
+-    · rename_i hd; rw [hd] at hmain; simp at hmain
++    · rename_i d hd; rw [List.getLast?_map, hd] at hmain; simp only [Option.map_some] at hmain; simp [isMain_words hmain]
++    · rename_i hd; rw [List.getLast?_map, hd] at hmain; simp at hmain
+   have hp : pOf t = some as := pOf_eq ⟨t0, lexN_sound hlex, hds⟩ hpar hnum
+-  rcases hdm : ds[as.length - 1]? with _ | dm <;> rw [hdm] at hsig <;> simp at hsig
++  rcases hdm : (ds.map DefI.words)[as.length - 1]? with _ | dm <;> rw [hdm] at hsig <;> simp at hsig
+   obtain ⟨h1, h2, h3⟩ := hsig
+-  exact ⟨as, ds, _, dm, hp, he, hnd, namesB_ok hnm, hdm, h1, h2, h3⟩
++  exact ⟨as, ds.map DefI.words, _, dm, hp, he, hnd, namesB_ok hnm, hdm, h1, h2, h3⟩
+ 
+ /-- the decoder's text, as bytes -/
+ def decText (e : List (String × X × X)) : List UInt8 := ((decProg e).getD "").toUTF8.toList
 diff --git a/Nano/Expr/ChkEmit.lean b/Nano/Expr/ChkEmit.lean
-index a3668adcf..82f08e5cd 100644
+index a3668adcf..9a3ca7b39 100644
 --- a/Nano/Expr/ChkEmit.lean
 +++ b/Nano/Expr/ChkEmit.lean
 @@ -17,8 +17,9 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs
@@ -116,6 +159,15 @@ index a3668adcf..82f08e5cd 100644
      rotate_left
      · rw [ite_eq_right hsig] at h; exact absurd h (hthrow _ _ _)
      rw [ite_eq_left hsig] at h
+@@ -58,7 +59,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+     have ho : o' = o := by cases h; rfl
+     subst ho
+     have hnd : (o'.map (·.1)).Nodup := nodup_of_eraseDups _ _ (Nat.le_refl _) hdup
+-    simp only [h0, h2, hpd, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
++    simp only [h0, h2, hpd, hds, hl, hmd, hn, he, hfn, hsig, decide_eq_true hnd]
+     simp
+   · simp only [hn, Bool.not_false, ite_true, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
+     cases h
 @@ -76,8 +77,9 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs
    rcases hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with _ | ⟨ds, as⟩ <;> rw [hpd] at h <;>
      simp only at h
@@ -1790,11 +1842,34 @@ index fce51a146..f8d065f32 100644
  /-- C's own text has a `;` for every `let` -/
  theorem bal : LexSpec.bal SrcGen.W0 = true := bal_ok all len
  /-- no def of C is named like a root name of Lean (NameSpec): every def name is one character or has a digit or `_` second, `NameSpec.short`, which no root name is -/
+diff --git a/Nano/Expr/TypeRec.lean b/Nano/Expr/TypeRec.lean
+index 757e43523..cced669f2 100644
+--- a/Nano/Expr/TypeRec.lean
++++ b/Nano/Expr/TypeRec.lean
+@@ -178,7 +178,7 @@ def recs : Nat → List Rec → List S → W → Option (List Rec)
+ 
+ /-- the words the types stage reads: every stage of `DsSpec.ds` before it -/
+ def beforeTypes (ws : W) : Option W :=
+-  (if StrSpec.start ws then StrSpec.strs ws else none).bind fun a => (PropSpec.props a).bind fun a => (dsN a).bind fun a => (AscSpec.dsA a).bind NameSpec.keep
++  (if StrSpec.start ws then StrSpec.strs ws else none).bind fun a => (PropSpec.props a).bind fun a => (dsN a).bind fun a => (AscSpec.dsA a).bind fun a => (NameSpec.keep a).map fun a => BldSpec.dot8 (a.length + 1) a
+ 
+ /-- **the type records of a program text** -/
+ def typeRecs (src : List UInt8) : Option (List Rec) :=
 diff --git a/Nano/Expr/TypeRecP.lean b/Nano/Expr/TypeRecP.lean
-index 6ae8e9278..f4e788f56 100644
+index 6ae8e9278..8e4cff354 100644
 --- a/Nano/Expr/TypeRecP.lean
 +++ b/Nano/Expr/TypeRecP.lean
-@@ -1198,7 +1198,7 @@ theorem main_bytes {src : List UInt8} {o : List (String × X × X)} (h : emitXs
+@@ -1073,7 +1073,8 @@ theorem noTy_eat : ∀ (f : Nat) (ts : W), noTy f ts = true → Eat ts []
+     · rename_i a r e
+       simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not] at h
+       exact .tok e (by constructor <;> (rintro rfl; exact h.1.1 (by decide))) (noTy_eat f r h.2)
+-theorem ds_eq (ws : W) : DsSpec.ds ws = ((beforeTypes ws).bind tyDs).bind BytSpec.byts := by simp only [DsSpec.ds, beforeTypes, Option.bind_assoc]
++theorem ds_eq (ws : W) : DsSpec.ds ws = ((beforeTypes ws).bind tyDs).bind BytSpec.byts := by
++  simp only [DsSpec.ds, beforeTypes, Option.bind_assoc, Option.map_eq_bind, Function.comp_def, Option.bind_some]
+ 
+ /-- **every program nano's front end accepts has its type records, and they describe it**.  PROVED FROM THE WORDS THE TYPES STAGE READS
+ (`beforeTypes`): that the lexer and the earlier stages leave the declarations of the text alone is tested (typerec.py, leanrec.py), not proved -/
+@@ -1198,7 +1199,7 @@ theorem main_bytes {src : List UInt8} {o : List (String × X × X)} (h : emitXs
    have ne : as ≠ [] := by
      rintro rfl
      have : ds.length = 0 := by
