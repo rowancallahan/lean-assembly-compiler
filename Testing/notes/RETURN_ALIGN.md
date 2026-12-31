@@ -1,6 +1,6 @@
 # F1: the alignment of the return address (a study, nothing in Spec is changed)
 
-`RETURN_ALIGN.patch` applies to `keep_round1_weird2` (tree of d65598eb). x86-64: any return address; ARM and RISC-V: 4, as today.
+`RETURN_ALIGN.patch` applies to `keep_round1_weird2` (tree of d65598eb), and to `keep_round1_lists` and `keep_round1_optionbuild` with `git apply --exclude=Testing/nano/weird/Broken.lean` (checked that it applies, not built there). x86-64: any return address; ARM and RISC-V: 4, as today.
 
 ## The lines
     Spec/Top.lean, Machine          + returnAlignment : Nat          (no default: every machine states it)
