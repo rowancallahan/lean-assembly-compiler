@@ -1,0 +1,756 @@
+AAA	ASCII Adjust After Addition	59081
+AAD	ASCII Adjust AX Before Division	59082
+AAM	ASCII Adjust AX After Multiply	59090
+AAS	ASCII Adjust AL After Subtraction	59091
+ADC	Add With Carry	59092
+ADCX	Unsigned Integer Addition of Two Operands With Carry Flag	59093
+ADD	Add	59094
+ADDPD	Add Packed Double Precision Floating-Point Values	59095
+ADDPS	Add Packed Single Precision Floating-Point Values	59096
+ADDSD	Add Scalar Double Precision Floating-Point Values	59097
+ADDSS	Add Scalar Single Precision Floating-Point Values	59098
+ADDSUBPD	Packed Double Precision Floating-Point Add/Subtract	59099
+ADDSUBPS	Packed Single Precision Floating-Point Add/Subtract	59100
+AESDEC	Perform One Round of an AES Decryption Flow	59102
+AESDEC128KL	Perform Ten Rounds of AES Decryption Flow With Key Locker Using 128-Bit Key	59103
+AESDEC256KL	Perform 14 Rounds of AES Decryption Flow With Key Locker Using 256-Bit Key	59104
+AESDECLAST	Perform Last Round of an AES Decryption Flow	59105
+AESENC	Perform One Round of an AES Encryption Flow	59108
+AESENC128KL	Perform Ten Rounds of AES Encryption Flow With Key Locker Using 128-Bit Key	59109
+AESENC256KL	Perform 14 Rounds of AES Encryption Flow With Key Locker Using 256-Bit Key	59110
+AESENCLAST	Perform Last Round of an AES Encryption Flow	59111
+AESIMC	Perform the AES InvMixColumn Transformation	59114
+AESKEYGENASSIST	AES Round Key Generation Assist	59115
+AND	Logical AND	59116
+ANDN	Logical AND NOT	59117
+ANDNPD	Bitwise Logical AND NOT of Packed Double Precision Floating-Point Values	59118
+ANDNPS	Bitwise Logical AND NOT of Packed Single Precision Floating-Point Values	59119
+ANDPD	Bitwise Logical AND of Packed Double Precision Floating-Point Values	59120
+ANDPS	Bitwise Logical AND of Packed Single Precision Floating-Point Values	59121
+ARPL	Adjust RPL Field of Segment Selector	59122
+BEXTR	Bit Field Extract	59123
+BLENDPD	Blend Packed Double Precision Floating-Point Values	59124
+BLENDPS	Blend Packed Single Precision Floating-Point Values	59125
+BLENDVPD	Variable Blend Packed Double Precision Floating-Point Values	59126
+BLENDVPS	Variable Blend Packed Single Precision Floating-Point Values	59127
+BLSI	Extract Lowest Set Isolated Bit	59128
+BLSMSK	Get Mask Up to Lowest Set Bit	59129
+BLSR	Reset Lowest Set Bit	59130
+BNDCL	Check Lower Bound	59131
+BNDCU/BNDCN	Check Upper Bound	59132
+BNDLDX	Load Extended Bounds Using Address Translation	59133
+BNDMK	Make Bounds	59134
+BNDMOV	Move Bounds	59135
+BNDSTX	Store Extended Bounds Using Address Translation	59136
+BOUND	Check Array Index Against Bounds	59137
+BSF	Bit Scan Forward	59138
+BSR	Bit Scan Reverse	59139
+BSWAP	Byte Swap	59140
+BT	Bit Test	59141
+BTC	Bit Test and Complement	59142
+BTR	Bit Test and Reset	59143
+BTS	Bit Test and Set	59144
+BZHI	Zero High Bits Starting with Specified Bit Position	59145
+CALL	Call Procedure	59146
+CBW/CWDE/CDQE	Convert Byte to Word/Convert Word to Doubleword/Convert Doubleword to Quadword	59147
+CLAC	Clear AC Flag in EFLAGS Register	59148
+CLC	Clear Carry Flag	59155
+CLD	Clear Direction Flag	59156
+CLDEMOTE	Cache Line Demote	59157
+CLFLUSH	Flush Cache Line	59158
+CLFLUSHOPT	Flush Cache Line Optimized	59159
+CLI	Clear Interrupt Flag	59160
+CLRSSBSY	Clear Busy Flag in a Supervisor Shadow Stack Token	59161
+CLTS	Clear Task-Switched Flag in CR0	59162
+CLUI	Clear User Interrupt Flag	59163
+CLWB	Cache Line Write Back	59164
+CMC	Complement Carry Flag	59165
+CMP	Compare Two Operands	59167
+CMPPD	Compare Packed Double Precision Floating-Point Values	59169
+CMPPS	Compare Packed Single Precision Floating-Point Values	59170
+CMPS/CMPSB/CMPSW/CMPSD/CMPSQ	Compare String Operands	59171
+CMPSD	Compare Scalar Double Precision Floating-Point Value	59172
+CMPSS	Compare Scalar Single Precision Floating-Point Value	59173
+CMPXCHG	Compare and Exchange	59174
+CMPXCHG8B/CMPXCHG16B	Compare and Exchange Bytes	59175
+COMISD	Compare Scalar Ordered Double Precision Floating-Point Values and Set EFLAGS	59176
+COMISS	Compare Scalar Ordered Single Precision Floating-Point Values and Set EFLAGS	59177
+CPUID	CPU Identification	59178
+CRC32	Accumulate CRC32 Value	59179
+CVTDQ2PD	Convert Packed Doubleword Integers to Packed Double Precision Floating-Point Values	59180
+CVTDQ2PS	Convert Packed Doubleword Integers to Packed Single Precision Floating-Point Values	59181
+CVTPD2DQ	Convert Packed Double Precision Floating-Point Values to Packed Doubleword Integers	59182
+CVTPD2PI	Convert Packed Double Precision Floating-Point Values to Packed Dword Integers	59183
+CVTPI2PD	Convert Packed Dword Integers to Packed Double Precision Floating-Point Values	59186
+CVTPI2PS	Convert Packed Dword Integers to Packed Single Precision Floating-Point Values	59187
+CVTPS2PI	Convert Packed Single Precision Floating-Point Values to Packed Dword Integers	59191
+CVTSD2SI	Convert Scalar Double Precision Floating-Point Value to Signed Integer	59192
+CVTSI2SD	Convert Signed Integer to Scalar Double Precision Floating-Point Value	59194
+CVTSI2SS	Convert Signed Integer to Scalar Single Precision Floating-Point Value	59195
+CVTSS2SI	Convert Scalar Single Precision Floating-Point Value to Signed Integer	59197
+CVTTPS2PI	Convert With Truncation Packed Single Precision Floating-Point Values to Packed Dword Integers	59203
+CVTTSD2SI	Convert With Truncation Scalar Double Precision Floating-Point Value to Signed Integer	59204
+CVTTSS2SI	Convert With Truncation Scalar Single Precision Floating-Point Value to Signed Integer	59205
+CWD/CDQ/CQO	Convert Word to Doubleword/Convert Doubleword to Quadword	59206
+DAA	Decimal Adjust AL After Addition	59207
+DAS	Decimal Adjust AL After Subtraction	59208
+DEC	Decrement by 1	59209
+DIV	Unsigned Divide	59210
+DIVPD	Divide Packed Double Precision Floating-Point Values	59211
+DIVPS	Divide Packed Single Precision Floating-Point Values	59212
+DIVSD	Divide Scalar Double Precision Floating-Point Value	59213
+DIVSS	Divide Scalar Single Precision Floating-Point Values	59220
+DPPD	Dot Product of Packed Double Precision Floating-Point Values	59221
+DPPS	Dot Product of Packed Single Precision Floating-Point Values	59222
+EMMS	Empty MMX Technology State	59223
+ENCODEKEY128	Encode 128-Bit Key With Key Locker	59224
+ENCODEKEY256	Encode 256-Bit Key With Key Locker	59225
+ENDBR32	Terminate an Indirect Branch in 32-bit and Compatibility Mode	59226
+ENDBR64	Terminate an Indirect Branch in 64-bit Mode	59227
+ENQCMD	Enqueue Command	59228
+ENQCMDS	Enqueue Command Supervisor	59229
+ENTER	Make Stack Frame for Procedure Parameters	59230
+ERETS	Event Return to Supervisor	59231
+ERETU	Event Return to User	59232
+EXTRACTPS	Extract Packed Floating-Point Values	59233
+F2XM1	Compute 2x–1	59234
+FABS	Absolute Value	59235
+FADD/FADDP/FIADD	Add	59236
+FBLD	Load Binary Coded Decimal	59237
+FBSTP	Store BCD Integer and Pop	59238
+FCHS	Change Sign	59239
+FCLEX/FNCLEX	Clear Exceptions	59240
+FCOM/FCOMP/FCOMPP	Compare Floating-Point Values	59242
+FCOS	Cosine	59244
+FDECSTP	Decrement Stack-Top Pointer	59245
+FDIV/FDIVP/FIDIV	Divide	59246
+FDIVR/FDIVRP/FIDIVR	Reverse Divide	59247
+FFREE	Free Floating-Point Register	59248
+FICOM/FICOMP	Compare Integer	59249
+FILD	Load Integer	59250
+FINCSTP	Increment Stack-Top Pointer	59251
+FINIT/FNINIT	Initialize Floating-Point Unit	59252
+FIST/FISTP	Store Integer	59253
+FISTTP	Store Integer With Truncation	59254
+FLD	Load Floating-Point Value	59255
+FLDCW	Load x87 FPU Control Word	59257
+FLDENV	Load x87 FPU Environment	59258
+FMUL/FMULP/FIMUL	Multiply	59259
+FNOP	No Operation	59260
+FPATAN	Partial Arctangent	59261
+FPREM	Partial Remainder	59262
+FPREM1	Partial Remainder	59263
+FPTAN	Partial Tangent	59264
+FRNDINT	Round to Integer	59265
+FRSTOR	Restore x87 FPU State	59266
+FSAVE/FNSAVE	Store x87 FPU State	59267
+FSCALE	Scale	59268
+FSIN	Sine	59269
+FSINCOS	Sine and Cosine	59270
+FSQRT	Square Root	59271
+FST/FSTP	Store Floating-Point Value	59272
+FSTCW/FNSTCW	Store x87 FPU Control Word	59273
+FSTENV/FNSTENV	Store x87 FPU Environment	59274
+FSTSW/FNSTSW	Store x87 FPU Status Word	59275
+FSUB/FSUBP/FISUB	Subtract	59276
+FSUBR/FSUBRP/FISUBR	Reverse Subtract	59277
+FTST	TEST	59278
+FUCOM/FUCOMP/FUCOMPP	Unordered Compare Floating-Point Values	59285
+FXAM	Examine Floating-Point	59286
+FXCH	Exchange Register Contents	59287
+FXRSTOR	Restore x87 FPU, MMX, XMM, and MXCSR State	59288
+FXSAVE	Save x87 FPU, MMX Technology, and SSE State	59289
+FXTRACT	Extract Exponent and Significand	59290
+FYL2X	Compute y * log2x	59291
+FYL2XP1	Compute y * log2(x +1)	59292
+GF2P8AFFINEINVQB	Galois Field Affine Transformation Inverse	59293
+GF2P8AFFINEQB	Galois Field Affine Transformation	59294
+GF2P8MULB	Galois Field Multiply Bytes	59295
+HADDPD	Packed Double Precision Floating-Point Horizontal Add	59296
+HADDPS	Packed Single Precision Floating-Point Horizontal Add	59297
+HLT	Halt	59298
+HRESET	History Reset	59299
+HSUBPD	Packed Double Precision Floating-Point Horizontal Subtract	59300
+HSUBPS	Packed Single Precision Floating-Point Horizontal Subtract	59301
+IDIV	Signed Divide	59302
+IMUL	Signed Multiply	59303
+IN	Input From Port	59304
+INC	Increment by 1	59305
+INCSSPD/INCSSPQ	Increment Shadow Stack Pointer	59306
+INSERTPS	Insert Scalar Single Precision Floating-Point Value	59307
+INS/INSB/INSW/INSD	Input from Port to String	59308
+INVD	Invalidate Internal Caches	59310
+INVLPG	Invalidate TLB Entries	59311
+INVPCID	Invalidate Process-Context Identifier	59312
+IRET/IRETD/IRETQ	Interrupt Return	59313
+JMP	Jump	59315
+KADDW/KADDB/KADDQ/KADDD	ADD Two Masks	59316
+KANDNW/KANDNB/KANDNQ/KANDND	Bitwise Logical AND NOT Masks	59317
+KANDW/KANDB/KANDQ/KANDD	Bitwise Logical AND Masks	59318
+KMOVW/KMOVB/KMOVQ/KMOVD	Move From and to Mask Registers	59319
+KNOTW/KNOTB/KNOTQ/KNOTD	NOT Mask Register	59320
+KORTESTW/KORTESTB/KORTESTQ/KORTESTD	OR Masks and Set Flags	59321
+KORW/KORB/KORQ/KORD	Bitwise Logical OR Masks	59322
+KSHIFTLW/KSHIFTLB/KSHIFTLQ/KSHIFTLD	Shift Left Mask Registers	59323
+KSHIFTRW/KSHIFTRB/KSHIFTRQ/KSHIFTRD	Shift Right Mask Registers	59324
+KTESTW/KTESTB/KTESTQ/KTESTD	Packed Bit Test Masks and Set Flags	59325
+KUNPCKBW/KUNPCKWD/KUNPCKDQ	Unpack for Mask Registers	59326
+KXNORW/KXNORB/KXNORQ/KXNORD	Bitwise Logical XNOR Masks	59327
+KXORW/KXORB/KXORQ/KXORD	Bitwise Logical XOR Masks	59328
+LAHF	Load Status Flags Into AH Register	59329
+LAR	Load Access Rights	59330
+LDDQU	Load Unaligned Integer 128 Bits	59331
+LDMXCSR	Load MXCSR Register	59332
+LDS/LES/LFS/LGS/LSS	Load Far Pointer	59333
+LDTILECFG	Load Tile Configuration	59334
+LEA	Load Effective Address	59335
+LEAVE	High Level Procedure Exit	59336
+LFENCE	Load Fence	59337
+LGDT/LIDT	Load Global/Interrupt Descriptor Table Register	59338
+LKGS	Load Kernel GS Base	59339
+LLDT	Load Local Descriptor Table Register	59340
+LMSW	Load Machine Status Word	59341
+LOADIWKEY	Load Internal Wrapping Key With Key Locker	59342
+LOCK	Assert LOCK# Signal Prefix	59343
+LODS/LODSB/LODSW/LODSD/LODSQ	Load String	59350
+LSL	Load Segment Limit	59352
+LTR	Load Task Register	59353
+LZCNT	Count the Number of Leading Zero Bits	59354
+MASKMOVDQU	Store Selected Bytes of Double Quadword	59379
+MASKMOVQ	Store Selected Bytes of Quadword	59380
+MAXPD	Maximum of Packed Double Precision Floating-Point Values	59381
+MAXPS	Maximum of Packed Single Precision Floating-Point Values	59382
+MAXSD	Return Maximum Scalar Double Precision Floating-Point Value	59383
+MAXSS	Return Maximum Scalar Single Precision Floating-Point Value	59384
+MFENCE	Memory Fence	59385
+MINPD	Minimum of Packed Double Precision Floating-Point Values	59386
+MINPS	Minimum of Packed Single Precision Floating-Point Values	59387
+MINSD	Return Minimum Scalar Double Precision Floating-Point Value	59388
+MINSS	Return Minimum Scalar Single Precision Floating-Point Value	59389
+MONITOR	Set Up Monitor Address	59390
+MOV	Move	59391
+MOVAPD	Move Aligned Packed Double Precision Floating-Point Values	59394
+MOVAPS	Move Aligned Packed Single Precision Floating-Point Values	59395
+MOVBE	Move Data After Swapping Bytes	59396
+MOVDDUP	Replicate Double Precision Floating-Point Values	59397
+MOVDIR64B	Move 64 Bytes as Direct Store	59398
+MOVDIRI	Move Doubleword as Direct Store	59399
+MOVD/MOVQ	Move Doubleword/Move Quadword	59400
+MOVDQ2Q	Move Quadword from XMM to MMX Technology Register	59401
+MOVHLPS	Move Packed Single Precision Floating-Point Values High to Low	59404
+MOVHPD	Move High Packed Double Precision Floating-Point Value	59405
+MOVHPS	Move High Packed Single Precision Floating-Point Values	59406
+MOVLHPS	Move Packed Single Precision Floating-Point Values Low to High	59407
+MOVLPD	Move Low Packed Double Precision Floating-Point Value	59408
+MOVLPS	Move Low Packed Single Precision Floating-Point Values	59409
+MOVMSKPD	Extract Packed Double Precision Floating-Point Sign Mask	59410
+MOVMSKPS	Extract Packed Single Precision Floating-Point Sign Mask	59411
+MOVNTDQ	Store Packed Integers Using Non-Temporal Hint	59412
+MOVNTDQA	Load Double Quadword Non-Temporal Aligned Hint	59413
+MOVNTI	Store Doubleword Using Non-Temporal Hint	59414
+MOVNTPD	Store Packed Double Precision Floating-Point Values Using Non-Temporal Hint	59415
+MOVNTPS	Store Packed Single Precision Floating-Point Values Using Non-Temporal Hint	59416
+MOVNTQ	Store of Quadword Using Non-Temporal Hint	59417
+MOVQ	Move Quadword	59418
+MOVQ2DQ	Move Quadword from MMX Technology to XMM Register	59419
+MOVS/MOVSB/MOVSW/MOVSD/MOVSQ	Move Data From String to String	59426
+MOVSD	Move or Merge Scalar Double Precision Floating-Point Value	59427
+MOVSHDUP	Replicate Single Precision Floating-Point Values	59428
+MOVSLDUP	Replicate Single Precision Floating-Point Values	59429
+MOVSS	Move or Merge Scalar Single Precision Floating-Point Value	59430
+MOVSX/MOVSXD	Move With Sign-Extension	59431
+MOVUPD	Move Unaligned Packed Double Precision Floating-Point Values	59432
+MOVUPS	Move Unaligned Packed Single Precision Floating-Point Values	59433
+MOVZX	Move With Zero-Extend	59434
+MPSADBW	Compute Multiple Packed Sums of Absolute Difference	59435
+MUL	Unsigned Multiply	59436
+MULPD	Multiply Packed Double Precision Floating-Point Values	59437
+MULPS	Multiply Packed Single Precision Floating-Point Values	59438
+MULSD	Multiply Scalar Double Precision Floating-Point Value	59439
+MULSS	Multiply Scalar Single Precision Floating-Point Values	59440
+MULX	Unsigned Multiply Without Affecting Flags	59441
+MWAIT	Monitor Wait	59442
+NEG	Two's Complement Negation	59443
+NOP	No Operation	59444
+NOT	One's Complement Negation	59445
+OR	Logical Inclusive OR	59446
+ORPD	Bitwise Logical OR of Packed Double Precision Floating-Point Values	59447
+ORPS	Bitwise Logical OR of Packed Single Precision Floating-Point Values	59448
+OUT	Output to Port	59449
+OUTS/OUTSB/OUTSW/OUTSD	Output String to Port	59450
+PABSB/PABSW/PABSD/PABSQ	Packed Absolute Value	59451
+PACKSSWB/PACKSSDW	Pack With Signed Saturation	59452
+PACKUSDW	Pack With Unsigned Saturation	59453
+PACKUSWB	Pack With Unsigned Saturation	59454
+PADDB/PADDW/PADDD/PADDQ	Add Packed Integers	59455
+PADDSB/PADDSW	Add Packed Signed Integers with Signed Saturation	59456
+PADDUSB/PADDUSW	Add Packed Unsigned Integers With Unsigned Saturation	59457
+PALIGNR	Packed Align Right	59458
+PAND	Logical AND	59459
+PANDN	Logical AND NOT	59460
+PAUSE	Spin Loop Hint	59461
+PAVGB/PAVGW	Average Packed Integers	59462
+PBLENDVB	Variable Blend Packed Bytes	59463
+PBLENDW	Blend Packed Words	59464
+PBNDKB	Platform Bind Key to Binary Large Object	59465
+PCLMULQDQ	Carry-Less Multiplication Quadword	59466
+PCMPEQB/PCMPEQW/PCMPEQD	Compare Packed Data for Equal	59467
+PCMPEQQ	Compare Packed Qword Data for Equal	59468
+PCMPESTRI	Packed Compare Explicit Length Strings, Return Index	59469
+PCMPESTRM	Packed Compare Explicit Length Strings, Return Mask	59470
+PCMPGTB/PCMPGTW/PCMPGTD	Compare Packed Signed Integers for Greater Than	59471
+PCMPGTQ	Compare Packed Data for Greater Than	59472
+PCMPISTRI	Packed Compare Implicit Length Strings, Return Index	59473
+PCMPISTRM	Packed Compare Implicit Length Strings, Return Mask	59474
+PCONFIG	Platform Configuration	59475
+PDEP	Parallel Bits Deposit	59476
+PEXT	Parallel Bits Extract	59477
+PEXTRB/PEXTRD/PEXTRQ	Extract Byte/Dword/Qword	59478
+PEXTRW	Extract Word	59479
+PHADDSW	Packed Horizontal Add and Saturate	59480
+PHADDW/PHADDD	Packed Horizontal Add	59481
+PHMINPOSUW	Packed Horizontal Word Minimum	59482
+PHSUBSW	Packed Horizontal Subtract and Saturate	59483
+PHSUBW/PHSUBD	Packed Horizontal Subtract	59484
+PINSRB/PINSRD/PINSRQ	Insert Byte/Dword/Qword	59491
+PINSRW	Insert Word	59492
+PMADDUBSW	Multiply and Add Packed Signed and Unsigned Bytes	59493
+PMADDWD	Multiply and Add Packed Integers	59494
+PMAXSB/PMAXSW/PMAXSD/PMAXSQ	Maximum of Packed Signed Integers	59495
+PMAXUB/PMAXUW	Maximum of Packed Unsigned Integers	59496
+PMAXUD/PMAXUQ	Maximum of Packed Unsigned Integers	59497
+PMINSB/PMINSW	Minimum of Packed Signed Integers	59498
+PMINSD/PMINSQ	Minimum of Packed Signed Integers	59499
+PMINUB/PMINUW	Minimum of Packed Unsigned Integers	59500
+PMINUD/PMINUQ	Minimum of Packed Unsigned Integers	59501
+PMOVMSKB	Move Byte Mask	59502
+PMOVSX	Packed Move With Sign Extend	59503
+PMOVZX	Packed Move With Zero Extend	59504
+PMULDQ	Multiply Packed Doubleword Integers	59505
+PMULHRSW	Packed Multiply High With Round and Scale	59506
+PMULHUW	Multiply Packed Unsigned Integers and Store High Result	59507
+PMULHW	Multiply Packed Signed Integers and Store High Result	59508
+PMULLD/PMULLQ	Multiply Packed Integers and Store Low Result	59509
+PMULLW	Multiply Packed Signed Integers and Store Low Result	59510
+PMULUDQ	Multiply Packed Unsigned Doubleword Integers	59511
+POP	Pop a Value From the Stack	59512
+POPA/POPAD	Pop All General-Purpose Registers	59513
+POPCNT	Return the Count of Number of Bits Set to 1	59514
+POPF/POPFD/POPFQ	Pop Stack Into EFLAGS Register	59515
+POR	Bitwise Logical OR	59516
+PREFETCHW	Prefetch Data Into Caches in Anticipation of a Write	59518
+PSADBW	Compute Sum of Absolute Differences	59519
+PSHUFB	Packed Shuffle Bytes	59520
+PSHUFD	Shuffle Packed Doublewords	59521
+PSHUFHW	Shuffle Packed High Words	59522
+PSHUFLW	Shuffle Packed Low Words	59523
+PSHUFW	Shuffle Packed Words	59524
+PSIGNB/PSIGNW/PSIGND	Packed SIGN	59525
+PSLLDQ	Shift Double Quadword Left Logical	59526
+PSLLW/PSLLD/PSLLQ	Shift Packed Data Left Logical	59527
+PSRAW/PSRAD/PSRAQ	Shift Packed Data Right Arithmetic	59528
+PSRLDQ	Shift Double Quadword Right Logical	59529
+PSRLW/PSRLD/PSRLQ	Shift Packed Data Right Logical	59530
+PSUBB/PSUBW/PSUBD	Subtract Packed Integers	59531
+PSUBQ	Subtract Packed Quadword Integers	59532
+PSUBSB/PSUBSW	Subtract Packed Signed Integers With Signed Saturation	59533
+PSUBUSB/PSUBUSW	Subtract Packed Unsigned Integers With Unsigned Saturation	59534
+PTEST	Logical Compare	59535
+PTWRITE	Write Data to a Processor Trace Packet	59536
+PUNPCKHBW/PUNPCKHWD/PUNPCKHDQ/PUNPCKHQDQ	Unpack High Data	59537
+PUNPCKLBW/PUNPCKLWD/PUNPCKLDQ/PUNPCKLQDQ	Unpack Low Data	59538
+PUSH	Push Word, Doubleword, or Quadword Onto the Stack	59539
+PUSHA/PUSHAD	Push All General-Purpose Registers	59540
+PUSHF/PUSHFD/PUSHFQ	Push EFLAGS Register Onto the Stack	59541
+PXOR	Logical Exclusive OR	59542
+RCL/RCR/ROL/ROR	Rotate	59543
+RCPPS	Compute Reciprocals of Packed Single Precision Floating-Point Values	59544
+RCPSS	Compute Reciprocal of Scalar Single Precision Floating-Point Values	59545
+RDFSBASE/RDGSBASE	Read FS/GS Segment Base	59546
+RDMSR	Read From Model Specific Register	59547
+RDMSRLIST	Read List of Model Specific Registers	59548
+RDPID	Read Processor ID	59549
+RDPKRU	Read Protection Key Rights for User Pages	59556
+RDPMC	Read Performance-Monitoring Counters	59557
+RDRAND	Read Random Number	59558
+RDSEED	Read Random SEED	59559
+RDSSPD/RDSSPQ	Read Shadow Stack Pointer	59560
+RDTSC	Read Time-Stamp Counter	59561
+RDTSCP	Read Time-Stamp Counter and Processor ID	59562
+REP	Repeat String Operation (Prefix)	59563
+REPE/REPZ	Repeat String Operation While Zero (Prefix)	59564
+REPNE/REPNZ	Repeat String Operation While Not Zero (Prefix)	59565
+RET	Return From Procedure	59566
+ROUNDPD	Round Packed Double Precision Floating-Point Values	59568
+ROUNDPS	Round Packed Single Precision Floating-Point Values	59569
+ROUNDSD	Round Scalar Double Precision Floating-Point Values	59570
+ROUNDSS	Round Scalar Single Precision Floating-Point Values	59571
+RSM	Resume From System Management Mode	59572
+RSQRTPS	Compute Reciprocals of Square Roots of Packed Single Precision Floating-Point Values	59573
+RSQRTSS	Compute Reciprocal of Square Root of Scalar Single Precision Floating-Point Value	59574
+RSTORSSP	Restore Saved Shadow Stack Pointer	59575
+SAHF	Store AH Into Flags	59576
+SAL/SAR/SHL/SHR	Shift	59577
+SALC	Set AL Based on Carry Flag	59578
+SARX/SHLX/SHRX	Shift Without Affecting Flags	59579
+SAVEPREVSSP	Save Previous Shadow Stack Pointer	59580
+SBB	Integer Subtraction With Borrow	59581
+SCAS/SCASB/SCASW/SCASD	Scan String	59582
+SENDUIPI	Send User Interprocessor Interrupt	59583
+SERIALIZE	Serialize Instruction Execution	59584
+SETSSBSY	Mark Shadow Stack Busy	59586
+SFENCE	Store Fence	59587
+SGDT	Store Global Descriptor Table Register	59588
+SHA1MSG1	Perform an Intermediate Calculation for the Next Four SHA1 Message Dwords	59589
+SHA1MSG2	Perform a Final Calculation for the Next Four SHA1 Message Dwords	59590
+SHA1NEXTE	Calculate SHA1 State Variable E After Four Rounds	59591
+SHA1RNDS4	Perform Four Rounds of SHA1 Operation	59592
+SHA256MSG1	Perform an Intermediate Calculation for the Next Four SHA256 Message Dwords	59593
+SHA256MSG2	Perform a Final Calculation for the Next Four SHA256 Message Dwords	59594
+SHA256RNDS2	Perform Two Rounds of SHA256 Operation	59595
+SHLD	Double Precision Shift Left	59596
+SHRD	Double Precision Shift Right	59597
+SHUFPD	Packed Interleave Shuffle of Pairs of Double Precision Floating-Point Values	59598
+SHUFPS	Packed Interleave Shuffle of Quadruplets of Single Precision Floating-Point Values	59599
+SIDT	Store Interrupt Descriptor Table Register	59600
+SLDT	Store Local Descriptor Table Register	59601
+SMSW	Store Machine Status Word	59602
+SQRTPD	Square Root of Double Precision Floating-Point Values	59603
+SQRTPS	Square Root of Single Precision Floating-Point Values	59604
+SQRTSD	Compute Square Root of Scalar Double Precision Floating-Point Value	59605
+SQRTSS	Compute Square Root of Scalar Single Precision Value	59606
+STAC	Set AC Flag in EFLAGS Register	59607
+STC	Set Carry Flag	59608
+STD	Set Direction Flag	59609
+STI	Set Interrupt Flag	59610
+STMXCSR	Store MXCSR Register State	59611
+STOS/STOSB/STOSW/STOSD/STOSQ	Store String	59612
+STR	Store Task Register	59613
+STTILECFG	Store Tile Configuration	59614
+STUI	Set User Interrupt Flag	59621
+SUB	Subtract	59622
+SUBPD	Subtract Packed Double Precision Floating-Point Values	59623
+SUBPS	Subtract Packed Single Precision Floating-Point Values	59624
+SUBSD	Subtract Scalar Double Precision Floating-Point Value	59625
+SUBSS	Subtract Scalar Single Precision Floating-Point Value	59626
+SWAPGS	Swap GS Base Register	59627
+SYSCALL	Fast System Call	59628
+SYSENTER	Fast System Call	59629
+SYSEXIT	Fast Return from Fast System Call	59630
+SYSRET	Return From Fast System Call	59631
+TDPBF16PS	Dot Product of BF16 Tiles Accumulated into Packed Single Precision Tile	59634
+TDPBSSD/TDPBSUD/TDPBUSD/TDPBUUD	Dot Product of Signed/Unsigned Bytes with Dword Accumulation	59635
+TDPFP16PS	Dot Product of FP16 Tiles Accumulated into Packed Single Precision Tile	59636
+TEST	Logical Compare	59637
+TESTUI	Determine User Interrupt Flag	59638
+TILELOADD/TILELOADDT1	Load Tile	59639
+TILERELEASE	Release Tile	59640
+TILESTORED	Store Tile	59641
+TILEZERO	Zero Tile	59642
+TPAUSE	Timed PAUSE	59643
+TZCNT	Count the Number of Trailing Zero Bits	59644
+UCOMISD	Unordered Compare Scalar Double Precision Floating-Point Values and Set EFLAGS	59645
+UCOMISS	Unordered Compare Scalar Single Precision Floating-Point Values and Set EFLAGS	59646
+UD	Undefined Instruction	59647
+UIRET	User-Interrupt Return	59648
+UMONITOR	User Level Set Up Monitor Address	59649
+UMWAIT	User Level Monitor Wait	59650
+UNPCKHPD	Unpack and Interleave High Packed Double Precision Floating-Point Values	59651
+UNPCKHPS	Unpack and Interleave High Packed Single Precision Floating-Point Values	59652
+UNPCKLPD	Unpack and Interleave Low Packed Double Precision Floating-Point Values	59653
+UNPCKLPS	Unpack and Interleave Low Packed Single Precision Floating-Point Values	59654
+URDMSR	User Read from Model-Specific Register	59655
+UWRMSR	User Write to Model-Specific Register	59656
+VADDPH	Add Packed FP16 Values	59663
+VADDSH	Add Scalar FP16 Values	59664
+VALIGND/VALIGNQ	Align Doubleword/Quadword Vectors	59665
+VBCSTNEBF162PS	Load BF16 Element and Convert to FP32 Element With Broadcast	59666
+VBCSTNESH2PS	Load FP16 Element and Convert to FP32 Element with Broadcast	59667
+VBLENDMPD/VBLENDMPS	Blend Float64/Float32 Vectors Using an OpMask Control	59668
+VBROADCAST	Load with Broadcast Floating-Point Data	59669
+VCMPPH	Compare Packed FP16 Values	59670
+VCMPSH	Compare Scalar FP16 Values	59671
+VCOMISH	Compare Scalar Ordered FP16 Values and Set EFLAGS	59672
+VCOMPRESSPD	Store Sparse Packed Double Precision Floating-Point Values Into Dense Memory	59673
+VCOMPRESSPS	Store Sparse Packed Single Precision Floating-Point Values Into Dense Memory	59674
+VCVTDQ2PH	Convert Packed Signed Doubleword Integers to Packed FP16 Values	59675
+VCVTNE2PS2BF16	Convert Two Packed Single Data to One Packed BF16 Data	59676
+VCVTNEEBF162PS	Convert Even Elements of Packed BF16 Values to FP32 Values	59677
+VCVTNEEPH2PS	Convert Even Elements of Packed FP16 Values to FP32 Values	59678
+VCVTNEOBF162PS	Convert Odd Elements of Packed BF16 Values to FP32 Values	59679
+VCVTNEOPH2PS	Convert Odd Elements of Packed FP16 Values to FP32 Values	59680
+VCVTNEPS2BF16	Convert Packed Single Data to Packed BF16 Data	59687
+VCVTPD2PH	Convert Packed Double Precision FP Values to Packed FP16 Values	59688
+VCVTPD2QQ	Convert Packed Double Precision Floating-Point Values to Packed Quadword Integers	59689
+VCVTPD2UQQ	Convert Packed Double Precision Floating-Point Values to Packed Unsigned Quadword Integers	59691
+VCVTPH2DQ	Convert Packed FP16 Values to Signed Doubleword Integers	59692
+VCVTPH2PD	Convert Packed FP16 Values to FP64 Values	59693
+VCVTPH2PS/VCVTPH2PSX	Convert Packed FP16 Values to Single Precision Floating-Point Values	59694
+VCVTPH2QQ	Convert Packed FP16 Values to Signed Quadword Integer Values	59695
+VCVTPH2UDQ	Convert Packed FP16 Values to Unsigned Doubleword Integers	59696
+VCVTPH2UQQ	Convert Packed FP16 Values to Unsigned Quadword Integers	59697
+VCVTPH2UW	Convert Packed FP16 Values to Unsigned Word Integers	59698
+VCVTPH2W	Convert Packed FP16 Values to Signed Word Integers	59699
+VCVTPS2PH	Convert Single Precision FP Value to 16-bit FP Value	59700
+VCVTPS2PHX	Convert Packed Single Precision Floating-Point Values to Packed FP16 Values	59701
+VCVTQQ2PD	Convert Packed Quadword Integers to Packed Double Precision Floating-Point Values	59707
+VCVTQQ2PH	Convert Packed Signed Quadword Integers to Packed FP16 Values	59708
+VCVTQQ2PS	Convert Packed Quadword Integers to Packed Single Precision Floating-Point Values	59709
+VCVTSD2SH	Convert Low FP64 Value to an FP16 Value	59710
+VCVTSD2USI	Convert Scalar Double Precision Floating-Point Value to Unsigned Integer	59711
+VCVTSH2SD	Convert Low FP16 Value to an FP64 Value	59712
+VCVTSH2SI	Convert Low FP16 Value to Signed Integer	59713
+VCVTSH2SS	Convert Low FP16 Value to FP32 Value	59714
+VCVTSH2USI	Convert Low FP16 Value to Unsigned Integer	59715
+VCVTSI2SH	Convert a Signed Doubleword/Quadword Integer to an FP16 Value	59716
+VCVTSS2SH	Convert Low FP32 Value to an FP16 Value	59717
+VCVTSS2USI	Convert Scalar Single Precision Floating-Point Value to Unsigned Doubleword Integer	59718
+VCVTTPH2DQ	Convert with Truncation Packed FP16 Values to Signed Doubleword Integers	59725
+VCVTTPH2QQ	Convert with Truncation Packed FP16 Values to Signed Quadword Integers	59726
+VCVTTPH2UDQ	Convert with Truncation Packed FP16 Values to Unsigned Doubleword Integers	59727
+VCVTTPH2UQQ	Convert with Truncation Packed FP16 Values to Unsigned Quadword Integers	59728
+VCVTTPH2UW	Convert Packed FP16 Values to Unsigned Word Integers	59729
+VCVTTPH2W	Convert Packed FP16 Values to Signed Word Integers	59730
+VCVTTSD2USI	Convert With Truncation Scalar Double Precision Floating-Point Value to Unsigned Integer	59737
+VCVTTSH2SI	Convert with Truncation Low FP16 Value to a Signed Integer	59738
+VCVTTSH2USI	Convert with Truncation Low FP16 Value to an Unsigned Integer	59739
+VCVTTSS2USI	Convert With Truncation Scalar Single Precision Floating-Point Value to Unsigned Integer	59740
+VCVTUDQ2PH	Convert Packed Unsigned Doubleword Integers to Packed FP16 Values	59742
+VCVTUQQ2PH	Convert Packed Unsigned Quadword Integers to Packed FP16 Values	59745
+VCVTUQQ2PS	Convert Packed Unsigned Quadword Integers to Packed Single Precision Floating-Point Values	59752
+VCVTUSI2SD	Convert Unsigned Integer to Scalar Double Precision Floating-Point Value	59753
+VCVTUSI2SH	Convert Unsigned Doubleword Integer to an FP16 Value	59754
+VCVTUSI2SS	Convert Unsigned Integer to Scalar Single Precision Floating-Point Value	59755
+VCVTUW2PH	Convert Packed Unsigned Word Integers to FP16 Values	59756
+VCVTW2PH	Convert Packed Signed Word Integers to FP16 Values	59757
+VDBPSADBW	Double Block Packed Sum-Absolute-Differences (SAD) on Unsigned Bytes	59758
+VDIVPH	Divide Packed FP16 Values	59759
+VDIVSH	Divide Scalar FP16 Values	59760
+VDPBF16PS	Dot Product of BF16 Pairs Accumulated Into Packed Single Precision	59761
+VERR/VERW	Verify a Segment for Reading or Writing	59762
+VEXPANDPD	Load Sparse Packed Double Precision Floating-Point Values From Dense Memory	59763
+VEXPANDPS	Load Sparse Packed Single Precision Floating-Point Values From Dense Memory	59764
+VFCMADDCPH/VFMADDCPH	Complex Multiply and Accumulate FP16 Values	59769
+VFCMADDCSH/VFMADDCSH	Complex Multiply and Accumulate Scalar FP16 Values	59770
+VFCMULCPH/VFMULCPH	Complex Multiply FP16 Values	59771
+VFCMULCSH/VFMULCSH	Complex Multiply Scalar FP16 Values	59772
+VFIXUPIMMPD	Fix Up Special Packed Float64 Values	59773
+VFIXUPIMMPS	Fix Up Special Packed Float32 Values	59774
+VFIXUPIMMSD	Fix Up Special Scalar Float64 Value	59775
+VFIXUPIMMSS	Fix Up Special Scalar Float32 Value	59776
+VFPCLASSPD	Tests Types of Packed Float64 Values	59831
+VFPCLASSPH	Test Types of Packed FP16 Values	59832
+VFPCLASSPS	Tests Types of Packed Float32 Values	59833
+VFPCLASSSD	Tests Type of a Scalar Float64 Value	59834
+VFPCLASSSH	Test Types of Scalar FP16 Values	59835
+VFPCLASSSS	Tests Type of a Scalar Float32 Value	59836
+VGATHERDPS/VGATHERDPD	Gather Packed Single, Packed Double with Signed Dword Indices	59839
+VGATHERQPS/VGATHERQPD	Gather Packed Single, Packed Double with Signed Qword Indices	59842
+VGETEXPPH	Convert Exponents of Packed FP16 Values to FP16 Values	59845
+VGETEXPSH	Convert Exponents of Scalar FP16 Values to FP16 Values	59850
+VGETMANTPD	Extract Float64 Vector of Normalized Mantissas From Float64 Vector	59853
+VGETMANTPH	Extract FP16 Vector of Normalized Mantissas from FP16 Vector	59854
+VGETMANTPS	Extract Float32 Vector of Normalized Mantissas From Float32 Vector	59855
+VGETMANTSD	Extract Float64 of Normalized Mantissa From Float64 Scalar	59856
+VGETMANTSH	Extract FP16 of Normalized Mantissa from FP16 Scalar	59857
+VGETMANTSS	Extract Float32 Vector of Normalized Mantissa From Float32 Scalar	59858
+VMASKMOV	Conditional SIMD Packed Loads and Stores	59862
+VMAXPH	Return Maximum of Packed FP16 Values	59863
+VMAXSH	Return Maximum of Scalar FP16 Values	59864
+VMINPH	Return Minimum of Packed FP16 Values	59865
+VMINSH	Return Minimum Scalar FP16 Value	59866
+VMOVSH	Move Scalar FP16 Value	59867
+VMOVW	Move Word	59868
+VMULPH	Multiply Packed FP16 Values	59869
+VMULSH	Multiply Scalar FP16 Values	59870
+VPBLENDD	Blend Packed Dwords	59873
+VPBLENDMB/VPBLENDMW	Blend Byte/Word Vectors Using an Opmask Control	59874
+VPBLENDMD/VPBLENDMQ	Blend Int32/Int64 Vectors Using an OpMask Control	59875
+VPBROADCAST	Load Integer and Broadcast	59882
+VPBROADCASTB/W/D/Q	Load With Broadcast Integer Data From General Purpose Register	59883
+VPBROADCASTM	Broadcast Mask to Vector Register	59884
+VPCMPB/VPCMPUB	Compare Packed Byte Values Into Mask	59885
+VPCMPD/VPCMPUD	Compare Packed Integer Values Into Mask	59886
+VPCMPQ/VPCMPUQ	Compare Packed Integer Values Into Mask	59887
+VPCMPW/VPCMPUW	Compare Packed Word Values Into Mask	59888
+VPCOMPRESSB/VCOMPRESSW	Store Sparse Packed Byte/Word Integer Values Into Dense Memory/Register	59889
+VPCOMPRESSD	Store Sparse Packed Doubleword Integer Values Into Dense Memory/Register	59890
+VPCOMPRESSQ	Store Sparse Packed Quadword Integer Values Into Dense Memory/Register	59891
+VPDPBUSD	Multiply and Add Unsigned and Signed Bytes	59894
+VPDPBUSDS	Multiply and Add Unsigned and Signed Bytes With Saturation	59895
+VPDPWSSD	Multiply and Add Signed Word Integers	59896
+VPDPWSSDS	Multiply and Add Signed Word Integers With Saturation	59897
+VPERM2F128	Permute Floating-Point Values	59899
+VPERM2I128	Permute Integer Values	59900
+VPERMB	Permute Packed Bytes Elements	59901
+VPERMD/VPERMW	Permute Packed Doubleword/Word Elements	59902
+VPERMI2B	Full Permute of Bytes From Two Tables Overwriting the Index	59903
+VPERMI2W/D/Q/PS/PD	Full Permute From Two Tables Overwriting the Index	59904
+VPERMILPD	Permute In-Lane of Pairs of Double Precision Floating-Point Values	59905
+VPERMILPS	Permute In-Lane of Quadruples of Single Precision Floating-Point Values	59906
+VPERMPD	Permute Double Precision Floating-Point Elements	59907
+VPERMPS	Permute Single Precision Floating-Point Elements	59908
+VPERMQ	Qwords Element Permutation	59909
+VPERMT2B	Full Permute of Bytes From Two Tables Overwriting a Table	59910
+VPERMT2W/D/Q/PS/PD	Full Permute From Two Tables Overwriting One Table	59911
+VPEXPANDB/VPEXPANDW	Expand Byte/Word Values	59912
+VPEXPANDD	Load Sparse Packed Doubleword Integer Values From Dense Memory/Register	59913
+VPEXPANDQ	Load Sparse Packed Quadword Integer Values From Dense Memory/Register	59914
+VPGATHERDD/VPGATHERDQ	Gather Packed Dword, Packed Qword With Signed Dword Indices	59915
+VPGATHERDD/VPGATHERQD	Gather Packed Dword Values Using Signed Dword/Qword Indices	59916
+VPGATHERDQ/VPGATHERQQ	Gather Packed Qword Values Using Signed Dword/Qword Indices	59917
+VPGATHERQD/VPGATHERQQ	Gather Packed Dword, Packed Qword with Signed Qword Indices	59918
+VPLZCNTD/Q	Count the Number of Leading Zero Bits for Packed Dword, Packed Qword Values	59919
+VPMASKMOV	Conditional SIMD Integer Packed Loads and Stores	59924
+VPMOVB2M/VPMOVW2M/VPMOVD2M/VPMOVQ2M	Convert a Vector Register to a Mask	59925
+VPMOVDB/VPMOVSDB/VPMOVUSDB	Down Convert DWord to Byte	59926
+VPMOVDW/VPMOVSDW/VPMOVUSDW	Down Convert DWord to Word	59927
+VPMOVM2B/VPMOVM2W/VPMOVM2D/VPMOVM2Q	Convert a Mask Register to a Vector Register	59928
+VPMOVQB/VPMOVSQB/VPMOVUSQB	Down Convert QWord to Byte	59929
+VPMOVQD/VPMOVSQD/VPMOVUSQD	Down Convert QWord to DWord	59930
+VPMOVQW/VPMOVSQW/VPMOVUSQW	Down Convert QWord to Word	59931
+VPMOVWB/VPMOVSWB/VPMOVUSWB	Down Convert Word to Byte	59932
+VPMULTISHIFTQB	Select Packed Unaligned Bytes From Quadword Sources	59933
+VPOPCNT	Return the Count of Number of Bits Set to 1 in BYTE/WORD/DWORD/QWORD	59934
+VPROLD/VPROLVD/VPROLQ/VPROLVQ	Bit Rotate Left	59935
+VPRORD/VPRORVD/VPRORQ/VPRORVQ	Bit Rotate Right	59936
+VPSHLD	Concatenate and Shift Packed Data Left Logical	59939
+VPSHLDV	Concatenate and Variable Shift Packed Data Left Logical	59940
+VPSHRD	Concatenate and Shift Packed Data Right Logical	59947
+VPSHRDV	Concatenate and Variable Shift Packed Data Right Logical	59948
+VPSHUFBITQMB	Shuffle Bits From Quadword Elements Using Byte Indexes Into Mask	59949
+VPSLLVW/VPSLLVD/VPSLLVQ	Variable Bit Shift Left Logical	59950
+VPSRAVW/VPSRAVD/VPSRAVQ	Variable Bit Shift Right Arithmetic	59951
+VPSRLVW/VPSRLVD/VPSRLVQ	Variable Bit Shift Right Logical	59952
+VPTERNLOGD/VPTERNLOGQ	Bitwise Ternary Logic	59953
+VPTESTMB/VPTESTMW/VPTESTMD/VPTESTMQ	Logical AND and Set Mask	59954
+VPTESTNMB/W/D/Q	Logical NAND and Set	59955
+VRANGEPD	Range Restriction Calculation for Packed Pairs of Float64 Values	59956
+VRANGEPS	Range Restriction Calculation for Packed Pairs of Float32 Values	59957
+VRANGESD	Range Restriction Calculation From a Pair of Scalar Float64 Values	59958
+VRANGESS	Range Restriction Calculation From a Pair of Scalar Float32 Values	59959
+VRCP14PD	Compute Approximate Reciprocals of Packed Float64 Values	59960
+VRCP14PS	Compute Approximate Reciprocals of Packed Float32 Values	59961
+VRCP14SD	Compute Approximate Reciprocal of Scalar Float64 Value	59962
+VRCP14SS	Compute Approximate Reciprocal of Scalar Float32 Value	59963
+VRCPPH	Compute Reciprocals of Packed FP16 Values	59964
+VRCPSH	Compute Reciprocal of Scalar FP16 Value	59965
+VREDUCEPD	Perform Reduction Transformation on Packed Float64 Values	59966
+VREDUCEPH	Perform Reduction Transformation on Packed FP16 Values	59967
+VREDUCEPS	Perform Reduction Transformation on Packed Float32 Values	59968
+VREDUCESD	Perform a Reduction Transformation on a Scalar Float64 Value	59969
+VREDUCESH	Perform Reduction Transformation on Scalar FP16 Value	59970
+VREDUCESS	Perform a Reduction Transformation on a Scalar Float32 Value	59971
+VRNDSCALEPD	Round Packed Float64 Values to Include a Given Number of Fraction Bits	59972
+VRNDSCALEPH	Round Packed FP16 Values to Include a Given Number of Fraction Bits	59973
+VRNDSCALEPS	Round Packed Float32 Values to Include a Given Number of Fraction Bits	59974
+VRNDSCALESD	Round Scalar Float64 Value to Include a Given Number of Fraction Bits	59975
+VRNDSCALESH	Round Scalar FP16 Value to Include a Given Number of Fraction Bits	59976
+VRNDSCALESS	Round Scalar Float32 Value to Include a Given Number of Fraction Bits	59977
+VRSQRT14PD	Compute Approximate Reciprocals of Square Roots of Packed Float64 Values	59978
+VRSQRT14PS	Compute Approximate Reciprocals of Square Roots of Packed Float32 Values	59979
+VRSQRT14SD	Compute Approximate Reciprocal of Square Root of Scalar Float64 Value	59980
+VRSQRT14SS	Compute Approximate Reciprocal of Square Root of Scalar Float32 Value	59981
+VRSQRTPH	Compute Reciprocals of Square Roots of Packed FP16 Values	59982
+VRSQRTSH	Compute Approximate Reciprocal of Square Root of Scalar FP16 Value	59983
+VSCALEFPD	Scale Packed Float64 Values With Float64 Values	59984
+VSCALEFPH	Scale Packed FP16 Values with FP16 Values	59985
+VSCALEFPS	Scale Packed Float32 Values With Float32 Values	59986
+VSCALEFSD	Scale Scalar Float64 Values With Float64 Values	59987
+VSCALEFSH	Scale Scalar FP16 Values with FP16 Values	59988
+VSCALEFSS	Scale Scalar Float32 Value With Float32 Value	59989
+VSHA512MSG1	Perform an Intermediate Calculation for the Next Four SHA512 Message Qwords	59992
+VSHA512MSG2	Perform a Final Calculation for the Next Four SHA512 Message Qwords	59993
+VSHA512RNDS2	Perform Two Rounds of SHA512 Operation	59994
+VSM3MSG1	Perform Initial Calculation for the Next Four SM3 Message Words	59996
+VSM3MSG2	Perform Final Calculation for the Next Four SM3 Message Words	59997
+VSM3RNDS2	Perform Two Rounds of SM3 Operation	59998
+VSM4KEY4	Perform Four Rounds of SM4 Key Expansion	59999
+VSM4RNDS4	Performs Four Rounds of SM4 Encryption	60000
+VSQRTPH	Compute Square Root of Packed FP16 Values	60001
+VSQRTSH	Compute Square Root of Scalar FP16 Value	60002
+VSUBPH	Subtract Packed FP16 Values	60003
+VSUBSH	Subtract Scalar FP16 Value	60004
+VTESTPD/VTESTPS	Packed Bit Test	60005
+VUCOMISH	Unordered Compare Scalar FP16 Values and Set EFLAGS	60012
+VZEROALL	Zero XMM, YMM, and ZMM Registers	60013
+VZEROUPPER	Zero Upper Bits of YMM and ZMM Registers	60014
+WAIT/FWAIT	Wait	60019
+WBINVD	Write Back and Invalidate Cache	60020
+WBNOINVD	Write Back and Do Not Invalidate Cache	60021
+WRFSBASE/WRGSBASE	Write FS/GS Segment Base	60022
+WRMSR	Write to Model Specific Register	60023
+WRMSRLIST	Write List of Model Specific Registers	60024
+WRMSRNS	Non-Serializing Write to Model Specific Register	60025
+WRPKRU	Write Data to User Page Key Register	60026
+WRSSD/WRSSQ	Write to Shadow Stack	60027
+WRUSSD/WRUSSQ	Write to User Shadow Stack	60028
+XABORT	Transactional Abort	60029
+XACQUIRE/XRELEASE	Hardware Lock Elision Prefix Hints	60030
+XADD	Exchange and Add	60031
+XBEGIN	Transactional Begin	60032
+XCHG	Exchange Register/Memory With Register	60033
+XEND	Transactional End	60034
+XGETBV	Get Value of Extended Control Register	60035
+XLAT/XLATB	Table Look-up Translation	60036
+XOR	Logical Exclusive OR	60037
+XORPD	Bitwise Logical XOR of Packed Double Precision Floating-Point Values	60038
+XORPS	Bitwise Logical XOR of Packed Single Precision Floating-Point Values	60039
+XRESLDTRK	Resume Tracking Load Addresses	60040
+XRSTOR	Restore Processor Extended States	60041
+XRSTORS	Restore Processor Extended States Supervisor	60042
+XSAVE	Save Processor Extended States	60043
+XSAVEC	Save Processor Extended States With Compaction	60044
+XSAVEOPT	Save Processor Extended States Optimized	60045
+XSAVES	Save Processor Extended States Supervisor	60046
+XSETBV	Set Extended Control Register	60047
+XSUSLDTRK	Suspend Tracking Load Addresses	60048
+XTEST	Test if in Transactional Execution	60049
+PREFETCHWT1	Prefetch Vector Data Into Caches With Intent to Write and T1 Hint	60097
+V4FMADDPS/V4FNMADDPS	Packed Single Precision Floating-Point Fused Multiply-Add (4-Iterations)	60098
+V4FMADDSS/V4FNMADDSS	Scalar Single Precision Floating-Point Fused Multiply-Add (4-Iterations)	60099
+VP4DPWSSDS	Dot Product of Signed Words With Dword Accumulation and Saturation (4-Iterations)	60108
+VP4DPWSSD	Dot Product of Signed Words With Dword Accumulation (4-Iterations)	60109
+INVEPT	Invalidate Translations Derived from EPT	298878
+INVVPID	Invalidate Translations Based on VPID	298879
+VMCALL	Call to VM Monitor	298880
+VMCLEAR	Clear Virtual-Machine Control Structure	298881
+VMFUNC	Invoke VM function	298882
+VMLAUNCH/VMRESUME	Launch/Resume Virtual Machine	298883
+VMPTRLD	Load Pointer to Virtual-Machine Control Structure	298884
+VMPTRST	Store Pointer to Virtual-Machine Control Structure	298885
+VMREAD	Read Field from Virtual-Machine Control Structure	298886
+VMRESUME	Resume Virtual Machine	298887
+VMWRITE	Write Field to Virtual-Machine Control Structure	298888
+VMXOFF	Leave VMX Operation	298889
+VMXON	Enter VMX Operation	298890
+SEAMCALL	Enter SEAM Root Operation	299052
+TDCALL	Call SEAM Module	299053
+ENCLS	Execute an Enclave System Function of Specified Leaf Number	299626
+ENCLU	Execute an Enclave User Function of Specified Leaf Number	299627
+EADD	Add a Page to an Uninitialized Enclave	299630
+EAUG	Add a Page to an Initialized Enclave	299631
+EBLOCK	Mark a page in EPC as Blocked	299632
+ECREATE	Create an SECS page in the Enclave Page Cache	299633
+EDBGRD	Read From a Debug Enclave	299634
+EDBGWR	Write to a Debug Enclave	299635
+EEXTEND	Extend Uninitialized Enclave Measurement by 256 Bytes	299636
+EINIT	Initialize an Enclave for Execution	299637
+ELDB/ELDU	Load an EPC Page and Mark its State	299638
+EMODPR	Restrict the Permissions of an EPC Page	299639
+EMODT	Change the Type of an EPC Page	299640
+EPA	Add Version Array	299641
+EREMOVE	Remove a page from the EPC	299642
+ETRACK	Activates EBLOCK Checks	299643
+EUPDATESVN	Update CR_CPUSVN	299644
+EWB	Invalidate an EPC Page and Write out to Main Memory	299645
+EACCEPT	Accept Changes to an EPC Page	299648
+EACCEPTCOPY	Initialize a Pending Page	299649
+EDECCSSA	Decrements TCS.CSSA	299650
+EENTER	Enters an Enclave	299651
+EEXIT	Exits an Enclave	299652
+EGETKEY	Retrieves a Cryptographic Key	299653
+EMODPE	Extend an EPC Page Permissions	299654
+EREPORT	Create a Cryptographic Report of the Enclave	299655
+ERESUME	Re-Enters an Enclave	299656
+EVERIFYREPORT2	Verify a Cryptographic Report Created by SEAMREPORT	299657
