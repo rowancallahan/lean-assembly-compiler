@@ -230,7 +230,7 @@ theorem t100_sound (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toN
     exact ⟨cs, hA, hL, (k (k23.1 h23)).1 hL⟩
 
 /-- every row of `methods` is found, by a name of letters -/
-theorem methods_ok : ∀ e ∈ methods, mtag (ident e.1) = some e.2 ∧ ∀ c ∈ e.1, 65 ≤ c.toNat ∧ c.toNat ≤ 127 := by decide
+theorem methods_ok : ∀ e ∈ methods, mtag (ident e.1) = some e.2 ∧ ∀ c ∈ e.1, 65 ≤ c.toNat ∧ c.toNat ≤ 127 := by decide +kernel
 
 /-- `t99` finds only what `mtag` finds -/
 theorem t99_sound (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toNat < t.length) (c1 : t0 t i ≠ 0)
@@ -265,7 +265,7 @@ theorem fn_eq (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hl : i.toNat < 
   obtain ⟨h1, h2⟩ := t100_sound t i ht hl c1
   generalize t100 t i (t0 t i) = V at *
   generalize slice t i.toNat (t0 t i).toNat = A at *
-  have L : Let [109, 97, 120] ∧ Let [109, 105, 110] := by constructor <;> (unfold Let; decide)
+  have L : Let [109, 97, 120] ∧ Let [109, 105, 110] := by constructor <;> (unfold Let; decide +kernel)
   by_cases v1 : V = 186488
   · obtain ⟨cs, hA, a1, a2⟩ := h2 (by rw [v1]; decide)
     rw [ite_eq_left v1, hA, num_inj a1 L.1 (by rw [← a2, v1]; decide)]; decide
