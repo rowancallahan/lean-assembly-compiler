@@ -131,3 +131,22 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * **Tests (M):** `tuples.py`, 2,000 random programs, as many spoiled ones and 40 by hand: 0 wrong, 99 of 100 right ones taken.
 * **Still refused, as before this step:** a tuple with both `Buf` and `List UInt8` in it; `let r : (A × B) × C := ..` with plain types only; an `( )` around a single type in a tuple.
 * Not done: compiler code, proof, `why`.
+
+## 9. Step 2: `UInt32`
+`Testing/nano/arrays/uint32/uint32.patch`, on top of `small.patch`. The rules are those of `UInt8` with another width (UINT8.md); what the operators write is proved in Lean for all values (`uint32/facts.lean`, three axioms):
+
+| | on the `UInt64` that holds the value |
+|---|---|
+| `+ - *` | the same, then `&&& 4294967295` |
+| `<<<`, `>>>` | the amount `&&& 31`; after `<<<` the cut |
+| `/ % &&& \|\|\| ^^^ < ≤ ==` | the same |
+| `w.toUInt32`, `b.toUInt32`, `a.toUInt8`, `a.toUInt64` | `w &&& 4294967295`, `b`, `a &&& 255`, `a` |
+
+* **Numbers** have three classes now: below 256 (any type), below 2^32 (not `UInt8`), larger (only `UInt64` and `Nat`). Lean takes `a + 4294967296` and cuts it; nano refuses it, as `b + 300` for a byte.
+* **`[a.toUInt8, (a >>> 8).toUInt8]`** with `a : UInt32` works. The element's `put` has a mark of its own (134), because the user's own `put o a` with a `UInt32` is an error in Lean.
+* **A trap:** nano writes a list element `E` as `(E.toUInt64).toUInt8`. With the new types `[a]` with a `UInt32` would have gone through, which Lean refuses. So that `.toUInt64` stays one for bytes only (131), and the user's own is another (133).
+* **Tests (M):** `uint32/fuzz.py`, 116 programs by hand and 1,500 random ones that mix the three types, 0 wrong. Adler-32 and CRC-32 are among them.
+* **Older programs:** 8,622: none refused that was taken, 2,848 give the same program.
+* **Newly refused:** a def, a type or a variable of the user's own with the name `UInt32`. None of the older programs has one.
+* **Refused, valid in Lean:** as with `UInt8`: `3 <<< a`, `0 - 1 + a`, `-a`, `~~~a`, a field of a structure or a tuple with `Bool`, `let y := 3; y + a`, `UInt32.ofNat`.
+* Not done: compiler code, proofs, the bridge, the proof tool, `why`.

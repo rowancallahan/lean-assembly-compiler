@@ -143,3 +143,6 @@ Testing/nano/arrays/small.py | tool | step 1 of ARRAYS.md, the small forms: test
 Testing/nano/arrays/band_step1.lean | part | the first target of ARRAYS.md, read by hand so far; goes into a gate step with step 3
 Testing/nano/arrays/tuples.py | tool | step 1b of ARRAYS.md, Bool and enums in tuples: tests of rules that are not in the compiler yet; goes into a gate step with them
 Testing/nano/arrays/smallplant.py | tool | planted mistakes for steps 1 and 1b of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/fuzz.py | tool | step 2 of ARRAYS.md, UInt32: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/plant.py | tool | step 2 of ARRAYS.md, UInt32: planted mistakes for rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/facts.lean | tool | step 2 of ARRAYS.md, UInt32: the meaning of the operators, proved; run by hand so far; goes into a gate step with them
