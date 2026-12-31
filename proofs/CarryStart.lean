@@ -78,8 +78,8 @@ theorem spoken_typed (hD : Full E.disk) (P : Follows E.prog Change.m) (range : n
     rw [at_47]; apply does; unfold callCode; steps [a]
     exact .last (by simp)
   | succ k =>
-    have bad : ∀ w, Ended E w → w.cpu.reg 8 ≠ 0 → w.log = [] → Told E n .cp words w := fun w e z l => ⟨e, fun r => absurd r z, fun _ _ => .inr ⟨rfl, l⟩, fun _ _ => ⟨l, fun q => absurd rfl q⟩⟩
-    refine first_ok P T range (fun w e z l => bad w e (fun r => by rw [r] at z; exact absurd z (by decide)) l) fun p c2 hp s G => ?_
+    have bad : ∀ w, Ended E w → w.cpu.reg 8 ≠ 0 → w.log = [] → ((w.cpu.reg 8).toNat ≤ 6 → w.failed = false) → Told E n .cp words w := fun w e z l y => ⟨e, fun r => absurd r z, fun _ s => ⟨.inr ⟨rfl, l⟩, y s⟩, fun _ _ => ⟨l, fun q => absurd rfl q⟩⟩
+    refine first_ok P T range (fun w e z l => bad w e (fun r => by rw [r] at z; exact absurd z (by decide)) l fun s => by omega) fun p c2 hp s G => ?_
     exact reads hD s P G (.inl rfl) bad (fun k x c3 tx A => words_ok (byte := Cmd.cp.byte) A.home F.said F.ends F.many A.r10 A.r6 A.r7 fun c4 T4 => typed hD P range T4 (fun _ => ⟨p, hp, tx⟩) k) k
 /-- there is such a beginning, for all numbers and words that are not too long; in it are no words but these, no rights but these, and nothing else -/
 theorem fresh_some (E : Env) (words : List _root_.Text) (h1 : E.gate = UInt64.ofNat Rounds.GATE) (h2 : E.nano = UInt64.ofNat Rounds.NANO) (h3 : E.stop = UInt64.ofNat Rounds.STOP) (sa : E.said = spoken words) (few : E.count < 2 ^ 63) (small : (spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) :

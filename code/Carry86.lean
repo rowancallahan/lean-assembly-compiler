@@ -387,8 +387,8 @@ structure After (E : Env) (o : List Order) (s : X86KState) (a : Ask) (s' : X86KS
   does : Reply E o (cpuOf s) a (cpuOf s')
   there : ∀ x : BitVec 64, (s'.core.data.dmem[x]?).isSome = (s.core.data.dmem[x]?).isSome
 /-- **From `s` on, whatever the system answers, Kraken comes to a state in `Q`, or to the last run of the nano program that is looked at; it never does what it must not.** As `Leads` in proofs/Carry.lean, but each step is Kraken's, except `int 0x80` at the gate -/
-inductive Goes (E : Env) (Good : List Order → Prop) (Q : X86KState → List Order → Prop) : X86KState → List Order → Bool → Nat → Prop
-  | here {s o f k} : Q s o → Goes E Good Q s o f k
+inductive Goes (E : Env) (Good : List Order → Prop) (Q : X86KState → List Order → Bool → Prop) : X86KState → List Order → Bool → Nat → Prop
+  | here {s o f k} : Q s o f → Goes E Good Q s o f k
   | runs {s s' o f k} : Runs x86K s s' → Goes E Good Q s' o f k → Goes E Good Q s o f k
   | ask {s o k a} : UInt64.ofBitVec s.core.pc.toBitVec = E.gate → CodeAt s E.gate [0xCD, 0x80] → Asks E (cpuOf s) a → Good (o ++ a.orders) →
       (∀ s', After E o s a s' → Goes E Good Q s' (if (cpuOf s').reg 0 = 0 then o ++ a.orders else o) ((cpuOf s').reg 0 ≠ 0) k) → Goes E Good Q s o false k
@@ -417,9 +417,9 @@ theorem runs_code {s s' : X86KState} (r : Runs x86K s s') : s'.code = s.code := 
   obtain ⟨_, _, _, a, _⟩ := (show Part.Of (fun _ => none) s s from ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ g => g, fun a => by simp⟩).runs r; exact a
 /-- **what the small machine does, the bytes do** -/
 theorem goes {E : Env} {comp : CompiledA} {Good : List Order → Prop} {Q : World → Prop} {w : World} (L : Leads E Good Q w) : ∀ {s : X86KState}, Loaded E comp s.code → Is s w.code w.cpu →
-    Goes E Good (fun s o => ∃ w, Q w ∧ w.log = o ∧ Is s w.code w.cpu ∧ Loaded E comp s.code) s w.log w.failed w.runs := by
+    Goes E Good (fun s o f => ∃ w, Q w ∧ (w.log = o ∧ w.failed = f) ∧ Is s w.code w.cpu ∧ Loaded E comp s.code) s w.log w.failed w.runs := by
   induction L with
-  | here q => exact fun hP h => .here ⟨_, q, rfl, h, hP⟩
+  | here q => exact fun hP h => .here ⟨_, q, ⟨rfl, rfl⟩, h, hP⟩
   | through e _ ih =>
     intro s hP h; have := exec_ok _ _ h; rw [e] at this; obtain ⟨s', r, h'⟩ := this
     exact .runs r (ih (by rw [runs_code r]; exact hP) h')
@@ -477,9 +477,9 @@ theorem goes {E : Env} {comp : CompiledA} {Good : List Order → Prop} {Q : Worl
       have := hP.low; have := back_low known; omega
     | step a b => exact .runs (runs_one st) (.nano (c3.trans e) a b (ih _ d4 (by rw [d2]; exact hP1) d3))
 /-- a run that ends in `Q` may run on from there -/
-theorem Goes.on {E Good} {Q Q' : X86KState → List Order → Prop} (h : ∀ s o, Q s o → ∃ s', Runs x86K s s' ∧ Q' s' o) {s o f k} (g : Goes E Good Q s o f k) : Goes E Good Q' s o f k := by
+theorem Goes.on {E Good} {Q Q' : X86KState → List Order → Bool → Prop} (h : ∀ s o f, Q s o f → ∃ s', Runs x86K s s' ∧ Q' s' o f) {s o f k} (g : Goes E Good Q s o f k) : Goes E Good Q' s o f k := by
   induction g with
-  | here q => obtain ⟨s', r, q'⟩ := h _ _ q; exact .runs r (.here q')
+  | here q => obtain ⟨s', r, q'⟩ := h _ _ _ q; exact .runs r (.here q')
   | runs r _ ih => exact .runs r ih
   | ask a b c d _ ih => exact .ask a b c d ih
   | last a => exact .last a
@@ -502,10 +502,10 @@ theorem head_ok {s : X86KState} {n : Nat} (hn : n < 2 ^ 64) (pc : UInt64.ofBitVe
   obtain ⟨s2, e2, c1, c2, c3⟩ := i_jmp s1 4081 ⟨_, by rw [p1]; exact fetch_app (by rw [l2]; decide) next⟩
   exact ⟨s2, runs_trans (runs_one e1) (runs_one e2), c1.trans sm.code, by rw [c2, sm.dmem], by rw [c3, show s1.core.pc = Int64.ofNat 0x8000000A from Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 p1)]; decide +kernel, fun k hk => by rw [c2]; exact r k hk⟩
 /-- **how it ends**, as `Told` in proofs/CarryTyped.lean: 0 in r8, the words mean an operation, and all its orders are done; 1 to 6, nothing was written, and `cp` may not have come to the flush, if it was the first file; unclear words, it has asked for no write and no flush, and r8 says why, or 8. For `cp` it may also be a reason of the first file -/
-structure Final (E : Env) (n : Nat) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) (o : List Order) : Prop where
+structure Final (E : Env) (n : Nat) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) (o : List Order) (f : Bool) : Prop where
   ended : UInt64.ofBitVec s.core.pc.toBitVec = E.stop
-  done : rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Meant E n cmd words os
-  none : rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush] ∨ (cmd = .cp ∧ o = [])
+  done : rg s.core.data 8 = 0 → (∃ os, o = .flush :: os ∧ Meant E n cmd words os) ∧ (f = false)
+  none : rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → (o = [.flush] ∨ (cmd = .cp ∧ o = [])) ∧ (f = false)
   why : ∀ u, wanted [] cmd words = .error u → o = [] ∧ (cmd ≠ .cp → rg s.core.data 8 = UInt64.ofNat u.code ∨ rg s.core.data 8 = 8)
 /-- **The bytes of rounds.lean, with the bytes that nano's compiler makes of files/nano/change.lean, do what is typed**, on Kraken's x86-64, from the first instruction of the process on, with what `sys` gives it (`Fresh`). Whatever the system answers (`After`), and however many runs of the nano program are looked at:
 - they ask for a flush first, and then each write and each flush is the next one of the orders of `change`, for the operation that `wanted` says, with its bytes, in their order, and in the workspace; if the words are unclear, for no write and no flush. For `cp` they read the first file before; what they copy is its content in the tree of the workspace (`Copied`);
@@ -523,10 +523,10 @@ theorem typed86 {E : Env} {n : Nat} {cmd : Cmd} {words : List _root_.Text} {comp
     have m1 : (cpuOf s1).mem = (cpuOf s).mem := m1
     obtain ⟨a1, a2, a3, sa, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4⟩ := given
     exact ⟨a1, a2, a3, sa, by rw [rr 7 (by decide) (by decide)]; exact a4, by rw [rr 6 (by decide) (by decide)]; exact a5, by rw [m1]; exact a6, a7, a8, by rw [m1]; exact a9, by rw [m1]; exact b1, b2, b3, by rw [m1]; exact b4⟩
-  refine .runs r1 ((goes (comp := comp) (spoken_typed hD P range F ((cpuOf_reg _ 10 (by decide)).symm.trans ((g1 10 (by decide)).trans (if_pos rfl))) k) (by rw [c1]; exact loaded) h).on fun s o ⟨w, ⟨⟨r, l, e, st⟩, z1, z2, z3⟩, lg, i, _⟩ => ?_)
+  refine .runs r1 ((goes (comp := comp) (spoken_typed hD P range F ((cpuOf_reg _ 10 (by decide)).symm.trans ((g1 10 (by decide)).trans (if_pos rfl))) k) (by rw [c1]; exact loaded) h).on fun s o f ⟨w, ⟨⟨r, l, e, st⟩, z1, z2, z3⟩, ⟨lg, fl⟩, i, _⟩ => ?_)
   rw [e] at i; obtain ⟨s', a, _, c2, c3⟩ := far_ok i
   have r8 : rg s'.core.data 8 = w.cpu.reg 8 := by rw [c2]; exact i.regs 8 (by decide)
-  exact ⟨s', runs_one a, c3.trans st, by rw [r8, ← lg]; exact z1, by rw [r8, ← lg]; exact z2, by rw [r8, ← lg]; exact z3⟩
+  exact ⟨s', runs_one a, c3.trans st, by rw [r8, ← lg, ← fl]; exact z1, by rw [r8, ← lg, ← fl]; exact z2, by rw [r8, ← lg]; exact z3⟩
 /-! ## The assumptions can be met -/
 /-- each memory that one can say is one of Kraken's -/
 theorem mem_some (f : BitVec 64 → Option UInt8) : ∃ m : DataMem, ∀ x : BitVec 64, m[x]? = f x := by

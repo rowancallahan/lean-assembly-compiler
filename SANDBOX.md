@@ -80,6 +80,8 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
 At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
 Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.
 
+**Programs made by gcc, clang or rustc:** `guest/README.md`: a start piece, a header for these requests, and one script from a `.c` or `.rs` file to a file that runs here.
+
 ## Pieces
 | there already | new |
 |---|---|
@@ -139,7 +141,7 @@ About the Lean source of `sys.lean` (`./check.sh`):
 
 About ring 3 (`code/ring3.sh`; `code/Any.lean`, `code/Ring3.lean`), for any processor with `Keeps`: `obeys`: whatever code runs as a process, record 9 keeps to `Obey`: all outside of its own 64 MiB and its context stays as it was. `twins`: it keeps to `Twin`, also if the firmware's memory differs; assumed there: ring.S makes the state of the program from its context, and the context from the state, always in the same way. That the page tables are at their place, and that `boxtables` said yes to them, is proved, not assumed (`Right`). `Keeps` can fail (`keeps_fails`: a processor that writes to address 0 whatever the tables say), and it is met by an instruction that Kraken does not know (`divides`: `div rbx`; 7 by 2 is 3, and 1 is left). `kraken_keeps`: by all that Kraken knows.
 
-An interrupt does not disturb a process (`code/Crossing.lean`): `held_start`, `held_still`, `held_on`: if `sys` leaves the registers and the memory of a process alone between two records 9, the process goes on as if it had not been stopped: registers, flags, next instruction and memory are those of one run from the start, over any number of interrupts; a run of steps of Kraken, and of rounds where an instruction with `rep` was interrupted. 
+An interrupt does not disturb a process (`code/Crossing.lean`): `held_start`, `held_still`, `held_on`: if `sys` leaves the registers and the memory of a process alone between two records 9, the process goes on as if it had not been stopped: registers, flags, next instruction and memory are those of one run from the start, over any number of interrupts; a run of steps of Kraken, and of rounds where an instruction with `rep` was interrupted.
 
 **Assumed: `Crossed`** (`code/Crossing.lean`), one sentence about ring.S and the processor: ring.S puts the registers of the context into the processor and those of the processor back, and between the process makes steps of Kraken; the last one may be left half done.
 - Why it is not proved: Kraken has no words for `iretq`, `xsave`, `xrstor`, the control registers, `lgdt`, `lidt`, `ltr`, `lldt`, segment registers, `popfq`, `fninit`, `verw`, `rdtsc`, nor for the trap. Those are the greater part of ring.S; a model of them, written for this proof, would itself be an assumption.

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Joined86
+import Ended86
 import March
+import Lone
 /-! # The machine code of the base, `sys`, ring 3 and a command on files, in one theorem
 `joined` (Joined86.lean) speaks of records that keep to `Obeys`. Here they are done by the machine code of the base: that each kind keeps to it, or the machine stops, is what `does_record`, `does_these`, `does_keys`, `does_disk`, `does_flush`, `does_boss`, `does_wipe` (proofs/) and `does_ring9` (Crossing.lean) say. So what is left to believe of the records is what the firmware does (`Sand.Reply` in proofs/Disks.lean) and what ring.S and the processor do (`Means`). -/
 set_option autoImplicit false
@@ -11,8 +12,6 @@ open Files (Order Cmd Stop)
 open Base (nat4)
 section
 variable [P : Sand.Progs] [F : Sand.Firm] {fetch : Fetch} {e : Nat}
-/-- a command runs, and this round is one of it -/
-def Running (t : Sys.State) : Prop := Sys.phase t = 8 ∨ Sys.phase t = 11 ∨ Sys.phase t = 12
 /-- what the record `r`, which comes next, tells disk `e`; nothing, if there is none -/
 def way (e : Nat) (r : List UInt8) (m : Sys.Mem) : List Order := if r.length < 16 then [] else Sys.order e (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨m, fun _ _ => [], []⟩
 theorem way_eq {r : List UInt8} (l16 : 16 ≤ r.length) (m : Sys.Mem) (d : Sand.Disks) (x : List UInt8) : way e r m = Sys.order e (Sys.field (r.take 16) 0 3) (Sys.field (r.take 16) 0 0) (Sys.field (r.take 16) 0 1) (Sys.field (r.take 16) 0 2) ⟨m, d, x⟩ := by
@@ -33,7 +32,7 @@ theorem coming_one {c : Asm.Cpu} {w w' : List Order} (h : Coming e c w) (h' : Co
 def Cuts (I : List Order → Prop) (e : Nat) (End : Sand.Disks → Asm.Cpu → Sand.Disks → Asm.Cpu → Prop) : Nat → List Order → Sand.Disks → List Code.Ins → Asm.Cpu → Prop
   | 0, L, _, _, _ => I L
   | n + 1, L, d, l, c => (I L) ∧ (∃ (w : List Order), (Coming e c w) ∧ (I (L ++ w)) ∧
-      (Sand.Flows (fun d' l' c' => (Sand.Over l') ∨ ((l' = Sand.behind Sand.Code.loop) ∧ ((End d c d' c') ∨ (Cuts I e End n (L ++ w) d' l' c')))) d l c))
+      (Sand.Flows (fun d' l' c' => (Sand.Over l' c') ∨ ((l' = Sand.behind Sand.Code.loop) ∧ ((End d c d' c') ∨ (Cuts I e End n (L ++ w) d' l' c')))) d l c))
 /-! ## One record -/
 omit P F in
 /-- a number in the memory of `sys`, as the base and as `sys` read it -/
@@ -45,7 +44,7 @@ theorem cell_view (m : Nat → UInt8) (a : Nat) : Sys.n8 (Sand.view m) a = (Asm.
 omit P F in
 theorem ctx_one {i j : Nat} (h : Sys.PRC i = Sys.PRC j) : i = j := by unfold Sys.PRC at h; omega
 /-- the machine has stopped in this record, and the disks are as before it; or the record is done: the next one, and `Obeys`; or `sys` has run, and its records come next -/
-def Went (fetch : Fetch) (r : List UInt8) (p : Nat) (m : Nat → UInt8) (d : Sand.Disks) (x : List UInt8) (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu) : Prop := ((Sand.Over l) ∧ (d' = d)) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.Home c'.mem) ∧
+def Went (fetch : Fetch) (r : List UInt8) (p : Nat) (m : Nat → UInt8) (d : Sand.Disks) (x : List UInt8) (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu) : Prop := ((Sand.Over l c') ∧ (d' = d)) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.Home c'.mem) ∧
   (((Sand.At (r.drop 16) (p + 16) c') ∧ (Sys.Obeys (Nine fetch) (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view m, d, x⟩ ⟨Sand.view c'.mem, d', x⟩)) ∨
     ((r.drop 16 = []) ∧ (∃ (y : List UInt8), (Sand.At (Sys.m y) Sand.Code.REC c') ∧ (Sys.Obeys (Nine fetch) (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view m, d, x⟩ ⟨Sand.view c'.mem, d', y⟩)))))
 /-- `Obey` is all that is wanted, but of the records 6 and 9 -/
@@ -67,8 +66,8 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
   obtain ⟨o11, o13, o3, o9⟩ := rely
   have asked : nat4 r 12 ≠ 9 → ∀ (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
     rcases u with u | u | ⟨u, A', H', g, g6⟩
-    · exact .inl ⟨.inl u.1, u.2⟩
-    · exact .inl ⟨.inr u.1, u.2⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
+    · exact .inl ⟨⟨.inr u.1, u.2.2.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', g _, fun z y => ?_, fun z => absurd z n9, fun z => (g6 z).2 _ _⟩⟩
       refine ((g6 z).1 ?_).trans ?_
       · have y : Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 := y
@@ -78,12 +77,12 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
   rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
   · refine .code (Sand.does_record A (by rw [hk]; rcases q with q | q | q <;> simp [q]; exact o11 q)) fun l c1 u => .now ?_
     rcases u with u | ⟨u, A', O', g⟩
-    · exact .inl ⟨.inl u, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 3) with q3 | q3
   · refine .code (Sand.does_these A (.inr (.inr (.inl (hk.trans q3))))) fun l c1 u => .now ?_
     rcases u with (u | ⟨u, A', O', g⟩) | ⟨u, a0, A', O', g⟩
-    · exact .inl ⟨.inl u, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
@@ -100,10 +99,10 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
   · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9
     refine (does_ring9 means hj A H (hk.trans q9) ea eb R).mono ?_
     rintro d' l c' (u | ⟨u, A', H', rfl, ⟨f, n, z, q, w⟩, g⟩)
-    · exact .inl ⟨.inl u.1, u.2⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', by rw [ea, eb, hk, q9]; exact g _, fun z => by omega, fun _ a0 => ?_, fun z => by omega⟩⟩
       obtain rfl := ctx_one (ea.symm.trans a0); exact ⟨f, n, z, q, w _⟩
-  · exact .code (Sand.does_other A (by rw [hk]; exact Sand.no_kind k (by omega))) fun l c1 u => .now (.inl ⟨.inl u, rfl⟩)
+  · exact .code (Sand.does_other A (by rw [hk]; exact Sand.no_kind k (by omega))) fun l c1 u => .now (.inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩)
 /-! ## All of them -/
 variable {b : Sys.State} {X : Sys.Mem → Prop} {L0 Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8}
 /-- the base is at the head of its loop, a round of `sys` begins, and `t` is the state of the machine: its memory, its disks, and what `sys` gets in this round -/
@@ -132,11 +131,16 @@ theorem Mid.rely {stop : UInt64} (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat),
 /-- **the record that the machine has just done was a run of the process in ring 3, and in this run it has come to `stop`**. `d`, `c`: the machine before the record; `d'`, `c'`: behind it -/
 def Passed (fetch : Fetch) (stop : UInt64) (d : Sand.Disks) (c : Asm.Cpu) (d' : Sand.Disks) (c' : Asm.Cpu) : Prop := (∃ (r : List UInt8) (p : Nat), (Sand.At r p c) ∧ (nat4 r 12 = 9) ∧ (nat4 r 0 = Sys.PRC 0)) ∧
   (∃ (x y : List UInt8) (c0 : Nat → Choice) (n : Nat) (z q : Box.X64.Sys), (Crossed 0 fetch c0 n z q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', y⟩) ∧ (Comes (Sys.real (Sand.view c.mem) + Sys.TAB 0) fetch c0 stop n z))
-/-- the command is over, the round that begins is none of it; or its process has come to the end of rounds.lean -/
-def Ended' (fetch : Fetch) (stop : UInt64) (d : Sand.Disks) (c : Asm.Cpu) (d' : Sand.Disks) (c' : Asm.Cpu) : Prop := (∃ (t : Sys.State), (Fits t d' c') ∧ ¬ (Running t)) ∨ (Passed fetch stop d c d' c')
+/-- **the disk is as the process says at its end**: `d`, `c`: the machine before the record in which it comes to `stop`; `d'`, `c'`: behind it; `d0`: disk `e` when the command began. Whatever run of the process leads from the one to the other and first comes to `stop` as `y`: what register 8 is in `y` tells what is true on the disk (`Finished`) -/
+def Settled (fetch : Fetch) (stop : UInt64) (e : Nat) (d0 : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (d : Sand.Disks) (c : Asm.Cpu) (d' : Sand.Disks) (c' : Asm.Cpu) : Prop :=
+  ∀ (x x' : List UInt8) (c0 : Nat → Choice) (n : Nat) (z q y : Box.X64.Sys), Crossed 0 fetch c0 n z q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', x'⟩ → Reaches (Sys.real (Sand.view c.mem) + Sys.TAB 0) fetch c0 stop y n z → Finished d0 (d' e) p cmd words (rg y.cpu 8)
+/-- the command is over, the round that begins is none of it; or its process has come to the end of rounds.lean, and `S` holds -/
+def Ended' (fetch : Fetch) (stop : UInt64) (S : Sand.Disks → Asm.Cpu → Sand.Disks → Asm.Cpu → Prop) (d : Sand.Disks) (c : Asm.Cpu) (d' : Sand.Disks) (c' : Asm.Cpu) : Prop := (∃ (t : Sys.State), (Fits t d' c') ∧ ¬ (Running t)) ∨ ((Passed fetch stop d c d' c') ∧ (S d c d' c'))
 variable {I : List Order → Prop}
-theorem cuts {stop : UInt64} (means : Means F fetch) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (good : ∀ (t : Sys.State) (l l' : List Order), Line (Nine' fetch stop) e b t l → Running t → Sys.Cut (Nine' fetch stop) e (Sys.m t.next) t l' → I (l ++ l')) (n : Nat) :
-    ∀ (L : List Order) (d : Sand.Disks) (c : Asm.Cpu) (t : Sys.State) (o r : List UInt8) (p : Nat) (l l' : List Order), Mid fetch stop X L0 Kr D e b L d c t o r p l l' → Cuts I e (Ended' fetch stop) n L d (Sand.behind Sand.Code.loop) c := by
+theorem cuts {stop : UInt64} {S : Sand.Disks → Asm.Cpu → Sand.Disks → Asm.Cpu → Prop} (means : Means F fetch) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (good : ∀ (t : Sys.State) (l l' : List Order), Line (Nine' fetch stop) e b t l → Running t → Sys.Cut (Nine' fetch stop) e (Sys.m t.next) t l' → I (l ++ l'))
+    (last : ∀ (t : Sys.State) (l l' : List Order) (o r y : List UInt8) (d d' : Sand.Disks) (c c' : Asm.Cpu), Line (Nine' fetch stop) e b t l → Running t → Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) → 16 ≤ r.length → nat4 r 12 = 9 → Sys.Log (Nine' fetch stop) e o t ⟨Sand.view c.mem, d, t.next⟩ l' →
+      Sys.Obey 9 (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view c.mem, d, t.next⟩ ⟨Sand.view c'.mem, d', y⟩ → S d c d' c') (n : Nat) :
+    ∀ (L : List Order) (d : Sand.Disks) (c : Asm.Cpu) (t : Sys.State) (o r : List UInt8) (p : Nat) (l l' : List Order), Mid fetch stop X L0 Kr D e b L d c t o r p l l' → Cuts I e (Ended' fetch stop S) n L d (Sand.behind Sand.Code.loop) c := by
   induction n with
   | zero => intro L d c t o r p l l' M; rw [M.all]; exact good t l l' M.line M.running (.inl ⟨o, r, _, M.whole.symm, M.log⟩)
   | succ n ih =>
@@ -151,21 +155,23 @@ theorem cuts {stop : UInt64} (means : Means F fetch) (hX : ∀ (m : Sys.Mem), X 
     · have even' : r.length % 16 = 0 := by
         obtain ⟨l, h, _⟩ := Sys.m_made t.next; have := congrArg List.length (h.symm.trans M.whole); rw [Sys.records_length, List.length_append] at this; have := M.even; omega
       have r0 : r = [] := List.eq_nil_of_length_eq_zero (by omega)
-      subst r0; exact .code (Sand.does_other M.at' (by decide)) fun l c1 u => .now (.inl (.inl u))
+      subst r0; exact .code (Sand.does_other M.at' (by decide)) fun l c1 u => .now (.inl ⟨.inl u.1, (M.home.own u.2).speaks⟩)
     · have l16 : 16 ≤ r.length := by omega
       have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
       refine (went (x := t.next) means M.at' M.home l16 (M.rely hX l16)).mono ?_
       have wy : way e r (Sand.view c.mem) = Sys.order e (Sys.field (r.take 16) 0 3) (Sys.field (r.take 16) 0 0) (Sys.field (r.take 16) 0 1) (Sys.field (r.take 16) 0 2) ⟨Sand.view c.mem, d, t.next⟩ := way_eq l16 _ _ _
       rintro d' l1 c' (u | ⟨rfl, H', ⟨A', g⟩ | ⟨e0, y, A', g⟩⟩)
       · exact .inl u.1
-      · rcases obeys_split (stop := stop) g with g | ⟨k9, a9, c0, n0, z, q, X, C⟩
+      · have ob := g.1
+        rcases obeys_split (stop := stop) g with g | ⟨k9, a9, c0, n0, z, q, X, C⟩
         rotate_left
-        · exact .inr ⟨rfl, .inl (.inr ⟨⟨r, p, M.at', k9, a9⟩, _, _, c0, n0, z, q, X, C⟩)⟩
+        · exact .inr ⟨rfl, .inl (.inr ⟨⟨⟨r, p, M.at', k9, a9⟩, _, _, c0, n0, z, q, X, C⟩, last t l l' o r _ d d' c c' M.line M.running (by rw [List.take_append_drop]; exact M.whole) l16 k9 M.log (by rw [← k9]; exact ob)⟩)⟩
         have lg := Sys.Log.snoc M.log lc (by rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)]; exact g); rw [← wy] at lg
         exact .inr ⟨rfl, .inr (ih _ _ _ t (o ++ r.take 16) (r.drop 16) (p + 16) l _ ⟨M.line, M.running, M.runs, lg, by rw [M.all, List.append_assoc], by rw [M.whole, List.append_assoc, List.take_append_drop], by rw [List.length_append, lc]; have := M.even; omega, A', H'⟩)⟩
-      · rcases obeys_split (stop := stop) g with g | ⟨k9, a9, c0, n0, z, q, X, C⟩
+      · have ob := g.1
+        rcases obeys_split (stop := stop) g with g | ⟨k9, a9, c0, n0, z, q, X, C⟩
         rotate_left
-        · exact .inr ⟨rfl, .inl (.inr ⟨⟨r, p, M.at', k9, a9⟩, _, _, c0, n0, z, q, X, C⟩)⟩
+        · exact .inr ⟨rfl, .inl (.inr ⟨⟨⟨r, p, M.at', k9, a9⟩, _, _, c0, n0, z, q, X, C⟩, last t l l' o r _ d d' c c' M.line M.running (by rw [List.take_append_drop]; exact M.whole) l16 k9 M.log (by rw [← k9]; exact ob)⟩)⟩
         have lg := Sys.Log.snoc M.log lc (by rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)]; exact g); rw [← wy] at lg
         have hw : o ++ r.take 16 = Sys.m t.next := by have := M.whole; rw [← List.take_append_drop 16 r, e0, List.append_nil] at this; exact this.symm
         rw [hw] at lg
@@ -175,14 +181,24 @@ theorem cuts {stop : UInt64} (means : Means F fetch) (hX : ∀ (m : Sys.Mem), X 
         rcases Classical.em (Running ⟨Sand.view c'.mem, d', y⟩) with g' | g'
         · exact .inr (ih _ _ _ _ [] _ _ _ [] ⟨L', g', R', .nil _, by rw [M.all, List.append_assoc, List.append_nil], (List.nil_append _).symm, rfl, A', H'⟩)
         · exact .inl (.inl ⟨⟨Sand.view c'.mem, d', y⟩, ⟨rfl, rfl, A', H'⟩, g'⟩)
-/-- **A command on files on the machine code of the base, and the power is cut at any moment.** As `joined`, but no record is assumed any more: the machine is at the head of the base's loop (`Fits`), and does record after record, any number `n` of them, with the machine code of the base, as long as the command runs. At each head of the loop, and also in the middle of each record: whatever a cut leaves of the orders until then, the one under way included, the partition has the old tree, or the one after the operation that was typed, and all else on the disk is as it was. It ends with the record in which the process comes to the end of the piece rounds.lean (`Passed`), and this record is still in it; or when the command is over, or the machine has stopped.
+/-- **A command on files on the machine code of the base, and the power is cut at any moment.** As `joined`, but no record is assumed any more: the machine is at the head of the base's loop (`Fits`), and does record after record, any number `n` of them, with the machine code of the base, as long as the command runs. At each head of the loop, and also in the middle of each record: whatever a cut leaves of the orders until then, the one under way included, the partition has the old tree, or the one after the operation that was typed, and all else on the disk is as it was. It ends with the record in which the process comes to the end of the piece rounds.lean (`Passed`), and this record is still in it; then what register 8 says is true on the disk (`Settled`): for 0 the tree is the one after the operation; or when the command is over, or the machine has stopped.
 Still to believe: the firmware (`Sand.Reply`), ring.S and the processor (`Means`, `Reads`, `Ints`), the disk (`Stop`), and that the machine comes to such a state (`now`, `handed`, `begins`). The programs of nano are functions here (`Progs`). A machine that meets all of it together: `whole_some` -/
 theorem machine_files {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {c : Asm.Cpu}
     (means : Means F fetch) (he : e < 4294967296) (small : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (now : Now X L0 Kr D e p b)
-    (reads : Flat.Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk e) p cmd words K) (begins : Begins fetch E.stop K b) (fits : Fits b b.disk c) (n : Nat) :
-    Cuts (fun L => ∀ (d' : Nat → List UInt8), Stop (b.disk e) L d' → Kept (b.disk e) d' p cmd words) e (Ended' fetch E.stop) n [] b.disk (Sand.behind Sand.Code.loop) c := by
-  refine cuts means hX (fun t l l' ln rn ct d' st => ?_) n _ _ _ b [] _ _ [] [] ⟨.start, now.phase, now.runs, ?_, rfl, (List.nil_append _).symm, rfl, fits.at', fits.home⟩
+    (reads : Flat.Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk e) p cmd words K) (begins : Begins fetch E.stop K b) (none' : K.code E.stop = none) (fits : Fits b b.disk c) (n : Nat) :
+    Cuts (fun L => ∀ (d' : Nat → List UInt8), Stop (b.disk e) L d' → Kept (b.disk e) d' p cmd words) e (Ended' fetch E.stop (Settled fetch E.stop e (b.disk e) p cmd words)) n [] b.disk (Sand.behind Sand.Code.loop) c := by
+  refine cuts means hX (fun t l l' ln rn ct d' st => ?_) (fun t l l' o r y d d' c c' ln rn wh l16 k9 lg ob => ?_) n _ _ _ b [] _ _ [] [] ⟨.start, now.phase, now.runs, ?_, rfl, (List.nil_append _).symm, rfl, fits.at', fits.home⟩
   · exact joined he small range hX now reads ints handed begins ln (.inl ⟨by unfold Running at rn; omega, ct⟩) st
+  · intro x x' c0 m z q w X R
+    have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
+    have ny : y = t.next := by simp only [Sys.Obey, reduceCtorEq, Nat.reduceEqDiff, false_and, false_or, or_false, or_self, true_and] at ob; exact ob.2.1
+    subst ny
+    have g : Sys.Obeys (Ends fetch E.stop (rg w.cpu 8)) (Sys.field (r.take 16) 0 3) (Sys.field (r.take 16) 0 0) (Sys.field (r.take 16) 0 1) (Sys.field (r.take 16) 0 2) ⟨Sand.view c.mem, d, t.next⟩ ⟨Sand.view c'.mem, d', t.next⟩ := by
+      rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide), k9]
+      exact ⟨ob, fun k => by omega, fun _ _ => ⟨c0, m, z, q, w, ⟨X.cpu, X.pc, X.before, X.steps, X.after, X.cpu', X.pc', X.asks, X.beyond, X.disk, rfl⟩, R, rfl⟩, fun k => by omega⟩
+    obtain ⟨t', lg', dt, p8⟩ := Sys.round_on wh lc (by rw [Sand.field_nat r 3 (by decide)]; exact k9) lg g
+    have F := joined_ends he small range hX now reads ints handed begins none' ln rn lg' p8
+    rw [dt] at F; exact F
   · have : (⟨Sand.view c.mem, b.disk, b.next⟩ : Sys.State) = b := by rw [← fits.mem]
     rw [this]; exact .nil _
 end

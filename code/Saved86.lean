@@ -41,9 +41,9 @@ theorem no_step {s : X86KState} {g : UInt64} (pc : UInt64.ofBitVec s.core.pc.toB
   have : ∀ (q : Int64) (l : List UInt8), x86Decode q ([0xCD, 0x80] ++ l) = none := fun q l => by
     rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, l⟩⟩⟩⟩ <;> rfl
   rw [this]
-theorem Goes.steps {E Good Q s o f k} (g : Goes E Good Q s o f k) (end' : ∀ s o, Q s o → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (pc : UInt64.ofBitVec s.core.pc.toBitVec ≠ E.stop) (hk : 0 < k) {t} (h : x86K.step s = some t) : ∃ k', k ≤ k' + 1 ∧ Goes E Good Q t o f k' := by
+theorem Goes.steps {E Good Q s o f k} (g : Goes E Good Q s o f k) (end' : ∀ s o f, Q s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (pc : UInt64.ofBitVec s.core.pc.toBitVec ≠ E.stop) (hk : 0 < k) {t} (h : x86K.step s = some t) : ∃ k', k ≤ k' + 1 ∧ Goes E Good Q t o f k' := by
   induction g with
-  | here q => exact absurd (end' _ _ q) pc
+  | here q => exact absurd (end' _ _ _ q) pc
   | runs r g ih =>
     cases r with
     | stop => exact ih pc hk h
@@ -51,10 +51,10 @@ theorem Goes.steps {E Good Q s o f k} (g : Goes E Good Q s o f k) (end' : ∀ s 
   | ask a b _ _ _ _ => rw [no_step a b] at h; cases h
   | last _ => cases hk
   | nano _ a b g _ => cases h.symm.trans a; exact ⟨_, Nat.le_refl _, .runs b g⟩
-theorem Goes.asks {E Good Q s o f k} (g : Goes E Good Q s o f k) (end' : ∀ s o, Q s o → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (pc : UInt64.ofBitVec s.core.pc.toBitVec ≠ E.stop) (hk : 0 < k) (gate : UInt64.ofBitVec s.core.pc.toBitVec = E.gate) (int : CodeAt s E.gate [0xCD, 0x80]) :
+theorem Goes.asks {E Good Q s o f k} (g : Goes E Good Q s o f k) (end' : ∀ s o f, Q s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (pc : UInt64.ofBitVec s.core.pc.toBitVec ≠ E.stop) (hk : 0 < k) (gate : UInt64.ofBitVec s.core.pc.toBitVec = E.gate) (int : CodeAt s E.gate [0xCD, 0x80]) :
     f = false ∧ ∃ a, Asks E (cpuOf s) a ∧ Good (o ++ a.orders) ∧ ∀ s', After E o s a s' → Goes E Good Q s' (if (cpuOf s').reg 0 = 0 then o ++ a.orders else o) ((cpuOf s').reg 0 ≠ 0) k := by
   induction g with
-  | here q => exact absurd (end' _ _ q) pc
+  | here q => exact absurd (end' _ _ _ q) pc
   | runs r g ih =>
     cases r with
     | stop => exact ih pc hk gate int
@@ -89,7 +89,7 @@ theorem serve_in {w : Sandbox.World} {p : Sandbox.Space} {E : Env} {s : X86KStat
     have S : Sandbox.serve w 0 .flush = (w, .ok) := by unfold Sandbox.serve; rw [P]; exact if_neg (by simp)
     exact ⟨.flush, by unfold request; rw [if_neg (by rw [r0]; decide), if_neg (by rw [r0]; decide), if_pos r0], rfl, by rw [S]; exact A, by rw [S]; rfl, .inr ⟨by simp, by simp⟩⟩
 /-- **whatever is asked in a run, all orders until then are good ones** -/
-theorem asked_good {E : Env} {comp : CompiledA} {Good : List Order → Prop} {Q : X86KState → List Order → Prop} {p : Sandbox.Space} (end' : ∀ s o, Q s o → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)
+theorem asked_good {E : Env} {comp : CompiledA} {Good : List Order → Prop} {Q : X86KState → List Order → Bool → Prop} {p : Sandbox.Space} (end' : ∀ s o f, Q s o f → UInt64.ofBitVec s.core.pc.toBitVec = E.stop) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)
     {n : Nat} {w : Sandbox.World} {s : X86KState} {os : List Order} (r : Asked E n w s os) : ∀ {o f k}, Loaded E comp s.code → Goes E Good Q s o f k → n ≤ k → Good o →
       (f = true → os = []) ∧ (f = false → Alone w p → view w.disk p = done E.disk o → ∃ l, os = l.map (out p) ∧ Good (o ++ l)) := by
   have int : ∀ {s : X86KState}, Loaded E comp s.code → CodeAt s E.gate [0xCD, 0x80] := fun {s} hP i hi => by
@@ -231,7 +231,7 @@ theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sand
     ((tree (view d' p) = tree (view d p)) ∨ (∃ (old : List UInt8) (op : Op), Copied (tree (view d p)) cmd words old ∧ wanted old cmd words = .ok op ∧ tree (view d' p) = op.after (tree (view d p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d b) := by
   have fullE : Full E.disk := by rw [handed.disk]; exact fun i => full _
   have G := typed86 fullE range handed.room handed.loaded handed.pc handed.begins handed.given n
-  obtain ⟨l, rfl, good⟩ := (asked_good (fun _ _ h => h.ended) handed.first handed.given.many fits asked handed.loaded G (Nat.le_refl _) (.inl rfl)).2 rfl rights (by rw [disk, handed.disk]; rfl)
+  obtain ⟨l, rfl, good⟩ := (asked_good (fun _ _ _ h => h.ended) handed.first handed.given.many fits asked handed.loaded G (Nat.le_refl _) (.inl rfl)).2 rfl rights (by rw [disk, handed.disk]; rfl)
   rw [List.nil_append] at good
   have still : d' = d → ((tree (view d' p) = tree (view d p)) ∨ (∃ (old : List UInt8) (op : Op), Copied (tree (view d p)) cmd words old ∧ wanted old cmd words = .ok op ∧ tree (view d' p) = op.after (tree (view d p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d b) := fun e => by subst e; exact ⟨.inl rfl, fun _ _ => rfl⟩
   rcases good with rfl | ⟨l, rfl, good⟩

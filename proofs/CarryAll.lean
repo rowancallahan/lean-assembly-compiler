@@ -90,10 +90,10 @@ theorem flush_ok {c p b q o k} (A : Spot' E data op c p b q) (g : Good (o ++ [.f
   simp only [z, reduceIte, decide_true, Bool.not_true, Ask.orders]; exact go _ (A' _)
 /-! ## 5: the end of all rounds -/
 theorem at_over : behind Rounds.over = [.cmpi 8 7, .jcc below Rounds.ended, .lab Rounds.broken] ++ behind Rounds.broken := by decide +kernel
-theorem over_ok {c p b q o f k} (h : Nums E data op c p b q) (q' : ∀ w, Ended E w → (w.cpu.reg 8 = 7 ∨ (w.cpu.reg 8).toNat = le b 0 4) → w.log = o → Q w) : Leads E Good Q ⟨behind Rounds.over, c, o, f, k⟩ := by
+theorem over_ok {c p b q o f k} (h : Nums E data op c p b q) (q' : ∀ w, Ended E w → (w.cpu.reg 8 = 7 ∨ (w.cpu.reg 8).toNat = le b 0 4) → w.log = o → w.failed = f → Q w) : Leads E Good Q ⟨behind Rounds.over, c, o, f, k⟩ := by
   have A := h.at'
   rw [at_over]; apply does; steps []
-  exact ⟨fun _ => ⟨by decide +kernel, ended_ok (by exact A.home) (by exact A.r3) fun w e r l _ => q' w e (.inr (by rw [r]; exact h.a)) l⟩, fun _ => broken_ok (by exact A.home) (by exact A.r3) fun w e r l _ => q' w e (.inl r) l⟩
+  exact ⟨fun _ => ⟨by decide +kernel, ended_ok (by exact A.home) (by exact A.r3) fun w e r l fl => q' w e (.inr (by rw [r]; exact h.a)) l fl⟩, fun _ => broken_ok (by exact A.home) (by exact A.r3) fun w e r l fl => q' w e (.inl r) l fl⟩
 /-! ## All records -/
 theorem Fine.ahead {T : List Order → Prop} {L os : List Order} {e : After} (h : L ++ os ≠ [] → e = .over 0 ∧ T (L ++ os)) : Fine T L := by
   by_cases z : L = []
@@ -162,15 +162,15 @@ theorem records {R : List UInt8 → Prop} (tg : ∀ L, Fine T L → Good L) (tq 
     · -- the end
       have rc : record (done E.disk L) data b = some (.stop (le b 0 4), b.drop 16) := by simp only [record, if_neg sh, w]
       rw [rc] at h; cases h; simp only [List.append_nil] at ok un
-      refine over_ok N fun w e r l => ?_
+      refine over_ok N fun w e r l fl => ?_
       rcases r with r | r
       · exact bad w e (.inl r) l
       refine tq w ⟨e, fun z => ?_, fun z _ => ?_, l ▸ now⟩
       · rw [z] at r; have r : le b 0 4 = 0 := r.symm
-        rw [r] at ok un; rw [l]; by_cases q : L = []
+        rw [r] at ok un; rw [l]; refine ⟨?_, fl⟩; by_cases q : L = []
         · rw [q]; exact un q rfl
         · exact (ok q).2
-      · rw [l]; apply Classical.byContradiction; intro q
+      · rw [l]; refine ⟨?_, fl⟩; apply Classical.byContradiction; intro q
         have := (ok q).1; injection this with this; exact z (UInt64.toNat_inj.1 (by rw [r, this]; rfl))
     · -- old bytes and content
       have O := order _ _ lt (show record (done E.disk L) data b = some (.order (.write (le b 0 4) (cutTo 512 ((done E.disk L (le b 4 4)).take (le b 8 4) ++ data))), b.drop 16) by simp only [record, if_neg sh, w])
