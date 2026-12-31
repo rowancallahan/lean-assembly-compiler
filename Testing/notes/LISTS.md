@@ -112,7 +112,7 @@ The helper defs stand right before the first `def`, behind the declarations: `Op
 * The rules against Lean: every program with up to three operations of the forms (125,758 different programs, 36,002 accepted), on the final rules: 0 wrong.
 * Code against rules, word for word: 2,490 programs, 0 different.
 * The finished machine code against Lean: 90 cases, 900 random programs (two thirds spoiled) and 16 with structures, enums, `Bool` and `Option`: 230 accepted, 0 wrong values, 0 out of memory, 0 compiled without frees.
-* The compiler compiles itself to a fixed point: 851,852 bytes on RISC-V, together with the constant texts and the growing lists.
+* The compiler compiles itself to a fixed point: 852,560 bytes on RISC-V (with the check of the output block), together with the constant texts and the growing lists.
 * The compiler run on ARM gives the same bytes for its own source as on RISC-V.
 * 9 planted mistakes in the rules, each found by the 111 cases and 600 random programs. All this is a gate step now: `Testing/nano/lists/run.sh`, part 5.
 * The rule test (`check .. own`) runs ownership too: rules and compiler give the same verdict on 1,767 programs (13 refused by ownership).
