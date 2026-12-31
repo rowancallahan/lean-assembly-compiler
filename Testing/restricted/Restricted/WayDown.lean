@@ -55,6 +55,18 @@ theorem Area.keeps {b e B P} (p : Area b e B P) (j : Nat) (hj : j < 50) {m : Byt
   exact c.other (by omega)
 
 
+theorem down_cli {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
+    (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 0)) (g : Gate b e a.cfg a.pa)
+    (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
+    (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2) :
+    ∃ s' m', Steps 1 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 1), m := m' } := by
+  obtain ⟨s1, m1, t1, r1⟩ := run_cli r0
+    (fetch_at (k := 0) base code (by decide) hp0 g apart (by rfl))
+    (fun u h => dec_30047073 u _ h) rfl mpp rfl
+  exact ⟨s1, m1, .cons t1 (.nil _), rep_congr r1 (by
+    apply A.ext <;> first | rfl | exact np hp0)⟩
+
+
 /-- `P` after our 16 registers are saved. -/
 def saveOurs (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) : Bytes :=
   put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (m) (P + BitVec.ofNat 64 256).toNat (x 1)) (P + BitVec.ofNat 64 264).toNat (x 2)) (P + BitVec.ofNat 64 272).toNat (x 3)) (P + BitVec.ofNat 64 280).toNat (x 4)) (P + BitVec.ofNat 64 288).toNat (x 8)) (P + BitVec.ofNat 64 296).toNat (x 9)) (P + BitVec.ofNat 64 304).toNat (x 18)) (P + BitVec.ofNat 64 312).toNat (x 19)) (P + BitVec.ofNat 64 320).toNat (x 20)) (P + BitVec.ofNat 64 328).toNat (x 21)) (P + BitVec.ofNat 64 336).toNat (x 22)) (P + BitVec.ofNat 64 344).toNat (x 23)) (P + BitVec.ofNat 64 352).toNat (x 24)) (P + BitVec.ofNat 64 360).toNat (x 25)) (P + BitVec.ofNat 64 368).toNat (x 26)) (P + BitVec.ofNat 64 376).toNat (x 27)
