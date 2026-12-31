@@ -83,3 +83,9 @@ A new stage behind the scope frame and dotted names, in front of the definition 
 | 5 | `for x in v`, `for (x, y) in v` | 300 | all |
 
 First the rules outside the compiler, against Lean: all small bodies of up to three statements, two loops deep, every value of the bound from 0 to 4; two thirds of the random ones with a mistake (no `mut`, a hidden `mut`, `break` outside, a changed bound).
+
+## 6. State: trial rules
+`Testing/nano/loops/DoTrial.lean`: steps 1 to 5 as a translation from text to text, outside the compiler. `loops.py`: Lean judges both sides, so nothing waits for `Nat` or arrays in nano. Accepted: everything in section 2 but a step; also `unless`, `else if`, `(x, y) := ..`, several statements on a line.
+Refused although Lean takes it: a step; lines behind `return`, `break`, `continue`; a value that goes on over an `if` on its own column; `let mut x := e` without a type if a loop changes `x` and `e` is no variable; a loop over an array that it changes.
+**Mistakes that the traps found in the first version:** if the body hides the index (`let i := i + 1`) or a name of outside, the next round was called with the hidden value. The loop's own names are different ones now (`i` becomes `i0__`, in nano `%i0`), and only where something is hidden.
+**A branch that may both leave and go on** hands back a number (0 went on, 1 `break`, 2 `continue`, 3 `return`) with its variables. So no text is written twice, unlike Lean, which has a hidden function there.
