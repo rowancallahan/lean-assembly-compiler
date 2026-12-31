@@ -113,6 +113,28 @@ A conclusion that is true of every outcome says nothing. `proofs/Bites.lean` (in
 
 "Or it has stopped": in none of these theorems is there a stopped state that need not be reached. `never_written` has two cases, and both speak of the state `r` that the run has come to. `shell_eq` speaks of answers that may come; that they do come is `talks`: `Leads` gives a run of `shell` up to its end, and `shell_runs` has one for a disk with two files and a line with `for`, `;` and `|`, in which the three pipelines run that the specification names. Not in the table: `disk_shows` and `find_shows`, the disk. They are equations with `spec/Volumes.lean`, but no disk was put in and computed.
 
+### Can one of them be empty? Read, not compiled (2026-12-31, the committed image)
+Asked of each main theorem: can its end already hold at the start; can "after n steps" hold without a step; does the assumption about the firmware admit an answer to every question. No bad code was put in the place of ours and refuted: the lemmas above refute wrong *outcomes*, and only at the first picture.
+
+| theorem | what reading found |
+|---|---|
+| `prep_asks`, `prep_builds` | **weaker than they look.** Each ends in "or `STOP: start`", and does not say when. So both would be true of a `prep` that always stops. That it does not is only tested (every start in QEMU). Whether what they assume (`Spots.Fits`, `Voice`) can be met has no lemma either |
+| `trusted_screen` | `Steps` counts real steps, nothing ends early. With 0 steps, and up to the first wait, it says `Alive` and nothing of a picture. It speaks of the pictures at all waits of a run (`Right` goes through the whole list), so a late wrong one is excluded too; no lemma shows that. It is true of a machine that stops: that is why `goes_on` is there |
+| `goes_on`, `never_stops` | not empty at the start: the end is one wait *more* than there is. `Goes` does have a case "already there", which this end cannot use. It says nothing of pictures |
+| `each_key` | for `n = 0` it says nothing; from 1 on it does |
+| `never_written` | about each state that is reached, the first one included. No end |
+| `whole`, `always_waits` | `runs` gives something only at a wait, and needs at least one record; so no end holds at the start. A picture is wanted after every list of keys. The world outside is a function there, so there is always an answer |
+| `screen_shows`, `never_too_long` | equations and bounds for every number of rounds from 1210 on. No end |
+| `typed_from_keys`, `neighbours`, `find_shows` | about definitions, no run |
+| `page_output` | the same; but it would allow a page that shows no line and says how many are left |
+| `disk_shows` | the same; no disk was put in and computed, so it is not shown that it can fail |
+| `on_x86`, `code_computes` | they end in nano's `Finishes`, which was not read for this; no lemma here shows that their assumptions can be met |
+
+**An answer to every question.** If `Reply` contradicted itself for a call, everything behind it would be true for no reason. For the small firmware of `code/Meets.lean` that is excluded by a compiled lemma: from every state with our memory there is an answer that `Gate` admits (`gate_met`), for one disk with any bytes, any keys, one screen. For other firmwares, with more disks or with reads that fail, there is no such lemma. And `assumed_met` leaves `made`, `same` and `meant` open, so it is not proved in one file that all of `Assumed` can be so at once.
+
+**The commits.** In `code/base.sh`, `code/run.sh` and `code/x86.sh` the line `[ .. = COMMIT ] && ..` does not stop at a wrong commit. `spec/more.sh`, `spec/tools.sh` and `nano/build.sh` do stop. The runs so far stood on the right ones: the worktree of nano that they were given has been at cdec48c6 since it was made, and Kraken at 120924f9 since it was fetched (git's own log of both). Not repaired yet.
+**Not checked again:** `code/base.sh` last ran on 2026-12-30. Since then `spec/Session.lean` got two more colours for the bar, for the shell, and four proofs that `trusted_screen` stands on were adapted. `check.sh` passes with them; `trusted_screen` itself was not checked again.
+
 ## The firmware (UEFI)
 5. A key that it reports was pressed by a person. A device can pretend to be a keyboard.
 6. It gives the bytes of the disk as they are, and does not write. We call only `ReadBlocks`; what the firmware does by itself we do not control. Tested: the hash of the disk is the same afterwards.
