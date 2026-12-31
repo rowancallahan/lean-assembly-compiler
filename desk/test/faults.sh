@@ -21,6 +21,12 @@ paint|if a + e / w < b &&|if a + e / w + 1 < b &&
 paint|row n x t q (w - w / 2) h y|row n x t q (w / 2) h y
 paint|if y < h / 2 then row|if y ≤ h / 2 then row
 paint|if q < b then ink x 528|if q ≤ b then ink x 528
+paint|b == 32 && z ≤ q|b == 32 && z < q
+paint|if j == 7 - p % 8 then 318|if j == 6 - p % 8 then 318
+paint|if n < 10 then 48 + n else 87 + n|if n < 10 then 48 + n else 55 + n
+paint|if t == f then t + 1 else t|t
+paint|if g * (y / g + 1) ≤ h && i < l4 x d|if i < l4 x d
+paint|if 0 < c && a < e then c|if 0 < c then c
 paint|(tim x j) ((i - c) % w / 2)|(tim x j) ((i - c) % w)
 desk|(y + h / 2) (h - h / 2)|(y + h / 2) (h / 2)
 desk|l4 x 8 != 160|l4 x 8 != 159

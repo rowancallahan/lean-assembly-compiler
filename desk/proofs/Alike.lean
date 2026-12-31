@@ -12,7 +12,7 @@ structure Fit (x : List UInt8) : Prop where
   count : four x 520 ≤ 256
   name : ∀ i < four x 520, 512 ≤ four x (four x 516 + 20 * i + 4)
   data : ∀ i < four x 520, (filesOf x).kind i ≠ 0 → (filesOf x).kind i ≠ 1 → 512 ≤ four x (four x 516 + 20 * i + 12)
-  line : ∀ i < four x 520, (filesOf x).kind i ≠ 0 → (filesOf x).kind i ≠ 1 → (filesOf x).kind i ≠ 2 → let d := four x (four x 516 + 20 * i + 12); ∀ j < four x d, 512 ≤ four x (d + 4 + 4 * j)
+  text : Texts x
 theorem small_big {n : Nat} (h : n < 2 ^ 62) : n < BIG - 8 := by unfold BIG; omega
 theorem sb {n : Nat} (h : n < 2 ^ 62) : n < BIG := by unfold BIG; omega
 theorem ent_eq (z : List UInt8) (i : Nat) (hi : i < 300) : ent z (u i) = u (four z 516 + 20 * i) := by
@@ -42,52 +42,42 @@ theorem files_alike (F : Fit x) : filesOf x = filesOf y := by
 theorem mark_alike (c i s : Nat) (hc : c < 256) (hs : s < 65536) (hi : i < 65536) : Paint.ink x (u 528) (u c) (u i) (u s) = Paint.ink y (u 528) (u c) (u i) (u s) := by
   rw [ink_eq x 528 _ _ _ (by decide) hc hi hs, ink_eq y 528 _ _ _ (by decide) hc hi hs, font_alike A (by decide)]
 /-- letters -/
-theorem letters_alike (k : UInt64) (hk : k = 1 ∨ k = 5) (a b s i e : Nat) (c : UInt64) (ha : 512 ≤ a) (ha' : a < 2 ^ 40) (hs : s < 65536) (hi : i < 65536) : Paint.pix x k (u a) (u b) (u s) c (u e) (u i) = Paint.pix y k (u a) (u b) (u s) c (u e) (u i) := by
+theorem letters_alike (k : UInt64) (hk : k = 1) (a b s i e : Nat) (c : UInt64) (ha : 512 ≤ a) (ha' : a < 2 ^ 40) (hs : s < 65536) (hi : i < 65536) : Paint.pix x k (u a) (u b) (u s) c (u e) (u i) = Paint.pix y k (u a) (u b) (u s) c (u e) (u i) := by
   have w := at_lt x 528
-  have kk : (k == 1 || k == 5) = true := by rcases hk with rfl | rfl <;> rfl
+  have kk : (k == 1) = true := by rw [hk]; rfl
   unfold Paint.pix; simp only [kk, if_true]
   rw [show (528 : UInt64) = u 528 from rfl, ← rd_alike A (p := 528) (by decide) (by decide), rd_u x (by decide), u_div (sb (show i < 2 ^ 62 by omega)) (sb (by omega)), u_mod (sb (show i < 2 ^ 62 by omega)) (sb (by omega)), u_add]
   have d : i / at' x 528 ≤ i := Nat.div_le_self ..; have m : i % at' x 528 ≤ i := Nat.mod_le ..
   generalize i / at' x 528 = z at *; generalize i % at' x 528 = z' at *
-  rw [← rd_alike A (p := a + z) (by omega) (by omega), rd_u x (p := a + z) (sb (by omega)), show (60 : UInt64) = u 60 from rfl, show (62 : UInt64) = u 62 from rfl, mark_alike A _ _ _ (by decide) hs hi, mark_alike A _ _ _ (by decide) hs (by omega), mark_alike A _ _ _ (at_lt ..) hs (by omega)]
+  rw [← rd_alike A (p := a + z) (by omega) (by omega), rd_u x (p := a + z) (sb (by omega)), show (62 : UInt64) = u 62 from rfl, mark_alike A _ _ _ (by decide) hs (by omega), mark_alike A _ _ _ (at_lt ..) hs (by omega)]
 theorem title_alike (F : Fit x) (p : Pane) (hp : p.what < four x 520) (w a b : Nat) (ha : a < 65536) (hb : b < 65536) : title x p w a b = title y p w a b := by
   have h := F.table; have c := F.count; have t := four_lt x 516; have n := F.name _ hp; have nl := four_lt x (four x 516 + 20 * p.what + 4)
   unfold title; dsimp only; rw [ent_eq x _ (by omega), ent_eq y _ (by omega), ← four_alike A (p := 516) (by decide), show (4 : UInt64) = u 4 from rfl, show (8 : UInt64) = u 8 from rfl, u_add, u_add,
     l4_u x (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega), u_add]
-  exact letters_alike A 1 (.inl rfl) _ _ _ _ _ _ n (by omega) hb ha
+  exact letters_alike A 1 rfl _ _ _ _ _ _ n (by omega) hb ha
 theorem names_alike (F : Fit x) (s w h a b : Nat) (hs : s < 65536) (hh : h < 65536) (ha : a < 65536) (hb : b < 65536) : namesAt x (u s) (u w) (u h) (u b) (u a) = namesAt y (u s) (u w) (u h) (u b) (u a) := by
   have tb := F.table; have c := F.count; have t := four_lt x 516; have g := at_lt x 529
   unfold namesAt; dsimp only
-  rw [show (529 : UInt64) = u 529 from rfl, ← rd_alike A (p := 529) (by decide) (by decide), rd_u x (by decide), show (1 : UInt64) = u 1 from rfl, show (0 : UInt64) = u 0 from rfl, u_div (sb (by omega)) (sb (by omega)), u_div (sb (by omega)) (sb (by omega)), u_mod (sb (by omega)) (sb (by omega)), u_add]
+  rw [show (529 : UInt64) = u 529 from rfl, ← rd_alike A (p := 529) (by decide) (by decide), rd_u x (by decide), show (1 : UInt64) = u 1 from rfl, show (0 : UInt64) = u 0 from rfl, u_div (sb (by omega)) (sb (by omega)), u_div (sb (by omega)) (sb (by omega)), u_mod (sb (by omega)) (sb (by omega)), u_add s, u_add (b / at' x 529) 1, u_mul]
+  have g1 : at' x 529 * (b / at' x 529 + 1) ≤ 256 * 65536 := Nat.mul_le_mul (by omega) (by have : b / at' x 529 ≤ b := Nat.div_le_self ..; omega)
   have d1 : h / at' x 529 ≤ h := Nat.div_le_self ..; have d2 : b / at' x 529 ≤ b := Nat.div_le_self ..; have d3 : b % at' x 529 ≤ b := Nat.mod_le ..
-  generalize h / at' x 529 = c1 at *; generalize b / at' x 529 = b1 at *; generalize b % at' x 529 = b2 at *
+  generalize h / at' x 529 = c1 at *; generalize b / at' x 529 = b1 at *; generalize b % at' x 529 = b2 at *; generalize at' x 529 * (b1 + 1) = b3 at *
   obtain ⟨j, hj, e⟩ : ∃ j, j < 200000 ∧ u b1 + (if u s < u c1 then u 0 else u (s + 1) - u c1) + u 1 = u j := by
     simp only [u_lt (sb (show s < 2 ^ 62 by omega)) (sb (show c1 < 2 ^ 62 by omega))]; split
     · exact ⟨b1 + 0 + 1, by omega, by rw [u_add, u_add]⟩
     · exact ⟨b1 + (s + 1 - c1) + 1, by omega, by rw [u_sub (sb (by omega)) (by omega), u_add, u_add]⟩
   rw [e, show (520 : UInt64) = u 520 from rfl, l4_u x (by decide), l4_u y (by decide), ← four_alike A (p := 520) (by decide)]
-  simp only [u_lt (sb (show j < 2 ^ 62 by omega)) (sb (show four x 520 < 2 ^ 62 by omega))]
+  simp only [u_lt (sb (show j < 2 ^ 62 by omega)) (sb (show four x 520 < 2 ^ 62 by omega)), u_le (sb (show b3 < 2 ^ 62 by omega)) (sb (show h < 2 ^ 62 by omega))]
   split
   · next q =>
     have nl := four_lt x (four x 516 + 20 * j + 4)
     rw [ent_eq x _ (by omega), ent_eq y _ (by omega), ← four_alike A (p := 516) (by decide), show (4 : UInt64) = u 4 from rfl, show (8 : UInt64) = u 8 from rfl, u_add, u_add,
       l4_u x (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega), u_add]
-    exact letters_alike A 1 (.inl rfl) _ _ _ _ _ _ (F.name j q) (by omega) (by omega) ha
+    exact letters_alike A 1 rfl _ _ _ _ _ _ (F.name j q.2) (by omega) (by omega) ha
   · rfl
-theorem text_alike (d s w a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296) (line : ∀ j < four x d, 512 ≤ four x (d + 4 + 4 * j)) (hs : s < 65536) (ha : a < 65536) (hb : b < 65536) : textAt x (u d) (u s) (u w) (u b) (u a) = textAt y (u d) (u s) (u w) (u b) (u a) := by
-  have g := at_lt x 529
-  unfold textAt; dsimp only
-  rw [show (529 : UInt64) = u 529 from rfl, ← rd_alike A (p := 529) (by decide) (by decide), rd_u x (by decide), show (4096 : UInt64) = u 4096 from rfl, show (40 : UInt64) = u 40 from rfl, u_div (sb (show b < 2 ^ 62 by omega)) (sb (show at' x 529 < 2 ^ 62 by omega)), u_div (sb (show s < 2 ^ 62 by omega)) (by decide), u_mod (sb (show b < 2 ^ 62 by omega)) (sb (show at' x 529 < 2 ^ 62 by omega)), u_mod (sb (show s < 2 ^ 62 by omega)) (by decide), u_add, u_mul]
-  have d2 : b / at' x 529 ≤ b := Nat.div_le_self ..; have d3 : b % at' x 529 ≤ b := Nat.mod_le ..
-  generalize b / at' x 529 = b1 at *; generalize b % at' x 529 = b2 at *
-  rw [l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A hd]; have q := four_lt x d
-  simp only [u_lt (sb (show s % 4096 + b1 < 2 ^ 62 by omega)) (sb (show four x d < 2 ^ 62 by omega))]; split
-  · next j =>
-    have l1 := line _ j; have l2 := four_lt x (d + 4 + 4 * (s % 4096 + b1))
-    rw [show (4 : UInt64) = u 4 from rfl, show (8 : UInt64) = u 8 from rfl, u_mul, u_add, u_add, u_add, u_add, l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega)]
-    -- the end of a line is any number here
-    rw [u_add]; rw [← nat_u (u (four x (d + 8 + 4 * (s % 4096 + b1))) - 1)]; exact letters_alike A _ (by split; exact .inl rfl; exact .inr rfl) _ _ _ _ _ _ (by omega) (by omega) (by omega) ha
-  · rfl
+theorem slice_alike {p : Nat} (n : Nat) (h : 512 ≤ p) : slice x p n = slice y p n := by
+  unfold slice; refine List.map_congr_left fun i hi => ?_; have := (List.mem_range'_1.1 hi).1; exact UInt8.toNat_inj.1 (A i (by omega))
+theorem fileText_alike (d f : Nat) (h : 512 ≤ d) : fileText x d f = fileText y d f := by unfold fileText; rw [← four_alike A h]; exact slice_alike A _ (by omega)
 theorem past_alike : ∀ n p, 512 ≤ p → p + n < 2 ^ 40 → n ≤ 5 → ∃ q, Paint.past n x (u p) = u q ∧ (Paint.past n y (u p) = u q ∧ (p ≤ q ∧ q ≤ p + n)) := by
   intro n; induction n with
   | zero => intro p _ _ _; exact ⟨p, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
@@ -118,7 +108,7 @@ theorem picture_alike (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296
     have zz : z.toNat < c := by have := UInt64.lt_iff_toNat_lt.1 k; rwa [u_nat (sb (by omega))] at this
     rw [← nat_u z, show (5 : UInt64) = u 5 from rfl, u_mul, u_mul, u_add, u_add]; generalize z.toNat = z at *
     have mm : 3 * n * z ≤ 300000 * 100000 := Nat.mul_le_mul (by omega) (by omega)
-    unfold Paint.pix; simp only [show ((2 : UInt64) == 1 || (2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, if_false, if_true]; split
+    unfold Paint.pix; simp only [show ((2 : UInt64) == 1) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, Bool.false_eq_true, if_false, if_true]; split
     · rfl
     · split
       · next j =>
@@ -131,16 +121,17 @@ theorem picture_alike (d s w h a b : Nat) (hd : 512 ≤ d) (hd' : d < 4294967296
 theorem inner_alike (F : Fit x) (p : Pane) (hp : p.what < four x 520) (pp : p.pos < 65535) (no : (filesOf x).kind p.what ≠ 1) (w h a b : Nat) (hh : h < 65536) (ha : a < 65536) (hb : b < 65536) : inner x p w h a b = inner y p w h a b := by
   have tb := F.table; have c := F.count; have t := four_lt x 516; have k0 := four_lt x (four x 516 + 20 * p.what); have d0 := four_lt x (four x 516 + 20 * p.what + 12)
   have K : (filesOf x).kind p.what = four x (four x 516 + 20 * p.what) := if_pos hp
-  have F2 := F.data _ hp; have F3 := F.line _ hp; rw [K] at no F2 F3
+  have F2 := F.data _ hp; rw [K] at no F2
+  have TT : (four x 516 + 20 * p.what + 12 ≥ 512) := by omega
   unfold inner; dsimp only; rw [ent_eq x _ (by omega), ent_eq y _ (by omega), ← four_alike A (p := 516) (by decide), show (12 : UInt64) = u 12 from rfl, u_add, l4_u x (small_big (by omega)), l4_u x (small_big (by omega)), l4_u y (small_big (by omega)), l4_u y (small_big (by omega)), ← four_alike A (by omega), ← four_alike A (by omega)]
-  generalize four x (four x 516 + 20 * p.what) = k at *; generalize four x (four x 516 + 20 * p.what + 12) = d at *
+  generalize four x (four x 516 + 20 * p.what) = k at *; generalize ed : four x (four x 516 + 20 * p.what + 12) = d at *
   simp only [show (0 : UInt64) = u 0 from rfl, show (1 : UInt64) = u 1 from rfl, show (2 : UInt64) = u 2 from rfl, u_beq (sb (show k < 2 ^ 62 by omega)) (show 0 < BIG by decide), u_beq (sb (show k < 2 ^ 62 by omega)) (show 1 < BIG by decide), u_beq (sb (show k < 2 ^ 62 by omega)) (show 2 < BIG by decide), decide_eq_true_eq]
   by_cases c0 : k = 0
   · rw [if_pos c0, if_pos c0]; exact names_alike A F _ _ _ _ _ (by omega) hh ha hb
   rw [if_neg c0, if_neg c0, if_neg no, if_neg no]
   by_cases c2 : k = 2
   · rw [if_pos c2, if_pos c2]; exact picture_alike A d _ _ _ _ _ (F2 c0 no) d0
-  · rw [if_neg c2, if_neg c2]; exact text_alike A d _ _ _ _ (F2 c0 no) d0 (F3 c0 no c2) (by omega) ha hb
+  · rw [if_neg c2, if_neg c2]; rw [font_alike A (f := 528) (by decide)]; congr 1; unfold textOf; dsimp only; rw [← four_alike A (p := 516) (by decide), ← four_alike A (by omega), ← four_alike A (by omega), ed]; exact fileText_alike A _ _ (F2 c0 no)
 end
 /-- the lines in which a clock has its digits, in a pane whose rectangle begins at line `y` and has `h` lines: the first one, and the first one behind them -/
 def digitLines (g high y h : Nat) : Nat × Nat := let H := h - (g + 4) - 2; let t := middle (3 * high) H; if h < g + 4 + 2 then (0, 0) else (y + (g + 4) + t, y + (g + 4) + t + min (3 * high) H)

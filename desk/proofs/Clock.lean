@@ -2,19 +2,6 @@
 import Rows
 /-! # (d) The clock pane shows the time of the last tick, and two times never look the same -/
 namespace Desk
-/-- the font that stands at `f` in the input -/
-def fontOf (x : List UInt8) (f : Nat) : Font := ⟨at' x f, at' x (f + 1), fun c i j => if 32 ≤ c ∧ c < 127 then at' x (f + 2 + ((c - 32) * at' x (f + 1) + j) * at' x f + i) else 0⟩
-theorem ink_eq (x : List UInt8) (f c i j : Nat) (hf : f < 4294967296) (hc : c < 256) (hi : i < 65536) (hj : j < 65536) : Paint.ink x (u f) (u c) (u i) (u j) = u ((fontOf x f).ink c i j) := by
-  have g0 := at_lt x f; have g1 := at_lt x (f + 1)
-  have B : ∀ n, n < 2 ^ 63 → n < BIG := fun n h => by unfold BIG; omega
-  unfold Paint.ink fontOf; dsimp only
-  simp only [show (32 : UInt64) = u 32 from rfl, show (127 : UInt64) = u 127 from rfl, show (1 : UInt64) = u 1 from rfl, show (2 : UInt64) = u 2 from rfl, u_le (show 32 < BIG by decide) (B c (by omega)), u_lt (B c (by omega)) (show 127 < BIG by decide), Bool.and_eq_true, decide_eq_true_eq]
-  split
-  · next h =>
-    have m1 : (c - 32) * at' x (f + 1) ≤ 256 * 256 := Nat.mul_le_mul (by omega) (by omega)
-    have m2 : ((c - 32) * at' x (f + 1) + j) * at' x f ≤ 200000 * 256 := Nat.mul_le_mul (by omega) (by omega)
-    rw [u_sub (B c (by omega)) h.1, u_add, u_add, rd_u x (B _ (by omega)), rd_u x (B _ (by omega)), u_mul, u_add, u_mul, u_add, u_add, rd_u x (B _ (by omega))]
-  · rfl
 theorem digit_eq (n : Nat) (h : n < 100000) : Paint.digit (u n) = u (48 + n % 10) := by
   unfold Paint.digit; rw [show (48 : UInt64) = u 48 from rfl, show (10 : UInt64) = u 10 from rfl, u_mod (by unfold BIG; omega) (by decide), u_add]
 theorem lt_eight {j : Nat} (h : j < 8) : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 := by omega

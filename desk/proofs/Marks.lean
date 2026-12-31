@@ -9,7 +9,7 @@ def Marked (line : List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
 theorem cut_is_marked : Marked (Paint.pix · 1) := by
   intro x a b s e i c w ⟨⟨ha, hb⟩, he, hi⟩ more last
   have hw := at_lt x 528; have d1 : e / w ≤ e := Nat.div_le_self ..; have d2 : i / w ≤ i := Nat.div_le_self ..
-  unfold Paint.pix; simp only [show ((1 : UInt64) == 1) = true from rfl, Bool.true_or, show ((1 : UInt64) == 5) = false from rfl, if_true, Bool.false_and, Bool.false_eq_true, if_false]
+  unfold Paint.pix; simp only [show ((1 : UInt64) == 1) = true from rfl, if_true]
   rw [show rd x 528 = u w from rd_u x (p := 528) (by decide), u_div (sb (by omega)) (sb (by omega)), u_div (sb (by omega)) (sb (by omega)), u_mod (sb (by omega)) (sb (by omega)), show (1 : UInt64) = u 1 from rfl, u_add, u_add, u_add]
   generalize e / w = p at *; generalize i / w = q at *
   simp only [u_lt (sb (show a + p < 2 ^ 62 by omega)) (sb (show b < 2 ^ 62 by omega)), u_le (sb (show p < 2 ^ 62 by omega)) (sb (show q + 1 < 2 ^ 62 by omega)), u_beq (sb (show q + 1 < 2 ^ 62 by omega)) (sb (show p < 2 ^ 62 by omega)), Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]

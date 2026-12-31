@@ -64,14 +64,17 @@ theorem line_of (x : List UInt8) (w : Nat) (f : Nat → Nat → Colour) : ∀ n 
 theorem dots_same {x y : List UInt8} (h : four x 76 = four y 76) (hx : four x 76 ≤ 1) (c : Colour) : dots x c = dots y c := by
   have a := at_lt x 76; have b := at_lt y 76; have q : at' x 76 = at' y 76 := by unfold four two at h hx; have := at_lt x 77; have := at_lt y 77; have := at_lt x 78; have := at_lt y 78; have := at_lt x 79; have := at_lt y 79; omega
   unfold dots Paint.dot; rw [show (76 : UInt64) = u 76 from rfl, rd_u x (by decide), rd_u y (by decide), q]
-theorem fit_alike {x y : List UInt8} (A : Alike x y) (F : Fit x) : Fit y := by
+theorem fit_alike {x y : List UInt8} (A : Alike x y) (F : Fit x) (len : x.length ≤ y.length) : Fit y := by
   have K := files_alike A F; have t := F.table; have e1 := four_alike A (p := 516) (by decide); have e2 := four_alike A (p := 520) (by decide)
   refine ⟨by rw [← four_alike A (by decide)]; exact F.font, by rw [← e1]; exact t, by rw [← e2]; exact F.count, fun i hi => ?_, fun i hi h0 h1 => ?_, fun i hi h0 h1 h2 => ?_⟩
   · rw [← e1, ← four_alike A (p := four x 516 + 20 * i + 4) (by omega)]; exact F.name i (by rw [e2]; exact hi)
   · rw [← K] at h0 h1; rw [← e1, ← four_alike A (p := four x 516 + 20 * i + 12) (by omega)]; exact F.data i (by rw [e2]; exact hi) h0 h1
-  · rw [← K] at h0 h1 h2; rw [← e2] at hi; have d := F.data i hi h0 h1; have l := F.line i hi h0 h1 h2
-    rw [← e1, ← four_alike A (p := four x 516 + 20 * i + 12) (by omega)]; intro d' j hj
-    rw [← four_alike A (p := d') d] at hj; rw [← four_alike A (p := d' + 4 + 4 * j) (by omega)]; exact l j hj
+  · rw [← K] at h0 h1 h2; rw [← e2] at hi; have dd := F.data i hi h0 h1; have l := F.text i hi h0 h1 h2; dsimp only at l ⊢
+    rw [← e1, ← four_alike A (p := four x 516 + 20 * i + 12) (by omega), ← four_alike A (p := four x 516 + 20 * i + 12 + 4) (by omega)]
+    generalize four x (four x 516 + 20 * i + 12) = d at *; generalize d + four x (four x 516 + 20 * i + 12 + 4) = f at *
+    refine ⟨⟨dd, ?_, Nat.le_trans l.1.inside len, ?_⟩, l.2⟩
+    · rw [← four_alike A dd]; exact l.1.room
+    · rw [← four_alike A dd, ← fileText_alike A d f dd, ← l.1.starts]; exact List.map_congr_left fun j _ => (four_alike A (by omega)).symm
 theorem le8_get (n : Nat) (h : n < 65536) : at' (le8 n) 0 = n % 256 ∧ at' (le8 n) 1 = n / 256 := by
   constructor
   · show (n.toUInt8).toNat = _; simp [Nat.toUInt8]
@@ -96,7 +99,8 @@ theorem piece_run {M : Mach} {s : State} (H : Holds x M.mem s) (p : Nat × Nat) 
   have q : ∀ i, i < 8 → at' X (96 + i) = at' (le4 y ++ le4 c) i := fun i hi => by rw [at0 _ (by omega), ← hA, write_in _ _ _ _ (by exact hi)]; rfl
   have q96 : four X 96 = y := by have := four_le [] (le4 c) y 0 rfl (by omega); rw [← this]; unfold four two; rw [show 96 = 96 + 0 from rfl, q 0 (by decide), show 96 + 0 + 1 = 96 + 1 from rfl, q 1 (by decide), show 96 + 0 + 2 = 96 + 2 from rfl, q 2 (by decide), show 96 + 2 + 1 = 96 + 3 from rfl, q 3 (by decide)]; rfl
   have q100 : four X 100 = c := by have := four_le (le4 y) [] c 4 rfl (by omega); rw [← this]; unfold four two; rw [show 100 = 96 + 4 from rfl, q 4 (by decide), show 96 + 4 + 1 = 96 + 5 from rfl, q 5 (by decide), show 96 + 4 + 2 = 96 + 6 from rfl, q 6 (by decide), show 96 + 6 + 1 = 96 + 7 from rfl, q 7 (by decide)]; rfl
-  have P := paint_is X w h s inp (by rw [fi]; exact H.ok) (by rw [fi]; exact S.fit.count) (by omega) (by omega) y c q96 q100 hp.2 hp.1
+  have Xl : x.length ≤ X.length := by rw [← hX, look_len]; exact Nat.le_refl _
+  have P := paint_is X w h s inp (by rw [fi]; exact H.ok) (by rw [fi]; exact S.fit.count) (fit_alike al S.fit Xl).text (by omega) (by omega) y c q96 q100 hp.2 hp.1
   have PL := line_of X w (shown X w h s) c y; rw [← P] at PL
   have cw : c * (4 * w) ≤ 100 * 20000 := Nat.mul_le_mul hp.2 (by omega)
   generalize hB : write (write A OUT (Paint.m X)) CELLS (le8 0 ++ le8 (Paint.m X).length) = B
@@ -119,12 +123,12 @@ theorem piece_run {M : Mach} {s : State} (H : Holds x M.mem s) (p : Nat × Nat) 
       obtain ⟨c2, c3⟩ := canon_at S H.ok
       have A1 : Alike x (canon x s) := fun p hp => (c2 p hp).symm
       rw [dots_same (y := x) i76 (by rw [i76]; exact S.order)]; congr 1
-      have fitX : ∀ Y, Alike x Y → slice Y 128 16 = s.time → shown Y w h s a l = shown (feed x (List.replicate 32 0) s.bytes) w h s a l := by
-        intro Y hY tY
+      have fitX : ∀ Y, Alike x Y → x.length ≤ Y.length → slice Y 128 16 = s.time → shown Y w h s a l = shown (feed x (List.replicate 32 0) s.bytes) w h s a l := by
+        intro Y hY lY tY
         have key : ∀ Z, Alike x Z → slice Z 128 16 = s.time → ∀ Z', Alike x Z' → slice Z' 128 16 = s.time → Fit Z → filesOf Z = filesOf x → shown Z w h s a l = shown Z' w h s a l := fun Z z1 z2 Z' z3 z4 z5 z6 =>
           shown_alike Z Z' (fun p hp => by rw [← z1 p hp, z3 p hp]) z5 w h (by omega) (by omega) s (by rw [z6]; exact H.ok) (by rw [z2, z4]) a l ha (by omega)
-        exact key Y hY tY _ A1 c3 (fit_alike hY S.fit) (files_alike hY S.fit).symm
-      exact fitX X al (slice_time H.ok inp.state)
+        exact key Y hY tY _ A1 c3 (fit_alike hY S.fit lY) (files_alike hY S.fit).symm
+      exact fitX X al Xl (slice_time H.ok inp.state)
     · rfl
 /-- and many pieces -/
 theorem pieces_run (s : State) : ∀ (L : List (Nat × Nat)) (M : Mach), Holds x M.mem s → (∀ p ∈ L, p.1 + p.2 ≤ h ∧ p.2 ≤ 100) →
@@ -225,7 +229,7 @@ theorem from_wait : ∀ (es : List Event) (M : Mach) (s : State), (∀ e ∈ es,
           have hs' : s' = { s with time := t } := hn.symm
           obtain ⟨n1, n2⟩ := canon_at S H.ok; obtain ⟨n3, n4⟩ := canon_at S ok'
           have AL : Alike x Y := (HD.input S).1.1 |> fun a => by rw [hY] at a; exact a
-          have Fc := fit_alike (fun p hp => (n1 p hp).symm) S.fit
+          have Fc := fit_alike (fun p hp => (n1 p hp).symm) S.fit (by have := S.long; have := bytes_160 H.ok; unfold canon feed; simp only [List.length_append, List.length_map, List.length_range', List.length_drop, List.length_take, List.length_replicate]; omega)
           have fc := files_alike (fun p hp => (n1 p hp).symm) S.fit
           unfold seen; refine drawn_congr fun a ha => ?_; rw [hs']
           refine quiet (canon x s) (canon x { s with time := t }) (fun p hp => by rw [n1 p hp, ← hs', n3 p hp]) Fc w h (by omega) (by omega) s (by rw [← fc]; exact H.ok) t l ?_ a ha hl
