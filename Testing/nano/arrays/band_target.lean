@@ -62,9 +62,13 @@ def copy : Nat → List UInt8 → UInt64 → UInt64 → ByteArray → ByteArray
 def zeros : Nat → ByteArray → ByteArray
   | 0, o => o
   | n + 1, o => zeros n (o.push 0)
+/-- the input: the lengths of the two strings, the column offset, K, lim, n, the last three also beyond what fits; then the strings, letters 0 to 3 -/
 def m (x : List UInt8) : List UInt8 :=
   let n := rd x 0
   let w := rd x 1
-  let c := (1048576 - rd x 2).toUInt32
-  let (h, t, r) := bandCellsJ (copy 256 x 3 (3 + n) ByteArray.empty) (copy 256 x (3 + n) (3 + n + w) ByteArray.empty) 15 c w.toUInt32 60 n.toUInt32 65536 1 (rowStart 15 c 1 0) 16777216 16777216 0 15 15 0 (Array.replicate 256 0) (Array.replicate 256 16777216) (zeros 256 ByteArray.empty)
-  put (out 4096 0 h []) (if r then 1 else 0) ++ t.toList
+  let c := (1048578 - rd x 2).toUInt32
+  let K := (rd x 3).toUInt32
+  let l := (rd x 4).toUInt32
+  let e := (rd x 5).toUInt32
+  let (h, t, r) := bandCellsJ (copy 256 x 6 (6 + n) ByteArray.empty) (copy 256 x (6 + n) (6 + n + w) ByteArray.empty) K c w.toUInt32 l e 400 1 (rowStart K c 1 0) 16777216 16777216 0 K K 0 (Array.replicate 100 0) (Array.replicate 100 16777216) (zeros 100 ByteArray.empty)
+  put (out 100 0 h []) (if r then 1 else 0) ++ t.toList

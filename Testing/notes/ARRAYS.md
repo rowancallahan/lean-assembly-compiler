@@ -80,7 +80,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 | 2 | `UInt32`; rules and proofs of UInt8 with a second width | 4,000 |
 | 3 | `Array` of `UInt64`, `UInt32`, `UInt8` and `ByteArray`: `#[..]`, `size`, `[ ]!`, `getD`, `get!`, `set!`, `setIfInBounds`, `push`, `replicate`, `toByteArray`, `toList`. **Then the target runs** | 10,000 |
 | 3b | constant tables in the code | 3,000 |
-| 3c | **lists and arrays of structures**: elements side by side, a fixed number of words each; `getD`, `[ ]!`, `push`, `set!`, `match` on such a list. Its section is written with step 3 | not estimated |
+| 3c | **lists and arrays of structures**: elements side by side, a fixed number of words each; `getD`, `[ ]!`, `push`, `set!`, `match` on such a list. Section 11 | 8,000 |
 | 4 | a copy instead of a refusal | 4,000 |
 | 5 | `extract`, `append`, `++` | 3,000 |
 | 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
@@ -155,7 +155,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 ## 10. Step 3: arrays, the rules
 `Testing/nano/arrays/arrays.patch`, on top of `uint32.patch`.
 
-**The first target goes through unchanged:** `rowStart` and `bandCellsJ`, 51 lines with their own types (`band_target.lean`), equal to Lean on 14 inputs, by the rules, not by machine code.
+**The first target goes through unchanged:** `rowStart` and `bandCellsJ`, 51 lines with their own types (`band_target.lean`), equal to Lean on 300 inputs, by the rules, not by machine code. The inputs have every edge: empty and one-letter strings, K = 0, more rows than the read has, a window far away, both ends (54 `true`, 246 `false`).
 
 **How it works.**
 * **Lexer and layout.** `#[`, `]!`, `get!`, `set!` are tokens. A `[` that touches the name or `)` in front is an index; with a space it is a list, as in Lean. `a[i]!=b` is refused (Lean reads `a[i] != b`).
@@ -166,8 +166,49 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 
 **What Lean does that one would not guess:** `9 - a[0]!` is an error, `9 - a[i.toNat]!` is not. With a number, or something computed, as the index Lean finds the type of the read late, and the 9 has become a `Nat`. The number rule has this for shifts already (`NumSpec.ev`); now for such reads too.
 
-**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
+**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. `fuzz.py`: 390 random programs that mix the four kinds, 0 wrong, 88 of the 130 right ones taken; the rest is mostly conversions of bare numbers and arrays used twice. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
 
 **Refused, valid in Lean:** `Nat` arithmetic in an index; `a[i]?`; keeping the old array (step 4); arrays of arrays; `a == b`; `a.getD i d` with `d` not 0 and a computed `i`; `l.toByteArray` for a list that is not the input; a user's own def with the name `Array`.
 
-* Not done: random programs, planted mistakes, `extract`, `append`; compiler code, proofs, the bridge, the proof tool, `why`.
+* Not done: the planted mistakes (`arrplant.py` is written, not run), `extract`, `append`; compiler code, proofs, the bridge, the proof tool, `why`.
+
+## 11. Lists and arrays of structures (step 3c, plan)
+**In memory:** an `Array P` is a `Buf`. The elements lie side by side, `w` words each: the fields in order, as nano holds a `P` in registers today (a structure inside a structure is flat; an enum or `Bool` is one word; an `Option` or a type with several constructors is its number and all fields). So `w` is fixed by the type.
+
+| Lean | nano |
+|---|---|
+| `a.size` | `bsize a / w` |
+| `a.push p` | `w` times `bpush` |
+| `a[i.toNat]!` | `if i < bsize a / w then` the `w` words from `i * w` on `else` the default |
+| `a.getD i.toNat d` | the same with `d` |
+| `a.set! i.toNat p` | `if i < bsize a / w then` `w` times `bset` `else a` |
+| `match l with \| [] => .. \| p :: t => ..` | the loop over the index that nano writes for a list of bytes, with steps of `w` |
+
+* **The trap:** `i * w` wraps round. For `w = 3` and `i = 2^64 - 1` the word product is `2^64 - 3`, and for other `i` it falls into the array. So the test is `i < size`, before the product, not `i * w < bsize a`. That is the first planted mistake.
+* **`a[i]!` needs `deriving Inhabited`** on the structure in Lean (M); without it Lean refuses, and so must nano. The default is 0, `false`, the first constructor. `getD`, `push`, `set!` and `match` need nothing.
+* **An array of pairs** `Array (UInt64 × UInt64)` is the same thing, and Lean has its default already.
+* **A field that is an array or a list** makes the element an owner of memory. That is an array of arrays: not in this step.
+* **`Array Bool` and arrays of an enum** are the case `w = 1` with a type check; they can come first.
+* **Where:** in the types stage, which knows the fields; it writes the words above for each structure type that stands in an array. The parser needs one more element kind per such type, so that two structures of the same width stay apart. **This is the part to settle first.**
+* **The Lean term** has the flat `List UInt64`. The proof tool needs, for each structure, that the flat list is the user's array: one lemma for `get`, `set` and `push` with `w` as a variable, then used for each type.
+* **Cost (E):** a read is a comparison, a multiplication and `w` loads; `a.size` of a type with `w` not a power of two is a division (about 20 to 40 cycles), so nano should carry the bound `bsize a` instead where it can.
+
+## 12. `UInt64.toNat` in nano's Lean terms
+**Why:** `loop a.size a` hands over a `Nat` that is a word. nano's terms can make a `Nat` only from a number and from `len' x`. For `a[i.toNat]!` nothing new is needed: the term has `bget a i`.
+
+**What must be believed: nothing about nano, one word more in the meaning of terms.** The final theorem over real Lean (`JointLean`) speaks of Lean's own `UInt64.toNat`, a constant of Lean's library and not one of nano's. The step in between (`Joint`) gives the terms a meaning by a small evaluator; it gets one line.
+
+| place | change |
+|---|---|
+| `Nano/Expr/Eval.lean`, `prim` | **one line**: `"UInt64.toNat", [.w i] => .n i.toNat`. The definition is in `headline_defs.txt` (4,475 lines, pinned by hash), so its line there and those that use it change: **the owner sees this** |
+| `ExprSpec.lean`, `args` | a word for a `Nat` parameter becomes `UInt64.toNat w`; `primNames` gets the name |
+| `ExprSpec.reserved` | nothing: a name with a dot is refused already |
+| `EvDet`, `Correct`, `EmitInduct`, `EmitSome`, `AcceptP`, `NoCapIff` | one more case |
+| the bridge | a head and its stored equation, as `GenLenN.lean` has them for `len'` (about 130 lines). nano's own prelude there uses `UInt64.toNat` already inside `bget` and `bset` (`Gen/BufPrelude.lean`) |
+| `TERM_CHECK.md`, `terms.py`, `gen_emitstr.py` | the new word in the text form of the terms |
+| the compiler | nothing: a `Nat` below 2^64 is its word already |
+| `Spec/`, `headline_statements.txt` | nothing |
+
+**Without it:** only `a.size` and `w.toNat` as fuel or as an argument of type `Nat` stay refused, and `b.toList`, whose hidden loop runs `a.size` times. `bandCellsJ` itself does not need it; a program that turns its `ByteArray` into the output does, or writes that loop with a number as fuel. So the rest of step 3 can be built first.
+
+**Agreed with NAT-TRIAL (2026-12-31):** the constant, its proofs and the bridge come with step 4 of `Nat` (keep_round1_nat4, NAT_STEP4.md), and `Nat.toUInt64` with it. In nano every `Nat` value is below 2^64, and `+`, `*` stop with -4 at 2^64. So `Sh.ix` disappears into `Nat`, and `a[i + 1]!` and `a.size - 1` come with it; an index sum that passes 2^64 stops, it is not held at the largest word (section 1). Order: UInt8, then step 4 of `Nat`, then the code of the small forms and arrays.

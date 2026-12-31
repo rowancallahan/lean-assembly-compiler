@@ -181,3 +181,23 @@ Lean's source is a compiler and proofs, not programs on bytes, and the count is 
 | later | the last row of the first table | 60 |
 
 `UInt8` comes first: without it `map (· + 1)`, `filter (· == 32)` and nearly every `fun` on bytes stay refused. `let r := f t; b :: r` goes in with 3a, since everything is generated anew there.
+
+## What the building stage costs in compile time (measured 2026-12-31, rv2arm.lean, instructions)
+| pass | share of the whole |
+|---|--:|
+| `t402`, is there a `::`, `++` or `[ e ..` | 0.8 % |
+| **`t423`, is there a byte list that must be copied** | **3.0 %** |
+| `UInt8`: `t446` runs `t402` a second time | 0.8 % |
+| `UInt8`: `t448`, the conversions, copies every word | 2.5 % |
+
+* `t423` copies the body of every def and looks at each of its words, also when the def has no `List UInt8` parameter; then the answer is always no. **Repair:** go to the next def at once in that case. `t448`: copy a token that is no name without looking further. Both come with the step "a byte as a field", which makes everything anew anyway.
+* **In general:** each stage first asks whether the text has something for it, 1 to 3 % each. Small forms, arrays, `Nat` and functions as arguments bring more of them. One pass that notes everything that occurs in a text, read by all stages, would stop that. Not planned yet.
+
+## Two wishes of TOOLS (functions as arguments), tested 2026-12-31 against the rules with `UInt8`
+| program | now |
+|---|---|
+| a `Buf` taken apart: `[] => ..`, `c :: t => ..` (their `map` and `foldl`) | refused (desugar), Lean takes it |
+| a byte list taken apart, with one more byte list as a parameter | refused (parser), Lean takes it |
+| a byte list taken apart, with a `Buf` as a parameter | accepted, equal to Lean |
+
+Both refusals are gaps, not wrong results. The `Buf` one goes with the lists of words in ARRAYS.md: the same rewriting as for bytes, reading with `bget`. Nothing built yet.

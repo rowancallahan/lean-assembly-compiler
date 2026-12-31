@@ -409,7 +409,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/N
    | .cont e => ev e
 diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/ParSpec.lean b/Nano/Parser/ParSpec.lean
 --- a/Nano/Parser/ParSpec.lean	2026-12-31 01:42:19.490362384 +0000
-+++ b/Nano/Parser/ParSpec.lean	2026-12-31 02:23:58.835359036 +0000
++++ b/Nano/Parser/ParSpec.lean	2026-12-31 02:29:05.722631560 +0000
 @@ -32,7 +32,7 @@
  def okTag (t : Nat) : Bool :=
    (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
@@ -472,7 +472,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
  
  inductive Nd
    | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
-@@ -147,10 +164,47 @@
+@@ -147,10 +164,48 @@
  outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
  def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]
  def mark (c : Nat) (a : Nd) (t : Ty) : Option (Nd × Ty) :=
@@ -505,11 +505,12 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
 +    if t = 135 ∧ k.real ∧ isIx ti then some (if plainIx i then hide (.prim 7 [a, i]) else hide (.pair [.prim 7 [a, i]]), elTy k)
 +    else if t = 147 ∧ k = .ba ∧ isIx ti then some (hide (.prim 7 [a, i]), .s .b8)
 +    else if t = 137 ∧ stores k ti then some (.prim 9 [a, i], .s (.arr k))
-+    else if t = 142 then (elOf ti).bind fun j => if k.fit j then some (.prim 9 [a, hide i], .s (.arr k)) else if j.fit k then some (.prim 9 [a, hide i], .s (.arr j)) else none
++    else if t = 142 ∨ (t = 137 ∧ k.real = false) then (elOf ti).bind fun j => if k.fit j then some (.prim 9 [a, hide i], .s (.arr k)) else if j.fit k then some (.prim 9 [a, hide i], .s (.arr j)) else none
 +    else none
 +  | [(n, tn), (v, tv)] => if t = 143 ∧ isIx tn then (elOf tv).bind fun j => rp.map fun d => (.call d [n, hide v], .s (.arr j)) else none
 +  | [(a, .s (.arr k)), (i, ti), (v, tv)] =>
 +    if (t = 136 ∨ (t = 150 ∧ k ≠ .ba)) ∧ isIx ti ∧ stores k tv then some (.prim 8 [a, i, v], .s (.arr k))
++    else if (t = 136 ∨ t = 150) ∧ k.real = false ∧ isIx ti then (elOf tv).bind fun j => if k.fit j then some (.prim 8 [a, i, hide v], .s (.arr k)) else if j.fit k then some (.prim 8 [a, i, hide v], .s (.arr j)) else none
 +    else if t = 140 ∧ k.real ∧ k ≠ .ba ∧ isIx ti ∧ stores k tv then
 +      match v, a with
 +      | .const 0, _ => some (hide (.prim 7 [a, i]), elTy k)
@@ -521,7 +522,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
  abbrev Res := Option (Nd × Ty × List Tok × Nat)
  
  def opInfo : Nat → Option (Nat × Nat)
-@@ -178,7 +232,8 @@
+@@ -178,7 +233,8 @@
    | .sh .w32, .s .big | .sh .w32, .lit | .sh .huge, .lit | .sh .huge, .s .big => true
    | .fuel, .s .big => true
    | .inp, .inp => true
@@ -531,7 +532,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
    | .sh .uw, .lit => true
    | .sh .nt, .lit => true
    | .sh .b8, .lit => true
-@@ -278,7 +333,13 @@
+@@ -278,7 +334,13 @@
    | 0, _, _, _, _ => none
    | f + 1, cx, tl, .k t :: r, nx =>
      if 128 < t ∧ t < 134 then (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) => (mark t a ta).map fun (n, t') => (n, t', r1, nx1) else
@@ -546,7 +547,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
      match primSig t with
      | some (pid, ps, rs) =>
        match pArgs f cx ps r nx with
-@@ -389,6 +450,10 @@
+@@ -389,6 +451,10 @@
    | _ + 1, .k 36 :: r => some (.sh .bf, r)
    | _ + 1, .k 38 :: r => some (.sh .b8, r)
    | _ + 1, .k 96 :: r => some (.sh .w32, r)
@@ -557,7 +558,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
    | _ + 1, .k 35 :: r => some (.sh .nt, r)
    | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
    | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
-@@ -490,7 +555,7 @@
+@@ -490,7 +556,7 @@
    | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
    | _, _ => none
  
