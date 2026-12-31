@@ -1,4 +1,4 @@
--- rewritten by hand for nano from github.com/rowancallahan/lean-align Aligner/mapper/TierHeur.lean (Apache-2.0); see Testing/notes/TARGETS.md
+-- rewritten by hand for nano from github.com/rowancallahan/lean-align Aligner/mapper/TierHeur.lean (no licence file there; same owner as this repository); see Testing/notes/TARGETS.md
 def max2 (a b : UInt64) : UInt64 := if a < b then b else a
 def min2 (a b : UInt64) : UInt64 := if a < b then a else b
 def rowStart (K c0s i pa : UInt64) : UInt64 :=
