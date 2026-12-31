@@ -28,6 +28,13 @@ def StopAt (KL : SimW.LayW) (C : List J) (s0 : St) (tg : Nat) : Prop :=
   ∃ s2, SimW.SStarX KL C (0, s0) (tg, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧ s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧
     (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b
 
+/-- the same for a stop of kind `fk`: a Nat of 2^64 or more has its status in a0 already -/
+def StopK (fk : Fail) (KL : SimW.LayW) (C : List J) (s0 : St) (tg : Nat) : Prop :=
+  ∃ s2, SimW.SStarX KL C (0, s0) (tg, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧ s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ Z0 fk s2 ∧
+    (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b
+theorem StopK.stopAt {fk : Fail} {KL : SimW.LayW} {C : List J} {s0 : St} {tg : Nat} (h : StopK fk KL C s0 tg) : StopAt KL C s0 tg := by
+  obtain ⟨s2, a, b, c, z, d⟩ := h; exact ⟨s2, a, b, c, z.1, d⟩
+
 /-- **a program whose defs do what `semAt` says, from its start**: `C` has the stubs at 0, the start code at S and every def at its word, or, for a def in `ov`, a
 routine that does what `ov` says -/
 theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat → Option HandRun} {s0 : St} {inp : Nat → UInt64} {P : PC}
@@ -58,7 +65,7 @@ theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat 
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (S + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF P ds (n - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
          ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
-           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b) := by
+           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ Z0 fk s2 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b) := by
   have hE8 : E0 % 8 = 0 := by
     simp only [UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight] at hE0; simp at hE0; omega
   have hPhb : P.hb = (s0.x 12).toNat + 16 := by rw [← hPd]; rfl
@@ -142,7 +149,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (stubN + D.length + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF P ds (hs.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
          ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
-           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b))) := by
+           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ Z0 fk s2 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b))) := by
   obtain ⟨hs, T, o, hD, hne, hr⟩ := gen_C c ds hXl h hdb ((s0.x 12).toNat + 16) (s0.x 11) inp
   refine ⟨hs, T, o, hD, hne, ?_⟩
   obtain ⟨hg, np, nr, hcl, hopv, hbd, hTp, hpk⟩ := hr

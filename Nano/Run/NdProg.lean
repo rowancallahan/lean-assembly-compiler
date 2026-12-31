@@ -10,7 +10,7 @@ abbrev SemD := List UInt64 → Nat → Hp → Option (List UInt64 × Hp)
 
 def dflt : SemD := fun _ _ _ => none
 
-inductive Fail | cap | room | stuck
+inductive Fail | cap | room | stuck | big
   deriving DecidableEq
 
 def ofO {α : Type} (f : Fail) : Option α → Except Fail α

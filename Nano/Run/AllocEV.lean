@@ -173,7 +173,7 @@ theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]?
     exact ⟨s', r, hG _ (hI s s' I0 e8 e28 e29 r.star.b r.star.w fun y hy => hm y (by
       rcases Nat.lt_or_ge y hb with h | h
       · exact .inl h
-      · exact .inr (by have : ¬ y < (s.x 8).toNat + 8 * p + 16 := fun h' => hy ⟨h, h'⟩; omega))), z⟩
+      · exact .inr (by have : ¬ y < (s.x 8).toNat + 8 * p + 16 := fun h' => hy ⟨h, h'⟩; omega))), z, nofun⟩
 
 /-! ## `let s := free j`: three words, `ld t0, slot j; jal ra, free; sd x0, slot s` -/
 

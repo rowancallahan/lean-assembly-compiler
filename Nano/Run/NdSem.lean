@@ -90,11 +90,27 @@ end
 
 /-! ## semantics -/
 
+/-- `+ - *` on Nats (prims 11, 12, 13); `none`: the result has no word -/
+def natW (pn : Nat) (a b : UInt64) : Option UInt64 :=
+  if pn = 12 then some (if a < b then 0 else a - b)
+  else if pn = 11 then (if a.toNat + b.toNat < 2 ^ 64 then some (a + b) else none)
+  else (if a.toNat * b.toNat < 2 ^ 64 then some (a * b) else none)
+/-- their code at word q (Gen's g85): both operands popped to one place; a result without a word: a0 := 4 and 0 − 4, then word 2 -/
+def natT (pn q : Nat) : List J :=
+  popT 8 ++ ((if pn = 12 then [.bgeu 5 6 2, .addi 5 6 0, .alu 2 5 5 6]
+    else if pn = 11 then [.alu 1 5 5 6, .bgeu 5 6 4, .addi 10 0 4, .alu 2 10 0 10, .jal 0 (((2 : Nat) : Int) - ((q + 7 : Nat) : Int))]
+    else [.alu 3 7 5 6, .alu 9 14 7 5, .bgeu 14 6 4, .addi 10 0 4, .alu 2 10 0 10, .jal 0 (((2 : Nat) : Int) - ((q + 8 : Nat) : Int)), .addi 5 7 0]) ++ [.sd 5 31 0])
+def natL (pn : Nat) : Nat := if pn = 12 then 7 else if pn = 11 then 9 else 11
+theorem natT_len (pn q : Nat) : (natT pn q).length = natL pn := by
+  unfold natT natL; split
+  · rfl
+  · split <;> rfl
+
 /-- the prim closings' semantics (by Gen's prim number) -/
 def primF1 (K : SC) (pn : Nat) : UInt64 → Nat → Hp → Option (UInt64 × Hp) :=
   if pn = 2 then rdF1 K.c29 K.inp else bsizeF K.hb
 def primF2 (K : SC) (pn : Nat) : UInt64 → UInt64 → Nat → Hp → Option (UInt64 × Hp) :=
-  if pn = 7 then bgetF K.hb else bpushF K.hb
+  if pn = 7 then bgetF K.hb else if 10 < pn then (fun a b _ H => (natW pn a b).map (·, H)) else bpushF K.hb
 
 /-- A2': the signed IF `ite 2 (bin 1 (loc s 1) (const 2^63)) (bin 1 (loc s' 1) (const 2^63))` (Gen.g57): its two slots.
 Gen loads the two locals and branches with `blt` (cmp 3), so its semantics, templates and lengths are those of
@@ -216,11 +232,11 @@ end
 
 def primLen (K : SC) (pn : Nat) : Nat :=
   if pn = 1 ∨ pn = 3 then 5 else if pn = 5 then 1 else if pn = 2 then 6 else if pn = 6 then 2
-  else if pn = 7 then 10 else if pn = 8 then 9 else 12
+  else if pn = 7 then 10 else if pn = 8 then 9 else if 10 < pn then natL pn else 12
 
 def primT (K : SC) (pn q : Nat) : List J :=
   if pn = 1 ∨ pn = 3 then lenT 1 q else if pn = 5 then [.jal 1 (((25 : Nat) : Int) - (q : Int))] else if pn = 2 then rdT else if pn = 6 then bsizeT
-  else if pn = 7 then bgetT else if pn = 8 then bsetT else bpushT 53 q
+  else if pn = 7 then bgetT else if pn = 8 then bsetT else if 10 < pn then natT pn q else bpushT 53 q
 
 /-- the words that a leaf operand pushes, else [] (Gen's g74) -/
 def leafN : Nd → List PW
@@ -404,7 +420,7 @@ theorem primT_len (K : SC) (pn q : Nat) : (primT K pn q).length = primLen K pn :
           · simp only [h7, ite_false]
             by_cases h8 : pn = 8
             · simp [h8, bsetT]
-            · simp [h8, bpushT]
+            · by_cases h10 : 10 < pn <;> simp [h8, h10, bpushT, natT_len]
 
 mutual
 theorem tm_len (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).length = lnV K e

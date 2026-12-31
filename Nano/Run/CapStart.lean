@@ -13,7 +13,7 @@ theorem start_capX {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {S w hb E0 : 
     (hIG : ∀ s1, Entry s0 s1 S E0 → IG s1) (hSd : Sd [] E0 (startH hb) = .error fk)
     (hlo : KL.lo ≤ (s0.x 12).toNat) (hhi : E0 + 8 ≤ KL.hi) (hbase : s0.b = KL.base) (hE8 : E0 % 8 = 0)
     (hCl : S + 43 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hwl : w < C.length) :
-    ∃ s2, SStarX KL C (0, s0) (tg, s2) ∧ IG s2 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b := by
+    ∃ s2, SStarX KL C (0, s0) (tg, s2) ∧ IG s2 ∧ Z0 fk s2 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b := by
   subst hhb
   have l12 := (s0.x 12).toNat_lt
   have e0 : (UInt64.ofNat E0).toNat = E0 := by rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]

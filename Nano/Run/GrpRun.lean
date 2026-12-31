@@ -290,6 +290,6 @@ theorem grpCap {KL : LayW} {fk : Fail} {C : List J} {pc p nl hb E0 : Nat} {Inv G
       simp [CallProbe.step, a2, CallProbe.wr]; omega
     have R := ((grp_s0 (KL := KL) hne hC hl (by omega)).trans q1).trans q2
     refine ⟨grpS s ws.length, R, hG _ (hI s _ I0 (grpS_x _ _ (by decide)) (grpS_x _ _ (by decide)) (grpS_x _ _ (by decide)) rfl rfl (fun _ _ => rfl)), ?_⟩
-    rw [grpS_x _ _ (by decide), z0]
+    exact ⟨by rw [grpS_x _ _ (by decide), z0], nofun⟩
 
 end Templates

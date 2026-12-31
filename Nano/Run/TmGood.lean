@@ -77,9 +77,17 @@ theorem copyS_good (p q : Nat) (hp : p < 251) (hq : q < 251) : GL (copyS p q) :=
   refine GL.app (copy_good p (q + 1) hp hq q (by omega)) ?_
   intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
+theorem natT_good (pn q : Nat) : GL (natT pn q) := by
+  unfold natT; repeat' split
+  all_goals
+    intro i hi
+    simp only [popT, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hi
+    repeat' first | (rcases hi with rfl | hi) | subst hi
+    all_goals simp [GoodX, GoodW]
 theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
   unfold primT
   repeat' split
+  all_goals try exact natT_good _ _
   all_goals first
     | exact GL.app (a := [_]) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (push_good _ _ (by omega))
     | (intro i hi; simp only [List.mem_singleton] at hi; subst hi; simp [GoodX, GoodW]; done)

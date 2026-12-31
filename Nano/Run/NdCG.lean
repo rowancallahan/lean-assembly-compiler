@@ -267,7 +267,7 @@ def OpV : Nd → Prop
   | .letE _ w v b => (frV w v = none → OpV v) ∧ OpV b
   | .pair cs => OpL cs
   | .call _ as => OpL as
-  | .prim pn as => pn ≠ 10 ∧ OpL as
+  | .prim pn as => (pn ≠ 10 ∧ pn ≤ 13) ∧ OpL as
   | .loop z s => OpV z ∧ OpV s
   | .cont e => OpV e
   | _ => True
@@ -456,13 +456,51 @@ theorem Mt.jal1 (A B : Nat) (z : Int) (hA : A < 2 ^ 32) (hB : B < 2 ^ 32) (hz : 
 
 theorem toU_lt (n : Nat) (h : n < 2 ^ 32) : n.toUInt64.toNat = n := by simp [Nat.toUInt64]; omega
 
+theorem g86_cases {p : Nat} (hp : p < 2 ^ 64) (h : g86 p.toUInt64 = 1) :
+    p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 11 ∨ p = 12 ∨ p = 13 := by
+  have e : p.toUInt64.toNat = p := by simp [Nat.toUInt64]; omega
+  have key : ∀ (a b c : UInt64), a - b < c → a.toNat < b.toNat ∧ 2 ^ 64 + a.toNat - b.toNat < c.toNat ∨ b.toNat ≤ a.toNat ∧ a.toNat - b.toNat < c.toNat := by
+    intro a b c hl; rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub] at hl
+    have := a.toNat_lt; have := b.toNat_lt; have := c.toNat_lt; omega
+  unfold g86 at h
+  split at h
+  · rename_i q; have := key _ _ _ q
+    rw [e, show (1 : UInt64).toNat = 1 from rfl, show (9 : UInt64).toNat = 9 from rfl] at this; omega
+  · split at h
+    · rename_i q; have := key _ _ _ q
+      rw [e, show (11 : UInt64).toNat = 11 from rfl, show (3 : UInt64).toNat = 3 from rfl] at this; omega
+    · exact absurd h (by decide)
+
+/-- `+ - *` on Nats (g85) -/
+theorem g32_nat (o : Buf) (u : UInt64) (pn : Nat) (h : pn = 11 ∨ pn = 12 ∨ pn = 13) (ho : o.length + 50 < 2 ^ 32) :
+    g32 o pn.toUInt64 u = o ++ (natT pn o.length).map encG := by
+  have hh : ∀ l : Buf, bsize l = l.length.toUInt64 := fun _ => rfl
+  have a2 : ∀ k : Nat, k.toUInt64 + 2 = (k + 2).toUInt64 := fun k => by simp [Nat.toUInt64]
+  have j : ∀ n k : Nat, n < 2 ^ 32 → n = k + 2 → g13 0 (k.toUInt64 + 2) 2 = encG (.jal 0 (((2 : Nat) : Int) - ((n : Nat) : Int))) := fun n k hn hk => by
+    rw [a2, ← hk]; exact g13_enc 0 n 2 (by omega) (by omega)
+  rcases h with rfl | rfl | rfl
+  · unfold g32 g85 g30
+    simp only [natT, popT, hh, g83, bpush, List.append_assoc, List.length_append, List.length_cons, List.length_nil]
+    simp (decide := true) only [ite_true, ite_false]
+    rw [j (o.length + 7) _ (by omega) (by simp)]
+    simp [encG, iu, aluF]
+  · unfold g32 g85 g30
+    simp only [natT, popT, hh, g83, bpush]
+    simp (decide := true) only [ite_true, ite_false]
+    simp [encG, iu, aluF]
+  · unfold g32 g85 g30
+    simp only [natT, popT, hh, g83, bpush, List.append_assoc, List.length_append, List.length_cons, List.length_nil]
+    simp (decide := true) only [ite_true, ite_false]
+    rw [j (o.length + 8) _ (by omega) (by simp)]
+    simp [encG, iu, aluF]
+
 /-- every prim's code (g32) is its template -/
-theorem g32_prim (S : SC) (u : UInt64) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :
+theorem g32_prim (S : SC) (u : UInt64) (pn : Nat) (hp : pn < 2 ^ 64) (h1 : g86 pn.toUInt64 = 1) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :
     g32 o pn.toUInt64 u = o ++ (primT S pn o.length).map encG := by
   have hl : o.length < 2 ^ 32 := by omega
   unfold primT
-  rcases (show pn = 1 ∨ pn = 2 ∨ pn = 3 ∨ pn = 4 ∨ pn = 5 ∨ pn = 6 ∨ pn = 7 ∨ pn = 8 ∨ pn = 9 by omega) with
-    e | e | e | e | e | e | e | e | e <;> subst e <;> simp only [Nat.reduceEqDiff, or_self, or_false, false_or,
+  rcases g86_cases hp h1 with
+    e | e | e | e | e | e | e | e | e | e | e | e <;> subst e <;> simp only [Nat.reduceEqDiff, or_self, or_false, false_or,
       ite_true, ite_false]
   · exact CallProbe.g32_len o _ (by omega)
   · exact g32_rd o _
@@ -473,6 +511,9 @@ theorem g32_prim (S : SC) (u : UInt64) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9
   · exact g32_bget o _
   · exact g32_bset o _
   · exact g32_bpush o _ (by omega)
+  · exact g32_nat o _ 11 (.inl rfl) (by omega)
+  · exact g32_nat o _ 12 (.inr (.inl rfl)) (by omega)
+  · exact g32_nat o _ 13 (.inr (.inr rfl)) (by omega)
 
 /-! ## the matching theorem -/
 end Templates

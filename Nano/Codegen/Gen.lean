@@ -152,10 +152,10 @@ def g85 (o : Buf) (p : UInt64) : Buf :=
   let o1 := g30 o 8;
   if p == 12 then g83 (g83 (g83 (g83 o1 (g4 7 5 6 8)) (g10 5 6 0)) (g1 32 0 5 5 6)) (g12 5 31 0)
   else
-    let o2 := (if p == 11 then g83 (g83 o1 (g1 0 0 5 5 6)) (g4 7 5 6 12)
-      else g83 (g83 (g83 o1 (g1 1 0 7 5 6)) (g1 1 5 14 7 5)) (g4 7 14 6 12));
+    let o2 := (if p == 11 then g83 (g83 o1 (g1 0 0 5 5 6)) (g4 7 5 6 16)
+      else g83 (g83 (g83 o1 (g1 1 0 7 5 6)) (g1 1 5 14 7 5)) (g4 7 14 6 16));
     let h := bsize o2;
-    let o3 := g83 (g83 o2 (g10 10 0 (g_0 - 4))) (g13 0 (h + 1) 2);
+    let o3 := g83 (g83 (g83 o2 (g10 10 0 4)) (g1 32 0 10 0 10)) (g13 0 (h + 2) 2);
     g83 (if p == 11 then o3 else g83 o3 (g10 5 7 0)) (g12 5 31 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def g32 (o : Buf) (p u : UInt64) : Buf :=

@@ -13,6 +13,9 @@ def stubW : Fail → Nat
   | .cap => 6
   | .room => 1
   | .stuck => 0
+  | .big => 2
+/-- what a stopped run leaves behind: x0, and, for a Nat of 2^64 or more, the status −4 in a0 -/
+def Z0 (fk : Fail) (s : St) : Prop := s.x 0 = 0 ∧ (fk = .big → s.x 10 = 18446744073709551612)
 
 /-! ## the capacity contracts: the kinded semantics fails with `cap` ⇒ the run reaches the cap stub (word 6) -/
 
@@ -21,7 +24,7 @@ structure CapW (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (pc p nl : Nat) (
     (S : SemWX) : Prop where
   cap : ∀ (s : St) (env : Env) (H : Hp), Inv s → s.x 0 = 0 → Frame p nl s env → FrameOK p nl s → HRel hb s H →
     Lay KL hb E0 p s → HAl H → S env (s.x 31).toNat H = .error fk →
-    ∃ s', SStarX KL C (pc, s) (tg, s') ∧ G s' ∧ s'.x 0 = 0
+    ∃ s', SStarX KL C (pc, s) (tg, s') ∧ G s' ∧ Z0 fk s'
   stable : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H
 
 theorem bind_cap {α β : Type} {fk : Fail} {x : Except Fail α} {f : α → Except Fail β} (h : x.bind f = .error fk) :
@@ -75,7 +78,7 @@ def Fin2Cap (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (q p : Nat) (Inv G :
   ∀ (s2 : St) (H2 : Hp), Inv s2 → s2.x 0 = 0 → HRel hb s2 H2 → (s2.x 31).toNat + 16 < 2 ^ 63 →
     StkOK KL hb E0 2 s2 → HAl H2 → (s2.x 31).toNat ≤ (s2.x 8).toNat + 8 * p + 16 →
     F (s2.m ((s2.x 31).toNat + 8)) (s2.m (s2.x 31).toNat) (s2.x 31).toNat H2 = .error fk →
-    ∃ s3 : St, SStarX KL C (q, s2) (tg, s3) ∧ G s3 ∧ s3.x 0 = 0
+    ∃ s3 : St, SStarX KL C (q, s2) (tg, s3) ∧ G s3 ∧ Z0 fk s3
 
 theorem ofO_ne_cap {α : Type} {fk : Fail} (hk : fk ≠ .stuck) (o : Option α) : ofO .stuck o ≠ .error fk := by
   cases o <;> simp [ofO]; exact fun e => hk e.symm
@@ -231,7 +234,7 @@ structure CapT (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (pc p nl : Nat) (
     (S : SemTX) : Prop where
   cap : ∀ (s : St) (env : Env) (H : Hp), Inv s → s.x 0 = 0 → Frame p nl s env → FrameOK p nl s → HRel hb s H →
     Lay KL hb E0 p s → HAl H → S env (s.x 31).toNat H = .error fk →
-    ∃ s', SStarX KL C (pc, s) (tg, s') ∧ G s' ∧ s'.x 0 = 0
+    ∃ s', SStarX KL C (pc, s) (tg, s') ∧ G s' ∧ Z0 fk s'
   stable : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H
 
 theorem exitCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} {G : St → Prop} {R : Nat → Prop} {S : SemWX}
@@ -320,7 +323,7 @@ theorem loopCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {h S len p nl hb
       Frame p nl s env_m → FrameOK p nl s → HRel hb s H → Lay KL hb E0 p s → HAl H →
       (∀ k, ¬ (WZ k ∨ WS k) → env_m k = env_s k) →
       loopGoF p SZ SS (s.x 31).toNat n env_s H = .error fk →
-      ∃ s', SStarX KL C (h, s) (tg, s') ∧ G s' ∧ s'.x 0 = 0 := by
+      ∃ s', SStarX KL C (h, s) (tg, s') ∧ G s' ∧ Z0 fk s' := by
   have c0 := hH.at 0 (by simp [loopHead]); have c1 := hH.at 1 (by simp [loopHead])
   have c2 := hH.at 2 (by simp [loopHead])
   have d0 := hD.at 0 (by simp [loopDec]); have d1 := hD.at 1 (by simp [loopDec])
@@ -347,7 +350,7 @@ theorem loopCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {h S len p nl hb
       Frame p nl s env_m → FrameOK p nl s → HRel hb s H → Lay KL hb E0 p s → HAl H →
       (∀ k, ¬ (WZ k ∨ WS k) → env_m k = env_s k) →
       env_s 0 = 0 → (SZ env_s (s.x 31).toNat H).bind exitOnlyF = .error fk →
-      ∃ s', SStarX KL C (h, s) (tg, s') ∧ G s' ∧ s'.x 0 = 0 := by
+      ∃ s', SStarX KL C (h, s) (tg, s') ∧ G s' ∧ Z0 fk s' := by
     intro env_s env_m s H I0 z0 F0 O0 R0 L0 A0 ag hz hS
     rcases bind_cap hS with hS | ⟨⟨r, H1⟩, _, e⟩
     rotate_left
@@ -532,7 +535,7 @@ structure CapD (fk : Fail) (tg : Nat) (KL : LayW) (C : List J) (f p : Nat) (IG :
     HRel hb s H → args.length = p → (∀ i, i < p → s.m ((s.x 31).toNat + 8 * (p - 1 - i)) = args.getD i 0) →
     (s.x 31).toNat + 8 * p ≤ E0 → E0 < 2 ^ 62 → s.x 1 = UInt64.ofNat (s.b + s.lo ret) → s.b + s.lo ret < 2 ^ 64 →
     KL.lo ≤ hb → E0 ≤ KL.hi → s.b = KL.base → (s.x 31).toNat % 8 = 0 → HAl H →
-    Sd args (s.x 31).toNat H = .error fk → ∃ s', SStarX KL C (f, s) (tg, s') ∧ IG s' ∧ s'.x 0 = 0
+    Sd args (s.x 31).toNat H = .error fk → ∃ s', SStarX KL C (f, s) (tg, s') ∧ IG s' ∧ Z0 fk s'
 
 theorem defCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : Nat} {IG : St → Prop} {Rb : Nat → Prop} {Sb : SemWX}
     (hIG : IGOK hb E0 IG) (hP : At C f (proA 1 f (nl - p)))

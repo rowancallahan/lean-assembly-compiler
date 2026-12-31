@@ -47,7 +47,7 @@ theorem leafRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → 
     have top0 : (s.x 30).toNat = H.top := R0.2.2.2.2.1
     obtain ⟨s', r, hm, e8, e28, e29, eb, z'⟩ := hgo s env z0 F0 O0 L0 (by have := R0.2.1; omega)
       (by have := R0.2.2.1; omega) (hrel_sp R0) (by omega)
-    exact ⟨s', r, hG _ (hI s s' I0 e8 e28 e29 eb r.star.w (fun a _ => by rw [hm])), z'⟩
+    exact ⟨s', r, hG _ (hI s s' I0 e8 e28 e29 eb r.star.w (fun a _ => by rw [hm])), z', nofun⟩
 
 theorem constRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → Prop} {R : Nat → Prop} {v : UInt64}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C pc (constT 1 pc v)) (h1 : 1 < C.length)
@@ -162,7 +162,7 @@ theorem defCapK {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {f p nl hb E0 : 
         have h30 : (s.x 30).toNat ≤ (s.x 31).toNat := by have := R0.2.2.1; omega
         have wk : ∀ a, hb ≤ a → a + 8 ≤ E0 → a % 8 = 0 → wok KL a := fun a h1 h2 h3 => ⟨by omega, by omega, h3⟩
         obtain ⟨s', r, e0, e28, e29, eb, hm⟩ := pro_oom_srun (K := KL) (s := s) hP (by omega) (by omega) h30 (by omega) h1 hC18 hfl
-        exact ⟨s', r, hIG s s' I0 e28 e29 eb r.star.w (fun a _ => by rw [hm]), by rw [e0, z0]⟩
+        exact ⟨s', r, hIG s s' I0 e28 e29 eb r.star.w (fun a _ => by rw [hm]), by rw [e0, z0], nofun⟩
       rename_i hc
       have lt64 := (s.x 31).toNat_lt
       have top0 : (s.x 30).toNat = H.top := R0.2.2.2.2.1
