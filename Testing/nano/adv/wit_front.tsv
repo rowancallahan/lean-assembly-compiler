@@ -402,3 +402,24 @@
 2918	1820	t122	if j < bsize t then	true	none	0 differ, all right in Lean
 2931	1832	t125	if v == 1852796517 then	false	none	0 differ, all right in Lean
 2933	1832	t125	if v == 1936682341 then	false	none	0 differ, all right in Lean
+2964	1845	t123	if k == 6 then	true	none	0 differ, all right in Lean
+2973	1850	t130	if u == 0 then	false	none	0 differ, all right in Lean
+2997	1869	t126	if q == 0 then	false	none	0 differ, all right in Lean
+2999	1870	t126	if c == 0 then	false	none	0 differ, all right in Lean
+3004	1871	t126	if m == 4 then	true	none	0 differ, all right in Lean
+3008	1872	t126	if m == 3 then	true	none	0 differ, all right in Lean
+3012	1874	t126	if k == 8 then	true	none	0 differ, all right in Lean
+3015	1874	t126	if e == 0 then	false	none	0 differ, all right in Lean
+3026	1880	t126	if t114 16777216 t p == 0 then	true	none	0 differ, all right in Lean
+3031	1883	t126	if t131 16777216 t j 0 == 0 then	false	none	0 differ, all right in Lean
+3035	1887	t126	if c == 0 then	false	none	0 differ, all right in Lean
+3036	1889	t126	if m == 0 then	true	none	0 differ, all right in Lean
+3044	1901	t140	if i < bsize t then	true	none	0 differ, all right in Lean
+3049	1905	t140	if k == 1 then	false	none	0 differ, all right in Lean
+3056	1907	t140	if d == 0 then	true	none	0 differ, all right in Lean
+3057	1907	t140	if d == 0 then	false	none	0 differ, all right in Lean
+3058	1910	t147	if i < bsize t then	true	none	0 differ, all right in Lean
+3062	1914	t141	if bget t i == 14 then	true	none	0 differ, all right in Lean
+3066	1917	t153	if bget t p == 7 then	true	none	0 differ, all right in Lean
+3076	1924	t142	if t112 (bget t p) == 1 then	true	none	0 differ, all right in Lean
+3084	1931	t154	if bget t j == 7 then	true	none	0 differ, all right in Lean
