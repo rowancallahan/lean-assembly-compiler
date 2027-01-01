@@ -19,7 +19,8 @@ static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
 static u8 pipe_bytes[NPIPE][PIPE_SIZE]; static struct { u64 put, taken; } pipes[NPIPE];      /* one program: what is written waits here for its own read */
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static int told_no_clock; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
+static int told_no_clock; static struct { u32 mode[4]; u8 line, cc[19]; } tio; /* the screen's termios: kept, changes nothing yet */
+static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
 
@@ -359,7 +360,7 @@ static long do_munmap(long at, long len) {                           /* the page
 }
 
 void lb_table_init(const struct table_setup *s) {
-  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(&tio, sizeof tio); tio.mode[0] = 0x500; tio.mode[1] = 5; tio.mode[2] = 0xbf; tio.mode[3] = 0x8a3b; tio.cc[0] = 3; tio.cc[2] = 127; tio.cc[6] = 1; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
@@ -422,9 +423,14 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     if (b == 3) return o->kind == SINK ? 2 : o->kind == OUT || o->kind == ERR || o->kind == WRITE || o->kind == PIPE_IN;
     if (b == 4 && !(c & ~(long)(3 | 02000 | 04000 | 0100000))) return 0;      /* F_SETFL: appending and not waiting are all the same here */
     say("table: unknown fcntl ", b); return -EINVAL; }
-  case 16:                                                                                      /* ioctl: only "how big is the screen" */
-    if (b == 0x5413 && S.tty && get(a) && (get(a)->kind == OUT || get(a)->kind == ERR)) { unsigned short *w = (void *)c; w[0] = 25; w[1] = 80; w[2] = w[3] = 0; return 0; }
-    return -ENOTTY;
+  case 16: {                                                                                    /* ioctl: the screen's size and termios */
+    struct open *o = get(a); if (!o) return -EBADF;
+    if (!S.tty || (o->kind != OUT && o->kind != ERR)) return -ENOTTY;
+    if (b == 0x5413) { unsigned short *w = (void *)c; w[0] = 25; w[1] = 80; w[2] = w[3] = 0; return 0; }
+    u8 *kept = (u8 *)&tio, *given = (u8 *)c;
+    if (b == 0x5401) { for (int i = 0; i < 36; i++) given[i] = kept[i]; return 0; }                 /* TCGETS: Linux's 36 bytes */
+    if (b >= 0x5402 && b <= 0x5404) { for (int i = 0; i < 36; i++) kept[i] = given[i]; return 0; }  /* TCSETS */
+    return -ENOTTY; }
   case 12: {                                                                                    /* brk */
     long to = a - (long)S.brk;
     if (a && to >= 0 && to <= S.brk_len) { if (to < brk_used) zero(S.brk + to, brk_used - to); brk_used = to; }

@@ -32,3 +32,9 @@ At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 
 ## Files
 musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
+
+## `term/`: the terminal in the library (for `vi`; not yet used in the box)
+`term.c` turns what busybox `vi` and `less` write into a grid of letters. `term/build.sh DIR; term/test.py DIR`: under tmux on Linux, the grid is what tmux shows (scripted and random keys, sessions of seed 1).
+Known: with seed 4, 48 sessions, in session 34 `vi` writes more than 13 MB and does not stop (`3dd` after `?line 3`: the file grows to thousands of lines); the test fails there. Cause not looked for.
+Not compared yet: the saved file (keys and saving do not go through the library until `vi` runs in the box).
+`table.c` keeps `termios` for the screen (1 and 2); it changes nothing yet. Standard input is not a terminal.

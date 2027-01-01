@@ -87,7 +87,7 @@ def on_rights(t, dir):      # what no right is given for, what is not there, and
         do("r:2 cat NOTES-of-2026.TEXT", "a long name\n")      # FAT does not tell capitals from small letters; Linux does
         do("r:2 r:3 cat a.txt -", shown(FILES["a.txt"] + STDIN) + "\n"); do("r:2 r:3 head -n 1", "line 0: the quick brown fox\n")      # files and standard input
         do("ls /block/0", "/block/0\n")      # stat works without the right to read
-        do("r:2 may /block/0 /block/%d /r0 /r1 a.txt" % V[0], "/block/0 -\n/block/%d r\n/r0 r\n/r1 -\na.txt r\n" % V[0])      # access(): what is typed is what may be read
+        do("r:2 may /block/0 /block/%d /r0 /r1 a.txt" % V[0], "raw\n/block/0 -\n/block/%d r\n/r0 r\n/r1 -\na.txt r\n" % V[0])      # access(): what is typed is what may be read
         do("r:3 cat /etc/passwd", "cat: open /etc/passwd: No such file or directory\nstatus 1\n")
         out = STDIN + b"\0"; out = out.ljust(-(-len(out) // 512) * 512, b"\0"); assert len(out) <= W[1] * 512
         b.want[W[0] * 512:W[0] * 512 + len(out)] = out; do("r:3 w:4 tee /w0", shown(STDIN))
