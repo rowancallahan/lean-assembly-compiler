@@ -52,7 +52,6 @@ busybox/dd/dd-count-bytes b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocre
 busybox/dd/dd-prints-count-to-standard-error d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 busybox/diff.tests:101 b diff -B and -N
 busybox/diff.tests:107 b diff -B and -N
-busybox/diff.tests:113 a-old diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>"
 busybox/diff.tests:135 d diff of directories
 busybox/diff.tests:149 d diff of directories
 busybox/diff.tests:165 d diff of directories
@@ -60,8 +59,6 @@ busybox/diff.tests:182 d diff of directories
 busybox/diff.tests:198 b diff -B and -N
 busybox/diff.tests:220 d diff of directories
 busybox/diff.tests:41 b diff - -: "If both file1 and file2 refer to standard input ... the results are undefined."
-busybox/diff.tests:69 a-old diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>"
-busybox/diff.tests:75 a-old diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>"
 busybox/diff.tests:81 b diff -B and -N
 busybox/diff.tests:87 b diff -B and -N
 busybox/echo/echo-does-not-print-newline b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
@@ -77,13 +74,10 @@ busybox/grep.tests:102 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --excl
 busybox/grep.tests:104 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 busybox/grep.tests:113 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 busybox/grep.tests:119 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
-busybox/grep.tests:134 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
-busybox/grep.tests:140 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
 busybox/grep.tests:217 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 busybox/grep.tests:227 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 busybox/grep.tests:66 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 busybox/grep.tests:67 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
-busybox/grep.tests:82 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
 busybox/head.tests:35 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
 busybox/nl.tests:19 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
 busybox/nl.tests:29 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
@@ -153,32 +147,22 @@ busybox/sed.tests:285 b sed: one-line a, i, c, or their text on the command's li
 busybox/sed.tests:295 c sed 2,1p where line 2 never reaches the command: the range cannot begin
 busybox/sed.tests:299 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 busybox/sed.tests:307 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
-busybox/sed.tests:315 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
 busybox/sed.tests:328 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
 busybox/sed.tests:338 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
-busybox/sed.tests:342 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
 busybox/sed.tests:373 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 busybox/sed.tests:379 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 busybox/sed.tests:385 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 busybox/sed.tests:392 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 busybox/sed.tests:399 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 busybox/sed.tests:405 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-busybox/sed.tests:411 a sed: no empty RE: "If an RE is empty (that is, no pattern is specified) sed shall behave as if the last RE used in the last command applied"
 busybox/sed.tests:42 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 busybox/sed.tests:425 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 busybox/sed.tests:46 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
-busybox/sed.tests:57 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
-busybox/sed.tests:64 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-busybox/sed.tests:65 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-busybox/sed.tests:69 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-busybox/sed.tests:71 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
 busybox/sed.tests:73 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-busybox/sed.tests:76 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
 busybox/sed.tests:81 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
 busybox/sed.tests:84 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
 busybox/sed.tests:87 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
 busybox/sed.tests:90 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
-busybox/sed.tests:94 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
 busybox/sort.tests:160 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
 busybox/sort.tests:169 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 busybox/sort.tests:178 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
@@ -436,7 +420,6 @@ toybox/head.test:33 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n numb
 toybox/head.test:34 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
 toybox/head.test:35 d waits for more input, reads a pipe in pieces, or leaves the file offset for the next reader: "ensure that the file offset in the open file description is properly positioned just past the last byte processed"
 toybox/head.test:9 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
-toybox/iconv.test:14 c the case counts UTF-8 characters; in the C locale a character is a byte
 toybox/iconv.test:15 c the case counts UTF-8 characters; in the C locale a character is a byte
 toybox/iconv.test:16 c the case counts UTF-8 characters; in the C locale a character is a byte
 toybox/iconv.test:17 c the case counts UTF-8 characters; in the C locale a character is a byte
@@ -452,14 +435,7 @@ toybox/paste.test:23 c the case counts UTF-8 characters; in the C locale a chara
 toybox/patch.test:100 b patch --dry-run, a second operand
 toybox/patch.test:108 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/patch.test:119 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/patch.test:15 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/patch.test:24 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/patch.test:34 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/patch.test:45 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/patch.test:55 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/patch.test:66 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/patch.test:7 b patch --dry-run, a second operand
-toybox/patch.test:78 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/patch.test:90 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/printf.test:17 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
 toybox/printf.test:19 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
@@ -472,14 +448,10 @@ toybox/printf.test:81 b printf: \e, \x and other backslashes: "The interpretatio
 toybox/printf.test:86 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
 toybox/printf.test:87 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
 toybox/printf.test:89 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
-toybox/sed.test:104 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:108 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 toybox/sed.test:112 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
-toybox/sed.test:115 a sed: no empty RE: "If an RE is empty (that is, no pattern is specified) sed shall behave as if the last RE used in the last command applied"
 toybox/sed.test:119 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 toybox/sed.test:124 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
-toybox/sed.test:125 a-old sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands."
-toybox/sed.test:126 a-old sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands."
 toybox/sed.test:129 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
 toybox/sed.test:131 b sed: POSIX leaves it open: [ as delimiter, other escapes in y
 toybox/sed.test:139 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
@@ -490,7 +462,6 @@ toybox/sed.test:148 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:151 b sed: a last line without newline (an input file that is no text file: left open)
 toybox/sed.test:152 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:154 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
-toybox/sed.test:158 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
 toybox/sed.test:161 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:162 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:163 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
@@ -502,24 +473,16 @@ toybox/sed.test:168 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:169 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:181 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:191 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/sed.test:194 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
-toybox/sed.test:196 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
-toybox/sed.test:197 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
 toybox/sed.test:198 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:199 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
-toybox/sed.test:203 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
-toybox/sed.test:208 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
 toybox/sed.test:35 b sed: a last line without newline (an input file that is no text file: left open)
 toybox/sed.test:41 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
-toybox/sed.test:42 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
 toybox/sed.test:44 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
 toybox/sed.test:56 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
 toybox/sed.test:60 b sed: POSIX leaves it open: [ as delimiter, other escapes in y
 toybox/sed.test:66 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
 toybox/sed.test:67 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 toybox/sed.test:70 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-toybox/sed.test:71 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-toybox/sed.test:72 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
 toybox/sed.test:73 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 toybox/sed.test:75 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 toybox/sed.test:77 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."

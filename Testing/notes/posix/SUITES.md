@@ -4,7 +4,7 @@
     Testing/programs/cli/build.sh OUT
     Testing/notes/posix/suites.py OUT WORK --write     # WORK outside the repository; makes this file
 
-Tools of commit fa2aa376. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
+Tools of commit a0ada9d32. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
 Every case runs three times: ours, this machine's (Ubuntu 24.04), the suite's own (built from the same commit). All with `LC_ALL=C` and `USER=root`, without `POSIXLY_CORRECT`.
 "right" is the suite's own verdict: toybox compares stdout, busybox stdout or, for the one-file cases, the exit status. A case that passes can still differ from POSIX; no suite looks at it.
 
@@ -22,8 +22,8 @@ Tools built from a changed copy of the source, then the runner run as usual:
 
 | tool | suite | cases | right | a | of them new | b | c | d | skipped | tool not run | GNU right | own right |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| awk | toybox | 142 | 61 | 55 | 16 | 14 | 10 | 2 | 0 | 0 | 118 | 142 |
-| awk | busybox | 78 | 38 | 8 | 6 | 30 | 0 | 2 | 0 | 0 | 51 | 78 |
+| awk | toybox | 142 | 61 | 55 | 16 | 14 | 10 | 2 | 0 | 0 | 131 | 142 |
+| awk | busybox | 78 | 38 | 8 | 6 | 30 | 0 | 2 | 0 | 0 | 62 | 78 |
 | basename | toybox | 12 | 9 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 12 | 12 |
 | basename | busybox | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
 | cal | busybox | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 1 |
@@ -39,7 +39,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | dd | toybox | 66 | 24 | 0 | 0 | 29 | 0 | 13 | 0 | 0 | 59 | 66 |
 | dd | busybox | 6 | 3 | 0 | 0 | 1 | 0 | 2 | 0 | 0 | 6 | 6 |
 | diff | toybox | 19 | 5 | 0 | 0 | 14 | 0 | 0 | 0 | 0 | 19 | 19 |
-| diff | busybox | 18 | 4 | 3 | 0 | 6 | 0 | 5 | 0 | 0 | 13 | 18 |
+| diff | busybox | 18 | 7 | 0 | 0 | 6 | 0 | 5 | 0 | 0 | 13 | 18 |
 | dirname | toybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
 | dirname | busybox | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | echo | toybox | 24 | 6 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 23 | 24 |
@@ -52,22 +52,22 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | fold | toybox | 19 | 15 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 15 | 19 |
 | fold | busybox | 4 | 3 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 3 | 4 |
 | grep | toybox | 116 | 80 | 2 | 1 | 34 | 0 | 0 | 0 | 0 | 115 | 116 |
-| grep | busybox | 51 | 39 | 3 | 0 | 9 | 0 | 0 | 0 | 0 | 48 | 48 |
+| grep | busybox | 51 | 42 | 0 | 0 | 9 | 0 | 0 | 0 | 0 | 48 | 48 |
 | head | toybox | 15 | 7 | 0 | 0 | 7 | 0 | 1 | 0 | 0 | 15 | 15 |
 | head | busybox | 3 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 3 |
-| iconv | toybox | 5 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 5 |
-| more | toybox | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | 2 |
+| iconv | toybox | 5 | 1 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 5 |
+| more | toybox | 2 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 2 | 2 |
 | nl | toybox | 15 | 10 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 14 | 15 |
 | nl | busybox | 3 | 1 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 3 | 3 |
 | od | busybox | 25 | 7 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 21 | 22 |
 | paste | toybox | 9 | 7 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 8 | 9 |
 | paste | busybox | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 5 |
-| patch | toybox | 13 | 1 | 0 | 0 | 2 | 0 | 10 | 0 | 0 | 13 | 13 |
+| patch | toybox | 13 | 8 | 0 | 0 | 2 | 0 | 3 | 0 | 0 | 13 | 13 |
 | patch | busybox | 11 | 0 | 0 | 0 | 1 | 0 | 10 | 0 | 0 | 6 | 11 |
 | printf | toybox | 47 | 36 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 47 | 47 |
 | printf | busybox | 24 | 10 | 0 | 0 | 13 | 1 | 0 | 0 | 0 | 20 | 24 |
-| sed | toybox | 111 | 56 | 17 | 15 | 36 | 0 | 1 | 1 | 0 | 105 | 110 |
-| sed | busybox | 96 | 47 | 12 | 11 | 32 | 2 | 3 | 0 | 0 | 93 | 93 |
+| sed | toybox | 111 | 69 | 8 | 8 | 31 | 1 | 1 | 1 | 0 | 105 | 110 |
+| sed | busybox | 96 | 57 | 7 | 6 | 27 | 2 | 3 | 0 | 0 | 93 | 93 |
 | sort | toybox | 32 | 22 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 26 | 32 |
 | sort | busybox | 25 | 19 | 0 | 0 | 5 | 0 | 1 | 0 | 0 | 25 | 25 |
 | strings | toybox | 13 | 9 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 13 | 13 |
@@ -90,7 +90,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | uuencode | busybox | 19 | 18 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 19 | 19 |
 | wc | toybox | 25 | 10 | 0 | 0 | 12 | 3 | 0 | 0 | 0 | 21 | 25 |
 | wc | busybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
-| total |  | 1484 | 876 | 100 | 49 | 367 | 43 | 97 | 1 | 6 | 1342 | 1474 |
+| total |  | 1484 | 912 | 80 | 37 | 357 | 44 | 90 | 1 | 6 | 1366 | 1474 |
 
 ## The files counted
 Calls of a testing function in the text, against cases that ran (a loop gives more than one):
@@ -175,9 +175,8 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - awk: no %f in printf; numbers are to be floating point: "All arithmetic shall follow the semantics of floating-point arithmetic" — busybox/awk.tests:114
 - awk: no functions of one's own: "The awk language also provides user-defined functions." — busybox/awk.tests:138, busybox/awk.tests:164, busybox/awk.tests:43, busybox/awk.tests:53, busybox/awk.tests:68
 - sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands." — busybox/sed.tests:105, busybox/sed.tests:46, toybox/sed.test:124, toybox/sed.test:129, toybox/sed.test:66, toybox/sed.test:77, toybox/sed.test:79
-- sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character") — busybox/sed.tests:315, busybox/sed.tests:328, busybox/sed.tests:338, busybox/sed.tests:57, toybox/sed.test:41, toybox/sed.test:42, toybox/sed.test:44, toybox/sed.test:56
-- sed: no empty RE: "If an RE is empty (that is, no pattern is specified) sed shall behave as if the last RE used in the last command applied" — busybox/sed.tests:411, toybox/sed.test:115
-- sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script" — busybox/sed.tests:76, busybox/sed.tests:81, busybox/sed.tests:87, busybox/sed.tests:94
+- sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character") — busybox/sed.tests:328, busybox/sed.tests:338, toybox/sed.test:41, toybox/sed.test:44, toybox/sed.test:56
+- sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script" — busybox/sed.tests:81, busybox/sed.tests:87
 - awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines" — toybox/awk.test:212, toybox/awk.test:217, toybox/awk.test:438, toybox/awk.test:439, toybox/awk.test:440, toybox/awk.test:441
 - awk: no getline: "getline function (see Input/Output and General Functions)" is part of the language — toybox/awk.test:275, toybox/awk.test:452
 - awk: a program of BEGIN only stops on a file operand that is not there: "awk shall exit without reading its input when the last statement in the last BEGIN action is executed." — toybox/awk.test:308
@@ -187,16 +186,13 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - awk: no atan2: "Return arctangent of y/x in radians" — toybox/awk.test:465
 - awk: no ARGC and ARGV: "ARGC shall be initialized to the number of elements in the ARGV array." — toybox/awk.test:492, toybox/awk.test:493, toybox/awk.test:494
 - grep: a back-reference is refused: "The back-reference expression '\n' shall match the same (possibly empty) string of characters as was matched by a subexpression" — toybox/grep.test:121
-- sed: no n: "replace the pattern space with the next line of input" — toybox/sed.test:143
-- sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form." — toybox/sed.test:196, toybox/sed.test:197, toybox/sed.test:203, toybox/sed.test:208
 
 ## (a) our mistake, check.py or the README had it
 
 - awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument) — busybox/awk.tests:373, toybox/awk.test:159, toybox/awk.test:164, toybox/awk.test:169, toybox/awk.test:182, toybox/awk.test:188, toybox/awk.test:192, toybox/awk.test:196, toybox/awk.test:200, toybox/awk.test:206, toybox/awk.test:209, toybox/awk.test:221, toybox/awk.test:224, toybox/awk.test:228, toybox/awk.test:236, toybox/awk.test:239, toybox/awk.test:243, toybox/awk.test:247, toybox/awk.test:250, toybox/awk.test:255, toybox/awk.test:279, toybox/awk.test:283, toybox/awk.test:291, toybox/awk.test:294, toybox/awk.test:300, toybox/awk.test:312, toybox/awk.test:316, toybox/awk.test:325, toybox/awk.test:331, toybox/awk.test:334, toybox/awk.test:337, toybox/awk.test:340, toybox/awk.test:345, toybox/awk.test:358, toybox/awk.test:361, toybox/awk.test:366, toybox/awk.test:403, toybox/awk.test:410
 - awk: whole numbers only: "All arithmetic shall follow the semantics of floating-point arithmetic" — busybox/awk.tests:484, toybox/awk.test:270, toybox/awk.test:349
-- diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>" — busybox/diff.tests:113, busybox/diff.tests:69, busybox/diff.tests:75
-- grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file." — busybox/grep.tests:134, busybox/grep.tests:140, busybox/grep.tests:82, toybox/grep.test:234
-- sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands." — busybox/sed.tests:117, toybox/sed.test:125, toybox/sed.test:126
+- sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands." — busybox/sed.tests:117
+- grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file." — toybox/grep.test:234
 
 ## (b) their extension, or left open by POSIX
 
@@ -219,9 +215,9 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - printf: the case wants the wording of their own messages — busybox/printf.tests:128, busybox/printf.tests:136, busybox/printf.tests:141
 - printf: length modifiers and * (not in the format notation of POSIX) — busybox/printf.tests:146, busybox/printf.tests:67, busybox/printf.tests:72, busybox/printf.tests:77
 - sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline) — busybox/sed.tests:134, busybox/sed.tests:136, busybox/sed.tests:140, busybox/sed.tests:155, busybox/sed.tests:254, busybox/sed.tests:264, busybox/sed.tests:276, busybox/sed.tests:285, busybox/sed.tests:42, busybox/sed.tests:90, toybox/sed.test:108, toybox/sed.test:112, toybox/sed.test:119, toybox/sed.test:139, toybox/sed.test:154, toybox/sed.test:67, toybox/sed.test:73, toybox/sed.test:75, toybox/sed.test:81, toybox/sed.test:82
-- sed -i -s -z --version, T, addr,+N, flags i and x, \0 — busybox/sed.tests:138, busybox/sed.tests:182, busybox/sed.tests:189, busybox/sed.tests:200, busybox/sed.tests:203, busybox/sed.tests:249, busybox/sed.tests:299, busybox/sed.tests:307, busybox/sed.tests:373, busybox/sed.tests:379, busybox/sed.tests:385, busybox/sed.tests:392, busybox/sed.tests:399, toybox/sed.test:104, toybox/sed.test:144, toybox/sed.test:146, toybox/sed.test:148, toybox/sed.test:152, toybox/sed.test:161, toybox/sed.test:162, toybox/sed.test:163, toybox/sed.test:164, toybox/sed.test:165, toybox/sed.test:166, toybox/sed.test:167, toybox/sed.test:168, toybox/sed.test:169, toybox/sed.test:181, toybox/sed.test:194, toybox/sed.test:198, toybox/sed.test:199
+- sed -i -s -z --version, T, addr,+N, flags i and x, \0 — busybox/sed.tests:138, busybox/sed.tests:182, busybox/sed.tests:189, busybox/sed.tests:200, busybox/sed.tests:203, busybox/sed.tests:249, busybox/sed.tests:299, busybox/sed.tests:307, busybox/sed.tests:373, busybox/sed.tests:379, busybox/sed.tests:385, busybox/sed.tests:392, busybox/sed.tests:399, toybox/sed.test:144, toybox/sed.test:146, toybox/sed.test:148, toybox/sed.test:152, toybox/sed.test:161, toybox/sed.test:162, toybox/sed.test:163, toybox/sed.test:164, toybox/sed.test:165, toybox/sed.test:166, toybox/sed.test:167, toybox/sed.test:168, toybox/sed.test:169, toybox/sed.test:181, toybox/sed.test:198, toybox/sed.test:199
 - sed: a last line without newline (an input file that is no text file: left open) — busybox/sed.tests:152, toybox/sed.test:151, toybox/sed.test:35
-- sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>" — busybox/sed.tests:225, busybox/sed.tests:342, busybox/sed.tests:64, busybox/sed.tests:65, busybox/sed.tests:69, busybox/sed.tests:71, busybox/sed.tests:73, busybox/sed.tests:84, toybox/sed.test:158, toybox/sed.test:70, toybox/sed.test:71, toybox/sed.test:72
+- sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>" — busybox/sed.tests:225, busybox/sed.tests:73, busybox/sed.tests:84, toybox/sed.test:70
 - sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand — busybox/sort.tests:160, busybox/sort.tests:178, busybox/sort.tests:191, busybox/sort.tests:222, busybox/sort.tests:233, toybox/sort.test:100, toybox/sort.test:112, toybox/sort.test:114, toybox/sort.test:119, toybox/sort.test:121, toybox/sort.test:127, toybox/sort.test:17, toybox/sort.test:18, toybox/sort.test:91
 - strings -f -o — busybox/strings/strings-works-like-GNU, toybox/strings.test:14, toybox/strings.test:15, toybox/strings.test:17, toybox/strings.test:19
 - tail -N, -c with -n ("[-c number|-n number]"), -F with -s — busybox/tail/tail-works, toybox/tail.test:23, toybox/tail.test:57, toybox/tail.test:59, toybox/tail.test:77
@@ -249,17 +245,19 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 ## (c) the case contradicts the text
 
 - cal: one layout is wanted: "in an unspecified format" — busybox/cal.tests:10
-- the case counts UTF-8 characters; in the C locale a character is a byte — busybox/expand.tests:18, busybox/fold.tests:35, toybox/awk.test:447, toybox/awk.test:448, toybox/awk.test:468, toybox/awk.test:469, toybox/awk.test:470, toybox/awk.test:472, toybox/awk.test:473, toybox/awk.test:479, toybox/awk.test:482, toybox/awk.test:487, toybox/cut.test:33, toybox/cut.test:81, toybox/fold.test:24, toybox/fold.test:26, toybox/fold.test:28, toybox/fold.test:29, toybox/iconv.test:14, toybox/iconv.test:15, toybox/iconv.test:16, toybox/iconv.test:17, toybox/iconv.test:18, toybox/paste.test:23, toybox/wc.test:32, toybox/wc.test:33, toybox/wc.test:35
+- the case counts UTF-8 characters; in the C locale a character is a byte — busybox/expand.tests:18, busybox/fold.tests:35, toybox/awk.test:447, toybox/awk.test:448, toybox/awk.test:468, toybox/awk.test:469, toybox/awk.test:470, toybox/awk.test:472, toybox/awk.test:473, toybox/awk.test:479, toybox/awk.test:482, toybox/awk.test:487, toybox/cut.test:33, toybox/cut.test:81, toybox/fold.test:24, toybox/fold.test:26, toybox/fold.test:28, toybox/fold.test:29, toybox/iconv.test:15, toybox/iconv.test:16, toybox/iconv.test:17, toybox/iconv.test:18, toybox/paste.test:23, toybox/wc.test:32, toybox/wc.test:33, toybox/wc.test:35
 - nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed." — busybox/nl.tests:19, busybox/nl.tests:29, toybox/nl.test:34, toybox/nl.test:36, toybox/nl.test:38
 - printf '"x' with more characters: they want no message and status 0, but the argument is not completely converted — busybox/printf.tests:32
 - sed 2,1p where line 2 never reaches the command: the range cannot begin — busybox/sed.tests:242, busybox/sed.tests:295
 - unexpand without -a converts blanks that do not lead the line — busybox/unexpand.tests:28, busybox/unexpand.tests:69
 - cut -d newline: fields are parts of a line: "Lines with no field delimiters shall be passed through intact" — toybox/cut.test:84
+- sed: "toyonly": toybox's own behaviour for the start of a range that n passed; "the inclusive range from the first pattern space that matches the first address" — toybox/sed.test:143
 - uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character" — toybox/uuencode.test:11, toybox/uuencode.test:13, toybox/uuencode.test:15, toybox/uuencode.test:9
+- more: headings when stdout is no terminal: "all input files shall be copied to standard output in their entirety, without modification, except as specified for the -s option" — toybox/more.test:13
 
 ## (d) needs the operating system
 
-- writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk) — busybox/awk.tests:461, busybox/dd/dd-accepts-of, busybox/dd/dd-prints-count-to-standard-error, busybox/patch.tests:103, busybox/patch.tests:132, busybox/patch.tests:179, busybox/patch.tests:216, busybox/patch.tests:230, busybox/patch.tests:245, busybox/patch.tests:31, busybox/patch.tests:53, busybox/patch.tests:75, busybox/patch.tests:9, busybox/sed.tests:158, busybox/sed.tests:405, busybox/sed.tests:425, busybox/sort.tests:169, busybox/tee/tee-appends-input, busybox/tee/tee-tees-input, busybox/uniq.tests:30, busybox/uniq.tests:32, toybox/awk.test:260, toybox/awk.test:353, toybox/dd.test:25, toybox/dd.test:26, toybox/dd.test:28, toybox/dd.test:31, toybox/dd.test:34, toybox/dd.test:36, toybox/dd.test:39, toybox/dd.test:43, toybox/dd.test:52, toybox/dd.test:56, toybox/dd.test:58, toybox/patch.test:108, toybox/patch.test:119, toybox/patch.test:15, toybox/patch.test:24, toybox/patch.test:34, toybox/patch.test:45, toybox/patch.test:55, toybox/patch.test:66, toybox/patch.test:78, toybox/patch.test:90, toybox/sed.test:191, toybox/tee.test:9, toybox/uudecode.test:25
+- writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk) — busybox/awk.tests:461, busybox/dd/dd-accepts-of, busybox/dd/dd-prints-count-to-standard-error, busybox/patch.tests:103, busybox/patch.tests:132, busybox/patch.tests:179, busybox/patch.tests:216, busybox/patch.tests:230, busybox/patch.tests:245, busybox/patch.tests:31, busybox/patch.tests:53, busybox/patch.tests:75, busybox/patch.tests:9, busybox/sed.tests:158, busybox/sed.tests:405, busybox/sed.tests:425, busybox/sort.tests:169, busybox/tee/tee-appends-input, busybox/tee/tee-tees-input, busybox/uniq.tests:30, busybox/uniq.tests:32, toybox/awk.test:260, toybox/awk.test:353, toybox/dd.test:25, toybox/dd.test:26, toybox/dd.test:28, toybox/dd.test:31, toybox/dd.test:34, toybox/dd.test:36, toybox/dd.test:39, toybox/dd.test:43, toybox/dd.test:52, toybox/dd.test:56, toybox/dd.test:58, toybox/patch.test:108, toybox/patch.test:119, toybox/patch.test:90, toybox/sed.test:191, toybox/tee.test:9, toybox/uudecode.test:25
 - processes and pipes from awk — busybox/awk.tests:466
 - diff of directories — busybox/diff.tests:135, busybox/diff.tests:149, busybox/diff.tests:165, busybox/diff.tests:182, busybox/diff.tests:220
 - the mode of a file — busybox/uuencode.tests:17, toybox/uuencode.test:18, toybox/uuencode.test:20, toybox/uuencode.test:22, toybox/uuencode.test:24

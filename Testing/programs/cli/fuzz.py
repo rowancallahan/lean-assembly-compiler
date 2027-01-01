@@ -634,9 +634,15 @@ def patch_ok(a, names, fs, i, me):
     p = subprocess.run(["patch", "-F0", "--binary", "-f", "--verbose"] + [x for x in a if x != "-s"] + names, input=i, capture_output=True, env=E, timeout=4, cwd=os.path.dirname(names[0])); said = p.stdout[len(me[0]):] + p.stderr
     if me[1] == 1: return me[0] == b"" and (p.returncode > 0 or b"offset" in said or HURT[0] or b"\n\\" in i or fs[0][-1:] != b"\n")
     if b"offset" in said and b"@@" not in i: return False  # without context there is only one place
-    if b"***************" in i and HURT[0]: return True  # a damaged context patch: GNU checks other things than we do (line pairs of `!`), no common answer
-    if not HURT[0] and me[0] == HURT[1]: return True  # the file the patch was made for: the right answer is known (GNU calls some -C0 patches mangled)
-    if not HURT[0] and b"mangled" in said: return True  # GNU, on what diff -C0 writes
+    if b"***************" in i and HURT[0]:  # a damaged context patch: we check other things than GNU (it pairs the `!` lines). Every disagreement is counted
+        if p.returncode != 0: SAME["damaged context patch that we apply and GNU refuses"] += 1
+        elif p.stdout != me[0]: SAME["damaged context patch applied differently by GNU"] += 1
+        return True
+    if not HURT[0] and me[0] == HURT[1]:  # the file the patch was made for: the right answer is known
+        if p.returncode != 0 or p.stdout != me[0]: SAME["right answer where GNU fails (it calls some -C0 patches mangled)"] += 1
+        return True
+    if not HURT[0] and b"mangled" in said:
+        SAME["patch of diff on another file that GNU calls mangled and we apply, unjudged"] += 1; return True
     return b"too large" in said or (HURT[0] or HURT[1] is None) and (b"FAILED" in said or b"offset" in said) and (b"@@" in i or b"***************" in i) or p.returncode == 0 and p.stdout == me[0] and (HURT[0] or HURT[1] in (None, me[0]))
 HURT = [False, b""]
 @tool("patch", lambda a, f: ["env", "-C", os.path.dirname(f[0]), "patch", "-F0", "--binary", "-f"] + a + f)
@@ -788,6 +794,8 @@ def own_sed(a, i):  # as own_awk
     if x.returncode == 3 and x.stderr[:7] == b"stopped": return b"FULL", 0  # a line of about 2,000,000 bytes
     assert not x.stderr or (not x.stdout and x.returncode in (1, 4, 5) and x.stderr[:5] == b"sed: "), x; return x.stdout, x.returncode
 ENDLESS = [0]; SAME = {"both refuse": 0, "not the bytes of the real one, judged by a rule": 0}
+LOOSE = ("damaged context patch that we apply and GNU refuses", "damaged context patch applied differently by GNU", "right answer where GNU fails (it calls some -C0 patches mangled)", "patch of diff on another file that GNU calls mangled and we apply, unjudged")  # where the judge lets a disagreement with the real one pass
+SAME.update(dict.fromkeys(LOOSE, 0))
 def refusal(t, ref): return ref[0] == b"" and ref[1] >= (2 if t in ("grep", "cmp", "diff", "test", "expr", "false", "pathchk", "glob") else 1)  # for these eight 1 is an answer
 def own_awk(a, i):  # a reason comes on stderr, and then nothing on stdout; anything else on stderr is an error. An endless loop must be one for the real ones too
     try: x = subprocess.run(a, input=i, capture_output=True, env=E, timeout=8)
@@ -877,7 +885,7 @@ def one_tool(t):
             assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else grep_ok(a, me, ref) if t == "grep" else tabs_ok(a, me, ref) if t in ("expand", "unexpand") else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
             if t != "awk": SAME["both refuse"] += refusal(t, ref); SAME["not the bytes of the real one, judged by a rule"] += me != ref
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
-    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); n = alike(N) if t == "awk" else N - ENDLESS[0]; k = SAME["both refuse"]; q = SAME["not the bytes of the real one, judged by a rule"]; return f"{t}: {n - big - slow - k - q} runs equal, " + f"{k} both refuse, " * (t != "awk") + f"{q} not the bytes of the real one, judged by a rule, " * (q > 0) + f"{full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f", {ENDLESS[0]} loop for ever, the real one too" if ENDLESS[0] else "") + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
+    assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); n = alike(N) if t == "awk" else N - ENDLESS[0]; k = SAME["both refuse"]; q = SAME["not the bytes of the real one, judged by a rule"]; return f"{t}: {n - big - slow - k - q} runs equal, " + f"{k} both refuse, " * (t != "awk") + f"{q} not the bytes of the real one, judged by a rule, " * (q > 0) + f"{full} with output, {good} with status 0" + "".join(f", {SAME[w]} {w}" for w in LOOSE if SAME[w]) + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f", {ENDLESS[0]} loop for ever, the real one too" if ENDLESS[0] else "") + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []

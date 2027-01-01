@@ -68,5 +68,5 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | uuencode † | system: the mode bits of the input file (always 644) | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 22. Complete but for the system: 15. Open: 7. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 22. Complete but for the system: 13. Open: 8. Nearly: 1 (`expr`). Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.
