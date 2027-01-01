@@ -36,7 +36,7 @@ theorem small_block (P : Nat → UInt64 → Prop) (h0 : P 0 0x27000) (h1 : ∀ (
   · subst e; exact h0
   · show P i (if i = 0 then 0x27000 else 0x27100); rw [if_neg e]; exact h1 i e
 theorem small_fair : Fair small := by
-  refine ⟨fun i => ?_, fun i => ?_, by decide +kernel, by decide +kernel, fun a b ha hb e => ?_, trivial, fun _ => trivial⟩
+  refine ⟨fun i => ?_, fun i => ?_, by decide +kernel, by decide +kernel, fun a b ha hb e => ?_⟩
   · exact small_block (fun _ b => (0x31000 : UInt64) ≠ small.w8 (b + 24)) (by decide +kernel) (fun _ _ => by decide +kernel) i
   · exact small_block (fun _ b => (0x31000 : UInt64) ≠ small.w8 (b + 32)) (by decide +kernel) (fun _ _ => by decide +kernel) i
   · have bo : small.boss = 0x10000000 := by decide +kernel

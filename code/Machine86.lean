@@ -93,7 +93,7 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
     (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) :
     Sand.Flows (Went fetch r p c.mem d x) d (Sand.behind Sand.Code.loop) c := by
   obtain ⟨o11, o13, o3, o9⟩ := rely
-  have asked : nat4 r 12 ≠ 9 → ∀ (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
+  have asked : nat4 r 12 ≠ 9 → ∀ [Sand.Hist] (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
     rcases u with u | u | ⟨u, A', H', g, g6, _⟩
     · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1⟩
     · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1⟩
@@ -116,15 +116,15 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
     · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
-  · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).mono (asked (by omega))
+  · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 5 ∨ k = 12 ∨ k = 8 ∨ k = 10) with q5 | q5
-  · exact (Sand.does_keys A H (by rw [hk]; exact q5)).mono (asked (by omega))
+  · exact (Sand.does_keys A H (by rw [hk]; exact q5)).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 14) with q14 | q14
-  · exact (Sand.does_flush A H (hk.trans q14)).mono (asked (by omega))
+  · exact (Sand.does_flush A H (hk.trans q14)).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 13) with q13 | q13
-  · exact (Sand.does_boss A H (hk.trans q13) (o13 q13).1 (o13 q13).2).mono (asked (by omega))
+  · exact (Sand.does_boss A H (hk.trans q13) (o13 q13).1 (o13 q13).2).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 16) with q16 | q16
-  · exact (Sand.does_wipe A H (hk.trans q16)).mono fun d' l c' u => asked (by omega) d' l c' u.1
+  · exact (Sand.does_wipe A H (hk.trans q16)).flows fun d' l c' u => asked (by omega) d' l c' u.1
   rcases Classical.em (k = 9) with q9 | q9
   · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9
     refine (does_ring9 means hj A H (hk.trans q9) ea eb R).mono ?_

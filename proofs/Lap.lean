@@ -9,15 +9,20 @@ open Asm Base
 open _root_.Code (Ins)
 variable [P : Progs] [F : Firm]
 /-- records, one after the other, and no process runs in them; the orders to disk `D` in them; an error of the disk in them has a reason -/
-inductive Heeds (D : Nat) : List UInt8 → Sys.State → Sys.State → List Files.Order → Prop where
+inductive Heeds [Z : Hist] (D : Nat) : List UInt8 → Sys.State → Sys.State → List Files.Order → Prop where
   | nil (s : Sys.State) : Heeds D [] s s []
   | snoc {o : List UInt8} {x : Sys.Rec} {s t u : Sys.State} {l : List Files.Order} : Heeds D o s t l → x.1 ≠ 9 → Sys.Obeys (fun _ _ _ => True) (Sys.field (Sys.enc x) 0 3) (Sys.field (Sys.enc x) 0 0) (Sys.field (Sys.enc x) 0 1) (Sys.field (Sys.enc x) 0 2) t u →
-      ((x.1 = 15 ∨ x.1 = 6) → Sys.n8 u.mem (Sys.CEL + 24) ≠ 0 → F.sick) →
+      ((x.1 = 15 ∨ x.1 = 6) → Sys.n8 u.mem (Sys.CEL + 24) ≠ 0 → Z.sick) →
       Heeds D (o ++ Sys.enc x) s u (l ++ Sys.order D (Sys.field (Sys.enc x) 0 3) (Sys.field (Sys.enc x) 0 0) (Sys.field (Sys.enc x) 0 1) (Sys.field (Sys.enc x) 0 2) t)
-theorem Heeds.log {D : Nat} {o : List UInt8} {s t : Sys.State} {l : List Files.Order} (h : Heeds D o s t l) : Sys.Log (fun _ _ _ => True) D o s t l := by
+theorem Heeds.log [Z : Hist] {D : Nat} {o : List UInt8} {s t : Sys.State} {l : List Files.Order} (h : Heeds D o s t l) : Sys.Log (fun _ _ _ => True) D o s t l := by
   induction h with
   | nil => exact .nil _
   | snoc _ _ q _ ih => exact .snoc ih (Sys.enc_length _) q
+/-- what has gone wrong stays so -/
+theorem Heeds.later {Z Z' : Hist} (le : Z.le Z') {D : Nat} {o : List UInt8} {s t : Sys.State} {l : List Files.Order} (h : Heeds (Z := Z) D o s t l) : Heeds (Z := Z') D o s t l := by
+  induction h with
+  | nil => exact .nil _
+  | snoc _ n q w ih => exact .snoc ih n q fun a b => le.1 (w a b)
 /-- the base stands before the jump into around.S: process `j` is about to go on -/
 def AtRing (j : Nat) (l : List Ins) (c : Cpu) : Prop := (l = .jr 14 :: (.lab 224 :: behind 224)) ∧ (c.reg 14 = F.boss) ∧ (c.reg 15 = place 224) ∧ (c.reg 1 = UInt64.ofNat (Code.W + Sys.PRC j)) ∧ (c.reg 2 = UInt64.ofNat (Code.W + Sys.TAB j) + F.add)
 /-- record 9, up to that jump -/
@@ -36,19 +41,22 @@ theorem to_ring {r : List UInt8} {p j : Nat} {c : Cpu} (A : At r p c) (H : Home 
   walk [ba, l1, l2, ad, bo, e1, e2]; refine .now ⟨⟨rfl, rfl, rfl, f _, congrArg (· + F.add) (f _)⟩, ?_⟩
   rw [← g.mem]; funext i; exact write_off _ _ _ _ (by rw [word_len]; nums; omega)
 /-- what comes of a round that began in `t` -/
-inductive Comes (D : Nat) (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop
+inductive Comes [Z : Hist] (D : Nat) (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop
   /-- process `j` is about to go on; `o`: the records before that -/
   | ring (j : Nat) (o r : List UInt8) (l : List Files.Order) : j < 4 → AtRing j l' c' → Sys.m t.next = o ++ r → o.length % 16 = 0 → (nat4 r 12 = 9 ∧ nat4 r 0 = Sys.PRC j ∧ nat4 r 4 = Sys.TAB j) → Heeds D o t ⟨view c'.mem, d', t.next⟩ l → Comes D s t d' l' c'
   /-- the round is over, and no process ran in it -/
   | turn (y : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Heeds D (Sys.m t.next) t ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes D s t d' l' c'
-  | stop : Over l' c' → Why D → Comes D s t d' l' c'
-theorem Flows.bind [S : Scope] {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) (w : ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → Flows T' d l c) : Flows T' d l c := by
+  | stop : Over l' c' → Why D c'.mem → Comes D s t d' l' c'
+theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id⟩
+theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2 i (a.2 i h)⟩
+/-- first `T`, and from there on `T'` -/
+theorem Flow.bind [S : Scope] {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) : (∀ (Z' : Hist), Z.le Z' → ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → Flow T' d l c) → Flow T' d l c := by
   induction h with
-  | now h => exact w _ _ _ h
-  | code L _ ih => exact .code L ih
-  | call a b c d _ ih => exact .call a b c d ih
-  | far a b _ ih => exact .far a b ih
-  | ring a b e1 e2 e3 e4 e5 e6 e7 _ ih => exact .ring a b e1 e2 e3 e4 e5 e6 e7 ih
+  | now h => exact fun w => w _ (Hist.le_refl _) _ _ _ h
+  | code L _ ih => exact fun w => .code L fun l c u => ih l c u w
+  | call a b c d _ ih => exact fun w => .call a b c d fun Z' le d' c' R => ih Z' le d' c' R fun Z2 le2 => w Z2 (le.trans le2)
+  | far a b _ ih => exact fun w => .far a b (ih w)
+  | ring a b e1 e2 e3 e4 e5 e6 e7 _ ih => exact fun w => .ring a b e1 e2 e3 e4 e5 e6 e7 fun c' m9 B => ih c' m9 B w
 theorem cell_ld (m : Mem) (a : Nat) : Sys.n8 (view m) a = (ld8 m (Code.W + a)).toNat := by
   unfold view; generalize Code.W = W0
   have l : ∀ (b : Nat), slice m b 8 = [m b, m (b + 1), m (b + 2), m (b + 3), m (b + 4), m (b + 5), m (b + 6), m (b + 7)] := fun b => rfl
@@ -83,11 +91,11 @@ theorem not_last {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p :
     rw [a3] at b3; exact k3 (UInt64.toNat_inj.1 (by simp only [UInt64.reduceToNat, Nat.reduceMod] at b3 ⊢; omega))
 /-- **one round while a command runs** -/
 theorem lap {s t : Sys.State} {D : Nat} (b : Sys.Start s) (box : Boxed F) (sz : Sys.Takes.Sized t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) :
-    ∀ (n : Nat) {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Heeds D o t ⟨view c.mem, d, t.next⟩ l → Flows (Comes D s t) d (behind Code.loop) c := by
+    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Heeds D o t ⟨view c.mem, d, t.next⟩ l → Flow (Comes D s t) d (behind Code.loop) c := by
   intro n; induction n with
-  | zero => intro d c o r p l h ne; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
+  | zero => intro _ d c o r p l h ne; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
   | succ n ih =>
-    intro d c o r p l hn ne H K
+    intro Z d c o r p l hn ne H K
     have l16 : 16 ≤ r.length := by have := H.even'; have := List.length_pos_iff.2 ne; omega
     obtain ⟨xs, e1, e2, _⟩ := id sz
     obtain ⟨x, m, ex⟩ := record_at xs o r (e1.symm.trans H.whole) H.even ne
@@ -100,20 +108,20 @@ theorem lap {s t : Sys.State} {D : Nat} (b : Sys.Start s) (box : Boxed F) (sz : 
       exact .code (to_ring H.at' H.home l16 k9 hj ea eb) fun l' c' u => .now (.ring j o r l hj u.1 H.whole H.even ⟨k9, ea, eb⟩ (by rw [u.2]; exact K))
     have n9 : x.1 ≠ 9 := fun e => k9 (by rw [k, e]; rfl)
     -- what the record did, for `Heeds`
-    have on : ∀ {d' : Disks} {c' : Cpu} {y : List UInt8}, Tells r c.mem d d' c'.mem → Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', y⟩ → ∃ (l' : List Files.Order), Heeds D (o ++ r.take 16) t ⟨view c'.mem, d', y⟩ l' := fun {d' c' y} T g => by
+    have on : ∀ [Z' : Hist] (le : Z.le Z') {d' : Disks} {c' : Cpu} {y : List UInt8}, Tells r c.mem d d' c'.mem → Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', y⟩ → ∃ (l' : List Files.Order), Heeds D (o ++ r.take 16) t ⟨view c'.mem, d', y⟩ l' := fun {Z'} le {d' c' y} T g => by
       obtain ⟨t1, t2, t3⟩ := T
       have cell : Sys.n8 (view c'.mem) (Sys.CEL + 24) = (ld8 c'.mem (Code.W + 0x1200018)).toNat := cell_ld _ _
       have q : Sys.Obeys (fun _ _ _ => True) (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', y⟩ :=
         ⟨g, fun z w => (t2 z (UInt64.toNat_inj.1 (cell.symm.trans w))).trans (by unfold slice Sys.slice view; simp only [Sys.BLK, Nat.add_assoc]), fun _ => trivial, t3⟩
-      rw [ex]; refine ⟨_, .snoc K n9 ?_ fun z w => t1 ?_ fun e => w (cell.trans (by rw [e]; rfl))⟩
+      rw [ex]; refine ⟨_, .snoc (K.later le) n9 ?_ fun z w => t1 ?_ fun e => w (cell.trans (by rw [e]; rfl))⟩
       · rw [a0, a1, a2, a3] at q; rw [f0, f1, f2, f3]; exact q
       · rw [k]; exact z.imp (fun e => by rw [e]; rfl) (fun e => by rw [e]; rfl)
     refine (tread b box H (fun _ => trivial) fun _ => trivial).bind ?_
-    rintro d' l' c' (⟨u, _, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
+    rintro Z' le d' l' c' (⟨u, _, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.stop u (blame b H ne sz our few wh H.home.few e))
-    · obtain ⟨l2, K'⟩ := on T g
+    · obtain ⟨l2, K'⟩ := on le T g
       exact ih (by rw [List.length_drop]; omega) (not_last b H l16 sz n3) H' K'
-    · obtain ⟨l2, K'⟩ := on T g
+    · obtain ⟨l2, K'⟩ := on le T g
       refine .now (.turn y l2 rfl R ?_ H')
       rw [H.whole, show r = r.take 16 from (List.take_of_length_le (List.drop_eq_nil_iff.1 z)).symm]; exact K'
 end Sand

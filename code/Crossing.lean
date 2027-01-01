@@ -93,7 +93,7 @@ theorem does_ring9 [Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {fetch : Fetch}
       (∃ (f : Nat → Choice) (n : Nat) (p q : Sys), ∀ (x : List UInt8), Crossed j fetch f n p q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d, x⟩) ∧
       (∀ (x : List UInt8), _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', x⟩))) d (Sand.behind Sand.Code.loop) c := by
   have ow : Sand.Code.OWN = 33554432 := rfl
-  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_).mono ?_
+  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_).flows ?_
   · intro m9 q i hi; rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
     have w := w d []
     obtain ⟨r1, r2, r3, _⟩ := id R; obtain ⟨hs, hg⟩ := places_good hj r1 (_root_.Sys.n8_lt _ _) r2
@@ -103,8 +103,8 @@ theorem does_ring9 [Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {fetch : Fetch}
       all_goals first | (exfalso; revert e; decide) | skip
       exact o j hj rfl R _ (by unfold Sys.TAB Sys.PRC; omega) (by unfold Sys.TAB Sys.MEM; omega)
     rw [hb, same, r3 i hi, Sys.tb_eq]; exact Sand.tables_clean _ hs hg i hi
-  · rintro d' l c' (e | ⟨e, a, b, rfl, q⟩)
-    · exact .inl e
+  · rintro _ d' l c' (e | ⟨e, a, b, rfl, q⟩)
+    · exact .inl ⟨e.1, e.2.1, e.2.2.1⟩
     · rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
       exact .inr ⟨e, a, b, rfl, ⟨f, n, p, q, fun x => w d' x⟩, fun x => crossed_obeys hj (w d' x)⟩
 end Box.X64

@@ -71,9 +71,6 @@ class Boots where
   /-- 4 MiB below 2 GiB, as asked -/
   below : room.toNat + 0x400000 ≤ 0x80000000
   ring : Nat → Nat → Sys.Mem → Sys.Mem → Prop
-  /-- what an error gives away, as in `Firm` -/
-  sick : Prop := True
-  gone : Nat → Prop := fun _ => True
 namespace Boots
 variable (B : Boots)
 def rd (p : UInt64) (n : Nat) : List UInt8 := (List.range n).map fun i => B.byte (p + UInt64.ofNat i)
@@ -109,8 +106,6 @@ instance firm [B : Boots] : Firm where
   read := fun i => B.w8 (B.block i + 24)
   write := fun i => B.w8 (B.block i + 32)
   about := fun i => B.w8 (B.media i)
-  sick := B.sick
-  gone := B.gone
 /-- the pieces of its memory that are read here -/
 def Fixed (p : UInt64) (n : Nat) : Prop := ((p, n) = (B.boot, 384)) ∨ ((p, n) = (B.system, 104)) ∨ ((p, n) = (B.keys, 24)) ∨ ((p, n) = (B.text, 56)) ∨ ((p, n) = (B.list, 8 * B.devs)) ∨ (∃ (i : Nat), (i < B.devs) ∧ (((p, n) = (B.block i, 48)) ∨ ((p, n) = (B.media i, 48))))
 end Boots

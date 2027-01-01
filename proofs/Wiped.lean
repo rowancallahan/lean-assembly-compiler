@@ -4,7 +4,7 @@ import Rings
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
-variable [P : Progs] [F : Firm] [S : Scope]
+variable [P : Progs] [F : Firm] [S : Scope] [Z : Hist]
 /-! ## 13 -/
 def bossCode : List Ins := List.flatten [Code.inside 8 2, [.cmpi 1 0x20000, .jcc atLeast Code.stop, .num 0 Code.W, .add 8 0, .ld 0 11 16, .add 8 0, .mov 0 8, .mov 8 2, .mov 2 0, .ld 0 11 112, .add 1 0, .ld 0 11 48, .adr 15 216, .ld 14 11 32]]
 def code216 : List Ins := List.flatten [Code.vars, [.jmp Code.loop]]
@@ -12,7 +12,7 @@ theorem at_boss : behind Code.boss = bossCode ++ (.jr 14 :: (.lab 216 :: behind 
 theorem at_216 : behind 216 = code216 ++ (behind 216).drop code216.length := by decide +kernel
 variable {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu}
 /-- **record 13**, for the place of the segments and gates: `sys` names no other (`r13_a` in proofs/Kept.lean). The base itself looks only whether the place begins in the first 128 KiB of BOSS -/
-theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x8000 ≤ nat4 r 4) (hi : nat4 r 4 + nat4 r 8 ≤ 0xA000) : Flows (Asked r p m d) d (behind Code.boss) c := by
+theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x8000 ≤ nat4 r 4) (hi : nat4 r 4 + nat4 r 8 ≤ 0xA000) : Flow (Asked r p m d) d (behind Code.boss) c := by
   have ba : c.reg 11 = 2159017984 := h.base
   have gt := H.gate; have bo := H.boss; have ad := H.add; have cp := H.copy; nums at gt bo ad cp; have a := h.a; have b := h.b; have n := h.n
   have la := nat4_lt r 0
@@ -29,7 +29,7 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
       exact .now (.inr ⟨rfl, rfl, rfl, rfl, by dsimp only; rw [o _ _ b]; exact UInt64.add_comm _ _, by dsimp only; rw [o _ _ a, UInt64.add_comm (UInt64.ofNat (nat4 r 0)) 2382364672]; rfl, o _ _ n, le, rfl⟩)
   · intro l c2 u; rcases u with ⟨u, e, no⟩ | ⟨rfl, g14, g15, g0, g1, g2, g8, le, m2⟩
     · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inr (.inr (.inl ⟨k, no⟩))⟩)
-    refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) fun d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) fun _ _ d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.give _ _ _ g0 g1 g2 g8 le lo hi; have m3 := m3 (not_flushing g15 (by decide +kernel)); rw [m2] at m3
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
     rw [at_216]; apply does; unfold code216; walk []
@@ -78,11 +78,11 @@ theorem null_ok {T : List Ins → Cpu → Prop} {L : Nat} {rest : List Ins} (at'
     rw [m a]; dsimp only; rw [zero32 c.mem x a]; repeat' split
     all_goals first | rfl | omega
 /-- the same in BOSS: from 0xA000 to 0x21000 there -/
-theorem far_ok {T : Disks → List Ins → Cpu → Prop} : ∀ {n x : Nat} {c : Cpu}, c.reg 0 = 0 → (c.reg 3).toNat = x → (c.reg 2).toNat = x + 32 * (n + 1) → F.boss.toNat + 0xA000 ≤ x → x + 32 * (n + 1) ≤ F.boss.toNat + 0x21000 →
-    (∀ (c' : Cpu), c'.mem = c.mem → Flows T d ([.jmp Code.loop] ++ (behind 265).drop 8) c') → Flows T d (behind 265) c := by
+theorem far_ok {T : [Hist] → Disks → List Ins → Cpu → Prop} : ∀ {n x : Nat} {c : Cpu}, c.reg 0 = 0 → (c.reg 3).toNat = x → (c.reg 2).toNat = x + 32 * (n + 1) → F.boss.toNat + 0xA000 ≤ x → x + 32 * (n + 1) ≤ F.boss.toNat + 0x21000 →
+    (∀ (c' : Cpu), c'.mem = c.mem → Flow T d ([.jmp Code.loop] ++ (behind 265).drop 8) c') → Flow T d (behind 265) c := by
   have low := F.low
   have steps : ∀ (n x : Nat) (c : Cpu), (c.reg 3).toNat = x → (c.reg 2).toNat = x + 32 * (n + 1) → F.boss.toNat + 0xA000 ≤ x → x + 32 * (n + 1) ≤ F.boss.toNat + 0x21000 →
-      Flows T d ([.lea 3 3 32, .cmp 3 2, .jcc below 265] ++ ([.jmp Code.loop] ++ (behind 265).drop 8)) { c with cmp := none } → Flows T d (behind 265) c := by
+      Flow T d ([.lea 3 3 32, .cmp 3 2, .jcc below 265] ++ ([.jmp Code.loop] ++ (behind 265).drop 8)) { c with cmp := none } → Flow T d (behind 265) c := by
     intro n x c h3 h2 lo hi q; rw [at_265]
     have ad : ∀ (k : Nat) (z : Option (UInt64 × UInt64)), k < 32 → Cpu.addr { c with cmp := z } 3 k = x + k := fun k z hk => by
       unfold Cpu.addr off; rw [if_pos (by omega)]; exact (add_nat h3 _ (by rw [UInt64.toNat_ofNat']; omega)).trans (by rw [UInt64.toNat_ofNat']; omega)
@@ -114,7 +114,7 @@ theorem word0 (w : Mem) (x a : Nat) : write w x (word 0) a = if x ≤ a ∧ a < 
   · rw [if_neg h]; exact write_off _ _ _ _ (by rw [word_len]; omega)
 set_option maxHeartbeats 800000 in
 /-- **record 16**: the memory of `sys` and the disks stay; what a command has left in the base is zero -/
-theorem wiped_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows (fun d' l c' => (Asked r p m d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.wipe) c := by
+theorem wiped_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flow (fun d' l c' => (Asked r p m d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.wipe) c := by
   have ba : c.reg 11 = 2159017984 := h.base
   have A := h.at'; have st := A.stop; have hi := A.hi; have lo := A.lo; have bo := H.boss; have low := F.low
   generalize he : p + 16 + (r.drop 16).length = e at st hi ⊢
@@ -164,13 +164,13 @@ theorem wiped_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows
       · unfold Stays16; nums at ha ⊢; rw [num_DEV] at ha; rw [at_WORK]; omega
       · congr 1; rw [← h.mem]; funext i; exact fr _ (by unfold Stays16; rw [at_TOP]; nums; omega)
 /-! ## From the head of the loop on -/
-theorem does_boss (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x8000 ≤ nat4 r 4) (hi : nat4 r 4 + nat4 r 8 ≤ 0xA000) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
+theorem does_boss (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x8000 ≤ nat4 r 4) (hi : nat4 r 4 + nat4 r 8 ≤ 0xA000) : Flow (Asked r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.boss) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 13 Code.boss (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
   intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
   · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩)
   · exact boss_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k lo hi
-theorem does_wipe (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flows (fun d' l c' => (Asked r p c.mem d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.loop) c := by
+theorem does_wipe (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flow (fun d' l c' => (Asked r p c.mem d d' l c') ∧ (l = behind Code.loop → ∀ (a : Nat), Gone16 (p + 16 + (r.drop 16).length) a → c'.mem a = 0)) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   have apart : behind Code.stop ≠ behind Code.loop := by decide +kernel
   refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.wipe) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 16 Code.wipe (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
