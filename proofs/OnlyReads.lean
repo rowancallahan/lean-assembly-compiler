@@ -62,6 +62,10 @@ theorem grant_4 {P : Nat → Prop} : Asks4 x P (grant x []) := by
     · exact ask_4 (other_4 nil_4)
     · exact prompt_4 (other_4 (other_4 (other_4 (other_4 nil_4))))
   · exact bad_4 nil_4
+theorem early_4 {P : Nat → Prop} : Asks4 x P (early x []) := by
+  unfold early; split
+  · exact empty_ind (fun _ _ _ h => other_4 h) nil_4
+  · refine empty_ind (fun _ _ _ h => other_4 h) ?_; unfold say; exact other_4 (other_4 (other_4 (other_4 nil_4)))
 theorem fat_4 {P : Nat → Prop} (h : rd x 512 = 1 → (b4 x 513).toNat < (g x 22).toNat → P (g x 17 + b4 x 513).toNat) : Asks4 x P (fat x []) := by
   unfold fat; dsimp only; split
   · exact bad_4 nil_4
@@ -74,7 +78,7 @@ theorem fat_4 {P : Nat → Prop} (h : rd x 512 = 1 → (b4 x 513).toNat < (g x 2
   · exact bad_4 nil_4
   split
   · exact bad_4 nil_4
-  · exact nxt_4 nil_4
+  · exact nxt_4 (empty_ind (fun _ _ _ h => other_4 h) nil_4)
 theorem more_4 {P : Nat → Prop} : Asks4 x P (more x []) := by
   unfold more; dsimp only; split
   · exact bad_4 nil_4
@@ -91,7 +95,7 @@ theorem program_4 (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 51
   · exact other_4 nil_4
   · have m2 : mEM s.next 0 + b4 s.next 514 = 0x2000000 + UInt64.ofNat f.length := by rw [mem0]; congr 1; apply UInt64.toNat_inj.1; rw [b, UInt64.toNat_ofNat']; omega
     rw [m2, show mEM s.next 0 = 0x2000000 + UInt64.ofNat 0 by rw [mem0]; rfl]
-    have h1 := file_4 (x := s.next) (f := f) tn c17 part p0 pe (Nat.le_of_lt tot) small 8192 518 0 0 0 l (zer s.next (0x2000000 + UInt64.ofNat 0) 0x4000000 (empty s.next [])) (Nat.zero_le _) la cl (.inl rfl) (by rw [show (0 : UInt64).toNat = 0 from rfl, Nat.zero_add, Nat.zero_add, Nat.mul_assoc]; exact long) (other_4 (empty_ind (fun _ _ _ h => other_4 h) nil_4))
+    have h1 := file_4 (x := s.next) (f := f) tn c17 part p0 pe (Nat.le_of_lt tot) small 8192 518 0 0 0 l (zer s.next (0x2000000 + UInt64.ofNat 0) 0x4000000 (early s.next [])) (Nat.zero_le _) la cl (.inl rfl) (by rw [show (0 : UInt64).toNat = 0 from rfl, Nat.zero_add, Nat.zero_add, Nat.mul_assoc]; exact long) (other_4 early_4)
     unfold begin' go reg ce pk cp; refine nxt_4 (other_4 ?_)
     iterate 16 refine other_4 ?_
     exact h1

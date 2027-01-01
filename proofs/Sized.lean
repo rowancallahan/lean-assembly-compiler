@@ -61,6 +61,10 @@ theorem prompt_z (h : Sized L x z o) : Sized L x z (prompt x o) := nxt0_z _ (fre
 theorem leave_z (h : Sized L x z o) : Sized L x z (leave x o) := nxt0_z _ (own_z (.inr (.inr rfl)) h)
 theorem quit_z (k : UInt64) (h : Sized L x z o) : Sized L x z (quit x k o) := leave_z (say_z _ _ _ h)
 theorem empty_z (h : Sized L x z o) : Sized L x z (empty x o) := empty_ind (fun _ _ _ h => free_z (by simp) h) h
+theorem early_z (h : Sized L x z o) : Sized L x z (early x o) := by
+  unfold early; split
+  · exact empty_z h
+  · exact empty_z (say_z _ _ _ h)
 theorem settled_z (h : Sized L x z o) : Sized L x z (settled x o) := by
   unfold settled; split
   · exact prompt_z (empty_z h)

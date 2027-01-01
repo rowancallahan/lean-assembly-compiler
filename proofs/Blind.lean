@@ -44,6 +44,10 @@ theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decid
 theorem leave_t (h : Tame K x o) : Tame K x (leave x o) := nxt_t _ _ (by decide) (else_t (by decide) h)
 theorem quit_t (k) (h : Tame K x o) : Tame K x (quit x k o) := leave_t (say_t _ _ _ h)
 theorem empty_t (h : Tame K x o) : Tame K x (empty x o) := empty_ind (fun _ _ _ h => else_t (by decide) h) h
+theorem early_t (h : Tame K x o) : Tame K x (early x o) := by
+  unfold early; split
+  · exact empty_t h
+  · exact empty_t (say_t _ _ _ h)
 theorem settled_t (h : Tame K x o) : Tame K x (settled x o) := by
   unfold settled; split
   · exact prompt_t (empty_t h)
@@ -296,6 +300,11 @@ theorem nxt_l {f a n : UInt64} (hf : finding f.toNat) (hn : n.toNat ≤ 16777216
   have k : After (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))) s (I E L D d (fun m => (under K 0 m) ∧ (n8 m (CEL + 32) = f.toNat))) := cp_a (cp_a k1 (by num_) (st _ _ (by num_))) (by num_) (st _ _ (by num_))
   unfold nxt run; refine after_rcd k fun t u ⟨_, p, q⟩ g => Or.inr ?_; simp [Obey] at g; rw [g.2.1]; exact ⟨by rw [q]; exact hf, p⟩
 theorem ask_l {n : UInt64} (hn : n.toNat ≤ 1000516) (h : After o s (I E L D d (under K 0))) : After (ask x n o) s (Loads K) := by unfold ask; exact nxt_l (by unfold finding; decide) (by decide) (ro_ (yo_ (co_ h)))
+theorem empty_u (h : After o s (I E L D d (under K 0))) : After (empty x o) s (I E L D d (under K 0)) := empty_ind (P := fun o => After o s (I E L D d (under K 0))) (fun _ _ _ h => r12_a h (by so_)) h
+theorem early_u (h : After o s (I E L D d (under K 0))) : After (early x o) s (I E L D d (under K 0)) := by
+  unfold early; split
+  · exact empty_u h
+  · refine empty_u ?_; unfold say; exact r8_a (ro_ (po_ (po_ h)))
 theorem fat_l (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d (under K 0))) : After (fat x o) s (Loads K) := by
   unfold fat; dsimp only; split
   · exact bad_l h
@@ -307,7 +316,7 @@ theorem fat_l (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d (under
   · exact bad_l h
   split
   · exact bad_l h
-  · exact nxt_l (by unfold finding; decide) h1 h
+  · exact nxt_l (by unfold finding; decide) h1 (empty_u h)
 theorem more_l (h : After o s (I E L D d (under K 0))) : After (more x o) s (Loads K) := by
   unfold more; dsimp only; split
   · exact bad_l h
@@ -332,7 +341,7 @@ theorem program_l (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   unfold program; split
   · exact halt_a h
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
-    exact begin_o hE (by decide) (show After _ s (I E L D d (under K 0)) from co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by num_) (by num_) (zo_ (empty_ind (P := fun o => After o s (I E L D d (under K 0))) (fun _ _ _ h => r12_a h (by so_)) h))))))
+    exact begin_o hE (by decide) (show After _ s (I E L D d (under K 0)) from co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by num_) (by num_) (zo_ (early_u h))))))
 end
 section
 variable {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State}

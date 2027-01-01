@@ -149,7 +149,7 @@ def fat (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if k == 0 then bad x 4 o else
   if k == 1 then (if 1000000 < g x 20 || g x 22 ≤ b4 x 513 then bad x 4 o else nxt x 7 (bLK x + 32) 4 (load x (g x 17 + b4 x 513) (ce x 21 (b4 x 513) o))) else
   if b4 x 514 == 0 then bad x 23 o else
-  if 1048576 < b4 x 514 then bad x 5 o else nxt x 9 (oUT x) (g x 1) o
+  if 1048576 < b4 x 514 then bad x 5 o else nxt x 9 (oUT x) (g x 1) (empty x o)
 -- the sector is there. If it is the first one, we see how many sectors the volume has: not more than its partition, or a program could begin with blocks of another one
 def more (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let n := g x 20;
@@ -163,8 +163,10 @@ def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
       (if j == 0 then file n x (p + 4) (b4 x p) (rd x 513) a e o
        else file n x p (s + 1) (j - 1) (a + 512) e (cp x (bLK x) a (if e - a < 512 then e - a else 512) (load x (g x 17 + s) o)))
     else o
+-- what was typed before a program starts is thrown away: once in the round before (`fat`), and here what came while its file was read. If that first time had not got to the end, then the last look still found a key: we say so, as the program may get some of them
+def early (x : List UInt8) (o : List UInt8) : List UInt8 := empty x (if g x 2 == 0 then o else say x 24 0 12 o)
 def program (x : List UInt8) (o : List UInt8) : List UInt8 :=
-  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 (empty x o))))))
+  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 (early x o))))))
 /- ---- the checks -/
 -- is block b in one of the k spaces from p on?
 def may : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64

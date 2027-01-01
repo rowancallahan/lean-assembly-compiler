@@ -189,7 +189,7 @@ theorem rights_m (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Made W x o �
 theorem front_m (h : Made W x o) : Made W x (front x o) := by unfold front; split; exact rights_m _ _ _ _ _ (ce_m _ _ h); exact rights_m _ _ _ _ _ h
 theorem again_m (h : Made W x o) : Made W x (again x o) := by unfold again; split; exact front_m h; exact halt_m h
 theorem line_m (h : Made W x o) : Made W x (line x o) := by unfold line; made
-theorem fat_m (h : Made W x o) : Made W x (fat x o) := by unfold fat; dsimp only; made
+theorem fat_m (h : Made W x o) : Made W x (fat x o) := by unfold fat; dsimp only; have h' := empty_m h; made
 theorem more_m (h : Made W x o) : Made W x (more x o) := by unfold more; dsimp only; made
 theorem file_m (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), Made W x o → Made W x (file n x p s j a e o) := by
   induction n with
@@ -199,7 +199,8 @@ theorem file_m (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), Made W x o
                    · exact ih _ _ _ _ _ _ h
                    · exact ih _ _ _ _ _ _ (cp_m _ _ _ (load_m _ h))
                  · exact h
-theorem program_m (h : Made W x o) : Made W x (program x o) := by unfold program; split; exact halt_m h; exact begin_m _ _ (ce_m _ _ (ce_m _ _ (cp_m _ _ _ (file_m _ _ _ _ _ _ _ (zer_m _ _ (empty_m h))))))
+theorem early_m (h : Made W x o) : Made W x (early x o) := by unfold early; refine empty_m ?_; made
+theorem program_m (h : Made W x o) : Made W x (program x o) := by unfold program; split; exact halt_m h; exact begin_m _ _ (ce_m _ _ (ce_m _ _ (cp_m _ _ _ (file_m _ _ _ _ _ _ _ (zer_m _ _ (early_m h))))))
 theorem answer_m (r) (h : Made W x o) : Made W x (answer x r o) := by unfold answer; made
 theorem told_m (h : Made W x o) : Made W x (told x o) := by unfold told; made
 theorem over_m (s) (h : Made W x o) : Made W x (over x s o) := by unfold over; dsimp only; made

@@ -46,7 +46,7 @@ theorem rights_s (n : Nat) : ∀ {p r w : UInt64} {o : List UInt8}, (rights n x 
 theorem front_s : (front x o).length ≤ o.length + 992 := by unfold front; refine if_s (Nat.le_trans (rights_s 17) ?_) (Nat.le_trans (rights_s 17) (by omega)); count []; omega
 theorem again_s : (again x o).length ≤ o.length + 992 := by unfold again; refine if_s front_s ?_; count []; omega
 theorem line_s : (line x o).length ≤ o.length + 400 := by unfold line; ways []
-theorem fat_s : (fat x o).length ≤ o.length + 400 := by unfold fat; dsimp only; ways []
+theorem fat_s : (fat x o).length ≤ o.length + 4600 := by unfold fat; dsimp only; ways [empty_l]
 theorem more_s : (more x o).length ≤ o.length + 400 := by unfold more; dsimp only; ways []
 theorem file_s (n : Nat) : ∀ {p s j a e : UInt64} {o : List UInt8}, (file n x p s j a e o).length ≤ o.length + 32 * n := by
   induction n with
@@ -57,10 +57,11 @@ theorem file_s (n : Nat) : ∀ {p s j a e : UInt64} {o : List UInt8}, (file n x 
       · exact Nat.le_trans ih (by omega)
       · refine Nat.le_trans ih ?_; count []; omega
     · omega
+theorem early_l : (early x o).length ≤ o.length + 4600 := by unfold early; rw [empty_l]; ways []
 theorem program_s : (program x o).length ≤ o.length + 275000 := by
   unfold program; split
   · count []; omega
-  · count [begin_l]; have := file_s (x := x) 8192 (p := 518) (s := 0) (j := 0) (a := mEM x 0) (e := mEM x 0 + b4 x 514) (o := zer x (mEM x 0) 0x4000000 (empty x o)); simp only [zer, rcd_l, empty_l] at this ⊢; omega
+  · count [begin_l]; have := file_s (x := x) 8192 (p := 518) (s := 0) (j := 0) (a := mEM x 0) (e := mEM x 0 + b4 x 514) (o := zer x (mEM x 0) 0x4000000 (early x o)); have := early_l (x := x) (o := o); simp only [zer, rcd_l] at *; omega
 theorem over_s {s : UInt64} : (over x s o).length ≤ o.length + 400 := by unfold over; dsimp only; ways []
 theorem take_s : (take x o).length ≤ o.length + 32 := by unfold take; dsimp only; ways []
 theorem gives_l {k : UInt64} : (hand x k o).length = o.length + 128 := by unfold hand; count [go_l, reg_l]
@@ -110,7 +111,7 @@ theorem m_short (x : List UInt8) : (m x).length ≤ 540000 := by
   have e : ∀ {f : List UInt8} (K : Nat), f.length = ([] : List UInt8).length + K → K ≤ 540000 → f.length ≤ 540000 := fun K h k => l K (Nat.le_of_eq h) k
   unfold m; dsimp only
   refine if_s (l 700 left_s (by omega)) (if_s (l 400 resume_s (by omega)) (if_s (if_s (e 144 quit_l (by omega)) (if_s (l 500 waits_s (by omega)) (l 532 (Nat.le_trans asks_s (by have := take_s (x := x) (o := []); omega)) (by omega)))) (if_s (l 500 child_s (by omega)) ?_)))
-  refine if_s (l 400 key_s (by omega)) (if_s (l 400 line_s (by omega)) (if_s (l 992 again_s (by omega)) (if_s (l 400 fat_s (by omega)) (if_s (l 400 more_s (by omega)) (if_s (l 275000 program_s (by omega)) ?_)))))
+  refine if_s (l 400 key_s (by omega)) (if_s (l 400 line_s (by omega)) (if_s (l 992 again_s (by omega)) (if_s (l 4600 fat_s (by omega)) (if_s (l 400 more_s (by omega)) (if_s (l 275000 program_s (by omega)) ?_)))))
   refine if_s (e 80 (by count []) (by omega)) (if_s (e 208 tables_l (by omega)) (if_s (l 400 made_s (by omega)) (if_s (l 400 gates_s (by omega)) ?_)))
   refine if_s (l 400 dev_s (by omega)) (if_s (l 400 mark_s (by omega)) (if_s (l 400 disk_s (by omega)) (if_s (l 700 limits_s (by omega)) (if_s (l 500 grant_s (by omega)) (if_s (l 4600 settled_s (by omega)) (e 16 (by count []) (by omega)))))))
 end

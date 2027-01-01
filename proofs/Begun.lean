@@ -74,7 +74,7 @@ theorem fat_z (h1 : 512 + (g x 1).toNat ≤ 1048576) (h : Sized True x z o) : Si
   · exact bad_z _ h
   split
   · exact bad_z _ h
-  · exact nxt_long _ (by num_) h1 h
+  · exact nxt_long _ (by num_) h1 (empty_z h)
 /-- state 7: the sector that `fat` wanted -/
 theorem more_z {L : Prop} (h20 : (g x 20).toNat ≤ 1000000) (h : Sized L x z o) : Sized L x z (more x o) := by
   unfold more; dsimp only; split
@@ -102,7 +102,7 @@ theorem file_z (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), 0x2000000 
 /-- state 9: the file is known. Its blocks, its input, and it begins -/
 theorem program_z (h1 : (b4 x 514).toNat ≤ 1048576) (h18 : (g x 18).toNat ≤ 256) (h19 : (g x 19).toNat ≤ 256) (h : Sized True x z o) : Sized True x (z + 1) (program x o) := by
   unfold program; rw [if_neg (by simp only [Bool.or_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat]; omega)]
-  exact begin_z _ (by decide) (ce_z _ (by decide) (ce_z _ (by decide) (cp_z (by unfold Copies; num_) (file_z _ _ _ _ _ _ _ (by num_) (by num_) (zer_z (by num_) (empty_z h))))))
+  exact begin_z _ (by decide) (ce_z _ (by decide) (ce_z _ (by decide) (cp_z (by unfold Copies; num_) (file_z _ _ _ _ _ _ _ (by num_) (by num_) (zer_z (by num_) (early_z h))))))
 /-! each state for itself, with an empty output before it; a process runs only in the last one -/
 theorem enter_sized (f : (g x 4).toNat = 3) (k : g x 2 = 13) (h0 : g x 12 ≠ 0) (h1 : (g x 12).toNat ≤ 200) : Sized True x 0 (m x) := by rw [m_3 f]; exact enter_z k h0 h1 nil_z
 theorem typed_sized (f : (g x 4).toNat = 4) (h0 : g x 1 ≠ 0) (h1 : (g x 1).toNat ≤ 256) : Sized True x 0 (m x) := by

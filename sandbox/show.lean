@@ -21,6 +21,8 @@ def t4 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa3120 (lit 8 
 def t5 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6d6172 (lit 8 x 0x676f727020612072 (lit 8 x 0x6f6620676e6f6c20 (lit 8 x 0x6f6f742073692065 (lit 8 x 0x6c69662073696874 o))))
 -- 'this file is empty\n'
 def t23 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa7974 (lit 8 x 0x706d652073692065 (lit 8 x 0x6c69662073696874 o))
+-- 'the keyboard does not stop: the program may get keys that were typed before\n'
+def t24 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa65726f (lit 8 x 0x6665622064657079 (lit 8 x 0x7420657265772074 (lit 8 x 0x616874207379656b (lit 8 x 0x207465672079616d (lit 8 x 0x206d6172676f7270 (lit 8 x 0x20656874203a706f (lit 8 x 0x747320746f6e2073 (lit 8 x 0x656f64206472616f (lit 8 x 0x6279656b20656874 o)))))))))
 -- 'a name has up to 8 letters, and up to 3 behind a dot\n'
 def t6 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa746f6420 (lit 8 x 0x6120646e69686562 (lit 8 x 0x2033206f74207075 (lit 8 x 0x20646e61202c7372 (lit 8 x 0x657474656c203820 (lit 8 x 0x6f74207075207361 (lit 8 x 0x6820656d616e2061 o))))))
 -- 'refused: more than the limits of this disk allow\n'
@@ -60,6 +62,7 @@ def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 4 then t4 x o else
   if k == 5 then t5 x o else
   if k == 23 then t23 x o else
+  if k == 24 then t24 x o else
   if k == 6 then t6 x o else
   if k == 7 then t7 x o else
   if k == 19 then t19 x o else

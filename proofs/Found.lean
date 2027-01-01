@@ -108,6 +108,11 @@ theorem Way.nodup {D : Nat → List UInt8} {a : List UInt8} {l : List Nat} (h : 
   induction h with
   | none => exact List.nodup_nil
   | more _ _ n ih => rw [List.nodup_append]; exact ⟨ih, by simp, fun x hx y hy => by rw [List.mem_singleton.1 hy]; rintro rfl; exact n hx⟩
+/-- looks for a key change cell 2 only -/
+def Looked (m m' : Mem) : Prop := ∀ (i : Nat), (i < 0x1200010 ∨ 0x1200018 ≤ i) → m' i = m i
+theorem looked {x o : List UInt8} {s : State} {m : Mem} (h : After o s (fun t => Looked m t.mem)) : After (empty x o) s (fun t => Looked m t.mem) := empty_ind (P := fun o => After o s (fun t => Looked m t.mem)) (fun _ _ _ h => after_rcd h fun t u q g => by
+  have C : CEL = 0x1200000 := rfl
+  simp [Obey] at g; exact fun i hi => (g.2.2 i (by omega)).trans (q i hi)) h
 /-- **state 5**: the next sector is read, or the file is known, or the prompt is back -/
 theorem fat_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 512) (disk : ∀ (q : Nat), q < 4294967296 → s.disk (d % 4294967296) (n8 r (CEL + 136) + q) = D q) (part : n8 r (CEL + 136) < 4294967296)
     (ha : a.length = 11) (hr : ∀ q ∈ read, q < 4294967296) (few : read.length ≤ 1939) (H : Asked' r (Fat.ask D [a] read) s) :
@@ -178,11 +183,11 @@ theorem fat_round (G : Good E Z L D0 d s) (hD : ∀ (q : Nat), (D q).length = 51
     · rename_i big; rw [UInt64.lt_iff_toNat_lt, b] at big; simp only [UInt64.reduceToNat] at big
       exact after_mono (bad_phase 5) fun t h => .inl ⟨h, .inr (.inl ⟨_, fl, .inr (by omega)⟩)⟩
     · rename_i big; rw [UInt64.lt_iff_toNat_lt, b] at big; simp only [UInt64.reduceToNat] at big
-      have h0 : After [] s (fun t => t.mem = s.mem) := after_nil rfl
-      refine after_mono (nxt_st (f := 9) (a := oUT x) (n := g x 1) (Q := fun m => m = s.mem) (by omega) (.inr (by simp only [oUT, UInt64.reduceToNat]; unfold CEL; omega)) h0) fun t h => ?_
-      obtain ⟨_, rfl, v, e, nx, g⟩ := h; simp only [oUT, UInt64.reduceToNat] at v e nx g; rw [c1] at e nx g
-      refine .inr (.inr ⟨⟨_, fl, by omega, by omega⟩, ne, v, H.ques.rest.keep fun i hi => e i (by unfold Stay at hi; omega) (by unfold Stay at hi; unfold CEL; omega), by rw [nx]; simp [slice], by rw [e']; rfl, fun i hi => ?_⟩)
-      rw [nx, slice_look _ _ _ (by omega), g i hi]; exact H.out i hi
+      have h0 : After (empty x []) s (fun t => Looked s.mem t.mem) := looked (after_nil fun _ _ => rfl)
+      refine after_mono (nxt_st (f := 9) (a := oUT x) (n := g x 1) (Q := Looked s.mem) (by omega) (.inr (by simp only [oUT, UInt64.reduceToNat]; unfold CEL; omega)) h0) fun t h => ?_
+      obtain ⟨m9, k9, v, e, nx, g⟩ := h; simp only [oUT, UInt64.reduceToNat] at v e nx g; rw [c1] at e nx g
+      refine .inr (.inr ⟨⟨_, fl, by omega, by omega⟩, ne, v, H.ques.rest.keep fun i hi => (e i (by unfold Stay at hi; omega) (by unfold Stay at hi; unfold CEL; omega)).trans (k9 i (by unfold Stay at hi; omega)), by rw [nx]; simp [slice], by rw [e']; rfl, fun i hi => ?_⟩)
+      rw [nx, slice_look _ _ _ (by omega), g i hi, k9 _ (by have := H.much; omega)]; exact H.out i hi
 theorem digits' {t u y z h A B C F : Nat} (h0 : t < 256) (h1 : u < 256) (h2 : y < 256) (h3 : z < 256) (a0 : A < 256) (a1 : B < 256) (a2 : C < 256) (a3 : F < 256) (e : t + 256 * u + 65536 * y + 16777216 * z + 4294967296 * h = A + B * 256 + C * 65536 + F * 16777216) : (t = A) ∧ (u = B) ∧ (y = C) ∧ (z = F) := by omega
 theorem rd8 (l : List UInt8) (i : Nat) : Fat.le l i 4 = (l.getD i 0).toNat + 256 * (l.getD (i + 1) 0).toNat + 65536 * (l.getD (i + 2) 0).toNat + 16777216 * (l.getD (i + 3) 0).toNat := by
   simp only [Fat.le, Nat.add_assoc, Nat.reduceAdd]; omega
