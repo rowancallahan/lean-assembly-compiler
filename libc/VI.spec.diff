@@ -1,5 +1,5 @@
 diff --git a/spec/Sandbox.lean b/spec/Sandbox.lean
-index 30073031d..3ef9ad8bd 100644
+index 30073031d..086b42bab 100644
 --- a/spec/Sandbox.lean
 +++ b/spec/Sandbox.lean
 @@ -12,6 +12,8 @@ instance (s t : Space) : Decidable (s.inside t) := inferInstanceAs (Decidable (_
@@ -17,14 +17,14 @@ index 30073031d..3ef9ad8bd 100644
  abbrev Block := List UInt8
 +structure Cell where
 +  letter : UInt8
-+  colour : Fin 16
++  colour : Fin 128      -- letter and background: the letter's colour (0 to 15) + 16 * the background's (0 to 7), as UEFI's attribute
  inductive Ask where
    | read (b : Nat)
    | write (b : Nat) (data : Block)
    | start (r : Rights)
    | flush      -- all that was written is to be on the disk when the answer comes
 +  | wait (ms : Nat)                           -- until a key is there or so much time has passed; 0: only look
-+  | show (row : Nat) (col : Nat) (colour : Fin 16) (letters : List UInt8)      -- no letters: only the cursor goes there
++  | show (row : Nat) (col : Nat) (colour : Fin 128) (letters : List UInt8)      -- no letters: only the cursor goes there
  inductive Answer where
    | data (x : Block)
    | ok

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # What `vi` needs from the system: the plan. Nothing of it is in the system.
-The owner said yes to the plan. **Built first: keys, screen, waiting (a, b, c). Without the file for now:** `vi` can start and show text, not save; d is for later. The sentences below are not yet read. Today a program reads and writes blocks, prints lines, starts programs. `vi` needs four things more. Each is a right that you type; without it the request is refused: `keys: screen: edit:notes.txt vi`. Later `vi notes.txt` could be a short form for which the system shows the rights and asks.
+The owner said yes to the plan. **Built first: keys, screen, waiting (a, b, c). Without the file for now:** `vi` can start and show text, not save; d is for later. The owner has approved the sentences below (relayed by the coordinator). Today a program reads and writes blocks, prints lines, starts programs. `vi` needs four things more. Each is a right that you type; without it the request is refused: `keys: screen: edit:notes.txt vi`. Later `vi notes.txt` could be a short form for which the system shows the rights and asks.
 
 | | in one sentence | what a hostile program could do | what the sentence says against it |
 |---|---|---|---|
@@ -18,5 +18,5 @@ The owner said yes to the plan. **Built first: keys, screen, waiting (a, b, c). 
 - Not promised: that the saved content is what you typed. Only the program knows that.
 
 ## The sentences: `VI.spec.diff`, for `spec/Sandbox.lean`, the three rights only
-They agree with SANDBOX's plan, `level/KEYS.md` on `keep_round1_sandbox` (where it differs from the table above, it counts): one colour for each `show`, a byte that is not 32 to 126 is refused, two rows kept back, a child gets neither right, the limit on the disk says nothing about them.
+They agree with SANDBOX's plan, `level/KEYS.md` on `keep_round1_sandbox` (where it differs from the table above, it counts): one colour (letter and background, 0 to 127) for each `show`, a byte that is not 32 to 126 is refused, two rows kept back, a child gets neither right, the limit on the disk says nothing about them.
 It compiles up to `Sandbox`; the file goes from 64 lines to 94. `proofs/Confined.lean` was not run against it and is expected to fail: nothing of it is proved.
