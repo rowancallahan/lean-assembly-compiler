@@ -29,7 +29,7 @@ assert sym["_start"] == 0x80000000 and sym["inbuf"] == 0x80100000
 fields = [("start", "_start"), ("run", "run"), ("decide", "decide"), ("decideEnd", "decide_end"),
           ("blkInit", "blk_init"), ("blkIo", "blk_io"), ("putn", "putn"), ("stop", "stop"),
           ("killed", "killed"), ("panic", "panic"), ("inbuf", "inbuf"), ("outbuf", "outbuf"),
-          ("blockbuf", "blockbuf"), ("P", "P")]
+          ("blockbuf", "blockbuf"), ("P", "P"), ("puts", "puts"), ("puthex", "puthex")]
 def words(name, b):
     w = ["0x%08x#32" % x[0] for x in struct.iter_unpack("<I", b)]
     rows = ",\n  ".join(", ".join(w[i:i + 6]) for i in range(0, len(w), 6))

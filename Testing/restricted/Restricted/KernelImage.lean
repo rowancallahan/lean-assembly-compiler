@@ -324,6 +324,8 @@ def at_inbuf : BitVec 64 := 0x80100000
 def at_outbuf : BitVec 64 := 0x801001e0
 def at_blockbuf : BitVec 64 := 0x80100220
 def at_P : BitVec 64 := 0x80100028
+def at_puts : BitVec 64 := 0x80001824
+def at_puthex : BitVec 64 := 0x80001840
 def at_queue : BitVec 64 := 0x80101420
 def at_queueEnd : BitVec 64 := 0x801014a5
 
