@@ -19,8 +19,10 @@ open Classical in
 noncomputable def gate1 (c : Option Nat) (v : List UInt8) (s : X86KState) : X86KState := if h : ∃ s', Answer1 c v s s' then h.choose else s
 open Classical in
 noncomputable def boss1 (s : X86KState) : X86KState := if h : ∃ s', Enter s s' then h.choose else s
-/-- `begin` says that the processor has all it needs -/
-def Begun1 (s s' : X86KState) : Prop := (Begun s s') ∧ ((cpuOf s').reg 0 = 1)
+open Classical in
+/-- what `begin` says: that the processor has all it needs. (It is called at the labels 122 and 124 only; at the others 0 would be the good answer) -/
+noncomputable def clock1 (s : X86KState) : UInt64 := if ∃ n ∈ zeros, (cpuOf s).reg 15 = place n then 0 else 1
+def Begun1 (s s' : X86KState) : Prop := (Begun s s') ∧ ((cpuOf s').reg 0 = clock1 s)
 open Classical in
 noncomputable def begun1 (s : X86KState) : X86KState := if h : ∃ s', Begun1 s s' then h.choose else s
 /-- **one step** -/
@@ -58,7 +60,7 @@ theorem plays_call {c : Option Nat} (hc : ∀ x ∈ c, x < 65536) {r : Real} (R 
   exact ⟨⟨gate1 c (block1 r) r.cpu, after r.cpu r.disks⟩, by unfold Plays; rw [if_pos g, x]; exact ⟨rfl, s.1 r.disks rfl, s.2⟩⟩
 theorem plays_clock {c : Option Nat} {r : Real} (R : Room r.cpu) (g : pcOf r.cpu = able.boss + 16) : ∃ (r' : Real), Plays c r r' := by
   have e : ∃ s', Begun1 r.cpu s' := by
-    obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] 1 (Nat.le_refl _) (by decide)
+    obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] (clock1 r.cpu) (Nat.le_refl _) (by decide)
     exact ⟨s', ⟨h1, by rw [h3]; exact write_nil _ _⟩, h2⟩
   have x : begun1 r.cpu = e.choose := by unfold begun1; exact dif_pos e
   exact ⟨⟨begun1 r.cpu, r.disks⟩, by unfold Plays; rw [if_neg (by rw [g]; exact able_three.2.1.symm), if_neg (by rw [g]; exact able_three.2.2.symm), if_pos g, x]; exact ⟨rfl, e.choose_spec⟩⟩

@@ -302,5 +302,63 @@ theorem stands_on (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk
         · exact ih e t' T' hc1 k (by omega) (by omega)
         · exact stopped_on hP aw R hk o I hc1 k (by omega)
   exact fun k h => all (k - m + 1) m t T hc k h (by omega)
+/-! ## The start -/
+/-- what is known of the answers at the start -/
+@[reducible] def good1 : Answers := ⟨fun n c => (n ∈ zeros → c.reg 0 = 0) ∧ (n ∈ ones → c.reg 0 ≠ 0)⟩
+theorem good_not_bad {n : Nat} {c : Cpu} (h : good1.says n c) : ¬ Bad n c := fun b => by
+  rcases b with ⟨m, x⟩ | ⟨m, x⟩ | ⟨_, x⟩
+  · exact x (h.1 (by unfold zeros; simp only [List.mem_cons, List.not_mem_nil, or_false]; omega))
+  · exact h.2 (by unfold ones; simp only [List.mem_cons, List.not_mem_nil, or_false]; omega) x
+  · have : (600 : Nat) < 1 := x; omega
+theorem begins_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {T : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Sand.Begins (A := good1) T l c) :
+    ∀ (i : Nat), Is (p i).cpu l c → (p i).cpu.code = C → ∃ (j : Nat) (l' : List Ins) (c' : Cpu), (i ≤ j) ∧ (T l' c') ∧ (Is (p j).cpu l' c') ∧ ((p j).disks = (p i).disks) ∧ ((p j).cpu.code = C) ∧ (Goes1 (fun _ => True) K p i j) := by
+  induction h with
+  | @now l c t => exact fun i I hc => ⟨i, l, c, Nat.le_refl i, t, I, rfl, hc, fun k a b => by omega⟩
+  | @code U l c L _ ih =>
+    intro i I hc
+    obtain ⟨s', l', c', r, u, I', hc'⟩ := leads_runs hP L _ I hc
+    obtain ⟨j, h1, h2, h3⟩ := runs1 aw R r i (p i).disks rfl hc
+    obtain ⟨k, l2, c2, a1, a3, a4, d, a5, a6⟩ := ih l' c' u j (by rw [h2]; exact I') (by rw [h2]; exact hc')
+    exact ⟨k, l2, c2, by omega, a3, a4, d.trans (by rw [h2]), a5, h3.join a6⟩
+  | @call l c n g14 g15 pl a _ ih =>
+    intro i I hc; obtain ⟨c2, L, I', hc2, G, rfl, We, G2⟩ := far_gate aw R (hk _) I hc g14 g15 pl
+    have w := L.wants a; have e15 := (L.reg 15 (by decide)).symm.trans g15
+    obtain ⟨k, l2, c2, a1, a3, a4, d, a5, a6⟩ := ih _ (L.gives G.gives) ⟨fun hn => We.zero w n hn e15, fun hn => We.one w n hn e15⟩ (i + 2) I' hc2
+    exact ⟨k, l2, c2, by omega, a3, a4, d.trans (G.still w), a5, G2.join a6⟩
+  | @clock l c n g14 g15 pl _ ih =>
+    intro i I hc; obtain ⟨s', e1, e2, L, g⟩ := to_far I hc g15 pl
+    obtain ⟨n1, G1⟩ := one1 (W := fun _ => True) aw R hc e1
+    have q : p (i + 1) = ⟨s', (p i).disks⟩ := n1
+    have pg : pcOf (p (i + 1)).cpu = able.boss + 16 := by rw [q]; exact e2.trans g14
+    obtain ⟨r', h⟩ := plays_clock (c := K (i + 1)) (r := p (i + 1)) (by rw [q]; exact far_room I e1) pg
+    have n2 := R (i + 1) _ h; rw [← n2] at h; obtain ⟨x, E, z⟩ := plays_begun h pg
+    have E' : Begun s' (p (i + 1 + 1)).cpu := by rw [q] at E; exact E
+    obtain ⟨I', hc2⟩ := g _ E'.comes
+    have G2 : Goes1 (fun _ => True) K p (i + 1) (i + 1 + 1) := fun k x y => by
+      obtain rfl : k = i + 1 := by omega
+      exact ⟨h, fun _ => trivial⟩
+    have e15 : (cpuOf (p (i + 1)).cpu).reg 15 = place n := by rw [q]; exact (L.reg 15 (by decide)).symm.trans g15
+    obtain ⟨k, l2, c2, a1, a3, a4, d, a5, a6⟩ := ih (cpuOf (p (i + 1 + 1)).cpu) (E'.mem.trans L.mem.symm) ⟨fun hn => z.trans (by unfold clock1; rw [if_pos ⟨n, hn, e15⟩]), fun hn => by
+      rw [z]; unfold clock1; rw [if_neg]; decide
+      rintro ⟨k, hk, x⟩; exact apart_marks k hk n hn (x.symm.trans e15)⟩ (i + 1 + 1) I' hc2
+    exact ⟨k, l2, c2, by omega, a3, a4, d.trans (by rw [x, q]), a5, (G1.join G2).join a6⟩
+/-- **from its very first step the run gets to the first round**; or the program for `sys` gives up on its first input. And what the base has written down by then is known (`Ready`) -/
+theorem first_plays {s : X86KState} (L : Loaded src comp s) (hC : s.code = C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) (e0 : (p 0).cpu = s) :
+    ∃ (e : Nat), (Goes1 (fun _ => True) K p 0 e) ∧ ((p e).cpu.code = C) ∧ ((p e).disks = (p 0).disks) ∧
+      (((Stopped (p e)) ∧ (P.poor 0 (Base.slice (view (memOf (p e).cpu)) 0 512))) ∨
+       (∃ (c0 : Cpu), (Ready (A := good1) (memOf s) c0) ∧ (let b : Sys.State := ⟨view c0.mem, (p 0).disks, Base.slice (view c0.mem) 0 512⟩; (Sys.Start b) ∧ (Stands b b (p e))))) := by
+  have I : Is s prog (cpuOf s) := ⟨L.room, ⟨[], _root_.Code.START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 L.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
+  have F : Sand.Begins (A := good1) (fun l c' => ((Over l c') ∧ (P.poor 0 (Base.slice (view c'.mem) 0 512))) ∨ ((l = behind Code.loop) ∧ (∃ (c0 : Cpu), (Ready (A := good1) (memOf s) c0) ∧ (let b : Sys.State := ⟨view c0.mem, (p 0).disks, Base.slice (view c0.mem) 0 512⟩; Turn b b (p 0).disks c')))) prog (cpuOf s) := by
+    refine Sand.Begins.code' (A := good1) (began_why (A := good1) L.add L.boot L.gate L.system L.copy L.name L.table) fun l c' u => ?_
+    rcases u with ⟨n, _, bad, sy, _⟩ | ⟨rfl, u⟩
+    · exact (good_not_bad sy bad).elim
+    · refine Sand.Begins.code (A := good1) (first_why (d := (p 0).disks) (Ready.plain (A := good1) u)) fun l c2 v => Sand.Begins.now (A := good1) ?_
+      rcases v with v | v
+      · exact .inl ⟨v.1, v.2.2⟩
+      · exact .inr ⟨v.1, c', u, v.2⟩
+  obtain ⟨e, l', c', _, u, I', d, hc, G⟩ := begins_plays (hC ▸ L.programs) (hC ▸ L.away) R hk F 0 (by rw [e0]; exact I) (by rw [e0]; exact hC)
+  refine ⟨e, G, hc, d, ?_⟩; rcases u with ⟨o, po⟩ | ⟨rfl, c0, r0, T⟩
+  · exact .inl ⟨⟨l', c', o, I'⟩, by rw [show memOf (p e).cpu = c'.mem from I'.mem]; exact po⟩
+  · exact .inr ⟨c0, r0, ready_start (Ready.plain (A := good1) r0) _, c', by rw [d]; exact T, I'⟩
 end
 end Sand.Bytes

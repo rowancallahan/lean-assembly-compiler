@@ -11,11 +11,11 @@ macro "lists'" : tactic => `(tactic| simp only [L7, L6, L0, L1, L2, L3, L4, L5, 
 macro "known'" h:term : tactic => `(tactic| exact Olds.at' $h (by lists'; simp only [List.mem_cons, true_or, or_true]))
 macro "speaks'" h:term : tactic => `(tactic| exact Olds.speaks $h (by lists'; simp only [List.mem_cons, true_or, or_true]) (by lists'; simp only [List.mem_cons, true_or, or_true]) (by lists'; simp only [List.mem_cons, true_or, or_true]) (by lists'; simp only [List.mem_cons, true_or, or_true]))
 macro "away'" : tactic => `(tactic| (lists'; simp))
-theorem b125 {c : Cpu} (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L6 → Begins T (behind 125) c') : Begins T (behind 124) c := by
+theorem b125 {c : Cpu} (sy : A.says 124 c) (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L6 → Begins T (behind 125) c') : Begins T (behind 124) c := by
   have bo : ld8 c.mem 2159018096 = B.boss := by known h
   have ad : ld8 c.mem 2159018000 = B.add := by known h
   rcases Classical.em (c.reg 0 = 0) with z | z
-  · refine .now (stop 124 c ⟨.inr (.inl ⟨.inr rfl, z⟩), ?_⟩); rw [open_124]; apply does; unfold first_124; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks h⟩⟩
+  · refine .now (stop 124 c ⟨.inr (.inl ⟨.inr rfl, z⟩), sy, ?_⟩); rw [open_124]; apply does; unfold first_124; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks h⟩⟩
   refine .code (U := fun l c2 => (l = behind 125) ∧ (Old m0 c2.mem L6)) ?_ ?_
   · · rw [open_124]; apply does; unfold first_124; walk [z, bo, ad]
       refine ⟨by decide +kernel, move_ok (L := 125) 64 (Code.RING + 0x3F00) (Code.W + 0x1370000) rfl (by decide +kernel) rfl rfl rfl (by decide) (by decide) (by decide) fun c1 _ m1 => .now ⟨rfl, ?_⟩⟩
@@ -23,29 +23,29 @@ theorem b125 {c : Cpu} (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind
       have o2 := (o1.put 2402287632 B.boss (by free) (by away)).put 2402287640 (B.add + 2382364672) (by free) (by away)
       exact o2.off (x := 2402746368) (n := 64) (fun a ha => by rw [m1]; dsimp only; nums; exact write_off _ _ _ _ (by rw [slice_len]; omega)) (by free) (by away)
   · rintro l c2 ⟨rfl, o⟩; exact next c2 o
-theorem b105 {c : Cpu} (name : slice m0 Code.BLOCKS 16 = BLOCK_GUID) (h : Old m0 c.mem L6) (next : ∀ (c' : Cpu), Old m0 c'.mem L6 → (c'.reg 0 = 0 → (B.devs < 18446744073709551616) ∧ (ld8 c'.mem 2159018120 = UInt64.ofNat B.devs) ∧ (ld8 c'.mem 2159018128 = B.list)) → Begins T (behind 105) c') : Begins T (behind 125) c := by
+theorem b105 {c : Cpu} (name : slice m0 Code.BLOCKS 16 = BLOCK_GUID) (h : Old m0 c.mem L6) (next : ∀ (c' : Cpu), Old m0 c'.mem L6 → (c'.reg 0 = 0 → (B.devs < 18446744073709551616) ∧ (ld8 c'.mem 2159018120 = UInt64.ofNat B.devs) ∧ (ld8 c'.mem 2159018128 = B.list)) → A.says 105 c' → Begins T (behind 105) c') : Begins T (behind 125) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known' h
   have ad : ld8 c.mem 2159018000 = B.add := by known' h
   have fn : ld8 c.mem 2159022392 = B.fn 312 := by known' h
   refine to_call (m0 := m0) 105 (by decide +kernel) L6 (fun c => (c.reg 0 = B.fn 312) ∧ (c.reg 1 = 2) ∧ (c.reg 2 = UInt64.ofNat Code.BLOCKS + B.add) ∧ (slice c.mem Code.BLOCKS 16 = BLOCK_GUID) ∧ (c.reg 8 = 0) ∧ (c.reg 9 = UInt64.ofNat (Code.V + 136) + B.add) ∧ (c.reg 10 = UInt64.ofNat (Code.V + 144) + B.add))
-    (fun _ q => .devs q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2.1 q.2.2.2.2.2.1 q.2.2.2.2.2.2) ?_ fun c2 c3 q o R => ?_
+    (fun _ q => .devs q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2.1 q.2.2.2.2.2.1 q.2.2.2.2.2.2) ?_ fun c2 c3 q o R sy => ?_
   · rw [open_125]; apply does; unfold first_125 Code.real; walk [gt, ad, fn]
     exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, (slice_congr fun i h1 h2 => h.low i (by unfold Code.BLOCKS Code.START at h2; nums; omega)).trans name, rfl, rfl, rfl⟩, h⟩
   · obtain ⟨m3, e⟩ := R.devs q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2.1 q.2.2.2.2.2.1 q.2.2.2.2.2.2
-    exact next c3 (o.off (x := 2159018120) (n := 16) (fun a ha => m3 a (by nums; omega)) (by free) (by away')) e
-theorem b106 {c : Cpu} (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (h : Old m0 c.mem L6) (k : c.reg 0 = 0 → (B.devs < 18446744073709551616) ∧ (ld8 c.mem 2159018120 = UInt64.ofNat B.devs) ∧ (ld8 c.mem 2159018128 = B.list))
+    exact next c3 (o.off (x := 2159018120) (n := 16) (fun a ha => m3 a (by nums; omega)) (by free) (by away')) e sy
+theorem b106 {c : Cpu} (sy : A.says 105 c) (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (h : Old m0 c.mem L6) (k : c.reg 0 = 0 → (B.devs < 18446744073709551616) ∧ (ld8 c.mem 2159018120 = UInt64.ofNat B.devs) ∧ (ld8 c.mem 2159018128 = B.list))
     (next : ∀ (c' : Cpu), B.devs ≤ 600 → Old m0 c'.mem L7 → (∀ (k : Nat), k < B.devs → ld8 c'.mem (2159083520 + 8 * k) = B.w8 (B.list + UInt64.ofNat (8 * k))) → Begins T (behind 106) c') : Begins T (behind 105) c := by
   have gt : ld8 c.mem 2159018016 = B.gate := by known' h
   have ad : ld8 c.mem 2159018000 = B.add := by known' h
   have cp : ld8 c.mem 2159018032 = B.copy := by known' h
   rcases Classical.em (c.reg 0 = 0) with z | z
   rotate_left
-  · refine .now (stop 105 c ⟨.inl ⟨.inr (.inr (.inl rfl)), z⟩, ?_⟩); rw [open_105]; apply does; unfold first_105 Code.real; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks' h⟩⟩
+  · refine .now (stop 105 c ⟨.inl ⟨.inr (.inr (.inl rfl)), z⟩, sy, ?_⟩); rw [open_105]; apply does; unfold first_105 Code.real; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks' h⟩⟩
   obtain ⟨k0, k1, k2⟩ := k z
   rcases Classical.em (601 ≤ UInt64.ofNat B.devs) with lt | lt
-  · refine .now (stop 105 c ⟨.inr (.inr ⟨rfl, by have := UInt64.le_iff_toNat_le.1 lt; rw [UInt64.toNat_ofNat'] at this; simp only [UInt64.reduceToNat] at this; omega⟩), ?_⟩)
+  · refine .now (stop 105 c ⟨.inr (.inr ⟨rfl, by have := UInt64.le_iff_toNat_le.1 lt; rw [UInt64.toNat_ofNat'] at this; simp only [UInt64.reduceToNat] at this; omega⟩), sy, ?_⟩)
     rw [open_105]; apply does; unfold first_105 Code.real; walk [z, gt, ad, cp, k1, k2, lt]; have h1 := h.put 2402287616 (UInt64.ofNat B.devs) (by free) (by away'); exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks' h1⟩⟩
-  refine to_call (m0 := m0) 106 (by decide +kernel) L7 (fun c => (B.devs ≤ 600) ∧ (Looks 2159083520 (8 * B.devs) B.list c)) (fun c q => Looks.wants (.inr (.inr (.inr (.inr (.inl rfl))))) (by have := q.1; have dv : Code.DEV = 2159149056 := rfl; unfold Shelf; nums; rw [dv]; omega) c q.2) ?_ fun c2 c3 q o R => ?_
+  refine to_call (m0 := m0) 106 (by decide +kernel) L7 (fun c => (B.devs ≤ 600) ∧ (Looks 2159083520 (8 * B.devs) B.list c)) (fun c q => Looks.wants (.inr (.inr (.inr (.inr (.inl rfl))))) (by have := q.1; have dv : Code.DEV = 2159149056 := rfl; unfold Shelf; nums; rw [dv]; omega) c q.2) ?_ fun c2 c3 q o R sy => ?_
   · have le : B.devs ≤ 600 := by have := mt UInt64.le_iff_toNat_le.2 lt; rw [UInt64.toNat_ofNat'] at this; simp only [UInt64.reduceToNat] at this; omega
     rw [open_105]; apply does; unfold first_105 Code.real; walk [z, gt, ad, cp, k1, k2, lt]
     have e : UInt64.ofNat B.devs <<< 3 = UInt64.ofNat (8 * B.devs) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_shiftLeft, UInt64.toNat_ofNat', UInt64.toNat_ofNat']; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow]; omega)
@@ -89,7 +89,7 @@ theorem b107 {c : Cpu} (few : B.devs ≤ 600) (h : Old m0 c.mem L7) (n : ∀ (k 
 theorem small64 {n : Nat} (h : n < 18446744073709551616) : (UInt64.ofNat n).toNat = n := by rw [UInt64.toNat_ofNat']; omega
 /-- the head of this loop: no disk is left, or the firmware is asked what disk `i` can do -/
 theorem b108 {c : Cpu} {i : Nat} (name : slice m0 Code.BLOCKS 16 = BLOCK_GUID) (g11 : c.reg 11 = 2159017984) (h : Loop m0 c.mem i i) (hi : i ≤ B.devs) (last : ∀ (c' : Cpu), i = B.devs → c'.reg 11 = 2159017984 → Loop m0 c'.mem i i → Begins T (behind 110) c')
-    (next : ∀ (c' : Cpu), i < B.devs → Loop m0 c'.mem i i → (c'.reg 0 = 0 → ld8 c'.mem 2159018144 = B.block i) → Begins T (behind 108) c') : Begins T (behind 107) c := by
+    (next : ∀ (c' : Cpu), i < B.devs → Loop m0 c'.mem i i → (c'.reg 0 = 0 → ld8 c'.mem 2159018144 = B.block i) → A.says 108 c' → Begins T (behind 108) c') : Begins T (behind 107) c := by
   have o := h.old; have few := h.few; have now := h.now
   have gt : ld8 c.mem 2159018016 = B.gate := by known' o
   have ad : ld8 c.mem 2159018000 = B.add := by known' o
@@ -110,9 +110,9 @@ theorem b108 {c : Cpu} {i : Nat} (name : slice m0 Code.BLOCKS 16 = BLOCK_GUID) (
     exact ⟨fun _ => .now ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by omega⟩
   · rintro l c2 ⟨rfl, g, g', q0, q1, q2, q8, m2⟩
     have nam : slice c2.mem Code.BLOCKS 16 = BLOCK_GUID := by rw [m2]; exact (slice_congr fun i h1 h2 => o.low i (by unfold Code.BLOCKS Code.START at h2; nums; omega)).trans name
-    refine .call g g' (by decide +kernel) (.open' i (by omega) q0 q1 q2 nam q8) fun c3 R _ => ?_
+    refine .call g g' (by decide +kernel) (.open' i (by omega) q0 q1 q2 nam q8) fun c3 R sy => ?_
     obtain ⟨m3, e⟩ := R.open' i (by omega) q0 q1 q2 nam q8; rw [m2] at m3
-    exact next c3 (by omega) (h.off (x := 2159018144) (n := 8) (fun a ha => m3 a (by nums; omega)) (by free) (by away') (by omega) (by omega) (by omega)) e
+    exact next c3 (by omega) (h.off (x := 2159018144) (n := 8) (fun a ha => m3 a (by nums; omega)) (by free) (by away') (by omega) (by omega) (by omega)) e sy
 /-- what the firmware has said about disk `i`, in the place for copies -/
 structure Heard (m : Mem) (i : Nat) : Prop where
   this : ld8 m 2159018144 = B.block i
@@ -120,7 +120,7 @@ structure Heard (m : Mem) (i : Nat) : Prop where
   media : ld8 m 2159026696 = B.media i
   read : ld8 m 2159026712 = B.w8 (B.block i + 24)
   write : ld8 m 2159026720 = B.w8 (B.block i + 32)
-theorem b109 {c : Cpu} {i : Nat} (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (hi : i < B.devs) (h : Loop m0 c.mem i i) (th : c.reg 0 = 0 → ld8 c.mem 2159018144 = B.block i) (next : ∀ (c' : Cpu), Loop m0 c'.mem i i → Heard c'.mem i → Begins T (behind 109) c') : Begins T (behind 108) c := by
+theorem b109 {c : Cpu} {i : Nat} (sy : A.says 108 c) (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (hi : i < B.devs) (h : Loop m0 c.mem i i) (th : c.reg 0 = 0 → ld8 c.mem 2159018144 = B.block i) (next : ∀ (c' : Cpu), Loop m0 c'.mem i i → Heard c'.mem i → Begins T (behind 109) c') : Begins T (behind 108) c := by
   have o := h.old; have few := h.few
   have gt : ld8 c.mem 2159018016 = B.gate := by known' o
   have ad : ld8 c.mem 2159018000 = B.add := by known' o
@@ -129,7 +129,7 @@ theorem b109 {c : Cpu} {i : Nat} (stop : ∀ (n : Nat) (c : Cpu), Broken n c →
   have s : Shelf 2159026688 48 := by unfold Shelf; decide
   rcases Classical.em (c.reg 0 = 0) with z | z
   rotate_left
-  · refine .now (stop 108 c ⟨.inl ⟨.inr (.inr (.inr rfl)), z⟩, ?_⟩); rw [open_108]; apply does; unfold first_108 Code.real; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks' o⟩⟩
+  · refine .now (stop 108 c ⟨.inl ⟨.inr (.inr (.inr rfl)), z⟩, sy, ?_⟩); rw [open_108]; apply does; unfold first_108 Code.real; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks' o⟩⟩
   refine .code (U := fun l c2 => ((l = .jr 14 :: (.lab 109 :: behind 109)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place 109) ∧ (Looks 2159026688 48 (B.block i) c2) ∧ (c2.mem = c.mem))) ?_ ?_
   · have th := th z; rw [open_108]; apply does; unfold first_108 Code.real; walk [z, gt, ad, cp, th]; exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
   · rintro l c2 ⟨rfl, g, g', q, m2⟩
@@ -275,10 +275,10 @@ theorem b107' {c : Cpu} {i : Nat} (hi : i < B.devs) (g11 : c.reg 11 = 2159017984
 theorem disks_ok (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (name : slice m0 Code.BLOCKS 16 = BLOCK_GUID) (last : ∀ (c' : Cpu), c'.reg 11 = 2159017984 → Loop m0 c'.mem B.devs B.devs → Begins T (behind 110) c') :
     ∀ (n i : Nat) (c : Cpu), i + n = B.devs → c.reg 11 = 2159017984 → Loop m0 c.mem i i → Begins T (behind 107) c := by
   intro n; induction n with
-  | zero => intro i c e g h; exact b108 name g h (by omega) (fun c' e g h => last c' g (by subst e; exact h)) fun c' lt _ _ => absurd lt (by omega)
+  | zero => intro i c e g h; exact b108 name g h (by omega) (fun c' e g h => last c' g (by subst e; exact h)) fun c' lt _ _ _ => absurd lt (by omega)
   | succ n ih =>
     intro i c e g h
-    refine b108 name g h (by omega) (fun c' e _ _ => by omega) fun c1 lt h1 th => b109 stop lt h1 th fun c2 h2 r2 => b111 lt h2 r2 fun c3 h3 r3 id ids => b131 lt h3 r3 id ids fun c4 g4 h4 => b128 lt g4 h4 fun c5 s5 h5 => ?_
+    refine b108 name g h (by omega) (fun c' e _ _ => by omega) fun c1 lt h1 th sy => b109 sy stop lt h1 th fun c2 h2 r2 => b111 lt h2 r2 fun c3 h3 r3 id ids => b131 lt h3 r3 id ids fun c4 g4 h4 => b128 lt g4 h4 fun c5 s5 h5 => ?_
     have on : ∀ (c' : Cpu), c'.reg 11 = 2159017984 → Loop m0 c'.mem i (i + 1) → Begins T (behind 129) c' := fun c' g h => b107' lt g h fun c'' g h => ih (i + 1) c'' (by omega) g h
     exact b130 s5 h5 on fun c6 y6 h6 => b129 lt y6 h6 on
 /-! ## The end, and the beginning -/
@@ -380,8 +380,8 @@ theorem began_why {c : Cpu} (add : c.reg 12 = B.add) (boot : c.reg 6 = B.boot) (
       rcases hq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [ld_same, ld_other']
   · rintro l c2 ⟨rfl, g11, g0, g3, g2, lo, nu⟩
     refine b90 4194303 0 c2 (by decide) lo (fun k hk => absurd hk (by omega)) nu g11 g0 (by rw [g3]; rfl) (by rw [g2]; rfl) fun c3 o3 g => ?_
-    refine b100 o3 g fun c h => b101 h fun c h => b102 h fun c h => b103 h fun c h => b104 h fun c h => b119 h fun c h => b120 h fun c h r => b126 stop h r fun c h => b121 h fun c h => b127 h fun c h => b122 h fun c h => b123 stop h fun c h => b124 stop h fun c h => b125 stop h fun c h => ?_
-    refine b105 name h fun c h k => b106 stop h k fun c few h n => b107 few h n fun c g h => ?_
+    refine b100 o3 g fun c h => b101 h fun c h => b102 h fun c h => b103 h fun c h => b104 h fun c h => b119 h fun c h => b120 h fun c h r sy => b126 stop h r sy fun c h => b121 h fun c h => b127 h fun c h => b122 h fun c h sy => b123 sy stop h fun c h sy => b124 sy stop h fun c h sy => b125 sy stop h fun c h => ?_
+    refine b105 name h fun c h k sy => b106 sy stop h k fun c few h n => b107 few h n fun c g h => ?_
     exact disks_ok stop name (fun c g h => b110 tab g h fun c r => .inr ⟨rfl, r⟩) _ 0 c (Nat.zero_add _) g h
 /-- a number in the memory of `sys`, as the base and as `sys` read it -/
 theorem n8_view (m : Mem) (a : Nat) : Sys.n8 (view m) a = (ld8 m (Code.W + a)).toNat := by

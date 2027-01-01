@@ -401,7 +401,7 @@ theorem began {c : Cpu} (add : c.reg 12 = B.add) (boot : c.reg 6 = B.boot) (gate
     Begins (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Ready c.mem c'))) prog c := by
   refine .code' (began_why add boot gate system copy name tab) fun l c' u => ?_
   rcases u with ⟨n, rfl, w⟩ | u
-  · exact .code w.2 fun _ _ o => .now (.inl o)
+  · exact .code w.2.2 fun _ _ o => .now (.inl o)
   · exact .now (.inr u)
 theorem safe_ready {m0 : Mem} (h : Ready m0 c) (box : Boxed (Boots.firm)) (n : Nat) : Safe (Kept d) n d (behind Code.loop) c := by
   cases n with

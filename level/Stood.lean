@@ -57,7 +57,7 @@ theorem Believed.first_round (A : Believed P phys src comp N s) (R : Unending N 
   have g : Goes True (fun r1 => (r1.disks = d) ∧ (∃ (l' : List _root_.Code.Ins) (c' : Cpu), (((∃ (n : Nat), (l' = behind n) ∧ (Broken n c')) ∨ ((Over l' c') ∧ (Order c'.mem 0 512) ∧ (Pr.poor 0 (Base.slice (view c'.mem) 0 512)))) ∨ ((l' = behind Code.loop) ∧ (∃ (b : Sys.State), (Sys.Start b) ∧ (b.disk = d) ∧ (Turn b b d c')))) ∧ (Is r1.cpu l' c'))) (p 0) := by
     rw [e0]; exact carry_begins trivial A.programs F s d I rfl fun s' l' c' u I' _ => .here ⟨rfl, l', c', u, I'⟩
   obtain ⟨e, _, h2, l', c', u, I'⟩ := hits A.away E g 0 rfl
-  rcases u with (⟨n, rfl, bad, go⟩ | ⟨o, w, f⟩) | ⟨rfl, b, S, h, T⟩
+  rcases u with (⟨n, rfl, bad, _, go⟩ | ⟨o, w, f⟩) | ⟨rfl, b, S, h, T⟩
   · have g2 : Goes True (fun r1 => Bytes.Stopped r1) (p e) := carry_leads A.programs go _ (p e).disks I' (E.code e) fun s' l2 c2 o I2 _ => .here ⟨l2, c2, o, I2⟩
     obtain ⟨e', h3, h4⟩ := hits A.away E g2 e rfl
     exact .inr ⟨e', h4, .inl ⟨e, h3, n, c', I', bad⟩⟩
