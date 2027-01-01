@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-only
+-- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
 import Sandbox
 /-! # Theorems about spec/Sandbox.lean alone: what follows from the rules, whatever the processes ask -/
 namespace Sandbox

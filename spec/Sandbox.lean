@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-only
+-- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
 /-! # The sandbox: what a process may do. First draft; the owner will reshape it. The theorems about it are in proofs/Confined.lean, so that this file stays short. -/
 namespace Sandbox
 /-- `count` blocks of the disk, from `first` on -/

@@ -11,6 +11,8 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 | `spec/Sha256.lean` | FIPS 180-4, "Secure Hash Standard", August 2015 | NIST, a work of the government of the United States | no copyright there | the definitions written in Lean; the constants computed from the primes, and compared with Python's hashlib through the hashes |
 | `start/entry.S` | nano, `Testing/programs/uefi/boot.c`, 5850fd92, by way of our `boot.c` and `efi.c`, which are gone | the owner of both repositories | Apache-2.0 there | the memory window, its tables, AVX and the change to them; the tables are made by `prep` in `start/base.lean` now; the gate is new |
 
+**Under both licences**, `Apache-2.0 OR GPL-2.0-only`, as the owner has decided for the part that all machines share: `spec/Sandbox.lean` and `proofs/Confined.lean`. Both were written here, from nothing else. All other files of this branch are GPL-2.0-only.
+
 `nano/once.lean`, `nano/tree.lean`, `nano/drive.lean`, `nano/swap.lean`, `start/base.lean`, `spec/Find.lean`, `code/{Grow,Keep}.lean`, `code/{Part,Sem86,Bytes,Calls86,System,Image,Meets}.lean` and `code/*_room.txt` are new. `nano/path.lean` is new; what it does was C in our old `start/boot.c`, after `drivers/drivers.c` of nano, and so was a part of `drive`.
 
 Do not use commit a8627340: a test script had written planted mistakes into its `nano/dir.lean` and `nano/step.lean`. 83b9afb0 repairs it.
