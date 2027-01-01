@@ -25,6 +25,7 @@ A rewrite must not give an operand a type it does not have in Lean, nor hide tha
   numerals). `a + -5`, `-5 < a` are accepted.
 * 2027-01-01: it must also not accept an operand of another type. `( E * M )` and `( A + B )` were products and sums of `Nat`s and `UInt8`s too, so `-n` and `UInt64.add n 3` for a `Nat` `n`
   and `UInt64.add b b` for a `UInt8` `b` were accepted; Lean refuses them. `^^^` and `&&&` with M are operators of `UInt64` only. Test: `type_place.py`, places `unary -` and `UInt64.* 1`, `2`, `both`.
+* Lost by `&&& M`: a named operator to the left of a shift in one formula (`UInt64.add a b + (b <<< 2)`), because M is a number without a type there. Later: NAT_OWNER_PAGE.md, "Open".
 * The operands of `max`, `min` stay untyped if they are: both are compared and returned, as in Lean.
 
 ## The dot form `a.add b`: built, proved, taken out

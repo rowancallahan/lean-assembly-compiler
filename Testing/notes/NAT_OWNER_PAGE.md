@@ -20,7 +20,13 @@ In the three theorems for RISC-V, ARM and x86-64 line 1 has no `NoCap`: there it
 4. The five operators between two `Nat`s were refused and are now accepted; a `Nat` and a `UInt64` together are still refused.
 5. The stop comes exactly when a sum or a product is 2^64 or more. `a - b` below zero is 0, `x / 0` is 0 and `x % 0` is `x`, as in Lean.
 6. and 7. A repair. nano accepted `UInt64.add b c` for two `UInt8`s, and with this step also `-n` for a `Nat`; Lean refuses both. The values of accepted programs do not change (`neg_eq`, `and_eq`).
+   What 7 costs: nano refuses a number without a type to the left of a shift, and M is one. So a named operator to the LEFT of a shift in the same formula or comparison is refused now, and was accepted
+   before: `UInt64.add a b + (b <<< 2)`, `UInt64.shiftLeft a 1 + UInt64.shiftLeft b 2`. A `let` for the first part helps; to the right of the shift, or alone, nothing changes.
 
 **Beside it, proved for a named program** (Main/Side/NatWitness.lean): its numbers stay below 2^64 on exactly the inputs of at most 64 bytes; there it gives Lean's answer, on every longer input it stops with -75.
+
+**Open, for a later version:** line 7 without this loss. `UInt64.add A B` as `( ( A &&& (M : UInt64) ) + B )`: of 1,190 texts 714 were accepted before the repair; line 7 as above loses 104 of them, this form none, and it
+accepts 84 more; Lean proves all 798 equal. Tried as text; proved for the two stages `OpSound` and `DsTok` (Testing/nano/nat4/op_typed_m.patch), the compiler with it was never finished. It costs a call at run time for each named
+operator, not measured. Another form: `@ ( A op B )`, `@` the identity on `UInt64`, tried by MEMORY-SHARE.
 
 **The questions:** are 2 to 5 all right? Are 6 and 7?

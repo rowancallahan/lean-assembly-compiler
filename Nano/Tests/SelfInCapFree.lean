@@ -38,7 +38,7 @@ theorem binop_nocap (op : Nat) (a b : UInt64) : binop op a b ≠ .error .cap := 
   unfold binop; split <;> simp
 
 theorem prim_nocap (cx : Ctx) (p : Nat) (as : List W) (h4 : p ≠ 4) (h9 : p ≠ 9) : prim cx p as ≠ .error .cap := by
-  unfold prim; split <;> simp_all
+  unfold prim; split <;> simp_all <;> split <;> simp
 
 theorem loopRun_nocap {fz fs : List W → Out} (hz : ∀ env, fz env ≠ .error .cap) (hs : ∀ env, fs env ≠ .error .cap) :
     ∀ (n : Nat) (env : List W), loopRun fz fs n env ≠ .error .cap

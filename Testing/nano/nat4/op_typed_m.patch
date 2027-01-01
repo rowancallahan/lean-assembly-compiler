@@ -1,0 +1,288 @@
+diff --git a/Nano/Lexer/DsTok.lean b/Nano/Lexer/DsTok.lean
+index 9cd653c7d..f3460dcc6 100644
+--- a/Nano/Lexer/DsTok.lean
++++ b/Nano/Lexer/DsTok.lean
+@@ -935,12 +935,12 @@ theorem close_frag (c : Nat) : FragO (OpSpec.close c) := fun r h => by
+   have h7 : TokLG (7 :: r) := .kw 7 (by decide) (by decide) (by decide) h
+   have h5 : TokLG ([5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) :=
+     TokLQ.num [255, 255, 255, 255, 255, 255, 255, 255] rfl (by decide) h7
+-  have h2 : TokLG ([if c = 3 then 26 else 22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) := by
+-    split
+-    · exact .kw 26 (by decide) (by decide) (by decide) h5
+-    · exact .kw 22 (by decide) (by decide) (by decide) h5
++  have h2 : TokLG ([22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) := .kw 22 (by decide) (by decide) (by decide) h5
+   unfold OpSpec.close
+   split
++  · exact .kw 26 (by decide) (by decide) (by decide) (.kw 6 (by decide) (by decide) (by decide) (TokLQ.num [255, 255, 255, 255, 255, 255, 255, 255] rfl (by decide)
++      (.kw 8 (by decide) (by decide) (by decide) (.kw 35 (by decide) (by decide) (by decide) (.kw 7 (by decide) (by decide) (by decide) h7)))))
++  split
+   · exact .kw 11 (by decide) (by decide) (by decide) (TokLQ.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h2)
+   · exact h2
+ 
+@@ -1676,7 +1676,7 @@ theorem named_frag {a r w r2 : List UInt64} {c : Nat} (hr : TokLO r)
+   obtain ⟨k1, k2⟩ := mtag_frag h2
+   rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
+-    exact ⟨fragO6, hrest, fun _ => by rw [Nat.add_sub_cancel, k2]; exact k1⟩
++    exact ⟨fragO_app fragO6 fragO6, hrest, fun _ => by rw [Nat.add_sub_cancel, k2]; exact k1⟩
+   · cases h
+ 
+ /-- a one-token operand is a whole token -/
+@@ -1727,7 +1727,7 @@ theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o
+     · -- an argument ended
+       rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨c3, h⟩
+       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+-        exact fragO_app (close_frag 3) (ogo_frag f ts _ _ _ ht (cellF_tail hc) h1)
++        exact fragO_app h7 (ogo_frag f ts _ _ _ ht (cellF_tail hc) h1)
+       rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨h3, h⟩
+       · cases h
+       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+@@ -1736,7 +1736,7 @@ theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o
+         | nil => exact absurd (by decide) h3
+         | cons c cs =>
+           simp only [List.headD_cons] at c3 h3
+-          exact hc c (by simp) (by omega)
++          exact fragO_app (close_frag 3) (hc c (by simp) (by omega))
+     rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨hne, h⟩
+     · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+       · cases h; exact oppop_frag _ _
+diff --git a/Nano/Lexer/Dsg.lean b/Nano/Lexer/Dsg.lean
+index 7854f7d3f..30285643e 100644
+--- a/Nano/Lexer/Dsg.lean
++++ b/Nano/Lexer/Dsg.lean
+@@ -722,16 +722,16 @@ def t41 (t : Buf) : Buf :=
+     if bsize o < 16777216 then o else bnew
+ 
+ /-! The OPERATOR FORMS (`t97`; specification `OpSpec.ops`, Nano/Lexer/OpSpec.lean): `~~~ E` (token 54) becomes
+-`( E ^^^ M )` and a prefix `- E` becomes `( E - 1 ^^^ M )`, M = 2^64 - 1; `UInt64.add A B` (token 55 = `.`) becomes `( A + B &&& M )`,
++`( E ^^^ M )` and a prefix `- E` becomes `( E - 1 ^^^ M )`, M = 2^64 - 1; `UInt64.add A B` (token 55 = `.`) becomes `( ( A &&& ( M : UInt64 ) ) + B )`,
+ `max P Q`, `min P Q` (one token each) become an `if` (`t101`, `t102`).  `t95` is the rewrite, one token per step: the stack `s` (top at `d`) holds
+ OpSpec.go's cells, `q` its state (6: an argument just ended, a step without a token), `o` the output; `t93` tells what a token
+-is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t103` writes the end of one or of a named operator; `t99` is the
++is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t103` writes a token and M; `t99` is the
+ operator of a name token (`OpSpec.mtag`; one row per operator: its name read by `t98` as a number, 6 bits per letter).
+ `t96`: 1 there is no such form (the tokens pass unchanged, no allocation), 2 there is one, 0 a malformed token before one
+ (`p`: the token before). -/
+ 
+ def t103 (o : Buf) (k : UInt64) : Buf :=
+-  t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o k) 5) 255) 255) 255) 255) 255) 255) 255) 255) 7
++  t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o k) 5) 255) 255) 255) 255) 255) 255) 255) 255
+ 
+ def t93 (a q : UInt64) : UInt64 :=
+   if a == 54 then if q == 1 then 4 else if q == 5 then 4 else 2
+@@ -742,8 +742,8 @@ def t94 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
+   | 0, s, d, h, o => (d, o)
+   | n + 1, s, d, h, o =>
+     if bget s d == 0 then (d, o)
+-    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t103 (t90 (t26 o 11)) 22)
+-    else if bget s d == 2 then t94 n s (d - 1) h (t103 o 22)
++    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t26 (t103 (t90 (t26 o 11)) 22) 7)
++    else if bget s d == 2 then t94 n s (d - 1) h (t26 (t103 o 22) 7)
+     else (d, o)
+ 
+ def t98 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+@@ -804,8 +804,8 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
+   | n + 1, t, i, d, s, q, o =>
+     if q == 6 then
+       let c := bget s d;
+-      if c == 3 then t95 n t i (d - 1) s 1 (t103 o 26)
+-      else t95 n t i d (bset s d 3) 5 (t26 o (c - 3))
++      if c == 3 then t95 n t i (d - 1) s 1 (t26 o 7)
++      else t95 n t i d (bset s d 3) 5 (t26 (t26 (t26 (t26 (t26 (t103 (t26 o 26) 6) 8) 35) 7) 7) (c - 3))
+     else if i < bsize t then
+       let e := t0 t i;
+       if e == 0 then bnew
+@@ -815,7 +815,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
+           let g := t0 t (e + 1);
+           let m := t99 t (e + 1) g;
+           if g == 0 then bnew else if m == 0 then bnew
+-          else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (t26 o 6)
++          else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (t26 (t26 o 6) 6)
+           else bnew
+         else bnew
+       else
+diff --git a/Nano/Lexer/OpSound.lean b/Nano/Lexer/OpSound.lean
+index a67b65e31..3d36142bc 100644
+--- a/Nano/Lexer/OpSound.lean
++++ b/Nano/Lexer/OpSound.lean
+@@ -13,7 +13,7 @@ open C DsSpec
+ 
+ /-! ### one token (`t93`), the end of a prefix operator (`t103`, `t94`) -/
+ 
+-theorem t103_eq (o : Buf) (k : UInt64) : t103 o k = o ++ [k, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] := by
++theorem t103_eq (o : Buf) (k : UInt64) : t103 o k = o ++ [k, 5, 255, 255, 255, 255, 255, 255, 255, 255] := by
+   simp [t103, bpush]
+ 
+ theorem t93_eq {A : List UInt64} {k q : UInt64} (hh : A.head? = some k) (hs : k ≠ 5 → k ≠ 14 → A = [k]) :
+@@ -71,7 +71,7 @@ theorem t94_sound : ∀ (n : Nat) (s : Buf) (d h : UInt64) (o : Buf) (cs : List
+     · rw [ite_eq_left (bT c2)]
+       simp only [pop, c2, UInt64.reduceToNat, show ¬ (2 = 0 ∨ 3 ≤ 2 ∨ (2 = 1 ∧ (h.toNat == 3) = true)) by simp, ite_false]
+       refine ⟨?_, (IH _).2⟩
+-      rw [(IH _).1, t103_eq]; simp [close]
++      rw [(IH _).1, t103_eq]; simp [close, bpush]
+     · rw [ite_eq_right (bN c2)]
+       have c2' : (bget s d).toNat ≠ 2 := fun e => c2 (UInt64.toNat_inj.1 e)
+       simp only [pop, show ((bget s d).toNat = 0 ∨ 3 ≤ (bget s d).toNat ∨ ((bget s d).toNat = 1 ∧ (h.toNat == 3) = true)) from
+@@ -86,7 +86,7 @@ theorem pop_len (s : Bool) : ∀ cs : List Nat, (pop s cs).1.length + 21 * (pop
+     simp only [pop]
+     split
+     · simp
+-    · have hc : (close c).length ≤ 21 := by unfold close; split <;> simp
++    · have hc : (close c).length ≤ 21 := by unfold close; (repeat' split) <;> simp
+       simp only [List.length_append, List.length_cons]; omega
+ 
+ /-! ### the operator of a name token (`t98`, `t99`) -/
+@@ -403,7 +403,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
+     t.length < 16777216 → i.toNat ≤ t.length → Rep s d cs → bget s 0 = 0 → s.length ≤ i.toNat + 1 →
+     (q = 6 → 3 ≤ (bget s d).toNat) → 2 * (t.length - i.toNat) + (if q = 6 then 1 else 0) < f → t95 n t i d s q o ≠ [] →
+     ∃ out, go f (t.drop i.toNat) cs q.toNat = some out ∧ t95 n t i d s q o = o ++ out ∧
+-      out.length ≤ 21 * cs.length + 22 * (t.length - i.toNat) + (if q = 6 then 1 else 0)
++      out.length ≤ 21 * cs.length + 22 * (t.length - i.toNat) + (if q = 6 then 16 else 0)
+   | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hne => by simp [t95, bnew] at hne
+   | n + 1, t, i, d, s, q, o, cs, f, ht, hi, hr, h0, hs, h6, hf, hne => by
+     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
+@@ -424,14 +424,14 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
+       rw [hh]
+       by_cases c3 : bget s d = 3
+       · simp only [ite_true, c3, UInt64.reduceToNat] at hne ⊢
+-        obtain ⟨out, g1, g2, g3⟩ := IH (d - 1) s 1 (t103 o 26) cs.tail (rep_dec hr hd) h0 hs (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
++        obtain ⟨out, g1, g2, g3⟩ := IH (d - 1) s 1 (bpush o 7) cs.tail (rep_dec hr hd) h0 hs (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
+         rw [ite_eq_right (by decide)] at g3
+-        exact ⟨close 3 ++ out, by rw [show (1 : UInt64).toNat = 1 from rfl] at g1; simp only [g1, Option.map_some], by rw [g2, t103_eq]; simp [close],
+-          by simp [close] at g3 ⊢; omega⟩
++        exact ⟨[7] ++ out, by rw [show (1 : UInt64).toNat = 1 from rfl] at g1; simp only [g1, Option.map_some], by rw [g2]; simp [bpush],
++          by simp at g3 ⊢; omega⟩
+       · have c3' : (bget s d).toNat ≠ 3 := fun e => c3 (UInt64.toNat_inj.1 e)
+         simp only [bF c3, Bool.false_eq_true, ite_false, c3'] at hne ⊢
+         obtain ⟨r1, r2, r3⟩ := rep_bset hr h0 hd 3
+-        obtain ⟨out, g1, g2, g3⟩ := IH d (bset s d 3) 5 (bpush o (bget s d - 3)) _ r1 r3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
++        obtain ⟨out, g1, g2, g3⟩ := IH d (bset s d 3) 5 (bpush (bpush (bpush (bpush (bpush (t103 (bpush o 26) 6) 8) 35) 7) 7) (bget s d - 3)) _ r1 r3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
+         rw [ite_eq_right (by decide)] at g3
+         have e3 : UInt64.ofNat ((bget s d).toNat - 3) = bget s d - 3 := by
+           apply UInt64.toNat_inj.1
+@@ -439,10 +439,10 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
+           simp only [UInt64.reduceToNat]
+           have := (bget s d).toNat_lt; omega
+         rw [e3]
+-        exact ⟨[bget s d - 3] ++ out, by
++        exact ⟨(close 3 ++ [bget s d - 3]) ++ out, by
+           rw [show (5 : UInt64).toNat = 5 from rfl, show (3 : UInt64).toNat = 3 from rfl] at g1
+           rw [ite_eq_left (by decide), ite_eq_right (by omega), g1]; rfl,
+-          by rw [g2]; simp [bpush], by simp at g3 ⊢; omega⟩
++          by rw [g2, t103_eq]; simp [bpush, close], by simp [close] at g3 ⊢; omega⟩
+     have hq6' : ¬ q.toNat = 6 := by rw [q6]; exact hq6
+     rw [ite_eq_right hq6] at hf ⊢
+     simp only [go, hq6', ite_false]
+@@ -516,9 +516,9 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
+           have hm3 : (M + 3).toNat = M.toNat + 3 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+           obtain ⟨p1, p2, p3⟩ := push (M + 3)
+           rw [hm3] at p1
+-          obtain ⟨out, g1, g2, g3⟩ := IH G (d + 1) _ 5 (bpush o 6) _ u2 p1 p3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
++          obtain ⟨out, g1, g2, g3⟩ := IH G (d + 1) _ 5 (bpush (bpush o 6) 6) _ u2 p1 p3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
+           rw [ite_eq_right (by decide)] at g3
+-          exact ⟨[6] ++ out, by rw [show (5 : UInt64).toNat = 5 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some], by rw [g2]; simp [bpush],
++          exact ⟨[6, 6] ++ out, by rw [show (5 : UInt64).toNat = 5 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some], by rw [g2]; simp [bpush],
+             by simp at g3 ⊢; omega⟩
+         have hA3 : ¬ A = [3] := fun e => k3 ((single_iff hh hsg (by decide) (by decide)).1 e)
+         simp only [bF k3, Bool.false_eq_true, ite_false] at hne; exact absurd rfl hne
+@@ -536,12 +536,13 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
+           · rw [ite_eq_left h] at e; exact absurd e (by decide)
+           · rw [UInt64.lt_iff_toNat_lt] at h; simp at h; exact h⟩
+       have one : ∀ x : UInt64, (if x = 6 then 1 else 0) ≤ 1 := fun x => by split <;> omega
++      have sixteen : ∀ x : UInt64, (if x = 6 then 16 else 0) ≤ 16 := fun x => by split <;> omega
+       by_cases k0 : K = 0
+       · -- an atom
+         simp only [ite_eq_left k0] at hne ⊢
+         obtain ⟨a1, a2⟩ := aft d cs hr
+         generalize (if bget s d < 3 then (1 : UInt64) else 6) = Q at *
+-        have := one Q
++        have := one Q; have := sixteen Q
+         have h00 : t101 t i E ≠ 0 := by
+           intro e'; simp only [e', show ¬ ((0 : UInt64) = 2) by decide, show (0 : UInt64) < 2 by decide, ite_true, ite_false] at hne
+           exact hne rfl
+@@ -629,7 +630,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
+         rw [ite_eq_right hl1]
+         obtain ⟨a1, a2⟩ := aft (d1 - 1) _ (rep_dec p2 d0)
+         generalize (if bget s (d1 - 1) < 3 then (1 : UInt64) else 6) = Q at *
+-        have := one Q
++        have := one Q; have := sixteen Q
+         obtain ⟨out, g1, g2, g3⟩ := IH (d1 - 1) s Q (o1 ++ A) _ e2 (rep_dec p2 d0) h0 (by omega) a2 (by omega) hne
+         refine ⟨((pop (U.toNat == 3) cs).1 ++ A) ++ out, by rw [a1] at g1; rw [g1]; rfl, by rw [g2, p1]; simp, ?_⟩
+         simp at g3 ⊢; omega
+diff --git a/Nano/Lexer/OpSpec.lean b/Nano/Lexer/OpSpec.lean
+index 7f2fa40cc..b1648c3b8 100644
+--- a/Nano/Lexer/OpSpec.lean
++++ b/Nano/Lexer/OpSpec.lean
+@@ -24,13 +24,11 @@ Narrower than Lean on purpose (rejected, never read differently): the operand ma
+ 
+ NAMES.  For the operators of `methods` (`add` is `+`, .., `shiftLeft` is `<<<`), A and B one token or a parenthesis:
+ 
+-    `UInt64.add A B`  is  `( A + B &&& M )`           (`UInt64.add` is the instance's `+`: `rfl`; `and_eq`)
++    `UInt64.add A B`  is  `( ( A &&& (M : UInt64) ) + B )`   (`UInt64.add` is the instance's `+`: `rfl`; `and_eq`)
+ 
+-* `&&& M` changes nothing and says that the operands are `UInt64`: M is no `UInt8`, and a `Nat` has no `&&&` (`|||` and `^^^` bind weaker than `&&&`: `( A ||| (B &&& M) )`,
+-  the same value and the same types).
+-
+-* In Lean the arguments and the value of `UInt64.add` are `UInt64`; in the rewrite numerals may stay untyped
+-  (`UInt64.sub 3 5`), and then NumSpec rejects arithmetic on them: nano is narrower there, never different.
++* `&&& M` changes nothing and says that A is a `UInt64`: M is no `UInt8`, and a `Nat` has no `&&&`.  B then has the same type: no operator takes a `UInt64` and another type.
++  M has its type written (`AscSpec.dsA` reads it, after this stage): every operand of `UInt64.add` is a `UInt64` in Lean, so numerals in A and B are typed here as they are there,
++  and NumSpec finds no number without a type to the left of a shift (`UInt64.add a b + (b <<< 2)`).  In `- E` M stays without a type: `-5` alone is an `Int` in Lean.
+ * An application binds tightest (`~~~UInt64.add a b * c` is `(~~~(UInt64.add a b)) * c`), and as an argument it needs parentheses.
+ Narrower than Lean on purpose: the dot form `a.add b` (its receiver needs its type at once, which no form of the parser's
+ language asks for without cost; Testing/notes/FE_UNARY.md), an operator name without its arguments.
+@@ -67,9 +65,10 @@ theorem min_eq (x y : UInt64) : min x y = if y < x then y else x := by
+   · rw [ite_eq_left h, ite_eq_right (UInt64.not_le.2 h)]
+   · rw [ite_eq_right h, ite_eq_left (UInt64.not_lt.1 h)]
+ 
+-/-- the end of a rewrite, by its cell: 1 (`-`) `- 1 ^^^ M )`, 2 (`~~~`) `^^^ M )`, 3 (a named operator) `&&& M )` -/
++/-- the end of a rewrite, by its cell: 1 (`-`) `- 1 ^^^ M )`, 2 (`~~~`) `^^^ M )`, 3 (a named operator, after A) `&&& ( M : UInt64 ) )` -/
+ def close (c : Nat) : List UInt64 :=
+-  (if c = 1 then [11, 5, 1, 0, 0, 0, 0, 0, 0, 0] else []) ++ [if c = 3 then 26 else 22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7]
++  if c = 3 then [26, 6, 5, 255, 255, 255, 255, 255, 255, 255, 255, 8, 35, 7, 7]
++  else (if c = 1 then [11, 5, 1, 0, 0, 0, 0, 0, 0, 0] else []) ++ [22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7]
+ 
+ /-- one row per operator with a name: the characters of its name in Lean's `UInt64` namespace, and its token -/
+ def methods : List (List UInt64 × UInt64) :=
+@@ -109,7 +108,7 @@ def sel (k : UInt64) (p q : List UInt64) : List UInt64 :=
+ /-- a token `a` before a `.`, and the words `r` after the `.`: the words written, the rest, and the new cell of `go` -/
+ def named (a r : List UInt64) : Option (List UInt64 × List UInt64 × Nat) :=
+   (splitTok r).bind fun (m, r2) => (mtag m).bind fun k =>
+-    if a = [3] then some ([6], r2, k.toNat + 3)
++    if a = [3] then some ([6, 6], r2, k.toNat + 3)
+     else none
+ 
+ /-- what a token is here (`q`: the state before it): 1 the prefix operator `-`, 2 `~~~`, 3 a shift, 4 a `~~~` or `.` where
+@@ -136,9 +135,9 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
+   | 0, _, _, _ => none
+   | f + 1, ts, cs, q =>
+     if q = 6 then
+-      if cs.headD 0 = 3 then (go f ts cs.tail 1).map (close 3 ++ ·)
++      if cs.headD 0 = 3 then (go f ts cs.tail 1).map ([7] ++ ·)
+       else if cs.headD 0 < 3 then none
+-      else (go f ts (3 :: cs.tail) 5).map ([UInt64.ofNat (cs.headD 0 - 3)] ++ ·)
++      else (go f ts (3 :: cs.tail) 5).map ((close 3 ++ [UInt64.ofNat (cs.headD 0 - 3)]) ++ ·)
+     else if ts = [] then (if q ≤ 1 ∧ (pop false cs).2.length = 1 then some (pop false cs).1 else none)
+     else (splitTok ts).bind fun (a, r) =>
+       if r.head? = some 55 then
+diff --git a/Testing/notes/FE_UNARY.md b/Testing/notes/FE_UNARY.md
+index 552ed520b..5a4a06f14 100644
+--- a/Testing/notes/FE_UNARY.md
++++ b/Testing/notes/FE_UNARY.md
+@@ -10,7 +10,7 @@ Specification: `Nano/Lexer/OpSpec.lean` (rules, Lean's precedences, what is reje
+ |---|---|---|
+ | `-E` | `( E - 1 ^^^ M )`, M = 2^64 - 1 | `OpSpec.neg_eq` |
+ | `~~~E` | `( E ^^^ M )` | `OpSpec.compl_eq` |
+-| `UInt64.add A B` | `( A + B &&& M )` | `rfl`, `OpSpec.and_eq` |
++| `UInt64.add A B` | `( ( A &&& (M : UInt64) ) + B )` | `rfl`, `OpSpec.and_eq` |
+ | `max P Q` (P, Q: one token each) | `( if P < Q then Q else P )` | `OpSpec.max_eq` |
+ | `min P Q` | `( if Q < P then Q else P )` | `OpSpec.min_eq` |
+ 
+@@ -25,6 +25,7 @@ A rewrite must not give an operand a type it does not have in Lean, nor hide tha
+   numerals). `a + -5`, `-5 < a` are accepted.
+ * 2027-01-01: it must also not accept an operand of another type. `( E * M )` and `( A + B )` were products and sums of `Nat`s and `UInt8`s too, so `-n` and `UInt64.add n 3` for a `Nat` `n`
+   and `UInt64.add b b` for a `UInt8` `b` were accepted; Lean refuses them. `^^^` and `&&&` with M are operators of `UInt64` only. Test: `type_place.py`, places `unary -` and `UInt64.* 1`, `2`, `both`.
++  M has its type written here (not in `-E`: `-5` alone is an `Int`). Without it M is a number without a type to the left of a later shift, and NumSpec refuses `UInt64.add a b + (b <<< 2)`: `( A + B &&& M )` lost 104 of 714 accepted forms, `( ( A &&& M ) + B )` 64, this one none, and it takes 84 more (`UInt64.shiftLeft 3 b`), all equal to Lean's. The step `stages` found it.
+ * The operands of `max`, `min` stay untyped if they are: both are compared and returned, as in Lean.
+ 
+ ## The dot form `a.add b`: built, proved, taken out
