@@ -535,21 +535,26 @@ theorem lookup_nodup : (o : List (String × X × X)) → (o.map (·.1)).Nodup �
 (a list is walked with a `UInt64` index) -/
 abbrev mSig : Sig := ⟨"m", [.bytes], .bytes⟩
 
-theorem correct {Δ} (p : Program Δ) (d : Def Δ mSig) (F : FEnv Δ) (f : List UInt8 → List UInt8) (src : List UInt8)
+theorem computes {Δ} (p : Program Δ) (d : Def Δ mSig) (F : FEnv Δ) (f : List UInt8 → List UInt8)
     (holds : p.Holds F) (main : ∀ input : List UInt8, input.length < 2 ^ 64 → d.den F (input, PUnit.unit) = f input)
-    (names : ((p.snoc d).table.map (·.1)).Nodup) (read : emitXs src = .ok (p.snoc d).table) : Trial.CodeComputes src f := by
+    (names : ((p.snoc d).table.map (·.1)).Nodup) :
+    ∀ input : List UInt8, input.length < 2 ^ 64 → Ev (progOf (p.snoc d).table) [.l input] mainX (.l (f input)) := by
   have look := lookup_nodup _ names
   have hF : FOK (progOf (p.snoc d).table) F := p.sound F holds fun x hx => look x (List.mem_append_left _ hx)
   have hl : (progOf (p.snoc d).table).lookup "m" = some d.value :=
     look d.entry (List.mem_append_right _ (List.mem_singleton.2 rfl))
-  have ev (input : List UInt8) (h : input.length < 2 ^ 64) : Ev (progOf (p.snoc d).table) [.l input] mainX (.l (f input)) := by
-    obtain ⟨b, hs, hb⟩ := d.sound hF hl
-    have := hb (input, PUnit.unit)
-    rw [main input h] at this
-    exact .call (as := [.bv 0]) (.cons (.bv rfl) .nil) hl hs this
+  intro input h
+  obtain ⟨b, hs, hb⟩ := d.sound hF hl
+  have := hb (input, PUnit.unit)
+  rw [main input h] at this
+  exact .call (as := [.bv 0]) (.cons (.bv rfl) .nil) hl hs this
+
+theorem correct {Δ} (p : Program Δ) (d : Def Δ mSig) (F : FEnv Δ) (f : List UInt8 → List UInt8) (src : List UInt8)
+    (holds : p.Holds F) (main : ∀ input : List UInt8, input.length < 2 ^ 64 → d.den F (input, PUnit.unit) = f input)
+    (names : ((p.snoc d).table.map (·.1)).Nodup) (read : emitXs src = .ok (p.snoc d).table) : Trial.CodeComputes src f := by
   intro machine compile H compiled input s call hr
   have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hr.2.2.1.inputSmall (by decide)
-  exact entrySrc H read hr.1 hin hr.2.1 (ev input hin) hr.2.2.1 hr.2.2.2.2 hr.2.2.2.1
+  exact entrySrc H read hr.1 hin hr.2.1 (computes p d F f holds main names input hin) hr.2.2.1 hr.2.2.2.2 hr.2.2.2.1
 
 end Rfl
 

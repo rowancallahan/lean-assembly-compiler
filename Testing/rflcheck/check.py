@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check.py FILE [OUTDIR]: one program, one page (OUTDIR/page.txt): its text, how each def was checked, the theorem on RISC-V and its axioms.
+"""check.py FILE [OUTDIR]: one program, one page (OUTDIR/page.txt): its text, how each def was checked, the last theorem on RISC-V (Last.lean), its axioms, one test run.
 Proof of the program, the first that works: plain `rfl`; `rfl` after rewriting; the proof of Testing/trialexport.
 Status 0 and a line in CHECKED.md only if everything was checked; else the page says NOT CHECKED and the status is 1.
 Needs `lake build` in this folder and in ../trialexport/join/riscv (the Sail model: see its lakefile.toml)."""
@@ -43,7 +43,7 @@ def lean(file, path, olean=None):
     return p.returncode, p.stdout + p.stderr
 
 def prove_rfl(files, out):
-    """(label, def lines, proof module, its folder, the text's constant, Lean's m, the theorem) or None"""
+    """(label, def lines, proof module, its folder, the text's constant, Lean's m) or None"""
     p = subprocess.run([H + "/rflcheck.py", "--text-in-kernel", out] + files, capture_output=True, text=True)
     open(out + "/rflcheck.log", "w").write(p.stdout + p.stderr)
     res = re.search(r"^RESULT (\S+)", p.stdout, re.M)
@@ -52,7 +52,7 @@ def prove_rfl(files, out):
     defs = [l.split() for l in p.stdout.split("\n") if l.startswith("  ")]
     lines = [f"  {d[0]:20} {'rfl' if d[2] == 'rfl' else 'rfl after rewriting'}" for d in defs]
     label = "PROVED BY RFL" if res[1] == "rfl" else "PROVED AFTER REWRITING"
-    return label, lines, "Check", out, "User.src", "User.m", "User.full"
+    return label, lines, "Check", out, "User.src", "User.m"
 
 def prove_export(text_file, out):
     """the fallback: ../trialexport's proof, with its text step in the kernel"""
@@ -63,51 +63,50 @@ def prove_export(text_file, out):
     if p.returncode != 0 or "nano_prove ok: NanoUser.nano.correct;" not in p.stdout:
         return None
     lines = ["  (the whole program)  Testing/trialexport's proof (rewriting)"]
-    return "PROVED AFTER REWRITING", lines, "P_user", out, "NanoUser.nano.src", "NanoUser.m", "NanoUser.nano.correct"
+    return "PROVED AFTER REWRITING", lines, "P_user", out, "NanoUser.nano.src", "NanoUser.m"
 
-# The two theorems of the page. `exact`: says how much memory is enough. `safe`: no reading rule of nano stands in it.
-THEOREMS = """theorem exact (code : CompiledA) (input : List UInt8) (start : riscv.State) (call : Call)
-    (compiled : compileC (SrcC.mk {src}) = some code)
-    (started : StartCorrect riscv start call code.code input)
-    (memory : memoryNeeded code input ≤ call.workLength)
-    (fits : ({m} input).length ≤ call.outputLength) :
-    ∃ finish, Finishes riscv start call ({m} input) finish :=
-  Trial.on_riscv {thm} code input start call compiled started memory
-    (never_full_rv {src} code input start call ⟨compiled, started, trivial, memory⟩) fits
-
-theorem safe (input : List UInt8) (start : riscv.State) (call : Call)
-    (accepted : mC {src} ≠ [])
-    (started : StartCorrect riscv start call (mC {src}) input)
-    (fits : ({m} input).length ≤ call.outputLength) :
-    (∃ finish, StopsWith riscv oomFlag start call finish) ∨ (∃ finish, Finishes riscv start call ({m} input) finish) := by
-  have compiled : compileC (SrcC.mk {src}) = some ⟨mC {src}, 1, fun inp => [.alloc (spaceC {src} inp)]⟩ := by
-    have small : {src}.length ≤ 2 ^ 20 := by decide
-    unfold compileC; exact if_pos ⟨accepted, small⟩
-  by_cases h : memoryNeeded ⟨mC {src}, 1, fun inp => [.alloc (spaceC {src} inp)]⟩ input ≤ call.workLength
-  · exact .inr (exact _ input start call compiled started h fits)
-  · exact .inl ((C_outcomeO {src} _ input start call ⟨compiled, started, trivial⟩).1 (Nat.lt_of_not_le h))
-"""
-
+# riscv: the compiler as bytes -> bytes, its two theorems, the machine. arm and x86: as in Testing/trialexport/join, not written yet.
 def processor(proof, out):
-    """(the statements, their axioms) or None"""
-    _, _, module, folder, src, m, thm = proof
+    """(the statement, its axioms) or None"""
+    _, _, module, folder, src, m = proof
     if not os.path.exists(J + "/.lake/build/lib/lean/RiscvJoin.olean"):
         return None
     path = lean_path(folder)
-    rc, log = lean(f"{folder}/{module}.lean", path, f"{folder}/{module}.olean")
-    assert rc == 0, log[-3000:]
-    body = THEOREMS.format(src=src, m=m, thm=thm)
-    text = (f"import {module}\nimport RiscvJoin\nopen ExprSpec NanoMain Proven.Top Proven.Top.Alloc\nnamespace Page\n\n{body}\n"
-            "#print axioms exact\n#print axioms safe\n#print axioms NanoMain.C_correctLO\n#print axioms NanoMain.C_outcomeO\nend Page\n")
+    for file, olean in ((f"{folder}/{module}.lean", f"{folder}/{module}.olean"), (H + "/Last.lean", f"{folder}/Last.olean")):
+        rc, log = lean(file, path, olean)
+        assert rc == 0, log[-3000:]
+    statement = f"theorem answer : Rfl.AnswerOrError riscv (fun _ _ _ _ => True) mC {src} {m} :="
+    text = (f"import {module}\nimport Last\nimport Nano.Main.RvTop\nopen ExprSpec NanoMain Proven.Top Proven.Top.Alloc\nnamespace Page\n\n{statement}\n"
+            f"  Rfl.answerOrError C_outcomeO never_full_rv {module_reads(module)} {module_computes(module)} (by decide)\n"
+            "#print axioms answer\n#print axioms NanoMain.C_outcomeO\nend Page\n")
     open(folder + "/Final.lean", "w").write(text)
     rc, log = lean(folder + "/Final.lean", path)
     assert rc == 0, log[-3000:]
     ax = [set(x.replace("\n", "").replace(" ", "").split(",")) for x in re.findall(r"depends on axioms: \[(.*?)\]", log, re.S)]
-    assert len(ax) == 4, log
-    allowed = ax[2] | ax[3] | {"propext", "Classical.choice", "Quot.sound"}
-    assert "sorryAx" not in ax[0] | ax[1] and ax[0] | ax[1] <= allowed, (ax[0] | ax[1]) - allowed
-    statements = re.sub(r" :=( by)?\n(  .*\n?)+", "\n", body)
-    return statements, sorted(ax[0] | ax[1])
+    assert len(ax) == 2, log
+    allowed = ax[1] | {"propext", "Classical.choice", "Quot.sound"}
+    assert "sorryAx" not in ax[0] and ax[0] <= allowed, ax[0] - allowed
+    definition = re.search(r"^/-- \*\*answer or a named error.*?(?=\n\ntheorem)", open(H + "/Last.lean").read(), re.M | re.S)[0]
+    return definition + "\n\n" + statement.removesuffix(" :="), sorted(ax[0])
+
+def module_reads(module):
+    return "User.reads" if module == "Check" else "NanoUser.nano.reads"
+
+def module_computes(module):
+    return "User.computes" if module == "Check" else "(fun input _ => NanoUser.nano.computes input)"
+
+def test_run(m, out):
+    """a concrete run, as a TEST: nano's code on the C interpreter against Lean's `m`"""
+    inp = list(b"hello world\nb a\n")
+    open(out + "/in", "wb").write(bytes(inp))
+    open(out + "/Run.lean", "w").write(open(out + "/user.lean").read() + f'#eval IO.println s!"OUT {{{m} {inp}}}"\n')
+    rc, log = lean(out + "/Run.lean", lean_path())
+    assert rc == 0, log[-3000:]
+    want = bytes(eval(re.search(r"^OUT (\[.*\])$", log, re.M)[1]))
+    p = subprocess.run([out + "/nanorun", out + "/code.bin", out + "/in", out + "/answer", "16"], capture_output=True, text=True, timeout=300)
+    status = int(re.search(r"a0 = (-?\d+)", p.stderr)[1])
+    assert status >= 0 and open(out + "/answer", "rb").read() == want, (status, want, p.stderr)
+    return f"TEST (one run, not a theorem): input {bytes(inp)!r}, 16 MB: status {status}, answer {want[:60]!r}" + (" ..." if len(want) > 60 else "")
 
 def main(program, out):
     out = os.path.abspath(out)
@@ -129,7 +128,7 @@ def main(program, out):
     page += proof[1] if proof else ["  NOT CHECKED: neither rfl, nor rfl after rewriting, nor Testing/trialexport proves the text (see the logs)"]
     page += ["", "THEOREM, in Lean's kernel, for the text above"]
     if top:
-        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1])]
+        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1]), "", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]
     else:
         page += ["  NOT CHECKED: no theorem on the processor" + ("" if proof and code else " (see above)")]
         if proof and code:

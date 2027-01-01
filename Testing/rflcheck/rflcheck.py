@@ -34,10 +34,15 @@ def main(out, files, lean_side=None, in_kernel=False):
     gen = open(out + "/Gen.out").read() + "\nend User\n"
     if in_kernel:
         table = re.search(r"^theorem correct \(read : ExprSpec\.emitXs src = \.ok (.*)\) : Trial\.CodeComputes src (\S+) :=$", gen, re.M)
+        a = re.search(r"^  Rfl\.correct (.*) src (holds_\d+ same_\d+ \(by decide\)) read$", gen, re.M)
+        args = a[1] + " " + a[2]
         gen = gen.replace("import Sound\n", "import Sound\nimport Text\n").removesuffix("\nend User\n") + (
             f'\nrfl_text txt "{out}/text.nano" {table[1]}\n'
-            f"theorem full : Trial.CodeComputes src {table[2]} :=\n"
-            "  correct (show ExprSpec.emitXs src = _ from (show src = txt.src from by decide) ▸ txt.read)\n"
+            f"theorem reads : ExprSpec.emitXs src = .ok {table[1]} := (show src = txt.src from by decide) ▸ txt.read\n"
+            f"theorem computes : ∀ input : List UInt8, input.length < 2 ^ 64 →\n"
+            f"    ExprSpec.Ev (ExprSpec.progOf {table[1]}) [.l input] ExprSpec.mainX (.l ({table[2]} input)) :=\n"
+            f"  Rfl.computes {args}\n"
+            f"theorem full : Trial.CodeComputes src {table[2]} := correct reads\n"
             "#print axioms full\nend User\n")
     defs = [l.split() for l in log.splitlines() if re.match(r"^\d+ «", l)]
     user = {int(i): u for i, _, _, u in defs}
