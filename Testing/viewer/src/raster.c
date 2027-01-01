@@ -110,11 +110,34 @@ void path_begin(Path *p, Raster *r, float a, float b, float c, float d, float e,
     p->x0 = p->y0 = INFINITY;
     p->x1 = p->y1 = -INFINITY;
     p->open = 0;
+    p->nk = 0;
+}
+
+void path_fit(Path *p, float xh, float cap) {
+    p->nk = 0;
+    if (!(xh >= 3 && xh <= FIT_MAX)) return;
+    float xt = floorf(xh + 0.6f);          /* round up from .4 */
+    if (xt / xh > 1.14f || xt / xh < 0.9f) return;
+    p->kin[0] = xh; p->kout[0] = xt; p->nk = 1;
+    if (cap > xh + 1) {
+        float ct = floorf(cap + 0.5f);
+        if (ct > xt) { p->kin[1] = cap; p->kout[1] = ct; p->nk = 2; }
+    }
+}
+
+static float fit(const Path *p, float v) {
+    if (v <= 0) return v;
+    if (v <= p->kin[0]) return v * p->kout[0] / p->kin[0];
+    if (p->nk == 1) return v * p->kout[0] / p->kin[0];
+    if (v >= p->kin[1]) return v + p->kout[1] - p->kin[1];
+    float t = (v - p->kin[0]) / (p->kin[1] - p->kin[0]);
+    return p->kout[0] + t * (p->kout[1] - p->kout[0]);
 }
 
 static void map(const Path *p, float x, float y, float *ox, float *oy) {
     *ox = p->a * x + p->c * y + p->e;
     *oy = p->b * x + p->d * y + p->f;
+    if (p->nk) *oy = p->f - fit(p, p->f - *oy);
 }
 
 static void grow(Path *p, float x, float y) {

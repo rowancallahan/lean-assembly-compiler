@@ -12,10 +12,11 @@ JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 | `src/ttf.c`, `src/type1.c`, `src/font.c` | TrueType and Type 1 outlines, every read checked |
 | `src/painter.c` | letter cache (4 positions per pixel across, whole baselines), x-heights and thin rules on whole rows, pictures area-averaged, a damage rectangle |
 | `src/pdf_reader.c` | the PDF subset |
+| `src/text.c`, `text.h` | text for windows and the terminal: needs only `raster.c`, `ttf.c`, libm; no system calls, no allocation |
 | `src/main.c`, `src/io.c` | the only files that call the system |
 
 Environment: `VIEW_TIME=1` prints times, `VIEW_HINT=0` switches the row fitting
-off, `VIEW_GAMMA=g` blends in v^g (default 1: the stored values; 1.4 and 1.8
+off (rows: x-height up from .4 px, cap height to the nearest), `VIEW_GAMMA=g` blends in v^g (default 1: the stored values; 1.4 and 1.8
 made small dark text thin).
 
 PDF: xref tables and streams, object streams, Flate, ASCII85, ASCIIHex, JPEG,
@@ -28,7 +29,25 @@ shadings, patterns, inline images, dashes, outline text. Clipping paths that
 are not rectangles are cut to their box (named). Strokes have no round or
 pointed joins (not named).
 
+## Times
+
+`make check` (median of 15, one core of a cloud VM), Letter page at 150 dpi,
+2500 to 4200 letters: first 7 to 26 ms (read and paint), again 2 to 4 ms.
+Terminal 80 x 25: about 1.5 ms the first time, under 1 ms again.
+
+## Text (`text.h`)
+
+`text_font` (set up a size in the caller's memory), `text_measure`,
+`text_draw` (fill a rectangle and draw one line into it), and the metrics.
+A fixed-pitch font gets whole-pixel cells. Light text on dark has its middle
+coverage raised (v^0.8). No kerning, ligatures, combining marks or
+right-to-left. Pictures: `pictures/term_*.png` (three schemes, 13/15/20 px,
+JetBrains Mono).
+
 ## Tests
+
+- `make check`: painting again, and repainting 200 random rectangles, gives the
+  same bytes as the full painting; a text draw stays inside its rectangle.
 
 - `testdata/pages/`: five Letter pages made here (LaTeX, LibreOffice,
   reportlab), `make.sh` remakes them, `FONTS.md` has the font licences.

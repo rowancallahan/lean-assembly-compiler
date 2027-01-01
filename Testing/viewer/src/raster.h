@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #define FLAT_TOL 0.04f
+#define FIT_MAX 14.0f      /* fit x-heights up to this many pixels */
 
 typedef struct {
     float *acc;  /* (w + 2) * h cells */
@@ -30,9 +31,17 @@ typedef struct {
     float x, y, sx, sy;          /* current and start point, pixels */
     float x0, y0, x1, y1;        /* bounding box of all points, pixels */
     int open;
+    /* Vertical fitting: heights above the baseline f (pixels) kin[i] move to
+     * kout[i], linearly between; above the last knot everything moves with it;
+     * below the baseline nothing moves.  nk = 0: off. */
+    int nk;
+    float kin[2], kout[2];
 } Path;
 
 void path_begin(Path *p, Raster *r, float a, float b, float c, float d, float e, float f);
+/* Sets the knots for a face with this x-height and cap height, both in pixels
+ * (0 = unknown).  Upright text only; call right after path_begin. */
+void path_fit(Path *p, float xheight, float capheight);
 void path_move(Path *p, float x, float y);
 void path_line(Path *p, float x, float y);
 void path_quad(Path *p, float cx, float cy, float x, float y);

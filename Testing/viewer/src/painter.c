@@ -8,7 +8,6 @@
 #define SLOTS (1u << 14)         /* cache slots */
 #define CACHE_BYTES (16u << 20)  /* coverage bytes before the cache is emptied */
 #define MAX_GLYPH_PX 512         /* larger letters are not cached */
-#define HINT_MAX_XH 14.0f        /* hint x-heights up to this many pixels */
 
 typedef struct {
     const Face *face;
@@ -114,13 +113,6 @@ static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
     if (!(fabsf(k.a) < 1e5f && fabsf(k.b) < 1e5f && fabsf(k.c) < 1e5f && fabsf(k.d) < 1e5f &&
           fabsf(e) < 1e6f && fabsf(f) < 1e6f)) return;
     int upright = fabsf(k.b) < 1e-4f && fabsf(k.c) < 1e-4f;
-    if (upright && p->opt.hint && face->xheight > 0) {
-        float xh = face->xheight * fabsf(k.d);
-        if (xh >= 3 && xh <= HINT_MAX_XH) {
-            float s = roundf(xh) / xh;
-            if (s > 0.9f && s < 1.12f) k.d *= s;
-        }
-    }
     float qx = floorf(e * SUB + 0.5f);
     int px = (int)floorf(qx / SUB);
     k.fx = (uint8_t)((int)qx - px * SUB);
@@ -146,7 +138,8 @@ static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
     float ox = (float)k.fx / SUB, oy = (float)k.fy / SUB;
     Path path;
     /* em units are y up, pixels y down: the matrix already flips */
-    face_outline(face, gid, k.a, k.b, k.c, k.d, ox, oy, NULL, &path);
+    int fit = upright && p->opt.hint;
+    face_outline(face, gid, k.a, k.b, k.c, k.d, ox, oy, fit, NULL, &path);
     if (!(path.x1 > path.x0) || !(path.y1 > path.y0)) return;
     float fl = floorf(path.x0), ft = floorf(path.y0);
     float fw = ceilf(path.x1) - fl, fh = ceilf(path.y1) - ft;
@@ -156,7 +149,7 @@ static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
     scratch(p, w, gh);
     Raster r;
     raster_init(&r, p->acc, w, gh);
-    face_outline(face, gid, k.a, k.b, k.c, k.d, ox - fl, oy - ft, &r, &path);
+    face_outline(face, gid, k.a, k.b, k.c, k.d, ox - fl, oy - ft, fit, &r, &path);
     raster_resolve(&r, p->cov, w, 0);
     composite(p, rgb, W, clip, p->cov, px + (int)fl, py + (int)ft, w, gh, col);
 

@@ -14,7 +14,7 @@ typedef struct Face {
     Ttf ttf;
     Type1Font *t1;
     float m[4];          /* glyph units -> em (y up): x' = m0 x + m2 y, y' = m1 x + m3 y */
-    float xheight;       /* em, 0 = unknown */
+    float xheight, capheight;  /* em, 0 = unknown */
     struct Face *next;
 } Face;
 
@@ -23,7 +23,8 @@ Face *face_new_ttf(const uint8_t *data, size_t len);
 Face *face_new_type1(const uint8_t *data, size_t len, int length1, int length2);
 void face_free_all(Face *first);
 /* Path's matrix must map em units (y up) to pixels. */
+/* fit != 0: put x-height and cap height on whole pixel rows (upright text). */
 void face_outline(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
-                  Raster *r, Path *p);
+                  int fit, Raster *r, Path *p);
 
 #endif

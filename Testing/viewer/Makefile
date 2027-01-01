@@ -12,11 +12,14 @@ view-asan: $(SRC) $(HDR)
 
 asan: view-asan
 clean:
-	rm -f view view-asan paint_test
+	rm -f view view-asan paint_test term_demo
 .PHONY: asan clean check
 
 LIB = $(filter-out src/main.c,$(SRC))
 paint_test: tests/paint_test.c $(LIB) $(HDR)
 	$(CC) $(CFLAGS) tests/paint_test.c $(LIB) -o $@ -lm
-check: paint_test
+check: paint_test term_demo
 	./paint_test testdata/pages/*.pdf
+	./term_demo pictures
+term_demo: tests/term_demo.c src/text.c src/raster.c src/ttf.c src/io.c $(HDR)
+	$(CC) $(CFLAGS) tests/term_demo.c src/text.c src/raster.c src/ttf.c src/io.c -o $@ -lm

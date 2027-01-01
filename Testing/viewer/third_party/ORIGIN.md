@@ -31,3 +31,10 @@ Greek, ligature and a few math code points are kept.
 
 stb_truetype.h is not compiled any more (our `src/ttf.c` checks every read; stb
 says it is not safe for untrusted fonts).
+
+## jetbrains-mono/JetBrainsMono-{Regular,Bold}.ttf
+
+JetBrains Mono 2.304, unchanged, copied from Ubuntu's fonts-jetbrains-mono
+2.304+ds-4. SIL Open Font License 1.1 (the font's own licence field), see
+jetbrains-mono/OFL.txt. Debian's copyright file for that package says
+Apache-2.0; the font files say OFL.

@@ -159,6 +159,9 @@ static void contour(Path *p, const float *x, const float *y, const uint8_t *on, 
     path_close(p);
 }
 
+/* Apart from outline(), so that the point arrays are on the stack only once. */
+static __attribute__((noinline)) void simple(const Ttf *t, size_t s, size_t end, int nc, Path *p, M m);
+
 static void outline(const Ttf *t, int gid, Path *p, M m, int depth, int *budget) {
     size_t s, end;
     if (depth > MAX_DEPTH || (*budget)-- <= 0 || !glyph_span(t, gid, &s, &end)) return;
@@ -191,6 +194,11 @@ static void outline(const Ttf *t, int gid, Path *p, M m, int depth, int *budget)
             if (!(fl & 32)) return;
         }
     }
+    simple(t, s, end, nc, p, m);
+}
+
+static void simple(const Ttf *t, size_t s, size_t end, int nc, Path *p, M m) {
+    size_t o = s + 10;
     if (nc == 0 || o + 2 * (size_t)nc + 2 > end) return;
     int np = (int)u16(t, o + 2 * (size_t)(nc - 1)) + 1;
     if (np > MAX_POINTS) return;
