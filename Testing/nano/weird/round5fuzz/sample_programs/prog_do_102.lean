@@ -1,0 +1,17 @@
+inductive Obj where
+  | empty
+  | solo (v : UInt64)
+  | many (a0 a1 : UInt64)
+def classify (x : List UInt8) (i a b : UInt64) : Option Obj :=
+  if b != (b >>> 4) then some (Obj.empty)
+  else if (11 / a) < 1 then some (Obj.solo (rd x i))
+  else some (Obj.many (rd x (i + 0)) (rd x (i + 1)))
+def value (o : Obj) : UInt64 :=
+  match o with
+  | .empty => 23
+  | .solo v => v + 7
+  | .many a0 a1 => a0 + a1
+def m (x : List UInt8) : List UInt8 :=
+  match classify x 0 (rd x 0) (rd x 1) with
+  | none => put [] 253
+  | some o => put [] (value o)

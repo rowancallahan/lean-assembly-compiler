@@ -1,4 +1,48 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -->
+# Round eleven (the coordinator's "WEIRD round five"): OPTION's new features, adversarial and fuzzed, before release
+
+State: `keep_round1_optionbuild` at exactly `197694670`, the commit the coordinator named for release. Target: what
+is new there — `Option` as a possibly-missing value, `Option` as the result of a loop, constructors with fields,
+both combined, the new status numbers, and a look at lone carriage returns. Two background runs, both against
+real Lean 4.35.0-rc3, both reusing the existing adversarial/generator infrastructure already in the tree
+(`Testing/nano/optionnative/`: `attack.py`, `grid.py`, `sums.py`, `many.py`) rather than building fresh. **No wrong
+accept and no wrong value found, either way.** Full files (programs, expected verdicts, generators, logs) under
+`Testing/nano/weird/round5/` (the fixed list) and `round5fuzz/` (the random run) in this directory.
+
+**Fixed adversarial list** (`round5/programs5.txt`, `expected5.txt`): 48 hand-crafted programs, one per named
+adversarial pattern (field order, shadowing, many-fields-vs-fieldless constructor, nested Option matches,
+Option-of-Option refusals, list/`Buf` in one constructor only, both-branches-same-value, a ~255-constructor enum,
+Lean's own vocabulary as names, notation variants, 12 live locals at a match, loop-threaded Option/struct
+accumulators including a lone-CR input, and the six status-number cases). Lean accepts 38/42 of the main list;
+nano accepts 22/42 (the gap is the known, already-documented restrictions below, not bugs). All 22
+nano-accepted programs, plus all 6 status cases, matched real Lean byte-for-byte on 12 inputs each through the
+real compiled binary (`B2.bin` + `nanorun`).
+
+**Random run** (`round5fuzz/`): 3000 generated programs across 6 axes (Option of a primitive; Option as a loop
+accumulator; Option of a *structure* as a loop accumulator — the rarest combined case asked for; Option of a
+structure, not looped; a fieldless-plus-many-fields constructor mix; the same wrapped in `Option`). Lean accepts
+2759/3000; nano's front end accepts 2506/3000, all a subset of Lean's; every nano-accepted program compiled with
+the real `B2.bin`; 19,036 individual (program × input) runs compared byte-for-byte against real Lean's own
+answer — 19,036/19,036 matched. A separate 255-trial probe of the status-number axis: 217 clean status-0
+successes (all with the right value) and 21 clean ENOMEM (-12) transitions as work memory shrank, never a wrong
+value.
+
+| | What | Shown by | Proposal |
+|---|---|---|---|
+| M1 | **An undocumented ~62-constructor cap, once any constructor in the type has a field — much smaller than the documented 1-255 plain-enum range, and not the same limit.** Bisected on a mixed inductive (N fieldless constructors plus one with a field): nano accepts exactly 62 total constructors, refuses at 63. Unrelated to Lean's own limit (M2) and unrelated to `ENUM_DESIGN.md`'s "1 to 255" rule, which is about plain (all-fieldless) enums only | `round5/programs5.txt`, programs 38-39 (bisection, both run through real Lean, nano's front end, and the real binary; consistent at every point, no wrong accept — this is a real, previously unmeasured ceiling, not a bug) | document the ~62 cap for a mixed (fields-present) inductive next to the existing 1-255 plain-enum range in `ENUM_DESIGN.md`/`NEW_FOR_PROGRAMS.md`, since it is a materially tighter number a reader would otherwise assume doesn't apply |
+| M2 | **Real Lean 4.35.0-rc3 itself refuses a ~255-constructor type once one constructor has a field, independent of nano: "tag for constructor … is too big, this is a limitation of the current runtime."** Bisected Lean's own cutoff: 244 total constructors compiles, 245 fails. So nano's documented 1-255 ceiling for *plain* enums cannot even be compared against real Lean past ~244 once fields are mixed in — Lean's own reference answer stops existing first, before nano's answer is even the interesting question | `round5/programs5.txt` (same bisection programs, run directly through `lake env lean`) | none needed in nano; worth a line in `NEW_FOR_PROGRAMS.md` so a future tester doesn't read a "244 fails in Lean too" result as nano's own bug |
+| M3 | **Status -34 (ERANGE) looks practically unreachable through ordinary use, at either CLI- or random-fuzz granularity.** A work-memory sweep (1-32 MiB, 600,000-byte input/output, with and without Option) jumps straight from -12 (out of memory) to 0 (success) at a single ~1 MiB boundary, never passing through -34 — true even for a bare `def m (x : List UInt8) : List UInt8 := x` with no new features at all, so it is a property of the real compiled `List UInt8` representation's per-byte cost against `OUT_CAP`'s 1/8-of-work-memory fraction, not anything Option/field-specific. Separately, the random fuzzer's own attempt to provoke ERANGE via a `fill`-style output-growing idiom was refused wholesale at the `parse` stage regardless of size (500 or 5000 bytes) — a second `List UInt8`-returning helper besides `m` itself appears to be outside what nano accepts at all, a structural gap in coverage, not a size effect. `NEW_FOR_PROGRAMS.md`'s own -34 example uses a deliberately degenerate (literally 0-byte) output block — a theorem-witness construction, confirmed here to not be reachable at realistic MB-scale sizes through the ordinary CLI or through naive fuzzing | `round5/status.py`, `round5fuzz/run_status.py` and logs | not a bug; worth a note next to -34's documentation that it is a theorem-witness-scale case, not something a realistic program run is likely to hit, so a test suite should construct it deliberately (tiny output block) rather than expect to find it by varying sizes |
+
+Other real restrictions found along the way (already matching `NEW_FOR_PROGRAMS.md`'s "still refused" list or newly
+confirmed, not bugs, kept here for the standing log): a direct type ascription on a match/if scrutinee or arm
+result (`(expr : T)`) is refused where Lean accepts it — an explicit `let v : T := expr; match v with ..` is
+needed first; named-field construction out of declaration order (`{ y := b, x := a }`) is refused though Lean
+accepts it; field names literally `some`/`none` are refused; a `Buf`/`List UInt8` field present in only one
+constructor of a multi-constructor type stays refused; an anonymous-constructor pattern nested inside a `some`
+pattern is refused ("no pattern inside the pattern," per `DotSpec.lean`'s own comment); a structure named `Acc`
+is refused by both Lean and nano for the mundane reason that `Acc` is one of nano's ~2,000 blocklisted top-level
+Lean/Init names, not a single-field-structure bug (renaming to `Solo`/`Ac`/`AccS` all work).
+
 # Round ten: theorems that are too WEAK
 
 For the headline theorems of RISC-V restricted (LeanBox) and of `nano_theorem` itself: replace the

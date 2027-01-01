@@ -1,0 +1,1606 @@
+# programs5.txt -- WEIRD round five: hand-crafted adversarial Option/fields programs
+# Format: entries separated by a line `=== PROGRAM N: <tag> <pattern> ===`, then the program's
+# full Lean source (its own `def m (x : List UInt8) : List UInt8 := ...`), nano's `rd`/`put`/
+# `len`/`len'`/`puts`/Buf primitives used but not redefined (the front end knows them).
+# tag: + nano must accept matching Lean; - nano must refuse; ? either is acceptable, recorded.
+# Programs 1-42 are the main list (weird5.py); the rest (status N) are the status-number /
+# lone-CR axis (status.py). See expected5.txt, same numbering, for every verdict.
+
+=== PROGRAM 1: ? field order: named fields out of declaration order (Lean allows it; does nano?) ===
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option P := some { y := b, x := a }; match q with | none => 1 | some r => r.x * 10 + r.y
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 2: + field order: positional anon-ctor pattern (single-arm match) rebinds with SWAPPED names ===
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let r : P := ⟨a, b⟩; match r with | ⟨y, x⟩ => y * 10 + x
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 3: ? field order: struct update on the field NOT written first in the type ===
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let r : P := ⟨a, b⟩; let q : P := { r with y := 1 }; q.x * 10 + q.y
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 4: + field order: 3-field struct update of only the middle field ===
+structure N where
+  lo : UInt64
+  mid : UInt64
+  hi : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let r : N := ⟨a, 9, b⟩; let q : N := { r with mid := 3 }; q.lo * 100 + q.mid * 10 + q.hi
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 5: + shadow: field named same as an outer local, both live together ===
+structure A where
+  a : UInt64
+  b : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let a2 : A := ⟨a + 1, b⟩; a2.a + a
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 6: + shadow: constructor name reused as its own only field's name ===
+inductive E where
+  | c (c : UInt64)
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match (E.c a) with | .c c => c + 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 7: - shadow: field named `some`, field named `none` on one structure ===
+structure Q where
+  some : UInt64
+  none : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let r : Q := ⟨a, b⟩; r.some * 10 + r.none
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 8: + shadow: match binder reuses the scrutinee's own name ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match o with | none => 0 | some o => o + 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 9: + shadow: loop accumulator's Nat-fuel param named same as a field of its struct accumulator ===
+structure AccS where
+  acc : UInt64
+  tag : UInt64
+def step (acc : Nat) (x : List UInt8) (i : UInt64) (r : AccS) : AccS :=
+  match acc with
+  | 0 => r
+  | k + 1 => step k x (i + 1) ⟨r.acc + rd x i, r.tag⟩
+def m (x : List UInt8) : List UInt8 := put [] (step (len' x) x 0 ⟨0, 9⟩).acc
+
+=== PROGRAM 10: - isolated finding: `Acc` (a real Lean 4 root-namespace name) is refused as a user type name ===
+structure Acc where
+  v : UInt64
+  w : UInt64
+def m (x : List UInt8) : List UInt8 := let r : Acc := ⟨rd x 0, rd x 1⟩; put [] r.v
+
+=== PROGRAM 11: + many-fields ctor (9, the documented cap) beside a zero-field ctor ===
+inductive Big where
+  | full (p q r s t u v w z : UInt64)
+  | empty
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let v : Big := if a < b then Big.full a b a b a b a b a else Big.empty; match v with | .empty => 0 | .full p q r s t u2 v w z => p+q+r+s+t+u2+v+w+z
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 12: - many-fields ctor: ONE past the documented 9-field cap ===
+inductive Big10 where
+  | full (p q r s t u v w z z2 : UInt64)
+  | empty
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let v : Big10 := if a < b then Big10.full a b a b a b a b a b else Big10.empty; match v with | .empty => 0 | .full p q r s t u2 v w z z2 => p+q+r+s+t+u2+v+w+z+z2
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 13: + nested match: o then p then a FRESH Option built from both, matched again ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match o with | none => 0 | some x => match p with | none => x | some y => let d : Option UInt64 := if x < y then some (y - x) else none; match d with | none => x + y | some d => d
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 14: + nested match: p's arm choice depends on the value x extracted from o ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match o with | none => (match p with | none => 1 | some y => y) | some x => match p with | none => x | some y => if x < y then x * 10 + y else y * 10 + x
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 15: - Option of Option: `none` at type Option (Option UInt64) ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option (Option UInt64) := none; 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 16: - Option of Option: `some none` at that type ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option (Option UInt64) := some none; 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 17: - Option of Option: as a structure field's declared type ===
+structure Q where
+  oo : Option (Option UInt64)
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 18: - looks like nested Option but is a real type mismatch Lean itself refuses ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option UInt64 := some (some a); 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 19: ? NOT nested Option: two structs each with a single Option layer, Option-wrapped again ===
+structure R2 where
+  v : Option UInt64
+structure R where
+  r2 : Option R2
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let r2 : R2 := ⟨some a⟩; let q : Option R := some ⟨some r2⟩; match q with | none => 0 | some r => match r.r2 with | none => 1 | some s => match s.v with | none => 2 | some v => v
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 20: - Buf field in only one constructor of a 2-constructor inductive ===
+inductive WithBuf where
+  | withB (b : Buf) (n : UInt64)
+  | empty
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match (WithBuf.empty : WithBuf) with | .empty => 0 | .withB b n => n
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 21: - List UInt8 field in only one constructor of a 2-constructor inductive ===
+inductive WithL where
+  | withL (l : List UInt8)
+  | empty
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match (WithL.empty : WithL) with | .empty => 0 | .withL l => (len' l).toUInt64
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 22: - `none : Option O` where O is a (single-ctor) structure with a Buf field ===
+structure WithBuf2 where
+  b : Buf
+  n : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option WithBuf2 := none; 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 23: + control: Option of a structure WITHOUT a list/Buf field accepts fine ===
+structure Entry where
+  key : UInt64
+  val : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option Entry := if a < b then none else some ⟨a, b⟩; match q with | none => 255 | some e => e.key * 10 + e.val
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 24: + same value via different arithmetic in each arm (trap for wrong dead-branch elim) ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match o with | none => 3 + 4 | some x => 2 * 2 + 3
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 25: + same structure value from each arm, built via cancelling arithmetic ===
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : P := match o with | none => ⟨a - a + 5, b - b + 9⟩ | some x => ⟨x - x + 5, 9⟩; q.x * 10 + q.y
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 26: + same Option value (`some 42`) from each arm via different expressions ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option UInt64 := match o with | none => some 42 | some x => some (6 * 7); match q with | none => 0 | some v => v
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 27: ? parameter literally named `none`, used as an ordinary UInt64 ===
+def f (none : UInt64) : UInt64 := none + 1
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 28: ? a def named `some` shadowing the constructor, then bare `some 5` used ===
+def some (x : UInt64) : UInt64 := x + 100
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := f 5 + (some a)
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 29: - a type literally named `some` (lowercase) ===
+structure some where
+  x : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 30: + `<|` inside `some`, value also used after a loop-ish if ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option UInt64 := some <| (if a < b then a else b) + 1; match q with | none => 1 | some v => v
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 31: + real `.none` / `.some` dot-notation for Option itself (not a custom type) ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let q : Option UInt64 := if a < b then .none else .some a; match q with | none => 1 | some v => v
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 32: ? chained structure update: `{ { r with x := .. } with y := .. }` ===
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let r : P := ⟨a, b⟩; let q := { { r with x := 1 } with y := 2 }; q.x * 10 + q.y
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 33: - anonymous-constructor pattern NESTED inside a `some` pattern (pattern inside a pattern) ===
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := match (some ⟨a, b⟩ : Option P) with | none => 0 | some ⟨px, py⟩ => px + py
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 34: ? zero-field structure built and matched with `⟨⟩` ===
+structure Z where
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let z : Z := ⟨⟩; match z with | ⟨⟩ => 1
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 35: + 12 simultaneously-live locals, all still needed after a match on an Option ===
+def g (a b : UInt64) (o p : Option UInt64) : UInt64 := let v1 := a + 1; let v2 := v1 * 2; let v3 := v2 + b; let v4 := v3 * 3; let v5 := v4 + a; let v6 := v5 * 5; let v7 := v6 + b; let v8 := v7 * 7; let v9 := v8 + a; let v10 := v9 * 11; let v11 := v10 + b; let v12 := v11 * 13; let w : UInt64 := match o with | none => 1 | some x => x; v1*2+v2*3+v3*5+v4*7+v5*11+v6*13+v7*17+v8*19+v9*23+v10*29+v11*31+v12*37+w
+def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (if rd x 0 < 2 then none else some (rd x 1)) none)) (g (rd x 1) (rd x 0) none (if rd x 1 < 2 then none else some 7))
+
+=== PROGRAM 36: ? real Lean itself refuses ~255 ctors once ONE has a field (runtime tag limit, not nano's doing) ===
+inductive Big255 where
+  | k0
+  | k1
+  | k2
+  | k3
+  | k4
+  | k5
+  | k6
+  | k7
+  | k8
+  | k9
+  | k10
+  | k11
+  | k12
+  | k13
+  | k14
+  | k15
+  | k16
+  | k17
+  | k18
+  | k19
+  | k20
+  | k21
+  | k22
+  | k23
+  | k24
+  | k25
+  | k26
+  | k27
+  | k28
+  | k29
+  | k30
+  | k31
+  | k32
+  | k33
+  | k34
+  | k35
+  | k36
+  | k37
+  | k38
+  | k39
+  | k40
+  | k41
+  | k42
+  | k43
+  | k44
+  | k45
+  | k46
+  | k47
+  | k48
+  | k49
+  | k50
+  | k51
+  | k52
+  | k53
+  | k54
+  | k55
+  | k56
+  | k57
+  | k58
+  | k59
+  | k60
+  | k61
+  | k62
+  | k63
+  | k64
+  | k65
+  | k66
+  | k67
+  | k68
+  | k69
+  | k70
+  | k71
+  | k72
+  | k73
+  | k74
+  | k75
+  | k76
+  | k77
+  | k78
+  | k79
+  | k80
+  | k81
+  | k82
+  | k83
+  | k84
+  | k85
+  | k86
+  | k87
+  | k88
+  | k89
+  | k90
+  | k91
+  | k92
+  | k93
+  | k94
+  | k95
+  | k96
+  | k97
+  | k98
+  | k99
+  | k100
+  | k101
+  | k102
+  | k103
+  | k104
+  | k105
+  | k106
+  | k107
+  | k108
+  | k109
+  | k110
+  | k111
+  | k112
+  | k113
+  | k114
+  | k115
+  | k116
+  | k117
+  | k118
+  | k119
+  | k120
+  | k121
+  | k122
+  | k123
+  | k124
+  | k125
+  | k126
+  | k127
+  | k128
+  | k129
+  | k130
+  | k131
+  | k132
+  | k133
+  | k134
+  | k135
+  | k136
+  | k137
+  | k138
+  | k139
+  | k140
+  | k141
+  | k142
+  | k143
+  | k144
+  | k145
+  | k146
+  | k147
+  | k148
+  | k149
+  | k150
+  | k151
+  | k152
+  | k153
+  | k154
+  | k155
+  | k156
+  | k157
+  | k158
+  | k159
+  | k160
+  | k161
+  | k162
+  | k163
+  | k164
+  | k165
+  | k166
+  | k167
+  | k168
+  | k169
+  | k170
+  | k171
+  | k172
+  | k173
+  | k174
+  | k175
+  | k176
+  | k177
+  | k178
+  | k179
+  | k180
+  | k181
+  | k182
+  | k183
+  | k184
+  | k185
+  | k186
+  | k187
+  | k188
+  | k189
+  | k190
+  | k191
+  | k192
+  | k193
+  | k194
+  | k195
+  | k196
+  | k197
+  | k198
+  | k199
+  | k200
+  | k201
+  | k202
+  | k203
+  | k204
+  | k205
+  | k206
+  | k207
+  | k208
+  | k209
+  | k210
+  | k211
+  | k212
+  | k213
+  | k214
+  | k215
+  | k216
+  | k217
+  | k218
+  | k219
+  | k220
+  | k221
+  | k222
+  | k223
+  | k224
+  | k225
+  | k226
+  | k227
+  | k228
+  | k229
+  | k230
+  | k231
+  | k232
+  | k233
+  | k234
+  | k235
+  | k236
+  | k237
+  | k238
+  | k239
+  | k240
+  | k241
+  | k242
+  | k243
+  | k244
+  | k245
+  | k246
+  | k247
+  | k248
+  | k249
+  | k250
+  | k251
+  | k252
+  | k253
+  | kF (v : UInt64)
+def val (o : Big255) : UInt64 :=
+  match o with
+  | .k0 => 1
+  | .k1 => 0
+  | .k2 => 0
+  | .k3 => 0
+  | .k4 => 0
+  | .k5 => 0
+  | .k6 => 0
+  | .k7 => 0
+  | .k8 => 0
+  | .k9 => 0
+  | .k10 => 0
+  | .k11 => 0
+  | .k12 => 0
+  | .k13 => 0
+  | .k14 => 0
+  | .k15 => 0
+  | .k16 => 0
+  | .k17 => 0
+  | .k18 => 0
+  | .k19 => 0
+  | .k20 => 0
+  | .k21 => 0
+  | .k22 => 0
+  | .k23 => 0
+  | .k24 => 0
+  | .k25 => 0
+  | .k26 => 0
+  | .k27 => 0
+  | .k28 => 0
+  | .k29 => 0
+  | .k30 => 0
+  | .k31 => 0
+  | .k32 => 0
+  | .k33 => 0
+  | .k34 => 0
+  | .k35 => 0
+  | .k36 => 0
+  | .k37 => 0
+  | .k38 => 0
+  | .k39 => 0
+  | .k40 => 0
+  | .k41 => 0
+  | .k42 => 0
+  | .k43 => 0
+  | .k44 => 0
+  | .k45 => 0
+  | .k46 => 0
+  | .k47 => 0
+  | .k48 => 0
+  | .k49 => 0
+  | .k50 => 0
+  | .k51 => 0
+  | .k52 => 0
+  | .k53 => 0
+  | .k54 => 0
+  | .k55 => 0
+  | .k56 => 0
+  | .k57 => 0
+  | .k58 => 0
+  | .k59 => 0
+  | .k60 => 0
+  | .k61 => 0
+  | .k62 => 0
+  | .k63 => 0
+  | .k64 => 0
+  | .k65 => 0
+  | .k66 => 0
+  | .k67 => 0
+  | .k68 => 0
+  | .k69 => 0
+  | .k70 => 0
+  | .k71 => 0
+  | .k72 => 0
+  | .k73 => 0
+  | .k74 => 0
+  | .k75 => 0
+  | .k76 => 0
+  | .k77 => 0
+  | .k78 => 0
+  | .k79 => 0
+  | .k80 => 0
+  | .k81 => 0
+  | .k82 => 0
+  | .k83 => 0
+  | .k84 => 0
+  | .k85 => 0
+  | .k86 => 0
+  | .k87 => 0
+  | .k88 => 0
+  | .k89 => 0
+  | .k90 => 0
+  | .k91 => 0
+  | .k92 => 0
+  | .k93 => 0
+  | .k94 => 0
+  | .k95 => 0
+  | .k96 => 0
+  | .k97 => 0
+  | .k98 => 0
+  | .k99 => 0
+  | .k100 => 0
+  | .k101 => 0
+  | .k102 => 0
+  | .k103 => 0
+  | .k104 => 0
+  | .k105 => 0
+  | .k106 => 0
+  | .k107 => 0
+  | .k108 => 0
+  | .k109 => 0
+  | .k110 => 0
+  | .k111 => 0
+  | .k112 => 0
+  | .k113 => 0
+  | .k114 => 0
+  | .k115 => 0
+  | .k116 => 0
+  | .k117 => 0
+  | .k118 => 0
+  | .k119 => 0
+  | .k120 => 0
+  | .k121 => 0
+  | .k122 => 0
+  | .k123 => 0
+  | .k124 => 0
+  | .k125 => 0
+  | .k126 => 0
+  | .k127 => 0
+  | .k128 => 0
+  | .k129 => 0
+  | .k130 => 0
+  | .k131 => 0
+  | .k132 => 0
+  | .k133 => 0
+  | .k134 => 0
+  | .k135 => 0
+  | .k136 => 0
+  | .k137 => 0
+  | .k138 => 0
+  | .k139 => 0
+  | .k140 => 0
+  | .k141 => 0
+  | .k142 => 0
+  | .k143 => 0
+  | .k144 => 0
+  | .k145 => 0
+  | .k146 => 0
+  | .k147 => 0
+  | .k148 => 0
+  | .k149 => 0
+  | .k150 => 0
+  | .k151 => 0
+  | .k152 => 0
+  | .k153 => 0
+  | .k154 => 0
+  | .k155 => 0
+  | .k156 => 0
+  | .k157 => 0
+  | .k158 => 0
+  | .k159 => 0
+  | .k160 => 0
+  | .k161 => 0
+  | .k162 => 0
+  | .k163 => 0
+  | .k164 => 0
+  | .k165 => 0
+  | .k166 => 0
+  | .k167 => 0
+  | .k168 => 0
+  | .k169 => 0
+  | .k170 => 0
+  | .k171 => 0
+  | .k172 => 0
+  | .k173 => 0
+  | .k174 => 0
+  | .k175 => 0
+  | .k176 => 0
+  | .k177 => 0
+  | .k178 => 0
+  | .k179 => 0
+  | .k180 => 0
+  | .k181 => 0
+  | .k182 => 0
+  | .k183 => 0
+  | .k184 => 0
+  | .k185 => 0
+  | .k186 => 0
+  | .k187 => 0
+  | .k188 => 0
+  | .k189 => 0
+  | .k190 => 0
+  | .k191 => 0
+  | .k192 => 0
+  | .k193 => 0
+  | .k194 => 0
+  | .k195 => 0
+  | .k196 => 0
+  | .k197 => 0
+  | .k198 => 0
+  | .k199 => 0
+  | .k200 => 0
+  | .k201 => 0
+  | .k202 => 0
+  | .k203 => 0
+  | .k204 => 0
+  | .k205 => 0
+  | .k206 => 0
+  | .k207 => 0
+  | .k208 => 0
+  | .k209 => 0
+  | .k210 => 0
+  | .k211 => 0
+  | .k212 => 0
+  | .k213 => 0
+  | .k214 => 0
+  | .k215 => 0
+  | .k216 => 0
+  | .k217 => 0
+  | .k218 => 0
+  | .k219 => 0
+  | .k220 => 0
+  | .k221 => 0
+  | .k222 => 0
+  | .k223 => 0
+  | .k224 => 0
+  | .k225 => 0
+  | .k226 => 0
+  | .k227 => 0
+  | .k228 => 0
+  | .k229 => 0
+  | .k230 => 0
+  | .k231 => 0
+  | .k232 => 0
+  | .k233 => 0
+  | .k234 => 0
+  | .k235 => 0
+  | .k236 => 0
+  | .k237 => 0
+  | .k238 => 0
+  | .k239 => 0
+  | .k240 => 0
+  | .k241 => 0
+  | .k242 => 0
+  | .k243 => 0
+  | .k244 => 0
+  | .k245 => 0
+  | .k246 => 0
+  | .k247 => 0
+  | .k248 => 0
+  | .k249 => 0
+  | .k250 => 0
+  | .k251 => 0
+  | .k252 => 0
+  | .k253 => 0
+  | .kF v => v + 2
+def m (x : List UInt8) : List UInt8 := let a := rd x 0; let b := rd x 1; put [] (val (if a < 250 then Big255.k0 else Big255.kF a))
+
+=== PROGRAM 37: - 256 constructors, one past the documented 1..255 cap (regression, plain enum) ===
+inductive Big255 where
+  | k0
+  | k1
+  | k2
+  | k3
+  | k4
+  | k5
+  | k6
+  | k7
+  | k8
+  | k9
+  | k10
+  | k11
+  | k12
+  | k13
+  | k14
+  | k15
+  | k16
+  | k17
+  | k18
+  | k19
+  | k20
+  | k21
+  | k22
+  | k23
+  | k24
+  | k25
+  | k26
+  | k27
+  | k28
+  | k29
+  | k30
+  | k31
+  | k32
+  | k33
+  | k34
+  | k35
+  | k36
+  | k37
+  | k38
+  | k39
+  | k40
+  | k41
+  | k42
+  | k43
+  | k44
+  | k45
+  | k46
+  | k47
+  | k48
+  | k49
+  | k50
+  | k51
+  | k52
+  | k53
+  | k54
+  | k55
+  | k56
+  | k57
+  | k58
+  | k59
+  | k60
+  | k61
+  | k62
+  | k63
+  | k64
+  | k65
+  | k66
+  | k67
+  | k68
+  | k69
+  | k70
+  | k71
+  | k72
+  | k73
+  | k74
+  | k75
+  | k76
+  | k77
+  | k78
+  | k79
+  | k80
+  | k81
+  | k82
+  | k83
+  | k84
+  | k85
+  | k86
+  | k87
+  | k88
+  | k89
+  | k90
+  | k91
+  | k92
+  | k93
+  | k94
+  | k95
+  | k96
+  | k97
+  | k98
+  | k99
+  | k100
+  | k101
+  | k102
+  | k103
+  | k104
+  | k105
+  | k106
+  | k107
+  | k108
+  | k109
+  | k110
+  | k111
+  | k112
+  | k113
+  | k114
+  | k115
+  | k116
+  | k117
+  | k118
+  | k119
+  | k120
+  | k121
+  | k122
+  | k123
+  | k124
+  | k125
+  | k126
+  | k127
+  | k128
+  | k129
+  | k130
+  | k131
+  | k132
+  | k133
+  | k134
+  | k135
+  | k136
+  | k137
+  | k138
+  | k139
+  | k140
+  | k141
+  | k142
+  | k143
+  | k144
+  | k145
+  | k146
+  | k147
+  | k148
+  | k149
+  | k150
+  | k151
+  | k152
+  | k153
+  | k154
+  | k155
+  | k156
+  | k157
+  | k158
+  | k159
+  | k160
+  | k161
+  | k162
+  | k163
+  | k164
+  | k165
+  | k166
+  | k167
+  | k168
+  | k169
+  | k170
+  | k171
+  | k172
+  | k173
+  | k174
+  | k175
+  | k176
+  | k177
+  | k178
+  | k179
+  | k180
+  | k181
+  | k182
+  | k183
+  | k184
+  | k185
+  | k186
+  | k187
+  | k188
+  | k189
+  | k190
+  | k191
+  | k192
+  | k193
+  | k194
+  | k195
+  | k196
+  | k197
+  | k198
+  | k199
+  | k200
+  | k201
+  | k202
+  | k203
+  | k204
+  | k205
+  | k206
+  | k207
+  | k208
+  | k209
+  | k210
+  | k211
+  | k212
+  | k213
+  | k214
+  | k215
+  | k216
+  | k217
+  | k218
+  | k219
+  | k220
+  | k221
+  | k222
+  | k223
+  | k224
+  | k225
+  | k226
+  | k227
+  | k228
+  | k229
+  | k230
+  | k231
+  | k232
+  | k233
+  | k234
+  | k235
+  | k236
+  | k237
+  | k238
+  | k239
+  | k240
+  | k241
+  | k242
+  | k243
+  | k244
+  | k245
+  | k246
+  | k247
+  | k248
+  | k249
+  | k250
+  | k251
+  | k252
+  | k253
+  | k254
+  | k255
+def val (o : Big255) : UInt64 :=
+  match o with
+  | .k0 => 1
+  | .k1 => 0
+  | .k2 => 0
+  | .k3 => 0
+  | .k4 => 0
+  | .k5 => 0
+  | .k6 => 0
+  | .k7 => 0
+  | .k8 => 0
+  | .k9 => 0
+  | .k10 => 0
+  | .k11 => 0
+  | .k12 => 0
+  | .k13 => 0
+  | .k14 => 0
+  | .k15 => 0
+  | .k16 => 0
+  | .k17 => 0
+  | .k18 => 0
+  | .k19 => 0
+  | .k20 => 0
+  | .k21 => 0
+  | .k22 => 0
+  | .k23 => 0
+  | .k24 => 0
+  | .k25 => 0
+  | .k26 => 0
+  | .k27 => 0
+  | .k28 => 0
+  | .k29 => 0
+  | .k30 => 0
+  | .k31 => 0
+  | .k32 => 0
+  | .k33 => 0
+  | .k34 => 0
+  | .k35 => 0
+  | .k36 => 0
+  | .k37 => 0
+  | .k38 => 0
+  | .k39 => 0
+  | .k40 => 0
+  | .k41 => 0
+  | .k42 => 0
+  | .k43 => 0
+  | .k44 => 0
+  | .k45 => 0
+  | .k46 => 0
+  | .k47 => 0
+  | .k48 => 0
+  | .k49 => 0
+  | .k50 => 0
+  | .k51 => 0
+  | .k52 => 0
+  | .k53 => 0
+  | .k54 => 0
+  | .k55 => 0
+  | .k56 => 0
+  | .k57 => 0
+  | .k58 => 0
+  | .k59 => 0
+  | .k60 => 0
+  | .k61 => 0
+  | .k62 => 0
+  | .k63 => 0
+  | .k64 => 0
+  | .k65 => 0
+  | .k66 => 0
+  | .k67 => 0
+  | .k68 => 0
+  | .k69 => 0
+  | .k70 => 0
+  | .k71 => 0
+  | .k72 => 0
+  | .k73 => 0
+  | .k74 => 0
+  | .k75 => 0
+  | .k76 => 0
+  | .k77 => 0
+  | .k78 => 0
+  | .k79 => 0
+  | .k80 => 0
+  | .k81 => 0
+  | .k82 => 0
+  | .k83 => 0
+  | .k84 => 0
+  | .k85 => 0
+  | .k86 => 0
+  | .k87 => 0
+  | .k88 => 0
+  | .k89 => 0
+  | .k90 => 0
+  | .k91 => 0
+  | .k92 => 0
+  | .k93 => 0
+  | .k94 => 0
+  | .k95 => 0
+  | .k96 => 0
+  | .k97 => 0
+  | .k98 => 0
+  | .k99 => 0
+  | .k100 => 0
+  | .k101 => 0
+  | .k102 => 0
+  | .k103 => 0
+  | .k104 => 0
+  | .k105 => 0
+  | .k106 => 0
+  | .k107 => 0
+  | .k108 => 0
+  | .k109 => 0
+  | .k110 => 0
+  | .k111 => 0
+  | .k112 => 0
+  | .k113 => 0
+  | .k114 => 0
+  | .k115 => 0
+  | .k116 => 0
+  | .k117 => 0
+  | .k118 => 0
+  | .k119 => 0
+  | .k120 => 0
+  | .k121 => 0
+  | .k122 => 0
+  | .k123 => 0
+  | .k124 => 0
+  | .k125 => 0
+  | .k126 => 0
+  | .k127 => 0
+  | .k128 => 0
+  | .k129 => 0
+  | .k130 => 0
+  | .k131 => 0
+  | .k132 => 0
+  | .k133 => 0
+  | .k134 => 0
+  | .k135 => 0
+  | .k136 => 0
+  | .k137 => 0
+  | .k138 => 0
+  | .k139 => 0
+  | .k140 => 0
+  | .k141 => 0
+  | .k142 => 0
+  | .k143 => 0
+  | .k144 => 0
+  | .k145 => 0
+  | .k146 => 0
+  | .k147 => 0
+  | .k148 => 0
+  | .k149 => 0
+  | .k150 => 0
+  | .k151 => 0
+  | .k152 => 0
+  | .k153 => 0
+  | .k154 => 0
+  | .k155 => 0
+  | .k156 => 0
+  | .k157 => 0
+  | .k158 => 0
+  | .k159 => 0
+  | .k160 => 0
+  | .k161 => 0
+  | .k162 => 0
+  | .k163 => 0
+  | .k164 => 0
+  | .k165 => 0
+  | .k166 => 0
+  | .k167 => 0
+  | .k168 => 0
+  | .k169 => 0
+  | .k170 => 0
+  | .k171 => 0
+  | .k172 => 0
+  | .k173 => 0
+  | .k174 => 0
+  | .k175 => 0
+  | .k176 => 0
+  | .k177 => 0
+  | .k178 => 0
+  | .k179 => 0
+  | .k180 => 0
+  | .k181 => 0
+  | .k182 => 0
+  | .k183 => 0
+  | .k184 => 0
+  | .k185 => 0
+  | .k186 => 0
+  | .k187 => 0
+  | .k188 => 0
+  | .k189 => 0
+  | .k190 => 0
+  | .k191 => 0
+  | .k192 => 0
+  | .k193 => 0
+  | .k194 => 0
+  | .k195 => 0
+  | .k196 => 0
+  | .k197 => 0
+  | .k198 => 0
+  | .k199 => 0
+  | .k200 => 0
+  | .k201 => 0
+  | .k202 => 0
+  | .k203 => 0
+  | .k204 => 0
+  | .k205 => 0
+  | .k206 => 0
+  | .k207 => 0
+  | .k208 => 0
+  | .k209 => 0
+  | .k210 => 0
+  | .k211 => 0
+  | .k212 => 0
+  | .k213 => 0
+  | .k214 => 0
+  | .k215 => 0
+  | .k216 => 0
+  | .k217 => 0
+  | .k218 => 0
+  | .k219 => 0
+  | .k220 => 0
+  | .k221 => 0
+  | .k222 => 0
+  | .k223 => 0
+  | .k224 => 0
+  | .k225 => 0
+  | .k226 => 0
+  | .k227 => 0
+  | .k228 => 0
+  | .k229 => 0
+  | .k230 => 0
+  | .k231 => 0
+  | .k232 => 0
+  | .k233 => 0
+  | .k234 => 0
+  | .k235 => 0
+  | .k236 => 0
+  | .k237 => 0
+  | .k238 => 0
+  | .k239 => 0
+  | .k240 => 0
+  | .k241 => 0
+  | .k242 => 0
+  | .k243 => 0
+  | .k244 => 0
+  | .k245 => 0
+  | .k246 => 0
+  | .k247 => 0
+  | .k248 => 0
+  | .k249 => 0
+  | .k250 => 0
+  | .k251 => 0
+  | .k252 => 0
+  | .k253 => 0
+  | .k254 => 0
+  | .k255 => 0
+def m (x : List UInt8) : List UInt8 := let a := rd x 0; let b := rd x 1; put [] (val (if a < 250 then Big255.k0 else Big255.k1))
+
+=== PROGRAM 38: + undocumented boundary found by bisection: 62 total ctors, one with a field, nano's own cap ===
+inductive Big255 where
+  | k0
+  | k1
+  | k2
+  | k3
+  | k4
+  | k5
+  | k6
+  | k7
+  | k8
+  | k9
+  | k10
+  | k11
+  | k12
+  | k13
+  | k14
+  | k15
+  | k16
+  | k17
+  | k18
+  | k19
+  | k20
+  | k21
+  | k22
+  | k23
+  | k24
+  | k25
+  | k26
+  | k27
+  | k28
+  | k29
+  | k30
+  | k31
+  | k32
+  | k33
+  | k34
+  | k35
+  | k36
+  | k37
+  | k38
+  | k39
+  | k40
+  | k41
+  | k42
+  | k43
+  | k44
+  | k45
+  | k46
+  | k47
+  | k48
+  | k49
+  | k50
+  | k51
+  | k52
+  | k53
+  | k54
+  | k55
+  | k56
+  | k57
+  | k58
+  | k59
+  | k60
+  | kF (v : UInt64)
+def val (o : Big255) : UInt64 :=
+  match o with
+  | .k0 => 1
+  | .k1 => 0
+  | .k2 => 0
+  | .k3 => 0
+  | .k4 => 0
+  | .k5 => 0
+  | .k6 => 0
+  | .k7 => 0
+  | .k8 => 0
+  | .k9 => 0
+  | .k10 => 0
+  | .k11 => 0
+  | .k12 => 0
+  | .k13 => 0
+  | .k14 => 0
+  | .k15 => 0
+  | .k16 => 0
+  | .k17 => 0
+  | .k18 => 0
+  | .k19 => 0
+  | .k20 => 0
+  | .k21 => 0
+  | .k22 => 0
+  | .k23 => 0
+  | .k24 => 0
+  | .k25 => 0
+  | .k26 => 0
+  | .k27 => 0
+  | .k28 => 0
+  | .k29 => 0
+  | .k30 => 0
+  | .k31 => 0
+  | .k32 => 0
+  | .k33 => 0
+  | .k34 => 0
+  | .k35 => 0
+  | .k36 => 0
+  | .k37 => 0
+  | .k38 => 0
+  | .k39 => 0
+  | .k40 => 0
+  | .k41 => 0
+  | .k42 => 0
+  | .k43 => 0
+  | .k44 => 0
+  | .k45 => 0
+  | .k46 => 0
+  | .k47 => 0
+  | .k48 => 0
+  | .k49 => 0
+  | .k50 => 0
+  | .k51 => 0
+  | .k52 => 0
+  | .k53 => 0
+  | .k54 => 0
+  | .k55 => 0
+  | .k56 => 0
+  | .k57 => 0
+  | .k58 => 0
+  | .k59 => 0
+  | .k60 => 0
+  | .kF v => v + 2
+def m (x : List UInt8) : List UInt8 := let a := rd x 0; let b := rd x 1; put [] (val (if a < 61 then Big255.k0 else Big255.kF a))
+
+=== PROGRAM 39: - same boundary, ONE past it: 63 total ctors, one with a field -> nano refuses (not a Lean limit: Lean accepts 63 fine, only balks near 244-245) ===
+inductive Big255 where
+  | k0
+  | k1
+  | k2
+  | k3
+  | k4
+  | k5
+  | k6
+  | k7
+  | k8
+  | k9
+  | k10
+  | k11
+  | k12
+  | k13
+  | k14
+  | k15
+  | k16
+  | k17
+  | k18
+  | k19
+  | k20
+  | k21
+  | k22
+  | k23
+  | k24
+  | k25
+  | k26
+  | k27
+  | k28
+  | k29
+  | k30
+  | k31
+  | k32
+  | k33
+  | k34
+  | k35
+  | k36
+  | k37
+  | k38
+  | k39
+  | k40
+  | k41
+  | k42
+  | k43
+  | k44
+  | k45
+  | k46
+  | k47
+  | k48
+  | k49
+  | k50
+  | k51
+  | k52
+  | k53
+  | k54
+  | k55
+  | k56
+  | k57
+  | k58
+  | k59
+  | k60
+  | k61
+  | kF (v : UInt64)
+def val (o : Big255) : UInt64 :=
+  match o with
+  | .k0 => 1
+  | .k1 => 0
+  | .k2 => 0
+  | .k3 => 0
+  | .k4 => 0
+  | .k5 => 0
+  | .k6 => 0
+  | .k7 => 0
+  | .k8 => 0
+  | .k9 => 0
+  | .k10 => 0
+  | .k11 => 0
+  | .k12 => 0
+  | .k13 => 0
+  | .k14 => 0
+  | .k15 => 0
+  | .k16 => 0
+  | .k17 => 0
+  | .k18 => 0
+  | .k19 => 0
+  | .k20 => 0
+  | .k21 => 0
+  | .k22 => 0
+  | .k23 => 0
+  | .k24 => 0
+  | .k25 => 0
+  | .k26 => 0
+  | .k27 => 0
+  | .k28 => 0
+  | .k29 => 0
+  | .k30 => 0
+  | .k31 => 0
+  | .k32 => 0
+  | .k33 => 0
+  | .k34 => 0
+  | .k35 => 0
+  | .k36 => 0
+  | .k37 => 0
+  | .k38 => 0
+  | .k39 => 0
+  | .k40 => 0
+  | .k41 => 0
+  | .k42 => 0
+  | .k43 => 0
+  | .k44 => 0
+  | .k45 => 0
+  | .k46 => 0
+  | .k47 => 0
+  | .k48 => 0
+  | .k49 => 0
+  | .k50 => 0
+  | .k51 => 0
+  | .k52 => 0
+  | .k53 => 0
+  | .k54 => 0
+  | .k55 => 0
+  | .k56 => 0
+  | .k57 => 0
+  | .k58 => 0
+  | .k59 => 0
+  | .k60 => 0
+  | .k61 => 0
+  | .kF v => v + 2
+def m (x : List UInt8) : List UInt8 := let a := rd x 0; let b := rd x 1; put [] (val (if a < 62 then Big255.k0 else Big255.kF a))
+
+=== PROGRAM 40: + loop: struct-with-fields accumulator (running min & max) threaded across iterations ===
+structure MM where
+  mn : UInt64
+  mx : UInt64
+def scan : Nat -> List UInt8 -> UInt64 -> MM -> MM
+  | 0, _, _, acc => acc
+  | n + 1, x, i, acc =>
+    let v := rd x i
+    let acc2 : MM := if v < acc.mn then { acc with mn := v } else acc
+    let acc3 : MM := if acc2.mx < v then { acc2 with mx := v } else acc2
+    scan n x (i + 1) acc3
+def m (x : List UInt8) : List UInt8 :=
+  let r := scan (len' x) x 0 ⟨255, 0⟩
+  put (put [] r.mn) r.mx
+
+=== PROGRAM 41: + loop: Option-of-struct accumulator that must SURVIVE unchanged across failing steps ===
+structure Acc2 where
+  sum : UInt64
+  cnt : UInt64
+def step : Nat -> List UInt8 -> UInt64 -> Option Acc2 -> Option Acc2
+  | 0, _, _, acc => acc
+  | n + 1, x, i, acc =>
+    let v := rd x i
+    match acc with
+    | none => step n x (i + 1) (if v < 5 then none else some ⟨v, 1⟩)
+    | some r => step n x (i + 1) (if v < 5 then some r else some ⟨r.sum + v, r.cnt + 1⟩)
+def m (x : List UInt8) : List UInt8 :=
+  match step (len' x) x 0 none with
+  | none => put [] 255
+  | some r => put (put [] r.sum) r.cnt
+
+=== PROGRAM 42: + loop: Option UInt64 accumulator that finds the position of the first lone CR (13 not followed by 10) ===
+def scan : Nat -> List UInt8 -> UInt64 -> Option UInt64 -> Option UInt64
+  | 0, _, _, acc => acc
+  | n + 1, x, i, acc =>
+    match acc with
+    | some p => scan n x (i + 1) (some p)
+    | none =>
+      if rd x i == 13 && rd x (i + 1) != 10 then scan n x (i + 1) (some i)
+      else scan n x (i + 1) none
+def m (x : List UInt8) : List UInt8 :=
+  match scan (len' x) x 0 none with
+  | none => put [] 255
+  | some p => put [] p
+
+
+# ---- status-number cases (status.py); each run with its own work_MB and input ----
+
+=== PROGRAM 43: status-case "status 0 with empty output, via Option" (input [1, 0], work_MB=512) ===
+def safeDiv (a b : UInt64) : Option UInt64 := if b == 0 then none else some (a / b)
+def m (x : List UInt8) : List UInt8 :=
+  match safeDiv (rd x 0) (rd x 1) with
+  | none => []
+  | some q => put [] q
+
+=== PROGRAM 44: status-case "status -12 (ENOMEM): Option decides whether a big loop runs, small work memory so it cannot finish" (input [1], work_MB=1) ===
+def pick (b : UInt64) : Option UInt64 := if b == 0 then none else some 1
+def grow : Nat -> UInt64 -> Buf -> Buf
+  | 0, a, o => o
+  | n + 1, a, o => grow n a (bpush o a)
+def m (x : List UInt8) : List UInt8 :=
+  match pick (rd x 0) with
+  | none => put [] 255
+  | some _ => put [] (bsize (grow 1000000 1 bnew))
+
+=== PROGRAM 45: status-case "control: the same Option-Buf loop with enough work memory reaches status 0" (input [0, 0], work_MB=512) ===
+def pick (b : UInt64) : Option UInt64 := if b == 0 then none else some 1
+def grow : Nat -> UInt64 -> Buf -> Buf
+  | 0, a, o => o
+  | n + 1, a, o => grow n a (bpush o a)
+def m (x : List UInt8) : List UInt8 :=
+  match pick (rd x 0) with
+  | none => put [] 255
+  | some _ => put [] (bsize (grow 1000000 1 bnew))
+
+=== PROGRAM 46: status-case "status -34 (ERANGE): Option-tagged near-identity, swept work_MB=16 (just below) and 17 (just above)" (input [1, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]..., work_MB=16) ===
+def tag (b : UInt64) : Option UInt64 := if b == 0 then none else some b
+def m (x : List UInt8) : List UInt8 :=
+  match tag (rd x 0) with
+  | none => x
+  | some _ => x
+
+=== PROGRAM 47: status-case "control: one work_MB above the transition, the same program reaches status 0 (never -34 in between)" (input [1, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]..., work_MB=17) ===
+def tag (b : UInt64) : Option UInt64 := if b == 0 then none else some b
+def m (x : List UInt8) : List UInt8 :=
+  match tag (rd x 0) with
+  | none => x
+  | some _ => x
+
+=== PROGRAM 48: status-case "confirm -105 (ENOBUFS) is NOT reachable through B2.bin (RV64), even forcing a full buffer" (input [0, 0], work_MB=1) ===
+def grow : Nat -> UInt64 -> Buf -> Buf
+  | 0, a, o => o
+  | n + 1, a, o => grow n a (bpush o a)
+def m (x : List UInt8) : List UInt8 := put [] (bsize (grow 1000000 1 bnew))
+

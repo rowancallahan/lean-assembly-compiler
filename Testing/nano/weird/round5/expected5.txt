@@ -1,0 +1,287 @@
+# expected5.txt -- verdicts for programs5.txt, WEIRD round five
+# Per program: [lean] real Lean 4.35.0-rc3's own #eval answer for each of the INPUTS below (or
+# REFUSED), [nano-check] nano's front-end rule's verdict (ok + value, or the refusing stage),
+# [binary] the REAL COMPILED binary's output via nanorun+B2.bin for the same inputs (only for
+# programs nano's front end accepts), and a one-line verdict: MATCH (all three agree) or a
+# flagged mismatch. No mismatches were found in this round's list.
+#
+# INPUTS (by index) used for the main list, each a List UInt8 literal:
+#   [0] [0, 0]
+#   [1] [1, 200]
+#   [2] [3, 1]
+#   [3] [8, 5]
+#   [4] [200, 200]
+#   [5] [254, 1]
+#   [6] [9, 9]
+#   [7] [5, 2, 9, 1, 7, 3, 250, 4, 6, 8]
+#   [8] [13, 65, 10, 13, 66, 13, 13, 10, 67]
+#   [9] [13]
+#   [10] [10]
+#   [11] [13, 10]
+#
+
+== PROGRAM 1: field order: named fields out of declaration order (Lean allows it; does nano?) (tag ?)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;210 209;31 13;85 58;152 152;237 8;99 99;52 25;195 151;130 13;100 10;140 113
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 2: field order: positional anon-ctor pattern (single-arm match) rebinds with SWAPPED names (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;210 209;31 13;85 58;152 152;237 8;99 99;52 25;195 151;130 13;100 10;140 113
+  nano check (front-end rule): ACCEPTS, values = 0 0;210 209;31 13;85 58;152 152;237 8;99 99;52 25;195 151;130 13;100 10;140 113
+  compiled binary (B2.bin + nanorun): 0 0;210 209;31 13;85 58;152 152;237 8;99 99;52 25;195 151;130 13;100 10;140 113
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 3: field order: struct update on the field NOT written first in the type (tag ?)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;11 209;31 11;81 51;209 209;237 11;91 91;51 21;131 139;131 1;101 1;131 101
+  nano check (front-end rule): ACCEPTS, values = 1 1;11 209;31 11;81 51;209 209;237 11;91 91;51 21;131 139;131 1;101 1;131 101
+  compiled binary (B2.bin + nanorun): 1 1;11 209;31 11;81 51;209 209;237 11;91 91;51 21;131 139;131 1;101 1;131 101
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 4: field order: 3-field struct update of only the middle field (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 30 30;74 63;75 133;67 26;6 6;87 128;171 171;20 235;115 143;50 43;6 40;60 19
+  nano check (front-end rule): ACCEPTS, values = 30 30;74 63;75 133;67 26;6 6;87 128;171 171;20 235;115 143;50 43;6 40;60 19
+  compiled binary (B2.bin + nanorun): 30 30;74 63;75 133;67 26;6 6;87 128;171 171;20 235;115 143;50 43;6 40;60 19
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 5: shadow: field named same as an outer local, both live together (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;3 145;7 3;17 11;145 145;253 3;19 19;11 5;27 131;27 1;21 1;27 21
+  nano check (front-end rule): ACCEPTS, values = 1 1;3 145;7 3;17 11;145 145;253 3;19 19;11 5;27 131;27 1;21 1;27 21
+  compiled binary (B2.bin + nanorun): 1 1;3 145;7 3;17 11;145 145;253 3;19 19;11 5;27 131;27 1;21 1;27 21
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 6: shadow: constructor name reused as its own only field's name (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;2 201;4 2;9 6;201 201;255 2;10 10;6 3;14 66;14 1;11 1;14 11
+  nano check (front-end rule): ACCEPTS, values = 1 1;2 201;4 2;9 6;201 201;255 2;10 10;6 3;14 66;14 1;11 1;14 11
+  compiled binary (B2.bin + nanorun): 1 1;2 201;4 2;9 6;201 201;255 2;10 10;6 3;14 66;14 1;11 1;14 11
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 7: shadow: field named `some`, field named `none` on one structure (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;210 209;31 13;85 58;152 152;237 8;99 99;52 25;195 151;130 13;100 10;140 113
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 8: shadow: match binder reuses the scrutinee's own name (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;0 0;2 0;6 0;201 0;2 0;10 0;3 0;66 0;1 0;1 0;11 0
+  nano check (front-end rule): ACCEPTS, values = 0 0;0 0;2 0;6 0;201 0;2 0;10 0;3 0;66 0;1 0;1 0;11 0
+  compiled binary (B2.bin + nanorun): 0 0;0 0;2 0;6 0;201 0;2 0;10 0;3 0;66 0;1 0;1 0;11 0
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 9: shadow: loop accumulator's Nat-fuel param named same as a field of its struct accumulator (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0;201;4;13;144;255;18;39;14;13;10;23
+  nano check (front-end rule): ACCEPTS, values = 0;201;4;13;144;255;18;39;14;13;10;23
+  compiled binary (B2.bin + nanorun): 0;201;4;13;144;255;18;39;14;13;10;23
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 10: isolated finding: `Acc` (a real Lean 4 root-namespace name) is refused as a user type name (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0;1;3;8;200;254;9;5;13;13;10;13
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 11: many-fields ctor (9, the documented cap) beside a zero-field ctor (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;37 0;0 17;0 57;0 0;0 253;0 0;0 30;69 0;0 52;0 40;0 102
+  nano check (front-end rule): ACCEPTS, values = 0 0;37 0;0 17;0 57;0 0;0 253;0 0;0 30;69 0;0 52;0 40;0 102
+  compiled binary (B2.bin + nanorun): 0 0;37 0;0 17;0 57;0 0;0 253;0 0;0 30;69 0;0 52;0 40;0 102
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 12: many-fields ctor: ONE past the documented 9-field cap (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;237 0;0 20;0 65;0 0;0 251;0 0;0 35;134 0;0 65;0 50;0 115
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 13: nested match: o then p then a FRESH Option built from both, matched again (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;0 0;1 0;5 0;200 0;1 0;9 0;2 0;65 0;0 0;0 0;10 0
+  nano check (front-end rule): ACCEPTS, values = 0 0;0 0;1 0;5 0;200 0;1 0;9 0;2 0;65 0;0 0;0 0;10 0
+  compiled binary (B2.bin + nanorun): 0 0;0 0;1 0;5 0;200 0;1 0;9 0;2 0;65 0;0 0;0 0;10 0
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 14: nested match: p's arm choice depends on the value x extracted from o (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 7;1 1;5 7;200 7;1 1;9 7;2 7;65 7;0 1;0 1;10 7
+  nano check (front-end rule): ACCEPTS, values = 1 1;1 7;1 1;5 7;200 7;1 1;9 7;2 7;65 7;0 1;0 1;10 7
+  compiled binary (B2.bin + nanorun): 1 1;1 7;1 1;5 7;200 7;1 1;9 7;2 7;65 7;0 1;0 1;10 7
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 15: Option of Option: `none` at type Option (Option UInt64) (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 16: Option of Option: `some none` at that type (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 17: Option of Option: as a structure field's declared type (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 18: looks like nested Option but is a real type mismatch Lean itself refuses (tag -)
+  real Lean 4.35.0-rc3: REFUSES
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 19: NOT nested Option: two structs each with a single Option layer, Option-wrapped again (tag ?)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;1 200;3 1;8 5;200 200;254 1;9 9;5 2;13 65;13 0;10 0;13 10
+  nano check (front-end rule): ACCEPTS, values = 0 0;1 200;3 1;8 5;200 200;254 1;9 9;5 2;13 65;13 0;10 0;13 10
+  compiled binary (B2.bin + nanorun): 0 0;1 200;3 1;8 5;200 200;254 1;9 9;5 2;13 65;13 0;10 0;13 10
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 20: Buf field in only one constructor of a 2-constructor inductive (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 21: List UInt8 field in only one constructor of a 2-constructor inductive (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0;0 0
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 22: `none : Option O` where O is a (single-ctor) structure with a Buf field (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1
+  nano check (front-end rule): REFUSES (stage: parse)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 23: control: Option of a structure WITHOUT a list/Buf field accepts fine (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;255 209;31 255;85 255;152 152;237 255;99 99;52 255;255 151;130 255;100 255;140 255
+  nano check (front-end rule): ACCEPTS, values = 0 0;255 209;31 255;85 255;152 152;237 255;99 99;52 255;255 151;130 255;100 255;140 255
+  compiled binary (B2.bin + nanorun): 0 0;255 209;31 255;85 255;152 152;237 255;99 99;52 255;255 151;130 255;100 255;140 255
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 24: same value via different arithmetic in each arm (trap for wrong dead-branch elim) (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7
+  nano check (front-end rule): ACCEPTS, values = 7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7
+  compiled binary (B2.bin + nanorun): 7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7;7 7
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 25: same structure value from each arm, built via cancelling arithmetic (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59
+  nano check (front-end rule): ACCEPTS, values = 59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59
+  compiled binary (B2.bin + nanorun): 59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59;59 59
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 26: same Option value (`some 42`) from each arm via different expressions (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42
+  nano check (front-end rule): ACCEPTS, values = 42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42
+  compiled binary (B2.bin + nanorun): 42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42;42 42
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 27: parameter literally named `none`, used as an ordinary UInt64 (tag ?)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 28: a def named `some` shadowing the constructor, then bare `some 5` used (tag ?)
+  real Lean 4.35.0-rc3: REFUSES
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 29: a type literally named `some` (lowercase) (tag -)
+  real Lean 4.35.0-rc3: REFUSES
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 30: `<|` inside `some`, value also used after a loop-ish if (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;2 2;2 2;6 6;201 201;2 2;10 10;3 3;14 14;1 1;1 1;11 11
+  nano check (front-end rule): ACCEPTS, values = 1 1;2 2;2 2;6 6;201 201;2 2;10 10;3 3;14 14;1 1;1 1;11 11
+  compiled binary (B2.bin + nanorun): 1 1;2 2;2 2;6 6;201 201;2 2;10 10;3 3;14 14;1 1;1 1;11 11
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 31: real `.none` / `.some` dot-notation for Option itself (not a custom type) (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;1 200;3 1;8 1;200 200;254 1;9 9;5 1;1 65;13 1;10 1;13 1
+  nano check (front-end rule): ACCEPTS, values = 0 0;1 200;3 1;8 1;200 200;254 1;9 9;5 1;1 65;13 1;10 1;13 1
+  compiled binary (B2.bin + nanorun): 0 0;1 200;3 1;8 1;200 200;254 1;9 9;5 1;1 65;13 1;10 1;13 1
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 32: chained structure update: `{ { r with x := .. } with y := .. }` (tag ?)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 12 12;12 12;12 12;12 12;12 12;12 12;12 12;12 12;12 12;12 12;12 12;12 12
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 33: anonymous-constructor pattern NESTED inside a `some` pattern (pattern inside a pattern) (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;201 201;4 4;13 13;144 144;255 255;18 18;7 7;78 78;13 13;10 10;23 23
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 34: zero-field structure built and matched with `⟨⟩` (tag ?)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1;1 1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 35: 12 simultaneously-live locals, all still needed after a match on an Option (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 37 37;11 83;133 149;207 99;140 197;55 159;65 57;112 7;225 1;34 11;192 17;24 167
+  nano check (front-end rule): ACCEPTS, values = 37 37;11 83;133 149;207 99;140 197;55 159;65 57;112 7;225 1;34 11;192 17;24 167
+  compiled binary (B2.bin + nanorun): 37 37;11 83;133 149;207 99;140 197;55 159;65 57;112 7;225 1;34 11;192 17;24 167
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 36: real Lean itself refuses ~255 ctors once ONE has a field (runtime tag limit, not nano's doing) (tag ?)
+  real Lean 4.35.0-rc3: REFUSES
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 37: 256 constructors, one past the documented 1..255 cap (regression, plain enum) (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1;1;1;1;1;0;1;1;1;1;1;1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 38: undocumented boundary found by bisection: 62 total ctors, one with a field, nano's own cap (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1;1;1;1;202;0;1;1;1;1;1;1
+  nano check (front-end rule): ACCEPTS, values = 1;1;1;1;202;0;1;1;1;1;1;1
+  compiled binary (B2.bin + nanorun): 1;1;1;1;202;0;1;1;1;1;1;1
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 39: same boundary, ONE past it: 63 total ctors, one with a field -> nano refuses (not a Lean limit: Lean accepts 63 fine, only balks near 244-245) (tag -)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 1;1;1;1;202;0;1;1;1;1;1;1
+  nano check (front-end rule): REFUSES (stage: desugar)
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 40: loop: struct-with-fields accumulator (running min & max) threaded across iterations (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 0 0;1 200;1 3;5 8;200 200;1 254;9 9;1 250;10 67;13 13;10 10;10 13
+  nano check (front-end rule): ACCEPTS, values = 0 0;1 200;1 3;5 8;200 200;1 254;9 9;1 250;10 67;13 13;10 10;10 13
+  compiled binary (B2.bin + nanorun): 0 0;1 200;1 3;5 8;200 200;1 254;9 9;1 250;10 67;13 13;10 10;10 13
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 41: loop: Option-of-struct accumulator that must SURVIVE unchanged across failing steps (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 255;200 1;255;13 2;144 2;254 1;18 2;29 6;14 9;13 1;10 1;23 2
+  nano check (front-end rule): ACCEPTS, values = 255;200 1;255;13 2;144 2;254 1;18 2;29 6;14 9;13 1;10 1;23 2
+  compiled binary (B2.bin + nanorun): 255;200 1;255;13 2;144 2;254 1;18 2;29 6;14 9;13 1;10 1;23 2
+  verdict: consistent (no critical-bug signal)
+
+== PROGRAM 42: loop: Option UInt64 accumulator that finds the position of the first lone CR (13 not followed by 10) (tag +)
+  real Lean 4.35.0-rc3: ACCEPTS, values = 255;255;255;255;255;255;255;255;0;0;255;255
+  nano check (front-end rule): ACCEPTS, values = 255;255;255;255;255;255;255;255;0;0;255;255
+  compiled binary (B2.bin + nanorun): 255;255;255;255;255;255;255;255;0;0;255;255
+  verdict: consistent (no critical-bug signal)
+
+
+# ---- status-number cases ----
+
+== PROGRAM 43: status case: status 0 with empty output, via Option
+  expects: status 0. b=0 takes the `none` branch, output []: status must be 0, not the old 'empty means 1'
+  compiled binary (B2.bin + nanorun), work_MB=512: nanorun: status 0 (ok), 0 output bytes, 270 instructions
+  verdict: MATCH
+
+== PROGRAM 44: status case: status -12 (ENOMEM): Option decides whether a big loop runs, small work memory so it cannot finish
+  expects: status -12. same 'grow' shape as NEW_FOR_PROGRAMS.md #5, but whether the loop runs at all is an Option decision
+  compiled binary (B2.bin + nanorun), work_MB=1: nanorun: status -12 (out of work memory), 0 output bytes, 1058484 instructions
+  verdict: MATCH
+
+== PROGRAM 45: status case: control: the same Option-Buf loop with enough work memory reaches status 0
+  expects: status 0. same program as the ENOMEM case, 512 MiB instead of 1 MiB: must succeed
+  compiled binary (B2.bin + nanorun), work_MB=512: nanorun: status 0 (ok), 1 output bytes, 284 instructions
+  verdict: MATCH
+
+== PROGRAM 46: status case: status -34 (ERANGE): Option-tagged near-identity, swept work_MB=16 (just below) and 17 (just above)
+  expects: status -12. one MiB below the transition: still -12, not -34 (see the sweep note above)
+  compiled binary (B2.bin + nanorun), work_MB=16: nanorun: status -12 (out of work memory), 0 output bytes, 22153608 instructions
+  verdict: MATCH
+
+== PROGRAM 47: status case: control: one work_MB above the transition, the same program reaches status 0 (never -34 in between)
+  expects: status 0. same program and input as above, work_MB=17: jumps straight from -12 to 0, skipping -34 entirely
+  compiled binary (B2.bin + nanorun), work_MB=17: nanorun: status 0 (ok), 600001 output bytes, 31010461 instructions
+  verdict: MATCH
+
+== PROGRAM 48: status case: confirm -105 (ENOBUFS) is NOT reachable through B2.bin (RV64), even forcing a full buffer
+  expects: status -12. NEW_FOR_PROGRAMS.md's own ENOMEM example, re-run to confirm B2.bin's growing Buf hits -12 (out of memory, keeps growing) rather than -105 (a FIXED-capacity buffer, which the notes say is GenArm-only)
+  compiled binary (B2.bin + nanorun), work_MB=1: nanorun: status -12 (out of work memory), 0 output bytes, 1058410 instructions
+  verdict: MATCH
+

@@ -1,0 +1,29 @@
+generated 3000 programs across axes ['a', 'b', 'bs', 'c', 'd', 'do']
+axis a: 500 programs, harness 20.2s
+axis b: 500 programs, harness 19.4s
+axis bs: 500 programs, harness 24.8s
+axis c: 500 programs, harness 22.5s
+axis d: 500 programs, harness 32.6s
+axis do: 500 programs, harness 36.1s
+
+{
+ "total_generated": 3000,
+ "per_axis": {
+  "a": 500,
+  "b": 500,
+  "bs": 500,
+  "c": 500,
+  "d": 500,
+  "do": 500
+ },
+ "lean_accepts": 2759,
+ "nano_check_accepts": 2506,
+ "nano_check_refuses": 494,
+ "compiled_ok_with_B2": 2506,
+ "compared_against_real_lean": 19036,
+ "compared_match": 19036,
+ "compared_mismatch": 0,
+ "oddities_count": 0
+}
+
+wrote /tmp/claude-0/s/768440520462/scratchpad/out/full/summary.json and /tmp/claude-0/s/768440520462/scratchpad/out/full/oddities.log (0 oddities)

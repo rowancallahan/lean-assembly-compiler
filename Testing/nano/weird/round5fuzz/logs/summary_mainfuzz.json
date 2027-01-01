@@ -1,0 +1,19 @@
+{
+ "total_generated": 3000,
+ "per_axis": {
+  "a": 500,
+  "b": 500,
+  "bs": 500,
+  "c": 500,
+  "d": 500,
+  "do": 500
+ },
+ "lean_accepts": 2759,
+ "nano_check_accepts": 2506,
+ "nano_check_refuses": 494,
+ "compiled_ok_with_B2": 2506,
+ "compared_against_real_lean": 19036,
+ "compared_match": 19036,
+ "compared_mismatch": 0,
+ "oddities_count": 0
+}
