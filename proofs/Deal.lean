@@ -41,7 +41,7 @@ structure Fresh (j : Nat) (f w : List UInt8) (q : Sandbox.Rights) (v : Sys.State
   mem : ∀ (i : Nat), i < 0x4000000 → v.mem (MEM j + i) = Sys.image f w (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (ROW j + i)) i
   regs : ∀ (k : Nat), k < 24 → Sys.kept v.mem j k = Sys.first w.length k
   wide : (n8 v.mem (PRC j + 24) = 0x1F80) ∧ (∀ (i : Nat), i < 832 → ¬ (24 ≤ i ∧ i < 32) → v.mem (PRC j + i) = 0)
-  rights : table v.mem (ROW j) = q
+  rights : table v.mem (ROW j) = Sys.flat q
 /-- the 304 bytes of a START, which `sys` notes for itself behind the rights of the parent: no register, and no program sees them -/
 def note (j i : Nat) : Prop := PRC j + 1296 ≤ i ∧ i < PRC j + 1600
 /-- nothing has changed for the processes 0 to `j` -/

@@ -140,24 +140,24 @@ theorem rights_end (l : Sandbox.Layout) : ∀ (ws : List (List UInt8)) (k k' : R
 /-- **From Enter to state 17**: three rounds after Enter, if the line means that the program `w` runs with the words `ws`, all is there that is needed to look for it -/
 theorem typed_named {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) {k : Rights} {w : List UInt8} {ws : List (List UInt8)} (e : Sandbox.line (layoutOf s) (lineOf s) = .runs k w ws) :
-    (phase v = 17) ∧ (typed v.next = k) ∧ (table v.mem NEW = k) ∧ (Sandbox.name w) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ (Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) (count1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws v.mem) := by
+    (phase v = 17) ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (Sandbox.name w) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ (Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) (count1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws v.mem) := by
   have T := typed_line B r f key n0 n2 z big r1 r2 r3; rw [e] at T
   obtain ⟨d, L, q, _, Gu, f6, g10, here, pl, same, short, h1, h13, h2, _⟩ := line_there B r f key n0 n2 z r1 r2
   have Gv := run_stage (fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1) Gu v r3
-  have tab : k.read.length ≤ 8 → k.write.length ≤ 8 → table v.mem NEW = k := fun h1 h2 => by
+  have tab : k.read.length ≤ 8 → k.write.length ≤ 8 → table v.mem NEW = flat k := fun h1 h2 => by
     have p17 : n8 v.mem (CEL + 32) = 17 := T.1
     have sh : ∀ j, j < 544 → look v.next (512 + j) = v.mem (NEW + j) := by intro j hj; rw [Gv.shown j (by unfold shows; rw [p17]; simp; omega)]; unfold shows; rw [p17]; simp
     have sl : ∀ (n : Nat) (x : List UInt8) (p : UInt64), (spaces n x p).length = n := fun n => by induction n with | zero => intro x p; rfl | succ n ih => intro x p; unfold spaces; rw [List.length_cons, ih]
-    have n1 : (l8 v.next 512).toNat ≤ 8 := by rw [← T.2] at h1; unfold typed at h1; rwa [sl] at h1
-    have n2 : (l8 v.next 520).toNat ≤ 8 := by rw [← T.2] at h2; unfold typed at h2; rwa [sl] at h2
+    have n1 : (l8 v.next 512).toNat ≤ 8 := by have h1 : (flat k).read.length ≤ 8 := h1; rw [← T.2] at h1; unfold typed at h1; rwa [sl] at h1
+    have n2 : (l8 v.next 520).toNat ≤ 8 := by have h2 : (flat k).write.length ≤ 8 := h2; rw [← T.2] at h2; unfold typed at h2; rwa [sl] at h2
     obtain ⟨t1, t2⟩ := table_look v.next 512 520 528 656 rfl rfl rfl (by decide) n1 n2
     exact (from_input (fun j hj => (sh j (by omega)).symm) t2).1.trans (t1.symm.trans T.2)
   refine ⟨T.1, T.2, ?_⟩
   have g13 : (g u.next 13).toNat = _ := (cell Gu 13 (by decide)).trans h13
-  have R := rights_ok (x := u.next) (by rw [g10]; exact big) (s := u) 17 _ ⟨[], []⟩ 512 [] here pl (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
+  have R := rights_ok (x := u.next) (by rw [g10]; exact big) (s := u) 17 _ ⟨[], [], false, false⟩ 512 [] here pl (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
   rw [show rights 17 u.next 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m u.next from (m_6 f6 r3).symm] at R
   rw [← same] at e; unfold Sandbox.meaning at e
-  cases er : Sandbox.rights (layIn u.next) (Sandbox.words (lineOf s) []) ⟨[], []⟩ with
+  cases er : Sandbox.rights (layIn u.next) (Sandbox.words (lineOf s) []) ⟨[], [], false, false⟩ with
   | none => rw [er] at e; exact absurd e (by simp)
   | some y =>
     obtain ⟨k', ws'⟩ := y; rw [er] at e R; obtain ⟨o, p, e1, hp, hw', kr, kw, _, ar⟩ := R

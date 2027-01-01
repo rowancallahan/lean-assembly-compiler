@@ -67,7 +67,9 @@ def sp : Nat → Mem → Nat → List Space
   | 0, _, _ => []
   | k + 1, m, a => ⟨n8 m a, n8 m (a + 8)⟩ :: sp k m (a + 16)
 /-- the table of rights at `a` -/
-def table (m : Mem) (a : Nat) : Rights := ⟨sp (n8 m a) m (a + 16), sp (n8 m (a + 8)) m (a + 144)⟩
+def table (m : Mem) (a : Nat) : Rights := ⟨sp (n8 m a) m (a + 16), sp (n8 m (a + 8)) m (a + 144), false, false⟩
+/-- a table has the spaces only; the keys and the screen stand elsewhere -/
+def flat (k : Rights) : Rights := ⟨k.read, k.write, false, false⟩
 def Few (m : Mem) (a : Nat) : Prop := (n8 m a ≤ 8) ∧ (n8 m (a + 8) ≤ 8)
 def LIM : Nat := 0x1338110
 def NEW : Nat := 0x1338000

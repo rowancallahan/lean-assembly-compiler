@@ -99,7 +99,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
   rotate_left
   · exact stop (by omega) h1 (bad_from (show m ≤ e3 by omega) (by rw [G3.inv.ours, ← D0] at h2; exact h2)) ((h3 (by omega)).trans d3)
   have p4 : phase w = 5 := by
-    refine Sys.given_goes G3 p3 (by rw [tk]; exact Sys.few_typed En.means) ?_ w r4
+    refine Sys.given_goes G3 p3 (by rw [tk]; exact Sys.few_typed (k := k) En.means) ?_ w r4
     rw [tk]; unfold Deal.Given at Gv ⊢; rw [G3.inv.limit.1, ← G.inv.limit.1, G3.inv.more.2.1, G3.inv.more.2.2.1, ← G.inv.more.2.1, ← G.inv.more.2.2.1]; exact Gv
   -- the search
   obtain ⟨e5, l5, ⟨n, x, q, n1, T5, px⟩ | ⟨h1, h2, h3⟩⟩ := A.seeks (src := src) (comp := comp) R S (name := name) (m := m) known 3877 1 w e4 (by omega) (by omega) (.first r4) T4 (.inl p4)
@@ -145,7 +145,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
         have pg : ∀ (i : Nat), i < 64 → z.mem (0x1370000 + i) = v.mem (0x1370000 + i) := fun i hi => M.page i hi
         refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)) un, h8⟩
         · omega
-        · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table tab (Sys.few_typed En.means)); exact e.symm.trans tab
+        · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table (k := k) tab (Sys.few_typed En.means)); exact e.symm.trans tab
       · exact absurd k1 (heeds_none h7 _ _ cutx ev)
       · exact stop (by omega) h3 (bad_from (show m ≤ e5 by omega) (h4.imp (fun q => q.2) id)) ((h5 (by omega)).trans dx)
 /-- **all six promises for the machine, from `Believed` alone** -/

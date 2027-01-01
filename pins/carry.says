@@ -30,7 +30,7 @@ Carry.saved
     p.first + p.count ≤ 2 ^ 64 →
       p.count < 2 ^ 32 →
         Carry.Handed E comp d p cmd words s →
-          w.procs = [{ read := [p], write := [p] }] →
+          w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false }] →
             w.disk = d →
               Carry.Asked E n w s os →
                 Files.Stop d os d' →
@@ -88,7 +88,7 @@ Joined.typed_machine
                         Sys.Round s t →
                           Sys.Round t u →
                             Sys.Round u v →
-                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p] } w words →
+                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words →
                                 Fat.file (Sys.part1 s) [Sandbox.entry w] = Option.some f →
                                   Joined.Built f cmd comp →
                                     ∀ {n0' : Nat},
@@ -136,7 +136,7 @@ Joined.enter_machine
                     (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) →
                       p.count < 2 ^ 32 →
                         p.first + p.count ≤ 2 ^ 64 →
-                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p] } w words →
+                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words →
                             Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f →
                               Joined.Built f cmd comp →
                                 Box.X64.Means F fetch →
@@ -221,7 +221,7 @@ Example.enter_some
                           (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) ∧
                             p.count < 2 ^ 32 ∧
                               p.first + p.count ≤ 2 ^ 64 ∧
-                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p] } w words ∧
+                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words ∧
                                   Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f ∧
                                     Joined.Built f cmd comp ∧ Box.X64.Means F fetch ∧ Flat.Reads fetch (Joined.codeOf cmd comp) ∧ Joined.Ints fetch
 
@@ -295,7 +295,9 @@ Joined.built_saves
 
 Joined.foreign_saves_fail
 ∀ {E : Carry.Env} {m : Nat} {cmd : Files.Cmd} {words : List Text} {s : Proven.Top.X86KState} {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Files.Order} {b : Nat}
-  {x : List UInt8}, w.procs = [{ read := [p], write := [p] }] → w.disk = d → Carry.Asked E m w s (u ++ Files.Order.write b x :: v) → ¬p.has b → x ≠ d b → ¬Joined.Saves E d p cmd words s
+  {x : List UInt8},
+  w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false }] →
+    w.disk = d → Carry.Asked E m w s (u ++ Files.Order.write b x :: v) → ¬p.has b → x ≠ d b → ¬Joined.Saves E d p cmd words s
 
 Joined.cuts_fail
 ∀ [P : Sand.Progs] [F : Sand.Firm] {M End : Joined.Behind} (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.Cpu),

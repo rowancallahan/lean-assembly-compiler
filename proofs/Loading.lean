@@ -7,7 +7,7 @@ set_option autoImplicit false
 namespace Sys
 open Sandbox (Rights)
 /-- the rights `k`, and to read blocks 0 and 1 and the `N` blocks from `A` on, too -/
-def withFile (k : Rights) (A N : Nat) : Rights := ⟨⟨0, 2⟩ :: ⟨A, N⟩ :: k.read, k.write⟩
+def withFile (k : Rights) (A N : Nat) : Rights := { k with read := ⟨0, 2⟩ :: ⟨A, N⟩ :: k.read }
 theorem file_may {k : Rights} {A N q : Nat} : Sandbox.may (withFile k A N).read q ↔ (q < 2) ∨ (In1 A N q) ∨ (Sandbox.may k.read q) := by
   unfold withFile Sandbox.may In1; simp only [List.mem_cons, exists_eq_or_imp, Sandbox.Space.has, Nat.zero_le, true_and, Nat.zero_add]
 section
@@ -104,7 +104,7 @@ theorem seeks_or_runs {E : Mem → Prop} {L : Rights} {D : Nat → Nat → List 
 /-- **which blocks are read from Enter on**: in each round of the command, the last one before the prompt, too, the records read only what `shared` allows, and no block has changed; or the program runs with the rights `k`, which were given in state `v` -/
 theorem command_reads (T : Entered b s k w ws) : ∃ (E : Mem → Prop) (L : Rights), (∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) ∧ (∀ (u : State), Command s u → (u = s ∨ phase u ≠ 3) →
     (Good E False L b.disk (n8 s.mem (CEL + 72)) u) ∧ (((¬ running (phase u)) ∧ (Asks4 u.next (Sandbox.may (shared s k).read) (m u.next)) ∧ (∀ (e q : Nat), u.disk e q = s.disk e q)) ∨
-      ((Runs E L k b.disk (n8 s.mem (CEL + 72)) u) ∧ (running (phase u)) ∧ (∃ (v : State), (Rounds b v) ∧ (phase v = 17) ∧ (typed v.next = k) ∧ (∀ (e q : Nat), v.disk e q = s.disk e q) ∧ (Through v u))))) := by
+      ((Runs E L k b.disk (n8 s.mem (CEL + 72)) u) ∧ (running (phase u)) ∧ (∃ (v : State), (Rounds b v) ∧ (phase v = 17) ∧ (typed v.next = flat k) ∧ (∀ (e q : Nat), v.disk e q = s.disk e q) ∧ (Through v u))))) := by
   have f' : n8 s.mem (CEL + 32) = 3 := T.waits
   obtain ⟨d, L, G⟩ := started T.start T.rounds (by rw [f']; unfold starting; decide)
   have hE : ∀ (m : Mem), EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d m → ∀ (j : Nat), j < 4 → Right m j := fun m h => right_of (D := b.disk) (d := d) T.start.2.2.2 rfl T.start.2.2.1 m h.1

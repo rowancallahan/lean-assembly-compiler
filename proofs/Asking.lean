@@ -34,7 +34,7 @@ structure Quiet (s t : State) : Prop where
 /-- **the request `q` of process `j` is answered as `serve` answers it**: only rax changes, and for a read the 512 bytes. If rax is 0, `serve` says yes, the bytes are those that it gives, and the disk is as it leaves it. `l`: the orders to the disk; if rax is not 0 it may have got the order or not -/
 structure Answered (d j : Nat) (w : Sandbox.World) (q : Sandbox.Ask) (s t : State) (l : List Files.Order) : Prop where
   mem : ∀ (i : Nat), Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → ((∃ b, q = .read b) → (i < lay j (kept s.mem j 6) ∨ lay j (kept s.mem j 6) + 512 ≤ i)) → t.mem i = s.mem i
-  yes : kept t.mem j 0 = 0 → (match (Sandbox.serve w j q).2 with | .data x => (slice t.mem (lay j (kept s.mem j 6)) 512 = x) ∧ (MEM j ≤ lay j (kept s.mem j 6)) ∧ (lay j (kept s.mem j 6) + 512 ≤ MEM j + 0x4000000) | .ok => True | .refused => False) ∧ (t.disk d = (Sandbox.serve w j q).1.disk) ∧ (l = ordered q)
+  yes : kept t.mem j 0 = 0 → (match (Sandbox.serve w j q).2 with | .data x => (slice t.mem (lay j (kept s.mem j 6)) 512 = x) ∧ (MEM j ≤ lay j (kept s.mem j 6)) ∧ (lay j (kept s.mem j 6) + 512 ≤ MEM j + 0x4000000) | .ok => True | _ => False) ∧ (t.disk d = (Sandbox.serve w j q).1.disk) ∧ (l = ordered q)
   no : kept t.mem j 0 ≠ 0 → l = [] ∨ l = ordered q
 /-- record 9 for process `j`, from `v` to `u`; behind it nothing changes for a process, and the round ends at `t`, in phase 8 -/
 def Rest (N : Nat → State → State → Prop) (j : Nat) (v u t : State) : Prop := (Obeys N 9 (PRC j) (TAB j) 0 v u) ∧ (Quiet u t) ∧ (phase t = 8)

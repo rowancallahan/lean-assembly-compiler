@@ -35,8 +35,8 @@ def rights (l : Layout) : List Word → Rights → Option (Rights × List Word)
       match blocks l (w.drop 2) with
       | none => none
       | some s =>
-        if (w.head? = some 114) ∧ (k.read.length < 8) then rights l ws ⟨k.read ++ [s], k.write⟩ else      -- 114: `r`
-        if (w.head? = some 119) ∧ (k.write.length < 8) then rights l ws ⟨k.read, k.write ++ [s]⟩ else none      -- 119: `w`
+        if (w.head? = some 114) ∧ (k.read.length < 8) then rights l ws { k with read := k.read ++ [s] } else      -- 114: `r`
+        if (w.head? = some 119) ∧ (k.write.length < 8) then rights l ws { k with write := k.write ++ [s] } else none      -- 119: `w`
     else some (k, w :: ws)
   | [], k => some (k, [])
 /-- letters, figures, `_` and `-` -/
@@ -62,7 +62,7 @@ inductive Meaning where
   | runs (k : Rights) (name : Word) (input : List Word)
 /-- **what the words of a line mean**, before the limits of the disk are looked at -/
 def meaning (l : Layout) (ws : List Word) : Meaning :=
-  match rights l ws ⟨[], []⟩ with
+  match rights l ws ⟨[], [], false, false⟩ with
   | none => .badRight
   | some (_, []) => .badName
   | some (k, w :: ws) => if name w then .runs k w ws else .badName

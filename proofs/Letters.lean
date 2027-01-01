@@ -358,7 +358,7 @@ theorem rights_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} 
                     simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kr, UInt64.reduceToNat]; unfold NEW; omega
                   have a8 : (nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length + 8).toNat % 4294967296 = NEW + 16 + 16 * k.read.length + 8 := by
                     simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kr, UInt64.reduceToNat]; unfold NEW; omega
-                  have := ih ws ⟨k.read ++ [sp], k.write⟩ _ _ h3 hw' (by simp; omega) kw (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) (R := Rows ⟨k.read ++ [sp], k.write⟩) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_) (pk_around (pk_around ar (by rw [a0]; omega)) (by rw [a8]; omega))
+                  have := ih ws { k with read := k.read ++ [sp] } _ _ h3 hw' (by simp; omega) kw (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) (R := Rows { k with read := k.read ++ [sp] }) (pk_st (x := x) (a := nEW x + 16 + 0 + 16 * UInt64.ofNat k.read.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 16 + 16 * k.read.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_) (pk_around (pk_around ar (by rw [a0]; omega)) (by rw [a8]; omega))
                   · simpa using this
                   · rw [a0] at e v; exact ⟨⟨q.1.other e (by omega), q.2.other e (by omega)⟩, v.trans b1⟩
                   · rw [a8] at e v; exact ⟨(q.1.1.other e (by omega)).more ((n8_congr fun j hj => e _ (by omega)).trans q.2) (v.trans b2), q.1.2.other e (by omega)⟩
@@ -374,7 +374,7 @@ theorem rights_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} 
                       simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kw, UInt64.reduceToNat]; unfold NEW; omega
                     have a8 : (nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length + 8).toNat % 4294967296 = NEW + 144 + 16 * k.write.length + 8 := by
                       simp only [nEW, UInt64.toNat_add, UInt64.toNat_mul, num _ kw, UInt64.reduceToNat]; unfold NEW; omega
-                    have := ih ws ⟨k.read, k.write ++ [sp]⟩ _ _ h3 hw' kr (by simp; omega) (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) (R := Rows ⟨k.read, k.write ++ [sp]⟩) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_) (pk_around (pk_around ar (by rw [a0]; omega)) (by rw [a8]; omega))
+                    have := ih ws { k with write := k.write ++ [sp] } _ _ h3 hw' kr (by simp; omega) (by simp; omega) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length + 8) (v := z') (Q := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) (R := Rows { k with write := k.write ++ [sp] }) (pk_st (x := x) (a := nEW x + 16 + 128 + 16 * UInt64.ofNat k.write.length) (v := f') (Q := Rows k) (R := fun m => (Rows k m) ∧ (n8 m (NEW + 144 + 16 * k.write.length) = sp.first)) ao fun m m' q e v => ?_) fun m m' q e v => ?_) (pk_around (pk_around ar (by rw [a0]; omega)) (by rw [a8]; omega))
                     · simpa using this
                     · rw [a0] at e v; exact ⟨⟨q.1.other e (by omega), q.2.other e (by omega)⟩, v.trans b1⟩
                     · rw [a8] at e v; exact ⟨q.1.1.other e (by omega), (q.1.2.other e (by omega)).more ((n8_congr fun j hj => e _ (by omega)).trans q.2) (v.trans b2)⟩
@@ -520,24 +520,24 @@ theorem sp_row : ∀ (l : List Space) (m : Mem) (a : Nat), Row m a l → sp l.le
     intro m a h; obtain ⟨h1, h2⟩ := h 0 (by simp); simp only [Nat.mul_zero, Nat.add_zero, List.getElem_cons_zero] at h1 h2
     rw [List.length_cons, sp, h1, h2, ih m (a + 16) fun i hi => ?_]
     obtain ⟨g1, g2⟩ := h (i + 1) (by simpa using hi); rw [show a + 16 * (i + 1) = a + 16 + 16 * i by omega] at g1 g2; exact ⟨g1, g2⟩
-theorem Full.table {k : Rights} {m : Mem} (h : Full k m) : table m NEW = k := by
-  obtain ⟨⟨r, w⟩, n1, n2⟩ := h; unfold _root_.Sys.table; rw [n1, n2, sp_row _ _ _ r, sp_row _ _ _ w]
+theorem Full.table {k : Rights} {m : Mem} (h : Full k m) : table m NEW = flat k := by
+  obtain ⟨⟨r, w⟩, n1, n2⟩ := h; unfold _root_.Sys.table; rw [n1, n2, sp_row _ _ _ r, sp_row _ _ _ w]; rfl
 theorem Full.other {k : Rights} {m m' : Mem} (h : Full k m) (kr : k.read.length ≤ 8) (kw : k.write.length ≤ 8) {b n : Nat} (e : ∀ (i : Nat), (i < b ∨ b + n ≤ i) → m' i = m i) (d : NEW + 272 ≤ b ∨ b + n ≤ NEW) : Full k m' :=
   ⟨⟨h.1.1.other e (by omega), h.1.2.other e (by omega)⟩, (n8_congr fun j hj => e _ (by omega)).trans h.2.1, (n8_congr fun j hj => e _ (by omega)).trans h.2.2⟩
 local macro "pl_" : term => `(by simp only [cEL, aSK, NEW]; decide)
 /-- the name is good: the next round is the one in which the rights are given, and they are `k` -/
 theorem gives {s : State} {k : Rights} {o : List UInt8} (kr : k.read.length ≤ 8) (kw : k.write.length ≤ 8) (h : After o s (fun t => Full k t.mem)) (a b c d e : UInt64) :
-    After (nxt x 17 (nEW x) 544 (ce x 22 (l4 x (pt x 1 + 12)) (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o))))))) s (fun t => (phase t = 17) ∧ (typed t.next = k)) := by
+    After (nxt x 17 (nEW x) 544 (ce x 22 (l4 x (pt x 1 + 12)) (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o))))))) s (fun t => (phase t = 17) ∧ (typed t.next = flat k)) := by
   have keep : ∀ {o : List UInt8} {a v : UInt64}, (NEW + 272 ≤ a.toNat % 4294967296 ∨ a.toNat % 4294967296 + 8 ≤ NEW) → After o s (fun t => Full k t.mem) → After (pk x a v o) s (fun t => Full k t.mem) := fun q h => pk_st (Q := Full k) (R := Full k) h fun m m' f e _ => f.other kr kw e q
   have h1 : After (ce x 22 (l4 x (pt x 1 + 12)) (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o)))))) s (fun t => Full k t.mem) := keep (a := cEL x + 8 * 22) (v := l4 x (pt x 1 + 12)) pl_ (keep (a := cEL x + 8 * 17) (v := a) pl_ (keep (a := cEL x + 8 * 18) (v := b) pl_ (keep (a := cEL x + 8 * 19) (v := c) pl_ (keep (a := aSK x) (v := d) pl_ (keep (a := aSK x + 8) (v := e) pl_ h)))))
   have h2 : After (ce x 4 17 (ce x 22 (l4 x (pt x 1 + 12)) (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) e o))))))) s (fun t => (Full k t.mem) ∧ (n8 t.mem (CEL + 32) = 17)) := pk_st (Q := Full k) (R := fun m => (Full k m) ∧ (n8 m (CEL + 32) = 17)) h1 fun m m' f e v => ⟨f.other kr kw e pl_, v⟩
   have h3 := cp_st (x := x) (a := cEL x) (b := 0) (n := 512) (Q := fun m => (Full k m) ∧ (n8 m (CEL + 32) = 17)) (R := fun m => (Full k m) ∧ (n8 m (CEL + 32) = 17)) h2 fun m m' f e _ => ⟨f.1.other kr kw e (by decide), (n8_congr fun j hj => e _ (by simp [CEL]; omega)).trans f.2⟩
-  have h4 := cp_st (x := x) (a := nEW x) (b := 512) (n := 544) (Q := fun m => (Full k m) ∧ (n8 m (CEL + 32) = 17)) (R := fun m => (n8 m (CEL + 32) = 17) ∧ (table m 512 = k) ∧ (Few m 512)) h3 fun m m' f e g => by
+  have h4 := cp_st (x := x) (a := nEW x) (b := 512) (n := 544) (Q := fun m => (Full k m) ∧ (n8 m (CEL + 32) = 17)) (R := fun m => (n8 m (CEL + 32) = 17) ∧ (table m 512 = flat k) ∧ (Few m 512)) h3 fun m m' f e g => by
     refine ⟨(n8_congr fun j hj => e _ (by simp [CEL]; omega)).trans f.2, ?_⟩
     have fw : Few m NEW := by unfold Few; rw [f.1.2.1, f.1.2.2]; exact ⟨kr, kw⟩
     obtain ⟨t1, t2⟩ := table_congr (m := m) (m' := m') (a := NEW) (a' := 512) (fun i hi => (g i (by simp; omega)).symm) fw
     exact ⟨t1.symm.trans f.1.table, t2⟩
-  unfold nxt; refine after_mono (run_st (n := 512 + 544) (Q := fun m => (n8 m (CEL + 32) = 17) ∧ (table m 512 = k) ∧ (Few m 512)) h4) ?_
+  unfold nxt; refine after_mono (run_st (n := 512 + 544) (Q := fun m => (n8 m (CEL + 32) = 17) ∧ (table m 512 = flat k) ∧ (Few m 512)) h4) ?_
   rintro t ⟨⟨p, tb, fw⟩, nx⟩; refine ⟨p, ?_⟩
   have lk : ∀ (i : Nat), i < 1056 → look t.next i = t.mem i := fun i hi => by rw [nx]; exact slice_look _ _ _ hi
   obtain ⟨t1, t2⟩ := table_congr (m := t.mem) (m' := look t.next) (a := 512) (a' := 512) (fun i hi => (lk _ (by omega)).symm) fw
@@ -580,10 +580,10 @@ theorem line_means {s : State} {ws : List (List UInt8)} {r : List UInt8} (big : 
     match Sandbox.meaning (layIn x) ws with
     | .badRight => ∃ (o : List UInt8), m x = bad x 3 o
     | .badName => ∃ (o : List UInt8), m x = bad x 6 o
-    | .runs k _ _ => After (m x) s (fun t => (phase t = 17) ∧ (typed t.next = k)) := by
-  have R := rights_ok big (s := s) 17 ws ⟨[], []⟩ 512 [] h hw (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
+    | .runs k _ _ => After (m x) s (fun t => (phase t = 17) ∧ (typed t.next = flat k)) := by
+  have R := rights_ok big (s := s) 17 ws ⟨[], [], false, false⟩ 512 [] h hw (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun _ _ => rfl)
   rw [show rights 17 x 512 (UInt64.ofNat ([] : List Space).length) (UInt64.ofNat ([] : List Space).length) [] = m x from f.symm] at R
-  unfold Sandbox.meaning; cases e : Sandbox.rights (layIn x) ws ⟨[], []⟩ with
+  unfold Sandbox.meaning; cases e : Sandbox.rights (layIn x) ws ⟨[], [], false, false⟩ with
   | none => rw [e] at R; exact R
   | some q =>
     obtain ⟨k, ws'⟩ := q; rw [e] at R; obtain ⟨o, p, e1, hp, hw', kr, kw, ao, _⟩ := R

@@ -94,7 +94,7 @@ theorem want_small (i : Nat) : Sys.want i < 65536 := by
   · unfold Sys.want Sys.keyAt; rw [if_pos (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_none (by show 14 ≤ i - 11; omega)]; decide
 /-- **what stands there when Enter is pressed** -/
 theorem line_typed {b t : Sys.State} (S : Sys.Start b) (r : Sys.Rounds b t) (h : Begins1 Disk1.disk 25 t) :
-    (Sys.Entered b t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩ [83] [[97], [120]]) ∧ (Deal.Given t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩) ∧ (Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList) ∧ (Sys.part1 t = Disk1.part) ∧ (Sys.blocks1 t = 2560) := by
+    (Sys.Entered b t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩ [83] [[97], [120]]) ∧ (Deal.Given t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩) ∧ (Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList) ∧ (Sys.part1 t = Disk1.part) ∧ (Sys.blocks1 t = 2560) := by
   have C : CEL = 0x1200000 := rfl
   have near := h.same (by decide)
   have cell : ∀ (k : Nat), k < 64 → k ≠ 1 → k ≠ 6 → n8 t.mem (CEL + 8 * k) = n8 M25 (CEL + 8 * k) := fun k a b c => Sys.n8_congr fun i hi => near _ (by unfold Loose; omega)
@@ -132,8 +132,8 @@ theorem whole_run (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (s
     ∃ (K : Nat → Option Nat), (letI : Progs := named src comp; (Believed Level.mover 36 src comp (fun k => Plays (K k)) (ableOf comp s0)) ∧
       (let p := play K ⟨ableOf comp s0, Disk1.disk⟩; (Unending (fun k => Plays (K k)) (ableOf comp s0) Disk1.disk p) ∧
         ((∃ (e : Nat), Gave src comp (p e)) ∨
-         (∃ (m : Nat) (b t : Sys.State), (Typed p m b t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩ [83] [[97], [120]]) ∧ (Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList) ∧
-          ((∃ (e : Nat), Gave src comp (p e)) ∨ (∃ (e0 e1 e2 e3 e4 e5 e6 : Nat) (v0 t1 v1 t2 v2 t3 : Sys.State), Whole b ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩ (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3)))))) := by
+         (∃ (m : Nat) (b t : Sys.State), (Typed p m b t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩ [83] [[97], [120]]) ∧ (Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList) ∧
+          ((∃ (e : Nat), Gave src comp (p e)) ∨ (∃ (e0 e1 e2 e3 e4 e5 e6 : Nat) (v0 t1 v1 t2 v2 t3 : Sys.State), Whole b ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩ (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3)))))) := by
   letI P : Progs := named src comp
   let r0 : Real := ⟨ableOf comp s0, Disk1.disk⟩
   have L : Loaded (P := named src comp) (B := able) src comp (ableOf comp s0) := able_loaded comp s0 made sem fit

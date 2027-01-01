@@ -232,7 +232,7 @@ theorem resume_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j
   · exact go_a hE h14 h
 /-! ## Where a table comes in -/
 theorem table_look (x : List UInt8) (p q r t : UInt64) (hq : q.toNat = p.toNat + 8) (hr : r.toNat = p.toNat + 16) (ht : t.toNat = p.toNat + 144) (hp : p.toNat ≤ 4096) (h1 : (l8 x p).toNat ≤ 8) (h2 : (l8 x q).toNat ≤ 8) :
-    ((⟨spaces (l8 x p).toNat x r, spaces (l8 x q).toNat x t⟩ : Rights) = table (look x) p.toNat) ∧ (Few (look x) p.toNat) := by
+    ((⟨spaces (l8 x p).toNat x r, spaces (l8 x q).toNat x t, false, false⟩ : Rights) = table (look x) p.toNat) ∧ (Few (look x) p.toNat) := by
   have e1 := l8_look x p (by omega); have e2 := l8_look x q (by omega); rw [hq] at e2
   refine ⟨?_, by unfold Few; omega⟩; unfold table; rw [spaces_look _ x r (by omega), spaces_look _ x t (by omega), e1, e2, hr, ht]
 theorem from_input {m : Mem} {x : List UInt8} {a b : Nat} (h : ∀ j, j < 272 → m (a + j) = look x (b + j)) (f : Few (look x) b) : (table m a = table (look x) b) ∧ (Few m a) := by

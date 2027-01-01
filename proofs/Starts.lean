@@ -87,7 +87,7 @@ def blocks1 (s : State) : Nat := count1 (s.disk (n8 s.mem (CEL + 72) % 429496729
 theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (full : ∀ (e : Nat), (s.disk (n8 s.mem (CEL + 72) % 4294967296) e).length = 512)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) {k : Rights} {w : List UInt8} {ws : List (List UInt8)} (e : Sandbox.line (layoutOf s) (lineOf s) = .runs k w ws) {n : Nat} (h : Seeks n v w') :
-    (∃ (L : Rights), Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72))) False L b.disk (n8 s.mem (CEL + 72)) w') ∧ (typed v.next = k) ∧ (table v.mem NEW = k) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ ((Sandbox.input ws).length ≤ 256) ∧ (∀ (e q : Nat), w'.disk e q = s.disk e q) ∧ (Loads k w') ∧ (Sought (given v.mem) (part1 s) (Sandbox.entry w) n w') ∧ (n8 (given v.mem) (CEL + 176) = blocks1 s) ∧
+    (∃ (L : Rights), Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72))) False L b.disk (n8 s.mem (CEL + 72)) w') ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ ((Sandbox.input ws).length ≤ 256) ∧ (∀ (e q : Nat), w'.disk e q = s.disk e q) ∧ (Loads k w') ∧ (Sought (given v.mem) (part1 s) (Sandbox.entry w) n w') ∧ (n8 (given v.mem) (CEL + 176) = blocks1 s) ∧
     (∀ (p : List UInt8), phase w' = 9 → Fat.file (part1 s) [Sandbox.entry w] = some p →
       (p.length ≤ 1048576) ∧ (∃ (o : List UInt8), (m w'.next = nxt w'.next 8 (pRC w'.next 0 + 832) 464 (rcd w'.next 9 (pRC w'.next 0) (tAB w'.next 0) 0 o)) ∧
         (After o w' (fun q => (Made' p (Sandbox.input ws) (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (NEW + i)) (first (Sandbox.input ws).length) q.mem) ∧ (n8 q.mem 0x1200070 = 0) ∧ (q.disk = w'.disk) ∧ (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72)) q.mem))) ∧ (After o w' (fun q => Unmarked q.mem)))) := by
@@ -102,7 +102,7 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
   have D1 : (fun q => v.disk (d % 4294967296) (n8 v.mem (CEL + 136) + q)) = part1 s := by funext q; unfold part1; rw [dv, en, ed]
   obtain ⟨Gt, dt, T, S⟩ := found hE Gv p17 (entry_len w) R.ask (by rw [en]; exact begin_lt _) (fun b => by rw [dv, ed]; exact full b) h
   rw [D1] at S; have dd : d = n8 s.mem (CEL + 72) := G.inv.ours.symm
-  refine ⟨⟨L, dd ▸ Gt⟩, tk, tm, ez, by have := R.room; omega, fun e q => (dt e q).trans (dv e q), by rw [← tk]; exact T, S, (n8_congr fun j hj => given_off _ _ (by unfold CEL; omega)).trans R.count, fun p p9 hp => ?_⟩
+  refine ⟨⟨L, dd ▸ Gt⟩, tk, tm, ez, by have := R.room; omega, fun e q => (dt e q).trans (dv e q), by show Loads (flat k) w'; rw [← tk]; exact T, S, (n8_congr fun j hj => given_off _ _ (by unfold CEL; omega)).trans R.count, fun p p9 hp => ?_⟩
   cases S with
   | rights q => omega
   | none _ _ q _ => omega

@@ -237,7 +237,7 @@ theorem keys_line {b p s : State} {ks : List Nat} (B : Start b) (F : Fresh b p) 
 /-- **What is typed is what is given, from the keyboard on.** `p`: a new prompt; the keys `ks` came, then Enter, and the line of these keys is not empty. Three rounds later: if it means (spec/Typing.lean, with the partitions of our disk) that a program runs with the rights `k`, then `sys` is in state 17, where `machine_typed` begins, and the typed rights are `k`. In all other cases the prompt is back. -/
 theorem typed_keys {b p s t u v : State} {ks : List Nat} (B : Start b) (F : Fresh b p) (K : Keys p ks s) (enter : keyOf s = 13) (some' : pressed ks ≠ []) (big : (layoutOf p).last + 1 < 18446744073709551616) (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) :
     match Sandbox.line (layoutOf p) (pressed ks) with
-    | .runs k _ _ => (phase v = 17) ∧ (typed v.next = k)
+    | .runs k _ _ => (phase v = 17) ∧ (typed v.next = flat k)
     | _ => phase v = 3 := by
   obtain ⟨r, f, l, n, n2, z, layIn⟩ := keys_line B F K; rw [← layIn] at big
   have h := typed_line B r f enter (by rw [n]; exact List.length_pos_iff.2 some') (by rw [n]; exact n2) (by rw [l]; exact z) big r1 r2 r3

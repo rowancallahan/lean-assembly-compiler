@@ -179,12 +179,12 @@ theorem early_end_fails (fits : E.first + E.count ≤ 2 ^ 64) (full : Files.Full
   · exact off (stop.symm.trans h)
 /-- what `saved` says of the start `s`, for the disk `d` and the partition `p` -/
 def Saves (E : Env) (d : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) : Prop :=
-  ∀ (w : Sandbox.World) (m : Nat) (os : List Order) (d' : Nat → List UInt8), w.procs = [⟨[p], [p]⟩] → w.disk = d → Carry.Asked E m w s os → Stop d os d' → Kept d d' p cmd words
+  ∀ (w : Sandbox.World) (m : Nat) (os : List Order) (d' : Nat → List UInt8), w.procs = [⟨[p], [p], false, false⟩] → w.disk = d → Carry.Asked E m w s os → Stop d os d' → Kept d d' p cmd words
 /-- the program that is built meets what `saved` says -/
 theorem built_saves {E : Env} {comp : Proven.Top.Alloc.CompiledA} {d : Nat → List UInt8} {p : Sandbox.Space} (full : ∀ (b : Nat), (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (handed : Carry.Handed E comp d p cmd words s) : Saves E d p cmd words s :=
   fun _ _ _ _ rights disk asked cut => Carry.saved full fits range handed rights disk asked cut
 /-- **4. A program that asks for another content of a foreign block, first or later** (`u`: the orders before it) -/
-theorem foreign_saves_fail {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Order} {b : Nat} {x : List UInt8} (rights : w.procs = [⟨[p], [p]⟩]) (disk : w.disk = d) (asked : Carry.Asked E m w s (u ++ .write b x :: v)) (out : ¬ p.has b) (other : x ≠ d b) : ¬ Saves E d p cmd words s := fun S => by
+theorem foreign_saves_fail {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Order} {b : Nat} {x : List UInt8} (rights : w.procs = [⟨[p], [p], false, false⟩]) (disk : w.disk = d) (asked : Carry.Asked E m w s (u ++ .write b x :: v)) (out : ¬ p.has b) (other : x ≠ d b) : ¬ Saves E d p cmd words s := fun S => by
   have st := Files.done_stop (u ++ [.write b x]) v d
   rw [List.append_assoc] at st
   have k := (S w m _ _ rights disk asked st).2 b out

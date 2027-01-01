@@ -44,7 +44,7 @@ Sys.command_reads
               Sys.Good E False L b.disk (Sys.n8 s.mem (Sys.CEL + 72)) u ∧
                 ((¬Sys.running (Sys.phase u) ∧ Sys.Asks4 u.next (Sandbox.may (Sys.shared s k).read) (Sys.m u.next) ∧ ∀ (e q : Nat), u.disk e q = s.disk e q) ∨
                   Sys.Runs E L k b.disk (Sys.n8 s.mem (Sys.CEL + 72)) u ∧
-                    Sys.running (Sys.phase u) ∧ ∃ v, Sys.Rounds b v ∧ Sys.phase v = 17 ∧ Sys.typed v.next = k ∧ (∀ (e q : Nat), v.disk e q = s.disk e q) ∧ Sys.Through v u)
+                    Sys.running (Sys.phase u) ∧ ∃ v, Sys.Rounds b v ∧ Sys.phase v = 17 ∧ Sys.typed v.next = Sys.flat k ∧ (∀ (e q : Nat), v.disk e q = s.disk e q) ∧ Sys.Through v u)
 
 Sand.command_asked
 ∀ [P : Sand.Progs] [F : Sand.Firm] {b s u : Sys.State} {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)} {d : Sand.Disks} {c : Asm.Cpu} {o r : List UInt8} {p : Nat},
@@ -191,8 +191,8 @@ Sys.entered_met
 ∀ {d : Nat → Nat → List UInt8},
   (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
     (∀ (q : Nat), (d 0 q).length = 512) →
-      Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 } { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] } [83]
-        [[97], [120]]
+      Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
+        { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]]
 
 Sys.given_met
 ∀ {d : Nat → Nat → List UInt8},
@@ -200,7 +200,8 @@ Sys.given_met
     (∀ (q : Nat), (d 0 q).length = 512) →
       Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
         Sys.Rounds { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } ∧
-          Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧ Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] }
+          Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
+            Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
 
 Sand.tread
 ∀ [P : Sand.Progs] [F : Sand.Firm] {d : Sand.Disks} {c : Asm.Cpu} [S : Sand.Scope] [Z : Sand.Hist] {s t : Sys.State} {o r : List UInt8} {p : Nat},

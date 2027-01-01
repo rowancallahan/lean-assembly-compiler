@@ -252,7 +252,7 @@ theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (C
     refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => ⟨.runs d _ h (G.inv.more.2.2.resolve_left hd).2 t3 (fun b hb => ?_) ?_ q6, h.inv.ours⟩
     rotate_left
     · have w := whole_of 9 _ _ _ _ _ (by omega) (beq_iff_eq.1 wh); rw [w1, w3] at w; have e : (table (look s.next) 528).write = _ := (congrArg Rights.write t1).symm; rw [e]; exact w
-    replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672)).write b := by rw [t1]; exact hb
+    replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672) false false).write b := by rw [t1]; exact hb
     have w := (part_iff 9 s.next 1040 1 672 (l8 s.next 536) (by decide) (by omega)).1 e3
     obtain ⟨z, hz, z1, z2⟩ := Sandbox.may_part _ _ _ w hb
     simp only [show (1 : UInt64).toNat = 1 from rfl, spaces, List.mem_singleton] at hz; subst hz

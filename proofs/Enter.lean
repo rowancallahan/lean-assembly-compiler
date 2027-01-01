@@ -269,7 +269,7 @@ theorem line_there {b s t u : State} (B : Start b) (r : Rounds b s) (f : phase s
 theorem typed_line {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) :
     match Sandbox.line (layoutOf s) (lineOf s) with
-    | .runs k _ _ => (phase v = 17) ∧ (typed v.next = k)
+    | .runs k _ _ => (phase v = 17) ∧ (typed v.next = flat k)
     | _ => phase v = 3 := by
   obtain ⟨d, L, q, _, _, f6, g10, here, pl, same, _⟩ := line_there B r f key n0 n2 z r1 r2
   have R := line_means (x := u.next) (s := u) (by rw [g10]; exact big) (m_6 f6 r3) here pl

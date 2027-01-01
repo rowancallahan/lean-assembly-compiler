@@ -123,7 +123,7 @@ theorem Believed.story (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
   have r10 : Sys.kept t1.mem 0 0 = 1 := G1.regs 0 (by decide) (by decide)
   have r17 : Sys.kept t1.mem 0 7 = 2568 := G1.regs 7 (by decide) (by decide)
   have r16 : Sys.kept t1.mem 0 6 = 0x82000000 := G1.regs 6 (by decide) (by decide)
-  have tb1 : Sys.table t1.mem (ROW 0) = k := (rights_at S T1 G1).trans Fr.rights
+  have tb1 : Sys.table t1.mem (ROW 0) = Sys.flat k := (rights_at S T1 G1).trans Fr.rights
   have run1 : Sys.running (phase t1) := .inl G1.phase
   have sz1 := (A.one_lap R S T1 run1).1
   obtain ⟨e2, h2, ⟨v1, E1, ⟨⟨dk1, w1⟩, bg1⟩, L1⟩ | ⟨st, g⟩⟩ := A.goes_on R S T1 run1 (i := 0) (by decide)
@@ -150,10 +150,10 @@ theorem Believed.story (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
   have r26 : Sys.kept t2.mem 0 6 = 0x82000000 := by
     refine (G2.regs 6 (by decide) (by decide)).trans ?_
     show (UInt64.ofNat (Sys.kept v1.mem 0 6)).toNat = _; rw [keep1 6 (by decide) (by decide), r16]; rfl
-  have tv1 : Sys.table v1.mem (ROW 0) = k := by
+  have tv1 : Sys.table v1.mem (ROW 0) = Sys.flat k := by
     obtain ⟨c, H, _⟩ := id T1; obtain ⟨_, _, _, _, Gd⟩ := (Sys.always H.rounds S).good
     refine (Sys.table_congr (m := t1.mem) (m' := v1.mem) (fun i hi => (y1 _ (.inr (.inr (.inl (by unfold ROW PRC; omega)))) (.inr (by unfold ROW; omega)) (by unfold ROW PRC MEM; omega)).symm) (Gd.inv.rows 0 (by decide)).1).1.symm.trans tb1
-  have tb2 : Sys.table t2.mem (ROW 0) = k := (rights_at S T2 G2).trans tv1
+  have tb2 : Sys.table t2.mem (ROW 0) = Sys.flat k := (rights_at S T2 G2).trans tv1
   have run2 : Sys.running (phase t2) := .inl G2.phase
   have sz2 := (A.one_lap R S T2 run2).1
   obtain ⟨e4, h4, ⟨v2, E2, ⟨dk2, x2, y2⟩, L2⟩ | ⟨st, g⟩⟩ := A.goes_on R S T2 run2 (i := 0) (by decide) (Deal.refused_round b t2 0 a2 (.inl ⟨r20, by rw [tb2, r27]; exact no⟩))

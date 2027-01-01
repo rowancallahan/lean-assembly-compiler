@@ -272,7 +272,18 @@ theorem serve_data {w : Sandbox.World} {q : Sandbox.Ask} {x : List UInt8} (h : (
   unfold Sandbox.serve at h
   cases e : w.procs[0]? with
   | none => rw [e] at h; cases h
-  | some r => rw [e] at h; cases q <;> dsimp only at h <;> split at h <;> first | exact ⟨_, rfl⟩ | cases h
+  | some r =>
+    rw [e] at h; dsimp only at h; split at h
+    · exact ⟨_, rfl⟩
+    · split at h <;> exact absurd h (by simp)
+    · split at h <;> exact absurd h (by simp)
+    · split at h <;> exact absurd h (by simp)
+    · split at h
+      · split at h <;> exact absurd h (by simp)
+      · exact absurd h (by simp)
+    · split at h
+      · dsimp only at h; split at h <;> exact absurd h (by simp)
+      · exact absurd h (by simp)
 /-- **behind an answer of `sys` the process is a flat machine again, and `int 0x80` has done what `serve` says** -/
 theorem answered_at {E : Carry.Env} {K : X86KState} {s v : Sys.State} {d : Nat} {w : Sandbox.World} {q : Sandbox.Ask} {l : List Order} {a : Carry.Ask} (h : At K s.mem True) (room : Carry.Room K) (A : Carry.Asks E (Carry.cpuOf K) a) (hq : Sys.request s.mem 0 = some q) (V : Sys.Answered d 0 w q s v l) :
     ∃ K' : X86KState, At K' v.mem False ∧ Carry.Served w K q K' ∧ ((Carry.cpuOf K').reg 0).toNat = Sys.kept v.mem 0 0 ∧ Keeps K K' ∧ (∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → v.mem i = s.mem i) := by
@@ -328,6 +339,9 @@ theorem answered_at {E : Carry.Env} {K : X86KState} {s v : Sys.State} {d : Nat} 
       dsimp only at y ⊢; rw [k6, show (Carry.cpuOf K').mem = Carry.memOf K' from rfl, slice_at at' room' (buf hr)]; exact y.1
     | ok => trivial
     | refused => exact y
+    | key _ => exact y
+    | timeout => exact y
+    | size _ _ => exact y
   · have c := buf hr; unfold Carry.can at c; unfold Sys.lay Sys.MEM; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]; omega
 /-! ## A round -/
 /-- it stands at an `int 0x80` -/
@@ -387,7 +401,7 @@ structure Now (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (D : Nat → Nat �
   p11 : Sys.phase s = 11 → ¬ Asking s
   p12 : Sys.phase s = 12 → Asking s
   full : ∀ (b : Nat), (s.disk d b).length = 512
-  rights : Sys.table s.mem (Sys.ROW 0) = ⟨[p], [p]⟩
+  rights : Sys.table s.mem (Sys.ROW 0) = ⟨[p], [p], false, false⟩
 variable {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch}
 /-- and the process, with the orders `l` until now -/
 structure With' (E : Carry.Env) (Good : List Order → Prop) (Q : X86KState → List Order → Bool → Prop) (comp : Proven.Top.Alloc.CompiledA) (fetch : Fetch) (d : Nat) (p : Sandbox.Space) (s : Sys.State) (l : List Order) (K : X86KState) : Prop where
@@ -437,7 +451,7 @@ theorem ready {N : Nat → Sys.State → Sys.State → Prop} (hQ : ∀ (s : X86K
     (W : Now X L Kr D d p s) (V : With' E Good Q comp fetch d p s l K) (g : Sys.Log N d (Sys.m s.next) s t l') :
     (∃ (v u : Sys.State) (K1 : X86KState) (w' : Nat) (h' : Nat → UInt64), (∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → v.mem i = s.mem i) ∧ (At K1 v.mem False) ∧ (Keeps K K1) ∧ (Here E Good Q (Fit E Good p (v.disk d) (l ++ l')) K1 w' h') ∧ (Sys.Rest N 0 v u t)) ∨
       (Sys.phase t = 19 ∧ l' = [.flush] ∧ t.disk = s.disk) ∨ ((Sys.phase t = 11 ∨ Sys.phase t = 12) ∧ (Sys.phase t = 12 → Asking s) ∧ (Sys.phase t = 11 → ¬ Asking s) ∧ (Sys.Quiet s t) ∧ (l' = [])) := by
-  let w : Sandbox.World := ⟨⟨[p], [p]⟩, s.disk d, [⟨[p], [p]⟩]⟩
+  let w : Sandbox.World := ⟨⟨[p], [p], false, false⟩, s.disk d, [⟨[p], [p], false, false⟩], [], 0, 0, Sandbox.blank, (0, 0)⟩
   have al : Carry.Alone w p := rfl
   have ask : ∀ (_ : Sys.phase s = 12 ∨ Sys.kept s.mem 0 18 = 128), Asking s := fun h => h.elim W.p12 id
   rcases Sys.answers N X L Kr D d s t l' w W.runs hd W.first W.phase W.full rfl (by rw [W.rights]; rfl) g with ⟨q, v, u, hq, h, ⟨o, r, _, _, R9⟩, A⟩ | ⟨v, u, h, ⟨o, r, _, _, R9⟩, qu, rfl⟩ | ⟨h, h12, h11, qu, rfl⟩ | ⟨h, rfl, dk⟩ | ⟨h, no⟩
@@ -635,7 +649,7 @@ theorem joined_orders {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat �
       · obtain ⟨_, _, o1, a', F, As, gd, _⟩ := M u h H 0 h (fun j _ => by rw [Nat.zero_add])
         obtain ⟨sr, no⟩ := same_request V.at' V.room As
         rcases c with ⟨q, hq, rfl⟩ | c
-        · obtain ⟨q', e1, e2, _⟩ := Carry.serve_in (w := ⟨⟨[p], [p]⟩, s.disk d, [⟨[p], [p]⟩]⟩) rfl handed.first handed.given.many fits As
+        · obtain ⟨q', e1, e2, _⟩ := Carry.serve_in (w := ⟨⟨[p], [p], false, false⟩, s.disk d, [⟨[p], [p], false, false⟩], [], 0, 0, Sandbox.blank, (0, 0)⟩) rfl handed.first handed.given.many fits As
           have : q = q' := Option.some.inj ((hq.symm.trans sr).trans e1); subst this
           have oq : Sys.ordered q = a'.orders.map (Carry.out p) := by rw [← e2]; cases q <;> rfl
           exact ⟨_, .inl (by rw [(F.clean rfl).1, oq, ← List.map_append]), gd⟩

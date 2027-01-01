@@ -52,7 +52,7 @@ include same
 theorem round_26 : Round ⟨M26, d, x26⟩ ⟨M27, d, x27⟩ := step out_26 in_26 rfl (cans_easy same (by decide +kernel))
 theorem round_27 : Round ⟨M27, d, x27⟩ ⟨M28, d, x28⟩ := step out_27 in_27 rfl (cans_easy same (by decide +kernel))
 /-- **the state in which the rights are given that the line `r:2 w:2 S a x` means** -/
-theorem given_met (full : ∀ (q : Nat), (d 0 q).length = 512) : (Start ⟨M0, d, x0⟩) ∧ (Rounds ⟨M0, d, x0⟩ ⟨M28, d, x28⟩) ∧ (phase ⟨M28, d, x28⟩ = 17) ∧ (typed x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩) := by
+theorem given_met (full : ∀ (q : Nat), (d 0 q).length = 512) : (Start ⟨M0, d, x0⟩) ∧ (Rounds ⟨M0, d, x0⟩ ⟨M28, d, x28⟩) ∧ (phase ⟨M28, d, x28⟩ = 17) ∧ (typed x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩) := by
   have T := entered_met same full
   obtain ⟨p, k, _⟩ := typed_named T.start T.rounds T.waits T.key T.some T.most T.whole T.last (round_25 same) (round_26 same) (round_27 same) T.means
   exact ⟨start0, .more (.more (.more (reached same) (round_25 same)) (round_26 same)) (round_27 same), p, k⟩

@@ -15,7 +15,7 @@ def spaces : Nat → List UInt8 → UInt64 → List Space
   | 0, _, _ => []
   | k + 1, x, p => ⟨(l8 x p).toNat, (l8 x (p + 8)).toNat⟩ :: spaces k x (p + 16)
 /-- the rights of the process that asks, as they stand in the input of `sys` -/
-def rights' (x : List UInt8) : Rights := ⟨spaces (l8 x 704).toNat x 720, spaces (l8 x 712).toNat x 848⟩
+def rights' (x : List UInt8) : Rights := ⟨spaces (l8 x 704).toNat x 720, spaces (l8 x 712).toNat x 848, false, false⟩
 /-- an order to write comes only if `W` (a process has just asked), is for our disk, for the block that the process asked for (request 2, block in rdi), and it has the right -/
 def Fair (W : Prop) (x : List UInt8) (r : Rec) : Prop := r.1 = 6 → (W) ∧ (r.2.1 = g x 9) ∧ (r.2.2.1 = rg x 7) ∧ (r.2.2.2 = rg x 7 >>> 32) ∧ (rg x 0 = 2) ∧ (Sandbox.may (rights' x).write (rg x 7).toNat)
 def Made (W : Prop) (x o : List UInt8) : Prop := ∃ l : List Rec, (o = l.flatMap enc) ∧ (∀ r ∈ l, (r.1.toNat < 256) ∧ (Fair W x r))
@@ -330,7 +330,7 @@ theorem writes (x o : List UInt8) (w : Sandbox.World) (who : Nat) (d : Sandbox.B
   rw [asks_2 x o k, no_own p, show Sandbox.serve w who (.write (rg x 7).toNat d) = if Sandbox.may (rights' x).write (rg x 7).toNat then ({ w with disk := fun c => if c = (rg x 7).toNat then d else w.disk c }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
 /-- the rights that the starter wants to give -/
-def wanted (x : List UInt8) : Rights := ⟨spaces (l8 x 1008).toNat x 1024, spaces (l8 x 1016).toNat x 1152⟩
+def wanted (x : List UInt8) : Rights := ⟨spaces (l8 x 1008).toNat x 1024, spaces (l8 x 1016).toNat x 1152, false, false⟩
 /-- the rest of what `child` looks at: addresses, lengths, at most 8 rights of each kind -/
 def Sound (x : List UInt8) : Prop := (g x 14 < 3) ∧ (spot x (g x 14) (l8 x 976) (l8 x 984) 0 ≠ 0) ∧ (spot x (g x 14) (l8 x 992) (l8 x 1000) 0 ≠ 0) ∧ (l8 x 984 ≤ 0x1FF000) ∧ (l8 x 1000 ≤ 0x100000) ∧ (l8 x 1008 ≤ 8) ∧ (l8 x 1016 ≤ 8)
 /-- request 4: another process begins exactly if `serve` says yes; else -13 -/
@@ -339,7 +339,7 @@ theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w wh
           (cp x (spot x (g x 14) (l8 x 976) (l8 x 984) 0) (mEM x (g x 14 + 1)) (l8 x 984) (zer x (mEM x (g x 14 + 1)) 0x4000000 o))))) (answer x (0 - 13) o) := by
   obtain ⟨s0, s1, s2, s3, s4, s5, s6⟩ := s; have n5 := UInt64.le_iff_toNat_le.1 s5; have n6 := UInt64.le_iff_toNat_le.1 s6; simp only [UInt64.reduceToNat] at n5 n6
   have e := part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by have := h.2.1; omega) (by omega); have f := part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by have := h.2.2; omega) (by omega)
-  rw [show Sandbox.serve w who (.start (wanted x)) = if (wanted x).within (rights' x) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  rw [show Sandbox.serve w who (.start (wanted x)) = if (wanted x).within (rights' x) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]; simp only [show (wanted x).keys = false from rfl, show (wanted x).screen = false from rfl, and_self, and_true]]
   delta child; extract_lets i c n p q
   have why : (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) = (0 - 13 : UInt64) := by
     rw [if_pos (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨⟨s3, s4⟩, s5⟩, s6⟩), if_neg (by simpa using s1)]; exact no_own s2
@@ -349,8 +349,8 @@ theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w wh
   · simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq]; exact ⟨⟨⟨⟨⟨⟨⟨⟨s0, s1⟩, s2⟩, s3⟩, s4⟩, s5⟩, s6⟩, e.2 q.1⟩, f.2 q.2⟩
 /-! ## What is typed -/
 /-- what was typed, and the limits of the disk, in the input of `grant` -/
-def typed (x : List UInt8) : Rights := ⟨spaces (l8 x 512).toNat x 528, spaces (l8 x 520).toNat x 656⟩
-def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces (l8 x 792).toNat x 928⟩
+def typed (x : List UInt8) : Rights := ⟨spaces (l8 x 512).toNat x 528, spaces (l8 x 520).toNat x 656, false, false⟩
+def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces (l8 x 792).toNat x 928, false, false⟩
 /-- the rights that were typed become those of process 0 only if they are within the limits, and those to write are whole physical sectors -/
 theorem grants (x o : List UInt8) (h1 : (l8 x 784).toNat ≤ 8) (h2 : (l8 x 792).toNat ≤ 8) :
     grant x o = if (l8 x 512 ≤ 8) ∧ (l8 x 520 ≤ 8) ∧ ((typed x).within (limit x)) then

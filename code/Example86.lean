@@ -53,7 +53,7 @@ theorem low (i : Nat) (h : (0x1330000 ≤ i ∧ i < 0x1330340) ∨ (0x1330510 �
   unfold mem; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
 theorem n8_none {m : Sys.Mem} {a : Nat} (h : ∀ i, i < 8 → m (a + i) = 0) : Sys.n8 m a = 0 :=
   Sys.n8_poke (v := 0) (fun i hi => by rw [h i hi]; simp) (by decide)
-theorem table_at {m : Sys.Mem} {a : Nat} (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) (h : ∀ i, i < 272 → m (a + i) = byteOf (rights p) i) : Sys.table m a = ⟨[p], [p]⟩ ∧ Sys.Few m a := by
+theorem table_at {m : Sys.Mem} {a : Nat} (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) (h : ∀ i, i < 272 → m (a + i) = byteOf (rights p) i) : Sys.table m a = ⟨[p], [p], false, false⟩ ∧ Sys.Few m a := by
   have w : ∀ k, k < 34 → Sys.n8 m (a + 8 * k) = rights p k := fun k hk => n8_words (fun i hi => by rw [Nat.add_assoc]; exact h _ (by omega)) (rights_lt f c k)
   have w0 : Sys.n8 m a = 1 := w 0 (by decide)
   have w1 : Sys.n8 m (a + 8) = 1 := w 1 (by decide)
@@ -64,11 +64,11 @@ theorem table_at {m : Sys.Mem} {a : Nat} (f : p.first < 18446744073709551616) (c
   constructor
   · unfold Sys.table; rw [w0, w1]; unfold Sys.sp Sys.sp; rw [w2, w3, w18, w19]
   · unfold Sys.Few; rw [w0, w1]; decide
-theorem row0 (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) (Sys.ROW 0) = ⟨[p], [p]⟩ ∧ Sys.Few (mem p K) (Sys.ROW 0) :=
+theorem row0 (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) (Sys.ROW 0) = ⟨[p], [p], false, false⟩ ∧ Sys.Few (mem p K) (Sys.ROW 0) :=
   table_at f c fun i hi => by unfold mem; rw [if_neg (by unfold Sys.ROW Sys.PRC; omega), if_neg (by unfold Sys.ROW Sys.PRC; omega), if_pos (by unfold Sys.ROW Sys.PRC; omega)]; exact congrArg (byteOf (rights p)) (by unfold Sys.ROW Sys.PRC; omega)
-theorem limit (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) Sys.LIM = ⟨[p], [p]⟩ ∧ Sys.Few (mem p K) Sys.LIM :=
+theorem limit (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) Sys.LIM = ⟨[p], [p], false, false⟩ ∧ Sys.Few (mem p K) Sys.LIM :=
   table_at f c fun i hi => by unfold mem; rw [if_neg (by unfold Sys.LIM; omega), if_neg (by unfold Sys.LIM; omega), if_neg (by unfold Sys.LIM; omega), if_pos (by unfold Sys.LIM; omega)]; exact congrArg (byteOf (rights p)) (by unfold Sys.LIM; omega)
-theorem row_none (j : Nat) (h0 : 0 < j) (h4 : j < 4) : Sys.table (mem p K) (Sys.ROW j) = ⟨[], []⟩ ∧ Sys.Few (mem p K) (Sys.ROW j) := by
+theorem row_none (j : Nat) (h0 : 0 < j) (h4 : j < 4) : Sys.table (mem p K) (Sys.ROW j) = ⟨[], [], false, false⟩ ∧ Sys.Few (mem p K) (Sys.ROW j) := by
   have z : ∀ k, k ≤ 8 → Sys.n8 (mem p K) (Sys.ROW j + k) = 0 := fun k hk => n8_none fun i hi => low _ (by unfold Sys.ROW Sys.PRC; omega)
   have z0 : Sys.n8 (mem p K) (Sys.ROW j) = 0 := z 0 (by decide)
   unfold Sys.table Sys.Few; rw [z0, z 8 (by decide)]; exact ⟨rfl, by decide⟩
@@ -97,11 +97,11 @@ theorem look_next (m : Sys.Mem) (i : Nat) (h : i < 1024) : Sys.look (next m) i =
 noncomputable def state (p : Sandbox.Space) (K : X86KState) (D : Nat → Nat → List UInt8) : Sys.State := ⟨mem p K, D, next (mem p K)⟩
 /-- what `sys` knows: page tables, gates and what the base has said are as they were -/
 def known (m0 : Sys.Mem) : Sys.Mem → Prop := fun m => ∀ (i : Nat), Sys.Extra i → m i = m0 i
-theorem now (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) {D : Nat → Nat → List UInt8} (full : ∀ (b : Nat), (D 0 b).length = 512) : Now (known (mem p K)) ⟨[p], [p]⟩ ⟨[p], [p]⟩ D 0 p (state p K D) := by
+theorem now (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) {D : Nat → Nat → List UInt8} (full : ∀ (b : Nat), (D 0 b).length = 512) : Now (known (mem p K)) ⟨[p], [p], false, false⟩ ⟨[p], [p], false, false⟩ D 0 p (state p K D) := by
   have c4 : Sys.n8 (mem p K) (Sys.CEL + 32) = 8 := cell 4 (by decide)
   have c14 : Sys.n8 (mem p K) (Sys.CEL + 112) = 0 := cell 14 (by decide)
-  have self : (⟨[p], [p]⟩ : Sandbox.Rights).within ⟨[p], [p]⟩ := by constructor <;> intro s hs <;> exact ⟨s, hs, Nat.le_refl _, Nat.le_refl _⟩
-  have none' : (⟨[], []⟩ : Sandbox.Rights).within ⟨[p], [p]⟩ := by constructor <;> intro s hs <;> cases hs
+  have self : (⟨[p], [p], false, false⟩ : Sandbox.Rights).within ⟨[p], [p], false, false⟩ := by constructor <;> intro s hs <;> exact ⟨s, hs, Nat.le_refl _, Nat.le_refl _⟩
+  have none' : (⟨[], [], false, false⟩ : Sandbox.Rights).within ⟨[p], [p], false, false⟩ := by constructor <;> intro s hs <;> cases hs
   have sh : Sys.shows 8 0 = (Sys.PRC 0 + 832, 464) := rfl
   refine ⟨⟨⟨⟨limit f c, fun j hj => ?_, by show Sys.n8 (mem p K) _ ≤ _; rw [c14]; decide, by show Sys.n8 (mem p K) (Sys.CEL + 8 * 1) ≤ _; rw [cell 1 (by decide)]; decide, cell 9 (by decide), fun _ _ => rfl, fun m m' h e i x => (h i (.inl x)).trans (e i x), fun _ _ _ => rfl⟩, fun i hi => ?_, fun i hi => ?_, fun h => ?_⟩, .inr ⟨?_, 0, by decide, c14, fun j hj _ => ?_⟩⟩, c14, .inl c4, fun h => ?_, fun h => ?_, full, (row0 f c).1⟩
   · by_cases z : j = 0
@@ -199,7 +199,7 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
     ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), (fun (e : at_ _ = E.stop) => off (e.trans st)), hz, ⟨0, rfl⟩, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
   have hd : Carry.Handed E comp (D 0) p cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.begins, H.given, H.first, H.disk⟩
   have ns := next_short (K := plain K) (D := D) first (by omega) full
-  exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], Sys.m _, _, List.nil_append _, .nil _⟩, .now _ _, ns, z⟩
+  exact ⟨known (mem p (plain K)), ⟨[p], [p], false, false⟩, ⟨[p], [p], false, false⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], Sys.m _, _, List.nil_append _, .nil _⟩, .now _ _, ns, z⟩
 /-! ## The base around it -/
 /-- the numbers of the base at V, and of the disks at DEV, which is V + 0x20000 -/
 def own [F : Sand.Firm] (z k : Nat) : Nat :=

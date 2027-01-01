@@ -23,7 +23,7 @@ structure Served (w : Sandbox.World) (s : X86KState) (a : Sandbox.Ask) (s' : X86
   there : ∀ x : BitVec 64, (s'.core.data.dmem[x]?).isSome = (s.core.data.dmem[x]?).isSome
   read : ∀ b, a = .read b → But (cpuOf s).mem (cpuOf s').mem ((cpuOf s).reg 6).toNat 512
   other : (∀ b, a ≠ .read b) → (cpuOf s').mem = (cpuOf s).mem
-  yes : (cpuOf s').reg 0 = 0 → match (Sandbox.serve w 0 a).2 with | .data x => Base.slice (cpuOf s').mem ((cpuOf s).reg 6).toNat 512 = x | .ok => True | .refused => False
+  yes : (cpuOf s').reg 0 = 0 → match (Sandbox.serve w 0 a).2 with | .data x => Base.slice (cpuOf s').mem ((cpuOf s).reg 6).toNat 512 = x | .ok => True | _ => False
 /-- **what the machine asks the disk for**, from the state `s` on, in at most so many steps, until some moment before the end: the orders, those on the way included. Each step is Kraken's, but for `int 0x80`, which is `Served`. After an answer that is not 0 the disk may be any (`u`). After another request than the three nothing is known: any orders -/
 inductive Asked (E : Env) : Nat → Sandbox.World → X86KState → List Order → Prop
   | now {n w s} : Asked E n w s []
@@ -63,13 +63,13 @@ theorem Goes.asks {E Good Q s o f k} (g : Goes E Good Q s o f k) (end' : ∀ s o
   | last _ => cases hk
   | nano _ a b g _ => rw [no_step gate int] at a; cases a
 /-- the world of a process with the rights to read and to write `p`, and nothing else -/
-def Alone (w : Sandbox.World) (p : Sandbox.Space) : Prop := w.procs = [⟨[p], [p]⟩]
+def Alone (w : Sandbox.World) (p : Sandbox.Space) : Prop := w.procs = [⟨[p], [p], false, false⟩]
 theorem may_in {p : Sandbox.Space} {b : Nat} (h : b < p.count) : Sandbox.may [p] (p.first + b) := ⟨p, by simp, by omega, by omega⟩
 /-- a request in the partition: `serve` says yes, and does on the partition what the order does -/
 theorem serve_in {w : Sandbox.World} {p : Sandbox.Space} {E : Env} {s : X86KState} {a : Ask} (A : Alone w p) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64) (h : Asks E (cpuOf s) a) :
     ∃ q, request s = some q ∧ ordered q = a.orders.map (out p) ∧ Alone (Sandbox.serve w 0 q).1 p ∧ view (Sandbox.serve w 0 q).1.disk p = done (view w.disk p) a.orders ∧
       ((∃ b, a = .read b ∧ q = .read (p.first + b) ∧ (Sandbox.serve w 0 q).2 = .data (view w.disk p b)) ∨ (∀ b, a ≠ .read b) ∧ ∀ b, q ≠ .read b) := by
-  have P : w.procs[0]? = some ⟨[p], [p]⟩ := by rw [A]; rfl
+  have P : w.procs[0]? = some ⟨[p], [p], false, false⟩ := by rw [A]; rfl
   cases h with
   | @read b _ r0 hb r7 r6 _ =>
     have n7 : ((cpuOf s).reg 7).toNat = p.first + b := by rw [r7, first]; exact un _ (by omega)
@@ -226,7 +226,7 @@ What it does NOT say:
 - That the code comes to an end is not proved; nor is it said here that it writes at all. With `w:3` alone it cannot read, and changes nothing.
 That there is such a beginning, and an answer to each request: `handed_some`, `served_some`. -/
 theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sandbox.Space} {cmd : Cmd} {words : List _root_.Text} {s : X86KState} {w : Sandbox.World} {n : Nat} {os : List Order}
-    (full : ∀ b, (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (handed : Handed E comp d p cmd words s) (rights : w.procs = [⟨[p], [p]⟩]) (disk : w.disk = d)
+    (full : ∀ b, (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (handed : Handed E comp d p cmd words s) (rights : w.procs = [⟨[p], [p], false, false⟩]) (disk : w.disk = d)
     (asked : Asked E n w s os) (cut : Stop d os d') :
     ((tree (view d' p) = tree (view d p)) ∨ (∃ (old : List UInt8) (op : Op), Copied (tree (view d p)) cmd words old ∧ wanted old cmd words = .ok op ∧ tree (view d' p) = op.after (tree (view d p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d b) := by
   have fullE : Full E.disk := by rw [handed.disk]; exact fun i => full _
@@ -249,7 +249,7 @@ theorem handed_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandb
   obtain ⟨E, s, ⟨a, b⟩, r, l, pc, h, g, z, t⟩ := state_some some_state p.first (view d p) range small ends made short
   exact ⟨E, s, ⟨r, l, pc, h, g, a, b⟩, z, t⟩
 /-- and each request that the code makes can be answered: with 0, and with anything else -/
-theorem served_some {E : Env} {w : Sandbox.World} {p : Sandbox.Space} {s : X86KState} {a : Ask} (room : Room s) (rights : w.procs = [⟨[p], [p]⟩]) (full : ∀ b, (w.disk b).length = 512) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)
+theorem served_some {E : Env} {w : Sandbox.World} {p : Sandbox.Space} {s : X86KState} {a : Ask} (room : Room s) (rights : w.procs = [⟨[p], [p], false, false⟩]) (full : ∀ b, (w.disk b).length = 512) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)
     (disk : E.disk = view w.disk p) (asks : Asks E (cpuOf s) a) (x : UInt64) : ∃ q s', request s = some q ∧ Served w s q s' ∧ (cpuOf s').reg 0 = x := by
   obtain ⟨q, e1, _, _, _, e5⟩ := serve_in (w := w) rights first count fits asks
   obtain ⟨s', A, r⟩ := after_some (o := []) room x asks fun b _ => by rw [disk]; exact full _
@@ -267,8 +267,8 @@ theorem served_some {E : Env} {w : Sandbox.World} {p : Sandbox.Space} {s : X86KS
       | @write b _ r0 hb r7 r6 c =>
         unfold request at e1; rw [if_neg (by rw [r0]; decide), if_pos r0] at e1; cases e1
         have n7 : ((cpuOf s).reg 7).toNat = p.first + b := by rw [r7, first]; exact un _ (by omega)
-        unfold Sandbox.serve; rw [show w.procs[0]? = some ⟨[p], [p]⟩ by rw [rights]; rfl]; dsimp only; rw [n7, if_pos (may_in (by omega))]; trivial
+        unfold Sandbox.serve; rw [show w.procs[0]? = some ⟨[p], [p], false, false⟩ by rw [rights]; rfl]; dsimp only; rw [n7, if_pos (may_in (by omega))]; trivial
       | flush r0 =>
         unfold request at e1; rw [if_neg (by rw [r0]; decide), if_neg (by rw [r0]; decide), if_pos r0] at e1; cases e1
-        unfold Sandbox.serve; rw [show w.procs[0]? = some ⟨[p], [p]⟩ by rw [rights]; rfl]; dsimp only; rw [if_neg (by simp)]; trivial
+        unfold Sandbox.serve; rw [show w.procs[0]? = some ⟨[p], [p], false, false⟩ by rw [rights]; rfl]; dsimp only; rw [if_neg (by simp)]; trivial
 end Carry

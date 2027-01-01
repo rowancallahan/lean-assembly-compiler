@@ -148,7 +148,7 @@ theorem m_shut (x : List UInt8) : Shut (goes (g x 4).toNat) (m x) := by
 section
 variable {x o : List UInt8}
 /-- rights that allow all: only what else `Tame` says is of use here -/
-def ALL : Rights := ⟨[⟨0, 2 ^ 65⟩], [⟨0, 2 ^ 65⟩]⟩
+def ALL : Rights := ⟨[⟨0, 2 ^ 65⟩], [⟨0, 2 ^ 65⟩], false, false⟩
 theorem spaces_all (n : Nat) : ∀ (x : List UInt8) (p : UInt64), Sandbox.part (spaces n x p) ALL.read := by
   induction n with
   | zero => intro x p s hs; simp [spaces] at hs

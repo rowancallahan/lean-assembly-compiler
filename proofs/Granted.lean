@@ -73,9 +73,10 @@ theorem given_goes {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat �
   rw [m_17 ((cell G 4 (by decide)).trans f), grants _ _ n1 n2, if_pos ⟨UInt64.le_iff_toNat_le.2 m1, UInt64.le_iff_toNat_le.2 m2, by rw [li]; exact w.1⟩, if_pos (by rw [wh]; rfl)]
   unfold ask; exact after_mono (nxt_st (Q := fun _ => True) (by decide) (.inr (by simp only [oUT]; decide)) (yes _ s)) fun t ⟨_, _, v, _⟩ => v
 /-- a table that means few spaces says so -/
-theorem few_table {m : Mem} {a : Nat} {k : Rights} (e : table m a = k) (h : (k.read.length ≤ 8) ∧ (k.write.length ≤ 8)) : Few m a := by
+theorem few_table {m : Mem} {a : Nat} {k : Rights} (e : table m a = flat k) (h : (k.read.length ≤ 8) ∧ (k.write.length ≤ 8)) : Few m a := by
   have sl : ∀ (n : Nat) (a : Nat), (sp n m a).length = n := fun n => by induction n with | zero => intro a; rfl | succ n ih => intro a; unfold sp; rw [List.length_cons, ih]
-  subst e; unfold table at h; dsimp only at h; rw [sl, sl] at h; exact h
+  have h : ((table m a).read.length ≤ 8) ∧ ((table m a).write.length ≤ 8) := by rw [e]; exact h
+  clear e; unfold table at h; dsimp only at h; rw [sl, sl] at h; exact h
 /-- what the file is, while `sys` looks for it: nothing is lost if `Sandbox.program` names one. Either the prompt is not back, or 1938 sectors were asked for, and that was too much -/
 theorem back_why {r : Mem} {D : Nat → List UInt8} {w f : List UInt8} {n : Nat} {t : State} (S : Sought r D (Sandbox.entry w) n t) (e : Sandbox.program (n8 r (CEL + 176)) D w = some f) (p : phase t = 3) (n1 : n ≠ 1) : ∃ (read : List Nat), (Way D (Sandbox.entry w) read) ∧ (1938 ≤ read.length) := by
   cases S with

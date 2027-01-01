@@ -548,10 +548,10 @@ Sand.Bytes.whole_run
             Sand.Bytes.Unending (fun k => Sand.Bytes.Plays (K k)) (Sand.Bytes.ableOf comp s0) Disk1.disk p ∧
               ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
                 ∃ m b t,
-                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] } [83] [[97], [120]] ∧
+                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
                     Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList ∧
                       ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
                         ∃ e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3,
-                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }] } (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3
-                            e4 e5 e6 v0 t1 v1 t2 v2 t3))
+                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
+                            (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3))
 

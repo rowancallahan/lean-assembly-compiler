@@ -276,5 +276,20 @@ new:  .. ∨ (0x1200030 ≤ i ∧ i < 0x1200048) ∨ ..
 
 Not said, and a matter of the firmware (its Stall against the clock): that this unit is the right one, 50 ms.
 
+# Keys and screen, first step: the rights have two fields more
+Old: 1a66427f8. The text of spec/Sandbox.lean is that of libc/VI.spec.diff (keep_round1_musl, 22400b227), approved by the owner as the coordinator passed it on. **The system has none of it yet**: `keys:` and `screen:` are still refused as bad names.
+```
+old:  structure Rights: read, write
+new:  structure Rights: read, write, keys : Bool, screen : Bool
+```
+So each written-out value has `false, false` behind it. New: `Sys.flat k := ⟨k.read, k.write, false, false⟩`. The tables in memory hold spaces only, so what is said of them has `flat`:
+```
+old:  table v.mem NEW = k        typed v.next = k        Fresh.rights : table v.mem (ROW j) = q
+new:  table v.mem NEW = flat k   typed v.next = flat k   Fresh.rights : table v.mem (ROW j) = flat q
+```
+With lines that one can type today `k` has `false` in both, so nothing is lost; where the two bits lie comes with the next step. `Sandbox.Ask`, `Answer`, `World`, `serve`, `command`, `Safe`: as in the approved text. No line of `Believed` or of `Promises` has other words.
+
+New theorems about the rules alone (proofs/Confined.lean): `claim` for the new `Claim`; `key_asked`: a key is the answer to a wait only, and only with `keys:`; `child_has_none`: what a process starts has neither right.
+
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.
