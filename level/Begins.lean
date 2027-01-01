@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Stood
+import NoKeys
 import Granted
 /-! # A program that is typed begins
 The fifth promise of One.lean, `starts`, proved without anything open: Enter, the words, the second look at the disk, the rights, the search for the file (at most 3877 rounds), and the round in which the program begins. What each round of `sys` does is in proofs/ (Starts, Sure, Granted); here the machine goes through them. -/
@@ -141,9 +142,14 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
         obtain rfl : i = 0 := by have := ka.symm.trans k2; unfold PRC at this; omega
         obtain ⟨M, _, dz, el⟩ := aft z (Sys.log_exec h7.log)
         have un : n8 z.mem (CEL + 48) = n8 t.mem (CEL + 48) := el.1.1.2.2.2.2.trans (Sys.unit_kept r0 S (by rw [show n8 t.mem (CEL + 32) = 3 from f3]; decide)).symm
+        have kb : KeysBegin k z := by
+          have same : ∀ (a : Nat), 0x12000E0 ≤ a → a + 8 ≤ 0x1200140 → n8 z.mem a = n8 v.mem a := fun a h1 h2 => Sys.n8_congr fun j hj => (um z (Sys.log_exec h7.log)).2 _ (by omega) (by omega)
+          obtain ⟨k1, k2⟩ := Sys.typed_keys28 S r0 f3 En.key En.some En.most En.whole En.last r1 r2 r3 En.means
+          have C : CEL = 0x1200000 := rfl
+          exact ⟨(same _ (by omega) (by omega)).trans k1, fun i hi => (same _ (by omega) (by omega)).trans (k2 i hi)⟩
         have row : ∀ (i : Nat), i < 272 → z.mem (ROW 0 + i) = v.mem (Sys.NEW + i) := fun i hi => M.rights i hi
         have pg : ∀ (i : Nat), i < 64 → z.mem (0x1370000 + i) = v.mem (0x1370000 + i) := fun i hi => M.page i hi
-        refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)) un, h8⟩
+        refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)).1 un kb, h8⟩
         · omega
         · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table (k := k) tab (Sys.few_typed En.means)); exact e.symm.trans tab
       · exact absurd k1 (heeds_none h7 _ _ cutx ev)

@@ -62,14 +62,14 @@ theorem both {L : Prop} {t : Sys.State} {i : Nat} (hi : i < 4) {P Q : Prop → S
   obtain ⟨rfl, _⟩ := one_nine (g1 ▸ sz) (g1.symm.trans h1) g2 h2 (enc_nine i hi c).1 (enc_nine i hi c').1
   exact h3 f v l q
 /-- it asks, no time has gone by, and the blocks have 512 bytes: `Asks` -/
-theorem Believed.asked (A : Believed P phys src comp N s) {t : Sys.State} {r : Real} {l : List (Nat × Nat)} (S : Sys.Start b) (T : Stands b t r) (G : Did l v t) (um : (Unmarked v.mem) ∨ (Deal.Begun 1 v.mem)) (f5 : ∀ (i q : Nat), (v.disk i q).length = 512) :
+theorem Believed.asked (A : Believed P phys src comp N s) {t : Sys.State} {r : Real} {l : List (Nat × Nat)} (S : Sys.Start b) (T : Stands b t r) (G : Did l v t) (um : (Unmarked v.mem) ∨ (Deal.Begun 1 v.mem)) (f5 : ∀ (i q : Nat), (v.disk i q).length = 512) (n6 : Sys.kept t.mem 0 0 ≠ 6) :
     (Deal.Asks b t 0) ∧ ((Unmarked t.mem) ∨ (Deal.Begun (Sys.kept t.mem 0 22) t.mem)) := by
   have u : (Unmarked t.mem) ∨ (Deal.Begun (Sys.kept t.mem 0 22) t.mem) := by
     have c : ∀ (a : Nat), CEL + 120 ≤ a → a + 8 ≤ CEL + 136 → n8 t.mem a = n8 v.mem a := fun a h1 h2 => Sys.n8_same fun i h3 h4 => G.marks i (by unfold Mark; omega)
     rw [G.clock]; exact um.imp (fun q => (c (CEL + 120) (by omega) (by omega)).trans q) fun q => ⟨(c _ (by omega) (by omega)).trans q.1, (c _ (by omega) (by omega)).trans q.2⟩
   obtain ⟨c, H, _⟩ := id T
   have cm := A.came H G.phase; rw [G.who] at cm
-  exact ⟨⟨S, H.rounds, G.who, G.asks, cm.1, fun e => by rw [G.disk]; exact f5 _ _, .inl ⟨G.phase, Deal.early u⟩⟩, u⟩
+  exact ⟨⟨S, H.rounds, G.who, G.asks, cm.1, fun e => by rw [G.disk]; exact f5 _ _, .inl ⟨G.phase, Deal.early n6 u⟩⟩, u⟩
 /-- from `o` on, the code of process 0 holds the 36 bytes -/
 def Code0 (v : Sys.State) : Prop := ∀ (i : Nat), i < 36 → v.mem (MEM 0 + i) = tiny.getD i 0
 theorem moves_at {l : List (Nat × Nat)} {o : Nat} (h : Code0 v) (r : Sys.kept v.mem 0 16 = 0x80000000 + o) (ok : (∀ y ∈ l, (y.1 < 8) ∧ (y.1 ≠ 4) ∧ (y.2 < 2 ^ 32)) ∧ (o + 5 * l.length + 2 ≤ 36)) (t : ∀ i < 5 * l.length + 2, tiny.getD (o + i) 0 = (movBytes l ++ [0xCD, 0x80]).getD i 0) : Moving v.mem 0 l :=
@@ -119,7 +119,7 @@ theorem Believed.story (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
   obtain ⟨e1, h1, ⟨t1, T1, G1⟩ | q⟩ := A.back L0 E0 (fun e' => ng _ _ _ (by omega)) (moves_at (l := first3) code0 rip0 (by decide) (by decide +kernel))
   rotate_left
   · exact .inl ⟨e1, by omega, q⟩
-  obtain ⟨a1, u1⟩ := A.asked S T1 G1 (.inl um) (by rw [dk0]; exact f5)
+  obtain ⟨a1, u1⟩ := A.asked S T1 G1 (.inl um) (by rw [dk0]; exact f5) (by rw [show Sys.kept t1.mem 0 0 = 1 from G1.regs 0 (by decide) (by decide)]; decide)
   have r10 : Sys.kept t1.mem 0 0 = 1 := G1.regs 0 (by decide) (by decide)
   have r17 : Sys.kept t1.mem 0 7 = 2568 := G1.regs 7 (by decide) (by decide)
   have r16 : Sys.kept t1.mem 0 6 = 0x82000000 := G1.regs 6 (by decide) (by decide)
@@ -144,7 +144,7 @@ theorem Believed.story (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
   rotate_left
   · exact .inl ⟨e3, by omega, q⟩
   have dv1 : v1.disk = t.disk := dk1.trans (G1.disk.trans dk0)
-  obtain ⟨a2, u2⟩ := A.asked S T2 G2 (.inr bg1) (by rw [dv1]; exact f5)
+  obtain ⟨a2, u2⟩ := A.asked S T2 G2 (.inr bg1) (by rw [dv1]; exact f5) (by rw [show Sys.kept t2.mem 0 0 = 1 from G2.regs 0 (by decide) (by decide)]; decide)
   have r20 : Sys.kept t2.mem 0 0 = 1 := G2.regs 0 (by decide) (by decide)
   have r27 : Sys.kept t2.mem 0 7 = 0 := G2.regs 7 (by decide) (by decide)
   have r26 : Sys.kept t2.mem 0 6 = 0x82000000 := by

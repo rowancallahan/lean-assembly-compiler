@@ -58,41 +58,53 @@ def Enters (j : Nat) (v : Sys.State) (r : Real) : Prop := (pcOf r.cpu = B.boss) 
 def Full (src : Nat → List UInt8) (comp : Nat → CompiledA) (r : Real) : Prop := ∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ (semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) = none)
 /-- **the way to the file `name` is too long**: the program `fat` asks for 1938 sectors of partition 1 (`D`), one after the other, and has not seen all it needs (`Sys.Way`, proofs/Found.lean). This is a matter of the disk alone: no system can bring it about, and one can look before one starts -/
 def Long (D : Nat → List UInt8) (name : List UInt8) : Prop := ∃ (read : List Nat), (Sys.Way D (Sandbox.entry name) read) ∧ (1938 ≤ read.length)
+/-- **the key `k` was found** between the steps `m` and `e`: the firmware has reported it, and it is not Ctrl+C (number and letter: `strokeOf`, proofs/Disks.lean) -/
+def Reported (p : Nat → Real) (m e k : Nat) : Prop := (Struck p m e k) ∧ (k / 65536 ≠ 3)
+/-- `n` times 50 ms have passed between the steps `m` and `e`, one after the other (`Rested`, Hits.lean) -/
+inductive Paused (p : Nat → Real) (m : Nat) : Nat → Nat → Prop
+  | none (e : Nat) : m ≤ e → Paused p m e 0
+  | more (i e n : Nat) : Paused p m i n → Rested p i e → Paused p m e (n + 1)
+/-- **nobody has pressed a key for `w` ms**: 50 ms have passed `n` times, `w` ≤ 50 · `n`, and then, at step `i`, `sys` has looked, and the firmware has reported 0: no key -/
+def Silent (p : Nat → Real) (b : Sys.State) (m e w : Nat) : Prop := ∃ (i n : Nat) (t : Sys.State), (i < e) ∧ (Paused p m i n) ∧ (w ≤ 50 * n) ∧ (Stands b t (p i)) ∧ (phase t = 12) ∧ (n8 t.mem (CEL + 16) = 0) ∧ (Struck p m i 0)
 /-- **process `j` has come back at `s`; so it goes on**: one of these, at a later step -/
-inductive Served (fails gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
-  /-- a request: the answer, as `Right` says -/
-  | answered (v : Sys.State) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 ≠ 0 → Sys.kept s.mem j 0 ≠ 4 → Enters j v r → Deal.Right fails d j s v → Served fails gone full b d j s r
+inductive Served (fails : Prop) (found : Nat → Prop) (silent gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
+  /-- a request: the answer, as `Right` says; and one that waits for a key gets none before the firmware was asked in this round or a later one, and what it said was not Ctrl+C (`Reported`; 0: no key) -/
+  | answered (v : Sys.State) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 ≠ 0 → Sys.kept s.mem j 0 ≠ 4 → Enters j v r → Deal.Right fails found silent d j s v → (Sys.kept s.mem j 0 = 6 → Deal.MayWait s.mem j → ∃ (k : Nat), found k) → Served fails found silent gone full b d j s r
   /-- an interrupt: it goes on as it was -/
-  | on (v : Sys.State) : Sys.kept s.mem j 18 ≠ 128 → (32 ≤ Sys.kept s.mem j 18 ∨ Sys.kept s.mem j 18 = 15) → Enters j v r → Sys.Quiet s v → Served fails gone full b d j s r
+  | on (v : Sys.State) : Sys.kept s.mem j 18 ≠ 128 → (32 ≤ Sys.kept s.mem j 18 ∨ Sys.kept s.mem j 18 = 15) → Enters j v r → Sys.Quiet s v → Served fails found silent gone full b d j s r
   /-- the new program begins: `Fresh`, with the bytes, the input and the rights that were asked for; for those before it nothing has changed -/
   | started (v : Sys.State) (code c input n : Nat) (q : Sandbox.Rights) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → Deal.Asked j s.mem code c input n q → Fine j s.mem code c input n q → Enters (j + 1) v r → (v.disk = s.disk) →
-      Fresh (j + 1) (Sys.slice s.mem (lay j code) c) (Sys.slice s.mem (lay j input) n) q v → Older j s v → Served fails gone full b d j s r
+      Fresh (j + 1) (Sys.slice s.mem (lay j code) c) (Sys.slice s.mem (lay j input) n) q v → Older j s v → Served fails found silent gone full b d j s r
   /-- it is not started: an error, and nothing changes -/
-  | not_started (v : Sys.State) (e : Nat) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) → Enters j v r → (v.disk = s.disk) → (0 < e) → (e < 4096) → Says j s v (Deal.err e) (Deal.note j) → Served fails gone full b d j s r
+  | not_started (v : Sys.State) (e : Nat) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) → Enters j v r → (v.disk = s.disk) → (0 < e) → (e < 4096) → Says j s v (Deal.err e) (Deal.note j) → Served fails found silent gone full b d j s r
   /-- it has ended, or a fault has ended it, and its parent goes on: 0 in rax, in rdx how it ended -/
   | ended (v : Sys.State) : 0 < j → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Enters (j - 1) v r → (v.disk = s.disk) → (Sys.kept v.mem (j - 1) 0 = 0) → (Sys.kept v.mem (j - 1) 2 = if Sys.kept s.mem j 18 = 128 then Sys.kept s.mem j 7 % 256 else 256) →
-      (∀ (i : Nat), (PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j) → (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) → (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i) → v.mem i = s.mem i) → Served fails gone full b d j s r
+      (∀ (i : Nat), (PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j) → (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) → (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i) → v.mem i = s.mem i) → Served fails found silent gone full b d j s r
   /-- the first process has ended, or a fault has ended it: the prompt is back -/
-  | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+  | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails found silent gone full b d j s r
   /-- its time is over, and the prompt is back -/
-  | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+  | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails found silent gone full b d j s r
   /-- a key has ended the command: Ctrl+C lay there; the prompt is back -/
-  | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) / 65536 = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+  | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) / 65536 = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails found silent gone full b d j s r
   /-- the machine has stopped itself: our disk is no longer there -/
-  | gone : gone → Bytes.Stopped r → Served fails gone full b d j s r
+  | gone : gone → Bytes.Stopped r → Served fails found silent gone full b d j s r
   /-- the machine has stopped itself: one of nano's programs has too little memory -/
-  | full : full → Bytes.Stopped r → Served fails gone full b d j s r
+  | full : full → Bytes.Stopped r → Served fails found silent gone full b d j s r
 /-- **what comes of a process that goes on at step `e`**: `sys` gets to it again. At a later step a round begins with this process, which has come back: the memory of all processes, their contexts and rights are as `ring` has left them, which began with what was there at step `e`; no disk has changed; and what `sys` has noted of the clock stays (`Home9`, proofs/Returns.lean). Or the machine has stopped itself, as above -/
 def Later (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (d : Nat) (b : Sys.State) (e : Nat) : Prop := ∀ (j : Nat) (v : Sys.State), Enters j v (p e) →
   ∃ (e' : Nat), (e < e') ∧ ((∃ (t : Sys.State), (Stands b t (p e')) ∧ (Home9 j v.mem v.disk t)) ∨ ((Bytes.Stopped (p e')) ∧ (Gone p d e e' ∨ Full src comp (p e'))))
-/-- **when the time of the command begins**: process `j` has come back at `s`, and one goes on with `v`. Cell 15 is where `sys` notes this; 0: not yet. At the first request or interrupt it notes the clock that came with it (place 22 of the context); what is noted then stays; and the unit of time (cell 6) stays. `Late` asks for these two cells: so nobody hears "the time is over" before 200 units have gone since the first request -/
-def Counted (j : Nat) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 120) = if 32 ≤ Sys.kept s.mem j 18 ∧ n8 s.mem (CEL + 120) = 0 then Sys.kept s.mem j 22 else n8 s.mem (CEL + 120)) ∧ (n8 v.mem (CEL + 48) = n8 s.mem (CEL + 48))
+/-- **when the time of the command begins**: process `j` has come back at `s`, and one goes on with `v`. Cell 15 is where `sys` notes this; 0: not yet. At the first request or interrupt it notes the clock that came with it (place 22 of the context); what is noted then stays; but behind a wait for a key it is 0 again, so the time begins anew; and the unit of time (cell 6) stays. `Late` asks for these two cells: so nobody hears "the time is over" before 200 units have gone since the first request -/
+def Counted (j : Nat) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 120) = if Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 6 ∧ Deal.MayWait s.mem j then 0 else if 32 ≤ Sys.kept s.mem j 18 ∧ n8 s.mem (CEL + 120) = 0 then Sys.kept s.mem j 22 else n8 s.mem (CEL + 120)) ∧ (n8 v.mem (CEL + 48) = n8 s.mem (CEL + 48))
+/-- **what becomes of `keys:`** where a process goes on: the right (cell 28) is as it was; and each key that `sys` keeps then it has kept before, or it was found now -/
+def KeysStay (found : Nat → Prop) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 224) = n8 s.mem (CEL + 224)) ∧ (∀ (k : Nat), (k ≠ 0) → Deal.Lay v.mem k → (Deal.Lay s.mem k) ∨ (found k))
+/-- at the start of a command: the right is there only if `keys:` was typed, and no key is kept: none that was pressed before -/
+def KeysBegin (k : Sandbox.Rights) (v : Sys.State) : Prop := (n8 v.mem (CEL + 224) = if k.keys = true then 1 else 0) ∧ (∀ (i : Nat), (i < 8) → n8 v.mem (CEL + 256 + 8 * i) = 0)
 /-! ## The promises -/
 /-- a command was typed: at step `m` Enter is pressed, and the line means: run the file `name` with the rights `k` -/
 def Typed (p : Nat → Real) (m : Nat) (b s : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) : Prop := (Sys.Entered b s k name ws) ∧ (Stands b s (p m))
 /-- what comes of a typed line, at a later step: the program `f` begins, with the words of the line and the rights `k`, and its time has not begun yet (`Unmarked`: `sys` notes it at the first request or interrupt), and the unit of time (cell 6) is the one that stood there when Enter was pressed; or it could not be read, and why -/
 inductive Started (fails gone full long : Prop) (b : Sys.State) (f : List UInt8) (k : Sandbox.Rights) (ws : List (List UInt8)) (t : Sys.State) (r : Real) : Prop
-  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → Started fails gone full long b f k ws t r
+  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → (KeysBegin k v) → Started fails gone full long b f k ws t r
   | long : long → Ended b r → r.disks = t.disk → Started fails gone full long b f k ws t r
   | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
 /-- why the machine has stopped in the round `t`, which began at step `m`: the disk has failed or is gone; a program of nano has given up; one of the two that check the page tables and the gates at the start says no to them (it gives nothing); or `sys` itself gave up or asked for what there is not (`Refuses`, proofs/Rounded.lean) -/
@@ -118,9 +130,9 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
   blind : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     ∀ (q : Nat → Real), Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p m) (q m) → (∀ (i : Nat), m ≤ i → i < n → N i (q i) (q (i + 1))) →
     ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))
-  /-- SERVES: each time a process comes back to `sys`, it gets its answer, its time counts from its first request on (`Counted`), and whatever process then goes on comes back, too: in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end. At the start each block has 512 bytes; that it keeps them is proved -/
+  /-- SERVES: each time a process comes back to `sys`, it gets its answer, its time counts from its first request on, and anew from each wait for a key (`Counted`), no key comes from elsewhere (`KeysStay`), and whatever process then goes on comes back, too: in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end. At the start each block has 512 bytes; that it keeps them is proved -/
   serves : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
-    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → Counted j t v))
+    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Reported p m e) (Silent p b m e (Sys.kept t.mem j 7)) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → (Counted j t v) ∧ (KeysStay (Reported p m e) t v)))
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
   starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))
@@ -177,7 +189,7 @@ theorem Enters.not_stopped {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v 
 /-- process `j` asks for a block that it may read, and wants it in its own memory -/
 def Allowed (j : Nat) (s : Sys.State) : Prop := (Sys.kept s.mem j 18 = 128) ∧ (Sys.kept s.mem j 0 = 1) ∧ (Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7)) ∧ (Its true (Sys.kept s.mem j 6) 512)
 /-- **a system that refuses**: a process goes on, whatever process it is, and has not got 0 and the block -/
-theorem refuses_bad {gone full : Prop} {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Enters j v r) (no : Sys.kept v.mem j 0 ≠ 0) : ¬ Served False gone full b d j s r := by
+theorem refuses_bad {silent gone full : Prop} {found : Nat → Prop} {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Enters j v r) (no : Sys.kept v.mem j 0 ≠ 0) : ¬ Served False found silent gone full b d j s r := by
   obtain ⟨q1, q2, q3, q4⟩ := q; intro h
   cases h with
   | answered v' _ _ _ e h =>
@@ -194,7 +206,7 @@ theorem refuses_bad {gone full : Prop} {b : Sys.State} {d j : Nat} {s v : Sys.St
   | gone _ e => exact E.not_stopped A e
   | full _ e => exact E.not_stopped A e
 /-- **a system that ends the program**: the prompt is back, and it was neither the time nor a key -/
-theorem ends_bad {fails gone full : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) / 65536 ≠ 3) (there : ¬ gone) (room : ¬ full) : ¬ Served fails gone full b d j s r := by
+theorem ends_bad {fails silent gone full : Prop} {found : Nat → Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) / 65536 ≠ 3) (there : ¬ gone) (room : ¬ full) : ¬ Served fails found silent gone full b d j s r := by
   obtain ⟨q1, q2, _, _⟩ := q; intro h
   cases h with
   | answered _ _ _ _ e => exact e.not_ended A E

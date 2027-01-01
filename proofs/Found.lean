@@ -10,7 +10,7 @@ open Sandbox (Rights)
 def ASK : Nat := 0x1400000
 def WRD : Nat := 0x131FF00
 /-- what stays while the file is looked for: the cells 17 to 19 and 22, the words of the line, the 64 bytes with which a program ends, and the rights of process 0 -/
-def Stay (i : Nat) : Prop := (0x1200088 ≤ i ∧ i < 0x12000A0) ∨ (0x12000B0 ≤ i ∧ i < 0x12000B8) ∨ (0x131FF00 ≤ i ∧ i < 0x1320000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1330400 ≤ i ∧ i < 0x1330510)
+def Stay (i : Nat) : Prop := (0x1200088 ≤ i ∧ i < 0x12000A0) ∨ (0x12000E0 ≤ i ∧ i < 0x1200140) ∨ (0x12000B0 ≤ i ∧ i < 0x12000B8) ∨ (0x131FF00 ≤ i ∧ i < 0x1320000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1330400 ≤ i ∧ i < 0x1330510)
 /-- the memory `m`, but process 0 has got the rights that were typed -/
 def given (m : Mem) : Mem := fun i => if (0x1330400 ≤ i) ∧ (i < 0x1330510) then m (0x1338000 + (i - 0x1330400)) else m i
 theorem given_off (m : Mem) (i : Nat) (h : ¬ ((0x1330400 ≤ i) ∧ (i < 0x1330510))) : given m i = m i := if_neg h

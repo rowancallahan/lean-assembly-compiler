@@ -39,7 +39,7 @@ theorem Believed.follows (A : Believed P phys src comp N s) (R : Unending N s d 
         exact absurd (a.symm.trans a') (by decide)
     obtain ⟨e', Z2, l2, c2, h4, le2, h5, h6⟩ := flow_hits A.programs A.away E m (round_ok (opened b) S A.box r.length (by omega) ne H1 K1) e h1 le h3 rfl
     rcases h5 with ⟨rfl, t', g, T', k⟩ | ⟨o, w⟩
-    · exact ⟨e', by omega, .inl ⟨t', g, ⟨c2, T', h6⟩, fun f => le2.2.2.1 _ (k f)⟩⟩
+    · exact ⟨e', by omega, .inl ⟨t', g, ⟨c2, T', h6⟩, fun f => le2.2.2.1 _ (k.1 f)⟩⟩
     · exact ⟨e', by omega, .inr ⟨⟨l2, c2, o, h6⟩, reason_so A le2 h6 w⟩⟩
   · exact ⟨e, on h1 o h3, .inr ⟨⟨l1, c1, o, h3⟩, reason_so A le h3 w⟩⟩
 /-- **the first one** -/

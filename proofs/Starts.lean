@@ -90,7 +90,7 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
     (∃ (L : Rights), Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72))) False L b.disk (n8 s.mem (CEL + 72)) w') ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ ((Sandbox.input ws).length ≤ 256) ∧ (∀ (e q : Nat), w'.disk e q = s.disk e q) ∧ (Loads k w') ∧ (Sought (given v.mem) (part1 s) (Sandbox.entry w) n w') ∧ (n8 (given v.mem) (CEL + 176) = blocks1 s) ∧
     (∀ (p : List UInt8), phase w' = 9 → Fat.file (part1 s) [Sandbox.entry w] = some p →
       (p.length ≤ 1048576) ∧ (∃ (o : List UInt8), (m w'.next = nxt w'.next 8 (pRC w'.next 0 + 832) 464 (rcd w'.next 9 (pRC w'.next 0) (tAB w'.next 0) 0 o)) ∧
-        (After o w' (fun q => (Made' p (Sandbox.input ws) (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (NEW + i)) (first (Sandbox.input ws).length) q.mem) ∧ (n8 q.mem 0x1200070 = 0) ∧ (q.disk = w'.disk) ∧ (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72)) q.mem))) ∧ (After o w' (fun q => Unmarked q.mem)))) := by
+        (After o w' (fun q => (Made' p (Sandbox.input ws) (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (NEW + i)) (first (Sandbox.input ws).length) q.mem) ∧ (n8 q.mem 0x1200070 = 0) ∧ (q.disk = w'.disk) ∧ (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) (n8 s.mem (CEL + 72)) q.mem))) ∧ (After o w' (fun q => Clean v.mem q.mem)))) := by
   obtain ⟨p17, tk, tm, nm, ez, R⟩ := typed_named B r f key n0 n2 z big r1 r2 r3 e
   obtain ⟨d, L, _, G, Gu, f6, _, _, _, _, _, _, _, _, du⟩ := line_there B r f key n0 n2 z r1 r2
   have hE : ∀ (m : Mem), EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d m → ∀ (j : Nat), j < 4 → Right m j := fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1
@@ -119,7 +119,7 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
     have kk : ∀ (i : Nat), i < 272 → w'.mem (0x1330400 + i) = v.mem (NEW + i) := fun i hi => by
       have eN : NEW = 0x1338000 := rfl
       rw [H.rest _ (by unfold Stay; omega)]; unfold given; rw [if_pos (by omega), Nat.add_sub_cancel_left, eN]
-    rw [dd] at o2; exact ⟨h2, o, o1, after_mono o2 fun q ⟨M, r⟩ => ⟨⟨fun i hi => (M.mem i hi).trans (image_congr (fun j hj => given_off _ _ (by omega)) kk i), M.regs, M.mx, M.low, fun i hi => (M.rights i hi).trans (kk i hi), fun i hi => (M.page i hi).trans (given_off _ _ (by omega))⟩, r⟩, o3⟩
+    rw [dd] at o2; exact ⟨h2, o, o1, after_mono o2 fun q ⟨M, r⟩ => ⟨⟨fun i hi => (M.mem i hi).trans (image_congr (fun j hj => given_off _ _ (by omega)) kk i), M.regs, M.mx, M.low, fun i hi => (M.rights i hi).trans (kk i hi), fun i hi => (M.page i hi).trans (given_off _ _ (by omega))⟩, r⟩, after_mono o3 fun q c => ⟨c.1, fun i h1 h2 => (c.2 i h1 h2).trans (given_off _ _ (by omega))⟩⟩
 /-- why no file is started, in the words of spec/Program.lean -/
 theorem why_none {N : Nat} {D : Nat → List UInt8} {w : List UInt8} {read : List Nat} (h : Why' N D (Sandbox.entry w) read) : (Sandbox.program N D w = none) ∨ (1000000 < 12 + 516 * read.length) := by
   unfold Sandbox.program; rcases h with e | ⟨f, e, z | z⟩ | e | e

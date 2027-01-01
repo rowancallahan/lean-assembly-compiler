@@ -115,15 +115,21 @@ theorem name_st {x o : List UInt8} {s : State} {M : Mem} {a b c d f y : UInt64} 
   refine after_mono (nxt_st (f := 17) (a := nEW x) (n := 544) (Q := fun m => (n8 m (CEL + 176) = y.toNat) ∧ (n8 m (CEL + 136) = a.toNat) ∧ (n8 m (CEL + 144) = b.toNat) ∧ (n8 m (CEL + 152) = c.toNat) ∧ (n8 m ASK = d.toNat) ∧ (n8 m (ASK + 8) = f.toNat) ∧ (W m)) (by decide) (.inr (by simp only [nEW]; decide)) h6) fun t h => ?_
   obtain ⟨m, ⟨q0, q1, q2, q3, q4, q5, q⟩, _, k, _⟩ := h; simp only [UInt64.reduceToNat, Nat.reduceAdd] at k
   exact ⟨(n8_congr fun j hj => k _ (by omega) (by omega)).trans q0, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q1, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q2, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q3, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q4, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q5, fun i hi => (k _ (by omega) (by omega)).trans (q i hi)⟩
-/-- and the cell for `keys:` -/
-theorem name_mark {x o : List UInt8} {s : State} {M : Mem} {a b c d f y : UInt64} (h : After o s (fun t => Around M t.mem)) :
-    After (nxt x 17 (nEW x) 544 (ce x 22 y (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) f o))))))) s (fun t => n8 t.mem (CEL + 224) = n8 M (CEL + 224)) := by
+/-- and the cells for `keys:`, number 28 to 39 -/
+theorem name_mark {x o : List UInt8} {s : State} {M : Mem} {a b c d f y : UInt64} (w : Nat) (w1 : 28 ≤ w) (w2 : w < 40) (h : After o s (fun t => Around M t.mem)) :
+    After (nxt x 17 (nEW x) 544 (ce x 22 y (ce x 17 a (ce x 18 b (ce x 19 c (pk x (aSK x) d (pk x (aSK x + 8) f o))))))) s (fun t => n8 t.mem (CEL + 8 * w) = n8 M (CEL + 8 * w)) := by
   have eN : NEW = 20152320 := rfl
   have eC : CEL = 18874368 := rfl
-  have one : ∀ {a v : UInt64} {o : List UInt8}, ((a.toNat % 4294967296) + 8 ≤ CEL + 224 ∨ CEL + 232 ≤ a.toNat % 4294967296) → After o s (fun t => n8 t.mem (CEL + 224) = n8 M (CEL + 224)) → After (pk x a v o) s (fun t => n8 t.mem (CEL + 224) = n8 M (CEL + 224)) := fun c h =>
-    pk_st (Q := fun m => n8 m (CEL + 224) = n8 M (CEL + 224)) (R := fun m => n8 m (CEL + 224) = n8 M (CEL + 224)) h fun m m' q e _ => (n8_congr fun j hj => e _ (by omega)).trans q
-  have h0 : After o s (fun t => n8 t.mem (CEL + 224) = n8 M (CEL + 224)) := after_mono h fun t q => n8_congr fun j hj => q _ (by omega)
-  refine after_mono (nxt_st (f := 17) (a := nEW x) (n := 544) (Q := fun m => n8 m (CEL + 224) = n8 M (CEL + 224)) (by decide) (.inr (by simp only [nEW]; decide)) (one (by simp only [cEL]; decide) (one (by simp only [cEL]; decide) (one (by simp only [cEL]; decide) (one (by simp only [cEL]; decide) (one (by simp only [aSK]; decide) (one (by simp only [aSK]; decide) h0))))))) fun t h => ?_
+  have one : ∀ {a v : UInt64} {o : List UInt8}, ((a.toNat % 4294967296) + 8 ≤ CEL + 8 * w ∨ CEL + 8 * w + 8 ≤ a.toNat % 4294967296) → After o s (fun t => n8 t.mem (CEL + 8 * w) = n8 M (CEL + 8 * w)) → After (pk x a v o) s (fun t => n8 t.mem (CEL + 8 * w) = n8 M (CEL + 8 * w)) := fun c h =>
+    pk_st (Q := fun m => n8 m (CEL + 8 * w) = n8 M (CEL + 8 * w)) (R := fun m => n8 m (CEL + 8 * w) = n8 M (CEL + 8 * w)) h fun m m' q e _ => (n8_congr fun j hj => e _ (by omega)).trans q
+  have h0 : After o s (fun t => n8 t.mem (CEL + 8 * w) = n8 M (CEL + 8 * w)) := after_mono h fun t q => n8_congr fun j hj => q _ (by omega)
+  have a22 : (cEL x + 8 * 22).toNat % 4294967296 = CEL + 176 := by simp only [cEL]; decide
+  have a17 : (cEL x + 8 * 17).toNat % 4294967296 = CEL + 136 := by simp only [cEL]; decide
+  have a18 : (cEL x + 8 * 18).toNat % 4294967296 = CEL + 144 := by simp only [cEL]; decide
+  have a19 : (cEL x + 8 * 19).toNat % 4294967296 = CEL + 152 := by simp only [cEL]; decide
+  have b0 : (aSK x).toNat % 4294967296 = 20971520 := by simp only [aSK]; decide
+  have b1 : (aSK x + 8).toNat % 4294967296 = 20971528 := by simp only [aSK]; decide
+  refine after_mono (nxt_st (f := 17) (a := nEW x) (n := 544) (Q := fun m => n8 m (CEL + 8 * w) = n8 M (CEL + 8 * w)) (by decide) (.inr (by simp only [nEW]; decide)) (one (by rw [a22]; omega) (one (by rw [a17]; omega) (one (by rw [a18]; omega) (one (by rw [a19]; omega) (one (by rw [b0]; omega) (one (by rw [b1]; omega) h0))))))) fun t h => ?_
   obtain ⟨m, q, _, k, _⟩ := h; simp only [UInt64.reduceToNat, Nat.reduceAdd] at k
   exact (n8_congr fun j hj => k _ (by omega) (by omega)).trans q
 /-- the first block of partition 1, as block 0 of the disk says -/
@@ -157,7 +163,7 @@ theorem all_end {l : Sandbox.Layout} {ws : List (List UInt8)} {k' : Rights} {ws'
 /-- **From Enter to state 17**: three rounds after Enter, if the line means that the program `w` runs with the words `ws`, all is there that is needed to look for it -/
 theorem typed_all {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) {k : Rights} {w : List UInt8} {ws : List (List UInt8)} (e : Sandbox.line (layoutOf s) (lineOf s) = .runs k w ws) :
-    (phase v = 17) ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (Sandbox.name w) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ (Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) (count1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws v.mem) ∧ (n8 v.mem (CEL + 224) = if k.keys = true then 1 else n8 u.mem (CEL + 224)) := by
+    (phase v = 17) ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (Sandbox.name w) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ (Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) (count1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws v.mem) ∧ (n8 v.mem (CEL + 224) = if k.keys = true then 1 else n8 u.mem (CEL + 224)) ∧ (∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = n8 u.mem (CEL + 256 + 8 * i)) := by
   have T := typed_line B r f key n0 n2 z big r1 r2 r3; rw [e] at T
   obtain ⟨d, L, q, _, Gu, f6, g10, here, pl, same, short, h1, h13, h2, _⟩ := line_there B r f key n0 n2 z r1 r2
   have Gv := run_stage (fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1) Gu v r3
@@ -190,7 +196,11 @@ theorem typed_all {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase 
       · exact absurd n n'
       unfold Round at r3; rw [e1, e2] at r3
       obtain ⟨q0, q1, q2, q3, q4, q5, qw⟩ := name_st ar v r3
-      have mk := (name_mark ar v r3).trans (marked_cell _ _)
+      have mk := (name_mark 28 (by decide) (by decide) ar v r3).trans (marked_cell _ _)
+      have mk' : ∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = n8 u.mem (CEL + 256 + 8 * i) := fun i hi => by
+        have h := name_mark (32 + i) (by omega) (by omega) ar v r3
+        rw [show CEL + 8 * (32 + i) = CEL + 256 + 8 * i by omega] at h
+        exact h.trans (n8_congr fun a ha => if_neg fun q => by omega)
       have C' := C; obtain ⟨C1, C2, C3, _, _⟩ := C'
       have ln := here.len; have lp := hp.len; have lim := hp.2.2; have ll := hp'.len
       have es := step_nat hp (n := w'.length) (by simp)
@@ -207,7 +217,7 @@ theorem typed_all {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase 
       have c1 : c.toNat = (joined ws').length := by
         rw [C3, UInt64.toNat_sub, e1', UInt64.toNat_add, g13]; simp only [UInt64.reduceToNat]; omega
       have same' : Sandbox.input ws' = joined ws' := rfl
-      refine ⟨n, fun y m => (hw' y (by simp [m])).2.1, ⟨?_, ?_, cells_ask hp n C q4 q5, by rw [q3, c1, same'], by rw [q2, b1, same']; omega, fun i hi => ?_⟩, mk⟩
+      refine ⟨n, fun y m => (hw' y (by simp [m])).2.1, ⟨?_, ?_, cells_ask hp n C q4 q5, by rw [q3, c1, same'], by rw [q2, b1, same']; omega, fun i hi => ?_⟩, mk, mk'⟩
       rotate_left
       · have rb : ∀ (y : UInt64) (i : Nat), y.toNat = 768 + i → i < 512 → (rd u.next y).toNat = ((s.disk (n8 s.mem (CEL + 72) % 4294967296) 0).getD i 0).toNat := fun y i e hi => by rw [← h2 i hi, ← e]; unfold rd look; rw [UInt8.toNat_toUInt64]
         have d0 := rb (pt u.next 1 + 12) 458 rfl (by decide); have d1 := rb (pt u.next 1 + 12 + 1) 459 rfl (by decide); have d2 := rb (pt u.next 1 + 12 + 2) 460 rfl (by decide); have d3 := rb (pt u.next 1 + 12 + 3) 461 rfl (by decide)

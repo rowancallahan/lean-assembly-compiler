@@ -257,7 +257,7 @@ theorem round_goes (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (h
         exact absurd (a.symm.trans a') (by decide)
     obtain ⟨e', Z2, l2, c2, h4, le2, h5, h6, hc2, G2⟩ := flow_plays hP aw R hk m (round_ok (S := mine) op S box r.length (by omega) ne H1 K1) e h1 le h3 rfl hc1
     rcases h5 with ⟨rfl, t', g, T', k⟩ | ⟨o, w⟩
-    · exact ⟨e', by omega, G1.join G2, hc2, .inl ⟨t', g, ⟨c2, T', h6⟩, fun f => le2.2.2.1 _ (k f)⟩⟩
+    · exact ⟨e', by omega, G1.join G2, hc2, .inl ⟨t', g, ⟨c2, T', h6⟩, fun f => le2.2.2.1 _ (k.1 f)⟩⟩
     · exact ⟨e', by omega, G1.join G2, hc2, .inr ⟨Z2, l2, c2, le2, o, h6, w⟩⟩
   · exact ⟨e, on h1 o h3, G1, hc1, .inr ⟨Z1, l1, c1, le, o, h3, w⟩⟩
 /-- **no error of the disk, and each key is one that was pressed** -/

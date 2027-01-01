@@ -21,7 +21,7 @@ theorem gate_copies (H : Fair B) (A : Apart B) {s : X86KState} (R : Room s) (z :
   have one : ∀ (x k : Nat), (cpuOf s).reg 1 = UInt64.ofNat x + B.add → (cpuOf s).reg 8 = UInt64.ofNat k → x + k ≤ 2 ^ 63 → (x = a) ∧ (k = n) := fun x k e1 e8 l => ⟨real_one (by omega) (by omega) (e1.symm.trans h1), num_one (by omega) (by omega) (e8.symm.trans h8)⟩
   have off : ∀ (x k : Nat), (cpuOf s).reg 1 = UInt64.ofNat x + B.add → (cpuOf s).reg 8 = UInt64.ofNat k → Sand.Room x k → ∀ (y : Nat), (y < x ∨ x + k ≤ y) → (cpuOf s').mem y = (cpuOf s).mem y := fun x k e1 e8 rm y hy => by
     obtain ⟨rfl, rfl⟩ := one x k e1 e8 (by unfold Sand.Room at rm; nums at rm; omega); rw [m]; unfold Base.write; rw [if_neg (by rw [ln]; omega)]
-  refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, k2, m⟩
+  refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial, fun _ _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, k2, m⟩
   · exact fun _ _ _ e => w1 e
   · exact fun _ _ _ e => w2 e
   · exact fun _ e => absurd e (f (B.fn 152) (by simp))
@@ -49,7 +49,7 @@ theorem gate_copies (H : Fair B) (A : Apart B) {s : X86KState} (R : Room s) (z :
 /-- an answer does not depend on what the disks hold, but for a block that is read, and a write -/
 theorem Gate.other {s s' : X86KState} {d e : Disks} (G : Gate ⟨s, d⟩ ⟨s', d⟩) (rd : ∀ (i : Nat) (q : UInt64), Calls i q (cpuOf s) → (cpuOf s).reg 0 = (Boots.firm (B := B)).read i → (cpuOf s').reg 0 = 0 → d i q.toNat = e i q.toNat) (wr : ∀ (i : Nat), (cpuOf s).reg 0 ≠ (Boots.firm (B := B)).write i) : Gate ⟨s, e⟩ ⟨s', e⟩ := by
   obtain ⟨h0, ⟨h1, _, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, _, _, _, _, _⟩, hg, _⟩ := G
-  refine ⟨h0, ⟨fun i q c f => ⟨rfl, (h1 i q c f).2.1, fun z => ?_⟩, fun i _ _ f => absurd f (wr i), fun x a b c => ⟨rfl, (h3 x a b c).2⟩, fun x n a b c f => ⟨rfl, (h4 x n a b c f).2⟩, fun a b n q1 q2 q3 q4 q5 q6 q7 => ⟨rfl, (h5 a b n q1 q2 q3 q4 q5 q6 q7).2⟩, fun a b => ⟨rfl, (h6 a b).2⟩, fun a b c => ⟨rfl, (h7 a b c).2⟩, fun a b => ⟨rfl, (h8 a b).2⟩, fun a b => ⟨rfl, (h9 a b).2⟩, fun a b => ⟨rfl, (h10 a b).2⟩, fun n l a b c => ⟨rfl, (h11 n l a b c).2⟩, fun n a b => ⟨rfl, (h12 n a b).2⟩, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial⟩, hg, fun _ => rfl⟩
+  refine ⟨h0, ⟨fun i q c f => ⟨rfl, (h1 i q c f).2.1, fun z => ?_⟩, fun i _ _ f => absurd f (wr i), fun x a b c => ⟨rfl, (h3 x a b c).2⟩, fun x n a b c f => ⟨rfl, (h4 x n a b c f).2⟩, fun a b n q1 q2 q3 q4 q5 q6 q7 => ⟨rfl, (h5 a b n q1 q2 q3 q4 q5 q6 q7).2⟩, fun a b => ⟨rfl, (h6 a b).2⟩, fun a b c => ⟨rfl, (h7 a b c).2⟩, fun a b => ⟨rfl, (h8 a b).2⟩, fun a b => ⟨rfl, (h9 a b).2⟩, fun a b => ⟨rfl, (h10 a b).2⟩, fun n l a b c => ⟨rfl, (h11 n l a b c).2⟩, fun n a b => ⟨rfl, (h12 n a b).2⟩, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial, fun _ _ => trivial⟩, hg, fun _ => rfl⟩
   have := (h1 i q c f).2.2 z; dsimp only at this ⊢; rw [← rd i q c f z]; exact this
 /-- a copy to BOSS, out of the memory of `sys` -/
 theorem gate_boss (H : Fair B) {s : X86KState} (R : Room s) (z : UInt64) (ns : ¬ Flushing (cpuOf s)) (h0 : (cpuOf s).reg 0 = B.copy) {a b n : Nat} (h1 : (cpuOf s).reg 1 = B.boss + UInt64.ofNat b) (h2 : (cpuOf s).reg 2 = UInt64.ofNat (Code.W + a) + B.add) (h8 : (cpuOf s).reg 8 = UInt64.ofNat n) (ha : a + n ≤ 0x12000000) (hb : 0x8000 ≤ b) (hc : b + n ≤ 0xA000) :
@@ -62,7 +62,7 @@ theorem gate_boss (H : Fair B) {s : X86KState} (R : Room s) (z : UInt64) (ns : �
   have m : (cpuOf s').mem = Base.write (cpuOf s).mem (Code.W + Sys.BOS + b) (Base.slice (cpuOf s).mem (Code.W + a) n) := k3
   have nw : ∀ {A : Prop} {x : Nat}, x < LIMIT → (cpuOf s).reg 1 = UInt64.ofNat x + B.add → A := fun hx e => absurd (e.symm.trans h1) (H.apart _ b hx (by omega))
   have nr : ∀ {A : Prop} {x k : Nat}, Sand.Room x k → (cpuOf s).reg 1 = UInt64.ofNat x + B.add → A := fun rm e => nw (by unfold Sand.Room at rm; nums at rm ⊢; omega) e
-  refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, k2⟩
+  refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial, fun _ _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, k2⟩
   · exact fun _ _ _ e => w1 e
   · exact fun _ _ _ e => w2 e
   · exact fun _ e => absurd e (f (B.fn 152) (by simp))
@@ -97,7 +97,7 @@ theorem gate_calm {s : X86KState} (R : Room s) (z : UInt64) (nb : ¬ Flushing (c
   obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] z (Nat.le_refl _) (by decide)
   have m : (cpuOf s').mem = (cpuOf s).mem := by show memOf s' = memOf s; rw [h3]; exact write_nil _ _
   have z' : (cpuOf s').reg 0 = z := h2
-  refine ⟨s', fun d => ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, z', m⟩
+  refine ⟨s', fun d => ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial, fun _ _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, z', m⟩
   · exact fun i q c e => ⟨rfl, fun _ _ => by rw [m], fun h => absurd e ((ok (z'.symm.trans h)).2.2.2 i q c).1⟩
   · exact fun i q c e => ⟨m, fun _ _ _ => rfl, fun h => absurd e ((ok (z'.symm.trans h)).2.2.2 i q c).2, fun _ _ h => h⟩
   · exact fun _ _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
@@ -144,7 +144,7 @@ theorem gate_put (A : Apart B) (fw : ∀ (n i : Nat), n < 256 → B.w8 (B.block 
     by_cases y : e = i ∧ b = q.toNat
     · rw [if_pos (x.2 y), if_pos y]
     · rw [if_neg fun w => y (x.1 w), if_neg y]
-  refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, k2, m⟩
+  refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial, fun _ => trivial, fun _ _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, k2, m⟩
   · exact fun j _ _ e => absurd (e.symm.trans g0') (A.both j i)
   · intro j q' c' _; obtain ⟨rfl, rfl⟩ := one c'; dsimp only; rw [af]
     refine ⟨m, fun e b x => if_neg (by omega), fun _ => if_pos ⟨rfl, rfl⟩, fun e b l => ?_⟩
