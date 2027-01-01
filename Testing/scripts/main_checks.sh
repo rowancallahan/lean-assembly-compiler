@@ -21,6 +21,10 @@
 #                Main/ build does not see)
 #                prelude: Testing/denotes_real/check_preludeok437.sh (the one fact about the prelude, `Joint.PreludeOk`): its export has the
 #                pinned hash, con-leche accepts it and refuses one with a wrong proof, `preludeOkB` is true on it and false on two damaged ones
+#                It stands for three older steps.  What each caught, and what catches it now (the first two planted and refused, 2027-01-01):
+#                * prelude: another export, a prelude that con-leche refuses, one that lacks what the bridge uses -> the hash, the wrong proof, `bad1`
+#                * prelude_reexport: ANY edit of the prelude's source, which the step above did not see -> the export is made anew each time
+#                * close_e2e: a program check that is false on one of 17 example programs -> a theorem for every accepted program (`Close.prog_ok`)
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
 #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; prop_probe.py: conditions with = ≠ ≤ ≥ ∧ ∨ ¬ vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
@@ -105,7 +109,7 @@ declare -A BG
 bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
 join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
 STD="[propext, Classical.choice, Quot.sound]"
-FINALS="Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_theorem_lean Joint.model_exists Joint.out_unique Joint.out_exists Joint.preludeOk_of_accepted Joint.wrong_out_refused Joint.same_out Joint.wrong_prelude_refused Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
+FINALS="Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_theorem_lean Joint.model_exists Joint.out_unique Joint.out_exists Joint.preludeOk_of_accepted Joint.wrong_out_refused Joint.same_out Joint.value_once Joint.wrong_prelude_refused Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
 STOPS="nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86 (no capacity stop there: no list can be full, Nano/Main/NeverFull.lean)
 
 # 1 headline
