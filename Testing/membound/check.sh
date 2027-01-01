@@ -20,6 +20,11 @@ for n,a in re.findall(r"\x27(\S+)\x27 depends on axioms: \[(.*?)\]", open(sys.ar
     a=[x.strip() for x in a.split(",")]
     print(n, len(a), "axioms:", a if len(a) < 8 else [x for x in a if x in ("sorryAx","propext","Classical.choice","Quot.sound","Lean.ofReduceBool","Lean.trustCompiler")])' "$O/$n.log"
   done
+  # `..._correct_serves`: the headline of its machine beside CompileServes, pinned as the headline is (PIN=--pin: rewrite it, only after the owner approved the change)
+  case ${n} in OnRv|Planted) R="OnRv compileC";; OnArm) R="OnArm compileNano";; OnX86) R="OnX86 compileNanoX86";; *) echo "no pin for $n"; exit 1;; esac
+  printf '#!/usr/bin/env bash\n[ "$1 $2" = "env lean" ] || exit 1; exec lake %s env bash -c "LEAN_PATH=%s:\\$LEAN_PATH lean $3"\n' "$opt" "$O" > "$O/lake_here"; chmod +x "$O/lake_here"
+  "$G/Testing/scripts/headline_pin.sh" ${PIN:-} "$O/lake_here" "${R% *}" "MemBound.${R#* }_correct_serves" > "$O/pin.log" || { cat "$O/pin.log"; exit 1; }
+  grep -v "^REPORT " "$O/pin.log"
 }
 for m in "${@:-rv arm x86}"; do
   for t in $m; do
