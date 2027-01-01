@@ -136,8 +136,6 @@ RO = "Read-only file system\nstatus 1\n"
 WANT = {
     "sed -i s/a/b/ t": "sed: can't create temp file 'tXXXXXX': " + RO, "split t": "split: can't open 'xaa': " + RO, "split -l3 <t": "split: can't open 'xaa': " + RO,
     "gzip gz": "gzip: can't open 'gz.gz': " + RO, "cpio -i -F cpio": "cpio: can't open 'one': " + RO,
-    # a forbidden block: stat does not know it (no such file), open says that it is forbidden
-    "stat -c %s {X}": "stat: can't stat '/block/0': No such file or directory\nstatus 1\n",
     # a block without a right to write, named inside a word
     "sed w/block/0 t": "sed: can't open '/block/0': Permission denied\nstatus 1\n", "awk BEGIN{print>\"/block/0\"}": "awk: can't open '/block/0': Permission denied\nstatus 1\n",
     "sort -o /block/0 t": "sort: can't open '/block/0': Permission denied\nstatus 2\n",
@@ -145,8 +143,5 @@ WANT = {
     "nproc": "1\n", "nproc --ignore=5": "1\n",      # the box has one processor
 }
 WANT["tee /block/0 <t"] = "tee: /block/0: Permission denied\n" + TEXT.decode().replace("\t", "\\x09") + "status 1\n"
-# tools that ask stat first: /block/0 is no file to stat, although open says that it is forbidden
-for _c, _w in (("gzip -dc", "gzip: /block/0"), ("bunzip2 -c", "bunzip2: /block/0"), ("xzcat", "xzcat: /block/0"), ("lzcat", "lzcat: /block/0")): WANT[_c + " {X}"] = _w + ": No such file or directory\nstatus 1\n"
-WANT["diff t {X}"] = "diff: can't stat '/block/0': No such file or directory\nstatus 2\n"
 # no users and no files of /etc in the box
-WANT.update({"id": "uid=0 gid=0\n", "id nobody": "id: unknown user nobody\nstatus 1\n", "ls {X}": "ls: /block/0: No such file or directory\nstatus 1\n"})
+WANT.update({"id": "uid=0 gid=0\n", "id nobody": "id: unknown user nobody\nstatus 1\n"})

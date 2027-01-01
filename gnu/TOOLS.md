@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
-**74 of 95 tools work, 16 partly, 5 not.** My cases: 791 of 835 give the same screen and status in the sandbox as on Linux; the disk was unchanged after each.
+**74 of 95 tools work, 16 partly, 5 not.** My cases: 790 of 835 give the same screen and status in the sandbox as on Linux; the disk was unchanged after each.
 **Missing most often:** processes and pipes (shell scripts, `xargs`, `-exec`, `zcat`), then a clock (`dd`, `shuf`, `date`), then writing files.
 **Next three, by tools gained:** a clock that counts (`dd`, `shuf`, `date`); pipes within one program (`zcat`, `tar -z`, here-documents); files that can be written (`split`, `sed -i`, `patch`, `ed`, `tar -x`).
 
@@ -49,7 +49,7 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `expr` | works | 12 of 12 |  | yes |  |  |
 | `printf` | works | 11 of 11 | 3 / 3 of 3 ; 21 not run | yes |  |  |
 | `echo` | works | 8 of 8 |  | yes |  |  |
-| `test` | works | 15 of 15 | 17 not run | yes |  |  |
+| `test` | works | 14 of 15 | 17 not run | yes |  | `-r` says yes for a block without a right |
 | `[` | works | 5 of 5 |  | yes |  |  |
 | `[[` | works | 5 of 5 |  | yes |  |  |
 | `factor` | works | 10 of 10 | 12 / 12 of 12 ; 1 not run | yes |  |  |
@@ -67,7 +67,7 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `uname` | works | 5 of 5 |  | yes |  | says LeanBox |
 | `nproc` | works | 5 of 5 |  | yes |  | says 1 |
 | `id` | works | 5 of 5 |  | yes |  | says `uid=0 gid=0`: no users |
-| `ls` | works | 8 of 8 | 0 / 0 of 3 | yes |  | says once that there is no clock; colour codes show as `\x1b[..` |
+| `ls` | works | 7 of 8 | 0 / 0 of 3 | yes |  | says once that there is no clock; colour codes show as `\x1b[..` |
 | `stat` | works | 6 of 6 |  | yes |  |  |
 | `readlink` | works | 5 of 5 | 2 / 2 of 6 | yes |  |  |
 | `realpath` | works | 5 of 5 | 6 / 6 of 10 | yes |  |  |
@@ -76,7 +76,7 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `tree` | works | 5 of 5 | 1 / 1 of 2 ; 2 not run | yes |  |  |
 | `which` | works | 5 of 5 |  | yes |  |  |
 | `xargs` | no | 0 of 6 | 0 / 0 of 8 ; 3 not run | yes |  | starts processes |
-| `tee` | partly | 5 of 6 |  | yes |  | to the screen; `-a /dev/null` prints a line about `fcntl 4` |
+| `tee` | partly | 6 of 6 |  | yes |  | to the screen |
 | `split` | no | 5 of 5 |  | yes |  | writes new files: the volume is read only |
 | `dd` | no | 1 of 10 |  | yes |  | wants a clock |
 | `diff` | partly | 12 of 13 | 18 not run | yes | 8 | two files; not with standard input (it wants a file in /tmp). Default output is unified (`-u`), GNU's is not |
@@ -115,6 +115,8 @@ Against GNU: busybox `grep` has no `-b`; `diff` prints the unified form by defau
 
 Both write into a space of `w:` with `print > "/w0"` (3 programs each, the same text as on Linux). `system()`, `cmd | getline`, `print | cmd`, `srand()` with the time: not there. One True AWK's `T.*` files are shell scripts and were not run.
 Where One True AWK differs from Linux: 4 programs run out of memory (`regular expression too big: out of space`; on Linux they take 18 MiB, here 16 are for `malloc`); 2 write a file; 1 has no Linux answer to compare with (its output passes my limit). Its own expected outputs name the program `a.out`, so a few of `bugs-fixed` count as wrong on both sides.
+
+The case numbers are with `libc/` at 79f552af0, the suite and awk numbers at 1cf676225.
 
 ## Not here
 GNU sed, grep, coreutils and the rest: GPL-3.0-or-later, not used (an early trial ran GNU sed 4.9 and grep 3.11 here only, not passed on). Alpine's `bc` is GNU bc (GPL-3), so busybox's `bc`. `less`: needs a terminal. Alpine's `mawk`, `jq`, `xz`, `bzip2`, `dash`: not tried yet; busybox has `awk`, the `xz`/`bzip2` readers and `ash`.
