@@ -63,3 +63,9 @@ The owner: a file is a collection of pages on the disk, with its own rights, in 
 4. A read past the end of the file is refused, also inside the last block: the rest of that block is 0 and is never shown.
 5. A file that is deleted or cut while a program has it open: the next request is refused; a block goes to another file only after that, and wiped.
 umask: the owner looks it up; until then a new file takes the rights of its folder.
+
+## What to take from seL4 (the owner, 2027-01-01: their requirements could be good)
+- **Memory: yes.** Theirs are the same three states: untyped (free) memory is one owner's, objects made from it never overlap, memory is cleared when it is taken back, and no free piece overlaps one in use. On top: integrity (nobody changes what they have no right to) and confidentiality (nobody learns it). Use the STATEMENTS as a list against which ours is checked.
+- **Disk and files: no.** seL4's kernel knows no disk; drivers and file systems are ordinary programs there. But the sentences carry over if "frame of memory" is read as "block of the disk". So one theorem about "pieces" for both.
+- Their proofs are in Isabelle and do not carry over; ours are written anew in Lean. Licence: GPL-2.0-only for most, so only on the GPL branches, with credit.
+- What theirs leave out, and ours has to name as well: devices that write into memory by themselves (IOMMU), timing, the boot. Confidentiality and integrity are proved for 32-bit ARM and 64-bit RISC-V, **not for x86** (sel4.systems, documentation of the verified configurations).
