@@ -52,12 +52,10 @@ Testing/nano/v2self/codelimit/grpcap.py | tool | measurements and prototypes for
 Testing/nano/v2self/codelimit/grpmem.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/kpad.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/ktime.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/memcheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/proto.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/proto2.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/proto2.sh | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/size_split.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/widecheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/fuzz/arm_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/fuzz/feat_branches.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/gen_layout.py | tool | rewrites the parser's memory layout when the def cap changes (DEF_CAP.md)

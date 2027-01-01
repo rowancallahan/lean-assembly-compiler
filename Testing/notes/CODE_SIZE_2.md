@@ -97,4 +97,6 @@ not tried.
 * Gain now: about 68 KB RISC-V and 125 KB x86-64. C alone stays 90 % of the size.
 
 Tools in `Testing/nano/v2self/codelimit/`: `proto2.sh WORK base`, then `proto2.sh WORK none` measures the checked-in sources (the other flags patch the
-sources of b05e1272); `memcheck.py` (least memory), `widecheck.py` (every file under Testing), `ktime.py`, `kpad.py` (kernels), `grpcap.py`, `grpmem.py` (groups), `size_split.py`.
+sources of b05e1272); `ktime.py`, `kpad.py` (kernels), `grpcap.py`, `grpmem.py` (groups), `size_split.py`.
+`memcheck.py` (least memory; it also built `nanorun_b` for `grpmem.py`, `ktime.py`, `kpad.py`) and `widecheck.py` (every file under Testing) are deleted, last at 197694670.
+At that commit `proto2.sh WORK base` stops: today's compiler refuses `X.txt` (C and the x86-64 back end in one program), so there is no base to compare with.
