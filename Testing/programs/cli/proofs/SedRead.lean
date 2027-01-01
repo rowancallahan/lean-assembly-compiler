@@ -537,6 +537,7 @@ def ActNum (x : List UInt8) (ps : List (UInt64 × Pat)) : Act → List UInt64 �
   | .gMore, l => l = [71, 0, 0, 0, 0, 0, 0]
   | .x, l => l = [120, 0, 0, 0, 0, 0, 0]
   | .first, l => l = [80, 0, 0, 0, 0, 0, 0]
+  | .list, l => l = [108, 0, 0, 0, 0, 0, 0]
   | .app t, l => ∃ s e, l = [97, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .ins t, l => ∃ s e, l = [105, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .chg t, l => ∃ s e, l = [99, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
@@ -686,7 +687,7 @@ theorem act_eq (c : UInt8) (range : Bool) (z : UInt64) (hz : (z == 0) = !range) 
   rw [e]; revert c; cases range <;> exact allBytes (by decide)
 theorem act_row {x ps c act range} (h : actOf c range = some act) : ActNum x ps act [c.toUInt64, 0, 0, 0, 0, 0, 0] := by
   simp only [actOf] at h
-  iterate 9 (split at h; next q => subst q; cases h; rfl)
+  iterate 10 (split at h; next q => subst q; cases h; rfl)
   split at h; next q => obtain ⟨rfl, _⟩ := q; cases h; rfl
   cases h
 /-- `textEnd` stops where `textAt` says -/

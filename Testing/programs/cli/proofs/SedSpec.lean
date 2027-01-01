@@ -32,6 +32,7 @@ inductive Act where
   | gMore
   | x
   | first
+  | list
   | app (t : List UInt8)
   | ins (t : List UInt8)
   | chg (t : List UInt8)
@@ -139,7 +140,7 @@ def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
 /-- the commands without arguments; `q` takes no range -/
 def actOf (c : UInt8) (range : Bool) : Option Act :=
   if c = 100 then some .d else if c = 112 then some .p else if c = 61 then some .eq else if c = 104 then some .h else if c = 72 then some .hMore else
-  if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 80 then some .first else if c = 113 ∧ !range then some .q else none
+  if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 80 then some .first else if c = 108 then some .list else if c = 113 ∧ !range then some .q else none
 /-- the text of `i` and `c`, and what is behind it: it ends at a newline that has no backslash before it; a backslash is dropped and the character behind it taken as it is -/
 def textAt : List UInt8 → Option (List UInt8 × List UInt8)
   | [] => some ([], [])
@@ -270,6 +271,14 @@ inductive End where
   | long
 /-- no line may get as long as this -/
 def tooLong : Nat := 2 ^ 38
+/-- a byte as `l` writes it: the escapes of XBD File Format Notation, and `\n`; other bytes that do not print as three octal digits -/
+def visible (c : UInt8) : List UInt8 :=
+  if c = 92 then [92, 92] else if c = 7 then [92, 97] else if c = 8 then [92, 98] else if c = 12 then [92, 102] else if c = 10 then [92, 110] else if c = 13 then [92, 114] else if c = 9 then [92, 116] else if c = 11 then [92, 118] else
+  if 32 ≤ c ∧ c ≤ 126 then [c] else [92, 48 + c / 64, 48 + c / 8 % 8, 48 + c % 8]
+/-- the line of `l`, from column `col` on: a long one is folded with a backslash and a newline (at 69 characters, as GNU does; POSIX leaves the width open), and it ends with `$` -/
+def listing : Nat → List UInt8 → List UInt8
+  | _, [] => [36]
+  | col, c :: l => if 69 < col + (visible c).length then [92, 10] ++ visible c ++ listing (visible c).length l else visible c ++ listing (col + (visible c).length) l
 /-- all commands for the line `w`, but the first `skip` of them; `nl`: it has a newline. The result: the ranges, the line, the output, how it ended -/
 def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UInt8 → Out → List (Cmd × Range) × List UInt8 × Out × End
   | _, [], w, o => ([], w, o, .on)
@@ -290,6 +299,7 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .g => go o.hold o
     | .gMore => if tooLong ≤ (w ++ 10 :: o.hold).length then ((c, r) :: cs, w, o, .long) else go (w ++ 10 :: o.hold) o
     | .x => go o.hold { o with hold := w }
+    | .list => go w (o.add (listing 0 w) true)
     | .first => go w (o.add (w.takeWhile (· ≠ 10)) (decide (10 ∈ w) || nl))
     | .app t => if tooLong ≤ (o.waiting ++ t ++ [10]).length then ((c, r) :: cs, w, o, .long) else go w { o with waiting := o.waiting ++ t ++ [10] }
     | .ins t => go w (o.add t true)

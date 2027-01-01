@@ -12,7 +12,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - OPEN `n N D`. `sed 'N;P;D'`. middle
 - OPEN `: b t`. `sed ':a;b'`. middle
 - OPEN `y/a/b/`. small
-- OPEN `l`. small
+- DONE `l`, folded at 69 characters and a backslash (GNU the same; the width is not set by POSIX). `sed_correct`
 - OPEN `s` flag `i`. `sed s/A/x/i`. small
 - OPEN empty expression means the last one used. `sed '/a/s//x/'`. middle
 - OPEN back-references in the pattern. `sed 's/\(a\)\1/x/'`. large

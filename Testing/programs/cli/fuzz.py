@@ -496,7 +496,7 @@ def _():
         if r < .27: return a + R.choice("aic") + R.choice([" ", "", "  ", "\\", "\\\n", "\\\n", "\\\n "]) + R.choice(["w", "w y", "p", "[", "&", "}"]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\t", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "k"
         if r < .31: c = ["\\n", "\\\\", "\\t", "/", "a", "b", "c", "1", " ", "&", "\\&", "]", "\\/"]; z = R.choice("///,|"); c = [w for w in c if z not in w or w == "\\" + z]; j = R.randint(0, 4); return a + "y" + z + "".join(R.choices(c, k=j)) + z + "".join(R.choices(c, k=j if R.random() < .95 else 2)) + z
         if r < .33: return (a if R.random() < .1 and re.search(r"[0-9$/\\]", a) else "") + "#" + R.choice(["", " x", "n", "p;p", "}"])
-        if r < .55: return a + ("q" if r < .36 and a.count(",") == 0 else R.choice("dpp="))
+        if r < .55: return a + ("q" if r < .36 and a.count(",") == 0 else R.choice("dpp=" + "l" * (not SED_NEW[0])))
         z, p = fenced(); new = "".join(R.choice(["", "x", "&", "&&", "\\&", "\\n", "\\t", "\\\\", "\\" + z, "b", "a", " ", "\\\n", "."]) for _ in range(R.randint(0, 4)))
         new = "".join(c for c in re.findall(r"\\.|.", new, re.S) if c != z); F = some("g", "p", R.choice("12345")) if R.random() < .6 else []; R.shuffle(F)
         return a + "s" + z + p + z + new + z + "".join(F)

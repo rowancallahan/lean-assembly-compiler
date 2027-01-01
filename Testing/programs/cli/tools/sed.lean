@@ -1,4 +1,4 @@
--- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
@@ -121,7 +121,7 @@ def ended (x : List UInt8) (i : UInt64) : UInt64 :=
   let j : UInt64 := blanks (len' x) x i
   if rd x j == 0 || rd x j == 10 || rd x j == 59 || rd x j == 35 || rd x j == 125 then j else 0
 -- 1 for the letters of the commands that take nothing: d p = h H g G x, and q without a range
-def bare (l q : UInt64) : UInt64 := if l == 80 || l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
+def bare (l q : UInt64) : UInt64 := if l == 108 || l == 80 || l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
 -- the end of the line at i
 def toEnd : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
@@ -293,6 +293,19 @@ def textIn : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → Wro
     if i < e then
       if rd x i == 92 then textIn n x (i + 2) e (w + 1) (write b w (rd x (i + 1))) else textIn n x (i + 1) e (w + 1) (write b w (rd x i))
     else { b := b, w := w }
+-- the line p .. e - 1 of s as the command l writes it, from the column col on: escapes, at most 69 characters and a backslash on a line, a `$` at the end
+def listed : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, s, p, e, col, o => o
+  | n + 1, x, s, p, e, col, o =>
+    if p < e then
+      let c : UInt64 := bget s p
+      let l : UInt64 := if c == 92 then 92 else if c == 7 then 97 else if c == 8 then 98 else if c == 12 then 102 else if c == 10 then 110 else if c == 13 then 114 else if c == 9 then 116 else if c == 11 then 118 else 0
+      let w : UInt64 := if l != 0 then 2 else if 32 ≤ c && c ≤ 126 then 1 else 4
+      let o := if 69 < col + w then put (put o 92) 10 else o
+      let col : UInt64 := if 69 < col + w then w else col + w
+      let o := if l != 0 then put (put o 92) l else if w == 1 then put o c else put (put (put (put o 92) (48 + c / 64)) (48 + c / 8 % 8)) (48 + c % 8)
+      listed n x s (p + 1) e col o
+    else put (put o 36) 10
 structure State where
   b : Buf
   t : Buf
@@ -348,6 +361,8 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
         let g : UInt64 := bget t (j + 4)
         if q != 0 && g == 0 && 3 < p && p < 8 && !(q == 2 && last == 1) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o, aq := aq, an := an } else
         { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := 0, c := 1, o := put (textOut (len' x) x (bget t (j + 6)) (bget t (j + 7)) (if w == 1 then put o 10 else o)) 10, aq := aq, an := an } else
+      if c == 108 then
+        commands n x (j + 12) h last l e he 0 y.b t s r hb (listed 1099511627776 x s 0 e 0 (if w == 1 then put o 10 else o)) aq an else
       let d := change 1099511627776 x (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 8)) (bget t (j + 10)) e 0 0 (bget t (j + 9)) 0 0 y.b s r
       let f := d.e
       let u := d.y

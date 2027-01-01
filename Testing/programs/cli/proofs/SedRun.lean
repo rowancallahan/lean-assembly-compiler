@@ -545,6 +545,59 @@ def End.code : End → UInt64
   | .d => 1
   | .q => 2
   | .long => 3
+/-- one byte, as the program and as `visible` write it -/
+theorem visible_eq (c : UInt8) (o : List UInt8) :
+    let v := c.toUInt64
+    let l : UInt64 := if v == 92 then 92 else if v == 7 then 97 else if v == 8 then 98 else if v == 12 then 102 else if v == 10 then 110 else if v == 13 then 114 else if v == 9 then 116 else if v == 11 then 118 else 0
+    let w : UInt64 := if l != 0 then 2 else if 32 ≤ v && v ≤ 126 then 1 else 4
+    (if (l != 0) = true then put (put o 92) l else if (w == 1) = true then put o v else put (put (put (put o 92) (48 + v / 64)) (48 + v / 8 % 8)) (48 + v % 8)) = o ++ visible c ∧ w.toNat = (visible c).length := by
+  intro v l w
+  have k : (if (l != 0) = true then [92, l.toUInt8] else if (w == 1) = true then [v.toUInt8] else [92, (48 + v / 64).toUInt8, (48 + v / 8 % 8).toUInt8, (48 + v % 8).toUInt8]) = visible c ∧ w.toNat = (visible c).length := by
+    revert c; exact allBytes (by decide)
+  refine ⟨?_, k.2⟩
+  rw [← k.1]
+  split
+  · simp [put]
+  split <;> simp [put]
+theorem listed_eq {s : Buf} {e : UInt64} {L : List UInt8} (x : List UInt8) (hs : Text s 0 e L) : ∀ (t : List UInt8) (n : Nat) (p col : UInt64) (o : List UInt8), t = L.drop p.toNat → p.toNat ≤ L.length → t.length < n → col.toNat ≤ 69 →
+    listed n x s p e col o = o ++ listing col.toNat t ++ [10] := by
+  have he : e.toNat = L.length := by have := hs.le; simpa using this.1.symm
+  have hle := hs.le
+  intro t; induction t with
+  | nil =>
+    intro n p col o ht hp hn _
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
+    have : L.length ≤ p.toNat := List.drop_eq_nil_iff.1 ht.symm
+    rw [listed, if_neg (by rw [lt64]; omega)]; simp [listing, put]
+  | cons c t ih =>
+    intro n p col o ht hp hn hc
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
+    have lt : p.toNat < L.length := by
+      have := congrArg List.length ht; simp at this; omega
+    have d := List.drop_eq_getElem_cons lt
+    rw [d, List.cons.injEq] at ht
+    obtain ⟨hc0, ht⟩ := ht
+    have g : bget s p = c.toUInt64 := hc0 ▸ hs.get p p.toNat (by simp) lt
+    have p1 : (p + 1).toNat = p.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
+    rw [listed, if_pos (by rw [lt64]; omega)]
+    simp only [g]
+    have key := visible_eq c
+    dsimp only at key
+    generalize (if (c.toUInt64 == 92) = true then (92 : UInt64) else if (c.toUInt64 == 7) = true then 97 else if (c.toUInt64 == 8) = true then 98 else if (c.toUInt64 == 12) = true then 102 else if (c.toUInt64 == 10) = true then 110 else if (c.toUInt64 == 13) = true then 114 else if (c.toUInt64 == 9) = true then 116 else if (c.toUInt64 == 11) = true then 118 else 0) = l at key ⊢
+    generalize (if (l != 0) = true then (2 : UInt64) else if (decide (32 ≤ c.toUInt64) && decide (c.toUInt64 ≤ 126)) = true then 1 else 4) = w at key ⊢
+    have wl := (key []).2
+    have v4 : (visible c).length ≤ 4 := by unfold visible; repeat' split
+                                           all_goals simp
+    have cw : (col + w).toNat = col.toNat + (visible c).length := by rw [add_nat _ _ (by omega), wl]
+    have c69 : (69 < col + w) ↔ 69 < col.toNat + (visible c).length := by rw [lt64, cw]; rfl
+    rw [listing]
+    by_cases q : 69 < col.toNat + (visible c).length
+    · simp only [if_pos (c69.2 q), if_pos q]
+      rw [(key _).1, ih n (p + 1) w _ (by rw [p1]; exact ht) (by omega) (by simpa using hn) (by omega), wl]
+      simp [put]
+    · simp only [if_neg (fun h => q (c69.1 h)), if_neg q]
+      rw [(key _).1, ih n (p + 1) (col + w) _ (by rw [p1]; exact ht) (by omega) (by simpa using hn) (by omega), cw]
+      simp
 /-- `textIn` appends the text without its backslashes -/
 theorem textIn_eq (x : List UInt8) (e : UInt64) : ∀ (t : List UInt8) (n : Nat) (i w : UInt64) (b : Buf) (out : List UInt8), TextIs x e i t → t.length < n → Text b 0 w out → out.length + t.length < 2 ^ 59 →
     Text (textIn n x i e w b).b 0 (textIn n x i e w b).w (out ++ t) := by
@@ -650,6 +703,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
         | .g => go o.hold o
         | .gMore => if tooLong ≤ (L ++ 10 :: o.hold).length then ((c, r') :: cs, L, o, .long) else go (L ++ 10 :: o.hold) o
         | .x => go o.hold { o with hold := L }
+        | .list => go L (o.add (listing 0 L) true)
         | .first => go L (o.add (L.takeWhile (· ≠ 10)) (decide (10 ∈ L) || nl))
         | .app tx => if tooLong ≤ (o.waiting ++ tx ++ [10]).length then ((c, r') :: cs, L, o, .long) else go L { o with waiting := o.waiting ++ tx ++ [10] }
         | .ins tx => go L (o.add tx true)
@@ -903,6 +957,15 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
           rw [textOut_eq x te tx (len' x) ts _ t1x (by unfold len'; exact t2x)]
           obtain ⟨o, w, hd⟩ := o; cases w <;> simp [oneIf, Out.add, Out.close, put]
         rw [this]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
+    | list =>
+      have k8 : m' = _ := k8
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      have : listed 1099511627776 x s 0 e 0 (if (oneIf o.owed == 1) = true then put o.o 10 else o.o) = (o.add (listing 0 L) true).o := by
+        obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
+        rw [← hN, listed_eq x hs L N 0 0 _ (by simp) (by simp) (by omega) (by decide)]
+        obtain ⟨o, w, hd⟩ := o; cases w <;> simp [oneIf, Out.add, Out.close, put]
+      rw [this]
+      exact wrap rfl (next e y.b s r L (o.add (listing 0 L) true) c1 rfl hs hL ht hb he (by exact hh') hhl aq an ha hal)
     | s S =>
       obtain ⟨z, i, e2, k, k8, z1, z2, z3, z4, z5⟩ := k8
       have g : bget y.t (j + 6) = z ∧ bget y.t (j + 7) = i ∧ bget y.t (j + 8) = e2 ∧ bget y.t (j + 9) = k ∧ bget y.t (j + 10) = oneIf S.all ∧ bget y.t (j + 11) = oneIf S.show' := by
@@ -914,7 +977,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
           bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 115, z, i, e2, k]) _ ([oneIf S.show'] ++ l2) (by simp) (by rw [j1 10 (by decide)]; simp),
           bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 115, z, i, e2, k, oneIf S.all]) _ l2 (by simp) (by rw [j1 11 (by decide)]; simp)⟩
       obtain ⟨n1, n2, n3, n4, n5, n6⟩ := g
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), n1, n2, n3, n4, n5, n6]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), n1, n2, n3, n4, n5, n6]
       obtain ⟨d1, d2, d3, d4⟩ := apply_eq (r := r) S k z5 z1 hs hL z3 z4 z2 c1 (by omega) ht
       generalize change 1099511627776 x z i e2 (oneIf S.all) e 0 0 k 0 0 y.b s r = D at d1 d2 d3 d4 ⊢
       rw [List.nil_append] at d3
