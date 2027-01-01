@@ -38,13 +38,18 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 
 **4. The use.** `codeWith id [swap01] text` is the code. A small program with one call takes 283 instructions instead of 364.
 
-**5. The three ways it is refused.**
+**5. The four ways it is refused.**
 
 | | what happens |
 |---|---|
 | not used: no def of the program is this one, or it was changed (`bsize b < 3`) | `refused: swap01: no def of the program is this one` |
 | the modes differ: the routine wants lists for itself that the compiler only lends | `refused: app: the compiler has the arguments as [0, 1, 2, 2, 0] (0 a word, 1 given, 2 lent), the routine as [0, 1, 1, 1, 0]` |
+| a def with `+` or `*` on `Nat`: the def itself has one, or a def that stands in front of it in the file | `refused: swap01: it has `+` or `*` on `Nat`s, or a def in front of it has: the frees change which of two stops comes first` |
 | no proof | Lean does not accept the entry: `Fields missing: does`. There is no switch to skip it. `sorry` would show in `#print axioms` |
+
+The third way is a limit to know of. A sum or product of `Nat`s stops the program at 2^64 (status −75), and a full list stops it, too (−105). The compiler frees lists early, so the two stops can
+come in the other order than in the text; the proof for a program with routines covers that only where the routine has no such operation in it or in front of it. **The way out: put the defs with
+the routines at the top of the file**, in front of every def with `+` or `*` on `Nat`. `-`, `/` and `%` on `Nat`, and all operations on `UInt64`, are no problem.
 
 ## The other examples
 

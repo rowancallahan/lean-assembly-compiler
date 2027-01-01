@@ -85,9 +85,14 @@ for x in (b'ab', b'\0\1', b'\xff\xfe'):
 print('byhand: 100,000 blocks taken and given back in 1 GB, x86-64 and RISC-V')
 # 5
 want = [('dot', 'full.nano', 'dot2: no def of the program is this one'), ('all', 'changed.nano', 'swap01: no def of the program is this one'), ('twice', 'rounds.nano', 'two routines for one def'),
-        ('given', 'all.nano', 'app: the compiler has the arguments as [0, 1, 2, 2, 0] (0 a word, 1 given, 2 lent), the routine as [0, 1, 1, 1, 0]')]
+        ('given', 'all.nano', 'app: the compiler has the arguments as [0, 1, 2, 2, 0] (0 a word, 1 given, 2 lent), the routine as [0, 1, 1, 1, 0]'),
+        ('dot', 'natfront.nano', 'dot2: it has `+` or `*` on `Nat`s, or a def in front of it has: the frees change which of two stops comes first')]
 for out in ThreadPoolExecutor(2).map(lambda g: compile_(g, [(t, f, 'refused') for t, f, _ in want]), ('rv', 'arm')): assert out == ['refused: ' + w for *_, w in want], out
 assert not os.path.exists(D + '/refused')
 print(f'byhand: {len(want)} tables refused with their reasons')
+for t in ('rv', 'arm'): assert compile_(t, [('dot', 'natbehind.nano', f'behind.{t}')])[0].endswith(' bytes')
+for x in (b'', b'\5', b'\5ab', b'\5abc'):
+    for t in ('rv', 'arm'): assert run(f'behind.{t}', x, t)[:2] == (0, bytes([(x[:1] or b'\0')[0] * 3 + 8]) if len(x) < 3 else b''), (t, x)
+print('byhand: a routine in front of a def with + and * on Nat is taken')
 # 6
 print('byhand: the assumption of Nano/Tests/ByHand/Applies, run:', sh('lake', 'env', 'lean', '--run', H + '/applies.lean', cwd=R + '/Main').decode().strip())

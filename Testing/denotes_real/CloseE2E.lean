@@ -52,7 +52,7 @@ def main' : IO Unit := do
       let R := groupsOf kf o
       let tabF := closeTab (progHeadsF kf o)
       let L := genClose kf o
-      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.ty) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.val))}; fresh {(recNames R).all (fun n => !preName n)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCkN {ProgCkN K kf o0}; ProgCkE {ProgCkE K kf o0}"
+      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.ty) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.val))}; fresh {(recNames R).all closeName}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCkN {ProgCkN K kf o0}; ProgCkE {ProgCkE K kf o0}"
 #eval main'
 
 -- the prelude as `Close.closePre` defines it: the same stream as above, and PreOk holds on it

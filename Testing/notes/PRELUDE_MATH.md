@@ -27,8 +27,7 @@ There are two preludes, and only the first is visible to programs.
      `Prod.casesOn`/`pcases_mk`, the deq / base-`ite` / `*_gen` / `ideq` / `nrec` theorems, `bool_sep`, and no
      installed name is a `closeName` (`nanoProg.…`, `m`, `k.…`, `kb.…`, `ite_*.p_…`). Extra constants are allowed.
    * `GenTabs` (bridge/Bridge/GenTabs.lean) are those tables: which prelude heads and equations the translation `tr`
-     and the typing engine may use. `preNameRoots` (Close/PreNames.lean) is a generated table used only by the
-     `preName` predicate (CloseE2E's freshness print); it is not part of `PreOk`.
+     and the typing engine may use.
    * `envClose envPre kf o = extL envPre (groupsOf kf o)`: the PROGRAM's defs (renamed `nanoProg.*`) are added to
      the prelude env as records, checker-free. `close_prog` covers every `o` that `emitXs` produces, whatever its
      defs are. So a library written as program defs is covered by the existing theorems with no change.

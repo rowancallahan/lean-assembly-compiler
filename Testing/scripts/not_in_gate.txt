@@ -17,7 +17,6 @@ Testing/denotes_real/CheckIteGen.lean | tool | one-off check of six statements a
 Testing/denotes_real/GenCF.lean | tool | generator: the compiler's own fragment for a by-hand con-leche run; not run in the audit
 Testing/denotes_real/GenLean.lean | tool | generator of Lean files for a by-hand con-leche run
 Testing/denotes_real/GenRoundTrip.lean | tool | one-off check of the export writer, passes (105 s)
-Testing/denotes_real/PreRoots.lean | tool | generator of Close/PreNames.preRoots
 Testing/denotes_real/check_theorem.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
 Testing/denotes_real/kdec/gen_kc.lean | tool | generators of the kernel-decided examples in kdec/
 Testing/denotes_real/kdec/gen_kdec.py | tool | generators of the kernel-decided examples in kdec/
