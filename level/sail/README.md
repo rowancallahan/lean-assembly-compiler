@@ -18,9 +18,12 @@ sail-x86 is a large model of the processor, written from Intel's manual by someb
 | `keeps_translate` (`Clean.lean`) | As long as PGE is off, no address that goes through any page tables whatever makes a global entry |
 | `cr0_agrees`, `cr3_agrees`, `cr4_agrees`, `wrmsr_agrees`, `lldt_agrees` (`Sets.lean`) | If `Level.lean` says that the instruction goes to a new state, so it is in the model. `wrmsr`: for EFER and SYSENTER_CS. After `mov` to cr0, cr3 or cr4 six flags may be anything in the model; `Level.lean` leaves them as they were. Our code does not look at them before it loads new ones |
 | `ltr_agrees` (`Busy.lean`) | The same for `ltr`, on Intel and AMD: the task state is loaded, and its line in the table is marked as busy |
+| `seg_agrees` (`Load.lean`) | The same for `mov` to ds, es, fs, gs |
 | `iret_goes` (`Iret.lean`) | The same step, said in the words of the model alone |
 
-**Not compared:** `iretq` that goes to ring 0, 1 or 2 (our code never does that), and all cases of which `Level.lean` says nothing (`unsaid`).
+**Only where `Level.lean` says "it goes":** for the instructions of the start and the segment loads, its faults are not compared; our code makes none. No example machine is shown for these theorems yet, as `both_go` does for `iretq`.
+
+**Not compared:** `lgdt`, `lidt`, `mov dr7`, `cli`, `hlt`; `iretq` that goes to ring 0, 1 or 2 (our code never does that), and all cases of which `Level.lean` says nothing (`unsaid`).
 
 | File | What |
 |---|---|
@@ -35,6 +38,7 @@ sail-x86 is a large model of the processor, written from Intel's manual by someb
 | `Deliver.lean`, `Whole.lean`, `Refuse.lean`, `BothUp.lean` | what the model does around it; the whole trap; refusals; examples |
 | `Start.lean`, `Clean.lean`, `Sets.lean` | the switches, and the cache behind them |
 | `Task.lean`, `Busy.lean` | `ltr` in the model; the same in `Level.lean` |
+| `Load.lean` | `mov` to a data segment, in both |
 | `Bridge.lean`, `Faults.lean`, `Both.lean` | the same machine in both; the step; the faults; examples |
 
 ## What is assumed
