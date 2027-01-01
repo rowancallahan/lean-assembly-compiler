@@ -37,7 +37,7 @@ def dashed : Nat → List UInt8 → UInt64 → UInt64 → UInt64
 def last (x : List UInt8) (f z v l w c : UInt64) (o : List UInt8) : List UInt8 :=
   if v == 0 then o
   else put (put (put (put (put (put (put (row x f z l w c o) 32) 116) 111) 116) 97) 108) 10
--- a line for each name from p up to s, its file from q on; then the total
+-- a line for each name from p up to s, its file from q on; then the total. An empty name is a file that could not be read
 def each : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, q, s, f, z, v, l, w, c, o => last x f z v l w c o
   | n + 1, x, p, q, s, f, z, v, l, w, c, o =>
@@ -47,7 +47,7 @@ def each : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
       let a : UInt64 := newlines (len' x) x (q + 4) e 0
       let b : UInt64 := wordCount (len' x) x (q + 4) e 0 0
       let d : UInt64 := e - (q + 4)
-      each n x (k + 1) e s f z v (l + a) (w + b) (c + d) (put (copy (len' x) x p k (put (row x f z a b d o) 32)) 10)
+      each n x (k + 1) e s f z v (l + a) (w + b) (c + d) (if rd x p == 0 then o else put (copy (len' x) x p k (put (row x f z a b d o) 32)) 10)
     else last x f z v l w c o
 def m (x : List UInt8) : List UInt8 :=
   let s : UInt64 := argsEnd x

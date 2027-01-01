@@ -18,12 +18,13 @@ and at least 7 if stdin is among the files -/
 def width (cs : List UInt8) (ops files : List (List UInt8)) : Nat :=
   if cs.length = 1 ∧ ops.length ≤ 1 then 1 else max (digits (files.map List.length).sum).length (if ops = [] ∨ [45] ∈ ops then 7 else 1)
 def named (z : Nat) (cs : List UInt8) : List (List UInt8) → List (List UInt8) → List UInt8
-  | a :: ops, f :: fs => nums z (cs.map (countOf f)) ++ [32] ++ a ++ [10] ++ named z cs ops fs
+  | a :: ops, f :: fs => (if a = [] then [] else nums z (cs.map (countOf f)) ++ [32] ++ a ++ [10]) ++ named z cs ops fs
   | _, _ => []
 /-- the numbers of all files together -/
 def totals (cs : List UInt8) (files : List (List UInt8)) : List Nat := cs.map fun c => (files.map (countOf · c)).sum
 def total : List UInt8 := [116, 111, 116, 97, 108]
-/-- Without an operand the one file is stdin (the launcher puts it there) and no name is written -/
+/-- an empty name stands for a file that could not be read (the launcher, not proved): it has no line, and the total is
+still written. Without an operand the one file is stdin (the launcher puts it there) and no name is written -/
 def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
   match options [108, 119, 99, 109] [] [] args with
   | some (l, []) => (0, nums (width (asked l) [] files) ((asked l).map (countOf (files.headD []))) ++ [10])
@@ -126,6 +127,15 @@ theorem dash_at {x p k a} (h : Seg x p k a) (h0 : rd x k = 0) (ha : 0 ∉ a) : (
     cases t with
     | nil => simp
     | cons c t => simp at ha ⊢; intro _; exact Ne.symm ha.2.1
+theorem empty_at {x p k a} (h : Seg x p k a) (h0 : rd x k = 0) (ha : 0 ∉ a) : (rd x p == 0) = true ↔ a = [] := by
+  have r0 := arg_rd a h h0 0 (by simp)
+  rw [UInt64.add_zero] at r0
+  cases a with
+  | nil => simp [r0]
+  | cons b t =>
+    simp only [UInt64.reduceToNat, List.getD_cons_zero] at r0
+    have : b ≠ 0 := fun q => ha (by simp [q])
+    simp [r0, zero8, this]
 theorem dashed_eq {x s} (ops : List (List UInt8)) : ∀ (n : Nat) (p : UInt64), (∀ a ∈ ops, 0 ∉ a) → Seg x p s (words ops) → ops.length ≤ n →
     dashed n x p s = if [45] ∈ ops then 1 else 0 := by
   induction ops with
@@ -168,7 +178,8 @@ theorem each_eq {x s inp} (z : UInt64) (hz : z.toNat ≤ 20) (ba bb bd be : Bool
       cases n with
       | zero => simp at hn
       | succ n =>
-        obtain ⟨g1, _, g3, g4⟩ := arg_step h (h0 a (by simp))
+        obtain ⟨g1, g2, g3, g4⟩ := arg_step h (h0 a (by simp))
+        have em := empty_at g1 g2 (h0 a (by simp))
         obtain ⟨f1, f2, _⟩ := file_at (f := f) (l := fs.flatMap (fun f => size4 f.length ++ f) ++ inp) (hq.of_eq (by simp))
         have eb : bytes (f :: fs) = f.length + bytes fs := by simp [bytes]
         have cl : f.count 10 ≤ f.length := List.count_le_length
@@ -186,7 +197,9 @@ theorem each_eq {x s inp} (z : UInt64) (hz : z.toNat ≤ 20) (ba bb bd be : Bool
         rw [ih fs n _ _ _ _ _ _ (by simpa using hl) (fun b hb => h0 b (by simp [hb])) g3 f2 (by simpa using hn) (by omega) (by omega) (by omega)]
         have m : (columns ba bb bd be).map (pick (f.count 10) (wordsIn false f) f.length) = (columns ba bb bd be).map (countOf f) := rfl
         rw [al, aw, ac, hl', hw', hc', m, eb]
-        simp [named, put, Nat.add_assoc]
+        by_cases q : a = []
+        · rw [if_pos (em.2 q)]; simp [named, q, Nat.add_assoc]
+        · rw [if_neg (fun r => q (em.1 r))]; simp [named, q, put, Nat.add_assoc]
 theorem asked_eq (l : List (UInt8 × List UInt8)) (a b d e : Bool) (ha : (valueOf 108 l).isSome = a) (hb : (valueOf 119 l).isSome = b) (hd : (valueOf 109 l).isSome = d) (he : (valueOf 99 l).isSome = e) :
     asked l = if (a || b || d || e) then columns a b d e else columns true true false true := by
   cases a <;> cases b <;> cases d <;> cases e <;> simp [asked, ha, hb, hd, he, columns]

@@ -141,7 +141,7 @@ def _(): return [path()] if R.random() < .97 else [], [], b""
 @tool("wc", lambda a, f: ["python3", os.path.join(H, "wcmodel.py")] + a + f)
 def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc"), ("-Q",)) + ["-"] * (R.random() < .1), [data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0\1\200"]) for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
 @tool("head")
-def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [], data()
+def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())]), ("-Q",)) + ["-"] * (R.random() < .1), [data() for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data()
 @tool("tail")
 def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")

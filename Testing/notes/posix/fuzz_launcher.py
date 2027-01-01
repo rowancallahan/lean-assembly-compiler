@@ -10,10 +10,10 @@ R = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else 1)
 ENV = {"LC_ALL": "C", "POSIXLY_CORRECT": "1", "PATH": "/usr/bin:/bin"}
 # tool: option lists it may get, and the most files it takes here
 TOOLS = {"cut": ([["-b", "1-2"], ["-c2"], ["-f", "1", "-d", "a"], ["-f2", "-s"]], 3), "expand": ([[], ["-t4"]], 3),
-         "fold": ([[], ["-w", "3"], ["-b", "-s", "-w2"]], 3), "head": ([[], ["-n", "2"], ["-c3"]], 1), "nl": ([[], ["-ba"]], 3),
+         "fold": ([[], ["-w", "3"], ["-b", "-s", "-w2"]], 3), "head": ([[], ["-n", "2"], ["-c3"]], 3), "nl": ([[], ["-ba"]], 3),
          "od": ([[], ["-An", "-tx1"], ["-c"]], 3), "sort": ([[], ["-r"], ["-u"]], 3), "strings": ([[], ["-n", "2"]], 1),
          "tail": ([[], ["-n", "2"], ["-c3"], ["-n", "+2"]], 1), "unexpand": ([["-a"], []], 1), "uniq": ([[], ["-c"], ["-d"], ["-u"]], 1),
-         "cat": ([[]], 3), "grep": ([["a"], ["-c", "a"], ["-q", "a"], ["-s", "a"], ["-l", "a"], ["-v", "-n", "b"], ["-h", "a"]], 3)}
+         "cat": ([[]], 3), "wc": ([[], ["-l"], ["-c"]], 3), "cksum": ([[]], 3), "grep": ([["a"], ["-c", "a"], ["-q", "a"], ["-s", "a"], ["-l", "a"], ["-v", "-n", "b"], ["-h", "a"]], 3)}
 EXACT = {"grep", "cmp"}
 
 def data(text=False):
@@ -25,8 +25,8 @@ for k in range(N):
     tool = R.choice(list(TOOLS)); opts, most = TOOLS[tool]; opts = R.choice(opts)
     hostile = k % 3 != 0
     d = tempfile.mkdtemp(); os.mkdir(d + "/d")
-    # grep: text only, GNU says "binary file matches" instead of the lines otherwise
-    files = {n: data(tool == "grep") for n in ("x", "y", "-z")}
+    # text only: grep says "binary file matches" otherwise, and GNU wc counts only words with a visible character
+    files = {n: data(tool in ("grep", "wc")) for n in ("x", "y", "-z")}
     for n, b in files.items():
         open(os.path.join(d, n), "wb").write(b)
     pool = ["x", "y"] + (["nofile", "d", "-", "-z"] if hostile else [])
@@ -39,7 +39,7 @@ for k in range(N):
     if ops.count("-") > 1:
         ops = ["-"]
     args = opts + dashes + ops
-    i = data(tool == "grep")
+    i = data(tool in ("grep", "wc"))
     res = [subprocess.run([p] + args, input=i, capture_output=True, cwd=d, env=ENV, timeout=20)
            for p in (os.path.join(out, tool), shutil.which(tool, path=ENV["PATH"]))]
     shutil.rmtree(d)
@@ -47,6 +47,9 @@ for k in range(N):
     # known differences, not ours to copy: after an operand that cannot be read GNU od repeats bytes of its buffer; GNU grep
     # counts a directory as a file with 0 lines
     if (tool == "od" and {"nofile", "d"} & set(ops)) or (tool == "grep" and "d" in ops):
+        b = subprocess.CompletedProcess(b.args, b.returncode, a.stdout, b.stderr)
+    # wc pads to 7 places when an operand is not a regular file; we only know that it could not be read
+    if tool == "wc" and "d" in ops and a.stdout.split() == b.stdout.split():
         b = subprocess.CompletedProcess(b.args, b.returncode, a.stdout, b.stderr)
     status = a.returncode == b.returncode if tool in EXACT else (a.returncode == 0) == (b.returncode == 0)
     silent = a.returncode > (1 if tool in EXACT else 0) and not a.stderr and not (tool == "grep" and "-s" in opts)

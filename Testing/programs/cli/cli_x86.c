@@ -46,7 +46,7 @@ static void say(const char *what, const char *why) { fprintf(stderr, "%s: %s: %s
 static int die(const char *what, const char *why) { say(what, why); return failed(); }
 // tools that read stdin only, and get file operands here: the files are their stdin, one after the other. opts: getopt's letters; how: 0 the files are one stream, 1 each ends with a newline, 2 one run of the tool for each file; most: how many files
 static const struct take { const char *name, *opts; int how, most; } takes[] = {
-    {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"head", "n:c:", 0, 1}, {"iconv", "f:t:", 0, 255},
+    {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"iconv", "f:t:", 0, 255},
     {"nl", "b:w:s:v:i:", 1, 255}, {"od", "A:t:bcv", 0, 255}, {"sort", "ru", 1, 255}, {"strings", "an:", 1, 255}, {"tail", "n:c:", 0, 1}, {"tsort", "", 0, 1},
     {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
@@ -105,7 +105,12 @@ int main(int argc, char **argv) {
         if (!f || ferror(f)) {
             if (!(!strcmp(tool, "grep") && seen['s'])) say(av[i], strerror(errno));
             if (FILES >= 0) return failed();   // a tool that needs these files
-            err = 1; memmove(av + i, av + i + 1, (ac - i - 1) * sizeof *av), ac--, files--;
+            err = 1;
+            // wc and head count their operands: one that cannot be read stays with no bytes, under an empty name if it cannot
+            // even be opened (the GNU ones give a directory its heading or line)
+            if (!added && (!strcmp(tool, "wc") || !strcmp(tool, "head"))) { if (!f) av[i] = "";
+                data[j] = room + used, size[j] = 0, i++, j++; continue; }
+            memmove(av + i, av + i + 1, (ac - i - 1) * sizeof *av), ac--, files--;
             continue;
         }
         if (used + z > IN) return die(av[i], "input over 1 MiB");
