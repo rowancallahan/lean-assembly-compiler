@@ -80,6 +80,13 @@ class G:
     def at(s, t, env, d):
         """an argument"""
         return s.r.choice([s.var(t, env), s.r.choice("0123579"), f"({s.blk(t, env, d)})", f"({s.ex(t, env, d)})"])
+    def corner(s, env, d):
+        """a Nat on purpose at a limit: a sum or product that is 2^64 - 1 or 2^64, a difference below 0, a division by 0.  `n % 1` and `k % 1` are 0, and only known when it runs"""
+        e = f"({s.ex('N', env, d - 1)})"; n, k = s.r.choice(["n % 1", "k % 1"]), s.r.choice(["n % 1", "k % 1"]); c = s.r.choice("nk")
+        return s.r.choice([lambda: f"({n} + 4294967295) * ({k} + 4294967297)", lambda: f"({n} + 4294967295) * 4294967297", lambda: f"({n} + 4294967296) * ({k} + 4294967296)", lambda: f"4294967296 * ({n} + 4294967296)",
+            lambda: f"(18446744073709551615 - {c} % 1000) + {c} % 1000", lambda: f"(18446744073709551615 - {c} % 1000) + ({c} % 1000 + 1)", lambda: f"({n} + 9223372036854775808) + 9223372036854775807",
+            lambda: f"({n} + 18446744073709551615) + 1", lambda: f"({n} + 9223372036854775808) * 2", lambda: f"{c} % 1000 - ({c} % 1000 + {s.r.choice(['1', '2', '4294967296'])})", lambda: f"{n} - {e}",
+            lambda: f"{e} / ({n})", lambda: f"{e} % ({n})", lambda: f"{e} / 0", lambda: f"{e} % 0"])()
     def call(s, t, env, d):
         a = lambda u: s.at(u, env, d - 1)
         return s.r.choice([lambda: f"h {a('U')}", lambda: f"mix {a('U')} {a('N')}", lambda: f"ofN {a('N')}"] if t == "U" else
@@ -87,6 +94,7 @@ class G:
     def ex(s, t, env, d):
         r = s.r
         if d <= 0: return s.num() if s.p(.4) else s.var(t, env)
+        if t == "N" and s.p(.15): return s.corner(env, d)
         q = r.random(); late = .35 if s.order else .06
         if q < late:   # an operand that holds a shift, a let or a match
             f = [lambda: f"({s.lets(t, env, d - 1)})", lambda: f"({s.match(t, env, d - 1)})"]
