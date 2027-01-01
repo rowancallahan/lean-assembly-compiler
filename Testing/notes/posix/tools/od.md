@@ -6,7 +6,7 @@ Theorem: `od_correct`. Page read in full except the table of names for `-t a`.
 - DONE default `-t o2`; `-v`; `*` for repeated lines; short last unit filled with zero bytes.
 - OPEN `-j skip` (0x, 0, b k m; too short input is an error). `od -j 1`. small
 - OPEN `-N count`. `od -N 1`. small
-- OPEN several types in one `-t` and several `-t`/`-b`/`-c`, one line each in the order given. `od -t x1c`, `od -b -c`. middle
+- OPEN several types in one `-t` and several `-t`/`-b`/`-c`, one line each in the order given; `-t x2 -t c` now shows only the last, status 0. `od -t x1c`, `od -b -c`. middle
 - OPEN sizes 4 and 8, `C S I L`, no size means int. `od -t x4`, `od -t x`. middle
 - OPEN signed `-t d1 d2 d4 d8`. `od -t d1`. small
 - OPEN `-t a` named characters. `od -t a`. small
