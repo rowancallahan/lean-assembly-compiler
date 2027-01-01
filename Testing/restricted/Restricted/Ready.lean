@@ -150,6 +150,10 @@ inductive Ready (E : List Register) (u : St) (m : BitVec 64) : instruction → L
       (menv : u.regs.get? .menvcfg = some 0#64) (senv : u.regs.get? .senvcfg = some sv)
       (lpe : _get_SEnvcfg_LPE sv = 0#1) : Ready E u m (.Make_instruction_M (.MRET ())) E
 
+/-- `Ready` for `i` at `u`, whichever clock registers are apart (t1 not among them) -/
+def Fine (i : instruction) (u : St) (m : BitVec 64) : Prop :=
+  ∀ E : List Register, E ⊆ loose → Register.x6 ∉ E → ∃ E', Ready E u m i E'
+
 /-- what a step of our code at `s` needs: the word at the pc, its decoding, and `Ready` with any
 clock registers apart (t1 not among them) -/
 def Known (s : St) : Prop :=

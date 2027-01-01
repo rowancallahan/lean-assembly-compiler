@@ -38,11 +38,6 @@ theorem Word.other {m : Bytes} {a b : Nat} {v x : BitVec 64} (h : Word m a v)
     (apart : b + 8 ≤ a ∨ a + 8 ≤ b) : Word (put8 m b x) a v := fun i hi => by
   rw [get_put8, if_neg (by omega)]; exact h i hi
 
-/-- The words of box.S are at `B`. -/
-def CodeAt (m : Bytes) (B : Nat) : Prop :=
-  ∀ (k : Nat) (h : k < boxCode.length), ∀ i < 4,
-    m[B + 4 * k + i]? = some ((boxCode[k]).extractLsb' (8 * i) 8)
-
 theorem CodeAt.other {m : Bytes} {B a : Nat} {v : BitVec 64} (h : CodeAt m B)
     (apart : a + 8 ≤ B ∨ B + 4 * boxCode.length ≤ a) : CodeAt (put8 m a v) B := fun k hk i hi => by
   rw [get_put8, if_neg (by omega)]; exact h k hk i hi
@@ -75,14 +70,14 @@ theorem gate_free {b e cfg pa} (g : Gate b e cfg pa) (a : BitVec 64) (w : Nat)
 theorem fetch_at {a : A} {B k : Nat} {b e : BitVec 64} (base : Base B) (code : CodeAt a.mem B)
     (hk : k < boxCode.length) (pc : a.pc = BitVec.ofNat 64 (B + 4 * k))
     (g : Gate b e a.cfg a.pa) (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
-    (long : isRVC ((boxCode[k]).setWidth 16) = false) : Fetch a boxCode[k] := by
+    (long : isRVC ((boxCode[k]).setWidth 16) = false) : Fetch B a boxCode[k] := by
   have len := length_box
   have top := base.top
   have al := base.align
   have low := base.low
   have n : a.pc.toNat = B + 4 * k := by
     rw [pc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  refine ⟨by omega, by omega, by omega, ?_, ?_, ?_, ?_, ?_, long⟩
+  refine ⟨⟨k, hk, code, pc, rfl⟩, by omega, by omega, by omega, ?_, ?_, ?_, ?_, ?_, long⟩
   · simpa [n] using code k hk 0 (by omega)
   · simpa [n] using code k hk 1 (by omega)
   · simpa [n] using code k hk 2 (by omega)
@@ -102,7 +97,7 @@ theorem Spot.data {a : A} {b e x : BitVec 64} {u : St} (p : Spot b e x) (g : Gat
   ⟨p.align, p.low, p.top, gate_free g x 8 acc (by decide) p.apart u h.cfg h.pa⟩
 
 section
-variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+variable {B : Nat} {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch B a w) {i : instruction}
   (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
   {b e : BitVec 64} (g : Gate b e a.cfg a.pa)
 include r c dec plain g
@@ -110,8 +105,10 @@ include r c dec plain g
 theorem run_sd (imm : BitVec 12) (r2 r1 : BitVec 5) (x : BitVec 64)
     (hx : a.x r1.toFin + imm.signExtend 64 = x) (p : Spot b e x)
     (hi : i = .Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) :
-    ∃ s', StepTo s s' ∧ Rep s' { a.next with mem := put8 a.mem x.toNat (a.x r2.toFin) } := by
-  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+    ∃ s', Did B s s' ∧ Rep s' { a.next with mem := put8 a.mem x.toNat (a.x r2.toFin) } := by
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .sd imm r2 r1 x (by rw [h.x]; exact hx)
+    (p.data g h _) (.inr t1) (.inr t1)⟩
+  refine run1 r c dec plain rdy (fun u h _ hnpc => ?_)
   have ex := exec_sd h.mach imm r2 r1 x (by rw [h.x]; exact hx) (p.data g h _)
   rw [h.x, h.mem] at ex
   rw [hi]
@@ -123,8 +120,10 @@ theorem run_sd (imm : BitVec 12) (r2 r1 : BitVec 5) (x : BitVec 64)
 theorem run_ld (imm : BitVec 12) (r1 rd : BitVec 5) (x v : BitVec 64)
     (hx : a.x r1.toFin + imm.signExtend 64 = x) (p : Spot b e x) (word : Word a.mem x.toNat v)
     (hi : i = .Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8))) :
-    ∃ s', StepTo s s' ∧ Rep s' (a.set rd v) := by
-  refine run_gpr r c dec plain rd v (fun u h _ => ?_)
+    ∃ s', Did B s s' ∧ Rep s' (a.set rd v) := by
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .ld imm r1 rd x v (by rw [h.x]; exact hx)
+    (p.data g h _) (h.mem ▸ word) (.inr t1)⟩
+  refine run_gpr r c dec plain rd v (fun u h _ => ?_) rdy
   rw [hi]
   have m := h.mem
   exact exec_ld h.mach imm r1 rd x v (by rw [h.x]; exact hx) (p.data g h _)
@@ -136,9 +135,13 @@ theorem run_ld (imm : BitVec 12) (r1 rd : BitVec 5) (x v : BitVec 64)
 theorem run_ld_mtime (imm : BitVec 12) (r1 rd : BitVec 5)
     (hx : a.x r1.toFin + imm.signExtend 64 = 0x200BFF8#64)
     (away : 0x200C000 ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ 0x200BFF8)
-    (hi : i = .Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8))) :
-    ∃ s', StepTo s s' ∧ Rep s' (a.set rd a.mtime) := by
-  refine run_gpr r c dec plain rd _ (fun u h _ => ?_)
+    (hi : i = .Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8)))
+    (t1reg : rd = 6#5 := by rfl) :
+    ∃ s', Did B s s' ∧ Rep s' (a.set rd a.mtime) := by
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi, t1reg]; exact ⟨_, .ld_mtime imm r1
+    (by rw [h.x]; exact hx) (.inr t1) (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa)
+    ⟨_, h.mtime⟩⟩
+  refine run_gpr r c dec plain rd _ (fun u h _ => ?_) rdy
   rw [hi]
   exact exec_ld_mtime h.mach imm r1 rd a.mtime (by rw [h.x]; exact hx)
     (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa) h.mtime
@@ -150,7 +153,7 @@ theorem run_sd_mtimecmp (imm : BitVec 12) (r2 r1 : BitVec 5)
     ∃ s' x, (_get_Minterrupts_MTI x = bool_to_bit (zopz0zIzJ_u (a.x r2.toFin) a.mtime) ∧
         x = Sail.BitVec.updateSubrange a.mip 7 7
           (bool_to_bit (zopz0zIzJ_u (a.x r2.toFin) a.mtime))) ∧
-      StepTo s s' ∧ Rep s' { a.next with mtimecmp := a.x r2.toFin, mip := x } := by
+      Did B s s' ∧ Rep s' { a.next with mtimecmp := a.x r2.toFin, mip := x } := by
   have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   have np : (next s a.pc).regs.get? .nextPC = some (BitVec.addInt a.pc 4) := by
@@ -161,8 +164,11 @@ theorem run_sd_mtimecmp (imm : BitVec 12) (r2 r1 : BitVec 5)
   have p0 := px a.mtime h0.mtime
   have p : _ ∧ _ := ⟨p0.1, p0.2 _ h0.mip⟩
   rw [h0.x] at ex p
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .sd_mtimecmp imm r2 r1
+    (by rw [h.x]; exact hx) (.inr t1) (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa)
+    ⟨_, h.mtimecmp⟩ ⟨_, h.mtime⟩ h.menvcfg⟩
   obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with mtimecmp := a.x r2.toFin, mip := x }) r c dec
-    plain ⟨_, by rw [hi]; exact ex, A.pc_body ((h0.w_mtimecmp _).w_mip x),
+    plain rdy ⟨_, by rw [hi]; exact ex, A.pc_body ((h0.w_mtimecmp _).w_mip x),
       by simp [Std.ExtDHashMap.get?_insert, np], by
         unfold next; simp [Std.ExtDHashMap.get?_insert]⟩
   exact ⟨s', x, p, st, rp⟩
@@ -170,15 +176,17 @@ theorem run_sd_mtimecmp (imm : BitVec 12) (r2 r1 : BitVec 5)
 end
 
 section
-variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+variable {B : Nat} {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch B a w) {i : instruction}
   (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
 include r c dec plain
 
 /-- `csrrw t6, mscratch, t6` -/
 theorem run_swap (hi : i = .Make_instruction_C (.CSRReg (0x340#12, reg 31#5, reg 31#5, .CSRRW))) :
-    ∃ s', StepTo s s' ∧
+    ∃ s', Did B s s' ∧
       Rep s' { a.next with mscratch := a.x 31, x := upd a.x 31 a.mscratch } := by
-  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+  have rdy : RdyAt i a := fun E t1 u h _ _ =>
+    by rw [hi]; exact ⟨_, .swap a.mscratch h.mscratch (.inr t1)⟩
+  refine run1 r c dec plain rdy (fun u h _ hnpc => ?_)
   have ex := exec_swap h.mach a.mscratch h.mscratch
   rw [h.x] at ex
   rw [hi]
@@ -188,11 +196,12 @@ theorem run_swap (hi : i = .Make_instruction_C (.CSRReg (0x340#12, reg 31#5, reg
 
 theorem run_cli (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2)
     (hi : i = .Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) :
-    ∃ s' m', m' &&& keptMask = a.m &&& keptMask ∧ StepTo s s' ∧ Rep s' { a.next with m := m' } := by
+    ∃ s' m', m' &&& keptMask = a.m &&& keptMask ∧ Did B s s' ∧ Rep s' { a.next with m := m' } := by
   have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   obtain ⟨m', ⟨q1, q2, q3, k⟩, ex⟩ := exec_cli p.mach mpp
-  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := m' }) r c dec plain
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .cli mpp⟩
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := m' }) r c dec plain rdy
     ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_mstatus m' q1 q2 q3),
       (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
       get_put _ _ _ _ (by decide)⟩
@@ -200,8 +209,11 @@ theorem run_cli (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#
 
 theorem run_jalr (rs1 : BitVec 5) (t : BitVec 64) (ht : a.x rs1.toFin = t) (al : t.toNat % 4 = 0)
     (hi : i = .Make_instruction_J (.JALR (0#12, reg rs1, reg 0#5))) :
-    ∃ s', StepTo s s' ∧ Rep s' { a with pc := t, minstret := a.minstret + 1 } := by
-  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+    ∃ s', Did B s s' ∧ Rep s' { a with pc := t, minstret := a.minstret + 1 } := by
+  have rdy : RdyAt i a := fun E t1 u h _ hnpc => by rw [hi]; exact ⟨_, .jalr 0#12 rs1 0#5 t
+    (BitVec.addInt a.pc 4) (by rw [h.x, ht]; simp [sign_extend, Sail.BitVec.signExtend])
+    (.inr t1) al hnpc⟩
+  refine run1 (ahead := fun q => by rw [hi] at q; cases q) r c dec plain rdy (fun u h _ hnpc => ?_)
   rw [hi]
   refine ⟨_, exec_jalr h.mach rs1 t (by rw [h.x]; exact ht) al ⟨_, hnpc⟩,
     A.pc_body (h.put .nextPC t (by simp)), ?_, ?_⟩
@@ -211,50 +223,55 @@ theorem run_jalr (rs1 : BitVec 5) (t : BitVec 64) (ht : a.x rs1.toFin = t) (al :
 end
 
 section
-variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+variable {B : Nat} {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch B a w) {i : instruction}
   (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
 include r c dec plain
 
 theorem run_senvcfg (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x10a#12 rs) :
     ∃ s' v, (_get_SEnvcfg_SSE v = 0#1 ∧ _get_SEnvcfg_LPE v = 0#1 ∧ v = a.senvcfg &&& senvKeep) ∧
-      StepTo s s' ∧ Rep s' { a.next with senvcfg := v } := by
+      Did B s s' ∧ Rep s' { a.next with senvcfg := v } := by
   have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   obtain ⟨v, q, ex⟩ := exec_csrw_senvcfg p.mach rs (by rw [p.x]; exact hz) ⟨_, p.senvcfg⟩
     ⟨_, p.menvcfg⟩
-  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with senvcfg := v }) r c dec plain
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .csrw_senvcfg rs (.inr t1) (by rw [h.x]; exact hz) ⟨_, h.senvcfg⟩ ⟨_, h.menvcfg⟩⟩
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with senvcfg := v }) r c dec plain rdy
     ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_senvcfg v),
       (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
       get_put _ _ _ _ (by decide)⟩
   exact ⟨s', v, ⟨q.1, q.2.1, q.2.2 _ p.senvcfg⟩, st, rp⟩
 
 theorem run_mstatus (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x300#12 rs) :
-    ∃ s' v, Zeroed a.m v ∧ StepTo s s' ∧ Rep s' { a.next with m := v } := by
+    ∃ s' v, Zeroed a.m v ∧ Did B s s' ∧ Rep s' { a.next with m := v } := by
   have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   obtain ⟨v, q, ex⟩ := exec_csrw_mstatus p.mach rs (by rw [p.x]; exact hz)
-  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := v }) r c dec plain
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .csrw_mstatus rs (.inr t1) (by rw [h.x]; exact hz)⟩
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := v }) r c dec plain rdy
     ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_mstatus v q.mie q.mprv (q.sxl.trans p.mach.sxl)),
       (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
       get_put _ _ _ _ (by decide)⟩
   exact ⟨s', v, q, st, rp⟩
 
 theorem run_mcounteren (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x306#12 rs) :
-    ∃ s', StepTo s s' ∧ Rep s' { a.next with mcounteren := 0#32 } := by
-  refine run1 r c dec plain (fun u h _ hnpc => ?_)
+    ∃ s', Did B s s' ∧ Rep s' { a.next with mcounteren := 0#32 } := by
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .csrw_mcounteren rs (.inr t1)
+    (by rw [h.x]; exact hz) ⟨_, h.mcounteren⟩⟩
+  refine run1 r c dec plain rdy (fun u h _ hnpc => ?_)
   have ex := exec_csrw_mcounteren h.mach rs (by rw [h.x]; exact hz) ⟨_, h.mcounteren⟩
   exact ⟨_, by rw [hi]; exact ex, A.pc_body (h.w_mcounteren 0#32),
     (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
 
 theorem run_mie (rs : BitVec 5) (hv : a.x rs.toFin = 128#64) (hi : i = csrw 0x304#12 rs) :
     ∃ s' y, (_get_Minterrupts_MTI y = 1#1 ∧ (a.mie = 0#64 → y = 128#64) ∧
-      y = (a.mie &&& mieKeep) ||| 128#64) ∧ StepTo s s' ∧ Rep s' { a.next with mie := y } := by
+      y = (a.mie &&& mieKeep) ||| 128#64) ∧ Did B s s' ∧ Rep s' { a.next with mie := y } := by
   have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   have np : (next s a.pc).regs.get? .nextPC = some (BitVec.addInt a.pc 4) := by
     unfold next; simp [Std.ExtDHashMap.get?_insert]
   obtain ⟨y, ex, p⟩ := exec_csrw_mie h0.mach rs (by rw [h0.x]; exact hv) h0.mach.mie
-  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with mie := y }) r c dec plain
+  have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi]; exact ⟨_, .csrw_mie rs (.inr t1) (by rw [h.x]; exact hv) ⟨_, h.mie⟩⟩
+  obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with mie := y }) r c dec plain rdy
     ⟨_, by rw [hi]; exact ex, A.pc_body (h0.w_mie y),
       by simp [Std.ExtDHashMap.get?_insert, np], by
         unfold next; simp [Std.ExtDHashMap.get?_insert]⟩

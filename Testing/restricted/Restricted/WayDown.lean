@@ -287,6 +287,8 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         have q := exec_csrw_mscratch h.mach 10#5 
         try rw [h.x, n0] at q
         exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_mscratch 10#5 (.inr t1) ⟩)
   obtain ⟨A1, e1, r1⟩ := name r1
   have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 18), minstret := ticks 1 a.minstret, mscratch := a.x 10 } := by
     rw [e1, n0]; simp only [A.next, A.set]
@@ -329,6 +331,9 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
           rw [h.x, n3]; exact mode4 (by have := base.align; omega)) ⟨_, h.mtvec⟩
         try rw [h.x, n3] at q
         exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_mtvec 5#5 (.inr t1) (by
+          rw [h.x, n3]; exact mode4 (by have := base.align; omega)) ⟨_, h.mtvec⟩⟩)
   obtain ⟨A4, e4, r4⟩ := name r4
   have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 21), minstret := ticks 4 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78) } := by
     rw [e4, n3]; simp only [A.next, A.set]
@@ -343,6 +348,8 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         have q := exec_csrw_medeleg h.mach 0#5 (by rfl) ⟨_, h.medeleg⟩
         try rw [h.x, n4] at q
         exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_medeleg 0#5 (.inr t1) (by rfl) ⟨_, h.medeleg⟩⟩)
   obtain ⟨A5, e5, r5⟩ := name r5
   have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 22), minstret := ticks 5 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64 } := by
     rw [e5, n4]; simp only [A.next, A.set]
@@ -357,6 +364,8 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         have q := exec_csrw_mideleg h.mach 0#5 (by rfl) ⟨_, h.mideleg⟩
         try rw [h.x, n5] at q
         exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_mideleg 0#5 (.inr t1) (by rfl) ⟨_, h.mideleg⟩⟩)
   obtain ⟨A6, e6, r6⟩ := name r6
   have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 23), minstret := ticks 6 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
     rw [e6, n5]; simp only [A.next, A.set]
@@ -455,6 +464,9 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         have q := exec_csrw_pmpcfg0 h.mach 0#5 _ h.cfg (by
           rw [n0]; intro i hi; show pmpLocked (a.cfg)[i]! = false; rw [off i hi]; rfl) (by rfl)
         rw [n0] at q; exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_pmpcfg0 0#5 (.inr t1) _ h.cfg (by
+          rw [n0]; intro i hi; show pmpLocked (a.cfg)[i]! = false; rw [off i hi]; rfl) (by rfl)⟩)
   obtain ⟨A1, e1, r1⟩ := name r1
   have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 24), minstret := ticks 1 a.minstret, cfg := set8 a.cfg 0 0#8 0#8 } := by
     rw [e1, n0]; simp only [A.next, A.set]
@@ -469,6 +481,9 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         have q := exec_csrw_pmpcfg2 h.mach 0#5 _ h.cfg (by
           rw [n1]; intro i hi; show pmpLocked (set8 a.cfg 0 0#8 0#8)[i]! = false; rw [off_first _ off i hi]; rfl) (by rfl)
         rw [n1] at q; exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_pmpcfg2 0#5 (.inr t1) _ h.cfg (by
+          rw [n1]; intro i hi; show pmpLocked (set8 a.cfg 0 0#8 0#8)[i]! = false; rw [off_first _ off i hi]; rfl) (by rfl)⟩)
   obtain ⟨A2, e2, r2⟩ := name r2
   have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 25), minstret := ticks 2 a.minstret, cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
     rw [e2, n1]; simp only [A.next, A.set]
@@ -510,6 +525,10 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         have z : A4.x (11#5).toFin = lo >>> 2 := by rw [n4]; rfl
         have pa : A4.pa = a.pa := by rw [n4]
         rw [h.x, z, shr2 lo32, pa] at q; exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_pmpaddr0 11#5 (.inr t1) _ h.pa _ h.cfg
+          (by rw [n4]; exact set8_zero _ 0 (by decide))
+          (by rw [n4]; exact set8_zero _ 1 (by decide))⟩)
   obtain ⟨A5, e5, r5⟩ := name r5
   have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 28), minstret := ticks 5 a.minstret, x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (a.pa) 0 (lo >>> 2) } := by
     rw [e5, n4]; simp only [A.next, A.set]
@@ -527,6 +546,10 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         have z : A5.x (12#5).toFin = hi >>> 2 := by rw [n5]; rfl
         have pa : A5.pa = vectorUpdate (a.pa) 0 (lo >>> 2) := by rw [n5]
         rw [h.x, z, shr2 hi32, pa] at q; exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_pmpaddr1 12#5 (.inr t1) _ h.pa _ h.cfg
+          (by rw [n5]; exact set8_zero _ 1 (by decide))
+          (by rw [n5]; exact set8_zero _ 2 (by decide))⟩)
   obtain ⟨A6, e6, r6⟩ := name r6
   have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 29), minstret := ticks 6 a.minstret, x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e6, n5]; simp only [A.next, A.set]
@@ -564,6 +587,10 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
           rw [n8]; intro i hi
           show pmpLocked (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8)[i]! = false; rw [set8_zero _ i hi]; rfl) (by rw [h.x, n8]; rfl)
         rw [n8] at q; exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_pmpcfg0_on 5#5 (.inr t1) _ h.cfg (by
+          rw [n8]; intro i hi
+          show pmpLocked (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8)[i]! = false; rw [set8_zero _ i hi]; rfl) (by rw [h.x, n8]; rfl)⟩)
   obtain ⟨A9, e9, r9⟩ := name r9
   have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 32), minstret := ticks 9 a.minstret, x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e9, n8]; simp only [A.next, A.set]
@@ -610,6 +637,8 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
       (fun u h => by
         have q := exec_csrw_satp h.mach 0#5 (by rfl) ⟨_, h.satp⟩
         exact q)
+      (rdy := fun E t1 u h _ _ => by
+        exact ⟨_, .csrw_satp 0#5 (.inr t1) (by rfl) ⟨_, h.satp⟩⟩)
   obtain ⟨A2, e2, r2⟩ := name r2
   have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 35), minstret := ticks 2 a.minstret, satp := 0#64, senvcfg := sv } := by
     rw [e2, n1]; simp only [A.next, A.set]
@@ -754,6 +783,9 @@ theorem down_pc {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (bas
         have z : xval u.regs (5#5).toFin = pc0 := by rw [h.x, n1]; rfl
         have q := exec_csrw_mepc h.mach 5#5 (by rw [z]; exact al) ⟨_, h.mepc⟩
         rw [z] at q; exact q)
+      (rdy := fun E t1 u h _ _ => by
+        have z : xval u.regs (5#5).toFin = pc0 := by rw [h.x, n1]; rfl
+        exact ⟨_, .csrw_mepc 5#5 (.inr t1) (by rw [z]; exact al) ⟨_, h.mepc⟩⟩)
   obtain ⟨A2, e2, r2⟩ := name r2
   have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), minstret := ticks 2 a.minstret, x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
     rw [e2, n1]; simp only [A.next, A.set]

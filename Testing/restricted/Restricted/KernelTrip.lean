@@ -145,7 +145,7 @@ theorem via_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) 
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
       rcases hd with rfl | rfl | rfl <;> exact no _ (by decide +kernel)
     have notrun := no image.run (by decide +kernel)
-    obtain ⟨n', w', b, e⟩ := one
+    obtain ⟨n', w', b, e⟩ := one.step
     have e0 : try_step 0 false s = .ok b t :=
       (try_step_any s priv hart inh icfg n' w').symm.trans e
     have more : ∃ y, Step image v blocks { x with s := s } y := ⟨_, Step.cpu { x with s := s } t

@@ -17,11 +17,11 @@ theorem Steps.append {n m : Nat} {s t u : St} (h : Steps n s t) (g : Steps m t u
   | cons one _ ih => rw [Nat.add_right_comm]; exact .cons one (ih g)
 
 /-- The last instruction of the way down, `mret`. -/
-theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w)
+theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 32} {B : Nat} (c : Fetch B a w)
     (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok (.Make_instruction_M (.MRET ())) u)
     (mpp : _get_Mstatus_MPP a.m = 0#2) (al : a.mepc.toNat % 2 = 0)
     (lpe : _get_SEnvcfg_LPE a.senvcfg = 0#1) :
-    ∃ t, StepTo s t ∧ t.mem = a.mem ∧ t.regs.get? .cur_privilege = some .User ∧
+    ∃ t, Did B s t ∧ t.mem = a.mem ∧ t.regs.get? .cur_privilege = some .User ∧
       t.regs.get? .PC = some a.mepc ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
         m' &&& 0x0000000C00006600#64 = a.m &&& 0x0000000C00006600#64 ∧
@@ -54,7 +54,12 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
   have code : Code s a.pc w := ⟨c.align, c.low, c.top, r.1.mem ▸ c.b0, r.1.mem ▸ c.b1,
     r.1.mem ▸ c.b2, r.1.mem ▸ c.b3, c.pmp s r.1.cfg r.1.pa, c.long⟩
   have step := step_way r.1.mach code r.2 dec (by rfl) ex hh npc mi inc
-  refine ⟨_, ⟨0, false, false, step⟩, mem.trans r.1.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨k, hk, codeAt, hp, hw⟩ := c.box
+  have fine : ClockSteps.Fine (.Make_instruction_M (.MRET ())) (next s a.pc) a.m :=
+    fun E _ _ => ⟨E, .mret inferInstance a.mepc a.senvcfg mpp p.mepc al p.menvcfg p.senvcfg lpe⟩
+  refine ⟨_, ⟨⟨0, false, false, step⟩, k, hk, _, a.m, r.1.mem ▸ codeAt, hp ▸ r.2, r.1.mach,
+    hp ▸ hw ▸ code, hw ▸ dec, by rfl, hp ▸ fine, fun h => by cases h⟩,
+    mem.trans r.1.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp [Std.ExtDHashMap.get?_insert, user]
   · simp [Std.ExtDHashMap.get?_insert]
   · obtain ⟨m', h1, h2⟩ := ms

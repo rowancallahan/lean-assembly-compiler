@@ -2,6 +2,7 @@
 `try_step` does to the record. -/
 import Restricted.WayPmp
 import Restricted.Many
+import Restricted.Via
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 set_option maxRecDepth 1000000
@@ -311,7 +312,9 @@ theorem Body.w_mstatus {u a} (h : Body u a) (v : BitVec 64) (mie : _get_Mstatus_
   write1 Register.mstatus
 
 /-- What a fetch of the word `w` at `a.pc` needs. -/
-structure Fetch (a : A) (w : BitVec 32) : Prop where
+structure Fetch (B : Nat) (a : A) (w : BitVec 32) : Prop where
+  box : ∃ k, ∃ h : k < boxCode.length, CodeAt a.mem B ∧ a.pc = BitVec.ofNat 64 (B + 4 * k) ∧
+    w = boxCode[k]
   align : a.pc.toNat % 4 = 0
   low : 0x80000000 ≤ a.pc.toNat
   top : a.pc.toNat + 4 ≤ 0x100000000
@@ -323,15 +326,39 @@ structure Fetch (a : A) (w : BitVec 32) : Prop where
     PmpFree u a.pc 4 (.InstructionFetch ())
   long : isRVC (w.setWidth 16) = false
 
+/-- `Fine`, from the record: what `u` holds is known from `a` -/
+def RdyAt (i : instruction) (a : A) : Prop :=
+  ∀ E : List Register, Register.x6 ∉ E → ∀ u : St, Body u a → u.regs.get? .PC = some a.pc →
+    u.regs.get? .nextPC = some (BitVec.addInt a.pc 4) → ∃ E', ClockSteps.Ready E u a.m i E'
+
+/-- `RdyAt` for the forms that need no fact about the values -/
+macro "ready" : tactic => `(tactic| (
+  intro E t1 u h hpc hnpc
+  first
+    | exact ⟨_, .lui _ _⟩
+    | exact ⟨_, .auipc _ _ _ hpc⟩
+    | exact ⟨_, .addi _ _ _ (.inr t1)⟩
+    | exact ⟨_, .add _ _ _ (.inr t1) (.inr t1)⟩
+    | exact ⟨_, .srli _ _ _ (.inr t1)⟩
+    | exact ⟨_, .slli _ _ _ (.inr t1)⟩
+    | exact ⟨_, .csrr_mscratch _ _ h.mscratch⟩
+    | exact ⟨_, .csrr_mepc _ _ h.mepc⟩
+    | exact ⟨_, .csrr_mcause _ _ h.mcause⟩
+    | exact ⟨_, .csrr_mtval _ _ h.mtval⟩
+    | exact ⟨_, .sfence _ h.tlb⟩))
+
 /-- One step of our code, as a change of the record: `execute` in the very state it runs in. -/
-theorem run1_at {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instruction} (c : Fetch a w)
+theorem run1_at {B : Nat} {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instruction}
+    (c : Fetch B a w)
     (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+    (rdy : RdyAt i a)
     (exec : ∃ t, execute i (next s a.pc) = .ok (.Retire_Success ()) t ∧
       Body t { b with minstret := a.minstret } ∧
       t.regs.get? .nextPC = some b.pc ∧
       t.regs.get? .minstret_increment = (next s a.pc).regs.get? .minstret_increment)
-    (count : b.minstret = a.minstret + 1 := by rfl) :
-    ∃ s', StepTo s s' ∧ Rep s' b := by
+    (count : b.minstret = a.minstret + 1 := by rfl)
+    (ahead : straight i = true → b.pc = BitVec.addInt a.pc 4 := by intro _; rfl) :
+    ∃ s', Did B s s' ∧ Rep s' b := by
   obtain ⟨t, e, body, npc, mi⟩ := exec
   have mi' : t.regs.get? .minstret_increment = some true := by
     rw [mi]; unfold next; simp [Std.ExtDHashMap.get?_insert]
@@ -339,27 +366,38 @@ theorem run1_at {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instructio
   have code : Code s a.pc w := ⟨c.align, c.low, c.top, r.1.mem ▸ c.b0, r.1.mem ▸ c.b1,
     r.1.mem ▸ c.b2, r.1.mem ▸ c.b3, c.pmp s r.1.cfg r.1.pa, c.long⟩
   have step := step_way r.1.mach code r.2 dec plain e body.mach.hart npc hrv mi'
-  refine ⟨_, ⟨0, false, false, step⟩, ?_⟩
+  obtain ⟨k, hk, codeAt, hp, hw⟩ := c.box
+  have fine : ClockSteps.Fine i (next s a.pc) a.m := fun E _ t1 => by
+    have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
+      (by simp)
+    exact rdy E t1 (next s a.pc) h0 (by unfold next; simp [Std.ExtDHashMap.get?_insert, r.2])
+      (by unfold next; simp [Std.ExtDHashMap.get?_insert])
+  refine ⟨_, ⟨⟨0, false, false, step⟩, k, hk, i, a.m, r.1.mem ▸ codeAt, hp ▸ r.2, r.1.mach,
+    hp ▸ hw ▸ code, hw ▸ dec, plain, hp ▸ fine, fun h => ?_⟩, ?_⟩
+  · simp [Std.ExtDHashMap.get?_insert, ahead h, ← hp]
   have done := (body.put .PC b.pc (by simp)).w_minstret (a.minstret + 1)
   rw [← count] at done
   rw [← count]
   refine ⟨done, ?_⟩
   simp [Std.ExtDHashMap.get?_insert]
 
-theorem run1 {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instruction} (c : Fetch a w)
+theorem run1 {B : Nat} {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instruction}
+    (c : Fetch B a w)
     (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+    (rdy : RdyAt i a)
     (exec : ∀ u : St, Body u a → u.regs.get? .PC = some a.pc →
       u.regs.get? .nextPC = some (BitVec.addInt a.pc 4) →
       ∃ t, execute i u = .ok (.Retire_Success ()) t ∧
         Body t { b with minstret := a.minstret } ∧ t.regs.get? .nextPC = some b.pc ∧
         t.regs.get? .minstret_increment = u.regs.get? .minstret_increment)
-    (count : b.minstret = a.minstret + 1 := by rfl) :
-    ∃ s', StepTo s s' ∧ Rep s' b := by
+    (count : b.minstret = a.minstret + 1 := by rfl)
+    (ahead : straight i = true → b.pc = BitVec.addInt a.pc 4 := by intro _; rfl) :
+    ∃ s', Did B s s' ∧ Rep s' b := by
   have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
-  exact run1_at r c dec plain (exec (next s a.pc) h0
+  exact run1_at r c dec plain rdy (exec (next s a.pc) h0
     (by unfold next; simp [Std.ExtDHashMap.get?_insert, r.2])
-    (by unfold next; simp [Std.ExtDHashMap.get?_insert])) count
+    (by unfold next; simp [Std.ExtDHashMap.get?_insert])) count ahead
 
 /-- The record after an instruction that writes nothing. -/
 abbrev A.next (a : A) : A :=
@@ -373,22 +411,24 @@ theorem A.pc_body {u : St} {a : A} {p : BitVec 64} (h : Body u a) : Body u { a w
     h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb, h.mip, h.mie, h.mcounteren, h.minstret, h.nextPC, h.rest⟩
 
 section
-variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
+variable {B : Nat} {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch B a w) {i : instruction}
   (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
 include r c dec plain
 
 theorem run_gpr (rd : BitVec 5) (v : BitVec 64)
     (exec : ∀ u : St, Body u a → u.regs.get? .PC = some a.pc →
-      execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v }) :
-    ∃ s', StepTo s s' ∧ Rep s' (a.set rd v) := by
-  refine run1 r c dec plain (fun u h hpc hnpc => ⟨_, exec u h hpc,
+      execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v })
+    (rdy : RdyAt i a := by ready) :
+    ∃ s', Did B s s' ∧ Rep s' (a.set rd v) := by
+  refine run1 r c dec plain rdy (fun u h hpc hnpc => ⟨_, exec u h hpc,
     A.pc_body (h.gpr rd.toFin v), ?_, ?_⟩)
   · exact (get_xset _ _ _ _ (by decide)).trans hnpc
   · exact get_xset _ _ _ _ (by decide)
 
-theorem run_same (exec : ∀ u : St, Body u a → execute i u = .ok (.Retire_Success ()) u) :
-    ∃ s', StepTo s s' ∧ Rep s' a.next :=
-  run1 r c dec plain (fun u h _ hnpc => ⟨u, exec u h, A.pc_body h, hnpc, rfl⟩)
+theorem run_same (exec : ∀ u : St, Body u a → execute i u = .ok (.Retire_Success ()) u)
+    (rdy : RdyAt i a := by ready) :
+    ∃ s', Did B s s' ∧ Rep s' a.next :=
+  run1 r c dec plain rdy (fun u h _ hnpc => ⟨u, exec u h, A.pc_body h, hnpc, rfl⟩)
 
 /-- After a write of one register of the model. -/
 theorem run_reg (q : Register) (v : RegisterType q) (b : A) (hb : b.pc = BitVec.addInt a.pc 4)
@@ -396,9 +436,10 @@ theorem run_reg (q : Register) (v : RegisterType q) (b : A) (hb : b.pc = BitVec.
     (body : ∀ u : St, Body u a → Body { u with regs := u.regs.insert q v } { b with minstret := a.minstret })
     (exec : ∀ u : St, Body u a →
       execute i u = .ok (.Retire_Success ()) { u with regs := u.regs.insert q v })
-    (count : b.minstret = a.minstret + 1 := by rfl) :
-    ∃ s', StepTo s s' ∧ Rep s' b := by
-  refine run1 (b := b) (count := count) r c dec plain (fun u h _ hnpc => ⟨_, exec u h, body u h, ?_, ?_⟩)
+    (count : b.minstret = a.minstret + 1 := by rfl)
+    (rdy : RdyAt i a := by ready) :
+    ∃ s', Did B s s' ∧ Rep s' b := by
+  refine run1 (b := b) (count := count) (ahead := fun _ => hb) r c dec plain rdy (fun u h _ hnpc => ⟨_, exec u h, body u h, ?_, ?_⟩)
   · rw [hb]; exact (get_put _ _ _ _ hq.1).trans hnpc
   · exact get_put _ _ _ _ hq.2
 
