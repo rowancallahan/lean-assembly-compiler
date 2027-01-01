@@ -979,3 +979,8 @@ theorem tr_correct : Correct m spec 0 := by
       obtain ⟨m1, m2, m3, m4⟩ := arg_step g3 (k2 w (by simp))
       have := ops_end m3
       rw [if_pos (by simp [hq, this])]; simp [put]
+
+/-! examples as theorems on `spec` itself: an ordinary case, an edge (delete), and an error, checked by the kernel -/
+example : spec [[97, 98], [120, 121]] [] ("abc".toUTF8.toList) = (0, "xyc".toUTF8.toList) := by decide +kernel
+example : spec [[45, 100], [97]] [] ("banana".toUTF8.toList) = (0, "bnn".toUTF8.toList) := by decide +kernel
+example : spec [[97], [98], [99]] [] ("z".toUTF8.toList) = (1, []) := by decide +kernel

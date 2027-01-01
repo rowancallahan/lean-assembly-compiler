@@ -333,3 +333,8 @@ theorem wc_correct : ∀ args fs inp, Fine args fs inp → (∀ l ops, options [
       by_cases r : 1 < (k :: rest).length
       · rw [if_neg (fun s => by have := hv.1 s; omega), if_pos r]; simp
       · rw [if_pos (hv.2 (by omega)), if_neg r]; rfl
+
+/-! examples as theorems on `spec` itself: an ordinary case (-l alone), an edge (default counters, one named operand), and an error, checked by the kernel -/
+example : spec [[45, 108]] [] ("a b\nc\n".toUTF8.toList) = (0, "2\n".toUTF8.toList) := by decide +kernel
+example : spec [[109, 121, 102, 105, 108, 101]] [[97, 10]] ("".toUTF8.toList) = (0, "1 1 2 myfile\n".toUTF8.toList) := by decide +kernel
+example : spec [[97], [98]] [] ("".toUTF8.toList) = (1, []) := by decide +kernel
