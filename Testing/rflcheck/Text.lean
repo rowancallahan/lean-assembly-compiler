@@ -13,4 +13,4 @@ elab "rfl_text " n:ident f:str t:term : command => liftTermElabM do
   let add (name : Name) (ty v : Expr) : MetaM Unit :=
     addDecl (.thmDecl { name, levelParams := [], type := ty, value := v })
   let proof ← TextCheck.check nn bytes.toList table add
-  add (nn ++ `read) (← mkEq (← mkAppM ``ExprSpec.emitXs #[mkConst (nn ++ `src)]) (← mkAppM ``Except.ok #[table])) proof
+  add (nn ++ `read) (← mkEq (← mkAppM ``ExprSpec.emitXs #[mkConst (nn ++ `src)]) (← mkAppOptM ``Except.ok #[some (mkConst ``String), none, some table])) proof

@@ -1,0 +1,67 @@
+# RFL_CHECK: a second check that nano reads a program as Lean does
+
+Branch `keep_round1_rflcheck`, files in `Testing/rflcheck/`. Nothing in nano, Spec/, Main/ or Testing/trialexport changed.
+
+## What is proved (once, `Sound.lean`, Lean's 3 axioms)
+
+`Typed.lean`: a typed expression `Tm` (contexts are lists of types) with two readings: `den`, its value in Lean's types, and
+`x`, the untyped term that nano's table holds. `x` includes nano's rewriting of conditions (`∧ ∨ && || ! ≤ ≠`) and of `UInt8`.
+
+`Rfl.correct`: if every def's `den`, with its calls read as given functions, is that function (`Program.Holds`), and
+`emitXs src` is the table of the typed program, then `Trial.CodeComputes src m`: the statement of the tool's `nano.correct`.
+`m` is compared only on inputs below 2^64 bytes. Loops: the induction is done once (`loop_ok`); a program shows only the
+clauses `0` and `n+1`, the latter with the recursive call read as the Lean def.
+
+## Per program (`rflcheck.py OUT FILE..`, untrusted)
+
+`Gen.lean` guesses the typed form from nano's table and the Lean defs' types and writes `OUT/Check.lean`. A wrong guess can
+only make a proof fail. What a person reads there, per def, is the statement:
+
+```lean
+theorem same_1 (a0 : UInt64) (a1 : UInt64) : d_1.den F_1 (a0, a1, PUnit.unit) = User.smax a0 a1 := by
+  exact rfl
+```
+
+Two levels of proof: `rfl`; `unfold` (first compute nano's side by rewriting and open the Lean def with `eq_def`).
+A third (`split` every test) exists in the script and proved nothing that the second did not.
+`emitXs src = table` is computed by `#eval`, and `correct` has it as a hypothesis. With `--text-in-kernel` the kernel proves
+it too (`full`, no hypothesis; tried on `upper.lean` and a 442-byte program: about 12 s; larger ones not measured).
+
+## Measured: 74 programs (28 kernels, 46 CLI tools)
+
+| result | programs |
+|---|--:|
+| all defs by `rfl` | 36 |
+| some def needed `unfold` | 18 |
+| not checked | 20 |
+
+The 54 that pass were all run again with the final files, with the same results. The 20 others were last run one change before the
+end (the `--text-in-kernel` flag). `run.sh OUT` repeats the measurement.
+
+Seconds to check one file: 1 to 9 for most kernels; 14 to 120 for CLI tools that need `unfold`. A failing program costs up
+to 11 minutes (Lean keeps trying).
+
+| not checked | programs | cause |
+|---|---|---|
+| `usqrt` (math library) | editdist, gcdlcm, hamming, isprime (also `base`), isqrt_dec (also `m`) | kernel out of memory; why was not found |
+| only `m` fails | dd, grep, od, sort, histogram, sieve | not examined |
+| one other def | kadane (`kd`, recursion depth), printf (`signed`) | not examined |
+| Lean out of memory or over 5 minutes | cal, more, sed, uuencode, wc, collatz | the kernel or elaborator unfolds a loop instead of comparing |
+| no file written | tr | a field named `to` is a keyword once `Gen` is imported |
+
+So "plain rfl, easy to read" holds for about half the programs. The weak point is Lean's definitional equality itself:
+which side it unfolds first is a heuristic, and a wrong choice runs a loop or counts a big constant one by one. Lean alone
+cannot prove `f (n+1) h = f n (h * 0x100000001b3)` by `rfl` (kernel memory); with `rw [f.eq_def]` it can.
+
+## Planted wrong readings (`planted.py`)
+
+nano reads one text, Lean's side has one change: operator precedence, swapped operands, swapped arguments, `<` to `≤ b-1`,
+where a byte wraps, loop step off by one, zero clause, loop count. All 8 refused; the unchanged one passes.
+
+## Not covered
+
+* `match` on a byte list (`::`): nano makes a loop with another signature; no link to Lean's recursion is written. None of
+  the 74 programs uses it.
+* Enums, `Option`, sum types, `let` of a comparison's value as a `Bool`, `Int`, `Nat` arithmetic: not in `Tm`.
+* Structures: as pairs. The statement then says `pairs_T (f ..)`.
+* `Testing/trialexport` stays the main path; this one is for reading.

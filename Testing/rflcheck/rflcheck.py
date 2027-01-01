@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""rflcheck.py [--lean LEAN] OUTDIR FILE..: one program (the FILEs concatenated, as nano compiles it). Writes OUTDIR/Check.lean and checks it.
+"""rflcheck.py [--text-in-kernel] [--lean LEAN] OUTDIR FILE..: one program (the FILEs concatenated, as nano compiles it). Writes OUTDIR/Check.lean and checks it.
 Prints one line per def (how it was checked) and the program's result.
+--text-in-kernel: also prove `emitXs src = .ok table` in the kernel (else `correct` has it as a hypothesis and it is only
+computed, by `#eval`); Check.lean then ends in `full : Trial.CodeComputes src m` without hypotheses.
 --lean LEAN: the Lean defs come from LEAN, nano reads the FILEs (planted.py)."""
 import os, re, subprocess, sys, time
 
@@ -11,7 +13,7 @@ def lean(file, *a):
                        cwd=here, capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "600")))
     return p.returncode, p.stdout + p.stderr
 
-def main(out, files, lean_side=None):
+def main(out, files, lean_side=None, in_kernel=False):
     os.makedirs(out, exist_ok=True)
     for f in ("Gen.out", "Check.lean", "error.log", "first_error.log"):
         if os.path.exists(os.path.join(out, f)):
@@ -30,6 +32,13 @@ def main(out, files, lean_side=None):
     if rc != 0 or not os.path.exists(out + "/Gen.out"):
         print(log[:3000]); print("RESULT not_generated"); return 1
     gen = open(out + "/Gen.out").read() + "\nend User\n"
+    if in_kernel:
+        table = re.search(r"^theorem correct \(read : ExprSpec\.emitXs src = \.ok (.*)\) : Trial\.CodeComputes src (\S+) :=$", gen, re.M)
+        gen = gen.replace("import Sound\n", "import Sound\nimport Text\n").removesuffix("\nend User\n") + (
+            f'\nrfl_text txt "{out}/text.nano" {table[1]}\n'
+            f"theorem full : Trial.CodeComputes src {table[2]} :=\n"
+            "  correct (show ExprSpec.emitXs src = _ from (show src = txt.src from by decide) ▸ txt.read)\n"
+            "#print axioms full\nend User\n")
     defs = [l.split() for l in log.splitlines() if re.match(r"^\d+ «", l)]
     user = {int(i): u for i, _, _, u in defs}
     user = {int(i): u for i, _, _, u in defs}
@@ -76,6 +85,8 @@ def main(out, files, lean_side=None):
         print(f"  {n[1:-1]:20} {k:7} {worst_of[int(i)]}{'' if u != '-' else ' (no Lean def of this type)'}")
     ok = rc == 0
     worst = "failed" if not ok else max(how.values(), key=level.index)
+    if ok and in_kernel:
+        assert "'User.full' depends on axioms: [propext, Classical.choice, Quot.sound]" in log, log
     print(f"RESULT {worst} check_seconds {secs:.1f} defs {len(defs)}")
     if not ok:
         open(out + "/error.log", "w").write(log)
@@ -98,7 +109,9 @@ def tactic(i, how, user, kind, extra):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
+    in_kernel = a[0] == "--text-in-kernel"
+    a = a[in_kernel:]
     lean_side = None
     if a[0] == "--lean":
         lean_side, a = a[1], a[2:]
-    sys.exit(main(a[0], a[1:], lean_side))
+    sys.exit(main(a[0], a[1:], lean_side, in_kernel))

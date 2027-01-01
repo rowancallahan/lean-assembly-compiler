@@ -11,7 +11,7 @@ globs = ["Nano.+", "Spec.+"]
 [[lean_lib]]
 name = "TrialLemmas"
 srcDir = "../trialexport"
-roots = ["ProofLemmas", "Companion"]
+roots = ["ProofLemmas", "Companion", "TextFast", "TextCheck"]
 
 [[lean_lib]]
 name = "TermLemmas"
@@ -20,4 +20,4 @@ roots = ["terms_lemmas"]
 
 [[lean_lib]]
 name = "Rfl"
-roots = ["Typed", "Sound", "Gen"]
+roots = ["Typed", "Sound", "Gen", "Text"]
