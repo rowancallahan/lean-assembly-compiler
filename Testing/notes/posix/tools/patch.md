@@ -5,15 +5,17 @@ Theorem: `patch_correct`, `patch_undoes_diff`. Page read up to APPLICATION USAGE
 - DONE `-o -` with a file operand (`-` is our only outfile).
 - OPEN search for a place when the line numbers are off (previous offset, then both ways), context diffs also with 1, 2 lines of context dropped. `printf 'z\n' >f; cat f a | patch -o - ... ` fails with 1. middle
 - OPEN `-c` copied context input. `diff -c a b | patch -o - a`. middle
-- OPEN `-e` ed scripts. `diff -e a b | patch -o - a`. middle
+- OPEN `-e` ed scripts (`diff -e a b | patch -o - a`): commands run from the bottom up, a new proved loop for a form little used as a patch.
 - DONE `-R`: the patch is read from the new file to the old. `patch_correct`. Without -R a reversed patch is rejected; POSIX would ask the user (SYSTEM).
 - OPEN `-N` and noticing an already applied patch. `patch -N -o - b < p`. It needs a trial pass that only answers fits / does not fit: nano cannot build a list, read it and go on (there is one output buffer and it cannot be shortened), so this is a second copy of the loop and of its proof. middle
 - DONE `-l`: a run of blanks in the patch fits any run of blanks in the file; lines that stay are written as the file has them. `patch_correct`
 - OPEN `-D define`. middle
-- OPEN several patches for the file in one input. `cat p p | patch -o - a` must apply both (ours 1). middle
+- OPEN several patches for the same file in one input (`cat p p | patch -o - a`): the second reads the output of the first, a new proved loop.
 - OPEN all lines of a patch indented by the same blanks. `sed 's/^/  /' p | patch -o - a` (ours 2). small
 - DONE (launcher, not proved) `-i patchfile`: the file becomes stdin.
-- SYSTEM changing the file itself; `-o outfile`; `-b`, `-r` and reject files; `-d`; `-p`, `Index:`, names from the patch; asking on the terminal; SCCS.
+- DONE (launcher, not proved) a text for several files, unified form, as `git diff` and `diff -ruN` write it: `patch [-pN] [-lRsu] [-i p]` without `-o` and a file operand. The text is cut at the `---`/`+++` heads, the proved code is run once per file, nothing is written unless every part fits. New and removed files (`/dev/null`, or `diff -N`'s date of 1970). Refused: normal and context form (no names / not read), renames, mode changes, empty and binary files, two parts for one file, names from the root or with `..`. Unlike GNU nothing is written when one hunk fails, and there are no reject files. `patchtree.py`
+- OPEN `patch FILE < p`: changing the file that is given as operand. small (launcher)
+- SYSTEM `-o outfile`; `-b`, `-r` and reject files; `-d`; `Index:`; asking on the terminal; SCCS.
 - DONE (launcher) STDERR: one line for a failed hunk and for a wrong option or patch. Which hunk is not said.
 - DONE status 0 / 1 (hunk does not fit) / >1.
 - PURPOSE input up to 1 MiB; C locale.
