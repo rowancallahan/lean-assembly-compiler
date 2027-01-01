@@ -62,8 +62,13 @@ inductive Meaning where
   | runs (k : Rights) (name : Word) (input : List Word)
 /-- the first word, `keys:` -/
 def keysWord : Word := [107, 101, 121, 115, 58]
-/-- all rights at the beginning of a line, and the words behind them -/
-def allRights (l : Layout) (ws : List Word) : Option (Rights × List Word) := if ws.head? = some keysWord then rights l ws.tail ⟨[], [], true, false⟩ else rights l ws ⟨[], [], false, false⟩
+/-- and `share:`, behind it -/
+def shareWord : Word := [115, 104, 97, 114, 101, 58]
+/-- does the word `w` stand in front? And what is behind it -/
+def front (w : Word) (ws : List Word) : Bool × List Word := if ws.head? = some w then (true, ws.tail) else (false, ws)
+/-- all rights at the beginning of a line, in the order `keys: share: r:.. w:..`, and the words behind them -/
+def allRights (l : Layout) (ws : List Word) : Option (Rights × List Word) :=
+  let (k, ws) := front keysWord ws; let (s, ws) := front shareWord ws; rights l ws ⟨[], [], k, false, s⟩
 /-- **what the words of a line mean**, before the limits of the disk are looked at -/
 def meaning (l : Layout) (ws : List Word) : Meaning :=
   match allRights l ws with

@@ -128,7 +128,7 @@ theorem nxt_a {f a n : UInt64} (h : After o s (I E L D d P)) (q : ∀ m m' : Mem
   fun t ht => (nxt_s h (fun m m' e => q m m' fun i hi => e i (by omega) (by omega)) hf hn hs he t ht).1
 /-! ## Before the prompt: all that a command has left becomes 0 -/
 def Zero (S : Nat → Prop) (m : Mem) : Prop := ∀ (i : Nat), S i → m i = 0
-theorem few_zero {m : Mem} {a : Nat} (h : ∀ i, a ≤ i → i < a + 272 → m i = 0) : (table m a = ⟨[], [], false, false⟩) ∧ (Few m a) := by
+theorem few_zero {m : Mem} {a : Nat} (h : ∀ i, a ≤ i → i < a + 272 → m i = 0) : (table m a = ⟨[], [], false, false, false⟩) ∧ (Few m a) := by
   have k : ∀ a, (∀ i, a ≤ i → i < a + 8 → m i = 0) → n8 m a = 0 := by
     intro a h; unfold n8; rw [h a (by omega) (by omega), h (a + 1) (by omega) (by omega), h (a + 2) (by omega) (by omega), h (a + 3) (by omega) (by omega), h (a + 4) (by omega) (by omega), h (a + 5) (by omega) (by omega), h (a + 6) (by omega) (by omega), h (a + 7) (by omega) (by omega)]; rfl
   have e0 := k a fun i h1 h2 => h i h1 (by omega); have e8 := k (a + 8) fun i h1 h2 => h i (by omega) (by omega); unfold table Few; rw [e0, e8]; exact ⟨rfl, by omega, by omega⟩

@@ -95,16 +95,16 @@ def Later (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Rea
   ∃ (e' : Nat), (e < e') ∧ ((∃ (t : Sys.State), (Stands b t (p e')) ∧ (Home9 j v.mem v.disk t)) ∨ ((Bytes.Stopped (p e')) ∧ (Gone p d e e' ∨ Full src comp (p e'))))
 /-- **when the time of the command begins**: process `j` has come back at `s`, and one goes on with `v`. Cell 15 is where `sys` notes this; 0: not yet. At the first request or interrupt it notes the clock that came with it (place 22 of the context); what is noted then stays; but behind a wait for a key it is 0 again, so the time begins anew; and the unit of time (cell 6) stays. `Late` asks for these two cells: so nobody hears "the time is over" before 200 units have gone since the first request -/
 def Counted (j : Nat) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 120) = if Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 6 ∧ Deal.MayWait s.mem j then 0 else if 32 ≤ Sys.kept s.mem j 18 ∧ n8 s.mem (CEL + 120) = 0 then Sys.kept s.mem j 22 else n8 s.mem (CEL + 120)) ∧ (n8 v.mem (CEL + 48) = n8 s.mem (CEL + 48))
-/-- **what becomes of `keys:`** where a process goes on: the right (cell 28) is as it was; and each key that `sys` keeps then it has kept before, or it was found now -/
-def KeysStay (found : Nat → Prop) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 224) = n8 s.mem (CEL + 224)) ∧ (∀ (k : Nat), (k ≠ 0) → Deal.Lay v.mem k → (Deal.Lay s.mem k) ∨ (found k))
-/-- at the start of a command: the right is there only if `keys:` was typed, and no key is kept: none that was pressed before -/
-def KeysBegin (k : Sandbox.Rights) (v : Sys.State) : Prop := (n8 v.mem (CEL + 224) = if k.keys = true then 1 else 0) ∧ (∀ (i : Nat), (i < 8) → n8 v.mem (CEL + 256 + 8 * i) = 0)
+/-- **what becomes of the kept keys** where a process goes on: each key that `sys` keeps then it has kept before, or it was found now -/
+def KeysStay (found : Nat → Prop) (s v : Sys.State) : Prop := ∀ (k : Nat), (k ≠ 0) → Deal.Lay v.mem k → (Deal.Lay s.mem k) ∨ (found k)
+/-- at the start of a command no key is kept: none that was pressed before -/
+def KeysBegin (v : Sys.State) : Prop := ∀ (i : Nat), (i < 8) → n8 v.mem (CEL + 256 + 8 * i) = 0
 /-! ## The promises -/
 /-- a command was typed: at step `m` Enter is pressed, and the line means: run the file `name` with the rights `k` -/
 def Typed (p : Nat → Real) (m : Nat) (b s : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) : Prop := (Sys.Entered b s k name ws) ∧ (Stands b s (p m))
 /-- what comes of a typed line, at a later step: the program `f` begins, with the words of the line and the rights `k`, and its time has not begun yet (`Unmarked`: `sys` notes it at the first request or interrupt), and the unit of time (cell 6) is the one that stood there when Enter was pressed; or it could not be read, and why -/
 inductive Started (fails gone full long : Prop) (b : Sys.State) (f : List UInt8) (k : Sandbox.Rights) (ws : List (List UInt8)) (t : Sys.State) (r : Real) : Prop
-  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → (KeysBegin k v) → Started fails gone full long b f k ws t r
+  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → (KeysBegin v) → Started fails gone full long b f k ws t r
   | long : long → Ended b r → r.disks = t.disk → Started fails gone full long b f k ws t r
   | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
 /-- why the machine has stopped in the round `t`, which began at step `m`: the disk has failed or is gone; a program of nano has given up; one of the two that check the page tables and the gates at the start says no to them (it gives nothing); or `sys` itself gave up or asked for what there is not (`Refuses`, proofs/Rounded.lean) -/

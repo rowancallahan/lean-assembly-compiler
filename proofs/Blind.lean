@@ -73,12 +73,13 @@ theorem begin_t {i : UInt64} (n) (hi : i.toNat ≤ 3) (h : Tame K x o) : Tame K 
 theorem child_t (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (child x o) := by
   delta child; extract_lets i c n p q; split
   · rename_i e; simp only [Bool.and_eq_true, decide_eq_true_eq] at e
-    have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e.1.1.1.1.1.1.1.1; have n3 := UInt64.le_iff_toNat_le.1 e.1.1.1.1.1.2; have n4 := UInt64.le_iff_toNat_le.1 e.1.1.1.1.2; simp only [UInt64.reduceToNat] at n3 n4
+    have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e.1.1.1.1.1.1.1.1.1; have n3 := UInt64.le_iff_toNat_le.1 e.1.1.1.1.1.1.2; have n4 := UInt64.le_iff_toNat_le.1 e.1.1.1.1.1.2; simp only [UInt64.reduceToNat] at n3 n4
     have i1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
     have m1 : (mEM x (i + 1)).toNat = 0x2000000 + (i.toNat + 1) * 0x4000000 := by unfold mEM; rw [UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     have m2 : (mEM x (i + 1) + 0x200000).toNat = 0x2200000 + (i.toNat + 1) * 0x4000000 := by rw [UInt64.toNat_add, m1]; simp only [UInt64.reduceToNat]; omega
     have b1 : (pRC x (i + 1) + 1024).toNat = 0x1330400 + 2048 * (i.toNat + 1) := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
-    refine begin_t _ (by omega) (cp_t _ ?_ (cp_t _ ?_ (cp_t _ ?_ (zer_t ?_ h))))
+    have a2 : (pRC x (i + 1) + 1296).toNat = 0x1330510 + 2048 * (i.toNat + 1) := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
+    refine begin_t _ (by omega) (pk_t _ (by rw [a2]; unfold Free; omega) <| cp_t _ ?_ (cp_t _ ?_ (cp_t _ ?_ (zer_t ?_ h))))
     · rw [b1]; simp only [UInt64.reduceToNat]; unfold Free; omega
     · rw [m2]; unfold Free; omega
     · rw [m1]; unfold Free; omega
@@ -183,8 +184,8 @@ theorem seen (R : Runs E L K D d s) (f : running (n8 s.mem (CEL + 32))) : ((g s.
   obtain ⟨e, f'⟩ := table_congr (fun i hi => (sh i hi).symm) r1
   have n1 : (l8 s.next 704).toNat ≤ 8 := by rw [l8_look s.next 704 (by decide)]; exact f'.1
   have n2 : (l8 s.next 712).toNat ≤ 8 := by rw [l8_look s.next 712 (by decide)]; exact f'.2
-  have t : rights' s.next = table s.mem (ROW i.toNat) := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1.trans e.symm
-  exact ⟨⟨n1, n2⟩, by rw [t]; exact r2, by rw [t]; exact r3⟩
+  have t := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1.trans e.symm
+  exact ⟨⟨n1, n2⟩, spaces_within (t ▸ r2), spaces_within (t ▸ r3)⟩
 theorem runs_on (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (R : Runs E L K D d s) (f : running (n8 s.mem (CEL + 32))) : After (m s.next) s (Runs E L K D d) := by
   intro t ht; refine ⟨run_stage hE R.1 t ht, ?_⟩; revert t; show After _ _ _
   obtain ⟨h14, w, r⟩ := seen R f; have G := R.1
@@ -194,7 +195,7 @@ theorem runs_on (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
   rcases f with f | f | f | f | f
   · rw [m_8 (c4.trans f)]; obtain ⟨_, r1, _⟩ := r (by omega) (by omega); exact left_o hE h14 h9 r1 a
   · rw [m_10 (c4.trans f)]; obtain ⟨n, r1, r2⟩ := r (by omega) (by omega); refine child_o hE h14 n r1 r2 (after_nil ⟨G.inv, w, fun j hj => ?_⟩)
-    have := G.shown (496 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1008 + j = 512 + (496 + j) by omega, this, w.1]; congr 1; unfold shows; rw [f]; simp; omega
+    have := G.shown (504 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1016 + j = 512 + (504 + j) by omega, this, w.1]; congr 1; unfold shows; rw [f]; simp; omega
   · rw [m_11 (c4.trans f)]; exact resume_o hE h14 a
   · rw [m_12 (c4.trans f)]; obtain ⟨_, r1, _⟩ := r (by omega) (by omega); split
     · exact quit_o h14 a
@@ -360,7 +361,8 @@ theorem typed_rights (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 17) :
     have k2 : (l8 s.next 792).toNat ≤ 8 := by rw [l8_look s.next 792 (by decide)]; exact u2.2
     have hl : limit s.next = L := by unfold limit; rw [(table_look s.next 784 792 800 928 rfl rfl rfl (by decide) k1 k2).1]; exact u1.symm.trans G.inv.limit.1
     have hw : (typed s.next).within L := by rw [← hl]; exact ⟨(part_iff 9 s.next 800 (l8 s.next 784) 528 (l8 s.next 512) (by omega) (by omega)).1 e3, (part_iff 9 s.next 928 (l8 s.next 792) 656 (l8 s.next 520) (by omega) (by omega)).1 e4⟩
-    refine ask_l (by decide) fun t ht => ⟨(row_a 0 (by omega) (show (pRC s.next 0 + 1024).toNat = ROW 0 from rfl) a (fun m hm => ?_) t ht).1, ?_⟩
+    refine ask_l (E := E) (L := L) (D := D) (d := d) (by decide) (pk_a (P := under (typed s.next) 0) ?_ (by num_) (still_under (by unfold Off; num_)))
+    refine fun t ht => ⟨(row_a 0 (by omega) (show (pRC s.next 0 + 1024).toNat = ROW 0 from rfl) a (fun m hm => ?_) t ht).1, ?_⟩
     · have a1 : (nEW s.next).toNat % 4294967296 = NEW := rfl
       rw [a1]; obtain ⟨f1, f2⟩ := from_input hm t2; refine ⟨f2, ?_⟩; rw [f1]; unfold typed at hw; rw [t1] at hw; exact hw
     · revert t; refine after_rcd a fun t u ⟨_, r⟩ g => ?_

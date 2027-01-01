@@ -9,7 +9,7 @@
 .endm
 #ifdef script
 /* Does what a list of three numbers of 8 bytes each says: k a b. The list is the input if there is one, else it stands behind the program.
-   0 to 4: a request, rdi a, rsi b    5: write b to a    6: read 8 bytes at a    7: go to a    8: a request with the number a    9: finish with status 0    10: the flags and the stack get odd values, then a request that does nothing
+   0 to 4: a request, rdi a, rsi b    5: write b to a    6: read 8 bytes at a    7: go to a    8: a request with the number a    9: finish with status 0    10: the flags and the stack get odd values, then a request that does nothing    11: waits a ms for a key (keys_test.py)
    Prints k, the answer in rax, and rdx (request 4), the 8 bytes at b (request 1) or at a (6). The first MiB of the output is filled before: the 8 bytes at p are p * 0x9E3779B97F4A7C15. */
   mov esp, 0x89000000
   lea r12, [rip + list]
@@ -42,6 +42,8 @@ next:
   je 8f
   cmp r13, 9
   je 9f
+  cmp r13, 11
+  je 0f
   std
   vpcmpeqd ymm7, ymm7, ymm7
   push 0x244ed7                     /* arithmetic flags, direction, nested task, alignment, ID */
@@ -96,6 +98,8 @@ next:
   jmp say
 7: jmp r14
 8: mov rax, r14
+  jmp 3b
+0: mov eax, 6
   jmp 3b
 9: finish 0
 bad: finish 99

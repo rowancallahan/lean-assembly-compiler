@@ -76,13 +76,13 @@ variable {b s : State} {j : Nat}
 theorem who_at (B : Sys.Start b) (r : Sys.Rounds b s) (e : n8 s.mem (CEL + 112) = j) : ((g s.next 14).toNat = j) ∧ (j ≤ 3) ∧ ((g s.next 4).toNat = phase s) ∧ (∀ (i : UInt64), i.toNat < 64 → g s.next i = UInt64.ofNat (n8 s.mem (CEL + 8 * i.toNat))) := by
   obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good
   exact ⟨(cell G 14 (by decide)).trans e, by rw [← e]; exact G.inv.who, cell G 4 (by decide), fun i hi => by rw [← cell G i hi, UInt64.ofNat_toNat]⟩
-theorem rg_at (B : Sys.Start b) (r : Sys.Rounds b s) (e : n8 s.mem (CEL + 112) = j) (f : phase s = 8 ∨ phase s = 12) (k : UInt64) (hk : k.toNat < 58) : (rg s.next k).toNat = Sys.kept s.mem j k.toNat := by
+theorem rg_at (B : Sys.Start b) (r : Sys.Rounds b s) (e : n8 s.mem (CEL + 112) = j) (f : phase s = 8 ∨ phase s = 12) (k : UInt64) (hk : k.toNat < 59) : (rg s.next k).toNat = Sys.kept s.mem j k.toNat := by
   obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good
   have a : (512 + 8 * k).toNat = 512 + 8 * k.toNat := by rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
-  have sh : Sys.shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC j + 832, 464) := by rw [e]; unfold Sys.shows; exact if_pos f
+  have sh : Sys.shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC j + 832, 472) := by rw [e]; unfold Sys.shows; exact if_pos f
   unfold rg Sys.kept; rw [Sys.l8_look _ _ (by omega), a]
   refine Sys.n8_congr fun i hi => ?_
-  have := G.shown (8 * k.toNat + i) (by rw [sh]; show _ < 464; omega); rw [sh] at this
+  have := G.shown (8 * k.toNat + i) (by rw [sh]; show _ < 472; omega); rw [sh] at this
   rw [show 512 + 8 * k.toNat + i = 512 + (8 * k.toNat + i) by omega, this]; congr 1; show PRC j + 832 + (8 * k.toNat + i) = _; omega
 /-- the clock at the start of the command is noted, if it was not yet -/
 def noted (x : List UInt8) : List UInt8 := if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) []) else []
@@ -117,7 +117,7 @@ structure Left (s : State) (j : Nat) : Prop where
   fault : Fault (Sys.kept s.mem j 18) → Sys.m s.next = Sys.over s.next 256 (say s.next (Sys.why s.next) 0 12 [])
   late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → ∃ (q : List UInt8), (Sys.m s.next = quit s.next 8 q) ∧ (q = noted s.next ∨ q = rcd s.next 10 (rg s.next 18) 0 0 (noted s.next))
   look : 32 ≤ Sys.kept s.mem j 18 → Sys.kept s.mem j 18 ≠ 128 → ¬ Late s.mem j → Sys.m s.next = nxt s.next 11 0 0 (rcd s.next 12 0 0 0 (rcd s.next 10 (rg s.next 18) 0 0 (noted s.next)))
-  due : Sys.kept s.mem j 18 = 128 → ¬ Late s.mem j → Due s.mem j → Sys.m s.next = nxt s.next 12 (Sys.pRC s.next (g s.next 14) + 832) 464 (rcd s.next 12 0 0 0 (ce s.next 40 0 (ce s.next 16 (rg s.next 22) (noted s.next))))
+  due : Sys.kept s.mem j 18 = 128 → ¬ Late s.mem j → Due s.mem j → Sys.m s.next = nxt s.next 12 (Sys.pRC s.next (g s.next 14) + 832) 472 (rcd s.next 12 0 0 0 (ce s.next 40 0 (ce s.next 16 (rg s.next 22) (noted s.next))))
   asks : Sys.kept s.mem j 18 = 128 → ¬ Late s.mem j → ¬ Due s.mem j → Sys.m s.next = Sys.asks s.next (noted s.next)
 theorem left_at (B : Sys.Start b) (r : Sys.Rounds b s) (f : phase s = 8) (e : n8 s.mem (CEL + 112) = j) (ring : Sys.kept s.mem j 21 % 4 = 3) : Left s j := by
   obtain ⟨_, _, c4, cg⟩ := who_at B r e
@@ -196,7 +196,7 @@ theorem look_round : LookRound := fun b s j B r f e ring big l du => by
     let Z : Nat → Prop := fun i => (CEL + 320 ≤ i) ∧ (i < CEL + 328)
     have z1 : After (ce s.next 40 0 (ce s.next 16 (rg s.next 22) (noted s.next))) s (fun t => n8 t.mem (CEL + 320) = 0) :=
       Sys.pk_st (Q := fun _ => True) (R := fun m => n8 m (CEL + 320) = 0) (fun _ _ => trivial) fun m m' _ _ v => by rw [c40] at v; exact v
-    have z2 := nxt_z (x := s.next) (f := 12) (a := Sys.pRC s.next (g s.next 14) + 832) (k := 464) (by decide) (r12_z (a := 0) (b := 0) (c := 0) z1) t ht
+    have z2 := nxt_z (x := s.next) (f := 12) (a := Sys.pRC s.next (g s.next 14) + 832) (k := 472) (by decide) (r12_z (a := 0) (b := 0) (c := 0) z1) t ht
     exact ⟨Sys.nxt_f (by decide) t ht, ⟨fun i hi => k1 i (.inl hi), k2⟩, fun i h1 h2 => k1 i (.inr ⟨h1, h2⟩), fun _ => z2⟩
   · have mm := H.look big h l
     have v10 : (10 : UInt64).toNat % 4294967296 ≠ 9 := by decide

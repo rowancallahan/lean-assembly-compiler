@@ -90,7 +90,7 @@ theorem over_f {y : List UInt8} {z : UInt64} (hw : (g s.next 14).toNat ≤ 3) (e
 theorem asks_f {y : List UInt8} (hw : (g s.next 14).toNat ≤ 3) (e : m s.next = asks s.next y) (h : Fit s v y) : Says15 s v v := by
   have C : CEL = 0x1200000 := rfl
   have bl : (Sys.bLK s.next).toNat % 4294967296 = 0x1320000 := by simp only [Sys.bLK]; decide
-  have pr : (Sys.pRC s.next (g s.next 14) + 1296).toNat % 4294967296 = PRC (g s.next 14).toNat + 1296 := by
+  have pr : (Sys.pRC s.next (g s.next 14) + 1304).toNat % 4294967296 = PRC (g s.next 14).toNat + 1304 := by
     unfold Sys.pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
   unfold asks at e; dsimp only at e
   split at e
@@ -141,7 +141,7 @@ theorem take_f {y : List UInt8} (h : Fit s v y) (e2 : (g s.next 2).toNat = n8 s.
   · exact slot_f (pk_f h (by rw [a]; unfold Off; omega)) (.inr ⟨f, e2.symm, n3'⟩)
 /-- `onward`: where a process goes on behind a wait for a key, the time begins anew -/
 theorem waits_f (hw : (g s.next 14).toNat ≤ 3) (e : m s.next = Sys.waits s.next []) (e2 : (g s.next 2).toNat = n8 s.mem (CEL + 16)) (f : phase s = 11 ∨ phase s = 12) (n3 : ¬ (g s.next 2 / 65536 == 3) = true) :
-    Says15 s (if ((g s.next 28).toNat ≠ 0) ∧ ((g s.next 14).toNat = 0) ∧ ((rg s.next 7).toNat ≤ 10000) then 0 else since s.mem) (since s.mem) := by
+    Says15 s (if ((Sys.l8 s.next 976).toNat % 2 = 1) ∧ ((rg s.next 7).toNat ≤ 10000) then 0 else since s.mem) (since s.mem) := by
   have C : CEL = 0x1200000 := rfl
   have c31 : (Sys.cEL s.next + 8 * 31).toNat % 4294967296 = CEL + 248 := by simp only [Sys.cEL]; decide
   have c40 : (Sys.cEL s.next + 8 * 40).toNat % 4294967296 = CEL + 320 := by simp only [Sys.cEL]; decide
@@ -152,17 +152,16 @@ theorem waits_f (hw : (g s.next 14).toNat ≤ 3) (e : m s.next = Sys.waits s.nex
     rw [a] at w z; exact ⟨z, (Sys.n8_congr fun i hi => w _ (by omega)).trans q.1, q.2.same fun i hi => w _ (by omega)⟩
   have zero : ∀ (x : UInt64), (x = 0) ↔ (x.toNat = 0) := fun x => ⟨fun h => by rw [h]; rfl, fun h => UInt64.toNat_inj.1 h⟩
   have hand : ∀ {k : UInt64} {y : List UInt8}, m s.next = Sys.hand s.next k y → Fit s (since s.mem) y → Says15 s 0 (since s.mem) := fun {k y} e h => .inl ⟨_, _, hw, e, reg_f hw (by decide) (reg_f hw (by decide) (new h))⟩
-  have w0 : (g s.next 28 == 0 || g s.next 14 != 0) = true ↔ ¬ (((g s.next 28).toNat ≠ 0) ∧ ((g s.next 14).toNat = 0)) := by
-    rw [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, Ne, zero, zero]; omega
+  have w0 : (Sys.l8 s.next 976 % 2 == 0) = true ↔ ¬ ((Sys.l8 s.next 976).toNat % 2 = 1) := by rw [beq_iff_eq, zero, UInt64.toNat_mod]; simp only [UInt64.reduceToNat]; omega
   have w1 : 10000 < rg s.next 7 ↔ 10000 < (rg s.next 7).toNat := UInt64.lt_iff_toNat_lt
   unfold Sys.waits at e; dsimp only at e
-  by_cases h0 : ((g s.next 28).toNat ≠ 0) ∧ ((g s.next 14).toNat = 0)
+  by_cases h0 : (Sys.l8 s.next 976).toNat % 2 = 1
   rotate_left
-  · rw [if_pos (w0.2 h0)] at e; rw [if_neg fun h => h0 ⟨h.1, h.2.1⟩]; exact answer_f hw e nil
+  · rw [if_pos (w0.2 h0)] at e; rw [if_neg fun h => h0 h.1]; exact answer_f hw e nil
   rw [if_neg fun h => w0.1 h h0] at e
   by_cases h1 : 10000 < (rg s.next 7).toNat
-  · rw [if_pos (w1.2 h1)] at e; rw [if_neg fun h => absurd h.2.2 (by omega)]; exact answer_f hw e nil
-  rw [if_neg fun h => h1 (w1.1 h)] at e; rw [if_pos ⟨h0.1, h0.2, by omega⟩]
+  · rw [if_pos (w1.2 h1)] at e; rw [if_neg fun h => absurd h.2 (by omega)]; exact answer_f hw e nil
+  rw [if_neg fun h => h1 (w1.1 h)] at e; rw [if_pos ⟨h0, by omega⟩]
   split at e
   · exact hand e (slot_f (pk_f (take_f nil e2 f n3) (by rw [c31]; unfold Off; omega)) (.inl rfl))
   split at e
@@ -176,15 +175,16 @@ theorem child_f {y : List UInt8} (hw : (g s.next 14).toNat ≤ 3) (e : m s.next 
   unfold child at e; dsimp only at e; split at e
   · rename_i c
     simp only [Bool.and_eq_true, decide_eq_true_eq] at c
-    have lt : (g s.next 14).toNat < 3 := by have := UInt64.lt_iff_toNat_lt.1 c.1.1.1.1.1.1.1.1; exact this
-    have cz : (Sys.l8 s.next 984).toNat ≤ 0x1FF000 := by have := UInt64.le_iff_toNat_le.1 c.1.1.1.1.1.2; exact this
+    have lt : (g s.next 14).toNat < 3 := by have := UInt64.lt_iff_toNat_lt.1 c.1.1.1.1.1.1.1.1.1; exact this
+    have cz : (Sys.l8 s.next 992).toNat ≤ 0x1FF000 := by have := UInt64.le_iff_toNat_le.1 c.1.1.1.1.1.1.2; exact this
     have w : (g s.next 14 + 1).toNat ≤ 3 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
     have me : ∀ (c : UInt64), c.toNat ≤ 0x4000000 → CEL + 320 ≤ (Sys.mEM s.next (g s.next 14 + 1) + c).toNat % 4294967296 := fun c hc => by rw [mem_at s.next rfl w c hc]; unfold MEM; omega
     have pe : ∀ (c : UInt64), c.toNat ≤ 2048 → CEL + 320 ≤ (Sys.pRC s.next (g s.next 14 + 1) + c).toNat % 4294967296 := fun c hc => by rw [prc_at s.next rfl w c hc]; unfold PRC; omega
     have m0 : CEL + 320 ≤ (Sys.mEM s.next (g s.next 14 + 1)).toNat % 4294967296 := by have := me 0 (by decide); rw [UInt64.add_zero] at this; exact this
     have p0 : CEL + 320 ≤ (Sys.pRC s.next (g s.next 14 + 1)).toNat % 4294967296 := by have := pe 0 (by decide); rw [UInt64.add_zero] at this; exact this
     have a : (Sys.cEL s.next + 8 * 14).toNat % 4294967296 = CEL + 112 := by simp only [Sys.cEL]; decide
-    have h1 := cp_f (x := s.next) (a := Sys.pRC s.next (g s.next 14) + 1328) (n := 272) (cp_f (x := s.next) (a := spot s.next (g s.next 14) (Sys.l8 s.next 992) (Sys.l8 s.next 1000) 0) (n := Sys.l8 s.next 1000) (cp_f (x := s.next) (a := spot s.next (g s.next 14) (Sys.l8 s.next 976) (Sys.l8 s.next 984) 0) (n := Sys.l8 s.next 984) (zer_f (x := s.next) (n := 0x4000000) h (by decide) (up (id m0))) (up (id m0))) (up (id (me 0x200000 (by decide))))) (up (id (pe 1024 (by decide))))
+    have h1 := cp_f (x := s.next) (a := Sys.pRC s.next (g s.next 14) + 1336) (n := 272) (cp_f (x := s.next) (a := spot s.next (g s.next 14) (Sys.l8 s.next 1000) (Sys.l8 s.next 1008) 0) (n := Sys.l8 s.next 1008) (cp_f (x := s.next) (a := spot s.next (g s.next 14) (Sys.l8 s.next 984) (Sys.l8 s.next 992) 0) (n := Sys.l8 s.next 992) (zer_f (x := s.next) (n := 0x4000000) h (by decide) (up (id m0))) (up (id m0))) (up (id (me 0x200000 (by decide))))) (up (id (pe 1024 (by decide))))
+    have h1 : Fit s v (pk s.next (Sys.pRC s.next (g s.next 14 + 1) + 1296) (Sys.l8 s.next 1288) _) := pk_f h1 (up (id (pe 1296 (by decide))))
     unfold begin' at e
     refine .inl ⟨_, _, w, e, pk_f (reg_f w (by decide) (reg_f w (by decide) (reg_f w (by decide) (reg_f w (by decide) (reg_f w (by decide) (reg_f w (by decide) (reg_f w (by decide) (reg_f w (by decide) (pk_f (zer_f (cp_f (cp_f h1 (up (id (me _ (by decide))))) (up (id (me _ (by decide))))) (by decide) (up (id p0))) (up (id (pe _ (by decide))))))))))))) (by rw [a]; unfold Off; omega)⟩
   · exact answer_f hw e h
@@ -254,10 +254,11 @@ theorem counts {b : State} {j : Nat} (B : Sys.Start b) (r : Sys.Rounds b s) (e' 
     rename_i n3
     have cn : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i h => by rw [cg i h, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (Sys.n8_lt _ _)]
     have k0 := rg_at B r e' (.inr f) 0 (by decide); have k7 := rg_at B r e' (.inr f) 7 (by decide)
+    have k58 : (Sys.l8 s.next 976).toNat = n8 s.mem (Sys.WORD j) := rg_at B r e' (.inr f) 58 (by decide)
     split at e
     · rename_i k6; have k6 : kept s.mem j 0 = 6 := k0.symm.trans (congrArg UInt64.toNat (beq_iff_eq.1 k6))
-      have w := waits_f hw e e2 (.inr f) n3; rw [c14, k7, cn 28 (by decide)] at w
-      unfold onward; rw [E]; simp only [f, k6, true_and]; exact w
+      have w := waits_f hw e e2 (.inr f) n3; rw [k7, k58] at w
+      unfold onward MayWait Sys.rightsOf Sys.rightsIn; rw [E]; simp only [f, k6, true_and, decide_eq_true_eq]; exact w
     · rename_i k6; have k6 : kept s.mem j 0 ≠ 6 := fun h => k6 (beq_iff_eq.2 (UInt64.toNat_inj.1 (k0.trans h)))
       have on : onward s j = since s.mem := (if_neg fun q => k6 q.2.1).trans E
       rw [on]; exact asks_f hw e (take_f fit_nil e2 (.inr f) n3)

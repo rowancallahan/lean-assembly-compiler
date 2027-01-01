@@ -26,9 +26,7 @@ theorem rights_4 (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Asks4 x P o 
     exact ite_4 (ite_4 (bad_4 h) (ite_4 (ih _ _ _ _ (pk_4 (pk_4 h))) (ih _ _ _ _ (pk_4 (pk_4 h))))) (name_4 (pk_4 (pk_4 h)))
 theorem again_4 : Asks4 x P (again x []) := by
   unfold again front; split
-  · split
-    · exact rights_4 _ _ _ _ _ (ce_4 nil_4)
-    · exact rights_4 _ _ _ _ _ nil_4
+  · exact rights_4 _ _ _ _ _ (ce_4 nil_4)
   · exact other_4 nil_4
 theorem key_4 : Asks4 x P (key x []) := by
   have raw4 : ∀ {a n c : UInt64} {o : List UInt8}, Asks4 x P o → Asks4 x P (raw x a n c o) := fun h => other_4 (other_4 (other_4 (other_4 h)))

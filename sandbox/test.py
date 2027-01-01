@@ -16,7 +16,7 @@ def program(d):
 # ---- what must happen
 class Stopped(Exception): pass
 class Proc:
-    def __init__(self, code, inp, read, write, depth, row=None): self.code = code; self.inp = inp; self.m = {}; self.read = read; self.write = write; self.depth = depth; self.row = row or q(len(read), len(write), *(x for l in (read, write) for y in l + [(0, 0)] * (8 - len(l)) for x in y))
+    def __init__(self, code, inp, read, write, depth, row=None, word=0): self.word = word; self.code = code; self.inp = inp; self.m = {}; self.read = read; self.write = write; self.depth = depth; self.row = row or q(len(read), len(write), *(x for l in (read, write) for y in l + [(0, 0)] * (8 - len(l)) for x in y))
     def byte(self, a):
         if a in self.m: return self.m[a]
         if OUT[0] <= a < OUT[0] + 0x100000: p = a & ~7; return (p * 0x9E3779B97F4A7C15 % B >> 8 * (a - p)) & 255
@@ -55,11 +55,11 @@ def play(p, image, say):      # a list of requests -> its status; `say` collects
             elif b <= 4096: say.append(("raw", "".join("\n" if c == 10 else "\\\\" if c == 92 else chr(c) if 32 <= c < 127 else f"\\x{c:02x}" for c in p.get(a, b))))
             else: ax = -22
         elif k == 4:
-            ax = -14 if not own(a, 304, False) else -11 if p.depth >= 3 else 0
+            ax = -14 if not own(a, 312, False) else -11 if p.depth >= 3 else 0
             if ax == 0:
-                w = [int.from_bytes(p.get(a + 8 * j, 8), "little") for j in range(38)]; ca, cn, ia, n, nr, nw = w[:6]; ax = -7 if cn > 0x1FF000 or n > 0x100000 or nr > 8 or nw > 8 else 0 if own(ca, cn, False) and own(ia, n, False) else -14
-            if ax == 0: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ax = 0 if part(r, p.read) and part(s, p.write) else -13
-            if ax == 0: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1, p.get(a + 32, 272)), image, say)
+                w = [int.from_bytes(p.get(a + 8 * j, 8), "little") for j in range(39)]; ca, cn, ia, n, nr, nw = w[:6]; ax = -7 if cn > 0x1FF000 or n > 0x100000 or nr > 8 or nw > 8 else 0 if own(ca, cn, False) and own(ia, n, False) else -14
+            if ax == 0: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ax = 0 if part(r, p.read) and part(s, p.write) and w[38] <= 3 and (w[38] & 1 <= p.word & 1 if p.word & 2 else nr == nw == w[38] == 0) else -13
+            if ax == 0: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1, p.get(a + 32, 272), w[38]), image, say)
         elif k == 8 and a == 5: ax = 0 if p.write else -13      # flush
         elif k == 8 and a == 6: ax = -13      # wait for a key: nobody here has `keys:` (keys_test.py has it)
         else: ax = -38      # 8: no such request; only those are in the lists
@@ -90,9 +90,9 @@ def script(R, read, write, depth, size):
         elif k in (5, 6): l += [k, R.choice([0, 0x7fffffff, OUT[1] + 16, WORK[1] + 16, WORK[0] - 64, 0x90000000, 0x8E000000, 0x7e000000, 0xfee00000] + ([CODE[0] + 64, IN[0]] if k == 5 else [])), 1]
         elif k == 8: l += [8, R.choice([5, 5, 6, 128, 2 ** 32, 2 ** 32 + 2, 2 ** 63 + 1, B - 1]), 0]
         elif k == 10: l += [10, 0, 0]
-        elif depth < 4:      # another process: its list lies at `at`, the 304 bytes behind it
+        elif depth < 4:      # another process: its list lies at `at`, the 312 bytes behind it
             r = [space(R, read) for _ in range(R.randrange(3))]; w = [space(R, write) for _ in range(R.randrange(3))]; inp = script(R, [(f % B, c % B) for f, c in r] or read, [(f % B, c % B) for f, c in w] or write, depth + 1, 3); at = OUT[0] + 0x100000 + 0x10000 * R.randrange(8); to = at + len(inp)
-            t = [CODE[0], SCRIPT, at, len(inp), len(r), len(w)] + [x for s in r + [(0, 0)] * (8 - len(r)) for x in s] + [x for s in w + [(0, 0)] * (8 - len(w)) for x in s]
+            t = [CODE[0], SCRIPT, at, len(inp), len(r), len(w)] + [x for s in r + [(0, 0)] * (8 - len(r)) for x in s] + [x for s in w + [(0, 0)] * (8 - len(w)) for x in s] + [R.choice([0, 2, 2, 2, 2, 2, 1, 3, 4, 6, 2 ** 32 + 2, B - 1]) if r or w else R.choice([0, 0, 2])]
             if R.random() < .3: i, x = R.choice([(0, address(R)), (1, B - 1), (1, 0x1FF001), (1, 0x200001), (2, B - 8), (2, IN[1] - 8), (3, 2 ** 32 + 24), (3, 0x100001), (4, 9), (4, B - 1), (5, 9), (5, 2 ** 61 + 1), (4, 2 ** 60)]); t[i] = x
             if t[0] != CODE[0] or t[1] < SCRIPT: t[0] = R.choice([OUT[1] - 8, WORK[1] - 8, 0, B - 64, 0x90000000])      # code from elsewhere only where it must be refused
             if t[1] == 0x1FF001 or not own(t[2], t[3], False) or t[1] == SCRIPT: pass
@@ -106,35 +106,38 @@ def grants(R):
         for _ in range(R.choice([0, 1, 1, 2, 3])):
             if R.random() < .3: k = R.randrange(2, 5); l.append((c, str(k), disk.P[k - 1]))
             else: a = R.randrange(83968, 90100); n = R.choice([1, 2, 3, 50, 1000]); a, n = (a, n) if c == "r" else (a // 8 * 8, 8 * min(n, 250)); l.append((c, f"{a}-{a + n - 1}", (a, n)))
-    R.shuffle(l); return " ".join(f"{c}:{t}" for c, t, _ in l), [s for c, _, s in l if c == "r"], [s for c, _, s in l if c == "w"]
+    R.shuffle(l); return " ".join(["share:"] * (R.random() < .8) + [f"{c}:{t}" for c, t, _ in l]), [s for c, _, s in l if c == "r"], [s for c, _, s in l if c == "w"]
 def differ(img, want):
     b = open(img, "rb").read(); return [] if b == want else [i for i in range(len(want) // 512) if b[i * 512:i * 512 + 512] != want[i * 512:i * 512 + 512]] or ["length"]
 # ---- every edge once
 def child(at, inp, read, write, **o):      # pokes a request for another process to `at`, and asks
-    w = [CODE[0], SCRIPT, at + 304, len(inp), len(read), len(write)] + [x for s in read + [(0, 0)] * (8 - len(read)) for x in s] + [x for s in write + [(0, 0)] * (8 - len(write)) for x in s]
+    w = [CODE[0], SCRIPT, at + 312, len(inp), len(read), len(write)] + [x for s in read + [(0, 0)] * (8 - len(read)) for x in s] + [x for s in write + [(0, 0)] * (8 - len(write)) for x in s] + [2]
     for k, x in o.items(): w[int(k[1:])] = x
     b = q(*w) + inp; return [y for i in range(0, len(b), 8) for y in (5, at + i, int.from_bytes(b[i:i + 8], "little"))] + [4, at, 0]
 def edges():
-    r, w = (84000, 10), (84104, 8); g = ("r:84000-84009 w:84104-84111 r:84200-84200 w:84304-84311", [r, (84200, 1)], [w, (84304, 8)]); a0 = OUT[0] + 0x1000; T = OUT[0] + 0x100000; l = []; end = [9, 0, 0]
+    r, w = (84000, 10), (84104, 8); g = ("share: r:84000-84009 w:84104-84111 r:84200-84200 w:84304-84311", [r, (84200, 1)], [w, (84304, 8)]); a0 = OUT[0] + 0x1000; T = OUT[0] + 0x100000; l = []; end = [9, 0, 0]
     bs = [b for f, n in (r, w, (84200, 1), (84304, 8)) for b in (f - 1, f, f + n - 1, f + n)]; l.append([y for b in bs for y in (1, b, a0)]); l.append([y for b in bs for y in (2, b, a0 + b % 7 * 512)])
     l.append([y for b in (84000, 84104) for t in range(20, 64) for k in (1, 2) for y in (k, b + 2 ** t, a0)]); l.append([y for b in (0, 1, 2048, 92159, 92160, B - 1, B - 84104, B - 84000, 2 ** 32 - 1) for k in (1, 2) for y in (k, b, a0)])
     at = [x % B for e in (*OUT, *WORK, *CODE, *IN) for d in (-1, 0, 1, -511, -512, -513) for x in (e + d, e + d + 2 ** 32)] + [0, 1, B - 1, B - 511, B - 512, B - 513, 2 ** 63, 2 ** 47, 0x90000000, 0x8E000000, 0x8F330000, 0x7e000000, 0xfee00000]
     for k, b in (1, 84000), (2, 84104): l.append([y for a in at if quiet(a) for y in (k, b, a)])
     ns = (0, 1, 4096, 4097, 2 ** 32, 2 ** 32 + 1, 2 ** 63, B - 1, B - 0x82000000, B - 0x82000000 + 8); l.append([y for n in ns for y in (3, CODE[0] + 0x20000, n)]); l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a, n in ((e - 8, 8), (e - 8, 9), (e, 0), (e + 1, 0), (e, 1), (e - 1, 1), (e - 1, 2), (e - 8, B - 8), (e - 8, B - e + 8)) for y in (3, a, n)])
-    l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a in (e - 304, e - 303, e) for y in (4, a, 0)] + [4, 0, 0, 4, B - 304, 0, 4, B - 8, 0, 4, 0x8F330500, 0])
+    l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a in (e - 312, e - 311, e - 304, e) for y in (4, a, 0)] + [4, 0, 0, 4, B - 312, 0, 4, B - 8, 0, 4, 0x8F330500, 0])
     inp = q(2, w[0], a0, 1, r[0], a0, 1, w[0], a0, 2, r[0], a0, 0, 7, 0)
     sp = lambda f, n: [(f, n), (f, n - 1), (f, n + 1), (f - 1, n), (f - 1, n + 1), (f - 1, 1), (f + 1, n - 1), (f + 1, n), (f + n, 0), (f + n, 1), (f + n + 1, 0), (f, 0), (f, B - 1), (f + 1, B - 1), (f + 1, B - f - 1), (f + 1, B - f), (0, B - 1), (f, 2 ** 63), (f + n - 1, B - n + 2)]
     for i in range(0, 19, 5): l.append([y for s in sp(*r)[i:i + 5] for y in child(T, inp, [s], [])]); l.append([y for s in sp(*w)[i:i + 5] for y in child(T, inp, [], [s])])
     l.append(child(T, inp, [w], []) + child(T, inp, [], [r]) + child(T, inp, [r, w], []) + child(T, inp, [], [w, r]) + child(T, inp, [r, (84200, 1), r, r, r, r, r, r], [w] * 8) + child(T, inp, [r] * 8, [w] * 7 + [r]))      # rights of the other kind; the last one of a list
     for k, x in ("w4", 9), ("w4", B - 1), ("w4", 2 ** 60), ("w5", 9), ("w5", 2 ** 61), ("w1", B - 1), ("w1", 0x1FF001), ("w1", 0x200000), ("w1", 0x200001), ("w3", 0x100001), ("w3", B - 8), ("w0", 0), ("w0", 0x90000000), ("w0", B - 64), ("w2", 0x8F330000), ("w2", OUT[1] - 8): l.append(child(T, inp, [r], [w], **{k: x}))
-    t = q(CODE[0], SCRIPT, CODE[0], 0, 1, 0, *r) + bytes(240); l.append([y for i in range(0, 296, 8) for y in (5, OUT[1] - 296 + i, int.from_bytes(t[i:i + 8], "little"))] + [4, OUT[1] - 296, 0])      # good but for its last 8 bytes, which lie outside
+    t = q(CODE[0], SCRIPT, CODE[0], 0, 1, 0, *r) + bytes(248); l.append([y for i in range(0, 304, 8) for y in (5, OUT[1] - 304 + i, int.from_bytes(t[i:i + 8], "little"))] + [4, OUT[1] - 304, 0])      # good but for its last 8 bytes, which lie outside
     deep = q(0, 5, 0)
     for _ in range(5): deep = q(*child(T, deep, [r], [w]), 2, w[0], a0, 0, 6, 0)      # the fifth is refused
     l.append([*[int.from_bytes(deep[i:i + 8], "little") for i in range(0, len(deep), 8)]])
     l.append(child(T, q(5, WORK[0] + 8, 77, 5, OUT[1] - 8, 78, 6, 0, 0), [], []) + child(T, q(6, WORK[0] + 8, 0, 6, OUT[1] - 8, 0, 6, IN[0] + 0x800, 0, 0, 0, 0), [], []) + child(T, q(8, 5, 0, 7, 0x88000000, 0), [], []) + [6, T, 0, 2, 84104, a0])      # nothing is left of an earlier one
     l.append([y for i in range(0, 272, 8) for y in (6, 0x801FF100 + i, 0)] + child(T, q(*(y for i in range(0, 272, 8) for y in (6, 0x801FF100 + i, 0)), 8, 5, 0, 9, 0, 0), [(84001, 2)], [], w20=77) + [8, 5, 0])      # its rights, where it can read them; flush
     l += [[k, a, 1] for k in (5, 6) for a in (0, 0x7e000000, 0x7fffffff, OUT[1], WORK[0] - 8, WORK[1], IN[1], CODE[1], 0x8E000000, 0x8F330400, 0x90000000, 0xfee00000)] + [[6, a, 0] for a in random.Random(SEED).sample([p << 21 for p in range(1024) if p != 1024], 24)] + [[5, CODE[0], 1], [5, IN[0], 1], [6, CODE[0], 1], [6, IN[0], 1]] + [[7, a, 0] for a in (0, OUT[0], WORK[0], IN[0], 0x90000000)]
-    return [(g, x + end) for x in l]
+    # the word of the other rights: bits that there are not; keys that we do not have. And without `share:`: nothing but a program without any right; and who got no `share:` gives none
+    l += [[y for x in (0, 1, 3, 4, 5, 6, 2 ** 32, 2 ** 32 + 2, 2 ** 63, B - 1) for y in child(T, inp, [r], [], w38=x)], child(T, q(*child(T, inp, [r], [w]), *child(T, inp, [], []), *child(T, inp, [], [], w38=0), 9, 0, 0), [r], [w], w38=0)]
+    bare = (g[0].removeprefix("share: "), g[1], g[2]); alone = [child(T, inp, *k, w38=x) for k, x in ((([r], []), 0), (([], [w]), 0), (([], []), 1), (([], []), 2), (([], []), 3), (([], []), 4), (([], []), 0), (([(84000, 0)], []), 0))]
+    return [(g, x + end) for x in l] + [(bare, x + end) for x in (alone[0] + alone[1] + alone[2] + alone[3], alone[4] + alone[5] + alone[6] + alone[7])]
 def cases_of(part_, n):
     global SCRIPT; base = open(f"{O}/s/p_script", "rb").read(); SCRIPT = len(base)
     if part_ == "edges": return [(g, base + q(*l)) for g, l in edges()]
@@ -145,7 +148,7 @@ def randomly(part_, n, some=slice(None)):
     try:
         m.until("\n$ ")
         for i, ((g, r, w), f) in enumerate(cases):
-            say = []; s = play(Proc(f, b"", r, w, 0), image, say); want = shown(say) + (f"status {s}\n" if s not in (0, 256) else ""); got = m.do(f"{g} t{i}".strip())
+            say = []; s = play(Proc(f, b"", r, w, 0, None, 2 * g.startswith("share:")), image, say); want = shown(say) + (f"status {s}\n" if s not in (0, 256) else ""); got = m.do(f"{g} t{i}".strip())
             if got != want: a, b = got.split("\n"), want.split("\n"); j = next((j for j in range(min(len(a), len(b))) if a[j] != b[j]), min(len(a), len(b))); return f"BAD  random {part_}, T{i}, {g}: line {j}: {a[j:j + 2]} in place of {b[j:j + 2]}"
             if d := differ(img, image): return f"BAD  random {part_}, T{i}, {g}: blocks {d[:9]} of the disk"
             for x in say:

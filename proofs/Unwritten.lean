@@ -76,7 +76,7 @@ theorem rights_a (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r.toNat ≤ 
         · exact bad_a h
         · rename_i q; simp only [Bool.or_eq_true, beq_iff_eq, not_or] at q; exact ih _ _ _ _ hr (up w hw q.2) (key w 128 hw q.2 (Or.inr rfl))
     · exact name_a (pk_ (pk_ (any h)))
-theorem front_a (h : After o s (I E L D d Any)) : After (front x o) s (Good E Z L D d) := by unfold front; exact ite_a (rights_a _ _ _ _ _ (by decide) (by decide) (ce_ h)) (rights_a _ _ _ _ _ (by decide) (by decide) h)
+theorem front_a (h : After o s (I E L D d Any)) : After (front x o) s (Good E Z L D d) := by unfold front; exact rights_a _ _ _ _ _ (by decide) (by decide) (ce_ h)
 theorem again_a (h : After o s (I E L D d Any)) : After (again x o) s (Good E Z L D d) := by unfold again; exact ite_a (front_a h) (halt_a h)
 theorem line_a (h : After o s (I E L D d P)) : After (line x o) s (Good E Z L D d) := by
   unfold line; split
@@ -114,7 +114,7 @@ theorem go_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {i
     exact ⟨inv_of v g1 k, by unfold who at *; rw [n8_same (m := t.mem) fun j h1 h2 => k j (by unfold Kept; unfold CEL at h1 h2; omega)]; exact p⟩
   unfold go; refine nxt_a h1 (high_who i) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
   have e' : j = i.toNat := e.symm.trans p
-  refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC i.toNat + 832, 464) = _; congr 1; num_
+  refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC i.toNat + 832, 472) = _; congr 1; num_
 theorem reg_a {i r v w : UInt64} (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : After o s (I E L D d (who w))) : After (reg x i r v o) s (I E L D d (who w)) := pk_ h
 theorem reg_a' {i r v : UInt64} (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : After o s (I E L D d Any)) : After (reg x i r v o) s (I E L D d Any) := pk_ h
 theorem begin_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {i n : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d Any)) : After (begin' x i n o) s (Good E Z L D d) := by
@@ -203,7 +203,7 @@ theorem waits_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
   · exact answer_a hE h14 (ce_ h)
   · refine nxt_a (P := who (g x 14)) (r12_a (ce_ h) (by st_)) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
     have e' : j = (g x 14).toNat := e.symm.trans p
-    refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 464) = _; congr 1; num_
+    refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 472) = _; congr 1; num_
 theorem asks_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : After (asks x o) s (Good E Z L D d) := by
   unfold asks; dsimp only; split
   · exact over_a hE h14 h
@@ -225,7 +225,7 @@ theorem asks_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
   · split
     · refine nxt_a (P := who (g x 14)) (cp_ h) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
       have e' : j = (g x 14).toNat := e.symm.trans p
-      refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 768) = _; congr 1; num_
+      refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 784) = _; congr 1; num_
     · exact answer_a hE h14 h
   split
   · split
@@ -252,7 +252,7 @@ theorem left_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
   split
   · refine nxt_a (P := who (g x 14)) (r12_a (ce_ (ce_ q)) (by st_)) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
     have e' : j = (g x 14).toNat := e.symm.trans p
-    refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 464) = _; congr 1; num_
+    refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 472) = _; congr 1; num_
   · exact asks_a hE h14 hd hr q
 theorem resume_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (resume x o) s (Good E Z L D d) := by
   unfold resume; split
@@ -260,28 +260,29 @@ theorem resume_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j
   · exact go_a hE h14 (take_w h)
 /-! ## Where a table comes in -/
 theorem table_look (x : List UInt8) (p q r t : UInt64) (hq : q.toNat = p.toNat + 8) (hr : r.toNat = p.toNat + 16) (ht : t.toNat = p.toNat + 144) (hp : p.toNat ≤ 4096) (h1 : (l8 x p).toNat ≤ 8) (h2 : (l8 x q).toNat ≤ 8) :
-    ((⟨spaces (l8 x p).toNat x r, spaces (l8 x q).toNat x t, false, false⟩ : Rights) = table (look x) p.toNat) ∧ (Few (look x) p.toNat) := by
+    ((⟨spaces (l8 x p).toNat x r, spaces (l8 x q).toNat x t, false, false, false⟩ : Rights) = table (look x) p.toNat) ∧ (Few (look x) p.toNat) := by
   have e1 := l8_look x p (by omega); have e2 := l8_look x q (by omega); rw [hq] at e2
   refine ⟨?_, by unfold Few; omega⟩; unfold table; rw [spaces_look _ x r (by omega), spaces_look _ x t (by omega), e1, e2, hr, ht]
 theorem from_input {m : Mem} {x : List UInt8} {a b : Nat} (h : ∀ j, j < 272 → m (a + j) = look x (b + j)) (f : Few (look x) b) : (table m a = table (look x) b) ∧ (Few m a) := by
   obtain ⟨e, g⟩ := table_congr (m := look x) (m' := m) (a := b) (a' := a) (fun i hi => (h i hi).symm) f; exact ⟨e.symm, g⟩
 theorem within_trans {a b c : Rights} (h : a.within b) (k : b.within c) : a.within c := ⟨Sandbox.part_trans _ _ _ h.1 k.1, Sandbox.part_trans _ _ _ h.2 k.2⟩
 theorem child_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L)
-    (h : After o s (I E L D d (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))))) : After (child x o) s (Good E Z L D d) := by
+    (h : After o s (I E L D d (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j))))) : After (child x o) s (Good E Z L D d) := by
   delta child; extract_lets i c n p q; split
-  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩ := e
+  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩, _⟩ := e
     have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e0; have n3 := UInt64.le_iff_toNat_le.1 e3; have n4 := UInt64.le_iff_toNat_le.1 e4; have n5 := UInt64.le_iff_toNat_le.1 e5; have n6 := UInt64.le_iff_toNat_le.1 e6
     simp only [UInt64.reduceToNat] at n3 n4 n5 n6
-    have w1 := (part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by omega) (by omega)).1 e8
-    obtain ⟨t1, t2⟩ := table_look x 1008 1016 1024 1152 rfl rfl rfl (by decide) n5 n6
-    have hw : (table (look x) 1008).within L := by have : (wanted x).within L := within_trans (b := rights' x) ⟨w1, w2⟩ hr; unfold wanted at this; rw [t1] at this; exact this
+    have w1 := (part_iff 9 x 720 (l8 x 704) 1032 (l8 x 1016) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1160 (l8 x 1024) (by omega) (by omega)).1 e8
+    obtain ⟨t1, t2⟩ := table_look x 1016 1024 1032 1160 rfl rfl rfl (by decide) n5 n6
+    have hw : (table (look x) 1016).within L := by have : (⟨spaces (l8 x 1016).toNat x 1032, spaces (l8 x 1024).toNat x 1160, false, false, false⟩ : Rights).within L := within_trans (b := rights' x) ⟨w1, w2⟩ hr; rw [t1] at this; exact this
     have i1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
-    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))) a n := by
+    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j))) a n := by
       intro a n ha m m' hm ⟨p1, p2⟩; refine ⟨still_who' (Or.inr (by omega)) m m' hm p1, fun j hj => ?_⟩; rw [hm _ (Or.inl (by unfold PRC; omega))]; exact p2 j hj
     have m1 : (mEM x (i + 1)).toNat = 0x2000000 + (i.toNat + 1) * 0x4000000 := by unfold mEM; rw [UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     have m2 : (mEM x (i + 1) + 0x200000).toNat = 0x2200000 + (i.toNat + 1) * 0x4000000 := by rw [UInt64.toNat_add, m1]; simp only [UInt64.reduceToNat]; omega
-    have a1 : (pRC x i + 1328).toNat % 4294967296 = PRC i.toNat + 1328 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
-    refine begin_a hE (by omega) (row_a (i.toNat + 1) (by omega) ?_ (cp_a (cp_a (zer_a h ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_)
+    have a1 : (pRC x i + 1336).toNat % 4294967296 = PRC i.toNat + 1336 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+    have a2 : (pRC x (i + 1) + 1296).toNat % 4294967296 = PRC (i.toNat + 1) + 1296 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
+    refine begin_a hE (by omega) (pk_a (row_a (i.toNat + 1) (by omega) ?_ (cp_a (cp_a (zer_a h ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_) (by rw [a2]; unfold Clear PRC; omega) (still_any _ _))
     · unfold pRC ROW PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     · rw [m1]; simp only [UInt64.reduceToNat]; unfold Clear; omega
     · rw [m1]; omega
@@ -295,7 +296,7 @@ theorem grant_a (hn : ((l8 x 784).toNat ≤ 8) ∧ ((l8 x 792).toNat ≤ 8)) (hl
   rw [grants x o hn.1 hn.2]; split; split
   · rename_i e _; obtain ⟨e1, e2, e3⟩ := e; have n1 := UInt64.le_iff_toNat_le.1 e1; have n2 := UInt64.le_iff_toNat_le.1 e2; simp only [UInt64.reduceToNat] at n1 n2
     obtain ⟨t1, t2⟩ := table_look x 512 520 528 656 rfl rfl rfl (by decide) n1 n2
-    refine ask_a (by decide) (row_a 0 (by omega) (show (pRC x 0 + 1024).toNat = ROW 0 from rfl) h fun m hm => ?_)
+    refine ask_a (by decide) (pk_a (row_a 0 (by omega) (show (pRC x 0 + 1024).toNat = ROW 0 from rfl) h fun m hm => ?_) (by num_) (still_any _ _))
     have a1 : (nEW x).toNat % 4294967296 = NEW := rfl
     rw [a1]; obtain ⟨f1, f2⟩ := from_input hm t2; refine ⟨f2, ?_⟩; rw [f1]; rw [hl] at e3; unfold typed at e3; rw [t1] at e3; exact e3
   · exact prompt_a (say_a (any h))

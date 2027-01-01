@@ -14,12 +14,19 @@ structure Rights where
   write : List Space
   keys : Bool                 -- may it have the keys, and wait
   screen : Bool               -- may it fill the rectangle
+  share : Bool                -- may it give its rights, all or a part of them, to the programs that it starts
 def may (l : List Space) (b : Nat) : Prop := ∃ s ∈ l, s.has b
 def part (l k : List Space) : Prop := ∀ s ∈ l, ∃ t ∈ k, s.inside t
 instance (l : List Space) (b : Nat) : Decidable (may l b) := inferInstanceAs (Decidable (∃ s ∈ l, s.has b))
 instance (l k : List Space) : Decidable (part l k) := inferInstanceAs (Decidable (∀ s ∈ l, ∃ t ∈ k, s.inside t))
 def Rights.within (r l : Rights) : Prop := (part r.read l.read) ∧ (part r.write l.write)
 instance (r l : Rights) : Decidable (r.within l) := inferInstanceAs (Decidable (_ ∧ _))
+/-- `q` has nothing that `r` does not have -/
+def Rights.partOf (q r : Rights) : Prop := (q.within r) ∧ (q.keys = true → r.keys = true) ∧ (q.screen = true → r.screen = true)
+/-- it may compute and print, no more -/
+def Rights.nothing (q : Rights) : Prop := (q.read = []) ∧ (q.write = []) ∧ (q.keys = false) ∧ (q.screen = false) ∧ (q.share = false)
+instance (q r : Rights) : Decidable (q.partOf r) := inferInstanceAs (Decidable (_ ∧ _))
+instance (q : Rights) : Decidable q.nothing := inferInstanceAs (Decidable (_ ∧ _))
 abbrev Block := List UInt8
 structure Cell where
   letter : UInt8
@@ -56,7 +63,7 @@ def serve (w : World) (who : Nat) (a : Ask) : World × Answer :=
     match a with
     | .read b => if may r.read b then (w, .data (w.disk b)) else (w, .refused)
     | .write b x => if may r.write b then ({ w with disk := fun c => if c = b then x else w.disk c }, .ok) else (w, .refused)
-    | .start q => if (q.within r) ∧ (q.keys = false) ∧ (q.screen = false) then ({ w with procs := w.procs ++ [q] }, .ok) else (w, .refused)
+    | .start q => if ((r.share = true) ∧ (q.partOf r)) ∨ (q.nothing) then ({ w with procs := w.procs ++ [q] }, .ok) else (w, .refused)
     | .flush => if r.write = [] then (w, .refused) else (w, .ok)
     | .wait ms =>
       if (r.keys = true) ∧ (ms ≤ 10000) then
@@ -89,6 +96,8 @@ def Safe (w : World) : Prop := (w.procs = []) ∧ (w.picture = blank)
 def Claim : Prop := ∀ (w : World) (r : Rights) (p : Program) (n : Nat), Safe w →
   (Safe (command w r p n) ∧ (command w r p n).limit = w.limit) ∧
   (∀ (b : Nat), ¬ may r.write b → (command w r p n).disk b = w.disk b) ∧
+  -- without `share`, whatever the program starts has no rights
+  (r.share = false → ∀ q ∈ (play p n { w with procs := [r] } []).1.procs.drop 1, q.nothing) ∧
   -- the same answers to the waits (`events`) and the same readable blocks: the same answers to all
   (∀ (u : World), u.events = w.events → u.rows = w.rows → u.cols = w.cols → (∀ (b : Nat), may r.read b → u.disk b = w.disk b) → (play p n { u with procs := [r] } []).2 = (play p n { w with procs := [r] } []).2)
 end Sandbox

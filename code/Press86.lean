@@ -200,11 +200,11 @@ section
 variable (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000) (same : ∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) (full : ∀ (q : Nat), (d 0 q).length = 512)
 include s0 made sem fit same full
 /-- **the assumptions of `kraken_typed_line` and `kraken_blind_line` hold together**: a machine, Kraken's state and the disks `d` in it, where Enter is pressed and the line `r:2 w:2 S a x` starts the program `S`. The disks may be any that have the mark, the partitions and the limits of Booted.lean in blocks 0 and 1 -/
-theorem enter_met : (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧ (Sys.Entered ⟨Sys.M0, d, Sys.x0⟩ ⟨Sys.M25, d, Sys.x25⟩ ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩ [83] [[97], [120]]) ∧
+theorem enter_met : (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧ (Sys.Entered ⟨Sys.M0, d, Sys.x0⟩ ⟨Sys.M25, d, Sys.x25⟩ ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩ [83] [[97], [120]]) ∧
     (Head ⟨Sys.M0, d, Sys.x0⟩ d (cpuOf (F := firm) (pressedOf comp Sys.M25 Sys.x25 s0)) ⟨Sys.M25, d, Sys.x25⟩ [] (out Sys.x25) Code.REC) ∧ (Is (F := firm) (pressedOf comp Sys.M25 Sys.x25 s0) (behind Code.loop) (cpuOf (F := firm) (pressedOf comp Sys.M25 Sys.x25 s0))) ∧ ((pressedOf comp Sys.M25 Sys.x25 s0).code = codeOf comp) := by
   obtain ⟨a, b, c, e⟩ := pressed_met s0 made sem fit (fun i o => (outside i o).1) (Sys.reached same) (show Sys.n8 Sys.M25 (Sys.CEL + 32) ≠ 8 by decide +kernel) (by decide +kernel); exact ⟨a, b, c, Sys.entered_met same full, e⟩
 /-- **those of `kraken_typed` too**: three rounds later the rights are given that the line means, and `sys` is in state 17 -/
-theorem typed_met : (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧ (Sys.Start ⟨Sys.M0, d, Sys.x0⟩) ∧ (Sys.phase ⟨Sys.M28, d, Sys.x28⟩ = 17) ∧ (Sys.typed Sys.x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩) ∧
+theorem typed_met : (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧ (Sys.Start ⟨Sys.M0, d, Sys.x0⟩) ∧ (Sys.phase ⟨Sys.M28, d, Sys.x28⟩ = 17) ∧ (Sys.typed Sys.x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩) ∧
     (Turn (F := firm) ⟨Sys.M0, d, Sys.x0⟩ ⟨Sys.M28, d, Sys.x28⟩ d (cpuOf (F := firm) (pressedOf comp Sys.M28 Sys.x28 s0))) ∧ (Is (F := firm) (pressedOf comp Sys.M28 Sys.x28 s0) (behind Code.loop) (cpuOf (F := firm) (pressedOf comp Sys.M28 Sys.x28 s0))) ∧ ((pressedOf comp Sys.M28 Sys.x28 s0).code = codeOf comp) := by
   obtain ⟨b0, R, f, k⟩ := Sys.given_met same full
   obtain ⟨a, b, c, H, I, e⟩ := pressed_met s0 made sem fit (fun i o => (outside i o).2) R (by rw [f]; decide) (by decide +kernel); exact ⟨a, b, c, b0, f, k, H, I, e⟩
@@ -213,7 +213,7 @@ theorem small_line_bad (j : Nat) : (¬ ClaimTypedLine (P := six) (B := small) (c
   obtain ⟨_, _, _, T, H, I, hc⟩ := enter_met s0 made sem fit same full
   obtain ⟨_, _, _, b, f, k, H', I', hc'⟩ := typed_met s0 made sem fit same full
   refine ⟨typed_line_bad (r := ⟨pressedOf comp Sys.M25 Sys.x25 s0, d⟩) T (.inl rfl) (.inl rfl) H I hc j 0 0 (by decide), ?_, typed_bad (r := ⟨pressedOf comp Sys.M28 Sys.x28 s0, d⟩) b H' f I' hc' j 0 0 (by rw [k]; decide)⟩
-  have no : ¬ Sandbox.may (Sys.shared ⟨Sys.M25, d, Sys.x25⟩ ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩).read 2999 := fun h => by
+  have no : ¬ Sandbox.may (Sys.shared ⟨Sys.M25, d, Sys.x25⟩ ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩).read 2999 := fun h => by
     have b : Sys.begin1 (d 0 0) = 8 := by rw [same 0 (by decide)]; decide +kernel
     have h := Sys.file_may.1 h; unfold Sys.In1 at h; rw [Sys.at_blocks same, show Sys.n8 (Sys.State.mem ⟨Sys.M25, d, Sys.x25⟩) (Sys.CEL + 72) = 0 from Sys.at_disk] at h
     rcases h with h | h | h

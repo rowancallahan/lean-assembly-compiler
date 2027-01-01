@@ -29,17 +29,17 @@ theorem seen (a : Asks b s j) : Seen s j := by
   have k := fun (k : UInt64) hk => rg_at a.start a.rounds a.who f k hk
   obtain ⟨_, _, _, _, G⟩ := (Sys.always a.rounds a.start).good
   have r7 := k 7 (by decide)
-  have sh : Sys.shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC j + 832, 464) := by rw [a.who]; unfold Sys.shows; exact if_pos f
+  have sh : Sys.shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC j + 832, 472) := by rw [a.who]; unfold Sys.shows; exact if_pos f
   have h : ∀ i, i < 272 → Sys.look s.next (704 + i) = s.mem (ROW j + i) := fun i hi => by
-    have := G.shown (192 + i) (by rw [sh]; show _ < 464; omega); rw [sh] at this
+    have := G.shown (192 + i) (by rw [sh]; show _ < 472; omega); rw [sh] at this
     rw [show 704 + i = 512 + (192 + i) by omega, this]; congr 1; show PRC j + 832 + (192 + i) = _; unfold ROW; omega
   obtain ⟨r1, _⟩ := G.inv.rows j (by omega)
   obtain ⟨e, f'⟩ := Sys.table_congr (fun i hi => (h i hi).symm) r1
   have n1 : (Sys.l8 s.next 704).toNat ≤ 8 := by rw [Sys.l8_look s.next 704 (by decide)]; exact f'.1
   have n2 : (Sys.l8 s.next 712).toNat ≤ 8 := by rw [Sys.l8_look s.next 712 (by decide)]; exact f'.2
-  have rr : Sys.rights' s.next = table s.mem (ROW j) := (Sys.table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1.trans e.symm
-  have rd : (table s.mem (ROW j)).read = Sys.spaces (Sys.l8 s.next 704).toNat s.next 720 := by rw [← rr]; rfl
-  have wr : (table s.mem (ROW j)).write = Sys.spaces (Sys.l8 s.next 712).toNat s.next 848 := by rw [← rr]; rfl
+  have rr := (Sys.table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1.trans e.symm
+  have rd : (table s.mem (ROW j)).read = Sys.spaces (Sys.l8 s.next 704).toNat s.next 720 := by rw [← rr]
+  have wr : (table s.mem (ROW j)).write = Sys.spaces (Sys.l8 s.next 712).toNat s.next 848 := by rw [← rr]
   refine ⟨j3, c14, k 0 (by decide), k 6 (by decide), r7, ?_, ?_, ?_, ?_⟩
   · have c9 : g s.next 9 = UInt64.ofNat (n8 s.mem (CEL + 8 * 9)) := cg 9 (by decide)
     rw [c9, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (Sys.n8_lt _ _)]

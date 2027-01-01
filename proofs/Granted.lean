@@ -28,6 +28,30 @@ theorem few_typed {l : Sandbox.Layout} {text : List UInt8} {k : Rights} {w : San
   · rename_i e; split at h
     · cases h; unfold Sandbox.allRights at e; split at e <;> exact few_rights _ _ _ _ (by simp) (by simp) e
     · cases h
+/-- nobody gets `screen:` from a line today -/
+theorem same_screen {l : Sandbox.Layout} : ∀ (ws : List Sandbox.Word) (k k' : Rights) (r : List Sandbox.Word), Sandbox.rights l ws k = some (k', r) → k'.screen = k.screen := by
+  intro ws; induction ws with
+  | nil => intro k k' r h; unfold Sandbox.rights at h; cases h; rfl
+  | cons w ws ih =>
+    intro k k' r h; unfold Sandbox.rights at h; split at h
+    · split at h
+      · cases h
+      · split at h
+        · exact (ih _ _ _ h).trans rfl
+        · split at h
+          · exact (ih _ _ _ h).trans rfl
+          · cases h
+    · cases h; rfl
+theorem typed_screen {l : Sandbox.Layout} {text : List UInt8} {k : Rights} {w : Sandbox.Word} {ws : List Sandbox.Word} (h : Sandbox.line l text = .runs k w ws) : k.screen = false := by
+  unfold Sandbox.line Sandbox.meaning at h; split at h
+  · cases h
+  · cases h
+  · rename_i e; split at h
+    · cases h; unfold Sandbox.allRights at e; exact same_screen _ _ _ _ e
+    · cases h
+/-- a table and its word say all of the rights -/
+theorem table_word {m : Mem} {a w : Nat} {k : Rights} (t : table m a = flat k) (e : n8 m w = wordOf k) (s : k.screen = false) : rightsIn m a w = k := by
+  obtain ⟨r, u, x, y, z⟩ := k; change y = false at s; subst s; unfold rightsIn; rw [t, e]; cases x <;> cases z <;> simp [flat, wordOf]
 /-- the other direction of `whole_of` -/
 theorem whole_to (n : Nat) : ∀ (x : List UInt8) (p k l z : UInt64), k.toNat < n → z ≠ 0 → Whole l.toNat z.toNat (spaces k.toNat x p) → whole n x p k l z = 1 := by
   induction n with

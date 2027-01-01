@@ -262,8 +262,7 @@ theorem line_there {b s t u : State} (B : Start b) (r : Rounds b s) (f : phase s
     exact ((List.take_append_drop _ _).symm).trans (by rw [tk])
   have g10 : (g u.next 10).toNat = n8 s.mem (CEL + 80) := (cell Gu 10 (by decide)).trans c10
   have same : Sandbox.meaning (layIn u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s) := by
-    unfold Sandbox.line Sandbox.meaning Sandbox.allRights; rw [rights_same (l := layIn u.next) (l' := layoutOf s) (fun k k1 k4 => ?_) g10, rights_same (l := layIn u.next) (l' := layoutOf s) (fun k k1 k4 => ?_) g10]
-    all_goals (unfold layoutOf; rw [G.inv.ours]; exact lay_table (fun i hi => by rw [h2 i hi, dt]) k k1 k4)
+    unfold Sandbox.line Sandbox.meaning Sandbox.allRights; have e := rights_same (l := layIn u.next) (l' := layoutOf s) (fun k k1 k4 => by unfold layoutOf; rw [G.inv.ours]; exact lay_table (fun i hi => by rw [h2 i hi, dt]) k k1 k4) g10; simp only [e]
   exact ⟨d, L, _, G, Gu, (cell Gu 4 (by decide)).trans p6, g10, here, pl, same, by omega, fun i hi => by rw [h1 i hi, h3 i hi], by rw [h13, w1]; rfl, fun i hi => by rw [h2 i hi, dt, G.inv.ours], fun e q => (du e q).trans (dt e q)⟩
 /-- **What is typed is what is given.** `s`: `sys` waits for a key (state 3), and the key is Enter (13); `lineOf s`: the letters up to now, 1 to 200, none of them 0. Three rounds later: if the line means (spec/Typing.lean) that a program runs with the rights `k`, then `sys` is in state 17, where `machine_typed` begins, and the typed rights are `k`. In all other cases the prompt is back. -/
 theorem typed_line {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)

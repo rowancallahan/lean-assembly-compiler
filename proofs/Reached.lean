@@ -46,7 +46,7 @@ omit same in
 /-- what is typed -/
 theorem at_line : lineOf ⟨M25, d, x25⟩ = "r:2 w:2 S a x".toUTF8.toList := by show slice M25 LIN (n8 M25 (CEL + 96)) = _; decide +kernel
 /-- it means: the program `S` runs with the words `a` and `x`, and may read and write partition 2 -/
-theorem at_means : Sandbox.line (layoutOf ⟨M25, d, x25⟩) (lineOf ⟨M25, d, x25⟩) = .runs ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩ [83] [[97], [120]] := by
+theorem at_means : Sandbox.line (layoutOf ⟨M25, d, x25⟩) (lineOf ⟨M25, d, x25⟩) = .runs ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩ [83] [[97], [120]] := by
   rw [at_line]; unfold layoutOf; dsimp only; rw [at_disk, at_last, show d (0 % 4294967296) 0 = mark0 from same 0 (by decide)]; decide +kernel
 theorem at_part (q : Nat) : part1 ⟨M25, d, x25⟩ q = d 0 (8 + q) := by
   unfold part1; dsimp only; rw [at_disk, show d (0 % 4294967296) 0 = mark0 from same 0 (by decide), show begin1 mark0 = 8 by decide +kernel]

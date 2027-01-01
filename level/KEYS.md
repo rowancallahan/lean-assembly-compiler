@@ -83,6 +83,14 @@ My own hours, guessed from what earlier pieces took (the clock in `serves` and t
 
 It is done in two steps: **keys and waiting first**, about two thirds, each with its own full run; then the screen. Steps 1 and 2 can begin as soon as the sentences stand; spec/Sandbox.lean and `Believed` are changed only after the owner has read them word for word.
 
+## Passing on rights: `share:`
+Typed behind `keys:` and before `r:` and `w:`. A program with it may give its rights, all or a part of them, `share:` included, to the programs that it starts. Without it a program that it starts has no right at all: no block, no key. Nobody gives what it does not have. The parent keeps its own.
+
+**What a person should know who types both, `keys: share:`**: a program can give `keys:` to a program that it starts, also to one that it has read from the disk, and the parent stands still meanwhile. Then the child gets what is typed: also what was meant for the parent, a password for example. Nothing on the screen says which of the two is asking. The keys belong to the command: who asks next gets the next key, parent or child, and what the system keeps (8 keys at most) is handed to whoever asks. A parent that does not want this must not give `keys:` on. And a child may ask again and again, 10 seconds from each wait, so it may live until Ctrl+C; the parent waits for so long.
+* Ctrl+C is never handed over, to a child as little as to the parent. It ends the whole command, parent and children, also while a child waits.
+* `screen:` cannot be typed yet, and a START that asks for it is refused: the word in the request may be 0 to 3.
+* Where the rights lie: a table and one word behind it for each process (`rightsOf`, proofs/Rounds.lean). No program can write there.
+
 ## For later
 **Rights that change while a program runs** (the owner's wish, "probably much much later"): for example one that expires. Then the next request is refused, and nothing else happens ("just refuse next request is all"). Nothing is built for it.
 

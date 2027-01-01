@@ -15,7 +15,9 @@ def spaces : Nat → List UInt8 → UInt64 → List Space
   | 0, _, _ => []
   | k + 1, x, p => ⟨(l8 x p).toNat, (l8 x (p + 8)).toNat⟩ :: spaces k x (p + 16)
 /-- the rights of the process that asks, as they stand in the input of `sys` -/
-def rights' (x : List UInt8) : Rights := ⟨spaces (l8 x 704).toNat x 720, spaces (l8 x 712).toNat x 848, false, false⟩
+def rights' (x : List UInt8) : Rights := ⟨spaces (l8 x 704).toNat x 720, spaces (l8 x 712).toNat x 848, decide ((l8 x 976).toNat % 2 = 1), false, decide ((l8 x 976).toNat / 2 % 2 = 1)⟩
+/-- which blocks: only the spaces count -/
+theorem spaces_within {r w : List Space} {a b c a' b' c' : Bool} {L : Rights} (h : (⟨r, w, a, b, c⟩ : Rights).within L) : (⟨r, w, a', b', c'⟩ : Rights).within L := ⟨h.1, h.2⟩
 /-- an order to write comes only if `W` (a process has just asked), is for our disk, for the block that the process asked for (request 2, block in rdi), and it has the right -/
 def Fair (W : Prop) (x : List UInt8) (r : Rec) : Prop := r.1 = 6 → (W) ∧ (r.2.1 = g x 9) ∧ (r.2.2.1 = rg x 7) ∧ (r.2.2.2 = rg x 7 >>> 32) ∧ (rg x 0 = 2) ∧ (Sandbox.may (rights' x).write (rg x 7).toNat)
 def Made (W : Prop) (x o : List UInt8) : Prop := ∃ l : List Rec, (o = l.flatMap enc) ∧ (∀ r ∈ l, (r.1.toNat < 256) ∧ (Fair W x r))
@@ -186,7 +188,7 @@ theorem rights_m (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Made W x o �
                  · repeat' split
                    all_goals first | with_reducible exact bad_m _ h | with_reducible exact ih _ _ _ _ (pk_m _ _ (pk_m _ _ h))
                  · exact name_m _ (pk_m _ _ (pk_m _ _ h))
-theorem front_m (h : Made W x o) : Made W x (front x o) := by unfold front; split; exact rights_m _ _ _ _ _ (ce_m _ _ h); exact rights_m _ _ _ _ _ h
+theorem front_m (h : Made W x o) : Made W x (front x o) := by unfold front; exact rights_m _ _ _ _ _ (ce_m _ _ h)
 theorem again_m (h : Made W x o) : Made W x (again x o) := by unfold again; split; exact front_m h; exact halt_m h
 theorem line_m (h : Made W x o) : Made W x (line x o) := by unfold line; made
 theorem fat_m (h : Made W x o) : Made W x (fat x o) := by unfold fat; dsimp only; have h' := empty_m h; made
@@ -248,7 +250,7 @@ theorem asks_m (w : W) (h : Made W x o) : Made W x (asks x o) := by
   · exact answer_m _ h
 theorem child_m (h : Made W x o) : Made W x (child x o) := by
   unfold child; dsimp only; split
-  · exact begin_m _ _ (cp_m _ _ _ (cp_m _ _ _ (cp_m _ _ _ (zer_m _ _ h))))
+  · exact begin_m _ _ (pk_m _ _ (cp_m _ _ _ (cp_m _ _ _ (cp_m _ _ _ (zer_m _ _ h)))))
   · exact answer_m _ h
 theorem left_m (w : W) (h : Made W x o) : Made W x (left x o) := by
   have q : Made W x (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by made
@@ -357,31 +359,63 @@ theorem writes (x o : List UInt8) (w : Sandbox.World) (who : Nat) (d : Sandbox.B
   rw [asks_2 x o k, no_own p, show Sandbox.serve w who (.write (rg x 7).toNat d) = if Sandbox.may (rights' x).write (rg x 7).toNat then ({ w with disk := fun c => if c = (rg x 7).toNat then d else w.disk c }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
 /-- the rights that the starter wants to give -/
-def wanted (x : List UInt8) : Rights := ⟨spaces (l8 x 1008).toNat x 1024, spaces (l8 x 1016).toNat x 1152, false, false⟩
-/-- the rest of what `child` looks at: addresses, lengths, at most 8 rights of each kind -/
-def Sound (x : List UInt8) : Prop := (g x 14 < 3) ∧ (spot x (g x 14) (l8 x 976) (l8 x 984) 0 ≠ 0) ∧ (spot x (g x 14) (l8 x 992) (l8 x 1000) 0 ≠ 0) ∧ (l8 x 984 ≤ 0x1FF000) ∧ (l8 x 1000 ≤ 0x100000) ∧ (l8 x 1008 ≤ 8) ∧ (l8 x 1016 ≤ 8)
+def wanted (x : List UInt8) : Rights := ⟨spaces (l8 x 1016).toNat x 1032, spaces (l8 x 1024).toNat x 1160, decide ((l8 x 1288).toNat % 2 = 1), false, decide ((l8 x 1288).toNat / 2 % 2 = 1)⟩
+/-- the rest of what `child` looks at: addresses, lengths, at most 8 rights of each kind, no other bits in the word of the rights -/
+def Sound (x : List UInt8) : Prop := (g x 14 < 3) ∧ (spot x (g x 14) (l8 x 984) (l8 x 992) 0 ≠ 0) ∧ (spot x (g x 14) (l8 x 1000) (l8 x 1008) 0 ≠ 0) ∧ (l8 x 992 ≤ 0x1FF000) ∧ (l8 x 1008 ≤ 0x100000) ∧ (l8 x 1016 ≤ 8) ∧ (l8 x 1024 ≤ 8) ∧ ((l8 x 1288).toNat ≤ 3)
+theorem spaces_none {n : Nat} {x : List UInt8} {p : UInt64} : (spaces n x p = []) ↔ (n = 0) := by cases n <;> simp [spaces]
+/-- **`mayGive` is the rule for the other rights**: with the look at the spaces it says what `serve` says -/
+theorem gives_iff (x : List UInt8) (w : (l8 x 1288).toNat ≤ 3) : (((wanted x).within (rights' x)) ∧ (mayGive x = 1)) ↔ (((rights' x).share = true) ∧ ((wanted x).partOf (rights' x))) ∨ ((wanted x).nothing) := by
+  have n0 : ¬ (3 : UInt64) < l8 x 1288 := fun h => by have := UInt64.lt_iff_toNat_lt.1 h; simp only [UInt64.reduceToNat] at this; omega
+  have z : ∀ (y : UInt64), (y = 0) ↔ (y.toNat = 0) := fun y => ⟨fun h => by rw [h]; rfl, fun h => UInt64.toNat_inj.1 h⟩
+  have s : ((l8 x 976 / 2 % 2 == 1) = true) ↔ ((l8 x 976).toNat / 2 % 2 = 1) := by rw [beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_mod, UInt64.toNat_div]; rfl
+  have k : (l8 x 1288 % 2 ≤ l8 x 976 % 2) ↔ ((l8 x 1288).toNat % 2 ≤ (l8 x 976).toNat % 2) := by rw [UInt64.le_iff_toNat_le, UInt64.toNat_mod, UInt64.toNat_mod]; rfl
+  unfold mayGive; rw [if_neg n0]
+  by_cases c : (l8 x 976).toNat / 2 % 2 = 1
+  · rw [if_pos (s.2 c)]
+    have sh : (rights' x).share = true := by unfold rights'; simp [c]
+    constructor
+    · rintro ⟨a, b⟩; refine .inl ⟨sh, a, fun q => ?_, fun q => absurd q (by unfold wanted; simp)⟩
+      split at b
+      · rename_i l; have l := k.1 l; unfold wanted at q; unfold rights'; simp only [decide_eq_true_eq] at q ⊢; omega
+      · exact absurd b (by decide)
+    · intro h; have p : (wanted x).partOf (rights' x) := h.elim (·.2) Sandbox.nothing_part
+      refine ⟨p.1, if_pos (k.2 ?_)⟩
+      have q := p.2.1; unfold wanted rights' at q; simp only [decide_eq_true_eq] at q; omega
+  · rw [if_neg (mt s.1 c)]
+    have sh : ¬ (rights' x).share = true := by unfold rights'; simp [c]
+    have t : ((l8 x 1288 == 0 && l8 x 1016 == 0 && l8 x 1024 == 0) = true) ↔ ((wanted x).nothing) := by
+      simp only [Bool.and_eq_true, beq_iff_eq, z]; unfold Sandbox.Rights.nothing wanted; simp only [spaces_none, decide_eq_false_iff_not]
+      constructor
+      · rintro ⟨⟨a, b⟩, c⟩; exact ⟨b, c, by omega, trivial, by omega⟩
+      · rintro ⟨b, c, a1, _, a2⟩; exact ⟨⟨by omega, b⟩, c⟩
+    constructor
+    · rintro ⟨_, b⟩; split at b
+      · rename_i q; exact .inr (t.1 q)
+      · exact absurd b (by decide)
+    · intro h; have q := h.resolve_left fun h => sh h.1; exact ⟨(Sandbox.nothing_part q).1, if_pos (t.2 q)⟩
 /-- request 4: another process begins exactly if `serve` says yes; else -13 -/
 theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w who) (s : Sound x) :
-    child x o = answered (Sandbox.serve w who (.start (wanted x))).2 (begin' x (g x 14 + 1) (l8 x 1000) (cp x (pRC x (g x 14) + 1328) (pRC x (g x 14 + 1) + 1024) 272 (cp x (spot x (g x 14) (l8 x 992) (l8 x 1000) 0) (mEM x (g x 14 + 1) + 0x200000) (l8 x 1000)
-          (cp x (spot x (g x 14) (l8 x 976) (l8 x 984) 0) (mEM x (g x 14 + 1)) (l8 x 984) (zer x (mEM x (g x 14 + 1)) 0x4000000 o))))) (answer x (0 - 13) o) := by
-  obtain ⟨s0, s1, s2, s3, s4, s5, s6⟩ := s; have n5 := UInt64.le_iff_toNat_le.1 s5; have n6 := UInt64.le_iff_toNat_le.1 s6; simp only [UInt64.reduceToNat] at n5 n6
-  have e := part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by have := h.2.1; omega) (by omega); have f := part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by have := h.2.2; omega) (by omega)
-  rw [show Sandbox.serve w who (.start (wanted x)) = if (wanted x).within (rights' x) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]; simp only [show (wanted x).keys = false from rfl, show (wanted x).screen = false from rfl, and_self, and_true]]
+    child x o = answered (Sandbox.serve w who (.start (wanted x))).2 (begin' x (g x 14 + 1) (l8 x 1008) (pk x (pRC x (g x 14 + 1) + 1296) (l8 x 1288) (cp x (pRC x (g x 14) + 1336) (pRC x (g x 14 + 1) + 1024) 272 (cp x (spot x (g x 14) (l8 x 1000) (l8 x 1008) 0) (mEM x (g x 14 + 1) + 0x200000) (l8 x 1008)
+          (cp x (spot x (g x 14) (l8 x 984) (l8 x 992) 0) (mEM x (g x 14 + 1)) (l8 x 992) (zer x (mEM x (g x 14 + 1)) 0x4000000 o)))))) (answer x (0 - 13) o) := by
+  obtain ⟨s0, s1, s2, s3, s4, s5, s6, s7⟩ := s; have n5 := UInt64.le_iff_toNat_le.1 s5; have n6 := UInt64.le_iff_toNat_le.1 s6; simp only [UInt64.reduceToNat] at n5 n6
+  have e := part_iff 9 x 720 (l8 x 704) 1032 (l8 x 1016) (by have := h.2.1; omega) (by omega); have f := part_iff 9 x 848 (l8 x 712) 1160 (l8 x 1024) (by have := h.2.2; omega) (by omega)
+  have g' := gives_iff x s7
+  rw [show Sandbox.serve w who (.start (wanted x)) = if (((rights' x).share = true) ∧ ((wanted x).partOf (rights' x))) ∨ ((wanted x).nothing) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   delta child; extract_lets i c n p q
-  have why : (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) = (0 - 13 : UInt64) := by
+  have why : (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1016 ≤ 8 && l8 x 1024 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) = (0 - 13 : UInt64) := by
     rw [if_pos (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨⟨s3, s4⟩, s5⟩, s6⟩), if_neg (by simpa using s1)]; exact no_own s2
   rw [why]
   refine pick ⟨fun q => ?_, fun q => ?_⟩ rfl
-  · simp only [Bool.and_eq_true, beq_iff_eq] at q; exact ⟨e.1 q.1.2, f.1 q.2⟩
-  · simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq]; exact ⟨⟨⟨⟨⟨⟨⟨⟨s0, s1⟩, s2⟩, s3⟩, s4⟩, s5⟩, s6⟩, e.2 q.1⟩, f.2 q.2⟩
+  · simp only [Bool.and_eq_true, beq_iff_eq] at q; exact g'.1 ⟨⟨e.1 q.1.1.2, f.1 q.1.2⟩, q.2⟩
+  · have q := g'.2 q; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq]; exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨s0, s1⟩, s2⟩, s3⟩, s4⟩, s5⟩, s6⟩, e.2 q.1.1⟩, f.2 q.1.2⟩, q.2⟩
 /-! ## What is typed -/
 /-- what was typed, and the limits of the disk, in the input of `grant` -/
-def typed (x : List UInt8) : Rights := ⟨spaces (l8 x 512).toNat x 528, spaces (l8 x 520).toNat x 656, false, false⟩
-def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces (l8 x 792).toNat x 928, false, false⟩
+def typed (x : List UInt8) : Rights := ⟨spaces (l8 x 512).toNat x 528, spaces (l8 x 520).toNat x 656, false, false, false⟩
+def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces (l8 x 792).toNat x 928, false, false, false⟩
 /-- the rights that were typed become those of process 0 only if they are within the limits, and those to write are whole physical sectors -/
 theorem grants (x o : List UInt8) (h1 : (l8 x 784).toNat ≤ 8) (h2 : (l8 x 792).toNat ≤ 8) :
     grant x o = if (l8 x 512 ≤ 8) ∧ (l8 x 520 ≤ 8) ∧ ((typed x).within (limit x)) then
-      (if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else prompt x (say x 21 (g x 27) 12 o)) else bad x 7 o := by
+      (if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then ask x 12 (pk x (pRC x 0 + 1296) (g x 28) (cp x (nEW x) (pRC x 0 + 1024) 272 o)) else prompt x (say x 21 (g x 27) 12 o)) else bad x 7 o := by
   have key : ∀ {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d], (c ↔ d) → (if c then yes else no) = (if d then yes else no) := by
     intro yes no c d _ _ e; by_cases q : c
     · rw [if_pos q, if_pos (e.1 q)]

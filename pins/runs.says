@@ -500,6 +500,99 @@ Sand.Bytes.since_first
         Sand.Bytes.Counted j t v →
           Sand.Home9 j' v.mem v.disk t' → Deal.Late t'.mem j' → 200 * UInt64.ofNat (Sys.n8 t.mem (Sys.CEL + 48)) < UInt64.ofNat (Sys.kept t'.mem j' 22) - UInt64.ofNat (Sys.kept t.mem j 22)
 
+Sand.Bytes.no_right_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    Sys.kept t.mem j 18 = 128 →
+      Sys.kept t.mem j 0 = 6 → Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 = 1 → (Sys.rightsOf t.mem j).keys = Bool.false → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
+Sand.Bytes.made_up_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {p : Nat → Sand.Bytes.Real} {m e d j k : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    Sys.kept t.mem j 18 = 128 →
+      Sys.kept t.mem j 0 = 6 →
+        Sand.Bytes.Enters j v r →
+          Sys.kept v.mem j 0 = 1 →
+            Sys.kept v.mem j 2 = k → ¬Deal.Lay t.mem k → ¬Sand.Bytes.Struck p m e k ∨ k / 65536 = 3 → ¬Sand.Bytes.Served fails (Sand.Bytes.Reported p m e) silent gone full b d j t r
+
+Sand.Bytes.keeps_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {p : Nat → Sand.Bytes.Real} {m e k : Nat} {t v : Sys.State},
+  k ≠ 0 → ¬Deal.Lay t.mem k → Deal.Lay v.mem k → ¬Sand.Bytes.Struck p m e k ∨ k / 65536 = 3 → ¬Sand.Bytes.KeysStay (Sand.Bytes.Reported p m e) t v
+
+Sand.Bytes.hasty_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full : Prop} {found : Nat → Prop} {p : Nat → Sand.Bytes.Real} {m e d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    Sys.kept t.mem j 18 = 128 →
+      Sys.kept t.mem j 0 = 6 →
+        Deal.MayWait t.mem j →
+          Sys.kept t.mem j 7 ≠ 0 →
+            Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 = 0 → ¬Sand.Bytes.Rested p m e → ¬Sand.Bytes.Served fails found (Sand.Bytes.Silent p b m e (Sys.kept t.mem j 7)) gone full b d j t r
+
+Sand.Bytes.blindly_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {p : Nat → Sand.Bytes.Real} {m e d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    Sys.kept t.mem j 18 = 128 →
+      Sys.kept t.mem j 0 = 6 →
+        Deal.MayWait t.mem j → Sand.Bytes.Enters j v r → (∀ (k : Nat), ¬Sand.Bytes.Struck p m e k) → ¬Sand.Bytes.Served fails (Sand.Bytes.Reported p m e) silent gone full b d j t r
+
+Sand.Bytes.forever_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+  (∀ (i : Nat) (v : Sys.State), ¬Sand.Bytes.Enters i v r) → ¬Sand.Bytes.Ended b r → ¬Sand.Bytes.Stopped r → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
+Sand.Bytes.child_forever_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+  Sys.kept t.mem (j + 1) 0 = 6 →
+    (∀ (i : Nat) (v : Sys.State), ¬Sand.Bytes.Enters i v r) → ¬Sand.Bytes.Ended b r → ¬Sand.Bytes.Stopped r → ¬Sand.Bytes.Served fails found silent gone full b d (j + 1) t r
+
+Sand.Bytes.start_gives
+∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real} {q' : Sandbox.Rights},
+  Sand.Bytes.Away r.cpu.code →
+    j ≤ 3 →
+      Sys.kept t.mem j 0 = 4 →
+        Sys.kept t.mem j 18 = 128 →
+          Sand.Bytes.Enters (j + 1) v r →
+            Sys.rightsOf v.mem (j + 1) = q' →
+              Sand.Bytes.Served fails found silent gone full b d j t r →
+                ((Sys.rightsOf t.mem j).share = Bool.true ∧ q'.partOf (Sys.rightsOf t.mem j) ∨ q'.nothing) ∧
+                  Sys.n8 t.mem (Sys.lay j (Sys.kept t.mem j 7) + 304) ≤ 3 ∧ Sys.n8 v.mem (Sys.WORD j) = Sys.n8 t.mem (Sys.WORD j)
+
+Sand.Bytes.unshared_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    j ≤ 3 →
+      Sys.kept t.mem j 0 = 4 →
+        Sys.kept t.mem j 18 = 128 →
+          Sand.Bytes.Enters (j + 1) v r → (Sys.rightsOf t.mem j).share = Bool.false → ¬(Sys.rightsOf v.mem (j + 1)).nothing → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
+Sand.Bytes.more_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    j ≤ 3 →
+      Sys.kept t.mem j 0 = 4 →
+        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → ¬(Sys.rightsOf v.mem (j + 1)).partOf (Sys.rightsOf t.mem j) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
+Sand.Bytes.keyless_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    j ≤ 3 →
+      Sys.kept t.mem j 0 = 4 →
+        Sys.kept t.mem j 18 = 128 →
+          Sand.Bytes.Enters (j + 1) v r → (Sys.rightsOf t.mem j).keys = Bool.false → (Sys.rightsOf v.mem (j + 1)).keys = Bool.true → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
+Sand.Bytes.parent_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    j ≤ 3 →
+      Sys.kept t.mem j 0 = 4 →
+        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → Sys.n8 v.mem (Sys.WORD j) ≠ Sys.n8 t.mem (Sys.WORD j) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
+Sand.Bytes.word_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    j ≤ 3 →
+      Sys.kept t.mem j 0 = 4 →
+        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → 3 < Sys.n8 t.mem (Sys.lay j (Sys.kept t.mem j 7) + 304) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+
 Sand.Bytes.Believed.stands
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
   {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState} {d : Sand.Disks} {p : Nat → Sand.Bytes.Real},
@@ -554,10 +647,11 @@ Sand.Bytes.whole_run
             Sand.Bytes.Unending (fun k => Sand.Bytes.Plays (K k)) (Sand.Bytes.ableOf comp s0) Disk1.disk p ∧
               ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
                 ∃ m b t,
-                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
+                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83]
+                      [[97], [120]] ∧
                     Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList ∧
                       ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
                         ∃ e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3,
-                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
+                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false }
                             (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3))
 

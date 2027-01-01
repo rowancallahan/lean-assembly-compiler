@@ -142,26 +142,26 @@ theorem returns {L : Prop} {s t : Sys.State} {D j : Nat} {d : Disks} {c0 c : Cpu
       have a4 := a3.symm.trans b3; exact k3 (UInt64.toNat_inj.1 (by simp only [UInt64.reduceToNat, Nat.reduceMod] at a4 ⊢; omega))
     · exact h
   obtain ⟨x, o2, x3, e2, w⟩ := cut
-  have e3 : Sys.go t.next x o2 = o2 ++ (Sys.enc (9, UInt64.ofNat (Sys.PRC x.toNat), UInt64.ofNat (Sys.TAB x.toNat), 0) ++ Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 464 []) := by
+  have e3 : Sys.go t.next x o2 = o2 ++ (Sys.enc (9, UInt64.ofNat (Sys.PRC x.toNat), UInt64.ofNat (Sys.TAB x.toNat), 0) ++ Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 472 []) := by
     have a1 : Sys.pRC t.next x = UInt64.ofNat (Sys.PRC x.toNat) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_ofNat']; unfold Sys.pRC Sys.PRC; rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega)
     have a2 : Sys.tAB t.next x = UInt64.ofNat (Sys.TAB x.toNat) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_ofNat']; unfold Sys.tAB Sys.TAB; rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega)
     unfold Sys.go; rw [nxt_behind, Sys.rcd_eq, a1, a2, List.append_assoc]
-  obtain ⟨n1, n2⟩ := enc_nine x.toNat (by omega) (Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 464 [])
+  obtain ⟨n1, n2⟩ := enc_nine x.toNat (by omega) (Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 472 [])
   have ev2 : o2.length % 16 = 0 := by
     have h := congrArg List.length (whole.symm.trans (e2.trans e3)); rw [List.length_append, List.length_append, List.length_append, Sys.enc_length] at h
     rw [nxt_len] at h; have a1 := H.even; have a2 := H.even'
     generalize o.length = n1 at h a1; generalize r.length = n2 at h a2; generalize o2.length = n3 at h ⊢; omega
   obtain ⟨rfl, er⟩ := one_nine (show Sys.Takes.Sized L t.next 1 (o ++ r) by rw [← whole]; exact sz) (whole.symm.trans (e2.trans e3)) H.even ev2 k9 n1
   have jx : x.toNat = j := by rw [er, n2] at ea; unfold Sys.PRC at ea; omega
-  have rest : r.drop 16 = Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 464 [] := by rw [er, List.drop_append_of_le_length (by rw [Sys.enc_length]; omega), List.drop_of_length_le (by rw [Sys.enc_length]; omega), List.nil_append]
+  have rest : r.drop 16 = Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 472 [] := by rw [er, List.drop_append_of_le_length (by rw [Sys.enc_length]; omega), List.drop_of_length_le (by rw [Sys.enc_length]; omega), List.nil_append]
   have c14 : Sys.n8 (view c0.mem) (Sys.CEL + 112) = j := (w _ H.done).trans jx
-  have ne : r.drop 16 ≠ [] := by rw [rest]; intro z; have h := nxt_len t.next 8 (Sys.pRC t.next x + 832) 464; rw [z] at h; cases h
+  have ne : r.drop 16 ≠ [] := by rw [rest]; intro z; have h := nxt_len t.next 8 (Sys.pRC t.next x + 832) 472; rw [z] at h; cases h
   have tail : Sys.Takes.Sized False t.next 1 (r.drop 16) := by rw [rest]; exact (Sys.Takes.nxt_z _ (by num_) (by decide) Sys.Takes.nil_z).more
   refine (lap (L := False) (o0 := o ++ r.take 16) (u := ⟨view c1.mem, d', t.next⟩) (D := D) b box our few wh (r.drop 16).length (by omega) ne tail (o := []) (by rw [List.append_nil]; exact N) (.nil _) (.nil _)).bind ?_
   rintro Z2 le2 d2 l2 c2 (⟨i, o1, r1, _, _, _, _, _, h3, h4, ⟨h5, _⟩, _⟩ | ⟨y, o1, lo, rfl, h4, h5, h6, _, h7⟩ | ⟨_, _, h4, h5, _⟩)
   · have := (one_nine (show Sys.Takes.Sized L t.next 1 (((o ++ r.take 16) ++ o1) ++ r1) by rw [← h3]; exact sz) (h3.symm.trans whole) h4 H.even h5 k9).1
     have := congrArg List.length this; rw [List.length_append, List.length_append, List.length_take] at this; omega
-  · have eo : o1 = Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 464 [] := by
+  · have eo : o1 = Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 472 [] := by
       rw [← rest]; refine List.append_cancel_left (as := o ++ r.take 16) ?_; rw [← h5, whole, List.append_assoc, List.take_append_drop]
     rw [eo] at h6; have mk := Sys.nxt_marks (by decide) h6.log; obtain ⟨u, g1, F1⟩ := Sys.nxt_far (by decide) h6.log; obtain ⟨rfl, _⟩ := Sys.log_nil g1
     have Q := F1.quiet

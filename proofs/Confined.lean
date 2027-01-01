@@ -24,6 +24,8 @@ theorem may_part (l k : List Space) (b : Nat) (h : part l k) (m : may l b) : may
 theorem part_trans (l k j : List Space) (h : part l k) (i : part k j) : part l j := by
   intro s hs; obtain ⟨t, ht, a, b⟩ := h s hs; obtain ⟨u, hu, c, d⟩ := i t ht; exact ⟨u, hu, by omega, by omega⟩
 theorem part_self (l : List Space) : part l l := fun s hs => ⟨s, hs, Nat.le_refl _, Nat.le_refl _⟩
+theorem nothing_part {q r : Rights} (h : q.nothing) : q.partOf r := by
+  obtain ⟨a, b, c, d, _⟩ := h; unfold Rights.partOf Rights.within part; rw [a, b, c, d]; simp
 /-- all processes have rights within `r` -/
 def All (w : World) (r : Rights) : Prop := ∀ q ∈ w.procs, q.within r
 /-- no answer of the system gives a right that was not there, nor changes the limits -/
@@ -37,7 +39,9 @@ theorem serve_all (w : World) (who : Nat) (a : Ask) (r : Rights) (h : All w r) :
     · split
       · rename_i q hq; refine ⟨fun q' h' => ?_, rfl⟩; rcases List.mem_append.mp h' with g | g
         · exact h q' g
-        · rw [List.mem_singleton.mp g]; exact ⟨part_trans _ _ _ hq.1.1 hm.1, part_trans _ _ _ hq.1.2 hm.2⟩
+        · rw [List.mem_singleton.mp g]; rcases hq with hq | hq
+          · exact ⟨part_trans _ _ _ hq.2.1.1 hm.1, part_trans _ _ _ hq.2.1.2 hm.2⟩
+          · exact (nothing_part hq).1
       · exact ⟨h, rfl⟩
     · split <;> exact ⟨h, rfl⟩
     · split
@@ -100,8 +104,43 @@ theorem limit_kept (p : Program) (r : Rights) (n : Nat) : ∀ (w : World) (l : L
     intro w l h; unfold play; split
     · rfl
     · rename_i who a _; obtain ⟨g, e⟩ := serve_all w who a r h; exact (ih _ _ g).trans e
+/-- one request: no process more, or one more that may be started -/
+theorem started (w : World) (who : Nat) (a : Ask) : ((serve w who a).1.procs = w.procs) ∨ (∃ (r q : Rights), (r ∈ w.procs) ∧ (((r.share = true) ∧ (q.partOf r)) ∨ (q.nothing)) ∧ ((serve w who a).1.procs = w.procs ++ [q])) := by
+  unfold serve; split
+  · exact .inl rfl
+  · rename_i r hr; split
+    · split <;> exact .inl rfl
+    · split <;> exact .inl rfl
+    · split
+      · rename_i q g; exact .inr ⟨r, q, List.mem_of_getElem? hr, g, rfl⟩
+      · exact .inl rfl
+    · split <;> exact .inl rfl
+    · split
+      · split <;> exact .inl rfl
+      · exact .inl rfl
+    · split <;> exact .inl rfl
+/-- **without `share:` nobody gets a right from the program that was typed**, nor from anyone that it has started -/
+theorem bare (p : Program) (r : Rights) (hr : r.share = false) (n : Nat) : ∀ (w : World) (l : List Answer) (t : List Rights), w.procs = r :: t → (∀ q ∈ t, q.nothing) → ∀ q ∈ (play p n w l).1.procs.drop 1, q.nothing := by
+  induction n with
+  | zero => intro w l t e h; unfold play; rw [e]; exact h
+  | succ n ih =>
+    intro w l t e h; unfold play; split
+    · rw [e]; exact h
+    · rename_i who a _
+      rcases started w who a with e' | ⟨o, q, ho, ok, e'⟩
+      · exact ih _ _ t (e'.trans e) h
+      · refine ih _ _ (t ++ [q]) (by rw [e', e]; rfl) fun q' h' => ?_
+        rcases List.mem_append.mp h' with g | g
+        · exact h q' g
+        · rw [List.mem_singleton.mp g]; rcases ok with ok | ok
+          · rw [e] at ho; have no : o.share = false := by
+              rcases List.mem_cons.mp ho with c | c
+              · rw [c]; exact hr
+              · exact (h o c).2.2.2.2
+            rw [no] at ok; cases ok.1
+          · exact ok
 theorem claim : Claim := by
-  intro w r p n hs; refine ⟨?_, fun b hb => ?_, fun u he hr hc hd => nothing_leaks p r n _ _ _ (alone w r) ⟨rfl, he, hr, hc⟩ hd⟩
+  intro w r p n hs; refine ⟨?_, fun b hb => ?_, fun hr => bare p r hr n _ _ [] rfl (fun _ h => by cases h), fun u he hr hc hd => nothing_leaks p r n _ _ _ (alone w r) ⟨rfl, he, hr, hc⟩ hd⟩
   · unfold command; split
     · exact ⟨⟨rfl, rfl⟩, limit_kept p r n _ _ (alone w r)⟩
     · exact ⟨hs, rfl⟩
@@ -123,33 +162,27 @@ theorem key_asked {w : World} {who : Nat} {a : Ask} {k : Nat} (h : (serve w who 
     · split at h
       · dsimp only at h; split at h <;> exact absurd h (by simp)
       · exact absurd h (by simp)
-/-- none but the first process has the keys or the screen -/
-def First (w : World) : Prop := ∀ (i : Nat) (q : Rights), w.procs[i + 1]? = some q → (q.keys = false) ∧ (q.screen = false)
-/-- **what a process starts has neither** -/
-theorem child_has_none {w : World} {who : Nat} {a : Ask} (h : First w) : First (serve w who a).1 := by
-  unfold serve; split
-  · exact h
-  · rename_i r hr; split
-    · split <;> exact h
-    · split <;> exact h
-    · split
-      · rename_i g; intro i q' e; dsimp only at e; rw [List.getElem?_append] at e; split at e
-        · exact h i q' e
-        · rw [List.getElem?_singleton] at e; split at e
-          · cases e; exact g.2
-          · cases e
-      · exact h
-    · split <;> exact h
-    · split
-      · split <;> exact h
-      · exact h
-    · split <;> exact h
+/-- **who has the keys or the screen has them from the line that was typed**: what a process starts has no more than the process -/
+theorem from_the_line (p : Program) (r : Rights) (n : Nat) : ∀ (w : World) (l : List Answer), (∀ q ∈ w.procs, q.partOf r) → ∀ q ∈ (play p n w l).1.procs, q.partOf r := by
+  induction n with
+  | zero => intro w l h; exact h
+  | succ n ih =>
+    intro w l h; unfold play; split
+    · exact h
+    · rename_i who a _; refine ih _ _ ?_
+      rcases started w who a with e | ⟨o, q, ho, ok, e⟩
+      · rw [e]; exact h
+      · rw [e]; intro q' h'; rcases List.mem_append.mp h' with g | g
+        · exact h q' g
+        · rw [List.mem_singleton.mp g]; have hm := h o ho; rcases ok with ok | ok
+          · exact ⟨⟨part_trans _ _ _ ok.2.1.1 hm.1.1, part_trans _ _ _ ok.2.1.2 hm.1.2⟩, fun k => hm.2.1 (ok.2.2.1 k), fun k => hm.2.2 (ok.2.2.2 k)⟩
+          · exact nothing_part ok
 /-- **a block outside of the limits never changes: any commands, any programs, one after the other; also over restarts, since the limits are on the disk, outside of themselves** -/
 theorem never_beyond_the_limits (l : List (Rights × Program × Nat)) : ∀ (w : World), Safe w → ∀ (b : Nat), ¬ may w.limit.write b → (l.foldl (fun w c => command w c.1 c.2.1 c.2.2) w).disk b = w.disk b := by
   induction l with
   | nil => intros; rfl
   | cons c l ih =>
-    intro w hs b hb; obtain ⟨r, p, n⟩ := c; obtain ⟨⟨s, e⟩, k, _⟩ := claim w r p n hs
+    intro w hs b hb; obtain ⟨r, p, n⟩ := c; obtain ⟨⟨s, e⟩, k, _, _⟩ := claim w r p n hs
     rw [List.foldl_cons]; dsimp only; rw [ih _ s b (by rw [e]; exact hb)]
     by_cases q : r.within w.limit
     · exact k b fun m => hb (may_part _ _ b q.2 m)

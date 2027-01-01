@@ -59,7 +59,7 @@ variable {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 : Nat → Nat → List U
 theorem grant_4 {P : Nat → Prop} : Asks4 x P (grant x []) := by
   unfold grant; split
   · split
-    · exact ask_4 (other_4 nil_4)
+    · exact ask_4 (other_4 (other_4 nil_4))
     · exact prompt_4 (other_4 (other_4 (other_4 (other_4 nil_4))))
   · exact bad_4 nil_4
 theorem early_4 {P : Nat → Prop} : Asks4 x P (early x []) := by

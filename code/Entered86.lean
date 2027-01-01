@@ -32,7 +32,7 @@ theorem enter_some [P : Sand.Progs] (cmd : Cmd) {comp : Proven.Top.Alloc.Compile
     ∃ (F : Sand.Firm) (fetch : Box.X64.Fetch) (b s : Sys.State) (c : Asm.Cpu) (f w : List UInt8) (words : List _root_.Text) (p : Sandbox.Space),
       (Sys.Start b) ∧ (Sand.Head b s.disk c s [] (Sys.m s.next) Sand.Code.REC) ∧ (Sys.phase s = 3) ∧ (Sys.n8 s.mem (Sys.CEL + 16) = 13) ∧ (0 < Sys.n8 s.mem (Sys.CEL + 96)) ∧ (Sys.n8 s.mem (Sys.CEL + 96) ≤ 200) ∧ (0 ∉ Sys.lineOf s) ∧ (Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616) ∧
       (Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) ∧ (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) ∧ (p.count < 2 ^ 32) ∧ (p.first + p.count ≤ 2 ^ 64) ∧
-      (Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = .runs ⟨[p], [p], false, false⟩ w words) ∧ (Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = some f) ∧ (Built f cmd comp) ∧ (Box.X64.Means F fetch) ∧ (Flat.Reads fetch (codeOf cmd comp)) ∧ (Ints fetch) := by
+      (Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = .runs ⟨[p], [p], false, false, false⟩ w words) ∧ (Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = some f) ∧ (Built f cmd comp) ∧ (Box.X64.Means F fetch) ∧ (Flat.Reads fetch (codeOf cmd comp)) ∧ (Ints fetch) := by
   obtain ⟨fetch, reads, ints⟩ := fetch_some (codeOf cmd comp)
   obtain ⟨F, means, one, whole⟩ := means_some fetch 1
   let f := file cmd comp.code; let D := disk f

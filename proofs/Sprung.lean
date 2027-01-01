@@ -30,7 +30,7 @@ theorem rights_f (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Form s x (ri
   | zero => intro p r w o; exact bad_f
   | succ n ih => intro p r w o; unfold rights; dsimp only; repeat' split
                  all_goals first | with_reducible exact ih _ _ _ _ | with_reducible exact name_f | lastly
-theorem again_f : Form s x (again x o) := by unfold again front; split; split <;> exact rights_f _ _ _ _ _; exact halt_f
+theorem again_f : Form s x (again x o) := by unfold again front; split; exact rights_f _ _ _ _ _; exact halt_f
 theorem fat_f (h : (g x 1).toNat ≤ 16777216) : Form s x (fat x o) := by
   unfold fat; dsimp only; repeat' split
   all_goals first | with_reducible exact nxt_o (by decide) h | lastly
@@ -133,21 +133,22 @@ theorem resume_f (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g 
   · exact quit_f
   · exact go_f h14 (take_w h)
 theorem child_f (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L)
-    (h : After o s (I E L D d (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))))) : Form s x (child x o) := by
+    (h : After o s (I E L D d (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j))))) : Form s x (child x o) := by
   delta child; extract_lets i c n p q; split
-  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩ := e
+  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩, _⟩ := e
     have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e0; have n3 := UInt64.le_iff_toNat_le.1 e3; have n4 := UInt64.le_iff_toNat_le.1 e4; have n5 := UInt64.le_iff_toNat_le.1 e5; have n6 := UInt64.le_iff_toNat_le.1 e6
     simp only [UInt64.reduceToNat] at n3 n4 n5 n6
-    have w1 := (part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by omega) (by omega)).1 e8
-    obtain ⟨t1, t2⟩ := table_look x 1008 1016 1024 1152 rfl rfl rfl (by decide) n5 n6
-    have hw : (table (look x) 1008).within L := by have : (wanted x).within L := within_trans (b := rights' x) ⟨w1, w2⟩ hr; unfold wanted at this; rw [t1] at this; exact this
+    have w1 := (part_iff 9 x 720 (l8 x 704) 1032 (l8 x 1016) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1160 (l8 x 1024) (by omega) (by omega)).1 e8
+    obtain ⟨t1, t2⟩ := table_look x 1016 1024 1032 1160 rfl rfl rfl (by decide) n5 n6
+    have hw : (table (look x) 1016).within L := by have : (⟨spaces (l8 x 1016).toNat x 1032, spaces (l8 x 1024).toNat x 1160, false, false, false⟩ : Rights).within L := within_trans (b := rights' x) ⟨w1, w2⟩ hr; rw [t1] at this; exact this
     have i1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
-    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))) a n := by
+    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j))) a n := by
       intro a n ha m m' hm ⟨p1, p2⟩; refine ⟨still_who' (Or.inr (by omega)) m m' hm p1, fun j hj => ?_⟩; rw [hm _ (Or.inl (by unfold PRC; omega))]; exact p2 j hj
     have m1 : (mEM x (i + 1)).toNat = 0x2000000 + (i.toNat + 1) * 0x4000000 := by unfold mEM; rw [UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     have m2 : (mEM x (i + 1) + 0x200000).toNat = 0x2200000 + (i.toNat + 1) * 0x4000000 := by rw [UInt64.toNat_add, m1]; simp only [UInt64.reduceToNat]; omega
-    have a1 : (pRC x i + 1328).toNat % 4294967296 = PRC i.toNat + 1328 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
-    refine begin_f (E := E) (L := L) (D := D) (d := d) (by omega) (row_a (i.toNat + 1) (by omega) ?_ (cp_a (cp_a (zer_a h ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_)
+    have a1 : (pRC x i + 1336).toNat % 4294967296 = PRC i.toNat + 1336 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+    have a2 : (pRC x (i + 1) + 1296).toNat % 4294967296 = PRC (i.toNat + 1) + 1296 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
+    refine begin_f (E := E) (L := L) (D := D) (d := d) (by omega) (pk_a (row_a (i.toNat + 1) (by omega) ?_ (cp_a (cp_a (zer_a h ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_) (by rw [a2]; unfold Clear PRC; omega) (still_any _ _))
     · unfold pRC ROW PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     · rw [m1]; simp only [UInt64.reduceToNat]; unfold Clear; omega
     · rw [m1]; omega
@@ -171,7 +172,7 @@ theorem forms (G : Good E Z L D d s) : Form s s.next (m s.next) := by
   unfold m; dsimp only
   refine ite (fun e => left_f h14 h9 (row (.inl (ph _ e))).2 w) fun _ => ite (fun _ => resume_f h14 w) fun _ => ite (fun e => ite (fun _ => quit_f) fun _ => ite (fun _ => waits_f h14 w) fun _ => asks_f h14 h9 (row (.inr (.inl (ph _ e)))).2 (take_w w)) fun _ => ite (fun e => ?_) fun _ => ?_
   · have f := ph _ e; obtain ⟨n, r⟩ := row (Or.inr (Or.inr f)); refine (child_f h14 n r (after_nil ⟨G.inv, c14.symm, fun j hj => ?_⟩))
-    have := G.shown (496 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1008 + j = 512 + (496 + j) by omega, this, c14]; congr 1; unfold shows; rw [f]; simp; omega
+    have := G.shown (504 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1016 + j = 512 + (504 + j) by omega, this, c14]; congr 1; unfold shows; rw [f]; simp; omega
   refine ite (fun _ => key_f) fun _ => ite (fun _ => line_f) fun _ => ite (fun _ => again_f) fun _ => ite (fun _ => fat_f h1) fun _ => ite (fun _ => more_f) fun _ => ite (fun _ => program_f w) fun _ => ?_
   exact ite (fun _ => nxt_o (by decide) (by decide)) fun _ => ite (fun _ => tables_f) fun _ => ite (fun _ => made_f) fun _ => ite (fun _ => gates_f) fun _ => ite (fun _ => dev_f) fun _ => ite (fun _ => mark_f) fun _ => ite (fun _ => disk_f) fun _ => ite (fun _ => limits_f) fun _ => ite (fun _ => grant_f) fun _ => ite (fun _ => settled_f) fun _ => halt_f
 end

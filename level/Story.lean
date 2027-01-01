@@ -123,7 +123,7 @@ theorem Believed.story (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
   have r10 : Sys.kept t1.mem 0 0 = 1 := G1.regs 0 (by decide) (by decide)
   have r17 : Sys.kept t1.mem 0 7 = 2568 := G1.regs 7 (by decide) (by decide)
   have r16 : Sys.kept t1.mem 0 6 = 0x82000000 := G1.regs 6 (by decide) (by decide)
-  have tb1 : Sys.table t1.mem (ROW 0) = Sys.flat k := (rights_at S T1 G1).trans Fr.rights
+  have tb1 : Sys.table t1.mem (ROW 0) = Sys.flat k := (rights_at S T1 G1).trans (by rw [← Fr.rights]; rfl)
   have run1 : Sys.running (phase t1) := .inl G1.phase
   have sz1 := (A.one_lap R S T1 run1).1
   obtain ⟨e2, h2, ⟨v1, E1, ⟨⟨dk1, w1⟩, bg1⟩, L1⟩ | ⟨st, g⟩⟩ := A.goes_on R S T1 run1 (i := 0) (by decide)

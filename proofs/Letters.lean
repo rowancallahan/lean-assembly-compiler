@@ -286,12 +286,12 @@ theorem Row.more {m : Mem} {a : Nat} {l : List Space} {s : Space} (h : Row m a l
     subst this; rw [List.getElem_append_right (Nat.le_refl _)]; simp only [Nat.sub_self, List.getElem_cons_zero]; exact ⟨h1, h2⟩
 /-- the whole table -/
 def Full (k : Rights) (m : Mem) : Prop := (Rows k m) ∧ (n8 m NEW = k.read.length) ∧ (n8 m (NEW + 8) = k.write.length)
-/-- the memory `m`, and the cell for `keys:` has its 1 -/
-def marked (k : Bool) (m : Mem) : Mem := fun i => if (k = true) ∧ (CEL + 224 ≤ i) ∧ (i < CEL + 232) then (if i = CEL + 224 then 1 else 0) else m i
-theorem marked_cell (k : Bool) (m : Mem) : n8 (marked k m) (CEL + 224) = if k = true then 1 else n8 m (CEL + 224) := by
-  cases k <;> simp [n8, marked, CEL]
-/-- a 1 of 8 bytes, byte by byte -/
-theorem n8_one {m : Mem} {a : Nat} (h : n8 m a = 1) (j : Nat) (hj : j < 8) : m (a + j) = if j = 0 then 1 else 0 := by
+/-- the memory `m`, and cell 28 has the small number `n` -/
+def marked (n : Nat) (m : Mem) : Mem := fun i => if (CEL + 224 ≤ i) ∧ (i < CEL + 232) then (if i = CEL + 224 then n.toUInt8 else 0) else m i
+theorem marked_cell (n : Nat) (h : n < 256) (m : Mem) : n8 (marked n m) (CEL + 224) = n := by
+  simp [n8, marked, CEL]; omega
+/-- a small number of 8 bytes, byte by byte -/
+theorem n8_one {m : Mem} {a n : Nat} (hn : n < 256) (h : n8 m a = n) (j : Nat) (hj : j < 8) : m (a + j) = if j = 0 then n.toUInt8 else 0 := by
   have b : ∀ (i : Nat), (m i).toNat < 256 := fun i => (m i).toNat_lt
   have b0 := b a; have b1 := b (a + 1); have b2 := b (a + 2); have b3 := b (a + 3); have b4 := b (a + 4); have b5 := b (a + 5); have b6 := b (a + 6); have b7 := b (a + 7)
   unfold n8 at h; apply UInt8.toNat_inj.1
@@ -304,9 +304,9 @@ theorem pk_around {x o : List UInt8} {s : State} {M : Mem} {a v : UInt64} (h : A
 /-- what `rights` in sys.lean does, for what the spec says -/
 def Reads (x : List UInt8) (s : State) (r out : List UInt8) : Option (Rights × List (List UInt8)) → Prop
   | none => ∃ (o : List UInt8), out = bad x 3 o
-  | some (k, ws) => ∃ (o : List UInt8) (p : UInt64), (out = name x p o) ∧ (Here x p (joined ws ++ 0 :: r)) ∧ (∀ w ∈ ws, Plain w) ∧ (k.read.length ≤ 8) ∧ (k.write.length ≤ 8) ∧ (After o s (fun t => Full k t.mem)) ∧ (After o s (fun t => Around (marked k.keys s.mem) t.mem))
+  | some (k, ws) => ∃ (o : List UInt8) (p : UInt64), (out = name x p o) ∧ (Here x p (joined ws ++ 0 :: r)) ∧ (∀ w ∈ ws, Plain w) ∧ (k.read.length ≤ 8) ∧ (k.write.length ≤ 8) ∧ (After o s (fun t => Full k t.mem)) ∧ (After o s (fun t => Around (marked (wordOf k) s.mem) t.mem))
 theorem rights_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} {r : List UInt8} (n : Nat) : ∀ (ws : List (List UInt8)) (k : Rights) (p : UInt64) (o : List UInt8), Here x p (joined ws ++ 0 :: r) → (∀ w ∈ ws, Plain w) → k.read.length ≤ 8 → k.write.length ≤ 8 → n + k.read.length + k.write.length = 17 →
-    After o s (fun t => Rows k t.mem) → After o s (fun t => Around (marked k.keys s.mem) t.mem) → Reads x s r (rights n x p (UInt64.ofNat k.read.length) (UInt64.ofNat k.write.length) o) (Sandbox.rights (layIn x) ws k) := by
+    After o s (fun t => Rows k t.mem) → After o s (fun t => Around (marked (wordOf k) s.mem) t.mem) → Reads x s r (rights n x p (UInt64.ofNat k.read.length) (UInt64.ofNat k.write.length) o) (Sandbox.rights (layIn x) ws k) := by
   induction n with
   | zero => intro ws k p o _ _ _ _ _ _ _; omega
   | succ n ih =>
@@ -586,62 +586,93 @@ theorem looked_again {s t : State} (h : (g s.next 4).toNat = 6) (r : Round s t) 
   · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c; obtain ⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩ := c
     exact ⟨c1, c2, c3, c4, c5, alike_ok _ _ _ _ c6⟩
   · exact (halt_a (R := fun _ => False) (after_nil (s := s) (Q := fun _ => True) trivial) t r).elim
-/-- the first word is `keys:` exactly if `front` sees it -/
-theorem front_is {ws : List (List UInt8)} {r : List UInt8} (h : Here x 512 (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) : ((l4 x 512 == 0x7379656B && rd x 516 == 58 && rd x 517 == 0) = true) ↔ (ws.head? = some Sandbox.keysWord) := by
-  have word : (l4 x 512 = 0x7379656B) ↔ (rd x 512 = 107) ∧ (rd x 513 = 101) ∧ (rd x 514 = 121) ∧ (rd x 515 = 115) := by
-    have b : ∀ (p : UInt64), (rd x p).toNat < 256 := fun p => by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
-    have b0 := b 512; have b1 := b 513; have b2 := b 514; have b3 := b 515
-    have e : (l4 x 512).toNat = (rd x 512).toNat + 256 * (rd x 513).toNat + 65536 * (rd x 514).toNat + 16777216 * (rd x 515).toNat := by
-      show (rd x 512 + rd x 513 * 256 + rd x 514 * 65536 + rd x 515 * 16777216).toNat = _
-      simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]; omega
-    simp only [← UInt64.toNat_inj, e, UInt64.reduceToNat]; omega
-  simp only [Bool.and_eq_true, beq_iff_eq, word]
-  constructor
-  · rintro ⟨⟨⟨a0, a1, a2, a3⟩, a4⟩, a5⟩
-    have no : ∀ {c : UInt8} {n : UInt64}, c.toUInt64 = n → n ≠ 0 → c ≠ 0 := fun e n0 z => n0 (by rw [← e, z]; rfl)
-    have eq : ∀ {c d : UInt8}, c.toUInt64 = d.toUInt64 → c = d := fun e => UInt8.toNat_inj.1 (by have := congrArg UInt64.toNat e; simpa using this)
-    cases ws with
-    | nil => have h0 := Here.head (c := 0) (l := r) h; rw [a0] at h0; exact absurd h0 (by decide)
-    | cons w ws =>
-      obtain ⟨_, z, _⟩ := hw w (by simp); rw [joined_cons] at h
-      rcases w with _ | ⟨c0, _ | ⟨c1, _ | ⟨c2, _ | ⟨c3, _ | ⟨c4, _ | ⟨c5, w⟩⟩⟩⟩⟩⟩
-      · have h0 := Here.head (c := 0) h; rw [a0] at h0; exact absurd h0 (by decide)
-      · have h0 := Here.head (c := 0) (Here.next h); rw [show (512 + 1 : UInt64) = 513 from rfl, a1] at h0; exact absurd h0 (by decide)
-      · have h0 := Here.head (c := 0) (Here.next (Here.next h)); rw [show (512 + 1 + 1 : UInt64) = 514 from rfl, a2] at h0; exact absurd h0 (by decide)
-      · have h0 := Here.head (c := 0) (Here.next (Here.next (Here.next h))); rw [show (512 + 1 + 1 + 1 : UInt64) = 515 from rfl, a3] at h0; exact absurd h0 (by decide)
-      · have h0 := Here.head (c := 0) (Here.next (Here.next (Here.next (Here.next h)))); rw [show (512 + 1 + 1 + 1 + 1 : UInt64) = 516 from rfl, a4] at h0; exact absurd h0 (by decide)
-      · have q0 := Here.head h; have q1 := Here.head (Here.next h); have q2 := Here.head (Here.next (Here.next h)); have q3 := Here.head (Here.next (Here.next (Here.next h))); have q4 := Here.head (Here.next (Here.next (Here.next (Here.next h))))
-        have r0 : c0 = 107 := eq (q0.symm.trans a0); have r1 : c1 = 101 := eq (q1.symm.trans a1); have r2 : c2 = 121 := eq (q2.symm.trans a2); have r3 : c3 = 115 := eq (q3.symm.trans a3); have r4 : c4 = 58 := eq (q4.symm.trans a4)
-        rw [r0, r1, r2, r3, r4]; rfl
-      · have q5 := Here.head (Here.next (Here.next (Here.next (Here.next (Here.next h))))); have r5 : c5 = 0 := eq (q5.symm.trans a5)
-        exact absurd (by simp [r5]) z
-  · intro e; cases ws with
-    | nil => simp at e
-    | cons w ws =>
-      obtain rfl : w = Sandbox.keysWord := by simpa using e
-      rw [joined_cons] at h; unfold Sandbox.keysWord at h
-      exact ⟨⟨⟨Here.head h, Here.head (Here.next h), Here.head (Here.next (Here.next h)), Here.head (Here.next (Here.next (Here.next h)))⟩, Here.head (Here.next (Here.next (Here.next (Here.next h))))⟩, Here.head (c := 0) (Here.next (Here.next (Here.next (Here.next (Here.next h)))))⟩
-/-- **all rights of the line are read as the spec says**, `keys:` too; its cell has a 1 then, and else it is as it was -/
-theorem front_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} {ws : List (List UInt8)} {r : List UInt8} (h : Here x 512 (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) : Reads x s r (front x []) (Sandbox.allRights (layIn x) ws) := by
-  have f := front_is h hw; unfold front Sandbox.allRights
-  by_cases c : ws.head? = some Sandbox.keysWord
-  · rw [if_pos (f.2 c), if_pos c]
-    cases ws with
+/-- four letters, one by one -/
+theorem l4_is (x : List UInt8) (p : UInt64) (a b c d : UInt8) : (l4 x p = UInt64.ofNat (a.toNat + 256 * b.toNat + 65536 * c.toNat + 16777216 * d.toNat)) ↔ (rd x p = a.toUInt64) ∧ (rd x (p + 1) = b.toUInt64) ∧ (rd x (p + 2) = c.toUInt64) ∧ (rd x (p + 3) = d.toUInt64) := by
+  have q : ∀ (p : UInt64), (rd x p).toNat < 256 := fun p => by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
+  have b0 := q p; have b1 := q (p + 1); have b2 := q (p + 2); have b3 := q (p + 3); have c0 := a.toNat_lt; have c1 := b.toNat_lt; have c2 := c.toNat_lt; have c3 := d.toNat_lt
+  have e : (l4 x p).toNat = (rd x p).toNat + 256 * (rd x (p + 1)).toNat + 65536 * (rd x (p + 2)).toNat + 16777216 * (rd x (p + 3)).toNat := by
+    show (rd x p + rd x (p + 1) * 256 + rd x (p + 2) * 65536 + rd x (p + 3) * 16777216).toNat = _
+    simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]; omega
+  simp only [← UInt64.toNat_inj, e, UInt64.toNat_ofNat', UInt8.toNat_toUInt64]; omega
+/-- the bytes of `w` and a 0 stand at `p`, one by one -/
+def Spelled (x : List UInt8) : UInt64 → List UInt8 → Prop
+  | p, [] => rd x p = 0
+  | p, c :: w => (rd x p = c.toUInt64) ∧ (Spelled x (p + 1) w)
+theorem byte_eq {c d : UInt8} (e : c.toUInt64 = d.toUInt64) : c = d := UInt8.toNat_inj.1 (by have := congrArg UInt64.toNat e; simpa using this)
+theorem spelled {r : List UInt8} (u : List UInt8) : ∀ (p : UInt64) (w : List UInt8), (0 ∉ u) → (0 ∉ w) → Here x p (w ++ 0 :: r) → ((Spelled x p u) ↔ (w = u)) := by
+  induction u with
+  | nil => intro p w _ z h; cases w with
+    | nil => exact ⟨fun _ => rfl, fun _ => Here.head (c := 0) h⟩
+    | cons c w => exact ⟨fun e => absurd (byte_eq (d := 0) ((Here.head h).symm.trans e)) fun q => z (by rw [q]; simp), fun e => by cases e⟩
+  | cons a u ih => intro p w zu z h; cases w with
+    | nil => exact ⟨fun e => absurd (byte_eq (c := 0) ((Here.head (c := 0) h).symm.trans e.1)) fun q => zu (by rw [← q]; simp), fun e => by cases e⟩
+    | cons c w =>
+      have i := ih (p + 1) w (fun m => zu (by simp [m])) (fun m => z (by simp [m])) (Here.next h)
+      refine ⟨fun e => ?_, fun e => ?_⟩
+      · rw [byte_eq ((Here.head h).symm.trans e.1), i.1 e.2]
+      · injection e with e1 e2; subst e1; exact ⟨Here.head h, i.2 e2⟩
+/-- the word `u` stands in front exactly if its bytes stand at `p` -/
+theorem front_is {u : List UInt8} (nu : u ≠ []) (zu : 0 ∉ u) {p : UInt64} {ws : List (List UInt8)} {r : List UInt8} (h : Here x p (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) : (Spelled x p u) ↔ (ws.head? = some u) := by
+  cases ws with
+  | nil => exact ⟨fun e => absurd ((spelled u p [] zu (by simp) h).1 e).symm nu, fun e => by simp at e⟩
+  | cons w ws => rw [joined_cons] at h; rw [spelled u p w zu (hw w (by simp)).2.1 h]; simp
+/-- what `front` in sys.lean sees -/
+theorem says_keys {p : UInt64} {ws : List (List UInt8)} {r : List UInt8} (h : Here x p (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) : says x p 0x7379656B 2 0x3A7379 = if ws.head? = some Sandbox.keysWord then 1 else 0 := by
+  have f := front_is (u := Sandbox.keysWord) (by decide) (by decide) h hw
+  have a1 := l4_is x p 107 101 121 115; have a2 := l4_is x (p + 2) 121 115 58 0
+  have t : (Spelled x p Sandbox.keysWord) ↔ ((l4 x p == 0x7379656B && l4 x (p + 2) == 0x3A7379) = true) := by
+    rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq, show (0x7379656B : UInt64) = UInt64.ofNat ((107 : UInt8).toNat + 256 * (101 : UInt8).toNat + 65536 * (121 : UInt8).toNat + 16777216 * (115 : UInt8).toNat) by decide, a1,
+      show (0x3A7379 : UInt64) = UInt64.ofNat ((121 : UInt8).toNat + 256 * (115 : UInt8).toNat + 65536 * (58 : UInt8).toNat + 16777216 * (0 : UInt8).toNat) by decide, a2]
+    unfold Sandbox.keysWord Spelled Spelled Spelled Spelled Spelled Spelled
+    simp only [UInt64.add_assoc, UInt64.reduceAdd]
+    exact ⟨fun ⟨a, b, c, d, e, f⟩ => ⟨⟨a, b, c, d⟩, c, d, e, f⟩, fun ⟨⟨a, b, c, d⟩, _, _, e, f⟩ => ⟨a, b, c, d, e, f⟩⟩
+  unfold says; exact ite_congr (propext (t.symm.trans f)) (fun _ => rfl) (fun _ => rfl)
+theorem says_share {p : UInt64} {ws : List (List UInt8)} {r : List UInt8} (h : Here x p (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) : says x p 0x72616873 3 0x3A6572 = if ws.head? = some Sandbox.shareWord then 1 else 0 := by
+  have f := front_is (u := Sandbox.shareWord) (by decide) (by decide) h hw
+  have a1 := l4_is x p 115 104 97 114; have a2 := l4_is x (p + 3) 114 101 58 0
+  have t : (Spelled x p Sandbox.shareWord) ↔ ((l4 x p == 0x72616873 && l4 x (p + 3) == 0x3A6572) = true) := by
+    rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq, show (0x72616873 : UInt64) = UInt64.ofNat ((115 : UInt8).toNat + 256 * (104 : UInt8).toNat + 65536 * (97 : UInt8).toNat + 16777216 * (114 : UInt8).toNat) by decide, a1,
+      show (0x3A6572 : UInt64) = UInt64.ofNat ((114 : UInt8).toNat + 256 * (101 : UInt8).toNat + 65536 * (58 : UInt8).toNat + 16777216 * (0 : UInt8).toNat) by decide, a2]
+    unfold Sandbox.shareWord Spelled Spelled Spelled Spelled Spelled Spelled Spelled
+    simp only [UInt64.add_assoc, UInt64.reduceAdd]
+    exact ⟨fun ⟨a, b, c, d, e, f, g⟩ => ⟨⟨a, b, c, d⟩, d, e, f, g⟩, fun ⟨⟨a, b, c, d⟩, _, e, f, g⟩ => ⟨a, b, c, d, e, f, g⟩⟩
+  unfold says; exact ite_congr (propext (t.symm.trans f)) (fun _ => rfl) (fun _ => rfl)
+/-- what is behind the word in front -/
+theorem front_skip {u : List UInt8} {p : UInt64} {ws : List (List UInt8)} {r : List UInt8} (h : Here x p (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) :
+    (Here x (p + UInt64.ofNat (u.length + 1) * (if ws.head? = some u then 1 else 0)) (joined (Sandbox.front u ws).2 ++ 0 :: r)) ∧ (∀ w ∈ (Sandbox.front u ws).2, Plain w) ∧ ((Sandbox.front u ws).1 = decide (ws.head? = some u)) := by
+  unfold Sandbox.front; by_cases c : ws.head? = some u
+  · rw [if_pos c, if_pos c]; cases ws with
     | nil => simp at c
     | cons w ws =>
-      obtain rfl : w = Sandbox.keysWord := by simpa using c
-      rw [joined_cons] at h
-      have h' : Here x 518 (joined ws ++ 0 :: r) := Here.skip (u := [107, 101, 121, 115, 58, 0]) (v := joined ws ++ 0 :: r) h
-      have one : After (ce x 28 1 []) s (fun t => t.mem = marked true s.mem) := pk_st (Q := fun m => m = s.mem) (R := fun m => m = marked true s.mem) (after_nil rfl) fun m m' q e v => by
-        have a : (cEL x + 8 * 28).toNat % 4294967296 = CEL + 224 := by simp only [cEL]; decide
-        rw [a] at e v; subst q; funext i; unfold marked; split
-        · rename_i c; obtain ⟨_, c1, c2⟩ := c
-          have b := n8_one v (i - (CEL + 224)) (by omega)
-          rw [show CEL + 224 + (i - (CEL + 224)) = i by omega] at b; rw [b, ite_congr (propext (by omega : i - (CEL + 224) = 0 ↔ i = CEL + 224)) (fun _ => rfl) (fun _ => rfl)]
-        · rename_i c; have c' : ¬ ((CEL + 224 ≤ i) ∧ (i < CEL + 232)) := fun q => c ⟨rfl, q⟩; exact e i (by omega)
-      exact rights_ok big (s := s) 17 ws ⟨[], [], true, false⟩ 518 _ h' (fun w m => hw w (by simp [m])) (by simp) (by simp) rfl (after_mono one fun _ _ => ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_mono one fun t e i _ => by rw [e])
-  · rw [if_neg (fun q => c (f.1 q)), if_neg c]
-    exact rights_ok big (s := s) 17 ws ⟨[], [], false, false⟩ 512 [] h hw (by simp) (by simp) rfl (after_nil ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_nil fun i _ => by unfold marked; rw [if_neg (by simp)])
+      obtain rfl : w = u := by simpa using c
+      refine ⟨?_, fun y m => hw y (by simp at m; simp [m]), by simp⟩
+      rw [joined_cons, show w ++ 0 :: (joined ws ++ 0 :: r) = (w ++ [0]) ++ (joined ws ++ 0 :: r) by simp] at h
+      have := Here.skip h; rw [UInt64.mul_one]; simpa using this
+  · rw [if_neg c, if_neg c]; exact ⟨by rw [UInt64.mul_zero, UInt64.add_zero]; exact h, hw, by simp [c]⟩
+/-- **all rights of the line are read as the spec says**, `keys:` and `share:` too: cell 28 says which of these two -/
+theorem front_ok (big : (g x 10).toNat + 1 < 18446744073709551616) {s : State} {ws : List (List UInt8)} {r : List UInt8} (h : Here x 512 (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) : Reads x s r (front x []) (Sandbox.allRights (layIn x) ws) := by
+  unfold front Sandbox.allRights; dsimp only
+  obtain ⟨h1, w1, b1⟩ := front_skip (u := Sandbox.keysWord) h hw
+  rw [show UInt64.ofNat (Sandbox.keysWord.length + 1) = 6 from rfl, ← says_keys h hw] at h1
+  have s1 := says_share h1 w1
+  obtain ⟨h2, w2, b2⟩ := front_skip (u := Sandbox.shareWord) h1 w1
+  rw [show UInt64.ofNat (Sandbox.shareWord.length + 1) = 7 from rfl, ← s1] at h2
+  have e1 := says_keys h hw
+  generalize says x 512 0x7379656B 2 0x3A7379 = k at *
+  generalize says x (512 + 6 * k) 0x72616873 3 0x3A6572 = s' at *
+  generalize Sandbox.front Sandbox.keysWord ws = q1 at *; obtain ⟨a1, v1⟩ := q1; dsimp only at *
+  generalize Sandbox.front Sandbox.shareWord v1 = q2 at *; obtain ⟨a2, v2⟩ := q2; dsimp only at *
+  have small : (k + 2 * s').toNat = wordOf ⟨[], [], a1, false, a2⟩ := by
+    subst b1 b2; rw [e1, s1]; unfold wordOf; simp only [decide_eq_true_eq]; split <;> split <;> rfl
+  have le : wordOf ⟨[], [], a1, false, a2⟩ < 256 := by unfold wordOf; split <;> split <;> decide
+  have one : After (ce x 28 (k + 2 * s') []) s (fun t => t.mem = marked (wordOf ⟨[], [], a1, false, a2⟩) s.mem) := pk_st (Q := fun m => m = s.mem) (R := fun m => m = marked (wordOf ⟨[], [], a1, false, a2⟩) s.mem) (after_nil rfl) fun m m' q e v => by
+    have a : (cEL x + 8 * 28).toNat % 4294967296 = CEL + 224 := by simp only [cEL]; decide
+    rw [a] at e v; subst q; funext i; unfold marked; split
+    · rename_i c; obtain ⟨c1, c2⟩ := c
+      have b := n8_one le (v.trans small) (i - (CEL + 224)) (by omega)
+      rw [show CEL + 224 + (i - (CEL + 224)) = i by omega] at b; rw [b, ite_congr (propext (by omega : i - (CEL + 224) = 0 ↔ i = CEL + 224)) (fun _ => rfl) (fun _ => rfl)]
+    · rename_i c; exact e i (by omega)
+  exact rights_ok big (s := s) 17 v2 ⟨[], [], a1, false, a2⟩ _ _ h2 w2 (by simp) (by simp) rfl (after_mono one fun _ _ => ⟨fun i hi => by simp at hi, fun i hi => by simp at hi⟩) (after_mono one fun t e i _ => by rw [e])
 /-- **The letters.** In the round in which `sys` reads the typed line (state 6), the words `ws` lie in its input from 512 on, and the partition table of the disk from 768 on (`layIn`). What comes out is what spec/Typing.lean says that these words mean: the sentence about `r:` and `w:`; or the sentence about names; or the next round is the one in which the rights are given (state 17, where `machine_typed` begins), and they are exactly `k`: no block more, and none less. `big`: the disk has fewer than 2^64 blocks -/
 theorem line_means {s : State} {ws : List (List UInt8)} {r : List UInt8} (big : (g x 10).toNat + 1 < 18446744073709551616) (f : m x = front x []) (h : Here x 512 (joined ws ++ 0 :: r)) (hw : ∀ w ∈ ws, Plain w) :
     match Sandbox.meaning (layIn x) ws with

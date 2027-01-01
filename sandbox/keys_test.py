@@ -8,7 +8,10 @@ sys.argv = [sys.argv[0], sys.argv[1], ""]
 from machine import Machine
 import test
 O = os.path.abspath(sys.argv[1]); img = O + "/keys.img"
-disk.make(img, O + "/sandbox.efi", {"KEYS": test.program("keys")})
+script = test.program("script"); test.SCRIPT = len(script); T = test.OUT[0] + 0x100000; ask = lambda ms: [11, ms, 0]; kid = lambda l, word: test.child(T, test.q(*l, 9, 0, 0), [], [], w38=word)
+# a child that waits with `keys:`; one that has none; one that passes on what it does not have; one that waits for ever
+LISTS = {"PASS": kid(ask(10000), 1) + ask(10000), "NONE": kid(ask(10000) + kid(ask(0), 1), 2) + ask(10000), "EVER": kid(ask(10000) * 9, 1)}
+disk.make(img, O + "/sandbox.efi", {"KEYS": test.program("keys"), **{n: script + test.q(*l, 9, 0, 0) for n, l in LISTS.items()}})
 m = Machine(img)
 def begin(line): m.send(line[:8]); m.until(line[:8]); m.send(line[8:]); m.until(line[8:]); m.send("\r"); m.until("\n")
 def end(limit=20): return m.until("$ ", limit)
@@ -29,6 +32,13 @@ try:
     # what nobody has asked for is thrown away: behind a program that ends at the first key, and before one begins
     begin("keys: keys"); time.sleep(1); m.send("qw:1 X\r"); r = end(); assert r == "00710000 \r\n$ " or r == "00710000 $ ", r; time.sleep(1); m.send("keys"); r = m.until("keys"); assert r == "keys", ("the rest of the line stood at the prompt", r); m.send("\r"); r = end(); assert "!0000000D " in r, r; print("ok   six keys behind the last one a program took: gone")
     m.send("keys: ke"); m.until("keys: ke"); m.send("ys w"); m.until("ys w"); m.send("\rxyz"); r = end(); assert r.replace("\r", "") in ("\n$ ", "\n\n$ "), r; print("ok   three keys typed before the program began: gone")
+    # `share:`: a child has the keys only if they were given to it, and then it gets what is typed
+    line = lambda k, ax, dx: f"{k:016x} {ax % 2 ** 64:016x} {dx:016x}"; rows = lambda r: [x for x in r.replace("\r", "").split("\n") if x and x != "$ "]
+    begin("keys: share: pass"); time.sleep(1); m.send("ab"); r = rows(end()); assert r == [line(11, 1, 0x610000), line(4, 0, 0), line(11, 1, 0x620000)], r; print("ok   a child with keys: gets the first key, its parent the next")
+    begin("keys: share: none"); time.sleep(1); m.send("a"); r = rows(end()); assert r == [line(11, -13, 0), line(4, -13, 0), line(4, 0, 0), line(11, 1, 0x610000)], r; print("ok   a child without keys: -13, and it can give none; the key goes to the parent")
+    for l in ("keys: pass", "share: pass"): r = rows(m.do(l)); assert r[0] == line(4, -13, 0), (l, r); print("ok   refused:", l)
+    r = m.do("share: keys: pass"); assert r.startswith("a name has"), r; print("ok   the order is keys: share:")
+    begin("keys: share: ever"); time.sleep(1); t = time.time(); m.send("\x03"); end(5); print(f"ok   Ctrl+C while a child waits: {time.time() - t:.2f} s")
     t = time.time(); r = m.do("keys"); print(f"ok   a command that ends at once takes {time.time() - t:.2f} s")
     print("ok   keys_test.py: all")
 finally: m.stop()

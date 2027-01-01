@@ -10,10 +10,10 @@ open Sandbox (Rights)
 def ASK : Nat := 0x1400000
 def WRD : Nat := 0x131FF00
 /-- what stays while the file is looked for: the cells 17 to 19 and 22, the words of the line, the 64 bytes with which a program ends, and the rights of process 0 -/
-def Stay (i : Nat) : Prop := (0x1200088 ≤ i ∧ i < 0x12000A0) ∨ (0x12000E0 ≤ i ∧ i < 0x1200140) ∨ (0x12000B0 ≤ i ∧ i < 0x12000B8) ∨ (0x131FF00 ≤ i ∧ i < 0x1320000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1330400 ≤ i ∧ i < 0x1330510)
-/-- the memory `m`, but process 0 has got the rights that were typed -/
-def given (m : Mem) : Mem := fun i => if (0x1330400 ≤ i) ∧ (i < 0x1330510) then m (0x1338000 + (i - 0x1330400)) else m i
-theorem given_off (m : Mem) (i : Nat) (h : ¬ ((0x1330400 ≤ i) ∧ (i < 0x1330510))) : given m i = m i := if_neg h
+def Stay (i : Nat) : Prop := (0x1200088 ≤ i ∧ i < 0x12000A0) ∨ (0x12000E0 ≤ i ∧ i < 0x1200140) ∨ (0x12000B0 ≤ i ∧ i < 0x12000B8) ∨ (0x131FF00 ≤ i ∧ i < 0x1320000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1330400 ≤ i ∧ i < 0x1330518)
+/-- the memory `m`, but process 0 has got the rights that were typed: the table, and the word, which stood in cell 28 -/
+def given (m : Mem) : Mem := fun i => if (0x1330400 ≤ i) ∧ (i < 0x1330510) then m (0x1338000 + (i - 0x1330400)) else if (0x1330510 ≤ i) ∧ (i < 0x1330518) then m (0x12000E0 + (i - 0x1330510)) else m i
+theorem given_off (m : Mem) (i : Nat) (h : ¬ ((0x1330400 ≤ i) ∧ (i < 0x1330518))) : given m i = m i := by unfold given; rw [if_neg (by omega), if_neg (by omega)]
 def Kept' (r m : Mem) : Prop := ∀ (i : Nat), Stay i → m i = r i
 theorem Kept'.keep {r m m' : Mem} (h : Kept' r m) (e : ∀ (i : Nat), Stay i → m' i = m i) : Kept' r m' := fun i hi => (e i hi).trans (h i hi)
 /-- the question lies at `aSK`, and cell 20 says how long it is -/
@@ -258,7 +258,7 @@ theorem grant_round (G : Good E Z L D0 d s) (f : phase s = 17) (ha : a.length = 
   · refine after_mono (ask_st (n := 12) (q := Fat.ask D [a] []) (r := given s.mem) (by rw [e]; simp [ha]) (by rw [e]; simp [ha]) ?_) fun t h => .inr h
     have h0 : After [] s (fun t => ((∀ (i : Nat), t.mem i = s.mem i)) ∧ (∀ (i : Nat), i < 12 → t.mem (ASK + i) = (1 :: a).getD i 0)) := after_nil ⟨fun _ => rfl, hq⟩
     rw [e, List.length_cons, ha]
-    exact cp_st (Q := fun m => (∀ (i : Nat), m i = s.mem i) ∧ (∀ (i : Nat), i < 12 → m (ASK + i) = (1 :: a).getD i 0)) (R := fun m => (Kept' (given s.mem) m) ∧ (∀ (i : Nat), i < 12 → m (ASK + i) = (1 :: a).getD i 0)) h0 fun m m' ⟨k, b⟩ e g => by
+    have h1 := cp_st (x := s.next) (a := nEW s.next) (b := pRC s.next 0 + 1024) (n := 272) (Q := fun m => (∀ (i : Nat), m i = s.mem i) ∧ (∀ (i : Nat), i < 12 → m (ASK + i) = (1 :: a).getD i 0)) (R := fun m => (∀ (i : Nat), (i < 0x1330510 ∨ 0x1330518 ≤ i) → m i = given s.mem i) ∧ (∀ (i : Nat), i < 12 → m (ASK + i) = (1 :: a).getD i 0)) h0 fun m m' ⟨k, b⟩ e g => by
       have eb : (pRC s.next 0 + 1024).toNat % 4294967296 = 20120576 := rfl
       have ea : (nEW s.next).toNat % 4294967296 = 0x1338000 := rfl
       rw [ea, eb] at g; rw [eb] at e; simp only [UInt64.reduceToNat, Nat.reduceMod] at e g
@@ -266,7 +266,16 @@ theorem grant_round (G : Good E Z L D0 d s) (f : phase s = 17) (ha : a.length = 
       by_cases c : (0x1330400 ≤ i) ∧ (i < 0x1330510)
       · have := g (i - 0x1330400) (by omega); rw [show 20120576 + (i - 0x1330400) = i by omega] at this
         rw [this]; unfold given; rw [if_pos c]; exact k _
-      · rw [e i (by omega), given_off _ _ c]; exact k i
+      · rw [e i (by omega), given_off _ _ (by omega)]; exact k i
+    have c28 : (g s.next 28).toNat = n8 s.mem (CEL + 224) := cell G 28 (by decide)
+    exact pk_st (Q := fun m => (∀ (i : Nat), (i < 0x1330510 ∨ 0x1330518 ≤ i) → m i = given s.mem i) ∧ (∀ (i : Nat), i < 12 → m (ASK + i) = (1 :: a).getD i 0)) (R := fun m => (Kept' (given s.mem) m) ∧ (∀ (i : Nat), i < 12 → m (ASK + i) = (1 :: a).getD i 0)) h1 fun m m' ⟨k, b⟩ e g => by
+      have eb : (pRC s.next 0 + 1296).toNat % 4294967296 = 0x1330510 := rfl
+      rw [eb] at e g
+      refine ⟨fun i _ => ?_, fun i hi => (e _ (by unfold ASK; omega)).trans (b i hi)⟩
+      by_cases c : (0x1330510 ≤ i) ∧ (i < 0x1330518)
+      · have := n8_eq (g.trans c28) (i - 0x1330510) (by omega); rw [show 0x1330510 + (i - 0x1330510) = i by omega] at this
+        rw [this]; unfold given; rw [if_neg (by omega), if_pos c]; rfl
+      · rw [e i (by omega)]; exact k i (by omega)
   · unfold prompt; exact after_mono (nxt_st (Q := fun _ => True) (by decide) (.inl rfl) (yes _ s)) fun t ⟨_, _, v, _⟩ => .inl v
   · exact after_mono (bad_phase 7) fun t h => .inl h
 end

@@ -6,7 +6,7 @@
 -- Cells: 1 length of the last output, 2 the key, 3 what the disk said; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 the real address of all this memory, 9 our disk, 10 its last block
 --   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, and later how many blocks partition 1 has, 23 the first block behind partition 1, 24 whether a disk that is looked at is in the old IDE mode (1), 25 whether ours is, 26 its first block that begins a physical sector, 27 how many blocks such a sector has
 --   28 and on is 0 at each prompt: 28: `keys:` was typed, 29 how many keys were kept, 31 how many of them were handed over, 32 to 39 the kept ones, 40 how many times 50 ms a request 6 has waited; 30 a letter to print
--- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (around.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each
+-- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (around.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each; at 1296 the word of its other rights: 1 `keys:`, 2 `share:`. From 1304 on the 312 bytes of its last request 4
 -- lIM: the limits of the disk, in the same form: read once from block 1 at the start. nEW: the rights that were typed; they become those of process 0 only in `grant`. A change of rights while a process runs would go there, too; there is none
 -- stdin: yes
 def oUT (x : List UInt8) : UInt64 := 0x200000
@@ -125,8 +125,13 @@ def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 
       let q := pk x (a + 8) z (pk x a (begins x (p + 2) e) o);
       if rd x p == 114 then rights n x (e + 1) (r + 1) w q else rights n x (e + 1) r (w + 1) q
     else name x p (pk x (nEW x + 8) w (pk x (nEW x) r o))
--- what was typed, from 512 on; `keys:` may stand before the rights
-def front (x : List UInt8) (o : List UInt8) : List UInt8 := if l4 x 512 == 0x7379656B && rd x 516 == 58 && rd x 517 == 0 then rights 17 x 518 0 0 (ce x 28 1 o) else rights 17 x 512 0 0 o
+-- 1 if the word at p begins with the four letters a, and the four from q on are b: the rest of it, `:` and the 0 behind it
+def says (x : List UInt8) (p a q b : UInt64) : UInt64 := if l4 x p == a && l4 x (p + q) == b then 1 else 0
+-- what was typed, from 512 on; `keys:` and then `share:` may stand before the rights. Cell 28: 1 for `keys:`, 2 for `share:`
+def front (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  let k := says x 512 0x7379656B 2 0x3A7379;
+  let s := says x (512 + 6 * k) 0x72616873 3 0x3A6572;
+  rights 17 x (512 + 6 * k + 7 * s) 0 0 (ce x 28 (k + 2 * s) o)
 def line (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 1 == 0 || 256 < g x 1 then halt x o else nxt x 6 (wRD x) 1552 (load x 0 (cp x (lIM x) (bLK x + 1024) 272 (cp x (bLK x) (bLK x + 512) 512 (load x 1 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o))))))))
 -- n times 8 bytes are the same at a and at b
 def alike : Nat → List UInt8 → UInt64 → UInt64 → UInt64
@@ -137,7 +142,7 @@ def again (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if l8 x 768 == 0x20584F42444E4153 && l4 x 776 == 0x4B534944 && l4 x 1222 + l4 x 1226 == g x 23 && l8 x 1280 == 0x20584F42444E4153 && l8 x 1288 == 0x5354494D494C && alike 34 x 1296 1792 == 1 then front x o else halt x o
 /- ---- a process -/
 -- process i goes on; afterwards we see its registers (from 512 on) and its rights (from 704 on)
-def go (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := nxt x 8 (pRC x i + 832) 464 (rcd x 9 (pRC x i) (tAB x i) 0 o)
+def go (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := nxt x 8 (pRC x i + 832) 472 (rcd x 9 (pRC x i) (tAB x i) 0 o)
 def reg (x : List UInt8) (i r s : UInt64) (o : List UInt8) : List UInt8 := pk x (pRC x i + 832 + 8 * r) s o
 -- process i begins: its memory is ready, its input has n bytes. All other registers are 0
 def begin' (x : List UInt8) (i n : UInt64) (o : List UInt8) : List UInt8 :=
@@ -187,7 +192,7 @@ def whole : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → U
 -- the rights that were typed, at 512, become those of process 0 if they are a part of the limits, at 784
 def grant (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if l8 x 512 ≤ 8 && l8 x 520 ≤ 8 && part 9 x 800 (l8 x 784) 528 (l8 x 512) == 1 && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1 then
-    (if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else prompt x (say x 21 (g x 27) 12 o))
+    (if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then ask x 12 (pk x (pRC x 0 + 1296) (g x 28) (cp x (nEW x) (pRC x 0 + 1024) 272 o)) else prompt x (say x 21 (g x 27) 12 o))
   else bad x 7 o
 /- ---- what a process asks. Its registers are at 512, its rights at 704 -/
 def rg (x : List UInt8) (r : UInt64) : UInt64 := l8 x (512 + 8 * r)
@@ -214,18 +219,18 @@ def over (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 :=
 -- the key that was just found is kept, if `keys:` was typed and its place is free
 def take (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let p := 32 + g x 29 % 8;
-  if g x 28 == 0 || g x 2 == 0 || g x p != 0 then o else ce x p (g x 2) (ce x 29 (g x 29 + 1) o)
+  if g x 28 % 2 == 0 || g x 2 == 0 || g x p != 0 then o else ce x p (g x 2) (ce x 29 (g x 29 + 1) o)
 -- request 6 is answered with a key k; the time of the command begins anew
 def hand (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := go x (g x 14) (reg x (g x 14) 2 k (reg x (g x 14) 0 1 (ce x 15 0 o)))
--- request 6: wait at most a ms for a key. Only process 0 has the right; what it starts has neither keys nor screen. We have just looked; an older key goes first. Each round more takes 50 ms
+-- request 6: wait at most a ms for a key. Who asks must have `keys:` itself, typed or given to it. The keys that are kept belong to the command: they go to whoever asks next. We have just looked; an older key goes first. Each round more takes 50 ms
 def waits (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let p := 32 + g x 31 % 8;
-  if g x 28 == 0 || g x 14 != 0 then answer x (0 - 13) o else
+  if l8 x 976 % 2 == 0 then answer x (0 - 13) o else
   if 10000 < rg x 7 then answer x (0 - 22) o else
   if g x p != 0 then hand x (g x p) (ce x p 0 (ce x 31 (g x 31 + 1) (take x o))) else
   if g x 2 != 0 then hand x (g x 2) o else
   if rg x 7 ≤ 50 * g x 40 then answer x 0 (ce x 15 0 o) else
-  nxt x 12 (pRC x (g x 14) + 832) 464 (rcd x 12 1 0 0 (ce x 40 (g x 40 + 1) o))
+  nxt x 12 (pRC x (g x 14) + 832) 472 (rcd x 12 1 0 0 (ce x 40 (g x 40 + 1) o))
 def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
   let k := rg x 0;
@@ -242,20 +247,25 @@ def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
     (let p := spot x i a b 0;
      if p != 0 && b ≤ 4096 then answer x 0 (raw x p b 7 o) else answer x (no p 22) o) else
   if k == 4 then
-    (let p := spot x i a 304 0;
-     if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 768 (cp x p (pRC x i + 1296) 304 o) else answer x (no p 11) o) else
+    (let p := spot x i a 312 0;
+     if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 784 (cp x p (pRC x i + 1304) 312 o) else answer x (no p 11) o) else
   if k == 5 then (if l8 x 712 == 0 then answer x (0 - 13) o else told x (rcd x 14 (g x 9) 0 0 o))
   else answer x (0 - 38) o
--- another process. At 976: where its code is and how long, where its input is and how long, its rights as in our own table
+-- may the new one have the word at 1288? No other bits than these two. With `share:` in our own word, at 976: `keys:` only if we have it. Without `share:`: no right at all
+def mayGive (x : List UInt8) : UInt64 :=
+  if 3 < l8 x 1288 then 0 else
+  if l8 x 976 / 2 % 2 == 1 then (if l8 x 1288 % 2 ≤ l8 x 976 % 2 then 1 else 0) else
+  if l8 x 1288 == 0 && l8 x 1016 == 0 && l8 x 1024 == 0 then 1 else 0
+-- another process. At 984: where its code is and how long, where its input is and how long, its rights as in our own table, and the word of the others. The spaces must lie in ours, and `mayGive` must say 1
 def child (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
-  let c := l8 x 984;
-  let n := l8 x 1000;
-  let p := spot x i (l8 x 976) c 0;
-  let q := spot x i (l8 x 992) n 0;
-  if i < 3 && p != 0 && q != 0 && c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 && part 9 x 720 (l8 x 704) 1024 (l8 x 1008) == 1 && part 9 x 848 (l8 x 712) 1152 (l8 x 1016) == 1 then
-    begin' x (i + 1) n (cp x (pRC x i + 1328) (pRC x (i + 1) + 1024) 272 (cp x q (mEM x (i + 1) + 0x200000) n (cp x p (mEM x (i + 1)) c (zer x (mEM x (i + 1)) 0x4000000 o))))
-  else answer x (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) o
+  let c := l8 x 992;
+  let n := l8 x 1008;
+  let p := spot x i (l8 x 984) c 0;
+  let q := spot x i (l8 x 1000) n 0;
+  if i < 3 && p != 0 && q != 0 && c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1016 ≤ 8 && l8 x 1024 ≤ 8 && part 9 x 720 (l8 x 704) 1032 (l8 x 1016) == 1 && part 9 x 848 (l8 x 712) 1160 (l8 x 1024) == 1 && mayGive x == 1 then
+    begin' x (i + 1) n (pk x (pRC x (i + 1) + 1296) (l8 x 1288) (cp x (pRC x i + 1336) (pRC x (i + 1) + 1024) 272 (cp x q (mEM x (i + 1) + 0x200000) n (cp x p (mEM x (i + 1)) c (zer x (mEM x (i + 1)) 0x4000000 o)))))
+  else answer x (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1016 ≤ 8 && l8 x 1024 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) o
 def why (x : List UInt8) : UInt64 :=
   let n := rg x 18;
   let e := rg x 19;
@@ -271,7 +281,7 @@ def left (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let q := if s == 0 then ce x 15 t (ce x 16 t o) else o;
   if s != 0 && 200 * g x 6 < t - s then quit x 8 (if v == 128 then q else rcd x 10 v 0 0 q) else
   if v != 128 then nxt x 11 0 0 (rcd x 12 0 0 0 (rcd x 10 v 0 0 q)) else
-  if rg x 0 == 6 || (s != 0 && g x 6 < t - g x 16) then nxt x 12 (pRC x (g x 14) + 832) 464 (rcd x 12 0 0 0 (ce x 40 0 (ce x 16 t q))) else asks x q
+  if rg x 0 == 6 || (s != 0 && g x 6 < t - g x 16) then nxt x 12 (pRC x (g x 14) + 832) 472 (rcd x 12 0 0 0 (ce x 40 0 (ce x 16 t q))) else asks x q
 def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 / 65536 == 3 then quit x 9 o else go x (g x 14) (take x o)
 /- ---- the start: page tables of the four processes, the gates, and our disk: the only one whose first block begins with `SANDBOX DISK` -/
 def tables (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=

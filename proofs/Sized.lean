@@ -107,16 +107,17 @@ theorem begin_z {i : UInt64} (n : UInt64) (hi : i.toNat ≤ 3) (h : Sized L x z 
 theorem child_z (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (child x o) := by
   delta child; extract_lets i c n p q; split
   · rename_i e; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at e
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨e1, e2⟩, e3⟩, e4⟩, e5⟩, _⟩, _⟩, _⟩, _⟩ := e
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨e1, e2⟩, e3⟩, e4⟩, e5⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := e
     have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e1; have n3 := UInt64.le_iff_toNat_le.1 e4; have n4 := UInt64.le_iff_toNat_le.1 e5; simp only [UInt64.reduceToNat] at n3 n4
     have p1 : (0x2000000 + i.toNat * 0x4000000 ≤ p.toNat) ∧ (p.toNat + c.toNat ≤ 0x6000000 + i.toNat * 0x4000000) := spot_own (by omega) e2
     have q1 : (0x2000000 + i.toNat * 0x4000000 ≤ q.toNat) ∧ (q.toNat + n.toNat ≤ 0x6000000 + i.toNat * 0x4000000) := spot_own (by omega) e3
     have i1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
     have m1 : (mEM x (i + 1)).toNat = 0x2000000 + (i.toNat + 1) * 0x4000000 := by unfold mEM; rw [UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     have m2 : (mEM x (i + 1) + 0x200000).toNat = 0x2200000 + (i.toNat + 1) * 0x4000000 := by rw [UInt64.toNat_add, m1]; simp only [UInt64.reduceToNat]; omega
-    have b0 : (pRC x i + 1328).toNat = 0x1330530 + 2048 * i.toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+    have b0 : (pRC x i + 1336).toNat = 0x1330538 + 2048 * i.toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
     have b1 : (pRC x (i + 1) + 1024).toNat = 0x1330400 + 2048 * (i.toNat + 1) := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
-    refine begin_z _ (by omega) (cp_z ?_ (cp_z ?_ (cp_z ?_ (zer_z ?_ h))))
+    have a2 : (pRC x (i + 1) + 1296).toNat = 0x1330510 + 2048 * (i.toNat + 1) := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
+    refine begin_z _ (by omega) (pk_z _ (by omega) <| cp_z ?_ (cp_z ?_ (cp_z ?_ (zer_z ?_ h))))
     · unfold Copies; rw [b0, b1]; simp only [UInt64.reduceToNat]; omega
     · unfold Copies; rw [m2]; omega
     · unfold Copies; rw [m1]; omega
@@ -159,7 +160,7 @@ theorem asks_z (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z +
   · split
     · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at c; have p := spot_own h14 c.1
       refine Sized.more (nxt_z _ (by num_) (by decide) (cp_z ?_ h)); unfold Copies
-      have b0 : (pRC x (g x 14) + 1296).toNat = 0x1330510 + 2048 * (g x 14).toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+      have b0 : (pRC x (g x 14) + 1304).toNat = 0x1330518 + 2048 * (g x 14).toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
       rw [b0]; simp only [UInt64.reduceToNat] at p ⊢; omega
     · exact answer_z _ h14 h
   split
@@ -248,7 +249,7 @@ theorem asks_n (h14 : (g x 14).toNat ≤ 3) (h : Sized L x 0 o) : Goes9 L x (ask
   · split
     · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at c; have p := spot_own h14 c.1
       refine .inl (nxt_z _ (by num_) (by decide) (cp_z ?_ h)); unfold Copies
-      have b0 : (pRC x (g x 14) + 1296).toNat = 0x1330510 + 2048 * (g x 14).toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+      have b0 : (pRC x (g x 14) + 1304).toNat = 0x1330518 + 2048 * (g x 14).toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
       rw [b0]; simp only [UInt64.reduceToNat] at p ⊢; omega
     · exact .inr ⟨_, _, rfl⟩
   split

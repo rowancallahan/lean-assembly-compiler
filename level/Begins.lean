@@ -34,7 +34,7 @@ theorem Believed.seeks (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
       · exact ⟨e1, l1, .inl ⟨n + 1, t1, q1, n1, T1, by omega⟩⟩
     · exact ⟨e1, l1, .inr ⟨h1, by rw [kn] at h2; exact bad_from le h2, (h3 (by omega)).trans (funext fun e => funext fun q => kd e q)⟩⟩
 /-- the output of the round in which a process begins, cut at record 9 -/
-theorem go_cut (x o : List UInt8) : Sys.go x 0 o = o ++ (Sys.enc (9, UInt64.ofNat (PRC 0), UInt64.ofNat (TAB 0), 0) ++ Sys.nxt x 8 (Sys.pRC x 0 + 832) 464 []) := by
+theorem go_cut (x o : List UInt8) : Sys.go x 0 o = o ++ (Sys.enc (9, UInt64.ofNat (PRC 0), UInt64.ofNat (TAB 0), 0) ++ Sys.nxt x 8 (Sys.pRC x 0 + 832) 472 []) := by
   have a1 : Sys.pRC x 0 = UInt64.ofNat (PRC 0) := by unfold Sys.pRC; decide
   have a2 : Sys.tAB x 0 = UInt64.ofNat (TAB 0) := by unfold Sys.tAB; decide
   unfold Sys.go; rw [nxt_behind, Sys.rcd_eq, a1, a2, List.append_assoc]
@@ -133,7 +133,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
       have nx : n8 x.mem (CEL + 72) = n8 t.mem (CEL + 72) := G5.inv.ours
       rw [nx] at h6
       have cutx := out'.trans (go_cut x.next o5)
-      obtain ⟨k1, k2⟩ := enc_nine 0 (by decide) (Sys.nxt x.next 8 (Sys.pRC x.next 0 + 832) 464 [])
+      obtain ⟨k1, k2⟩ := enc_nine 0 (by decide) (Sys.nxt x.next 8 (Sys.pRC x.next 0 + 832) 472 [])
       have ev : o5.length % 16 = 0 := by
         obtain ⟨lr, e, _⟩ := sz
         have h := congrArg List.length (e.symm.trans cutx); rw [Sys.records_length, List.length_append, List.length_append, Sys.enc_length, nxt_len] at h; omega
@@ -142,16 +142,21 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
         obtain rfl : i = 0 := by have := ka.symm.trans k2; unfold PRC at this; omega
         obtain ⟨M, _, dz, el⟩ := aft z (Sys.log_exec h7.log)
         have un : n8 z.mem (CEL + 48) = n8 t.mem (CEL + 48) := el.1.1.2.2.2.2.trans (Sys.unit_kept r0 S (by rw [show n8 t.mem (CEL + 32) = 3 from f3]; decide)).symm
-        have kb : KeysBegin k z := by
-          have same : ∀ (a : Nat), 0x12000E0 ≤ a → a + 8 ≤ 0x1200140 → n8 z.mem a = n8 v.mem a := fun a h1 h2 => Sys.n8_congr fun j hj => (um z (Sys.log_exec h7.log)).2 _ (by omega) (by omega)
-          obtain ⟨k1, k2⟩ := Sys.typed_keys28 S r0 f3 En.key En.some En.most En.whole En.last r1 r2 r3 En.means
+        have key28 := Sys.typed_keys28 S r0 f3 En.key En.some En.most En.whole En.last r1 r2 r3 En.means
+        have kb : KeysBegin z := by
+          have same : ∀ (a : Nat), 0x12000E0 ≤ a → a + 8 ≤ 0x1200140 → n8 z.mem a = n8 v.mem a := fun a h1 h2 => Sys.n8_congr fun j hj => ((um z (Sys.log_exec h7.log)).2 _ (by unfold Sys.Held; omega)).trans (Sys.given_off _ _ (by omega))
+          have k2 := key28.2
           have C : CEL = 0x1200000 := rfl
-          exact ⟨(same _ (by omega) (by omega)).trans k1, fun i hi => (same _ (by omega) (by omega)).trans (k2 i hi)⟩
+          exact fun i hi => (same _ (by omega) (by omega)).trans (k2 i hi)
         have row : ∀ (i : Nat), i < 272 → z.mem (ROW 0 + i) = v.mem (Sys.NEW + i) := fun i hi => M.rights i hi
         have pg : ∀ (i : Nat), i < 64 → z.mem (0x1370000 + i) = v.mem (0x1370000 + i) := fun i hi => M.page i hi
         refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)).1 un kb, h8⟩
         · omega
-        · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table (k := k) tab (Sys.few_typed En.means)); exact e.symm.trans tab
+        · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table (k := k) tab (Sys.few_typed En.means))
+          refine Sys.table_word (e.symm.trans tab) (.trans (Sys.n8_congr fun i hi => ?_) key28.1) (Sys.typed_screen En.means)
+          rw [(um z (Sys.log_exec h7.log)).2 _ (by unfold Sys.Held Sys.WORD Sys.PRC; omega)]; unfold Sys.given Sys.WORD Sys.PRC
+          have C : CEL = 0x1200000 := rfl
+          rw [if_neg (by omega), if_pos (by omega)]; exact congrArg v.mem (by omega)
       · exact absurd k1 (heeds_none h7 _ _ cutx ev)
       · exact stop (by omega) h3 (bad_from (show m ≤ e5 by omega) (h4.imp (fun q => q.2) id)) ((h5 (by omega)).trans dx)
 /-- **all six promises for the machine, from `Believed` alone** -/

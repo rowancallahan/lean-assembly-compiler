@@ -40,7 +40,8 @@ theorem same_limits (i : Nat) (h : i < 34) : l8 x27 (1296 + 8 * UInt64.ofNat i) 
   simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop, ite_eq_left (show 8 * i + k < 272 by omega)] at e
   unfold look; simp only [List.getD_eq_getElem?_getD]; rw [Nat.add_assoc, Nat.add_assoc]; exact e
 theorem out_27 : m x27 = List.flatMap enc r27 := by
-  rw [m_6' (by decide +kernel), again, alike_yes x27 34 1296 1792 same_limits, ite_eq_left (by decide +kernel), front, if_neg (by decide +kernel)]
+  rw [m_6' (by decide +kernel), again, alike_yes x27 34 1296 1792 same_limits, ite_eq_left (by decide +kernel), front]
+  rw [show says x27 512 0x7379656B 2 0x3A7379 = 0 by decide +kernel, show says x27 (512 + 6 * 0) 0x72616873 3 0x3A6572 = 0 by decide +kernel, show (512 + 6 * 0 + 7 * 0 : UInt64) = 512 from rfl, show (0 + 2 * 0 : UInt64) = 0 from rfl]
   rw [word_r (n := 16) (p := 512) (e := 515) (z := 8) (a := 2568) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl]
   rw [word_w (n := 15) (p := 515 + 1) (e := 519) (z := 8) (a := 2568) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl]
   rw [word_name (n := 14) (by decide +kernel)]
@@ -52,7 +53,7 @@ include same
 theorem round_26 : Round ⟨M26, d, x26⟩ ⟨M27, d, x27⟩ := step out_26 in_26 rfl (cans_easy same (by decide +kernel))
 theorem round_27 : Round ⟨M27, d, x27⟩ ⟨M28, d, x28⟩ := step out_27 in_27 rfl (cans_easy same (by decide +kernel))
 /-- **the state in which the rights are given that the line `r:2 w:2 S a x` means** -/
-theorem given_met (full : ∀ (q : Nat), (d 0 q).length = 512) : (Start ⟨M0, d, x0⟩) ∧ (Rounds ⟨M0, d, x0⟩ ⟨M28, d, x28⟩) ∧ (phase ⟨M28, d, x28⟩ = 17) ∧ (typed x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false⟩) := by
+theorem given_met (full : ∀ (q : Nat), (d 0 q).length = 512) : (Start ⟨M0, d, x0⟩) ∧ (Rounds ⟨M0, d, x0⟩ ⟨M28, d, x28⟩) ∧ (phase ⟨M28, d, x28⟩ = 17) ∧ (typed x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩) := by
   have T := entered_met same full
   obtain ⟨p, k, _⟩ := typed_named T.start T.rounds T.waits T.key T.some T.most T.whole T.last (round_25 same) (round_26 same) (round_27 same) T.means
   exact ⟨start0, .more (.more (.more (reached same) (round_25 same)) (round_26 same)) (round_27 same), p, k⟩

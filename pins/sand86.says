@@ -363,7 +363,7 @@ Sand.Bytes.enter_met
               Sand.Bytes.Away (Sand.Bytes.codeOf comp) ∧
                 Sand.Boxed Sand.Boots.firm ∧
                   Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
-                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
+                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83] [[97], [120]] ∧
                     Sand.Head { mem := Sys.M0, disk := d, next := Sys.x0 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) { mem := Sys.M25, disk := d, next := Sys.x25 } []
                         (Sand.Bytes.out Sys.x25) Sand.Code.REC ∧
                       Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) ∧
@@ -381,7 +381,7 @@ Sand.Bytes.typed_met
                 Sand.Boxed Sand.Boots.firm ∧
                   Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
                     Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
-                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } ∧
+                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } ∧
                         Sand.Turn { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
                           Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
                             (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0).code = Sand.Bytes.codeOf comp

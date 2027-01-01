@@ -43,7 +43,7 @@ theorem asks_lone (h : More False o) : One x (asks x o) := by
   all_goals first | with_reducible exact over_lone h | with_reducible exact answer_lone h | with_reducible exact told_lone (cp_n (fetch_n h)) | with_reducible exact told_lone (store_n (cp_n h)) | with_reducible exact answer_lone (raw_n h) | with_reducible exact shut_lone (nxt_n (cp_n h)) | (with_reducible refine told_lone (any_n ?_ h); decide)
 theorem child_lone (h : More False o) : One x (child x o) := by
   unfold child; dsimp only; split
-  · exact begin_lone (cp_n (cp_n (cp_n (zer_n h))))
+  · exact begin_lone (pk_n (cp_n (cp_n (cp_n (zer_n h)))))
   · exact answer_lone h
 theorem left_lone (h : More False o) : One x (left x o) := by
   have q : More False (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by neat
@@ -89,7 +89,7 @@ theorem only_nine {x o c r : List UInt8} (e : m x = o ++ (c ++ r)) (q : o.length
     rcases List.mem_append.1 hr with hr | hr
     · exact (h r hr).1
     · rw [List.mem_singleton.1 hr]; exact fz
-  · let T : List Rec := [(2, cEL x + 8 * 4, 8, (8 : UInt64) >>> 32), (1, cEL x, 0, 512), (1, pRC x i + 832, 512, 464), (3, 0, 512 + 464, 0)]
+  · let T : List Rec := [(2, cEL x + 8 * 4, 8, (8 : UInt64) >>> 32), (1, cEL x, 0, 512), (1, pRC x i + 832, 512, 472), (3, 0, 512 + 472, 0)]
     have e3 : (l ++ (9, pRC x i, tAB x i, 0) :: T).flatMap enc = go x i (l.flatMap enc) := by
       unfold go nxt run cp ce pk; simp only [rcd_eq, T, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
     obtain ⟨l1, y, l2, el, eo, ec, _⟩ := nth_record (e3.trans (e1.symm.trans e)) q lc
@@ -136,8 +136,8 @@ theorem round_on {c r : List UInt8} (e : m s.next = o ++ (c ++ r)) (lc : c.lengt
   rw [order, if_neg (fun z => by have := k.symm.trans z.1; omega), if_neg (fun z => by have := k.symm.trans z.1; omega), List.append_nil, ← rcd_eq s.next] at h1
   obtain ⟨t1, g1, d1⟩ := poke_some ((cEL s.next + 8 * 4).toNat % 4294967296) ((8 : UInt64).toNat % 4294967296) (((8 : UInt64) >>> 32).toNat % 4294967296) u
   obtain ⟨t2, g2, d2⟩ := copy_some ((cEL s.next).toNat % 4294967296) ((0 : UInt64).toNat % 4294967296) ((512 : UInt64).toNat % 4294967296) t1
-  obtain ⟨t3, g3, d3⟩ := copy_some ((pRC s.next i + 832).toNat % 4294967296) ((512 : UInt64).toNat % 4294967296) ((464 : UInt64).toNat % 4294967296) t2
-  obtain ⟨t4, g4, d4⟩ := again_some ((512 + 464 : UInt64).toNat % 4294967296) ((0 : UInt64).toNat % 4294967296) t3
+  obtain ⟨t3, g3, d3⟩ := copy_some ((pRC s.next i + 832).toNat % 4294967296) ((512 : UInt64).toNat % 4294967296) ((472 : UInt64).toNat % 4294967296) t2
+  obtain ⟨t4, g4, d4⟩ := again_some ((512 + 472 : UInt64).toNat % 4294967296) ((0 : UInt64).toNat % 4294967296) t3
   have h5 : Log N' d (go s.next i o) s t4 l := by
     unfold go nxt run cp ce pk
     exact log_more (log_more (log_more (log_more h1 g1 (by decide) (by decide) (by decide)) g2 (by decide) (by decide) (by decide)) g3 (by decide) (by decide) (by decide)) g4 (by decide) (by decide) (by decide)

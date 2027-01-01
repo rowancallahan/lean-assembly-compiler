@@ -71,7 +71,7 @@ theorem rights_n (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), More W o →
                  · repeat' split
                    all_goals first | with_reducible exact bad_n h | with_reducible exact ih _ _ _ _ (pk_n (pk_n h))
                  · exact name_n (pk_n (pk_n h))
-theorem front_n (h : More W o) : Shut W (front x o) := by unfold front; split; exact rights_n _ _ _ _ _ (ce_n h); exact rights_n _ _ _ _ _ h
+theorem front_n (h : More W o) : Shut W (front x o) := by unfold front; exact rights_n _ _ _ _ _ (ce_n h)
 theorem again_n (h : More W o) : Shut W (again x o) := by unfold again; split; exact front_n h; exact halt_n h
 theorem early_n (h : More W o) : More W (early x o) := by unfold early; exact empty_n (by neat)
 theorem fat_n (h : More W o) : Shut W (fat x o) := by 
@@ -115,7 +115,7 @@ theorem asks_n (w : W) (h : More W o) : Shut W (asks x o) := by
   all_goals first | with_reducible exact over_n w h | with_reducible exact answer_n w h | with_reducible exact told_n w (cp_n (fetch_n h)) | with_reducible exact told_n w (store_n (cp_n h)) | with_reducible exact answer_n w (raw_n h) | with_reducible exact nxt_n (cp_n h) | with_reducible exact told_n w (any_n (by decide) h)
 theorem child_n (w : W) (h : More W o) : Shut W (child x o) := by
   unfold child; dsimp only; split
-  · exact begin_n w (cp_n (cp_n (cp_n (zer_n h))))
+  · exact begin_n w (pk_n (cp_n (cp_n (cp_n (zer_n h)))))
   · exact answer_n w h
 theorem left_n (w : W) (h : More W o) : Shut W (left x o) := by
   have q : More W (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by neat
@@ -176,7 +176,7 @@ theorem m_shut (x : List UInt8) : Shut (goes (g x 4).toNat) (m x) := by
 section
 variable {x o : List UInt8}
 /-- rights that allow all: only what else `Tame` says is of use here -/
-def ALL : Rights := ⟨[⟨0, 2 ^ 65⟩], [⟨0, 2 ^ 65⟩], false, false⟩
+def ALL : Rights := ⟨[⟨0, 2 ^ 65⟩], [⟨0, 2 ^ 65⟩], false, false, false⟩
 theorem spaces_all (n : Nat) : ∀ (x : List UInt8) (p : UInt64), Sandbox.part (spaces n x p) ALL.read := by
   induction n with
   | zero => intro x p s hs; simp [spaces] at hs

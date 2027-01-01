@@ -155,15 +155,19 @@ theorem rights_end (l : Sandbox.Layout) : ∀ (ws : List (List UInt8)) (k k' : R
           · exact absurd h (by simp)
     · injection h with h; injection h with _ h; exact ⟨[], h⟩
 theorem all_end {l : Sandbox.Layout} {ws : List (List UInt8)} {k' : Rights} {ws' : List (List UInt8)} (h : Sandbox.allRights l ws = some (k', ws')) : ∃ (u : List (List UInt8)), ws = u ++ ws' := by
-  unfold Sandbox.allRights at h; split at h
-  · cases ws with
-    | nil => exact rights_end _ _ _ _ _ h
-    | cons w ws => obtain ⟨u, e⟩ := rights_end _ _ _ _ _ h; exact ⟨w :: u, by rw [← List.tail_cons (a := w) (as := ws), e]; rfl⟩
-  · exact rights_end _ _ _ _ _ h
+  have f : ∀ (w : List UInt8) (ws : List (List UInt8)), ∃ (u : List (List UInt8)), ws = u ++ (Sandbox.front w ws).2 := fun w ws => by
+    unfold Sandbox.front; split
+    · rename_i c; cases ws with
+      | nil => exact ⟨[], rfl⟩
+      | cons y ws => exact ⟨[y], rfl⟩
+    · exact ⟨[], rfl⟩
+  unfold Sandbox.allRights at h; dsimp only at h
+  obtain ⟨a, ea⟩ := f Sandbox.keysWord ws; obtain ⟨b, eb⟩ := f Sandbox.shareWord (Sandbox.front Sandbox.keysWord ws).2; obtain ⟨c, ec⟩ := rights_end _ _ _ _ _ h
+  exact ⟨a ++ b ++ c, by rw [ec] at eb; rw [eb] at ea; rw [List.append_assoc, List.append_assoc]; exact ea⟩
 /-- **From Enter to state 17**: three rounds after Enter, if the line means that the program `w` runs with the words `ws`, all is there that is needed to look for it -/
 theorem typed_all {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) {k : Rights} {w : List UInt8} {ws : List (List UInt8)} (e : Sandbox.line (layoutOf s) (lineOf s) = .runs k w ws) :
-    (phase v = 17) ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (Sandbox.name w) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ (Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) (count1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws v.mem) ∧ (n8 v.mem (CEL + 224) = if k.keys = true then 1 else n8 u.mem (CEL + 224)) ∧ (∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = n8 u.mem (CEL + 256 + 8 * i)) := by
+    (phase v = 17) ∧ (typed v.next = flat k) ∧ (table v.mem NEW = flat k) ∧ (Sandbox.name w) ∧ (∀ y ∈ ws, 0 ∉ y) ∧ (Ready' (begin1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) (count1 (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0)) w ws v.mem) ∧ (n8 v.mem (CEL + 224) = wordOf k) ∧ (∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = n8 u.mem (CEL + 256 + 8 * i)) := by
   have T := typed_line B r f key n0 n2 z big r1 r2 r3; rw [e] at T
   obtain ⟨d, L, q, _, Gu, f6, g10, here, pl, same, short, h1, h13, h2, _⟩ := line_there B r f key n0 n2 z r1 r2
   have Gv := run_stage (fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1) Gu v r3
@@ -196,7 +200,7 @@ theorem typed_all {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase 
       · exact absurd n n'
       unfold Round at r3; rw [e1, e2] at r3
       obtain ⟨q0, q1, q2, q3, q4, q5, qw⟩ := name_st ar v r3
-      have mk := (name_mark 28 (by decide) (by decide) ar v r3).trans (marked_cell _ _)
+      have mk := (name_mark 28 (by decide) (by decide) ar v r3).trans (marked_cell _ (by unfold wordOf; split <;> split <;> decide) _)
       have mk' : ∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = n8 u.mem (CEL + 256 + 8 * i) := fun i hi => by
         have h := name_mark (32 + i) (by omega) (by omega) ar v r3
         rw [show CEL + 8 * (32 + i) = CEL + 256 + 8 * i by omega] at h

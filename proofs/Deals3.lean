@@ -80,6 +80,13 @@ theorem zer_h {a n : UInt64} {A N : Nat} (ha : a.toNat % 4294967296 = A) (hn : n
   refine ⟨fun i hi => ?_, g1.trans d⟩; unfold zeroed; split
   · rename_i c; have := g4 (i - A) (by omega); rw [show A + (i - A) = i by omega] at this; exact this
   · rename_i c; exact (g3 i (by omega)).trans (k i hi)
+/-- a number that stands at `A`, too -/
+theorem pk_h {a v : UInt64} {A B : Nat} (ha : a.toNat % 4294967296 = B) (hv : v.toNat = n8 f A) (h : After o s (Has F f s)) : After (pk x a v o) s (Has F (copied f A B 8) s) := fun t ht => by
+  have y := Sys.pk_st (x := x) (a := a) (v := v) (Q := fun m => ∀ (i : Nat), F i → m i = f i) (R := fun m => ∀ (i : Nat), F i → m i = copied f A B 8 i) (fun t ht => (h t ht).1) fun m m' p k w => by
+    rw [ha] at k w; intro i hi; unfold copied; split
+    · have := Sys.n8_eq (w.trans hv) (i - B) (by omega); rw [show B + (i - B) = i by omega] at this; exact this
+    · exact (k i (by omega)).trans (p i hi)
+  exact ⟨y t ht, Sys.disk_st (x := x) (k := 2) (a := a) (b := v) (c := v >>> 32) (fun t ht => (h t ht).2) (by decide) t ht⟩
 theorem keeps_has (h : After o s (Keeps F s)) : After o s (Has F s.mem s) := h
 /-! what does not touch `F` -/
 theorem cp_n {a b n : UInt64} (h : After o s (Has F f s)) (q : ∀ (i : Nat), F i → i < b.toNat % 4294967296 ∨ b.toNat % 4294967296 + n.toNat % 4294967296 ≤ i) : After (cp x a b n o) s (Has F f s) := by

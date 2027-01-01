@@ -252,7 +252,7 @@ theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (C
     refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => ⟨.runs d _ h (G.inv.more.2.2.resolve_left hd).2 t3 (fun b hb => ?_) ?_ q6, h.inv.ours⟩
     rotate_left
     · have w := whole_of 9 _ _ _ _ _ (by omega) (beq_iff_eq.1 wh); rw [w1, w3] at w; have e : (table (look s.next) 528).write = _ := (congrArg Rights.write t1).symm; rw [e]; exact w
-    replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672) false false).write b := by rw [t1]; exact hb
+    replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672) false false false).write b := by rw [t1]; exact hb
     have w := (part_iff 9 s.next 1040 1 672 (l8 s.next 536) (by decide) (by omega)).1 e3
     obtain ⟨z, hz, z1, z2⟩ := Sandbox.may_part _ _ _ w hb
     simp only [show (1 : UInt64).toNat = 1 from rfl, spaces, List.mem_singleton] at hz; subst hz
@@ -273,7 +273,7 @@ theorem row_of (G : Good E Z L D d s) (h14 : (g s.next 14).toNat ≤ 3) : (n8 s.
   obtain ⟨r1, r2⟩ := G.inv.rows _ (show (g s.next 14).toNat < 4 by omega); obtain ⟨e, f'⟩ := from_input (m := look s.next) (x := s.next) (a := 704) (b := 704) (fun _ _ => rfl) ((table_congr (fun i hi => (sh i hi).symm) r1).2)
   have q1 := l8_look s.next 704 (by decide); have q2 := l8_look s.next 712 (by decide); have n1 : (l8 s.next 704).toNat ≤ 8 := by rw [q1]; exact f'.1
   have n2 : (l8 s.next 712).toNat ≤ 8 := by rw [q2]; exact f'.2
-  refine ⟨⟨n1, n2⟩, ?_⟩; have t := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1; unfold rights'; rw [t]; have := (table_congr (fun i hi => (sh i hi).symm) r1).1; exact this ▸ r2
+  refine ⟨⟨n1, n2⟩, ?_⟩; have t := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1; have := (table_congr (fun i hi => (sh i hi).symm) r1).1; exact spaces_within (t.symm ▸ (this ▸ r2 : (table (look s.next) 704).within L))
 /-- while commands run: everything stays -/
 theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (G : Good E False L D d s) : After (m s.next) s (Good E False L D d) := by
   have c14 : (g s.next 14).toNat = n8 s.mem (CEL + 112) := cell G 14 (by decide)
@@ -300,7 +300,7 @@ theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
     · exact (asks_a hE h14 h9 r (take_w w))
   refine ite_e (Q := F) ?_ ?_
   · intro e; have f := ph _ e; obtain ⟨n, r⟩ := row (Or.inr (Or.inr f)); refine (child_a hE h14 n r (after_nil ⟨G.inv, c14.symm, fun j hj => ?_⟩))
-    have := G.shown (496 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1008 + j = 512 + (496 + j) by omega, this, c14]; congr 1; unfold shows; rw [f]; simp; omega
+    have := G.shown (504 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1016 + j = 512 + (504 + j) by omega, this, c14]; congr 1; unfold shows; rw [f]; simp; omega
   refine ite_e (Q := F) ?_ ?_
   · intro e; exact (key_a w)
   refine ite_e (Q := F) ?_ ?_

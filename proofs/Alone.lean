@@ -142,22 +142,22 @@ theorem resume_o (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (
   · exact go_o hE h14 (take_i h)
 /-- a process starts another one: its table is within that of its starter -/
 theorem child_o (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L) (hk : (rights' x).within K)
-    (h : After o s (I E L D d (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))))) : After (child x o) s (End K) := by
+    (h : After o s (I E L D d (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j))))) : After (child x o) s (End K) := by
   delta child; extract_lets i c n p q; split
-  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩ := e
+  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩, _⟩ := e
     have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e0; have n3 := UInt64.le_iff_toNat_le.1 e3; have n4 := UInt64.le_iff_toNat_le.1 e4; have n5 := UInt64.le_iff_toNat_le.1 e5; have n6 := UInt64.le_iff_toNat_le.1 e6
     simp only [UInt64.reduceToNat] at n3 n4 n5 n6
-    have w1 := (part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by omega) (by omega)).1 e8
-    obtain ⟨t1, t2⟩ := table_look x 1008 1016 1024 1152 rfl rfl rfl (by decide) n5 n6
-    have hw : ∀ {M : Rights}, (rights' x).within M → (table (look x) 1008).within M := fun r => by have : (wanted x).within _ := within_trans (b := rights' x) ⟨w1, w2⟩ r; unfold wanted at this; rw [t1] at this; exact this
+    have w1 := (part_iff 9 x 720 (l8 x 704) 1032 (l8 x 1016) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1160 (l8 x 1024) (by omega) (by omega)).1 e8
+    obtain ⟨t1, t2⟩ := table_look x 1016 1024 1032 1160 rfl rfl rfl (by decide) n5 n6
+    have hw : ∀ {M : Rights}, (rights' x).within M → (table (look x) 1016).within M := fun r => by have : (⟨spaces (l8 x 1016).toNat x 1032, spaces (l8 x 1024).toNat x 1160, false, false, false⟩ : Rights).within _ := within_trans (b := rights' x) ⟨w1, w2⟩ r; rw [t1] at this; exact this
     have i1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
-    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))) a n := by
+    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j))) a n := by
       intro a n ha m m' hm ⟨p1, p2⟩; refine ⟨still_own (by unfold Off; omega) (Or.inr (by omega)) m m' hm p1, fun j hj => ?_⟩; rw [hm _ (Or.inl (by unfold PRC; omega))]; exact p2 j hj
     have m1 : (mEM x (i + 1)).toNat = 0x2000000 + (i.toNat + 1) * 0x4000000 := by unfold mEM; rw [UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
     have m2 : (mEM x (i + 1) + 0x200000).toNat = 0x2200000 + (i.toNat + 1) * 0x4000000 := by rw [UInt64.toNat_add, m1]; simp only [UInt64.reduceToNat]; omega
-    have a1 : (pRC x i + 1328).toNat % 4294967296 = PRC i.toNat + 1328 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+    have a1 : (pRC x i + 1336).toNat % 4294967296 = PRC i.toNat + 1336 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
     have b1 : (pRC x (i + 1) + 1024).toNat = ROW (i.toNat + 1) := by unfold pRC ROW PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
-    have before : After (cp x q (mEM x (i + 1) + 0x200000) n (cp x p (mEM x (i + 1)) c (zer x (mEM x (i + 1)) 0x4000000 o))) s (I E L D d (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j)))) := by
+    have before : After (cp x q (mEM x (i + 1) + 0x200000) n (cp x p (mEM x (i + 1)) c (zer x (mEM x (i + 1)) 0x4000000 o))) s (I E L D d (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1336 + j) = look x (1016 + j)))) := by
       refine cp_a (cp_a (zer_a h ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_ (z _ _ ?_)
       · rw [m1]; simp only [UInt64.reduceToNat]; unfold Clear; omega
       · rw [m1]; omega
@@ -165,7 +165,9 @@ theorem child_o (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ 
       · rw [m1]; omega
       · rw [m2]; unfold Clear; omega
       · rw [m2]; omega
-    refine begin_o (L := L) (D := D) (d := d) hE (by omega) fun t ht => ⟨(row_a (i.toNat + 1) (by omega) b1 before (fun m hm => ?_) t ht).1, ?_⟩
+    have a2 : (pRC x (i + 1) + 1296).toNat % 4294967296 = PRC (i.toNat + 1) + 1296 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
+    refine begin_o (L := L) (D := D) (d := d) hE (by omega) (pk_a (P := under K (i + 1).toNat) ?_ (by rw [a2]; unfold Clear PRC; omega) (still_under (by rw [a2]; unfold Off PRC; omega)))
+    refine fun t ht => ⟨(row_a (i.toNat + 1) (by omega) b1 before (fun m hm => ?_) t ht).1, ?_⟩
     · rw [a1]; obtain ⟨f1, f2⟩ := from_input hm.2 t2; exact ⟨f2, by rw [f1]; exact hw hr⟩
     · revert t; refine after_rcd before fun t u ⟨_, p, r⟩ g => ?_
       have low : ROW (i.toNat + 1) < 4294967296 := by unfold ROW PRC; omega

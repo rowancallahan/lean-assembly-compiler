@@ -49,7 +49,7 @@ def Again (N : Nat → State → State → Prop) (d j : Nat) (s v u t : State) (
 - it had asked for something else. -/
 def Answers : Prop := ∀ (N : Nat → State → State → Prop) (E : Mem → Prop) (L K : Sandbox.Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s t : State) (l : List Files.Order) (w : Sandbox.World),
   Runs E L K D d s → d < 4294967296 → n8 s.mem (CEL + 112) = 0 → (phase s = 8 ∨ phase s = 11 ∨ phase s = 12) → (∀ (b : Nat), (s.disk d b).length = 512) →
-  (w.disk = s.disk d) → (w.procs[0]? = some (table s.mem (ROW 0))) → Log N d (m s.next) s t l →
+  (w.disk = s.disk d) → (w.procs[0]? = some (rightsOf s.mem 0)) → Log N d (m s.next) s t l →
   (∃ (q : Sandbox.Ask) (v u : State), (request s.mem 0 = some q) ∧ (phase s = 12 ∨ kept s.mem 0 18 = 128) ∧ (Again N d 0 s v u t l) ∧ (Answered d 0 w q s v l)) ∨
   (∃ (v u : State), ((phase s = 11 ∨ kept s.mem 0 18 ≠ 128)) ∧ (Again N d 0 s v u t []) ∧ (Quiet s v) ∧ (l = [])) ∨
   ((phase t = 11 ∨ phase t = 12) ∧ (phase t = 12 → kept s.mem 0 18 = 128) ∧ (phase t = 11 → kept s.mem 0 18 ≠ 128) ∧ (Quiet s t) ∧ (l = [])) ∨
@@ -145,7 +145,7 @@ theorem go_log (h : Log N d (go x 0 o) s t l) : ∃ r v u, go x 0 o = o ++ enc (
   unfold go at h; obtain ⟨u, h1, F⟩ := nxt_far (by decide) h; obtain ⟨v, l', h2, h3, h4⟩ := log_rcd h1
   have el : l = l' := by rw [h4]; simp [order]
   subst el
-  obtain ⟨r, e⟩ : ∃ r, nxt x 8 (pRC x 0 + 832) 464 (rcd x 9 (pRC x 0) (tAB x 0) 0 o) = rcd x 9 (pRC x 0) (tAB x 0) 0 o ++ r := by
+  obtain ⟨r, e⟩ : ∃ r, nxt x 8 (pRC x 0 + 832) 472 (rcd x 9 (pRC x 0) (tAB x 0) 0 o) = rcd x 9 (pRC x 0) (tAB x 0) 0 o ++ r := by
     generalize rcd x 9 (pRC x 0) (tAB x 0) 0 o = w; unfold nxt run cp ce pk; simp only [rcd_eq, List.append_assoc]; exact ⟨_, rfl⟩
   exact ⟨r, v, u, by unfold go; rw [e, rcd_eq]; rfl, h2, h3, F.quiet, p8⟩
 /-- the command ends -/
@@ -164,22 +164,27 @@ section
 variable {E : Mem → Prop} {L K : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State}
 theorem rg_kept (G : Good E False L D d s) (f : phase s = 8 ∨ phase s = 12) (h0 : n8 s.mem (CEL + 112) = 0) (k : UInt64) (hk : k.toNat < 58) : (rg s.next k).toNat = kept s.mem 0 k.toNat := by
   have e : (512 + 8 * k).toNat = 512 + 8 * k.toNat := by rw [UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
-  have sh : shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC 0 + 832, 464) := by rw [h0]; unfold shows; exact if_pos f
+  have sh : shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC 0 + 832, 472) := by rw [h0]; unfold shows; exact if_pos f
   unfold rg kept; rw [l8_look _ _ (by omega), e]
   refine n8_congr fun i hi => ?_
-  have := G.shown (8 * k.toNat + i) (by rw [sh]; show _ < 464; omega); rw [sh] at this
+  have := G.shown (8 * k.toNat + i) (by rw [sh]; show _ < 472; omega); rw [sh] at this
   rw [show 512 + 8 * k.toNat + i = 512 + (8 * k.toNat + i) by omega, this]; congr 1; show PRC 0 + 832 + (8 * k.toNat + i) = _; omega
-theorem rights_row (R : Runs E L K D d s) (f : phase s = 8 ∨ phase s = 12) (h0 : n8 s.mem (CEL + 112) = 0) : rights' s.next = table s.mem (ROW 0) ∧ (l8 s.next 704).toNat ≤ 8 ∧ (l8 s.next 712).toNat ≤ 8 := by
+theorem rights_row (R : Runs E L K D d s) (f : phase s = 8 ∨ phase s = 12) (h0 : n8 s.mem (CEL + 112) = 0) : rights' s.next = rightsOf s.mem 0 ∧ (l8 s.next 704).toNat ≤ 8 ∧ (l8 s.next 712).toNat ≤ 8 := by
   have G := R.1
-  have sh : shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC 0 + 832, 464) := by rw [h0]; unfold shows; exact if_pos f
+  have sh : shows (n8 s.mem (CEL + 32)) (n8 s.mem (CEL + 112)) = (PRC 0 + 832, 472) := by rw [h0]; unfold shows; exact if_pos f
   have h : ∀ j, j < 272 → look s.next (704 + j) = s.mem (ROW 0 + j) := fun j hj => by
-    have := G.shown (192 + j) (by rw [sh]; show _ < 464; omega); rw [sh] at this
+    have := G.shown (192 + j) (by rw [sh]; show _ < 472; omega); rw [sh] at this
     rw [show 704 + j = 512 + (192 + j) by omega, this]; congr 1; show PRC 0 + 832 + (192 + j) = _; unfold ROW; omega
   obtain ⟨r1, _⟩ := G.inv.rows 0 (by decide)
   obtain ⟨e, f'⟩ := table_congr (fun i hi => (h i hi).symm) r1
   have n1 : (l8 s.next 704).toNat ≤ 8 := by rw [l8_look s.next 704 (by decide)]; exact f'.1
   have n2 : (l8 s.next 712).toNat ≤ 8 := by rw [l8_look s.next 712 (by decide)]; exact f'.2
-  exact ⟨(table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1.trans e.symm, n1, n2⟩
+  have t := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1.trans e.symm
+  have w : (l8 s.next 976).toNat = n8 s.mem (WORD 0) := by
+    rw [l8_look _ _ (by decide)]; refine n8_congr fun i hi => ?_
+    have := G.shown (464 + i) (by rw [sh]; show _ < 472; omega); rw [sh] at this
+    rw [show (976 : UInt64).toNat + i = 512 + (464 + i) by rw [show (976 : UInt64).toNat = 976 from rfl]; omega, this]; congr 1; show PRC 0 + 832 + (464 + i) = _; unfold WORD; omega
+  exact ⟨by unfold rights' rightsOf rightsIn; rw [w, ← t], n1, n2⟩
 /-- an address that `sys` takes, and where it lies -/
 theorem spot_lay {x : List UInt8} {a w : UInt64} (h : spot x 0 a 512 w ≠ 0) : (spot x 0 a 512 w).toNat = lay 0 a.toNat ∧ MEM 0 ≤ lay 0 a.toNat ∧ lay 0 a.toNat + 512 ≤ MEM 0 + 0x4000000 := by
   have li : ∀ p z : UInt64, z.toNat < 4294967296 → (lies x a 512 p z == 1) = true → p.toNat ≤ a.toNat ∧ a.toNat - p.toNat + 512 ≤ z.toNat := by
@@ -230,7 +235,7 @@ theorem answer_log {x : List UInt8} {a : UInt64} (no0 : a ≠ 0) (h14 : g x 14 =
   · rw [g3 i (by unfold PRC at *; omega)]; exact F.quiet.mem i a
   · rw [z] at y; exact absurd (UInt64.toNat_inj.1 y) no0
 /-- **a request of process 0**: what `asks` does with it -/
-theorem asks_log (R : Runs E L K D d s) (hd : d < 4294967296) (f : phase s = 8 ∨ phase s = 12) (h0 : n8 s.mem (CEL + 112) = 0) (full : ∀ (b : Nat), (s.disk d b).length = 512) (wd : w.disk = s.disk d) (wp : w.procs[0]? = some (table s.mem (ROW 0)))
+theorem asks_log (R : Runs E L K D d s) (hd : d < 4294967296) (f : phase s = 8 ∨ phase s = 12) (h0 : n8 s.mem (CEL + 112) = 0) (full : ∀ (b : Nat), (s.disk d b).length = 512) (wd : w.disk = s.disk d) (wp : w.procs[0]? = some (rightsOf s.mem 0))
     (pre : ∀ v l', Log N d o s v l' → Far s v ∧ l' = []) (h : Log N d (asks s.next o) s t l) :
     (∃ q, request s.mem 0 = some q ∧ ∃ (o' r : List UInt8) (v u : State), asks s.next o = o' ++ enc (9, UInt64.ofNat (PRC 0), UInt64.ofNat (TAB 0), 0) ++ r ∧ Log N d o' s v l ∧ Rest N 0 v u t ∧ Answered d 0 w q s v l) ∨ request s.mem 0 = none := by
   have G := R.1; obtain ⟨er, n1, n2⟩ := rights_row R f h0

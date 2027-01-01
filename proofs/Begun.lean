@@ -49,9 +49,7 @@ theorem rights_z {L : Prop} (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r
         exact ih _ _ _ _ hr (by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega) hq
     · exact name_z _ (pk_z _ (by num_) (pk_z _ (by num_) h))
 theorem front_z {L : Prop} (h : Sized L x z o) : Sized L x z (front x o) := by
-  unfold front; split
-  · exact rights_z _ _ _ _ _ (by decide) (by decide) (ce_z _ (by decide) h)
-  · exact rights_z _ _ _ _ _ (by decide) (by decide) h
+  unfold front; exact rights_z _ _ _ _ _ (by decide) (by decide) (ce_z _ (by decide) h)
 /-- state 6: is it still our disk; then the rights. That it is, is the hypothesis -/
 theorem again_z {L : Prop} (same : again x o = front x o) (h : Sized L x z o) : Sized L x z (again x o) := by
   rw [same]; exact front_z h
@@ -59,7 +57,7 @@ theorem again_z {L : Prop} (same : again x o = front x o) (h : Sized L x z o) : 
 theorem grant_z {L : Prop} (h : Sized L x z o) : Sized L x z (grant x o) := by
   unfold grant; split
   · split
-    · exact ask_z (by decide) (cp_z (by unfold Copies; num_) h)
+    · exact ask_z (by decide) (pk_z _ (by num_) (cp_z (by unfold Copies; num_) h))
     · exact prompt_z (say_z _ _ _ h)
   · exact bad_z _ h
 /-- state 5: what `fat` says -/

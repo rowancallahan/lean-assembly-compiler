@@ -43,7 +43,7 @@ theorem rights_e (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Ends x (righ
   | zero => intro p r w o; exact bad_e
   | succ n ih => intro p r w o; unfold rights; dsimp only; repeat' split
                  all_goals first | with_reducible exact ih _ _ _ _ | with_reducible exact name_e | lastly
-theorem front_e : Ends x (front x o) := by unfold front; split <;> exact rights_e _ _ _ _ _
+theorem front_e : Ends x (front x o) := by unfold front; exact rights_e _ _ _ _ _
 theorem again_e : Ends x (again x o) := by unfold again; split; exact front_e; exact halt_e
 theorem fat_e (h : (g x 1).toNat ≤ 16777216) : Ends x (fat x o) := by
   unfold fat; dsimp only; repeat' split

@@ -73,9 +73,9 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
 | 0 | finish, status rdi (its low byte) |
 | 1, 2 | read, write block rdi (512 bytes, counted from the start of the disk) to, from address rsi |
 | 3 | print rsi bytes, at most 4096, at rdi |
-| 4 | start another process: rdi points to 304 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count; numbers of 8 bytes. The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
+| 4 | start another process: rdi points to 312 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count, and its other rights: 1 for `keys:`, 2 for `share:`; numbers of 8 bytes. With `share:` the new one gets at most what the starter has; without it any right is refused (-13). The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
 | 5 | flush: 0: the disk was told to put all blocks written before on its medium, and said that it did. Refused without any `w:`. The system does the same at the end of each command, also of one that was stopped |
-| 6 | wait for a key, at most rdi milliseconds, 0 to 10000 (0: only look); only with `keys:` in front of the line. 0: the time has passed. 1: a key, in rdx: its number, as UEFI has them, and 65536 times its letter. Never Ctrl+C: that ends the command. Refused (-13) without `keys:`, -22 for a longer wait. Behind a wait the 10 seconds begin anew (level/KEYS.md) |
+| 6 | wait for a key, at most rdi milliseconds, 0 to 10000 (0: only look); only with `keys:` in front of the line, or given by a parent with `share:`. 0: the time has passed. 1: a key, in rdx: its number, as UEFI has them, and 65536 times its letter. Never Ctrl+C: that ends the command. Refused (-13) without `keys:`, -22 for a longer wait. Behind a wait the 10 seconds begin anew (level/KEYS.md) |
 
 **The negative numbers are those of Linux (errno):**
 

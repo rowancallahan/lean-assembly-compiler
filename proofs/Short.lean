@@ -43,7 +43,7 @@ theorem rights_s (n : Nat) : ∀ {p r w : UInt64} {o : List UInt8}, (rights n x 
       · count [bad_l']; omega
       all_goals (refine Nat.le_trans ih ?_; show (pk x _ _ (pk x _ _ o)).length + _ + _ ≤ _; count []; omega)
     · refine Nat.le_trans name_s ?_; count []; omega
-theorem front_s : (front x o).length ≤ o.length + 992 := by unfold front; refine if_s (Nat.le_trans (rights_s 17) ?_) (Nat.le_trans (rights_s 17) (by omega)); count []; omega
+theorem front_s : (front x o).length ≤ o.length + 992 := by unfold front; refine Nat.le_trans (rights_s 17) ?_; count []; omega
 theorem again_s : (again x o).length ≤ o.length + 992 := by unfold again; refine if_s front_s ?_; count []; omega
 theorem line_s : (line x o).length ≤ o.length + 400 := by unfold line; ways []
 theorem fat_s : (fat x o).length ≤ o.length + 4600 := by unfold fat; dsimp only; ways [empty_l]

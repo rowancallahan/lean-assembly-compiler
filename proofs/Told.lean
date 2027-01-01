@@ -51,7 +51,7 @@ theorem ep_last {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀
 theorem el_last {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Lasting i → m' i = m i) → EL M D B T R d m → EL M D B T R d m' := by
   intro m m' h ⟨a, b, c, e1, e2, e3⟩; obtain ⟨a, b, c⟩ := ep_last m m' (fun i k => h i (.inl k)) ⟨a, b, c⟩
   exact ⟨a, b, c, e1, e2, fun i hi => (h _ (.inr ⟨by omega, by omega⟩)).trans (e3 i hi)⟩
-abbrev NO : Rights := ⟨[], [], false, false⟩
+abbrev NO : Rights := ⟨[], [], false, false, false⟩
 theorem no_may (b : Nat) : ¬ Sandbox.may NO.write b := by rintro ⟨_, m, _⟩; simp at m
 /-! ## One question to `boxtables` -/
 theorem write_get (p : Box.Places) (t : Nat) (h : t < 56) : p.write.getD t 0 = (if t < 8 then .ofNat (p.tables / 256 ^ (7 - t)) else if t < 16 then .ofNat (p.boss / 256 ^ (15 - t)) else if t < 24 then .ofNat (p.code / 256 ^ (23 - t)) else if t < 32 then .ofNat (p.input / 256 ^ (31 - t)) else

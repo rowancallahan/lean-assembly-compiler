@@ -67,13 +67,21 @@ def sp : Nat → Mem → Nat → List Space
   | 0, _, _ => []
   | k + 1, m, a => ⟨n8 m a, n8 m (a + 8)⟩ :: sp k m (a + 16)
 /-- the table of rights at `a` -/
-def table (m : Mem) (a : Nat) : Rights := ⟨sp (n8 m a) m (a + 16), sp (n8 m (a + 8)) m (a + 144), false, false⟩
-/-- a table has the spaces only; the keys and the screen stand elsewhere -/
-def flat (k : Rights) : Rights := ⟨k.read, k.write, false, false⟩
+def table (m : Mem) (a : Nat) : Rights := ⟨sp (n8 m a) m (a + 16), sp (n8 m (a + 8)) m (a + 144), false, false, false⟩
+/-- a table has the spaces only; the other rights stand elsewhere (`rightsOf`) -/
+def flat (k : Rights) : Rights := ⟨k.read, k.write, false, false, false⟩
+/-- the other rights as one number: 1 for `keys:`, 2 for `share:`. `screen:` is not there yet -/
+def wordOf (k : Rights) : Nat := (if k.keys = true then 1 else 0) + (if k.share = true then 2 else 0)
 def Few (m : Mem) (a : Nat) : Prop := (n8 m a ≤ 8) ∧ (n8 m (a + 8) ≤ 8)
 def LIM : Nat := 0x1338110
 def NEW : Nat := 0x1338000
 def ROW (j : Nat) : Nat := PRC j + 1024
+/-- where the word of the other rights of process `j` lies: behind its table of 272 bytes, in front of what it asks for in a START -/
+def WORD (j : Nat) : Nat := PRC j + 1296
+/-- rights in memory: the spaces in the table at `a`, the others in the word at `w`: 1 for `keys:`, 2 for `share:`. There is no number for `screen:` yet, so nobody has it -/
+def rightsIn (m : Mem) (a w : Nat) : Rights := ⟨(table m a).read, (table m a).write, decide (n8 m w % 2 = 1), false, decide (n8 m w / 2 % 2 = 1)⟩
+/-- **the rights of process `j`**: its table, at PRC j + 1024, and its word, right behind it at PRC j + 1296. What it asks for in a START is noted from PRC j + 1304 on and touches neither -/
+def rightsOf (m : Mem) (j : Nat) : Rights := rightsIn m (ROW j) (WORD j)
 /-- the page tables, the cells 7, 8, 23, 26 and 27, what the base says about the disks, and what lies in BOSS -/
 def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200030 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x12000D0 ≤ i ∧ i < 0x12000E0) ∨ (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
 /-- and the limits, byte by byte: once they are in force, they stay, too -/
@@ -90,7 +98,7 @@ structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (
   disk : ∀ (e b : Nat), (e ≠ d % 4294967296 ∨ ¬ Sandbox.may L.write b) → s.disk e b = D e b
 def look (x : List UInt8) : Mem := fun i => x.getD i 0
 /-- what the input shows behind the cells, by phase `f` and process `i`: from where, how much -/
-def shows (f i : Nat) : Nat × Nat := if f = 8 ∨ f = 12 then (PRC i + 832, 464) else if f = 10 then (PRC i + 832, 768) else if f = 17 then (NEW, 544) else if f = 18 then (BLK, 560) else if f = 14 then (BLK, 512) else (0, 0)
+def shows (f i : Nat) : Nat × Nat := if f = 8 ∨ f = 12 then (PRC i + 832, 472) else if f = 10 then (PRC i + 832, 784) else if f = 17 then (NEW, 544) else if f = 18 then (BLK, 560) else if f = 14 then (BLK, 512) else (0, 0)
 def starting (f : Nat) : Prop := f = 0 ∨ f = 1 ∨ f = 2 ∨ f = 13 ∨ f = 14 ∨ f = 15 ∨ f = 16 ∨ f = 18
 /-- `Z` holds as long as the start goes on -/
 structure Good (E : Mem → Prop) (Z : Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where
@@ -133,6 +141,13 @@ theorem byte (v i : Nat) (h : i < 8) : (((v % 4294967296 + 4294967296 * (v / 429
 theorem n8_poke {m : Mem} {a v : Nat} (h : ∀ i, i < 8 → m (a + i) = (v / 256 ^ i).toUInt8) (hv : v < 18446744073709551616) : n8 m a = v := by
   unfold n8; have h0 := h 0 (by omega); rw [Nat.add_zero] at h0; rw [h0, h 1 (by omega), h 2 (by omega), h 3 (by omega), h 4 (by omega), h 5 (by omega), h 6 (by omega), h 7 (by omega)]
   simp only [Nat.toUInt8_eq, UInt8.toNat_ofNat', Nat.reducePow, Nat.div_one]; omega
+theorem n8_eq {m m' : Mem} {a a' : Nat} (h : n8 m a = n8 m' a') (i : Nat) (hi : i < 8) : m (a + i) = m' (a' + i) := by
+  have b : ∀ (m : Mem) (i : Nat), (m i).toNat < 256 := fun m i => (m i).toNat_lt
+  have b0 := b m a; have b1 := b m (a + 1); have b2 := b m (a + 2); have b3 := b m (a + 3); have b4 := b m (a + 4); have b5 := b m (a + 5); have b6 := b m (a + 6); have b7 := b m (a + 7)
+  have c0 := b m' a'; have c1 := b m' (a' + 1); have c2 := b m' (a' + 2); have c3 := b m' (a' + 3); have c4 := b m' (a' + 4); have c5 := b m' (a' + 5); have c6 := b m' (a' + 6); have c7 := b m' (a' + 7)
+  unfold n8 at h; apply UInt8.toNat_inj.1
+  have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (first | rw [Nat.add_zero, Nat.add_zero] | skip) <;> omega
 theorem n8_lt (m : Mem) (a : Nat) : n8 m a < 18446744073709551616 := by
   have b : ∀ i, (m i).toNat < 256 := fun i => UInt8.toNat_lt _
   unfold n8; have b0 := b a; have b1 := b (a + 1); have b2 := b (a + 2); have b3 := b (a + 3); have b4 := b (a + 4); have b5 := b (a + 5); have b6 := b (a + 6); have b7 := b (a + 7); omega

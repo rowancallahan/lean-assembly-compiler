@@ -87,10 +87,10 @@ theorem no_keys {b s : State} (B : Start b) (r : Rounds b s) (p : phase s = 3) :
       · rw [e] at x; exact prompt_28 t x
       · rw [e] at x; exact absurd (UInt64.toNat_inj.1 ((Keyed.nxt_phase hn t x).symm.trans (p.trans (show 3 = (3 : UInt64).toNat from rfl)))) h3
       · rw [e] at x; exact (halt_a (Q := fun _ => True) (R := fun _ => False) (fun _ _ => trivial) t x).elim
-/-- **the three rounds from Enter on**: in state 17 the right is there only if `keys:` was typed, and no key is kept -/
+/-- **the three rounds from Enter on**: in state 17 cell 28 says which of `keys:` and `share:` were typed, and no key is kept -/
 theorem typed_keys28 {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
     (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) {k : Sandbox.Rights} {w : List UInt8} {ws : List (List UInt8)} (e : Sandbox.line (layoutOf s) (lineOf s) = .runs k w ws) :
-    (n8 v.mem (CEL + 224) = if k.keys = true then 1 else 0) ∧ (∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = 0) := by
+    (n8 v.mem (CEL + 224) = wordOf k) ∧ (∀ (i : Nat), i < 8 → n8 v.mem (CEL + 256 + 8 * i) = 0) := by
   have C : CEL = 0x1200000 := rfl
   obtain ⟨_, _, _, _, _, _, h1, h2⟩ := typed_all B r f key n0 n2 z big r1 r2 r3 e
   have N := no_keys B r f
@@ -121,5 +121,5 @@ theorem typed_keys28 {b s t u v : State} (B : Start b) (r : Rounds b s) (f : pha
       · simp only [bLK]; decide
       · simp only [bLK]; decide
   obtain ⟨z1, z2⟩ := N2.cell
-  exact ⟨by rw [h1, z1], fun i hi => (h2 i hi).trans (z2 i hi)⟩
+  exact ⟨h1, fun i hi => (h2 i hi).trans (z2 i hi)⟩
 end Sys
