@@ -144,9 +144,9 @@ theorem command_reads (T : Entered b s k w ws) : ∃ (E : Mem → Prop) (L : Rig
     refine .inl ⟨fun x => ?_, wide n3 (.inr ⟨n, h'⟩), fun e q => (D e q).trans (dv e q)⟩
     unfold running at x; cases S with
     | rights p => omega
-    | none _ p _ => omega
-    | asked _ _ _ _ _ H => have := H.phase; omega
-    | wanted _ _ _ _ _ _ _ H => have := H.phase; omega
+    | none _ _ p _ => omega
+    | asked _ _ _ _ _ _ H => have := H.phase; omega
+    | wanted _ _ _ _ _ _ _ _ H => have := H.phase; omega
     | known _ _ _ _ _ _ _ _ H => have := H.phase; omega
   · rw [tk] at R; have e := R.2; unfold End at e; exact .inr ⟨R, (e.resolve_left fun h => n3 h.1).1, v, .more (.more (.more T.rounds r1) r2) r3, p17, tk, dv, c⟩
 /-- **the prompt that ends the command has an empty line**: so it is not the state `s` in which Enter was pressed -/

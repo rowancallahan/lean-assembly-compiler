@@ -55,8 +55,8 @@ def Enters (j : Nat) (v : Sys.State) (r : Real) : Prop := (pcOf r.cpu = B.boss) 
 /-! What may go wrong outside of us, each with the step `i` of the run at which one sees it -/
 /-- `Failed`, `Gone`: see Hits.lean. Here: the machine has stopped, and its last order was: run program `k` of nano on these `n` bytes (`Order`, proofs/Called.lean); and the program gives up on them: it needs more memory than there is, or a list in it gets too long (`semOf`, nano's) -/
 def Full (src : Nat → List UInt8) (comp : Nat → CompiledA) (r : Real) : Prop := ∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ (semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) = none)
-/-- the directory, or the volume's table on the way through it, is too long: 1938 sectors were read, and the program was not found yet -/
-def Long (p : Nat → Real) (m e : Nat) : Prop := ∃ (l : List Nat), (l.Nodup) ∧ (1938 ≤ l.length) ∧ (∀ i ∈ l, (m ≤ i) ∧ (i < e) ∧ (pcOf (p i).cpu = B.gate) ∧ (∃ (k : Nat), rg (p i).cpu.core.data 0 = B.firm.read k))
+/-- **the way to the file `name` is too long**: the program `fat` asks for 1938 sectors of partition 1 (`D`), one after the other, and has not seen all it needs (`Sys.Way`, proofs/Found.lean). This is a matter of the disk alone: no system can bring it about, and one can look before one starts -/
+def Long (D : Nat → List UInt8) (name : List UInt8) : Prop := ∃ (read : List Nat), (Sys.Way D (Sandbox.entry name) read) ∧ (1938 ≤ read.length)
 /-- **process `j` has come back at `s`; so it goes on**: one of these, at a later step -/
 inductive Served (fails gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
   /-- a request: the answer, as `Right` says -/
@@ -107,7 +107,7 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e))
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
   starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
-    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long p m e) b f k ws t (p e)) ∧ (Later src comp p d' b e))
+    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))
 /-! ## Three of the five, from what is proved. The fourth, `serves`, is in Serves.lean, from statements about `sys` alone; `starts` is still open -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}
 theorem Believed.next (A : Believed P phys src comp N s) {k : Nat} {r r' : Real} (h : N k r r') : Next r r' := by

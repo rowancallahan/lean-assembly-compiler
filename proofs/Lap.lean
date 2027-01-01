@@ -24,7 +24,8 @@ inductive Comes [Z : Hist] (L : Prop) (D : Nat) (s t : Sys.State) (o0 : List UIn
       Head s d' c0 t (o0 ++ o) r p → Poised r p c0.mem l' c' → Comes L D s t o0 u d' l' c'
   /-- the round is over, and no process ran in it -/
   | turn (y o : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Sys.m t.next = o0 ++ o → Sys.Heeds Z.sick D o u ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes L D s t o0 u d' l' c'
-  | stop : Over l' c' → Why L D c'.mem → Comes L D s t o0 u d' l' c'
+  /-- .. or the machine has stopped in the middle of it -/
+  | stop (m : Sys.Mem) (x : List UInt8) : Over l' c' → Why L D c'.mem → Sys.Part t ⟨m, d', x⟩ → Comes L D s t o0 u d' l' c'
 theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id⟩
 theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2 i (a.2 i h)⟩
 /-- first `T`, and from there on `T'` -/
@@ -107,8 +108,8 @@ theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.
       · exact (t5 (.inl z)).imp (fun e => by rw [e]; rfl) fun e => by rw [e]; rfl
       · exact (t5 (.inr z)).imp (fun e => by rw [e]; rfl) fun e => by rw [e]; rfl
     refine (tread b box H (fun _ => trivial) fun _ => trivial).bind ?_
-    rintro Z' le d' l' c' (⟨u, _, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
-    · exact .now (.stop u (blame b H ne sz our few wh H.home.few e))
+    rintro Z' le d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
+    · exact .now (.stop _ _ u (blame b H ne sz our few wh H.home.few e) ⟨_, _, H.whole, H.even, H.done⟩)
     · obtain ⟨l2, K'⟩ := on le T g
       exact ih (by rw [List.length_drop]; omega) (not_last b H l16 sz n3) (sized_drop sz) (by rw [← List.append_assoc]; exact H') K'
     · obtain ⟨l2, K'⟩ := on le T g

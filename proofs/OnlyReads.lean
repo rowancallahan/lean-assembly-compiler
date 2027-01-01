@@ -123,9 +123,9 @@ theorem found_reads {t : State} (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 
   have e22 : n8 (given s.mem) (CEL + 176) = n8 s.mem (CEL + 176) := n8_congr fun j hj => given_off _ _ (by unfold CEL; omega)
   cases S with
   | rights p => exact absurd p p3
-  | none _ p _ => exact absurd p p3
-  | asked read _ few hr _ H => rw [← e17, ← e22]; exact asked_4 Gt hD (by rw [e17]; exact part) ha (fun q m => by have := hr q m; omega) (by omega) H
-  | wanted read w _ _ _ _ _ H => rw [m_7 ((cell Gt 4 (by decide)).trans H.phase)]; exact more_4
+  | none _ _ p _ => exact absurd p p3
+  | asked read _ _ few hr _ H => rw [← e17, ← e22]; exact asked_4 Gt hD (by rw [e17]; exact part) ha (fun q m => by have := hr q m; omega) (by omega) H
+  | wanted read w _ _ _ _ _ _ H => rw [m_7 ((cell Gt 4 (by decide)).trans H.phase)]; exact more_4
   | known read f few hr h1 h2 _ tn H => rw [← e17, ← e22]; exact program_4 Gt hD (by rw [e17]; exact part) ha (fun q m => by have := hr q m; omega) (by omega) H h1 h2 tn
 end
 end Sys

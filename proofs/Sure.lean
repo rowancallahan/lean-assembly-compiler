@@ -29,9 +29,9 @@ theorem known_sure {A N : Nat} {w : List UInt8} {ws : List (List UInt8)} {f : Li
 theorem sought_sure {n : Nat} (G : Good E Z L D0 d t) (hD : ∀ (q : Nat), (D q).length = 512) (ha : a.length = 11) (H : Sought r D a n t) (p : phase t = 5 ∨ phase t = 7) : Sized True t.next 0 (m t.next) := by
   cases H with
   | rights q => omega
-  | none _ q => omega
-  | asked read _ _ _ _ H => exact asked_sure G H
-  | wanted read w _ few _ _ _ H => exact wanted_sure G hD ha few H
+  | none _ _ q => omega
+  | asked read _ _ _ _ _ H => exact asked_sure G H
+  | wanted read w _ _ few _ _ _ H => exact wanted_sure G hD ha few H
   | known _ _ _ _ _ _ _ _ H => have := H.phase; omega
 end
 /-- **the first three rounds**: Enter, the words, the second look -/

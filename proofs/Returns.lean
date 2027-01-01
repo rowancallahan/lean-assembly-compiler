@@ -155,7 +155,7 @@ theorem returns {L : Prop} {s t : Sys.State} {D j : Nat} {d : Disks} {c0 c : Cpu
   have ne : r.drop 16 ≠ [] := by rw [rest]; intro z; have h := nxt_len t.next 8 (Sys.pRC t.next x + 832) 464; rw [z] at h; cases h
   have tail : Sys.Takes.Sized False t.next 1 (r.drop 16) := by rw [rest]; exact (Sys.Takes.nxt_z _ (by num_) (by decide) Sys.Takes.nil_z).more
   refine (lap (L := False) (o0 := o ++ r.take 16) (u := ⟨view c1.mem, d', t.next⟩) (D := D) b box our few wh (r.drop 16).length (by omega) ne tail (o := []) (by rw [List.append_nil]; exact N) (.nil _)).bind ?_
-  rintro Z2 le2 d2 l2 c2 (⟨i, o1, r1, _, _, _, _, _, h3, h4, ⟨h5, _⟩, _⟩ | ⟨y, o1, lo, rfl, h4, h5, h6, h7⟩ | ⟨h4, h5⟩)
+  rintro Z2 le2 d2 l2 c2 (⟨i, o1, r1, _, _, _, _, _, h3, h4, ⟨h5, _⟩, _⟩ | ⟨y, o1, lo, rfl, h4, h5, h6, h7⟩ | ⟨_, _, h4, h5, _⟩)
   · have := (one_nine (show Sys.Takes.Sized L t.next 1 (((o ++ r.take 16) ++ o1) ++ r1) by rw [← h3]; exact sz) (h3.symm.trans whole) h4 H.even h5 k9).1
     have := congrArg List.length this; rw [List.length_append, List.length_append, List.length_take] at this; omega
   · have eo : o1 = Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 464 [] := by
