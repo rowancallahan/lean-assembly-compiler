@@ -96,7 +96,5 @@ not tried.
 * Splitting touches only tests: `native_x86/test_jx86.sh` (steps 3 and 4), `parcap/self_x_pad.sh`, `fuzz/feat_branches.sh`.
 * Gain now: about 68 KB RISC-V and 125 KB x86-64. C alone stays 90 % of the size.
 
-Tools in `Testing/nano/v2self/codelimit/`: `proto2.sh WORK base`, then `proto2.sh WORK none` measures the checked-in sources (the other flags patch the
-sources of b05e1272); `ktime.py`, `kpad.py` (kernels), `grpcap.py`, `grpmem.py` (groups), `size_split.py`.
-`memcheck.py` (least memory; it also built `nanorun_b` for `grpmem.py`, `ktime.py`, `kpad.py`) and `widecheck.py` (every file under Testing) are deleted, last at 197694670.
-At that commit `proto2.sh WORK base` stops: today's compiler refuses `X.txt` (C and the x86-64 back end in one program), so there is no base to compare with.
+`size_split.py` in `Testing/nano/v2self/codelimit/` stops with an assert on today's code: its templates are those of 2026-12. Deleted, last at 197694670: `proto2.py`, `proto2.sh` (the prototypes), `memcheck.py`, `widecheck.py`, `grpcap.py`, `grpmem.py`, `ktime.py`, `ktime.c`, `kpad.py`,
+which compare with what `proto2.sh WORK base` builds. That stops since the compiler refuses `X.txt` (C and the x86-64 back end in one program).
