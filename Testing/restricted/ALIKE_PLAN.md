@@ -26,3 +26,6 @@ Done before: the drivers need no stronger contract (`choiceState`, `tags` are `U
 and `sailOutput` were taken out of `Agree`). Details of 2: `wrs` leaves a User hart waiting, and
 `try_step`'s arguments decide when it wakes, so ends are compared, not step counts. Needs
 `LocalHooks`.
+
+`starts_meetable` (`AlikeMeet.lean`): the premises of `FirstStart` and `NextStart` are met by two
+starts with different disks. FIRST round only: no second program round is shown.
