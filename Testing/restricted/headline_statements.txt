@@ -113,6 +113,144 @@ Link.nanoDoes : Restricted.Kernel.NanoDoes Restricted.Kernel.image
   [Restricted.SilentCancel]
   [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
   ClockReal.Second Restricted.Kernel.image → ClockReal.LearnsNothingReal Restricted.Kernel.image
+structure Restricted.Kernel.BootFor (F : BitVec 64 → Prop) (I : Restricted.Kernel.Image) (u : Box.Setup)
+  (program : List UInt8) (x : Restricted.Kernel.Mc) : Prop
+number of parameters: 5
+fields:
+  Restricted.Kernel.BootFor.misa : ∃ (misa : LeanRV64D.RegisterType LeanRV64D.Register.misa),
+      x.s.regs.get? LeanRV64D.Register.misa = Option.some misa ∧ F misa
+  Restricted.Kernel.BootFor.menv : ∃ (o : LeanRV64D.RegisterType LeanRV64D.Register.menvcfg),
+      x.s.regs.get? LeanRV64D.Register.menvcfg = Option.some o ∧ o &&& Restricted.menvWpri = 0#64
+  Restricted.Kernel.BootFor.machine : ∃ (a : Restricted.A),
+      Restricted.Rep (Restricted.Kernel.noMenv x.s) a ∧
+        (∀ (i : Nat), i < 64 → a.cfg[i]! = 0#8) ∧
+          LeanRV64D.Functions._get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
+            a.m &&& Restricted.keptMask = 42949672960#64
+  Restricted.Kernel.BootFor.hart0 : x.s.regs.get? LeanRV64D.Register.mhartid = Option.some 0#64
+  Restricted.Kernel.BootFor.at_start : Restricted.Kernel.pc x.s = Option.some I.start
+  Restricted.Kernel.BootFor.code : ∀ (c : Nat × BitVec 8), c ∈ I.code → x.s.mem[c.fst]? = Option.some c.snd
+  Restricted.Kernel.BootFor.input : Restricted.Kernel.Holds x.s I.inbuf.toNat
+      (Box.encode { read := u.read, write := u.write, blocks := 0, start := u.start, length := u.length }
+        Restricted.Kernel.regs0)
+  Restricted.Kernel.BootFor.window : program.length = Restricted.Kernel.winSize ∧
+      Restricted.Kernel.Holds x.s Restricted.Kernel.window program
+  Restricted.Kernel.BootFor.devices : Restricted.DevicesOutside Restricted.Kernel.window
+      (Restricted.Kernel.window + Restricted.Kernel.winSize) x.s
+  Restricted.Kernel.BootFor.fresh : x.out = [] ∧ x.round = 0
+  Restricted.Kernel.BootFor.ram : Restricted.Kernel.Present x.s 2147483648 2181038080
+constructor:
+  Restricted.Kernel.BootFor.mk {F : BitVec 64 → Prop} {I : Restricted.Kernel.Image} {u : Box.Setup}
+    {program : List UInt8} {x : Restricted.Kernel.Mc}
+    (misa :
+      ∃ (misa : LeanRV64D.RegisterType LeanRV64D.Register.misa),
+        x.s.regs.get? LeanRV64D.Register.misa = Option.some misa ∧ F misa)
+    (menv :
+      ∃ (o : LeanRV64D.RegisterType LeanRV64D.Register.menvcfg),
+        x.s.regs.get? LeanRV64D.Register.menvcfg = Option.some o ∧ o &&& Restricted.menvWpri = 0#64)
+    (machine :
+      ∃ (a : Restricted.A),
+        Restricted.Rep (Restricted.Kernel.noMenv x.s) a ∧
+          (∀ (i : Nat), i < 64 → a.cfg[i]! = 0#8) ∧
+            LeanRV64D.Functions._get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
+              a.m &&& Restricted.keptMask = 42949672960#64)
+    (hart0 : x.s.regs.get? LeanRV64D.Register.mhartid = Option.some 0#64)
+    (at_start : Restricted.Kernel.pc x.s = Option.some I.start)
+    (code : ∀ (c : Nat × BitVec 8), c ∈ I.code → x.s.mem[c.fst]? = Option.some c.snd)
+    (input :
+      Restricted.Kernel.Holds x.s I.inbuf.toNat
+        (Box.encode { read := u.read, write := u.write, blocks := 0, start := u.start, length := u.length }
+          Restricted.Kernel.regs0))
+    (window : program.length = Restricted.Kernel.winSize ∧ Restricted.Kernel.Holds x.s Restricted.Kernel.window program)
+    (devices :
+      Restricted.DevicesOutside Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize) x.s)
+    (fresh : x.out = [] ∧ x.round = 0) (ram : Restricted.Kernel.Present x.s 2147483648 2181038080) :
+    Restricted.Kernel.BootFor F I u program x
+structure Restricted.Kernel.TwoStartsFor (F : BitVec 64 → Prop) (I : Restricted.Kernel.Image) (u : Box.Setup)
+  (program : List UInt8) (x x' : Restricted.Kernel.Mc) : Prop
+number of parameters: 6
+fields:
+  Restricted.Kernel.TwoStartsFor.boot : Restricted.Kernel.BootFor F I u program x
+  Restricted.Kernel.TwoStartsFor.boot' : Restricted.Kernel.BootFor F I u program x'
+  Restricted.Kernel.TwoStartsFor.regs : x.s.regs = x'.s.regs
+  Restricted.Kernel.TwoStartsFor.disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b
+constructor:
+  Restricted.Kernel.TwoStartsFor.mk {F : BitVec 64 → Prop} {I : Restricted.Kernel.Image} {u : Box.Setup}
+    {program : List UInt8} {x x' : Restricted.Kernel.Mc} (boot : Restricted.Kernel.BootFor F I u program x)
+    (boot' : Restricted.Kernel.BootFor F I u program x') (regs : x.s.regs = x'.s.regs)
+    (disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b) : Restricted.Kernel.TwoStartsFor F I u program x x'
+structure Restricted.Kernel.LearnsNothingFor (F : BitVec 64 → Prop) (I : Restricted.Kernel.Image)
+  (sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) : Prop
+number of parameters: 3
+fields:
+  Restricted.Kernel.LearnsNothingFor.printed : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.TwoStartsFor F I u program x x' →
+              Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                Restricted.Kernel.Ran (sys v u.blocks) x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out
+  Restricted.Kernel.LearnsNothingFor.ends : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.TwoStartsFor F I u program x x' →
+              Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                Restricted.Kernel.Ran (sys v u.blocks) x' l y' →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                      p = p' ∧ Restricted.Kernel.SameEnd I u p y y'
+  Restricted.Kernel.LearnsNothingFor.both : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.TwoStartsFor F I u program x x' →
+              Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                  ∃ (y' : Restricted.Kernel.Mc),
+                    Restricted.Kernel.Ran (sys v u.blocks) x' l y' ∧
+                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)
+constructor:
+  Restricted.Kernel.LearnsNothingFor.mk {F : BitVec 64 → Prop} {I : Restricted.Kernel.Image}
+    {sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop}
+    (printed :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y y' : Restricted.Kernel.Mc),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.TwoStartsFor F I u program x x' →
+                Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                  Restricted.Kernel.Ran (sys v u.blocks) x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out)
+    (ends :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.TwoStartsFor F I u program x x' →
+                Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                  Restricted.Kernel.Ran (sys v u.blocks) x' l y' →
+                    Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                        p = p' ∧ Restricted.Kernel.SameEnd I u p y y')
+    (both :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.TwoStartsFor F I u program x x' →
+                Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    ∃ (y' : Restricted.Kernel.Mc),
+                      Restricted.Kernel.Ran (sys v u.blocks) x' l y' ∧
+                        Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)) :
+    Restricted.Kernel.LearnsNothingFor F I sys
+def Restricted.Kernel.fullMisa : BitVec 64 → Prop :=
+fun (misa : BitVec 64) => misa = 9223372036856090927#64
 structure Restricted.Kernel.Safety [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
   [Restricted.SilentCancel] (I : Restricted.Kernel.Image) : Prop
 number of parameters: 5
@@ -436,53 +574,9 @@ Restricted.Kernel.Reach.more : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver
   {x : Restricted.Kernel.Mc} (y z : Restricted.Kernel.Mc),
   Restricted.Kernel.Reach I v blocks x y →
     Restricted.Kernel.Step I v blocks y z → Restricted.Kernel.Reach I v blocks x z
-structure Restricted.Kernel.Boot (I : Restricted.Kernel.Image) (u : Box.Setup) (program : List UInt8)
-  (x : Restricted.Kernel.Mc) : Prop
-number of parameters: 4
-fields:
-  Restricted.Kernel.Boot.menv : ∃ (o : LeanRV64D.RegisterType LeanRV64D.Register.menvcfg),
-      x.s.regs.get? LeanRV64D.Register.menvcfg = Option.some o ∧ o &&& Restricted.menvWpri = 0#64
-  Restricted.Kernel.Boot.machine : ∃ (a : Restricted.A),
-      Restricted.Rep (Restricted.Kernel.noMenv x.s) a ∧
-        (∀ (i : Nat), i < 64 → a.cfg[i]! = 0#8) ∧
-          LeanRV64D.Functions._get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
-            a.m &&& Restricted.keptMask = 42949672960#64
-  Restricted.Kernel.Boot.hart0 : x.s.regs.get? LeanRV64D.Register.mhartid = Option.some 0#64
-  Restricted.Kernel.Boot.at_start : Restricted.Kernel.pc x.s = Option.some I.start
-  Restricted.Kernel.Boot.code : ∀ (c : Nat × BitVec 8), c ∈ I.code → x.s.mem[c.fst]? = Option.some c.snd
-  Restricted.Kernel.Boot.input : Restricted.Kernel.Holds x.s I.inbuf.toNat
-      (Box.encode { read := u.read, write := u.write, blocks := 0, start := u.start, length := u.length }
-        Restricted.Kernel.regs0)
-  Restricted.Kernel.Boot.window : program.length = Restricted.Kernel.winSize ∧
-      Restricted.Kernel.Holds x.s Restricted.Kernel.window program
-  Restricted.Kernel.Boot.devices : Restricted.DevicesOutside Restricted.Kernel.window
-      (Restricted.Kernel.window + Restricted.Kernel.winSize) x.s
-  Restricted.Kernel.Boot.fresh : x.out = [] ∧ x.round = 0
-  Restricted.Kernel.Boot.ram : Restricted.Kernel.Present x.s 2147483648 2181038080
-constructor:
-  Restricted.Kernel.Boot.mk {I : Restricted.Kernel.Image} {u : Box.Setup} {program : List UInt8}
-    {x : Restricted.Kernel.Mc}
-    (menv :
-      ∃ (o : LeanRV64D.RegisterType LeanRV64D.Register.menvcfg),
-        x.s.regs.get? LeanRV64D.Register.menvcfg = Option.some o ∧ o &&& Restricted.menvWpri = 0#64)
-    (machine :
-      ∃ (a : Restricted.A),
-        Restricted.Rep (Restricted.Kernel.noMenv x.s) a ∧
-          (∀ (i : Nat), i < 64 → a.cfg[i]! = 0#8) ∧
-            LeanRV64D.Functions._get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
-              a.m &&& Restricted.keptMask = 42949672960#64)
-    (hart0 : x.s.regs.get? LeanRV64D.Register.mhartid = Option.some 0#64)
-    (at_start : Restricted.Kernel.pc x.s = Option.some I.start)
-    (code : ∀ (c : Nat × BitVec 8), c ∈ I.code → x.s.mem[c.fst]? = Option.some c.snd)
-    (input :
-      Restricted.Kernel.Holds x.s I.inbuf.toNat
-        (Box.encode { read := u.read, write := u.write, blocks := 0, start := u.start, length := u.length }
-          Restricted.Kernel.regs0))
-    (window : program.length = Restricted.Kernel.winSize ∧ Restricted.Kernel.Holds x.s Restricted.Kernel.window program)
-    (devices :
-      Restricted.DevicesOutside Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize) x.s)
-    (fresh : x.out = [] ∧ x.round = 0) (ram : Restricted.Kernel.Present x.s 2147483648 2181038080) :
-    Restricted.Kernel.Boot I u program x
+@[reducible] def Restricted.Kernel.Boot : Restricted.Kernel.Image →
+  Box.Setup → List UInt8 → Restricted.Kernel.Mc → Prop :=
+Restricted.Kernel.BootFor Restricted.Kernel.fullMisa
 structure Restricted.Kernel.Fits (I : Restricted.Kernel.Image) (u : Box.Setup) : Prop
 number of parameters: 2
 fields:
@@ -1265,95 +1359,17 @@ def Restricted.devRegs : List LeanRV64D.Register :=
 [LeanRV64D.Register.mtimecmp, LeanRV64D.Register.mip, LeanRV64D.Register.sig_meip, LeanRV64D.Register.sig_seip,
   LeanRV64D.Register.htif_tohost, LeanRV64D.Register.htif_done, LeanRV64D.Register.htif_exit_code,
   LeanRV64D.Register.htif_cmd_write, LeanRV64D.Register.htif_payload_writes, LeanRV64D.Register.htif_tohost_base]
-structure Restricted.Kernel.LearnsNothing (I : Restricted.Kernel.Image)
-  (sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) : Prop
-number of parameters: 2
-fields:
-  Restricted.Kernel.LearnsNothing.printed : ∀ (v : Box.Driver),
-      v.Good →
-        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
-          (y y' : Restricted.Kernel.Mc),
-          Restricted.Kernel.Fits I u →
-            Restricted.Kernel.TwoStarts I u program x x' →
-              Restricted.Kernel.Ran (sys v u.blocks) x l y →
-                Restricted.Kernel.Ran (sys v u.blocks) x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out
-  Restricted.Kernel.LearnsNothing.ends : ∀ (v : Box.Driver),
-      v.Good →
-        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
-          (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
-          Restricted.Kernel.Fits I u →
-            Restricted.Kernel.TwoStarts I u program x x' →
-              Restricted.Kernel.Ran (sys v u.blocks) x l y →
-                Restricted.Kernel.Ran (sys v u.blocks) x' l y' →
-                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
-                    Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
-                      p = p' ∧ Restricted.Kernel.SameEnd I u p y y'
-  Restricted.Kernel.LearnsNothing.both : ∀ (v : Box.Driver),
-      v.Good →
-        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
-          (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
-          Restricted.Kernel.Fits I u →
-            Restricted.Kernel.TwoStarts I u program x x' →
-              Restricted.Kernel.Ran (sys v u.blocks) x l y →
-                Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
-                  ∃ (y' : Restricted.Kernel.Mc),
-                    Restricted.Kernel.Ran (sys v u.blocks) x' l y' ∧
-                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)
-constructor:
-  Restricted.Kernel.LearnsNothing.mk {I : Restricted.Kernel.Image}
-    {sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop}
-    (printed :
-      ∀ (v : Box.Driver),
-        v.Good →
-          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
-            (y y' : Restricted.Kernel.Mc),
-            Restricted.Kernel.Fits I u →
-              Restricted.Kernel.TwoStarts I u program x x' →
-                Restricted.Kernel.Ran (sys v u.blocks) x l y →
-                  Restricted.Kernel.Ran (sys v u.blocks) x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out)
-    (ends :
-      ∀ (v : Box.Driver),
-        v.Good →
-          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
-            (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
-            Restricted.Kernel.Fits I u →
-              Restricted.Kernel.TwoStarts I u program x x' →
-                Restricted.Kernel.Ran (sys v u.blocks) x l y →
-                  Restricted.Kernel.Ran (sys v u.blocks) x' l y' →
-                    Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
-                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
-                        p = p' ∧ Restricted.Kernel.SameEnd I u p y y')
-    (both :
-      ∀ (v : Box.Driver),
-        v.Good →
-          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
-            (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
-            Restricted.Kernel.Fits I u →
-              Restricted.Kernel.TwoStarts I u program x x' →
-                Restricted.Kernel.Ran (sys v u.blocks) x l y →
-                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
-                    ∃ (y' : Restricted.Kernel.Mc),
-                      Restricted.Kernel.Ran (sys v u.blocks) x' l y' ∧
-                        Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)) :
-    Restricted.Kernel.LearnsNothing I sys
+@[reducible] def Restricted.Kernel.LearnsNothing : Restricted.Kernel.Image →
+  (Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) → Prop :=
+Restricted.Kernel.LearnsNothingFor Restricted.Kernel.fullMisa
 def Restricted.Kernel.Goal : Prop :=
 ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices] [Restricted.SilentCancel]
   [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
   Restricted.Kernel.NanoDoes Restricted.Kernel.image →
     Restricted.Kernel.LearnsNothing Restricted.Kernel.image (Restricted.Kernel.Step Restricted.Kernel.image)
-structure Restricted.Kernel.TwoStarts (I : Restricted.Kernel.Image) (u : Box.Setup) (program : List UInt8)
-  (x x' : Restricted.Kernel.Mc) : Prop
-number of parameters: 5
-fields:
-  Restricted.Kernel.TwoStarts.boot : Restricted.Kernel.Boot I u program x
-  Restricted.Kernel.TwoStarts.boot' : Restricted.Kernel.Boot I u program x'
-  Restricted.Kernel.TwoStarts.regs : x.s.regs = x'.s.regs
-  Restricted.Kernel.TwoStarts.disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b
-constructor:
-  Restricted.Kernel.TwoStarts.mk {I : Restricted.Kernel.Image} {u : Box.Setup} {program : List UInt8}
-    {x x' : Restricted.Kernel.Mc} (boot : Restricted.Kernel.Boot I u program x)
-    (boot' : Restricted.Kernel.Boot I u program x') (regs : x.s.regs = x'.s.regs)
-    (disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b) : Restricted.Kernel.TwoStarts I u program x x'
+@[reducible] def Restricted.Kernel.TwoStarts : Restricted.Kernel.Image →
+  Box.Setup → List UInt8 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop :=
+Restricted.Kernel.TwoStartsFor Restricted.Kernel.fullMisa
 structure Restricted.Kernel.SameEnd (I : Restricted.Kernel.Image) (u : Box.Setup) (p : Restricted.Kernel.Place)
   (y y' : Restricted.Kernel.Mc) : Prop
 number of parameters: 5

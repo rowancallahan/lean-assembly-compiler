@@ -30,7 +30,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   for n in $(cat headline_additions.txt); do
     echo "#check @$n"
   done
-  for d in Safety Serves Right Says Untouched Shows First Image Step Reach Boot Fits NanoDoes \
+  for d in BootFor TwoStartsFor LearnsNothingFor fullMisa Safety Serves Right Says Untouched Shows First Image Step Reach Boot Fits NanoDoes \
       Returns InitDoes IoGives IoDoes PutDoes Asked Arrived atM Holds Present answerP; do
     echo "#print Restricted.Kernel.$d"
   done
