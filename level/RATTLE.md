@@ -10,15 +10,17 @@ github.com/anthropics/rattle (Apache-2.0), folder `x86-model`, here at commit 32
 | `Level.lean` and the model | **10,559 cases the same, 0 different**, on both; of the other 290 `Level.lean` says nothing. In 264 of the 10,559 a program of ring 3 runs its own code: there only its ring, the flags that it cannot change, and the trap at its end are compared |
 | the start of `min.S` | goes through: `lgdt lidt wrmsr`, cr4, cr0, cr3, `ltr lldt`, dr7, ds es fs gs. `ltr` marks its line, and nothing else of our tables changes |
 | with SMEP and SMAP on | all 2,925 cases for ring 3 end as without |
+| `way.S` itself, as it is (`rattle/way.py OUT RATTLE`, ten seconds) | from reset through `once`, down, and back from 4 traps, with all registers and flags (AC is 1 in the program); registers, marks and tables as `Good` says |
+| the same with a mistake: our own page is open to ring 3 | the next instruction behind the second `mov cr4` stops the machine. Without SMEP and SMAP all would go on |
 
-So every rule of `Level.lean` for `iretq`, a trap and the segment loads that these cases touch is as on this model. That is a test, not a proof. `way.S` itself has not been run on it yet.
+So every rule of `Level.lean` for `iretq`, a trap and the segment loads that these cases touch is as on this model. That is a test, not a proof. In `way.S` four traps are tried, not each one.
 
 ## 2. SMEP and SMAP, proved in 25 lines
 `rattle/Guard.lean`. With paging on, whatever lies in the page tables and in the cache of old entries:
 * `smep`: if ring 0 fetches code and gets a real address, it is from a page that ring 3 may not use;
 * `smap`: the same for reading and writing while AC is 0, and for what the processor reads and writes by itself.
 
-It needs one module of the model, `X86.Proofs.Paging`, which our version of Lean compiles as it is; no line had to be ported. Axioms: `propext`, `Quot.sound`. The file is under both licences and stands apart: nothing in `Level.lean` or the proofs of the sandbox depends on it. What it does **not** say: that a whole step of our code goes on as before with the switches on. Tested in 1.
+It needs one module of the model, `X86.Proofs.Paging`, which our version of Lean compiles as it is; no line had to be ported. Axioms: `propext`, `Quot.sound`. The file is under both licences and stands apart: nothing in `Level.lean` or the proofs of the sandbox depends on it. What it does **not** say: that a whole step of our code goes on as before with the switches on. That is tested in 1; and that no page our code touches is open to ring 3 is proved for the page tables of `Level.lean` (`own_pages`).
 
 ## 3. Where they disagree
 **QEMU and this model**, for the same case (numbers for Intel):

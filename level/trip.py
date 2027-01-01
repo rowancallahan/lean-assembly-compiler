@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""trip.py OUT: the bytes of way.S in QEMU without KVM, from the firmware on: `once`, `load`, `iretq`, four traps, `save`. Does the program lie on the stack as `Stopped` (Slice.lean) says, has each register of `Rights` the value of `Good`? Then an NMI, once in our code and once in ring 3: does the machine stop as Stop.lean says? Made in OUT/trip. TEST."""
+"""trip.py OUT [image]: the bytes of way.S in QEMU without KVM, from the firmware on: `once`, `load`, `iretq`, four traps, `save`. Does the program lie on the stack as `Stopped` (Slice.lean) says, has each register of `Rights` the value of `Good`? Then an NMI, once in our code and once in ring 3: does the machine stop as Stop.lean says? Made in OUT/trip. `image`: only the image for rattle/way.py. TEST."""
 import os, re, shutil, socket, struct, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); O = os.path.abspath(sys.argv[1]) + "/trip"; os.makedirs(O + "/esp/EFI/BOOT", exist_ok=True); F = os.environ.get("OVMF", "/usr/share/OVMF"); sh = lambda *c: subprocess.run(c, check=True, cwd=O); BASE, S = 0x10000000, 0xAFE0
 def bin_(n, at, *a): sh("as", *a, H + f"/{n}.S", "-o", n + ".o"); sh("ld", "-Ttext", hex(at), "-e", "0", "--oformat", "binary", n + ".o", "-o", n + ".bin"); return open(f"{O}/{n}.bin", "rb").read()
@@ -13,6 +13,7 @@ def run(where, wrong=None):      # wrong: (where in way.S the number lies, the n
     regs = [0x0123456789ABCDEF * (i + 3) % 2 ** 64 for i in range(15)]; user, rsp, fl = 0x10200000, 0x103FF123, 0x240CD7      # the stack pointer is odd on purpose; the flags: ID AC and all of arithmetic, DF, not IF
     put(0x10000 + len(t), struct.pack("<22Q", *regs[::-1], 0, 0, user, 0x23, fl, rsp, 0x1B)); open(O + "/min.bin", "wb").write(m)
     u = bytearray(0x140); u[0:2] = b"\xCD\x80"; u[0x40:0x41] = b"\xF4"; u[0x80:0x8A] = b"\x48\xA1" + struct.pack("<Q", 0x20000000); u[0xC0:0xC2] = b"\xCD\x80"; u[0x100:0x102] = b"\xEB\xFE"; open(O + "/user.bin", "wb").write(u); open(O + "/cases.bin", "wb").write(bytes(64))
+    if where == 3: return
     want = [(0x80, 0, user + 2, regs[0]), (13, 0, user + 0x40, regs[0]), (14, 4, user + 0x80, regs[0]), (0x80, 0, user + 0xC2, regs[0])]
     sh("x86_64-w64-mingw32-gcc", "-nostdlib", "-shared", "-Wl,--subsystem,10", "-Wl,-e,efi_main", "-Wa,-I," + O, H + "/load.S", "-o", O + "/esp/EFI/BOOT/BOOTX64.EFI"); shutil.copy(F + "/OVMF_VARS_4M.fd", O + "/vars.fd"); mon = O + "/mon"; os.path.exists(mon) and os.remove(mon)
     p = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-m", "1G", "-display", "none", "-net", "none", "-no-reboot", "-monitor", f"unix:{mon},server=on,wait=off", "-drive", f"if=pflash,format=raw,readonly=on,file={F}/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={O}/vars.fd", "-drive", f"format=raw,file=fat:rw:{O}/esp"])
@@ -47,6 +48,7 @@ def run(where, wrong=None):      # wrong: (where in way.S the number lies, the n
     assert ("CPL=3" if where else "CPL=0") in i and "HLT=0" in i, i[:900]
     assert reg(i2, "RIP") in (BASE + 0x4020, BASE + 0x4021) and "HLT=1" in i2 and "CPL=0" in i2, i2[:900]; top = S if where else S - 176; assert reg(i2, "RSP") == BASE + top - 40
     assert [x for x in range(0x12000) if a[x] != a2[x] and not top - 40 <= x < top] == []; assert word(a2, top - 32) == (0x23 if where else 8) and word(a2, top - 40) == reg(i, "RIP")
+if sys.argv[2:] == ["image"]: run(3); sys.exit()
 run(0); run(1)
 place = dict(efer=0x1136, cr4=0x1162, cr0=0x116F, guards=0x1186, ltr=0x1193, dr7=0x11AD); shutil.copy(H + "/Level.lean", O); shutil.copy(H + "/values.lean", O); env = {**os.environ, "LEAN_PATH": O}
 subprocess.run(["lean", "-o", "Level.olean", "Level.lean"], check=True, cwd=O, env=env); L = [l.split() for l in subprocess.run(["lean", "--run", "values.lean"], check=True, cwd=O, env=env, capture_output=True, text=True).stdout.splitlines()]; assert len(L) == 35

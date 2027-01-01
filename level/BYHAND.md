@@ -5,7 +5,7 @@ Pages are those of Intel's manual, edition 093: I have looked up where each thin
 
 | ☐ | what must be true | page |
 |---|---|---|
-| ☐ | cr4 = 0x24: PAE (bit 5) on; TSD (bit 2) on, so `rdtsc` is a fault in ring 3; all others off | 3A 2-19 to 2-21 |
+| ☐ | cr4 = 0x24, later 0x300024: PAE (bit 5) on; TSD (bit 2) on, so `rdtsc` is a fault in ring 3; SMEP and SMAP (bits 20, 21), see below; all others off | 3A 2-19 to 2-21 |
 | ☐ | cr0 = 0x80010035: PG, WP, NE, ET, EM, PE | 3A 2-16 to 2-18 |
 | ☐ | EFER = 0xD00: bits 8 and 10 long mode, 11 "not executable"; bit 0 off, so `syscall` is a fault | 3A 2-9; 2B 4-699 |
 | ☐ | IA32_SYSENTER_CS = 0: `sysenter` is a fault; its number is 0x174 | 2B 4-702 |
@@ -15,7 +15,7 @@ Pages are those of Intel's manual, edition 093: I have looked up where each thin
 | ☐ | bit 40 of a line: "accessed"; the processor sets it if it is 0 | 3A 3-12 |
 | ☐ | bits 5 and 6 of a page entry: "accessed", "dirty"; the processor sets them if they are 0 | 3A 5-39 |
 | ☐ | which numbers put a code on the stack: 8, 10 to 14, 17, 21 | 3A 7-2, 7-3 |
-| ☐ | SMEP and SMAP, bits 20 and 21 of cr4: what ring 0 may no longer do. Proved for a second model, not for sail-x86 (`RATTLE.md`); `way.S` has them off | 3A 2-19, 5-33 |
+| ☐ | SMEP and SMAP, bits 20 and 21 of cr4: what ring 0 may no longer do. Only this: they add faults where ring 0 uses a page of ring 3, and nowhere else. Our code never does (`own_pages`, proved), so they never stop it. Proved for a second model, not for sail-x86 (`RATTLE.md`) | 3A 2-19, 5-33 |
 
 **And 22 lines of Lean:** `FlagsAre`, `SegIs` and `Shows` in `sail/Bridge.lean`. They say when a state of `Level.lean` and a state of the model are the same machine. If they were wrong, the proofs about the model would speak of another machine.
 
@@ -26,7 +26,7 @@ All of `way.S`: our whole code around ring 3, in order, one instruction a line. 
 
 **"proved" instead of a box**: this line says the same as sail-x86, a model of the processor that others have written from the manual (`sail/README.md`, with what is assumed). Nobody needs to compare it by hand, if that model is believed.
 
-**SMAP and SMEP:** sail-x86 does not know them. Another model does, and what they do is proved there (`RATTLE.md`). They are bits 21 and 20 of cr4 (3A 2.5, 5.6). `way.S` does not switch them on; `sandbox/ring.S` does, where the processor has them.
+**SMAP and SMEP:** sail-x86 does not know them. Another model does, and what they do is proved there (`RATTLE.md`). They are bits 21 and 20 of cr4 (3A 2.5, 5.6). `way.S` switches them on in its second `mov cr4`; a processor that does not have them gives fault 13 there.
 
 **An NMI stops the machine, whenever it comes**, in our code or in a program.
 
@@ -54,6 +54,7 @@ S is the end of our stack. A stopped program lies in the 176 bytes below it.
 | proved | `mov cr4, 0x24` | page tables of 8-byte entries; `rdtsc` is a fault in ring 3; all else off; global translations are forgotten | 3A 2.5 |
 | proved | `mov cr0, 0x80010035` | protection, paging, WP on; x87 and MMX are a fault | 3A 2.5 |
 | proved | `lea rax, [rdi-0x4000]`; `mov cr3, rax` | addresses mean what our page tables say; old translations are forgotten | 3A 2.5, 5.10.4 |
+| ☐ | `mov cr4, 0x300024` | the same as before, and SMEP, SMAP: ring 0 may not run or touch a page of ring 3. sail-x86 has no SMEP, so this line is not proved there; on rattle's model it is tested | 3A 2.5, 5.6 |
 | proved | `ltr 0x28` | the task state is ours; the line is marked as busy | 2A LTR; 3A 10.2.4 |
 | proved | `lldt 0` | there is no local table of segments | 2A LLDT |
 | ☐ | `mov dr7, 0x400` | no breakpoints | 3B 20.2.4 |

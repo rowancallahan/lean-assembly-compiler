@@ -35,13 +35,49 @@ look:                           /* `save` ends here: note what lies there, go on
   lea rdi, [S - 176]
   mov rax, WAY + 0x1040
   jmp rax
-1: mov dword ptr [0x10000400], 0x600D
+1: cmp dword ptr [rip + where], 3        /* for rattle/way.py: say it on the serial port: the registers of `Rights`, the 256 KiB of ring 0, the four programs as they were stopped */
+  je say
+3: mov dword ptr [0x10000400], 0x600D
   cmp dword ptr [rip + where], 1        /* for the NMI: wait in ring 3, or here */
-  jne 1b
+  jne 3b
   lea rdi, [S - 176]
   mov rax, WAY + 0x1040
   jmp rax
+say:
+  mov rax, cr0
+  mov [rip + seen], rax
+  mov rax, cr3
+  mov [rip + seen + 8], rax
+  mov rax, cr4
+  mov [rip + seen + 16], rax
+  mov rax, dr7
+  mov [rip + seen + 24], rax
+  mov ecx, 0xC0000080
+  rdmsr
+  mov [rip + seen + 32], eax
+  str [rip + seen + 40]
+  sldt [rip + seen + 42]
+  mov [rip + seen + 44], ds
+  mov [rip + seen + 46], fs
+  sgdt [rip + seen + 48]
+  sidt [rip + seen + 64]
+  mov dx, 0x3F8
+  lea rsi, [0x10000000]
+  mov ecx, 0x12000
+2: lodsb
+  out dx, al
+  dec ecx
+  jnz 2b
+  mov esi, 0x10600000
+  mov ecx, 704
+2: lodsb
+  out dx, al
+  dec ecx
+  jnz 2b
+  cli
+  hlt
   .balign 8
+seen: .fill 10, 8, 0
 place: .quad 0x10600000
 count: .quad 0
 where: .quad WHERE
