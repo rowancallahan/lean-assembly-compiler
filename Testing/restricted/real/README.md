@@ -1,0 +1,39 @@
+# The driver contracts on real runs (TEST, not proof of the drivers)
+
+`InitDoes`, `IoGives`, `PutDoes` (`Restricted/Kernel.lean`) are assumed. Here the linked system runs
+in QEMU, stops at entry and return of every driver call, and each line of each contract is computed
+on the two dumps.
+
+    lake -f lakefile-link.toml build Claim check
+    python3 -I real/run.py OUT        # OUT must not exist; QEMU 8.2, riscv64-linux-gnu-gcc
+
+## Result (QEMU 8.2.2, 2027-01-01)
+
+**Every contract is false of every real call, in one clause: `csr`.** It says that all non-x
+registers but pc, nextPC, minstret, minstret_increment are unchanged. `mcycle` and `mtime` move
+during a driver call (every call of every run). `mip` did not change in these runs.
+
+All other lines are true: ordinary runs, a disk that fails every read, one that fails every write,
+the last block of the disk, a print of 512 bytes. Five planted drivers (a changed saved register, a
+byte beside the buffer, a wrong block, a byte too few on the serial line, a wrong disk size) each
+fail in the expected line.
+
+So the contracts as written hold in the model (whose `try_step` never moves the clock) and not on the
+machine. What the runs support is each contract with `mtime`, `mcycle`, `mip` left out of `csr`.
+`Safety` is not proved from that weaker form.
+
+## What is proved and what is only computed
+
+`Claim.lean`: `init_is`, `io_is`, `put_is`: if the lines (`Lines.lean`) hold of two dumps, then the
+contract holds between the two model states made from them, with the clock of the second set back
+(`still`). Axioms: `propext`, `Classical.choice`, `Quot.sound`.
+
+Not proved: that the lines are true on the dumps (the compiled `check` computes that), and that the
+dumps are the machine (`dump.py`, QEMU's debug stub).
+
+Limits:
+* The model states hold memory 0x80000000..0x82000000, x0..x31, pc and 14 other registers. Of the
+  other registers that QEMU's stub shows, the lines ask that all but clocks and counters are
+  unchanged. Sail registers that the stub does not show are not observed.
+* `io_is` gives a good driver for the one call, not one driver for all calls of a run.
+* QEMU is not the hardware.

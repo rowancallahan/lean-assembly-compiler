@@ -1,7 +1,7 @@
 # The link to nano's theorem and the clock in Machine mode: lakefile.toml plus the library `Link`.
 # Build: lake -f lakefile-link.toml build
 name = "restricted"
-defaultTargets = ["Link"]
+defaultTargets = ["Link", "Claim", "check"]
 moreLeanArgs = ["--tstack=400000"]
 packagesDir = "../../bridge/.lake/packages"
 
@@ -27,3 +27,16 @@ globs = ["Nano.+", "Spec.Riscv", "Spec.Alloc", "Spec.Top", "Spec.Machines", "Spe
 [[lean_lib]]
 name = "Box"
 globs = ["Box.+"]
+
+[[lean_lib]]
+name = "Lines"
+srcDir = "real"
+
+[[lean_exe]]
+name = "check"
+srcDir = "real"
+root = "Check"
+
+[[lean_lib]]
+name = "Claim"
+srcDir = "real"
