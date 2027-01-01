@@ -25,8 +25,8 @@ def StopsWith (machine : Machine) (status : UInt64) (startState : machine.State)
       (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
     (KeptRegisters machine startState finishState) ∧ (machine.configured finishState)
 
-/-- **a normal end with output `out`**: what `CompileCorrect` promises, with the exact status: 1 when `out` is empty,
-else 0. -/
+/-- **a normal end with output `out`**: what `CompileCorrect` promises: status 0, also when `out` is empty,
+and the output with its length. -/
 def EndsWith (machine : Machine) (startState : machine.State) (call : Call) (out : List UInt8)
     (finishState : machine.State) : Prop :=
   (RunsTo machine call.returnAddress startState finishState) ∧
