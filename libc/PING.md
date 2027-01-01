@@ -46,3 +46,21 @@ Claim: **`never`** stays as it is, for the disk; added: without `send`, `sent` i
 | proofs and promises, as for keys (`level/KEYS.md`) | 8 to 12 |
 
 Cheaper: build the first two only, in QEMU with virtio-net, unproved, before deciding; `-s 0`, so that no clock has to be believed. No cheaper way keeps `ping` itself and avoids the two requests.
+
+## After `ping`: `wget` and `curl` (read and built for Linux with musl; nothing for the box)
+**This changes the choice above: use lwIP** (BSD, 2.2.0, already pinned in `libc/net/`), not own code. TCP, UDP and DNS are in it; own code would have to be thrown away at the first `wget`. It is then the larger thing to trust, inside the box only. About the same work for `ping`.
+
+| | busybox `wget` 1.38.0 (GPL-2.0-only) | `curl` (curl's own licence, like MIT), HTTP only, no threads, no TLS |
+|---|---|---|
+| calls beyond `ping`'s (`strace`, one GET) | `connect`, blocking; `read`, `write`; reads `/etc/hosts` | non-blocking `socket` and `connect`, `poll`, `fcntl`, `getsockopt`, `getsockname`, `sendto`, `recvfrom`, `eventfd2`, `setitimer`; reads `/etc/passwd` |
+| signals | none seen | SIGPIPE ignored, SIGALRM around the name lookup |
+| program, static, Linux | 0.57 MB (all of busybox with it) | 1.1 MB as set up by default: **over the box's 1 MiB**; 0.52 MB with the extras switched off (`CURL_DISABLE_*`) |
+
+Names: musl asks the server in `/etc/resolv.conf` by UDP, with `poll` and the clock; the library must give both files. Not tried in the box, and the box build adds the library and lwIP to these sizes.
+
+**HTTPS adds**
+- A TLS library. `curl` no longer has BearSSL (no such file in its `lib/vtls`); mbedTLS (Apache-2.0 OR GPL-2.0-or-later; we may only take it as GPL-2.0) is there. Size not measured; with it `curl` may not fit in 1 MiB.
+- busybox `wget` has its own small TLS, which **does not check certificates** (its own help text). Anyone on the wire can then pretend to be the server.
+- Random numbers: `random.c`, one source, marked MUST FIX BEFORE SHIPPING.
+- The date: a certificate is valid between two days, and the box has no clock. A request for the firmware's time, or a date that is typed.
+- The roots: Mozilla's list (MPL-2.0), 115 certificates, 172 KB here: another file for the program to read, and whoever can change it decides whom it trusts.
