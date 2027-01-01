@@ -1,4 +1,4 @@
--- uses: Text Lit Skip CellList Print
+-- uses: Text Lit Skip CellList Print Cell
 /-- the value of the last operand that starts with `name` -/
 def valueIn (name : List UInt8) (args : List (List UInt8)) (r : Option (List UInt8)) : Option (List UInt8) := args.foldl (fun r a => if name.isPrefixOf a then some (a.drop name.length) else r) r
 def isDigit (c : UInt8) : Bool := 48 ≤ c && c ≤ 57
@@ -64,7 +64,18 @@ def unblocked (w : Nat) (y : List UInt8) : List UInt8 := (chunks w y).flatMap fu
 /-- a first `--` is dropped -/
 def operands (args : List (List UInt8)) : List (List UInt8) := if args.head? = some (text "--") then args.tail else args
 def limit : Nat := 16777216
-def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 :=
+/-- how many lines are longer than `w`; `k` bytes of the first one are before `l` -/
+def longLines (w : Nat) : Nat → List UInt8 → Nat
+  | _, [] => 0
+  | k, c :: l => if c = 10 then longLines w 0 l else (if k = w then 1 else 0) + longLines w (k + 1) l
+/-- `W+P`: how many whole blocks of `size` bytes `total` bytes are, and 0 or 1 partial one -/
+def countText (size total : Nat) : List UInt8 := digits (total / size) ++ [43] ++ digits (if total % size = 0 then 0 else 1)
+/-- what goes to stderr: `read` bytes in blocks of `ibs`, `written` in blocks of `obs`, `cut` lines were truncated -/
+def reportText (read ibs written obs cut : Nat) : List UInt8 :=
+  countText ibs read ++ text " records in\n" ++ countText obs written ++ text " records out\n" ++
+    if cut = 0 then [] else digits cut ++ text " truncated record" ++ (if cut = 1 then [] else [115]) ++ [10]
+/-- status, stdout, stderr -/
+def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 × List UInt8 :=
   let a := operands args
   let w := wordsOf (valueIn (text "conv=") a none)
   let c := convOf w
@@ -74,11 +85,14 @@ def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UI
     | some ibs, some obs =>
       if a.all known ∧ 1 ≤ ib ∧ ib ≤ limit ∧ 1 ≤ ob ∧ ob ≤ limit ∧ 1 ≤ ibs ∧ ibs ≤ limit ∧ 1 ≤ obs ∧ obs ≤ limit ∧ cbs ≤ limit ∧ seek * obs ≤ limit ∧
           w.all (fun v => (words'.lookup v).isSome) ∧ ¬ (c.lcase ∧ c.ucase) ∧ ¬ (c.block ∧ c.unblock) ∧ ((c.block ∨ c.unblock) → cbs ≠ 0) then
-        let y := ((chunks ibs (inp.drop (skip * ibs))).take count).flatMap (oneBlock c ibs)
-        (0, List.replicate (seek * obs) 0 ++ if c.block then blocked cbs y else if c.unblock then unblocked cbs y else y)
-      else (1, [])
-    | _, _ => (1, [])
-  | _, _, _, _, _, _ => (1, [])
+        let data := inp.drop (skip * ibs)
+        let y := ((chunks ibs data).take count).flatMap (oneBlock c ibs)
+        let converted := if c.block then blocked cbs y else if c.unblock then unblocked cbs y else y
+        (0, List.replicate (seek * obs) 0 ++ converted,
+          reportText (data.take (count * ibs)).length ibs converted.length obs (if c.block then longLines cbs 0 y else 0))
+      else (1, [], [])
+    | _, _ => (1, [], [])
+  | _, _, _, _, _, _ => (1, [], [])
 /-- what `valueAt` gives for a value that is there or not -/
 def Found (x : List UInt8) (r : UInt64) (o : Option (List UInt8)) : Prop := match o with | none => r = 0 | some a => r ≠ 0 ∧ IsAt x r a
 theorem starts {x i a} (h : IsAt x i a) (s : UInt64) (w : List UInt8) (hs : 0 ∉ unpack 8 s ∧ unpack 8 s = w) : (lit 8 x i s == 1) = w.isPrefixOf a := by
@@ -804,9 +818,104 @@ theorem chunks_len (n : Nat) (hn : 1 ≤ n) (l : List UInt8) : (chunks n l).leng
           rw [d, chunks_nil]; simp only [List.take_nil, List.flatMap_nil, List.length_nil, Nat.add_zero]
           cases hs : c.sync <;> rw [hs] at one <;> simp at one <;> omega
   exact key l.length l (Nat.le_refl _)
+/-! ## Lengths -/
+theorem lines_count (y : List UInt8) : ∀ cur, (linesOf cur y).length ≤ y.length + 1 := by
+  induction y with
+  | nil => intro cur; simp only [linesOf]; split <;> simp
+  | cons c y ih =>
+    intro cur
+    simp only [linesOf]
+    split
+    · have := ih []; simp; omega
+    · have := ih (cur ++ [c]); simp; omega
+theorem chunk_size (n : Nat) (hn : 1 ≤ n) (l : List UInt8) : ∀ u ∈ chunks n l, u.length ≤ n := by
+  have key : ∀ (N : Nat) (l : List UInt8), l.length ≤ N → ∀ u ∈ chunks n l, u.length ≤ n := by
+    intro N; induction N with
+    | zero =>
+      intro l h u m
+      have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst this; simp [chunks_nil] at m
+    | succ N ih =>
+      intro l h u m
+      by_cases e : l = []
+      · subst e; simp [chunks_nil] at m
+      have := List.length_pos_iff.2 e
+      rw [chunks_more n l e hn] at m
+      rcases List.mem_cons.1 m with rfl | m
+      · simp; omega
+      · exact ih (l.drop n) (by simp; omega) u m
+  exact key l.length l (Nat.le_refl _)
+/-! ## The report -/
+theorem cut_eq (x y : List UInt8) (hy : y.length < 2 ^ 39) (w : UInt64) : ∀ (l : List UInt8) (n : Nat) (i k t : UInt64), y.drop i.toNat = l → i.toNat ≤ y.length → l.length < n → k.toNat ≤ i.toNat → t.toNat ≤ i.toNat →
+    (cut n x y i w k t).toNat = t.toNat + longLines w.toNat k.toNat l := by
+  have ly : (len y).toNat = y.length := len_nat y (by omega)
+  intro l; induction l with
+  | nil =>
+    intro n i k t hd hi hn _ _
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    have : y.length ≤ i.toNat := List.drop_eq_nil_iff.1 hd
+    rw [cut, if_neg (by rw [lt64, ly]; omega)]; rfl
+  | cons c l ih =>
+    intro n i k t hd hi hn hk ht
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    have lt : i.toNat < y.length := by
+      have := congrArg List.length hd; simp at this; omega
+    have hc : rd y i = c.toUInt64 := by
+      rw [List.drop_eq_getElem_cons lt] at hd
+      have : y[i.toNat] = c := (List.cons.inj hd).1
+      rw [← this]; simp [rd, List.getD_eq_getElem?_getD, lt]
+    have i1 : (i + 1).toNat = i.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
+    have d1 : y.drop (i + 1).toNat = l := by rw [i1, ← List.drop_drop, hd]; rfl
+    have k1 : (k + 1).toNat = k.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
+    have t1 : (t + 1).toNat = t.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
+    have ten : (c.toUInt64 == 10) = decide (c = 10) := by rw [show (10 : UInt64) = (10 : UInt8).toUInt64 from rfl, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, u8c]
+    simp only [List.length_cons] at hn
+    rw [cut, if_pos (by rw [lt64, ly]; omega), hc]
+    simp only [ten, decide_eq_true_eq, longLines]
+    by_cases q : c = 10
+    · rw [if_pos q, if_pos q, ih n (i + 1) 0 t d1 (by omega) (by omega) (by simp) (by omega)]; rfl
+    · rw [if_neg q, if_neg q]
+      have e : (k == w) = decide (k.toNat = w.toNat) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]
+      rw [e]
+      by_cases r : k.toNat = w.toNat
+      · rw [if_pos (by simpa using r), if_pos r, ih n (i + 1) (k + 1) (t + 1) d1 (by omega) (by omega) (by omega) (by omega), k1, t1]; omega
+      · rw [if_neg (by simpa using r), if_neg r, ih n (i + 1) (k + 1) t d1 (by omega) (by omega) (by omega) (by omega), k1]; omega
+theorem say_app (n : Nat) (x : List UInt8) : ∀ (s : UInt64) (o : List UInt8), say n x s o = o ++ say n x s [] := by
+  induction n with
+  | zero => intro s o; simp [say]
+  | succ n ih =>
+    intro s o
+    simp only [say]
+    by_cases q : (s == 0) = true
+    · simp [q]
+    · rw [if_neg q, if_neg q, ih _ (put o _), ih _ (put [] _)]; simp [put]
+theorem say_cut (x o : List UInt8) : say 8 x 0x64726f6365722064 (say 8 x 0x657461636e757274 (put o 32)) = o ++ text " truncated record" := by
+  rw [say_app, say_app]; simp only [put, List.append_assoc]; rfl
+theorem count_eq (x : List UInt8) (j b s : UInt64) (o w : List UInt8) (hs : ∀ o, say 8 x s (say 8 x 0x207364726f636572 (put o 32)) = o ++ w) :
+    records x (j / b) (if j % b == 0 then 0 else 1) s o = o ++ countText b.toNat j.toNat ++ w := by
+  have e : (j % b == 0) = decide (j.toNat % b.toNat = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, UInt64.toNat_mod]; rfl
+  have v : (if j % b == 0 then 0 else 1 : UInt64).toNat = (if j.toNat % b.toNat = 0 then 0 else 1) := by
+    rw [e]; by_cases q : j.toNat % b.toNat = 0 <;> simp [q]
+  simp only [records, hs]
+  simp only [dec20, put, v, countText, UInt64.toNat_div, List.append_assoc]
+  rfl
+theorem report_eq (x : List UInt8) (j b h w t : UInt64) (o : List UInt8) :
+    report x j b h w t o = o ++ [0] ++ reportText j.toNat b.toNat h.toNat w.toNat t.toNat ++ [0] := by
+  have t0 : (t == 0) = decide (t.toNat = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
+  have t1 : (t == 1) = decide (t.toNat = 1) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
+  have i := fun (j b : UInt64) (o : List UInt8) => count_eq x j b 0x0a6e69 o (text " records in\n") (fun o => by rw [say_app, say_app]; simp only [put, List.append_assoc]; rfl)
+  have u := fun (j b : UInt64) (o : List UInt8) => count_eq x j b 0x0a74756f o (text " records out\n") (fun o => by rw [say_app, say_app]; simp only [put, List.append_assoc]; rfl)
+  simp only [report, i, u, t0, t1, reportText, decide_eq_true_eq]
+  by_cases a : t.toNat = 0
+  · simp only [if_pos a, put, List.append_nil, List.append_assoc]; rfl
+  · simp only [if_neg a, say_cut, dec20]
+    by_cases b1 : t.toNat = 1
+    · simp only [if_pos b1, put, List.append_nil, List.append_assoc]; rfl
+    · simp only [if_neg b1, put, List.append_assoc]; rfl
 /-! ## The program -/
-theorem dd_correct : Correct m spec 0 := by
-  intro args fs inp hf h
+theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
+    m (block args fs inp) = (spec args fs inp).2.1 ++ [0] ++ (spec args fs inp).2.2 ++ [(spec args fs inp).1] := by
+  intro args fs inp h hf
   obtain rfl := List.eq_nil_of_length_eq_zero hf
   obtain ⟨h1, hi, h3⟩ := block_at h
   rw [List.flatMap_nil, List.nil_append] at hi
@@ -896,7 +1005,7 @@ theorem dd_correct : Correct m spec 0 := by
   have gt24 : ∀ r : UInt64, ((16777216 : UInt64) < r) = (16777216 < r.toNat) := fun r => by rw [lt64]; rfl
   have gt40 : ∀ r : UInt64, ((1099511627776 : UInt64) < r) = (cap < r.toNat) := fun r => by rw [lt64]; rfl
   have zz : ∀ r : UInt64, (r = 0) = (r.toNat = 0) := fun r => by rw [← UInt64.toNat_inj]; rfl
-  have wrong : put [] 1 = (1, ([] : List UInt8)).1 :: (1, ([] : List UInt8)).2 := rfl
+  have wrong : put (put [] 0) 1 = (1, ([] : List UInt8), ([] : List UInt8)).2.1 ++ [0] ++ (1, ([] : List UInt8), ([] : List UInt8)).2.2 ++ [(1, ([] : List UInt8), ([] : List UInt8)).1] := rfl
   have t1 : ∀ c : Bool, ((if c then 0 else 1 : UInt64) == 1) = !c := by decide
   simp only [st, t1]
   -- every number is there
@@ -945,7 +1054,7 @@ theorem dd_correct : Correct m spec 0 := by
       have wI := both ob obn (by omega) obe
       generalize numberAt x (valueAt (len' x) x a0 (argsEnd x) 0x3d7362 3 0) ib = b at bI ⊢
       generalize numberAt x (valueAt (len' x) x a0 (argsEnd x) 0x3d7362 3 0) ob = w at wI ⊢
-      have fail : ∀ (C1 C2 C3 : Bool) (X : List UInt8), C2 = true ∨ C3 = true → (if C1 = true then put [] 1 else if C2 = true then put [] 1 else if C3 = true then put [] 1 else X) = put [] 1 := by
+      have fail : ∀ (C1 C2 C3 : Bool) (X : List UInt8), C2 = true ∨ C3 = true → (if C1 = true then put (put [] 0) 1 else if C2 = true then put (put [] 0) 1 else if C3 = true then put (put [] 0) 1 else X) = put (put [] 0) 1 := by
         intro C1 C2 C3 X h; cases C1 <;> cases C2 <;> cases C3 <;> simp at h ⊢
       have second : ∀ (a b c d e : Prop) [Decidable a] [Decidable b] [Decidable c] [Decidable d] [Decidable e], a ∨ b ∨ c ∨ d ∨ e → (decide a || decide b || decide c || decide d || decide e) = true := by
         intro a b c d e _ _ _ _ _ h; simp only [Bool.or_eq_true, decide_eq_true_eq, or_assoc]; exact h
@@ -1097,9 +1206,35 @@ theorem dd_correct : Correct m spec 0 := by
                   generalize (if len x - argsEnd x < sk then len x else skipBytes (argsEnd x) (len x) (sk * b)) = i0 at skipped ⊢
                   generalize hd : inp.drop (skn * ibs) = data at skipped ⊢
                   have dl : data.length ≤ inp.length := by rw [← hd, List.length_drop]; omega
-                  have o0 : fill 16777216 x (times se w) 0 (put [] 0) = 0 :: List.replicate (sen * obs) 0 := by
+                  have o0 : fill 16777216 x (times se w) 0 [] = List.replicate (sen * obs) 0 := by
                     have e : (times se w).toNat = sen * obs := by omega
                     rw [fill_zeros _ _ _ _ (by omega), e]; rfl
+                  have ze : (times se w).toNat = sen * obs := by omega
+                  -- how much was read
+                  have jv : (if (len x - i0) / b < co then len x - i0 else co * b).toNat = (data.take (con * ibs)).length := by
+                    have n0 : (len x - i0).toNat = data.length := skipped.size
+                    have q : (data.length / ibs < co.toNat) ↔ data.length < co.toNat * ibs := Nat.div_lt_iff_lt_mul ir.1
+                    have cc' : (data.take (con * ibs)).length = min (co.toNat * ibs) data.length := by
+                      rw [List.length_take, cov]
+                      by_cases g : con ≤ cap
+                      · rw [Nat.min_eq_left g]
+                      · have : data.length ≤ cap * ibs := Nat.le_trans (by omega) (Nat.le_mul_of_pos_right _ ir.1)
+                        have : cap * ibs ≤ con * ibs := Nat.mul_le_mul_right _ (by omega)
+                        rw [Nat.min_eq_right (show cap ≤ con by omega)]; omega
+                    rw [cc']
+                    simp only [lt64, UInt64.toNat_div, n0, be]
+                    by_cases g : data.length / ibs < co.toNat
+                    · rw [if_pos g, n0]; have := q.1 g; omega
+                    · rw [if_neg g]
+                      have : ¬ data.length < co.toNat * ibs := fun h => g (q.2 h)
+                      rw [UInt64.toNat_mul, be, Nat.mod_eq_of_lt (by omega)]; omega
+                  generalize (if (len x - i0) / b < co then len x - i0 else co * b) = jj at jv ⊢
+                  -- how much was written
+                  have written : ∀ c : List UInt8, c.length < 2 ^ 62 → (len (List.replicate (sen * obs) 0 ++ c) - times se w).toNat = c.length := by
+                    intro c hc
+                    have l : (len (List.replicate (sen * obs) (0 : UInt8) ++ c)).toNat = sen * obs + c.length := by
+                      rw [len_nat _ (by rw [List.length_append, List.length_replicate]; omega), List.length_append, List.length_replicate]
+                    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by omega))]; omega
                   rw [o0]
                   have take_all : (chunks ibs data).take co.toNat = (chunks ibs data).take con := by
                     have := (chunks_len ibs ir.1 data).1
@@ -1110,26 +1245,67 @@ theorem dd_correct : Correct m spec 0 := by
                     intro o
                     have := blocks_eq (convOf W) f f1 f2 f4 f8 f192 b (by omega) (len' x) x i0 (len x) co data o skipped skipped.fuel
                     rw [be, take_all] at this; exact this
-                  have yl : (((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs)).length < 2 ^ 39 := by
+                  have ys : (((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs)).length < 2 ^ 33 := by
                     have := (chunks_len ibs ir.1 data).2 (convOf W) con; omega
+                  have yl : (((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs)).length < 2 ^ 39 := by omega
                   simp only [eq1, List.nil_append]
-                  generalize ((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs) = y at yl ⊢
+                  generalize ((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs) = y at yl ys ⊢
                   have f64z : (f &&& 64 != 0) = (convOf W).block := f64
                   have none192 : (f &&& 192 == 0) = !((convOf W).block || (convOf W).unblock) := by
                     rw [← f192, bne, Bool.not_not]
+                  have finish : ∀ (c : List UInt8) (t : UInt64), c.length < 2 ^ 62 → report x jj b (len (List.replicate (sen * obs) 0 ++ c) - times se w) w t (List.replicate (sen * obs) 0 ++ c) =
+                      (List.replicate (sen * obs) 0 ++ c) ++ [0] ++ reportText (data.take (con * ibs)).length ibs c.length obs t.toNat ++ [0] := by
+                    intro c t hc; rw [report_eq, jv, be, we, written c hc]
+                  have long : ∀ (L : List (List UInt8)) (k : Nat), (∀ l ∈ L, l.length ≤ k) → (L.flatten).length ≤ L.length * k := by
+                    intro L k; induction L with
+                    | nil => simp
+                    | cons a L ih =>
+                      intro h
+                      simp only [List.flatten_cons, List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
+                      have := h a (by simp); have := ih (fun l q => h l (by simp [q])); omega
                   simp only [none192, f64z, Bool.not_eq_true', Bool.or_eq_false_iff]
                   cases bl : (convOf W).block with
                   | true =>
                     simp only [reduceCtorEq, false_and, if_false, if_true]
-                    have := block_eq x y yl cb (by omega) y 1099511627776 0 0 [] (0 :: List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp)
-                    simp only [List.take_nil, List.append_nil] at this
-                    rw [this, cbe]; rfl
+                    have e1 := block_eq x y yl cb (by omega) y 1099511627776 0 0 [] (List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp)
+                    simp only [List.take_nil, List.append_nil] at e1
+                    have e2 := cut_eq x y yl cb y 1099511627776 0 0 0 (by simp) (by simp) (by omega) (by simp) (by simp)
+                    simp only [UInt64.toNat_zero, Nat.zero_add] at e2
+                    have bl' : (blocked cb.toNat y).length < 2 ^ 62 := by
+                      unfold blocked
+                      rw [List.flatMap_def]
+                      refine Nat.lt_of_le_of_lt (long _ cb.toNat (fun l q => ?_)) ?_
+                      · obtain ⟨u, _, rfl⟩ := List.mem_map.1 q; simp; omega
+                      · rw [List.length_map]
+                        have := Nat.mul_le_mul (show (linesOf [] y).length ≤ 2 ^ 34 from Nat.le_trans (lines_count y []) (by simp; omega)) (show cb.toNat ≤ 2 ^ 24 by omega)
+                        omega
+                    have e1' : toBlocks 1099511627776 x y 0 cb 0 (List.replicate (sen * obs) 0) = List.replicate (sen * obs) 0 ++ blocked cb.toNat y := e1
+                    rw [e1', finish _ _ bl', e2, cbe]
                   | false =>
                     cases ub : (convOf W).unblock with
-                    | false => simp
+                    | false =>
+                      simp only [reduceCtorEq, and_self, if_true, Bool.false_eq_true, if_false]
+                      rw [finish y 0 (by omega)]
+                      rfl
                     | true =>
                       simp only [reduceCtorEq, and_false, Bool.false_eq_true, if_false, if_true]
                       have c1' : 1 ≤ cbn := Nat.pos_of_ne_zero (good.2.2.2 (.inr ub))
-                      have := unblock_eq x y yl cb (by omega) y 1099511627776 0 0 0 [] (0 :: List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp; omega) rfl
-                      simp only [trim, List.reverse_nil, List.dropWhile_nil, List.append_nil, List.nil_append] at this
-                      rw [this, cbe]; rfl
+                      have c1'' : 1 ≤ cb.toNat := by omega
+                      have e1 := unblock_eq x y yl cb (by omega) y 1099511627776 0 0 0 [] (List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp; omega) rfl
+                      simp only [trim, List.reverse_nil, List.dropWhile_nil, List.append_nil, List.nil_append] at e1
+                      have ul : (unblocked cb.toNat y).length < 2 ^ 62 := by
+                        unfold unblocked
+                        rw [List.flatMap_def]
+                        refine Nat.lt_of_le_of_lt (long _ (cb.toNat + 1) (fun l q => ?_)) ?_
+                        · obtain ⟨u, m, rfl⟩ := List.mem_map.1 q
+                          have u1 := chunk_size cb.toNat c1'' y u m
+                          have u2 : (trim u).length ≤ u.length := by
+                            unfold trim; rw [List.length_reverse]
+                            exact Nat.le_trans (List.dropWhile_sublist _).length_le (by simp)
+                          simp; omega
+                        · rw [List.length_map]
+                          have := Nat.mul_le_mul (show (chunks cb.toNat y).length ≤ 2 ^ 34 from Nat.le_trans (chunks_len cb.toNat c1'' y).1 (by omega)) (show cb.toNat + 1 ≤ 2 ^ 25 by omega)
+                          omega
+                      have e1' : toLines 1099511627776 x y 0 cb 0 0 (List.replicate (sen * obs) 0) = List.replicate (sen * obs) 0 ++ unblocked cb.toNat y := e1
+                      rw [e1', finish _ _ ul, cbe]
+                      rfl
