@@ -1,6 +1,6 @@
 # OpenCode in LeanBox: a goal for much later
 Owner, 2027-01-01: run OpenCode as a program in the box "and be able to set its permissions"; "it needs internet and a bunch of other ones". Nothing to build now.
-OpenCode: an open coding agent (github.com/anomalyco/opencode), TypeScript, run by Bun; licence said to be MIT, to be checked in the repository itself. Read only as search summaries so far.
+OpenCode: an open coding agent (github.com/anomalyco/opencode), TypeScript, run by Bun; MIT (its LICENSE file looked at).
 
 **What it needs, against what there is**
 | need | today |
@@ -12,6 +12,8 @@ OpenCode: an open coding agent (github.com/anomalyco/opencode), TypeScript, run 
 | a JavaScript runtime: Bun is large, uses threads and makes machine code while it runs | 1 MiB for a program, about 55 MiB of memory, no memory that is writable and then runs |
 | several hundred MB of memory (guess, to be measured) | see above |
 Bun can also compile ahead of time without making code at run time (1.5, December 2026): the way to look at first.
+
+**Tried on 2027-01-01:** JavaScript itself runs in LeanBox (in QEMU): QuickJS, 815 KB, 89 of 89 scripts as on Linux, among them zod and diff from npm (libc/JS.md on keep_round1_musl). OpenCode 1.19.6 for Linux is one program of 216 MB with Bun inside: 200 times too large for the box today. The step between: our own small agent in JavaScript on QuickJS, which may use such libraries.
 
 **Steps.** 1. A small agent of our own in C or MicroPython: one model, read file, propose a change, run one allowed program. It needs little more than curl and files, and shows whether the rights are the right ones. 2. Git and a shell. 3. OpenCode itself, when processes, threads and memory are there.
 
