@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # What `vi` needs from the system: the plan. Nothing of it is in the system.
-The owner said yes to the plan (keys, a screen almost as large as the screen, waiting, one file for now). The sentences below are not yet read. Today a program reads and writes blocks, prints lines, starts programs. `vi` needs four things more. Each is a right that you type; without it the request is refused: `keys: screen: edit:notes.txt vi`. Later `vi notes.txt` could be a short form for which the system shows the rights and asks.
+The owner said yes to the plan. **Built first: keys, screen, waiting (a, b, c). Without the file for now:** `vi` can start and show text, not save; d is for later. The sentences below are not yet read. Today a program reads and writes blocks, prints lines, starts programs. `vi` needs four things more. Each is a right that you type; without it the request is refused: `keys: screen: edit:notes.txt vi`. Later `vi notes.txt` could be a short form for which the system shows the rights and asks.
 
 | | in one sentence | what a hostile program could do | what the sentence says against it |
 |---|---|---|---|
@@ -17,10 +17,5 @@ The owner said yes to the plan (keys, a screen almost as large as the screen, wa
 - One process at a time: a save happens while the program is there. The system must run its file command with the program's memory kept. Whether today's system can do that I have not checked (for SANDBOX).
 - Not promised: that the saved content is what you typed. Only the program knows that.
 
-## The sentences: `VI.spec.diff`, for `spec/Sandbox.lean`
-It compiles (with `check.sh` up to `Sandbox`); `spec/Sandbox.lean` goes from 64 lines to 122. `proofs/Confined.lean` does not compile after it (seen): nothing of the new claim is proved.
-
-- `edit:` comes alone: a command with `edit:` and any `r:` or `w:` is refused, also through `start`. With `w:` a program could rewrite the table and read every file.
-- Whether a save succeeds depends on the rest of the disk (full, damaged): the program learns one bit per save.
-- Proposed: the limit on the disk is not asked about `edit:`; a path typed at the keyboard is the permission.
-- Proposed: a byte that the font has no letter for is drawn as `?`.
+## The sentences: `VI.spec.diff`, for `spec/Sandbox.lean`, the three rights only
+It compiles up to `Sandbox`; the file goes from 64 lines to 92. `proofs/Confined.lean` was not checked against this cut and is expected to fail: nothing of it is proved. The limit on the disk must then say whether `keys:` and `screen:` may be given.
