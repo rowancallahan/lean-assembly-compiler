@@ -27,6 +27,21 @@ A rewrite must not give an operand a type it does not have in Lean, nor hide tha
   and `UInt64.add b b` for a `UInt8` `b` were accepted; Lean refuses them. `^^^` and `&&&` with M are operators of `UInt64` only. Test: `type_place.py`, places `unary -` and `UInt64.* 1`, `2`, `both`.
 * The operands of `max`, `min` stay untyped if they are: both are compared and returned, as in Lean.
 
+## Open: a form for the names that loses nothing
+
+`( A + B &&& M )` loses programs that were accepted before 2027-01-01: M is a numeral, and the number rule (NUM_RULE.md) refuses a numeral to the left of a shift in one operator tree.
+Parentheses do not end a tree, so every form with M in it loses something.  Each form was written out by hand in `def g (a b : UInt64) : UInt64 := ..` and run on B2.bin (`u`: `def u (a : UInt64) : UInt64 := a`):
+
+| text | before | `( A + B &&& M )`, now | `( ( A &&& M ) + B )` | `u ( A + B )` |
+|---|---|---|---|---|
+| `UInt64.add a b + (b <<< 2)` | accepted | refused | refused | accepted |
+| `UInt64.shiftLeft a 1 + UInt64.shiftLeft b 2` | accepted | refused | accepted | accepted |
+| `UInt64.add a (b <<< 2)` | accepted | accepted | refused | accepted |
+| operands `Nat` or `UInt8` (Lean refuses) | accepted, WRONG (`+`) | refused | refused | refused |
+
+`u ( A + B )` says what Lean says: the operation has the type `UInt64`.  `AscSpec` has this def already (`@`, for `let x : UInt64 := E`).  Not built, not proved.  To settle: AscSpec does not run at the place
+of OpSpec, so the def must get in front of the text there; and a call per named operation at run time (not measured).
+
 ## The dot form `a.add b`: built, proved, taken out
 
 Lean reads `a.add` as `UInt64.add` only when it knows a's type at the `.`: `let c := 5; c.sub 7` is `Nat.sub`, which is 0. The
