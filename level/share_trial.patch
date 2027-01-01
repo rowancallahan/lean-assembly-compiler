@@ -1,4 +1,20 @@
-NOT PROVED, NOT RECORDED: the right share:, work in progress. Against commit b3974478d94d56605df902cf042890d989bb027a: git apply level/share_trial.patch
+NOT PROVED, NOT RECORDED: the right share:, work in progress. Against commit 8dc9d44267f76f676dd52a1fa68aff1713569517: git apply level/share_trial.patch
+diff --git a/SANDBOX.md b/SANDBOX.md
+index 60e79ea33..1201aa968 100644
+--- a/SANDBOX.md
++++ b/SANDBOX.md
+@@ -73,9 +73,9 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
+ | 0 | finish, status rdi (its low byte) |
+ | 1, 2 | read, write block rdi (512 bytes, counted from the start of the disk) to, from address rsi |
+ | 3 | print rsi bytes, at most 4096, at rdi |
+-| 4 | start another process: rdi points to 304 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count; numbers of 8 bytes. The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
++| 4 | start another process: rdi points to 312 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count, and its other rights: 1 for `keys:`, 2 for `share:`; numbers of 8 bytes. With `share:` the new one gets at most what the starter has; without it any right is refused (-13). The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
+ | 5 | flush: 0: the disk was told to put all blocks written before on its medium, and said that it did. Refused without any `w:`. The system does the same at the end of each command, also of one that was stopped |
+-| 6 | wait for a key, at most rdi milliseconds, 0 to 10000 (0: only look); only with `keys:` in front of the line. 0: the time has passed. 1: a key, in rdx: its number, as UEFI has them, and 65536 times its letter. Never Ctrl+C: that ends the command. Refused (-13) without `keys:`, -22 for a longer wait. Behind a wait the 10 seconds begin anew (level/KEYS.md) |
++| 6 | wait for a key, at most rdi milliseconds, 0 to 10000 (0: only look); only with `keys:` in front of the line, or given by a parent with `share:`. 0: the time has passed. 1: a key, in rdx: its number, as UEFI has them, and 65536 times its letter. Never Ctrl+C: that ends the command. Refused (-13) without `keys:`, -22 for a longer wait. Behind a wait the 10 seconds begin anew (level/KEYS.md) |
+ 
+ **The negative numbers are those of Linux (errno):**
+ 
 diff --git a/code/Entered86.lean b/code/Entered86.lean
 index 02909e5e2..5dc82c588 100644
 --- a/code/Entered86.lean
@@ -347,6 +363,25 @@ index fce731753..3aa101da4 100644
        · exact absurd k1 (heeds_none h7 _ _ cutx ev)
        · exact stop (by omega) h3 (bad_from (show m ≤ e5 by omega) (h4.imp (fun q => q.2) id)) ((h5 (by omega)).trans dx)
  /-- **all six promises for the machine, from `Believed` alone** -/
+diff --git a/level/KEYS.md b/level/KEYS.md
+index 58ea61a57..1037328e4 100644
+--- a/level/KEYS.md
++++ b/level/KEYS.md
+@@ -83,6 +83,14 @@ My own hours, guessed from what earlier pieces took (the clock in `serves` and t
+ 
+ It is done in two steps: **keys and waiting first**, about two thirds, each with its own full run; then the screen. Steps 1 and 2 can begin as soon as the sentences stand; spec/Sandbox.lean and `Believed` are changed only after the owner has read them word for word.
+ 
++## Passing on rights: `share:`
++Typed behind `keys:` and before `r:` and `w:`. A program with it may give its rights, all or a part of them, `share:` included, to the programs that it starts. Without it a program that it starts has no right at all: no block, no key. Nobody gives what it does not have. The parent keeps its own.
++
++**What a person should know who types both, `keys: share:`**: a program can give `keys:` to a program that it starts, also to one that it has read from the disk, and the parent stands still meanwhile. Then the child gets what is typed: also what was meant for the parent, a password for example. Nothing on the screen says which of the two is asking. The keys belong to the command: who asks next gets the next key, parent or child, and what the system keeps (8 keys at most) is handed to whoever asks. A parent that does not want this must not give `keys:` on. And a child may ask again and again, 10 seconds from each wait, so it may live until Ctrl+C; the parent waits for so long.
++* Ctrl+C is never handed over, to a child as little as to the parent. It ends the whole command, parent and children, also while a child waits.
++* `screen:` cannot be typed yet, and a START that asks for it is refused: the word in the request may be 0 to 3.
++* Where the rights lie: a table and one word behind it for each process (`rightsOf`, proofs/Rounds.lean). No program can write there.
++
+ ## For later
+ **Rights that change while a program runs** (the owner's wish, "probably much much later"): for example one that expires. Then the next request is refused, and nothing else happens ("just refuse next request is all"). Nothing is built for it.
+ 
 diff --git a/level/One.lean b/level/One.lean
 index c85c6795c..254dcc0fb 100644
 --- a/level/One.lean
@@ -651,6 +686,30 @@ index 23c48044e..4e236e7f3 100644
    letI P : Progs := named src comp
    let r0 : Real := ⟨ableOf comp s0, Disk1.disk⟩
    have L : Loaded (P := named src comp) (B := able) src comp (ableOf comp s0) := able_loaded comp s0 made sem fit
+diff --git a/pins/runs.names b/pins/runs.names
+index e4d1ccb87..ef64b3e6b 100644
+--- a/pins/runs.names
++++ b/pins/runs.names
+@@ -46,6 +46,19 @@ Serves Sand.Bytes.at_once_bad
+ Serves Sand.Bytes.early_note_bad
+ Serves Sand.Bytes.no_unit_bad
+ Serves Sand.Bytes.since_first
++Serves Sand.Bytes.no_right_bad
++Serves Sand.Bytes.made_up_bad
++Serves Sand.Bytes.keeps_bad
++Serves Sand.Bytes.hasty_bad
++Serves Sand.Bytes.blindly_bad
++Serves Sand.Bytes.forever_bad
++Serves Sand.Bytes.child_forever_bad
++Serves Sand.Bytes.start_gives
++Serves Sand.Bytes.unshared_bad
++Serves Sand.Bytes.more_bad
++Serves Sand.Bytes.keyless_bad
++Serves Sand.Bytes.parent_bad
++Serves Sand.Bytes.word_bad
+ Stood Sand.Bytes.Believed.stands
+ Stood Sand.Bytes.skips_bad
+ Stood Sand.Bytes.halts_bad
 diff --git a/proofs/Alone.lean b/proofs/Alone.lean
 index 85c38719c..4df2538f1 100644
 --- a/proofs/Alone.lean
@@ -2619,7 +2678,7 @@ index 62d584a05..40edfd9fd 100644
    have z2 : n8 s.mem (CEL + 16) = 0 := by rw [← n2, h3]; rfl
    have w2 : rg s.next 7 ≤ 50 * g s.next 40 ↔ kept s.mem j 7 ≤ 50 * n8 s.mem (CEL + 320) := by
 diff --git a/sandbox/faults.py b/sandbox/faults.py
-index 929ad66b5..a95dc3e6b 100644
+index b0cc2dc47..63dce4490 100644
 --- a/sandbox/faults.py
 +++ b/sandbox/faults.py
 @@ -11,8 +11,8 @@ L = [("may: one block too many", E, "b - l8 x p < l8 x (p + 8)", "b - l8 x p ≤
@@ -2630,7 +2689,7 @@ index 929ad66b5..a95dc3e6b 100644
 -    ("start: the last 8 bytes of the request not looked at", E, "spot x i a 304 0", "spot x i a 296 0"), ("start: a fifth process (both places that look at it)", E, "i < 3 && p != 0@@p != 0 && i < 3", "i < 4 && p != 0@@p != 0 && i < 4"), ("start: memory of an earlier process", E, "(zer x (mEM x (i + 1)) 0x4000000 o)", "o"), ("start: the child has our rights", E, "(pRC x i + 1328)", "(pRC x i + 1024)"),
 +    ("start: its rights to write against ours to read", E, "part 9 x 848 (l8 x 712) 1160", "part 9 x 720 (l8 x 704) 1160"), ("start: rights to read not looked at", E, "part 9 x 720 (l8 x 704) 1032 (l8 x 1016) == 1 && ", ""), ("start: rights to write not looked at", E, " && part 9 x 848 (l8 x 712) 1160 (l8 x 1024) == 1", ""), ("start: code one byte too long", E, "c ≤ 0x1FF000", "c ≤ 0x1FF001"), ("start: input one byte too long", E, "n ≤ 0x100000 &&", "n ≤ 0x100001 &&"),
 +    ("start: the last 8 bytes of the request not looked at", E, "spot x i a 312 0", "spot x i a 304 0"), ("start: a fifth process (both places that look at it)", E, "i < 3 && p != 0@@p != 0 && i < 3", "i < 4 && p != 0@@p != 0 && i < 4"), ("start: memory of an earlier process", E, "(zer x (mEM x (i + 1)) 0x4000000 o)", "o"), ("start: the child has our rights", E, "(pRC x i + 1336)", "(pRC x i + 1024)"), ("start: rights without share:", E, "if l8 x 976 / 2 % 2 == 1 then", "if 1 == 1 then"), ("start: keys that we do not have", E, "l8 x 1288 % 2 ≤ l8 x 976 % 2", "0 ≤ l8 x 976 % 2"), ("start: a word with other bits", E, "if 3 < l8 x 1288 then 0 else", "if 7 < l8 x 1288 then 0 else"), ("start: the child has no word", E, "(pRC x (i + 1) + 1296) (l8 x 1288) (cp", "(pRC x (i + 1) + 1296) 0 (cp"),
-     ("program: memory of an earlier one", C, "(zer x (mEM x 0) 0x4000000 o)@@10 (clean x o)", "o@@10 o"), ("begin: registers of an earlier one", C, "(zer x (pRC x i) 1024 (cp x@@10 (clean x o)", "(zer x (pRC x i) 8 (cp x@@10 o"), ("time without an end", C, "200 * g x 6 < t - s", "2000 * g x 6 < t - s"), ("Ctrl-C not looked at", C, "def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 3", "def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 4"), ("Ctrl-C not looked at between requests", P, "g x 6 < t - g x 16", "1000 * g x 6 < t - g x 16"),
+     ("program: memory of an earlier one", C, "(zer x (mEM x 0) 0x4000000 (early x o))@@10 (clean x o)", "(early x o)@@10 o"), ("begin: registers of an earlier one", C, "(zer x (pRC x i) 1024 (cp x@@10 (clean x o)", "(zer x (pRC x i) 8 (cp x@@10 o"), ("time without an end", C, "200 * g x 6 < t - s", "2000 * g x 6 < t - s"), ("Ctrl-C not looked at", C, "List UInt8 := if g x 2 / 65536 == 3 then quit", "List UInt8 := if g x 2 / 65536 == 4 then quit"), ("Ctrl-C not looked at between requests", P, "g x 6 < t - g x 16", "1000 * g x 6 < t - g x 16"),
      ("typed: the limit to write not looked at", "tables", " && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1", ""), ("typed: the limit to read not looked at", "tables", " && part 9 x 800 (l8 x 784) 528 (l8 x 512) == 1", ""), ("limits: may give the blocks of the system", "tables", "part 9 x 1040 1 672", "part 9 x 1024 1 672"), ("limits: may go beyond the disk", "tables", " && part 9 x 1024 1 544 (l8 x 528) == 1", ""), ("a second disk with the mark", "tables", "if g x 9 != 0xFFFFFFFF || rd", "if rd"), ("flush without a right", E, "if l8 x 712 == 0 then answer x (0 - 13) o else", "if 1 == 0 then answer x (0 - 13) o else"), ("no: a bad address is not told apart", E, "if p == 0 then 0 - 14 else 0 - e", "0 - e"), ("read: another number for a missing right", E, "(no p 13)", "(no p 1)"), ("start: another number for a missing right", E, "no q 13", "no q 1"), ("unknown request: another number", "random", "answer x (0 - 38) o", "answer x (0 - 1) o"),
      ("print: another number", E, "no p 22", "no p 13"), ("base.lean: another number for the disk", "disk ahci", "[.lab sad, .num 0 0xFFFFFFFFFFFFFFFB", "[.lab sad, .num 0 2"), ("way.S: an error of the hardware does not halt the machine at its gate", "mce", " || n == 18\n", "\n"), ("way.S: an NMI does not halt the machine at its gate", "nmi", ".if n == 2 || ", ".if "), ("base.lean: an error of the output stops the machine", "unread", "gate 213, [.jmp loop]", "gate 213, good, [.jmp loop]"), ("an error of the disk is no answer", "disk ahci", "cp x (cEL x + 24) (pRC x (g x 14) + 832) 8 o", "reg x (g x 14) 0 0 o"), ("base.lean: flush by the firmware's function for SATA", "disk ahci", "kindOf 0x45af4abc9e498932 ata", "kindOf 0x45af4abc9e498932 block"), ("base.lean: flush by the firmware's function for USB", "disk usb", "kindOf 0x47b5c11acb871572 usb", "kindOf 0x47b5c11acb871572 block"), ("base.lean: writes in the old IDE mode", "disk ide", "kindOf OLD sad, [.lab 237", "[.lab 237"), ("clean: not the memory of the processes", "left", "zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110", "(zer x 0x1308000 0x30110"), ("clean: not the line and the contexts", "left", "(zer x 0x1308000 0x30110 (zer x (cEL x + 224)", "((zer x (cEL x + 224)"),
 diff --git a/sandbox/keys_test.py b/sandbox/keys_test.py
@@ -2694,6 +2753,36 @@ index 5e07e60b3..0485e81c6 100644
  9: finish 0
  bad: finish 99
  say:                                /* k, rax, rdx */
+diff --git a/sandbox/proof_faults.py b/sandbox/proof_faults.py
+index 5538f8829..e014df6e0 100755
+--- a/sandbox/proof_faults.py
++++ b/sandbox/proof_faults.py
+@@ -35,7 +35,7 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184,
+   ("sys: another disk", (S, "rcd x 6 (g x 9) s", "rcd x 6 (g x 11) s")),
+   ("sys: typed rights beyond the limits", (S, " && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1", "")),
+   ("sys: limits on partition 1", (S, "part 9 x 1040 1 672", "part 9 x 1024 1 672")),
+-  ("sys: a process gives more rights than it has", (S, " && part 9 x 848 (l8 x 712) 1152 (l8 x 1016) == 1", "")),
++  ("sys: a process gives more rights than it has", (S, " && part 9 x 848 (l8 x 712) 1160 (l8 x 1024) == 1", "")),
+   ("sys: a process runs with the page tables of the next one", (S, "rcd x 9 (pRC x i) (tAB x i) 0 o", "rcd x 9 (pRC x i) (tAB x (i + 1)) 0 o")),
+   ("sys: one record more, behind the order to run `sys`", (S, "run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o)))", "cp x a 512 n (run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))))")),
+   ("sys: zeros whose length is no multiple of 8", (S, "zer x 0x1308000 0x30110", "zer x 0x1308000 0x3010F")),
+@@ -73,6 +73,16 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184,
+   ("time: the first request notes another time", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s == 0 then ce x 15 (t + 1) (ce x 16 t o)")),
+   ("time: each request begins it anew", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s != t then ce x 15 t (ce x 16 t o)")),
+   ("time: the first request makes the unit 0", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s == 0 then ce x 6 0 (ce x 15 t (ce x 16 t o))")),
++  ("share: a start with rights, but without `share:`", (S, "if l8 x 976 / 2 % 2 == 1 then (if", "if 1 == 1 then (if")),
++  ("share: `keys:` passed on by one that has none", (S, "(if l8 x 1288 % 2 ≤ l8 x 976 % 2 then 1 else 0)", "1")),
++  ("share: a word above 3", (S, "if 3 < l8 x 1288 then 0 else\n  ", "")),
++  ("share: the new word goes into the parent's place, too", (S, "(pk x (pRC x (i + 1) + 1296) (l8 x 1288) (cp x", "(pk x (pRC x i + 1296) (l8 x 1288) (pk x (pRC x (i + 1) + 1296) (l8 x 1288) (cp x"), (S, "0x4000000 o)))))\n  else answer x (if c", "0x4000000 o))))))\n  else answer x (if c")),
++  ("share: the child gets its parent's word", (S, "(l8 x 1288) (cp x (pRC x i + 1336)", "(l8 x 976) (cp x (pRC x i + 1336)")),
++  ("share: the word of the request is not looked at as memory of its own", (S, "let p := spot x i a 312 0;", "let p := spot x i a 304 0;")),
++  ("keys: a key for one without `keys:`", (S, "if l8 x 976 % 2 == 0 then answer x (0 - 13) o else\n  ", "")),
++  ("keys: a wait that never ends", (S, "if rg x 7 ≤ 50 * g x 40 then answer x 0 (ce x 15 0 o) else\n  ", "")),
++  ("keys: a kept key handed over twice", (S, "(ce x p 0 (ce x 31", "(ce x p (g x p) (ce x 31")),
++  ("keys: Ctrl+C handed over", (S, "(if g x 2 / 65536 == 3 then quit x 9 [] else if rg", "(if rg")),
+   ("keys: the base takes the code for keys without a letter", (B, ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"), ("Pressed", ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"))]
+ def place(s, name, f, old, new):
+     assert s.count(old) == 1, (name, f, s.count(old)); return s.replace(old, new)
 diff --git a/sandbox/sys.lean b/sandbox/sys.lean
 index 4032b979a..a7d57c06b 100644
 --- a/sandbox/sys.lean
