@@ -138,7 +138,7 @@ theorem allCE_bvarsE {P : Name → Bool} : ∀ n, ∀ a ∈ bvarsE n, allCE P a 
   | 0, _, h => by simp [bvarsE] at h
   | n + 1, a, h => (List.mem_cons.1 h).elim (fun e => e ▸ rfl) (allCE_bvarsE n a)
 theorem allCE_trS {P : Name → Bool} (hF : ∀ m ∈ fixedN, P m = true) : ∀ s : Sh, allCE P (trS s) = true
-  | .uw => hF _ (by decide +kernel)
+  | .uw | .b8 | .big => hF _ (by decide +kernel)
   | .bf => hF _ (by decide +kernel)
   | .nt => hF _ (by decide +kernel)
   | .ls => by
