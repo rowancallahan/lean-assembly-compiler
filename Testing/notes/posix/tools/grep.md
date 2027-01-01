@@ -7,7 +7,7 @@ Theorem: `grep_correct`. Page read up to APPLICATION USAGE; XBD 9 read; differen
 - OPEN `*?` `+?` `??` `{m,n}?` with `-E` (which lines are selected is the same as for the longest): refused. `echo a | grep -E 'a*?'`. small
 - OPEN `-f pattern_file`. `grep -f p f`. small once the launcher gives the file
 - DONE a file that cannot be read: message with its name, go on, status 2; `-q` is still 0 if a line is selected (launcher).
-- OPEN (launcher, SONNET-POSIX) `-s` must silence those messages. `grep -s a nofile f` still prints one. small
+- DONE `-s` silences those messages (launcher)
 - DONE a line on standard error for a wrong option or pattern (launcher).
 - DONE unreadable standard input: message, status 2 (launcher).
 - PURPOSE input up to 1 MiB; C locale.

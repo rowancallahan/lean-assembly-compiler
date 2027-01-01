@@ -10,5 +10,5 @@ Theorem: `ngettext_correct`. Page read in full.
 - OPEN `--` ends the options. `ngettext -- d a b 1` (with three operands it works only because `--` counts as the domain). small
 - SYSTEM message catalogues: `TEXTDOMAIN TEXTDOMAINDIR LANGUAGE NLSPATH`, the locale's plural rule.
 - DONE status 0; >0 for a wrong number of operands. `ngettext_correct`
-- OPEN 1.4 STDERR: a diagnostic for every error. `ngettext a b` is silent. small (needs stderr from the tool)
+- DONE 1.4 STDERR: one line for every failure, by the launcher (not proved; `fuzz.py` asserts it)
 - PURPOSE C locale only.

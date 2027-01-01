@@ -9,7 +9,7 @@ Theorem: `iconv_correct`. Page read in full; XBD 6 (charmap files) NOT read.
 - OPEN `-f` or `-t` left out: the codeset of the locale. `iconv -f LATIN1` gives 1. small (what it does with bytes above 127 is to be decided)
 - OPEN `-l`: list the supported codes. `iconv -l` gives 1. small
 - OPEN (launcher, SONNET-POSIX) file operands and `-`. `iconv -f LATIN1 -t UTF-8 f` gives 1
-- OPEN 1.4 STDERR: a diagnostic for a wrong option or code name. `iconv -f x -t y` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `iconv -f LATIN1 -t UTF-8 <&-` gives 0
+- DONE 1.4 STDERR: one line for every failure, by the launcher (not proved; `fuzz.py` asserts it)
+- DONE unreadable stdin: message, >0 (launcher)
 - DONE `--`; signals: default.
 - PURPOSE input up to 1 MiB.

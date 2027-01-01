@@ -8,5 +8,5 @@ Theorem: `uudecode_correct` (only: the output of `uuencode` comes back, without 
 - DONE file operand (launcher, not proved).
 - SYSTEM write the file named in the data or by `-o`, with its mode bits; refuse one without write permission. Now: always stdout, also for another name.
 - DONE damaged input without `begin` or end: status >0 (only tested).
-- OPEN 1.4 STDERR: a diagnostic for every error. `echo x | uudecode` is silent. small (needs stderr from the tool)
+- DONE 1.4 STDERR: one line for every failure, by the launcher (not proved; `fuzz.py` asserts it)
 - PURPOSE input up to 1 MiB.

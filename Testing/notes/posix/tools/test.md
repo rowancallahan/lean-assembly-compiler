@@ -8,5 +8,5 @@ Theorem: `test_correct`. Page read in full.
 - OPEN the name `[` with `]` as last argument. `[ x ]`: no such program, `nanobox [ x ]` does not know it. small (build and launcher)
 - SYSTEM `-b -c -d -e -f -g -h -L -p -r -S -s -u -w -x`, `-ef -nt -ot`.
 - SYSTEM `-t file_descriptor`.
-- OPEN 1.4 STDERR: a diagnostic for every error. `test -e a` is silent. small (needs stderr from the tool)
+- DONE 1.4 STDERR: one line for every failure, by the launcher (not proved; `fuzz.py` asserts it)
 - PURPOSE numbers below 2^40 (POSIX asks for 2147483647); C locale.

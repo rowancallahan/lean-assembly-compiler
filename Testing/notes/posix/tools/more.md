@@ -8,7 +8,7 @@ Theorem: `more_correct`. Page read up to the first terminal commands, plus EXIT 
 - OPEN `--` ends the options. `more -- a`. small, with the line above
 - OPEN `MORE` variable: its `-s` counts. `MORE=-s more a`. small, needs the line for `-s` and the environment in the tool (launcher)
 - DONE `-` is stdin at that place. `more_correct` (with its heading, see above)
-- OPEN (launcher, SONNET-POSIX) a file that cannot be read: message with its name, go on with the others, then >0. `more a nofile` (nothing written)
+- DONE a file that cannot be read: message, go on, >0 (launcher)
 - OPEN (launcher, SONNET-POSIX) more than 255 file operands (our limit). `more $(yes a | head -n 256)`
 - DONE unreadable stdin: message, >0 (launcher, not proved).
 - SYSTEM to a terminal: screens, prompt, commands, search, folding, backspace underlining, `LINES COLUMNS TERM EDITOR`, SIGWINCH and SIGCONT.

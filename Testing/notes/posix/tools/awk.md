@@ -20,5 +20,5 @@ Theorem: `awk_correct` (the specified result, or "no room", status 2). Page read
 - SYSTEM `print > file`, `>>`, `| cmd`, `close`, `system`, `cmd | getline`, `getline < file`.
 - DONE an unreadable file operand ends the run with a message (as the page says).
 - OPEN a program without rules for input must not read it (`awk 'BEGIN{print 1}'` waits for stdin to end). small (launcher)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `awk 1 <&-`
+- DONE unreadable stdin: message, >0 (launcher)
 - PURPOSE input up to 1 MiB; C locale. Our limits (cells, elements, steps) end with a message.

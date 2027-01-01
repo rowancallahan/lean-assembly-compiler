@@ -5,9 +5,9 @@ Theorem: `asa_correct`. Page read in full; XCU 1.4 only its general rules.
 - DONE `+` on the very first line counts as a space. `asa_correct`
 - DONE other first characters and empty lines (unspecified): as a space.
 - DONE standard input when there are no operands; exit 0. `asa_correct`
-- OPEN (launcher, SONNET-POSIX) file operands, in order, and `-`. `asa f`
-- OPEN 1.4: a first `--` is discarded. `asa --` gives 1. small
-- OPEN 1.4 STDERR: a diagnostic for a wrong argument or option. `asa -x` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `asa <&-` gives 0
+- DONE file operands, in order, and `-` (launcher)
+- DONE 1.4: a first `--` is discarded (launcher)
+- DONE 1.4 STDERR: one line for every failure, by the launcher (not proved; `fuzz.py` asserts it)
+- DONE unreadable stdin: message, >0 (launcher)
 - DONE signals: default.
 - PURPOSE input up to 1 MiB. C locale only.

@@ -19,9 +19,9 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - OPEN back-references in the pattern. `sed 's/\(a\)\1/x/'`. large
 - OPEN `-f script_file`. `sed -f s f`. small once the launcher gives the file
 - SYSTEM `r`, `w`, `s///w`: files named inside the script.
-- OPEN (launcher, SONNET-POSIX) a file that cannot be read: message, go on, >0. `sed p nofile f`
+- DONE a file that cannot be read: message, go on, >0 (launcher)
 - DONE a line on standard error for a wrong script or option (launcher).
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `sed p <&-`
+- DONE unreadable stdin: message, >0 (launcher)
 - PURPOSE input up to 1 MiB; C locale.
 - OPEN `*?` `+?` `??` `{m,n}?` must take the shortest match; now refused. `echo aaa | sed -E 's/a*?/x/'`. middle
 - DONE a group inside a repeated group forgets an earlier round (XBD 9.3.6; GNU keeps it). `sed_correct`

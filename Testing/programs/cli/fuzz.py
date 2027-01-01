@@ -7,6 +7,9 @@ import functools, multiprocessing, os, random, re, shutil, subprocess, sys, temp
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4); return p.stdout, p.returncode
+def own(t, a, i):  # ours: sh, and every failure says something on stderr. 1 is an answer of these, not a failure
+    p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4)
+    assert not p.returncode or p.stderr or p.returncode == 1 and t in ("grep", "cmp", "diff", "test", "expr", "false"), ("no diagnostic", a, i[:200], p.returncode); return p.stdout, p.returncode
 PIPED = ("grep", "sed", "sed2", "awk")  # these get stdin as a file, if there is no other
 SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
@@ -627,6 +630,7 @@ def backward(p):  # a range in [ ] whose end is before its beginning: invalid by
     return False
 assert all(map(backward, ["[^[aaa-\\](.)", "[b-a]", "x[]ab-a]"])) and not any(map(backward, ["[]-a]", "[a-]", "\\[b-a]", "[[:alpha:]-]", "[a-z0-9]", "b-a", "[a"]))
 def grep_ok(a, me, ref): return me == ref or me == (b"", 2) and ref[1] in (0, 1) and "-i" in a and "-F" not in a and any(map(backward, a))  # GNU differs
+def tabs_ok(a, me, ref): return me == ref or me == (b"", 1) and any(int(d) > 65536 for d in re.findall(r"\d+", " ".join(a)))  # our limit on a tab stop, not GNU's
 CHECKS = {"tsort": tsort_ok, **{t: lambda i, me, ref: me == ref or me == (b"", 1) and ref[1] == 4 for t in ("sed", "sed2")}}  # 4: GNU took a piece of the script for a jump (b) to a missing label
 @tool("tsort")
 def _():
@@ -788,7 +792,7 @@ def one_tool(t):
     full = good = big = slow = 0; R.seed(SEED + t); MODEL[1:] = [0] * len(MODEL[1:]); ENDLESS[0] = 0; SAME.update(dict.fromkeys(SAME, 0))  # one process does several tools
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
-            MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else own_sed([f"{D}/{t}"] + a + names, i) if t == "sed2" else sh([f"{D}/{t}"] + a + names, i)
+            MODEL[0] = None; a, fs, i = T[t][0](); names = files(d, fs); me = own_awk([f"{D}/{t}"] + a + names, i) if t == "awk" else own_sed([f"{D}/{t}"] + a + names, i) if t == "sed2" else own(t, [f"{D}/{t}"] + a + names, i)
             if t == "awk" and b"there is no room left for texts" in me[0] and a[-1] not in AWK_CORNERS + AWK_USES: AWK["no room"] += 1; assert AWK["no room"] <= 2 + N // 1000, (a, me); continue  # a text that grows fourfold with every line; for ordinary programs see room.py
             try: ref = real(t, a, names, fs, i)
             except subprocess.TimeoutExpired:
@@ -799,7 +803,7 @@ def one_tool(t):
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
             full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
-            assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else grep_ok(a, me, ref) if t == "grep" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else grep_ok(a, me, ref) if t == "grep" else tabs_ok(a, me, ref) if t in ("expand", "unexpand") else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
             if t != "awk": SAME["both refuse"] += refusal(t, ref); SAME["not the bytes of the real one, judged by a rule"] += me != ref
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
     assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); n = alike(N) if t == "awk" else N - ENDLESS[0]; k = SAME["both refuse"]; q = SAME["not the bytes of the real one, judged by a rule"]; return f"{t}: {n - big - slow - k - q} runs equal, " + f"{k} both refuse, " * (t != "awk") + f"{q} not the bytes of the real one, judged by a rule, " * (q > 0) + f"{full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f", {ENDLESS[0]} loop for ever, the real one too" if ENDLESS[0] else "") + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
