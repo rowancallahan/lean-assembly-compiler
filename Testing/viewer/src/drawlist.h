@@ -43,6 +43,13 @@ typedef enum { DRAW_FILL, DRAW_IMAGE } DrawOpType;
 
 typedef struct {
     DrawOpType type;
+    /* Rectangular clip region (page-space, same coordinates as the op's own
+     * points), applied by the painter on top of the op itself. A PDF clip
+     * path can be any shape; this reader approximates it by its axis-aligned
+     * bounding box (exact for the common rectangular-clip case, e.g. an
+     * \includegraphics clip box; noted as a skip for anything else). */
+    int has_clip;
+    double clip_x0, clip_y0, clip_x1, clip_y1;
     union {
         FillOp fill;
         ImageOp image;

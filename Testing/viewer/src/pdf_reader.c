@@ -912,6 +912,12 @@ typedef struct {
     int Tr;
     PdfObj *font; /* resolved font dict */
     double font_default_w;
+    /* Clip region, in page space (same coordinates DrawOps use), as an
+     * axis-aligned bounding box -- see drawlist.h's DrawOp.has_clip for why
+     * a bbox rather than an exact path. Part of the graphics state, so q/Q
+     * save/restore it like everything else here. */
+    int has_clip;
+    double clip_x0, clip_y0, clip_x1, clip_y1;
 } GState;
 
 typedef struct {
@@ -1075,7 +1081,17 @@ static void emit_pt_device(ExecCtx *ec, double ux, double uy, DPoint *out) {
     out->y = ec->page_h - uy;
 }
 
-static void path_to_fillop(ExecCtx *ec, PathBuilder *pb, Mat ctm, double r, double g, double b, int evenodd) {
+/* Copies a GState's clip (if any) onto a DrawOp, transforming corners from
+ * page space -- the clip is stored as-is since it's already tracked in page
+ * space (same coordinates emit_pt_device produces). */
+static void apply_clip(DrawOp *op, const GState *gs) {
+    op->has_clip = gs->has_clip;
+    op->clip_x0 = gs->clip_x0; op->clip_y0 = gs->clip_y0;
+    op->clip_x1 = gs->clip_x1; op->clip_y1 = gs->clip_y1;
+}
+
+static void path_to_fillop(ExecCtx *ec, PathBuilder *pb, Mat ctm, double r, double g, double b, int evenodd,
+                            const GState *gs) {
     if (pb->nsubs == 0) return;
     FillOp fo; memset(&fo, 0, sizeof(fo));
     fo.r = (uint8_t)(r * 255 + 0.5); fo.g = (uint8_t)(g * 255 + 0.5); fo.b = (uint8_t)(b * 255 + 0.5);
@@ -1096,10 +1112,12 @@ static void path_to_fillop(ExecCtx *ec, PathBuilder *pb, Mat ctm, double r, doub
     }
     if (fo.nsubs == 0) { free(fo.subs); return; }
     DrawOp op; op.type = DRAW_FILL; op.u.fill = fo;
+    apply_clip(&op, gs);
     drawlist_push(ec->dl, op);
 }
 
-static void path_to_strokeops(ExecCtx *ec, PathBuilder *pb, Mat ctm, double lw, double r, double g, double b) {
+static void path_to_strokeops(ExecCtx *ec, PathBuilder *pb, Mat ctm, double lw, double r, double g, double b,
+                               const GState *gs) {
     if (lw <= 0) lw = 1.0;
     double half = lw / 2.0;
     for (int i = 0; i < pb->nsubs; i++) {
@@ -1114,7 +1132,7 @@ static void path_to_strokeops(ExecCtx *ec, PathBuilder *pb, Mat ctm, double lw, 
             path_lineto(&quad, x1+nx, y1+ny);
             path_lineto(&quad, x1-nx, y1-ny);
             path_lineto(&quad, x0-nx, y0-ny);
-            path_to_fillop(ec, &quad, ctm, r, g, b, 0);
+            path_to_fillop(ec, &quad, ctm, r, g, b, 0, gs);
             path_free(&quad);
         }
     }
@@ -1122,6 +1140,60 @@ static void path_to_strokeops(ExecCtx *ec, PathBuilder *pb, Mat ctm, double lw, 
 
 /* forward decl for Form XObject recursion */
 static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs);
+
+/* Is the current path (in device/page space, after ctm) a single axis-
+ * aligned rectangle? If so, bbox-clipping against it is exact; if not, it's
+ * only an approximation and callers should note that. */
+static int path_is_axis_rect(PathBuilder *pb, Mat ctm) {
+    if (pb->nsubs != 1) return 0;
+    SubPathBuilder *sp = &pb->subs[0];
+    int n = sp->n;
+    if (n < 4 || n > 5) return 0;
+    if (n == 5) {
+        if (fabs(sp->pts[4].x - sp->pts[0].x) > 1e-6 || fabs(sp->pts[4].y - sp->pts[0].y) > 1e-6) return 0;
+        n = 4;
+    }
+    for (int i = 0; i < 4; i++) {
+        double ax, ay, bx, by;
+        mat_apply(ctm, sp->pts[i].x, sp->pts[i].y, &ax, &ay);
+        mat_apply(ctm, sp->pts[(i + 1) % 4].x, sp->pts[(i + 1) % 4].y, &bx, &by);
+        int horiz = fabs(by - ay) < 1e-6;
+        int vert = fabs(bx - ax) < 1e-6;
+        if (!horiz && !vert) return 0;
+    }
+    return 1;
+}
+
+/* Intersects gs->clip with the bounding box of the current path (mapped
+ * through ctm into page space) -- called right after a path-painting
+ * operator for a pending W/W*, per the spec's "clip takes effect after the
+ * next painting op" rule. Approximates a non-rectangular clip path by its
+ * bounding box (noted, since it can let through area a real clip would not;
+ * a rectangular clip, by far the common case -- \includegraphics, table
+ * rules, figure boxes -- is handled exactly). */
+static void apply_pending_clip(ExecCtx *ec, GState *gs, PathBuilder *pb) {
+    if (pb->nsubs == 0) return;
+    if (!path_is_axis_rect(pb, gs->ctm)) skip_note("non-rect-clip-approx");
+    double minx = 1e30, miny = 1e30, maxx = -1e30, maxy = -1e30;
+    for (int s = 0; s < pb->nsubs; s++) {
+        SubPathBuilder *sp = &pb->subs[s];
+        for (int j = 0; j < sp->n; j++) {
+            double dx, dy; mat_apply(gs->ctm, sp->pts[j].x, sp->pts[j].y, &dx, &dy);
+            dy = ec->page_h - dy; /* match emit_pt_device's y-flip into page space */
+            if (dx < minx) minx = dx; if (dx > maxx) maxx = dx;
+            if (dy < miny) miny = dy; if (dy > maxy) maxy = dy;
+        }
+    }
+    if (maxx <= minx || maxy <= miny) return;
+    if (gs->has_clip) {
+        if (minx < gs->clip_x0) minx = gs->clip_x0;
+        if (miny < gs->clip_y0) miny = gs->clip_y0;
+        if (maxx > gs->clip_x1) maxx = gs->clip_x1;
+        if (maxy > gs->clip_y1) maxy = gs->clip_y1;
+    }
+    gs->has_clip = 1;
+    gs->clip_x0 = minx; gs->clip_y0 = miny; gs->clip_x1 = maxx; gs->clip_y1 = maxy;
+}
 
 static void draw_image_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
     PdfCtx *ctx = ec->ctx;
@@ -1181,6 +1253,7 @@ static void draw_image_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
     im.x0 = p0.x < p1.x ? p0.x : p1.x; im.x1 = p0.x < p1.x ? p1.x : p0.x;
     im.y0 = p0.y < p1.y ? p0.y : p1.y; im.y1 = p0.y < p1.y ? p1.y : p0.y;
     DrawOp op; op.type = DRAW_IMAGE; op.u.image = im;
+    apply_clip(&op, &gs);
     drawlist_push(ec->dl, op);
 }
 
@@ -1231,7 +1304,7 @@ static T1Outline *get_glyph_outline_cached(FontInfo *fi, int code) {
 /* Draws one glyph's real outline, transformed by the font matrix (glyph
  * space -> 1-em text space) and then by `trm` (text space -> device). */
 static void draw_glyph_outline(ExecCtx *ec, Type1Font *t1, T1Outline *o, Mat trm,
-                                double r, double g, double b) {
+                                double r, double g, double b, const GState *gs) {
     Mat fm = { t1->font_matrix[0], t1->font_matrix[1], t1->font_matrix[2],
                t1->font_matrix[3], t1->font_matrix[4], t1->font_matrix[5] };
     Mat full = mat_mul(fm, trm);
@@ -1254,6 +1327,7 @@ static void draw_glyph_outline(ExecCtx *ec, Type1Font *t1, T1Outline *o, Mat trm
     }
     if (fo.nsubs == 0) { free(fo.subs); return; }
     DrawOp op; op.type = DRAW_FILL; op.u.fill = fo;
+    apply_clip(&op, gs);
     drawlist_push(ec->dl, op);
 }
 
@@ -1269,7 +1343,7 @@ static void show_text(ExecCtx *ec, GState *gs, Mat *Tm, const uint8_t *s, int sl
             Mat trm = mat_mul(scale, mat_mul(*Tm, gs->ctm));
             T1Outline *outline = get_glyph_outline_cached(fi, code);
             if (outline) {
-                draw_glyph_outline(ec, fi->t1, outline, trm, gs->fill_r, gs->fill_g, gs->fill_b);
+                draw_glyph_outline(ec, fi->t1, outline, trm, gs->fill_r, gs->fill_g, gs->fill_b, gs);
             } else {
                 /* no real outline available (no embedded Type1, or code not
                  * mapped) -- fall back to the box placeholder so position
@@ -1281,7 +1355,7 @@ static void show_text(ExecCtx *ec, GState *gs, Mat *Tm, const uint8_t *s, int sl
                 path_lineto(&pb, bx1, by0);
                 path_lineto(&pb, bx1, by1);
                 path_lineto(&pb, bx0, by1);
-                path_to_fillop(ec, &pb, trm, gs->fill_r, gs->fill_g, gs->fill_b, 0);
+                path_to_fillop(ec, &pb, trm, gs->fill_r, gs->fill_g, gs->fill_b, 0, gs);
                 path_free(&pb);
             }
         }
@@ -1362,22 +1436,28 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
             path_rect(&pb, opnum(&ops,3), opnum(&ops,2), opnum(&ops,1), opnum(&ops,0));
         }
         else if (!strcmp(kw, "f") || !strcmp(kw, "F") || !strcmp(kw, "f*")) {
-            path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, kw[strlen(kw)-1]=='*');
-            path_free(&pb); path_reset(&pb); pending_clip = 0;
+            path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, kw[strlen(kw)-1]=='*', &gs);
+            if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
+            path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "S") || !strcmp(kw, "s")) {
             if (kw[0]=='s' && pb.nsubs>0) path_lineto(&pb, pb.startx, pb.starty);
-            path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b);
-            path_free(&pb); path_reset(&pb); pending_clip = 0;
+            path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
+            if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
+            path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "B") || !strcmp(kw, "B*") || !strcmp(kw, "b") || !strcmp(kw, "b*")) {
             if (kw[0]=='b' && pb.nsubs>0) path_lineto(&pb, pb.startx, pb.starty);
-            path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, strchr(kw,'*')!=NULL);
-            path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b);
-            path_free(&pb); path_reset(&pb); pending_clip = 0;
+            path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, strchr(kw,'*')!=NULL, &gs);
+            path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
+            if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
+            path_free(&pb); path_reset(&pb);
         }
-        else if (!strcmp(kw, "n")) { path_free(&pb); path_reset(&pb); pending_clip = 0; }
-        else if (!strcmp(kw, "W") || !strcmp(kw, "W*")) { skip_note("clip"); pending_clip = 1; }
+        else if (!strcmp(kw, "n")) {
+            if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
+            path_free(&pb); path_reset(&pb);
+        }
+        else if (!strcmp(kw, "W") || !strcmp(kw, "W*")) { pending_clip = 1; }
         else if (!strcmp(kw, "gs")) { skip_note("ext-gstate"); }
         else if (!strcmp(kw, "sh")) { skip_note("shading"); }
         else if (!strcmp(kw, "BT")) { Tm = mat_identity(); Tlm = mat_identity(); }

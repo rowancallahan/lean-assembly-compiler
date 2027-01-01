@@ -12,6 +12,30 @@ static void xform_pt(const Xform *t, double x, double y, double *ox, double *oy)
     *oy = y * t->scale + t->oy;
 }
 
+/* Canvas-space (pixel) clip bounds, already clamped to the raster; x1/y1
+ * exclusive. {0,0,w,h} (i.e. INT_MIN/INT_MAX-free, just the raster itself)
+ * means "no clip". */
+typedef struct { int x0, y0, x1, y1; } PixRect;
+
+static PixRect clip_to_pixrect(const DrawOp *op, const Xform *t, int w, int h) {
+    PixRect r = { 0, 0, w, h };
+    if (!op->has_clip) return r;
+    double ax, ay, bx, by;
+    xform_pt(t, op->clip_x0, op->clip_y0, &ax, &ay);
+    xform_pt(t, op->clip_x1, op->clip_y1, &bx, &by);
+    double xlo = ax < bx ? ax : bx, xhi = ax < bx ? bx : ax;
+    double ylo = ay < by ? ay : by, yhi = ay < by ? by : ay;
+    int ix0 = (int)floor(xlo), ix1 = (int)ceil(xhi);
+    int iy0 = (int)floor(ylo), iy1 = (int)ceil(yhi);
+    if (ix0 > r.x0) r.x0 = ix0;
+    if (iy0 > r.y0) r.y0 = iy0;
+    if (ix1 < r.x1) r.x1 = ix1;
+    if (iy1 < r.y1) r.y1 = iy1;
+    if (r.x1 < r.x0) r.x1 = r.x0;
+    if (r.y1 < r.y0) r.y1 = r.y0;
+    return r;
+}
+
 typedef struct {
     double x;
     int dir;
@@ -74,8 +98,9 @@ static void accumulate_span(float *cov, int w, double s0, double s1, double weig
     if (ix1 >= 0 && ix1 < w) cov[ix1] += (float)((s1 - ix1) * weight);
 }
 
-static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, int h, float *cov) {
-    /* bounding box in canvas space, clipped to raster */
+static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, int h, float *cov,
+                          PixRect clip) {
+    /* bounding box in canvas space, clipped to the raster and the clip rect */
     double miny = 1e30, maxy = -1e30;
     for (int s = 0; s < f->nsubs; s++) {
         for (int i = 0; i < f->subs[s].npts; i++) {
@@ -85,9 +110,9 @@ static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, i
             if (cy > maxy) maxy = cy;
         }
     }
-    int y0 = (int)floor(miny); if (y0 < 0) y0 = 0;
-    int y1 = (int)ceil(maxy); if (y1 > h) y1 = h;
-    if (y1 <= y0) return;
+    int y0 = (int)floor(miny); if (y0 < clip.y0) y0 = clip.y0;
+    int y1 = (int)ceil(maxy); if (y1 > clip.y1) y1 = clip.y1;
+    if (y1 <= y0 || clip.x1 <= clip.x0) return;
     static Crossing xs[MAX_CROSSINGS];
     for (int y = y0; y < y1; y++) {
         memset(cov, 0, sizeof(float) * (size_t)w);
@@ -120,17 +145,20 @@ static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, i
                 if (f->evenodd) wind ^= 1; else wind += xs[i].dir;
                 int inside = wind != 0;
                 if (!inside) continue;
-                accumulate_span(cov, w, xs[i].x, xs[i + 1].x, 1.0 / SS_Y);
+                double s0 = xs[i].x, s1 = xs[i + 1].x;
+                if (s0 < clip.x0) s0 = clip.x0;
+                if (s1 > clip.x1) s1 = clip.x1;
+                accumulate_span(cov, w, s0, s1, 1.0 / SS_Y);
             }
         }
-        for (int x = 0; x < w; x++) {
+        for (int x = clip.x0; x < clip.x1; x++) {
             if (cov[x] <= 0) continue;
             blend_px(rgb, w, h, x, y, f->r, f->g, f->b, cov[x]);
         }
     }
 }
 
-static void blit_image(const ImageOp *im, const Xform *t, uint8_t *rgb, int w, int h) {
+static void blit_image(const ImageOp *im, const Xform *t, uint8_t *rgb, int w, int h, PixRect clip) {
     double cx0, cy0, cx1, cy1;
     xform_pt(t, im->x0, im->y0, &cx0, &cy0);
     xform_pt(t, im->x1, im->y1, &cx1, &cy1);
@@ -138,10 +166,10 @@ static void blit_image(const ImageOp *im, const Xform *t, uint8_t *rgb, int w, i
     double ylo = cy0 < cy1 ? cy0 : cy1, yhi = cy0 < cy1 ? cy1 : cy0;
     int ixlo = (int)floor(xlo), ixhi = (int)ceil(xhi);
     int iylo = (int)floor(ylo), iyhi = (int)ceil(yhi);
-    if (ixlo < 0) ixlo = 0;
-    if (iylo < 0) iylo = 0;
-    if (ixhi > w) ixhi = w;
-    if (iyhi > h) iyhi = h;
+    if (ixlo < clip.x0) ixlo = clip.x0;
+    if (iylo < clip.y0) iylo = clip.y0;
+    if (ixhi > clip.x1) ixhi = clip.x1;
+    if (iyhi > clip.y1) iyhi = clip.y1;
     double spanx = xhi - xlo, spany = yhi - ylo;
     if (spanx < 1e-9 || spany < 1e-9 || im->w <= 0 || im->h <= 0) return;
     for (int y = iylo; y < iyhi; y++) {
@@ -173,8 +201,9 @@ void painter_render(const DrawList *dl, uint8_t *rgb, int w, int h) {
     float *cov = (float *)malloc(sizeof(float) * (size_t)(w > 0 ? w : 1));
     for (int i = 0; i < dl->n; i++) {
         const DrawOp *op = &dl->ops[i];
-        if (op->type == DRAW_FILL) { if (cov) fill_polygon(&op->u.fill, &t, rgb, w, h, cov); }
-        else blit_image(&op->u.image, &t, rgb, w, h);
+        PixRect clip = clip_to_pixrect(op, &t, w, h);
+        if (op->type == DRAW_FILL) { if (cov) fill_polygon(&op->u.fill, &t, rgb, w, h, cov, clip); }
+        else blit_image(&op->u.image, &t, rgb, w, h, clip);
     }
     free(cov);
 }
