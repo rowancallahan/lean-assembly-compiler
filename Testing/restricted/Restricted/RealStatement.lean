@@ -1,8 +1,8 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- THE PROGRAM LEARNS NOTHING, on a system whose clock also moves during our own code.
+/- THE PROGRAM LEARNS NOTHING, on a system whose clock moves before every instruction, ours too.
 
 What the program can learn from the clock is NOT covered: the two runs see the same clock values.
-The log gets them each time the program is entered, and whenever time passes while it runs.
+The log gets them before each of the program's steps. Those of our own steps are not logged.
 
 `Simulates` is what is still to be proved of the moving-clock system (not built yet). Until then
 `learns_real` is conditional. -/
@@ -12,19 +12,24 @@ open LeanRV64D LeanRV64D.Functions Sail
 namespace Restricted.Kernel
 open Box
 
-/-- `Ran`, and the clock values `k` that the program finds are logged at each entry -/
+/-- the clock moves: `mtime`, `mcycle`, `mip`, as in `StepReal`. `mtimecmp` stays. -/
+def moved (s : St) (k : Tick) : St :=
+  let r := s.regs.insert .mtime k.1
+  let r := r.insert .mcycle k.2.1
+  let r := r.insert .mip k.2.2.1
+  { s with regs := r }
+
+/-- an execution and its log. Before each step of the program the clock moves, and the values `k`
+are logged. (The fourth value, `mtimecmp`, is not used: 0.) Steps of our code are `mstep`. -/
 inductive RanReal (mstep : Mc → Mc → Prop) (x : Mc) : List (Option Tick) → Mc → Prop
   | here : RanReal mstep x [] x
-  | instr {l y s' b} : RanReal mstep x l y → User y.s → try_step 0 true y.s = .ok b s' →
-      RanReal mstep x (l ++ [none]) { y with s := s' }
-  | wait {l y v} : RanReal mstep x l y → User y.s → StepTo y.s (idle y.s v) →
-      RanReal mstep x l { y with s := idle y.s v }
-  | time {l y} (k : Tick) : RanReal mstep x l y → User y.s →
-      RanReal mstep x (l ++ [some k]) { y with s := tick y.s k }
-  | system {l y z} : RanReal mstep x l y → ¬ User y.s → mstep y z → ¬ User z.s →
-      RanReal mstep x l z
-  | enter {l y z} (k : Tick) : RanReal mstep x l y → ¬ User y.s → mstep y z → User z.s →
-      z.s = tick z.s k → RanReal mstep x (l ++ [some k]) z
+  | instr {l y s' b} (k : Tick) : RanReal mstep x l y → User y.s → k.2.2.2 = 0#64 →
+      try_step 0 true (moved y.s k) = .ok b s' →
+      RanReal mstep x (l ++ [some k, none]) { y with s := s' }
+  | wait {l y v} (k : Tick) : RanReal mstep x l y → User y.s → k.2.2.2 = 0#64 →
+      StepTo (moved y.s k) (idle (moved y.s k) v) →
+      RanReal mstep x (l ++ [some k]) { y with s := idle (moved y.s k) v }
+  | system {l y z} : RanReal mstep x l y → ¬ User y.s → mstep y z → RanReal mstep x l z
 
 /-- `x` with the clocks and counters at 0 -/
 def noClock (x : Mc) : Mc :=
@@ -74,6 +79,15 @@ structure Simulates (I : Image) (real model : Driver → UInt64 → Mc → Mc �
     TwoStartsReal I u program x x' → RanReal (real v u.blocks) x l y → atM y.s (p.addr I) →
     Ran (model v u.blocks) (noClock x') l m' → atM m'.s (p.addr I) →
     ∃ y', RanReal (real v u.blocks) x' l y' ∧ atM y'.s (p.addr I)
+
+/-- the program's step in today's system: time passes, then the instruction. For `down`: the log
+is the same, and without the clock values in it this is not provable. (`mtimecmp` differs, as it
+may.) -/
+theorem follow_instr {mstep x l y s' b} (k : Tick) (r : Ran mstep x l y) (u : User y.s)
+    (u' : User (tick y.s k)) (e : try_step 0 true (tick y.s k) = .ok b s') :
+    Ran mstep x (l ++ [some k, none]) { y with s := s' } := by
+  rw [show l ++ [some k, none] = (l ++ [some k]) ++ [none] by simp]
+  exact Ran.instr (y := { y with s := tick y.s k }) (.time k r u) u' e
 
 /-- what holds of today's system holds of one that it simulates -/
 theorem learns_real {I : Image} {real model} (sim : Simulates I real model)
