@@ -40,14 +40,14 @@ def SelfExprLoaded (machine : Machine) (Xp Wp : machine.State → Nat → Prop) 
     compile ⟨SrcGen.X0⟩ = some compiled → StartCorrect machine startState call compiled.code a.1 →
     LoaderMaps Xp Wp startState call compiled.code →
     (mC a.1).length ≤ call.outputLength → memoryNeeded compiled a.1 ≤ call.workLength →
-    ∃ finishState, Runs machine startState finishState ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress (mC a.1).length = some (mC a.1) ∧
       Ev (progOf oC) [.l a.1] mainX (.l (mC a.1))
 
 theorem self_expr_loaded {machine : Machine} {Xp Wp : machine.State → Nat → Prop} {compile : SrcC → Option CompiledA}
     (H : CompileCorrectLoaded machine Xp Wp compile) : SelfExprLoaded machine Xp Wp compile := by
   intro compiled a startState call compiles startsRight loaded outputFits enough
-  obtain ⟨fs, hrun, -, -, hmem, -⟩ := H (β := List UInt8) ⟨SrcGen.X0⟩ compiled (fun a : SelfInE => mC a.1)
+  obtain ⟨fs, hrun, -, hmem, -⟩ := H (β := List UInt8) ⟨SrcGen.X0⟩ compiled (fun a : SelfInE => mC a.1)
     Subtype.val id a startState call compiles self_computesE startsRight loaded (by simp only [id]; exact outputFits) enough
   simp only [id] at hrun hmem
   exact ⟨fs, hrun, hmem, C_expr a.1 a.2.1 (sem_CE a)⟩

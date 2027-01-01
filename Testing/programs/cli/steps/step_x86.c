@@ -32,8 +32,8 @@ static int step(int end, const unsigned char *p, long n) {
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
         : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
-    if (rdi < 0) { stops++; return 0; }      /* -1, -2; -3 when it comes */
-    MUST(rdi <= 1 && rsi >= 5 && rsi <= OUT);
+    if (rdi < 0) { stops++; return 0; }      /* a stop: an errno number, negated */
+    MUST(rdi == 0 && rsi >= 5 && rsi <= OUT);
     unsigned char *e = out + rsi - 5; long z = (long)e[0] << 24 | e[1] << 16 | e[2] << 8 | e[3]; MUST(z <= STATE && z <= rsi - 5);
     for (long o = 0, m = rsi - 5 - z; o < m;) { long w = write(1, out + o, m - o); MUST(w > 0); o += w; }
     memcpy(state, e - z, z); states = z;

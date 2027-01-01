@@ -131,7 +131,7 @@ theorem s10_cases (x : List UInt8) (hx : x.length < 2 ^ 31) (ht : s10 x ≠ []) 
   | false =>
     rw [hb] at E; simp only [Bool.false_eq_true, ite_false] at E
     rw [E] at ht
-    obtain ⟨t', hL, e⟩ := s9_sound 16777216 x 0 bnew _ (l28 x) 0 (sites x) (bv (layOk x))
+    obtain ⟨t', hL, e⟩ := s9_sound 16777216 x 0 bnew _ (l28 x) 0 (sites x) (bv (scanOk x))
       ⟨l28_eq x (by omega), fun j hj => by have := sites_lt x j hj; omega, by have := sites_len x; omega, by simp⟩
       (by omega) (by simp) rfl ht
     have e' : s9 16777216 x 0 bnew (l28 x) 0 = t' := e

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """[B2=FILE] [T=rv,jarm,x86] [N=60] [SEED=1] test.py OUT: one room check per def (Testing/notes/PLAN_ROOM.md).  UNPROVEN test glue.
 model.py says from the rules what a program gives and the least work memory it needs.  On RISC-V, ARM and x86-64 (cleanstop/stop_host.c, every byte around watched) each program must
-* with exactly that memory give the model's output, with 8 bytes less stop with -1, and change nothing outside; * be refused exactly if a def has more than 250 words open at once (`dp`).
+* with exactly that memory give the model's output, with 8 bytes less stop with -12, and change nothing outside; * be refused exactly if a def has more than 250 words open at once (`dp`).
 The model asks at every push whether there is room: an answer "no" there is an error of the RULE."""
 import os, random, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -93,7 +93,7 @@ def one(a):
         except model.Never as e: return name, f"BAD RULE: a push finds no room: {e}", d, 0, ""
         gap = min(gap, s.low); ns.append(L)
         for t in TS:
-            for w, want in ((L, (0, len(out))), (L - 8, (-1, 0)), (L + 8 * rng.randrange(1, 99), (0, len(out))), (max(0, L - 8 * rng.randrange(2, 300)), (-1, 0))):
+            for w, want in ((L, (0, len(out))), (L - 8, (-12, 0)), (L + 8 * rng.randrange(1, 99), (0, len(out))), (max(0, L - 8 * rng.randrange(2, 300)), (-12, 0))):
                 r = subprocess.run(CC[t][1] + [f"{W}/stop_{t}", f"{f}.{t}", str(w), "4096", f"{f}.{t}.o"], input=inp, capture_output=True); g = r.stdout.decode().split()
                 if r.returncode or (int(g[0]), int(g[1])) != want or g[2] != "outside=0" or g[4] != "kept=0": return name, f"BAD: {t}, input {list(inp)}, {w} bytes of work (least {L}): {r.stdout} exit {r.returncode}, wanted {want}", d, L, ""
                 if want[0] == 0 and open(f"{f}.{t}.o", "rb").read() != out: return name, f"BAD VALUE: {t}, input {list(inp)}, {w} bytes", d, L, ""

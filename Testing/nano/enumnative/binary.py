@@ -12,14 +12,13 @@ def go(z):
     v = out(CH, f + ".list", f + ".ins"); c = out(CO, f + ".list"); assert len(v) == len(c) == len(L)
     bad = [(x, "code: " + w) for x, w in zip(L, c) if "DIFFERS" in w and "code ok" in w]; n = 0   # rules: empty text, code: refused (no def at all): the compiler refuses it too
     for x, w in zip(L, v):
-        p = subprocess.run([RUN, B2, x, f + ".bin", "1900"], capture_output=True, text=True); assert "a0 =" in p.stderr, (x, p.stderr)
-        ok = "a0 = 0 " in p.stderr
+        p = subprocess.run([RUN, B2, x, f + ".bin", "1900"], capture_output=True, text=True); ok = "status 0 " in p.stderr; assert ok or "nano: program refused" in p.stderr, (x, p.stderr)
         if ok != w.startswith("ok"): bad.append((x, f"compiler {ok}, rules {w}")); continue
         if not ok: continue
         n += 1; r = []
         for a, b in both.IN:
-            open(f + ".in", "wb").write(bytes([a, b])); q = subprocess.run([RUN, f + ".bin", f + ".in", f + ".out"], capture_output=True, text=True); z = re.search(r"a0 = ([01])\b", q.stderr); assert z, (x, q.stderr)
-            r.append("" if z[1] == "1" else " ".join(str(y) for y in open(f + ".out", "rb").read()))   # 1: the output is empty
+            open(f + ".in", "wb").write(bytes([a, b])); q = subprocess.run([RUN, f + ".bin", f + ".in", f + ".out"], capture_output=True, text=True); assert "status 0 " in q.stderr, (x, q.stderr)
+            r.append(" ".join(str(y) for y in open(f + ".out", "rb").read()))
         if "ok = " + ";".join(r) != w: bad.append((x, f"machine {r}, rules {w}"))
     return n, bad
 if __name__ == "__main__":

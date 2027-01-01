@@ -32,7 +32,7 @@ def tool(t):
             block = p.stdout
             if st == 3 or len(out) > 2000000: stopped += 1; continue      # a full buffer; the two shims have smaller ones
             for q, c in (("riscv64", "rv"), ("aarch64", "arm")):
-                s, o = run(q, f"{D}/w/{t}.{c}", block); assert s in (0, 1), (t, q, s, a)
+                s, o = run(q, f"{D}/w/{t}.{c}", block); assert s == 0, (t, q, s, a)
                 got = native(head("status"), head("empty"), o); assert got == (out, st), (t, q, a, block[:200], got[0][:200], got[1], out[:200], st)
             full += len(out) > 0
     return f"{t}: {N - stopped} inputs, {full} with output, RISC-V = ARM = x86-64; compiled on RISC-V and on ARM" + (f"; {stopped} not compared (too big, or refused)" if stopped else "")

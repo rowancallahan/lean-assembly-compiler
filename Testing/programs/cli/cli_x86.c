@@ -227,7 +227,7 @@ int main(int argc, char **argv) {
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
         : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
-    if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "%s: stopped: out of memory or at a limit (status %ld)\n", tool, (long)rdi); return 3; }
+    if (rdi != 0 || rsi < 0 || rsi > OUT) { fprintf(stderr, "%s: stopped: out of memory or at a limit (status %ld)\n", tool, (long)rdi); return 3; }
     const int FIRST = STATUS == 1, code1 = !STATUS ? rsi ? 0 : EMPTY : rsi < 1 ? 0 : out[FIRST ? 0 : rsi - 1];
     const long extra = STATUS == 3 ? 2 : !!STATUS;
     if (rsi < extra) return die("output", "no status byte");

@@ -2,7 +2,7 @@
 (Kraken's semantics through the PROPOSED Spec file Spec/X86/Kraken.lean) in `CompileCorrect` shape: for every start
 state that `StartCorrect` and `LoaderMaps` describe, the machine runs to the return address with the input copied to
 the output block, the length in the output-length register, a non-OOM status, memory changed only in the output
-prefix, the kept registers unchanged, and no further step (Halted).
+prefix, the kept registers unchanged; it is the first time that the run is there.
 
     0  mov rcx, 0              48 C7 C1 00000000
     7  L: cmp rcx, rsi         48 39 F1
@@ -19,8 +19,9 @@ prefix, the kept registers unchanged, and no further step (Halted).
    65  jmp r15                 41 FF E7
 -/
 import X86K.M1Mem
+import Nano.Run.ReturnTo
 namespace X86K
-open Proven.Top
+open Proven.Top JT
 
 def m1 : List UInt8 := [0x48,0xC7,0xC1,0,0,0,0, 0x48,0x39,0xF1, 0x0F,0x83,0x2A,0,0,0, 0x48,0x89,0xF8,
   0x48,0x01,0xC8, 0x4C,0x0F,0xB6,0x8C,0x20,0,0,0,0, 0x4C,0x89,0xC0, 0x48,0x01,0xC8, 0x44,0x88,0x8C,0x20,0,0,0,0,
@@ -52,6 +53,25 @@ theorem fetchAt {s s0 : X86KState} (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.t
     simp [List.getElem_take, List.getElem_drop])
   rw [hl] at this
   exact this
+
+theorem obs_pc (s : X86KState) : (x86K.observe s).programCounter = UInt64.ofBitVec s.core.pc.toBitVec := rfl
+
+/-- the pc as a 64-bit number after `n` bytes -/
+theorem pcU_add (pc : Int64) (n : Nat) :
+    UInt64.ofBitVec (pc + Int64.ofNat n).toBitVec = UInt64.ofBitVec pc.toBitVec + n.toUInt64 := ofBitVec_add pc n
+
+/-- a state `n` bytes into the block of `m` bytes at `s0` -/
+theorem in_block {s0 s : X86KState} {n m : Nat} (hw : (x86K.observe s0).programCounter.toNat + m < 2 ^ 64) (p : s.core.pc = s0.core.pc + Int64.ofNat n) (hn : n < m) :
+    (x86K.observe s0).programCounter.toNat ≤ (x86K.observe s).programCounter.toNat ∧ (x86K.observe s).programCounter.toNat < (x86K.observe s0).programCounter.toNat + m := by
+  have e : (x86K.observe s).programCounter = (x86K.observe s0).programCounter + n.toUInt64 := by rw [obs_pc, p, pcU_add]; rfl
+  have : (x86K.observe s).programCounter.toNat = (x86K.observe s0).programCounter.toNat + n := by
+    rw [e, UInt64.toNat_add, Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
+  omega
+
+/-- a step from offset `k` of the program -/
+theorem step_at {s0 s s' : X86KState} {Q : X86KState → Prop} (hw : (x86K.observe s0).programCounter.toNat + 68 < 2 ^ 64) (k : Nat) (hk : k < 68) (hpc : s.core.pc = s0.core.pc + Int64.ofNat k) (h : x86K.step s = some s')
+    (q : ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 68 s' t ∧ Q t) : ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 68 s t ∧ Q t :=
+  let ⟨t, r, h'⟩ := q; ⟨t, .step (in_block hw hpc hk) h r, h'⟩
 
 /-- what the start state gives the proof -/
 structure Ctx (s0 : X86KState) (inA outA : BitVec 64) (inp : List UInt8) : Prop where
@@ -94,8 +114,8 @@ theorem body_mem {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i
   · rw [hI.mem, ite_eq_right (by rw [hoB]; omega), BitVec.add_comm]
     exact hC.out i hi
 
-theorem body {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i : Nat} (hC : Ctx s0 inA outA inp)
-    (hI : Inv s0 outA inp i s) (hi : i < inp.length) : ∃ t, Runs x86K s t ∧ Inv s0 outA inp (i + 1) t := by
+theorem body {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i : Nat} (hC : Ctx s0 inA outA inp) (hw : (x86K.observe s0).programCounter.toNat + 68 < 2 ^ 64)
+    (hI : Inv s0 outA inp i s) (hi : i < inp.length) : ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 68 s t ∧ Inv s0 outA inp (i + 1) t := by
   have hrsi : s.core.data.regs.get64 .rsi = BitVec.ofNat 64 inp.length := by
     rw [hI.keep _ (by decide) (by decide) (by decide), hC.rsi]
   have hcf : (cmpFlags s.core.data.regs.rcx.toBitVec s.core.data.regs.rsi.toBitVec).cf = true := by
@@ -109,26 +129,26 @@ theorem body {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i : N
   have hrcx' : s.core.data.regs.rcx.toBitVec = BitVec.ofNat 64 i := hI.rcx
   have hrdi' : s.core.data.regs.rdi.toBitVec = inA := hrdi
   have hr8' : s.core.data.regs.r8.toBitVec = outA := hr8
-  refine step_then (t_cmp _ _ (fetchAt hC.code hI.code 7 3 (by decide) (by decide) hI.pc)) ?_
-  refine step_then (t_jae _ _ 42 _ _ _ _ (by rfl) (fetchAt hC.code (by exact hI.code) 10 6 (by decide) (by decide)
+  refine step_at hw 7 (by decide) hI.pc (t_cmp _ _ (fetchAt hC.code hI.code 7 3 (by decide) (by decide) hI.pc)) ?_
+  refine step_at hw 10 (by decide) (by exact pc_add hI.pc 3 10 rfl) (t_jae _ _ 42 _ _ _ _ (by rfl) (fetchAt hC.code (by exact hI.code) 10 6 (by decide) (by decide)
     (by exact pc_add hI.pc 3 10 rfl))) ?_
-  refine step_then (t_movrr _ _ _ _ _ _ (Or.inl ⟨rfl, rfl, rfl, rfl⟩) (fetchAt hC.code (by exact hI.code) 16 3
+  refine step_at hw 16 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_movrr _ _ _ _ _ _ (Or.inl ⟨rfl, rfl, rfl, rfl⟩) (fetchAt hC.code (by exact hI.code) 16 3
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
-  refine step_then (t_add _ _ (fetchAt hC.code (by exact hI.code) 19 3
+  refine step_at hw 19 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_add _ _ (fetchAt hC.code (by exact hI.code) 19 3
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
-  refine step_then (t_load _ _ inp[i] (fetchAt hC.code (by exact hI.code) 22 9
+  refine step_at hw 22 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_load _ _ inp[i] (fetchAt hC.code (by exact hI.code) 22 9
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))
     (by simpa [MachineData.setReg, Reg64s.set, Reg64s.set64, Reg64s.get64, hrdi', hrcx'] using hld)) ?_
-  refine step_then (t_movrr _ _ _ _ _ _ (Or.inr ⟨rfl, rfl, rfl, rfl⟩) (fetchAt hC.code (by exact hI.code) 31 3
+  refine step_at hw 31 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_movrr _ _ _ _ _ _ (Or.inr ⟨rfl, rfl, rfl, rfl⟩) (fetchAt hC.code (by exact hI.code) 31 3
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
-  refine step_then (t_add _ _ (fetchAt hC.code (by exact hI.code) 34 3
+  refine step_at hw 34 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_add _ _ (fetchAt hC.code (by exact hI.code) 34 3
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
-  refine step_then (t_store _ _ (fetchAt hC.code (by exact hI.code) 37 8
+  refine step_at hw 37 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_store _ _ (fetchAt hC.code (by exact hI.code) 37 8
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl)) b0
     (by simpa [MachineData.setReg, Reg64s.set, Reg64s.set64, Reg64s.get64, hr8', hrcx'] using hb0)) ?_
-  refine step_then (t_lea _ _ (fetchAt hC.code (by exact hI.code) 45 8
+  refine step_at hw 45 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_lea _ _ (fetchAt hC.code (by exact hI.code) 45 8
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
-  refine step_then (t_jmp _ _ (-51) _ _ _ _ (by rfl) (fetchAt hC.code (by exact hI.code) 53 5
+  refine step_at hw 53 (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_jmp _ _ (-51) _ _ _ _ (by rfl) (fetchAt hC.code (by exact hI.code) 53 5
     (by decide) (by decide) (by simp only [hcf, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
   refine ⟨_, .stop, ?_⟩
   constructor
@@ -153,20 +173,20 @@ theorem body {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} {i : N
       · rw [ite_eq_left hr, ite_eq_left (by omega)]
       · rw [ite_eq_right hr, ite_eq_right (by omega)]
 
-theorem loop {s0 : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp) :
-    ∀ k i s, i + k = inp.length → Inv s0 outA inp i s → ∃ t, Runs x86K s t ∧ Inv s0 outA inp inp.length t := by
+theorem loop {s0 : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp) (hw : (x86K.observe s0).programCounter.toNat + 68 < 2 ^ 64) :
+    ∀ k i s, i + k = inp.length → Inv s0 outA inp i s → ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 68 s t ∧ Inv s0 outA inp inp.length t := by
   intro k
   induction k with
   | zero => intro i s h hI; exact ⟨s, .stop, by simpa [← h] using hI⟩
   | succ k ih =>
     intro i s h hI
-    obtain ⟨t, h1, h2⟩ := body hC hI (by omega)
+    obtain ⟨t, h1, h2⟩ := body hC hw hI (by omega)
     obtain ⟨u, h3, h4⟩ := ih (i + 1) t (by omega) h2
-    exact ⟨u, runs_trans h1 h3, h4⟩
+    exact ⟨u, h1.trans h3, h4⟩
 
-theorem entry {s0 : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp) :
-    ∃ t, Runs x86K s0 t ∧ Inv s0 outA inp 0 t := by
-  refine step_then (t_movi _ _ .rcx 0xC1 (Or.inl ⟨rfl, rfl⟩) (fetchAt hC.code rfl 0 7 (by decide) (by decide)
+theorem entry {s0 : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp) (hw : (x86K.observe s0).programCounter.toNat + 68 < 2 ^ 64) :
+    ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 68 s0 t ∧ Inv s0 outA inp 0 t := by
+  refine step_at hw 0 (by decide) (by simp) (t_movi _ _ .rcx 0xC1 (Or.inl ⟨rfl, rfl⟩) (fetchAt hC.code rfl 0 7 (by decide) (by decide)
     (by simp))) ?_
   refine ⟨_, .stop, ?_⟩
   constructor
@@ -188,19 +208,19 @@ structure Fin1 (s0 : X86KState) (outA : BitVec 64) (inp : List UInt8) (t : X86KS
     if (outA.toNat ≤ a.toNat) ∧ (a.toNat < outA.toNat + inp.length) then some (inp.getD (a.toNat - outA.toNat) 0)
     else s0.core.data.dmem[a]?
 
-theorem exit {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp)
-    (hI : Inv s0 outA inp inp.length s) : ∃ t, Runs x86K s t ∧ Fin1 s0 outA inp t := by
+theorem exit {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : Ctx s0 inA outA inp) (hw : (x86K.observe s0).programCounter.toNat + 68 < 2 ^ 64)
+    (hI : Inv s0 outA inp inp.length s) : ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 68 s t ∧ Fin1 s0 outA inp t := by
   have hrsi : s.core.data.regs.get64 .rsi = BitVec.ofNat 64 inp.length := by
     rw [hI.keep _ (by decide) (by decide) (by decide), hC.rsi]
   have hcf : (cmpFlags s.core.data.regs.rcx.toBitVec s.core.data.regs.rsi.toBitVec).cf = false := by
     rw [cmpFlags_cf, regs_rcx, regs_rsi, hI.rcx, hrsi]
     simp
-  refine step_then (t_cmp _ _ (fetchAt hC.code hI.code 7 3 (by decide) (by decide) hI.pc)) ?_
-  refine step_then (t_jae _ _ 42 _ _ _ _ (by rfl) (fetchAt hC.code (by exact hI.code) 10 6 (by decide) (by decide)
+  refine step_at hw 7 (by decide) hI.pc (t_cmp _ _ (fetchAt hC.code hI.code 7 3 (by decide) (by decide) hI.pc)) ?_
+  refine step_at hw 10 (by decide) (by exact pc_add hI.pc 3 10 rfl) (t_jae _ _ 42 _ _ _ _ (by rfl) (fetchAt hC.code (by exact hI.code) 10 6 (by decide) (by decide)
     (by exact pc_add hI.pc 3 10 rfl))) ?_
-  refine step_then (t_movi _ _ .rdi 0xC7 (Or.inr ⟨rfl, rfl⟩) (fetchAt hC.code (by exact hI.code) 58 7
+  refine step_at hw 58 (by decide) (by simp only [hcf, Bool.false_eq_true, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_movi _ _ .rdi 0xC7 (Or.inr ⟨rfl, rfl⟩) (fetchAt hC.code (by exact hI.code) 58 7
     (by decide) (by decide) (by simp only [hcf, Bool.false_eq_true, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
-  refine step_then (t_jmpr _ _ (fetchAt hC.code (by exact hI.code) 65 3
+  refine step_at hw 65 (by decide) (by simp only [hcf, Bool.false_eq_true, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl) (t_jmpr _ _ (fetchAt hC.code (by exact hI.code) 65 3
     (by decide) (by decide) (by simp only [hcf, Bool.false_eq_true, ↓reduceIte, hI.pc, Int64.add_assoc]; rfl))) ?_
   refine ⟨_, .stop, ?_⟩
   constructor
@@ -214,17 +234,5 @@ theorem exit {s0 s : X86KState} {inA outA : BitVec 64} {inp : List UInt8} (hC : 
     cases r <;> first | exact absurd rfl h1 | exact absurd rfl h2 | exact absurd rfl h3 | exact absurd rfl h4 |
       (simp only [MachineData.setReg, Reg64s.set, Reg64s.set64, Reg64s.get64] at k ⊢; exact k)
   · exact hI.mem
-
-theorem fetch_none {code : UInt64 → Option UInt8} {pc : UInt64} (h : code pc = none) : x86Fetch code pc = [] := by
-  unfold x86Fetch
-  rw [show List.range 16 = 0 :: List.range' 1 15 by decide]
-  simp [h]
-
-theorem halt {s : X86KState} (h : s.code (UInt64.ofBitVec s.core.pc.toBitVec) = none) : x86K.step s = none := by
-  show x86KStep s = none
-  unfold x86KStep
-  dsimp only
-  rw [fetch_none h]
-  rfl
 
 end X86K

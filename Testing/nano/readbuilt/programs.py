@@ -19,7 +19,7 @@ w = lambda: rng.choice([b"a", b"b", b"ab", b"", b"\xff", b"long word", b"z"]); w
 P = {"diff": (lambda: L(9, w) + b"\0" + L(9, w), isdiff), "sortcol": (lambda: b"%d\n" % rng.randrange(1, 4) + L(9, lambda: b" ".join(word() for _ in range(rng.randrange(1, 4)))), lambda x, o: o == sort(x))}
 assert {f.stem for f in (H / "programs").glob("*.lean")} == set(P)
 def nano(b, x, o):
-    f = O / "in"; f.write_bytes(x); r = subprocess.run([NR, b, f, o, "1900"], capture_output=True, text=True).stderr; assert re.search(r"a0 = [01] ", r), r[-300:]; return Path(o).read_bytes()
+    f = O / "in"; f.write_bytes(x); r = subprocess.run([NR, b, f, o, "1900"], capture_output=True, text=True).stderr; assert "status 0 " in r, r[-300:]; return Path(o).read_bytes()
 t = "import Nano.Main.Prelude\n"; got = {}
 for p, (inp, ok) in P.items():
     s = (H / f"programs/{p}.lean").read_text(); c = O / f"{p}.bin"; nano(B, s.encode(), c); X = [inp() for _ in range(N)]; got[p] = [nano(c, x, O / "out") for x in X]

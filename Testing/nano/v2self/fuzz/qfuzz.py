@@ -11,7 +11,7 @@ Programs from nanogen.py.  For each program:
      builds Nano.Main.Sem (default Arm/apc, env REFPKG).
 Verdicts: B2 rejects ⇒ reference must reject (else GAP: completeness, not soundness).  B2 accepts ⇒ reference must
 accept (else ALARM); per input, RV and ARM must agree (status, exit); reference OK ⇒ exit 0 with the reference's
-bytes, or status -1 (out of the 1 GiB work memory: RESOURCE, allowed by CompileRuns); reference STOP ⇒ no exit 0.  Anything else is an ALARM, saved under WORKDIR/alarm/.
+bytes, or status -12 (out of the 1 GiB work memory: RESOURCE, allowed by CompileRuns); reference STOP ⇒ no exit 0.  Anything else is an ALARM, saved under WORKDIR/alarm/.
 Needs riscv64/aarch64 gcc, qemu-{riscv64,aarch64}-static, Lean (elan) with Nano.Main.Sem built in REFPKG."""
 import os, sys, random, subprocess, shutil, collections
 
@@ -94,7 +94,7 @@ def main():
             ra, oa, sa = run(QR, 'srv', p + '.rv', inp); rb, ob, sb = run(QA, 'sarm', p + '.arm', inp)
             if sa != sb or ra != rb:
                 cnt['ALARM'] += 1; alarms.append((inp, f'RV/ARM differ: status {sa}/{sb}, exit {ra}/{rb}')); continue
-            if ref == 'OK' and sa == '-1':                  # out of work memory (1 GiB): a resource limit (CompileRuns)
+            if ref == 'OK' and sa == '-12':                  # out of work memory (1 GiB): a resource limit (CompileRuns)
                 cnt['RESOURCE'] += 1; continue
             if ref == 'OK':
                 want = open(f'{p}.ref{j}', 'rb').read()

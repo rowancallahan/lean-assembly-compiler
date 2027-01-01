@@ -16,6 +16,7 @@ KINDS = collections.Counter()
 def native(code, data):
     env = {k: x for k, x in os.environ.items() if code == "B2.x86" or k != "NANO_ACCEPTED"}      # only the compiler accepts programs: `why` has an output for the refused ones
     p = subprocess.run([O / "sx", O / code], input=data, capture_output=True, timeout=600, env=env)
+    if p.returncode == 4: assert (code, p.stderr, p.stdout) == ("B2.x86", b"nano: program refused\n", b""), (code, p.stderr[-200:]); return 0, b""      # only the compiler refuses
     m = re.search(rb"status (-?\d+), (\d+) output", p.stderr); assert m, (code, p.stderr[-200:])
     return int(m[1]), p.stdout
 

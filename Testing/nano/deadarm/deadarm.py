@@ -67,7 +67,7 @@ def job(z):
         open(f + ".list", "w").write("".join(f"{W}/p{k0 + i}\n" for i in range(len(T)))); open(f + ".ins", "w").write("".join(f"{a} {b}\n" for a, b in IN))
         ok = [l.split(" ", 1)[1].strip() for l in subprocess.run([NR, f + ".list", f + ".ins"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(ok) == len(T); ok = [v[5:] if v.startswith("ok = ") else None for v in ok]
     for i, t in enumerate(T if B2 != "-" else []):   # nano: the binary, and what its code computes
-        p = f"{W}/p{k0 + i}"; open(p, "w").write(t); r = comp(B2, p, p + ".bin"); assert r.returncode == 0, (p, r.stderr); c = open(p + ".bin", "rb").read()
+        p = f"{W}/p{k0 + i}"; open(p, "w").write(t); r = comp(B2, p, p + ".bin"); c = open(p + ".bin", "rb").read(); assert r.returncode == (0 if c else 4), (p, r.stderr)   # nanorun: 4 = refused
         if not c: ok.append(None); continue
         v = []
         for a, b in IN: open(p + ".in", "wb").write(bytes([a, b])); q = subprocess.run([NR, p + ".bin", p + ".in", p + ".out", "64"], capture_output=True, text=True); assert q.returncode == 0, (p, q.stderr); v.append(" ".join(map(str, open(p + ".out", "rb").read())))

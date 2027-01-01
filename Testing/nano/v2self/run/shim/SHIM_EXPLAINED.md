@@ -14,7 +14,7 @@ A RISC-V processor has 32 registers, each a 64-bit variable. By convention some 
 | `a1` | in: number of input bytes. out: number of output bytes |
 | `a2` | address of the start of the work block (scratch memory) |
 | `a3` | address where the output bytes must be written |
-| `a4` | length of the output block in bytes; a longer output stops with status -3 |
+| `a4` | length of the output block in bytes; a longer output stops with status −34 |
 | `sp` | stack pointer. On entry it must be the END of the work block |
 | `ra` | return address: where the code jumps when it is done |
 | `s1` | a "saved" register; the shim borrows it to remember its own stack pointer |
@@ -43,7 +43,7 @@ __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
 
 ## 4. Why `sp` = work top, and why `s1` is safe
 The code keeps everything in the work block: its buffers grow upward from the base (`a2`), its stack grows downward
-from the top (`sp`). If they meet, it returns status −1. So `sp` must point at the top of the work block, not at the C
+from the top (`sp`). If they meet, it returns status −12. So `sp` must point at the top of the work block, not at the C
 program's stack. During the call the C stack pointer must survive somewhere; a register the code promises not to change
 is the simplest place. `s1` is such a register: the code leaves `sp`, `gp`, `tp` and `s0..s11` as it found them. This
 is part of what is proved about it (`KeptRegisters` in the correctness statement), so `mv sp, s1` restores the right value.
@@ -55,8 +55,8 @@ PROT_EXEC …)` asks the system for memory that may also be executed; the code f
 for instructions, and it may still hold what was there before.
 
 ## 6. Status codes (the value of `a0` on return)
-`0` success. `1` success with empty output. `−1` the work block was too small. `−2` a buffer inside the program reached
-its fixed capacity. `−3` the output is longer than the output block. For 0 and 1 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1.
+`0` success, also with an empty output (`a1` = 0). `−12` the work block was too small. `−105` a buffer inside the program reached
+its fixed capacity. `−34` the output is longer than the output block. For 0 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1. A compiler that refuses a text gives 0 and no bytes: then the shim writes `nano: program refused`, no status, and exits 4.
 Before the call the shim itself exits with 2 if the code file is over 4 MiB, the input is over 2^20 bytes (exactly 2^20
 is accepted, as in nanorun and the contract), or the system refuses executable memory. After the call it exits with 3
 if writing the output fails (e.g. a full disk or `/dev/full`), so lost output is never reported as success.
@@ -76,18 +76,14 @@ Same idea, other names: arguments in `x0..x3` and `x14` instead of `a0..a3` and 
 `sp` is `x19`. On Apple Silicon, executable memory must be requested with `MAP_JIT`, writing to it is switched on and
 off with `pthread_jit_write_protect_np`, and the cache call is `sys_icache_invalidate`.
 
-## 9. The return address, and the proved "halting" premise
-Since the halting change (Testing/notes/archive/HALT.md), `StartCorrect` has two premises about the return address:
-`returnInRam` (it lies in the machine's RAM window) and `returnAbsent` (no byte is loaded there, so the machine cannot
-fetch an instruction and stops). The proved conclusion `Halted machine finishState` relies on them.
-**The shims do not meet these premises.** `jalr ra, …` / `blr …` set the return address to the next instruction of
-the shim's own `main`, in the shim's loaded, executable text, and outside the proved RAM window. On return the CPU
-keeps running the shim, which is the point: the shim must regain control to write the output. So under QEMU or
-natively, `Halted` says nothing about these runs. The rest of the conclusion (output, length, frame, kept registers)
-does not depend on the two premises. (`nanorun` places the return address at guest `0x80000000`, inside its RAM block,
-and stops when the PC reaches it. That meets `returnInRam` but not, literally, `returnAbsent`: the 4 bytes there are
-mapped, just never executed.)
+## 9. The return address
+`StartCorrect` asks that the return address lies in the machine's RAM window (`returnInRam`) and in none of the call's blocks
+(`returnOutside`); memory may exist there. The conclusion `RunsTo` says that the run arrives there, and that this is the
+first time. So the shim's own next instruction may stand at the return address, as `jalr ra, …` / `blr …` put it, and the shim
+goes on from there with the registers and the memory that the theorem states.
+**One premise the shims do not meet:** the return address is in the shim's text, outside the proved RAM window. (`nanorun` places it
+at guest `0x80000000`, inside its RAM block, and stops when the PC reaches it: that meets both.)
 
 ## 10. The length of the output block (2026-12-30)
-The shims pass it (a4, x14, r9): a longer output stops with status -3 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun
+The shims pass it (a4, x14, r9): a longer output stops with status −34 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun
 would fault (SIGSEGV) instead of silently overwriting other memory.

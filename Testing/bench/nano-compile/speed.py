@@ -5,7 +5,7 @@ Inputs: rv2arm.lean and the kernels that are accepted as they are (texts that ch
 import glob, os, re, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); V = H + "/../../nano/v2self"; T = H + "/speed.txt"; NR = sys.argv[1]; O = tempfile.mkdtemp() + "/o"
 def run(f):
-    p = subprocess.run([NR, V + "/B2.bin", f, O, "1900"], capture_output=True, text=True); m = re.search(r"a0 = ([01]) .* (\d+) instructions", p.stderr); assert m, (f, p.stderr); return m[1] == "0", int(m[2])
+    p = subprocess.run([NR, V + "/B2.bin", f, O, "1900"], capture_output=True, text=True); m = re.search(r"(\d+) instructions", p.stderr); yes = "status 0 " in p.stderr; assert m and (yes or "nano: program refused" in p.stderr), (f, p.stderr); return yes, int(m[1])
 def one(f): ok, n = run(f); assert ok, f; return n
 K = [run(f) for f in sorted(glob.glob(H + "/../../programs/kernels/*.lean"))]; S = V + "/self_S_input.txt"
 now = {"rv2arm.lean": one(V + "/arm/rv2arm.lean"), f"kernels ({sum(ok for ok, _ in K)})": sum(n for ok, n in K if ok), "types.lean": one(H + "/types.lean"), "sums.lean": one(H + "/sums.lean"), "self_S, per 1000 bytes": one(S) * 1000 // os.path.getsize(S)}

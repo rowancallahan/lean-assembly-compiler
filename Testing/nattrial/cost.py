@@ -21,7 +21,7 @@ nano_prove gen "{d}/t"
     r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', d + '/t.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=H + '/../trialexport/.lake/build/lib/lean', NANO_TEXT='skip'))
     assert 'nano_prove ok' in r.stdout, r.stdout[:1500]
     subprocess.run([H + '/nr.sh', d + '/t.nano'], check=True, capture_output=True)
-    s, n, _ = run(d + '/t.bin', bytes([1])); assert s in (0, 1), (t, uses, s)
+    s, n, _ = run(d + '/t.bin', bytes([1])); assert s == 0, (t, uses, s)
     return n, os.path.getsize(d + '/t.bin')
 OPS = ['c + b', 'c * b', 'c - b', 'c / b', 'c % b', '(if c < b then b else c)']
 def row(o):

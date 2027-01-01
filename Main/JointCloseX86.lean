@@ -48,7 +48,7 @@ theorem nano_theorem_x86_noCap (V : Type w) [SetTheory V]
 
 /-! ## Runs that stop (the companions of the headline; generic: Main/CleanStop.lean) -/
 
-/-- **the memory stop on Kraken x86-64** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −1,
+/-- **the memory stop on Kraken x86-64** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −12,
 output length 0, and only the work block changed -/
 theorem nano_stop_memory_x86 (src : List UInt8) (compiled : CompiledA) (input : List UInt8)
     (startState : Proven.Top.x86K.State) (call : Call)
@@ -59,8 +59,8 @@ theorem nano_stop_memory_x86 (src : List UInt8) (compiled : CompiledA) (input : 
   nano_stop_memory Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K
     src compiled input startState call h
 
-/-- **every run on Kraken x86-64** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
-output main denotes: in the output block if it fits, else a clean stop with status −3 -/
+/-- **every run on Kraken x86-64** (`Joint.nano_outcome_nf`): a clean stop with status −12, or the
+output main denotes: in the output block if it fits, else a clean stop with status −34 -/
 theorem nano_outcome_x86 (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
@@ -76,7 +76,7 @@ theorem nano_outcome_x86 (V : Type w) [SetTheory V]
   nano_outcome_nf V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K X86K.never_full_x86K src o pre envPre h
 
 /-- **the right answer or a visible stop on Kraken x86-64** (`Joint.nano_outcome_full_nf`): every correctly started run ends with the output main denotes,
-or stops cleanly, with status −3 if that output is longer than its block, else with status −1 -/
+or stops cleanly, with status −34 if that output is longer than its block, else with status −12 -/
 theorem nano_outcome_full_x86 (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :

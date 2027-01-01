@@ -755,24 +755,50 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
 
 /-- the whole scan: the NL offsets, then the verdict -/
 theorem l28_eq (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) :
-    l28 x = (sites x).map Nat.toUInt64 ++ [bv (layOk x)] := by
+    l28 x = (sites x).map Nat.toUInt64 ++ [bv (scanOk x)] := by
   have e := l9_eq x.length x 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0)
     ⟨0, true, 0, false, false, 0, 0, [], true⟩ hx (by simp)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, trivial, ⟨0, rfl, by simp⟩⟩
     ⟨by decide, by simp, by simp, by simp, by simp, by simp, fun e he => by simp at he⟩ (by simp [bpush, bnew]) bnew
-  unfold l28 layOk sites
+  unfold l28 scanOk sites
   rw [show len' x = x.length from rfl, e]
   simp [fin, bnew, bpush]
 
 theorem sites_len (x : List UInt8) : (sites x).length ≤ x.length := (go_sites _ _ _ _).1
 theorem sites_lt (x : List UInt8) : ∀ j ∈ sites x, j < x.length := (go_sites _ _ _ _).2
 
+theorem l40_eq (x : List UInt8) (hx : x.length < 2 ^ 32) : ∀ (n : Nat) (i : UInt64), i.toNat ≤ x.length → x.length ≤ i.toNat + n → l40 n x i = bv (crLf (x.drop i.toNat))
+  | 0, i, _, h => by rw [List.drop_eq_nil_of_le (by omega)]; rfl
+  | n + 1, i, hi, h => by
+    simp only [l40]
+    by_cases hl : i.toNat < x.length
+    · have e1 := inc1 (i := i) (by omega)
+      have ih := l40_eq x hx n (i + 1) (by omega) (by omega)
+      rw [e1] at ih
+      have hd : (x.drop (i.toNat + 1)).head? = x[i.toNat + 1]? := by rw [List.head?_drop]
+      rw [ite_eq_left ((lt_len' hx).2 hl), List.drop_eq_getElem_cons hl, crLf, ih, rdb, rdb, e1, hd]
+      have g : byte x i.toNat = x[i.toNat].toNat := by unfold byte; simp [List.getD, List.getElem?_eq_getElem hl]
+      have g' : (byte x (i.toNat + 1) == 10) = (x[i.toNat + 1]? == some 10) := by
+        unfold byte List.getD; generalize x[i.toNat + 1]? = o; cases o with
+        | none => rfl
+        | some b => rw [Bool.eq_iff_iff]; simp [← UInt8.toNat_inj]
+      rw [g, show (13 : UInt64).toNat = 13 from rfl, show (10 : UInt64).toNat = 10 from rfl, g']
+      by_cases c : x[i.toNat] = 13
+      · rw [c]; cases x[i.toNat + 1]? == some 10 <;> simp [bv]
+      · have c' : ¬ x[i.toNat].toNat = 13 := fun e => c (UInt8.toNat_inj.1 e)
+        rw [ite_eq_right (by simp [c']), show (x[i.toNat] != 13) = true by simp [c], Bool.true_or, Bool.true_and]
+    · rw [ite_eq_right (fun q => hl ((lt_len' hx).1 q)), List.drop_eq_nil_of_le (by omega)]; rfl
+
 /-- **C's layout check is the spec** -/
 theorem l10_eq (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) : l10 x = bv (layOk x) := by
   have hl := sites_len x
-  unfold l10
+  unfold l10 layOk
+  rw [l40_eq x (by omega) _ 0 (Nat.zero_le _) (by show x.length ≤ 0 + x.length; omega), show (0 : UInt64).toNat = 0 from rfl, List.drop_zero]
+  cases crLf x
+  · rfl
+  rw [ite_eq_left (by rfl), Bool.true_and]
   simp only [l28_eq x hx, bsize, bget]
-  have e : (((sites x).map Nat.toUInt64 ++ [bv (layOk x)]).length.toUInt64 - 1).toNat = (sites x).length := by
+  have e : (((sites x).map Nat.toUInt64 ++ [bv (scanOk x)]).length.toUInt64 - 1).toNat = (sites x).length := by
     simp only [List.length_append, List.length_map, List.length_singleton]
     rw [usub (by rw [u64_of _ (by omega)]; simp), u64_of _ (by omega)]; simp
   rw [e]; simp

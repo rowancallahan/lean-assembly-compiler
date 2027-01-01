@@ -122,9 +122,9 @@ theorem i64_off1 (P : Int64) (a b : Nat) (x : Int64) (h : Int64.ofNat a + x = In
 
 /-- the loop body from offset 59 to offset 94 (one `dstep` at bit `j`) -/
 theorem dbody {s0 : X86KState} {q d g b : Nat}
-    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten))
+    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hw : (x86K.observe s0).programCounter.toNat + 150 < 2 ^ 64)
     {s : X86KState} {B qv rv : UInt64} {j : Nat} (H : DAt s0 s B 59 j.toUInt64 qv rv) :
-    ∃ t, Runs x86K s t ∧ DAt s0 t B 94 j.toUInt64 (dstep B j (qv, rv)).1 (dstep B j (qv, rv)).2 := by
+    ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 150 s t ∧ DAt s0 t B 94 j.toUInt64 (dstep B j (qv, rv)).1 (dstep B j (qv, rv)).2 := by
   obtain ⟨s1, h1, S1, R1⟩ := i_alu s 1 2 2 (Or.inl rfl) (by decide) (by decide)
     (dfetch hc 11 (by decide) rfl H.F.code H.pc)
   have H1 : DAt s0 s1 B 62 j.toUInt64 (qv + qv) rv := by simpa [opX, H.r2] using H.set S1 (by decide) R1
@@ -144,7 +144,7 @@ theorem dbody {s0 : X86KState} {q d g b : Nat}
   · have e : dstep B j (qv, rv) = (qv + qv, rv) := by simp [dstep, hlt]
     rw [e]
     rw [ite_eq_left (by simpa [UInt64.lt_iff_toNat_lt] using hlt), H4.pc] at p5
-    exact ⟨s5, .step h1 (.step h2 (.step h3 (.step h4 (runs_one h5)))),
+    exact ⟨s5, .step (in_block hw H.pc (by decide)) h1 (.step (in_block hw H1.pc (by decide)) h2 (.step (in_block hw H2.pc (by decide)) h3 (.step (in_block hw H3.pc (by decide)) h4 (.step (in_block hw H4.pc (by decide)) h5 (.stop))))),
       H4.jump c5 d5 94 (by rw [p5]; exact i64_off _ 71 94 _ _ (by decide))⟩
   · have e : dstep B j (qv, rv) = (qv + qv + 1, rv - (B <<< j.toUInt64)) := by simp [dstep, hlt]
     rw [e]
@@ -164,16 +164,16 @@ theorem dbody {s0 : X86KState} {q d g b : Nat}
     have hsx : sx 1 = 1 := by decide
     have H9 : DAt s0 s9 B 94 j.toUInt64 (qv + qv + 1) (rv - (B <<< j.toUInt64)) := by
       simpa [H8.r2, hsx] using H8.set S9 (by decide) R9
-    exact ⟨s9, .step h1 (.step h2 (.step h3 (.step h4 (.step h5 (.step h6 (.step h7 (.step h8 (runs_one h9)))))))), H9⟩
+    exact ⟨s9, .step (in_block hw H.pc (by decide)) h1 (.step (in_block hw H1.pc (by decide)) h2 (.step (in_block hw H2.pc (by decide)) h3 (.step (in_block hw H3.pc (by decide)) h4 (.step (in_block hw H4.pc (by decide)) h5 (.step (in_block hw H5.pc (by decide)) h6 (.step (in_block hw H6.pc (by decide)) h7 (.step (in_block hw H7.pc (by decide)) h8 (.step (in_block hw H8.pc (by decide)) h9 (.stop))))))))), H9⟩
 
 
 theorem sx14 : sx C.e_14 = 0 - 1 := by decide
 
 /-- the loop tail from offset 94: rcx := rcx − 1, back to 59 unless it was 0, else on to 115 -/
 theorem dtail {s0 : X86KState} {q d g b : Nat}
-    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten))
+    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hw : (x86K.observe s0).programCounter.toNat + 150 < 2 ^ 64)
     {s : X86KState} {B c qv rv : UInt64} (H : DAt s0 s B 94 c qv rv) :
-    ∃ t, Runs x86K s t ∧ DAt s0 t B (if c = 0 then 115 else 59) (c + (0 - 1)) qv rv := by
+    ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 150 s t ∧ DAt s0 t B (if c = 0 then 115 else 59) (c + (0 - 1)) qv rv := by
   obtain ⟨s1, h1, S1, -, R1⟩ := i_lea s 1 1 C.e_14 (by decide) (by decide) (dfetch hc 20 (by decide) rfl H.F.code H.pc)
   have H1 : DAt s0 s1 B 102 (c + (0 - 1)) qv rv := by simpa [H.r1, sx14] using H.set S1 (by decide) R1
   obtain ⟨s2, h2, S2, R2, hcf, hzf, hlt⟩ := i_cmpI s1 1 C.e_14 (by decide) (dfetch hc 21 (by decide) rfl H1.F.code H1.pc)
@@ -182,7 +182,7 @@ theorem dtail {s0 : X86KState} {q d g b : Nat}
     (dfetch hc 22 (by decide) rfl H2.F.code H2.pc)
   have hcx : ∀ x y : UInt64, condX 5 x y = (x != y) := fun _ _ => rfl
   rw [cond_cmp 5 (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) _ _ _ hcf hzf hlt, H1.r1, sx14, H2.pc, hcx] at p3
-  refine ⟨s3, .step h1 (.step h2 (runs_one h3)), H2.jump c3 d3 _ ?_⟩
+  refine ⟨s3, .step (in_block hw H.pc (by decide)) h1 (.step (in_block hw H1.pc (by decide)) h2 (.step (in_block hw H2.pc (by decide)) h3 (.stop))), H2.jump c3 d3 _ ?_⟩
   by_cases e : c = 0
   · subst e
     rw [ite_eq_left rfl, p3]; simp only [UInt64.zero_add, bne_self_eq_false, Bool.false_eq_true, ite_false]
@@ -195,32 +195,32 @@ theorem dtail {s0 : X86KState} {q d g b : Nat}
 
 /-- **the loop**: from offset 59 with bit index `j`, to offset 115 with `dloop` over bits `j..0` -/
 theorem dloopK {s0 : X86KState} {q d g b : Nat}
-    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) {B : UInt64} :
+    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hw : (x86K.observe s0).programCounter.toNat + 150 < 2 ^ 64) {B : UInt64} :
     ∀ (j : Nat), j < 64 → ∀ {s : X86KState} {qv rv : UInt64}, DAt s0 s B 59 j.toUInt64 qv rv →
-      ∃ t, Runs x86K s t ∧ DAt s0 t B 115 (0 - 1) (dloop B (j + 1) (qv, rv)).1 (dloop B (j + 1) (qv, rv)).2
+      ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 150 s t ∧ DAt s0 t B 115 (0 - 1) (dloop B (j + 1) (qv, rv)).1 (dloop B (j + 1) (qv, rv)).2
   | 0, _, s, qv, rv, H => by
-    obtain ⟨s1, r1, H1⟩ := dbody hc H
-    obtain ⟨s2, r2, H2⟩ := dtail hc H1
-    refine ⟨s2, runs_trans r1 r2, ?_⟩
+    obtain ⟨s1, r1, H1⟩ := dbody hc hw H
+    obtain ⟨s2, r2, H2⟩ := dtail hc hw H1
+    refine ⟨s2, r1.trans r2, ?_⟩
     simpa [dloop] using H2
   | j + 1, hj, s, qv, rv, H => by
-    obtain ⟨s1, r1, H1⟩ := dbody hc H
-    obtain ⟨s2, r2, H2⟩ := dtail hc H1
+    obtain ⟨s1, r1, H1⟩ := dbody hc hw H
+    obtain ⟨s2, r2, H2⟩ := dtail hc hw H1
     have e0 : ¬ (j + 1).toUInt64 = 0 := fun h => by
       have := congrArg UInt64.toNat h; simp at this; omega
     have e1 : (j + 1).toUInt64 + (0 - 1) = j.toUInt64 := by
       apply UInt64.toNat_inj.1; simp [UInt64.toNat_add]; omega
     rw [ite_eq_right e0, e1] at H2
-    obtain ⟨s3, r3, H3⟩ := dloopK hc j (by omega) H2
-    exact ⟨s3, runs_trans r1 (runs_trans r2 r3), H3⟩
+    obtain ⟨s3, r3, H3⟩ := dloopK hc hw j (by omega) H2
+    exact ⟨s3, r1.trans (r2.trans r3), H3⟩
 
 
 theorem rg_regs {d d' : MachineData} (h : d'.regs = d.regs) (k : Nat) : rg d' k = rg d k := by simp only [rg, h]
 
 /-- the prologue (offsets 0..59): operands and spills to xmm1..xmm7, rax := g, rbx := b, rdx := 0, rcx := 63 -/
 theorem dpre {s0 : X86KState} {q d g b : Nat}
-    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hg : g < 16) (hb : b < 16) :
-    ∃ t, Runs x86K s0 t ∧ DAt s0 t (rg s0.core.data b) 59 (63 : Nat).toUInt64 0 (rg s0.core.data g) := by
+    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hw : (x86K.observe s0).programCounter.toNat + 150 < 2 ^ 64) (hg : g < 16) (hb : b < 16) :
+    ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 150 s0 t ∧ DAt s0 t (rg s0.core.data b) 59 (63 : Nat).toUInt64 0 (rg s0.core.data g) := by
   obtain ⟨t1, h1, c1, p1, g1, m1, X1⟩ := i_vmovIn s0 1 g (by decide) hg (dfetch hc 0 (by decide) rfl rfl (by simp))
   obtain ⟨t2, h2, c2, p2, g2, m2, X2⟩ := i_vmovIn t1 2 b (by decide) hb (dfetch hc 1 (by decide) rfl c1 p1)
   have q2 := pc_add p1 5 10 rfl; rw [← p2] at q2
@@ -285,8 +285,7 @@ theorem dpre {s0 : X86KState} {q d g b : Nat}
     by_cases k0 : k = 0
     · subst k0; simp [xx 1 (by decide)]
     simp [k0, k1, k2, k3]
-  refine ⟨t11, .step h1 (.step h2 (.step h3 (.step h4 (.step h5 (.step h6 (.step h7 (.step h8 (.step h9 (.step h10
-    (runs_one h11)))))))))), ⟨⟨S.code.trans cc7, S.dmem.trans mm7, fun k hk h0 h1 h2 h3 _ => ?_, ?_, ?_, ?_, ?_, ?_⟩,
+  refine ⟨t11, .step (in_block hw (n := 0) (by simp) (by decide)) h1 (.step (in_block hw p1 (by decide)) h2 (.step (in_block hw q2 (by decide)) h3 (.step (in_block hw q3 (by decide)) h4 (.step (in_block hw q4 (by decide)) h5 (.step (in_block hw q5 (by decide)) h6 (.step (in_block hw q6 (by decide)) h7 (.step (in_block hw q7 (by decide)) h8 (.step (in_block hw q8 (by decide)) h9 (.step (in_block hw q9 (by decide)) h10 (.step (in_block hw q10 (by decide)) h11 (.stop))))))))))), ⟨⟨S.code.trans cc7, S.dmem.trans mm7, fun k hk h0 h1 h2 h3 _ => ?_, ?_, ?_, ?_, ?_, ?_⟩,
     q11, ?_, ?_, ?_, ?_⟩⟩
   · rw [RR k hk]; simp [h0, h1, h2, h3]
   · rw [hz, xx 3 (by decide)]; rfl
@@ -302,9 +301,9 @@ theorem dpre {s0 : X86KState} {q d g b : Nat}
 
 /-- the epilogue (offsets 115..150): the result to xmm1, the spills back, the result to `d` -/
 theorem dsuf {s0 : X86KState} {q d g b : Nat}
-    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hq : q = 0 ∨ q = 1) (hd : d < 16)
+    (hc : CodeAt s0 (UInt64.ofBitVec s0.core.pc.toBitVec) (bs (dl q d g b).flatten)) (hw : (x86K.observe s0).programCounter.toNat + 150 < 2 ^ 64) (hq : q = 0 ∨ q = 1) (hd : d < 16)
     {s : X86KState} {B c qv rv : UInt64} (H : DAt s0 s B 115 c qv rv) :
-    ∃ t, Runs x86K s t ∧ t.code = s0.code ∧ t.core.pc = s0.core.pc + Int64.ofNat 150 ∧
+    ∃ t, RunsIn x86K (x86K.observe s0).programCounter.toNat 150 s t ∧ t.code = s0.code ∧ t.core.pc = s0.core.pc + Int64.ofNat 150 ∧
       t.core.data.dmem = s0.core.data.dmem ∧
       ∀ k < 16, rg t.core.data k = if k = d then (if q = 1 then qv else rv) else rg s0.core.data k := by
   have eq : (q + q).toUInt64 = q.toUInt64 + q.toUInt64 := by simp
@@ -338,7 +337,7 @@ theorem dsuf {s0 : X86KState} {q d g b : Nat}
   have z5 : ∀ k, xv u5.core.data k = xv u1.core.data k := fun k => by
     unfold xv; rw [S5.zmms, S4.zmms, S3.zmms, S2.zmms]
   have r1 : ∀ k, rg u1.core.data k = rg s.core.data k := rg_regs g1
-  refine ⟨u7, .step h1 (.step h2 (.step h3 (.step h4 (.step h5 (.step h6 (runs_one h7)))))), S7.code.trans (S.code.trans cc1),
+  refine ⟨u7, .step (in_block hw H.pc (by decide)) h1 (.step (in_block hw q1 (by decide)) h2 (.step (in_block hw q2 (by decide)) h3 (.step (in_block hw q3 (by decide)) h4 (.step (in_block hw q4 (by decide)) h5 (.step (in_block hw q5 (by decide)) h6 (.step (in_block hw q6 (by decide)) h7 (.stop))))))), S7.code.trans (S.code.trans cc1),
     q7, S7.dmem.trans (S.dmem.trans (m1.trans H.F.dmem)), fun k hk => ?_⟩
   rw [R7 k hk]
   by_cases kd : k = d
@@ -365,14 +364,17 @@ theorem dsuf {s0 : X86KState} {q d g b : Nat}
 /-- **the D1 block on Kraken** -/
 theorem kDiv (s : X86KState) (q d g b : Nat) (hd : d < 16) (hg : g < 16) (hb : b < 16) (hq : q = 0 ∨ q = 1)
     (hB : BlockAt x86K X86Executable s (bs (C.e117 [] q.toUInt64 d.toUInt64 g.toUInt64 b.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s
+    GoesIn x86K X86Executable X86Writable (bs (C.e117 [] q.toUInt64 d.toUInt64 g.toUInt64 b.toUInt64)).length s
       (setRegX (x86K.observe s) 150 d (divX q ((x86K.observe s).register g) ((x86K.observe s).register b))) := by
+  have hl : (bs (C.e117 [] q.toUInt64 d.toUInt64 g.toUInt64 b.toUInt64)).length = 150 := by rw [e117_dl]; simp [bs, dl]
+  have hw := hB.2.2.2
+  rw [hl] at hw ⊢
   have hc := block_code hB
   rw [e117_dl] at hc
-  obtain ⟨t1, r1, H1⟩ := dpre hc hg hb
-  obtain ⟨t2, r2, H2⟩ := dloopK hc 63 (by decide) H1
-  obtain ⟨t3, r3, c3, p3, m3, R3⟩ := dsuf hc hq hd H2
-  refine ⟨t3, runs_trans r1 (runs_trans r2 r3), trivial, ?_, keep_dm c3 m3⟩
+  obtain ⟨t1, r1, H1⟩ := dpre hc hw hg hb
+  obtain ⟨t2, r2, H2⟩ := dloopK hc hw 63 (by decide) H1
+  obtain ⟨t3, r3, c3, p3, m3, R3⟩ := dsuf hc hw hq hd H2
+  refine ⟨t3, r1.trans (r2.trans r3), trivial, ?_, keep_dm c3 m3⟩
   rw [reg_obs s hg, reg_obs s hb]
   refine obs_setU s t3 150 d hd _ c3 p3 m3 (fun k hk => ?_)
   rw [R3 k hk, show (63 + 1 : Nat) = 64 from rfl, dloop_div]

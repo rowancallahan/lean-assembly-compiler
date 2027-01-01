@@ -457,7 +457,7 @@ theorem with_correct_g {T : GTarget} (L : T.Laws) (enc : List UInt8 → List UIn
   have hmem : max 16 (MspV (ovOf (b :: B) p) p' (encodeInput argument)) ≤ call.workLength := by
     have := enough; simp only [memoryNeeded, peak, inUse, spaceWith, hp] at this; simpa using this
   obtain ⟨s', r, pc, st, rest⟩ := code_ok L hwin hC F.stage.gen F.ov startsRight loads hSem outputFits hmem
-  exact ⟨s', r, pc, fun h => ok_ne_oom _ (st.symm.trans h), rest⟩
+  exact ⟨s', r, pc, st, rest⟩
 
 /-- **it runs correctly with any work block**: it reports lack of memory exactly when the block is smaller than what the program with its routines needs -/
 theorem with_runs_g {T : GTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOKG T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
@@ -490,7 +490,7 @@ theorem with_runs_g {T : GTarget} (L : T.Laws) (enc : List UInt8 → List UInt8)
   · obtain ⟨s', r, pc, st, -, fr, kp, cf⟩ := code_room L hwin hC F.stage.gen F.ov startsRight loads hlt
     exact ⟨s', r, pc, fun a _ hw => fr a hw, ⟨fun _ => hlt, fun _ => st⟩, kp, cf⟩
   · obtain ⟨s', r, pc, st, -, -, fr, kp, cf⟩ := code_ok L hwin hC F.stage.gen F.ov startsRight loads hSem outputFits (by omega)
-    exact ⟨s', r, pc, fr, ⟨fun h => absurd (st.symm.trans h) (ok_ne_oom _), fun h => absurd h hlt⟩, kp, cf⟩
+    exact ⟨s', r, pc, fr, ⟨fun h => absurd (st.symm.trans h) ok_ne_oom, fun h => absurd h hlt⟩, kp, cf⟩
 /-- the same for a uniform target (RISC-V as it is, ARM through `rv2arm`) -/
 theorem with_correct {T : JTarget} (L : T.Laws) (enc : List UInt8 → List UInt8) (hE : EncOK T enc) (hwin : 2 ^ 31 ≤ T.M.ramStart) (B : List ByHand) :
     CompileCorrectP T.M T.loader (compileWith enc B) := with_correct_g (laws_toG L) enc (encOK_toG hE) hwin B

@@ -91,7 +91,7 @@ theorem nano_theorem_dm_noCap (V : Type w) [SetTheory V]
 
 /-! ## Runs that stop (the companions of the headline; generic: Main/CleanStop.lean) -/
 
-/-- **the memory stop on DeepMind ARM** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −1,
+/-- **the memory stop on DeepMind ARM** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −12,
 output length 0, and only the work block changed -/
 theorem nano_stop_memory_dm (src : List UInt8) (compiled : CompiledA) (input : List UInt8)
     (startState : Proven.Top.armDM.State) (call : Call)
@@ -102,8 +102,8 @@ theorem nano_stop_memory_dm (src : List UInt8) (compiled : CompiledA) (input : L
   nano_stop_memory Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM
     src compiled input startState call h
 
-/-- **every run on DeepMind ARM** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
-output main denotes: in the output block if it fits, else a clean stop with status −3 -/
+/-- **every run on DeepMind ARM** (`Joint.nano_outcome_nf`): a clean stop with status −12, or the
+output main denotes: in the output block if it fits, else a clean stop with status −34 -/
 theorem nano_outcome_dm (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
@@ -119,7 +119,7 @@ theorem nano_outcome_dm (V : Type w) [SetTheory V]
   nano_outcome_nf V Proven.Top.armDM (fun s call code _ => LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM Proven.Apc.Blocks.never_full_armDM src o pre envPre h
 
 /-- **the right answer or a visible stop on DeepMind ARM** (`Joint.nano_outcome_full_nf`): every correctly started run ends with the output main denotes,
-or stops cleanly, with status −3 if that output is longer than its block, else with status −1 -/
+or stops cleanly, with status −34 if that output is longer than its block, else with status −12 -/
 theorem nano_outcome_full_dm (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
     (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :

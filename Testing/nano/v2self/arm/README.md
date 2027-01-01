@@ -41,8 +41,8 @@ grep -v '^--' prog.lean > prog.src                     # the compiler accepts no
 ./shim_arm prog_arm.bin < input > output               # run natively
 ```
 
-`shim_arm` prints `status S, N output bytes` on stderr (0 ok, 1 ok with empty output, −1 out of work memory,
-−2 buffer capacity) and exits 1 on −1/−2. A program the compiler rejects gives 0 bytes of code. `rv2arm.sh` exits 1
+`shim_arm` prints `status S, N output bytes` on stderr (0 ok, −12 out of work memory,
+−105 buffer capacity) and exits 1 on −12/−105. A program the compiler rejects gives 0 bytes of code. `rv2arm.sh` exits 1
 if a chunk fails, e.g. when the input is not compiler output.
 Not yet run on a real Mac (none here). `shim_arm.c` uses `MAP_JIT` + `pthread_jit_write_protect_np` there. If macOS
 refuses the mapping, the binary may need the `com.apple.security.cs.allow-jit` entitlement (`codesign`).
@@ -65,7 +65,7 @@ cross-check of every RISC-V run.
 
 ## Chunking
 
-A nano `List` holds fewer than 2^19 elements; a larger one stops the program with status −2. The translator emits 16
+A nano `List` holds fewer than 2^19 elements; a larger one stops the program with status −105. The translator emits 16
 bytes per RV word, so one call can translate at most 2^19 / 16 = 32,768 words. B2 alone is 84,464 words (1.35 MB of
 ARM code). So the input to one call is `[4-byte chunk index c][RV code]`, and the call emits the blocks of RV words
 `CHUNK_WORDS·c … CHUNK_WORDS·(c+1) − 1`. `CHUNK_WORDS` is `def z0 : UInt64 := 32000` at the top of `rv2arm.lean`

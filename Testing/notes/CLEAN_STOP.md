@@ -93,7 +93,6 @@ Mistakes planted in the start code, all found: strictly less, no check, check th
 | `run/shim/shim_x86.c`, `Testing/programs/cli/cli_x86.c` | an eighth of the work block (108 MiB), then unmapped memory.  `Testing/nano/memory/grow/test.py` runs an output of 2^24 + 3 bytes |
 | `Testing/programs/uefi/boot.c`, `drivers/drivers.c` | 15 MiB are accepted, 96 MiB lie free in the program's own window before the work block, which has 896 (or 128) MiB. **Less than an eighth of 896**, but enough: a list of more than 2^26 numbers needs a block of 1 GiB. More than 15 MiB is reported as a stop |
 | `Testing/programs/drivers/box.c` | 16 MiB for 64 MiB of work |
-| `Testing/nano/v2self/codelimit/ktime.c` | 3 MiB, then unmapped memory; it measures small programs |
 | `run/nanorun.c` | an eighth of the work block, at most 32 MiB |
 | `Testing/bench/nano-compile/nanorun_prof.c` | 2^21 bytes |
 | `Testing/asm-arm` (hand-written sort, not compiled by nano) | fixed address with free RAM behind it |

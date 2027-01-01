@@ -92,13 +92,13 @@ class G:
 CASES = [c.split("\n", 1) for c in (R / "Testing/nano/readbuilt/cases.txt").read_text().removeprefix("== ").split("\n== ")]
 def one(k):
     p = G(random.Random(SEED * 1000003 + k)).prog() if N else CASES[k][1]; f = O / f"{k}.lean"; f.write_text(p); c = O / f"{k}.bin"
-    a = subprocess.run([NR, B, f, c, "1900"], capture_output=True, text=True).stderr; assert re.search(r"a0 = [01] ", a), (k, a[-200:])
+    a = subprocess.run([NR, B, f, c, "1900"], capture_output=True, text=True).stderr; ok = "status 0 " in a; assert ok or "nano: program refused" in a, (k, a[-200:])
     assert int(re.search(r"(\d+) instructions", a)[1]) < 10 ** 8, (k, "the compiler takes too long", a[-200:])   # a loop that runs until its fuel is gone
-    if "a0 = 0 " not in a: return k, p, None
+    if not ok: return k, p, None
     out = []
     for i, x in enumerate(INPUTS):
         (O / f"{k}.in").write_bytes(x); a = subprocess.run([NR, c, O / f"{k}.in", O / f"{k}.out", "1900"], capture_output=True, text=True).stderr
-        assert re.search(r"a0 = [01] ", a), (k, a[-200:]); out.append(list((O / f"{k}.out").read_bytes()))
+        assert "status 0 " in a, (k, a[-200:]); out.append(list((O / f"{k}.out").read_bytes()))
     return k, p, out
 
 def lean(c):
@@ -121,4 +121,4 @@ if __name__ == "__main__":
         ex = {k: CASES[k][0].split() for k in range(M)}; got = {k: "same" if o is not None and k in V and V[k] == str(o) else "valid" if o is None and k in V else "invalid" if o is None else "WRONG" for k, _, o in L}
         bad = [(ex[k][0], "wanted", ex[k][1], "got", got[k]) for k in ex if got[k] != ex[k][1]]; print(f"readbuilt cases: {M}, other than wanted: {len(bad)}", *bad, sep="\n"); sys.exit(1 if bad else 0)
     print(f"readbuilt fuzz: {N} programs, Lean accepts {len(V)}, nano {len(acc)}; accepted by nano only: {len(wrong)} {wrong[:8]}; another value: {len(diff)} {diff[:8]}; refused though valid: {len(lost)}")
-    (O / "lost.txt").write_text("\n".join(map(str, lost))); sys.exit(1 if wrong or diff else 0)
+    (O / "lost.txt").write_text("\n".join(map(str, lost))); assert 3 * len(acc) >= len(V), "nano accepts under a third of Lean's programs: the test covers little"; sys.exit(1 if wrong or diff else 0)

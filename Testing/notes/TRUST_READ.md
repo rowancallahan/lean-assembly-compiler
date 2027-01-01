@@ -242,7 +242,7 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 6 | `Proven.Top.MachineState` | induct | 5 | What the caller can see. |
 | 12 | `Proven.Top.Machine` | induct | 9 | A machine with its own states. |
 | 22 | `Proven.Top.Runs` | induct | 5 | Zero or more successful steps. |
-| 28 | `Proven.Top.Halted` | def | 2 | The machine takes no step from this state: it stopped (or faulted). |
+| 28 | `Proven.Top.RunsTo` | induct | 5 | The machine runs until its program counter is `address` for the first time. |
 | 31 | `Proven.Top.Program` | induct | 3 | Source programs: bytes to bytes. |
 | 35 | `Proven.Top.Computes` | def | 3 |  |
 | 44 | `Proven.Top.Call` | induct | 8 |  |

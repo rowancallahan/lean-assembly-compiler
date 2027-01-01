@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """test.py WORKDIR: lists that grow (Testing/notes/GROWING_LISTS.md): the compiled programs of programs/ give Lean's own values on RISC-V, ARM and x86-64, for lists of
-0 .. 40 numbers, around every power of two and beyond 2^21; and with EVERY amount of work memory from nothing to a bit more than enough they stop with status -1 or give
-that value, once for all; nothing outside the work block and the output is written, the work block is full of rubbish at the start.  A status of -2 is an error everywhere: it
+0 .. 40 numbers, around every power of two and beyond 2^21; and with EVERY amount of work memory from nothing to a bit more than enough they stop with status -12 or give
+that value, once for all; nothing outside the work block and the output is written, the work block is full of rubbish at the start.  A status of -105 is an error everywhere: it
 cannot happen in 4 GB.  long.lean: an output of 0 to 2^24 + 3 bytes through the shims, which must have room for it.  `test.py WORKDIR CODE quick`: another compiler, RISC-V only, the short lists (grow_planted.py).  ARM twice: `arm` = the RISC-V code
 through rv2arm, `dm` = the compiler of `nano_theorem_dm` (`genNano`: Nano/Codegen/JArm, JArmTop), as a native program.  Run from the repo root; UNPROVEN test glue."""
 import os, random, re, subprocess, sys
@@ -35,7 +35,7 @@ with ThreadPoolExecutor(3) as ex: list(ex.map(build, P if QUICK else (*P, 'long'
 def lean(p, X): save(p + '.in', ''.join('x' + x.hex() + '\n' for x in X).encode()); r = sh(f'{W}/{p}_l', f'{W}/{p}.in').decode().split('\n')[:-1]; assert len(r) == len(X); return [bytes.fromhex(l) for l in r]
 def call(t, p, x, work, k):
     o = f'{W}/o_{t}_{k}'; r = subprocess.run(T[t] + [f'{W}/stop_{t}', f'{W}/{p}.{t}', str(work), str(1 << 20), o], input=x, capture_output=True, timeout=60); assert r.returncode == 0, (t, p, x[:20], work, r.stderr)
-    s, n, outside, changed, kept = map(int, re.fullmatch(r'(-?\d+) (-?\d+) outside=(\d+) out=(\d+) kept=(\d+)\n', r.stdout.decode()).groups()); assert outside == kept == 0 and s in (0, -1) and (s == 0 or changed == n == 0), (t, p, x[:20], work, r.stdout)
+    s, n, outside, changed, kept = map(int, re.fullmatch(r'(-?\d+) (-?\d+) outside=(\d+) out=(\d+) kept=(\d+)\n', r.stdout.decode()).groups()); assert outside == kept == 0 and s in (0, -12) and (s == 0 or changed == n == 0), (t, p, x[:20], work, r.stdout)
     return open(o, 'rb').read() if s == 0 else None
 def par(f, L):
     with ThreadPoolExecutor(4) as ex: return list(ex.map(f, L))
@@ -65,4 +65,4 @@ if __name__ == '__main__':
             r = par(lambda w: call(t, p, x, w, f'm{w}'), ws); k = r.index(want); assert all(g is None for g in r[:k]) and all(g == want for g in r[k:]), ('NOT ONE CHANGE', t, p, x)
             lo, hi = ws[k - 1], ws[k]; F = par(lambda w: call(t, p, x, w, f'm{w}'), range(lo, hi + 9)); j = F.index(want); assert all(g is None for g in F[:j]) and all(g == want for g in F[j:]), ('NOT ONE CHANGE', t, p, x)
             assert lo + j == least, ('LEAST MEMORY', t, p, x, lo + j, least)
-            print(f'grow: {p}, {len(x)} bytes, {t}: status -1 below {lo + j} bytes of work memory, from there on the value ({len(ws) + len(F)} sizes)', flush=True)
+            print(f'grow: {p}, {len(x)} bytes, {t}: status -12 below {lo + j} bytes of work memory, from there on the value ({len(ws) + len(F)} sizes)', flush=True)

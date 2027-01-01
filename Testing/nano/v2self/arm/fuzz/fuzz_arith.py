@@ -145,9 +145,9 @@ def check(lets, xs, W):
         if rrc == 'HANG':
             return 'HANG-rv-run'
         o_rv = open(os.path.join(W, 'o.rv'), 'rb').read() if os.path.exists(os.path.join(W, 'o.rv')) else b''
-        if 'a0 = ' not in rerr:
+        if 'status ' not in rerr:
             return 'rv-trap'
-        a0 = int(rerr.split('a0 = ')[1].split(' ')[0])
+        a0 = int(rerr.split('status ')[1].split(' ')[0])
         arc, aout, aerr = run([QEMU, W + '/shim_arm', arm], stdin=x)
         if arc == 'HANG':
             return 'HANG-arm-run'
@@ -213,7 +213,7 @@ def main():
             stats['ok'] += 1
         else:
             stats['fail'] += 1
-            small = shrink(lets, xs, W, label)
+            small = lets if label == 'B2-rejects' else shrink(lets, xs, W, label)   # a refusal says nothing about the values
             name = os.path.join(W, 'fails', '%d_%d_%s' % (seed, n, label))
             json.dump({'label': label, 'src': program_src(small), 'inputs': [x.hex() for x in xs],
                        'expected': [expected(small, x).hex() for x in xs]}, open(name + '.json', 'w'), indent=1)
@@ -221,6 +221,7 @@ def main():
         if (n + 1) % 50 == 0:
             print('progress seed=%d done=%d ok=%d fail=%d' % (seed, n + 1, stats['ok'], stats['fail']), flush=True)
     print('END seed=%d ok=%d fail=%d' % (seed, stats['ok'], stats['fail']), flush=True)
+    sys.exit(stats['fail'] > 0)
 
 
 if __name__ == '__main__':

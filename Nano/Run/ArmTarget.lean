@@ -1205,6 +1205,8 @@ theorem armLaws (S : A64Sem M X W) : (armTarget M X W).Laws where
     exact ⟨s', r, rel_of_mid m⟩
   ret_ok := by
     intro K C s0 pc st s hl hR hC h4
+    replace h4 : (st.x 1).toNat % M.returnAlignment = 0 := h4
+    rw [S.align] at h4
     have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega
     have hpcl : pc < C.length := (List.getElem?_eq_some_iff.1 hC).1
     have hM := mid_of_rel hl hR

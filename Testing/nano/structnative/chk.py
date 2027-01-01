@@ -39,8 +39,8 @@ def nano(W):
         v=dict(l.split(" ",1) for l in o.stdout.strip().split("\n"))
         for n,x in v.items():
             if x!="LOWERED": continue
-            p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.low",f"{W}/{n}.bin","1900"],capture_output=True,text=True); assert "a0 = 0 " in p.stderr or "a0 = 1 " in p.stderr,(W,n,p.stderr)
-            v[n]="ACCEPT" if "a0 = 0 " in p.stderr else "REJECT later"
+            p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.low",f"{W}/{n}.bin","1900"],capture_output=True,text=True); assert "status 0 " in p.stderr or "nano: program refused" in p.stderr,(W,n,p.stderr)
+            v[n]="ACCEPT" if "status 0 " in p.stderr else "REJECT later"
         return v
     o=subprocess.run([S+"/flat",W],capture_output=True,text=True,env=ENV,timeout=1200)
     assert o.returncode==0,(o.stdout+o.stderr)[-2000:]
@@ -48,10 +48,10 @@ def nano(W):
     # the compiler itself (B2.bin on nanorun): it accepts exactly the programs that have a term (`emitXs`)
     for n,x in v.items():
         p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.src",f"{W}/{n}.bin","1900"],capture_output=True,text=True)
-        assert "a0 = 0 " in p.stderr or "a0 = 1 " in p.stderr,(W,n,p.stderr)
+        assert "status 0 " in p.stderr or "nano: program refused" in p.stderr,(W,n,p.stderr)
         # OWN=1 (programs with buffers): the ownership stage, which `emitXs` does not have, may refuse more
-        if OWN and x=="ACCEPT" and "a0 = 1 " in p.stderr: v[n]="REJECT own"
-        elif ("a0 = 0 " in p.stderr)!=(x=="ACCEPT"): v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
+        if OWN and x=="ACCEPT" and "nano: program refused" in p.stderr: v[n]="REJECT own"
+        elif ("status 0 " in p.stderr)!=(x=="ACCEPT"): v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
     for n,x in v.items():
         if x=="ACCEPT": r=open(f"{W}/{n}.rec").read(); t=open(f"{W}/{n}.src").read(); e=records(t); assert r==e or r==records(t,True),(W,n,"type records",r,"the text says",e)
     bad=[(n,x) for n,x in v.items() if "DISAGREE" in x]; assert not bad,(W,bad[:5])
@@ -60,7 +60,7 @@ def machine(W,n):
     r=[]
     for k,i in enumerate(INS):
         a,b=f"{W}/{n}.i{k}",f"{W}/{n}.o{k}"; open(a,"wb").write(bytes(i))
-        p=subprocess.run([S+"/nanorun",f"{W}/{n}.bin",a,b],capture_output=True,text=True); assert re.search(r"a0 = [01]\b",p.stderr),(W,n,p.stderr)
+        p=subprocess.run([S+"/nanorun",f"{W}/{n}.bin",a,b],capture_output=True,text=True); assert "status 0 " in p.stderr,(W,n,p.stderr)
         r.append(str(list(open(b,"rb").read())))
     return r
 def lean1(a):

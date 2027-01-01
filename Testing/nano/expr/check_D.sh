@@ -28,7 +28,7 @@ chk() {  # chk NAME SRC... : D.bin's text = decProg's text for each source emitS
   done
   echo "$n: D.bin = decProg on $k sources"
 }
-# C's own text: E's output is 601 KB, over D's limit (status -2: nano's buffer capacity), so D.bin gets it in two halves of the defs.  The names D invents
+# C's own text: E's output is 601 KB, over D's limit (status -105: nano's buffer capacity), so D.bin gets it in two halves of the defs.  The names D invents
 # (`zzz0`) have one z more than any name of the text it gets, so their number of z is not compared.  An empty output of D.bin fails.
 Testing/scripts/lean_run.sh $D/dec_ref.lean -o $W $V/self_S_input.txt 2>/dev/null | tail -1
 $QRV $W/shim_rv $W/E.bin < $V/self_S_input.txt 2> /dev/null > $W/C.e
@@ -38,7 +38,7 @@ z() { sed -E 's/\bzz+([0-9])/zz\1/g' "$1"; }
 cmp <(z $W/C.out) <(z $W/0.src) || { echo "FAIL C: D.bin's text differs from decProg"; exit 1; }
 echo "C: D.bin = decProg on $(grep -c '^def ' $W/C.out) defs, in two halves"
 # E's own text is no longer a D input: since E carries the desugarer (Dsg) its S text is 521 KB and D.bin stops with
-# status -2 (nano's buffer capacity) on the whole text; every def of it decodes alone (Testing/notes/GATERV.md)
+# status -105 (nano's buffer capacity) on the whole text; every def of it decodes alone (Testing/notes/GATERV.md)
 chk D $W/D.src
 chk examples $W/set/ex/*.src
 chk fuzz $W/set/fz/*.src
