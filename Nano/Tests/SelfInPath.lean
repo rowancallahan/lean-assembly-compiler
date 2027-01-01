@@ -578,11 +578,17 @@ theorem g49a (ms : List Fn) (G48 : Fn) (h48 : ms[85]? = some G48)
   simp [PC.b86, ev, evL, NanoMain.val, prim, push, κC, h48, e48, bind, Except.bind, pure, Except.pure]
 theorem X49a : F [] 86 PC.d86 [] = .ok [.b [1]] := g49a _ _ (cal 85 86 PC.d85 rfl) X48
 
-theorem g49 (ms : List Fn) (G49a : Fn) (h49a : ms[86]? = some G49a) (e49a : G49a [] = .ok [.b [1]]) :
+/-! no lone carriage return in no input (`l40` at fuel 0) -/
+theorem X49b : F [] 87 PC.d87 [.w 0, .w 0] = .ok [.w 1] := by
+  refine defMean_loop_ok (z := PC.z87) (s := PC.s87) rfl rfl (by decide) rfl ?_
+  simp [loopRun, PC.z87, ev, NanoMain.val]
+
+theorem g49 (ms : List Fn) (G49a G49b : Fn) (h49a : ms[86]? = some G49a) (e49a : G49a [] = .ok [.b [1]])
+    (h49b : ms[87]? = some G49b) (e49b : G49b [.w 0, .w 0] = .ok [.w 1]) :
     defMean [] κC ms PC.d88 [] = .ok [.w 1] := by
   simp only [defMean, PC.d88]
-  simp [PC.b88, ev, evL, NanoMain.val, prim, binop, setSlots, h49a, e49a, bind, Except.bind, pure, Except.pure]
-theorem X49 : F [] 88 PC.d88 [] = .ok [.w 1] := g49 _ _ (cal 86 88 PC.d86 rfl) X49a
+  simp [PC.b88, ev, evL, NanoMain.val, prim, binop, setSlots, h49a, e49a, h49b, e49b, bind, Except.bind, pure, Except.pure]
+theorem X49 : F [] 88 PC.d88 [] = .ok [.w 1] := g49 _ _ _ (cal 86 88 PC.d86 rfl) X49a (cal 87 88 PC.d87 rfl) X49b
 
 theorem g233 (ms : List Fn) (G49 G14 G28 G122 G160 G232 G339 : Fn) (h49 : ms[88]? = some G49) (e49 : G49 [] = .ok [.w 1])
     (h14 : ms[90]? = some G14) (h28 : ms[480]? = some G28)
