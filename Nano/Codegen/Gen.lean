@@ -6,7 +6,7 @@ base (read-only: [a2] = caller ra, [a2+8] = caller s0, heap from a2+16).  A def:
 then `jal ra`; the callee pushes ra, s0, sets s0, reserves the locals; slot k < npw at s0+16+8(npw-1-k), slot k ≥ npw at
 s0-8(k-npw+1); the result (nres words) is copied down over the args, t6 just below it.  Fuel loops: fuel = slot 0,
 `CONTINUE` = compute the whole new state, then commit, then jump to the head.  Word 0 jumps to the start code; words
-1–5 = out of memory (a0 = −12), 6–10 = capacity (a0 = −2).  Any unsupported form, frame over 250 words or jump beyond
+1–5 = out of memory (a0 = −12), 6–10 = capacity (a0 = −105).  Any unsupported form, frame over 250 words or jump beyond
 ±1 MiB ⇒ the EMPTY output. -/
 import Nano.Main.Chain
 set_option linter.unusedVariables false
@@ -30,9 +30,9 @@ def g_255 : UInt64 := 255
 def g_1023 : UInt64 := 1023
 def g_4095 : UInt64 := 4095
 def g_901 : UInt64 := g_0 - 1
-def g_902 : UInt64 := g_0 - 2
 def g_912 : UInt64 := g_0 - 12
 def g_934 : UInt64 := g_0 - 34
+def g_9105 : UInt64 := g_0 - 105
 def g_908 : UInt64 := g_0 - 8
 def g_999 : UInt64 := 2097152
 /-- 2^63: the bias of the signed compare idiom `b + 2^63 < a + 2^63` (A2') -/
@@ -178,7 +178,7 @@ def g33 (p : UInt64) : UInt64 :=
 def g34a (o : Buf) : Buf :=
   let o1 := g83 (g83 (g83 (g83 (g83 (g83 o 0) (g10 10 0 g_912)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
     (g2 g_103 0 0 1 0);
-  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_9105)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 
 /-- a4 = the heap's start, a5 = the head of the free blocks of the smallest size, t2 = their room, 4 -/
 def g34h (o : Buf) : Buf := g83 (g83 (g83 (g83 o (g11 14 30 g_908)) (g1 32 0 14 30 14)) (g10 15 14 0)) (g10 7 0 4)

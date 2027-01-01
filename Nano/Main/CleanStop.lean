@@ -8,8 +8,8 @@ import Nano.SelfHost.Bridge.TopOk
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
 
-/-- the status of a run that stopped at the buffer capacity: −2 (`oomFlag`, out of work memory, is −12) -/
-def capStatus : UInt64 := 0xFFFFFFFFFFFFFFFE
+/-- the status of a run that stopped at the buffer capacity: −105, Linux's `ENOBUFS` negated (`oomFlag`, out of work memory, is −12) -/
+def capStatus : UInt64 := 0xFFFFFFFFFFFFFF97
 /-- the status of a run whose output is longer than the output block: −34 (`outputFlag`) -/
 def roomStatus : UInt64 := 0xFFFFFFFFFFFFFFDE
 
@@ -41,7 +41,7 @@ def EndsWith (machine : Machine) (startState : machine.State) (call : Call) (out
 /-- **every run of a compiled program, by its reference semantics `Sem` and its work memory** (`ld`: the machine's
 loader contract, `True` where there is none). For a correctly started run:
 * too little work memory: a clean stop with status −12, whatever `Sem` says;
-* enough work memory and `Sem` stops at the capacity: a clean stop with status −2;
+* enough work memory and `Sem` stops at the capacity: a clean stop with status −105;
 * enough work memory and `Sem` gives `out`: `out` has at most as many bytes as the work memory has words; if it fits the output block the run ends
   normally with `out`, else it is a clean stop with status −34. -/
 def CompileOutcome (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)

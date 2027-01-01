@@ -119,30 +119,37 @@ Each machine states which return addresses its callers can have: every address o
 * Can be met: `x86_start_odd` (a correct start on x86-64 that returns to an odd address).
 * No conclusion changes, so there is nothing to plant. On x86-64 the theorem now covers more callers.
 
-## 3. An output that does not fit its block (new lines, not seen by the owner yet)
+## 3. Too little work memory, or an output that does not fit its block
 
-Until now Spec said nothing at all about this case. Now: the code returns, says so, and leaves the output block and all other memory outside the work block alone.
+The owner, 2027-01-01: "yes those errors are allowed", separate error types, with standard numbers. Until now Spec promised nothing for an output that is too long, and for too little work memory only the number. Now: the code returns, says which of the two it is, and leaves the output block and all other memory outside the work block alone.
 
 ```diff
 # Spec/Alloc.lean
-+/-- The reported value for an output that is longer than its block. -/
-+def outputFlag : UInt64 := 0xFFFFFFFFFFFFFFFD
-+
+-/-- The reported out-of-memory value. -/
+-def oomFlag : UInt64 := 0xFFFFFFFFFFFFFFFF
++/-- The reported value for too little work memory: -12, POSIX `ENOMEM` negated, as a kernel returns it (12 on Linux, FreeBSD and macOS). -/
++def oomFlag : UInt64 := 0xFFFFFFFFFFFFFFF4
 ```
 
-The number that is reported: -3.
+```diff
+# Spec/Alloc.lean
++/-- The reported value for an output that is longer than its block: -34, POSIX `ERANGE` negated (34 on Linux, FreeBSD and macOS). -/
++def outputFlag : UInt64 := 0xFFFFFFFFFFFFFFDE
+```
+
+Too little work memory is reported as -12 (it was -1), an output longer than its block as -34. These are POSIX's `ENOMEM` and `ERANGE`, negated as a kernel returns them; 12 and 34 are the same on Linux, FreeBSD and macOS.
 
 ```diff
 # Spec/Alloc.lean
-+/-- The output does not fit its block: the code returns, reports this (or that it is out of memory) and length 0, and changes
-+no memory outside the work block. -/
++/-- The work memory is too small or the output does not fit its block: the code returns, reports which (out of memory first)
++and length 0, and changes no memory outside the work block. -/
 +def CompileReports {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
 +  ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
 +    (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
 +    compile program = some compiled →
 +    Computes program f encodeInput encodeOutput →
 +    StartCorrect machine startState call compiled.code (encodeInput argument) →
-+    call.outputLength < (encodeOutput (f argument)).length →
++    (call.workLength < memoryNeeded compiled (encodeInput argument) ∨ call.outputLength < (encodeOutput (f argument)).length) →
 +    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
 +      (machine.observe finishState).register machine.mapping.status =
 +        (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧
@@ -152,7 +159,7 @@ The number that is reported: -3.
 +      KeptRegisters machine startState finishState ∧ machine.configured finishState
 ```
 
-If the output is longer than its block, the code returns to the caller with -3 (or with -1 if the work memory was too small as well), reports length 0, and has changed no memory outside the work block.
+If the work memory is too small, or the output is longer than its block, the code returns to the caller with -12 or -34 (-12 if both are true), reports length 0, and has changed no memory outside the work block.
 
 ```diff
 # Spec/Loader.lean
@@ -165,7 +172,7 @@ If the output is longer than its block, the code returns to the caller with -3 (
 +    Computes program f encodeInput encodeOutput →
 +    StartCorrect machine startState call compiled.code (encodeInput argument) →
 +    LoaderMaps X W startState call compiled.code →
-+    call.outputLength < (encodeOutput (f argument)).length →
++    (call.workLength < memoryNeeded compiled (encodeInput argument) ∨ call.outputLength < (encodeOutput (f argument)).length) →
 +    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
 +      (machine.observe finishState).register machine.mapping.status =
 +        (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧
@@ -177,9 +184,11 @@ If the output is longer than its block, the code returns to the caller with -3 (
 
 The same for machines that also ask for page permissions (ARM, x86-64).
 
-* Can be met: `compileC_long`, `compileNano_long`, `compileNanoX86_long` (the copy program, any input that is not empty, an output block of no bytes: the start exists and the run ends with -3).
-* Planted: `compileC_other_refused`, `compileNano_other_refused`, `compileNanoX86_other_refused` (the same statement with 0, "all is well", or with -1, "out of memory", in place of -3 is false).
-* Not covered: when the work memory is too small and the output **would** fit, `CompileRuns` still allows half an answer in the output block. Nano leaves it alone (`nano_stop_memory`), but Spec does not say so. This was not asked for.
+* Can be met, output too long: `compileC_long`, `compileNano_long`, `compileNanoX86_long` (the copy program, any input that is not empty, an output block of no bytes: the start exists and the run ends with -34).
+* Can be met, work memory too small: `compileC_small`, `compileNano_small`, `compileNanoX86_small` (the copy program, every input, an output block that fits exactly, no work memory: the start exists and the run ends with -12).
+* Planted: `..._other_refused` and `..._small_other_refused` for each compiler: the same statement with 0 ("all is well"), with the other of the two numbers, or with the OLD number (-3, -1) is false.
+* Outside Spec, for completeness: the stop at a full list, which no run on the three machines can reach, is -105 (Linux's `ENOBUFS`; it was -2).
+* Not covered: that the computer cannot give a work block at all. Compiled code only knows the block it is given; that error belongs to the program that calls it.
 
 ## 4. Four programs that a compiler has to serve (A1)
 
@@ -263,6 +272,21 @@ The work memory that must be enough: 64 KiB and 64 bytes for each input byte.
 
 Each of the four means what is written beside it, is accepted, and needs no more than that.
 
+One pinned statement more, beside the headline of each machine (RISC-V shown; ARM and x86-64 have `CompileCorrectLoaded` in front). `nano_theorem` itself keeps its words.
+
+```lean
+theorem compileC_correct_serves : (CompileCorrect riscv compileC) ∧ (CompileServes compileC SrcC.mk)
+```
+
+```diff
+# Testing/scripts/headline_statements.txt
++## MemBound.compileC_correct_serves 2506504080
++Proven.Top.Alloc.CompileCorrect Proven.Top.riscv NanoMain.compileC ∧ Proven.Top.Alloc.CompileServes NanoMain.compileC NanoMain.SrcC.mk
++
+```
+
+The line above as Lean prints it, compared by every gate. It protects only the listed programs (WEIRD.md F2 to F4).
+
 * It protects **only the listed programs**. Every other program may still be refused, or be said to need too much memory. A compiler that knows these four and nothing else would pass.
 * It says nothing about what the code does. So it always stands beside `CompileCorrect`: `compileC_correct_serves`, `compileNano_correct_serves`, `compileNanoX86_correct_serves` state both together.
 * Can be met: those three theorems; `compileC_ends`, `compileNano_ends`, `compileNanoX86_ends` (each program really runs in that memory and ends with its answer).
@@ -309,12 +333,75 @@ A step of a proof; no statement changes.
 
 Comment only.
 
+```diff
+# Main/CleanStop.lean
+-* `nano_stop_capacity`: at the capacity, a clean stop with status −2;
+-* `nano_stop_memory`: with too little work memory, a clean stop with status −1;
++* `nano_stop_capacity`: at the capacity, a clean stop with status −105;
++* `nano_stop_memory`: with too little work memory, a clean stop with status −12;
+-* `nano_outcome_full`: the same as one list of ends, each with its state; an output longer than its block is a clean stop with status −3.
++* `nano_outcome_full`: the same as one list of ends, each with its state; an output longer than its block is a clean stop with status −34.
+-/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −1, −2 and −3 -/
++/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −12, −105 and −34 -/
+-semantics stops at the buffer capacity on this input (`NoCap` fails), then the run returns to the caller with status −2
++semantics stops at the buffer capacity on this input (`NoCap` fails), then the run returns to the caller with status −105
+-returns to the caller with status −1 and output length 0. It changes no byte outside the work block, so the output
++returns to the caller with status −12 and output length 0. It changes no byte outside the work block, so the output
+-* it has too little work memory, and stops cleanly with status −1;
+-* it hits the buffer capacity, and stops cleanly with status −2;
++* it has too little work memory, and stops cleanly with status −12;
++* it hits the buffer capacity, and stops cleanly with status −105;
+-  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −3: the output block is as before.
++  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −34: the output block is as before.
+-or stops cleanly with no output: with status −3 if the output is longer than its block, else with status −2 or −1. No case is left open. -/
++or stops cleanly with no output: with status −34 if the output is longer than its block, else with status −105 or −12. No case is left open. -/
+-/-- **every run, where no list can be full**: `nano_outcome` without the case of status −2 -/
++/-- **every run, where no list can be full**: `nano_outcome` without the case of status −105 -/
+-/-- **the right answer or a visible stop, where no list can be full**: `nano_outcome_full` without the case of status −2 -/
++/-- **the right answer or a visible stop, where no list can be full**: `nano_outcome_full` without the case of status −105 -/
+```
+
+```diff
+# Main/JointCloseRV.lean
+-/-- **the memory stop on Sail RISC-V** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −1,
++/-- **the memory stop on Sail RISC-V** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −12,
+-/-- **every run on Sail RISC-V** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
+-output main denotes: in the output block if it fits, else a clean stop with status −3 -/
++/-- **every run on Sail RISC-V** (`Joint.nano_outcome_nf`): a clean stop with status −12, or the
++output main denotes: in the output block if it fits, else a clean stop with status −34 -/
+-or stops cleanly, with status −3 if that output is longer than its block, else with status −1 -/
++or stops cleanly, with status −34 if that output is longer than its block, else with status −12 -/
+```
+
+```diff
+# Main/JointCloseDM.lean
+-/-- **the memory stop on DeepMind ARM** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −1,
++/-- **the memory stop on DeepMind ARM** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −12,
+-/-- **every run on DeepMind ARM** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
+-output main denotes: in the output block if it fits, else a clean stop with status −3 -/
++/-- **every run on DeepMind ARM** (`Joint.nano_outcome_nf`): a clean stop with status −12, or the
++output main denotes: in the output block if it fits, else a clean stop with status −34 -/
+-or stops cleanly, with status −3 if that output is longer than its block, else with status −1 -/
++or stops cleanly, with status −34 if that output is longer than its block, else with status −12 -/
+```
+
+```diff
+# Main/JointCloseX86.lean
+-/-- **the memory stop on Kraken x86-64** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −1,
++/-- **the memory stop on Kraken x86-64** (`Joint.nano_stop_memory`): too little work memory: the run returns with status −12,
+-/-- **every run on Kraken x86-64** (`Joint.nano_outcome_nf`): a clean stop with status −1, or the
+-output main denotes: in the output block if it fits, else a clean stop with status −3 -/
++/-- **every run on Kraken x86-64** (`Joint.nano_outcome_nf`): a clean stop with status −12, or the
++output main denotes: in the output block if it fits, else a clean stop with status −34 -/
+-or stops cleanly, with status −3 if that output is longer than its block, else with status −1 -/
++or stops cleanly, with status −34 if that output is longer than its block, else with status −12 -/
+```
+
+Comments only: the new numbers.
+
 The headline theorems keep their words. The words `StartCorrect`, `Finishes`, `StopsWith` and `EndsWith` in them now have the new meaning: `RunsTo`, without `Halted`.
 
-## State when this was written (2026-12-31, 22:20 UTC)
+## State when this was written (2027-01-01, 01:00 UTC)
 
-* Proved for RISC-V with these exact lines: 1, 2 and 3 (`C_correctLO`, `C_runsO`, `C_reportsO`). 4 was proved for RISC-V before 2 and 3 came in; it is being built again.
-* Proved with these exact lines, for no particular machine: `second_visit_out`, `refuses_all_out`, `any_code_out`.
-* Proved before 2 and 3 came in: `riscv_return_nop`, `x86_return_nop`, `copy_runs`, `planted_copy`, `compileC_wrong_refused`.
-* Written, NOT yet proved with these lines: everything for ARM and for the x86-64 compiler, `x86_start_odd`, the `..._long`, `..._other_refused` and `..._correct_serves` theorems, the headline files.
-* `headline_statements.txt` is not renewed yet.
+* Everything here stands complete in a local commit; no file under Spec is changed on a pushed branch.
+* The long builds with the final lines are running. Before the new numbers and the wider section 3, sections 1, 2 and 4 and the narrower 3 were proved for the release compilers of all three machines, and `CompileServes` with its witnesses for RISC-V.

@@ -7073,9 +7073,9 @@ def g_255 : UInt64 := 255
 def g_1023 : UInt64 := 1023
 def g_4095 : UInt64 := 4095
 def g_901 : UInt64 := g_0 - 1
-def g_902 : UInt64 := g_0 - 2
 def g_912 : UInt64 := g_0 - 12
 def g_934 : UInt64 := g_0 - 34
+def g_9105 : UInt64 := g_0 - 105
 def g_908 : UInt64 := g_0 - 8
 def g_999 : UInt64 := 2097152
 /-- 2^63: the bias of the signed compare idiom `b + 2^63 < a + 2^63` (A2') -/
@@ -7220,7 +7220,7 @@ def g33 (p : UInt64) : UInt64 :=
 def g34a (o : Buf) : Buf :=
   let o1 := g83 (g83 (g83 (g83 (g83 (g83 o 0) (g10 10 0 g_912)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
     (g2 g_103 0 0 1 0);
-  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_9105)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 
 /-- a4 = the heap's start, a5 = the head of the free blocks of the smallest size, t2 = their room, 4 -/
 def g34h (o : Buf) : Buf := g83 (g83 (g83 (g83 o (g11 14 30 g_908)) (g1 32 0 14 30 14)) (g10 15 14 0)) (g10 7 0 4)

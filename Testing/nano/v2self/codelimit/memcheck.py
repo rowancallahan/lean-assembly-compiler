@@ -25,11 +25,11 @@ def one(j):
         c = f"{T}/{k}.{v}"; b = comp(v, f)
         if not b: res.append(None); continue
         open(c, "wb").write(b); full = run(c, ip, HI, k)
-        if full[0] == "-1": res.append((full, HI)); continue
+        if full[0] == "-12": res.append((full, HI)); continue
         lo, hi = 2, HI // 8                     # in words: fails at lo, runs at hi
         while hi - lo > 1:
             m = (lo + hi) // 2
-            if run(c, ip, 8 * m, k)[0] == "-1": lo = m
+            if run(c, ip, 8 * m, k)[0] == "-12": lo = m
             else: hi = m
         assert run(c, ip, 8 * hi, k) == full; res.append((full, 8 * hi))
     return j, res

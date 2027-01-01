@@ -118,7 +118,7 @@ for n in (CAP // 2 - 1, CAP // 2, CAP // 2 + 1):
     rc_p, out_p, st_p = run_pipe(RV + [str(T / 'rev.rv')], data, chunked=True, seed=n)
     rc_a, out_a, st_a = run_pipe(ARM + [str(rev_arm)], data, chunked=True, seed=n + 1)
     ok = nr[2] is not None and out_p == nr[2] and out_a == nr[2] and nr[2] == data[::-1] and st_p == st_a == nr[1]
-    check(f'reverse n={n} (exact output length {n})', ok or nr[1] == -2 and rc_p == rc_a == 1,
+    check(f'reverse n={n} (exact output length {n})', ok or nr[1] == -105 and rc_p == rc_a == 1,
           f'nanorun st={nr[1]} rv st={st_p} arm st={st_a} len={len(out_p)}')
 
 # D. stdout to a file vs a pipe; stdout to /dev/full (must not report success)

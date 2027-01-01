@@ -1,6 +1,6 @@
 /* shim_min_arm: freestanding AArch64 Linux shim, no libc.  Usage: shim_min_arm CODE.bin IN OUT
    Build: aarch64-linux-gnu-gcc -O2 -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector shim_min_arm.c -o shim_min_arm
-   Same contract and exit codes as shim_arm.c (0 ok, 1 code reported -1/-2, 2 setup, 3 write failed). Linux only. UNPROVEN GLUE. */
+   Same contract and exit codes as shim_arm.c (0 ok, 1 code reported -12/-105/-34, 2 setup, 3 write failed). Linux only. UNPROVEN GLUE. */
 enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30, GUARD = 65536 };
 
 static long sys(long n, long a, long b, long c, long d, long e, long f) {

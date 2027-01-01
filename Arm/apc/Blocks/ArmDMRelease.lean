@@ -12,7 +12,7 @@ theorem C_correct_native_release_armDM :
 theorem C_runs_native_release_armDM :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNano := C_runs_nano_armDM JT.stepOK
 
-/-- **every run of the native code on DeepMind ARM** (the generic `C_outcome_g`): a clean stop with status −12 or −2, or
+/-- **every run of the native code on DeepMind ARM** (the generic `C_outcome_g`): a clean stop with status −12 or −105, or
 the output; proved on the proof-side machine and moved to the Spec machine by `obs_spec`, as `armDM_lift` -/
 theorem C_outcome_native_release_armDM :
     CompileOutcome Proven.Top.armDM (fun s call code _ => LoaderMaps ArmDMExecutable ArmDMWritable s call code) compileNano :=

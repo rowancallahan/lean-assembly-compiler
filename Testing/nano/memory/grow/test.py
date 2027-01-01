@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """test.py WORKDIR: lists that grow (Testing/notes/GROWING_LISTS.md): the compiled programs of programs/ give Lean's own values on RISC-V, ARM and x86-64, for lists of
 0 .. 40 numbers, around every power of two and beyond 2^21; and with EVERY amount of work memory from nothing to a bit more than enough they stop with status -12 or give
-that value, once for all; nothing outside the work block and the output is written, the work block is full of rubbish at the start.  A status of -2 is an error everywhere: it
+that value, once for all; nothing outside the work block and the output is written, the work block is full of rubbish at the start.  A status of -105 is an error everywhere: it
 cannot happen in 4 GB.  long.lean: an output of 0 to 2^24 + 3 bytes through the shims, which must have room for it.  `test.py WORKDIR CODE quick`: another compiler, RISC-V only, the short lists (grow_planted.py).  ARM twice: `arm` = the RISC-V code
 through rv2arm, `dm` = the compiler of `nano_theorem_dm` (`genNano`: Nano/Codegen/JArm, JArmTop), as a native program.  Run from the repo root; UNPROVEN test glue."""
 import os, random, re, subprocess, sys

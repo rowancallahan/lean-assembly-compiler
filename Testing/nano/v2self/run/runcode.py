@@ -4,7 +4,7 @@ A compiler that refuses a text and one that crashed, was killed, ran out of memo
 exits with 0 and says status 1 (run/shim/shim_*.c: `status 1, 0 output bytes`; run/nanorun.c: `a0 = 1 .. a1 = 0`).  Anything else raises Crash.
   compiled(cmd, src)            cmd = [qemu, shim, compiler code]: the code, or None if the compiler refuses src
   output(cmd, inp)              the output bytes of a program; it must end with status 0 or 1
-  run(cmd, inp)                 (status, bytes) of a program that may stop (-12 out of memory, -2 capacity)
+  run(cmd, inp)                 (status, bytes) of a program that may stop (-12 out of memory, -105 capacity)
   nanorun(exe, code, i, o)      the same as run, for the interpreter with files; nanorun_compiled(exe, code, src file, out file) as compiled
   native(exe, src)              as compiled, for a compiler built by Lean or cc (no status line): exit code 0
 Command line, for shell scripts: `runcode.py CMD.. < SRC > CODE` prints accept or reject on stderr, exit 0; a crash is exit 1.
@@ -28,8 +28,8 @@ def verdict(st, code, what):
     raise Crash(f"the compiler stopped with status {st}, {len(code)} bytes: {what}")
 def compiled(cmd, src, timeout=600): return verdict(*run(cmd, src, timeout), cmd)
 def ga_stopped(good, ga):
-    """the code of the unproved generator GenArm ends with status -12 or -2 and no output where nano's proved code goes on: GenArm gives every list one block of 16 MB"""
-    return good[0] in (0, 1) and ga[0] in (-12, -2) and ga[1] == b""
+    """the code of the unproved generator GenArm ends with status -12 or -105 and no output where nano's proved code goes on: GenArm gives every list one block of 16 MB"""
+    return good[0] in (0, 1) and ga[0] in (-12, -105) and ga[1] == b""
 def ga_few(stopped, accepted):
     """so that such stops cannot hide everything: at most one, or 5 % of the accepted programs"""
     assert stopped <= max(1, accepted // 20), f"GenArm's code stopped in {stopped} of {accepted} accepted programs"

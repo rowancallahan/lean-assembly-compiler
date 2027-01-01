@@ -36,7 +36,7 @@ IN WORDS
   if nat: print_(f'''
 THIS PROGRAM COMPUTES WITH `Nat` / `Int`, OR RECURSES IN A WAY NANO HAS NO LOOP FOR
   Each number is one 64-bit word. If a result does not fit, or a recursion takes 2^64 steps, the program stops with status -12 and no output: it fills a list until the work memory is full.
-  The second part of the theorem says: a correctly started run stops with -12 (too little work memory), or stops with -2 (`NoCap` fails), or ends
+  The second part of the theorem says: a correctly started run stops with -12 (too little work memory), or stops with -105 (`NoCap` fails), or ends
   with exactly `{m} input` (if that fits the output block). So an output is never wrong.
   NOT PROVED: that it stops only when a number does not fit. A program that always stops would satisfy the theorem too.''')
   if not full: print_(f'''

@@ -267,7 +267,7 @@ other numeric component occurs in the emitted names).
 >
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
-> (`NoCap` fails; proved impossible on the three machines) returns with status -2, one that lacks work memory returns with status −12, one whose output is longer than its
+> (`NoCap` fails; proved impossible on the three machines) returns with status -105, one that lacks work memory returns with status −12, one whose output is longer than its
 > block returns with status −34; all report output length 0, change only the work block and keep the kept registers. Every correctly
 > started run ends with the output main denotes and status 0 or 1, or stops in one of these ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).

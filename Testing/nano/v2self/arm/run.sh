@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh prog input output : run a program on ARM. prog is a .lean file (compiled first) or ARM code from compile.sh.
-# Prints the status line (0 ok, 1 ok + empty, -12 out of work memory, -2 buffer capacity) on stderr. UNPROVEN glue.
+# Prints the status line (0 ok, 1 ok + empty, -12 out of work memory, -105 buffer capacity) on stderr. UNPROVEN glue.
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 [ $# -eq 3 ] || { echo "usage: run.sh prog.lean|prog.arm input output" >&2; exit 2; }

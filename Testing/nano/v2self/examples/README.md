@@ -23,7 +23,7 @@ Testing/nano/v2self/examples/run_examples.sh my.lean      # your own program
 ```
 
 One line per program: input and output in hex, the run's exit status and status line (`status 0` ok, `1` ok with
-empty output, `-1` out of work memory, `-2` buffer capacity), then `exp:OK` (output = the program's `-- expect` line) and
+empty output, `-12` out of work memory, `-105` buffer capacity), then `exp:OK` (output = the program's `-- expect` line) and
 `sem:OK` (output = `semrun`'s output). Exit status 1 if anything differs.
 
 Needs: `riscv64-linux-gnu-gcc` and `qemu-riscv64` (Debian/Ubuntu: `gcc-riscv64-linux-gnu qemu-user-static`).
@@ -93,7 +93,7 @@ Out of date.  Accepted since then: comments, `&&` `||` `!` and all comparisons (
 - everything else of Lean: `match` (other than the fuel pattern), `fun`, `where`, `namespace`, `open`, strings,
   other types, recursion that is not the fuel pattern, a self call that is not the last thing in its branch.
 
-Limits: input at most 2^20 bytes, output at most 2 MiB in `nanorun`; buffers have a fixed capacity (status `-2`).
+Limits: input at most 2^20 bytes, output at most 2 MiB in `nanorun`; buffers have a fixed capacity (status `-105`).
 
 ## Result here (Linux x86-64, B2 sha256 `bb5558a5…`, Lean 4.29.0)
 

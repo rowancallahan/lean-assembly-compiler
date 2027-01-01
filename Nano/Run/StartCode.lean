@@ -71,7 +71,7 @@ def startJ (S w : Nat) : List J :=
 
 /-- the words 1 .. of every program: the two exits, `giveT` at word 11, `headT` and `takeT` at word 25, `growT` at word 53, `initT` at word 100 -/
 def stubT : List J :=
-  [.addi 10 0 (-12), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
+  [.addi 10 0 (-12), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-105), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
   giveT ++ headT ++ takeT 1 29 ++ growT 53 ++ initT
 
 /-- the stubs (word 0 = the jump to the start code at word S) -/
@@ -81,7 +81,7 @@ theorem takeT_len : (takeT 1 29).length = 24 := by decide +kernel
 theorem growT_len : (growT 53).length = 47 := by decide +kernel
 
 theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C := by
-  have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-12), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
+  have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-12), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-105), .addi 11 0 0, .ld 1 12 0,
     .ld 8 12 8, .jalr 0 1] ++ giveT) ++ headT ++ takeT 1 29 ++ growT 53 ++ initT) := h
   exact ⟨by simpa using h'.left.left.left.left.right, by simpa [giveT, sizeT, headT] using h'.left.left.left.right, by simpa [giveT, headT, sizeT] using h'.left.left.right,
     by simpa [giveT, headT, sizeT, takeT_len] using h'.left.right, by simpa [giveT, headT, sizeT, takeT_len, growT_len] using h'.right⟩

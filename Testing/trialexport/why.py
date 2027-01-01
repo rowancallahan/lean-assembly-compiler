@@ -44,8 +44,8 @@ def why(text, nr, cache):
         os.rename(d + '.tmp', d + '.bin')
     st, code = run(nr, V + '/B2.bin', text, text + '.whycode')
     if os.path.exists(text + '.whycode'): os.remove(text + '.whycode')
-    if st == -1: return 'the compiler ran out of work memory (1 GB)'
-    if st == -2: return 'the compiler reached its buffer capacity'
+    if st == -12: return 'the compiler ran out of work memory (1 GB)'
+    if st == -105: return 'the compiler reached its buffer capacity'
     if code: return 'it does give code'
     bad = bad_names(text)
     if bad: return 'a def may not have this name: ' + ', '.join(bad) + '. Rename it'

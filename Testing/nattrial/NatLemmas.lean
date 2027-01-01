@@ -10,7 +10,7 @@ namespace NatTrial
 /-- **the right answer or a visible stop**: on every machine, for every compiler with `CompileOutcome` that accepts `src`, every correctly
 started run does one of these things:
 * it has less work memory than the program needs on this input, and stops cleanly with status -12 and output length 0;
-* the reference semantics hits the buffer capacity on this input, and the run stops cleanly with status -2 and output length 0;
+* the reference semantics hits the buffer capacity on this input, and the run stops cleanly with status -105 and output length 0;
 * `f input` has at most an eighth of the work block's bytes. If it fits the output block, the run ends normally with exactly `f input` there; if not, it stops cleanly with
   status -34 and output length 0, and the output block is as before. -/
 def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=

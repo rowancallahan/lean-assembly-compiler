@@ -1,7 +1,7 @@
 /- The generic host lift, part 4 (over any general target `GTarget`): the out-of-memory returns.  `stub_run`: the stub
 `addi a0, x0, imm; addi a1, x0, 0; ld ra, 0(a2); ld s0, 8(a2)` as a machine run (the two `addi` by `addi_ok` between anchors, the two `ld` as one
 safe J run between anchors, so a target may fuse them); `host_stop`: main stops (out of room, or at the buffer
-capacity), the run reaches that stop's stub and returns with its status (−12 or −2) and output length 0, memory changed
+capacity), the run reaches that stop's stub and returns with its status (−12 or −105) and output length 0, memory changed
 only in the work block; `host_tiny`: the same (−12) for a work block of fewer than 240 usable bytes. -/
 import Nano.Run.HostOk
 namespace JT
@@ -48,9 +48,9 @@ theorem stub_run (L : T.Laws) {K : LayW} {Cj : List J} {I : Img} {s0 s : T.M.Sta
 
 theorem oomFlag_eq : UInt64.ofInt (-12) = oomFlag := by decide
 
-/-- the status value of a stop: −2 at the buffer capacity, −12 out of work memory -/
+/-- the status value of a stop: −105 at the buffer capacity, −12 out of work memory -/
 def stopImm : Fail → Int
-  | .cap => -2
+  | .cap => -105
   | _ => -12
 
 /-- **from the first word of a stop back to the caller**: `b` is the word at which `exitT imm` begins -/

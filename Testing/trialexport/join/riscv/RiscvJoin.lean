@@ -17,8 +17,8 @@ theorem on_riscv {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeCom
     ∃ finish, Finishes riscv start call (f input) finish :=
   h riscv compileC C_correctLO code input start call ⟨compiled, capacity, started, memory, fits⟩
 
-/-- **the right answer or a visible stop, on RISC-V** (programs with `Nat` / `Int`): too little work memory and a stop with -1; or the capacity is
-reached and a stop with -2; or `f input` is longer than the output block and a stop with -3; or exactly `f input` -/
+/-- **the right answer or a visible stop, on RISC-V** (programs with `Nat` / `Int`): too little work memory and a stop with -12; or the capacity is
+reached and a stop with -105; or `f input` is longer than the output block and a stop with -34; or exactly `f input` -/
 theorem on_riscv_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h : NatTrial.RightOrStops src f)
     (code : CompiledA) (input : List UInt8) (start : riscv.State) (call : Call)
     (compiled : compileC (SrcC.mk src) = some code)

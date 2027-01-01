@@ -1,6 +1,6 @@
 /* shim_min_rv: freestanding RISC-V Linux shim, no libc.  Usage: shim_min_rv CODE.bin IN OUT
    Build: riscv64-linux-gnu-gcc -O2 -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector shim_min_rv.c -o shim_min_rv
-   Same contract and exit codes as shim_rv.c (0 ok, 1 code reported -1/-2, 2 setup, 3 write failed). UNPROVEN GLUE. */
+   Same contract and exit codes as shim_rv.c (0 ok, 1 code reported -12/-105/-34, 2 setup, 3 write failed). UNPROVEN GLUE. */
 enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30, GUARD = 65536 };
 
 static long sys(long n, long a, long b, long c, long d, long e, long f) {

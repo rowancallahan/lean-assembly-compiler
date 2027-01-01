@@ -1,5 +1,5 @@
 /- Nano/Codegen: NATIVE AArch64 CODE GENERATOR (PROTOTYPE, UNPROVEN, not part of the proven compiler).
-NOT FOR PROGRAMS WITH LONG LISTS: here every list still has one block of a fixed size (room for 2^21 numbers), as before lists could grow; a longer one stops with -2.
+NOT FOR PROGRAMS WITH LONG LISTS: here every list still has one block of a fixed size (room for 2^21 numbers), as before lists could grow; a longer one stops with -105.
 Same structure as `Gen` (one fuel loop over an explicit work stack, the same work items, label fixups by `bset`, the
 same width pre-pass `g53`, the same frame layout, stubs at words 1–5 / 6–10 and start word 0), but every template
 is emitted as AArch64 words directly (no RISC-V words, no rv2arm blocks).  Register map = rv2arm's (`armMapping`):
@@ -141,7 +141,7 @@ capacity): x5 := the first free block (the cell below the heap top x10 has it), 
 def a14 (o : Buf) (u : UInt64) : Buf :=
   let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 335544320) (a4 2457862144 0 11 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
-  let o2 := bpush (bpush (bpush (bpush (bpush o1 (a4 2457862144 0 1 0)) (a4 3531603968 1 0 0))
+  let o2 := bpush (bpush (bpush (bpush (bpush o1 (a4 2457862144 0 104 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
   let o3 := bpush (bpush (bpush (bpush (bpush (bpush o2 (a36 a_17 5 10 g_908)) (a16 (a3 a_24 5 0 0) 12 17)) (a35 4181721088 6 5 0))
     (a36 a_18 6 10 g_908)) (a35 4177526784 31 5 0)) 3592356800;

@@ -730,9 +730,9 @@ def Spec720 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_25
 def Spec721 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_1023))
 def Spec722 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_4095))
 def Spec723 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_901))
-def Spec724 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_902))
-def Spec725 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_912))
-def Spec726 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_934))
+def Spec724 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_912))
+def Spec725 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_934))
+def Spec726 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_9105))
 def Spec727 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_908))
 def Spec728 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_999))
 def Spec729 (_inp : List UInt8) (F : Fn) : Prop := Ref (F (enc ())) (enc (C.g_997))
@@ -3724,15 +3724,15 @@ theorem call_723 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec723 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
 theorem call_724 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 724 < n) :
-    DenT cx (.call 724 []) env (C.g_902) := by
+    DenT cx (.call 724 []) env (C.g_912) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec724 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
 theorem call_725 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 725 < n) :
-    DenT cx (.call 725 []) env (C.g_912) := by
+    DenT cx (.call 725 []) env (C.g_934) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec725 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
 theorem call_726 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 726 < n) :
-    DenT cx (.call 726 []) env (C.g_934) := by
+    DenT cx (.call 726 []) env (C.g_9105) := by
   obtain ⟨F, hF, hS⟩ := G.get hi (S := Spec726 cx.inp) rfl
   exact DenT.call hF DenP.nil (hS )
 theorem call_727 {cx : Ctx} {env : List W} {n : Nat} (G : Good (specs cx.inp) cx.defs n) (hi : 727 < n) :

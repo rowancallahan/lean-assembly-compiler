@@ -48,7 +48,7 @@ registers kept, configured, and out of memory reported (a0 = −12) exactly when
 theorem C_runsO : CompileRuns riscv compileC := by
   rw [← compileGen_mC]; exact runs_of_masked (by decide) fun ret b => C_runs_on (rvMaskedLaws ret b) mC rv_gen (Nat.le_refl (2 ^ 31))
 
-/-- **every run of C's code** (RISC-V: the generic `C_outcome_g` for `rvTarget`): a clean stop with status −12 or −2, or
+/-- **every run of C's code** (RISC-V: the generic `C_outcome_g` for `rvTarget`): a clean stop with status −12 or −105, or
 the output -/
 theorem C_outcomeO : CompileOutcome riscv (fun _ _ _ _ => True) compileC :=
   outcome_of_masked (ldM := fun _ _ _ _ _ _ => True) (by decide) (fun _ _ _ => trivial) fun ret b =>

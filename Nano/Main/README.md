@@ -33,7 +33,7 @@ generator (RV64 bytes). Empty output means the text is rejected.
 | `DBStageE.lean` | Gen's field bounds for parsed programs, from the width cap |
 | `ParCapBnd.lean` | parser width cap gives the bounds of a parsed program (`parsed_bnd`) |
 | `TopOn.lean` | top theorems over a target: `C_correct_g`, `C_runs_g` (`GTarget`, `GenOKG`); `C_correct_on`, `C_runs_on` (`JTarget`, `GenOK`); `compileGen`, `EncOK`, `compileOn` |
-| `CleanStop.lean` | what a run does when it stops at the capacity (status −2) or lacks work memory (status −12): `StopsWith`, `EndsWith`, `CompileOutcome`; proved over a target: `C_outcome_g`, and from there for a real machine: `outcome_of_masked` (`Nano/Run/ReturnTo.lean`). Reader level: `Main/CleanStop.lean` |
+| `CleanStop.lean` | what a run does when it stops at the capacity (status −105) or lacks work memory (status −12): `StopsWith`, `EndsWith`, `CompileOutcome`; proved over a target: `C_outcome_g`, and from there for a real machine: `outcome_of_masked` (`Nano/Run/ReturnTo.lean`). Reader level: `Main/CleanStop.lean` |
 | `RvTop.lean` | RISC-V (Sail model): `C_correctLO`, `C_runsO`, `C_runs` |
 | `NativeEnc.lean` | AArch64 through a translator `enc` of Gen's bytes that meets `EncOKN`: `C_correct_nativeE`, `C_runs_nativeE` |
 | `NativeNano.lean` | the AArch64 compiler in nano, `genNano`, `compileNano`; `C_correct_nano`, `C_runs_nano` given `StepOK` |

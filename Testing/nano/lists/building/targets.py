@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """targets.py FREE W N SEED: gen.py's and pairs.py's programs (pairs.py has run in W: W/N.lean) compiled for ARM and x86-64, run natively or under qemu, against the RISC-V code (which machine.py and pairs.py compare with Lean).
-The code comes from the translators behind B2.bin: arm/rv2arm.lean, native_x86/JX86.  Output and end (0 and 1: right end; -12 out of memory; -2 too much output) must be the same.  UNPROVEN test glue."""
+The code comes from the translators behind B2.bin: arm/rv2arm.lean, native_x86/JX86.  Output and end (0 and 1: right end; -12 out of memory; -105 too much output) must be the same.  UNPROVEN test glue."""
 import collections,glob,os,re,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 FREE,W,N,SEED=os.path.abspath(sys.argv[1]),os.path.abspath(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]); import gen; from gen import both

@@ -16,7 +16,7 @@ theorem C_correct_release_x86K : CompileCorrectLoaded x86K X86Executable X86Writ
 theorem C_runs_release_x86K : CompileRunsLoaded x86K X86Executable X86Writable compileNanoX86 :=
   runs_loaded_of_masked (M := x86K) (by decide) fun _ _ => C_runs_nanoX86 (maskedX86 x86SemI) (Nat.le_refl (2 ^ 31))
 
-/-- **every run of the native code on Kraken** (the generic `C_outcome_g`): a clean stop with status −1 or −2, or the
+/-- **every run of the native code on Kraken** (the generic `C_outcome_g`): a clean stop with status −12 or −105, or the
 output -/
 theorem C_outcome_release_x86K :
     CompileOutcome x86K (fun s call code _ => LoaderMaps X86Executable X86Writable s call code) compileNanoX86 :=
