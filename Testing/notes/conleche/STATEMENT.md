@@ -1,13 +1,54 @@
-# The main theorem in con-leche's current meaning: old and new
-**State: a draft for the owner, not approved.** The text below is copied from the files. The draft is in `lean437.patch` (this folder), on the version without `UInt8`. All its files are checked by Lean 4.37; nothing in `Spec/` is changed.
+# The main theorem on con-leche's current meaning: old and new
+**State: for the owner's decision, 2027-01-01. Nothing in the proofs hangs on it yet.** The Lean text is copied from the files. To compare with all earlier forms: `Testing/notes/THEOREM_VERSIONS.md` (branch `keep_round1_targets`).
 
-## In short
-* **Old:** there is a model that we built, and in it `m input` means the output.
-* **New:** in EVERY con-leche model of the prelude and the program, `m input` means the output; and there is one.
-* The conditions about the run and the promise about the machine are the same, word for word.
-* The meaning is only con-leche's own: `IsModel` and `Expr.eval` (`ConLeche/IsModel.lean`; the exact list is below).
+## The question
+Is this what you want to have proved? If yes, it becomes `nano_theorem`, and the theorems under "Theorems that go" are dropped. Nothing is dropped before.
 
-## New
+## In plain words (RISC-V; ARM and x86-64 are the same with their machine)
+| | Old | New |
+|---|---|---|
+| **Given** | nano accepts the text `src`; `o` is its list of definitions | the same |
+| | con-leche's checker accepts the prelude | **the prelude has a model** (that the checker's "yes" gives this is a theorem beside it) |
+| | the prelude has what nano's terms need (a yes/no test) | the same |
+| **Then** | there is a model that we built | **the prelude and the program have a model**, in con-leche's own sense of the word |
+| **For each run** | the compiler gives `compiled`; the start is correct; the work memory is enough | the same, word for word |
+| **there is an output** | and in OUR model, `m input` means it | **and in EVERY model, `m input` means it** |
+| | if it fits the output block, the machine ends with it there | the same, word for word |
+
+* **"Model"** is con-leche's `IsModel`: each name has a set as its value; the value lies in the set of its type; a definition has the value of its text; recursion follows its rules.
+* **Why both halves are needed.** "In every model" alone would be empty if there were none. "There is one" alone would leave open whether it is a strange one.
+* **What a model leaves open does not matter for the output:** two models may differ elsewhere, but `m input` is the same byte list in both.
+
+## Side by side
+**New**
+```lean
+theorem nano_theorem_rv (V : Type w) [SetTheory V]
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
+    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
+    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Call),
+        ((compileC (SrcC.mk src) = some compiled) ∧
+          (StartCorrect Proven.Top.riscv startState call compiled.code input) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
+          ((out.length ≤ call.outputLength) →
+            (∃ finishState, Finishes Proven.Top.riscv startState call out finishState))
+```
+**Old** (today's green version)
+```lean
+theorem nano_theorem_rv (V : Type w) [SetTheory V]
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
+    ∃ S : EmittedModel V envPre o,
+      ∀ (compiled : CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Call),
+        ((compileC (SrcC.mk src) = some compiled) ∧
+          (StartCorrect Proven.Top.riscv startState call compiled.code input) ∧
+          (memoryNeeded compiled input ≤ call.workLength)) →
+        ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ((out.length ≤ call.outputLength) →
+            (∃ finishState, Finishes Proven.Top.riscv startState call out finishState))
+```
+**The new theorem's own words**, all of them:
 ```lean
 def Consts (pre : Array Declaration) (o : List (String × X × X)) : ConstantInfo → Prop := (· ∈ constantsOf (pre.toList ++ Close.progDecls o))
 
@@ -17,21 +58,12 @@ def MainIs {V : Type w} [SetTheory V] (model : Name → List Nat → V) (input o
 structure PreludeOk (V : Type w) [SetTheory V] (pre : Array Declaration) : Prop where
   model : ∃ model : Name → List Nat → V, IsModel V model (· ∈ constantsOf pre.toList)
   ok : Close.preludeOkB pre = true
-
-theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
-    (H : CompileCorrect machine compile)
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
-    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :
-    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
-      ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
-        ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
-          (StartCorrect machine startState call compiled.code input) ∧
-          (memoryNeeded compiled input ≤ call.workLength)) →
-        ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
-          ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState))
 ```
+* `Consts`: the constants of the prelude and of the program's definitions.
+* `MainIs`: the term "`m` applied to the input bytes" and the term "the output bytes" are the same set.
+* `PreludeOk`: the prelude has a model, and the test on it says yes.
 
-## Old
+**The old theorem's words** that go:
 ```lean
 def DenotesMainV {V : Type w} [SetTheory V] {env : Env} (M : Model V env) (inp v : List UInt8) : Prop :=
   ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x Y, Denotes M.cval env φ ρ (encL inp) x ∧
@@ -44,8 +76,6 @@ structure EmittedModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (Stri
   defs : ∀ d ∈ Close.renameProg o, ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V),
     Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val)
       (M.cval (trName d.1) φ)
-  /-- **separation**: byte lists shorter than `2^64` whose encodings denote the same set are equal (from the
-  prelude's stored `bool_sep : (false = true) → False` and its equations; `Close.encL_sep`) -/
   sep : ∀ (b b' : List UInt8), b.length < 2 ^ 64 → ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V) (Y : V),
     Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (encL b) Y →
     Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (encL b') Y → b = b'
@@ -53,24 +83,21 @@ structure EmittedModel (V : Type w) [SetTheory V] (envPre : Env) (o : List (Stri
 def EmittedModel.MainDenotes {V : Type w} [SetTheory V] {envPre : Env} {o : List (String × X × X)}
     (S : EmittedModel V envPre o) (input out : List UInt8) : Prop := DenotesMainV S.M input out
 
-theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
-    (H : CompileCorrect machine compile)
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre)) :
-    ∃ S : EmittedModel V envPre o,
-      ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
-        ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
-          (StartCorrect machine startState call compiled.code input) ∧
-          (memoryNeeded compiled input ≤ call.workLength)) →
-        ∃ out : List UInt8, (S.MainDenotes input out) ∧
-          ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState))
+structure PreludeOk (pre : Array Declaration) (envPre : Env) : Prop where   -- Bridge.Close.PreludeOk
+  acc : Cached.checkDecls .verified closePins pre = .ok envPre
+  ok : PreOk pre = true
 ```
 
+## Three things to know before you say yes
+1. **"Different outputs mean different things" stands beside the theorem now, not in it.** It was the field `sep`. The theorem `out_unique` (below) says it for EVERY model. I would leave it beside: with it inside, the theorem has one more line to read.
+2. **The machine half changes too, but not by this.** `StartCorrect` and `Finishes` keep their names and get new contents from the repairs in `SPEC_DIFF.md` (the run ends when it first arrives at the return address; that address need not be empty). That is a question of its own.
+3. **The general theorem** `nano_theorem` (any machine, any correct compiler) still has the condition `NoCap src input`. For the three processors it is proved away. I propose to read the three, not the general one.
+
 ## Why change
-* **It says more.** Before, the reader had to trust that the one model we built is a sensible one. Now nothing depends on our model.
-* **It is less text of ours.** `EmittedModel`, `CvalParams`, `envClose` and `kf` are gone; con-leche's own words stand in their place.
+* **It says more.** Before, one had to trust that the model we built is a sensible one. Now nothing depends on it.
+* **It is less text of ours.** con-leche's own words stand where `EmittedModel`, `CvalParams`, `envClose` and `kf` stood.
 * **It can be checked from outside.** The prelude is the export of one Lean file, and the original `con-leche` program accepts it.
-* **What we pay:** Lean 4.37 for all, and the proofs for x86-64 must follow Kraken's new version.
+* **What we pay:** Lean 4.37 for all, and Kraken's new version for x86-64 (`KRAKEN.md`).
 
 ## What to read in con-leche
 1410 lines in all, 130 of them in the file that matters most. The list is computed from the statement (`Testing/denotes_real/statement_words.lean`), so nothing is left out but Lean's own library.
@@ -127,12 +154,8 @@ I propose to drop these; each says no more than a theorem that stays.
 
 The others keep their names and get the new wording: `nano_theorem_rv`, `nano_theorem_dm`, `nano_theorem_compiled…`, `nano_theorem_types`, `nano_outcome…`. `nano_stop…` speak of the machine only and do not change.
 
-## Checked
-* `Joint`, `JointChecked`, `JointLean`, `CleanStop`, `JointAccept`, `JointTypes`, `AcceptPin`, and the files for RISC-V and ARM (`JointCloseRV`, `JointAcceptRV`, `JointCloseDM`, `JointAcceptDM`). Each file was given to `lean` directly, on the builds of step 1 and of the bridge; the build files of `Main/` are not changed yet.
-* `check_preludeok437.sh`: the condition on the prelude is true on the real export and false on two damaged ones. It needs the new instance name (a patch today); it should be a step of the gate.
-* Axioms: `propext`, `Classical.choice`, `Quot.sound`; the RISC-V ones have the axioms of the official Sail model besides, the same as the compiler's proof `C_correctLO`.
-
-## Not done
-* `UInt8`, and with it the names table and the instance name.
-* x86-64 (`JointCloseX86`, `JointAcceptX86`): waits for Kraken's version.
-* `Main/Side`, the build files of `Main/`, `headline_statements.txt` and the other pins.
+## How far it is
+* Checked by Lean 4.37 on the version before `UInt8` (`lean437.patch`): all these statements with their proofs, for RISC-V, ARM and x86-64. Axioms: the three usual ones, and for RISC-V those of the official Sail model.
+* In work: the same on the version with `UInt8` and the list forms (7c6dc6945). The texts above do not change by it; what `emitXs` accepts grows.
+* The test on the prelude is true on the real export and false on two damaged ones (`check_preludeok437.sh`).
+* Open: the build files of `Main/`, `Main/Side`, `headline_statements.txt`, the gate.
