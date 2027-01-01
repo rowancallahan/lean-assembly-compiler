@@ -164,6 +164,9 @@ int main(int argc, char **argv) {
     }
     if (joined && !read_) return failed();
     if (n > IN) return die("input", "over 1 MiB");
+#ifdef BLOCK   // for qemu.py: only the input block, as the code would get it
+    return err ? failed() : fwrite(in, 1, n, stdout) != (size_t)n;
+#endif
     memcpy(code, tools[k].blob, tools[k].end - tools[k].blob);
     register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out, r9 __asm__("r9") = OUT;
     long top = (long)work + WORK, entry = (long)code;
