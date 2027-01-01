@@ -1,6 +1,7 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- THE MAIN STATEMENTS. Two promises about the linked system `image`.
-Both REST ON `NanoDoes` (Kernel.lean), which is NOT YET PROVED.
+Both have `NanoDoes` (Kernel.lean) as a premise here. It is PROVED: `Link.nanoDoes`
+(Link/NanoDoes.lean). The statements without it are in Link/Proved.lean.
 
 SAFETY, at every moment: no block outside the write rights changes, and the kernel never gives up.
 Proved: `theorem safety` (KernelSafe.lean).
