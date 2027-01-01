@@ -38,7 +38,8 @@ theorem adv_mark {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {p : BitVec
     · exact no _ ne.2.1
     · exact no _ ne.2.2.1
   refine .step x ⟨disk, no _ ne.2.2.2.2, fun _ => ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd x.round
-    (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩, mark⟩ fun y h => ?_
+    (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩, mark⟩ (priv_of_own own)
+    fun y h => ?_
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd h
   rw [keeps (no _ ne.2.2.2.1)] at e
   subst e
@@ -391,7 +392,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
     refine ⟨fun n _ => by rw [dk], nat_ _ (by decide +kernel), fun _ => ?_,
       not_back at_.here.1 (by decide +kernel)⟩
     exact ⟨_, Step.init c _ at_.here (init_can blocks c at_.own)⟩
-  refine .step c s0 fun y h => ?_
+  refine .step c s0 (priv_of_own at_.own) fun y h => ?_
   cases h with
   | cpu s' _ nd => exact absurd at_.here (nd _ (by simp))
   | io _ h' _ => exact absurd h' (nat_ _ (by decide +kernel))

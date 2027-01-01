@@ -71,17 +71,22 @@ theorem not_back {u : Setup} {s : St} {p : BitVec 64} (here : s.regs.get? .PC = 
     (ne : p ≠ ip 27) : atM s (ip 27) → Trapped u s := fun a =>
   absurd (Option.some.inj (here.symm.trans a.1)) ne
 
-/-- every path from `x` is safe, until one where `P` holds (there `P` has to give it) -/
+theorem priv_of_own {s : St} (own : Own s) : s.regs.get? .cur_privilege = some .Machine := by
+  obtain ⟨m, mh⟩ := own.mach
+  exact mh.priv
+
+/-- every path from `x` is safe, until one where `P` holds (there `P` has to give it). On the way
+the processor is in Machine mode: the program does not run. -/
 inductive Until (I : Image) (v : Driver) (blocks : UInt64) (Safe P : Mc → Prop) : Mc → Prop where
   | here (x : Mc) : P x → Until I v blocks Safe P x
-  | step (x : Mc) : Safe x → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
+  | step (x : Mc) : Safe x → x.s.regs.get? .cur_privilege = some .Machine → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
       Until I v blocks Safe P x
 
 theorem Until.then_ {I v blocks Safe P Q x} (h : Until I v blocks Safe P x)
     (k : ∀ c, P c → Until I v blocks Safe Q c) : Until I v blocks Safe Q x := by
   induction h with
   | here x p => exact k x p
-  | step x s _ ih => exact .step x s ih
+  | step x s m _ ih => exact .step x s m ih
 
 /-- The loop: if from every checkpoint every step leads safely to a checkpoint again, then every
 state that can be reached from a checkpoint is safe. -/
@@ -97,12 +102,12 @@ theorem safe_for_ever {I v blocks} {Safe C : Mc → Prop}
       rcases ih with h | h
       · cases h with
         | here _ p => exact from_c p
-        | step _ _ next => exact next z st
+        | step _ _ _ next => exact next z st
       · exact from_c h
   rcases key with h | h
   · cases h with
     | here _ p => exact (again y p).1
-    | step _ s _ => exact s
+    | step _ s _ _ => exact s
   · exact (again y h).1
 
 end Restricted.Kernel

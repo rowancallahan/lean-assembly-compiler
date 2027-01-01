@@ -261,7 +261,8 @@ theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}
 /-- a claim about states that holds of a state if it is good, is not at an arrival, can step, and
 the claim holds of every next state. Both "safe from here" and "the round ends so" are such. -/
 def Closed (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (G : Mc → Prop) : Prop :=
-  ∀ c, Good image v blocks u d0 c → ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
+  ∀ c, Good image v blocks u d0 c → c.s.regs.get? .cur_privilege = some .Machine →
+    ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
     (∀ y, Step image v blocks c y → G y) → G c
 
 theorem quiet_at {s : St} {a : BitVec 64} (here : s.regs.get? .PC = some a)
@@ -299,7 +300,7 @@ theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c :
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
   refine hG c ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, not_back h.here ne.2.2.2.2.2⟩
-    (quiet_at h.here arrive) next (fun y hy => ?_)
+    (priv_of_own h.own) (quiet_at h.here arrive) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
   rw [keeps notrun] at e
   subst e
@@ -323,7 +324,7 @@ theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c 
   have notrun := no _ ne.2.2.2.1
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, b, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
-  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩
+  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩ (priv_of_own own)
     (quiet_at here ⟨ne.2.2.2.1, quiet.1, quiet.2⟩) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd hy
   rw [keeps notrun] at e

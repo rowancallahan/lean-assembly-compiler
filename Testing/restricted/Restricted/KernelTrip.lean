@@ -154,7 +154,7 @@ theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
       ⟨n', w', b, e⟩ nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩,
       not_back pc (fun e => by
         have b : (ip 27).toNat = 0x8000006c := by decide +kernel
-        rw [e, b] at where_; omega)⟩ fun y h => ?_
+        rw [e, b] at where_; omega)⟩ priv fun y h => ?_
     cases h with
     | cpu s2 h2 _ round _ keeps =>
       obtain ⟨n2, w2, b2, e2⟩ := h2
