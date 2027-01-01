@@ -15,7 +15,7 @@ def native(kind, empty, o):  # stdout and exit status from what the code wrote, 
     if kind == "both": return o[:o[:-1].rindex(b"\0")], o[-1]  # stdout, a 0 byte, stderr, the status
     return o, 0 if o else int(empty or 0)
 def tool(t):
-    if fuzz.missing(t) or t == "uudecode" and not shutil.which("uuencode", path=fuzz.E["PATH"]): return f"{t}: SKIPPED, the real program that makes its inputs is not here"
+    if fuzz.missing(t): return f"{t}: NOT TESTED"
     src = open(f"{D}/w/{t}.lean", "rb").read(); st, arm = run("aarch64", V + "/native_arm/GA_arm.bin", src); assert st == 0 and arm, (t, st)
     open(f"{D}/w/{t}.arm", "wb").write(arm); st, rv = run("riscv64", V + "/B2.bin", src); assert rv == open(f"{D}/w/{t}.rv", "rb").read(), t + ": the compiler on QEMU gives other code than on nanorun"
     subprocess.run(["cc", "-O2", "-DBLOCK", f'-DTABLE_FILE="{D}/w/{t}.inc"', H + "/cli_x86.c", "-o", f"{D}/w/{t}.block"], check=True)
@@ -39,4 +39,6 @@ def tool(t):
 if __name__ == "__main__":
     for t, p in (("rv", "riscv64"), ("arm", "aarch64")): subprocess.run([f"{p}-linux-gnu-gcc", "-O2", "-static", f"{V}/run/shim/shim_{t}.c", "-o", f"{D}/w/shim_{t}"], check=True)
     with multiprocessing.Pool(os.cpu_count()) as pool:
-        for r in pool.imap(tool, sys.argv[3:] or fuzz.have): print(r, flush=True)
+        L = sys.argv[3:] or fuzz.have
+        for r in pool.imap(tool, L): print(r, flush=True)
+    sys.exit(fuzz.not_tested([t for t in L if fuzz.missing(t)]))

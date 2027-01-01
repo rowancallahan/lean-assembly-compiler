@@ -834,10 +834,15 @@ def real(t, a, names, fs, i):
     f = T[t][1]
     if callable(f) and f.__code__.co_argcount - len(f.__defaults__ or ()) == 3: return f(a, fs, i)
     return sh(f(a, names) if callable(f) else [f] + a + names, i)
+# reference programs that a function calls, so that T does not name them
+NEEDS = {"awk": ("mawk", "gawk", "original-awk"), "uudecode": ("uuencode",)}
 def missing(t):
-    f = T[t][1]; return isinstance(f, str) and not shutil.which(f, path=E["PATH"])
+    f = T[t][1]; return any(not shutil.which(p, path=E["PATH"]) for p in NEEDS.get(t, ()) + ((f,) if isinstance(f, str) else ()))
+def not_tested(L):  # red, and the run fails
+    if L: print(f"\033[31mNOT TESTED, the real program is not here: {' '.join(L)}\033[0m", flush=True)
+    return len(L) > 0
 def one_tool(t):
-    if missing(t): return f"{t}: SKIPPED, the real program is not here"
+    if missing(t): return f"{t}: NOT TESTED"
     full = good = big = slow = 0; R.seed(SEED + t); MODEL[1:] = [0] * len(MODEL[1:]); ENDLESS[0] = 0; SAME.update(dict.fromkeys(SAME, 0))  # one process does several tools
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
@@ -870,7 +875,7 @@ def hx (l : List UInt8) : String := String.join (l.map fun b => let d := fun (n 
 def one_spec(t):
     text = subprocess.run([f"{H}/prove.sh", "--spec", t], capture_output=True, text=True, check=True).stdout
     if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
-    if missing(t): return f"{t}: SKIPPED, the real program is not here"
+    if missing(t): return f"{t}: NOT TESTED"
     named = "-- names: yes" in open(f"{H}/tools/{t}.lean" if t in have else f"{H}/unproved/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
@@ -897,4 +902,4 @@ if __name__ == "__main__":
         for t, r in L:
             try: print(r.get(), flush=True)
             except AssertionError as e: print(f"DIFFERENT {t}:", str(e)[:1500], flush=True); bad_ones += 1
-    sys.exit(bad_ones > 0)
+    sys.exit(not_tested([t for t, _ in L if missing(t)]) or bad_ones > 0)
