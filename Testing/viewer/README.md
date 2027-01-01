@@ -13,6 +13,7 @@ JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 | `src/painter.c` | letter cache (4 positions per pixel across, whole baselines), x-heights and thin rules on whole rows, pictures area-averaged, a damage rectangle |
 | `src/pdf_reader.c` | the PDF subset |
 | `src/text.c`, `text.h` | text for windows and the terminal: needs only `raster.c`, `ttf.c`, libm; no system calls, no allocation |
+| `lean/` | the painter defined and proved in Lean; `lean/PAINT.md` |
 | `src/main.c`, `src/io.c` | the only files that call the system |
 
 Environment: `VIEW_TIME=1` prints times, `VIEW_HINT=0` switches the row fitting
@@ -53,6 +54,7 @@ JetBrains Mono).
   reportlab), `make.sh` remakes them, `FONTS.md` has the font licences.
 - `pictures/`: three of them at 150 dpi as this viewer draws them.
 - `compare.py OURS REF`: against `pdftoppm` renders.
+- `corpus.py ./view DIR CORPUS.md`: the TeX Live files; results in `CORPUS.md`.
 - `fuzz.py ./view-asan N SEED FILE...`: damaged copies under sanitizers.
 
 Third-party code and data: `third_party/ORIGIN.md`. What else could be taken
