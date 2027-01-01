@@ -248,7 +248,7 @@ new:  (CEL + 120 ≤ i ∧ i < CEL + 136) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56)
 ```
 Cell 6 was not in the order. But `Late` asks for it, too: a system that makes the unit 0 says "late" to everybody as well.
 
-Planted (Serves.lean), each refused: `at_once_bad` ("late" at the first request), `early_note_bad` (notes 1), `no_unit_bad` (makes the unit 0). What it gives: `since_first`: who is late at the next request has used more than 200 units since the first.
+New in the lists (runs): `at_once_bad`, `early_note_bad`, `no_unit_bad`, `since_first`. Planted (Serves.lean), each refused: `at_once_bad` ("late" at the first request), `early_note_bad` (notes 1), `no_unit_bad` (makes the unit 0). What it gives: `since_first`: who is late at the next request has used more than 200 units since the first.
 
 Still open: that the unit is the same when the program begins as at the prompt, and that it is the right one (the base measures it at the start).
 

@@ -42,6 +42,10 @@ Begins Sand.Bytes.Believed.starts
 Serves Sand.Bytes.hangs_bad
 Serves Sand.Bytes.stops_bad
 Serves Sand.Bytes.stops_bad_start
+Serves Sand.Bytes.at_once_bad
+Serves Sand.Bytes.early_note_bad
+Serves Sand.Bytes.no_unit_bad
+Serves Sand.Bytes.since_first
 Stood Sand.Bytes.Believed.stands
 Stood Sand.Bytes.skips_bad
 Stood Sand.Bytes.halts_bad

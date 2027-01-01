@@ -1,0 +1,361 @@
+Carry.typed86
+∀ {E : Carry.Env} {n : Nat} {cmd : Files.Cmd} {words : List Text} {comp : Proven.Top.Alloc.CompiledA},
+  Files.Full E.disk →
+    n < 2 ^ 32 →
+      ∀ {s : Proven.Top.X86KState},
+        Carry.Room s →
+          Carry.Loaded E comp s.code →
+            { toBitVec := s.core.pc.toBitVec } = 2147483648 →
+              X86K.CodeAt s 2147483648 (Carry.head cmd.start.toNat) →
+                Carry.Fresh E n words (Carry.cpuOf s) → ∀ (k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E n cmd words)) (Carry.Final E n cmd words) s [] Bool.false k
+
+Carry.state_some
+∀ (some_state : Proven.Top.X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {cmd : Files.Cmd} {words : List Text} {comp : Proven.Top.Alloc.CompiledA},
+  n < 2 ^ 32 →
+    (Carry.spoken words).length + 1 < 2 ^ 20 →
+      (∀ (w : Text), w ∈ words → ¬0 ∈ w) →
+        X86K.compileNanoX86 { text := Files.text } = Option.some comp →
+          comp.code.length ≤ 1048576 →
+            ∃ E s,
+              (E.first = first ∧ E.disk = D) ∧
+                Carry.Room s ∧
+                  Carry.Loaded E comp s.code ∧
+                    { toBitVec := s.core.pc.toBitVec } = 2147483648 ∧
+                      X86K.CodeAt s 2147483648 (Carry.head cmd.start.toNat) ∧ Carry.Fresh E n words (Carry.cpuOf s) ∧ s.code E.stop = Option.none ∧ Carry.Tight s comp.code.length
+
+Carry.saved
+∀ {E : Carry.Env} {comp : Proven.Top.Alloc.CompiledA} {d d' : Nat → List UInt8} {p : Sandbox.Space} {cmd : Files.Cmd} {words : List Text} {s : Proven.Top.X86KState} {w : Sandbox.World} {n : Nat}
+  {os : List Files.Order},
+  (∀ (b : Nat), (d b).length = 512) →
+    p.first + p.count ≤ 2 ^ 64 →
+      p.count < 2 ^ 32 →
+        Carry.Handed E comp d p cmd words s →
+          w.procs = [{ read := [p], write := [p] }] →
+            w.disk = d →
+              Carry.Asked E n w s os →
+                Files.Stop d os d' →
+                  (Files.tree (Carry.view d' p) = Files.tree (Carry.view d p) ∨
+                      ∃ old op,
+                        Files.Copied (Files.tree (Carry.view d p)) cmd words old ∧
+                          Files.wanted old cmd words = Except.ok op ∧ Files.tree (Carry.view d' p) = Files.Op.after (Files.tree (Carry.view d p)) op) ∧
+                    ∀ (b : Nat), ¬p.has b → d' b = d b
+
+Joined.joined
+∀ {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Box.X64.Fetch} {E : Carry.Env} {cmd : Files.Cmd}
+  {words : List Text} {K : Proven.Top.X86KState} {b s : Sys.State} {l l' : List Files.Order} {d' : Nat → List UInt8},
+  d < 4294967296 →
+    p.first + p.count ≤ 2 ^ 64 →
+      p.count < 2 ^ 32 →
+        (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) →
+          Joined.Now X L Kr D d p b →
+            Flat.Reads fetch K.code →
+              Joined.Ints fetch →
+                Carry.Handed E comp (b.disk d) p cmd words K →
+                  Joined.Begins fetch E.stop K b →
+                    Joined.Line (Joined.Nine' fetch E.stop) d b s l →
+                      Sys.phase s ≠ 19 ∧ Sys.Cut (Joined.Nine' fetch E.stop) d (Sys.m s.next) s l' ∨ l' = [] → Files.Stop (b.disk d) (l ++ l') d' → Joined.Kept (b.disk d) d' p cmd words
+
+Joined.joined_ends
+∀ {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Box.X64.Fetch} {E : Carry.Env} {cmd : Files.Cmd}
+  {words : List Text} {K : Proven.Top.X86KState} {b s t : Sys.State} {l l' : List Files.Order} {x : UInt64},
+  d < 4294967296 →
+    p.first + p.count ≤ 2 ^ 64 →
+      p.count < 2 ^ 32 →
+        (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) →
+          Joined.Now X L Kr D d p b →
+            Flat.Reads fetch K.code →
+              Joined.Ints fetch →
+                Carry.Handed E comp (b.disk d) p cmd words K →
+                  Joined.Begins fetch E.stop K b →
+                    K.code E.stop = Option.none →
+                      Joined.Line (Joined.Nine' fetch E.stop) d b s l →
+                        Joined.Running s → Sys.Log (Joined.Ends fetch E.stop x) d (Sys.m s.next) s t l' → Sys.phase t = 8 → Joined.Finished (b.disk d) (t.disk d) (l ++ l') p cmd words x
+
+Joined.typed_machine
+∀ [P : Sand.Progs] [F : Sand.Firm] (some_state : Proven.Top.X86KState) {fetch : Box.X64.Fetch} {b s t u v t9 : Sys.State} {f w : List UInt8} {cmd : Files.Cmd} {comp : Proven.Top.Alloc.CompiledA}
+  {words : List Text} {p : Sandbox.Space},
+  Sys.Start b →
+    Sys.Rounds b s →
+      Sys.phase s = 3 →
+        Sys.n8 s.mem (Sys.CEL + 16) = 13 →
+          0 < Sys.n8 s.mem (Sys.CEL + 96) →
+            Sys.n8 s.mem (Sys.CEL + 96) ≤ 200 →
+              ¬0 ∈ Sys.lineOf s →
+                Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616 →
+                  Sys.n8 s.mem (Sys.CEL + 72) < 4294967296 →
+                    (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) →
+                      p.count < 2 ^ 32 →
+                        Sys.Round s t →
+                          Sys.Round t u →
+                            Sys.Round u v →
+                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p] } w words →
+                                Fat.file (Sys.part1 s) [Sandbox.entry w] = Option.some f →
+                                  Joined.Built f cmd comp →
+                                    ∀ {n0' : Nat},
+                                      Sys.Seeks n0' v t9 →
+                                        Sys.phase t9 = 9 →
+                                          p.first + p.count ≤ 2 ^ 64 →
+                                            Box.X64.Means F fetch →
+                                              Flat.Reads fetch (Joined.codeOf cmd comp) →
+                                                Joined.Ints fetch →
+                                                  ∀ {c : Asm.Cpu},
+                                                    Joined.Fits t9 t9.disk c →
+                                                      Sand.Flows
+                                                        (fun d' l' c' =>
+                                                          Sand.Over l' c' ∧ d' = s.disk ∨
+                                                            l' = Sand.behind Sand.Code.loop ∧
+                                                              d' = s.disk ∧
+                                                                ∃ z E K,
+                                                                  Joined.Fits z d' c' ∧
+                                                                    Joined.Running z ∧
+                                                                      Carry.Handed E comp (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words K ∧
+                                                                        K.code = Joined.codeOf cmd comp ∧
+                                                                          ((Joined.EndsAtOnce fetch E.stop K z ∧
+                                                                              ∀ (x : UInt64),
+                                                                                Joined.FirstEnd fetch E.stop K z x →
+                                                                                  Joined.Finished (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) (d' (Sys.n8 s.mem (Sys.CEL + 72))) [] p cmd words x) ∨
+                                                                            ∀ (n : Nat),
+                                                                              Joined.Cuts (Joined.Harmless (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words) (Sys.n8 s.mem (Sys.CEL + 72))
+                                                                                (Joined.Must fetch E.stop
+                                                                                  (Joined.Settled fetch E.stop (Sys.n8 s.mem (Sys.CEL + 72)) (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words))
+                                                                                (Joined.Ended' fetch E.stop) n [] d' (Sand.behind Sand.Code.loop) c'))
+                                                        t9.disk (Sand.behind Sand.Code.loop) c
+
+Joined.enter_machine
+∀ [P : Sand.Progs] [F : Sand.Firm] (some_state : Proven.Top.X86KState) {fetch : Box.X64.Fetch} {b s : Sys.State} {d : Sand.Disks} {c : Asm.Cpu} {f w : List UInt8} {cmd : Files.Cmd}
+  {comp : Proven.Top.Alloc.CompiledA} {words : List Text} {p : Sandbox.Space},
+  Sys.Start b →
+    Sand.Head b d c s [] (Sys.m s.next) Sand.Code.REC →
+      Sys.phase s = 3 →
+        Sys.n8 s.mem (Sys.CEL + 16) = 13 →
+          0 < Sys.n8 s.mem (Sys.CEL + 96) →
+            Sys.n8 s.mem (Sys.CEL + 96) ≤ 200 →
+              ¬0 ∈ Sys.lineOf s →
+                Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616 →
+                  Sys.n8 s.mem (Sys.CEL + 72) < 4294967296 →
+                    (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) →
+                      p.count < 2 ^ 32 →
+                        p.first + p.count ≤ 2 ^ 64 →
+                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p] } w words →
+                            Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f →
+                              Joined.Built f cmd comp →
+                                Box.X64.Means F fetch →
+                                  Flat.Reads fetch (Joined.codeOf cmd comp) →
+                                    Joined.Ints fetch → Sand.Flows (Joined.Entered fetch s (Sys.n8 s.mem (Sys.CEL + 72)) comp p cmd words) d (Sand.behind Sand.Code.loop) c
+
+Joined.cuts
+∀ [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {e : Nat} {b : Sys.State} {X : Sys.Mem → Prop} {L0 Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {I : List Files.Order → Prop}
+  {stop : UInt64} {S : Joined.Behind},
+  Box.X64.Means F fetch →
+    (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) →
+      (∀ (t : Sys.State) (l l' : List Files.Order), Joined.Line (Joined.Nine' fetch stop) e b t l → Joined.Running t → Sys.Cut (Joined.Nine' fetch stop) e (Sys.m t.next) t l' → I (l ++ l')) →
+        (∀ (t : Sys.State) (l l' : List Files.Order) (o r y : List UInt8) (d d' : Sand.Disks) (c c' : Asm.Cpu),
+            Joined.Line (Joined.Nine' fetch stop) e b t l →
+              Joined.Running t →
+                Sys.m t.next = o ++ (List.take 16 r ++ List.drop 16 r) →
+                  16 ≤ r.length →
+                    Base.nat4 r 12 = 9 →
+                      Sys.Log (Joined.Nine' fetch stop) e o t { mem := Sand.view c.mem, disk := d, next := t.next } l' →
+                        Sys.Obey 9 (Base.nat4 r 0) (Base.nat4 r 4) (Base.nat4 r 8) { mem := Sand.view c.mem, disk := d, next := t.next } { mem := Sand.view c'.mem, disk := d', next := y } →
+                          S (l ++ l') d c d' c') →
+          ∀ (n i : Nat) (L : List Files.Order) (d : Sand.Disks) (c : Asm.Cpu) (t : Sys.State) (o r : List UInt8) (p : Nat) (l l' : List Files.Order),
+            Joined.Mid fetch stop X L0 Kr D e b L d c t o r p l l' → Joined.CutsBy (Joined.base e) I e (Joined.Must fetch stop S) (Joined.Ended' fetch stop) n i L d (Sand.behind Sand.Code.loop) c
+
+Joined.machine_files
+∀ [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {e : Nat} {b : Sys.State} {X : Sys.Mem → Prop} {L0 Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {p : Sandbox.Space}
+  {comp : Proven.Top.Alloc.CompiledA} {E : Carry.Env} {cmd : Files.Cmd} {words : List Text} {K : Proven.Top.X86KState} {c : Asm.Cpu},
+  Box.X64.Means F fetch →
+    e < 4294967296 →
+      p.first + p.count ≤ 2 ^ 64 →
+        p.count < 2 ^ 32 →
+          (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) →
+            Joined.Now X L0 Kr D e p b →
+              Flat.Reads fetch K.code →
+                Joined.Ints fetch →
+                  Carry.Handed E comp (b.disk e) p cmd words K →
+                    Joined.Begins fetch E.stop K b →
+                      K.code E.stop = Option.none →
+                        Joined.Fits b b.disk c →
+                          ∀ (n : Nat),
+                            Joined.Cuts (Joined.Harmless (b.disk e) p cmd words) e (Joined.Must fetch E.stop (Joined.Settled fetch E.stop e (b.disk e) p cmd words)) (Joined.Ended' fetch E.stop) n []
+                              b.disk (Sand.behind Sand.Code.loop) c
+
+Example.machine_some
+∀ (some_state : Proven.Top.X86KState) (D : Nat → Nat → List UInt8),
+  (∀ (b : Nat), (D 0 b).length = 512) →
+    ∀ (p : Sandbox.Space),
+      p.first + p.count ≤ 2 ^ 64 →
+        p.first < 2 ^ 64 →
+          p.count < 2 ^ 32 →
+            ∀ {cmd : Files.Cmd} {words : List Text} {comp : Proven.Top.Alloc.CompiledA},
+              (Carry.spoken words).length + 1 < 2 ^ 20 →
+                (∀ (w : Text), w ∈ words → ¬0 ∈ w) →
+                  X86K.compileNanoX86 { text := Files.text } = Option.some comp →
+                    comp.code.length ≤ 1048576 →
+                      ∃ X L Kr fetch E K b,
+                        b.disk = D ∧
+                          (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧
+                            Joined.Now X L Kr D 0 p b ∧
+                              Flat.Reads fetch K.code ∧
+                                Joined.Ints fetch ∧
+                                  Carry.Handed E comp (b.disk 0) p cmd words K ∧
+                                    Joined.Begins fetch E.stop K b ∧
+                                      Joined.Line (Joined.Nine' fetch E.stop) 0 b b [] ∧
+                                        Sys.Cut (Joined.Nine' fetch E.stop) 0 (Sys.m b.next) b [] ∧
+                                          Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) ∧ (Sys.m b.next).length ≤ 2097152 ∧ K.code E.stop = Option.none
+
+Example.enter_some
+∀ [P : Sand.Progs] (cmd : Files.Cmd) {comp : Proven.Top.Alloc.CompiledA},
+  X86K.compileNanoX86 { text := Files.text } = Option.some comp →
+    comp.code.length ≤ 1040384 →
+      ∃ F fetch b s c f w words p,
+        Sys.Start b ∧
+          Sand.Head b s.disk c s [] (Sys.m s.next) Sand.Code.REC ∧
+            Sys.phase s = 3 ∧
+              Sys.n8 s.mem (Sys.CEL + 16) = 13 ∧
+                0 < Sys.n8 s.mem (Sys.CEL + 96) ∧
+                  Sys.n8 s.mem (Sys.CEL + 96) ≤ 200 ∧
+                    ¬0 ∈ Sys.lineOf s ∧
+                      Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616 ∧
+                        Sys.n8 s.mem (Sys.CEL + 72) < 4294967296 ∧
+                          (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) ∧
+                            p.count < 2 ^ 32 ∧
+                              p.first + p.count ≤ 2 ^ 64 ∧
+                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p] } w words ∧
+                                  Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f ∧
+                                    Joined.Built f cmd comp ∧ Box.X64.Means F fetch ∧ Flat.Reads fetch (Joined.codeOf cmd comp) ∧ Joined.Ints fetch
+
+Joined.third
+¬Joined.Kept Joined.disk0 Joined.wiped0 Joined.part0 Files.Cmd.save Joined.words0
+
+Joined.joined_fails
+∀ (some_state : Proven.Top.X86KState) {comp : Proven.Top.Alloc.CompiledA},
+  X86K.compileNanoX86 { text := Files.text } = Option.some comp →
+    comp.code.length ≤ 1048576 →
+      ∃ X L Kr fetch E K b,
+        (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧
+          Joined.Now X L Kr Joined.disks0 0 Joined.part0 b ∧
+            Flat.Reads fetch K.code ∧
+              Joined.Ints fetch ∧
+                Carry.Handed E comp (b.disk 0) Joined.part0 Files.Cmd.save Joined.words0 K ∧
+                  Joined.Begins fetch E.stop K b ∧
+                    Joined.Line (Joined.Nine' fetch E.stop) 0 b b [] ∧
+                      Sys.Cut (Joined.Nine' fetch E.stop) 0 (Sys.m b.next) b [] ∧ ¬Joined.Kept (b.disk 0) Joined.wiped0 Joined.part0 Files.Cmd.save Joined.words0
+
+Joined.ends_fails
+∀ (L : List Files.Order), ¬Joined.Finished Joined.disk0 Joined.disk0 L Joined.part0 Files.Cmd.save Joined.words0 0
+
+Joined.refused_fails
+∀ (L : List Files.Order), ¬Joined.Finished Joined.disk0 Joined.wiped0 L Joined.part0 Files.Cmd.save Joined.words0 3
+
+Joined.outsideFirst_fails
+∀ {most wide : Nat}, ¬Files.Right most wide Joined.outsideFirst
+
+Joined.outsideLast_fails
+∀ {most wide : Nat}, ¬Files.Right most wide Joined.outsideLast
+
+Joined.unflushed_fails
+∀ {most wide : Nat}, ¬Files.Right most wide Joined.unflushed
+
+Joined.built_keeps
+∀ {E : Carry.Env} {n : Nat} {cmd : Files.Cmd} {words : List Text} {comp : Proven.Top.Alloc.CompiledA},
+  Files.Full E.disk →
+    n < 2 ^ 32 →
+      ∀ {s : Proven.Top.X86KState},
+        Carry.Room s →
+          Carry.Loaded E comp s.code →
+            { toBitVec := s.core.pc.toBitVec } = 2147483648 → X86K.CodeAt s 2147483648 (Carry.head cmd.start.toNat) → Carry.Fresh E n words (Carry.cpuOf s) → Joined.Keeps86 E n cmd words s
+
+Joined.foreign_asks_fail
+∀ {E : Carry.Env} {n m : Nat} {cmd : Files.Cmd} {words : List Text} {s t : Proven.Top.X86KState} {o : List Files.Order},
+  E.first + E.count ≤ 2 ^ 64 →
+    Joined.Trace E m s [] t o →
+      { toBitVec := t.core.pc.toBitVec } ≠ E.stop →
+        { toBitVec := t.core.pc.toBitVec } = E.gate → X86K.CodeAt t E.gate [205, 128] → (∀ (a : Carry.Ask), ¬Carry.Asks E (Carry.cpuOf t) a) → ¬Joined.Keeps86 E n cmd words s
+
+Joined.wrong_order_fails
+∀ {E : Carry.Env} {n m : Nat} {cmd : Files.Cmd} {words : List Text} {s t : Proven.Top.X86KState} {o : List Files.Order},
+  E.first + E.count ≤ 2 ^ 64 →
+    Joined.Trace E m s [] t o →
+      { toBitVec := t.core.pc.toBitVec } ≠ E.stop →
+        { toBitVec := t.core.pc.toBitVec } = E.gate →
+          X86K.CodeAt t E.gate [205, 128] → ∀ {a : Carry.Ask}, Carry.Asks E (Carry.cpuOf t) a → ¬Carry.Early (Carry.Meant E n cmd words) (o ++ a.orders) → ¬Joined.Keeps86 E n cmd words s
+
+Joined.early_end_fails
+∀ {E : Carry.Env} {n m : Nat} {cmd : Files.Cmd} {words : List Text} {s t : Proven.Top.X86KState} {o : List Files.Order},
+  E.first + E.count ≤ 2 ^ 64 →
+    Files.Full E.disk →
+      Joined.Trace E m s [] t o →
+        { toBitVec := t.core.pc.toBitVec } = E.stop →
+          E.stop ≠ E.gate → t.code E.stop = Option.none → X86K.rg t.core.data 8 = 0 → (∀ (u : List Files.Order), o ≠ u ++ [Files.Order.flush]) → ¬Joined.Keeps86 E n cmd words s
+
+Joined.built_saves
+∀ {cmd : Files.Cmd} {words : List Text} {s : Proven.Top.X86KState} {E : Carry.Env} {comp : Proven.Top.Alloc.CompiledA} {d : Nat → List UInt8} {p : Sandbox.Space},
+  (∀ (b : Nat), (d b).length = 512) → p.first + p.count ≤ 2 ^ 64 → p.count < 2 ^ 32 → Carry.Handed E comp d p cmd words s → Joined.Saves E d p cmd words s
+
+Joined.foreign_saves_fail
+∀ {E : Carry.Env} {m : Nat} {cmd : Files.Cmd} {words : List Text} {s : Proven.Top.X86KState} {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Files.Order} {b : Nat}
+  {x : List UInt8}, w.procs = [{ read := [p], write := [p] }] → w.disk = d → Carry.Asked E m w s (u ++ Files.Order.write b x :: v) → ¬p.has b → x ≠ d b → ¬Joined.Saves E d p cmd words s
+
+Joined.cuts_fail
+∀ [P : Sand.Progs] [F : Sand.Firm] {M End : Joined.Behind} (n : Nat) (d : Sand.Disks) (l : List Code.Ins) (c : Asm.Cpu),
+  ¬Joined.Cuts (Joined.Harmless Joined.disk0 Joined.part0 Files.Cmd.save Joined.words0) 0 M End n Joined.bad0 d l c
+
+Joined.enter_fails
+∀ [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {s : Sys.State} {e : Nat} {comp : Proven.Top.Alloc.CompiledA} {d' : Sand.Disks} {l' : List Code.Ins} {c' : Asm.Cpu},
+  s.disk e = Joined.disk0 →
+    e = 0 →
+      d' ≠ s.disk ∨
+          l' = Sand.behind Sand.Code.loop ∧
+            Joined.Coming e c' Joined.bad0 ∧
+              (∀ (u : Sys.State), Joined.Fits u d' c' → Sys.phase u ≠ 3) ∧
+                (∀ (z : Sys.State) (E : Carry.Env) (K : Proven.Top.X86KState),
+                    Joined.Fits z d' c' → Carry.Handed E comp (s.disk e) Joined.part0 Files.Cmd.save Joined.words0 K → ¬Joined.EndsAtOnce fetch E.stop K z) ∧
+                  ¬Sand.Over (Sand.behind Sand.Code.loop) c' →
+        ¬Joined.Entered fetch s e comp Joined.part0 Files.Cmd.save Joined.words0 d' l' c'
+
+Joined.foreign_fails
+∀ [P : Sand.Progs] [F : Sand.Firm] {M End : Joined.Behind} {s : Nat → Sand.Disks × Asm.Cpu} {e k : Nat} {d0 : Nat → List UInt8} {p : Sandbox.Space} {cmd : Files.Cmd} {words : List Text} {b : Nat},
+  ¬p.has b →
+    Joined.Goes' End s k →
+      (s (k + 1)).fst e b ≠ (s k).fst e b → ∀ (n : Nat), ¬Joined.CutsBy (Joined.OnRun s) (Joined.Harmless d0 p cmd words) e M End (n + 1 + k) 0 [] (s 0).fst (Sand.behind Sand.Code.loop) (s 0).snd
+
+Joined.order_fails
+∀ [P : Sand.Progs] [F : Sand.Firm] {M End : Joined.Behind} {s : Nat → Sand.Disks × Asm.Cpu} {e k : Nat} {d0 : Nat → List UInt8} {p : Sandbox.Space} {cmd : Files.Cmd} {words : List Text}
+  {w : Nat → List Files.Order},
+  (∀ (i : Nat), i ≤ k → Joined.Coming e (s i).snd (w i)) →
+    Joined.Goes' End s k →
+      ¬Joined.Harmless d0 p cmd words (List.flatMap w (List.range (k + 1))) →
+        ∀ (n : Nat), ¬Joined.CutsBy (Joined.OnRun s) (Joined.Harmless d0 p cmd words) e M End (n + 1 + k) 0 [] (s 0).fst (Sand.behind Sand.Code.loop) (s 0).snd
+
+Joined.early_fails
+∀ [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch} {stop : UInt64} {End : Joined.Behind} {s : Nat → Sand.Disks × Asm.Cpu} {I : List Files.Order → Prop} {e k : Nat} {d0 : Nat → List UInt8}
+  {p : Sandbox.Space} {cmd : Files.Cmd} {words : List Text} {w : Nat → List Files.Order},
+  (∀ (i : Nat), i ≤ k → Joined.Coming e (s i).snd (w i)) →
+    Joined.Goes' End s k →
+      ∀ {x x' : List UInt8} {c0 : Nat → Box.X64.Choice} {m : Nat} {z q y : Box.X64.Sys},
+        (∃ r a, Sand.At r a (s k).snd ∧ Base.nat4 r 12 = 9 ∧ Base.nat4 r 0 = Sys.PRC 0) →
+          Box.X64.Crossed 0 fetch c0 m z q { mem := Sand.view (s k).snd.mem, disk := (s k).fst, next := x } { mem := Sand.view (s (k + 1)).snd.mem, disk := (s (k + 1)).fst, next := x' } →
+            Joined.Reaches (Sys.real (Sand.view (s k).snd.mem) + Sys.TAB 0) fetch c0 stop y m z →
+              Joined.Comes (Sys.real (Sand.view (s k).snd.mem) + Sys.TAB 0) fetch c0 stop m z →
+                X86K.rg y.cpu 8 = 0 →
+                  (∀ (t : List Files.Order), List.flatMap w (List.range (k + 1)) ≠ t ++ [Files.Order.flush]) →
+                    ∀ (n : Nat),
+                      ¬Joined.CutsBy (Joined.OnRun s) I e (Joined.Must fetch stop (Joined.Settled fetch stop e d0 p cmd words)) End (n + 1 + k) 0 [] (s 0).fst (Sand.behind Sand.Code.loop) (s 0).snd
+
+Joined.base_keeps
+∀ [P : Sand.Progs] [F : Sand.Firm] {fetch : Box.X64.Fetch}, Box.X64.Means F fetch → Joined.Claim fetch Joined.base
+
+Joined.foreign_breaks
+∀ [P : Sand.Progs] [F : Sand.Firm],
+  Sand.Firm.disks ≤ 600 →
+    ∀ (some_state : Proven.Top.X86KState) {comp : Proven.Top.Alloc.CompiledA},
+      X86K.compileNanoX86 { text := Files.text } = Option.some comp →
+        comp.code.length ≤ 1048576 →
+          ∃ fetch stop b c,
+            b.disk = Joined.disks0 ∧
+              Joined.Fits b b.disk c ∧
+                Joined.Running b ∧
+                  ∀ (s : Nat → Sand.Disks × Asm.Cpu) (k q : Nat),
+                    s 0 = (b.disk, c) → Joined.Goes' (Joined.Ended' fetch stop) s k → ¬Joined.part0.has q → (s (k + 1)).fst 0 q ≠ (s k).fst 0 q → ¬Joined.Claim fetch fun x => Joined.OnRun s
+

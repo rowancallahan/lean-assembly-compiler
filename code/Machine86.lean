@@ -118,7 +118,7 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
   · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 5 ∨ k = 12 ∨ k = 8 ∨ k = 10) with q5 | q5
-  · exact (Sand.does_keys A H (by rw [hk]; exact q5)).flows fun d' l c' u => asked (by omega) d' l c' u
+  · exact (Sand.does_keys A H (by rw [hk]; exact q5)).flows fun d' l c' u => asked (by omega) d' l c' u.1
   rcases Classical.em (k = 14) with q14 | q14
   · exact (Sand.does_flush A H (hk.trans q14)).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 13) with q13 | q13
@@ -203,6 +203,7 @@ theorem cuts_moves (Q : Prop) (c : Asm.Cpu) : ¬ ((Sand.Over (Sand.behind Sand.C
   rintro (h | ⟨_, h, _⟩)
   · exact absurd h.1 (by decide +kernel)
   · exact h.1 rfl
+/-- for `machine_files`: what holds of the orders behind each round of `sys` (`good`) and behind a process (`last`) holds at each place of the machine code, for any number `n` of records -/
 theorem cuts {stop : UInt64} {S : Behind} (means : Means F fetch) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (good : ∀ (t : Sys.State) (l l' : List Order), Line (Nine' fetch stop) e b t l → Running t → Sys.Cut (Nine' fetch stop) e (Sys.m t.next) t l' → I (l ++ l'))
     (last : ∀ (t : Sys.State) (l l' : List Order) (o r y : List UInt8) (d d' : Sand.Disks) (c c' : Asm.Cpu), Line (Nine' fetch stop) e b t l → Running t → Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) → 16 ≤ r.length → nat4 r 12 = 9 → Sys.Log (Nine' fetch stop) e o t ⟨Sand.view c.mem, d, t.next⟩ l' →
       Sys.Obey 9 (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨Sand.view c.mem, d, t.next⟩ ⟨Sand.view c'.mem, d', y⟩ → S (l ++ l') d c d' c') (n : Nat) :

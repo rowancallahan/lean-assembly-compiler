@@ -89,12 +89,15 @@ theorem orders0 : ∃ (os : List Order), (Files.change 8 (Carry.view disk0 part0
   · cases h
 variable {most wide : Nat}
 theorem full0' (i : Nat) : (Carry.view disk0 part0 i).length = 512 := full0 _
+/-- a library that first writes the block behind the partition is none that the proof takes -/
 theorem outsideFirst_fails : ¬ Files.Right most wide outsideFirst := fun R => by
   obtain ⟨os, e, _⟩ := orders0
   exact absurd (R.inside 8 _ op0 _ 8 zero512 full0' (by unfold outsideFirst; rw [e]; rfl) (List.mem_cons_self ..)).2.1 (by decide)
+/-- nor one that does it at the end -/
 theorem outsideLast_fails : ¬ Files.Right most wide outsideLast := fun R => by
   obtain ⟨os, e, _⟩ := orders0
   exact absurd (R.inside 8 _ op0 _ 8 zero512 full0' (by unfold outsideLast; rw [e]; rfl) (by simp)).2.1 (by decide)
+/-- nor one that says it is done before the last flush -/
 theorem unflushed_fails : ¬ Files.Right most wide unflushed := fun R => by
   obtain ⟨os, e, l⟩ := orders0
   obtain ⟨t, q⟩ := R.settled 8 _ op0 os.dropLast full0' (by unfold unflushed; rw [e]; rfl); exact l t q
@@ -177,6 +180,7 @@ theorem early_end_fails (fits : E.first + E.count ≤ 2 ^ 64) (full : Files.Full
 /-- what `saved` says of the start `s`, for the disk `d` and the partition `p` -/
 def Saves (E : Env) (d : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) : Prop :=
   ∀ (w : Sandbox.World) (m : Nat) (os : List Order) (d' : Nat → List UInt8), w.procs = [⟨[p], [p]⟩] → w.disk = d → Carry.Asked E m w s os → Stop d os d' → Kept d d' p cmd words
+/-- the program that is built meets what `saved` says -/
 theorem built_saves {E : Env} {comp : Proven.Top.Alloc.CompiledA} {d : Nat → List UInt8} {p : Sandbox.Space} (full : ∀ (b : Nat), (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (handed : Carry.Handed E comp d p cmd words s) : Saves E d p cmd words s :=
   fun _ _ _ _ rights disk asked cut => Carry.saved full fits range handed rights disk asked cut
 /-- **4. A program that asks for another content of a foreign block, first or later** (`u`: the orders before it) -/

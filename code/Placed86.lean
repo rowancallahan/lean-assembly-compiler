@@ -170,7 +170,7 @@ theorem typed_files (some_state : X86KState) {fetch : Fetch} {b s t u v t9 z : S
     rw [sl] at a b; unfold Sys.Few; omega
   have row : ∀ (m : Sys.Mem), (∀ (i : Nat), i < 272 → m (0x1330400 + i) = v.mem (Sys.NEW + i)) → Sys.table m (Sys.ROW 0) = ⟨[p], [p]⟩ := fun m h => by
     obtain ⟨t1, _⟩ := Sys.table_congr (m := v.mem) (m' := m) (a := Sys.NEW) (a' := Sys.ROW 0) (fun i hi => (h i hi).symm) fw; exact t1.symm.trans tm
-  obtain ⟨N, dz, E, K, a1, a2, a3⟩ := started some_state hX G p9 Ld (fun q => by rw [st]; exact full q) built few sf ez range row eo H g
+  obtain ⟨N, dz, E, K, a1, a2, a3⟩ := started some_state hX G p9 Ld (fun q => by rw [st]; exact full q) built few sf ez range row eo H.1 g
   exact ⟨_, L, E, K, hX, N, dz.trans st, a1, a2, a3⟩
 /-! ## The same with the machine code of the base -/
 section
@@ -182,7 +182,7 @@ theorem flows_on [S : Sand.Scope] {T T' : Sand.Disks → List Code.Ins → Asm.C
   | code L _ ih => exact .code L ih
   | call g g' p a _ ih => exact .call g g' p a ih
   | far a b _ ih => exact .far a b ih
-  | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
+  | ring a b g g' p r1 r2 s1 s2 s3 _ ih => exact .ring a b g g' p r1 r2 s1 s2 s3 ih
 /-- the firmware is told to write no block at all, on no disk, not even one that would come out as it was -/
 @[reducible] def calm : Sand.Scope := ⟨fun _ _ => True, fun _ _ => False, fun _ _ _ => True⟩
 attribute [local instance] calm
