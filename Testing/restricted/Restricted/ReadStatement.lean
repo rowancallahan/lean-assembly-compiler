@@ -43,7 +43,7 @@ def otherState (cfg : Vector (BitVec 8) 64) (i : BitVec 32) : St :=
 /-- Writing bytes changes memory only. -/
 theorem agree_withBytes (lo hi : Nat) (s : St) (a : Nat) (v : BitVec 8) (h : hi ≤ a) :
     Agree lo hi s (withBytes s a v) :=
-  ⟨rfl, rfl, rfl, rfl, rfl, fun x _ hx => (withBytes_out s a v x (by omega)).symm⟩
+  ⟨rfl, rfl, rfl, fun x _ hx => (withBytes_out s a v x (by omega)).symm⟩
 
 theorem agree_page (cfg : Vector (BitVec 8) 64) (i : BitVec 32) :
     Agree 0x80000000 0x80001000 (pageState cfg i) (otherState cfg i) :=
