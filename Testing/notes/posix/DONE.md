@@ -43,7 +43,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | gettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | grep | open: back-references (waits; plan in BACKREF.md); `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
-| iconv † | complete | - | only tested |
+| iconv † | complete | - | only tested: the check ran out of time (over 5400 s); no def result, no mismatch shown or ruled out |
 | join | complete | - | only tested |
 | more † | open: over 255 files; to a terminal: nothing | - | only tested |
 | ngettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
