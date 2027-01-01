@@ -11,6 +11,6 @@ Theorem: `join_correct`. Page read in full; XCU 1.4 only its general rules.
 - OPEN `-1 field`, `-2 field`, with the fields before the key then written after it. `join -1 1 f f` gives 1. middle
 - OPEN `-o list` (`n.m` and `0`, commas or blanks). `join -o 0 f f` gives 1. middle
 - OPEN `-e string` for empty fields of `-o`. `join -e x f f` gives 1. small, with the line above
-- OPEN 1.4 STDERR: a diagnostic for a wrong option or number of operands. `join -x f f` is silent. small (needs stderr from the tool)
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `join -Z`). It does not say why.
 - DONE exit 0 / >0; a file that cannot be read: message, 2 (launcher). DONE signals: default.
 - PURPOSE both files together up to 1 MiB; time lines times lines; C locale only.

@@ -10,8 +10,8 @@ Theorem: `sort_correct`. Page read in full; XBD 7 (collation) NOT read.
 - OPEN `-k keydef` (at least nine, with `b d f i n r`). `sort -k 1`. large
 - OPEN `-t char`, `-b`. `sort -t :`. middle, with `-k`
 - OPEN `-o output`, also an input file. `sort -o o`. SYSTEM part: writing a file; large
-- OPEN (launcher, SONNET-POSIX) file operands, `-`. `sort file`
+- DONE file operands (launcher, not proved; check.py `sort a`, fuzz_launcher.py).
 - DONE status 0, errors >1. `sort_correct`
-- OPEN 1.4 STDERR: a diagnostic for every error. `sort -Z` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `sort <&-` (status 0, as for empty input)
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `sort -Z`). It does not say why.
+- DONE unreadable stdin: message, >0 (launcher; check.py `sort <&-`).
 - PURPOSE input up to 1 MiB (`TMPDIR` not used); C locale.

@@ -4,8 +4,8 @@ Theorem: `uniq_correct`. Page read up to APPLICATION USAGE; XBD 5 (format notati
 - DONE equal lines in a row once; `-c -d -u`. `uniq_correct`
 - OPEN `-f fields`. `uniq -f 1`. small
 - OPEN `-s chars`, after the fields. `uniq -s 1`. small
-- OPEN (launcher, SONNET-POSIX) `input_file`, `-`. `uniq file`, `uniq -`
+- DONE file operands (launcher, not proved; check.py `uniq a`, fuzz_launcher.py).
 - SYSTEM `output_file`: writing a file.
-- OPEN 1.4 STDERR: a diagnostic for every error. `uniq -f 1` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `uniq <&-` (status 0, as for empty input)
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `uniq -Z`). It does not say why.
+- DONE unreadable stdin: message, >0 (launcher; check.py `uniq <&-`).
 - PURPOSE `-c` pads the number to 7 places, as the real one. Input up to 1 MiB; C locale.

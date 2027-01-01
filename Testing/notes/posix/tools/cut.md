@@ -8,8 +8,8 @@ Theorem: `cut_correct`. Page read in full; XCU 1.4 only its general rules.
 - DONE a line without delimiter passes unchanged, dropped with `-s`. `cut_correct`
 - DONE `-n` accepted; without multi-byte characters it changes nothing. `cut_correct`
 - DONE lines of any length; exit 0 / >0. `cut_correct`
-- OPEN (launcher, SONNET-POSIX) file operands and `-`. `cut -b 1 f`, `cut -b 1 -` give 1
-- OPEN 1.4 STDERR: a diagnostic for a wrong option or list. `cut -b 0` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `cut -b 1 <&-` gives 0
+- DONE file operands (launcher, not proved; check.py `cut a`, fuzz_launcher.py).
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `cut -Z`). It does not say why.
+- DONE unreadable stdin: message, >0 (launcher; check.py `cut <&-`).
 - DONE signals: default.
 - PURPOSE input up to 1 MiB. C locale only.

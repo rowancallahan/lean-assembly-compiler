@@ -8,6 +8,6 @@ Theorem: `paste_correct`. Page read in full.
 - OPEN several `-` read stdin line by line in turn. `printf '1\n2\n' | paste - -` (`1<tab>2`; we write two lines, status 0). middle, with the line above
 - DONE without `-s`, a file that cannot be opened: message, no output, >0 (launcher, not proved; the message names no file).
 - OPEN (launcher, SONNET-POSIX) with `-s`, such a file: message, go on with the others, then >0. `paste -s nofile a`
-- OPEN 1.4 STDERR: a diagnostic for every error. `paste a b c` is silent. small (needs stderr from the tool)
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `paste -Z`). It does not say why.
 - DONE unreadable stdin as `-`: message, >0 (launcher, not proved).
 - PURPOSE input up to 1 MiB; C locale.

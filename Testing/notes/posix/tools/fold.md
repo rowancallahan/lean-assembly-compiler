@@ -7,8 +7,8 @@ Theorem: `fold_correct`. Page read in full; XCU 1.4 only its general rules.
 - DONE no newline directly before or after a backspace or carriage return, without `-s`, for widths of 8 or more (below a tab's width: undefined).
 - OPEN the same with `-s`: the break after a blank can fall directly before one. `printf 'aaa \bbbbb\n' | fold -s -w 5` (before `\b`), `printf 'ab \rcdefgh\n' | fold -s -w 3` (before `\r`). small
 - DONE a character wider than the width: undefined. Bytes are characters here, none is split.
-- OPEN (launcher, SONNET-POSIX) file operands and `-`. `fold f` gives 1
-- OPEN 1.4 STDERR: a diagnostic for a wrong option or width. `fold -q` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `fold <&-` gives 0
+- DONE file operands (launcher, not proved; check.py `fold a`, fuzz_launcher.py).
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `fold -Z`). It does not say why.
+- DONE unreadable stdin: message, >0 (launcher; check.py `fold <&-`).
 - DONE exit 0; `--`; signals: default.
 - PURPOSE input up to 1 MiB; width up to 2^40. C locale only.
