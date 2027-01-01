@@ -15,6 +15,9 @@ values) accepts `nanoDoes`, `nanoDoes_not_empty` and the four of `Proved.lean`. 
 `check.sh` was copied with two changes: `OpenValues.lean` also imports `Link.Proved` and
 `Link.Witness`, and `lake` takes `-f lakefile-link.toml`.
 
+The moving clock (`Clock/`), 2027-01-01, the coordinator's run: Doppio accepts `ClockReal.simulates`,
+`changes_nothing_real`, `no_panic_real`, `not_stuck_real`, `end_carries`, `serves_real`.
+
 `NanoDoes` asks at most 2 ranges (changed from 128 in 28f7515). With 3 the input (`inbuf`
 0x80100000, `440 + 16n` bytes) reaches into `outbuf` (0x801001e0), and nano's `StartCorrect` asks
 them apart. Whether the 128 form is true is not shown.
