@@ -24,18 +24,24 @@ def one(t, name, n):
         a, _, i = fuzz.T[t][0](); k = cuts(); a = [w for w in a if w != "-"]  # the steps take no file operands
         if t == "expand" and R.random() < .02: a = ["-t", "4096"]; i = b"\t" * R.randint(400, 3000) + b"x\n" + i; k = "65536"
         me = subprocess.run([f"{W}/{name}_cuts", *a], input=i, capture_output=True, env={**fuzz.E, "CUTS": k}); whole = subprocess.run([f"{OUT}/{t}", *a], input=i, capture_output=True); real = subprocess.run(ref(t, a), input=i, capture_output=True, env=fuzz.E)
+        if t == "expand" and any(int(d) > 65536 for d in re.findall(r"\d+", " ".join(a))):  # our limit, not GNU's: here only the refusal is right
+            assert (whole.stdout, whole.returncode) == (b"", 1), (a, whole); real = whole
         s = re.fullmatch(rb"stops (\d+)\n", me.stderr); big = whole.returncode == 3 and len(real.stdout) > 2 ** 21  # the whole tool can't do this one
         if (me.stdout, me.returncode) != (real.stdout, real.returncode) or not big and (me.stdout, me.returncode) != (whole.stdout, whole.returncode) or (me.returncode == 0) != bool(s): return f"{t} {a} on {i[:200]!r}, cut {k}: {me.stdout[-200:]!r} {me.returncode} {me.stderr!r}, whole {whole.stdout[-200:]!r} {whole.returncode}, real {real.stdout[-200:]!r} {real.returncode}", stops
         stops += int(s[1]) if s else 0; full += bool(i); bad += me.returncode != 0
     print(f"{name}: {n} runs equal to the whole tool and to the real one, {full} with input, {bad} refused by all; {stops} times a step stopped and got half its piece", flush=True); return None, stops
+# a case for a line that random cases seldom reach: the character before a cut counts for -s
+ON_PURPOSE = {"tr": [(["-s", "a"], [b"a", b"a"])]}
 def claim(t, text, n):
     """the claim on random cases, in Lean; text: the step"""
     old = subprocess.run([f"{C}/prove.sh", "--spec", t], capture_output=True, text=True, check=True).stdout
-    b = lambda l: "[" + ",".join(map(str, l)) + "]"; R.seed(SEED + t + "claim"); cases = []
+    b = lambda l: "[" + ",".join(map(str, l)) + "]"; R.seed(SEED + t + "claim")
+    case = lambda a, ps: f"([{','.join(b(w.encode('utf8', 'surrogateescape')) for w in a)}], [{','.join(map(b, ps))}])"
+    cases = [case(*c) for c in ON_PURPOSE.get(t, [])]
     while len(cases) < n:
         a, _, i = fuzz.T[t][0](); a = [w for w in a if w != "-"]; i = i[:R.choice([0, 1, 9, 60, 300])]; ps = []
         while i: k = R.choice([0, 0, 1, 1, 2, 5, 30, 300]); ps.append(i[:k]); i = i[k:]
-        cases.append(f"([{','.join(b(w.encode('utf8', 'surrogateescape')) for w in a)}], [{','.join(map(b, ps))}])")
+        cases.append(case(a, ps))
     f = f"{W}/{t}_claim.lean"; open(f, "w").write(old + "\nnamespace Step\n" + text[text.index("-- What every step has"):] + read(f"{H}/Claim.lean") + "\nend Step\n" + "\n".join(f"#eval if (fun (q : List (List UInt8) × List (List UInt8)) => Step.good q.1 q.2) {c} then \"good\" else \"BAD\"" for c in cases) + "\n")
     r = subprocess.run(["lean", "-DwarningAsError=false", "-Dlinter.all=false", "-DmaxRecDepth=100000", f], capture_output=True, text=True, cwd=W); assert "error" not in r.stdout + r.stderr, (r.stdout + r.stderr)[:1500]
     g, x = r.stdout.count('"good"'), r.stdout.count('"BAD"'); assert g + x == n, r.stdout[-500:]; return x
