@@ -1,7 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- THE KERNEL HAS `Turns`, so the program learns nothing (`learns`). Taken as hypotheses, NOT shown
-here: `NextStart` (AlikeLemmas.lean). It covers the first start of the program too, since the first
-top of the loop is already `Ready2`; `FirstStart` is not needed. -/
+/- THE KERNEL HAS `Turns`, so the program learns nothing (`learns`). It takes `NextStart`, which is
+`next_start` (AlikeNext.lean); `Link/Learns.lean` puts the two together. -/
 import Restricted.AlikeHalt
 import Restricted.AlikeLemmas
 import Restricted.AlikeLog
@@ -461,7 +460,7 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
 
 end
 
-/-- THE PROGRAM LEARNS NOTHING, given `NextStart`, which is not shown here. -/
+/-- THE PROGRAM LEARNS NOTHING, from what the next start of the program looks like -/
 theorem learns (next : NextStart) : Goal := by
   intro _ _ _ _ _ nano
   refine learns_of_turns Kernel.window (Kernel.window + winSize)

@@ -14,7 +14,8 @@ schedule of time. "What the program can see" is `Agree lo hi` (`Restricted/Keeps
 | after the way up: same saved registers, window, `a0` | `up_alike` | `AlikeUp.lean` |
 | one round of the kernel, two machines | `round_alike` | `AlikeRounds.lean` |
 | induction over the rounds | `learns_of_turns` | `AlikeRounds.lean` |
-| the kernel has `Turns` | `learns` | `AlikeKernel.lean` |
+| the kernel has `Turns` | `learns : NextStart → Goal` | `AlikeKernel.lean` |
+| together, nothing of the kernel assumed | `Link.learns : Goal`, `Link.learns_nothing` | `Link/Learns.lean` |
 
 ## minstret
 
@@ -25,8 +26,8 @@ box.S: 78 instructions, `Written.minstret = ticks 78`. So both programs start wi
 ## ready
 
 At the first instruction (User, no MPRV, PMP confined to the window, `senvcfg.SSE = 0`) is
-`Started.ready`, given by A and C. `learns` still takes `ReadyStart` until `AlikeKernel.lean` is
-changed to use it.
+`Started.ready`, given by A and C. A is not needed by `learns`: the first top of the loop is already
+`Ready2`, so C covers the first start.
 
 ## Limits
 

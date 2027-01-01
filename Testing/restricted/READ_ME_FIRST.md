@@ -3,7 +3,7 @@
 `NanoDoes` is proved (`Link.nanoDoes`, `Link/NanoDoes.lean`). Both promises without it:
 `Link/Proved.lean` (`lake -f lakefile-link.toml build`). Still assumed: the list below.
 
-Two main promises, stated together in `Restricted/Headline.lean`:
+Three main promises. The first two are stated together in `Restricted/Headline.lean`:
 
 **Safety** (`theorem safety`). Whatever the program does, at every moment: no block outside its
 write rights changes, and the kernel never gives up.
@@ -25,8 +25,16 @@ Not promised: that the disk ever succeeds, or how long anything takes.
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
 the output, the window and the saved registers have then changed exactly as `Box.perform` says.
-Not finished: that the program learns nothing. `theorem learns` (`Restricted/AlikeKernel.lean`)
-still takes `NextStart`, which is not shown.
+**Learns nothing** (`Link.learns_nothing`; the words are in `Restricted/AlikeStatement.lean`).
+Take two runs of the system that differ only in what the program may not read (hidden disk blocks,
+the system's own memory), with time passing at the same instructions of the program. Then both show
+the same bytes, and end each round alike: same saved registers, same program memory, same readable
+blocks. NOT covered: how long anything takes; caches.
+
+TO DO BEFORE A SECOND PROGRAM IS EVER STARTED: a load reservation (`lr`) may survive a trap and
+`mret` on real hardware; the model has none. With one program per boot it can show the program only
+something of its own; with two it is a channel. The usual cure is one `sc` to an address of ours
+before `mret`.
 
 ## Read, in this order
 | file | lines | what |
@@ -36,6 +44,7 @@ still takes `NextStart`, which is not shown.
 | `Link/Proved.lean` | 42 | the same, without `NanoDoes` |
 | `Restricted/Kernel.lean` | 184 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits` |
 | `Restricted/KernelOneRound.lean` | to the end of `one_round`'s statement | `one_round` |
+| `Restricted/AlikeStatement.lean` | 113 | what "learns nothing" says |
 
 ## Assumed
 Each line: the claim | how you would notice if it were false.
@@ -48,7 +57,7 @@ Each line: the claim | how you would notice if it were false.
 3. The model's 4 unspecified hooks change no permission register and lose nothing (`QuietHooks`),
    write no memory (`QuietMemory`) or device (`QuietDevices`), and `cancel_reservation` does nothing
    (`SilentCancel`) | cannot be tested in the model; it is a claim about the chip's manual.
-4. (`learns` only) The hooks answer alike in runs that look alike (`LocalHooks`) | a hook that
+4. ("learns nothing" only) The hooks answer alike in runs that look alike (`LocalHooks`) | a hook that
    depends on hidden memory.
 5. After reset the machine is as listed and the system is loaded (`Boot`) | dump registers and
    memory in QEMU at the first instruction; other firmware may differ.
