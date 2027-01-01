@@ -21,10 +21,13 @@ def m (x : List UInt8) : List UInt8 :=
   let s : UInt64 := flag x 115
   if two == 0 && d == s || two == 1 && d == 1 && s == 0 then close x 0 1 [] else
   let t : UInt64 := if two == 1 && d == 0 then 1 else 0
-  let a1 := expand (len' x) x p bnew
-  let b := second x two q bnew
-  if wrong1 a1 == 1 || wrong1 b == 1 || 65536 < bsize a1 || 65536 < bsize b || t == 1 && bsize b == 0 then close x 0 1 [] else
+  let a1 := expand (len' x) x p 0 bnew
+  let b := second x two q (2 - t) bnew
+  if wrong1 a1 == 1 || wrong1 b == 1 || 65536 < bsize a1 || 65536 < bsize b then close x 0 1 [] else
+  let a := turned x (flag x 99 + flag x 67) a1 bnew
+  let f := fill 65536 x 0 b (if bsize b - 1 < bsize a then bsize a - (bsize b - 1) else 0) bnew
+  if t == 1 && bsize f == 0 then close x 0 1 [] else
   let i : UInt64 := pieceAt x e
-  let r := goOn (len' x) x d t (if s == 0 then 0 else 2 - two) (turned x (flag x 99 + flag x 67) a1 bnew) b i (len x) (if i == e + 5 then 256 else rd x (e + 5)) []
+  let r := goOn (len' x) x d t (if s == 0 then 0 else 2 - two) a f i (len x) (if i == e + 5 then 256 else rd x (e + 5)) []
   let c : UInt64 := r.p
   if c == 256 then close x 0 0 r.o else close x 1 0 (put r.o c)

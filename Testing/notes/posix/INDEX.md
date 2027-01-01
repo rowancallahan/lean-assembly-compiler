@@ -19,7 +19,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | dirname | 2 | `--` refused | small |
 | echo | 1 | XSI escapes not interpreted | small |
 | expand | 5 | unreadable stdin status 0; no tab list | middle |
-| expr | 1 | no `:` | large |
+| expr | 2 | no `:` | large |
 | false | 0 | - | - |
 | fold | 4 | unreadable stdin status 0 | small |
 | gettext | 8 | `-e` escapes printed as they are, status 0 | middle |
@@ -34,7 +34,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | paste | 4 | `- -` gives wrong output, status 0 | middle |
 | patch | 11 | exact place only; no `-c -e -R` | large |
 | pathchk | 0 | - | - |
-| printf | 1 | no diagnostic after output | small |
+| printf | 0 | - | - |
 | sed | 13 | `a i c y n N P D { } b t :` missing | large |
 | sort | 11 | no keys, no `-n -c -m -o` | large |
 | strings | 4 | unreadable stdin status 0 | small |

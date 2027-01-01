@@ -11,10 +11,12 @@ def cfg (args : List (List UInt8)) : Option ((UInt8 → Bool) × (UInt8 → UInt
     let d := has 100 l
     let s := has 115 l
     if 1 < ws.length ∨ (ws = [] ∧ d = s) ∨ (ws ≠ [] ∧ d ∧ !s) then none else
-    match chars v.length v, chars (ws.headD []).length (ws.headD []) with
+    match chars 0 v.length v, chars (if d then 2 else 1) (ws.headD []).length (ws.headD []) with
     | some A, some B =>
-      if 65536 < A.length ∨ 65536 < B.length ∨ (ws ≠ [] ∧ !d ∧ B = []) then none else
-      let A := if has 99 l || has 67 l then allChars.filter (· ∉ A) else A
+      if 65536 < A.1.length ∨ 65536 < size B then none else
+      let A := if has 99 l || has 67 l then allChars.filter (· ∉ A.1) else A.1
+      let B := filled A.length B
+      if ws ≠ [] ∧ !d ∧ B = [] then none else
       some (fun b => d && b ∈ A, if ws ≠ [] ∧ !d then changed A B else id, fun b => s && b ∈ (if ws = [] then A else B))
     | _, _ => none
   | _ => none
@@ -27,8 +29,10 @@ theorem spec_cfg (args : List (List UInt8)) (inp : List UInt8) : spec args [] in
     dsimp only
     split
     · rfl
-    · cases chars v.length v <;> cases chars (ws.headD []).length (ws.headD []) <;> dsimp only
-      split <;> rfl
+    · cases chars 0 v.length v <;> cases chars (if has 100 l then 2 else 1) (ws.headD []).length (ws.headD []) <;> dsimp only
+      split
+      · rfl
+      · split <;> split <;> first | rfl | contradiction
 /-- the output of a step: from the state `p` on, and the new state -/
 def result (c : Option ((UInt8 → Bool) × (UInt8 → UInt8) × (UInt8 → Bool))) (p : Option UInt8) (inp : List UInt8) : List UInt8 := match c with
   | none => [] ++ [] ++ [0, 0, 0, 0, 1]
@@ -103,16 +107,22 @@ theorem step_eq (args : List (List UInt8)) (e : Bool) (p0 : Option UInt8) (inp :
     have f4 : flag x 67 = if has 67 l then 1 else 0 := (op 67).flag
     have hp : ¬ ((optOf x 0x73644363 0 0).ops == 0 || (optOf x 0x73644363 0 0).ops == argsEnd x) = true := by simp [k0]; rw [ops_end k1]; simp
     have hq := ops_end g3
-    have sA := set_eq (k2 v (by simp)) g1 g2
+    have sA := set_eq 0 (by decide) (k2 v (by simp)) g1 g2
+    simp only [Nat.toUInt64_eq, show UInt64.ofNat 0 = 0 from rfl] at sA
     simp only [if_neg hp, f1, f2, f3, f4]
     generalize (optOf x 0x73644363 0 0).ops = p at *
     -- the end: both SETs are known
-    have fin : ∀ (A B : List UInt8) (two : Bool), A.length ≤ 65536 → B.length ≤ 65536 → (two = true → has 100 l = false → B ≠ []) → (two = false → B = []) →
-        (let r := goOn (len' x) x (if has 100 l then 1 else 0) (if two && !has 100 l then 1 else 0) (if has 115 l then 2 - (if two then 1 else 0) else 0) (turned x ((if has 99 l then 1 else 0) + (if has 67 l then 1 else 0)) (nums A) bnew) (nums B) (pieceAt x (argsEnd x)) (len x) (prev p0) []
-          if r.p == 256 then close x 0 0 r.o else close x 1 0 (put r.o r.p)) =
-        result (some (fun b => has 100 l && b ∈ (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A), (if two && !has 100 l then changed (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A) B else id),
-          fun b => has 115 l && b ∈ (if two then B else (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A)))) p0 inp := by
-      intro A B two hA hB hB1 hB2
+    have fin : ∀ (A : List UInt8) (Bs : Chars) (two : Bool), A.length ≤ 65536 → size Bs ≤ 65536 → (two = false → Bs = ([], none)) →
+        (let a := turned x ((if has 99 l then 1 else 0) + (if has 67 l then 1 else 0)) (nums A) bnew
+         let f := fill 65536 x 0 (enc Bs) (if bsize (enc Bs) - 1 < bsize a then bsize a - (bsize (enc Bs) - 1) else 0) bnew
+         if (if two && !has 100 l then 1 else 0 : UInt64) == 1 && bsize f == 0 then close x 0 1 [] else
+           let r := goOn (len' x) x (if has 100 l then 1 else 0) (if two && !has 100 l then 1 else 0) (if has 115 l then 2 - (if two then 1 else 0) else 0) a f (pieceAt x (argsEnd x)) (len x) (prev p0) []
+           if r.p == 256 then close x 0 0 r.o else close x 1 0 (put r.o r.p)) =
+        (let A' := if has 99 l || has 67 l then allChars.filter (· ∉ A) else A
+         let B := filled A'.length Bs
+         result (if two = true ∧ (!has 100 l) = true ∧ B = [] then none else
+           some (fun b => has 100 l && b ∈ A', if two && !has 100 l then changed A' B else id, fun b => has 115 l && b ∈ (if two then B else A'))) p0 inp) := by
+      intro A Bs two hA hBs hB2
       have ht : turned x ((if has 99 l then 1 else 0) + (if has 67 l then 1 else 0)) (nums A) bnew = nums (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A) := by
         have ho : others 256 x 0 (nums A) bnew = nums (allChars.filter (· ∉ A)) := (others_eq x A hA 256 0 bnew (by decide)).trans (List.nil_append _)
         have hz : ∀ c k : Bool, (((if c then 1 else 0 : UInt64) + if k then 1 else 0) == 0) = !(c || k) := by decide
@@ -124,12 +134,25 @@ theorem step_eq (args : List (List UInt8)) (e : Bool) (p0 : Option UInt8) (inp :
         split
         · exact Nat.le_trans (List.length_filter_le _ _) (by rw [allChars, upFrom_length]; decide)
         · exact hA
-      rw [ht, goOn_eq _ _ _ _ B hA' hB (by intro q; simp at q; exact hB1 q.1 q.2) inp _ x _ _ p0 _ hi hi.fuel]
-      have hT : twins (if has 115 l then 2 - (if two then 1 else 0) else 0) (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A) B = fun b => has 115 l && b ∈ (if two then B else (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A)) := by
-        funext b; unfold twins; cases has 115 l <;> cases two <;> simp
-      rw [hT]; exact close_eq x _ _ _ _ _
-    have big : ∀ A : List UInt8, A.length < 2 ^ 41 → decide (65536 < bsize (nums A)) = decide (65536 < A.length) := by
-      intro A h; rw [decide_eq_decide, lt64, bsize_eq _ (by simp [nums]; omega)]; simp [nums]
+      simp only [ht]
+      generalize (if has 99 l || has 67 l then allChars.filter (· ∉ A) else A) = A' at hA' ⊢
+      obtain ⟨e1, e2⟩ := filled_eq x A' hA' Bs hBs
+      simp only [e1]
+      have hz : (bsize (nums (filled A'.length Bs)) == 0) = decide (filled A'.length Bs = []) := by
+        rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, bsize_eq _ (show (nums (filled A'.length Bs)).length < 2 ^ 60 by simp [nums]; omega)]; simp [nums]
+      have t1 : ∀ c : Bool, ((if c then 1 else 0 : UInt64) == 1) = c := by decide
+      simp only [hz, t1]
+      by_cases bad : two = true ∧ (!has 100 l) = true ∧ filled A'.length Bs = []
+      · rw [if_pos (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨bad.1, bad.2.1⟩, bad.2.2⟩), if_pos bad]; simp [put, close, result]
+      · rw [if_neg (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact fun q => bad ⟨q.1.1, q.1.2, q.2⟩), if_neg bad]
+        have ne : (two && !has 100 l) = true → filled A'.length Bs ≠ [] := fun q r => by
+          rw [Bool.and_eq_true] at q; exact bad ⟨q.1, q.2, r⟩
+        rw [goOn_eq _ _ _ _ _ hA' e2 ne inp _ x _ _ p0 _ hi hi.fuel]
+        have hT : twins (if has 115 l then 2 - (if two then 1 else 0) else 0) A' (filled A'.length Bs) = fun b => has 115 l && b ∈ (if two then filled A'.length Bs else A') := by
+          funext b; unfold twins; cases has 115 l <;> cases two <;> simp
+        rw [hT]; exact close_eq x _ _ _ _ _
+    have big : ∀ E : Buf, E.length < 2 ^ 50 → decide (65536 < bsize E) = decide (65536 < E.length) := by
+      intro E h; rw [decide_eq_decide, lt64, bsize_eq _ (by omega)]; exact Iff.rfl
     have beq : ∀ d s : Bool, ((if d then 1 else 0 : UInt64) == if s then 1 else 0) = (d == s) := by decide
     match ws, k2, g3, hq with
     | [], _, g3, hq =>
@@ -139,58 +162,68 @@ theorem step_eq (args : List (List UInt8)) (e : Bool) (p0 : Option UInt8) (inp :
       by_cases hds : has 100 l = has 115 l
       · rw [if_pos (by simpa using hds), if_pos hds]; rfl
       · rw [if_neg (by simpa using hds), if_neg hds]
-        cases hA : chars v.length v with
+        cases hA : chars 0 v.length v with
         | none => rw [hA] at sA; simp [sA, put, close, result]
-        | some A =>
-          rw [hA] at sA; obtain ⟨a1, a2, a3⟩ := sA
-          rw [a1, a2, big A a3]
+        | some As =>
+          rw [hA] at sA; obtain ⟨a1, a2, a3, a4⟩ := sA
+          obtain ⟨A, mk⟩ := As
+          have : mk = none := a4 (by decide)
+          subst this
+          have en : enc (A, none) = nums A := by simp [enc]
+          rw [en] at a1 a2 a3
+          have al : (nums A).length = A.length := by simp [nums]
+          rw [a1, a2, big _ a3, al]
+          simp only [show size ([], none) = 0 from rfl, Nat.not_lt_zero, or_false]
           by_cases hl : 65536 < A.length
           · simp [hl, put, close, result]
-          · have := fin A [] false (by omega) (by simp) (by simp) (by simp)
-            simp only [Bool.false_and, Bool.false_eq_true, if_false, UInt64.sub_zero] at this
-            simp only [hl, decide_false, show ((0 : UInt64) == 1) = false from rfl, Bool.or_self, Bool.false_eq_true, if_false, List.length_nil, Nat.not_lt_zero, or_self]
+          · have := fin A ([], none) false (by omega) (by decide) (fun _ => rfl)
+            simp only [Bool.false_and, Bool.false_eq_true, if_false, false_and, UInt64.sub_zero] at this
+            simp only [hl, decide_false, show ((0 : UInt64) == 1) = false from rfl, Bool.or_self, Bool.false_eq_true, if_false, Bool.false_and]
             have hs0 : (if (if has 115 l then 1 else 0 : UInt64) == 0 then 0 else 2 - 0 : UInt64) = if has 115 l then 2 else 0 := by cases has 115 l <;> rfl
             rw [hs0]; exact this
     | [w], k2, g3, hq =>
       have hq : ¬ argEnd (len' x) x p + 1 = argsEnd x := fun q => by simpa using hq.1 q
       obtain ⟨m1, m2, m3, m4⟩ := arg_step g3 (k2 w (by simp))
-      have sB := set_eq (k2 w (by simp)) m1 m2
+      have sB := set_eq (if has 100 l then 2 else 1) (by split <;> omega) (k2 w (by simp)) m1 m2
       have he := m3.nil_eq
-      simp only [show (argEnd (len' x) x p + 1 == argsEnd x) = false by simpa using hq, Bool.false_eq_true, if_false, he, bne_self_eq_false, Bool.and_false, second, beq_self_eq_true, if_true, show ((1 : UInt64) == 0) = false from rfl, Bool.false_and, Bool.false_or, Bool.true_and,
+      have rep : (2 - (if (if has 100 l then 1 else 0 : UInt64) == 0 then 1 else 0) : UInt64) = (if has 100 l then 2 else 1 : Nat).toUInt64 := by cases has 100 l <;> rfl
+      simp only [show (argEnd (len' x) x p + 1 == argsEnd x) = false by simpa using hq, Bool.false_eq_true, if_false, he, bne_self_eq_false, Bool.and_false, second, beq_self_eq_true, if_true, show ((1 : UInt64) == 0) = false from rfl, Bool.false_and, Bool.false_or, Bool.true_and, rep,
         List.length_cons, List.length_nil, Nat.lt_irrefl, Nat.zero_add, reduceCtorEq, ne_eq, not_false_eq_true, false_and, true_and, false_or, List.headD_cons]
+      have tt : ∀ c : Bool, (if (if c then 1 else 0 : UInt64) == 0 then 1 else 0 : UInt64) = if !c then 1 else 0 := by decide
       cases hd : has 100 l <;> cases hs : has 115 l
       case true.false => rfl
       all_goals
-        simp only [hd, hs] at fin ⊢
-        cases hA : chars v.length v with
+        simp only [hd, hs] at fin sB ⊢
+        cases hA : chars 0 v.length v with
         | none => rw [hA] at sA; simp [sA, put, close, result]
-        | some A =>
-          rw [hA] at sA; obtain ⟨a1, a2, a3⟩ := sA
-          rw [a1, a2, big A a3]
-          cases hB : chars w.length w with
-          | none => rw [hB] at sB; simp [sB, put, close, result]
-          | some B =>
-            rw [hB] at sB; obtain ⟨b1, b2, b3⟩ := sB
-            rw [b1, b2, big B b3]
-            have hz : (bsize (nums B) == 0) = decide (B = []) := by
-              rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, bsize_eq _ (show (nums B).length < 2 ^ 60 by simp [nums]; omega)]; simp [nums]
-            rw [hz]
+        | some As =>
+          rw [hA] at sA; obtain ⟨a1, a2, a3, a4⟩ := sA
+          obtain ⟨A, mk⟩ := As
+          have : mk = none := a4 (by decide)
+          subst this
+          have en : enc (A, none) = nums A := by simp [enc]
+          rw [en] at a1 a2 a3
+          have al : (nums A).length = A.length := by simp [nums]
+          rw [a1, a2, big _ a3, al]
+          simp only [Bool.false_eq_true, if_false, if_true, show (1 : Nat).toUInt64 = 1 from rfl, show (2 : Nat).toUInt64 = 2 from rfl] at sB ⊢
+          generalize chars _ w.length w = cB at sB ⊢
+          cases cB with
+          | none => simp only [] at sB; simp [sB, put, close, result]
+          | some Bs =>
+            simp only [] at sB; obtain ⟨b1, b2, b3, _⟩ := sB
+            rw [b1, b2, big _ b3, enc_len]
+            simp only []
             by_cases h1 : 65536 < A.length
             · simp [h1, put, close, result]
-            · by_cases h2 : 65536 < B.length
+            · by_cases h2 : 65536 < size Bs
               · simp [h2, put, close, result]
-              · by_cases h3 : B = []
-                · subst h3; first
-                  | (simp [h1, put, close, result]; done)
-                  | (have := fin A [] true (by omega) (by simp) (by simp) (by simp); simpa [h1] using this)
-                · have := fin A B true (by omega) (by omega) (fun _ _ => h3) (by simp)
-                  simpa [h1, h2, h3] using this
+              · have := fin A Bs true (by omega) (by omega) (by simp)
+                simpa [h1, h2] using this
     | w :: w' :: ws, k2, g3, hq =>
       have hq : ¬ argEnd (len' x) x p + 1 = argsEnd x := fun q => by simpa using hq.1 q
       obtain ⟨m1, m2, m3, m4⟩ := arg_step g3 (k2 w (by simp))
       have := ops_end m3
       rw [if_pos (by simp [hq, this])]; simp [put, close, result]
-
 /-- `run` can be cut anywhere: the last character is all that must be known -/
 theorem run_append (g : UInt8 → Bool) (f : UInt8 → UInt8) (w : UInt8 → Bool) (a b : List UInt8) : ∀ p, run g f w p (a ++ b) = run g f w p a ++ run g f w (lastOf p (run g f w p a)) b := by
   induction a with

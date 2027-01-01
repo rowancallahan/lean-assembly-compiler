@@ -14,3 +14,4 @@ Theorem: `expr_correct` (proofs/expr.lean). Page read in full.
 - DONE a diagnostic for an error (one line, by the launcher, not proved).
 - DONE 1.4 signals: default.
 - PURPOSE C locale only.
+- OPEN (launcher, SONNET-POSIX) the launcher drops a first `--` and the tool drops another: `expr -- -- = --` is refused. small

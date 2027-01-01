@@ -143,14 +143,36 @@ def roundsS (p : List Piece) : Nat → List (List UInt8) → List UInt8 × Bool
     let r := run p as 0
     if r.stop ∨ r.used = 0 ∨ as.length ≤ r.used then (r.out, r.bad)
     else (r.out ++ (roundsS p n (as.drop r.used)).1, r.bad || (roundsS p n (as.drop r.used)).2)
-def spec (args _files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
+/-- the line on stderr when the status is 1 -/
+def complaint : List UInt8 := text "printf: invalid argument or format\n"
+/-- status, stdout, stderr -/
+def spec (args _files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 × List UInt8 :=
   match (if args.head? = some (text "--") then args.tail else args) with
-  | [] => (1, [])
+  | [] => (1, [], complaint)
   | f :: as =>
     let r := roundsS (pieces f.length f) (as.length + 1) as
-    (if r.2 then 1 else 0, r.1)
+    (if r.2 then 1 else 0, r.1, if r.2 then complaint else [])
+/-- what follows the output -/
+def tailS (b : Bool) : List UInt8 := [0] ++ (if b then complaint else []) ++ [if b then 1 else 0]
 /-! ## Loops over bytes -/
 def bit01 (b : Bool) : UInt64 := if b then 1 else 0
+theorem say_app (n : Nat) (x : List UInt8) : ∀ (s : UInt64) (o : List UInt8), say n x s o = o ++ say n x s [] := by
+  induction n with
+  | zero => intro s o; simp [say]
+  | succ n ih =>
+    intro s o
+    simp only [say]
+    by_cases q : (s == 0) = true
+    · simp [q]
+    · rw [if_neg q, if_neg q, ih _ (put o _), ih _ (put [] _)]; simp [put]
+theorem closing_eq (x o : List UInt8) (b : Bool) : closing x o (bit01 b) = o ++ tailS b := by
+  cases b
+  · show put (put o 0) 0 = _
+    simp only [put, List.append_assoc]; rfl
+  · rw [closing]
+    simp only [bit01, if_true, show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, if_false]
+    rw [say_app, say_app, say_app, say_app, say_app]
+    simp only [put, List.append_assoc]; rfl
 theorem isDigit_eq (b : UInt8) : isDigit b.toUInt64 = bit01 (digit? b) := allBytes (P := fun b => isDigit b.toUInt64 = bit01 (digit? b)) (by decide) b
 theorem oct_eq (b : UInt8) : oct b.toUInt64 = bit01 (octal? b) := allBytes (P := fun b => oct b.toUInt64 = bit01 (octal? b)) (by decide) b
 theorem flag_eq (b : UInt8) : (flagBit b.toUInt64 != 0) = isFlag b := allBytes (P := fun b => (flagBit b.toUInt64 != 0) = isFlag b) (by decide) b
@@ -1555,7 +1577,7 @@ theorem seg_words {x i e ws} (h : Seg x i e (words ws)) (h0 : ∀ a ∈ ws, 0 �
   | cons w t => have := (arg_step h (h0 w (by simp))).2.2.2; simp [this]
 theorem rounds_eq {x f j e fm} (hx : x.length < 2 ^ 32) (h0 : rd x j = 0) (hf : Seg x f j fm) (hz : 0 ∉ fm) :
     ∀ (m n : Nat) (as : List (List UInt8)) (b : UInt64) (o : List UInt8) (B : Bool), Seg x b e (words as) → (∀ a ∈ as, 0 ∉ a) → as.length ≤ 255 → as.length < m → as.length < n →
-    rounds n x f b e o (bit01 B) = o ++ (roundsS (pieces fm.length fm) m as).1 ++ [(bit01 (B || (roundsS (pieces fm.length fm) m as).2)).toUInt8] := by
+    rounds n x f b e o (bit01 B) = o ++ (roundsS (pieces fm.length fm) m as).1 ++ tailS (B || (roundsS (pieces fm.length fm) m as).2) := by
   intro m
   induction m with
   | zero => intro n as b o B _ _ _ h; omega
@@ -1589,7 +1611,7 @@ theorem rounds_eq {x f j e fm} (hx : x.length < 2 ^ 32) (h0 : rd x j = 0) (hf : 
         rw [st, uz]; simp only [less]; rw [Bool.eq_iff_iff]; simp [or_assoc]
       simp only [cond, decide_eq_true_eq]
       by_cases c : Rs = true ∨ Ru = 0 ∨ as.length ≤ Ru
-      · simp only [if_pos c, put]
+      · simp only [if_pos c]; exact closing_eq x _ _
       · simp only [if_neg c]
         have c1 : ¬ Ru = 0 := fun q => c (.inr (.inl q))
         have c2 : Ru < as.length := by
@@ -1600,7 +1622,7 @@ theorem rounds_eq {x f j e fm} (hx : x.length < 2 ^ 32) (h0 : rd x j = 0) (hf : 
         rw [ih n (as.drop Ru) _ _ _ sk (fun a m => ha a (List.mem_of_mem_drop m)) (by simp; omega) (by simp; omega) (by simp; omega)]
         simp [Bool.or_assoc]
 theorem printf_correct (args fs : List (List UInt8)) (inp : List UInt8) (_ : fs.length = 0) (h : Fine args fs inp) :
-    m (block args fs inp) = (spec args fs inp).2 ++ [(spec args fs inp).1] := by
+    m (block args fs inp) = (spec args fs inp).2.1 ++ [0] ++ (spec args fs inp).2.2 ++ [(spec args fs inp).1] := by
   obtain ⟨h1, _, _⟩ := block_at h
   have h0 := h.zero
   have count := h.count
@@ -1637,13 +1659,12 @@ theorem printf_correct (args fs : List (List UInt8)) (inp : List UInt8) (_ : fs.
   rw [e1]
   generalize (if args.head? = some (text "--") then 4 else 1 : UInt64) = f at e3 ⊢
   cases ws with
-  | nil => rw [if_neg e3.nil]; rfl
+  | nil => rw [if_neg e3.nil]; exact closing_eq x [] true
   | cons fm as =>
     have hz : 0 ∉ fm := e4 fm (by simp)
     obtain ⟨g1, g2, g3, g4⟩ := arg_step e3 hz
     simp only [List.length_cons] at e5
     rw [if_pos g4]
     have := rounds_eq hx g2 g1 hz (as.length + 1) 300 as _ [] false g3 (fun a m => e4 a (by simp [m])) (by omega) (by omega) (by omega)
-    refine this.trans ?_
-    simp only [List.nil_append, Bool.false_or]
-    cases (roundsS (pieces fm.length fm) (as.length + 1) as).2 <;> rfl
+    rw [show (0 : UInt64) = bit01 false from rfl, this]
+    simp only [List.nil_append, Bool.false_or, tailS, List.append_assoc]
