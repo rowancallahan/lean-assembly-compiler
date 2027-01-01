@@ -1,5 +1,5 @@
 /- JointCloseDM: the headline on DeepMind's AArch64 model: `nano_theorem_dm` (= `Joint.nano_theorem_loaded` with
-`compileNano` on `armDM`), `nano_correct_dm`, and the fuel-explicit form `joint_close_dm` (`Joint.nano_close_loaded`).
+`compileNano` on `armDM`).
 Built only by Main/lakefile-arm.toml (setup: Main/ARM_BUILD.md). The machine is `Proven.Top.armDM`
 (Spec/ARM/DeepMind.lean), and the back-end proof is `C_correct_native_release_armDM` (Arm/apc/Blocks/ArmDMRelease.lean). -/
 import Joint
@@ -10,7 +10,7 @@ namespace JointCloseDM
 open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc Joint
 universe w
 
-/-- **the headline theorem on DeepMind ARM, as stated to a reader** (`nano_correct_dm` restated) -/
+/-- **the headline theorem on DeepMind ARM, as stated to a reader** -/
 theorem nano_theorem_dm (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
     (h : (emitXs src = .ok o) ∧ (PreludeOk V pre)) :

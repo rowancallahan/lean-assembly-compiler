@@ -10,7 +10,7 @@ The ARM versions use a second lakefile and an explicit package file, so the shar
     lake -f lakefile-arm.toml --packages=lake-packages-arm.json build JointCloseDM ApcSrc BlocksSrc   # ApcSrc/BlocksSrc: all of Arm/apc (JointCloseDM alone does not import e.g. Blocks.ExprDM)
 
 Measured (S5, 4.35.0-rc3, branch keep_round1_final-green-arm, with the Sail libs then present): 1454 jobs, 0 errors; `#print axioms` of
-`JointCloseDM.joint_close_dm` = [propext, Classical.choice, Quot.sound]. The plain `lake build Joint` still passes (958 jobs).
+`JointCloseDM.nano_theorem_dm` = [propext, Classical.choice, Quot.sound]. The plain `lake build Joint` still passes (958 jobs).
 
 ## Setup (outside the repo; paths are relative to Main/, i.e. /home/user/...)
 (a) DeepMind AArch64 semantics at /home/user/deps/code-verification, commit b0f729a (see Arm/apc/README.md):

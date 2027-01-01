@@ -1,5 +1,11 @@
 # TRUST — what must be believed for the main theorem
 
+**Since 2027-01-01: Lean 4.37.0, con-leche `80cb2127`, and a new wording of the main theorem** (approved by the owner;
+old and new: notes/conleche/STATEMENT.md). The tables of this section are of the version BEFORE that and name theorems
+that are gone (`nano_close…`, `nano_correct…`). The models of RISC-V and ARM are the same files as before (content hashes:
+notes/MODEL_PROVENANCE.md); Kraken is newer (notes/conleche/KRAKEN.md). The check on the prelude is now
+`denotes_real/check_preludeok437.sh` (gate step `prelude`), not `check_prelude.sh`.
+
 The 2×2 table below was measured 2026-11-30 at close-b `cdce74c` (merged), Lean v4.35.0-rc3, con-leche `3b37939f`,
 4 cores; the status table under it at keep_round1_final-green @f9ee5129. Neither was re-run for later commits.
 
@@ -232,33 +238,32 @@ component. Only the component `"0"` of a `_private.…` name becomes `Name.num _
 than "every all-digit component → `Name.num`" (`String.toNat?`/`String.all` are not kernel-reducible on rc3, and no
 other numeric component occurs in the emitted names).
 
-## Final theorem, in words (from the docstrings of `Joint.nano_theorem` / `nano_correct`, Main/Joint.lean)
+## Final theorem, in words (from the docstrings of `Joint.nano_theorem`, Main/Joint.lean)
 > **Theorem (`Joint.nano_theorem`; per machine `JointCloseDM.nano_theorem_dm`, opt-in `JointCloseX86.nano_theorem_x86`).**
-> Let `src` be a source text the reference front end accepts, `emitXs src = .ok o`, and let `pre` be a declaration
-> list that con-leche accepts (`.verified`) and that contains the required definitions and equations
-> (`PreludeOk pre envPre`). Let the machine's compiler be correct (`H : CompileCorrect machine compile`; on ARM and
-> x86-64 this is a proved theorem applied in Lean, on RISC-V it is `C_correctLO` in the root package, which no Lean
-> file applies to `nano_theorem`).
-> Then there is a con-leche model `S` of `envPre` extended with `o`'s definitions (renamed into `nanoProg.`, the entry
-> `m` keeps its name) such that for every input (≤ 2^20 bytes, from `StartCorrect`) on which the reference semantics
-> does not hit the 2^28-word buffer cap (`NoCap`; the per-machine theorems do not assume this, it is proved there: `never_full_*`), on a correctly started machine with enough work memory, there is a
-> byte list `out` with
->   - in `S`, `m` applied to the encoding of the input denotes what the encoding of `out` denotes
->     (`S.MainDenotes`; `out` is the only byte list shorter than 2^64 with this property, `out_unique`);
+> Let `src` be a source text the reference front end accepts, `emitXs src = .ok o`, and let `pre` be a prelude that has a
+> model in con-leche's sense and passes a test on what nano's terms need (`PreludeOk V pre`; con-leche's "accepted" gives the
+> first half: `preludeOk_of_accepted`).
+> Then the prelude and the program together have a model (`IsModel`). And for every input (≤ 2^20 bytes, from `StartCorrect`),
+> on a correctly started machine with enough work memory, there is a byte list `out` with
+>   - in EVERY model, `m` applied to the input is the same set as `out` (`MainIs`; `out` is the only byte list shorter than
+>     2^64 with this property, `out_unique`: read it together with the theorem);
 >   - IF `out` fits the output block (`out.length ≤ call.outputLength`): the code compiled from `src` finishes with
->     `out` there (`Finishes`: the full `CompileCorrect` conclusion: returns, no out-of-memory flag, output and its
->     length, other memory unchanged, kept registers kept, halted). If `out` does not fit, the run stops
->     with status −34 (`nano_outcome_full`, below).
+>     `out` there (`Finishes`: returns, no out-of-memory flag, output and its length, other memory unchanged, kept registers
+>     kept). If `out` does not fit, the run stops with status −34 (`nano_outcome_full`, below).
+>
+> (The general `nano_theorem` also assumes a correct compiler for its machine and `NoCap src input`; for the three
+> processors both are proved.)
 >
 > **Trusted:** Lean's kernel (checks all proofs; axioms propext, Classical.choice, Quot.sound); the statement's
 > definitions (`Spec/`, `emitXs` with `LaySpec.layOk` and the tables `OpTab` / `CmpTab`, `Sem` (inside `NoCap`),
-> `tr`, `encL`, `PreOk`, `envClose`; list with file:line in Testing/notes/TRUST.md); con-leche's `Denotes`/`Model`
+> `tr`, `encL`, `progDecls`, `preludeOkB`; list with file:line in Testing/notes/TRUST.md); con-leche's `Expr.eval`/`IsModel`
 > definitions and a `SetTheory V` (no instance is constructed); the Sail RISC-V / DeepMind ARM / Kraken x86-64 models
 > and that the real CPU and loader match them (`StartCorrect`, `LoaderMaps`); that nano's parse of a source text is
 > what Lean means by it (the link to Lean is at the level of the emitted expressions; fuzzed, not proved).
 >
-> **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
-> (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
+> **The one external check:** `Testing/denotes_real/check_preludeok437.sh`: con-leche accepts the export of
+> `NanoPrelude.lean` (hash pinned) and `preludeOkB` is true on it; a wrong proof and two damaged preludes are refused.
+> This is a run, not a kernel proof.
 >
 > **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
 >

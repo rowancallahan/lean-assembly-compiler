@@ -1,6 +1,6 @@
 # bridge — nano's `Ev` ↔ con-leche's `Denotes`
 
-A separate Lake package on con-leche's toolchain (4.35.0-rc3), requiring con-leche (pinned rev in `lakefile.toml`). It
+A separate Lake package on con-leche's toolchain (4.37.0), requiring con-leche (pinned rev in `lakefile.toml`). It
 gives the MODEL half of the headline: for an emitted program `o`, a con-leche model in which `o`'s main denotes what
 nano's big-step semantics `Ev` computes. `Main/` compiles these same sources together with nano's.
 

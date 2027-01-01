@@ -2,7 +2,7 @@
 use, kept because they may help later (owner, 2026-12-04). Built by the `Side` lib (`lake build Side` in Main/); no
 headline module imports this file. Pull a theorem back into the main line only when a feature needs it.
 * `joint_gen`, `joint_gen_loaded`: the joint theorem with a per-program con-leche run (`GenOkF` on an accepted stream);
-* `joint_close`: the checker-free form from `chkD` + `ProgCk` (superseded by `nano_close`, which needs only `emitXs`);
+* `joint_close`: the checker-free form from `chkD` + `ProgCk` (superseded by `nano_theorem`, which needs only `emitXs`);
 * `DenotesMain` (the non-`V` form of `DenotesMainV`), `mainX_eq`, `encL_den_unique`. -/
 import Joint
 

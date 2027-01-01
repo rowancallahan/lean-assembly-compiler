@@ -8,17 +8,17 @@ Short and current. History: archive/FINAL_STATUS.md (integration log), archive/C
 Rules and plan: ROADMAP.md. Trust: TRUST.md and Testing/TRUST.md. Index of design notes: DESIGN.md.
 
 ## What "nano" is
-A strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, its compiler written in that subset, which compiles itself
+A strict subset of Lean 4 (toolchain 4.37.0), and C, its compiler written in that subset, which compiles itself
 (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64; the emitted program is
-also given a meaning in con-leche's set-theoretic model of Lean (`Denotes`). A third, opt-in back end, native x86-64 on Kraken's model, has its own headline `nano_theorem_x86` (below). Sail ARMv9.4-A was removed from the main
+also given a meaning in con-leche's set-theoretic model of Lean (`IsModel`, `Expr.eval`). A third, opt-in back end, native x86-64 on Kraken's model, has its own headline `nano_theorem_x86` (below). Sail ARMv9.4-A was removed from the main
 line (owner, 2026-12-04; ARCHIVE.md); `Spec/ARM/Sail.lean` stays in Spec/, intentionally not built until the
 Sail ARM definitions are updated.
 
-## Headline theorems (statements unchanged in this phase)
+## Headline theorems (new wording since Lean 4.37, approved by the owner: conleche/STATEMENT.md; the last column is of the version before)
 | theorem | file | last full verification recorded |
 |---|---|---|
-| `Joint.nano_theorem` / `nano_correct` / `nano_close` (+ `_loaded`), `nano_correct_lean` | Main/Joint.lean, Main/JointLean.lean (side forms: Main/Side/Corollaries/Joint.lean) | green (archive/FINAL_STATUS.md "Green: verified"): build, standard 3 axioms, `leanchecker --fresh Joint`/`JointLean` exit 0; con-leche `--verified` accepted the export at f9ee5129 |
-| `JointCloseDM.nano_theorem_dm` (+ `nano_correct_dm`, `joint_close_dm`) | Main/JointCloseDM.lean (Main/lakefile-arm.toml) | S5 runs, standard 3 axioms, leanchecker exit 0 |
+| `Joint.nano_theorem` (+ `_loaded`), `nano_theorem_lean` | Main/Joint.lean, Main/JointLean.lean (side forms: Main/Side/Corollaries/Joint.lean) | green (archive/FINAL_STATUS.md "Green: verified"): build, standard 3 axioms, `leanchecker --fresh Joint`/`JointLean` exit 0; con-leche `--verified` accepted the export at f9ee5129 |
+| `JointCloseDM.nano_theorem_dm` | Main/JointCloseDM.lean (Main/lakefile-arm.toml) | S5 runs, standard 3 axioms, leanchecker exit 0 |
 | `JointCloseX86.nano_theorem_x86` (opt-in, `X86=1`) | Main/JointCloseX86.lean (Main/lakefile-x86.toml) | main_checks step `x86`: standard 3 axioms, `leanchecker --fresh JointCloseX86` exit 0 (X86_STATUS.md). Its machine is the PROPOSED Spec file Testing/x86/Spec/X86/Kraken.lean, pending owner review (TRUST_READ.md) |
 | RISC-V + self-hosting: `C_correctLO`, `C_runsO`, `self_correct_C`, `Cert.sem_C`, … | Nano/Main/REVIEW.lean | `review_axioms.sh` = pinned (slot 6, ROOT=1) |
 
