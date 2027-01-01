@@ -1,0 +1,64 @@
+# Keys, screen, waiting: the plan for the system side (for `vi`, without any file)
+A plan. Nothing of it is built, proved or tried. The sentences for spec/Sandbox.lean come from MUSL (libc/VI.md on keep_round1_musl); `edit:` is left out.
+
+## What is typed
+`keys: screen: NAME ..`, in any order with `r:` and `w:`. Today such a word is refused as a bad name, so no old line changes its meaning. Waiting is part of `keys:`; there is no third word. A child gets neither right: the 304 bytes of request 4 stay as they are. (So a shell cannot start `vi` yet.)
+The two rights are two bits in one of our free cells, which `clean` makes 0 before each prompt. The tables of rights stay as they are, and so do the proofs about them.
+
+## Requests
+| rax | in | out |
+|---|---|---|
+| 6 wait | rdi: milliseconds, 0 to 10000 (0: only look) | rax 0: the time has passed. rax 1: a key, in rdx (low 16 bits: the key's number, next 16: the letter, as UEFI has them; Esc and the arrows have no letter). -13 without `keys:`, -22 for a longer wait |
+| 7 show | rdi: the letters, rsi: how many, rdx: row + 65536 * column, r8: colour 0 to 15 | rax 0: they stand there. With rsi = 0 only the cursor goes there, and rdx gives rows + 65536 * columns. -13 without `screen:`, -14 memory, -22 outside of the rectangle, a colour over 15, or a byte that is not 32 to 126 |
+
+## In ring 0
+* **Two new records** in base.lean, as 17 is MUSL's: **18** `a`: wait 50 ms (a = 1) or not (0) with the firmware's Stall, then look for one key and hand over all 4 bytes. Record 12 hands over the letter only, so Esc would be lost. **19** `a b`: the cursor to column a, row b.
+* **Wait:** `sys` counts steps of 50 ms in a cell, one round each, and looks for a key in each. So a wait has at most 200 rounds, and then it ends by itself. Who wants to wait longer asks again.
+* **Keys pressed while the program computes:** `sys` looks every 50 ms for Ctrl+C anyway, and throws other keys away. With `keys:` it keeps up to 8 of them; more are lost. What was typed before the program began is thrown away at its start, the rest at its end.
+* **Show:** one round more, as for request 4, so that `sys` sees the letters before it draws: record 19, then record 8 as today.
+* **The end:** the screen is cleared before the prompt comes back.
+
+## Who ends it
+Ctrl+C, at each look: it is never given to the program. And the time: 10 seconds **from the last wait on**, not from the first request. Else `vi` would end after 10 seconds. So with `keys:` a program may live for ever, until Ctrl+C. Without `keys:` nothing changes. **This is for the owner to decide.**
+
+## What the program can never draw on
+* **Row 0**: the system's line, with the rights and the name as typed.
+* **The last row**: a letter in its last column makes the firmware move the whole picture up, row 0 with it. So the rectangle is all but two rows.
+* For the same reason **request 3 (print) is refused in a command with `screen:`**, for its children, too: a printed line moves the picture as well.
+* Inside of the rectangle nothing is to be believed, a false prompt neither.
+
+## The promises
+| | what it says then |
+|---|---|
+| `never` | as it stands: no record 18 or 19 touches a disk |
+| `typed` | new: a key gets into the memory of a program only as the answer to request 6, and only if `keys:` was typed; each order to draw lies in the rectangle, has letters 32 to 126 only, and comes only if `screen:` was typed |
+| `blind` | the words stay. The keys are an answer of the firmware, and two machines in the same state get the same answer already (`same`). The new records must go through its proof |
+| `serves` | two lines more: a wait is answered with a key that the firmware has reported, or with 0 after that many steps; a picture is ordered as asked. `Counted`: behind a wait the time begins anew |
+| `stands` | as it stands |
+
+**Said of the screen is only what we order from the firmware**, not what one sees: our model has no screen. That the firmware then changes only these cells is believed.
+**Assumed in addition**, for the owner to read before it is written: what the firmware does at Stall, at setting the cursor, at clearing, and how many rows and columns it says. They go into the line `gate` of `Believed`. What is not said: that 50 ms are 50 ms, and that a key was really pressed by a person.
+
+## Planted, each to be refused
+1. a key handed over without `keys:` 2. a key that the firmware has not reported 3. Ctrl+C handed over 4. a wait that never ends 5. a picture over row 0 6. one letter too many at the right edge 7. a byte 10 or 27 among the letters 8. print still allowed with `screen:` 9. a child that has its parent's keys.
+
+## Where this is not what VI.md says
+`show` has one colour for each request, not one for each letter; a byte without a letter is refused, not drawn as `?`; two rows are kept back, not one; the time begins anew at each wait, it does not stop while waiting. (To subtract the waiting we would need the clock inside of a wait. Counting the steps instead is a little wrong each time, and `vi` would end after some minutes.)
+MUSL's letters (`paint`, record 17) are not needed for this: the firmware draws. They can come later under the same requests.
+
+## To look up or measure first
+How fast the firmware draws a full picture; whether its keyboard driver gives Esc at once on a serial line; how it throws away waiting keys. If a full picture takes more than about half a second, `paint` is needed at once, and that is not in the hours below.
+
+## What it costs
+My own hours, guessed from what earlier pieces took (the clock in `serves` and the unit of time: under an hour together; a new record with its proof: longer). Not a promise.
+
+| | hours |
+|---|---|
+| 1. sys.lean, base.lean, a small test program in QEMU; the measurements above | 2 |
+| 2. the two records proved on the machine code, and the start, which must ask for the size | 2 to 3 |
+| 3. the rounds of `sys`: tables, rights, blind, the typed line | 2 to 3 |
+| 4. the promises up to One.lean, the planted systems | 2 |
+| 5. pins, documents, full run with faults (2 hours of machine time) | 2 to 3 |
+| together | **10 to 13** |
+
+It can be cut: **keys and waiting alone** (without the screen) are about two thirds. Steps 1 and 2 can begin as soon as the sentences stand; spec/Sandbox.lean and `Believed` are changed only after the owner has read them word for word.
