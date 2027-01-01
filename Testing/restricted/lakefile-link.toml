@@ -40,3 +40,7 @@ root = "Check"
 [[lean_lib]]
 name = "Claim"
 srcDir = "real"
+
+[[lean_lib]]
+name = "Clock"
+globs = ["Clock.+"]
