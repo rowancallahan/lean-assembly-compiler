@@ -36,6 +36,10 @@ inductive Act where
   | next
   | nextMore
   | firstDel
+  /-- `:label` -/
+  | colon (name : List UInt8)
+  /-- `b` (`test`: `t`); the empty name is the end of the script -/
+  | br (test : Bool) (name : List UInt8)
   /-- `y`: each byte of a pair's first is changed to its second -/
   | y (pairs : List (UInt8 × UInt8))
   | app (t : List UInt8)
@@ -151,6 +155,8 @@ def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
 def actOf (c : UInt8) (range : Bool) : Option Act :=
   if c = 100 then some .d else if c = 112 then some .p else if c = 61 then some .eq else if c = 104 then some .h else if c = 72 then some .hMore else
   if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 80 then some .first else if c = 108 then some .list else if c = 110 then some .next else if c = 78 then some .nextMore else if c = 68 then some .firstDel else if c = 113 ∧ !range then some .q else none
+/-- a byte of a label: the portable filename characters (POSIX leaves others unspecified; so also `;`, which ends the label here as in GNU) -/
+def labelC (c : UInt8) : Bool := 65 ≤ c ∧ c ≤ 90 ∨ 97 ≤ c ∧ c ≤ 122 ∨ 48 ≤ c ∧ c ≤ 57 ∨ c = 46 ∨ c = 95 ∨ c = 45
 /-- the text of `i` and `c`, and what is behind it: it ends at a newline that has no backslash before it; a backslash is dropped and the character behind it taken as it is -/
 def textAt : List UInt8 → Option (List UInt8 × List UInt8)
   | [] => some ([], [])
@@ -178,7 +184,9 @@ def translate : List (UInt8 × UInt8) → UInt8 → UInt8
   | p :: m, c => if p.1 = c then p.2 else translate m c
 def actAt (k : Kind) (range : Bool) : List UInt8 → Option (Act × List UInt8)
   | [] => none
-  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else if c = 121 then (yAt l).map (fun r => (.y r.1, r.2)) else if c = 123 then some (.block 0, l) else
+  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else if c = 121 then (yAt l).map (fun r => (.y r.1, r.2)) else
+    if c = 58 then (if (skipBlank l).takeWhile labelC = [] then none else some (.colon ((skipBlank l).takeWhile labelC), (skipBlank l).dropWhile labelC)) else
+    if c = 98 ∨ c = 116 then some (.br (c == 116) ((skipBlank l).takeWhile labelC), (skipBlank l).dropWhile labelC) else if c = 123 then some (.block 0, l) else
     if c = 105 ∨ c = 99 ∨ c = 97 then (match l with
       | a :: b :: l => if a = 92 ∧ b = 10 then (textAt l).map (fun r => (if c = 105 then .ins r.1 else if c = 99 then .chg r.1 else .app r.1, r.2)) else none
       | _ => none) else (actOf c range).map (·, l)
@@ -189,6 +197,7 @@ def negAt (l : List UInt8) : Bool × List UInt8 := match skipBlank l with
 /-- the command is complete: behind a `{` anything may follow, behind others a `;`, a newline, a `#`, a `}` or the end -/
 def closeAt (a b : Option Addr) (neg : Bool) : Act → List UInt8 → Option (Cmd × List UInt8)
   | .block m, r => some (⟨a, b, neg, .block m⟩, r)
+  | .colon n, r => if a.isNone && !neg then (endAt r).map (⟨a, b, neg, .colon n⟩, ·) else none
   | act, r => (endAt r).map (⟨a, b, neg, act⟩, ·)
 def cmdAt (k : Kind) (l : List UInt8) : Option (Cmd × List UInt8) := match addrAt k l with
   | none => none
@@ -294,6 +303,8 @@ inductive End where
   | d
   | q
   | long
+  /-- `b` or `t`: on to the label -/
+  | jump (name : List UInt8)
   /-- `n` (`more`: `N`): the next line is wanted; `rest` commands of the script are left -/
   | next (more : Bool) (rest : Nat)
   /-- `D`: the script starts again, without a new line -/
@@ -308,6 +319,18 @@ def visible (c : UInt8) : List UInt8 :=
 def listing : Nat → List UInt8 → List UInt8
   | _, [] => [36]
   | col, c :: l => if 69 < col + (visible c).length then [92, 10] ++ visible c ++ listing (visible c).length l else visible c ++ listing (col + (visible c).length) l
+/-- is this the label `m`? -/
+def Act.labels (m : List UInt8) : Act → Bool
+  | .colon n => n == m
+  | _ => false
+/-- where `b m` goes on: at the label, or behind the last command -/
+def labelAt (cs : List (Cmd × Range)) (m : List UInt8) : Nat := if m = [] then cs.length else cs.findIdx (fun c => c.1.act.labels m)
+/-- no label stands twice, and each one that is used is there -/
+def labelsOk (cs : List Cmd) : Bool :=
+  (cs.filterMap fun c => match c.act with | .colon n => some n | _ => none).Nodup ∧
+  cs.all fun c => match c.act with | .br _ m => m = [] ∨ cs.any (fun d => d.act.labels m) | _ => true
+/-- a line has been read -/
+def Out.fresh (o : Out) : Out := { o with subbed := false }
 /-- all commands for the line `w`, but the first `skip` of them; `nl`: it has a newline. The result: the ranges, the line, the output, how it ended -/
 def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UInt8 → Out → List (Cmd × Range) × List UInt8 × Out × End
   | _, [], w, o => ([], w, o, .on)
@@ -332,6 +355,8 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .nextMore => ((c, r) :: cs, w, o, .next true cs.length)
     | .y m => go (w.map (translate m)) o
     | .firstDel => if 10 ∈ w then ((c, r) :: cs, (w.dropWhile (· ≠ 10)).drop 1, o, .again) else ((c, r) :: cs, w, o, .d)
+    | .colon _ => go w o
+    | .br test m => if test && !o.subbed then go w o else ((c, r) :: cs, w, (if test then o.fresh else o), .jump m)
     | .list => go w (o.add (listing 0 w) true)
     | .first => go w (o.add (w.takeWhile (· ≠ 10)) (decide (10 ∈ w) || nl))
     | .app t => if tooLong ≤ (o.waiting ++ t ++ [10]).length then ((c, r) :: cs, w, o, .long) else go w { o with waiting := o.waiting ++ t ++ [10] }
@@ -339,8 +364,6 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add t true, .d)
     | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
       go (s.apply w).1 (let o := { o with subbed := o.subbed || (s.apply w).2 }; if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
-/-- a line has been read -/
-def Out.fresh (o : Out) : Out := { o with subbed := false }
 /-- The line under work is `w`, its number `n`, and the lines `ws` follow it; the first `skip` commands are done. `ended`: the last line of the input has a newline; `d`: how often `D` may still start again.
 POSIX: `n` writes the line unless `-n`, and `N` adds the next one behind a newline. Without a next line both leave: `n` writes the line as at the end, `N` does not (GNU does). Status 4: a line got too long, or `D` went on too long -/
 def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat) (w : List UInt8) (ws : List (List UInt8)) (o : Out) : UInt8 × List UInt8 :=
@@ -360,6 +383,9 @@ def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat)
     | x :: r => if more then
         (if tooLong ≤ (w ++ 10 :: x).length then (4, o.flush.o) else run quiet ended d (cs.length - rest) cs (n + 1) (w ++ 10 :: x) r o.flush.fresh)
       else run quiet ended d (cs.length - rest) cs (n + 1) x r (shown w o).flush.fresh)
+  | (cs, w, o, .jump m) => (match d with
+    | 0 => (4, o.o)
+    | d + 1 => run quiet ended d (labelAt cs m) cs n w ws o)
   | (cs, w, o, .again) => (match d with
     | 0 => (4, o.o)
     | d + 1 => run quiet ended d 0 cs n w ws o)
@@ -378,7 +404,7 @@ def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UI
   | none => (1, [])
   | some (l, ops) => match (scriptsOf l ops).bind (readScripts (if has 69 l || has 114 l then .extended else .basic)) with
     | none => (1, [])
-    | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
+    | some cs => if !labelsOk cs ∨ 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
       match files.flatMap lines with
       | [] => (0, [])
       | w :: ws => run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩

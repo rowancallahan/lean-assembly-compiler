@@ -35,7 +35,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | patch | 11 | exact place only; no `-c -e -R` | large |
 | pathchk | 0 | - | - |
 | printf | 0 | - | - |
-| sed | 9 | no labels (: b t) | middle |
+| sed | 8 | no empty RE | middle |
 | sort | 11 | no keys, no `-n -c -m -o` | large |
 | strings | 4 | unreadable stdin status 0 | small |
 | tail | 5 | unreadable stdin status 0 | middle |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 191 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 190 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).

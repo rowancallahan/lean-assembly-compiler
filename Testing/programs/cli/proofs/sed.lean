@@ -119,15 +119,15 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have finish : ∀ (y : Table) (Q : Bool) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296 0) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4) || labelsThere 1152921504606846976 x y.t 0 == 0) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296 0) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
+            | some cs => if !labelsOk cs ∨ 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
               | [] => (0, [])
               | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩)).2 ++
           [(match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
+            | some cs => if !labelsOk cs ∨ 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
               | [] => (0, [])
               | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩)).1] := by
       intro y Q r hy
@@ -135,12 +135,22 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
       | none => have hy : y.i = 0 := hy; rw [if_pos (by simp [hy])]; rfl
       | some cs =>
         rcases hy with ⟨y1, y2⟩ | ⟨y1, y2, y3, y4, ps, y5, y6⟩
-        · rw [if_pos (by simp [y1])]; simp only [if_pos y2]; rfl
+        · rw [if_pos (by simp [y1])]; simp only [if_pos (show (!labelsOk cs) = true ∨ 65536 < (cs.map Cmd.room).sum + 4 from Or.inr y2)]; rfl
         · have b1 : (bsize y.b + 4).toNat = y.b.length + 4 := by rw [add_nat _ _ (by rw [size_at _ (by omega)]; simp; omega), size_at _ (by omega)]; rfl
-          simp only [beq_eq_false_iff_ne.2 y1, Bool.false_or, decide_eq_true_eq, lt64, b1, ← y4, show (65536 : UInt64).toNat = 65536 from rfl]
+          have lt : labelsThere 1152921504606846976 x y.t 0 = oneIf (labelsOk cs) := by
+            have len := Rows.length _ y6
+            have := labelsThere_eq (ps := ps) hx (cs.map (·, .before)) y.t y6 (by omega) (cs.map (·, .before)) [] 1152921504606846976 0 [] y.t rfl rfl y6 rfl rfl (by omega)
+            rw [this, labelsOk_eq]
+            simp only [List.map_nil, List.map_map]
+            rw [show ((fun c => c.1) ∘ fun c => (c, Range.before)) = (id : Cmd → Cmd) from rfl, List.map_id]
+          have z : (oneIf (labelsOk cs) == 0) = !labelsOk cs := by cases labelsOk cs <;> rfl
+          simp only [beq_eq_false_iff_ne.2 y1, Bool.false_or, Bool.or_eq_true, decide_eq_true_eq, lt64, b1, ← y4, show (65536 : UInt64).toNat = 65536 from rfl, lt, z]
           by_cases big : 65536 < y.b.length + 4
-          · rw [if_pos big, if_pos big]; rfl
-          · rw [if_neg big, if_neg big]
+          · rw [if_pos (Or.inl big), if_pos (Or.inr big)]; rfl
+          cases ok : labelsOk cs with
+          | false => rw [if_pos (Or.inr (by rfl)), if_pos (Or.inl (by rfl))]; rfl
+          | true =>
+            rw [if_neg (by simp [big]), if_neg (by simp [big])]
             obtain ⟨r1, r2, r3, r4⟩ := filled_rows fs
             have nf := nextFile_eq fs (len' x) (argsEnd x) hfiles hfs
             have nl := nf.le
@@ -259,5 +269,11 @@ example : spec [[121, 47, 97, 98, 47, 98, 97, 47]] [[97, 98, 99, 10]] [] = (0, [
 example : spec [[115, 47, 97, 47, 120, 47, 105]] [[65, 10]] [] = (0, [120, 10]) := by decide +kernel
 /-- `-e n -e 1,2s/b/c/`: a range goes "from the first pattern space that matches the first address"; `n` has passed line 1, so line 2 does not open it (GNU: it does) -/
 example : spec [[45, 101], [110], [45, 101], [49, 44, 50, 115, 47, 98, 47, 99, 47]] [[97, 10, 98, 10]] [] = (0, [97, 10, 98, 10]) := by decide +kernel
+/-- `:a;s/x/y/;ta`: "Branch to the : command verb bearing the label if any substitutions have been made since the most recent reading of an input line or execution of a t" -/
+example : spec [[58, 97, 59, 115, 47, 120, 47, 121, 47, 59, 116, 97]] [[120, 120, 10]] [] = (0, [121, 121, 10]) := by decide +kernel
+/-- `b` without a label: "branch to the end of the script" -/
+example : spec [[98, 59, 100]] [[97, 10]] [] = (0, [97, 10]) := by decide +kernel
+/-- an error: a label that is nowhere -/
+example : spec [[98, 32, 120]] [[97, 10]] [] = (1, []) := by decide +kernel
 /-- an error: `k` is no command; status above 0 and nothing written -/
 example : spec [[107]] [[97, 10]] [] = (1, []) := by decide +kernel

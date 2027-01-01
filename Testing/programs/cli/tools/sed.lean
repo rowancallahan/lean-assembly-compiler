@@ -1,4 +1,4 @@
--- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, y/a/b/, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p, i and a number. `#` starts a comment; a first line `#n` is -n.
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, : b t, y/a/b/, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p, i and a number. `#` starts a comment; a first line `#n` is -n.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
@@ -155,6 +155,34 @@ def yLine : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → B
       let d : UInt64 := yMap (len' x) x z i e k c c
       yLine n x z i e k (bset s p d) (p + 1) last
     else s
+-- 1 if c can stand in a label: a letter, a digit, . _ or -
+def labelByte (c : UInt64) : UInt64 := if 65 ≤ c && c ≤ 90 || 97 ≤ c && c ≤ 122 || 48 ≤ c && c ≤ 57 || c == 46 || c == 95 || c == 45 then 1 else 0
+def labelEnd : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i => if labelByte (rd x i) == 1 then labelEnd n x (i + 1) else i
+-- 1 if the texts i .. e - 1 and j .. f - 1 are the same
+def sameText : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, j, f => 0
+  | n + 1, x, i, e, j, f =>
+    if i < e then (if j < f && rd x i == rd x j then sameText n x (i + 1) e (j + 1) f else 0) else if j < f then 0 else 1
+-- the row of the first `:` from the row r on whose label is i .. e - 1, the end of the table if there is none
+def findLabel : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, t, r, i, e => bsize t
+  | n + 1, x, t, r, i, e =>
+    if r < bsize t then
+      if bget t (r + 5) == 58 && sameText (len' x) x (bget t (r + 6)) (bget t (r + 7)) i e == 1 then r else findLabel n x t (r + 12) i e
+    else bsize t
+-- 1 if from the row r on no label stands a second time and every label that b or t names is there
+def labelsThere : Nat → List UInt8 → Buf → UInt64 → UInt64
+  | 0, x, t, r => 0
+  | n + 1, x, t, r =>
+    if r < bsize t then
+      let c : UInt64 := bget t (r + 5)
+      let i : UInt64 := bget t (r + 6)
+      let e : UInt64 := bget t (r + 7)
+      if c == 58 && findLabel 1152921504606846976 x t 0 i e != r then 0 else
+      if (c == 98 || c == 116) && i < e && findLabel 1152921504606846976 x t 0 i e == bsize t then 0 else labelsThere n x t (r + 12)
+    else 1
 -- the end of the line at i
 def toEnd : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
@@ -193,6 +221,12 @@ def command (x : List UInt8) (k i : UInt64) (b t : Buf) : Table :=
     let y := subst x k (j + 1) p a q c g r.b t
     let i3 := y.i
     { b := y.b, t := y.t, i := ended x i3 }
+  else if l == 58 || l == 98 || l == 116 then
+    if l == 58 && (p != 0 || g != 0) then { b := r.b, t := t, i := 0 } else
+    let s : UInt64 := blanks (len' x) x (j + 1)
+    let e : UInt64 := labelEnd (len' x) x s
+    if l == 58 && e == s then { b := r.b, t := t, i := 0 } else
+    { b := r.b, t := row (row t p a q c g l) s e 0 0 0 0, i := ended x e }
   else if l == 121 then
     let z : UInt64 := rd x (j + 1)
     if fence z == 0 then { b := r.b, t := t, i := 0 } else
@@ -418,6 +452,13 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
       if c == 121 then
         let s2 := yLine 1099511627776 x (bget t (j + 8)) (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 7) + 1) s 0 e
         commands n x (j + 12) h last l e he w y.b t s2 r hb o aq an sf else
+      if c == 58 then commands n x (j + 12) h last l e he w y.b t s r hb o aq an sf else
+      if c == 98 || c == 116 && sf == 1 then
+        let to : UInt64 := findLabel 1152921504606846976 x t 0 (bget t (j + 6)) (bget t (j + 7))
+        let to2 : UInt64 := if bget t (j + 6) < bget t (j + 7) then to else bsize t
+        let sf2 : UInt64 := if c == 116 then 0 else sf
+        { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 7, o := o, aq := aq, an := an, jr := to2, sf := sf2 } else
+      if c == 116 then commands n x (j + 12) h last l e he w y.b t s r hb o aq an sf else
       let d := change 1099511627776 x (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 8)) (bget t (j + 10)) e 0 0 (bget t (j + 9)) 0 0 y.b s r
       let f := d.e
       let u := d.y
@@ -459,13 +500,13 @@ def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt
       let w := if p == 1 then 1 - l else w1
       let an1 : UInt64 := y.an
       let aq1 := y.aq
-      let fl : UInt64 := if an1 != 0 && c != 6 then 1 else 0
+      let fl : UInt64 := if an1 != 0 && c != 6 && c != 7 then 1 else 0
       let o := if fl == 1 then shown 1099511627776 x aq1 0 an1 (if w == 1 then put o 10 else o) else o
       let w := if fl == 1 then 0 else w
       if c == 2 then put (if w == 1 then put o 10 else o) 0 else
       if (c == 4 || c == 5) && more == 0 then put o 0 else
-      if c == 6 then
-        if dc == 0 then put o 4 else go n x q i1 e f h he1 w y.b y.t s1 y.r y.k o aq1 an1 0 2 e1 last l (dc - 1) y.sf
+      if c == 6 || c == 7 then
+        if dc == 0 then put o 4 else go n x q i1 e f h he1 w y.b y.t s1 y.r y.k o aq1 an1 (if c == 7 then y.jr else 0) 2 e1 last l (dc - 1) y.sf
       else
       let md1 : UInt64 := if c == 5 then 1 else 0
       let rj1 : UInt64 := if more == 1 then y.jr else 0
@@ -492,6 +533,6 @@ def m (x : List UInt8) : List UInt8 :=
   let quiet : UInt64 := if flag x 110 a == 1 || hashN x s0 == 1 then 1 else 0
   let r := if many == 1 then scripts (len' x) x k 0 a bnew bnew else script (len' x) x k 0 p bnew bnew
   let i := r.i
-  if i == 0 || 65536 < bsize r.b + 4 then put [] 1 else
+  if i == 0 || 65536 < bsize r.b + 4 || labelsThere 1152921504606846976 x r.t 0 == 0 then put [] 1 else
   let f : UInt64 := nextFile (len' x) x e
   go 1125899906842624 x quiet f f f 1 0 0 (dup 65536 0 (bsize r.b) r.b) r.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296 0

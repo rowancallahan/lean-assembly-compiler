@@ -10,7 +10,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - DONE `h H g G x`; `#` comments; `#n` on the first line of the first script. `sed_correct`
 - DONE `P`. `sed_correct`
 - DONE `n N D`. `N` on the last line quits without writing the pattern space, as the text says (GNU writes it). After `D` nothing is read, so text of `a` waits until a line is read or the script quits (GNU writes it at the restart); a range ending at `$` is judged again at the restart (GNU differs in one such case). A run that `D` starts again more than 2^32 times ends with status 4. `sed_correct`
-- OPEN `: b t`. `sed ':a;b'`. middle
+- DONE `: b t`. A label is portable filename characters and ends at blanks, `;`, newline or `}` as in GNU (the text leaves `;` unspecified); other characters, a label twice (GNU takes it) and a label that is nowhere are refused. `t` is reset by every line that is read, also by `n` and `N`, as the text says (GNU: only at a new cycle). Branches and restarts by `D` share a limit of 2^32, then status 4. `sed_correct`
 - DONE `y`, with `\n`, `\\` and the delimiter behind a backslash (GNU the same); a byte twice in the first string: the first counts (POSIX: undefined). A backslash before another character is refused (POSIX: undefined). `sed_correct`
 - DONE `l`, folded at 69 characters and a backslash (GNU the same; the width is not set by POSIX). `sed_correct`
 - DONE `s` flag `i` (ASCII letters, as the C locale; GNU the same). `sed_correct`
