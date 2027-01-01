@@ -146,6 +146,14 @@ def mkM (ss : List S) (n : W) (cs : List (W × List (W × Nat))) : S :=
 def mkO (ss : List S) (c : Nat) : S := { mkM ss DotSpec.ON [(DotSpec.NONEW, []), (DotSpec.SOMEW, [(DotSpec.fldN DotSpec.SOMEW 1, c)])] with opt := true }
 /-- a type with constructors: an enum or a sum -/
 def isM (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
+/-- a tuple type with an enum or a structure in it: a hidden structure `%p`, `%pp`, .. (`SmlSpec`) -/
+def isT (ss : List S) (c : Nat) : Bool := match row ss c with | some s => [14, 1, 37, 1, 112].isPrefixOf s.name | none => false
+/-- a `,` stands before the `)` that ends this parenthesis -/
+def comma : Nat → Nat → W → Bool
+  | 0, _, _ => false
+  | f + 1, d, ts => match splitTok ts with
+    | some (a, r) => if a = [6] then comma f (d + 1) r else if a = [7] then d != 0 && comma f (d - 1) r else (a == [15] && d == 0) || comma f d r
+    | none => false
 /-- a sum -/
 def isSum (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && !s.flds.isEmpty | none => false
 /-- an `Option` -/
@@ -265,6 +273,7 @@ inductive K
   | cond | thn | els (t : Nat)        -- `els t`: the `then` branch has type `t`
   | par
   | args (ps : List Nat) (res : Nat) (mk : Nat)   -- arguments of these types are still to come; `mk`: 0 of a call, 1 of `P.mk`, `i + 2` of constructor `i`
+  | tup (c0 c i m : Nat)              -- part `i` of a pair of type `c` in `( , )` of type `c0`; `m`: so many more pairs end with its `)` (`isT`)
   | anon (c i : Nat) | recd (c i : Nat)            -- field `i` of `⟨ ⟩`, of `{ }`
   | wth (c i : Nat) (p : W)                        -- field `i` of `{ p with }`
 
@@ -395,7 +404,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
     | 6 :: r1 => (name r1).bind fun (x, r2) => match r2 with
       | 15 :: r3 => (name r3).bind fun (y, r4) => match r4 with
         | 7 :: 9 :: r5 => if !okVar ss x || !okVar ss y then none else
-            some ([2, 6] ++ x ++ [15] ++ y ++ [7, 9], push s (.letp x y) 1 1, r5)
+            some ([2, 6] ++ x ++ [15] ++ y ++ [7, 9], push s (.letp x y) 0 1, r5)
         | _ => none
       | _ => none
     | _ => (name r).bind fun (x, r1) => if !okVar ss x then none else
@@ -428,6 +437,8 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
         if want s ≠ c then none else
         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) =>
           let b := wrap ss s.l f.ty; ([6] ++ keep t p 0 i ++ opn f.ty b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
+      else if isT ss (want s) = true ∧ comma (r.length + 1) 0 r = true then (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
+        let b := wrap ss s.l f.ty; ([6] ++ opn f.ty b, push s (.tup (want s) (want s) 0 0) f.ty (if b then 2 else s.l), r)
       else let b := inFld s && wrap ss s.l (want s); some (opn (want s) b ++ [6], push s .par (want s) (if b then 2 else s.l), r)
     | [] => none
   else if a.head? = some 5 then fin a 1 r
@@ -476,7 +487,10 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
       (arm ss s1.env c (r.length + 1) seen r).map fun (l, r1) =>
         if full ss c l then ([34], push s1 (.els s.c) s1.e s1.l, r1)
         else ([34] ++ armW (tagW ss c) (new seen l), push s1 (.arm c l s.c) s1.e s1.l, r1)
-    | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
+    | .letp x y => if k ≠ 13 then none else if norm s.c = 1 then some ([13], after s1 [(y, 1), (x, 1)], r) else
+        if isT ss s.c = false then none else (row ss s.c).bind fun t => match t.flds with
+          | [f, g] => some ([13] ++ splitW ss f.ty x ++ splitW ss g.ty y, after s1 [(y, g.ty), (x, f.ty)], r)
+          | _ => none
     | .cond =>
       if k = TST then (if isB ss s.c then some ([23, 5, 1, 0, 0, 0, 0, 0, 0, 0], { s with e := s.c, env := s1.env }, r) else none)
       else if k = 23 ∨ k = 20 ∨ k = 60 then (if s.c = 1 ∨ s.c = 4 ∨ (k = 23 ∧ isQ ss s.c = true) then some ([k], { s with c := 0, e := s.c, env := s1.env }, r) else none)
@@ -485,6 +499,12 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
     | .par =>
       if k = 7 then fin ([7] ++ e) s.c r
       else if k = 15 ∧ norm s.c = 1 ∧ s.e < 2 then some ([15], { s with e := 1, c := 0, env := s1.env }, r) else none
+    | .tup c0 c i m => (row ss c).bind fun t => match t.flds[i + 1]? with
+      | some g => if k ≠ 15 then none else
+          if isT ss g.ty = true ∧ comma (r.length + 1) 0 r = true then (row ss g.ty).bind fun t2 => (t2.flds.head?).map fun g2 =>
+            let b := wrap ss s1.l g2.ty; (e ++ [15, 6] ++ opn g2.ty b, push s1 (.tup c0 g.ty 0 (m + 1)) g2.ty (if b then 2 else s1.l), r)
+          else let b := wrap ss s1.l g.ty; some (e ++ [15] ++ opn g.ty b, push s1 (.tup c0 c (i + 1) m) g.ty (if b then 2 else s1.l), r)
+      | none => if k = 7 then fin (e ++ List.replicate (m + 1) 7) c0 r else none
     | .anon c i => (row ss c).bind fun t => match t.flds[i + 1]? with
       | some g => let b := wrap ss s1.l g.ty; if k = 15 then some (e ++ [15] ++ opn g.ty b, push s1 (.anon c (i + 1)) g.ty (if b then 2 else s1.l), r) else none
       | none => (match r with | 7 :: r1 => if k = RA then fin (e ++ [7]) c r1 else none | _ => none)
