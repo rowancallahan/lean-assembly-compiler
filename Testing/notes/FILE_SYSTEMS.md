@@ -57,3 +57,6 @@ btrfs can be run as C in the box one day, but hardly be proved. Linux's file sys
 ## 7. CHANGE LATER (the owner asked to be reminded, 2027-01-01)
 For now a C program such as `vi` gets its file **whole**: the C library reads it into memory when it is opened and replaces it in one step when it is saved. To be changed when the real file system is chosen, or when programs can talk to each other, whichever is first: then a program asks the file manager for parts. Limits until then: a file has to fit into the program's memory; two programs cannot share a file that changes.
 **Remind the owner** when they bring their decision on the file system, and when processes and messages are begun.
+
+## 8. Paths (talked about with the owner, 2027-01-01; a proposal)
+A path is looked up ONCE, when a program gets its rights; from then on the program has the file, not the path, so a renamed folder cannot lead it to another file. No links to other paths (symbolic links) in the first version. What a path means has to stand in the spec; today it is our proved FAT32 reader.
