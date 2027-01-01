@@ -52,6 +52,7 @@ One listed audit theorem has a new number, because it states the exact memory of
 16777328 → **16777320** bytes.
 
 ## Step 2: far jumps (prototype, no proofs)
+(The prototype is `Testing/nano/v2self/codelimit/proto.py OUT 0 far` at 197694670; deleted after that.)
 
 A call or a jump to a stop stub reaches 1 MiB at most. Prototype: a last pass writes `auipc; jalr` instead of `jal` when the target is
 240,000 instructions away or more. ARM has the same limit (`b.cond` reaches ±1 MiB). Before d1 it cost +1.3 % code and +3.1 %

@@ -96,5 +96,5 @@ not tried.
 * Splitting touches only tests: `native_x86/test_jx86.sh` (steps 3 and 4), `parcap/self_x_pad.sh`, `fuzz/feat_branches.sh`.
 * Gain now: about 68 KB RISC-V and 125 KB x86-64. C alone stays 90 % of the size.
 
-`size_split.py` in `Testing/nano/v2self/codelimit/` stops with an assert on today's code: its templates are those of 2026-12. Deleted, last at 197694670: `proto2.py`, `proto2.sh` (the prototypes), `memcheck.py`, `widecheck.py`, `grpcap.py`, `grpmem.py`, `ktime.py`, `ktime.c`, `kpad.py`,
-which compare with what `proto2.sh WORK base` builds. That stops since the compiler refuses `X.txt` (C and the x86-64 back end in one program).
+The tools of this note and of CODE_LIMIT.md stood in `Testing/nano/v2self/codelimit/`; the measured kernels are still there. Deleted, last at 197694670: the prototypes `proto.py`, `proto2.py`, `proto2.sh`; `memcheck.py`, `widecheck.py`,
+`grpcap.py`, `grpmem.py`, `ktime.py`, `ktime.c`, `kpad.py`, which compare with what `proto2.sh WORK base` builds (the compiler refuses its `X.txt` now: C and the x86-64 back end in one program); `size_split.py`, `estimate.py`, which know only the code patterns of December 2026.
