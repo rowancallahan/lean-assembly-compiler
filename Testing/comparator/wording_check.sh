@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # wording_check.sh CHECKOUT TEXT.md: does Main/Joint.lean of CHECKOUT prove the theorems as TEXT.md (the text shown to the owner) words them?
+# TEXT.md is THEOREM_VERSIONS.md (the general theorem) followed by conleche/STATEMENT.md (its words, out_unique): cat them into one file.
 # The judge is `lake comparator` of Lean 4.37 (it needs `bwrap`).  It sees only what is inside the project, so CHECKOUT is changed: use a clean clone, with con-leche as a real directory in .lake/packages.
 # Then two planted wordings have to be refused: one without `NoCap`, and one that says "in ONE model" instead of "in every model".
 set -euo pipefail

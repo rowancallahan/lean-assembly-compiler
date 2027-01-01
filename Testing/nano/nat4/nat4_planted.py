@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""planted.py DIR : mistakes in the trial rules for `Nat`'s operations, one at a time; fuzz4.py must notice each and find nothing without one.  DIR: a checkout used for nothing else, with the package chk/ (chk.sh DIR)."""
+"""nat4_planted.py DIR : mistakes in the trial rules for `Nat`'s operations, one at a time; fuzz4.py must notice each and find nothing without one.  DIR: a checkout used for nothing else, with the package chk/ (chk.sh DIR)."""
 import os, subprocess, sys
 D = os.path.abspath(sys.argv[1]); H = os.path.dirname(os.path.abspath(__file__)); N = os.environ.get("N", "1500")
 P, U, S = "Nano/Parser/ParSpec.lean", "Nano/Parser/NumSpec.lean", "Nano/Main/SemCore.lean"

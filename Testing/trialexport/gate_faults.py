@@ -31,7 +31,7 @@ P = [  # step, gate mode, fault in words, the fault, text that must be in the ou
  ('examples', 'fast', 'an example that nano refuses', add(V + '/examples/count.lean', '\ndef planted (a : Float) : Float := a\n'), 'NO LONGER ACCEPTS'),
  ('kernels', 'fast', 'front end: `-` read as `+`', FRONT, 'FAILED: '),
  ('probes', 'full', 'front end: `-` read as `+`', FRONT, 'FAILED: '),
- ('oracle: structure pairs, examples, kernels, damaged pairs', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT THE CHANGED PROGRAM'),
+ ('oracle: structure pairs, examples, kernels, damaged pairs', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT THE CHANGED PROGRAM|EXCHANGED ARGUMENTS NOT NOTICED'),
  ('oracle: structure pairs, examples, kernels, damaged pairs', 'fast', "a pair whose text is another program", sub(T + '/structpairs.txt', 'if a > 7 then f n ( a - 1 )', 'if a > 8 then f n ( a - 1 )'), 'NOT PROVED'),
  ('structures read by nano itself', 'fast', 'front end: field x read as y', sub(T + '/structprogs.py', "'w').write(s); L.append", "'w').write(s.replace('.x', '.y')); L.append"), "'different': "),
  ('enums read by nano itself', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT NANO READS ANOTHER PROGRAM'),
@@ -47,7 +47,11 @@ P = [  # step, gate mode, fault in words, the fault, text that must be in the ou
  ('one token changed', 'full', 'a tool that says yes to everything', YES, 'PROVED, BUT THE CHANGED PROGRAM'),
  ('Nat / Int helpers damaged', 'full', 'a helper that is already wrong', sub(N + '/Helpers.nano', '(a ||| b) < 4294967296', '(a ||| b) < 8589934592'), 'the control'),
  ('Nat / Int operations on edge values', 'full', 'compiler: `-` compiled as `+`', BAD, 'WRONG|NO STOP|TimeoutExpired'),
- ('one command, three targets', 'fast', 'compiler: `-` compiled as `+`', BAD, 'the ARM translator rejects the code')]
+ ('one command, three targets', 'fast', 'compiler: `-` compiled as `+`', BAD, 'the ARM translator rejects the code'),
+ ('the stages of nano, by name (compiled/)', 'fast', "a stage's start value changed in CE.lean", sub(T + '/compiled/CE.lean', 'bnew 1) 0) 0', 'bnew 2) 0) 0'), "does not fit nano's stages any more"),
+ ('lists taken apart or built', 'fast', 'an oracle that says proved for different', YES2, r"AssertionError: \['"),
+ ('lists taken apart or built', 'fast', "nano's text is another program than Lean's", sub(T + '/listprogs.py', "R = check(Q, jobs", "open(f'{D}/planted', 'w').write('def m (x : List UInt8) : List UInt8 := 8 :: 8 :: x\\n'); Q[0] = (Q[0][0], Q[0][1], f'{D}/planted')\nR = check(Q, jobs"), 'different apart0'),
+ ('attack: lists and texts', 'fast', 'an oracle that says proved for different', YES2, 'a theorem for a pair: [1-9]')]
 names = re.findall(r'step "([^"]+)"', open(T + '/gate.sh').read()); assert {p[0] for p in P} == set(names), set(names) ^ {p[0] for p in P}      # a new step needs a fault
 def run(step, mode):
     r = subprocess.run([T + '/gate.sh', mode], capture_output=True, text=True, env=dict(os.environ, ONLY=step, GIT_DIR=TOP + '/.git', GIT_WORK_TREE=TOP)); return r.returncode, r.stdout + r.stderr

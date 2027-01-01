@@ -7,7 +7,7 @@ UNPROVEN glue, like the other runners. The library and its proofs: `Nano/Lib/`; 
 |---|---|
 | `calc.lean` | driver program: op byte + three 64-bit arguments (little-endian) → 8-byte result; ops 1–11 = the library's functions |
 | `math_diff.py [SEED] [NL] [WORKDIR]` | the differential test (below); `NOSEM=1` skips the `Sem` column |
-| `MathE2E.lean` | from `bridge/`: `lake env lean ../Testing/nano/lib/MathE2E.lean`: `emitXs` accepts every library program, `ProgCkN`/`ProgCkE` true |
+| `MathE2E.lean` | from `bridge/`: `lake env lean --load-dynlib=.. ../Testing/nano/lib/MathE2E.lean` (the library: first lines of the file): `emitXs` accepts every library program, `ProgCkN`/`ProgCkE` true |
 | `examples/*.lean` | small programs that use the library (`-- input` / `-- expect` lines as in `v2self/examples/`) |
 
 A program uses the library by being appended to it: `cat Nano/Lib/Math.lean prog.lean | grep -v '^--' > prog.src`

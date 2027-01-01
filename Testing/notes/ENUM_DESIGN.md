@@ -11,7 +11,7 @@ Every statement about Lean below was tried with Lean 4.35.0-rc3 on 2026-12-27.
     match c with | .red => 1 | Color.green => 2 | .blue => 3        -- every constructor
     match c with | .red | .green => 1 | _ => 2                      -- or `_` / a name at the end
 
-An enum is allowed as parameter, result, structure field, loop state and `let`. 1 to 255 constructors. No arguments, no `Type` parameters, no `open`, no `C.red` as a def's name.
+An enum is allowed as parameter, result, structure field, loop state and `let`. 1 to 62 constructors (`TypSpec.top`; 255 in the first design). No arguments, no `Type` parameters, no `open`, no `C.red` as a def's name.
 
 ## Encoding
 

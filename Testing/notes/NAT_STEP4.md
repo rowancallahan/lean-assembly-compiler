@@ -26,7 +26,7 @@ Changed code: `Par1` (`v103`, new `v400`), `NumC` (`u35`, `u121`, `k8`), `Own` (
 `prim_exact`: Lean's exact result, or the stop, and that exactly from 2^64 on, for `+ - *`. `div_exact`, `mod_exact`. `add_test`, `mul_test`: the tests in the machine code say exactly that.
 
 ## Tests
-`fuzz4.py` (random programs, rules against Lean; with `CODE=DIR` also the compiler and its machine code, run), `attacks.txt`, `planted.py`. First run: 300 programs with 6 inputs, 172 accepted: rules, machine code and Lean agree, stops included.
+`fuzz4.py` (random programs, rules against Lean; with `CODE=DIR` also the compiler and its machine code, run), `attacks.txt`, `nat4_planted.py`. First run: 300 programs with 6 inputs, 172 accepted: rules, machine code and Lean agree, stops included.
 
 ## Order
 1. `.toNat`, `.toUInt64`, `.size`; 2. compiled code against Lean on random programs; 3. the proofs, stage by stage: parser, number rule, ownership, code generator, `Correct`, bridge; 4. the statements with `UsesNat` and `NoBig`, shown side by side to the owner before the gate; 5. `Int`.
