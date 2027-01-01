@@ -1,0 +1,31 @@
+# The link to nano's theorem and the clock in Machine mode: lakefile.toml plus the library `Link`.
+# Build: lake -f lakefile-link.toml build
+name = "restricted"
+defaultTargets = ["Link"]
+moreLeanArgs = ["--tstack=400000"]
+packagesDir = "../../bridge/.lake/packages"
+
+[[require]]
+name = "Lean_RV64D"
+path = "../../../deps/sail-riscv-lean-435"
+
+[[lean_lib]]
+name = "Restricted"
+globs = ["Restricted.+"]
+
+[[lean_lib]]
+name = "Link"
+globs = ["Link.+"]
+
+[[lean_lib]]
+name = "NanoRef"
+srcDir = "../.."
+roots = ["Nano", "Spec"]
+globs = ["Nano.Base.Enum", "Spec.Riscv", "Nano.Base.Riscv.Steps.SailEval",
+  "Nano.Base.Riscv.Steps.Regs", "Nano.Base.Riscv.Steps.Step", "Nano.Base.Riscv.Steps.GenRegs",
+  "Nano.Base.Riscv.Steps.MemStep", "Nano.Base.Riscv.Direct.MemModel",
+  "Nano.Main.Prelude"]
+
+[[lean_lib]]
+name = "Box"
+globs = ["Box.+"]
