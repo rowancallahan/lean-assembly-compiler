@@ -8,7 +8,7 @@
 struct term_cell { unsigned char letter, reverse; };
 struct term {
   int rows, cols, row, col;      /* col == cols: the last column is written, the next letter goes to the next line */
-  int reverse, alternate, unknown, bells, state, nargs, args[4], private_;
+  int reverse, alternate, unknown, bells, asked /* ESC [ 6 n: whoever types the keys owes ESC [ row;col R */, state, nargs, args[4], private_;
   struct term_cell cells[TERM_MAX_ROWS][TERM_MAX_COLS], saved[TERM_MAX_ROWS][TERM_MAX_COLS]; int saved_row, saved_col;
 };
 void term_init(struct term *t, int rows, int cols);

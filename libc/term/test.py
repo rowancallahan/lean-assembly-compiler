@@ -51,13 +51,15 @@ def session(k, program, dump):
         finally: tmux(s, "kill-server")
         assert b"\x1b[" in open(raw, "rb").read() and any(c != " " for l in want for c, _ in l), (program, typed)      # the program really ran
         got = subprocess.run([dump, str(rows), str(cols)], input=open(raw, "rb").read(), capture_output=True, check=True).stdout.decode().split("\n")
-    gx, gy, unknown = map(int, got[2 * rows].split())
+    gx, gy, unknown, _ = map(int, got[2 * rows].split())
     bad = [f"row {r}: {''.join(c for c, _ in want[r])!r} but {got[2 * r]!r}" for r in range(rows) if [(c, v if c != " " else 0) for c, v in want[r]] != [(c, int(v) if c != " " else 0) for c, v in zip(got[2 * r], got[2 * r + 1])]]
     if (gx, gy) != (cx, cy): bad.append(f"cursor {(cx, cy)} but {(gx, gy)}")
     if unknown: bad.append(f"{unknown} sequences not understood")
     return (k, program, rows, cols, typed, bad) if bad else None
 def run(dump, n):
     with ThreadPoolExecutor(4) as p: return [r for r in p.map(lambda k: session(k, "less" if k % 6 == 5 else "vi", dump), range(n)) if r]
+# busybox 1.38.0 in the box asks how big the screen is; 1.36.1 here does not
+asked = subprocess.run([D + "/dump", "12", "40"], input=b"\x1b[999;999H\x1b[6n", capture_output=True, check=True).stdout.decode().split("\n")[24]; assert asked == "39 11 0 1", asked
 bad = run(D + "/dump", SESSIONS)
 for k, program, rows, cols, typed, why in bad[:4]: print("BAD ", k, program, rows, cols, typed, why[:3])
 print("ok  " if not bad else "BAD ", SESSIONS - len(bad), "of", SESSIONS, "sessions: the grid is what tmux shows")

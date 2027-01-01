@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
-   See term.h. The sequences: ESC [ r;c H, ESC [ H, ESC [ J, ESC [ K, ESC [ m, ESC [ 7 m, ESC [ ? 1049 h and l; carriage return, line feed, backspace, tab, bell. */
+   See term.h. The sequences: ESC [ r;c H, ESC [ H, ESC [ J, ESC [ K, ESC [ m, ESC [ 7 m, ESC [ ? 1049 h and l, ESC [ 6 n (counted in `asked`); carriage return, line feed, backspace, tab, bell. */
 #include <assert.h>
 #include <string.h>
 #include "term.h"
@@ -29,6 +29,7 @@ static void sequence(struct term *t, unsigned char c) {
   else if (c == 'K' && !a) blank(t, t->row, t->col < t->cols ? t->col : t->cols - 1);
   else if (c == 'J' && !a) { blank(t, t->row, t->col < t->cols ? t->col : t->cols - 1); for (int r = t->row + 1; r < t->rows; r++) blank(t, r, 0); }
   else if (c == 'm' && (a == 0 || a == 7)) t->reverse = a == 7;
+  else if (c == 'n' && a == 6) t->asked++;
   else t->unknown++;
 }
 void term_write(struct term *t, const void *bytes, size_t n) {
