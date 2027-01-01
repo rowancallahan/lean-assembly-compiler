@@ -86,7 +86,7 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
     (path : Steps k s s')
     (each : ∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
       (j < k → (∃ c, pc t = some c ∧ image.decide.toNat ≤ c.toNat ∧ c.toNat < image.decideEnd.toNat) ∧
-        ∃ t', ∀ n w, try_step n w t = .ok false t'))
+        t.regs.get? .cur_privilege = some .Machine ∧ ∃ t', ∀ n w, try_step n w t = .ok false t'))
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
     (next_ : G { x with s := s' }) : G { x with s := s } := by
   have all : ∀ d j t, k - j = d → j ≤ k → Steps j s t →
@@ -98,7 +98,7 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
       rw [(each j t le way).1 (by omega)]; exact next_
     | succ d ih =>
       intro j t e le way
-      obtain ⟨⟨c, here, lo, hi⟩, t', step⟩ := (each j t le way).2 (by omega)
+      obtain ⟨⟨c, here, lo, hi⟩, machine, t', step⟩ := (each j t le way).2 (by omega)
       have no : ∀ a : BitVec 64, a.toNat < image.decide.toNat ∨ image.decideEnd.toNat ≤ a.toNat →
           ¬ atM t a := fun a out h => by
         have e : c = a := Option.some.inj (here.symm.trans h.1)
@@ -127,6 +127,7 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
       | init _ at_ _ => exact absurd at_ (nd _ (by simp))
       | io _ at_ _ => exact absurd at_ (nd _ (by simp))
       | put _ at_ _ => exact absurd at_ (nd _ (by simp))
+      | time user => exact absurd (user.symm.trans machine) (by simp)
   exact all k 0 s (by omega) (by omega) (.nil s)
 
 /- Stores of ours leave the code where it is, and no byte is lost. -/

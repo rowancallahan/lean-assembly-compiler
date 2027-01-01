@@ -55,6 +55,9 @@ theorem only_next {I v blocks} {x y : Mc} {t : St} {b : Bool} (own : Own x.s)
   | init _ at_ _ => exact absurd at_ (not_driver _ (by simp))
   | io _ at_ _ => exact absurd at_ (not_driver _ (by simp))
   | put _ at_ _ => exact absurd at_ (not_driver _ (by simp))
+  | time user =>
+    obtain ⟨m, mh⟩ := own.mach
+    exact absurd (user.symm.trans mh.priv) (by simp)
 
 /-- what is to hold at every reachable moment (`Safety` without the start) -/
 def Good (I : Image) (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (c : Mc) : Prop :=

@@ -2,7 +2,10 @@
 
 Proved: `theorem safety : Safety image` (`Restricted/KernelSafe.lean`). Whatever the program does,
 no block outside its write rights changes, the kernel never reaches `panic`, and in Machine mode
-there is always a next step.
+there is always a next step. While the program runs, time may pass at any moment (`Step.time`:
+`mtime`, `mcycle`, `mip` take any values), so a run that the timer ends is covered. In Machine mode
+the clock still stands still: our kernel's and `nano`'s instructions are not covered with ticks
+between them.
 
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
@@ -13,7 +16,7 @@ Not proved: `Alike` (the whole run of the program, and that it learns nothing).
 | file | lines | what |
 |---|---|---|
 | `Box/Interface.lean` | 124 | rights, requests, what the box should do (`Promise`, `Serves`) |
-| `Restricted/Kernel.lean` | 208 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits`, `Safety` |
+| `Restricted/Kernel.lean` | 219 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits`, `Safety` |
 | `Restricted/KernelOneRound.lean` | 60 lines to the end of `one_round`'s statement | `First`, `one_round` |
 
 ## Assumed
@@ -22,7 +25,7 @@ Not proved: `Alike` (the whole run of the program, and that it learns nothing).
 3. `blk_io` reads or writes the one block asked for, and touches only its queue and buffer (`IoGives`).
 4. `putn` shows the bytes asked for and changes no memory (`PutDoes`).
 5. The disk reads what it holds and writes no block but the one named (`Driver.Good`).
-6. nano's compiled `decide` returns what the Lean function `m` returns, stays in its code, and can always step (`NanoDoes`).
+6. nano's compiled `decide` returns what the Lean function `m` returns, stays in its code and in Machine mode, and can always step (`NanoDoes`).
 7. The model's four unknown hooks change no rights register and lose no register or byte (`QuietHooks`).
 8. They write no memory (`QuietMemory`).
 9. They write no device register (`QuietDevices`).

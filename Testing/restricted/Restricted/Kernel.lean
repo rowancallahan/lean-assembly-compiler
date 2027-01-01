@@ -96,6 +96,10 @@ structure PutDoes (x y : Mc) : Prop where
     y.out = x.out ++ l
   rest : y.disk = x.disk ∧ y.round = x.round
 
+/-- the registers that the clock moves -/
+def clocked (s : St) (mtime mcycle mip : BitVec 64) : St :=
+  { s with regs := ((s.regs.insert .mtime mtime).insert .mcycle mcycle).insert .mip mip }
+
 /-- one step of the whole machine -/
 inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop where
   | cpu (x : Mc) (s' : St) (h : StepTo x.s s')
@@ -106,6 +110,11 @@ inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop w
   | init (x y : Mc) (at_ : atM x.s I.blkInit) (h : InitDoes I blocks x y) : Step I v blocks x y
   | io (x y : Mc) (at_ : atM x.s I.blkIo) (h : IoDoes I v blocks x y) : Step I v blocks x y
   | put (x y : Mc) (at_ : atM x.s I.putn) (h : PutDoes x y) : Step I v blocks x y
+  /-- time passes while the program runs: `mtime`, `mcycle`, `mip` take ANY values. This has the
+  model's `tick_clock` (`tick_is_time`) and any interrupt bit. In Machine mode the clock stands
+  still: NOT covered. -/
+  | time (x : Mc) (user : x.s.regs.get? .cur_privilege = some .User) (mtime mcycle mip : BitVec 64) :
+      Step I v blocks x { x with s := clocked x.s mtime mcycle mip }
 
 inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop where
   | here : Reach I v blocks x x
@@ -113,7 +122,8 @@ inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Pro
 
 /-- ASSUMED, the one link to nano: its code for Box/Program.lean, called at `decide` with an input
 as built here, returns the bytes that the Lean function `m` gives; the call is deterministic, and
-until it first comes back to `ra` it can always step and the program counter stays in decide's code.
+until it first comes back to `ra` it can always step, stays in Machine mode and the program counter
+stays in decide's code.
 The premises are those of nano's `StartCorrect`, but for one: nano's theorem has ONE memory region,
 from 0x80000000; here the one region begins at 0, because box.S writes the timer. -/
 def NanoDoes (I : Image) : Prop :=
@@ -128,6 +138,7 @@ def NanoDoes (I : Image) : Prop :=
     ∃ k s', Steps k s s' ∧
       (∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
         (j < k → (∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat) ∧
+          t.regs.get? .cur_privilege = some .Machine ∧
           /- there is a next state, and it does not depend on `try_step`'s two arguments -/
           ∃ t', ∀ n w, try_step n w t = .ok false t')) ∧
       Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧

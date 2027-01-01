@@ -396,6 +396,9 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
   | cpu s' _ nd => exact absurd at_.here (nd _ (by simp))
   | io _ h' _ => exact absurd h' (nat_ _ (by decide +kernel))
   | put _ h' _ => exact absurd h' (nat_ _ (by decide +kernel))
+  | time user =>
+    obtain ⟨m, mh⟩ := at_.own.mach
+    exact absurd (user.symm.trans mh.priv) (by simp)
   | init _ _ d =>
     obtain ⟨dk', ou', rn'⟩ := d.rest
     have own := own_after at_.own d.csr d.there

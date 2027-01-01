@@ -164,6 +164,7 @@ theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
     | init _ at_ _ => exact absurd at_ (nd _ (by simp))
     | io _ at_ _ => exact absurd at_ (nd _ (by simp))
     | put _ at_ _ => exact absurd at_ (nd _ (by simp))
+    | time user => exact absurd (user.symm.trans priv) (by simp)
 
 /- The 8 bytes at an address, as a word. -/
 def byteAt (m : Bytes) (a : Nat) : BitVec 8 := (m[a]?).getD 0
@@ -244,15 +245,37 @@ theorem input_after {u : Setup} (fit : Fits image u) {old z : Bytes} {p : List U
     obtain ⟨b, eb⟩ := Option.isSome_iff_exists.1 t
     rw [eb]; rfl
 
-theorem UserRun.snoc {n : Nat} {t u w : St} (r : UserRun n t u) (one : StepTo u w) (hw : User w) :
-    UserRun (n + 1) t w := by
-  induction r with
-  | nil h => exact .cons h one (.nil hw)
-  | cons h first _ ih => exact .cons h first (ih one)
+theorem clocked_other (s : St) (a b c : BitVec 64) (r : Register) (h1 : r ≠ .mtime)
+    (h2 : r ≠ .mcycle) (h3 : r ≠ .mip) : (clocked s a b c).regs.get? r = s.regs.get? r := by
+  unfold clocked
+  rw [get_put _ _ _ _ (Ne.symm h3), get_put _ _ _ _ (Ne.symm h2), get_put _ _ _ _ (Ne.symm h1)]
+
+theorem clocked_present (s : St) (a b c : BitVec 64) : Restricted.Present s (clocked s a b c) :=
+  fun r h => Restricted.Present.insert _ .mip c r
+    (Restricted.Present.insert _ .mcycle b r (Restricted.Present.insert s .mtime a r h))
+
+/-- time passing keeps all that the way back needs -/
+theorem _root_.Restricted.Ran.time {lo hi : Nat} {t u : St} (r : Ran lo hi t u)
+    (a b c : BitVec 64) : Ran lo hi t (clocked u a b c) := by
+  have g := clocked_other u a b c
+  exact
+    { user := (g _ (by decide) (by decide) (by decide)).trans r.user
+      rights := r.rights.trans ⟨fun q h => g q (by rintro rfl; simp [rightsRegs] at h)
+        (by rintro rfl; simp [rightsRegs] at h) (by rintro rfl; simp [rightsRegs] at h),
+        congrArg _ (g _ (by decide) (by decide) (by decide))⟩
+      noMPRV := fun m h => r.noMPRV m ((g _ (by decide) (by decide) (by decide)).symm.trans h)
+      confined := r.confined.move (g _ (by decide) (by decide) (by decide))
+        (g _ (by decide) (by decide) (by decide))
+      outside := r.outside
+      present := fun q h => clocked_present u a b c q (r.present q h)
+      noLoss := r.noLoss
+      timecmp := (g _ (by decide) (by decide) (by decide)).trans r.timecmp
+      away := ⟨r.away.1, r.away.2.1, fun q hq =>
+        r.away.2.2 q ((g _ (by decide) (by decide) (by decide)).symm.trans hq)⟩ }
 
 /-- the program runs -/
 structure InUser (u : Setup) (d0 : Disk) (c : Mc) : Prop where
-  way : ∃ t k, UserRun k t c.s ∧ ∀ k' x w, UserRun k' t x → StepTo x w →
+  way : ∃ t lo hi, Ran lo hi t c.s ∧ ∀ x w, Ran lo hi t x → StepTo x w →
     w.regs.get? .cur_privilege ≠ some .User →
     ∃ z, Via at_decideEnd.toNat 58 w z ∧ Trapped u z
   disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
@@ -267,12 +290,12 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
     Until image v blocks (Good image v blocks u d0) (InUser u d0) { x with s := s' } := by
   obtain ⟨a, p, vals, hp, input, start, ax, am, kept⟩ := at_start_of_box top d
   have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
-  obtain ⟨t, down, box, _, _, entered, next⟩ :=
+  obtain ⟨t, down, box, _, _, entered, ⟨away, noMPRV, region⟩, next⟩ :=
     box_trip_via start (by rw [ra]; decide +kernel)
-  refine via_until down x disk (.here _ ⟨⟨t, 0, .nil box.user, ?_⟩, disk⟩)
-  intro k y w run one left
+  refine via_until down x disk (.here _ ⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩)
+  intro y w run one left
   obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside⟩ :=
-    next k y w run one left
+    next y w run one left
   refine ⟨z, up, ?_⟩
   have zm : z.mem = a'.mem := rz.1.mem
   have P : at_P.toNat = 0x80100028 := by decide +kernel
@@ -342,14 +365,14 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
     omega
 
 /-- while the program runs: every step is safe; a trap leads back to the kernel -/
-theorem user_again {v blocks u d0} {P : Mc → Prop} (keeps_ : ∀ c, InUser u d0 c → P c)
+theorem user_again [QuietHooks] [QuietMemory] [QuietDevices] {v blocks u d0} {P : Mc → Prop} (keeps_ : ∀ c, InUser u d0 c → P c)
     (after : ∀ (z : St) (x : Mc), Trapped u z → (∀ b, ¬ may u.write b → x.disk b = d0 b) →
       Until image v blocks (Good image v blocks u d0) P { x with s := z })
     (c : Mc) (h : InUser u d0 c) : Good image v blocks u d0 c ∧
       ∀ y, Step image v blocks c y →
         Until image v blocks (Good image v blocks u d0) P y := by
-  obtain ⟨t, k, run, back⟩ := h.way
-  have user : User c.s := UserRun.last run
+  obtain ⟨t, lo, hi, run, back⟩ := h.way
+  have user : User c.s := run.user
   have no : ∀ d, ¬ atM c.s d := fun d at_ => by
     have := at_.2.symm.trans user
     cases this
@@ -359,11 +382,13 @@ theorem user_again {v blocks u d0} {P : Mc → Prop} (keeps_ : ∀ c, InUser u d
   | cpu s2 one _ round _ keeps =>
     rw [keeps (no _)]
     by_cases still : s2.regs.get? .cur_privilege = some .User
-    · exact .here _ (keeps_ _ ⟨⟨t, k + 1, UserRun.snoc run one still, back⟩, h.disk⟩)
-    · obtain ⟨z, up, tr⟩ := back k c.s s2 run one still
+    · exact .here _ (keeps_ _ ⟨⟨t, lo, hi, run.step one still, back⟩, h.disk⟩)
+    · obtain ⟨z, up, tr⟩ := back c.s s2 run one still
       exact via_until up c h.disk (after z c tr h.disk)
   | init _ at_ _ => exact absurd at_ (no _)
   | io _ at_ _ => exact absurd at_ (no _)
   | put _ at_ _ => exact absurd at_ (no _)
+  | time _ mtime mcycle mip =>
+    exact .here _ (keeps_ _ ⟨⟨t, lo, hi, run.time mtime mcycle mip, back⟩, h.disk⟩)
 
 end Restricted.Kernel

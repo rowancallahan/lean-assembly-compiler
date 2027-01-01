@@ -14,5 +14,7 @@ with `Cfg` (`Spec/Riscv.lean`).
    not say that the bytes inside them are still present.
 7. **This program.** A certificate for the compiled `Box/Program.lean`, a proof that it computes `m`,
    and that its memory need fits in the 16 MiB work block.
+8. **Privilege.** `NanoDoes` says the code stays in Machine mode while it runs (needed since time can
+   pass in User mode). True: it has no `mret`. `nano`'s theorem does not say it.
 
 `Cfg` asks PMP entries all zero, `mstatus` = 0xA00000000, `mcountinhibit` = 0: the kernel gives these.

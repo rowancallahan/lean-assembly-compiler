@@ -70,8 +70,8 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
         to_down top fun s' d => into_box top fit d { c with round := c.round + 1 } top.disk
       cases start with
       | here _ p =>
-        obtain ⟨t, k, run, _⟩ := p.way
-        have e := mh.priv.symm.trans (UserRun.last run)
+        obtain ⟨_, _, _, run, _⟩ := p.way
+        have e := mh.priv.symm.trans run.user
         cases e
       | step _ safe next => exact ⟨safe, fun y st => (next y st).then_ fun c h => .here _ (user_ c h)⟩
     · refine user_again user_ (fun z c' t dk => ?_) c user

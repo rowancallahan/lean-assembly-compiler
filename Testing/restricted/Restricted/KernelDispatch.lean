@@ -468,6 +468,7 @@ theorem only_driver {v blocks} {c y : Mc} {d : BitVec 64} (here : atM c.s d)
   | init _ at_ h => exact .inl ⟨(same _ at_).symm, h⟩
   | io _ at_ h => exact .inr (.inl ⟨(same _ at_).symm, h⟩)
   | put _ at_ h => exact .inr (.inr ⟨(same _ at_).symm, h⟩)
+  | time user => exact absurd (user.symm.trans here.2) (by simp)
 
 section
 variable {v : Driver} {blocks : UInt64} {u : Setup} {d0 : Disk} {G : Mc → Prop}

@@ -168,6 +168,36 @@ theorem Entered.timer {t : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
     (fun c => tvec_direct c (by omega) top)
   exact ⟨w, ⟨0, false, false, step⟩, mach⟩
 
+/-- What the way back needs to know of the program's run from `t` to `u`. -/
+structure Ran (lo hi : Nat) (t u : St) : Prop where
+  user : User u
+  rights : Rights t u
+  noMPRV : NoMPRV u
+  confined : Confined lo hi u
+  outside : Outside lo hi t u
+  present : Present t u
+  noLoss : NoLoss t u
+  timecmp : u.regs.get? .mtimecmp = t.regs.get? .mtimecmp
+  away : DevicesOutside lo hi u
+
+theorem Ran.refl {lo hi : Nat} {t : St} (user : User t) (noMPRV : NoMPRV t)
+    (region : Confined lo hi t) (away : DevicesOutside lo hi t) : Ran lo hi t t :=
+  ⟨user, .refl _, noMPRV, region, fun _ _ => rfl, fun _ h => h, fun _ h => h, rfl, away⟩
+
+/-- one more User step that stays in User mode -/
+theorem Ran.step [QuietHooks] [QuietMemory] [QuietDevices] {lo hi : Nat} {t u w : St}
+    (r : Ran lo hi t u) (one : StepTo u w) (hw : User w) : Ran lo hi t w := by
+  have run : UserRun 1 u w := .cons r.user one (.nil hw)
+  have c := run.confined r.noMPRV r.confined
+  have d := UserRun.devices run r.noMPRV r.confined r.away
+  exact
+    { user := hw, rights := r.rights.trans run.rights, noMPRV := c.2.1, confined := c.2.2
+      outside := fun x hx => (c.1 x hx).trans (r.outside x hx)
+      present := fun q h => run.present q (r.present q h)
+      noLoss := fun a h => UserRun.noLoss run a (r.noLoss a h)
+      timecmp := (d _ (by simp [devRegs])).trans r.timecmp
+      away := r.away.move d }
+
 /-- The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
 leaves User mode (a trap or an
 interrupt), 58 instructions back to the caller: in Machine mode, at the
@@ -178,7 +208,8 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     ∃ t, Via B 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧ t.regs.get? .PC = some pc0 ∧
       (∀ j, xval t.regs j = v j) ∧
       Entered t a B P lo hi pc0 ∧
-      ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
+      (DevicesOutside lo.toNat hi.toNat t ∧ NoMPRV t ∧ Confined lo.toNat hi.toNat t) ∧
+      ∀ u w, Ran lo.toNat hi.toNat t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
         ∃ z a', NoLoss t z ∧ Via B 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
@@ -204,12 +235,12 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, satp := satp,
       senvcfg := ⟨sv, senv⟩, menvcfg := menv, mseccfg := msec, htif := htif, pma := pmar,
       cfg := cfg, pa := pa, mem := mem }
-  refine ⟨t, down, box, pc, regs, entered, fun k u w run one left => ?_⟩
-  have rights : Rights t u := UserRun.rights run
-  have stay := run.confined box.noMPRV box.region
+  refine ⟨t, down, box, pc, regs, entered, ⟨box.away, box.noMPRV, box.region⟩,
+    fun u w run one left => ?_⟩
+  have rights : Rights t u := run.rights
   have before := run.present
   obtain ⟨n1, f, b, e⟩ := one
-  have uu : User u := run.last
+  have uu : User u := run.user
   have r2 := @step_spec Scope.all HooksOk.all n1 f b u w (Start.all uu) e
   have medu : u.regs.get? .medeleg = some 0#64 :=
     (rights.regs _ (by simp [rightsRegs])).trans medeleg
@@ -219,13 +250,12 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
   have present : Present t w := fun r h => r2.2.1.2.2.1 r (before r h)
   have rights : Rights t w := rights.trans r2.1
   have out : Outside lo.toNat hi.toNat t w := fun x hx =>
-    (user_step_confined _ _ n1 f b u w uu stay.2.1 stay.2.2 e x hx).trans (stay.1 x hx)
+    (user_step_confined _ _ n1 f b u w uu run.noMPRV run.confined e x hx).trans (run.outside x hx)
   have get : ∀ q ∈ rightsRegs, ∀ val, t.regs.get? q = some val → w.regs.get? q = some val :=
     fun q h val e => (rights.regs q h).trans e
-  have dev := UserRun.devices run box.noMPRV box.region box.away
-  have dev1 := user_step_devices _ _ n1 f b u w uu stay.2.1 stay.2.2 (box.away.move dev) e
+  have dev1 := user_step_devices _ _ n1 f b u w uu run.noMPRV run.confined run.away e
   have cmpw : w.regs.get? .mtimecmp = some (a.mtime + a.x 13) :=
-    (dev1 _ (by simp [devRegs])).trans ((dev _ (by simp [devRegs])).trans cmp)
+    (dev1 _ (by simp [devRegs])).trans (run.timecmp.trans cmp)
   have len := length_box
   have top := m.base.top
   have al := m.base.align
@@ -237,7 +267,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       w.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * 78)) := by
     rcases r2.2.2 with stayed | ⟨_, tv, c, p, h1, h2, h3, h4⟩ | ⟨h, _⟩
     · exact absurd stayed.1 left
-    · rw [((UserRun.rights run).regs _ (by simp [rightsRegs])).trans tvec] at h1
+    · rw [(run.rights.regs _ (by simp [rightsRegs])).trans tvec] at h1
       cases h1
       rw [tvec_direct c (by omega) (by omega)] at h3
       cases h3
@@ -338,7 +368,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     · rfl
     · exact h
   have noLoss : NoLoss t z := fun y h => by
-    have hw : (w.mem[y]?).isSome = true := r2.2.1.2.2.2 y (UserRun.noLoss run y h)
+    have hw : (w.mem[y]?).isSome = true := r2.2.1.2.2.2 y (run.noLoss y h)
     rw [rz.1.mem]
     show ((saveProg w.mem P _ _ _ _)[y]?).isSome = true
     unfold saveProg
@@ -387,9 +417,14 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
             Word a'.mem (P + BitVec.ofNat 64 off).toNat val) ∧
           (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
             a'.mem[x]? = t.mem[x]?)  := by
-  obtain ⟨t, down, box, pc, regs, entered, next⟩ := box_trip_via m ra
+  obtain ⟨t, down, box, pc, regs, entered, _, next⟩ := box_trip_via m ra
   refine ⟨t, down.steps, box, pc, regs, entered, fun k u w run one left => ?_⟩
-  obtain ⟨z, a', _, up, rest⟩ := next k u w run one left
+  have ran : Ran lo.toNat hi.toNat t u := by
+    have c := run.confined box.noMPRV box.region
+    have d := UserRun.devices run box.noMPRV box.region box.away
+    exact ⟨run.last, run.rights, c.2.1, c.2.2, c.1, run.present, UserRun.noLoss run,
+      d _ (by simp [devRegs]), box.away.move d⟩
+  obtain ⟨z, a', _, up, rest⟩ := next u w ran one left
   exact ⟨z, a', up.steps, rest⟩
 
 end Restricted
