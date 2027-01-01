@@ -146,6 +146,9 @@ inductive Ready (E : List Register) (u : St) (m : BitVec 64) : instruction → L
   | csrw_senvcfg (r) (o : Rd E r.toFin) (hz : xval u.regs r.toFin = 0#64)
       (old : ∃ v, u.regs.get? .senvcfg = some v) (menv : ∃ v, u.regs.get? .menvcfg = some v) :
       Ready E u m (csrw 0x10a#12 r) E
+  | csrw_menvcfg (r) (o : Rd E r.toFin) (hz : xval u.regs r.toFin = 0#64)
+      (old : ∃ o, u.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64) :
+      Ready E u m (csrw 0x30a#12 r) E
   | csrw_mcause : Ready E u m (csrw 0x342#12 0#5) E
   | csrw_mtval : Ready E u m (csrw 0x343#12 0#5) E
   | mret (sc : SilentCancel) (e sv) (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 2 = 0)

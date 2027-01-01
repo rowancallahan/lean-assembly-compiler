@@ -34,8 +34,7 @@ theorem mach_clocked {s : St} {m} (h : Mach s m) (t c p : BitVec 64) : Mach (tic
 theorem first_word {u program x} (b : Boot image u program x) (t c p t' c' p' : BitVec 64) :
     ∃ y y', try_step 0 false (ticked x.s t c p) = .ok false y ∧
       try_step 0 false (ticked x.s t' c' p') = .ok false y' ∧ Agree [.mtime, .mcycle, .mip] y y' := by
-  obtain ⟨a, r, cfg, _, _⟩ := b.machine
-  have own0 : Own x.s := ⟨⟨a.m, r.1.mach⟩, ⟨a.cfg, r.1.cfg, cfg⟩, ⟨a.pa, r.1.pa⟩, r.1.nextPC⟩
+  obtain ⟨a, r, own0, -⟩ := boot_own b
   have pc0 : x.s.regs.get? .PC = some (ip 0) := b.at_start
   have at0 := atk own0 b.code 0 pc0 0x00000297#32 (by decide +kernel) _ dec_00000297 rfl (by decide)
   have keep : ∀ (q : Register), Register.mtime ≠ q → Register.mcycle ≠ q → Register.mip ≠ q →
@@ -49,7 +48,7 @@ theorem first_word {u program x} (b : Boot image u program x) (t c p t' c' p' : 
     ⟨at0.code.align, at0.code.low, at0.code.top, at0.code.b0, at0.code.b1, at0.code.b2, at0.code.b3,
       fun v q1 q2 => at0.code.pmp v (q1.trans (keep _ (by decide) (by decide) (by decide)))
         (q2.trans (keep _ (by decide) (by decide) (by decide))), at0.code.long⟩
-  have h := mach_clocked r.1.mach t c p
+  have h := mach_clocked (mach_raw r.1.mach) t c p
   obtain ⟨y, y', s1, s2, ag, _⟩ := word_step (E := [.mtime, .mcycle, .mip]) (pc := ip 0)
     (w := 0x00000297#32) (i := .Make_instruction_U (.UTYPE (0#20, .Regidx 5#5, .AUIPC)))
     (m := a.m)

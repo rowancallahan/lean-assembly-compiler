@@ -12,6 +12,7 @@ The model has 182 registers (`inductive Register`, LeanRV64D/Defs.lean). What th
 | `mstatus` | `csrw mstatus, zero`, then `mret` | fixed (read-only fields as at reset) |
 | `cur_privilege` | `mret` | User |
 | `senvcfg`, `satp`, `mcounteren`, `medeleg`, `mideleg` | `down` | 0 |
+| `menvcfg` | the start code (kernel.S), once | 0 |
 | `mie` | `down` | timer only |
 | `pmpcfg_n` entries 0..15, `pmpaddr_n` entries 0, 1 | `down` | the window |
 | `mtvec`, `mscratch` | `down` | `up`, address of the save area |
@@ -24,7 +25,7 @@ The model has 182 registers (`inductive Register`, LeanRV64D/Defs.lean). What th
 ## C. Nothing in the system writes them: as at reset
 `f0`..`f31`, `fcsr`, `fp_rounding_global`, `vr0`..`vr31`, `vcsr`, `vstart`, `vl`, `vtype`, `ssp`,
 `srmcfg`, `pma_regions`, `pc_reset_address`, `misa`, `mvendorid`, `marchid`, `mimpid`, `mhartid`,
-`mconfigptr`, `mseccfg`, `menvcfg`, `mcountinhibit`, `scounteren`, `minstretcfg`, `mcyclecfg`,
+`mconfigptr`, `mseccfg`, `mcountinhibit`, `scounteren`, `minstretcfg`, `mcyclecfg`,
 `mhpmcounter`, `mhpmevent`, `tselect`, `stvec`, `stval`, `scause`, `sepc`, `sscratch`, `stimecmp`,
 `sstateen0..3`, `mstateen0..3`, `hstateen0..3`, `sig_meip`, `sig_seip`, `htif_*` (6),
 `rvfi_*` (7), `cur_inst`, `pmpcfg_n` entries 16..63, `pmpaddr_n` entries 2..63.

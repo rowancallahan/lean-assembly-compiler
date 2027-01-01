@@ -34,7 +34,8 @@ def bootLines (d : Dump) : List (String × Bool) :=
     ("machine.mstatus.MPP /= 2", _get_Mstatus_MPP (val d "mstatus" &&& 18446744073709551607#64) != 2#2),
     ("machine.mstatus kept bits as after reset", val d "mstatus" &&& keptMask == 0x0000000A00000000#64),
     ("machine.mcountinhibit = 0", eq64 d "mcountinhibit" 0),
-    ("machine.menvcfg = 0", eq64 d "menvcfg" 0),
+    ("machine.menvcfg: there, no unnamed bit",
+      (d.named "menvcfg").isSome && val d "menvcfg" &&& menvWpri == 0#64),
     ("machine.pmpcfg0 = 0", eq64 d "pmpcfg0" 0),
     ("machine.pmpcfg2 = 0", eq64 d "pmpcfg2" 0),
     ("machine: the other CSRs of Rep are there", present.all fun n => (d.named n).isSome),
@@ -251,55 +252,66 @@ theorem boot_is (d : Dump) (h : All (bootLines d)) :
     rw [show d.pc.toBitVec = at_start by simpa using at_]
   have look : ∀ (q : Register) (v : RegisterType q), q ∉ Proven.xregs → q ≠ .PC →
       (bootCsrs d).get? q = some v → (bootSt d).regs.get? q = some v := csr
-  have mach : Mach (bootSt d) (val d "mstatus") := by
+  /- `Rep` speaks of the state with `menvcfg` 0, as the start code leaves it -/
+  have lookN : ∀ (q : Register) (v : RegisterType q), q ∉ Register.menvcfg :: Proven.xregs →
+      q ≠ .PC → (bootCsrs d).get? q = some v → (noMenv (bootSt d)).regs.get? q = some v :=
+    fun q v a b e => by
+      have n : Register.menvcfg ≠ q := fun h => a (h ▸ List.mem_cons_self ..)
+      exact (noMenv_get _ _ n).trans (look q v (fun h => a (List.mem_cons_of_mem _ h)) b e)
+  have mach : Mach (noMenv (bootSt d)) (val d "mstatus") := by
     refine
-      { priv := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert, pr])
-        hart := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        misa := look _ _ (by decide) (by decide)
+      { priv := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert, pr])
+        hart := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        misa := lookN _ _ (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert, val_of misa])
-        mstatus := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        mstatus := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
         mie0 := by simpa using mie0
         mprv := by simpa using mprv
         sxl := by simpa using sxl
-        mcountinhibit := look _ _ (by decide) (by decide)
+        mcountinhibit := lookN _ _ (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert, val_of inh])
-        minstretcfg := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        minstret := ⟨_, look .minstret (val d "minstret") (by decide) (by decide)
+        minstretcfg := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        minstret := ⟨_, lookN .minstret (val d "minstret") (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])⟩
-        mideleg := ⟨_, look .mideleg (val d "mideleg") (by decide) (by decide)
+        mideleg := ⟨_, lookN .mideleg (val d "mideleg") (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])⟩
-        mip := ⟨_, look .mip (val d "mip") (by decide) (by decide)
+        mip := ⟨_, lookN .mip (val d "mip") (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])⟩
-        mie := ⟨_, look .mie (val d "mie") (by decide) (by decide)
+        mie := ⟨_, lookN .mie (val d "mie") (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])⟩
-        sig_meip := ⟨_, look .sig_meip 0#1 (by decide) (by decide)
+        sig_meip := ⟨_, lookN .sig_meip 0#1 (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])⟩
-        sig_seip := ⟨_, look .sig_seip 0#1 (by decide) (by decide)
+        sig_seip := ⟨_, lookN .sig_seip 0#1 (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])⟩
-        elp := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        mseccfg := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        htif := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        pma := look _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        xs := boot_there d }
+        elp := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        mseccfg := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        htif := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        pma := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
+        xs := Proven.xpresent_insert (boot_there d) }
   let a : A :=
-    { m := val d "mstatus", pc := at_start, x := Proven.xval (bootSt d).regs, mem := memOf d.ram,
+    { m := val d "mstatus", pc := at_start, x := Proven.xval (noMenv (bootSt d)).regs, mem := memOf d.ram,
       mscratch := val d "mscratch", mtvec := val d "mtvec", medeleg := val d "medeleg",
       mideleg := val d "mideleg", satp := val d "satp", senvcfg := val d "senvcfg", mepc := val d "mepc",
       mcause := val d "mcause", mtval := val d "mtval", mtime := val d "time", mtimecmp := 0#64,
       cfg := cfgOf d, pa := paOf d, tlb := Vector.replicate _ none, mip := val d "mip",
       mie := val d "mie", minstret := val d "minstret",
-      mcounteren := (val d "mcounteren").setWidth 32, rest := fun r => (bootSt d).regs.get? r }
+      mcounteren := (val d "mcounteren").setWidth 32, rest := fun r => (noMenv (bootSt d)).regs.get? r }
   have reg : ∀ (q : Register) (v : RegisterType q), q ∉ Proven.xregs → q ≠ .PC →
       (bootCsrs d).get? q = some v → (bootSt d).regs.get? q = some v := csr
-  have rep : Rep (bootSt d) a := by
+  have rep : Rep (noMenv (bootSt d)) a := by
     refine ⟨⟨mach, fun _ => rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ⟨at_start, ?_⟩, fun _ _ => rfl⟩, pcv⟩
-    all_goals
-      refine reg _ _ (by decide) (by decide) ?_
-      simp [a, bootCsrs, Std.ExtDHashMap.get?_insert, val_of menv,
-        show d.pc.toBitVec = at_start by simpa using at_]
+      ?_, ?_, ?_, ⟨at_start, ?_⟩, fun _ _ => rfl⟩, (noMenv_get _ _ (by decide)).trans pcv⟩
+    all_goals first
+      | exact Std.ExtDHashMap.get?_insert_self
+      | refine lookN _ _ (by decide) (by decide) ?_
+        simp [a, bootCsrs, Std.ExtDHashMap.get?_insert,
+          show d.pc.toBitVec = at_start by simpa using at_]
   refine
-    { machine := ⟨a, rep, fun i hi => by
+    { menv := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at menv
+        exact ⟨val d "menvcfg", reg _ _ (by decide) (by decide)
+          (by simp [bootCsrs, Std.ExtDHashMap.get?_insert]), menv.2⟩
+      machine := ⟨a, rep, fun i hi => by
         show (cfgOf d)[i]! = 0#8
         rw [off, getElem!_pos _ i hi, Vector.getElem_replicate], by simpa using mpp, by simpa using kept⟩
       hart0 := reg _ _ (by decide) (by decide)

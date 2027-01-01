@@ -18,7 +18,7 @@ open Proven (xval)
 
 /-- float, vector, rounding and other registers are among them; `x1` and `pc` are not -/
 example : (∀ r ∈ [Register.f0, .f31, .vr0, .vr31, .fcsr, .vl, .vtype, .vstart, .ssp, .mhartid,
-    .menvcfg, .mseccfg, .scounteren, .stvec, .sscratch], Kept r) ∧
+    .mseccfg, .scounteren, .stvec, .sscratch], Kept r) ∧
     ¬ Kept .x1 ∧ ¬ Kept .PC := by
   unfold Kept written
   decide
@@ -77,9 +77,10 @@ theorem boot_to_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   obtain ⟨⟨at_, bl⟩, dk, _, _⟩ := h
   have top := top_of_start b fit at_ bl dk
   have same : ∀ q, Kept q → c.s.regs.get? q = x.s.regs.get? q := fun q kq =>
-    at_.frame q kq.not_x (kq.ne .PC (by decide)) (kq.ne .nextPC (by decide))
+    (at_.frame q kq.not_x (kq.ne .PC (by decide)) (kq.ne .nextPC (by decide))
       (kq.ne .minstret (by decide)) (kq.ne .minstret_increment (by decide))
-      (kq.ne .mtvec (by decide))
+      (kq.ne .mtvec (by decide))).trans
+        (get_put _ _ _ _ (Ne.symm (kq.ne .menvcfg (by decide))))
   exact to_down top fun s' d =>
     (into_box top fit d { c with round := c.round + 1 } top.disk).then_ fun z h =>
       .here _ ⟨h.1, fun q kq => (h.2 q kq).trans (same q kq)⟩

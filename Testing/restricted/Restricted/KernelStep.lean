@@ -85,20 +85,22 @@ theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : i
     (own : Own s) (h : Mach s m) (c : Code s pc w) (hpc : s.regs.get? .PC = some pc)
     (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
     (exec : execute i (next s pc) = .ok (.Retire_Success ()) t)
-    (but : Register) (bx : but = .PC ∨ but = .mtvec ∨ but = .mcause ∨ but = .mtval)
+    (but : Register)
+    (bx : but = .PC ∨ but = .mtvec ∨ but = .mcause ∨ but = .mtval ∨ but = .menvcfg)
     (frame : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ but → t.regs.get? r = (next s pc).regs.get? r)
     (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs)
     (rdy : RdyK i s pc ∨ i = csrw 0xB02#12 0#5) :
     ∃ t', try_step 0 false s = .ok false t' ∧ After s t' n (xval t.regs) t.mem but ∧
       (∀ r, r ≠ .PC → r ≠ .minstret → t'.regs.get? r = t.regs.get? r) ∧
       ∀ c, s.regs.get? .minstret = some c → t'.regs.get? .minstret = some (c + 1) := by
-  have notb : ∀ q : Register, q ≠ .PC → q ≠ .mtvec ∧ q ≠ .mcause ∧ q ≠ .mtval → q ≠ but :=
-    fun q h1 h2 => by
-      rcases bx with e | e | e | e <;> rw [e]
-      · exact h1
-      · exact h2.1
-      · exact h2.2.1
-      · exact h2.2.2
+  have notb : ∀ q : Register, q ≠ .PC → q ≠ .mtvec ∧ q ≠ .mcause ∧ q ≠ .mtval ∧ q ≠ .menvcfg →
+      q ≠ but := fun q h1 h2 => by
+    rcases bx with e | e | e | e | e <;> rw [e]
+    · exact h1
+    · exact h2.1
+    · exact h2.2.1
+    · exact h2.2.2.1
+    · exact h2.2.2.2
   have keep : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .minstret_increment → r ≠ but →
       t.regs.get? r = s.regs.get? r := fun r h1 h2 h3 h4 => by
     rw [frame r h1 h2 h4]
@@ -128,7 +130,7 @@ theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : i
       rw [get_put _ _ _ _ (fun e => h4 e.symm), get_put _ _ _ _ (fun e => h2 e.symm)]
       exact keep q h1 h3 h5 h6
   have f := fun q (a : q ∉ xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
-      q ≠ .minstret_increment ∧ q ≠ .mtvec ∧ q ≠ .mcause ∧ q ≠ .mtval) =>
+      q ≠ .minstret_increment ∧ q ≠ .mtvec ∧ q ≠ .mcause ∧ q ≠ .mtval ∧ q ≠ .menvcfg) =>
     fr q a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2.1 (notb q a.2.1 a.2.2.2.2.2)
   refine ⟨known_of h c hpc decode plain rdy, ?_, fun j => ?_, rfl, fr, ?_⟩
   · show ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .PC = some n
@@ -508,7 +510,7 @@ theorem step_csr {s : St} {pc w} {csr : BitVec 12} (own : Own s) (a : At s pc w 
   have nx : r ∉ Proven.xregs ∧ r ≠ .nextPC ∧ r ≠ .PC ∧ r ≠ .minstret := by
     rcases which with e | e <;> subst e <;> decide
   obtain ⟨t, st, af, same, count⟩ := one own h a.code a.here (a.decode m) a.plain (ex _ _ hu)
-    (n := BitVec.addInt pc 4) r (.inr (.inr which)) (fun q _ _ hm =>
+    (n := BitVec.addInt pc 4) r (.inr (.inr (which.imp_right .inl))) (fun q _ _ hm =>
       get_put _ _ _ _ (fun e => hm e.symm))
     (by show ((next s pc).regs.insert r v).get? .nextPC = _
         rw [get_put _ _ _ _ nx.2.1]; exact next_npc s pc)
@@ -518,6 +520,35 @@ theorem step_csr {s : St} {pc w} {csr : BitVec 12} (own : Own s) (a : At s pc w 
     rw [Proven.xval_insert_other nx.1, next_x]
   · rw [same r nx.2.2.1 nx.2.2.2]
     show ((next s pc).regs.insert r v).get? r = some v
+    simp [Std.ExtDHashMap.get?_insert]
+
+/-- `csrw menvcfg, zero` -/
+theorem step_menvcfg {s : St} {pc w} (own : Own s) (a : At s pc w (csrw 0x30a#12 0#5))
+    (old : ∃ o, s.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64) :
+    ∃ t, try_step 0 false s = .ok false t ∧
+      After s t (BitVec.addInt pc 4) (xval s.regs) s.mem .menvcfg ∧
+      t.regs.get? .menvcfg = some 0#64 := by
+  obtain ⟨m, h⟩ := own.mach
+  have hu := mach_next h pc
+  have old' : ∃ o, (next s pc).regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64 := by
+    obtain ⟨o, ho, z⟩ := old
+    exact ⟨o, (next_reg s pc _ (by decide) (by decide)).trans ho, z⟩
+  have hz : xval (next s pc).regs (0#5 : BitVec 5).toFin = 0#64 := rfl
+  have nx : Register.menvcfg ∉ Proven.xregs ∧ Register.menvcfg ≠ .nextPC ∧
+      Register.menvcfg ≠ .PC ∧ Register.menvcfg ≠ .minstret := by decide
+  have rdy : RdyK (csrw 0x30a#12 0#5) s pc := fun _ _ E t1 =>
+    ⟨E, .csrw_menvcfg _ (.inr t1) hz old', t1⟩
+  obtain ⟨t, st, af, same, -⟩ := one own h a.code a.here (a.decode m) a.plain
+    (exec_csrw_menvcfg hu 0#5 hz old') (n := BitVec.addInt pc 4) .menvcfg
+    (.inr (.inr (.inr (.inr rfl)))) (fun q _ _ hm => get_put _ _ _ _ (fun e => hm e.symm))
+    (by show ((next s pc).regs.insert .menvcfg 0#64).get? .nextPC = _
+        rw [get_put _ _ _ _ nx.2.1]; exact next_npc s pc)
+    (Proven.xpresent_insert (next_xs h.xs pc)) (.inl rdy)
+  refine ⟨t, st, ⟨af.was, af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_⟩
+  · show xval ((next s pc).regs.insert .menvcfg 0#64) j = _
+    rw [Proven.xval_insert_other nx.1, next_x]
+  · rw [same _ nx.2.2.1 nx.2.2.2]
+    show ((next s pc).regs.insert .menvcfg 0#64).get? .menvcfg = _
     simp [Std.ExtDHashMap.get?_insert]
 
 /-- `csrw mstatus, zero` -/

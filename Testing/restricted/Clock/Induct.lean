@@ -482,6 +482,7 @@ include boot
 theorem boot_needed : ∀ r ∈ needed, x.s.regs.contains r = true := by
   obtain ⟨a, ⟨body, here⟩, -⟩ := boot.machine
   intro r hr
+  refine boot.has r ?_
   simp only [needed, List.mem_cons, List.mem_append, List.not_mem_nil, or_false] at hr
   obtain ⟨c, hc⟩ := body.mach.minstret
   obtain ⟨n, hn⟩ := body.nextPC
@@ -494,17 +495,18 @@ theorem boot_needed : ∀ r ∈ needed, x.s.regs.contains r = true := by
 
 theorem boot_counts : x.s.regs.get? .cur_privilege = some .Machine ∧ pc x.s = some image.start := by
   obtain ⟨a, ⟨body, -⟩, -⟩ := boot.machine
-  exact ⟨body.mach.priv, boot.at_start⟩
+  exact ⟨(noMenv_get _ _ (by decide)).symm.trans body.mach.priv, boot.at_start⟩
 
 theorem inv_boot : Inv x x :=
   ⟨.inl (agree_refl _ _), rfl, rfl, rfl, boot_needed boot, .inr (boot_counts boot)⟩
 
 end
 
-/-- the state with its clock registers at 0 is also a start -/
-theorem boot_noClock {u program x} (boot : Boot image u program x) :
-    Boot image u program (noClock x) := by
-  obtain ⟨a, ⟨body, here⟩, rest⟩ := boot.machine
+/-- zeroing the clock registers keeps the description, but for those two of them -/
+theorem noClock_rep {x : Mc} {a : A} (r : Rep x.s a) :
+    Rep (noClock x).s
+      { a with mtime := 0#64, mip := 0#64, rest := fun q => (noClock x).s.regs.get? q } := by
+  obtain ⟨body, here⟩ := r
   have get : ∀ q : Register, Register.mtime ≠ q → Register.mcycle ≠ q → Register.mip ≠ q →
       (noClock x).s.regs.get? q = x.s.regs.get? q := fun q h1 h2 h3 => by
     show (((x.s.regs.insert .mtime 0#64).insert .mcycle 0#64).insert .mip 0#64).get? q = _
@@ -542,21 +544,7 @@ theorem boot_noClock {u program x} (boot : Boot image u program x) :
       htif := keep _ _ (by decide) (by decide) (by decide) m.htif
       pma := keep _ _ (by decide) (by decide) (by decide) m.pma
       xs := Proven.xpresent_insert (Proven.xpresent_insert (Proven.xpresent_insert m.xs)) }
-  refine
-    { machine := ⟨{ a with mtime := 0#64, mip := 0#64, rest := fun r => (noClock x).s.regs.get? r },
-        ⟨?_, keep _ _ (by decide) (by decide) (by decide) here⟩, rest⟩
-      hart0 := keep _ _ (by decide) (by decide) (by decide) boot.hart0
-      at_start := by
-        unfold Restricted.Kernel.pc
-        rw [get .PC (by decide) (by decide) (by decide)]
-        exact boot.at_start
-      code := boot.code
-      input := boot.input
-      window := boot.window
-      devices := ⟨boot.devices.1, boot.devices.2.1, fun b h => boot.devices.2.2 b
-        ((get .htif_tohost_base (by decide) (by decide) (by decide)).symm.trans h)⟩
-      fresh := boot.fresh
-      ram := boot.ram }
+  refine ⟨?_, keep _ _ (by decide) (by decide) (by decide) here⟩
   exact
     { mach := mach
       x := fun i => by
@@ -587,6 +575,45 @@ theorem boot_noClock {u program x} (boot : Boot image u program x) :
       nextPC := has _ (by decide) (by decide) (by decide) body.nextPC
       rest := fun _ _ => rfl }
 
+/-- the state with its clock registers at 0 is also a start -/
+theorem boot_noClock {u program x} (boot : Boot image u program x) :
+    Boot image u program (noClock x) := by
+  obtain ⟨a, r, rest⟩ := boot.machine
+  have get : ∀ q : Register, Register.mtime ≠ q → Register.mcycle ≠ q → Register.mip ≠ q →
+      (noClock x).s.regs.get? q = x.s.regs.get? q := fun q h1 h2 h3 => by
+    show (((x.s.regs.insert .mtime 0#64).insert .mcycle 0#64).insert .mip 0#64).get? q = _
+    rw [get_put _ _ _ _ h3, get_put _ _ _ _ h2, get_put _ _ _ _ h1]
+  have swap : noMenv (noClock x).s = (noClock { x with s := noMenv x.s }).s := by
+    unfold noMenv noClock ticked
+    dsimp only
+    congr 1
+    refine Std.ExtDHashMap.ext_get? (fun q => ?_)
+    show ((((x.s.regs.insert .mtime 0#64).insert .mcycle 0#64).insert .mip 0#64).insert
+        .menvcfg 0#64).get? q
+      = ((((x.s.regs.insert .menvcfg 0#64).insert .mtime 0#64).insert .mcycle 0#64).insert
+        .mip 0#64).get? q
+    simp only [Std.ExtDHashMap.get?_insert]
+    cases q <;> rfl
+  have zeroed := noClock_rep (x := { x with s := noMenv x.s }) r
+  rw [← swap] at zeroed
+  refine
+    { menv := by
+        obtain ⟨o, e, z⟩ := boot.menv
+        exact ⟨o, (get .menvcfg (by decide) (by decide) (by decide)).trans e, z⟩
+      machine := ⟨_, zeroed, rest⟩
+      hart0 := (get .mhartid (by decide) (by decide) (by decide)).trans boot.hart0
+      at_start := by
+        unfold Restricted.Kernel.pc
+        rw [get .PC (by decide) (by decide) (by decide)]
+        exact boot.at_start
+      code := boot.code
+      input := boot.input
+      window := boot.window
+      devices := ⟨boot.devices.1, boot.devices.2.1, fun b h => boot.devices.2.2 b
+        ((get .htif_tohost_base (by decide) (by decide) (by decide)).symm.trans h)⟩
+      fresh := boot.fresh
+      ram := boot.ram }
+
 /-- `Logged.here`, and with it `Simulates` -/
 theorem logged_here [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v : Driver)
     (good : v.Good) (u : Setup) (program : List UInt8) (x : Mc) (l : List (Option Tick)) (y : Mc)
@@ -616,9 +643,9 @@ theorem logged_down [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v 
         at h
       simp only [Std.ExtDHashMap.contains_insert, Bool.or_eq_true, beq_iff_eq] at h
       rcases h with rfl | rfl | rfl | h
-      · exact contains_of_get body.mip
+      · exact boot.has _ (contains_of_get body.mip)
       · exact mcycle
-      · exact contains_of_get body.mtime
+      · exact boot.has _ (contains_of_get body.mtime)
       · exact h
   obtain ⟨m, ran, i⟩ := simulation good fit boot' .here init r
   exact ⟨m, ran, Alike.rel i⟩

@@ -5,7 +5,7 @@ Nothing below is done. Times are guesses.
 ## What is false of a real machine today
 1. The drivers' contracts (`csr`): mtime, mcycle move during a call.
 2. `Step.time` moves the clock only while the program runs.
-3. `Boot`: menvcfg is 0 (QEMU: 0x2000000000000000). `Mach.misa` is one exact value that no QEMU 8.2
+3. (menvcfg: mended, below.) `Mach.misa` is one exact value that no QEMU 8.2
    has. `TwoStarts.regs`: all registers equal, but the clocks and counters of two runs differ.
 
 ## Proposal: a simulation, not a rewrite
@@ -42,13 +42,8 @@ entry tick) and in the three Boot points below.
 ## Boot, three points
 1. `TwoStarts.regs`: leave out mtime, mcycle, minstret. minstret is set by `predown`, the others by
    the entry tick. Needs the entry tick above. Guess: 2 h with it.
-2. menvcfg: NOT DONE. The write, ready to apply once BOXLINK's walks stand:
-   `leanbox/kernel.S`, one line `csrw menvcfg, zero` in `_start`, just before `call blk_init`
-   (after the PMP checks). `Boot` is the state at `_start`, so nothing runs before it: the word
-   SHIFTS every later word of kernel.S, and box.S and the driver entries behind it. To change with
-   it: KernelImage.lean (regenerate), every `ip k` past that point, the fixed addresses
-   (`at_decideEnd`, `Known`, `Theirs`, Clock/Table.lean), and `Boot` (through `Rep`/`Body`:
-   `menvcfg` becomes any value before the write and 0 after). Planted ones: all that name words.
+2. menvcfg: DONE. `call blk_init` (two words) became `csrw menvcfg, zero` and `jal blk_init`: no
+   word moves. `Boot.menv`: any value whose unnamed bits are 0.
 3. misa: from nano's `Spec/Riscv.lean`. The owner's decision. Written in READ_ME_FIRST as an
    assumption.
 

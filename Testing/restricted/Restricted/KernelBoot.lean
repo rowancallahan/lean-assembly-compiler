@@ -102,7 +102,21 @@ theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
   have h := (boot_rep program).1.mach
   refine ⟨⟨⟨rfl, rfl⟩, rfl⟩, ?_⟩
   refine
-    { machine := ⟨bootA program, boot_rep program, start_witness.off, start_witness.mpp, by show startM &&& keptMask = _; decide⟩
+    { menv := ⟨0#64, (boot_rep program).1.menvcfg, by decide⟩
+      machine := ⟨bootA program, by
+        have same : (bootState program).regs.insert .menvcfg (0#64 : BitVec 64) =
+            (bootState program).regs := by
+          refine Std.ExtDHashMap.ext_get? (fun q => ?_)
+          by_cases h : Register.menvcfg = q
+          · subst h
+            rw [Std.ExtDHashMap.get?_insert_self]
+            exact (boot_rep program).1.menvcfg.symm
+          exact get_put _ _ _ _ h
+        have e : noMenv (bootState program) = bootState program := by
+          unfold noMenv
+          rw [same]
+        show Rep (noMenv (bootState program)) (bootA program)
+        rw [e]; exact boot_rep program, start_witness.off, start_witness.mpp, by show startM &&& keptMask = _; decide⟩
       hart0 := by
         show (startRegs.insert .mhartid 0#64).get? .mhartid = some 0#64
         simp [Std.ExtDHashMap.get?_insert]

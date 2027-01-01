@@ -73,8 +73,8 @@ Each line: the claim | how you would notice if it were false.
    `serves_real` (`Clock/Stuck.lean`) are proved of it.
 10. The processor has EXACTLY these extensions (`misa` = 0x800000000014112F, from nano's
    `Spec/Riscv.lean`). An ordinary processor, and QEMU 8.2, has others.
-11. At start `menvcfg` is 0 (`Boot`). QEMU's default CPU has another value and nothing of ours
-   writes it.
+11. At start the bits of `menvcfg` that no field names are 0 (`Boot.menv`). The start code writes
+    `menvcfg = 0` (one word, `kernel.S`), so the named fields may be anything.
 12. (`Link.learns` only) The two starts have equal registers, clocks and counters too. Two real
    runs do not. (`learns_nothing_real` lets `mtime`, `mcycle`, `mip` differ.)
 

@@ -99,7 +99,7 @@ the caller. The 136 words in Lean are compared with the assembler's by `sh boxby
   So the premise of `box_trip` can be met. No witness runs a program of more than one instruction.
 
 What `MStart` asks, once at power-up (start code, not written, owes it; a trip keeps it):
-all 64 PMP entries zero, `misa`, `menvcfg = 0`, `mseccfg = 0`, `SXL = 2`, no `tohost`,
+all 64 PMP entries zero, `misa`, `menvcfg = 0` (the start code writes it), `mseccfg = 0`, `SXL = 2`, no `tohost`,
 `mcountinhibit = 0`, `minstretcfg = 0`, one memory-attribute region over the low 4 GiB, no landing
 pad expected.
 

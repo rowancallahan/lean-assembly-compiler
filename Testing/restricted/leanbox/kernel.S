@@ -18,7 +18,8 @@ _start:
     bnez t0, panic                 /* the PMP is as after a reset */
     csrr t0, pmpcfg2
     bnez t0, panic
-    call blk_init                  /* s11 = number of blocks */
+    csrw menvcfg, zero             /* ours, not the firmware's */
+    jal blk_init                   /* s11 = number of blocks. One word each: nothing moves */
     la t0, blocks
     sd s11, 0(t0)
     la s0, P

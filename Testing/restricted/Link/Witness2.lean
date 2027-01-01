@@ -43,16 +43,16 @@ theorem second_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v
   let x : Mc := ⟨bootState oneCall, d, [], 0⟩
   have fit : Fits image kernelSetup := w0.1
   have b : Boot image kernelSetup oneCall x :=
-    ⟨w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
+    ⟨w0.2.menv, w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
       ⟨rfl, rfl⟩, w0.2.ram⟩
   have nano : NanoDoes image := nanoDoes
   have rep := boot_rep oneCall
   show ∃ z t, Restricted.Kernel.Ran (Restricted.Kernel.Step image v kernelSetup.blocks) x [none] z ∧ _
   /- to the first top of the loop -/
   have p0 : Restricted.Kernel.Path image (Restricted.Kernel.Step image v kernelSetup.blocks)
-      (fun c => AtRun x.s c.s ∧ Top kernelSetup x.disk c ∧ c.round = 0 ∧
+      (fun c => AtRun (noMenv x.s) c.s ∧ Top kernelSetup x.disk c ∧ c.round = 0 ∧
         Reach image v kernelSetup.blocks x c) x := by
-    have p : Restricted.Kernel.Path image (Restricted.Kernel.Step image v kernelSetup.blocks) (fun c => (AtRun x.s c.s ∧
+    have p : Restricted.Kernel.Path image (Restricted.Kernel.Step image v kernelSetup.blocks) (fun c => (AtRun (noMenv x.s) c.s ∧
         Blocks kernelSetup.blocks c.s) ∧ c.disk = x.disk ∧ c.out = x.out ∧ c.round = x.round) x :=
       start_run_gen b closed_path (fun c h => .here c h)
     exact (p.reach .here).bind (fun c ⟨⟨⟨at_, bl⟩, dk, _, rn⟩, r⟩ =>
@@ -111,14 +111,14 @@ theorem second_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v
   have mtime : a.mtime = 0#64 ∧ a.mie = 0#64 ∧ a.x 13 = 10000000#64 := by
     have keepR : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
         r ≠ .minstret_increment → r ≠ .mcause → r ≠ .mtval → r ≠ .mtvec →
-        s'.regs.get? r = x.s.regs.get? r := fun r c1 c2 c3 c4 c5 c6 c7 c8 =>
+        s'.regs.get? r = (noMenv x.s).regs.get? r := fun r c1 c2 c3 c4 c5 c6 c7 c8 =>
       (ad.frame r c1 c2 c3 c4 c5 c6 c7).trans (run0.frame r c1 c2 c3 c4 c5 c8)
     refine ⟨?_, ?_, ?_⟩
     · have e := (keepR .mtime (by decide) (by decide) (by decide) (by decide) (by decide)
-        (by decide) (by decide) (by decide)).trans rep.1.mtime
+        (by decide) (by decide) (by decide)).trans ((noMenv_get _ _ (by decide)).trans rep.1.mtime)
       exact Option.some.inj (start.rep.1.mtime.symm.trans e)
     · have e := (keepR .mie (by decide) (by decide) (by decide) (by decide) (by decide)
-        (by decide) (by decide) (by decide)).trans rep.1.mie
+        (by decide) (by decide) (by decide)).trans ((noMenv_get _ _ (by decide)).trans rep.1.mie)
       exact Option.some.inj (start.rep.1.mie.symm.trans e)
     · have e : a.x 13 = xval s'.regs 13 := (start.rep.1.x 13).symm ▸ rfl
       rw [e]; exact ad.a3
@@ -280,7 +280,7 @@ theorem two_second_rounds [QuietHooks] [QuietMemory] [QuietDevices] [SilentCance
   let other : Disk := fun n => if n = 8 then Vector.replicate 512 1 else Vector.replicate 512 0
   have w0 := boot_witness oneCall oneCall_length
   have boot : ∀ d : Disk, Boot image kernelSetup oneCall ⟨bootState oneCall, d, [], 0⟩ := fun d =>
-    ⟨w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
+    ⟨w0.2.menv, w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
       ⟨rfl, rfl⟩, w0.2.ram⟩
   have hidden : ¬ may kernelSetup.read 8 := by
     rintro ⟨r, m, lo, hi⟩

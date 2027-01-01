@@ -220,6 +220,7 @@ def table : List (BitVec 32 × instruction) := [
   (0x30529073#32, .Make_instruction_C (.CSRReg (773#12, .Regidx 5#5, .Regidx 0#5, .CSRRW))),
   (0x30531073#32, .Make_instruction_C (.CSRReg (773#12, .Regidx 6#5, .Regidx 0#5, .CSRRW))),
   (0x30601073#32, .Make_instruction_C (.CSRReg (774#12, .Regidx 0#5, .Regidx 0#5, .CSRRW))),
+  (0x30a01073#32, .Make_instruction_C (.CSRReg (778#12, .Regidx 0#5, .Regidx 0#5, .CSRRW))),
   (0x3333031b#32, .Make_instruction_A (.ADDIW (819#12, .Regidx 6#5, .Regidx 6#5))),
   (0x340022f3#32, .Make_instruction_C (.CSRReg (832#12, .Regidx 0#5, .Regidx 5#5, .CSRRS))),
   (0x34051073#32, .Make_instruction_C (.CSRReg (832#12, .Regidx 10#5, .Regidx 0#5, .CSRRW))),
@@ -243,7 +244,7 @@ def table : List (BitVec 32 × instruction) := [
   (0x6806869b#32, .Make_instruction_A (.ADDIW (1664#12, .Regidx 13#5, .Regidx 13#5))),
   (0x710080e7#32, .Make_instruction_J (.JALR (1808#12, .Regidx 1#5, .Regidx 1#5))),
   (0x764080e7#32, .Make_instruction_J (.JALR (1892#12, .Regidx 1#5, .Regidx 1#5))),
-  (0x7a8080e7#32, .Make_instruction_J (.JALR (1960#12, .Regidx 1#5, .Regidx 1#5))),
+  (0x7a4010ef#32, .Make_instruction_J (.JAL (6052#21, .Regidx 1#5))),
   (0x948080e7#32, .Make_instruction_J (.JALR (2376#12, .Regidx 1#5, .Regidx 1#5))),
   (0xb0201073#32, .Make_instruction_C (.CSRReg (2818#12, .Regidx 0#5, .Regidx 0#5, .CSRRW))),
   (0xbc9ff06f#32, .Make_instruction_J (.JAL (2096072#21, .Regidx 0#5))),
@@ -476,6 +477,7 @@ theorem table_decodes : ∀ p ∈ table, ∀ u m, Mach u m → ext_decode p.1 u 
   refine List.forall_mem_cons.2 ⟨dec_30529073, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_30531073, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_30601073, ?_⟩
+  refine List.forall_mem_cons.2 ⟨dec_30a01073, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_3333031b, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_340022f3, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_34051073, ?_⟩
@@ -499,7 +501,7 @@ theorem table_decodes : ∀ p ∈ table, ∀ u m, Mach u m → ext_decode p.1 u 
   refine List.forall_mem_cons.2 ⟨dec_6806869b, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_710080e7, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_764080e7, ?_⟩
-  refine List.forall_mem_cons.2 ⟨dec_7a8080e7, ?_⟩
+  refine List.forall_mem_cons.2 ⟨dec_7a4010ef, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_948080e7, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_b0201073, ?_⟩
   refine List.forall_mem_cons.2 ⟨dec_bc9ff06f, ?_⟩

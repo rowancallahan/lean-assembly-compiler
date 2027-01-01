@@ -16,7 +16,7 @@ proved through every instruction of box.S. -/
 def written : List Register :=
   Proven.xregs ++ [.PC, .nextPC, .minstret, .minstret_increment, .mcounteren, .mstatus, .mscratch,
     .mtvec, .medeleg, .mideleg, .satp, .senvcfg, .mepc, .mcause, .mtval, .mtime, .mtimecmp, .mip,
-    .mie, .pmpcfg_n, .pmpaddr_n, .tlb, .cur_privilege, .hart_state, .elp]
+    .mie, .menvcfg, .pmpcfg_n, .pmpaddr_n, .tlb, .cur_privilege, .hart_state, .elp]
 
 /-- a register that nothing in the system writes -/
 def Kept (r : Register) : Prop := r ∉ written
@@ -114,7 +114,7 @@ theorem Rep.same_but {w z : St} {a b : A} (r : Rep w a) (q : Rep z b)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at m nu
   have hm : b.m = a.m := by rw [e]
   rcases m with c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c |
-    c | c | c | c <;> subst c <;> first
+    c | c | c | c | c <;> subst c <;> first
     | (simp at nu; done)
     | (rw [q.1.mach.mstatus, r.1.mach.mstatus, hm])
     | (rw [q.1.mtvec, r.1.mtvec, e])
@@ -129,6 +129,7 @@ theorem Rep.same_but {w z : St} {a b : A} (r : Rep w a) (q : Rep z b)
     | (rw [q.1.mtimecmp, r.1.mtimecmp, e])
     | (rw [q.1.mip, r.1.mip, e])
     | (rw [q.1.mie, r.1.mie, e])
+    | (rw [q.1.menvcfg, r.1.menvcfg])
     | (rw [q.1.pa, r.1.pa, e])
     | (rw [q.1.tlb, r.1.tlb, e])
     | (rw [q.1.mach.priv, r.1.mach.priv])

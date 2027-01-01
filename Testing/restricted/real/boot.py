@@ -34,10 +34,10 @@ def patched(src, name, reg=None, value=None, ram=None):
     return d
 
 MISA = "machine.misa = 0x800000000014112F"
-MENV = "machine.menvcfg = 0"
+MENV = "machine.menvcfg: there, no unnamed bit"
 plain, plain2 = dump("plain"), dump("plain2")
 pinned = dump("pinned", PINNED)
-assert lines(plain)[0] == [MISA, MENV]
+assert lines(plain)[0] == [MISA]
 assert lines(pinned)[0] == [MISA]
 _, out = lines(plain, plain2)
 differ = out.split("registers that differ from the first: ")[1].strip()
@@ -48,6 +48,7 @@ assert lines(good)[0] == [], "the rest of Boot is not true of the real start"
 for name, args, line in [
         ("code-byte", {"ram": 8}, "code: the words of KernelImage.lean"),
         ("input-byte", {"ram": 0x100000}, "input: at inbuf"),
+        ("menvcfg-unnamed-bit", {"reg": "menvcfg", "value": 0x100}, MENV),
         ("pmp-on", {"reg": "pmpcfg0", "value": 0x0f}, "machine.pmpcfg0 = 0"),
         ("other-hart", {"reg": "mhartid", "value": 1}, "hart0: mhartid = 0"),
         ("pc-past", {"reg": "pc", "value": 0x80000004}, "at_start: pc = 0x80000000")]:

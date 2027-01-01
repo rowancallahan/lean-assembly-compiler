@@ -22,7 +22,7 @@ theorem starts_meetable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   let other : Disk := fun n => if n = 8 then Vector.replicate 512 1 else x.disk n
   let x' : Mc := { x with disk := other }
   have b' : Boot image u program x' :=
-    ⟨b.machine, b.hart0, b.at_start, b.code, b.input, b.window, b.devices, b.fresh, b.ram⟩
+    ⟨b.menv, b.machine, b.hart0, b.at_start, b.code, b.input, b.window, b.devices, b.fresh, b.ram⟩
   have hidden : ¬ may u.read 8 := by
     rw [ku]
     rintro ⟨r, m, lo, hi⟩

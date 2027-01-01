@@ -214,6 +214,15 @@ theorem csrw_senvcfg_same (r : BitVec 5) (o : Rd E r.toFin) (hz : xval u.regs r.
   exact writes a sub h _ (Write.insert .senvcfg x (by decide)) (e u h rfl (fun _ _ => rfl))
     (e u' (a.mach sub h) (a.x sub _ o) (fun q hq => a.fixed sub q hq))
 
+theorem csrw_menvcfg_same (r : BitVec 5) (o : Rd E r.toFin) (hz : xval u.regs r.toFin = 0#64)
+    (old : ∃ o, u.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64) : Same (csrw 0x30a#12 r) u u' := by
+  have u'z : xval u'.regs r.toFin = 0#64 := (a.x sub _ o).trans hz
+  have old' : ∃ o, u'.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64 := by
+    obtain ⟨v, hv, z⟩ := old
+    exact ⟨v, (a.fixed sub .menvcfg (by decide)).trans hv, z⟩
+  exact writes a sub h _ (Write.insert .menvcfg 0#64 (by decide)) (exec_csrw_menvcfg h r hz old)
+    (exec_csrw_menvcfg (a.mach sub h) r u'z old')
+
 theorem cli_same (mpp : _get_Mstatus_MPP (m &&& 18446744073709551607#64) ≠ 2#2) :
     Same (.Make_instruction_C (.CSRImm (0x300#12, 8#5, Restricted.reg 0#5, .CSRRC))) u u' := by
   have key : ∃ x, ∀ w : St, Mach w m →

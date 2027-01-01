@@ -110,6 +110,37 @@ def senvKeep : BitVec 64 := ~~~0x3000000FD#64
 /-- what `csrw mie, r` with `r = 128` keeps of the old value, before it sets MTI -/
 def mieKeep : BitVec 64 := ~~~0x2AAA#64
 
+/-- the bits of `menvcfg` that no field names: a write keeps them. At start they must be 0. -/
+def menvWpri : BitVec 64 := ~~~0xE0000003000000FD#64
+
+/-- `csrw menvcfg, zero` leaves 0, whatever the named fields were -/
+theorem exec_csrw_menvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
+    (old : ∃ o, u.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64) :
+    execute (csrw 0x30a#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .menvcfg 0#64 } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  obtain ⟨o, ho, wpri⟩ := old
+  have key : ∃ x, x = 0#64 ∧ execute (csrw 0x30a#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .menvcfg x } := by
+    refine ⟨?x, ?zero, ?run⟩
+    case run => csr_run
+    case zero =>
+      simp only [_update_MEnvcfg_PBMTE, _update_MEnvcfg_ADUE, _update_MEnvcfg_PMM,
+        _update_MEnvcfg_STCE, _update_MEnvcfg_CBIE, _update_MEnvcfg_CBCFE, _update_MEnvcfg_CBZE,
+        _update_MEnvcfg_SSE, _update_MEnvcfg_LPE, _update_MEnvcfg_FIOM, _get_MEnvcfg_PBMTE,
+        _get_MEnvcfg_ADUE, _get_MEnvcfg_PMM, _get_MEnvcfg_STCE, _get_MEnvcfg_CBIE,
+        _get_MEnvcfg_CBCFE, _get_MEnvcfg_CBZE, _get_MEnvcfg_SSE, _get_MEnvcfg_LPE,
+        _get_MEnvcfg_FIOM, Mk_MEnvcfg, Sail.BitVec.updateSubrange]
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      have bit := congrArg (fun z => z.getLsbD i) wpri
+      have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 ∨ i = 16 ∨ i = 17 ∨ i = 18 ∨ i = 19 ∨ i = 20 ∨ i = 21 ∨ i = 22 ∨ i = 23 ∨ i = 24 ∨ i = 25 ∨ i = 26 ∨ i = 27 ∨ i = 28 ∨ i = 29 ∨ i = 30 ∨ i = 31 ∨ i = 32 ∨ i = 33 ∨ i = 34 ∨ i = 35 ∨ i = 36 ∨ i = 37 ∨ i = 38 ∨ i = 39 ∨ i = 40 ∨ i = 41 ∨ i = 42 ∨ i = 43 ∨ i = 44 ∨ i = 45 ∨ i = 46 ∨ i = 47 ∨ i = 48 ∨ i = 49 ∨ i = 50 ∨ i = 51 ∨ i = 52 ∨ i = 53 ∨ i = 54 ∨ i = 55 ∨ i = 56 ∨ i = 57 ∨ i = 58 ∨ i = 59 ∨ i = 60 ∨ i = 61 ∨ i = 62 ∨ i = 63 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        (simp (discharger := decide) [Sail.BitVec.extractLsb, upd_elem, upd_bit, menvWpri] at bit ⊢) <;>
+        (try exact bit) <;> (try rfl)
+  obtain ⟨x, rfl, e⟩ := key
+  exact e
+
 theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .senvcfg = some v)
     (menv : ∃ v, u.regs.get? .menvcfg = some v) :

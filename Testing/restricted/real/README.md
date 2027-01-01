@@ -57,10 +57,10 @@ and `boot_is`: the lines give `Boot image kernelSetup` of the model state made f
 | line | QEMU default CPU | `-cpu rv64,h=false,svadu=false` |
 |---|---|---|
 | `misa = 0x800000000014112F` | false: `0x80000000001411AD` (H on, no B) | false: `0x800000000014112D` (no B) |
-| `menvcfg = 0` | false: bit 61 (ADUE) set | true |
+| `menvcfg` has no unnamed bit | true (only bit 61, ADUE) | true |
 
-QEMU 8.2 has no B bit in `misa`, so no run of it meets `Boot`. Neither box.S nor kernel.S writes
-`menvcfg`. The other 17 lines are true. With `misa` forced in the dump of the pinned CPU all lines
+QEMU 8.2 has no B bit in `misa`, so no run of it meets `Boot`. The start code writes
+`menvcfg = 0` (`kernel.S`), so `Boot` takes the firmware's value. The other 17 lines are true. With `misa` forced in the dump of the pinned CPU all lines
 are true, so nothing else stands between that start and `Boot`.
 
 `TwoStarts` asks that all registers be equal in the two starts: `mcycle`, `minstret`, `cycle`,

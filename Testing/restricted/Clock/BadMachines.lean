@@ -100,8 +100,7 @@ theorem stop_refused [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
   obtain ⟨v, good⟩ := driver_meetable
   obtain ⟨u, program, w, fit, boot⟩ := boot_meetable
   refine ⟨w, fun bad => ?_⟩
-  obtain ⟨a, r, cfg, _, _⟩ := boot.machine
-  have own0 : Own w.s := ⟨⟨a.m, r.1.mach⟩, ⟨a.cfg, r.1.cfg, cfg⟩, ⟨a.pa, r.1.pa⟩, r.1.nextPC⟩
+  obtain ⟨a, r, own0, -⟩ := boot_own boot
   have pc0 : w.s.regs.get? .PC = some (ip 0) := boot.at_start
   have at0 := atk own0 boot.code 0 pc0 0x00000297#32 (by decide +kernel) _ dec_00000297 rfl
     (by decide)
@@ -116,7 +115,7 @@ theorem stop_refused [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     ⟨at0.code.align, at0.code.low, at0.code.top, at0.code.b0, at0.code.b1, at0.code.b2, at0.code.b3,
       fun y q1 q2 => at0.code.pmp y (q1.trans (keep _ (by decide) (by decide) (by decide)))
         (q2.trans (keep _ (by decide) (by decide) (by decide))), at0.code.long⟩
-  have mach := mach_clocked r.1.mach 0#64 0#64 0#64
+  have mach := mach_clocked (mach_raw r.1.mach) 0#64 0#64 0#64
   have mach' : Mach (ticked w.s 0#64 0#64 0#64) a.m := mach
   have ex := exec_auipc (Restricted.Kernel.mach_next mach' (ip 0)) 0#20 5#5 (ip 0)
     (by rw [next_pc]; exact pc1)

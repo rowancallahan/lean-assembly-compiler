@@ -143,11 +143,11 @@ theorem code_below {p : Nat × BitVec 8} (h : p ∈ image.code) : p.1 < 0x801000
   subst e; show 0x80000000 + k < _; omega
 
 theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : Fits image u)
-    (h : AtRun x.s c.s) (bl : Blocks u.blocks c.s) (disk : c.disk = x.disk) :
+    (h : AtRun (noMenv x.s) c.s) (bl : Blocks u.blocks c.s) (disk : c.disk = x.disk) :
     Top u x.disk c := by
   obtain ⟨a, r, cfg, mpp⟩ := b.machine
   have keep : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
-      q ≠ .minstret_increment → q ≠ .mtvec → ∀ v, x.s.regs.get? q = v → c.s.regs.get? q = v :=
+      q ≠ .minstret_increment → q ≠ .mtvec → ∀ v, (noMenv x.s).regs.get? q = v → c.s.regs.get? q = v :=
     fun q c1 c2 c3 c4 c5 c6 v e => (h.frame q c1 c2 c3 c4 c5 c6).trans e
   obtain ⟨m, mh⟩ := h.own.mach
   have me : m = a.m := by

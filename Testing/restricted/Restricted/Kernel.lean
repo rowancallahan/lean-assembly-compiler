@@ -156,11 +156,16 @@ def NanoDoes (I : Image) : Prop :=
 def regs0 : List UInt64 :=
   ((List.replicate 50 0).set 0 window.toUInt64).set 2 (window + winSize).toUInt64
 
+/-- `s` with `menvcfg` 0, as it is after the system's start code -/
+def noMenv (s : St) : St := { s with regs := s.regs.insert .menvcfg 0#64 }
+
 /-- the state after a reset, with the system and a program loaded -/
 structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop where
+  /-- `menvcfg` is the firmware's: any value of its named fields. The system writes 0 itself. -/
+  menv : ∃ o, x.s.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64
   /-- Machine mode, the registers that box.S needs are there (`Rep`), MPP a legal mode. The bits
   of mstatus that nothing can write (`keptMask`) are as after a reset. -/
-  machine : ∃ a, Rep x.s a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
+  machine : ∃ a, Rep (noMenv x.s) a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
     _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
     a.m &&& keptMask = 0x0000000A00000000#64
   hart0 : x.s.regs.get? .mhartid = some 0#64
@@ -172,6 +177,19 @@ structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop wh
   fresh : x.out = [] ∧ x.round = 0
   /-- the memory that the kernel uses is there -/
   ram : Present x.s 0x80000000 0x82000000
+
+theorem noMenv_get (s : St) (q : Register) (h : Register.menvcfg ≠ q) :
+    (noMenv s).regs.get? q = s.regs.get? q := get_put _ _ _ _ h
+
+/-- a register that is there after the start code's write was there at reset -/
+theorem Boot.has {I u program} {x : Mc} (b : Boot I u program x) (r : Register)
+    (c : (noMenv x.s).regs.contains r = true) : x.s.regs.contains r = true := by
+  by_cases h : Register.menvcfg = r
+  · subst h
+    obtain ⟨o, e, -⟩ := b.menv
+    rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
+  rw [Std.ExtDHashMap.contains_eq_isSome_get?] at c ⊢
+  rwa [noMenv_get _ _ h] at c
 
 /-- what the rights must be for this kernel -/
 structure Fits (I : Image) (u : Setup) : Prop where

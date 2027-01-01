@@ -91,6 +91,7 @@ theorem ready_both {E E' : List Register} {u u' : St} {m i} (r : Ready E u m i E
   | csrw_mie r o hz old => exact keep (csrw_mie_same a sub h r o hz old)
   | csrw_mstatus r o hz => exact keep (csrw_mstatus_same a sub h r o hz)
   | csrw_senvcfg r o hz old menv => exact keep (csrw_senvcfg_same a sub h r o hz old menv)
+  | csrw_menvcfg r o hz old => exact keep (csrw_menvcfg_same a sub h r o hz old)
   | csrw_mcause => exact keep (csrw_mcause_same a sub h)
   | csrw_mtval => exact keep (csrw_mtval_same a sub h)
   | mret sc e sv mpp he al menv senv lpe =>
@@ -152,7 +153,7 @@ def hasForm : instruction → Bool
   | .Make_instruction_C (.CSRReg (c, .Regidx r, .Regidx d, .CSRRW)) =>
       (c == 0x340 && r == 31 && d == 31) ||
       (d == 0 && [0x340, 0x305, 0x341, 0x302, 0x303, 0x180, 0x3B0, 0x3B1, 0x3A0, 0x3A2, 0x306, 0x304,
-        0x300, 0x10a].contains c.toNat) ||
+        0x300, 0x10a, 0x30a].contains c.toNat) ||
       (d == 0 && r == 0 && [0x342, 0x343, 0xB02].contains c.toNat)
   | .Make_instruction_M (.MRET _) => true
   | _ => false

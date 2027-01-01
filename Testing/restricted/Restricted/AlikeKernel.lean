@@ -445,10 +445,10 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
     ∃ Q Q', Path image (Step image v u.blocks) Q x ∧ Path image (Step image v u.blocks) Q' x' ∧
       ∀ c c', Q c → Q' c' → EndK u v x x' .run c c' := by
   have side : ∀ x : Mc, Boot image u program x → Path image (Step image v u.blocks)
-      (fun c => AtRun x.s c.s ∧ Top u x.disk c ∧ c.disk = x.disk ∧ c.out = x.out ∧
+      (fun c => AtRun (noMenv x.s) c.s ∧ Top u x.disk c ∧ c.disk = x.disk ∧ c.out = x.out ∧
         c.round = x.round ∧ Reach image v u.blocks x c) x := by
     intro x b
-    have p : Path image (Step image v u.blocks) (fun c => (AtRun x.s c.s ∧ Blocks u.blocks c.s) ∧
+    have p : Path image (Step image v u.blocks) (fun c => (AtRun (noMenv x.s) c.s ∧ Blocks u.blocks c.s) ∧
         c.disk = x.disk ∧ c.out = x.out ∧ c.round = x.round) x :=
       start_run_gen b closed_path (fun c h => .here c h)
     exact (p.reach .here).bind (fun c ⟨⟨⟨at_, bl⟩, dk, ou, rn⟩, r⟩ =>
@@ -459,7 +459,7 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
   have outs : c.out = c'.out := by rw [ou, ou', starts.boot.fresh.1, starts.boot'.fresh.1]
   have rounds : c.round = c'.round := by rw [rn, rn', starts.boot.fresh.2, starts.boot'.fresh.2]
   /- the saved words and the window are as loaded -/
-  have keep : ∀ (x c : Mc), AtRun x.s c.s → ∀ a, 0x80100028 ≤ a →
+  have keep : ∀ (x c : Mc), AtRun (noMenv x.s) c.s → ∀ a, 0x80100028 ≤ a →
       (a < 0x80100200 ∨ 0x80400000 ≤ a) → c.s.mem[a]? = x.s.mem[a]? := by
     intro x c h a lo hi
     have q : at_queue.toNat = 0x80101420 ∧ at_queueEnd.toNat = 0x801014a5 := by decide +kernel
@@ -483,7 +483,8 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
     rw [dk, dk']; exact starts.disk b m
   have regs : ∀ q, q ∉ scratch → c.s.regs.get? q = c'.s.regs.get? q := by
     intro q h
-    have same : ∀ (x c : Mc), AtRun x.s c.s → c.s.regs.get? q = x.s.regs.get? q := by
+    have same : ∀ (x c : Mc), AtRun (noMenv x.s) c.s →
+        c.s.regs.get? q = (noMenv x.s).regs.get? q := by
       intro x c a
       have no : ∀ r ∈ [Register.PC, .nextPC, .minstret, .minstret_increment, .mtvec], q ≠ r :=
         fun r m e => h (List.mem_append_right _ (by
@@ -493,7 +494,9 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
           rintro (rfl | rfl | rfl | rfl | rfl) <;> simp))
       exact a.frame q (fun x => h (List.mem_append_left _ x)) (no _ (by simp)) (no _ (by simp))
         (no _ (by simp)) (no _ (by simp)) (no _ (by simp))
-    rw [same x c at_, same x' c' at_', starts.regs]
+    rw [same x c at_, same x' c' at_']
+    show (x.s.regs.insert .menvcfg 0#64).get? q = (x'.s.regs.insert .menvcfg 0#64).get? q
+    rw [starts.regs]
   have same : SameEnd image u .run c c' :=
     ⟨at_'.here, rounds, outs, saved, window, disk⟩
   exact ⟨r, r', at_.here, at_'.here, outs, same,

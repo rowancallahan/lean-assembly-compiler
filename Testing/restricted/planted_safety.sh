@@ -27,6 +27,7 @@ P
 plant 101 00098593 000a0593 "write: the driver is given the offset for the block number"
 plant 86 01428533 01328533 "read: the block is copied to window + block, not window + offset"
 plant 91 00000993 ffb00993 "one round: a read that went well answers EIO"
+plant 9 30a01073 00000013 "start code: menvcfg is left as the firmware had it"
 cp $keep $img
 sed -i 's/^        mtimecmp) }$/        mtimecmp) |>.insert .mtvec mtime }/' $stm
 if cmp -s $stm $keep2; then echo "PLANT NOT APPLIED"; exit 1; fi

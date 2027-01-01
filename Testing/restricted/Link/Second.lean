@@ -589,9 +589,9 @@ theorem inv_start {u : Setup} {program : List UInt8} {x : Mc} (boot : Boot image
       at h
     simp only [Std.ExtDHashMap.contains_insert, Bool.or_eq_true, beq_iff_eq] at h
     rcases h with rfl | rfl | rfl | h
-    · exact contains_of_get body.mip
+    · exact boot.has _ (contains_of_get body.mip)
     · exact mcycle
-    · exact contains_of_get body.mtime
+    · exact boot.has _ (contains_of_get body.mtime)
     · exact h
 
 /-- THE SECOND RUN EXISTS, given the walk through box.S -/

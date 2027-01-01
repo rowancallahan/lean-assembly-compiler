@@ -203,7 +203,7 @@ theorem next_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Ne
     · exact present r h
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact both _ _ _ e.pc e'.pc epc
     · exact both _ _ _ wr.nextPC wr'.nextPC epc
     · exact both _ _ _ wr.minstret wr'.minstret (by rw [ecount])
@@ -223,6 +223,7 @@ theorem next_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Ne
     · exact both _ _ _ e.timecmp e'.timecmp (by rw [etime, eslice])
     · exact both _ _ _ wr.mip wr'.mip (by rw [emip, etime, eslice])
     · exact both _ _ _ wr.mie wr'.mie (by rw [emie])
+    · exact both _ _ _ e.menvcfg e'.menvcfg rfl
     · exact both _ _ _ e.cfg e'.cfg (by rw [ecfg])
     · exact both _ _ _ e.pa e'.pa (by rw [epa])
     · exact both _ _ _ wr.tlb wr'.tlb rfl
