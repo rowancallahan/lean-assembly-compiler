@@ -453,3 +453,13 @@ theorem grep_correct (args fs : List (List UInt8)) (hf : fs.length = filesFor ar
       simp only [asked, q, if_true] at hf ⊢
       simp only [show (oneIf true == 1) = true from rfl, if_true]
       exact finish l _ _ _ s2 (by omega) b1 hf hfiles h2 h3
+
+/-! ### Examples from XCU grep, on the spec alone -/
+/-- `-n a`: "Precede each output line by its relative line number in the file", from 1 -/
+example : spec [[45, 110], [97]] [[98, 10, 97, 10]] [] = (0, [50, 58, 97, 10]) := by decide +kernel
+/-- "A null pattern shall match every line" -/
+example : spec [[]] [[97, 10, 10]] [] = (0, [97, 10, 10]) := by decide +kernel
+/-- no line selected: status 1 -/
+example : spec [[97]] [[98, 10]] [] = (1, []) := by decide +kernel
+/-- an error: `[` is no regular expression; status above 1 -/
+example : spec [[91]] [[97, 10]] [] = (2, []) := by decide +kernel

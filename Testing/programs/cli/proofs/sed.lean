@@ -195,3 +195,15 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
       cases q1 : readScripts k ((l.filter (·.1 = 101)).map (·.2)) with
       | none => rw [q1] at r1; exact r1
       | some cs => rw [q1] at r1; simpa using r1
+
+/-! ### Examples from XCU sed, on the spec alone. Bytes: `s/a/b/` is 115 47 97 47 98 47 -/
+/-- "Substitute the replacement string for instances of the BRE": the first one on each line -/
+example : spec [[115, 47, 97, 47, 98, 47]] [[97, 97, 10]] [] = (0, [98, 97, 10]) := by decide +kernel
+/-- `s9a9b9`: the delimiter is "any character other than backslash or newline" -/
+example : spec [[115, 57, 97, 57, 98, 57]] [[97, 10]] [] = (0, [98, 10]) := by decide +kernel
+/-- `G`: "Append to the pattern space a newline followed by the contents of the hold space"; that is empty at first -/
+example : spec [[71]] [[97, 10]] [] = (0, [97, 10, 10]) := by decide +kernel
+/-- `-n $p`: "`$` addresses the last line of input" -/
+example : spec [[45, 110], [36, 112]] [[97, 10, 98, 10]] [] = (0, [98, 10]) := by decide +kernel
+/-- an error: `k` is no command; status above 0 and nothing written -/
+example : spec [[107]] [[97, 10]] [] = (1, []) := by decide +kernel
