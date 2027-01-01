@@ -79,7 +79,7 @@ The hash is the same (3261173997812710836): another name for the same value.
 # After that: `stands`, and the thirteen gone as a hypothesis
 Old: 548854dba. New: the commit with which this part came. Listed before the pins were renewed.
 
-**Two recorded statements lost a hypothesis**, and nothing else in them changed: `Believed.serves` and `promises` no longer ask for `Deal.Rounds`; it is proved (`Deal.rounds`, proofs/Deals.lean). So 24 definitions below it are no longer recorded: no statement speaks of them any more.
+**Two recorded statements lost a hypothesis**, and nothing else in them changed: `Believed.serves` and `promises` no longer ask for `Deal.Rounds`; it is proved (`Deal.rounds`, proofs/Deals.lean). So 31 definitions below it are no longer recorded: no statement speaks of them any more.
 
 **One recorded definition changed:** `Sand.Bytes.Promises` has one more line. Added:
 ```
