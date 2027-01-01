@@ -350,9 +350,9 @@ theorem enter_machine (some_state : X86KState) {fetch : Fetch} {b s : Sys.State}
     | more h0 p r => exact Sys.Keyed.fresh_empty B ⟨_, seeks_rounds Rv h0, r, .inl (by omega), q⟩
   cases S with
   | rights q _ => exact .now (.inr (.inl ⟨rfl, e5.symm.trans dz, t, u, v, z, n, r1, r2, r3, h, fz, q, empty q, back q⟩))
-  | none _ q _ _ => exact .now (.inr (.inl ⟨rfl, e5.symm.trans dz, t, u, v, z, n, r1, r2, r3, h, fz, q, empty q, back q⟩))
-  | asked _ _ _ _ _ H => exact absurd (.inl H.phase) np
-  | wanted _ _ _ _ _ _ _ H => exact absurd (.inr H.phase) np
+  | none _ _ q _ _ => exact .now (.inr (.inl ⟨rfl, e5.symm.trans dz, t, u, v, z, n, r1, r2, r3, h, fz, q, empty q, back q⟩))
+  | asked _ _ _ _ _ _ H => exact absurd (.inl H.phase) np
+  | wanted _ _ _ _ _ _ _ _ H => exact absurd (.inr H.phase) np
   | known _ _ _ _ _ _ _ _ H =>
     subst e5
     exact (typed_machine some_state B R ph key n0 n2 no0 big hd full range r1 r2 r3 e file built h H.phase small means reads ints fz).mono fun d l c q => q.elim .inl fun q => .inr (.inr q)
