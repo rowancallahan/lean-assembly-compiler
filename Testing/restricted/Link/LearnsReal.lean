@@ -147,7 +147,13 @@ structure Logged (I : Image) : Prop where
     RanReal I v u.blocks x l y → ∃ m, Ran (Step I v u.blocks) x l m ∧ Rel I y m
 
 /-- NOT PROVED: the second execution exists on the real machine. `m'`, of today's machine, is given
-as help. -/
+as help. `step_back` (Clock/Back.lean) makes `StepReal` steps of `Step` steps, but that is not
+enough:
+ 1. it wants the clock registers present at every reachable state (`Clocks`);
+ 2. it carries no log;
+ 3. `m'`'s run may let time pass twice before an instruction, where the log of `x` says that the
+    program idled after the first. `StepReal` cannot let time pass without a step. So it must be
+    shown that `x'` idles exactly where `x` did (lockstep, as `sched_same` does for `Step`). -/
 def Second (I : Image) : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' l y m' (p : Place), Fits I u →
     TwoStartsReal I u program x x' → RanReal I v u.blocks x l y → atM y.s (p.addr I) →
