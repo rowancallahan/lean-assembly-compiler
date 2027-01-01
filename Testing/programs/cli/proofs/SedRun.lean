@@ -260,8 +260,15 @@ theorem contains_first (P : Pat) (w : List UInt8) (h : w.length < 2 ^ 39) : deci
   constructor
   · intro ⟨s, j, h⟩ q; exact q s j (Nat.zero_le _) h
   · intro q; exact Classical.byContradiction fun r => q fun s t _ h => r ⟨s, t, h⟩
-theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps (some o) t a) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) (lp : UInt64) :
-    Dbl (meant t a h (oneIf last) e s b lp).b ps ∧ (meant t a h (oneIf last) e s b lp).b.length = b.length ∧ (meant t a h (oneIf last) e s b lp).ok = oneIf (o.means L n last) := by
+def LastIs (ps : List (UInt64 × Pat)) (lp : UInt64) : Option Pat → Prop
+  | none => lp = 4611686018427387904
+  | some P => (lp, P) ∈ ps
+theorem notE {ps b z P} (h : Dbl b ps) (h6 : b.length ≤ 131072) (hm : (z, P) ∈ ps) : z ≠ 4611686018427387904 := by
+  obtain ⟨H, _, _, hp⟩ := h
+  have := (Pats.len hp (List.mem_append_left _ hm)).2
+  intro q; subst q; simp at this; omega
+theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps (some o) t a) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) (lp : UInt64) (l : Option Pat) (hl : LastIs ps lp l) :
+    Dbl (meant t a h (oneIf last) e s b lp).b ps ∧ (meant t a h (oneIf last) e s b lp).b.length = b.length ∧ (meant t a h (oneIf last) e s b lp).ok = oneIf (o.means L n last l) := by
   match o, ho with
   | .num k, ho =>
     obtain ⟨rfl, ho1⟩ := ho
@@ -271,19 +278,40 @@ theorem meant_eq {ps b s e L t a h n} {o : Addr} (last : Bool) (ho : AddrNum ps 
   | .fits P, ho =>
     obtain ⟨rfl, ho1⟩ := ho
     obtain ⟨f1, f2, f3⟩ := hp.first (a := 0) (j := 0) ho1 hs rfl (Nat.zero_le _) hL
+    have ne := notE hp h6 ho1
     rw [meant, if_neg (by decide), if_neg (by decide)]
+    simp only [beq_eq_false_iff_ne.2 ne, Bool.false_eq_true, if_false]
     refine ⟨f1, f2, ?_⟩
     simp only [Addr.means, contains_first P L hL]
     cases q : firstMatch P L 0 with
     | none => rw [q] at f3; simp only [show (first s a 0 0 e b).k = 0 from f3]; rfl
     | some xy => rw [q] at f3; simp only [beq_eq_false_iff_ne.2 f3.1]; rfl
+  | .same, ho =>
+    obtain ⟨rfl, rfl⟩ := ho
+    rw [meant, if_neg (by decide), if_neg (by decide)]
+    simp only [beq_self_eq_true, if_true]
+    cases l with
+    | none =>
+      have hl : lp = 4611686018427387904 := hl
+      subst hl
+      simp only [beq_self_eq_true, if_true]
+      exact ⟨hp, by trivial, rfl⟩
+    | some P =>
+      have hl : (lp, P) ∈ ps := hl
+      simp only [beq_eq_false_iff_ne.2 (notE hp h6 hl), Bool.false_eq_true, if_false]
+      obtain ⟨f1, f2, f3⟩ := hp.first (a := 0) (j := 0) hl hs rfl (Nat.zero_le _) hL
+      refine ⟨f1, f2, ?_⟩
+      simp only [Addr.means, contains_first P L hL]
+      cases q : firstMatch P L 0 with
+      | none => rw [q] at f3; simp only [show (first s lp 0 0 e b).k = 0 from f3]; rfl
+      | some xy => rw [q] at f3; simp only [beq_eq_false_iff_ne.2 f3.1]; rfl
 /-- after the command at j has been looked at: its row has a new first number, the rest of the table is as before -/
 def TurnIs (x : List UInt8) (ps : List (UInt64 × Pat)) (b : Buf) (c : Cmd) (t1 m t2 : List UInt64) (y : Turn) (a : Bool × Range) : Prop :=
   Dbl y.b ps ∧ y.b.length = b.length ∧ y.ok = oneIf a.1 ∧ ∃ p', y.t = t1 ++ (p' :: m ++ t2) ∧ Row x ps c a.2 (p' :: m)
 theorem num_lt {a h : UInt64} {n k : Nat} (h1 : h.toNat = n) (h2 : a.toNat = k) : (h < a ↔ n < k) ∧ (a < h ↔ k < n) ∧ (h ≤ a ↔ n ≤ k) ∧ (a ≤ h ↔ k ≤ n) ∧ (h ≠ a ↔ n ≠ k) := by
   refine ⟨by rw [lt64]; omega, by rw [lt64]; omega, by rw [UInt64.le_iff_toNat_le]; omega, by rw [UInt64.le_iff_toNat_le]; omega, by rw [ne_eq, ← UInt64.toNat_inj]; omega⟩
-theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x ps c r (p' :: m)) (hj : j.toNat = t1.length) (hlt : t1.length + 12 < 2 ^ 60) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) (lp : UInt64) :
-    TurnIs x ps b c t1 m t2 (chosen j h (oneIf last) e s b (t1 ++ (p' :: m ++ t2)) lp) (c.chosen L n last r) := by
+theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x ps c r (p' :: m)) (hj : j.toNat = t1.length) (hlt : t1.length + 12 < 2 ^ 60) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hs : Text s 0 e L) (hL : L.length < 2 ^ 39) (hh : h.toNat = n) (lp : UInt64) (l : Option Pat) (hl : LastIs ps lp l) :
+    TurnIs x ps b c t1 m t2 (chosen j h (oneIf last) e s b (t1 ++ (p' :: m ++ t2)) lp) (c.chosen L n last r l) := by
   obtain ⟨p, _, a, q, d, m', h1, h2, h3, h4, h5, h7, h8⟩ := hr
   cases h1
   have j1 : ∀ k : UInt64, k.toNat ≤ 12 → (j + k).toNat = t1.length + k.toNat := fun k hk => by rw [add_nat _ _ (by omega), hj]
@@ -308,7 +336,7 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
     rw [if_pos (by decide)]
     exact ⟨hp, rfl, rfl, 0, rfl, new _ _ rfl fun _ => rfl⟩
   | some A =>
-    have p0 : p = 1 ∨ p = 2 ∨ p = 3 := by match A, h2 with | .num _, h => exact .inl h.1 | .last, h => exact .inr (.inl h) | .fits _, h => exact .inr (.inr h.1)
+    have p0 : p = 1 ∨ p = 2 ∨ p = 3 := by match A, h2 with | .num _, h => exact .inl h.1 | .last, h => exact .inr (.inl h) | .fits _, h => exact .inr (.inr h.1) | .same, h => exact .inr (.inr h.1)
     cases cb with
     | none =>
       have : r = .before := h4 rfl
@@ -318,7 +346,7 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
       have h5 : q = 0 := h5
       subst h5
       rw [if_neg (by rcases p0 with rfl | rfl | rfl <;> decide), if_pos (by decide)]
-      obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp
+      obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp l hl
       exact ⟨m1, m2, m3, _, rfl, new _ _ rfl fun _ => rfl⟩
     | some B =>
       have q0 : (q == 0) = false := by rw [h5.none_iff]; rfl
@@ -336,6 +364,7 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
           | .num _, h => rw [h.1]; exact ⟨rfl, rfl⟩
           | .last, h => have h : p = 2 := h; rw [h]; exact rfl
           | .fits _, h => rw [h.1]; exact rfl
+          | .same, h => rw [h.1]; exact rfl
         have stay : RangeNum .inside p (p + 4) := ⟨rfl, by rcases p0 with rfl | rfl | rfl <;> decide⟩
         simp only [b1.1, q0, Bool.false_eq_true, if_false, if_neg b1.2.1, if_pos b1.2.2]
         match B, h5 with
@@ -350,20 +379,29 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
             · simp only [Cmd.chosen, if_neg fun h => z (n1.1 h), if_neg z]; exact ⟨_, rfl, new _ _ over (never _)⟩
         | .last, h5 =>
           have h5' : q = 2 := h5
-          obtain ⟨m1, m2, m3⟩ := meant_eq last h5 hp h6 hs hL hh lp
+          obtain ⟨m1, m2, m3⟩ := meant_eq last h5 hp h6 hs hL hh lp l hl
           rw [if_neg (by rw [h5']; decide)]
           refine ⟨m1, m2, rfl, ?_⟩
           simp only [m3, oneIf_iff, Cmd.chosen]
-          cases (Addr.last).means L n last
+          cases (Addr.last).means L n last l
           · exact ⟨_, rfl, new _ _ stay (never _)⟩
           · exact ⟨_, rfl, new _ _ over (never _)⟩
         | .fits P, h5 =>
           have h5' : q = 3 := h5.1
-          obtain ⟨m1, m2, m3⟩ := meant_eq last h5 hp h6 hs hL hh lp
+          obtain ⟨m1, m2, m3⟩ := meant_eq last h5 hp h6 hs hL hh lp l hl
           rw [if_neg (by rw [h5']; decide)]
           refine ⟨m1, m2, rfl, ?_⟩
           simp only [m3, oneIf_iff, Cmd.chosen]
-          cases (Addr.fits P).means L n last
+          cases (Addr.fits P).means L n last l
+          · exact ⟨_, rfl, new _ _ stay (never _)⟩
+          · exact ⟨_, rfl, new _ _ over (never _)⟩
+        | .same, h5 =>
+          have h5' : q = 3 := h5.1
+          obtain ⟨m1, m2, m3⟩ := meant_eq last h5 hp h6 hs hL hh lp l hl
+          rw [if_neg (by rw [h5']; decide)]
+          refine ⟨m1, m2, rfl, ?_⟩
+          simp only [m3, oneIf_iff, Cmd.chosen]
+          cases (Addr.same).means L n last l
           · exact ⟨_, rfl, new _ _ stay (never _)⟩
           · exact ⟨_, rfl, new _ _ over (never _)⟩
       | before =>
@@ -375,6 +413,7 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
           | .num k, h5 => obtain ⟨rfl, h51⟩ := h5; rw [show ((1 : UInt64) == 1) = true from rfl, Bool.true_and]; simp only [Addr.passed, (num_lt hh h51).2.2.2.1]
           | .last, h5 => rw [show q = 2 from h5]; rfl
           | .fits _, h5 => rw [h5.1]; rfl
+          | .same, h5 => rw [h5.1]; rfl
         have stay : RangeNum .before p' p' := rfl
         have goon : RangeNum .inside p' (p' + 4) := ⟨rfl, by rcases p0 with rfl | rfl | rfl <;> decide⟩
         simp only [b1.1, q0, Bool.false_eq_true, if_false, if_neg b1.2.1, if_neg b1.2.2, pas]
@@ -382,12 +421,12 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
         | .num k, h2 =>
           obtain ⟨rfl, h21⟩ := h2
           obtain ⟨n1, _, _, _, n5⟩ := num_lt hh h21
-          have st : (h != a) = !(Addr.num k).starts L n last := by
+          have st : (h != a) = !(Addr.num k).starts L n last l := by
             rw [bne, Addr.starts, Addr.means]; congr 1
             rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, hh, h21]
           rw [if_pos (by decide), st]
           simp only [Cmd.chosen]
-          cases (Addr.num k).starts L n last
+          cases (Addr.num k).starts L n last l
           · exact ⟨hp, rfl, rfl, _, rfl, new _ _ stay (never _)⟩
           · refine ⟨hp, rfl, rfl, ?_⟩
             simp only [Bool.not_true, Bool.false_eq_true, if_false, if_true]
@@ -396,26 +435,53 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
             · exact ⟨9, rfl, new _ _ ⟨rfl, rfl⟩ (never _)⟩
         | .last, h2 =>
           have h2' : p' = 2 := h2
-          obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp
+          obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp l hl
           rw [if_neg (by rw [h2']; decide)]
           simp only [Cmd.chosen, Addr.starts]
           rw [m3]
-          rcases Bool.eq_false_or_eq_true ((Addr.last).means L n last) with q1 | q1 <;> rcases Bool.eq_false_or_eq_true (B.passed n) with q2 | q2 <;> simp only [q1, q2, oneIf_iff, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_true, if_false]
+          rcases Bool.eq_false_or_eq_true ((Addr.last).means L n last l) with q1 | q1 <;> rcases Bool.eq_false_or_eq_true (B.passed n) with q2 | q2 <;> simp only [q1, q2, oneIf_iff, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_true, if_false]
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ goon (never _)⟩
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
         | .fits P, h2 =>
           have h2' : p' = 3 := h2.1
-          obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp
+          obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp l hl
           rw [if_neg (by rw [h2']; decide)]
           simp only [Cmd.chosen, Addr.starts]
           rw [m3]
-          rcases Bool.eq_false_or_eq_true ((Addr.fits P).means L n last) with q1 | q1 <;> rcases Bool.eq_false_or_eq_true (B.passed n) with q2 | q2 <;> simp only [q1, q2, oneIf_iff, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_true, if_false]
+          rcases Bool.eq_false_or_eq_true ((Addr.fits P).means L n last l) with q1 | q1 <;> rcases Bool.eq_false_or_eq_true (B.passed n) with q2 | q2 <;> simp only [q1, q2, oneIf_iff, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_true, if_false]
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ goon (never _)⟩
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
           · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
+
+        | .same, h2 =>
+          have h2' : p' = 3 := h2.1
+          obtain ⟨m1, m2, m3⟩ := meant_eq last h2 hp h6 hs hL hh lp l hl
+          rw [if_neg (by rw [h2']; decide)]
+          simp only [Cmd.chosen, Addr.starts]
+          rw [m3]
+          rcases Bool.eq_false_or_eq_true ((Addr.same).means L n last l) with q1 | q1 <;> rcases Bool.eq_false_or_eq_true (B.passed n) with q2 | q2 <;> simp only [q1, q2, oneIf_iff, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_true, if_false]
+          · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
+          · exact ⟨m1, m2, rfl, _, rfl, new _ _ goon (never _)⟩
+          · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
+          · exact ⟨m1, m2, rfl, _, rfl, new _ _ stay (never _)⟩
+
+theorem chosen_look (c : Cmd) (r : Range) (O : Out) (w : List UInt8) (n : Nat) (last : Bool) : c.chosen w n last r (O.look (c.looked r)).lastRe = c.chosen w n last r O.lastRe := by
+  obtain ⟨ca, cb, neg, act⟩ := c
+  cases r <;> cases ca with
+    | none => rfl
+    | some A => cases cb with
+      | none => first | rfl | (cases A <;> rfl)
+      | some B => first | rfl | (cases A <;> rfl) | (cases B <;> rfl)
+theorem chosen_noRe (c : Cmd) (r : Range) (w : List UInt8) (n : Nat) (last : Bool) (h : (c.looked r).any Addr.isSame = true) : (c.chosen w n last r none).2 = r := by
+  obtain ⟨ca, cb, neg, act⟩ := c
+  cases r <;> cases ca with
+    | none => rfl
+    | some A => cases cb with
+      | none => rfl
+      | some B => cases A <;> cases B <;> first | rfl | cases h
 theorem textOut_eq (x : List UInt8) (e : UInt64) : ∀ (t : List UInt8) (n : Nat) (i : UInt64) (o : List UInt8), TextIs x e i t → t.length < n → textOut n x i e o = o ++ t := by
   intro t; induction t with
   | nil =>
@@ -470,6 +536,7 @@ def End.code : End → UInt64
   | .d => 1
   | .q => 2
   | .long => 3
+  | .noRe => 8
   | .next false _ => 4
   | .next true _ => 5
   | .again => 6
@@ -553,19 +620,19 @@ theorem textIn_eq (x : List UInt8) (e : UInt64) : ∀ (t : List UInt8) (n : Nat)
       have := ih n (i + 2) (w + 1) _ _ a3 (by omega) (write_eq ht _ c a2 (by omega) _ w1) (by simp; omega)
       rwa [List.append_assoc] at this
 /-- the buffer `lp` stands for the last expression -/
-def LastIs (ps : List (UInt64 × Pat)) (lp : UInt64) : Option Pat → Prop
-  | none => lp = 0
-  | some P => (lp, P) ∈ ps
 theorem look_fields (o : Out) (a : Option Addr) : (o.look a).o = o.o ∧ (o.look a).owed = o.owed ∧ (o.look a).subbed = o.subbed ∧ (o.look a).hold = o.hold ∧ (o.look a).waiting = o.waiting := by
   unfold Out.look; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 theorem LastIs.more {ps lp l} (h : LastIs ps lp l) (qs) : LastIs (ps ++ qs) lp l := by
   cases l with
   | none => exact h
   | some P => exact List.mem_append_left _ h
+/-- what the program keeps after an address has been looked at: 4611686018427387905 if it is the empty expression and there is no last one -/
+def LastAfter (ps : List (UInt64 × Pat)) (lp : UInt64) (a : Option Addr) (O : Out) : Prop :=
+  if (a.any Addr.isSame && O.lastRe.isNone) = true then lp = 4611686018427387905 else LastIs ps lp O.lastRe
 /-- the state `y` of the program after the commands of a line, and what `runLine` gives; `t1` stands before these commands in the table -/
 def LineIs (x : List UInt8) (ps : List (UInt64 × Pat)) (m : Nat) (cs1 : List (Cmd × Range)) (t1 t2 : List UInt64) (y : State) (a : List (Cmd × Range) × List UInt8 × Out × End) : Prop :=
   Dbl y.b ps ∧ y.b.length = m ∧ (∃ t', y.t = t1 ++ t' ∧ Rows x ps a.1 t' ∧ t'.length = t2.length) ∧ y.o = a.2.2.1.o ∧ (y.w, y.sf) = (oneIf a.2.2.1.owed, oneIf a.2.2.1.subbed) ∧ y.c = a.2.2.2.code ∧
-    (y.c ≠ 3 → Text y.s 0 y.e a.2.1 ∧ a.2.1.length < 2 ^ 38 ∧ Text y.r 0 0 [] ∧ Text y.k 0 y.he a.2.2.1.hold ∧ a.2.2.1.hold.length < 2 ^ 38 ∧
+    (y.c ≠ 3 → y.c ≠ 8 → Text y.s 0 y.e a.2.1 ∧ a.2.1.length < 2 ^ 38 ∧ Text y.r 0 0 [] ∧ Text y.k 0 y.he a.2.2.1.hold ∧ a.2.2.1.hold.length < 2 ^ 38 ∧
       Text y.aq 0 y.an a.2.2.1.waiting ∧ a.2.2.1.waiting.length < 2 ^ 38 ∧ LastIs ps y.lp a.2.2.1.lastRe) ∧
     (∀ more rest, a.2.2.2 = End.next more rest → y.jr.toNat + 12 * rest = t1.length + t2.length) ∧
     (∀ name, a.2.2.2 = End.jump name → y.jr.toNat = 12 * labelAt (cs1 ++ a.1) name)
@@ -852,13 +919,35 @@ theorem labelsThere_eq {x ps} (hx : x.length < 2 ^ 32) (cs : List (Cmd × Range)
         | br test m => exact absurd (br test m ha).1 qb
         | _ => simp
 /-- an address that is tried is the last expression from then on -/
-theorem tried_lp {ps o t a h last e s b lp} {l : Option Pat} (ho : AddrNum ps (some o) t a) (hl : LastIs ps lp l) (O : Out) (hO : O.lastRe = l) : LastIs ps (meant t a h last e s b lp).lp (O.look (some o)).lastRe := by
+theorem tried_lp {ps o t a h last e s b lp} {l : Option Pat} (ho : AddrNum ps (some o) t a) (hp : Dbl b ps) (h6 : b.length ≤ 131072) (hl : LastIs ps lp l) (O : Out) (hO : O.lastRe = l) : LastAfter ps (meant t a h last e s b lp).lp (some o) (O.look (some o)) := by
+  subst hO
   match o, ho with
-  | .num k, ho => obtain ⟨rfl, _⟩ := ho; rw [meant, if_pos (by decide)]; show LastIs ps lp O.lastRe; rw [hO]; exact hl
-  | .last, ho => have ho : t = 2 := ho; subst ho; show LastIs ps lp O.lastRe; rw [hO]; exact hl
-  | .fits P, ho => obtain ⟨rfl, h1⟩ := ho; rw [meant, if_neg (by decide), if_neg (by decide)]; exact h1
-theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p' :: m)) (hj : j.toNat = t1.length) (hlt : t1.length + 12 < 2 ^ 60) (O : Out) (hl : LastIs ps lp O.lastRe) :
-    LastIs ps (chosen j h last e s b (t1 ++ (p' :: m ++ t2)) lp).lp (O.look (c.looked r)).lastRe := by
+  | .num k, ho => obtain ⟨rfl, _⟩ := ho; rw [meant, if_pos (by decide)]; exact hl
+  | .last, ho => have ho : t = 2 := ho; subst ho; exact hl
+  | .fits P, ho =>
+    obtain ⟨rfl, h1⟩ := ho
+    rw [meant, if_neg (by decide), if_neg (by decide)]
+    simp only [beq_eq_false_iff_ne.2 (notE hp h6 h1), Bool.false_eq_true, if_false]
+    exact h1
+  | .same, ho =>
+    obtain ⟨rfl, rfl⟩ := ho
+    rw [meant, if_neg (by decide), if_neg (by decide)]
+    simp only [beq_self_eq_true, if_true]
+    show LastAfter ps _ (some .same) O
+    unfold LastAfter
+    cases q : O.lastRe with
+    | none =>
+      rw [q] at hl
+      have hl : lp = 4611686018427387904 := hl
+      subst hl
+      rfl
+    | some P =>
+      rw [q] at hl
+      have hl : (lp, P) ∈ ps := hl
+      simp only [beq_eq_false_iff_ne.2 (notE hp h6 hl), Bool.false_eq_true, if_false]
+      exact hl
+theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p' :: m)) (hj : j.toNat = t1.length) (hlt : t1.length + 12 < 2 ^ 60) (hp : Dbl b ps) (hb6 : b.length ≤ 131072) (O : Out) (hl : LastIs ps lp O.lastRe) :
+    LastAfter ps (chosen j h last e s b (t1 ++ (p' :: m ++ t2)) lp).lp (c.looked r) (O.look (c.looked r)) := by
   obtain ⟨p, p0', a, q, d, m', h1, h2, h3, h4, h5, h6, _⟩ := hr
   simp only [List.cons.injEq] at h1
   obtain ⟨rfl, rfl⟩ := h1
@@ -867,7 +956,7 @@ theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p'
   have g1 : bget (t1 ++ (p' :: a :: q :: d :: oneIf c.neg :: m' ++ t2)) (j + 1) = a := bget_at (t1 ++ [p']) _ (q :: d :: oneIf c.neg :: m' ++ t2) (by simp) (by rw [j1 1 (by decide)]; simp)
   have g2 : bget (t1 ++ (p' :: a :: q :: d :: oneIf c.neg :: m' ++ t2)) (j + 2) = q := bget_at (t1 ++ [p', a]) _ (d :: oneIf c.neg :: m' ++ t2) (by simp) (by rw [j1 2 (by decide)]; simp)
   have g3 : bget (t1 ++ (p' :: a :: q :: d :: oneIf c.neg :: m' ++ t2)) (j + 3) = d := bget_at (t1 ++ [p', a, q]) _ (oneIf c.neg :: m' ++ t2) (by simp) (by rw [j1 3 (by decide)]; simp)
-  have keep : LastIs ps lp (O.look none).lastRe := hl
+  have keep : LastAfter ps lp none (O.look none) := hl
   obtain ⟨ca, cb, cn, cact⟩ := c
   simp only at h2 h3 h4 h5 h6 ⊢
   unfold chosen
@@ -887,6 +976,7 @@ theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p'
       | .num k, h2 => exact .inl h2.1
       | .last, h2 => exact .inr (.inl h2)
       | .fits _, h2 => exact .inr (.inr h2.1)
+      | .same, h2 => exact .inr (.inr h2.1)
     have pz : p ≠ 0 := by rcases p0 with rfl | rfl | rfl <;> decide
     match cb, h5 with
     | none, h5 =>
@@ -896,19 +986,21 @@ theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p'
       have h3 : p' = p := h3
       rw [h3, h5]
       simp only [beq_eq_false_iff_ne.2 pz, Bool.false_eq_true, if_false, beq_self_eq_true, if_true]
-      exact tried_lp h2 hl O rfl
+      exact tried_lp h2 hp hb6 hl O rfl
     | some B, h5 =>
       have qz : q ≠ 0 := by
         match B, h5 with
         | .num k, h5 => rw [h5.1]; decide
         | .last, h5 => rw [show q = 2 from h5]; decide
         | .fits _, h5 => rw [h5.1]; decide
+        | .same, h5 => rw [h5.1]; decide
       have numB : q = 1 → ∃ k, B = .num k := by
         intro e1
         match B, h5 with
         | .num k, _ => exact ⟨k, rfl⟩
         | .last, h5 => have : q = 2 := h5; rw [this] at e1; exact absurd e1 (by decide)
         | .fits _, h5 => rw [h5.1] at e1; exact absurd e1 (by decide)
+        | .same, h5 => rw [h5.1] at e1; exact absurd e1 (by decide)
       match r, h3 with
       | .over, h3 =>
         have h3 : p' = 9 ∧ p = 1 := h3
@@ -922,10 +1014,10 @@ theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p'
         by_cases one : q = 1
         · obtain ⟨k, rfl⟩ := numB one
           rw [if_pos (by simpa using one)]
-          show LastIs ps lp (O.look (some (.num k))).lastRe
+          show LastAfter ps lp (some (.num k)) (O.look (some (.num k)))
           exact hl
         · rw [if_neg (by simpa using one)]
-          exact tried_lp h5 hl O rfl
+          exact tried_lp h5 hp hb6 hl O rfl
       | .before, h3 =>
         have h3 : p' = p := h3
         have b1 : (p' == 0) = false ∧ ¬ (7 < p') ∧ ¬ (3 < p') := by rw [h3]; rcases p0 with rfl | rfl | rfl <;> decide
@@ -937,11 +1029,12 @@ theorem chosen_lp {x ps c r p' m t1 t2 j h last e s b lp} (hr : Row x ps c r (p'
             | .num k, _ => exact ⟨k, rfl⟩
             | .last, h2 => have : p = 2 := h2; rw [h3, this] at one; exact absurd one (by decide)
             | .fits _, h2 => rw [h3, h2.1] at one; exact absurd one (by decide)
+            | .same, h2 => rw [h3, h2.1] at one; exact absurd one (by decide)
           obtain ⟨k, rfl⟩ := this
-          show LastIs ps _ (O.look (some (.num k))).lastRe
+          show LastAfter ps _ (some (.num k)) (O.look (some (.num k)))
           split <;> exact hl
         · rw [if_neg (by simpa using one), h3]
-          exact tried_lp h2 hl O rfl
+          exact tried_lp h2 hp hb6 hl O rfl
 /-- the first `skip` commands stay as they are -/
 theorem runLine_skip (n : Nat) (last nl : Bool) (skip : Nat) : ∀ (cs : List (Cmd × Range)) (w : List UInt8) (o : Out),
     runLine n last nl skip cs w o = (cs.take skip ++ (runLine n last nl 0 (cs.drop skip) w o).1, (runLine n last nl 0 (cs.drop skip) w o).2) := by
@@ -1022,7 +1115,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
     have hr : t2 = [] := hr
     subst hr
     rw [commands, if_neg (by rw [lt64, size_at _ (by omega), hj]; simp)]
-    exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, hlp⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+    exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, hlp⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
   | succ K ih =>
     intro cs hK n j e cs1 t1 t2 b s r L o hr1 hr hj hl hn hp h6 hs hL ht hb he hh' hhl aq an ha hal lp hlp
     cases cs with
@@ -1031,7 +1124,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
       have hr : t2 = [] := hr
       subst hr
       rw [commands, if_neg (by rw [lt64, size_at _ (by omega), hj]; simp)]
-      exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, hlp⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+      exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, hlp⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
     | cons cr cs =>
     obtain ⟨c, rg⟩ := cr
     have hK : cs.length ≤ K := by simpa using hK
@@ -1040,17 +1133,18 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
     subst h1
     obtain ⟨p', m, rfl⟩ : ∃ p' m, l1 = p' :: m := by cases l1 with | nil => simp at h2 | cons a l => exact ⟨a, l, rfl⟩
     simp only [List.length_append, List.length_cons] at hl h2
-    obtain ⟨c1, c2, c3, q', c4, c5⟩ := chosen_eq (t2 := l2) last h3 hj (by omega) hp h6 hs (by omega) hh lp
-    have cl := chosen_lp (h := h) (e := e) (s := s) (b := b) (last := oneIf last) (lp := lp) (t2 := l2) h3 hj (by omega) o hlp
+    obtain ⟨c1, c2, c3, q', c4, c5⟩ := chosen_eq (t2 := l2) last h3 hj (by omega) hp h6 hs (by omega) hh lp o.lastRe hlp
+    rw [← chosen_look] at c3 c5
+    have cl := chosen_lp (h := h) (e := e) (s := s) (b := b) (last := oneIf last) (lp := lp) (t2 := l2) h3 hj (by omega) hp h6 o hlp
     rw [commands, if_pos (by rw [lt64, size_at _ (by simp; omega), hj]; simp)]
     simp only
     generalize chosen j h (oneIf last) e s b (t1 ++ (p' :: m ++ l2)) lp = y at c1 c2 c3 c4 cl ⊢
     obtain ⟨o1, ho1⟩ : ∃ o1 : Out, o1 = o.look (c.looked rg) := ⟨_, rfl⟩
-    obtain ⟨r', hr'⟩ : ∃ r', r' = (c.chosen L N last rg).2 := ⟨_, rfl⟩
-    obtain ⟨yes, hy⟩ : ∃ yes, yes = (c.chosen L N last rg).1 := ⟨_, rfl⟩
+    obtain ⟨r', hr'⟩ : ∃ r', r' = (c.chosen L N last rg (o.look (c.looked rg)).lastRe).2 := ⟨_, rfl⟩
+    obtain ⟨yes, hy⟩ : ∃ yes, yes = (c.chosen L N last rg (o.look (c.looked rg)).lastRe).1 := ⟨_, rfl⟩
     rw [← hy] at c3
     rw [← hr'] at c5
-    have rl : runLine N last nl 0 ((c, rg) :: cs) L o = (let go := fun w o => let e := runLine N last nl 0 cs w o; ((c, r') :: e.1, e.2)
+    have rl : runLine N last nl 0 ((c, rg) :: cs) L o = if ((c.looked rg).any Addr.isSame && o1.lastRe.isNone) = true then ((c, rg) :: cs, L, o1, End.noRe) else (let go := fun w o => let e := runLine N last nl 0 cs w o; ((c, r') :: e.1, e.2)
         if yes = c.neg then (match c.act with
           | .block m => let e := runLine N last nl m cs L o1; ((c, r') :: e.1, e.2)
           | _ => go L o1) else match c.act with
@@ -1075,14 +1169,21 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
         | .app tx => if tooLong ≤ (o1.waiting ++ tx ++ [10]).length then ((c, r') :: cs, L, o1, .long) else go L { o1 with waiting := o1.waiting ++ tx ++ [10] }
         | .ins tx => go L (o1.add tx true)
         | .chg tx => ((c, r') :: cs, L, if c.b.isSome ∧ c.neg = false ∧ r' = .inside ∧ (c.b.any Addr.isLast && last) = false then o1 else o1.add tx true, .d)
-        | .s s => if tooLong ≤ (s.apply L).1.length then ((c, r') :: cs, L, o1, .long) else
-          go (s.apply L).1 (let o := { o1 with subbed := o1.subbed || (s.apply L).2, lastRe := some s.pat }; if (s.apply L).2 && s.show' then o.add (s.apply L).1 nl else o)) := by subst hr'; subst hy; subst ho1; rfl
+        | .s s => match (if s.same then o1.lastRe else some s.pat) with
+          | none => ((c, r') :: cs, L, o1, .noRe)
+          | some p =>
+            if s.same && !s.new.all (New.known p) then ((c, r') :: cs, L, o1, .noRe) else
+            let s := { s with pat := p }
+            if tooLong ≤ (s.apply L).1.length then ((c, r') :: cs, L, o1, .long) else
+            go (s.apply L).1 (let o := { o1 with subbed := o1.subbed || (s.apply L).2, lastRe := some s.pat }; if (s.apply L).2 && s.show' then o.add (s.apply L).1 nl else o)) := by subst hr'; subst hy; subst ho1; rfl
     rw [rl]
     rw [← ho1] at cl
     obtain ⟨e_o, e_w, e_s, e_h, e_a⟩ : o1.o = o.o ∧ o1.owed = o.owed ∧ o1.subbed = o.subbed ∧ o1.hold = o.hold ∧ o1.waiting = o.waiting := by rw [ho1]; exact look_fields o _
     rw [← e_o, ← e_w, ← e_s]
     rw [← e_h] at hh' hhl
     rw [← e_a] at ha hal
+    have hr0 : r' = (c.chosen L N last rg o1.lastRe).2 := by rw [ho1]; exact hr'
+    clear hr' hy
     clear e_o e_w e_s e_h e_a ho1 hlp rl
     clear o
     revert hal
@@ -1091,7 +1192,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
     revert hh'
     revert cl
     revert o1
-    intro o cl hh' hhl ha hal
+    intro o hr0 cl hh' hhl ha hal
     -- the numbers of the row
     have c5' := c5
     obtain ⟨p, _, a, q, d, m', k1, _, _, _, _, _, k8⟩ := c5'
@@ -1116,6 +1217,30 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
     have g5 : ∀ k rest, m' = k :: rest → bget y.t (j + 5) = k := fun k rest hk => bget_at (t1 ++ [q', a, q, d, oneIf c.neg]) _ (rest ++ l2) (by rw [c4, hk]; simp) (by rw [j1 5 (by decide)]; simp)
     obtain ⟨code, rest, m'e, rl6, rc⟩ := k8.letter
     have g55 := g5 _ _ m'e
+    by_cases no : ((c.looked rg).any Addr.isSame && o.lastRe.isNone) = true
+    · unfold LastAfter at cl
+      rw [if_pos no] at cl
+      rw [if_pos no]
+      have rr : r' = rg := by
+        have no' := no
+        simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at no'
+        rw [hr0, no'.2]; exact chosen_noRe c rg L N last no'.1
+      rw [cl]
+      simp only [beq_self_eq_true, if_true]
+      rw [rr] at c5
+      exact ⟨c1, c2, ⟨_, c4, ⟨_, l2, rfl, by simp [lm], c5, h4⟩, by simp [lm]⟩, rfl, rfl, rfl, fun _ h => absurd rfl h, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+    unfold LastAfter at cl
+    rw [if_neg no] at cl
+    rw [if_neg no]
+    have nf : y.lp ≠ 4611686018427387905 := by
+      cases q : o.lastRe with
+      | none => rw [q] at cl; have cl : y.lp = 4611686018427387904 := cl; rw [cl]; decide
+      | some P =>
+        rw [q] at cl
+        obtain ⟨H, _, _, hpp⟩ := c1
+        have := (Pats.len hpp (List.mem_append_left _ cl)).2
+        intro w; rw [w] at this; simp at this; omega
+    rw [if_neg (show ¬ (y.lp == 4611686018427387905) = true by simpa using nf)]
     by_cases skip : yes = c.neg
     · rw [if_pos skip, if_pos skip, g55]
       cases hact : c.act with
@@ -1149,7 +1274,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
             rw [lt64, jn, size_at _ (by rw [← tt]; simp [lm]; omega), ← tt]; simp [lm, l2l]; omega
           obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp only [List.length_cons] at hn; omega)
           rw [commands, if_neg big]
-          exact ⟨c1, c2, ⟨_, c4, ⟨_, l2, rfl, by simp [lm], c5, by simpa [runLine] using h4⟩, by simp⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+          exact ⟨c1, c2, ⟨_, c4, ⟨_, l2, rfl, by simp [lm], c5, by simpa [runLine] using h4⟩, by simp⟩, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
       | _ =>
         have ne : code ≠ 123 := fun q => by obtain ⟨_, w⟩ := rc.1 q; rw [hact] at w; cases w
         simp only [beq_eq_false_iff_ne.2 ne, Bool.false_eq_true, if_false, UInt64.add_zero]
@@ -1162,8 +1287,8 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
       obtain ⟨s0, z1, _⟩ := k8
       rw [g5 _ _ z1, if_pos (by decide)]
       exact wrap rfl (next e y.b s r L o c1 rfl hs hL ht hb he hh' hhl aq an ha hal _ cl)
-    | d => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
-    | q => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+    | d => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+    | q => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
     | p =>
       have k8 : m' = _ := k8
       rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), line_eq x hs (by omega), owed_eq o L nl]
@@ -1255,7 +1380,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
     | next =>
       have k8 : m' = _ := k8
       rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
-      refine ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun mo re h => ?_, fun _ h => (by cases h)⟩
+      refine ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun mo re h => ?_, fun _ h => (by cases h)⟩
       cases h
       have := Rows.length _ h4
       show (j + 12).toNat + 12 * cs.length = _
@@ -1263,7 +1388,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
     | nextMore =>
       have k8 : m' = _ := k8
       rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
-      refine ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun mo re h => ?_, fun _ h => (by cases h)⟩
+      refine ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun mo re h => ?_, fun _ h => (by cases h)⟩
       cases h
       have := Rows.length _ h4
       show (j + 12).toNat + 12 * cs.length = _
@@ -1281,7 +1406,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
       case neg =>
         have nu : ¬ u < e := by rw [lt]; exact q
         rw [if_pos (by simp [nu]), if_neg q]
-        exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+        exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
       have yu : u < e := by rw [lt]; exact q
       rw [if_neg (by simp [yu]), if_pos q]
       rw [lt64] at yu
@@ -1294,7 +1419,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
         rw [← this, List.drop_drop, up]
       have cp := carry_eq hs (L.length - (u.toNat + 1)) 1099511627776 (u + 1) e 0 r [] (by omega) (by omega) (by omega) ht (by simp; omega) (e - (u + 1)) (by simpa using fv)
       rw [List.nil_append, u1, List.take_of_length_le (by simp), ← rest] at cp
-      exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨cp, by simp only [rest, List.length_drop]; omega, hs.none, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+      exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨cp, by simp only [rest, List.length_drop]; omega, hs.none, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
     | app tx =>
       obtain ⟨ts, te, k8, t1x, t2x⟩ := k8
       rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
@@ -1360,6 +1485,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
               | num => exact .inl w2.1
               | last => exact .inr (.inl w2)
               | fits => exact .inr (.inr w2.1)
+              | same => exact .inr (.inr w2.1)
           cases hr : r' with
           | before => rw [hr] at w3; have w3 : q' = p := w3; subst w3; rcases pv with rfl | rfl | rfl <;> decide
           | inside => rw [hr] at w3; obtain ⟨w3, _⟩ := w3; subst w3; rcases pv with rfl | rfl | rfl <;> decide
@@ -1376,18 +1502,19 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
           | num => obtain ⟨w5, _⟩ := w5; subst w5; rfl
           | last => have w5 : q = 2 := w5; subst w5; rfl
           | fits => obtain ⟨w5, _⟩ := w5; subst w5; rfl
+          | same => obtain ⟨w5, _⟩ := w5; subst w5; rfl
       have cnd2 : (q != 0 && oneIf c.neg == 0 && decide (3 < q') && decide (q' < 8) && !(q == 2 && oneIf last == 1)) = decide (c.b.isSome ∧ c.neg = false ∧ r' = .inside ∧ (c.b.any Addr.isLast && last) = false) := by
         rw [cnd, two, oneIf_iff, Bool.eq_iff_iff]
         simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, and_assoc]
       dsimp only
       rw [g6.1, g6.2.1, g6.2.2.1, g6.2.2.2, cnd2]
       by_cases quiet_ : c.b.isSome ∧ c.neg = false ∧ r' = .inside ∧ (c.b.any Addr.isLast && last) = false
-      · rw [if_pos (decide_eq_true quiet_), if_pos quiet_]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+      · rw [if_pos (decide_eq_true quiet_), if_pos quiet_]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
       · rw [if_neg (by simpa only [decide_eq_true_eq] using quiet_), if_neg quiet_]
         have : put (textOut (len' x) x ts te (if oneIf o.owed == 1 then put o.o 10 else o.o)) 10 = (o.add tx true).o := by
           rw [textOut_eq x te tx (len' x) ts _ t1x (by unfold len'; exact t2x)]
           obtain ⟨o, w, hd⟩ := o; cases w <;> simp [oneIf, Out.add, Out.close, put]
-        rw [this]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+        rw [this]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ _ => ⟨hs, hL, ht, hh', hhl, ha, hal, cl⟩, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
     | list =>
       have k8 : m' = _ := k8
       rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
@@ -1434,7 +1561,7 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
         intro sf2 hsf
         have same : (if test then o.fresh else o).o = o.o ∧ (if test then o.fresh else o).owed = o.owed ∧ (if test then o.fresh else o).hold = o.hold ∧ (if test then o.fresh else o).waiting = o.waiting := by
           cases test <;> exact ⟨rfl, rfl, rfl, rfl⟩
-        refine ⟨c1, rfl, ⟨l2, tt.symm, h4, rfl⟩, same.1.symm, ?_, rfl, fun _ => ⟨hs, hL, ht, by rw [same.2.2.1]; exact hh', by rw [same.2.2.1]; exact hhl, by rw [same.2.2.2]; exact ha, by rw [same.2.2.2]; exact hal, by rw [show (if test then o.fresh else o).lastRe = o.lastRe by cases test <;> rfl]; exact cl⟩, fun _ _ h => (by cases h), fun name h => ?_⟩
+        refine ⟨c1, rfl, ⟨l2, tt.symm, h4, rfl⟩, same.1.symm, ?_, rfl, fun _ _ => ⟨hs, hL, ht, by rw [same.2.2.1]; exact hh', by rw [same.2.2.1]; exact hhl, by rw [same.2.2.2]; exact ha, by rw [same.2.2.2]; exact hal, by rw [show (if test then o.fresh else o).lastRe = o.lastRe by cases test <;> rfl]; exact cl⟩, fun _ _ h => (by cases h), fun name h => ?_⟩
         · show (_, _) = (_, _)
           rw [same.2.1, hsf]
         · cases h
@@ -1489,39 +1616,87 @@ theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2
           bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 115, z, i, e2, k, oneIf S.all]) _ l2 (by simp) (by rw [j1 11 (by decide)]; simp)⟩
       obtain ⟨n1, n2, n3, n4, n5, n6⟩ := g
       rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by rw [show ((115 : UInt64) == 98) = false from rfl, show ((115 : UInt64) == 116) = false from rfl]; simp), if_neg (by decide), n1, n2, n3, n4, n5, n6]
-      obtain ⟨d1, d2, d3, d4⟩ := apply_eq (r := r) S k z5 z1 hs hL z3 z4 z2 c1 (by omega) ht
-      generalize change 1099511627776 x z i e2 (oneIf S.all) e 0 0 k 0 0 y.b s r = D at d1 d2 d3 d4 ⊢
+      dsimp only
+      cases hm : (if S.same then o.lastRe else some S.pat) with
+      | none =>
+        have sm : S.same = true := by cases q : S.same <;> simp [q] at hm ⊢
+        have on : o.lastRe = none := by simpa [sm] using hm
+        have ze : z = 4611686018427387904 := by rw [if_pos sm] at z1; exact z1
+        have le : y.lp = 4611686018427387904 := by rw [on] at cl; exact cl
+        rw [ze, le]
+        simp only [beq_self_eq_true, if_true]
+        exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ h => absurd rfl h, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+      | some p =>
+      obtain ⟨zz, ez, zm⟩ : ∃ zz, (if (z == 4611686018427387904) = true then y.lp else z) = zz ∧ (zz, p) ∈ ps := by
+        cases q : S.same
+        · rw [q] at z1 hm
+          have z1 : (z, S.pat) ∈ ps := z1
+          have hm : S.pat = p := by simpa using hm
+          exact ⟨z, by rw [if_neg (by simpa using notE c1 (by omega) z1)], hm ▸ z1⟩
+        · rw [q] at z1 hm
+          have z1 : z = 4611686018427387904 := z1
+          have hm : o.lastRe = some p := hm
+          rw [hm] at cl
+          exact ⟨y.lp, by rw [z1]; rfl, cl⟩
+      have ne := notE c1 (by omega) zm
+      rw [ez, if_neg (show ¬ (zz == 4611686018427387904) = true by simpa using ne)]
+      have gr : groupsThere (len' x) x zz i e2 y.b = oneIf (S.new.all (New.known p)) := by
+        obtain ⟨G, hG, _, st, _⟩ := Dbl.stands c1 zm
+        exact there_eq (P := p) hG st S.new (len' x) i z2 (by omega) (by unfold len'; omega)
+      have zs : (z == 4611686018427387904) = S.same := by
+        cases q : S.same
+        · rw [q] at z1
+          have z1 : (z, S.pat) ∈ ps := z1
+          exact beq_eq_false_iff_ne.2 (notE c1 (by omega) z1)
+        · rw [q] at z1
+          have z1 : z = 4611686018427387904 := z1
+          rw [z1]; rfl
+      rw [zs, gr]
+      have gc : (S.same && oneIf (S.new.all (New.known p)) == 0) = (S.same && !S.new.all (New.known p)) := by
+        cases S.new.all (New.known p) <;> rfl
+      rw [gc]
+      by_cases g : (S.same && !S.new.all (New.known p)) = true
+      · simp only [if_pos g]
+        exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ h => absurd rfl h, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
+      simp only [if_neg g]
+      obtain ⟨S', hS⟩ : ∃ S' : Subst, S' = { S with pat := p } := ⟨_, rfl⟩
+      rw [← hS, show S.all = S'.all by rw [hS], show S.show' = S'.show' by rw [hS]]
+      replace z5 : k.toNat = S'.nth := by rw [hS]; exact z5
+      replace z2 : NewIs x e2 i S'.new := by rw [hS]; exact z2
+      have zzm : (zz, S'.pat) ∈ ps := by rw [hS]; exact zm
+      obtain ⟨d1, d2, d3, d4⟩ := apply_eq (r := r) S' k z5 zzm hs hL z3 z4 z2 c1 (by omega) ht
+      generalize change 1099511627776 x zz i e2 (oneIf S'.all) e 0 0 k 0 0 y.b s r = D at d1 d2 d3 d4 ⊢
       rw [List.nil_append] at d3
       simp only [Bool.false_or] at d4
-      have len : D.e < 274877906944 ↔ ¬ tooLong ≤ (S.apply L).1.length := by
+      have len : D.e < 274877906944 ↔ ¬ tooLong ≤ (S'.apply L).1.length := by
         rw [lt64, show (274877906944 : UInt64).toNat = 2 ^ 38 from rfl, show tooLong = 2 ^ 38 from rfl]
         rcases d3 with d3 | d3
         · have := d3.le; simp only [UInt64.toNat_zero, Nat.zero_add] at this; omega
         · omega
-      by_cases big : tooLong ≤ (S.apply L).1.length
+      by_cases big : tooLong ≤ (S'.apply L).1.length
       · have : (!decide (D.e < 274877906944)) = true := by rw [decide_eq_false (fun h => len.1 h big)]; rfl
         simp only [this, if_true, if_pos big]
         exact ⟨d1, by show D.b.length = _; omega, mine, rfl, rfl, rfl, fun h => absurd rfl h, fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
       · have : (!decide (D.e < 274877906944)) = false := by rw [decide_eq_true (len.2 big)]; rfl
         simp only [this, Bool.false_eq_true, if_false, if_neg big, d4, oneIf_iff]
-        have small : (S.apply L).1.length < 2 ^ 38 := Nat.lt_of_not_le big
+        have small : (S'.apply L).1.length < 2 ^ 38 := Nat.lt_of_not_le big
         have d3 := d3.resolve_right (by omega)
-        have mk : (if (S.apply L).2 = true then (1 : UInt64) else oneIf o.subbed) = oneIf (o.subbed || (S.apply L).2) := by
-          cases (S.apply L).2 <;> cases o.subbed <;> rfl
+        have mk : (if (S'.apply L).2 = true then (1 : UInt64) else oneIf o.subbed) = oneIf (o.subbed || (S'.apply L).2) := by
+          cases (S'.apply L).2 <;> cases o.subbed <;> rfl
         simp only [mk]
-        obtain ⟨o2, ho2⟩ : ∃ o2 : Out, o2 = { o with subbed := o.subbed || (S.apply L).2, lastRe := some S.pat } := ⟨_, rfl⟩
-        have zl : LastIs ps z o2.lastRe := by rw [ho2]; exact z1
+        obtain ⟨o2, ho2⟩ : ∃ o2 : Out, o2 = { o with subbed := o.subbed || (S'.apply L).2, lastRe := some p } := ⟨_, rfl⟩
+        have zl : LastIs ps zz o2.lastRe := by rw [ho2]; exact zm
         have e1 : oneIf o.owed = oneIf o2.owed := by rw [ho2]
         have e2 : o.o = o2.o := by rw [ho2]
-        have e3 : oneIf (o.subbed || (S.apply L).2) = oneIf o2.subbed := by rw [ho2]
+        have e3 : oneIf (o.subbed || (S'.apply L).2) = oneIf o2.subbed := by rw [ho2]
         have h1' : Text hb 0 he o2.hold := by rw [ho2]; exact hh'
         have h2' : o2.hold.length < 2 ^ 38 := by rw [ho2]; exact hhl
         have h3' : Text aq 0 an o2.waiting := by rw [ho2]; exact ha
         have h4' : o2.waiting.length < 2 ^ 38 := by rw [ho2]; exact hal
         rw [← ho2, e1, e2, e3]
-        cases both : (S.apply L).2 && S.show'
+        cases both : (S'.apply L).2 && S'.show'
         · simp only [Bool.false_eq_true, if_false]; exact wrap d2 (next D.e D.b D.r s _ o2 d1 d2 d3 small hs.none hb he h1' h2' aq an h3' h4' _ zl)
-        · simp only [if_true]; rw [line_eq x d3 (by omega), owed_eq o2 _ nl]; exact wrap d2 (next D.e D.b D.r s (S.apply L).1 (o2.add (S.apply L).1 nl) d1 d2 d3 small hs.none hb he h1' h2' aq an h3' h4' _ zl)
+        · simp only [if_true]; rw [line_eq x d3 (by omega), owed_eq o2 _ nl]; exact wrap d2 (next D.e D.b D.r s (S'.apply L).1 (o2.add (S'.apply L).1 nl) d1 d2 d3 small hs.none hb he h1' h2' aq an h3' h4' _ zl)
 theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2 ^ 32) (last nl : Bool) (cs : List (Cmd × Range)) : ∀ (n : Nat) (j e : UInt64) (cs1 : List (Cmd × Range)) (t1 t2 : List UInt64) (b s r : Buf) (L : List UInt8) (o : Out), Rows x ps cs1 t1 → Rows x ps cs t2 → j.toNat = t1.length → (t1 ++ t2).length < 2 ^ 59 → cs.length < n → Dbl b ps → b.length ≤ 131072 →
     Text s 0 e L → L.length < 2 ^ 38 → Text r 0 0 [] → ∀ (hb : Buf) (he : UInt64), Text hb 0 he o.hold → o.hold.length < 2 ^ 38 → ∀ (aq : Buf) (an : UInt64), Text aq 0 an o.waiting → o.waiting.length < 2 ^ 38 → ∀ (lp : UInt64), LastIs ps lp o.lastRe →
     LineIs x ps b.length cs1 t1 t2 (commands n x j h (oneIf last) (oneIf nl) e he (oneIf o.owed) b (t1 ++ t2) s r hb o.o aq an (oneIf o.subbed) lp) (runLine N last nl 0 cs L o) :=
@@ -1657,6 +1832,7 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
               let s1 := y.s
               let he1 := y.he
               if c == 3 then put y.o 4 else
+              if c == 8 then put y.o 1 else
               let more : UInt64 := if (c == 4 || c == 5) && oneIf ws.isEmpty == 0 then 1 else 0
               let p : UInt64 := if oneIf quiet == 0 && (c == 0 || c == 2 || c == 4) then 1 else 0
               let o := if p == 1 then line x s1 e1 (oneIf (!ws.isEmpty || ended')) w1 y.o else y.o
@@ -1810,8 +1986,15 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
       have ifb : ∀ c : Bool, ((if c = true then (1 : UInt64) else 0) == 1) = c := by intro c; cases c <;> rfl
       by_cases lg : E = .long
       · subst lg; rw [if_pos (by decide)]; simp [put]
+      by_cases nr : E = .noRe
+      · subst nr; simp [put, End.code]
       obtain ⟨T, hw38, R1, H1, H2, Q1, Q2, LP⟩ := c9 (by rw [c8]; cases E with
         | long => exact absurd rfl lg
+        | next m _ => cases m <;> simp [End.code]
+        | jump _ => simp [End.code]
+        | noRe => exact absurd rfl nr
+        | _ => simp [End.code]) (by rw [c8]; cases E with
+        | noRe => exact absurd rfl nr
         | next m _ => cases m <;> simp [End.code]
         | jump _ => simp [End.code]
         | _ => simp [End.code])
@@ -1885,15 +2068,16 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
         show ¬ 2 ^ 38 ≤ a.length; omega
       cases E with
       | long => exact absurd rfl lg
+      | noRe => exact absurd rfl nr
       | on =>
-        simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+        simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
         rw [p1, p2, f1, f2, show O.flush.owed = O.flush.fresh.owed from rfl, show O.flush.o = O.flush.fresh.o from rfl, onward O.flush.fresh (show Text y.aq 0 0 O.flush.waiting by rw [f3]; exact Q1.none) f3 (f4.trans kh) rfl LPf, ← hO]
         cases ws <;> rfl
       | d =>
-        simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+        simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
         rw [g1, g2, show o'.flush.owed = o'.flush.fresh.owed from rfl, show o'.flush.o = o'.flush.fresh.o from rfl, onward o'.flush.fresh (show Text y.aq 0 0 o'.flush.waiting by rw [g3]; exact Q1.none) g3 g4 rfl LPg]
       | q =>
-        simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+        simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
         rw [p1, p2, f1, f2, ← hO]
         simp only [oneIf_iff, Out.close]
         generalize O.flush = F
@@ -1908,7 +2092,7 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
         cases hws : ws with
         | nil =>
           cases more <;>
-          · simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, List.isEmpty_nil, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, Bool.not_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+          · simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, List.isEmpty_nil, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, Bool.not_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
             rw [hws] at p1 p2 hO
             simp only [List.isEmpty_nil, Bool.not_true, Bool.false_or] at p1 p2 hO
             first
@@ -1919,13 +2103,13 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
           simp only [List.isEmpty_cons, Bool.not_false, Bool.true_or] at p1 p2 hO
           cases more with
           | false =>
-            simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, List.isEmpty_cons, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, Bool.not_false, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+            simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, List.isEmpty_cons, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, Bool.not_false, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
             rw [p1, p2, f1, f2, ← hO]
             rw [show O.flush.owed = O.flush.fresh.owed from rfl, show O.flush.o = O.flush.fresh.o from rfl]
             have := next O.flush.fresh 0 0 y.e y.jr [] (cs.length - rest) (show Text y.aq 0 0 O.flush.waiting by rw [f3]; exact Q1.none) (show O.flush.waiting.length < 2 ^ 38 by rw [f3]; simp) (f4.trans kh) rfl LPf jr' (by omega) (by decide) (fun _ => T.none) (fun h => absurd rfl h)
             rw [this.2 a r (.inl ⟨rfl, rfl⟩), Answer, if_neg (short a r hws), sk']
           | true =>
-            simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, List.isEmpty_cons, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, Bool.not_false, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+            simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, List.isEmpty_cons, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, Bool.not_false, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
             rw [g1, g2]
             rw [show o'.flush.owed = o'.flush.fresh.owed from rfl, show o'.flush.o = o'.flush.fresh.o from rfl]
             have := next o'.flush.fresh 0 1 y.e y.jr w (cs.length - rest) (show Text y.aq 0 0 o'.flush.waiting by rw [g3]; exact Q1.none) (show o'.flush.waiting.length < 2 ^ 38 by rw [g3]; simp) g4 rfl LPg jr' (by omega) (by decide) (fun h => absurd h (by decide)) (fun _ => ⟨T, hw38⟩)
@@ -1933,7 +2117,7 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
             split <;> rfl
       | jump nm =>
         have jr := c11 nm rfl
-        simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+        simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
         cases hd : dc.toNat with
         | zero =>
           have : dc = 0 := UInt64.toNat_inj.1 hd
@@ -1960,7 +2144,7 @@ theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) :
           rw [hw, ← c7s] at this
           rw [this.2 w ws (.inr (.inr ⟨rfl, rfl, rfl⟩)) (fun _ => ⟨rfl, rfl⟩), Answer, if_neg (show ¬ tooLong ≤ w.length by show ¬ 2 ^ 38 ≤ w.length; omega), d1]
       | again =>
-        simp only [show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
+        simp only [show ((0 : UInt64) == 8) = false from rfl, show ((1 : UInt64) == 8) = false from rfl, show ((2 : UInt64) == 8) = false from rfl, show ((3 : UInt64) == 8) = false from rfl, show ((4 : UInt64) == 8) = false from rfl, show ((5 : UInt64) == 8) = false from rfl, show ((6 : UInt64) == 8) = false from rfl, show ((7 : UInt64) == 8) = false from rfl, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, show ((2 : UInt64) == 1) = false from rfl, show ((3 : UInt64) == 1) = false from rfl, show ((4 : UInt64) == 1) = false from rfl, show ((5 : UInt64) == 1) = false from rfl, show ((6 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 0) = true from rfl, show ((0 : UInt64) == 2) = false from rfl, show ((0 : UInt64) == 3) = false from rfl, show ((0 : UInt64) == 4) = false from rfl, show ((0 : UInt64) == 5) = false from rfl, show ((0 : UInt64) == 6) = false from rfl, show ((1 : UInt64) == 0) = false from rfl, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 3) = false from rfl, show ((1 : UInt64) == 4) = false from rfl, show ((1 : UInt64) == 5) = false from rfl, show ((1 : UInt64) == 6) = false from rfl, show ((2 : UInt64) == 0) = false from rfl, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 3) = false from rfl, show ((2 : UInt64) == 4) = false from rfl, show ((2 : UInt64) == 5) = false from rfl, show ((2 : UInt64) == 6) = false from rfl, show ((3 : UInt64) == 0) = false from rfl, show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, show ((3 : UInt64) == 4) = false from rfl, show ((3 : UInt64) == 5) = false from rfl, show ((3 : UInt64) == 6) = false from rfl, show ((4 : UInt64) == 0) = false from rfl, show ((4 : UInt64) == 2) = false from rfl, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 5) = false from rfl, show ((4 : UInt64) == 6) = false from rfl, show ((5 : UInt64) == 0) = false from rfl, show ((5 : UInt64) == 2) = false from rfl, show ((5 : UInt64) == 3) = false from rfl, show ((5 : UInt64) == 4) = false from rfl, show ((5 : UInt64) == 5) = true from rfl, show ((5 : UInt64) == 6) = false from rfl, show ((6 : UInt64) == 0) = false from rfl, show ((6 : UInt64) == 2) = false from rfl, show ((6 : UInt64) == 3) = false from rfl, show ((6 : UInt64) == 4) = false from rfl, show ((6 : UInt64) == 5) = false from rfl, show ((6 : UInt64) == 6) = true from rfl, show ((0 : UInt64) == 7) = false from rfl, show ((1 : UInt64) == 7) = false from rfl, show ((2 : UInt64) == 7) = false from rfl, show ((3 : UInt64) == 7) = false from rfl, show ((4 : UInt64) == 7) = false from rfl, show ((5 : UInt64) == 7) = false from rfl, show ((6 : UInt64) == 7) = false from rfl, show ((7 : UInt64) == 7) = true from rfl, show ((7 : UInt64) == 0) = false from rfl, show ((7 : UInt64) == 1) = false from rfl, show ((7 : UInt64) == 2) = false from rfl, show ((7 : UInt64) == 3) = false from rfl, show ((7 : UInt64) == 4) = false from rfl, show ((7 : UInt64) == 5) = false from rfl, show ((7 : UInt64) == 6) = false from rfl, show ((0 : UInt64) != 7) = true from rfl, show ((1 : UInt64) != 7) = true from rfl, show ((2 : UInt64) != 7) = true from rfl, show ((3 : UInt64) != 7) = true from rfl, show ((4 : UInt64) != 7) = true from rfl, show ((5 : UInt64) != 7) = true from rfl, show ((6 : UInt64) != 7) = true from rfl, show ((7 : UInt64) != 7) = false from rfl, show ((7 : UInt64) != 6) = true from rfl, show ((0 : UInt64) != 6) = true from rfl, show ((1 : UInt64) != 6) = true from rfl, show ((2 : UInt64) != 6) = true from rfl, show ((3 : UInt64) != 6) = true from rfl, show ((4 : UInt64) != 6) = true from rfl, show ((5 : UInt64) != 6) = true from rfl, show ((6 : UInt64) != 6) = false from rfl, End.code, Bool.or_false, Bool.false_or, Bool.true_or, Bool.or_true, Bool.false_and, Bool.true_and, Bool.and_false, Bool.and_true, if_false, if_true, ifb, Bool.false_eq_true, ↓reduceIte]
         cases hd : dc.toNat with
         | zero =>
           have : dc = 0 := UInt64.toNat_inj.1 hd

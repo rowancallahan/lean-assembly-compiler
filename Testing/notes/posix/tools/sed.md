@@ -14,7 +14,8 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - DONE `y`, with `\n`, `\\` and the delimiter behind a backslash (GNU the same); a byte twice in the first string: the first counts (POSIX: undefined). A backslash before another character is refused (POSIX: undefined). `sed_correct`
 - DONE `l`, folded at 69 characters and a backslash (GNU the same; the width is not set by POSIX). `sed_correct`
 - DONE `s` flag `i` (ASCII letters, as the C locale; GNU the same). `sed_correct`
-- OPEN empty expression means the last one used. `sed '/a/s//x/'`. middle
+- DONE the empty expression is the last one used when the script runs, as an address and in `s`; none used before, or `\N` in the new text without that group, is an error, status 1 (GNU gives an empty group). Flags on an empty address and `i` on `s//` are refused. `sed_correct`
+- OPEN `\N` with `s//` is refused only when the command is reached; a script in which no expression has the group should be refused at the start. small
 - OPEN back-references in the pattern. `sed 's/\(a\)\1/x/'`. large
 - OPEN `-f script_file`. `sed -f s f`. small once the launcher gives the file
 - SYSTEM `r`, `w`, `s///w`: files named inside the script.

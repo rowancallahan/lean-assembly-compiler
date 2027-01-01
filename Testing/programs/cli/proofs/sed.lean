@@ -119,7 +119,7 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have finish : ∀ (y : Table) (Q : Bool) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4) || labelsThere 1152921504606846976 x y.t 0 == 0) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296 0 0) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4) || labelsThere 1152921504606846976 x y.t 0 == 0) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296 0 4611686018427387904) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
             | some cs => if !labelsOk cs ∨ 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
@@ -177,7 +177,7 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
                   · have := ih h; omega
               have := len fs f1
               omega
-            have := go_eq (ps := ps) hx Q (fs.flatten.getLast? = some 10) 1125899906842624 [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], [], false, none⟩ bnew 0 bnew 0 0 0 0 0 0 4294967296 [] 0 0 rfl (Seg.none hx (by omega)) nf r4
+            have := go_eq (ps := ps) hx Q (fs.flatten.getLast? = some 10) 1125899906842624 [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], [], false, none⟩ bnew 0 bnew 0 0 0 0 0 0 4294967296 [] 0 4611686018427387904 rfl (Seg.none hx (by omega)) nf r4
               (by simp only [List.length_nil, show (4294967296 : UInt64).toNat = 4294967296 from rfl, if_neg (show ¬ (0 : UInt64) = 2 by decide)]; omega)
               small (by rw [r2]; simp) rfl (by simp only [List.length_nil, show (4294967296 : UInt64).toNat = 4294967296 from rfl, if_neg (show ¬ (0 : UInt64) = 2 by decide)]; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 (by simp) e0 (by simp) rfl (Nat.zero_le _) (fun _ => e0) (fun h => absurd rfl h)
             rw [lines_nil, List.nil_append, r1] at this
@@ -269,6 +269,10 @@ example : spec [[121, 47, 97, 98, 47, 98, 97, 47]] [[97, 98, 99, 10]] [] = (0, [
 example : spec [[115, 47, 97, 47, 120, 47, 105]] [[65, 10]] [] = (0, [120, 10]) := by decide +kernel
 /-- `-e n -e 1,2s/b/c/`: a range goes "from the first pattern space that matches the first address"; `n` has passed line 1, so line 2 does not open it (GNU: it does) -/
 example : spec [[45, 101], [110], [45, 101], [49, 44, 50, 115, 47, 98, 47, 99, 47]] [[97, 10, 98, 10]] [] = (0, [97, 10, 98, 10]) := by decide +kernel
+/-- `/a/s//x/`: the empty expression is the last one used -/
+example : spec [[47, 97, 47, 115, 47, 47, 120, 47]] [[97, 97, 10]] [] = (0, [120, 97, 10]) := by decide +kernel
+/-- `/b/!s/a/x/;//s//y/`: "the last RE used in the last command applied", not the last one written -/
+example : spec [[47, 98, 47, 33, 115, 47, 97, 47, 120, 47, 59, 115, 47, 47, 121, 47]] [[97, 10]] [] = (0, [120, 10]) := by decide +kernel
 /-- `:a;s/x/y/;ta`: "Branch to the : command verb bearing the label if any substitutions have been made since the most recent reading of an input line or execution of a t" -/
 example : spec [[58, 97, 59, 115, 47, 120, 47, 121, 47, 59, 116, 97]] [[120, 120, 10]] [] = (0, [121, 121, 10]) := by decide +kernel
 /-- `b` without a label: "branch to the end of the script" -/

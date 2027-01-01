@@ -35,7 +35,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | patch | 11 | exact place only; no `-c -e -R` | large |
 | pathchk | 0 | - | - |
 | printf | 0 | - | - |
-| sed | 8 | no empty RE | middle |
+| sed | 8 | no back-references | large |
 | sort | 11 | no keys, no `-n -c -m -o` | large |
 | strings | 4 | unreadable stdin status 0 | small |
 | tail | 5 | unreadable stdin status 0 | middle |

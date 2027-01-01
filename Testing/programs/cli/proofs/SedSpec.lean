@@ -5,7 +5,12 @@ inductive Addr where
   | num (n : Nat)
   | last
   | fits (p : Pat)
+  /-- the empty expression: the last one used -/
+  | same
 /-- is the address `$`? -/
+def Addr.isSame : Addr → Bool
+  | .same => true
+  | _ => false
 def Addr.isLast : Addr → Bool
   | .last => true
   | _ => false
@@ -21,6 +26,8 @@ structure Subst where
   nth : Nat
   all : Bool
   show' : Bool
+  /-- the expression is empty -/
+  same : Bool := false
 inductive Act where
   | d
   | p
@@ -94,10 +101,10 @@ def addrAt (k : Kind) : List UInt8 → Option (Option Addr × List UInt8)
   | c :: l =>
     if c = 36 then some (some .last, l) else
     if digitC c then (if (leading 0 (c :: l)).1 = 0 then none else some (some (.num (leading 0 (c :: l)).1), (leading 0 (c :: l)).2)) else
-    if c = 47 then (patAt k 47 l).map (fun r => (some (.fits r.1), r.2)) else
+    if c = 47 then (if l.head? = some 47 then some (some .same, l.tail) else (patAt k 47 l).map (fun r => (some (.fits r.1), r.2))) else
     if c = 92 then (match l with
       | [] => none
-      | z :: l => if fenceC z then (patAt k z l).map (fun r => (some (.fits r.1), r.2)) else none)
+      | z :: l => if fenceC z then (if l.head? = some z then some (some .same, l.tail) else (patAt k z l).map (fun r => (some (.fits r.1), r.2))) else none)
     else some (none, c :: l)
 /-- the second address behind a comma, if there is a first one -/
 def secondAt (k : Kind) (first : Bool) : List UInt8 → Option (Option Addr × List UInt8)
@@ -138,7 +145,11 @@ def New.known (p : Pat) : New → Bool
 /-- behind the letter `s` -/
 def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
   | [] => none
-  | z :: l => if !fenceC z then none else match upTo z .out l with
+  | z :: l => if !fenceC z then none else if l.head? = some z then (match newAt z l.tail with
+      | none => none
+      | some (new, r) => match flagsAt (r.length + 1) 0 false false false r with
+        | none => none
+        | some (f, r) => if f.2.2.2 then none else some (⟨.empty, new, f.1, f.2.1, f.2.2.1, true⟩, r)) else match upTo z .out l with
     | none => none
     | some (_, r) => match newAt z r with
       | none => none
@@ -146,7 +157,7 @@ def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
         | none => none
         | some (f, r) => match patAt k z l f.2.2.2 with
           | none => none
-          | some (p, _) => if !new.all (New.known p) then none else some (⟨p, new, f.1, f.2.1, f.2.2.1⟩, r)
+          | some (p, _) => if !new.all (New.known p) then none else some (⟨p, new, f.1, f.2.1, f.2.2.1, false⟩, r)
 /-- behind a command: blanks, then a `;`, a newline, a `#`, a `}` or the end -/
 def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
   | [] => some []
@@ -230,7 +241,7 @@ def Addr.room : Addr → Nat
   | .fits p => _root_.room p - 4
   | _ => 0
 def Act.room : Act → Nat
-  | .s r => _root_.room r.pat - 4
+  | .s r => if r.same then 0 else _root_.room r.pat - 4
   | _ => 0
 def Cmd.room (c : Cmd) : Nat := (c.a.map Addr.room).getD 0 + (c.b.map Addr.room).getD 0 + c.act.room
 /-! ### `s` -/
@@ -254,10 +265,13 @@ def Subst.on (s : Subst) (w : List UInt8) : Nat → Nat → Bool → Nat → Lis
 def Subst.apply (s : Subst) (w : List UInt8) : List UInt8 × Bool := s.on w (2 * w.length + 2) 0 false s.nth
 /-! ### Which lines a command is for -/
 /-- line `w`, the number `n`; `last`: it is the last one -/
-def Addr.means (w : List UInt8) (n : Nat) (last : Bool) : Addr → Bool
+def Addr.means (w : List UInt8) (n : Nat) (last : Bool) (lp : Option Pat) : Addr → Bool
   | .num k => n = k
   | .last => last
   | .fits p => decide (Contains p w)
+  | .same => match lp with
+    | some p => decide (Contains p w)
+    | none => false
 /-- how a range `a,b` stands before a line -/
 inductive Range where
   | before
@@ -269,21 +283,21 @@ def Addr.after : Addr → Range
   | .num _ => .over
   | _ => .before
 /-- does the range begin at this line? Only a line that matches the first address opens it: "from the first pattern space that matches the first address". After `n` has passed that line, it does not begin (GNU begins it later) -/
-def Addr.starts (a : Addr) (w : List UInt8) (n : Nat) (last : Bool) : Bool := a.means w n last
+def Addr.starts (a : Addr) (w : List UInt8) (n : Nat) (last : Bool) (lp : Option Pat) : Bool := a.means w n last lp
 /-- is `n` the last line of the range, or behind it, when `b` is a number? Then the range is this one line -/
 def Addr.passed (n : Nat) : Addr → Bool
   | .num m => m ≤ n
   | _ => false
 /-- does the command apply (`!` aside), and how does its range stand then? A pattern as the end is looked for from the next line on -/
-def Cmd.chosen (c : Cmd) (w : List UInt8) (n : Nat) (last : Bool) (r : Range) : Bool × Range := match c.a, c.b with
+def Cmd.chosen (c : Cmd) (w : List UInt8) (n : Nat) (last : Bool) (r : Range) (lp : Option Pat) : Bool × Range := match c.a, c.b with
   | none, _ => (true, r)
-  | some a, none => (a.means w n last, r)
+  | some a, none => (a.means w n last lp, r)
   | some a, some b => match r with
     | .over => (false, r)
     | .inside => (match b with
       | .num m => (n ≤ m, if n < m then .inside else a.after)
-      | b => (true, if b.means w n last then a.after else .inside))
-    | .before => if a.starts w n last then (true, if b.passed n then a.after else .inside) else (false, r)
+      | b => (true, if b.means w n last lp then a.after else .inside))
+    | .before => if a.starts w n last lp then (true, if b.passed n then a.after else .inside) else (false, r)
 /-- the address that is tried for a line, when the range stands as `r`: within a range only its end, before it only its start -/
 def Cmd.looked (c : Cmd) (r : Range) : Option Addr := match c.a, c.b with
   | none, _ => none
@@ -317,6 +331,8 @@ inductive End where
   | d
   | q
   | long
+  /-- the empty expression, and none used before, or one without the group that the new text asks for -/
+  | noRe
   /-- `b` or `t`: on to the label -/
   | jump (name : List UInt8)
   /-- `n` (`more`: `N`): the next line is wanted; `rest` commands of the script are left -/
@@ -351,7 +367,8 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
   | skip + 1, cr :: cs, w, o => let e := runLine n last nl skip cs w o; (cr :: e.1, e.2)
   | 0, (c, r) :: cs, w, o =>
     let o := o.look (c.looked r)
-    let (yes, r) := c.chosen w n last r
+    if (c.looked r).any Addr.isSame && o.lastRe.isNone then ((c, r) :: cs, w, o, .noRe) else
+    let (yes, r) := c.chosen w n last r o.lastRe
     let go := fun w o => let e := runLine n last nl 0 cs w o; ((c, r) :: e.1, e.2)
     if yes = c.neg then (match c.act with
       | .block m => let e := runLine n last nl m cs w o; ((c, r) :: e.1, e.2)
@@ -377,8 +394,13 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .app t => if tooLong ≤ (o.waiting ++ t ++ [10]).length then ((c, r) :: cs, w, o, .long) else go w { o with waiting := o.waiting ++ t ++ [10] }
     | .ins t => go w (o.add t true)
     | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add t true, .d)
-    | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
-      go (s.apply w).1 (let o := { o with subbed := o.subbed || (s.apply w).2, lastRe := some s.pat }; if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
+    | .s s => match (if s.same then o.lastRe else some s.pat) with
+      | none => ((c, r) :: cs, w, o, .noRe)
+      | some p =>
+        if s.same && !s.new.all (New.known p) then ((c, r) :: cs, w, o, .noRe) else
+        let s := { s with pat := p }
+        if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
+        go (s.apply w).1 (let o := { o with subbed := o.subbed || (s.apply w).2, lastRe := some s.pat }; if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
 /-- The line under work is `w`, its number `n`, and the lines `ws` follow it; the first `skip` commands are done. `ended`: the last line of the input has a newline; `d`: how often `D` may still start again.
 POSIX: `n` writes the line unless `-n`, and `N` adds the next one behind a newline. Without a next line both leave: `n` writes the line as at the end, `N` does not (GNU does). Status 4: a line got too long, or `D` went on too long -/
 def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat) (w : List UInt8) (ws : List (List UInt8)) (o : Out) : UInt8 × List UInt8 :=
@@ -393,6 +415,7 @@ def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat)
     | x :: r => run quiet ended d 0 cs (n + 1) x r o.flush.fresh)
   | (_, w, o, .q) => (0, (shown w o).flush.close)
   | (_, _, o, .long) => (4, o.o)
+  | (_, _, o, .noRe) => (1, o.o)
   | (cs, w, o, .next more rest) => (match ws with
     | [] => (0, (if more then o else shown w o).flush.o)
     | x :: r => if more then
