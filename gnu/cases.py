@@ -131,7 +131,7 @@ CASES = {
 }
 # vi has no keys while it runs: they come from standard input. It asks the terminal how big it is and takes what comes first for the answer, so the answer is there first.
 # No Escape: with more input behind it, vi reads the two as one key
-IN.update({k: b"\x1b[25;80R" + v for k, v in {"vk1": b":q!\r", "vk2": b"ddp:%s/red/RED/g\r3Gx:q!\r", "vk3": b"ggddpJ:w /w0\r:q!\r", "vk4": b"/banana\rdd:w\r:q!\r", "vk5": b"3dd:1,2p\r:q!\r"}.items()})
+IN.update({k: b"\x1b[25;80R" + v for k, v in {"vk1": b":q!\r", "vk2": b"ddp:%s/red/RED/g\r3Gx:q!\r", "vk3": b"ggddpJ:w! /w0\r:q!\r", "vk4": b"/banana\rdd:w\r:q!\r", "vk5": b"3dd:1,2p\r:q!\r"}.items()})
 CASES["vi"] = ["vi t <vk1", "vi t <vk2", "vi t <vk3", "vi t <vk4", "vi t <vk5", "vi -c q t", "vi -c %s/a/A/g -c w\\x20/w0 -c q t", "vi h <vk1", "vi e <vk1", "vi {N} <vk1", "vi {X} <vk1"]
 IN["cpiotext"] = b""
 CASES["cpio"].remove("cpio -t <cpiotext"); del IN["cpiotext"]

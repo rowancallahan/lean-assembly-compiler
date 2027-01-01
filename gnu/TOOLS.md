@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
-**74 of 95 tools work, 16 partly, 5 not.** My cases: 790 of 835 give the same screen and status in the sandbox as on Linux; the disk was unchanged after each.
-**Missing most often:** processes and pipes (shell scripts, `xargs`, `-exec`, `zcat`), then a clock (`dd`, `shuf`, `date`), then writing files.
-**Next three, by tools gained:** a clock that counts (`dd`, `shuf`, `date`); pipes within one program (`zcat`, `tar -z`, here-documents); files that can be written (`split`, `sed -i`, `patch`, `ed`, `tar -x`).
+**75 of 96 tools work, 16 partly, 5 not.** My cases: 805 of 846 give the same screen and status in the sandbox as on Linux; the disk was unchanged after each.
+**Missing most often:** a second process (pipes in `ash`, `xargs`, `-exec`, `zcat`, `tar -z`), then a clock (`dd`, `shuf`, `date`), then writing files.
+**Next three, by tools gained:** a clock that counts (`dd`, `shuf`, `date`); processes (`xargs`, `zcat`, `ash`, `sh`); files that can be written (`split`, `sed -i`, `patch`, `ed`, `tar -x`).
 
 # Tools of Alpine 3.25 in the sandbox
-One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox TOOL WORDS`. `awk` a second time: the One True AWK (Lucent licence), 186 KiB, `r:2 nawk -f PROG FILE`. The limit is 1 MiB of program and 16 MiB for `malloc`.
+One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 525 KiB; typed as `r:2 busybox TOOL WORDS`. `awk` a second time: the One True AWK (Lucent licence), 186 KiB, `r:2 nawk -f PROG FILE`. The limit is 1 MiB of program and 16 MiB for `malloc`.
 "My cases": the same screen and status as the same source and Alpine config built for Linux with musl. "Suite": busybox's own testsuite, right in LeanBox / right on Linux of the tests that are one plain command; "not run": needs a shell, is switched off in Alpine's config, or needs a 0 byte on standard input. A test that is wrong on both sides is mostly one whose setup (links, directories) my runner does not make. "GNU": cases where busybox says something else than Ubuntu's GNU tool.
 
 | tool | | my cases | suite | as in Alpine | GNU differs | what is missing or odd |
@@ -49,7 +49,7 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `expr` | works | 12 of 12 |  | yes |  |  |
 | `printf` | works | 11 of 11 | 3 / 3 of 3 ; 21 not run | yes |  |  |
 | `echo` | works | 8 of 8 |  | yes |  |  |
-| `test` | works | 14 of 15 | 17 not run | yes |  | `-r` says yes for a block without a right |
+| `test` | works | 14 of 15 | 17 not run | yes |  | `-r` says yes for a block without a right: it reads the mode bits as uid 0 |
 | `[` | works | 5 of 5 |  | yes |  |  |
 | `[[` | works | 5 of 5 |  | yes |  |  |
 | `factor` | works | 10 of 10 | 12 / 12 of 12 ; 1 not run | yes |  |  |
@@ -76,7 +76,7 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `tree` | works | 5 of 5 | 1 / 1 of 2 ; 2 not run | yes |  |  |
 | `which` | works | 5 of 5 |  | yes |  |  |
 | `xargs` | no | 0 of 6 | 0 / 0 of 8 ; 3 not run | yes |  | starts processes |
-| `tee` | partly | 6 of 6 |  | yes |  | to the screen |
+| `tee` | works | 6 of 6 |  | yes |  |  |
 | `split` | no | 5 of 5 |  | yes |  | writes new files: the volume is read only |
 | `dd` | no | 1 of 10 |  | yes |  | wants a clock |
 | `diff` | partly | 12 of 13 | 18 not run | yes | 8 | two files; not with standard input (it wants a file in /tmp). Default output is unified (`-u`), GNU's is not |
@@ -84,13 +84,14 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `patch` | partly | 8 of 9 | 11 not run | switched on by us |  | only with `-o` to the screen or `--dry-run`: files are read only |
 | `bc` | works | 9 of 9 | 67 / 67 of 67 ; 28 not run | yes |  |  |
 | `dc` | works | 10 of 10 | 22 / 22 of 22 ; 14 not run | yes |  |  |
-| `ed` | partly | 9 of 9 | 0 / 2 of 2 | switched on by us |  | edits in memory; cannot save a file |
+| `ed` | partly | 9 of 9 | 0 / 2 of 2 | switched on by us |  | edits in memory; cannot save over the file |
+| `vi` | partly | 11 of 11 | | switched on by us (Alpine has it off) | | keys only from standard input; see below |
 | `getopt` | works | 6 of 6 |  | yes |  |  |
 | `uuencode` | works | 7 of 7 | 2 / 2 of 2 ; 17 not run | yes |  |  |
 | `uudecode` | works | 5 of 5 |  | yes |  |  |
 | `gzip` | partly | 9 of 9 |  | yes |  | `-c`, `-dc`, `-t`; not in place |
 | `gunzip` | works | 5 of 5 |  | yes |  |  |
-| `zcat` | no | 2 of 5 |  | yes |  | wants a pipe: use `gunzip -c` |
+| `zcat` | no | 2 of 5 |  | yes |  | starts a second process: use `gunzip -c` |
 | `bzip2` | works | 5 of 5 |  | yes |  |  |
 | `bunzip2` | works | 5 of 5 |  | yes |  |  |
 | `bzcat` | works | 5 of 5 | 2 not run | yes |  |  |
@@ -102,8 +103,8 @@ One program, `busybox` 1.38.0-r13 (GPL-2.0-only), 502 KiB; typed as `r:2 busybox
 | `tar` | partly | 8 of 10 | 17 not run | yes |  | lists and prints (`-t`, `-xO`); no extraction, no `-z` |
 | `cpio` | partly | 5 of 5 | 10 not run | yes |  | lists only |
 | `more` | works | 7 of 7 |  | yes |  |  |
-| `ash` | partly | 8 of 13 |  | yes |  | no pipe, `$( )`, here-document; no other program (`cat`, `sort`) |
-| `sh` | partly | 3 of 5 |  | yes |  | as ash |
+| `ash` | partly | 10 of 13 |  | yes |  | no pipe, `$( )` or other program (`cat`, `sort`): they need a second process. Here-documents work |
+| `sh` | partly | 5 of 5 |  | yes |  | as ash |
 
 Against GNU: busybox `grep` has no `-b`; `diff` prints the unified form by default. `egrep`, `fgrep` are the same code as `grep`.
 
@@ -116,7 +117,10 @@ Against GNU: busybox `grep` has no `-b`; `diff` prints the unified form by defau
 Both write into a space of `w:` with `print > "/w0"` (3 programs each, the same text as on Linux). `system()`, `cmd | getline`, `print | cmd`, `srand()` with the time: not there. One True AWK's `T.*` files are shell scripts and were not run.
 Where One True AWK differs from Linux: 4 programs run out of memory (`regular expression too big: out of space`; on Linux they take 18 MiB, here 16 are for `malloc`); 2 write a file; 1 has no Linux answer to compare with (its output passes my limit). Its own expected outputs name the program `a.out`, so a few of `bugs-fixed` count as wrong on both sides.
 
-The case numbers are with `libc/` at 79f552af0, the suite and awk numbers at 1cf676225.
+The case numbers are with `libc/` at 91c0e70a5.
+
+## vi
+busybox's `vi` runs on a script of keys: `r:KEYS r:2 busybox vi FILE` with the volume second, or `-c COMMAND`. The last screen is the same as on Linux, and `:w! /w0` saves into a space of `w:`. The script must begin with the answer a terminal gives when asked its size (`ESC[25;80R`), and Escape followed by more input is read as one key, so inserting text and leaving insert mode does not work from a file (the same on Linux). **It cannot be used by a person yet.** It lacks: keys while the program runs; a raw mode (`TCGETS`/`TCSETS` are refused, and it goes on); the size of the window (it asks with `ESC[999;999H ESC[6n` and also with `TIOCGWINSZ`, which `libc` answers with 25 by 80); a pause by which Escape is told from a sequence; saving the file itself. It sends `ESC[?1049h`, `ESC[?1049l` (second screen), `ESC[H`, `ESC[row;colH`, `ESC[J`, `ESC[K`, `ESC[7m`, `ESC[m`, `ESC[6n`, BEL: the sandbox shows them as text, on purpose. A proposal for the system is in `libc/VI.md`; nothing of it is built.
 
 ## Not here
 GNU sed, grep, coreutils and the rest: GPL-3.0-or-later, not used (an early trial ran GNU sed 4.9 and grep 3.11 here only, not passed on). Alpine's `bc` is GNU bc (GPL-3), so busybox's `bc`. `less`: needs a terminal. Alpine's `mawk`, `jq`, `xz`, `bzip2`, `dash`: not tried yet; busybox has `awk`, the `xz`/`bzip2` readers and `ash`.
