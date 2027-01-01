@@ -154,7 +154,11 @@ def _(): return bad(val("-t", R.choice(["1", "2", "4", "8", "13", "0", "x"])) if
 @tool("unexpand")
 def _(): return bad(some("-a") + (val("-t", R.choice(["1", "2", "3", "4", "8", "0"])) if R.random() < .5 else [])), [], tabs()
 @tool("fold")
-def _(): return bad(some("-b", "-s", "-bs") + (val("-w", R.choice(["1", "2", "5", "10", "40", "0"])) if R.random() < .7 else [])), [], tabs() if R.random() < .7 else data()
+def _():
+    a, d = bad(some("-b", "-s", "-bs") + (val("-w", R.choice(["1", "2", "5", "10", "40", "0"])) if R.random() < .7 else [])), tabs() if R.random() < .7 else data()
+    if any("s" in w for w in a) and not any("b" in w for w in a):  # GNU -s puts its newline before a backspace or CR; POSIX forbids that
+        while re.search(rb"[ \t][\b\r]", d): d = re.sub(rb"([ \t])([\b\r])", rb"\2\1", d)
+    return a, [], d
 def asa(a, f, i):  # no such program here: written from the text of the standard
     if a: return b"", 1
     o = b""
