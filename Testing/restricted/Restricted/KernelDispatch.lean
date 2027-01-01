@@ -860,4 +860,130 @@ theorem write_ {v blocks u d0 z c x m} (good : v.Good) (bl : blocks = u.blocks)
   exact answer (mid.move fit (c' := { t with s := s16 }) h16 (by simp [Kernel.set])
     (Keeps_.refl _) tdisk) fit
 
+/-- the branch table: to the path that the kind asks for -/
+theorem table {v blocks u d0 z c x m} (good : v.Good) (bl : blocks = u.blocks)
+    (h : Mid u d0 z c 56 x m) (fit : Fits image u) {k a b : UInt64} (xk : x 6 = k.toBitVec)
+    (xa : x 19 = a.toBitVec) (xb : x 20 = b.toBitVec) (fine : Fine u k a b) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  have ours : ∀ k, 56 ≤ k → k < 66 → Ours k := fun k a b => by unfold Ours; omega
+  have x0 : x (0#5).toFin = 0#64 := (h.at_.x 0).symm
+  have six : x (6#5).toFin = k.toBitVec := xk
+  by_cases k0 : k = 0
+  · refine go h.at_ (ours 56 (by omega) (by omega)) h.disk
+      (i_taken h.at_ h.code 6#5 0#5 40#13 .BEQ (W 56 dec_02030463) 66 (by decide +kernel)
+        (by decide +kernel) (by
+          show (x (6#5).toFin == x (0#5).toFin) = true
+          rw [x0, six, k0]; rfl)) (fun s1 h1 => ?_)
+    exact answer (h.move fit (c' := { c with s := s1 }) h1 rfl (Keeps_.refl _) h.disk) fit
+  refine go h.at_ (ours 56 (by omega) (by omega)) h.disk
+    (i_untaken h.at_ h.code (by decide) 6#5 0#5 40#13 .BEQ (W 56 dec_02030463) (by decide +kernel)
+      (by
+        show (x (6#5).toFin == x (0#5).toFin) = false
+        rw [x0, six, beq_eq_false_iff_ne]
+        exact fun e => k0 (UInt64.toBitVec_inj.1 e))) (fun s1 h1 => ?_)
+  /- one compare: load the number, branch if the kind is that -/
+  have row : ∀ (i : Nat) (n : Nat) (imm : BitVec 12) (off : BitVec 13) (wi wb : BitVec 32)
+      (to_ : Nat) (y : Fin 32 → BitVec 64) (c' : Mc), Ours i → Ours (i + 1) → i < 1000 →
+      At_ z c'.s i y m → c'.disk = c.disk → y 6 = k.toBitVec →
+      Word_ i wi (.Make_instruction_I (.ITYPE (imm, Restricted.reg 0#5, Restricted.reg 7#5, .ADDI))) →
+      Word_ (i + 1) wb
+        (.Make_instruction_B (.BTYPE (off, Restricted.reg 7#5, Restricted.reg 6#5, .BEQ))) →
+      (0#64 : BitVec 64) + sign_extend (m := 64) imm = BitVec.ofNat 64 n →
+      ip (i + 1) + sign_extend (m := 64) off = ip to_ → (ip to_).toNat % 4 = 0 →
+      (ip (i + 1) + sign_extend (m := 64) off).toNat % 4 = 0 →
+      (k.toBitVec = BitVec.ofNat 64 n →
+        ∀ t y', At_ z t to_ y' m → (∀ j : Fin 32, j ≠ 7 → y' j = y j) →
+          Until image v blocks (Good image v blocks u d0) (Safe_ u d0) { c' with s := t }) →
+      (k.toBitVec ≠ BitVec.ofNat 64 n →
+        ∀ t y', At_ z t (i + 2) y' m → (∀ j : Fin 32, j ≠ 7 → y' j = y j) →
+          Until image v blocks (Good image v blocks u d0) (Safe_ u d0) { c' with s := t }) →
+      Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c' := by
+    intro i n imm off wi wb to_ y c' o1 o2 small at_ same six wi_ wb_ value target al al' yes no
+    have dk : ∀ q, ¬ may u.write q → c'.disk q = d0 q := fun q w => by
+      rw [same]; exact h.disk q w
+    have y0 : y (0#5).toFin = 0#64 := (at_.x 0).symm
+    refine go at_ o1 dk (i_addi at_ h.code (by omega) 7#5 0#5 imm wi_ (BitVec.ofNat 64 n)
+      (by rw [y0]; exact value)) (fun t1 h1 => ?_)
+    have k6 : Kernel.set y (7#5).toFin (BitVec.ofNat 64 n) (6#5).toFin = k.toBitVec := by
+      simp [Kernel.set, six]
+    have k7 : Kernel.set y (7#5).toFin (BitVec.ofNat 64 n) (7#5).toFin = BitVec.ofNat 64 n := by
+      simp [Kernel.set]
+    have others : ∀ j : Fin 32, j ≠ 7 → Kernel.set y (7#5).toFin (BitVec.ofNat 64 n) j = y j :=
+      fun j hj => by
+        show (if j = (7#5).toFin ∧ j ≠ 0 then _ else y j) = y j
+        rw [if_neg (by rintro ⟨e, _⟩; exact hj e)]
+    by_cases e : k.toBitVec = BitVec.ofNat 64 n
+    · refine go h1 o2 dk (i_taken h1 h.code 6#5 7#5 off .BEQ wb_ to_ target al (by
+        show (_ == _) = true
+        rw [k6, k7, e, beq_self_eq_true])) (fun t2 h2 => ?_)
+      exact yes e t2 _ h2 others
+    · refine go h1 o2 dk (i_untaken h1 h.code (by omega) 6#5 7#5 off .BEQ wb_ al' (by
+        show (_ == _) = false
+        rw [k6, k7, beq_eq_false_iff_ne]; exact e)) (fun t2 h2 => ?_)
+      exact no e t2 _ h2 others
+  have o : ∀ i, 57 ≤ i → i < 66 → Ours i := fun i a b => by unfold Ours; omega
+  have same : ∀ (t : St) (y : Fin 32 → BitVec 64) (to_ : Nat), At_ z t to_ y m →
+      (∀ j : Fin 32, j ≠ 7 → y j = x j) → Mid u d0 z { c with s := t } to_ y m :=
+    fun t y to_ at_ e => h.move fit (c' := { c with s := t }) at_ (e 8 (by decide))
+      (Keeps_.refl _) h.disk
+  have is : ∀ n : Nat, n < 2 ^ 64 → k.toBitVec = BitVec.ofNat 64 n → k = n.toUInt64 :=
+    fun n _ e => UInt64.toBitVec_inj.1 (by rw [e]; rfl)
+  have keep : ∀ (y : Fin 32 → BitVec 64), (∀ j : Fin 32, j ≠ 7 → y j = x j) →
+      y 6 = k.toBitVec ∧ y 19 = a.toBitVec ∧ y 20 = b.toBitVec := fun y e =>
+    ⟨(e 6 (by decide)).trans xk, (e 19 (by decide)).trans xa, (e 20 (by decide)).trans xb⟩
+  refine row 57 1 1#12 52#13 _ _ 71 x { c with s := s1 } (o 57 (by omega) (by omega))
+    (o 58 (by omega) (by omega)) (by omega) h1 rfl xk (W 57 dec_00100393) (W 58 dec_02730a63)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (fun e t y at_ ey => ?_) (fun n1 t y at_ ey => ?_)
+  · have k1 := is 1 (by omega) e
+    have w : Within u a b := by
+      rcases fine with f | ⟨_, w⟩ | ⟨f, _⟩ | ⟨f, _⟩ | f
+      · exact absurd f k0
+      · exact w
+      all_goals exact absurd (f.symm.trans k1) (by decide)
+    exact print_ (same t y 71 at_ ey) fit (keep y ey).2.1 (keep y ey).2.2 w
+  refine row 59 2 2#12 76#13 _ _ 79 y { c with s := t } (o 59 (by omega) (by omega))
+    (o 60 (by omega) (by omega)) (by omega) at_ rfl (keep y ey).1 (W 59 dec_00200393)
+    (W 60 dec_04730663) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (fun e t2 y2 at2 ey2 => ?_) (fun n2 t2 y2 at2 ey2 => ?_)
+  · have e2 : ∀ j : Fin 32, j ≠ 7 → y2 j = x j := fun j hj => (ey2 j hj).trans (ey j hj)
+    have k2 := is 2 (by omega) e
+    have w : a < u.blocks ∧ Within u b 512 := by
+      rcases fine with f | ⟨f, _⟩ | ⟨_, lt, w⟩ | ⟨f, _⟩ | f
+      · exact absurd f k0
+      · exact absurd (f.symm.trans k2) (by decide)
+      · exact ⟨lt, w⟩
+      all_goals exact absurd (f.symm.trans k2) (by decide)
+    exact read_ good bl (same t2 y2 79 at2 e2) fit (keep y2 e2).2.1 (keep y2 e2).2.2 w.1 w.2
+  have e2 : ∀ j : Fin 32, j ≠ 7 → y2 j = x j := fun j hj => (ey2 j hj).trans (ey j hj)
+  refine row 61 3 3#12 124#13 _ _ 93 y2 { c with s := t2 } (o 61 (by omega) (by omega))
+    (o 62 (by omega) (by omega)) (by omega) at2 rfl (keep y2 e2).1 (W 61 dec_00300393)
+    (W 62 dec_06730e63) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (fun e t3 y3 at3 ey3 => ?_) (fun n3 t3 y3 at3 ey3 => ?_)
+  · have e3 : ∀ j : Fin 32, j ≠ 7 → y3 j = x j := fun j hj => (ey3 j hj).trans (e2 j hj)
+    have k3 := is 3 (by omega) e
+    have w : a < u.blocks ∧ may u.write a ∧ Within u b 512 := by
+      rcases fine with f | ⟨f, _⟩ | ⟨f, _⟩ | ⟨_, lt, al, w⟩ | f
+      · exact absurd f k0
+      · exact absurd (f.symm.trans k3) (by decide)
+      · exact absurd (f.symm.trans k3) (by decide)
+      · exact ⟨lt, al, w⟩
+      · exact absurd (f.symm.trans k3) (by decide)
+    exact write_ good bl (same t3 y3 93 at3 e3) fit (keep y3 e3).2.1 (keep y3 e3).2.2 w.1 w.2.1
+      w.2.2
+  have e3 : ∀ j : Fin 32, j ≠ 7 → y3 j = x j := fun j hj => (ey3 j hj).trans (e2 j hj)
+  have k4 : k = 4 := by
+    rcases fine with f | ⟨f, _⟩ | ⟨f, _⟩ | ⟨f, _⟩ | f
+    · exact absurd f k0
+    · exact absurd (by rw [f]; rfl) n1
+    · exact absurd (by rw [f]; rfl) n2
+    · exact absurd (by rw [f]; rfl) n3
+    · exact f
+  refine row 63 4 4#12 212#13 _ _ 117 y3 { c with s := t3 } (o 63 (by omega) (by omega))
+    (o 64 (by omega) (by omega)) (by omega) at3 rfl (keep y3 e3).1 (W 63 dec_00400393)
+    (W 64 dec_0c730a63) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (fun _ t4 y4 at4 ey4 => ?_) (fun n4 _ _ _ _ => ?_)
+  · exact stop_ (same t4 y4 117 at4 (fun j hj => (ey4 j hj).trans (e3 j hj)))
+  · exact absurd (by rw [k4]; rfl) n4
+
 end Restricted.Kernel
