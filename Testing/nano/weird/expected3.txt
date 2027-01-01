@@ -1,0 +1,8 @@
+e_junk         both refuse  nano -  Lean: : unexpected identifier; expected command
+c_bom          both refuse  nano -  Lean: : expected token
+u_greek        nano refuses nano -
+c_cr_hides     SAME         nano [(0, '01')]
+own_list       nano refuses nano -
+after_m        nano refuses nano -
+n_neg          SAME         nano [(0, "'D'")]
+n_2p64         nano refuses nano -

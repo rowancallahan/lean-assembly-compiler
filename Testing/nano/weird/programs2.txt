@@ -1,0 +1,669 @@
+=== s_order | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (p : P) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := put [] (g { b := 1, a := 5 })
+=== s_anon | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (p : P) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨rd x 0, 2⟩)
+=== s_mk | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (p : P) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := put [] (g (P.mk 1 2))
+=== s_swapwith | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def w (p : P) : P := { p with b := p.a, a := p.b }
+def g (p : P) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := put [] (g (w { a := 1, b := 2 }))
+=== s_method | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def P.sum (p : P) : UInt64 := p.a + p.b
+def m (x : List UInt8) : List UInt8 := put [] ((P.mk 1 2).sum)
+=== s_fieldfn | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def a (p : P) : UInt64 := 9
+def g (p : P) : UInt64 := a p + p.a
+def m (x : List UInt8) : List UInt8 := put [] (g (P.mk 1 2))
+=== s_shadowfield | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (p : P) : UInt64 := let a : UInt64 := p.b; let b : UInt64 := p.a; a * 10 + b
+def m (x : List UInt8) : List UInt8 := put [] (g (P.mk 3 4))
+=== s_punned | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (p : P) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := let a : UInt64 := 3; let b : UInt64 := 4; put [] (g { a, b })
+=== s_punned2 | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (p : P) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := let b : UInt64 := 3; let a : UInt64 := 4; put [] (g ⟨b, a⟩)
+=== s_old | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def m (x : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; let q : P := { p with a := 9 }; put [] (p.a * 100 + q.a * 10 + q.b)
+=== s_nestwith | 05
+structure P where
+  a : UInt64
+  b : UInt64
+structure Q where
+  p : P
+  c : UInt64
+def w (q : Q) : Q := { q with p := { q.p with a := q.c }, c := q.p.a }
+def g (q : Q) : UInt64 := q.p.a * 100 + q.p.b * 10 + q.c
+def m (x : List UInt8) : List UInt8 := put [] (g (w ⟨⟨1, 2⟩, 3⟩))
+=== s_dotdot | 05
+structure P where
+  a : UInt64
+  b : UInt64
+structure Q where
+  p : P
+  c : UInt64
+def g (q : Q) : UInt64 := q.p.a * 100 + q.p.b * 10 + q.c
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨⟨1, 2⟩, 3⟩)
+=== s_flat | 05
+structure P where
+  a : UInt64
+  b : UInt64
+structure Q where
+  p : P
+  c : UInt64
+def g (q : Q) : UInt64 := q.p.a * 100 + q.p.b * 10 + q.c
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨1, 2, 3⟩)
+=== s_listfield2 | 05
+structure S where
+  l : Bytes
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨put [] 9, 3⟩; put [] (rd s.l 0 + s.n)
+=== s_listfield3 | 05
+structure S where
+  l : Bytes
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨put [] 9, 3⟩; let t : S := { s with l := put s.l 8 }; put [] (rd t.l 1 * 10 + len t.l)
+=== s_listfield4 | 05
+structure S where
+  l : Bytes
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨put [] 9, 3⟩; let t : S := { s with l := put s.l 8 }; put [] (len s.l * 10 + len t.l)
+=== s_listout | 05
+structure S where
+  l : Bytes
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨put [] 9, 3⟩; s.l
+=== s_buffield | 05
+structure S where
+  l : Buf
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨bpush bnew 7, 3⟩; let t : S := { s with l := bset s.l 0 8 }; put [] (bget t.l 0 * 10 + t.n)
+=== s_buffield_old | 05
+structure S where
+  l : Buf
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨bpush bnew 7, 3⟩; let t : S := { s with l := bset s.l 0 8 }; put [] (bget t.l 0 * 10 + bget s.l 0)
+=== s_buf_keep | 05
+structure S where
+  l : Buf
+  n : UInt64
+def m (x : List UInt8) : List UInt8 := let b : Buf := bpush bnew 7; let s : S := ⟨b, 3⟩; let c : Buf := bset b 0 1; put [] (bget c 0 * 10 + bget s.l 0)
+=== s_nat | 05
+structure S where
+  n : Nat
+  a : UInt64
+def g : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, a => a
+  | n + 1, x, a => g n x (a + 1)
+def m (x : List UInt8) : List UInt8 := let s : S := ⟨3, 4⟩; put [] (g s.n x 0)
+=== s_two_same_fields | 05
+structure P where
+  a : UInt64
+  b : UInt64
+structure Q where
+  b : UInt64
+  a : UInt64
+def g (p : Q) : UInt64 := p.a * 10 + p.b
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨1, 2⟩)
+=== s_field_is_struct_name | 05
+structure S where
+  S : UInt64
+  b : UInt64
+def g (s : S) : UInt64 := s.S
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨1, 2⟩)
+=== e_all | 05
+inductive C where
+  | red
+  | green
+  | blue
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | .green => 2
+  | .blue => 3
+def m (x : List UInt8) : List UInt8 := put [] (g .blue + g C.red * 10)
+=== e_order | 05
+inductive C where
+  | red
+  | green
+  | blue
+def g (c : C) : UInt64 := match c with
+  | .blue => 3
+  | .red => 1
+  | .green => 2
+def m (x : List UInt8) : List UInt8 := put [] (g .blue)
+=== e_missing | 05
+inductive C where
+  | red
+  | green
+  | blue
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | .green => 2
+def m (x : List UInt8) : List UInt8 := put [] (g .red)
+=== e_var_use | 05
+inductive C where
+  | red
+  | green
+  | blue
+def h (c : C) : UInt64 := match c with
+  | .blue => 7
+  | _ => 8
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | other => h other
+def m (x : List UInt8) : List UInt8 := put [] (g .blue)
+=== e_case_wrong | 05
+inductive C where
+  | red
+  | green
+  | blue
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | Green => 2
+def m (x : List UInt8) : List UInt8 := put [] (g .blue)
+=== e_eqd | 05
+inductive C where
+  | red
+  | green
+  | blue
+deriving BEq
+def g (c : C) : UInt64 := if c == .blue then 1 else 0
+def m (x : List UInt8) : List UInt8 := put [] (g .blue)
+=== e_same_ctor | 05
+inductive C where
+  | red
+  | green
+  | blue
+inductive D where
+  | blue
+  | red
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | _ => 2
+def h (c : D) : UInt64 := match c with
+  | .red => 10
+  | _ => 20
+def m (x : List UInt8) : List UInt8 := put [] (g .red + h .red)
+=== e_ctor_def2 | 05
+inductive C where
+  | red
+  | green
+  | blue
+def red : C := .blue
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | .green => 2
+  | _ => 3
+def m (x : List UInt8) : List UInt8 := put [] (g red)
+=== e_ctor_var | 05
+inductive C where
+  | red
+  | green
+  | blue
+def g (red : C) : UInt64 := match red with
+  | .red => 1
+  | .green => 2
+  | _ => 3
+def m (x : List UInt8) : List UInt8 := put [] (g .green)
+=== e_ctor_local | 05
+inductive C where
+  | red
+  | green
+  | blue
+def g (c : C) : UInt64 := match c with
+  | .red => 1
+  | .green => 2
+  | .blue => 3
+def m (x : List UInt8) : List UInt8 := put [] (let red : C := .blue; g red)
+=== e_one_var | 05
+inductive U where
+  | only
+def g (c : U) : UInt64 := match c with
+  | onyl => 4
+def m (x : List UInt8) : List UInt8 := put [] (g .only)
+=== b_typo | 05
+def g (b : Bool) : UInt64 := match b with
+  | ture => 1
+  | false => 2
+def m (x : List UInt8) : List UInt8 := put [] (g false)
+=== b_typo2 | 05
+def g (b : Bool) : UInt64 := match b with
+  | true => 1
+  | flase => 2
+def m (x : List UInt8) : List UInt8 := put [] (g false)
+=== b_prop_and | 05
+def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 = 5 ∧ rd x 0 < 3 then 1 else 2)
+=== b_not_eq | 05
+def m (x : List UInt8) : List UInt8 := put [] (if !rd x 0 == 5 then 1 else 2)
+=== b_ge | 05
+def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 ≥ 5 && rd x 0 >= 5 && rd x 0 ≤ 5 then 1 else 2)
+=== o_dot | 05
+def g (o : Option UInt64) : UInt64 := match o with
+  | some v => v
+  | none => 9
+def m (x : List UInt8) : List UInt8 := put [] (g (.some 3) * 10 + g .none)
+=== o_nome | 05
+def g (o : Option UInt64) : UInt64 := match o with
+  | some v => v
+  | nome => 7
+def m (x : List UInt8) : List UInt8 := put [] (g none)
+=== o_typo_some | 05
+def g (o : Option UInt64) : UInt64 := match o with
+  | soem => 1
+  | none => 9
+def m (x : List UInt8) : List UInt8 := put [] (g none)
+=== o_shadow | 05
+def g (o : Option UInt64) (v : UInt64) : UInt64 := match o with
+  | some v => v
+  | none => v
+def m (x : List UInt8) : List UInt8 := put [] (let v : UInt64 := 100; g (some 3) v)
+=== o_struct | 05
+structure P where
+  a : UInt64
+  b : UInt64
+def g (o : Option P) : UInt64 := match o with
+  | some p => p.b
+  | none => 0
+def m (x : List UInt8) : List UInt8 := put [] (g (some ⟨1, 2⟩))
+=== o_ret | 05
+def g (o : Option UInt64) : UInt64 := match o with
+  | some v => v
+  | none => 9
+def h (a : UInt64) : Option UInt64 := if a < 5 then some (a + 1) else none
+def m (x : List UInt8) : List UInt8 := put [] (g (h 3))
+=== p_swap | 05
+def s (a b : UInt64) : UInt64 × UInt64 := (b, a)
+def g (a b : UInt64) : UInt64 := let (a, b) := s a b; a * 10 + b
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) 7)
+=== p_same | 05
+def m (x : List UInt8) : List UInt8 := put [] (let (a, a) := (1, 2); a)
+=== p_nest2 | 05
+def f (z : UInt64) : UInt64 × UInt64 × UInt64 := (1, 2, 3)
+def m (x : List UInt8) : List UInt8 := put [] (let (a, q) := f 0; let (b, c) := q; a * 100 + b * 10 + c)
+=== p_left | 05
+def f (z : UInt64) : (UInt64 × UInt64) × UInt64 := ((1, 2), 3)
+def m (x : List UInt8) : List UInt8 := put [] (let (q, c) := f 0; let (a, b) := q; a * 100 + b * 10 + c)
+=== p_match2 | 05
+def f (z : UInt64) : UInt64 × UInt64 := (1, 2)
+def m (x : List UInt8) : List UInt8 := put [] (match f 0 with | (a, b) => a * 10 + b)
+=== p_wild | 05
+def f (z : UInt64) : UInt64 × UInt64 := (1, 2)
+def m (x : List UInt8) : List UInt8 := put [] (let (_, b) := f 0; b)
+=== p_bufs_alias | 05
+def f (b : Buf) : Buf × Buf := (b, b)
+def m (x : List UInt8) : List UInt8 := let b : Buf := bpush bnew 1; let (a, c) := f b; let d : Buf := bset a 0 9; put [] (bget d 0 * 10 + bget c 0)
+=== g_bset_past | 05
+def m (x : List UInt8) : List UInt8 := let b : Buf := bpush (bpush bnew 1) 2; let c : Buf := bset b 2 9; put [] (bsize c * 10 + bget c 2)
+=== g_put_old | 05
+def m (x : List UInt8) : List UInt8 := let a : Bytes := put [] 1; let b : Bytes := put a 2; put [] (len a * 10 + len b)
+=== g_puts | 05
+def m (x : List UInt8) : List UInt8 := puts (puts [] "ab") "cd"
+=== g_puts_empty | 05
+def m (x : List UInt8) : List UInt8 := puts [] ""
+=== g_puts_esc | 05
+def m (x : List UInt8) : List UInt8 := puts [] "\t\r\n\"\\"
+=== l_order | 010203,
+def s : List UInt8 → UInt64
+  | [] => 0
+  | b :: t => b.toUInt64 + 2 * s t
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== l_swaparm | 010203
+def s : List UInt8 → UInt64
+  | b :: t => b.toUInt64 + 2 * s t
+  | [] => 0
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== l_twice | 0102
+def s : List UInt8 → UInt64
+  | [] => 1
+  | _ :: t => s t + s t
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== l_matchform | 0102
+def s (x : List UInt8) : UInt64 := match x with
+  | [] => 1
+  | _ :: t => 1 + s t
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== l_namex | 0102
+def s : List UInt8 → UInt64
+  | [] => 1
+  | x :: s => x.toUInt64 + 1
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== l_const_nil | 0102
+def nil : UInt64 := 4
+def s : List UInt8 → UInt64
+  | nil => 1
+def m (x : List UInt8) : List UInt8 := put [] (s x)
+=== l_extra | 0102
+def s : List UInt8 → UInt64 → UInt64
+  | [], a => a
+  | b :: t, a => s t (a * 10 + b.toUInt64)
+def m (x : List UInt8) : List UInt8 := put [] (s x 100)
+=== l_copy | 010203,
+def g (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  match x with
+  | [] => o
+  | b :: t => g t (put o (b.toUInt64 + 1))
+def m (x : List UInt8) : List UInt8 := g x []
+=== w_fuel | 05
+def f : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => f n (a * 2 + 1)
+def m (x : List UInt8) : List UInt8 := put [] (f 3 0)
+=== w_stepfirst | 05
+def f : Nat → UInt64 → UInt64
+  | n + 1, a => f n (a * 2 + 1)
+  | 0, a => a
+def m (x : List UInt8) : List UInt8 := put [] (f 3 0)
+=== w_twice | 05
+def f : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => f n (f n a * 3)
+def m (x : List UInt8) : List UInt8 := put [] (f 3 1)
+=== w_nested | 05
+def i : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => i n (a + 1)
+def o : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => o n (i 10 a)
+def m (x : List UInt8) : List UInt8 := put [] (o 3 0)
+=== w_counter_changed | 05
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, i, a => a
+  | n + 1, i, a => if i < 5 then f n (i + 2) (a + i) else a
+def m (x : List UInt8) : List UInt8 := put [] (f 9 0 0)
+=== w_param_order | 05
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, a, b => a * 10 + b
+  | n + 1, a, b => f n b a
+def m (x : List UInt8) : List UInt8 := put [] (f 3 1 2)
+=== w_fuel_if | 05
+def f (n : Nat) : UInt64 := if n == 0 then 4 else 5
+def m (x : List UInt8) : List UInt8 := put [] (f 3)
+=== w_deep | 05
+def f : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => 1 + f n a
+def m (x : List UInt8) : List UInt8 := put [] (f 100000 0)
+=== n_addwrap | 05
+def m (x : List UInt8) : List UInt8 := put [] (18446744073709551615 + rd x 0)
+=== n_mulwrap2 | 05
+def m (x : List UInt8) : List UInt8 := put [] ((rd x 0 <<< 62) * 3)
+=== n_subwrap | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 - 18446744073709551615)
+=== n_div0 | 05
+def m (x : List UInt8) : List UInt8 := put [] (18446744073709551615 / (rd x 0 - 5))
+=== n_mod0 | 05
+def m (x : List UInt8) : List UInt8 := put [] (18446744073709551615 % (rd x 0 - 5))
+=== n_shl64 | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 <<< 64)
+=== n_shr69 | 05
+def m (x : List UInt8) : List UInt8 := put [] ((18446744073709551615 : UInt64) >>> 69)
+=== n_shlwrapamt | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 <<< (rd x 0 - 6))
+=== n_lt_unsigned2 | 05
+def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 - 6 < 0 then 1 else 2)
+=== n_neg | 05
+def m (x : List UInt8) : List UInt8 := put [] (- rd x 0)
+=== n_compl | 05
+def m (x : List UInt8) : List UInt8 := put [] (~~~ rd x 0)
+=== n_neg_prec | 05
+def m (x : List UInt8) : List UInt8 := put [] (- rd x 0 % 7)
+=== n_sub_neg | 05
+def m (x : List UInt8) : List UInt8 := put [] (10 - - rd x 0)
+=== n_lead0 | 05
+def m (x : List UInt8) : List UInt8 := put [] (010 + rd x 0)
+=== n_under2 | 05
+def m (x : List UInt8) : List UInt8 := put [] (1__000 + rd x 0)
+=== n_hexbig | 05
+def m (x : List UInt8) : List UInt8 := put [] (0xFFFFFFFFFFFFFFFF + rd x 0)
+=== n_hexover | 05
+def m (x : List UInt8) : List UInt8 := put [] (0x1FFFFFFFFFFFFFFFF + rd x 0)
+=== n_prec_and_add | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 &&& 3 + 4)
+=== n_prec_or_xor | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 ||| 1 ^^^ 7 &&& 12)
+=== n_and_eq | 05
+def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 &&& 4 == 4 then 1 else 2)
+=== n_const_expr | 05
+def k : UInt64 := 0 - 1
+def m (x : List UInt8) : List UInt8 := put [] (k + rd x 0)
+=== n_const_div | 05
+def k : UInt64 := 7 / 0
+def m (x : List UInt8) : List UInt8 := put [] (k)
+=== n_ascr | 05
+def m (x : List UInt8) : List UInt8 := put [] ((300 : UInt64) + rd x 0)
+=== c_doc | 05
+/-- doc -/
+def m (x : List UInt8) : List UInt8 := put [] 1
+=== c_docdoc | 05
+/-- doc -/
+/-- doc -/
+def m (x : List UInt8) : List UInt8 := put [] 1
+=== c_moddoc | 05
+/-! doc -/
+def m (x : List UInt8) : List UInt8 := put [] 1
+=== c_attr | 05
+@[inline]
+def m (x : List UInt8) : List UInt8 := put [] 1
+=== c_in_string | 05
+def m (x : List UInt8) : List UInt8 := puts [] "/-"
+=== c_after_minus | 05
+def m (x : List UInt8) : List UInt8 := put [] (5 --1
+)
+=== c_block_glue | 05
+def m (x : List UInt8) : List UInt8 := put [](/-c-/rd/-c-/x/-c-/0)
+=== c_line_split | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0--c
+)
+=== c_slashdash_eq | 05
+def m (x : List UInt8) : List UInt8 := put [] 1 /-/ -/
+=== nm_prime | 05
+def m (x : List UInt8) : List UInt8 := put [] (let a' : UInt64 := 1; let a'' : UInt64 := a' + 1; a'')
+=== nm_let_vs_def | 05
+def k : UInt64 := 100
+def m (x : List UInt8) : List UInt8 := put [] (let k : UInt64 := 1; k)
+=== nm_let_self | 05
+def k : UInt64 := 100
+def m (x : List UInt8) : List UInt8 := put [] (let k : UInt64 := k + 1; k)
+=== nm_param_vs_def | 05
+def k : UInt64 := 100
+def g (k : UInt64) : UInt64 := k
+def m (x : List UInt8) : List UInt8 := put [] (g 3)
+=== nm_section | 05
+section
+def g (a : UInt64) : UInt64 := a
+end
+def m (x : List UInt8) : List UInt8 := put [] (g 1)
+=== nm_rd_def | 05
+def rd (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0)
+=== nm_ns_inner | 05
+namespace N
+def g (a : UInt64) : UInt64 := a
+end N
+def m (x : List UInt8) : List UInt8 := put [] (g 1)
+=== y_cont | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := rd x 0
+      + 1
+  put [] a
+=== y_cont_less | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := rd x 0
+ + 1
+  put [] a
+=== y_app_same | 05
+def g (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := g
+  (rd x 0)
+  put [] a
+=== y_app_next | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := rd x 0
+  (put [] a)
+=== y_app_eat | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : List UInt8 := put [] 1
+   put a 2
+  put a 3
+=== y_minus_line | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := 10
+  let b : UInt64 := a
+  - 1 |> put []
+=== y_zero_col | 05
+def m (x : List UInt8) : List UInt8 :=
+put [] 1
+=== y_let_body_left | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := 1
+put [] a
+=== y_let_less | 05
+def m (x : List UInt8) : List UInt8 :=
+    let a : UInt64 := 1
+  put [] a
+=== y_if_else2 | 05
+def m (x : List UInt8) : List UInt8 :=
+  if rd x 0 == 5 then put [] 1
+  else
+  let a : UInt64 := 2
+  put [] a
+=== y_nested_if | 05
+def m (x : List UInt8) : List UInt8 :=
+  if rd x 0 == 5 then
+    if rd x 0 == 6 then put [] 1
+  else put [] 2
+  else put [] 3
+=== y_match_nest_flat | 05
+def m (x : List UInt8) : List UInt8 :=
+  match rd x 0 with
+  | 5 =>
+  match rd x 0 with
+  | 6 => put [] 1
+  | _ => put [] 2
+  | _ => put [] 3
+=== y_match_nest_flat2 | 05
+def m (x : List UInt8) : List UInt8 :=
+  match rd x 0 with
+  | 6 => put [] 3
+  | _ =>
+  match rd x 0 with
+  | 5 => put [] 1
+  | _ => put [] 2
+=== y_match_let_arm3 | 05
+def m (x : List UInt8) : List UInt8 :=
+  let v : UInt64 := match rd x 0 with
+    | 4 => 1
+    | _ => 3
+  + 1
+  put [] v
+=== y_let_bar | 05
+def m (x : List UInt8) : List UInt8 :=
+  let a : UInt64 := 1 |||
+  2
+  put [] a
+=== y_oneline_defs | 05
+def g : UInt64 := 1 def h : UInt64 := 2 def m (x : List UInt8) : List UInt8 := put [] (g + h)
+=== y_indented_def | 05
+  def g : UInt64 := 1
+def h : UInt64 := 2
+    def m (x : List UInt8) : List UInt8 := put [] (g + h)
+=== y_def_eats | 05
+def g (a : UInt64) : UInt64 := a
+def k : UInt64 := g
+5
+def m (x : List UInt8) : List UInt8 := put [] k
+=== y_def_eats2 | 05
+def g (a : UInt64) : UInt64 := a
+def k : UInt64 := g 5
+- 1
+def m (x : List UInt8) : List UInt8 := put [] k
+=== dedent_match | 05
+def m (x : List UInt8) : List UInt8 :=
+  let v : UInt64 := match rd x 0 with
+    | 5 => 10
+    | _ => 30
+  + 1
+  put [] v
+=== dedent_if | 05
+def m (x : List UInt8) : List UInt8 :=
+  let v : UInt64 := if rd x 0 == 5 then 10
+    else 30
+  + 1
+  put [] v
+=== dedent_let | 05
+def m (x : List UInt8) : List UInt8 :=
+  let v : UInt64 := if rd x 0 == 5 then 10 else 30
++ 1
+  put [] v
+=== col0_more | 05
+def g (a : UInt64) : UInt64 := a
+def k : UInt64 := g 5
+- 1
+def m (x : List UInt8) : List UInt8 := put [] k
+=== col0_more2 | 05
+def k : UInt64 := 40
+* 2
+def m (x : List UInt8) : List UInt8 := put [] k
+=== ns_main | 05
+namespace Fz1
+def m (x : List UInt8) : List UInt8 := put [] 1
+end Fz1
+=== big_hex | 05
+def m (x : List UInt8) : List UInt8 := put [] (0x100000000000000000005 + rd x 0)
+=== big_pat | 05
+def m (x : List UInt8) : List UInt8 := put [] (match rd x 0 with | 18446744073709551621 => 1 | _ => 2)
+=== lost_put | 05
+def m (x : List UInt8) : List UInt8 := let o : List UInt8 := put [] 1; let p : List UInt8 := put o 2; o
+=== seq_puts | 05
+def m (x : List UInt8) : List UInt8 := let o := put [] 1; let o := put o 2; let o := put [] 3; o
+=== neg_one | 05
+def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 < -1 then 1 else 2)
+=== shift_c | 05
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 >>> 1 + 1)
+=== skip_let | 05
+def g : Nat → List UInt8 → Bytes → Bytes
+  | 0, x, o => o
+  | n + 1, x, o => g n x (put o 1)
+def l (o : Bytes) : UInt64 := len o
+def m (x : List UInt8) : List UInt8 := let k : UInt64 := l (g 100000000 x []); put [] 1
+=== deep_crash | 05
+def f : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => 1 + f n a
+def m (x : List UInt8) : List UInt8 := put [] (f 3000000 0)
