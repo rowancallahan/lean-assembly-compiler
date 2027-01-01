@@ -3,7 +3,7 @@
 
 Kernel in EL1, programs in EL0, one processor, QEMU `virt`. The decision is
 `../restricted/Box/Program.lean`, unchanged, compiled by nano (`decide.sh`). The plan for the proof:
-`PLAN_PROOF.md`.
+`PLAN_PROOF.md`, with a trial on the Sail ARM model in `trial/`.
 
     apt-get install qemu-system-arm qemu-user-static gcc-aarch64-linux-gnu      # no Lean needed
     ./run.sh            the ordinary program
