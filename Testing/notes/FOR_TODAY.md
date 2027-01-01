@@ -30,6 +30,19 @@ Read and run against keep_round1_nat4, Lean 4.37, B2.bin 722,044 bytes. **M** me
 A structure's fields count as words among the 250 names, as FOR.md says. Found beside it: an operator right behind a `Nat` field is refused (`p.r + 1`; `1 + p.r` and `let k : Nat := p.r; k + 1` work). Never a wrong
 value. One condition in `TypSpec.oper`, `s0.c = 1`; it belongs to step 1, because the state will have `Nat` fields.
 
+**The trial rules write this shape now** (Testing/nano/loops/DoTrial.lean, 2027-01-01). Lean 4.37, all numbers M:
+
+| set | Lean takes | the rules take | wrong | nano's term of the rewritten text proved (proof tool) | proved equal to the program with `for`, for ALL inputs |
+|---|--:|--:|--:|--:|--:|
+| `trap` | 19 | 16 | 0 | 16 of 16 | 16 of 16 |
+| `small`, every 4th | 4,670 | 2,003 | 0 | **2,003 of 2,003** (old shape: 32 of 778 accepted) | every 40th: **207 of 207** |
+| `rand`, every 100th | 366 | 333 | 0 | every 40th: 334 of 334 | 230 of 234; 99 with `for x in array` left out |
+
+* **The proof that the two programs are equal is automatic:** tactic `loops_eq` (LoopsEq.lean), `loops.py .. ` with PROVE=1. The 4 left: 1 runs out of time, 1 has a loop in a loop in a loop, 2 not looked at. None is known to be false; the values agree.
+* **What the rules refuse** is nearly all statements behind a `break`, `continue` or `return`, which never run.
+* **nano has no `.toUInt64`, no arrays yet:** the first is a small def in these tests, programs with arrays are left out (298 of `rand`).
+* More rules found on the way: `⟨x, n + 1⟩` and `l (5 - 1) ..` are refused, a name in front works (`let k : Nat := n + 1; ⟨x, k⟩`); `Option (UInt64)` with brackets is refused, `Option UInt64` works.
+
 ## Is the term still the one that Lean makes of `for`?
 **No, and it would not be with a tuple either:** Lean's term has `forIn` in it, nano's a hidden def with fuel. What must hold is that the two are EQUAL, and that is shown in Lean:
 * **For every loop, once (P):** `hidden_loop` in Testing/nano/loops/HiddenLoop.lean: a def that does in each round what Lean's body does is Lean's loop, whatever it returns, tuple or structure. With `for_range` that is Lean's `for`.
@@ -44,7 +57,7 @@ value. One condition in `TypSpec.oper`, `s0.c = 1`; it belongs to step 1, becaus
 Until both can do it, loops have only tests by value. I would not call them done before `terms` covers them.
 
 ## Order
-1. The trial rules write the new shape; `loops.py` also asks nano, not only Lean, and gives the proof by `hidden_loop` for a part of the programs. Nothing is built before `small`, `trap` and `rand` are through both.
+1. The trial rules write the new shape; `loops.py` also asks nano (NANO=1) and proves the two programs equal (PROVE=1). **Done for the samples above;** the full sets are to be run once before the stage is built.
 2. FOR.md's step 1 (`Id.run do`, `let mut`, `x := e`, `if` without `else`) with the repair for `Nat` fields, **and** step 2 (`for i in [a:b]`) in one go: step 1 alone runs nearly no program of ours.
 3. `break` and `continue`, then `return`: together 549 of svg's 740 loops.
 4. `for x in v` when MEMORY-SHARE's arrays are in.

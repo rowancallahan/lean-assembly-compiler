@@ -148,3 +148,5 @@ Testing/targets_svg/main_path.py | tool | counts what lean-svg needs (TARGETS_SV
 Testing/targets_svg/ran.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
 Testing/targets_svg/table.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
 Testing/targets_svg/today.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/nano/loops/DoTrial.lean | tool | TRIAL rules for `for` and `let mut`, no part of the compiler yet (FOR_TODAY.md); loops.py runs them
+Testing/nano/loops/loops.py | tool | tests the trial rules for loops, no part of the compiler yet (FOR_TODAY.md); becomes a step with the stage
