@@ -142,8 +142,10 @@ def _(): return [path()] if R.random() < .97 else [], [], b""
 def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc"), ("-Q",)) + ["-"] * (R.random() < .1), [data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0\1\200"]) for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
 @tool("head")
 def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())]), ("-Q",)) + ["-"] * (R.random() < .1), [data() for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data()
-@tool("tail")
-def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
+@tool("tail", lambda a, f: (["sh", "-c", 'tail -n "$1" | tac', "sh", a[2]] if "-n" in a else ["tac"]) if a[:1] == ["-r"] else ["tail"] + a + f)
+def _():
+    if R.random() < .2: return ["-r"] + (["-n", count()] if R.random() < .6 else []), [], data()  # -r: POSIX.1-2024, the GNU one has tac
+    s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")
 def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
 def tabs(): return data([b"a \t\n", b"  \tab\b\n", b"a  \n", bytes(range(256)), b" a\r\t\b"])
