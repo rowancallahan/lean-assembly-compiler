@@ -409,7 +409,8 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
 
 /-- `d` is where box.S is entered on the way down, and every way on gets to `Q` -/
 def Door (v : Driver) (u : Setup) (Q : Mc → Prop) (d : Mc) : Prop :=
-  (∃ s, AtDown s d.s) ∧ Path image (Step image v u.blocks) Q d
+  (∃ a p w, MStart d.s a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64 p w ∧
+    (a.x 1).toNat % 4 = 0) ∧ Path image (Step image v u.blocks) Q d
 
 /-- `again_k` for one side, by way of box.S's door -/
 theorem door_k (fit : Fits image u) {x c : Mc} (b : Boot image u program x)
@@ -420,9 +421,14 @@ theorem door_k (fit : Fits image u) {x c : Mc} (b : Boot image u program x)
         Reach image v u.blocks x d) s := by
   have nu : ¬ User c.s := not_user_of_priv at_.2
   have down : ∀ s', AtDown c.s s' → Path image (Step image v u.blocks)
-      (fun d => (∃ s, AtDown s d.s) ∧ Path image (Step image v u.blocks) (InUser u x.disk) d)
+      (fun d => (∃ a p w, MStart d.s a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64 p w ∧
+        (a.x 1).toNat % 4 = 0) ∧ Path image (Step image v u.blocks) (InUser u x.disk) d)
       { c with s := s', round := c.round + 1 } := fun s' d =>
-    .here _ ⟨⟨_, d⟩, into_box_gen (v := v) (blocks := u.blocks) closed_path top fit d
+    have door : ∃ a p w, MStart s' a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64 p w ∧
+        (a.x 1).toNat % 4 = 0 := by
+      obtain ⟨a, p, vals, -, -, start, ax, -⟩ := at_start_of_box top d
+      exact ⟨a, _, vals, start, by rw [show a.x 1 = ip 27 by rw [ax]; exact d.ra]; decide +kernel⟩
+    .here _ ⟨door, into_box_gen (v := v) (blocks := u.blocks) closed_path top fit d
       { c with s := s', round := c.round + 1 } top.disk (fun y h _ _ _ _ _ => .here y h)⟩
   have h := to_down_gen (v := v) (blocks := u.blocks) closed_path top down
   refine ⟨h.1, fun s st => ?_⟩

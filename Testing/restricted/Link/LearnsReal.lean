@@ -9,8 +9,7 @@ steps are not logged.
 HOW LONG A PROGRAM IDLES MAY DIFFER between the two machines: a log may hold clock values that no
 instruction saw (`skip`).
 
-`ShowsSameReal` is proved. `LearnsNothingReal` is CONDITIONAL on `Second` below, which follows
-from `Walk` (Link/Second.lean); `Walk` is not proved. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
+PROVED: `learns_nothing_real` (Link/Walk.lean). `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
 `ClockReal.Simulates` alone would not be enough: it does not keep the log. -/
 import Clock.Real
 import Restricted.AlikeStatement

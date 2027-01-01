@@ -21,6 +21,7 @@ def Clocked (r : Mc) : Prop := ∀ q ∈ clockRegs, r.s.regs.contains q = true
 like (by choosing the clock that box.S reads). -/
 def Walk (v : Driver) (u : Setup) : Prop :=
   ∀ program m0 (Q : Mc → Prop) (d x : Mc) (c : BitVec 64), Fits image u → Boot image u program m0 →
+    (∀ q ∈ clockRegs, m0.s.regs.contains q = true) →
     Reach image v u.blocks m0 d → Door v u Q d → Inv x d → (∀ z, Q z → User z.s) →
     ∃ x' y, Q y ∧ RanReal image v u.blocks x [] x' ∧ Inv x' y ∧
       x'.s.regs.get? .mtimecmp = some c ∧ Clocked x'
@@ -443,7 +444,8 @@ variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   [LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + winSize)]
   {v : Driver} (good : v.Good) {u : Setup} {program : List UInt8} {m0 m0' : Mc}
   (fit : Fits image u) (starts : TwoStarts image u program m0 m0') (walk : Walk v u)
-include good fit starts walk
+  (clocks' : ∀ q ∈ clockRegs, m0'.s.regs.contains q = true)
+include good fit starts walk clocks'
 
 /-- what is wanted of the second run from `x'` -/
 def Goes (v : Driver) (blocks : UInt64) (x' : Mc) (l : List (Option Tick)) (pl : Place) : Prop :=
@@ -455,7 +457,7 @@ def Main (v : Driver) (u : Setup) (m0 m0' : Mc) (pl : Place) (b : List (Option T
     x'.s.regs.get? .mtimecmp = x.s.regs.get? .mtimecmp → Clocked x' →
     RanReal image v u.blocks x b z → atM z.s (pl.addr image) → Goes v u.blocks x' b pl
 
-omit good fit starts walk in
+omit good fit starts walk clocks' in
 theorem Goes.after {blocks : UInt64} {x' y' : Mc} {a b : List (Option Tick)} {pl : Place}
     (r : RanReal image v blocks x' a y') (g : Goes v blocks y' b pl) :
     Goes v blocks x' (a ++ b) pl := by
@@ -517,7 +519,7 @@ theorem after_round (pl : Place) (l : List (Option Tick))
     obtain ⟨_, _, _, ran, _⟩ := h.1.way
     exact ran.user
   obtain ⟨x2, y', q', run'', i2, al, has⟩ :=
-    walk program m0' _ d xd c fit starts.boot' rd door.1 idd qu
+    walk program m0' _ d xd c fit starts.boot' clocks' rd door.1 idd qu
   have at_ : AtK u v m0 m0' y y' :=
     at_of good fit starts Restricted.Kernel.next_start E q q'
   have goes := rec l (Nat.le_refl _) y y' xy x2 z at_ iy i2 (al.trans hc.symm) has run2 h
@@ -563,7 +565,7 @@ theorem main_round (pl : Place) : ∀ n (l : List (Option Tick)), l.length = n �
     obtain ⟨v0, xv, q, -, iv, run2⟩ := along_real good fit starts.boot P x2 z b rw_ i2 rest
       (arrived_of pl h)
     obtain ⟨v0', xv', q', -, iv', run2'⟩ := drive good fit starts.boot' P' x2' rw_' i2'
-    have goes := after_round good fit starts walk pl b
+    have goes := after_round good fit starts walk clocks' pl b
       (fun b' le => ih b'.length (by omega) b' rfl) (fin _ _ q q') iv iv' run2 h
     rw [eq]
     have := Goes.after ((Stretch.ran (v := v) (blocks := u.blocks) sc').append run2') goes
@@ -599,13 +601,17 @@ theorem second [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   intro v good u program x x' l y _ p fit t run h _ _
   have starts : TwoStarts image u program (noClock x) (noClock x') :=
     ⟨boot_noClock t.boot, boot_noClock t.boot', t.regs, t.disk⟩
+  have clocks : ∀ q ∈ clockRegs, (noClock x').s.regs.contains q = true := fun q h => by
+    show (((x'.s.regs.insert .mtime 0#64).insert .mcycle 0#64).insert .mip 0#64).contains q = true
+    simp only [clockRegs, List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl | rfl <;> simp [Std.ExtDHashMap.contains_insert]
   obtain ⟨Q, Q', P, P', first⟩ := start_k (v := v) fit starts
   obtain ⟨w, xw, q, -, iw, run2⟩ := along_real good fit starts.boot P x y l .here
     (inv_start t.boot t.mcycle) run (arrived_of p h)
   obtain ⟨w', xw', q', -, iw', run2'⟩ := drive good fit starts.boot' P' x' .here
     (inv_start t.boot' t.mcycle')
-  have goes := after_round good fit starts (walk v good u) p l
-    (fun b _ => main_round good fit starts (walk v good u) p b.length b rfl) (first _ _ q q')
+  have goes := after_round good fit starts (walk v good u) clocks p l
+    (fun b _ => main_round good fit starts (walk v good u) clocks p b.length b rfl) (first _ _ q q')
     iw iw' run2 h
   have := Goes.after run2' goes
   simpa [Goes] using this

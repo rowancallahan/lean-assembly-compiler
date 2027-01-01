@@ -31,3 +31,12 @@ sed -i "s/^      x'.s.regs.get? .mtimecmp = some c ∧ Clocked x'$/      Clocked
 if cmp -s $g $keep2; then echo "PLANT NOT APPLIED: walk"; exit 1; fi
 if lake -f lakefile-link.toml build Link.Second >$log 2>&1; then echo "NOT CAUGHT: walk"; exit 1; fi
 echo "caught: a walk through box.S that leaves the alarm open"; grep -m2 "^error" $log
+# box.S's walk: no later word may store to the timer
+h=Link/Walk.lean
+keep3=$(mktemp); cp $h $keep3
+trap 'cp $keep $f; cp $keep2 $g; cp $keep3 $h; rm -f $keep $keep2 $keep3' EXIT
+cp $keep2 $g
+sed -i 's/k < 78 → 44 ≤ k →$/k < 78 → 43 ≤ k →/' $h
+if cmp -s $h $keep3; then echo "PLANT NOT APPLIED: store"; exit 1; fi
+if lake -f lakefile-link.toml build Link.Walk >$log 2>&1; then echo "NOT CAUGHT: store"; exit 1; fi
+echo "caught: word 43 counted among the words that do not store"; grep -m2 "^error" $log

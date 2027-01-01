@@ -10,6 +10,7 @@ import Link.Learns
 import Link.Witness2
 import Link.LearnsProved
 import Link.Second
+import Link.Walk
 import Clock.Stuck
 import Clock.Induct
 import Clock.Pair

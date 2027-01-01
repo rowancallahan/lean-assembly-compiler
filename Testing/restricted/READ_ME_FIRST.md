@@ -66,28 +66,21 @@ Each line: the claim | how you would notice if it were false.
 7. The Sail model is the processor, one hart. The model's other unspecified functions (floating
    point) may be anything | compare runs with QEMU or a chip (`leanbox/`).
 8. Not covered: how long anything takes, caches.
-9. THE CLOCK STANDS STILL while our own code runs (`Step.time` moves it only while the program
-   runs), also during a driver call (`InitDoes`, `IoGives`, `PutDoes` ask mtime and mcycle to be as
-   before). REAL DRIVERS DO NOT MEET THE CONTRACTS FOR THIS REASON: in QEMU every call fails that
-   one line and passes all others (branch `keep_round1_boxlink`, `real/`). So today the theorems
-   speak of a machine with a stopped clock. Being repaired (`CLOCK_PAGE.md`).
+9. THE CLOCK STANDS STILL, in the theorems named above (`Link.*`), while our own code runs, also
+   during a driver call. REAL DRIVERS DO NOT MEET THEIR CONTRACTS FOR THIS REASON (branch
+   `keep_round1_boxlink`, `real/`). The machine with a running clock and the weaker contracts that
+   real drivers meet is `ClockReal.StepReal`: "learns nothing" (below), `not_stuck_real` and
+   `serves_real` (`Clock/Stuck.lean`) are proved of it.
 10. The processor has EXACTLY these extensions (`misa` = 0x800000000014112F, from nano's
    `Spec/Riscv.lean`). An ordinary processor, and QEMU 8.2, has others.
 11. At start `menvcfg` is 0 (`Boot`). QEMU's default CPU has another value and nothing of ours
    writes it.
-12. (learns nothing only) The two starts have equal registers, clocks and counters too. Two real
-   runs do not.
+12. (`Link.learns` only) The two starts have equal registers, clocks and counters too. Two real
+   runs do not. (`learns_nothing_real` lets `mtime`, `mcycle`, `mip` differ.)
 
-## "Learns nothing" with a moving clock (`Link/LearnsReal.lean`, in work)
-**What holds today.** With a running clock, of two machines that differ only in what the program may
-not read, what one prints begins what the other prints, and where both end a round they end it at
-the same place in the same way (`ClockReal.shows_same_real`). That the second one can always get
-there is proved only with the clock standing still (`Link.learns`).
-
-`shows_same_real` (proved): the two machines show the same bytes and end rounds alike. That the
-second machine can get there (`LearnsNothingReal.both`) is proved from one thing NOT YET PROVED,
-`ClockReal.Walk`: from the entry of box.S's way down, the real machine reaches the program with any
-alarm we like. (`learns_nothing_of_walk`, Link/Second.lean.) What it says less than one might think:
+## "Learns nothing" with a moving clock (`Link/Walk.lean`: `ClockReal.learns_nothing_real`)
+**Proved.** All three clauses, on `ClockReal.StepReal`, where the clock moves before every
+instruction and the drivers may move it. What it says less than one might think:
 * The two runs see the same clock values and the same alarms before each program step. What a
   program can learn from the clock is not covered.
 * How long a program idles may differ between the two machines.
