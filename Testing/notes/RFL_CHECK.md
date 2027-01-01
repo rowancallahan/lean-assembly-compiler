@@ -131,5 +131,7 @@ proved here.
 `trialexport`'s `m_on_<T>` as written does depend on the reading rules (`NoCap`, `compileC`: about 5,800 lines of Nano/Lexer
 and Nano/Parser), so "Spec/ only" is wrong for it.
 
-Status: `Last.lean` compiles (generic); its RISC-V instance in `check.sh` has not been run (needs the Sail model). ARM and
-x86-64 are not written into `check.sh`.
+Status: run on RISC-V with the Sail model for `true.lean` and `upper.lean` (pages in `Testing/rflcheck/pages/`, lines in
+`CHECKED.md`; about 15 s per program once the model is built, which takes 17 min). Closure of the finished theorem, `mC` not
+opened: 5,251 constants, 64,751 lines, of which the Sail model 64,547. Axioms: Lean's 3 and 74 functions the Sail model leaves
+undefined. ARM and x86-64 are not written into `check.sh`; its `trialexport` fallback has not yet succeeded on any program.

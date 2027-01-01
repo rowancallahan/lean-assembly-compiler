@@ -105,8 +105,15 @@ def trust(tsv):
             if mod.split(".")[0] not in ("Init", "Std", "Lean"):
                 names[mod] = names.get(mod, 0) + 1
                 lines.setdefault(mod, set()).update(range(int(a), int(b) + 1) if a != "0" else ())
-    return [f"  {mod:32} {names[mod]:5} constants {len(lines[mod]):5} lines" for mod in sorted(names)] + [
-        f"  total {sum(names.values())} constants, {sum(map(len, lines.values()))} lines; the compiler mC is not opened"]
+    model = [m for m in names if m.split(".")[0] in ("LeanRV64D", "Sail")]
+    row = lambda what, ms: f"  {what:44} {sum(names[m] for m in ms):5} constants {sum(len(lines[m]) for m in ms):6} lines"
+    return [row(m, [m]) for m in sorted(names) if m not in model] + [
+        row(f"the processor model (LeanRV64D, Sail; {len(model)} files)", model), row("total, the compiler mC not opened", list(names))]
+
+def axioms(names):
+    lean = [a for a in names if a in ("propext", "Classical.choice", "Quot.sound")]
+    return f"axioms: {', '.join(lean)}; and {len(names) - len(lean)} functions that the Sail model declares without a definition (floating point, " \
+        "reservations, terminal output, random bits), all among the axioms of nano's own theorem (rfl/Final.lean lists them)"
 
 def module_reads(module):
     return "User.reads" if module == "Check" else "NanoUser.nano.reads"
@@ -150,7 +157,7 @@ def main(program, out):
     page += proof[1] if proof else ["  NOT CHECKED: neither rfl, nor rfl after rewriting, nor Testing/trialexport proves the text (see the logs)"]
     page += ["", "2. Every run of the code ends with the answer or a named error:"]
     if top:
-        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1]), "",
+        page += [top[0].rstrip(), "", axioms(top[1]), "",
                  "To trust what it says, read the definitions of the statement (closure of the finished theorem, mC not opened):", *top[2]]
     else:
         page += ["  NOT CHECKED: no theorem on the processor" + ("" if proof and code else " (see above)")]
@@ -159,7 +166,7 @@ def main(program, out):
     page += ["", "BELIEVED, not proved here",
              "* the processor model (Sail's RISC-V model, as Spec/Riscv uses it) is the processor;",
              "* the file's bytes are `mC` of the text. Checked only by running nano (B2.bin on the C interpreter nanorun) twice and",
-             "  comparing, which catches a run that is not deterministic, not a wrong compiler. The self-compilation theorem is about B2.",
+             "  comparing, which catches a run that is not deterministic, not a wrong compiler.",
              "  On x86-64 this link is proved in the kernel for two programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here)."]
     if code and proof:
         page += ["", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]

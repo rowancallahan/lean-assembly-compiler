@@ -1,0 +1,56 @@
+PROGRAM  Testing/programs/cli/tools/true.lean
+LABEL    PROVED BY RFL
+text     sha256 8f5695aaca845bd401a0db61b1f0815ea17bd251ccdc3ba69db5bfab3495b0fc  (102 bytes: Testing/programs/cli/tools/true.lean)
+code     riscv sha256 c43a4b9e4b131b207cc3e1984ab9cc66d998d010dcad4811821878d02e46fcc9  (724 bytes; nano: B2.bin 8bb190a32aaa)
+
+THE TEXT
+-- true: exit status 0.
+-- stdin: no
+-- status: first
+def m (x : List UInt8) : List UInt8 := put [] 0
+
+PROVED, in Lean's kernel
+
+1. nano reads each def of the text as Lean does:
+  m                    rfl
+
+2. Every run of the code ends with the answer or a named error:
+/-- **answer or a named error**: if `code` is what the compiler makes of `src`, every correctly started run of `code` ends in one of
+* too little work memory (status −1);
+* the answer `m input` in the output block (status 0; 1 if the answer is empty);
+* the answer is longer than the output block (status −3).
+Nano's own size limit (status −2) does not occur. `StopsWith` / `EndsWith` say that nothing else in memory changed.
+It does NOT say which runs get the answer. -/
+def AnswerOrError (M : Machine) (loaded : M.State → Call → List UInt8 → List UInt8 → Prop) (gen : List UInt8 → List UInt8)
+    (src : List UInt8) (m : List UInt8 → List UInt8) : Prop :=
+  ∀ (code input : List UInt8) (start : M.State) (call : Call),
+    gen src = code → code ≠ [] → StartCorrect M start call code input → loaded start call code input →
+    (∃ finish, StopsWith M oomFlag start call finish) ∨
+    (((m input).length ≤ call.outputLength) ∧ (∃ finish, EndsWith M start call (m input) finish)) ∨
+    ((call.outputLength < (m input).length) ∧ (∃ finish, StopsWith M roomStatus start call finish))
+
+theorem answer : Rfl.AnswerOrError riscv (fun _ _ _ _ => True) mC User.src User.m
+
+axioms: Classical.choice, Quot.sound, propext; and 74 functions that the Sail model declares without a definition (floating point, reservations, terminal output, random bits), all among the axioms of nano's own theorem (rfl/Final.lean lists them)
+
+To trust what it says, read the definitions of the statement (closure of the finished theorem, mC not opened):
+  Check                                            2 constants      2 lines
+  Final                                            1 constants      2 lines
+  Last                                             1 constants     13 lines
+  Nano.Main.CleanStop                              3 constants     27 lines
+  Nano.Main.SemDefs                                1 constants      4 lines
+  Spec.Alloc                                       2 constants      5 lines
+  Spec.Machines                                   14 constants     24 lines
+  Spec.Riscv                                       4 constants     21 lines
+  Spec.RiscvMachine                               12 constants     33 lines
+  Spec.Top                                        40 constants     73 lines
+  the processor model (LeanRV64D, Sail; 119 files)  5171 constants  64547 lines
+  total, the compiler mC not opened             5251 constants  64751 lines
+
+BELIEVED, not proved here
+* the processor model (Sail's RISC-V model, as Spec/Riscv uses it) is the processor;
+* the file's bytes are `mC` of the text. Checked only by running nano (B2.bin on the C interpreter nanorun) twice and
+  comparing, which catches a run that is not deterministic, not a wrong compiler.
+  On x86-64 this link is proved in the kernel for two programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here).
+
+TEST (one run, not a theorem): input b'hello world\nb a\n', 16 MB: status 0, answer b'\x00'
