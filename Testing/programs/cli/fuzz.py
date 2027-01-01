@@ -165,8 +165,8 @@ def asa(a, f, i):  # no such program here: written from the text of the standard
 def _(): return bad([]), [], data([b"01+ \n", b"01+ a\n", b"01+ abc\n\n", b"\n+"])
 @tool("cksum")
 def _(): return bad([], ["-Q"]), [data() for _ in range(R.choice([0, 0, 1, 2, 3]))], data()
-@tool("strings", lambda a, f: ["strings", "-a"] + a)
-def _(): return bad(some("-a") + (val("-n", R.choice(["1", "2", "3", "7", "0"])) if R.random() < .7 else []), ["-Q"]), [], data([bytes(range(256)), b"ab \t\0", b"abcd~\x7f \n\r", b"abcdefgh\n"])
+@tool("strings", lambda a, f: ["bash", "-c", 'set -o pipefail; strings -a "$@" | sed "s/^ *//"', "sh"] + a if any(w.startswith("-t") for w in a) else ["strings", "-a"] + a)  # POSIX writes the place without padding
+def _(): return bad(some("-a") + (val("-n", R.choice(["1", "2", "3", "7", "0"])) if R.random() < .7 else []) + (val("-t", R.choice(["d", "o", "x", "d", "o", "x", "q"])) if R.random() < .4 else []), ["-Q"]), [], data([bytes(range(256)), b"ab \t\0", b"abcd~\x7f \n\r", b"abcdefgh\n"])
 def cutlist(): return ",".join(R.choice(["1", "2", "3", "1-2", "2-4", "3-", "-2", "5", "2-2", "7-9", "10-", "1-"] + ["0", "3-1", "-", "", "a", "1-2-3", "1 3"] * (R.random() < .1)) for _ in range(R.randint(1, 3)))
 @tool("cut")
 def _():
