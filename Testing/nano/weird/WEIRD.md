@@ -1,3 +1,29 @@
+# Round five: only new texts (SPEC_DIFF.md, con-leche's main theorem, the Box, the list syntax)
+
+State: branch `keep_round1_weird2` with `keep_round1_extras` merged in, 2027-01-01. Attacked the four texts named: `Testing/notes/SPEC_DIFF.md` (`keep_round1_optionbuild`), `Testing/notes/conleche/STATEMENT.md` (`keep_round1_memory`, `09f4dec02`), `Testing/restricted/Box/Interface.lean` (`keep_round1_restricted`), and the list syntax at `7c6dc6945`. Four, not ten — the fourth (G4) did not reach a Lean proof and says so. Strangest first.
+
+| | What | Shown by | Proposal |
+|---|---|---|---|
+| G1 | **`CompileCorrect` and `CompileReports` never apply to the same run, so neither forbids a correct compiler from lying on the status register.** `CompileCorrect`'s only word on the status register is `≠ oomFlag`; it pins the output bytes and the length register exactly, but not the status value itself. `CompileReports` forces status to `outputFlag` (-3) only when the output does **not** fit the block — the opposite of `CompileCorrect`'s own hypothesis. So on a run where the output does fit and is written byte for byte correctly, a compiler may still set status to -3 ("output too long"), and both theorems hold. A caller that treats -3 as failure throws away a right answer that was sitting in the output block all along, exactly as the length register said | reading, `Spec/Alloc.lean:132-151` beside `SPEC_DIFF.md` §3. Not proved for a real compiler: the one proof technique that works for an arbitrary program type (`any_code`'s "claims more memory than exists") is vacuous here too, and does not show a compiler that truly computes anything; a genuine witness needs a named real compiler, which this round did not build | **repair in the specification**: add a success value (say, status = 0) to `CompileCorrect`'s own conclusion. Standing "beside" `CompileReports` is not enough, since their hypotheses are opposites |
+| G2 | **nano's new list-literal syntax refuses an expression that the identical value, spelled one way over, runs clean — and Lean accepts the refused spelling outright.** `[0 - 1]` (no type ascription) is refused by nano. `[(0:UInt8) - 1]` and `put [] (0 - 1)` are both accepted, by nano and by Lean, and both give `0xFF`. Lean also accepts the bare `[0 - 1]` (the element type comes from `m`'s own return type) | run, `weird.py` on `neg_lit` / `neg_lit2` / `neg_put` (below) | **repair in nano**: the list-literal elaborator should accept what a function argument of the same element type accepts; failing that, say why it refuses (as S1 already asked for refusals in general), not go silent |
+| G3 | **The Box's Promise permits a box that serves nothing at all.** A decision that always answers `.stop` — never reads, never writes, never prints; the program halts at its very first system call — keeps the Promise in full: trivially inside every window, memory never changes size, the disk never changes, and the run cannot depend on anything since it depends on nothing. Only `Serves` asks that a call does what it says; the Promise alone is silent on that, exactly where the owner's own note says "prints any address" already slips through | proof, `stopper_keeps_promise`, `Testing/nano/weird/BoxPromise.lean` (axioms: `propext`, no `sorry`) | allow, with a note: say plainly that the Promise is a safety bound, not a service guarantee, everywhere it alone is sent to a restricted reader |
+| G4 | **Whether `MainIs` can hold for an empty reason is not settled by this round.** `STATEMENT.md` asks `IsModel` of the model for every constant, but nothing in its own words (the only con-leche text available here; `IsModel.lean` itself is not in this worktree) rules out a degenerate one-point model answering every type and name alike — which would make `MainIs` hold for every candidate output at once, a case `out_unique` is supposed to close. The other three cases the owner named (an `eval` on a name outside `Consts`; a program with no `m`, presumably already excluded by `emitXs`; `m` of a type nano reads loosely, per `STATEMENT.md`'s own point 4) are equally plausible and equally unread | reading, `Testing/notes/conleche/STATEMENT.md` only; con-leche's own `IsModel.lean`/`ConLeche/` is not in this worktree, so this is not a finding yet | open question: read `IsModel`'s recursor/constructor clauses (and `out_unique`'s proof) before saying this is a hole or closed |
+
+The list cases, run against nano and Lean:
+```
+=== neg_put | 00
+def m (x : List UInt8) : List UInt8 := put [] (0 - 1)
+=== neg_lit | 00
+def m (x : List UInt8) : List UInt8 := [0 - 1]
+=== neg_lit2 | 00
+def m (x : List UInt8) : List UInt8 := [(0:UInt8) - 1]
+```
+`neg_put`: SAME, `0xFF`. `neg_lit2`: SAME, `0xFF`. `neg_lit`: nano refuses; Lean does not (no error printed).
+
+Tried and found nothing new: `::`/`++` mixed with `rd`'s `UInt64` result refuses on both sides (a type mismatch, not a surprise); `[300, 256, 255]` (wrapping numerals inside a literal) is accepted and SAME on both sides, `0x2c00ff` — the same wraparound `put o 256` already showed (round one, B8), just inside `[...]` too.
+
+---
+
 # Round four: the lines that are to enter Spec
 
 State: branch `keep_round1_weird2`, 2026-12-31. Attacked: A5 (`RunsTo`, `StartReturns` with `returnOutside`) and `CompileServes`. All theorems are in `Broken.lean` (no `sorry`). Strangest first.
