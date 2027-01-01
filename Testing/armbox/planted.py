@@ -21,6 +21,9 @@ P = [  # (what, text in adapter.S, put in its place, a test that must catch it)
  ("interrupt mask left to EL0", "#define SCTLR 0x30d0181d", "#define SCTLR 0x30d01a1d", "off_msr_daifset_3"),
  ("debug channel left on", "#define MDSCR 0x1000", "#define MDSCR 0", "off_mrs_x2_mdccsr_el0"),
  ("counters left on", "msr pmuserenr_el0, xzr", "mov x0, #0xf\n    msr pmuserenr_el0, x0", "off_mrs_x2_pmccntr_el0"),
+ ("table padded with nop words (the bug once made)", ".fill 512 - WINSIZE / 4096, 8, 0\n    .if . - table1 != 3 * 4096\n    .error \"a page table does not have 512 entries\"\n    .endif", ".balign 4096", "read_past_window"),
+ ("the same, seen in the image", ".fill 512 - WINSIZE / 4096, 8, 0\n    .if . - table1 != 3 * 4096\n    .error \"a page table does not have 512 entries\"\n    .endif", ".balign 4096", "tables"),
+ ("time limit not set", "msr cntv_tval_el0, x2", "nop", "timer_sweep"),
 ]
 for what, old, new, name in P:
     with tempfile.TemporaryDirectory() as w:

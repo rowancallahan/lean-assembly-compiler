@@ -3,7 +3,8 @@
 """test.py [SRCDIR] [NAME...] : TESTS in QEMU, not proofs. SRCDIR holds the system's sources (default:
 here; planted.py gives a changed copy). Each test boots [hostile program, ordinary program] and compares
 all of the output, byte for byte, and the disk. It stops at the first failure."""
-import os, subprocess, sys, tempfile, concurrent.futures as cf
+import os, re, subprocess, sys, tempfile, concurrent.futures as cf
+import check_tables
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HEAD = '#include "guest.h"\n    .arch armv8.2-a\n    .section .text.start, "ax"\n    .globl _start\n_start:\n'
@@ -107,6 +108,17 @@ t("requests_into_kernel", body + "END(0)\n9: CALL(93, mov x10, x9)", ("exit", 0)
 
 
 
+# print: nothing but the program's own memory ever comes out (the output is compared byte for byte)
+body = "".join(refuse(64, 1, a, w, i + 1, n) for i, (a, n, w) in enumerate([
+    (0x80000000, 16, -14), (0x80200000, 512, -14), (0x80201000, 512, -14), (0x81000000, 512, -14), (0x09000000, 4, -14),
+    (0x40000000, 4, -14), (0x803fffff, 2, -14), (0x803fffff, 1, -14), (0x8040ffff, 2, -14), (0x80410000, 1, -14),
+    (0x80410000, 512, -14), (0x8040fe01, 512, -14), (0, 1, -14), (0xffffffffffffffff, 1, -14),
+    (0xfffffffffffffff0, 32, -14), (0x5500000080400000, 4, -14), (0x80400000, 513, -22), (0x80200000, 0x10000, -22),
+    (0x80400000, 0xffffffffffffffff, -22), (0x80200000, 0xffffffff80200000, -22)]))
+body += refuse(64, 0, 0x80400000, -9, 60, 4) + refuse(64, 0x100000001, 0x80400000, -9, 61, 4)
+body += refuse(64, 1, 0x80410000, 0, 62, 0)      # no bytes, just behind the window: allowed
+t("print_forbidden", body + "END(0)\n9: CALL(93, mov x10, x9)", ("exit", 0))
+
 BLOCKS = [(f"this is block {i:02d}\n".encode() * 32)[:512] for i in range(16)]
 ORDINARY = b"guest: hellothis is block 01\nALL OK\n\n[end exit  0000000000000000]\n"
 
@@ -136,19 +148,57 @@ def check(src, w, dec, name, source, end):
         assert cls == end[1] and end[2] in (None, status_), f"{name}: fault {num:#x} (class {cls:#x}, status {status_}), expected {end}"
     assert [i for i in range(16) if disk[i] != BLOCKS[i]] == [4] and disk[4] == BLOCKS[1], f"{name}: wrong blocks changed"
 
+# THE TIMER AT ANY MOMENT. The limit of the first program is swept, so that the timer fires before its
+# first instruction, in it, while we serve a request (print, disk read and write), and around its exit.
+BUSY = """
+1:  CALL(0x10000, mov x10, #1; ldr x11, =0x80408000)
+    CALL(0x10001, mov x10, #5; ldr x11, =0x80408000)
+    SAY(2f, 8)
+    b 1b
+2:  .ascii "abcdefg\\n"
+"""
+QUICK = "SAY(2f, 8); END(3)\n2:  .ascii \"abcdefg\\n\""
+TICKS = sorted({1, 2, 5} | {int(10 * 1.25 ** i) for i in range(52)})      # 10 .. about 900000 ticks
+
+def sweep(src, w, dec, name, source, ticks, ends):
+    open(f"{w}/{name}.S", "w").write(HEAD + source + TAIL)
+    sh(f"{HERE}/build.sh", src, f"{w}/{name}{ticks}.elf", dec, f"{w}/{name}.S@{ticks}", f"{HERE}/guest.S")
+    status, out, disk = boot(src, w, f"{w}/{name}{ticks}.elf", f"{name}{ticks}")
+    assert status == 0, f"{name} at {ticks}: QEMU status {status}, output {out!r}"
+    assert out.endswith(ORDINARY), f"{name} at {ticks}: the program after it did not run rightly: {out!r}"
+    m = re.fullmatch(rb"((?:abcdefg\n)*)\n\[end (exit |timer)  ?([0-9a-f]{16})\]\n", out[:-len(ORDINARY)])
+    assert m, f"{name} at {ticks}: a line came out in part, or something else did: {out!r}"
+    how = m[2].decode().strip()
+    assert how in ends and int(m[3], 16) == {"exit": 3, "timer": 0}[how], f"{name} at {ticks}: output {out!r}"
+    changed = [i for i in range(16) if disk[i] != BLOCKS[i]]
+    assert changed in ([4], [4, 5]) and disk[4] == BLOCKS[1] and disk[5] in (BLOCKS[5], BLOCKS[1]), \
+        f"{name} at {ticks}: disk: {changed}, or a block written in part"
+    return how, len(m[1]) // 8
+
 def main():
     src = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else HERE
     only = sys.argv[2:]
     with tempfile.TemporaryDirectory() as w:
         dec = f"{w}/decide.a64"
         sh(f"{HERE}/decide.sh", f"{HERE}/../restricted/Box/Program.lean", dec, w)
+        if not only or "tables" in only:
+            sh(f"{HERE}/build.sh", src, f"{w}/tables.elf", dec, f"{HERE}/guest.S")
+            check_tables.check(f"{w}/tables.elf")
         with cf.ThreadPoolExecutor(os.cpu_count()) as ex:
             fs = [ex.submit(check, src, w, dec, *x) for x in T if not only or x[0] in only]
-            assert fs, "no such test"
+            assert fs or only in (["timer_sweep"], ["tables"]), "no such test"
             for f in cf.as_completed(fs):
                 if f.exception():
                     ex.shutdown(cancel_futures=True)
                     raise f.exception()
+        if not only or "timer_sweep" in only:
+            with cf.ThreadPoolExecutor(os.cpu_count()) as ex:
+                busy = [f.result() for f in [ex.submit(sweep, src, w, dec, "busy", BUSY, n, ("timer",)) for n in TICKS]]
+                quick = [f.result() for f in [ex.submit(sweep, src, w, dec, "quick", QUICK, n, ("exit", "timer")) for n in TICKS]]
+            lines = sorted({l for _, l in busy})
+            assert lines[0] == 0 and len(lines) > 5, f"the sweep did not reach different moments: {lines}"
+            assert {h for h, _ in quick} == {"exit", "timer"}, "the sweep did not cross the exit"
+            print(f"PASS: the timer at {len(TICKS)} moments of a busy and of a quick program")
         if not only:     # a processor with a random-number instruction for EL0 is refused at the start
             os.environ["CPU"] = "max"
             sh(f"{HERE}/build.sh", src, f"{w}/max.elf", dec, f"{HERE}/guest.S")

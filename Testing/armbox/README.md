@@ -7,14 +7,16 @@ Kernel in EL1, programs in EL0, one processor, QEMU `virt`. The decision is
 
     apt-get install qemu-system-arm qemu-user-static gcc-aarch64-linux-gnu      # no Lean needed
     ./run.sh            the ordinary program
-    ./test.py           116 hostile programs, each followed by the ordinary one (CPU=cortex-a53 too)
-    ./planted.py        15 mistakes put into the adapter; each must make a test fail
+    ./test.py           117 programs, each followed by the ordinary one; the timer at 55 moments of two more;
+                        the page tables of the built image (CPU=cortex-a53 too)
+    ./planted.py        18 mistakes put into the adapter; each must make a test fail
+    ./check_tables.py SYSTEM.elf     every entry of the three tables against the list of what is meant
     ./decidecheck.sh    400 cases: nano's AArch64 code = its RISC-V code
     ./count.sh
 
 | file | what | instructions |
 |---|---|---:|
-| `adapter.S` | all that the rest needs from the processor: start, page tables, down, up, vectors, fresh memory and registers, time limit | 201 (+ 12 KiB of tables) |
+| `adapter.S` | all that the rest needs from the processor: start, page tables, down, up, vectors, fresh memory and registers, time limit | 205 (+ 12 KiB of tables) |
 | `kernel.S` | the loop over programs and requests, copy, carrying out, the end lines | 110 |
 | `drivers.S` | serial line, virtio disk: trusted | 111 |
 | nano's `decide` | | 1205 |
@@ -59,6 +61,16 @@ Cannot be switched off from EL1: `RNDR` (random numbers). `box_start` refuses su
 Left on and cleared for each program: `x0`..`x30`, `sp`, the flags, `tpidr_el0`, `tpidrro_el0`, the
 window. The other state bits that EL0 can set (SSBS, DIT, TCO) start at 0 with the saved flags.
 
+## What QEMU cannot test
+| what | set in | what QEMU does | what it would need |
+|---|---|---|---|
+| `wfe` from EL0 traps | `SCTLR_EL1.nTWE = 0` | runs it as a hint, no trap | a real core or another simulator |
+| `sp` not 16-aligned faults | `SCTLR_EL1.SA0 = 1` (EL1: `SA`) | no check | the same |
+| cache cleaning before each entry (`dc cvau`, `ic iallu`) | `box_run` | has no caches: leaving it out changes nothing | a real core |
+| `tlbi` at start, barriers after system register writes | `box_start` | behaves as if always in order | a real core |
+| the other `SCTLR_EL1` bits at 0 (pointer authentication, MTE, MOPS, LS64, `tpidr2_el0`, `scxtnum_el0`) | `SCTLR` | could be shown on some cores; no test written | tests with `cpu max`, which the start refuses for `RNDR` |
+| speculation, timing | nothing is done | not modelled | not a test question |
+
 ## Differences from the RISC-V box
 - The time limit (1 s) is for the whole program, not for each stretch between requests: a program that
   asks for ever is stopped too.
@@ -76,6 +88,14 @@ window. The other state bits that EL0 can set (SSBS, DIT, TCO) start at 0 with t
   here): Gen (`B2.bin`) and then `e64`. That is the proved route `compileNano`; `decide.sh` was compared
   once with a build of `e71` itself (same bytes). No certificate for this program yet.
 
+## The timer
+The limit of one program is swept from 1 tick of the counter to about 900,000 while it prints and
+reads and writes blocks, and while it exits at once. Wherever the timer fires: lines come out whole or
+not at all, blocks are old or new, and the next program runs rightly. The test asserts that the sweep
+reached different moments. QEMU takes interrupts between blocks of translated code, not at every
+instruction.
+
 ## Found by the tests
 The tables are in a code section, where the assembler pads with `nop` words; these are valid
-descriptors. The first version so mapped pages beyond the window; `read_past_window` caught it.
+descriptors. The first version so mapped pages beyond the window. Kept as tests: `read_past_window`,
+`check_tables.py`, and two planted mistakes.

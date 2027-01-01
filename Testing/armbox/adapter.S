@@ -72,8 +72,10 @@ box_new:                               /* x0 = which program */
     b.ne 1b
     adrp x3, progs
     add x3, x3, :lo12:progs
-    add x3, x3, x0, lsl #4
+    mov x4, #24
+    madd x3, x0, x4, x3                /* entry i: */
     ldp x4, x5, [x3]                   /* where, how long */
+    ldr x7, [x3, #16]                  /* time limit in ticks of the counter; 0: one second */
     cmp x5, #WINSIZE
     b.hi panic
     ldr x1, =WINDOW
@@ -93,7 +95,9 @@ box_new:                               /* x0 = which program */
     str x2, [x1, #P_SP]
     msr tpidr_el0, xzr                 /* the two thread registers that EL0 can read */
     msr tpidrro_el0, xzr
-    mrs x2, cntfrq_el0                 /* one second, for the whole program */
+    mrs x2, cntfrq_el0                 /* for the whole program */
+    cmp x7, #0
+    csel x2, x2, x7, eq
     msr cntv_tval_el0, x2
     mov x2, #1
     msr cntv_ctl_el0, x2

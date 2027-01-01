@@ -48,7 +48,7 @@ give statement 1: it would assume that any other word traps.
    `CPACR_EL1`; `keeps` over them avoids having to prove that.
 2. **Writing** (statement 2): every store goes through the translation; compute the walk of our fixed
    tables once. The tables are bytes of the image, so there is nothing of them to check by hand.
-3. **Down, up, vectors**: 201 instructions, run one by one on Sail (as `Restricted/Way*.lean`).
+3. **Down, up, vectors**: 205 instructions, run one by one on Sail (as `Restricted/Way*.lean`).
 4. **Kernel loop** (110 instructions) and `NanoDoes`: nano's 1,205 words compute `Box.m`. The cheap
    way is the DeepMind theorem plus "one step on DeepMind = one step on Sail" for the ~27
    instruction forms that `e64` emits, in EL1 with our tables. (A bridge of this kind existed,
