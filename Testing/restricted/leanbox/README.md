@@ -55,5 +55,11 @@ build. That shows the proof reads those instructions, not that the claim is fals
 In our own code the clock stands still in the statement; why that loses nothing: see
 `../READ_ME_FIRST.md`; argued, not proved.
 
+That the timer stops a program: `timer_fires` and `tick_alarm` (`../Restricted/KernelTimer.lean`).
+Not proved about the timer:
+- a program in `wrs` wait;
+- that user instructions leave `mtime` alone (so no bound in ticks);
+- `killed` itself (the kernel's half is `one_round`'s non-call-8 branch).
+
 Before every run of the program `minstret`, `mcause` and `mtval` are set to fixed values
 (`predown` in `kernel.S`), so that the program gets nothing of what ran before it.

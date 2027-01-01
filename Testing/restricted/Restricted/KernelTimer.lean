@@ -56,13 +56,13 @@ theorem timer_fires [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s 
     ∃ t, Steps 78 s t ∧ t.regs.get? .mtimecmp = some (a.mtime + a.x 13) ∧
       /- any state the program has got to, time passing or not, that is not waiting -/
       ∀ u, Ran lo.toNat hi.toNat t u → u.regs.get? .hart_state = some (.HART_ACTIVE ()) →
-        (a.mie = 0#64) → ∀ ip, u.regs.get? .mip = some ip → ip.getLsbD 7 = true →
+        ∀ ip, u.regs.get? .mip = some ip → ip.getLsbD 7 = true →
         ∃ w, StepTo u w ∧ w.regs.get? .cur_privilege = some .Machine ∧
           (∃ c, w.regs.get? .mcause = some c ∧ c.getLsbD 63 = true) ∧
           ∃ z, Steps 58 w z ∧ z.regs.get? .PC = some (a.x 1) ∧
             z.regs.get? .cur_privilege = some .Machine := by
   obtain ⟨t, down, box, pc, regs, e, _, next⟩ := box_trip_via m ra
-  refine ⟨t, down.steps, e.timecmp, fun u r hart mie0 ip hip due => ?_⟩
+  refine ⟨t, down.steps, e.timecmp, fun u r hart ip hip due => ?_⟩
   obtain ⟨mi, hmi, mtie, _⟩ := e.mie
   obtain ⟨ms0, mstat, _⟩ := e.mstatus
   have get : ∀ q ∈ rightsRegs, ∀ x, t.regs.get? q = some x → u.regs.get? q = some x :=

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Planted mistakes in box.S's `down`: with each one `timer_fires` must no longer build.
+# Planted mistakes in box.S's `down`: with each one the proof of `down`, which `timer_fires` uses, must fail.
 # They fail because the proof pins the words of `down`; the first error is shown.
 set -e
 cd "$(dirname "$0")"
@@ -7,11 +7,12 @@ f=Restricted/BoxCode.lean
 keep=$(mktemp); cp $f $keep   # if killed outright: git checkout $f
 trap 'cp $keep $f; rm -f $keep' EXIT
 lake build Restricted.KernelTimer >/dev/null
+# the proof of `down`'s steps; building it alone is enough to see the failure, and much quicker
 plant() { # old new what
   cp $keep $f
   sed -i "s/0x$1#32,/0x$2#32,/" $f
   ! cmp -s $f $keep
-  if lake build Restricted.KernelTimer >$keep.log 2>&1; then echo "NOT CAUGHT: $3"; exit 1; fi
+  if lake build Restricted.WayDown >$keep.log 2>&1; then echo "NOT CAUGHT: $3"; exit 1; fi
   echo "caught: $3 ($(grep -m1 '^error' $keep.log))"
   rm $keep.log
 }

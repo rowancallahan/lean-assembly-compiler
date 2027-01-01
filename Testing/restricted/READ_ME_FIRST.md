@@ -15,8 +15,12 @@ whose clock jumped earlier, in User mode or at boot (`Boot` leaves `mtime`, `mcy
 Also proved: `theorem timer_fires` (`Restricted/KernelTimer.lean`). After `down`, `mie.MTIE` is set
 and `mtimecmp = mtime + slice`; from then on a running program with the timer bit set traps at its
 next step and the processor comes back to the caller. `tick_alarm`: the model's `tick_clock` that
-reaches `mtimecmp` sets that bit. Not proved: a program waiting in `wrs`; that `mtime` is unchanged
-by the program's instructions, so no bound in ticks is stated.
+reaches `mtimecmp` sets that bit.
+
+Not proved about the timer:
+- a program in `wrs` wait;
+- that user instructions leave `mtime` alone (so no bound in ticks);
+- `killed` itself (the kernel's half is `one_round`'s non-call-8 branch).
 
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
