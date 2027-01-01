@@ -26,7 +26,7 @@ P={
 def lake(d,src,own=False):
     """False: the rules do not build, because one of their own examples (`#guard`) is wrong now"""
     shutil.copy(H+"/../../../lean-toolchain",d); open(d+"/lakefile.toml","w").write(f'name = "chk"\nmoreLeanArgs = ["--tstack=400000"]\n[[lean_lib]]\nname = "Src"\nsrcDir = "{src}"\nroots = ["Nano.Parser.NumSpec"]\nglobs = ["Nano.+", "Spec.+"]\n[[lean_exe]]\nname = "check"\nsrcDir = "{NR}"\nroot = "check"\n')
-    b=subprocess.run(["lake","build","check"],cwd=d,capture_output=True,text=True); assert b.returncode==0 or own and 'did not evaluate to `true`' in b.stdout,b.stdout[-2500:]; return b.returncode==0
+    b=subprocess.run(["lake","build","check"],cwd=d,capture_output=True,text=True); assert b.returncode==0 or own and ('did not evaluate to `true`' in b.stdout or 'proved that the proposition' in b.stdout),b.stdout[-2500:]; return b.returncode==0
 def one(n):
     f,a,b=P[n]; assert a!=b,n; d=f"{W}/{re.sub('[^a-z0-9]','_',n.lower())}"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
     for x in ("Nano","Spec"): shutil.copytree(f"{SRC}/{x}",f"{d}/{x}",ignore=lambda p,l:[i for i in l if i in ("Cert","SrcLink")])
