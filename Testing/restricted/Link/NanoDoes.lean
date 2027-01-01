@@ -2,7 +2,6 @@
 /- `NanoDoes image`, proved. nano's compiler proof (`NanoMain.code_ok`) is run on the kernel's
 machine (`Link.kMachine`), for the tree that the bytes of `decide` are made of. -/
 import Link.Target
-import Link.Statement
 import Link.GapA
 import Link.Meaning
 import Link.Room
@@ -256,7 +255,7 @@ theorem image_code : image.code = textBytes.mapIdx fun i b => (0x80000000 + i, b
 
 attribute [local irreducible] textBytes image decideWords bytes4 in
 set_option maxHeartbeats 2000000 in
-theorem nanoDoes : NanoDoesTwo image := by
+theorem nanoDoes : NanoDoes image := by
   intro s u p hp hu mach pwork pout hra raLo raHi pmp paddr loaded atPc r10 r11 r12 r13 r2 aligned input
   obtain ⟨ein, ew, et, eo, ed, ede⟩ := places
   have raIn : (Kernel.reg s 1).toNat < 0x80100000 := by rw [ein] at hra; exact hra

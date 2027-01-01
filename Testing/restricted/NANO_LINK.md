@@ -4,17 +4,15 @@ Build: `lake -f lakefile-link.toml build` (the usual package plus the library `L
 
 ## State
 
-`Link.nanoDoes : NanoDoesTwo image` (`Link/NanoDoes.lean`). No `sorry`; axioms: the model's
-platform functions, `propext`, `Classical.choice`, `Quot.sound`.
+`Link.nanoDoes : NanoDoes image` (`Link/NanoDoes.lean`). No `sorry`; axioms: the model's platform
+and float functions, `propext`, `Classical.choice`, `Quot.sound`.
 
-`NanoDoesTwo` (`Link/Statement.lean`) is `NanoDoes` (`Restricted/Kernel.lean`) with one premise
-changed: `u.read.length + u.write.length ≤ 2` instead of `≤ 128`.
+`Link/Proved.lean`: `changes_nothing`, `no_panic`, `not_stuck`, `serves_all` are the statements of
+`Headline.lean` with the assumption `NanoDoes` gone.
 
-* With 3 or more ranges the input (`inbuf` 0x80100000, `8*(55+2n)` bytes) reaches into `outbuf`
-  (0x801001e0). nano's `StartCorrect` asks them apart, so `≤ 128` cannot come from nano's theorem.
-  Not shown whether `≤ 128` is true or false.
-* The kernel has 2 ranges (`Fits.count`). Until `Kernel.lean` takes `≤ 2`, `Safety` and
-  `one_round` still assume the unproved `≤ 128` form.
+`NanoDoes` asks at most 2 ranges (changed from 128 in 28f7515). With 3 the input (`inbuf`
+0x80100000, `440 + 16n` bytes) reaches into `outbuf` (0x801001e0), and nano's `StartCorrect` asks
+them apart. Whether the 128 form is true is not shown.
 
 `nanoDoes_not_empty` (`Link/Witness.lean`): the premises are met by a state after a boot.
 `not_nanoDoes` (`Link/Refute.lean`): the version before d9d4d8c (no `pmpaddr_n` premise) is false.
