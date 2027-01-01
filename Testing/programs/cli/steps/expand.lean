@@ -1,4 +1,4 @@
--- expand as a step. The state: the column, in 8 bytes. (Here because its output can be 4096 times as long as the piece: then the step stops and gets half of it.)
+-- expand as a step. The state: the column, in 8 bytes. (Here because its output can be 65536 times as long as the piece: then the step stops and gets half of it.)
 structure Out where
   o : List UInt8
   c : UInt64
@@ -11,7 +11,7 @@ def goOn : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
       if b == 9 then
         let s : UInt64 := stopAfter x t v c
         if s == 0 then goOn n x t v (i + 1) e (c + 1) (put o 32)
-        else goOn n x t v (i + 1) e s (fill 4096 x (s - c) 32 o)
+        else goOn n x t v (i + 1) e s (fill 65536 x (s - c) 32 o)
       else goOn n x t v (i + 1) e (if b == 10 then 0 else if b == 8 then (if c == 0 then 0 else c - 1) else c + 1) (put o b)
     else { o := o, c := c }
 def m (x : List UInt8) : List UInt8 :=
