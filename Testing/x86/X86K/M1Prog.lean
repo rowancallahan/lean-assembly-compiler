@@ -81,7 +81,7 @@ structure Ctx (s0 : X86KState) (inA outA : BitVec 64) (inp : List UInt8) : Prop 
   rdi : s0.core.data.regs.get64 .rdi = inA
   rsi : s0.core.data.regs.get64 .rsi = BitVec.ofNat 64 inp.length
   r8 : s0.core.data.regs.get64 .r8 = outA
-  small : inp.length ≤ 2 ^ 20
+  small : inp.length < 2 ^ 64
   inB : inA.toNat + inp.length < 2 ^ 64
   outB : outA.toNat + inp.length < 2 ^ 64
   apart : (inA.toNat + inp.length ≤ outA.toNat) ∨ (outA.toNat + inp.length ≤ inA.toNat)
