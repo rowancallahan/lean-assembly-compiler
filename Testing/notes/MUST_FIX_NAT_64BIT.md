@@ -33,7 +33,7 @@ machine here has memory for. So the stop now comes when the work memory is full:
 instructions with 256 MB of work memory, about 1 billion with 1 GB (before: 59 million). Never a wrong value. **Open:** a primitive that stops at once with a status of its own.
 
 ## Doing it properly
-Big numbers as Lean has them: one word while small, heap digits when large, with proofs that each operation equals
+Plan: BIG_NAT.md. Big numbers as Lean has them: one word while small, heap digits when large, with proofs that each operation equals
 Lean's. This needs heap objects of varying size, so it comes after the memory design (MEMORY_DESIGN.md).
 
 ## Closed when

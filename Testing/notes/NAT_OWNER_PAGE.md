@@ -25,4 +25,6 @@ In the three theorems for RISC-V, ARM and x86-64 line 1 has no `NoCap`: there it
 
 **Beside it, proved for a named program** (Main/Side/NatWitness.lean): its numbers stay below 2^64 on exactly the inputs of at most 64 bytes; there it gives Lean's answer, on every longer input it stops with -75.
 
-**The questions:** are 2 to 5 all right? Are 6 and 7?
+**The owner's answers** (2027-01-01, given in the coordinating session and passed on from there)
+* 2 to 5, asked "May nano accept + - * / % on Nat, if a program stops with error -75 as soon as a number reaches 2^64?": "Yes accept them, but we might need to add big numbers soon so we can work and increase nat size". The plan for that: BIG_NAT.md.
+* 6 and 7: "Repair now, better later": the release before this one has the first form of 7, this branch the second.
