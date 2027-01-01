@@ -151,8 +151,14 @@ theorem exec_csrw_mie {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.re
     cases hv.symm.trans z
     rfl
 
+/-- the bits of mstatus that no write, `mret` or `csrci` sets: all but SIE MIE SPIE MPIE SPP
+VS MPP FS XS MPRV SUM MXR TVM TW TSR SPELP MPELP SD -/
+def keptMask : BitVec 64 := 0x7FFFFDFFFF000055#64
+
 /-- What the program's `mstatus` needs: M-mode fields clear, `SXL` as before. -/
 structure Zeroed (old x : BitVec 64) : Prop where
+  /-- exactly: every field that a write can set is 0, the rest is as before -/
+  eq : x = old &&& keptMask
   mpp : _get_Mstatus_MPP x = 0#2
   mprv : _get_Mstatus_MPRV x = 0#1
   mie : _get_Mstatus_MIE x = 0#1
@@ -184,6 +190,19 @@ theorem upd_elem (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 
       if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
   rw [← BitVec.getLsbD_eq_getElem h]; exact upd_bit v lo w y i h
 
+theorem field_set (v : BitVec 64) (lo w : Nat) (y : BitVec w) (h : lo + w ≤ 64) :
+    (Sail.BitVec.updateSubrange' v lo w y).extractLsb' lo w = y := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [BitVec.getLsbD_extractLsb', upd_bit _ _ _ _ _ (by omega)]
+  simp [hi, show lo ≤ lo + i by omega, show lo + i < lo + w by omega]
+
+theorem field_past (v : BitVec 64) (lo w lo' w' : Nat) (y : BitVec w') (h : lo + w ≤ 64)
+    (apart : lo + w ≤ lo' ∨ lo' + w' ≤ lo) :
+    (Sail.BitVec.updateSubrange' v lo' w' y).extractLsb' lo w = v.extractLsb' lo w := by
+  apply BitVec.eq_of_getLsbD_eq; intro i hi
+  rw [BitVec.getLsbD_extractLsb', BitVec.getLsbD_extractLsb', upd_bit _ _ _ _ _ (by omega)]
+  rw [if_neg (by omega)]
+
 theorem exec_csrw_mstatus {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64) :
     ∃ x, Zeroed m x ∧ execute (csrw 0x300#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mstatus x } := by
@@ -193,6 +212,20 @@ theorem exec_csrw_mstatus {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
   case run => csr_run
   case z =>
     constructor
+    case eq =>
+      simp only [_update_Mstatus_SD, _update_Mstatus_SIE, _update_Mstatus_MIE,
+        _update_Mstatus_SPIE, _update_Mstatus_MPIE, _update_Mstatus_SPP, _update_Mstatus_MPP,
+        _update_Mstatus_VS, _update_Mstatus_FS, _update_Mstatus_XS, _update_Mstatus_MPRV,
+        _update_Mstatus_SUM, _update_Mstatus_MXR, _update_Mstatus_TVM, _update_Mstatus_TW,
+        _update_Mstatus_TSR, _update_Mstatus_SPELP, _update_Mstatus_MPELP, keptMask,
+        _get_Mstatus_FS, _get_Mstatus_XS, _get_Mstatus_VS, Sail.BitVec.extractLsb,
+        Sail.BitVec.updateSubrange]
+      simp (discharger := decide) only [BitVec.extractLsb, field_set, field_past, Nat.reduceSub,
+        Nat.reduceAdd]
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 ∨ i = 16 ∨ i = 17 ∨ i = 18 ∨ i = 19 ∨ i = 20 ∨ i = 21 ∨ i = 22 ∨ i = 23 ∨ i = 24 ∨ i = 25 ∨ i = 26 ∨ i = 27 ∨ i = 28 ∨ i = 29 ∨ i = 30 ∨ i = 31 ∨ i = 32 ∨ i = 33 ∨ i = 34 ∨ i = 35 ∨ i = 36 ∨ i = 37 ∨ i = 38 ∨ i = 39 ∨ i = 40 ∨ i = 41 ∨ i = 42 ∨ i = 43 ∨ i = 44 ∨ i = 45 ∨ i = 46 ∨ i = 47 ∨ i = 48 ∨ i = 49 ∨ i = 50 ∨ i = 51 ∨ i = 52 ∨ i = 53 ∨ i = 54 ∨ i = 55 ∨ i = 56 ∨ i = 57 ∨ i = 58 ∨ i = 59 ∨ i = 60 ∨ i = 61 ∨ i = 62 ∨ i = 63 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        (simp (discharger := decide) [upd_elem, upd_bit]) <;> (try rfl)
     all_goals
       simp only [_get_Mstatus_MPP, _get_Mstatus_MPRV, _get_Mstatus_MIE, _get_Mstatus_FS, _get_Mstatus_VS,
         _get_Mstatus_SXL, _update_Mstatus_SD, _update_Mstatus_SIE, _update_Mstatus_MIE,

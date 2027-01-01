@@ -189,15 +189,15 @@ theorem run_swap (hi : i = .Make_instruction_C (.CSRReg (0x340#12, reg 31#5, reg
 
 theorem run_cli (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2)
     (hi : i = .Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) :
-    ∃ s' m', StepTo s s' ∧ Rep s' { a.next with m := m' } := by
+    ∃ s' m', m' &&& keptMask = a.m &&& keptMask ∧ StepTo s s' ∧ Rep s' { a.next with m := m' } := by
   have p := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
-  obtain ⟨m', ⟨q1, q2, q3⟩, ex⟩ := exec_cli p.mach mpp
+  obtain ⟨m', ⟨q1, q2, q3, k⟩, ex⟩ := exec_cli p.mach mpp
   obtain ⟨s', st, rp⟩ := run1_at (b := { a.next with m := m' }) r c dec plain
     ⟨_, by rw [hi]; exact ex, A.pc_body (p.w_mstatus m' q1 q2 q3),
       (get_put _ _ _ _ (by decide)).trans (by simp [Std.ExtDHashMap.get?_insert]),
       get_put _ _ _ _ (by decide)⟩
-  exact ⟨s', m', st, rp⟩
+  exact ⟨s', m', k, st, rp⟩
 
 theorem run_jalr (rs1 : BitVec 5) (t : BitVec 64) (ht : a.x rs1.toFin = t) (al : t.toNat % 4 = 0)
     (hi : i = .Make_instruction_J (.JALR (0#12, reg rs1, reg 0#5))) :

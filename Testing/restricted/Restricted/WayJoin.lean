@@ -184,6 +184,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
             (23, 344), (24, 352), (25, 360), (26, 368), (27, 376)] → a'.x reg = a.x reg) ∧
           a'.mscratch = xval w.regs 31 ∧ _get_Mstatus_MIE a'.m = 0#1 ∧
+          a'.m &&& keptMask = a.m &&& keptMask ∧
           z.regs.get? .cur_privilege = some .Machine ∧
           (∀ i < 64, a'.cfg[i]! = 0#8) ∧ _get_Mstatus_MPP a'.m ≠ 2#2 ∧
           (∃ cause mepc mtval, w.regs.get? .mcause = some cause ∧ w.regs.get? .mepc = some mepc ∧
@@ -193,7 +194,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
           (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
             a'.mem[x]? = t.mem[x]?) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    ⟨mt, mstat, sxlt, fs, vs⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
+    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
     down_via m
   have entered : Entered t a B P lo hi pc0 :=
     { priv := box.user, hart := hart, misa := misa,
@@ -251,6 +252,11 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
   have mprv0 : _get_Mstatus_MPRV ms = 0#1 :=
     (field same 17 17 (by decide)).trans (box.noMPRV mt mstat)
   have sxl : _get_Mstatus_SXL ms = 2#2 := (field same 35 34 (by decide)).trans sxlt
+  have msk : ms &&& keptMask = a.m &&& keptMask := by
+    have e : keptMask = trapMask &&& keptMask := by decide
+    rw [← mtk]
+    conv => lhs; rw [e, ← BitVec.and_assoc, same]
+    conv => rhs; rw [e, ← BitVec.and_assoc]
   obtain ⟨mepc, hmepc⟩ := held .mepc (by simp)
   obtain ⟨mtval, hmtval⟩ := held .mtval (by simp)
   obtain ⟨mtime, hmtime⟩ := held .mtime (by simp)
@@ -338,7 +344,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     unfold saveProg
     repeat' apply keeps8
     exact hw
-  refine ⟨z, _, noLoss, up, rz, rfl, ?_, rfl, mie0, rz.1.mach.priv,
+  refine ⟨z, _, noLoss, up, rz, rfl, ?_, rfl, mie0, msk, rz.1.mach.priv,
     closed, mpp,
     ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_⟩
   · intro reg off h
@@ -372,6 +378,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
             (23, 344), (24, 352), (25, 360), (26, 368), (27, 376)] → a'.x reg = a.x reg) ∧
           a'.mscratch = xval w.regs 31 ∧ _get_Mstatus_MIE a'.m = 0#1 ∧
+          a'.m &&& keptMask = a.m &&& keptMask ∧
           z.regs.get? .cur_privilege = some .Machine ∧
           (∀ i < 64, a'.cfg[i]! = 0#8) ∧ _get_Mstatus_MPP a'.m ≠ 2#2 ∧
           (∃ cause mepc mtval, w.regs.get? .mcause = some cause ∧ w.regs.get? .mepc = some mepc ∧

@@ -135,11 +135,12 @@ theorem down_cli {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 0)) (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
     (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2) :
-    ∃ s' m', Via B 1 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 1), m := m' } := by
-  obtain ⟨s1, m1, t1, r1⟩ := run_cli r0
+    ∃ s' m', m' &&& keptMask = a.m &&& keptMask ∧ Via B 1 s s' ∧
+      Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 1), m := m' } := by
+  obtain ⟨s1, m1, k1, t1, r1⟩ := run_cli r0
     (fetch_at (k := 0) base code (by decide) hp0 g apart (by rfl))
     (fun u h => dec_%s u _ h) rfl mpp rfl
-  exact ⟨s1, m1, .cons (inBox_of r0 hp0 (k := 0) (by decide)) t1 (.nil _), rep_congr r1 (by
+  exact ⟨s1, m1, k1, .cons (inBox_of r0 hp0 (k := 0) (by decide)) t1 (.nil _), rep_congr r1 (by
     apply A.ext <;> first | rfl | exact np hp0)⟩
 """ % words[0])
 

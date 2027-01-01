@@ -138,9 +138,11 @@ def regs0 : List UInt64 :=
 
 /-- the state after a reset, with the system and a program loaded -/
 structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop where
-  /-- Machine mode, the registers that box.S needs are there (`Rep`), hart 0, MPP a legal mode -/
+  /-- Machine mode, the registers that box.S needs are there (`Rep`), MPP a legal mode. The bits
+  of mstatus that nothing can write (`keptMask`) are as after a reset. -/
   machine : ∃ a, Rep x.s a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
-    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
+    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
+    a.m &&& keptMask = 0x0000000A00000000#64
   hart0 : x.s.regs.get? .mhartid = some 0#64
   at_start : pc x.s = some I.start
   code : ∀ c ∈ I.code, x.s.mem[c.1]? = some c.2

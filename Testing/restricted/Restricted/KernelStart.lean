@@ -96,7 +96,7 @@ theorem step_untaken {s : St} {pc w} {i : BitVec 13} {r2 r1 : BitVec 5} {op : bo
 theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
     Until image v blocks (Good image v blocks u x.disk)
       (fun c => AtInit x.s c.s ∧ c.disk = x.disk ∧ c.out = x.out ∧ c.round = x.round) x := by
-  obtain ⟨a, r, cfg, _⟩ := b.machine
+  obtain ⟨a, r, cfg, _, _⟩ := b.machine
   have own0 : Own x.s := ⟨⟨a.m, r.1.mach⟩, ⟨a.cfg, r.1.cfg, cfg⟩, ⟨a.pa, r.1.pa⟩, r.1.nextPC⟩
   have load0 : Loaded x.s := b.code
   have pc0 : x.s.regs.get? .PC = some (ip 0) := b.at_start

@@ -1,4 +1,5 @@
 /- The other instructions of box.S in Machine mode. -/
+import Restricted.Mret
 import Restricted.WayCsr
 import Restricted.WayMem
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
@@ -107,7 +108,8 @@ theorem nominal {t : St} {b : BitVec 2} (h : t.regs.get? .misa = some 0x80000000
 
 theorem exec_cli {u : St} {m} (h : Mach u m)
     (mpp : _get_Mstatus_MPP (m &&& 18446744073709551607#64) ≠ 2#2) :
-    ∃ x, (_get_Mstatus_MIE x = 0#1 ∧ _get_Mstatus_MPRV x = 0#1 ∧ _get_Mstatus_SXL x = 2#2) ∧
+    ∃ x, (_get_Mstatus_MIE x = 0#1 ∧ _get_Mstatus_MPRV x = 0#1 ∧ _get_Mstatus_SXL x = 2#2 ∧
+        x &&& keptMask = m &&& keptMask) ∧
       execute (.Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) u =
       .ok (.Retire_Success ()) { u with regs := u.regs.insert .mstatus x } := by
   have := h.priv; have := h.misa; have := h.mstatus
@@ -130,7 +132,14 @@ theorem exec_cli {u : St} {m} (h : Mach u m)
     have r1 : m.getLsbD 17 = false := by
       have := congrArg (fun z => z.getLsbD 0) m1
       simpa [_get_Mstatus_MPRV, Sail.BitVec.extractLsb] using this
-    refine ⟨?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
+    rotate_left 3
+    · simp only [_update_Mstatus_SD, _update_Mstatus_SIE, _update_Mstatus_MIE,
+        _update_Mstatus_SPIE, _update_Mstatus_MPIE, _update_Mstatus_SPP, _update_Mstatus_MPP,
+        _update_Mstatus_VS, _update_Mstatus_FS, _update_Mstatus_XS, _update_Mstatus_MPRV,
+        _update_Mstatus_SUM, _update_Mstatus_MXR, _update_Mstatus_TVM, _update_Mstatus_TW,
+        _update_Mstatus_TSR, _update_Mstatus_SPELP, _update_Mstatus_MPELP, Mk_Mstatus, keptMask]
+      simp (discharger := decide) only [upd_other]
     all_goals
       simp only [_get_Mstatus_MPP, _get_Mstatus_MPRV, _get_Mstatus_MIE, _get_Mstatus_FS, _get_Mstatus_VS,
         _get_Mstatus_SXL, _update_Mstatus_SD, _update_Mstatus_SIE, _update_Mstatus_MIE,

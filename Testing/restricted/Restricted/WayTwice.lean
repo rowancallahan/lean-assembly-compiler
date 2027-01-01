@@ -25,7 +25,7 @@ theorem one_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
   have top := m.base.top
   have len := length_box
   obtain ⟨w, step, mach⟩ := entered.timer al (by omega) slice
-  obtain ⟨z, a', up, rz, _, _, _, _, priv, off, mpp, _⟩ :=
+  obtain ⟨z, a', up, rz, _, _, _, _, _, priv, off, mpp, _⟩ :=
     rest 0 t w (.nil box.user) step (by rw [mach]; simp)
   exact ⟨z, a', ⟨t, w, down, box.user, step, mach, up, priv⟩, rz, off, mpp⟩
 

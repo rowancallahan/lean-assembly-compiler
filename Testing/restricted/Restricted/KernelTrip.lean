@@ -39,8 +39,9 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
     ∃ (a : A) (p : List UInt64) (v : Fin 32 → BitVec 64), p.length = 50 ∧
       Holds c.s 0x80100000 (encode u p) ∧
       MStart s' a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64
-        (p.getD 0 0).toBitVec v ∧ a.x = xval s'.regs ∧ a.mem = c.s.mem := by
-  obtain ⟨a, r, cfg, mpp⟩ := t.rep
+        (p.getD 0 0).toBitVec v ∧ a.x = xval s'.regs ∧ a.mem = c.s.mem ∧
+      a.m &&& keptMask = 0x0000000A00000000#64 := by
+  obtain ⟨a, r, cfg, mpp, kept⟩ := t.rep
   obtain ⟨p, hp, input, even⟩ := t.input
   obtain ⟨m, mh⟩ := d.own.mach
   have keep : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
@@ -88,7 +89,7 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
     have e : (at_P + BitVec.ofNat 64 (8 * i.val)).toNat = 0x80100028 + 8 * i.val := by
       rw [BitVec.toNat_add, P, BitVec.toNat_ofNat]; omega
     rw [e]; exact reg_word hp input i.val (by omega)
-  refine ⟨a', p, fun i => if i = 0 then 0#64 else (p.getD i.val 0).toBitVec, hp, input, ?_, rfl, rfl⟩
+  refine ⟨a', p, fun i => if i = 0 then 0#64 else (p.getD i.val 0).toBitVec, hp, input, ?_, rfl, rfl, kept⟩
   exact
     { rep := rep
       base := ⟨by rw [B], by rw [B]; decide, by rw [B, length_box]; decide⟩
@@ -190,7 +191,8 @@ structure Trapped (u : Setup) (z : St) : Prop where
   here : atM z (ip 27)
   s0 : xval z.regs 8 = at_P
   rep : ∃ a, Rep z a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
-    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
+    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
+    a.m &&& keptMask = 0x0000000A00000000#64
   loaded : Loaded z
   input : ∃ p : List UInt64, p.length = 50 ∧ Holds z 0x80100000 (encode u p) ∧
     (p.getD 0 0).toNat % 2 = 0
@@ -270,13 +272,13 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
     (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
     (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b) :
     Until image v blocks (Good image v blocks u d0) (Check u d0) { x with s := s' } := by
-  obtain ⟨a, p, vals, hp, input, start, ax, am⟩ := at_start_of_box top d
+  obtain ⟨a, p, vals, hp, input, start, ax, am, kept⟩ := at_start_of_box top d
   have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
   obtain ⟨t, down, box, _, _, entered, next⟩ :=
     box_trip_via start (by rw [ra]; decide +kernel)
   refine via_until down x disk (.here _ (.inr ⟨⟨t, 0, .nil box.user, ?_⟩, disk⟩))
   intro k y w run one left
-  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, priv, closed, mpp, words_, outside⟩ :=
+  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside⟩ :=
     next k y w run one left
   refine ⟨z, up, ?_⟩
   have zm : z.mem = a'.mem := rz.1.mem
@@ -323,7 +325,7 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
           simp
           have : i = 0 ∨ i = 1 := by omega
           rcases this with rfl | rfl <;> simp
-        rw [m0]; exact mpp⟩
+        rw [m0]; exact mpp, msk.trans kept⟩
       loaded := loaded
       input := ?_
       ram := ram }

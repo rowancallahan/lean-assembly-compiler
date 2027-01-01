@@ -129,7 +129,8 @@ structure Top (u : Setup) (d0 : Disk) (c : Mc) : Prop where
   here : atM c.s image.run
   s0 : xval c.s.regs 8 = at_P
   rep : ∃ a, Rep c.s a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
-    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
+    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
+    a.m &&& keptMask = 0x0000000A00000000#64
   loaded : Loaded c.s
   input : ∃ p : List UInt64, p.length = 50 ∧ Holds c.s 0x80100000 (encode u p) ∧
     (p.getD 0 0).toNat % 2 = 0

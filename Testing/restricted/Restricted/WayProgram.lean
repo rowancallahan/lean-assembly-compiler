@@ -144,7 +144,7 @@ theorem ecall_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     ((byte 3 (by decide)).trans (by simp only [ecallMem, Std.ExtHashMap.getElem?_insert]; rfl))
   have stepTo : StepTo t w := ⟨0, false, false, step⟩
   have left : w.regs.get? .cur_privilege ≠ some .User := by rw [mach]; simp
-  obtain ⟨z, a', up, rz, _, _, _, _, _, _, _, ⟨c, ep, tv, hc, hep, htv, words⟩, out⟩ :=
+  obtain ⟨z, a', up, rz, _, _, _, _, _, _, _, _, ⟨c, ep, tv, hc, hep, htv, words⟩, out⟩ :=
     rest 0 t w (.nil box.user) stepTo left
   cases cause.symm.trans hc
   cases epc.symm.trans hep

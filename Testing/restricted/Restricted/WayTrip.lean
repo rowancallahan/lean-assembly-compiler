@@ -24,7 +24,8 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
     ∃ t, StepTo s t ∧ t.mem = a.mem ∧ t.regs.get? .cur_privilege = some .User ∧
       t.regs.get? .PC = some a.mepc ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
-        m' &&& 0x0000000C00006600#64 = a.m &&& 0x0000000C00006600#64) ∧
+        m' &&& 0x0000000C00006600#64 = a.m &&& 0x0000000C00006600#64 ∧
+        m' &&& keptMask = a.m &&& keptMask) ∧
       (∃ x, t.regs.get? .nextPC = some x) ∧ (∃ x, t.regs.get? .minstret = some x) ∧
       t.regs.get? .elp = some 0#1 ∧
       ∀ q, q ≠ .mstatus → q ≠ .cur_privilege → q ≠ .elp → q ≠ .nextPC → q ≠ .PC →
@@ -207,7 +208,8 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
       t.regs.get? .mtimecmp = some (a.mtime + a.x 13) ∧
       t.mem = saveOurs a.mem P a.x ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_SXL m' = 2#2 ∧
-        _get_Mstatus_FS m' = 0#2 ∧ _get_Mstatus_VS m' = 0#2) ∧
+        _get_Mstatus_FS m' = 0#2 ∧ _get_Mstatus_VS m' = 0#2 ∧
+        m' &&& keptMask = a.m &&& keptMask) ∧
       (∀ r ∈ [Register.minstret, .mip, .mie, .sig_meip, .sig_seip, .mcounteren, .nextPC, .mepc,
         .mtval, .mtime, .tlb] ++ Proven.xregs, t.regs.get? r ≠ none) ∧
       (t.regs.get? .mcountinhibit = some 0#32 ∧ t.regs.get? .minstretcfg = some 0#64 ∧
@@ -237,7 +239,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   have pc : a.pc = BitVec.ofNat 64 (B + 4 * 0) := m.pc
   have at_ : ∀ k, (BitVec.ofNat 64 (B + 4 * k) : BitVec 64) = BitVec.ofNat 64 (B + 4 * k) :=
     fun _ => rfl
-  obtain ⟨s1, m1, run1', r1⟩ := down_cli m.rep m.base m.code pc (gate_off off16) zero m.mpp
+  obtain ⟨s1, m1, k1, run1', r1⟩ := down_cli m.rep m.base m.code pc (gate_off off16) zero m.mpp
   obtain ⟨b1, e1, r1⟩ := name r1
   have n1 : b1 = { a with pc := BitVec.ofNat 64 (B + 4 * 1), m := m1 } := e1
   obtain ⟨s2, run2, r2⟩ := down_save r1 m.base (by rw [n1]; exact m.code) (by rw [n1])
@@ -310,7 +312,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   have n8 : b8 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), m := ms, mem := saveOurs a.mem P a.x, x := v, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0, mie := mi, mip := ip } := by rw [e8, n7]
   have f := fetch_at (a := b8) (k := 77) m.base (b := lo >>> 2) (e := hi >>> 2)
     (by rw [n8]; exact code2) (by decide) (by rw [n8]) (by rw [n8]; exact gate) out (by rfl)
-  obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv, same⟩, npc4, mi4, elp4, keep⟩ := run_mret_user r8 f
+  obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv, same, kept_m⟩, npc4, mi4, elp4, keep⟩ := run_mret_user r8 f
     (fun u h => dec_30200073 u _ h) (by rw [n8]; exact zeroed.mpp) (by rw [n8]; exact m.pc02)
     (by rw [n8]; exact sse.2)
   have mem : t.mem = saveOurs a.mem P a.x := by rw [mem, n8]
@@ -343,7 +345,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
     get _ _ (by simp) (by rw [body.mscratch, n8, m.a0]),
     get _ _ (by simp) (by rw [body.satp, n8]), senv,
     get _ _ (by simp) (by rw [body.mtimecmp, n8]), mem,
-    ⟨m', ms', ?_, ?_, ?_⟩, ?_,
+    ⟨m', ms', ?_, ?_, ?_, ?_⟩, ?_,
     ⟨get _ _ (by simp) body.mach.mcountinhibit, get _ _ (by simp) body.mach.minstretcfg,
       get _ _ (by simp) body.mach.pma⟩,
     ⟨cfg, pa, get _ _ (by simp) body.menvcfg, get _ _ (by simp) body.mach.mseccfg,
@@ -372,6 +374,9 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   · exact (field same 35 34 (by decide)).trans r8.1.mach.sxl
   · exact (field same 14 13 (by decide)).trans (by rw [n8]; exact zeroed.fs)
   · exact (field same 10 9 (by decide)).trans (by rw [n8]; exact zeroed.vs)
+  · rw [kept_m, n8]
+    show ms &&& keptMask = a.m &&& keptMask
+    rw [zeroed.eq, BitVec.and_assoc, BitVec.and_self, k1]
   · intro r hr
     have some' : ∀ {α : Type} {o : Option α}, (∃ x, o = some x) → o ≠ none := fun ⟨_, h⟩ => by
       rw [h]; simp
@@ -424,7 +429,8 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       t.regs.get? .mtimecmp = some (a.mtime + a.x 13) ∧
       t.mem = saveOurs a.mem P a.x ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_SXL m' = 2#2 ∧
-        _get_Mstatus_FS m' = 0#2 ∧ _get_Mstatus_VS m' = 0#2) ∧
+        _get_Mstatus_FS m' = 0#2 ∧ _get_Mstatus_VS m' = 0#2 ∧
+        m' &&& keptMask = a.m &&& keptMask) ∧
       (∀ r ∈ [Register.minstret, .mip, .mie, .sig_meip, .sig_seip, .mcounteren, .nextPC, .mepc,
         .mtval, .mtime, .tlb] ++ Proven.xregs, t.regs.get? r ≠ none) ∧
       (t.regs.get? .mcountinhibit = some 0#32 ∧ t.regs.get? .minstretcfg = some 0#64 ∧

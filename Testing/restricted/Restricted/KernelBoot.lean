@@ -101,7 +101,7 @@ theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
   have h := (boot_rep program).1.mach
   refine ⟨⟨⟨rfl, rfl⟩, rfl⟩, ?_⟩
   refine
-    { machine := ⟨bootA program, boot_rep program, start_witness.off, start_witness.mpp⟩
+    { machine := ⟨bootA program, boot_rep program, start_witness.off, start_witness.mpp, by show startM &&& keptMask = _; decide⟩
       hart0 := by
         show (startRegs.insert .mhartid 0#64).get? .mhartid = some 0#64
         simp [Std.ExtDHashMap.get?_insert]
