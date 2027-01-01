@@ -49,3 +49,12 @@ Nothing here is being built now unless it says so. More on single points: `OS_ID
     * **Possible without any network:** one request (bytes) in, one response (bytes) out is a pure function, like our tools: parser, routes, response with a theorem, tested against Coil and nginx. The network part waits for packets, card driver, clock and waiting (`libc/NETWORK.md`).
 
 22. **Users and permissions as on Linux** (owner, 2027-01-01; later). Owners, groups, `rwx`. They are a matter of the file manager and the login, not of the core: the core goes on knowing only blocks and the rights that a program was given at its start (point on rights chosen before it runs). The file manager turns "this user may read this file" into such rights. So a mistake there can give a program a wrong file, but no program gets past what it was given. Needs: login, a file system that stores owners (FAT32 has none), several programs at once.
+
+23. **Trusted services, a middle level** (owner, 2027-01-01): a trusted clock, a tool like htop that we write, a starter like systemd run as processes of their own, outside the core, with special rights. Proposal: no common "middle" right, but for each service exactly its own, given at the start:
+    | service | its special right | not |
+    |---|---|---|
+    | clock | read the clock chip; others ask it by message | disk, screen |
+    | htop | SEE the list of processes, their memory, time and rights | stop a process (a right of its own) ; look into one's memory |
+    | starter | start the services named in a list, with the rights in that list, and again if one dies | give more than the list says |
+    | file manager | one partition | others |
+    Open: what the core itself needs from the clock (rights that expire): then the clock is trusted for that, too. Needs: several programs at once, messages.
