@@ -31,6 +31,7 @@ run:
     call down
     la t1, panic
     csrw mtvec, t1
+    csrw mstatus, zero             /* as nano's theorem wants it (0xA00000000) */
     li t0, 8                       /* ecall from User */
     bne a0, t0, killed
     la a0, inbuf                   /* it holds P: nothing to copy */

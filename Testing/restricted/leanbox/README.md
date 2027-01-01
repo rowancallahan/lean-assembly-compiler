@@ -16,3 +16,9 @@ Limits of this version:
 * Each request starts a new time slice: a program that keeps asking runs for ever.
 * A write copies into the system's buffer and then asks the disk. If it fails, what is in that
   block is not known; only a block that the program may write can be that block.
+
+NanoDoes (the one link to nano, `../Restricted/Kernel.lean`) is an assumption. It is believed
+because of `nano_theorem` and nano's certificate for the compiled text, and because 400 cases give
+the same bytes (a test). Between them and `NanoDoes` still lie: one memory region from 0x80000000
+instead of from 0; `returnAbsent` (the repaired `RunsTo` removes it); the certificate for this
+program.

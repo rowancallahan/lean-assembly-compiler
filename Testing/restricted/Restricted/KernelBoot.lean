@@ -31,9 +31,35 @@ theorem data_is_input : (bytes4 kernelData).take inputBytes.length = inputBytes 
 theorem text_small : textBytes.length ≤ 0x100000 := by decide +kernel
 theorem input_small : inputBytes.length ≤ 0x1000 := by decide +kernel
 
+/-- 32 MiB: everything from 0x80000000 to the end of nano's work area, as zeros -/
+def ramSize : Nat := 0x2000000
+
+/-- writing never takes a byte away -/
+theorem load_some (vs : List (BitVec 8)) (m : Bytes) (a k : Nat) (h : (m[k]?).isSome = true) :
+    ((load m a vs)[k]?).isSome = true := by
+  induction vs generalizing m a with
+  | nil => exact h
+  | cons v vs ih =>
+    rw [load]
+    apply ih
+    rw [Std.ExtHashMap.getElem?_insert]
+    split
+    · rfl
+    · exact h
+
 def bootMem (program : List UInt8) : Bytes :=
-  load (load (load ∅ 0x80400000 (program.map UInt8.toBitVec)) 0x80100000 inputBytes)
-    0x80000000 textBytes
+  load (load (load (load ∅ 0x80000000 (List.replicate ramSize 0#8)) 0x80400000
+    (program.map UInt8.toBitVec)) 0x80100000 inputBytes) 0x80000000 textBytes
+
+theorem boot_ram (program : List UInt8) (a : Nat) (lo : 0x80000000 ≤ a) (hi : a < 0x82000000) :
+    ((bootMem program)[a]?).isSome = true := by
+  unfold bootMem
+  apply load_some; apply load_some; apply load_some
+  obtain ⟨i, e⟩ : ∃ i, a = 0x80000000 + i := ⟨a - 0x80000000, by omega⟩
+  have lt : i < (List.replicate ramSize 0#8).length := by
+    rw [List.length_replicate]; unfold ramSize; omega
+  rw [e, load_get _ _ _ _ lt]
+  rfl
 
 def bootA (program : List UInt8) : A := { startA with mem := bootMem program }
 
@@ -87,7 +113,8 @@ theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
       devices := ⟨Or.inr (by decide), Or.inr (by decide), fun b e => by
         have : (bootState program).regs.get? .htif_tohost_base = some none := h.htif
         rw [this] at e; cases e⟩
-      fresh := ⟨rfl, rfl⟩ }
+      fresh := ⟨rfl, rfl⟩
+      ram := fun a lo hi => boot_ram program a lo hi }
   · intro c hc
     obtain ⟨k, hk, e⟩ := List.mem_mapIdx.1 hc
     subst e

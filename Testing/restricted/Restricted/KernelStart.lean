@@ -114,12 +114,12 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   have l1 : Loaded s1 := fun c hc => by rw [a1.mem]; exact load0 c hc
   -- 1: addi t0, t0, panic
   obtain ⟨s2, st2, a2⟩ := step_reg a1.own
-    (atk a1.own l1 1 h1 0x21c28293#32 (by decide +kernel) _ dec_21c28293 rfl (by decide))
+    (atk a1.own l1 1 h1 0x22028293#32 (by decide +kernel) _ dec_22028293 rfl (by decide))
     5 at_panic (fun u m h e => by
       have v5 : xval u.regs 5 = ip 0 := by
         rw [e, next_x, a1.x 5, set_same _ _ _ (by decide)]
-      have := exec_addi h 540#12 5#5 5#5
-      have w : xval u.regs (5#5 : BitVec 5).toFin + sign_extend (m := 64) (540#12) = at_panic := by
+      have := exec_addi h 544#12 5#5 5#5
+      have w : xval u.regs (5#5 : BitVec 5).toFin + sign_extend (m := 64) (544#12) = at_panic := by
         show xval u.regs 5 + _ = _
         rw [v5]; decide +kernel
       rw [w] at this; exact this)
@@ -162,7 +162,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   have z4 : xval s4.regs 5 = 0#64 := (a4.x 5).trans (set_same _ _ _ (by decide))
   -- 4: bne t0, zero, panic
   obtain ⟨s5, st5, a5⟩ := step_untaken a4.own
-    (atk a4.own l4 4 h4 0x20029663#32 (by decide +kernel) _ dec_20029663 rfl (by decide))
+    (atk a4.own l4 4 h4 0x20029863#32 (by decide +kernel) _ dec_20029863 rfl (by decide))
     h4 (by decide +kernel) (by rw [show xval s4.regs (5#5 : BitVec 5).toFin = 0#64 from z4]; rfl)
   refine adv a4.own h4 st5 (by decide +kernel) (safe _ 4 h4 (by decide +kernel)) ?_
   have h5 : s5.regs.get? .PC = some (ip 5) := a5.pc.trans (by rw [pc_plus 4 (by decide)])
@@ -194,7 +194,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   have l6 : Loaded s6 := fun c hc => by rw [a6.mem]; exact l5 c hc
   have z6 : xval s6.regs 5 = 0#64 := (a6.x 5).trans (set_same _ _ _ (by decide))
   obtain ⟨s7, st7, a7⟩ := step_untaken a6.own
-    (atk a6.own l6 6 h6 0x20029263#32 (by decide +kernel) _ dec_20029263 rfl (by decide))
+    (atk a6.own l6 6 h6 0x20029463#32 (by decide +kernel) _ dec_20029463 rfl (by decide))
     h6 (by decide +kernel)
     (by rw [show xval s6.regs (5#5 : BitVec 5).toFin = 0#64 from z6]; rfl)
   refine adv a6.own h6 st7 (by decide +kernel) (safe _ 6 h6 (by decide +kernel)) ?_
@@ -217,7 +217,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   have l8 : Loaded s8 := fun c hc => by rw [a8.mem]; exact l7 c hc
   have z8 : xval s8.regs 5 = 0#64 := (a8.x 5).trans (set_same _ _ _ (by decide))
   obtain ⟨s9, st9, a9⟩ := step_untaken a8.own
-    (atk a8.own l8 8 h8 0x1e029e63#32 (by decide +kernel) _ dec_1e029e63 rfl (by decide))
+    (atk a8.own l8 8 h8 0x20029063#32 (by decide +kernel) _ dec_20029063 rfl (by decide))
     h8 (by decide +kernel)
     (by rw [show xval s8.regs (5#5 : BitVec 5).toFin = 0#64 from z8]; rfl)
   refine adv a8.own h8 st9 (by decide +kernel) (safe _ 8 h8 (by decide +kernel)) ?_
@@ -241,15 +241,15 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   have l10 : Loaded s10 := fun c hc => by rw [a10.mem]; exact l9 c hc
   have r10 : xval s10.regs 1 = 0x80002024#64 := (a10.x 1).trans (set_same _ _ _ (by decide))
   obtain ⟨s11, st11, a11⟩ := step_jump a10.own
-    (atk a10.own l10 10 h10 0x86c080e7#32 (by decide +kernel) _ dec_86c080e7 rfl (by decide))
+    (atk a10.own l10 10 h10 0x870080e7#32 (by decide +kernel) _ dec_870080e7 rfl (by decide))
     at_blkInit 1 (ip 11) (fun u m h e => by
-      have v : xval u.regs (1#5 : BitVec 5).toFin + sign_extend (m := 64) (2156#12) =
+      have v : xval u.regs (1#5 : BitVec 5).toFin + sign_extend (m := 64) (2160#12) =
           at_blkInit := by
         show xval u.regs 1 + _ = _
         rw [e, next_x, r10]; decide +kernel
       have np : u.regs.get? .nextPC = some (ip 11) := by
         rw [e, next_npc, pc_plus 10 (by decide)]
-      exact exec_jalr_link h 2156#12 1#5 1#5 at_blkInit (ip 11) v (by decide +kernel) np)
+      exact exec_jalr_link h 2160#12 1#5 1#5 at_blkInit (ip 11) v (by decide +kernel) np)
   refine adv a10.own h10 st11 (by decide +kernel) (safe _ 10 h10 (by decide +kernel)) ?_
   have keep11 : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
       q ≠ .minstret_increment → q ≠ .mtvec → s11.regs.get? q = x.s.regs.get? q :=
@@ -326,6 +326,7 @@ structure AtRun (s0 s : St) : Prop where
     s.mem[a]? = s0.mem[a]?
   frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
     r ≠ .mtvec → s.regs.get? r = s0.regs.get? r
+  ram : Present s 0x80000000 0x82000000
 
 /-- the number of blocks is where `decide` reads it -/
 def Blocks (blocks : UInt64) (s : St) : Prop := Word s.mem 0x80100010 (BitVec.ofNat 64 blocks.toNat)
@@ -450,7 +451,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
         ((a14.frame q c1 c2 c3 c4 c5 c2).trans ((a13.frame q c1 c2 c3 c4 c5 c2).trans
           (a12.frame q c1 c2 c3 c4 c5 c2))))
     have mem16 : s16.mem = s14.mem := a16.mem.trans a15.mem
-    refine .here _ (safe _ 16 h16 (by decide +kernel)) ⟨⟨⟨a16.own, ⟨h16, priv⟩, ?_, ?_, ?_, ?_⟩,
+    refine .here _ (safe _ 16 h16 (by decide +kernel)) ⟨⟨⟨a16.own, ⟨h16, priv⟩, ?_, ?_, ?_, ?_, ?_⟩,
       ?_⟩, dk'.trans dk, ou'.trans ou, rn'.trans rn⟩
     · exact (a16.x 8).trans (set_same _ _ _ (by decide))
     · exact (frame _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans
@@ -465,6 +466,13 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
     · intro r c1 c2 c3 c4 c5 c6
       exact (frame r c1 c2 c3 c4 c5).trans ((d.csr r c1 c2 c3 c4 c5).trans
         (at_.frame r c1 c2 c3 c4 c5 c6))
+    · intro a lo hi
+      show (s16.mem[a]?).isSome = true
+      have here : (y.s.mem[a]?).isSome = true := d.bytes a (by rw [at_.mem]; exact b.ram a lo hi)
+      rw [mem16, a14.mem, get_put8]
+      split
+      · rfl
+      · rw [a13.mem, a12.mem]; exact here
     · intro i hi
       show s16.mem[0x80100010 + i]? = _
       rw [mem16, a14.mem, get_put8, if_pos (by omega)]

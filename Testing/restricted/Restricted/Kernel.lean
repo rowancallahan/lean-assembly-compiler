@@ -27,6 +27,8 @@ def reg (s : St) (j : Fin 32) : BitVec 64 := Proven.xval s.regs j
 def atM (s : St) (a : BitVec 64) : Prop := pc s = some a ∧ s.regs.get? .cur_privilege = some .Machine
 def Holds (s : St) (a : Nat) (l : List UInt8) : Prop :=
   ∀ (i : Nat) (h : i < l.length), s.mem[a + i]? = some (l[i]).toBitVec
+/-- the bytes from `a` up to `b` exist (in the model a read of an absent byte is an error) -/
+def Present (s : St) (a b : Nat) : Prop := ∀ i : Nat, a ≤ i → i < b → (s.mem[i]?).isSome = true
 def SameOutside (s s' : St) (areas : List (Nat × Nat)) : Prop :=
   ∀ a, (∀ r ∈ areas, a < r.1 ∨ r.2 ≤ a) → s'.mem[a]? = s.mem[a]?
 
@@ -40,6 +42,8 @@ structure Returns (s s' : St) : Prop where
     s'.regs.get? r = s.regs.get? r
   /-- no register goes away -/
   there : ∀ r, s.regs.contains r = true → s'.regs.contains r = true
+  /-- no byte of memory goes away -/
+  bytes : ∀ a : Nat, (s.mem[a]?).isSome = true → (s'.mem[a]?).isSome = true
 
 /- The three contracts of the drivers. ASSUMED. -/
 
@@ -52,6 +56,7 @@ structure InitDoes (I : Image) (blocks : UInt64) (x y : Mc) : Prop where
     r ≠ .minstret_increment →
     y.s.regs.get? r = x.s.regs.get? r
   there : ∀ r, x.s.regs.contains r = true → y.s.regs.contains r = true
+  bytes : ∀ a : Nat, (x.s.mem[a]?).isSome = true → (y.s.mem[a]?).isSome = true
   blocks : (reg y.s 27).toNat = blocks.toNat
   mem : SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
   rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round
@@ -106,10 +111,14 @@ inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Pro
 
 /-- ASSUMED, the one link to nano: its code for Box/Program.lean, called at `decide` with an input
 as built here, returns the bytes that the Lean function `m` gives; and the call is deterministic and
-until it first comes back to `ra` the program counter stays in decide's code. -/
+until it first comes back to `ra` the program counter stays in decide's code.
+The premises are those of nano's `StartCorrect`, but for one: nano's theorem has ONE memory region,
+from 0x80000000; here the one region begins at 0, because box.S writes the timer. -/
 def NanoDoes (I : Image) : Prop :=
-  ∀ (s : St) (u : Setup) (p : List UInt64) (mst : BitVec 64), p.length = 50 →
-    u.read.length + u.write.length ≤ 128 → Mach s mst →
+  ∀ (s : St) (u : Setup) (p : List UInt64), p.length = 50 →
+    u.read.length + u.write.length ≤ 128 → Mach s 0x0000000A00000000#64 →
+    Present s I.work.toNat I.workTop.toNat → Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
+    (reg s 1).toNat < I.inbuf.toNat →
     (∃ c, s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8) → (∀ c ∈ I.code, s.mem[c.1]? = some c.2) →
     pc s = some I.decide → reg s 10 = I.inbuf → (reg s 11).toNat = (encode u p).length →
     reg s 12 = I.work → reg s 13 = I.outbuf → reg s 2 = I.workTop → (reg s 1).toNat % 4 = 0 →
@@ -137,6 +146,8 @@ structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop wh
   window : program.length = winSize ∧ Holds x.s Kernel.window program
   devices : DevicesOutside Kernel.window (Kernel.window + winSize) x.s
   fresh : x.out = [] ∧ x.round = 0
+  /-- the memory that the kernel uses is there -/
+  ram : Present x.s 0x80000000 0x82000000
 
 /-- what the rights must be for this kernel -/
 structure Fits (u : Setup) : Prop where
@@ -152,6 +163,11 @@ structure Claim [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Im
   /-- our own code never gives up -/
   no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y → ¬ atM y.s I.panic
+  /-- the claims above are not true only because the machine stops in the model: in Machine mode
+  (our code, and the calls of the drivers and of nano's code) there is always a next step -/
+  not_stuck : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
+    Boot I u program x → Reach I v u.blocks x y →
+    y.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v u.blocks y z
   /-- the claims above are not about nothing: there is a start -/
   boot_meetable : ∃ u program x, Fits u ∧ Boot I u program x
   /-- it is the abstract box: every arrival at the top of the loop (`run`), and the arrival at
