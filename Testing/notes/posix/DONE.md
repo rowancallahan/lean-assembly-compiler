@@ -43,7 +43,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | gettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | grep | open: back-references (waits; plan in BACKREF.md); `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
-| iconv † | complete | - | after rewriting |
+| iconv † | complete | - | only tested |
 | join | complete | - | only tested |
 | more † | open: over 255 files; to a terminal: nothing | - | only tested |
 | ngettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
@@ -58,13 +58,13 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | strings † | complete | - | only tested |
 | tail † | system: `-f` on a file or FIFO that grows | - | after rewriting |
 | tee | system: writing the files; output as it arrives | - | after rewriting |
-| test | system: questions about files and terminals | - | after rewriting |
+| test | system: questions about files and terminals | - | only tested |
 | tr | complete | - | only tested |
 | true | complete | - | by rfl |
 | tsort † | complete | any order that keeps the pairs; which loops are reported | only tested |
 | unexpand † | complete | - | only tested |
 | uniq † | system: `output_file` operand | - | only tested |
-| uudecode † | system: writing the file named in the data or by `-o`, with its mode | of wrong input in the old format: nothing is said | after rewriting |
+| uudecode † | system: writing the file named in the data or by `-o`, with its mode | of wrong input in the old format: nothing is said | only tested |
 | uuencode † | system: the mode bits of the input file (always 644) | - | only tested |
 | wc | complete | - | only tested |
 
