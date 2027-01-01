@@ -1,0 +1,23 @@
+# the rfl path (Testing/notes/RFL_CHECK.md): like Testing/trialexport, only the Nano modules it needs; no Sail, no con-leche.
+name = "rflcheck"
+moreLeanArgs = ["--tstack=400000"]
+
+[[lean_lib]]
+name = "NanoSrc"
+srcDir = "../.."
+roots = ["Nano.Expr.EntrySrc"]
+globs = ["Nano.+", "Spec.+"]
+
+[[lean_lib]]
+name = "TrialLemmas"
+srcDir = "../trialexport"
+roots = ["ProofLemmas", "Companion"]
+
+[[lean_lib]]
+name = "TermLemmas"
+srcDir = "../nano/expr"
+roots = ["terms_lemmas"]
+
+[[lean_lib]]
+name = "Rfl"
+roots = ["Typed", "Sound", "Gen"]
