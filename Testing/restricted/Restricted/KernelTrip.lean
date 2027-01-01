@@ -303,14 +303,20 @@ theorem into_box_gen [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v
     (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
     (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b)
     (done : ∀ y : Mc, InUser u d0 y → (∀ r, Kept r → y.s.regs.get? r = c.s.regs.get? r) →
-      y.disk = x.disk → y.out = x.out → y.round = x.round → G y) :
+      y.disk = x.disk → y.out = x.out → y.round = x.round →
+      /- how it was entered: from `a`, with the registers `w`, at `pc0` -/
+      (∃ a w pc0, MStart s' a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64 pc0 w ∧
+        Entered y.s a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64 pc0 ∧
+        (∀ j, xval y.s.regs j = w j) ∧ a.mem = c.s.mem ∧ Ran 0x80400000 0x80410000 y.s y.s) →
+      G y) :
     G { x with s := s' } := by
   obtain ⟨a, p, vals, hp, input, start, ax, am, kept, restc⟩ := at_start_of_box top d
   have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
-  obtain ⟨t, down, box, _, _, entered, ⟨away, noMPRV, region⟩, next⟩ :=
+  obtain ⟨t, down, box, _, xs, entered, ⟨away, noMPRV, region⟩, next⟩ :=
     box_trip_via start (by rw [ra]; decide +kernel)
   refine via_gen hG down x disk (done _ ⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩
-    (fun r kr => (entered.rest r kr).trans (restc r kr)) rfl rfl rfl)
+    (fun r kr => (entered.rest r kr).trans (restc r kr)) rfl rfl rfl
+    ⟨a, vals, _, start, entered, xs, am, .refl box.user noMPRV region away⟩)
   intro y w run one left
   obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside, how, stay⟩ :=
     next y w run one left
@@ -417,6 +423,6 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
     Until image v blocks (Good image v blocks u d0)
       (fun y => InUser u d0 y ∧ ∀ r, Kept r → y.s.regs.get? r = c.s.regs.get? r)
       { x with s := s' } :=
-  into_box_gen closed_until top fit d x disk (fun y h r _ _ _ => .here y ⟨h, r⟩)
+  into_box_gen closed_until top fit d x disk (fun y h r _ _ _ _ => .here y ⟨h, r⟩)
 
 end Restricted.Kernel
