@@ -124,7 +124,10 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
           unfold Theirs; omega) n,
           fun n => absurd (by
           have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
-          unfold Theirs; omega) n⟩
+          unfold Theirs; omega) n,
+          fun h => absurd h (by
+          have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
+          unfold InBoxText; omega)⟩
         (quiet_at here arrive) next fun y h => ?_
       cases h with
       | cpu s2 h2 _ round _ keeps =>

@@ -30,7 +30,8 @@ theorem adv_mark {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G)
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
     (k : G { x with s := t })
     (known : Known p := by decide +kernel)
-    (kn : p ∉ driverAt → ClockSteps.Known x.s := by known_now) : G x := by
+    (kn : p ∉ driverAt → ClockSteps.Known x.s := by known_now)
+    (nb : ¬ InBoxText p := by decide +kernel) : G x := by
   have no : ∀ d, p ≠ d → ¬ atM x.s d := fun d n h => by
     have e : x.s.regs.get? .PC = some d := h.1
     rw [here] at e; exact n (Option.some.inj e)
@@ -42,7 +43,7 @@ theorem adv_mark {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G)
     · exact no _ ne.2.2.1
   have next : ∃ y, Step image v blocks x y := ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd x.round
     (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩
-  refine hG x ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, mark⟩ (here_own own here known kn)
+  refine hG x ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, mark⟩ (here_own own here known kn nb)
     (quiet_at here ⟨ne.2.2.2.1, ne.2.2.2.2.2.1, ne.2.2.2.2.2.2⟩) next (fun y h => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd h
   rw [keeps (no _ ne.2.2.2.1)] at e
@@ -59,9 +60,10 @@ theorem adv {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {x :
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
     (k : G { x with s := t })
     (known : Known p := by decide +kernel)
-    (kn : p ∉ driverAt → ClockSteps.Known x.s := by known_now) : G x :=
+    (kn : p ∉ driverAt → ClockSteps.Known x.s := by known_now)
+    (nb : ¬ InBoxText p := by decide +kernel) : G x :=
   adv_mark hG own here st ⟨ne.1, ne.2.1, ne.2.2.1, ne.2.2.2.1, ne.2.2.2.2.1, ne.2.2.2.2.2.2⟩
-    (not_back here ne.2.2.2.2.2.1) disk k known kn
+    (not_back here ne.2.2.2.2.2.1) disk k known kn nb
 
 theorem pc_plus (k : Nat) (h : k < 0x100000) : BitVec.addInt (ip k) 4 = ip (k + 1) := by
   apply BitVec.eq_of_toNat_eq

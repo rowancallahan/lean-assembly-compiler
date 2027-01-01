@@ -261,6 +261,11 @@ theorem known_ours {k : Nat} (h : Ours k) : Known (ip k) := by
   have e := ip_toNat k (by unfold Ours at h; omega)
   unfold Ours at h; unfold Known; omega
 
+theorem ours_nb {k : Nat} (h : Ours k) : ¬ InBoxText (ip k) := by
+  unfold Ours at h
+  have := ip_toNat k (by omega)
+  unfold InBoxText; omega
+
 theorem ours_ne {k : Nat} (h : Ours k) : ip k ≠ image.blkInit ∧ ip k ≠ image.blkIo ∧
     ip k ≠ image.putn ∧ ip k ≠ image.run ∧ ip k ≠ image.panic ∧ ip k ≠ ip 27 := by
   have e := ip_toNat k (by unfold Ours at h; omega)
@@ -290,7 +295,7 @@ theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}
     · exact no _ n.2.2.1
   refine .step c ⟨disk, no _ n.2.2.2.2.1, fun _ => ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
     (fun a => absurd a (no _ n.2.2.2.1)) (fun _ => rfl)⟩, not_back h.here n.2.2.2.2.2⟩
-    (here_own h.own h.here (known_ours ours) (fun _ => kn)) fun y hy => ?_
+    (here_own h.own h.here (known_ours ours) (fun _ => kn) (ours_nb ours)) fun y hy => ?_
   obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
   rw [keeps (no _ n.2.2.2.1)] at e
   subst e
@@ -322,7 +327,7 @@ theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c :
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
   refine hG c ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, not_back h.here ne.2.2.2.2.2⟩
-    (here_own h.own h.here (known_ours ours) (fun _ => kn)) (quiet_at h.here arrive) next (fun y hy => ?_)
+    (here_own h.own h.here (known_ours ours) (fun _ => kn) (ours_nb ours)) (quiet_at h.here arrive) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
   rw [keeps notrun] at e
   subst e
@@ -336,7 +341,8 @@ theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c 
     (quiet : p ≠ image.stop ∧ p ≠ image.killed) (mark : atM c.s (ip 27) → Trapped u c.s)
     (disk : ∀ n, ¬ may u.write n → c.disk n = d0 n) (rest : G { c with s := t })
     (known : Known p := by decide +kernel)
-    (kn : p ∉ driverAt → ClockSteps.Known c.s := by known_now) : G c := by
+    (kn : p ∉ driverAt → ClockSteps.Known c.s := by known_now)
+    (nb : ¬ InBoxText p := by decide +kernel) : G c := by
   have no : ∀ b, p ≠ b → ¬ atM c.s b := fun b n at_ =>
     n (Option.some.inj (here.symm.trans at_.1))
   have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
@@ -348,7 +354,7 @@ theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c 
   have notrun := no _ ne.2.2.2.1
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, b, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
-  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩ (here_own own here known kn)
+  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩ (here_own own here known kn nb)
     (quiet_at here ⟨ne.2.2.2.1, quiet.1, quiet.2⟩) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd hy
   rw [keeps notrun] at e

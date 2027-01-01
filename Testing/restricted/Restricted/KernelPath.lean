@@ -98,15 +98,24 @@ macro "known_now" : tactic => `(tactic| (
     | exact absurd (by decide +kernel) n
     | solve_by_elim [After.was]))
 
+/-- box.S in the linked image -/
+def boxAt : Nat := 0x80001580
+
+def InBoxText (a : BitVec 64) : Prop := 0x80001580 ≤ a.toNat ∧ a.toNat < 0x800017a0
+
+instance (a : BitVec 64) : Decidable (InBoxText a) := by unfold InBoxText; infer_instance
+
 /-- what every state on the system's way is like -/
 structure Here (s : St) : Prop where
   priv : s.regs.get? .cur_privilege = some .Machine
   pc : ∃ a, s.regs.get? .PC = some a ∧ Known a ∧ (¬ Theirs a → ∃ m, Mach s m) ∧
-    (¬ Theirs a → a ∉ driverAt → ClockSteps.Known s)
+    (¬ Theirs a → a ∉ driverAt → ClockSteps.Known s) ∧
+    (InBoxText a → ∃ t, Did boxAt s t)
 
 theorem here_own {s : St} {a : BitVec 64} (own : Own s) (pc : s.regs.get? .PC = some a)
-    (k : Known a) (kn : a ∉ driverAt → ClockSteps.Known s := by known_now) : Here s :=
-  ⟨priv_of_own own, a, pc, k, fun _ => own.mach, fun _ => kn⟩
+    (k : Known a) (kn : a ∉ driverAt → ClockSteps.Known s := by known_now)
+    (nb : ¬ InBoxText a := by decide +kernel) : Here s :=
+  ⟨priv_of_own own, a, pc, k, fun _ => own.mach, fun _ => kn, fun h => absurd h nb⟩
 
 /-- every path from `x` is safe, until one where `P` holds (there `P` has to give it). On the way
 the processor is in Machine mode, at an address of our code (`Here`): the program does not run. -/

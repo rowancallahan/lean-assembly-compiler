@@ -155,7 +155,7 @@ theorem via_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) 
         have b : (ip 27).toNat = 0x8000006c := by decide +kernel
         rw [e, b] at where_; omega)⟩
       ⟨priv, _, pc, by unfold Known; omega, fun n => absurd (by unfold Theirs; omega) n,
-        fun n => absurd (by unfold Theirs; omega) n⟩ (fun a => by
+        fun n => absurd (by unfold Theirs; omega) n, fun _ => ⟨t, by rw [boxAt, ← B]; exact one⟩⟩ (fun a => by
         rcases a with a | a | a <;> exact absurd a (no _ (by decide +kernel)))
       more (fun y h => ?_)
     cases h with
