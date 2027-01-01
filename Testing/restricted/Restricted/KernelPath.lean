@@ -105,17 +105,37 @@ def InBoxText (a : BitVec 64) : Prop := 0x80001580 ≤ a.toNat ∧ a.toNat < 0x8
 
 instance (a : BitVec 64) : Decidable (InBoxText a) := by unfold InBoxText; infer_instance
 
+/-- every state of a call of `decide`, as long as it stays in `decide`'s code, has what a moving
+clock needs. Proved in Link/Known.lean. -/
+def DecideKnown (I : Image) : Prop :=
+  ∀ (s : St) (u : Setup) (p : List UInt64), p.length = 50 →
+    u.read.length + u.write.length ≤ 2 → Mach s 0x0000000A00000000#64 →
+    Present s I.work.toNat I.workTop.toNat → Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
+    (reg s 1).toNat < I.inbuf.toNat →
+    0x80000000 ≤ (reg s 1).toNat → (reg s 1).toNat + 4 ≤ I.decide.toNat →
+    (∃ c, s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8) →
+    (∃ a, s.regs.get? .pmpaddr_n = some a) → (∀ c ∈ I.code, s.mem[c.1]? = some c.2) →
+    pc s = some I.decide → reg s 10 = I.inbuf → (reg s 11).toNat = (encode u p).length →
+    reg s 12 = I.work → reg s 13 = I.outbuf → reg s 2 = I.workTop → (reg s 1).toNat % 4 = 0 →
+    Holds s I.inbuf.toNat (encode u p) →
+    ∀ k : Nat, (∀ j t, j < k → Steps j s t → ∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat) →
+      ∀ j t, j < k → Steps j s t → ClockSteps.Known t
+
+def InDecideText (a : BitVec 64) : Prop := 0x80000210 ≤ a.toNat ∧ a.toNat < 0x80001580
+
+instance (a : BitVec 64) : Decidable (InDecideText a) := by unfold InDecideText; infer_instance
+
 /-- what every state on the system's way is like -/
 structure Here (s : St) : Prop where
   priv : s.regs.get? .cur_privilege = some .Machine
   pc : ∃ a, s.regs.get? .PC = some a ∧ Known a ∧ (¬ Theirs a → ∃ m, Mach s m) ∧
-    (¬ Theirs a → a ∉ driverAt → ClockSteps.Known s) ∧
+    (¬ InBoxText a → a ∉ driverAt → (InDecideText a → DecideKnown image) → ClockSteps.Known s) ∧
     (InBoxText a → ∃ t, Did boxAt s t)
 
 theorem here_own {s : St} {a : BitVec 64} (own : Own s) (pc : s.regs.get? .PC = some a)
     (k : Known a) (kn : a ∉ driverAt → ClockSteps.Known s := by known_now)
     (nb : ¬ InBoxText a := by decide +kernel) : Here s :=
-  ⟨priv_of_own own, a, pc, k, fun _ => own.mach, fun _ => kn, fun h => absurd h nb⟩
+  ⟨priv_of_own own, a, pc, k, fun _ => own.mach, fun _ n _ => kn n, fun h => absurd h nb⟩
 
 /-- every path from `x` is safe, until one where `P` holds (there `P` has to give it). On the way
 the processor is in Machine mode, at an address of our code (`Here`): the program does not run. -/

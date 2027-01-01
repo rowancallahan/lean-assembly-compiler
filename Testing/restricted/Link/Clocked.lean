@@ -77,7 +77,9 @@ theorem clocked_of_runs (I : Image) (h : NanoRuns I) : NanoDoesClocked I := by
     obtain ⟨t', next, a'⟩ := moves t a
     have fixed : ∀ r : Register, r ∉ moving → t.regs.get? r = v.regs.get? r := fun r hr => a.regs.same r hr
     exact ⟨⟨c, (fixed .PC (by decide)).trans hc, lo, hi⟩,
-      a.mach moving_sub (mach_keeps mach kept), known t a, t', next, lt, v', steps_append st one, a'⟩
+      a.mach moving_sub (mach_keeps mach kept),
+      (known t a).imp fun _ h => h.imp fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2 moving (by decide)⟩,
+      t', next, lt, v', steps_append st one, a'⟩
   · intro t ⟨_, v, st, a⟩
     have e : v = f := (before k v (Nat.le_refl _) st).1 rfl
     subst e

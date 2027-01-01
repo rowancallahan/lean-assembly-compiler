@@ -87,6 +87,7 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
     (each : ∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
       (j < k → (∃ c, pc t = some c ∧ image.decide.toNat ≤ c.toNat ∧ c.toNat < image.decideEnd.toNat) ∧
         t.regs.get? .cur_privilege = some .Machine ∧ ∃ t', ∀ n w, try_step n w t = .ok false t'))
+    (known : DecideKnown image → ∀ j t, j < k → Steps j s t → ClockSteps.Known t)
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
     (next_ : G { x with s := s' }) : G { x with s := s } := by
   have all : ∀ d j t, k - j = d → j ≤ k → Steps j s t →
@@ -122,9 +123,10 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
           unfold Known; omega, fun n => absurd (by
           have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
           unfold Theirs; omega) n,
-          fun n => absurd (by
+          fun _ _ h => known (h (by
           have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
-          unfold Theirs; omega) n,
+          have e' : image.decide.toNat = 0x80000210 := by decide +kernel
+          unfold InDecideText; omega)) j t (by omega) way,
           fun h => absurd h (by
           have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
           unfold InBoxText; omega)⟩

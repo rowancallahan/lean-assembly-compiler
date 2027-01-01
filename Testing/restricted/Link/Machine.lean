@@ -61,7 +61,8 @@ def Moves (s t : St) : Prop := ∀ u, ClockSteps.Agree moving s u →
 is in memory, and it has what it needs (`ClockSteps.Ready`) -/
 def Known (s : St) : Prop := ∀ t, ClockSteps.Agree moving s t → ∃ pc w,
   t.regs.get? .PC = some pc ∧ w ∈ decWords ∧ Code t pc w ∧
-  ClockSteps.Ready moving (next t pc) 0x0000000A00000000#64 (decodeW w) moving
+  ∀ E : List Register, Register.x6 ∉ E →
+    ClockSteps.Ready E (next t pc) 0x0000000A00000000#64 (decodeW w) E
 
 def Goes (q : Q) (t : St) : Prop := Inside q ∧ q.s.regs.get? .cur_privilege = some .Machine ∧
   (∀ n w, try_step n w q.s = .ok false t) ∧ Keeps q.s t ∧

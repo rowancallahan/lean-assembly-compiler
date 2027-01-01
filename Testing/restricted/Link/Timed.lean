@@ -12,14 +12,15 @@ open ClockSteps (Ready Rd Agree)
 set_option maxRecDepth 1000000
 
 theorem ready_of (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ decWords)
-    (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (acc : Acc s w) :
-    Ready moving (next s pc) 0x0000000A00000000#64 (decodeW w) moving := by
+    (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (acc : Acc s w)
+    (E : List Register) (t1 : Register.x6 ∉ E) :
+    Ready E (next s pc) 0x0000000A00000000#64 (decodeW w) E := by
   have sh := shapes w hw
   unfold shape at sh
   rw [Bool.and_eq_true, beq_iff_eq] at sh
   obtain ⟨-, sh⟩ := sh
   have x := next_val s pc
-  have rd : ∀ j : Fin 32, Rd moving j := fun _ => .inr (by decide)
+  have rd : ∀ j : Fin 32, Rd E j := fun _ => .inr t1
   by_cases h13 : op w = 0x13#7
   · rw [if_pos h13] at sh
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at sh
@@ -181,7 +182,7 @@ theorem known_of (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w 
         exact ⟨r.al, r.low, r.top, fun k hk => a.mem ▸ r.there k hk⟩
       st := fun h => by rw [x]; exact acc.st h
       jr := fun h => by rw [x]; exact acc.jr h }
-  exact ⟨pc, w, pc', hw, a.code moving_sub code, ready_of u w pc cu hw pc' al au⟩
+  exact ⟨pc, w, pc', hw, a.code moving_sub code, fun E t1 => ready_of u w pc cu hw pc' al au E t1⟩
 
 theorem moves_of (s t : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ decWords)
     (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (lo : 0x80000000 ≤ pc.toNat)
@@ -199,7 +200,7 @@ theorem moves_of (s t : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : 
   have code : Code s pc w :=
     ⟨al, lo, hi, bytes.1, bytes.2.1, bytes.2.2.1, bytes.2.2.2, free s c _ _ _ (by decide), sh.1⟩
   have sub := moving_sub
-  obtain ⟨t0, u', s1, s2, after, -⟩ := ClockSteps.decide_step hw (ready_of s w pc c hw here al acc) a sub
+  obtain ⟨t0, u', s1, s2, after, -⟩ := ClockSteps.decide_step hw (ready_of s w pc c hw here al acc moving (by decide)) a sub
     c.mach code here plain c.mach.minstret
   have e : t0 = t := by
     have := s1.symm.trans (step 0 false)

@@ -1442,7 +1442,23 @@ theorem decide_ {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answ
     (fun i hi => by
       rw [img.1, h14.mem]
       exact input i hi)
-  refine nano_until hG (x := { c with s := s14 }) path each h.good ?_
+  refine nano_until hG (x := { c with s := s14 }) path each
+    (fun dk => dk s14 u n.p hp (by omega) mach
+      (by rw [img.2.1, img.2.2.1]; exact present _ _ (by decide) (by decide))
+      (by rw [img.2.2.2.1]; exact present _ _ (by decide) (by decide))
+      (by rw [rg, r1, img.1]; decide +kernel)
+      (by rw [rg, r1]; decide +kernel) (by rw [rg, r1, img.2.2.2.2]; decide +kernel)
+      ⟨am.cfg, rp.1.cfg, cfg⟩ h14.own.pa
+      (fun q hq => by rw [h14.mem]; exact h.code q hq)
+      (show s14.regs.get? .PC = _ by rw [h14.here, img.2.2.2.2])
+      (by rw [rg, r10, img.1]) (by rw [rg, r11, len]; rfl) (by rw [rg, r12, img.2.1])
+      (by rw [rg, r13, img.2.2.2.1]) (by rw [rg, r2, img.2.2.1]) (by rw [rg, r1]; decide +kernel)
+      (fun i hi => by
+        rw [img.1, h14.mem]
+        exact input i hi)
+      k (fun j t lt way => by
+        obtain ⟨c, hc, lo, _⟩ := ((each j t (by omega) way).2 lt).1
+        exact ⟨c, hc, lo⟩)) h.good ?_
   obtain ⟨back, saved⟩ := back_of h14 (k' := 47) ret r1
   have m'same : ∀ a, a < 0x801001d8 → s'.mem[a]? = m[a]? := fun a ha => by
     rw [← h14.mem]
