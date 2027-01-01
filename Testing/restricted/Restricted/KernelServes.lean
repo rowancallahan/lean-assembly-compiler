@@ -157,7 +157,9 @@ theorem perform_right (v : Driver) (good : v.Good) (u : Setup) (t : Nat) (call :
 /-- SERVES. From any moment at which the program has just given the processor back (`y`), with its
 registers `q` and memory `w`: every run gets to a state that shows a world `b` that is right; if the
 run goes on it is back at the top of the loop, if not it is at `stop` after a call and at `killed`
-after anything else. -/
+after anything else.
+
+NOT promised: that the disk ever succeeds. It all rests on `NanoDoes`, which is not yet shown. -/
 theorem serves [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
     (fit : Fits image u) (nano : NanoDoes image) (start : Boot image u program x)
