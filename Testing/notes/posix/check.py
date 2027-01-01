@@ -95,6 +95,7 @@ for t in "fold expand unexpand nl uniq strings sort".split(): c(t, "a")
 c("expand", "-t", "5000", "t"); c("expand", "-t", "2,4", "t"); c("unexpand", "-t", "2 4", "t")
 for o in ("-c", "-C", "-n", "-f", "-d", "-i", "-b", "-m", "-cu"): c("sort", o, "a"); c("sort", o, "n")
 c("sort", "-c", "a", "b")
+for k in (["-k", "2"], ["-k2,2n"], ["-t", ":", "-k2"], ["-k", "1.2,1.3"], ["-k0"], ["-t", "ab"]): c("sort", *k, "n")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
