@@ -36,6 +36,8 @@ inductive Act where
   | next
   | nextMore
   | firstDel
+  /-- `y`: each byte of a pair's first is changed to its second -/
+  | y (pairs : List (UInt8 × UInt8))
   | app (t : List UInt8)
   | ins (t : List UInt8)
   | chg (t : List UInt8)
@@ -150,9 +152,28 @@ def textAt : List UInt8 → Option (List UInt8 × List UInt8)
   | [c] => if c = 10 then some ([], [c]) else if c = 92 then none else some ([c], [])
   | c :: d :: l =>
     if c = 10 then some ([], c :: d :: l) else if c = 92 then (textAt l).map (fun r => (d :: r.1, r.2)) else (textAt (d :: l)).map (fun r => (c :: r.1, r.2))
+/-- one of the two strings of `y`: up to the next `z`. `\z`, `\n` and `\\` stand for the delimiter, a newline and a backslash; a backslash before another character is refused -/
+def ystr (z : UInt8) : List UInt8 → Option (List UInt8 × List UInt8)
+  | [] => none
+  | [c] => if c = z then some ([], []) else none
+  | c :: d :: l => if c = z then some ([], d :: l) else if c = 10 then none else
+    if c = 92 then (if d = z ∨ d = 110 ∨ d = 92 then (ystr z l).map (fun r => ((if d = z then z else if d = 110 then 10 else 92) :: r.1, r.2)) else none)
+    else (ystr z (d :: l)).map (fun r => (c :: r.1, r.2))
+/-- behind the letter `y`: both strings must have as many characters -/
+def yAt : List UInt8 → Option (List (UInt8 × UInt8) × List UInt8)
+  | [] => none
+  | z :: l => if !fenceC z then none else match ystr z l with
+    | none => none
+    | some (a, l) => match ystr z l with
+      | none => none
+      | some (b, r) => if a.length = b.length then some (a.zip b, r) else none
+/-- a byte after `y`; where the first string has it twice (POSIX: undefined), the first one counts, as in GNU -/
+def translate : List (UInt8 × UInt8) → UInt8 → UInt8
+  | [], c => c
+  | p :: m, c => if p.1 = c then p.2 else translate m c
 def actAt (k : Kind) (range : Bool) : List UInt8 → Option (Act × List UInt8)
   | [] => none
-  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else if c = 123 then some (.block 0, l) else
+  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else if c = 121 then (yAt l).map (fun r => (.y r.1, r.2)) else if c = 123 then some (.block 0, l) else
     if c = 105 ∨ c = 99 ∨ c = 97 then (match l with
       | a :: b :: l => if a = 92 ∧ b = 10 then (textAt l).map (fun r => (if c = 105 then .ins r.1 else if c = 99 then .chg r.1 else .app r.1, r.2)) else none
       | _ => none) else (actOf c range).map (·, l)
@@ -308,6 +329,7 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .x => go o.hold { o with hold := w }
     | .next => ((c, r) :: cs, w, o, .next false cs.length)
     | .nextMore => ((c, r) :: cs, w, o, .next true cs.length)
+    | .y m => go (w.map (translate m)) o
     | .firstDel => if 10 ∈ w then ((c, r) :: cs, (w.dropWhile (· ≠ 10)).drop 1, o, .again) else ((c, r) :: cs, w, o, .d)
     | .list => go w (o.add (listing 0 w) true)
     | .first => go w (o.add (w.takeWhile (· ≠ 10)) (decide (10 ∈ w) || nl))

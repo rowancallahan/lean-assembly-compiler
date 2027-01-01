@@ -525,6 +525,10 @@ def RangeNum : Range → UInt64 → UInt64 → Prop
 def TextIs (x : List UInt8) (e : UInt64) : UInt64 → List UInt8 → Prop
   | i, [] => i = e
   | i, c :: t => i < e ∧ (rd x i ≠ 92 ∧ rd x i = c.toUInt64 ∧ TextIs x e (i + 1) t ∨ rd x i = 92 ∧ rd x (i + 1) = c.toUInt64 ∧ TextIs x e (i + 2) t)
+/-- a string of `y`, at i up to e -/
+def YIs (x : List UInt8) (z e : UInt64) : UInt64 → List UInt8 → Prop
+  | i, [] => i = e
+  | i, c :: t => i < e ∧ yChar x z i = c.toUInt64 ∧ YIs x z e (yNext x i) t
 /-- the 6th number and the last six -/
 def ActNum (x : List UInt8) (ps : List (UInt64 × Pat)) : Act → List UInt64 → Prop
   | .d, l => l = [100, 0, 0, 0, 0, 0, 0]
@@ -541,6 +545,7 @@ def ActNum (x : List UInt8) (ps : List (UInt64 × Pat)) : Act → List UInt64 �
   | .next, l => l = [110, 0, 0, 0, 0, 0, 0]
   | .nextMore, l => l = [78, 0, 0, 0, 0, 0, 0]
   | .firstDel, l => l = [68, 0, 0, 0, 0, 0, 0]
+  | .y m, l => ∃ s e z e2 a b, l = [121, s, e, z, 0, 0, 0] ∧ m = a.zip b ∧ a.length = b.length ∧ YIs x z e s a ∧ YIs x z e2 (e + 1) b ∧ a.length < x.length
   | .app t, l => ∃ s e, l = [97, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .ins t, l => ∃ s e, l = [105, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .chg t, l => ∃ s e, l = [99, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
@@ -778,6 +783,131 @@ theorem close_fields {a b neg act r c r'} (h : closeAt a b neg act r = some (c, 
   · cases h; exact ⟨rfl, rfl⟩
   · obtain ⟨_, _, h⟩ := Option.map_eq_some_iff.1 h; cases h; exact ⟨rfl, rfl⟩
 /-- one command -/
+theorem yEnd_eq {x j} (z : UInt8) (hz : fenceC z = true) : ∀ (N n : Nat) (i : UInt64) (l : List UInt8), l.length ≤ N → At x j i l → l.length + 1 < n →
+    match ystr z l with
+    | none => yEnd n x z.toUInt64 i = 0
+    | some (a, r) => ∃ e : UInt64, yEnd n x z.toUInt64 i = e ∧ e ≠ 0 ∧ i.toNat ≤ e.toNat ∧ At x j (e + 1) r ∧ YIs x z.toUInt64 e i a ∧ a.length + r.length < l.length := by
+  have z0 : z ≠ 0 := by intro q; subst q; simp [fenceC] at hz
+  have bz : ∀ c : UInt8, (c.toUInt64 == z.toUInt64) = decide (c = z) := fun c => is8 _ z rfl
+  have zz : ((0 : UInt64) == z.toUInt64) = false := by
+    have := bz 0; rw [show (0 : UInt8).toUInt64 = 0 from rfl] at this; rw [this]; exact decide_eq_false (fun q => z0 q.symm)
+  have endz : ∀ (n : Nat) (i : UInt64), rd x i = 0 → yEnd n x z.toUInt64 i = 0 := by
+    intro n i h; cases n with
+    | zero => rfl
+    | succ n => rw [yEnd]; simp only [h, zz, Bool.false_eq_true, if_false]; rfl
+  intro N; induction N with
+  | zero =>
+    intro n i l hN h _
+    have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
+    subst this; exact endz n i h.nil
+  | succ N ih =>
+    intro n i l hN h hn
+    rcases l with _ | ⟨c, l⟩
+    · exact endz n i h.nil
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨h1, h2, h3, h4⟩ := h.cons
+    have c0 : (c.toUInt64 == 0) = false := ne0 h3
+    have n92 : (z = 92) = False := by
+      apply eq_false; intro q; subst q; simp [fenceC] at hz
+    have step : yEnd (n + 1) x z.toUInt64 i = if c = z then i else if c = 10 then 0 else
+        if c = 92 then (if yEsc (rd x (i + 1)) z.toUInt64 == 256 then 0 else yEnd n x z.toUInt64 (i + 2)) else yEnd n x z.toUInt64 (i + 1) := by
+      rw [yEnd]
+      simp only [h1, bz, c0, Bool.false_or, is8 10 10 rfl, is8 92 92 rfl, decide_eq_true_eq]
+    have here : c = z → ∃ e : UInt64, yEnd (n + 1) x z.toUInt64 i = e ∧ e ≠ 0 ∧ i.toNat ≤ e.toNat ∧ At x j (e + 1) l ∧ YIs x z.toUInt64 e i [] ∧ 0 + l.length < (c :: l).length := by
+      intro q
+      exact ⟨i, by rw [step, if_pos q], h.ne, Nat.le_refl _, h2, rfl, by simp⟩
+    rcases l with _ | ⟨d, l⟩
+    · simp only [ystr]
+      by_cases q : c = z
+      · rw [if_pos q]; exact here q
+      · rw [if_neg q]
+        show yEnd (n + 1) x z.toUInt64 i = 0
+        rw [step, if_neg q]
+        split
+        · rfl
+        split
+        · have : yEsc (rd x (i + 1)) z.toUInt64 = 256 := by
+            rw [h2.nil, yEsc, zz]; rfl
+          rw [this]; rfl
+        · exact endz _ _ h2.nil
+    simp only [ystr]
+    obtain ⟨d1, d2, d3, d4⟩ := h2.cons
+    by_cases q : c = z
+    · rw [if_pos q]; exact here q
+    rw [if_neg q]
+    by_cases q10 : c = 10
+    · rw [if_pos q10]; show yEnd (n + 1) x z.toUInt64 i = 0
+      rw [step, if_neg q, if_pos q10]
+    rw [if_neg q10]
+    by_cases q92 : c = 92
+    · rw [if_pos q92]
+      have esc : yEsc d.toUInt64 z.toUInt64 = if d = z ∨ d = 110 ∨ d = 92 then (if d = z then z else if d = 110 then 10 else 92).toUInt64 else 256 := by
+        unfold yEsc
+        simp only [bz, is8 110 110 rfl, is8 92 92 rfl, decide_eq_true_eq]
+        by_cases a : d = z
+        · simp [a]
+        by_cases b : d = 110
+        · subst b; simp [a]
+        by_cases c : d = 92
+        · subst c; simp [a]
+        · simp [a, b, c]
+      have i2 : i + 2 = i + 1 + 1 := by rw [UInt64.add_assoc]; rfl
+      by_cases ok : d = z ∨ d = 110 ∨ d = 92
+      case neg =>
+        rw [if_neg ok]; show yEnd (n + 1) x z.toUInt64 i = 0
+        rw [step, if_neg q, if_neg q10, if_pos q92, d1, esc, if_neg ok]; rfl
+      rw [if_pos ok]
+      obtain ⟨dd, hd⟩ : ∃ dd : UInt8, dd = (if d = z then z else if d = 110 then 10 else 92) := ⟨_, rfl⟩
+      rw [← hd]
+      rw [← hd, if_pos ok] at esc
+      have no : (yEsc (rd x (i + 1)) z.toUInt64 == 256) = false := by
+        rw [d1, esc, beq_eq_false_iff_ne]
+        intro w
+        have := dd.toNat_lt
+        have : dd.toUInt64.toNat = 256 := by rw [w]; rfl
+        simp at this; omega
+      have st : yEnd (n + 1) x z.toUInt64 i = yEnd n x z.toUInt64 (i + 1 + 1) := by
+        rw [step, if_neg q, if_neg q10, if_pos q92, no, i2]; rfl
+      have r := ih n (i + 1 + 1) l (by simp at hN; omega) d2 (by simp at hn; omega)
+      rw [st]
+      cases hs : ystr z l with
+      | none => rw [hs] at r; exact r
+      | some a =>
+        obtain ⟨a, r'⟩ := a
+        rw [hs] at r
+        obtain ⟨e, e1, e2, e3, e4, e5, e6⟩ := r
+        have le : i.toNat + 2 = (i + 1 + 1).toNat := by omega
+        refine ⟨e, e1, e2, by omega, e4, ⟨by rw [lt64]; omega, ?_, ?_⟩, by simp; omega⟩
+        · rw [yChar, h1, q92, if_pos (by rfl), d1]; exact esc
+        · rw [yNext, h1, q92, if_pos (by rfl), i2]; exact e5
+    · rw [if_neg q92]
+      have st : yEnd (n + 1) x z.toUInt64 i = yEnd n x z.toUInt64 (i + 1) := by
+        rw [step, if_neg q, if_neg q10, if_neg q92]
+      have r := ih n (i + 1) (d :: l) (by simp at hN ⊢; omega) h2 (by simp at hn ⊢; omega)
+      rw [st]
+      cases hs : ystr z (d :: l) with
+      | none => rw [hs] at r; exact r
+      | some a =>
+        obtain ⟨a, r'⟩ := a
+        rw [hs] at r
+        obtain ⟨e, e1, e2, e3, e4, e5, e6⟩ := r
+        have n9 : (c.toUInt64 == 92) = false := by rw [is8 92 92 rfl]; exact decide_eq_false q92
+        refine ⟨e, e1, e2, by omega, e4, ⟨by rw [lt64]; omega, ?_, ?_⟩, by simp at e6 ⊢; omega⟩
+        · rw [yChar, h1, n9]; rfl
+        · rw [yNext, h1, n9]; exact e5
+theorem yCount_eq {x z e} (t : List UInt8) : ∀ (n : Nat) (i k : UInt64), YIs x z e i t → t.length < n → k.toNat + t.length < 2 ^ 64 → (yCount n x i e k).toNat = k.toNat + t.length := by
+  induction t with
+  | nil =>
+    intro n i k h _ _
+    have h : i = e := h
+    have : ¬ i < e := by rw [h, lt64]; omega
+    cases n <;> simp [yCount, this]
+  | cons c t ih =>
+    intro n i k h hn hk
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨h1, _, h3⟩ := h
+    have k1 : (k + 1).toNat = k.toNat + 1 := by rw [add_nat _ _ (by simp at hk ⊢; omega)]; rfl
+    rw [yCount, if_pos h1, ih n _ _ h3 (by simp at hn; omega) (by simp at hk; omega), k1]; simp; omega
 theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (k : Kind) (t : Buf) (h : At x j i l) (hb : b.length + 48 * l.length ≤ M) (hp : Pats 0 b ps) :
     match cmdAt k l with
     | none => (command x k.code i b t).i = 0
@@ -844,7 +974,7 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
         | nil => intro h; cases h; rfl
         | cons c l => rw [secondAt, if_neg (by simp)]; intro h; cases h; rfl
       cases r3 with
-      | nil => simp only [g2.nil, actAt]; rw [if_neg (by decide), if_neg (by decide), if_neg (by rw [show bare 0 w.t = 0 by simp [bare]]; decide), if_neg (by decide)]
+      | nil => simp only [g2.nil, actAt]; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by rw [show bare 0 w.t = 0 by simp [bare]]; decide), if_neg (by decide)]
       | cons c r3 =>
         obtain ⟨h1, h2, h3, h4⟩ := g2.cons
         have p8 := p7.more qs2
@@ -879,10 +1009,62 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
               refine .inr ⟨by simp at g3 ⊢; omega, _, u2, by simp [u3], .inr ⟨e1, e2, by simp only [sum]; omega, by omega, qs ++ (qs2 ++ qs3), by simpa using u8, ?_⟩⟩
               have := p8.more qs3; have := s7.more qs3
               exact ⟨_, _, _, _, _, m, rfl, by simpa using p8.more qs3, rfl, fun _ => rfl, by simpa using s7.more qs3, hnb, by simpa using u9⟩
-        · by_cases qb : c = 123
+        · by_cases qy : c = 121
+          case pos =>
+            have isY : (c.toUInt64 == 121) = true := by rw [qy]; rfl
+            rw [if_neg q3, if_pos qy, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_pos isY]
+            rcases r3 with _ | ⟨z, r5⟩
+            · simp only [yAt, Option.map_none]
+              rw [show rd x (i3 + 1) = 0 from h2.nil, if_pos (by decide)]
+            obtain ⟨w1, w2, _, w4⟩ := h2.cons
+            simp only [yAt, w1, fence_eq]
+            by_cases fz : fenceC z = true
+            case neg => simp only [fz, Bool.not_false, if_true, Option.map_none]
+            simp only [fz, Bool.not_true, Bool.false_eq_true, if_false]
+            have i2 : i3 + 2 = i3 + 1 + 1 := by rw [UInt64.add_assoc]; rfl
+            have y1 := yEnd_eq z fz r5.length (len' x) (i3 + 1 + 1) r5 (Nat.le_refl _) w2 (by have := h2.fuel; simpa using this)
+            rw [i2]
+            cases s1 : ystr z r5 with
+            | none => rw [s1] at y1; have y1 : yEnd (len' x) x z.toUInt64 (i3 + 1 + 1) = 0 := y1; simp [y1]
+            | some a =>
+              obtain ⟨sa, r6⟩ := a
+              rw [s1] at y1
+              obtain ⟨e1, y11, y12, _, y14, y15, y16⟩ := y1
+              simp only [y11, beq_eq_false_iff_ne.2 y12, Bool.false_eq_true, if_false]
+              have y2 := yEnd_eq z fz r6.length (len' x) (e1 + 1) r6 (Nat.le_refl _) y14 (by have := h2.fuel; simp at this; omega)
+              cases s2 : ystr z r6 with
+              | none => rw [s2] at y2; have y2 : yEnd (len' x) x z.toUInt64 (e1 + 1) = 0 := y2; simp [y2]
+              | some a' =>
+                obtain ⟨sb, r7⟩ := a'
+                rw [s2] at y2
+                obtain ⟨e2, y21, y22, _, y24, y25, y26⟩ := y2
+                simp only [y21, beq_eq_false_iff_ne.2 y22, Bool.false_eq_true, if_false]
+                have lx : r5.length < x.length := by have := h2.fuel; unfold len' at this; simp at this; omega
+                have c1 := yCount_eq sa (len' x) (i3 + 1 + 1) 0 y15 (by have := h2.fuel; simp at this; omega) (by have := j.toNat_lt; have := h2.seg.le; simp at this ⊢; omega)
+                have c2 := yCount_eq sb (len' x) (e1 + 1) 0 y25 (by have := h2.fuel; simp at this; omega) (by have := j.toNat_lt; have := h2.seg.le; simp at this ⊢; omega)
+                have same : (yCount (len' x) x (i3 + 1 + 1) e1 0 != yCount (len' x) x (e1 + 1) e2 0) = decide (sa.length ≠ sb.length) := by
+                  rw [bne, decide_not, Bool.not_inj_iff, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, c1, c2]; simp
+                rw [same]
+                by_cases len : sa.length = sb.length
+                case neg => rw [if_neg len]; simp [len]
+                rw [if_pos len, if_neg (by simp [len])]
+                simp only [Option.map_some, closeAt]
+                have a0 : (Act.y (sa.zip sb)).room = 0 := rfl
+                have e1' := ended_eq y24
+                cases q5 : endAt r7 with
+                | none => rw [q5] at e1'; simpa using e1'
+                | some r8 =>
+                  rw [q5] at e1'
+                  obtain ⟨f1, f2, f3⟩ := e1'
+                  refine .inr ⟨by simp at g3 ⊢; omega, [y.t, y.a, w.t, w.a, oneIf neg, c.toUInt64, i3 + 1 + 1, e1, z.toUInt64, 0, 0, 0], by simp [row_eq], rfl, .inr ⟨f1, f2, by simp only [sum, a0]; omega, by simp at g3 ⊢; omega, qs ++ qs2, by simpa using s6, ?_⟩⟩
+                  refine ⟨_, _, _, _, _, _, rfl, by simpa using p8, rfl, fun _ => rfl, by simpa using s7, hnb, ?_⟩
+                  rw [qy]
+                  exact ⟨_, _, _, _, sa, sb, rfl, rfl, len, y15, y25, by omega⟩
+          have ny : ¬ (c.toUInt64 == 121) = true := by rw [is8 121 121 rfl]; simpa using qy
+          by_cases qb : c = 123
           case pos =>
             have isB : (c.toUInt64 == 123) = true := by rw [qb]; rfl
-            rw [if_neg q3, if_pos qb, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_pos isB]
+            rw [if_neg q3, if_neg qy, if_pos qb, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg ny, if_pos isB]
             have a0 : (Act.block 0).room = 0 := rfl
             refine .inr ⟨by simp at g3 ⊢; omega, [y.t, y.a, w.t, w.a, oneIf neg, c.toUInt64, 0, 0, 0, 0, 0, 0], by simp [row_eq], rfl, .inr ⟨h2.ne, h2, by simp only [sum, a0]; omega, by show List.length w.b + 48 * r3.length ≤ M; simp at g3; omega, qs ++ qs2, by simpa using s6, ?_⟩⟩
             exact ⟨_, _, _, _, _, _, rfl, by simpa using p8, rfl, fun _ => rfl, by simpa using s7, hnb, ⟨0, by rw [qb]; rfl, rfl, by decide⟩⟩
@@ -890,7 +1072,7 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
           by_cases q6 : c = 105 ∨ c = 99 ∨ c = 97
           case pos =>
             have isT : (c.toUInt64 == 105 || c.toUInt64 == 99 || c.toUInt64 == 97) = true := by rcases q6 with rfl | rfl | rfl <;> rfl
-            rw [if_neg q3, if_neg qb, if_pos q6, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg nb, if_neg (by rw [q36 w.t q6]; decide), if_pos isT]
+            rw [if_neg q3, if_neg qy, if_neg qb, if_pos q6, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg ny, if_neg nb, if_neg (by rw [q36 w.t q6]; decide), if_pos isT]
             have i2 : i3 + 2 = i3 + 1 + 1 := by rw [UInt64.add_assoc]; rfl
             have i3' : i3 + 3 = i3 + 1 + 1 + 1 := by rw [UInt64.add_assoc, UInt64.add_assoc]; rfl
             have bne8 : ∀ (u : UInt8) (k : UInt64) (d : UInt8), d.toUInt64 = k → (u.toUInt64 != k) = decide (u ≠ d) := fun u k d e => by
@@ -961,7 +1143,7 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
               · exact ⟨_, _, rfl, u3, tl⟩
               · exact ⟨_, _, rfl, u3, tl⟩
               · exact ⟨_, _, rfl, u3, tl⟩
-          rw [if_neg q3, if_neg qb, if_neg q6, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg nb, act_eq c b'.isSome w.t (by rw [s7.none_iff]; cases b' <;> rfl)]
+          rw [if_neg q3, if_neg qy, if_neg qb, if_neg q6, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg ny, if_neg nb, act_eq c b'.isSome w.t (by rw [s7.none_iff]; cases b' <;> rfl)]
           cases q4 : actOf c b'.isSome with
           | none =>
             have n105 : ¬ (c.toUInt64 == 105 || c.toUInt64 == 99 || c.toUInt64 == 97) = true := by
@@ -1012,6 +1194,7 @@ theorem ActNum.letter {x ps a l} (h : ActNum x ps a l) : ∃ c rest, l = c :: re
   | app t => obtain ⟨_, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
   | ins t => obtain ⟨_, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
   | chg t => obtain ⟨_, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
+  | y m => obtain ⟨_, _, _, _, _, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
   | _ => have h : l = _ := h; subst h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
 /-- all commands of one script, or of one block -/
 theorem script_eq {x j} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (k : Kind) (n : Nat) : ∀ (m d : Nat) (D i : UInt64) (l : List UInt8) (b t : Buf) (ps), D.toNat = d → d + l.length < 2 ^ 56 → t.length + 12 * l.length < 2 ^ 60 → At x j i l → l.length < n → l.length < m → b.length + 48 * l.length ≤ M → Pats 0 b ps →

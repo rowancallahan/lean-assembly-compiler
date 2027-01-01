@@ -11,7 +11,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - DONE `P`. `sed_correct`
 - DONE `n N D`. `N` on the last line quits without writing the pattern space, as the text says (GNU writes it). After `D` nothing is read, so text of `a` waits until a line is read or the script quits (GNU writes it at the restart); a range ending at `$` is judged again at the restart (GNU differs in one such case). A run that `D` starts again more than 2^32 times ends with status 4. `sed_correct`
 - OPEN `: b t`. `sed ':a;b'`. middle
-- OPEN `y/a/b/`. small
+- DONE `y`, with `\n`, `\\` and the delimiter behind a backslash (GNU the same); a byte twice in the first string: the first counts (POSIX: undefined). A backslash before another character is refused (POSIX: undefined). `sed_correct`
 - DONE `l`, folded at 69 characters and a backslash (GNU the same; the width is not set by POSIX). `sed_correct`
 - OPEN `s` flag `i`. `sed s/A/x/i`. small
 - OPEN empty expression means the last one used. `sed '/a/s//x/'`. middle

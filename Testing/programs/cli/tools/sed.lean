@@ -1,4 +1,4 @@
--- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, y/a/b/, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
@@ -122,6 +122,34 @@ def ended (x : List UInt8) (i : UInt64) : UInt64 :=
   if rd x j == 0 || rd x j == 10 || rd x j == 59 || rd x j == 35 || rd x j == 125 then j else 0
 -- 1 for the letters of the commands that take nothing: d p = h H g G x, and q without a range
 def bare (l q : UInt64) : UInt64 := if l == 110 || l == 78 || l == 68 || l == 108 || l == 80 || l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
+-- behind a backslash in a string of y: the character meant, 256 if refused
+def yEsc (d z : UInt64) : UInt64 := if d == z then z else if d == 110 then 10 else if d == 92 then 92 else 256
+-- where the z is that ends a string of y, 0 if there is none or something is wrong
+def yEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, z, i => 0
+  | n + 1, x, z, i =>
+    let c : UInt64 := rd x i
+    if c == z then i else if c == 0 || c == 10 then 0 else
+    if c == 92 then (if yEsc (rd x (i + 1)) z == 256 then 0 else yEnd n x z (i + 2)) else yEnd n x z (i + 1)
+-- the character of the string at i, and where the next one is
+def yChar (x : List UInt8) (z i : UInt64) : UInt64 := if rd x i == 92 then yEsc (rd x (i + 1)) z else rd x i
+def yNext (x : List UInt8) (i : UInt64) : UInt64 := if rd x i == 92 then i + 2 else i + 1
+def yCount : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, k => k
+  | n + 1, x, i, e, k => if i < e then yCount n x (yNext x i) e (k + 1) else k
+-- the byte c after y: the strings are at i .. e - 1 and from k on
+def yMap : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, z, i, e, k, c, r => r
+  | n + 1, x, z, i, e, k, c, r => if i < e then (if yChar x z i == c then yChar x z k else yMap n x z (yNext x i) e (yNext x k) c r) else r
+-- y on the line 0 .. len - 1 of s, from p on
+def yLine : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64 → UInt64 → Buf
+  | 0, x, z, i, e, k, s, p, last => s
+  | n + 1, x, z, i, e, k, s, p, last =>
+    if p < last then
+      let c : UInt64 := bget s p
+      let d : UInt64 := yMap (len' x) x z i e k c c
+      yLine n x z i e k (bset s p d) (p + 1) last
+    else s
 -- the end of the line at i
 def toEnd : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
@@ -160,6 +188,15 @@ def command (x : List UInt8) (k i : UInt64) (b t : Buf) : Table :=
     let y := subst x k (j + 1) p a q c g r.b t
     let i3 := y.i
     { b := y.b, t := y.t, i := ended x i3 }
+  else if l == 121 then
+    let z : UInt64 := rd x (j + 1)
+    if fence z == 0 then { b := r.b, t := t, i := 0 } else
+    let e1 : UInt64 := yEnd (len' x) x z (j + 2)
+    if e1 == 0 then { b := r.b, t := t, i := 0 } else
+    let e2 : UInt64 := yEnd (len' x) x z (e1 + 1)
+    if e2 == 0 then { b := r.b, t := t, i := 0 } else
+    if yCount (len' x) x (j + 2) e1 0 != yCount (len' x) x (e1 + 1) e2 0 then { b := r.b, t := t, i := 0 } else
+    { b := r.b, t := row (row t p a q c g l) (j + 2) e1 z 0 0 0, i := ended x (e2 + 1) }
   else if l == 123 then { b := r.b, t := row (row t p a q c g l) 0 0 0 0 0 0, i := j + 1 }
   else if bare l q == 1 then { b := r.b, t := row (row t p a q c g l) 0 0 0 0 0 0, i := ended x (j + 1) }
   else if l == 105 || l == 99 || l == 97 then
@@ -372,6 +409,9 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
         let f : UInt64 := e - (u + 1)
         let v := carry 1099511627776 s (u + 1) e 0 r
         { b := y.b, t := t, s := v, r := s, k := hb, e := f, he := he, w := w, c := 6, o := o, aq := aq, an := an, jr := 0 } else
+      if c == 121 then
+        let s2 := yLine 1099511627776 x (bget t (j + 8)) (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 7) + 1) s 0 e
+        commands n x (j + 12) h last l e he w y.b t s2 r hb o aq an else
       let d := change 1099511627776 x (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 8)) (bget t (j + 10)) e 0 0 (bget t (j + 9)) 0 0 y.b s r
       let f := d.e
       let u := d.y
