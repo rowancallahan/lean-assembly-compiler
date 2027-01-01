@@ -34,7 +34,7 @@ theorem enter_some [P : Sand.Progs] (cmd : Cmd) {comp : Proven.Top.Alloc.Compile
       (Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) ∧ (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) ∧ (p.count < 2 ^ 32) ∧ (p.first + p.count ≤ 2 ^ 64) ∧
       (Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = .runs ⟨[p], [p]⟩ w words) ∧ (Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = some f) ∧ (Built f cmd comp) ∧ (Box.X64.Means F fetch) ∧ (Flat.Reads fetch (codeOf cmd comp)) ∧ (Ints fetch) := by
   obtain ⟨fetch, reads, ints⟩ := fetch_some (codeOf cmd comp)
-  obtain ⟨F, means, one⟩ := means_some fetch 1
+  obtain ⟨F, means, one, whole⟩ := means_some fetch 1
   let f := file cmd comp.code; let D := disk f
   have blocks01 : ∀ (q : Nat), q ≤ 1 → D 0 q = Sys.D0 0 q := disk_same f
   have lf : f.length = 0x2000 + comp.code.length := by simp [f, file]
@@ -42,7 +42,7 @@ theorem enter_some [P : Sand.Progs] (cmd : Cmd) {comp : Proven.Top.Alloc.Compile
   obtain ⟨c, fits⟩ := fits_some (F := F) (by omega) s (Nat.le_trans (Sys.m_short _) (by decide))
   have part : Sys.part1 s = Volume0.sector f := funext fun q => (Sys.at_part blocks01 q).trans (by show disk f 0 (8 + q) = _; unfold disk; rw [if_pos rfl, if_neg (by omega), if_neg (by omega), if_neg (by omega), Nat.add_sub_cancel_left])
   have back : (⟨Sand.view c.mem, s.disk, s.next⟩ : Sys.State) = s := by rw [← fits.mem]
-  refine ⟨F, fetch, ⟨Sys.M0, D, Sys.x0⟩, s, c, f, [83], [[97], [120]], ⟨2568, 8⟩, Sys.start0, ⟨Sys.reached blocks01, (List.nil_append _).symm, rfl, by rw [back]; exact .nil _, fits.at', fits.home, rfl⟩, Sys.at_phase, Sys.at_key, ?_, ?_, ?_, ?_, ?_, ?_, by decide, by decide, Sys.at_means blocks01, ?_, file_built cmd made short, means, reads, ints⟩
+  refine ⟨F, fetch, ⟨Sys.M0, D, Sys.x0⟩, s, c, f, [83], [[97], [120]], ⟨2568, 8⟩, Sys.start0, ⟨Sys.reached blocks01, (List.nil_append _).symm, rfl, by rw [back]; exact .nil _, fits.at', fits.home, rfl, fun e => absurd (Sys.at_phase.symm.trans e) (by decide), fun _ => ⟨by show Sys.n8 Sys.M25 (Sys.CEL + 72) < _; rw [Sys.at_disk, one]; decide, whole _⟩⟩, Sys.at_phase, Sys.at_key, ?_, ?_, ?_, ?_, ?_, ?_, by decide, by decide, Sys.at_means blocks01, ?_, file_built cmd made short, means, reads, ints⟩
   · show 0 < Sys.n8 Sys.M25 (Sys.CEL + 96); rw [Sys.at_long]; decide
   · show Sys.n8 Sys.M25 (Sys.CEL + 96) ≤ 200; rw [Sys.at_long]; decide
   · rw [show Sys.lineOf s = _ from Sys.at_line]; decide +kernel
