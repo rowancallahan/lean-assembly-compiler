@@ -61,7 +61,7 @@ def Fault (n : Nat) : Prop := (n < 32) ∧ (n ≠ 15) ∧ (n ≠ 2) ∧ (n ≠ 8
 /-- the rights `k` may be given: they lie within the limits, and what is to be written are whole physical sectors of the disk (cell 27: how many blocks one has, 26: the first that begins one) -/
 def Given (t : Sys.State) (k : Sandbox.Rights) : Prop := (k.within (table t.mem Sys.LIM)) ∧ (∀ x ∈ k.write, (n8 t.mem (CEL + 216) ≠ 0) ∧ (n8 t.mem (CEL + 208) ≤ x.first) ∧ ((x.first - n8 t.mem (CEL + 208)) % n8 t.mem (CEL + 216) = 0) ∧ (x.count % n8 t.mem (CEL + 216) = 0))
 /-! ## One round of `sys` for each case
-**Statements only, not proved yet.** `s`: process `j` has come back. Each says which process goes on in this round, and what then lies in memory (`v`), whatever the disk did. The machine is not in them. -/
+Statements only; they are proved in Deals.lean (`Deal.rounds`). `s`: process `j` has come back. Each says which process goes on in this round, and what then lies in memory (`v`), whatever the disk did. The machine is not in them. -/
 /-- more than one unit of time since `sys` last looked for a key: it looks first, and the answer comes in the next round -/
 def Due (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (w 15 ≠ 0) ∧ (w 6 < UInt64.ofNat (Sys.kept m j 22) - w 16)
 /-- process `j` has asked for something (`int 0x80`), and the answer comes in this round: `sys` stands behind record 9 (8), or behind the look for a key, and it was not Ctrl+C (12) -/

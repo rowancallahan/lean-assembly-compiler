@@ -292,7 +292,7 @@ theorem near {b : State} (h0 : Begins1 d 0 b) (t : Nat → State) (t0 : t 0 = b)
   | succ n ih => intro hn r k; exact near_next same (by omega) (ih (by omega) (fun i hi => r i (by omega)) fun i hi => k i (by omega)) (r n (by omega)) (k n (by omega))
 /-! ## The records -/
 /-- a record that the base takes: kind, places and lengths fit, and the disk is number 0 -/
-def fits1 (r : Rec) : Bool := let k := kd r; let a := ra r; let b := rb r; let c := rc r; let N := 0x22000000
+def fits1 (r : Rec) : Bool := let k := kd r; let a := ra r; let b := rb r; let c := rc r; let N := 0x12000000
   (k == 1 && decide (a + c ≤ N) && decide (b + c ≤ N) && (decide (a + c ≤ b) || decide (b + c ≤ a))) || (k == 2 && decide (a + 8 ≤ N)) || (k == 3 && decide (a < 6) && decide (b ≤ 1048576)) || ((k == 4 || k == 15 || k == 6 || k == 14) && a == 0) || k == 5 || k == 12 || k == 16 ||
   (k == 8 && decide (a < 0x2000000)) || (k == 9) || (k == 10 && decide (a < 256)) || (k == 11 && decide (a + c ≤ N)) || (k == 13 && decide (a + c ≤ N))
 theorem fits_all : ∀ n < 25, (Rcs n).all fits1 = true := by decide +kernel

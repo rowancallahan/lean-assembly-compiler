@@ -7,7 +7,7 @@ A command is a line such as `r:100-199 w:200-299 program`. Whatever bytes the pr
 1. **Never.** No block of any disk changes that the limits on our disk do not allow, whoever asks. And our own code never does anything that is not foreseen. *Proved.*
 2. **Typed.** From Enter until the prompt is back, only blocks change that were typed as `w:`. *Proved.*
 3. **Blind.** A program learns nothing of a block that was not typed as `r:`: if only such blocks were different, each step would be the same. Left out: blocks 0 and 1 and the first partition, where the programs lie. *Proved.*
-4. **Starts.** If the program that was typed is there (1 byte to 1 MiB, in the first directory of the first partition) and its rights lie within the limits, then it begins: with the bytes of its file, with the words of the line, with these rights, and **with 0 everywhere else**: in all of its 64 MiB and in all registers, but for those that say where its memory lies. So it finds nothing of a program before it. If not, then for one of these reasons, and the disk is as it was: the way to its file is too long (1938 sectors or more must be read; that depends on the disk alone); or one of the last three ends under 5. *Proved for the machine (Begins.lean).*
+4. **Starts.** If the program that was typed is there (1 byte to 1 MiB, in the first directory of the first partition) and its rights lie within the limits, then it begins: with the bytes of its file, with the words of the line, with these rights, with its 200 units of time still to begin, and **with 0 everywhere else**: in all of its 64 MiB and in all registers, but for those that say where its memory lies. So it finds nothing of a program before it. If not, then for one of these reasons, and the disk is as it was: the way to its file is too long (1938 sectors or more must be read; that depends on the disk alone); or one of the last three ends under 5. *Proved for the machine (Begins.lean).*
 5. **Serves.** Each time a program comes back to us, it gets what it should; and whichever program then goes on comes back to us, too. *Proved for the machine (Serves.lean; what each round of `sys` does: `Deal.rounds`, proofs/Deals.lean).*
    * read, allowed: the 512 bytes of the block are in its memory, and the answer is 0;
    * write, allowed: the block holds its bytes, no other block has changed, the answer is 0;
@@ -40,10 +40,12 @@ Without 4 and 5, a system that never starts a program, or refuses everything, or
 
 There is a machine that meets all of this at once, and whose program does something (it writes a letter and asks): *proved*, but for what the compiler gives. So the assumptions do not contradict each other.
 
+And there is **one whole run of such a machine, from its first instruction on** (`whole_run`, level/Whole1.lean; the program and what it gets: `Whole`, Story.lean): `r:2 w:2 S a x` and Enter are typed, key by key; the program `S`, 36 bytes, begins; it reads block 2568, which lies in partition 2, and gets its 512 bytes, all 0x37; it asks for block 0 and gets -13, and no byte of its memory has changed; it ends, the prompt is back, and no disk has changed. *Proved*, with one way out left open: at some step one of nano's programs gives up. The example machine is a simple one: its processor knows the moves and the request of this program, its clock always shows 1, its firmware has one disk of 3000 blocks that never fails.
+
 ## What it does not say
 * Promises 4, 5 and 6 speak of runs without an end (line 9 of the table). That our own code never comes to a place where it has no next step is promise 1 ("never"), not these three.
 * That every key that was pressed is looked at, and that the firmware reports the keys that a person pressed. Said is only: none is invented. That the line is made of the keys is a theorem about the rounds of `sys` (`keys_line`), not a line of `Promises`.
-* That each of these moments really comes with a typed line: one whole run as an example, with a program typed, started, answered and refused, is not shown yet.
+* That nano's programs never give up (too little memory, or a list too long for them). In the whole run above this is left open.
 * What the screen shows. Only tested.
 * After an error of the hardware (or an NMI) in the middle of our own code the machine halts, and only the power switch helps. That is proved; no promise speaks of what comes then.
 * That a flush fails only if the disk does: it may say "error of the disk" without one (tested that it does not).

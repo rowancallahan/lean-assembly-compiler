@@ -212,5 +212,24 @@ new:  sick : ¬ Flushing c → ∀ (i : Nat) (q : UInt64), Calls i q c → ..
 ```
 `Believed` contains `Reply` by way of `Gate`, but there with `Z := anything`, where this line says `True`, before and now. So nothing else is assumed.
 
+# After that: when the time of a command begins (`Unmarked`, `Mark`)
+Old: eaece18eb. New: the commits with which this part came. Needed for the example: from the promises alone one could not exclude that a program is "late" at its first request. `Believed` is as it was. `Promises` says more in two places:
+
+**`Sand.Bytes.Started.begins`** (in `starts`): the program begins, and `sys` has not noted a time yet.
+```
+old:  begins (v) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → ..
+new:  begins (v) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → ..
+```
+`Unmarked m := n8 m 0x1200078 = 0`: cell 15, where `sys` notes the clock at the first request or interrupt.
+
+**`Sand.Home9`** (in `Later`, so in `starts` and `serves`): when a process has come back, one thing more is known.
+```
+old:  .. ∧ (∃ m9, (F.ring .. m m9) ∧ (∀ i, Sys.Fixed i → t'.mem i = m9 i))
+new:  .. ∧ (∃ m9, (F.ring .. m m9) ∧ (∀ i, Sys.Fixed i → t'.mem i = m9 i)) ∧ (∀ i, Sys.Mark i → t'.mem i = m i)
+```
+`Mark i`: the 16 bytes of cells 15 and 16: the clock at the start of the command, and at the last look for a key.
+
+New in the lists: `Whole1 whole_run`, `Story Believed.story` (runs).
+
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.
