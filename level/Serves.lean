@@ -467,5 +467,35 @@ theorem Believed.serves (A : Believed P phys src comp N s) (DR : Deal.Rounds) (f
     · subst l; obtain ⟨c, _, I⟩ := T; exact (not_both h.1 I).elim
 /-- these are four of the five lines of `Promises`, word for word: what is missing for all of them is `starts` -/
 example (A : Believed P phys src comp N s) (DR : Deal.Rounds) := Promises.mk (one_never A) (one_typed A) (one_blind A) fun _ _ full R m j b t S T f e => A.serves DR full R m j b t S T f e
+/-! ## Two systems that the statement refuses
+They keep `never`, `typed` and `blind`, and answer the first request well. -/
+/-- **one that hangs after that**: a process goes on at step `e`, and from there on no round begins and the machine does not stop -/
+theorem hangs_bad {d e : Nat} {b v : Sys.State} {i : Nat} (E : Enters i v (p e)) (loop : ∀ (e' : Nat), e < e' → ∀ (t : Sys.State), ¬ Stands b t (p e')) (on : ∀ (e' : Nat), e < e' → ¬ Bytes.Stopped (p e')) : ¬ Later src comp p d b e := fun L => by
+  obtain ⟨e', l, ⟨t, T, _⟩ | ⟨h, _⟩⟩ := L i v E
+  · exact loop e' l t T
+  · exact on e' l h
+/-- **one that stops with `too little memory`, and no program gave up**: whatever the machine ran last, nano's compiler gives it a result. The first request was one for a block that the process may read -/
+theorem stops_bad {fails gone : Prop} {d j : Nat} {b t : Sys.State} {r : Real} (q : Allowed j t) (A : Away r.cpu.code) (h : Bytes.Stopped r) (there : ¬ gone) (well : ∀ (k n : Nat), Order (memOf r.cpu) k n → semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) ≠ none) :
+    ¬ Served fails gone (Full src comp r) b d j t r := by
+  have no : ¬ Ended b r := fun ⟨_, I, _⟩ => not_both h I
+  obtain ⟨q1, q2, _, _⟩ := q; intro w
+  cases w with
+  | answered _ _ _ _ e => exact e.not_stopped A h
+  | on _ n => exact n q1
+  | started _ _ _ _ _ _ _ n => rw [q2] at n; cases n
+  | not_started _ _ _ n => rw [q2] at n; cases n
+  | ended _ _ n => rcases n with ⟨_, n⟩ | n; rw [q2] at n; cases n; unfold Fault at n; omega
+  | finished _ _ e => exact no e
+  | late _ _ e => exact no e
+  | key _ _ _ _ _ _ e => exact no e
+  | gone n => exact there n
+  | full n => obtain ⟨k, n, _, _, o, z⟩ := n; exact well k n o z
+/-- the same where a program should start -/
+theorem stops_bad_start {fails gone long : Prop} {b t : Sys.State} {f : List UInt8} {k : Sandbox.Rights} {ws : List (List UInt8)} {r : Real} (A : Away r.cpu.code) (h : Bytes.Stopped r) (disk : ¬ fails) (there : ¬ gone)
+    (well : ∀ (k n : Nat), Order (memOf r.cpu) k n → semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) ≠ none) : ¬ Started fails gone (Full src comp r) long b f k ws t r := fun w => by
+  cases w with
+  | begins _ e => exact e.not_stopped A h
+  | long _ e => obtain ⟨_, I, _⟩ := e; exact not_both h I
+  | stopped n => rcases n with n | n | ⟨k, n, _, _, o, z⟩; exact disk n; exact there n; exact well k n o z
 end
 end Sand.Bytes

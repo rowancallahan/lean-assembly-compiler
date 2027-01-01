@@ -19,7 +19,7 @@ A command is a line such as `r:100-199 w:200-299 program`. Whatever bytes the pr
 
    Other ends are allowed only if they really happened in this run: the time is over, Ctrl+C was pressed, the disk reported an error, the disk was pulled out, or one of nano's programs had too little memory. A mistake of our own code is no excuse: it is proved that `sys` only ever sees traps out of ring 3.
 
-Without 4 and 5, a system that never starts a program, or refuses everything, or ends every program, would keep the first three. None of them keeps all five, nor does one that leaves something of an earlier program in memory or in a register: *proved*.
+Without 4 and 5, a system that never starts a program, or refuses everything, or ends every program, would keep the first three. None of them keeps all five, nor does one that leaves something of an earlier program in memory or in a register, nor one that hangs after its first answer, nor one that stops as if a program had had too little memory when none had: *proved*.
 
 ## What is assumed
 | | | | how one would notice if it were false |
