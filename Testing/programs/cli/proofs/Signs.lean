@@ -2,7 +2,7 @@
 /-! `sign` and `atom` in lib/Read.lean are `sign'` of the spec. -/
 theorem digit_iff (c : UInt8) : (decide (48 ≤ c.toUInt64) && decide (c.toUInt64 ≤ 57)) = digitC c := by revert c; exact allBytes (by decide)
 theorem number_eq {x e r} (l : List UInt8) : ∀ (n : Nat) (i a : UInt64), Within x i e l r → l.length ≤ n → a.toNat ≤ 2 ^ 40 →
-    (digits1 n x i e a).c.toNat = (number a.toNat l).1 ∧ (number a.toNat l).1 ≤ 2 ^ 40 ∧ Within x (digits1 n x i e a).to e (number a.toNat l).2 r ∧ (number a.toNat l).2.length ≤ l.length := by
+    (digits1 n x i e a).c.toNat = (leading a.toNat l).1 ∧ (leading a.toNat l).1 ≤ 2 ^ 40 ∧ Within x (digits1 n x i e a).to e (leading a.toNat l).2 r ∧ (leading a.toNat l).2.length ≤ l.length := by
   induction l with
   | nil =>
     intro n i a h _ ha
@@ -12,7 +12,7 @@ theorem number_eq {x e r} (l : List UInt8) : ∀ (n : Nat) (i a : UInt64), Withi
     intro n i a h hn ha
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
     obtain ⟨g1, g2, g3, g4⟩ := h.seg.cons
-    rw [digits1, g2, decide_eq_true g1, Bool.true_and, digit_iff, number]
+    rw [digits1, g2, decide_eq_true g1, Bool.true_and, digit_iff, leading]
     by_cases q : digitC c = true
     · rw [if_pos q, if_pos q]
       have hc : 48 ≤ c.toNat ∧ c.toNat ≤ 57 := by simpa [digitC, UInt8.le_iff_toNat_le] using q
@@ -192,37 +192,37 @@ theorem times_eq {x i e r l n} (ec f : Bool) (k : Kind) (hk : k ≠ .plain) (hi0
   obtain ⟨p1, p2, p3, p4⟩ := number_eq l (len' x) i 0 w w.seg.fuel (by decide)
   simp only [UInt64.toNat_zero] at p1 p2 p3 p4
   simp only [times]
-  by_cases q : ∃ l', (number 0 l).2 = 44 :: l'
+  by_cases q : ∃ l', (leading 0 l).2 = 44 :: l'
   · obtain ⟨l1, hl⟩ := q
     rw [hl] at p3 p4
     obtain ⟨g1, g2, g3, g4⟩ := p3.seg.cons
     obtain ⟨q1, q2, q3, q4⟩ := number_eq l1 (len' x) ((digits1 (len' x) x i e 0).to + 1) 0 p3.next g3.fuel (by decide)
     simp only [UInt64.toNat_zero] at q1 q2 q3 q4
     rw [if_pos (by simp [g1, g2])]
-    have hb : bounds l = ((number 0 l).1, if (number 0 l1).2.length = l1.length then none else some (number 0 l1).1, (number 0 l1).2, false) := by simp only [bounds, hl]
+    have hb : bounds l = ((leading 0 l).1, if (leading 0 l1).2.length = l1.length then none else some (leading 0 l1).1, (leading 0 l1).2, false) := by simp only [bounds, hl]
     have hs := q3.same p3.next
     refine (?_ : SignIs _ _ _ _ _ _ _ _)
     rw [times', hb]
     refine timesEnd_eq ec f k hk hi0 _ _ _ _ _ _ false w hn p1 p2 ?_ q3 (by simp at p4; omega) rfl
-    by_cases h : (number 0 l1).2.length = l1.length
+    by_cases h : (leading 0 l1).2.length = l1.length
     · rw [if_pos h, if_pos (by rw [beq_iff_eq]; exact hs.2 h)]
     · rw [if_neg h, if_neg (by rw [beq_iff_eq]; exact fun r => h (hs.1 r))]; exact ⟨q1, q2⟩
   · have c0 : (decide ((digits1 (len' x) x i e 0).to < e) && rd x (digits1 (len' x) x i e 0).to == 44) = false := by
-      cases h : (number 0 l).2 with
+      cases h : (leading 0 l).2 with
       | nil => rw [h] at p3; simp [p3.seg.nil]
       | cons d l1 =>
         rw [h] at p3; rw [p3.seg.cons.2.1, is8 44 44 rfl]
         have : d ≠ 44 := fun s => q ⟨l1, by rw [h, s]⟩
         simp [this]
     rw [c0]; simp only [Bool.false_eq_true, if_false]
-    have hb : bounds l = ((number 0 l).1, some (number 0 l).1, (number 0 l).2, decide ((number 0 l).2.length = l.length)) := by
+    have hb : bounds l = ((leading 0 l).1, some (leading 0 l).1, (leading 0 l).2, decide ((leading 0 l).2.length = l.length)) := by
       simp only [bounds]; split
       · next h => exact absurd ⟨_, h⟩ q
       · rfl
     rw [times', hb]
     refine timesEnd_eq ec f k hk hi0 _ _ _ _ _ _ _ w hn p1 p2 ⟨p1, p2⟩ p3 p4 ?_
     have := p3.same w
-    by_cases h : (number 0 l).2.length = l.length
+    by_cases h : (leading 0 l).2.length = l.length
     · rw [if_pos (by rw [beq_iff_eq]; exact this.2 h), decide_eq_true h]; rfl
     · rw [if_neg (by rw [beq_iff_eq]; exact fun r => h (this.1 r)), decide_eq_false h]; rfl
 theorem set_none (s : Bytewise) (l : List UInt8) : set' false s l = some (.one (.set fun c => s c != false), l) := rfl

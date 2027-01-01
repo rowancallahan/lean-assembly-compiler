@@ -233,11 +233,11 @@ theorem pattern_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
           · refine .inr ⟨wz.cons.2.1.ne, wz.cons.2.1, by omega, by omega, [(bsize g.b, p)], ?_, by simp⟩
             rw [k4]; exact Pats.snoc _ k3 ps 0 b hp (by rw [size_at _ (by simp; omega)]; simp)
 /-! ### Addresses -/
-theorem number_le (l : List UInt8) : ∀ a, (number a l).2.length ≤ l.length := by
+theorem leading_le (l : List UInt8) : ∀ a, (leading a l).2.length ≤ l.length := by
   induction l with
   | nil => intro a; exact Nat.le_refl _
-  | cons c l ih => intro a; rw [number]; split; exact Nat.le_succ_of_le (ih _); exact Nat.le_refl _
-theorem number_lt (a : Nat) (c : UInt8) (l : List UInt8) (h : digitC c = true) : (number a (c :: l)).2.length ≤ l.length := by rw [number, if_pos h]; exact number_le l _
+  | cons c l ih => intro a; rw [leading]; split; exact Nat.le_succ_of_le (ih _); exact Nat.le_refl _
+theorem leading_lt (a : Nat) (c : UInt8) (l : List UInt8) (h : digitC c = true) : (leading a (c :: l)).2.length ≤ l.length := by rw [leading, if_pos h]; exact leading_le l _
 /-- what `place` has found -/
 def PlaceIs (x : List UInt8) (j : UInt64) (M : Nat) (b : Buf) (ps : List (UInt64 × Pat)) (l : List UInt8) (g : Place) : Option (Option Addr × List UInt8) → Prop
   | none => g.i = 0
@@ -272,8 +272,8 @@ theorem place_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (
     · rw [if_pos q, if_pos q, h.argEnd]
       obtain ⟨n1, n2, n3, n4⟩ := number_eq (c :: l) (len' x) i 0 h h.seg.fuel (by decide)
       rw [UInt64.toNat_zero] at n1 n2 n3 n4
-      have n5 := number_lt 0 c l q
-      by_cases z : (number 0 (c :: l)).1 = 0
+      have n5 := leading_lt 0 c l q
+      by_cases z : (leading 0 (c :: l)).1 = 0
       · rw [if_pos z]; show _ = _; simp only []; rw [if_pos (by rw [beq_iff_eq, ← UInt64.toNat_inj, n1, z]; rfl)]
       · rw [if_neg z]
         have : (digits1 (len' x) x i j 0).c ≠ 0 := fun r => z (by rw [← n1, r]; rfl)
@@ -498,14 +498,14 @@ theorem flags_eq {x j} (n : Nat) : ∀ (m : Nat) (i k : UInt64) (g p : Bool) (l 
       · simp only [if_pos q, h.argEnd]
         obtain ⟨n1, n2, n3, n4⟩ := number_eq (c :: l) (len' x) i 0 h h.seg.fuel (by decide)
         rw [UInt64.toNat_zero] at n1 n2 n3 n4
-        have n5 := number_lt 0 c l q
-        by_cases z : k.toNat ≠ 0 ∨ (number 0 (c :: l)).1 = 0
+        have n5 := leading_lt 0 c l q
+        by_cases z : k.toNat ≠ 0 ∨ (leading 0 (c :: l)).1 = 0
         · rw [if_pos z, if_pos]
           simp only [bne, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq, ne_eq, ← UInt64.toNat_inj, n1]; exact z
         · rw [if_neg z, if_neg (by simp only [bne, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq, ne_eq, ← UInt64.toNat_inj, n1]; exact z)]
           have := ih m (digits1 (len' x) x i j 0).to (digits1 (len' x) x i j 0).c g p _ n3 (by simp at hn; omega) (by simp at hm; omega)
           rw [n1] at this
-          revert this; cases flagsAt m (number 0 (c :: l)).1 g p (number 0 (c :: l)).2 with
+          revert this; cases flagsAt m (leading 0 (c :: l)).1 g p (leading 0 (c :: l)).2 with
           | none => exact id
           | some a => exact fun ⟨a1, a2, a3⟩ => ⟨a1, by simp; omega, a3⟩
       simp only [if_neg q]; exact ⟨h, Nat.le_refl _, trivial, trivial, trivial⟩

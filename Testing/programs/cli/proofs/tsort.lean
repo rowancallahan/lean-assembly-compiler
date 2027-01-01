@@ -1,5 +1,7 @@
--- uses: Text CellList Slice Same Block
-/-! Several orders can be right, so there is no `spec` that says the output. The theorem says what a right order is, and that the program writes one if there is one. -/
+-- uses: Text CellList Slice Same Block OptSpec Opts
+/-! Several orders can be right, so there is no `spec` that says the output. The theorem says what a right answer is (`Answer`):
+every word once; cycles that are in the input, reported exactly if there is no order; and each pair in order, except pairs into the
+first word of a reported cycle. 119 is `w`. -/
 def blank? (b : UInt8) : Bool := b == 32 || b == 9 || b == 10
 /-- the words of a text -/
 def tokens (l : List UInt8) : List (List UInt8) := (cells blank? [] l).filter (· ≠ [])
@@ -9,6 +11,19 @@ structure Order (W o : List (List UInt8)) : Prop where
   once : o.Nodup
   all : ∀ w, w ∈ o ↔ w ∈ W
   before : ∀ p ∈ pairs W, p.1 ≠ p.2 → o.idxOf p.1 < o.idxOf p.2
+/-- `c` is a cycle of the input: each word of it comes after the next one, and the last after the first -/
+def Loop (W c : List (List UInt8)) : Prop := c ≠ [] ∧ ∀ i, i < c.length →
+  (c.getD ((i + 1) % c.length) [], c.getD i []) ∈ pairs W ∧ c.getD ((i + 1) % c.length) [] ≠ c.getD i []
+structure Answer (W o : List (List UInt8)) (cys : List (List (List UInt8))) : Prop where
+  once : o.Nodup
+  all : ∀ w, w ∈ o ↔ w ∈ W
+  loops : ∀ c ∈ cys, Loop W c
+  before : ∀ p ∈ pairs W, p.1 ≠ p.2 → o.idxOf p.1 < o.idxOf p.2 ∨ ∃ c ∈ cys, c.head? = some p.2
+  none : cys = [] ↔ ∃ o', Order W o'
+/-- what stderr gets for a cycle -/
+def line (c : List (List UInt8)) : List UInt8 := "tsort: cycle:".toUTF8.data.toList ++ c.flatMap (32 :: ·) ++ [10]
+/-- the status: 0 without a cycle; else 1, or with `-w` the number of cycles, at most 124 -/
+def code (w : Bool) (n : Nat) : UInt8 := UInt8.ofNat (if n = 0 then 0 else if w then min n 124 else 1)
 theorem blank_eq (b : UInt8) : blank b.toUInt64 = if blank? b then 1 else 0 := allBytes (P := fun b => blank b.toUInt64 = if blank? b then 1 else 0) (by decide) b
 /-- a loop that stops at the end or at the first byte that is not `p` -/
 theorem while_eq (f : Nat → List UInt8 → UInt64 → UInt64 → UInt64) (p : UInt8 → Bool) (z : ∀ x i e, f 0 x i e = i) (stop : ∀ n x i e, ¬ i < e → f (n + 1) x i e = i)
@@ -149,15 +164,15 @@ theorem ready_eq (he : W.length % 2 = 0) (E) (x : List UInt8) (k : Nat) (hk : k 
     · rw [if_pos (by simp [lt, q])]; simp only [true_iff]; intro s h1 h2; omega
 /-- everything that must come before k is in the order -/
 def Ready (W : List (List UInt8)) (E : List Nat) (k : Nat) : Prop := ∀ a, Pred W a k → a ∈ E
-structure Sound (W : List (List UInt8)) (E : List Nat) : Prop where
+structure Sound (W : List (List UInt8)) (F E : List Nat) : Prop where
   nodup : E.Nodup
   good : ∀ k ∈ E, k < W.length ∧ fid W k = k
-  order : ∀ u k v, E = u ++ k :: v → ∀ a, Pred W a k → a ∈ u
+  order : ∀ u k v, E = u ++ k :: v → ∀ a, Pred W a k → a ∈ u ∨ k ∈ F
 omit hS hN in
-theorem Sound.len {E} (h : Sound W E) : E.length ≤ W.length := by
+theorem Sound.len {F E} (h : Sound W F E) : E.length ≤ W.length := by
   have := h.nodup.length_le_of_subset (l₂ := List.range W.length) (fun k hk => List.mem_range.2 (h.good k hk).1); simpa using this
-theorem pass_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len' x) (n : Nat) : ∀ (k : Nat) (E : List Nat), Sound W E → k ≤ W.length → W.length ≤ k + n →
-    ∃ E2, pass n x (u64 k) (u64 W.length) (buf W S E) = buf W S (E ++ E2) ∧ Sound W (E ++ E2) ∧ (E2 = [] → ∀ i, k ≤ i → i < W.length → fid W i = i → i ∉ E → ¬ Ready W E i) := by
+theorem pass_eq (F : List Nat) (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len' x) (n : Nat) : ∀ (k : Nat) (E : List Nat), Sound W F E → k ≤ W.length → W.length ≤ k + n →
+    ∃ E2, pass n x (u64 k) (u64 W.length) (buf W S E) = buf W S (E ++ E2) ∧ Sound W F (E ++ E2) ∧ (E2 = [] → ∀ i, k ≤ i → i < W.length → fid W i = i → i ∉ E → ¬ Ready W E i) := by
   induction n with
   | zero => intro k E h _ hn; exact ⟨[], by simp [pass], by simpa using h, fun _ i h1 h2 => by omega⟩
   | succ n ih =>
@@ -181,7 +196,7 @@ theorem pass_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len'
         rw [Bool.and_eq_true, Bool.and_eq_true, e1, e3, beq_iff_eq, rd, decide_eq_true_eq, decide_eq_true_eq]
       by_cases r : (fid W k = k ∧ k ∉ E) ∧ Ready W E k
       · rw [if_pos (cond.2 r)]
-        have h' : Sound W (E ++ [k]) := by
+        have h' : Sound W F (E ++ [k]) := by
           refine ⟨by rw [List.nodup_append]; exact ⟨h.nodup, by simp, fun a ha b hb => by simp at hb; subst hb; exact fun q => r.1.2 (q ▸ ha)⟩, ?_, ?_⟩
           · intro j hj; rcases List.mem_append.1 hj with hj | hj
             · exact h.good j hj
@@ -189,7 +204,7 @@ theorem pass_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len'
           · intro u j v huv a ha
             rcases List.eq_nil_or_concat v with rfl | ⟨v', z, rfl⟩
             · obtain ⟨e1, e2⟩ := List.append_inj' huv rfl
-              simp at e2; subst e2; subst e1; exact r.2 a ha
+              simp at e2; subst e2; subst e1; exact .inl (r.2 a ha)
             · have : E ++ [k] = (u ++ j :: v') ++ [z] := by rw [huv]; simp
               exact h.order u j v' (List.append_inj' this rfl).1 a ha
         obtain ⟨E2, p1, p2, _⟩ := ih (k + 1) (E ++ [k]) h' (by omega) (by omega)
@@ -202,13 +217,13 @@ theorem pass_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len'
         · obtain rfl : i = k := by omega
           exact r ⟨⟨h3, h4⟩, h5⟩
     · rw [if_pos (by simp [lt, q])]; exact ⟨[], by simp, by simpa using h, fun _ i h1 h2 => by omega⟩
-theorem passes_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len' x) (n : Nat) : ∀ (E : List Nat), Sound W E → W.length < E.length + n →
-    ∃ E', passes n x (u64 W.length) (buf W S E) = buf W S E' ∧ Sound W E' ∧ ∀ i, i < W.length → fid W i = i → i ∉ E' → ¬ Ready W E' i := by
+theorem passes_eq (F : List Nat) (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len' x) (n : Nat) : ∀ (E : List Nat), Sound W F E → W.length < E.length + n →
+    ∃ E2, ∃ E', E' = E ++ E2 ∧ passes n x (u64 W.length) (buf W S E) = buf W S E' ∧ Sound W F E' ∧ ∀ i, i < W.length → fid W i = i → i ∉ E' → ¬ Ready W E' i := by
   induction n with
   | zero => intro E h hn; have := h.len; omega
   | succ n ih =>
     intro E h hn
-    obtain ⟨E2, p1, p2, p3⟩ := pass_eq hS hN he x hx (len' x) 0 E h (Nat.zero_le _) (by omega)
+    obtain ⟨E2, p1, p2, p3⟩ := pass_eq hS hN F he x hx (len' x) 0 E h (Nat.zero_le _) (by omega)
     have p1 : pass (len' x) x 0 (u64 W.length) (buf W S E) = buf W S (E ++ E2) := p1
     have l1 := h.len; have l2 := p2.len
     rw [passes]; simp only [p1]
@@ -217,13 +232,15 @@ theorem passes_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ le
       exact ⟨fun q => List.eq_nil_of_length_eq_zero (by omega), fun q => by subst q; simp⟩
     rw [sz]
     by_cases q : E2 = []
-    · rw [if_pos (by simpa using q)]; refine ⟨_, rfl, p2, ?_⟩
+    · rw [if_pos (by simpa using q)]; refine ⟨E2, _, rfl, rfl, p2, ?_⟩
       subst q; simp only [List.append_nil]; exact fun i => p3 rfl i (Nat.zero_le _)
     · rw [if_neg (by simpa using q)]; have := List.length_pos_iff.2 q
-      exact ih _ p2 (by simp only [List.length_append]; omega)
-theorem left_eq (E) (x : List UInt8) (n : Nat) : ∀ k, k ≤ W.length → W.length ≤ k + n → (left n x (u64 k) (u64 W.length) (buf W S E) = 1 ↔ ∃ i, k ≤ i ∧ i < W.length ∧ fid W i = i ∧ i ∉ E) := by
+      obtain ⟨E3, E', e, a, b, c⟩ := ih _ p2 (by simp only [List.length_append]; omega)
+      exact ⟨E2 ++ E3, E', by rw [e, List.append_assoc], a, b, c⟩
+theorem left_eq (E) (x : List UInt8) (n : Nat) : ∀ k, k ≤ W.length → W.length ≤ k + n → ∃ r, left n x (u64 k) (u64 W.length) (buf W S E) = u64 r ∧
+    ((r = W.length ∧ ∀ i, k ≤ i → i < W.length → fid W i = i → i ∈ E) ∨ (r < W.length ∧ fid W r = r ∧ r ∉ E)) := by
   induction n with
-  | zero => intro k _ hn; simp only [left, show ((0 : UInt64) = 1) = False from by simp, false_iff]; rintro ⟨i, h1, h2, _⟩; omega
+  | zero => intro k h1 hn; exact ⟨W.length, by simp [left], .inl ⟨rfl, fun i h1 h2 => by omega⟩⟩
   | succ n ih =>
     intro k hk hn
     have lt : (u64 k < u64 W.length) = (k < W.length) := by rw [lt64, u64_nat (by omega), u64_nat (by omega)]
@@ -236,18 +253,52 @@ theorem left_eq (E) (x : List UInt8) (n : Nat) : ∀ k, k ≤ W.length → W.len
       have next : u64 k + 1 = u64 (k + 1) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; simp only [UInt64.reduceToNat]; omega)
       have e1 : (u64 (fid W k) == u64 k) = decide (fid W k = k) := by rw [Bool.eq_iff_iff]; simp [u64_inj (show fid W k < 2 ^ 60 by omega) (show k < 2 ^ 60 by omega)]
       have e3 : ((if k ∈ E then 1 else 0 : UInt64) == 0) = decide (k ∉ E) := by by_cases r : k ∈ E <;> simp [r]
-      rw [get2 hS hN E q a1, get3 hS hN E q a2, next]
-      simp only [e1, e3, Bool.and_eq_true, decide_eq_true_eq]
-      split
-      · rename_i r; simp only [true_iff]; exact ⟨k, Nat.le_refl _, q, r⟩
-      · rename_i r; rw [ih (k + 1) (by omega) (by omega)]
-        refine ⟨fun ⟨i, h1, h⟩ => ⟨i, by omega, h⟩, fun ⟨i, h1, h2, h3⟩ => ⟨i, ?_, h2, h3⟩⟩
+      rw [get2 hS hN E q a1, get3 hS hN E q a2, next, e1, e3]
+      by_cases r : fid W k = k ∧ k ∉ E
+      · rw [if_pos (by simp [r.1, r.2])]; exact ⟨k, rfl, .inr ⟨q, r.1, r.2⟩⟩
+      · rw [if_neg (by simpa using r)]
+        obtain ⟨t, t1, t2⟩ := ih (k + 1) (by omega) (by omega)
+        refine ⟨t, t1, t2.imp (fun ⟨e, h⟩ => ⟨e, fun i h1 h2 h3 => ?_⟩) id⟩
         rcases Nat.lt_or_ge k i with p | p
-        · exact p
+        · exact h i p h2 h3
         · obtain rfl : i = k := by omega
-          exact absurd h3 r
-    · rw [if_pos (by simp [lt, q])]; simp only [show ((0 : UInt64) = 1) = False from by simp, false_iff]; rintro ⟨i, h1, h2, _⟩; omega
-theorem print_eq {x e} (hw : ∀ k, k < W.length → At x e (S.getD k 0) (wd W k)) (E) (hE : Sound W E) (n : Nat) : ∀ (k : Nat) (o : List UInt8), k ≤ E.length → E.length ≤ k + n →
+          exact Classical.byContradiction fun c => r ⟨h3, c⟩
+    · rw [if_pos (by simp [lt, q])]; exact ⟨W.length, rfl, .inl ⟨rfl, fun i h1 h2 => by omega⟩⟩
+theorem pred_eq (he : W.length % 2 = 0) (E) (x : List UInt8) (k : Nat) (hk : k < W.length) (n : Nat) : ∀ t, 2 * t ≤ W.length → W.length ≤ 2 * t + n →
+    ∃ a, pred n x (u64 k) (u64 (2 * t)) (u64 W.length) (buf W S E) = u64 a ∧ ((a < W.length ∧ fid W a = a ∧ Pred W a k ∧ a ∉ E) ∨
+      (a = W.length ∧ ∀ s, t ≤ s → 2 * s + 1 < W.length → fid W (2 * s + 1) = k → fid W (2 * s) ≠ k → fid W (2 * s) ∈ E)) := by
+  induction n with
+  | zero => intro t _ ht; exact ⟨W.length, by simp [pred], .inr ⟨rfl, fun s h1 h2 => by omega⟩⟩
+  | succ n ih =>
+    intro t tb ht
+    have lt : (u64 (2 * t) < u64 W.length) = (2 * t < W.length) := by rw [lt64, u64_nat (by omega), u64_nat (by omega)]
+    rw [pred]
+    by_cases q : 2 * t < W.length
+    · rw [if_neg (by simp [lt, q])]
+      have a1 : (u64 W.length + u64 (2 * t) + 1).toNat = W.length + (2 * t + 1) := by rw [UInt64.toNat_add, UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; simp; omega
+      have a2 : (u64 W.length + u64 (2 * t)).toNat = W.length + 2 * t := by rw [UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; omega
+      have f1 := fid_lt (W := W) (k := 2 * t) q
+      have f2 := fid_lt (W := W) (k := 2 * t + 1) (by omega)
+      have a3 : (u64 W.length + u64 W.length + u64 (fid W (2 * t))).toNat = W.length + W.length + fid W (2 * t) := by rw [UInt64.toNat_add, UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; omega
+      rw [get2 hS hN E (show 2 * t + 1 < W.length by omega) a1, get2 hS hN E q a2, get3 hS hN E f1 a3, show u64 (2 * t) + 2 = u64 (2 * (t + 1)) from UInt64.toNat_inj.1 (by rw [UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; simp only [UInt64.reduceToNat]; omega)]
+      have ih := ih (t + 1) (by omega) (by omega)
+      have e1 : (u64 (fid W (2 * t + 1)) == u64 k) = decide (fid W (2 * t + 1) = k) := by rw [Bool.eq_iff_iff]; simp [u64_inj (show fid W (2 * t + 1) < 2 ^ 60 by omega) (show k < 2 ^ 60 by omega)]
+      have e2 : (u64 (fid W (2 * t)) != u64 k) = decide (fid W (2 * t) ≠ k) := by rw [Bool.eq_iff_iff]; simp [u64_inj (show fid W (2 * t) < 2 ^ 60 by omega) (show k < 2 ^ 60 by omega)]
+      have e3 : ((if fid W (2 * t) ∈ E then 1 else 0 : UInt64) == 0) = decide (fid W (2 * t) ∉ E) := by by_cases r : fid W (2 * t) ∈ E <;> simp [r]
+      simp only [e1, e2, e3, Bool.and_eq_true, decide_eq_true_eq]
+      split
+      · rename_i r
+        have ff : fid W (fid W (2 * t)) = fid W (2 * t) := by rw [fid, wd_fid (by omega)]; rfl
+        exact ⟨_, rfl, .inl ⟨f1, ff, ⟨t, by omega, rfl, r.1.1, r.1.2⟩, r.2⟩⟩
+      · rename_i r
+        obtain ⟨a, h1, h2⟩ := ih
+        refine ⟨a, h1, h2.imp id fun ⟨e, h⟩ => ⟨e, fun s s1 s2 s3 s4 => ?_⟩⟩
+        rcases Nat.lt_or_ge t s with p | p
+        · exact h s p s2 s3 s4
+        · obtain rfl : s = t := by omega
+          exact Classical.byContradiction fun q => r ⟨⟨s3, s4⟩, q⟩
+    · rw [if_pos (by simp [lt, q])]; exact ⟨W.length, rfl, .inr ⟨rfl, fun s h1 h2 => by omega⟩⟩
+theorem print_eq {x e} (hw : ∀ k, k < W.length → At x e (S.getD k 0) (wd W k)) (F E) (hE : Sound W F E) (n : Nat) : ∀ (k : Nat) (o : List UInt8), k ≤ E.length → E.length ≤ k + n →
     print n x (u64 (3 * W.length + k)) e (buf W S E) o = o ++ ((E.drop k).map (wd W)).flatMap (· ++ [10]) := by
   have l1 := hE.len
   have sz := size_buf hS hN E l1
@@ -342,58 +393,384 @@ theorem tokens_le (l : List UInt8) : (tokens l).length ≤ l.length := by
   have := this l []; simpa [tokens] using this
 /-- different first words are different words -/
 theorem wd_inj {W a b} (ha : fid W a = a) (hb : fid W b = b) (h : wd W a = wd W b) : a = b := by rw [← ha, ← hb, fid, fid, h]
-theorem Sound.order_of {W E} (h : Sound W E) (all : ∀ i, i < W.length → fid W i = i → i ∈ E) : Order W (E.map (wd W)) := by
-  have hf : ∀ {w}, w ∈ W → fid W (W.idxOf w) = W.idxOf w := fun hw => by rw [fid, wd_idx hw]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
-    exact h.nodup.imp_of_mem fun ha hb q r => q (wd_inj (h.good _ ha).2 (h.good _ hb).2 r)
-  · intro w; rw [List.mem_map]
-    exact ⟨fun ⟨k, h1, h2⟩ => h2 ▸ wd_mem (h.good k h1).1, fun hw => ⟨W.idxOf w, all _ (List.idxOf_lt_length_iff.2 hw) (hf hw), wd_idx hw⟩⟩
-  · intro p hp ne
-    obtain ⟨t, h1, h2, h3⟩ := (mem_pairs W p).1 hp
-    have k1 := all _ (fid_lt (W := W) (k := 2 * t + 1) h1) (hf (wd_mem h1))
-    obtain ⟨u, v, huv⟩ := List.append_of_mem k1
-    have pr : Pred W (fid W (2 * t)) (fid W (2 * t + 1)) := ⟨t, h1, rfl, rfl, fun q => ne (by rw [← h2, ← h3, ← wd_fid (W := W) (k := 2 * t) (by omega), q, wd_fid h1])⟩
-    have hu := h.order u _ v huv _ pr
-    have nd := h.nodup; rw [huv, List.nodup_append] at nd
-    have w1 : p.1 ∈ u.map (wd W) := List.mem_map.2 ⟨_, hu, by rw [wd_fid (by omega), h2]⟩
-    have w2 : p.2 ∉ u.map (wd W) := fun q => by
-      obtain ⟨k, q1, q2⟩ := List.mem_map.1 q
-      have : k = fid W (2 * t + 1) := wd_inj (h.good k (by rw [huv]; simp [q1])).2 (h.good _ k1).2 (by rw [q2, wd_fid h1, h3])
-      exact nd.2.2 k q1 _ (by simp) this
-    rw [huv, List.map_append, List.idxOf_append, List.idxOf_append, if_pos w1, if_neg w2, List.map_cons, wd_fid h1, h3]
-    have := List.idxOf_lt_length_iff.2 w1; simp at this ⊢; omega
-/-- if every word that is left waits for another one that is left, there is no order -/
-theorem no_order {W E} (h : ∀ i, i < W.length → fid W i = i → i ∉ E → ¬ Ready W E i) {i} (h1 : i < W.length) (h2 : fid W i = i) (h3 : i ∉ E) : ¬ ∃ o, Order W o := by
+/-- f applied i times -/
+def iter (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, k => k
+  | i + 1, k => iter f i (f k)
+theorem iter_add (f : Nat → Nat) (i j k : Nat) : iter f (i + j) k = iter f j (iter f i k) := by
+  induction i generalizing k with
+  | zero => simp [iter]
+  | succ i ih => rw [Nat.add_right_comm]; exact ih (f k)
+theorem iter_last (f : Nat → Nat) (i k : Nat) : iter f (i + 1) k = f (iter f i k) := by rw [iter_add]; rfl
+theorem iter_keeps {f : Nat → Nat} {P : Nat → Prop} (h : ∀ k, P k → P (f k)) (i k : Nat) (p : P k) : P (iter f i k) := by
+  induction i generalizing k with
+  | zero => exact p
+  | succ i ih => exact ih _ (h _ p)
+/-- after N steps among N numbers one is on a cycle -/
+theorem on_cycle (f : Nat → Nat) (N k : Nat) (h : ∀ i, iter f i k < N) : ∃ p, 0 < p ∧ p ≤ N ∧ iter f p (iter f N k) = iter f N k := by
+  have : ∃ i j, i < j ∧ j ≤ N ∧ iter f i k = iter f j k := by
+    refine Classical.byContradiction fun c => ?_
+    have nd : ((List.range (N + 1)).map fun i => iter f i k).Nodup := by
+      rw [List.nodup_iff_pairwise_ne, List.pairwise_map, List.pairwise_iff_getElem]
+      intro i j hi hj hij e
+      simp only [List.getElem_range] at e
+      exact c ⟨i, j, hij, by simp at hj; omega, e⟩
+    have := nd.length_le_of_subset (l₂ := List.range N) (fun a ha => by
+      obtain ⟨i, _, rfl⟩ := List.mem_map.1 ha; exact List.mem_range.2 (h i))
+    simp at this; omega
+  obtain ⟨i, j, h1, h2, h3⟩ := this
+  refine ⟨j - i, by omega, by omega, ?_⟩
+  have e : iter f N k = iter f (N - i) (iter f i k) := by rw [← iter_add]; congr 1; omega
+  have back : iter f (j - i) (iter f i k) = iter f i k := by rw [← iter_add, show i + (j - i) = j by omega]; exact h3.symm
+  rw [e, ← iter_add, Nat.add_comm, iter_add, back]
+theorem least (f : Nat → Nat) (v p : Nat) : 0 < p → iter f p v = v → ∃ m, 0 < m ∧ m ≤ p ∧ iter f m v = v ∧ ∀ q, 0 < q → q < m → iter f q v ≠ v := by
+  induction p using Nat.strongRecOn with
+  | _ p ih =>
+    intro h1 h2
+    by_cases c : ∃ q, 0 < q ∧ q < p ∧ iter f q v = v
+    · obtain ⟨q, q1, q2, q3⟩ := c
+      obtain ⟨m, a, b, d, e⟩ := ih q q2 q1 q3
+      exact ⟨m, a, by omega, d, e⟩
+    · exact ⟨p, h1, Nat.le_refl _, h2, fun q a b d => c ⟨q, a, b, d⟩⟩
+/-- the cycles as the program keeps them: numbers of words, each cycle followed by the number of words -/
+def enc (N : Nat) (cys : List (List Nat)) : Buf := cys.flatMap fun c => c.map u64 ++ [u64 N]
+def heads (cys : List (List Nat)) : List Nat := cys.map (·.headD 0)
+structure Ring (W : List (List UInt8)) (c : List Nat) : Prop where
+  ne : c ≠ []
+  small : ∀ a ∈ c, a < W.length
+  short : c.length ≤ W.length
+  loop : Loop W (c.map (wd W))
+theorem Sound.force {W F E v} (h : Sound W F E) (hv : v < W.length) (hf : fid W v = v) (nv : v ∉ E) : Sound W (F ++ [v]) (E ++ [v]) := by
+  refine ⟨by rw [List.nodup_append]; exact ⟨h.nodup, by simp, fun a ha b hb => by simp at hb; subst hb; exact fun q => nv (q ▸ ha)⟩, ?_, ?_⟩
+  · intro j hj; rcases List.mem_append.1 hj with hj | hj
+    · exact h.good j hj
+    · simp at hj; subst hj; exact ⟨hv, hf⟩
+  · intro u j w huw a ha
+    rcases List.eq_nil_or_concat w with rfl | ⟨w', z, rfl⟩
+    · obtain ⟨_, e2⟩ := List.append_inj' huw rfl
+      simp at e2; subst e2; exact .inr (by simp)
+    · have : E ++ [v] = (u ++ j :: w') ++ [z] := by rw [huw]; simp
+      exact (h.order u j w' (List.append_inj' this rfl).1 a ha).imp id (fun q => List.mem_append.2 (.inl q))
+section
+variable {W : List (List UInt8)} {S : List UInt64} (hS : S.length = W.length) (hN : W.length < 2 ^ 40)
+include hS hN
+theorem ring_eq (x : List UInt8) (b : Buf) (f : Nat → Nat) (P : Nat → Prop) (v m : Nat) (hP : P v)
+    (step : ∀ k, P k → pred (len' x) x (u64 k) 0 (u64 W.length) b = u64 (f k) ∧ P (f k) ∧ k < W.length)
+    (hm : iter f m v = v) (min : ∀ q, 0 < q → q < m → iter f q v ≠ v) (n : Nat) : ∀ (j : Nat) (r : Buf), j < m → m - j ≤ n →
+    ring n x (u64 (iter f j v)) (u64 v) (u64 W.length) b r = r ++ (List.range' j (m - j)).map (fun i => u64 (iter f i v)) := by
+  induction n with
+  | zero => intro j r h1 h2; omega
+  | succ n ih =>
+    intro j r h1 h2
+    have pj := iter_keeps (fun k p => (step k p).2.1) j v hP
+    obtain ⟨s1, s2, _⟩ := step _ pj
+    have vW := (step v hP).2.2
+    have nW := (step _ s2).2.2
+    rw [ring, s1]
+    have eq : (u64 (f (iter f j v)) == u64 v) = decide (j + 1 = m) := by
+      rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, u64_inj (show f (iter f j v) < 2 ^ 60 by omega) (show v < 2 ^ 60 by omega), ← iter_last f]
+      exact ⟨fun h => Classical.byContradiction fun c => min (j + 1) (by omega) (by omega) h, fun h => h ▸ hm⟩
+    simp only [eq, decide_eq_true_eq]
+    by_cases c : j + 1 = m
+    · rw [if_pos c, show m - j = 1 by omega]; simp [bpush]
+    · rw [if_neg c, ← iter_last f, ih (j + 1) _ (by omega) (by omega), show m - j = (m - (j + 1)) + 1 by omega, List.range'_succ]
+      simp [bpush]
+theorem walk_eq (x : List UInt8) (b : Buf) (f : Nat → Nat) (P : Nat → Prop)
+    (step : ∀ k, P k → pred (len' x) x (u64 k) 0 (u64 W.length) b = u64 (f k) ∧ P (f k) ∧ k < W.length) (n : Nat) : ∀ (i k : Nat), P k → i ≤ n → i < 2 ^ 60 →
+    walk n x (u64 k) (u64 i) (u64 W.length) b = u64 (iter f i k) := by
+  induction n with
+  | zero => intro i k _ h _; obtain rfl : i = 0 := by omega
+            simp [walk, iter]
+  | succ n ih =>
+    intro i k p h hi
+    rw [walk]
+    cases i with
+    | zero => simp [iter, show u64 0 = 0 from rfl]
+    | succ i =>
+      have nz : ¬ (u64 (i + 1) == 0) = true := by
+        simp only [beq_iff_eq]; intro c; have := congrArg UInt64.toNat c; rw [u64_nat hi] at this; simp at this
+      have sub : u64 (i + 1) - 1 = u64 i := UInt64.toNat_inj.1 (by rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, u64_nat hi]; simp), u64_nat hi, u64_nat (by omega)]; simp)
+      rw [if_neg nz, (step k p).1, sub, ih i _ (step k p).2.1 (by omega) (by omega)]
+      rfl
+/-- a round from a word that is left when nothing is ready: the cycle it finds -/
+theorem found (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length ≤ len' x) (E : List Nat) (stuck : ∀ i, i < W.length → fid W i = i → i ∉ E → ¬ Ready W E i)
+    (k : Nat) (hk : k < W.length ∧ fid W k = k ∧ k ∉ E) (r : Buf) :
+    ∃ v c, walk (len' x) x (u64 k) (u64 W.length) (u64 W.length) (buf W S E) = u64 v ∧ (v < W.length ∧ fid W v = v ∧ v ∉ E) ∧
+      ring (len' x) x (u64 v) (u64 v) (u64 W.length) (buf W S E) r = r ++ c.map u64 ∧ c.headD 0 = v ∧ Ring W c := by
+  let P : Nat → Prop := fun k => k < W.length ∧ fid W k = k ∧ k ∉ E
+  let f : Nat → Nat := fun k => (pred (len' x) x (u64 k) 0 (u64 W.length) (buf W S E)).toNat
+  have step : ∀ k, P k → pred (len' x) x (u64 k) 0 (u64 W.length) (buf W S E) = u64 (f k) ∧ P (f k) ∧ Pred W (f k) k := by
+    intro k p
+    obtain ⟨a, h1, h2⟩ := pred_eq hS hN he E x k p.1 (len' x) 0 (by omega) (by omega)
+    have h1 : pred (len' x) x (u64 k) 0 (u64 W.length) (buf W S E) = u64 a := h1
+    rcases h2 with ⟨a1, a2, a3, a4⟩ | ⟨_, h⟩
+    · have : f k = a := by simp only [f, h1]; exact u64_nat (by omega)
+      rw [this]; exact ⟨h1, ⟨a1, a2, a4⟩, a3⟩
+    · exact absurd (fun b ⟨t, t1, t2, t3, t4⟩ => t2 ▸ h t (Nat.zero_le _) t1 t3 (by rw [t2]; exact t4)) (stuck k p.1 p.2.1 p.2.2)
+  have step' : ∀ k, P k → pred (len' x) x (u64 k) 0 (u64 W.length) (buf W S E) = u64 (f k) ∧ P (f k) ∧ k < W.length :=
+    fun k p => ⟨(step k p).1, (step k p).2.1, p.1⟩
+  have keeps : ∀ i k, P k → P (iter f i k) := fun i k p => iter_keeps (fun a q => (step a q).2.1) i k p
+  have w := walk_eq hS hN x (buf W S E) f P step' (len' x) W.length k hk hx (by omega)
+  obtain ⟨p, p1, p2, p3⟩ := on_cycle f W.length k (fun i => (keeps i k hk).1)
+  have pv := keeps W.length k hk
+  generalize iter f W.length k = v at w p3 pv
+  obtain ⟨m, m1, m2, m3, m4⟩ := least f v p p1 p3
+  have rg := ring_eq hS hN x (buf W S E) f P v m pv step' m3 m4 (len' x) 0 r m1 (by omega)
+  have rg : ring (len' x) x (u64 v) (u64 v) (u64 W.length) (buf W S E) r = r ++ (List.range' 0 (m - 0)).map (fun i => u64 (iter f i v)) := rg
+  rw [Nat.sub_zero, ← List.range_eq_range'] at rg
+  refine ⟨v, (List.range m).map (fun i => iter f i v), w, pv, by rw [rg, List.map_map]; rfl, ?_, ?_⟩
+  · obtain ⟨m', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show m ≠ 0 by omega)
+    rw [List.range_succ_eq_map]; simp [iter]
+  · refine ⟨by simp; omega, fun a ha => ?_, by simp; omega, by simp; omega, fun i hi => ?_⟩
+    · obtain ⟨i, _, rfl⟩ := List.mem_map.1 ha; exact (keeps i v pv).1
+    · simp only [List.length_map, List.length_range] at hi ⊢
+      have gd : ∀ j, j < m → (((List.range m).map fun i => iter f i v).map (wd W)).getD j [] = wd W (iter f j v) := by
+        intro j hj; simp [List.getD_eq_getElem?_getD, hj]
+      have nx : (((List.range m).map fun i => iter f i v).map (wd W)).getD ((i + 1) % m) [] = wd W (f (iter f i v)) := by
+        rw [gd _ (Nat.mod_lt _ m1), ← iter_last f]
+        by_cases c : i + 1 < m
+        · rw [Nat.mod_eq_of_lt c]
+        · have : i + 1 = m := by omega
+          rw [this, Nat.mod_self, m3]; rfl
+      rw [nx, gd i hi]
+      have pi := keeps i v pv
+      obtain ⟨_, ps, t, t1, t2, t3, t4⟩ := step _ pi
+      refine ⟨(mem_pairs W _).2 ⟨t, t1, by rw [← t2, wd_fid (by omega)], by rw [← t3, wd_fid t1]⟩, fun c => t4 ?_⟩
+      exact wd_inj ps.2.1 pi.2.1 c
+theorem rounds_eq (he : W.length % 2 = 0) (x : List UInt8) (hx : W.length < len' x) (n : Nat) : ∀ (E : List Nat) (cys : List (List Nat)),
+    Sound W (heads cys) E → (heads cys).Nodup → (∀ a ∈ heads cys, a ∈ E) → (∀ c ∈ cys, Ring W c) → W.length < E.length + n →
+    ∃ E' all, rounds n x (u64 W.length) (buf W S E) (enc W.length cys) (u64 cys.length) = { b := buf W S E', r := enc W.length all, w := u64 all.length } ∧
+      Sound W (heads all) E' ∧ (∀ i, i < W.length → fid W i = i → i ∈ E') ∧ (∀ c ∈ all, Ring W c) ∧ all.length ≤ W.length := by
+  induction n with
+  | zero => intro E cys h _ _ _ hn; have := h.len; omega
+  | succ n ih =>
+    intro E cys h nd sub rg hn
+    obtain ⟨E2, E1, e, p1, p2, p3⟩ := passes_eq hS hN (heads cys) he x (Nat.le_of_lt hx) (len' x) E h (by have := h.len; omega)
+    have sub1 : ∀ a ∈ heads cys, a ∈ E1 := fun a ha => by rw [e]; exact List.mem_append.2 (.inl (sub a ha))
+    have cnt : cys.length ≤ W.length := by
+      have := nd.length_le_of_subset (l₂ := E1) sub1
+      have := p2.len; simp [heads] at *; omega
+    obtain ⟨k, l1, l2⟩ := left_eq hS hN E1 x (len' x) 0 (Nat.zero_le _) (by omega)
+    have l1 : left (len' x) x 0 (u64 W.length) (buf W S E1) = u64 k := l1
+    rw [rounds]; simp only [p1, l1]
+    rcases l2 with ⟨rfl, all⟩ | l2
+    · rw [if_pos (by simp)]
+      exact ⟨E1, cys, rfl, p2, fun i a b => all i (Nat.zero_le _) a b, rg, cnt⟩
+    · have ne : ¬ (u64 k == u64 W.length) = true := by
+        simp only [beq_iff_eq, u64_inj (show k < 2 ^ 60 by omega) (show W.length < 2 ^ 60 by omega)]; omega
+      rw [if_neg ne]
+      obtain ⟨v, c, w, pv, rr, hd, ring⟩ := found hS hN he x (Nat.le_of_lt hx) E1 p3 k l2 (enc W.length cys)
+      have a2 : (u64 W.length + u64 W.length + u64 v).toNat = W.length + W.length + v := by rw [UInt64.toNat_add, UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; omega
+      have enc1 : bpush (enc W.length cys ++ c.map u64) (u64 W.length) = enc W.length (cys ++ [c]) := by simp [enc, bpush]
+      have w1 : u64 cys.length + 1 = u64 (cys ++ [c]).length := by
+        refine UInt64.toNat_inj.1 ?_
+        rw [UInt64.toNat_add, u64_nat (by omega), u64_nat (by simp; omega)]; simp; omega
+      have hs : heads (cys ++ [c]) = heads cys ++ [v] := by simp only [heads, List.map_append, List.map_cons, List.map_nil, hd]
+      have vf : v ∉ heads cys := fun q => pv.2.2 (sub1 v q)
+      simp only [w, rr]
+      rw [set3 hS hN E1 pv.1 a2, enc1, w1]
+      refine ih (E1 ++ [v]) (cys ++ [c]) (hs ▸ p2.force pv.1 pv.2.1 pv.2.2) ?_ ?_ ?_ (by rw [e]; simp; omega)
+      · rw [hs, List.nodup_append]; exact ⟨nd, by simp, fun a ha b hb => by simp at hb; subst hb; exact fun q => vf (q ▸ ha)⟩
+      · rw [hs]; intro a ha
+        rcases List.mem_append.1 ha with ha | ha
+        · exact List.mem_append.2 (.inl (sub1 a ha))
+        · exact List.mem_append.2 (.inr ha)
+      · intro d hd'
+        rcases List.mem_append.1 hd' with q | q
+        · exact rg d q
+        · simp at q; subst q; exact ring
+end
+theorem ofNat_nat {k : Nat} (h : k < 2 ^ 64) : (u64 k).toNat = k := by simp [u64]; omega
+theorem tokens_half (l : List UInt8) : 2 * (tokens l).length ≤ l.length + 1 := by
+  have : ∀ (l p : List UInt8), 2 * ((cells blank? p l).filter (· ≠ [])).length ≤ l.length + if p = [] then 1 else 2 := fun l => by
+    induction l with
+    | nil => intro p; by_cases q : p = [] <;> simp [cells, q]
+    | cons b l ih =>
+      intro p; rw [cells]; split
+      · have := ih []; rw [if_pos rfl] at this; by_cases q : p = [] <;> simp [q] at this ⊢ <;> omega
+      · have := ih (p ++ [b]); rw [if_neg (by simp)] at this; simp only [List.length_cons]; split <;> omega
+  have := this l []; simpa [tokens] using this
+/-- inside a cycle: its words, and the end of the line -/
+theorem tell_ring {W : List (List UInt8)} {S : List UInt64} {x e E} (hS : S.length = W.length) (hN : W.length < 2 ^ 40) (hw : ∀ k, k < W.length → At x e (S.getD k 0) (wd W k))
+    (rest : Buf) : ∀ (c : List Nat) (pre : Buf) (n : Nat) (o : List UInt8), (∀ a ∈ c, a < W.length) → (pre ++ c.map u64 ++ u64 W.length :: rest).length < 2 ^ 63 → c.length < n →
+    tell n x (u64 pre.length) (u64 W.length) e (buf W S E) (pre ++ c.map u64 ++ u64 W.length :: rest) o =
+    tell (n - (c.length + 1)) x (u64 (pre.length + c.length + 1)) (u64 W.length) e (buf W S E) (pre ++ c.map u64 ++ u64 W.length :: rest)
+      (o ++ (if c ≠ [] ∧ (pre = [] ∨ pre.getLast? = some (u64 W.length)) then "tsort: cycle:".toUTF8.data.toList else []) ++ (c.map (wd W)).flatMap (32 :: ·) ++ [10]) := by
+  intro c
+  induction c with
+  | nil =>
+    intro pre n o _ len hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    simp only [List.map_nil, List.append_nil, List.length_append, List.length_cons] at len ⊢
+    have sz : (bsize (pre ++ u64 W.length :: rest)).toNat = (pre ++ u64 W.length :: rest).length := by
+      unfold bsize; rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; simp; omega
+    have lt : u64 pre.length < bsize (pre ++ u64 W.length :: rest) := by rw [lt64, ofNat_nat (by omega), sz]; simp
+    have g : bget (pre ++ u64 W.length :: rest) (u64 pre.length) = u64 W.length := by
+      rw [bget, ofNat_nat (by omega)]; simp [List.getD_eq_getElem?_getD]
+    have nx : u64 pre.length + 1 = u64 (pre.length + 1) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_add, ofNat_nat (by omega), ofNat_nat (by omega)]; simp only [UInt64.reduceToNat]; omega)
+    rw [tell, if_neg (by simp [lt]), g, if_pos (by simp), nx]
+    simp [put]
+  | cons a c ih =>
+    intro pre n o small len hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    have al := small a (by simp)
+    have split : pre ++ (a :: c).map u64 ++ u64 W.length :: rest = (pre ++ [u64 a]) ++ c.map u64 ++ u64 W.length :: rest := by simp
+    have split2 : pre ++ (a :: c).map u64 ++ u64 W.length :: rest = pre ++ u64 a :: (c.map u64 ++ u64 W.length :: rest) := by simp
+    have len1 : pre.length < 2 ^ 63 := by rw [split2] at len; simp only [List.length_append, List.length_cons] at len; omega
+    have sz : (bsize (pre ++ (a :: c).map u64 ++ u64 W.length :: rest)).toNat = (pre ++ (a :: c).map u64 ++ u64 W.length :: rest).length := by
+      unfold bsize; rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
+    have lt : u64 pre.length < bsize (pre ++ (a :: c).map u64 ++ u64 W.length :: rest) := by
+      rw [lt64, ofNat_nat (by omega), sz, split2]; simp
+    have g : bget (pre ++ (a :: c).map u64 ++ u64 W.length :: rest) (u64 pre.length) = u64 a := by
+      rw [bget, ofNat_nat (by omega), split2]; simp [List.getD_eq_getElem?_getD]
+    have nx : u64 pre.length + 1 = u64 (pre.length + 1) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_add, ofNat_nat (by omega), ofNat_nat (by omega)]; simp only [UInt64.reduceToNat]; omega)
+    have ne : ¬ (u64 a == u64 W.length) = true := by
+      simp only [beq_iff_eq, u64_inj (show a < 2 ^ 60 by omega) (show W.length < 2 ^ 60 by omega)]; omega
+    have first : (u64 pre.length == 0 || bget (pre ++ (a :: c).map u64 ++ u64 W.length :: rest) (u64 pre.length - 1) == u64 W.length)
+        = decide (pre = [] ∨ pre.getLast? = some (u64 W.length)) := by
+      rcases List.eq_nil_or_concat pre with rfl | ⟨q, z, rfl⟩
+      · simp [show u64 0 = 0 from rfl]
+      · have zz : ¬ (u64 (q.concat z).length == 0) = true := by
+          simp only [beq_iff_eq]; intro c; have := congrArg UInt64.toNat c; rw [ofNat_nat (by omega)] at this; simp at this
+        have sub : u64 (q.concat z).length - 1 = u64 q.length := UInt64.toNat_inj.1 (by
+          rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, ofNat_nat (by omega)]; simp), ofNat_nat (by omega), ofNat_nat (by simp at len1; omega)]; simp)
+        have g2 : bget (q.concat z ++ (a :: c).map u64 ++ u64 W.length :: rest) (u64 q.length) = z := by
+          rw [bget, ofNat_nat (by simp at len1; omega)]; simp [List.getD_eq_getElem?_getD]
+        rw [Bool.eq_false_iff.2 zz, sub, g2, Bool.false_or, Bool.eq_iff_iff]; simp
+    have g1 : bget (buf W S E) (u64 a) = S.getD a 0 := get1 hS hN E al
+    rw [tell, if_neg (by simpa using lt), g, if_neg ne, nx, g1]
+    simp only [first, decide_eq_true_eq, copy_all (hw a al)]
+    have e1 : pre.length + 1 = (pre ++ [u64 a]).length := by simp
+    rw [e1, split, ih (pre ++ [u64 a]) n _ (fun b hb => small b (by simp [hb])) (by rw [← split]; exact len) (by simp at hn; omega)]
+    have nf : ¬ (c ≠ [] ∧ (pre ++ [u64 a] = [] ∨ (pre ++ [u64 a]).getLast? = some (u64 W.length))) := by
+      rintro ⟨_, h | h⟩
+      · simp at h
+      · simp at h; exact ne (by simpa using h)
+    rw [if_neg nf]
+    have e2 : (pre ++ [u64 a]).length + c.length + 1 = pre.length + (a :: c).length + 1 := by simp; omega
+    have e3 : n - (c.length + 1) = n + 1 - ((a :: c).length + 1) := by simp
+    rw [e2, e3]; congr 1
+    by_cases q : pre = [] ∨ pre.getLast? = some (u64 W.length)
+    · simp only [q, if_true, and_true, if_pos (List.cons_ne_nil a c), put, puts]; simp
+    · simp only [q, if_false, and_false, put]; simp
+theorem tell_eq {W : List (List UInt8)} {S : List UInt64} {x e E} (hS : S.length = W.length) (hN : W.length < 2 ^ 40) (hw : ∀ k, k < W.length → At x e (S.getD k 0) (wd W k)) :
+    ∀ (cys : List (List Nat)) (pre : Buf) (n : Nat) (o : List UInt8), (∀ c ∈ cys, Ring W c) → (pre = [] ∨ pre.getLast? = some (u64 W.length)) →
+    (pre ++ enc W.length cys).length < 2 ^ 63 → (enc W.length cys).length ≤ n →
+    tell n x (u64 pre.length) (u64 W.length) e (buf W S E) (pre ++ enc W.length cys) o = o ++ cys.flatMap (fun c => line (c.map (wd W))) := by
+  intro cys
+  induction cys with
+  | nil =>
+    intro pre n o _ _ len _
+    simp only [enc, List.flatMap_nil, List.append_nil] at len ⊢
+    cases n with
+    | zero => rfl
+    | succ n =>
+      have sz : (bsize pre).toNat = pre.length := by unfold bsize; rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
+      rw [tell, if_pos (by simp [lt64, sz, ofNat_nat (show pre.length < 2 ^ 64 by omega)])]
+  | cons c cys ih =>
+    intro pre n o rg pr len hn
+    have split : pre ++ enc W.length (c :: cys) = pre ++ c.map u64 ++ u64 W.length :: enc W.length cys := by simp [enc]
+    have split2 : pre ++ c.map u64 ++ u64 W.length :: enc W.length cys = (pre ++ c.map u64 ++ [u64 W.length]) ++ enc W.length cys := by simp
+    have el : (enc W.length (c :: cys)).length = c.length + 1 + (enc W.length cys).length := by simp [enc]; omega
+    have rc := rg c (by simp)
+    rw [split, tell_ring hS hN hw _ c pre n o rc.small (by rw [← split]; exact len) (by omega), split2,
+      show pre.length + c.length + 1 = (pre ++ c.map u64 ++ [u64 W.length]).length by simp; omega,
+      ih _ _ _ (fun d hd => rg d (by simp [hd])) (.inr (by simp)) (by rw [← split2, ← split]; exact len) (by omega), if_pos ⟨rc.ne, pr⟩]
+    simp [line, List.append_assoc]
+theorem enc_length (N : Nat) (cys : List (List Nat)) (h : ∀ c ∈ cys, c.length ≤ N) : (enc N cys).length ≤ cys.length * (N + 1) := by
+  induction cys with
+  | nil => simp [enc]
+  | cons c cys ih =>
+    have e : (enc N (c :: cys)).length = c.length + 1 + (enc N cys).length := by simp [enc]; omega
+    have := ih fun d hd => h d (by simp [hd])
+    have := h c (by simp)
+    rw [e, List.length_cons, Nat.succ_mul]; omega
+/-- a cycle and an order exclude each other -/
+theorem Loop.no_order {W c} (h : Loop W c) : ¬ ∃ o, Order W o := by
   rintro ⟨o, ho⟩
-  have : ∀ (n i : Nat), i < W.length → fid W i = i → i ∉ E → o.idxOf (wd W i) = n → False := by
+  have : ∀ (n i : Nat), i < c.length → o.idxOf (c.getD i []) = n → False := by
     intro n; induction n using Nat.strongRecOn with
     | _ n ih =>
-      intro i h1 h2 h3 hn
-      obtain ⟨a, ha⟩ := Classical.not_forall.1 (h i h1 h2 h3)
-      obtain ⟨⟨t, t1, t2, t3, t4⟩, ha⟩ := Classical.not_imp.1 ha
-      have al : a < W.length := by rw [← t2]; exact fid_lt (by omega)
-      have wa : wd W (2 * t) = wd W a := by rw [← t2, wd_fid (by omega)]
-      have wi : wd W (2 * t + 1) = wd W i := by rw [← t3, wd_fid t1]
-      have fa : fid W a = a := by rw [fid, ← wa]; exact t2
-      have := ho.before (wd W a, wd W i) ((mem_pairs W _).2 ⟨t, t1, wa, wi⟩) (fun q => t4 (wd_inj fa h2 q))
-      exact ih _ (by rw [← hn]; exact this) a al fa ha rfl
-  exact this _ i h1 h2 h3 rfl
-/-- with an even number of words: a right order, or status 1 and there is none; else status 1 -/
+      intro i hi hn
+      obtain ⟨h1, h2⟩ := h.2 i hi
+      have := ho.before _ h1 h2
+      exact ih _ (by rw [← hn]; exact this) _ (Nat.mod_lt _ (by omega)) rfl
+  exact this _ 0 (List.length_pos_iff.2 h.1) rfl
+/-- what the order of the program is -/
+theorem answer {W E all} (h : Sound W (heads all) E) (every : ∀ i, i < W.length → fid W i = i → i ∈ E) (rg : ∀ c ∈ all, Ring W c) :
+    Answer W (E.map (wd W)) (all.map fun c => c.map (wd W)) := by
+  have hf : ∀ {w}, w ∈ W → fid W (W.idxOf w) = W.idxOf w := fun hw => by rw [fid, wd_idx hw]
+  have once : (E.map (wd W)).Nodup := by
+    rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+    exact h.nodup.imp_of_mem fun ha hb q r => q (wd_inj (h.good _ ha).2 (h.good _ hb).2 r)
+  have every' : ∀ w, w ∈ E.map (wd W) ↔ w ∈ W := by
+    intro w; rw [List.mem_map]
+    exact ⟨fun ⟨k, h1, h2⟩ => h2 ▸ wd_mem (h.good k h1).1, fun hw => ⟨W.idxOf w, every _ (List.idxOf_lt_length_iff.2 hw) (hf hw), wd_idx hw⟩⟩
+  have loops : ∀ c ∈ all.map (fun c => c.map (wd W)), Loop W c := fun c hc => by
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc; exact (rg d hd).loop
+  have before : ∀ p ∈ pairs W, p.1 ≠ p.2 → (E.map (wd W)).idxOf p.1 < (E.map (wd W)).idxOf p.2 ∨ ∃ c ∈ all.map (fun c => c.map (wd W)), c.head? = some p.2 := by
+    intro p hp ne
+    obtain ⟨t, h1, h2, h3⟩ := (mem_pairs W p).1 hp
+    have k1 := every _ (fid_lt (W := W) (k := 2 * t + 1) h1) (hf (wd_mem h1))
+    obtain ⟨u, v, huv⟩ := List.append_of_mem k1
+    have pr : Pred W (fid W (2 * t)) (fid W (2 * t + 1)) := ⟨t, h1, rfl, rfl, fun q => ne (by rw [← h2, ← h3, ← wd_fid (W := W) (k := 2 * t) (by omega), q, wd_fid h1])⟩
+    rcases h.order u _ v huv _ pr with hu | forced
+    · refine .inl ?_
+      have nd := h.nodup; rw [huv, List.nodup_append] at nd
+      have w1 : p.1 ∈ u.map (wd W) := List.mem_map.2 ⟨_, hu, by rw [wd_fid (by omega), h2]⟩
+      have w2 : p.2 ∉ u.map (wd W) := fun q => by
+        obtain ⟨k, q1, q2⟩ := List.mem_map.1 q
+        have : k = fid W (2 * t + 1) := wd_inj (h.good k (by rw [huv]; simp [q1])).2 (h.good _ k1).2 (by rw [q2, wd_fid h1, h3])
+        exact nd.2.2 k q1 _ (by simp) this
+      rw [huv, List.map_append, List.idxOf_append, List.idxOf_append, if_pos w1, if_neg w2, List.map_cons, wd_fid h1, h3]
+      have := List.idxOf_lt_length_iff.2 w1; simp at this ⊢; omega
+    · refine .inr ?_
+      obtain ⟨c, hc, hd⟩ := List.mem_map.1 forced
+      refine ⟨c.map (wd W), List.mem_map.2 ⟨c, hc, rfl⟩, ?_⟩
+      cases c with
+      | nil => exact absurd rfl (rg _ hc).ne
+      | cons a r =>
+        simp only [List.headD_cons] at hd
+        rw [List.map_cons, List.head?_cons, hd, wd_fid h1, h3]
+  refine ⟨once, every', loops, before, fun e => ?_, fun ⟨o', ho⟩ => ?_⟩
+  · refine ⟨E.map (wd W), once, every', fun p hp ne => ?_⟩
+    rcases before p hp ne with q | ⟨c, hc, _⟩
+    · exact q
+    · rw [e] at hc; simp at hc
+  · cases hc : all.map (fun c => c.map (wd W)) with
+    | nil => rfl
+    | cons c r => exact absurd ⟨o', ho⟩ (loops c (by rw [hc]; simp)).no_order
+/-- the right options are `-w` only and no operand (the launcher turns a file operand into stdin). With an even number of words the
+program writes a right order, then the cycles to stderr, then the status; else, and for wrong options, nothing and status 1 -/
 theorem tsort_correct (args : List (List UInt8)) (inp : List UInt8) (h : Fine args [] inp) :
-    if args = [] ∧ (tokens inp).length % 2 = 0 then (∃ o, Order (tokens inp) o ∧ m (block args [] inp) = 0 :: o.flatMap (· ++ [10])) ∨ ((¬ ∃ o, Order (tokens inp) o) ∧ m (block args [] inp) = [1]) else m (block args [] inp) = [1] := by
-  have hs := h.size; have hc := h.count
-  have x1 : block args [] inp = args.length.toUInt8 :: (words args ++ inp) := by simp [block]
-  by_cases ha : args = []
-  · subst ha
-    have x1 : block [] [] inp = 0 :: inp := by simpa [words] using x1
-    generalize block [] [] inp = x at *
-    have hi : Seg x 1 (len x) inp := ((Seg.all x hs).of_eq x1).cons.2.2.1
-    have r0 : rd x 0 = 0 := ((Seg.all x hs).of_eq x1).cons.2.1
-    have hx' : x.length = inp.length + 1 := by rw [x1]; rfl
+    match only (options [119] [] [] args) with
+    | some l => if (tokens inp).length % 2 = 0 then ∃ o cys, Answer (tokens inp) o cys ∧
+        m (block args [] inp) = o.flatMap (· ++ [10]) ++ [0] ++ cys.flatMap line ++ [code (has 119 l) cys.length]
+      else m (block args [] inp) = [0, 1]
+    | none => m (block args [] inp) = [0, 1] := by
+  have op := fun q => opt_eq (f := 0x77) (w := 0) (F := [119]) (W := []) h (packed _ _ (by decide)) (packed _ _ (by decide)) q
+  have hi := stdin_at (show ([] : List (List UInt8)).length = 0 from rfl) h
+  have hb := (block_at h).1
+  have hs := h.size
+  generalize block args [] inp = x at *
+  have h1 := (op 0).bad hb (by decide)
+  simp only [show UInt8.toUInt64 0 = 0 from rfl] at h1
+  have wrong : (optOf x 0x77 0 0).ops ≠ argsEnd x → m x = [0, 1] := fun q => by rw [m, if_pos (by simpa using q)]; rfl
+  match ho : options [119] [] [] args with
+  | none => rw [ho] at h1; exact wrong fun q => by simpa using h1.1 q
+  | some (l, o :: ops) => rw [ho] at h1; exact wrong fun q => by simpa using h1.1 q
+  | some (l, []) =>
+    rw [ho] at h1 op
+    have h1 := h1.2 ⟨l, rfl⟩
+    have flag := (op 119).flag
+    simp only [show UInt8.toUInt64 119 = 119 from rfl] at flag
+    simp only [only]
+    have hl : inp.length < x.length := by
+      have := hi.le; have := hi.2.1
+      have a : 0 < (argsEnd x).toNat := by have := hb.le; simp at this; omega
+      rw [this] at *; simp at *; omega
     have hx : (tokens inp).length ≤ len' x := by have := tokens_le inp; unfold len'; omega
-    obtain ⟨S, s1, s2, s3⟩ := words1_eq inp.length inp (len' x) x 1 (len x) [] (Nat.le_refl _) hi.fuel hi
-    simp only [true_and]
+    obtain ⟨S, s1, s2, s3⟩ := words1_eq inp.length inp (len' x) x (argsEnd x) (len x) [] (Nat.le_refl _) hi.fuel hi
     generalize hW : tokens inp = W at *
     have hN : W.length < 2 ^ 40 := by unfold len' at hx; omega
     have hw : ∀ k, k < W.length → At x (len x) (S.getD k 0) (wd W k) := fun k hk => s3 k (by omega)
@@ -401,34 +778,56 @@ theorem tsort_correct (args : List (List UInt8)) (inp : List UInt8) (h : Fine ar
     have odd : (u64 W.length % 2 == 1) = decide (W.length % 2 = 1) := by
       rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, UInt64.toNat_mod, u64_nat (show W.length < 2 ^ 60 by omega), UInt64.reduceToNat]
     rw [List.nil_append] at s1
-    have n0 : ¬ (rd x 0 != 0) = true := by simp [r0]
+    have n0 : ¬ ((optOf x 0x77 0 0).ops != argsEnd x) = true := by simp [h1]
     by_cases he : W.length % 2 = 0
-    · rw [if_pos he, m, if_neg n0]
-      simp only [show bnew = [] from rfl, s1, sz, odd, decide_eq_true_eq]
-      rw [if_neg (show ¬ W.length % 2 = 1 by omega)]
-      have f0 := firsts_eq s2 hN hw hx (len' x) 0 (Nat.zero_le _) (by omega)
-      have f0 : firsts (len' x) x 0 (u64 W.length) (len x) S = S ++ (List.range W.length).map (fun k => u64 (fid W k)) := by rw [List.range_zero, List.map_nil, List.append_nil] at f0; exact f0
-      have b0 : zeros1 (len' x) x (u64 W.length) (firsts (len' x) x 0 (u64 W.length) (len x) S) = buf W S [] := by
-        rw [f0, zeros1_eq _ _ _ _ hx (by omega), buf]; simp [List.map_const']
-      obtain ⟨E, e1, e2, e3⟩ := passes_eq s2 hN he x hx (len' x) [] ⟨by simp, by simp, by simp⟩ (by have := tokens_le inp; rw [hW] at this; unfold len'; simp; omega)
-      rw [b0, e1]
-      have lf := left_eq s2 hN E x (len' x) 0 (Nat.zero_le _) (by omega)
-      have lf : left (len' x) x 0 (u64 W.length) (buf W S E) = 1 ↔ _ := lf
-      by_cases q : ∃ i, 0 ≤ i ∧ i < W.length ∧ fid W i = i ∧ i ∉ E
-      · rw [if_pos (by simpa using lf.2 q)]
-        obtain ⟨i, _, i1, i2, i3⟩ := q
-        exact .inr ⟨no_order e3 i1 i2 i3, rfl⟩
-      · rw [if_neg (by simpa using mt lf.1 q)]
-        have all : ∀ i, i < W.length → fid W i = i → i ∈ E := fun i h1 h2 => Classical.byContradiction fun h3 => q ⟨i, Nat.zero_le _, h1, h2, h3⟩
-        refine .inl ⟨_, e2.order_of all, ?_⟩
-        have c3 : u64 W.length + u64 W.length + u64 W.length = u64 (3 * W.length + 0) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_add, UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; omega)
-        have l1 := e2.len
-        rw [c3, print_eq s2 hN hw E e2 (len' x) 0 _ (Nat.zero_le _) (by omega)]; rfl
-    · rw [if_neg he, m, if_neg n0]
+    case neg =>
+      rw [if_neg he, m, if_neg n0]
       simp only [show bnew = [] from rfl, s1, sz, odd, decide_eq_true_eq]
       rw [if_pos (show W.length % 2 = 1 by omega)]; rfl
-  · rw [if_neg (fun q => ha q.1)]
-    generalize hxx : block args [] inp = x at *
-    have r0 : rd x 0 = args.length.toUInt8.toUInt64 := ((Seg.all x hs).of_eq x1).cons.2.1
-    have : ¬ args.length = 0 := fun q => ha (List.eq_nil_of_length_eq_zero q)
-    rw [m, if_pos (by rw [r0]; simp; intro q; have := congrArg UInt64.toNat q; simp at this; omega)]; rfl
+    rw [if_pos he, m, if_neg n0]
+    simp only [show bnew = [] from rfl, s1, sz, odd, decide_eq_true_eq]
+    rw [if_neg (show ¬ W.length % 2 = 1 by omega)]
+    have f0 := firsts_eq s2 hN hw hx (len' x) 0 (Nat.zero_le _) (by omega)
+    have f0 : firsts (len' x) x 0 (u64 W.length) (len x) S = S ++ (List.range W.length).map (fun k => u64 (fid W k)) := by rw [List.range_zero, List.map_nil, List.append_nil] at f0; exact f0
+    have b0 : zeros1 (len' x) x (u64 W.length) (firsts (len' x) x 0 (u64 W.length) (len x) S) = buf W S [] := by
+      rw [f0, zeros1_eq _ _ _ _ hx (by omega), buf]; simp [List.map_const']
+    obtain ⟨E, all, e1, e2, e3, e4, e5⟩ := rounds_eq s2 hN he x (by have := tokens_le inp; rw [hW] at this; unfold len'; omega) (len' x) [] [] ⟨by simp, by simp, by simp⟩ (by simp [heads]) (by simp [heads]) (by simp)
+      (by have := tokens_le inp; rw [hW] at this; unfold len'; simp; omega)
+    have e1 : rounds (len' x) x (u64 W.length) (buf W S []) [] 0 = { b := buf W S E, r := enc W.length all, w := u64 all.length } := e1
+    rw [b0, e1]
+    have l1 := e2.len
+    have c3 : u64 W.length + u64 W.length + u64 W.length = u64 (3 * W.length + 0) := UInt64.toNat_inj.1 (by rw [UInt64.toNat_add, UInt64.toNat_add, u64_nat (by omega), u64_nat (by omega)]; omega)
+    have pr := print_eq s2 hN hw (heads all) E e2 (len' x) 0 [] (Nat.zero_le _) (by omega)
+    have el := enc_length W.length all (fun c hc => (e4 c hc).short)
+    have W31 : W.length < 2 ^ 31 := by
+      have := tokens_half inp; rw [hW] at this
+      have : x.length < 2 ^ 32 := hs
+      omega
+    have el2 : (enc W.length all).length < 2 ^ 63 := by
+      have : all.length * (W.length + 1) ≤ 2 ^ 31 * 2 ^ 31 := Nat.mul_le_mul (by omega) (by omega)
+      omega
+    have tl := tell_eq (E := E) s2 hN hw all [] 9223372036854775807 (o := put (List.drop 0 E |>.map (wd W) |>.flatMap (· ++ [10])) 0) e4 (.inl rfl) (by simpa using el2) (by omega)
+    have tl : tell 9223372036854775807 x 0 (u64 W.length) (len x) (buf W S E) (enc W.length all) (put (List.flatMap (· ++ [10]) (E.map (wd W))) 0)
+        = put (List.flatMap (· ++ [10]) (E.map (wd W))) 0 ++ all.flatMap (fun c => line (c.map (wd W))) := tl
+    have pr : print (len' x) x (u64 W.length + u64 W.length + u64 W.length) (len x) (buf W S E) [] = (E.map (wd W)).flatMap (· ++ [10]) := by rw [c3, pr]; rfl
+    simp only [pr, tl]
+    refine ⟨_, _, answer e2 e3 e4, ?_⟩
+    have z : (u64 all.length == 0) = decide (all.length = 0) := by
+      rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, u64_nat (show all.length < 2 ^ 60 by omega), UInt64.reduceToNat]
+    have lt : (u64 all.length < 124) = (all.length < 124) := by rw [lt64, u64_nat (by omega)]; rfl
+    have st : (if (u64 all.length == 0) = true then 0 else if ((optOf x 0x77 0 119).val == 0) = true then 1 else if u64 all.length < 124 then u64 all.length else 124 : UInt64).toUInt8
+        = code (has 119 l) all.length := by
+      have v : ((optOf x 0x77 0 119).val == 0) = !has 119 l := by
+        cases q : ((optOf x 0x77 0 119).val == 0) <;> cases r : has 119 l <;> simp [q, r] at flag ⊢
+      simp only [z, v, decide_eq_true_eq, lt, code]
+      by_cases a : all.length = 0
+      · simp [a]
+      rw [if_neg a, if_neg a]
+      cases has 119 l
+      · rfl
+      simp only [Bool.not_true, Bool.false_eq_true, if_false, if_true]
+      by_cases b : all.length < 124
+      · rw [if_pos b, Nat.min_eq_left (by omega)]
+        apply UInt8.toNat_inj.1; simp [u64]
+      · rw [if_neg b, Nat.min_eq_right (by omega)]; rfl
+    simp only [put, st, List.length_map, List.flatMap_map]; rfl

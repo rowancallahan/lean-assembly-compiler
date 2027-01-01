@@ -133,7 +133,8 @@ def _():
 @tool("nl", lambda a, f: ["python3", os.path.join(H, "nlmodel.py")] + a)
 def _():
     a = []
-    for c, values in (("b", "atnx"), ("h", "atn"), ("f", "atn")): a += val("-" + c, R.choice(values)) if R.random() < .35 else []
+    pats = ["pa", "p^a", "pb$", "p.", "pa*b", "p^*", "p[ab]c", "p", "p x", "p+", "pa|b"]
+    for c, values in (("b", "atnx"), ("h", "atn"), ("f", "atn")): a += val("-" + c, R.choice(values if R.random() < .6 else pats)) if R.random() < .45 else []
     for o, values in (("-d", ["ab", "a", "\\:", "", "abc", "::"]), ("-l", ["1", "2", "3", "0", "x"]), ("-n", ["ln", "rn", "rz", "rz", "xx", "r"]), ("-w", ["1", "2", "6", "11", "0"]),
                       ("-s", [":", "", " ab "]), ("-v", ["0", "5", "98", "99999"]), ("-i", ["1", "0", "7"])):
         if R.random() < .25: a += val(o, R.choice(values))
@@ -591,10 +592,11 @@ def _():
     if HURT[0]: p = hurt(p)
     if R.random() < .3: HURT[1] = None; a = a[:-1] if R.random() < .3 else near(12)[0] if R.random() < .1 else b"".join(R.choice([l, l, l, l, l, l, b"", b"q\n"]) for l in a.splitlines(True))
     o = R.choice([[], [], [], ["-s"], ["-n" if k[0] == "--normal" else "-u"], ["-u"], ["-n"]]); return bad([*o, "-o", "-"] if R.random() < .5 else ["-o", "-", *o], ("-Q", "-ox")), [a], p
-def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one
+def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one. With a cycle: status 1, every word once
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
-    if me[1]: return me == (b"", 1) and ref[1] == 1
-    return ref[1] == 0 and me[1] == 0 and len(o) == len(at) and set(o) == set(w) and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
+    once = len(o) == len(at) and set(o) == set(w)
+    if me[1]: return ref[1] == 1 and (me[0] == ref[0] == b"" or me[1] == 1 and once)
+    return ref[1] == 0 and once and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
 CHECKS = {"tsort": tsort_ok, **{t: lambda i, me, ref: me == ref or me == (b"", 1) and ref[1] == 4 for t in ("sed", "sed2")}}  # 4: GNU took a piece of the script for a jump (b) to a missing label
 @tool("tsort")
 def _():

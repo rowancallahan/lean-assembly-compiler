@@ -46,7 +46,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
 | `join` | `-t -a -v -1 -2 -o -e` | full (files sorted by their join field) | `-e` only with `-o`, as the standard says |
 | `more` | `FILE ..` | full, for as many names as files | only what it does when it does not write to a terminal, with the headings of the Linux one |
-| `nl` | `-p -b -h -f -d -l -n -w -s -v -i` | full; the standard where GNU differs | no `-b p` (a pattern) |
+| `nl` | `-p -b -h -f -d -l -n -w -s -v -i` | full | no blanks before a line without number, as the standard says |
 | `od` | `-A -j -N -t -v -bcdosx`, types `a c d o u x` of 1, 2, 4, 8 bytes, several at a time | full | no `-t f`, no offset operand |
 | `paste` | `-d -s`, `FILE ..`, `-` | full | no names in messages; without `-s` a file that cannot be read gives no output |
 | `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
@@ -59,7 +59,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
 | `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
 | `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
-| `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
+| `tsort` | `-w` | full | order differs from GNU; loops: one line on stderr for each |
 | `unexpand` | `-a -t TABLIST` | full | as `expand` |
 | `uniq` | `-c -d -u -f -s` | full | no output file |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
