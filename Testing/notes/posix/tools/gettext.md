@@ -5,8 +5,7 @@ Theorems: `gettext_correct`, `ngettext_correct`. Page read in full; XSH `gettext
 - DONE `ngettext [domain] one many n`: `one` if n is 1, else `many`. `ngettext_correct`
 - DONE no domain name: a diagnostic is allowed, not required.
 - DONE `-d domain`, `--`, `-s` (blank between, newline unless `-n`), `-E`. `gettext_correct`
-- DONE `-e`: `\\ \a \b \f \n \r \t \v` and `\N \NN \NNN` (octal); without `-e` nothing is processed. `gettext_correct`
-- OPEN the exact words of the escapes have not been read (`\c` is kept as it is; GNU ends the text there). small
+- DONE `-e`: the escapes of ISO C string literals (`\\ \' \" \? \a \b \f \n \r \t \v`, octal, `\x` hex); without `-e` nothing is processed (unspecified without `-s`, the default `-E` with it). The optional `\c` is not taken. `gettext_correct`
 - SYSTEM translations from message catalogues (domain, `TEXTDOMAIN`, `TEXTDOMAINDIR`, `LANGUAGE`, `NLSPATH`).
 - DONE signals: default.
 - PURPOSE C locale only.

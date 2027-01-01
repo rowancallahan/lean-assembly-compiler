@@ -1,9 +1,14 @@
 -- uses: Text Lit Opts
 /-! C escapes in an argument, and lib/Escape.lean writes them so. -/
 def octal (c : UInt8) : Bool := 48 ≤ c && c ≤ 55
-def byLetter (c : UInt8) : Option UInt8 := [(92, 92), (97, 7), (98, 8), (102, 12), (110, 10), (114, 13), (116, 9), (118, 11)].lookup c
+def byLetter (c : UInt8) : Option UInt8 := [(92, 92), (97, 7), (98, 8), (102, 12), (110, 10), (114, 13), (116, 9), (118, 11), (39, 39), (34, 34), (63, 63)].lookup c
 def digit8 (c : UInt8) : Nat := c.toNat - 48
-/-- `\\ \a \b \f \n \r \t \v`, and one to three octal digits behind `\`; a `\` before anything else stays -/
+def hexDigit (c : UInt8) : Bool := 48 ≤ c && c ≤ 57 || 97 ≤ c && c ≤ 102 || 65 ≤ c && c ≤ 70
+def value16 (c : UInt8) : Nat := if c ≤ 57 then c.toNat - 48 else if 97 ≤ c then c.toNat - 87 else c.toNat - 55
+/-- the value of hex digits, modulo 256 -/
+def valueHex (ds : List UInt8) (v : Nat) : Nat := ds.foldl (fun v c => (v * 16 + value16 c) % 256) v
+/-- ISO C, string literals (without universal character names): `\\ \' \" \? \a \b \f \n \r \t \v`, one to three octal digits,
+`x` and hex digits; a `\` before anything else stays. The optional `\c` of XCU gettext is not there -/
 def unescape : List UInt8 → List UInt8
   | [] => []
   | c :: l => if c ≠ 92 then c :: unescape l else match l with
@@ -14,10 +19,15 @@ def unescape : List UInt8 → List UInt8
             | [] => [(digit8 d * 8 + digit8 e).toUInt8]
             | f :: l3 => if octal f then ((digit8 d * 8 + digit8 e) * 8 + digit8 f).toUInt8 :: unescape l3 else (digit8 d * 8 + digit8 e).toUInt8 :: unescape (f :: l3))
           else (digit8 d).toUInt8 :: unescape (e :: l2))
+      else if d = 120 ∧ l1.head?.any hexDigit = true then (valueHex (l1.takeWhile hexDigit) 0).toUInt8 :: unescape (l1.dropWhile hexDigit)
       else match byLetter d with
         | some r => r :: unescape l1
         | none => 92 :: unescape (d :: l1)
 termination_by l => l.length
+decreasing_by
+  all_goals simp_wf
+  all_goals try omega
+  all_goals (have := (List.dropWhile_sublist (l := l1) hexDigit).length_le; omega)
 theorem oct_byte : ∀ c : UInt8, (isOct c.toUInt64 == 1) = octal c ∧ (isOct c.toUInt64 == 0) = !octal c := allBytes (by decide)
 theorem letter_byte : ∀ c : UInt8, letterOf c.toUInt64 = (byLetter c).elim 0 (·.toUInt64) ∧ byLetter c ≠ some 0 := allBytes (by decide)
 theorem oct_nat (c : UInt8) (h : octal c = true) : (c.toUInt64 - 48).toNat = digit8 c ∧ digit8 c < 8 := by
@@ -28,6 +38,35 @@ theorem oct_nat (c : UInt8) (h : octal c = true) : (c.toUInt64 - 48).toNat = dig
 theorem put_nat (o : List UInt8) (v : UInt64) (n : Nat) (h : v.toNat = n) : put o v = o ++ [n.toUInt8] := by
   have : v.toUInt8 = n.toUInt8 := UInt8.toNat_inj.1 (by simp [h, Nat.toUInt8])
   simp [put, this]
+theorem hex_byte : ∀ c : UInt8, (decide (hexOf c.toUInt64 < 16) = hexDigit c) ∧ (hexDigit c = true → (hexOf c.toUInt64).toNat = value16 c ∧ value16 c < 16) := allBytes (by decide)
+theorem hex_eq (x : List UInt8) {j} (h0 : rd x j = 0) (l : List UInt8) : ∀ (n : Nat) (i v : UInt64), 0 ∉ l → Seg x i j l → l.length < n → v.toNat < 256 →
+    Seg x (hexEnd n x i) j (l.dropWhile hexDigit) ∧ (hexByte n x i v).toNat = valueHex (l.takeWhile hexDigit) v.toNat := by
+  have zero : ¬ hexOf 0 < 16 := by decide
+  induction l with
+  | nil =>
+    intro n i v _ h hn _
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn)
+    have z : rd x i = 0 := by rw [h.nil_eq, h0]
+    rw [hexEnd, hexByte, z, if_neg zero, if_neg zero]; exact ⟨h, rfl⟩
+  | cons c l ih =>
+    intro n i v hz h hn hv
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨_, g2, g3, _⟩ := h.cons
+    obtain ⟨c1, c2⟩ := hex_byte c
+    rw [hexEnd, hexByte, g2]
+    by_cases q : hexOf c.toUInt64 < 16
+    · have d : hexDigit c = true := by rw [← c1]; exact decide_eq_true q
+      obtain ⟨v1, v2⟩ := c2 d
+      have nv : ((v * 16 + hexOf c.toUInt64) &&& 255).toNat = (v.toNat * 16 + value16 c) % 256 := by
+        rw [UInt64.toNat_and, UInt64.toNat_add, UInt64.toNat_mul, v1]
+        simp only [UInt64.reduceToNat]
+        rw [show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
+      have := ih n (i + 1) _ (fun w => hz (List.mem_cons_of_mem _ w)) g3 (by simpa using hn) (by rw [nv]; omega)
+      rw [if_pos q, if_pos q, List.dropWhile_cons_of_pos d, List.takeWhile_cons_of_pos d]
+      refine ⟨this.1, ?_⟩
+      rw [this.2, nv]; rfl
+    · have d : ¬ hexDigit c = true := by rw [← c1]; simpa using q
+      rw [if_neg q, if_neg q, List.dropWhile_cons_of_neg d, List.takeWhile_cons_of_neg d]; exact ⟨h, rfl⟩
 theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i j : UInt64) (o : List UInt8), a.length ≤ m → 0 ∉ a → Seg x i j a → rd x j = 0 → a.length < n → escape n x i o = o ++ unescape a := by
   intro m
   induction m with
@@ -118,6 +157,27 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
               rw [next (e :: l2) (i + 2) _ (by simp only [List.length_cons]; omega) hd.2 k3, put_nat _ _ _ vd]; simp
         · have od' : octal d = false := by simpa using od
           simp only [od', Bool.false_eq_true, if_false]
+          have hx : (d.toUInt64 == 120 && decide (hexOf (rd x (i + 2)) < 16)) = decide (d = 120 ∧ l1.head?.any hexDigit = true) := by
+            have e1 : (d.toUInt64 == 120) = decide (d = 120) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, eqn _ _ (by decide)]; rfl
+            have e2 : decide (hexOf (rd x (i + 2)) < 16) = l1.head?.any hexDigit := by
+              cases l1 with
+              | nil =>
+                have : rd x (i + 2) = 0 := by rw [k3.nil_eq, h0]
+                rw [this]; rfl
+              | cons e l2 =>
+                obtain ⟨_, m2, _, _⟩ := k3.cons
+                rw [m2, (hex_byte e).1]; rfl
+            rw [e1, e2, Bool.decide_and, Bool.decide_eq_true]
+          simp only [hx, decide_eq_true_eq]
+          by_cases qx : d = 120 ∧ l1.head?.any hexDigit = true
+          · simp only [if_pos qx]
+            have hl1 : 0 ∉ l1 := hd.2
+            have len : l1.length < 1099511627776 := by have := k3.le; omega
+            obtain ⟨s1, v1⟩ := hex_eq x h0 l1 1099511627776 (i + 2) 0 hl1 k3 len (by decide)
+            rw [next (l1.dropWhile hexDigit) _ _ (by have := (List.dropWhile_sublist (l := l1) hexDigit).length_le; simp only [List.length_cons]; omega)
+              (fun w => hl1 ((List.dropWhile_sublist _).mem w)) s1, put_nat _ _ _ v1]
+            simp
+          simp only [if_neg qx]
           obtain ⟨lb, l0⟩ := letter_byte d
           cases r : byLetter d with
           | none =>

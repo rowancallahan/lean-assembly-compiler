@@ -40,13 +40,13 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | expr | nearly: `:` takes no calculated number as pattern | a number beyond 64 bits: status 3; a pattern with too much room, a calculated pattern, `\( \)` on a calculated string: status 2 (in `spec`) | only tested |
 | false | complete | - | by rfl |
 | fold † | complete | - | after rewriting |
-| gettext | open: the words of the `-e` escapes not read (`\c`) | - | only tested |
+| gettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | grep | open: back-references (waits; plan in BACKREF.md), `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
 | iconv † | open: default codeset (`-f` or `-t` left out) | - | after rewriting |
 | join | complete | - | only tested |
 | more † | open: `MORE` variable, over 255 files; to a terminal: nothing | - | only tested |
-| ngettext | complete | - | only tested |
+| ngettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | only tested |
 | od † | open: `-t f`, the `+offset` operand | - | only tested |
 | paste | complete | - | only tested |
@@ -68,5 +68,5 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | uuencode † | open: file operand, diagnostics, unreadable stdin | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 22. Complete but for the system: 10. Open: 12. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 21. Complete but for the system: 12. Open: 11. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.
