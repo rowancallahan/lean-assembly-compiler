@@ -40,3 +40,5 @@ Nothing here is being built now unless it says so. More on single points: `OS_ID
 18. **File systems:** `FILE_SYSTEMS.md`. The core knows blocks only; a file manager in the box, one per file system, behind a few atomic operations. Stand-in: our FAT32 commands.
 
 19. **The T480 as a test machine** (owner, 2027-01-01): once an SSH login works, the owner opens an SSH access to the T480, so that new versions can be tried on it from outside. To settle first: LeanBox itself is replaced in such tests, so a broken one cuts the access off: a second way in is needed (restart into the last good version, or a second computer beside it). Only a test machine without private data; random numbers mixed first (`MUST_FIX_RANDOMNESS.md`). Real hardware only with the owner's yes.
+
+20. **A memory limit per program, set by whoever starts it** (owner, 2027-01-01), along with its rights on the disk. Too little: the program stops with the error for it, never a wrong answer (`nano_outcome`).
