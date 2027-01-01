@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- The promise holds for the decision. -/
 import Box.Decide
 namespace Box
@@ -110,5 +111,53 @@ theorem promise_of (dec : Decide)
     exact ⟨key.1, key.2.1, key.2.2.1, key.2.2.2.1⟩
 
 theorem box_promise : Promise decideCall := promise_of _ only_allowed
+
+theorem allowed_of_may (l : List Range) (b : UInt64) (h : may l b) : allowed l b = true := by
+  induction l with
+  | nil => obtain ⟨r, hr, _⟩ := h; simp at hr
+  | cons r l ih =>
+    obtain ⟨q, hq, x⟩ := h
+    unfold allowed
+    split
+    · rfl
+    rename_i no
+    rcases List.mem_cons.1 hq with e | hq
+    · subst e; exact absurd x no
+    · exact ih ⟨q, hq, x⟩
+
+theorem allowed_no (l : List Range) (b : UInt64) (h : ¬ may l b) : allowed l b = false := by
+  cases e : allowed l b
+  · rfl
+  · exact absurd (allowed_may _ _ e) h
+
+theorem inside_of (u : Setup) (a n : UInt64) (h : Inside u a n) : inside u a n = true := by
+  unfold inside; exact if_pos h
+
+theorem box_serves : Serves decideCall := by
+  have below : ∀ {a b : UInt64}, a < b → ¬ b ≤ a := fun h => UInt64.not_le.2 h
+  constructor
+  · intro R S a v u c t w x n lt m i rd
+    have d : decideCall u c = .read c.a0 (c.a1 - u.start) := by
+      simp [decideCall, block, n, below lt, allowed_of_may _ _ m, inside_of _ _ _ i]
+    simp only [d, perform, rd]
+  · intro R S a v good u c t w n lt m i x done y
+    have d : decideCall u c = .write c.a0 (c.a1 - u.start) := by
+      simp [decideCall, block, n, below lt, allowed_of_may _ _ m, inside_of _ _ _ i]
+    have e : y = { w with disk := (v.write t w.disk c.a0 x).1, regs := a.answer w.regs 0 } := by
+      show perform a v t w (decideCall u c) = _
+      simp only [d, perform]
+      show { w with disk := _, regs := a.answer w.regs (if (v.write t w.disk c.a0 x).2 then 0 else errno 5) } = _
+      rw [done]; rfl
+    rw [e]
+    exact ⟨good.write_done _ _ _ _ done, fun b hb => good.write_only _ _ _ _ _ hb, rfl, rfl, rfl, rfl⟩
+  · intro R S a v u c t w lt h
+    have d : decideCall u c = .answer (errno 13) := by
+      rcases h with ⟨n, no⟩ | ⟨n, no⟩ <;> simp [decideCall, block, n, below lt, allowed_no _ _ no]
+    simp only [d, perform]
+  · intro R S a v u c t w n one le i
+    have d : decideCall u c = .print (c.a1 - u.start) c.a2 := by
+      have : ¬ 512 < c.a2 := UInt64.not_lt.2 le
+      simp [decideCall, n, one, this, inside_of _ _ _ i]
+    simp only [d, perform]
 
 end Box

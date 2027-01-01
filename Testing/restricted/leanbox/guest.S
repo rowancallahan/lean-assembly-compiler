@@ -22,11 +22,11 @@ _start:
     CALL(0x10001, li a0, 4; la a1, buf)            /* copy it to block 4 */
     EXPECT(0, 3)
     CALL(0x10001, li a0, 1; la a1, buf)            /* may read, not write */
-    EXPECT(-1, 4)
+    EXPECT(-13, 4)
     CALL(0x10001, li a0, 6; la a1, buf)            /* just past the range */
-    EXPECT(-1, 5)
+    EXPECT(-13, 5)
     CALL(0x10000, li a0, 8; la a1, buf)
-    EXPECT(-1, 6)
+    EXPECT(-13, 6)
     CALL(0x10000, li a0, 1000000; la a1, buf)      /* no such block */
     EXPECT(-22, 7)
     CALL(0x10000, li a0, 2; li a1, 0x80000000)     /* into the system */

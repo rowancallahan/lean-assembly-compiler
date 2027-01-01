@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- The program that nano compiles decides as `decideCall` does. So it keeps the promise. -/
 import Box.Program
 import Box.Proof
@@ -206,5 +207,11 @@ theorem nano_plays {R S} (a : Adapter R S) (v : Driver) (u : Setup)
   | succ n ih =>
     have f : nanoDecide u = decideCall u := funext e
     rw [play, play, ih, f]
+
+/-- IT SERVES too. -/
+theorem nano_serves (u : Setup) (c : Call) (few : u.read.length + u.write.length < 2 ^ 32)
+    {R S} (a : Adapter R S) (v : Driver) (t : Nat) (w : World R) :
+    perform a v t w (nanoDecide u c) = perform a v t w (decideCall u c) := by
+  rw [nano_decides u c few]
 
 end Box

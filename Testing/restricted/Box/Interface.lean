@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- THE BOX, for its owner to read: the interface and the promise. No processor is in here. -/
 namespace Box
 
@@ -19,7 +20,8 @@ inductive Reason where | call | timer | fault
 
 /-- ONE FOR EACH INSTRUCTION SET. `enter` runs the program until it comes back. `R`: its
 registers. `S`: all of the system that it must not see. The `Nat`: which time this is; it stands
-for whatever chance and time decide. -/
+for whatever chance and time decide. That it changes no memory but the window it returns is
+not said here (there is no other memory here): each adapter's own theorem has to say it. -/
 structure Adapter (R S : Type) where
   enter : S → Nat → R → List UInt8 → Reason × R × List UInt8
   call : R → Call
@@ -38,6 +40,7 @@ structure Driver.Good (v : Driver) : Prop where
   write_only : ∀ t d n x c, c ≠ n → (v.write t d n x).1 c = d c
   write_fails_alike : ∀ t d d' n x, (v.write t d n x).2 = (v.write t d' n x).2
   write_alike : ∀ t d d' n x, d n = d' n → (v.write t d n x).1 n = (v.write t d' n x).1 n
+  write_done : ∀ t d n x, (v.write t d n x).2 = true → (v.write t d n x).1 n = x
 
 structure World (R : Type) where                       -- all that changes but the system's memory
   (regs : R) (memory : List UInt8) (disk : Disk) (out : List UInt8) (stopped : Bool)
@@ -77,4 +80,27 @@ structure Promise (dec : Decide) : Prop where
     let x := play a v dec u sys w n
     let y := play a v dec u sys' { w with disk := d } n
     y.regs = x.regs ∧ y.memory = x.memory ∧ y.out = x.out ∧ y.stopped = x.stopped
+/-- the `n` bytes at `a` lie in the program's memory -/
+def Inside (u : Setup) (a n : UInt64) : Prop := u.start ≤ a ∧ n ≤ u.length ∧ a - u.start ≤ u.length - n
+/-- IT SERVES: what a request does to the world `w`. (0x10000: read a block; 0x10001: write one.) -/
+structure Serves (dec : Decide) : Prop where
+  reads : ∀ {R S} (a : Adapter R S) (v : Driver) u c t (w : World R) x, c.number = 0x10000 →
+    c.a0 < u.blocks → may u.read c.a0 → Inside u c.a1 512 → v.read t w.disk c.a0 = some x →
+    perform a v t w (dec u c) =
+      { w with memory := store w.memory (c.a1 - u.start) x, regs := a.answer w.regs 0 }
+  writes : ∀ {R S} (a : Adapter R S) (v : Driver), v.Good → ∀ u c t (w : World R), c.number = 0x10001 →
+    c.a0 < u.blocks → may u.write c.a0 → Inside u c.a1 512 →
+    let x := bytes w.memory (c.a1 - u.start) 512
+    (v.write t w.disk c.a0 x).2 = true →
+    let y := perform a v t w (dec u c)
+    y.disk c.a0 = x ∧ (∀ b, b ≠ c.a0 → y.disk b = w.disk b) ∧ y.regs = a.answer w.regs 0 ∧
+      y.memory = w.memory ∧ y.out = w.out ∧ y.stopped = w.stopped
+  /-- without the right: the answer is EACCES, and nothing else changes -/
+  refuses : ∀ {R S} (a : Adapter R S) (v : Driver) u c t (w : World R), c.a0 < u.blocks →
+    (c.number = 0x10000 ∧ ¬ may u.read c.a0) ∨ (c.number = 0x10001 ∧ ¬ may u.write c.a0) →
+    perform a v t w (dec u c) = { w with regs := a.answer w.regs (errno 13) }
+  prints : ∀ {R S} (a : Adapter R S) (v : Driver) u c t (w : World R), c.number = 64 → c.a0 = 1 →
+    c.a2 ≤ 512 → Inside u c.a1 c.a2 →
+    perform a v t w (dec u c) =
+      { w with out := w.out ++ bytes w.memory (c.a1 - u.start) c.a2, regs := a.answer w.regs c.a2 }
 end Box

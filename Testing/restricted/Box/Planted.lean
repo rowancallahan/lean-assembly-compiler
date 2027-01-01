@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- A witness, and wrong versions that the promise refuses. -/
 import Box.Proof
 namespace Box
@@ -7,7 +8,8 @@ def honest : Driver := ⟨fun _ d n => some (d n), fun _ d n x => (fun c => if c
 
 theorem honest_good : honest.Good := by
   refine ⟨fun _ _ _ _ h => (Option.some.inj h).symm, fun _ _ _ _ h => (Option.some_ne_none _ h).elim,
-    fun _ _ _ _ _ h => by simp [honest, h], fun _ _ _ _ _ => rfl, fun _ _ _ _ _ _ => by simp [honest]⟩
+    fun _ _ _ _ _ h => by simp [honest, h], fun _ _ _ _ _ => rfl, fun _ _ _ _ _ _ => by simp [honest],
+    fun _ _ _ _ _ => by simp [honest]⟩
 
 /-- may read block 7, may write block 9; 4096 bytes of memory at 0x80400000 -/
 def setup : Setup := ⟨[⟨7, 1⟩], [⟨9, 1⟩], 100, 0x80400000, 4096⟩
@@ -31,7 +33,7 @@ theorem gets_its_block :
 /-- WITNESS: a block that it may not write it does not get. -/
 theorem refused :
     let c : Call := ⟨0x10001, 8, 0x80400000, 0⟩
-    (play (asks c) honest decideCall setup (fun _ => 0) (start c) 1).regs.2 = errno 1 := by rfl
+    (play (asks c) honest decideCall setup (fun _ => 0) (start c) 1).regs.2 = errno 13 := by rfl
 
 /-- WRONG decision: the rights are not looked at. -/
 def noRights : Decide := fun u c =>
@@ -92,5 +94,18 @@ theorem planted_spill_changes :
     (play (asks c) spills decideCall setup (fun _ => 0) (start c) 1).disk 10 ≠ (start c).disk 10 := by
   intro c h
   exact absurd (congrArg (·.head?) h) (by decide +kernel)
+
+/-- WRONG decision: everything is refused. It keeps the promise; it does not serve. -/
+def refuseAll : Decide := fun _ _ => .answer (errno 13)
+
+theorem planted_refuses_all_promises : Promise refuseAll :=
+  promise_of _ fun _ _ => ⟨fun _ _ h => by simp [refuseAll] at h, fun _ _ h => by simp [refuseAll] at h⟩
+
+theorem planted_refuses_all_serves_not : ¬ Serves refuseAll := by
+  intro p
+  let c : Call := ⟨0x10000, 7, 0x80400000, 0⟩
+  have h := p.reads (asks c) honest setup c 0 (start c) _ rfl (by decide) ⟨⟨7, 1⟩, by simp [setup], by decide⟩
+    (by simp [Inside, setup, c]) rfl
+  exact absurd (congrArg (fun w => w.memory.head?) h) (by decide +kernel)
 
 end Box

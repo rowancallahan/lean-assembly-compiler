@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- The decision as nano compiles it: without the `import` line this file is the program.
 Input, words of 8 bytes, low byte first: start length blocks reads writes, number a0 a1 a2, then
 (first count) for each range to read, then for each to write. Output: kind, two words.
@@ -23,14 +24,14 @@ def blk (x : List UInt8) (p k kind : UInt64) : List UInt8 :=
   let b : UInt64 := w8 x 48;
   let a : UInt64 := w8 x 56;
   if w8 x 16 <= b then out x 0 (0 - 22) 0 else
-  if has (len' x) x p k b == 0 then out x 0 (0 - 1) 0 else
+  if has (len' x) x p k b == 0 then out x 0 (0 - 13) 0 else
   if inside x a 512 == 0 then out x 0 (0 - 14) 0 else
   out x kind b (a - w8 x 0)
 def m (x : List UInt8) : List UInt8 :=
   let c : UInt64 := w8 x 40;
   if c == 93 then out x 4 0 0 else
   if c == 64 then
-    (if w8 x 48 != 1 then out x 0 (0 - 22) 0 else
+    (if w8 x 48 != 1 then out x 0 (0 - 9) 0 else
      if 512 < w8 x 64 then out x 0 (0 - 22) 0 else
      if inside x (w8 x 56) (w8 x 64) == 0 then out x 0 (0 - 14) 0 else
      out x 1 (w8 x 56 - w8 x 0) (w8 x 64)) else

@@ -12,3 +12,7 @@ open Box
 #print axioms planted_spill_changes
 #print axioms nano_decides
 #print axioms nano_plays
+#print axioms box_serves
+#print axioms nano_serves
+#print axioms planted_refuses_all_promises
+#print axioms planted_refuses_all_serves_not

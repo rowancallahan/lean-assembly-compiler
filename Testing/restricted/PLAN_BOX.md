@@ -39,7 +39,7 @@ The program goes on after the `ecall`.
 | 0x100 | block_read(block, address) | 0 |
 | 0x101 | block_write(block, address) | 0 |
 
-Errors: -1 EPERM (block not in the rights), -14 EFAULT (buffer not wholly in the window),
+Errors: -13 EACCES (block not in the rights), -9 EBADF (write to another file than 1), -14 EFAULT (buffer not wholly in the window),
 -22 EINVAL (bad argument, block beyond the disk), -5 EIO (device), -38 ENOSYS (unknown number).
 A fault or the timer ends the program in this first version.
 
