@@ -18,55 +18,24 @@ _start:
     bnez t0, panic                 /* the PMP is as after a reset */
     csrr t0, pmpcfg2
     bnez t0, panic
-    call blk_init                  /* s11 = number of blocks; stays */
-    la s0, P                       /* pc = window start, sp = window end, others 0 */
-    li t0, WINDOW
-    sd t0, 0(s0)
-    li t0, WINDOW + WINSIZE
-    sd t0, 16(s0)
+    call blk_init                  /* s11 = number of blocks */
+    la t0, blocks
+    sd s11, 0(t0)
+    la s0, P
 run:
+    fence.i                        /* the program may have written its own code */
     mv a0, s0
     li a1, WINDOW
     li a2, WINDOW + WINSIZE
     li a3, SLICE
     call down
-    la t0, panic
-    csrw mtvec, t0
+    la t1, panic
+    csrw mtvec, t1
     li t0, 8                       /* ecall from User */
     bne a0, t0, killed
-    /* the input of `decide` */
-    la s1, inbuf
-    li t0, WINDOW
-    sd t0, 0(s1)
-    li t0, WINSIZE
-    sd t0, 8(s1)
-    sd s11, 16(s1)
-    ld t0, 136(s0)                 /* a7: the number */
-    sd t0, 40(s1)
-    ld t0, 80(s0)
-    sd t0, 48(s1)
-    ld t0, 88(s0)
-    sd t0, 56(s1)
-    ld t0, 96(s0)
-    sd t0, 64(s1)
-    la t0, rights                  /* reads, writes, then the ranges */
-    ld t1, 0(t0)
-    sd t1, 24(s1)
-    ld t2, 8(t0)
-    sd t2, 32(s1)
-    add t1, t1, t2
-    slli t1, t1, 1                 /* words of the ranges */
-    addi t0, t0, 16
-    addi t2, s1, 72
-1:  beqz t1, 2f
-    ld t3, 0(t0)
-    sd t3, 0(t2)
-    addi t0, t0, 8
-    addi t2, t2, 8
-    addi t1, t1, -1
-    j 1b
-2:  mv a0, s1
-    sub a1, t2, s1                 /* length of the input */
+    la a0, inbuf                   /* it holds P: nothing to copy */
+    la a1, inend
+    sub a1, a1, a0
     li a2, WORK
     la a3, outbuf
     mv s2, sp
@@ -174,19 +143,23 @@ finish:                            /* leave QEMU: a0 = 0 passed, else failed */
 s_exit:   .asciz "\nbox: program exit "
 s_killed: .asciz "\nbox: program stopped, cause "
 s_panic:  .asciz "\nbox: PANIC "
-    .balign 8
-rights:                            /* may read blocks 0..7, may write blocks 4..5 */
-    .dword 1, 1
-    .dword 0, 8
-    .dword 4, 2
     .text
     .balign 4
 decide:
     .incbin DECIDE
+    .data
+    .balign 8
+inbuf:                             /* the input of `decide`, as Box/Program.lean says */
+    .dword WINDOW, WINSIZE
+blocks: .dword 0                   /* set once, at the start */
+    .dword 1, 1                    /* how many ranges to read, to write */
+P:  .dword WINDOW, 0, WINDOW + WINSIZE     /* pc, x1, x2 = stack */
+    .zero 376
+    .dword 0, 8                    /* may read blocks 0..7 */
+    .dword 4, 2                    /* may write blocks 4..5 */
+inend:
     .section .bss
     .balign 8
-P:      .skip 400
-inbuf:  .skip 2120                 /* 72 and room for 128 ranges */
 outbuf: .skip 64
     .globl blockbuf
     .balign 8

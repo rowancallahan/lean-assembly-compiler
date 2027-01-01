@@ -14,7 +14,7 @@ planted() { # $1: a sed command
 planted 's/b - w8 x p < w8 x (p + 8)/b - w8 x p <= w8 x (p + 8)/'          # one block too many
 planted 's/if has (len. x) x p k b == 0 then/if k == 0 then/'              # rights not looked at
 planted 's/n <= w8 x 8 \&\& a - w8 x 0 <= w8 x 8 - n/a - w8 x 0 <= w8 x 8/' # buffer past the window
-planted 's/blk x 72 (w8 x 24) 2/blk x 72 (w8 x 24 + w8 x 32) 2/'          # may read what it may write
+planted 's/blk x 440 (w8 x 24) 2/blk x 440 (w8 x 24 + w8 x 32) 2/'          # may read what it may write
 cp "$W/keep" Box/Program.lean; lake build Box > "$W/log" 2>&1
 
 V=$PWD/../nano/v2self
@@ -38,7 +38,9 @@ for i in range(400):
         call = [n, random.choice(near), 0x80400000 + random.choice([0, 512, 3584, 3585]), 0]
         if i % 4 == 1: call = [64, 1, 0x80400000 + random.choice([0, 4000]), random.choice([5, 96, 97, 513])]
         blocks = random.choice([9, 100])
-    ws = [0x80400000, 4096, blocks, len(r), len(w)] + call + [x for p in r + w for x in p]
+    regs = [v() for j in range(50)]
+    regs[17], regs[10], regs[11], regs[12] = call
+    ws = [0x80400000, 4096, blocks, len(r), len(w)] + regs + [x for p in r + w for x in p]
     open(f"{d}/{i}.in", "wb").write(struct.pack(f"<{len(ws)}Q", *ws))
 PY
 python3 -I "$W/cases.py" "$W"

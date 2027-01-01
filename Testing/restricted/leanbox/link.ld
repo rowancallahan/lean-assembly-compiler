@@ -5,6 +5,7 @@ SECTIONS {
   . = 0x80000000;
   .text : { *(.text.start) *(.text*) *(.rodata*) }
   . = 0x80100000;
+  .data : { *(.data*) }
   .bss (NOLOAD) : { *(.bss*) }
   ASSERT(. <= 0x80400000, "system too large")
   .window 0x80400000 : { *(.window) }

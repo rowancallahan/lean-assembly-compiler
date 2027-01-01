@@ -16,3 +16,4 @@ open Box
 #print axioms nano_serves
 #print axioms planted_refuses_all_promises
 #print axioms planted_refuses_all_serves_not
+#print axioms program_decides
