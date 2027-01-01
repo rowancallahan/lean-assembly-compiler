@@ -8,7 +8,7 @@ def value16 (c : UInt8) : Nat := if c ≤ 57 then c.toNat - 48 else if 97 ≤ c 
 /-- the value of hex digits, modulo 256 -/
 def valueHex (ds : List UInt8) (v : Nat) : Nat := ds.foldl (fun v c => (v * 16 + value16 c) % 256) v
 /-- ISO C, string literals (without universal character names): `\\ \' \" \? \a \b \f \n \r \t \v`, one to three octal digits,
-`x` and hex digits; a `\` before anything else stays. The optional `\c` of XCU gettext is not there -/
+`x` and hex digits; a `\` before anything else stays. The optional `\c` of XCU gettext is not there. The text ends at a byte 0 (`ends`) -/
 def unescape : List UInt8 → List UInt8
   | [] => []
   | c :: l => if c ≠ 92 then c :: unescape l else match l with
@@ -67,7 +67,25 @@ theorem hex_eq (x : List UInt8) {j} (h0 : rd x j = 0) (l : List UInt8) : ∀ (n 
       rw [this.2, nv]; rfl
     · have d : ¬ hexDigit c = true := by rw [← c1]; simpa using q
       rw [if_neg q, if_neg q, List.dropWhile_cons_of_neg d, List.takeWhile_cons_of_neg d]; exact ⟨h, rfl⟩
-theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i j : UInt64) (o : List UInt8), a.length ≤ m → 0 ∉ a → Seg x i j a → rd x j = 0 → a.length < n → escape n x i o = o ++ unescape a := by
+/-- up to the first byte 0 -/
+def ends (l : List UInt8) : List UInt8 := l.takeWhile (· != 0)
+theorem ends_cons (c : UInt8) (l : List UInt8) (h : c ≠ 0) : ends (c :: l) = c :: ends l := by
+  simp [ends, h]
+theorem ends_nil : ends [] = [] := rfl
+/-- the byte `v` is written and the rest follows, unless it is 0 -/
+theorem emit {x n p b} (o : List UInt8) (v : UInt64) (k : Nat) (h : v.toNat = k) (e : ∀ o', escape n x p o' = o' ++ ends (unescape b)) :
+    (if (v &&& 255 == 0) = true then o else escape n x p (put o v)) = o ++ ends (k.toUInt8 :: unescape b) := by
+  have z : (v &&& 255 == 0) = (k.toUInt8 == 0) := by
+    have a : (v &&& 255).toNat = k % 256 := by
+      rw [UInt64.toNat_and, h]; simp only [UInt64.reduceToNat]
+      rw [show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    have b : k.toUInt8.toNat = k % 256 := by simp [Nat.toUInt8]
+    rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, ← UInt64.toNat_inj, ← UInt8.toNat_inj, a, b]; rfl
+  rw [z]
+  by_cases q : k.toUInt8 = 0
+  · simp [q, ends]
+  · rw [if_neg (by simpa using q), e, put_nat o v k h, ends_cons _ _ q]; simp
+theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i j : UInt64) (o : List UInt8), a.length ≤ m → 0 ∉ a → Seg x i j a → rd x j = 0 → a.length < n → escape n x i o = o ++ ends (unescape a) := by
   intro m
   induction m with
   | zero =>
@@ -75,13 +93,13 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
     have : a = [] := List.eq_nil_of_length_eq_zero (by omega)
     subst this
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn)
-    rw [escape, h.nil_eq, h0]; simp [unescape]
+    rw [escape, h.nil_eq, h0]; simp [unescape, ends]
   | succ m ih =>
     intro a n i j o hm ha h h0 hn
     cases a with
     | nil =>
       obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn)
-      rw [escape, h.nil_eq, h0]; simp [unescape]
+      rw [escape, h.nil_eq, h0]; simp [unescape, ends]
     | cons c l =>
       obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp at hn; omega)
       obtain ⟨_, g2, g3, _⟩ := h.cons
@@ -90,12 +108,12 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
       have c92 : (c.toUInt64 != 92) = decide (c ≠ 92) := by
         rw [Bool.eq_iff_iff, bne_iff_ne, decide_eq_true_eq, ne_eq, eqn _ _ (by decide)]; rfl
       simp only [List.length_cons] at hm hn
-      have next : ∀ (b : List UInt8) (p : UInt64) (o' : List UInt8), b.length ≤ l.length → 0 ∉ b → Seg x p j b → escape n x p o' = o' ++ unescape b :=
+      have next : ∀ (b : List UInt8) (p : UInt64) (o' : List UInt8), b.length ≤ l.length → 0 ∉ b → Seg x p j b → escape n x p o' = o' ++ ends (unescape b) :=
         fun b p o' hb z s => ih b n p j o' (by omega) z s h0 (by omega)
       rw [escape, unescape.eq_def]
       simp only [g2, cz, Bool.false_eq_true, if_false, c92, decide_eq_true_eq]
       by_cases h92 : c ≠ 92
-      · simp only [if_pos h92]; rw [next l (i + 1) _ (Nat.le_refl _) ha.2 g3]; simp [put]
+      · simp only [if_pos h92]; rw [next l (i + 1) _ (Nat.le_refl _) ha.2 g3, ends_cons _ _ (Ne.symm ha.1)]; simp [put]
       simp only [if_neg h92]
       have e2 : i + 1 + 1 = i + 2 := by rw [UInt64.add_assoc]; rfl
       have e3 : i + 2 + 1 = i + 3 := by rw [UInt64.add_assoc]; rfl
@@ -106,7 +124,7 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
         have o0 : (isOct 0 == 1) = false := by decide
         have l0 : (letterOf 0 == 0) = true := by decide
         simp only [d0, o0, l0, Bool.false_eq_true, if_false, if_true]
-        rw [next [] (i + 1) _ (Nat.le_refl _) (by simp) g3]; simp [put, unescape]
+        rw [next [] (i + 1) _ (Nat.le_refl _) (by simp) g3, ends_cons _ _ (by decide)]; simp [put, unescape, ends]
       | cons d l1 =>
         obtain ⟨_, k2, k3, _⟩ := g3.cons
         rw [e2] at k3
@@ -120,7 +138,7 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
             have e0 : rd x (i + 2) = 0 := by rw [k3.nil_eq, h0]
             have z0 : (isOct 0 == 0) = true := by decide
             simp only [e0, z0, if_true]
-            rw [next [] (i + 2) _ (by simp) (by simp) k3, put_nat _ _ _ vd]; simp [unescape]
+            rw [emit o _ _ vd (fun o' => next [] (i + 2) o' (by simp) (by simp) k3)]; simp [unescape]
           | cons e l2 =>
             obtain ⟨_, m2, m3, _⟩ := k3.cons
             rw [e3] at m3
@@ -136,7 +154,7 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
                 have f0 : rd x (i + 3) = 0 := by rw [m3.nil_eq, h0]
                 have z0 : (isOct 0 == 0) = true := by decide
                 simp only [f0, z0, if_true]
-                rw [next [] (i + 3) _ (by simp) (by simp) m3, put_nat _ _ _ two]; simp [unescape]
+                rw [emit o _ _ two (fun o' => next [] (i + 3) o' (by simp) (by simp) m3)]; simp [unescape]
               | cons f l3 =>
                 obtain ⟨_, q2, q3, _⟩ := m3.cons
                 rw [e4] at q3
@@ -148,13 +166,13 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
                   obtain ⟨vf, bf⟩ := oct_nat f of_
                   have three : (((d.toUInt64 - 48) * 8 + (e.toUInt64 - 48)) * 8 + (f.toUInt64 - 48)).toNat = (digit8 d * 8 + digit8 e) * 8 + digit8 f := by
                     rw [UInt64.toNat_add, UInt64.toNat_mul, two, vf]; simp only [UInt64.reduceToNat]; omega
-                  rw [next l3 (i + 4) _ (by simp only [List.length_cons]; omega) hf'.2 q3, put_nat _ _ _ three]; simp
+                  rw [emit o _ _ three (fun o' => next l3 (i + 4) o' (by simp only [List.length_cons]; omega) hf'.2 q3)]
                 · have of' : octal f = false := by simpa using of_
                   simp only [of', Bool.not_false, Bool.false_eq_true, if_false, if_true]
-                  rw [next (f :: l3) (i + 3) _ (by simp only [List.length_cons]; omega) hf m3, put_nat _ _ _ two]; simp
+                  rw [emit o _ _ two (fun o' => next (f :: l3) (i + 3) o' (by simp only [List.length_cons]; omega) hf m3)]
             · have oe' : octal e = false := by simpa using oe
               simp only [oe', Bool.not_false, Bool.false_eq_true, if_false, if_true]
-              rw [next (e :: l2) (i + 2) _ (by simp only [List.length_cons]; omega) hd.2 k3, put_nat _ _ _ vd]; simp
+              rw [emit o _ _ vd (fun o' => next (e :: l2) (i + 2) o' (by simp only [List.length_cons]; omega) hd.2 k3)]
         · have od' : octal d = false := by simpa using od
           simp only [od', Bool.false_eq_true, if_false]
           have hx : (d.toUInt64 == 120 && decide (hexOf (rd x (i + 2)) < 16)) = decide (d = 120 ∧ l1.head?.any hexDigit = true) := by
@@ -174,25 +192,36 @@ theorem escape_eq (x : List UInt8) : ∀ (m : Nat) (a : List UInt8) (n : Nat) (i
             have hl1 : 0 ∉ l1 := hd.2
             have len : l1.length < 1099511627776 := by have := k3.le; omega
             obtain ⟨s1, v1⟩ := hex_eq x h0 l1 1099511627776 (i + 2) 0 hl1 k3 len (by decide)
-            rw [next (l1.dropWhile hexDigit) _ _ (by have := (List.dropWhile_sublist (l := l1) hexDigit).length_le; simp only [List.length_cons]; omega)
-              (fun w => hl1 ((List.dropWhile_sublist _).mem w)) s1, put_nat _ _ _ v1]
-            simp
+            have e := emit (x := x) (b := l1.dropWhile hexDigit) (n := n) (p := hexEnd 1099511627776 x (i + 2)) o _ _ v1 (fun o' => next (l1.dropWhile hexDigit) _ o' (by have := (List.dropWhile_sublist (l := l1) hexDigit).length_le; simp only [List.length_cons]; omega)
+              (fun w => hl1 ((List.dropWhile_sublist _).mem w)) s1)
+            have small : (hexByte 1099511627776 x (i + 2) 0 &&& 255 == 0) = (hexByte 1099511627776 x (i + 2) 0 == 0) := by
+              have lt : (hexByte 1099511627776 x (i + 2) 0).toNat < 256 := by
+                rw [v1]
+                have : ∀ (ds : List UInt8) (v : Nat), v < 256 → valueHex ds v < 256 := by
+                  intro ds; induction ds with
+                  | nil => exact fun v h => h
+                  | cons c ds ih => exact fun v _ => ih _ (Nat.mod_lt _ (by decide))
+                exact this _ _ (by decide)
+              rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, ← UInt64.toNat_inj, ← UInt64.toNat_inj, UInt64.toNat_and]
+              simp only [UInt64.reduceToNat]
+              rw [show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
+            rw [small] at e; exact e
           simp only [if_neg qx]
           obtain ⟨lb, l0⟩ := letter_byte d
           cases r : byLetter d with
           | none =>
             rw [r] at lb; have lb : letterOf d.toUInt64 = 0 := lb
             simp only [lb, beq_self_eq_true, if_true]
-            rw [next (d :: l1) (i + 1) _ (Nat.le_refl _) ha.2 g3]; simp [put]
+            rw [next (d :: l1) (i + 1) _ (Nat.le_refl _) ha.2 g3, ends_cons _ _ (by decide)]; simp [put]
           | some w =>
             rw [r] at lb l0; have lb : letterOf d.toUInt64 = w.toUInt64 := lb
             have wz : (w.toUInt64 == 0) = false := by
               have : w ≠ 0 := fun q => l0 (by rw [q])
               simp [zero8, this]
             simp only [lb, wz, Bool.false_eq_true, if_false]
-            rw [next l1 (i + 2) _ (by simp) hd.2 k3]; simp [put]
+            rw [next l1 (i + 2) _ (by simp) hd.2 k3, ends_cons _ _ (fun q => l0 (by rw [q]))]; simp [put]
 /-- the text of an argument, with escapes if `q` is not 0 -/
-def textAs (e : Bool) (a : List UInt8) : List UInt8 := if e then unescape a else a
+def textAs (e : Bool) (a : List UInt8) : List UInt8 := if e then ends (unescape a) else a
 theorem said_eq {x p a} (h : IsAt x p a) (q : UInt64) (o : List UInt8) : said x q p o = o ++ textAs (q != 0) a := by
   obtain ⟨h0, j, h1, h2⟩ := h
   rw [said, textAs]

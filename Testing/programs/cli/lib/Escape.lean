@@ -1,5 +1,6 @@
 -- the argument at i with the escapes of C string literals: \\ \' \" \? \a \b \f \n \r \t \v, \N, \NN, \NNN (octal) and
--- \xH.. (hex, all digits that follow; the byte is the value modulo 256). A `\` before anything else stays
+-- \xH.. (hex, all digits that follow; the byte is the value modulo 256). A `\` before anything else stays.
+-- An escape that makes the byte 0 ends the text, as in a C string
 def isOct (c : UInt64) : UInt64 := if 48 <= c && c <= 55 then 1 else 0
 def letterOf (d : UInt64) : UInt64 :=
   if d == 92 then 92 else if d == 97 then 7 else if d == 98 then 8 else if d == 102 then 12 else if d == 110 then 10 else
@@ -24,12 +25,15 @@ def escape : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
     let d : UInt64 := rd x (i + 1)
     if isOct d == 1 then
       let e : UInt64 := rd x (i + 2)
-      if isOct e == 0 then escape n x (i + 2) (put o (d - 48)) else
+      if isOct e == 0 then (if (d - 48) &&& 255 == 0 then o else escape n x (i + 2) (put o (d - 48))) else
       let f : UInt64 := rd x (i + 3)
-      if isOct f == 0 then escape n x (i + 3) (put o ((d - 48) * 8 + (e - 48))) else
-      escape n x (i + 4) (put o (((d - 48) * 8 + (e - 48)) * 8 + (f - 48)))
+      let v : UInt64 := (d - 48) * 8 + (e - 48)
+      if isOct f == 0 then (if v &&& 255 == 0 then o else escape n x (i + 3) (put o v)) else
+      let w : UInt64 := v * 8 + (f - 48)
+      if w &&& 255 == 0 then o else escape n x (i + 4) (put o w)
     else if d == 120 && hexOf (rd x (i + 2)) < 16 then
-      escape n x (hexEnd 1099511627776 x (i + 2)) (put o (hexByte 1099511627776 x (i + 2) 0))
+      let h : UInt64 := hexByte 1099511627776 x (i + 2) 0
+      if h == 0 then o else escape n x (hexEnd 1099511627776 x (i + 2)) (put o h)
     else if letterOf d == 0 then escape n x (i + 1) (put o 92) else escape n x (i + 2) (put o (letterOf d))
 -- the argument at p, with escapes if q is not 0
 def said (x : List UInt8) (q p : UInt64) (o : List UInt8) : List UInt8 :=
