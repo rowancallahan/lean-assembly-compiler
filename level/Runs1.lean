@@ -270,35 +270,36 @@ theorem round_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (
   · exact .inr (halted G le o I w)
 /-! ## For ever -/
 /-- each step from `m` on is one -/
-def On (K : Nat → Option Nat) (p : Nat → Real) (m : Nat) : Prop := ∀ (k : Nat), m ≤ k → Plays (K k) (p k) (p (k + 1))
+def On (K : Nat → Option Nat) (p : Nat → Real) (m : Nat) : Prop := ∀ (e : Nat), Goes1 Puts K p m e
 /-- the machine has stopped: it writes its word, and then it jumps on the spot -/
 theorem stopped_on (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {l : List Ins} {c : Cpu} (o : Over l c) (I : Is (p m).cpu l c) (hc : (p m).cpu.code = C) : On K p m := by
-  obtain ⟨e, l', c', h1, ⟨rfl, _⟩, I', hc', G⟩ := flows_plays hP aw R hk (stops_there (S := ⟨fun _ _ => True, fun _ _ => True, fun _ _ _ => False⟩) (d := (p m).disks) o) m I rfl hc
-  have r : ∀ (j : Nat), (Is (p (e + j)).cpu (behind 223) c') ∧ ((p (e + j)).cpu.code = C) ∧ (Goes1 (fun _ => True) K p (e + j) (e + j + 1)) := by
-    have one : ∀ (i : Nat), Is (p i).cpu (behind 223) c' → (p i).cpu.code = C → (Is (p (i + 1)).cpu (behind 223) c') ∧ ((p (i + 1)).cpu.code = C) ∧ (Goes1 (fun _ => True) K p i (i + 1)) := fun i I hc => by
-      obtain ⟨s', a, b⟩ := jumps_on I; obtain ⟨n, g⟩ := one1 (W := fun _ => True) aw R hc a
+  letI Z : Hist := ⟨False, fun _ => False, fun _ => False⟩
+  obtain ⟨e, _, l', c', h1, _, ⟨rfl, _⟩, I', hc', G⟩ := flow_plays hP aw R hk m (stops_flow (S := mine) (d := (p m).disks) o) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl hc
+  have r : ∀ (j : Nat), (Is (p (e + j)).cpu (behind 223) c') ∧ ((p (e + j)).cpu.code = C) ∧ (Goes1 Puts K p (e + j) (e + j + 1)) := by
+    have one : ∀ (i : Nat), Is (p i).cpu (behind 223) c' → (p i).cpu.code = C → (Is (p (i + 1)).cpu (behind 223) c') ∧ ((p (i + 1)).cpu.code = C) ∧ (Goes1 Puts K p i (i + 1)) := fun i I hc => by
+      obtain ⟨s', a, b⟩ := jumps_on I; obtain ⟨n, g⟩ := one1 (W := Puts) aw R hc a
       exact ⟨by rw [n]; exact b, by rw [n]; exact (runs_code (.step a .stop)).trans hc, g⟩
     intro j; induction j with
     | zero => exact ⟨I', hc', (one e I' hc').2.2⟩
     | succ j ih => obtain ⟨a, b, _⟩ := ih; obtain ⟨a', b', _⟩ := one _ a b; exact ⟨a', b', (one _ a' b').2.2⟩
-  intro k hk'
+  intro _ k hk' _
   by_cases x : k < e
-  · exact (G k hk' x).1
-  · have := (r (k - e)).2.2 k (by omega) (by omega); exact this.1
+  · exact G k hk' x
+  · exact (r (k - e)).2.2 k (by omega) (by omega)
 /-- **the run goes on for ever** -/
 theorem stands_on (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) (box : Boxed (Boots.firm (B := able))) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (T : Stands b t (p m)) (hc : (p m).cpu.code = C) : On K p m := by
-  have all : ∀ (n m : Nat) (t : Sys.State), Stands b t (p m) → (p m).cpu.code = C → ∀ (k : Nat), m ≤ k → k < m + n → Plays (K k) (p k) (p (k + 1)) := by
+  have all : ∀ (n m : Nat) (t : Sys.State), Stands b t (p m) → (p m).cpu.code = C → Goes1 Puts K p m (m + n) := by
     intro n; induction n with
     | zero => intro m t _ _ k a b; omega
     | succ n ih =>
       intro m t T hc k a b'
       obtain ⟨e, h1, G, hc1, h⟩ := round_goes hP aw R hk box S pu T hc
       by_cases x : k < e
-      · exact (G k a x).1
+      · exact G k a x
       · rcases h with ⟨t', _, T', _⟩ | ⟨_, l, c, _, o, I, _⟩
         · exact ih e t' T' hc1 k (by omega) (by omega)
-        · exact stopped_on hP aw R hk o I hc1 k (by omega)
-  exact fun k h => all (k - m + 1) m t T hc k h (by omega)
+        · exact stopped_on hP aw R hk o I hc1 (m + (n + 1)) k (by omega) b'
+  exact fun e k h h' => all (e - m) m t T hc k h (by omega)
 /-! ## The start -/
 /-- what is known of the answers at the start -/
 @[reducible] def good1 : Answers := ⟨fun n c => (n ∈ zeros → c.reg 0 = 0) ∧ (n ∈ ones → c.reg 0 ≠ 0)⟩
