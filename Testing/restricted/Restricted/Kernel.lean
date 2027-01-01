@@ -152,7 +152,8 @@ structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop wh
 /-- what the rights must be for this kernel -/
 structure Fits (u : Setup) : Prop where
   window : u.start = Kernel.window.toUInt64 ∧ u.length = winSize.toUInt64
-  few : u.read.length + u.write.length ≤ 128
+  /-- as many ranges as kernel.S has room for: it passes `decide` an input of a fixed length -/
+  two : u.read.length + u.write.length = 2
 
 /- TO BE PROVED, for the linked image `I`, under the four assumptions about the Sail model that
 `box_trip` uses (README.md). `Safety` first; `Alike` after it. -/

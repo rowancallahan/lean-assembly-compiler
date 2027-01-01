@@ -99,7 +99,7 @@ theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
   have t := text_small
   have i := input_small
   have h := (boot_rep program).1.mach
-  refine ⟨⟨⟨rfl, rfl⟩, by decide⟩, ?_⟩
+  refine ⟨⟨⟨rfl, rfl⟩, rfl⟩, ?_⟩
   refine
     { machine := ⟨bootA program, boot_rep program, start_witness.off, start_witness.mpp⟩
       hart0 := by
