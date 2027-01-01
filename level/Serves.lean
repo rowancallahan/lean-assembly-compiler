@@ -66,17 +66,17 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
   obtain ⟨few, wh⟩ := H.ours set
   have low : Firm.disks ≤ 600 := H.home.few
   refine ⟨by omega, ?_⟩
-  letI Z : Hist := ⟨False, fun _ => False⟩
+  letI Z : Hist := ⟨False, fun _ => False, fun _ => False⟩
   have ne : Sys.m t.next ≠ [] := by
     rcases sys_long S H.rounds with l | ⟨q, l⟩
     · intro e; rw [e] at l; simp at l
     · rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
   have here : (⟨view c.mem, (p m).disks, t.next⟩ : Sys.State) = t := (Sys.after_nil (Q := fun v => v = t) rfl) _ H.done
   have F := lap (L := L) (o0 := []) (u := t) S A.box c9 few wh (Sys.m t.next).length (by omega) ne sz H (by rw [here]; exact .nil t)
-  obtain ⟨e, Z', l', c', h1, le, h2, h3⟩ := flow_hits A.programs A.away E m F m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim⟩ I rfl
+  obtain ⟨e, Z', l', c', h1, le, h2, h3⟩ := flow_hits A.programs A.away E m F m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl
   rcases h2 with ⟨i, o, w, l, a, c0, hi, ⟨r0, r1, r2, r3, r4⟩, h4, h5, ⟨k9, ka, kb⟩, h6, H0, P0⟩ | ⟨y, o, l, rfl, h4, h0, h5, h6⟩ | ⟨_, _, h4, h5, h6⟩
   · -- one step more: the jump to around.S
-    have back := flow_hits A.programs A.away E e (Z := ⟨False, fun _ => False⟩) (returns (Z := ⟨False, fun _ => False⟩) S A.box sz go c9 few wh H0 hi k9 ka kb P0) e (Nat.le_refl e) ⟨False.elim, fun _ => False.elim⟩ h3 rfl
+    have back := flow_hits A.programs A.away E e (Z := ⟨False, fun _ => False, fun _ => False⟩) (returns (Z := ⟨False, fun _ => False, fun _ => False⟩) S A.box sz go c9 few wh H0 hi k9 ka kb P0) e (Nat.le_refl e) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ h3 rfl
     subst r0
     obtain ⟨s', q1, q2, L, _⟩ := to_far h3 (E.code e) r2 (by decide +kernel)
     obtain ⟨g2, g3, g4⟩ := one_step A.away E q1
@@ -114,7 +114,7 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
         refine ⟨e', later (.inl st), .inr ⟨st, ?_⟩⟩
         rcases h11 with h11 | h11 | ⟨k, n, k1, k2, k3, k4⟩
         · exact h11.1.elim
-        · obtain ⟨x, x1, x2, x3, x4⟩ := le2.2 _ h11
+        · obtain ⟨x, x1, x2, x3, x4⟩ := le2.2.1 _ h11
           refine .inl ⟨x, ?_, x2, x3, x4⟩
           rcases Nat.lt_or_eq_of_le x1 with y | y
           · exact y
@@ -124,7 +124,7 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
   · refine ⟨e, h1, .stop ⟨l', c', h4, h3⟩ ?_ fun f => quiet_at S H.rounds h6 f⟩
     rcases h5 with h5 | h5 | ⟨k, n, h6, h7, h8, h9⟩
     · exact .inl ⟨h5.1, le.1 h5.2⟩
-    · exact .inr (.inl (le.2 _ h5))
+    · exact .inr (.inl (le.2.1 _ h5))
     · rw [← h3.mem] at h8 h9; exact .inr (.inr ⟨k, n, h6, h7, h8, A.poor k h6 _ (by rw [Base.slice_len]; exact h7) h9⟩)
 /-- **one round while a command runs** -/
 theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t)) :
@@ -466,7 +466,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
     · exact l
     · subst l; obtain ⟨c, _, I⟩ := T; exact (not_both h.1 I).elim
 /-- **all six promises, from two of them**: `sd` is the line `stands`, proved in Stood.lean, and `st` the line `starts`, proved in Begins.lean -/
-theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t))
+theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t))
     (st : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Deal.Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))) : Promises src comp N s :=
   ⟨one_never A, sd, one_typed A, one_blind A, fun _ _ full R m j b t S T f e => A.serves full R m j b t S T f e, st⟩

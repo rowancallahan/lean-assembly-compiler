@@ -67,16 +67,19 @@ def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7
 def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- the firmware's answer to the question for disk `i`: yes, and it is where it was -/
 def Found [F : Firm] (i : Nat) (c : Cpu) : Prop := (c.reg 0 = 0) ∧ (ld8 c.mem (Code.V + 12288) = F.this i)
-/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place -/
+/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k` -/
 class Hist where
   sick : Prop
   gone : Nat → Prop
+  press : Nat → Prop
 /-- time goes on: what has gone wrong, has gone wrong -/
-def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i)
+def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i) ∧ (∀ (k : Nat), Z.press k → Z'.press k)
 /-- if nothing is said: anything may have gone wrong -/
-@[reducible] def anything : Hist := ⟨True, fun _ => True⟩
+@[reducible] def anything : Hist := ⟨True, fun _ => True, fun _ => True⟩
 instance (priority := low) : Hist := anything
-theorem Hist.le_any (Z : Hist) : Z.le anything := ⟨fun _ => trivial, fun _ _ => trivial⟩
+theorem Hist.le_any (Z : Hist) : Z.le anything := ⟨fun _ => trivial, fun _ _ => trivial, fun _ _ => trivial⟩
+/-- the letter that ReadKeyStroke has left (UEFI 2.10, 12.3): behind two bytes for keys without a letter, two with the letter; 0 if it did not say 0, for then there was no key -/
+def letterOf (c : Cpu) : Nat := if c.reg 0 = 0 then (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat else 0
 /-- `Z`: what has gone wrong, this answer included. **What the firmware does then**: it reads: no disk changes, and nothing of our memory but the buffer; if it says 0, there lies the block; if not, anything -/
 structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop where
   read : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.read i → (d' = d) ∧ (∀ (a : Nat), (a < Code.BUF ∨ Code.BUF + 512 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ∀ (j : Nat), j < 512 → c'.mem (Code.BUF + j) = (d i q.toNat).getD j 0)
@@ -105,6 +108,8 @@ structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : C
   old : c.reg 15 = place 236 → ld8 c'.mem (Code.V + 12352) = UInt64.ofNat Code.OLD → Z.sick
   /-- before a read or a write the firmware was asked for disk `i`: it does not say 0, or it names another place -/
   gone : ∀ (i : UInt64), (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → ld8 c.mem (Code.V + 184) = i → ¬ Found i.toNat c' → Z.gone i.toNat
+  /-- the firmware was asked for a key -/
+  press : c.reg 15 = place 211 → Z.press (letterOf c')
 /-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second -/
 class Scope where
   may : Nat → Nat → Prop
@@ -157,6 +162,16 @@ theorem Flow.flows [P : Progs] [F : Firm] [S : Scope] {T : [Hist] → Disks → 
   | @call Z _ _ _ _ a b c d _ ih => exact .call a b c d (ih anything Z.le_any)
   | far a b _ ih => exact .far a b ih
   | ring a b e1 e2 e3 e4 e5 e6 e7 _ ih => exact .ring a b e1 e2 e3 e4 e5 e6 e7 ih
+section
+variable [P : Progs] [F : Firm] [S : Scope]
+theorem Flow.mono {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) (w : ∀ [Hist] (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flow T' d l c := by
+  induction h with
+  | now h => exact .now (w _ _ _ h)
+  | code L _ ih => exact .code L ih
+  | call g g' p a _ ih => exact .call g g' p a ih
+  | far a b _ ih => exact .far a b ih
+  | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
+end
 variable [P : Progs] [F : Firm] [S : Scope] [Z : Hist]
 theorem num_DEV : Code.DEV = 2159149056 := rfl
 def loadCode : List Ins := [.st 11 184 8, .st 11 192 1, .st 11 200 2, .st 11 208 9, .num 0 0, .num 3 Code.BUF, .num 9 (Code.BUF + 512), .lab 230]

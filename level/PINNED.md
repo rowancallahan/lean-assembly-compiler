@@ -96,3 +96,64 @@ def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o 
 (`Odd` and `Ill`, now recorded too, are as they were.)
 
 **Two statements are new:** `Believed.stands`, and the refused system `skips_bad`: a loop that runs on, where what stands there is never what the records of `sys` make of the round before.
+
+# After that: why it stops before the first round, and the key
+Old: 85aee9369. New: the commit with which this part came. Listed before the pins were renewed. **`Believed` is as it was**: the same hash, no line more is assumed of the firmware or the processor.
+
+**One recorded statement changed**, `Believed.stands`, and only in that `Opens` is now given `src comp`, for the cause "a program gave up". Two are new, both refused systems: `halts_bad` (halts at its first instruction) and `invents_bad` (looks at keys that the firmware has not reported).
+
+## 1. `Sand.Bytes.Opens`: a stop before the first round has a cause
+Old:
+```
+def Opens (d : Disks) (p : Nat → Real) : Prop := (∃ (e : Nat) (b : Sys.State), (Sys.Start b) ∧ (b.disk = d) ∧ (Stands b b (p e))) ∨ (∃ (e : Nat), Bytes.Stopped (p e))
+```
+New:
+```
+def Opens (src : Nat → List UInt8) (comp : Nat → CompiledA) (d : Disks) (p : Nat → Real) : Prop := (∃ (e : Nat) (b : Sys.State), (Sys.Start b) ∧ (b.disk = d) ∧ (Stands b b (p e))) ∨ (∃ (e : Nat), (Bytes.Stopped (p e)) ∧ ((∃ (i : Nat), (i ≤ e) ∧ (Denied (p i))) ∨ (Full src comp (p e))))
+```
+with these new definitions (`n`: the label behind the call; 120 AllocatePages, 123 Stall, 105 LocateHandleBuffer, 108 HandleProtocol, 122 and 124 `begin` of around.S):
+```
+def Bad (n : Nat) (c : Cpu) : Prop := ((n = 120 ∨ n = 123 ∨ n = 105 ∨ n = 108) ∧ (c.reg 0 ≠ 0)) ∨ ((n = 122 ∨ n = 124) ∧ (c.reg 0 = 0)) ∨ ((n = 105) ∧ (600 < B.devs))
+def Denied (r : Real) : Prop := ∃ (n : Nat) (c : Cpu), (Is r.cpu (behind n) c) ∧ (Bad n c)
+```
+## 2. `Sand.Bytes.Follows`: a key at which `sys` looks was reported by the firmware since the round before
+Old:
+```
+def Follows (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m : Nat) (b t : Sys.State) : Prop := ∃ (e : Nat), (m < e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e))) ∨ ((Bytes.Stopped (p e)) ∧ (Reason src comp p m e t)))
+```
+New:
+```
+def Follows (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m : Nat) (b t : Sys.State) : Prop := ∃ (e : Nat), (m < e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (phase t' = 3 → Pressed p m e (Sys.Keyed.keyOf t'))) ∨ ((Bytes.Stopped (p e)) ∧ (Reason src comp p m e t)))
+```
+with these new definitions:
+```
+def letterOf (c : Cpu) : Nat := if c.reg 0 = 0 then (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat else 0
+def Pressed (p : Nat → Real) (m e k : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 211) ∧ (letterOf (cpuOf (p (i + 1)).cpu) = k)
+```
+## 3. `Sand.Bytes.Promises`
+The line `stands` has `Opens src comp d p` for `Opens d p`. Nothing else.
+## 4. What happened so far (`Hist`) has a third part: the keys that came back
+`Hist.press` is new, and these follow it. In `Reply` it is a name for what came back, not a condition on the firmware: `Believed` uses it with `anything`, where it is `True`.
+Old:
+```
+def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i)
+```
+New:
+```
+def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i) ∧ (∀ (k : Nat), Z.press k → Z'.press k)
+```
+Old:
+```
+@[reducible] def anything : Hist := ⟨True, fun _ => True⟩
+```
+New:
+```
+@[reducible] def anything : Hist := ⟨True, fun _ => True, fun _ => True⟩
+```
+`Reply`, one line more:
+```
+  press : c.reg 15 = place 211 → Z.press (letterOf c')
+```
+`Tells`, one line more (kind 5 looks at the keyboard; `git diff 85aee9369 -- proofs/March.lean`). `Refuses`: the empty history in it is written with three parts, `⟨False, fun _ => False, fun _ => False⟩`.
+## 5. `pins/ring3.defs` was out of date since 31 December
+My full run did not include `code/ring3.sh`, so nobody noticed that `ring3.defs` still had the hashes of 5d6513b6f: every run of `ring3.sh` since the later changes of `sys` and the base would have said FAIL. All four modules are proved, and **none of its 15 statements changed** (`ring3.says`). Renewed now; about 70 definitions below them differ or are new. They are those of `sys`, `show` and the base, which changed in the meantime, and those of this list. `ring3.sh` and `level/check.sh` are in the full run from now on.

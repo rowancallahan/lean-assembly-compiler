@@ -25,8 +25,24 @@ theorem at_213 : behind 213 = code213 ++ (behind 213).drop code213.length := by 
 def Same (m m' : Mem) : Prop := ∀ (a : Nat), (a < Code.V + 96 ∨ Code.V + 112 ≤ a) → m' a = m a
 theorem Same.home {m m' : Mem} (h : Same m m') (H : Home m) : Home m' := H.keep fun a ha => h a (by nums at ha ⊢; rw [num_DEV] at ha; omega)
 variable {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu}
+/-- the letter, as the base cuts it out -/
+theorem letter_cut (c : Cpu) : ((ld8 c.mem 2159018088 <<< 32) >>> 48).toNat = (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat := by
+  have b : ∀ (a : Nat), (c.mem a).toNat < 256 := fun a => (c.mem a).toNat_lt
+  have b0 := b 2159018088; have b1 := b 2159018089; have b2 := b 2159018090; have b3 := b 2159018091; have b4 := b 2159018092; have b5 := b 2159018093; have b6 := b 2159018094; have b7 := b 2159018095
+  have e : (ld8 c.mem 2159018088).toNat = (c.mem 2159018088).toNat + 256 * (c.mem 2159018089).toNat + 65536 * (c.mem 2159018090).toNat + 16777216 * (c.mem 2159018091).toNat + 4294967296 * ((c.mem 2159018092).toNat + 256 * (c.mem 2159018093).toNat + 65536 * (c.mem 2159018094).toNat + 16777216 * (c.mem 2159018095).toNat) := by
+    unfold ld8; rw [UInt64.toNat_ofNat']; simp [nat8, nat4, slice, List.range_succ]; omega
+  rw [UInt64.toNat_shiftRight, UInt64.toNat_shiftLeft, e]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.reduceMod, Nat.reducePow]; nums; omega
+/-- cell 2 -/
+theorem cell_two (m0 : Mem) (x : UInt64) : Sys.n8 (view (write m0 2401239056 (word x))) (Sys.CEL + 16) = x.toNat := by
+  have h := congrArg UInt64.toNat (ld_same m0 2401239056 x); rw [← h]; generalize write m0 2401239056 (word x) = m
+  have b : ∀ (a : Nat), (m a).toNat < 256 := fun a => (m a).toNat_lt
+  have b0 := b 2401239056; have b1 := b 2401239057; have b2 := b 2401239058; have b3 := b 2401239059; have b4 := b 2401239060; have b5 := b 2401239061; have b6 := b 2401239062; have b7 := b 2401239063
+  have w : Code.W + (Sys.CEL + 16) = 2401239056 := by decide
+  unfold ld8 Sys.n8 view; simp only [← Nat.add_assoc] at w ⊢; rw [w]; rw [UInt64.toNat_ofNat']; simp [nat8, nat4, slice, List.range_succ]; omega
+/-- what a record of kind 5 has left in cell 2 is a key that the firmware has reported -/
+def Came [Z : Hist] (r : List UInt8) (m' : Mem) : Prop := 16 ≤ r.length → nat4 r 12 = 5 → Z.press (Sys.n8 (view m') (Sys.CEL + 16))
 /-- the look for a key: 12, and the second half of 5 -/
-theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = view m) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12) (h : Same c.mem c1.mem) (g11 : c1.reg 11 = 2159017984) : Flow (Asked r p m d) d (behind Code.poll) c1 := by
+theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = view m) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12) (h : Same c.mem c1.mem) (g11 : c1.reg 11 = 2159017984) : Flow (fun d' l' c' => (Asked r p m d d' l' c') ∧ (Came r c'.mem)) d (behind Code.poll) c1 := by
   have H1 := h.home H; have ad := H1.add; have gt := H1.gate; have ks := H1.keys; have st := H1.stroke; nums at ad gt ks st
   refine .code (U := fun l c2 => (l = .jr 14 :: (.lab 211 :: behind 211)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 211) ∧ (c2.reg 0 = F.stroke) ∧ (c2.reg 1 = F.keys) ∧ (c2.reg 2 = UInt64.ofNat (Code.V + 104) + F.add) ∧ (c2.mem = c1.mem)) ?_ ?_
   · rw [at_poll]; apply does; unfold pollCode Code.real; walk [g11, ad, gt, ks, st]; exact .now ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -34,35 +50,26 @@ theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = vie
     refine .call g14 g15 (by decide +kernel) (.stroke g0 g1 g2) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.stroke g0 g1 g2
     have h3 : Same c.mem c3.mem := fun a ha => by rw [m3 a (by omega), m2]; exact h a ha
-    have fin : ∀ (c4 : Cpu) (x : UInt64), c4.mem = write c3.mem 2401239056 (word x) → Leads (Asked r p m d' d') (behind Code.loop) c4 := fun c4 x m4 => by
+    have pr := R.press g15
+    have fin : ∀ (c4 : Cpu) (x : UInt64), x.toNat = letterOf c3 → c4.mem = write c3.mem 2401239056 (word x) → Leads (fun l' c' => (Asked r p m d' d' l' c') ∧ (Came r c'.mem)) (behind Code.loop) c4 := fun c4 x hx m4 => by
       have fr : ∀ (a : Nat), (a < Code.V + 96 ∨ (Code.V + 112 ≤ a ∧ a < Code.W + 0x1200010) ∨ Code.W + 0x1200018 ≤ a) → c4.mem a = c.mem a := fun a ha => by nums at ha; rw [m4, write_off _ _ _ _ (by rw [word_len]; omega)]; exact h3 a (by nums; omega)
-      refine .now (.inr (.inr ⟨rfl, ?_, H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))), fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega⟩))
+      refine .now ⟨.inr (.inr ⟨rfl, ?_, H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))), fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega⟩), fun _ _ => by rw [m4, cell_two, hx]; exact pr⟩
       · exact A.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega)
       · show c4.mem (Code.W + i) = view m i; rw [← M]; unfold Sys.CEL at hi; exact fr _ (by nums; omega)
-    refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
+    refine .code (U := fun l' c' => (Asked r p m d' d' l' c') ∧ (Came r c'.mem)) ?_ fun _ _ h => .now h
     rcases Classical.em (c3.reg 0 = 0) with z | z
     · rw [at_211]; apply does; unfold code211; walk [z]
-      refine ⟨by decide +kernel, ?_⟩; rw [at_look]; apply does; unfold lookCode; walk []; exact ⟨by decide +kernel, fin _ _ rfl⟩
-    · rw [at_211]; apply does; unfold code211; walk [z]; exact ⟨by decide +kernel, fin _ _ rfl⟩
+      refine ⟨by decide +kernel, ?_⟩; rw [at_look]; apply does; unfold lookCode; walk []; exact ⟨by decide +kernel, fin _ _ ((letter_cut c3).trans (if_pos z).symm) rfl⟩
+    · rw [at_211]; apply does; unfold code211; walk [z]; exact ⟨by decide +kernel, fin _ _ (if_neg z).symm rfl⟩
 /-- **which key it is**: the firmware's call for a key has come back with 0, and has left the key, as UEFI says, in 4 bytes: first the code for keys without a letter, then the letter. The letter goes into cell 2 of `sys`; if the call did not come back with 0, a 0 -/
 theorem key_there (c : Cpu) : Leads (fun l c' => (l = behind Code.loop) ∧ (Sys.n8 (view c'.mem) (Sys.CEL + 16) = if c.reg 0 = 0 then (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat else 0)) (behind 211) c := by
-  have lets : ((ld8 c.mem 2159018088 <<< 32) >>> 48).toNat = (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat := by
-    have b : ∀ (a : Nat), (c.mem a).toNat < 256 := fun a => (c.mem a).toNat_lt
-    have b0 := b 2159018088; have b1 := b 2159018089; have b2 := b 2159018090; have b3 := b 2159018091; have b4 := b 2159018092; have b5 := b 2159018093; have b6 := b 2159018094; have b7 := b 2159018095
-    have e : (ld8 c.mem 2159018088).toNat = (c.mem 2159018088).toNat + 256 * (c.mem 2159018089).toNat + 65536 * (c.mem 2159018090).toNat + 16777216 * (c.mem 2159018091).toNat + 4294967296 * ((c.mem 2159018092).toNat + 256 * (c.mem 2159018093).toNat + 65536 * (c.mem 2159018094).toNat + 16777216 * (c.mem 2159018095).toNat) := by
-      unfold ld8; rw [UInt64.toNat_ofNat']; simp [nat8, nat4, slice, List.range_succ]; omega
-    rw [UInt64.toNat_shiftRight, UInt64.toNat_shiftLeft, e]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.reduceMod, Nat.reducePow]; nums; omega
-  have get : ∀ (x : UInt64), Sys.n8 (view (write c.mem 2401239056 (word x))) (Sys.CEL + 16) = x.toNat := fun x => by
-    have h := congrArg UInt64.toNat (ld_same c.mem 2401239056 x); rw [← h]; generalize write c.mem 2401239056 (word x) = m
-    have b : ∀ (a : Nat), (m a).toNat < 256 := fun a => (m a).toNat_lt
-    have b0 := b 2401239056; have b1 := b 2401239057; have b2 := b 2401239058; have b3 := b 2401239059; have b4 := b 2401239060; have b5 := b 2401239061; have b6 := b 2401239062; have b7 := b 2401239063
-    have w : Code.W + (Sys.CEL + 16) = 2401239056 := by decide
-    unfold ld8 Sys.n8 view; simp only [← Nat.add_assoc] at w ⊢; rw [w]; rw [UInt64.toNat_ofNat']; simp [nat8, nat4, slice, List.range_succ]; omega
+  have lets := letter_cut c
+  have get := cell_two c.mem
   rcases Classical.em (c.reg 0 = 0) with z | z
   · rw [if_pos z, at_211]; apply does; unfold code211; walk [z]
     refine ⟨by decide +kernel, ?_⟩; rw [at_look]; apply does; unfold lookCode; walk []; exact ⟨by decide +kernel, .now ⟨rfl, (get _).trans lets⟩⟩
   · rw [if_neg z, at_211]; apply does; unfold code211; walk [z]; exact ⟨by decide +kernel, .now ⟨rfl, get _⟩⟩
-theorem key_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 5) : Flow (Asked r p m d) d (behind Code.key) c := by
+theorem key_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 5) : Flow (fun d' l' c' => (Asked r p m d d' l' c') ∧ (Came r c'.mem)) d (behind Code.key) c := by
   have ba : c.reg 11 = 2159017984 := h.base
   have ad := H.add; have gt := H.gate; have wt := H.wait; nums at ad gt wt
   refine .code (U := fun l c2 => (l = .jr 14 :: (.lab 210 :: behind 210)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 210) ∧ (c2.reg 0 = F.wait) ∧ (c2.reg 1 = 1) ∧ (c2.reg 2 = UInt64.ofNat (Code.V + 64) + F.add) ∧ (c2.reg 8 = UInt64.ofNat (Code.V + 96) + F.add) ∧ (c2.mem = c.mem)) ?_ ?_
@@ -129,25 +136,25 @@ theorem forward_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 10) : Flo
     refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, h.at'.spared fun a _ => congrFun e a, H.keep fun a _ => congrFun e a, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr (.inl k), ?_⟩))))))), fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega⟩))⟩
     rw [e, h.mem]
 /-- **from the head of the loop on**: a record of kind 5, 12, 8 or 10 does what `Obey` says, or the machine stops -/
-theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12 ∨ nat4 r 12 = 8 ∨ nat4 r 12 = 10) : Flow (Asked r p c.mem d) d (behind Code.loop) c := by
+theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12 ∨ nat4 r 12 = 8 ∨ nat4 r 12 = 10) : Flow (fun d' l' c' => (Asked r p c.mem d d' l' c') ∧ (Came r c'.mem)) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   have hm : ∀ {c1 : Cpu}, Got r p c.mem c1 → Home c1.mem := fun g => H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)
   have same : ∀ {c1 : Cpu} (z : Option (UInt64 × UInt64)), Got r p c.mem c1 → Got r p c.mem { c1 with cmp := z } := fun z g => ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩
   rcases k with k | k | k | k
   · refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.key) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 5 Code.key (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
-    · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩)
+    · exact .now ⟨.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩, fun l => by omega⟩
     · exact key_ok g (hm g) k
   · refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.poll) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 12 Code.poll (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
-    · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩)
+    · exact .now ⟨.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩, fun l => by omega⟩
     · exact poll_ok g.at' g.mem (hm g) (.inr k) (fun _ _ => rfl) g.base
   · refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.print) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 8 Code.print (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
-    · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩)
-    · exact print_ok g (hm g) k
+    · exact .now ⟨.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩, fun l => by omega⟩
+    · exact (print_ok g (hm g) k).mono fun _ _ _ u => ⟨u, fun _ q => by omega⟩
   · refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.forward) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 10 Code.forward (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, same z g⟩)) ?_
     intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
-    · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩)
-    · exact forward_ok g (hm g) k
+    · exact .now ⟨.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩, fun l => by omega⟩
+    · exact (forward_ok g (hm g) k).mono fun _ _ _ u => ⟨u, fun _ q => by omega⟩
 end Sand

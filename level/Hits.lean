@@ -56,17 +56,20 @@ def Failed (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧
   ((Call p i 236) ∧ (ld8 (memOf (p (i + 1)).cpu) (Code.V + 12352) = 0x42b526d35e948fe3)))
 /-- the firmware does not find disk `d` any more, or finds another one in its place -/
 def Gone (p : Nat → Real) (d m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 267 ∨ Call p i 268) ∧ ¬ ((rg (p (i + 1)).cpu.core.data 0 = 0) ∧ (ld8 (memOf (p (i + 1)).cpu) (Code.V + 12288) = B.firm.this d))
-/-- both, from step `m` on, before step `i` -/
-@[reducible] def so (p : Nat → Real) (m i : Nat) : Hist := ⟨Failed p m i, fun d => Gone p d m i⟩
+/-- **the firmware has reported the key `k`**: the base has called ReadKeyStroke, and the call has left this letter (`letterOf`, proofs/Disks.lean: two of its four bytes), or 0 if it did not say 0 -/
+def Pressed (p : Nat → Real) (m e k : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 211) ∧ (letterOf (cpuOf (p (i + 1)).cpu) = k)
+/-- all three, from step `m` on, before step `i` -/
+@[reducible] def so (p : Nat → Real) (m i : Nat) : Hist := ⟨Failed p m i, fun d => Gone p d m i, fun k => Pressed p m i k⟩
 theorem so_le (p : Nat → Real) (m : Nat) {i j : Nat} (h : i ≤ j) : (so p m i).le (so p m j) :=
-  ⟨fun ⟨k, a, b, c⟩ => ⟨k, a, by omega, c⟩, fun _ ⟨k, a, b, c⟩ => ⟨k, a, by omega, c⟩⟩
+  ⟨fun ⟨k, a, b, c⟩ => ⟨k, a, by omega, c⟩, fun _ ⟨k, a, b, c⟩ => ⟨k, a, by omega, c⟩, fun _ ⟨k, a, b, c⟩ => ⟨k, a, by omega, c⟩⟩
 /-- an answer at step `i` is one of which `Reply` knows what has gone wrong up to it -/
 theorem reply_so {p : Nat → Real} {m i : Nat} (hm : m ≤ i) (g : pcOf (p i).cpu = B.gate) (G : Gate (p i) (p (i + 1))) : Reply (Z := so p m (i + 1)) (p i).disks (cpuOf (p i).cpu) (p (i + 1)).disks (cpuOf (p (i + 1)).cpu) := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, _, _, _⟩ := G.reply
-  refine Reply.mk (Z := so p m (i + 1)) h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 (fun k q _ f n => ?_) (fun l o => ?_) (fun d l _ n => ?_)
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, _, _, _, _⟩ := G.reply
+  refine Reply.mk (Z := so p m (i + 1)) h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 (fun k q _ f n => ?_) (fun l o => ?_) (fun d l _ n => ?_) (fun l => ?_)
   · exact ⟨i, hm, by omega, .inl ⟨g, ⟨k, f⟩, n⟩⟩
   · exact ⟨i, hm, by omega, .inr ⟨⟨g, l⟩, o.trans (by decide)⟩⟩
   · exact ⟨i, hm, by omega, l.imp (fun l => ⟨g, l⟩) (fun l => ⟨g, l⟩), fun q => n ⟨q.1, q.2⟩⟩
+  · exact ⟨i, hm, by omega, ⟨g, l⟩, rfl⟩
 /-- one instruction is one step -/
 theorem one_step (aw : Away C) {p : Nat → Real} (R : Endless C p) {i : Nat} {s' : X86KState} (e : x86K.step (p i).cpu = some s') : ((p (i + 1)).cpu = s') ∧ ((p (i + 1)).disks = (p i).disks) ∧ (pcOf (p i).cpu ≠ B.gate) := by
   have N := R.next i; have c := R.code i; generalize hr : p (i + 1) = r' at N ⊢; generalize hs : p i = r at N c e ⊢

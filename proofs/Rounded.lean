@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Lap
+import Hears
 /-! # Each round of `sys` comes to its end
 `round_ok`: from any record of any round, at the start, at the prompt or while programs run, the machine gets to the head of its loop with the next round of `sys`, or it has stopped, and then for one of the reasons of `Because`. `lap` (Lap.lean) says more, but only of rounds in which `sys` has settled on a disk. -/
 set_option autoImplicit false
@@ -8,13 +9,13 @@ open Asm Base
 open _root_.Code (Ins)
 variable [P : Progs] [F : Firm]
 /-- **`sys` itself asks for something that the base does not do**: among the records of its round there is one that is no order (`sys` ends the machine with such a one, number 7), or one for a disk that is not there or is a partition, or for a place outside of its memory. This is a matter of `t` and of the list of disks alone -/
-def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
+def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
 /-- why the machine has stopped in the round `t`; `m`: its memory then. The third: its last order was to run program `k` on `n` bytes, and the program gave up; or it gave nothing, which only the two that check the tables at the start can do -/
 def Because [Z : Hist] (t : Sys.State) (m : Mem) : Prop := (Z.sick) ∨ (∃ (i : Nat), Z.gone i) ∨ (∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order m k n) ∧ ((P.poor k (slice (view m) 0 n)) ∨ ((k = 4 ∨ k = 5) ∧ (P.sem k (slice (view m) 0 n) = [])))) ∨ (Refuses t)
 variable {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}
 theorem because [Z : Hist] {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (e : Ends r c.mem m') : Because t m' := by
   have l16 : 16 ≤ r.length := by have := h.even'; have := List.length_pos_iff.2 ne; omega
-  have no : (Odd r) ∨ (Ill (Z := ⟨False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12) → Because t m' := fun q => .inr (.inr (.inr ⟨o, r, h.whole, h.even, ne, q⟩))
+  have no : (Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12) → Because t m' := fun q => .inr (.inr (.inr ⟨o, r, h.whole, h.even, ne, q⟩))
   rcases e with e | ⟨⟨k3, e⟩, v, u⟩ | e | e | e
   · exact no (.inl e)
   · by_cases q : Odd r
@@ -37,8 +38,8 @@ theorem because [Z : Hist] {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p)
     · exact no (.inr (.inl (.inr (.inr e))))
   · exact .inl e.1
   · exact no (.inr (.inr e))
-/-- what comes of a round: the next one begins; or the machine has stopped -/
-def Rounds9 [Z : Hist] (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop := ((l' = behind Code.loop) ∧ (∃ (t' : Sys.State), (Sys.Round t t') ∧ (Turn s t' d' c'))) ∨ ((Over l' c') ∧ (Because t c'.mem))
+/-- what comes of a round: the next one begins, and if `sys` stands there in state 3, where it looks at a key, then the firmware has reported this key; or the machine has stopped -/
+def Rounds9 [Z : Hist] (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop := ((l' = behind Code.loop) ∧ (∃ (t' : Sys.State), (Sys.Round t t') ∧ (Turn s t' d' c') ∧ (Sys.phase t' = 3 → Z.press (Sys.Keyed.keyOf t')))) ∨ ((Over l' c') ∧ (Because t c'.mem))
 /-- behind a record that is not the run of `sys` there is another one -/
 theorem goes_more (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (n : ¬ (nat4 r 12 = 3 ∧ nat4 r 0 = 0)) {u v : Sys.State} (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) u v) : r.drop 16 ≠ [] := by
   intro z
@@ -51,28 +52,38 @@ theorem goes_more (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.len
   · obtain ⟨_, _, _, a3⟩ := nat4_enc (same e)
     have k7 : nat4 r 12 = 7 := a3
     rw [k7] at g; simp [Sys.Obey] at g
+/-- what one record adds to `Hears` -/
+theorem hears_on {Z Z' : Hist} (le : Z.le Z') {u : Sys.State} {m' : Mem} {d' : Disks} {y : List UInt8} (l16 : 16 ≤ r.length) (K : Sys.Hears Z.press o u ⟨view c.mem, d, t.next⟩) (T : Tells (Z := Z') r c.mem d d' m') (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view m', d', y⟩) :
+    Sys.Hears Z'.press (o ++ r.take 16) u ⟨view m', d', y⟩ := by
+  have f3 := field_nat r 3 (by decide); have f0 := field_nat r 0 (by decide); have f1 := field_nat r 1 (by decide); have f2 := field_nat r 2 (by decide)
+  exact .snoc (K.later le.2.2) (by rw [List.length_take]; omega) (by rw [f0, f1, f2, f3]; exact g) fun e => T.2.2.2.2 (by rw [f3] at e; exact e)
 /-- **one round, of any kind** -/
-theorem round_ok (b : Sys.Start s) (box : Boxed F) : ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Flow (Rounds9 s t) d (behind Code.loop) c := by
+theorem round_ok (b : Sys.Start s) (box : Boxed F) : ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Sys.Hears Z.press o t ⟨view c.mem, d, t.next⟩ → Flow (Rounds9 s t) d (behind Code.loop) c := by
   intro n; induction n with
-  | zero => intro _ d c o r p h ne _; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
+  | zero => intro _ d c o r p h ne _ _; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
   | succ n ih =>
-    intro Z d c o r p hn ne H
+    intro Z d c o r p hn ne H K
     refine (tread b box H (fun _ => trivial) fun _ => trivial).bind ?_
     rintro Z' le d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, l16, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.inr ⟨u, because b H ne e⟩)
-    · exact ih (by rw [List.length_drop]; omega) (goes_more b H l16 n3 g) H'
-    · exact .now (.inl ⟨rfl, _, R, H'⟩)
+    · exact ih (by rw [List.length_drop]; omega) (goes_more b H l16 n3 g) H' (hears_on le l16 K T g)
+    · have w := hears_on le l16 K T g
+      have er : r.take 16 = r := List.take_of_length_le (List.drop_eq_nil_iff.1 z)
+      rw [er, ← H.whole] at w
+      exact .now (.inl ⟨rfl, _, R, H', Sys.hears b H.rounds w⟩)
 /-- the same from the head of a round, and the first record apart: behind it the base's number for the place of the next record is another one, so time has gone on -/
-theorem round_first (b : Sys.Start s) (box : Boxed F) [Z : Hist] (H : Turn s t d c) : Flow (fun d' l' c' => ((l' = behind Code.loop) ∧ (∃ (o r : List UInt8), (r ≠ []) ∧ (Head s d' c' t o r (Code.REC + 16)))) ∨ ((Over l' c') ∧ (Because t c'.mem))) d (behind Code.loop) c := by
+theorem round_first (b : Sys.Start s) (box : Boxed F) [Z : Hist] (H : Turn s t d c) : Flow (fun [Z : Hist] d' l' c' => ((l' = behind Code.loop) ∧ (∃ (o r : List UInt8), (r ≠ []) ∧ (Head s d' c' t o r (Code.REC + 16)) ∧ (Sys.Hears Hist.press o t ⟨view c'.mem, d', t.next⟩))) ∨ ((Over l' c') ∧ (Because t c'.mem))) d (behind Code.loop) c := by
   have big := sys_long b H.rounds
   have ne : Sys.m t.next ≠ [] := by
     rcases big with l | ⟨q, l⟩
     · intro e; rw [e] at l; simp at l
     · rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
+  have here : (⟨view c.mem, d, t.next⟩ : Sys.State) = t := (Sys.after_nil (Q := fun v => v = t) rfl) _ H.done
+  have K : Sys.Hears (fun _ => False) [] t ⟨view c.mem, d, t.next⟩ := by rw [here]; exact .nil t
   refine (tread b box H (fun _ => trivial) fun _ => trivial).mono ?_
   rintro Z' d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, l16, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
   · exact .inr ⟨u, because b H ne e⟩
-  · exact .inl ⟨rfl, _, _, goes_more b H l16 n3 g, H'⟩
+  · exact .inl ⟨rfl, _, _, goes_more b H l16 n3 g, H', hears_on (Z := ⟨False, fun _ => False, fun _ => False⟩) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ l16 K T g⟩
   · exfalso; have lr := List.drop_eq_nil_iff.1 z
     rcases big with l | ⟨q, l⟩
     · omega

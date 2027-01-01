@@ -30,7 +30,7 @@ theorem gate_from {s s' : X86KState} {d : Disks} (K : Comes s s') (ns : ¬ Flush
     (dv : (cpuOf s).reg 0 = B.fn 312 → (∀ (a : Nat), (a < Code.V + 136 ∨ Code.V + 152 ≤ a) → (cpuOf s').mem a = (cpuOf s).mem a) ∧ ((cpuOf s').reg 0 = 0 → (B.devs < 18446744073709551616) ∧ (ld8 (cpuOf s').mem (Code.V + 136) = UInt64.ofNat B.devs) ∧ (ld8 (cpuOf s').mem (Code.V + 144) = B.list)))
     (op : ∀ (i : Nat), i < B.devs → (cpuOf s).reg 0 = B.fn 152 → (cpuOf s).reg 1 = B.w8 (B.list + UInt64.ofNat (8 * i)) → (cpuOf s).reg 8 = UInt64.ofNat (Code.V + 160) + B.add → (∀ (a : Nat), (a < Code.V + 160 ∨ Code.V + 168 ≤ a) → (cpuOf s').mem a = (cpuOf s).mem a) ∧ ((cpuOf s').reg 0 = 0 → ld8 (cpuOf s').mem (Code.V + 160) = B.block i)) :
     Gate ⟨s, d⟩ ⟨s', d⟩ := by
-  refine ⟨K, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩
+  refine ⟨K, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩
   · exact fun i q c e => ⟨rfl, rd i q c e⟩
   · exact fun i _ _ e => absurd e (wr i)
   · exact fun x e e8 r => ⟨rfl, hd x e e8 r⟩
@@ -131,7 +131,7 @@ theorem gate_says {s : X86KState} (R : Room s) (d : Disks) (z : UInt64) (no : �
     ∃ (s' : X86KState), (Gate ⟨s, d⟩ ⟨s', d⟩) ∧ ((cpuOf s').reg 0 = z) ∧ ((cpuOf s').mem = (cpuOf s).mem) := by
   obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] z (Nat.le_refl _) (by decide)
   have m : (cpuOf s').mem = (cpuOf s).mem := by show memOf s' = memOf s; rw [h3]; exact write_nil _ _
-  refine ⟨s', ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, h2, m⟩
+  refine ⟨s', ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial, fun _ => trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩, h2, m⟩
   · exact fun i _ _ e => absurd e (rd i)
   · exact fun i _ _ e => absurd e (wr i)
   · exact fun _ e => absurd e (no 3 (by simp))

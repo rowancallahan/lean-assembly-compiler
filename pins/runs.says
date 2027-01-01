@@ -479,9 +479,18 @@ Sand.Bytes.Believed.stands
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
   {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState} {d : Sand.Disks} {p : Nat → Sand.Bytes.Real},
   Sand.Bytes.Believed P phys src comp N s →
-    Sand.Bytes.Unending N s d p → Sand.Bytes.Opens d p ∧ ∀ (m : Nat) (b t : Sys.State), Sys.Start b → Sand.Bytes.Stands b t (p m) → Sand.Bytes.Follows src comp p m b t
+    Sand.Bytes.Unending N s d p → Sand.Bytes.Opens src comp d p ∧ ∀ (m : Nat) (b t : Sys.State), Sys.Start b → Sand.Bytes.Stands b t (p m) → Sand.Bytes.Follows src comp p m b t
 
 Sand.Bytes.skips_bad
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {p : Nat → Sand.Bytes.Real} {m : Nat} {b t : Sys.State},
   (∀ (e : Nat), m < e → ∀ (t' : Sys.State), Sand.Bytes.Stands b t' (p e) → ¬Sys.Round t t') → (∀ (e : Nat), m < e → ¬Sand.Bytes.Stopped (p e)) → ¬Sand.Bytes.Follows src comp p m b t
+
+Sand.Bytes.halts_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {d : Sand.Disks} {p : Nat → Sand.Bytes.Real},
+  (∀ (e : Nat), p e = p 0) → (∀ (b : Sys.State), ¬Sand.Bytes.Stands b b (p 0)) → ¬Sand.Bytes.Denied (p 0) → ¬Sand.Bytes.Full src comp (p 0) → ¬Sand.Bytes.Opens src comp d p
+
+Sand.Bytes.invents_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {p : Nat → Sand.Bytes.Real} {m : Nat} {b t : Sys.State},
+  (∀ (e : Nat), m < e → ∀ (t' : Sys.State), Sand.Bytes.Stands b t' (p e) → Sys.phase t' = 3 ∧ ¬Sand.Bytes.Pressed p m e (Sys.Keyed.keyOf t')) →
+    (∀ (e : Nat), m < e → ¬Sand.Bytes.Stopped (p e)) → ¬Sand.Bytes.Follows src comp p m b t
 

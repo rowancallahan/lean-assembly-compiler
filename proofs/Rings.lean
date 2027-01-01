@@ -126,14 +126,6 @@ theorem does_ring {r : List UInt8} {p : Nat} {d : Disks} {c : Cpu} (h : At r p c
   · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, sh⟩)
   · exact enter_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) ha hb free
 omit Z in
-theorem Flow.mono {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) (w : ∀ [Hist] (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flow T' d l c := by
-  induction h with
-  | now h => exact .now (w _ _ _ h)
-  | code L _ ih => exact .code L ih
-  | call g g' p a _ ih => exact .call g g' p a ih
-  | far a b _ ih => exact .far a b ih
-  | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
-omit Z in
 theorem Flows.mono {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) (w : ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flows T' d l c := by
   induction h with
   | now h => exact .now (w _ _ _ h)

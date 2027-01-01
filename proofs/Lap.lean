@@ -26,8 +26,8 @@ inductive Comes [Z : Hist] (L : Prop) (D : Nat) (s t : Sys.State) (o0 : List UIn
   | turn (y o : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Sys.m t.next = o0 ++ o → Sys.Heeds Z.sick D o u ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes L D s t o0 u d' l' c'
   /-- .. or the machine has stopped in the middle of it -/
   | stop (m : Sys.Mem) (x : List UInt8) : Over l' c' → Why L D c'.mem → Sys.Part t ⟨m, d', x⟩ → Comes L D s t o0 u d' l' c'
-theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id⟩
-theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2 i (a.2 i h)⟩
+theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id, fun _ => id⟩
+theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2.1 i (a.2.1 i h), fun k h => b.2.2 k (a.2.2 k h)⟩
 /-- first `T`, and from there on `T'` -/
 theorem Flow.bind [S : Scope] {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) : (∀ (Z' : Hist), Z.le Z' → ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → Flow T' d l c) → Flow T' d l c := by
   induction h with
@@ -96,7 +96,7 @@ theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.
     have n9 : x.1 ≠ 9 := fun e => k9 (by rw [k, e]; rfl)
     -- what the record did, for `Heeds`
     have on : ∀ [Z' : Hist] (le : Z.le Z') {d' : Disks} {c' : Cpu} {y : List UInt8}, Tells r c.mem d d' c'.mem → Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', y⟩ → ∃ (l' : List Files.Order), Sys.Heeds Z'.sick D (o ++ r.take 16) u ⟨view c'.mem, d', y⟩ l' := fun {Z'} le {d' c' y} T g => by
-      obtain ⟨t1, t5, t2, t3⟩ := T
+      obtain ⟨t1, t5, t2, t3, _⟩ := T
       have cell : Sys.n8 (view c'.mem) (Sys.CEL + 24) = (ld8 c'.mem (Code.W + 0x1200018)).toNat := cell_ld _ _
       have q : Sys.Obeys (fun _ _ _ => True) (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', y⟩ :=
         ⟨g, fun z w => (t2 z (UInt64.toNat_inj.1 (cell.symm.trans w))).trans (by unfold slice Sys.slice view; simp only [Sys.BLK, Nat.add_assoc]), fun _ => trivial, t3⟩
