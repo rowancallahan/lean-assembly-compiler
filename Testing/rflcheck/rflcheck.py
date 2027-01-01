@@ -9,7 +9,8 @@ import os, re, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
 
 def lean(file, *a):
-    p = subprocess.run(["lake", "env", "lean", "-M", os.environ.get("RFL_MB", "13000"), "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *a, file],
+    """`file` with its folder on LEAN_PATH"""
+    p = subprocess.run(["lake", "env", "sh", "-c", 'LEAN_PATH="$0:$LEAN_PATH" exec lean "$@"', os.path.dirname(file), "-M", os.environ.get("RFL_MB", "13000"), "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *a, file],
                        cwd=here, capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "900")))
     return p.returncode, p.stdout + p.stderr
 
@@ -23,10 +24,17 @@ def main(out, files, lean_side=None, in_kernel=True):
     src = text.decode() if lean_side is None else open(lean_side).read()
     assert not re.search(r"^import ", src, re.M), "a nano text has no import"
     open(out + "/text.nano", "wb").write(text)
-    head = "import Sound\nimport Nano.Main.Prelude\nset_option autoImplicit false\nset_option linter.all false\nnamespace User\n" + src + "\n"
+    # the program is read by Lean with only the prelude imported: `Gen` imports Lean, whose keywords (`to`, `over`) the program may use as names
+    user = ("import Nano.Main.Prelude\nset_option autoImplicit false\nset_option linter.all false\nset_option compiler.extract_closed false\n"
+            "namespace User\n" + src + "\nend User\n")
+    open(out + "/UserText.lean", "w").write(user)
+    head = "import Sound\nimport UserText\nset_option autoImplicit false\nset_option linter.all false\nnamespace User\n"
     open(out + "/user.lean", "w").write(head)
     open(out + "/Stub.lean", "w").write(head.replace("import Sound\n", "import Gen\n") +
         f'rfl_gen "{out}/text.nano" "{out}/Gen.out" "{out}/user.lean"\n')
+    rc, log = lean(out + "/UserText.lean", "--root=" + out, "-o", out + "/UserText.olean")
+    if rc != 0:
+        print(log[:3000]); print("RESULT lean_rejects"); return 1
     t0 = time.time()
     rc, log = lean(out + "/Stub.lean")
     if rc != 0 or not os.path.exists(out + "/Gen.out"):
