@@ -493,7 +493,9 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     }
     if (!ready && b && forever) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; }
     return ready; }
-  case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
+  case 25:                                                                                     /* mremap: refused, a C library then copies */
+    if (!d) return (u8 *)a >= S.stack && (u8 *)a < S.stack + S.stack_len ? -ENOMEM : -14;      /* musl's question for the size of its stack: ENOMEM while there is stack, then EFAULT. Always ENOMEM: it asks for ever */
+    return -ENOMEM;
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */
   case 269: case 439: { long k = block_access((char *)b, c); if (k <= 0) return k; struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */

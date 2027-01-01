@@ -4,7 +4,7 @@
 #include "table.h"
 __attribute__((weak)) void lb_program_setup(struct table_setup *s) { (void)s; }      /* a program that has more: term/vi_host.c */
 void lb_box_init(void) {
-  struct table_setup s = { .map = OUTPUT, .map_len = 16 << 20, .tty = 1, .nread = (long)RIGHTS->reads, .nwrite = (long)RIGHTS->writes };
+  struct table_setup s = { .stack = (unsigned char *)0x8AB00000, .stack_len = 1 << 20, .map = OUTPUT, .map_len = 16 << 20, .tty = 1, .nread = (long)RIGHTS->reads, .nwrite = (long)RIGHTS->writes };
   for (uint64_t i = 0; i < RIGHTS->reads; i++) s.read[i] = (struct table_space){ RIGHTS->read[i].first, RIGHTS->read[i].count };
   for (uint64_t i = 0; i < RIGHTS->writes; i++) s.write[i] = (struct table_space){ RIGHTS->write[i].first, RIGHTS->write[i].count };
   if (s.nread) { s.disk_first = s.read[0].first; s.disk_count = s.read[0].count; }

@@ -20,6 +20,7 @@ struct table_setup {
   long (*net)(long number, long a, long b, long c, long d, long e, long f);   /* if not 0: net/sock.c. The calls of sockets, the clock and the alarm; `a` is its socket, not the descriptor */
   unsigned char *brk; long brk_len;               /* all zero, for brk */
   unsigned char *map; long map_len;               /* all zero, at a multiple of 4096, for mmap */
+  unsigned char *stack; long stack_len;           /* where the stack may be: a C library finds its size by asking mremap */
 };
 void lb_table_init(const struct table_setup *s);     /* once, before the first `lb_answer`; `s` is copied, what it points to is not */
 /* Linux's call `number` with its six arguments; the result as Linux gives it (negative: errno). An unknown call: a line on the messages, and -ENOSYS */
