@@ -31,7 +31,7 @@ theorem reach_iff_ran (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) :
       | init _ at_ => exact absurd at_ (notM _)
       | io _ at_ => exact absurd at_ (notM _)
       | put _ at_ => exact absurd at_ (notM _)
-      | time _ a b c => exact ⟨_, .time (a, b, c) run u⟩
+      | time _ a b c d => exact ⟨_, .time (a, b, c, d) run u⟩
   · rintro ⟨l, run⟩
     have cpu : ∀ (y : Mc) (s' : St), User y.s → StepTo y.s s' →
         Step I v blocks y { y with s := s' } := fun y s' u h => by
@@ -44,7 +44,7 @@ theorem reach_iff_ran (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) :
     | here => exact .here
     | instr _ u h ih => exact .more _ _ ih (cpu _ _ u ⟨_, _, _, h⟩)
     | wait _ u h ih => exact .more _ _ ih (cpu _ _ u h)
-    | time k _ u ih => exact .more _ _ ih (.time _ u k.1 k.2.1 k.2.2)
+    | time k _ u ih => exact .more _ _ ih (.time _ u k.1 k.2.1 k.2.2.1 k.2.2.2)
     | system _ _ st ih => exact .more _ _ ih st
 
 end Restricted.Kernel

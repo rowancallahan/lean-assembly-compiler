@@ -111,7 +111,7 @@ theorem Ran.user {x y : Mc} {l : List (Option Tick)} (r : Ran m x l y) (u : User
     · exact .inr ⟨a, b, ws, e, sc, r1, .wait r2 uy st⟩
   | @time l y k before uy ih =>
     rcases ih with ⟨_, same, pre⟩ | ⟨a, b, ws, e, sc, r1, r2⟩
-    · refine .inl ⟨(tick_get _ k _ (by decide) (by decide) (by decide)).trans uy, by rw [same],
+    · refine .inl ⟨(tick_get _ k _ (by decide) (by decide) (by decide) (by decide)).trans uy, by rw [same],
         fun l' w h => ?_⟩
       rw [List.append_assoc]
       exact pre _ _ (.time k h)
@@ -137,7 +137,7 @@ theorem Ran.of_sched {l : List (Option Tick)} {s w : St} (r : Restricted.Sched l
     exact (Ran.instr (.here : Ran m x [] x) u st).append (ih { x with s := _ } rfl us)
   | @time s w l k _ ih =>
     intro x e u; subst e
-    have uk : User (tick x.s k) := (tick_get _ k _ (by decide) (by decide) (by decide)).trans u
+    have uk : User (tick x.s k) := (tick_get _ k _ (by decide) (by decide) (by decide) (by decide)).trans u
     exact (Ran.time k (.here : Ran m x [] x) u).append (ih { x with s := _ } rfl uk)
 
 end
@@ -199,15 +199,16 @@ theorem sched_cut [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi]
         | time _ _ => simp at eq
   | @time s w l k _ ih =>
     intro t ready ag
-    have g := fun r a b c => tick_get s k r a b c
+    have g := fun r a b c d => tick_get s k r a b c d
     have ready1 : Ready lo hi (tick s k) :=
-      ⟨(g _ (by decide) (by decide) (by decide)).trans ready.user,
-        fun v hv => ready.mprv v ((g _ (by decide) (by decide) (by decide)).symm.trans hv),
-        ready.region.move (g _ (by decide) (by decide) (by decide))
-          (g _ (by decide) (by decide) (by decide)),
-        fun v hv => ready.sse v ((g _ (by decide) (by decide) (by decide)).symm.trans hv)⟩
+      ⟨(g _ (by decide) (by decide) (by decide) (by decide)).trans ready.user,
+        fun v hv => ready.mprv v ((g _ (by decide) (by decide) (by decide) (by decide)).symm.trans hv),
+        ready.region.move (g _ (by decide) (by decide) (by decide) (by decide))
+          (g _ (by decide) (by decide) (by decide) (by decide)),
+        fun v hv => ready.sse v ((g _ (by decide) (by decide) (by decide) (by decide)).symm.trans hv)⟩
     obtain ⟨some_, all⟩ := ih (tick t k) ready1
-      (((ag.insert .mtime k.1).insert .mcycle k.2.1).insert .mip k.2.2)
+      ((((ag.insert .mtime k.1).insert .mcycle k.2.1).insert .mip k.2.2.1).insert .mtimecmp
+        k.2.2.2)
     refine ⟨?_, fun a' w' b b' r' eq => ?_⟩
     · obtain ⟨w', s', ag'⟩ := some_
       exact ⟨w', .time k s', ag'⟩

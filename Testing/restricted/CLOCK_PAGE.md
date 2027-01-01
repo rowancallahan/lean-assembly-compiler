@@ -42,10 +42,13 @@ entry tick) and in the three Boot points below.
 ## Boot, three points
 1. `TwoStarts.regs`: leave out mtime, mcycle, minstret. minstret is set by `predown`, the others by
    the entry tick. Needs the entry tick above. Guess: 2 h with it.
-2. menvcfg: write it at boot (`csrw menvcfg, zero`), so that the line is ours. A new instruction in
-   the start code renumbers every `ip k` of the kernel proofs. A stub at the end of the image that
-   jumps to the start moves nothing, but only if the machine starts at the stub: QEMU `virt` starts
-   at 0x80000000 as far as I know (not checked). Guess: 1 h with a stub, 3 h without.
+2. menvcfg: NOT DONE. The write, ready to apply once BOXLINK's walks stand:
+   `leanbox/kernel.S`, one line `csrw menvcfg, zero` in `_start`, just before `call blk_init`
+   (after the PMP checks). `Boot` is the state at `_start`, so nothing runs before it: the word
+   SHIFTS every later word of kernel.S, and box.S and the driver entries behind it. To change with
+   it: KernelImage.lean (regenerate), every `ip k` past that point, the fixed addresses
+   (`at_decideEnd`, `Known`, `Theirs`, Clock/Table.lean), and `Boot` (through `Rep`/`Body`:
+   `menvcfg` becomes any value before the write and 0 after). Planted ones: all that name words.
 3. misa: from nano's `Spec/Riscv.lean`. The owner's decision. Written in READ_ME_FIRST as an
    assumption.
 

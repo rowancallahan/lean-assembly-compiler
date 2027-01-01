@@ -8,9 +8,9 @@ namespace Restricted
 open Restricted.Kernel (clocked)
 
 /-- what the clock brings: `mtime`, `mcycle`, `mip` -/
-abbrev Tick := BitVec 64 × BitVec 64 × BitVec 64
+abbrev Tick := BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64
 
-def tick (s : St) (k : Tick) : St := clocked s k.1 k.2.1 k.2.2
+def tick (s : St) (k : Tick) : St := clocked s k.1 k.2.1 k.2.2.1 k.2.2.2
 
 /-- A run until it leaves User mode at `w`, with any arguments of `try_step` and time passing
 whenever it likes. -/
@@ -27,26 +27,28 @@ inductive Sched : List (Option Tick) → St → St → Prop
   | time {s w l} (k : Tick) : Sched l (tick s k) w → Sched (some k :: l) s w
 
 theorem tick_get (s : St) (k : Tick) (r : Register) (h1 : r ≠ .mtime) (h2 : r ≠ .mcycle)
-    (h3 : r ≠ .mip) : (tick s k).regs.get? r = s.regs.get? r := by
+    (h3 : r ≠ .mip) (h4 : r ≠ .mtimecmp) : (tick s k).regs.get? r = s.regs.get? r := by
   have p : ∀ (m : Std.ExtDHashMap Register RegisterType) (q : Register) (v : RegisterType q),
       r ≠ q → (m.insert q v).get? r = m.get? r := fun m q v h => by
     rw [Std.ExtDHashMap.get?_insert, dif_neg]
     simpa using Ne.symm h
   unfold tick clocked
-  rw [p _ _ _ h3, p _ _ _ h2, p _ _ _ h1]
+  rw [p _ _ _ h4, p _ _ _ h3, p _ _ _ h2, p _ _ _ h1]
 
 theorem tick_idle (s : St) (k : Tick) (v : Bool) : tick (idle s v) k = idle (tick s k) v := by
   unfold tick clocked idle
   congr 1
   refine Std.ExtDHashMap.ext_get? (fun q => ?_)
   simp only [Std.ExtDHashMap.get?_insert]
+  by_cases d : q = .mtimecmp
+  · subst d; simp
   by_cases a : q = .mip
   · subst a; simp
   by_cases b : q = .mcycle
   · subst b; simp
   by_cases c : q = .mtime
   · subst c; simp
-  simp [Ne.symm a, Ne.symm b, Ne.symm c]
+  simp [Ne.symm a, Ne.symm b, Ne.symm c, Ne.symm d]
 
 /-- the privilege and the counting rule of `s` can be read -/
 def Counts (s : St) : Prop :=
@@ -92,16 +94,16 @@ theorem counts_of_ok {s t : St} {n : Nat} {x b : Bool} (h : try_step n x s = .ok
 
 theorem counts_tick {s : St} (h : Counts s) (k : Tick) : Counts (tick s k) := by
   obtain ⟨p, i, hp, hi⟩ := h
-  have g := fun r a b c => tick_get s k r a b c
-  refine ⟨p, i, (g _ (by decide) (by decide) (by decide)).trans hp, ?_⟩
+  have g := fun r a b c d => tick_get s k r a b c d
+  refine ⟨p, i, (g _ (by decide) (by decide) (by decide) (by decide)).trans hp, ?_⟩
   have read : ∀ (u : St) (r : Register), (readReg r : SailM (RegisterType r)) u =
       (match u.regs.get? r with | some x => .ok x u | none => .error .Unreachable u) := fun u r => by
     unfold readReg PreSail.readReg
     cases e : u.regs.get? r <;>
       simp [bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, e, throw, throwThe,
         MonadExceptOf.throw, EStateM.throw, pure, EStateM.pure]
-  have a := g .mcountinhibit (by decide) (by decide) (by decide)
-  have b := g .minstretcfg (by decide) (by decide) (by decide)
+  have a := g .mcountinhibit (by decide) (by decide) (by decide) (by decide)
+  have b := g .minstretcfg (by decide) (by decide) (by decide) (by decide)
   unfold should_inc_minstret andM at hi ⊢
   simp only [bind, EStateM.bind, read, a, b, ToBool.toBool, pure, EStateM.pure] at hi ⊢
   cases c : s.regs.get? .mcountinhibit with
@@ -177,12 +179,13 @@ theorem sched_same [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi]
     intro t w' us mprv region sse ag r'
     cases r' with
     | time _ rest' =>
-      have g := fun r a b c => tick_get s k r a b c
-      refine ih (tick t k) w' ((g _ (by decide) (by decide) (by decide)).trans us)
-        (fun m hm => mprv m ((g _ (by decide) (by decide) (by decide)).symm.trans hm))
-        (region.move (g _ (by decide) (by decide) (by decide))
-          (g _ (by decide) (by decide) (by decide)))
-        (fun v hv => sse v ((g _ (by decide) (by decide) (by decide)).symm.trans hv))
-        (((ag.insert .mtime k.1).insert .mcycle k.2.1).insert .mip k.2.2) rest'
+      have g := fun r a b c d => tick_get s k r a b c d
+      refine ih (tick t k) w' ((g _ (by decide) (by decide) (by decide) (by decide)).trans us)
+        (fun m hm => mprv m ((g _ (by decide) (by decide) (by decide) (by decide)).symm.trans hm))
+        (region.move (g _ (by decide) (by decide) (by decide) (by decide))
+          (g _ (by decide) (by decide) (by decide) (by decide)))
+        (fun v hv => sse v ((g _ (by decide) (by decide) (by decide) (by decide)).symm.trans hv))
+        ((((ag.insert .mtime k.1).insert .mcycle k.2.1).insert .mip k.2.2.1).insert .mtimecmp
+          k.2.2.2) rest'
 
 end Restricted
