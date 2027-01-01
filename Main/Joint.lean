@@ -107,7 +107,7 @@ theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : S
         ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
   refine ⟨model_exists V h.1 h.2, fun compiled input s call ⟨hc, hcap, hbig, hst, hmem⟩ => ?_⟩
-  have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
+  have hin : input.length < 2 ^ 64 := hst.inputSmall
   obtain ⟨v, hev, hv⟩ := out_exists V h.1 h.2 hin hcap (noBig_of hbig)
   exact ⟨v, hv, fun hfit => entrySrc H h.1 hc hin hcap (noBig_of hbig) hev hst hfit hmem⟩
 
@@ -126,7 +126,7 @@ theorem nano_theorem_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp W
         ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
   refine ⟨model_exists V h.1 h.2, fun compiled input s call ⟨hc, hcap, hbig, hst, hload, hmem⟩ => ?_⟩
-  have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
+  have hin : input.length < 2 ^ 64 := hst.inputSmall
   obtain ⟨v, hev, hv⟩ := out_exists V h.1 h.2 hin hcap (noBig_of hbig)
   exact ⟨v, hv, fun hfit => entrySrc_loaded H h.1 hc hin hcap (noBig_of hbig) hev hst hload hfit hmem⟩
 

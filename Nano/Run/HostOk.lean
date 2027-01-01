@@ -46,7 +46,7 @@ theorem host_run (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I :
   obtain ⟨a1, a2, b1, b2, c1, c2, d1, d2, e1, e2, e3, f1, f2, g1, r32⟩ := blocks_of L sc
   have r0 := L.ram.1
   have ilen := sc.inputLength
-  have xs : x.length ≤ 2 ^ 20 := sc.inputSmall
+  have xs : x.length < 2 ^ 64 := sc.inputSmall
   let base := (T.M.observe s).programCounter.toNat
   let s0 := jOfG T s base I.ly
   obtain ⟨j1, j2, j10, j11, j12, j13, j14, j0, jb⟩ := jregs L sc base I.ly

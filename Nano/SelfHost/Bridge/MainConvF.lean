@@ -1390,7 +1390,7 @@ theorem OvOK.shift {ov p} : OvOK ov p → OvShT ov p := fun ⟨sigs, _, h⟩ => 
 
 /-- **the work bound** -/
 theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
-    (hx : x.length ≤ 2 ^ 20) :
+    (hx : x.length < 2 ^ 64) :
     ∃ R, ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       (∀ y, SemF κC p x = .ok y → ∃ a l H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T ov) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
@@ -1420,7 +1420,7 @@ theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun
 
 /-- **every work size** -/
 theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) {ov : Nat → Option HandRun} (hv : OvOK ov p) (x : List UInt8)
-    (hx : x.length ≤ 2 ^ 20) (T : Buf) (hb sp : Nat) (H : Hp) (hA0 : AHeap hb κC H (fun _ => none)) :
+    (hx : x.length < 2 ^ 64) (T : Buf) (hb sp : Nat) (H : Hp) (hA0 : AHeap hb κC H (fun _ => none)) :
     let P := pcOf κC hb (UInt64.ofNat x.length) (inpW x) T ov
     (∃ a l H', semAtF P p (p.length - 1) [] sp H = .ok ([a], H') ∧ BufAt hb κC H' a l ∧
       SemF κC p x = .ok (l.map UInt64.toUInt8)) ∨

@@ -125,7 +125,7 @@ theorem run_stop (L : T.Laws) (xk : EStop) {gen : List UInt8 → List UInt8} (hE
 
 /-- an output is a list in the work memory, one word for each byte -/
 theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
-    (hx : x.length ≤ 2 ^ 20) (hSem : SemF κC p x = .ok y) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
+    (hx : x.length < 2 ^ 64) (hSem : SemF κC p x = .ok y) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
     (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ wl / 8 := by
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
@@ -147,7 +147,7 @@ theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
   · rw [hSem] at hS; cases hS
 
 /-- a full list needs more than there is between 2^31 and 2^32 -/
-theorem not_full {p : List DefA} (hP : GenP p) (hL : LinearK p) {x : List UInt8} (hx : x.length ≤ 2 ^ 20) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
+theorem not_full {p : List DefA} (hP : GenP p) (hL : LinearK p) {x : List UInt8} (hx : x.length < 2 ^ 64) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
     (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : SemF κC p x ≠ .error .cap := by
   intro hSem
   have hl16 := Nat.le_max_left 16 (Msp p x)

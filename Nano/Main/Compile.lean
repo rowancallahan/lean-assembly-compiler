@@ -110,6 +110,13 @@ noncomputable def compileC (s : SrcC) : Option CompiledA :=
   if mC s.text ≠ [] ∧ s.text.length ≤ 2 ^ 20 then some ⟨mC s.text, 1, fun inp => [.alloc (spaceC s.text inp)]⟩
   else none
 
+/-- `compileC` is what C's driver gives on every text that fits in memory, also on one of more than 1 MiB: C itself refuses that (`LaySpec.l10_small`) -/
+theorem compileC_mC {x : List UInt8} (hx : x.length < 2 ^ 64) : (compileC ⟨x⟩).map (·.code) = if mC x = [] then none else some (mC x) := by
+  unfold compileC
+  by_cases h : mC x = []
+  · simp [h]
+  · simp [h, LaySpec.l10_small hx (mC_ne h).1]
+
 theorem toOption_some {r : Except Stop (List UInt8)} {y : List UInt8} (h : r.toOption = some y) : r = .ok y := by
   cases r <;> simp [Except.toOption] at h; rw [h]
 /-- the parser stage, discharged (F) -/
@@ -157,7 +164,7 @@ theorem compiler_correctG (HB : ∀ (ts : List UInt64) (p : List DefA), ParsesPr
 /-- **`memoryNeeded` is finite and bounded**: for the program that Gen gets, C's explicit work bound is
 at most D's uniform work bound `gen_R` + 38 bytes -/
 theorem spaceC_le {x : List UInt8} {p : List DefA} (hpo : gOf x = some p)
-    (hp : GenP p) (hL : LinearK p) (inp : List UInt8) (hin : inp.length ≤ 2 ^ 20) :
+    (hp : GenP p) (hL : LinearK p) (inp : List UInt8) (hin : inp.length < 2 ^ 64) :
     spaceC x inp ≤ Classical.choose (gen_R hp (OvOK.none hp hL) inp hin) + 38 := by
   have hR := Classical.choose_spec (gen_R hp (OvOK.none hp hL) inp hin)
   have := Msp_le hp inp _ fun T base len h8 h32 hle => by

@@ -70,7 +70,7 @@ theorem room_lt {ov : Nat → Option HandRun} {p : List DefA} {x : List UInt8} {
   Nat.lt_of_not_le fun hle => no_room h8 h31 h32 hle hr
 
 /-- fewer than `thr` usable bytes ⇒ out of room, at every admissible position (given `ShiftInv`) -/
-theorem lt_room {ov : Nat → Option HandRun} {p : List DefA} (HS : ShiftInv ov p) {x : List UInt8} (hx : x.length ≤ 2 ^ 20) {T : Buf} {hb u : Nat}
+theorem lt_room {ov : Nat → Option HandRun} {p : List DefA} (HS : ShiftInv ov p) {x : List UInt8} (hx : x.length < 2 ^ 64) {T : Buf} {hb u : Nat}
     (h8 : hb % 8 = 0) (h31 : 2 ^ 31 ≤ hb) (h32 : hb + u ≤ 2 ^ 32) (hlt : u < thr ov p x) :
     RSV ov p x T hb u = .error .room := by
   have hn := not_good hlt
@@ -89,7 +89,7 @@ theorem Msp_ge {ov : Nat → Option HandRun} (p : List DefA) (x : List UInt8) : 
 
 /-- the semantic case split of `gen_implements` with the exact bound `Msp` -/
 theorem gen_HDM {ov : Nat → Option HandRun} {p : List DefA} (hp : GenP p) (hv : OvOK ov p) (x : List UInt8)
-    (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
+    (hx : x.length < 2 ^ 64) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
     (h16 : wb + 24 ≤ (wb + wl) / 8 * 8) : SimW.SemCases ov p (MspV ov p) x wb wl := by
   have e : (wb + wl) / 8 * 8 - 8 = wb + 16 + (wl / 8 * 8 - 24) := by omega
   obtain hc | hc | hc := gen_all hp hv x hx [] (wb + 16) ((wb + wl) / 8 * 8 - 8) (startH (wb + 16))

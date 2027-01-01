@@ -777,10 +777,15 @@ theorem l40_eq (x : List UInt8) (hx : x.length < 2 ^ 32) : ∀ (n : Nat) (i : UI
         rw [ite_eq_right (by simp [c']), show (x[i.toNat] != 13) = true by simp [c], Bool.true_or, Bool.true_and]
     · rw [ite_eq_right (fun q => hl ((lt_len' hx).1 q)), List.drop_eq_nil_of_le (by omega)]; rfl
 
-/-- **C's layout check is the spec** -/
-theorem l10_eq (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) : l10 x = bv (layOk x) := by
+theorem len_le {x : List UInt8} (hx : x.length < 2 ^ 64) : len x < 1048577 ↔ x.length ≤ 2 ^ 20 := by
+  rw [UInt64.lt_iff_toNat_lt, show (len x).toNat = x.length from u64_of _ hx]; exact Nat.lt_succ_iff
+
+/-- **C's layout check is the spec**, for a text of at most 1 MiB -/
+theorem l10_eq (x : List UInt8) (hm : x.length ≤ 2 ^ 20) : l10 x = bv (layOk x) := by
+  have hx : x.length + 8 < 2 ^ 32 := by omega
   have hl := sites_len x
   unfold l10 layOk
+  rw [ite_eq_left ((len_le (by omega)).2 hm)]
   rw [l40_eq x (by omega) _ 0 (Nat.zero_le _) (by show x.length ≤ 0 + x.length; omega), show (0 : UInt64).toNat = 0 from rfl, List.drop_zero]
   cases crLf x
   · rfl
@@ -792,9 +797,15 @@ theorem l10_eq (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) : l10 x = bv (layOk
   rw [e]; simp
 
 /-- soundness: C accepts only texts the spec accepts -/
-theorem l10_sound (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) (h : l10 x = 1) : layOk x = true := by
+theorem l10_sound (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : l10 x = 1) : layOk x = true := by
   rw [l10_eq x hx] at h; cases e : layOk x
   · rw [e] at h; exact absurd h (by decide)
   · rfl
+
+/-- C accepts no text of more than 1 MiB -/
+theorem l10_small {x : List UInt8} (hx : x.length < 2 ^ 64) (h : l10 x = 1) : x.length ≤ 2 ^ 20 := by
+  by_cases c : len x < 1048577
+  · exact (len_le hx).1 c
+  · unfold l10 at h; rw [ite_eq_right c, ite_eq_right (by decide)] at h; exact absurd h (by decide)
 
 end LaySpec

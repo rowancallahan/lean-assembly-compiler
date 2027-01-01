@@ -177,7 +177,7 @@ theorem stops (H : CompileOutcome machine ld compile) (hc : compile (SrcC.mk src
     (hl : ld startState call compiled.code input) (hm : memoryNeeded compiled input ≤ call.workLength) (h : 64 < input.length) :
     ∃ finishState, StopsWith machine bigStatus startState call finishState :=
   (Joint.nano_stop_big machine ld compile H src compiled input startState call
-    ⟨hc, fun hn => absurd ((noBig_iff (Nat.lt_of_le_of_lt hs.inputSmall (by decide))).1 hn) (by omega), hs, hl, hm⟩).2
+    ⟨hc, fun hn => absurd ((noBig_iff hs.inputSmall).1 hn) (by omega), hs, hl, hm⟩).2
 end NatWitness
 #print axioms NatWitness.noBig_iff
 #print axioms NatWitness.answers

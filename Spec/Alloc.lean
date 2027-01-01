@@ -211,8 +211,8 @@ def memoryRoom (inputLength : Nat) : Nat := 65536 + 64 * inputLength
 of what the code does: it stands beside `CompileCorrect`, never alone. -/
 def CompileServes {P : Type} [Program P] (compile : P → Option CompiledA) (ofText : List UInt8 → P) : Prop :=
   ∀ p ∈ named,
-    (∀ input, input.length ≤ maxInput → Program.run (ofText p.text.toUTF8.toList) input = some (p.meaning input)) ∧
+    (∀ input, input.length ≤ 2 ^ 20 → Program.run (ofText p.text.toUTF8.toList) input = some (p.meaning input)) ∧
     ∃ compiled, compile (ofText p.text.toUTF8.toList) = some compiled ∧
-      ∀ input, input.length ≤ maxInput → memoryNeeded compiled input ≤ memoryRoom input.length
+      ∀ input, input.length ≤ 2 ^ 20 → memoryNeeded compiled input ≤ memoryRoom input.length
 
 end Proven.Top.Alloc
