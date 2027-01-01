@@ -16,16 +16,17 @@ Needs what the top README names (`../nano`, Lean, QEMU, OVMF, mtools, mingw), an
 At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 
 * `leanbox-cc` is used like `cc` (`-c`, `-o`, `-I`, `-D`, `.o`, `.a`). A folder of C files: `libc/leanbox-cc -o NAME dir/*.c`. NAME: at most 8 letters. The only library is musl.
-* Names: files of partition 2 (`r:2`), read only, names of the form 8.3. `/r0`: the text in the first space of `r:`, up to a byte 0; standard input is this if the space is no FAT32 volume. `/wN`: write a text into the Nth space of `w:`. `/block/N`: one block.
+* Names: files and folders of partition 2 (`r:2`), read only; long names work; capitals and small letters are the same (ASCII). A short name with a letter that is not ASCII shows as its bytes. `/r0`: the text in the first space of `r:`, up to a byte 0; standard input is this if the space is no FAT32 volume. `/wN`: write a text into the Nth space of `w:`. `/block/N`: one block.
 * A request that the table does not know prints its number and gets "no such call".
 
 ## What runs (`libc/test.py OUT DIR`, 20 s: the same sources on Linux give the right answers)
 | | |
 |---|---|
-| works, sources unchanged | sbase: basename cat cksum cmp comm cut dirname echo expand expr false fold grep head join md5sum nl od paste printf rev sed seq sha1sum sha256sum sort strings tail tee tr true tsort unexpand uniq uuencode wc; cJSON 1.7.18 `test.c`; sqlite 3.45.1 shell, in memory, 777 KB |
-| works with one option | Lua 5.4.6, `-Dluai_makeseed(L)=0`; it still asks for the time twice at its start and says so |
+| works, sources unchanged | sbase: basename cat cksum cmp comm cut dirname echo expand expr false fold grep head join ls md5sum nl od paste printf rev sed seq sha1sum sha256sum sort strings tail tee tr true tsort unexpand uniq uuencode wc; cJSON 1.7.18 `test.c`; sqlite 3.45.1 shell, in memory, 777 KB |
+| works with one option | Lua 5.4.6, `-Dluai_makeseed(L)=0`; there is no clock: a program that asks gets "not permitted" and the screen says so once; Lua does at its start, and so does sbase `find`, which then also complains itself |
+| works, with that complaint | sbase `find` |
 | built, not tried | `_Thread_local` of a program's own (`leanbox-cc` makes it an ordinary variable: there is one thread) |
-| does not work | listing a directory (`ls`, `find`); long file names; writing files into the volume; time; threads, processes, signals; typing into a running program; quotes, `<` and `\|` on the command line; more than 1 MiB of program, 16 MiB from `malloc`, 200 typed letters, 10 seconds |
+| does not work | writing files into the volume; time; threads, processes, signals; typing into a running program; quotes, `<` and `\|` on the command line; more than 1 MiB of program, 16 MiB from `malloc`, 200 typed letters, 10 seconds |
 
 ## Files
 `musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
