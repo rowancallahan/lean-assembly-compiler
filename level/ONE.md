@@ -38,9 +38,10 @@ Without 4 and 5, a system that never starts a program, or refuses everything, or
 There is a machine that meets all of this at once, and whose program does something (it writes a letter and asks): *proved*, but for what the compiler gives. So the assumptions do not contradict each other.
 
 ## What it does not say
+* Promises 4 and 5 speak of runs without an end. That our own code never comes to a place where it has no next step is promise 1 ("never"), not these two.
 * What the screen shows. Only tested.
 * After an error of the hardware (or an NMI) in the middle of our own code the machine halts, and only the power switch helps. That is proved; no promise speaks of what comes then.
-* What a flush costs to fail: it may say "error of the disk" without one (tested that it does not).
+* That a flush fails only if the disk does: it may say "error of the disk" without one (tested that it does not).
 * That a program does not see numbers of another one in the registers of x87, SSE and AVX. Only tested.
 * That a flush with the answer 0 reached the disk. Only tested.
 * How long anything takes; what a program learns from the time; hidden buffers of the processor.

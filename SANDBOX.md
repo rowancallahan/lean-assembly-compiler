@@ -65,6 +65,8 @@ Block 1 of the disk has a table: what may be read and written at most, by anythi
 **What may be written must be whole physical sectors.** Many disks have blocks of 512 bytes, but write 8 of them at once: they read 8, change one and write 8. If the power is cut then, all 8 may be damaged, also one that nobody may write. So each `w:`, in the table and typed, must begin and end where such a sector does; else a sentence and the number of blocks. The firmware says how large the sectors are; we take 8 blocks at least, because some firmware says less than is true (seen: 1 for an NVMe disk with sectors of 4096 bytes in QEMU). If a disk writes more than 8 blocks at once and the firmware does not say so, a power cut may damage neighbours. The rights that a program gives to a program that it starts are not checked for this: they lie within its own.
 Rights are given at the start only; `grant` in `sys.lean` is the place where a change would go.
 
+**A limit of another kind: a long first directory.** The search for the program's file reads at most 1938 sectors, those of the volume's table on the way included; a sector has 16 entries, and a long name takes several. If the file was not found by then, the prompt says `no such file: a name in the first directory of partition 1`, **also if the file is there, further behind**. So a few tens of thousands of entries are too many (calculated, not tried). Other directories do not count.
+
 ## Requests: `int 0x80`, number in rax; answer in rax: 0 yes, or a negative number; all other registers stay
 | rax | |
 |---|---|
