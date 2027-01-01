@@ -225,7 +225,11 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
             (off, val) ∈ progWords (xval w.regs) mepc cause mtval →
             Word a'.mem (P + BitVec.ofNat 64 off).toNat val) ∧
           (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
-            a'.mem[x]? = t.mem[x]?) := by
+            a'.mem[x]? = t.mem[x]?) ∧
+          /- exactly what the way back left: memory is the program's but for `P`, `a0` the cause -/
+          (∀ cause mepc mtval, w.regs.get? .mcause = some cause → w.regs.get? .mepc = some mepc →
+            w.regs.get? .mtval = some mtval →
+            a'.mem = saveProg w.mem P (xval w.regs) mepc cause mtval ∧ a'.x 10 = cause) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
     ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
     down_via m
@@ -378,7 +382,8 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     exact hw
   refine ⟨z, _, noLoss, up, rz, rfl, ?_, rfl, mie0, msk, rz.1.mach.priv,
     closed, mpp,
-    ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_⟩
+    ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_,
+    fun c e t c1 e1 t1 => ?_⟩
   · intro reg off h
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
     rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ |
@@ -393,6 +398,12 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     unfold saveProg
     simp (discharger := decide) only [outside]
     exact out x h1
+  · cases hcause.symm.trans c1
+    cases hmepc.symm.trans e1
+    cases hmtval.symm.trans t1
+    refine ⟨rfl, ?_⟩
+    simp [upRegs, upd]
+    rfl
 
 /-- (from `box_trip_via`) The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
 leaves User mode (a trap or an
@@ -426,7 +437,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
     have d := UserRun.devices run box.noMPRV box.region box.away
     exact ⟨run.last, run.rights, c.2.1, c.2.2, c.1, run.present, UserRun.noLoss run,
       d _ (by simp [devRegs]), box.away.move d⟩
-  obtain ⟨z, a', _, up, rest⟩ := next u w ran one left
-  exact ⟨z, a', up.steps, rest⟩
+  obtain ⟨z, a', _, up, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, _⟩ := next u w ran one left
+  exact ⟨z, a', up.steps, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 end Restricted

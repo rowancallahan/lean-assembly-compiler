@@ -20,3 +20,12 @@ sed -i 's/Agree lo hi s t → Sched l t w'"'"' → Agree lo hi w w'"'"' := by$/A
 ! cmp -s $g $keep2
 if lake build Restricted.AlikeTime >/dev/null 2>&1; then echo "NOT CAUGHT: time"; exit 1; fi
 echo "caught: the two runs may have different schedules of time"
+h=Restricted/AlikeUp.lean
+keep3=$(mktemp); cp $h $keep3
+trap 'cp $keep $f; cp $keep2 $g; cp $keep3 $h; rm -f $keep $keep2 $keep3' EXIT
+cp $keep2 $g
+lake build Restricted.AlikeUp >/dev/null
+sed -i 's/∀ i, 0x80400000 ≤ i → i < 0x80410000 → m\[i\]/∀ i, 0x80400000 ≤ i → i < 0x80410001 → m[i]/' $h
+! cmp -s $h $keep3
+if lake build Restricted.AlikeUp >/dev/null 2>&1; then echo "NOT CAUGHT: up"; exit 1; fi
+echo "caught: the windows are equal one byte past the window"
