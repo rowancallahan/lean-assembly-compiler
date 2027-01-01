@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define STRIP 64                 /* paths are rasterized in rows of this many */
 #define SUB 4                    /* horizontal sub-pixel positions */
 #define SLOTS (1u << 14)         /* cache slots */
 #ifdef VIEW_BOX                  /* LeanBox: about 55 MiB in all */
@@ -108,7 +109,8 @@ static int same(const Glyph *s, const Glyph *k) {
 }
 
 static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
-                       const Face *face, int gid, const float *m, const uint8_t *col) {
+                       const Face *face, int gid, const float *m, int dx, int dy,
+                       const uint8_t *col) {
     Glyph k;
     memset(&k, 0, sizeof(k));
     k.face = face; k.gid = gid;
@@ -129,6 +131,8 @@ static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
         k.fy = (uint8_t)((int)qy - py * SUB);
     }
 
+    px -= dx;                      /* whole pixels: the shape does not change */
+    py -= dy;
     uint32_t h = hash(&k) & (SLOTS - 1);
     while (p->slot[h].face) {
         Glyph *s = &p->slot[h];
@@ -173,7 +177,8 @@ static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
 
 /* ---- paths ---- */
 
-typedef struct { float s, ox, oy; } View;
+/* Page unit u is at page pixel u * s + o; buffer pixel 0 is page pixel d. */
+typedef struct { float s, ox, oy; int dx, dy; } View;
 
 /* A path that is one axis-aligned rectangle: its corners. */
 static int as_rect(const DrawList *dl, const DrawOp *op, float *x0, float *y0, float *x1, float *y1) {
@@ -204,31 +209,12 @@ static void snap_thin(float *a, float *b) {
     *a = start; *b = start + n;
 }
 
-static void draw_path(Painter *p, uint8_t *rgb, int W, PixRect clip, const DrawList *dl,
-                      const DrawOp *op, View vw, const uint8_t *col) {
+/* The part of a path inside the box at page pixel (x, y). */
+static void fill_strip(Painter *p, uint8_t *rgb, int W, PixRect clip, const DrawList *dl,
+                       const DrawOp *op, View vw, const uint8_t *col, int rect,
+                       float lo_x, float lo_y, float hi_x, float hi_y,
+                       int x, int y, int w, int h) {
     const uint8_t *v = dl->verbs + op->u.path.verb0;
-    float rx0, ry0, rx1, ry1;
-    int rect = p->opt.hint && as_rect(dl, op, &rx0, &ry0, &rx1, &ry1);
-    float lo_x = INFINITY, lo_y = INFINITY, hi_x = -INFINITY, hi_y = -INFINITY;
-    if (rect) {
-        lo_x = rx0 * vw.s + vw.ox; hi_x = rx1 * vw.s + vw.ox;
-        lo_y = ry0 * vw.s + vw.oy; hi_y = ry1 * vw.s + vw.oy;
-        snap_thin(&lo_x, &hi_x);
-        snap_thin(&lo_y, &hi_y);
-    } else {
-        const float *q = dl->xy + op->u.path.xy0;
-        int n = 0;
-        for (int i = 0; i < op->u.path.nverb; i++) n += v[i] == V_CUBIC ? 3 : 1;
-        for (int i = 0; i < n; i++) {
-            float x = q[2 * i] * vw.s + vw.ox, y = q[2 * i + 1] * vw.s + vw.oy;
-            lo_x = fminf(lo_x, x); hi_x = fmaxf(hi_x, x);
-            lo_y = fminf(lo_y, y); hi_y = fmaxf(hi_y, y);
-        }
-    }
-    float bx0 = fmaxf(floorf(lo_x), (float)clip.x0), bx1 = fminf(ceilf(hi_x), (float)clip.x1);
-    float by0 = fmaxf(floorf(lo_y), (float)clip.y0), by1 = fminf(ceilf(hi_y), (float)clip.y1);
-    if (!(bx1 > bx0) || !(by1 > by0)) return;
-    int x = (int)bx0, y = (int)by0, w = (int)(bx1 - bx0), h = (int)(by1 - by0);
     scratch(p, w, h);
     Raster r;
     raster_init(&r, p->acc, w, h);
@@ -250,7 +236,47 @@ static void draw_path(Painter *p, uint8_t *rgb, int W, PixRect clip, const DrawL
     }
     path_close(&path);
     raster_resolve(&r, p->cov, w, op->evenodd);
-    composite(p, rgb, W, clip, p->cov, x, y, w, h, col);
+    composite(p, rgb, W, clip, p->cov, x - vw.dx, y - vw.dy, w, h, col);
+}
+
+static void draw_path(Painter *p, uint8_t *rgb, int W, PixRect clip, const DrawList *dl,
+                      const DrawOp *op, View vw, const uint8_t *col) {
+    const uint8_t *v = dl->verbs + op->u.path.verb0;
+    float rx0, ry0, rx1, ry1;
+    int rect = p->opt.hint && as_rect(dl, op, &rx0, &ry0, &rx1, &ry1);
+    float lo_x = INFINITY, lo_y = INFINITY, hi_x = -INFINITY, hi_y = -INFINITY;
+    if (rect) {
+        lo_x = rx0 * vw.s + vw.ox; hi_x = rx1 * vw.s + vw.ox;
+        lo_y = ry0 * vw.s + vw.oy; hi_y = ry1 * vw.s + vw.oy;
+        snap_thin(&lo_x, &hi_x);
+        snap_thin(&lo_y, &hi_y);
+    } else {
+        const float *q = dl->xy + op->u.path.xy0;
+        int n = 0;
+        for (int i = 0; i < op->u.path.nverb; i++) n += v[i] == V_CUBIC ? 3 : 1;
+        for (int i = 0; i < n; i++) {
+            float x = q[2 * i] * vw.s + vw.ox, y = q[2 * i + 1] * vw.s + vw.oy;
+            lo_x = fminf(lo_x, x); hi_x = fmaxf(hi_x, x);
+            lo_y = fminf(lo_y, y); hi_y = fmaxf(hi_y, y);
+        }
+    }
+    /* The box handed to the rasterizer must not depend on which rows are being
+     * painted, or a coverage can round differently by one step: it is cut at
+     * page rows that are multiples of STRIP, and in x at the buffer's edges. */
+    float bx0 = fmaxf(floorf(lo_x), (float)vw.dx), bx1 = fminf(ceilf(hi_x), (float)(vw.dx + W));
+    if (!(bx1 > bx0) || !(hi_y > lo_y)) return;
+    if (bx1 <= (float)(clip.x0 + vw.dx) || bx0 >= (float)(clip.x1 + vw.dx)) return;
+    float top = fmaxf(floorf(lo_y), -2e6f), bottom = fminf(ceilf(hi_y), 2e6f);
+    int first = clip.y0 + vw.dy, last = clip.y1 + vw.dy;       /* page rows wanted */
+    if (top > (float)first) first = top < (float)last ? (int)top : last;
+    if (bottom < (float)last) last = bottom > (float)first ? (int)bottom : first;
+    for (int k = first - ((first % STRIP) + STRIP) % STRIP; k < last; k += STRIP) {
+        int y = (float)k > top ? k : (int)top;
+        int end = (float)(k + STRIP) < bottom ? k + STRIP : (int)bottom;
+        if (end <= y) continue;
+        fill_strip(p, rgb, W, clip, dl, op, vw, col, rect, lo_x, lo_y, hi_x, hi_y,
+                   (int)bx0, y, (int)(bx1 - bx0), end - y);
+    }
 }
 
 /* ---- pictures ---- */
@@ -262,8 +288,8 @@ static void draw_image(uint8_t *rgb, int W, PixRect clip, const DrawOp *op, View
     int iw = op->u.image.w, ih = op->u.image.h;
     const uint8_t *src = op->u.image.rgb;
     if (!(x1 - x0 > 1e-3f) || !(y1 - y0 > 1e-3f) || iw <= 0 || ih <= 0 || !src) return;
-    float fx0 = fmaxf(floorf(x0 + 0.5f), (float)clip.x0), fx1 = fminf(floorf(x1 + 0.5f), (float)clip.x1);
-    float fy0 = fmaxf(floorf(y0 + 0.5f), (float)clip.y0), fy1 = fminf(floorf(y1 + 0.5f), (float)clip.y1);
+    float fx0 = fmaxf(floorf(x0 + 0.5f), (float)(clip.x0 + vw.dx)), fx1 = fminf(floorf(x1 + 0.5f), (float)(clip.x1 + vw.dx));
+    float fy0 = fmaxf(floorf(y0 + 0.5f), (float)(clip.y0 + vw.dy)), fy1 = fminf(floorf(y1 + 0.5f), (float)(clip.y1 + vw.dy));
     if (!(fx1 > fx0) || !(fy1 > fy0)) return;
     float sx = (float)iw / (x1 - x0), sy = (float)ih / (y1 - y0);
     for (int y = (int)fy0; y < (int)fy1; y++) {
@@ -284,14 +310,15 @@ static void draw_image(uint8_t *rgb, int W, PixRect clip, const DrawOp *op, View
                     const uint8_t *s = src + ((size_t)j * (size_t)iw + (size_t)i) * 3;
                     sum[0] += s[0]; sum[1] += s[1]; sum[2] += s[2];
                 }
-            uint8_t *o = rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
+            uint8_t *o = rgb + ((size_t)(y - vw.dy) * (size_t)W + (size_t)(x - vw.dx)) * 3;
             for (int i = 0; i < 3; i++) o[i] = (uint8_t)((sum[i] + n / 2) / n);
         }
     }
 }
 
-void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
-                    const PixRect *damage) {
+/* White, then every order of the list, inside `damage`. */
+static void render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
+                   View vw, const PixRect *damage) {
     assert(w > 0 && h > 0);
     PixRect all = {0, 0, w, h};
     if (damage) {
@@ -302,16 +329,14 @@ void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
     for (int y = all.y0; y < all.y1; y++)
         memset(rgb + ((size_t)y * (size_t)w + (size_t)all.x0) * 3, 0xff, (size_t)(all.x1 - all.x0) * 3);
     if (!(dl->page_w > 0) || !(dl->page_h > 0)) return;
-    View vw;
-    vw.s = fminf((float)w / dl->page_w, (float)h / dl->page_h);
-    vw.ox = ((float)w - dl->page_w * vw.s) / 2;
-    vw.oy = ((float)h - dl->page_h * vw.s) / 2;
     for (int i = 0; i < dl->n; i++) {
         const DrawOp *op = &dl->ops[i];
         PixRect clip = all;
         if (op->has_clip) {
             float a = floorf(op->clip_x0 * vw.s + vw.ox), b = floorf(op->clip_y0 * vw.s + vw.oy);
             float c = ceilf(op->clip_x1 * vw.s + vw.ox), d = ceilf(op->clip_y1 * vw.s + vw.oy);
+            a -= (float)vw.dx; c -= (float)vw.dx;
+            b -= (float)vw.dy; d -= (float)vw.dy;
             if (a > (float)clip.x0) clip.x0 = a < (float)w ? (int)a : w;
             if (b > (float)clip.y0) clip.y0 = b < (float)h ? (int)b : h;
             if (c < (float)clip.x1) clip.x1 = c > 0 ? (int)c : 0;
@@ -324,13 +349,31 @@ void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
             /* em (y up) -> page (y down) -> pixels */
             float m[6] = {g[0] * vw.s, g[1] * vw.s, g[2] * vw.s, g[3] * vw.s,
                           g[4] * vw.s + vw.ox, g[5] * vw.s + vw.oy};
-            draw_glyph(p, rgb, w, clip, op->u.glyph.face, op->u.glyph.gid, m, col);
+            draw_glyph(p, rgb, w, clip, op->u.glyph.face, op->u.glyph.gid, m, vw.dx, vw.dy, col);
         } else if (op->type == DRAW_FILL) {
             draw_path(p, rgb, w, clip, dl, op, vw, col);
         } else {
             draw_image(rgb, w, clip, op, vw);
         }
     }
+}
+
+void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
+                    const PixRect *damage) {
+    View vw = {0, 0, 0, 0, 0};
+    if (dl->page_w > 0 && dl->page_h > 0) {
+        vw.s = fminf((float)w / dl->page_w, (float)h / dl->page_h);
+        vw.ox = ((float)w - dl->page_w * vw.s) / 2;
+        vw.oy = ((float)h - dl->page_h * vw.s) / 2;
+    }
+    render(p, dl, rgb, w, h, vw, damage);
+}
+
+void painter_render_at(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
+                       float scale, int x, int y, const PixRect *damage) {
+    assert(scale > 0 && scale <= 100 && x > -100000 && x < 100000 && y > -100000 && y < 100000);
+    View vw = {scale, 0, 0, x, y};
+    render(p, dl, rgb, w, h, vw, damage);
 }
 
 /* ---- export ---- */
@@ -379,7 +422,7 @@ static void sink(void *ctx, int kind, const float *q) {
 
 uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *len, int *left_out) {
     assert(w > 0 && h > 0 && dl->page_w > 0 && dl->page_h > 0);
-    View vw;
+    View vw = {0, 0, 0, 0, 0};
     vw.s = fminf((float)w / dl->page_w, (float)h / dl->page_h);
     vw.ox = ((float)w - dl->page_w * vw.s) / 2;
     vw.oy = ((float)h - dl->page_h * vw.s) / 2;

@@ -27,6 +27,11 @@ void painter_flush(Painter *p);
  * `damage` are painted (NULL: all). */
 void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
                     const PixRect *damage);
+/* A window onto the page at `scale` pixels per page unit: buffer pixel (0, 0)
+ * is pixel (x, y) of that large picture (x, y may be outside the page: white).
+ * Nothing but the window is painted or held, whatever the zoom. */
+void painter_render_at(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
+                       float scale, int x, int y, const PixRect *damage);
 
 /* The letters and filled paths of the list as outlines, for the Lean painter
  * (lean/Page.lean): malloc'd bytes.  int32 little-endian: w, h, count; per

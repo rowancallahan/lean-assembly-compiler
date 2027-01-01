@@ -13,6 +13,7 @@ JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 | `src/painter.c` | letter cache (4 positions per pixel across, whole baselines), x-heights and thin rules on whole rows, pictures area-averaged, a damage rectangle |
 | `src/pdf_reader.c` | the PDF subset |
 | `src/dvi_reader.c` | TeX's DVI: letters and rules, `.tfm` widths, `.pfb` outlines |
+| `src/scroll.c`, `scroll.h` | scrolling: a ring of rows two screens high, copied to the screen |
 | `src/text.c`, `text.h` | text for windows and the terminal: needs only `raster.c`, `ttf.c`, libm; no system calls, no allocation |
 | `lean/` | the painter defined and proved in Lean; `lean/PAINT.md` |
 | `src/main.c`, `src/io.c` | the only files that call the system |
@@ -89,6 +90,32 @@ yet for the input file to get into the box.
 `make check` (median of 15, one core of a cloud VM), Letter page at 150 dpi,
 2500 to 4200 letters: first 7 to 26 ms (read and paint), again 2 to 4 ms.
 Terminal 80 x 25: about 1.5 ms the first time, under 1 ms again.
+
+## Scrolling (`scroll.h`)
+
+`painter_render_at` paints a window of the page at any zoom. `Scroll` keeps one
+picture as wide as the screen and two screens high: page row y is in ring row
+y mod (2 x height), so half a screen stays ready above and below. `show_part` only
+copies rows; `scroll_to` paints the rows that are missing; `scroll_ahead` paints one
+band of 64 rows outside the view when there is time. A new page, zoom or column
+(`scroll_set`) paints the visible part first. Pages are not kept or painted ahead,
+and panning sideways repaints.
+
+Memory for a 1280 x 800 screen, whatever the page and zoom: 8,437,760 bytes (ring at
+4 bytes a pixel, 8,192,000, and one band to paint in). A grey page uses one byte a
+pixel, 2,048,000 of the ring; `show_part` copies in the ring's format, so a 32-bit
+screen needs grey expanded.
+
+`make check` compares what is copied with direct painting and with the whole zoomed
+page, at 200 offsets and over 400 random steps, jumps and zooms, and prints the
+slowest single steps. Worst over six test pages and two runs: copy of ready rows
+1.0 ms, one band ahead 0.9 ms, a 40-row step that has to paint 1.6 ms, jump 11 ms,
+new zoom (no letters cached) 57 ms. No program here reads keys yet, so `view` does
+not use it. No Lean proof for the ring.
+
+Paths are now rasterized in strips of 64 page rows, so that a pixel does not depend
+on which rows are painted (before, it could differ by one grey step; on the test pages
+the pictures are unchanged).
 
 ## Text (`text.h`)
 

@@ -4,6 +4,7 @@ view-asan
 *.p[0-9]*.*x*.png
 __pycache__/
 paint_test
+scroll_test
 term_demo
 font_fuzz
 lean/paintpage
