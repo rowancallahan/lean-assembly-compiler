@@ -350,7 +350,7 @@ All of them stand in one structure, `Believed` (`level/One.lean`); what follows 
 
 Not in it, and only tested: what the screen shows (no theorem speaks of `show`'s pixels), the registers of x87, SSE and AVX on the way, a flush that says 0 (that the disk did it), `xsetbv`, `verw`, `xsave`.
 
-Three of the four promises are proved from `Believed`: `never`, `typed`, `blind`. **The fourth, `serves`, is not proved yet.** Two systems that the first three would let through, one that refuses each request and one that ends each program, do not meet it (`refuses_bad`, `ends_bad`).
+Three of the five promises are proved from `Believed`: `never`, `typed`, `blind`. **`starts` and `serves` are not proved yet.** Four systems that the first three would let through do not meet them: one that never starts a program, one that refuses each request, one that ends each program, one that leaves something of an earlier program (`idle_bad`, `refuses_bad`, `ends_bad`, `left_bad`, `left_reg_bad`).
 
 **An attacker** (another session, with its own programs; branch `keep_round1_attack5`, `sandbox/attack/`) tried the state d1e791329 in QEMU without KVM: about 40 directed probes, all 256 `int n`, 95 loads of segment registers, 3200 random or changed programs, 7 ways to end with full memory before the next program looks at it, a read error, 300 typed lines, 18 broken FAT32 volumes, 20 power cuts read back with mtools and fsck.fat. No way out of ring 3, no block changed that was not allowed, nothing leaked. The machine code is the same since then. QEMU without KVM shows nothing of caches, timing or devices.
 

@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Asking
+import Starts
+/-! # What a program may ask, and what it gets
+The words of the promises `serves` and `starts` (level/One.lean) that speak of `sys` alone: its memory and the disks, no machine. -/
+set_option autoImplicit false
+namespace Deal
+open Sys (phase n8 CEL PRC TAB MEM ROW lay table)
+/-! Process `j` has come back: rax: the request, rdi, rsi: its numbers. `v`: the memory and the disks when a process goes on. -/
+def err (n : Nat) : Nat := 2 ^ 64 - n
+/-- `n` bytes at `a` lie in one of its areas; `w`: in one that it may write, too -/
+def Its (w : Bool) (a n : Nat) : Prop :=
+  (0x82000000 ≤ a ∧ a + n ≤ 0x83000000) ∨ (0x88000000 ≤ a ∧ a + n ≤ 0x8AC00000) ∨ (w = false ∧ ((0x80000000 ≤ a ∧ a + n ≤ 0x80200000) ∨ (0x81000000 ≤ a ∧ a + n ≤ 0x81200000)))
+instance (w : Bool) (a n : Nat) : Decidable (Its w a n) := by unfold Its; exact inferInstance
+/-- **the answer is `x`**; but for rax and the bytes of `but`, nothing of any process has changed: no register, no byte of its memory, no right -/
+def Says (j : Nat) (s v : Sys.State) (x : Nat) (but : Nat → Prop) : Prop :=
+  (Sys.kept v.mem j 0 = x) ∧ (∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → ¬ but i → v.mem i = s.mem i)
+def noByte (_ : Nat) : Prop := False
+/-- **what is right.** `d`: our disk. `fails`: the disk has failed (`Failed`) -/
+structure Right (fails : Prop) (d j : Nat) (s v : Sys.State) : Prop where
+  /-- READ a block that it may read, to 512 bytes of its own: there they are, and the answer is 0. Or the disk failed: -5, and 512 bytes 0 -/
+  read : Sys.kept s.mem j 0 = 1 → Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7) → Its true (Sys.kept s.mem j 6) 512 → (v.disk = s.disk) ∧
+    let at' := lay j (Sys.kept s.mem j 6); let but := fun i => at' ≤ i ∧ i < at' + 512
+    (Says j s v 0 but ∧ Sys.slice v.mem at' 512 = s.disk d (Sys.kept s.mem j 7)) ∨ (fails ∧ Says j s v (err 5) but ∧ Sys.slice v.mem at' 512 = List.replicate 512 0)
+  /-- WRITE a block that it may write, from 512 bytes of its own: no other block changes; the block holds them, and the answer is 0. Or the disk failed: -5, and the block may hold anything -/
+  write : Sys.kept s.mem j 0 = 2 → Sandbox.may (table s.mem (ROW j)).write (Sys.kept s.mem j 7) → Its false (Sys.kept s.mem j 6) 512 → (∀ (e b : Nat), (e ≠ d ∨ b ≠ Sys.kept s.mem j 7) → v.disk e b = s.disk e b) ∧
+    ((Says j s v 0 noByte ∧ v.disk d (Sys.kept s.mem j 7) = Sys.slice s.mem (lay j (Sys.kept s.mem j 6)) 512) ∨ (fails ∧ Says j s v (err 5) noByte))
+  /-- REFUSED: a block that the rights do not give. -13, or -14 if the memory is not its own, either; nothing changes -/
+  refused : (Sys.kept s.mem j 0 = 1 ∧ ¬ Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7)) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Sandbox.may (table s.mem (ROW j)).write (Sys.kept s.mem j 7)) →
+    (v.disk = s.disk) ∧ Says j s v (if Its (Sys.kept s.mem j 0 == 1) (Sys.kept s.mem j 6) 512 then err 13 else err 14) noByte
+  /-- PRINT at most 4096 bytes of its own: 0. That they are then on the screen is only tested -/
+  print : Sys.kept s.mem j 0 = 3 → Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) → Sys.kept s.mem j 6 ≤ 4096 → (v.disk = s.disk) ∧ Says j s v 0 noByte
+  /-- FLUSH: 0 or -5 if it may write anything, else -13. That 0 comes only if the disk did it, and -5 only if something went wrong, is tested (test.py), not said here: 22 calls of the firmware, and some of them tell it in a byte of what comes back -/
+  flush : Sys.kept s.mem j 0 = 5 → (v.disk = s.disk) ∧ (if (table s.mem (ROW j)).write = [] then Says j s v (err 13) noByte else Says j s v 0 noByte ∨ Says j s v (err 5) noByte)
+  /-- ANYTHING ELSE: memory that is not its own, too much to print, a number that there is not: an error, and nothing changes -/
+  other : (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (5 < Sys.kept s.mem j 0) →
+    (v.disk = s.disk) ∧ (∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) noByte)
+/-- **a new process finds nothing of any program before it**: `f`: its bytes, `w`: its input, `q`: its rights. All 64 MiB of its memory: these bytes from 2 GiB on, the input from 0x81000000 on, in the last page of the code 64 bytes of ours, with which a program of nano ends, and its rights; **0 everywhere else**. All its registers: where its memory lies and how long the input is (`first`, proofs/Image0.lean); **0 in all others**, also in those of x87, SSE and AVX -/
+structure Fresh (j : Nat) (f w : List UInt8) (q : Sandbox.Rights) (v : Sys.State) : Prop where
+  mem : ∀ (i : Nat), i < 0x4000000 → v.mem (MEM j + i) = Sys.image f w (fun i => v.mem (0x1370000 + i)) (fun i => v.mem (ROW j + i)) i
+  regs : ∀ (k : Nat), k < 24 → Sys.kept v.mem j k = Sys.first w.length k
+  wide : (n8 v.mem (PRC j + 24) = 0x1F80) ∧ (∀ (i : Nat), i < 832 → ¬ (24 ≤ i ∧ i < 32) → v.mem (PRC j + i) = 0)
+  rights : table v.mem (ROW j) = q
+/-- the 304 bytes of a START, which `sys` notes for itself behind the rights of the parent: no register, and no program sees them -/
+def note (j i : Nat) : Prop := PRC j + 1296 ≤ i ∧ i < PRC j + 1600
+/-- nothing has changed for the processes 0 to `j` -/
+def Older (j : Nat) (s v : Sys.State) : Prop := ∀ (i : Nat), ¬ note j i → (PRC 0 ≤ i ∧ i < PRC (j + 1)) ∨ (TAB 0 ≤ i ∧ i < TAB (j + 1)) ∨ (MEM 0 ≤ i ∧ i < MEM (j + 1)) → v.mem i = s.mem i
+/-- START: 304 bytes at rdi say where the new program and its input lie, how long they are, and its rights -/
+structure Asked (j : Nat) (m : Sys.Mem) (code c input n : Nat) (q : Sandbox.Rights) : Prop where
+  its : Its false (Sys.kept m j 7) 304
+  numbers : (n8 m (lay j (Sys.kept m j 7)) = code) ∧ (n8 m (lay j (Sys.kept m j 7) + 8) = c) ∧ (n8 m (lay j (Sys.kept m j 7) + 16) = input) ∧ (n8 m (lay j (Sys.kept m j 7) + 24) = n)
+  few : Sys.Few m (lay j (Sys.kept m j 7) + 32)
+  rights : table m (lay j (Sys.kept m j 7) + 32) = q
+/-- it may be started: its bytes are there, they are not too many, and it gets no right that its parent does not have -/
+def Fine (j : Nat) (m : Sys.Mem) (code c input n : Nat) (q : Sandbox.Rights) : Prop := (j < 3) ∧ (Its false code c) ∧ (Its false input n) ∧ (c ≤ 0x1FF000) ∧ (n ≤ 0x100000) ∧ (q.within (table m (ROW j)))
+/-- more than 200 units of time have gone since the command began -/
+def Late (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (w 15 ≠ 0) ∧ (200 * w 6 < UInt64.ofNat (Sys.kept m j 22) - w 15)
+/-- a fault: the numbers below 32, but for 15, which is none, and 2, 8, 18: after those the machine halts for good (`rides_why`, Joined.lean) -/
+def Fault (n : Nat) : Prop := (n < 32) ∧ (n ≠ 15) ∧ (n ≠ 2) ∧ (n ≠ 8) ∧ (n ≠ 18)
+/-- the rights `k` may be given: they lie within the limits, and what is to be written are whole physical sectors of the disk (cell 27: how many blocks one has, 26: the first that begins one) -/
+def Given (t : Sys.State) (k : Sandbox.Rights) : Prop := (k.within (table t.mem Sys.LIM)) ∧ (∀ x ∈ k.write, (n8 t.mem (CEL + 216) ≠ 0) ∧ (n8 t.mem (CEL + 208) ≤ x.first) ∧ ((x.first - n8 t.mem (CEL + 208)) % n8 t.mem (CEL + 216) = 0) ∧ (x.count % n8 t.mem (CEL + 216) = 0))
+/-! ## One round of `sys` for each case
+**Statements only, not proved yet.** `s`: process `j` has come back. Each says which process goes on in this round, and what then lies in memory (`v`), whatever the disk did. The machine is not in them. -/
+/-- more than one unit of time since `sys` last looked for a key: it looks first, and the answer comes in the next round -/
+def Due (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (w 15 ≠ 0) ∧ (w 6 < UInt64.ofNat (Sys.kept m j 22) - w 16)
+/-- process `j` has asked for something (`int 0x80`), and the answer comes in this round: `sys` stands behind record 9 (8), or behind the look for a key, and it was not Ctrl+C (12) -/
+structure Asks (b s : Sys.State) (j : Nat) : Prop where
+  start : Sys.Start b
+  rounds : Sys.Rounds b s
+  who : n8 s.mem (CEL + 112) = j
+  why : Sys.kept s.mem j 18 = 128
+  ring : Sys.kept s.mem j 21 % 4 = 3
+  full : ∀ (e : Nat), (s.disk (n8 s.mem (CEL + 72) % 4294967296) e).length = 512
+  now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) ≠ 3)
+/-- **in this round process `i` goes on**: the records of the round are `o`, then record 9 for `i`; and `post` holds of each state that `o` can lead to -/
+def GoesOn (s : Sys.State) (i : Nat) (post : Sys.State → Prop) : Prop :=
+  ∃ (o c : List UInt8), (Sys.m s.next = o ++ Sys.enc (9, UInt64.ofNat (PRC i), UInt64.ofNat (TAB i), 0) ++ c) ∧ (o.length % 16 = 0) ∧ (∀ (v : Sys.State) (l : List Files.Order), Sys.Log (fun _ _ _ => True) (n8 s.mem (CEL + 72) % 4294967296) o s v l → post v)
+/-- what the disk said last, in cell 3: 0, or not -/
+def saidIn (v : Sys.State) : Nat := n8 v.mem (CEL + 24)
+def ReadRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 1 → Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7) → Its true (Sys.kept s.mem j 6) 512 →
+  GoesOn s j fun v => (v.disk = s.disk) ∧ let at' := lay j (Sys.kept s.mem j 6); let but := fun i => at' ≤ i ∧ i < at' + 512
+    ((saidIn v = 0) ∧ Says j s v 0 but ∧ Sys.slice v.mem at' 512 = s.disk (n8 s.mem (CEL + 72) % 4294967296) (Sys.kept s.mem j 7)) ∨ ((saidIn v = err 5) ∧ Says j s v (err 5) but ∧ Sys.slice v.mem at' 512 = List.replicate 512 0)
+def WriteRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 2 → Sandbox.may (table s.mem (ROW j)).write (Sys.kept s.mem j 7) → Its false (Sys.kept s.mem j 6) 512 →
+  GoesOn s j fun v => let d := n8 s.mem (CEL + 72) % 4294967296; (∀ (e q : Nat), (e ≠ d ∨ q ≠ Sys.kept s.mem j 7) → v.disk e q = s.disk e q) ∧ (Says j s v (saidIn v) noByte) ∧ (saidIn v = 0 → v.disk d (Sys.kept s.mem j 7) = Sys.slice s.mem (lay j (Sys.kept s.mem j 6)) 512)
+def RefusedRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → (Sys.kept s.mem j 0 = 1 ∧ ¬ Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7)) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Sandbox.may (table s.mem (ROW j)).write (Sys.kept s.mem j 7)) →
+  GoesOn s j fun v => (v.disk = s.disk) ∧ Says j s v (if Its (Sys.kept s.mem j 0 == 1) (Sys.kept s.mem j 6) 512 then err 13 else err 14) noByte
+def PrintRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 3 → Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) → Sys.kept s.mem j 6 ≤ 4096 → GoesOn s j fun v => (v.disk = s.disk) ∧ Says j s v 0 noByte
+def FlushRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 5 → GoesOn s j fun v => (v.disk = s.disk) ∧ (if (table s.mem (ROW j)).write = [] then Says j s v (err 13) noByte else Says j s v (saidIn v) noByte)
+def OtherRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j →
+  (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (5 < Sys.kept s.mem j 0) →
+  GoesOn s j fun v => (v.disk = s.disk) ∧ (∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) noByte)
+/-- START goes through two rounds: in the first one `sys` takes the 304 bytes out of the parent's memory (phase 10) -/
+def StartRounds : Prop := ∀ (b s t : Sys.State) (j code c input n : Nat) (q : Sandbox.Rights), Asks b s j → Sys.kept s.mem j 0 = 4 → Asked j s.mem code c input n q → Fine j s.mem code c input n q → Sys.Round s t →
+  (phase t = 10) ∧ GoesOn t (j + 1) fun v => (v.disk = s.disk) ∧ Fresh (j + 1) (Sys.slice s.mem (lay j code) c) (Sys.slice s.mem (lay j input) n) q v ∧ Older j s v
+/-- refused at once, or in the second round -/
+def NotStarted : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) →
+  let post := fun v => (v.disk = s.disk) ∧ (∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) (note j))
+  (GoesOn s j post) ∨ (∀ (t : Sys.State), Sys.Round s t → (phase t = 10) ∧ GoesOn t j post)
+end Deal

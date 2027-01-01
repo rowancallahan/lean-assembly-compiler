@@ -32,3 +32,7 @@ Busy Sand.Bytes.believed_met
 Busy Sand.Bytes.process_writes
 Busy Sand.Bytes.process_begins
 Assumed Level.files_ok
+Joined Level.rides_why
+One Sand.Bytes.idle_bad
+One Sand.Bytes.left_bad
+One Sand.Bytes.left_reg_bad

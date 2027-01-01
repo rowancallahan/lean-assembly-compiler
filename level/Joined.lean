@@ -97,5 +97,19 @@ theorem boxed_ride (own : Own P) (wide : ∀ (x : X) (s : State MachineData), s.
   · unfold Sys.ways; dsimp only; omega
   · unfold Writable Sys.pl; dsimp only; omega
   · unfold Sys.ways; dsimp only; omega
+/-- **it has come back from ring 3**, by a trap that does not stop the machine: not 2, 8 or 18. So `sys` never sees a fault of our own code -/
+theorem rides_why (own : Own P) (wide : ∀ (x : X) (s : State MachineData), s.ring = 3 → Wide s.at' → Wide (P x s).at') {a b : Nat} {m m9 : Sys.Mem} (h : Rides P phys a b m m9) {j : Nat} (hj : j < 4) (ea : a = Sys.PRC j) (Rt : Sys.Right m j) :
+    (Sys.kept m9 j 21 % 4 = 3) ∧ (Sys.kept m9 j 18 < 256) ∧ (stops (Sys.kept m9 j 18) = false) := by
+  obtain ⟨j1, x, s, e9, f, regs, hj1, e0, _, H, run, r0, ip, T⟩ := h
+  obtain rfl : j = j1 := by rw [ea] at e0; unfold Sys.PRC at e0; omega
+  obtain ⟨r1, r2, r3, _, gt⟩ := Rt
+  obtain ⟨sm, g⟩ := places_good hj r1 (Sys.n8_lt _ _) r2
+  obtain ⟨v, z, n', rip, code, _, v3, _, _, _, _, _, _, B⟩ := ride (H.fits hj sm g) (H.placed hj g) H.firmware (H.laid hj r3 gt) H.rip H.rdi H.rsi H.rbx H.r13 H.r14 H.rsp H.stopped H.ring3.1 H.ring3.2.1 H.ring3.2.2.1 H.ring3.2.2.2.1 H.ring3.2.2.2.2 own wide run r0 ip
+  obtain ⟨_, _, _, _, c5, _, c7⟩ := T.context _ _ _ _ B.stopped
+  have z3 : ∀ {v z : State MachineData}, Three P v z → v.ring = 3 → z.ring = 3 := fun h h3 => by
+    induction h with
+    | here => exact h3
+    | on x _ ih => exact own.ring x _ ih
+  rw [c7, c5]; exact ⟨z3 B.three v3, B.number.1, B.number.2⟩
 end
 end Level
