@@ -31,6 +31,7 @@ check_cmp | ^PASS | python3 Testing/arm-qemu/cmp/check_cmp.py $W/check_cmp
 owndiff | failures: \[\]$ | python3 $V/fuzz/owndiff.py $B1 $W/owndiff 200 1
 examples_syntax | . | $V/examples_syntax/run_syntax.sh
 refused | 9 checks, all as expected$ | $V/run/refused.sh $W/refused
+inputsize | ^inputsize: 30 runs .* 3 runners .* 9 texts | python3 $V/run/inputsize.py $W/inputsize
 alias | all PASS | $V/fuzz/alias_regress.sh $W/alias
 cap_regress | . | mkdir -p $W/cap; python3 $V/parcap/cap_regress.py $B1 $V/B2.bin $W/cap
 speed | , 0 over the limit$ | cc -O2 $V/run/nanorun.c -o $W/nanorun_speed && python3 Testing/bench/nano-compile/speed.py $W/nanorun_speed

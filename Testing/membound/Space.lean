@@ -1,4 +1,4 @@
-/- Testing/membound/Space: `memoryNeeded` of four small programs, for EVERY input up to `maxInput`.
+/- Testing/membound/Space: `memoryNeeded` of four small programs, for EVERY input up to 2^20 bytes.
 The programs are given as texts; their syntax trees are checked against the texts in the kernel. -/
 import Push
 import Nano.Tests.MainCert
@@ -502,16 +502,16 @@ theorem ex1_run (inp : List UInt8) (T : Buf) (hb : Nat) (h8 : hb % 8 = 0)
 theorem ex1_space (inp : List UInt8) : spaceC Witness.x2 inp ≤ 2631 :=
   space_le ex1_gOf inp 2600 (by omega) fun T hb h8 _ h32 => ex1_run inp T hb h8 h32
 
-theorem sum_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC sumText inp ≤ 2631 :=
+theorem sum_space (inp : List UInt8) (h : inp.length ≤ 2 ^ 20) : spaceC sumText inp ≤ 2631 :=
   space_le sum_gOf inp 2600 (by omega) fun T hb h8 _ h32 => sum_run inp h T hb h8 h32
 
-theorem copy_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC copyText inp ≤ 2631 + 40 * inp.length := by
+theorem copy_space (inp : List UInt8) (h : inp.length ≤ 2 ^ 20) : spaceC copyText inp ≤ 2631 + 40 * inp.length := by
   have h' : inp.length ≤ 2 ^ 20 := h
   have := space_le copy_gOf inp (2600 + 40 * inp.length) (by omega)
     fun T hb h8 _ h32 => push_run copyVal copy_pure inp h' T hb h8 h32
   omega
 
-theorem upper_space (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC upperText inp ≤ 2631 + 40 * inp.length := by
+theorem upper_space (inp : List UInt8) (h : inp.length ≤ 2 ^ 20) : spaceC upperText inp ≤ 2631 + 40 * inp.length := by
   have h' : inp.length ≤ 2 ^ 20 := h
   have := space_le upper_gOf inp (2600 + 40 * inp.length) (by omega)
     fun T hb h8 _ h32 => push_run upperVal upper_pure inp h' T hb h8 h32
@@ -524,11 +524,11 @@ def room (n : Nat) : Nat := 65536 + 64 * n
 
 theorem ex1_room (inp : List UInt8) : spaceC Witness.x2 inp ≤ room inp.length :=
   Nat.le_trans (ex1_space inp) (by unfold room; omega)
-theorem sum_room (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC sumText inp ≤ room inp.length :=
+theorem sum_room (inp : List UInt8) (h : inp.length ≤ 2 ^ 20) : spaceC sumText inp ≤ room inp.length :=
   Nat.le_trans (sum_space inp h) (by unfold room; omega)
-theorem copy_room (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC copyText inp ≤ room inp.length :=
+theorem copy_room (inp : List UInt8) (h : inp.length ≤ 2 ^ 20) : spaceC copyText inp ≤ room inp.length :=
   Nat.le_trans (copy_space inp h) (by unfold room; omega)
-theorem upper_room (inp : List UInt8) (h : inp.length ≤ Proven.Top.maxInput) : spaceC upperText inp ≤ room inp.length :=
+theorem upper_room (inp : List UInt8) (h : inp.length ≤ 2 ^ 20) : spaceC upperText inp ≤ room inp.length :=
   Nat.le_trans (upper_space inp h) (by unfold room; omega)
 
 #print axioms ex1_space

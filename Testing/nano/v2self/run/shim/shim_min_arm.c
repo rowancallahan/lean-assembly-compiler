@@ -1,7 +1,7 @@
-/* shim_min_arm: freestanding AArch64 Linux shim, no libc.  Usage: shim_min_arm CODE.bin IN OUT
+/* shim_min_arm: freestanding AArch64 Linux shim, no libc.  Usage: shim_min_arm CODE.bin IN OUT [MAX_INPUT bytes, 1048576 if not given]
    Build: aarch64-linux-gnu-gcc -O2 -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector shim_min_arm.c -o shim_min_arm
    Same contract and exit codes as shim_arm.c (0 ok, 1 code reported -12/-105/-34, 2 setup, 3 write failed). Linux only. UNPROVEN GLUE. */
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30, GUARD = 65536 };
+enum { CODE = 4 << 20, OUT = 1 << 27, WORK = 1 << 30, GUARD = 65536 };
 
 static long sys(long n, long a, long b, long c, long d, long e, long f) {
     register long x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c;
@@ -35,8 +35,10 @@ static long slurp(const char *path, unsigned char *buf, long max) {   /* reads u
 }
 
 __attribute__((noreturn, used)) void cmain(long *sp) {
-    if (sp[0] != 4) die(2);
+    if (sp[0] != 4 && sp[0] != 5) die(2);
     char **argv = (char **)(sp + 1);
+    long IN = 1 << 20;                                       /* the longest input of this run, chosen by the caller */
+    if (sp[0] == 5) { IN = 0; for (char *c = argv[4]; *c; c++) { if (*c < '0' || *c > '9' || IN > 1L << 40) die(2); IN = IN * 10 + (*c - '0'); } }
     unsigned char *code = map(CODE + 1, 7), *in = map(IN + 1, 3), *out = map(OUT + GUARD, 3), *work = map(WORK, 3);
     if (MPROTECT(out + OUT, GUARD, 0)) die(2);              /* an output overrun faults */
     slurp(argv[1], code, CODE);

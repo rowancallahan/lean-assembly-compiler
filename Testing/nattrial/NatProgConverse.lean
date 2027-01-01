@@ -104,11 +104,11 @@ theorem put_ev {o : List UInt8} {n k k' j : Nat} {a b i : X} {ls : List Nat} (h 
   have := h.2; simp only [put, List.length_append, List.length_singleton]; omega
 
 /-- if the sum and the product fit, the program has the value `m x`, and it is reached within the capacity -/
-theorem value (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h1 : (NatProg.go x.length x 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go x.length x 0 0 1).2 < 2 ^ 64) :
+theorem value (x : List UInt8) (hx : x.length < 2 ^ 64 - 1) (h1 : (NatProg.go x.length x 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go x.length x 0 0 1).2 < 2 ^ 64) :
     Cap.Ev P [.l x] mainX (.l (NatProg.m x)) := by
-  have hl : x.length < 2 ^ 64 - 1 := Nat.lt_of_le_of_lt hx (by decide)
+  have hl : x.length < 2 ^ 64 - 1 := hx
   refine .call (.cons (.bv rfl) .nil) rfl rfl (.cases (go_ev _ _ _ x.length x 0 0 1 hl (by omega) h1 h2
-    (.cons .litN (.cons (cv (.prim (.cons (.bv rfl) .nil) rfl (.len (by omega))) (eN_w (UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt hx (by decide))))) (.cons (.bv rfl) (.cons .litU (.cons (litE (by decide)) (.cons (litE (by decide)) .nil))))))) ?_)
+    (.cons .litN (.cons (cv (.prim (.cons (.bv rfl) .nil) rfl (.len (by omega))) (eN_w (UInt64.toNat_ofNat_of_lt' (Nat.lt_of_lt_of_le hx (by decide))))) (.cons (.bv rfl) (.cons .litU (.cons (litE (by decide)) (.cons (litE (by decide)) .nil))))))) ?_)
   generalize hg : NatProg.go x.length x 0 0 1 = g at *
   refine cv (r := .l (let c : Nat := if g.1 < g.2 then 1 + 0 else 0 + 0
       let o := put [] c.toUInt64
@@ -130,8 +130,8 @@ theorem value (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h1 : (NatProg.go x.le
     exact .iteF (bT hc (decide_eq_false fun h' => h (e.1 h'))) (cv (nadd_ev (x := 0) (y := 0) (by decide) (.cons (litE (by decide)) (.cons (litE (by decide)) .nil))) (eN_w (by decide)).symm)
 
 /-- **no needless stop**: if the sum and the product fit in 64 bits, the reference semantics does not stop at the capacity -/
-theorem noStop (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h1 : (NatProg.go x.length x 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go x.length x 0 0 1).2 < 2 ^ 64) :
-    NoCap N.src x := noCap_of N.reads (Nat.lt_of_le_of_lt hx (by decide)) (value x hx h1 h2)
+theorem noStop (x : List UInt8) (hx : x.length < 2 ^ 64 - 1) (h1 : (NatProg.go x.length x 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go x.length x 0 0 1).2 < 2 ^ 64) :
+    NoCap N.src x := noCap_of N.reads (Nat.lt_of_lt_of_le hx (by decide)) (value x hx h1 h2)
 
 /-- its text has no `+` and no `*` on `Nat`s: the numbers are words, with a check at every operation -/
 theorem noNat : UsesNat N.src = false := by decide +kernel
@@ -141,13 +141,14 @@ with the work memory it needs and room for the output, ends normally with exactl
 theorem answers (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop) (compile : SrcC → Option CompiledA)
     (H : CompileOutcome machine ld compile) (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call)
     (hr : (compile (SrcC.mk N.src) = some compiled) ∧ (StartCorrect machine startState call compiled.code input) ∧ (ld startState call compiled.code input))
+    (hsize : input.length < 2 ^ 64 - 1)   -- the loop's index reaches the length plus one
     (h1 : (NatProg.go input.length input 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go input.length input 0 0 1).2 < 2 ^ 64)
     (hmem : memoryNeeded compiled input ≤ call.workLength) (hout : (NatProg.m input).length ≤ call.outputLength) :
     ∃ finishState, EndsWith machine startState call (NatProg.m input) finishState := by
   rcases correct.2 machine ld compile H compiled input startState call hr with h | h | h | ⟨-, h | h⟩
   · exact absurd h.1 (Nat.not_lt.2 hmem)
   · exact absurd (noBig_of fun h' => absurd (noNat.symm.trans h') (by decide)) h.1
-  · exact absurd (noStop input hr.2.1.inputSmall h1 h2) h.1
+  · exact absurd (noStop input hsize h1 h2) h.1
   · exact absurd h.1 (Nat.not_lt.2 hout)
   · exact h.2
 end NatProgProof

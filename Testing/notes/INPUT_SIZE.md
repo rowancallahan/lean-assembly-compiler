@@ -1,6 +1,8 @@
 # The input's size comes from the caller
 
-For the owner. Nothing is built in the tree. Read and tried on 5afd23403, 2027-01-01. **M** = measured or tried, **E** = estimate.
+**Built** on the branch with the block layout and `Nat`; the owner, 2027-01-01: "choose per run the max input". The runners take the longest input as an argument (`nanorun`: the fifth, the shims: the second), 1 MiB if not given.
+
+The plan as the owner saw it: Read and tried on 5afd23403, 2027-01-01. **M** = measured or tried, **E** = estimate.
 
 **Short answer.** The caller gives the input's size already: `call.inputLength`, and the same number in a register, as for output and memory. Only one line stops inputs over 1 MiB. It can go to the size of a register.
 What limits an input then is the machine: the input must lie in its RAM beside the code, the output and the work memory. Nano's main theorems keep their wording. **One repair in the compiler must come with it**: it takes texts over 1 MiB today, and no theorem covers them.
@@ -53,6 +55,8 @@ Beside them: the tests `startwitness`, `membound`, `trialexport`, `nattrial` and
 **Repair:** the compiler looks at the length first and refuses.
 
     def m (x : List UInt8) : List UInt8 := if len x < 1048577 then (as today) else []
+
+(Built in the layout check `l10`, which every driver runs first: the same answer, and no driver changes. `LaySpec.l10_small`, `compileC_mC`.)
 
 Then the theorem about the compiler compiled by itself covers **every** text that fits in memory: the code that `compile` gives, or a refusal. Cost: a few dozen bytes, everything generated anew, all processors built once (E: 100 lines of proof, one day with the builds). `OpSpec` and the language do not change.
 

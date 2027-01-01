@@ -243,7 +243,7 @@ other numeric component occurs in the emitted names).
 > Let `src` be a source text the reference front end accepts, `emitXs src = .ok o`, and let `pre` be a prelude that has a
 > model in con-leche's sense and passes a test on what nano's terms need (`PreludeOk V pre`; con-leche's "accepted" gives the
 > first half: `preludeOk_of_accepted`).
-> Then the prelude and the program together have a model (`IsModel`). And for every input (≤ 2^20 bytes, from `StartCorrect`),
+> Then the prelude and the program together have a model (`IsModel`). And for every input (as long as it lies in the machine's RAM, from `StartCorrect`),
 > on a correctly started machine with enough work memory, there is a byte list `out` with
 >   - in EVERY model, `m` applied to the input is the same set as `out` (`MainIs`; `out` is the only byte list shorter than
 >     2^64 with this property, `out_unique`: read it together with the theorem);

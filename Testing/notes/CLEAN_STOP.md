@@ -52,7 +52,7 @@ Lists grow since step 4 of GROWING_LISTS.md, so "one more" is status 0 on RISC-V
 **No stop bug found.**
 
 ## 4. Not covered
-1. Runs that do not start correctly: input over 2^20 bytes, overlapping or unmapped blocks, blocks outside the RAM window,
+1. Runs that do not start correctly: input that does not lie in the machine's RAM, overlapping or unmapped blocks, blocks outside the RAM window,
    a return address in mapped memory.
 2. Sources that `compile` rejects. For the `nano_outcome` theorems, also sources that `emitXs` rejects.
 3. At a stop, whether main denotes something in the model. The theorem says only that no output is reported.

@@ -91,7 +91,7 @@ theorem arm_start_iff (pc : UInt64) (call : Call) (code input : List UInt8) :
   · exact fun r => ⟨_, arm_start r⟩
 
 /-- **every code, input, output length and work length that fit into the RAM window (1 GiB) have one** -/
-theorem arm_start_exists (code input : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput)
+theorem arm_start_exists (code input : List UInt8) (outputLength workLength : Nat) (small : input.length < 2 ^ 64)
     (fit : Fits (2 ^ 30) code input outputLength workLength) :
     ∃ (s : armDM.State) (call : Call), StartCorrect armDM s call code input ∧
       LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
@@ -106,7 +106,7 @@ def armPut (s : Arm64.State) (r : UInt64) (ins : List UInt8) : Arm64.State :=
   { s with mem := ⟨fun a => if r.toNat ≤ a.toNat ∧ a.toNat < r.toNat + 4 then ins[a.toNat - r.toNat]?.map fun b => (some rx, b.toBitVec) else s.mem.1 a⟩ }
 
 /-- **for every four bytes `ins`: a loaded start with `ins` at the return address** -/
-theorem arm_return_exists (code input ins : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput)
+theorem arm_return_exists (code input ins : List UInt8) (outputLength workLength : Nat) (small : input.length < 2 ^ 64)
     (fit : Fits (2 ^ 30) code input outputLength workLength) (len : ins.length = 4) :
     ∃ (s : armDM.State) (call : Call), StartCorrect armDM s call code input ∧ LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
       readMemory (armDM.observe s) call.returnAddress 4 = some ins ∧ call.outputLength = outputLength ∧ call.workLength = workLength := by
@@ -151,7 +151,7 @@ theorem arm_return_exists (code input ins : List UInt8) (outputLength workLength
     simpa [ArmDMWritable, Memory.canRead, Memory.canWrite, Memory.allPerm, Memory.allNoLazyFree, Memory.isLazyFree, Memory.perm, armPut, e, c, -BitVec.toNat_ofNat] using q
 
 /-- one of them: an instruction that does nothing (`nop`) is the caller's next one -/
-theorem arm_return_nop (code input : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput) (fit : Fits (2 ^ 30) code input outputLength workLength) :
+theorem arm_return_nop (code input : List UInt8) (outputLength workLength : Nat) (small : input.length < 2 ^ 64) (fit : Fits (2 ^ 30) code input outputLength workLength) :
     ∃ (s : armDM.State) (call : Call), StartCorrect armDM s call code input ∧ LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
       readMemory (armDM.observe s) call.returnAddress 4 = some [0x1F, 0x20, 0x03, 0xD5] ∧ call.outputLength = outputLength ∧ call.workLength = workLength :=
   arm_return_exists code input _ outputLength workLength small fit rfl

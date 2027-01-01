@@ -10,7 +10,7 @@ open Proven.Top Proven.Top.Alloc
 /-- where the code and the blocks of a call are: everything that `StartCorrect` asks that does not mention the state -/
 structure Room (machine : Machine) (pc : UInt64) (call : Call) (code input : List UInt8) : Prop where
   inputLength : call.inputLength = input.length
-  inputSmall : input.length ≤ maxInput
+  inputSmall : input.length < 2 ^ 64
   codeAligned : pc.toNat % 4 = 0
   returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
   workAligned : call.workAddress.toNat % 8 = 0
@@ -210,7 +210,7 @@ def Fits (ram : Nat) (code input : List UInt8) (outputLength workLength : Nat) :
   8 + code.length + input.length + outputLength + 7 + workLength ≤ ram
 
 theorem layoutAt_room {machine : Machine} {shift : Nat} (near : shift ≤ 4) {code input : List UInt8} {outputLength workLength : Nat}
-    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 0x80000000 + shift)
+    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length < 2 ^ 64) (align : machine.returnAlignment ∣ 0x80000000 + shift)
     (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
     Room machine (layoutAt shift input code.length outputLength workLength).1
       (layoutAt shift input code.length outputLength workLength).2 code input := by
@@ -237,7 +237,7 @@ theorem layoutAt_room {machine : Machine} {shift : Nat} (near : shift ≤ 4) {co
     | (refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩ <;> first | omega | (intro _ h; cases h))
 
 theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
-    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 4)
+    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length < 2 ^ 64) (align : machine.returnAlignment ∣ 4)
     (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
     Room machine (layout input code.length outputLength workLength).1
       (layout input code.length outputLength workLength).2 code input :=

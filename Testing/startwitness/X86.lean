@@ -152,7 +152,7 @@ theorem x86_start_iff (pc : UInt64) (call : Call) (code input : List UInt8) :
   · exact fun r => ⟨_, x86_start r⟩
 
 /-- **every code, input, output length and work length that fit into the RAM window (1 GiB) have one** -/
-theorem x86_start_exists (code input : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput)
+theorem x86_start_exists (code input : List UInt8) (outputLength workLength : Nat) (small : input.length < 2 ^ 64)
     (fit : Fits (2 ^ 30) code input outputLength workLength) :
     ∃ (s : x86K.State) (call : Call), StartCorrect x86K s call code input ∧
       LoaderMaps (machine := x86K) X86Executable X86Writable s call code ∧
@@ -167,7 +167,7 @@ def x86Put (s : X86KState) (r : UInt64) (ins : List UInt8) : X86KState :=
   { s with code := fun a => if r.toNat ≤ a.toNat ∧ a.toNat < r.toNat + 4 then ins[a.toNat - r.toNat]? else s.code a }
 
 /-- **for every four bytes `ins`: a loaded start with `ins` at the return address** -/
-theorem x86_return_exists (code input ins : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput)
+theorem x86_return_exists (code input ins : List UInt8) (outputLength workLength : Nat) (small : input.length < 2 ^ 64)
     (fit : Fits (2 ^ 30) code input outputLength workLength) (len : ins.length = 4) :
     ∃ (s : x86K.State) (call : Call), StartCorrect x86K s call code input ∧ LoaderMaps (machine := x86K) X86Executable X86Writable s call code ∧
       readMemory (x86K.observe s) call.returnAddress 4 = some ins ∧ call.outputLength = outputLength ∧ call.workLength = workLength := by
@@ -204,7 +204,7 @@ theorem x86_return_exists (code input ins : List UInt8) (outputLength workLength
     rw [e, ite_eq_right (by omega)]; exact (hl.2 a h).2
 
 /-- one of them: an instruction that does nothing (`nop`) is the caller's next one -/
-theorem x86_return_nop (code input : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput) (fit : Fits (2 ^ 30) code input outputLength workLength) :
+theorem x86_return_nop (code input : List UInt8) (outputLength workLength : Nat) (small : input.length < 2 ^ 64) (fit : Fits (2 ^ 30) code input outputLength workLength) :
     ∃ (s : x86K.State) (call : Call), StartCorrect x86K s call code input ∧ LoaderMaps (machine := x86K) X86Executable X86Writable s call code ∧
       readMemory (x86K.observe s) call.returnAddress 4 = some [0x90, 0x90, 0x90, 0x90] ∧ call.outputLength = outputLength ∧ call.workLength = workLength :=
   x86_return_exists code input _ outputLength workLength small fit rfl

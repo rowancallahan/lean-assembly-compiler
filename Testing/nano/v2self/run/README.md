@@ -14,11 +14,11 @@ host. If `nanorun` has a bug, results are wrong and no proof notices.
 
 ```
 cc -O2 nanorun.c -o nanorun            # C99 + __int128 (clang and gcc), no dependencies; macOS and Linux
-nanorun CODE.bin INPUT OUTPUT [work_MB]
+nanorun CODE.bin INPUT OUTPUT [work_MB [max_input_bytes]]
 ```
 
 - `CODE.bin`: raw little-endian 32-bit RISC-V instruction words.
-- `INPUT`: the bytes given to the code (at most 2^20 bytes, the limit of the compiler's contract).
+- `INPUT`: the bytes given to the code (at most `max_input_bytes`: chosen for each run, 2^20 if not given; the shims take it as their second argument. The theorems ask only that the input lies in the machine's RAM. A program text has at most 2^20 bytes: the compiler itself refuses a longer one. `inputsize.py` tests this on all three processors).
 - `OUTPUT`: written when the code reports success.
 - `work_MB`: work memory in MiB, default 80 (what the self-compile needs is below that; small programs need about 5).
 

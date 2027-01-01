@@ -37,7 +37,7 @@ theorem m_on_riscv (code : CompiledA) (input : List UInt8) (start : riscv.State)
 |---|---|
 | `m`, `nano.src` | `m` is the function above, unchanged. `nano.src` is the text of `Example.nano`, byte by byte. |
 | `compiled` | nano's compile function turns that text into `code`. |
-| `started` | The machine is about to run: code and input (at most 2^20 bytes) are in memory, the registers hold the addresses of input, work memory, output and return, and these blocks do not overlap. |
+| `started` | The machine is about to run: code and input are in memory, the registers hold the addresses of input, work memory, output and return, and these blocks do not overlap. |
 | `memory` | The work memory is at least as large as the run needs (`memoryNeeded` is defined in `Spec/Alloc.lean`). |
 | `capacity` | The run does not need a buffer larger than nano's fixed limit of 2^21 entries. |
 | `numbers` | If the program adds or multiplies `Nat`s, no number gets to 2^64. This example does neither, so this is true by itself. |

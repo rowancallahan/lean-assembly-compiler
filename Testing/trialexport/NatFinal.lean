@@ -5,7 +5,7 @@ namespace NatTrial
 theorem codeComputesLoaded {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : Trial.CodeComputesLoaded src f := by
   intro _ _ _ _ H compiled input s call ⟨hc, hcap, hbig, hst, hload, hmem, hfit⟩
-  have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
+  have hin : input.length < 2 ^ 64 := hst.inputSmall
   obtain ⟨p, ds, st, dm, hp, hemit, hnd, -, hm, hmn, hmp, hmr⟩ := emitXs_slice he
   rcases hs : Sem κC p input with e | out
   · cases e
