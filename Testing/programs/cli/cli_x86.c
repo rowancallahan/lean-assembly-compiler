@@ -167,9 +167,16 @@ int main(int argc, char **argv) {
     if (rsi < extra) return die("output", "no status byte");
     if (STATUS == 3 && out[rsi - 2] > 1) return die("output", "neither a result nor a reason");
     FILE *to = STATUS == 3 && out[rsi - 2] ? stderr : stdout;
-    const size_t len = rsi - extra;   // with nothing to write a closed stdout is no error
+    size_t len = rsi - extra, said = 0;   // with nothing to write a closed stdout is no error
+    if (STATUS == 4) {   // `both`: stdout, a 0 byte, stderr, the status
+        size_t z = len;
+        while (z > 0 && out[z - 1]) z--;
+        if (!z) return die("output", "no 0 byte before what goes to stderr");
+        said = len - z, len = z - 1;
+        if (said && fwrite(out + z, 1, said, stderr) != said) return failed();
+    }
     if (len && (fwrite(out + FIRST, 1, len, to) != len || fclose(to))) return die("standard output", "write failed");
-    if (code1 && (!len || !strcmp(tool, "tee")) && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
+    if (code1 && ((!len && !said) || !strcmp(tool, "tee")) && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
         fprintf(stderr, "%s:", tool);
         for (int i = 1; i < argc && i < 8; i++) fprintf(stderr, " %.40s", argv[i]);
         fprintf(stderr, ": wrong or unsupported option, operand or input\n");

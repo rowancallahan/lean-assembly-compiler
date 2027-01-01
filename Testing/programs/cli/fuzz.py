@@ -123,8 +123,8 @@ def two(f=data):  # two texts, often nearly the same
     return [a, b]
 @tool("comm")
 def _(): return bad(some("-1", "-2", "-3", "-12", "-23")), [sorted_text() for _ in range(2)], b""
-@tool("cmp")
-def _(): return ["-s"] * (R.random() < .25), two(), b""
+@tool("cmp", lambda a, f: ["bash", "-c", 'set -o pipefail; cmp "$@" | sed "s/^ *//; s/  */ /g"', "sh"] + a + f if "-l" in a else ["cmp"] + a + f)  # POSIX writes -l without padding
+def _(): return R.choice([[], [], ["-s"], ["-l"], ["-l"], ["-l", "-s"], ["-Q"]]), two(), b""
 @tool("paste")
 def _(): return some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x"])) if R.random() < .5 else []), two(), b""
 @tool("nl")

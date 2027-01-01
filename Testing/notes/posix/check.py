@@ -90,7 +90,7 @@ c("true", "|>", ">&-"); c("true", *(["x"] * 300)); c("false", *(["x"] * 300)); c
 c("cat", "-u", "a"); c("cat", "-u", "--", "-x"); c("cat", "-uu", "a"); c("cat", "nofile", "a"); c("cat", "--", "a", "b"); c("cat", "-", "a", "-", i=b"q\n")
 c("tail", "-f", i=b"q\nr\n"); c("tail", "-n", "1", "a"); c("tail", i=b"", *["|>", "<&-"])
 for t in "cut fold expand unexpand nl uniq tsort strings sort tee".split(): c(t, *(["-b", "1"] if t == "cut" else []), "|>", "<&-")
-c("cmp", "a", "-", "|>", "<&-"); c("tsort", "--", "a"); c("tsort", "a"); c("cut", "-b", "1", "a"); c("basename"); c("dirname")
+c("cmp", "-l", "a", "b"); c("cmp", "-l", "a", "e"); c("cmp", "e", "a"); c("cmp", "-l", "-s", "a", "b"); c("cmp", "a", "-", "|>", "<&-"); c("tsort", "--", "a"); c("tsort", "a"); c("cut", "-b", "1", "a"); c("basename"); c("dirname")
 for t in "fold expand unexpand nl uniq strings sort".split(): c(t, "a")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
