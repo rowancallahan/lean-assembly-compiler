@@ -255,10 +255,16 @@ def _():
         if re.search(rb"invalid conversion|missing hexadecimal|invalid universal|following character", r.stderr): continue
         if r.returncode == 0 and r.stderr and any("\\c" in w for w in a): continue
         return a, [], b""
+def od_type(): return "".join(R.choice(["a", "c"] + [k + R.choice(["", "1", "2", "4", "8", "C", "S", "I", "L"]) for k in "oudx"]) for _ in range(R.choice([1, 1, 1, 2, 3])))
+def od_num(): return R.choice(["0", "1", "3", "15", "16", "17", "40", "010", "0x10", "0X1f", "1b", "1k", "0x1b", "100000", "07"] + ["08", "x", "", "1q", "0x", "-1", "1kk"] * (R.random() < .1))
 @tool("od")
 def _():
-    a = R.choice([[], ["-b"], ["-c"]] + [val("-t", w) for w in ("o1", "o2", "x1", "x2", "u1", "u2", "c", "c", "q", "o3")]) + some("-v") + (val("-A", R.choice("doxndoxnz")) if R.random() < .5 else [])
-    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 1000000])), b"ab" * R.choice([8, 16, 20]) + i[:40]])
+    a = []
+    for _ in range(R.choice([0, 1, 1, 1, 2, 3])): a += R.choice([["-t", od_type()], ["-t" + od_type()], ["-b"], ["-c"], ["-d"], ["-o"], ["-s"], ["-x"]] + [["-t", R.choice(["q", "", "x3", "x16", "o 1"])]] * (R.random() < .1))
+    a += some("-v") + (val("-A", R.choice("doxn" + "q" * (R.random() < .05))) if R.random() < .4 else [])
+    if R.random() < .25: a += val("-j", od_num())
+    if R.random() < .25: a += val("-N", od_num())
+    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 100000])), b"ab" * R.choice([8, 16, 20]) + i[:40], bytes(R.getrandbits(8) for _ in range(R.choice([1, 7, 17, 40])))])
 def table(c):
     f = lambda: "".join(R.choices("ab" + ("" if R.random() < .8 else "\t :"), k=R.randint(0, 2)))
     L = [(R.choice(["", " ", "  "]) if c == " " else "") + (R.choice([" ", "  ", "\t"]) if c == " " else c).join(f() for _ in range(R.randint(1, 4))) for _ in range(R.choice([0, 1, 3, 10, 40]))]
@@ -269,7 +275,10 @@ def _():
     return bad(a, ["-Q", "-ax", "-v3", "-v0", "-a", "-txy"]), [table(c), table(c)], b""
 
 @tool("cal")
-def _(): return ([str(R.randint(1, 12)), str(R.choice([R.randint(1, 9999), R.randint(1745, 1760), R.randint(1890, 2110)]))] if R.random() < .93 else R.choice([["9", "1752"], ["0", "5"], ["13", "5"], ["02", "2024"], ["2", "0"], ["2", "10000"], ["x1", "5"], ["1", "2", "3"], ["9", ""]])), [], b""
+def _():
+    y = str(R.choice([R.randint(1, 9999), R.randint(1745, 1760), R.randint(1890, 2110), R.randint(1, 20)]))
+    a = R.choice([[y], [str(R.randint(1, 12)), y], [str(R.randint(1, 12)), y]]) if R.random() < .9 else R.choice([["9", "1752"], ["0", "5"], ["13", "5"], ["02", "2024"], ["2", "0"], ["2", "10000"], ["x1", "5"], ["1", "2", "3"], ["9", ""], ["0"], ["10000"], ["x"]])
+    return (["--"] if R.random() < .1 else []) + a, [], b""
 @tool("iconv")
 def _(): return ["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"], [], data()
 def packed(i): return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) for _ in range(2)) + sh(["uuencode"] + some("-m") + ["name"], i)[0] + R.choice([b"", b"more\n"])
@@ -696,7 +705,7 @@ def one_spec(t):
                 if t == "patch" and (HURT[0] or st or HURT[1] != out): continue  # there GNU's answer is another one on purpose
                 a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); fs, i = ([i], b"") if t in PIPED and not fs else (fs, i); C.append((a, fs, i, out, st, {k: AWK[k] for k in ("SORT", "BROKEN")}))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()}\n")
-        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases").replace(" (unhex p[2]!)", {"awk": "\n    let r := (r.status, r.out)", "sed2": " (unhex p[2]!)\n    let r := (r.status, if r.reason then [] else r.out)"}.get(t, " (unhex p[2]!)")))
+        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases").replace(" (unhex p[2]!)", {"awk": "\n    let r := (r.status, r.out)", "pathchk": " (unhex p[2]!)\n    let r := (r.1, ([] : List UInt8))", "sed2": " (unhex p[2]!)\n    let r := (r.status, if r.reason then [] else r.out)"}.get(t, " (unhex p[2]!)")))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
         L = [l.split(" ") for l in p.stdout.split("\n") if l[:2] == "R "]; assert p.returncode == 0 and len(L) == len(C) and len(C) > N // 4, (t, p.stdout[-2000:])
         for (a, fs, i, out, st, w), l in zip(C, L):

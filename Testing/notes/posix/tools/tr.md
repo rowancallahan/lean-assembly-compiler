@@ -10,6 +10,6 @@ Theorem: `tr_correct`. Page read in full up to APPLICATION USAGE.
 - DONE `[=c=]` (in the C locale the class of c is c). `tr_correct`
 - DONE `[c*n]` (octal behind 0), `[c*]` and `[c*0]` in string2 when translating. `tr_correct`
 - PURPOSE `[c*n]` with n above 65536 is refused; in string1 every repeat is refused.
-- OPEN 1.4 STDERR: a diagnostic for every error. `tr z-a x` is silent. small
-- OPEN (launcher, SONNET-POSIX) unreadable stdin must give a message and >0. `tr a b <&-`
+- DONE a diagnostic for an error (one line, by the launcher, not proved).
+- DONE unreadable stdin: message, status >0. launcher, `fuzz_launcher.py`
 - PURPOSE input up to 1 MiB (no streaming yet). C locale only.

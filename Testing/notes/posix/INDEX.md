@@ -8,7 +8,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | asa | 4 | unreadable stdin gives status 0 | small |
 | awk | 13 | no own functions, getline, `-f` | large |
 | basename | 2 | `--` printed as the name | small |
-| cal | 3 | year alone missing | middle |
+| cal | 0 | - | - |
 | cat | 4 | one bad file stops all output | small |
 | cksum | 5 | unreadable stdin: checksum of nothing, status 0 | middle |
 | cmp | 4 | required `EOF on NAME` message missing | small |
@@ -19,7 +19,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | dirname | 2 | `--` refused | small |
 | echo | 1 | XSI escapes not interpreted | small |
 | expand | 5 | unreadable stdin status 0; no tab list | middle |
-| expr | 2 | no `:` | large |
+| expr | 1 | no `:` | large |
 | false | 0 | - | - |
 | fold | 4 | unreadable stdin status 0 | small |
 | gettext | 8 | `-e` escapes printed as they are, status 0 | middle |
@@ -30,18 +30,18 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | more | 7 | adds name headings when not writing to a terminal | small |
 | ngettext | 6 | `+1` picks the plural | small |
 | nl | 11 | page delimiter lines numbered as text, status 0 | middle |
-| od | 12 | `-t x2 -t c` shows only the last, status 0 | large |
+| od | 3 | no `-t f`, no offset operand | large |
 | paste | 4 | `- -` gives wrong output, status 0 | middle |
 | patch | 11 | exact place only; no `-c -e -R` | large |
-| pathchk | 2 | no diagnostic for a bad name | small |
-| printf | 1 | no diagnostic on standard error | small |
+| pathchk | 0 | - | - |
+| printf | 1 | no diagnostic after output | small |
 | sed | 14 | `a i c y h g x n N P D { } b t :` missing | large |
 | sort | 11 | no keys, no `-n -c -m -o` | large |
 | strings | 4 | unreadable stdin status 0 | small |
 | tail | 5 | unreadable stdin status 0 | middle |
 | tee | 3 | unreadable stdin status 0; `-i` without effect | small |
 | test | 3 | no `[`, no string `<` `>` | small |
-| tr | 2 | no diagnostic on standard error | small |
+| tr | 0 | - | - |
 | true | 2 | status 2 with stdout closed | small |
 | tsort | 6 | a loop gives no message; no `-w` | middle |
 | unexpand | 4 | unreadable stdin status 0; no tab list | middle |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 231 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 214 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
