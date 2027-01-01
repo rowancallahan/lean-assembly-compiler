@@ -65,10 +65,12 @@ def main(out, files, lean_side=None, in_kernel=False):
         for m in re.finditer(r"Check\.lean:(\d+):\d+: error", log):
             line = int(m.group(1))
             lines = s.split("\n")[:line]
-            th = next((l for l in reversed(lines) if l.startswith(("theorem ", "def ", "noncomputable def ", "#eval"))), "")
+            th = next((l for l in reversed(lines) if l.startswith(("theorem ", "def ", "noncomputable def ", "#eval", "rfl_text "))), "")
             mm = re.match(r"theorem (same|zero|step)_(\d+)", th)
             if re.match(r"(theorem|noncomputable def) (def|loop|holds)_", th) or "theorem correct" in th:
                 continue
+            if th.startswith("rfl_text "):     # the kernel does not prove `emitXs src = .ok table`
+                print(log[:3000]); print("RESULT text_step_failed"); return 1
             if mm is None and "#eval" in th:
                 print("RESULT table_differs"); return 1
             if mm is None:
