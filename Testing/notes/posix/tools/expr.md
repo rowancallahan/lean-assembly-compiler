@@ -5,7 +5,9 @@ Theorem: `expr_correct` (proofs/expr.lean). Page read in full.
 - DONE `| & = != < <= > >= + - * / %` with precedence, left to right, `( )` nested; `/ %` toward zero. `expr_correct`
 - DONE string comparison in the C locale; numeric when both are integers (optional `-`, digits), 64 bits, beyond: status 3.
 - DONE the result and a newline; `|` and `&` return their operand or 0, and nothing fails on a side they do not look at.
-- OPEN `:` matching, anchored basic regular expression, count or `\1`. `expr abc : 'a.*'` (3). large (lib/Pat, Groups)
+- DONE `:` matching, basic regular expression at the start of the string, binds tightest; count of bytes, or `\1`. `expr_correct`
+- OPEN `:` with a calculated number as pattern, or as string where the pattern has `\( \)`: status 2 (in `spec`). `expr 11 + 1 : '\(1\)'`. small
+- DONE a repeated group that can match empty takes a last empty round, as `sed` does (lib/Groups); GNU keeps the round before. `expr 11a : '[0-9]\(1*\)\{1,2\}a'` gives an empty line, GNU `1`. XBD 9.3.6
 - DONE `length substr index match` as first word: unspecified by POSIX.
 
 ## Command line, errors

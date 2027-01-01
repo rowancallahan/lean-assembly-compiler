@@ -28,7 +28,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | dirname | complete | - | proved* |
 | echo | complete | `echo_join`: output only, no status | proved* |
 | expand | complete | - | tested |
-| expr | open: the `:` operator | a number beyond 64 bits: status 3 (in `spec`) | tested |
+| expr | nearly: `:` takes no calculated number as pattern | a number beyond 64 bits: status 3; a pattern with too much room, a calculated pattern, `\( \)` on a calculated string: status 2 (in `spec`) | tested |
 | false | complete | - | proved* |
 | fold | complete | - | tested |
 | gettext | open: `-d`, `-e`, `-E`, `-s`, `-n`, `--`, diagnostics | - | proved* |

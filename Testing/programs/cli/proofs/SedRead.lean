@@ -1,4 +1,4 @@
--- uses: SedSpec GroupsWalk
+-- uses: SedSpec GroupsWalk Matched
 /-! The proof that tools/sed.lean reads a script as SedSpec says -/
 theorem oneIf_iff (b : Bool) : (oneIf b == 1) = b := oneIf1 b
 /-! ## Reading the script: nano's functions give what the functions of the spec say. `At x j i l`: the text `l` stands at i and goes up to j, where a 0 byte is -/
@@ -126,44 +126,6 @@ theorem patEnd_eq {x j} (z : UInt8) (hz : fenceC z = true) (n : Nat) : ∀ (s : 
             · rw [if_pos (by simpa [or_assoc] using q2), if_pos q2]; exact two (.name d) q2.2
             · rw [if_neg (by simpa [or_assoc] using q2), if_neg q2]; exact one .set trivial
 /-! ### The patterns in the buffer, one behind the other; `ps`: where each ends -/
-def Pats : Nat → Buf → List (UInt64 × Pat) → Prop
-  | _, b, [] => b = []
-  | n, b, (z, p) :: ps => ∃ t l b', b = l ++ b' ∧ Code t l ∧ t.clean = p.build.clean ∧ z.toNat = n + l.length ∧ Pats (n + l.length) b' ps
-theorem Pats.snoc {p l} (z : UInt64) (hl : Num p l) (ps : List (UInt64 × Pat)) : ∀ (n : Nat) (b : Buf), Pats n b ps → z.toNat = n + b.length + l.length → Pats n (b ++ l) (ps ++ [(z, p)]) := by
-  induction ps with
-  | nil => intro n b h hz; have h : b = [] := h; subst h; exact ⟨p.build, l, [], by simp, hl.1, rfl, by simpa using hz, rfl⟩
-  | cons q ps ih =>
-    obtain ⟨y, q⟩ := q
-    intro n b h hz
-    obtain ⟨t, l1, b', h1, h2, h3, h4, h6⟩ := h
-    exact ⟨t, l1, b' ++ l, by rw [h1, List.append_assoc], h2, h3, h4, ih _ _ h6 (by rw [hz, h1]; simp; omega)⟩
-/-! ### A pattern among all patterns -/
-theorem Pats.open' {z P} (ps : List (UInt64 × Pat)) : ∀ {n b}, Pats n b ps → (z, P) ∈ ps → ∃ t pre l post, b = pre ++ (l ++ post) ∧ Code t l ∧ t.clean = P.build.clean ∧ z.toNat = n + pre.length + l.length ∧
-    ∀ t' l', Code t' l' → t'.clean = P.build.clean → Pats n (pre ++ (l' ++ post)) ps := by
-  induction ps with
-  | nil => intro n b _ h; simp at h
-  | cons a ps ih =>
-    obtain ⟨y, Q⟩ := a
-    intro n b ⟨t, l, b', h1, h2, h3, h4, h5⟩ h
-    rcases List.mem_cons.1 h with h | h
-    · cases h
-      refine ⟨t, [], l, b', by simpa using h1, h2, h3, by simpa using h4, fun t' l' a1 a2 => ?_⟩
-      have a3 := code_len _ _ a1; have a4 := code_len _ _ h2; have a5 := len_clean t'; have a6 := len_clean t; rw [a2] at a5; rw [h3] at a6
-      have a3 : l'.length = l.length := by omega
-      exact ⟨t', l', b', by simp, a1, a2, by rw [a3]; exact h4, by rw [a3]; exact h5⟩
-    · obtain ⟨t', pre, l', post, a1, a2, a3, a4, a5⟩ := ih h5 h
-      exact ⟨t', l ++ pre, l', post, by rw [h1, a1]; simp, a2, a3, by rw [a4]; simp; omega, fun t2 l2 b1 b2 => ⟨t, l, pre ++ (l2 ++ post), by simp, h2, h3, h4, a5 t2 l2 b1 b2⟩⟩
-/-- a pattern of the list stands where the list says -/
-theorem Pats.stands {z P ps N} (hN : N < 2 ^ 59) (hm : (z, P) ∈ ps) (hs : P.build.len ≤ 65536) : Stands (fun b => b.length = N ∧ Pats 0 b ps) P.build z.toNat := by
-  refine ⟨fun b ⟨h1, h2⟩ => ?_, fun b h => by rw [h.1]; exact hN, hs⟩
-  obtain ⟨t, pre, l, post, a1, a2, a3, a4, a5⟩ := h2.open' ps hm
-  refine ⟨pre, l, post, t, a1, a2, a3, by omega, fun t' l' b1 b2 => ⟨?_, a5 t' l' b1 b2⟩⟩
-  have c3 := code_len _ _ b1; have c4 := code_len _ _ a2; have c5 := len_clean t'; have c6 := len_clean t; rw [b2] at c5; rw [a3] at c6
-  rw [← h1, a1]; simp only [List.length_append]; omega
-theorem Pats.len {z P ps b} (h : Pats 0 b ps) (hm : (z, P) ∈ ps) : P.build.len ≤ z.toNat ∧ z.toNat ≤ b.length := by
-  obtain ⟨t, pre, l, post, a1, a2, a3, a4, _⟩ := h.open' ps hm
-  have c4 := code_len _ _ a2; have c5 := len_clean t; have c6 := len_clean P.build; rw [a3] at c5
-  rw [a1]; simp only [List.length_append]; omega
 /-- an address as two numbers of the table -/
 def AddrNum (ps : List (UInt64 × Pat)) : Option Addr → UInt64 → UInt64 → Prop
   | none, t, _ => t = 0

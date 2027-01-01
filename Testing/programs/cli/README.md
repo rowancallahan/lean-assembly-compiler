@@ -37,7 +37,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
 | `expand` | `-t TABLIST` | full | stops up to 65536 |
-| `expr` | `[--] EXPRESSION`: `\| &`, comparisons, `+ -`, `* / %`, `( )` | full | no `:`; numbers of 64 bits, beyond them status 3; `+ WORD` is not GNU's quoting |
+| `expr` | `[--] EXPRESSION`: `\| &`, comparisons, `+ -`, `* / %`, `:`, `( )` | full | `:` takes no calculated number as pattern, nor as string with `\( \)`; numbers of 64 bits, beyond them status 3; `+ WORD` is not GNU's quoting |
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |
 | `gettext`, `ngettext` | with or without a domain | full | always as if there were no catalogue: the text itself, or one of the two by the number |
