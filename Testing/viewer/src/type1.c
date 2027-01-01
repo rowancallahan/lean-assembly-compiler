@@ -208,9 +208,10 @@ typedef struct {
     double stack[MAX_T1_OPSTACK]; int sp;
     double ps_stack[MAX_T1_PSSTACK]; int ps_n, ps_pos;
     double x, y;
-    T1Contour contours[MAX_T1_CONTOURS]; int ncontours;
+    Path *path;
     int in_flex;
-    double flex_last_x, flex_last_y;
+    double flex[7][2];
+    int nflex;
     int steps;
     int ok;
 } T1VM;
@@ -218,47 +219,20 @@ typedef struct {
 static void vm_push(T1VM *vm, double v) { if (vm->sp < MAX_T1_OPSTACK) vm->stack[vm->sp++] = v; }
 static void vm_clear(T1VM *vm) { vm->sp = 0; }
 
-static T1Contour *vm_cur_contour(T1VM *vm) {
-    if (vm->ncontours == 0) return NULL;
-    return &vm->contours[vm->ncontours - 1];
-}
-static void vm_new_contour(T1VM *vm) {
-    if (vm->ncontours >= MAX_T1_CONTOURS) return;
-    T1Contour *c = &vm->contours[vm->ncontours++];
-    c->pts = (T1Pt *)malloc(sizeof(T1Pt) * 8);
-    c->n = 0;
-}
-static void vm_add_point(T1VM *vm, double x, double y) {
-    T1Contour *c = vm_cur_contour(vm);
-    if (!c) { vm_new_contour(vm); c = vm_cur_contour(vm); }
-    if (!c) return;
-    if (c->n >= MAX_T1_POINTS_PER_CONTOUR) return;
-    if ((c->n & (c->n - 1)) == 0) { /* grow at powers of two, cheap heuristic */
-        T1Pt *np = (T1Pt *)realloc(c->pts, sizeof(T1Pt) * (size_t)(c->n < 8 ? 8 : c->n * 2));
-        if (np) c->pts = np;
-    }
-    c->pts[c->n].x = x; c->pts[c->n].y = y; c->n++;
-}
-
 static void vm_moveto(T1VM *vm, double x, double y) {
     vm->x = x; vm->y = y;
-    if (vm->in_flex) { vm->flex_last_x = x; vm->flex_last_y = y; return; }
-    vm_new_contour(vm);
-    vm_add_point(vm, x, y);
+    if (vm->in_flex) {
+        if (vm->nflex < 7) { vm->flex[vm->nflex][0] = x; vm->flex[vm->nflex][1] = y; vm->nflex++; }
+        return;
+    }
+    path_move(vm->path, (float)x, (float)y);
 }
 static void vm_lineto(T1VM *vm, double x, double y) {
     vm->x = x; vm->y = y;
-    vm_add_point(vm, x, y);
+    path_line(vm->path, (float)x, (float)y);
 }
 static void vm_curveto(T1VM *vm, double x1,double y1,double x2,double y2,double x3,double y3) {
-    double x0 = vm->x, y0 = vm->y;
-    const int N = 8;
-    for (int i = 1; i <= N; i++) {
-        double t = (double)i / N, mt = 1 - t;
-        double bx = mt*mt*mt*x0 + 3*mt*mt*t*x1 + 3*mt*t*t*x2 + t*t*t*x3;
-        double by = mt*mt*mt*y0 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y3;
-        vm_add_point(vm, bx, by);
-    }
+    path_cubic(vm->path, (float)x1, (float)y1, (float)x2, (float)y2, (float)x3, (float)y3);
     vm->x = x3; vm->y = y3;
 }
 
@@ -272,11 +246,16 @@ static void do_callothersubr(T1VM *vm) {
     if (nargs > vm->sp) nargs = vm->sp;
     if (othersubr == 1) { /* flex start */
         vm->in_flex = 1;
+        vm->nflex = 0;
         vm->sp -= nargs;
     } else if (othersubr == 0) { /* flex end: 3 args (flex height, x, y) */
         vm->sp -= nargs;
         vm->in_flex = 0;
-        vm_lineto(vm, vm->flex_last_x, vm->flex_last_y);
+        if (vm->nflex == 7) {
+            for (int k = 1; k < 7; k += 3)
+                vm_curveto(vm, vm->flex[k][0], vm->flex[k][1], vm->flex[k+1][0], vm->flex[k+1][1],
+                           vm->flex[k+2][0], vm->flex[k+2][1]);
+        }
         vm->ps_n = 2; vm->ps_pos = 0;
         vm->ps_stack[0] = vm->x; vm->ps_stack[1] = vm->y;
     } else if (othersubr == 3) { /* hint replacement: 1 arg, the subr# to call */
@@ -334,7 +313,7 @@ static void run_charstring(T1VM *vm, const uint8_t *cs, int len, int depth) {
                     vm_curveto(vm, x1,y1,x2,y2,x3,y3);
                 }
                 vm_clear(vm); break;
-            case 9: /* closepath */ vm_clear(vm); break;
+            case 9: /* closepath */ path_close(vm->path); vm_clear(vm); break;
             case 10: { /* callsubr */
                 if (vm->sp >= 1) {
                     int idx = (int)vm->stack[--vm->sp];
@@ -401,24 +380,16 @@ static void run_charstring(T1VM *vm, const uint8_t *cs, int len, int depth) {
     }
 }
 
-int type1_get_glyph_outline(Type1Font *f, const char *name, T1Outline *out) {
-    memset(out, 0, sizeof(*out));
-    if (!f || !name) return 1;
-    T1Glyph *g = NULL;
-    for (int i = 0; i < f->nglyphs; i++) if (!strcmp(f->glyphs[i].name, name)) { g = &f->glyphs[i]; break; }
-    if (!g) return 1;
-    T1VM vm; memset(&vm, 0, sizeof(vm));
-    vm.f = f; vm.ok = 1;
-    run_charstring(&vm, g->data, g->len, 0);
-    out->ncontours = vm.ncontours;
-    out->contours = (T1Contour *)malloc(sizeof(T1Contour) * (size_t)(vm.ncontours > 0 ? vm.ncontours : 1));
-    for (int i = 0; i < vm.ncontours; i++) out->contours[i] = vm.contours[i];
-    return 0;
+int type1_glyph_index(const Type1Font *f, const char *name) {
+    for (int i = 0; i < f->nglyphs; i++)
+        if (!strcmp(f->glyphs[i].name, name)) return i;
+    return -1;
 }
 
-void type1_free_outline(T1Outline *o) {
-    if (!o) return;
-    for (int i = 0; i < o->ncontours; i++) free(o->contours[i].pts);
-    free(o->contours);
-    o->contours = NULL; o->ncontours = 0;
+void type1_outline(Type1Font *f, int gid, Path *path) {
+    if (gid < 0 || gid >= f->nglyphs || !f->glyphs[gid].data) return;
+    T1VM vm; memset(&vm, 0, sizeof(vm));
+    vm.f = f; vm.ok = 1; vm.path = path;
+    run_charstring(&vm, f->glyphs[gid].data, f->glyphs[gid].len, 0);
+    path_close(path);
 }

@@ -3,9 +3,8 @@
  * Supports (see Testing/viewer/README.md for the intentional limits):
  * classic xref tables and xref streams (with /Prev chains and a brute
  * force fallback scan), object streams, FlateDecode (+ PNG predictors),
- * the page tree with inherited attributes, simple Type1/TrueType fonts
- * (advance widths only -- glyphs are drawn as filled boxes, not real
- * outlines, in this first version), path fill/stroke, and Image/Form
+ * the page tree with inherited attributes, embedded Type 1 and TrueType
+ * fonts (simple, and Type0 with Identity encoding), path fill/stroke, and Image/Form
  * XObjects placed through the CTM. Anything else is skipped and noted
  * via skip_note() -- never a silent gap.
  *
@@ -18,10 +17,12 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#include <assert.h>
 
 #define STBI_NO_STDIO
 #include "../third_party/stb_image.h"
 #include "type1.h"
+#include "glyphnames.h"
 
 /* ---------------- safety limits ---------------- */
 #define MAX_OBJECTS 200000          /* distinct object numbers we'll resolve */
@@ -391,6 +392,8 @@ typedef struct {
     XEntry *xref; int xref_size;
     PdfObj **cache; int objs_resolved;
     PdfObj *trailer;
+    struct FontInfo **fonts; int nfonts, cfonts;
+    int path_points;
     int content_steps; /* shared budget across recursive content execution */
 } PdfCtx;
 
@@ -483,6 +486,52 @@ static size_t apply_png_predictor(uint8_t *data, size_t len, int colors, int bpc
     return outp;
 }
 
+static uint8_t *ascii_85(const uint8_t *in, size_t len, size_t *outlen) {
+    if (len > MAX_INFLATE_BYTES / 4) return NULL;
+    uint8_t *out = (uint8_t *)malloc(len * 4 + 4); /* a 'z' is four bytes */
+    if (!out) return NULL;
+    size_t o = 0, i = 0;
+    uint32_t v = 0;
+    int n = 0;
+    if (len >= 2 && in[0] == '<' && in[1] == '~') i = 2;
+    for (; i < len && in[i] != '~'; i++) {
+        int c = in[i];
+        if (is_ws(c)) continue;
+        if (c == 'z' && n == 0) { memset(out + o, 0, 4); o += 4; continue; }
+        if (c < '!' || c > 'u') { free(out); return NULL; }
+        v = v * 85 + (uint32_t)(c - '!');
+        if (++n == 5) {
+            for (int k = 0; k < 4; k++) out[o++] = (uint8_t)(v >> (24 - 8 * k));
+            v = 0; n = 0;
+        }
+    }
+    if (n == 1) { free(out); return NULL; }
+    if (n) {
+        for (int k = n; k < 5; k++) v = v * 85 + 84;
+        for (int k = 0; k < n - 1; k++) out[o++] = (uint8_t)(v >> (24 - 8 * k));
+    }
+    *outlen = o;
+    return out;
+}
+
+static int hexval(int c);
+
+static uint8_t *ascii_hex(const uint8_t *in, size_t len, size_t *outlen) {
+    uint8_t *out = (uint8_t *)malloc(len / 2 + 1);
+    if (!out) return NULL;
+    size_t o = 0;
+    int hi = -1;
+    for (size_t i = 0; i < len && in[i] != '>'; i++) {
+        int v = hexval(in[i]);
+        if (v < 0) continue;
+        if (hi < 0) hi = v;
+        else { out[o++] = (uint8_t)(hi * 16 + v); hi = -1; }
+    }
+    if (hi >= 0) out[o++] = (uint8_t)(hi * 16);
+    *outlen = o;
+    return out;
+}
+
 /* Decodes a stream object fully, applying /Filter (+ /DecodeParms). On any
  * unsupported filter, notes it skipped and returns what was decoded so far
  * (possibly NULL). Caller owns the returned buffer (malloc'd). */
@@ -546,12 +595,16 @@ static uint8_t *decode_stream(PdfCtx *ctx, PdfObj *so, size_t *outlen, int depth
                     skip_note("tiff-predictor");
                 }
             }
-        } else if (strcmp(name, "DCTDecode") == 0 || strcmp(name, "ASCIIHexDecode") == 0 ||
-                   strcmp(name, "ASCII85Decode") == 0) {
-            /* left raw: DCT is handled by the image path directly via stb_image;
-             * the ASCII filters are uncommon from pdfTeX and time-boxed out. */
-            if (strcmp(name, "ASCIIHexDecode") == 0 || strcmp(name, "ASCII85Decode") == 0)
-                skip_note(name);
+        } else if (strcmp(name, "ASCII85Decode") == 0 || strcmp(name, "A85") == 0 ||
+                   strcmp(name, "ASCIIHexDecode") == 0 || strcmp(name, "AHx") == 0) {
+            size_t declen = 0;
+            uint8_t *dec = (name[0] == 'A' && (name[5] == 'H' || name[1] == 'H'))
+                               ? ascii_hex(cur, curlen, &declen) : ascii_85(cur, curlen, &declen);
+            free(cur);
+            if (!dec) { skip_note("ascii-filter-corrupt"); *outlen = 0; return NULL; }
+            cur = dec; curlen = declen;
+        } else if (strcmp(name, "DCTDecode") == 0 && i == nf - 1) {
+            /* left as JPEG: the image path hands it to stb_image */
             *outlen = curlen;
             return cur;
         } else {
@@ -920,87 +973,233 @@ typedef struct {
     double clip_x0, clip_y0, clip_x1, clip_y1;
 } GState;
 
-typedef struct {
-    int first_char, last_char;
+typedef struct FontInfo {
+    PdfObj *key;
+    Face *face;                 /* NULL: no outlines, boxes are drawn */
+    int first_char;
     double *widths; int nwidths;
     double default_width;
-    double missing_width;
-    Type1Font *t1; /* NULL if no embedded Type1 outline available */
-    T1Outline *glyph_cache[256]; /* lazily filled, indexed by char code */
-    int glyph_tried[256];
+    int two_byte;               /* Type0, Identity encoding */
+    int gid[256];               /* simple fonts: glyph per code, -1 none */
+    uint16_t *cid_gid; int ncid_gid;
+    double *cid_w;              /* 65536 entries, or NULL */
 } FontInfo;
 
-/* minimal font-info cache keyed by the Font dict's PdfObj pointer (stable
- * for the lifetime of this page render) */
-#define MAX_FONT_CACHE 64
-typedef struct { PdfObj *key; FontInfo info; } FontCacheEnt;
-static FontCacheEnt g_font_cache[MAX_FONT_CACHE];
-static int g_font_cache_n;
+#define MAX_FONTS 512
 
-static FontInfo *get_font_info(PdfCtx *ctx, PdfObj *font, int depth) {
-    for (int i = 0; i < g_font_cache_n; i++) if (g_font_cache[i].key == font) return &g_font_cache[i].info;
-    FontInfo fi; memset(&fi, 0, sizeof(fi));
-    fi.default_width = 500;
-    PdfObj *subtype = dict_get(font, "Subtype");
-    if (subtype && subtype->type == PO_NAME && strcmp((char *)subtype->sbuf, "Type0") == 0) {
-        skip_note("composite-font");
-        fi.default_width = 600;
-    } else {
-        PdfObj *fc = resolve(ctx, dict_get(font, "FirstChar"), depth);
-        PdfObj *lc = resolve(ctx, dict_get(font, "LastChar"), depth);
-        PdfObj *wa = resolve(ctx, dict_get(font, "Widths"), depth);
-        if (fc) fi.first_char = (int)fc->num;
-        if (lc) fi.last_char = (int)lc->num;
-        if (wa && wa->type == PO_ARR) {
-            int n = wa->n; if (n > 65536) n = 65536;
-            fi.widths = (double *)malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
-            fi.nwidths = n;
-            for (int i = 0; i < n; i++) {
-                PdfObj *v = resolve(ctx, wa->items[i], depth);
-                fi.widths[i] = (v && v->type == PO_NUM) ? v->num : fi.default_width;
-            }
-        }
-        PdfObj *fdesc = resolve(ctx, dict_get(font, "FontDescriptor"), depth);
-        if (fdesc) {
-            PdfObj *mw = resolve(ctx, dict_get(fdesc, "MissingWidth"), depth);
-            if (mw) fi.default_width = mw->num;
-            PdfObj *ff1 = resolve(ctx, dict_get(fdesc, "FontFile"), depth);
-            if (ff1 && ff1->type == PO_STREAM) {
-                size_t declen = 0;
-                uint8_t *dec = decode_stream(ctx, ff1, &declen, depth);
-                if (dec) {
-                    double l1 = num_or(ctx, ff1, "Length1", -1, depth);
-                    double l2 = num_or(ctx, ff1, "Length2", -1, depth);
-                    fi.t1 = type1_parse(dec, declen, (int)l1, (int)l2);
-                    free(dec);
-                    if (!fi.t1) skip_note("type1-parse-failed");
-                }
-            } else if (dict_get(fdesc, "FontFile2")) {
-                skip_note("truetype-font");
-            } else if (dict_get(fdesc, "FontFile3")) {
-                skip_note("cff-or-type1c-font");
-            }
-        }
+static int name_to_unicode(const char *n) {
+    int lo = 0, hi = (int)(sizeof(glyph_names) / sizeof(glyph_names[0]));
+    while (lo < hi) {
+        int m = (lo + hi) / 2, c = strcmp(n, glyph_names[m].name);
+        if (c == 0) return glyph_names[m].uni;
+        if (c < 0) hi = m; else lo = m + 1;
     }
-    if (g_font_cache_n < MAX_FONT_CACHE) {
-        g_font_cache[g_font_cache_n].key = font;
-        g_font_cache[g_font_cache_n].info = fi;
-        g_font_cache_n++;
-        return &g_font_cache[g_font_cache_n - 1].info;
-    }
-    /* cache full: leak a copy, best effort */
-    static FontInfo overflow; overflow = fi; return &overflow;
+    if (strncmp(n, "uni", 3) == 0 && strlen(n) == 7) return (int)strtol(n + 3, NULL, 16);
+    return 0;
 }
 
-static double glyph_width_1000(FontInfo *fi, int code) {
-    if (fi->widths && code >= fi->first_char && code <= fi->last_char) {
-        int idx = code - fi->first_char;
-        if (idx >= 0 && idx < fi->nwidths) return fi->widths[idx];
+static const char *unicode_to_name(int u) {
+    if (u == 0x20) return "space";
+    for (size_t i = 0; i < sizeof(glyph_names) / sizeof(glyph_names[0]); i++)
+        if (glyph_names[i].uni == u) return glyph_names[i].name;
+    return NULL;
+}
+
+/* The decoded font program of a /FontFile* entry, as a face owned by the list. */
+static Face *load_face(PdfCtx *ctx, DrawList *dl, PdfObj *fdesc, int depth) {
+    if (!fdesc) return NULL;
+    PdfObj *ff1 = resolve(ctx, dict_get(fdesc, "FontFile"), depth);
+    PdfObj *ff2 = resolve(ctx, dict_get(fdesc, "FontFile2"), depth);
+    PdfObj *ff = ff1 ? ff1 : ff2;
+    if (!ff) {
+        skip_note(dict_get(fdesc, "FontFile3") ? "cff-font" : "font-not-embedded");
+        return NULL;
     }
+    size_t len = 0;
+    uint8_t *dec = decode_stream(ctx, ff, &len, depth);
+    if (!dec) return NULL;
+    Face *f = ff1 ? face_new_type1(dec, len, (int)num_or(ctx, ff1, "Length1", -1, depth),
+                                   (int)num_or(ctx, ff1, "Length2", -1, depth))
+                  : face_new_ttf(dec, len);
+    free(dec);
+    if (!f) { skip_note(ff1 ? "type1-parse-failed" : "truetype-parse-failed"); return NULL; }
+    f->next = dl->faces;
+    dl->faces = f;
+    return f;
+}
+
+static void load_simple_font(PdfCtx *ctx, DrawList *dl, PdfObj *font, FontInfo *fi, int depth) {
+    PdfObj *fc = resolve(ctx, dict_get(font, "FirstChar"), depth);
+    PdfObj *wa = resolve(ctx, dict_get(font, "Widths"), depth);
+    if (fc && fc->type == PO_NUM && fc->num >= 0 && fc->num < 65536) fi->first_char = (int)fc->num;
+    if (wa && wa->type == PO_ARR) {
+        int n = wa->n > 256 ? 256 : wa->n;
+        fi->widths = (double *)arena_alloc(&ctx->arena, sizeof(double) * (size_t)(n > 0 ? n : 1));
+        if (fi->widths) {
+            fi->nwidths = n;
+            for (int i = 0; i < n; i++) {
+                PdfObj *v = resolve(ctx, wa->items[i], depth);
+                fi->widths[i] = (v && v->type == PO_NUM) ? v->num : 0;
+            }
+        }
+    }
+    PdfObj *fdesc = resolve(ctx, dict_get(font, "FontDescriptor"), depth);
+    int flags = 0;
+    if (fdesc) {
+        fi->default_width = num_or(ctx, fdesc, "MissingWidth", 0, depth);
+        flags = (int)num_or(ctx, fdesc, "Flags", 0, depth);
+    }
+    fi->face = load_face(ctx, dl, fdesc, depth);
+    if (!fi->face) {
+        PdfObj *base = dict_get(font, "BaseFont");
+        if (!fdesc && base && base->type == PO_NAME && base->sbuf) {
+            char m[64];
+            snprintf(m, sizeof(m), "font-not-embedded:%.40s", (char *)base->sbuf);
+            skip_note(m);
+        }
+        return;
+    }
+
+    /* /Encoding: a base name, or a dictionary with /BaseEncoding and /Differences */
+    PdfObj *enc = resolve(ctx, dict_get(font, "Encoding"), depth);
+    PdfObj *base = enc, *diff = NULL;
+    if (enc && (enc->type == PO_DICT || enc->type == PO_STREAM)) {
+        base = resolve(ctx, dict_get(enc, "BaseEncoding"), depth);
+        diff = resolve(ctx, dict_get(enc, "Differences"), depth);
+    }
+    const uint16_t *table = NULL;
+    if (base && base->type == PO_NAME && base->sbuf) {
+        const char *n = (const char *)base->sbuf;
+        if (!strcmp(n, "WinAnsiEncoding")) table = enc_winansi;
+        else if (!strcmp(n, "MacRomanEncoding")) table = enc_macroman;
+        else if (!strcmp(n, "StandardEncoding")) table = enc_standard;
+        else skip_note("encoding-unknown");
+    }
+    const char *dname[256] = {0};
+    if (diff && diff->type == PO_ARR) {
+        int code = 0;
+        for (int i = 0; i < diff->n; i++) {
+            PdfObj *v = resolve(ctx, diff->items[i], depth);
+            if (v && v->type == PO_NUM) code = v->num >= 0 && v->num < 256 ? (int)v->num : 256;
+            else if (v && v->type == PO_NAME && code >= 0 && code < 256) dname[code++] = (const char *)v->sbuf;
+        }
+    }
+    Face *f = fi->face;
+    for (int c = 0; c < 256; c++) {
+        int g = -1;
+        if (f->kind == FACE_TYPE1) {
+            const char *n = dname[c];
+            if (!n && table && table[c]) n = unicode_to_name(table[c]);
+            if (!n) n = f->t1->encoding[c];
+            if (!n && enc_standard[c]) n = unicode_to_name(enc_standard[c]);
+            if (n) g = type1_glyph_index(f->t1, n);
+        } else {
+            const Ttf *t = &f->ttf;
+            int u = dname[c] ? name_to_unicode(dname[c]) : table ? table[c] : 0;
+            if (flags & 4) { /* symbolic: the font's own code map comes first */
+                g = ttf_glyph_symbol(t, c);
+                if (!g) g = ttf_glyph_mac(t, c);
+            }
+            if (g <= 0 && u) g = ttf_glyph_unicode(t, (uint32_t)u);
+            if (g <= 0) g = ttf_glyph_symbol(t, c);
+            if (g <= 0) g = ttf_glyph_mac(t, c);
+            if (g <= 0 && !u) g = ttf_glyph_unicode(t, (uint32_t)c);
+            if (g <= 0) g = -1;
+        }
+        fi->gid[c] = g;
+    }
+}
+
+static void load_cid_font(PdfCtx *ctx, DrawList *dl, PdfObj *font, FontInfo *fi, int depth) {
+    fi->two_byte = 1;
+    fi->default_width = 1000;
+    PdfObj *enc = resolve(ctx, dict_get(font, "Encoding"), depth);
+    if (!enc || enc->type != PO_NAME || !enc->sbuf || strncmp((char *)enc->sbuf, "Identity", 8) != 0)
+        skip_note("cid-encoding-not-identity");
+    PdfObj *desc = resolve(ctx, dict_get(font, "DescendantFonts"), depth);
+    PdfObj *d = desc && desc->type == PO_ARR && desc->n > 0 ? resolve(ctx, desc->items[0], depth) : NULL;
+    if (!d) return;
+    fi->default_width = num_or(ctx, d, "DW", 1000, depth);
+    PdfObj *sub = dict_get(d, "Subtype");
+    PdfObj *fdesc = resolve(ctx, dict_get(d, "FontDescriptor"), depth);
+    if (sub && sub->type == PO_NAME && sub->sbuf && !strcmp((char *)sub->sbuf, "CIDFontType2"))
+        fi->face = load_face(ctx, dl, fdesc, depth);
+    else skip_note("cff-font");
+    if (fi->face && fi->face->kind != FACE_TTF) fi->face = NULL;
+
+    PdfObj *map = resolve(ctx, dict_get(d, "CIDToGIDMap"), depth);
+    if (map && map->type == PO_STREAM) {
+        size_t len = 0;
+        uint8_t *dec = decode_stream(ctx, map, &len, depth);
+        if (dec) {
+            if (len > 131072) len = 131072;
+            fi->cid_gid = (uint16_t *)arena_alloc(&ctx->arena, len + 2);
+            if (fi->cid_gid) {
+                fi->ncid_gid = (int)(len / 2);
+                for (int i = 0; i < fi->ncid_gid; i++)
+                    fi->cid_gid[i] = (uint16_t)(dec[2 * i] << 8 | dec[2 * i + 1]);
+            }
+            free(dec);
+        }
+    }
+
+    /* /W: c [w w ...]  or  c1 c2 w */
+    PdfObj *w = resolve(ctx, dict_get(d, "W"), depth);
+    if (w && w->type == PO_ARR) {
+        fi->cid_w = (double *)arena_alloc(&ctx->arena, 65536 * sizeof(double));
+        if (!fi->cid_w) return;
+        for (int i = 0; i < 65536; i++) fi->cid_w[i] = fi->default_width;
+        for (int i = 0; i + 1 < w->n;) {
+            PdfObj *a = resolve(ctx, w->items[i], depth), *b = resolve(ctx, w->items[i + 1], depth);
+            if (!a || !b || a->type != PO_NUM || a->num < 0 || a->num > 65535) break;
+            int c = (int)a->num;
+            if (b->type == PO_ARR) {
+                for (int k = 0; k < b->n && c + k < 65536; k++) {
+                    PdfObj *v = resolve(ctx, b->items[k], depth);
+                    if (v && v->type == PO_NUM) fi->cid_w[c + k] = v->num;
+                }
+                i += 2;
+            } else {
+                PdfObj *v = i + 2 < w->n ? resolve(ctx, w->items[i + 2], depth) : NULL;
+                if (!v || b->type != PO_NUM || v->type != PO_NUM) break;
+                for (int k = c; k <= (int)fmin(b->num, 65535); k++) fi->cid_w[k] = v->num;
+                i += 3;
+            }
+        }
+    }
+}
+
+static FontInfo *get_font_info(PdfCtx *ctx, DrawList *dl, PdfObj *font, int depth) {
+    for (int i = 0; i < ctx->nfonts; i++) if (ctx->fonts[i]->key == font) return ctx->fonts[i];
+    if (ctx->nfonts >= MAX_FONTS) { skip_note("too-many-fonts"); return NULL; }
+    FontInfo *fi = (FontInfo *)arena_alloc(&ctx->arena, sizeof(FontInfo));
+    if (!fi) return NULL;
+    memset(fi, 0, sizeof(*fi));
+    fi->key = font;
+    fi->default_width = 500;
+    PdfObj *subtype = dict_get(font, "Subtype");
+    const char *st = subtype && subtype->type == PO_NAME && subtype->sbuf ? (char *)subtype->sbuf : "";
+    if (!strcmp(st, "Type0")) load_cid_font(ctx, dl, font, fi, depth);
+    else if (!strcmp(st, "Type3")) skip_note("type3-font");
+    else load_simple_font(ctx, dl, font, fi, depth);
+    if (ctx->nfonts >= ctx->cfonts) {
+        int c = ctx->cfonts ? ctx->cfonts * 2 : 16;
+        FontInfo **n = (FontInfo **)realloc(ctx->fonts, (size_t)c * sizeof(*n));
+        assert(n);
+        ctx->fonts = n; ctx->cfonts = c;
+    }
+    ctx->fonts[ctx->nfonts++] = fi;
+    return fi;
+}
+
+static double glyph_width_1000(const FontInfo *fi, int code) {
+    if (fi->two_byte) return fi->cid_w ? fi->cid_w[code & 0xffff] : fi->default_width;
+    int idx = code - fi->first_char;
+    if (fi->widths && idx >= 0 && idx < fi->nwidths) return fi->widths[idx];
     return fi->default_width;
 }
 
-typedef struct { double x, y; } PPt;
+typedef struct { double x, y; int ctrl; } PPt; /* ctrl: a cubic control point */
 typedef struct { PPt *pts; int n, cap; int closed; } SubPathBuilder;
 
 typedef struct {
@@ -1021,46 +1220,42 @@ static void path_new_sub(PathBuilder *pb) {
     pb->nsubs++;
 }
 
-static void path_add_pt(PathBuilder *pb, double x, double y) {
+static void path_add_pt(PdfCtx *ctx, PathBuilder *pb, double x, double y, int ctrl) {
     if (pb->nsubs == 0) path_new_sub(pb);
     SubPathBuilder *s = &pb->subs[pb->nsubs - 1];
-    static int total_pts = 0; /* rough global safety valve, reset isn't critical */
-    if (total_pts > MAX_PATH_POINTS) return;
+    if (ctx->path_points >= MAX_PATH_POINTS) { skip_note("path-too-long"); return; }
     if (s->n >= s->cap) {
         int ncap = s->cap ? s->cap * 2 : 16;
         PPt *np = (PPt *)realloc(s->pts, (size_t)ncap * sizeof(PPt));
         if (!np) return;
         s->pts = np; s->cap = ncap;
     }
-    s->pts[s->n].x = x; s->pts[s->n].y = y; s->n++;
-    total_pts++;
+    s->pts[s->n].x = x; s->pts[s->n].y = y; s->pts[s->n].ctrl = ctrl; s->n++;
+    ctx->path_points++;
 }
 
-static void path_moveto(PathBuilder *pb, double x, double y) {
+static void path_moveto(PdfCtx *ctx, PathBuilder *pb, double x, double y) {
     path_new_sub(pb);
-    path_add_pt(pb, x, y);
+    path_add_pt(ctx, pb, x, y, 0);
     pb->curx = pb->startx = x; pb->cury = pb->starty = y;
 }
-static void path_lineto(PathBuilder *pb, double x, double y) {
-    if (pb->nsubs == 0) path_moveto(pb, pb->curx, pb->cury);
-    path_add_pt(pb, x, y);
+static void path_lineto(PdfCtx *ctx, PathBuilder *pb, double x, double y) {
+    if (pb->nsubs == 0) path_moveto(ctx, pb, pb->curx, pb->cury);
+    path_add_pt(ctx, pb, x, y, 0);
     pb->curx = x; pb->cury = y;
 }
-static void path_curveto(PathBuilder *pb, double x1,double y1,double x2,double y2,double x3,double y3) {
-    double x0 = pb->curx, y0 = pb->cury;
-    const int N = 10;
-    for (int i = 1; i <= N; i++) {
-        double t = (double)i / N, mt = 1 - t;
-        double bx = mt*mt*mt*x0 + 3*mt*mt*t*x1 + 3*mt*t*t*x2 + t*t*t*x3;
-        double by = mt*mt*mt*y0 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y3;
-        path_lineto(pb, bx, by);
-    }
+static void path_curveto(PdfCtx *ctx, PathBuilder *pb, double x1,double y1,double x2,double y2,double x3,double y3) {
+    if (pb->nsubs == 0) path_moveto(ctx, pb, pb->curx, pb->cury);
+    path_add_pt(ctx, pb, x1, y1, 1);
+    path_add_pt(ctx, pb, x2, y2, 1);
+    path_add_pt(ctx, pb, x3, y3, 0);
+    pb->curx = x3; pb->cury = y3;
 }
-static void path_rect(PathBuilder *pb, double x, double y, double w, double h) {
-    path_moveto(pb, x, y);
-    path_lineto(pb, x + w, y);
-    path_lineto(pb, x + w, y + h);
-    path_lineto(pb, x, y + h);
+static void path_rect(PdfCtx *ctx, PathBuilder *pb, double x, double y, double w, double h) {
+    path_moveto(ctx, pb, x, y);
+    path_lineto(ctx, pb, x + w, y);
+    path_lineto(ctx, pb, x + w, y + h);
+    path_lineto(ctx, pb, x, y + h);
     pb->curx = x; pb->cury = y;
 }
 static void path_free(PathBuilder *pb) {
@@ -1076,64 +1271,102 @@ typedef struct {
     int depth;
 } ExecCtx;
 
-static void emit_pt_device(ExecCtx *ec, double ux, double uy, DPoint *out) {
-    out->x = ux;
-    out->y = ec->page_h - uy;
+static uint8_t col255(double v) { return (uint8_t)(v >= 1 ? 255 : v > 0 ? v * 255 + 0.5 : 0); }
+
+static DrawOp new_op(DrawOpType type, double r, double g, double b, const GState *gs) {
+    DrawOp op;
+    memset(&op, 0, sizeof(op));
+    op.type = (uint8_t)type;
+    op.r = col255(r); op.g = col255(g); op.b = col255(b);
+    op.has_clip = (uint8_t)gs->has_clip;
+    op.clip_x0 = (float)gs->clip_x0; op.clip_y0 = (float)gs->clip_y0;
+    op.clip_x1 = (float)gs->clip_x1; op.clip_y1 = (float)gs->clip_y1;
+    return op;
 }
 
-/* Copies a GState's clip (if any) onto a DrawOp, transforming corners from
- * page space -- the clip is stored as-is since it's already tracked in page
- * space (same coordinates emit_pt_device produces). */
-static void apply_clip(DrawOp *op, const GState *gs) {
-    op->has_clip = gs->has_clip;
-    op->clip_x0 = gs->clip_x0; op->clip_y0 = gs->clip_y0;
-    op->clip_x1 = gs->clip_x1; op->clip_y1 = gs->clip_y1;
+static void page_xy(ExecCtx *ec, Mat ctm, double x, double y, float *out) {
+    double dx, dy;
+    mat_apply(ctm, x, y, &dx, &dy);
+    dy = ec->page_h - dy;
+    out[0] = (float)(fabs(dx) < 1e7 ? dx : 0);
+    out[1] = (float)(fabs(dy) < 1e7 ? dy : 0);
 }
 
 static void path_to_fillop(ExecCtx *ec, PathBuilder *pb, Mat ctm, double r, double g, double b, int evenodd,
                             const GState *gs) {
-    if (pb->nsubs == 0) return;
-    FillOp fo; memset(&fo, 0, sizeof(fo));
-    fo.r = (uint8_t)(r * 255 + 0.5); fo.g = (uint8_t)(g * 255 + 0.5); fo.b = (uint8_t)(b * 255 + 0.5);
-    fo.evenodd = evenodd;
-    fo.subs = (SubPath *)calloc((size_t)pb->nsubs, sizeof(SubPath));
-    fo.nsubs = 0;
+    DrawList *dl = ec->dl;
+    DrawOp op = new_op(DRAW_FILL, r, g, b, gs);
+    op.evenodd = (uint8_t)evenodd;
+    op.u.path.verb0 = dl->nverbs;
+    op.u.path.xy0 = dl->nxy;
     for (int i = 0; i < pb->nsubs; i++) {
         SubPathBuilder *s = &pb->subs[i];
         if (s->n < 2) continue;
-        DPoint *pts = (DPoint *)malloc(sizeof(DPoint) * (size_t)s->n);
-        for (int j = 0; j < s->n; j++) {
-            double dx, dy; mat_apply(ctm, s->pts[j].x, s->pts[j].y, &dx, &dy);
-            emit_pt_device(ec, dx, dy, &pts[j]);
+        float q[6];
+        page_xy(ec, ctm, s->pts[0].x, s->pts[0].y, q);
+        drawlist_verb(dl, V_MOVE, q);
+        for (int j = 1; j < s->n;) {
+            if (s->pts[j].ctrl && j + 2 < s->n) {
+                for (int k = 0; k < 3; k++) page_xy(ec, ctm, s->pts[j + k].x, s->pts[j + k].y, q + 2 * k);
+                drawlist_verb(dl, V_CUBIC, q);
+                j += 3;
+            } else {
+                page_xy(ec, ctm, s->pts[j].x, s->pts[j].y, q);
+                drawlist_verb(dl, V_LINE, q);
+                j++;
+            }
         }
-        fo.subs[fo.nsubs].pts = pts;
-        fo.subs[fo.nsubs].npts = s->n;
-        fo.nsubs++;
     }
-    if (fo.nsubs == 0) { free(fo.subs); return; }
-    DrawOp op; op.type = DRAW_FILL; op.u.fill = fo;
-    apply_clip(&op, gs);
-    drawlist_push(ec->dl, op);
+    op.u.path.nverb = dl->nverbs - op.u.path.verb0;
+    if (op.u.path.nverb) drawlist_push(dl, op);
+}
+
+/* One quad per straight segment.  At a joint of the chain the segment is made
+ * half a width longer, which fills the corners of boxes; there are no round or
+ * pointed joins otherwise. */
+static void stroke_segment(ExecCtx *ec, Mat ctm, double x0, double y0, double x1, double y1,
+                           double half, int joint0, int joint1,
+                           double r, double g, double b, const GState *gs) {
+    double dx = x1 - x0, dy = y1 - y0, len = sqrt(dx*dx+dy*dy);
+    if (!(len > 1e-9)) return;
+    double ux = dx / len, uy = dy / len;
+    if (joint0 && (fabs(dx) < 1e-9 || fabs(dy) < 1e-9)) { x0 -= ux * half; y0 -= uy * half; }
+    if (joint1 && (fabs(dx) < 1e-9 || fabs(dy) < 1e-9)) { x1 += ux * half; y1 += uy * half; }
+    double nx = -uy*half, ny = ux*half;
+    PathBuilder quad; path_reset(&quad);
+    path_moveto(ec->ctx, &quad, x0+nx, y0+ny);
+    path_lineto(ec->ctx, &quad, x1+nx, y1+ny);
+    path_lineto(ec->ctx, &quad, x1-nx, y1-ny);
+    path_lineto(ec->ctx, &quad, x0-nx, y0-ny);
+    path_to_fillop(ec, &quad, ctm, r, g, b, 0, gs);
+    path_free(&quad);
 }
 
 static void path_to_strokeops(ExecCtx *ec, PathBuilder *pb, Mat ctm, double lw, double r, double g, double b,
                                const GState *gs) {
-    if (lw <= 0) lw = 1.0;
+    if (lw <= 0) lw = 0.1; /* zero width: the thinnest line the device has */
     double half = lw / 2.0;
     for (int i = 0; i < pb->nsubs; i++) {
         SubPathBuilder *s = &pb->subs[i];
-        for (int j = 0; j + 1 < s->n; j++) {
-            double x0 = s->pts[j].x, y0 = s->pts[j].y, x1 = s->pts[j+1].x, y1 = s->pts[j+1].y;
-            double dx = x1 - x0, dy = y1 - y0, len = sqrt(dx*dx+dy*dy);
-            if (len < 1e-9) continue;
-            double nx = -dy/len*half, ny = dx/len*half;
-            PathBuilder quad; path_reset(&quad);
-            path_moveto(&quad, x0+nx, y0+ny);
-            path_lineto(&quad, x1+nx, y1+ny);
-            path_lineto(&quad, x1-nx, y1-ny);
-            path_lineto(&quad, x0-nx, y0-ny);
-            path_to_fillop(ec, &quad, ctm, r, g, b, 0, gs);
-            path_free(&quad);
+        if (s->n < 2) continue;
+        int closed = fabs(s->pts[0].x - s->pts[s->n-1].x) < 1e-9 && fabs(s->pts[0].y - s->pts[s->n-1].y) < 1e-9;
+        for (int j = 0; j + 1 < s->n;) {
+            if (s->pts[j+1].ctrl && j + 3 < s->n) {
+                PPt *p = &s->pts[j];
+                double px = p[0].x, py = p[0].y;
+                for (int k = 1; k <= 16; k++) {
+                    double t = k / 16.0, u = 1 - t;
+                    double x = u*u*u*p[0].x + 3*u*u*t*p[1].x + 3*u*t*t*p[2].x + t*t*t*p[3].x;
+                    double y = u*u*u*p[0].y + 3*u*u*t*p[1].y + 3*u*t*t*p[2].y + t*t*t*p[3].y;
+                    stroke_segment(ec, ctm, px, py, x, y, half, 0, 0, r, g, b, gs);
+                    px = x; py = y;
+                }
+                j += 3;
+            } else {
+                stroke_segment(ec, ctm, s->pts[j].x, s->pts[j].y, s->pts[j+1].x, s->pts[j+1].y, half,
+                               j > 0 || closed, j + 2 < s->n || closed, r, g, b, gs);
+                j++;
+            }
         }
     }
 }
@@ -1180,8 +1413,10 @@ static void apply_pending_clip(ExecCtx *ec, GState *gs, PathBuilder *pb) {
         for (int j = 0; j < sp->n; j++) {
             double dx, dy; mat_apply(gs->ctm, sp->pts[j].x, sp->pts[j].y, &dx, &dy);
             dy = ec->page_h - dy; /* match emit_pt_device's y-flip into page space */
-            if (dx < minx) minx = dx; if (dx > maxx) maxx = dx;
-            if (dy < miny) miny = dy; if (dy > maxy) maxy = dy;
+            if (dx < minx) minx = dx;
+            if (dx > maxx) maxx = dx;
+            if (dy < miny) miny = dy;
+            if (dy > maxy) maxy = dy;
         }
     }
     if (maxx <= minx || maxy <= miny) return;
@@ -1246,14 +1481,10 @@ static void draw_image_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
     mat_apply(gs.ctm, 0, 1, &xs[3], &ys[3]);
     double x0=xs[0],x1=xs[0],y0=ys[0],y1=ys[0];
     for (int i=1;i<4;i++){ if(xs[i]<x0)x0=xs[i]; if(xs[i]>x1)x1=xs[i]; if(ys[i]<y0)y0=ys[i]; if(ys[i]>y1)y1=ys[i]; }
-    ImageOp im; im.w = iw; im.h = ih; im.rgb = rgb;
-    DPoint p0, p1;
-    emit_pt_device(ec, x0, y0, &p0);
-    emit_pt_device(ec, x1, y1, &p1);
-    im.x0 = p0.x < p1.x ? p0.x : p1.x; im.x1 = p0.x < p1.x ? p1.x : p0.x;
-    im.y0 = p0.y < p1.y ? p0.y : p1.y; im.y1 = p0.y < p1.y ? p1.y : p0.y;
-    DrawOp op; op.type = DRAW_IMAGE; op.u.image = im;
-    apply_clip(&op, &gs);
+    DrawOp op = new_op(DRAW_IMAGE, 0, 0, 0, &gs);
+    op.u.image.x0 = (float)x0; op.u.image.x1 = (float)x1;
+    op.u.image.y0 = (float)(ec->page_h - y1); op.u.image.y1 = (float)(ec->page_h - y0);
+    op.u.image.w = iw; op.u.image.h = ih; op.u.image.rgb = rgb;
     drawlist_push(ec->dl, op);
 }
 
@@ -1280,86 +1511,39 @@ static void draw_form_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
     ec->resources = saved_res;
 }
 
-/* Returns the real glyph outline for `code` if this font has an embedded
- * Type1 program and the code maps to a glyph in it, building and caching
- * it on first use. NULL if there is no such outline (caller should then
- * fall back to a box, or draw nothing for whitespace). */
-static T1Outline *get_glyph_outline_cached(FontInfo *fi, int code) {
-    if (!fi->t1 || code < 0 || code > 255) return NULL;
-    if (fi->glyph_tried[code]) return fi->glyph_cache[code];
-    fi->glyph_tried[code] = 1;
-    const char *name = fi->t1->encoding[code];
-    if (!name) return NULL;
-    T1Outline o;
-    if (type1_get_glyph_outline(fi->t1, name, &o) != 0 || o.ncontours == 0) {
-        type1_free_outline(&o);
-        return NULL;
-    }
-    T1Outline *copy = (T1Outline *)malloc(sizeof(T1Outline));
-    *copy = o;
-    fi->glyph_cache[code] = copy;
-    return copy;
-}
-
-/* Draws one glyph's real outline, transformed by the font matrix (glyph
- * space -> 1-em text space) and then by `trm` (text space -> device). */
-static void draw_glyph_outline(ExecCtx *ec, Type1Font *t1, T1Outline *o, Mat trm,
-                                double r, double g, double b, const GState *gs) {
-    Mat fm = { t1->font_matrix[0], t1->font_matrix[1], t1->font_matrix[2],
-               t1->font_matrix[3], t1->font_matrix[4], t1->font_matrix[5] };
-    Mat full = mat_mul(fm, trm);
-    FillOp fo; memset(&fo, 0, sizeof(fo));
-    fo.r = (uint8_t)(r * 255 + 0.5); fo.g = (uint8_t)(g * 255 + 0.5); fo.b = (uint8_t)(b * 255 + 0.5);
-    fo.evenodd = 0;
-    fo.subs = (SubPath *)calloc((size_t)o->ncontours, sizeof(SubPath));
-    fo.nsubs = 0;
-    for (int i = 0; i < o->ncontours; i++) {
-        int n = o->contours[i].n;
-        if (n < 2) continue;
-        DPoint *pts = (DPoint *)malloc(sizeof(DPoint) * (size_t)n);
-        for (int j = 0; j < n; j++) {
-            double dx, dy; mat_apply(full, o->contours[i].pts[j].x, o->contours[i].pts[j].y, &dx, &dy);
-            emit_pt_device(ec, dx, dy, &pts[j]);
-        }
-        fo.subs[fo.nsubs].pts = pts;
-        fo.subs[fo.nsubs].npts = n;
-        fo.nsubs++;
-    }
-    if (fo.nsubs == 0) { free(fo.subs); return; }
-    DrawOp op; op.type = DRAW_FILL; op.u.fill = fo;
-    apply_clip(&op, gs);
-    drawlist_push(ec->dl, op);
-}
-
 static void show_text(ExecCtx *ec, GState *gs, Mat *Tm, const uint8_t *s, int slen) {
     if (!gs->font) { skip_note("text-no-font"); return; }
-    FontInfo *fi = get_font_info(ec->ctx, gs->font, ec->depth);
-    for (int i = 0; i < slen; i++) {
-        int code = s[i];
+    FontInfo *fi = get_font_info(ec->ctx, ec->dl, gs->font, ec->depth);
+    if (!fi) return;
+    if (gs->Tr == 1 || gs->Tr == 2) skip_note("text-outline-stroke");
+    int step = fi->two_byte ? 2 : 1;
+    for (int i = 0; i + step <= slen; i += step) {
+        int code = fi->two_byte ? s[i] << 8 | s[i + 1] : s[i];
         double w0 = glyph_width_1000(fi, code) / 1000.0;
-        int is_space = (code == 32);
-        if (!is_space && w0 > 0.0005 && gs->Tr != 3 /* invisible */) {
+        if (gs->Tr != 3 /* invisible */) {
             Mat scale = { gs->Tfs * gs->Tz, 0, 0, gs->Tfs, 0, gs->Trise };
             Mat trm = mat_mul(scale, mat_mul(*Tm, gs->ctm));
-            T1Outline *outline = get_glyph_outline_cached(fi, code);
-            if (outline) {
-                draw_glyph_outline(ec, fi->t1, outline, trm, gs->fill_r, gs->fill_g, gs->fill_b, gs);
-            } else {
-                /* no real outline available (no embedded Type1, or code not
-                 * mapped) -- fall back to the box placeholder so position
-                 * is still shown. */
-                double bx0 = 0.08 * w0, bx1 = w0 * 0.86;
-                double by0 = 0.0, by1 = 0.62;
+            if (fi->face) {
+                int gid = !fi->two_byte ? fi->gid[code]
+                          : fi->cid_gid ? (code < fi->ncid_gid ? fi->cid_gid[code] : 0) : code;
+                if (gid >= 0) {
+                    DrawOp op = new_op(DRAW_GLYPH, gs->fill_r, gs->fill_g, gs->fill_b, gs);
+                    op.u.glyph.face = fi->face;
+                    op.u.glyph.gid = gid;
+                    float *m = op.u.glyph.m;
+                    m[0] = (float)trm.a; m[1] = (float)-trm.b; m[2] = (float)trm.c; m[3] = (float)-trm.d;
+                    m[4] = (float)trm.e; m[5] = (float)(ec->page_h - trm.f);
+                    drawlist_push(ec->dl, op);
+                }
+            } else if (code != 32 && w0 > 0.0005) {
+                /* no outlines: a box shows where the letter belongs */
                 PathBuilder pb; path_reset(&pb);
-                path_moveto(&pb, bx0, by0);
-                path_lineto(&pb, bx1, by0);
-                path_lineto(&pb, bx1, by1);
-                path_lineto(&pb, bx0, by1);
+                path_rect(ec->ctx, &pb, 0.08 * w0, 0.0, 0.78 * w0, 0.62);
                 path_to_fillop(ec, &pb, trm, gs->fill_r, gs->fill_g, gs->fill_b, 0, gs);
                 path_free(&pb);
             }
         }
-        double tx = (w0 * gs->Tfs + gs->Tc + (is_space ? gs->Tw : 0)) * gs->Tz;
+        double tx = (w0 * gs->Tfs + gs->Tc + (!fi->two_byte && code == 32 ? gs->Tw : 0)) * gs->Tz;
         Mat adv = { 1, 0, 0, 1, tx, 0 };
         *Tm = mat_mul(adv, *Tm);
     }
@@ -1424,16 +1608,22 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
                 gs.fill_r=gs.fill_g=gs.fill_b=opnum(&ops,0);
             } else skip_note("pattern-color");
         }
-        else if (!strcmp(kw, "SC") || !strcmp(kw, "SCN")) { /* stroke color, same idea, not tracked further */ }
+        else if (!strcmp(kw, "SC") || !strcmp(kw, "SCN")) {
+            if (ops.n >= 3 && ops.vals[ops.n-1]->type==PO_NUM) {
+                gs.stroke_r=opnum(&ops,2); gs.stroke_g=opnum(&ops,1); gs.stroke_b=opnum(&ops,0);
+            } else if (ops.n >= 1 && ops.vals[ops.n-1]->type==PO_NUM) {
+                gs.stroke_r=gs.stroke_g=gs.stroke_b=opnum(&ops,0);
+            } else skip_note("pattern-color");
+        }
         else if (!strcmp(kw, "cs") || !strcmp(kw, "CS")) { /* colorspace select; ignored, sc/scn give raw numbers */ }
-        else if (!strcmp(kw, "m")) { path_moveto(&pb, opnum(&ops,1), opnum(&ops,0)); }
-        else if (!strcmp(kw, "l")) { path_lineto(&pb, opnum(&ops,1), opnum(&ops,0)); }
-        else if (!strcmp(kw, "c")) { path_curveto(&pb, opnum(&ops,5),opnum(&ops,4),opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0)); }
-        else if (!strcmp(kw, "v")) { path_curveto(&pb, pb.curx,pb.cury,opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0)); }
-        else if (!strcmp(kw, "y")) { path_curveto(&pb, opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0),opnum(&ops,1),opnum(&ops,0)); }
-        else if (!strcmp(kw, "h")) { if (pb.nsubs>0) path_lineto(&pb, pb.startx, pb.starty); }
+        else if (!strcmp(kw, "m")) { path_moveto(ec->ctx, &pb, opnum(&ops,1), opnum(&ops,0)); }
+        else if (!strcmp(kw, "l")) { path_lineto(ec->ctx, &pb, opnum(&ops,1), opnum(&ops,0)); }
+        else if (!strcmp(kw, "c")) { path_curveto(ec->ctx, &pb, opnum(&ops,5),opnum(&ops,4),opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0)); }
+        else if (!strcmp(kw, "v")) { path_curveto(ec->ctx, &pb, pb.curx,pb.cury,opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0)); }
+        else if (!strcmp(kw, "y")) { path_curveto(ec->ctx, &pb, opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0),opnum(&ops,1),opnum(&ops,0)); }
+        else if (!strcmp(kw, "h")) { if (pb.nsubs>0) path_lineto(ec->ctx, &pb, pb.startx, pb.starty); }
         else if (!strcmp(kw, "re")) {
-            path_rect(&pb, opnum(&ops,3), opnum(&ops,2), opnum(&ops,1), opnum(&ops,0));
+            path_rect(ec->ctx, &pb, opnum(&ops,3), opnum(&ops,2), opnum(&ops,1), opnum(&ops,0));
         }
         else if (!strcmp(kw, "f") || !strcmp(kw, "F") || !strcmp(kw, "f*")) {
             path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, kw[strlen(kw)-1]=='*', &gs);
@@ -1441,13 +1631,13 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
             path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "S") || !strcmp(kw, "s")) {
-            if (kw[0]=='s' && pb.nsubs>0) path_lineto(&pb, pb.startx, pb.starty);
+            if (kw[0]=='s' && pb.nsubs>0) path_lineto(ec->ctx, &pb, pb.startx, pb.starty);
             path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
             if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
             path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "B") || !strcmp(kw, "B*") || !strcmp(kw, "b") || !strcmp(kw, "b*")) {
-            if (kw[0]=='b' && pb.nsubs>0) path_lineto(&pb, pb.startx, pb.starty);
+            if (kw[0]=='b' && pb.nsubs>0) path_lineto(ec->ctx, &pb, pb.startx, pb.starty);
             path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, strchr(kw,'*')!=NULL, &gs);
             path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
             if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
@@ -1547,7 +1737,10 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
             p = q + 2 <= b.len ? q + 2 : b.len;
         }
         else if (!strcmp(kw, "BMC") || !strcmp(kw, "BDC") || !strcmp(kw, "EMC") || !strcmp(kw, "MP") || !strcmp(kw, "DP")) { }
-        else if (!strcmp(kw, "d") || !strcmp(kw, "J") || !strcmp(kw, "j") || !strcmp(kw, "M") ||
+        else if (!strcmp(kw, "d")) {
+            if (ops.n >= 2 && ops.vals[ops.n-2]->type == PO_ARR && ops.vals[ops.n-2]->n > 0) skip_note("dash-pattern");
+        }
+        else if (!strcmp(kw, "J") || !strcmp(kw, "j") || !strcmp(kw, "M") ||
                  !strcmp(kw, "ri") || !strcmp(kw, "i") || !strcmp(kw, "d0") || !strcmp(kw, "d1")) { }
         else { skip_note(kw); }
         ops.n = 0;
@@ -1560,7 +1753,6 @@ int pdf_read_page(const uint8_t *buf, size_t len, int page_num, DrawList *out) {
     PdfCtx ctx; memset(&ctx, 0, sizeof(ctx));
     ctx.buf.buf = buf; ctx.buf.len = len;
     arena_init(&ctx.arena);
-    g_font_cache_n = 0;
 
     size_t tail = len > 2048 ? len - 2048 : 0;
     long startxref = -1;
@@ -1597,7 +1789,7 @@ int pdf_read_page(const uint8_t *buf, size_t len, int page_num, DrawList *out) {
     double pw = mb[2]-mb[0], ph = mb[3]-mb[1];
     if (pw <= 0 || pw > 20000) pw = 612;
     if (ph <= 0 || ph > 20000) ph = 792;
-    out->page_w = pw; out->page_h = ph;
+    out->page_w = (float)pw; out->page_h = (float)ph;
 
     PdfObj *contents = resolve(&ctx, dict_get(page, "Contents"), 0);
     uint8_t *combined = NULL; size_t combined_len = 0, combined_cap = 0;
@@ -1636,16 +1828,7 @@ int pdf_read_page(const uint8_t *buf, size_t len, int page_num, DrawList *out) {
     else skip_note("page-no-content");
 
     free(combined);
-    for (int i = 0; i < g_font_cache_n; i++) {
-        free(g_font_cache[i].info.widths);
-        type1_free(g_font_cache[i].info.t1);
-        for (int c = 0; c < 256; c++) {
-            if (g_font_cache[i].info.glyph_cache[c]) {
-                type1_free_outline(g_font_cache[i].info.glyph_cache[c]);
-                free(g_font_cache[i].info.glyph_cache[c]);
-            }
-        }
-    }
+    free(ctx.fonts);
     arena_free(&ctx.arena);
     free(ctx.xref);
     free(ctx.cache);

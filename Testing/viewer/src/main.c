@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "io.h"
 #include "drawlist.h"
@@ -38,11 +39,27 @@ static int read_whole_image(const uint8_t *buf, size_t len, DrawList *out) {
         drawlist_init(out, 1, 1);
         return 1;
     }
-    drawlist_init(out, w, h);
-    ImageOp im; im.x0 = 0; im.y0 = 0; im.x1 = w; im.y1 = h; im.w = w; im.h = h; im.rgb = rgb;
-    DrawOp op; op.type = DRAW_IMAGE; op.u.image = im;
+    drawlist_init(out, (float)w, (float)h);
+    DrawOp op;
+    memset(&op, 0, sizeof(op));
+    op.type = DRAW_IMAGE;
+    op.u.image.x1 = (float)w; op.u.image.y1 = (float)h;
+    op.u.image.w = w; op.u.image.h = h; op.u.image.rgb = rgb;
     drawlist_push(out, op);
     return 0;
+}
+
+#define DEFAULT_GAMMA 1.0f
+
+static double now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+}
+
+static float env_num(const char *name, float fallback) {
+    const char *v = getenv(name);
+    return v ? (float)atof(v) : fallback;
 }
 
 int main(int argc, char **argv) {
@@ -68,6 +85,7 @@ int main(int argc, char **argv) {
 
     DrawList dl;
     int rc;
+    double t0 = now_ms();
     if (is_pdf(buf, len)) {
         rc = pdf_read_page(buf, len, page, &dl);
     } else if (is_png(buf, len) || is_jpeg(buf, len)) {
@@ -78,10 +96,23 @@ int main(int argc, char **argv) {
         rc = 1;
     }
     free(buf);
+    double t1 = now_ms();
 
     uint8_t *rgb = (uint8_t *)malloc((size_t)width * height * 3);
     if (!rgb) { fprintf(stderr, "out of memory\n"); drawlist_free(&dl); return 1; }
-    painter_render(&dl, rgb, width, height);
+    PaintOptions opt = { env_num("VIEW_GAMMA", DEFAULT_GAMMA), env_num("VIEW_HINT", 1) != 0 };
+    Painter *painter = painter_new(opt);
+    painter_render(painter, &dl, rgb, width, height, NULL);
+    double t2 = now_ms();
+    painter_render(painter, &dl, rgb, width, height, NULL);
+    double t3 = now_ms();
+    if (getenv("VIEW_TIME")) {
+        int letters = 0;
+        for (int i = 0; i < dl.n; i++) letters += dl.ops[i].type == DRAW_GLYPH;
+        fprintf(stderr, "read %.2f ms, paint %.2f ms, paint again %.2f ms, first %.2f ms, letters %d\n",
+                t1 - t0, t2 - t1, t3 - t2, t2 - t0, letters);
+    }
+    painter_free(painter);
     drawlist_free(&dl);
 
     char rawpath[4200], pngpath[4200];

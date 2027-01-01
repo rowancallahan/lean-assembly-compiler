@@ -12,7 +12,7 @@
 
 /* Reads the whole file at `path` into a freshly malloc'd buffer.
  * On success returns 0, sets *buf (caller must free) and *len.
- * On failure returns nonzero and leaves *buf/*len untouched. */
+ * On failure returns nonzero and leaves buf and len untouched. */
 int read_all(char const *path, uint8_t **buf, size_t *len);
 
 /* Writes `len` bytes of `data` to the file at `path`, creating/truncating

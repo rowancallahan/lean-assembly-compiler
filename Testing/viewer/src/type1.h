@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "raster.h"
 
 typedef struct {
     char *name;
@@ -33,10 +34,6 @@ typedef struct {
     double font_matrix[6];
 } Type1Font;
 
-typedef struct { double x, y; } T1Pt;
-typedef struct { T1Pt *pts; int n; } T1Contour;
-typedef struct { T1Contour *contours; int ncontours; } T1Outline;
-
 /* Parses a Type 1 font program (the fully-decoded bytes of a /FontFile
  * stream: Length1 bytes of cleartext, then Length2 bytes of eexec-
  * encrypted private dict, then Length3 trailing zeros). Returns a
@@ -44,11 +41,9 @@ typedef struct { T1Contour *contours; int ncontours; } T1Outline;
 Type1Font *type1_parse(const uint8_t *data, size_t len, int length1, int length2);
 void type1_free(Type1Font *f);
 
-/* Builds the flattened outline (already Bezier-flattened into short
- * line segments) for one glyph name. Returns 0 and fills *out on
- * success (free with type1_free_outline); nonzero if the glyph name
- * isn't in this font or its charstring could not be interpreted. */
-int type1_get_glyph_outline(Type1Font *f, const char *name, T1Outline *out);
-void type1_free_outline(T1Outline *o);
+/* Index of the glyph with this name, or -1. */
+int type1_glyph_index(const Type1Font *f, const char *name);
+/* Adds the glyph's outline, in glyph units (y up), to the path. */
+void type1_outline(Type1Font *f, int gid, Path *p);
 
 #endif

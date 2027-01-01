@@ -1,209 +1,335 @@
 #include "painter.h"
+#include <assert.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
+
+#define SUB 4                    /* horizontal sub-pixel positions */
+#define SLOTS (1u << 14)         /* cache slots */
+#define CACHE_BYTES (16u << 20)  /* coverage bytes before the cache is emptied */
+#define MAX_GLYPH_PX 512         /* larger letters are not cached */
+#define HINT_MAX_XH 14.0f        /* hint x-heights up to this many pixels */
 
 typedef struct {
-    double scale, ox, oy; /* page-space (x,y) -> canvas: x*scale+ox, y*scale+oy */
-} Xform;
+    const Face *face;
+    int gid;
+    float a, b, c, d;
+    uint8_t fx, fy;
+    int16_t left, top, w, h;
+    uint32_t off;
+} Glyph;
 
-static void xform_pt(const Xform *t, double x, double y, double *ox, double *oy) {
-    *ox = x * t->scale + t->ox;
-    *oy = y * t->scale + t->oy;
+struct Painter {
+    PaintOptions opt;
+    uint16_t to[256];
+    uint8_t from[4096];
+    Glyph slot[SLOTS];
+    uint8_t *bytes;
+    size_t used;
+    unsigned count;
+    float *acc;
+    size_t nacc;
+    uint8_t *cov;
+    size_t ncov;
+};
+
+Painter *painter_new(PaintOptions o) {
+    assert(o.gamma >= 1.0f && o.gamma <= 3.0f);
+    Painter *p = calloc(1, sizeof(Painter));
+    assert(p);
+    p->opt = o;
+    p->bytes = malloc(CACHE_BYTES);
+    assert(p->bytes);
+    for (int i = 0; i < 256; i++)
+        p->to[i] = (uint16_t)lrintf(4095.0f * powf((float)i / 255.0f, o.gamma));
+    for (int i = 0; i < 4096; i++)
+        p->from[i] = (uint8_t)lrintf(255.0f * powf((float)i / 4095.0f, 1.0f / o.gamma));
+    return p;
 }
 
-/* Canvas-space (pixel) clip bounds, already clamped to the raster; x1/y1
- * exclusive. {0,0,w,h} (i.e. INT_MIN/INT_MAX-free, just the raster itself)
- * means "no clip". */
-typedef struct { int x0, y0, x1, y1; } PixRect;
-
-static PixRect clip_to_pixrect(const DrawOp *op, const Xform *t, int w, int h) {
-    PixRect r = { 0, 0, w, h };
-    if (!op->has_clip) return r;
-    double ax, ay, bx, by;
-    xform_pt(t, op->clip_x0, op->clip_y0, &ax, &ay);
-    xform_pt(t, op->clip_x1, op->clip_y1, &bx, &by);
-    double xlo = ax < bx ? ax : bx, xhi = ax < bx ? bx : ax;
-    double ylo = ay < by ? ay : by, yhi = ay < by ? by : ay;
-    int ix0 = (int)floor(xlo), ix1 = (int)ceil(xhi);
-    int iy0 = (int)floor(ylo), iy1 = (int)ceil(yhi);
-    if (ix0 > r.x0) r.x0 = ix0;
-    if (iy0 > r.y0) r.y0 = iy0;
-    if (ix1 < r.x1) r.x1 = ix1;
-    if (iy1 < r.y1) r.y1 = iy1;
-    if (r.x1 < r.x0) r.x1 = r.x0;
-    if (r.y1 < r.y0) r.y1 = r.y0;
-    return r;
+void painter_free(Painter *p) {
+    if (!p) return;
+    free(p->bytes); free(p->acc); free(p->cov); free(p);
 }
 
-typedef struct {
-    double x;
-    int dir;
-} Crossing;
-
-/* A generous cap on crossings collected for one scanline; malformed/huge
- * polygons just get fewer crossings rather than unbounded memory. */
-#define MAX_CROSSINGS 8192
-
-static int cmp_crossing(const void *a, const void *b) {
-    double xa = ((const Crossing *)a)->x, xb = ((const Crossing *)b)->x;
-    if (xa < xb) return -1;
-    if (xa > xb) return 1;
-    return 0;
+void painter_flush(Painter *p) {
+    memset(p->slot, 0, sizeof(p->slot));
+    p->used = 0;
+    p->count = 0;
 }
 
-static void put_px(uint8_t *rgb, int w, int h, int x, int y, uint8_t r, uint8_t g, uint8_t b) {
-    if (x < 0 || x >= w || y < 0 || y >= h) return;
-    uint8_t *p = rgb + ((size_t)y * w + x) * 3;
-    p[0] = r; p[1] = g; p[2] = b;
+static void scratch(Painter *p, int w, int h) {
+    size_t na = raster_cells(w, h), nc = (size_t)w * (size_t)h;
+    if (na > p->nacc) { p->acc = realloc(p->acc, na * sizeof(float)); assert(p->acc); p->nacc = na; }
+    if (nc > p->ncov) { p->cov = realloc(p->cov, nc); assert(p->cov); p->ncov = nc; }
 }
 
-/* alpha-blends (r,g,b) over the existing pixel, alpha in [0,1] */
-static void blend_px(uint8_t *rgb, int w, int h, int x, int y, uint8_t r, uint8_t g, uint8_t b, double alpha) {
-    if (x < 0 || x >= w || y < 0 || y >= h) return;
-    if (alpha <= 0) return;
-    if (alpha > 1) alpha = 1;
-    uint8_t *p = rgb + ((size_t)y * w + x) * 3;
-    p[0] = (uint8_t)(r * alpha + p[0] * (1.0 - alpha) + 0.5);
-    p[1] = (uint8_t)(g * alpha + p[1] * (1.0 - alpha) + 0.5);
-    p[2] = (uint8_t)(b * alpha + p[2] * (1.0 - alpha) + 0.5);
+/* Lays coverage `cov` (w x h, its top left at x, y) in colour over the picture. */
+static void composite(const Painter *p, uint8_t *rgb, int W, PixRect clip,
+                      const uint8_t *cov, int x, int y, int w, int h, const uint8_t *col) {
+    int x0 = x > clip.x0 ? x : clip.x0, x1 = x + w < clip.x1 ? x + w : clip.x1;
+    int y0 = y > clip.y0 ? y : clip.y0, y1 = y + h < clip.y1 ? y + h : clip.y1;
+    uint32_t fr = p->to[col[0]], fg = p->to[col[1]], fb = p->to[col[2]];
+    for (int j = y0; j < y1; j++) {
+        const uint8_t *c = cov + (size_t)(j - y) * (size_t)w + (x0 - x);
+        uint8_t *d = rgb + ((size_t)j * (size_t)W + (size_t)x0) * 3;
+        for (int i = x0; i < x1; i++, c++, d += 3) {
+            uint32_t a = *c;
+            if (a == 0) continue;
+            if (a == 255) { d[0] = col[0]; d[1] = col[1]; d[2] = col[2]; continue; }
+            uint32_t na = 255 - a;
+            d[0] = p->from[(p->to[d[0]] * na + fr * a + 127) / 255];
+            d[1] = p->from[(p->to[d[1]] * na + fg * a + 127) / 255];
+            d[2] = p->from[(p->to[d[2]] * na + fb * a + 127) / 255];
+        }
+    }
 }
 
-/* Vertical supersampling factor: each pixel row is sampled at this many
- * sub-scanlines, each contributing 1/SS_Y of the row's coverage. Combined
- * with exact (non-rounded) horizontal span coverage per sub-scanline, this
- * means a shape of ANY width/orientation that genuinely overlaps a pixel
- * leaves some fractional mark there -- no span can round away to nothing,
- * unlike a naive hit-test rasterizer (see git history: a hard-edged scanline
- * fill lost sub-pixel-wide strokes completely, in whichever axis the stroke
- * was thin on, e.g. the crossbar of "+" or one line of "="). */
-#define SS_Y 4
+/* ---- letters ---- */
 
-/* Adds `weight` coverage to cov[] for the continuous span [s0,s1) (canvas
- * x-coordinates), splitting it across whatever integer pixel columns it
- * overlaps, each getting its exact fractional overlap times weight. */
-static void accumulate_span(float *cov, int w, double s0, double s1, double weight) {
-    if (s1 <= s0) return;
-    if (s0 < 0) s0 = 0;
-    if (s1 > w) s1 = w;
-    if (s1 <= s0) return;
-    int ix0 = (int)floor(s0), ix1 = (int)floor(s1);
-    if (ix1 >= w) ix1 = w - 1;
-    if (ix0 == ix1) {
-        cov[ix0] += (float)((s1 - s0) * weight);
+static uint32_t hash(const Glyph *k) {
+    uint32_t h = 2166136261u;
+    uint32_t w[7];
+    w[0] = (uint32_t)(uintptr_t)k->face;
+    w[1] = (uint32_t)k->gid;
+    memcpy(&w[2], &k->a, 4); memcpy(&w[3], &k->b, 4);
+    memcpy(&w[4], &k->c, 4); memcpy(&w[5], &k->d, 4);
+    w[6] = (uint32_t)k->fx | (uint32_t)k->fy << 8;
+    for (int i = 0; i < 7; i++) h = (h ^ w[i]) * 16777619u;
+    return h;
+}
+
+static int same(const Glyph *s, const Glyph *k) {
+    return s->face == k->face && s->gid == k->gid && s->a == k->a && s->b == k->b &&
+           s->c == k->c && s->d == k->d && s->fx == k->fx && s->fy == k->fy;
+}
+
+static void draw_glyph(Painter *p, uint8_t *rgb, int W, PixRect clip,
+                       const Face *face, int gid, const float *m, const uint8_t *col) {
+    Glyph k;
+    memset(&k, 0, sizeof(k));
+    k.face = face; k.gid = gid;
+    k.a = m[0]; k.b = m[1]; k.c = m[2]; k.d = m[3];
+    float e = m[4], f = m[5];
+    if (!(fabsf(k.a) < 1e5f && fabsf(k.b) < 1e5f && fabsf(k.c) < 1e5f && fabsf(k.d) < 1e5f &&
+          fabsf(e) < 1e6f && fabsf(f) < 1e6f)) return;
+    int upright = fabsf(k.b) < 1e-4f && fabsf(k.c) < 1e-4f;
+    if (upright && p->opt.hint && face->xheight > 0) {
+        float xh = face->xheight * fabsf(k.d);
+        if (xh >= 3 && xh <= HINT_MAX_XH) {
+            float s = roundf(xh) / xh;
+            if (s > 0.9f && s < 1.12f) k.d *= s;
+        }
+    }
+    float qx = floorf(e * SUB + 0.5f);
+    int px = (int)floorf(qx / SUB);
+    k.fx = (uint8_t)((int)qx - px * SUB);
+    int py;
+    if (upright) {                 /* baseline on a whole pixel row */
+        py = (int)floorf(f + 0.5f);
+    } else {
+        float qy = floorf(f * SUB + 0.5f);
+        py = (int)floorf(qy / SUB);
+        k.fy = (uint8_t)((int)qy - py * SUB);
+    }
+
+    uint32_t h = hash(&k) & (SLOTS - 1);
+    while (p->slot[h].face) {
+        Glyph *s = &p->slot[h];
+        if (same(s, &k)) {
+            composite(p, rgb, W, clip, p->bytes + s->off, px + s->left, py + s->top, s->w, s->h, col);
+            return;
+        }
+        h = (h + 1) & (SLOTS - 1);
+    }
+
+    float ox = (float)k.fx / SUB, oy = (float)k.fy / SUB;
+    Path path;
+    /* em units are y up, pixels y down: the matrix already flips */
+    face_outline(face, gid, k.a, k.b, k.c, k.d, ox, oy, NULL, &path);
+    if (!(path.x1 > path.x0) || !(path.y1 > path.y0)) return;
+    float fl = floorf(path.x0), ft = floorf(path.y0);
+    float fw = ceilf(path.x1) - fl, fh = ceilf(path.y1) - ft;
+    if (!(fw <= 4 * MAX_GLYPH_PX && fh <= 4 * MAX_GLYPH_PX && fabsf(fl) < 30000 && fabsf(ft) < 30000))
         return;
+    int w = (int)fw, gh = (int)fh;
+    scratch(p, w, gh);
+    Raster r;
+    raster_init(&r, p->acc, w, gh);
+    face_outline(face, gid, k.a, k.b, k.c, k.d, ox - fl, oy - ft, &r, &path);
+    raster_resolve(&r, p->cov, w, 0);
+    composite(p, rgb, W, clip, p->cov, px + (int)fl, py + (int)ft, w, gh, col);
+
+    if (w > MAX_GLYPH_PX || gh > MAX_GLYPH_PX) return;
+    size_t n = (size_t)w * (size_t)gh;
+    if (p->used + n > CACHE_BYTES || p->count > SLOTS / 2) {
+        painter_flush(p);
+        h = hash(&k) & (SLOTS - 1);
     }
-    cov[ix0] += (float)((ix0 + 1 - s0) * weight);
-    for (int x = ix0 + 1; x < ix1; x++) cov[x] += (float)weight;
-    if (ix1 >= 0 && ix1 < w) cov[ix1] += (float)((s1 - ix1) * weight);
+    k.left = (int16_t)fl; k.top = (int16_t)ft; k.w = (int16_t)w; k.h = (int16_t)gh;
+    k.off = (uint32_t)p->used;
+    memcpy(p->bytes + p->used, p->cov, n);
+    p->used += n;
+    p->count++;
+    p->slot[h] = k;
 }
 
-static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, int h, float *cov,
-                          PixRect clip) {
-    /* bounding box in canvas space, clipped to the raster and the clip rect */
-    double miny = 1e30, maxy = -1e30;
-    for (int s = 0; s < f->nsubs; s++) {
-        for (int i = 0; i < f->subs[s].npts; i++) {
-            double cx, cy;
-            xform_pt(t, f->subs[s].pts[i].x, f->subs[s].pts[i].y, &cx, &cy);
-            if (cy < miny) miny = cy;
-            if (cy > maxy) maxy = cy;
+/* ---- paths ---- */
+
+typedef struct { float s, ox, oy; } View;
+
+/* A path that is one axis-aligned rectangle: its corners. */
+static int as_rect(const DrawList *dl, const DrawOp *op, float *x0, float *y0, float *x1, float *y1) {
+    int nv = op->u.path.nverb;
+    if (nv != 4 && nv != 5) return 0;
+    const uint8_t *v = dl->verbs + op->u.path.verb0;
+    const float *q = dl->xy + op->u.path.xy0;
+    if (v[0] != V_MOVE) return 0;
+    for (int i = 1; i < nv; i++) if (v[i] != V_LINE) return 0;
+    if (nv == 5 && (fabsf(q[8] - q[0]) > 1e-3f || fabsf(q[9] - q[1]) > 1e-3f)) return 0;
+    for (int i = 0; i < 4; i++) {
+        int j = (i + 1) % 4;
+        if (fabsf(q[2 * i] - q[2 * j]) > 1e-3f && fabsf(q[2 * i + 1] - q[2 * j + 1]) > 1e-3f) return 0;
+    }
+    *x0 = fminf(fminf(q[0], q[2]), fminf(q[4], q[6]));
+    *x1 = fmaxf(fmaxf(q[0], q[2]), fmaxf(q[4], q[6]));
+    *y0 = fminf(fminf(q[1], q[3]), fminf(q[5], q[7]));
+    *y1 = fmaxf(fmaxf(q[1], q[3]), fmaxf(q[5], q[7]));
+    return 1;
+}
+
+/* A thin side becomes a whole number of pixels, at least one. */
+static void snap_thin(float *a, float *b) {
+    float t = *b - *a;
+    if (t >= 2.5f) return;
+    float n = fmaxf(1.0f, roundf(t));
+    float start = roundf((*a + *b - n) / 2);
+    *a = start; *b = start + n;
+}
+
+static void draw_path(Painter *p, uint8_t *rgb, int W, PixRect clip, const DrawList *dl,
+                      const DrawOp *op, View vw, const uint8_t *col) {
+    const uint8_t *v = dl->verbs + op->u.path.verb0;
+    float rx0, ry0, rx1, ry1;
+    int rect = p->opt.hint && as_rect(dl, op, &rx0, &ry0, &rx1, &ry1);
+    float lo_x = INFINITY, lo_y = INFINITY, hi_x = -INFINITY, hi_y = -INFINITY;
+    if (rect) {
+        lo_x = rx0 * vw.s + vw.ox; hi_x = rx1 * vw.s + vw.ox;
+        lo_y = ry0 * vw.s + vw.oy; hi_y = ry1 * vw.s + vw.oy;
+        snap_thin(&lo_x, &hi_x);
+        snap_thin(&lo_y, &hi_y);
+    } else {
+        const float *q = dl->xy + op->u.path.xy0;
+        int n = 0;
+        for (int i = 0; i < op->u.path.nverb; i++) n += v[i] == V_CUBIC ? 3 : 1;
+        for (int i = 0; i < n; i++) {
+            float x = q[2 * i] * vw.s + vw.ox, y = q[2 * i + 1] * vw.s + vw.oy;
+            lo_x = fminf(lo_x, x); hi_x = fmaxf(hi_x, x);
+            lo_y = fminf(lo_y, y); hi_y = fmaxf(hi_y, y);
         }
     }
-    int y0 = (int)floor(miny); if (y0 < clip.y0) y0 = clip.y0;
-    int y1 = (int)ceil(maxy); if (y1 > clip.y1) y1 = clip.y1;
-    if (y1 <= y0 || clip.x1 <= clip.x0) return;
-    static Crossing xs[MAX_CROSSINGS];
-    for (int y = y0; y < y1; y++) {
-        memset(cov, 0, sizeof(float) * (size_t)w);
-        for (int sub = 0; sub < SS_Y; sub++) {
-            double sy = y + (sub + 0.5) / SS_Y;
-            int nx = 0;
-            for (int s = 0; s < f->nsubs && nx < MAX_CROSSINGS; s++) {
-                SubPath *sp = &f->subs[s];
-                if (sp->npts < 2) continue;
-                for (int i = 0; i < sp->npts && nx < MAX_CROSSINGS; i++) {
-                    DPoint p0 = sp->pts[i];
-                    DPoint p1 = sp->pts[(i + 1) % sp->npts];
-                    double ax, ay, bx, by;
-                    xform_pt(t, p0.x, p0.y, &ax, &ay);
-                    xform_pt(t, p1.x, p1.y, &bx, &by);
-                    if (ay == by) continue;
-                    double ylo = ay < by ? ay : by, yhi = ay < by ? by : ay;
-                    if (sy < ylo || sy >= yhi) continue;
-                    double frac = (sy - ay) / (by - ay);
-                    double x = ax + frac * (bx - ax);
-                    xs[nx].x = x;
-                    xs[nx].dir = (by > ay) ? 1 : -1;
-                    nx++;
+    float bx0 = fmaxf(floorf(lo_x), (float)clip.x0), bx1 = fminf(ceilf(hi_x), (float)clip.x1);
+    float by0 = fmaxf(floorf(lo_y), (float)clip.y0), by1 = fminf(ceilf(hi_y), (float)clip.y1);
+    if (!(bx1 > bx0) || !(by1 > by0)) return;
+    int x = (int)bx0, y = (int)by0, w = (int)(bx1 - bx0), h = (int)(by1 - by0);
+    scratch(p, w, h);
+    Raster r;
+    raster_init(&r, p->acc, w, h);
+    Path path;
+    path_begin(&path, &r, vw.s, 0, 0, vw.s, vw.ox - (float)x, vw.oy - (float)y);
+    if (rect) {
+        path_begin(&path, &r, 1, 0, 0, 1, -(float)x, -(float)y);
+        path_move(&path, lo_x, lo_y);
+        path_line(&path, hi_x, lo_y);
+        path_line(&path, hi_x, hi_y);
+        path_line(&path, lo_x, hi_y);
+    } else {
+        const float *q = dl->xy + op->u.path.xy0;
+        for (int i = 0; i < op->u.path.nverb; i++) {
+            if (v[i] == V_MOVE) { path_move(&path, q[0], q[1]); q += 2; }
+            else if (v[i] == V_LINE) { path_line(&path, q[0], q[1]); q += 2; }
+            else { path_cubic(&path, q[0], q[1], q[2], q[3], q[4], q[5]); q += 6; }
+        }
+    }
+    path_close(&path);
+    raster_resolve(&r, p->cov, w, op->evenodd);
+    composite(p, rgb, W, clip, p->cov, x, y, w, h, col);
+}
+
+/* ---- pictures ---- */
+
+/* Each output pixel is the mean of the source pixels under it (at least one). */
+static void draw_image(uint8_t *rgb, int W, PixRect clip, const DrawOp *op, View vw) {
+    float x0 = op->u.image.x0 * vw.s + vw.ox, x1 = op->u.image.x1 * vw.s + vw.ox;
+    float y0 = op->u.image.y0 * vw.s + vw.oy, y1 = op->u.image.y1 * vw.s + vw.oy;
+    int iw = op->u.image.w, ih = op->u.image.h;
+    const uint8_t *src = op->u.image.rgb;
+    if (!(x1 - x0 > 1e-3f) || !(y1 - y0 > 1e-3f) || iw <= 0 || ih <= 0 || !src) return;
+    float fx0 = fmaxf(floorf(x0 + 0.5f), (float)clip.x0), fx1 = fminf(floorf(x1 + 0.5f), (float)clip.x1);
+    float fy0 = fmaxf(floorf(y0 + 0.5f), (float)clip.y0), fy1 = fminf(floorf(y1 + 0.5f), (float)clip.y1);
+    if (!(fx1 > fx0) || !(fy1 > fy0)) return;
+    float sx = (float)iw / (x1 - x0), sy = (float)ih / (y1 - y0);
+    for (int y = (int)fy0; y < (int)fy1; y++) {
+        float v = ((float)y - y0) * sy;
+        int a = (int)fminf(fmaxf(v, 0), (float)(ih - 1));
+        int b = (int)fminf(fmaxf(ceilf(v + sy - 1e-3f), 0), (float)ih);
+        if (b <= a) b = a + 1;
+        for (int x = (int)fx0; x < (int)fx1; x++) {
+            float u = ((float)x - x0) * sx;
+            int c = (int)fminf(fmaxf(u, 0), (float)(iw - 1));
+            int d = (int)fminf(fmaxf(ceilf(u + sx - 1e-3f), 0), (float)iw);
+            if (d <= c) d = c + 1;
+            uint32_t sum[3] = {0, 0, 0}, n = (uint32_t)(b - a) * (uint32_t)(d - c);
+            for (int j = a; j < b; j++)
+                for (int i = c; i < d; i++) {
+                    const uint8_t *s = src + ((size_t)j * (size_t)iw + (size_t)i) * 3;
+                    sum[0] += s[0]; sum[1] += s[1]; sum[2] += s[2];
                 }
-            }
-            if (nx == 0) continue;
-            qsort(xs, (size_t)nx, sizeof(Crossing), cmp_crossing);
-            int wind = 0;
-            for (int i = 0; i < nx - 1; i++) {
-                if (f->evenodd) wind ^= 1; else wind += xs[i].dir;
-                int inside = wind != 0;
-                if (!inside) continue;
-                double s0 = xs[i].x, s1 = xs[i + 1].x;
-                if (s0 < clip.x0) s0 = clip.x0;
-                if (s1 > clip.x1) s1 = clip.x1;
-                accumulate_span(cov, w, s0, s1, 1.0 / SS_Y);
-            }
-        }
-        for (int x = clip.x0; x < clip.x1; x++) {
-            if (cov[x] <= 0) continue;
-            blend_px(rgb, w, h, x, y, f->r, f->g, f->b, cov[x]);
+            uint8_t *o = rgb + ((size_t)y * (size_t)W + (size_t)x) * 3;
+            for (int i = 0; i < 3; i++) o[i] = (uint8_t)((sum[i] + n / 2) / n);
         }
     }
 }
 
-static void blit_image(const ImageOp *im, const Xform *t, uint8_t *rgb, int w, int h, PixRect clip) {
-    double cx0, cy0, cx1, cy1;
-    xform_pt(t, im->x0, im->y0, &cx0, &cy0);
-    xform_pt(t, im->x1, im->y1, &cx1, &cy1);
-    double xlo = cx0 < cx1 ? cx0 : cx1, xhi = cx0 < cx1 ? cx1 : cx0;
-    double ylo = cy0 < cy1 ? cy0 : cy1, yhi = cy0 < cy1 ? cy1 : cy0;
-    int ixlo = (int)floor(xlo), ixhi = (int)ceil(xhi);
-    int iylo = (int)floor(ylo), iyhi = (int)ceil(yhi);
-    if (ixlo < clip.x0) ixlo = clip.x0;
-    if (iylo < clip.y0) iylo = clip.y0;
-    if (ixhi > clip.x1) ixhi = clip.x1;
-    if (iyhi > clip.y1) iyhi = clip.y1;
-    double spanx = xhi - xlo, spany = yhi - ylo;
-    if (spanx < 1e-9 || spany < 1e-9 || im->w <= 0 || im->h <= 0) return;
-    for (int y = iylo; y < iyhi; y++) {
-        double v = (y + 0.5 - ylo) / spany;
-        if (v < 0) v = 0; if (v > 1) v = 1;
-        int sy = (int)(v * im->h);
-        if (sy >= im->h) sy = im->h - 1;
-        for (int x = ixlo; x < ixhi; x++) {
-            double u = (x + 0.5 - xlo) / spanx;
-            if (u < 0) u = 0; if (u > 1) u = 1;
-            int sx = (int)(u * im->w);
-            if (sx >= im->w) sx = im->w - 1;
-            const uint8_t *sp = im->rgb + ((size_t)sy * im->w + sx) * 3;
-            put_px(rgb, w, h, x, y, sp[0], sp[1], sp[2]);
-        }
+void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
+                    const PixRect *damage) {
+    assert(w > 0 && h > 0);
+    PixRect all = {0, 0, w, h};
+    if (damage) {
+        all = *damage;
+        assert(all.x0 >= 0 && all.y0 >= 0 && all.x1 <= w && all.y1 <= h);
+        assert(all.x0 <= all.x1 && all.y0 <= all.y1);
     }
-}
-
-void painter_render(const DrawList *dl, uint8_t *rgb, int w, int h) {
-    memset(rgb, 0xff, (size_t)w * h * 3); /* white background */
-    if (dl->page_w <= 0 || dl->page_h <= 0) return;
-    double sx = (double)w / dl->page_w;
-    double sy = (double)h / dl->page_h;
-    double scale = sx < sy ? sx : sy;
-    Xform t;
-    t.scale = scale;
-    t.ox = (w - dl->page_w * scale) / 2.0;
-    t.oy = (h - dl->page_h * scale) / 2.0;
-    float *cov = (float *)malloc(sizeof(float) * (size_t)(w > 0 ? w : 1));
+    for (int y = all.y0; y < all.y1; y++)
+        memset(rgb + ((size_t)y * (size_t)w + (size_t)all.x0) * 3, 0xff, (size_t)(all.x1 - all.x0) * 3);
+    if (!(dl->page_w > 0) || !(dl->page_h > 0)) return;
+    View vw;
+    vw.s = fminf((float)w / dl->page_w, (float)h / dl->page_h);
+    vw.ox = ((float)w - dl->page_w * vw.s) / 2;
+    vw.oy = ((float)h - dl->page_h * vw.s) / 2;
     for (int i = 0; i < dl->n; i++) {
         const DrawOp *op = &dl->ops[i];
-        PixRect clip = clip_to_pixrect(op, &t, w, h);
-        if (op->type == DRAW_FILL) { if (cov) fill_polygon(&op->u.fill, &t, rgb, w, h, cov, clip); }
-        else blit_image(&op->u.image, &t, rgb, w, h, clip);
+        PixRect clip = all;
+        if (op->has_clip) {
+            float a = floorf(op->clip_x0 * vw.s + vw.ox), b = floorf(op->clip_y0 * vw.s + vw.oy);
+            float c = ceilf(op->clip_x1 * vw.s + vw.ox), d = ceilf(op->clip_y1 * vw.s + vw.oy);
+            if (a > (float)clip.x0) clip.x0 = a < (float)w ? (int)a : w;
+            if (b > (float)clip.y0) clip.y0 = b < (float)h ? (int)b : h;
+            if (c < (float)clip.x1) clip.x1 = c > 0 ? (int)c : 0;
+            if (d < (float)clip.y1) clip.y1 = d > 0 ? (int)d : 0;
+        }
+        if (clip.x1 <= clip.x0 || clip.y1 <= clip.y0) continue;
+        uint8_t col[3] = {op->r, op->g, op->b};
+        if (op->type == DRAW_GLYPH) {
+            const float *g = op->u.glyph.m;
+            /* em (y up) -> page (y down) -> pixels */
+            float m[6] = {g[0] * vw.s, g[1] * vw.s, g[2] * vw.s, g[3] * vw.s,
+                          g[4] * vw.s + vw.ox, g[5] * vw.s + vw.oy};
+            draw_glyph(p, rgb, w, clip, op->u.glyph.face, op->u.glyph.gid, m, col);
+        } else if (op->type == DRAW_FILL) {
+            draw_path(p, rgb, w, clip, dl, op, vw, col);
+        } else {
+            draw_image(rgb, w, clip, op, vw);
+        }
     }
-    free(cov);
 }

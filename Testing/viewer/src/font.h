@@ -1,0 +1,29 @@
+/* font.h -- one face of either kind: glyph outlines in em units. */
+#ifndef VIEWER_FONT_H
+#define VIEWER_FONT_H
+
+#include "raster.h"
+#include "ttf.h"
+#include "type1.h"
+
+typedef enum { FACE_TTF, FACE_TYPE1 } FaceKind;
+
+typedef struct Face {
+    FaceKind kind;
+    uint8_t *data;       /* owned copy of the font program */
+    Ttf ttf;
+    Type1Font *t1;
+    float m[4];          /* glyph units -> em (y up): x' = m0 x + m2 y, y' = m1 x + m3 y */
+    float xheight;       /* em, 0 = unknown */
+    struct Face *next;
+} Face;
+
+/* NULL if the font program cannot be read.  Copies the bytes. */
+Face *face_new_ttf(const uint8_t *data, size_t len);
+Face *face_new_type1(const uint8_t *data, size_t len, int length1, int length2);
+void face_free_all(Face *first);
+/* Path's matrix must map em units (y up) to pixels. */
+void face_outline(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
+                  Raster *r, Path *p);
+
+#endif

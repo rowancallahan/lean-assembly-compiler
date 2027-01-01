@@ -1,0 +1,60 @@
+#include "font.h"
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+
+void face_outline(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
+                  Raster *r, Path *p) {
+    const float *m = f->m;
+    path_begin(p, r, a * m[0] + c * m[1], b * m[0] + d * m[1],
+                     a * m[2] + c * m[3], b * m[2] + d * m[3], e, f_);
+    if (f->kind == FACE_TTF) ttf_outline(&f->ttf, gid, p);
+    else type1_outline(f->t1, gid, p);
+    path_close(p);
+}
+
+static float top_of(const Face *f, int gid) {
+    Path p;
+    face_outline(f, gid, 1, 0, 0, 1, 0, 0, NULL, &p);
+    return p.y1 > 0 && p.y1 < 2 ? p.y1 : 0;
+}
+
+static Face *face_alloc(FaceKind kind, const uint8_t *data, size_t len) {
+    Face *f = calloc(1, sizeof(Face));
+    assert(f);
+    f->kind = kind;
+    f->data = malloc(len ? len : 1);
+    assert(f->data);
+    memcpy(f->data, data, len);
+    return f;
+}
+
+Face *face_new_ttf(const uint8_t *data, size_t len) {
+    Face *f = face_alloc(FACE_TTF, data, len);
+    if (ttf_open(&f->ttf, f->data, len) != 0) { face_free_all(f); return NULL; }
+    f->m[0] = f->m[3] = 1.0f / (float)f->ttf.units;
+    int x = ttf_glyph_unicode(&f->ttf, 'x');
+    if (!x) x = ttf_glyph_mac(&f->ttf, 'x');
+    if (x) f->xheight = top_of(f, x);
+    return f;
+}
+
+Face *face_new_type1(const uint8_t *data, size_t len, int length1, int length2) {
+    Face *f = face_alloc(FACE_TYPE1, data, len);
+    f->t1 = type1_parse(f->data, len, length1, length2);
+    if (!f->t1) { face_free_all(f); return NULL; }
+    for (int i = 0; i < 4; i++) f->m[i] = (float)f->t1->font_matrix[i];
+    int x = type1_glyph_index(f->t1, "x");
+    if (x >= 0) f->xheight = top_of(f, x);
+    return f;
+}
+
+void face_free_all(Face *f) {
+    while (f) {
+        Face *n = f->next;
+        type1_free(f->t1);
+        free(f->data);
+        free(f);
+        f = n;
+    }
+}

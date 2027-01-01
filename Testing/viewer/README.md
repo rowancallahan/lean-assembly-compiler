@@ -1,30 +1,40 @@
-# viewer: a first picture/PDF viewer for LeanBox
+# Testing/viewer: a picture and PDF viewer for LeanBox
 
-First version per the owner's 2027-01-01 order (relayed via the coordinator) and
-`Testing/notes/APPS_LADDER.md` (on `keep_round1_extras`): one plain C program, no
-threads, no network, static with musl. `view FILE PAGE WIDTH HEIGHT` reads a file
-(PNG, JPEG, or a small subset of PDF) and writes raw pixels plus a PNG, so a human
-can look at the result.
+Plain C, no threads, no GPU. `view FILE PAGE WIDTH HEIGHT` reads a PDF, PNG or
+JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
+`make asan` the checked build.
 
-Shape (from APPS_LADDER.md): one small list of drawing orders in the middle (fill
-a path, place a picture, clip, move and scale). Each format is a READER, from bytes
-to that list; one PAINTER turns the list into pixels. Reading and drawing are kept
-apart from the calls to the system (open/read/write), in two small functions, since
-this will later run inside LeanBox, which hands it the file and a picture to fill.
+    readers -> one list of drawing orders (src/drawlist.h) -> one painter
 
-PDF support is deliberately small: objects, xref tables/streams, Flate, pages, text
-operators (with font widths/encodings), lines, filled paths, images. What it does
-not know, it skips — and says so: one line at the end, "not drawn: ...", never a
-silent gap. It must never crash or loop forever on a broken file (size/recursion/
-object-count limits throughout; fuzzed with sanitizers).
+| file | what |
+|---|---|
+| `src/raster.c` | outlines to coverage: exact area per pixel for straight edges, curves cut to within 0.04 px |
+| `src/ttf.c`, `src/type1.c`, `src/font.c` | TrueType and Type 1 outlines, every read checked |
+| `src/painter.c` | letter cache (4 positions per pixel across, whole baselines), x-heights and thin rules on whole rows, pictures area-averaged, a damage rectangle |
+| `src/pdf_reader.c` | the PDF subset |
+| `src/main.c`, `src/io.c` | the only files that call the system |
 
-Third-party code taken over unchanged is in `third_party/`, pinned to an exact
-commit, with its license and origin recorded in `third_party/ORIGIN.md`. No MuPDF
-(AGPL), nothing under GPL v3, no code copied from Poppler or Xpdf.
+Environment: `VIEW_TIME=1` prints times, `VIEW_HINT=0` switches the row fitting
+off, `VIEW_GAMMA=g` blends in v^g (default 1: the stored values; 1.4 and 1.8
+made small dark text thin).
 
-`testdata/tex/` holds three PDFs made by TeX here (plain TeX, LaTeX with a formula,
-LaTeX with an embedded picture) plus `testdata/ref/`, their reference renders from
-`pdftoppm`, to compare text placement within a few pixels. `testdata/corpus50/` is
-50 real-world PDFs already present on this machine (TeX Live's own documentation
-and examples), for the "share that opens" test — most are expected to render badly
-or not at all at this stage; that is fine.
+PDF: xref tables and streams, object streams, Flate, ASCII85, ASCIIHex, JPEG,
+pages, text with embedded Type 1 and TrueType fonts (simple, and Type0 with
+Identity encoding), fills, strokes, images, forms.
+
+Not drawn, and named in the "not drawn:" line: CFF fonts, Type 3 fonts, fonts
+that are not embedded (a box per letter), transparency and other ExtGState,
+shadings, patterns, inline images, dashes, outline text. Clipping paths that
+are not rectangles are cut to their box (named). Strokes have no round or
+pointed joins (not named).
+
+## Tests
+
+- `testdata/pages/`: five Letter pages made here (LaTeX, LibreOffice,
+  reportlab), `make.sh` remakes them, `FONTS.md` has the font licences.
+- `pictures/`: three of them at 150 dpi as this viewer draws them.
+- `compare.py OURS REF`: against `pdftoppm` renders.
+- `fuzz.py ./view-asan N SEED FILE...`: damaged copies under sanitizers.
+
+Third-party code and data: `third_party/ORIGIN.md`. What else could be taken
+over: `BORROW.md`.

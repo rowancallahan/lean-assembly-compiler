@@ -1,0 +1,5 @@
+view
+view-asan
+*.rgb
+*.p[0-9]*.*x*.png
+__pycache__/
