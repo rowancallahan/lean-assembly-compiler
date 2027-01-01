@@ -22,7 +22,7 @@ echo "PASS own_*: 8 programs with a buffer used twice rejected, their twins acce
 comp fresh2; [ -s "$W/fresh2.rv" ] || fail "B2 rejects fresh2"
 for n in 0 1 9 15 16 31 1000; do
   head -c $n /dev/zero > "$W/in"; rm -f "$W/o"
-  s=$("$W/nanorun" "$W/fresh2.rv" "$W/in" "$W/o" 512 2>&1 | sed -n 's/^nanorun: a0 = \(-*[0-9]*\).*/\1/p' || true)
+  s=$("$W/nanorun" "$W/fresh2.rv" "$W/in" "$W/o" 512 2>&1 | sed -n 's/^nanorun: status \(-*[0-9]*\).*/\1/p' || true)
   [ "$s" = 0 ] || fail "fresh2 n=$n: status $s"
   [ "$(od -An -tu1 "$W/o" | tr -d ' ')" = $((2 * n % 256)) ] || fail "fresh2 n=$n: output"
 done

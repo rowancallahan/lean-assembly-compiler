@@ -3,48 +3,47 @@
 Nano/Main/TopOn.lean.  The frozen `CompileCorrect` (Spec/Alloc.lean) speaks only of runs that have an output, so the
 stop cases are stated here, outside Spec/, as a proposal for the owner.  Reader-level theorems: Main/CleanStop.lean. -/
 import Nano.Main.TopOn
+import Spec.Loader
 import Nano.SelfHost.Bridge.TopOk
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
 
-/-- the status of a run that stopped at the buffer capacity: −2 (`oomFlag`, out of work memory, is −1) -/
-def capStatus : UInt64 := 0xFFFFFFFFFFFFFFFE
-/-- the status of a run whose output is longer than the output block: −3 -/
-def roomStatus : UInt64 := 0xFFFFFFFFFFFFFFFD
+/-- the status of a run that stopped at the buffer capacity: −105, Linux's `ENOBUFS` negated (`oomFlag`, out of work memory, is −12) -/
+def capStatus : UInt64 := 0xFFFFFFFFFFFFFF97
+/-- the status of a run whose output is longer than the output block: −34 (`outputFlag`) -/
+def roomStatus : UInt64 := 0xFFFFFFFFFFFFFFDE
 
-/-- **a clean stop with status `status`**: the run returns to the caller and halts, the status register holds `status`,
+/-- **a clean stop with status `status`**: the run returns to the caller, the status register holds `status`,
 the output length register holds 0, every byte outside the work block is unchanged (so the whole output block is
 unchanged too), the kept registers are kept and the machine is configured. -/
 def StopsWith (machine : Machine) (status : UInt64) (startState : machine.State) (call : Call)
     (finishState : machine.State) : Prop :=
-  (Runs machine startState finishState) ∧
-    ((machine.observe finishState).programCounter = call.returnAddress) ∧
+  (RunsTo machine call.returnAddress startState finishState) ∧
     ((machine.observe finishState).register machine.mapping.status = status) ∧
     ((machine.observe finishState).register machine.mapping.outputLength = 0) ∧
     (∀ address, Outside address (call.workAddress, call.workLength) →
       (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
-    (KeptRegisters machine startState finishState) ∧ (machine.configured finishState) ∧ (Halted machine finishState)
+    (KeptRegisters machine startState finishState) ∧ (machine.configured finishState)
 
 /-- **a normal end with output `out`**: what `CompileCorrect` promises, with the exact status: 1 when `out` is empty,
 else 0. -/
 def EndsWith (machine : Machine) (startState : machine.State) (call : Call) (out : List UInt8)
     (finishState : machine.State) : Prop :=
-  (Runs machine startState finishState) ∧
-    ((machine.observe finishState).programCounter = call.returnAddress) ∧
-    ((machine.observe finishState).register machine.mapping.status = (if out = [] then 1 else 0)) ∧
+  (RunsTo machine call.returnAddress startState finishState) ∧
+    ((machine.observe finishState).register machine.mapping.status = 0) ∧
     (readMemory (machine.observe finishState) call.outputAddress out.length = some out) ∧
     ((machine.observe finishState).register machine.mapping.outputLength = out.length.toUInt64) ∧
     (∀ address, Outside address (call.outputAddress, out.length) →
       Outside address (call.workAddress, call.workLength) →
       (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
-    (KeptRegisters machine startState finishState) ∧ (machine.configured finishState) ∧ (Halted machine finishState)
+    (KeptRegisters machine startState finishState) ∧ (machine.configured finishState)
 
 /-- **every run of a compiled program, by its reference semantics `Sem` and its work memory** (`ld`: the machine's
 loader contract, `True` where there is none). For a correctly started run:
-* too little work memory: a clean stop with status −1, whatever `Sem` says;
-* enough work memory and `Sem` stops at the capacity: a clean stop with status −2;
+* too little work memory: a clean stop with status −12, whatever `Sem` says;
+* enough work memory and `Sem` stops at the capacity: a clean stop with status −105;
 * enough work memory and `Sem` gives `out`: `out` has at most as many bytes as the work memory has words; if it fits the output block the run ends
-  normally with `out`, else it is a clean stop with status −3. -/
+  normally with `out`, else it is a clean stop with status −34. -/
 def CompileOutcome (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
     (compile : SrcC → Option CompiledA) : Prop :=
   ∀ (src : List UInt8) (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
@@ -110,10 +109,11 @@ theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
     unfold Msp MspV at hle; exfalso; omega
   · rw [hSem] at hS; cases hS
 
-/-- **every run of a compiled program, on any general target** -/
-theorem C_outcome_g (L : T.Laws) (hH : HaltsAbsent T.M) (gen : List UInt8 → List UInt8) (hE : GenOKG T gen)
-    (hwin : 2 ^ 31 ≤ T.M.ramStart) : CompileOutcome T.M T.loader (compileGen gen) := by
-  intro x compiled input s call ⟨compiles, sc, hld⟩
+/-- **every run of a compiled program, on any general target that stops at the return address** (the real machines: `outcome_of_masked`) -/
+theorem C_outcome_g (L : T.Laws) {ret : UInt64} (hH : ∀ s, (T.M.observe s).programCounter = ret → T.M.step s = none) (gen : List UInt8 → List UInt8) (hE : GenOKG T gen)
+    (hwin : 2 ^ 31 ≤ T.M.ramStart) : CompileOutcome T.M (fun s call code x => (T.loader s call code x) ∧ (call.returnAddress = ret)) (compileGen gen) := by
+  intro x compiled input s call ⟨compiles, sc, hld, hret⟩
+  subst hret
   unfold compileGen at compiles
   split at compiles
   · rename_i hc
@@ -124,18 +124,64 @@ theorem C_outcome_g (L : T.Laws) (hH : HaltsAbsent T.M) (gen : List UInt8 → Li
     rw [hMN]
     refine ⟨fun hlt => ?_, fun hmem p' hp' => ?_⟩
     · obtain ⟨f, r, pc, st, ol, fr, kp, cf⟩ := run_room L hE hwin hG hc.1 hc.2 sc hld hlt
-      exact ⟨f, r, pc, st, ol, fr, kp, cf, halted_of hH sc (Nat.zero_le _) pc (fun a _ hw => fr a hw) cf⟩
+      exact ⟨f, runsTo_of_runs hH r pc, st, ol, fr, kp, cf⟩
     · obtain rfl : p0 = p' := Option.some.inj (hpo.symm.trans hp')
       refine ⟨fun hS => ?_, fun out hS => ⟨?_, fun hfit => ?_, fun hlong => ?_⟩⟩
       · obtain ⟨f, r, pc, st, ol, fr, kp, cf⟩ := run_cap L hE hwin hG hc.1 hc.2 sc hld (hS0.cap hS) hmem
-        exact ⟨f, r, pc, st, ol, fr, kp, cf, halted_of hH sc (Nat.zero_le _) pc (fun a _ hw => fr a hw) cf⟩
+        exact ⟨f, runsTo_of_runs hH r pc, st, ol, fr, kp, cf⟩
       · have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
         have r32 := L.ram.2
         exact out_le hG.gen hG.lin sc.inputSmall ((hS0.sem _ _ _).2 hS) sc.workAligned (by omega) (by omega) hmem
       · obtain ⟨f, r, pc, st, rd, ol, fr, kp, cf⟩ := run_ok L hE hwin hG hc.1 hc.2 sc hld ((hS0.sem _ _ _).2 hS) hfit hmem
-        exact ⟨f, r, pc, st, rd, ol, fr, kp, cf, halted_of hH sc hfit pc fr cf⟩
+        exact ⟨f, runsTo_of_runs hH r pc, st, rd, ol, fr, kp, cf⟩
       · obtain ⟨f, r, pc, st, ol, fr, kp, cf⟩ := run_full L hE hwin hG hc.1 hc.2 sc hld ((hS0.sem _ _ _).2 hS) hlong hmem
-        exact ⟨f, r, pc, st.trans (by decide), ol, fr, kp, cf, halted_of hH sc (Nat.zero_le _) pc (fun a _ hw => fr a hw) cf⟩
+        exact ⟨f, runsTo_of_runs hH r pc, st.trans (by decide), ol, fr, kp, cf⟩
   · cases compiles
+
+/-! ## the real machines, from the masked ones (Nano/Run/ReturnTo) -/
+variable {M : Machine} {ld : M.State → Call → List UInt8 → List UInt8 → Prop} {compile : SrcC → Option CompiledA}
+theorem stops_unmasked {b : Option UInt8} {st : UInt64} {s f : M.State} {call : Call} (hb : (M.observe s).memory call.returnAddress = b)
+    (h : StopsWith (masked M call.returnAddress b) st s call f) : StopsWith M st s call f :=
+  let ⟨r, a, o, m, k, c⟩ := h
+  ⟨runsTo_of_masked r.runs.1 r.runs.2, a, o, fun x hx => frame_unmasked hb c.2 (m x hx), k, c.1⟩
+
+theorem ends_unmasked {b : Option UInt8} {out : List UInt8} {s f : M.State} {call : Call} (hb : (M.observe s).memory call.returnAddress = b)
+    (h : EndsWith (masked M call.returnAddress b) s call out f) : EndsWith M s call out f :=
+  let ⟨r, a, o, l, m, k, c⟩ := h
+  ⟨runsTo_of_masked r.runs.1 r.runs.2, a, read_unmasked (machine := M) f o, l, fun x hx hy => frame_unmasked hb c.2 (m x hx hy), k, c.1⟩
+
+theorem outcome_of_masked {ldM : ∀ ret b, (masked M ret b).State → Call → List UInt8 → List UInt8 → Prop} (hr : M.ramEnd ≤ 2 ^ 64)
+    (hl : ∀ {s call code input}, StartCorrect M s call code input → ld s call code input → ∀ b, ldM call.returnAddress b s call code input)
+    (h : ∀ ret b, CompileOutcome (masked M ret b) (fun s call code x => (ldM ret b s call code x) ∧ (call.returnAddress = ret)) compile) : CompileOutcome M ld compile := by
+  intro src compiled input s call ⟨h1, sc, h3⟩
+  obtain ⟨a, b⟩ := h call.returnAddress _ src compiled input s call ⟨h1, sc.masked hr, hl sc h3 _, rfl⟩
+  refine ⟨fun q => (a q).imp fun _ q => stops_unmasked rfl q, fun q p hp => ⟨fun e => ((b q p hp).1 e).imp fun _ q => stops_unmasked rfl q, fun out e => ?_⟩⟩
+  obtain ⟨c1, c2, c3⟩ := (b q p hp).2 out e
+  exact ⟨c1, fun q => (c2 q).imp fun _ q => ends_unmasked rfl q, fun q => (c3 q).imp fun _ q => stops_unmasked rfl q⟩
+
+/-! ## too little work memory, or the output does not fit (Spec's `CompileReports`) -/
+theorem sem_of_computes {x : List UInt8} {α β : Type} {f : α → β} {eI : α → List UInt8} {eO : β → List UInt8} (h : Computes (⟨x⟩ : SrcC) f eI eO) (a : α) :
+    ∃ p, pOf x = some p ∧ Sem κC p (eI a) = .ok (eO (f a)) := by
+  have h := h a
+  change srcRun ⟨x⟩ (eI a) = _ at h
+  simp only [srcRun] at h
+  cases hp : pOf x with
+  | none => rw [hp] at h; cases h
+  | some p => rw [hp] at h; exact ⟨p, rfl, toOption_some h⟩
+
+theorem reports_run (H : CompileOutcome M ld compile) {program : SrcC} {compiled : CompiledA} {α β : Type} {f : α → β} {eI : α → List UInt8} {eO : β → List UInt8} (a : α)
+    {s : M.State} {call : Call} (h1 : compile program = some compiled) (h2 : Computes program f eI eO) (sc : StartCorrect M s call compiled.code (eI a)) (hl : ld s call compiled.code (eI a))
+    (bad : (call.workLength < memoryNeeded compiled (eI a)) ∨ (call.outputLength < (eO (f a)).length)) :
+    ∃ t, StopsWith M (if call.workLength < memoryNeeded compiled (eI a) then oomFlag else outputFlag) s call t := by
+  obtain ⟨p, hp, hS⟩ := sem_of_computes (x := program.text) h2 a
+  obtain ⟨r1, r2⟩ := H program.text compiled (eI a) s call ⟨h1, sc, hl⟩
+  by_cases hm : call.workLength < memoryNeeded compiled (eI a)
+  · rw [ite_eq_left hm]; exact r1 hm
+  · rw [ite_eq_right hm]; exact ((r2 (Nat.le_of_not_lt hm) p hp).2 _ hS).2.2 (bad.resolve_left hm)
+
+theorem reports_of_outcome (H : CompileOutcome M (fun _ _ _ _ => True) compile) : CompileReports M compile :=
+  fun _ _ _ _ _ a _ _ h1 h2 sc bad => reports_run H a h1 h2 sc trivial bad
+theorem reports_loaded_of_outcome {X W : M.State → Nat → Prop} (H : CompileOutcome M (fun s call code _ => LoaderMaps X W s call code) compile) : CompileReportsLoaded M X W compile :=
+  fun _ _ _ _ _ a _ _ h1 h2 sc hl bad => reports_run H a h1 h2 sc hl bad
 
 end NanoMain

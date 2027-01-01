@@ -62,7 +62,7 @@ def MainRun (KL : SimW.LayW) (E0 : Nat) (ov : Nat → Option HandRun) (C : List 
        ((s0.x 13).toNat + y.length ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
        (∀ i, i < y.length → SimW.sok KL ((s0.x 13).toNat + i)) →
        ∃ s3, SimW.SStarX KL C (0, s0) (pr, s3) ∧ C[pr]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-         s3.x 8 = s0.x 8 ∧ s3.x 10 = (if y = [] then 1 else 0) ∧ s3.x 11 = UInt64.ofNat y.length ∧
+         s3.x 8 = s0.x 8 ∧ s3.x 10 = 0 ∧ s3.x 11 = UInt64.ofNat y.length ∧
          (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64)) ∧
       ((s0.x 14).toNat < y.length → StopAt KL C s0 (pr + 1))) ∧
     (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
@@ -70,7 +70,7 @@ def MainRun (KL : SimW.LayW) (E0 : Nat) (ov : Nat → Option HandRun) (C : List 
 
 /-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
 from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
-J steps to its return `pr` with `y` at a3, or, if `y` is longer than a4 says, to the stop behind it (`exitT (-3)` at `pr + 1`); if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
+J steps to its return `pr` with `y` at a3, or, if `y` is longer than a4 says, to the stop behind it (`exitT (-34)` at `pr + 1`); if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
 def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
   ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 + 8 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
     2048 ≤ (s0.x 12).toNat →
@@ -98,7 +98,7 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
          ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
          (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
          ∃ s3, SimW.SStarX KL C (0, s0) (S + 37, s3) ∧ C[S + 37]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-           s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+           s3.x 8 = s0.x 8 ∧ s3.x 10 = 0 ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (S + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
@@ -120,18 +120,12 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
   simp only [List.length_map] at hfit hQ hout hwO ⊢
   obtain ⟨s3, h3, c31, kp, r1, r2, r3, r4, r5, r6⟩ := hA (by rw [hN]; exact hfit)
     (by rw [hN]; exact hQ) (by rw [hN]; exact hout) (fun i hi => by rw [hN] at hi; exact hwO i hi)
-  refine ⟨s3, h3, c31, kp, r1, r2, r3, ?_, r5, fun i hi => ?_⟩
-  · rw [r4]
-    rcases l with _ | ⟨b, l⟩
-    · rfl
-    · have : UInt64.ofNat (b :: l).length ≠ 0 := fun e => by
-        have := congrArg UInt64.toNat e; rw [hN] at this; simp at this
-      rw [ite_eq_right this, ite_eq_right (by simp)]
-  · rw [r6 i (by rw [hN]; exact hi)]
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
-      Option.getD_some]
-    rw [← UInt64.toNat_inj]
-    simp [UInt64.toNat_and, Nat.and_two_pow_sub_one_eq_mod _ 8]
+  refine ⟨s3, h3, c31, kp, r1, r2, r3, r4, r5, fun i hi => ?_⟩
+  rw [r6 i (by rw [hN]; exact hi)]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
+    Option.getD_some]
+  rw [← UInt64.toNat_inj]
+  simp [UInt64.toNat_and, Nat.and_two_pow_sub_one_eq_mod _ 8]
 
 /-- **Gen's code runs main as `SemF`**: on g41 success for a program `p` with `GenP` with an ownership witness (kinds ≤ 2), and
 input bytes `x` at a0 (a1 = |x|): if `semAt main` succeeds in the work area, then `SemF κC p x = .ok y` and C's code
@@ -143,7 +137,7 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64) :
     ∃ (C : List J) (pr S : Nat) (T : Buf),
       g41 c (serialize p) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
-      (∃ w, At C S (startJ S w)) ∧ S + 43 ≤ C.length ∧ GL C ∧ At C (pr + 1) (exitT (-3)) ∧
+      (∃ w, At C S (startJ S w)) ∧ S + 43 ≤ C.length ∧ GL C ∧ At C (pr + 1) (exitT (-34)) ∧
       MainRuns (fun _ => none) C pr T p s0 x := by
   have hx11' : (s0.x 11).toNat = x.length := by rw [hx11]; exact NanoMain.toNat_ofNat_lt hxl
   obtain ⟨hs, T, o, hD, hne, hg, hc18, hst, hss, h32, hwd, hrun⟩ := gen_runS c p hXl h hdb s0 (NanoMain.inpW x)

@@ -47,17 +47,6 @@ Testing/nano/v2self/boot/cmp_prelude.py | tool | debugging aid for the bootstrap
 Testing/nano/v2self/cert/gen_selfin_S.lean | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
 Testing/nano/v2self/cg_vertical.lean | tool | debugging aid
 Testing/nano/v2self/cg_whole.lean | tool | debugging aid
-Testing/nano/v2self/codelimit/estimate.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/grpcap.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/grpmem.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/kpad.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/ktime.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/memcheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/proto.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/proto2.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/proto2.sh | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/size_split.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/widecheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/fuzz/arm_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/fuzz/feat_branches.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/gen_layout.py | tool | rewrites the parser's memory layout when the def cap changes (DEF_CAP.md)
@@ -104,6 +93,7 @@ Testing/scripts/selfin_update.sh | tool | updates Nano/Tests/SelfIn*.lean after 
 Testing/scripts/touch_cmp.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
+Testing/scripts/refuse_all.py | tool | 58 test commands against a compiler that refuses everything: each must fail; about 15 minutes, after a run of the gate (its header)
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
 Testing/trialexport/cases.py | tool | cases of the first prototype (cases_struct.py, cases_enum.py); pgcases.py is in the gate
@@ -147,3 +137,9 @@ Testing/nano/arrays/hand.py | tool | step 3 of ARRAYS.md, arrays by hand and the
 Testing/nano/arrays/band_target.lean | part | the first target of ARRAYS.md, unchanged text, read by hand.py; goes into a gate step with step 3
 Testing/nano/arrays/fuzz.py | tool | step 3 of ARRAYS.md, random array programs: tests of rules that are not in the compiler yet; goes into a gate step with them
 Testing/nano/arrays/arrplant.py | tool | planted mistakes for step 3 of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/targets_svg/run.sh | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/base.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/main_path.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/ran.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/table.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/today.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict

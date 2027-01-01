@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run P (words from selfcompile.lean) on QEMU with src.txt as input.  usage: selfrun.py DIR WORK_MB OUT_KB
 Convention: a0 input, a1 length, a2 work base (8-aligned), a3 output, a4 its length, sp = work end.
-The output block has at least an eighth of the work block, the most a program can output, whatever OUT_KB says (Testing/notes/CLEAN_STOP.md).  Writes DIR/O.bin (output bytes), prints a0/a1/instructions-free timing.
+The output block has at least an eighth of the work block, the most a program can output, whatever OUT_KB says (Testing/notes/CLEAN_STOP.md).  Writes DIR/O.bin (output bytes), prints status, length, timing.
 FILL=0xa5: the work memory starts filled with that byte instead of zeros (checks no uninitialised reads)."""
 import os, re, subprocess, sys, time
 D, WK, OUT = sys.argv[1], int(sys.argv[2]) << 20, max(int(sys.argv[3]) << 10, (int(sys.argv[2]) << 20) // 8)
@@ -72,5 +72,5 @@ el = time.time() - t
 hmp(f'pmemsave {tab:#x} 80 "{D}/tab.bin"'); hmp(f'pmemsave {outb:#x} {OUT} "{D}/out.bin"'); q.stdin.write("quit\n"); q.wait()
 e = open(f"{D}/tab.bin", "rb").read(); g = lambda o: int.from_bytes(e[o:o + 8], "little")
 a0, a1 = g(72), g(64)
-print(f"QEMU time {el:.1f}s; a0 = {a0 if a0 < 2**63 else a0 - 2**64}, a1 (output bytes) = {a1}")
+print(f"QEMU time {el:.1f}s; status {a0 if a0 < 2**63 else a0 - 2**64}, {a1} output bytes")
 if a0 == 0: open(f"{D}/O.bin", "wb").write(open(f"{D}/out.bin", "rb").read()[:a1])

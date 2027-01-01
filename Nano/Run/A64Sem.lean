@@ -47,61 +47,64 @@ def store8 (o : MachineState) (a : Nat) (v : UInt64) : MachineState :=
 def store1 (o : MachineState) (a : Nat) (v : UInt64) : MachineState :=
   ⟨o.programCounter + 4, o.register, fun u => if u.toNat = a then some v.toUInt8 else o.memory u⟩
 
-/-- **the A64 step facts the ARM blocks need** (all register fields < 31), over permission predicates `X`
+/-- `G n s o`: the machine goes from `s` to a state that shows `o`, by the instruction of `n` bytes at the program counter.
+**The A64 step facts the ARM blocks need** (all register fields < 31), over permission predicates `X`
 (byte executable) and `W` (byte readable and writable): fetches need `X` at the pc, loads and stores need `W` on the
 bytes they touch, and every step keeps both (W^X models such as DeepMind's; no permissions: both `True`) -/
-structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
+structure A64SemG (M : Machine) (X W : M.State → Nat → Prop) (G : Nat → M.State → MachineState → Prop) : Prop where
   /-- the calling convention and the RAM window -/
   map : M.mapping = armMapping
   ram : 2048 ≤ M.ramStart ∧ M.ramEnd ≤ 2 ^ 32
+  /-- AArch64 instructions are 4 bytes -/
+  align : M.returnAlignment = 4
   /-- `movz xd, #i` -/
   movz : ∀ (s : M.State) (d i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → i < 2 ^ 16 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.movz d i) →
-    GoesK M X W s (setReg (M.observe s) d (UInt64.ofNat i))
+    G 4 s (setReg (M.observe s) d (UInt64.ofNat i))
   /-- `movk xd, #i, lsl 16h` -/
   movk : ∀ (s : M.State) (d i h : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → i < 2 ^ 16 → h < 4 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.movk d i h) →
-    GoesK M X W s (setReg (M.observe s) d (movkV ((M.observe s).register d) i h))
+    G 4 s (setReg (M.observe s) d (movkV ((M.observe s).register d) i h))
   /-- `add xd, xn, #i` -/
   addi : ∀ (s : M.State) (d n i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → n < 31 → i < 4096 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.addi d n i) →
-    GoesK M X W s (setReg (M.observe s) d ((M.observe s).register n + UInt64.ofNat i))
+    G 4 s (setReg (M.observe s) d ((M.observe s).register n + UInt64.ofNat i))
   /-- `sub xd, xn, #i` -/
   subi : ∀ (s : M.State) (d n i : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → d < 31 → n < 31 → i < 4096 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.subi d n i) →
-    GoesK M X W s (setReg (M.observe s) d ((M.observe s).register n - UInt64.ofNat i))
+    G 4 s (setReg (M.observe s) d ((M.observe s).register n - UInt64.ofNat i))
   /-- the register ALU `add/sub/madd(+x17)/and/orr/lslv/lsrv/eor/udiv xd, xn, xm` (udiv: x / 0 = 0) -/
   alu : ∀ (s : M.State) (op d n m : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → 1 ≤ op → op ≤ 9 → d < 31 → n < 31 → m < 31 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.rr (ArmEnc.aluC op) d n m) →
-    GoesK M X W s (setReg (M.observe s) d (aluV op ((M.observe s).register n) ((M.observe s).register m)
+    G 4 s (setReg (M.observe s) d (aluV op ((M.observe s).register n) ((M.observe s).register m)
       ((M.observe s).register 17)))
   /-- `subs x16, xn, xm; b.cond f` (c: EQ 0, NE 1, HS 2, LO 3, LT 11; f in words, from the b.cond) -/
   cmpbr : ∀ (s : M.State) (c n m : Nat) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 8 → (c < 4 ∨ c = 11) → n < 31 → m < 31 →
     -2 ^ 18 ≤ f → f < 2 ^ 18 → (M.observe s).programCounter.toNat + 8 ≤ M.ramEnd →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.subsR n m) →
     WordAt (M.observe s) ((M.observe s).programCounter.toNat + 4) (ArmEnc.bc c f) →
-    GoesK M X W s ⟨if condV c ((M.observe s).register n) ((M.observe s).register m)
+    G 8 s ⟨if condV c ((M.observe s).register n) ((M.observe s).register m)
         then (M.observe s).programCounter + 4 + 4 * UInt64.ofInt f else (M.observe s).programCounter + 8,
       fun r => if r = 16 then (M.observe s).register n - (M.observe s).register m else (M.observe s).register r,
       (M.observe s).memory⟩
   /-- `cbz xt, f` -/
   cbz : ∀ (s : M.State) (t : Nat) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → t < 31 → -2 ^ 18 ≤ f → f < 2 ^ 18 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.cbz t f) →
-    GoesK M X W s (jumpTo (M.observe s) (if (M.observe s).register t = 0
+    G 4 s (jumpTo (M.observe s) (if (M.observe s).register t = 0
       then (M.observe s).programCounter + 4 * UInt64.ofInt f else (M.observe s).programCounter + 4))
   /-- `b f` -/
   b : ∀ (s : M.State) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → -2 ^ 25 ≤ f → f < 2 ^ 25 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.bB f) →
-    GoesK M X W s (jumpTo (M.observe s) ((M.observe s).programCounter + 4 * UInt64.ofInt f))
+    G 4 s (jumpTo (M.observe s) ((M.observe s).programCounter + 4 * UInt64.ofInt f))
   /-- `bl f` (x30 := the next word's address) -/
   bl : ∀ (s : M.State) (f : Int), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → -2 ^ 25 ≤ f → f < 2 ^ 25 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.blB f) →
-    GoesK M X W s ⟨(M.observe s).programCounter + 4 * UInt64.ofInt f,
+    G 4 s ⟨(M.observe s).programCounter + 4 * UInt64.ofInt f,
       fun r => if r = 30 then (M.observe s).programCounter + 4 else (M.observe s).register r, (M.observe s).memory⟩
   /-- `br xn` -/
   br : ∀ (s : M.State) (n : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → n < 31 →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.brR n) →
-    GoesK M X W s (jumpTo (M.observe s) ((M.observe s).register n))
+    G 4 s (jumpTo (M.observe s) ((M.observe s).register n))
   /-- `ldr xt, [xn, #f]` (8-aligned address in RAM; the loaded value is the one whose bytes are there) -/
   ldr : ∀ (s : M.State) (t n f : Nat) (v : UInt64), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → t < 31 → n < 31 → f % 8 = 0 → f < 32768 →
     ((M.observe s).register n).toNat + f < 2 ^ 64 → (((M.observe s).register n).toNat + f) % 8 = 0 →
@@ -109,14 +112,14 @@ structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
     (∀ k < 8, W s (((M.observe s).register n).toNat + f + k)) →
     (∀ k < 8, (M.observe s).memory (UInt64.ofNat (((M.observe s).register n).toNat + f + k)) = some (cbyte v k)) →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.ldr t n f) →
-    GoesK M X W s (setReg (M.observe s) t v)
+    G 4 s (setReg (M.observe s) t v)
   /-- `str xt, [xn, #f]` -/
   str : ∀ (s : M.State) (t n f : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → t < 31 → n < 31 → f % 8 = 0 → f < 32768 →
     ((M.observe s).register n).toNat + f < 2 ^ 64 → (((M.observe s).register n).toNat + f) % 8 = 0 →
     M.ramStart ≤ ((M.observe s).register n).toNat + f → ((M.observe s).register n).toNat + f + 8 ≤ M.ramEnd →
     (∀ k < 8, W s (((M.observe s).register n).toNat + f + k)) →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.str t n f) →
-    GoesK M X W s (store8 (M.observe s) (((M.observe s).register n).toNat + f) ((M.observe s).register t))
+    G 4 s (store8 (M.observe s) (((M.observe s).register n).toNat + f) ((M.observe s).register t))
   /-- `ldrb wt, [xn, #f]` (zero-extended) -/
   ldrb : ∀ (s : M.State) (t n f : Nat) (b : UInt8), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → t < 31 → n < 31 → f < 4096 →
     ((M.observe s).register n).toNat + f < 2 ^ 64 →
@@ -124,13 +127,35 @@ structure A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
     W s (((M.observe s).register n).toNat + f) →
     (M.observe s).memory (UInt64.ofNat (((M.observe s).register n).toNat + f)) = some b →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.ldrb t n f) →
-    GoesK M X W s (setReg (M.observe s) t b.toUInt64)
+    G 4 s (setReg (M.observe s) t b.toUInt64)
   /-- `strb wt, [xn, #f]` -/
   strb : ∀ (s : M.State) (t n f : Nat), M.configured s → PcOK M (M.observe s) → FetchX M X s 4 → t < 31 → n < 31 → f < 4096 →
     ((M.observe s).register n).toNat + f < 2 ^ 64 →
     M.ramStart ≤ ((M.observe s).register n).toNat + f → ((M.observe s).register n).toNat + f < M.ramEnd →
     W s (((M.observe s).register n).toNat + f) →
     WordAt (M.observe s) (M.observe s).programCounter.toNat (ArmEnc.strb t n f) →
-    GoesK M X W s (store1 (M.observe s) (((M.observe s).register n).toNat + f) ((M.observe s).register t))
+    G 4 s (store1 (M.observe s) (((M.observe s).register n).toNat + f) ((M.observe s).register t))
+
+theorem A64SemG.mono {M : Machine} {X W : M.State → Nat → Prop} {G G' : Nat → M.State → MachineState → Prop} (hG : ∀ n s o, G n s o → G' n s o) (S : A64SemG M X W G) : A64SemG M X W G' where
+  map := S.map
+  ram := S.ram
+  align := S.align
+  movz s d i h1 h2 h3 h4 h5 h6 := hG _ _ _ (S.movz s d i h1 h2 h3 h4 h5 h6)
+  movk s d i h h1 h2 h3 h4 h5 h6 h7 := hG _ _ _ (S.movk s d i h h1 h2 h3 h4 h5 h6 h7)
+  addi s d n i h1 h2 h3 h4 h5 h6 h7 := hG _ _ _ (S.addi s d n i h1 h2 h3 h4 h5 h6 h7)
+  subi s d n i h1 h2 h3 h4 h5 h6 h7 := hG _ _ _ (S.subi s d n i h1 h2 h3 h4 h5 h6 h7)
+  alu s op d n m h1 h2 h3 h4 h5 h6 h7 h8 h9 := hG _ _ _ (S.alu s op d n m h1 h2 h3 h4 h5 h6 h7 h8 h9)
+  cmpbr s c n m f h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 := hG _ _ _ (S.cmpbr s c n m f h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11)
+  cbz s t f h1 h2 h3 h4 h5 h6 h7 := hG _ _ _ (S.cbz s t f h1 h2 h3 h4 h5 h6 h7)
+  b s f h1 h2 h3 h4 h5 h6 := hG _ _ _ (S.b s f h1 h2 h3 h4 h5 h6)
+  bl s f h1 h2 h3 h4 h5 h6 := hG _ _ _ (S.bl s f h1 h2 h3 h4 h5 h6)
+  br s n h1 h2 h3 h4 h5 := hG _ _ _ (S.br s n h1 h2 h3 h4 h5)
+  ldr s t n f v h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 := hG _ _ _ (S.ldr s t n f v h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14)
+  str s t n f h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 := hG _ _ _ (S.str s t n f h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13)
+  ldrb s t n f b h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 := hG _ _ _ (S.ldrb s t n f b h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12)
+  strb s t n f h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 := hG _ _ _ (S.strb s t n f h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11)
+
+/-- the step facts for the block proofs -/
+abbrev A64Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop := A64SemG M X W fun _ => GoesK M X W
 
 end JT

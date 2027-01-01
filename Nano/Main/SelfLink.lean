@@ -47,16 +47,14 @@ theorem self_correct (x : List UInt8) (hsrc : ∃ ts, DsSpec.LexesD x ts ∧ Par
     (startsRight : StartCorrect riscv startState call compiled.code a.1)
     (outputFits : (mC a.1).length ≤ call.outputLength)
     (enough : memoryNeeded compiled a.1 ≤ call.workLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (mC a.1).length = some (mC a.1) ∧
       (riscv.observe finishState).register riscv.mapping.outputLength = (mC a.1).length.toUInt64 ∧
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →
         Outside address (call.workAddress, call.workLength) →
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧
-      KeptRegisters riscv startState finishState ∧ riscv.configured finishState ∧
-      Halted riscv finishState :=
+      KeptRegisters riscv startState finishState ∧ riscv.configured finishState :=
   by
   have h := C_correctLO (α := SelfIn) (β := List UInt8) ⟨x⟩ compiled (fun a : SelfIn => mC a.1) Subtype.val id a
     startState call compiles (self_computes x hsrc) startsRight (by simp only [id]; exact outputFits) enough

@@ -51,7 +51,7 @@ B+C: **700,580 (−41,428), −7.6 %**. A+B+C: **645,180 (−96,828), −7.8 %**
   **An earlier table here was wrong** (hamming +16 %, wc +11 %, fnv1a +7 %). Same binaries; two more series of these three kernels, variants interleaved, also show B+C faster (hamming −5.5 and −6.1 %, wc −4.0 and −4.4 %, fnv1a −11.4 and −8.9 %).
   The hot loop of hamming (`upopl`) alone: B only takes instructions away (31 → 27) and is faster at all 8 alignments tried; nops put into it make it slower, so it is not bound by store-to-load forwarding.
   What spoiled the first series is not known; it had one sample per position and ran while other test runs were stopped with SIGSTOP.
-  **How to measure:** `kpad.py` on an idle machine (variants in turn, 16 code positions, best of 3 rounds each); a slowdown counts only if it comes back.
+  **How it was measured:** `kpad.py` (deleted, last at 197694670) on an idle machine (variants in turn, 16 code positions, best of 3 rounds each); a slowdown counts only if it comes back.
 * **Not worth it:** `bget` through a def in the source (+2.5 to +11 %); repeated expressions in the parser (3 KB each); the name table (22 KB; other hashes would change which names are refused).
 
 ## Built: C and H (2026-12-29, `keep_round1_optionbuild`)

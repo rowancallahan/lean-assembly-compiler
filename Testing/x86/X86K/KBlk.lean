@@ -27,10 +27,10 @@ theorem pc0 (s : X86KState) : s.core.pc = s.core.pc + Int64.ofNat ([] : List UIn
 
 theorem kLea (s : X86KState) (d b : Nat) (f : UInt64) (hd : d < 16) (hb : b < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e107 [] 141 d.toUInt64 b.toUInt64 f))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 8 d ((x86K.observe s).register b + sx f)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e107 [] 141 d.toUInt64 b.toUInt64 f)).length s (setRegX (x86K.observe s) 8 d ((x86K.observe s).register b + sx f)) := by
   have hc := block_code hB
   obtain ⟨s1, h1, S1, -, R1⟩ := i_lea s d b f hd hb (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hb]; exact obs_setU s s1 8 d hd _ S1.code S1.pc S1.dmem R1,
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, by rw [reg_obs s hb]; exact obs_setU s s1 8 d hd _ S1.code S1.pc S1.dmem R1,
     keep_dm S1.code S1.dmem⟩
 
 theorem Same.trans {s s1 s2 : X86KState} {n1 n2 : Nat} (h1 : Same s s1 n1) (h2 : Same s1 s2 n2) : Same s s2 (n1 + n2) :=
@@ -41,27 +41,27 @@ theorem bs_app (x y : Buf) : bs (x ++ y) = bs x ++ bs y := by simp [bs]
 
 theorem kAlu1 (s : X86KState) (p b d : Nat) (hb : b < 16) (hd : d < 16) (hp : p = 1 ∨ p = 9 ∨ p = 33 ∨ p = 41 ∨ p = 49)
     (hB : BlockAt x86K X86Executable s (bs (C.e106 [] p.toUInt64 b.toUInt64 d.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s
+    GoesIn x86K X86Executable X86Writable (bs (C.e106 [] p.toUInt64 b.toUInt64 d.toUInt64)).length s
       (setRegX (x86K.observe s) 3 d (opX p ((x86K.observe s).register d) ((x86K.observe s).register b))) := by
   have hc := block_code hB
   obtain ⟨s1, h1, S1, R1⟩ := i_alu s p b d hp hb hd (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hb, reg_obs s hd]; exact obs_setU s s1 3 d hd _ S1.code S1.pc S1.dmem R1,
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, by rw [reg_obs s hb, reg_obs s hd]; exact obs_setU s s1 3 d hd _ S1.code S1.pc S1.dmem R1,
     keep_dm S1.code S1.dmem⟩
 
 theorem kMul1 (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e130 [] d.toUInt64 b.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s
+    GoesIn x86K X86Executable X86Writable (bs (C.e130 [] d.toUInt64 b.toUInt64)).length s
       (setRegX (x86K.observe s) 4 d ((x86K.observe s).register d * (x86K.observe s).register b)) := by
   have hc := block_code hB
   obtain ⟨s1, h1, S1, R1⟩ := i_imul s d b hd hb (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hb, reg_obs s hd]; exact obs_setU s s1 4 d hd _ S1.code S1.pc S1.dmem R1,
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, by rw [reg_obs s hb, reg_obs s hd]; exact obs_setU s s1 4 d hd _ S1.code S1.pc S1.dmem R1,
     keep_dm S1.code S1.dmem⟩
 
 /-- two instructions: `mov r64(d), r64(b)` then one that writes `d` from (the new) `d` and maybe `c` -/
 theorem kAlu2 (s : X86KState) (p b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : d < 16)
     (hp : p = 1 ∨ p = 9 ∨ p = 33 ∨ p = 41 ∨ p = 49)
     (hB : BlockAt x86K X86Executable s (bs (C.e106 (C.e106 [] 137 b.toUInt64 d.toUInt64) p.toUInt64 c.toUInt64 d.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 6 d (opX p ((x86K.observe s).register b)
+    GoesIn x86K X86Executable X86Writable (bs (C.e106 (C.e106 [] 137 b.toUInt64 d.toUInt64) p.toUInt64 c.toUInt64 d.toUInt64)).length s (setRegX (x86K.observe s) 6 d (opX p ((x86K.observe s).register b)
       (if c = d then (x86K.observe s).register b else (x86K.observe s).register c))) := by
   have h0 := block_code hB
   rw [e106_app, bs_app] at h0
@@ -70,7 +70,7 @@ theorem kAlu2 (s : X86KState) (p b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : 
   obtain ⟨s2, h2, S2, R2⟩ := i_alu s1 p c d hp hc hd (fetch_at h0 (P := bs (C.e106 [] 137 b.toUInt64 d.toUInt64)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
   have S := S1.trans S2
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_dm S.code S.dmem⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_dm S.code S.dmem⟩
   rw [reg_obs s hb, reg_obs s hc]
   refine obs_setU s s2 6 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 c hc, R1 k hk]
@@ -81,7 +81,7 @@ theorem kAlu2 (s : X86KState) (p b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : 
 
 theorem kNegAdd (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16) (hbd : b ≠ d)
     (hB : BlockAt x86K X86Executable s (bs (C.e106 (C.e111 [] 247 3 d.toUInt64) 1 b.toUInt64 d.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s
+    GoesIn x86K X86Executable X86Writable (bs (C.e106 (C.e111 [] 247 3 d.toUInt64) 1 b.toUInt64 d.toUInt64)).length s
       (setRegX (x86K.observe s) 6 d ((x86K.observe s).register b - (x86K.observe s).register d)) := by
   have h0 := block_code hB
   rw [e106_app, bs_app] at h0
@@ -90,7 +90,7 @@ theorem kNegAdd (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16) (hbd : b
   obtain ⟨s2, h2, S2, R2⟩ := i_alu s1 1 b d (Or.inl rfl) hb hd (fetch_at h0 (P := bs (C.e111 [] 247 3 d.toUInt64)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
   have S := S1.trans S2
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_dm S.code S.dmem⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_dm S.code S.dmem⟩
   rw [reg_obs s hb, reg_obs s hd]
   refine obs_setU s s2 6 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 b hb, R1 k hk, ite_eq_right hbd]
@@ -100,7 +100,7 @@ theorem kNegAdd (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16) (hbd : b
 
 theorem kMul2 (s : X86KState) (b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : d < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e130 (C.e106 [] 137 b.toUInt64 d.toUInt64) d.toUInt64 c.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 7 d ((x86K.observe s).register b *
+    GoesIn x86K X86Executable X86Writable (bs (C.e130 (C.e106 [] 137 b.toUInt64 d.toUInt64) d.toUInt64 c.toUInt64)).length s (setRegX (x86K.observe s) 7 d ((x86K.observe s).register b *
       (if c = d then (x86K.observe s).register b else (x86K.observe s).register c))) := by
   have h0 := block_code hB
   rw [e130_app, bs_app] at h0
@@ -109,7 +109,7 @@ theorem kMul2 (s : X86KState) (b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : d 
   obtain ⟨s2, h2, S2, R2⟩ := i_imul s1 d c hd hc (fetch_at h0 (P := bs (C.e106 [] 137 b.toUInt64 d.toUInt64)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
   have S := S1.trans S2
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_dm S.code S.dmem⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_dm S.code S.dmem⟩
   rw [reg_obs s hb, reg_obs s hc]
   refine obs_setU s s2 7 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 c hc, R1 k hk]
@@ -117,7 +117,7 @@ theorem kMul2 (s : X86KState) (b c d : Nat) (hb : b < 16) (hc : c < 16) (hd : d 
 
 theorem kShI (s : X86KState) (x b d k0 : Nat) (hb : b < 16) (hd : d < 16) (hx : x = 4 ∨ x = 5) (hk0 : k0 < 64)
     (hB : BlockAt x86K X86Executable s (bs (C.e113 (C.e106 [] 137 b.toUInt64 d.toUInt64) x.toUInt64 d.toUInt64 k0.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 7 d
+    GoesIn x86K X86Executable X86Writable (bs (C.e113 (C.e106 [] 137 b.toUInt64 d.toUInt64) x.toUInt64 d.toUInt64 k0.toUInt64)).length s (setRegX (x86K.observe s) 7 d
       (if x = 4 then (x86K.observe s).register b <<< k0.toUInt64 else (x86K.observe s).register b >>> k0.toUInt64)) := by
   have h0 := block_code hB
   rw [e113_app, bs_app] at h0
@@ -126,7 +126,7 @@ theorem kShI (s : X86KState) (x b d k0 : Nat) (hb : b < 16) (hd : d < 16) (hx : 
   obtain ⟨s2, h2, S2, R2⟩ := i_shI s1 x d k0 hx hd hk0 (fetch_at h0 (P := bs (C.e106 [] 137 b.toUInt64 d.toUInt64)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
   have S := S1.trans S2
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_dm S.code S.dmem⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_dm S.code S.dmem⟩
   rw [reg_obs s hb]
   refine obs_setU s s2 7 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 k hk]
@@ -134,24 +134,24 @@ theorem kShI (s : X86KState) (x b d k0 : Nat) (hb : b < 16) (hd : d < 16) (hx : 
 
 theorem kMovR (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e106 [] 137 b.toUInt64 d.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 3 d ((x86K.observe s).register b)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e106 [] 137 b.toUInt64 d.toUInt64)).length s (setRegX (x86K.observe s) 3 d ((x86K.observe s).register b)) := by
   have hc := block_code hB
   obtain ⟨s1, h1, S1, -, R1⟩ := i_mov s b d hb hd (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hb]; exact obs_setU s s1 3 d hd _ S1.code S1.pc S1.dmem R1,
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, by rw [reg_obs s hb]; exact obs_setU s s1 3 d hd _ S1.code S1.pc S1.dmem R1,
     keep_dm S1.code S1.dmem⟩
 
 theorem kShI1 (s : X86KState) (x d k0 : Nat) (hd : d < 16) (hx : x = 4 ∨ x = 5) (hk0 : k0 < 64)
     (hB : BlockAt x86K X86Executable s (bs (C.e113 [] x.toUInt64 d.toUInt64 k0.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 4 d
+    GoesIn x86K X86Executable X86Writable (bs (C.e113 [] x.toUInt64 d.toUInt64 k0.toUInt64)).length s (setRegX (x86K.observe s) 4 d
       (if x = 4 then (x86K.observe s).register d <<< k0.toUInt64 else (x86K.observe s).register d >>> k0.toUInt64)) := by
   have hc := block_code hB
   obtain ⟨s1, h1, S1, R1⟩ := i_shI s x d k0 hx hd hk0 (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hd]; exact obs_setU s s1 4 d hd _ S1.code S1.pc S1.dmem R1,
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, by rw [reg_obs s hd]; exact obs_setU s s1 4 d hd _ S1.code S1.pc S1.dmem R1,
     keep_dm S1.code S1.dmem⟩
 
 theorem kShC (s : X86KState) (x b d : Nat) (hb : b < 16) (hd : d < 16) (hx : x = 4 ∨ x = 5)
     (hB : BlockAt x86K X86Executable s (bs (C.e111 (C.e106 [] 137 b.toUInt64 d.toUInt64) 211 x.toUInt64 d.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 6 d
+    GoesIn x86K X86Executable X86Writable (bs (C.e111 (C.e106 [] 137 b.toUInt64 d.toUInt64) 211 x.toUInt64 d.toUInt64)).length s (setRegX (x86K.observe s) 6 d
       (if x = 4 then (x86K.observe s).register b <<< (if d = 1 then (x86K.observe s).register b else (x86K.observe s).register 1)
        else (x86K.observe s).register b >>> (if d = 1 then (x86K.observe s).register b else (x86K.observe s).register 1))) := by
   have h0 := block_code hB
@@ -161,7 +161,7 @@ theorem kShC (s : X86KState) (x b d : Nat) (hb : b < 16) (hd : d < 16) (hx : x =
   obtain ⟨s2, h2, S2, R2⟩ := i_shcl s1 x d hx hd (fetch_at h0 (P := bs (C.e106 [] 137 b.toUInt64 d.toUInt64)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
   have S := S1.trans S2
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_dm S.code S.dmem⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_dm S.code S.dmem⟩
   rw [reg_obs s hb, reg_obs s (show 1 < 16 by decide)]
   refine obs_setU s s2 6 d hd _ S.code S.pc S.dmem (fun k hk => ?_)
   rw [R2 k hk, R1 d hd, R1 1 (by decide), R1 k hk]
@@ -208,7 +208,7 @@ theorem cond_cmp (c : Nat) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12)
 
 theorem kBr (s : X86KState) (c a b : Nat) (f : UInt64) (ha : a < 16) (hb : b < 16) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12)
     (hB : BlockAt x86K X86Executable s (bs (C.e114 (C.e106 [] 57 b.toUInt64 a.toUInt64) c.toUInt64 f))) :
-    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s)
+    GoesIn x86K X86Executable X86Writable (bs (C.e114 (C.e106 [] 57 b.toUInt64 a.toUInt64) c.toUInt64 f)).length s (jumpTo (x86K.observe s)
       (if condX c ((x86K.observe s).register a) ((x86K.observe s).register b)
        then (x86K.observe s).programCounter + 9 + sx f else (x86K.observe s).programCounter + 9)) := by
   have h0 := block_code hB
@@ -217,7 +217,7 @@ theorem kBr (s : X86KState) (c a b : Nat) (f : UInt64) (ha : a < 16) (hb : b < 1
     (by simp) rfl (pc0 s) (by simp [bs]))
   obtain ⟨s2, h2, c2, d2, p2⟩ := i_jcc s1 c hc f (fetch_at h0 (P := bs (C.e106 [] 57 b.toUInt64 a.toUInt64)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
   rw [obs_jump s s2 (c2.trans S1.code) (fun k hk => by rw [d2]; exact R1 k hk) (by rw [d2, S1.dmem]), p2,
     cond_cmp c hc _ _ _ hcf hzf hlt, reg_obs s ha, reg_obs s hb, obs_pc, S1.pc]
   split
@@ -226,7 +226,7 @@ theorem kBr (s : X86KState) (c a b : Nat) (f : UInt64) (ha : a < 16) (hb : b < 1
 
 theorem kBr0 (s : X86KState) (c a : Nat) (f : UInt64) (ha : a < 16) (hc : c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 12)
     (hB : BlockAt x86K X86Executable s (bs (C.e114 (C.e112 [] 129 7 a.toUInt64 0) c.toUInt64 f))) :
-    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s)
+    GoesIn x86K X86Executable X86Writable (bs (C.e114 (C.e112 [] 129 7 a.toUInt64 0) c.toUInt64 f)).length s (jumpTo (x86K.observe s)
       (if condX c ((x86K.observe s).register a) 0
        then (x86K.observe s).programCounter + 13 + sx f else (x86K.observe s).programCounter + 13)) := by
   have h0 := block_code hB
@@ -237,7 +237,7 @@ theorem kBr0 (s : X86KState) (c a : Nat) (f : UInt64) (ha : a < 16) (hc : c = 2 
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs]))
   have hsx : sx 0 = 0 := by decide
   rw [hsx] at hcf hzf hlt
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
   rw [obs_jump s s2 (c2.trans S1.code) (fun k hk => by rw [d2]; exact R1 k hk) (by rw [d2, S1.dmem]), p2,
     cond_cmp c hc _ _ _ hcf hzf hlt, reg_obs s ha, obs_pc, S1.pc]
   split
@@ -245,22 +245,22 @@ theorem kBr0 (s : X86KState) (c a : Nat) (f : UInt64) (ha : a < 16) (hc : c = 2 
   · congr 1; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
 
 theorem kJmp (s : X86KState) (f : UInt64) (hB : BlockAt x86K X86Executable s (bs (C.e103 (bpush [] 233) f))) :
-    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s) ((x86K.observe s).programCounter + 5 + sx f)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e103 (bpush [] 233) f)).length s (jumpTo (x86K.observe s) ((x86K.observe s).programCounter + 5 + sx f)) := by
   have hc := block_code hB
   obtain ⟨s1, h1, c1, d1, p1⟩ := i_jmp s f (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs, bpush]))
-  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
+  refine ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
   rw [obs_jump s s1 c1 (fun k hk => by rw [d1]) (by rw [d1]), p1, obs_pc]
   congr 1; rw [← imm32B_sx]; apply UInt64.toBitVec_inj.1; simp [Int64.toBitVec_add, BitVec.add_assoc]
 
 theorem kJmpR (s : X86KState) (t : Nat) (ht : t < 16) (hB : BlockAt x86K X86Executable s (bs (C.e116 [] t.toUInt64))) :
-    GoesK x86K X86Executable X86Writable s (jumpTo (x86K.observe s) ((x86K.observe s).register t)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e116 [] t.toUInt64)).length s (jumpTo (x86K.observe s) ((x86K.observe s).register t)) := by
   have hc := block_code hB
   obtain ⟨s1, h1, c1, d1, p1⟩ := i_jmpR s t ht (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
+  refine ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, ?_, keep_of c1 (fun a h => by rw [d1]; exact h)⟩
   rw [obs_jump s s1 c1 (fun k hk => by rw [d1]) (by rw [d1]), p1, reg_obs s ht]
 
 theorem kJal (s : X86KState) (d : Nat) (f : UInt64) (hd : d < 16) (hB : BlockAt x86K X86Executable s (bs (C.e135 [] d.toUInt64 f))) :
-    GoesK x86K X86Executable X86Writable s (jumpSet (x86K.observe s) d ((x86K.observe s).programCounter + 12)
+    GoesIn x86K X86Executable X86Writable (bs (C.e135 [] d.toUInt64 f)).length s (jumpSet (x86K.observe s) d ((x86K.observe s).programCounter + 12)
       ((x86K.observe s).programCounter + 12 + sx f)) := by
   have h0 := block_code hB
   have e : C.e135 [] d.toUInt64 f = C.e103 (C.e132 [] (C.e104 d.toUInt64 0) 141 (C.e105 0 d.toUInt64 5)) 5 ++
@@ -272,7 +272,7 @@ theorem kJal (s : X86KState) (d : Nat) (f : UInt64) (hd : d < 16) (hB : BlockAt 
   obtain ⟨s2, h2, c2, d2, p2⟩ := i_jmp s1 f (fetch_at h0
     (P := bs (C.e103 (C.e132 [] (C.e104 d.toUInt64 0) 141 (C.e105 0 d.toUInt64 5)) 5)) (Q := [])
     (by simp) S1.code (by rw [S1.pc]; simp [bs]) (by simp [bs, bpush]))
-  refine ⟨s2, .step h1 (runs_one h2), trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
+  refine ⟨s2, in_two hB h1 S1.pc (by blen) h2, trivial, ?_, keep_of (c2.trans S1.code) (fun a h => by rw [d2, S1.dmem]; exact h)⟩
   show (⟨_, _, _⟩ : Proven.Top.MachineState) = ⟨_, _, _⟩
   congr 1
   · rw [p2, S1.pc, obs_pc]

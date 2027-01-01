@@ -1,5 +1,5 @@
 /- Nano/Main/NeverFull: **with enough work memory no list is ever full.**  The longest list has 2^28 numbers, 2 GiB; the heap lies between 2^31 and 2^32, so a block of that size does not
-fit (`semAtF_lo`, Nano/SelfHost/Bridge/TopOk.lean).  So a run that has the memory it needs never stops with status −2, and `NoCap` need not be assumed for it. -/
+fit (`semAtF_lo`, Nano/SelfHost/Bridge/TopOk.lean).  So a run that has the memory it needs never stops with status −105, and `NoCap` need not be assumed for it. -/
 import Nano.Main.CleanStop
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT

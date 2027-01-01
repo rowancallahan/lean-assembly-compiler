@@ -36,7 +36,7 @@ theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
+        (∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
@@ -55,7 +55,7 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
+        (∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
@@ -79,7 +79,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
-        (∃ finishState, Runs machine startState finishState ∧
+        (∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hδ, hden, -⟩ := Close.close_frag V e accPre hpreOk hok

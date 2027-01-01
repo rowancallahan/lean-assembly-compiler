@@ -16,7 +16,7 @@ def b2(s):
     if os.path.exists(f"{d}/O.bin"): os.remove(f"{d}/O.bin")
     p = subprocess.run([sys.executable, os.path.join(V, "selfrun.py"), d, "1024", "512"], check=True, capture_output=True, text=True).stdout
     o = open(f"{d}/O.bin", "rb").read() if os.path.exists(f"{d}/O.bin") else b""
-    assert re.search(rf"a0 = {0 if o else 1}, a1 \(output bytes\) = {len(o)}$", p, re.M), p   # a refusal is status 1; a crash or no memory is not one
+    assert re.search(rf"status 0, {len(o)} output bytes$", p, re.M), p   # a crash or no memory is no refusal
     return o
 fail = 0
 for k, acc in ((2, True), (63, False)):

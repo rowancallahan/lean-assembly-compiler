@@ -7,7 +7,7 @@ For every kernel ./NAME.lean (optionally only the NAMEs given) and every `-- cas
   x86   B2's RISC-V code translated by the J -> x86-64 translator (JX86, itself compiled by B2), run natively
   lean  the same source under Lean: `#eval m IN` on Nano/Main/Prelude.lean (+ Nano/Lib/Math.lean) + the program
   OUT   the committed expectation (ref.py checks it against an independent Python model)
-All must be equal; a run must end with status 0 (or 1 = empty output). A difference between a compiled run and Lean is
+All must be equal; a run must end with status 0. A difference between a compiled run and Lean is
 a MISCOMPILE. The compilers get the file as it is, comments included; `-- lib: math` prepends Nano/Lib/Math.lean.
 Then natural/*.lean, the spellings one would write first (`-- of: NAME` takes NAME's cases): Lean must accept them and
 give OUT; nano's verdict is recorded, and where B2 accepts one it is compiled and compared like a kernel.
@@ -19,6 +19,8 @@ import os, platform, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 V = os.path.join(ROOT, 'Testing', 'nano', 'v2self')
+sys.path.insert(0, os.path.join(V, 'run'))
+import runcode  # accepted, refused or crashed: one rule for all tests
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 TARGETS = os.environ.get('TARGETS', 'rv,arm,x86').split(',')
@@ -53,16 +55,13 @@ if 'x86' in TARGETS:
 
 
 def run(t, code, inp):  # -> (status of the shim's status line, output)
-    r = subprocess.run(Q[t] + [SHIM[t], code], input=inp, capture_output=True, check=False)
-    st = re.search(r'status (-?\d+)', r.stderr.decode())
-    assert st, 'run_kernels: %s run of %s: no status line (exit %d): %s' % (t, code, r.returncode, r.stderr.decode()[-300:])
-    return int(st.group(1)), r.stdout
+    return runcode.run(Q[t] + [SHIM[t], code], inp)
 
 
-def build(t, compiler, src, out):  # compiler binary for target t: source/code bytes in, code out; '' if rejected
-    st, code = run(t, compiler, src)
-    open(out, 'wb').write(code)
-    return len(code) > 0
+def build(t, compiler, src, out):  # compiler binary for target t: source/code bytes in, code out; False if it refuses (exit 4, the word `refused`, no output); anything else is a Crash
+    code = runcode.compiled(Q[t] + [SHIM[t], compiler], src)
+    open(out, 'wb').write(code or b'')
+    return code is not None
 
 
 JX86 = os.path.join(W, 'jx86_rv.bin')
@@ -121,7 +120,7 @@ def check(name, k, cases, codes, lo):  # -> number of differing cases
         vals = {'expect': e, 'lean': lo[j]}
         for t in TARGETS:
             st, o = run(t, codes[t], i)
-            assert st in (0, 1), 'run_kernels: %s case %d on %s: status %d' % (name, j, t, st)
+            assert st == 0, 'run_kernels: %s case %d on %s: status %d' % (name, j, t, st)
             vals[t] = o
         if len(set(vals.values())) != 1:
             bad += 1

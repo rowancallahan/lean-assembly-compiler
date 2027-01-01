@@ -7,13 +7,14 @@ gcc -O2 -o "$O/nanorun" $V/run/nanorun.c
 python3 "$H/fuzz.py" "$O/nanorun" $V/B2.bin "$O/cases" 0 0
 python3 "$H/programs.py" "$O/nanorun" $V/B2.bin "$O/programs" 40
 python3 "$H/fuzz.py" "$O/nanorun" $V/B2.bin "$O/fuzz" "$N" "$SEED"
+# without NANO_ACCEPTED: what a planted compiler accepts is not for the gate step `nofallback`
 plant() { # NAME OLD NEW: the compiler with NEW for OLD
   python3 - "$O/$1.txt" $V/self_S_input.txt "$2" "$3" <<'P'
 import sys
 o, s, a, b = sys.argv[1:]; t = open(s).read(); assert t.count(a) == 1, (a, t.count(a)); open(o, "w").write(t.replace(a, b))
 P
   "$O/nanorun" $V/B2.bin "$O/$1.txt" "$O/$1.bin" 1900 2> "$O/$1.log"; test -s "$O/$1.bin"
-  if python3 "$H/fuzz.py" "$O/nanorun" "$O/$1.bin" "$O/p_$1" 0 0 > "$O/$1.out" 2>&1; then echo "readbuilt: the planted mistake $1 is not found"; exit 1; fi
+  if env -u NANO_ACCEPTED python3 "$H/fuzz.py" "$O/nanorun" "$O/$1.bin" "$O/p_$1" 0 0 > "$O/$1.out" 2>&1; then echo "readbuilt: the planted mistake $1 is not found"; exit 1; fi
   grep -q '^readbuilt cases: ' "$O/$1.out"; echo "planted $1: $(sed -n 1p "$O/$1.out"); $(grep -c WRONG "$O/$1.out" || true) of them wrong accepts"; }
 plant mask 'v5 h 1 255 0 0 0 0' 'v5 h 1 65535 0 0 0 0'                                             # `rd` without `&&& 255`
 plant index 'def v301 (h : Buf) (p b : UInt64) : Buf :=

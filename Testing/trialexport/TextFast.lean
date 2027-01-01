@@ -281,10 +281,38 @@ theorem run_add (N L : Nat) : ∀ (a b : Nat) (p : Nat × St), run N L (a + b) p
 theorem run_step {N L a b c : Nat} {p q r : Nat × St} (h : run N L a p = q) (h' : run N L b q = r) (hc : a + b = c) : run N L c p = r := by
   subst hc; rw [run_add, h, h']
 
+/-- `LaySpec.crLf` for the `n` bytes from `i` on: a line feed follows every carriage return -/
+def crN (N : Nat) : Nat → Nat → Bool
+  | 0, _ => true
+  | n + 1, i => (!Nat.beq (byt N i) 13 || Nat.beq (byt N (i + 1)) 10) && crN N n (i + 1)
+
+theorem crN_eq (x : List UInt8) : ∀ (n i : Nat), x.length ≤ i + n → crN (num x) n i = crLf (x.drop i)
+  | 0, i, h => by rw [List.drop_eq_nil_of_le (by omega)]; rfl
+  | n + 1, i, h => by
+    have k : ∀ (b : UInt8) (c : Nat), c < 256 → Nat.beq b.toNat c = (b == UInt8.ofNat c) := fun b c hc => by
+      rw [Bool.eq_iff_iff, Nat.beq_eq, beq_iff_eq, ← UInt8.toNat_inj, UInt8.toNat_ofNat_of_lt' hc]
+    rw [crN, crN_eq x n (i + 1) (by omega), byt_num, byt_num]
+    by_cases hi : i < x.length
+    · rw [List.drop_eq_getElem_cons hi, crLf, List.head?_drop]
+      simp only [byte, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some, k _ 13 (by decide)]
+      cases h1 : x[i + 1]? with
+      | none => rfl
+      | some b => simp only [Option.getD_some, k _ 10 (by decide)]; rfl
+    · rw [List.drop_eq_nil_of_le (by omega), List.drop_eq_nil_of_le (by omega)]
+      simp [byte, List.getElem?_eq_none (Nat.le_of_not_lt hi), crLf, Nat.beq]
+
+theorem crN_add (N : Nat) : ∀ (a b i : Nat), crN N (a + b) i = (crN N a i && crN N b (i + a))
+  | 0, b, i => by rw [Nat.zero_add]; rfl
+  | a + 1, b, i => by rw [Nat.succ_add]; simp only [crN, crN_add N a b (i + 1), Bool.and_assoc, show i + 1 + a = i + (a + 1) by omega]
+
+theorem crN_step {N a b c : Nat} (h : crN N a 0 = true) (h' : crN N b a = true) (hc : a + b = c) : crN N c 0 = true := by
+  subst hc; rw [crN_add, h, Nat.zero_add, h']; rfl
+
 /-- **the layout check from its last state** -/
-theorem lay_ok {x : List UInt8} {N L : Nat} {p : Nat × St} (hN : num x = N) (hL : x.length = L) (h : run N L L s0 = p)
+theorem lay_ok {x : List UInt8} {N L : Nat} {p : Nat × St} (hN : num x = N) (hL : x.length = L) (hc : crN N L 0 = true) (h : run N L L s0 = p)
     (hp : fin L p = true) : layOk x = true := by
-  subst hN hL; unfold layOk; rw [go_run]; exact h ▸ hp
+  subst hN hL
+  rw [layOk, ← List.drop_zero (l := x), ← crN_eq x x.length 0 (by omega), hc, List.drop_zero, Bool.true_and, scanOk, go_run]; exact h ▸ hp
 
 /-! ## the lexer in chunks -/
 open ParSpec (lexAcc lexAll)

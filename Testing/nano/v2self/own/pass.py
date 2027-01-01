@@ -170,7 +170,7 @@ print(f'random seed {SEED}:',dict(C))
 def chain(n): return 'def g0 (b : Buf) : Buf := b\n'+''.join(f'def g{i} (b : Buf) : Buf := g{i-1} b\n' for i in range(1,n))+M+f'  put [] (bsize (g{n-1} (bpush bnew 1)))\n'
 for t in TG:
     c=cc(*TG[t],chain(200)); assert c and outs(TG[t][0],c,'chain'+t)==[b'\1']*len(IN),t
-r=sh(RV+[D+'/B2.bin'],chain(1100).encode()); assert b'status 1,' in r.stderr and not r.stdout,r; print('chains: 200 defs accepted, 1,100 refused')
+r=sh(RV+[D+'/B2.bin'],chain(1100).encode()); assert b'nano: program refused' in r.stderr and not r.stdout,r; print('chains: 200 defs accepted, 1,100 refused')
 # ---- 4. self-test
 T={'rv':(RV,D+'/B2_nocheck.bin')}
 f=fixed(T); assert {n for n in P if n[:2]=='X_'}<=set(f),f

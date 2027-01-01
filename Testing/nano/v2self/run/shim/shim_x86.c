@@ -49,8 +49,9 @@ int main(int argc, char **argv) {
         : "r10", "r11", "cc", "memory");
 
     long status = rdi, len = rsi;
+    if (refused(code_len, status, len)) return 4;
     fprintf(stderr, "shim_x86: status %ld, %ld output bytes\n", status, len);
-    if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    if (status != 0 || len < 0 || len > OUT) return 1;
     accepted(code_len, in, in_len, len);
     if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_x86: write failed\n"), 3;
     return 0;

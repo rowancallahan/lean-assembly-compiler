@@ -2,8 +2,7 @@
 program (`rv_enc`), so C's driver `mC` is a generator for `rvTarget` (`rv_gen`) and `compileGen mC = compileC`, so `CompileCorrect riscv compileC` and `CompileRuns riscv compileC`
 follow from `rvLaws`. -/
 import Nano.Main.NeverFull
-import Nano.Run.RvTarget
-import Nano.Base.Riscv.Back.Halt
+import Nano.Run.MaskedRv
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc JT
 
@@ -40,19 +39,23 @@ theorem compileGen_mC : compileGen mC = compileC := rfl
 
 /-- **C is correct** (RISC-V): the generic `C_correct_on` for `rvTarget` -/
 theorem C_correctLO : CompileCorrect riscv compileC := by
-  rw [← compileGen_mC]; exact cc_of_P riscv_halts (C_correct_on rvLaws mC rv_gen (by decide))
+  rw [← compileGen_mC]; exact correct_of_masked (by decide) fun ret b => C_correct_on (rvMaskedLaws ret b) mC rv_gen (Nat.le_refl (2 ^ 31))
 
 /-- **C runs correctly with any work block** (owner's `CompileRuns`, RISC-V: the generic `C_runs_on` for `rvTarget`):
 return to the caller, memory changed only in the work block and the result prefix of the output block, callee-saved
-registers kept, configured, and out of memory reported (a0 = −1) exactly when the work block is smaller than
+registers kept, configured, and out of memory reported (a0 = −12) exactly when the work block is smaller than
 `memoryNeeded`. -/
 theorem C_runsO : CompileRuns riscv compileC := by
-  rw [← compileGen_mC]; exact cr_of_P riscv_halts (C_runs_on rvLaws mC rv_gen (by decide))
+  rw [← compileGen_mC]; exact runs_of_masked (by decide) fun ret b => C_runs_on (rvMaskedLaws ret b) mC rv_gen (Nat.le_refl (2 ^ 31))
 
-/-- **every run of C's code** (RISC-V: the generic `C_outcome_g` for `rvTarget`): a clean stop with status −1 or −2, or
+/-- **every run of C's code** (RISC-V: the generic `C_outcome_g` for `rvTarget`): a clean stop with status −12 or −105, or
 the output -/
 theorem C_outcomeO : CompileOutcome riscv (fun _ _ _ _ => True) compileC :=
-  C_outcome_g (laws_toG rvLaws) riscv_halts mC (genOK_toG rv_gen) (by decide)
+  outcome_of_masked (ldM := fun _ _ _ _ _ _ => True) (by decide) (fun _ _ _ => trivial) fun ret b =>
+    C_outcome_g (laws_toG (rvMaskedLaws ret b)) masked_stops mC (genOK_toG (T := rvMasked ret b) rv_gen) (Nat.le_refl (2 ^ 31))
+
+/-- **too little work memory, or output that does not fit its block: reported, and the block is left alone** (Spec's `CompileReports`) -/
+theorem C_reportsO : CompileReports riscv compileC := reports_of_outcome C_outcomeO
 
 /-- **with enough work memory no list is ever full** (RISC-V: the generic `never_full_g`) -/
 theorem never_full_rv : NeverFull riscv (fun _ _ _ _ => True) compileC :=

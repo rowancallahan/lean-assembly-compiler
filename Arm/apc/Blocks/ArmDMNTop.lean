@@ -8,12 +8,12 @@ import Blocks.ArmDMTop
 namespace Proven.Apc.Blocks
 open Proven.Top Proven.Top.Alloc NanoMain
 
-theorem C_correct_native_armDM (H : NativeTemplatesOK armDM XD WD) :
+theorem C_correct_native_armDM (H : ∀ ret b, NativeTemplatesOK (masked armDM ret b) XD (JT.notAt ret WD)) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNative :=
-  armDM_lift (C_correct_native a64DMN H (by decide))
+  armDM_lift fun ret b => C_correct_native (JT.maskedA64N a64DMNi) (H ret b) (Nat.le_refl (2 ^ 31))
 
-theorem C_runs_native_armDM (H : NativeTemplatesOK armDM XD WD) :
+theorem C_runs_native_armDM (H : ∀ ret b, NativeTemplatesOK (masked armDM ret b) XD (JT.notAt ret WD)) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNative :=
-  armDM_lift_runs (C_runs_native a64DMN H (by decide))
+  armDM_lift_runs fun ret b => C_runs_native (JT.maskedA64N a64DMNi) (H ret b) (Nat.le_refl (2 ^ 31))
 
 end Proven.Apc.Blocks

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """runcode.py: run nano machine code and tell ACCEPT, REJECT and CRASH apart.  UNPROVEN test glue, used by every test that asks "does nano accept this text?".
 A compiler that refuses a text and one that crashed, was killed, ran out of memory or does not exist all leave an EMPTY output.  A refusal is only: the runner
-exits with 0 and says status 1 (run/shim/shim_*.c: `status 1, 0 output bytes`; run/nanorun.c: `a0 = 1 .. a1 = 0`).  Anything else raises Crash.
+says `nano: program refused`, no status, and exits with 4 (run/accepted.h: all runners).  Here its status is the word REFUSED.  Anything else raises Crash.
   compiled(cmd, src)            cmd = [qemu, shim, compiler code]: the code, or None if the compiler refuses src
-  output(cmd, inp)              the output bytes of a program; it must end with status 0 or 1
-  run(cmd, inp)                 (status, bytes) of a program that may stop (-1 out of memory, -2 capacity)
+  output(cmd, inp)              the output bytes of a program; it must end with status 0
+  run(cmd, inp)                 (status, bytes) of a program that may stop (-12 out of memory, -105 capacity)
   nanorun(exe, code, i, o)      the same as run, for the interpreter with files; nanorun_compiled(exe, code, src file, out file) as compiled
   native(exe, src)              as compiled, for a compiler built by Lean or cc (no status line): exit code 0
 Command line, for shell scripts: `runcode.py CMD.. < SRC > CODE` prints accept or reject on stderr, exit 0; a crash is exit 1.
 `runcode.py --selftest` plants crashes.  Run in the gate's step regress."""
 import os, re, subprocess, sys
 class Crash(Exception): pass
+REFUSED = "refused"
+def is_refused(err): return "nano: program refused" in err.splitlines()
 def run(cmd, inp, timeout=600):
     """[runner.., code file] on the input bytes"""
     cmd = [str(c) for c in cmd]
@@ -18,24 +20,25 @@ def run(cmd, inp, timeout=600):
     try: p = subprocess.run(cmd, input=inp, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired: raise Crash(f"no answer after {timeout} s: {cmd}") from None
     err = p.stderr.decode(errors="replace"); m = re.search(r"^shim_\w+: status (-?\d+), (-?\d+) output bytes$", err, re.M)
+    if is_refused(err) and not m and p.returncode == 4 and not p.stdout: return REFUSED, b""
     if not m: raise Crash(f"exit {p.returncode}, no status line: {cmd}: {err[-300:]}")
-    st, n = int(m[1]), int(m[2]); ended = st in (0, 1)
+    st, n = int(m[1]), int(m[2]); ended = st == 0
     if p.returncode != (0 if ended else 1) or (ended and n != len(p.stdout)): raise Crash(f"exit {p.returncode}, status {st}, {n} bytes, {len(p.stdout)} read: {cmd}")
     return st, p.stdout if ended else b""
 def verdict(st, code, what):
     if st == 0 and code: return code
-    if st == 1 and not code: return None
+    if st == REFUSED and not code: return None
     raise Crash(f"the compiler stopped with status {st}, {len(code)} bytes: {what}")
 def compiled(cmd, src, timeout=600): return verdict(*run(cmd, src, timeout), cmd)
 def ga_stopped(good, ga):
-    """the code of the unproved generator GenArm ends with status -1 or -2 and no output where nano's proved code goes on: GenArm gives every list one block of 16 MB"""
-    return good[0] in (0, 1) and ga[0] in (-1, -2) and ga[1] == b""
+    """the code of the unproved generator GenArm ends with status -12 or -105 and no output where nano's proved code goes on: GenArm gives every list one block of 16 MB"""
+    return good[0] == 0 and ga[0] in (-12, -105) and ga[1] == b""
 def ga_few(stopped, accepted):
     """so that such stops cannot hide everything: at most one, or 5 % of the accepted programs"""
     assert stopped <= max(1, accepted // 20), f"GenArm's code stopped in {stopped} of {accepted} accepted programs"
 def output(cmd, inp, timeout=600):
     st, o = run(cmd, inp, timeout)
-    if st not in (0, 1): raise Crash(f"the program stopped with status {st}: {cmd}")
+    if st != 0: raise Crash(f"the program stopped with status {st}: {cmd}")
     return o
 def nanorun(exe, code, i, o, mb=1024, timeout=600):
     if os.path.exists(o): os.remove(o)
@@ -43,11 +46,11 @@ def nanorun(exe, code, i, o, mb=1024, timeout=600):
         if not os.path.isfile(f): raise Crash(f"no file {f}")
     try: p = subprocess.run([exe, code, i, o, str(mb)], capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired: raise Crash(f"no answer after {timeout} s: {code} {i}") from None
-    m = re.search(r"a0 = (-?\d+) .*a1 = (\d+) output bytes", p.stderr)
+    m = re.search(r"^nanorun: status (-?\d+) .*, (\d+) output bytes", p.stderr, re.M)
+    if is_refused(p.stderr) and not m and p.returncode == 4 and os.path.getsize(o) == 0: return REFUSED, b""
     if not m: raise Crash(f"exit {p.returncode}, no status line: {code} {i}: {p.stderr[-300:]}")
-    st = int(m[1]); out = open(o, "rb").read() if os.path.exists(o) else b""; ended = st in (0, 1)
-    refused = p.returncode == 4 and st == 1 and not out and os.path.getsize(code) > 500000   # nanorun's own exit code for a compiler's no
-    if not refused and p.returncode != (0 if ended else 1) or (ended and int(m[2]) != len(out)): raise Crash(f"exit {p.returncode}, status {st}, {m[2]} bytes, {len(out)} read: {code} {i}")
+    st = int(m[1]); out = open(o, "rb").read() if os.path.exists(o) else b""; ended = st == 0
+    if p.returncode != (0 if ended else 1) or (ended and int(m[2]) != len(out)): raise Crash(f"exit {p.returncode}, status {st}, {m[2]} bytes, {len(out)} read: {code} {i}")
     return st, out if ended else b""
 def nanorun_compiled(exe, code, i, o, mb=1024, timeout=600): return verdict(*nanorun(exe, code, i, o, mb, timeout), (code, i))
 def native(exe, src, timeout=600):

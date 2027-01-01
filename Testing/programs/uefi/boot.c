@@ -83,7 +83,7 @@ static int runtool(const Tool *t, int argc, char **argv, const char *from, int p
   }
   memcpy(CODEB, t->code, t->end - t->code);
   u64 st = ((u64 (E *)(u64, u64, u64))tramp)(n, newcr3, 0x80000000 + piece * MB), len = *(u64 *)(tramp + (t1 - t0) - 8);
-  if (st > 1 || len > OUT || (t->status && !len)) return say("the code stopped, status "), num(-st), ch(10), -1;
+  if (st || len > OUT || (t->status && !len)) return say("the code stopped, status "), num(-st), ch(10), -1;
   int rc = t->status ? OUTB[0] : len || !t->empty ? 0 : t->empty; u8 *o = OUTB + t->status; len -= t->status;
   if (show) for (u64 i = 0; i < len; i++) ch(o[i]);
   else { if (len > IN) return say("output over 1 MiB in a pipe\n"), -1; memcpy(last, o, len); lastn = len; }

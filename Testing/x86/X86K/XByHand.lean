@@ -40,15 +40,11 @@ theorem encOKG_x86 : EncOKG (x86Target M X W) C.e125 := by
   rw [this, hI]; simp; rfl
 
 /-- **the compiler with routines is correct on x86-64** (Kraken) -/
-theorem with_correct_x86K (B : List ByHand) : CompileCorrectLoaded x86K X86Executable X86Writable (compileWith C.e125 B) := by
-  intro α β program compiled f eI eO a s call h1 h2 h3 hl h4 h5
-  obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := with_correct_g (xLaws x86Sem) C.e125 encOKG_x86 (by decide) B program compiled f eI eO a s call h1 h2 h3 hl h4 h5
-  exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of x86K_halts h3 h4 hpc hfr hc⟩
+theorem with_correct_x86K (B : List ByHand) : CompileCorrectLoaded x86K X86Executable X86Writable (compileWith C.e125 B) :=
+  loaded_of_masked (M := x86K) (by decide) fun _ _ => with_correct_g (xLaws (maskedX86 x86SemI)) C.e125 encOKG_x86 (Nat.le_refl (2 ^ 31)) B
 /-- **it runs correctly on x86-64 with any work block** -/
-theorem with_runs_x86K (B : List ByHand) : CompileRunsLoaded x86K X86Executable X86Writable (compileWith C.e125 B) := by
-  intro α β program compiled f eI eO a s call h1 h2 h3 hl h4
-  obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := with_runs_g (xLaws x86Sem) C.e125 encOKG_x86 (by decide) B program compiled f eI eO a s call h1 h2 h3 hl h4
-  exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of x86K_halts h3 h4 hpc hfr hc⟩
+theorem with_runs_x86K (B : List ByHand) : CompileRunsLoaded x86K X86Executable X86Writable (compileWith C.e125 B) :=
+  runs_loaded_of_masked (M := x86K) (by decide) fun _ _ => with_runs_g (xLaws (maskedX86 x86SemI)) C.e125 encOKG_x86 (Nat.le_refl (2 ^ 31)) B
 /-- **the empty table**: what the headline's x86-64 compiler makes of a text that it accepts -/
 theorem none_x86 (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : genNanoX86 x ≠ []) : codeWith C.e125 [] x = .ok (genNanoX86 x) := by
   have hlay : (C.l10 x == 1) = true := by

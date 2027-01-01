@@ -53,7 +53,7 @@ theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat 
          ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
          (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
          ∃ s3, SimW.SStarX KL C (0, s0) (S + 37, s3) ∧ C[S + 37]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-           s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+           s3.x 8 = s0.x 8 ∧ s3.x 10 = 0 ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (S + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF P ds (n - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
@@ -137,7 +137,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
          ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
          (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
          ∃ s3, SimW.SStarX KL C (0, s0) (stubN + D.length + 37, s3) ∧ C[stubN + D.length + 37]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-           s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+           s3.x 8 = s0.x 8 ∧ s3.x 10 = 0 ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (stubN + D.length + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF P ds (hs.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →

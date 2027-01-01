@@ -39,7 +39,7 @@ def callLay (T : GTarget) (s : T.M.State) (call : Call) (xl ol : Nat) : LayW :=
 /-- **a correct start on the J machine**: the program's words, and its run (`MainRun`) for every number `ol` of output bytes it may write -/
 theorem host_run (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x) :
-    ∃ Cj pr S0 Tb, T.valid Cj I ∧ Cj.length < 2 ^ 18 ∧ At Cj 0 (stubJ S0) ∧ At Cj S0 startPre ∧ At Cj (pr + 1) (exitT (-3)) ∧
+    ∃ Cj pr S0 Tb, T.valid Cj I ∧ Cj.length < 2 ^ 18 ∧ At Cj 0 (stubJ S0) ∧ At Cj S0 startPre ∧ At Cj (pr + 1) (exitT (-34)) ∧
       (((jOfG T s (T.M.observe s).programCounter.toNat I.ly).x 2 >>> 3) <<< 3).toNat = (call.workAddress.toNat + call.workLength) / 8 * 8 ∧
       (call.workAddress.toNat + 248 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8 → ∀ ol,
         MainRun (callLay T s call x.length ol) ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8) ov Cj pr Tb p (jOfG T s (T.M.observe s).programCounter.toNat I.ly) x) := by
@@ -88,7 +88,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
       (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8)
       (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      (T.M.observe s').register T.M.mapping.status = 0 ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
@@ -104,7 +104,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
     (fun i hi => by rw [j13]; exact Or.inr ⟨by simp [callLay], by simp [callLay]; omega⟩)
   obtain ⟨hl, hR0⟩ := enter L sc hld (callLay T s call x.length y.length) rfl rfl rfl (by simp [callLay]; omega) rfl rfl rfl hy hv
   obtain ⟨s', r1, R1⟩ := gsim L hl h3 (L.entry Cj I hv).1 (L.vis_ret Cj I pr hv c31) hR0
-  have hra : (s3.x 1).toNat % 4 = 0 := by rw [e1, j1]; exact sc.returnAligned
+  have hra : (s3.x 1).toNat % T.M.returnAlignment = 0 := by rw [e1, j1]; exact sc.returnAligned
   obtain ⟨s4, r2, pc4, q10, q11, kept, bytes, frame, cfg⟩ := fin_on L hl R1 (L.vis_ret Cj I pr hv c31) (L.live_ret Cj I pr hv c31) c31 hra kp e8 rfl call.workAddress.toNat
     (call.workAddress.toNat + call.workLength) (Nat.le_refl _) (by simp [callLay]; omega) y rfl
     (fun i hi => by show lbm s3.m (call.outputAddress.toNat + i) = _; rw [← j13]; exact hby i hi)

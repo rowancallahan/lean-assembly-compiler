@@ -87,7 +87,7 @@ theorem arm_start_iff (pc : UInt64) (call : Call) (code input : List UInt8) :
       LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code) ↔ Room armDM pc call code input := by
   constructor
   · rintro ⟨s, hpc, h, -⟩
-    exact hpc ▸ room_of (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) h
+    exact hpc ▸ room_of h
   · exact fun r => ⟨_, arm_start r⟩
 
 /-- **every code, input, output length and work length that fit into the RAM window (1 GiB) have one** -/
@@ -97,10 +97,67 @@ theorem arm_start_exists (code input : List UInt8) (outputLength workLength : Na
       LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
       call.outputLength = outputLength ∧ call.workLength = workLength := by
   have r : Room armDM _ _ code input := layout_room (machine := armDM) (code := code) (input := input)
-    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small
+    (outputLength := outputLength) (workLength := workLength) rfl (by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega) small (show armDM.returnAlignment ∣ 4 from ⟨1, rfl⟩)
     (by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit)
   exact ⟨_, _, (arm_start r).2.1, (arm_start r).2.2, rfl, rfl⟩
 
+/-- `s` with the read-execute bytes `ins` at `r` -/
+def armPut (s : Arm64.State) (r : UInt64) (ins : List UInt8) : Arm64.State :=
+  { s with mem := ⟨fun a => if r.toNat ≤ a.toNat ∧ a.toNat < r.toNat + 4 then ins[a.toNat - r.toNat]?.map fun b => (some rx, b.toBitVec) else s.mem.1 a⟩ }
+
+/-- **for every four bytes `ins`: a loaded start with `ins` at the return address** -/
+theorem arm_return_exists (code input ins : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput)
+    (fit : Fits (2 ^ 30) code input outputLength workLength) (len : ins.length = 4) :
+    ∃ (s : armDM.State) (call : Call), StartCorrect armDM s call code input ∧ LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
+      readMemory (armDM.observe s) call.returnAddress 4 = some ins ∧ call.outputLength = outputLength ∧ call.workLength = workLength := by
+  have hr : armDM.ramEnd ≤ 2 ^ 63 := by show (0xC0000000 : Nat) ≤ 2 ^ 63; omega
+  have fit' : Fits (armDM.ramEnd - armDM.ramStart) code input outputLength workLength := by show Fits (0xC0000000 - 0x80000000) _ _ _ _; exact fit
+  have r : Room armDM _ _ code input := layout_room (machine := armDM) rfl hr small (show armDM.returnAlignment ∣ 4 from ⟨1, rfl⟩) fit'
+  obtain ⟨hpc, sc, hl⟩ := arm_start r
+  have free := layout_free (machine := armDM) (input := input) rfl hr fit'
+  have top := r.returnInRam.2
+  generalize (layout input code.length outputLength workLength).1 = pc at *
+  have o1 : (layout input code.length outputLength workLength).2.outputLength = outputLength := rfl
+  have o2 : (layout input code.length outputLength workLength).2.workLength = workLength := rfl
+  generalize (layout input code.length outputLength workLength).2 = call at *
+  have T : armDM.ramEnd = 0xC0000000 := rfl
+  have w := returns_of (M := armDM) (t := armPut (armState pc call code input) call.returnAddress ins) hr sc (by rw [hpc]; exact free) len rfl rfl rfl
+    (fun i hi => by
+      show (armDMObserve _).memory _ = _
+      have e : ((call.returnAddress + i.toUInt64).toBitVec).toNat = call.returnAddress.toNat + i := by rw [UInt64.toNat_toBitVec, add_toNat (by omega)]
+      have c : call.returnAddress.toNat ≤ call.returnAddress.toNat + i ∧ call.returnAddress.toNat + i < call.returnAddress.toNat + 4 := by omega
+      simp only [armDMObserve, armPut, Memory.perm, Memory.read8]
+      generalize (call.returnAddress + i.toUInt64).toBitVec = x at e ⊢
+      simp [e, c, List.getElem?_eq_getElem hi])
+    (fun a ha => by
+      show (armDMObserve _).memory _ = (armDMObserve _).memory _
+      have c : ¬ (call.returnAddress.toNat ≤ a.toNat ∧ a.toNat < call.returnAddress.toNat + 4) := by omega
+      simp [armDMObserve, armPut, Memory.perm, Memory.read8, c]
+      rfl)
+  refine ⟨_, _, w.1, ⟨fun a lo hi => ?_, fun a h => ?_⟩, w.2, o1, o2⟩
+  all_goals
+    simp only [Free, Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Apart] at free
+    obtain ⟨f1, f2, f3, f4⟩ := free
+    have R := r.inRam; simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at R
+    obtain ⟨g1, g2, g3, g4⟩ := R
+  · change pc.toNat ≤ a at lo; change a < pc.toNat + code.length at hi
+    have e : (BitVec.ofNat 64 a).toNat = a := by rw [BitVec.toNat_ofNat]; omega
+    have c : ¬ (call.returnAddress.toNat ≤ a ∧ a < call.returnAddress.toNat + 4) := by omega
+    have q := hl.1 a (by rw [hpc]; exact lo) (by rw [hpc]; exact hi)
+    simpa [ArmDMExecutable, Memory.canExec, Memory.allPerm, Memory.perm, armPut, e, c, -BitVec.toNat_ofNat] using q
+  · have e : (BitVec.ofNat 64 a).toNat = a := by rw [BitVec.toNat_ofNat]; omega
+    have c : ¬ (call.returnAddress.toNat ≤ a ∧ a < call.returnAddress.toNat + 4) := by omega
+    have q := hl.2 a h
+    simpa [ArmDMWritable, Memory.canRead, Memory.canWrite, Memory.allPerm, Memory.allNoLazyFree, Memory.isLazyFree, Memory.perm, armPut, e, c, -BitVec.toNat_ofNat] using q
+
+/-- one of them: an instruction that does nothing (`nop`) is the caller's next one -/
+theorem arm_return_nop (code input : List UInt8) (outputLength workLength : Nat) (small : input.length ≤ maxInput) (fit : Fits (2 ^ 30) code input outputLength workLength) :
+    ∃ (s : armDM.State) (call : Call), StartCorrect armDM s call code input ∧ LoaderMaps (machine := armDM) ArmDMExecutable ArmDMWritable s call code ∧
+      readMemory (armDM.observe s) call.returnAddress 4 = some [0x1F, 0x20, 0x03, 0xD5] ∧ call.outputLength = outputLength ∧ call.workLength = workLength :=
+  arm_return_exists code input _ outputLength workLength small fit rfl
+
 #print axioms arm_start_iff
 #print axioms arm_start_exists
+#print axioms arm_return_exists
+#print axioms arm_return_nop
 end StartWitness

@@ -12,8 +12,8 @@ for k, x in enumerate(X): open(f'{D}/in{k}', 'wb').write(x)
 def text(f): return '\n'.join(l for l in re.sub(r'/-.*?-/', '', open(f).read(), flags=re.S).split('\n') if not l.startswith('--')).encode()
 def run(code, k, out):
     if os.path.exists(out): os.remove(out)
-    e = subprocess.run([W + '/nanorun', code, f'{D}/in{k}', out, '1500'], capture_output=True, text=True, timeout=60).stderr; m = re.search(r'a0 = (-?\d+)', e); assert m, (code, e)
-    return m[1], open(out, 'rb').read() if m[1] in '01' else b''
+    e = subprocess.run([W + '/nanorun', code, f'{D}/in{k}', out, '1500'], capture_output=True, text=True, timeout=60).stderr; m = re.search(r'status (-?\d+) ', e); assert m, (code, e)
+    return m[1], open(out, 'rb').read() if m[1] == '0' else b''
 def one(kf):
     k, f = kf; b = f'{D}/{k}'; t = text(f)
     old, new, strict, ast = [subprocess.run([f'{W}/{p}', *m], input=t, capture_output=True, preexec_fn=cap).stdout for p, m in (('plain', []), (NEW, []), ('strict' if NEW == 'new' else NEW, []), (NEW, ['own']))]
@@ -25,7 +25,7 @@ def one(kf):
     for j in range(len(X)):
         p, q = run(b + '.o', j, b + '.out'), run(b + '.n', j, b + '.out')
         if p != q:
-            if p[0] != '-1': return ('OUT OF MEMORY' if q[0] == '-1' else 'WRONG VALUE'), f, f'input {j}: {p} {q}'
+            if p[0] != '-12': return ('OUT OF MEMORY' if q[0] == '-12' else 'WRONG VALUE'), f, f'input {j}: {p} {q}'
             r = 'same, where the one without frees has enough memory'
     return r, f, b + '.ast'
 with ThreadPoolExecutor(4) as e: R = list(e.map(one, enumerate(a)))

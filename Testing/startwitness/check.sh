@@ -20,10 +20,10 @@ for n,a in re.findall(r"\x27(\S+)\x27 depends on axioms: \[(.*?)\]", open(sys.ar
 for m in "${@:-rv x86 arm}"; do
   for n in $m; do
     case $n in
-      rv) run . "" "Spec.Loader Spec.RiscvMachine" Riscv ;;
+      rv) run . "" "Spec.Loader Spec.RiscvMachine Nano.Run.ReturnTo" Riscv ;;
       rvend) run . "" "Spec.Loader JointCloseRV Nano.Tests.AuditWitness" Riscv EndRv ;;  # builds the RISC-V headline (long the first time)
-      x86) run Main "-f lakefile-x86.toml --packages=lake-packages-x86.json" "Spec.Loader Spec.X86.Kraken X86K.M1Top" X86 EndX86 ;;
-      arm) run Arm/apc "" "Spec.Loader Spec.ARM.DeepMind" Arm ;;
+      x86) run Main "-f lakefile-x86.toml --packages=lake-packages-x86.json" "Spec.Loader Spec.X86.Kraken X86K.M1Top Nano.Run.ReturnTo" X86 EndX86 ;;
+      arm) run Arm/apc "" "Spec.Loader Spec.ARM.DeepMind Nano.Run.ReturnTo" Arm ;;
       *) echo "unknown machine $n"; exit 2 ;;
     esac
   done

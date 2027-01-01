@@ -50,7 +50,7 @@
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
-#                startwitness: the start conditions can be met on the three models; room: one room check per def; byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
+#                startwitness: the start conditions can be met on the three models; membound: CompileServes for the three compilers; room: one room check per def; byhand: the compiler with routines written by hand; nofallback: no accepted program of any step is compiled without its frees
 #   5 probes     OPTIONAL, off by default (SKIP): PROBES=1 runs Testing/scripts/probe_count.sh in fast mode (about 20 s on 4 cores;
 #                PROBES=full: every probe, about 1 min): how many of the probe programs under Testing/nano/probeset/ nano
 #                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
@@ -390,6 +390,12 @@ s_startwitness() {  # starts that meet StartCorrect and LoaderMaps exist on the 
   Testing/startwitness/check.sh $m
   echo "startwitness:$m: starts exist, no sorry"
 }
+s_membound() {  # CompileServes (end of Spec/Alloc.lean) for the three compilers: four small programs mean what they say, are accepted and need at most 64 KiB + 64 bytes per input byte (Testing/membound/README.md)
+  local m=""; [ "${ROOT:-0}" != 1 ] || m="rv"; [ "${ARM:-0}" != 1 ] || m="$m arm"; [ "${X86:-0}" != 1 ] || m="$m x86"
+  [ -n "$m" ] || { echo "CompileServes: needs the models in ../deps; ROOT=1: RISC-V, ARM=1, X86=1"; exit 77; }
+  Testing/membound/check.sh $m
+  echo "membound:$m: CompileServes holds, no sorry"
+}
 s_byhand() {  # the compiler with routines written by hand (Testing/notes/MEMORY_INTERFACE.md): the empty table is B2.bin, values, a full list, the refusals
   ( cd Main && lake build Nano.Tests.ByHand.App Nano.Tests.ByHand.Own Nano.Tests.ByHand.Swap Nano.Tests.ByHand.Wrong Nano.Tests.ByHand.Applies Nano.Run.ArmRA3 > /dev/null )
   mkdir -p "$W/byhand"; cp $V/B2.bin "$W/byhand/"; python3 Testing/nano/memory/byhand/test.py "$W/byhand"
@@ -576,6 +582,7 @@ join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
 step startwitness s_startwitness
+step membound s_membound
 step byhand s_byhand
 step room s_room
 step nofallback s_nofallback   # last: it reads what the steps before it have compiled

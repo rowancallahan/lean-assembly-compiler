@@ -11,6 +11,7 @@ instruction set.
 * `ObsMem.store8_mem`, `ObsMem.store1_mem`: the memory relation after an 8-byte / a byte store, for ANY new
   observation with that memory (the pc after the store is the target's business). -/
 import Nano.Run.HostOn
+import Nano.Run.ReturnTo
 namespace JT
 open Proven.Top SimW CallProbe
 
@@ -29,6 +30,12 @@ def Keep {M : Machine} (X W : M.State → Nat → Prop) (s s' : M.State) : Prop 
 /-- the machine runs from `s` to a configured state that shows `o`, keeping the permissions -/
 def GoesK (M : Machine) (X W : M.State → Nat → Prop) (s : M.State) (o : MachineState) : Prop :=
   ∃ s', Runs M s s' ∧ M.configured s' ∧ M.observe s' = o ∧ Keep X W s s'
+
+/-- `GoesK`, and every step on the way starts inside the `n` bytes at the program counter of `s` (the instruction or block) -/
+def GoesIn (M : Machine) (X W : M.State → Nat → Prop) (n : Nat) (s : M.State) (o : MachineState) : Prop :=
+  ∃ s', RunsIn M (M.observe s).programCounter.toNat n s s' ∧ M.configured s' ∧ M.observe s' = o ∧ Keep X W s s'
+theorem GoesIn.k {M : Machine} {X W : M.State → Nat → Prop} {n : Nat} {s : M.State} {o : MachineState} (h : GoesIn M X W n s o) : GoesK M X W s o :=
+  let ⟨t, r, h⟩ := h; ⟨t, r.runs, h⟩
 
 /-- `o` after a jump to `t` that writes no register -/
 def jumpTo (o : MachineState) (t : UInt64) : MachineState := ⟨t, o.register, o.memory⟩
