@@ -1406,7 +1406,7 @@ theorem decide_ {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answ
     (by rw [img.2.1, img.2.2.1]; exact present _ _ (by decide) (by decide))
     (by rw [img.2.2.2.1]; exact present _ _ (by decide) (by decide))
     (by rw [rg, r1, img.1]; decide +kernel)
-    ⟨am.cfg, rp.1.cfg, cfg⟩
+    ⟨am.cfg, rp.1.cfg, cfg⟩ h14.own.pa
     (fun q hq => by rw [h14.mem]; exact h.code q hq)
     (show s14.regs.get? .PC = _ by rw [h14.here, img.2.2.2.2])
     (by rw [rg, r10, img.1]) (by rw [rg, r11, len]; rfl) (by rw [rg, r12, img.2.1])
