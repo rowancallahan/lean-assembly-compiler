@@ -79,6 +79,65 @@ theorem e70_of (fuel : Nat) (x : Buf) (u : UInt64) (w : UInt64) (r1 o : Buf) (sh
   simp only [run]
   rw [ite_eq_right good, ite_eq_right s1, ite_eq_right s2]
 
+/-! The width pass (`C.g53`, its loop `g52`), the same way: a state is the pair of its two buffers -/
+def wStops (v : Buf × Buf) : Bool := bget v.2 1 == 1 || bget v.2 5 == 1
+def wIter (x : Buf) : Nat → Buf × Buf → Buf × Buf
+  | 0, v => v
+  | k + 1, v => if wStops v then v else wIter x k (g51 x v.1 v.2)
+theorem wIter_add (x : Buf) (a b : Nat) : ∀ v, wIter x (a + b) v = wIter x b (wIter x a v) := by
+  induction a with
+  | zero => intro v; rw [Nat.zero_add]; rfl
+  | succ a ih =>
+    intro v
+    rw [Nat.add_right_comm]
+    by_cases h : wStops v = true
+    · simp only [wIter, h, ite_true]
+      cases b <;> simp [wIter, h]
+    · simp only [wIter, h]; exact ih _
+theorem g52_stop (x : Buf) (n : Nat) (v : Buf × Buf) (h : wStops v = true) : g52 (n + 1) (x, v) = (x, v) := by
+  obtain ⟨d, s⟩ := v
+  simp only [wStops, Bool.or_eq_true] at h
+  rw [g52.eq_2]
+  rcases h with h | h
+  · simp only [h, ite_true]
+  · simp only [h, ite_true, ite_self]
+theorem g52_iterates (x : Buf) (m : Nat) : ∀ k v, g52 (m + 1 + k) (x, v) = g52 (m + 1) (x, wIter x k v)
+  | 0, _ => rfl
+  | k + 1, v => by
+    by_cases h : wStops v = true
+    · simp only [wIter, h, ite_true]
+      rw [show m + 1 + (k + 1) = (m + 1 + k) + 1 from rfl, g52_stop x _ v h, g52_stop x m v h]
+    · simp only [wIter, h]
+      have g := g52_iterates x m k (g51 x v.1 v.2)
+      obtain ⟨d, s⟩ := v
+      simp only [wStops, Bool.or_eq_true, not_or, Bool.not_eq_true] at h
+      rw [show m + 1 + (k + 1) = (m + 1 + k) + 1 from rfl, g52.eq_2]
+      simp only [h.1, h.2, Bool.false_eq_true, ite_false]
+      exact g
+def wStart : Buf × Buf := (bnew, bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0)
+/-- `C.g53` with the loop's fuel as a letter, written as Lean prints `C.g53`, so that the two are the same term -/
+def g53At (fuel : Nat) : Buf → Buf × UInt64 := fun x =>
+  have s := g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0;
+  match g52 fuel (x, bnew, s) with
+  | (x1, z) =>
+    match z with
+    | (d, s1) => (x1, if (bget s1 1 == 1) = true then g_0 else g_1)
+theorem g53_at : C.g53 = g53At 16777216 := by delta C.g53 g53At; rfl
+theorem g53_of (x : Buf) (fuel k : Nat) (e : Buf × Buf) (w : UInt64) (f : k < fuel) (all : wIter x k wStart = e) (done : wStops e = true)
+    (ww : (if bget e.2 1 == 1 then g_0 else g_1) = w) : g53At fuel x = (x, w) := by
+  have q : g52 fuel (x, wStart) = (x, e) := by
+    obtain ⟨m, rfl⟩ : ∃ m, fuel = m + 1 + k := ⟨fuel - 1 - k, by omega⟩
+    rw [g52_iterates, all, g52_stop x m e done]
+  have q' : g52 fuel (x, bnew, g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0) = (x, e) := q
+  unfold g53At
+  simp only [q']
+  exact congrArg (Prod.mk x) ww
+/-- the width pass from its pieces -/
+theorem width_of (x : Buf) (k : Nat) (e : Buf × Buf) (w : UInt64) (f : k < 16777216) (all : wIter x k wStart = e) (done : wStops e = true)
+    (ww : (if bget e.2 1 == 1 then g_0 else g_1) = w) : C.g53 x = (x, w) := by
+  have q : ∀ fuel, fuel = 16777216 → g53At fuel x = (x, w) := fun fuel h => g53_of x fuel k e w (by omega) all done ww
+  exact (congrFun g53_at x).trans (q _ rfl)
+
 /-- `C.e72` says yes if every word is below 2^32 -/
 theorem e72_of (w : Buf) (hw : w.length < 2 ^ 64) (small : ∀ v ∈ w, ¬ 4294967295 < v) : ∀ (k i : Nat), w.length < i + k → i ≤ w.length → C.e72 k w i.toUInt64 = 1
   | 0, i, h, hi => by omega

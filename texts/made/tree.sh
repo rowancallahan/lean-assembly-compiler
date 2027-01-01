@@ -18,16 +18,17 @@ NANO_TEXT=skip lc P "$O"; lc TreeRead "$O"; lc TreeData "$O"; grep -E "(a|es|ws)
 stage() { printf 'import TreeRead\nimport TreeData\nimport SparseX86\nset_option autoImplicit false\nopen Made ParSpec\ntheorem %s : %s := by decide +kernel\n' "$1" "$2" > "$O/$1.lean"; lc $1 "$O"; }
 stage t_ser "serialize bodies = a"
 stage t_ok "OwnSpec.progOk [] [] ks bodies = true ∧ ∀ K ∈ ks, ∀ k ∈ K, k ≤ 2"
-export COUNTS="$O/counts"; lc GenSteps "$O"; lc TrSteps "$O"; lc Split "$O"; read -r n1 n2 n3 < "$COUNTS"
+export COUNTS="$O/counts"; lc GenSteps "$O"; lc TrSteps "$O"; lc Split "$O"; read -r n1 n2 n3 n4 < "$COUNTS"
 piece() { printf 'import Split\nset_option autoImplicit false\nopen Made\ntheorem Made.%s : %s := %s\n' "$1" "$2" "$3" > "$O/$1.lean"; }
 : > "$O/Pieces.lean"; names=()
 for ((i = 0; i < n1; i++)); do piece g$i "gIter a ${STEP:-25} s$i = s$((i + 1))" "by decide +kernel"; names+=(g$i); done
 for ((i = 0; i < n2; i++)); do piece p$i "iter122 (CS.ofList es) (CS.ssize (CS.ofList es)) ${TSTEP:-200} t$i = t$((i + 1))" "tsEq_sound _ _ (by decide +kernel)"; names+=(p$i); done
 for ((i = 0; i < n3; i++)); do piece q$i "iter123 (CS.ofList es) (CS.ssize (CS.ofList es)) t$n2.z ${TSTEP:-200} u$i = u$((i + 1))" "tsEq_sound _ _ (by decide +kernel)"; names+=(q$i); done
+for ((i = 0; i < n4; i++)); do piece w$i "wIter a ${WSTEP:-100} v$i = v$((i + 1))" "by decide +kernel"; names+=(w$i); done
 # the checks that are no piece of a loop
 k='by decide +kernel'; S='(CS.ssize (CS.ofList es))'; e="tsEq_sound _ _ ($k)"
 x() { piece "x_$1" "$2" "${3:-$k}"; names+=("x_$1"); }
-x short "¬ 2147483647 < bsize a"; x irv "(bget a 0 == 2) = true"; x width "C.g53 a = (a, wd)"; x w0 "¬ (wd == 0) = true"
+x short "¬ 2147483647 < bsize a"; x irv "(bget a 0 == 2) = true"; x v0 "v0 = wStart"; x wdone "wStops v$n4 = true"; x wd "(if bget v$n4.2 1 == 1 then C.g_0 else C.g_1) = wd"; x w0 "¬ (wd == 0) = true"
 x done "(C.g55 a s$n1.r s$n1.o == 1) = true"; x end "C.g56 s$n1.r s$n1.o s$n1.t = (r1, es)"; x good "¬ (bget r1 4 == 1) = true"
 x s1 "¬ 16777215 < bsize es"; x s2 "¬ 262143 < bsize es"; x start "s0 = ⟨r0, C.g34 bnew, bnew, bnew, bnew⟩"
 x small "es.all (fun v => decide (¬ 4294967295 < v)) = true"; x len "es.length < 16777216"
