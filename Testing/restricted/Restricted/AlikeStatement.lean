@@ -21,7 +21,8 @@ Then:
 
 NOT COVERED: how long anything takes. The log counts the program's instructions, not ours; in the
 model the clock stands still while our code runs. A system whose number of own instructions
-depends on a hidden block passes. Also not covered: what a real hart keeps outside the model
+depends on a hidden block passes. What the program can measure of time goes into the log, so a
+system that is slower for some secrets is NOT caught. Also not covered: what a real hart keeps outside the model
 (caches, the LR/SC reservation). -/
 import Restricted.AlikeTime
 import Restricted.KernelSafe
@@ -35,6 +36,7 @@ User mode is the model's; `none` is an instruction of the program (`try_step 0 t
 the clock, and an idle step (any other step, e.g. of a waiting hart) is not written. All other steps are `mstep` and are not written. -/
 inductive Ran (mstep : Mc → Mc → Prop) (x : Mc) : List (Option Tick) → Mc → Prop
   | here : Ran mstep x [] x
+  /- one fixed choice of `try_step`'s arguments: the log still loses no execution (AlikeLog.lean) -/
   | instr {l y s' b} : Ran mstep x l y → User y.s → try_step 0 true y.s = .ok b s' →
       Ran mstep x (l ++ [none]) { y with s := s' }
   | wait {l y v} : Ran mstep x l y → User y.s → StepTo y.s (idle y.s v) →

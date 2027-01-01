@@ -383,7 +383,7 @@ def Restricted.Kernel.NanoDoes : Restricted.Kernel.Image → Prop :=
 fun (I : Restricted.Kernel.Image) =>
   ∀ (s : Restricted.St) (u : Box.Setup) (p : List UInt64),
     p.length = 50 →
-      u.read.length + u.write.length ≤ 128 →
+      u.read.length + u.write.length ≤ 2 →
         Restricted.Mach s 42949672960#64 →
           Restricted.Kernel.Present s I.work.toNat I.workTop.toNat →
             Restricted.Kernel.Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
@@ -644,3 +644,264 @@ def Box.bytes : List UInt8 → UInt64 → UInt64 → List UInt8 :=
 fun (m : List UInt8) (o n : UInt64) => List.take n.toNat (List.drop o.toNat m)
 def Box.blockAt : List UInt8 → UInt64 → Box.Block :=
 fun (m : List UInt8) (o : UInt64) => Vector.ofFn fun (i : Fin 512) => m.getD (o.toNat + ↑i) 0
+structure Restricted.Kernel.LearnsNothing (I : Restricted.Kernel.Image)
+  (sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) : Prop
+number of parameters: 2
+fields:
+  Restricted.Kernel.LearnsNothing.printed : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.TwoStarts I u program x x' →
+              Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                Restricted.Kernel.Ran (sys v u.blocks) x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out
+  Restricted.Kernel.LearnsNothing.ends : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.TwoStarts I u program x x' →
+              Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                Restricted.Kernel.Ran (sys v u.blocks) x' l y' →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                      p = p' ∧ Restricted.Kernel.SameEnd I u p y y'
+  Restricted.Kernel.LearnsNothing.both : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.TwoStarts I u program x x' →
+              Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                  ∃ (y' : Restricted.Kernel.Mc),
+                    Restricted.Kernel.Ran (sys v u.blocks) x' l y' ∧
+                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)
+constructor:
+  Restricted.Kernel.LearnsNothing.mk {I : Restricted.Kernel.Image}
+    {sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop}
+    (printed :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y y' : Restricted.Kernel.Mc),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.TwoStarts I u program x x' →
+                Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                  Restricted.Kernel.Ran (sys v u.blocks) x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out)
+    (ends :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.TwoStarts I u program x x' →
+                Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                  Restricted.Kernel.Ran (sys v u.blocks) x' l y' →
+                    Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                        p = p' ∧ Restricted.Kernel.SameEnd I u p y y')
+    (both :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.TwoStarts I u program x x' →
+                Restricted.Kernel.Ran (sys v u.blocks) x l y →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    ∃ (y' : Restricted.Kernel.Mc),
+                      Restricted.Kernel.Ran (sys v u.blocks) x' l y' ∧
+                        Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)) :
+    Restricted.Kernel.LearnsNothing I sys
+def Restricted.Kernel.Goal : Prop :=
+∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices] [Restricted.SilentCancel]
+  [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
+  Restricted.Kernel.NanoDoes Restricted.Kernel.image →
+    Restricted.Kernel.LearnsNothing Restricted.Kernel.image (Restricted.Kernel.Step Restricted.Kernel.image)
+structure Restricted.Kernel.TwoStarts (I : Restricted.Kernel.Image) (u : Box.Setup) (program : List UInt8)
+  (x x' : Restricted.Kernel.Mc) : Prop
+number of parameters: 5
+fields:
+  Restricted.Kernel.TwoStarts.boot : Restricted.Kernel.Boot I u program x
+  Restricted.Kernel.TwoStarts.boot' : Restricted.Kernel.Boot I u program x'
+  Restricted.Kernel.TwoStarts.regs : x.s.regs = x'.s.regs
+  Restricted.Kernel.TwoStarts.disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b
+constructor:
+  Restricted.Kernel.TwoStarts.mk {I : Restricted.Kernel.Image} {u : Box.Setup} {program : List UInt8}
+    {x x' : Restricted.Kernel.Mc} (boot : Restricted.Kernel.Boot I u program x)
+    (boot' : Restricted.Kernel.Boot I u program x') (regs : x.s.regs = x'.s.regs)
+    (disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b) : Restricted.Kernel.TwoStarts I u program x x'
+structure Restricted.Kernel.SameEnd (I : Restricted.Kernel.Image) (u : Box.Setup) (p : Restricted.Kernel.Place)
+  (y y' : Restricted.Kernel.Mc) : Prop
+number of parameters: 5
+fields:
+  Restricted.Kernel.SameEnd.there : Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)
+  Restricted.Kernel.SameEnd.rounds : y.round = y'.round
+  Restricted.Kernel.SameEnd.out : y.out = y'.out
+  Restricted.Kernel.SameEnd.saved : ∀ (i : Nat), i < 256 → y.s.mem[I.P.toNat + i]? = y'.s.mem[I.P.toNat + i]?
+  Restricted.Kernel.SameEnd.window : ∀ (i : Nat),
+      i < Restricted.Kernel.winSize → y.s.mem[Restricted.Kernel.window + i]? = y'.s.mem[Restricted.Kernel.window + i]?
+  Restricted.Kernel.SameEnd.disk : ∀ (b : UInt64), Box.may u.read b → y.disk b = y'.disk b
+constructor:
+  Restricted.Kernel.SameEnd.mk {I : Restricted.Kernel.Image} {u : Box.Setup} {p : Restricted.Kernel.Place}
+    {y y' : Restricted.Kernel.Mc} (there : Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p))
+    (rounds : y.round = y'.round) (out : y.out = y'.out)
+    (saved : ∀ (i : Nat), i < 256 → y.s.mem[I.P.toNat + i]? = y'.s.mem[I.P.toNat + i]?)
+    (window :
+      ∀ (i : Nat),
+        i < Restricted.Kernel.winSize →
+          y.s.mem[Restricted.Kernel.window + i]? = y'.s.mem[Restricted.Kernel.window + i]?)
+    (disk : ∀ (b : UInt64), Box.may u.read b → y.disk b = y'.disk b) : Restricted.Kernel.SameEnd I u p y y'
+inductive Restricted.Kernel.Ran : (Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) →
+  Restricted.Kernel.Mc → List (Option Restricted.Tick) → Restricted.Kernel.Mc → Prop
+number of parameters: 2
+constructors:
+Restricted.Kernel.Ran.here : ∀ {mstep : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc},
+  Restricted.Kernel.Ran mstep x [] x
+Restricted.Kernel.Ran.instr : ∀ {mstep : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y : Restricted.Kernel.Mc}
+  {s' :
+    Sail.ConcurrencyInterfaceV1.SequentialState LeanRV64D.RegisterType Sail.ConcurrencyInterfaceV1.trivialChoiceSource}
+  {b : Bool},
+  Restricted.Kernel.Ran mstep x l y →
+    Restricted.User y.s →
+      LeanRV64D.Functions.try_step 0 Bool.true y.s = EStateM.Result.ok b s' →
+        Restricted.Kernel.Ran mstep x (l +++ [Option.none]) { s := s', disk := y.disk, out := y.out, round := y.round }
+Restricted.Kernel.Ran.wait : ∀ {mstep : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y : Restricted.Kernel.Mc} {v : Bool},
+  Restricted.Kernel.Ran mstep x l y →
+    Restricted.User y.s →
+      Restricted.StepTo y.s (Restricted.idle y.s v) →
+        Restricted.Kernel.Ran mstep x l { s := Restricted.idle y.s v, disk := y.disk, out := y.out, round := y.round }
+Restricted.Kernel.Ran.time : ∀ {mstep : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y : Restricted.Kernel.Mc} (k : Restricted.Tick),
+  Restricted.Kernel.Ran mstep x l y →
+    Restricted.User y.s →
+      Restricted.Kernel.Ran mstep x (l +++ [Option.some k])
+        { s := Restricted.tick y.s k, disk := y.disk, out := y.out, round := y.round }
+Restricted.Kernel.Ran.system : ∀ {mstep : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y z : Restricted.Kernel.Mc},
+  Restricted.Kernel.Ran mstep x l y → ¬Restricted.User y.s → mstep y z → Restricted.Kernel.Ran mstep x l z
+inductive Restricted.Kernel.Place : Type
+number of parameters: 0
+constructors:
+Restricted.Kernel.Place.run : Restricted.Kernel.Place
+Restricted.Kernel.Place.stop : Restricted.Kernel.Place
+Restricted.Kernel.Place.killed : Restricted.Kernel.Place
+def Restricted.Kernel.Place.addr : Restricted.Kernel.Image → Restricted.Kernel.Place → BitVec 64 :=
+fun (I : Restricted.Kernel.Image) (x : Restricted.Kernel.Place) =>
+  match x with
+  | Restricted.Kernel.Place.run => I.run
+  | Restricted.Kernel.Place.stop => I.stop
+  | Restricted.Kernel.Place.killed => I.killed
+@[reducible] def Restricted.User : Restricted.St → Prop :=
+fun (s0 : Restricted.St) => s0.regs.get? LeanRV64D.Register.cur_privilege = Option.some LeanRV64D.Privilege.User
+def Restricted.StepTo : Restricted.St → Restricted.St → Prop :=
+fun (s t : Restricted.St) =>
+  ∃ (n : Nat), ∃ (w : Bool), ∃ (b : Bool), LeanRV64D.Functions.try_step n w s = EStateM.Result.ok b t
+def Restricted.idle : Restricted.St → Bool → Restricted.St :=
+fun (s : Restricted.St) (v : Bool) =>
+  { regs := s.regs.insert LeanRV64D.Register.minstret_increment v, choiceState := s.choiceState, mem := s.mem,
+    tags := s.tags, cycleCount := s.cycleCount, sailOutput := s.sailOutput }
+def Restricted.tick : Restricted.St → Restricted.Tick → Restricted.St :=
+fun (s : Restricted.St) (k : Restricted.Tick) => Restricted.Kernel.clocked s k.fst k.snd.fst k.snd.snd
+@[reducible] def Restricted.Tick : Type :=
+BitVec 64 × BitVec 64 × BitVec 64
+def Restricted.Kernel.clocked : Restricted.St → BitVec 64 → BitVec 64 → BitVec 64 → Restricted.St :=
+fun (s : Restricted.St) (mtime mcycle mip : BitVec 64) =>
+  {
+    regs :=
+      ((s.regs.insert LeanRV64D.Register.mtime mtime).insert LeanRV64D.Register.mcycle mcycle).insert
+        LeanRV64D.Register.mip mip,
+    choiceState := s.choiceState, mem := s.mem, tags := s.tags, cycleCount := s.cycleCount, sailOutput := s.sailOutput }
+def Restricted.Kernel.window : Nat :=
+2151677952
+def Restricted.Kernel.winSize : Nat :=
+65536
+class Restricted.QuietHooks : Prop
+number of parameters: 0
+fields:
+  Restricted.QuietHooks.term_write : ∀ {α : Type} (x : α), Restricted.KeepsRights (plat_term_write x)
+  Restricted.QuietHooks.load_reservation : ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat),
+      Restricted.KeepsRights (load_reservation a n)
+  Restricted.QuietHooks.cancel_reservation : ∀ (u : Unit), Restricted.KeepsRights (cancel_reservation u)
+  Restricted.QuietHooks.random_bits : ∀ (u : Unit), Restricted.KeepsRights (get_16_random_bits u)
+constructor:
+  Restricted.QuietHooks.mk (term_write : ∀ {α : Type} (x : α), Restricted.KeepsRights (plat_term_write x))
+    (load_reservation :
+      ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat), Restricted.KeepsRights (load_reservation a n))
+    (cancel_reservation : ∀ (u : Unit), Restricted.KeepsRights (cancel_reservation u))
+    (random_bits : ∀ (u : Unit), Restricted.KeepsRights (get_16_random_bits u)) : Restricted.QuietHooks
+class Restricted.QuietMemory : Prop
+number of parameters: 0
+fields:
+  Restricted.QuietMemory.term_write : ∀ {α : Type} (x : α), Restricted.KeepsMemory (plat_term_write x)
+  Restricted.QuietMemory.load_reservation : ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat),
+      Restricted.KeepsMemory (load_reservation a n)
+  Restricted.QuietMemory.cancel_reservation : ∀ (u : Unit), Restricted.KeepsMemory (cancel_reservation u)
+  Restricted.QuietMemory.random_bits : ∀ (u : Unit), Restricted.KeepsMemory (get_16_random_bits u)
+constructor:
+  Restricted.QuietMemory.mk (term_write : ∀ {α : Type} (x : α), Restricted.KeepsMemory (plat_term_write x))
+    (load_reservation :
+      ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat), Restricted.KeepsMemory (load_reservation a n))
+    (cancel_reservation : ∀ (u : Unit), Restricted.KeepsMemory (cancel_reservation u))
+    (random_bits : ∀ (u : Unit), Restricted.KeepsMemory (get_16_random_bits u)) : Restricted.QuietMemory
+class Restricted.QuietDevices : Prop
+number of parameters: 0
+fields:
+  Restricted.QuietDevices.term_write : ∀ {α : Type} (x : α), Restricted.KeepsDevices (plat_term_write x)
+  Restricted.QuietDevices.load_reservation : ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat),
+      Restricted.KeepsDevices (load_reservation a n)
+  Restricted.QuietDevices.cancel_reservation : ∀ (u : Unit), Restricted.KeepsDevices (cancel_reservation u)
+  Restricted.QuietDevices.random_bits : ∀ (u : Unit), Restricted.KeepsDevices (get_16_random_bits u)
+constructor:
+  Restricted.QuietDevices.mk (term_write : ∀ {α : Type} (x : α), Restricted.KeepsDevices (plat_term_write x))
+    (load_reservation :
+      ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat), Restricted.KeepsDevices (load_reservation a n))
+    (cancel_reservation : ∀ (u : Unit), Restricted.KeepsDevices (cancel_reservation u))
+    (random_bits : ∀ (u : Unit), Restricted.KeepsDevices (get_16_random_bits u)) : Restricted.QuietDevices
+class Restricted.SilentCancel : Prop
+number of parameters: 0
+fields:
+  Restricted.SilentCancel.cancel : ∀ (u : Unit)
+      (s :
+        Sail.ConcurrencyInterfaceV1.SequentialState LeanRV64D.RegisterType
+          Sail.ConcurrencyInterfaceV1.trivialChoiceSource),
+      cancel_reservation u s = EStateM.Result.ok () s
+constructor:
+  Restricted.SilentCancel.mk
+    (cancel :
+      ∀ (u : Unit)
+        (s :
+          Sail.ConcurrencyInterfaceV1.SequentialState LeanRV64D.RegisterType
+            Sail.ConcurrencyInterfaceV1.trivialChoiceSource),
+        cancel_reservation u s = EStateM.Result.ok () s) :
+    Restricted.SilentCancel
+class Restricted.LocalHooks (lo hi : Nat) : Prop
+number of parameters: 2
+fields:
+  Restricted.LocalHooks.term_write : ∀ {α : Type} (x : α) (s t : Restricted.St),
+      Restricted.Agree lo hi s t → Restricted.Alike lo hi (plat_term_write x s) (plat_term_write x t)
+  Restricted.LocalHooks.load_reservation : ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat) (s t : Restricted.St),
+      Restricted.Agree lo hi s t → Restricted.Alike lo hi (load_reservation a n s) (load_reservation a n t)
+  Restricted.LocalHooks.cancel_reservation : ∀ (u : Unit) (s t : Restricted.St),
+      Restricted.Agree lo hi s t → Restricted.Alike lo hi (cancel_reservation u s) (cancel_reservation u t)
+  Restricted.LocalHooks.random_bits : ∀ (u : Unit) (s t : Restricted.St),
+      Restricted.Agree lo hi s t → Restricted.Alike lo hi (get_16_random_bits u s) (get_16_random_bits u t)
+constructor:
+  Restricted.LocalHooks.mk {lo hi : Nat}
+    (term_write :
+      ∀ {α : Type} (x : α) (s t : Restricted.St),
+        Restricted.Agree lo hi s t → Restricted.Alike lo hi (plat_term_write x s) (plat_term_write x t))
+    (load_reservation :
+      ∀ (a : Sail.ConcurrencyInterfaceV1.Arch.pa) (n : Nat) (s t : Restricted.St),
+        Restricted.Agree lo hi s t → Restricted.Alike lo hi (load_reservation a n s) (load_reservation a n t))
+    (cancel_reservation :
+      ∀ (u : Unit) (s t : Restricted.St),
+        Restricted.Agree lo hi s t → Restricted.Alike lo hi (cancel_reservation u s) (cancel_reservation u t))
+    (random_bits :
+      ∀ (u : Unit) (s t : Restricted.St),
+        Restricted.Agree lo hi s t → Restricted.Alike lo hi (get_16_random_bits u s) (get_16_random_bits u t)) :
+    Restricted.LocalHooks lo hi

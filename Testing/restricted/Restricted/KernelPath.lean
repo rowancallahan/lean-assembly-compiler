@@ -71,17 +71,42 @@ theorem not_back {u : Setup} {s : St} {p : BitVec 64} (here : s.regs.get? .PC = 
     (ne : p ≠ ip 27) : atM s (ip 27) → Trapped u s := fun a =>
   absurd (Option.some.inj (here.symm.trans a.1)) ne
 
-/-- every path from `x` is safe, until one where `P` holds (there `P` has to give it) -/
+theorem priv_of_own {s : St} (own : Own s) : s.regs.get? .cur_privilege = some .Machine := by
+  obtain ⟨m, mh⟩ := own.mach
+  exact mh.priv
+
+/-- every path from `x` is safe, until one where `P` holds (there `P` has to give it). On the way
+the processor is in Machine mode: the program does not run. -/
 inductive Until (I : Image) (v : Driver) (blocks : UInt64) (Safe P : Mc → Prop) : Mc → Prop where
   | here (x : Mc) : P x → Until I v blocks Safe P x
-  | step (x : Mc) : Safe x → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
+  | step (x : Mc) : Safe x → x.s.regs.get? .cur_privilege = some .Machine → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
       Until I v blocks Safe P x
 
 theorem Until.then_ {I v blocks Safe P Q x} (h : Until I v blocks Safe P x)
     (k : ∀ c, P c → Until I v blocks Safe Q c) : Until I v blocks Safe Q x := by
   induction h with
   | here x p => exact k x p
-  | step x s _ ih => exact .step x s ih
+  | step x s m _ ih => exact .step x s m ih
+
+theorem quiet_at {s : St} {a : BitVec 64} (here : s.regs.get? .PC = some a)
+    (ne : a ≠ image.run ∧ a ≠ image.stop ∧ a ≠ image.killed) : ¬ Arrived image s := by
+  have e : ∀ b, a ≠ b → ¬ atM s b := fun b n h => n (Option.some.inj (here.symm.trans h.1))
+  intro h
+  rcases h with h | h | h
+  · exact e _ ne.1 h
+  · exact e _ ne.2.1 h
+  · exact e _ ne.2.2 h
+
+/-- a claim about states that holds of a state if it is good, is not at an arrival, can step, and
+the claim holds of every next state. Both "safe from here" and "the round ends so" are such. -/
+def Closed (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (G : Mc → Prop) : Prop :=
+  ∀ c, Good image v blocks u d0 c → c.s.regs.get? .cur_privilege = some .Machine →
+    ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
+    (∀ y, Step image v blocks c y → G y) → G c
+
+theorem closed_until {v : Driver} {blocks : UInt64} {u d0} {P : Mc → Prop} :
+    Closed v blocks u d0 (Until image v blocks (Good image v blocks u d0) P) :=
+  fun c g m _ _ n => .step c g m n
 
 /-- The loop: if from every checkpoint every step leads safely to a checkpoint again, then every
 state that can be reached from a checkpoint is safe. -/
@@ -97,12 +122,12 @@ theorem safe_for_ever {I v blocks} {Safe C : Mc → Prop}
       rcases ih with h | h
       · cases h with
         | here _ p => exact from_c p
-        | step _ _ next => exact next z st
+        | step _ _ _ next => exact next z st
       · exact from_c h
   rcases key with h | h
   · cases h with
     | here _ p => exact (again y p).1
-    | step _ s _ => exact s
+    | step _ s _ _ => exact s
   · exact (again y h).1
 
 end Restricted.Kernel

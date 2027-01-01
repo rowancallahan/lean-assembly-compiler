@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- ALIKE_PLAN.md, row 8: the induction over the rounds, for any system step `m`
-(`learns_of_turns`). What it needs from the kernel is `Turns` and a first path to the program;
+(`learns_of_turns`). What it needs from the kernel is `Turns` and a first path to the loop;
 nothing here shows that the kernel has them. -/
 import Restricted.AlikeStatement
 open LeanRV64D LeanRV64D.Functions Sail
@@ -50,14 +50,15 @@ theorem Ran.head {x y : Mc} {l : List (Option Tick)} (r : Ran m x l y) (nu : ¬ 
     · exact .inr ⟨s, a, .system b nu' st⟩
 
 /-- what is shown only grows -/
-theorem Ran.out_mono (out : ∀ a b, m a b → a.out <+: b.out) {x y : Mc} {l : List (Option Tick)}
+theorem Ran.out_mono {J : Mc → Prop} (keeps : ∀ a l b, J a → Ran m a l b → J b)
+    (out : ∀ a b, J a → m a b → a.out <+: b.out) {x y : Mc} {l : List (Option Tick)} (j : J x)
     (r : Ran m x l y) : x.out <+: y.out := by
   induction r with
   | here => exact List.prefix_rfl
   | instr _ _ _ ih => exact ih
   | wait _ _ _ ih => exact ih
   | time _ _ _ ih => exact ih
-  | system _ _ st ih => exact ih.trans (out _ _ st)
+  | system r _ st ih => exact ih.trans (out _ _ (keeps _ _ _ j r) st)
 
 /-- the end of a path is reached -/
 theorem Path.reached {Q : Mc → Prop} {x : Mc} (path : Path I m Q x) : ∃ z, Q z ∧ Ran m x [] z := by
@@ -220,17 +221,20 @@ theorem sched_cut [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi]
         exact ⟨by rw [eq1], g⟩
 
 /-- WHAT THE KERNEL HAS TO GIVE. `At`: two moments at which the program runs, in the two
-executions. `End p`: two moments at which a round ends at `p`. -/
-structure Turns (I : Image) (u : Setup) (m : Mc → Mc → Prop) (lo hi : Nat)
+executions. `End p`: two moments at which a round ends at `p`. `J`: what holds all along an
+execution (the system's step is sensible only at states that can be reached). -/
+structure Turns (I : Image) (u : Setup) (m : Mc → Mc → Prop) (lo hi : Nat) (J : Mc → Prop)
     (At : Mc → Mc → Prop) (End : Place → Mc → Mc → Prop) : Prop where
-  out : ∀ a b, m a b → a.out <+: b.out
-  at_ : ∀ y y', At y y' → Ready lo hi y.s ∧ Agree lo hi y.s y'.s ∧ User y'.s ∧ y.out = y'.out
+  keeps : ∀ a l b, J a → Ran m a l b → J b
+  out : ∀ a b, J a → m a b → a.out <+: b.out
+  at_ : ∀ y y', At y y' → Ready lo hi y.s ∧ Agree lo hi y.s y'.s ∧ User y'.s ∧ y.out = y'.out ∧
+    J y ∧ J y'
   /-- the program leaves User mode: the system does the rest of the round, alike -/
   trap : ∀ y y' a ws ws', At y y' → Restricted.Sched a y.s ws → Restricted.Sched a y'.s ws' →
     Agree lo hi ws ws' → ∃ p Q Q', Path I m Q { y with s := ws } ∧
       Path I m Q' { y' with s := ws' } ∧ ∀ v v', Q v → Q' v' → End p v v'
   ends : ∀ p v v', End p v v' →
-    atM v.s (p.addr I) ∧ atM v'.s (p.addr I) ∧ v.out = v'.out ∧ SameEnd I u p v v'
+    atM v.s (p.addr I) ∧ atM v'.s (p.addr I) ∧ v.out = v'.out ∧ SameEnd I u p v v' ∧ J v ∧ J v'
   /-- from the top of the loop to the program -/
   again : ∀ v v', End .run v v' → ¬ User v.s ∧ ¬ User v'.s ∧ (∃ s, m v s) ∧ (∃ s, m v' s) ∧
     ∃ Q Q', (∀ s, m v s → Path I m Q s) ∧ (∀ s, m v' s → Path I m Q' s) ∧
@@ -242,7 +246,11 @@ structure Turns (I : Image) (u : Setup) (m : Mc → Mc → Prop) (lo hi : Nat)
 
 section
 variable {I : Image} {u : Setup} {m : Mc → Mc → Prop} {lo hi : Nat} {At : Mc → Mc → Prop}
-  {End : Place → Mc → Mc → Prop}
+  {End : Place → Mc → Mc → Prop} {J : Mc → Prop}
+
+theorem Turns.mono (T : Turns I u m lo hi J At End) {x y : Mc} {l : List (Option Tick)}
+    (j : J x) (r : Ran m x l y) : x.out <+: y.out :=
+  Ran.out_mono T.keeps T.out j r
 
 /-- what is to be shown of two moments with the same log -/
 def Same (I : Image) (u : Setup) (z z' : Mc) : Prop :=
@@ -260,25 +268,26 @@ theorem not_user {s : St} {a : BitVec 64} (h : atM s a) : ¬ User s := fun u => 
   cases this
 
 /-- two paths of the system whose ends are program moments, from the shorter logs -/
-theorem same_paths (T : Turns I u m lo hi At End) {Q Q' : Mc → Prop} {s s' z z' : Mc}
-    {l : List (Option Tick)} (P : Path I m Q s) (P' : Path I m Q' s')
-    (both : ∀ y y', Q y → Q' y' → At y y') (r : Ran m s l z) (r' : Ran m s' l z')
-    (rec : ∀ y y', At y y' → Ran m y l z → Ran m y' l z' → Same I u z z') : Same I u z z' := by
-  rcases r.along P with ⟨rfl, path, _, na⟩ | ⟨y, q, _, rest⟩ <;>
-    rcases r'.along P' with ⟨e, path', _, na'⟩ | ⟨y', q', _, rest'⟩
+theorem same_paths (T : Turns I u m lo hi J At End) {R : Mc → Mc → Prop}
+    (hR : ∀ y y', R y y' → y.out = y'.out) {Q Q' : Mc → Prop} {s s' z z' : Mc}
+    {l : List (Option Tick)} (P : Path I m Q s) (P' : Path I m Q' s') (j : J s) (j' : J s')
+    (both : ∀ y y', Q y → Q' y' → R y y') (r : Ran m s l z) (r' : Ran m s' l z')
+    (rec : ∀ y y', R y y' → Ran m y l z → Ran m y' l z' → Same I u z z') : Same I u z z' := by
+  rcases r.along P with ⟨rfl, path, _, na⟩ | ⟨y, q, toY, rest⟩ <;>
+    rcases r'.along P' with ⟨e, path', _, na'⟩ | ⟨y', q', toY', rest'⟩
   · obtain ⟨y, q, a⟩ := path.reached
     obtain ⟨y', q', a'⟩ := path'.reached
-    have o := (T.at_ _ _ (both _ _ q q')).2.2.2
-    exact ⟨List.prefix_or_prefix_of_prefix (a.out_mono T.out) (o ▸ a'.out_mono T.out),
+    have o := hR _ _ (both _ _ q q')
+    exact ⟨List.prefix_or_prefix_of_prefix (T.mono (T.keeps _ _ _ j r) a) (o ▸ T.mono (T.keeps _ _ _ j' r') a'),
       fun p _ h _ => absurd (arrived_of p h) na⟩
   · obtain ⟨y, q, a⟩ := path.reached
-    have o := (T.at_ _ _ (both _ _ q q')).2.2.2
-    exact ⟨.inl ((a.out_mono T.out).trans (o ▸ rest'.out_mono T.out)),
+    have o := hR _ _ (both _ _ q q')
+    exact ⟨.inl ((T.mono (T.keeps _ _ _ j r) a).trans (o ▸ T.mono (T.keeps _ _ _ j' toY') rest')),
       fun p _ h _ => absurd (arrived_of p h) na⟩
   · subst e
     obtain ⟨y', q', a'⟩ := path'.reached
-    have o := (T.at_ _ _ (both _ _ q q')).2.2.2
-    exact ⟨.inr ((a'.out_mono T.out).trans (o ▸ rest.out_mono T.out)),
+    have o := hR _ _ (both _ _ q q')
+    exact ⟨.inr ((T.mono (T.keeps _ _ _ j' r') a').trans (o ▸ T.mono (T.keeps _ _ _ j toY) rest)),
       fun _ p' _ h => absurd (arrived_of p' h) na'⟩
   · exact rec _ _ (both _ _ q q') rest rest'
 
@@ -292,43 +301,11 @@ theorem no_end {Q : Mc → Prop} {s z : Mc} (P : Path I m Q s) (user : ∀ y, Q 
   · exact not_user h uz
   · exact Sched.not_nil sc (List.append_eq_nil_iff.1 e.symm).1
 
-theorem same_rounds [QuietHooks] [QuietMemory] [LocalHooks lo hi] (T : Turns I u m lo hi At End) :
-    ∀ n l, l.length = n → ∀ y y' z z', At y y' → Ran m y l z → Ran m y' l z' → Same I u z z' := by
-  intro n
-  induction n using Nat.strongRecOn with
-  | _ n ih =>
-    intro l len y y' z z' at_ r r'
-    obtain ⟨ready, ag, uy', o⟩ := T.at_ _ _ at_
-    rcases r.user ready.user with ⟨uz, same, _⟩ | ⟨a, b, ws, e, sc, _, rest⟩
-    · have oz : z.out = y.out := by rw [same]
-      exact ⟨.inl (by rw [oz, o]; exact r'.out_mono T.out), fun _ _ h _ => absurd uz (not_user h)⟩
-    rcases r'.user uy' with ⟨uz, same, _⟩ | ⟨a', b', ws', e', sc', _, rest'⟩
-    · have oz : z'.out = y'.out := by rw [same]
-      exact ⟨.inr (by rw [oz, ← o]; exact r.out_mono T.out), fun _ _ _ h => absurd uz (not_user h)⟩
-    obtain ⟨rfl, agw⟩ := (sched_cut lo hi sc _ ready ag).2 _ _ b b' sc' (e.symm.trans e')
-    obtain rfl : b = b' := List.append_cancel_left (e.symm.trans e')
-    have short : b.length < n := by
-      have := List.length_pos_iff.2 (Sched.not_nil sc)
-      rw [← len, e, List.length_append]; omega
-    obtain ⟨p, Q, Q', P, P', fin⟩ := T.trap _ _ _ _ _ at_ sc sc' agw
-    rcases rest.along P with ⟨rfl, path, _, na⟩ | ⟨v, q, _, after⟩ <;>
-      rcases rest'.along P' with ⟨eb, path', _, na'⟩ | ⟨v', q', _, after'⟩
-    · obtain ⟨v, q, c⟩ := path.reached
-      obtain ⟨v', q', c'⟩ := path'.reached
-      have ov := (T.ends _ _ _ (fin _ _ q q')).2.2.1
-      exact ⟨List.prefix_or_prefix_of_prefix (c.out_mono T.out) (ov ▸ c'.out_mono T.out),
-        fun p _ h _ => absurd (arrived_of p h) na⟩
-    · obtain ⟨v, q, c⟩ := path.reached
-      have ov := (T.ends _ _ _ (fin _ _ q q')).2.2.1
-      exact ⟨.inl ((c.out_mono T.out).trans (ov ▸ after'.out_mono T.out)),
-        fun p _ h _ => absurd (arrived_of p h) na⟩
-    · subst eb
-      obtain ⟨v', q', c'⟩ := path'.reached
-      have ov := (T.ends _ _ _ (fin _ _ q q')).2.2.1
-      exact ⟨.inr ((c'.out_mono T.out).trans (ov ▸ after.out_mono T.out)),
-        fun _ p' _ h => absurd (arrived_of p' h) na'⟩
-    have E := fin _ _ q q'
-    obtain ⟨atv, atv', ov, sv⟩ := T.ends _ _ _ E
+/-- from two round ends that match, on with the same log -/
+theorem after_end (T : Turns I u m lo hi J At End) {p : Place} {v v' z z' : Mc}
+    {b : List (Option Tick)} (E : End p v v') (after : Ran m v b z) (after' : Ran m v' b z')
+    (rec : ∀ y y', At y y' → Ran m y b z → Ran m y' b z' → Same I u z z') : Same I u z z' := by
+    obtain ⟨atv, atv', ov, sv, jv, jv'⟩ := T.ends _ _ _ E
     by_cases run : p = .run
     case neg =>
       have h := T.halted _ _ _ E run _ (.inl rfl) _ _ after
@@ -355,19 +332,60 @@ theorem same_rounds [QuietHooks] [QuietMemory] [LocalHooks lo hi] (T : Turns I u
       obtain rfl := T.apart _ _ _ a1 atv
       obtain rfl := T.apart _ _ _ atv' a2
       exact ⟨rfl, sv⟩
-    · refine ⟨.inl (ov ▸ (T.out _ _ st1').trans (r1'.out_mono T.out)), fun _ p2 _ a2 => ?_⟩
+    · refine ⟨.inl (ov ▸ (T.out _ _ jv' st1').trans (T.mono (T.keeps _ _ _ jv' (.system .here nu' st1')) r1')), fun _ p2 _ a2 => ?_⟩
       exact absurd a2 (no_end (P2' s1' st1') user2' (eb ▸ r1') p2)
     · subst e'
-      refine ⟨.inr (ov ▸ (T.out _ _ st1).trans (r1.out_mono T.out)), fun p1 _ a1 _ => ?_⟩
+      refine ⟨.inr (ov ▸ (T.out _ _ jv st1).trans (T.mono (T.keeps _ _ _ jv (.system .here nu st1)) r1)), fun p1 _ a1 _ => ?_⟩
       exact absurd a1 (no_end (P2 s1 st1) user2 (eb' ▸ r1) p1)
-    · exact same_paths T (P2 s1 st1) (P2' s1' st1') next r1 r1'
-        (fun y y' a2 r2 r2' => ih _ short _ rfl _ _ _ _ a2 r2 r2')
+    · exact same_paths T (fun _ _ h => (T.at_ _ _ h).2.2.2.1) (P2 s1 st1) (P2' s1' st1')
+        (T.keeps _ _ _ jv (.system .here nu st1)) (T.keeps _ _ _ jv' (.system .here nu' st1'))
+        next r1 r1' rec
+
+theorem same_rounds [QuietHooks] [QuietMemory] [LocalHooks lo hi] (T : Turns I u m lo hi J At End) :
+    ∀ n l, l.length = n → ∀ y y' z z', At y y' → Ran m y l z → Ran m y' l z' → Same I u z z' := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro l len y y' z z' at_ r r'
+    obtain ⟨ready, ag, uy', o, jy, jy'⟩ := T.at_ _ _ at_
+    rcases r.user ready.user with ⟨uz, same, _⟩ | ⟨a, b, ws, e, sc, toW, rest⟩
+    · have oz : z.out = y.out := by rw [same]
+      exact ⟨.inl (by rw [oz, o]; exact T.mono jy' r'), fun _ _ h _ => absurd uz (not_user h)⟩
+    rcases r'.user uy' with ⟨uz, same, _⟩ | ⟨a', b', ws', e', sc', toW', rest'⟩
+    · have oz : z'.out = y'.out := by rw [same]
+      exact ⟨.inr (by rw [oz, ← o]; exact T.mono jy r), fun _ _ _ h => absurd uz (not_user h)⟩
+    obtain ⟨rfl, agw⟩ := (sched_cut lo hi sc _ ready ag).2 _ _ b b' sc' (e.symm.trans e')
+    obtain rfl : b = b' := List.append_cancel_left (e.symm.trans e')
+    have short : b.length < n := by
+      have := List.length_pos_iff.2 (Sched.not_nil sc)
+      rw [← len, e, List.length_append]; omega
+    obtain ⟨p, Q, Q', P, P', fin⟩ := T.trap _ _ _ _ _ at_ sc sc' agw
+    have jw := T.keeps _ _ _ jy toW
+    have jw' := T.keeps _ _ _ jy' toW'
+    rcases rest.along P with ⟨rfl, path, _, na⟩ | ⟨v, q, _, after⟩ <;>
+      rcases rest'.along P' with ⟨eb, path', _, na'⟩ | ⟨v', q', _, after'⟩
+    · obtain ⟨v, q, c⟩ := path.reached
+      obtain ⟨v', q', c'⟩ := path'.reached
+      have ov := (T.ends _ _ _ (fin _ _ q q')).2.2.1
+      exact ⟨List.prefix_or_prefix_of_prefix (T.mono (T.keeps _ _ _ jw rest) c) (ov ▸ T.mono (T.keeps _ _ _ jw' rest') c'),
+        fun p _ h _ => absurd (arrived_of p h) na⟩
+    · obtain ⟨v, q, c⟩ := path.reached
+      have ov := (T.ends _ _ _ (fin _ _ q q')).2.2.1
+      exact ⟨.inl ((T.mono (T.keeps _ _ _ jw rest) c).trans (ov ▸ T.mono (T.ends _ _ _ (fin _ _ q q')).2.2.2.2.2 after')),
+        fun p _ h _ => absurd (arrived_of p h) na⟩
+    · subst eb
+      obtain ⟨v', q', c'⟩ := path'.reached
+      have ov := (T.ends _ _ _ (fin _ _ q q')).2.2.1
+      exact ⟨.inr ((T.mono (T.keeps _ _ _ jw' rest') c').trans (ov ▸ T.mono (T.ends _ _ _ (fin _ _ q q')).2.2.2.2.1 after)),
+        fun _ p' _ h => absurd (arrived_of p' h) na'⟩
+    exact after_end T (fin _ _ q q') after after'
+      (fun y y' a2 r2 r2' => ih _ short _ rfl _ _ _ _ a2 r2 r2')
 
 /-- the other execution can do the same, along two paths whose ends are program moments -/
-theorem follow_paths {Q Q' : Mc → Prop} {s s' z : Mc} {l : List (Option Tick)} {p : Place}
-    (P : Path I m Q s) (P' : Path I m Q' s') (both : ∀ y y', Q y → Q' y' → At y y')
-    (r : Ran m s l z) (h : atM z.s (p.addr I))
-    (rec : ∀ y y', At y y' → Ran m y l z → ∃ z', Ran m y' l z' ∧ atM z'.s (p.addr I)) :
+theorem follow_paths {R : Mc → Mc → Prop} {Q Q' : Mc → Prop} {s s' z : Mc}
+    {l : List (Option Tick)} {p : Place} (P : Path I m Q s) (P' : Path I m Q' s')
+    (both : ∀ y y', Q y → Q' y' → R y y') (r : Ran m s l z) (h : atM z.s (p.addr I))
+    (rec : ∀ y y', R y y' → Ran m y l z → ∃ z', Ran m y' l z' ∧ atM z'.s (p.addr I)) :
     ∃ z', Ran m s' l z' ∧ atM z'.s (p.addr I) := by
   rcases r.along P with ⟨_, _, _, na⟩ | ⟨y, q, _, rest⟩
   · exact absurd (arrived_of p h) na
@@ -375,7 +393,27 @@ theorem follow_paths {Q Q' : Mc → Prop} {s s' z : Mc} {l : List (Option Tick)}
   obtain ⟨z', r', h'⟩ := rec _ _ (both _ _ q q') rest
   exact ⟨z', a'.append r', h'⟩
 
-theorem follow [QuietHooks] [QuietMemory] [LocalHooks lo hi] (T : Turns I u m lo hi At End) :
+/-- the same for the other execution's existence -/
+theorem after_end_follow (T : Turns I u m lo hi J At End) {p0 p : Place} {v v' z : Mc}
+    {b : List (Option Tick)} (E : End p0 v v') (after : Ran m v b z) (h : atM z.s (p.addr I))
+    (rec : ∀ y y', At y y' → Ran m y b z → ∃ z', Ran m y' b z' ∧ atM z'.s (p.addr I)) :
+    ∃ z', Ran m v' b z' ∧ atM z'.s (p.addr I) := by
+  obtain ⟨atv, atv', _⟩ := T.ends _ _ _ E
+  by_cases run : p0 = .run
+  case neg =>
+    obtain ⟨rfl, _, rfl⟩ := (T.halted _ _ _ E run _ (.inl rfl) _ _ after).2 _ h
+    exact ⟨v', .here, atv'⟩
+  subst run
+  obtain ⟨nu, nu', _, ⟨s', st'⟩, Q2, Q2', P2, P2', next⟩ := T.again _ _ E
+  rcases after.head nu with ⟨rfl, eb⟩ | ⟨s1, st1, r1⟩
+  · obtain rfl := T.apart _ _ _ h atv
+    rw [eb]
+    exact ⟨v', .here, atv'⟩
+  obtain ⟨z', r', h'⟩ := follow_paths (P2 s1 st1) (P2' s' st') next r1 h rec
+  have := (Ran.system (.here : Ran m v' [] v') nu' st').append r'
+  exact ⟨z', this, h'⟩
+
+theorem follow [QuietHooks] [QuietMemory] [LocalHooks lo hi] (T : Turns I u m lo hi J At End) :
     ∀ n l, l.length = n → ∀ y y' z (p : Place), At y y' → Ran m y l z → atM z.s (p.addr I) →
       ∃ z', Ran m y' l z' ∧ atM z'.s (p.addr I) := by
   intro n
@@ -394,49 +432,39 @@ theorem follow [QuietHooks] [QuietMemory] [LocalHooks lo hi] (T : Turns I u m lo
     rcases rest.along P with ⟨_, _, _, na⟩ | ⟨v, q, _, after⟩
     · exact absurd (arrived_of p h) na
     obtain ⟨v', q', c'⟩ := P'.reached (m := m)
-    have E := fin _ _ q q'
-    obtain ⟨atv, atv', _, _⟩ := T.ends _ _ _ E
+    obtain ⟨z', r', h'⟩ := after_end_follow T (fin _ _ q q') after h
+      (fun y y' a2 r2 => ih _ short _ rfl _ _ _ _ a2 r2 h)
     have to' := run'.append c'
     rw [List.append_nil] at to'
-    by_cases run : p0 = .run
-    case neg =>
-      obtain ⟨rfl, _, rfl⟩ := (T.halted _ _ _ E run _ (.inl rfl) _ _ after).2 _ h
-      rw [e, List.append_nil]
-      exact ⟨v', to', atv'⟩
-    subst run
-    obtain ⟨nu, nu', _, ⟨s', st'⟩, Q2, Q2', P2, P2', next⟩ := T.again _ _ E
-    rcases after.head nu with ⟨rfl, eb⟩ | ⟨s1, st1, r1⟩
-    · obtain rfl := T.apart _ _ _ h atv
-      rw [e, eb, List.append_nil]
-      exact ⟨v', to', atv'⟩
-    obtain ⟨z', r', h'⟩ := follow_paths (P2 s1 st1) (P2' s' st') next r1 h
-      (fun y y' a2 r2 => ih _ short _ rfl _ _ _ _ a2 r2 h)
-    rw [e]
-    exact ⟨z', to'.append ((Ran.system (.here : Ran m v' [] v') nu' st').append r'), h'⟩
+    have all := to'.append r'
+    rw [← e] at all
+    exact ⟨z', all, h'⟩
 
 end
 
-/-- THE INDUCTION. A system whose rounds go as `Turns` says, from starts that lead to program
-moments alike, lets the program learn nothing. -/
+/-- THE INDUCTION. A system whose rounds go as `Turns` says, from starts that lead to the first
+round ends alike, lets the program learn nothing. -/
 theorem learns_of_turns [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi] {I : Image}
     {sys : Driver → UInt64 → Mc → Mc → Prop}
     (kernel : ∀ (v : Driver), v.Good → ∀ u program x x', Fits I u → TwoStarts I u program x x' →
-      ∃ At End, Turns I u (sys v u.blocks) lo hi At End ∧
+      ∃ J At End, J x ∧ J x' ∧ Turns I u (sys v u.blocks) lo hi J At End ∧
         ∃ Q Q', Path I (sys v u.blocks) Q x ∧ Path I (sys v u.blocks) Q' x' ∧
-          ∀ y y', Q y → Q' y' → At y y') :
+          ∀ y y', Q y → Q' y' → End .run y y') :
     LearnsNothing I sys := by
   have two : ∀ (v : Driver), v.Good → ∀ u program x x' l y y', Fits I u →
       TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
       Same I u y y' := by
     intro v good u program x x' l y y' fit starts r r'
-    obtain ⟨At, End, T, Q, Q', P, P', first⟩ := kernel v good u program x x' fit starts
-    exact same_paths T P P' first r r' (fun a b h r2 r2' => same_rounds T _ l rfl _ _ _ _ h r2 r2')
+    obtain ⟨J, At, End, j, j', T, Q, Q', P, P', first⟩ := kernel v good u program x x' fit starts
+    exact same_paths T (fun a b h => (T.ends _ _ _ h).2.2.1) P P' j j' first r r' (fun a b E r2 r2' =>
+      after_end T E r2 r2' (fun c d h r3 r3' => same_rounds T _ l rfl _ _ _ _ h r3 r3'))
   refine ⟨fun v good u program x x' l y y' fit starts r r' =>
       (two v good u program x x' l y y' fit starts r r').1,
     fun v good u program x x' l y y' p p' fit starts r r' h h' =>
       (two v good u program x x' l y y' fit starts r r').2 p p' h h',
     fun v good u program x x' l y p fit starts r h => ?_⟩
-  obtain ⟨At, End, T, Q, Q', P, P', first⟩ := kernel v good u program x x' fit starts
-  exact follow_paths P P' first r h (fun a b h2 r2 => follow T _ l rfl _ _ _ _ h2 r2 h)
+  obtain ⟨_, At, End, _, _, T, Q, Q', P, P', first⟩ := kernel v good u program x x' fit starts
+  exact follow_paths P P' first r h (fun a b E r2 =>
+    after_end_follow T E r2 h (fun c d h3 r3 => follow T _ l rfl _ _ _ _ h3 r3 h))
 
 end Restricted.Kernel

@@ -125,10 +125,12 @@ as built here, returns the bytes that the Lean function `m` gives; the call is d
 until it first comes back to `ra` it can always step, stays in Machine mode and the program counter
 stays in decide's code.
 The premises are those of nano's `StartCorrect`, but for one: nano's theorem has ONE memory region,
-from 0x80000000; here the one region begins at 0, because box.S writes the timer. -/
+from 0x80000000; here the one region begins at 0, because box.S writes the timer.
+At most 2 ranges: with 3 the input at `inbuf` (440 + 16 bytes a range) runs into `outbuf`, 480 bytes
+above it, and nano's theorem needs them apart. -/
 def NanoDoes (I : Image) : Prop :=
   ∀ (s : St) (u : Setup) (p : List UInt64), p.length = 50 →
-    u.read.length + u.write.length ≤ 128 → Mach s 0x0000000A00000000#64 →
+    u.read.length + u.write.length ≤ 2 → Mach s 0x0000000A00000000#64 →
     Present s I.work.toNat I.workTop.toNat → Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
     (reg s 1).toNat < I.inbuf.toNat →
     /- where to return: in RAM, below decide's code -/
