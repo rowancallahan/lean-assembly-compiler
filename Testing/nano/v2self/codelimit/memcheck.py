@@ -17,8 +17,8 @@ def run(code, inp, mem, k):
     o = f"{T}/{k}.out"
     if os.path.exists(o): os.remove(o)
     r = subprocess.run([f"{W}/nanorun_b", code, inp, o, str(mem)], capture_output=True, text=True).stderr
-    assert "a0 = " in r, r
-    return r.split("a0 = ")[1].split()[0], open(o, "rb").read() if os.path.exists(o) else b""
+    assert "status " in r, r
+    return r.split("status ")[1].split()[0], open(o, "rb").read() if os.path.exists(o) else b""
 def one(j):
     (f, i) = j; res = []; ip = f"{T}/{i}.in"; k = f"{os.path.basename(f)}{i}"
     for v in ["base"] + VS:

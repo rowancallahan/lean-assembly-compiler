@@ -22,17 +22,10 @@ gives is the end the caller sees. -/
 theorem end_unique {machine : Machine} {address : UInt64} {startState end1 end2 : machine.State} (h1 : RunsTo machine address startState end1)
     (h2 : RunsTo machine address startState end2) : end1 = end2 := h1.unique h2
 
-/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −12, −105 and −34 -/
+/-- a normal end is what the headline calls `Finishes`; its status is 0, so none of −12, −105 and −34 -/
 theorem endsWith_finishes {machine : Machine} {startState finishState : machine.State} {call : Call} {out : List UInt8}
     (h : EndsWith machine startState call out finishState) :
-    (Finishes machine startState call out finishState) ∧
-      (((machine.observe finishState).register machine.mapping.status = 0) ∨
-        ((machine.observe finishState).register machine.mapping.status = 1)) := by
-  obtain ⟨r, st, rest⟩ := h
-  refine ⟨⟨r, by rw [st]; exact ok_ne_oom out, rest⟩, ?_⟩
-  rw [st]; split
-  · exact .inr rfl
-  · exact .inl rfl
+    Finishes machine startState call out finishState := h
 
 /-- **THE CAPACITY STOP.** If the compiled program is started correctly with enough work memory, and the reference
 semantics stops at the buffer capacity on this input (`NoCap` fails), then the run returns to the caller with status −105
@@ -68,7 +61,7 @@ program such that every correctly started run does one of three things:
 * it has too little work memory, and stops cleanly with status −12;
 * it hits the buffer capacity, and stops cleanly with status −105;
 * there is an output `out` of at most `workLength / 8` bytes (a list has 8 bytes for a number) that main denotes at the input. If `out` fits the output block,
-  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −34: the output block is as before.
+  the run ends with `out` there and status 0 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −34: the output block is as before.
 The model, its trust boundary and its uniqueness of outputs are those of `nano_theorem`. -/
 theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)
@@ -103,7 +96,7 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
     exact .inr (.inr ⟨out, denotesMainV_of (hden input out hev) (henc out), (hok out hs).1,
       (Nat.lt_or_ge call.outputLength out.length).imp (fun q => ⟨q, (hok out hs).2.2 q⟩) (fun q => ⟨q, (hok out hs).2.1 q⟩)⟩)
 
-/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** Every correctly started run returns to the caller, and either ends with the output that main denotes and status 0 or 1,
+/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** Every correctly started run returns to the caller, and either ends with the output that main denotes and status 0,
 or stops cleanly with no output: with status −34 if the output is longer than its block, else with status −105 or −12. No case is left open. -/
 theorem nano_outcome_full (V : Type w) [SetTheory V] (machine : Machine)
     (ld : machine.State → Call → List UInt8 → List UInt8 → Prop)

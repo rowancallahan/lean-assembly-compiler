@@ -92,13 +92,13 @@ class G:
 CASES = [c.split("\n", 1) for c in (R / "Testing/nano/readbuilt/cases.txt").read_text().removeprefix("== ").split("\n== ")]
 def one(k):
     p = G(random.Random(SEED * 1000003 + k)).prog() if N else CASES[k][1]; f = O / f"{k}.lean"; f.write_text(p); c = O / f"{k}.bin"
-    a = subprocess.run([NR, B, f, c, "1900"], capture_output=True, text=True).stderr; assert re.search(r"a0 = [01] ", a), (k, a[-200:])
+    a = subprocess.run([NR, B, f, c, "1900"], capture_output=True, text=True).stderr; ok = "status 0 " in a; assert ok or "nano: program refused" in a, (k, a[-200:])
     assert int(re.search(r"(\d+) instructions", a)[1]) < 10 ** 8, (k, "the compiler takes too long", a[-200:])   # a loop that runs until its fuel is gone
-    if "a0 = 0 " not in a: return k, p, None
+    if not ok: return k, p, None
     out = []
     for i, x in enumerate(INPUTS):
         (O / f"{k}.in").write_bytes(x); a = subprocess.run([NR, c, O / f"{k}.in", O / f"{k}.out", "1900"], capture_output=True, text=True).stderr
-        assert re.search(r"a0 = [01] ", a), (k, a[-200:]); out.append(list((O / f"{k}.out").read_bytes()))
+        assert "status 0 " in a, (k, a[-200:]); out.append(list((O / f"{k}.out").read_bytes()))
     return k, p, out
 
 def lean(c):

@@ -99,12 +99,12 @@ def target(t):
     # the output block: (program, input, output length); half of the calls and more must stop
     for p, inp, n in [('out', le3(k), k) for k in (0, 1, 7, 8, 9, 1000, 4096, 65536, 65537)] + [('regs', bytes([k]), k) for k in (1, 200, 255)] + [('buf', le3(5), 3)]:
         for ol in sorted({k for k in (0, 1, n // 2, n - 8, n - 1, n, n + 1, n + 8) if k >= 0}):
-            want('%s: %d bytes, block of %d' % (p, n, ol), call(t, p, inp, out=ol), *((-34, 0, 0) if ol < n else (0 if n else 1, n)))
+            want('%s: %d bytes, block of %d' % (p, n, ol), call(t, p, inp, out=ol), *((-34, 0, 0) if ol < n else (0, n)))
     for n, ol in ((CAP, CAP), (CAP, CAP - 1), (CAP - 1, CAP - 1), (CAP - 1, 0)) + (() if full else ((CAP + 1, CAP), (CAP + 1, CAP + 1))):
         want('out: %d bytes, block of %d' % (n, ol), call(t, 'out', le3(n), out=ol), *((-34, 0, 0) if ol < n else (0, n)))
     # the code obeys the whole register and nothing else: the block has 100 bytes, the register says something else
     for n, told in ((100, 99), (100, 0), (1, 0), (50, 49), (100, 1 << 32), (100, 1 << 63), (100, (1 << 64) - 1), (0, 0), (0, 1 << 32)):
-        want('out: %d bytes, told %d' % (n, told), call(t, 'out', le3(n), out=100, told=told - (told >> 63 << 64)), *((-34, 0, 0) if told < n else (0 if n else 1, n)))
+        want('out: %d bytes, told %d' % (n, told), call(t, 'out', le3(n), out=100, told=told - (told >> 63 << 64)), *((-34, 0, 0) if told < n else (0, n)))
     # A CALLER THAT LIES IS OUTSIDE OF EVERY THEOREM: the block has 100 bytes, the register says 200. An output of 150 bytes is written past the end of the block; here the inaccessible page
     # behind it ends the program, without such a page the bytes there would be overwritten. The check compares with the register, not with the real block.
     r = subprocess.run(T[t][1] + [os.path.join(W, 'stop_' + t), os.path.join(W, 'out.' + t), str(BIG), '100', os.devnull, '200'], input=le3(150), capture_output=True)

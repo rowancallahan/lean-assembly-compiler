@@ -10,7 +10,7 @@ def comp(x, n):
     if os.path.isfile(x): return os.path.abspath(x)
     b = subprocess.run(["git", "show", f"{x}:Testing/nano/v2self/B2.bin"], capture_output=True, check=True, cwd=H).stdout; assert len(b) > 100000, x; open(f"{T}/{n}", "wb").write(b); return f"{T}/{n}"
 def ok(nr, b, f):
-    o = f"{T}/o{os.getpid()}"; p = subprocess.run([nr, b, f, o, "1900"], capture_output=True, text=True); assert re.search(r"a0 = [01] ", p.stderr), (f, p.stderr[-300:]); return "a0 = 0 " in p.stderr
+    o = f"{T}/o{os.getpid()}"; p = subprocess.run([nr, b, f, o, "1900"], capture_output=True, text=True); yes = "status 0 " in p.stderr; assert yes or re.search("nano: program refused|status 1 ", p.stderr), (f, p.stderr[-300:]); return yes   # 1: a compiler of before 2027 refuses
 def collect(dirs):
     """the programs in these folders, each text once"""
     F = {}

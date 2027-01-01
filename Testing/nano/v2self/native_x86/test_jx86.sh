@@ -24,10 +24,10 @@ for f in "$V"/examples/*.lean "$V"/native_arm/edge/*.lean "$V"/native_arm/edge_b
   NR "$V/B2.bin" "$W/p.src" "$W/p.rv"; NR "$W/jx86_rv.bin" "$W/p.rv" "$W/p.x86"; [ -s "$W/p.x86" ] || fail "translator rejects $f ($(ST))"
   for x in "" "a" "hello world" "$(seq 1 300)" "$(printf '\377\376\001')"; do
     printf '%s' "$x" > "$W/in"; rm -f "$W/o1"
-    s1=$("$W/nanorun" "$W/p.rv" "$W/in" "$W/o1" 2>&1 | sed -n 's/^nanorun: a0 = \(-*[0-9]*\).*/\1/p' || true); [ -f "$W/o1" ] || : > "$W/o1"
+    s1=$("$W/nanorun" "$W/p.rv" "$W/in" "$W/o1" 2>&1 | sed -n 's/^nanorun: status \(-*[0-9]*\).*/\1/p' || true); [ -f "$W/o1" ] || : > "$W/o1"
     s2=$("$W/shim_x86" "$W/p.x86" < "$W/in" 2>&1 > "$W/o2" | sed -n 's/^shim_x86: status \(-*[0-9]*\).*/\1/p' || true)
     [ "$s1" = "$s2" ] || fail "run $f [$x]: status $s1 (RISC-V) vs $s2 (x86-64)"
-    { [ "$s1" != 0 ] && [ "$s1" != 1 ]; } || cmp -s "$W/o1" "$W/o2" || fail "run $f [$x]: output"
+    [ "$s1" != 0 ] || cmp -s "$W/o1" "$W/o2" || fail "run $f [$x]: output"
   done; n=$((n + 1))
 done
 echo "PASS examples + edge + edge_blt: $n programs x 5 inputs (RISC-V = translated x86-64, status and output)"

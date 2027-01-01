@@ -36,7 +36,7 @@ MAX = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 NR = os.path.join(W, 'nanorun')
 SH = os.path.join(W, 'shim_arm')
 SHR = os.path.join(W, 'shim_rv')
-RV_RE = re.compile(r'nanorun: a0 = (-?\d+) .*?a1 = (\d+) output bytes')
+RV_RE = re.compile(r'nanorun: status (-?\d+) .*?, (\d+) output bytes')
 SHIM_RE = re.compile(r'shim_(?:rv|arm): status (-?\d+), (-?\d+) output bytes')
 
 KW = ['def', 'match', 'with', 'let', 'in', 'fun', 'if', 'then', 'else', 'where', 'Nat', 'List', 'UInt8', 'UInt64',
@@ -73,11 +73,12 @@ def read(p):
 def norm_rv(res, out):
     rc, err = res
     if rc == 'HANG': return ('HANG',)
+    if 'nano: program refused' in err: return ('REFUSED',) if rc == 4 and not read(out) else ('CRASH', rc)
     m = RV_RE.search(err)
     if not m: return ('CRASH', rc)
     st, n = int(m.group(1)), int(m.group(2))
-    if rc != (0 if st in (0, 1) else 1) and (rc, st, n) != (4, 1, 0): return ('CRASH', rc)   # 4: refused
-    if st not in (0, 1): return ('ST', st)
+    if rc != (0 if st == 0 else 1): return ('CRASH', rc)
+    if st != 0: return ('ST', st)
     data = read(out)
     if len(data) != n: return ('CRASH', 'len')
     return ('ST', st, data)
@@ -86,11 +87,12 @@ def norm_rv(res, out):
 def norm_shim(res, out):
     rc, err = res
     if rc == 'HANG': return ('HANG',)
+    if 'nano: program refused' in err: return ('REFUSED',) if rc == 4 and not read(out) else ('CRASH', rc)
     m = SHIM_RE.search(err)
     if not m: return ('CRASH', rc)
     st, n = int(m.group(1)), int(m.group(2))
-    if rc != (0 if st in (0, 1) else 1): return ('CRASH', rc)
-    if st not in (0, 1): return ('ST', st)
+    if rc != (0 if st == 0 else 1): return ('CRASH', rc)
+    if st != 0: return ('ST', st)
     data = read(out)
     if len(data) != n: return ('CRASH', 'len')
     return ('ST', st, data)

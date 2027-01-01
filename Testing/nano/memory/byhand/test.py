@@ -16,7 +16,7 @@ assert platform.machine() == 'x86_64', 'the x86-64 code runs natively here'
 sh('gcc', '-O2', R + '/Testing/nano/v2self/run/shim/shim_x86.c', '-o', D + '/shim_x86')
 def nano(code, x, o):
     """a compiler or translator (RISC-V code) on the file x"""
-    e = subprocess.run([D + '/nanorun', f'{D}/{code}', x, f'{D}/{o}', '1024'], capture_output=True, text=True).stderr; assert 'a0 = 0 ' in e, (code, x, e)
+    e = subprocess.run([D + '/nanorun', f'{D}/{code}', x, f'{D}/{o}', '1024'], capture_output=True, text=True).stderr; assert 'status 0 ' in e, (code, x, e)
 N = R + '/Testing/nano/v2self/native_x86/'; sh('python3', 'build_jx86.py', cwd=N)
 nano('B2.bin', N + 'jx86_input.txt', 'jx.bin'); nano('B2.bin', N + 'self_X_input.txt', 'compX.bin')   # the translator; the x86-64 compiler
 
@@ -34,8 +34,8 @@ def run(code, x, target='rv'):
         assert 'status ' in e, (r.returncode, e)
         return int(e.split('status ')[1].split(',')[0]), r.stdout, 0
     e = subprocess.run([D + '/nanorun', D + '/' + code, D + '/in', D + '/out', '1024'], capture_output=True, text=True, timeout=600).stderr
-    assert 'a0 = ' in e, e
-    return int(e.split('a0 = ')[1].split()[0]), open(D + '/out', 'rb').read(), int(e.split(', ')[-1].split()[0])
+    assert 'status ' in e, e
+    return int(e.split('status ')[1].split()[0]), open(D + '/out', 'rb').read(), int(e.split(', ')[-1].split()[0])
 
 progs = ['all', 'full', 'rounds']; tab = {'all': 'all', 'full': 'app', 'rounds': 'dot'}
 jobs = [(t, p + '.nano', f'{p}.{n}') for p in progs for t, n in (('none', 'none'), (tab[p], 'hand'))]
@@ -44,7 +44,7 @@ for t, f, o in jobs: nano('jx.bin', f'{D}/{o}.rv', f'{o}.x86')
 # 1
 for p in progs:
     r = subprocess.run([D + '/nanorun', D + '/B2.bin', f'{P}{p}.nano', D + '/b2', '2000'], capture_output=True, text=True).stderr
-    assert 'a0 = 0' in r, r
+    assert 'status 0 ' in r, r
     assert open(D + '/b2', 'rb').read() == open(f'{D}/{p}.none.rv', 'rb').read(), p
     assert open(f'{D}/{p}.hand.rv', 'rb').read() != open(f'{D}/{p}.none.rv', 'rb').read(), p
     nano('compX.bin', f'{P}{p}.nano', 'cx'); assert open(D + '/cx', 'rb').read() == open(f'{D}/{p}.none.x86', 'rb').read(), p

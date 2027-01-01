@@ -64,7 +64,7 @@ def startJ (S w : Nat) : List J :=
    .sd 14 31 0, .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .jal 1 (((100 : Nat) : Int) - ((S + 13 : Nat) : Int)),
    .jal 1 ((w : Int) - ((S + 14 : Nat) : Int)),
    .ld 5 31 0, .ld 7 5 0, .ld 30 31 8, .bgeu 30 7 2, .jal 0 19,
-   .bne 7 0 4, .addi 10 0 1, .addi 11 0 0, .jal 0 12,
+   .bne 7 0 4, .addi 10 0 0, .addi 11 0 0, .jal 0 12,
    .addi 11 7 0, .addi 6 5 16, .addi 14 13 0,
    .beq 7 0 7, .ld 15 6 0, .sb 15 14 0, .addi 6 6 8, .addi 14 14 1, .addi 7 7 (-1), .jal 0 (-6),
    .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++ exitT (-34)

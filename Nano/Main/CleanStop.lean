@@ -30,7 +30,7 @@ else 0. -/
 def EndsWith (machine : Machine) (startState : machine.State) (call : Call) (out : List UInt8)
     (finishState : machine.State) : Prop :=
   (RunsTo machine call.returnAddress startState finishState) ∧
-    ((machine.observe finishState).register machine.mapping.status = (if out = [] then 1 else 0)) ∧
+    ((machine.observe finishState).register machine.mapping.status = 0) ∧
     (readMemory (machine.observe finishState) call.outputAddress out.length = some out) ∧
     ((machine.observe finishState).register machine.mapping.outputLength = out.length.toUInt64) ∧
     (∀ address, Outside address (call.outputAddress, out.length) →

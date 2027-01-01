@@ -97,8 +97,7 @@ theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 
   obtain ⟨_, _, p', -, -, -, -, hS, -, ho, -⟩ := compiler_correctG (fun _ _ => Templates.parsed_bnd) x hx hne
   rw [ho]; exact hS.len
 
-theorem ok_ne_oom (y : List UInt8) : (if y = [] then (1 : UInt64) else 0) ≠ oomFlag := by
-  split <;> decide
+theorem ok_ne_oom : (0 : UInt64) ≠ oomFlag := by decide
 
 variable {T : GTarget}
 
@@ -115,7 +114,7 @@ def CompileCorrectP {P : Type} [Program P] (machine : Machine) (ld : machine.Sta
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
     ∃ finishState, Runs machine startState finishState ∧
       (machine.observe finishState).programCounter = call.returnAddress ∧
-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
+      (machine.observe finishState).register machine.mapping.status = 0 ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
       (machine.observe finishState).register machine.mapping.outputLength = (encodeOutput (f argument)).length.toUInt64 ∧
@@ -161,7 +160,7 @@ theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Opti
     (hP : GenP p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x y : List UInt8} (sc : StartCorrect T.M s call I.code x) (hld : T.loader s call I.code x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (hmem : max 16 (MspV ov p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      (T.M.observe s').register T.M.mapping.status = 0 ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
@@ -240,7 +239,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (hmem : max 16 (Msp p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      (T.M.observe s').register T.M.mapping.status = 0 ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
@@ -292,7 +291,7 @@ theorem C_correct_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG 
     have hmem : max 16 (Msp p (encodeInput argument)) ≤ call.workLength := by
       have := enough; simp only [memoryNeeded, peak, inUse, hsp] at this; simpa using this
     obtain ⟨s', r, pc, st, rest⟩ := run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits hmem
-    exact ⟨s', r, pc, by rw [st]; exact ok_ne_oom _, rest⟩
+    exact ⟨s', r, pc, st, rest⟩
   · cases compiles
 
 /-- **C runs correctly on any general target, with any work block** (owner's `CompileRuns`) -/
@@ -315,7 +314,7 @@ theorem C_runs_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T g
       exact ⟨s', r, pc, fun a _ hw => fr a hw, ⟨fun _ => hlt, fun _ => st⟩, kp, cf⟩
     · -- at or above the bound: the normal return
       obtain ⟨s', r, pc, st, -, -, fr, kp, cf⟩ := run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits (by omega)
-      exact ⟨s', r, pc, fr, ⟨fun h => absurd h (by rw [st]; exact ok_ne_oom _), fun h => absurd h hlt⟩, kp, cf⟩
+      exact ⟨s', r, pc, fr, ⟨fun h => absurd h (by rw [st]; exact ok_ne_oom), fun h => absurd h hlt⟩, kp, cf⟩
   · cases compiles
 
 /-- **C is correct on any uniform target** (owner's `CompileCorrect`): `C_correct_g` through `toG` -/

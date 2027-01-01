@@ -22,8 +22,8 @@ Testing/nano/v2self/examples/run_examples.sh              # all examples; NOSEM=
 Testing/nano/v2self/examples/run_examples.sh my.lean      # your own program
 ```
 
-One line per program: input and output in hex, the run's exit status and status line (`status 0` ok, `1` ok with
-empty output, `-12` out of work memory, `-105` buffer capacity), then `exp:OK` (output = the program's `-- expect` line) and
+One line per program: input and output in hex, the run's exit status and status line (`status 0` ok,
+`-12` out of work memory, `-105` buffer capacity), then `exp:OK` (output = the program's `-- expect` line) and
 `sem:OK` (output = `semrun`'s output). Exit status 1 if anything differs.
 
 Needs: `riscv64-linux-gnu-gcc` and `qemu-riscv64` (Debian/Ubuntu: `gcc-riscv64-linux-gnu qemu-user-static`).
@@ -45,8 +45,7 @@ Natively on an ARM machine (Apple Silicon): see `Testing/nano/v2self/arm/README.
 interpreter `run/nanorun.c` does the same (`nanorun B2.bin prog.src prog.bin`, `nanorun prog.bin input.bin
 output.bin`). It is an optional cross-check, not the default path.
 
-A rejected program is **not** an error message: the compiler writes empty code (status line `a0 = 1 (ok, empty
-output)` / `status 1`, `prog.bin` has 0 bytes). There is no diagnostic saying which construct was refused.
+A rejected program: `nano: program refused`, exit code 4, and `prog.bin` has 0 bytes. There is no diagnostic saying which construct was refused.
 
 Reference semantics for the same source and input (a Lean error names the stage on a rejection):
 `SRC=prog.src INP=input.bin OUT=sem.bin lake env lean Testing/nano/v2self/fuzz/semrun_batch.lean`

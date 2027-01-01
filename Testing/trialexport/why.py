@@ -20,7 +20,7 @@ def m (x : List UInt8) : List UInt8 :=
 STAGES = ['the layout check', 'the lexer', 'the desugarer, the check of the names or the parser', 'the resolver', 'the parameter check', 'the ownership check (a `Buf` or list used twice)']
 def run(nr, code, inp, out):
     if os.path.exists(out): os.remove(out)
-    r = subprocess.run([nr, code, inp, out, '1024'], capture_output=True, text=True); k = re.search(r'a0 = (-?\d+)', r.stderr); assert k, r.stderr
+    r = subprocess.run([nr, code, inp, out, '1024'], capture_output=True, text=True); k = re.search(r'status (-?\d+)', r.stderr); assert k or 'nano: program refused' in r.stderr, r.stderr
     return int(k[1]), open(out, 'rb').read() if os.path.exists(out) else b''
 def names(text): return re.findall(r"^(?:private )?def ([^\s(:]+)", open(text).read(), re.M)
 def bad_names(text):

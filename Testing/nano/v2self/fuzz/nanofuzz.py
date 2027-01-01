@@ -61,7 +61,7 @@ def mutate(t):
 
 def run(exe, args):
     p = subprocess.run([exe] + args, capture_output=True, text=True)
-    m = re.search(r'a0 = (-?\d+)', p.stderr)
+    m = re.search(r'status (-?\d+)', p.stderr)
     return p.returncode, (int(m.group(1)) if m else None)
 
 def b2_compile(name, text):
@@ -79,7 +79,7 @@ def b2_run(name, bn, inputs, work=None):
         args = [bn, ip, op] + ([str(work)] if work else [])
         rc, a0 = run(os.path.join(WORK, 'nanorun'), args)
         if rc == 3 or a0 is None: out.append(('trap', None)); continue
-        st = {0: 'ok', 1: 'ok', -12: 'oom', -105: 'cap'}.get(a0, f'a0={a0}')
+        st = {0: 'ok', -12: 'oom', -105: 'cap'}.get(a0, f'a0={a0}')
         out.append((st, open(op, 'rb').read() if st == 'ok' else None))
     return out
 

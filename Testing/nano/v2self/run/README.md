@@ -22,9 +22,9 @@ nanorun CODE.bin INPUT OUTPUT [work_MB]
 - `OUTPUT`: written when the code reports success.
 - `work_MB`: work memory in MiB, default 80 (what the self-compile needs is below that; small programs need about 5).
 
-It prints `a0` (0 ok, 1 ok with empty output, −12 out of work memory, −105 a buffer reached its capacity, −34 the output is
+It prints the status, that is `a0` (0 ok, −12 out of work memory, −105 a buffer reached its capacity, −34 the output is
 longer than its block), `a1` (output length) and the number of instructions executed. Exit status 0 on success, 1 when the
-code reported −12/−105/−34, 3 on a trap, **4 when a compiler refuses the text** (`refused: nano does not accept this text`; a
+code reported −12/−105/−34, 3 on a trap, **4 when a compiler refuses the text** (`nano: program refused` in place of the status; a
 compiler is a code file of more than 500,000 bytes). `refused.sh` tests this.
 
 Two steps (`make demo` does both):

@@ -23,7 +23,7 @@ rvrun() {
   if [ -n "${NANORUN:-}" ]; then
     local nr=0; "$T/nanorun" "$1" "$2" "$T/nr.out" 2> "$T/nr.log" || nr=$?
     [ $nr -eq 0 ] || : > "$T/nr.out"
-    [ "$(st "$4")" = "$(sed -n 's/.*a0 = \(-\?[0-9]*\).*/\1/p' "$T/nr.log")" ] && cmp -s "$3" "$T/nr.out" \
+    [ "$(st "$4")" = "$(sed -n 's/.*status \(-\?[0-9]*\).*/\1/p' "$T/nr.log")" ] && cmp -s "$3" "$T/nr.out" \
       || bad "nanorun disagrees with qemu-riscv64 on $(basename "$1") < $(basename "$2")"
   fi
   return $rc
@@ -57,7 +57,7 @@ for p in "$@"; do
     "$QEMU" "$T/shim_arm" "$T/$n.arm" < "$i" > "$T/o.arm" 2> "$T/l.arm" || true
     a=$(st "$T/l.arm"); r=$(st "$T/l.rv")
     if cmp -s "$T/o.rv" "$T/o.arm" && [ "$a" = "$r" ]; then ok "$n $(basename "$i") (status $a, $(wc -c < "$T/o.arm") B)"
-    else bad "$n $(basename "$i"): rv a0=$r, arm status=$a"; fi
+    else bad "$n $(basename "$i"): rv status=$r, arm status=$a"; fi
   done
 done
 

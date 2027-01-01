@@ -59,7 +59,7 @@ __attribute__((noreturn, used)) void cmain(long *sp) {
           "cc", "memory");
 
     long status = x0, len = x1;              /* copy out: explicit register variables are only valid in the asm */
-    if ((status != 0 && status != 1) || len < 0 || len > OUT) die(1);
+    if (status != 0 || len < 0 || len > OUT) die(1);
     long fd = OPENAT(argv[3], 01 | 0100 | 01000 /* WRONLY|CREAT|TRUNC */, 0644), n = 0, r = 0;
     if (fd < 0) die(3);
     while (n < len && (r = WRITE(fd, out + n, len - n)) > 0) n += r;

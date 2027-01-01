@@ -176,7 +176,7 @@ def a19 (r o : Buf) (w : UInt64) : Buf × Buf :=
   let o4 := bpush (bpush (bpush (bpush (bpush (bpush o10 (a16 1409286146 h3 (h3 + 6))) (a4 2457862144 0 33 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
   let h4 := bsize o4;
-  let o5 := bpush (bpush (bpush (bpush o4 (a16 (a3 a_23 7 0 0) h4 (h4 + 4))) (a4 3531603968 0 1 0)) (a4 3531603968 1 0 0))
+  let o5 := bpush (bpush (bpush (bpush o4 (a16 (a3 a_23 7 0 0) h4 (h4 + 4))) (a4 3531603968 0 0 0)) (a4 3531603968 1 0 0))
     (a3 a_20 12 0 0);
   let o6 := bpush (bpush (bpush o5 (a1 1 7 0)) (a1 6 5 16)) (a1 14 3 0);
   let h6 := bsize o6;

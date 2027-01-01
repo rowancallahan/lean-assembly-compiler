@@ -24,10 +24,10 @@ def comp(target,tab):
     o=sh("lake","env","lean","--run",BH+"/with.lean",target,*a,cwd=R+"/Main").splitlines(); assert len(o)==len(T),o; bad=[(n,x) for n,x in zip(N,o) if not x.endswith(" bytes")]; assert not bad,bad[:5]
 for target in ("rv","arm"): comp(target,True); comp(target,False)
 def end(cmd,data=b""):
-    p=subprocess.run(cmd,input=data,capture_output=True); m=re.search(rb"(?:a0 = |status )(-?\\d+)".replace(b"\\\\",b"\\"),p.stderr); assert m,p.stderr[-200:]; return m[1].decode(),p.stdout
+    p=subprocess.run(cmd,input=data,capture_output=True); m=re.search(rb"status (-?\d+)",p.stderr); assert m,p.stderr[-200:]; return m[1].decode(),p.stdout
 def rv(code,inp,out):
     if os.path.exists(out): os.remove(out)
-    s,_=end([W+"/nanorun",code,inp,out,"1024"]); return s,open(out,"rb").read() if s in "01" else b""
+    s,_=end([W+"/nanorun",code,inp,out,"1024"]); return s,open(out,"rb").read() if s=="0" else b""
 assert rv(V+"/B2.bin",V+"/native_x86/jx86_input.txt",W+"/jx.bin")[0]=="0"; C=collections.Counter()
 for i,(n,(b,_)) in enumerate(zip(N,L)):
     r1,r0=(open(f"{W}/{i}.rv{k}","rb").read() for k in "10"); assert r1!=r0,("the routine is not in the code",n); C["RISC-V code = B2.bin's without a table"]+=rv(V+"/B2.bin",f"{W}/{i}.nano",W+"/b2")[1]==r0
@@ -35,6 +35,6 @@ for i,(n,(b,_)) in enumerate(zip(N,L)):
     for k,inp in enumerate(both.INP):
         open(W+"/in","wb").write(bytes(inp)); want=b.split(";")[k]
         for g,(s,o) in (("RISC-V",rv(f"{W}/{i}.rv1",W+"/in",W+"/out")),("RISC-V, no routine",rv(f"{W}/{i}.rv0",W+"/in",W+"/out")),("ARM",end(["qemu-aarch64",W+"/sa",f"{W}/{i}.arm1"],bytes(inp))),("x86-64",end([W+"/sx",f"{W}/{i}.x86"],bytes(inp)))):
-            ok=s in ("0","1") and " ".join(map(str,o))==want; C[g+(": right" if ok else ": WRONG")]+=1; ok or print("WRONG",g,n,inp,s,o[:40],want[:60])
+            ok=s=="0" and " ".join(map(str,o))==want; C[g+(": right" if ok else ": WRONG")]+=1; ok or print("WRONG",g,n,inp,s,o[:40],want[:60])
 bad=sum(v for k,v in C.items() if "WRONG" in k); same=C["RISC-V code = B2.bin's without a table"]
 print("building, routines by hand:",len(T),"programs",dict(C),"bad",bad); assert same==len(T); sys.exit(1 if bad else 0)

@@ -18,7 +18,7 @@ X86=0; if [ "$(uname -m)" = x86_64 ]; then X86=1; cc -O2 "$V/run/shim/shim_x86.c
   python3 "$V/native_x86/build_jx86.py" > /dev/null
   "$W/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$W/jx86.bin" > /dev/null 2>&1 || true
   [ -s "$W/jx86.bin" ] || fail "B2 rejects the x86 translator"; fi
-st() { sed -n 's/.*\(a0 =\|status\) \(-*[0-9]*\).*/\2/p' | head -1; }
+st() { sed -n 's/.*status \(-*[0-9]*\).*/\1/p' | head -1; }
 for p in fresh2 loopfree; do
   grep -v '^--' "$D/alias/$p.lean" > "$W/$p.src"; rm -f "$W/$p.rv"
   "$W/nanorun" "$V/B2.bin" "$W/$p.src" "$W/$p.rv" > /dev/null 2>&1 || true; [ -s "$W/$p.rv" ] || fail "B2 rejects $p"

@@ -27,7 +27,7 @@ def CompileCorrectLoaded {P : Type} [Program P] (machine : Machine) (X W : machi
     (encodeOutput (f argument)).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
     ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
+      (machine.observe finishState).register machine.mapping.status = 0 ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
       (machine.observe finishState).register machine.mapping.outputLength = (encodeOutput (f argument)).length.toUInt64 ∧

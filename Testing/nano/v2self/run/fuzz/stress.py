@@ -21,7 +21,7 @@ fails = 0
 
 def status(err):
     assert 'Sanitizer' not in err and 'runtime error' not in err, err[:500]
-    m = re.search(r'(?:a0 = |status )(-?\d+)', err)
+    m = re.search(r'status (-?\d+)', err)
     return int(m.group(1)) if m else None
 
 

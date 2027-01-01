@@ -29,10 +29,11 @@ int main(int argc, char **argv) {
         : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4) : [top] "r"(top), [code] "r"(code)
         : "ra", "s1", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "a5", "a6", "a7", "memory");
 
-    /* a0: 0 ok, 1 ok with empty output, -12 out of work memory, -105 buffer capacity, -34 output longer than OUT; a1: output length */
+    /* a0: 0 ok, -12 out of work memory, -105 buffer capacity, -34 output longer than OUT; a1: output length */
     long status = a0, len = a1;   /* copy out at once: explicit register variables are only defined as asm operands */
+    if (refused(code_len, status, len)) return 4;
     fprintf(stderr, "shim_rv: status %ld, %ld output bytes\n", status, len);
-    if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;
+    if (status != 0 || len < 0 || len > OUT) return 1;
     accepted(code_len, in, in_len, len);
     if (fwrite(out, 1, len, stdout) != (size_t)len || fclose(stdout)) return fprintf(stderr, "shim_rv: write failed\n"), 3;
     return 0;

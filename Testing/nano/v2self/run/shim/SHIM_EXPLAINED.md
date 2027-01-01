@@ -55,8 +55,8 @@ PROT_EXEC …)` asks the system for memory that may also be executed; the code f
 for instructions, and it may still hold what was there before.
 
 ## 6. Status codes (the value of `a0` on return)
-`0` success. `1` success with empty output. `−12` the work block was too small. `−105` a buffer inside the program reached
-its fixed capacity. `−34` the output is longer than the output block. For 0 and 1 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1.
+`0` success, also with an empty output (`a1` = 0). `−12` the work block was too small. `−105` a buffer inside the program reached
+its fixed capacity. `−34` the output is longer than the output block. For 0 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1. A compiler that refuses a text gives 0 and no bytes: then the shim writes `nano: program refused`, no status, and exits 4.
 Before the call the shim itself exits with 2 if the code file is over 4 MiB, the input is over 2^20 bytes (exactly 2^20
 is accepted, as in nanorun and the contract), or the system refuses executable memory. After the call it exits with 3
 if writing the output fails (e.g. a full disk or `/dev/full`), so lost output is never reported as success.

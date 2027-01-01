@@ -129,7 +129,8 @@ def CompileRuns {P : Type} [Program P] (machine : Machine) (compile : P → Opti
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 /-- `CompileCorrectWeak` plus (1) the length register, (2) kept registers, (3) configured, (4) only the result prefix of
-the output block and the work block may change, (5) the run ends when it arrives at the return address for the first time -/
+the output block and the work block may change, (5) the run ends when it arrives at the return address for the first time,
+(6) the right output is reported as success: 0, also for an empty output -/
 def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → Option CompiledA) : Prop :=
   ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
     (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
@@ -139,7 +140,7 @@ def CompileCorrect {P : Type} [Program P] (machine : Machine) (compile : P → O
     (encodeOutput (f argument)).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
     ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
+      (machine.observe finishState).register machine.mapping.status = 0 ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
       (machine.observe finishState).register machine.mapping.outputLength =

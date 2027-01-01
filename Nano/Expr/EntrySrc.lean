@@ -1,7 +1,7 @@
 /- Nano/Expr/EntrySrc: **the entry point on the source**. For every source `src` the compiler accepts
 (`emitXs src = .ok o`), every input on which `o`'s `m` has the value `.l v` (and the meaning does not stop at the
 capacity), the code compiled from `src` itself finishes with the FULL `CompileCorrect` conclusion (`Finishes`): it
-returns, without the out-of-memory flag, `v` in the output block and its length in the length register, every other
+returns, reports success (status 0), `v` in the output block and its length in the length register, every other
 byte outside the output prefix and the work block unchanged, the kept registers kept, the machine configured, for the first time.
 No decoder and no separate check: `emitXs_slice` gives `InSlice o src`. -/
 import Nano.Expr.ChkEmit
@@ -12,7 +12,7 @@ open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 def Finishes (machine : Machine) (startState : machine.State) (call : Call) (v : List UInt8)
     (finishState : machine.State) : Prop :=
   RunsTo machine call.returnAddress startState finishState ∧
-    (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
+    (machine.observe finishState).register machine.mapping.status = 0 ∧
     readMemory (machine.observe finishState) call.outputAddress v.length = some v ∧
     (machine.observe finishState).register machine.mapping.outputLength = v.length.toUInt64 ∧
     (∀ address, Outside address (call.outputAddress, v.length) → Outside address (call.workAddress, call.workLength) →

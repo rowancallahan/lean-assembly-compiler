@@ -20,6 +20,6 @@ theorem CompileCorrect.weak {P : Type} [Program P] {machine : Machine} {compile 
   intro α β program compiled f encodeInput encodeOutput argument startState call hc hf hs ho hmem
   obtain ⟨finishState, hr, hflag, hread, -⟩ := h program compiled f encodeInput encodeOutput argument
     startState call hc hf hs ho hmem
-  exact ⟨finishState, hr.runs.1, hr.runs.2, hflag, hread⟩
+  exact ⟨finishState, hr.runs.1, hr.runs.2, by rw [hflag]; decide, hread⟩
 
 end Proven.Top.Alloc

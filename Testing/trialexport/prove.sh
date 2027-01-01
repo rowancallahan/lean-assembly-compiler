@@ -25,9 +25,9 @@ nat = '; MODE nat' in open('prove.log').read(); stops = 0
 for i, w in zip(ins, want):
     open('in', 'wb').write(bytes(i))
     if os.path.exists('out'): os.remove('out')
-    st = int(re.search(r'a0 = (-?\d+)', subprocess.run(['./nanorun', n + '.bin', 'in', 'out', '16'], capture_output=True, text=True, timeout=300).stderr)[1])
+    st = int(re.search(r'status (-?\d+)', subprocess.run(['./nanorun', n + '.bin', 'in', 'out', '16'], capture_output=True, text=True, timeout=300).stderr)[1])
     if st == -12: assert nat and not os.path.exists('out'), (i, st, w); stops += 1; continue     # a number that does not fit (the stop fills a list until the memory is full)
-    assert st >= 0, (i, st, w)
+    assert st == 0, (i, st, w)
     got = list(open('out', 'rb').read()); assert got == w, (i, got, w)
 print(f'run: {len(ins)} inputs, RISC-V output = Lean output on {len(ins) - stops}, {stops} clean stops; e.g. {want[5]}')
 P

@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
         : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
-    if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
+    if (rdi != 0 || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
     if (STATUS && rsi < 1) return die("no status byte");
     if (fwrite(out + STATUS, 1, rsi - STATUS, stdout) != (size_t)(rsi - STATUS) || fclose(stdout)) return die("write failed");
     return STATUS ? out[0] : rsi ? 0 : EMPTY;

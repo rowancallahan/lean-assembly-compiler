@@ -10,8 +10,8 @@ def cap(): resource.setrlimit(resource.RLIMIT_AS, (6 << 30, 6 << 30))
 def nano(p, t): r = subprocess.run([F + "/" + p], input=t.encode(), capture_output=True, preexec_fn=cap); assert r.returncode == 0, (p, r.returncode, r.stderr[-300:]); return r.stdout
 def run(code, inp, out, mb):
     if os.path.exists(out): os.remove(out)
-    e = subprocess.run([F + "/nanorun", code, inp, out, str(mb)], capture_output=True, text=True, timeout=300).stderr; m = re.search(r"a0 = (-?\d+)", e); assert m, (code, e)
-    return m[1], open(out, "rb").read() if m[1] in "01" else b""
+    e = subprocess.run([F + "/nanorun", code, inp, out, str(mb)], capture_output=True, text=True, timeout=300).stderr; m = re.search(r"status (-?\d+) ", e); assert m, (code, e)
+    return m[1], open(out, "rb").read() if m[1] == "0" else b""
 def comp(i, t):
     c = nano("new", t)
     if c and nano("strict", t) != c: C["COMPILED WITHOUT FREES"] += 1; BAD.append(("COMPILED WITHOUT FREES", i))
@@ -38,7 +38,7 @@ def big():
         for n in (0, 1, 2, 9, 1000, 2 ** 20):
             a = run(f"{W}/{k}.bin", f"{W}/in{n}", f"{W}/{k}.out", 1024); w = MODEL[k](open(f"{W}/in{n}", "rb").read())
             if n <= 1000: l = subprocess.run([W + "/big", k, f"{W}/in{n}"], capture_output=True); assert l.returncode == 0 and l.stdout == w, (k, n, "Lean and the model", l.stdout[:20], w[:20])
-            res.append("same" if a[0] in "01" and a[1] == w else "OUT OF MEMORY" if a[0] == "-12" else "WRONG VALUE")
+            res.append("same" if a[0] == "0" and a[1] == w else "OUT OF MEMORY" if a[0] == "-12" else "WRONG VALUE")
             if res[-1] != "same": BAD.append((res[-1], k, n, a[0], a[1][:20], w[:20]))
         return res
     with ThreadPoolExecutor(3) as e:

@@ -145,9 +145,9 @@ def check(lets, xs, W):
         if rrc == 'HANG':
             return 'HANG-rv-run'
         o_rv = open(os.path.join(W, 'o.rv'), 'rb').read() if os.path.exists(os.path.join(W, 'o.rv')) else b''
-        if 'a0 = ' not in rerr:
+        if 'status ' not in rerr:
             return 'rv-trap'
-        a0 = int(rerr.split('a0 = ')[1].split(' ')[0])
+        a0 = int(rerr.split('status ')[1].split(' ')[0])
         arc, aout, aerr = run([QEMU, W + '/shim_arm', arm], stdin=x)
         if arc == 'HANG':
             return 'HANG-arm-run'

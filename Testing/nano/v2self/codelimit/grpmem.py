@@ -24,7 +24,7 @@ def one(i):
         def run(m):
             if os.path.exists(c + ".o"): os.remove(c + ".o")
             e = subprocess.run([f"{W}/nanorun_b", c, c + ".in", c + ".o", str(m)], capture_output=True, text=True).stderr
-            return e.split("a0 = ")[1].split()[0], open(c + ".o", "rb").read() if os.path.exists(c + ".o") else b""
+            return e.split("status ")[1].split()[0], open(c + ".o", "rb").read() if os.path.exists(c + ".o") else b""
         full = run(HI); assert full[0] == "0", (i, v, full); lo, hi = 2, HI // 8
         while hi - lo > 1:
             m = (lo + hi) // 2

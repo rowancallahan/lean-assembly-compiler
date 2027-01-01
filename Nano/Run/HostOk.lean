@@ -88,7 +88,7 @@ theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : 
       (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8)
       (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      (T.M.observe s').register T.M.mapping.status = 0 ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
