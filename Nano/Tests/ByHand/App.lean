@@ -610,7 +610,7 @@ def Went (hb : Nat) (c : UInt64) (σ : AH) (c' : UInt64) (H' : Hp) (l' : List UI
   ∃ σ', AHeap hb κC H' σ' ∧ σ' c'.toNat = some l' ∧ (c' = c ∨ σ c'.toNat = none) ∧ ∀ y, (σ y).isSome → y ≠ c.toNat → σ' y = σ y
 
 /-- one number more -/
-theorem app1_ok {σ : AH} {H : Hp} {l : List UInt64} (x : UInt64) (hS : AHeap hb κC H σ) (hc : σ c.toNat = some l) (sp : Nat) :
+theorem app1_ok {σ : AH} {H : Hp} {l : List UInt64} (x : UInt64) (hS : AHeap hb κC H σ) (hc : σ c.toNat = some (lay64.blk l)) (sp : Nat) :
     (app1 hb c x sp H = .error .room ∧ (l.length < κC → sp < H.top + (2048 + 8 * (2 * l.length + 2)) ∨ 2 ^ 62 ≤ sp) ∧ (sp < H.top + 56 ∨ l.length < κC)) ∨
     (l.length < κC ∧ ∃ c' H', app1 hb c x sp H = .ok (c', H') ∧ Went hb c σ c' H' (l ++ [x])) ∨ (l.length = κC ∧ app1 hb c x sp H = .error .cap) := by
   have hB := (hS.buf hc)
@@ -644,7 +644,7 @@ theorem app1_ok {σ : AH} {H : Hp} {l : List UInt64} (x : UInt64) (hS : AHeap hb
   · rw [ite_eq_right q]
     exact .inl ⟨rfl, fun _ => .inl (by omega), .inl (by omega)⟩
 
-theorem Went.trans {c' c2 : UInt64} {σ σ1 : AH} {H2 : Hp} {l l2 : List UInt64} (h1 : σ1 c'.toNat = some l) (hc : c' = c ∨ σ c'.toNat = none) (hr : ∀ y, (σ y).isSome → y ≠ c.toNat → σ1 y = σ y)
+theorem Went.trans {c' c2 : UInt64} {σ σ1 : AH} {H2 : Hp} {l l2 : List UInt64} (h1 : σ1 c'.toNat = some (lay64.blk l)) (hc : c' = c ∨ σ c'.toNat = none) (hr : ∀ y, (σ y).isSome → y ≠ c.toNat → σ1 y = σ y)
     (h : Went hb c' σ1 c2 H2 l2) : Went hb c σ c2 H2 l2 := by
   obtain ⟨σ2, w1, w2, w3, w4⟩ := h
   refine ⟨σ2, w1, w2, ?_, fun y hy hn => ?_⟩
@@ -661,7 +661,7 @@ theorem Went.trans {c' c2 : UInt64} {σ σ1 : AH} {H2 : Hp} {l l2 : List UInt64}
       · rw [q, hc] at hy; cases hy
     rw [w4 y (by rw [hr y hy hn]; exact hy) n1, hr y hy hn]
 
-theorem go_ok : ∀ (n : Nat) (σ : AH) (H : Hp) (c : UInt64) (l : List UInt64) (i : UInt64), AHeap hb κC H σ → σ c.toNat = some l → σ a.toNat = some A → σ b.toNat = some B → c ≠ a → c ≠ b →
+theorem go_ok : ∀ (n : Nat) (σ : AH) (H : Hp) (c : UInt64) (l : List UInt64) (i : UInt64), AHeap hb κC H σ → σ c.toNat = some (lay64.blk l) → σ a.toNat = some (lay64.blk A) → σ b.toNat = some (lay64.blk B) → c ≠ a → c ≠ b →
     ∃ N, ∀ sp, (go hb a b n c i sp H = .error .room ∧ (sp < H.top + N ∨ 2 ^ 62 ≤ sp)) ∨
       (∃ l' c' H', app A B n l i = .ok l' ∧ go hb a b n c i sp H = .ok (c', H') ∧ Went hb c σ c' H' l') ∨
       (app A B n l i = .error .cap ∧ go hb a b n c i sp H = .error .cap)

@@ -192,7 +192,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
   | [.w a, .w b, .w c, .w e], [a', b', c', e'], _, _ =>
     have h0 := hv 0 _ _ rfl rfl; have h1 := hv 1 _ _ rfl rfl; have h2 := hv 2 _ _ rfl rfl; have h3 := hv 3 _ _ rfl rfl
     simp only [VR] at h0 h1 h2 h3; subst h0 h1 h2 h3
-    have ha : NanoMain.upd σ t.toNat [] t.toNat = some [] := by simp [NanoMain.upd]
+    have ha : NanoMain.upd σ t.toNat .empty t.toNat = some (lay64.blk []) := by simp [NanoMain.upd, blk64_nil]
     have hB := hA.buf ha
     have r4 := room_4 hB
     obtain ⟨H1, e1, B1, t1, v1, m1⟩ := write_free hB (i := 0) ⟨Nat.zero_le _, by omega⟩ (a' * c')
@@ -201,7 +201,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
     obtain ⟨q, -, q2, -⟩ := hB.at.2
     have r1 : hread hb H2 (t.toNat + 16) = some (a' * c') := hread_of (by omega) (by omega) ((m2 _ (by omega)).trans v1)
     have r2 : hread hb H2 (t.toNat + 24) = some (b' * e') := hread_of (by omega) (by omega) v2
-    have hA2 := hA.write ha B2 (by omega) fun y hy => (m2 y fun e => hy (by unfold WrBuf InBuf; omega)).trans (m1 y fun e => hy (by unfold WrBuf InBuf; omega))
+    have hA2 := hA.writeL ha B2 (by omega) fun y hy => (m2 y fun e => hy (by unfold WrBuf InBuf; omega)).trans (m1 y fun e => hy (by unfold WrBuf InBuf; omega))
     obtain ⟨H3, g, hA3⟩ := hA2.give (b := t) (by simp [NanoMain.upd])
     have tp := hA3.top
     refine ⟨_, _, H3, _, mean inp ms a' b' c' e', by simp only [run, e1, e2, r1, r2, g, Option.bind_some]; rfl, ⟨hA3, tp.1, tp.2, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩

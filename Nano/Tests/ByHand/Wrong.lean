@@ -5,7 +5,7 @@ namespace NanoMain.ByHandWrong
 open ParSpec Templates
 
 /-- there is a memory with one list, [5], and no free block -/
-theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ a.toNat = some [5] ∧ (DownOk 16 H ∧ hread 16 H 16 = some 0) ∧ H.top < 2 ^ 25 ∧ a.toNat = 232 ∧ room H a.toNat = 4 := by
+theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ a.toNat = some (lay64.blk [5]) ∧ (DownOk 16 H ∧ hread 16 H 16 = some 0) ∧ H.top < 2 ^ 25 ∧ a.toNat = 232 ∧ room H a.toNat = 4 := by
   have κ : κC = 268435456 := rfl
   have c0 : capOf iniSize = 4 := by decide
   have h0 := AHeap.start (hb := 16) (κ := κC) (by decide) (by decide) (by decide)
@@ -22,7 +22,7 @@ theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ
     rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]; decide +kernel
   have mt : r.2.m 280 = some (UInt64.ofNat (r.2.top - 16)) := by
     unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp [t0, c0]
-  have s1 : NanoMain.upd (fun _ => none) r.1.toNat [] r.1.toNat = some [] := by simp [NanoMain.upd]
+  have s1 : NanoMain.upd (fun _ => none) r.1.toNat .empty r.1.toNat = some (lay64.blk []) := by simp [NanoMain.upd, blk64_nil]
   have hr : room r.2 r.1.toNat = 4 := by
     have m8 : r.2.m 240 = some 4 := by
       unfold newS at ht; rw [ite_eq_left ⟨by omega, by decide⟩] at ht; cases ht; simp only [t0, c0]; decide
@@ -31,7 +31,7 @@ theorem one_list : ∃ (σ : AH) (H : Hp) (a : UInt64), AHeap 16 κC H σ ∧ σ
   generalize hH : (putS r.1 (UInt64.ofNat ([] : List UInt64).length) 5 r.2).2 = H2 at B m
   have t : H2.top = r.2.top := by rw [← hH]; rfl
   have far : ∀ c, (c < 232 ∨ 280 ≤ c) → H2.m c = r.2.m c := fun c hc => m c (by rw [hr]; unfold WrBuf InBuf; rw [r1]; omega)
-  refine ⟨_, H2, r.1, h1.write s1 ⟨_, (h1.buf s1).at.1, B⟩ t m, by simp [NanoMain.upd], ⟨?_, ?_⟩, by rw [t]; omega, r1, (room_write m).trans hr⟩
+  refine ⟨_, H2, r.1, h1.writeL s1 ⟨_, (h1.buf s1).at.1, B⟩ t m, by simp [NanoMain.upd], ⟨?_, ?_⟩, by rw [t]; omega, r1, (room_write m).trans hr⟩
   · unfold DownOk; rw [t]; unfold hread; rw [ite_eq_left (by omega), far _ (by omega), show r.2.top - 8 = 280 by omega, mt]
   · unfold hread; rw [ite_eq_left (by omega), far _ (by omega), m16]
 
@@ -90,7 +90,7 @@ theorem still2 : Still run2 := by
   · obtain ⟨H1, h1, h⟩ := Option.bind_eq_some_iff.1 (ok_ofO h); obtain ⟨H', h2, rfl⟩ := Option.map_eq_some_iff.1 h
     exact (keep_give h2).trans (hput_top h1)
   · cases h
-theorem args1 {σ : AH} {a : UInt64} {l : List UInt64} (ha : σ a.toNat = some l) : ArgsR σ [1] [.b l] [a] :=
+theorem args1 {σ : AH} {a : UInt64} {l : List UInt64} (ha : σ a.toNat = some (lay64.blk l)) : ArgsR σ [1] [.b l] [a] :=
   ⟨rfl, rfl, fun j x u h1 h2 => by
     match j with
     | 0 => cases h1; cases h2; exact ha

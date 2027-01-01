@@ -126,7 +126,7 @@ theorem takeF_err {hb sp : Nat} {H : Hp} {fl : Fail} (h : takeF hb iniSize sp H 
 /-- .. does what the def says, if `f` does so with an empty list `t` that nobody else has.  What it leaves (`Left`) speaks of the lists before `t` was taken: `t` must
 have been given back or be the result -/
 theorem withBlock_does {f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List UInt64 × Hp)} {still : Still fun hb (x : List UInt64 × UInt64) => f hb x.1 x.2} {hb : Nat} {Pk : List Kd} {P R : List Nat} {m : List W → Except Stop (List W)}
-    (h : ∀ σ args ws t H, σ t.toNat = none → AHeap hb κC H (NanoMain.upd σ t.toNat []) → kOf args = Pk → ArgsR σ P args ws →
+    (h : ∀ σ args ws t H, σ t.toNat = none → AHeap hb κC H (NanoMain.upd σ t.toNat .empty) → kOf args = Pk → ArgsR σ P args ws →
       (∃ res rs H' σ', m args = .ok res ∧ f hb ws t H = .ok (rs, H') ∧ Left hb P R σ args ws res rs H' σ') ∨ (m args = .error .cap ∧ f hb ws t H = .error .cap)) :
     Does hb Pk P R m ((withBlock f still).run hb) := by
   intro σ args ws H a1 a2 a3 a4 a5

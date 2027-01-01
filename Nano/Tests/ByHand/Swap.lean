@@ -136,7 +136,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
   match args, ws, la, lw with
   | [.w x], [a], _, _ => simp [kOf, W.k] at hk
   | [.b l], [a], _, _ =>
-    have ha : σ a.toNat = some l := hv 0 _ _ rfl rfl
+    have ha : σ a.toNat = some (lay64.blk l) := hv 0 _ _ rfl rfl
     have hB := hA.buf ha
     obtain ⟨n1, n2⟩ := read_len hB
     have hl := hB.len.1
@@ -153,7 +153,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
       · rw [ite_eq_left (by omega), dite_eq_right h2]
         exact ⟨H, rfl, hB, rfl, fun _ _ => rfl⟩
     obtain ⟨H', e, hB1, ht, hm⟩ := key
-    refine ⟨[.b (swap l)], [a], H', _, mean inp ms l (by have : κC = 268435456 := rfl; omega), e, ⟨hA.write ha hB1 ht hm, by omega, by omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
+    refine ⟨[.b (swap l)], [a], H', _, mean inp ms l (by have : κC = 268435456 := rfl; omega), e, ⟨hA.writeL ha hB1 ht hm, by omega, by omega, ⟨rfl, rfl⟩, ?_, ?_, ?_⟩⟩
     · intro j e x u hj hx hu
       match j with
       | 0 =>

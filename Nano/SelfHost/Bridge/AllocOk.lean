@@ -76,14 +76,14 @@ theorem aheap_frame (hA : Blocks hb κ H σ) (ht : H.top ≤ H'.top)
   have hR : ∀ a, (σ a).isSome → room H' a = room H a := fun a ha => room_eq (hm a _ ha (by omega) (by omega))
   refine ⟨fun a la ha => ?_, fun a b hab h1 h2 => (hA.2 a b hab h1 h2).frame (hR a h1) (hR b h2)⟩
   obtain ⟨h1, h2⟩ := hA.1 a la ha
-  refine ⟨h1, bufAt_frame h2 ht fun x hx => ?_⟩
+  refine ⟨h1, blkAt_frame h2 ht fun x hx => ?_⟩
   simp only [InBuf, toNat_ofNat_lt h1] at hx
   exact hm a x (by simp [ha]) hx.1 hx.2
 
 /-- one more block in use, apart from the others -/
-theorem aheap_add (hA : Blocks hb κ H σ) {a : Nat} (ha : a < 2 ^ 64) (hB : BufAt hb κ H (UInt64.ofNat a) []) (hap : ∀ b, (σ b).isSome → ApartB H b a) :
-    Blocks hb κ H (upd σ a []) := by
-  have e : ∀ b, (upd σ a [] b).isSome → b ≠ a → (σ b).isSome := fun b h1 h2 => by simpa only [upd, h2, ite_false] using h1
+theorem aheap_add (hA : Blocks hb κ H σ) {a : Nat} (ha : a < 2 ^ 64) (hB : BlkAt hb κ H (UInt64.ofNat a) .empty) (hap : ∀ b, (σ b).isSome → ApartB H b a) :
+    Blocks hb κ H (upd σ a .empty) := by
+  have e : ∀ b, (upd σ a .empty b).isSome → b ≠ a → (σ b).isSome := fun b h1 h2 => by simpa only [upd, h2, ite_false] using h1
   refine ⟨fun b lb hb' => ?_, fun b c hbc h1 h2 => ?_⟩
   · by_cases hc : b = a
     · subst hc; simp only [upd, ite_true, Option.some.injEq] at hb'; subst hb'; exact ⟨ha, hB⟩
@@ -94,7 +94,7 @@ theorem aheap_add (hA : Blocks hb κ H σ) {a : Nat} (ha : a < 2 ^ 64) (hB : Buf
       · rw [hd]; exact hap b (e b h1 hc)
       · exact hA.2 b c hbc (e b h1 hc) (e c h2 hd)
 
-theorem upd_some {a b : Nat} {x : List UInt64} (h : (upd σ a x b).isSome) : b = a ∨ (σ b).isSome := by
+theorem upd_some {a b : Nat} {x : Blk} (h : (upd σ a x b).isSome) : b = a ∨ (σ b).isSome := by
   by_cases e : b = a
   · exact .inl e
   · exact .inr (by simpa only [upd, e, ite_false] using h)
@@ -180,7 +180,7 @@ theorem give_ok (h : FreeL hb κ H σ L) {b : UInt64} (hσ : (σ b.toNat).isSome
 
 /-- **a new block at the top**: it was in nobody's use, is empty now, and every block in use is as before -/
 theorem new_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk κ (capOf i)) {a : UInt64} (ht : newS hb i sp H = some (a, H')) :
-    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ (room H' a.toNat = capOf i ∧ ∀ b, (σ b).isSome → room H' b = room H b) ∧ FreeL hb κ H' (upd σ a.toNat []) L := by
+    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ (room H' a.toNat = capOf i ∧ ∀ b, (σ b).isSome → room H' b = room H b) ∧ FreeL hb κ H' (upd σ a.toNat .empty) L := by
   have hlow := h.low; have hhi := h.hi; have hal := h.al
   have hci := capOf_lt hi
   unfold newS at ht; split at ht
@@ -206,8 +206,8 @@ theorem new_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Roo
     · cases e : σ (H.top - 8) with
       | none => rfl
       | some x => have := h.used (H.top - 8) (by simp [e]); omega
-    · unfold BufR; rw [ea]
-      exact ⟨by omega, by omega, by omega, by omega, Nat.zero_le _, by omega, by rw [hm, ite_eq_left rfl]; rfl, m1, fun i hi => by simp at hi⟩
+    · unfold BlkR; rw [ea]
+      exact ⟨by omega, by omega, by omega, by omega, Nat.zero_le _, by omega, by rw [hm, ite_eq_left rfl]; rfl, m1, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
     · rw [rU b hb']; exact (h.used b hb').2
     · rw [ht, hm, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
     · rcases upd_some hb' with rfl | hb'
@@ -222,7 +222,7 @@ theorem new_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Roo
 
 /-- **take**: the block was in nobody's use, is empty now, and every block in use is as before -/
 theorem take_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk κ (capOf i)) {a : UInt64} (ht : takeS hb i sp H = some (a, H')) :
-    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ (room H' a.toNat = capOf i ∧ ∀ b, (σ b).isSome → room H' b = room H b) ∧ FreeL hb κ H' (upd σ a.toNat []) (updL L i (L i).tail) := by
+    σ a.toNat = none ∧ H.top ≤ H'.top ∧ H'.top + 8 ≤ sp ∧ (room H' a.toNat = capOf i ∧ ∀ b, (σ b).isSome → room H' b = room H b) ∧ FreeL hb κ H' (upd σ a.toNat .empty) (updL L i (L i).tail) := by
   have hlow := h.low; have hhi := h.hi; have hal := h.al
   have hci := capOf_lt hi
   have d1 := h.downOk
@@ -279,8 +279,8 @@ theorem take_ok (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (hr : Ro
         | some x => have := hap b (by simp [e]); simp only [ApartB] at this; omega
       · have m1 := h.used x hx; have m2 := hap x hx; simp only [ApartB] at m2
         exact hm _ (by omega) (by omega)
-      · unfold BufR; rw [ea]
-        exact ⟨by omega, by omega, by omega, by omega, Nat.zero_le _, by omega, mb, (hm _ (by omega) (by omega)).trans c5, fun i hi => by simp at hi⟩
+      · unfold BlkR; rw [ea]
+        exact ⟨by omega, by omega, by omega, by omega, Nat.zero_le _, by omega, mb, (hm _ (by omega) (by omega)).trans c5, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
       · rw [ht, hm _ (by omega) (by omega)]; exact h.down
       · rcases upd_some hx with rfl | hx
         · rw [rB, kb]; omega
@@ -326,7 +326,7 @@ theorem take_room (h : FreeL hb κ H σ L) {i sp : Nat} (hi : i < nSizes) (h1 : 
     exact ⟨_, rfl⟩
 
 /-- **a write into a block in use** (BPUSH, BSET) leaves the free blocks as they are -/
-theorem write_ok (h : FreeL hb κ H σ L) {a : Nat} {x x' : List UInt64} (ha : σ a = some x) (hB : BufAt hb κ H' (UInt64.ofNat a) x') (ht : H'.top = H.top)
+theorem write_ok (h : FreeL hb κ H σ L) {a : Nat} {x x' : Blk} (ha : σ a = some x) (hB : BlkAt hb κ H' (UInt64.ofNat a) x') (ht : H'.top = H.top)
     (hm : ∀ y, ¬ WrBuf (room H a) (UInt64.ofNat a) y → H'.m y = H.m y) : FreeL hb κ H' (upd σ a x') L := by
   have ha' : (σ a).isSome := by simp [ha]
   have ea : (UInt64.ofNat a).toNat = a := toNat_ofNat_lt (h.heap.1 a x ha).1
@@ -374,17 +374,23 @@ theorem ini_C : IniOk 268435456 := ⟨rfl, 0, by decide, rfl⟩
 namespace AHeap
 variable {hb κ : Nat} {H H' : Hp} {σ : AH}
 
-theorem buf (h : AHeap hb κ H σ) {a : UInt64} {x : List UInt64} (ha : σ a.toNat = some x) : BufAt hb κ H a x := by
+/-- the block of an address in use -/
+theorem blk (h : AHeap hb κ H σ) {a : UInt64} {b : Blk} (ha : σ a.toNat = some b) : BlkAt hb κ H a b := by
   obtain ⟨_, h⟩ := h; have := (h.heap.1 _ _ ha).2; rwa [UInt64.ofNat_toNat] at this
+/-- .. if it is a list's -/
+theorem buf (h : AHeap hb κ H σ) {a : UInt64} {x : List UInt64} (ha : σ a.toNat = some (lay64.blk x)) : BufAt hb κ H a x := h.blk ha
 
 theorem top (h : AHeap hb κ H σ) : H.top % 8 = 0 ∧ hb ≤ H.top := by obtain ⟨_, h⟩ := h; have := h.low; exact ⟨h.al, by omega⟩
 
-theorem write (h : AHeap hb κ H σ) {a : UInt64} {x x' : List UInt64} (ha : σ a.toNat = some x) (hB : BufAt hb κ H' a x') (ht : H'.top = H.top)
+theorem write (h : AHeap hb κ H σ) {a : UInt64} {x x' : Blk} (ha : σ a.toNat = some x) (hB : BlkAt hb κ H' a x') (ht : H'.top = H.top)
     (hm : ∀ y, ¬ WrBuf (room H a.toNat) a y → H'.m y = H.m y) : AHeap hb κ H' (upd σ a.toNat x') := by
   obtain ⟨L, h⟩ := h; exact ⟨L, write_ok h ha (by rwa [UInt64.ofNat_toNat]) ht (by rwa [UInt64.ofNat_toNat])⟩
+/-- .. where a list becomes another one -/
+theorem writeL (h : AHeap hb κ H σ) {a : UInt64} {x x' : List UInt64} (ha : σ a.toNat = some (lay64.blk x)) (hB : BufAt hb κ H' a x') (ht : H'.top = H.top)
+    (hm : ∀ y, ¬ WrBuf (room H a.toNat) a y → H'.m y = H.m y) : AHeap hb κ H' (upd σ a.toNat x') := h.write ha hB ht hm
 
 theorem take (h : AHeap hb κ H σ) {i sp : Nat} (hi : i < nSizes) (hr : RoomOk κ (capOf i)) {a : UInt64} (ht : takeS hb i sp H = some (a, H')) :
-    σ a.toNat = none ∧ AHeap hb κ H' (upd σ a.toNat []) := by
+    σ a.toNat = none ∧ AHeap hb κ H' (upd σ a.toNat .empty) := by
   obtain ⟨_, h⟩ := h; obtain ⟨h1, -, -, -, h2⟩ := take_ok h hi hr ht; exact ⟨h1, _, h2⟩
 
 theorem give (h : AHeap hb κ H σ) {b : UInt64} (hσ : (σ b.toNat).isSome) : ∃ H', giveS hb b H = some H' ∧ AHeap hb κ H' (rel σ b.toNat) := by
@@ -427,7 +433,7 @@ theorem ex_eval : ((takeS 16 0 4096 (startH 16)).bind fun r => (giveS 16 r.1 (ex
 
 /-- every theorem of the interface used once, on concrete heaps: the block that was given back is the one taken next, it is empty, and the top stays -/
 theorem ex_run : ∃ H1 H3 H4, takeS 16 0 4096 (startH 16) = some (232, H1) ∧ giveS 16 232 (exW 232 H1) = some H3 ∧ takeS 16 0 4096 H3 = some (232, H4) ∧ H4.top = H1.top ∧
-    AHeap 16 maxRoom (exW 232 H1) (upd (upd (fun _ => none) 232 []) 232 [7]) ∧ AHeap 16 maxRoom H4 (upd (rel (upd (upd (fun _ => none) 232 []) 232 [7]) 232) 232 []) := by
+    AHeap 16 maxRoom (exW 232 H1) (upd (upd (fun _ => none) 232 .empty) 232 (lay64.blk [7])) ∧ AHeap 16 maxRoom H4 (upd (rel (upd (upd (fun _ => none) 232 .empty) 232 (lay64.blk [7])) 232) 232 .empty) := by
   have hr : RoomOk maxRoom (capOf 0) := ⟨rfl, 0, by decide, rfl⟩
   have s0 : AHeap 16 maxRoom (startH 16) (fun _ => none) := AHeap.start (by decide) (by decide) (by decide)
   have E := ex_eval
@@ -438,11 +444,11 @@ theorem ex_run : ∃ H1 H3 H4, takeS 16 0 4096 (startH 16) = some (232, H1) ∧ 
   obtain ⟨rfl, tp, m1, rfl, tp4⟩ := E
   obtain ⟨-, f1⟩ := s0.take (by decide) hr t1
   have hrm : NanoMain.room H1 (232 : UInt64).toNat = 4 := by show NanoMain.room H1 232 = 4; simp [NanoMain.room, m1]
-  have f2 : AHeap 16 maxRoom (exW 232 H1) (upd (upd (fun _ => none) 232 []) 232 [7]) := by
-    refine f1.write (a := 232) (x := []) (by simp [upd]) ⟨4, hr, by decide, by decide, ?_, by decide, by decide, by decide, rfl, ?_, ?_⟩ rfl ?_
+  have f2 : AHeap 16 maxRoom (exW 232 H1) (upd (upd (fun _ => none) 232 .empty) 232 (lay64.blk [7])) := by
+    refine f1.write (a := 232) (x := .empty) (by simp [upd]) ⟨4, hr, by decide, by decide, ?_, by decide, by decide, by decide, rfl, ?_, ?_⟩ rfl ?_
     · show 232 + 16 + 8 * 4 ≤ H1.top; omega
     · exact m1
-    · intro i hi; simp at hi; subst hi; rfl
+    · intro i hi; obtain rfl : i = 0 := Nat.lt_one_iff.1 hi; rfl
     · intro y hy; rw [hrm] at hy; simp only [WrBuf, InBuf, show (232 : UInt64).toNat = 232 from rfl] at hy
       simp only [exW, show y ≠ 232 by omega, show y ≠ 232 + 16 by omega, ite_false]
   obtain ⟨H3', g', f3⟩ := f2.give (b := 232) (by simp [upd])

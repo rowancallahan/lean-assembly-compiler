@@ -1699,15 +1699,15 @@ theorem own0 {σ σ1 : AH} {Kk : List Nat} {F x1 F2 : List Bool} {Γ : List (Opt
     rw [ua]
     exact fun q => hE1.dist (e0 / 4 - 1) s l ls hne kn k1 (by omega) k2 d0 (live_of_mono mf d) ex hs q.symm
 
-theorem VR.upd_ne {σ : AH} {a : Nat} {l' : List UInt64} {x : W} {u : UInt64} (h : VR σ x u)
+theorem VR.upd_ne {σ : AH} {a : Nat} {l' : Blk} {x : W} {u : UInt64} (h : VR σ x u)
     (hn : ∀ l, x = .b l → u.toNat ≠ a) : VR (upd σ a l') x u := by
   cases x with
   | w y => exact h
-  | b l => show (if u.toNat = a then some l' else σ u.toNat) = some l; rw [ite_eq_right (hn l rfl)]; exact h
+  | b l => show (if u.toNat = a then some l' else σ u.toNat) = some (lay64.blk l); rw [ite_eq_right (hn l rfl)]; exact h
 
 /-- the frame after a block update that no readable buffer slot holds -/
 theorem EnvI.upd {σ : AH} {Kk : List Nat} {F : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env}
-    (hE : EnvI σ Kk F Γ env ew) {a : UInt64} (l' : List UInt64)
+    (hE : EnvI σ Kk F Γ env ew) {a : UInt64} (l' : Blk)
     (hn : ∀ s ls, Kn Γ s → Kk.getD s 0 ≠ 0 → OwnSpec.dead F s = false → env[s]? = some (.b ls) → ew s ≠ a) :
     EnvI (upd σ a.toNat l') Kk F Γ env ew where
   len := hE.len
@@ -1888,10 +1888,10 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
         obtain ⟨y, hy, vr, -⟩ := hE.val s ks (.inr d)
         rw [hs] at hy; cases hy
         simp only [VR] at vr; rw [q, hfresh] at vr; cases vr
-      refine ⟨upd σ a.toNat [], [.b []], by simp [evF, evFL, primF, prim, bind, Except.bind, pure, Except.pure], hA', ?_,
-        hE.upd [] hn, fun a' ha _ => ?_, Mono.refl _, hA'.top.1, hA'.top.2, ?_,
+      refine ⟨upd σ a.toNat .empty, [.b []], by simp [evF, evFL, primF, prim, bind, Except.bind, pure, Except.pure], hA', ?_,
+        hE.upd .empty hn, fun a' ha _ => ?_, Mono.refl _, hA'.top.1, hA'.top.2, ?_,
         by simp [OwnSpec.rk]⟩
-      · refine ⟨fun _ => by simp [VR, upd], fun h => by simp [OwnSpec.rk] at h, fun _ l hl => ⟨?_, trivial⟩,
+      · refine ⟨fun _ => by simp [VR, upd, blk64_nil], fun h => by simp [OwnSpec.rk] at h, fun _ l hl => ⟨?_, trivial⟩,
           fun h => by simp [OwnSpec.rk] at h, trivial⟩
         cases hl; exact hn
       · simp only [upd]; split
@@ -1982,7 +1982,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have mf := finC_mono _ _ _ _ hfc
       have rk1 : OwnSpec.rk 8 = 1 := by decide
       refine ⟨upd σ1 a.toNat (l.set iw.toNat xw), [.b (l.set iw.toNat xw)], hev,
-        hA1.write hσ hB2 ht2 hfr2, ?_,
+        hA1.writeL hσ hB2 ht2 hfr2, ?_,
         (hE1.mono mf).upd _ hn, fun a' ha hn' => ?_, hM1.trans mf, by rw [ht2]; exact h81, by rw [ht2]; exact hb1, ?_,
         by simp [rk1]⟩
       · rw [rk1]

@@ -1,6 +1,5 @@
 /- Nano/SelfHost/Bridge/HeapRel: how the lists of `Sem` lie in E's heap image: one block (`BufAt`), all blocks in use (`Blocks`), what the prims do to them. -/
-import Nano.SelfHost.Bridge.MainTy
-import Nano.Run.NdSem
+import Nano.SelfHost.Bridge.Layout
 
 /- [MainBridge] the Sem ⇐ sv bridge, layer 1 — the heap representation of `Sem`'s buffers in E's heap
 image (`Templates.Hp`, Nano/Run/HeapEV.lean) and the per-prim agreement of E's machine-level prims with `Sem`'s.
@@ -8,6 +7,7 @@ image (`Templates.Hp`, Nano/Run/HeapEV.lean) and the per-prim agreement of E's m
 namespace NanoMain
 open Templates
 
+/-- **the list `l` lies at `a`**, in a block with room `r`: `BlkR` with the layout `lay64`, written out -/
 def BufR (hb r : Nat) (H : Hp) (a : UInt64) (l : List UInt64) : Prop :=
   hb ≤ a.toNat ∧ a.toNat % 8 = 0 ∧ a.toNat + 16 + 8 * r ≤ H.top ∧ a.toNat + 16 + 8 * r < 2 ^ 62 ∧ l.length ≤ r ∧
   r < 2 ^ 40 ∧ H.m a.toNat = some (UInt64.ofNat l.length) ∧ H.m (a.toNat + 8) = some (UInt64.ofNat r) ∧
@@ -108,14 +108,19 @@ theorem RoomOk.le {κ r : Nat} (h : RoomOk κ r) : r ≤ κ := by
 
 /-- **the list `l` lies at `a`**, in a block with some room -/
 def BufAt (hb κ : Nat) (H : Hp) (a : UInt64) (l : List UInt64) : Prop := ∃ r, RoomOk κ r ∧ BufR hb r H a l
+/-- a block at `a` holds `b`, its room not named -/
+def BlkAt (hb κ : Nat) (H : Hp) (a : UInt64) (b : Blk) : Prop := ∃ r, RoomOk κ r ∧ BlkR hb r H a b
+theorem bufAt_eq {hb κ : Nat} {H : Hp} {a : UInt64} {l : List UInt64} : BufAt hb κ H a l = BlkAt hb κ H a l := rfl
 
 section
 variable {hb κ r : Nat} {H H' : Hp} {a : UInt64} {l l' : List UInt64}
-theorem BufR.room (h : BufR hb r H a l) : room H a.toNat = r := by
+theorem BlkR.room {b : Blk} (h : BlkR hb r H a b) : room H a.toNat = r := by
   obtain ⟨-, -, -, -, -, h6, -, h8, -⟩ := h
   simp only [NanoMain.room, h8, Option.getD_some]; exact toNat_ofNat_lt (by omega)
-theorem BufAt.at (h : BufAt hb κ H a l) : RoomOk κ (room H a.toNat) ∧ BufR hb (room H a.toNat) H a l := by
+theorem BlkAt.at {b : Blk} (h : BlkAt hb κ H a b) : RoomOk κ (room H a.toNat) ∧ BlkR hb (room H a.toNat) H a b := by
   obtain ⟨r, h1, h2⟩ := h; rw [h2.room]; exact ⟨h1, h2⟩
+theorem BufR.room (h : BufR hb r H a l) : room H a.toNat = r := BlkR.room (b := lay64.blk l) h
+theorem BufAt.at (h : BufAt hb κ H a l) : RoomOk κ (room H a.toNat) ∧ BufR hb (room H a.toNat) H a l := BlkAt.at (b := lay64.blk l) h
 /-- a list is not longer than the longest one -/
 theorem BufAt.len (h : BufAt hb κ H a l) : l.length ≤ κ ∧ l.length < 2 ^ 40 := by
   obtain ⟨r, h1, -, -, -, -, h5, h6, -⟩ := h; have := h1.le; omega
@@ -128,26 +133,26 @@ theorem bset_at (h : BufAt hb κ H a l) (i v : UInt64) (sp : Nat) :
 end
 
 /- [MainBridge2] the Sem ⇐ sv bridge, layer 2 — a ghost ABSTRACT HEAP σ (block address ↦ the
-buffer's list) represented in E's heap image, the value relation, and how BNEW / BPUSH / BSET change σ. -/
-abbrev AH := Nat → Option (List UInt64)
+block that lies there) represented in E's heap image, the value relation, and how BNEW / BPUSH / BSET change σ. -/
+abbrev AH := Nat → Option Blk
 
 /-- two blocks lie apart -/
 def ApartB (H : Hp) (a b : Nat) : Prop := a + 16 + 8 * room H a ≤ b ∨ b + 16 + 8 * room H b ≤ a
 
-/-- σ's blocks are buffers in `H`, pairwise disjoint -/
+/-- σ's blocks lie in `H`, pairwise disjoint -/
 def Blocks (hb κ : Nat) (H : Hp) (σ : AH) : Prop :=
-  (∀ a l, σ a = some l → a < 2 ^ 64 ∧ BufAt hb κ H (UInt64.ofNat a) l) ∧
+  (∀ a b, σ a = some b → a < 2 ^ 64 ∧ BlkAt hb κ H (UInt64.ofNat a) b) ∧
   (∀ a b, a ≠ b → (σ a).isSome → (σ b).isSome → ApartB H a b)
 
 /-- a `Sem` value word and E's machine word -/
 def VR (σ : AH) : W → UInt64 → Prop
   | .w x, u => u = x
-  | .b l, u => σ u.toNat = some l
+  | .b l, u => σ u.toNat = some (lay64.blk l)
 
-def upd (σ : AH) (a : Nat) (l : List UInt64) : AH := fun x => if x = a then some l else σ x
+def upd (σ : AH) (a : Nat) (b : Blk) : AH := fun x => if x = a then some b else σ x
 
-theorem BufR.frame {hb r : Nat} {H H' : Hp} {a : UInt64} {l : List UInt64} (h : BufR hb r H a l)
-    (ht : H.top ≤ H'.top) (hm : ∀ x, InBuf r a x → H'.m x = H.m x) : BufR hb r H' a l := by
+theorem BlkR.frame {hb r : Nat} {H H' : Hp} {a : UInt64} {b : Blk} (h : BlkR hb r H a b)
+    (ht : H.top ≤ H'.top) (hm : ∀ x, InBuf r a x → H'.m x = H.m x) : BlkR hb r H' a b := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
   refine ⟨h1, h2, Nat.le_trans h3 ht, h4, h5, h6, ?_, ?_, fun i hi => ?_⟩
   · rw [hm _ ⟨Nat.le_refl _, by omega⟩]; exact h7
@@ -155,12 +160,12 @@ theorem BufR.frame {hb r : Nat} {H H' : Hp} {a : UInt64} {l : List UInt64} (h : 
   · have : i < r := by omega
     rw [hm _ ⟨by omega, by omega⟩]; exact h9 i hi
 
-theorem bufAt_frame {hb κ : Nat} {H H' : Hp} {a : UInt64} {l : List UInt64} (h : BufAt hb κ H a l)
-    (ht : H.top ≤ H'.top) (hm : ∀ x, InBuf (room H a.toNat) a x → H'.m x = H.m x) : BufAt hb κ H' a l := ⟨_, h.at.1, h.at.2.frame ht hm⟩
+theorem blkAt_frame {hb κ : Nat} {H H' : Hp} {a : UInt64} {b : Blk} (h : BlkAt hb κ H a b)
+    (ht : H.top ≤ H'.top) (hm : ∀ x, InBuf (room H a.toNat) a x → H'.m x = H.m x) : BlkAt hb κ H' a b := ⟨_, h.at.1, h.at.2.frame ht hm⟩
 
 /-- BPUSH / BSET on a σ-block: σ updated at that block only -/
-theorem aheap_update {hb κ : Nat} {H H' : Hp} {σ : AH} {a : Nat} {l l' : List UInt64} (hA : Blocks hb κ H σ)
-    (ha : σ a = some l) (hB : BufAt hb κ H' (UInt64.ofNat a) l') (ht : H'.top = H.top)
+theorem aheap_update {hb κ : Nat} {H H' : Hp} {σ : AH} {a : Nat} {l l' : Blk} (hA : Blocks hb κ H σ)
+    (ha : σ a = some l) (hB : BlkAt hb κ H' (UInt64.ofNat a) l') (ht : H'.top = H.top)
     (hm : ∀ x, ¬ WrBuf (room H a) (UInt64.ofNat a) x → H'.m x = H.m x) : Blocks hb κ H' (upd σ a l') := by
   obtain ⟨hA1, hA2⟩ := hA
   have hal := (hA1 a l ha).1
@@ -177,7 +182,7 @@ theorem aheap_update {hb κ : Nat} {H H' : Hp} {σ : AH} {a : Nat} {l l' : List 
     · subst_vars; cases hb'; exact ⟨hal, hB⟩
     · rename_i hne
       obtain ⟨hbl, hbB⟩ := hA1 b lb hb'
-      refine ⟨hbl, bufAt_frame hbB (by omega) fun x hx => hm x ?_⟩
+      refine ⟨hbl, blkAt_frame hbB (by omega) fun x hx => hm x ?_⟩
       have hd := hA2 b a hne (by simp [hb']) (by simp [ha])
       have htb : (UInt64.ofNat b).toNat = b := toNat_ofNat_lt hbl
       simp only [ApartB] at hd; simp only [WrBuf, InBuf, hta, htb] at hx ⊢; omega

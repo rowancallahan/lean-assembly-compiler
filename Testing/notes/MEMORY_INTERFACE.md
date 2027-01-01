@@ -59,15 +59,20 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 
     Nano/Run/Alloc            what taking and giving back a block does (takeS, giveS)
     Nano/Run/AllocCode, AllocRun, AllocEV      the machine code does that
+    Nano/SelfHost/Bridge/Layout                what a block holds (Blk), and which cells stand for a list (CellLay)
     Nano/SelfHost/Bridge/AllocOk               INTERFACE 1, the allocator; PushOk: a push
     Nano/Run/Grow, GrowRun, PushEV             a full list moves; the machine code does that
     Nano/Run/HandCode         the program with routines, `Placed`; Nano/Run/HandRules  the rules for `placed`
     Nano/Main/ByHand          INTERFACE 2, the table
     Nano/Main/ByHandRules     the rules for `does` and `place`
 
-**Interface 1, the allocator** (`AllocOk.lean`). `AHeap hb κ H σ` says that the heap `H` holds the lists `σ` (address to list) and that every free block is on the list of free blocks.
+**What a block holds** (`Layout.lean`). Two levels. A block `Blk` is a number of elements and some 8-byte cells; the allocator and "blocks lie apart" know only that. A layout `CellLay` says which cells stand for a list. Every list has the layout `lay64` today, one number in a cell:
+`BufAt`, "the list l lies at a", is `BlkAt` for the block `lay64.blk l`, by definition (`bufAt_eq`). Another layout (packed bytes, arrays of structures) needs its own rules for reading and writing, and nothing new about the allocator.
 
-* `AHeap.take`: the block was nobody's, now it is an empty list, all others are as before.
+**Interface 1, the allocator** (`AllocOk.lean`). `AHeap hb κ H σ` says that the heap `H` holds the blocks `σ` (address to block) and that every free block is on the list of free blocks.
+
+* `AHeap.take`: the block was nobody's, now it has no element, all others are as before.
+* `AHeap.write`: a block is written, all others are as before; `AHeap.writeL`: the same where a list becomes another one.
 * `AHeap.give`: a list is given back; nobody has it any more, all others are as before.
 * `AHeap.push` (`PushOk.lean`): a push; a full list moves, its new block was nobody's, the old one is free.
 * `AHeap.room`: with 2,000 + 8 (r + 2) bytes between heap and stack there is a block for r numbers; 2,000 bytes stay free above every new block (PLAN_ROOM.md). `AHeap.take_fail`: a refusal means no room, never a broken heap.
