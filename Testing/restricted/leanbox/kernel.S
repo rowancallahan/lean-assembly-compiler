@@ -147,6 +147,7 @@ s_panic:  .asciz "\nbox: PANIC "
     .balign 4
 decide:
     .incbin DECIDE
+decide_end:
     .data
     .balign 8
 inbuf:                             /* the input of `decide`, as Box/Program.lean says */
