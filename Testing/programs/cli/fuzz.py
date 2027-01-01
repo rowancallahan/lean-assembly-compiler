@@ -459,6 +459,22 @@ def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's n
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
     if me[1]: return me == (b"", 1) and ref[1] == 1
     return ref[1] == 0 and me[1] == 0 and len(o) == len(at) and set(o) == set(w) and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
+def backward(p):  # a range in [ ] whose end is before its beginning: invalid by POSIX, ours refuses it; GNU with -i folds the ends first and may take it
+    k = 0
+    while k < len(p):
+        if p[k] != "[": k += 2 if p[k] == "\\" else 1; continue
+        k += 1; k += p[k:k + 1] == "^"; first = k
+        while k < len(p) and (p[k] != "]" or k == first):
+            m = re.match(r"\[([:.=]).*?\1\]", p[k:])
+            if m: k += m.end()
+            elif p[k + 1:k + 2] == "-" and p[k + 2:k + 3] not in ("", "]") and p[k + 2:k + 4] != "[.":
+                if p[k] > p[k + 2]: return True
+                k += 3
+            else: k += 1
+        k += 1
+    return False
+assert all(map(backward, ["[^[aaa-\\](.)", "[b-a]", "x[]ab-a]"])) and not any(map(backward, ["[]-a]", "[a-]", "\\[b-a]", "[[:alpha:]-]", "[a-z0-9]", "b-a", "[a"]))
+def grep_ok(a, me, ref): return me == ref or me == (b"", 2) and ref[1] in (0, 1) and "-i" in a and "-F" not in a and any(map(backward, a))  # GNU differs
 CHECKS = {"tsort": tsort_ok, **{t: lambda i, me, ref: me == ref or me == (b"", 1) and ref[1] == 4 for t in ("sed", "sed2")}}  # 4: GNU took a piece of the script for a jump (b) to a missing label
 @tool("tsort")
 def _():
@@ -631,7 +647,7 @@ def one_tool(t):
             if MODEL[0]: MODEL[1] += 1; MODEL[2] += ref != MODEL[0]; ref = MODEL[0]
             full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
-            assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            assert awk_ok(me, ref) if t == "awk" else diff_ok(a, fs, me, ref) if t == "diff" else patch_ok(a, names, fs, i, me) if t == "patch" else grep_ok(a, me, ref) if t == "grep" else CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
             if t != "awk": SAME["both refuse"] += refusal(t, ref); SAME["not the bytes of the real one, judged by a rule"] += me != ref
     assert MODEL[2] <= 5 + MODEL[1] // 10, MODEL  # the model and GNU agree on most
     assert full > N // 4 or t == "awk" and full > N // 20 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); n = alike(N) if t == "awk" else N - ENDLESS[0]; k = SAME["both refuse"]; q = SAME["not the bytes of the real one, judged by a rule"]; return f"{t}: {n - big - slow - k - q} runs equal, " + f"{k} both refuse, " * (t != "awk") + f"{q} not the bytes of the real one, judged by a rule, " * (q > 0) + f"{full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "") + (f", {ENDLESS[0]} loop for ever, the real one too" if ENDLESS[0] else "") + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "") + (f"; groups: {MODEL[1]} runs compared with the model of POSIX, GNU differs in {MODEL[2]} of them" if MODEL[1] else "")
@@ -666,7 +682,7 @@ def one_spec(t):
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
         L = [l.split(" ") for l in p.stdout.split("\n") if l[:2] == "R "]; assert p.returncode == 0 and len(L) == len(C) and len(C) > N // 4, (t, p.stdout[-2000:])
         for (a, fs, i, out, st, w), l in zip(C, L):
-            me = bytes.fromhex(l[2]), int(l[1]); AWK.update(w); assert awk_ok(me, (out, st)) if t == "awk" else CHECKS[t](i, me, (out, st)) if t == "sed2" else me == (out, st), f"{t} {a} files {fs} on {i!r}: the spec says\n{me}, REAL:\n{out!r} {st}"
+            me = bytes.fromhex(l[2]), int(l[1]); AWK.update(w); assert awk_ok(me, (out, st)) if t == "awk" else CHECKS[t](i, me, (out, st)) if t == "sed2" else grep_ok(a, me, (out, st)) if t == "grep" else me == (out, st), f"{t} {a} files {fs} on {i!r}: the spec says\n{me}, REAL:\n{out!r} {st}"
         return f"{t}: spec, {alike(N) if t == 'awk' else len(C)} runs equal, {sum(c[3] != b'' for c in C)} with output, {sum(c[4] == 0 for c in C)} with status 0" + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "")
 if __name__ == "__main__":
     A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"

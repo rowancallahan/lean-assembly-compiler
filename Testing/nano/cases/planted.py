@@ -18,7 +18,7 @@ M = [("a superfluous row is accepted", T, "if useful ss 10000 cs rows p then all
  ("rows of different types", T, "k ≠ ROX ∨ (t ≠ 0 ∧ norm t ≠ norm s.c)", "k ≠ ROX"),
  ("every number is 1 in a test", T, "| .lit l => ([(w, l)], [])", "| .lit _ => ([(w, [5, 1, 0, 0, 0, 0, 0, 0, 0])], [])"),
  ("the second scrutinee's fields for the first", T, "let sc := (s.env.take n).reverse\n", "let sc := s.env.take n\n")]
-E = dict(os.environ, PATH=os.path.expanduser("~/.elan/bin:") + os.environ["PATH"], SHOW="1", GAPS="0", J=os.environ.get("J", "2"))
+E = dict(os.environ, PATH=os.path.expanduser("~/.elan/bin:") + os.environ["PATH"], SHOW="1", GAPS="0", J=os.environ.get("J", "2"), OKF=D + "/chk/okf.json")  # cases.py: "deep" writes it, "nest" reads it
 def run():
     subprocess.run(["lake", "build", "check"], cwd=D + "/chk", env=E, check=True, capture_output=True, text=True)
     for part, every in [("tables", 60), ("deep", 60), ("fields", 25), ("names", 9), ("nest", 40), ("muts", 60)]:
