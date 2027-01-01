@@ -151,3 +151,5 @@ Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions
 Testing/comparator/challenge.py | part | makes Challenge.lean from the text shown to the owner, for wording_check.sh
 Testing/comparator/wording_check.sh | tool | the wording shown to the owner is the one proved, two others are refused; before a release, by hand: it needs `bwrap` and changes its checkout
 Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions under the main statement, for STATEMENT.md
+Testing/nano/v2self/leandiff/two.py | tool | the same programs in two versions of Lean, for a move of Lean (LEAN_UPDATE.md): needs both toolchains; nano.py beside it is in step regress
+Testing/nano/v2self/leandiff/one.lean | part | what one version of Lean says, for two.py

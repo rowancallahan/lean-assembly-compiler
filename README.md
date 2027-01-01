@@ -8,7 +8,7 @@
 > **Removed pieces** (compiler #1, Sail ARM, `Legacy/`, spikes, generated dumps) and how to recover each:
 > [Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md).
 
-**nano**: a strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, a compiler for it written in that subset, which
+**nano**: a strict subset of Lean 4 (toolchain 4.37.0), and C, a compiler for it written in that subset, which
 compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and, as an
 opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theorem_x86`); the emitted program is given a meaning in con-leche's set-theoretic model of Lean (`Denotes`).
 

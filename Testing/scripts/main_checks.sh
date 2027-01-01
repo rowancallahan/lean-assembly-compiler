@@ -508,7 +508,7 @@ s_generated() {
   cmp "$W/B2_arm.bin" $V/arm/B2_arm.bin
   ( cd $V/arm && sha256sum -c --quiet SHA256SUMS )
   ( cd $N && sha256sum -c --quiet SHA256SUMS ); [ "$(cut -c1-64 $V/B2.sha256)" = "$(sha256sum < $V/B2.bin | cut -c1-64)" ]
-  python3 Testing/scripts/kwres_gen.py --check
+  python3 Testing/scripts/kwres_gen.py --check; python3 Testing/scripts/lean_version.py
   # nattrial/CapEv.lean = gen_capev.py(Nano/Expr/Correct.lean): stale from Nat 3b to d4e22db5, seen only by proofgen
   python3 Testing/nattrial/gen_capev.py "$W/CapEv.lean"; cmp "$W/CapEv.lean" Testing/nattrial/CapEv.lean
   echo "generated.py --check OK; kwres_gen --check OK; arm/B2_arm.bin = rv2arm(B2.bin), arm/rv2arm_{rv,arm}.bin built again: same, SHA256SUMS OK"
