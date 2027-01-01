@@ -6,6 +6,6 @@ Theorem: `dd_correct`. Page read up to RATIONALE; the XSI EBCDIC tables NOT read
 - DONE operands before input; a diagnostic for an error and unreadable stdin (launcher, not proved).
 - DONE `records in`, `records out`, `truncated records` on standard error at the end. `dd_correct`
 - OPEN XSI `conv=ascii ebcdic ibm`. middle (tables)
-- OPEN (launcher, SONNET-POSIX) `if=file`. `dd if=f`
+- DONE `if=file` (launcher, not proved; check.py `dd if=a`).
 - SYSTEM `of=`, `conv=notrunc`, `conv=noerror` (write a file, input errors), SIGINT report.
 - PURPOSE block sizes, seek and cbs at most 16 MiB. Input up to 1 MiB. C locale only.

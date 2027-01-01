@@ -93,6 +93,11 @@ int main(int argc, char **argv) {
     }
     for (int i = 1; !strcmp(tool, "tee") && i < ac && av[i][0] == '-' && av[i][1] && strcmp(av[i], "--"); i++)
         if (strchr(av[i], 'i')) signal(SIGINT, SIG_IGN);   // tee -i: nothing else is to be done with a signal
+    for (int i = 1; !strcmp(tool, "dd") && i < ac; ) {   // dd if=FILE: the file becomes stdin; the last one counts
+        if (strncmp(av[i], "if=", 3)) { i++; continue; }
+        names[0] = av[i] + 3, joined = 1;
+        memmove(av + i, av + i + 1, (ac - i - 1) * sizeof *av), ac--;
+    }
     long n = 0;
     char *only[] = {av[0], "-"};
     if (FILES == -1 && ac == 1) av[1] = only[1], ac = 2;
@@ -155,7 +160,7 @@ int main(int argc, char **argv) {
         if (!f || ferror(f)) { say(strcmp(name, "-") ? name : "standard input", strerror(errno)); if (!joined) return failed(); err = 1; if (!strcmp(tool, "sort")) return failed(); continue; }   // POSIX lets sort stop here, GNU does
         n += z, read_++;
         if (n > IN) break;
-        if (joined && t->how == 1 && z && in[n - 1] != '\n') in[n++] = '\n';
+        if (joined && t && t->how == 1 && z && in[n - 1] != '\n') in[n++] = '\n';
     }
     if (joined && !read_) return failed();
     if (n > IN) return die("input", "over 1 MiB");

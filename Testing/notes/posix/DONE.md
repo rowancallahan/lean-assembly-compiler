@@ -23,7 +23,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | cmp | complete | - | tested |
 | comm | complete | - | proved* |
 | cut | complete | - | proved* |
-| dd | open: `conv=ascii ebcdic ibm`, `if=file` | - | tested |
+| dd | open: `conv=ascii ebcdic ibm` | - | tested |
 | diff | open: `-b`, `-c`/`-C` | any shortest way from the first file to the second | tested |
 | dirname | complete | - | proved* |
 | echo | complete | `echo_join`: output only, no status | proved* |
