@@ -346,7 +346,7 @@ def _():
     a = R.choice([[y], [str(R.randint(1, 12)), y], [str(R.randint(1, 12)), y]]) if R.random() < .9 else R.choice([["9", "1752"], ["0", "5"], ["13", "5"], ["02", "2024"], ["2", "0"], ["2", "10000"], ["x1", "5"], ["1", "2", "3"], ["9", ""], ["0"], ["10000"], ["x"]])
     return (["--"] if R.random() < .1 else []) + a, [], b""
 @tool("iconv")
-def _(): return ["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"], [], data()
+def _(): return R.choice([[], ["-c"], ["-s"], ["-cs"]]) + (["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"]), [], data()
 def packed(i):
     u = sh(["uuencode"] + some("-m") + ["name"], i)[0]
     if u.startswith(b"begin-base64") and R.random() < .5:  # base64 lines broken elsewhere

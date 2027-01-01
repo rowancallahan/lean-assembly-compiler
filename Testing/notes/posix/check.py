@@ -178,6 +178,9 @@ SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*
 MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../programs/cli/nlmodel.py")
 # test: "s1 > s2: True if s1 collates after s2". GNU's /usr/bin/test has neither < nor >; ours must answer as bash's test
 def by_the_text(tool, args, i, ours):
+    # iconv -l: "shall be written to standard output in an unspecified format"; we have two codesets
+    if tool == "iconv" and args == ["-l"]:
+        return ours == (0, b"LATIN1\nUTF-8\n")
     # uudecode: characters outside the base64 table are ignored; GNU (sharutils) gives up on blanks and empty lines
     if tool == "uudecode" and not args and i.startswith(b"begin-base64 "):
         body = i.split(b"\n", 1)[1].split(b"====\n")[0]

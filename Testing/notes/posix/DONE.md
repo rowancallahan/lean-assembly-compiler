@@ -23,7 +23,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 
 | tool | state | the theorem allows, besides the one right answer | text = function |
 |---|---|---|---|
-| asa † | open: file operands, `--`, diagnostics, unreadable stdin | - | by rfl |
+| asa † | complete | - | by rfl |
 | awk | open: own functions, `-f`, assignment operands, `ARGC`/`ARGV`, `getline`, `nextfile`, `RS`, more of `printf`, `fflush`, `ENVIRON` | or "no room for texts", status 2 (`NoRoom`) | only tested |
 | basename | complete | - | by rfl |
 | cal | system: no operand: the current month (clock, time zone) | - | only tested |
@@ -43,7 +43,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | gettext | open: `-d`, `-e`, `-E`, `-s`, `-n`, `--`, diagnostics | - | by rfl |
 | grep | open: back-references (waits; plan in BACKREF.md), `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
-| iconv † | open: `-c`, `-s`, `-l`, default codeset, file operands, diagnostics, unreadable stdin | - | after rewriting |
+| iconv † | open: default codeset (`-f` or `-t` left out) | - | after rewriting |
 | join | complete | - | only tested |
 | more | open: not to a terminal: heading added, `-s` and other options, `MORE`, `--`, unreadable files, over 255 files | - | only tested |
 | ngettext | open: `-e`, `-E`, `-d`, `--`, how `n` is read, diagnostics | - | by rfl |
@@ -68,5 +68,5 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | uuencode † | open: file operand, diagnostics, unreadable stdin | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 20. Complete but for the system: 10. Open: 14. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 21. Complete but for the system: 10. Open: 13. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.

@@ -5,10 +5,10 @@ Theorem: `iconv_correct`. Page read in full; XBD 6 (charmap files) NOT read.
 - DONE exit 0 / >0. `iconv_correct`
 - PURPOSE the values of `-f` and `-t` are the implementation's: one pair only.
 - DONE charmap files (a name with `/`): needed only with `POSIX2_LOCALEDEF`, which we do not claim.
-- OPEN `-c` and `-s` accepted (no Latin-1 byte is invalid, so no effect). `iconv -c -f LATIN1 -t UTF-8` gives 1. small
+- DONE `-c` and `-s` accepted (no Latin-1 byte is invalid, so no effect). `iconv_correct`
 - OPEN `-f` or `-t` left out: the codeset of the locale. `iconv -f LATIN1` gives 1. small (what it does with bytes above 127 is to be decided)
-- OPEN `-l`: list the supported codes. `iconv -l` gives 1. small
-- OPEN (launcher, SONNET-POSIX) file operands and `-`. `iconv -f LATIN1 -t UTF-8 f` gives 1
+- DONE `-l`: the two names, one a line (the format is unspecified). `iconv_correct`
+- DONE file operands and `-` (launcher)
 - DONE 1.4 STDERR: one line for every failure, by the launcher (not proved; `fuzz.py` asserts it)
 - DONE unreadable stdin: message, >0 (launcher)
 - DONE `--`; signals: default.
