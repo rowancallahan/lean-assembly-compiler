@@ -271,3 +271,8 @@ theorem sort_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
       have hs := Slice.last (b := L ++ C) (l := S) (k := bsize L) (by simp; omega) (by rw [hk, s2])
       rw [print_eq x cmpd _ _ S _ 0 _ _ hs (by have := hi.fuel; omega) s4 (.inl rfl), s5.eq, l3]
       simp [put, onceFrom]
+
+/-! examples as theorems on `spec` itself: an ordinary case, an edge (disorder found), and an error, checked by the kernel -/
+example : spec [[45, 99]] [] ("apple\nbanana\n".toUTF8.toList) = (0, [], []) := by decide +kernel
+example : spec [[45, 99]] [] ("banana\napple\n".toUTF8.toList) = (1, [], "sort: disorder at line 2\n".toUTF8.toList) := by decide +kernel
+example : spec [[45, 122]] [] ("x\n".toUTF8.toList) = (2, [], []) := by decide +kernel
