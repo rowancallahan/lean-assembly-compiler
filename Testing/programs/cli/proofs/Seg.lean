@@ -45,3 +45,6 @@ theorem Seg.skip {x i j l} (h : Seg x i j l) (k : UInt64) (hk : k.toNat ≤ l.le
   obtain ⟨p, p1, p2⟩ := (h.of_eq (List.take_append_drop k.toNat l).symm).append
   have : i + k = p := UInt64.toNat_inj.1 (by have := p1.le; simp only [List.length_take] at this; rw [UInt64.toNat_add]; omega)
   rw [this]; exact p2
+theorem bit (b : Bool) : ((if b then 1 else 0 : UInt64) == 1) = b := by cases b <;> rfl
+theorem bit' (b : Bool) : ((if b then 1 else 0 : UInt64) = 1) = (b = true) := by cases b <;> simp
+theorem bit0 (b : Bool) : ((if b then 1 else 0 : UInt64) = 0) = (b = false) := by cases b <;> simp

@@ -1,0 +1,549 @@
+diff --git a/Nano/Lexer/DotSpec.lean b/Nano/Lexer/DotSpec.lean
+index 66b385edb..c39a1c478 100644
+--- a/Nano/Lexer/DotSpec.lean
++++ b/Nano/Lexer/DotSpec.lean
+@@ -111,16 +111,16 @@ def pat : Nat → Nat → List (List UInt64) → List UInt64 → Option (List UI
+     | _ => none
+ 
+ /-- a number after a `.` becomes a name of one digit; a pattern `⟨ a , b ⟩` becomes `let`s -/
+-def dig : Nat → List UInt64 → Option (List UInt64)
++def dig (nw : Bool) : Nat → List UInt64 → Option (List UInt64)
+   | 0, _ => none
+   | f + 1, ts =>
+     if ts = [] then some [] else (splitTok ts).bind fun (a, r) =>
+       if a = [55] ∧ r.head? = some 5 then
+         let b := r.getD 1 0
+-        if 1 ≤ b ∧ b ≤ 9 ∧ (r.drop 2).take 7 = [0, 0, 0, 0, 0, 0, 0] then (dig f (r.drop 9)).map ([55, 14, 1, 48 + b, 0] ++ ·) else none
+-      else if a = [18] ∧ r.head? = some 102 then
+-        (pat (r.length + 1) 1 [] r.tail).bind fun (w, r1) => (dig f r1).map ([18] ++ PV ++ [0, 19] ++ w ++ ·)
+-      else (dig f r).map (a ++ ·)
++        if 1 ≤ b ∧ b ≤ 9 ∧ (r.drop 2).take 7 = [0, 0, 0, 0, 0, 0, 0] then (dig nw f (r.drop 9)).map ([55, 14, 1, 48 + b, 0] ++ ·) else none
++      else if nw = false ∧ a = [18] ∧ r.head? = some 102 then
++        (pat (r.length + 1) 1 [] r.tail).bind fun (w, r1) => (dig nw f r1).map ([18] ++ PV ++ [0, 19] ++ w ++ ·)
++      else (dig nw f r).map (a ++ ·)
+ 
+ /-- a name with its dots, then `with` -/
+ def isWith : Nat → List UInt64 → Bool
+@@ -168,8 +168,8 @@ def hasOpt : Nat → List UInt64 → Bool
+   | f + 1, ts => match splitTok ts with | some (a, r) => a == OPTW || a == NONEW || a == SOMEW || hasOpt f r | none => false
+ 
+ /-- **the stage**: fewer than 2^24 words out; no `=`, `≠` next to an enum that derives `BEq` alone -/
+-def dots (ts : List UInt64) : Option (List UInt64) :=
+-  (dig (ts.length + 1) ts).bind fun ts => (go (ts.length + 1) ts false false).bind fun o =>
++def dots (nw : Bool) (ts : List UInt64) : Option (List UInt64) :=
++  (dig nw (ts.length + 1) ts).bind fun ts => (go (ts.length + 1) ts false false).bind fun o =>
+     let o' := if hasOpt (ts.length + 1) ts then OPT ++ BOOL ++ o else if hasBool (ts.length + 1) ts then BOOL ++ o else o
+     if o'.length < 2 ^ 24 ∧ ¬ (has 118 118 (o'.length + 1) o' = true ∧ (has 79 79 (o'.length + 1) o' = true ∨ has 83 83 (o'.length + 1) o' = true)) then some o' else none
+ 
+diff --git a/Nano/Lexer/DsSpec.lean b/Nano/Lexer/DsSpec.lean
+index 9284299bd..37b844088 100644
+--- a/Nano/Lexer/DsSpec.lean
++++ b/Nano/Lexer/DsSpec.lean
+@@ -192,8 +192,21 @@ def armCode2 (first : Bool) : Option (List UInt64) → Option (List UInt64) →
+ 
+ def cell2 (c : Bool) : Nat := if c then 2 else 3
+ 
++/-! ## TRIAL (cases): a match on constructors, several scrutinees, …: the types stage reads its rows (`TypSpec.rowP`).
++`let $ := a ; let $$ := b ; ROW 8 8 PATTERNS then e  ROX 8 8 PATTERNS then e' …`, one 8 per scrutinee -/
++def ROW : UInt64 := 130
++def ROX : UInt64 := 131
++/-- `$`, `$$`, … -/
++def muN (k : Nat) : List UInt64 := [14] ++ (List.replicate (k + 1) [1, 36]).flatten ++ [0]
++/-- the words before `=>` and those after it -/
++def patW : Nat → List UInt64 → Option (List UInt64 × List UInt64)
++  | 0, _ => none
++  | f + 1, ts => (splitTok ts).bind fun (a, r) =>
++    if a = [19] then some ([], r) else if a = MATCH ∨ a = WITH ∨ a = [1] ∨ a = [2] ∨ a = [13] ∨ a = [9] then none else (patW f r).map fun (w, r') => ((if a = WILD then [132] else a) ++ w, r')
++/-- this match stays with the old stage: its first pattern is `( x , y ) =>`, the parts of a pair.  EVERY OTHER ONE GOES THE NEW WAY, so one rule (`TypSpec.useful`) decides on superfluous and missing rows (`dupOk` stops at the first row it does not know) -/
++def oldM (ts : List UInt64) : Bool := match pat ts with | some (.pair _ _, _) => true | _ => false
+ /-- the desugaring loop: `cs` the match cells per depth (innermost first), `sc` inside a scrutinee -/
+-def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
++def go (nw : Bool) : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
+   | 0, _, _, _ => none
+   | _ + 1, [], cs, sc => if !sc ∧ cs.length = 1 ∧ cs.head? ≠ some 1 ∧ cs.head? ≠ some 3 then some [] else none
+   | f + 1, ts, cs, sc => (splitTok ts).bind fun (a, r) =>
+@@ -201,43 +214,50 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
+       if a = WITH then
+         match r with
+         | 18 :: r1 =>
++          if nw = true ∧ (11 ≤ cs.headD 0 ∨ (cs.head? = some 4 ∧ oldM r1 = false)) then
++            let n := if cs.head? = some 4 then 1 else cs.headD 0 - 10
++            (patW (r1.length + 1) r1).bind fun (w, r2) => (go nw f r2 ((100 + n) :: cs.tail) false).map fun o => [13, ROW] ++ List.replicate n 8 ++ w ++ [33] ++ o
++          else
+           if cs.head? = some 4 then
+             (pat r1).bind fun (p, r2) => (arm1 p).bind fun (w, c) =>
+-              (go f r2 (c :: cs.tail) false).map fun o => [13] ++ w ++ o
++              (go nw f r2 (c :: cs.tail) false).map fun o => [13] ++ w ++ o
+           else if cs.head? = some 5 then
+             (pat2 r1).bind fun (p, q, r2) =>
+-              (go f r2 (cell2 (armCode2 true p q).2 :: cs.tail) false).map fun o => [13] ++ (armCode2 true p q).1 ++ o
++              (go nw f r2 (cell2 (armCode2 true p q).2 :: cs.tail) false).map fun o => [13] ++ (armCode2 true p q).1 ++ o
+           else none
+         | _ => none
+       else if a = MATCH ∨ a = [18] ∨ a = [19] then none
+       else if a = [15] then
+-        if cs.head? = some 4 then (go f r (5 :: cs.tail) true).map ([13, 2] ++ MU2 ++ [9] ++ ·)
++        if nw = true ∧ (cs.head? = some 4 ∨ 11 ≤ cs.headD 0) then (let n := if cs.head? = some 4 then 1 else cs.headD 0 - 10; (go nw f r ((11 + n) :: cs.tail) true).map ([13, 2] ++ muN n ++ [9] ++ ·))
++        else if cs.head? = some 4 then (go nw f r (5 :: cs.tail) true).map ([13, 2] ++ MU2 ++ [9] ++ ·)
+         else if cs.head? = some 5 then none
+-        else (go f r cs true).map (15 :: ·)
+-      else if a = [6] then (go f r (0 :: cs) true).map (6 :: ·)
++        else (go nw f r cs true).map (15 :: ·)
++      else if a = [6] then (go nw f r (0 :: cs) true).map (6 :: ·)
+       else if a = [7] then
+-        if cs.head? = some 0 ∧ 1 < cs.length then (go f r cs.tail true).map (7 :: ·) else none
+-      else (go f r cs true).map (a ++ ·)
++        if cs.head? = some 0 ∧ 1 < cs.length then (go nw f r cs.tail true).map (7 :: ·) else none
++      else (go nw f r cs true).map (a ++ ·)
+     else if a = MATCH then
+-      if cs.head? = some 1 ∨ cs.head? = some 3 then none else (go f r (4 :: cs.tail) true).map ([2] ++ MU ++ [9] ++ ·)
++      if cs.head? = some 1 ∨ cs.head? = some 3 then none else (go nw f r (4 :: cs.tail) true).map ([2] ++ MU ++ [9] ++ ·)
+     else if a = WITH then none
++    else if a = [18] ∧ 100 < cs.headD 0 then
++      (patW (r.length + 1) r).bind fun (w, r2) => (go nw f r2 cs false).map fun o => [ROX] ++ List.replicate (cs.headD 0 - 100) 8 ++ w ++ [33] ++ o
+     else if a = [18] then
+       if cs.head? = some 1 then
+         (pat r).bind fun (p, r2) => (armCode false p).bind fun (w, c) =>
+-          (go f r2 (cell c :: cs.tail) false).map (w ++ ·)
++          (go nw f r2 (cell c :: cs.tail) false).map (w ++ ·)
+       else if cs.head? = some 3 then
+         (pat2 r).bind fun (p, q, r2) =>
+-          (go f r2 (cell2 (armCode2 false p q).2 :: cs.tail) false).map ((armCode2 false p q).1 ++ ·)
++          (go nw f r2 (cell2 (armCode2 false p q).2 :: cs.tail) false).map ((armCode2 false p q).1 ++ ·)
+       else if cs.head? = some 2 then none
+       else if cs.head? = some 6 then
+-        (pat r).bind fun (p, r2) => (armE false p).bind fun (w, c) => (go f r2 (c :: cs.tail) false).map (w ++ ·)
+-      else (go f r cs false).map (18 :: ·)
+-    else if a = [6] then (go f r (0 :: cs) false).map (6 :: ·)
++        (pat r).bind fun (p, r2) => (armE false p).bind fun (w, c) => (go nw f r2 (c :: cs.tail) false).map (w ++ ·)
++      else (go nw f r cs false).map (18 :: ·)
++    else if a = [6] then (go nw f r (0 :: cs) false).map (6 :: ·)
+     else if a = [7] then
+-      if cs.head? = some 1 ∨ cs.head? = some 3 ∨ cs.length ≤ 1 then none else (go f r cs.tail false).map (7 :: ·)
++      if cs.head? = some 1 ∨ cs.head? = some 3 ∨ cs.length ≤ 1 then none else (go nw f r cs.tail false).map (7 :: ·)
+     else if a = [1] then
+-      if cs.length = 1 ∧ cs.head? ≠ some 1 ∧ cs.head? ≠ some 3 then (go f r [0] false).map (1 :: ·) else none
+-    else (go f r cs false).map (a ++ ·)
++      if cs.length = 1 ∧ cs.head? ≠ some 1 ∧ cs.head? ≠ some 3 then (go nw f r [0] false).map (1 :: ·) else none
++    else (go nw f r cs false).map (a ++ ·)
+ 
+ /-- an arm of a two-scrutinee match: a `,` follows its first token -/
+ def isTwo (ts : List UInt64) : Bool :=
+@@ -376,12 +396,12 @@ def noNilLet : Nat → List UInt64 → Bool
+         noNilLet f r
+ 
+ /-- the match desugaring of the framed tokens -/
+-def ds0 (ts : List UInt64) : Option (List UInt64) :=
++def ds0 (nw : Bool) (ts : List UInt64) : Option (List UInt64) :=
+   if !noNilLet (ts.length + 1) ts then none else
+   if ts.length < 2 ^ 24 then
+     if noMatch (ts.length + 1) ts then some ts
+-    else if !dupOk (ts.length + 1) ts [0] [] 0 false then none
+-    else (go (ts.length + 1) ts [0] false).bind fun o =>
++    else if !nw && !dupOk (ts.length + 1) ts [0] [] 0 false then none
++    else (go nw (ts.length + 1) ts [0] false).bind fun o =>
+       if o.length < 2 ^ 24 ∧ noMatch (o.length + 1) o = true then some o else none
+   else none
+ 
+@@ -544,7 +564,7 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
+ 
+ /-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the comparisons that are values (`ValSpec.vals`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
+ `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
+-def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (ValSpec.vals b).bind fun b => (cmpDs b).bind ds0
++def dsQ (nw : Bool) (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (ValSpec.vals b).bind fun b => (cmpDs b).bind (ds0 nw)
+ 
+ /-- **the counter stage** (`CtrSpec.go`): `def f (n : Nat) … := match n with | 0 => … | k + 1 => …` becomes a fuel loop.  A text without `match` is
+ unchanged; fewer than 2^24 words out -/
+@@ -553,8 +573,8 @@ def ctrDs (ts : List UInt64) : Option (List UInt64) :=
+   else (CtrSpec.go ts (ts.length + 1) ts).bind fun o => if o.length < 2 ^ 24 then some o else none
+ 
+ /-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
+-def dsM (ts : List UInt64) : Option (List UInt64) :=
+-  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => (BldSpec.bld p).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
++def dsM (nw : Bool) (ts : List UInt64) : Option (List UInt64) :=
++  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots nw a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (LstSpec.lst p).bind fun p => (BldSpec.bld p).bind fun p => (FunSpec.fnDs nw p).bind fun q => (ctrDs q).bind (dsQ nw)
+ 
+ /-- the pattern of a clause (the words before its `=>`) holds a `+`: it is a step clause -/
+ def plusP : Nat → List UInt64 → Bool
+@@ -654,22 +674,24 @@ def holes : Nat → List UInt64 → Nat → Option (List UInt64)
+ 
+ /-- stages 1-7: the scope frame, pipeline, conditions and match (`dsM`), then the clause order (`dsS`) and the wildcards
+ (`dsW`) of fuel loops -/
+-def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
++def dsF (nw : Bool) (ts : List UInt64) : Option (List UInt64) := ((dsM nw ts).bind dsS).bind dsW
+ 
+ /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
+-def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
++def dsN (nw : Bool) (ts : List UInt64) : Option (List UInt64) := (dsF nw ts).bind fun o => holes (o.length + 1) o 0
+ 
+ /-- **the desugaring**: a text that starts with a declaration, after its opening scope lines (`StrSpec.start`), constant texts (`StrSpec.strs`), the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, `let x : UInt64 :=` (`AscSpec.dsA`), no def of the result is named like a root name of Lean (`NameSpec.keep`), and the
+ structures are removed (`TypSpec.tyDs`), then the word `Bytes` (`BytSpec.byts`).  A stage before the types stage is one more line here, one in `C.t10` (Typ.lean) and
+ one in each theorem of DsTop.lean -/
+-def ds (ts : List UInt64) : Option (List UInt64) :=
++def dsWith (nw : Bool) (ts : List UInt64) : Option (List UInt64) :=
+   (if StrSpec.start ts then StrSpec.strs ts else none).bind fun a =>
+   (PropSpec.props a).bind fun a =>
+-  (dsN a).bind fun a =>
++  (dsN nw a).bind fun a =>
+   (AscSpec.dsA a).bind fun a =>
+   (NameSpec.keep a).bind fun a =>
+   (TypSpec.tyDs a).bind
+   BytSpec.byts
++/-- TRIAL: what is accepted today keeps its words -/
++def ds (ts : List UInt64) : Option (List UInt64) := match dsWith false ts with | some o => some o | none => dsWith true ts
+ 
+ /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
+ whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/
+diff --git a/Nano/Lexer/FunSpec.lean b/Nano/Lexer/FunSpec.lean
+index b59d18a05..5930f50fe 100644
+--- a/Nano/Lexer/FunSpec.lean
++++ b/Nano/Lexer/FunSpec.lean
+@@ -47,6 +47,37 @@ def tySeg : List UInt64 → Option (List UInt64 × List UInt64)
+   | [] => none
+   | k :: r => if k = 17 then some ([], r) else if isTy k then (tySeg r).map fun (T, r') => (k :: T, r') else none
+ 
++/-! ## TRIAL (cases): a type may also contain names, token by token (`nw`) -/
++/-- the words of the types at the start of `r`, and the rest -/
++def tyT : Nat → List UInt64 → List UInt64 × List UInt64
++  | 0, r => ([], r)
++  | f + 1, r => match splitTok r with
++    | some (a, r1) => if isTy (a.headD 0) || a.head? == some 14 || a == [121] then (let (w, r2) := tyT f r1; (a ++ w, r2)) else ([], r)
++    | none => ([], r)
++def tyG (r : List UInt64) : List UInt64 × List UInt64 := tyT (r.length + 1) r
++/-- a bare `Nat` before an arrow -/
++def natT : Nat → Bool → List UInt64 → Bool
++  | 0, _, _ => false
++  | f + 1, s, r => match splitTok r with
++    | some (a, r1) => (s && a == [35] && r1.head? == some 17) || natT f (a == [17]) r1
++    | none => false
++def hdN (r : List UInt64) : Bool :=
++  let (w, r1) := tyG r
++  match r1 with
++  | 9 :: k :: _ => isFun k
++  | 18 :: _ => !natT (w.length + 1) true w && w.contains 17
++  | _ => false
++/-- the type before the first `→` outside parentheses, and what follows -/
++def segT : Nat → Nat → List UInt64 → Option (List UInt64 × List UInt64)
++  | 0, _, _ => none
++  | f + 1, d, r => (splitTok r).bind fun (a, r1) =>
++    if a = [17] ∧ d = 0 then some ([], r1) else if a = [17] then none
++    else if isTy (a.headD 0) ∨ a.head? = some 14 ∨ a = [121] then (segT f (if a = [6] then d + 1 else if a = [7] then d - 1 else d) r1).map fun (T, r') => (a ++ T, r') else none
++def segs : Nat → List UInt64 → List (List UInt64) × List UInt64
++  | 0, r => ([], r)
++  | f + 1, r => match segT (r.length + 1) 0 r with | some (T, r1) => (let (l, r2) := segs f r1; (T :: l, r2)) | none => ([], r)
++/-- `##`, `###`, … -/
++def hN (k : Nat) : List UInt64 := [14] ++ (List.replicate (k + 2) [1, 35]).flatten ++ [0]
+ /-- `( a : T )` -/
+ def bndr (a T : List UInt64) : List UInt64 := [6] ++ a ++ [8] ++ T ++ [7]
+ /-- `: R :=`, `R` the type at `tys` -/
+@@ -78,6 +109,25 @@ def flat : Nat → List UInt64 → Nat → Bool
+       else if c ≠ 0 ∧ (a = MATCH ∨ a = [2]) then false
+       else flat f r (if a = [9] ∨ a = [6] then c + 1 else if a = [13] ∨ a = [7] then c - 1 else c)
+ 
++/-- `flat` for the new equations: a `match` or `let` may stand in parentheses, but not in a let value -/
++def flat2 : Nat → List UInt64 → Nat → Bool
++  | 0, _, _ => false
++  | f + 1, ts, c => match splitTok ts with
++    | none => true
++    | some (a, r) =>
++      if a = [1] then true
++      else if c ≠ 0 ∧ (a = MATCH ∨ a = [2]) then false
++      else flat2 f r (if a = [9] then 1 else if a = [13] then 0 else if c = 0 then 0 else if a = [6] then c + 1 else if a = [7] then c - 1 else c)
++/-- a name with a dot: a constructor -/
++def dotted : List UInt64 → Bool
++  | 1 :: b :: r => b == 46 || dotted r
++  | _ => false
++/-- `row`, constructors are no names -/
++def rowN : Nat → List UInt64 → Bool
++  | 0, _ => false
++  | f + 1, ts => match splitTok ts with
++    | some (a, r) => a.head? == some 14 && !dotted a.tail && (match r with | 19 :: _ => true | 15 :: r' => rowN f r' | _ => false)
++    | none => false
+ /-- the identifiers `##`, `###` (not Lean names): the parameters matched by equations -/
+ def H2 : List UInt64 := [14, 1, 35, 1, 35, 0]
+ def H3 : List UInt64 := [14, 1, 35, 1, 35, 1, 35, 0]
+@@ -90,39 +140,46 @@ def eqns (tys : List UInt64) : Option (List UInt64) :=
+     | some (T', t2) =>
+       if tySeg t2 = none then some (bndr H2 T ++ bndr H3 T' ++ res t2 ++ MATCH ++ H2 ++ [15] ++ H3 ++ WITH ++ [18]) else none
+ 
++/-- the header of equations on any types, as `eqns` -/
++def eqnN (tys : List UInt64) : Option (List UInt64) :=
++  let (l, r) := segs (tys.length + 1) tys
++  let ns := (List.range l.length).map hN
++  if l = [] then none else some (((ns.zip l).flatMap fun (n, T) => bndr n T) ++ [8] ++ (tyG r).1 ++ [9] ++ MATCH ++ (ns.head?.getD []) ++ (ns.tail.flatMap fun n => [15] ++ n) ++ WITH ++ [18])
++
+ /-- **the rewrite**.  Mode `m`: 0 copying; 1 right after a `fun`, or at the `|` of equations; 2 after a binder; 3 in a
+ typed group `( a b : U )` (`e`: the words after the group, known once a name has been read; `U` must start with that
+ name's type and `)`); 4 in a clause of names.  `tys`: the def's type from the next parameter on. -/
+-def fn : Nat → Nat → List UInt64 → List UInt64 → List UInt64 → Option (List UInt64)
++def fn (nw : Bool) : Nat → Nat → List UInt64 → List UInt64 → List UInt64 → Option (List UInt64)
+   | 0, _, _, _, _ => none
+   | _ + 1, m, [], _, _ => if m = 0 then some [] else none
+   | f + 1, m, ts, tys, e => (splitTok ts).bind fun (a, r) =>
+     if m = 0 then
+       if 70 < a.headD 0 ∧ a.headD 0 < 74 then none
+-      else if a = [8] ∧ hdK r = true then fn f 1 (if (aft r).head? = some 9 then (aft r).drop 2 else aft r) r []
+-      else (fn f 0 r [] []).map (a ++ ·)
++      else if a = [8] ∧ nw = true ∧ hdN r = true then fn nw f 1 (if (tyG r).2.head? = some 9 then (tyG r).2.drop 2 else (tyG r).2) r []
++      else if a = [8] ∧ nw = false ∧ hdK r = true then fn nw f 1 (if (aft r).head? = some 9 then (aft r).drop 2 else aft r) r []
++      else (fn nw f 0 r [] []).map (a ++ ·)
+     else if a.head? = some 14 then
+-      (tySeg tys).bind fun (T, tys') =>
++      ((if nw then segT (tys.length + 1) 0 tys else tySeg tys)).bind fun (T, tys') =>
+         if m = 3 then
+           (colon f r).bind fun U =>
+-            if (T ++ [7]).isPrefixOf U then (fn f 3 r tys' (U.drop (T.length + 1))).map (bndr a T ++ ·) else none
++            if (T ++ [7]).isPrefixOf U then (fn nw f 3 r tys' (U.drop (T.length + 1))).map (bndr a T ++ ·) else none
+         else if m = 4 then
+           (match r with
+-            | 15 :: r' => (fn f 4 r' tys' []).map (bndr a T ++ ·)
+-            | 19 :: _ => (fn f 2 r tys' []).map (bndr a T ++ ·)
++            | 15 :: r' => (fn nw f 4 r' tys' []).map (bndr a T ++ ·)
++            | 19 :: _ => (fn nw f 2 r tys' []).map (bndr a T ++ ·)
+             | _ => none)
+-        else (fn f 2 r tys' []).map (bndr a T ++ ·)
+-    else if m = 3 then (if a = [8] ∧ e ≠ [] then fn f 2 e tys [] else none)
++        else (fn nw f 2 r tys' []).map (bndr a T ++ ·)
++    else if m = 3 then (if a = [8] ∧ e ≠ [] then fn nw f 2 e tys [] else none)
+     else if m = 4 then none
+-    else if a = [6] then fn f 3 r tys []
++    else if a = [6] then fn nw f 3 r tys []
+     else if m = 2 then
+       if a = [19] ∨ a = [71] then
+-        if isFun (r.headD 0) then fn f 1 r.tail tys []
+-        else if tySeg tys = none then (fn f 0 r [] []).map (res tys ++ ·) else none
++        if isFun (r.headD 0) then fn nw f 1 r.tail tys []
++        else if (if nw then segT (tys.length + 1) 0 tys else tySeg tys) = none then (fn nw f 0 r [] []).map ((if nw then [8] ++ (tyG tys).1 ++ [9] else res tys) ++ ·) else none
+       else none
+-    else if a = [18] ∧ flat f r 0 = true then
+-      if row f r then fn f 4 r tys []
+-      else (eqns tys).bind fun w => (fn f 0 r [] []).map (w ++ ·)
++    else if a = [18] ∧ (if nw then flat2 f r 0 else flat f r 0) = true then
++      if (if nw then rowN f r else row f r) then fn nw f 4 r tys []
++      else (if nw then eqnN tys else eqns tys).bind fun w => (fn nw f 0 r [] []).map (w ++ ·)
+     else none
+ 
+ /-- the constructors that a one-word name in a pattern stands for in Lean's core library (`rfl`, the one other
+@@ -137,27 +194,27 @@ def ctors : List (List UInt64) :=
+ def dup : Nat → List UInt64 → List UInt64 → Bool
+   | 0, _, _ => true
+   | f + 1, ts, a => match splitTok ts with
+-    | some (b, r) => if b = [19] ∨ b = [9] then false else b == a || dup f r a
++    | some (b, r) => if b = [19] ∨ b = [9] ∨ b = [18] then false else b == a || dup f r a
+     | none => false
+ 
+ /-- **the scan**: 0 a malformed token, or a pattern Lean rejects; 1 no def for `fn` to rewrite and no `fun`; 2 there is one.
+ `z`: 1 right after `let`, 2 inside a pattern; `q`: the result so far (1 or 2) -/
+-def chk : Nat → List UInt64 → Nat → Nat → Nat
++def chk (nw : Bool) : Nat → List UInt64 → Nat → Nat → Nat
+   | 0, _, _, _ => 0
+   | _ + 1, [], _, q => q
+   | f + 1, ts, z, q => match splitTok ts with
+     | none => 0
+     | some (a, r) =>
+-      if z = 2 ∧ a.head? = some 14 ∧ a ≠ WILD ∧ (a ∈ ctors ∨ dup f r a = true) then 0
+-      else chk f r
++      if z = 2 ∧ a.head? = some 14 ∧ a ≠ WILD ∧ dotted a.tail = false ∧ (a ∈ ctors ∨ dup f r a = true) then 0
++      else chk nw f r
+         (if a = [18] then 2 else if a = [2] then 1 else if a = [6] ∧ z = 1 then 2 else if a = [19] ∨ a = [9] then 0
+           else if z = 2 then 2 else 0)
+-        (if (70 < a.headD 0 ∧ a.headD 0 < 74) ∨ (a = [8] ∧ hdK r = true) then 2 else q)
++        (if (70 < a.headD 0 ∧ a.headD 0 < 74) ∨ (a = [8] ∧ (if nw then hdN r else hdK r) = true) then 2 else q)
+ 
+ /-- **the definition-form stage**: a text with nothing to rewrite is unchanged; fewer than 2^24 words out -/
+-def fnDs (ts : List UInt64) : Option (List UInt64) :=
+-  if chk (ts.length + 1) ts 0 1 = 0 then none
+-  else if chk (ts.length + 1) ts 0 1 = 1 then some ts
+-  else (fn (ts.length + 1) 0 ts [] []).bind fun o => if o.length < 2 ^ 24 then some o else none
++def fnDs (nw : Bool) (ts : List UInt64) : Option (List UInt64) :=
++  if chk nw (ts.length + 1) ts 0 1 = 0 then none
++  else if chk nw (ts.length + 1) ts 0 1 = 1 then some ts
++  else (fn nw (ts.length + 1) 0 ts [] []).bind fun o => if o.length < 2 ^ 24 then some o else none
+ 
+ end FunSpec
+diff --git a/Nano/Lexer/TypSpec.lean b/Nano/Lexer/TypSpec.lean
+index 6f20c2262..623195a88 100644
+--- a/Nano/Lexer/TypSpec.lean
++++ b/Nano/Lexer/TypSpec.lean
+@@ -255,6 +255,138 @@ def named (ss : List S) (ts : W) : Option (Nat × W) := match ts with
+   | 121 :: r => (name r).bind fun (T, r1) => (codeOf ss T).bind fun c => if isO ss (c + 1) then some (c + 1, r1) else none
+   | _ => (name ts).bind fun (T, r) => (codeOf ss T).map (·, r)
+ 
++
++/-! ## TRIAL: the rows of a `match` on constructors, several scrutinees, numbers in patterns, patterns in patterns, `| .add a b | .sub a b =>`
++A sum is flat: all its fields are variables already.  So a pattern is a list of tests on them (a constructor's number, a field's value) and a list of names for them. -/
++def ROW : UInt64 := 130
++def ROX : UInt64 := 131
++inductive P where
++  | any (x : W)                       -- a name, or `_`
++  | lit (l : W)
++  | con (c i : Nat) (ps : List P)     -- constructor `i` of type `c`; a structure's `⟨ ⟩` is its constructor 0
++
++/-- the types of the fields of constructor `i` -/
++def fldT (ss : List S) (c i : Nat) : List Nat := match row ss c with
++  | some s => if s.ctrs = [] then s.flds.map (·.ty) else if s.flds = [] then [] else part ss c i 1
++  | none => []
++/-- the field variables of constructor `i` of the value whose variable is `w` -/
++def fldV (ss : List S) (c i : Nat) (w : W) : List W := match row ss c with
++  | some s => let l := if s.ctrs = [] then s.flds else (s.flds.tail.drop (s.ars.take i).sum).take (s.ars.getD i 0)
++    l.map fun f => sub w (dot f.name)
++  | none => []
++/-- the number of the constructor of `w` -/
++def tagV (ss : List S) (c : Nat) (w : W) : W := match row ss c with | some s => if isSum ss c then sub w (dot s.name) else w | none => w
++/-- how many constructors; 0: a number (its values cannot be listed) -/
++def nCon (ss : List S) (c : Nat) : Nat := match row ss c with | some s => if s.ctrs = [] then 1 else s.ctrs.length | none => 0
++
++mutual
++/-- a pattern for the type `c`; `at'`: an argument of a constructor, where only `( … )` may hold one with arguments -/
++def patP (ss : List S) (env : List (W × Nat)) : Nat → Bool → Nat → W → Option (P × W)
++  | 0, _, _, _ => none
++  | f + 1, at', c, ts => (splitTok ts).bind fun (a, r) =>
++    if a = [6] ∧ r.head? = some LA then
++      if isM ss c = true ∨ c < 5 then none else (patL ss env f false (fldT ss c 0) r.tail).bind fun (ps, r1) => match r1 with
++        | 103 :: 7 :: r2 => some (.con c 0 ps, r2)
++        | _ => none
++    else if a = [6] then (patP ss env f false c r).bind fun (p, r1) => match r1 with | 7 :: r2 => some (p, r2) | _ => none
++    else if a = [132] then some (.any WILD, r)
++    else if a.head? = some 5 then (if c = 1 then some (.lit a, r) else none)
++    else if a.head? = some 14 then
++      if (pieces a.tail).length = 1 then (if okVar ss a = true then some (.any a, r) else none)
++      else (ctr? ss env c a).bind fun (c', i) =>
++        if c' ≠ c then none else if arity ss c i = 0 then some (.con c i [], r) else if at' then none
++        else (patL ss env f true (fldT ss c i) r).map fun (ps, r1) => (.con c i ps, r1)
++    else none
++/-- one pattern per type: arguments, one after the other, or (`at' = false`) with commas -/
++def patL (ss : List S) (env : List (W × Nat)) : Nat → Bool → List Nat → W → Option (List P × W)
++  | 0, _, _, _ => none
++  | _ + 1, _, [], ts => some ([], ts)
++  | f + 1, at', c :: cs, ts => (patP ss env f at' c ts).bind fun (p, r) =>
++    if at' = true ∨ cs = [] then (patL ss env f at' cs r).map fun (ps, r1) => (p :: ps, r1)
++    else match r with
++      | 15 :: r1 => (patL ss env f at' cs r1).map fun (ps, r2) => (p :: ps, r2)
++      | _ => none
++end
++
++/-- **is there a value that the row `q` fits and none of `rows` does?**  By columns: `cs` their types.  A constructor's fields become columns; a number differs from finitely many others -/
++def useful (ss : List S) : Nat → List Nat → List (List P) → List P → Bool
++  | 0, _, _, _ => true
++  | _ + 1, _, rows, [] => rows.isEmpty
++  | f + 1, cs, rows, p :: q =>
++    let c := cs.headD 0
++    let wilds (i : Nat) := (fldT ss c i).map fun _ => P.any WILD
++    let spec (i : Nat) := rows.filterMap fun r => match r with
++      | .any _ :: r => some (wilds i ++ r) | .con _ j ps :: r => if i = j then some (ps ++ r) else none | _ => none
++    let dflt := rows.filterMap fun r => match r with | .any _ :: r => some r | _ => none
++    match p with
++    | .con _ i ps => useful ss f (fldT ss c i ++ cs.tail) (spec i) (ps ++ q)
++    | .lit l => useful ss f cs.tail (rows.filterMap fun r => match r with | .any _ :: r => some r | .lit l' :: r => if l = l' then some r else none | _ => none) q
++    | .any _ =>
++      if rows.any fun r => match r with | .con _ _ _ :: _ => true | _ => false then
++        (List.range (nCon ss c)).any fun i => useful ss f (fldT ss c i ++ cs.tail) (spec i) (wilds i ++ q)
++      else useful ss f cs.tail dflt q
++
++mutual
++/-- the tests (a variable and its value) and the names (name, variable, type) of a pattern for the variable `w` of type `c` -/
++def tests (ss : List S) (c : Nat) (w : W) : P → List (W × W) × List (W × W × Nat)
++  | .any x => ([], if x = WILD then [] else [(x, w, c)])
++  | .lit l => ([(w, l)], [])
++  | .con _ i ps => let (t, b) := testL ss (fldT ss c i) (fldV ss c i w) ps
++    ((if isM ss c ∧ 1 < nCon ss c then [(tagV ss c w, 5 :: LexSpec.le8 i)] else []) ++ t, b)
++def testL (ss : List S) : List Nat → List W → List P → List (W × W) × List (W × W × Nat)
++  | c :: cs, w :: ws, p :: ps => let (t, b) := tests ss c w p; let (t', b') := testL ss cs ws ps; (t ++ t', b ++ b')
++  | _, _, _ => ([], [])
++end
++
++def ZERO : W := [5, 0, 0, 0, 0, 0, 0, 0, 0]
++def ONE : W := [5, 1, 0, 0, 0, 0, 0, 0, 0]
++/-- 1 if all these tests hold, else 0 -/
++def andW : List (W × W) → W
++  | [] => ONE
++  | (w, l) :: r => [6, 32] ++ l ++ [23] ++ w ++ [33] ++ andW r ++ [34] ++ ZERO ++ [7]
++/-- the condition `… then` -/
++def condW (t : List (W × W)) : W := match t with
++  | [(w, l)] => [32] ++ l ++ [23] ++ w ++ [33]
++  | _ => [32] ++ andW t ++ [23] ++ ONE ++ [33]
++/-- 1 if one of the alternatives fits, else 0 -/
++def orP : List (List (W × W)) → W
++  | [] => ZERO
++  | [t] => andW t
++  | t :: r => [6] ++ condW t ++ ONE ++ [34] ++ orP r ++ [7]
++/-- the value of a name that several alternatives bind: that of the first one that fits -/
++def altW : List (List (W × W) × W) → W
++  | [] => []
++  | [(_, v)] => v
++  | (t, v) :: r => [6] ++ condW t ++ v ++ [34] ++ altW r ++ [7]
++
++/-- the alternatives `p , q | p' , q' … then` of a row, each with one pattern per scrutinee; and the rest -/
++def alts (ss : List S) (env : List (W × Nat)) (cs : List Nat) : Nat → W → Option (List (List P) × W)
++  | 0, _ => none
++  | f + 1, ts => (patL ss env (ts.length + 1) false cs ts).bind fun (ps, r) => match r with
++    | 33 :: r1 => some ([ps], r1)
++    | 18 :: r1 => (alts ss env cs f r1).map fun (l, r2) => (ps :: l, r2)
++    | _ => none
++/-- each alternative fits something that the rows and alternatives before it do not (Lean refuses it otherwise) -/
++def allNew (ss : List S) (cs : List Nat) (rows : List (List P)) : List (List P) → Option (List (List P))
++  | [] => some rows
++  | p :: r => if useful ss 10000 cs rows p then allNew ss cs (rows ++ [p]) r else none
++
++/-- **a row**: the words of its test (none if it is `last`: nothing is left for a later one) and of its `let`s, its names, the rows so far, the rest.
++`sc`: the scrutinees (variable, type) -/
++def rowP (ss : List S) (env : List (W × Nat)) (sc : List (W × Nat)) (rows : List (List P)) (ts : W) :
++    Option (Bool × W × W × List (W × Nat) × List (List P) × W) :=
++  let cs := sc.map (·.2)
++  (alts ss env cs (ts.length + 1) ts).bind fun (as, r) => (allNew ss cs rows as).bind fun rows' =>
++    let l := as.map fun p => testL ss cs (sc.map (·.1)) p
++    let last := !useful ss 10000 cs rows' (cs.map fun _ => P.any WILD)
++    let b0 := (l.headD ([], [])).2
++    /- in each alternative the same names, each once, each with the same type -/
++    let ok := l.all fun (_, b) => decide (b.length = b0.length) && b0.all fun (x, _, c) => (b.filter fun (y, _, _) => y == x).length == 1 && b.any fun (y, _, c') => y == x && c' == c
++    if ok = false then none else
++    let val (x : W) (c : Nat) : W := altW (l.map fun (t, b) => (t, valW ss c ((b.find? fun (y, _, _) => y == x).map (·.2.1) |>.getD [])))
++    let lets := b0.flatMap fun (x, _, c) => [2] ++ x ++ [9] ++ val x c ++ [13] ++ splitW ss c x
++    some (last, (if l.length = 1 then condW (l.headD ([], [])).1 else [32] ++ orP (l.map (·.1)) ++ [23] ++ ONE ++ [33]), lets, (b0.map fun (x, _, c) => (x, c)).reverse, rows', r)
++
+ /-! ## expressions -/
+ /-- the parts of an expression that are open, innermost first.  Every one saves the expected type `e` of the expression
+ around it, the number `n` of locals there, and its `l` -/
+@@ -262,6 +394,7 @@ inductive K
+   | body                              -- of a def or a clause
+   | letv (x : W) (m : Nat) | letp (x y : W)   -- the value of a `let`; `m`: 1 inside a call of its type's identity, `@ ( … )`, 2 a scrutinee that starts with no name, or with none after its first `(`s
+   | arm (c : Nat) (seen : List Nat) (t : Nat)  -- an arm of a match on enum `c`; these constructors had their arm; `t`: the type of the arms before (0: none)
++  | rows (sc : List (W × Nat)) (rs : List (List P)) (t : Nat)   -- a row of a match: its scrutinees, the rows so far, the type of the rows before (0: none)
+   | cond | thn | els (t : Nat)        -- `els t`: the `then` branch has type `t`
+   | par
+   | args (ps : List Nat) (res : Nat) (mk : Nat)   -- arguments of these types are still to come; `mk`: 0 of a call, 1 of `P.mk`, `i + 2` of constructor `i`
+@@ -344,6 +477,7 @@ def inArm : List Fr → Bool
+   | ⟨.thn, _, _, _⟩ :: r => inArm r
+   | ⟨.els _, _, _, _⟩ :: r => inArm r
+   | ⟨.arm _ _ _, _, _, _⟩ :: _ => true
++  | ⟨.rows _ _ _, _, _, _⟩ :: _ => true
+   | _ => false
+ 
+ /-- is the value of a field of type `c`, in a part with `l`, written as `( @ ( … ) )`?  (`l` is 2 inside of it.)  A `let` (a `match` is one) in such a value is
+@@ -414,6 +548,14 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
+       (arm ss s.env c (r.length + 1) [] r).map fun (l, r1) =>
+         if full ss c l then ([], s, r1) else (armW (tagW ss c) (new [] l), push s (.arm c l 0) s.e s.l, r1)
+     | [] => none
++  else if a = [ROW] then
++    if inArgs s ∨ inArm s.stk = true then none else
++    let n := (r.takeWhile (· == 8)).length
++    let sc := (s.env.take n).reverse
++    if sc.length ≠ n ∨ n = 0 then none else
++    (rowP ss s.env sc [] (r.drop n)).map fun (last, t, ls, b, rs, r1) =>
++      if last then (ls, { s with env := b ++ s.env }, r1)
++      else (t ++ ls, (let s' := push s (.rows sc rs 0) s.e s.l; { s' with env := b ++ s'.env }), r1)
+   else if a = [PRP] then (if isB ss (want s) = true then some ([], s, r) else none)
+   else if a = [32] then (if inArgs s then none else some ([32], push s .cond 0 0, r))
+   else if a = [6] then
+@@ -476,6 +618,11 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
+       (arm ss s1.env c (r.length + 1) seen r).map fun (l, r1) =>
+         if full ss c l then ([34], push s1 (.els s.c) s1.e s1.l, r1)
+         else ([34] ++ armW (tagW ss c) (new seen l), push s1 (.arm c l s.c) s1.e s1.l, r1)
++    | .rows sc rs t =>
++      if k ≠ ROX ∨ (t ≠ 0 ∧ norm t ≠ norm s.c) then none else
++      (rowP ss s1.env sc rs (r.drop sc.length)).map fun (last, t', ls, b, rs', r1) =>
++        let s' := if last then push s1 (.els s.c) s1.e s1.l else push s1 (.rows sc rs' s.c) s1.e s1.l
++        ([34] ++ (if last then [] else t') ++ ls, { s' with env := b ++ s'.env }, r1)
+     | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
+     | .cond =>
+       if k = TST then (if isB ss s.c then some ([23, 5, 1, 0, 0, 0, 0, 0, 0, 0], { s with e := s.c, env := s1.env }, r) else none)

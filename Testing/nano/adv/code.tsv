@@ -1,0 +1,202 @@
+3393	y0	if q < bget h 7 then	true	never			0		parser	limit
+3398	y1	if bget h (d11 + p) == 5 then	false	never			0		parser	always so
+3398	y1	if bget h (d11 + p) == 14 then	true	never			0		parser	always so
+3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	true	never			0		parser	line never runs
+3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	false	never			0		parser	line never runs
+3404	y2	if bget h (d11 + a) == 0 then	true	never			0		parser	line never runs
+3404	y2	if bget h (d11 + a) == 0 then	false	never			0		parser	line never runs
+3429	v85	if a < z then	true	never			0		parser	limit
+3430	v85	if b < z then	true	never			0		parser	limit
+3443	v86	if a < bget h 7 then	true	never			0		parser	limit
+3502	v209	if m == 1 then	true	never			0		parser	always so
+3505	v209	if bget h (d7 + 8*a + 6) == c then	true	never			0		parser	always so
+3506	v209	if bget h 12 == 0 then	false	never			0		parser	zero
+3508	v209	if c == 0 then	false	never			0		parser	zero
+3508	v209	if bget h 12 == 0 then	true	never			0		parser	line never runs
+3508	v209	if bget h 12 == 0 then	false	never			0		parser	line never runs
+3509	v209	if bget h 12 == 0 then	false	never			0		parser	zero
+3510	v209	if bget h 12 == 0 then	false	never			0		parser	zero
+3537	v5	if (bget h 9) < d13 then	true	never			0		parser	limit, met by bigtext.py
+3540	v5	if j < d4 then	true	never			0		parser	limit, met by bigtext.py
+3611	v10	if j < d15 then	true	never			0		parser	limit
+3617	v10	if 1048575 < w then	false	never			0		parser	limit
+3622	v10	if 1048575 < bget h (b + 2) then	false	never			0		parser	limit
+3731	v104b	if u == 0 then	true	never			0		parser	always so
+4096	v125	if b == 0 then	false	never			0		parser	zero
+4100	v125	if v205 16777216 h x b 0 == b then	false	never			0		parser	always so
+4148	v127	if (bget h 12) < d2 then	true	never			0		parser	limit, met by bigtext.py
+4281	v211	if j < d8 then	true	never			0		parser	limit
+4308	v133	if 1048575 < z40 then	false	never			0		parser	limit
+4344	v200	if j < d8 then	true	never			0		parser	limit
+4491	v141	if (bget h 8) == 1 then	true	never			0		parser	always so
+4614	v96	if c == 90 then	true	never			0		parser	always so
+4621	v97	if g == 0 then	false	never			0		parser	zero
+4649	v99	if b == 0 then	false	never			0		parser	zero
+4657	v99	if bget h (d6+u) == 3 then	true	never			0		parser	always so
+4684	o3	if q < 1073741824 then	true	never			0		ownership	limit
+4692	o6	if u < 16777216 then	true	never			0		ownership	limit
+4696	o7	if q < n then	true	never			0		ownership	always so
+4699	o10	if o == 0 then	true	never			0		ownership	always so
+4700	o10	if o == 1 then	true	never			0		ownership	always so
+4701	o10	if o == 0 then	true	never			0		ownership	always so
+4702	o10	if o == 1 then	true	never			0		ownership	always so
+4703	o10	if o < 3 then	true	never			0		ownership	always so
+4704	o10	if p == 9 then	true	never			0		ownership	always so
+4704	o10	if o == 1 then	true	never			0		ownership	always so
+4714	o9	if o < 2 then	true	never			0		ownership	always so
+4719	o9	if o < p then	true	never			0		ownership	always so
+4720	o9	if o < bget s 2 then	true	never			0		ownership	always so
+4725	o12	if d < 4 then	true	never			0		ownership	always so
+4725	o12	if e == 1 then	true	never			0		ownership	always so
+4729	o12	if d < 4 then	true	never			0		ownership	always so
+4731	o12	if k == 2 then	true	never			0		ownership	always so
+4731	o12	if d == 3 then	true	never			0		ownership	always so
+4746	o13	if d < 4 then	true	never			0		ownership	always so
+4766	o13	if d < 4 then	true	never			0		ownership	always so
+4768	o13	if q == 0 then	false	never			0		ownership	zero
+4798	o15	if e < 2 then	true	never			0		ownership	always so
+4798	o15	if m == 0 then	true	never			0		ownership	line never runs
+4798	o15	if m == 0 then	false	never			0		ownership	line never runs
+4803	o15	if m == 0 then	false	never			0		ownership	zero
+4805	o15	if x < bget s 2 then	true	never			0		ownership	always so
+4821	o45	if o7 s f x == 0 then	true	never			0		ownership	always so
+4823	o45	if x < bget s 2 then	true	never			0		ownership	always so
+4824	o45	if x < bget s 2 then	true	never			0		ownership	always so
+4886	o22	if c == 4 then	true	never			0		ownership	always so
+4887	o22	if x < 2 then	true	never			0		ownership	line never runs
+4887	o22	if x < 2 then	false	never			0		ownership	line never runs
+4903	o28	if bget s 8 == 0 then	true	never			0		ownership	line never runs
+4903	o28	if bget s 8 == 0 then	false	never			0		ownership	line never runs
+4916	o44	if bget v (a + j) == bget v (m + j) then	true	never			0		ownership	always so
+4924	o26	if o7 s f (x + j) == 0 then	true	never			0		ownership	always so
+4974	o31	if 1048575 < e then	false	never			0		ownership	limit
+4974	o31	if 1048575 < w then	false	never			0		ownership	limit
+4979	o31	if 1048575 < e then	false	never			0		ownership	limit
+4979	o31	if 1048575 < w then	false	never			0		ownership	limit
+4984	o31	if e == bget s 13 then	true	never			0		ownership	always so
+4985	o31	if 0 < n then	true	never			0		ownership	always so
+4985	o31	if bget s 16 == 10 then	true	never			0		ownership	always so
+4985	o31	if bget s 18 == 1 then	true	never			0		ownership	always so
+4989	o31	if 0 < e then	true	never			0		ownership	always so
+4989	o31	if e < 10 then	true	never			0		ownership	always so
+4992	o31	if n == 0 then	true	never			0		ownership	always so
+4993	o31	if c == 11 then	true	never			0		ownership	always so
+5030	o32	if y < p then	false	never			0		ownership	always so
+5031	o32	if k == 1 then	true	never			0		ownership	always so
+5034	o32	if bget s1 8 == 0 then	true	never			0		ownership	line never runs
+5034	o32	if bget s1 8 == 0 then	false	never			0		ownership	line never runs
+5055	o32	if o44 16777216 v1 u m 0 (m - u) == 1 then	true	never			0		ownership	always so
+5073	o33	if j < 1073741824 then	true	never			0		ownership	limit
+5142	o36	if bget s1 1 == 1 then	false	never			0		ownership	always so
+5185	o38	if 1048575 < p then	false	never			0		ownership	limit
+5185	o38	if 1048575 < n then	false	never			0		ownership	limit
+5185	o38	if 1048575 < r then	false	never			0		ownership	limit
+5185	o38	if n < p then	false	never			0		ownership	always so
+5186	o38	if k == 1 then	false	never			0		ownership	always so
+5187	o38	if d < 4096 then	true	never			0		ownership	limit
+5200	o38	if bget x j == 21 then	true	never			0		ownership	always so
+5201	o38	if bget s3 7 == r then	true	never			0		ownership	always so
+5211	o39	if k == 1 then	false	never			0		ownership	always so
+5213	o39	if bget x i == 20 then	true	never			0		ownership	always so
+5234	o41	if bsize x < 1099511627776 then	true	never			0		ownership	limit
+5291	g19	if g14 h b == 1 then	true	never			0		code	always so
+5295	g20	if g14 p h == 1 then	true	never			0		code	always so
+5331	g26	if w == 0 then	false	never			0		code	zero
+5423	g43	if w == 0 then	false	never			0		code	zero
+5423	g43	if s < 251 then	true	never			0		code	limit
+5423	g43	if w < 251 then	true	never			0		code	limit
+5428	g71	if bget x (i + 2) == 1 then	true	never			0		code	always so
+5473	g57	if bget x (i + 6) == 1 then	true	never			0		code	always so
+5473	g57	if bget x (i + 9) == 3 then	true	never			0		code	always so
+5474	g57	if bget x (i + 11) == 2 then	true	met	files	5200	0		code	met
+5474	g57	if bget x (i + 13) == 1 then	true	never			0		code	always so
+5474	g57	if bget x (i + 14) == 1 then	true	never			0		code	always so
+5483	g58	if e == 1 then	false	never			0		code	always so
+5484	g58	if f == 1 then	false	never			0		code	always so
+5494	g36	if c0 == 7 then	false	never			0		code	always so
+5494	g36	if c0 < 12 then	true	never			0		code	always so
+5499	g36	if a == 0 then	false	never			0		code	zero
+5503	g36	if g57 x i == 1 then	false	never			0		code	always so
+5508	g36	if e == 1 then	false	never			0		code	always so
+5515	g36	if e == 1 then	false	never			0		code	always so
+5524	g36	if e == 1 then	false	never			0		code	always so
+5529	g36	if q < 251 then	true	never			0		code	limit
+5533	g36	if q < 251 then	true	never			0		code	limit
+5541	g36	if c == 9 then	true	never			0		code	always so
+5542	g36	if n == 1 then	true	never			0		code	always so
+5575	g37	if z < bsize t then	true	never			0		code	limit
+5583	g37	if 65535 < q then	false	never			0		code	limit
+5603	g37	if bget x i == 21 then	true	never			0		code	always so
+5618	g38	if bget x i == 20 then	true	never			0		code	always so
+5622	g38	if d == bsize t then	true	never			0		code	always so
+5623	g38	if v == 1 then	true	never			0		code	always so
+5645	g55	if bget r 5 == 1 then	false	never			0		code	always so
+5645	g55	if 16777215 < bsize o then	false	never			0		code	limit
+5649	g56	if bget r 5 == 1 then	false	never			0		code	always so
+5651	g56	if 16777215 < bsize o then	false	never			0		code	limit
+5653	g56	if w == 0 then	false	never			0		code	zero
+5654	g56	if bget r 1 == 0 then	true	never			0		code	always so
+5654	g56	if bget r 2 == 1 then	true	never			0		code	always so
+5655	g56	if m == 0 then	false	never			0		code	zero
+5696	g49	if c == 1 then	true	never			0		code	always so
+5697	g49	if c == 1 then	true	never			0		code	always so
+5697	g49	if c == a then	true	never			0		code	always so
+5698	g49	if c == e then	true	never			0		code	always so
+5699	g49	if c == 1 then	true	never			0		code	always so
+5700	g49	if c == q then	true	never			0		code	always so
+5701	g49	if t == 100 then	true	never			0		code	always so
+5703	g49	if z == 1 then	false	never			0		code	always so
+5713	g50	if a == q then	true	never			0		code	always so
+5713	g50	if bget x i == 21 then	true	never			0		code	always so
+5715	g50	if a == u then	true	never			0		code	always so
+5716	g50	if z == 1 then	false	never			0		code	always so
+5730	g51	if c == 20 then	true	never			0		code	always so
+5740	g51	if e < h then	true	never			0		code	always so
+5742	g51	if bget s 4 == 1 then	true	never			0		code	always so
+5743	g51	if c == 11 then	true	never			0		code	always so
+5751	g52	if bget s 1 == 1 then	false	never			0		code	always so
+5760	g53	if bget s1 1 == 1 then	false	never			0		code	always so
+5763	g42	if 2147483647 < bsize x then	false	never			0		code	limit
+5766	g42	if w == 0 then	false	never			0		code	zero
+5769	g42	if 16777215 < bsize o then	false	never			0		code	limit
+5769	g42	if 262143 < bsize o then	false	never			0		code	limit
+5792	u12	if t == 11 then	true	never			0		code	always so
+5795	u15	if i == 0 then	false	never			0		code	zero
+5798	u34	if bget x q == 3 then	true	never			0		code	always so
+5813	u77	if t == 11 then	true	never			0		code	always so
+5817	u97	if bget x (i + 1) == 5 then	false	met	files	4902	0		code	met
+5823	u95	if q == 0 then	false	never			0		code	zero
+5824	u95	if bget x i == 5 then	false	never			0		code	always so
+5824	u95	if q == 0 then	true	never			0		code	line never runs
+5824	u95	if q == 0 then	false	never			0		code	line never runs
+5826	u95	if u97 x i == 1 then	false	met	files	4902	0		code	met
+5827	u95	if q == 0 then	false	never			0		code	zero
+5830	u116	if bget x i == 9 then	true	met	files	4902	0		code	met
+5830	u116	if bget x i == 9 then	false	code	files	4902	15	refused	code	code
+5831	u116	if 5 < bget x (i + 1) then	true	met	files	5154	0		code	met
+5831	u116	if 5 < bget x (i + 1) then	false	code	files	4902	15	refused	code	code
+5832	u116	if bget x (i + 1) < 10 then	true	never			0		code	always so
+5832	u116	if bget x (i + 1) < 10 then	false	code	files	4902	15	refused	code	code
+5833	u116	if bget x (i + 2) == 2 then	true	met	files	5110	0		code	met
+5833	u116	if bget x (i + 2) == 2 then	false	code	files	4902	15	refused	code	code
+5833	u116	if bget x (i + 3) == s then	true	never			0		code	always so
+5833	u116	if bget x (i + 3) == s then	false	code	files	4902	15	refused	code	code
+5841	u115	if k == 0 then	true	code	files	4902	15	refused	code	code
+5841	u115	if k == 0 then	false	never			0		code	zero
+5842	u115	if u116 x i s == 1 then	true	met	files	4902	0		code	met
+5842	u115	if u116 x i s == 1 then	false	code	files	4902	15	refused	code	code
+5846	u117	if u95 16777216 x (i + 3) 1 == 0 then	true	met	files	4902	0		code	met
+5847	u117	if u97 x (i + 3) == 1 then	true	never			0		code	always so
+5847	u117	if u97 x (i + 3) == 1 then	false	code	files	4902	15	refused	code	code
+5849	u117	if q == 0 then	true	code	files	4902	15	refused	code	code
+5849	u117	if q == 0 then	false	never			0		code	zero
+5857	u96	if u117 x i == 1 then	true	never			0		code	always so
+5862	u121	if u34 x i == 1 then	false	code	fuzz-feat	3964	4	refused	code	code
+5864	u121	if q == 0 then	false	never			0		code	zero
+5867	u121	if q == 0 then	false	never			0		code	zero
+5869	u121	if r == 0 then	false	never			0		code	zero
+5883	u123	if q == 0 then	false	never			0		code	zero
+5889	u128	if i < bsize x then	true	never			0		code	limit
+5891	u128	if e == 0 then	false	never			0		code	zero
+5914	u126	if e == 0 then	false	never			0		code	zero
+6003	u11	if bsize x < 8388608 then	true	never			0		code	limit

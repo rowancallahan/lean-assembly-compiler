@@ -1,0 +1,115 @@
+# Round four: the lines that are to enter Spec
+
+State: branch `keep_round1_weird2`, 2026-12-31. Attacked: A5 (`RunsTo`, `StartReturns` with `returnOutside`) and `CompileServes`. All theorems are in `Broken.lean` (no `sorry`). Strangest first.
+
+| | What gets through | Theorem | Proposal |
+|---|---|---|---|
+| F1 | **A caller whose return address is not a multiple of 4 is outside every theorem, and A5 does not change that.** On x86-64 a `call` leaves any byte address, so about three call sites in four are not covered; on RISC-V with compressed instructions (the usual `rv64gc`) every other one. ARM is not affected | `odd_caller` | **repair in the specification**: ask for the alignment the machine asks for (x86: none; RISC-V with C: 2) |
+| F2 | **The list of named programs protects only itself.** A compiler may turn every other program into any bytes it likes, by claiming they need more memory than the machine has, and `CompileCorrect` and `CompileServes` both hold | `junk_elsewhere` | known (A1); say in the owner's text that `CompileServes` closes it for the listed programs only |
+| F3 | **A compiler that knows four programs and refuses all others** satisfies every line. Every correct compiler can be cut down to it | `only_the_named` | allow, and say it; a longer list only moves the edge |
+| F4 | **`CompileServes` alone is about no code and no language**: a made-up "language" (the text is looked up in the list) and empty code with no memory serve it | `serves_with_no_code` | the line in Spec that uses it has to name nano's `ofText` and to stand together with `CompileCorrect`, never alone |
+| F5 | **The output block may begin 1, 2 or 3 bytes behind the return address.** `returnOutside` speaks of one byte, `returnOutsideCode` of four but only against the code. With A5 memory is there: the caller's next instruction, and the run may write its answer over it | `output_on_the_caller` | allow: a repair would be one more assumption on the caller, and so a weaker theorem. A caller who puts the output block over its own code gets what it asked for, and the statement says exactly which bytes change |
+
+Cannot happen: a return without a step when there is code (`return_takes_a_step`); two different first returns (`returns_once`); a run that never returns (`RunsTo` is finite by construction).
+
+Not proved either way: `CompileCorrectTo` compares memory only at the start and the end, so code may overwrite the caller's memory in between and put it back. The present statements allow the same.
+
+Found on the way: **`Nano/Main/ReturnTo.lean`, the file with the A5 lines, is not in the candidate d65598eb** nor in `keep_round1_lists`. It was added in aa67a710, and the merge ffabd4f1, which has that commit as a parent, does not contain it.
+
+---
+
+# Round three: around the statuses and the edges
+
+State: `keep_round1_weird2` with the gate candidate d65598eb merged in, 2026-12-31. No wrong compilation: wherever nano and Lean both answered, they agreed. `run.sh` runs all of this (`programs3.txt`, `status3.sh`). The strangest first. Eight, not ten.
+
+| | What nano does | What Lean says | What the theorem says | Why it surprises | Run |
+|---|---|---|---|---|---|
+| S1 | A text it refuses (junk, a byte order mark, a name such as `α`) gives **status 1, "ok, empty output"**, 0 bytes, and the runner exits 0. No message | junk and the mark: errors. `α`: fine, 2 | nothing: `compileC` is `none`, so no theorem about the program applies. The compiler itself is a program whose output is empty, and empty output is status 1 | a syntax error looks like success. A build script sees exit 0. An editor that adds a mark breaks the program without a word | `e_junk`, `c_bom`, `u_greek`; `status3.sh` |
+| S2 | A lone carriage return inside a `--` comment does **not** end it: in `-- set the answer:⟨CR⟩  put [] 2` and `put [] 1` on the next line, the answer is 1 | the same, 1 | holds: the meaning is Lean's | many editors show `put [] 2` on its own line, as code. A reviewer reads an answer of 2 | `c_cr_hides` |
+| S3 | **Status -2 ("buffer capacity reached") cannot be seen.** The capacity is 2^28 elements of 8 bytes: 2 GiB, which is all the RAM of the RISC-V model and more than that of ARM and x86-64 (1 GiB). Memory runs out first: -1 | Lean has no capacity | `nano_theorem` assumes `NoCap`; `CompileOutcome` promises -2 | a status, a hypothesis and a clause for a case that no run on these machines reaches. (An argument from the sizes, not a Lean proof) | `status3.sh`: 300 MB of output, status -1 |
+| S4 | A function that builds a list and takes no input is refused: `g : Nat → List UInt8 → List UInt8`. Nano takes a definition's first `List UInt8` for the program's input; the built one has to be called `Bytes` | accepts, `[65, 65, 65]` | nothing (refused) | two names for one type mean two things, and the refusal is silent (S1) | `own_list` |
+| S5 | A definition **after `m`**, even unused, makes the whole text refused | accepts; `m []` is 1 | nothing (refused) | adding a harmless line at the end loses the program, silently | `after_m` |
+| S6 | When the output does not fit its block, nano answers -3 and leaves the block alone | no notion of a block | the frozen `Spec` promises **nothing** then, not even that lack of memory is reported: `CompileCorrect` and `CompileRuns` both assume that the output fits. -2 and -3 are only in `CompileOutcome`, outside `Spec` | the caller cannot know the length before the run, so cannot know whether any promise of `Spec` applies to it | `status3.sh`: block 999 for 1000 bytes |
+| S7 | Too little memory **and** too little room: only -1. With more memory, the same call then says -3. The length register holds 0 both times | | `CompileOutcome`: -1 whatever the program would do; -3 only with enough memory | two complaints come one run at a time, -3 comes after the whole work is done, and neither says how much would be enough | `status3.sh`: block 10, then 1 and 512 MB |
+| S8 | `-1 % 251` compiles (`-1` is 2^64-1) and `18446744073709551616 + 5` is refused | `'D'` for the first, 5 for the second (the literal wraps) | holds for the first | a minus sign on an unsigned number goes through, a too large number does not | `n_neg`, `n_2p64` |
+
+Proposals. S1: **repair in nano**, a status of its own for "refused". S2: **a refusal in nano** of a carriage return that no line feed follows (Lean refuses it outside comments). S3: allow, or drop -2 and say why. S4, S5: allow, with a message. S6: **repair in the specification**, move the clean stops into it. S7: allow; a length for -3 would help the caller.
+
+Also: the shipped runner calls -3 "unknown status" (`Testing/nano/v2self/run/nanorun.c`): repair.
+
+Tried and found nothing strange: an input of exactly 2^20 bytes; an output of exactly the block's length; the empty text and texts of blanks and comments (refused, as in Lean, which has no `m`); CRLF line ends and changed comments (the same code bytes); tabs, no-break spaces, form feeds, NUL and zero-width spaces (refused, Lean too); names that differ by case or a prime; `007`, `0x10`, `0b11`, `0o17`, `1_000`, `(300 : UInt64)`.
+
+---
+
+# Round two: the ten best
+
+`run.sh` (about 50 seconds) shows these too; `Broken.lean` needs a built `Spec`.
+
+State: branch `keep_round1_weird2`, 2026-12-31. No wrong compilation was found: wherever nano and Lean both gave an answer, it was the same. What is left is below, the most important first. "Spec" = the specification, the part that a reader has to trust.
+
+| | What, in plain words | Shown by | Proposal |
+|---|---|---|---|
+| R1 | **Nobody has shown that the theorems' starting conditions can be met.** Every theorem says "for every machine state that is started correctly". No proof builds one such state for RISC-V, ARM or x86-64; if the conditions contradicted the machine's own, the theorems would be empty. The roadmap already lists this as "to add" | search of all Lean files; `Broken.lean`, `start_exists` (proved, but only on a toy machine: the common conditions do not contradict each other) | **repair in the specification**: one theorem per machine that builds such a state |
+| R2 | **A compiler that always answers "out of memory" passes both theorems**, also the one about what happens when it runs. It only has to claim that every program needs more memory than the machine has | `Broken.lean`, `always_gives_up` (proved, on a toy machine) | **repair in the specification**, with A1 |
+| R3 | **A text that is not a program (syntax error, wrong type) may be compiled into anything.** Both theorems speak only of texts that have a meaning. Nano does refuse such texts, but that is a separate theorem (`Main/JointAccept.lean`, whose wording still waits for approval) | `Broken.lean`, `no_meaning_any_code` (proved) | **repair in the specification**: "what is accepted has a meaning" |
+| R4 | **A value that nobody uses is still computed.** `let k := <long loop>; put [] 1`: Lean answers 1 at once, nano runs the loop (200 million rounds: 33 s against 0.3 s), and if the loop builds a list, nano stops with "out of memory" where Lean answers | `skip_let` | allow, but say it; or nano drops unused `let`s |
+| R5 | **`+ 1` on a new line belongs to the last branch only.** `let v := if c then 10 else 30` and below it `+ 1`, at any column: with `c` true, `v` is 10, not 11. The same after a `match`. Lean reads it so too | `dedent_if`, `dedent_match`, `dedent_let` | **a refusal in nano**: a line starting with an operator that is not indented past the branch it lands in |
+| R6 | **A definition goes on into the next line even at the left margin.** `def k : UInt64 := g 5` and below it `- 1`: `k` is 4. Lean reads it so too | `col0_more`, `col0_more2`, `y_def_eats2` | **a refusal in nano**: no operator at column 0 |
+| R7 | **Lean cannot check some programs that nano runs.** A recursion 3,000,000 deep: Lean's `#eval` crashes, nano answers (and the answer is the right one by arithmetic). The theorem covers it; testing against Lean does not reach it | `deep_crash` | allow |
+| R8 | **An empty input still needs an address.** A caller who passes "no bytes" as (null, 0), or as a pointer into the work memory, is not "started correctly": the theorems say nothing | `Broken.lean`, `null_empty_input`, `empty_input_inside_work` (proved) | **repair in the specification**: ask this only of blocks that have bytes |
+| R9 | **On "out of memory" the specification allows half an answer in the output** and any number in the length register. Nano leaves the output alone and reports length 0, but that statement is outside the frozen specification (`Nano/Main/CleanStop.lean`) | reading `CompileRuns` | **repair in the specification**: move "clean stop" into it |
+| R10 | **The program's `m` may sit in a namespace**: nano compiles `namespace Fz1 … def m … end Fz1`, Lean has no `m` there, only `Fz1.m`. And the namespace name must hold a digit: `Fz1` passes, `Demo` is refused | `ns_main`; by hand | allow and say it, or refuse a namespace around `m` |
+
+One more, small: the proposed x86-64 convention keeps only `rbx` and `rsp`, so the code cannot be called like a C function without a wrapper (it may destroy `rbp`, `r12` to `r14`). Said in the proposed Spec file itself (`Testing/x86/Spec/X86/Kraken.lean`): allow.
+
+## What was tried and gave nothing
+* 361 more odd texts (structures, enums, `Option`, pairs, growing lists, lists taken apart, loops, numbers, comments, names, layout): the same answer as Lean, or a refusal. 145 of them are in `programs2.txt`, run by `run.sh`. A new habit of nano shows only as a refusal: most `Buf` and `List UInt8` programs that reuse a value are refused.
+* 19,000 texts with shuffled line breaks, comments and punctuation; nano accepted 4,900. Lean agreed on all it could answer (the rest: R7, R10).
+* Two machines: the same programs on RISC-V and on x86-64 (about 2,600, the fuzzer's among them). Status and output agreed, and the least work memory on those where it was measured (about 200). Not done: AArch64.
+* RISC-V with garbage in all memory and registers that the start conditions leave free, and work sizes from 0 up, odd ones too: nothing outside the work block and the output changed, kept registers were kept, no unaligned access (172 programs; an interpreter, not the proved model).
+* The clauses of the theorems against each other (length 0, blocks that touch, blocks at the end of memory): no contradiction seen; R8 is what was found.
+
+---
+
+# Weird, but it follows from the theorem
+
+For the owner to judge, one by one: **allowed**, **repair in nano**, or **repair in the specification**. State: green 9782088e, 2026-12-31. `run.sh` (12 seconds) shows them again; `programs.txt` holds 122 odd texts. Nano and Lean never differed: nano gave Lean's answer or refused.
+
+## A. The specification allows it (nano does not do it)
+
+| | What | Shown by | Proposal |
+|---|---|---|---|
+| A1 | **Any code at all is a "correct" compiler, if the compiler claims that it needs more memory than the machine has.** `memoryNeeded` comes from the compiler itself, and nothing in the specification bounds it. Nano's own number is the least size with which the run gets through: right, but circular, so a leak would only raise the number and no theorem would fail | `Broken.lean`, `any_code`, `any_code_loaded` (proved) | **repair**: a clause with a formula a reader can check, such as `memoryNeeded ≤ a + b * (most values alive at once)` |
+| A2 | A compiler that refuses every program is "correct" | `Broken.lean`, `refuses_all` (proved) | allow, but say it; or a list of programs that must be accepted, as a theorem |
+| A3 | If the output is longer than its block, the specification says nothing. (Then: the code wrote past the end and reported ok. **Repaired in nano**: status -3, round three, S6.) | `status3.sh` | specification: see S6 |
+| A4 | An input over 1 MB: the theorem says nothing. Nano runs all the same, without a word; the three tries gave the right answer | by hand, 1,048,577 and 2,097,153 bytes | say "refused", or raise the bound |
+| A5 | The theorem's end needs that at the return address **no memory exists**. A real computer has memory there, so taken literally no real start meets the conditions | `Broken.lean`, `real_return` (proved) | **repair**: "the first time it reaches the return address" |
+| A6 | `nano_theorem` says of the status only that it is not -1. That it is 0 or 1 stands in another theorem (`endsWith_finishes`, CleanStop) | reading | put it into the main theorem |
+| A7 | What was read stays in the work memory after the end, for whoever gets that memory next | `run.sh`: the input is still there | allow for nano; LeanBox has to clear it |
+| A8 | Nothing about time. `slow.lean` counts to 2^64: accepted, 876 bytes of code, "finishes" after thousands of years | `slow.lean` | allow |
+| A9 | If nano misread the text (`+` as `-`), code **and** meaning would be wrong together, and the theorem would still hold | reading (`FrontEndOk`) | known, the biggest open spot |
+
+## B. Same answer as Lean, and still a trap
+
+| | Text | Answer | Why | Proposal |
+|---|---|---|---|---|
+| B1 | `match c with \| .red => 1 \| gren => 2` (`gren` is a slip for `.green`) | 2 for **blue** too | an unknown name in a pattern is a new variable and fits everything | **a refusal in nano**: such a name where the type has cases |
+| B2 | `match o with \| some v => v \| nome => 9`; `match b with \| flase => 1` | fits everything | the same | the same |
+| B3 | `def limit := 5`, then `match a with \| limit => 1` | 1 for a = 200 | the pattern does not look at the definition | the same: refuse a pattern variable with the name of a definition |
+| B4 | a loop with too little fuel: `f 3 x 0 []` on 5 bytes | 3 bytes, status "ok" | the case `0` returns what is there | allow; a program can say so itself |
+| B5 | `rd x 1000000` behind the end of the input | 0 | `getD .. 0` | allow; a checked read with a proof is planned |
+| B6 | `rd x 0 / 0`, `% 0`, `>>> 64`, `<<< 65` | 0, the number itself, not shifted, shifted by 1 | Lean's `UInt64` | allow |
+| B7 | `0 - 1`, `len x - 1` for an empty input | 18446744073709551615 | wraps | allow |
+| B8 | `put o 256` | the byte 0 | only the low byte is kept | allow, or refuse a constant above 255 |
+| B9 | an empty output | status 1, not 0 | nano's own choice | allow, or 0 for both |
+| B10 | `def g (a a : UInt64) := a`, `g 1 2` | 2 | the later name hides the earlier one | refuse in nano? Lean takes it |
+| B11 | a comment with signs that turn the direction of writing | runs, but an editor may show it in another order | Lean takes it too | **a refusal in nano**: such signs anywhere |
+| B12 | bytes in a comment that are no valid UTF-8 | accepted | Lean as well | refuse with B11 |
+
+## Memory, measured
+`cat` needs between 8 and 32 MB for an input of 1 MB, a sum by recursion between 32 and 64 MB (64 bytes for each byte). With less: status -1, and the output block is untouched.
+
+## The owner's answers
+* **A1: repair** (2026-12-31). The owner's idea: a known limit in the specification, and small programs have to work within a small one, such as 1 GB; it can grow later. Proposed form: named small programs, each with a theorem that `memoryNeeded` stays below 1 GB for every input up to `maxInput`. A limit for all programs alone does not close the hole: a program may truly need more, and then the compiler has to be allowed to say so.
+* **A5: repair** (2026-12-31).
+* The others: open.

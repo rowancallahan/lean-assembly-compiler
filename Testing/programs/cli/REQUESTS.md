@@ -51,3 +51,46 @@ It also completes tools that are done in part: `tee FILE`, `split`, `csplit`, `u
 
 **What hurts:** a list of requests is a nested list of texts, and nano has only the one flat buffer; every program writes lengths by hand, and a length must be known before the bytes. A closing 0 byte instead of a length would do for names, not for contents.
 **To decide:** is a plan theorem worth its name to the owner, when the part that touches the disk is C? And may the launcher grow to about 400 lines of unproved C?
+
+# Requests to the compiler (found while writing tools; none blocks)
+Lean accepts each of these, nano refuses it; tried on 2026-12-30.
+
+* **A number beside a shift:** "nano cannot see the type of the number `1`".
+
+      def f (c : UInt64) (b : Buf) : UInt64 := bget b (bsize b - 1 + (c >>> 6))
+      def f (c : UInt64) (b : Buf) : UInt64 := bget b 0 ||| (1 <<< (c &&& 63))
+
+  Instead: `c / 64`; `let u : UInt64 := 1` first. Accepted: `bget b (c >>> 6)`, `bsize b - 1 + c / 64`.
+* **A type that contains itself**, for a tree, and **functions that call each other**:
+
+      inductive Expr where
+        | num (n : UInt64)
+        | add (a b : Expr)
+
+      mutual
+        def expr : Nat → List UInt8 → UInt64 → UInt64
+          | 0, x, i => i
+          | n + 1, x, i => let j := atom n x i; if rd x j == 43 then expr n x (j + 1) else j
+        def atom : Nat → List UInt8 → UInt64 → UInt64
+          | 0, x, i => i
+          | n + 1, x, i => if rd x i == 40 then expr n x (i + 1) + 1 else i + 1
+      end
+
+  Instead: the tree as numbers in a buffer (`lib/Pat.lean`; each such tree needs a proof that the numbers stand for the tree, for patterns about 250 lines), and one function with one more argument that says which of the two it is. For the parser of `awk` (expressions, statements, both in each other) this is the main work.
+* **The reason of a refusal in a long program:** `Testing/nano/why` runs out of work memory on `tools/sed.lean` with its libraries (41 KB), which nano itself compiles.
+* **At most 249 numbers in the `let`s of one function, and a structure costs more than its fields.** One argument and 249 lines `let x1 : UInt64 := x0 + 1` are accepted, 250 are not. A `let` that is a structure with n fields costs n + (2 + 3 + .. + n):
+
+      structure P where
+        a : UInt64
+        b : UInt64
+        c : UInt64
+        d : UInt64
+        e : UInt64
+      def g (x : UInt64) : P := { a := x, b := x, c := x, d := x, e := x }
+      def f (x : UInt64) : UInt64 :=
+        let p := g x
+        let p := g p.a
+        ..                      -- 13 such lines are accepted, 14 are not (19 numbers each)
+        p.a
+
+  Measured: 62 lines for 2 fields, 31 for 3, 13 for 5, 5 for 8. nano then stops with empty output and no message. The state of `awk` has 3 fields and its answer 5 more, so its interpreter is cut into many small functions, and each needs a theorem of its own. Two things would help: a structure that costs n, and a message that names the function.

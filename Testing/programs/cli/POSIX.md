@@ -1,13 +1,13 @@
 # The utilities of POSIX.1-2024 and nano
 
-**155 utilities:** 41 done, 0 can be done now, 16 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
+**155 utilities:** 43 done, 0 can be done now, 14 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
 
 Where the list comes from: the names of POSIX.1-2017 from Ubuntu's package `manpages-posix` 2017a; the site of the 2024 edition could not be reached (2026-12-28).
 The differences to 2024 are **from memory**: removed `fort77` and the eleven batch tools `qalter` .. `qsub`; `c99` became `c17`; added `gettext`, `msgfmt`, `ngettext`, `xgettext`, `readlink`, `realpath`, `timeout`.
 Not counted: the 15 special commands inside the shell (`break`, `:`, `.`, `eval`, `exec`, `exit`, `export`, ..). The BB column: BusyBox 1.36.1 as Ubuntu builds it has it (names only, no code was read).
 Done means: compiled by nano, fuzzed against the real tool, with a theorem; which options and what is proved is in README.md.
 
-## Done (41)
+## Done (43)
 
 | utility | BB | note |
 |---|---|---|
@@ -20,6 +20,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `comm` |  | two sorted files, -1 -2 -3 |
 | `cut` | yes | -b -c -f -d -s |
 | `dd` | yes | bs= skip= count= conv=lcase,ucase, from stdin |
+| `diff` | yes | -u -U, normal form; two files, no directories |
 | `dirname` | yes | one name |
 | `echo` | yes | no options |
 | `expand` | yes | -t |
@@ -27,7 +28,7 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `false` | yes | always status 1 |
 | `fold` | yes | -w, -s, -b |
 | `gettext` |  | as without a catalogue |
-| `grep` | yes | plain words (-F), -v -c -i -x -n -q; patterns are a larger piece |
+| `grep` | yes | basic and extended patterns, files; no back-references, no -f |
 | `head` | yes | -n, -c |
 | `iconv` |  | LATIN1 to UTF-8 only |
 | `join` |  | on the first field, -t, -a 1, -v |
@@ -36,9 +37,10 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `nl` | yes | one section; no patterns |
 | `od` | yes | -A -t -b -c -v, one format at a time |
 | `paste` | yes | -d -s, two files |
+| `patch` | yes | normal and unified, one file, result to stdout (`-o -`); a piece must fit exactly |
 | `pathchk` |  | -p: checks the characters and lengths only |
 | `printf` | yes | %s %d %i %c %%, escapes; no widths |
-| `sed` | yes | one command d, p or s with plain words, line numbers in front; no patterns |
+| `sed` | yes | several commands d p q = s, patterns in s and in addresses, files; no \1 in a pattern, no { }, no hold space |
 | `sort` | yes | whole lines, -r -u |
 | `strings` | yes | -n |
 | `tail` | yes | -n, -c, also from the start (`+`); no -f |
@@ -53,20 +55,18 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `uuencode` | yes | stdin, name and mode as arguments |
 | `wc` | yes | -l -w -c -m |
 
-## A useful part can be done, not started (16)
+## A useful part can be done, not started (14)
 
 | utility | BB | note |
 |---|---|---|
 | `ar` | yes | listing an archive (-t, -p); writing one needs files |
 | `compress` |  | the coder alone (LZW), stdin to stdout; no file replaced |
 | `csplit` |  | cutting works, but it writes many files |
-| `diff` | yes | the comparison of two files; memory for long inputs |
 | `file` |  | kind from the first bytes; needs a file and its metadata too |
 | `gencat` |  | reads text, writes a binary catalogue file |
 | `getopts` |  | the parsing is bytes in, bytes out; as a tool it sets shell variables |
 | `msgfmt` |  | text in, binary out |
 | `nm` |  | the same: reads an object file |
-| `patch` | yes | on stdin plus one file, result to stdout |
 | `pr` |  | without the date in the header |
 | `split` |  | cutting works, but it writes many files |
 | `strip` |  | bytes in, bytes out on an object file; the format is work |

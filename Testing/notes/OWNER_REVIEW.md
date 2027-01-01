@@ -130,6 +130,10 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
   that call the assumption "the compiler accepts the source" were wrong before; they are yours to change.
 * Lean gives up on some very large programs that nano compiles, such as an `else if` chain with 200 branches ("maximum
   recursion depth"). This is Lean's size limit, not another meaning (`STRICT_GAPS.md`).
+  There are two such default settings: `maxRecDepth` (512) and `synthInstance.maxSize` (128). Smallest case found: a condition with 64 nested `∧`; nano compiles it, plain `lean` refuses it, and with the setting raised Lean gives the
+  same values. Default chosen until you say otherwise: nano gets no nesting limit of its own. So "nano accepts it, so plain `lean` accepts it" holds only up to these settings (`COMPILER_LIMITS.md` section 4).
+* **The compiler stops on programs with many matches or types.** More than 34 `match`es on numbers in the whole program, 23 on an enum, 21 on an `Option`, 30 structures or 15 enums: it stops with status -1 and gives no code. It never gives
+  wrong code there. Cause: each match or type takes a block of 16 MB of work memory that is not freed (these numbers are for 896 MB; with 1,900 MB it is 97 matches). Full table: `COMPILER_LIMITS.md`.
 * **nano rejects valid programs.** Most common: `let s := if c then 0 else 1`, used later as a `UInt64`. Writing
   `let s : UInt64 := …` fixes most of them. `@[simp]` and `@[reducible]` are refused. About 1 harmless def name in 2,000 is
   refused, because the check for Lean's own names compares short hashes.

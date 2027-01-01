@@ -1,36 +1,5 @@
--- uses: Args
-/-! ## Options, as POSIX utilities read them (getopt)
-`options F W cs as`: `cs` is what is left of the argument that is being read, `as` are the arguments after it; `F` are the letters without a value, `W` those with one.
-The result: the options with their values, and the operands. `none`: a letter that is in neither list, or a value is missing. -/
-def add (o : UInt8 × List UInt8) : Option (List (UInt8 × List UInt8) × List (List UInt8)) → Option (List (UInt8 × List UInt8) × List (List UInt8))
-  | none => none
-  | some (l, ops) => some (o :: l, ops)
-def options (F W : List UInt8) : List UInt8 → List (List UInt8) → Option (List (UInt8 × List UInt8) × List (List UInt8))
-  | c :: cs, as =>
-    if c ∈ F then add (c, []) (options F W cs as)
-    else if c ∈ W then
-      (if cs ≠ [] then add (c, cs) (options F W [] as) else match as with
-        | [] => none
-        | a :: as => add (c, a) (options F W [] as))
-    else none
-  | [], [] => some ([], [])
-  | [], [45, 45] :: as => some ([], as)
-  | [], (45 :: c :: cs) :: as => options F W (c :: cs) as
-  | [], a :: as => some ([], a :: as)
-termination_by cs as => cs.length + (as.map (fun a => a.length + 1)).sum
-decreasing_by all_goals simp <;> omega
-/-- the value of the option `c`: the last one counts -/
-def valueOf (c : UInt8) : List (UInt8 × List UInt8) → Option (List UInt8)
-  | [] => none
-  | (b, a) :: l => match valueOf c l with
-    | some a => some a
-    | none => if b = c then some a else none
-
+-- uses: OptSpec
 /-! The proof of lib/Opts.lean. -/
-theorem options_cons (F W : List UInt8) (c : UInt8) (cs : List UInt8) (as : List (List UInt8)) : options F W (c :: cs) as =
-    if c ∈ F then add (c, []) (options F W cs as) else if c ∈ W then
-      (if cs ≠ [] then add (c, cs) (options F W [] as) else match as with | [] => none | a :: as => add (c, a) (options F W [] as)) else none := by
-  cases as <;> rw [options.eq_def]
 /-- the packed letters `s` are the list `L` -/
 def Packed (s : UInt64) (L : List UInt8) : Prop := ∀ b : UInt8, b ≠ 0 → (inSet 8 s b.toUInt64 = 1 ↔ b ∈ L)
 theorem packed (s : UInt64) (L : List UInt8) (h : ∀ k : Fin 256, UInt8.ofFin k ≠ 0 → (inSet 8 s (UInt8.ofFin k).toUInt64 = 1 ↔ UInt8.ofFin k ∈ L)) : Packed s L := fun b => h b.toFin
@@ -53,7 +22,6 @@ theorem right_add {x e F q r r' p c a o} (h : Right x e F q r' p o) (h1 : c ≠ 
       by_cases hc : c = q
       · simp only [if_pos hc, h6]; exact h2 hc
       · simp only [if_neg hc, h6]; exact h1 hc
-theorem ne_zero_of_seg {x i e l} (h : Seg x i e l) (hi : 0 < i.toNat) : i ≠ 0 := fun q => by subst q; simp at hi
 theorem getOpt_right {x e f w F W} (hF : Packed f F) (hW : Packed w W) (q : UInt8) (n : Nat) : ∀ (i s r : UInt64) (cs : List UInt8) (as : List (List UInt8)), 0 < i.toNat → 0 ∉ cs → (∀ a ∈ as, 0 ∉ a) →
     (s = 1 ∧ Seg x i e (cs ++ 0 :: words as) ∨ s = 0 ∧ cs = [] ∧ Seg x i e (words as)) → e.toNat - i.toNat < n → Right x e F q r (getOpt n x i e f w q.toUInt64 s r) (options F W cs as) := by
   induction n with
@@ -162,16 +130,6 @@ theorem opt_eq {args files inp f w F W} (h : Fine args files inp) (hF : Packed f
     Right (block args files inp) (argsEnd (block args files inp)) F q 0 (optOf (block args files inp) f w q.toUInt64) (options F W [] args) := by
   have hb := (block_at h).1; have hl := hb.le
   exact getOpt_right hF hW q _ _ _ _ _ _ (by decide) (by simp) h.zero (.inr ⟨rfl, rfl, hb⟩) (by simp [len'] at hl ⊢; omega)
-/-- no operands -/
-theorem ops_end {x i e as} (h : Seg x i e (words as)) : (i = e) ↔ as = [] := by
-  constructor
-  · intro q; subst q; have := h.le; cases as with
-    | nil => rfl
-    | cons a as => simp [words] at this
-  · intro q; subst q; exact h.nil_eq
-/-- stdin in the block of a tool without files -/
-theorem stdin_at {args fs inp} (hf : fs.length = 0) (h : Fine args fs inp) : Seg (block args fs inp) (argsEnd (block args fs inp)) (len (block args fs inp)) inp := by
-  have := (block_at h).2.1; rw [List.length_eq_zero_iff.1 hf] at *; exact this
 theorem Right.given {x e F q p l ops} (h : Right x e F q 0 p (some (l, ops))) : p.val = 0 ↔ valueOf q l = none := by
   obtain ⟨_, _, _, h⟩ := h; cases hv : valueOf q l <;> simp [hv] at h ⊢
   · exact h
@@ -185,13 +143,8 @@ theorem Right.bad {x i e F q p o l0} (h0 : Seg x i e l0) (hi : 0 < i.toNat) (h :
     have : e ≠ 0 := fun q => by subst q; have := h0.le; simp at this; omega
     simp [h, Ne.symm this]
   · rw [ops_end h.2.1]; simp
-/-- the option `c` was given -/
-def has (c : UInt8) (l : List (UInt8 × List UInt8)) : Bool := (valueOf c l).isSome
 theorem Right.flag {x e F q p l ops} (h : Right x e F q 0 p (some (l, ops))) : (if p.val == 0 then 0 else 1 : UInt64) = if has q l then 1 else 0 := by
   have := h.given; unfold has; cases hv : valueOf q l <;> simp [hv] at this ⊢ <;> simp [this]
-theorem bit (b : Bool) : ((if b then 1 else 0 : UInt64) == 1) = b := by cases b <;> rfl
-theorem bit' (b : Bool) : ((if b then 1 else 0 : UInt64) = 1) = (b = true) := by cases b <;> simp
-theorem bit0 (b : Bool) : ((if b then 1 else 0 : UInt64) = 0) = (b = false) := by cases b <;> simp
 /-- the options, if there is no operand -/
 def only : Option (List (UInt8 × List UInt8) × List (List UInt8)) → Option (List (UInt8 × List UInt8))
   | some (l, []) => some l
