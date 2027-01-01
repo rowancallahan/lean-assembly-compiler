@@ -18,11 +18,11 @@ def Both (E' : List Register) (i : instruction) (u u' : St) : Prop :=
   ∃ t t', execute i u = .ok (.Retire_Success ()) t ∧ execute i u' = .ok (.Retire_Success ()) t' ∧
     Agree E' t t' ∧
     (∀ q, q ∈ [Register.hart_state, .minstret, .minstret_increment] → t.regs.get? q = u.regs.get? q) ∧
-    (u.regs.contains .nextPC = true → t.regs.contains .nextPC = true)
+    (∀ r, u.regs.contains r = true → t.regs.contains r = true)
 
 theorem Same.both {E i u u'} (a : Agree E u u') (s : Same i u u') : Both E i u u' := by
   obtain ⟨F, M, f, e, e'⟩ := s
-  exact ⟨_, _, e, e', a.put f M, fun q hq => f.kept _ q hq, fun h => f.stays _ _ h⟩
+  exact ⟨_, _, e, e', a.put f M, fun q hq => f.kept _ q hq, fun r h => f.stays _ r h⟩
 
 /-- one step of our code, the loose set may change -/
 theorem step_both {E E' s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (sub' : E' ⊆ loose)
@@ -31,7 +31,7 @@ theorem step_both {E E' s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (s
     (b : Both E' i (next s pc) (next s' pc)) (minstret : ∃ r, s.regs.get? .minstret = some r) :
     ∃ t t', try_step 0 false s = .ok false t ∧ try_step 0 false s' = .ok false t' ∧ Agree E' t t' := by
   obtain ⟨t, t', e, e', after, k, np⟩ := b
-  exact step_of a sub sub' h code hpc decode plain e e' after k (np (by unfold Restricted.next; simp))
+  exact step_of a sub sub' h code hpc decode plain e e' after k (np .nextPC (by unfold Restricted.next; simp))
     minstret
 
 /-! ## the loose set -/
@@ -62,7 +62,7 @@ theorem t1_both {E u u' i} (a : Agree E u u') (t1 : Register.x6 ∈ E) (v w : Bi
     Both E i u u' := by
   have f := Write.xset 6 v
   exact ⟨_, _, e, e', ⟨a.regs.insert_loose .x6 t1 v w, a.mem, a.rest⟩, fun q hq => f.kept _ q hq,
-    fun h => f.stays _ _ h⟩
+    fun r h => f.stays _ r h⟩
 
 variable {E : List Register} {u u' : St} {m : BitVec 64} (a : Agree E u u') (sub : E ⊆ loose)
   (h : Mach u m)
@@ -91,7 +91,7 @@ theorem sd_mtimecmp_both (imm : BitVec 12) (r2 r1 : BitVec 5)
     (a.pmpFree sub pm) old' now' ((a.fixed sub _ (by decide)).trans menv)
   have f : ∀ (v : BitVec 64) (y : BitVec 64), Write (fun r => (r.insert .mtimecmp v).insert .mip y) :=
     fun v y => (Write.insert .mip y (by decide)).comp (Write.insert .mtimecmp v (by decide))
-  refine ⟨_, _, e, e', ⟨?_, a.mem, a.rest⟩, fun q hq => (f _ x).kept _ q hq, fun c => (f _ x).stays _ _ c⟩
+  refine ⟨_, _, e, e', ⟨?_, a.mem, a.rest⟩, fun q hq => (f _ x).kept _ q hq, fun r c => (f _ x).stays _ r c⟩
   have b : Agree (.mtimecmp :: .mip :: E) u u' :=
     a.more (fun r hr => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
   exact (b.regs.insert_loose .mtimecmp (List.mem_cons_self ..) _ _).insert_loose .mip
@@ -264,13 +264,26 @@ theorem mret_both [SilentCancel] (e : BitVec 64) (mpp : _get_Mstatus_MPP m = 0#2
       repeat' apply Ag.insert
       exact a.regs
   obtain ⟨t, t', r1, r2, ag⟩ := two
-  obtain ⟨t0, e0, -, -, np, -, -, frame⟩ := exec_mret h e mpp he al menv sv senv lpe
+  obtain ⟨t0, e0, -, priv, np, ⟨ms, hms, -⟩, elp, frame⟩ := exec_mret h e mpp he al menv sv senv lpe
   have same : t = t0 := by
     have := r1.symm.trans e0
     injection this
   subst same
-  refine ⟨t, t', r1, r2, ag, fun q hq => ?_, fun _ => by
-    rw [Std.ExtDHashMap.contains_eq_isSome_get?, np]; rfl⟩
+  refine ⟨t, t', r1, r2, ag, fun q hq => ?kept, fun r c => ?there⟩
+  case there =>
+    have there : ∀ v, t.regs.get? r = some v → t.regs.contains r = true := fun v e => by
+      rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
+    by_cases h1 : r = .mstatus
+    · subst h1; exact there _ hms
+    by_cases h2 : r = .cur_privilege
+    · subst h2; exact there _ priv
+    by_cases h3 : r = .elp
+    · subst h3; exact there _ elp
+    by_cases h4 : r = .nextPC
+    · subst h4; exact there _ np
+    rw [Std.ExtDHashMap.contains_eq_isSome_get?, frame r h1 h2 h3 h4,
+      ← Std.ExtDHashMap.contains_eq_isSome_get?]
+    exact c
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> exact frame _ (by decide) (by decide) (by decide) (by decide)
 
