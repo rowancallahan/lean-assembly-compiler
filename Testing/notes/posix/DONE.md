@@ -33,7 +33,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | comm | complete | - | after rewriting |
 | cut † | complete | - | after rewriting |
 | dd † | open: `conv=ascii ebcdic ibm` | - | only tested |
-| diff | open: `-b`, `-c`/`-C` | any shortest way from the first file to the second | only tested |
+| diff | open: `-b` | any shortest way from the first file to the second | only tested |
 | dirname | complete | - | by rfl |
 | echo | complete | `echo_join`: output only, no status | by rfl |
 | expand † | complete | - | after rewriting |

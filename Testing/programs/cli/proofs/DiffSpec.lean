@@ -70,6 +70,32 @@ def unifiedForm (c : Nat) : Nat → Nat → Nat → List Step → List UInt8
     let p := run.drop skip ++ (pieceOf c later).1
     text "@@ -" ++ unifiedRange (i + skip) (old p).length ++ text " +" ++ unifiedRange (j + skip) (new p).length ++ text " @@\n" ++ p.flatMap Step.written ++
       unifiedForm c n (i + skip + (old p).length) (j + skip + (new p).length) (pieceOf c later).2
+/-! ### The context form -/
+def Step.takes : Step → Bool
+  | .keep _ => false
+  | .swap d _ => !d.isEmpty
+def Step.puts : Step → Bool
+  | .keep _ => false
+  | .swap _ a => !a.isEmpty
+/-- a step as the first file shows it: 33 `!` for a change with lines on both sides, else `- ` -/
+def Step.left : Step → List UInt8
+  | .keep l => shown (text "  ") l
+  | .swap d a => d.flatMap (shown (if a = [] then text "- " else text "! "))
+def Step.right : Step → List UInt8
+  | .keep l => shown (text "  ") l
+  | .swap d a => a.flatMap (shown (if d = [] then text "+ " else text "! "))
+/-- The context form with `c` lines around the changes; the pieces are those of the unified form. The lines of a file are left out if none of them changes -/
+def contextForm (c : Nat) : Nat → Nat → Nat → List Step → List UInt8
+  | 0, _, _, _ => []
+  | n + 1, i, j, s =>
+    let run := s.takeWhile Step.stays
+    let later := s.dropWhile Step.stays
+    if later.isEmpty then [] else
+    let skip := run.length - c
+    let p := run.drop skip ++ (pieceOf c later).1
+    text "***************\n*** " ++ lineRange (i + skip) (old p).length ++ text " ****\n" ++ (if p.any Step.takes then p.flatMap Step.left else []) ++
+      text "--- " ++ lineRange (j + skip) (new p).length ++ text " ----\n" ++ (if p.any Step.puts then p.flatMap Step.right else []) ++
+      contextForm c n (i + skip + (old p).length) (j + skip + (new p).length) (pieceOf c later).2
 /-! ### The two forms for `ed`: 97 `a`, 99 `c`, 100 `d` -/
 def letterOf (d a : List Line) : UInt8 := if d = [] then 97 else if a = [] then 100 else 99
 /-- a line of a text: with a newline -/
@@ -89,19 +115,23 @@ def forwardForm : Nat → List Step → List UInt8
   | _, [] => []
   | i, .keep _ :: s => forwardForm (i + 1) s
   | i, .swap d a :: s => [letterOf d a] ++ spacedRange i d.length ++ [10] ++ (if a = [] then [] else a.flatMap whole ++ text ".\n") ++ forwardForm (i + d.length) s
-/-! ### The program. The options: 85 `U`, 97 `a`, 100 `d`, 101 `e`, 102 `f`, 113 `q`, 117 `u` -/
+/-! ### The program. The options: 67 `C`, 85 `U`, 97 `a`, 99 `c`, 100 `d`, 101 `e`, 102 `f`, 113 `q`, 117 `u` -/
 inductive Form where
   | quiet
   | normal
   | unified (c : Nat)
+  | context (c : Nat)
   | ed
   | forward
 /-- the form and the two names; `-a` and `-d` change nothing -/
-def asked (args : List (List UInt8)) : Option (Form × List UInt8 × List UInt8) := match options [97, 100, 113, 117, 101, 102] [85] [] args with
-  | some (l, [p, q]) => match numberOr 3 (valueOf 85 l) with
-    | some c => if has 101 l && has 102 l || (has 101 l || has 102 l) && (has 85 l || has 117 l) then none else
-      some (if has 113 l then .quiet else if has 101 l then .ed else if has 102 l then .forward else if has 85 l || has 117 l then .unified c else .normal, p, q)
-    | none => none
+def asked (args : List (List UInt8)) : Option (Form × List UInt8 × List UInt8) := match options [97, 100, 113, 117, 101, 102, 99] [85, 67] [] args with
+  | some (l, [p, q]) =>
+    let uni := has 85 l || has 117 l
+    let con := has 67 l || has 99 l
+    match numberOr 3 (valueOf 85 l), numberOr 3 (valueOf 67 l) with
+    | some u, some c => if has 101 l && has 102 l || (has 101 l || has 102 l) && (uni || con) || uni && con then none else
+      some (if has 113 l then .quiet else if has 101 l then .ed else if has 102 l then .forward else if con then .context c else if uni then .unified u else .normal, p, q)
+    | _, _ => none
   | _ => none
 /-- what is printed for a way `s` -/
 def Form.shows (p q : List UInt8) (s : List Step) : Form → List UInt8
@@ -109,6 +139,7 @@ def Form.shows (p q : List UInt8) (s : List Step) : Form → List UInt8
   | .normal => normalForm 0 0 s
   | .ed => edForm 0 s
   | .forward => forwardForm 0 s
+  | .context c => text "*** " ++ p ++ text "\n--- " ++ q ++ [10] ++ contextForm c (s.length + 1) 0 0 s
   | .unified c => text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ unifiedForm c (s.length + 1) 0 0 s
 /-- **What `diff` has to do**: status 2 for wrong arguments, 0 and no output for equal files, else 1, and the output is a shortest way from the first file to the second -/
 def Does (args : List (List UInt8)) (f g : List UInt8) (out : List UInt8) (status : UInt8) : Prop := match asked args with

@@ -1,4 +1,4 @@
--- diff [-adefqu] [-U N] FILE1 FILE2: how to change FILE1 into FILE2, line by line, with as few changed lines as possible: in the normal form, with -u or -U N in the unified one with 3 or N lines around each change, with -q only that they differ; with -e as a script for ed, the last change first, and with -f as the same commands in the order of the file.
+-- diff [-acdefqu] [-C N] [-U N] FILE1 FILE2: how to change FILE1 into FILE2, line by line, with as few changed lines as possible: in the normal form, with -u or -U N in the unified one with 3 or N lines around each change (-c, -C N: the same in the context form), with -q only that they differ; with -e as a script for ed, the last change first, and with -f as the same commands in the order of the file.
 -- lib: Text Args Opts Num Print Say Files Same
 -- stdin: no
 -- args: count
@@ -126,6 +126,40 @@ def unified : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt6
     let o := range2 x (i1 - k) e (say 8 x 0x2d204040 o)
     let o := range2 x (j1 - k) g (say 8 x 0x2b20 o)
     unified n x p f a b c e g (piece 1099511627776 x p f a (i1 - k) (j1 - k) e g (say 8 x 0x0a404020 o))
+-- 1 if one of the lines i .. e - 1 is marked
+def hit : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, f, i, e => 0
+  | n + 1, f, i, e => if i < e then (if bget f i == 1 then 1 else hit n f (i + 1) e) else 0
+-- one side of a context piece: the lines of FILE1 i .. e - 1, or with second 1 those of FILE2 j .. g - 1. A changed line has `!`
+-- in front if the change has lines on both sides, else `-` or `+`
+def sides : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, f, a, b, second, i, j, e, g, o => o
+  | n + 1, x, p, f, a, b, second, i, j, e, g, o =>
+    if i < e || j < g then
+      let i2 : UInt64 := past 1099511627776 f i a
+      let j2 : UInt64 := past 1099511627776 f (a + j) (a + b) - a
+      if i2 == i && j2 == j then
+        sides n x p f a b second (i + 1) (j + 1) e g (oneLine x p 32 1 (if second == 1 then a + 1 + j else i) o)
+      else
+        let o := if second == 1 then someLines 1099511627776 x p (if i2 == i then 43 else 33) 1 (a + 1 + j) (a + 1 + j2) o else someLines 1099511627776 x p (if j2 == j then 45 else 33) 1 i i2 o
+        sides n x p f a b second i2 j2 e g o
+    else o
+def context : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, f, a, b, c, i, j, o => o
+  | n + 1, x, p, f, a, b, c, i, j, o =>
+    let i1 : UInt64 := kept 1099511627776 f a b i j
+    let j1 : UInt64 := j + (i1 - i)
+    if i1 == a && j1 == b then o else
+    let k : UInt64 := least c (i1 - i)
+    let q := pieceEnd 1099511627776 f a b c i1 j1
+    let e := q.i
+    let g := q.j
+    let o := say 8 x 0x202a2a2a (say 8 x 0x0a2a2a2a2a2a2a2a (say 8 x 0x2a2a2a2a2a2a2a2a o))
+    let o := say 8 x 0x0a2a2a2a2a20 (range x (i1 - k) e o)
+    let o := if hit 1099511627776 f (i1 - k) e == 1 then sides 1099511627776 x p f a b 0 (i1 - k) (j1 - k) e g o else o
+    let o := say 8 x 0x0a2d2d2d2d20 (range x (j1 - k) g (say 8 x 0x202d2d2d o))
+    let o := if hit 1099511627776 f (a + (j1 - k)) (a + g) == 1 then sides 1099511627776 x p f a b 1 (i1 - k) (j1 - k) e g o else o
+    context n x p f a b c e g o
 -- 1 if the line that begins at bget p i is a lone `.`, which ed takes for the end of a text
 def lone (x : List UInt8) (p : Buf) (i : UInt64) : UInt64 :=
   let s : UInt64 := bget p i
@@ -176,18 +210,22 @@ def forward : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt6
     let o := put (spaced x i1 i2 (put o (letter i1 i2 j1 j2))) 10
     let o := if j1 == j2 then o else put (put (bares 1099511627776 x p (a + 1 + j1) (a + 1 + j2) o) 46) 10
     forward n x p f a b i2 j2 o
-def optOn (x : List UInt8) (c : UInt64) : UInt64 := if (optOf x 0x666575716461 0x55 c).val == 0 then 0 else 1
+def optOn (x : List UInt8) (c : UInt64) : UInt64 := if (optOf x 0x63666575716461 0x4355 c).val == 0 then 0 else 1
 def m (x : List UInt8) : List UInt8 :=
   let s : UInt64 := argsEnd x
-  let y := optOf x 0x666575716461 0x55 85
+  let y := optOf x 0x63666575716461 0x4355 85
   let ed : UInt64 := optOn x 101
   let fw : UInt64 := optOn x 102
   let r : UInt64 := y.ops
+  let z := optOf x 0x63666575716461 0x4355 67
+  let uni : UInt64 := if y.val != 0 then 1 else optOn x 117
+  let con : UInt64 := if z.val != 0 then 1 else optOn x 99
   if r == 0 || r == s then put [] 2 else
-  if ed + fw == 2 || ed + fw == 1 && (y.val != 0 || optOn x 117 == 1) then put [] 2 else
+  if ed + fw == 2 || ed + fw == 1 && (uni == 1 || con == 1) || uni == 1 && con == 1 then put [] 2 else
   let c : UInt64 := if y.val == 0 then 3 else num x y.val
+  let d2 : UInt64 := if z.val == 0 then 3 else num x z.val
   let r1 : UInt64 := argEnd (len' x) x r
-  if r1 + 1 == s || 1099511627776 < c then put [] 2 else
+  if r1 + 1 == s || 1099511627776 < c || 1099511627776 < d2 then put [] 2 else
   let r2 : UInt64 := argEnd (len' x) x (r1 + 1)
   if r2 + 1 != s then put [] 2 else
   let e : UInt64 := s + 4 + size x s
@@ -197,7 +235,7 @@ def m (x : List UInt8) : List UInt8 :=
   let b : UInt64 := bsize p - a - 2
   let g := slide 1099511627776 x p a b 0 0
   if g == a && g == b then put [] 0 else
-  if (optOf x 0x666575716461 0x55 113).val != 0 then
+  if (optOf x 0x63666575716461 0x4355 113).val != 0 then
     put (put (say 8 x 0x726566666964 (put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x20646e6120 (copy (len' x) x r r1 (say 8 x 0x2073656c6946 [])))) 32)) 10) 1 else
   let q := rows 1099511627776 x p a b 0 1 0 (bpush bnew (g + 1))
   let d := q.d
@@ -209,7 +247,11 @@ def m (x : List UInt8) : List UInt8 :=
   let f := back 1099511627776 q.t a (o - d) d i j (ones 1099511627776 (a + b) bnew)
   if ed == 1 then put (edScript 1099511627776 x p f a b 0 0 []) 1 else
   if fw == 1 then put (forward 1099511627776 x p f a b 0 0 []) 1 else
-  if y.val == 0 && (optOf x 0x666575716461 0x55 117).val == 0 then put (normal 1099511627776 x p f a b 0 0 []) 1 else
+  if con == 1 then
+    let o := put (copy (len' x) x r r1 (say 8 x 0x202a2a2a [])) 10
+    let o := put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x202d2d2d o)) 10
+    put (context 1099511627776 x p f a b d2 0 0 o) 1 else
+  if uni == 0 then put (normal 1099511627776 x p f a b 0 0 []) 1 else
   let o := put (copy (len' x) x r r1 (say 8 x 0x202d2d2d [])) 10
   let o := put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x202b2b2b o)) 10
   put (unified 1099511627776 x p f a b c 0 0 o) 1

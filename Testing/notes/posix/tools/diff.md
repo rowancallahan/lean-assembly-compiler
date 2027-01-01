@@ -6,7 +6,7 @@ Theorem: `diff_correct`. Page read in full.
 - DONE `-` for standard input (launcher; tested by hand). Binary files as text: implementation-defined.
 - OPEN `-b`. `diff -b f1 f2`. middle
 - DONE `-e` and `-f` (the same bytes as GNU when the matching is the same). A missing newline at the end of a file is added, status 1 (GNU: status 2; POSIX does not define such input). `diff_correct`
-- OPEN `-c`, `-C n` format. `diff -c f1 f2`. middle, plus the line below
+- DONE `-c`, `-C n` (headers without times). `diff_correct`
 - SYSTEM file times in the headers of `-c`, `-C`, `-u`, `-U` (ours: none); TZ.
 - SYSTEM directories: `-r`, `Only in`, file against directory. `diff -r d1 d2`
 - DONE a line on standard error for an error (launcher).

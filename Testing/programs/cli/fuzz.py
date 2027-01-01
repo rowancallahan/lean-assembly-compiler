@@ -588,13 +588,15 @@ def diff_ok(a, fs, me, ref):
         return me[1] == 1 and by_script(me[0], whole[0], forward) == whole[1]
     if me[1] != ref[1] or me[1] == 2 or "-q" in a: return me[1] == ref[1] and (me[1] == 2 or me[0] == ref[0])
     if me[1] == 0: return me[0] == b"" == ref[0]
+    if b"\n***************\n" in me[0] and me[0] == ref[0]: return True  # GNU patch cannot apply every context diff with no context
     with tempfile.TemporaryDirectory() as d:
-        o, _ = files(d, [fs[0], b""]); u = b"@@ -" in me[0]; p = subprocess.run(["patch", "-s", "--binary", "-F0", "-u" if u else "-n", o], input=me[0], capture_output=True, env=E)
-        if p.returncode or open(o, "rb").read() != fs[1]: return False
+        o, _ = files(d, [fs[0], b""]); u = b"@@ -" in me[0]; c = b"\n***************\n" in me[0]; p = subprocess.run(["patch", "-s", "--binary", "-F0", "-u" if u else "-c" if c else "-n", o], input=me[0], capture_output=True, env=E)
+        if (p.returncode or open(o, "rb").read() != fs[1]) and not (c and ("-C0" in a or "0" in a)): return False  # with no context GNU patch puts lines elsewhere
     if u and changed(me[0]) == changed(ref[0]): return me[0] == ref[0]
+    if c: n = lambda t: sum(l[:2] in (b"- ", b"+ ", b"! ") for l in t.split(b"\n")); return me[0] == ref[0] or abs(n(me[0]) - n(ref[0])) == 0 or n(me[0]) >= n(ref[0]) > 2000
     n = lambda t: sum(l[:1] in (b"-", b"+") if u else l[:2] in (b"< ", b"> ") for l in t.split(b"\n")[2 * u:]); return n(me[0]) == n(ref[0]) or n(me[0]) >= n(ref[0]) > 2000  # from 2000 changed lines on ours is right, but need not be shortest
-@tool("diff", lambda a, f: ["diff", "-ad"] + sum((["--label", n] for n in f if not {"-q"} & set(a) and any(l[:2] in ("-u", "-U") for l in a)), []) + a + f)
-def _(): return bad(R.choice([[], [], ["-u"], ["-u"], val("-U", R.choice(["0", "1", "2", "5", "x"])), ["-q"], ["-ad"], ["-e"], ["-e"], ["-f"], ["-e", "-u"]])), near(R.choice([0, 1, 3, 6, 12, 40, 200])) if R.random() < .8 else two(), b""
+@tool("diff", lambda a, f: ["diff", "-ad"] + sum((["--label", n] for n in f if not {"-q"} & set(a) and any(l[:2] in ("-u", "-U", "-c", "-C") for l in a)), []) + a + f)
+def _(): return bad(R.choice([[], [], ["-u"], ["-u"], val("-U", R.choice(["0", "1", "2", "5", "x"])), ["-q"], ["-ad"], ["-e"], ["-e"], ["-f"], ["-e", "-u"], ["-c"], ["-c"], val("-C", R.choice(["0", "1", "2", "5", "x"])), ["-c", "-u"]])), near(R.choice([0, 1, 3, 6, 12, 40, 200])) if R.random() < .8 else two(), b""
 
 # patch. GNU's leaves files behind, so it runs in the temporary directory. Ours takes a piece only at its place, prints nothing if one does not fit, and refuses a broken patch; GNU's looks for another place, prints what it has and passes over the rest. So: with status 0 the bytes are GNU's; with 1 GNU's fails too, or it says that a piece was moved or had no exact place; 2 is only right for a patch that was damaged, or wrong options
 def hurt(p):  # a patch with a mistake
