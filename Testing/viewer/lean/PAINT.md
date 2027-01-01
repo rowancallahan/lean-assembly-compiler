@@ -50,13 +50,20 @@ Proved (`Proof.lean`, `PageProof.lean`):
 
 Measured (`build.sh`, then `VIEW_PAINTER=lean/paintpage ./view ...`), Letter page at 150 dpi, one core of a cloud VM, painting
 cutting curves and painting (not reading the file): six test pages **45 to
-580 ms** (LaTeX two columns, 3748 letters: 490 to 580). No letter cache: every letter is painted anew.
+580 ms** (LaTeX two columns, 3748 letters: 490 to 580). That is without the letter cache; with it see `README.md`.
 Against the C painter (`compare_page.py`): largest difference 12 to 20 grey
 steps, mean over inked pixels 1.2 to 1.7, under 0.2 % of pixels over 8.
 
 Not the same as the C page: the C code reads the PDF and the fonts and places
 the letters (with its row fitting); one grey per shape (no colour); pictures and
 clip paths are left out.
+
+## The letter cache (`Cache.lean`, `CacheProof.lean`)
+
+Proved: the picture of a shape moved by whole pixels is the moved picture
+(`picture_shift`), and drawing painted letters at their places gives the
+definition's pixels (`drawUses_get`, `paintUses_eq`). `README.md` says what to
+call. A picture painted by it: `../pictures/lean_latex10two_150dpi.png`.
 
 ## Tested, not proved
 
@@ -79,7 +86,7 @@ The sample share is not yet the exact share of the pixel's **area**.
   one step of it. It needs area in Lean core (no mathlib).
 - A proof about the C rasterizer's method (running sum of signed areas), which
   can only hold for shapes that do not overlap themselves.
-- A distance bound for the curve rule; the letter cache; colour.
+- A distance bound for the curve rule; colour.
 - nano cannot compile this yet: it uses `Int`, lists and structures.
 
 ## Run
