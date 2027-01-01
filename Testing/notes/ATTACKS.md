@@ -65,6 +65,17 @@ A question for then: does something that root started, or a file that it changed
 ## The seven rules in short
 1. Nothing is allowed unless it was given. 2. Rights only get fewer on the way down. 3. Nobody lends his rights to a stranger's wish. 4. One request: copied once, checked once, used once. 5. Devices are strangers, too. 6. The user always sees who asks. 7. What is not proved stands on a list.
 
+## One theorem for a whole kind (the owner: "close most of the loopholes with broad theorems")
+| theorem | what it removes at once | state |
+|---|---|---|
+| never: no block changes that the limits do not give, whatever code runs | damage by any program, known or unknown | proved, with the assumptions written down |
+| blind: what a program gets does not depend on what it may not read | reading without the right, but for time | proved, same |
+| rights only get fewer on the way down | helpers, setuid, passing on | approved, being built (`share:`) |
+| what came from private data never reaches a program that can send | giving files away, also through two programs | later, with files and network |
+| a path never leads outside of the folder that was given | links, `..`, swapped files | later, with files |
+| a device touches only its own area | DMA | later; the chip that enforces it has to be believed |
+Not to be closed by a theorem with the models we have: time and caches, hammered memory, the firmware, a stolen password. These stay on the list of assumptions.
+
 ## What to settle first, when the time comes
 Before a real computer: the next boot; the emptying of cache and predictor; microcode. Before a network card: the IOMMU. With files: links, shared copies, private data. With several programs at once: rule 4.
 
