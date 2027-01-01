@@ -23,6 +23,15 @@ The owner, 2027-01-01: manually, or partly manually, managed memory is a **big w
 | what the user writes | | a few operations (take, give back, read, write, lend a part) used in a Lean function; compared with the plain function by a proof |
 | one thread | C has several | not now |
 
+## Two things the owner will add to the specification later (said 2027-01-01)
+1. **Input and output may share memory.**
+2. **Asking for more memory while the program runs, with two sources behind it:** Linux's `malloc`, and the one of our own system.
+
+How the second can fit (a proposal, not decided): `Spec` has **one contract** for a request, and each source is an instance of it. The contract says: the answer is a block of at least the size asked for, aligned, apart from every block in use, and nobody else changes it until it is given back; or "no memory", and then the program ends with -12 (ENOMEM). The program's result never depends on the address.
+* **Linux:** the contract is an assumption about the C library or the kernel, named in the theorem. Smaller to trust: ask the kernel itself (`mmap`) and divide the block with nano's own proved allocator.
+* **Our system:** the contract is to be a theorem about the kernel, so nothing is assumed.
+* For both, the machine models need a word for "the program calls the system here and goes on afterwards". Today a run is one piece without calls outside.
+
 ## Rules for everybody until then
 * A new type or feature (large `Nat`, arrays, closures, lists of structures, trees) states its **meaning** without addresses, and its **layout in memory** in one place, as a definition that can be replaced. No other file may count on offsets or on 8 bytes per element.
 * The three ways to hand over a list stay apart and stay visible in the interface: a word, given for good, lent for reading. A fourth, "lent for writing", must be addable without changing those.
