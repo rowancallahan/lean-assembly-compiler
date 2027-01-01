@@ -19,7 +19,7 @@ def good(t):      # records are done from the inside out: what is written inside
     o = "pk x 0x1307900 0x0000FF0000FF0000 (pk x 0x1307908 0x00FFFFFF000000FF (o))"
     o = rect("0x1307900", 100, 100, 4, 1, o); o = rect(100 | 100 << 16 | 1 << 31, 600, 99, 4, 1, o)      # from memory; one line from the screen, upwards
     o = rect("0x1380000 + 10 * 22 * 33", 300, 50, 10, 22, o)
-    o = rect("0x1380000", 100, 500, 200, 200, o); o = rect(100 | 500 << 16 | 1 << 31, 100, 456, 200, 200, o)      # letters, then moved up into themselves
+    o = rect("0x1380000", 100, 500, 200, 180, o); o = rect(100 | 500 << 16 | 1 << 31, 100, 456, 200, 180, o)      # letters, then moved up into themselves
     img, out = built(t, "good", o); m = Machine(img)
     try:
         m.until("\n$ ", 120); w, h, at = screen(m, t)
@@ -28,7 +28,7 @@ def good(t):      # records are done from the inside out: what is written inside
         for y in range(22):
             for x in range(10): assert at(300 + x, 50 + y) == px(10 * 22 * 33 // 4 + y * 10 + x), (x, y)
         assert sum(px(i) != (0, 0, 0) for i in range(200)) > 20
-        for y in range(200): assert [at(100 + x, 456 + y) for x in range(200)] == [px(200 * y + x) for x in range(200)], ("moved", y)
+        for y in range(180): assert [at(100 + x, 456 + y) for x in range(200)] == [px(200 * y + x) for x in range(200)], ("moved", y)
         assert at(600, 600) == (0, 0, 0) and m.do("nothing") == "no such file: a name in the first directory of partition 1\n"
         assert screen(m, t)[2](600, 12) == (0, 0, 0), "the firmware still writes on the screen"
     finally: m.stop()

@@ -6,7 +6,7 @@ import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); O, N = map(os.path.abspath, sys.argv[1:3]); S = O + "/s"; V = N + "/Testing/nano/v2self"
-FONTS = "jetbrains", "slab", "hack"; SIZES = {"normal": (10, 22), "large": (14, 32), "huge": (20, 44)}; LOOKS = "dark", "light", "contrast"
+FONTS = ("jetbrains",); SIZES = {"normal": (10, 22), "large": (14, 32), "huge": (20, 44)}; LOOKS = "dark", "light", "contrast"
 # kind -> ink, ground; written a second time, from the table of Solarized
 B = dict(b03="002b36", b02="073642", b01="586e75", b00="657b83", b0="839496", b1="93a1a1", b2="eee8d5", b3="fdf6e3", yellow="b58900", red="dc322f", blue="268bd2")
 def pairs(ink, ground, panel, cursor): return [(c, ground) for c in ink[:6]] + [(ink[6], panel), (ground, cursor)]
@@ -42,7 +42,7 @@ def one(a):
 def bad(cells_or_input): assert paint(cells_or_input) == b"", "a wrong input was painted"
 def screen(font, size, look, cols=72):      # a sample screen as the system will lay it out: title, margins, lines, cursor
     cw, ch = SIZES[size]; lines = [[(" lean box", 6)], [], [("sandbox: type `r:1 w:2 NAME WORDS`. Ctrl-C stops it", 0)], [("$ ", 2), ("r:2 cat notes.txt", 1)], [("pear 3", 0)], [("apple 1", 0)], [("the quick brown fox 0O1lI {}[]() <=> != ~ -> |", 0)],
-        [("$ ", 2), ("r:2 w:3 HOSTILE write", 1)], [("stopped", 4), (": it wrote what it may not write", 5)], [("$ ", 2), ("count", 1)], [("status", 3), (" 2", 5)], [("$ ", 2), ("look " + look + " " + font + " " + size, 1), (" ", 7)]]
+        [("$ ", 2), ("r:2 w:3 HOSTILE write", 1)], [("stopped", 4), (": it wrote what it may not write", 5)], [("$ ", 2), ("count", 1)], [("status", 3), (" 2", 5)], [("$ ", 2), ("look " + look + " " + size, 1), (" ", 7)]]
     m = cw; img = Image.new("RGB", (cols * cw + 2 * m, len(lines) * ch + ch // 2), rgb(P[look][0][1]))
     for n, l in enumerate(lines):
         cells = [(c, k) for t, k in l for c in t]; cells += [(" ", 6 if n == 0 else 0)] * (cols - len(cells)); px = paint(ask(font, size, look, 1, cells))
@@ -56,14 +56,13 @@ def contrast():
     for l in LOOKS: print(l, "contrast by kind 0..7:", " ".join(f"{(max(lum(a), lum(b)) + .05) / (min(lum(a), lum(b)) + .05):.1f}" for a, b in P[l]))
 print("paint.x86:", compiled(), "bytes")
 with ThreadPoolExecutor(os.cpu_count()) as p: n = sum(p.map(one, [(f, s, l, k) for f in FONTS for s in SIZES for l in LOOKS for k in (1, 2)]))
-good = ask("hack", "normal", "dark", 1, [("a", 0)]); bad(good[:-2] + b"\x1b\0"); bad(good[:-1] + b"\x08"); bad(good + b"a"); bad(good[:4] + b"\x03" + good[5:])
+good = ask("jetbrains", "normal", "dark", 1, [("a", 0)]); bad(good[:-2] + b"\x1b\0"); bad(good[:-1] + b"\x08"); bad(good + b"a"); bad(good[:4] + b"\x03" + good[5:])
 assert paint(bytes((0, 0, 0, 0, 1, 1, 1, 0, 3, 0, 2, 6))) == bytes.fromhex("d5e8ee00") * 6
 print(n, "rows of 95 letters equal to the second drawing; 4 wrong inputs give nothing"); contrast()
 if len(sys.argv) > 3:
     os.makedirs(sys.argv[3], exist_ok=True)
     for l in LOOKS: screen("jetbrains", "large", l).save(f"{sys.argv[3]}/{l}.png")
-    sheet = [[screen(f, s, "dark", 56) for f in FONTS] for s in SIZES]; w = [max(r[i].width for r in sheet) for i in range(len(FONTS))]; h = [r[0].height for r in sheet]
-    img = Image.new("RGB", (sum(w) + 8 * len(FONTS) - 8, sum(h) + 16), (128, 128, 128))
-    for j, r in enumerate(sheet):
-        for i, s in enumerate(r): img.paste(s, (sum(w[:i]) + 8 * i, sum(h[:j]) + 8 * j))
+    sheet = [screen("jetbrains", s, "dark", 56) for s in SIZES]
+    img = Image.new("RGB", (max(s.width for s in sheet), sum(s.height for s in sheet) + 16), (128, 128, 128))
+    for j, s in enumerate(sheet): img.paste(s, (0, sum(r.height for r in sheet[:j]) + 8 * j))
     img.save(sys.argv[3] + "/fonts.png")

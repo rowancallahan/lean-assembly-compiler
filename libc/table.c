@@ -2,9 +2,9 @@
 /* See table.h. The FAT32 reader knows long and short names, and does not tell capitals from small letters (ASCII). A damaged volume stops the program. */
 #include "table.h"
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
-enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
+enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR };      /* TEXT: blocks read in order; WRITE: blocks written in order */
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK };      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
 struct node { const u8 *mem; u32 cluster; long size; int dir, ino; };
 struct open { int refs, kind; struct node n; long pos; u32 at, at_index;      /* at: the cluster number at_index of the file, as last found */
@@ -16,7 +16,7 @@ _Static_assert(sizeof(struct stat) == 144, "as Linux on x86-64");
 static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static int told_no_clock; static long brk_used; static u8 page_used[PAGES];
+static int told_no_clock; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
 
@@ -254,6 +254,7 @@ static long do_chdir(const char *path) {
 }
 static long do_open(int dirfd, const char *path, long flags) {
   int writing = !!(flags & 3), text; u64 first, count;
+  if (after(path, "/dev/null") && !path[9]) { long d = free_fd(0); if (d < 0) return d; fresh(d, SINK)->n.ino = 2; return d; }      /* nothing to read, all that is written is gone */
   if ((flags & 3) == 2 || (!writing && (flags & 01100))) return -EROFS;          /* both ways; O_CREAT, O_TRUNC without writing */
   long d = free_fd(0); if (d < 0) return d;
   if (blocks_named(path, writing, &first, &count, &text)) {
@@ -269,22 +270,25 @@ static long do_open(int dirfd, const char *path, long flags) {
   char own[256]; r = tidy(full, own); if (r) return r;
   struct open *o = fresh(d, DIR); o->n = n; o->at = n.cluster; copy(o->path, own, 256); return d;
 }
-static long stdin_r0(struct open *o) {               /* standard input with no list: the text of /r0 */
+static long stdin_r0(struct open *o) {               /* standard input with no list: the text of /r0, or of /r1 if the first space of r: is a volume */
   long r = block(0, data_block, &data_tag); if (r) return r;
-  if (le2(data_block + 510) == 0xAA55 && le2(data_block + 11) == 512) { say("table: standard input: the first space of r: is a volume, not a text ", 0); return -EBADF; }
-  o->kind = TEXT; o->next = S.read[0].first; o->end = o->next + S.read[0].count; o->zero = 1; o->have = o->from = 0; o->ended = 0; o->n = (struct node){ 0, 0, 0, 0, 97 }; return 0;
+  int n = le2(data_block + 510) == 0xAA55 && le2(data_block + 11) == 512;
+  if (n >= S.nread) { say("table: standard input: r: has a volume and no text ", 0); return -EBADF; }
+  o->kind = TEXT; o->next = S.read[n].first; o->end = o->next + S.read[n].count; o->zero = 1; o->have = o->from = 0; o->ended = 0; o->n = (struct node){ 0, 0, 0, 0, 97 }; return 0;
 }
 static long do_read(long d, u8 *to, long n, long at) {               /* at -1: at the position, which moves */
   struct open *o = get(d); if (!o || o->kind == OUT || o->kind == ERR || o->kind == WRITE) return -EBADF;
   if (n < 0) return -EINVAL;
   if (o->kind == DIR) return -EISDIR;
+  if (o->kind == SINK) return 0;
   if (o->kind == IN && !S.in && S.nread) { long r = stdin_r0(o); if (r) return r; }
   if (o->kind == TEXT) return at >= 0 ? -ESPIPE : text_read(o, to, n);
   long r = file_read(o, to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r;
 }
 static long do_write(long d, const u8 *from, long n) {
-  struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE)) return -EBADF;
+  struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK)) return -EBADF;
   if (n < 0) return -EINVAL;
+  if (o->kind == SINK) return n;
   if (o->kind == WRITE) return text_write(o, from, n);
   return n ? lb_host_write(o->kind == OUT ? 1 : 2, from, n) : 0;
 }
@@ -295,7 +299,7 @@ static long do_stat(const struct node *n, int tty, struct stat *s) {
   if (!tty && !stream) { s->size = n->size; s->blocks = (n->size + 511) / 512; }
   return 0;
 }
-static long stat_fd(long d, struct stat *s) { struct open *o = get(d); return o ? do_stat(&o->n, o->kind == OUT || o->kind == ERR, s) : -EBADF; }
+static long stat_fd(long d, struct stat *s) { struct open *o = get(d); if (!o) return -EBADF; long r = do_stat(&o->n, o->kind == OUT || o->kind == ERR || o->kind == SINK, s); if (o->kind == SINK) s->ino = 2; return r; }      /* /dev/null: a device of letters */
 static long do_mmap(long at, long len, long prot, long flags, long d, long off) {
   if (flags & 0x10) { say("table: mmap at a chosen address ", at); return -EINVAL; }     /* without MAP_FIXED `at` is a wish */
   if (len <= 0) return -EINVAL;
@@ -378,7 +382,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     struct open *o = get(a); if (!o) return -EBADF;
     if (b == 0 || b == 1030) { long to = free_fd(c); if (to < 0) return to; o->refs++; fds[to] = o; return to; }     /* F_DUPFD */
     if (b == 1 || b == 2) return 0;
-    if (b == 3) return o->kind == OUT || o->kind == ERR || o->kind == WRITE;
+    if (b == 3) return o->kind == SINK ? 2 : o->kind == OUT || o->kind == ERR || o->kind == WRITE;
     say("table: unknown fcntl ", b); return -EINVAL; }
   case 16:                                                                                      /* ioctl: only "how big is the screen" */
     if (b == 0x5413 && S.tty && get(a) && (get(a)->kind == OUT || get(a)->kind == ERR)) { unsigned short *w = (void *)c; w[0] = 25; w[1] = 80; w[2] = w[3] = 0; return 0; }
@@ -395,6 +399,12 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 63: {                                                                                    /* uname: six names of 65 bytes */
     static const char *const name[6] = { "Linux", "leanbox", "0", "LeanBox", "x86_64", "" };
     zero((void *)a, 6 * 65); for (int i = 0; i < 6; i++) copy((char *)a + 65 * i, name[i], length(name[i])); return 0; }
+  case 110: return 0;                                                                           /* getppid: there is no parent */
+  case 95: { long old = mask; mask = a & 0777; return old; }                                   /* umask: nothing is made, so only kept */
+  case 61: return -ECHILD;                                                                      /* wait4: there are no children */
+  case 115: return 0;                                                                           /* getgroups: none */
+  case 204: if (b < 8) return -EINVAL; zero((void *)c, 8); *(u8 *)c = 1; return 8;              /* sched_getaffinity: one processor */
+  case 82: case 83: case 84: case 87: case 263: return -EROFS;                                  /* rename, mkdir, rmdir, unlink, unlinkat */
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */

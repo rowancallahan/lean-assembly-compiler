@@ -80,11 +80,12 @@ def on_stdin(t, dir):
     finally: b.m.stop()
     return b.bad, len(ON_STDIN)
 def on_rights(t, dir):      # what no right is given for, what is not there, and writing
-    b = Box(t, "w", ["CAT", "TEE", "EDGE"]); n = 0
+    b = Box(t, "w", ["CAT", "TEE", "EDGE", "HEAD"]); n = 0
     def do(line, want): nonlocal n; n += 1; b.do(line, want)
     try:
         do(f"r:2 cat /block/{T[0]}", f"cat: open /block/{T[0]}: Permission denied\nstatus 1\n"); do("cat /block/0", "cat: open /block/0: Permission denied\nstatus 1\n"); do("cat a.txt", "cat: open a.txt: Permission denied\nstatus 1\n")
         do("r:2 cat NOTES-of-2026.TEXT", "a long name\n")      # FAT does not tell capitals from small letters; Linux does
+        do("r:2 r:3 cat a.txt -", shown(FILES["a.txt"] + STDIN) + "\n"); do("r:2 r:3 head -n 1", "line 0: the quick brown fox\n")      # files and standard input
         do("r:3 cat /etc/passwd", "cat: open /etc/passwd: No such file or directory\nstatus 1\n")
         out = STDIN + b"\0"; out = out.ljust(-(-len(out) // 512) * 512, b"\0"); assert len(out) <= W[1] * 512
         b.want[W[0] * 512:W[0] * 512 + len(out)] = out; do("r:3 w:4 tee /w0", shown(STDIN))
@@ -103,6 +104,10 @@ def folder(t, dir):      # a folder with a Makefile, CC=leanbox-cc; the disk is 
             got = m.do("r:2 count " + a, 240); ok = got.rstrip("\n") == want.rstrip("\n"); bad += not ok; print("ok  " if ok else "BAD ", "make CC=leanbox-cc:", a, "|", repr(got))
     finally: m.stop()
     return bad, 2
+def refused(t):      # leanbox-cc must refuse a program that keeps the instruction `syscall`
+    open(t + "/s.c", "w").write('int main(void) { __asm__ volatile("syscall"); return 0; }\n')
+    p = subprocess.run([H + "/leanbox-cc", "-o", t + "/S", t + "/s.c"], env={**os.environ, "MUSL": D + "/src/musl", "GUEST": H + "/../guest"}, capture_output=True, text=True)
+    ok = p.returncode != 0 and "syscall instruction" in p.stderr and not os.path.exists(t + "/S"); print("ok  " if ok else "BAD ", "a program with `syscall` is refused |", repr(p.stderr)); return 1 - ok, 1
 def planted(t, dir):      # a table with one wrong answer: the comparison must see it
     seen = 0
     for name, old, new in (("read", "data_block + here % 512, k)", "data_block + (here + 1) % 512, k)"), ("lseek", "c == 2 ? o->n.size + b", "c == 2 ? o->n.size + b + 1")):
@@ -117,6 +122,6 @@ with tempfile.TemporaryDirectory() as t:
     dir = t + "/linux"; os.mkdir(dir)
     tree(dir)      # read only, as in the box
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        jobs = [pool.submit(on_files, t, dir, k, 3) for k in range(3)] + [pool.submit(on_stdin, t, dir), pool.submit(on_rights, t, dir), pool.submit(planted, t, dir), pool.submit(folder, t, dir)]
+        jobs = [pool.submit(on_files, t, dir, k, 3) for k in range(3)] + [pool.submit(on_stdin, t, dir), pool.submit(on_rights, t, dir), pool.submit(planted, t, dir), pool.submit(folder, t, dir), pool.submit(refused, t)]
         bad, n = map(sum, zip(*(j.result() for j in jobs)))
 print(n - bad, "of", n); sys.exit(bad != 0)

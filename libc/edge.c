@@ -8,6 +8,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
+#include <sys/wait.h>
 #include <unistd.h>
 static _Thread_local int mine = 7;
 #define show(x) do { errno = 0; long v_ = (long)(x); printf("%-34s %ld %d\n", #x, v_, v_ < 0 ? errno : 0); } while (0)
@@ -30,5 +31,7 @@ int main(int argc, char **argv) {
   struct iovec v[3] = {{"one ", 4}, {"", 0}, {"two\n", 4}}; fflush(stdout); w = writev(1, v, 3); show(w);
   for (int i = 0; i < 100; i++) { char *p = malloc(1 << 20); if (!p) { printf("no memory at %d\n", i); return 1; } if (p[0] || p[(1 << 20) - 1]) { puts("old bytes"); return 1; } memset(p, 1, 1 << 20); free(p); }
   char *m = mmap(0, 100000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); show(m == MAP_FAILED); show(m[99999]); show(munmap(m, 100000));
+  int z = open("/dev/null", O_RDWR); show(z >= 0); show(write(z, "gone", 4)); show(read(z, b, 4)); show(fstat(z, &s)); show(S_ISCHR(s.st_mode)); show(close(z));
+  umask(027); show(umask(022)); show(waitpid(-1, 0, 0));
   fputs("to stderr\n", stderr); return 3;
 }

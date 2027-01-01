@@ -17,10 +17,10 @@ export -f one
 printf '%s\n' "$H"/{sys,show,words}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean "$H/../look/paint.lean" | xargs -P 4 -I{} bash -c 'one {}'
 gcc -c "$H/ring.S" -o "$O/ring.o"; ld -Ttext 0 -e 0 --oformat binary "$O/ring.o" -o "$O/ring.bin"
 { sed '/^\/-! ## Where things lie/,$d' "$H/../start/base.lean"; sed '/^-- PREP$/,$d' "$H/base.lean"; sed -n '/^namespace Prep$/,/^end Prep$/p' "$H/../start/base.lean"; sed -n '/^-- PREP$/,$p' "$H/base.lean"; } > "$O/base.lean"
-# the letters of look/fonts, one after the other as paint wants them: for each font the three sizes, for each size the 95 letters
+# the letters of look/fonts, one after the other as paint wants them: the three sizes, for each size the 95 letters
 python3 -I - "$H/../look/fonts" > "$O/fonts.bin" <<'P'
 import sys
-for f in "jetbrains", "slab", "hack":
+for f in ("jetbrains",):
     for s, w, h in ("normal", 10, 22), ("large", 14, 32), ("huge", 20, 44):
         magic, wh, top, b = open(f"{sys.argv[1]}/{f}-{s}.pgm", "rb").read().split(b"\n", 3); assert (magic, wh, top, len(b)) == (b"P5", b"%d %d" % (95 * w, h), b"255", 95 * w * h)
         sys.stdout.buffer.write(b"".join(b[y * 95 * w + i * w:y * 95 * w + i * w + w] for i in range(95) for y in range(h)))

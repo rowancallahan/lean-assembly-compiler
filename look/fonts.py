@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""fonts.py: draws the letters 32 to 126 of three fonts (the packages fonts-jetbrains-mono, fonts-ibm-plex, fonts-hack-ttf; needs Pillow) into fonts/NAME-SIZE.pgm: a byte of coverage per pixel, all letters side by side.
-The pictures are committed, so a build needs neither this script nor the fonts. Their licences: fonts/LICENSE-NAME.txt. `slab` is made from IBM Plex Mono; its licence reserves that font's name, so ours is another."""
+"""fonts.py: draws the letters 32 to 126 of JetBrains Mono (the package fonts-jetbrains-mono; needs Pillow) into fonts/NAME-SIZE.pgm: a byte of coverage per pixel, all letters side by side.
+The pictures are committed, so a build needs neither this script nor the fonts. Its licence: fonts/LICENSE-jetbrains.txt."""
 import os
 from PIL import Image, ImageDraw, ImageFont
 H = os.path.dirname(os.path.abspath(__file__)) + "/fonts/"; T = "/usr/share/fonts/truetype/"
-FONTS = {"jetbrains": "jetbrains-mono/JetBrainsMono-Regular.ttf", "slab": "ibm-plex/IBMPlexMono-Regular.ttf", "hack": "hack/Hack-Regular.ttf"}
+FONTS = {"jetbrains": "jetbrains-mono/JetBrainsMono-Regular.ttf"}
 SIZES = {"normal": (10, 22), "large": (14, 32), "huge": (20, 44)}
 def draw(font, px, cw, ch):      # None: a letter does not fit into its cell
     f = ImageFont.truetype(T + font, px, layout_engine=ImageFont.Layout.BASIC); up, down = f.getmetrics(); im = Image.new("L", (95 * cw, ch))
