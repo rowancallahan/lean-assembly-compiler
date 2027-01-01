@@ -34,6 +34,8 @@ theorem Own.free {s : St} (h : Own s) (a : BitVec 64) (w : Nat) (acc : MemoryAcc
 `but`: one more register that may differ (the default, PC, adds none) -/
 structure After (s t : St) (pc' : BitVec 64) (x : Fin 32 → BitVec 64) (mem : Bytes)
     (but : Register := .PC) : Prop where
+  /-- what the step needed of `s` for a moving clock not to change it -/
+  was : ClockSteps.Known s
   pc : t.regs.get? .PC = some pc'
   x : ∀ i, xval t.regs i = x i
   mem : t.mem = mem
@@ -41,13 +43,52 @@ structure After (s t : St) (pc' : BitVec 64) (x : Fin 32 → BitVec 64) (mem : B
     r ≠ but → t.regs.get? r = s.regs.get? r
   own : Own t
 
+/-- `Ready` for `i` at `pc`, whichever clock registers are apart (t1 not among them) -/
+def RdyK (i : instruction) (s : St) (pc : BitVec 64) : Prop :=
+  ∀ m, Mach s m → ∀ E : List Register, Register.x6 ∉ E →
+    ∃ E', ClockSteps.Ready E (next s pc) m i E' ∧ Register.x6 ∉ E'
+
+theorem known_of {s : St} {m pc w i} (h : Mach s m) (c : Code s pc w)
+    (hpc : s.regs.get? .PC = some pc) (decode : ∀ u, Mach u m → ext_decode w u = .ok i u)
+    (plain : is_lpad_instruction i = false) (rdy : RdyK i s pc ∨ i = csrw 0xB02#12 0#5) :
+    ClockSteps.Known s :=
+  ⟨pc, w, i, m, hpc, h, c, decode, plain, rdy.imp_left fun r E _ t1 => r m h E t1⟩
+
+/-- `next` moves only the next pc and the count flag -/
+theorem next_reg (s : St) (pc : BitVec 64) (q : Register) (h1 : Register.nextPC ≠ q)
+    (h2 : Register.minstret_increment ≠ q) : (next s pc).regs.get? q = s.regs.get? q := by
+  unfold next
+  exact (get_put _ _ _ _ h1).trans (get_put _ _ _ _ h2)
+
+/-- `RdyK` for the forms that need no fact about the values -/
+macro "kready" : tactic => `(tactic| (
+  intro m h E t1
+  first
+    | exact ⟨E, .lui _ _, t1⟩
+    | exact ⟨E, .auipc _ _ _ (by rw [next_reg _ _ _ (by decide) (by decide)]; assumption), t1⟩
+    | exact ⟨E, .addi _ _ _ (.inr t1), t1⟩
+    | exact ⟨E, .andi _ _ _ (.inr t1), t1⟩
+    | exact ⟨E, .add _ _ _ (.inr t1) (.inr t1), t1⟩
+    | exact ⟨E, .sub _ _ _ (.inr t1) (.inr t1), t1⟩
+    | exact ⟨E, .or _ _ _ (.inr t1) (.inr t1), t1⟩
+    | exact ⟨E, .slli _ _ _ (.inr t1), t1⟩
+    | exact ⟨E, .srli _ _ _ (.inr t1), t1⟩
+    | exact ⟨E, .mul _ _ _ (.inr t1) (.inr t1), t1⟩
+    | exact ⟨E, .sll _ _ _ (.inr t1) (.inr t1), t1⟩
+    | exact ⟨E, .srl _ _ _ (.inr t1) (.inr t1), t1⟩
+    | exact ⟨E, .addiw _ _ _ (.inr t1), t1⟩
+    | exact ⟨E, .fencei _ _ _, t1⟩
+    | exact ⟨E, .csrw_mcause, t1⟩
+    | exact ⟨E, .csrw_mtval, t1⟩))
+
 theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : instruction}
     (own : Own s) (h : Mach s m) (c : Code s pc w) (hpc : s.regs.get? .PC = some pc)
     (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
     (exec : execute i (next s pc) = .ok (.Retire_Success ()) t)
     (but : Register) (bx : but = .PC ∨ but = .mtvec ∨ but = .mcause ∨ but = .mtval)
     (frame : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ but → t.regs.get? r = (next s pc).regs.get? r)
-    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs) :
+    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs)
+    (rdy : RdyK i s pc ∨ i = csrw 0xB02#12 0#5) :
     ∃ t', try_step 0 false s = .ok false t' ∧ After s t' n (xval t.regs) t.mem but ∧
       (∀ r, r ≠ .PC → r ≠ .minstret → t'.regs.get? r = t.regs.get? r) ∧
       ∀ c, s.regs.get? .minstret = some c → t'.regs.get? .minstret = some (c + 1) := by
@@ -89,7 +130,7 @@ theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : i
   have f := fun q (a : q ∉ xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
       q ≠ .minstret_increment ∧ q ≠ .mtvec ∧ q ≠ .mcause ∧ q ≠ .mtval) =>
     fr q a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2.1 (notb q a.2.1 a.2.2.2.2.2)
-  refine ⟨?_, fun j => ?_, rfl, fr, ?_⟩
+  refine ⟨known_of h c hpc decode plain rdy, ?_, fun j => ?_, rfl, fr, ?_⟩
   · show ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .PC = some n
     rw [get_put _ _ _ _ (by decide)]
     simp [Std.ExtDHashMap.get?_insert]
@@ -172,10 +213,32 @@ structure At (s : St) (pc : BitVec 64) (w : BitVec 32) (i : instruction) : Prop 
   decode : ∀ m u, Mach u m → ext_decode w u = .ok i u
   plain : is_lpad_instruction i = false
 
+theorem rdy_mtvec {s : St} {pc v : BitVec 64} (r : BitVec 5) (hv : xval s.regs r.toFin = v)
+    (hz : _get_Mtvec_Mode (Mk_Mtvec v) = 0#2) (old : ∃ o, s.regs.get? .mtvec = some o) :
+    RdyK (csrw 0x305#12 r) s pc := fun _ _ E t1 => by
+  refine ⟨E, .csrw_mtvec r (.inr t1) (by rw [next_x, hv]; exact hz) ?_, t1⟩
+  rwa [next_reg _ _ _ (by decide) (by decide)]
+
+theorem rdy_jalr {s : St} {pc to_ : BitVec 64} (imm : BitVec 12) (rs1 rd : BitVec 5)
+    (ht : xval s.regs rs1.toFin + sign_extend (m := 64) imm = to_) (al : to_.toNat % 4 = 0) :
+    RdyK (.Make_instruction_J (.JALR (imm, Restricted.reg rs1, Restricted.reg rd))) s pc := fun _ _ E t1 =>
+  ⟨E, .jalr imm rs1 rd to_ _ (by rw [next_x]; exact ht) (.inr t1) al (next_npc s pc), t1⟩
+
+theorem rdy_jal {s : St} {pc : BitVec 64} (imm : BitVec 21) (rd : BitVec 5)
+    (here : s.regs.get? .PC = some pc) (al : (pc + sign_extend (m := 64) imm).toNat % 4 = 0) :
+    RdyK (.Make_instruction_J (.JAL (imm, Restricted.reg rd))) s pc := fun _ _ E t1 =>
+  ⟨E, .jal imm rd pc _ (by rw [next_reg _ _ _ (by decide) (by decide)]; exact here) (next_npc s pc) al, t1⟩
+
+theorem known_at {s : St} {pc w i} (own : Own s) (a : At s pc w i) (rdy : RdyK i s pc) :
+    ClockSteps.Known s := by
+  obtain ⟨m, h⟩ := own.mach
+  exact known_of h a.code a.here (a.decode m) a.plain (.inl rdy)
+
 /-- an instruction that writes one register -/
 theorem step_reg {s : St} {pc w i} (own : Own s) (a : At s pc w i) (rd : Fin 32) (v : BitVec 64)
     (exec : ∀ u m, Mach u m → u = next s pc →
-      execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd v }) :
+      execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd v })
+    (rdy : RdyK i s pc := by kready) :
     ∃ t, try_step 0 false s = .ok false t ∧ After s t (BitVec.addInt pc 4) (set (xval s.regs) rd v) s.mem := by
   obtain ⟨m, h⟩ := own.mach
   have hu := mach_next h pc
@@ -183,8 +246,8 @@ theorem step_reg {s : St} {pc w i} (own : Own s) (a : At s pc w i) (rd : Fin 32)
     (n := BitVec.addInt pc 4) .PC (.inl rfl) (fun r hr _ _ => get_xset _ _ _ _ hr)
     (by show (xset (next s pc).regs rd v).get? .nextPC = _
         rw [get_xset _ _ _ _ (by decide)]; exact next_npc s pc)
-    (xpresent_xset (next_xs h.xs pc))
-  refine ⟨t, st, af.pc, fun j => ?_, af.mem, af.frame, af.own⟩
+    (xpresent_xset (next_xs h.xs pc)) (.inl rdy)
+  refine ⟨t, st, af.was, af.pc, fun j => ?_, af.mem, af.frame, af.own⟩
   rw [af.x j]
   show xval (xset (next s pc).regs rd v) j = _
   rw [Proven.xval_xset, next_x]
@@ -193,18 +256,20 @@ theorem step_reg {s : St} {pc w i} (own : Own s) (a : At s pc w i) (rd : Fin 32)
 /-- an instruction that only changes memory -/
 theorem step_mem {s : St} {pc w i} (own : Own s) (a : At s pc w i) (mem : Bytes)
     (exec : ∀ u m, Mach u m → u = next s pc →
-      execute i u = .ok (.Retire_Success ()) { u with mem := mem }) :
+      execute i u = .ok (.Retire_Success ()) { u with mem := mem })
+    (rdy : RdyK i s pc := by kready) :
     ∃ t, try_step 0 false s = .ok false t ∧ After s t (BitVec.addInt pc 4) (xval s.regs) mem := by
   obtain ⟨m, h⟩ := own.mach
   have hu := mach_next h pc
   obtain ⟨t, st, af, same, count⟩ := one own h a.code a.here (a.decode m) a.plain (exec _ m hu rfl)
-    (n := BitVec.addInt pc 4) .PC (.inl rfl) (fun _ _ _ _ => rfl) (next_npc s pc) (next_xs h.xs pc)
-  exact ⟨t, st, af.pc, fun j => (af.x j).trans (next_x s pc j), af.mem, af.frame, af.own⟩
+    (n := BitVec.addInt pc 4) .PC (.inl rfl) (fun _ _ _ _ => rfl) (next_npc s pc) (next_xs h.xs pc) (.inl rdy)
+  exact ⟨t, st, af.was, af.pc, fun j => (af.x j).trans (next_x s pc j), af.mem, af.frame, af.own⟩
 
 /-- an instruction that sets where to go on, and may write the register `rd` -/
 theorem step_jump_count {s : St} {pc w i} (own : Own s) (a : At s pc w i) (to_ : BitVec 64) (rd : Fin 32)
     (v : BitVec 64) (exec : ∀ u m, Mach u m → u = next s pc →
-      execute i u = .ok (.Retire_Success ()) { u with regs := xset (u.regs.insert .nextPC to_) rd v }) :
+      execute i u = .ok (.Retire_Success ()) { u with regs := xset (u.regs.insert .nextPC to_) rd v })
+    (rdy : RdyK i s pc := by kready) :
     ∃ t, try_step 0 false s = .ok false t ∧ After s t to_ (set (xval s.regs) rd v) s.mem ∧
       ∀ c, s.regs.get? .minstret = some c → t.regs.get? .minstret = some (c + 1) := by
   obtain ⟨m, h⟩ := own.mach
@@ -216,8 +281,8 @@ theorem step_jump_count {s : St} {pc w i} (own : Own s) (a : At s pc w i) (to_ :
       exact get_put _ _ _ _ (fun e => hn e.symm))
     (by show (xset ((next s pc).regs.insert .nextPC to_) rd v).get? .nextPC = _
         rw [get_xset _ _ _ _ (by decide)]; simp [Std.ExtDHashMap.get?_insert])
-    (xpresent_xset (Proven.xpresent_insert (next_xs h.xs pc)))
-  refine ⟨t, st, ⟨af.pc, fun j => ?_, af.mem, af.frame, af.own⟩, count⟩
+    (xpresent_xset (Proven.xpresent_insert (next_xs h.xs pc))) (.inl rdy)
+  refine ⟨t, st, ⟨af.was, af.pc, fun j => ?_, af.mem, af.frame, af.own⟩, count⟩
   rw [af.x j]
   show xval (xset ((next s pc).regs.insert .nextPC to_) rd v) j = _
   rw [Proven.xval_xset, Proven.xval_insert_other (by decide), next_x]
@@ -225,16 +290,18 @@ theorem step_jump_count {s : St} {pc w i} (own : Own s) (a : At s pc w i) (to_ :
 
 theorem step_jump {s : St} {pc w i} (own : Own s) (a : At s pc w i) (to_ : BitVec 64) (rd : Fin 32)
     (v : BitVec 64) (exec : ∀ u m, Mach u m → u = next s pc →
-      execute i u = .ok (.Retire_Success ()) { u with regs := xset (u.regs.insert .nextPC to_) rd v }) :
+      execute i u = .ok (.Retire_Success ()) { u with regs := xset (u.regs.insert .nextPC to_) rd v })
+    (rdy : RdyK i s pc := by kready) :
     ∃ t, try_step 0 false s = .ok false t ∧ After s t to_ (set (xval s.regs) rd v) s.mem := by
-  obtain ⟨t, st, af, _⟩ := step_jump_count own a to_ rd v exec
+  obtain ⟨t, st, af, _⟩ := step_jump_count own a to_ rd v exec rdy
   exact ⟨t, st, af⟩
 
 /-- `csrw mtvec` -/
 theorem step_mtvec {s : St} {pc w i} (own : Own s) (a : At s pc w i) (v : BitVec 64)
     (exec : ∀ u m, Mach u m → u = next s pc → (∃ o, u.regs.get? .mtvec = some o) →
       execute i u = .ok (.Retire_Success ()) { u with regs := u.regs.insert .mtvec v })
-    (old : ∃ o, s.regs.get? .mtvec = some o) :
+    (old : ∃ o, s.regs.get? .mtvec = some o)
+    (rdy : RdyK i s pc := by kready) :
     ∃ t, try_step 0 false s = .ok false t ∧ After s t (BitVec.addInt pc 4) (xval s.regs) s.mem .mtvec ∧
       t.regs.get? .mtvec = some v := by
   obtain ⟨m, h⟩ := own.mach
@@ -251,8 +318,8 @@ theorem step_mtvec {s : St} {pc w i} (own : Own s) (a : At s pc w i) (v : BitVec
     (fun r _ _ hm => get_put _ _ _ _ (fun e => hm e.symm))
     (by show ((next s pc).regs.insert .mtvec v).get? .nextPC = _
         rw [get_put _ _ _ _ (by decide)]; exact next_npc s pc)
-    (Proven.xpresent_insert (next_xs h.xs pc))
-  refine ⟨t, st, ⟨af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_⟩
+    (Proven.xpresent_insert (next_xs h.xs pc)) (.inl rdy)
+  refine ⟨t, st, ⟨af.was, af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_⟩
   · show xval ((next s pc).regs.insert .mtvec v) j = _
     rw [Proven.xval_insert_other (by decide), next_x]
   · rw [same .mtvec (by decide) (by decide)]
@@ -266,7 +333,8 @@ theorem one_ms {s t : St} {m m' : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} 
     (mie : _get_Mstatus_MIE m' = 0#1) (mprv : _get_Mstatus_MPRV m' = 0#1)
     (sxl : _get_Mstatus_SXL m' = 2#2) (new : t.regs.get? .mstatus = some m')
     (frame : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .mstatus → t.regs.get? r = (next s pc).regs.get? r)
-    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs) :
+    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs)
+    (rdy : RdyK i s pc ∨ i = csrw 0xB02#12 0#5) :
     ∃ t', try_step 0 false s = .ok false t' ∧ After s t' n (xval t.regs) t.mem .mstatus ∧
       ∀ r, r ≠ .PC → r ≠ .minstret → t'.regs.get? r = t.regs.get? r := by
   have keep : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .minstret_increment → r ≠ .mstatus →
@@ -296,7 +364,7 @@ theorem one_ms {s t : St} {m m' : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} 
   have f := fun q (a : q ∉ xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
       q ≠ .minstret_increment ∧ q ≠ .mstatus) =>
     fr q a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2.1 a.2.2.2.2.2
-  refine ⟨?_, fun j => ?_, rfl, fr, ?_⟩
+  refine ⟨known_of h c hpc decode plain rdy, ?_, fun j => ?_, rfl, fr, ?_⟩
   · show ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .PC = some n
     rw [get_put _ _ _ _ (by decide)]
     simp [Std.ExtDHashMap.get?_insert]
@@ -341,7 +409,8 @@ theorem one_mi {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i 
     (new : t.regs.get? .minstret = some 0#64) (off : t.regs.get? .minstret_increment = some false)
     (frame : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .minstret_increment → r ≠ .minstret →
       t.regs.get? r = (next s pc).regs.get? r)
-    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs) :
+    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs)
+    (rdy : RdyK i s pc ∨ i = csrw 0xB02#12 0#5) :
     ∃ t', try_step 0 false s = .ok false t' ∧ After s t' n (xval t.regs) t.mem ∧
       t'.regs.get? .minstret = some 0#64 := by
   have keep : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .minstret_increment → r ≠ .minstret →
@@ -365,7 +434,7 @@ theorem one_mi {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i 
   have f := fun q (a : q ∉ xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
       q ≠ .minstret_increment) =>
     fr q a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2 a.2.2.2.1
-  refine ⟨?_, fun j => ?_, rfl, fun q a b c d e _ => fr q a b c d e d, ?_⟩
+  refine ⟨known_of h c hpc decode plain rdy, ?_, fun j => ?_, rfl, fun q a b c d e _ => fr q a b c d e d, ?_⟩
   · show (t.regs.insert .PC n).get? .PC = some n
     simp [Std.ExtDHashMap.get?_insert]
   · show xval (t.regs.insert .PC n) j = xval t.regs j
@@ -419,8 +488,8 @@ theorem step_minstret {s : St} {pc w} (own : Own s) (a : At s pc w (csrw 0xB02#1
       exact get_put _ _ _ _ (fun e => hm e.symm))
     (by show regs.get? .nextPC = _
         rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]; exact next_npc s pc)
-    (Proven.xpresent_insert (Proven.xpresent_insert (next_xs h.xs pc)))
-  refine ⟨t, st, ⟨af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, zero⟩
+    (Proven.xpresent_insert (Proven.xpresent_insert (next_xs h.xs pc))) (.inr rfl)
+  refine ⟨t, st, ⟨af.was, af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, zero⟩
   show xval regs j = _
   show xval (((next s pc).regs.insert .minstret 0#64).insert .minstret_increment false) j = _
   rw [Proven.xval_insert_other (by decide), Proven.xval_insert_other (by decide), next_x]
@@ -429,7 +498,8 @@ theorem step_minstret {s : St} {pc w} (own : Own s) (a : At s pc w (csrw 0xB02#1
 theorem step_csr {s : St} {pc w} {csr : BitVec 12} (own : Own s) (a : At s pc w (csrw csr 0#5))
     (r : Register) (v : RegisterType r) (which : r = .mcause ∨ r = .mtval)
     (ex : ∀ u m, Mach u m → execute (csrw csr 0#5) u =
-      .ok (.Retire_Success ()) { u with regs := u.regs.insert r v }) :
+      .ok (.Retire_Success ()) { u with regs := u.regs.insert r v })
+    (rdy : RdyK (csrw csr 0#5) s pc := by kready) :
     ∃ t, try_step 0 false s = .ok false t ∧ After s t (BitVec.addInt pc 4) (xval s.regs) s.mem r ∧
       t.regs.get? r = some v ∧
       ∀ c, s.regs.get? .minstret = some c → t.regs.get? .minstret = some (c + 1) := by
@@ -442,8 +512,8 @@ theorem step_csr {s : St} {pc w} {csr : BitVec 12} (own : Own s) (a : At s pc w 
       get_put _ _ _ _ (fun e => hm e.symm))
     (by show ((next s pc).regs.insert r v).get? .nextPC = _
         rw [get_put _ _ _ _ nx.2.1]; exact next_npc s pc)
-    (Proven.xpresent_insert (next_xs h.xs pc))
-  refine ⟨t, st, ⟨af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_, count⟩
+    (Proven.xpresent_insert (next_xs h.xs pc)) (.inl rdy)
+  refine ⟨t, st, ⟨af.was, af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_, count⟩
   · show xval ((next s pc).regs.insert r v) j = _
     rw [Proven.xval_insert_other nx.1, next_x]
   · rw [same r nx.2.2.1 nx.2.2.2]
@@ -466,7 +536,8 @@ theorem step_mstatus {s : St} {pc w} (own : Own s) (a : At s pc w (csrw 0x300#12
     (by show ((next s pc).regs.insert .mstatus x).get? .nextPC = _
         rw [get_put _ _ _ _ (by decide)]; exact next_npc s pc)
     (Proven.xpresent_insert (next_xs h.xs pc))
-  refine ⟨t, st, ⟨af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_⟩
+    (.inl fun _ _ E t1 => ⟨E, .csrw_mstatus 0#5 (.inr t1) (by rfl), t1⟩)
+  refine ⟨t, st, ⟨af.was, af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_⟩
   · show xval ((next s pc).regs.insert .mstatus x) j = _
     rw [Proven.xval_insert_other (by decide), next_x]
   · rw [same .mstatus (by decide) (by decide), ← z.eq]; exact new

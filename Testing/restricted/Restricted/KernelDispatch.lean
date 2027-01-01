@@ -1536,12 +1536,12 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
   have h0 : At_ z z 27 (xval z.regs) z.mem :=
     ⟨t.here.1, t.own, fun _ => rfl, rfl, fun _ _ _ _ _ _ => rfl⟩
   have dk : ∀ b, ¬ may u.write b → ({ c with s := z } : Mc).disk b = d0 b := disk
-  obtain ⟨s1, st1, h1⟩ := i_auipc h0 loaded (by decide) 6#5 0#20 (W 27 dec_00000317) (ip 27)
+  obtain ⟨s1, st1, h1, kn1⟩ := i_auipc h0 loaded (by decide) 6#5 0#20 (W 27 dec_00000317) (ip 27)
     (by decide +kernel)
   have n27 : ip 27 ≠ image.blkInit ∧ ip 27 ≠ image.blkIo ∧ ip 27 ≠ image.putn ∧
       ip 27 ≠ image.run ∧ ip 27 ≠ image.panic := by decide +kernel
   have q27 : ip 27 ≠ image.stop ∧ ip 27 ≠ image.killed := by decide +kernel
-  refine adv' hG (c := { c with s := z }) h0.own h0.here st1 n27 q27 (fun _ => t) dk ?_
+  refine adv' hG (c := { c with s := z }) h0.own h0.here st1 n27 q27 (fun _ => t) dk ?_ (kn := fun _ => kn1)
   refine go' hG h1 (ours 28 (by omega) (by omega)) dk
     (i_addi h1 loaded (by decide) 6#5 6#5 376#12 (W 28 dec_17830313) at_panic
       (by simp [Kernel.set]; decide +kernel)) (fun s2 h2 => ?_)
@@ -1557,6 +1557,8 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
       rwa [v6] at this)
     ⟨_, (same2 .mtvec (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       r.1.mtvec⟩
+    (rdy_mtvec 6#5 (v := at_panic) (by rw [h2.x]; simp [Kernel.set]) (by decide +kernel)
+    ⟨_, (same2 .mtvec (by decide) (by decide) (by decide) (by decide) (by decide)).trans r.1.mtvec⟩)
   have n29 := ours_ne (ours 29 (by omega) (by omega))
   have q29 : ip 29 ≠ image.stop ∧ ip 29 ≠ image.killed := by decide +kernel
   refine adv' hG (c := { c with s := s2 }) h2.own h2.here st3

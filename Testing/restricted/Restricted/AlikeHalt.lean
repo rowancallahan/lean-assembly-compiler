@@ -36,7 +36,7 @@ theorem lead {v blocks u d0} {c : Mc} {z : St} {k k' x m x' m'}
     (rest : ∀ t, At_ z t k' x' m' → Leads u d0 v blocks { c with s := t })
     (q : k ≠ 16 ∧ k' ≠ 16 ∧ k' ≠ 117 ∧ k' ≠ 119 ∧ k' < 0x100000 := by omega) :
     Leads u d0 v blocks c := by
-  obtain ⟨t, st, a⟩ := d
+  obtain ⟨t, st, a, _⟩ := d
   have ne := ours_ne ours
   have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
     have e : ∀ b, ip k ≠ b → ¬ atM c.s b := fun b n at_ =>
@@ -89,7 +89,11 @@ theorem leads_finish {v blocks u d0} {c : Mc} {z : St} {x m} (h : At_ z c.s 122 
           show xval uu.regs 6 = _
           rw [e, next_x, h4.x]
         have um : uu.mem = m := by rw [e]; exact h4.mem
-        rwa [six, um] at this)) (fun s5 h5 => ?_)
+        rwa [six, um] at this)
+        (fun mm _ E t1 => ⟨E, .sw_exit 0#12 6#5 5#5 (by
+          show xval (next c'.s (ip 130)).regs 5 + _ = _
+          rw [next_x, h4.x, five]; decide +kernel) (free_next h4.own _ _ _ _ (by decide)) (.inr t1)
+          (.inr t1), t1⟩)) (fun s5 h5 => ?_)
     refine .done _ (⟨⟨z, _, _, h5, code_same code (fun a a1 a2 => ?_)⟩, dk⟩)
     exact storeBytes_out _ _ _ _ (by simp; omega)
   have y0 : set (set (set x (5#5).toFin 0x100000#64) (6#5).toFin
@@ -158,7 +162,7 @@ theorem spin_stays {v blocks u d0} {c : Mc} (h : Spin u d0 c) :
   obtain ⟨z, x, m, h1, code⟩ := h.at_
   have d := i_jal h1 code (by decide) 0#5 0#21 (W 131 dec_0000006f) 131
     (by decide +kernel) (by decide +kernel)
-  obtain ⟨t, st, a⟩ := d
+  obtain ⟨t, st, a, _⟩ := d
   have ne := ours_ne (k := 131) (by unfold Ours; omega)
   have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
     have e : ∀ b, ip 131 ≠ b → ¬ atM c.s b := fun b n at_ =>

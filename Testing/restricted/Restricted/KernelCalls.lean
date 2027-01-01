@@ -121,6 +121,9 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
           have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
           unfold Known; omega, fun n => absurd (by
           have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
+          unfold Theirs; omega) n,
+          fun n => absurd (by
+          have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
           unfold Theirs; omega) n⟩
         (quiet_at here arrive) next fun y h => ?_
       cases h with
@@ -202,7 +205,7 @@ theorem spin_again {v blocks u d0} (c : Mc) (h : Spin u d0 c) :
   obtain ⟨z, x, m, h1, code⟩ := h.at_
   have d := i_jal h1 code (by decide) 0#5 0#21 (W 131 dec_0000006f) 131
     (by decide +kernel) (by decide +kernel)
-  obtain ⟨t, st, a⟩ := d
+  obtain ⟨t, st, a, kn⟩ := d
   have ne := ours_ne (k := 131) (by unfold Ours; omega)
   have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
     have e : ∀ b, ip 131 ≠ b → ¬ atM c.s b := fun b n at_ =>
@@ -253,7 +256,11 @@ theorem finish {v blocks u d0} {c : Mc} {z : St} {x m} (h : At_ z c.s 122 x m) (
           show xval uu.regs 6 = _
           rw [e, next_x, h4.x]
         have um : uu.mem = m := by rw [e]; exact h4.mem
-        rwa [six, um] at this)) (fun s5 h5 => ?_)
+        rwa [six, um] at this)
+        (fun mm _ E t1 => ⟨E, .sw_exit 0#12 6#5 5#5 (by
+          show xval (next c'.s (ip 130)).regs 5 + _ = _
+          rw [next_x, h4.x, five]; decide +kernel) (free_next h4.own _ _ _ _ (by decide)) (.inr t1)
+          (.inr t1), t1⟩)) (fun s5 h5 => ?_)
     refine .here _ (.inr ⟨⟨z, _, _, h5, code_same code (fun a a1 a2 => ?_)⟩, dk⟩)
     exact storeBytes_out _ _ _ _ (by simp; omega)
   have y0 : set (set (set x (5#5).toFin 0x100000#64) (6#5).toFin

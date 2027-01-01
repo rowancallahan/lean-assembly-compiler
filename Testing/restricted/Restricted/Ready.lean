@@ -161,7 +161,9 @@ clock registers apart (t1 not among them) -/
 def Known (s : St) : Prop :=
   ∃ pc w i m, s.regs.get? .PC = some pc ∧ Mach s m ∧ Code s pc w ∧
     (∀ u, Mach u m → ext_decode w u = .ok i u) ∧ is_lpad_instruction i = false ∧
-    ∀ E : List Register, E ⊆ loose → Register.x6 ∉ E →
-      ∃ E', Ready E (next s pc) m i E' ∧ Register.x6 ∉ E'
+    ((∀ E : List Register, E ⊆ loose → Register.x6 ∉ E →
+        ∃ E', Ready E (next s pc) m i E' ∧ Register.x6 ∉ E') ∨
+      /- `csrw minstret, zero`: its step is not like the others (Clock/Kinds2.step_minstret) -/
+      i = csrw 0xB02#12 0#5)
 
 end ClockSteps

@@ -241,17 +241,15 @@ set_option maxHeartbeats 2000000 in
 theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c : Mc}
     (t : Top u d0 c) (next_ : ∀ s', AtDown c.s s' → G { c with s := s', round := c.round + 1 }) :
     (∃ y, Step image v blocks c y) ∧ ∀ y, Step image v blocks c y → G y := by
-  have a0 : After c.s c.s (ip 16) (xval c.s.regs) c.s.mem :=
-    ⟨t.here.1, fun _ => rfl, rfl, fun _ _ _ _ _ _ _ => rfl, t.own⟩
-  have h0 : c.s.regs.get? .PC = some (ip 16) := a0.pc
+  have h0 : c.s.regs.get? .PC = some (ip 16) := t.here.1
   have l0 : Loaded c.s := t.loaded
   have k0 : ∀ b, ¬ may u.write b → c.disk b = d0 b := t.disk
-  obtain ⟨s1, st1, a1⟩ := step_mem a0.own
-    (atk a0.own l0 16 h0 0x0000100f#32 (by decide +kernel) _ dec_0000100f rfl (by decide))
+  obtain ⟨s1, st1, a1⟩ := step_mem t.own
+    (atk t.own l0 16 h0 0x0000100f#32 (by decide +kernel) _ dec_0000100f rfl (by decide))
     c.s.mem (fun u m h e => by
       have same : { u with mem := c.s.mem } = u := by rw [e]; rfl
       rw [same]; exact exec_fencei h 0#12 0#5 0#5)
-  refine adv_run a0.own h0 st1 k0 ?_
+  refine adv_run t.own h0 st1 k0 ?_
   have h1 : s1.regs.get? .PC = some (ip 17) := a1.pc.trans (by rw [pc_plus 16 (by decide)])
   have l1 : Loaded s1 := fun p hp => by rw [a1.mem]; exact l0 p hp
   have k1 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k0
@@ -400,6 +398,8 @@ theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0
         rw [e, next_x, x10]; decide +kernel
       have np : u.regs.get? .nextPC = some (ip 27) := by rw [e, next_npc, pc_plus 26 (by decide)]
       exact exec_jalr_link h 2376#12 1#5 1#5 (ip 1643) (ip 27) v (by decide +kernel) np)
+    (rdy_jalr 2376#12 1#5 1#5 (by rw [show xval s10.regs (1#5 : BitVec 5).toFin = _ from x10]; try decide +kernel)
+    (by decide +kernel))
   refine adv hG a10.own h10 st11 (by decide +kernel) (k10) ?_
   have frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
       s11.regs.get? r = c.s.regs.get? r := fun q c1 c2 c3 c4 c5 =>
@@ -436,6 +436,7 @@ theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0
       have t : ip 1646 + sign_extend (m := 64) (2096072#21) = at_decideEnd := by decide +kernel
       have := exec_jal h 2096072#21 0#5 (ip 1646) (ip 1647) hpc np (by rw [t]; decide +kernel)
       rwa [t] at this)
+    (rdy_jal 2096072#21 0#5 h14 (by decide +kernel))
   refine adv hG a14.own h14 st15 (by decide +kernel) k11 ?_
   have x15 : ∀ j, xval s15.regs j = xval s11.regs j := fun j => by
     have e : Kernel.set (xval s14.regs) 0 (ip 1647) j = xval s14.regs j := by
@@ -480,6 +481,8 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
   have at_ : c.s.regs.get? .PC = some image.run := t.here.1
   exact .step c ⟨t.disk, fun p => absurd (Option.some.inj (at_.symm.trans p.1))
     (by decide +kernel), fun _ => h.1, not_back at_ (by decide +kernel)⟩
-    (here_own t.own at_ (by decide +kernel)) h.2
+    (here_own t.own at_ (by decide +kernel) (fun _ => known_at t.own
+      (atk t.own t.loaded 16 t.here.1 0x0000100f#32 (by decide +kernel) _ dec_0000100f rfl
+        (by decide)) (by kready))) h.2
 
 end Restricted.Kernel

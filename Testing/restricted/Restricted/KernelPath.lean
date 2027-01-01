@@ -88,14 +88,25 @@ def Theirs (a : BitVec 64) : Prop := 0x80000210 ≤ a.toNat ∧ a.toNat < 0x8000
 
 instance (a : BitVec 64) : Decidable (Theirs a) := by unfold Theirs; infer_instance
 
+/-- the three driver entries: no instruction of ours runs there -/
+def driverAt : List (BitVec 64) := [0x800017a0, 0x800017cc, 0x800018a8]
+
+/-- the step a state takes is one a moving clock does not change: from a step in hand -/
+macro "known_now" : tactic => `(tactic| (
+  intro n
+  first
+    | exact absurd (by decide +kernel) n
+    | solve_by_elim [After.was]))
+
 /-- what every state on the system's way is like -/
 structure Here (s : St) : Prop where
   priv : s.regs.get? .cur_privilege = some .Machine
-  pc : ∃ a, s.regs.get? .PC = some a ∧ Known a ∧ (¬ Theirs a → ∃ m, Mach s m)
+  pc : ∃ a, s.regs.get? .PC = some a ∧ Known a ∧ (¬ Theirs a → ∃ m, Mach s m) ∧
+    (¬ Theirs a → a ∉ driverAt → ClockSteps.Known s)
 
 theorem here_own {s : St} {a : BitVec 64} (own : Own s) (pc : s.regs.get? .PC = some a)
-    (k : Known a) : Here s :=
-  ⟨priv_of_own own, a, pc, k, fun _ => own.mach⟩
+    (k : Known a) (kn : a ∉ driverAt → ClockSteps.Known s := by known_now) : Here s :=
+  ⟨priv_of_own own, a, pc, k, fun _ => own.mach, fun _ => kn⟩
 
 /-- every path from `x` is safe, until one where `P` holds (there `P` has to give it). On the way
 the processor is in Machine mode, at an address of our code (`Here`): the program does not run. -/

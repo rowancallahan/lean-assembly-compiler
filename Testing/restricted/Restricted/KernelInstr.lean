@@ -34,12 +34,12 @@ theorem At_.at_ {z s k x m w i} (h : At_ z s k x m) (c : Code_ m) (n : Word_ k w
 
 /-- one instruction was done -/
 def Does (z s : St) (k' : Nat) (x' : Fin 32 → BitVec 64) (m' : Bytes) : Prop :=
-  ∃ t, try_step 0 false s = .ok false t ∧ At_ z t k' x' m'
+  ∃ t, try_step 0 false s = .ok false t ∧ At_ z t k' x' m' ∧ ClockSteps.Known s
 
 theorem does_of {z s t : St} {k k' x m x' m'} (h : At_ z s k x m)
     (st : try_step 0 false s = .ok false t) (a : After s t (ip k') x' m') : Does z s k' x' m' :=
-  ⟨t, st, a.pc, a.own, a.x, a.mem, fun r c1 c2 c3 c4 c5 =>
-    (a.frame r c1 c2 c3 c4 c5 c2).trans (h.same r c1 c2 c3 c4 c5)⟩
+  ⟨t, st, ⟨a.pc, a.own, a.x, a.mem, fun r c1 c2 c3 c4 c5 =>
+    (a.frame r c1 c2 c3 c4 c5 c2).trans (h.same r c1 c2 c3 c4 c5)⟩, a.was⟩
 
 section
 variable {z s : St} {k : Nat} {x : Fin 32 → BitVec 64} {m : Bytes} {w : BitVec 32}
@@ -57,9 +57,10 @@ private theorem nnpc {u : St} (hk : k < 0x100000) (e : u = next s (ip k)) :
 theorem i_reg (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) {i} (n : Word_ k w i)
     (rd : Fin 32) (v : BitVec 64)
     (exec : ∀ u mm, Mach u mm → u = next s (ip k) →
-      execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd v }) :
+      execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd v })
+    (rdy : RdyK i s (ip k) := by kready) :
     Does z s (k + 1) (set x rd v) m := by
-  obtain ⟨t, st, a⟩ := step_reg h.own (h.at_ c n) rd v exec
+  obtain ⟨t, st, a⟩ := step_reg h.own (h.at_ c n) rd v exec rdy
   rw [pc_plus k hk, show xval s.regs = x from funext h.x, h.mem] at a
   exact does_of h st a
 
@@ -125,6 +126,7 @@ theorem i_auipc (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd : BitV
   i_reg h c hk n _ _ (fun u mm hm e => by
     have := exec_auipc hm imm rd (ip k) (npc_ h e)
     rwa [hv] at this)
+    (fun mm _ E t1 => ⟨E, .auipc _ _ (ip k) (by rw [next_pc]; exact h.here), t1⟩)
 
 /-- `jal`, `j` (rd = 0) -/
 theorem i_jal (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd : BitVec 5)
@@ -135,6 +137,8 @@ theorem i_jal (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd : BitVec
     (fun u mm hm e => by
       have := exec_jal hm imm rd (ip k) (ip (k + 1)) (npc_ h e) (nnpc hk e) (by rw [hv]; exact al)
       rwa [hv] at this)
+    (fun mm _ E t1 => ⟨E, .jal _ _ (ip k) (ip (k + 1)) (by rw [next_pc]; exact h.here)
+      (nnpc hk rfl) (by rw [hv]; exact al), t1⟩)
   rw [show xval s.regs = x from funext h.x, h.mem] at a
   exact does_of h st a
 
@@ -146,6 +150,8 @@ theorem i_jalr (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd r1 : Bi
   obtain ⟨t, st, a⟩ := step_jump h.own (h.at_ c n) (ip k') rd.toFin (ip (k + 1))
     (fun u mm hm e => exec_jalr_link hm imm r1 rd (ip k') (ip (k + 1))
       (by rw [nx h e]; exact hv) al (nnpc hk e))
+    (fun mm _ E t1 => ⟨E, .jalr imm r1 rd (ip k') (ip (k + 1))
+      (by rw [nx h rfl]; exact hv) (.inr t1) al (nnpc hk rfl), t1⟩)
   rw [show xval s.regs = x from funext h.x, h.mem] at a
   exact does_of h st a
 
@@ -158,6 +164,8 @@ theorem i_taken (h : At_ z s k x m) (c : Code_ m) (r1 r2 : BitVec 5) (imm : BitV
     have := exec_branch hm imm r2 r1 op (ip k) (npc_ h e) (by rw [hv]; exact al)
     rw [nx h e, nx h e, yes, hv] at this
     simpa [xset] using this)
+    (fun mm _ E t1 => ⟨E, .branch _ _ _ _ (ip k) (by rw [next_pc]; exact h.here)
+      (by rw [hv]; exact al) (.inr t1) (.inr t1), t1⟩)
   have e : set (xval s.regs) 0 0 = x := by
     funext j; unfold set
     rw [if_neg (by rintro ⟨a, b⟩; exact b a)]; exact h.x j
@@ -170,6 +178,8 @@ theorem i_untaken (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (r1 r2 :
     (al : (ip k + sign_extend (m := 64) imm).toNat % 4 = 0)
     (no : taken op (x r1.toFin) (x r2.toFin) = false) : Does z s (k + 1) x m := by
   obtain ⟨t, st, a⟩ := step_untaken h.own (h.at_ c n) h.here al (by rw [h.x, h.x]; exact no)
+    (fun mm _ E t1 => ⟨E, .branch _ _ _ _ (ip k) (by rw [next_pc]; exact h.here) al (.inr t1)
+      (.inr t1), t1⟩)
   rw [pc_plus k hk, show xval s.regs = x from funext h.x, h.mem] at a
   exact does_of h st a
 
@@ -178,7 +188,9 @@ theorem i_ld (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd r1 : BitV
     (a v : BitVec 64) (ha : x r1.toFin + imm.signExtend 64 = a) (al : a.toNat % 8 = 0)
     (low : 0x80000000 ≤ a.toNat) (top : a.toNat + 8 ≤ 0x100000000) (hm : Word m a.toNat v) :
     Does z s (k + 1) (set x rd.toFin v) m :=
-  i_reg h c hk n _ _ (fun u mm mh e => by
+  i_reg (rdy := fun mm _ E t1 => ⟨E, .ld imm r1 rd a v (by rw [nx h rfl]; exact ha)
+      ⟨al, low, top, free_next h.own _ _ _ _ (by decide)⟩
+      (fun i hi => by rw [nm h rfl]; exact hm i hi) (.inr t1), t1⟩) h c hk n _ _ (fun u mm mh e => by
     have pmp : PmpFree u a 8 (.Load .Data) := by
       rw [e]; exact free_next h.own _ _ _ _ (by decide)
     have um := nm h e
@@ -193,7 +205,9 @@ theorem i_lbu (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd r1 : Bit
     (a : BitVec 64) (b : BitVec 8) (ha : x r1.toFin + imm.signExtend 64 = a)
     (low : 0x80000000 ≤ a.toNat) (top : a.toNat + 1 ≤ 0x100000000) (hm : m[a.toNat]? = some b) :
     Does z s (k + 1) (set x rd.toFin (b.setWidth 64)) m :=
-  i_reg h c hk n _ _ (fun u mm mh e => by
+  i_reg (rdy := fun mm _ E t1 => ⟨E, .lbu imm r1 rd a b (by rw [nx h rfl]; exact ha)
+      ⟨low, top, free_next h.own _ _ _ _ (by decide)⟩ (by rw [nm h rfl]; exact hm) (.inr t1), t1⟩)
+    h c hk n _ _ (fun u mm mh e => by
     have pmp : PmpFree u a 1 (.Load .Data) := by
       rw [e]; exact free_next h.own _ _ _ _ (by decide)
     exact exec_lbu mh imm r1 rd a b (by rw [nx h e]; exact ha) ⟨low, top, pmp⟩
@@ -201,8 +215,9 @@ theorem i_lbu (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (rd r1 : Bit
 
 theorem i_mem (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) {i} (n : Word_ k w i)
     (m' : Bytes) (exec : ∀ u mm, Mach u mm → u = next s (ip k) →
-      execute i u = .ok (.Retire_Success ()) { u with mem := m' }) : Does z s (k + 1) x m' := by
-  obtain ⟨t, st, a⟩ := step_mem h.own (h.at_ c n) m' exec
+      execute i u = .ok (.Retire_Success ()) { u with mem := m' })
+    (rdy : RdyK i s (ip k) := by kready) : Does z s (k + 1) x m' := by
+  obtain ⟨t, st, a⟩ := step_mem h.own (h.at_ c n) m' exec rdy
   rw [pc_plus k hk, show xval s.regs = x from funext h.x] at a
   exact does_of h st a
 
@@ -211,7 +226,9 @@ theorem i_sd (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (r2 r1 : BitV
     (a : BitVec 64) (ha : x r1.toFin + imm.signExtend 64 = a) (al : a.toNat % 8 = 0)
     (low : 0x80000000 ≤ a.toNat) (top : a.toNat + 8 ≤ 0x100000000) :
     Does z s (k + 1) x (put8 m a.toNat (x r2.toFin)) :=
-  i_mem h c hk n _ (fun u mm mh e => by
+  i_mem (rdy := fun mm _ E t1 => ⟨E, .sd imm r2 r1 a (by rw [nx h rfl]; exact ha)
+      ⟨al, low, top, free_next h.own _ _ _ _ (by decide)⟩ (.inr t1) (.inr t1), t1⟩)
+    h c hk n _ (fun u mm mh e => by
     have pmp : PmpFree u a 8 (.Store .Data) := by
       rw [e]; exact free_next h.own _ _ _ _ (by decide)
     have := exec_sd mh imm r2 r1 a (by rw [nx h e]; exact ha) ⟨al, low, top, pmp⟩
@@ -224,7 +241,9 @@ theorem i_sb (h : At_ z s k x m) (c : Code_ m) (hk : k < 0x100000) (r2 r1 : BitV
     (a : BitVec 64) (ha : x r1.toFin + imm.signExtend 64 = a)
     (low : 0x80000000 ≤ a.toNat) (top : a.toNat + 1 ≤ 0x100000000) :
     Does z s (k + 1) x (m.insert a.toNat ((x r2.toFin).setWidth 8)) :=
-  i_mem h c hk n _ (fun u mm mh e => by
+  i_mem (rdy := fun mm _ E t1 => ⟨E, .sb imm r2 r1 a (by rw [nx h rfl]; exact ha)
+      ⟨low, top, free_next h.own _ _ _ _ (by decide)⟩ (.inr t1) (.inr t1), t1⟩)
+    h c hk n _ (fun u mm mh e => by
     have pmp : PmpFree u a 1 (.Store .Data) := by
       rw [e]; exact free_next h.own _ _ _ _ (by decide)
     have := exec_sb mh imm r2 r1 a (by rw [nx h e]; exact ha) ⟨low, top, pmp⟩
@@ -259,7 +278,7 @@ theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}
     (rest : ∀ t, At_ z t k' x' m' →
       Until image v blocks (Good image v blocks u d0) P { c with s := t }) :
     Until image v blocks (Good image v blocks u d0) P c := by
-  obtain ⟨t, st, a⟩ := d
+  obtain ⟨t, st, a, kn⟩ := d
   have n := ours_ne ours
   have no : ∀ d, ip k ≠ d → ¬ atM c.s d := fun d ne at_ =>
     ne (Option.some.inj (h.here.symm.trans at_.1))
@@ -271,7 +290,7 @@ theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}
     · exact no _ n.2.2.1
   refine .step c ⟨disk, no _ n.2.2.2.2.1, fun _ => ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
     (fun a => absurd a (no _ n.2.2.2.1)) (fun _ => rfl)⟩, not_back h.here n.2.2.2.2.2⟩
-    (here_own h.own h.here (known_ours ours)) fun y hy => ?_
+    (here_own h.own h.here (known_ours ours) (fun _ => kn)) fun y hy => ?_
   obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
   rw [keeps (no _ n.2.2.2.1)] at e
   subst e
@@ -283,7 +302,7 @@ theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c :
     (disk : ∀ n, ¬ may u.write n → c.disk n = d0 n) (d : Does z c.s k' x' m')
     (rest : ∀ t, At_ z t k' x' m' → G { c with s := t })
     (quiet : k ≠ 16 ∧ k ≠ 117 ∧ k ≠ 119 := by omega) : G c := by
-  obtain ⟨t, st, a⟩ := d
+  obtain ⟨t, st, a, kn⟩ := d
   have ne := ours_ne ours
   have kb : k < 0x100000 := by unfold Ours at ours; omega
   have no : ∀ b, ip k ≠ b → ¬ atM c.s b := fun b n at_ =>
@@ -303,7 +322,7 @@ theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c :
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
   refine hG c ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, not_back h.here ne.2.2.2.2.2⟩
-    (here_own h.own h.here (known_ours ours)) (quiet_at h.here arrive) next (fun y hy => ?_)
+    (here_own h.own h.here (known_ours ours) (fun _ => kn)) (quiet_at h.here arrive) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
   rw [keeps notrun] at e
   subst e
@@ -316,7 +335,8 @@ theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c 
     (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run ∧ p ≠ image.panic)
     (quiet : p ≠ image.stop ∧ p ≠ image.killed) (mark : atM c.s (ip 27) → Trapped u c.s)
     (disk : ∀ n, ¬ may u.write n → c.disk n = d0 n) (rest : G { c with s := t })
-    (known : Known p := by decide +kernel) : G c := by
+    (known : Known p := by decide +kernel)
+    (kn : p ∉ driverAt → ClockSteps.Known c.s := by known_now) : G c := by
   have no : ∀ b, p ≠ b → ¬ atM c.s b := fun b n at_ =>
     n (Option.some.inj (here.symm.trans at_.1))
   have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
@@ -328,7 +348,7 @@ theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c 
   have notrun := no _ ne.2.2.2.1
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, b, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
-  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩ (here_own own here known)
+  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩ (here_own own here known kn)
     (quiet_at here ⟨ne.2.2.2.1, quiet.1, quiet.2⟩) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd hy
   rw [keeps notrun] at e

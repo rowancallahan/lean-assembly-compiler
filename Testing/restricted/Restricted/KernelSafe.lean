@@ -123,11 +123,15 @@ theorem here_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   | step _ _ here _ => exact here
   | here _ p =>
     rcases p with (top | user) | spin
-    · exact here_own top.own top.here.1 (by decide +kernel)
+    · exact here_own top.own top.here.1 (by decide +kernel) (fun _ => known_at top.own
+        (atk top.own top.loaded 16 top.here.1 0x0000100f#32 (by decide +kernel) _ dec_0000100f rfl
+          (by decide)) (by kready))
     · obtain ⟨_, _, _, run, _⟩ := user.way
       exact absurd (machine.symm.trans run.user) (by simp)
-    · obtain ⟨z, xs, m, h, _⟩ := spin.at_
-      exact here_own h.own h.here (by decide +kernel)
+    · obtain ⟨z, xs, m, h, code⟩ := spin.at_
+      exact here_own h.own h.here (by decide +kernel) (fun _ => known_at h.own
+        (h.at_ code (w := 0x0000006f#32) (⟨by decide +kernel, dec_0000006f, rfl, by decide⟩ :
+          Word_ 131 _ _)) (rdy_jal 0#21 0#5 h.here (by decide +kernel)))
 
 /-- SAFETY of the linked system -/
 theorem safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Safety image where
