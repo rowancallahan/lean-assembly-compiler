@@ -151,34 +151,40 @@ structure Gives (c c' : Cpu) : Prop where
   open' : ∀ (i : Nat), i < B.devs → c.reg 0 = B.fn 152 → c.reg 1 = B.w8 (B.list + UInt64.ofNat (8 * i)) → c.reg 2 = UInt64.ofNat Code.BLOCKS + B.add → slice c.mem Code.BLOCKS 16 = BLOCK_GUID → c.reg 8 = UInt64.ofNat (Code.V + 160) + B.add →
     (∀ (a : Nat), (a < Code.V + 160 ∨ Code.V + 168 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ld8 c'.mem (Code.V + 160) = B.block i)
   ask : ∀ (x : Nat), c.reg 0 = B.fn 152 → c.reg 8 = UInt64.ofNat x + B.add → Room x 8 → ∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a
+/-- what more is known of the answers: `c`: the machine behind the call, at the label `n`. Nothing, if nothing is said; for the example of one run it is what its firmware does -/
+class Answers where
+  says : Nat → Cpu → Prop
+instance (priority := low) whatever : Answers := ⟨fun _ _ => True⟩
 /-- code, calls of the firmware, and `begin` of around.S, which reads the clock and sets the switches of the processor -/
-inductive Begins (T : List Ins → Cpu → Prop) : List Ins → Cpu → Prop
+inductive Begins [A : Answers] (T : List Ins → Cpu → Prop) : List Ins → Cpu → Prop
   | now {l c} : T l c → Begins T l c
   | code {U : List Ins → Cpu → Prop} {l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Begins T l c) → Begins T l c
-  | call {l c n} : c.reg 14 = B.gate → c.reg 15 = place n → isPlace n → Wants c → (∀ (c' : Cpu), Gives c c' → Begins T (behind n) c') → Begins T (.jr 14 :: l) c
+  | call {l c n} : c.reg 14 = B.gate → c.reg 15 = place n → isPlace n → Wants c → (∀ (c' : Cpu), Gives c c' → A.says n c' → Begins T (behind n) c') → Begins T (.jr 14 :: l) c
   | clock {l c n} : c.reg 14 = B.boss + 16 → c.reg 15 = place n → isPlace n → (∀ (c' : Cpu), c'.mem = c.mem → Begins T (behind n) c') → Begins T (.jr 14 :: l) c
 /-! ## What is known of the memory on the way -/
-/-- the part that the base fills for `sys`, and the end piece for programs of nano -/
-def Said (i : Nat) : Prop := (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x1370000 ≤ i ∧ i < 0x1370040)
-structure Old (m0 m : Mem) (l : List (Nat × UInt64)) : Prop where
+/-- the part that the base fills for `sys`: four numbers, and 48 bytes for each of `n` disks; and the end piece for programs of nano -/
+def Said (n i : Nat) : Prop := (0x1300000 ≤ i ∧ i < 0x1300020 + 48 * n) ∨ (0x1370000 ≤ i ∧ i < 0x1370040)
+structure Olds (n : Nat) (m0 m : Mem) (l : List (Nat × UInt64)) : Prop where
   low : ∀ (a : Nat), a < Code.REC → m a = m0 a
-  zero : ∀ (i : Nat), i < 0x2000000 → ¬ Said i → m (Code.W + i) = 0
+  zero : ∀ (i : Nat), i < 0x2000000 → ¬ Said n i → m (Code.W + i) = 0
   num : ∀ q ∈ l, ld8 m q.1 = q.2
+/-- before the disks are written down -/
+abbrev Old (m0 m : Mem) (l : List (Nat × UInt64)) : Prop := Olds 0 m0 m l
 /-- `n` bytes at `x` are neither code nor what stays zero -/
-def Free (x n : Nat) : Prop := (Code.REC ≤ x ∧ x + n ≤ Code.W) ∨ (Code.W + 0x1300000 ≤ x ∧ x + n ≤ Code.W + 0x1308000) ∨ (Code.W + 0x1370000 ≤ x ∧ x + n ≤ Code.W + 0x1370040)
-theorem Old.off {m0 m m' : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → m' a = m a) (f : Free x n) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + n ≤ q.1) : Old m0 m' l := by
+def Free (d x n : Nat) : Prop := (Code.REC ≤ x ∧ x + n ≤ Code.W) ∨ (Code.W + 0x1300000 ≤ x ∧ x + n ≤ Code.W + 0x1300020 + 48 * d) ∨ (Code.W + 0x1370000 ≤ x ∧ x + n ≤ Code.W + 0x1370040)
+theorem Olds.off {k0 : Nat} {m0 m m' : Mem} {l : List (Nat × UInt64)} (h : Olds k0 m0 m l) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → m' a = m a) (f : Free k0 x n) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + n ≤ q.1) : Olds k0 m0 m' l := by
   unfold Free at f; nums at f
   exact ⟨fun a ha => (e a (by nums at ha; omega)).trans (h.low a ha), fun i hi s => (e _ (by unfold Said at s; nums; omega)).trans (h.zero i hi s), fun q hq => (ld_congr fun a h1 h2 => e a (by have := w q hq; omega)).trans (h.num q hq)⟩
 /-- the same, but for the window on BOSS, too -/
-theorem Old.but {m0 m m' : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → (a < Code.W + Sys.BOS ∨ Code.W + Sys.BOS + 0x200000 ≤ a) → m' a = m a) (f : Free x n) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + n ≤ q.1) (z : ∀ q ∈ l, q.1 + 8 ≤ 2919235584) : Old m0 m' l := by
+theorem Olds.but {k0 : Nat} {m0 m m' : Mem} {l : List (Nat × UInt64)} (h : Olds k0 m0 m l) {x n : Nat} (e : ∀ (a : Nat), (a < x ∨ x + n ≤ a) → (a < Code.W + Sys.BOS ∨ Code.W + Sys.BOS + 0x200000 ≤ a) → m' a = m a) (f : Free k0 x n) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + n ≤ q.1) (z : ∀ q ∈ l, q.1 + 8 ≤ 2919235584) : Olds k0 m0 m' l := by
   unfold Free at f; have bo : Sys.BOS = 536870912 := rfl; rw [bo] at e; nums at f e
   exact ⟨fun a ha => (e a (by nums at ha; omega) (by nums at ha; omega)).trans (h.low a ha), fun i hi s => (e _ (by unfold Said at s; nums; omega) (by nums; omega)).trans (h.zero i hi s), fun q hq => (ld_congr fun a h1 h2 => e a (by have := w q hq; omega) (by have := z q hq; omega)).trans (h.num q hq)⟩
-theorem Old.put {m0 m : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) (x : Nat) (v : UInt64) (f : Free x 8) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + 8 ≤ q.1) : Old m0 (write m x (word v)) ((x, v) :: l) := by
+theorem Olds.put {k0 : Nat} {m0 m : Mem} {l : List (Nat × UInt64)} (h : Olds k0 m0 m l) (x : Nat) (v : UInt64) (f : Free k0 x 8) (w : ∀ q ∈ l, q.1 + 8 ≤ x ∨ x + 8 ≤ q.1) : Olds k0 m0 (write m x (word v)) ((x, v) :: l) := by
   obtain ⟨a, b, c⟩ := h.off (m' := write m x (word v)) (x := x) (n := 8) (fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)) f w
   exact ⟨a, b, fun q hq => (List.mem_cons.1 hq).elim (fun e => by rw [e]; exact ld_same _ _ _) (c q)⟩
-theorem Old.also {m0 m : Mem} {l : List (Nat × UInt64)} (h : Old m0 m l) {x : Nat} {v : UInt64} (e : ld8 m x = v) : Old m0 m ((x, v) :: l) := ⟨h.low, h.zero, fun q hq => (List.mem_cons.1 hq).elim (fun z => by rw [z]; exact e) (h.num q)⟩
-theorem Old.only {m0 m : Mem} {l l' : List (Nat × UInt64)} (h : Old m0 m l) (s : ∀ q ∈ l', q ∈ l) : Old m0 m l' := ⟨h.low, h.zero, fun q hq => h.num q (s q hq)⟩
-theorem Old.at' {m0 m : Mem} {l : List (Nat × UInt64)} {k : Nat} {v : UInt64} (h : Old m0 m l) (i : (k, v) ∈ l) : ld8 m k = v := by have e := h.num (k, v) i; dsimp only at e; exact e
+theorem Olds.also {k0 : Nat} {m0 m : Mem} {l : List (Nat × UInt64)} (h : Olds k0 m0 m l) {x : Nat} {v : UInt64} (e : ld8 m x = v) : Olds k0 m0 m ((x, v) :: l) := ⟨h.low, h.zero, fun q hq => (List.mem_cons.1 hq).elim (fun z => by rw [z]; exact e) (h.num q)⟩
+theorem Olds.only {k0 : Nat} {m0 m : Mem} {l l' : List (Nat × UInt64)} (h : Olds k0 m0 m l) (s : ∀ q ∈ l', q ∈ l) : Olds k0 m0 m l' := ⟨h.low, h.zero, fun q hq => h.num q (s q hq)⟩
+theorem Olds.at' {k0 : Nat} {m0 m : Mem} {l : List (Nat × UInt64)} {k : Nat} {v : UInt64} (h : Olds k0 m0 m l) (i : (k, v) ∈ l) : ld8 m k = v := by have e := h.num (k, v) i; dsimp only at e; exact e
 /-- a number in a piece that was copied from the firmware's memory -/
 theorem ld_copied (m : Mem) (a n k : Nat) (p : UInt64) (h : k + 8 ≤ n) : ld8 (write m a (B.rd p n)) (a + k) = B.w8 (p + UInt64.ofNat k) := by
   unfold ld8 Boots.w8; rw [slice_part _ _ _ _ _ (by unfold Boots.rd; simp; exact h)]; congr 2
@@ -195,35 +201,35 @@ def L4 : List (Nat × UInt64) := [(2159018104, B.w8 (B.text + 40)), (2159018064,
 def L5 : List (Nat × UInt64) := (2159018096, B.boss) :: L4
 macro "lists" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic| simp only [L0, L1, L2, L3, L4, L5, List.cons_append, List.nil_append] $[$loc]?)
 /-- number `k` is `v`, from the list -/
-macro "known" h:term : tactic => `(tactic| exact Old.at' $h (by lists; simp only [List.mem_cons, true_or, or_true]))
+macro "known" h:term : tactic => `(tactic| exact Olds.at' $h (by lists; simp only [List.mem_cons, true_or, or_true]))
 /-- the four numbers of `Speaks` are there from L4 on -/
-theorem Old.speaks {m0 m : Mem} {K : List (Nat × UInt64)} (h : Old m0 m K) (h1 : (2159018000, B.add) ∈ K) (h2 : (2159018016, B.gate) ∈ K) (h3 : (2159018072, B.text) ∈ K) (h4 : (2159018064, B.w8 (B.text + 8)) ∈ K) : Speaks m := by
-  have e1 : ld8 m 2159018000 = B.add := Old.at' h h1
-  have e2 : ld8 m 2159018016 = B.gate := Old.at' h h2
-  have e3 : ld8 m 2159018072 = B.text := Old.at' h h3
-  have e4 : ld8 m 2159018064 = B.w8 (B.text + 8) := Old.at' h h4
+theorem Olds.speaks {k0 : Nat} {m0 m : Mem} {K : List (Nat × UInt64)} (h : Olds k0 m0 m K) (h1 : (2159018000, B.add) ∈ K) (h2 : (2159018016, B.gate) ∈ K) (h3 : (2159018072, B.text) ∈ K) (h4 : (2159018064, B.w8 (B.text + 8)) ∈ K) : Speaks m := by
+  have e1 : ld8 m 2159018000 = B.add := Olds.at' h h1
+  have e2 : ld8 m 2159018016 = B.gate := Olds.at' h h2
+  have e3 : ld8 m 2159018072 = B.text := Olds.at' h h3
+  have e4 : ld8 m 2159018064 = B.w8 (B.text + 8) := Olds.at' h h4
   constructor
   · nums; exact e1
   · nums; exact e2
   · nums; exact e3
   · nums; exact e4
-macro "speaks" h:term : tactic => `(tactic| exact Old.speaks $h (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]))
+macro "speaks" h:term : tactic => `(tactic| exact Olds.speaks $h (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]) (by lists; simp only [List.mem_cons, true_or, or_true]))
 /-- other numbers than those that change -/
 macro "away" : tactic => `(tactic| (lists; simp))
-variable {T : List Ins → Cpu → Prop} {m0 : Mem}
+variable [A : Answers] {T : List Ins → Cpu → Prop} {m0 : Mem}
 /-- the firmware's answer to a call that is none of record 14 -/
 structure Gave (c c' : Cpu) : Prop extends Gives c c' where
   outside : ¬ Flushing c
 /-- a call that leaves the memory alone, or a copy, with the numbers before and after -/
 theorem to_call {l : List Ins} {c : Cpu} (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (W : Cpu → Prop) (w : ∀ (c : Cpu), W c → Wants c) (L : Leads (fun l c2 => (l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.gate) ∧ (c2.reg 15 = place n) ∧ (W c2) ∧ (Old m0 c2.mem K)) l c)
     (next : ∀ (c2 c3 : Cpu), W c2 → Old m0 c2.mem K → Gave c2 c3 → Begins T (behind n) c3) (no : ∀ q ∈ Sites, place n ≠ place q.1 := by decide +kernel) : Begins T l c := by
-  refine .code L ?_; rintro l c2 ⟨rfl, g, g', q, o⟩; exact .call g g' hp (w _ q) fun c3 R => next c2 c3 q o ⟨R, not_flushing g' no⟩
+  refine .code L ?_; rintro l c2 ⟨rfl, g, g', q, o⟩; exact .call g g' hp (w _ q) fun c3 R _ => next c2 c3 q o ⟨R, not_flushing g' no⟩
 /-- what a copy asks for -/
 def Looks (a n : Nat) (p : UInt64) (c : Cpu) : Prop := (c.reg 0 = B.copy) ∧ (c.reg 1 = UInt64.ofNat a + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (c.reg 2 = p)
 theorem Looks.wants {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) (c : Cpu) (h : Looks a n p c) : Wants c := .look a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s
 theorem Looks.gives {a n : Nat} {p : UInt64} (f : B.Fixed p n) (s : Shelf a n) {c c' : Cpu} (h : Looks a n p c) (R : Gave c c') : c'.mem = write c.mem a (B.rd p n) := by have e := R.look R.outside a n h.1 h.2.1 h.2.2.1 (by rw [h.2.2.2]; exact f) s; rw [h.2.2.2] at e; exact e
 /-- after a copy: the old numbers, and one from the piece -/
-theorem Old.copied {m m' : Mem} {K : List (Nat × UInt64)} {a n : Nat} {p : UInt64} (h : Old m0 m K) (e : m' = write m a (B.rd p n)) (f : Free a n) (w : ∀ q ∈ K, q.1 + 8 ≤ a ∨ a + n ≤ q.1) : Old m0 m' K :=
+theorem Olds.copied {k0 : Nat} {m m' : Mem} {K : List (Nat × UInt64)} {a n : Nat} {p : UInt64} (h : Olds k0 m0 m K) (e : m' = write m a (B.rd p n)) (f : Free k0 a n) (w : ∀ q ∈ K, q.1 + 8 ≤ a ∨ a + n ≤ q.1) : Olds k0 m0 m' K :=
   h.off (fun x hx => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)) f w
 theorem ld_of {m m' : Mem} {a n : Nat} {p : UInt64} (e : m' = write m a (B.rd p n)) (k : Nat) (h : k + 8 ≤ n) : ld8 m' (a + k) = B.w8 (p + UInt64.ofNat k) := by rw [e]; exact ld_copied _ _ _ _ _ h
 theorem b100 {c : Cpu} (h : Old m0 c.mem L0) (g11 : c.reg 11 = 2159017984) (next : ∀ (c' : Cpu), Old m0 c'.mem L1 → Begins T (behind 100) c') :

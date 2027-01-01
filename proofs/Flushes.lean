@@ -116,7 +116,7 @@ theorem pass {l : List Ins} {c1 : Cpu} (n : Nat) (ws : List (Nat × Nat)) (ex : 
   refine .code L ?_
   rintro l c2 (h | ⟨k, e, rfl, g, g', h, q, y⟩ | ⟨x, hx, rfl, g, h, z⟩)
   · exact .now h
-  · cases e; refine .call g g' hp (.flush n ws hs g' q) fun _ le d' c3 R => ?_
+  · cases e; refine .call g g' hp (.flush n ws hs g' q) (puts_no g' ((show ∀ q ∈ Sites, (place q.1 ≠ place 267) ∧ (place q.1 ≠ place 268) ∧ (place q.1 ≠ place 236) ∧ (place q.1 ≠ place 211) by decide +kernel) _ hs)) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.flush n ws hs g' q
     have m3' : ∀ (a : Nat), Away ws a → c3.mem a = c2.mem a := fun a ha => m3 a fun q hq => by have := ha q hq; nums; omega
     exact next c3 c2.mem ⟨fun a ha => (m3' a fun q hq => by have := room q hq; omega).trans (h.same a ha), (ld_congr fun a h1 h2 => m3' a fun q hq => by omega).trans h.disk⟩ y m3'

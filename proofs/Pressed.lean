@@ -47,7 +47,7 @@ theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = vie
   refine .code (U := fun l c2 => (l = .jr 14 :: (.lab 211 :: behind 211)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 211) ∧ (c2.reg 0 = F.stroke) ∧ (c2.reg 1 = F.keys) ∧ (c2.reg 2 = UInt64.ofNat (Code.V + 104) + F.add) ∧ (c2.mem = c1.mem)) ?_ ?_
   · rw [at_poll]; apply does; unfold pollCode Code.real; walk [g11, ad, gt, ks, st]; exact .now ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · rintro l c2 ⟨rfl, g14, g15, g0, g1, g2, m2⟩
-    refine .call g14 g15 (by decide +kernel) (.stroke g0 g1 g2) fun _ le d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.stroke g0 g1 g2) ⟨fun e => absurd e (by rw [g15]; decide +kernel), fun e => absurd (g15.symm.trans e) (by decide +kernel), fun _ => ⟨g0, g1, g2⟩⟩ fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.stroke g0 g1 g2
     have h3 : Same c.mem c3.mem := fun a ha => by rw [m3 a (by omega), m2]; exact h a ha
     have pr := R.press g15
@@ -75,7 +75,7 @@ theorem key_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 5) : Flow (fu
   refine .code (U := fun l c2 => (l = .jr 14 :: (.lab 210 :: behind 210)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 210) ∧ (c2.reg 0 = F.wait) ∧ (c2.reg 1 = 1) ∧ (c2.reg 2 = UInt64.ofNat (Code.V + 64) + F.add) ∧ (c2.reg 8 = UInt64.ofNat (Code.V + 96) + F.add) ∧ (c2.mem = c.mem)) ?_ ?_
   · rw [at_key]; apply does; unfold keyCode Code.real; walk [ba, ad, gt, wt]; exact .now ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · rintro l c2 ⟨rfl, g14, g15, g0, g1, g2, g8, m2⟩
-    refine .call g14 g15 (by decide +kernel) (.wait g0 g1 g2 g8) fun _ le d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.wait g0 g1 g2 g8) (puts_no g15 (by decide +kernel)) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.wait g0 g8
     refine .code (U := fun l c4 => (l = behind Code.poll) ∧ (c4.reg 11 = 2159017984) ∧ (c4.mem = c3.mem)) ?_ ?_
     · rw [at_210]; apply does; walk []; exact .through (l := [.lab Code.poll]) rfl (.now ⟨rfl, rfl, rfl⟩)
@@ -93,14 +93,14 @@ theorem print_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 8) : Flow (
     · walk [ba, lt, ad, gt, tx, co]; exact .now (.inr ⟨rfl, rfl, rfl, rfl, rfl, fun a ha => write_off _ _ _ _ (by rw [word_len]; omega)⟩)
   · intro l c2 u; rcases u with ⟨u, e, no⟩ | ⟨rfl, g14, g15, g0, g1, m2⟩
     · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inr (.inr (.inr (.inl ⟨k, by omega⟩)))⟩)
-    refine .call g14 g15 (by decide +kernel) (.colour g0 g1) fun _ le d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.colour g0 g1) (puts_no g15 (by decide +kernel)) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.colour g0 g1
     have H3 : Home c3.mem := H.keep fun a ha => by rw [m3]; exact m2 a (by rw [num_DEV] at ha; nums at ha ⊢; omega)
     have ad := H3.add; have gt := H3.gate; have tx := H3.text; have sa := H3.say; nums at ad gt tx sa
     refine .code (U := fun l c4 => (l = .jr 14 :: (.lab 213 :: behind 213)) ∧ (c4.reg 14 = F.gate) ∧ (c4.reg 15 = place 213) ∧ (c4.reg 0 = F.say) ∧ (c4.reg 1 = F.text) ∧ (c4.mem = c3.mem)) ?_ ?_
     · rw [at_212]; apply does; unfold code212; walk [ad, gt, tx, sa]; exact .now ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     · rintro l c4 ⟨rfl, g14, g15, g0, g1, m4⟩
-      refine .call g14 g15 (by decide +kernel) (.say g0 g1) fun _ le d'' c5 R => ?_
+      refine .call g14 g15 (by decide +kernel) (.say g0 g1) (puts_no g15 (by decide +kernel)) fun _ le d'' c5 R => ?_
       obtain ⟨rfl, m5⟩ := R.say g0 g1
       have fr : ∀ (a : Nat), (a < Code.V + 184 ∨ Code.V + 192 ≤ a) → c5.mem a = c.mem a := fun a ha => by rw [m5, m4, m3]; exact m2 a ha
       refine .code (U := Asked r p m d'' d'') ?_ fun _ _ h => .now h
@@ -128,7 +128,7 @@ theorem forward_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 10) : Flo
       walk [ba, lt, gt, bo, e]; exact .now (.inr ⟨rfl, l2, rfl, rfl, by simp, rfl⟩)
   · intro l c2 u; rcases u with ⟨u, e, no⟩ | ⟨rfl, l2, g14, g15, g0, m2⟩
     · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inr (.inr (.inr (.inr ⟨k, by omega⟩)))⟩)
-    refine .call g14 g15 (by decide +kernel) (.forward _ l2 g0) fun _ le d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.forward _ l2 g0) (puts_no g15 (by decide +kernel)) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.forward _ l2 g0
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
     rw [at_214]; apply does; unfold code214; walk []

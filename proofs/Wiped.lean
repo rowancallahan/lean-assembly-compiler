@@ -29,7 +29,7 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
       exact .now (.inr ⟨rfl, rfl, rfl, rfl, by dsimp only; rw [o _ _ b]; exact UInt64.add_comm _ _, by dsimp only; rw [o _ _ a, UInt64.add_comm (UInt64.ofNat (nat4 r 0)) 2382364672]; rfl, o _ _ n, le, rfl⟩)
   · intro l c2 u; rcases u with ⟨u, e, no⟩ | ⟨rfl, g14, g15, g0, g1, g2, g8, le, m2⟩
     · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inr (.inr (.inl ⟨k, no⟩))⟩)
-    refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) fun _ _ d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.give _ _ _ g0 g1 g2 g8 le lo hi) (puts_no g15 (by decide +kernel)) fun _ _ d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.give _ _ _ g0 g1 g2 g8 le lo hi; have m3 := m3 (not_flushing g15 (by decide +kernel)); rw [m2] at m3
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
     rw [at_216]; apply does; unfold code216; walk []

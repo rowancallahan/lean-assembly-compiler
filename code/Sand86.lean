@@ -265,7 +265,7 @@ theorem carry_begins (start : W) (hP : Programs P src comp C) {T : List Ins → 
   | call g14 g15 pl a _ ih =>
     intro s d h e k; obtain ⟨s', e1, e2, L, g⟩ := to_far h e g15 pl
     refine .instr e1 (.gate (e2.trans g14) (.inr ⟨start, L.wants a⟩) fun r' G => ?_)
-    obtain ⟨I, e'⟩ := g r'.cpu G.comes; have w := ih _ (L.gives G.gives) r'.cpu d I e' k
+    obtain ⟨I, e'⟩ := g r'.cpu G.comes; have w := ih _ (L.gives G.gives) trivial r'.cpu d I e' k
     have st : r'.disks = d := G.still (L.wants a)
     rw [← st] at w; exact w
   | clock g14 g15 pl _ ih =>

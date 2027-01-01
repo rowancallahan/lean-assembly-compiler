@@ -33,7 +33,7 @@ theorem Flow.bind [S : Scope] {T T' : [Hist] → Disks → List Ins → Cpu → 
   induction h with
   | now h => exact fun w => w _ (Hist.le_refl _) _ _ _ h
   | code L _ ih => exact fun w => .code L fun l c u => ih l c u w
-  | call a b c d _ ih => exact fun w => .call a b c d fun Z' le d' c' R => ih Z' le d' c' R fun Z2 le2 => w Z2 (le.trans le2)
+  | call a b c d e _ ih => exact fun w => .call a b c d e fun Z' le d' c' R => ih Z' le d' c' R fun Z2 le2 => w Z2 (le.trans le2)
   | far a b _ ih => exact fun w => .far a b (ih w)
   | ring a b e1 e2 e3 e4 e5 e6 e7 e8 _ ih => exact fun w => .ring a b e1 e2 e3 e4 e5 e6 e7 e8 fun c' m9 B => ih c' m9 B w
 theorem cell_ld (m : Mem) (a : Nat) : Sys.n8 (view m) a = (ld8 m (Code.W + a)).toNat := by

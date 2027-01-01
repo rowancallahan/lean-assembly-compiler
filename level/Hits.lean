@@ -114,7 +114,7 @@ theorem flow_hits (hP : Programs P src comp C) (aw : Away C) {T : [Hist] → Dis
     obtain ⟨j, h1, h2, l', c', u, I'⟩ := hits aw R g i (by rw [← e])
     obtain ⟨k, Z', l2, c2, a1, a2⟩ := ih l' c' u j (by omega) (z.trans (so_le p m h1)) I' h2
     exact ⟨k, Z', l2, c2, by omega, a2⟩
-  | @call Z d l c n g14 g15 pl a _ ih =>
+  | @call Z d l c n g14 g15 pl a _ _ ih =>
     intro i hm z I e; obtain ⟨s', e1, e2, L, g⟩ := to_far I (R.code i) g15 pl
     obtain ⟨j, h1, h2, h3⟩ := goes_on aw R e1 e
     have pg : pcOf (p j).cpu = B.gate := by rw [h2]; exact e2.trans g14

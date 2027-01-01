@@ -383,13 +383,13 @@ theorem first_turn {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') 
 /-- the same, less -/
 theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Later c c') ∧ (Between ⟨view c.mem, d, slice (view c.mem) 0 512⟩ d c'))) (behind Code.loop) c :=
   (first_turn (d := d) h).mono fun _ _ u => u.imp id fun u => ⟨u.1, u.2.1, _, _, _, _, u.2.2⟩
-theorem Begins.mono {T T' : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins T l c) (w : ∀ (l : List Ins) (c : Cpu), T l c → T' l c) : Begins T' l c := by
+theorem Begins.mono [A : Answers] {T T' : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins T l c) (w : ∀ (l : List Ins) (c : Cpu), T l c → T' l c) : Begins T' l c := by
   induction h with
   | now h => exact .now (w _ _ h)
   | code L _ ih => exact .code L ih
   | call g g' p a _ ih => exact .call g g' p a ih
   | clock g g' p _ ih => exact .clock g g' p ih
-theorem Begins.code' {T U : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins U l c) (w : ∀ (l : List Ins) (c : Cpu), U l c → Begins T l c) : Begins T l c := by
+theorem Begins.code' [A : Answers] {T U : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins U l c) (w : ∀ (l : List Ins) (c : Cpu), U l c → Begins T l c) : Begins T l c := by
   induction h with
   | now h => exact w _ _ h
   | code L _ ih => exact .code L ih

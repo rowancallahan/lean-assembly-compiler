@@ -146,11 +146,18 @@ inductive Flows [P : Progs] [F : Firm] [S : Scope] (T : Disks → List Ins → C
   | far {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flows T d l { c with cmp := none } → Flows T d (.st b n s :: l) c
   /-- `enter` of around.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
   | ring {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → S.ring a b (view c.mem) → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flows T d (behind n) c') → Flows T d (.jr 14 :: l) c
+/-- **which question is asked at the four labels of which `Hist` speaks**: is the disk still there (267, 268), what is the name of its kind (236), which key (211) -/
+structure Puts [F : Firm] (c : Cpu) : Prop where
+  there : (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → (c.reg 0 = F.handle) ∧ (c.reg 8 = UInt64.ofNat (Code.V + 12288) + F.add)
+  name : c.reg 15 = place 236 → (c.reg 0 = F.copy) ∧ (c.reg 1 = UInt64.ofNat (Code.V + 12352) + F.add) ∧ (c.reg 8 = UInt64.ofNat 8)
+  key : c.reg 15 = place 211 → (c.reg 0 = F.stroke) ∧ (c.reg 1 = F.keys) ∧ (c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add)
+theorem puts_no [F : Firm] {c : Cpu} {n : Nat} (h : c.reg 15 = place n) (no : (place n ≠ place 267) ∧ (place n ≠ place 268) ∧ (place n ≠ place 236) ∧ (place n ≠ place 211)) : Puts c :=
+  ⟨fun e => by rcases e with e | e; exact (no.1 (h.symm.trans e)).elim; exact (no.2.1 (h.symm.trans e)).elim, fun e => (no.2.2.1 (h.symm.trans e)).elim, fun e => (no.2.2.2 (h.symm.trans e)).elim⟩
 /-- the same, with what has gone wrong so far (`Hist`): an answer may add to it, and `T` may speak of it -/
 inductive Flow [P : Progs] [F : Firm] [S : Scope] (T : [Hist] → Disks → List Ins → Cpu → Prop) : [Hist] → Disks → List Ins → Cpu → Prop
   | now [Z : Hist] {d l c} : T d l c → Flow T d l c
   | code {U : List Ins → Cpu → Prop} [Z : Hist] {d l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Flow T d l c) → Flow T d l c
-  | call [Z : Hist] {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks S.may S.put c → (∀ (Z' : Hist), Z.le Z' → ∀ (d' : Disks) (c' : Cpu), Reply (Z := Z') d c d' c' → @Flow P F S T Z' d' (behind n) c') → Flow T d (.jr 14 :: l) c
+  | call [Z : Hist] {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks S.may S.put c → Puts c → (∀ (Z' : Hist), Z.le Z' → ∀ (d' : Disks) (c' : Cpu), Reply (Z := Z') d c d' c' → @Flow P F S T Z' d' (behind n) c') → Flow T d (.jr 14 :: l) c
   /-- 8 bytes go to BOSS, to the context there or the stack of around.S: nothing of our memory changes -/
   | far [Z : Hist] {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flow T d l { c with cmp := none } → Flow T d (.st b n s :: l) c
   /-- `enter` of around.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
@@ -160,7 +167,7 @@ theorem Flow.flows [P : Progs] [F : Firm] [S : Scope] {T : [Hist] → Disks → 
   induction h with
   | now h => exact .now (w _ _ _ h)
   | code L _ ih => exact .code L ih
-  | @call Z _ _ _ _ a b c d _ ih => exact .call a b c d (ih anything Z.le_any)
+  | @call Z _ _ _ _ a b c d _ _ ih => exact .call a b c d (ih anything Z.le_any)
   | far a b _ ih => exact .far a b ih
   | ring a b e1 e2 e3 e4 e5 e6 e7 e8 _ ih => exact .ring a b e1 e2 e3 e4 e5 e6 e7 e8 ih
 section
@@ -169,7 +176,7 @@ theorem Flow.mono {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : H
   induction h with
   | now h => exact .now (w _ _ _ h)
   | code L _ ih => exact .code L ih
-  | call g g' p a _ ih => exact .call g g' p a ih
+  | call g g' p a q _ ih => exact .call g g' p a q ih
   | far a b _ ih => exact .far a b ih
   | ring a b g g' p r1 r2 s1 s2 s3 _ ih => exact .ring a b g g' p r1 r2 s1 s2 s3 ih
 end
@@ -350,7 +357,7 @@ theorem there_ok {T : [Hist] → Disks → List Ins → Cpu → Prop} {d : Disks
     refine ⟨fun _ => .now (.inr ⟨rfl, by omega, rfl, rfl, rfl, rfl, fun a (ha : a < Code.V + 12288 ∨ Code.V + 13824 ≤ a) => write_off _ _ _ _ (by rw [word_len]; nums at ha; omega)⟩), by omega⟩
   · intro l' c2 u; rcases u with ⟨rfl, e, no⟩ | ⟨rfl, lt, g14, g15, g0, g8, h2⟩
     · exact .now (stop _ (by omega) (by rw [e]; exact H1))
-    refine .call g14 g15 pl (.handle _ g0 g8 (by unfold Room; omega)) fun _ le d' c3 R => ?_
+    refine .call g14 g15 pl (.handle _ g0 g8 (by unfold Room; omega)) ⟨fun _ => ⟨g0, g8⟩, fun e => absurd (g15.symm.trans e) (by rcases ask with rfl | rfl <;> decide +kernel), fun e => absurd (g15.symm.trans e) (by rcases ask with rfl | rfl <;> decide +kernel)⟩ fun _ le d' c3 R => ?_
     have go := R.gone i (by rcases ask with rfl | rfl; exact .inl g15; exact .inr g15) ((ld_congr fun a x1 x2 => h2 a (by omega)).trans hi)
     obtain ⟨rfl, m3⟩ := R.handle _ g0 g8 (by unfold Room; omega)
     exact next c3 go lt fun a ha => (m3 a (by omega)).trans (h2 a ha)
@@ -408,7 +415,7 @@ theorem load_ok {r p m d c} (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 
     rw [(H1'.dev _ lt).2.2.1, a] at g0; rw [a] at cl
     replace m1 : ∀ (a : Nat), (a < Code.BUF ∨ (Code.BUF + 512 ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 216 ≤ a ∧ a < Code.V + 12288) ∨ Code.V + 13824 ≤ a) → c1''.mem a = c.mem a := fun a ha => by rw [m0, m1' a (by nums at ha ⊢; omega)]; exact m1 a (by nums at ha ⊢; omega)
     replace k1 : ld8 c1''.mem (Code.V + 208) = c.reg 9 := by rw [m0, cell _ (by omega)]; exact k1
-    subst u; refine .call g14 g15 (by decide +kernel) (.read _ _ cl g0 (by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]; exact may)) fun _ le d' c2 R => ?_
+    subst u; refine .call g14 g15 (by decide +kernel) (.read _ _ cl g0 (by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]; exact may)) (puts_no g15 (by decide +kernel)) fun _ le d' c2 R => ?_
     have si := R.sick _ _ cl (.inl g0)
     obtain ⟨rfl, m2, ok⟩ := R.read _ _ cl g0
     have k2 : ld8 c2.mem (Code.V + 208) = c.reg 9 := by rw [← k1]; exact ld_congr fun a h1 h2 => m2 a (by nums at h1 h2 ⊢; omega)
@@ -497,7 +504,7 @@ theorem order_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M 
   · intro l c2 u; rcases u with ⟨u, e, no⟩ | ⟨u, g14, g15, cl, g0, m2⟩
     · exact .now (.inl ⟨u, rfl, by rw [e]; exact H1, .inr (.inl ⟨by omega, .inr (a ▸ no.imp id go)⟩)⟩)
     rw [dv, a] at g0; rw [a] at cl
-    subst u; refine .call g14 g15 (by decide +kernel) (.write _ _ cl g0 (by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]; exact put)) fun _ le d' c3 R => ?_
+    subst u; refine .call g14 g15 (by decide +kernel) (.write _ _ cl g0 (by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]; exact put)) (puts_no g15 (by decide +kernel)) fun _ le d' c3 R => ?_
     have si := R.sick _ _ cl (.inr g0)
     obtain ⟨m3, w, y, v⟩ := R.write _ _ cl g0
     have qn : q.toNat = nat4 r 4 + 4294967296 * nat4 r 8 := by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]
@@ -553,7 +560,7 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) (put : S
     refine ⟨fun _ => .now (.inr ⟨rfl, rfl, rfl, rfl, rfl, h1.more fun a ha => write_off _ _ _ _ (by rw [word_len]; nums at ha; omega)⟩), by omega⟩
   · intro l c2 u; rcases u with ⟨u, e, no⟩ | ⟨u, g14, g15, g0, g8, h2⟩
     · exact .now (.inl ⟨u, rfl, e, .inr (.inl ⟨by omega, .inl (by omega)⟩)⟩)
-    subst u; refine .call g14 g15 (by decide +kernel) (.handle _ g0 g8 (by unfold Room; omega)) fun _ le d' c3 R => ?_
+    subst u; refine .call g14 g15 (by decide +kernel) (.handle _ g0 g8 (by unfold Room; omega)) (puts_no g15 (by decide +kernel)) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.handle _ g0 g8 (by unfold Room; omega)
     have h3 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c3.mem := h2.more fun a ha => m3 a (by omega)
     have H3 := h3.home H; have ad := H3.add; have gt := H3.gate; have cp := H3.copy; nums at ad gt cp
@@ -564,7 +571,7 @@ theorem store_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 6) (put : S
       · walk [z]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, rfl, rfl⟩)⟩
     · intro l c4 u; rcases u with ⟨rfl, g11, m4⟩ | ⟨u, g14, g15, g0, g1, g8, m4⟩
       · exact order_ok A H M k a b n g11 (by rw [m4]; exact h3) put
-      subst u; refine .call g14 g15 (by decide +kernel) (.copy _ _ g0 g1 g8 (by unfold Room; omega)) fun _ le d'' c5 R => ?_
+      subst u; refine .call g14 g15 (by decide +kernel) (.copy _ _ g0 g1 g8 (by unfold Room; omega)) ⟨fun e => absurd e (by rw [g15]; decide +kernel), fun _ => ⟨g0, g1, g8⟩, fun e => absurd (g15.symm.trans e) (by decide +kernel)⟩ fun _ le d'' c5 R => ?_
       have old := R.old g15
       obtain ⟨rfl, m5⟩ := R.copy _ _ g0 g1 g8 (by unfold Room; omega)
       have h5 : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c5.mem := h3.more fun a ha => (m5 a (by omega)).trans (by rw [m4])
