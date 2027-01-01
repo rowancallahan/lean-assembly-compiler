@@ -4,7 +4,7 @@
 in QEMU, stops at entry and return of every driver call, and each line of each contract is computed
 on the two dumps.
 
-    lake -f lakefile-link.toml build Claim check
+    lake -f lakefile-link.toml build Claim2 check
     python3 -I real/run.py OUT        # OUT must not exist; QEMU 8.2, riscv64-linux-gnu-gcc
 
 ## Result (QEMU 8.2.2, 2027-01-01)
@@ -21,6 +21,12 @@ fail in the expected line.
 So the contracts as written hold in the model (whose `try_step` never moves the clock) and not on the
 machine. What the runs support is each contract with `mtime`, `mcycle`, `mip` left out of `csr`.
 `Safety` is not proved from that weaker form.
+
+`Claim2.lean` states that weaker form (`InitDoes2`, `IoGives2`, `PutDoes2`, copies made here; the
+definitions in `Restricted/` are not changed) and proves from the same lines that it holds between
+the two states as dumped, with no clock set back: `init_all`, `io_all`, `put_all`. So on the runs
+above, where every line held (the moving clocks are counted apart), the weaker contracts hold of
+every call.
 
 ## What is proved and what is only computed
 
